@@ -17,6 +17,8 @@ console.log(`Test server: ${url}\n`);
 const tests = [
   ['smoke test', 'tests/smoke.mjs'],
   ['same seed -> same world', 'tests/world-determinism.mjs'],
+  ['Deep Wilds and guarded caches', 'tests/deep-wilds.mjs'],
+  ['classes, guarded chests, dungeon, saving', 'tests/covenant.mjs', ['--relay', `ws://localhost:${RELAY_PORT}`]],
   ['golden replay', 'tests/replay.mjs'],
   ['co-op replay (2 players)', 'tests/coop-replay.mjs'],
   ['network: host + guest via relay', 'tests/net-test.mjs', ['--relay', `ws://localhost:${RELAY_PORT}`]],

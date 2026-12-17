@@ -9,7 +9,7 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<div id="hud">
+<div id="hud"><div id="dungeonHud" class="panel"><b></b><small></small><div class="bar"><div class="fill"></div></div><em></em></div>
 <div id="voidbar" class="panel"><div class="kicker">NULL · THE THING BETWEEN WORLDS</div><div id="voidstatus">10,000 / 10,000 HP</div><div class="bar" style="margin:6px 0 0"><div id="voidfill" class="fill" style="width:100%"></div></div></div><div id="paleHud" class="panel"><div class="kicker">THE PALE EXILE</div><div id="paleInfo"></div></div><div id="shadowHud" class="panel"><div class="kicker">BLACK DEATH ARENA</div><b id="shadowStatus">Dormant</b><small id="shadowInfo"></small></div>
  <div id="top">
   <div id="brand" class="panel"><b>RIFTBOUND</b><small>THE LAST EMBER</small></div>
@@ -38,7 +38,7 @@
  <div class="eyebrow">A SMALL WORLD. A BIG ADVENTURE.</div>
  <h1>RIFT<span>BOUND</span></h1>
  <p>The Hollow is fading. Explore a lost forest, reclaim the Ember Shards, master your dash, and face the thing that waits beyond the rift.</p>
- <div id="lobby">
+ <div id="lobby"><section id="originPicker" aria-label="Character creation"></section>
   <div class="lobby-profile">
    <label for="playerName">YOUR NAME</label>
    <input id="playerName" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Wanderer">
@@ -59,7 +59,7 @@
 </div></div>
 
 <div id="characterPanel"><div class="inventory-card character-card">
- <div class="inventory-head"><div><div class="kicker">CHARACTER</div><h2>Equipment</h2></div><button id="closeCharacter">CLOSE · C</button></div>
+ <div class="inventory-head"><div><div class="kicker">CHARACTER</div><h2>Equipment</h2><small id="originSummary" class="muted"></small></div><button id="closeCharacter">CLOSE · C</button></div>
  <div id="gearLayout">
   <div class="gear-column left-gear">
    <div class="gear-slot" data-slot="head"></div>

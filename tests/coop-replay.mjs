@@ -10,7 +10,8 @@ import fs from 'node:fs';
 const record = process.argv.includes('--record');
 const base = process.argv.find(a => a.startsWith('http')) || 'http://localhost:5173/';
 const GOLDEN = new URL('./golden/replay-coop.json', import.meta.url);
-const LIMITS = { enemies: 160, enemyShots: 170, projectiles: 160, pickups: 400, ritualMarks: 40, bloodMarks: 40, voidHoles: 16, voidRings: 10 };
+// extraEnemies: on top of those the world starts with (see replay.mjs).
+const LIMITS = { extraEnemies: 80, enemyShots: 170, projectiles: 160, pickups: 400, ritualMarks: 40, bloodMarks: 40, voidHoles: 16, voidRings: 10 };
 
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -27,7 +28,7 @@ const result = await page.evaluate(() => {
   const D = window.__riftboundDebug, P = D.peek(), dt = 1 / 60, CP = 5;
   D.addPlayer('Player 2');
   const [S1, S2] = P.slots;
-  const checkpoints = [], peak = {}, stats = { 1: { hurt: 0, downs: 0 }, 2: { hurt: 0, downs: 0 } };
+  const checkpoints = [], peak = {}, residents = P.enemies.length, stats = { 1: { hurt: 0, downs: 0 }, 2: { hurt: 0, downs: 0 } };
   const last = { 1: { hp: S1.avatar.hp, downed: false }, 2: { hp: S2.avatar.hp, downed: false } };
   let simT = 0, nextCp = CP, label = '', wipes = 0, wasAllDown = false;
   const track = (k, n) => { if (!(peak[k] >= n)) peak[k] = n; };
@@ -50,7 +51,7 @@ const result = await page.evaluate(() => {
       D.step(dt);
       simT += dt;
       observe();
-      if (i % 6 === 0) { track('enemies', P.enemies.length); track('enemyShots', P.enemyShots.length); track('projectiles', P.projectiles.length); track('pickups', P.pickups.length); track('ritualMarks', P.ritual.marks.length); track('bloodMarks', P.blood.marks.length); track('voidHoles', P.voidEncounter.holes.length); track('voidRings', P.voidEncounter.rings.length); }
+      if (i % 6 === 0) { track('enemies', P.enemies.length); track('extraEnemies', P.enemies.length - residents); track('enemyShots', P.enemyShots.length); track('projectiles', P.projectiles.length); track('pickups', P.pickups.length); track('ritualMarks', P.ritual.marks.length); track('bloodMarks', P.blood.marks.length); track('voidHoles', P.voidEncounter.holes.length); track('voidRings', P.voidEncounter.rings.length); }
       if (simT >= nextCp - 1e-9) { checkpoints.push({ label, t: +simT.toFixed(2), s: JSON.stringify(D.snapshot()) }); nextCp += CP; }
     }
   };
@@ -122,7 +123,7 @@ const result = await page.evaluate(() => {
   return {
     checkpoints, peak, checks, stats, wipes,
     summary: {
-      simSeconds: Math.round(simT), won: P.won, bloodState: P.blood.state, ritual: P.ritual.state, arenaBestWave: P.arena.best,
+      simSeconds: Math.round(simT), wardenDefeated: !!P.boss.defeated, bloodState: P.blood.state, ritual: P.ritual.state, arenaBestWave: P.arena.best,
       nullState: v.state, nullVictories: v.victories, shards: P.shards.filter(s => s.got).length, player1: pl(S1), player2: pl(S2),
     },
   };
@@ -143,7 +144,7 @@ want(c.farAwayPlayer.nullState === 'dormant', 'NULL was summoned during the Bloo
 want(s.bloodState === 'defeated', 'Amathis was not defeated together');
 want(s.ritual === 'defeated', "N'Zhaloth was not defeated together");
 want(s.arenaBestWave >= 1, 'no arena wave cleared together');
-want(s.won, 'the Rift Warden was not defeated together');
+want(s.wardenDefeated, 'the Rift Warden was not defeated together');
 want(c.wardenMaxHp === 315, `Rift Warden health not scaled for two players (got ${c.wardenMaxHp}, want 315)`);
 want(s.player1.level > 1 && s.player2.level > 1, 'both players should have levelled up');
 want(result.stats[1].hurt > 0 && result.stats[2].hurt > 0, 'both players should have taken damage');

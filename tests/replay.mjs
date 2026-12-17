@@ -16,7 +16,9 @@ const record = process.argv.includes('--record');
 const soakIdx = process.argv.indexOf('--soak');
 const rounds = soakIdx >= 0 ? Math.max(1, Number(process.argv[soakIdx + 1]) || 4) : 1;
 // Upper limits for entity lists. The game caps these itself; exceeding one means something leaks.
-const LIMITS = { enemies: 140, enemyShots: 170, projectiles: 120, pickups: 250, stormZones: 20, frostNovaFx: 20, ritualMarks: 40, bloodMarks: 40, voidHoles: 16, voidRings: 10, particles: 200, damageNumbers: 300 };
+// extraEnemies counts enemies on top of those the world starts with (residents, chest guards), so a bigger
+// world doesn't trip it but spawns that are never cleaned up do.
+const LIMITS = { extraEnemies: 60, enemyShots: 170, projectiles: 120, pickups: 250, stormZones: 20, frostNovaFx: 20, ritualMarks: 40, bloodMarks: 40, voidHoles: 16, voidRings: 10, particles: 200, damageNumbers: 300 };
 const base = process.argv.find(a => a.startsWith('http')) || 'http://localhost:5173/';
 const GOLDEN = new URL('./golden/replay.json', import.meta.url);
 const FULL = new URL('./golden/replay.full.json', import.meta.url);
@@ -37,9 +39,9 @@ const result = await page.evaluate(rounds => {
   const D = window.__riftboundDebug, P = D.peek(), dt = 1 / 60, CP = 5;
   const checkpoints = [];
   let simT = 0, nextCp = CP, label = '', deaths = 0, wasDead = false, wp = 0;
-  const peak = {};
+  const peak = {}, residents = P.enemies.length;
   const track = (k, n) => { if (!(peak[k] >= n)) peak[k] = n; };
-  const measure = () => { track('enemies', P.enemies.length); track('enemyShots', P.enemyShots.length); track('projectiles', P.projectiles.length); track('pickups', P.pickups.length); track('stormZones', P.stormZones.length); track('frostNovaFx', P.frostNovaFx.length); track('ritualMarks', P.ritual.marks.length); track('bloodMarks', P.blood.marks.length); track('voidHoles', P.voidEncounter.holes.length); track('voidRings', P.voidEncounter.rings.length); track('particles', P.particles.length); track('damageNumbers', P.damageNumbers.length); track('bagItems', P.bag.length); };
+  const measure = () => { track('enemies', P.enemies.length); track('extraEnemies', P.enemies.length - residents); track('enemyShots', P.enemyShots.length); track('projectiles', P.projectiles.length); track('pickups', P.pickups.length); track('stormZones', P.stormZones.length); track('frostNovaFx', P.frostNovaFx.length); track('ritualMarks', P.ritual.marks.length); track('bloodMarks', P.blood.marks.length); track('voidHoles', P.voidEncounter.holes.length); track('voidRings', P.voidEncounter.rings.length); track('particles', P.particles.length); track('damageNumbers', P.damageNumbers.length); track('bagItems', P.bag.length); };
   const step = (seconds, brain) => {
     const n = Math.round(seconds / dt);
     for (let i = 0; i < n; i++) {
@@ -87,7 +89,7 @@ const result = await page.evaluate(rounds => {
   // invulnerability frames from other attackers.
   label = 'take hits' + R; D.hold(false); D.moveTo(null);
   let quiet = { x: sx, y: sy };
-  search: for (const rad of [700, 1100, 1500, 2000]) for (let k = 0; k < 24; k++) { const a = k * 0.2618, q = { x: sx + Math.cos(a) * rad, y: sy + Math.sin(a) * rad }; if (q.x < 100 || q.y < 100 || q.x > 6000 || q.y > 4600) continue; if (!P.enemies.some(e => e.hp > 0 && Math.hypot(e.x - q.x, e.y - q.y) < 900)) { quiet = q; break search; } }
+  search: for (const rad of [700, 1100, 1500, 2000, 2500, 3000, 3500, 4000]) for (let k = 0; k < 24; k++) { const a = k * 0.2618, q = { x: sx + Math.cos(a) * rad, y: sy + Math.sin(a) * rad }; if (q.x < 100 || q.y < 100 || q.x > 6500 || q.y > D.worldDetails().height - 100) continue; if (!P.enemies.some(e => e.hp > 0 && Math.hypot(e.x - q.x, e.y - q.y) < 900)) { quiet = q; break search; } }
   if (quiet.x === sx && quiet.y === sy) throw new Error('replay: no quiet spot found for the take-hits segment');
   D.teleport(quiet.x, quiet.y);
   P.player.max = 3000; P.player.hp = 3000; // survive long enough for a dogmonkey wave to arrive and bite
@@ -111,8 +113,7 @@ const result = await page.evaluate(rounds => {
   for (const c of P.chests.slice(0, 4)) { D.teleport(c.x + 25, c.y); D.interact(); step(0.5); }
   D.teleport(P.merchant.x + 30, P.merchant.y); D.interact(); step(0.5); D.closeShop(); step(0.5);
 
-  // Winning ends the game, so in a soak run only the last round goes for the victory.
-  if (round < rounds) continue;
+  // Beating the Rift Warden keeps the world open, so soak rounds after the first play on in a beaten world.
   label = 'shards + rift warden' + R; buff();
   for (const s of P.shards) { D.teleport(s.x, s.y); D.interact(); step(0.5); }
   D.teleport(P.shrine.x + 30, P.shrine.y); D.interact();
@@ -123,7 +124,7 @@ const result = await page.evaluate(rounds => {
     peak,
     checkpoints, deaths,
     summary: {
-      simSeconds: Math.round(simT), deaths, won: P.won, bossAlive: P.boss.alive, bloodState: P.blood.state, bloodPhase: P.blood.phase,
+      simSeconds: Math.round(simT), deaths, wardenDefeated: !!P.boss.defeated, bossAlive: P.boss.alive, bloodState: P.blood.state, bloodPhase: P.blood.phase,
       ritual: P.ritual.state, ritualKills: P.ritual.kills, arenaBestWave: P.arena.best, nullVictories: P.voidEncounter.victories,
       nullState: P.voidEncounter.state, shards: P.shards.filter(s => s.got).length, level: P.player.level,
     },
@@ -138,6 +139,13 @@ console.log('Coverage:', result.summary);
 console.log('Peak list sizes:', result.peak);
 const over = Object.entries(LIMITS).filter(([k, max]) => result.peak[k] > max).map(([k, max]) => `${k}: ${result.peak[k]} > ${max}`);
 if (over.length) errors.push('entity list over its limit (leak?): ' + over.join(', '));
+// The scenario must really have played: otherwise a recording would lock in a broken game.
+const sum = result.summary;
+for (const [ok, msg] of [
+  [sum.bloodState === 'defeated', 'Amathis was not defeated'], [sum.ritual === 'defeated', "N'Zhaloth was not defeated"],
+  [sum.arenaBestWave >= 1, 'no arena wave was cleared'], [sum.shards === 3, 'not all Ember Shards were collected'],
+  [sum.wardenDefeated, 'the Rift Warden was not defeated'],
+]) if (!ok) errors.push(msg);
 if (errors.length) { console.error('FAILED: errors during replay\n- ' + errors.join('\n- ')); process.exit(1); }
 
 fs.mkdirSync(new URL('./golden/', import.meta.url), { recursive: true });

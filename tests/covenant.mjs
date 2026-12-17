@@ -1,0 +1,201 @@
+// Verdant Covenant: classes and races, guarded chests, the dungeon (solo and online) and campaign saves.
+// The bot fights with real attacks; nothing is killed by the test except where a comment says so.
+// Needs `npm run dev` and `npm run relay`.   node tests/covenant.mjs [baseUrl] [--relay ws://...]
+import puppeteer from './browser.mjs';
+
+const base = process.argv.find(a => a.startsWith('http')) || 'http://localhost:5173/';
+const ri = process.argv.indexOf('--relay'), relayQ = ri >= 0 ? `&relay=${encodeURIComponent(process.argv[ri + 1])}` : '';
+const launch = () => puppeteer.launch({
+  headless: 'new', defaultViewport: { width: 1280, height: 800 }, protocolTimeout: 300000,
+  args: ['--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'],
+});
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const problems = [], check = (c, m) => { if (!c) problems.push(m); };
+const browsers = [await launch(), await launch()];
+async function open(b, query) {
+  const ctx = await b.createBrowserContext(), p = await ctx.newPage(); // own storage: no profile or save left over
+  p.on('pageerror', e => problems.push(`page error (${query.slice(0, 30)}): ${e.message}`));
+  await p.goto(base + query, { waitUntil: 'load' });
+  await p.waitForFunction(() => !!window.__riftboundDebug, { timeout: 15000 });
+  return p;
+}
+const pick = async (p, cls, race) => { await p.click(`[data-class="${cls}"]`); await p.click(`[data-race="${race}"]`); };
+
+async function classes() {
+  const seen = {};
+  for (const [cls, race] of [['warrior', 'human'], ['necromancer', 'sylvan'], ['mage', 'dreadborn'], ['shadowstalker', 'stonekin']]) {
+    const p = await open(browsers[0], '?seed=12345&manual');
+    await pick(p, cls, race); await p.click('#start');
+    const r = await p.evaluate(() => {
+      const D = window.__riftboundDebug, P = D.peek(), me = P.player, start = { hp: me.max, atk: me.shotDamage };
+      D.step(1 / 60);
+      const damage = [];
+      for (let slot = 0; slot < 5; slot++) {
+        const e = P.enemies.find(e => e.kind === 'stalker');
+        me.max = me.hp = 5000; me.energy = 100; me.inv = 99; P.projectiles.length = 0; P.stormZones.length = 0;
+        Object.assign(e, { hp: 50000, max: 50000, slow: 99 }); // a sturdy training dummy
+        D.teleport(e.x - 90, e.y); D.aim(e.x, e.y); D.cast(slot);
+        for (let i = 0; i < 90; i++) D.step(1 / 60);
+        damage.push(Math.round(50000 - e.hp));
+        for (let i = 0; i < 420; i++) D.step(1 / 60); // let every cooldown run out
+        e.hp = 42; e.max = 42;
+      }
+      D.render();
+      return { ...start, classId: me.classId, raceId: me.raceId, names: P.slots[0].skills.map(s => s.name), damage };
+    });
+    check(r.classId === cls && r.raceId === race, `picked ${cls}/${race}, got ${r.classId}/${r.raceId}`);
+    for (const i of [0, 1, 2]) check(r.damage[i] > 0, `${cls}: ability ${i + 1} (${r.names[i]}) did no damage`);
+    seen[cls] = r; await p.browserContext().close();
+  }
+  check(new Set(Object.values(seen).map(r => r.names.join())).size === 4, 'classes share the same ability names');
+  check(seen.warrior.hp > seen.mage.hp, 'the warrior should start with more health than the mage');
+  return Object.fromEntries(Object.entries(seen).map(([k, r]) => [k, `hp ${r.hp}, attack ${r.atk}, damage ${r.damage.join('/')}`]));
+}
+
+// Runs the whole dungeon with a bot; used in the page.
+const dungeonRun = () => {
+  const D = window.__riftboundDebug, P = D.peek(), me = P.player, dt = 1 / 60, info = () => D.dungeonDetails(), out = { wings: [] };
+  const gate = info().entrance, inside = () => me.x > 18100;
+  me.level = 24; me.xp = 0; me.nextXp = 51; /* what level 25 really costs */ D.teleport(gate.x, gate.y); D.interact(); D.step(dt); out.enteredAt24 = inside();
+  me.level = 25; D.interact(); D.step(dt); out.enteredAt25 = inside();
+  me.max = me.hp = 4000; me.shotDamage = 160; // health so the bot survives; damage is that of a geared level 25-30
+  const bag0 = P.bag.length;
+  for (let w = 0; w < 3; w++) {
+    const room = info().rooms[w], wing = { trash: 0, bossHp: 0, phases: [], hurt: 0, seconds: 0 };
+    D.hold(false); D.teleport(room.x, room.y); D.interact(); D.step(dt);
+    wing.trash = P.enemies.filter(e => e.dungeonMob && e.hp > 0).length;
+    for (let i = 0; i < 60 * 240 && info().state.stage === w && !['complete', 'ready'].includes(info().state.mode); i++) {
+      const foes = P.enemies.filter(e => e.dungeonMob && e.hp > 0), boss = foes.find(e => e.dungeonBoss);
+      if (boss) { wing.bossHp = boss.max; if (!wing.phases.includes(boss.phase)) wing.phases.push(boss.phase); }
+      const e = foes.sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
+      if (e) {
+        D.aim(e.x, e.y); D.hold(true); const d = Math.hypot(e.x - me.x, e.y - me.y) || 1;
+        if (i % 20 === 0) D.moveTo(d > 200 ? e.x : me.x + (e.y - me.y) / d * 90, d > 200 ? e.y : me.y - (e.x - me.x) / d * 90);
+        if (i % 45 === 0) D.cast(Math.floor(i / 45) % 4);
+      }
+      const hp = me.hp; D.step(dt); if (me.hp < hp) wing.hurt++;
+      wing.seconds = Math.round(i / 60); me.hp = Math.max(me.hp, 2000);
+    }
+    D.render(); out.wings.push(wing);
+  }
+  D.hold(false); D.moveTo(null);
+  out.mode = info().state.mode; out.leftovers = P.enemies.filter(e => e.dungeonMob && e.hp > 0).length;
+  out.relics = P.bag.map(i => i.name).filter(n => /Thornmaw|Veyra|Auralon/.test(n)); out.bagGrew = P.bag.length > bag0;
+  out.questBoss = P.slots[0].progress.bosses.includes('verdant');
+  const last = info().rooms[2]; D.teleport(last.x, last.y); D.interact(); D.step(dt); out.leftDungeon = !inside(); out.modeAfterLeaving = info().state.mode;
+  return out;
+};
+
+async function soloDungeonAndSave() {
+  const p = await open(browsers[0], '?seed=12345&manual');
+  await pick(p, 'mage', 'stonekin'); await p.click('#start');
+  // A guarded chest stays shut until its guards are dead (killed directly here: only the lock is under test).
+  const chest = await p.evaluate(() => {
+    const D = window.__riftboundDebug, P = D.peek(), c = P.chests.find(c => P.enemies.some(e => e.guardId === c.legacyId)), done = () => P.slots[0].progress.chests;
+    const guards = P.enemies.filter(e => e.guardId === c.legacyId); P.player.inv = 99;
+    D.teleport(c.x + 25, c.y); D.interact(); D.step(1 / 60); const locked = done();
+    for (const g of guards) g.hp = 0;
+    P.player.inv = 0;
+    D.interact(); D.step(1 / 60); const opened = done(); D.interact(); D.step(1 / 60);
+    return { guards: guards.length, locked, opened, again: done() };
+  });
+  check(chest.guards > 0 && chest.locked === 0, 'a guarded chest opened while its guards were alive');
+  check(chest.opened === 1 && chest.again === 1, 'a chest should open exactly once after its guards die');
+
+  const d = await p.evaluate(dungeonRun);
+  check(!d.enteredAt24 && d.enteredAt25, 'the dungeon should open at level 25, not before');
+  check(d.wings.map(w => w.trash).join() === '6,8,10', `guardians per wing: ${d.wings.map(w => w.trash)}`);
+  check(d.wings.map(w => w.bossHp).join() === '2350,3350,5400', `boss health: ${d.wings.map(w => w.bossHp)}`);
+  // Bosses only re-check their phase when they attack, so a strong player can skip phase 2: require the last one.
+  for (const [i, w] of d.wings.entries()) { check(w.phases.includes(3), `wing ${i + 1} boss never reached its final phase (${w.phases})`); }
+  check(d.wings.some(w => w.hurt > 0), 'nothing in the whole dungeon ever hurt the player');
+  check(d.mode === 'complete', `dungeon not completed (mode ${d.mode})`);
+  check(d.leftovers === 0, `${d.leftovers} dungeon enemies left alive after the clear`);
+  check(d.relics.length === 3 && d.questBoss, `dungeon rewards missing: ${d.relics}, quest ${d.questBoss}`);
+  check(d.leftDungeon && d.modeAfterLeaving === 'idle', 'leaving the finished dungeon did not return the player and reset it');
+
+  // Saving, through the settings panel (O): save, then reload the saved campaign. Autosave is off in ?manual mode.
+  const state = () => p.evaluate(() => { const D = window.__riftboundDebug, P = D.peek(), s = P.slots[0]; return { seed: D.worldSeed, classId: P.player.classId, raceId: P.player.raceId, level: P.player.level, attack: P.player.shotDamage, max: P.player.max, coins: s.lootState.coins, bag: P.bag.map(i => i.name).sort(), abilities: s.skills.map(k => k.name + k.level), chests: s.progress.chests, bosses: s.progress.bosses }; });
+  const before = await state();
+  await p.keyboard.press('o'); await p.waitForSelector('[data-save]', { visible: true, timeout: 5000 });
+  await p.click('[data-save]');
+  await Promise.all([p.waitForNavigation({ waitUntil: 'load' }), p.click('[data-resume]')]);
+  await p.waitForFunction(() => !!window.__riftboundDebug);
+  const after = await state();
+  for (const k of Object.keys(before)) check(JSON.stringify(before[k]) === JSON.stringify(after[k]), `save lost "${k}": ${JSON.stringify(before[k])} -> ${JSON.stringify(after[k])}`);
+  await p.browserContext().close();
+  return { chest, wings: d.wings, relics: d.relics, saveKept: `${after.classId} level ${after.level}, ${after.bag.length} items` };
+}
+
+async function onlineDungeon() {
+  const host = await open(browsers[0], `?mp=new&name=Host&seed=12345&lag=25${relayQ}`);
+  await pick(host, 'warrior', 'human');
+  await host.waitForSelector('#roomInfo .code', { timeout: 10000 });
+  const room = await host.$eval('#roomInfo .code', e => e.textContent);
+  const guest = await open(browsers[1], `?mp=${room}&name=Guest&lag=25${relayQ}`);
+  await guest.waitForFunction(() => window.__riftboundDebug.net().status === 'connected', { timeout: 15000 });
+  await pick(guest, 'necromancer', 'sylvan');
+  await host.click('#start'); await guest.click('#start'); await wait(1000);
+  const id = await guest.evaluate(() => window.__riftboundDebug.net().myId);
+  const origin = await host.evaluate(id => { const a = window.__riftboundDebug.peek().slots.find(s => s.id === id).avatar; return a.classId + '/' + a.raceId; }, id);
+  check(origin === 'necromancer/sylvan', `host sees the guest as ${origin}`);
+
+  // The host places both players at the portal at level 27; the guest enters first, with its own key press.
+  await host.evaluate(() => { const D = window.__riftboundDebug, g = D.dungeonDetails().entrance; for (const s of D.peek().slots) Object.assign(s.avatar, { level: 27, max: 4000, hp: 4000, shotDamage: 400, x: g.x, y: g.y, tp: (s.avatar.tp || 0) + 1 }); });
+  await wait(700); await guest.keyboard.press('e'); await wait(700);
+  const where = p => p.evaluate(() => window.__riftboundDebug.net().players.map(q => [q.name, q.x > 18100]));
+  const split = Object.fromEntries(await where(host));
+  check(split.Guest && !split.Host, `only the guest should be inside: ${JSON.stringify(split)}`);
+  await host.keyboard.press('e'); await wait(700);
+  check((await where(guest)).every(q => q[1]), 'guest does not see both players inside the dungeon');
+
+  // Warning circles: the guest's own screen decides whether it was hit. Make host and guest disagree about where
+  // the guest stands (its position reports are held back while it steps 300 px aside) and drop a circle on each spot.
+  await guest.evaluate(() => {
+    const send = WebSocket.prototype.send; window.__holdState = true;
+    WebSocket.prototype.send = function (d) { if (window.__holdState && String(d).includes('"k":"state"')) return; return send.call(this, d); };
+    window.__riftboundDebug.peek().slots.find(s => !s.remote).avatar.x += 300;
+  });
+  const circleOn = async spot => {
+    const hp = () => host.evaluate(id => window.__riftboundDebug.peek().slots.find(s => s.id === id).avatar.hp, id);
+    const pos = await (spot === 'host' ? host : guest).evaluate(id => { const a = window.__riftboundDebug.peek().slots.find(s => s.id === id).avatar; return { x: a.x, y: a.y }; }, id);
+    for (const p of [host, guest]) await p.evaluate(id => { window.__riftboundDebug.peek().slots.find(s => s.id === id).avatar.inv = 0; }, id);
+    const before = await hp();
+    await host.evaluate(q => window.__riftboundDebug.spawnDungeonMark(q.x, q.y), pos);
+    await wait(2200);
+    return Math.round(before - await hp());
+  };
+  const circles = { dodgedOnOwnScreen: await circleOn('host'), standingInItOnOwnScreen: await circleOn('guest') };
+  check(circles.dodgedOnOwnScreen === 0, `the guest dodged a dungeon circle on its own screen but lost ${circles.dodgedOnOwnScreen} health`);
+  check(circles.standingInItOnOwnScreen > 0, 'the guest stood in a dungeon circle on its own screen and was not hurt');
+  await guest.evaluate(() => { window.__holdState = false; });
+
+  // First wing: the guest starts it and fights with its own mouse; the host only stands by.
+  await host.evaluate(() => { const D = window.__riftboundDebug, r = D.dungeonDetails().rooms[0]; for (const s of D.peek().slots) Object.assign(s.avatar, { x: r.x + s.id * 20, y: r.y, tp: (s.avatar.tp || 0) + 1 }); });
+  await wait(700); await guest.keyboard.press('e'); await wait(900);
+  const foes = p => p.evaluate(() => window.__riftboundDebug.peek().enemies.filter(e => e.dungeonMob && e.hp > 0).length);
+  const started = [await foes(host), await foes(guest)];
+  check(started[0] > 0 && started[0] === started[1], `guardians on host/guest: ${started}`);
+  let bossMax = 0, cleared = false;
+  for (const end = Date.now() + 90000; Date.now() < end && !cleared;) {
+    const t = await guest.evaluate(() => { const D = window.__riftboundDebug, P = D.peek(), c = D.cam(), me = P.slots.find(s => !s.remote).avatar, e = P.enemies.filter(e => e.dungeonMob && e.hp > 0).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0]; return { stage: D.dungeonDetails().state.stage, boss: P.enemies.find(e => e.dungeonBoss)?.max || 0, at: e && { x: e.x - c.x, y: e.y - c.y } }; });
+    bossMax = Math.max(bossMax, t.boss); cleared = t.stage === 1;
+    if (t.at) { const x = Math.max(5, Math.min(1275, t.at.x)), y = Math.max(5, Math.min(640, t.at.y)); await guest.mouse.move(x, y); await guest.mouse.down(); await guest.keyboard.press('3'); await wait(250); await guest.mouse.up(); if (Math.hypot(x - 640, y - 400) > 250) await guest.mouse.click(x, y, { button: 'right' }); }
+    await host.evaluate(() => { for (const s of window.__riftboundDebug.peek().slots) if (s.avatar.hp > 0) s.avatar.hp = 4000; });
+  }
+  check(cleared, 'the two players could not clear the first wing online');
+  check(bossMax === Math.round(2350 * 1.64), `Thornmaw health for two players: ${bossMax}`);
+  await wait(500);
+  const relic = await guest.evaluate(() => window.__riftboundDebug.peek().slots.find(s => !s.remote).bag.some(i => /Thornmaw/.test(i.name)));
+  check(relic, 'the guest did not get its own Thornmaw relic');
+  return { guestOrigin: origin, circleDamage: circles, guardiansOnBoth: started, thornmawHp: bossMax, guestGotRelic: relic };
+}
+
+const results = {};
+for (const [name, fn] of Object.entries({ classes, soloDungeonAndSave, onlineDungeon })) {
+  try { results[name] = await fn(); } catch (e) { problems.push(`${name} crashed: ${e.message}`); }
+}
+for (const b of browsers) await b.close();
+console.log(JSON.stringify(results, null, 1));
+if (problems.length) { console.error('COVENANT TEST FAILED\n- ' + problems.join('\n- ')); process.exit(1); }
+console.log('Covenant test passed');

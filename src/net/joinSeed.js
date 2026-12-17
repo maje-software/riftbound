@@ -2,7 +2,7 @@
 // the same world straight away (no wrong map, no reload). Shows progress on the title screen.
 import { connectRelay } from './transport.js';
 
-export function worldRevision(){return 'deep-wilds-2';}
+export function worldRevision(){return 'verdant-covenant-1';}
 
 export function fetchHostSeed(room, params) {
   const btn = document.getElementById('start'), sub = document.getElementById('sub');

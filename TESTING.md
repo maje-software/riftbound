@@ -3,7 +3,7 @@
 ## Automated tests (run after every change)
 
 ```
-npm test               # starts its own dev server and relay; runs all six suites below
+npm test               # starts its own dev server and relay; runs all eight suites below
 npm run test:soak      # ~34 simulated minutes; needs `npm run dev` running
 ```
 
@@ -14,6 +14,8 @@ npm run test:soak      # ~34 simulated minutes; needs `npm run dev` running
 | Co-op replay (`tests/coop-replay.mjs`) | Two bot players beat Amathis, N'Zhaloth, arena waves and the Rift Warden together; a far-away player must not break a fight; checks health scaling, both players' progression, damage, loot and list limits; fingerprint vs `tests/golden/replay-coop.json` |
 | Network (`tests/net-test.mjs`) | Host and guest in two browsers through the relay with simulated lag: seed hand-off, movement both ways, guest damages enemies, guest-detected bullet hit lowers HP on the host, bogus jumps refused, downed + revived over the network, leaving. `--lag 50 --jitter 10` for 100 ms between players |
 | Lobby (`tests/lobby-test.mjs`) | Host and guest through the title screen: name, colour, Host, a bad code hint, Join with a typed code; both see the right names and different colours; typing doesn't trigger game keys |
+| Deep Wilds (`tests/deep-wilds.mjs`) | World size, number of discoveries, waypoints, quests and chests; a guarded cache pays out once |
+| Covenant (`tests/covenant.mjs`) | All four classes chosen in the lobby and their attacks; chests locked until their guards die; level-25 dungeon gate; a bot clears all three wings and gets the rewards; save and reload through the settings panel; host and guest enter the dungeon and clear the first wing through the relay |
 | Golden replay (`tests/replay.mjs`) | A scripted bot plays ~7 simulated minutes (spawn area, getting hit, Blood God, ritual + N'Zhaloth, arena, NULL, chests, shop, shards + Rift Warden) with seed 12345 and fixed 1/60 s steps. The state is fingerprinted every 5 s and must match `tests/golden/replay.json`. Also fails if any entity list grows past its limit |
 
 When the replay fails it prints the first checkpoint that differs and the first differing fields (compared with the previous run).
@@ -44,7 +46,7 @@ Tip: hold the original side by side in `legacy/riftbound_null_evolution.html` (o
 **Main quest**
 - [ ] Claim 3 Ember Shards; quest panel counts them
 - [ ] Shrine with 3 shards awakens the Rift Warden; boss bar shows
-- [ ] Killing the Rift Warden leads to the victory screen; PLAY AGAIN reloads
+- [ ] Killing the Rift Warden gives a relic and XP, and the world stays open
 
 **Optional encounters**
 - [ ] Dogmonkey waves arrive; 10 kills summon N'Zhaloth; phases II/III change; defeat drops loot and stops waves

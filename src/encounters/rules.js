@@ -3,7 +3,7 @@ import { toast } from '../core/events.js';
 import { state } from '../core/state.js';
 import { fights } from './fights.js';
 
-// Is any fight going on, other than the ones named? encounterActive('warden') ignores the Rift Warden.
+// Is any fight going on, other than the ones named? encounterActive('blood') ignores Amathis.
 export function encounterActive(...except) {
   return fights().some((f) => f.busy() && !except.includes(f.id));
 }

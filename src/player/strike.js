@@ -5,11 +5,11 @@ import { ownerOf } from '../core/party.js';
 import { asPlayer, curSlot, frostNovaFx, mouseWorld, player, projectiles } from '../core/state.js';
 import { isBlood } from '../encounters/blood.js';
 import { damageCow } from '../enemies/cows.js';
-import { canHit, dealSpellDamage, defeatEnemy, hitWarden } from './combat.js';
+import { canHit, dealSpellDamage, defeatEnemy } from './combat.js';
 import { moveEntity } from '../world/collision.js';
-import { boss, cows, enemies } from '../world/map.js';
+import { cows, enemies } from '../world/map.js';
 
-export const isHeavy = (t) => t === boss || isBlood(t) || t.dungeonBoss || (t.r || 0) >= 40;
+export const isHeavy = (t) => isBlood(t) || t.dungeonBoss || (t.r || 0) >= 40;
 // Everything that can be hit within r of a point, nearest first.
 export function foesNear(x, y, r, withCows = true) {
   const list = [];
@@ -19,13 +19,11 @@ export function foesNear(x, y, r, withCows = true) {
   };
   for (const e of enemies) if (canHit(e)) add(e);
   if (withCows) for (const c of cows) if (c.hp > 0) add(c);
-  if (boss.alive) add(boss);
   return list.sort((a, b) => a[0] - b[0]).map((q) => q[1]);
 }
 // Damage any target as the current player (crits, numbers, aggro, mastery XP and kills included).
 export function strike(t, amount, skill) {
-  if (t === boss) hitWarden(amount, skill);
-  else if (cows.includes(t)) damageCow(t, amount, skill);
+  if (cows.includes(t)) damageCow(t, amount, skill);
   else {
     dealSpellDamage(t, amount, skill);
     if (t.hp <= 0) defeatEnemy(t);
@@ -49,7 +47,7 @@ export function poison(t, damagePerSecond, seconds) {
 }
 // Once per tick on the host: stuns run out, poison bites once a second (as the player who applied it).
 export function updateAfflictions(dt) {
-  for (const t of [...enemies, ...cows, boss]) {
+  for (const t of [...enemies, ...cows]) {
     if (t.hp <= 0) {
       if (t.stun) t.stun = 0;
       if (t.poison) t.poison = null;

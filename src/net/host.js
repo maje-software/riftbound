@@ -28,7 +28,7 @@ import { chooseOrigin } from '../player/origins.js';
 import { freeColor } from '../ui/lobby.js';
 import { chests } from '../world/chests.js';
 import { clampY, groundY, layerOf } from '../world/layers.js';
-import { boss, cows, enemies, shards } from '../world/map.js';
+import { cows, enemies } from '../world/map.js';
 
 // ---- Host side ----
 export function netHostReceive(d, from) {
@@ -118,7 +118,7 @@ export function netHostReceive(d, from) {
       player.inv = Math.max(player.inv, clamp(+d.inv || 0, 0, 3));
       if (player.hp <= 0) {
         state.dead = true;
-        endScreen(false);
+        endScreen();
       }
     });
   }
@@ -169,7 +169,6 @@ function buildSnapshot(g, events) {
     }),
     progress: compact(g.progress),
     chests: chests.map((c, i) => (c.openedBy && c.openedBy.has(g.id) ? i : -1)).filter((i) => i >= 0),
-    shards: shards.map((s) => s.got),
   };
   if (g.privDirty) {
     g.privDirty = false;
@@ -201,8 +200,6 @@ function buildSnapshot(g, events) {
   pack(cows, msg.c, msg.cids);
   for (const id of g.sentEnts) if (!cur.has(id)) enc.forget('e' + id);
   g.sentEnts = cur;
-  const db = enc.diff('boss', compact(boss));
-  if (db) msg.boss = db;
   for (const f of fights()) {
     const d = f.state && enc.diff('fight ' + f.id, pruneEnc(f.state, f.syncSkip || []));
     if (d) (msg.enc ??= {})[f.id] = d;

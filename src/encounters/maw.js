@@ -51,17 +51,17 @@ const living = () => mawParty().filter((s) => !s.sim.dead);
 const hit = (k) => k * (110 + 9.5 * maw.level); // before defense
 
 const LINES = {
-  enter: 'Come in. You must be so tired. Leave your name at the door.',
-  choir: 'Sing with us. It only hurts until you stop being you.',
-  hall: 'They were so afraid, you know. All of them. I took that away.',
-  wake: ['There you are.', 'I have been saving a place for you.', 'Come here. Let me make it stop.'],
-  phase2: 'Look who I have kept for you. They would so like to come home.',
-  phase3: 'You are hurting me. I forgive you. I forgive you. I FORGIVE YOU.',
-  phase4: 'Then let me finish. Let me only finish the sentence.',
-  swallow: ['Open wide.', 'Into the light, little ones.', 'Hush now. All of you. All of it.'],
-  brand: 'You. I choose you.',
-  wipe: 'There. Was that so hard?',
-  dead: 'Oh. It is… dark in here. Is somebody there? I… was only… hungry.',
+  enter: 'Come in, come in. You must be tired.',
+  choir: 'Sing with us. You’ll like it here.',
+  hall: 'They were all so frightened when they came to me. They aren’t any more.',
+  wake: ['There you are.', 'I’ve been keeping a place for you.', 'Come here and let me help you.'],
+  phase2: 'Some of the people you’ve lost are in here with me. Shall I fetch them?',
+  phase3: 'That hurts. I forgive you, but please stop.',
+  phase4: 'Let me finish what I was saying.',
+  swallow: ['Come in, all of you.', 'Hold still. It won’t take long.', 'Hush now.'],
+  brand: 'You. I’d like you next.',
+  wipe: 'There. That wasn’t so bad, was it?',
+  dead: 'It’s dark. Is somebody there? I was only hungry.',
 };
 // Spoken to everybody inside: subtitle and voice.
 function speak(text, who = 'SERAPHEL') {

@@ -1,5 +1,5 @@
 // The people of Dawnhold, city of the Dawnward Legion. Places are relative to the middle of the plaza (world/strongholds.js).
-// lines: what they say when there is nothing else to talk about, one set per visit. job, vendor, faith: what they offer.
+// lines: what they say when there is nothing else to talk about, one set per visit. after: other lines once a task is done (the last one counts). job, vendor, faith: what they offer.
 const gold = { coat: '#b8432a', trim: '#ffd27a' };
 export const DAWNHOLD = [
   {
@@ -20,15 +20,28 @@ export const DAWNHOLD = [
       hatColor: '#d9a441',
       eyes: '#4d6f8a',
     },
+    after: {
+      dawn5: [
+        [
+          'Corvin’s written me eleven pages about what the Ember does to people. I’ve read them twice. Keep it to yourself for now.',
+        ],
+      ],
+      dawn8: [
+        [
+          'I’m getting the boots off the soldiers and the ploughs out of the sheds. There’s a field up north that hasn’t seen barley in nine years.',
+          'Sit down for a while, if you’ve got the time. There’s no hurry any more.',
+        ],
+      ],
+    },
     lines: [
       [
-        'You have thirty heartbeats of my time. Use them.',
-        'I had a farm once. Barley. The Rift opened in the north field, and by morning there was no north.',
+        'What is it? I’ve got a few minutes.',
+        'I was a farmer before all this. Barley, mostly. People forget that, and some days I do too.',
       ],
+      ['I write to the families myself. It takes most of the night, but they shouldn’t have to hear it from a clerk.'],
       [
-        'They call me cruel in Veilspire. I have written four thousand letters to four thousand mothers. I know exactly what I am.',
+        'It’s the Ember that keeps the hall this warm. You get used to it. When I’m away from the city I can’t sleep for the cold.',
       ],
-      ['The Ember keeps us warm. I do not ask it why. Perhaps I should.'],
     ],
   },
   {
@@ -42,8 +55,8 @@ export const DAWNHOLD = [
     voice: 'man-old',
     look: { coat: '#8a6a3a', trim: '#e8d9b4', hair: '#cfc8bb', beard: '#d8d2c6', style: 'bald', longBeard: true },
     lines: [
-      ['Boots, blades, bandages. In that order. Nobody ever wins a war barefoot.'],
-      ['Count your fingers before you leave. Not because of me. Because of the axe rack.'],
+      ['Need boots? Everybody asks me for swords, and then they walk to the front with holes in their shoes.'],
+      ['I count everything on these shelves twice a day. If something goes missing, I’ll know about it.'],
     ],
   },
   {
@@ -55,10 +68,13 @@ export const DAWNHOLD = [
     faith: 'ember',
     voice: 'woman',
     look: { coat: '#c25a2c', trim: '#fff0c0', hair: '#c0562a', style: 'long', aura: '#ff9a3c', hat: 'flower' },
+    after: {
+      dawn5: [['We still sing, but we sing with the fires low now. It sounds better, to be honest. You can hear everybody.']],
+    },
     lines: [
       [
-        'We do not worship the fire. We sing to it, so that it does not feel alone.',
-        'Once, it sang back. The whole choir wept. It was in a language none of us knew.',
+        'The choir practises at noon and at dusk, if you’d like to come and listen. We sing to the Ember.',
+        'Last winter it sang back. We all heard it. Nobody knew the language, and I’ve been trying to write it down ever since.',
       ],
     ],
   },
@@ -71,9 +87,20 @@ export const DAWNHOLD = [
     vendor: 'books',
     voice: 'man-old',
     look: { coat: '#4a4e6b', trim: '#d8c48a', hair: '#e4e0d4', face: 'glasses', style: 'wild', beard: '#e4e0d4' },
+    after: {
+      dawn7: [
+        [
+          'I’ve hung Emmerich’s portrait in the hall, where I can see it. I write down one thing about him every day. Today it was that he was afraid of geese.',
+        ],
+      ],
+    },
     lines: [
-      ['Every book here was pulled from a fire. That is why they smell like that. That is also why most of them end early.'],
-      ['The word "Rift" first appears in a cookbook. I have read it nine times. The recipe is for bread.'],
+      [
+        'Welcome to the library, or what’s left of it! We pulled these books out of a fire, so I must apologise for the smell, and for the ones that stop halfway through.',
+      ],
+      [
+        'Are you looking for something in particular? I have treatises for every talent, and a surprisingly good history of bread.',
+      ],
     ],
   },
   {
@@ -86,8 +113,10 @@ export const DAWNHOLD = [
     voice: 'woman-low',
     look: { coat: '#5c3a2a', trim: '#e0913c', hair: '#2a1c18', skin: '#9a6a48', style: 'bun' },
     lines: [
-      ['If it bends, it is mine. If it breaks, somebody else made it.'],
-      ['I forged a ring for the Marshal once. She wears it on a chain, under the armour. Do not tell her I told you.'],
+      ['If something’s broken, leave it on the bench. If you want something new, the prices are on the board. I don’t haggle.'],
+      [
+        'I made the Marshal’s wedding ring, years ago. She still wears it on a chain under her armour. You didn’t hear that from me.',
+      ],
     ],
   },
   {
@@ -100,8 +129,8 @@ export const DAWNHOLD = [
     voice: 'man',
     look: { coat: '#6a5230', trim: '#c9a24e', hair: '#6a3a1c', hat: 'wide', hatColor: '#5a4426', beard: '#6a3a1c' },
     lines: [
-      ['Horses know who you are before you do. This one thinks you are hungry.'],
-      ['Never mount up in a fight. The horse has more sense than you and will leave.'],
+      ['That’s Biscuit. He’ll eat your sleeve if you stand there.'],
+      ['Don’t try to ride into a fight. A horse will throw you off as soon as something hits it, and you can’t really blame it.'],
     ],
   },
   {
@@ -113,7 +142,11 @@ export const DAWNHOLD = [
     vendor: 'changer',
     voice: 'man-high',
     look: { coat: '#2f4a3e', trim: '#f2c84e', hair: '#1f1a18', face: 'glasses', hat: 'cap' },
-    lines: [['Bone to coin, coin to crystal, crystal to regret. The house takes very little. The house takes it every time.']],
+    lines: [
+      [
+        'I change one currency into another. Bones, hides, crystals, coins. There’s a small fee each time, and no, I can’t waive it.',
+      ],
+    ],
   },
   {
     id: 'sabatine',
@@ -126,10 +159,11 @@ export const DAWNHOLD = [
     look: { coat: '#7a2a44', trim: '#f0c2a0', hair: '#1c1420', style: 'bun', skin: '#b98660' },
     lines: [
       [
-        'Sit anywhere the chairs are dry.',
-        'That corner is kept free for the ones who are late. Some of them are eleven years late. We still set the cup.',
+        'Sit wherever you like, except for the corner table. That’s for the lads who haven’t come back yet. We still put their cups out.',
       ],
-      ['The band only knows two songs. The second one is the first one, slower.'],
+      [
+        'I hear most things in here. If you’re after one of the rare beasts, give me three coins and I’ll tell you where it was last seen.',
+      ],
     ],
   },
   {
@@ -141,7 +175,7 @@ export const DAWNHOLD = [
     vendor: 'alchemist',
     voice: 'man-high',
     look: { coat: '#4d6a3a', trim: '#b6ff7a', hair: '#8ad06a', style: 'wild', face: 'glasses', aura: '#9aff8a' },
-    lines: [['Drink it fast. Not because of the taste. Because of the bottle. The bottle is not supposed to do that.']],
+    lines: [['Drink it all in one go, and then put the bottle down. They do burst sometimes. It’s rare! It’s fairly rare.']],
   },
   {
     id: 'petra',
@@ -152,7 +186,11 @@ export const DAWNHOLD = [
     vendor: 'gems',
     voice: 'woman',
     look: { coat: '#3d5a86', trim: '#9fe0ff', hair: '#d8b26a', style: 'braids' },
-    lines: [['A gem is a mistake the mountain made beautifully. I only help it to admit that.']],
+    lines: [
+      [
+        'I can set a gem in anything you’re wearing. Choose carefully, though. Once it’s in, I can’t get it out again without breaking it.',
+      ],
+    ],
   },
   {
     id: 'odo',
@@ -163,7 +201,7 @@ export const DAWNHOLD = [
     vendor: 'gambler',
     voice: 'man',
     look: { coat: '#6a3a6a', trim: '#ffd27a', hair: '#141214', face: 'patch', hat: 'cap', hatColor: '#2a1c2c' },
-    lines: [['Everybody wins eventually. That is what the stall is built on.']],
+    lines: [['Step up and try your luck! Somebody won a legendary blade here only last week. I can’t remember who.']],
   },
   {
     id: 'gerda',
@@ -175,7 +213,9 @@ export const DAWNHOLD = [
     voice: 'woman-low',
     look: { coat: '#5a4632', trim: '#dcc9a2', hair: '#b3612c', style: 'braids', face: 'scar', hat: 'horns' },
     lines: [
-      ['There are ten beasts in this world worth a song. I have met six. I have seven scars. Do not ask about the seventh.'],
+      [
+        'See that empty spot on the wall? That’s for the next one. I’ve hunted six of the rare beasts so far, and I’ve got a scar from every one of them.',
+      ],
     ],
   },
   {
@@ -187,7 +227,11 @@ export const DAWNHOLD = [
     voice: 'man-low',
     guard: true,
     look: { ...gold, hair: '#5a3a24', beard: '#5a3a24', hat: 'helm', hatColor: '#d9a441' },
-    lines: [['See the circles on the floor? When one lights up, leave it. That is the whole art of war. The rest is shoes.']],
+    lines: [
+      [
+        'The circles on the floor are for practice. When one lights up, get out of it. Every big enemy gives you a warning like that, and most people get hurt because they wanted one more swing.',
+      ],
+    ],
   },
   {
     id: 'pip',
@@ -199,8 +243,8 @@ export const DAWNHOLD = [
     voice: 'child',
     look: { coat: '#c8862c', trim: '#fff', hair: '#a5561c', hat: 'cap', hatColor: '#8f3420' },
     lines: [
-      ['I am faster than every horse in the city except Biscuit.', 'Biscuit cheats. Biscuit IS a horse.'],
-      ['The statue moves at night. I have proof. The proof is that I saw it.'],
+      ['I’m the fastest messenger in the whole city! Only Biscuit’s faster, and he’s a horse, so that doesn’t count.'],
+      ['The statue in the square moves at night. I stayed up and watched it! Nobody believes me.'],
     ],
   },
   {
@@ -211,7 +255,7 @@ export const DAWNHOLD = [
     y: -300,
     voice: 'man-low',
     look: { coat: '#3c3f48', trim: '#8a8f9a', hair: '#70737c', hat: 'hood', hatColor: '#2c2f38' },
-    lines: [['I read the stones aloud in the evening. Nobody should go a whole day without hearing their name.']],
+    lines: [['I read all the names out loud every evening. It takes about two hours. You’re welcome to stay and listen.']],
   },
   {
     id: 'tessaly',
@@ -221,7 +265,11 @@ export const DAWNHOLD = [
     y: -596,
     voice: 'woman',
     look: { coat: '#4f7a4a', trim: '#ffe0f0', hair: '#e6c478', hat: 'flower', style: 'long' },
-    lines: [['The roses grow toward the Rift, not toward the sun. I turned the pots. They turned back.']],
+    lines: [
+      [
+        'These roses ought to turn towards the sun, but they all lean towards the Rift. I’ve turned the pots around twice, and by the next morning they’d turned back.',
+      ],
+    ],
   },
   {
     id: 'bram',
@@ -231,7 +279,11 @@ export const DAWNHOLD = [
     y: 104,
     voice: 'man',
     look: { coat: '#7a6a58', trim: '#a89a80', hair: '#4a3a2c', style: 'wild' },
-    lines: [['I bet Odo that I would never end up in here. So really, I am up two coins.']],
+    lines: [
+      [
+        'I owe Odo forty coins, so he had me locked up until I can pay him. And I can’t earn anything while I’m locked up. I don’t think he’s thought this through.',
+      ],
+    ],
   },
   {
     id: 'sera',
@@ -242,7 +294,11 @@ export const DAWNHOLD = [
     voice: 'woman-low',
     guard: true,
     look: { ...gold, hair: '#2c1c14', hat: 'helm', hatColor: '#f0c65c', skin: '#a8744e' },
-    lines: [['Nineteen of us hold this wall. You will hear that we cannot die. We can. We are simply very busy.']],
+    lines: [
+      [
+        'There are nineteen of us guarding this wall. If you ever have to fight one of us, watch the ground. We always mark where we’re going to hit. It’s only fair.',
+      ],
+    ],
   },
   {
     id: 'nan',
@@ -252,7 +308,7 @@ export const DAWNHOLD = [
     y: 361,
     voice: 'woman-old',
     look: { coat: '#a8564a', trim: '#fff0d8', hair: '#efe9de', style: 'bun' },
-    lines: [['Meat pie, love. Do not look at the dogmonkey pen. There is no dogmonkey pen.']],
+    lines: [['Meat pies, love, fresh this morning. It’s beef. I don’t know why everyone keeps asking.']],
   },
   {
     id: 'ansel',
@@ -262,6 +318,10 @@ export const DAWNHOLD = [
     y: 120,
     voice: 'man-high',
     look: { coat: '#8a94a8', trim: '#e86a5a', hair: '#e0d0a8', hat: 'cap', hatColor: '#3f4a6a' },
-    lines: [['I have painted the sunrise here every morning for a year.', 'Look at them in a row. The sun is getting closer.']],
+    lines: [
+      [
+        'I paint the sunrise from this spot every morning. Last night I put all of this year’s pictures in a row, and the sun gets a little bigger in every one. I thought it was my mistake, so I measured it.',
+      ],
+    ],
   },
 ];

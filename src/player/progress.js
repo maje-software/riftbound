@@ -5,11 +5,10 @@ import { baseStats, curSlot, gear, player, skills, state } from '../core/state.j
 import { blood } from '../encounters/blood.js';
 import { frontierSites } from '../encounters/frontier.js';
 import { tonicGives } from '../items/tonics.js';
+import { discovered } from '../world/discoveries.js';
+import { regionAt, regions } from '../world/regions.js';
 import { faithGives } from './faith.js';
 import { classOf, raceOf } from './origins.js';
-import { discovered } from '../world/discoveries.js';
-import { shards } from '../world/map.js';
-import { regionAt, regions } from '../world/regions.js';
 
 export const UNBURNT = 'Vestments of the Unburnt';
 export const setPieces = (name) => Object.values(gear).filter((i) => i?.set === name).length;
@@ -74,9 +73,6 @@ export function gainXp(amount) {
     toast(`LEVEL ${player.level} · EMBER BOLTS GROW STRONGER`);
     burst(player.x, player.y, '#ffe08a', 24);
   }
-}
-export function count() {
-  return shards.filter((s) => s.got).length;
 }
 export function gainSkillXp(index, amount = 2) {
   const sk = skills[index];
@@ -162,15 +158,6 @@ export function setupProgress() {
       value: () => progress().chests,
       xp: 25,
       coins: 36,
-    },
-    {
-      id: 'warden',
-      name: 'A Beacon Rekindled',
-      desc: 'Defeat the Rift Warden.',
-      goal: 1,
-      value: () => +progress().bosses.includes('warden'),
-      xp: 38,
-      coins: 45,
     },
     {
       id: 'god',

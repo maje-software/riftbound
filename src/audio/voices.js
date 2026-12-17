@@ -1,6 +1,9 @@
 // Voice acting: the browser reads the lines aloud, with another voice for every kind of person. Without voices: a murmur.
+// Switched off for now (VOICES_ON): conversations are text only until there is something better than computer voices.
 import { audio, audioMuted } from './audio.js';
 import { frontSettings } from '../ui/frontierPanel.js';
+
+export const VOICES_ON = false;
 
 // who: 'm', 'f' · pitch and rate as the browser understands them (1 = normal) · tone: the murmur's frequency
 const KINDS = {
@@ -38,7 +41,7 @@ function voiceFor(kind, name) {
   for (const c of name) n = (n * 31 + c.charCodeAt(0)) >>> 0;
   return list[n % list.length];
 }
-const volume = () => (audioMuted ? 0 : (frontSettings.voices ?? 0.8));
+const volume = () => (!VOICES_ON || audioMuted ? 0 : (frontSettings.voices ?? 0.8));
 export const voicesWork = () => voices().length > 0;
 
 // Says a text. onWord(index) tells which letter is being spoken, where the browser knows it.

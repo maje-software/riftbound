@@ -1,6 +1,6 @@
 # RIFTBOUND — Verdant Covenant (Multiplayer)
 
-A dark-fantasy action RPG that runs in the browser. Explore the Hollow, reclaim the Ember Shards and fight
+A dark-fantasy action RPG that runs in the browser. Join one of two warring cities, follow its story and fight
 optional god bosses, alone or **online with up to 4 players total**.
 
 **Play:** https://maje-software.github.io/riftbound/ *(once deployed, see [DEPLOY.md](DEPLOY.md))*

@@ -10,7 +10,7 @@ import { people } from '../quests/people.js';
 import { markOf } from '../quests/talk.js';
 import { CITY, buildings, cityWalls, roads } from '../world/city.js';
 import { groundY, layerOf, onGround } from '../world/layers.js';
-import { enemies, shards, shrine, traders } from '../world/map.js';
+import { enemies, traders } from '../world/map.js';
 import { regions } from '../world/regions.js';
 import { rivers } from '../world/rivers.js';
 import { MAW_ARENA, MAW_CHOIR, MAW_HALLS } from '../world/sanctuary.js';
@@ -199,17 +199,23 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
     const k = SHEET / OVERWORLD_WIDTH;
     g.globalAlpha = layer === 'ground' ? 1 : 0.22;
     g.imageSmoothingEnabled = true;
-    g.drawImage(
-      sheet,
-      0,
-      0,
-      sheet.width,
-      sheet.height,
-      X(0),
-      h / 2 - view.y * view.scale,
-      (sheet.width / k) * view.scale,
-      (sheet.height / k) * view.scale,
-    );
+    // Only the part in view: enlarging the whole sheet every frame is what made the atlas stutter.
+    const left = Math.max(0, Math.floor((view.x - w / 2 / view.scale) * k) - 1),
+      top = Math.max(0, Math.floor((view.y - h / 2 / view.scale) * k) - 1),
+      wide = Math.min(sheet.width - left, Math.ceil((w / view.scale) * k) + 3),
+      high = Math.min(sheet.height - top, Math.ceil((h / view.scale) * k) + 3);
+    if (wide > 0 && high > 0)
+      g.drawImage(
+        sheet,
+        left,
+        top,
+        wide,
+        high,
+        X(left / k),
+        h / 2 + (top / k - view.y) * view.scale,
+        (wide / k) * view.scale,
+        (high / k) * view.scale,
+      );
     g.globalAlpha = 1;
     if (blood > 0) {
       g.fillStyle = `rgba(120,0,24,${blood * 0.4})`;
@@ -256,8 +262,6 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
           put(p.x, p.y, `${p.name} · ${p.title}`, (x, y) =>
             sign(g, x, y, p.vendor ? '◈' : '✦', p.vendor ? '#ffd477' : '#d8ccff', 13),
           );
-    put(shrine.x, shrine.y, 'The Beacon', (x, y) => dot(g, x, y, 4, '#ffe18a'));
-    for (const s of shards) if (!s.got) put(s.x, s.y, 'Ember Shard', (x, y) => diamond(g, x, y, 5, '#6ffff0'));
   }
   for (const f of fights()) {
     for (const [x, y, color, r = 3, mark] of f.marks?.() || [])

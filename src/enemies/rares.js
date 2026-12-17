@@ -107,15 +107,15 @@ function updateRares(dt) {
 }
 // What a tavern knows: marks one living rare on the map for a while.
 export function rareNews() {
-  if (!pay({ coin: 3 })) return ['Information wants to be free. I do not.'];
+  if (!pay({ coin: 3 })) return ['It’s three coins, and you haven’t got them.'];
   const here = rareTypes.filter((t) => rares[t] && !rares[t].left),
     told = (progress().rumours ??= {}),
     next = here.find((t) => !(told[t] > state.time)) || here[0];
-  if (!next) return ['Quiet out there today. Too quiet. Have another.'];
+  if (!next) return ['I haven’t heard a thing today, sorry. Have a drink for your money.'];
   told[next] = state.time + 900;
   return [
-    `Somebody came in white as milk. Says that they have seen ${ROSTER[next].name}.`,
-    'I have put a cross on your map. Do leave the good boots behind, in case you do not come back for them.',
+    `A trader came in this morning, white as a sheet, and swore they’d seen ${ROSTER[next].name}.`,
+    'I’ve marked the place on your map. Be careful, that one’s dangerous.',
   ];
 }
 

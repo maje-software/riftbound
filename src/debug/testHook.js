@@ -64,20 +64,7 @@ import { discoveries, wildDecor } from '../world/discoveries.js';
 import { exploring } from '../world/exploring.js';
 import { BANNERS } from '../world/front.js';
 import { ledges } from '../world/ledges.js';
-import {
-  arena,
-  boss,
-  cows,
-  enemies,
-  merchant,
-  npcs,
-  obstacles,
-  shards,
-  shrine,
-  startingBloodAltar,
-  traders,
-  trees,
-} from '../world/map.js';
+import { arena, cows, enemies, merchant, npcs, obstacles, startingBloodAltar, traders, trees } from '../world/map.js';
 import { regionAt, regionWeights } from '../world/regions.js';
 import { bridges, inWater, rivers } from '../world/rivers.js';
 import { aeris, islands, windRings } from '../world/sky.js';
@@ -154,9 +141,6 @@ function simSnapshot() {
     gear,
     bag,
     lootState,
-    shards,
-    shrine,
-    boss,
     enemies,
     cows,
     projectiles,
@@ -186,9 +170,6 @@ export function setupTestHook() {
     gear,
     bag,
     lootState,
-    shards,
-    shrine,
-    boss,
     enemies,
     cows,
     projectiles,
@@ -319,9 +300,6 @@ export function setupTestHook() {
         player,
         enemies,
         cows,
-        boss,
-        shards,
-        shrine,
         chests,
         arena,
         merchant,

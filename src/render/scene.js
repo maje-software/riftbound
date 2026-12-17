@@ -1,33 +1,31 @@
 // draw(): the whole frame, in order. Minimap and vignette.
-import { ABYSS_BORDER, NORTH_EXPANSION, OVERWORLD_WIDTH, far, world } from '../core/constants.js';
+import { ABYSS_BORDER, NORTH_EXPANSION, OVERWORLD_WIDTH, far, pocketAt, world } from '../core/constants.js';
 import { terrainSmooth } from '../core/math.js';
 import { player } from '../core/state.js';
 import { blood, worldBloodAmount } from '../encounters/blood.js';
 import { drawDungeonScene } from '../encounters/dungeon.draw.js';
 import { dungeonEntrance, dungeonInside } from '../encounters/dungeon.js';
 import { drawGate } from '../encounters/gate.draw.js';
-import { count } from '../player/progress.js';
+import { drawMawScene } from '../encounters/maw.draw.js';
+import { landClear } from '../world/city.js';
+import { layerOf } from '../world/layers.js';
+import { npcs, structures, trees } from '../world/map.js';
 import { drawCombat, drawParty, drawTradersAndChests } from './actors.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { drawDeepScene } from './caves.js';
 import { drawCity } from './city.js';
-import { drawPerson } from './people.js';
-import { drawMawScene } from '../encounters/maw.draw.js';
-import { pocketAt } from '../core/constants.js';
 import { setShakeValue, shake } from './effects.js';
 import { encounterArt } from './encounterArt.js';
 import { drawContinuousGround } from './ground.js';
 import { drawVignette } from './minimap.js';
 import { drawMountain } from './mountain.js';
 import { drawCaveMouths, drawLedges } from './outlands.js';
+import { drawPerson } from './people.js';
 import { drawRivers } from './rivers.js';
 import { drawCloudVeil, drawSkyScene } from './sky.js';
 import { drawFloatingMonument, drawWeirdTree } from './trees.js';
 import { drawTravellers } from './war.js';
 import { drawLightning, drawWeather } from './weather.js';
-import { landClear } from '../world/city.js';
-import { layerOf } from '../world/layers.js';
-import { npcs, shards, shrine, structures, trees } from '../world/map.js';
 
 export function draw() {
   if (dungeonInside(player.x, player.y)) {
@@ -194,65 +192,6 @@ export function draw() {
   drawTradersAndChests(inView);
   // The people of the Keep and of Hearthmere
   for (const n of npcs) if (inView(n.x, n.y, 55)) drawPerson(n);
-  // shard pedestals
-  shards.forEach((s, i) => {
-    if (!inView(s.x, s.y, 55)) return;
-    ctx.save();
-    ctx.translate(s.x, s.y);
-    ctx.fillStyle = '#5e5544';
-    ctx.beginPath();
-    ctx.ellipse(0, 9, 24, 12, 0, 0, Math.PI * 2);
-    ctx.fill();
-    if (!s.got) {
-      ctx.shadowBlur = 22;
-      ctx.shadowColor = '#69f4ed';
-      ctx.fillStyle = '#8cfff0';
-      ctx.beginPath();
-      ctx.moveTo(0, -25);
-      ctx.lineTo(13, -3);
-      ctx.lineTo(0, 17);
-      ctx.lineTo(-13, -3);
-      ctx.closePath();
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = '#d5fff8';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    } else {
-      ctx.fillStyle = '#2d756b';
-      ctx.beginPath();
-      ctx.arc(0, 0, 7, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  });
-  // shrine
-  if (inView(shrine.x, shrine.y, 85)) {
-    ctx.save();
-    ctx.translate(shrine.x, shrine.y);
-    ctx.fillStyle = '#555447';
-    ctx.beginPath();
-    ctx.ellipse(0, 14, 55, 26, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#c2a66b';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.arc(0, 0, 37, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.shadowBlur = shrine.active ? 28 : 12;
-    ctx.shadowColor = '#74e9df';
-    ctx.strokeStyle = count() === 3 ? '#7dfff0' : '#718f85';
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.arc(0, 0, 25, -Math.PI / 2, Math.PI * 1.5);
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = '#e7d59b';
-    ctx.font = 'bold 11px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('BEACON', 0, 57);
-    ctx.restore();
-  }
   drawCombat(inView);
   if (blood.state === 'defeated' && blood.after > 0) {
     ctx.save();

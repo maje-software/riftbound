@@ -14,8 +14,14 @@ export const WANDERERS = [
     job: 'envoy',
     voice: 'man',
     look: { coat: '#5f7f5a', trim: '#f0e0b0', hair: '#7a4a2c', beard: '#7a4a2c' },
+    after: {
+      dawn8: [['They’re writing to each other directly now, so I’m out of work. I’ve never been so pleased about anything.']],
+      veil8: [['They’re writing to each other directly now, so I’m out of work. I’ve never been so pleased about anything.']],
+    },
     lines: [
-      ['Dawnhold wants the Rift sealed. Veilspire wants it open. I want one dinner where nobody draws a map on the tablecloth.'],
+      [
+        'I carry messages between the two cities, since they won’t talk to each other. Last month I got them to agree on what day it was. It took nine days.',
+      ],
     ],
   },
   {
@@ -27,7 +33,8 @@ export const WANDERERS = [
     vendor: 'stable',
     voice: 'man-low',
     look: { coat: '#6a4a30', trim: '#d8b070', hair: '#3a2a1c', beard: '#3a2a1c', skin: '#b98660' },
-    lines: [['You can walk across the whole world, you know. People do. Their feet look like roots.']],
+    after: { horse2: [['How’s she treating you? Check her shoes once in a while, and don’t give her the sweet apples.']] },
+    lines: [['Looking for a horse? You’ll be glad of one. It’s a long walk to anywhere from here.']],
   },
   {
     id: 'osk',
@@ -46,7 +53,11 @@ export const WANDERERS = [
       beard: '#e8e4da',
       longBeard: true,
     },
-    lines: [['Four gods, four shrines, forty years. They all asked me the same question. I am still working on the answer.']],
+    lines: [
+      [
+        'I’ve spent forty years walking from shrine to shrine, and I never did settle on a god. If you’re looking for one, ask me. I’ve tried them all.',
+      ],
+    ],
   },
   {
     id: 'bracken',
@@ -58,7 +69,9 @@ export const WANDERERS = [
     voice: 'woman-old',
     look: { coat: '#3d5a34', trim: '#c9e08a', hair: '#8a9a6a', style: 'wild', hat: 'flower', aura: '#9adf7a' },
     lines: [
-      ['Before the Rift, before the Ember, there was a root. It is still growing. It is in no hurry, and that frightens gods.'],
+      [
+        'The Old Root was here long before the Rift, and I look after this bit of it. Sit down for a while if you like. The moss is dry.',
+      ],
     ],
   },
   {
@@ -70,7 +83,11 @@ export const WANDERERS = [
     faith: 'light',
     voice: 'man',
     look: { coat: '#f0e8d0', trim: '#e0a83c', hair: '#fff6d8', hat: 'halo', eyes: '#e0a83c', aura: '#fff0b0' },
-    lines: [['Welcome! Welcome. It forgives you. It forgives everybody. Nobody has ever come back to complain.']],
+    lines: [
+      [
+        'Welcome, welcome! Whatever you’ve done, the First Light forgives you. People come to us so upset, and they’re so calm by the time they go in.',
+      ],
+    ],
   },
   {
     id: 'ivo',
@@ -80,10 +97,12 @@ export const WANDERERS = [
     y: far(6000) + 260,
     voice: 'man-low',
     look: { coat: '#4a5a60', trim: '#c0b090', hair: '#50545c', hat: 'wide', hatColor: '#3a444a', beard: '#8a8e94' },
+    after: {
+      dawn8: [['Nobody’s brought me anyone in weeks. I’ve planted some beans.']],
+      veil8: [['Nobody’s brought me anyone in weeks. I’ve planted some beans.']],
+    },
     lines: [
-      [
-        'Both armies cross this field. I carry the ones who do not cross back. Nobody asks which colour. They are all the same weight.',
-      ],
+      ['I bury the ones who don’t go home, from both armies. Nobody pays me, but nobody stops me either. Mind where you step.'],
     ],
   },
   {
@@ -103,7 +122,20 @@ export const WANDERERS = [
       hat: 'helm',
       hatColor: '#9ac8c0',
     },
-    lines: [['He said: hold the lance, I will be back before supper.', 'I do not eat any more, but I still think about supper.']],
+    after: {
+      ride4: [
+        [
+          'We’re nearly ready to go. Sir Evander wants to say goodbye to everybody in the March first, and there are a lot of them.',
+          'Is Solis being good?',
+        ],
+      ],
+    },
+    lines: [
+      [
+        'I’m waiting for Sir Evander. He told me to hold his lance, and he said he’d be back before supper.',
+        'I don’t get hungry any more, but I’m saving him some.',
+      ],
+    ],
   },
   {
     id: 'widow',
@@ -114,7 +146,11 @@ export const WANDERERS = [
     vendor: 'grave',
     voice: 'woman-low',
     look: { coat: '#26363a', trim: '#8fffe0', face: 'skull', hair: '#e8e4d8', hat: 'hood', hatColor: '#1c2a2e', aura: '#8fffe0' },
-    lines: [['They marched for a king who promised that nobody would die. He kept his promise. Look at them.']],
+    lines: [
+      [
+        'My husband’s out there, marching in the fourth rank. I see him go past about twice a year. When you put any of them to rest, bring me the dust and I’ll trade you for it.',
+      ],
+    ],
   },
   {
     id: 'keeper',
@@ -128,10 +164,10 @@ export const WANDERERS = [
     look: { coat: '#5a5348', trim: '#fff0b0', hair: '#3c352c', hat: 'hood', hatColor: '#4a4338', face: 'mask', aura: '#ffe9a0' },
     lines: [
       [
-        'Do not look straight at the door. It smiles.',
-        'I was an usher. We brought them in singing. Then one day I held the door a moment too long, and I heard the chewing.',
+        'Don’t look straight at the door. I used to be an usher here. I led people in for years, and I believed every word of it. Then one day I was slow to close up, and I saw what happens to them.',
+        'If you’re going in, look at what I’ve got first. It might help.',
       ],
-      ['Its name is Seraphel. It loves you. That is not a lie. That is the horror of it.'],
+      ['It’s called Seraphel. It says it loves everybody. I think it means it, and it eats them all the same.'],
     ],
   },
   // ---- Secrets ------------------------------------------------------------------------------------------------------
@@ -146,11 +182,11 @@ export const WANDERERS = [
     vendor: 'cow',
     look: { face: 'cow', hat: 'wide', hatColor: '#c9a24e', trim: '#8a5a1c', coat: '#f0eadb', aura: '#fff0c0' },
     faith: 'moo',
+    after: { cow1: [['The meeting was three hours long and it was all about grass. I’ve never been so happy.']] },
     lines: [
       [
-        'Moo.',
-        'Sorry. Force of habit. I have been undercover for eleven years.',
-        'They know, you see. All of them. They are only waiting for somebody to ask politely.',
+        'Moo. Oh! Hello. Sorry, I’ve been undercover with this herd for eleven years, and sometimes I forget to switch back.',
+        'They understand everything we say, you know. They just aren’t very interested.',
       ],
     ],
   },
@@ -165,10 +201,10 @@ export const WANDERERS = [
     look: { coat: '#30343c', trim: '#7adfff', hair: '#50443c', face: 'glasses', style: 'wild' },
     lines: [
       [
-        'Oh! You should not be able to get here. I mean: you may. I simply had not finished the paths.',
-        'Do you know how long it takes to place a thousand trees? I do. I did it twice. Somebody asked for twenty percent fewer.',
+        'Oh! You’re not supposed to be able to get here. I haven’t finished the paths yet. Well, have a look around, since you’ve come all this way.',
+        'I placed every single tree in this world, you know. Then somebody asked for twenty percent fewer, so I did it all again.',
       ],
-      ['If you see a bug, it is a moth. If the moth sells you boots, that is also intended.'],
+      ['If you find a bug, do tell me. If it’s the one where a moth sells you boots, that’s on purpose.'],
     ],
   },
   {
@@ -183,8 +219,8 @@ export const WANDERERS = [
     look: { coat: '#2f6a72', trim: '#b8fff0', hair: '#1c3a3c', style: 'long', skin: '#b8d8d0', aura: '#7ae0d8' },
     lines: [
       [
-        'You dropped this. A face. It was floating.',
-        'It looked so worried that I kept it company. You may have it back. Wear it more gently.',
+        'Is this yours? I found it floating in the reeds. It’s your reflection.',
+        'It looked a bit worried, so I kept it company. You can have it back now.',
       ],
     ],
   },
@@ -199,8 +235,8 @@ export const WANDERERS = [
     look: { coat: '#8a5a2a', trim: '#ffd27a', hair: '#8a5a2a', face: 'skull', hat: 'horns', aura: '#ff9a3c' },
     lines: [
       [
-        'Eight bells for the hours of the day. One for the hour that was taken out.',
-        'You are standing in it. Do not be long. Somebody will notice that you are missing.',
+        'There are eight bells in the city, one for each watch. I’m the ninth. They took me down because they said the day was long enough already.',
+        'I still ring, but only people who are lost can hear me. You should probably get going.',
       ],
     ],
   },
@@ -222,10 +258,10 @@ export const WANDERERS = [
       hatColor: '#88a8c8',
       aura: '#d0ecff',
     },
+    after: { cub1: [['How’s the little one? Eating well? Keep it away from thin ice, will you?']] },
     lines: [
       [
-        'Two cubs, they say. The Matriarch has two cubs.',
-        'I can count, child. I have been counting since before there was snow. There were three.',
+        'They’ll tell you that the Matriarch has two cubs. Well, I’ve lived up here longer than anybody, and I’m telling you there were three.',
       ],
     ],
   },
@@ -240,8 +276,8 @@ export const WANDERERS = [
     look: { coat: '#c8a878', trim: '#fff8e0', hair: '#e0c8a0', skin: '#f0dcc0', aura: '#ffe0b0', face: 'mask' },
     lines: [
       [
-        'After you. No, after you. No, really.',
-        'I have walked every road that you did not take. Most of them were shorter. None of them had this view.',
+        'After you. No, please, after you. I insist.',
+        'I’m what you’d be like if you’d always listened to your mother. It’s a nice life, very tidy. I’ve never been anywhere with a view like this, though.',
       ],
     ],
   },
@@ -258,8 +294,8 @@ export const WANDERERS = [
     look: { coat: '#3c5a5a', trim: '#ffe9a0', face: 'skull', hat: 'crown', hair: '#d8d8c8', aura: '#8fffe0' },
     lines: [
       [
-        'I was afraid for them. So I went to the light and asked that none of mine should ever die.',
-        'It was so KIND. It did not even ask for anything. It only smiled, and asked where they all lived.',
+        'I was afraid of losing them. So I asked the light to make sure that none of my people would ever die. It was very kind about it. It only wanted to know where they all lived.',
+        'They’re still out there, marching, and I can’t make it stop. If you can help any of them, please do.',
       ],
     ],
   },
@@ -283,8 +319,8 @@ export const WANDERERS = [
     },
     lines: [
       [
-        'Ah! You have met my cousins. Savages. They eat the traveller WITHOUT a sauce.',
-        'Bring your hides elsewhere, please, I knew some of these people.',
+        'Ah, hello! You’ve met my cousins? I’m so sorry. They eat people raw. They don’t even use salt. I’m ashamed to be related to them.',
+        'And please don’t show me what’s in your bag. I think I recognise that fur.',
       ],
     ],
   },

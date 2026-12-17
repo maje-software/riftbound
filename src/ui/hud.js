@@ -9,13 +9,13 @@ import { frontierEncounter, frontierSites } from '../encounters/frontier.js';
 import { voidEncounter } from '../encounters/null.js';
 import { ritual } from '../encounters/ritual.js';
 import { expansionHint } from '../player/interact.js';
-import { count, progress } from '../player/progress.js';
-import { activeQuests, stepOf, story } from '../quests/journey.js';
+import { progress } from '../player/progress.js';
+import { BOOK, activeQuests, ready, stepOf, story } from '../quests/journey.js';
 import { personById } from '../quests/people.js';
 import { hallAt } from '../world/caves.js';
 import { CITY, inCity } from '../world/city.js';
 import { layerOf } from '../world/layers.js';
-import { arena, boss, cows, enemies, shards, shrine } from '../world/map.js';
+import { arena, cows, enemies } from '../world/map.js';
 import { regionAt, regionWeights, regions } from '../world/regions.js';
 import { islandAt, windRings } from '../world/sky.js';
 import { frontierHint, openFrontPanel } from './frontierPanel.js';
@@ -48,18 +48,32 @@ export function showToast(t) {
   el.classList.add('show');
   toastTimer = 2.1;
 }
-function sayQuest() {
-  let n = count();
-  if (n < 3) {
-    document.getElementById('qtitle').textContent = `Find the Ember Shards · ${n}/3`;
-    document.getElementById('qdesc').textContent = 'Search the glowing ruins. The shards are guarded by creatures of the Hollow.';
-  } else if (!boss.alive && !boss.hp) {
-    document.getElementById('qtitle').textContent = 'The Hollow is safe';
-    document.getElementById('qdesc').textContent = 'The rift has been sealed. The Ember remembers.';
-  } else {
-    document.getElementById('qtitle').textContent = 'Defeat the Rift Warden';
-    document.getElementById('qdesc').textContent = 'The shrine has opened the rift. Destroy its guardian.';
-  }
+// YOUR PURPOSE: the main story. First choosing a side, then its chapters one after the other.
+const purposeTitle = document.getElementById('qtitle'),
+  purposeText = document.getElementById('qdesc');
+function mainGoal() {
+  const side = progress().war?.side;
+  if (!side)
+    return [
+      'Choose a side',
+      'Two armies are fighting over the Rift. Talk to Marshal Voss in Dawnhold and Duchess Ysolde in Veilspire, then join one of them.',
+    ];
+  const q = BOOK.find((q) => q.side === side && q.chapter && !story().done[q.id]);
+  if (!q)
+    return ['Seraphel is dead', 'The story is told. Commanders, rare beasts and the Cleansing Maw still have work for you.'];
+  const giver = personById(q.giver).name,
+    step = stepOf(q);
+  if (step) return [q.title, step.text + (step.count > 1 ? ` · ${story().on[q.id].have || 0}/${step.count}` : '')];
+  if (ready(q)) return [q.title, `Done. Go back to ${giver}.`];
+  return [
+    `Chapter ${q.chapter}: ${q.title}`,
+    `Talk to ${giver} in ${side === 'sun' ? 'Dawnhold' : 'Veilspire'}.${player.level < (q.level || 1) ? ` Meant for level ${q.level}; you are ${player.level}.` : ''}`,
+  ];
+}
+function sayPurpose() {
+  const [head, words] = mainGoal();
+  if (purposeTitle.textContent !== head) purposeTitle.textContent = head;
+  if (purposeText.textContent !== words) purposeText.textContent = words;
 }
 export const skillUI = Array.from(document.querySelectorAll('.skill-slot'), (b, i) => ({
   b,
@@ -190,9 +204,7 @@ export function renderHud() {
   updateTracker();
   updateDungeonHud();
   document.getElementById('hud').style.visibility = blood.state === 'summoning' ? 'hidden' : '';
-  if (count() > 0 || boss.alive || boss.hp === 0) sayQuest(); // keep the intro text until the quest progresses
-  const bossbar = document.getElementById('bossbar');
-  bossbar.style.display = boss.alive ? 'block' : 'none';
+  sayPurpose();
   // Blood God Amathis.
   const be = blood.state === 'fighting' && blood.entity;
   bloodBar.style.display = be ? 'block' : 'none';
@@ -244,16 +256,9 @@ export function renderHud() {
     document.getElementById('hint').classList.remove('show');
   }
   if (!state.started || state.dead || state.won || state.talentsPaused) return;
-  // Player stats, interaction hint, Rift Warden bar (moved from the end of update()).
-  let nearestShard = shards.find((s) => !s.got && Math.hypot(player.x - s.x, player.y - s.y) < 68);
+  // Player stats, interaction hint.
   const nearbyCow = cows.find((c) => c.hp > 0 && Math.hypot(player.x - c.x, player.y - c.y) < 82);
-  near = nearestShard
-    ? 'Press E to claim the Ember Shard'
-    : nearbyCow
-      ? 'Press E to greet the cow'
-      : Math.hypot(player.x - shrine.x, player.y - shrine.y) < 78
-        ? 'Press E at the shrine'
-        : '';
+  near = nearbyCow ? 'Press E to greet the cow' : '';
   near = dungeonHint() || (dungeonInside(player.x, player.y) ? '' : frontierHint() || expansionHint() || near);
   updateExpansionHud();
   updatePaleHud();
@@ -271,16 +276,14 @@ export function renderHud() {
   document.getElementById('levelText').textContent = player.level;
   document.getElementById('xpText').textContent = `${player.xp} / ${player.nextXp} XP`;
   document.getElementById('xpbar').style.width = (player.xp / player.nextXp) * 100 + '%';
-  if (boss.alive) {
-    document.getElementById('bossfill').style.width = (boss.hp / boss.max) * 100 + '%';
-    document.getElementById('bosstext').textContent = Math.ceil((boss.hp / boss.max) * 100) + '%';
-  }
 }
 // The tasks that are going on, below the main purpose.
 const tracker = document.createElement('div');
 let tracked = '';
 function updateTracker() {
-  const list = activeQuests().slice(0, 4),
+  const list = activeQuests()
+      .filter((q) => !q.chapter) // the main story has its own panel
+      .slice(0, 4),
     html = list
       .map((q) => {
         const step = stepOf(q),

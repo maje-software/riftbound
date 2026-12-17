@@ -11,8 +11,9 @@ export const FAITHS = {
     sign: '✦',
     color: '#ff9a4c',
     of: 'the Ember',
-    creed: 'The fire is alone in the dark, and sings so as not to be afraid. Sing with it.',
-    secret: 'On the highest note, the choir hears a second voice. It is not singing. It is swallowing.',
+    creed: 'The Ember kept us alive when the Rift opened. We look after the fire, and we sing to it.',
+    secret:
+      'Listen closely on the highest note. There’s a second voice underneath ours. It’s been there for nine years, and it isn’t one of us.',
     gives: { attack: 3 },
     prayer: { attack: 8 },
     gift: 'more damage',
@@ -24,9 +25,9 @@ export const FAITHS = {
     sign: '☽',
     color: '#cbbdff',
     of: 'the Pale Mother',
-    creed: 'Nobody is ever late to her table. She keeps the chair, and the soup, and the light in the window.',
+    creed: 'The Pale Mother keeps a place at her table for everyone who dies. Nobody is turned away.',
     secret:
-      'She was a cook, once. Somebody’s real mother. She set one place too many, on purpose, and that was the first prayer.',
+      'They say she was an ordinary cook once, who always laid one place too many in case somebody turned up. It’s my favourite story about her.',
     gives: { crit: 2, leech: 0.5 },
     prayer: { crit: 5 },
     gift: 'critical hits, and wounds that close as you strike',
@@ -38,8 +39,9 @@ export const FAITHS = {
     sign: '❧',
     color: '#9adf7a',
     of: 'the Old Root',
-    creed: 'Grow slowly. Hold on. Let the weather be loud.',
-    secret: 'All of the trees in the world are one tree. It has noticed that there are fewer of it. It was told: twenty percent.',
+    creed: 'The Old Root is the oldest of them all. Be patient, and take care of what grows.',
+    secret:
+      'Every tree in the world grows from the same root. It feels it when one is cut down, and lately it has lost a fifth of them.',
     gives: { regen: 0.12, defense: 1 },
     prayer: { regen: 0.4 },
     gift: 'wounds that heal by themselves',
@@ -51,8 +53,8 @@ export const FAITHS = {
     sign: '☼',
     color: '#fff0b0',
     of: 'the First Light',
-    creed: 'You are forgiven. You are forgiven. Come closer. You are forgiven.',
-    secret: 'Seraphel hears every prayer that is spoken here. It is how it learns your name.',
+    creed: 'The First Light forgives you, whatever you’ve done. All you have to do is come closer.',
+    secret: 'Seraphel hears every prayer that is said here. That’s how it learns your name.',
     gives: { haste: 3, defense: 1 },
     prayer: { haste: 10 },
     gift: 'quicker spells and a hide of light',
@@ -66,7 +68,7 @@ export const FAITHS = {
     of: 'the Herd',
     hidden: true,
     creed: 'Moo.',
-    secret: 'Moo. (Translated: “We were here first, and we shall be here after. Please close the gate.”)',
+    secret: 'Moo. (It means: “We were here first. Please close the gate behind you.”)',
     gives: { ride: 4, defense: 1 },
     prayer: { ride: 8 },
     gift: 'faster mounts, and an inner calm',
@@ -140,8 +142,8 @@ export function faithTalk(p) {
       ]
     : gods.length > 1
       ? [
-          'The Ember, for those who burn. The Pale Mother, for those who have lost. The Old Root, for those who stay. The First Light…',
-          'The First Light for those who are very, very tired. I would think twice about that one. But I carry its book. One must be fair.',
+          'I carry the books of four of them, so take your pick. The Ember makes you hit harder. The Pale Mother gives you critical hits, and heals you while you fight. The Old Root closes your wounds by itself.',
+          'The First Light makes you faster. I’d be careful with that one, though. The people who join it all end up with the same smile.',
         ]
       : [FAITHS[gods[0]].creed];
   if (mine && faithRank(f) >= 4) pages.push(FAITHS[f.god].secret);
@@ -155,13 +157,17 @@ export function faithOp(op, id, p) {
     toast(`YOU FOLLOW ${FAITHS[id].name.toUpperCase()}`);
     gameSfx('heal');
     burst(player.x, player.y - 20, FAITHS[id].color, 30);
-    return [FAITHS[id].creed, id === 'light' ? 'It knows your name now. Isn’t that lovely?' : 'Welcome. Wipe your feet.'];
+    return [
+      FAITHS[id].creed,
+      id === 'light' ? 'Wonderful! It knows your name now.' : 'It’s good to have you with us. Come and pray whenever you like.',
+    ];
   }
   if (!offered(p).includes(f.god)) return null;
   const g = FAITHS[f.god];
   if (op === 'pray') {
     const wait = Math.ceil(f.prayed + PRAYER_EVERY - state.time);
-    if (wait > 0 && f.prayed <= state.time) return [`It heard you the first time. (Pray again in ${wait} seconds.)`];
+    if (wait > 0 && f.prayed <= state.time)
+      return [`You’ve only just prayed. Give it a little while. (You can pray again in ${wait} seconds.)`];
     f.prayed = state.time;
     f.ends = state.time + PRAYER_FOR;
     addDevotion(6);
@@ -171,12 +177,12 @@ export function faithOp(op, id, p) {
     // Those who stand with you are blessed as well.
     for (const s of slots)
       if (s.avatar !== player && Math.hypot(s.avatar.x - player.x, s.avatar.y - player.y) < 400) s.avatar.hp = s.avatar.max;
-    return ['…', 'Something very large has just thought about you, briefly, and with approval.'];
+    return ['(Your wounds close. The blessing lasts for ten minutes.)'];
   }
-  if (!canPay({ [g.loves]: 5 })) return ['With empty hands? It is the thought that counts. But it does count.'];
+  if (!canPay({ [g.loves]: 5 })) return ['You’d need five of them for an offering. Come back when you have enough.'];
   pay({ [g.loves]: 5 });
   addDevotion(15);
   burst(player.x, player.y - 20, g.color, 20);
   gameSfx('loot');
-  return ['It is received.'];
+  return ['Thank you, that’s very generous.'];
 }

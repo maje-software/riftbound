@@ -1,0 +1,64 @@
+# The story of RIFTBOUND
+
+What is true in this world, in what order the player finds out, and how everybody talks. Read this before writing a quest
+or a line of dialogue. The texts themselves: `src/quests/book/` (quests) and `src/quests/cast/` (people).
+
+## What is true
+
+- **Nine years ago** the Rift opened in a barley field. Edda Voss and Ysolde, best friends, were standing there. Edda's sons
+  Tomas and Wil and Ysolde's husband were further down the field and were lost. The two women dragged each other out. Each
+  believes she could have saved her family if the other had let go. They haven't spoken since.
+- **The Dawnward Legion** (Edda, Dawnhold) wants to close the Rift. Its Ember fires really do push the Rift back.
+- **The Veilborn Court** (Ysolde, Veilspire) wants it kept open. Its people write letters to their dead and get answers.
+- **Both are being used by Seraphel**, a creature of light behind a breathing door in the far north (the Cleansing Maw, the
+  raid). It feeds on the dead of both armies and on the memories of everybody who sits near the Ember, and it forges the
+  letters so that the war goes on. It means it when it says that it loves everyone.
+- **The real dead** were never behind the Rift. The Hollow Judge turned them away on the road to the Pale Mother.
+- **The Deathless March** (far east): 400 years ago a king asked the light that none of his people should ever die. That was
+  Seraphel too. They can't stop marching. Sir Evander stands at the end of the March and holds the light back.
+
+There are no Ember Shards, no beacon and no Rift Warden any more. They were the objective of the first version and were
+removed on purpose. Don't bring them back.
+
+## What the player finds out
+
+| Chapter (level) | Legion (`dawn1`–`dawn8`) | Court (`veil1`–`veil8`) |
+|---|---|---|
+| 1 (5) | Clears the road; why Edda fights | Clears the road; the letters from the dead |
+| 2 (8) | Varn deserted; his letter warns of a ninth fire | A moth stole the librarian's name and carried it north |
+| 3 (12) | Corvin finds bite marks in old cinders; people forget | Ossian finds one handwriting in all letters |
+| 4 (16) | Edda keeps it secret, needs a banner to win time | Ysolde keeps it secret, needs a banner to win time |
+| 5 (20) | Jory, the Ash Prophet, at the ninth fire | The Hollow Judge; the real dead come home |
+| 6 (25) | Password “the barley field”: Sorrel, then Ivo | Password “the two chairs”: Sorrel, then Ivo |
+| 7 (32) | The cantor; Corvin remembers his brother Emmerich | The cantor; Wilhelmina learns the name Seraphel |
+| 8 (45) | Both armies hold the field, the player enters the raid | The same |
+
+Chapter 6 tells both sides the same facts. If you change one, change the other.
+
+## How people talk
+
+Plain spoken English with contractions. Two to four short pages. Say what happened, where to go and why. The last page of an
+`intro` is the task itself, because it is repeated when the player asks again. A page longer than about 320 letters no longer
+fits the window.
+
+**Avoid** what made the first version sound artificial: riddles and wise sayings, “It is not X. It is Y.”, three short
+fragments in a row, a clever last line on every page, capitals for stress, dramatic pauses, and everybody sounding the same.
+Only a few people are funny, and they don't know it.
+
+| Who | Voice |
+|---|---|
+| Edda | Tired farmer turned commander. Short, practical, gives orders, warm only by accident |
+| Ysolde | Duchess. Polite, dry, composed; admits feelings as if they were a small inconvenience |
+| Corvin | Fussy scholar, delighted by details, gets distracted |
+| The Librarian (Wilhelmina) | 81, formal, precise, unimpressed |
+| Ilka · Nocturne | Kind and feeling guilty · a motherly old nun who calls you “dear” |
+| Ossian | Humble old man, talks about his wife |
+| Sorrel · Ivo | Friendly, chatty diplomat · a working man of few words |
+| Dunstan · Osk | Gruff horseman · cheerful old pilgrim |
+| Gerda · Vae | Loud and hospitable · short and factual |
+| Anselm · Pip · Lark | Children: eager, literal, honest. Anselm has waited for 400 years and never complains |
+| The Cow Whisperer, Pierre, the Architect | The jokes. Completely serious about their nonsense |
+| Seraphel | Gentle and patient, like a nurse. Never shouts, never threatens |
+
+Use they/them for people whose gender isn't given (Moth, for example). `after` in a person's entry gives them other lines once a
+task is done, so that nobody talks about a problem that the player has already solved.

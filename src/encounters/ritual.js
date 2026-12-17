@@ -12,13 +12,13 @@ import { hurtPlayer } from '../player/damage.js';
 import { gainXp } from '../player/progress.js';
 import { enemies } from '../world/map.js';
 
-// One-time optional world boss; never overwrites the original Rift Warden.
+// One-time optional world boss.
 export const ritual = { kills: 0, state: 'hunting', age: 0, x: 0, y: 0, entity: null, marks: [], flash: 0, after: 0 };
 export function recordMonkeyKill(increment = true) {
   if (increment) ritual.kills++;
   if (ritual.state !== 'hunting') return;
 
-  if (ritual.kills < 10 || encounterActive('warden') || player.x >= whiteBorder || state.time < state.ritualRetryAt) return;
+  if (ritual.kills < 10 || encounterActive() || player.x >= whiteBorder || state.time < state.ritualRetryAt) return;
   ritual.state = 'summoning';
   ritual.age = 0;
   ritual.flash = 0.6;

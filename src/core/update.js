@@ -9,7 +9,6 @@ import { asPlayer, frostNovaFx, pickups, player, projectiles, slots, state } fro
 import { fightOf, fights } from '../encounters/fights.js';
 import { ritual } from '../encounters/ritual.js';
 import { encounterActive } from '../encounters/rules.js';
-import { updateWarden } from '../encounters/warden.js';
 import { updateCow } from '../enemies/cows.js';
 import { dogmonkeyConfig, spawnDogmonkeyWave, updateDogmonkey } from '../enemies/dogmonkeys.js';
 import { updateMob } from '../enemies/mobs.js';
@@ -68,7 +67,7 @@ export function update(dt) {
   }
   for (const slot of alivePlayers())
     if (!pocketAt(slot.avatar.x, slot.avatar.y) && onGround(slot.avatar)) asPlayer(slot, () => discoverRegion());
-  if (!encounterActive('warden') && ritual.state === 'hunting') {
+  if (!encounterActive() && ritual.state === 'hunting') {
     const s = pickAlive((p) => p.avatar.x < whiteBorder && onGround(p.avatar) && !inCity(p.avatar.x, p.avatar.y));
     if (s) {
       state.dogmonkeyWaveIn -= dt;
@@ -120,7 +119,6 @@ export function update(dt) {
     }
     asPlayer(nearestAlive(en), () => updateMob(en, dt));
   }
-  updateWarden(dt);
   // Enemy bullets hit whichever living player they touch first.
   tickEnemyShots(dt);
   if (everyoneDown()) return;

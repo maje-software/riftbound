@@ -107,7 +107,7 @@ function drawDogmonkey(e) {
   ctx.fillStyle = '#ff5279';
   ctx.fillRect(e.x - 20, e.y - 33, 40 * clamp(e.hp / e.max, 0, 1), 4);
 }
-export function drawCreature(e, isBoss) {
+export function drawCreature(e) {
   const art = encounterArt()[fightOf(e)?.id];
   if (art) {
     art.mob(e);
@@ -219,9 +219,8 @@ export function drawCreature(e, isBoss) {
     ctx.arc(r * 0.82, -r * 0.3, 1.8, 0, Math.PI * 2);
     ctx.fill();
   } else {
-    ctx.fillStyle = isBoss
-      ? '#672e56'
-      : e.kind === 'brute' || e.kind === 'boneguard'
+    ctx.fillStyle =
+      e.kind === 'brute' || e.kind === 'boneguard'
         ? '#67405c'
         : e.kind === 'archer'
           ? '#526b55'
@@ -236,9 +235,8 @@ export function drawCreature(e, isBoss) {
   }
   if (e.kind !== 'demon' && e.kind !== 'demonArcher') {
     ctx.shadowBlur = 0;
-    ctx.fillStyle = isBoss
-      ? '#672e56'
-      : e.kind === 'brute' || e.kind === 'boneguard'
+    ctx.fillStyle =
+      e.kind === 'brute' || e.kind === 'boneguard'
         ? '#67405c'
         : e.kind === 'archer'
           ? '#526b55'
@@ -267,7 +265,7 @@ export function drawCreature(e, isBoss) {
     ctx.arc(r * 0.32, -r * 0.12, 3, 0, Math.PI * 2);
     ctx.fill();
   } else {
-    ctx.fillStyle = isBoss ? '#ff8b9f' : e.rare ? '#ffe39a' : '#e6a3bd';
+    ctx.fillStyle = e.rare ? '#ffe39a' : '#e6a3bd';
     ctx.beginPath();
     ctx.arc(-r * 0.35, -r * 0.15, r * 0.22, 0, Math.PI * 2);
     ctx.arc(r * 0.35, -r * 0.15, r * 0.22, 0, Math.PI * 2);
@@ -287,7 +285,7 @@ export function drawCreature(e, isBoss) {
   ctx.restore();
   ctx.fillStyle = '#271b2b';
   ctx.fillRect(e.x - r, e.y - r - 12, r * 2, 4);
-  ctx.fillStyle = isBoss ? '#ff6c91' : e.rare ? '#ffc45c' : '#df7f9e';
+  ctx.fillStyle = e.rare ? '#ffc45c' : '#df7f9e';
   ctx.fillRect(e.x - r, e.y - r - 12, r * 2 * clamp(e.hp / e.max, 0, 1), 4);
 }
 

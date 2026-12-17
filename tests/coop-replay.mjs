@@ -63,7 +63,6 @@ const result = await page.evaluate(() => {
     if (slot.sim.dead) { D.hold(false); return; }
     let e = null, bd = 650;
     for (const x of P.enemies) { if (x.hp <= 0 || !filter(x)) continue; const d = Math.hypot(x.x - p.x, x.y - p.y); if (d < bd) { bd = d; e = x; } }
-    if (P.boss.alive) { const d = Math.hypot(P.boss.x - p.x, P.boss.y - p.y); if (d < bd) e = P.boss; }
     // Revive a downed teammate first.
     const down = P.slots.find(o => o !== slot && o.sim.downed);
     if (down) { D.hold(false); if (i % 10 === 0) D.moveTo(down.avatar.x + 15, down.avatar.y); return; }
@@ -117,18 +116,12 @@ const result = await page.evaluate(() => {
   step(9, () => { for (const s of P.slots) { D.use(s.id); const a = Math.atan2(s.avatar.y - v.y, s.avatar.x - v.x) + 0.3; D.moveTo(v.x + Math.cos(a) * 170, v.y + Math.sin(a) * 170); } });
   step(40, both(fighterFor(S1, null), fighterFor(S2, null)));
 
-  label = 'shards + rift warden'; buff();
-  for (const s of P.shards) { tp(s.x, s.y); D.use(2); D.interact(); D.use(null); step(0.5); }
-  tp(P.shrine.x + 30, P.shrine.y); D.use(1); D.interact(); D.use(null); step(0.2);
-  checks.wardenMaxHp = P.boss.max;
-  step(80, both(fighterFor(S1, null), fighterFor(S2, null)));
-
   const pl = s => ({ level: s.avatar.level, bag: s.bag.length, coins: s.lootState.coins, skillLevels: s.skills.map(k => k.level).join('/') });
   return {
     checkpoints, peak, checks, stats, wipes,
     summary: {
-      simSeconds: Math.round(simT), wardenDefeated: !!P.boss.defeated, bloodState: P.blood.state, ritual: P.ritual.state, arenaBestWave: P.arena.best,
-      nullState: v.state, nullVictories: v.victories, shards: P.shards.filter(s => s.got).length, player1: pl(S1), player2: pl(S2),
+      simSeconds: Math.round(simT), bloodState: P.blood.state, ritual: P.ritual.state, arenaBestWave: P.arena.best,
+      nullState: v.state, nullVictories: v.victories, player1: pl(S1), player2: pl(S2),
     },
   };
 });
@@ -148,8 +141,6 @@ want(c.farAwayPlayer.nullState === 'dormant', 'NULL was summoned during the Bloo
 want(s.bloodState === 'defeated', 'Amathis was not defeated together');
 want(s.ritual === 'defeated', "N'Zhaloth was not defeated together");
 want(s.arenaBestWave >= 1, 'no arena wave cleared together');
-want(s.wardenDefeated, 'the Rift Warden was not defeated together');
-want(c.wardenMaxHp === 315, `Rift Warden health not scaled for two players (got ${c.wardenMaxHp}, want 315)`);
 want(s.player1.level > 1 && s.player2.level > 1, 'both players should have levelled up');
 want(result.stats[1].hurt > 0 && result.stats[2].hurt > 0, 'both players should have taken damage');
 want(s.player1.bag > 3 && s.player2.bag > 3, 'both players should have collected loot');

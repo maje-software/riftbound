@@ -62,13 +62,6 @@ export function equipRelic(i) {
   toast('EQUIPPED · ' + it.name);
 }
 const namedRelics = {
-  warden: {
-    equipSlot: 'offhand',
-    name: 'Beaconheart',
-    icon: '◈',
-    stats: { vitality: 12, attack: 4, defense: 8 },
-    rarity: 'Rare',
-  },
   horror: {
     equipSlot: 'head',
     name: 'Crown of the Thousand Eyes',

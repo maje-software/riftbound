@@ -1,17 +1,15 @@
 // The E key: what is nearby, its hint text, and what happens.
 import { burst, toast } from '../core/events.js';
-import { partyScale } from '../core/party.js';
 import { player, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
-import { dungeon, dungeonInside, dungeonInteract } from '../encounters/dungeon.js';
+import { dungeonInside, dungeonInteract } from '../encounters/dungeon.js';
 import { fights } from '../encounters/fights.js';
 import { frontierInteract } from '../encounters/frontier.js';
 import { voidEncounter } from '../encounters/null.js';
 import { openShop } from '../items/shop.js';
 import { pleases } from './faith.js';
-import { count } from './progress.js';
 import { chestGuardCount, nearestChest, openChest } from '../world/chests.js';
-import { boss, cows, shards, shrine, traders } from '../world/map.js';
+import { cows, traders } from '../world/map.js';
 
 export function interact() {
   if (
@@ -42,29 +40,6 @@ export function interact() {
     toast('MOO! · THE COW NUDGES YOUR HAND');
     burst(cow.x, cow.y - 12, '#f4e5c7', 5);
     return;
-  }
-  let shard = shards.find((q) => !q.got && Math.hypot(player.x - q.x, player.y - q.y) < 55);
-  if (shard) {
-    shard.got = true;
-    player.hp = Math.min(player.max, player.hp + 15);
-    toast('EMBER SHARD CLAIMED · +15 VITALITY');
-    return;
-  }
-  if (Math.hypot(player.x - shrine.x, player.y - shrine.y) < 68) {
-    if (dungeon.active) {
-      toast('FINISH THE VERDANT COVENANT FIRST');
-      return;
-    }
-    if (count() === 3) {
-      if (!boss.alive && boss.hp === 0) {
-        toast('THE BEACON IS RESTORED · EXPLORE THE FRONTIERS');
-      } else if (!boss.alive) {
-        boss.max = Math.round(180 * partyScale(shrine));
-        boss.hp = boss.max;
-        boss.alive = true;
-        toast('THE RIFT WARDEN HAS AWAKENED');
-      }
-    } else toast(`THE SHRINE NEEDS ${3 - count()} MORE SHARD${count() === 2 ? '' : 'S'}`);
   }
 }
 const nearTrader = () => traders.find((t) => Math.hypot(player.x - t.x, player.y - t.y) < 78);

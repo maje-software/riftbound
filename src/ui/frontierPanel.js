@@ -1,5 +1,6 @@
 // Atlas, journal, forge and settings panel (G Q F O), key bindings.
 import { audio } from '../audio/audio.js';
+import { VOICES_ON } from '../audio/voices.js';
 import { clearInput, queueAction } from '../core/actions.js';
 import { NET, manualMode } from '../core/session.js';
 import { bag, gear, lootState, player, state } from '../core/state.js';
@@ -16,7 +17,7 @@ import { renderQuality, resize, setRenderQuality } from '../render/canvas.js';
 import { setShakeValue } from '../render/effects.js';
 import { campaignData, saveCampaign } from '../save/campaign.js';
 import { discovered, discoveries, discoveryNear } from '../world/discoveries.js';
-import { atForge, safeTravel, waypoints } from '../world/waypoints.js';
+import { atForge, waypoints } from '../world/waypoints.js';
 import { guideHtml, setGuidePage } from './guide.js';
 import { mountAtlas } from './mapFrame.js';
 import { activePanel, togglePanel } from './panels.js';
@@ -120,10 +121,7 @@ export function renderFrontPanel() {
   if (frontTab === 'map')
     el.innerHTML =
       '<div id="atlas"><canvas></canvas><div class="mapTip"></div></div>' +
-      `<p><b>Wheel</b> zooms, <b>drag</b> moves, <b>click</b> marks a place. <span style="color:#8dffe0">◆</span> a waypoint: click to travel when you are safe (attune them with E first) · <span style="color:#ffd23c">! ?</span> tasks · <span style="color:#ffd477">◈</span> shops and <span style="color:#d8ccff">✦</span> priests when you zoom in · <span style="color:#ff9a3c">●</span> rare beasts you have heard of.</p><p>Waypoints: ${p.waypoints.length} of ${waypoints.length}</p><div class="frontGrid">${waypoints
-        .filter((w) => p.waypoints.includes(w.id))
-        .map((w) => btn('travel', w.id, w.name, !safeTravel()))
-        .join('')}</div>`;
+      `<p><b>Wheel</b> zooms, <b>drag</b> moves, <b>click</b> marks a place. <span style="color:#8dffe0">◆</span> a waypoint: click to travel when you are safe (attune them with E first) · <span style="color:#ffd23c">! ?</span> tasks · <span style="color:#ffd477">◈</span> shops and <span style="color:#d8ccff">✦</span> priests when you zoom in · <span style="color:#ff9a3c">●</span> rare beasts you have heard of.</p>`;
   if (frontTab === 'map')
     mountAtlas(document.getElementById('atlas'), (id) => queueAction({ type: 'frontAction', op: 'travel', id }));
   if (frontTab === 'guide') el.innerHTML = guideHtml();
@@ -164,7 +162,7 @@ export function renderFrontPanel() {
       .map((it) => `<article><div>${safeText(it.name)}</div>${btn('salvage', it.id, 'SALVAGE', !atForge())}</article>`)
       .join('')}`;
   if (frontTab === 'settings')
-    el.innerHTML = `<p>Music <input data-setting="music" type="range" min="0" max="1" step=".02" value="${frontSettings.music}"></p><p>Effects <input data-setting="fx" type="range" min="0" max="1" step=".02" value="${frontSettings.fx}"></p><p>Voices <input data-setting="voices" type="range" min="0" max="1" step=".05" value="${frontSettings.voices}"> <small>read aloud by your browser</small></p><p>Small map <input data-setting="mapSize" type="range" min="150" max="620" step="10" value="${frontSettings.mapSize}"></p><p>Graphics <select data-setting="quality">${['auto', 'low', 'high'].map((x) => `<option ${x === frontSettings.quality ? 'selected' : ''}>${x}</option>`).join('')}</select></p><label><input type="checkbox" data-setting="shake" ${frontSettings.shake ? 'checked' : ''}> Screen shake</label> <label><input type="checkbox" data-setting="flashes" ${frontSettings.flashes ? 'checked' : ''}> Lightning flashes</label> <label><input type="checkbox" data-setting="fps" ${frontSettings.fps ? 'checked' : ''}> FPS</label><hr><h3>Movement and spell keys</h3><div class="frontGrid">${Object.entries(
+    el.innerHTML = `<p>Music <input data-setting="music" type="range" min="0" max="1" step=".02" value="${frontSettings.music}"></p><p>Effects <input data-setting="fx" type="range" min="0" max="1" step=".02" value="${frontSettings.fx}"></p>${VOICES_ON ? `<p>Voices <input data-setting="voices" type="range" min="0" max="1" step=".05" value="${frontSettings.voices}"> <small>read aloud by your browser</small></p>` : ''}<p>Small map <input data-setting="mapSize" type="range" min="150" max="620" step="10" value="${frontSettings.mapSize}"></p><p>Graphics <select data-setting="quality">${['auto', 'low', 'high'].map((x) => `<option ${x === frontSettings.quality ? 'selected' : ''}>${x}</option>`).join('')}</select></p><label><input type="checkbox" data-setting="shake" ${frontSettings.shake ? 'checked' : ''}> Screen shake</label> <label><input type="checkbox" data-setting="flashes" ${frontSettings.flashes ? 'checked' : ''}> Lightning flashes</label> <label><input type="checkbox" data-setting="fps" ${frontSettings.fps ? 'checked' : ''}> FPS</label><hr><h3>Movement and spell keys</h3><div class="frontGrid">${Object.entries(
       frontSettings.bindings,
     )
       .map(

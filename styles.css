@@ -21,8 +21,6 @@ kbd{font:inherit;color:#f2f8ff;background:#20384b;border:1px solid #547085;borde
 #hint.show{opacity:1}
 #toast{position:absolute;left:50%;top:22%;transform:translate(-50%,-10px);opacity:0;padding:11px 18px;font-size:13px;color:#fff;transition:.25s;text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0)}
-#bossbar{position:absolute;left:50%;top:18px;transform:translateX(-50%);width:min(360px,70vw);display:none}
-#bossbar .bar{height:9px;margin:5px 0 0;background:#351c2b}#bossfill{background:linear-gradient(90deg,#ed4b78,#ff9a76)}
 #overlay{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 45%,#102b3bdf,#040a12f5);z-index:5}
 #card{width:min(560px,calc(100vw - 32px));padding:clamp(22px,5vw,42px);text-align:center}
 #card .eyebrow{font-size:10px;letter-spacing:.35em;color:var(--cyan);font-weight:800}
@@ -37,7 +35,7 @@ button:active{transform:translateY(1px)}
 .pad button,.actionpad button{padding:0;background:#132b3dcc;color:#eaf4ff;border:1px solid #b2d8e533;box-shadow:none;border-radius:10px;font-size:17px}
 .pad button:nth-child(1){grid-column:2}.pad button:nth-child(2){grid-column:1;grid-row:2}.pad button:nth-child(3){grid-column:2;grid-row:2}.pad button:nth-child(4){grid-column:3;grid-row:2}
 .actionpad{display:flex;gap:9px;align-items:end;pointer-events:auto}.actionpad button{width:55px;height:55px;border-radius:50%;font-size:11px;font-weight:900}
-@media(max-width:700px){#stats{width:150px}#quest{top:auto;bottom:112px;right:12px;width:185px}#brand{min-width:0}#bottom{display:none}#mobile{display:flex}#top{left:10px;top:10px;gap:6px}#quest{right:10px}#bossbar{top:12px}}
+@media(max-width:700px){#stats{width:150px}#quest{top:auto;bottom:112px;right:12px;width:185px}#brand{min-width:0}#bottom{display:none}#mobile{display:flex}#top{left:10px;top:10px;gap:6px}#quest{right:10px}}
 
 #skillbar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:7px;pointer-events:auto}
 .skill-slot{width:62px;padding:7px 5px;background:linear-gradient(145deg,#132d40ee,#091827ee);border:1px solid #6c9aa766;border-radius:10px;color:#eaf4ff;text-align:center;cursor:pointer}

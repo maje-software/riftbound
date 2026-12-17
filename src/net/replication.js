@@ -75,7 +75,7 @@ export function eidOf(e) {
 export function eventVisibleTo(e, s) {
   if (e.type === 'natureVoice') return e.pid === s.id;
   if (LOCAL_ONLY_EVENTS.has(e.type)) return e.pid === undefined || e.pid === s.id;
-  if (e.pid === 0 || e.type === 'victory') return true;
+  if (e.pid === 0) return true;
   const a = s.avatar,
     near = (x, y) => Math.abs(x - a.x) < 1400 && Math.abs(y - a.y) < 1000;
   if (e.type === 'burst') return near(e.x, e.y);

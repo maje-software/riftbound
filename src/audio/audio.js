@@ -348,7 +348,7 @@ export function updateAudio() {
     intense =
       bloodIntense ||
       (dungeonInside(player.x, player.y) && ['trash', 'boss'].includes(dungeon.mode)) ||
-      encounterActive('blood', 'dungeon', 'warden');
+      encounterActive('blood', 'dungeon');
   if (nextMusic > ac.currentTime + 0.12) return;
   if (nextMusic < ac.currentTime - 0.25) nextMusic = ac.currentTime + 0.02;
   const weights = regionWeights(player.x, player.y);

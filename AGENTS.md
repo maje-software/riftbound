@@ -4,6 +4,24 @@ Browser action RPG (canvas 2D, no framework), solo or online co-op for up to 4. 
 
 **How to use this file:** find your task in "Where do I change…", open only those files, follow the rules, run the tests.
 Every file in `src/` starts with a one-line comment saying what it is for. Don't read the whole codebase.
+Writing quests or dialogue: read `STORY.md` first. Keep this file up to date as part of every change.
+
+## What the game is now
+
+The player picks a class and race, explores, and joins one of two warring cities. **The main goal is the faction storyline**
+(eight chapters per side, ending in the raid on Seraphel); the panel "YOUR PURPOSE" always shows its next step (`mainGoal()` in
+`ui/hud.js`). Around it: the war for five banners, a dungeon, optional bosses, rare beasts, gods, mounts, shops, sky and caves.
+
+Decisions that are easy to undo by mistake:
+
+- **Voices are switched off** (`VOICES_ON` in `audio/voices.js`), code kept: browser voices sounded bad, something better may come later.
+- **The Ember Shards, the beacon and the Rift Warden are gone on purpose.** Old saves still load.
+- **No friendly fire.** A party always serves the same side. Up to four players, all in Europe (about 100 ms lag).
+- The atlas (G) has **no list of waypoints**: one travels by clicking on the map.
+- Bosses must punish running in circles: they aim ahead (`encounters/predict.js`), and every hit must have a visible warning first.
+- Forests were thinned several times on request (`TREE_DENSITY`); don't add trees without being asked.
+
+Wished for later: weather that also follows the time of day, better voice acting.
 
 ## Where do I change…
 
@@ -24,7 +42,6 @@ Every file in `src/` starts with a one-line comment saying what it is for. Don't
 | Relics, rarity, equipping, potions | `items/gear.js` |
 | Vesper's shop / forge, quest claims, fast travel | `items/shop.js` / `items/forge.js` |
 | Regular enemies / cows / dogmonkeys | `enemies/mobs.js` / `enemies/cows.js` / `enemies/dogmonkeys.js` |
-| Rift Warden (main quest) | `encounters/warden.js` |
 | N'Zhaloth | `encounters/ritual.js` + `encounters/ritual.draw.js` |
 | Blood God Amathis | `encounters/blood.js` + `encounters/blood.draw.js` |
 | Black Death arena | `encounters/arena.js` + `encounters/arena.draw.js` |
@@ -59,7 +76,7 @@ Every file in `src/` starts with a one-line comment saying what it is for. Don't
 | **Quests and storylines**: the texts, steps and rewards | `quests/book/dawn.js` (Legion), `quests/book/veil.js` (Court), `quests/book/roads.js` (everybody, mounts) |
 | The people: who they are, where they stand, what they say, secrets | `quests/cast/dawnhold.js`, `quests/cast/veilspire.js`, `quests/cast/wanderers.js` (all together: `quests/people.js`); looks: `render/people.js` |
 | How quests work (kinds of steps, counting, rewards) / conversations and answers | `quests/journey.js` / `quests/talk.js` |
-| The box with the talking portrait, SPACE / voices | `ui/dialogue.js` / `audio/voices.js` |
+| The box with the talking portrait, SPACE / voices (switched off: `VOICES_ON`) | `ui/dialogue.js` / `audio/voices.js` |
 | Things in the cities that answer to E (fountain, ducks, graves…) | `quests/curios.js` |
 | Things to pick up for quests, shrines, people and riders in the world | `render/quests.js` |
 | The gods: devotion, prayers, gifts | `player/faith.js` |
@@ -119,6 +136,8 @@ input → `core/actions.js` → `core/update.js` (60 ticks/s) → events → `ui
 
 **Adding a quest:** one object in a file of `quests/book/` (the fields are explained at the top of `quests/journey.js`); its giver must be in `quests/cast/`. Nothing else is needed: marks, tracker, journal, map and saving follow. `tests/factions.mjs` plays every quest to the end.
 
+**Writing what people say:** see `STORY.md` (what is true, who knows it, how each person talks). `after` gives a person new lines once a task is done.
+
 **Adding a person or a trader:** one object in `quests/cast/`, `vendor: '…'` points at a shop in `items/vendors.js`.
 
 **Adding a boss or event** (copy the shape of `encounters/matriarch.js`):
@@ -130,6 +149,12 @@ input → `core/actions.js` → `core/update.js` (60 ticks/s) → events → `ui
 
 Never check for a specific boss outside its own files; add a field to the description object instead.
 
+**Saves:** `save/campaign.js` writes one JSON per browser (`version: 1`). New fields on `progress` need no migration if they are created when missing (`progress().x ??= …`). If you remove something, loading an old save must still work.
+
+**Speed:** the game should hold 60 fps. Draw only what is in view (`inView`), bake what doesn't change into a sprite (`render/sprites.js`) or the map sheet, and let far-away creatures rest (`RESTS` in `core/update.js`). Things that move under the mouse must repaint on `requestAnimationFrame`, not on a timer.
+
+**Style:** Prettier with `.prettierrc.json` (130 wide, single quotes), files under 900 lines, dialogue with ’ and “ ”.
+
 ## Commands and tests
 
 ```
@@ -137,6 +162,11 @@ npm run dev        # http://localhost:5173  (?seed=12345 fixed map · ?coop=2 bo
 npm run relay      # needed for online play on your machine
 npm test           # everything, under two minutes; starts its own servers (npm test -- dungeon: only matching suites)
 ```
+
+**Seeing it:** `node tests/look.mjs out.png edda --keys e` saves a picture at a person (or at `x y`); look at it after every change to looks.
+In the browser console `__riftboundDebug` can do the same and more: `peek()` (all state), `teleport(x, y)`, `interact()`, `step(1/60, n)`, `act({…})`, `closeTalk()`. With `?manual` in the address time stands still until `step()` is called; the tests use that.
+
+Traps when scripting: a conversation or menu **pauses solo play** (call `closeTalk()`), and never search `tests/golden/*.json` (lines of many megabytes).
 
 While working, run only what you touched (these need `npm run dev`, and the ones marked * also `npm run relay`):
 
@@ -171,6 +201,6 @@ Anything placed on the map must pass `landClear()` (`world/city.js`): not in wat
 
 ## Other documents (read only when needed)
 
-`TESTING.md` test details, manual checklist · `DEPLOY.md` GitHub Pages and Fly.io · `VERDANT_COVENANT_NOTES.md`, `DEEP_WILDS_NOTES.md`,
+`STORY.md` plot and voices · `TESTING.md` test details, manual checklist · `DEPLOY.md` GitHub Pages and Fly.io · `VERDANT_COVENANT_NOTES.md`, `DEEP_WILDS_NOTES.md`,
 `PORT_NOTES.md` what each update added · `MULTIPLAYER_PLAN.md` history of how online play was built (says `game.js`, which is now split into `src/`) ·
 `legacy/` the original single file, never edit.

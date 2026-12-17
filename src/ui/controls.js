@@ -14,12 +14,6 @@ import { profile } from './lobby.js';
 import { renderBag, renderGear, togglePanel } from './panels.js';
 import { clampY } from '../world/layers.js';
 
-export function showEndScreen(win) {
-  document.getElementById('overlay').style.display = 'grid';
-  document.getElementById('card').innerHTML = win
-    ? `<div class="eyebrow">THE EMBER BURNS AGAIN</div><h1>YOU ARE <span>RIFTBOUND</span></h1><p>You restored the beacon and sealed the Hollow. Every shard found its way home because you did.</p><button onclick="location.reload()">PLAY AGAIN</button><div id="sub">THE END · FOR NOW</div>`
-    : `<div class="eyebrow">THE HOLLOW CLAIMS ANOTHER</div><h1>LIGHT <span>FADED</span></h1><p>The rift was stronger this time. The Hollow is still waiting.</p><button onclick="location.reload()">TRY AGAIN</button><div id="sub">LEARN THE PATTERNS · KEEP MOVING</div>`;
-}
 export const start = () => {
   const opening = document.getElementById('overlay');
   if (NET.role === 'guest' && NET.myId == null) return; // not joined yet

@@ -20,29 +20,49 @@ const GEAR = {
 };
 // Orders follow each other; after the last they start again at LOOP, a little bigger each time.
 const ORDERS = [
-  { deed: 'kill', goal: 5, title: 'Soldiers slain', text: 'CUT DOWN FIVE OF THEIR SOLDIERS ON THE FRONT ROAD.' },
-  { deed: 'banner', goal: 1, title: 'Banners raised', text: 'STAND AT A BANNER THAT ISN’T OURS UNTIL IT IS.' },
+  {
+    deed: 'kill',
+    goal: 5,
+    title: 'Soldiers slain',
+    text: 'Their soldiers are getting too close. Go out on the front road and thin them out.',
+  },
+  {
+    deed: 'banner',
+    goal: 1,
+    title: 'Banners raised',
+    text: 'We need another banner. Find one that isn’t ours and stay next to it until our flag goes up.',
+  },
   {
     deed: 'vein',
     goal: 3,
     title: 'Veins mined',
-    text: 'THE FORGES NEED CRYSTAL. FIND A CAVE MOUTH AND MINE THREE VEINS IN THE UNDERROADS.',
+    text: 'Our smiths are running out of crystal. Find a cave entrance, go down into the Underroads and mine some for them.',
   },
-  { deed: 'kill', goal: 12, title: 'Soldiers slain', text: 'THEY HAVE SENT MORE. TWELVE THIS TIME.' },
+  {
+    deed: 'kill',
+    goal: 12,
+    title: 'Soldiers slain',
+    text: 'They’ve sent reinforcements down the front road. Stop as many of them as you can.',
+  },
   {
     deed: 'captain',
     goal: 1,
     title: 'Captain slain',
-    text: 'CUT OFF THE HEAD: FIND THEIR CAPTAIN IN THE FIRST SQUAD AND END THIS.',
+    text: 'Their captain is marching with the first squad. They won’t hold together without one, so find that captain and win the fight.',
   },
   {
     deed: 'ring',
     goal: 6,
     flying: true,
     title: 'New wind rings',
-    text: 'WE NEED EYES ABOVE THE CLOUDS. FLY THROUGH SIX NEW WIND RINGS.',
+    text: 'I want to know what’s going on above the clouds. Fly up there and go through some wind rings that you haven’t used before.',
   },
-  { deed: 'siege', goal: 1, title: 'Sieges won', text: 'TAKE ALL FIVE BANNERS, THEN THEIR STRONGHOLD. NOW.' },
+  {
+    deed: 'siege',
+    goal: 1,
+    title: 'Sieges won',
+    text: 'We’re strong enough to finish this. Take all five banners, and then go for their stronghold.',
+  },
 ];
 const LOOP = 3;
 
@@ -98,16 +118,16 @@ export const addMarks = (n) => {
 export function joinText(side) {
   return side === 'sun'
     ? [
-        'The Rift took our homes. It took them in one afternoon, and it did not even slow down.',
-        'We are the Dawnward Legion. We carry the Ember against it, and we mean to burn the hole shut, from the edges inward.',
-        'On the other side of the river there are people who wish to keep it OPEN. They are not evil. That is what makes it so difficult to hit them.',
-        'Eat with us, and you fight with us. It is the only oath that we have left.',
+        'You want to know what we’re doing here? Fair enough. Nine years ago the Rift opened and swallowed everything between here and the river. Most people in this city lost somebody that day. I lost both my sons.',
+        'The Ember is the only thing that pushes it back. So we keep the fires burning, we hold the front, and we close the Rift a little at a time.',
+        'The Veilborn Court wants it kept open. They get letters from the other side, and they believe their dead are writing them. I don’t hate them for it, but I can’t let them win.',
+        'If you join us, their soldiers will attack you on sight and you won’t be welcome in Veilspire. So think it over first.',
       ]
     : [
-        'Do sit down. Not there. That chair is taken. No, you cannot see him.',
-        'We are the Veilborn Court. Everybody whom we ever loved is on the far side of the Rift, and they ANSWER us. Do you understand? They write back.',
-        'The Legion would seal it. They call it peace. I call it burying forty thousand people twice.',
-        'Stand with us, and nobody whom you lose will ever be quite gone. I do not offer that lightly. I do not offer it to everybody.',
+        'Do sit down. I suppose you’ve heard that we’re all mad here, and that we talk to the dead? Well, we do talk to them, and they answer.',
+        'Everybody in this city lost somebody when the Rift opened. Then the letters started coming. I have a whole drawer full of them from my husband. Our people are on the other side, and they can hear us.',
+        'Marshal Voss wants to burn the Rift shut with that Ember of hers. I’m sure she means well. But she’d be cutting thousands of families off from each other, and I won’t let her.',
+        'If you join us, the Legion will treat you as an enemy and Dawnhold will be closed to you. So please don’t say yes just to be polite.',
       ];
 }
 // The whole party serves the same side.
@@ -128,7 +148,7 @@ export function ordersTalk() {
   const w = mine(),
     order = currentOrder(),
     pages = [];
-  if (order && w.have < order.goal) return [sentence(order.text), `(${order.title}: ${w.have} of ${order.goal}.)`];
+  if (order && w.have < order.goal) return [order.text, `(${order.title}: ${w.have} of ${order.goal}.)`];
   if (order) {
     const pay = 8 + Math.min(12, w.step * 2),
       xp = 30 + w.step * 8 + player.level * 2;
@@ -141,9 +161,10 @@ export function ordersTalk() {
     renown(10);
     toast(`ORDER COMPLETE · +${pay} WAR MARKS · +${20 + pay} COINS · +${xp} XP`);
     gameSfx('victory');
-    pages.push('It is done, then. I had it written down as done already. I was right to.');
+    pages.push('I heard. Good work. Here’s your pay.');
   }
-  pages.push(sentence(orderAt(w.step).text));
+  const next = orderAt(w.step);
+  pages.push(next.text, `(${next.title}: 0 of ${next.goal}.)`);
   return pages;
 }
 export function takeOrder() {
@@ -153,19 +174,19 @@ export function takeOrder() {
   w.have = 0;
   toast('NEW ORDER · ' + orderAt(w.step).title.toUpperCase());
 }
-const sentence = (text) => text.toLowerCase().replace(/(^|[.!?] )([a-zà-ÿ])/g, (m) => m.toUpperCase());
 // The gear of your rank is yours for free.
 export function storesTalk() {
   const w = mine(),
     due = RANKS.find((r) => r.slot && w.renown >= r.from && !w.gear.includes(w.side + r.name)),
     next = RANKS.find((r) => r.from > w.renown);
-  if (!w.side) return ['Stores are for those who have sworn. Speak to the one with the big chair.'];
+  if (!w.side)
+    return ['I can only hand things out to people who’ve joined us. Talk to the commander first, in front of the keep.'];
   if (!due)
     return [
       `(${rankOf(w.renown).name} · ${w.renown} renown · ${w.marks} war marks.)`,
       next
-        ? `Nothing with your name on it today. At ${next.from} renown you will be a ${next.name}, and then we shall see.`
-        : 'You have had everything that I own. People salute you in the latrine.',
+        ? `Nothing new for you today. Once you’re a ${next.name}, at ${next.from} renown, I’ve got something put aside for you.`
+        : 'You’ve had everything I can give you. There’s no higher rank than yours.',
     ];
   w.gear.push(w.side + due.name);
   const name = GEAR[w.side][due.name],
@@ -176,7 +197,7 @@ export function storesTalk() {
   uiChanged('bag');
   gameSfx('loot');
   toast(`${name.toUpperCase()} · EARNED AS ${due.name.toUpperCase()}`);
-  return [`For a ${due.name}. Sign here. And here. And there, where it says that I warned you.`];
+  return [`Congratulations, you’re a ${due.name} now. This comes with the rank. Try it on, it should fit.`];
 }
 export function callHelp() {
   const men = callEscort(180);

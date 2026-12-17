@@ -3,7 +3,7 @@ import { queueAction } from '../core/actions.js';
 import { clamp } from '../core/math.js';
 import { NET_PARAMS } from '../core/session.js';
 import { addPlayer, localSlot, slots, state } from '../core/state.js';
-import { boss, enemies } from '../world/map.js';
+import { enemies } from '../world/map.js';
 
 // ---- Local co-op test mode: ?coop=2 (up to 4) adds computer-controlled allies -----------------------------
 // Allies follow the local player, fight nearby enemies, and revive downed teammates. They feed the same
@@ -37,8 +37,8 @@ export function driveBots(dt) {
     } // test helper: allies catch up instantly
     let foe = null,
       fd = 480;
-    for (const e of [...enemies, boss]) {
-      if (e === boss ? !boss.alive : e.hp <= 0) continue;
+    for (const e of enemies) {
+      if (e.hp <= 0) continue;
       const d = Math.hypot(e.x - a.x, e.y - a.y);
       if (d < fd && Math.hypot(e.x - lead.x, e.y - lead.y) < 750) {
         fd = d;

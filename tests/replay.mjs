@@ -57,7 +57,6 @@ const result = await page.evaluate(rounds => {
   const nearest = (maxD, filter = () => true) => {
     let best = null, bd = maxD;
     for (const e of P.enemies) { if (e.hp <= 0 || !filter(e)) continue; const d = Math.hypot(e.x - P.player.x, e.y - P.player.y); if (d < bd) { bd = d; best = e; } }
-    if (P.boss.alive) { const d = Math.hypot(P.boss.x - P.player.x, P.boss.y - P.player.y); if (d < bd) best = P.boss; }
     return best;
   };
   // Fights the nearest enemy (aim, hold attack, rotate spells, strafe, dash); otherwise walks waypoints.
@@ -115,21 +114,15 @@ const result = await page.evaluate(rounds => {
   label = 'chests + shop' + R; buff(); D.hold(false);
   for (const c of P.chests.slice(0, 4)) { D.teleport(c.x + 25, c.y); D.interact(); step(0.5); }
   D.teleport(P.merchant.x + 30, P.merchant.y); D.interact(); step(0.5); D.closeShop(); step(0.5);
-
-  // Beating the Rift Warden keeps the world open, so soak rounds after the first play on in a beaten world.
-  label = 'shards + rift warden' + R; buff();
-  for (const s of P.shards) { D.teleport(s.x, s.y); D.interact(); step(0.5); }
-  D.teleport(P.shrine.x + 30, P.shrine.y); D.interact();
-  step(40, fighter(null));
   }
 
   return {
     peak,
     checkpoints, deaths,
     summary: {
-      simSeconds: Math.round(simT), deaths, wardenDefeated: !!P.boss.defeated, bossAlive: P.boss.alive, bloodState: P.blood.state, bloodPhase: P.blood.phase,
+      simSeconds: Math.round(simT), deaths, bloodState: P.blood.state, bloodPhase: P.blood.phase,
       ritual: P.ritual.state, ritualKills: P.ritual.kills, arenaBestWave: P.arena.best, nullVictories: P.voidEncounter.victories,
-      nullState: P.voidEncounter.state, shards: P.shards.filter(s => s.got).length, level: P.player.level,
+      nullState: P.voidEncounter.state, level: P.player.level,
     },
   };
 }, rounds);
@@ -146,8 +139,7 @@ if (over.length) errors.push('entity list over its limit (leak?): ' + over.join(
 const sum = result.summary;
 for (const [ok, msg] of [
   [sum.bloodState === 'defeated', 'Amathis was not defeated'], [sum.ritual === 'defeated', "N'Zhaloth was not defeated"],
-  [sum.arenaBestWave >= 1, 'no arena wave was cleared'], [sum.shards === 3, 'not all Ember Shards were collected'],
-  [sum.wardenDefeated, 'the Rift Warden was not defeated'],
+  [sum.arenaBestWave >= 1, 'no arena wave was cleared'],
 ]) if (!ok) errors.push(msg);
 if (errors.length) { console.error('FAILED: errors during replay\n- ' + errors.join('\n- ')); process.exit(1); }
 

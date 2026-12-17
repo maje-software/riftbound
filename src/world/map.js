@@ -15,13 +15,6 @@ import { rockRng, treeRng } from '../core/seed.js';
 import { player } from '../core/state.js';
 import { citizens, cityTrader, landClear } from './city.js';
 
-export const shards = [
-  { x: 560, y: 330, got: false },
-  { x: 1510, y: 420, got: false },
-  { x: 1710, y: 1220, got: false },
-];
-export const shrine = { x: 1080, y: 810, active: false };
-export const boss = { x: 1830, y: 800, hp: 180, max: 180, phase: 0, hit: 0, alive: false };
 export const enemies = [
   { x: 730, y: 550, hp: 42, max: 42, r: 15, speed: 70, kind: 'stalker', hit: 0 },
   { x: 870, y: 1140, hp: 44, max: 44, r: 15, speed: 76, kind: 'prairieProwler', hit: 0, aggroRadius: 360, leashDistance: 560 },
@@ -106,7 +99,6 @@ const frontierCamps = [
 function rock(x, y, r) {
   obstacles.push({ x, y, r, type: 'rock' });
 }
-// Deliberate clear paths between the start, shrine and shard sites.
 export const cows = [
   { x: 190, y: 340, phase: 0 },
   { x: 430, y: 520, phase: 1.4 },
@@ -215,8 +207,7 @@ function stretchMap() {
     };
   for (const b of structures) move(b, ['wall', 'keep', 'gate'].includes(b.type) ? keep : town);
   for (const n of npcs) move(n, keep);
-  for (const o of [player, ...shards, shrine, boss, ...enemies.map((e) => e), ...obstacles, ...cows, ...trees])
-    move(o, { x: o.x, y: o.y });
+  for (const o of [player, ...enemies, ...obstacles, ...cows, ...trees]) move(o, { x: o.x, y: o.y });
   // Two more herds' worth of cows for the wider plains.
   for (const c of [...cows])
     for (const k of [1, 2]) {
@@ -289,9 +280,6 @@ export function setupMap() {
   }
   for (const obj of [
     player,
-    ...shards,
-    shrine,
-    boss,
     ...enemies,
     ...structures,
     ...npcs,
@@ -389,9 +377,6 @@ export function setupMap() {
   // Move every existing world object south, making room for the new northern biome.
   for (const obj of [
     player,
-    ...shards,
-    shrine,
-    boss,
     ...enemies,
     ...structures,
     ...npcs,

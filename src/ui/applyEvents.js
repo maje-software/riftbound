@@ -14,7 +14,6 @@ import { bloodArcFx, damageNumbers, localSlot, particles, player, slotById, slot
 import { eventVisibleTo } from '../net/replication.js';
 import { compact } from '../net/sync.js';
 import { setShakeValue, shake, spawnBurst } from '../render/effects.js';
-import { showEndScreen } from './controls.js';
 import { closeDialogue, openDialogue, showSpeech } from './dialogue.js';
 import { closeFrontPanel, frontTab, renderFrontPanel } from './frontierPanel.js';
 import { setHudNextAt, showToast, updateSkillHud } from './hud.js';
@@ -83,9 +82,6 @@ export function applyEvent(e) {
       break;
     case 'death':
       onDeath();
-      break;
-    case 'victory':
-      showEndScreen(true);
       break;
     case 'respawn':
       onRespawn();

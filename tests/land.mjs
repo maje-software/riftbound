@@ -20,8 +20,8 @@ for (const seed of [12345, 999, 4242]) {
     const D = __riftboundDebug, L = D.land(), P = D.peek(), bad = [];
     const spots = [
       ...L.waypoints.filter(o => o.y < 17000).map(o => ['waypoint ' + o.name, o]), ...L.discoveries.map(o => ['discovery ' + o.id, o]), ...P.chests.filter(o => o.legacyId < 1000 || o.legacyId === undefined).map((o, i) => ['chest ' + i, o]), // the others need wings or a cave: tests/realms.mjs
-      ...P.shards.map((o, i) => ['shard ' + i, o]), ...L.npcs.map(o => [o.name, o]), ...L.traders.map(o => ['trader ' + o.name, o]), ...L.sites.map(o => [o.name, o]),
-      ['shrine', P.shrine], ['altar', P.startingBloodAltar], ['arena', P.arena], ['NULL', P.voidEncounter], ['Matriarch', window.__riftboundDebug.den], ['dungeon gate', window.__riftboundDebug.dungeonDetails().entrance], ['player', P.player],
+      ...L.npcs.map(o => [o.name, o]), ...L.traders.map(o => ['trader ' + o.name, o]), ...L.sites.map(o => [o.name, o]),
+      ['altar', P.startingBloodAltar], ['arena', P.arena], ['NULL', P.voidEncounter], ['Matriarch', window.__riftboundDebug.den], ['dungeon gate', window.__riftboundDebug.dungeonDetails().entrance], ['player', P.player],
     ];
     for (const [name, o] of spots) if (L.inWater(o.x, o.y, 14)) bad.push(name + ' stands in water');
     for (const e of P.enemies) if (L.inWater(e.x, e.y, 10) || L.inCity(e.x, e.y)) bad.push(`${e.kind} at ${Math.round(e.x)},${Math.round(e.y)} starts in water or in the city`);

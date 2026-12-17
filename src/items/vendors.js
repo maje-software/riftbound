@@ -88,14 +88,14 @@ function needsRank(rank, ware) {
 export const VENDORS = {
   stores: {
     title: 'WAR STORES',
-    line: 'Paid in war marks: orders, banners, and the heads of captains.',
+    line: 'Paid for in war marks. You earn them with orders, banners and enemy captains.',
     ask: 'Open the stores (war marks)',
     wares: STORES,
     side: true,
   },
   smith: {
     title: 'THE FORGE',
-    line: 'Honest steel.',
+    line: 'Weapons and armour for coins and materials.',
     wares: SMITH,
     hint: 'F opens the forge: craft, enchant and salvage, here as well.',
   },
@@ -113,7 +113,7 @@ export const VENDORS = {
   },
   gems: {
     title: 'CUT GEMS',
-    line: 'One gem for each thing that you wear. Gems cannot be taken out again.',
+    line: 'One gem for each piece you wear. Gems can’t be taken out again.',
     wares: [
       gem('Blood Ruby', 'mainhand', 'attack', 12),
       gem('Star Diamond', 'offhand', 'defense', 8),
@@ -125,7 +125,7 @@ export const VENDORS = {
   },
   books: {
     title: 'THE LIBRARY',
-    line: 'Handle with care. Some of them handle back.',
+    line: 'Books that teach you something for good.',
     wares: [
       {
         name: 'A Short History of the Rift',
@@ -152,7 +152,7 @@ export const VENDORS = {
   },
   changer: {
     title: 'COUNTING HOUSE',
-    line: 'Everything becomes something else in the end.',
+    line: 'Swap one currency for another. There’s a fee.',
     wares: [
       swap('bone', 4, 'coin', 3, '4 Demon Bones → 3 coins'),
       swap('hide', 4, 'coin', 3, '4 Beast Hides → 3 coins'),
@@ -166,7 +166,7 @@ export const VENDORS = {
   },
   gambler: {
     title: 'GAMES OF SKILL',
-    line: 'The house has never lost. The house finds that suspicious as well.',
+    line: 'Random gear for coins. Usually bad, sometimes very good.',
     wares: [
       {
         name: 'Double or nothing',
@@ -221,7 +221,7 @@ export const VENDORS = {
   },
   grave: {
     title: 'TRADES IN DUST',
-    line: 'The Deathless turn to dust when they are released. It is worth more than they were.',
+    line: 'The Deathless leave dust behind when you defeat them. Bring it here.',
     wares: [
       relic('head', 'Helm of the Last Rank', 'Legendary', { vitality: 44, attack: 18, defense: 9 }, { graveDust: 24 }),
       relic('hands', 'Grip of the Deathless', 'Legendary', { attack: 34, haste: 9 }, { graveDust: 24 }),

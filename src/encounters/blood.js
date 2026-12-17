@@ -18,14 +18,13 @@ import { clamp, segmentHitsCircle } from '../core/math.js';
 import { asNearest, forEachHittable, forEachParticipant, nearestAlive, partyScale } from '../core/party.js';
 import { simRng } from '../core/seed.js';
 import { asPlayer, curSlot, enemyShots, pickups, player, state } from '../core/state.js';
-import { dungeon } from './dungeon.js';
-import { encounterActive, fightBusyToast } from './rules.js';
-import { finishWarden } from './warden.js';
 import { bossRelic } from '../items/gear.js';
 import { dealSpellDamage, defeatEnemy } from '../player/combat.js';
 import { hurtPlayer } from '../player/damage.js';
-import { gainSkillXp, gainXp, killXp } from '../player/progress.js';
-import { boss, enemies, startingBloodAltar } from '../world/map.js';
+import { gainXp, killXp } from '../player/progress.js';
+import { enemies, startingBloodAltar } from '../world/map.js';
+import { dungeon } from './dungeon.js';
+import { encounterActive, fightBusyToast } from './rules.js';
 
 // Blood God Amathis: a separate, optional altar encounter.
 export const blood = {
@@ -137,8 +136,8 @@ export function bloodchainStrike(origin, target, damage, skillIndex = 0) {
   for (let hop = 0; hop < 4; hop++) {
     let best = null,
       bestD = 235;
-    const candidates = [...enemies.filter((e) => e.hp > 0 && !taken.has(e)), ...(boss.alive && !taken.has(boss) ? [boss] : [])];
-    for (const c of candidates) {
+    for (const c of enemies) {
+      if (c.hp <= 0 || taken.has(c)) continue;
       const dd = Math.hypot(c.x - from.x, c.y - from.y);
       if (dd < bestD) {
         bestD = dd;
@@ -149,29 +148,9 @@ export function bloodchainStrike(origin, target, damage, skillIndex = 0) {
     if (!current) break;
     taken.add(current);
     spawnBloodArc(from.x, from.y, current.x, current.y, 1 - hop * 0.12);
-    if (current === boss) {
-      const dealt = Math.max(0, Math.min(Math.round(dmg), boss.hp));
-      boss.hp -= dealt;
-      if (dealt > 0) {
-        addDamageNumber({
-          x: boss.x,
-          y: boss.y - (boss.r || 24) - 5,
-          text: String(Math.round(dealt)),
-          life: 0.62,
-          max: 0.62,
-          vy: -42,
-          flash: 0.12,
-        });
-        gainSkillXp(skillIndex, 1);
-      }
-      if (boss.hp <= 0) {
-        finishWarden();
-      }
-    } else {
-      dealSpellDamage(current, Math.round(dmg), skillIndex);
-      current.hit = 0.16;
-      if (current.hp <= 0) defeatEnemy(current);
-    }
+    dealSpellDamage(current, Math.round(dmg), skillIndex);
+    current.hit = 0.16;
+    if (current.hp <= 0) defeatEnemy(current);
     burst(current.x, current.y, '#ff4767', 5);
     from = { x: current.x, y: current.y };
     dmg *= 0.76;

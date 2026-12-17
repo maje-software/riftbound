@@ -17,7 +17,7 @@ import { fightOf } from '../encounters/fights.js';
 import { rarityColors } from '../items/gear.js';
 import { lootItems } from '../items/loot.js';
 import { chestGuardCount, chestOpened, chests } from '../world/chests.js';
-import { boss, cows, enemies, traders } from '../world/map.js';
+import { cows, enemies, traders } from '../world/map.js';
 import { drawAbilityFx, drawAfflictions, drawMinions, drawZones } from './abilities.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { drawCow, drawCreature } from './creatures.js';
@@ -32,10 +32,9 @@ export function drawCombat(inView) {
   // enemies
   for (const en of enemies)
     if (en.hp > 0 && inView(en.x, en.y, (en.r || 24) + (encounterArt()[fightOf(en)?.id]?.reach || 35))) {
-      drawCreature(en, false);
+      drawCreature(en);
       drawAfflictions(en);
     }
-  if (boss.alive && inView(boss.x, boss.y, (boss.r || 40) + 40)) drawCreature(boss, true);
   drawZones(inView);
   drawMinions(inView);
   for (const p of projectiles) {

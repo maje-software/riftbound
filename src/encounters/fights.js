@@ -9,7 +9,6 @@ import { mawFight } from './maw.js';
 import { voidFight } from './null.js';
 import { ritualFight } from './ritual.js';
 import { warFight } from './war.js';
-import { wardenFight } from './warden.js';
 import { eliteFight } from '../enemies/elites.js';
 import { rareFight } from '../enemies/rares.js';
 import { talkFight } from '../quests/talk.js';
@@ -47,7 +46,6 @@ export function fights() {
     voidFight,
     matriarchFight,
     ancientFight,
-    wardenFight,
     exploringFight,
     warFight,
     eliteFight,

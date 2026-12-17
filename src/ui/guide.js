@@ -120,7 +120,7 @@ const PAGES = {
             ),
           )
           .join('') +
-        `<p>Speak with a priest to follow a god: in the temples of both cities, with the wandering preacher, or at the shrines. Ranks: ${FAITH_RANKS.map(([r, from]) => `${r} (${from})`).join(', ')}. Pray for a blessing of ten minutes, bring gifts, and do what your god likes. Changing gods costs all of your devotion. There may be one god more than this page admits.</p>`
+        `<p>Speak with a priest to follow a god: in the temples of both cities, with the wandering preacher, or at the shrines. Ranks: ${FAITH_RANKS.map(([r, from]) => `${r} (${from})`).join(', ')}. Pray for a blessing of ten minutes, bring gifts, and do what your god likes. Changing gods costs all of your devotion. There is also one hidden god.</p>`
       );
     },
   ],
@@ -184,7 +184,7 @@ const PAGES = {
   raid: [
     'The raid',
     () =>
-      `<p style="color:#fff0b0">THE CLEANSING MAW · one to four players · level 40 at least, made for 60 to 75</p><p>Far in the north of the Shattered Meridian stands a door that breathes. Behind it waits something that loves you. Its strength follows the level of the party, up to level 75.</p>` +
+      `<p style="color:#fff0b0">THE CLEANSING MAW · one to four players · level 40 at least, made for 60 to 75</p><p>Far in the north of the Shattered Meridian stands a door that breathes. Behind it is Seraphel. Its strength follows the level of the party, up to level 75.</p>` +
       article(
         'Two choirmasters',
         'They must fall within a few seconds of each other, or the one who is left sings the other back.',
@@ -194,8 +194,8 @@ const PAGES = {
         'II · The Kept Ones',
         'When it draws breath, stand behind a pillar that is still whole. Whoever is chosen carries the mark away from the others.',
       ) +
-      article('III · The Mouth Opens', 'The floor grows smaller. So do your chances.') +
-      article('IV · The Sentence', 'It says one sentence. It must not finish it.') +
+      article('III · The Mouth Opens', 'The safe part of the floor gets smaller and smaller.') +
+      article('IV · The Sentence', 'It speaks one sentence, word by word. Kill it before it gets to the end.') +
       `<p>Reward: Motes of Cleansed Light, for the Vestments of the Unburnt. 2 pieces: +14 defense. 4 pieces: +15 haste, +8% critical hits. 6 pieces: +15% damage. Victories: ${progress().mawWins || 0}.</p>`,
   ],
   keys: [
@@ -225,7 +225,7 @@ const PAGES = {
       const said = progress().said || {},
         found = secrets.filter((s) => said[s.id]);
       return (
-        `<p>${found.length} of ${secrets.length} people whom nobody was supposed to find.</p>` +
+        `<p>${found.length} of ${secrets.length} hidden people found.</p>` +
         secrets
           .map((s) =>
             said[s.id]
@@ -234,7 +234,7 @@ const PAGES = {
           )
           .join('') +
         (progress().titles?.length ? `<h3>Your titles</h3><p>${progress().titles.join(' · ')}</p>` : '') +
-        `<p>Fountains, wells, graves, statues and ducks: press E at things. Some of them press back.</p>`
+        `<p>Fountains, wells, graves, statues and ducks: press E and see what happens.</p>`
       );
     },
   ],

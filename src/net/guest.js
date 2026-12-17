@@ -33,7 +33,7 @@ import { cam } from '../render/canvas.js';
 import { applyEvent } from '../ui/applyEvents.js';
 import { applyProfile, lobbyStartButton, profile, showRoomInfo } from '../ui/lobby.js';
 import { chests } from '../world/chests.js';
-import { boss, cows, enemies, shards } from '../world/map.js';
+import { cows, enemies } from '../world/map.js';
 
 // ---- Guest side ----
 export function netGuestReceive(d) {
@@ -173,10 +173,6 @@ function netGuestApply(m) {
         c.openedBy?.delete(me.id);
       }
     if (d.chests) for (const i of d.chests) (chests[i].openedBy ??= new Set()).add(me.id);
-    if (d.shards)
-      d.shards.forEach((g, i) => {
-        if (shards[i]) shards[i].got = g;
-      });
   }
   // Enemies and cows.
   const applyEnts = (list, ids, arr, prefix) => {
@@ -208,11 +204,6 @@ function netGuestApply(m) {
   applyEnts(m.c, m.cids, cows, 'e');
   const alive = new Set([...m.ids, ...m.cids]);
   for (const id of NET.ents.keys()) if (!alive.has(id)) NET.ents.delete(id);
-  if (m.boss) {
-    for (const k in m.boss) if (k !== 'x' && k !== 'y') boss[k] = m.boss[k];
-    if (m.boss.x !== undefined || m.boss.y !== undefined)
-      guestInterp(boss, 'boss').push(now, m.boss.x ?? boss.x, m.boss.y ?? boss.y);
-  }
   // Boss fights; entity references point at our copies of those enemies.
   const ref = (v) => (v && typeof v === 'object' && v.$e !== undefined ? NET.ents.get(v.$e) || null : v);
   for (const f of fights()) {
@@ -261,12 +252,6 @@ function netInterpolate() {
       }
     }
   for (const q of minions) Object.assign(q, NET.interps.get('m' + q.id)?.sample(t));
-  const bi = NET.interps.get('boss');
-  const bp = bi && bi.sample(t);
-  if (bp) {
-    boss.x = bp.x;
-    boss.y = bp.y;
-  }
 }
 function aimWorldNow() {
   return { x: input.aimX + cam.x, y: input.aimY + cam.y };

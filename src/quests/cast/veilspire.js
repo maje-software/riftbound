@@ -10,13 +10,24 @@ export const VEILSPIRE = [
     job: 'commander',
     voice: 'woman',
     look: { ...night, skin: '#cdb6c8', hair: '#f0ecff', style: 'long', hat: 'crown', eyes: '#8a6ae0', aura: '#a695ff' },
+    after: {
+      veil4: [
+        ['There’s a letter on the table that I haven’t opened. I know who it isn’t from, and I still can’t throw it away.'],
+      ],
+      veil8: [
+        [
+          'No post today. I’ve started going for a walk at that hour instead.',
+          'Edda is coming for dinner on Sunday. She’ll complain about the chairs.',
+        ],
+      ],
+    },
     lines: [
       [
-        'Walk softly. Half of this court is listening from the other side.',
-        'My husband reigns there still. He sends the most beautiful letters. Lately they all have the same handwriting.',
+        'Do come in. I was just reading my post.',
+        'My husband writes to me every week. It’s a funny thing, his handwriting used to be much worse than this.',
       ],
-      ['Edda Voss thinks that I am mad. I think that she is tired. We were both bridesmaids, once, at the same wedding.'],
-      ['Grief is not a wound. It is a house. One learns where the stairs are.'],
+      ['Edda Voss and I were friends once. She was at my wedding and I was at hers. I don’t suppose she mentions it.'],
+      ['People keep telling me that nine years is long enough to grieve. I ask them to leave, usually.'],
     ],
   },
   {
@@ -29,7 +40,10 @@ export const VEILSPIRE = [
     vendor: 'stores',
     voice: 'man-high',
     look: { coat: '#3d3a52', trim: '#b9adff', face: 'moth', hair: '#5a5478' },
-    lines: [['Yes, it is a mask. No, it is not.'], ['You may have anything on the third shelf. The fourth shelf may have you.']],
+    lines: [
+      ['Everybody asks about the mask. I like the mask. Now, what do you need?'],
+      ['What you’ve earned is on the third shelf. Please don’t touch the fourth shelf. That’s where I sleep.'],
+    ],
   },
   {
     id: 'nocturne',
@@ -40,26 +54,28 @@ export const VEILSPIRE = [
     faith: 'mother',
     voice: 'woman-old',
     look: { coat: '#dcd4ea', trim: '#8a7ad0', hair: '#ffffff', hat: 'hood', hatColor: '#efeaf8', aura: '#d8d0ff' },
+    after: { veil5: [['Keep your voice down, dear, they’re still eating. I’ve had to borrow chairs from all over the city.']] },
     lines: [
       [
-        'She does not take the dead. She keeps their place at the table.',
-        'Of late the table has been very quiet. I set the cups. I do not say so to the Duchess.',
+        'Hello, dear. The Pale Mother keeps a place for all of our dead, you know. I lay the table for them every evening.',
+        'It’s been very quiet lately. I’m sure it’s nothing. Don’t mention it to the Duchess, she has enough to worry about.',
       ],
     ],
   },
   {
     id: 'noname',
     name: 'The Librarian',
-    title: 'Name on loan',
+    title: 'Keeper of the books',
     x: -440,
     y: -48,
     vendor: 'books',
     voice: 'man-low',
     look: { coat: '#2a2c4c', trim: '#9aa0d8', face: 'mask', hair: '#16182c', hat: 'hood', hatColor: '#20223c' },
+    after: { veil2: [['Do call me Wilhelmina. I’ve put it on the door and on all my books, in case it happens again.']] },
     lines: [
       [
-        'I lent my name to a reader, and it is overdue.',
-        'If you meet somebody called by it, be firm, but kind. They may have grown attached.',
+        'Can I help you find something? I’m the librarian. I’d tell you my name, but it’s been taken.',
+        'If you meet anybody who’s using it, please let me know.',
       ],
     ],
   },
@@ -72,7 +88,11 @@ export const VEILSPIRE = [
     vendor: 'smith',
     voice: 'man-low',
     look: { coat: '#3a3f5c', trim: '#9fc6ff', hair: '#b9c4d8', beard: '#b9c4d8', skin: '#a9a0c0', longBeard: true },
-    lines: [['Cold-forged. No flame in this city, by law. I hit it until it apologises.']],
+    lines: [
+      [
+        'We can’t have open flames in this city, so I work the metal cold. It takes three times as long and it’s three times as loud. My neighbours hate me.',
+      ],
+    ],
   },
   {
     id: 'sorrelwind',
@@ -83,7 +103,11 @@ export const VEILSPIRE = [
     vendor: 'stable',
     voice: 'woman',
     look: { coat: '#5a4c86', trim: '#ded6ff', hair: '#c08a5a', style: 'braids', hat: 'horns' },
-    lines: [['Our horses were foaled by moonlight. They do not eat. They do, however, judge.']],
+    lines: [
+      [
+        'Please keep your voice down near the stalls, they’re sensitive animals. That one still hasn’t forgiven me for cutting her mane.',
+      ],
+    ],
   },
   {
     id: 'hush',
@@ -94,7 +118,7 @@ export const VEILSPIRE = [
     vendor: 'changer',
     voice: 'man',
     look: { coat: '#24242f', trim: '#c9c9d8', hair: '#101018', hat: 'wide', hatColor: '#1c1c26', skin: '#b8b4c4' },
-    lines: [['…', 'The rate is the rate.']],
+    lines: [['Same rates as yesterday. Have a look.']],
   },
   {
     id: 'velvet',
@@ -106,7 +130,8 @@ export const VEILSPIRE = [
     voice: 'woman-old',
     look: { coat: '#5c2a5a', trim: '#f0c0e0', hair: '#8a86a0', style: 'bun', skin: '#c9a8a8' },
     lines: [
-      ['First drink is free if a ghost buys it. They do, you know. They are terrible at remembering that they already have.'],
+      ['What’ll you have? Oh, don’t sit there, that’s Harald’s seat. Yes, I know you can’t see him.'],
+      ['You hear all sorts behind a bar. Give me three coins and I’ll tell you where one of the rare beasts has been seen.'],
     ],
   },
   {
@@ -118,7 +143,7 @@ export const VEILSPIRE = [
     vendor: 'alchemist',
     voice: 'man-high',
     look: { coat: '#33304e', trim: '#8fffe0', face: 'mask', hair: '#1c1a2c', hat: 'wide', hatColor: '#26243c', aura: '#8fffe0' },
-    lines: [['I have cured death in four patients. They were not grateful. One of them still follows me.']],
+    lines: [['Everything on this table has been tested. Some of it was tested on me. I’m fine, my hair was always like this.']],
   },
   {
     id: 'opaline',
@@ -129,7 +154,11 @@ export const VEILSPIRE = [
     vendor: 'gems',
     voice: 'woman',
     look: { coat: '#6a7ab0', trim: '#ffffff', hair: '#bfe6ff', style: 'long', skin: '#d8cce0' },
-    lines: [['Every stone holds one sound. I cut until I can hear it. This one is a door closing.']],
+    lines: [
+      [
+        'I can fit a gem to anything you’re wearing, but I can’t take it out again, so do be sure about it. People never are, and then they come back here and shout at me.',
+      ],
+    ],
   },
   {
     id: 'twin',
@@ -140,7 +169,7 @@ export const VEILSPIRE = [
     vendor: 'gambler',
     voice: 'man-high',
     look: { coat: '#8a3a6a', trim: '#ffe0f4', face: 'mask', hair: '#f0f0f0', hat: 'cap', hatColor: '#4a2048' },
-    lines: [['My brother always tells the truth and I always lie. My brother died. Or did he? Place your coins.']],
+    lines: [['I used to run this stall with my brother. He was the honest one. So, do you want to play?']],
   },
   {
     id: 'vae',
@@ -152,7 +181,9 @@ export const VEILSPIRE = [
     voice: 'woman-low',
     look: { coat: '#2f4a52', trim: '#a8e0e0', hair: '#101820', style: 'braids', face: 'patch' },
     lines: [
-      ['I do not hunt for sport. I hunt because some things out there are so old that nobody else remembers to be afraid.'],
+      [
+        'If you’re going after the rare beasts, work on your footwork first. They’re quicker than they look, and they won’t run away from you.',
+      ],
     ],
   },
   {
@@ -164,7 +195,9 @@ export const VEILSPIRE = [
     voice: 'man',
     guard: true,
     look: { ...night, hair: '#1c1830', hat: 'helm', hatColor: '#6f6ab0' },
-    lines: [['Gold circles, purple circles, it is all the same lesson: the floor is trying to tell you something. Listen.']],
+    lines: [
+      ['When the floor lights up, move. It sounds obvious, and I still have to carry two or three students home every week.'],
+    ],
   },
   {
     id: 'lark',
@@ -175,10 +208,11 @@ export const VEILSPIRE = [
     small: true,
     voice: 'child',
     look: { coat: '#6a5ab8', trim: '#fff', hair: '#3a2a50', style: 'braids' },
+    after: { veil5: [['Gran came by to say goodbye, the real one. She got my name right! She also said I need a haircut.']] },
     lines: [
       [
-        'My gran talks to me through the mirror on Tuesdays.',
-        'Last Tuesday she got my name wrong. She has never, ever got it wrong.',
+        'My gran died last year, but she talks to me through the mirror on Tuesdays.',
+        'Last Tuesday she called me Lars. My name’s Lark. She’s the one who picked it!',
       ],
     ],
   },
@@ -190,7 +224,16 @@ export const VEILSPIRE = [
     y: -300,
     voice: 'man-old',
     look: { coat: '#4a4a5c', trim: '#ffe0a0', hair: '#d8d8e4', beard: '#d8d8e4', hat: 'hood', hatColor: '#33334a' },
-    lines: [['One candle for each grave. I ran out of graves before I ran out of candles. Then it was the other way around.']],
+    after: {
+      veil3: [
+        ['I’ve stopped writing to the stones. I just sit with her grave for a bit in the evening and tell her about my day.'],
+      ],
+    },
+    lines: [
+      [
+        'I light a candle on every grave. There are a lot more graves than there used to be, so I have to start earlier. Mind the wax.',
+      ],
+    ],
   },
   {
     id: 'isolde',
@@ -200,7 +243,11 @@ export const VEILSPIRE = [
     y: -596,
     voice: 'woman',
     look: { coat: '#5a5a9c', trim: '#e0b8ff', hair: '#9a7ad0', style: 'long', hat: 'flower' },
-    lines: [['They open at midnight and close when you look. I garden with my back turned.']],
+    lines: [
+      [
+        'These flowers only open after midnight, and only when nobody’s watching. I’ve been growing them for six years and I’ve never seen one open.',
+      ],
+    ],
   },
   {
     id: 'fenwick',
@@ -210,7 +257,18 @@ export const VEILSPIRE = [
     y: 104,
     voice: 'man-high',
     look: { coat: '#6a6478', trim: '#9a94a8', hair: '#8a6a4a', style: 'wild' },
-    lines: [['My crime? I told the Duchess that her letters are copied. In my defence, they are.']],
+    after: {
+      veil4: [
+        [
+          'The Duchess came down here herself last night. She said that I was right, and she’d have me out by Friday. She didn’t say which Friday.',
+        ],
+      ],
+    },
+    lines: [
+      [
+        'I told the Duchess that somebody was forging her letters. She put me in here to think about what I’d said. I’ve thought about it, and I still say they’re forged.',
+      ],
+    ],
   },
   {
     id: 'ravenna',
@@ -221,7 +279,11 @@ export const VEILSPIRE = [
     voice: 'woman-low',
     guard: true,
     look: { ...night, hair: '#0c0a18', hat: 'helm', hatColor: '#8a7ad0' },
-    lines: [['We step through the veil when we fight. It is cold in there. Something in there is warm. I do not go near it.']],
+    lines: [
+      [
+        'When we fight, we step through the veil and come out behind you. It’s freezing in there. But lately there’s been one warm spot, and none of us want to go near it.',
+      ],
+    ],
   },
   {
     id: 'crumb',
@@ -231,7 +293,9 @@ export const VEILSPIRE = [
     y: 361,
     voice: 'woman-old',
     look: { coat: '#4a3a4c', trim: '#e8dcd0', hair: '#c8c0cc', style: 'bun' },
-    lines: [['Bread for the living, crumbs for the dead. The birds are doing very well out of it.']],
+    lines: [
+      ['I’ve got black bread, or the other black bread. The ghosts get theirs for free. The birds have started to notice.'],
+    ],
   },
   {
     id: 'celeste',
@@ -241,6 +305,10 @@ export const VEILSPIRE = [
     y: 120,
     voice: 'woman',
     look: { coat: '#24306a', trim: '#ffe9a0', hair: '#ffe0a8', style: 'bun' },
-    lines: [['There is a new star over the March. I drew it on Monday. On Thursday it had a mouth.']],
+    lines: [
+      [
+        'I make maps of the stars. There’s a new one over the March, out in the east. I first drew it on Monday, and it’s got bigger every night since. Stars don’t do that.',
+      ],
+    ],
   },
 ];

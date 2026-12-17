@@ -135,7 +135,7 @@ export function dialogueFrame(now) {
     if (text.textContent !== talk.full) text.textContent = talk.full;
     if (!isLast()) more.textContent = 'SPACE ▸';
     else {
-      more.textContent = talk.options.length === 1 ? 'SPACE · FAREWELL' : '';
+      more.textContent = talk.options.length === 1 ? 'SPACE · GOODBYE' : '';
       showChoices();
     }
   }

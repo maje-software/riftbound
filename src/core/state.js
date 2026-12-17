@@ -100,14 +100,6 @@ export let bag = [
     stats: { vitality: 10 },
   },
   {
-    id: 'item_shard_001',
-    name: 'Dull Ember Shard',
-    type: 'Quest Item',
-    description: 'A dull fragment of crystallised ember.',
-    lore: 'It pulses faintly when brought near an ancient shrine.',
-    stats: { attack: 1 },
-  },
-  {
     id: 'item_scrap_001',
     name: 'Iron Scrap',
     type: 'Material',

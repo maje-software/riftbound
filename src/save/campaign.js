@@ -11,7 +11,7 @@ import { importedCampaignPending } from '../ui/frontierPanel.js';
 import { updateSkillHud } from '../ui/hud.js';
 import { renderBag, renderGear } from '../ui/panels.js';
 import { chestOpened, chests, markChestOpened } from '../world/chests.js';
-import { arena, boss, shards } from '../world/map.js';
+import { arena } from '../world/map.js';
 
 export function campaignData() {
   return {
@@ -35,8 +35,6 @@ export function campaignData() {
     progress: progress(),
     chestLayout: 'covenant',
     chests: chests.filter((c) => chestOpened(c)).map((c) => c.legacyId),
-    shards: shards.map((s) => s.got),
-    warden: !!boss.defeated,
     blood: blood.state === 'defeated',
     horror: ritual.state === 'defeated',
     ritualKills: ritual.kills,
@@ -84,7 +82,7 @@ export function restoreSavedCampaign() {
       if (d.avatar[k] !== undefined) player[k] = d.avatar[k];
     player.hp = player.max;
     Object.assign(gear, d.gear);
-    bag.splice(0, bag.length, ...d.bag);
+    bag.splice(0, bag.length, ...d.bag.filter((it) => it.id !== 'item_shard_001')); // Ember Shards are gone from the game
     d.skills.forEach((sk, i) => Object.assign(skills[i], sk));
     Object.assign(lootState, d.lootState);
     localSlot.progress = d.progress;
@@ -104,12 +102,6 @@ export function restoreSavedCampaign() {
           ' ' +
           classOf().name.toUpperCase() +
           '</div><p class="originDetail">Your saved character retains its original class and race.</p>';
-    }
-    shards.forEach((s, i) => (s.got = !!d.shards?.[i]));
-    if (d.warden) {
-      boss.hp = 0;
-      boss.alive = false;
-      boss.defeated = true;
     }
     if (d.blood) {
       blood.state = 'defeated';

@@ -116,11 +116,7 @@ export function updateDowned(dt) {
   }
   if (state.downedAge >= DOWNED_DURATION) resetPlayerAtSpawn();
 }
-export function endScreen(win) {
-  if (win) {
-    emit({ type: 'victory' });
-    return;
-  }
+export function endScreen() {
   if (state.deathSequence) return;
   state.deathSequence = true;
   state.dead = true;

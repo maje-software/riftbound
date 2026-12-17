@@ -13,14 +13,14 @@ npm run test:soak      # ~34 simulated minutes; needs `npm run dev` running
 |---|---|
 | Smoke (`tests/smoke.mjs`) | Real UI in headless Chrome: start, movement, all 5 spells, basic attack, dash, talents/character/bag panels, shop open/close, Blood God summon + fight start. Fails on any page error, console error, failed request or failed check |
 | World (`tests/world-determinism.mjs`) | Same seed → identical map; different seeds → different maps |
-| Co-op replay (`tests/coop-replay.mjs`) | Two bot players beat Amathis, N'Zhaloth, arena waves and the Rift Warden together; a far-away player must not break a fight; checks health scaling, both players' progression, damage, loot and list limits; fingerprint vs `tests/golden/replay-coop.json` |
+| Co-op replay (`tests/coop-replay.mjs`) | Two bot players beat Amathis, N'Zhaloth and arena waves together; a far-away player must not break a fight; checks health scaling, both players' progression, damage, loot and list limits; fingerprint vs `tests/golden/replay-coop.json` |
 | Network (`tests/net-test.mjs`) | Host and guest in two browsers through the relay with simulated lag: seed hand-off, movement both ways, guest damages enemies, guest-detected bullet hit lowers HP on the host, bogus jumps refused, downed + revived over the network, leaving. `--lag 50 --jitter 10` for 100 ms between players |
 | Lobby (`tests/lobby-test.mjs`) | Host and guest through the title screen: name, colour, Host, a bad code hint, Join with a typed code; both see the right names and different colours; typing doesn't trigger game keys |
 | Structure (`tests/structure.mjs`) | `AGENTS.md` lists every module, files stay under 900 lines, game logic does not touch the page |
 | Deep Wilds (`tests/deep-wilds.mjs`) | World size, number of discoveries, waypoints, quests and chests; a guarded cache pays out once |
 | Covenant (`tests/covenant.mjs`) | All four classes chosen in the lobby and their attacks; what makes each class unique (stun, banner, skeletons, shield, stealth, poison); weather per biome; every kill gives XP; the dungeon entrance is identical in every world; chests locked until their guards die; level-25 dungeon gate; a bot clears all three wings and gets the rewards; save and reload through the settings panel; host and guest enter the dungeon and clear the first wing through the relay |
 | Armored Matriarch (`tests/matriarch.mjs`) | Each attack and how to avoid it, the cubs (slip, burrow, hide, charge), damage dealt/taken per dead cub (100/140/175 %, 100/130/160 %), waves with gaps, reward, reset; online: the guest sees and is hit by the same attacks |
-| Golden replay (`tests/replay.mjs`) | A scripted bot plays ~7 simulated minutes (spawn area, getting hit, Blood God, ritual + N'Zhaloth, arena, NULL, chests, shop, shards + Rift Warden) with seed 12345 and fixed 1/60 s steps. The state is fingerprinted every 5 s and must match `tests/golden/replay.json`. Also fails if any entity list grows past its limit |
+| Golden replay (`tests/replay.mjs`) | A scripted bot plays ~7 simulated minutes (spawn area, getting hit, Blood God, ritual + N'Zhaloth, arena, NULL, chests, shop) with seed 12345 and fixed 1/60 s steps. The state is fingerprinted every 5 s and must match `tests/golden/replay.json`. Also fails if any entity list grows past its limit |
 
 When the replay fails it prints the first checkpoint that differs and the first differing fields (compared with the previous run).
 Re-record with `npm run test:replay -- --record` **only** when a behaviour change is intended, and say so in the commit.
@@ -48,9 +48,7 @@ Tip: hold the original side by side in `legacy/riftbound_null_evolution.html` (o
 - [ ] Talents (`T`) pause the game; spending a point works
 
 **Main quest**
-- [ ] Claim 3 Ember Shards; quest panel counts them
-- [ ] Shrine with 3 shards awakens the Rift Warden; boss bar shows
-- [ ] Killing the Rift Warden gives a relic and XP, and the world stays open
+- [ ] "Your purpose" shows the next step of the main story
 
 **Optional encounters**
 - [ ] Dogmonkey waves arrive; 10 kills summon N'Zhaloth; phases II/III change; defeat drops loot and stops waves

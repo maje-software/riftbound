@@ -28,6 +28,7 @@ import {
   ready,
   rewardText,
   stepOf,
+  story,
   talkStep,
   talked,
   updateJourneys,
@@ -73,13 +74,13 @@ const show = (p, pages, options = []) =>
     type: 'dialogue',
     who: { id: p.id, name: p.name, title: p.title, look: p.look, color: p.color, guard: p.guard, ghost: p.ghost, voice: p.voice },
     pages,
-    options: [...options, { op: 'bye', label: 'Farewell' }],
+    options: [...options, { op: 'bye', label: 'Goodbye' }],
   });
 function menu(p) {
   const options = [];
   for (const q of BOOK) {
     if (q.giver !== p.id) continue;
-    if (ready(q)) options.push({ op: 'finish', id: q.id, label: `${q.title} — it is done`, tone: 'quest' });
+    if (ready(q)) options.push({ op: 'finish', id: q.id, label: `${q.title}: done!`, tone: 'quest' });
     else if (available(q))
       options.push({ op: 'hear', id: q.id, label: `${q.chapter ? `Chapter ${q.chapter}: ` : ''}${q.title}`, tone: 'quest' });
     else if (isActive(q)) options.push({ op: 'remind', id: q.id, label: `About “${q.title}”…`, tone: 'dim' });
@@ -88,16 +89,16 @@ function menu(p) {
     if (!progress().war?.side)
       options.push({
         op: 'cause',
-        label: `What does ${FACTIONS[p.side].short === 'DAWNWARD' ? 'the Legion' : 'the Court'} fight for?`,
+        label: `What is ${p.side === 'sun' ? 'the Legion' : 'the Court'} fighting for?`,
         tone: 'quest',
       });
-    else options.push({ op: 'orders', label: 'Orders from the front' });
+    else options.push({ op: 'orders', label: 'Do you have orders for me?' });
   }
   if (p.job === 'stores') options.push({ op: 'stores', label: 'What have I earned?' });
   if (p.job === 'envoy' && progress().war?.side) options.push({ op: 'leaveAsk', label: 'I want to leave the war' });
   if (p.job === 'tavern') options.push({ op: 'news', label: 'Heard anything? (3 coins)' });
-  if (p.faith) options.push({ op: 'faith', label: 'Speak of the gods' });
-  if (p.vendor) options.push({ op: 'shop', label: VENDORS[p.vendor].ask || 'Show me your wares' });
+  if (p.faith) options.push({ op: 'faith', label: 'Tell me about the gods' });
+  if (p.vendor) options.push({ op: 'shop', label: VENDORS[p.vendor].ask || 'Show me what you sell' });
   return options;
 }
 function greet(p) {
@@ -112,18 +113,25 @@ function greet(p) {
     toast(`SECRET FOUND · ${p.name.toUpperCase()} · ${found}/${secrets.length}`);
     gameSfx('victory');
   }
-  return p.lines[n % p.lines.length];
+  // Who has lived through a part of the story speaks of that.
+  const lines =
+    Object.entries(p.after || {})
+      .filter(([id]) => story().done[id])
+      .pop()?.[1] || p.lines;
+  return lines[n % lines.length];
 }
 function speakTo(p) {
   gameSfx('ui');
   if (hostile(p))
     return show(p, [
       p.job === 'commander'
-        ? `${FACTIONS[p.side === 'sun' ? 'moon' : 'sun'].short} colours, in my hall. I admire it. GUARDS!`
-        : 'I do not serve your kind here. Run. I shall count to ten, because I was raised well.',
+        ? p.side === 'sun'
+          ? 'You’ve got some nerve, walking in here in Veilborn colours. Guards!'
+          : 'A Legion soldier, in my own hall? How very bold of you. Guards!'
+        : `I don’t deal with the ${p.side === 'sun' ? 'Court' : 'Legion'}. You’d better leave before the guards see you.`,
     ]);
   const q = talkStep(p.id);
-  if (q) return show(p, stepOf(q).pages, [{ op: 'heard', id: q.id, label: 'I understand', tone: 'quest' }]);
+  if (q) return show(p, stepOf(q).pages, [{ op: 'heard', id: q.id, label: 'All right', tone: 'quest' }]);
   show(p, greet(p), menu(p));
 }
 // What the player chose. Returns nothing; every answer opens the next page.
@@ -138,7 +146,7 @@ const OPS = {
         {
           op: 'accept',
           id: q.id,
-          label: 'I will do it',
+          label: 'I’ll do it',
           tone: 'quest',
           note: `${q.steps.map((s) => s.text).join(' · then: ')}\nReward: ${rewardText(q.reward)}${low ? `\nRecommended level ${q.level}: this will be hard` : ''}`,
         },
@@ -169,7 +177,7 @@ const OPS = {
       show(p, joinText(p.side), [
         {
           op: 'pledge',
-          label: `Swear yourself to ${FACTIONS[p.side].name}`,
+          label: `Join ${FACTIONS[p.side].name}`,
           tone: 'quest',
           note: 'The other side becomes your enemy: its soldiers and the elite guards of its city will attack on sight. In a party, everybody joins.',
         },
@@ -180,10 +188,15 @@ const OPS = {
     pledge(p.side);
     show(
       p,
-      [
-        'Then it is done. Stand up. There is no kneeling here; the floor is cold.',
-        'You have work now, and people who will notice if you do not come home. Those are the only two things that I have to offer.',
-      ],
+      p.side === 'sun'
+        ? [
+            'Good. You’re one of us now. Brannic runs the stores, and he’ll have proper gear for you once you’ve earned a rank.',
+            'I’ve got your first job ready, whenever you are.',
+          ]
+        : [
+            'Then welcome to the Court. I’m glad to have you. Moth runs the stores, and will have something for you once you’ve earned a rank.',
+            'There’s something you could do for me right away, when you’re ready.',
+          ],
       menu(p),
     );
   },
@@ -201,8 +214,8 @@ const OPS = {
     show(
       p,
       [
-        'I can take your name off their rolls. I have an excellent rubber.',
-        'But half of your renown goes with it, and the story that you began there will stand still until you return.',
+        'You want out? I can arrange that. I’ll have your name taken off their lists, and after that both armies will leave you alone.',
+        'You’d lose half of the renown you’ve earned, and you can’t go on with their story until you join them again. Are you sure?',
       ],
       [{ op: 'leave', label: 'Do it', tone: 'danger' }],
     ),

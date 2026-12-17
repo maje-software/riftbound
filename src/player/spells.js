@@ -18,7 +18,7 @@ import { classOf } from './origins.js';
 import { gainSkillXp } from './progress.js';
 import { flashFx, foesNear, poison, strike } from './strike.js';
 import { cam } from '../render/canvas.js';
-import { boss, cows, enemies } from '../world/map.js';
+import { cows, enemies } from '../world/map.js';
 
 export function castSlot(index) {
   if (!Number.isInteger(index) || index < 0 || index >= skills.length) return;
@@ -126,8 +126,8 @@ export function updateProjectile(p, dt) {
     p.life = 0;
     return;
   }
-  for (const en of [...enemies, boss])
-    if ((en === boss ? boss.alive : canHit(en)) && segmentHitsCircle(oldX, oldY, p.x, p.y, en.x, en.y, (en.r || 24) + p.r)) {
+  for (const en of enemies)
+    if (canHit(en) && segmentHitsCircle(oldX, oldY, p.x, p.y, en.x, en.y, (en.r || 24) + p.r)) {
       const at = { x: en.x, y: en.y };
       p.life = 0;
       strike(en, p.damage, p.skill);
@@ -138,7 +138,7 @@ export function updateProjectile(p, dt) {
       }
       if (p.skill === 0) {
         curSlot.minionFocus = en;
-        if (player.bloodWeapon && (p.bloodBlade || !p.knife)) bloodchainStrike(at, en, en === boss ? 14 : p.damage * 0.68, 0);
+        if (player.bloodWeapon && (p.bloodBlade || !p.knife)) bloodchainStrike(at, en, p.damage * 0.68, 0);
       }
       break;
     }

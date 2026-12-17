@@ -36,7 +36,7 @@ export function hurtPlayer(dmg, inv, shake, label = null, sfx = true, shakeMode 
   if (sfx) gameSfx('hurt');
   if (player.hp <= 0) {
     state.dead = true;
-    endScreen(false);
+    endScreen();
   }
 }
 // Whoever is hit falls off their mount, and can't get back on for a while.

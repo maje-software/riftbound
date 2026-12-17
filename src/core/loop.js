@@ -13,10 +13,10 @@ import { updateZoom } from '../render/flight.js';
 import { draw } from '../render/scene.js';
 import { flushEvents } from '../ui/applyEvents.js';
 import { dialogueFrame } from '../ui/dialogue.js';
-import { frontSettings, frontierFrame } from '../ui/frontierPanel.js';
+import { frontSettings, frontierFrame, frontTab } from '../ui/frontierPanel.js';
 import { renderHud, updateSkillHud } from '../ui/hud.js';
 import { mapFrame } from '../ui/mapFrame.js';
-import { boss, cows, enemies } from '../world/map.js';
+import { cows, enemies } from '../world/map.js';
 
 let last = 0,
   qualityTime = 0,
@@ -26,7 +26,7 @@ let last = 0,
 let tickAcc = 0;
 const prevPos = new WeakMap();
 function interpolated() {
-  return [...slots.map((s) => s.avatar), boss, ...enemies, ...cows, ...projectiles, ...enemyShots, ...pickups];
+  return [...slots.map((s) => s.avatar), ...enemies, ...cows, ...projectiles, ...enemyShots, ...pickups];
 }
 function rememberPositions() {
   for (const o of interpolated()) {
@@ -67,7 +67,8 @@ function drawInterpolated(alpha) {
 // Online games: browsers pause requestAnimationFrame in hidden or fully covered windows, which would freeze
 // the world for everyone (host) or stop your character (guest). A worker timer (not paused) keeps the
 // simulation and network running while hidden; it skips drawing.
-let lastRafAt = 0;
+let lastRafAt = 0,
+  frames = 0;
 export function loop(ts, background = false) {
   if (manualMode) {
     if (!background) requestAnimationFrame(loop);
@@ -100,7 +101,8 @@ export function loop(ts, background = false) {
     lastSkillPaint = ts;
   }
   updateAudio();
-  drawInterpolated(tickAcc / TICK);
+  // Behind the atlas the world is hardly visible: drawing it rarely keeps the map smooth.
+  if (frontTab !== 'map' || frames++ % 10 === 0) drawInterpolated(tickAcc / TICK);
   frontierFrame(elapsed);
   // Adjust only after sustained slow frames, not isolated spikes. CSS HUD remains full resolution.
   if (state.started && !state.talentsPaused && !state.dead && !state.won && !document.hidden) {

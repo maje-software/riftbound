@@ -46,7 +46,7 @@ const placeAt = (e, el, v) => {
 };
 
 // ---- The atlas: the same map, large. Drag to move, wheel to zoom, click a diamond to travel --------------------------------
-const atlas = { x: 0, y: 0, scale: 0, shown: [] };
+const atlas = { x: 0, y: 0, scale: 0, shown: [], zoom: null }; // zoom: where the wheel is taking us { scale, px, py }
 export function mountAtlas(el, travel) {
   const c = el.querySelector('canvas'),
     tip = el.querySelector('.mapTip'),
@@ -54,13 +54,31 @@ export function mountAtlas(el, travel) {
   c.width = Math.round(c.clientWidth || 840);
   c.height = Math.round(c.width * 0.45);
   if (!atlas.scale) Object.assign(atlas, mapCentre(), { scale: 0 });
-  const paint = () => {
+  atlas.zoom = null;
+  // Every frame while it moves, otherwise a few times a second (the pin and the people on it are alive).
+  let moved = true,
+    paintedAt = 0;
+  const paint = (now) => {
     if (!c.isConnected) return;
+    requestAnimationFrame(paint);
+    if (!moved && !atlas.zoom && now - paintedAt < 120) return;
+    moved = false;
+    paintedAt = now;
+    if (atlas.zoom) glide();
     fitView(atlas, c.width, c.height);
     atlas.shown = paintMap(gg, c.width, c.height, atlas, { names: true });
-    setTimeout(() => requestAnimationFrame(paint), 90);
   };
-  paint();
+  // One step towards the zoom that the wheel asked for; the place under the pointer stays where it is.
+  const glide = () => {
+    const z = atlas.zoom,
+      near = Math.abs(z.scale / atlas.scale - 1) < 0.01,
+      before = atlas.scale;
+    atlas.scale = near ? z.scale : before + (z.scale - before) * 0.3;
+    atlas.x += z.px * (1 / before - 1 / atlas.scale);
+    atlas.y += z.py * (1 / before - 1 / atlas.scale);
+    if (near) atlas.zoom = null;
+  };
+  requestAnimationFrame(paint);
   let drag = null;
   const under = (e) => {
     const r = c.getBoundingClientRect(),
@@ -70,14 +88,13 @@ export function mountAtlas(el, travel) {
   };
   c.onwheel = (e) => {
     e.preventDefault();
-    const at = placeAt(e, c, atlas),
-      k = e.deltaY < 0 ? 1.25 : 0.8;
-    const before = atlas.scale;
-    atlas.scale *= k;
-    fitView(atlas, c.width, c.height);
-    const q = before / atlas.scale;
-    atlas.x = at.x + (atlas.x - at.x) * q;
-    atlas.y = at.y + (atlas.y - at.y) * q;
+    const r = c.getBoundingClientRect(),
+      wanted = { x: atlas.x, y: atlas.y, scale: (atlas.zoom?.scale ?? atlas.scale) * (e.deltaY < 0 ? 1.25 : 0.8) };
+    atlas.zoom = {
+      scale: fitView(wanted, c.width, c.height).scale,
+      px: (e.clientX - r.left) * (c.width / r.width) - c.width / 2,
+      py: (e.clientY - r.top) * (c.height / r.height) - c.height / 2,
+    };
   };
   c.onpointerdown = (e) => {
     drag = { x: e.clientX, y: e.clientY, moved: false };
@@ -89,9 +106,11 @@ export function mountAtlas(el, travel) {
         dy = e.clientY - drag.y;
       if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
       if (drag.moved) {
-        atlas.x -= dx / atlas.scale;
-        atlas.y -= dy / atlas.scale;
+        const k = c.width / c.getBoundingClientRect().width / atlas.scale;
+        atlas.x -= dx * k;
+        atlas.y -= dy * k;
         Object.assign(drag, { x: e.clientX, y: e.clientY });
+        moved = true;
       }
     }
     const s = under(e);

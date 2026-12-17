@@ -3,7 +3,7 @@
 ## Automated tests (run after every change)
 
 ```
-npm test               # starts its own server; runs all four suites below
+npm test               # starts its own dev server and relay; runs all five suites below
 npm run test:soak      # ~34 simulated minutes; needs `npm run dev` running
 ```
 
@@ -12,6 +12,7 @@ npm run test:soak      # ~34 simulated minutes; needs `npm run dev` running
 | Smoke (`tests/smoke.mjs`) | Real UI in headless Chrome: start, movement, all 5 spells, basic attack, dash, talents/character/bag panels, shop open/close, Blood God summon + fight start. Fails on any page error, console error, failed request or failed check |
 | World (`tests/world-determinism.mjs`) | Same seed → identical map; different seeds → different maps |
 | Co-op replay (`tests/coop-replay.mjs`) | Two bot players beat Amathis, N'Zhaloth, arena waves and the Rift Warden together; a far-away player must not break a fight; checks health scaling, both players' progression, damage, loot and list limits; fingerprint vs `tests/golden/replay-coop.json` |
+| Network (`tests/net-test.mjs`) | Host and guest in two browsers through the relay with simulated lag: seed hand-off, movement both ways, guest damages enemies, guest-detected bullet hit lowers HP on the host, bogus jumps refused, downed + revived over the network, leaving. `--lag 50 --jitter 10` for 100 ms between players |
 | Golden replay (`tests/replay.mjs`) | A scripted bot plays ~7 simulated minutes (spawn area, getting hit, Blood God, ritual + N'Zhaloth, arena, NULL, chests, shop, shards + Rift Warden) with seed 12345 and fixed 1/60 s steps. The state is fingerprinted every 5 s and must match `tests/golden/replay.json`. Also fails if any entity list grows past its limit |
 
 When the replay fails it prints the first checkpoint that differs and the first differing fields (compared with the previous run).
@@ -55,6 +56,12 @@ Tip: hold the original side by side in `legacy/riftbound_null_evolution.html` (o
 - [ ] Party frame shows the ally's HP; ally visible on the minimap
 - [ ] When you go down, the ally comes and revives you; when nobody comes, you respawn alone after 15 s
 - [ ] Menus (talents, shop) don't pause the game in co-op
+
+**Online (two windows, not tabs)** — `npm run relay` and `npm run dev`, then window 1 `?mp=new&name=A`, window 2 `?mp=CODE&name=B` (code from the box above the skill bar). Add `&lag=50` to both for ~100 ms between players.
+- [ ] Both players see each other move smoothly; names and party frames correct
+- [ ] Guest's spells and basic attack hurt enemies; guest gets XP and loot (only its own drops)
+- [ ] Dodging bullets / warning circles as the guest feels fair
+- [ ] Guest goes down, host revives; host leaves -> guest sees "THE HOST LEFT"
 
 **Death**
 - [ ] Dying plays the death sequence and respawns at the start with full HP

@@ -10,6 +10,7 @@ npm run dev      # Vite dev server at http://localhost:5173/
 npm test         # ALL tests (starts its own server): smoke, same seed → same map, golden replay
 npm run test:soak # ~34 simulated minutes, checks entity lists stay bounded (needs npm run dev)
 npm run test:coop # two-player replay (needs npm run dev); also part of npm test
+npm run test:net  # host + guest in two browsers via the relay (needs npm run dev + npm run relay); part of npm test
 npm run build    # production build into dist/
 npm run relay    # multiplayer relay server on ws://localhost:8787 (server/relay.js)
 npm run dev:lan  # dev server reachable from other devices on the local network
@@ -29,6 +30,7 @@ Add `?seed=12345` to the URL to get a specific map, `?coop=2` (up to 4) for comp
 | `tests/world-determinism.mjs` | Same seed → same map |
 | `tests/replay.mjs`, `tests/golden/replay.json` | **Golden replay**: scripted bot, fixed seed and steps, state fingerprint every 5 s. Must match after any refactor |
 | `tests/run-all.mjs` | `npm test` runner |
+| `src/net/transport.js`, `src/net/sync.js` | Relay client; delta encoder + position interpolation |
 | `server/relay.js` | WebSocket relay: rooms + message forwarding, lag simulation. Protocol documented at the top of the file |
 | `legacy/riftbound_null_evolution.html` | The original single-file version (base64 assets inline). **Reference only, don't edit** |
 
@@ -53,6 +55,7 @@ The code is split into **simulation** (game logic, will run on the multiplayer h
 - **Timing:** `update()` always runs with `TICK` = 1/60 s (fixed timestep in `loop()`); drawing goes through `drawInterpolated()`.
 - **Players (Phase 3):** `slots` holds every player; `localSlot` is the one at this screen. `player`/`skills`/`gear`/`bag`/`lootState`/`mouseWorld` and per-player `state` fields (`dead`, `downed`, `moveTarget`, `input`, `skillCooldowns`…) always mean the **current** player. Run code as someone else with `asPlayer(slot, fn)`. Pick who: `nearestAlive(o)`, `alivePlayers()`, `forEachAlive(fn)` (area hazards), `participants(center)` / `forEachParticipant` (boss fights, rewards), `ownerOf(o)` (things with a `pid`). Never assume there is only one player.
 - **Ownership:** things created by a player carry `pid:curSlot.id` (projectiles, storms, pickups, dogmonkeys). Solo-only behaviour (pausing) checks `slots.length===1`.
+- **Networking (Phase 4):** `NET.role` is `'solo'`, `'host'` (`?mp=new`) or `'guest'` (`?mp=CODE`). Network players have `slot.remote=true` on the host; on a guest every other player is `remote`. Host-only world code is fine as is: `update()` sends guests to `guestUpdate()`. New hazards must go through `spawnHazard` (so they are sent once) and check `hittablePlayers()`/`forEachHittable`. New fight objects/fields replicate automatically via the snapshot deltas; references to enemies inside fight objects are encoded as `{$e:eid}`. Anything that moves a network player on the host must bump `avatar.tp`. Code: "Networking" section in `game.js`, `src/net/transport.js`, `src/net/sync.js`.
 - **After any change run `npm test`.** If the golden replay fails, the error lists the first differing fields. Re-record (`npm run test:replay -- --record`) **only** when the behaviour change is intended.
 
 ## Rendering & engine

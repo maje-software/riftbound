@@ -174,7 +174,7 @@ Do this in small steps, running the regression checklist after each one.
 > - **Loot:** drops belong to the killer (only they see/collect them); shards shared; chests once per player.
 > - **Local co-op test mode:** `?coop=2`..`4` adds computer-controlled allies (follow, fight, revive). Name tags, revive rings, party frames, minimap dots.
 > - **Aim:** non-mouse players use world-space aim (`input.aimWorld`); the local mouse keeps screen-space aim.
-> - **Not done / for Phase 4:** event routing per player is minimal (shake, panels and death screens are local-only; toasts and sounds from other players still show on this screen). Each player's own client deciding its own hits (split authority) needs Phase 4: today one simulation decides everything.
+> - **Not done / for Phase 4 (done there):** event routing per player and split hit authority.
 
 ## Phase 4: Networking
 
@@ -223,6 +223,14 @@ Implementations: `LoopbackTransport` (same tab, for tests and solo), `RelayTrans
 - Host upload with 3 guests ≈ 100 KB/s, which is fine for home internet.
 
 **Done when:** two browser tabs on one machine play through a full boss fight together via the relay, and dodging still feels fair at 100 ms simulated lag (and the game is still playable at 150 ms).
+
+> **Status: DONE (2026-12-17)** — pending your hands-on feel test. Verified by `tests/net-test.mjs` (in `npm test`, own relay) at 0 / 50 / 100 / 150 ms: seed hand-off, both see each other move, guest damages enemies, guest-detected bullet hits lower its HP on the host, guest goes down and is revived by the host, bogus jumps refused, leaving cleans up. A networked Blood God fight was checked visually from the guest's screen (cinematic, red world, mirrors, same boss HP on both).
+> - **Authority (refined):** guest decides hits from *dodgeable* hazards (bullets, ruptures/marks, beam, eclipse, black holes incl. pull, rings) via the same `tick*` hazard functions the host uses. **Melee contact (enemies, bosses, dogmonkey bites, cows) is decided by the host**: those enemies chase you, so lag doesn't make them unfair, and it saved re-implementing every AI on the guest. The host owns HP; a guest's hit is `{k:'hit',dmg,inv}`.
+> - **Guest moves itself** (walk, dash, Riftstep blink); the host applies reported positions (sanity check: jumps >520 px refused and the guest teleported back). Host-forced moves (respawn) use a teleport counter `avatar.tp`.
+> - **Protocol as built** (relay payloads): guest→host `join`, `hello{name,seed}`, `state` 20/s (position, anim, hold, aim), `act{a}`, `hit{dmg,inv}`; host→guest `seed`, `welcome{id}`, `full`, `snap` 20/s. One `snap` carries everything: players, the guest's private data (bag/gear/skills only when changed), enemies/cows near the guest as field-level deltas (`DeltaEncoder`), boss and fight objects, hazard spawns (`sp`) and removals (`dp`), owned pickups, storms/novas, and the events visible to that guest.
+> - **Seed:** a guest with a different seed reloads once with the host's seed.
+> - **Rendering:** others are drawn 100 ms in the past (`Interp`); guest download measured at ~17–19 KB/s.
+> - **Known gaps (polish, Phase 7):** a guest's own spell projectiles appear after one round trip (no prediction); a bullet that hit a guest keeps flying on the host's screen; the bag is re-sent whole when it changes (large bags = bursts); relay room expiry not needed while "host leaves = session ends".
 
 ## Phase 5: Lobby & UI
 

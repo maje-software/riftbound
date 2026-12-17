@@ -1,0 +1,210 @@
+# RIFTBOUND — Multiplayer Plan
+
+Goal: online co-op for **2–4 friends, all in Europe**, playing in the same world at the same time.
+Expected latency: **≤100 ms** between any player and the relay/host.
+See `CLAUDE.md` for how the current single-player game is built.
+
+## Key decisions
+
+| Question | Decision | Why |
+|---|---|---|
+| Mode | Co-op (PvE), 2–4 players | Fits the game; avoids competitive anti-cheat needs |
+| Authority | **Split authority.** Each player's own browser decides their own character's movement, dash/Riftstep, and whether *they* got hit. The **host** decides everything else: enemies, bosses, damage to enemies, loot, quests, chests | Dodging telegraphed boss attacks stays fair under lag, and there's no need for prediction/reconciliation. Cheating doesn't matter among friends |
+| Who runs the world | One player's browser (the host) runs the world simulation | Reuses the existing JS game logic, no game server to pay for |
+| Transport | **Tiny WebSocket relay server** (rooms + message forwarding, ~100 lines of Node). WebRTC can be added later behind the same interface | Works behind every router/firewall, easy to debug, free-tier hosting |
+| Progression | Per player: level, HP, energy, skills, talents, gear, bag, coins | Each friend owns their character |
+| World | Shared: enemies, bosses, quest state | It's one world |
+| Loot | **Instanced**: each enemy drop belongs to one player (only they see and collect it) | No loot fights |
+| Ember Shards | **Shared**: one player claiming a shard counts for the whole party | It's a party quest |
+| Chests | **Per player**: each player can open every chest once, contents rolled per player | Nobody misses out by being slower |
+| Boss fights | **One boss fight at a time per world.** Everyone within ~900 px of the fight when it starts, or who walks in, is a *participant*. The fight resets when no participant is alive and nearby. Starting a second fight elsewhere is refused with a message | Keeps the existing "one encounter at a time" design and makes "who is in the fight" explicit |
+| Menus | Shop, talents, bag **no longer pause the game**; only that player stops acting | Can't pause a shared world |
+| Death | Player goes "down", can be revived by a teammate within ~15 s, otherwise respawns at spawn alone. A boss fight resets when all its participants are down | Keeps co-op tension, avoids punishing the whole group |
+| Boss scaling | Boss HP ×(1 + 0.75 × (participants − 1)) | Standard co-op scaling |
+| Host leaves | Session ends for everyone (host migration is a later, optional feature) | Keeps v1 simple |
+| Friendly fire | **Off (confirmed)**. Player spells and the blade never hit other players | Co-op |
+| Latency target | Design and tune for **≤100 ms**, test with margin up to 150 ms | Everyone is in Europe |
+
+### How split authority works in practice
+- **Own player (client-owned):** your browser moves your character immediately, runs collision against the shared map, and sends your position/facing/animation state to the host ~20×/s. When an enemy bullet, warning circle or melee enemy touches *you on your screen*, your browser applies the damage and reports `{hit, source, amount}` to the host.
+- **Everything else (host-owned):** the host runs enemy AI and boss logic using the positions players report. It decides damage to enemies, kills, drops and quest progress. A player casting a spell sends `cast` to the host, and the host applies the damage. The caster plays the animation and sound instantly so it feels responsive.
+- **Light sanity checks on the host:** clamp reported movement to max speed plus dash, and reject impossible positions (inside walls, teleports). This catches bugs, not cheaters.
+
+## Size of the job
+
+Things in the current code that assume exactly one player:
+- ~460 uses of the `player` singleton (enemy AI, every boss mechanic, pickups, HUD, camera)
+- 57 `Math.random()` calls, several used to *generate the world* (rocks, trees, chests), so each client would currently build a different map
+- ~90 direct DOM lookups and ~50 `toast()` calls inside game logic
+- Global pause (`talentsPaused`) and a global death/reset (`respawnPlayer`)
+- A variable timestep (sub-steps of ≤25 ms per frame)
+- Boss fights check the single `player` (e.g. NULL resets when `player.x < whiteBorder - 60`)
+
+The networking itself is the smaller part. **Most of the work is untangling the simulation from the player singleton and the DOM.** Do that in single-player first, keeping the game playable after every step.
+
+### Rough effort (part-time, one developer)
+| Phase | Size |
+|---|---|
+| 0 Preparation | small (days) |
+| 0.5 Network spike | small (~1 day) |
+| 1 Deterministic world | small (days) |
+| 2 Separate simulation | **large** (weeks) |
+| 3 Multiple players offline | **large** (weeks) |
+| 4 Networking | medium (1–2 weeks) |
+| 5 Lobby & UI | small–medium |
+| 6 Deploy & test | small |
+| 7 Polish | open-ended |
+
+---
+
+## Phase 0: Preparation
+
+1. `git init` and commit the current file, so every later step can be compared and reverted.
+2. Move from one HTML file to a small project:
+   ```
+   index.html            page + HUD markup
+   src/main.js           boot, loop, input wiring
+   src/sim/*.js          world simulation (no DOM, no canvas, no audio)
+   src/render/*.js       canvas drawing
+   src/ui/*.js           HUD, panels, shop, talents
+   src/audio.js
+   src/net/*.js          (phase 4)
+   assets/               moon WebPs, blood voice MP3s (extracted from base64)
+   server/relay.js       (phase 0.5 / 4)
+   ```
+   ES modules don't load from `file://`, so use a dev server (`npx vite` or `npx serve`).
+3. Write a **manual regression checklist** (start game, shards → Rift Warden → win, each boss triggers, shop, chest, arena wave 3, death/respawn). Run it at the end of every step.
+
+**Done when:** the game plays exactly as before from the dev server.
+
+## Phase 0.5: Network spike (throwaway)
+
+Check early whether the relay setup and lag feel acceptable, before the big refactor.
+1. Write the first version of `server/relay.js` (rooms by code, forward messages, optional `?lag=ms` delay).
+2. In the game, add a hack: each tab sends its own player position ~20×/s and draws the other tab's player as a ghost, smoothed between updates.
+3. Try it with 0 / 50 / 100 ms of simulated lag (plus 150 ms as a margin check), and once from a friend's machine if possible.
+
+**Done when:** you've seen two players walking around together and you know how the lag feels. Then **delete the hack**, keep only the relay.
+
+## Phase 1: Deterministic world
+
+1. Add a seeded RNG (e.g. mulberry32): `createRng(seed)`.
+2. All **world generation** (rocks, trees, plants, chests, decor) uses `worldRng` from a single `worldSeed`.
+3. Runtime gameplay randomness (loot rolls, AI, boss patterns) uses `simRng`. Only the host will run it.
+4. Visual-only randomness (particles, lightning flicker, rain) can stay `Math.random()`. It never affects gameplay.
+
+**Done when:** the same seed always produces an identical map. Check by hashing the obstacle/tree/chest positions, and make that an automated test in Phase 2.
+
+## Phase 2: Separate simulation from presentation
+
+Do this in small steps, running the regression checklist after each one.
+
+1. **Gather state:** move all mutable gameplay state into one `state` object: players, enemies, projectiles, enemyShots, pickups, boss/ritual/blood/arena/voidEncounter, shards, chests, time.
+2. **Move visual-only state out of the simulation:** screen shake, flashes (`blood.flash`, `ritual.flash`, `voidEncounter.flash`), lightning, particles and damage-number animation become client-side effects triggered by events.
+3. **Event queue instead of side effects:** the simulation pushes `{type:'toast', text, playerId?}`, `{type:'sfx', name, x, y}`, `{type:'burst', ...}`, `{type:'damageNumber', ...}`, `{type:'shake', amount}`, `{type:'hud', ...}`. The client consumes them, and later they're sent over the network.
+4. **Input → commands:** keyboard/mouse produce per-tick commands:
+   `{seq, move, moveTarget, aim, holdAttack, cast:i|null, dash, interact, equip:i, buy:i, talent:[tree,node]}`
+5. **Fixed timestep:** run the simulation at a fixed **30 Hz** (accumulator loop). Render every frame and interpolate positions between the last two ticks so motion stays smooth at 60+ fps. Retune anything that relied on the old variable steps (speeds are per-second already, but check timers and collisions of fast dashes/projectiles).
+6. **Split own-player code from world code:** player movement, collision, dash/Riftstep and "did something hit me" go in `src/sim/localPlayer.js` (runs on the owning client). Enemies, bosses, projectiles' effects on enemies, loot and quests go in `src/sim/world.js` (runs on the host). In solo, both run in the same tab.
+7. **Deterministic hazards:** every enemy bullet, warning mark, ring, beam and black hole is defined by spawn data only (`{id, kind, x, y, vx, vy, spawnTime, params}`). Its position at any time comes from a pure function of that data and the current time. This is what lets Phase 4 send each hazard once.
+8. **Automated tests in Node:** now that `world.js` needs no browser, add tests: same seed → same map hash; a scripted bot that runs the sim for 10+ simulated minutes and checks entity arrays stay bounded.
+
+**Done when:** single-player works through input → commands → fixed-step sim → events → render/HUD/audio, and the Node tests pass.
+
+## Phase 3: Multiple players in one simulation (still offline)
+
+1. `state.players` becomes a map `id → player`, and each player carries their own energy, cooldowns, skills/talents, gear, bag, lootState, inv frames, dash and blade timers.
+2. Enemy AI: aggro onto the **nearest player within `aggroRadius`**, or on whoever damaged it. Leash back home when no player is in range.
+3. **Boss fight participants:** a single `activeEncounter` object holding `{kind, participants:Set, center}`. Starting a fight (blood altar, NULL altar orbit, arena, shrine, 10th dogmonkey kill) is refused if another fight is active. Participants are players in range at start or who walk in. Replace every single-`player` check (e.g. NULL's `player.x < whiteBorder - 60`, arena "left the ring") with "no participant alive within range".
+4. Boss mechanics pick targets among participants (nearest, random, or all). `bloodPredict`, ritual marks, void holes/rings and the black-hole pull must affect **each** participant. Since hits on players are decided client-side, bosses only spawn hazards and each client checks its own player against them.
+5. Dogmonkey waves spawn around a random living player outside any boss fight. The 10-kill ritual counter is shared.
+6. Cinematics (Blood God summon, N'Zhaloth, NULL) play for all participants. Non-participants just see the boss appear.
+7. Remove the global pause. Menus only block that player's commands.
+8. Downed/revive/respawn as decided above.
+9. Loot: `pickup.ownerId` (instanced). Shards shared, chests per player (`chest.openedBy:Set`).
+10. Boss HP scales by participant count when the fight starts.
+11. **Testing aid:** a debug "local co-op" mode where a second player is controlled by IJKL or a dummy AI on the same screen.
+
+**Done when:** two players in one tab can finish the main quest and every boss together, and a second player far away can't accidentally break the first player's fight.
+
+## Phase 4: Networking
+
+### Relay server (`server/relay.js`)
+- Node + `ws`. Rooms identified by a 5-letter code. The first connection is the host.
+- It forwards messages client → host and host → clients. It knows nothing about the game.
+- Limits: max 4 players per room, max message size (~64 KB), rate limit per connection, rooms expire 5 minutes after the last player leaves.
+- Optional `?lag=150` setting that delays messages, for testing.
+
+### Transport interface
+`connect(roomCode) → {send(msg), onMessage(fn), onPeerJoin, onPeerLeave, close}`
+Implementations: `LoopbackTransport` (same tab, for tests and solo), `RelayTransport` (WebSocket), later `WebRtcTransport`.
+
+### Protocol (JSON first, a binary format like msgpack later if needed)
+| Message | Direction | Content | Rate |
+|---|---|---|---|
+| `hello` | client → host | name, color, protocol version | once |
+| `welcome` | host → client | playerId, worldSeed, full world state, host clock time | once |
+| `playerState` | client → host → others | own position, facing, velocity, animation (walk, swing, dash), HP, downed | ~20/s |
+| `action` | client → host | cast(i, aim), interact, equip, buy, talent, revive | on event |
+| `selfHit` | client → host | source id, damage taken | on event |
+| `snapshot` | host → client | tick, nearby enemies/bosses (position, HP, state), pickups owned by that client, encounter state | ~15/s |
+| `spawn` | host → client | hazards & projectiles: `{id, kind, x, y, vx, vy, spawnTime, params}` | once per hazard |
+| `despawn` | host → client | ids of hazards/projectiles removed early (e.g. hit an enemy, fight ended) | on event |
+| `events` | host → client | toasts, sfx, bursts, damage numbers, shake | with snapshots |
+| `ping`/`pong` | both | clock sync & latency display | ~1/s |
+| `bye` | either | disconnect | once |
+
+### Host loop
+- Runs `world.js` at 30 Hz using everyone's latest reported positions and queued actions.
+- Applies `selfHit` reports to its record of that player's HP (for boss targeting, revive, encounter reset).
+- **Interest management:** each client only gets enemies within ~1.5 screens of their player, plus everything in a boss fight they're part of.
+- Static world (trees, rocks) is never sent, because clients rebuild it from `worldSeed`.
+- Hazards and projectiles are sent **once** via `spawn`. Clients simulate them locally from spawn data and a shared clock, so even bullet-heavy boss fights stay cheap.
+
+### Client loop
+- **Own player:** fully local (instant movement, dash, collision, getting hit). Sends `playerState` ~20/s.
+- **Other players and enemies:** render ~100 ms in the past, interpolating between the two latest updates.
+- **Hazards:** simulated locally from `spawn` data, using the clock synced via `ping`/`pong`. Your browser checks your own player against them and sends `selfHit`.
+- **Your spells:** play animation/sound immediately. Damage numbers and kills come from the host.
+
+### Rough bandwidth
+- Snapshots: ~60 nearby enemies × ~30 bytes × 15/s ≈ 27 KB/s per client in JSON, less with binary.
+- Player states: 4 players × ~40 bytes × 20/s, which is negligible.
+- Bullets and warnings cost one message each when they appear, not a continuous stream.
+- Host upload with 3 guests ≈ 100 KB/s, which is fine for home internet.
+
+**Done when:** two browser tabs on one machine play through a full boss fight together via the relay, and dodging still feels fair at 100 ms simulated lag (and the game is still playable at 150 ms).
+
+## Phase 5: Lobby & UI
+
+1. Title overlay: **Host game** (shows room code) / **Join game** (enter code) / **Solo**. Plus name and color.
+2. Other players drawn with name tags and color tint. HUD shows party frames (name + HP + downed state).
+3. Ping indicator. Downed/revive prompts. "Another fight is in progress" message.
+4. Solo mode = the same code with a `LoopbackTransport` and one player, so there's only one code path.
+
+## Phase 6: Deploy & real-world test
+
+1. Static site → GitHub Pages / Netlify / Cloudflare Pages (HTTPS).
+2. Relay → Fly.io / Render / Railway free tier, using `wss://`. Host it in a central EU region (e.g. Frankfurt or Amsterdam). Expect roughly 20–60 ms from most of Europe.
+3. Play a session with friends in other countries. Record ping, how other players' movement looks, and any fight that feels unfair.
+
+## Phase 7: Polish & hardening (as needed)
+
+- Reconnect after a brief drop (rejoin with the same playerId within 30 s).
+- Binary snapshots and delta compression if bandwidth matters.
+- Optional: WebRTC transport (no relay traffic), host migration, persistence of characters (localStorage export/import).
+
+---
+
+## Testing strategy
+
+- Every step ends with the manual regression checklist in solo mode.
+- From Phase 2: automated Node tests (map hash per seed, long bot runs checking arrays stay bounded).
+- From Phase 3: local co-op debug mode.
+- From Phase 4: two tabs + relay with `lag` and simulated jitter. A bot client that sends random inputs for soak testing (watch for desyncs, stuck fights, memory growth).
+
+## Open questions for later
+
+- Does the Rift Warden victory end the session for everyone, or let the party keep playing? (Recommend: show the victory, keep the world running.)
+- Should players who are far away be able to teleport to the party (e.g. at the shrine)? Useful in a 9600 × 4800 world.
+- Max party size: 4 is a safe default for host upload and boss tuning.

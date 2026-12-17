@@ -1,6 +1,6 @@
 // Lobby test: host and guest use the title-screen lobby (name, colour, Host, Join with a typed code).
 // Needs `npm run dev` and `npm run relay`.   node tests/lobby-test.mjs [baseUrl] [--relay ws://...]
-import puppeteer from 'puppeteer-core';
+import puppeteer from './browser.mjs'; // finds Chrome on any OS
 
 const base = process.argv.find(a => a.startsWith('http')) || 'http://localhost:5173/';
 const ri = process.argv.indexOf('--relay'), relayQ = ri >= 0 ? `?relay=${encodeURIComponent(process.argv[ri + 1])}` : '';

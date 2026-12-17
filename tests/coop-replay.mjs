@@ -3,7 +3,7 @@
 //
 //   npm run test:coop              run, check goals, compare with tests/golden/replay-coop.json
 //   npm run test:coop -- --record  re-record the fingerprint golden (only for intended changes)
-import puppeteer from 'puppeteer-core';
+import puppeteer from './browser.mjs'; // finds Chrome on any OS
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 

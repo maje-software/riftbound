@@ -1,7 +1,7 @@
 // Network test: a host and a guest in two separate headless browsers, talking through the relay with
 // simulated lag. Needs `npm run dev` and `npm run relay`.
 //   node tests/net-test.mjs [baseUrl] [--lag 25] [--jitter 5] [--relay ws://localhost:8787]
-import puppeteer from 'puppeteer-core';
+import puppeteer from './browser.mjs'; // finds Chrome on any OS
 
 const base = process.argv.find(a => a.startsWith('http')) || 'http://localhost:5173/';
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : d; };

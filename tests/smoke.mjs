@@ -3,7 +3,7 @@
 //        npm run smoke [-- <url>]          default url: http://localhost:5173/
 // Env:   CHROME_PATH  path to Chrome/Edge (defaults to the standard Windows Chrome install)
 //        SHOTS_DIR    if set, screenshots are written there
-import puppeteer from 'puppeteer-core';
+import puppeteer from './browser.mjs'; // finds Chrome on any OS
 import fs from 'node:fs';
 import path from 'node:path';
 

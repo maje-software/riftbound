@@ -1,4 +1,5 @@
-# Builds the game and publishes it to GitHub Pages on every push to main. See DEPLOY.md.
+# On every push to main: runs all tests, and only if they pass builds and publishes the game to GitHub Pages.
+# See DEPLOY.md.
 # Needs the repository variable RELAY_URL (e.g. wss://riftbound-relay.fly.dev).
 name: Deploy game to GitHub Pages
 
@@ -17,7 +18,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
   build:
+    needs: test   # a change that breaks the tests never goes live
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

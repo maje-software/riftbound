@@ -8,7 +8,7 @@
 //
 // Full snapshots are also written to tests/golden/replay.full.json (git-ignored) so a mismatch can be
 // diffed field by field against the last recorded run.
-import puppeteer from 'puppeteer-core';
+import puppeteer from './browser.mjs'; // finds Chrome on any OS
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 

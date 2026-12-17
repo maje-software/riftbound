@@ -1,6 +1,6 @@
 // Same seed => identical map (rocks, trees, chests, terrain). Different seed => different map.
 // Needs `npm run dev`. Usage: npm run test:world
-import puppeteer from 'puppeteer-core';
+import puppeteer from './browser.mjs'; // finds Chrome on any OS
 
 const base = process.argv[2] || 'http://localhost:5173/';
 const browser = await puppeteer.launch({

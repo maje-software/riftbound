@@ -20,6 +20,7 @@ const tests = [
   ['golden replay', 'tests/replay.mjs'],
   ['co-op replay (2 players)', 'tests/coop-replay.mjs'],
   ['network: host + guest via relay', 'tests/net-test.mjs', ['--relay', `ws://localhost:${RELAY_PORT}`]],
+  ['lobby: host and join from the title screen', 'tests/lobby-test.mjs', ['--relay', `ws://localhost:${RELAY_PORT}`]],
 ];
 const failed = [];
 for (const [name, file, extra] of tests) {

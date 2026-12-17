@@ -38,7 +38,23 @@
  <div class="eyebrow">A SMALL WORLD. A BIG ADVENTURE.</div>
  <h1>RIFT<span>BOUND</span></h1>
  <p>The Hollow is fading. Explore a lost forest, reclaim the Ember Shards, master your dash, and face the thing that waits beyond the rift.</p>
- <button id="start" type="button">ENTER THE HOLLOW</button>
+ <div id="lobby">
+  <div class="lobby-profile">
+   <label for="playerName">YOUR NAME</label>
+   <input id="playerName" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Wanderer">
+   <div id="colorPick" role="radiogroup" aria-label="Your colour"></div>
+  </div>
+  <div id="roomInfo"></div>
+  <button id="start" type="button">ENTER THE HOLLOW</button>
+  <div id="onlineMenu">
+   <div class="lobby-or">OR PLAY WITH FRIENDS ONLINE</div>
+   <div class="lobby-online">
+    <button id="hostBtn" type="button" class="secondary">HOST A GAME</button>
+    <div class="lobby-join"><input id="joinCode" maxlength="5" autocomplete="off" spellcheck="false" placeholder="ROOM CODE" aria-label="Room code"><button id="joinBtn" type="button" class="secondary">JOIN</button></div>
+   </div>
+   <div id="lobbyError"></div>
+  </div>
+ </div>
  <div id="sub">RIGHT CLICK MOVE · 1–5 INSTANT CAST · HOLD LEFT CLICK BASIC ATTACK · SPACE DASH · E INTERACT · C CHARACTER · B BAG</div>
 </div></div>
 

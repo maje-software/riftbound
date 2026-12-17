@@ -107,3 +107,25 @@ button:active{transform:translateY(1px)}
 #walletHud{font-size:10px;color:#e6c67e;margin:4px 0 0}#merchantPanel{position:fixed;inset:0;z-index:11;display:none;place-items:center;background:#04040bd9;padding:15px;pointer-events:auto}#merchantCard{width:min(680px,100%);max-height:88vh;overflow:auto;padding:20px}#merchantCard h2{color:#e7d3a0;margin:4px 0}#shopWallet{color:#e5cc99;font-size:12px;margin:12px 0;line-height:1.6}#shopOffers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.shopOffer{border:1px solid #5d4c77;border-radius:10px;padding:12px;background:#100e21}.shopOffer b{display:block;color:#e5d8fc;font-size:14px}.shopOffer p{font-size:11px;color:#b8accb;margin:5px 0;line-height:1.45}.shopOffer button{font-size:10px;padding:9px;width:100%;margin-top:7px}.shopOffer button:disabled{opacity:.36;cursor:default}.bag-item[data-equip]{cursor:pointer;border-color:var(--rarity,#bcb1e6)}.bag-item[data-equip] small{color:var(--rarity,#bcb1e6);font-size:9px}.bag-item[data-equip] b{color:var(--rarity,#bcb1e6)}
 @media(max-width:700px){#shadowHud{top:174px;left:auto;right:8px;width:165px;padding:8px}#shopOffers{grid-template-columns:1fr}#merchantCard{padding:13px}}
 #voidbar{position:absolute;top:18px;left:50%;transform:translateX(-50%);width:min(460px,66vw);padding:10px 14px;display:none;text-align:center;background:#120c1ce8;border-color:#c6b4e9}#voidfill{background:linear-gradient(90deg,#432961,#bfa1ef)}#voidstatus{font-size:11px;color:#e0d0f5}#paleHud{display:none;position:absolute;top:174px;left:18px;width:245px;padding:10px 13px;border-color:#b5a8c7;background:#211b2ce8}#paleInfo{font-size:11px;color:#e0d6e8}@media(max-width:1250px){#voidbar{top:164px;width:min(440px,55vw)}}@media(max-width:700px){#voidbar{top:100px;width:min(340px,85vw)}}@media(max-width:700px){#paleHud{left:auto;right:8px;width:170px}}
+
+/* Lobby (Phase 5) */
+#lobby{display:grid;gap:14px;justify-items:center}
+.lobby-profile{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;width:min(360px,100%);text-align:left}
+.lobby-profile label{font-size:10px;letter-spacing:.2em;color:var(--muted);font-weight:800}
+#lobby input{font:inherit;font-size:14px;color:var(--ink);background:#0b1c2a;border:1px solid #4f7086;border-radius:8px;padding:9px 11px;outline:none;min-width:0}
+#lobby input:focus{border-color:var(--cyan);box-shadow:0 0 0 2px #68e7e133}
+#colorPick{grid-column:1/-1;display:flex;gap:8px;justify-content:center}
+.swatch{width:26px;height:26px;padding:0;border-radius:50%;border:2px solid #0008;box-shadow:none;cursor:pointer}
+.swatch.on{outline:2px solid #fff;outline-offset:2px}
+#onlineMenu{display:grid;gap:8px;justify-items:center;width:100%}
+.lobby-or{font-size:9px;letter-spacing:.25em;color:#6d879b;font-weight:800;margin-top:4px}
+.lobby-online{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
+.lobby-join{display:flex;gap:6px}
+#joinCode{width:118px;text-transform:uppercase;letter-spacing:.25em;text-align:center}
+button.secondary{background:#132b3d;color:#eaf4ff;border:1px solid #68e7e166;box-shadow:none;padding:11px 16px}
+button.secondary:hover{border-color:var(--cyan)}
+#lobbyError{min-height:14px;font-size:11px;color:#ff9aa9}
+#roomInfo{display:none;gap:6px;justify-items:center}
+#roomInfo.show{display:grid}
+#roomInfo .code{font-size:34px;font-weight:900;letter-spacing:.3em;color:var(--gold);text-shadow:0 0 22px #ffd47744}
+#roomInfo small{color:var(--muted);font-size:11px}

@@ -640,7 +640,7 @@ startButton.addEventListener('pointerup',e=>{e.preventDefault();start();});
 document.getElementById('overlay').addEventListener('click',e=>{
  if(e.target===startButton||startButton.contains(e.target))start();
 });
-addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(k==='m'&&!e.repeat){toggleGameAudio();return}if(state.dead||state.won)return;if(state.shopOpen){if(k==='escape'||k==='e'){if(!e.repeat)queueAction({type:'closeShop'});}return;}if(k==='t'){if(!e.repeat)queueAction({type:state.talentsPaused?'closeTalents':'openTalents'});return;}if(state.talentsPaused){if(k==='escape'){e.preventDefault();queueAction({type:'closeTalents'});}return;}if(!state.started&&(k==='enter'||k===' ')){e.preventDefault();start();return;}if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();input.keys[k]=true;if(k===' '||k==='shift'){if(!e.repeat)queueAction({type:'dash',allowSkip:k===' '});}if(k>='1'&&k<='5'){e.preventDefault();if(!e.repeat)queueAction({type:'cast',slot:Number(k)-1});return;}if(k==='j'||k==='k')queueAction({type:'attack'});if((k==='e'||k==='enter')&&!e.repeat)queueAction({type:'interact'});if(!e.repeat&&k==='c'){renderGear();togglePanel('characterPanel')}if(!e.repeat&&k==='b'){renderBag();togglePanel('bagPanel')}if(k==='escape'&&state.started){clearInput();queueAction({type:'moveTo',x:null});if(slots.length===1)state.started=false;document.getElementById('overlay').style.display='grid';document.getElementById('card').innerHTML='<div class="eyebrow">PAUSED</div><h1>RIFT<span>BOUND</span></h1><p>The Hollow can wait.</p><button id="resume">RETURN TO THE HOLLOW</button>';document.getElementById('resume').onclick=()=>{state.started=true;initAudio();document.getElementById('overlay').style.display='none'}}});
+addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT')return;let k=e.key.toLowerCase();if(k==='m'&&!e.repeat){toggleGameAudio();return}if(state.dead||state.won)return;if(state.shopOpen){if(k==='escape'||k==='e'){if(!e.repeat)queueAction({type:'closeShop'});}return;}if(k==='t'){if(!e.repeat)queueAction({type:state.talentsPaused?'closeTalents':'openTalents'});return;}if(state.talentsPaused){if(k==='escape'){e.preventDefault();queueAction({type:'closeTalents'});}return;}if(!state.started&&(k==='enter'||k===' ')){e.preventDefault();start();return;}if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();input.keys[k]=true;if(k===' '||k==='shift'){if(!e.repeat)queueAction({type:'dash',allowSkip:k===' '});}if(k>='1'&&k<='5'){e.preventDefault();if(!e.repeat)queueAction({type:'cast',slot:Number(k)-1});return;}if(k==='j'||k==='k')queueAction({type:'attack'});if((k==='e'||k==='enter')&&!e.repeat)queueAction({type:'interact'});if(!e.repeat&&k==='c'){renderGear();togglePanel('characterPanel')}if(!e.repeat&&k==='b'){renderBag();togglePanel('bagPanel')}if(k==='escape'&&state.started){clearInput();queueAction({type:'moveTo',x:null});if(slots.length===1)state.started=false;document.getElementById('overlay').style.display='grid';document.getElementById('card').innerHTML='<div class="eyebrow">PAUSED</div><h1>RIFT<span>BOUND</span></h1><p>The Hollow can wait.</p><button id="resume">RETURN TO THE HOLLOW</button>'+(NET.role!=='solo'?'<div style="margin-top:12px"><button id="leaveGame" class="secondary" type="button">LEAVE GAME</button></div>':'');const lv=document.getElementById('leaveGame');if(lv)lv.onclick=()=>{location.href=location.pathname;};document.getElementById('resume').onclick=()=>{state.started=true;initAudio();document.getElementById('overlay').style.display='none'}}});
 addEventListener('keyup',e=>input.keys[e.key.toLowerCase()]=false);
 document.querySelectorAll('.skill-slot').forEach(b=>{b.addEventListener('click',()=>{queueAction({type:'cast',slot:Number(b.dataset.skill)});b.blur();});});
 document.getElementById('closeTalents').addEventListener('click',()=>queueAction({type:'closeTalents'}));
@@ -780,6 +780,7 @@ function drawBloodMechanics(){ctx.save();if(blood.beam){const b=blood.beam,activ
 function completeBloodSummon(skip=false){if(blood.state!=='summoning')return false;if(skip)emit({type:'voiceStop'});const a=blood.altar,e=bloodEntity(clamp(a.x+150,70,world.w-70),clamp(a.y-100,70,world.h-70));blood.entity=e;enemies.push(e);blood.state='fighting';blood.splitIn=3;blood.attackIn=2;blood.beamIn=7;blood.specialIn=15+simRng()*30;blood.flash=.8;setShake(35);player.inv=1.8;splitBlood(true);blood.age=6.2;return true;}
 function updateBlood(dt){
  if(!blood.altar)blood.altar=findBloodAltar();blood.flash=Math.max(0,blood.flash-dt*1.7);blood.voiceTime=Math.max(0,blood.voiceTime-dt);blood.after=Math.max(0,blood.after-dt);
+ if(blood.state==='hidden'&&(voidBusy()||boss.alive||ritual.state==='summoning'||ritual.state==='fighting')&&Math.hypot(player.x-blood.altar.x,player.y-blood.altar.y)<35)fightBusyToast();
  if(blood.state==='hidden'&&!voidBusy()&&!boss.alive&&ritual.state!=='summoning'&&ritual.state!=='fighting'&&Math.hypot(player.x-blood.altar.x,player.y-blood.altar.y)<35){blood.state='summoning';blood.age=0;forEachParticipant(blood.altar,()=>{state.moveTarget=null;player.inv=8;player.hp=player.max;player.energy=100;});playBloodVoice(7);toast('THE BLOOD ALTAR HAS BEEN DESECRATED');}
  if(blood.state==='summoning'){const old=blood.age;blood.age+=dt;forEachParticipant(blood.altar,()=>{player.inv=Math.max(player.inv,.3);});if(old<3.25&&blood.age>=3.25){blood.flash=.9;setShake(40);}if(blood.age>=6.2)completeBloodSummon();return;}
  if(blood.state!=='fighting')return;
@@ -1524,7 +1525,8 @@ function draw(){
  drawWhiteAsh();
  drawVoidHazards();
  // Red demon samurai, with independent gun aim and death animation.
- // Teammates first, the local player on top.
+ // Teammates first, the local player on top. In multiplayer every player stands on a ring of their colour.
+ if(slots.length>1)for(const s of slots)if(!s.sim.dead||s.sim.downed)drawPlayerRing(s);
  for(const s of slots)if(s!==localSlot)asPlayer(s,()=>{drawSamurai();drawPlayerOverlay(s);});
  drawSamurai();if(state.downed)drawPlayerOverlay(localSlot);
  // world boundary
@@ -1759,7 +1761,7 @@ function updateVoidEncounter(dt){const v=voidEncounter;v.flash=Math.max(0,v.flas
   if(v.returnIn===0){v.state='dormant';resetVoidOrbit();if(player.x>=whiteBorder&&Math.hypot(player.x-v.x,player.y-v.y)<850&&!boss.alive&&arena.state==='idle'&&!['summoning','fighting'].includes(ritual.state)&&!['summoning','fighting'].includes(blood.state))beginVoidSummon();else toast('NULL HAS EVOLVED · CIRCLE THE ALTAR TO SUMMON AGAIN');}return;
  }
  if(v.state==='dormant'){
-  if(player.x<whiteBorder||boss.alive||arena.state!=='idle'||['summoning','fighting'].includes(ritual.state)||['summoning','fighting'].includes(blood.state)){resetVoidOrbit();return;}
+  if(player.x<whiteBorder||boss.alive||arena.state!=='idle'||['summoning','fighting'].includes(ritual.state)||['summoning','fighting'].includes(blood.state)){if(player.x>=whiteBorder&&Math.hypot(player.x-v.x,player.y-v.y)<240)fightBusyToast();resetVoidOrbit();return;}
   const dx=player.x-v.x,dy=player.y-v.y,d=Math.hypot(dx,dy);
   if(d<105||d>235){v.lastAngle=null;v.outside+=dt;if(v.outside>.65)resetVoidOrbit();return;}
   v.outside=0;const a=Math.atan2(dy,dx);if(v.lastAngle!==null){const delta=Math.atan2(Math.sin(a-v.lastAngle),Math.cos(a-v.lastAngle));if(Math.abs(delta)<.35)v.orbit=clamp(v.orbit+delta,-Math.PI*2,Math.PI*2);else resetVoidOrbit();}v.lastAngle=a;
@@ -1929,6 +1931,55 @@ function renderPartyFrames(){
  partyEl.innerHTML='<div class="kicker">PARTY</div>'+others.map(s=>{const a=s.avatar,hp=s.sim.dead?0:Math.max(0,a.hp/a.max);
   return `<div style="margin-top:6px"><div style="display:flex;justify-content:space-between"><b style="color:${s.color}">${s.name}</b><span>${s.sim.downed?'DOWN':s.sim.dead?'—':Math.ceil(a.hp)+' / '+a.max} · Lv ${a.level}</span></div><div class="bar" style="margin:3px 0 0;height:5px"><div class="fill" style="width:${hp*100}%;background:${s.sim.downed?'#a33':s.color}"></div></div></div>`;}).join('');
 }
+// ---- Lobby (Phase 5): name, colour, solo / host / join --------------------------------------------------
+// The profile is remembered in this browser. Host and Join navigate to ?mp=new or ?mp=CODE (the game has to
+// load fresh for those, because a guest must know the host's map seed before the world is built).
+const PROFILE_KEY='riftbound.profile';
+const profile=(()=>{let p={};try{p=JSON.parse(localStorage.getItem(PROFILE_KEY))||{};}catch(_){}
+ const n=NET_PARAMS.get('name'),c=NET_PARAMS.get('color');
+ return {name:String(n??p.name??'').slice(0,16),color:clamp(Number(c??p.color??0)|0,0,PLAYER_COLORS.length-1)};})();
+function profileName(){return profile.name.trim()||(NET.role==='host'?'Host':NET.role==='guest'?'Guest':'Wanderer');}
+function saveProfile(){try{localStorage.setItem(PROFILE_KEY,JSON.stringify({name:profile.name,color:profile.color}));}catch(_){}}
+// First free colour, preferring the wanted one (players in one game never share a colour).
+function freeColor(wanted,self){const used=new Set(slots.filter(s=>s!==self).map(s=>PLAYER_COLORS.indexOf(s.color)));const w=Number(wanted)|0;if(w>=0&&w<PLAYER_COLORS.length&&!used.has(w))return w;for(let i=0;i<PLAYER_COLORS.length;i++)if(!used.has(i))return i;return 0;}
+function applyProfile(){
+ localSlot.name=profileName();
+ if(NET.role==='guest'){if(NET.myId!=null)NET.conn.send({k:'profile',name:localSlot.name,color:profile.color},'host');}
+ else localSlot.color=PLAYER_COLORS[NET.role==='host'?freeColor(profile.color,localSlot):profile.color];
+}
+function lobbyStartButton(enabled,text){const b=document.getElementById('start');if(!b)return;b.disabled=!enabled;b.style.opacity=enabled?'':'.7';b.textContent=text;}
+function showRoomInfo(){
+ const el=document.getElementById('roomInfo');if(!el||!NET.room)return;el.classList.add('show');
+ if(NET.role==='host'){
+  const link=location.origin+location.pathname+'?mp='+NET.room;
+  el.innerHTML=`<small>YOUR ROOM CODE</small><div class="code">${NET.room}</div><small>Friends enter this code under "Join", or open your invite link.</small><button type="button" class="secondary" id="copyInvite">COPY INVITE LINK</button>`;
+  document.getElementById('copyInvite').onclick=async e=>{e.stopPropagation();try{await navigator.clipboard.writeText(link);e.target.textContent='INVITE LINK COPIED';}catch(_){prompt('Copy this invite link:',link);}};
+ }else el.innerHTML=`<small>YOU JOINED ROOM</small><div class="code">${NET.room}</div>`;
+}
+function setupLobby(){
+ const nameEl=document.getElementById('playerName'),pick=document.getElementById('colorPick'),err=document.getElementById('lobbyError');
+ if(!nameEl)return;
+ nameEl.value=profile.name;
+ const swatches=()=>{pick.innerHTML=PLAYER_COLORS.map((c,i)=>`<button type="button" class="swatch${i===profile.color?' on':''}" data-color="${i}" style="background:${c}" aria-label="Colour ${i+1}"></button>`).join('');};
+ swatches();
+ const changed=()=>{profile.name=nameEl.value.trim().slice(0,16);saveProfile();applyProfile();};
+ nameEl.addEventListener('input',changed);
+ pick.addEventListener('click',e=>{const b=e.target.closest('[data-color]');if(!b)return;e.stopPropagation();profile.color=+b.dataset.color;swatches();changed();});
+ for(const el of [nameEl,pick])el.addEventListener('click',e=>e.stopPropagation());
+ if(NET_PARAMS.get('mp')){document.getElementById('onlineMenu').style.display='none';return;}
+ lobbyStartButton(true,'PLAY SOLO');
+ // Testing settings in the address (relay, lag, jitter) are carried over.
+ const go=q=>{saveProfile();const keep={};for(const k of ['relay','lag','jitter'])if(NET_PARAMS.get(k))keep[k]=NET_PARAMS.get(k);location.href=location.pathname+'?'+new URLSearchParams({...q,name:profileName(),color:profile.color,...keep});};
+ const code=document.getElementById('joinCode');
+ const join=()=>{const c=code.value.trim().toUpperCase();if(!/^[A-Z]{5}$/.test(c)){err.textContent='A room code is 5 letters, for example KPYLC.';code.focus();return;}go({mp:c});};
+ document.getElementById('hostBtn').onclick=e=>{e.stopPropagation();go({mp:'new'});};
+ document.getElementById('joinBtn').onclick=e=>{e.stopPropagation();join();};
+ code.addEventListener('click',e=>e.stopPropagation());
+ code.addEventListener('keydown',e=>{if(e.key==='Enter')join();});
+}
+function drawPlayerRing(s){const a=s.avatar;ctx.save();ctx.strokeStyle=s.color;ctx.globalAlpha=.75;ctx.lineWidth=2.5;ctx.beginPath();ctx.ellipse(a.x,a.y+9,21,8,0,0,6.283);ctx.stroke();ctx.restore();}
+let lastBusyToast=-99;
+function fightBusyToast(){if(state.time-lastBusyToast<4)return;lastBusyToast=state.time;toast('ANOTHER FIGHT IS IN PROGRESS · FINISH IT FIRST');}
 // ---- Local co-op test mode: ?coop=2 (up to 4) adds computer-controlled allies -----------------------------
 // Allies follow the local player, fight nearby enemies, and revive downed teammates. They feed the same
 // input/actions a human or network player would.
@@ -1982,9 +2033,9 @@ function eventVisibleTo(e,s){
  if(e.pid===undefined||e.pid===s.id)return true;
  const o=slotById(e.pid);return !o||near(o.avatar.x,o.avatar.y);
 }
-function netName(){return (NET_PARAMS.get('name')||(NET.role==='host'?'Host':'Guest')).slice(0,16);}
+function netName(){return profileName();}
 function netBadge(){
- if(!NET.badge){NET.badge=document.createElement('div');NET.badge.id='netBadge';NET.badge.className='panel';NET.badge.style.cssText='position:fixed;left:50%;bottom:140px;transform:translateX(-50%);z-index:20;padding:6px 12px;font:11px/1.5 system-ui;color:#cfe6f5;pointer-events:none;white-space:nowrap';document.body.appendChild(NET.badge);}
+ if(!NET.badge){NET.badge=document.createElement('div');NET.badge.id='netBadge';NET.badge.className='panel';NET.badge.style.cssText='position:fixed;left:50%;bottom:140px;transform:translateX(-50%);z-index:4;padding:6px 12px;font:11px/1.5 system-ui;color:#cfe6f5;pointer-events:none;white-space:nowrap';document.body.appendChild(NET.badge);}
  const ping=NET.conn&&NET.conn.rtt!=null?` · ping ${Math.round(NET.conn.rtt)} ms`:'';
  NET.badge.textContent=NET.role==='host'?(NET.room?`HOSTING · ROOM ${NET.room} · ${slots.length} player${slots.length>1?'s':''}${ping}`:`HOSTING · ${NET.status}`):`ROOM ${NET.room||NET_PARAMS.get('mp')} · ${NET.status}${NET.status==='connected'?` · ${slots.length} player${slots.length>1?'s':''}`:''}${ping}`;
 }
@@ -1993,8 +2044,8 @@ function netStart(){
  const common={relay:NET_PARAMS.get('relay'),lag:NET_PARAMS.get('lag'),jitter:NET_PARAMS.get('jitter'),
   onError:r=>{NET.status='error: '+r;netBadge();},onClose:()=>{if(NET.status!=='host left')NET.status='disconnected';netBadge();}};
  if(mp==='new'){
-  NET.role='host';NET.status='connecting…';localSlot.name=netName();
-  NET.conn=connectRelay({...common,name:localSlot.name,onWelcome:m=>{NET.room=m.room;NET.status='hosting';netBadge();},onMessage:netHostReceive,onPeerLeave:netHostPeerLeft});
+  NET.role='host';NET.status='connecting…';localSlot.name=netName();lobbyStartButton(false,'CREATING ROOM…');
+  NET.conn=connectRelay({...common,name:localSlot.name,onWelcome:m=>{NET.room=m.room;NET.status='hosting';netBadge();showRoomInfo();lobbyStartButton(true,'ENTER THE HOLLOW');},onMessage:netHostReceive,onPeerLeave:netHostPeerLeft});
  }else{
   NET.role='guest';NET.status='joining…';NET.room=mp.toUpperCase();localSlot.name=netName();
   NET.conn=connectRelay({...common,room:NET.room,name:localSlot.name,onWelcome:()=>NET.conn.send({k:'join'},'host'),onMessage:netGuestReceive,
@@ -2011,7 +2062,7 @@ function netHostReceive(d,from){
   if(d.seed!==worldSeed){NET.conn.send({k:'seed',seed:worldSeed},from);return;}
   if(s)return;
   if(slots.length>=4){NET.conn.send({k:'full'},from);return;}
-  const slot=addPlayer(String(d.name||'Player').slice(0,16));
+  const slot=addPlayer(String(d.name||'Player').slice(0,16));slot.color=PLAYER_COLORS[freeColor(d.color,slot)];
   slot.remote=true;slot.peer=from;slot.enc=new DeltaEncoder();slot.known=new Set();slot.sentEnts=new Set();slot.privDirty=true;slot.avatar.tp=0;
   NET.peers.set(from,slot);
   NET.conn.send({k:'welcome',id:slot.id},from);
@@ -2030,6 +2081,8 @@ function netHostReceive(d,from){
  }else if(d.k==='act'&&d.a&&GUEST_ACTIONS.has(d.a.type)){
   const a={...d.a};if(a.aim&&Number.isFinite(a.aim.x))s.live.aimWorld={x:a.aim.x,y:a.aim.y};
   queueAction(a,s);
+ }else if(d.k==='profile'){
+  s.name=String(d.name||s.name).slice(0,16);s.color=PLAYER_COLORS[freeColor(d.color,s)];
  }else if(d.k==='hit'){
   // The guest decided it was hit by a bullet/telegraph; the host owns the HP number.
   asPlayer(s,()=>{if(state.dead)return;player.hp=Math.max(0,player.hp-clamp(+d.dmg||0,0,1000));player.inv=Math.max(player.inv,clamp(+d.inv||0,0,3));if(player.hp<=0){state.dead=true;endScreen(false);}});
@@ -2089,9 +2142,9 @@ function netGuestReceive(d){
  if(!d||typeof d!=='object')return;
  if(d.k==='seed'){
   if(d.seed!==worldSeed){const q=new URLSearchParams(location.search);q.set('seed',d.seed);location.replace('?'+q);return;} // rebuild the host's world
-  NET.conn.send({k:'hello',name:localSlot.name,seed:worldSeed},'host');return;
+  NET.conn.send({k:'hello',name:localSlot.name,color:profile.color,seed:worldSeed},'host');return;
  }
- if(d.k==='welcome'){NET.myId=d.id;localSlot.id=d.id;NET.status='connected';netBadge();const b=document.getElementById('start');if(b){b.disabled=false;b.style.opacity='';b.textContent='ENTER THE HOLLOW';}const sub=document.getElementById('sub');if(sub)sub.textContent='CONNECTED · RIGHT CLICK MOVE · 1–5 CAST · HOLD LEFT CLICK ATTACK · SPACE DASH';return;}
+ if(d.k==='welcome'){NET.myId=d.id;localSlot.id=d.id;NET.status='connected';netBadge();showRoomInfo();applyProfile();const b=document.getElementById('start');if(b){b.disabled=false;b.style.opacity='';b.textContent='ENTER THE HOLLOW';}const sub=document.getElementById('sub');if(sub)sub.textContent='CONNECTED · RIGHT CLICK MOVE · 1–5 CAST · HOLD LEFT CLICK ATTACK · SPACE DASH';return;}
  if(d.k==='full'){NET.status='room full';netBadge();return;}
  if(d.k==='snap'&&NET.myId!=null)netGuestApply(d);
 }
@@ -2235,6 +2288,7 @@ window.__riftboundDebug={worldSeed,worldHash(){const r=v=>Math.round(v*100)/100;
  cam:()=>({x:cam.x,y:cam.y}),
  snapshot:simSnapshot
 };
+setupLobby();applyProfile();for(const s of slots)if(s.bot)s.color=PLAYER_COLORS[freeColor(s.id-1,s)];
 netStart();
 let last=0,qualityTime=0,qualityFrames=0,qualityCooldown=0,lastSkillPaint=-100;updateSkillHud();
 // Fixed timestep: the simulation always advances in exact TICK steps (same on every machine);

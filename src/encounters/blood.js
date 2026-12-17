@@ -15,20 +15,17 @@ import {
   toast,
 } from '../core/events.js';
 import { clamp, segmentHitsCircle } from '../core/math.js';
-import { forEachHittable, forEachParticipant, partyScale } from '../core/party.js';
+import { asNearest, forEachHittable, forEachParticipant, nearestAlive, partyScale } from '../core/party.js';
 import { simRng } from '../core/seed.js';
-import { curSlot, enemyShots, pickups, player, state } from '../core/state.js';
-import { frontierEncounter } from './frontier.js';
-import { matriarchBusy } from './matriarch.js';
-import { voidBusy } from './null.js';
-import { ritual } from './ritual.js';
-import { fightBusyToast } from './rules.js';
+import { asPlayer, curSlot, enemyShots, pickups, player, state } from '../core/state.js';
+import { dungeon } from './dungeon.js';
+import { encounterActive, fightBusyToast } from './rules.js';
 import { finishWarden } from './warden.js';
 import { bossRelic } from '../items/gear.js';
 import { dealSpellDamage, defeatEnemy } from '../player/combat.js';
 import { hurtPlayer } from '../player/damage.js';
-import { gainSkillXp, gainXp } from '../player/progress.js';
-import { arena, boss, enemies, startingBloodAltar } from '../world/map.js';
+import { gainSkillXp, gainXp, killXp } from '../player/progress.js';
+import { boss, enemies, startingBloodAltar } from '../world/map.js';
 
 // Blood God Amathis: a separate, optional altar encounter.
 export const blood = {
@@ -260,23 +257,9 @@ export function updateBlood(dt) {
   blood.flash = Math.max(0, blood.flash - dt * 1.7);
   blood.voiceTime = Math.max(0, blood.voiceTime - dt);
   blood.after = Math.max(0, blood.after - dt);
-  if (
-    blood.state === 'hidden' &&
-    (voidBusy() || matriarchBusy() || boss.alive || ritual.state === 'summoning' || ritual.state === 'fighting') &&
-    Math.hypot(player.x - blood.altar.x, player.y - blood.altar.y) < 35
-  )
-    fightBusyToast();
-  if (
-    blood.state === 'hidden' &&
-    !frontierEncounter.active &&
-    arena.state === 'idle' &&
-    !voidBusy() &&
-    !matriarchBusy() &&
-    !boss.alive &&
-    ritual.state !== 'summoning' &&
-    ritual.state !== 'fighting' &&
-    Math.hypot(player.x - blood.altar.x, player.y - blood.altar.y) < 35
-  ) {
+  const onAltar = blood.state === 'hidden' && Math.hypot(player.x - blood.altar.x, player.y - blood.altar.y) < 35;
+  if (onAltar && encounterActive()) fightBusyToast();
+  else if (onAltar) {
     blood.state = 'summoning';
     blood.age = 0;
     forEachParticipant(blood.altar, () => {
@@ -528,3 +511,44 @@ export function worldBloodAmount() {
 export function setBloodFocus(v) {
   return (bloodFocus = v);
 }
+
+function resetBlood() {
+  if (!bloodFight.busy()) return;
+  blood.state = 'hidden';
+  blood.entity = null;
+  blood.phase = 1;
+  blood.age = 0;
+  blood.marks.length = 0;
+  blood.beam = null;
+  blood.special = null;
+  blood.flash = 0;
+  blood.after = 0;
+  blood.voiceTime = 0;
+  emit({ type: 'voiceStop' });
+}
+export const bloodFight = {
+  id: 'blood',
+  busy: () => blood.state === 'summoning' || blood.state === 'fighting',
+  reset: resetBlood,
+  update(dt) {
+    setBloodFocus(nearestAlive(blood.entity || blood.altar || startingBloodAltar));
+    if (!dungeon.active) asPlayer(bloodFocus, () => updateBlood(dt));
+  },
+  freezes: () => blood.state === 'summoning',
+  owns: isBlood,
+  updateMob: asNearest(updateBloodEntity),
+  kill(e) {
+    if (e.kind === 'bloodMirror') killXp(e, 1);
+    finishBlood(e);
+  },
+  state: blood,
+  syncSkip: ['marks', 'vx', 'vy'],
+  hazards: () => [['B', blood.marks]],
+  guestTick(dt) {
+    tickBloodMarks(dt);
+    if (blood.beam && blood.beam.age >= 1.35 && blood.entity) beamHitCheck(blood.beam);
+    if (blood.special) tickEclipse(dt);
+  },
+  everywhere: true,
+  marks: () => (blood.state === 'fighting' && blood.entity?.hp > 0 ? [[blood.entity.x, blood.entity.y, '#ff193e', 5]] : []),
+};

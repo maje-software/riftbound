@@ -9,8 +9,7 @@ import { dealSpellDamage, defeatEnemy, hitWarden } from './combat.js';
 import { moveEntity } from '../world/collision.js';
 import { boss, cows, enemies } from '../world/map.js';
 
-export const isHeavy = (t) =>
-  t === boss || isBlood(t) || t.kind === 'horrorGod' || t.kind === 'voidEntity' || t.dungeonBoss || (t.r || 0) >= 40;
+export const isHeavy = (t) => t === boss || isBlood(t) || t.dungeonBoss || (t.r || 0) >= 40;
 // Everything that can be hit within r of a point, nearest first.
 export function foesNear(x, y, r, withCows = true) {
   const list = [];

@@ -3,7 +3,7 @@
 import { connectRelay } from './transport.js';
 
 export function worldRevision() {
-  return 'matriarch-1';
+  return 'fights-1';
 }
 
 export function fetchHostSeed(room, params) {

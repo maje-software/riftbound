@@ -17,15 +17,11 @@ import {
   state,
   stormZones,
 } from '../core/state.js';
-import { clearArena } from '../encounters/arena.js';
-import { blood, isBlood } from '../encounters/blood.js';
-import { cameraRight, dungeonReset } from '../encounters/dungeon.js';
-import { resetFrontierEvent } from '../encounters/frontier.js';
-import { resetMatriarch } from '../encounters/matriarch.js';
-import { resetVoidFight, resetVoidOrbit, voidBusy } from '../encounters/null.js';
+import { cameraRight } from '../encounters/dungeon.js';
+import { fightOf, fights } from '../encounters/fights.js';
 import { ritual } from '../encounters/ritual.js';
 import { H, W, cam } from '../render/canvas.js';
-import { arena, boss, cows, enemies, respawnPoint } from '../world/map.js';
+import { cows, enemies, respawnPoint } from '../world/map.js';
 
 // A player's death sequence finished. Team wipe (nobody alive): the world resets and everyone respawns.
 // Otherwise (a downed co-op player whose time ran out) only this player respawns.
@@ -41,48 +37,10 @@ export function respawnPlayer() {
   for (const s of slots) if (s !== me && s.sim.dead) asPlayer(s, resetPlayerAtSpawn);
 }
 function resetWorldAfterWipe() {
-  dungeonReset();
-  resetFrontierEvent();
-  resetMatriarch();
-  if (voidBusy()) resetVoidFight();
-  else resetVoidOrbit();
-  if (arena.state !== 'idle') {
-    clearArena();
-    arena.state = 'idle';
-    arena.wave = 0;
-  }
-  if (blood.state === 'summoning' || blood.state === 'fighting') {
-    blood.state = 'hidden';
-    blood.entity = null;
-    blood.phase = 1;
-    blood.age = 0;
-    blood.marks.length = 0;
-    blood.beam = null;
-    blood.special = null;
-    blood.flash = 0;
-    blood.after = 0;
-    blood.voiceTime = 0;
-    emit({ type: 'voiceStop' });
-  }
-  if (ritual.state === 'summoning' || ritual.state === 'fighting') {
-    ritual.state = 'hunting';
-    ritual.entity = null;
-    ritual.marks.length = 0;
-    ritual.age = 0;
-    ritual.flash = 0;
-    ritual.after = 0;
-    state.ritualRetryAt = state.time + 25;
-  }
-  if (boss.alive) {
-    boss.alive = false;
-    boss.hp = boss.max;
-    boss.x = 3330;
-    boss.y = 2000;
-    boss.phase = 0;
-  }
+  for (const f of fights()) f.reset();
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
-    if (e.kind === 'dogmonkey' || e.kind === 'horrorGod' || isBlood(e) || e.kind === 'voidEntity' || e.arenaMob) {
+    if (e.kind === 'dogmonkey' || (fightOf(e) && !e.wild)) {
       enemies.splice(i, 1);
       continue;
     }

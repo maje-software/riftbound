@@ -1,0 +1,31 @@
+// The list of all bosses and events. The rest of the game only knows them through this list.
+import { arenaFight } from './arena.js';
+import { bloodFight } from './blood.js';
+import { dungeonFight } from './dungeon.js';
+import { frontierFight } from './frontier.js';
+import { matriarchFight } from './matriarch.js';
+import { voidFight } from './null.js';
+import { ritualFight } from './ritual.js';
+import { wardenFight } from './warden.js';
+
+// Each fight is described at the end of its own file. Everything except id, busy and reset is optional:
+//   id              unique name; also the key in render/encounterArt.js
+//   busy()          true while it is going on (only one big fight at a time, see rules.js)
+//   reset()         back to the start: everybody died
+//   update(dt)      once per tick on the host; freezes() = true stops the rest of the world (summoning scenes)
+//   owns(e)         is this enemy part of the fight?
+//   updateMob(e,dt) moves such an enemy; kill(e) runs when it dies (rewards)
+//   state, syncSkip what guests receive, without these fields
+//   hazards()       [[tag, list]] of things that can hit players (tags must be unique)
+//   guestTick(dt)   the same hazards on a guest's machine
+//   everywhere      guests always receive its enemies, however far away they are
+//   hint(), start() text at the E key (empty = not here), and what E does
+//   bar()           health bar: { title, status, share, angry, parts: [{ name, share }] } or null
+//   marks()         minimap dots: [[x, y, colour, size]]
+let list = null; // filled on first use, because these modules also import each other
+export function fights() {
+  return (list ??= [bloodFight, ritualFight, arenaFight, frontierFight, dungeonFight, voidFight, matriarchFight, wardenFight]);
+}
+export function fightOf(e) {
+  return fights().find((f) => f.owns?.(e));
+}

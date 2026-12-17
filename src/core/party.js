@@ -54,6 +54,10 @@ export function partyScale(center) {
 export function forEachParticipant(center, fn) {
   for (const s of participants(center)) asPlayer(s, fn);
 }
+// For enemies that act on the nearest living player: fn runs as that player.
+export function asNearest(fn) {
+  return (e, dt) => asPlayer(nearestAlive(e), () => fn(e, dt));
+}
 export function ownerOf(o) {
   return (o && o.pid !== undefined && slotById(o.pid)) || localSlot;
 }

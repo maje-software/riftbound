@@ -24,7 +24,7 @@ Every file in `src/` starts with a one-line comment saying what it is for. Don't
 | Relics, rarity, equipping, potions | `items/gear.js` |
 | Vesper's shop / forge, quest claims, fast travel | `items/shop.js` / `items/forge.js` |
 | Regular enemies / cows / dogmonkeys | `enemies/mobs.js` / `enemies/cows.js` / `enemies/dogmonkeys.js` |
-| Rift Warden (main quest) | `encounters/warden.js`, its movement in `core/update.js` |
+| Rift Warden (main quest) | `encounters/warden.js` |
 | N'Zhaloth | `encounters/ritual.js` + `encounters/ritual.draw.js` |
 | Blood God Amathis | `encounters/blood.js` + `encounters/blood.draw.js` |
 | Black Death arena | `encounters/arena.js` + `encounters/arena.draw.js` |
@@ -34,6 +34,7 @@ Every file in `src/` starts with a one-line comment saying what it is for. Don't
 | The dungeon's entrance: arch, vines, guards' looks | `encounters/gate.draw.js` (place: `DUNGEON_GATE` in `core/constants.js`; its trees and stones: `world/map.js`; guards: `encounters/dungeon.js`) |
 | How hard all bosses hit, how fast their shots fly | `BOSS_DAMAGE`, `BOSS_SHOT_SPEED` in `core/constants.js` |
 | Frontier expeditions, Starfall | `encounters/frontier.js` + `encounters/frontier.draw.js` |
+| The list of all bosses and events, what each can define | `encounters/fights.js`; how they are drawn: `render/encounterArt.js` |
 | Which fights block each other | `encounters/rules.js` |
 | Bullets and other things that hit players | `combat/hazards.js` |
 | Biome borders and blending | `world/regions.js` (sizes: `core/constants.js`) |
@@ -81,7 +82,14 @@ input → `core/actions.js` → `core/update.js` (60 ticks/s) → events → `ui
 9. **XP is never loot.** Kills give it through `killXp()` (`player/progress.js`); don't put it in a loot table.
 10. **New file:** start it with a one-line purpose comment and add it to the table above. Code that must run at startup goes in an exported `setup…()` called from `main.js`, not at the top level.
 
-**Adding a boss or event:** copy the shape of `encounters/arena.js`: a state object, `updateX(dt)` called from `core/update.js`, drawing in `x.draw.js` called from `render/scene.js`, a HUD part in `ui/hud.js`, the block in `encounters/rules.js`, cleanup in `resetWorldAfterWipe()` (`player/death.js`), state sent in `net/host.js` and applied in `net/guest.js`.
+**Adding a boss or event** (copy the shape of `encounters/matriarch.js`):
+
+1. `x.js` in `encounters/`: state, logic, and at the end one description object `xFight`. Its fields are explained in `encounters/fights.js`. Add it to the list there: ticking, kills, wipes, online sync, the E key, health bar, minimap and "only one fight at a time" then work by themselves.
+2. `x.draw.js` next to it: drawing. Add one line to `render/encounterArt.js`.
+3. Optional: a relic in `namedRelics` (`items/gear.js`), a quest in `player/progress.js`, sounds in `audio/audio.js`.
+4. Add both files to the table above, write a test like `tests/matriarch.mjs`, and bump `worldRevision()`.
+
+Never check for a specific boss outside its own files; add a field to the description object instead.
 
 ## Commands and tests
 

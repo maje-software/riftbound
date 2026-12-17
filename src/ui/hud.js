@@ -3,8 +3,8 @@ import { shadowBorder, sporeBorder, whiteBorder } from '../core/constants.js';
 import { localSlot, lootState, player, skills, slots, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { dungeon, dungeonHint, dungeonInside, dungeonRooms } from '../encounters/dungeon.js';
+import { fights } from '../encounters/fights.js';
 import { frontierEncounter, frontierSites } from '../encounters/frontier.js';
-import { MATRIARCH_FURY, matriarch, matriarchBusy, matriarchCubs, matriarchEntity } from '../encounters/matriarch.js';
 import { voidEncounter } from '../encounters/null.js';
 import { ritual } from '../encounters/ritual.js';
 import { expansionHint } from '../player/interact.js';
@@ -131,24 +131,26 @@ function updateExpansionHud() {
 }
 const walletEl = document.createElement('div');
 // THE PALE EXILE — white ash beyond the Shadow Wastes.
-const matriarchBar = document.getElementById('matriarchbar'),
-  matriarchCubBars = [...matriarchBar.querySelectorAll('span')];
-function updateMatriarchHud() {
-  const e = matriarchBusy() && matriarchEntity();
-  matriarchBar.style.display = e ? 'block' : 'none';
-  if (!e) return;
-  const f = MATRIARCH_FURY[matriarch.fury],
-    cubs = matriarchCubs();
-  matriarchBar.classList.toggle('fury', matriarch.fury > 0);
-  document.getElementById('matriarchfill').style.width = (100 * e.hp) / e.max + '%';
-  document.getElementById('matriarchstatus').textContent =
-    ['PROTECTIVE', 'ENRAGED', 'NOTHING LEFT TO LOSE'][matriarch.fury] +
-    ` · ${Math.ceil(e.hp).toLocaleString()} / ${e.max.toLocaleString()} HP` +
-    ` · DEALS ${Math.round(f.deals * 100)}% · TAKES ${Math.round(f.takes * 100)}%`;
-  matriarchCubBars.forEach((el, i) => {
-    const c = cubs.find((c) => c.side === (i ? 1 : -1));
-    el.classList.toggle('dead', !c);
-    el.querySelector('b').style.width = c ? (100 * c.hp) / c.max + '%' : '0%';
+// The shared boss bar: any fight with a bar() in encounters/fights.js.
+const bossCard = document.getElementById('bossCard');
+function updateBossCard() {
+  let bar = null;
+  for (const f of fights()) bar ||= f.bar?.();
+  bossCard.style.display = bar ? 'block' : 'none';
+  if (!bar) return;
+  bossCard.classList.toggle('angry', !!bar.angry);
+  bossCard.querySelector('.kicker').textContent = bar.title;
+  bossCard.querySelector('.status').textContent = bar.status;
+  bossCard.querySelector('.fill').style.width = 100 * bar.share + '%';
+  const parts = bar.parts || [],
+    box = bossCard.querySelector('.parts');
+  while (box.children.length > parts.length) box.lastChild.remove();
+  while (box.children.length < parts.length) box.insertAdjacentHTML('beforeend', '<span><em></em><i><b></b></i></span>');
+  parts.forEach((p, i) => {
+    const el = box.children[i];
+    el.classList.toggle('dead', p.share <= 0);
+    el.querySelector('em').textContent = p.name;
+    el.querySelector('b').style.width = 100 * p.share + '%';
   });
 }
 const voidBar = document.getElementById('voidbar'),
@@ -209,7 +211,7 @@ export function renderHud() {
           : state.time < state.ritualRetryAt
             ? 'The God Beneath will return'
             : `Dogmonkeys slain: ${ritual.kills} / 10`;
-  updateMatriarchHud();
+  updateBossCard();
   // NULL.
   const v = voidEncounter,
     ve = v.state === 'fighting' && v.entity;

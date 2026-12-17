@@ -33,10 +33,8 @@ export const WAVE_SPEED = 235, // just faster than walking: dash or teleport thr
   SWIPE = { half: 0.95, reach: 185 };
 
 export const matriarch = { state: 'asleep', fury: 0, returnIn: 0, outside: 0, hazards: [] };
-export const matriarchBusy = () => matriarch.state === 'fighting';
-export const matriarchEntity = () => enemies.find((e) => e.kind === 'matriarch' && e.hp > 0);
-export const matriarchCubs = () => enemies.filter((e) => e.kind === 'matriarchCub' && e.hp > 0);
-export const matriarchNear = () => matriarch.state === 'asleep' && Math.hypot(player.x - den.x, player.y - den.y) < 170;
+const matriarchEntity = () => enemies.find((e) => e.kind === 'matriarch' && e.hp > 0);
+const matriarchCubs = () => enemies.filter((e) => e.kind === 'matriarchCub' && e.hp > 0);
 
 export function startMatriarch() {
   if (encounterActive()) {
@@ -449,3 +447,44 @@ function run(c, x, y, speed, dt) {
   const there = walk(c, x, y, speed, dt);
   return keepInArena(c, 30) || there;
 }
+
+function matriarchBar() {
+  const e = matriarchFight.busy() && enemies.find((e) => e.kind === 'matriarch' && e.hp > 0);
+  if (!e) return null;
+  const f = MATRIARCH_FURY[matriarch.fury],
+    percent = (k) => Math.round(k * 100) + '%';
+  return {
+    title: 'THE ARMORED MATRIARCH',
+    status: [
+      ['PROTECTIVE', 'ENRAGED', 'NOTHING LEFT TO LOSE'][matriarch.fury],
+      `${Math.ceil(e.hp).toLocaleString()} / ${e.max.toLocaleString()} HP`,
+      `DEALS ${percent(f.deals)}`,
+      `TAKES ${percent(f.takes)}`,
+    ].join(' · '),
+    share: e.hp / e.max,
+    angry: matriarch.fury > 0,
+    parts: [-1, 1].map((side) => {
+      const c = matriarchCubs().find((c) => c.side === side);
+      return { name: 'CUB', share: c ? c.hp / c.max : 0 };
+    }),
+  };
+}
+export const matriarchFight = {
+  id: 'matriarch',
+  busy: () => matriarch.state === 'fighting',
+  reset: resetMatriarch,
+  update: updateMatriarch,
+  owns: (e) => !!e.matriarchMob,
+  updateMob: updateMatriarchMob,
+  kill: matriarchKill,
+  state: matriarch,
+  syncSkip: ['hazards'],
+  hazards: () => [['M', matriarch.hazards]],
+  guestTick: tickMatriarchHazards,
+  everywhere: true,
+  hint: () =>
+    matriarch.state === 'asleep' && Math.hypot(player.x - den.x, player.y - den.y) < 170 ? 'E · WAKE THE ARMORED MATRIARCH' : '',
+  start: startMatriarch,
+  bar: matriarchBar,
+  marks: () => (matriarch.state === 'away' ? [] : [[den.x, den.y, matriarchFight.busy() ? '#ff7a4d' : '#8fd4ff', 4]]),
+};

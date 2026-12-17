@@ -132,7 +132,7 @@ async function online() {
   let full = 1e6, view;
   for (let i = 0; i < 60; i++) {
     await wait(200);
-    view = await guest.evaluate(() => { const D = window.__riftboundDebug, P = D.peek(); return { state: P.matriarch.state, mobs: P.enemies.filter(e => e.matriarchMob).length, kinds: P.matriarch.hazards.map(h => h.kind), hp: P.player.hp, bar: getComputedStyle(document.getElementById('matriarchbar')).display }; });
+    view = await guest.evaluate(() => { const D = window.__riftboundDebug, P = D.peek(); return { state: P.matriarch.state, mobs: P.enemies.filter(e => e.matriarchMob).length, kinds: P.matriarch.hazards.map(h => h.kind), hp: P.player.hp, bar: getComputedStyle(document.getElementById('bossCard')).display }; });
     view.kinds.forEach(k => seen.kinds.add(k));
     if (view.hp < full) { seen.hits++; full = view.hp; }
     if (seen.kinds.size >= 3 && seen.hits) break;

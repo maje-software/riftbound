@@ -1,19 +1,15 @@
 // The Black Death: endless arena waves.
 import { spawnHazard } from '../combat/hazards.js';
 import { burst, gameSfx, shakeAtLeast, toast } from '../core/events.js';
-import { forEachParticipant, partyScale } from '../core/party.js';
+import { asNearest, forEachParticipant, nearestAlive, partyScale } from '../core/party.js';
 import { simRng } from '../core/seed.js';
-import { enemyShots, player, state } from '../core/state.js';
+import { asPlayer, enemyShots, player, state } from '../core/state.js';
 import { blood, bloodHurt } from './blood.js';
-import { dungeon } from './dungeon.js';
-import { frontierEncounter } from './frontier.js';
-import { matriarchBusy } from './matriarch.js';
-import { voidBusy } from './null.js';
-import { ritual } from './ritual.js';
+import { encounterActive } from './rules.js';
 import { addRelic, equipmentBases } from '../items/gear.js';
 import { grantCurrency, spawnLoot } from '../items/loot.js';
 import { gainXp, killXp, progress } from '../player/progress.js';
-import { arena, boss, enemies } from '../world/map.js';
+import { arena, enemies } from '../world/map.js';
 
 // An endless trial; no concurrent world-boss activation, no infinite entity accumulation.
 export const arenaTypes = [
@@ -23,17 +19,7 @@ export const arenaTypes = [
   { kind: 'Obsidian Colossus', color: '#e5c280', hp: 130, speed: 70, r: 29, dmg: 23 },
 ];
 export function startArena() {
-  if (
-    dungeon.active ||
-    frontierEncounter.active ||
-    voidBusy() ||
-    matriarchBusy() ||
-    blood.state === 'fighting' ||
-    blood.state === 'summoning' ||
-    ritual.state === 'fighting' ||
-    ritual.state === 'summoning' ||
-    boss.alive
-  ) {
+  if (encounterActive()) {
     toast('FINISH THE ACTIVE BOSS ENCOUNTER FIRST');
     return;
   }
@@ -200,3 +186,23 @@ export function updateArenaMob(e, dt) {
     e.aim = Math.atan2(player.y + blood.vy * 0.35 - e.y, player.x + blood.vx * 0.35 - e.x);
   }
 }
+
+export const arenaFight = {
+  id: 'arena',
+  busy: () => arena.state !== 'idle',
+  reset() {
+    if (!arenaFight.busy()) return;
+    clearArena();
+    arena.state = 'idle';
+    arena.wave = 0;
+  },
+  update: (dt) => asPlayer(nearestAlive(arena), () => updateArena(dt)),
+  owns: (e) => !!e.arenaMob,
+  updateMob: asNearest(updateArenaMob),
+  kill: arenaKill,
+  state: arena,
+  hint: () =>
+    Math.hypot(player.x - arena.x, player.y - arena.y) < 90 && arena.state === 'idle' ? 'E · BEGIN THE BLACK DEATH' : '',
+  start: startArena,
+  marks: () => [[arena.x, arena.y, '#aa80ff', 4]],
+};

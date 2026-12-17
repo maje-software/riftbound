@@ -3,12 +3,9 @@ import { hitOnce, spawnHazard } from '../combat/hazards.js';
 import { world } from '../core/constants.js';
 import { burst, gameSfx, toast } from '../core/events.js';
 import { clamp } from '../core/math.js';
-import { forEachHittable, forEachParticipant, nearestAlive, partyScale, pickAlive } from '../core/party.js';
+import { asNearest, forEachHittable, forEachParticipant, nearestAlive, partyScale, pickAlive } from '../core/party.js';
 import { simRng } from '../core/seed.js';
 import { asPlayer, enemyShots, player, state } from '../core/state.js';
-import { blood } from './blood.js';
-import { voidBusy } from './null.js';
-import { ritual } from './ritual.js';
 import { encounterActive } from './rules.js';
 import { addRelic, equipmentBases } from '../items/gear.js';
 import { grantCurrency, spawnLoot } from '../items/loot.js';
@@ -16,7 +13,7 @@ import { hurtPlayer } from '../player/damage.js';
 import { gainXp, killXp, progress } from '../player/progress.js';
 import { collides, moveEntity } from '../world/collision.js';
 import { discoveryInteract } from '../world/discoveries.js';
-import { arena, boss, enemies } from '../world/map.js';
+import { enemies } from '../world/map.js';
 import { regionAt } from '../world/regions.js';
 import { safeTravel, waypoints } from '../world/waypoints.js';
 
@@ -277,15 +274,7 @@ export function updateFrontiers(dt) {
   if (!f.active) return;
   const s = frontierSites.find((s) => s.id === f.site),
     slot = nearestAlive(s);
-  if (
-    !slot ||
-    Math.hypot(slot.avatar.x - s.x, slot.avatar.y - s.y) > 600 ||
-    boss.alive ||
-    voidBusy() ||
-    arena.state !== 'idle' ||
-    ['summoning', 'fighting'].includes(blood.state) ||
-    ['summoning', 'fighting'].includes(ritual.state)
-  ) {
+  if (!slot || Math.hypot(slot.avatar.x - s.x, slot.avatar.y - s.y) > 600 || encounterActive('frontier')) {
     resetFrontierEvent();
     return;
   }
@@ -332,3 +321,18 @@ export function updateFrontiers(dt) {
   });
   tickFrontierHazards(dt);
 }
+
+export const frontierFight = {
+  id: 'frontier',
+  busy: () => frontierEncounter.active,
+  reset: resetFrontierEvent,
+  update: updateFrontiers,
+  owns: (e) => !!e.frontierMob,
+  updateMob: asNearest((e, dt) => {
+    if (!e.wild || Math.hypot(e.x - player.x, e.y - player.y) < 1650) updateFrontierMob(e, dt); // far wildlife rests
+  }),
+  kill: frontierKill,
+  state: frontierEncounter,
+  hazards: () => [['F', frontierHazards]],
+  guestTick: tickFrontierHazards,
+};

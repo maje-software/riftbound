@@ -1,25 +1,11 @@
 // Only one big fight at a time: encounterActive and the "busy" message.
 import { toast } from '../core/events.js';
 import { state } from '../core/state.js';
-import { blood } from './blood.js';
-import { dungeon } from './dungeon.js';
-import { frontierEncounter } from './frontier.js';
-import { matriarchBusy } from './matriarch.js';
-import { voidBusy } from './null.js';
-import { ritual } from './ritual.js';
-import { arena, boss } from '../world/map.js';
+import { fights } from './fights.js';
 
-export function encounterActive() {
-  return (
-    dungeon.active ||
-    boss.alive ||
-    arena.state !== 'idle' ||
-    voidBusy() ||
-    matriarchBusy() ||
-    ['summoning', 'fighting'].includes(blood.state) ||
-    ['summoning', 'fighting'].includes(ritual.state) ||
-    frontierEncounter.active
-  );
+// Is any fight going on, other than the ones named? encounterActive('warden') ignores the Rift Warden.
+export function encounterActive(...except) {
+  return fights().some((f) => f.busy() && !except.includes(f.id));
 }
 let lastBusyToast = -99;
 export function fightBusyToast() {

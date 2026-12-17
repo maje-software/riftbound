@@ -4,20 +4,18 @@ import { clearControls } from '../core/actions.js';
 import { BOSS_DAMAGE, BOSS_SHOT_SPEED, sporeBorder, whiteBorder, world } from '../core/constants.js';
 import { burst, gameSfx, setShake, shakeAtLeast, toast } from '../core/events.js';
 import { clamp } from '../core/math.js';
-import { forEachHittable, forEachParticipant, partyScale } from '../core/party.js';
+import { asNearest, forEachHittable, forEachParticipant, nearestAlive, partyScale } from '../core/party.js';
 import { simRng } from '../core/seed.js';
-import { curSlot, pickups, player, skills, state } from '../core/state.js';
-import { blood, bloodPredict } from './blood.js';
-import { frontierEncounter } from './frontier.js';
-import { matriarchBusy } from './matriarch.js';
-import { ritual } from './ritual.js';
-import { fightBusyToast } from './rules.js';
+import { asPlayer, curSlot, pickups, player, skills, state } from '../core/state.js';
+import { bloodPredict } from './blood.js';
+import { dungeon } from './dungeon.js';
+import { encounterActive, fightBusyToast } from './rules.js';
 import { bossRelic } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { hurtPlayer } from '../player/damage.js';
 import { gainXp, statTotals } from '../player/progress.js';
 import { moveEntity } from '../world/collision.js';
-import { arena, boss, enemies } from '../world/map.js';
+import { enemies } from '../world/map.js';
 
 export function tickVoidHoles(dt, phase) {
   const v = voidEncounter;
@@ -91,7 +89,6 @@ export const voidEncounter = {
   returnIn: 0,
   profile: null,
 };
-export const voidBusy = () => voidEncounter.state === 'summoning' || voidEncounter.state === 'fighting';
 export function resetVoidOrbit() {
   voidEncounter.orbit = 0;
   voidEncounter.lastAngle = null;
@@ -160,15 +157,10 @@ export function updateVoidEncounter(dt) {
       v.state = 'dormant';
       resetVoidOrbit();
       if (
-        !frontierEncounter.active &&
-        !matriarchBusy() &&
+        !encounterActive() &&
         player.x >= whiteBorder &&
         player.x < sporeBorder &&
-        Math.hypot(player.x - v.x, player.y - v.y) < 850 &&
-        !boss.alive &&
-        arena.state === 'idle' &&
-        !['summoning', 'fighting'].includes(ritual.state) &&
-        !['summoning', 'fighting'].includes(blood.state)
+        Math.hypot(player.x - v.x, player.y - v.y) < 850
       )
         beginVoidSummon();
       else toast('NULL HAS EVOLVED · CIRCLE THE ALTAR TO SUMMON AGAIN');
@@ -176,16 +168,7 @@ export function updateVoidEncounter(dt) {
     return;
   }
   if (v.state === 'dormant') {
-    if (
-      frontierEncounter.active ||
-      matriarchBusy() ||
-      player.x < whiteBorder ||
-      player.x >= sporeBorder ||
-      boss.alive ||
-      arena.state !== 'idle' ||
-      ['summoning', 'fighting'].includes(ritual.state) ||
-      ['summoning', 'fighting'].includes(blood.state)
-    ) {
+    if (encounterActive() || player.x < whiteBorder || player.x >= sporeBorder) {
       if (player.x >= whiteBorder && Math.hypot(player.x - v.x, player.y - v.y) < 240) fightBusyToast();
       resetVoidOrbit();
       return;
@@ -342,3 +325,32 @@ export function finishVoid(e) {
   v.profile = voidProfile();
   toast('NULL SHATTERED · EVOLUTION ' + (v.victories + 1) + ' · RETURNS IN 12s');
 }
+
+export const voidFight = {
+  id: 'void',
+  busy: () => voidEncounter.state === 'summoning' || voidEncounter.state === 'fighting',
+  reset: () => (voidFight.busy() ? resetVoidFight() : resetVoidOrbit()),
+  update(dt) {
+    if (!dungeon.active) asPlayer(nearestAlive(voidEncounter.entity || voidEncounter), () => updateVoidEncounter(dt));
+  },
+  freezes: () => voidEncounter.state === 'summoning',
+  owns: (e) => e.kind === 'voidEntity',
+  updateMob: asNearest(updateVoidEntity),
+  kill: finishVoid,
+  state: voidEncounter,
+  syncSkip: ['holes', 'rings'],
+  hazards: () => [
+    ['H', voidEncounter.holes],
+    ['G', voidEncounter.rings],
+  ],
+  guestTick(dt) {
+    tickVoidHoles(dt, voidEncounter.phase || 1);
+    tickVoidRings(dt, voidEncounter.phase || 1);
+  },
+  everywhere: true,
+  marks() {
+    const v = voidEncounter,
+      altar = [v.x, v.y, '#d8d2e6', 4];
+    return v.state === 'fighting' && v.entity ? [altar, [v.entity.x, v.entity.y, '#9e70ea', 5]] : [altar];
+  },
+};

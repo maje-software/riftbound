@@ -23,12 +23,9 @@ import {
   state,
   stormZones,
 } from '../core/state.js';
-import { beamHitCheck, blood, tickBloodMarks, tickEclipse } from '../encounters/blood.js';
-import { cameraRight, dungeon, tickDungeonHazards } from '../encounters/dungeon.js';
-import { frontierEncounter, tickFrontierHazards } from '../encounters/frontier.js';
-import { matriarch, tickMatriarchHazards } from '../encounters/matriarch.js';
-import { tickVoidHoles, tickVoidRings, voidEncounter } from '../encounters/null.js';
-import { ritual, tickRitualMarks } from '../encounters/ritual.js';
+import { blood } from '../encounters/blood.js';
+import { cameraRight } from '../encounters/dungeon.js';
+import { fights } from '../encounters/fights.js';
 import { worldRevision } from './joinSeed.js';
 import { GUEST_ACTIONS, HAZARD_LISTS, netBadge } from './replication.js';
 import { Interp } from './sync.js';
@@ -38,7 +35,7 @@ import { H, W, cam } from '../render/canvas.js';
 import { applyEvent } from '../ui/applyEvents.js';
 import { applyProfile, lobbyStartButton, profile, showRoomInfo } from '../ui/lobby.js';
 import { chests } from '../world/chests.js';
-import { arena, boss, cows, enemies, shards } from '../world/map.js';
+import { boss, cows, enemies, shards } from '../world/map.js';
 
 // ---- Guest side ----
 export function netGuestReceive(d) {
@@ -213,19 +210,11 @@ function netGuestApply(m) {
   }
   // Boss fights; entity references point at our copies of those enemies.
   const ref = (v) => (v && typeof v === 'object' && v.$e !== undefined ? NET.ents.get(v.$e) || null : v);
-  if (m.enc) {
-    for (const [k, obj] of [
-      ['b', blood],
-      ['r', ritual],
-      ['a', arena],
-      ['v', voidEncounter],
-      ['f', frontierEncounter],
-      ['d', dungeon],
-      ['m', matriarch],
-    ])
-      if (m.enc[k]) for (const f in m.enc[k]) obj[f] = ref(m.enc[k][f]);
+  for (const f of fights()) {
+    const sent = m.enc?.[f.id];
+    for (const k in sent) f.state[k] = ref(sent[k]);
+    if (f.state?.entity?.$e !== undefined) f.state.entity = ref(f.state.entity);
   }
-  for (const obj of [blood, ritual, voidEncounter]) if (obj.entity && obj.entity.$e !== undefined) obj.entity = ref(obj.entity);
   // Hazards: add new ones, remove announced ones. We simulate them ourselves from here on.
   const lists = Object.fromEntries(HAZARD_LISTS());
   for (const [tag, h] of m.sp) if (lists[tag]) lists[tag].push(h);
@@ -331,15 +320,7 @@ export function guestUpdate(dt) {
   setEmitMuted(true);
   try {
     tickEnemyShots(dt);
-    tickRitualMarks(dt);
-    tickBloodMarks(dt);
-    if (blood.beam && blood.beam.age >= 1.35 && blood.entity) beamHitCheck(blood.beam);
-    if (blood.special) tickEclipse(dt);
-    tickVoidHoles(dt, voidEncounter.phase || 1);
-    tickVoidRings(dt, voidEncounter.phase || 1);
-    tickFrontierHazards(dt);
-    tickDungeonHazards(dt);
-    tickMatriarchHazards(dt);
+    for (const f of fights()) f.guestTick?.(dt);
   } finally {
     setEmitMuted(false);
   }

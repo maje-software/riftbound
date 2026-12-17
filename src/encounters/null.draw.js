@@ -1,7 +1,7 @@
 // NULL and the Pale Exile: drawing.
 import { MATRIARCH_DEN, TRANSITION, sporeBorder, whiteBorder, world } from '../core/constants.js';
 import { state } from '../core/state.js';
-import { voidBusy, voidEncounter, voidRingGap, voidRingRadius } from './null.js';
+import { voidEncounter, voidFight, voidRingGap, voidRingRadius } from './null.js';
 import { H, W, cam, ctx } from '../render/canvas.js';
 import { terrainCanvas } from '../render/ground.js';
 
@@ -262,7 +262,7 @@ export function drawVoidHazards() {
 }
 export function drawVoidScreen() {
   const v = voidEncounter;
-  if (!voidBusy() && v.flash <= 0) return;
+  if (!voidFight.busy() && v.flash <= 0) return;
   ctx.save();
   if (v.state === 'summoning') {
     ctx.fillStyle = `rgba(8,4,18,${0.24 + v.age * 0.15})`;

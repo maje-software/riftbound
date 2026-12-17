@@ -4,13 +4,9 @@ import { addDamageNumber, burst, gameSfx, toast } from '../core/events.js';
 import { segmentHitsCircle } from '../core/math.js';
 import { simRng } from '../core/seed.js';
 import { player, skills, state } from '../core/state.js';
-import { arenaKill } from '../encounters/arena.js';
-import { blood, finishBlood, isBlood } from '../encounters/blood.js';
-import { dungeonKill } from '../encounters/dungeon.js';
-import { frontierKill } from '../encounters/frontier.js';
-import { matriarchKill } from '../encounters/matriarch.js';
-import { finishVoid } from '../encounters/null.js';
-import { finishHorror, recordMonkeyKill, ritual } from '../encounters/ritual.js';
+import { blood } from '../encounters/blood.js';
+import { fightOf } from '../encounters/fights.js';
+import { recordMonkeyKill, ritual } from '../encounters/ritual.js';
 import { finishWarden } from '../encounters/warden.js';
 import { damageCow } from '../enemies/cows.js';
 import { spawnLoot } from '../items/loot.js';
@@ -22,41 +18,13 @@ export function defeatEnemy(en) {
   if (en.hp <= 0 && !en.rewarded) {
     en.hp = 0;
     en.rewarded = true;
-    if (en.dungeonMob) {
-      dungeonKill(en);
-      return;
-    }
-    en.respawn = ['dogmonkey', 'horrorGod'].includes(en.kind) ? 0 : en.respawnDelay || 9;
-    if (en.frontierMob) {
+    const fight = fightOf(en);
+    if (fight) {
       en.respawn = 0;
-      frontierKill(en);
+      fight.kill(en);
       return;
     }
-    if (en.matriarchMob) {
-      en.respawn = 0;
-      matriarchKill(en);
-      return;
-    }
-    if (en.kind === 'voidEntity') {
-      en.respawn = 0;
-      finishVoid(en);
-      return;
-    }
-    if (en.arenaMob) {
-      en.respawn = 0;
-      arenaKill(en);
-      return;
-    }
-    if (en.kind === 'horrorGod') {
-      finishHorror(en);
-      return;
-    }
-    if (isBlood(en)) {
-      en.respawn = 0;
-      if (en.kind === 'bloodMirror') killXp(en, 1);
-      finishBlood(en);
-      return;
-    }
+    en.respawn = en.kind === 'dogmonkey' ? 0 : en.respawnDelay || 9;
     killXp(en);
     spawnLoot(en);
     burst(en.x, en.y, '#a8fff0', 12);

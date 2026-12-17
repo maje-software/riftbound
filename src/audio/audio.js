@@ -2,13 +2,9 @@
 import { player, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { dungeon, dungeonInside } from '../encounters/dungeon.js';
-import { frontierEncounter } from '../encounters/frontier.js';
-import { matriarchBusy } from '../encounters/matriarch.js';
-import { voidBusy } from '../encounters/null.js';
-import { ritual } from '../encounters/ritual.js';
+import { encounterActive } from '../encounters/rules.js';
 import { weather } from '../render/weather.js';
 import { frontSettings } from '../ui/frontierPanel.js';
-import { arena } from '../world/map.js';
 import { regionWeights, regions } from '../world/regions.js';
 
 let natureVoiceAudio = null;
@@ -313,12 +309,7 @@ export function updateAudio() {
     intense =
       bloodIntense ||
       (dungeonInside(player.x, player.y) && ['trash', 'boss'].includes(dungeon.mode)) ||
-      frontierEncounter.active ||
-      arena.state !== 'idle' ||
-      voidBusy() ||
-      matriarchBusy() ||
-      ritual.state === 'summoning' ||
-      ritual.state === 'fighting';
+      encounterActive('blood', 'dungeon', 'warden');
   if (nextMusic > ac.currentTime + 0.12) return;
   if (nextMusic < ac.currentTime - 0.25) nextMusic = ac.currentTime + 0.02;
   const weights = regionWeights(player.x, player.y);

@@ -2,12 +2,7 @@
 import { toast } from '../core/events.js';
 import { NET, NET_PARAMS } from '../core/session.js';
 import { enemyShots, localSlot, projectiles, slotById, slots } from '../core/state.js';
-import { blood } from '../encounters/blood.js';
-import { dungeon } from '../encounters/dungeon.js';
-import { frontierHazards } from '../encounters/frontier.js';
-import { matriarch } from '../encounters/matriarch.js';
-import { voidEncounter } from '../encounters/null.js';
-import { ritual } from '../encounters/ritual.js';
+import { fights } from '../encounters/fights.js';
 import { netGuestReceive, netGuestSend } from './guest.js';
 import { netHostPeerLeft, netHostReceive, netHostSend } from './host.js';
 import { compact } from './sync.js';
@@ -43,17 +38,7 @@ export const GUEST_ACTIONS = new Set([
   'frontAction',
   'menuPause',
 ]);
-export const HAZARD_LISTS = () => [
-  ['S', enemyShots],
-  ['P', projectiles],
-  ['R', ritual.marks],
-  ['B', blood.marks],
-  ['H', voidEncounter.holes],
-  ['G', voidEncounter.rings],
-  ['F', frontierHazards],
-  ['D', dungeon.hazards],
-  ['M', matriarch.hazards],
-];
+export const HAZARD_LISTS = () => [['S', enemyShots], ['P', projectiles], ...fights().flatMap((f) => f.hazards?.() || [])];
 const ENT_SKIP = new Set([
   'ai',
   'patrol',

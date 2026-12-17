@@ -18,12 +18,8 @@ import {
   state,
   stormZones,
 } from '../core/state.js';
-import { blood, isBlood } from '../encounters/blood.js';
-import { dungeon, dungeonInside } from '../encounters/dungeon.js';
-import { frontierEncounter } from '../encounters/frontier.js';
-import { matriarch } from '../encounters/matriarch.js';
-import { voidEncounter } from '../encounters/null.js';
-import { ritual } from '../encounters/ritual.js';
+import { dungeonInside } from '../encounters/dungeon.js';
+import { fightOf, fights } from '../encounters/fights.js';
 import { worldRevision } from './joinSeed.js';
 import { GUEST_ACTIONS, HAZARD_LISTS, OWN_AVATAR_SKIP, eidOf, eventVisibleTo, pruneEnc, pruneEnt } from './replication.js';
 import { DeltaEncoder, compact } from './sync.js';
@@ -32,7 +28,7 @@ import { endScreen } from '../player/death.js';
 import { chooseOrigin } from '../player/origins.js';
 import { freeColor } from '../ui/lobby.js';
 import { chests } from '../world/chests.js';
-import { arena, boss, cows, enemies, shards } from '../world/map.js';
+import { boss, cows, enemies, shards } from '../world/map.js';
 
 // ---- Host side ----
 export function netHostReceive(d, from) {
@@ -177,14 +173,7 @@ function buildSnapshot(g, events) {
   const dme = enc.diff('me', mine);
   if (dme) msg.me = dme;
   // Enemies and cows near the guest (plus every boss-fight entity), as deltas.
-  const isFight = (e) =>
-    e === blood.entity ||
-    e === ritual.entity ||
-    e === voidEncounter.entity ||
-    isBlood(e) ||
-    e.matriarchMob ||
-    e.kind === 'horrorGod' ||
-    e.kind === 'voidEntity';
+  const isFight = (e) => fightOf(e)?.everywhere;
   const cur = new Set();
   const pack = (list, out, ids) => {
     for (const e of list) {
@@ -209,16 +198,10 @@ function buildSnapshot(g, events) {
   g.sentEnts = cur;
   const db = enc.diff('boss', compact(boss));
   if (db) msg.boss = db;
-  const enc2 = {
-    b: enc.diff('blood', pruneEnc(blood, ['marks', 'vx', 'vy'])),
-    r: enc.diff('ritual', pruneEnc(ritual, ['marks'])),
-    a: enc.diff('arena', compact(arena)),
-    v: enc.diff('void', pruneEnc(voidEncounter, ['holes', 'rings'])),
-    f: enc.diff('frontier', compact(frontierEncounter)),
-    m: enc.diff('matriarch', pruneEnc(matriarch, ['hazards'])),
-    d: enc.diff('dungeon', pruneEnc(dungeon, ['hazards'])),
-  };
-  for (const k in enc2) if (enc2[k]) (msg.enc ??= {})[k] = enc2[k];
+  for (const f of fights()) {
+    const d = f.state && enc.diff('fight ' + f.id, pruneEnc(f.state, f.syncSkip || []));
+    if (d) (msg.enc ??= {})[f.id] = d;
+  }
   // Bullets, projectiles and telegraphs: sent once when they appear, removal announced.
   const live = new Set();
   msg.sp = [];

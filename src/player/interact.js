@@ -2,16 +2,15 @@
 import { burst, toast } from '../core/events.js';
 import { partyScale } from '../core/party.js';
 import { player, state } from '../core/state.js';
-import { startArena } from '../encounters/arena.js';
 import { blood } from '../encounters/blood.js';
 import { dungeon, dungeonInside, dungeonInteract } from '../encounters/dungeon.js';
+import { fights } from '../encounters/fights.js';
 import { frontierInteract } from '../encounters/frontier.js';
-import { matriarchNear, startMatriarch } from '../encounters/matriarch.js';
 import { voidEncounter } from '../encounters/null.js';
 import { openShop } from '../items/shop.js';
 import { count } from './progress.js';
 import { chestGuardCount, nearestChest, openChest } from '../world/chests.js';
-import { arena, boss, cows, merchant, npcs, shards, shrine } from '../world/map.js';
+import { boss, cows, merchant, npcs, shards, shrine } from '../world/map.js';
 
 export function interact() {
   if (
@@ -78,8 +77,7 @@ export function expansionHint() {
     return chestGuardCount(c)
       ? 'SEALED · ' + chestGuardCount(c) + ' GUARDIANS REMAIN'
       : 'E · OPEN ' + c.rarity.toUpperCase() + ' CHEST';
-  if (Math.hypot(player.x - arena.x, player.y - arena.y) < 90 && arena.state === 'idle') return 'E · BEGIN THE BLACK DEATH';
-  if (matriarchNear()) return 'E · WAKE THE ARMORED MATRIARCH';
+  for (const f of fights()) if (f.hint?.()) return f.hint();
   return '';
 }
 function tryExpansionInteract() {
@@ -92,12 +90,9 @@ function tryExpansionInteract() {
     openChest(c);
     return true;
   }
-  if (Math.hypot(player.x - arena.x, player.y - arena.y) < 90 && arena.state === 'idle') {
-    startArena();
-    return true;
-  }
-  if (matriarchNear()) {
-    startMatriarch();
+  const f = fights().find((f) => f.hint?.());
+  if (f) {
+    f.start();
     return true;
   }
   return false;

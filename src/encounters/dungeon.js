@@ -427,3 +427,18 @@ export function tickDungeonHazards(dt) {
     if (h.age > 1.75) dungeon.hazards.splice(i, 1);
   }
 }
+
+export const dungeonFight = {
+  id: 'dungeon',
+  busy: () => dungeon.active,
+  reset: dungeonReset,
+  update: updateDungeon,
+  owns: (e) => !!e.dungeonMob,
+  updateMob: updateDungeonMob,
+  kill: dungeonKill,
+  state: dungeon,
+  syncSkip: ['hazards'],
+  hazards: () => [['D', dungeon.hazards]],
+  guestTick: tickDungeonHazards,
+  marks: () => [[dungeonEntrance.x, dungeonEntrance.y, '#9cf4a9', 4]],
+};

@@ -1,5 +1,5 @@
 // draw(): the whole frame, in order. Minimap and vignette.
-import { ABYSS_BORDER, MATRIARCH_DEN, NORTH_EXPANSION, ORIGINAL_WORLD_H, OVERWORLD_WIDTH, world } from '../core/constants.js';
+import { ABYSS_BORDER, NORTH_EXPANSION, ORIGINAL_WORLD_H, OVERWORLD_WIDTH, world } from '../core/constants.js';
 import { terrainSmooth } from '../core/math.js';
 import {
   asPlayer,
@@ -14,19 +14,11 @@ import {
   slots,
   state,
 } from '../core/state.js';
-import { drawShadowFog, drawShadowLand } from '../encounters/arena.draw.js';
-import { drawBloodGround, drawBloodMechanics, drawBloodScreen } from '../encounters/blood.draw.js';
-import { blood, isBlood, worldBloodAmount } from '../encounters/blood.js';
+import { blood, worldBloodAmount } from '../encounters/blood.js';
 import { drawDungeonScene } from '../encounters/dungeon.draw.js';
 import { dungeonEntrance, dungeonInside } from '../encounters/dungeon.js';
-import { drawFrontierHazards, drawFrontierLand } from '../encounters/frontier.draw.js';
+import { fightOf, fights } from '../encounters/fights.js';
 import { drawGate } from '../encounters/gate.draw.js';
-import { drawMatriarchGround, drawMatriarchHazards } from '../encounters/matriarch.draw.js';
-import { matriarch, matriarchBusy } from '../encounters/matriarch.js';
-import { drawPaleLand, drawVoidHazards, drawVoidScreen } from '../encounters/null.draw.js';
-import { voidEncounter } from '../encounters/null.js';
-import { drawRitualGround, drawRitualScreen } from '../encounters/ritual.draw.js';
-import { ritual } from '../encounters/ritual.js';
 import { rarityColors } from '../items/gear.js';
 import { lootItems } from '../items/loot.js';
 import { count } from '../player/progress.js';
@@ -34,13 +26,14 @@ import { drawAbilityFx, drawAfflictions, drawMinions, drawZones } from './abilit
 import { H, W, cam, ctx } from './canvas.js';
 import { drawCow, drawCreature } from './creatures.js';
 import { setShakeValue, shake } from './effects.js';
+import { encounterArt } from './encounterArt.js';
 import { drawContinuousGround, terrainCanvas } from './ground.js';
 import { drawMountain } from './mountain.js';
 import { drawClassShot, drawPlayerOverlay, drawPlayerRing, drawSamurai } from './players.js';
 import { drawFloatingMonument, drawWeirdTree } from './trees.js';
 import { drawLightning, drawWeather, weather } from './weather.js';
 import { chestGuardCount, chestOpened, chests } from '../world/chests.js';
-import { arena, boss, cows, enemies, merchant, npcs, shards, shrine, structures, trees } from '../world/map.js';
+import { boss, cows, enemies, merchant, npcs, shards, shrine, structures, trees } from '../world/map.js';
 
 let vignetteCache = null;
 export function draw() {
@@ -61,13 +54,9 @@ export function draw() {
   drawContinuousGround();
   if (Math.abs(dungeonEntrance.x - cam.x - W / 2) < W / 2 + 400 && Math.abs(dungeonEntrance.y - cam.y - H / 2) < H / 2 + 480)
     drawGate(dungeonEntrance.x, dungeonEntrance.y);
-  drawShadowLand();
-  drawPaleLand();
+  const art = Object.values(encounterArt());
+  for (const a of art) a.ground?.();
   drawMountain();
-  drawMatriarchGround();
-  drawFrontierLand();
-  drawRitualGround();
-  drawBloodGround();
   // NEW NORTHERN BIOME: the Crimson-Frost Abyss, a scorched red-and-blue demon realm.
   const hellTop = Math.max(0, cam.y - 40),
     hellBottom = Math.min(ABYSS_BORDER, cam.y + H + 40);
@@ -272,15 +261,7 @@ export function draw() {
   for (const cow of cows) if (cow.hp > 0 && inView(cow.x, cow.y, 45)) drawCow(cow);
   // enemies
   for (const en of enemies)
-    if (
-      en.hp > 0 &&
-      inView(
-        en.x,
-        en.y,
-        (en.r || 24) +
-          (en.matriarchMob ? 90 : isBlood(en) || en.kind === 'voidEntity' ? 380 : en.kind === 'horrorGod' ? 170 : 35),
-      )
-    ) {
+    if (en.hp > 0 && inView(en.x, en.y, (en.r || 24) + (encounterArt()[fightOf(en)?.id]?.reach || 35))) {
       drawCreature(en, false);
       drawAfflictions(en);
     }
@@ -446,11 +427,7 @@ export function draw() {
     }
     ctx.restore();
   }
-  drawBloodMechanics();
-  drawShadowFog();
-  drawFrontierHazards();
-  drawVoidHazards();
-  drawMatriarchHazards();
+  for (const a of art) a.above?.();
   // Red demon samurai, with independent gun aim and death animation.
   // Teammates first, the local player on top. In multiplayer every player stands on a ring of their colour.
   if (slots.length > 1) for (const s of slots) if (!s.sim.dead || s.sim.downed) drawPlayerRing(s);
@@ -469,9 +446,7 @@ export function draw() {
   ctx.restore();
   drawWeather();
   drawLightning();
-  drawRitualScreen();
-  drawBloodScreen();
-  drawVoidScreen();
+  for (const a of art) a.screen?.();
   if (blood.state === 'summoning') return;
   // minimap
   const mw = 130,
@@ -488,20 +463,13 @@ export function draw() {
     ctx.arc(mx + (x / OVERWORLD_WIDTH) * mw, my + (y / world.h) * mh, r, 0, Math.PI * 2);
     ctx.fill();
   };
-  dot(dungeonEntrance.x, dungeonEntrance.y, '#9cf4a9', 4);
-  dot(voidEncounter.x, voidEncounter.y, '#d8d2e6', 4);
-  if (voidEncounter.state === 'fighting') dot(voidEncounter.entity.x, voidEncounter.entity.y, '#9e70ea', 5);
-  if (matriarch.state !== 'away') dot(MATRIARCH_DEN.x, MATRIARCH_DEN.y, matriarchBusy() ? '#ff7a4d' : '#8fd4ff', 4);
-  dot(arena.x, arena.y, '#aa80ff', 4);
+  for (const f of fights()) for (const mark of f.marks?.() || []) dot(...mark);
   dot(merchant.x, merchant.y, '#e5b962', 3);
   for (const s of slots)
     if (s !== localSlot && !s.sim.dead) if (!dungeonInside(s.avatar.x, s.avatar.y)) dot(s.avatar.x, s.avatar.y, s.color, 3);
   dot(player.x, player.y, '#ffffff', 3);
   dot(shrine.x, shrine.y, '#ffe18a', 3);
   shards.filter((s) => !s.got).forEach((s) => dot(s.x, s.y, '#6ffff0', 3));
-  if (boss.alive) dot(boss.x, boss.y, '#ff577d', 4);
-  if (blood.state === 'fighting' && blood.entity && blood.entity.hp > 0) dot(blood.entity.x, blood.entity.y, '#ff193e', 5);
-  if (ritual.entity && ritual.entity.hp > 0) dot(ritual.entity.x, ritual.entity.y, '#ff69da', 5);
   for (const e of enemies) if (e.kind === 'dogmonkey' && e.hp > 0) dot(e.x, e.y, '#ff426b', 2);
   // Cached gradient (rebuild only after viewport resize).
   if (!vignetteCache || vignetteCache.w !== W || vignetteCache.h !== H) {

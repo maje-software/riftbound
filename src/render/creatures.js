@@ -1,15 +1,10 @@
 // Cows, dogmonkeys and regular enemies.
 import { clamp } from '../core/math.js';
 import { state } from '../core/state.js';
-import { drawArenaMob } from '../encounters/arena.draw.js';
-import { drawBloodEntity } from '../encounters/blood.draw.js';
-import { isBlood } from '../encounters/blood.js';
-import { drawFrontierMob } from '../encounters/frontier.draw.js';
+import { fightOf } from '../encounters/fights.js';
 import { drawGateGuard } from '../encounters/gate.draw.js';
-import { drawMatriarchMob } from '../encounters/matriarch.draw.js';
-import { drawVoidEntity } from '../encounters/null.draw.js';
-import { drawHorror } from '../encounters/ritual.draw.js';
 import { ctx } from './canvas.js';
+import { encounterArt } from './encounterArt.js';
 import { terrainCanvas } from './ground.js';
 import { shadowSprite } from './trees.js';
 
@@ -112,28 +107,9 @@ function drawDogmonkey(e) {
   ctx.fillRect(e.x - 20, e.y - 33, 40 * clamp(e.hp / e.max, 0, 1), 4);
 }
 export function drawCreature(e, isBoss) {
-  if (e.frontierMob) {
-    drawFrontierMob(e);
-    return;
-  }
-  if (e.matriarchMob) {
-    drawMatriarchMob(e);
-    return;
-  }
-  if (e.kind === 'voidEntity') {
-    drawVoidEntity(e);
-    return;
-  }
-  if (e.arenaMob) {
-    drawArenaMob(e);
-    return;
-  }
-  if (isBlood(e)) {
-    drawBloodEntity(e);
-    return;
-  }
-  if (e.kind === 'horrorGod') {
-    drawHorror(e);
+  const art = encounterArt()[fightOf(e)?.id];
+  if (art) {
+    art.mob(e);
     return;
   }
   if (e.kind === 'dogmonkey') {

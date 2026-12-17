@@ -1,0 +1,20 @@
+// How every boss and event is drawn: one line per fight, by the id used in encounters/fights.js.
+import { drawArenaMob, drawShadowFog, drawShadowLand } from '../encounters/arena.draw.js';
+import { drawBloodEntity, drawBloodGround, drawBloodMechanics, drawBloodScreen } from '../encounters/blood.draw.js';
+import { drawFrontierHazards, drawFrontierLand, drawFrontierMob } from '../encounters/frontier.draw.js';
+import { drawMatriarchGround, drawMatriarchHazards, drawMatriarchMob } from '../encounters/matriarch.draw.js';
+import { drawPaleLand, drawVoidEntity, drawVoidHazards, drawVoidScreen } from '../encounters/null.draw.js';
+import { drawHorror, drawRitualGround, drawRitualScreen } from '../encounters/ritual.draw.js';
+
+// ground: below everyone · mob(e): its enemies (reach: how far they stick out) · above: over everyone · screen: over the view
+let art = null; // filled on first use, because the drawing modules also import each other
+export function encounterArt() {
+  return (art ??= {
+    arena: { ground: drawShadowLand, mob: drawArenaMob, above: drawShadowFog },
+    void: { ground: drawPaleLand, mob: drawVoidEntity, above: drawVoidHazards, screen: drawVoidScreen, reach: 380 },
+    matriarch: { ground: drawMatriarchGround, mob: drawMatriarchMob, above: drawMatriarchHazards, reach: 90 },
+    frontier: { ground: drawFrontierLand, mob: drawFrontierMob, above: drawFrontierHazards },
+    ritual: { ground: drawRitualGround, mob: drawHorror, screen: drawRitualScreen, reach: 170 },
+    blood: { ground: drawBloodGround, mob: drawBloodEntity, above: drawBloodMechanics, screen: drawBloodScreen, reach: 380 },
+  });
+}

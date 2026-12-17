@@ -3,16 +3,14 @@ import { spawnHazard } from '../combat/hazards.js';
 import { BOSS_DAMAGE, BOSS_SHOT_SPEED, whiteBorder, world } from '../core/constants.js';
 import { burst, gameSfx, setShake, shakeAtLeast, toast } from '../core/events.js';
 import { clamp } from '../core/math.js';
-import { forEachHittable, forEachParticipant, partyScale } from '../core/party.js';
-import { curSlot, enemyShots, pickups, player, state } from '../core/state.js';
-import { blood } from './blood.js';
-import { frontierEncounter } from './frontier.js';
-import { matriarchBusy } from './matriarch.js';
-import { voidBusy } from './null.js';
+import { alivePlayers, asNearest, forEachHittable, forEachParticipant, nearestAlive, partyScale } from '../core/party.js';
+import { asPlayer, curSlot, enemyShots, pickups, player, state } from '../core/state.js';
+import { dungeon } from './dungeon.js';
+import { encounterActive } from './rules.js';
 import { bossRelic } from '../items/gear.js';
 import { hurtPlayer } from '../player/damage.js';
 import { gainXp } from '../player/progress.js';
-import { arena, enemies } from '../world/map.js';
+import { enemies } from '../world/map.js';
 
 // One-time optional world boss; never overwrites the original Rift Warden.
 export const ritual = { kills: 0, state: 'hunting', age: 0, x: 0, y: 0, entity: null, marks: [], flash: 0, after: 0 };
@@ -20,18 +18,7 @@ export function recordMonkeyKill(increment = true) {
   if (increment) ritual.kills++;
   if (ritual.state !== 'hunting') return;
 
-  if (
-    ritual.kills < 10 ||
-    frontierEncounter.active ||
-    voidBusy() ||
-    matriarchBusy() ||
-    player.x >= whiteBorder ||
-    state.time < state.ritualRetryAt ||
-    arena.state !== 'idle' ||
-    blood.state === 'summoning' ||
-    blood.state === 'fighting'
-  )
-    return;
+  if (ritual.kills < 10 || encounterActive('warden') || player.x >= whiteBorder || state.time < state.ritualRetryAt) return;
   ritual.state = 'summoning';
   ritual.age = 0;
   ritual.flash = 0.6;
@@ -208,3 +195,36 @@ export function tickRitualMarks(dt) {
     }
   }
 }
+
+export const ritualFight = {
+  id: 'ritual',
+  busy: () => ritual.state === 'summoning' || ritual.state === 'fighting',
+  reset() {
+    if (!ritualFight.busy()) return;
+    ritual.state = 'hunting';
+    ritual.entity = null;
+    ritual.marks.length = 0;
+    ritual.age = 0;
+    ritual.flash = 0;
+    ritual.after = 0;
+    state.ritualRetryAt = state.time + 25;
+  },
+  update(dt) {
+    if (dungeon.active) return;
+    // Ten souls were collected while another fight was going on: summon it as soon as possible.
+    if (state.time >= state.ritualRetryAt && ritual.state === 'hunting' && ritual.kills >= 10) {
+      const s = alivePlayers().find((s) => s.avatar.x < whiteBorder);
+      if (s) asPlayer(s, () => recordMonkeyKill(false));
+    }
+    asPlayer(nearestAlive(ritual.entity || ritual), () => updateRitual(dt));
+  },
+  owns: (e) => e.kind === 'horrorGod',
+  updateMob: asNearest(updateHorror),
+  kill: finishHorror,
+  state: ritual,
+  syncSkip: ['marks'],
+  hazards: () => [['R', ritual.marks]],
+  guestTick: tickRitualMarks,
+  everywhere: true,
+  marks: () => (ritual.entity?.hp > 0 ? [[ritual.entity.x, ritual.entity.y, '#ff69da', 5]] : []),
+};

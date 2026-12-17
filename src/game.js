@@ -1,4 +1,4 @@
-import * as netSpike from './netSpike.js'; // netSpike: phase 0.5 throwaway
+import {createRng,deriveSeed,seedFromUrl,hashString} from './rng.js';
 (()=>{
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d',{alpha:false});
 let W=innerWidth,H=innerHeight,DPR=1,renderQuality=1;
@@ -6,6 +6,10 @@ function resize(){W=innerWidth;H=innerHeight;DPR=Math.min(devicePixelRatio||1,1,
 addEventListener('resize',resize);resize();
 const NORTH_EXPANSION=1200,ORIGINAL_WORLD_H=3600;
 const world={w:9600,h:ORIGINAL_WORLD_H+NORTH_EXPANSION};
+// Deterministic world: the same seed builds the same map on every machine (see src/rng.js).
+const worldSeed=seedFromUrl();
+const rockRng=createRng(deriveSeed(worldSeed,'rocks')),treeRng=createRng(deriveSeed(worldSeed,'trees')),chestRng=createRng(deriveSeed(worldSeed,'chests'));
+const simRng=createRng(deriveSeed(worldSeed,'sim'));
 const shadowBorder=6300,whiteBorder=7800;
 const PLAYER_WALK_SPEED=220;
 const PLAYER_DASH_SPEED=610*1.25,PLAYER_DASH_DURATION=.17;
@@ -187,7 +191,7 @@ const frontierCamps=[
  {x:4380,y:2380,r:145,label:'Shattered Causeway'}
 ];
 function rock(x,y,r){obstacles.push({x,y,r,type:'rock'})}
-for(let i=0;i<520;i++){let x=80+Math.random()*(4800-160),y=70+Math.random()*(ORIGINAL_WORLD_H-140);if(Math.hypot(x-280,y-810)>170&&Math.hypot(x-1080,y-810)>120&&Math.hypot(x-1830,y-800)>150&&!(x>1800&&x<3050&&y>100&&y<1200)&&!(x>2450&&x<3050&&y>1400&&y<1880))rock(x,y,10+Math.random()*19)}
+for(let i=0;i<520;i++){let x=80+rockRng()*(4800-160),y=70+rockRng()*(ORIGINAL_WORLD_H-140);if(Math.hypot(x-280,y-810)>170&&Math.hypot(x-1080,y-810)>120&&Math.hypot(x-1830,y-800)>150&&!(x>1800&&x<3050&&y>100&&y<1200)&&!(x>2450&&x<3050&&y>1400&&y<1880))rock(x,y,10+rockRng()*19)}
 // Thin the original random rock population by exactly half before baking terrain.
 for(let i=obstacles.length-1;i>=0;i--)if(i%2===1)obstacles.splice(i,1);
 // Deliberate clear paths between the start, shrine and shard sites.
@@ -196,7 +200,7 @@ const cows=[
  {x:1040,y:720,phase:3.3},{x:360,y:1120,phase:4.1},{x:690,y:1510,phase:5.2},
  {x:1120,y:1780,phase:2.1},{x:180,y:1960,phase:0.8}
 ].map((c,i)=>({...c,homeX:c.x,homeY:c.y,goalX:c.x,goalY:c.y,roamTimer:1+(i%4)*.7,walkPhase:0,speed:18+(i%3)*5}));
-const trees=[];for(let i=0;i<760;i++){let x=40+Math.random()*(4800-80),y=40+Math.random()*(ORIGINAL_WORLD_H-80);if(Math.hypot(x-280,y-810)>150&&Math.hypot(x-1080,y-810)>120&&Math.hypot(x-560,y-330)>110&&Math.hypot(x-1510,y-420)>110&&Math.hypot(x-1710,y-1220)>120&&!(x>1800&&x<3050&&y>100&&y<1200)&&!(x>2300&&x<3550&&y>1300&&y<2500)&&Math.hypot(x-3910,y-620)>130&&Math.hypot(x-4250,y-3200)>130)trees.push({x,y,r:15+Math.random()*13})}
+const trees=[];for(let i=0;i<760;i++){let x=40+treeRng()*(4800-80),y=40+treeRng()*(ORIGINAL_WORLD_H-80);if(Math.hypot(x-280,y-810)>150&&Math.hypot(x-1080,y-810)>120&&Math.hypot(x-560,y-330)>110&&Math.hypot(x-1510,y-420)>110&&Math.hypot(x-1710,y-1220)>120&&!(x>1800&&x<3050&&y>100&&y<1200)&&!(x>2300&&x<3550&&y>1300&&y<2500)&&Math.hypot(x-3910,y-620)>130&&Math.hypot(x-4250,y-3200)>130)trees.push({x,y,r:15+treeRng()*13})}
 // Expand west without moving the original region relative to itself.
 const WEST_EXPANSION=1500;
 for(const obj of [player,...shards,shrine,boss,...enemies,...structures,...npcs,...obstacles,...distantLandmarks,...frontierCamps,...cows,...trees]){
@@ -354,17 +358,17 @@ const mobLootTables={
 function rollLoot(mob){
  const table=mobLootTables[mob.kind]||commonLootTable;
  const chance=mob.rare?.96:(mob.kind==="demon"||mob.kind==="demonArcher"?.78:.58);
- if(Math.random()>chance)return [];
+ if(simRng()>chance)return [];
  const total=table.reduce((sum,entry)=>sum+entry.weight,0);
- let roll=Math.random()*total;
+ let roll=simRng()*total;
  for(const entry of table){roll-=entry.weight;if(roll<0)return [entry.item]}
  return [table[table.length-1].item];
 }
 function spawnLoot(mob){
  const drops=rollLoot(mob);
  for(const id of drops){
-  const angle=Math.random()*Math.PI*2,dist=8+Math.random()*13;
-  pickups.push({x:mob.x+Math.cos(angle)*dist,y:mob.y+Math.sin(angle)*dist,type:id,life:18,bob:Math.random()*6});
+  const angle=simRng()*Math.PI*2,dist=8+simRng()*13;
+  pickups.push({x:mob.x+Math.cos(angle)*dist,y:mob.y+Math.sin(angle)*dist,type:id,life:18,bob:simRng()*6});
  }
  if(drops.length)toast(drops.length>1?"LOOT DROPPED":"REWARD DROPPED");
 }
@@ -636,7 +640,7 @@ function findBloodAltar(){return {...startingBloodAltar};}
 function bloodVoice(n){const lines=['VRAKTHÛR... ZHÂL MORVEK.','KRAZH VEL... NARÛM AKH.','THRÂK ZHUR... VEKH AMATHIS.','DRAKHÛM... VOR ZHAL KETH.','MORVAK... KHAL ZHÛR NATH.'];blood.voice=lines[n];blood.voiceTime=3.5;playBloodVoice(n);}
 function bloodScreech(){playBloodVoice(5);noise(1.4,.14,950);tone(58,29,1.5,.18,'sine');}
 function bloodHurt(dmg,label){if(player.inv>0||dead)return;player.hp=Math.max(0,player.hp-dmg);player.inv=.64;shake=Math.max(shake,16);toast(label);gameSfx('hurt');if(!player.hp){dead=true;endScreen(false)}}
-function bloodEntity(x,y,mirror=false){const hp=mirror?180+blood.phase*55:Math.round(Math.max(4200,player.shotDamage*65)*.8);return {kind:mirror?'bloodMirror':'amathis',x,y,hp,max:hp,r:mirror?32:60,grace:mirror?2:0,hit:0,slow:0,attackIn:1.1+Math.random(),seed:Math.random()*6.28,ai:{state:'combat',returnX:x,returnY:y}};}
+function bloodEntity(x,y,mirror=false){const hp=mirror?180+blood.phase*55:Math.round(Math.max(4200,player.shotDamage*65)*.8);return {kind:mirror?'bloodMirror':'amathis',x,y,hp,max:hp,r:mirror?32:60,grace:mirror?2:0,hit:0,slow:0,attackIn:1.1+simRng(),seed:simRng()*6.28,ai:{state:'combat',returnX:x,returnY:y}};}
 function splitBlood(silent=false){const e=blood.entity;if(!e||e.hp<=0)return;const live=enemies.filter(e=>e.kind==='bloodMirror'&&e.hp>0).length,n=Math.min(2+blood.phase,12-live);if(n<=0)return;const sources=[e,...enemies.filter(e=>e.kind==='bloodMirror'&&e.hp>0)];for(let i=0;i<n;i++){const s=sources[i%sources.length],a=i*2.39996+blood.pattern,x=clamp(s.x+Math.cos(a)*(170+i*28),45,world.w-45),y=clamp(s.y+Math.sin(a)*(170+i*28),45,world.h-45);const m=bloodEntity(x,y,true);const used=new Set(enemies.filter(q=>q.kind==='bloodMirror'&&q.hp>0).map(q=>q.orbitSlot));let slot=0;while(used.has(slot))slot++;m.orbitSlot=slot;enemies.push(m);burst(x,y,'#ff3265',7);}blood.flash=.42;shake=Math.max(shake,15);if(!silent)gameSfx('void');}
 function bloodMark(x,y,r,delay,damage){if(blood.marks.length>=32)return;blood.marks.push({x:clamp(x,0,world.w),y:clamp(y,0,world.h),r,left:delay,total:delay,damage,hit:false});}
 function bloodVolley(e,n,speed,damage,aim=0,spread=Math.PI*2){if(e.grace>0)return;const available=Math.max(0,155-enemyShots.length);n=Math.min(n,available);for(let i=0;i<n;i++){const a=aim+(n===1?0:(i/(spread===Math.PI*2?n:Math.max(1,n-1))-.5)*spread);enemyShots.push({x:e.x,y:e.y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,life:2.7,r:7,damage,blood:true});}}
@@ -661,10 +665,10 @@ function bloodchainStrike(origin,target,damage,skillIndex=0){
 }
 function beamSegments(b){const e=blood.entity,a=b.angle,x=e.x,y=e.y,jx=x+Math.cos(a)*145,jy=y+Math.sin(a)*145,segments=[[x,y,jx,jy]];for(const off of [-.46,0,.46])segments.push([jx,jy,jx+Math.cos(a+off)*850,jy+Math.sin(a+off)*850]);if(blood.phase===4)segments.push([x,y,x-Math.cos(a)*850,y-Math.sin(a)*850]);return segments;}
 function updateBloodMechanics(dt){const e=blood.entity;
- if(blood.beam){const b=blood.beam;b.age+=dt;if(b.age>=1.35){if(!b.fired){b.fired=true;gameSfx('storm');shake=Math.max(shake,14);}b.angle+=b.dir*(.56+blood.phase*.085)*dt;for(const l of beamSegments(b))if(segmentHitsCircle(...l,player.x,player.y,player.r+13)){bloodHurt(23+blood.phase*4,'AMATHIS · FRACTURED RAY');break;}}if(b.age>6.35){blood.beam=null;blood.beamIn=7+Math.random()*4;}}
- else if(!blood.special&&(blood.beamIn-=dt)<=0){const p=bloodPredict(.65);blood.beam={age:0,angle:Math.atan2(p.y-e.y,p.x-e.x),dir:Math.random()<.5?-1:1,fired:false};toast('FRACTURED RAY · MOVE AROUND THE GOD');gameSfx('warning');}
+ if(blood.beam){const b=blood.beam;b.age+=dt;if(b.age>=1.35){if(!b.fired){b.fired=true;gameSfx('storm');shake=Math.max(shake,14);}b.angle+=b.dir*(.56+blood.phase*.085)*dt;for(const l of beamSegments(b))if(segmentHitsCircle(...l,player.x,player.y,player.r+13)){bloodHurt(23+blood.phase*4,'AMATHIS · FRACTURED RAY');break;}}if(b.age>6.35){blood.beam=null;blood.beamIn=7+simRng()*4;}}
+ else if(!blood.special&&(blood.beamIn-=dt)<=0){const p=bloodPredict(.65);blood.beam={age:0,angle:Math.atan2(p.y-e.y,p.x-e.x),dir:simRng()<.5?-1:1,fired:false};toast('FRACTURED RAY · MOVE AROUND THE GOD');gameSfx('warning');}
  blood.specialIn-=dt;
- if(!blood.special&&blood.specialIn<=0){const p=bloodPredict(.8);blood.special={x:p.x,y:p.y,age:0,seed:Math.random()*6.28,hit:false};blood.specialIn=15+Math.random()*30;blood.beam=null;blood.beamIn=6;blood.flash=.7;shake=28;playBloodVoice(2);toast('BLOOD ECLIPSE · FIND THE GAPS');}
+ if(!blood.special&&blood.specialIn<=0){const p=bloodPredict(.8);blood.special={x:p.x,y:p.y,age:0,seed:simRng()*6.28,hit:false};blood.specialIn=15+simRng()*30;blood.beam=null;blood.beamIn=6;blood.flash=.7;shake=28;playBloodVoice(2);toast('BLOOD ECLIPSE · FIND THE GAPS');}
  if(blood.special){const q=blood.special;q.age+=dt;const d=Math.hypot(player.x-q.x,player.y-q.y),ang=Math.atan2(player.y-q.y,player.x-q.x);if(q.age>=2&&q.age<8){if(!q.hit){q.hit=true;bloodScreech();shake=30;}for(let k=0;k<3;k++){const r=eclipseRadius(q,k),a=eclipseGap(q,k);if(Math.abs(d-r)<23+player.r&&Math.cos(ang-a)<Math.cos(.55)&&Math.cos(ang-a-Math.PI)<Math.cos(.55))bloodHurt(36+blood.phase*3,'BLOOD ECLIPSE');}}if(q.age>=8.3)blood.special=null;}
 }
 function eclipseRadius(q,k){return 95+k*112+Math.max(0,q.age-2)*48;}
@@ -672,7 +676,7 @@ function eclipseGap(q,k){return q.seed+k*1.2+(k%2?-1:1)*Math.max(0,q.age-2)*.72;
 function drawBloodMechanics(){ctx.save();if(blood.beam){const b=blood.beam,active=b.age>=1.35,segments=beamSegments(b);ctx.lineCap='round';for(const [x,y,xx,yy] of segments){const dx=xx-x,dy=yy-y,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(xx,yy);if(active){ctx.strokeStyle='rgba(58,0,10,.42)';ctx.lineWidth=56;ctx.stroke();ctx.strokeStyle='rgba(125,0,26,.72)';ctx.lineWidth=34;ctx.stroke();ctx.strokeStyle='rgba(238,22,65,.86)';ctx.lineWidth=16;ctx.stroke();ctx.strokeStyle='rgba(255,173,147,.95)';ctx.lineWidth=4;ctx.stroke();for(let t=.14;t<1;t+=.14){const px=x+dx*t,py=y+dy*t,slump=10+8*Math.sin(time*9+t*8+(b.jitter||0));ctx.strokeStyle='rgba(164,0,34,.58)';ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(px+nx*8,py+ny*8);ctx.quadraticCurveTo(px+nx*4,py+ny*4+slump*.55,px,py+slump);ctx.stroke();ctx.fillStyle='rgba(255,76,102,.82)';ctx.beginPath();ctx.ellipse(px,py+slump+4,3.4,5.8,0,0,6.283);ctx.fill();}}else{ctx.setLineDash([14,12]);ctx.lineDashOffset=-time*42;ctx.strokeStyle='rgba(255,84,110,.9)';ctx.lineWidth=5;ctx.stroke();ctx.setLineDash([]);}}}
  if(blood.special){const q=blood.special,active=q.age>=2;ctx.translate(q.x,q.y);ctx.fillStyle='rgba(32,0,8,.52)';ctx.beginPath();ctx.arc(0,0,65,0,6.283);ctx.fill();for(let k=0;k<3;k++){const r=eclipseRadius(q,k),a=eclipseGap(q,k);ctx.beginPath();ctx.arc(0,0,r,a+.55,a+Math.PI-.55);ctx.moveTo(Math.cos(a+Math.PI+.55)*r,Math.sin(a+Math.PI+.55)*r);ctx.arc(0,0,r,a+Math.PI+.55,a+Math.PI*2-.55);ctx.strokeStyle=active?'rgba(130,0,30,.58)':'rgba(255,94,122,.42)';ctx.lineWidth=active?48:12;ctx.stroke();ctx.strokeStyle=active?'#ff486c':'#ffc2cc';ctx.lineWidth=active?8:2.6;ctx.stroke();for(let i=0;i<6;i++){const aa=a+.75+i*(Math.PI/3),sx=Math.cos(aa)*r,sy=Math.sin(aa)*r,dr=active?16:9;ctx.strokeStyle=active?'rgba(155,0,33,.65)':'rgba(255,111,139,.48)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(sx,sy);ctx.quadraticCurveTo(sx*1.02,sy+dr*.35,sx*.98,sy+dr);ctx.stroke();}}ctx.strokeStyle='#ff5f77';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,58+Math.sin(time*4)*7,0,6.283);ctx.stroke();ctx.fillStyle='#ffd5d8';ctx.font='bold 13px Georgia';ctx.textAlign='center';ctx.fillText(active?'BLOOD ECLIPSE':'BLOOD ECLIPSE · '+Math.max(0,2-q.age).toFixed(1),0,5);}ctx.restore();}
 
-function completeBloodSummon(skip=false){if(blood.state!=='summoning')return false;if(skip&&bloodVoiceSource){try{bloodVoiceSource.stop()}catch(_){}bloodVoiceSource=null;}const a=blood.altar,e=bloodEntity(clamp(a.x+150,70,world.w-70),clamp(a.y-100,70,world.h-70));blood.entity=e;enemies.push(e);blood.state='fighting';document.getElementById('hud').style.visibility='';blood.splitIn=3;blood.attackIn=2;blood.beamIn=7;blood.specialIn=15+Math.random()*30;blood.flash=.8;shake=35;player.inv=1.8;bloodBar.style.display='block';bloodFill.style.width='100%';splitBlood(true);blood.age=6.2;return true;}
+function completeBloodSummon(skip=false){if(blood.state!=='summoning')return false;if(skip&&bloodVoiceSource){try{bloodVoiceSource.stop()}catch(_){}bloodVoiceSource=null;}const a=blood.altar,e=bloodEntity(clamp(a.x+150,70,world.w-70),clamp(a.y-100,70,world.h-70));blood.entity=e;enemies.push(e);blood.state='fighting';document.getElementById('hud').style.visibility='';blood.splitIn=3;blood.attackIn=2;blood.beamIn=7;blood.specialIn=15+simRng()*30;blood.flash=.8;shake=35;player.inv=1.8;bloodBar.style.display='block';bloodFill.style.width='100%';splitBlood(true);blood.age=6.2;return true;}
 function updateBlood(dt){
  if(!blood.altar)blood.altar=findBloodAltar();blood.flash=Math.max(0,blood.flash-dt*1.7);blood.voiceTime=Math.max(0,blood.voiceTime-dt);blood.after=Math.max(0,blood.after-dt);
  if(blood.state==='hidden'&&!voidBusy()&&!boss.alive&&ritual.state!=='summoning'&&ritual.state!=='fighting'&&Math.hypot(player.x-blood.altar.x,player.y-blood.altar.y)<35){blood.state='summoning';document.getElementById('hud').style.visibility='hidden';blood.age=0;moveTarget=null;player.inv=8;player.hp=player.max;player.energy=100;playBloodVoice(7);toast('THE BLOOD ALTAR HAS BEEN DESECRATED');}
@@ -737,11 +741,11 @@ function spawnDogmonkeyWave(){
  if(ritual.state==='defeated')return;
  const live=enemies.reduce((n,e)=>n+(e.kind==='dogmonkey'&&e.hp>0?1:0),0),count=Math.min(dogmonkeyConfig.waveSize,dogmonkeyConfig.maxAlive-live);
  if(count<=0)return;
- const angle=Math.random()*Math.PI*2;
+ const angle=simRng()*Math.PI*2;
  for(let i=0;i<count;i++){
-  const a=angle+i*Math.PI*2/count,dist=380+Math.random()*140;
+  const a=angle+i*Math.PI*2/count,dist=380+simRng()*140;
   const x=clamp(player.x+Math.cos(a)*dist,26,world.w-26),y=clamp(player.y+Math.sin(a)*dist,26,world.h-26);
-  const en={kind:'dogmonkey',x,y,homeX:x,homeY:y,hp:dogmonkeyConfig.hp,max:dogmonkeyConfig.hp,r:18,speed:dogmonkeyConfig.speed,hit:0,slow:0,phase:Math.random()*6.28,arrival:2,attackIn:0,windup:0,face:Math.atan2(player.y-y,player.x-x),ai:{state:'combat',returnX:x,returnY:y,aggroRadius:Infinity,leashDistance:Infinity,combatSpeed:1,returnSpeed:1}};
+  const en={kind:'dogmonkey',x,y,homeX:x,homeY:y,hp:dogmonkeyConfig.hp,max:dogmonkeyConfig.hp,r:18,speed:dogmonkeyConfig.speed,hit:0,slow:0,phase:simRng()*6.28,arrival:2,attackIn:0,windup:0,face:Math.atan2(player.y-y,player.x-x),ai:{state:'combat',returnX:x,returnY:y,aggroRadius:Infinity,leashDistance:Infinity,combatSpeed:1,returnSpeed:1}};
   enemies.push(en);burst(x,y,'#ed557c',7);
  }
  toast('POSSESSED DOGMONKEYS · INCOMING');gameSfx('wave');
@@ -790,7 +794,7 @@ function update(dt){
    let dx=cow.goalX-cow.x,dy=cow.goalY-cow.y,distGoal=Math.hypot(dx,dy);
    const pickCowGoal=()=>{
     for(let attempt=0;attempt<12;attempt++){
-     const a=Math.random()*Math.PI*2,range=30+Math.random()*cow.roamRadius;
+     const a=simRng()*Math.PI*2,range=30+simRng()*cow.roamRadius;
      const gx=clamp(cow.homeX+Math.cos(a)*range,cow.r+2,world.w-cow.r-2);
      const gy=clamp(cow.homeY+Math.sin(a)*range,cow.r+2,world.h-cow.r-2);
      let clear=true,steps=Math.max(2,Math.ceil(Math.hypot(gx-cow.x,gy-cow.y)/12));
@@ -799,13 +803,13 @@ function update(dt){
     }
     cow.goalX=cow.x;cow.goalY=cow.y;
    };
-   if(cow.roamTimer<=0){pickCowGoal();cow.roamTimer=2.5+Math.random()*4;dx=cow.goalX-cow.x;dy=cow.goalY-cow.y;distGoal=Math.hypot(dx,dy)}
+   if(cow.roamTimer<=0){pickCowGoal();cow.roamTimer=2.5+simRng()*4;dx=cow.goalX-cow.x;dy=cow.goalY-cow.y;distGoal=Math.hypot(dx,dy)}
    if(distGoal>2){
     const step=Math.min(distGoal,cow.speed*dt),vx=dx/(distGoal||1)*step,vy=dy/(distGoal||1)*step;
     const bx=cow.x,by=cow.y;moveEntity(cow,vx,vy);
     const moved=Math.hypot(cow.x-bx,cow.y-by);
     if(moved>0.1){cow.walkPhase+=dt*(cow.speed/8);cow.facing=Math.atan2(cow.y-by,cow.x-bx)}
-    if(moved<step*.45){cow.roamTimer=.5+Math.random();cow.goalX=cow.x;cow.goalY=cow.y}
+    if(moved<step*.45){cow.roamTimer=.5+simRng();cow.goalX=cow.x;cow.goalY=cow.y}
    }
   }
  }
@@ -1024,7 +1028,7 @@ function drawStorm(storm){
 }
 
 // Continuous, world-anchored terrain. Generate once, not while walking.
-const terrainSeed=(Math.random()*0x7fffffff)|0;
+const terrainSeed=deriveSeed(worldSeed,'terrain')&0x7fffffff;
 function terrainHash(x,y,s){let n=Math.imul(x,374761393)+Math.imul(y,668265263)+s|0;n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295;}
 function terrainSmooth(a,b,x){const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}
 function terrainNoise(x,y,scale,s){
@@ -1361,7 +1365,6 @@ function draw(){
  drawVoidHazards();
  // Red demon samurai, with independent gun aim and death animation.
  drawSamurai();
- netSpike.eachGhost((s,g)=>{const keep={...player},hop=rockHop;Object.assign(player,s,{inv:0,emberRegenBuff:0});rockHop=0;ctx.save();ctx.globalAlpha=.9;drawSamurai();ctx.restore();Object.assign(player,keep);rockHop=hop;ctx.save();ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.fillStyle='#000a';ctx.fillText(g.name,s.x+1,s.y-55);ctx.fillStyle=g.color;ctx.fillText(g.name,s.x,s.y-56);ctx.restore();}); // netSpike
  // world boundary
  ctx.strokeStyle='#17212c';ctx.lineWidth=8;ctx.strokeRect(4,4,world.w-8,world.h-8);
  ctx.restore();
@@ -1544,21 +1547,21 @@ function closeShop(){shopOpen=false;merchantPanel.style.display='none';talentsPa
 document.getElementById('closeShop').onclick=closeShop;merchantPanel.addEventListener('click',e=>{if(e.target===merchantPanel){closeShop();return;}const b=e.target.closest('[data-buy]');if(!b||!shopOpen)return;const o=offers[Number(b.dataset.buy)];if(!o||!pay(o.cost))return;if(o.skill!==undefined){skills[o.skill].points++;updateSkillHud();}else addRelic(equipmentBases[o.base],o.rarity);gameSfx('loot');toast('PURCHASED · '+o.name);renderShop();});
 // Chests are placed in clear, genuinely randomized locations; contents roll at opening.
 const chests=[];
-function rollRarity(){let v=Math.random();for(const [r,p] of chestRarities){v-=p;if(v<0)return r;}return 'Legendary';}
-for(let i=0;i<39;i++){for(let j=0;j<120;j++){const x=i<25?100+Math.random()*6100:i<32?6500+Math.random()*1130:8000+Math.random()*1430,y=100+Math.random()*(world.h-200);if(collides(x,y,30)||Math.hypot(x-8660,y-2520)<320||Math.hypot(x-arena.x,y-arena.y)<arena.r+40||Math.hypot(x-startingBloodAltar.x,y-startingBloodAltar.y)<180||Math.hypot(x-merchant.x,y-merchant.y)<100||chests.some(c=>Math.hypot(c.x-x,c.y-y)<180))continue;chests.push({x,y,rarity:rollRarity(),opened:false});break;}}
+function rollRarity(rng=simRng){let v=rng();for(const [r,p] of chestRarities){v-=p;if(v<0)return r;}return 'Legendary';}
+for(let i=0;i<39;i++){for(let j=0;j<120;j++){const x=i<25?100+chestRng()*6100:i<32?6500+chestRng()*1130:8000+chestRng()*1430,y=100+chestRng()*(world.h-200);if(collides(x,y,30)||Math.hypot(x-8660,y-2520)<320||Math.hypot(x-arena.x,y-arena.y)<arena.r+40||Math.hypot(x-startingBloodAltar.x,y-startingBloodAltar.y)<180||Math.hypot(x-merchant.x,y-merchant.y)<100||chests.some(c=>Math.hypot(c.x-x,c.y-y)<180))continue;chests.push({x,y,rarity:rollRarity(chestRng),opened:false});break;}}
 // One accessible introductory chest, with a random reward, near the starting route.
-for(let i=0;i<24;i++){const a=i*2.4,x=merchant.x-105+Math.cos(a)*i*6,y=merchant.y+Math.sin(a)*i*6;if(!collides(x,y,25)&&Math.hypot(x-merchant.x,y-merchant.y)>65){chests.push({x,y,rarity:rollRarity(),opened:false});break;}}
-function openChest(c){if(c.opened)return;c.opened=true;const tier=['Common','Rare','Epic','Legendary'].indexOf(c.rarity);grantCurrency('coin',2+tier*3);grantCurrency(['hide','bone','frostCrystal'][Math.floor(Math.random()*3)],1+tier);let reward;if(Math.random()<.25){const i=Math.floor(Math.random()*skills.length),n=1+(tier===3?1:0);skills[i].points+=n;reward=`${n} ${skills[i].name} talent point${n>1?'s':''}`;}else{const it=addRelic(equipmentBases[Math.floor(Math.random()*equipmentBases.length)],c.rarity);reward=it.name;}gameSfx('loot');burst(c.x,c.y,rarityColors[c.rarity],20);toast(c.rarity.toUpperCase()+' CHEST · '+reward);}
+for(let i=0;i<24;i++){const a=i*2.4,x=merchant.x-105+Math.cos(a)*i*6,y=merchant.y+Math.sin(a)*i*6;if(!collides(x,y,25)&&Math.hypot(x-merchant.x,y-merchant.y)>65){chests.push({x,y,rarity:rollRarity(chestRng),opened:false});break;}}
+function openChest(c){if(c.opened)return;c.opened=true;const tier=['Common','Rare','Epic','Legendary'].indexOf(c.rarity);grantCurrency('coin',2+tier*3);grantCurrency(['hide','bone','frostCrystal'][Math.floor(simRng()*3)],1+tier);let reward;if(simRng()<.25){const i=Math.floor(simRng()*skills.length),n=1+(tier===3?1:0);skills[i].points+=n;reward=`${n} ${skills[i].name} talent point${n>1?'s':''}`;}else{const it=addRelic(equipmentBases[Math.floor(simRng()*equipmentBases.length)],c.rarity);reward=it.name;}gameSfx('loot');burst(c.x,c.y,rarityColors[c.rarity],20);toast(c.rarity.toUpperCase()+' CHEST · '+reward);}
 function nearestChest(){return chests.find(c=>!c.opened&&Math.hypot(player.x-c.x,player.y-c.y)<62);}
 function expansionHint(){if(Math.hypot(player.x-merchant.x,player.y-merchant.y)<78)return 'E · TRADE WITH VESPER';const c=nearestChest();if(c)return 'E · OPEN '+c.rarity.toUpperCase()+' CHEST';if(Math.hypot(player.x-arena.x,player.y-arena.y)<90&&arena.state==='idle')return 'E · BEGIN THE BLACK DEATH';return '';}
 function tryExpansionInteract(){if(Math.hypot(player.x-merchant.x,player.y-merchant.y)<78){openShop();return true;}const c=nearestChest();if(c){openChest(c);return true;}if(Math.hypot(player.x-arena.x,player.y-arena.y)<90&&arena.state==='idle'){startArena();return true;}return false;}
 // An endless trial; no concurrent world-boss activation, no infinite entity accumulation.
 const arenaTypes=[{kind:'Grave Hound',color:'#b5a6ff',hp:36,speed:142,r:16,dmg:9},{kind:'Veil Weaver',color:'#92c5e0',hp:46,speed:92,r:19,dmg:11},{kind:'Hollow Reaper',color:'#dc83e7',hp:68,speed:112,r:22,dmg:15},{kind:'Obsidian Colossus',color:'#e5c280',hp:130,speed:70,r:29,dmg:23}];
 function startArena(){if(voidBusy()||blood.state==='fighting'||blood.state==='summoning'||ritual.state==='fighting'||ritual.state==='summoning'||boss.alive){toast('FINISH THE ACTIVE BOSS ENCOUNTER FIRST');return;}arena.run++;arena.wave=0;arena.state='rest';arena.wait=1.5;toast('THE BLACK DEATH · THE VEIL OPENS');gameSfx('wave');}
-function arenaSpawn(){arena.wave++;arena.state='fighting';const w=arena.wave,n=Math.min(24,3+w*2),scale=1+.23*(w-1)+.015*(w-1)**2;for(let i=0;i<n;i++){const type=w%5===0&&i===n-1?3:i===0?0:w>=3&&i%5===0?2:i%3===0?1:0,a=i*6.283/n+Math.random()*.25,r=370+Math.random()*105,t=arenaTypes[type],hp=Math.round(t.hp*scale);enemies.push({kind:'arena'+type,arenaMob:true,arenaRun:arena.run,arenaType:type,x:arena.x+Math.cos(a)*r,y:arena.y+Math.sin(a)*r,hp,max:hp,r:t.r,hit:0,slow:0,seed:a,arrival:1.4,attackIn:1.1+Math.random(),windup:0,damage:Math.round(t.dmg*(1+.085*(w-1))),speed:t.speed*Math.min(1.65,1+.025*(w-1)),xpReward:w+(type===3?3:0),ai:{state:'combat'}});}toast('BLACK DEATH · WAVE '+w);gameSfx('wave');shake=Math.max(shake,6);}
+function arenaSpawn(){arena.wave++;arena.state='fighting';const w=arena.wave,n=Math.min(24,3+w*2),scale=1+.23*(w-1)+.015*(w-1)**2;for(let i=0;i<n;i++){const type=w%5===0&&i===n-1?3:i===0?0:w>=3&&i%5===0?2:i%3===0?1:0,a=i*6.283/n+simRng()*.25,r=370+simRng()*105,t=arenaTypes[type],hp=Math.round(t.hp*scale);enemies.push({kind:'arena'+type,arenaMob:true,arenaRun:arena.run,arenaType:type,x:arena.x+Math.cos(a)*r,y:arena.y+Math.sin(a)*r,hp,max:hp,r:t.r,hit:0,slow:0,seed:a,arrival:1.4,attackIn:1.1+simRng(),windup:0,damage:Math.round(t.dmg*(1+.085*(w-1))),speed:t.speed*Math.min(1.65,1+.025*(w-1)),xpReward:w+(type===3?3:0),ai:{state:'combat'}});}toast('BLACK DEATH · WAVE '+w);gameSfx('wave');shake=Math.max(shake,6);}
 function arenaKill(e){gainXp(e.xpReward);spawnLoot(e);burst(e.x,e.y,arenaTypes[e.arenaType].color,9);gameSfx('kill');}
 function clearArena(){for(let i=enemies.length-1;i>=0;i--)if(enemies[i].arenaMob)enemies.splice(i,1);for(let i=enemyShots.length-1;i>=0;i--)if(enemyShots[i].arenaShot)enemyShots.splice(i,1);}
-function updateArena(dt){if(arena.state==='idle')return;if(Math.hypot(player.x-arena.x,player.y-arena.y)>arena.r+50){clearArena();arena.state='idle';toast('ARENA ABANDONED · BEST WAVE '+arena.best);return;}if(arena.state==='rest'){arena.wait-=dt;if(arena.wait<=0)arenaSpawn();return;}if(!enemies.some(e=>e.arenaMob&&e.hp>0)){arena.best=Math.max(arena.best,arena.wave);arena.state='rest';arena.wait=5;for(let i=enemyShots.length-1;i>=0;i--)if(enemyShots[i].arenaShot)enemyShots.splice(i,1);grantCurrency('coin',Math.min(30,2+arena.wave));grantCurrency(arena.wave%3===0?'frostCrystal':arena.wave%2===0?'bone':'hide',1+Math.floor(arena.wave/5));gainXp(arena.wave*2);player.hp=Math.min(player.max,player.hp+Math.ceil(player.max*.12));player.energy=Math.min(100,player.energy+25);if(arena.wave%5===0){const rarity=arena.wave%15===0?'Legendary':arena.wave%10===0?'Epic':'Rare';addRelic(equipmentBases[Math.floor(Math.random()*equipmentBases.length)],rarity);}toast('WAVE '+arena.wave+' CLEARED · REWARDS CLAIMED');gameSfx('victory');}}
+function updateArena(dt){if(arena.state==='idle')return;if(Math.hypot(player.x-arena.x,player.y-arena.y)>arena.r+50){clearArena();arena.state='idle';toast('ARENA ABANDONED · BEST WAVE '+arena.best);return;}if(arena.state==='rest'){arena.wait-=dt;if(arena.wait<=0)arenaSpawn();return;}if(!enemies.some(e=>e.arenaMob&&e.hp>0)){arena.best=Math.max(arena.best,arena.wave);arena.state='rest';arena.wait=5;for(let i=enemyShots.length-1;i>=0;i--)if(enemyShots[i].arenaShot)enemyShots.splice(i,1);grantCurrency('coin',Math.min(30,2+arena.wave));grantCurrency(arena.wave%3===0?'frostCrystal':arena.wave%2===0?'bone':'hide',1+Math.floor(arena.wave/5));gainXp(arena.wave*2);player.hp=Math.min(player.max,player.hp+Math.ceil(player.max*.12));player.energy=Math.min(100,player.energy+25);if(arena.wave%5===0){const rarity=arena.wave%15===0?'Legendary':arena.wave%10===0?'Epic':'Rare';addRelic(equipmentBases[Math.floor(simRng()*equipmentBases.length)],rarity);}toast('WAVE '+arena.wave+' CLEARED · REWARDS CLAIMED');gameSfx('victory');}}
 function updateArenaMob(e,dt){e.hit=Math.max(0,e.hit-dt);e.slow=Math.max(0,e.slow-dt);if(e.arrival>0){e.arrival=Math.max(0,e.arrival-dt);return;}const dx=player.x-e.x,dy=player.y-e.y,d=Math.hypot(dx,dy)||1,a=Math.atan2(dy,dx),type=e.arenaType,s=e.speed*(e.slow>0?.48:1);e.face=a;e.attackIn-=dt;if(e.windup>0){e.windup=Math.max(0,e.windup-dt);if(e.windup===0){if(type===1){if(enemyShots.length<145){const dir=e.aim;for(let j=-1;j<=1;j++){const q=dir+j*.2;enemyShots.push({x:e.x,y:e.y,vx:Math.cos(q)*245,vy:Math.sin(q)*245,r:7,life:2.5,damage:e.damage,arenaShot:true});}}}else if(d<(type===3?112:e.r+player.r+20)){bloodHurt(e.damage,'BLACK DEATH · '+arenaTypes[type].kind.toUpperCase());}if(type===3){burst(e.x,e.y,'#b490da',12);shake=Math.max(shake,8);}e.attackIn=type===3?2.5:1.25;}return;}const desired=type===1?230:e.r+player.r+8;let move=d>desired?1:type===1&&d<160?-1:0;if(move){const angle=a+(type===0?Math.sin(time*4+e.seed)*.16:0);e.x+=Math.cos(angle)*s*dt*move;e.y+=Math.sin(angle)*s*dt*move;} // soft separation, bounded by wave cap
  for(const o of enemies){if(o===e||!o.arenaMob||o.hp<=0)continue;const xx=e.x-o.x,yy=e.y-o.y,dd=Math.hypot(xx,yy),rr=(e.r+o.r)*.75;if(dd>0&&dd<rr){e.x+=xx/dd*(rr-dd)*dt*3;e.y+=yy/dd*(rr-dd)*dt*3;}}
  if(e.attackIn<=0&&d<(type===1?460:type===3?108:e.r+player.r+16)){e.windup=type===3?.75:type===1?.45:.24;e.aim=Math.atan2(player.y+blood.vy*.35-e.y,player.x+blood.vx*.35-e.x);}}
@@ -1583,7 +1586,7 @@ function voidProfile(){const stats=statTotals(),level=player.level,maxHP=player.
  return {level,maxHP,weapon,mastery,defense:stats.defense||0,hp:Math.round(base*(1+wins*.12)),damageScale:Math.max(1,maxHP/100)*(1+Math.min(.4,(stats.defense||0)*.008))*(1+Math.min(.35,wins*.035))};}
 function voidDamage(dmg,label){if(dead||player.inv>0)return;dmg=Math.round(dmg*(voidEncounter.profile?.damageScale||1));player.hp=Math.max(0,player.hp-dmg);player.inv=.65;shake=Math.max(shake,11);gameSfx('hurt');toast(label);if(player.hp<=0)endScreen(false);}
 function beginVoidSummon(){const v=voidEncounter;v.profile=voidProfile();v.state='summoning';v.age=0;v.flash=.75;clearControls();player.dash=0;player.inv=4;shake=24;gameSfx('summon');toast('THE CIRCLE IS COMPLETE · SOMETHING IS COMING');}
-function addVoidHole(x,y,r){const v=voidEncounter;if(v.holes.length>=14)return;v.holes.push({x:clamp(x,whiteBorder+90,world.w-90),y:clamp(y,90,world.h-90),r,age:0,seed:Math.random()*6.283,collapse:false});}
+function addVoidHole(x,y,r){const v=voidEncounter;if(v.holes.length>=14)return;v.holes.push({x:clamp(x,whiteBorder+90,world.w-90),y:clamp(y,90,world.h-90),r,age:0,seed:simRng()*6.283,collapse:false});}
 function updateVoidEncounter(dt){const v=voidEncounter;v.flash=Math.max(0,v.flash-dt*.65);
  if(v.state==='recovering'){
   v.returnIn=Math.max(0,v.returnIn-dt);
@@ -1636,9 +1639,11 @@ function drawWhiteAsh(){if(cam.x+W<whiteBorder)return;ctx.save();ctx.beginPath()
 function drawVoidScreen(){const v=voidEncounter;if(!voidBusy()&&v.flash<=0)return;ctx.save();if(v.state==='summoning'){ctx.fillStyle=`rgba(8,4,18,${.24+v.age*.15})`;ctx.fillRect(0,0,W,H);const r=Math.min(W,H)*(.12+v.age*.08);ctx.drawImage(voidHoleSprite,W/2-r,H/2-r,r*2,r*2);ctx.fillStyle='#f3eaff';ctx.textAlign='center';ctx.font=`bold ${Math.min(40,W*.06)}px Georgia`;ctx.fillText('N U L L',W/2,H*.20);ctx.font='13px system-ui';ctx.fillText('THE THING BETWEEN WORLDS',W/2,H*.20+25);}else if(v.flash>0){ctx.fillStyle=`rgba(38,13,62,${v.flash*.24})`;ctx.fillRect(0,0,W,H);}ctx.restore();}
 function updatePaleHud(){const v=voidEncounter;const show=player.x>=whiteBorder;paleHud.style.display=show?'block':'none';if(!show)return;document.getElementById('paleInfo').textContent=v.state==='dormant'?'Circle the black altar · '+Math.min(100,Math.round(Math.abs(v.orbit)/6.238*100))+'%':v.state==='recovering'?'Evolution '+(v.victories+1)+' · '+Math.ceil(v.returnIn)+'s · '+v.profile.hp.toLocaleString()+' HP':v.state==='summoning'?'The circle is complete':'Escape the gravity wells · Dodge the rings';}
 
+// Test/debug hook: fingerprint of the generated world (rocks, trees, chests, terrain seed).
+window.__riftboundDebug={worldSeed,worldHash(){const r=v=>Math.round(v*100)/100;return hashString(JSON.stringify([terrainSeed,obstacles.map(o=>[r(o.x),r(o.y),r(o.r)]),trees.map(t=>[r(t.x),r(t.y),r(t.r)]),chests.map(c=>[r(c.x),r(c.y),c.rarity])])).toString(16);},counts:()=>({rocks:obstacles.length,trees:trees.length,chests:chests.length})};
 let last=0,qualityTime=0,qualityFrames=0,qualityCooldown=0,lastSkillPaint=-100;updateSkillHud();
 function loop(ts){const elapsed=last?ts-last:16.67;last=ts;const dt=Math.min(elapsed/1000,.10),steps=Math.max(1,Math.ceil(dt/.025));
- for(let i=0;i<steps;i++)update(dt/steps);netSpike.tick(player,started);if(ts-lastSkillPaint>=65){updateSkillHud();lastSkillPaint=ts;}updateAudio();draw();
+ for(let i=0;i<steps;i++)update(dt/steps);if(ts-lastSkillPaint>=65){updateSkillHud();lastSkillPaint=ts;}updateAudio();draw();
  // Adjust only after sustained slow frames, not isolated spikes. CSS HUD remains full resolution.
  if(started&&!talentsPaused&&!dead&&!won&&!document.hidden){qualityTime+=elapsed;qualityFrames++;qualityCooldown=Math.max(0,qualityCooldown-elapsed);if(qualityTime>=1600){const ms=qualityTime/qualityFrames;if(ms>20.5&&renderQuality>.56&&qualityCooldown===0){renderQuality=Math.max(.56,renderQuality-.14);resize();qualityCooldown=2400;}qualityTime=0;qualityFrames=0;}}
  requestAnimationFrame(loop);

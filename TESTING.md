@@ -7,7 +7,7 @@ npm run dev          # terminal 1
 npm run smoke        # terminal 2
 ```
 
-Drives the game in headless Chrome: start, movement, all 5 spells, basic attack, dash, talents/character/bag panels, and the Blood God summon + fight start. Fails on any page error, console error, failed request or failed check.
+Also: `npm run test:world` (same seed → same map). The smoke test drives the game in headless Chrome: start, movement, all 5 spells, basic attack, dash, talents/character/bag panels, and the Blood God summon + fight start. Fails on any page error, console error, failed request or failed check.
 Set `SHOTS_DIR=shots` to save screenshots, and `CHROME_PATH` if Chrome isn't in the default Windows location.
 
 ## Manual regression checklist (run at the end of every phase)

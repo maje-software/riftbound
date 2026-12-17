@@ -110,6 +110,14 @@ Check early whether the relay setup and lag feel acceptable, before the big refa
 
 **Done when:** the same seed always produces an identical map. Check by hashing the obstacle/tree/chest positions, and make that an automated test in Phase 2.
 
+> **Status: DONE (2026-12-17).**
+> - `src/rng.js`: mulberry32 `createRng`, `deriveSeed(seed, label)` for independent streams, `seedFromUrl()` (`?seed=12345`, else random).
+> - World streams: `rockRng`, `treeRng`, `chestRng` (positions + rarity), terrain texture seed = `deriveSeed(worldSeed,'terrain')`. Separate streams mean adding one rock never moves the trees.
+> - `simRng` replaces `Math.random` in all gameplay code: loot rolls and drop positions, Blood God timers/beam direction/eclipse seed, dogmonkey spawns, cow wandering, chest contents, arena spawns and rewards, NULL black-hole seed.
+> - 9 visual-only `Math.random` calls remain on purpose: lightning, particles (`burst`), storm bolt flicker, blood arc jitter, screen shake, rain noise buffer.
+> - `window.__riftboundDebug` exposes `worldSeed`, `worldHash()`, `counts()`. `npm run test:world` checks same seed → same hash, different seeds → different hashes. (Moves to a Node test in Phase 2.)
+> - The Phase 0.5 spike code has been deleted; `game.js` was confirmed identical to Phase 0 before these changes.
+
 ## Phase 2: Separate simulation from presentation
 
 Do this in small steps, running the regression checklist after each one.

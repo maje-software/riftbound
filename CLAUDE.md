@@ -12,7 +12,7 @@ npm run build    # production build into dist/
 npm run relay    # multiplayer relay server on ws://localhost:8787 (server/relay.js)
 npm run dev:lan  # dev server reachable from other devices on the local network
 ```
-ES modules don't load from `file://`, so always use the dev server. Testing: see `TESTING.md`.
+Add `?seed=12345` to the URL to get a specific map. ES modules don't load from `file://`, so always use the dev server. Testing: see `TESTING.md`.
 
 ## Read this first: file layout & gotchas
 
@@ -22,9 +22,10 @@ ES modules don't load from `file://`, so always use the dev server. Testing: see
 | `styles.css` | All styles |
 | `src/game.js` | **The whole game** (~1650 lines), still one IIFE loaded as an ES module. All state is closure-local; nothing is on `window` |
 | `public/assets/` | `moon-pale.webp`, `moon-red.webp` (Blood God cinematic), `blood-voice-0..7.mp3` (Amathis voice lines, loaded with `fetch`) |
+| `src/rng.js` | Seeded RNG. `worldSeed` (URL `?seed=N` or random) drives map generation; `simRng` drives gameplay randomness; `Math.random` only for visual effects |
 | `tests/smoke.mjs` | Automated smoke test |
+| `tests/world-determinism.mjs` | `npm run test:world`: same seed → same map |
 | `server/relay.js` | WebSocket relay: rooms + message forwarding, lag simulation. Protocol documented at the top of the file |
-| `src/netSpike.js`, `tests/spike2tabs.mjs` | **Phase 0.5 throwaway** network test (ghost players). Will be deleted together with the 3 `netSpike` lines in `game.js` |
 | `legacy/riftbound_null_evolution.html` | The original single-file version (base64 assets inline). **Reference only, don't edit** |
 
 - `src/game.js` is **dense / semi-minified**: many functions are a single very long line. Use grep for function names, then read with a column cut (e.g. `cut -c1-400`).

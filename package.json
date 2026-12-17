@@ -9,7 +9,7 @@
     "smoke": "node tests/smoke.mjs",
     "relay": "node server/relay.js",
     "dev:lan": "vite --host",
-    "test:spike": "node tests/spike2tabs.mjs"
+    "test:world": "node tests/world-determinism.mjs"
   },
   "type": "module",
   "devDependencies": {

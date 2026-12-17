@@ -1,11 +1,12 @@
 // Network test: a host and a guest in two separate headless browsers, talking through the relay with
 // simulated lag. Needs `npm run dev` and `npm run relay`.
-//   node tests/net-test.mjs [baseUrl] [--lag 25] [--jitter 5]
+//   node tests/net-test.mjs [baseUrl] [--lag 25] [--jitter 5] [--relay ws://localhost:8787]
 import puppeteer from 'puppeteer-core';
 
 const base = process.argv.find(a => a.startsWith('http')) || 'http://localhost:5173/';
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : d; };
-const lag = arg('--lag', '25'), jitter = arg('--jitter', '5');
+const lag = arg('--lag', '25'), jitter = arg('--jitter', '5'), relay = arg('--relay', '');
+const relayQ = relay ? `&relay=${encodeURIComponent(relay)}` : '';
 const launch = () => puppeteer.launch({
   executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   headless: 'new', defaultViewport: { width: 1280, height: 800 },
@@ -27,11 +28,11 @@ const until = async (p, fn, ms = 8000, arg) => { const t = Date.now(); while (Da
 
 try {
   // 1. Host creates a room; guest joins with a different seed and must adopt the host's.
-  const host = await open(browsers[0], `?mp=new&name=Hosty&seed=777&lag=${lag}&jitter=${jitter}`);
+  const host = await open(browsers[0], `?mp=new&name=Hosty&seed=777&lag=${lag}&jitter=${jitter}${relayQ}`);
   await host.click('#start');
   check(await until(host, () => !!window.__riftboundDebug.net().room), 'host got no room code');
   const room = (await net(host)).room;
-  const guest = await open(browsers[1], `?mp=${room}&name=Guesty&seed=1&lag=${lag}&jitter=${jitter}`);
+  const guest = await open(browsers[1], `?mp=${room}&name=Guesty&seed=1&lag=${lag}&jitter=${jitter}${relayQ}`);
   check(await until(guest, () => window.__riftboundDebug.net().status === 'connected', 10000), 'guest did not connect');
   results.guestSeedAfterJoin = await guest.evaluate(() => window.__riftboundDebug.worldSeed);
   check(results.guestSeedAfterJoin === 777, `guest did not adopt the host seed (has ${results.guestSeedAfterJoin})`);
@@ -63,7 +64,8 @@ try {
   check(target && target.n > 0, 'guest sees no enemies');
   if (target) {
     // Walk the guest next to the target on the host side, so the fight happens near it.
-    await guest.evaluate(t => { const D = window.__riftboundDebug, P = D.peek(), me = P.slots.find(s => !s.remote).avatar; me.x = t.x - 140; me.y = t.y; }, target);
+    // The host owns teleports: move the guest there and bump its teleport counter (the guest accepts it).
+    await host.evaluate(([t, id]) => { const P = window.__riftboundDebug.peek(), a = P.slots.find(s => s.id === id).avatar; a.x = t.x - 140; a.y = t.y; a.tp = (a.tp || 0) + 1; }, [target, gid]);
     await wait(500);
     const hp0 = await host.evaluate(eid => { const e = window.__riftboundDebug.peek().enemies.find(e => e.eid === eid); return e && e.hp; }, target.eid);
     const xp0 = await host.evaluate(id => window.__riftboundDebug.peek().slots.find(s => s.id === id).skills[0].xp + window.__riftboundDebug.peek().slots.find(s => s.id === id).skills[0].level * 1000, gid);
@@ -78,6 +80,15 @@ try {
     results.guestAttack = { enemyHpOnHost: [hp0, hp1], guestEmberXpOnHost: [xp0, xp1] };
     check(hp1 < hp0 || xp1 > xp0, 'guest spells did not damage anything on the host');
   }
+
+  // 3b. A bogus jump reported by the guest is refused and the guest is sent back.
+  const before = await posOnHost(gid);
+  await guest.evaluate(() => { const me = window.__riftboundDebug.peek().slots.find(s => !s.remote).avatar; me.x += 2000; });
+  await wait(800);
+  const afterHost = await posOnHost(gid), afterGuest = (await net(guest)).players.find(p => p.id === gid);
+  results.bogusJump = { hostX: [Math.round(before.x), Math.round(afterHost.x)], guestBackAt: Math.round(afterGuest.x) };
+  check(Math.abs(afterHost.x - before.x) < 300, 'host accepted a 2000 px jump');
+  check(Math.abs(afterGuest.x - afterHost.x) < 300, 'guest was not sent back after a refused jump');
 
   // 4. A bullet appears on the guest: the guest decides it was hit, the host lowers its HP.
   const gHp0 = (await posOnHost(gid)).hp;

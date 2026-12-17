@@ -3,7 +3,11 @@ import { createServer } from 'vite';
 import { spawn } from 'node:child_process';
 
 // Async on purpose: the Vite server runs in this process and must keep answering while a test runs.
-const run = (file, url) => new Promise(resolve => spawn(process.execPath, [file, url], { stdio: 'inherit' }).on('exit', code => resolve(code)));
+const run = (file, url, extra = []) => new Promise(resolve => spawn(process.execPath, [file, url, ...extra], { stdio: 'inherit' }).on('exit', code => resolve(code)));
+// A private relay for the network test, so npm test doesn't depend on `npm run relay`.
+const RELAY_PORT = 8799;
+const relay = spawn(process.execPath, ['server/relay.js'], { env: { ...process.env, PORT: String(RELAY_PORT) }, stdio: 'ignore' });
+await new Promise(r => setTimeout(r, 400));
 
 const server = await createServer({ server: { port: 5199 }, logLevel: 'error' });
 await server.listen();
@@ -15,13 +19,15 @@ const tests = [
   ['same seed -> same world', 'tests/world-determinism.mjs'],
   ['golden replay', 'tests/replay.mjs'],
   ['co-op replay (2 players)', 'tests/coop-replay.mjs'],
+  ['network: host + guest via relay', 'tests/net-test.mjs', ['--relay', `ws://localhost:${RELAY_PORT}`]],
 ];
 const failed = [];
-for (const [name, file] of tests) {
+for (const [name, file, extra] of tests) {
   console.log(`--- ${name} ---`);
-  if (await run(file, url) !== 0) failed.push(name);
+  if (await run(file, url, extra) !== 0) failed.push(name);
   console.log('');
 }
 await server.close();
+relay.kill();
 console.log(failed.length ? `FAILED: ${failed.join(', ')}` : `All ${tests.length} test suites passed`);
 process.exit(failed.length ? 1 : 0);

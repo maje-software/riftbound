@@ -621,9 +621,10 @@ function updateDowned(dt){
  emit({type:'death'});}
 function showEndScreen(win){document.getElementById('overlay').style.display='grid';document.getElementById('card').innerHTML=win?`<div class="eyebrow">THE EMBER BURNS AGAIN</div><h1>YOU ARE <span>RIFTBOUND</span></h1><p>You restored the beacon and sealed the Hollow. Every shard found its way home because you did.</p><button onclick="location.reload()">PLAY AGAIN</button><div id="sub">THE END · FOR NOW</div>`:`<div class="eyebrow">THE HOLLOW CLAIMS ANOTHER</div><h1>LIGHT <span>FADED</span></h1><p>The rift was stronger this time. The Hollow is still waiting.</p><button onclick="location.reload()">TRY AGAIN</button><div id="sub">LEARN THE PATTERNS · KEEP MOVING</div>`}
 const start=()=>{
- if(state.started)return;
- state.started=true;initAudio();
  const opening=document.getElementById('overlay');
+ // A network guest may already be "started" by the host; the title screen still has to close.
+ if(state.started&&opening.style.display==='none')return;
+ state.started=true;initAudio();
  opening.style.display='none';
  opening.setAttribute('aria-hidden','true');
  toast('THE HOLLOW AWAITS');
@@ -2015,6 +2016,8 @@ function netHostReceive(d,from){
  if(!s)return;
  if(d.k==='state'){
   const a=s.avatar;
+  // Sanity check (catches bugs, not cheaters): ignore jumps no legal move could make (Riftstep + dash + walking).
+  const jump=Number.isFinite(d.x)?Math.hypot(d.x-a.x,d.y-a.y):0;if(jump>520&&d.tp===(a.tp||0)){NET.rejected=(NET.rejected||0)+1;a.tp=(a.tp||0)+1;return;} // send the guest back to the last good position
   if(!s.sim.dead&&d.tp===(a.tp||0)&&Number.isFinite(d.x)&&Number.isFinite(d.y)){
    a.x=clamp(d.x,a.r,world.w-a.r);a.y=clamp(d.y,a.r,world.h-a.r);a.face=+d.face||0;a.walkCycle=+d.wc||0;a.walkBlend=+d.wb||0;s.sim.rockHop=+d.rh||0;
   }
@@ -2102,9 +2105,11 @@ function netGuestApply(m){
   if(p.s)Object.assign(s.sim,p.s);
   if(p.a){
    if(s===localSlot){
+    // Remember where the host has me (deltas only carry changed fields); use it when the host teleports me.
+    if(p.a.x!==undefined)s.hostX=p.a.x;if(p.a.y!==undefined)s.hostY=p.a.y;
     const tp=p.a.tp;const jumped=tp!==undefined&&tp!==(s.avatar.tp||0);
     for(const k in p.a)if(k!=='x'&&k!=='y')s.avatar[k]=p.a[k];
-    if(jumped){s.avatar.x=p.a.x??s.avatar.x;s.avatar.y=p.a.y??s.avatar.y;state.moveTarget=null;}
+    if(jumped){s.avatar.x=s.hostX??s.avatar.x;s.avatar.y=s.hostY??s.avatar.y;state.moveTarget=null;}
    }else{
     for(const k in p.a)if(k!=='x'&&k!=='y')s.avatar[k]=p.a[k];
     if(p.a.x!==undefined||p.a.y!==undefined)guestInterp(s,'p'+s.id).push(now,p.a.x??s.avatar.x,p.a.y??s.avatar.y);

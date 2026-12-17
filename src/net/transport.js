@@ -3,6 +3,7 @@
 // const t = connectRelay({ relay, room, name, lag, jitter, onWelcome, onMessage, onPeerJoin, onPeerLeave, onHostLeft, onError, onClose })
 //   room: omit to create a new room (you become the host)
 // t.send(data, to = 'all' | 'host' | peerId)   t.close()   t.rtt (ms, from pings)
+
 export function connectRelay(opts) {
   // ?relay=... in the address wins; then the relay baked into a production build; else a local relay on :8787.
   const relay =

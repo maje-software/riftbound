@@ -6,7 +6,6 @@ import {
   bloodArcFx,
   damageNumbers,
   enemyShots,
-  frostNovaFx,
   localSlot,
   particles,
   pickups,
@@ -14,28 +13,30 @@ import {
   projectiles,
   slots,
   state,
-  stormZones,
 } from '../core/state.js';
 import { drawShadowFog, drawShadowLand } from '../encounters/arena.draw.js';
 import { drawBloodGround, drawBloodMechanics, drawBloodScreen } from '../encounters/blood.draw.js';
 import { blood, isBlood, worldBloodAmount } from '../encounters/blood.js';
-import { drawDungeonScene, drawPortal } from '../encounters/dungeon.draw.js';
+import { drawDungeonScene } from '../encounters/dungeon.draw.js';
 import { dungeonEntrance, dungeonInside } from '../encounters/dungeon.js';
-import { drawFrontierLand, drawFrontierWeather } from '../encounters/frontier.draw.js';
-import { drawPaleLand, drawVoidHazards, drawVoidScreen, drawWhiteAsh } from '../encounters/null.draw.js';
+import { drawFrontierHazards, drawFrontierLand } from '../encounters/frontier.draw.js';
+import { drawGate } from '../encounters/gate.draw.js';
+import { drawPaleLand, drawVoidHazards, drawVoidScreen } from '../encounters/null.draw.js';
 import { voidEncounter } from '../encounters/null.js';
 import { drawRitualGround, drawRitualScreen } from '../encounters/ritual.draw.js';
 import { ritual } from '../encounters/ritual.js';
 import { rarityColors } from '../items/gear.js';
 import { lootItems } from '../items/loot.js';
-import { CLASS_DEFS } from '../player/origins.js';
 import { count } from '../player/progress.js';
+import { drawAbilityFx, drawAfflictions, drawMinions, drawZones } from './abilities.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { drawCow, drawCreature } from './creatures.js';
-import { drawStorm, lightningFlash, lightningForkSeed, setShakeValue, shake } from './effects.js';
+import { setShakeValue, shake } from './effects.js';
 import { drawContinuousGround, terrainCanvas } from './ground.js';
-import { drawClassShot, drawPlayerOverlay, drawPlayerRing, drawSamurai, originPoly } from './players.js';
+import { drawMountain } from './mountain.js';
+import { drawClassShot, drawPlayerOverlay, drawPlayerRing, drawSamurai } from './players.js';
 import { drawFloatingMonument, drawWeirdTree } from './trees.js';
+import { drawLightning, drawWeather, weather } from './weather.js';
 import { chestGuardCount, chestOpened, chests } from '../world/chests.js';
 import { arena, boss, cows, enemies, merchant, npcs, shards, shrine, structures, trees } from '../world/map.js';
 
@@ -56,10 +57,11 @@ export function draw() {
   }
   ctx.translate(-cam.x, -cam.y);
   drawContinuousGround();
-  if (Math.abs(dungeonEntrance.x - cam.x - W / 2) < W / 2 + 120 && Math.abs(dungeonEntrance.y - cam.y - H / 2) < H / 2 + 120)
-    drawPortal(dungeonEntrance.x, dungeonEntrance.y);
+  if (Math.abs(dungeonEntrance.x - cam.x - W / 2) < W / 2 + 400 && Math.abs(dungeonEntrance.y - cam.y - H / 2) < H / 2 + 480)
+    drawGate(dungeonEntrance.x, dungeonEntrance.y);
   drawShadowLand();
   drawPaleLand();
+  drawMountain();
   drawFrontierLand();
   drawRitualGround();
   drawBloodGround();
@@ -272,9 +274,11 @@ export function draw() {
       inView(en.x, en.y, (en.r || 24) + (isBlood(en) || en.kind === 'voidEntity' ? 380 : en.kind === 'horrorGod' ? 170 : 35))
     ) {
       drawCreature(en, false);
+      drawAfflictions(en);
     }
   if (boss.alive && inView(boss.x, boss.y, (boss.r || 40) + 40)) drawCreature(boss, true);
-  for (const storm of stormZones) if (inView(storm.x, storm.y, storm.radius + 30)) drawStorm(storm);
+  drawZones(inView);
+  drawMinions(inView);
   for (const p of projectiles) {
     if (inView(p.x, p.y, 40)) drawClassShot(p);
   }
@@ -417,92 +421,11 @@ export function draw() {
     ctx.lineWidth = 4;
     ctx.strokeStyle = '#251b20';
     ctx.strokeText(n.text, n.x, n.y);
-    ctx.fillStyle = n.flash > 0 ? '#fff8cf' : '#ffd18a';
+    ctx.fillStyle = n.flash > 0 ? '#fff8cf' : n.color || '#ffd18a';
     ctx.fillText(n.text, n.x, n.y);
     ctx.restore();
   }
-  // Frost Nova: expanding triple rune, rotating ice sigils and rising crystal shards
-  for (const f of frostNovaFx) {
-    if (!inView(f.x, f.y, f.radius + 40)) continue;
-    const t = f.age / f.duration,
-      fade = Math.max(0, 1 - t),
-      reach = f.radius * (0.22 + 0.9 * t),
-      spin = t * 5.2;
-    ctx.save();
-    ctx.translate(f.x, f.y);
-    ctx.globalAlpha = fade;
-    if (f.style && f.style !== 'mage') {
-      const c = CLASS_DEFS[f.style].color;
-      for (let i = 0; i < 3; i++) {
-        ctx.strokeStyle = c;
-        ctx.lineWidth = 3 - i * 0.5;
-        ctx.beginPath();
-        ctx.arc(0, 0, reach * (0.45 + i * 0.25), spin + i, spin + i + 5.4);
-        ctx.stroke();
-      }
-      for (let i = 0; i < 10; i++) {
-        const a = i * 0.628 + spin,
-          x = Math.cos(a) * reach * 0.8,
-          y = Math.sin(a) * reach * 0.8;
-        originPoly(
-          [
-            [x - 5, y],
-            [x, y - 9 * (1 - t)],
-            [x + 5, y],
-          ],
-          c,
-          null,
-        );
-      }
-      ctx.restore();
-      continue;
-    }
-    for (let ring = 0; ring < 3; ring++) {
-      const rr = reach * (0.62 + ring * 0.19),
-        rot = spin * (ring % 2 ? -0.7 : 1) + ring * 1.1;
-      ctx.beginPath();
-      ctx.arc(0, 0, rr, rot, rot + Math.PI * (1.15 + ring * 0.18));
-      ctx.strokeStyle = ring === 1 ? '#e7fcff' : '#65dfff';
-      ctx.lineWidth = ring === 1 ? 4 : 2.5;
-      ctx.shadowBlur = 22;
-      ctx.shadowColor = '#69dfff';
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(0, 0, rr, rot + Math.PI, rot + Math.PI * 1.72);
-      ctx.strokeStyle = '#b9f5ff';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    }
-    for (let k = 0; k < 12; k++) {
-      const a = (k * Math.PI) / 6 - spin * 0.45,
-        rr = reach * (0.48 + 0.08 * Math.sin(t * 9 + k));
-      const x = Math.cos(a) * rr,
-        y = Math.sin(a) * rr,
-        size = 5 + 9 * (1 - t);
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(a + Math.PI / 2);
-      ctx.beginPath();
-      ctx.moveTo(0, -size * 1.7);
-      ctx.lineTo(size * 0.62, 0);
-      ctx.lineTo(0, size * 1.7);
-      ctx.lineTo(-size * 0.62, 0);
-      ctx.closePath();
-      ctx.fillStyle = k % 2 ? '#8ce8ff' : '#f0fdff';
-      ctx.shadowBlur = 16;
-      ctx.shadowColor = '#8ce8ff';
-      ctx.fill();
-      ctx.restore();
-    }
-    ctx.beginPath();
-    ctx.arc(0, 0, Math.max(3, reach * 0.12 * (1 - t)), 0, Math.PI * 2);
-    ctx.fillStyle = '#f4ffff';
-    ctx.shadowBlur = 28;
-    ctx.shadowColor = '#9ceeff';
-    ctx.fill();
-    ctx.restore();
-  }
-  // Regional weather is blended in drawFrontierWeather, without hard clipping.
+  drawAbilityFx(inView);
   if (blood.state === 'defeated' && blood.after > 0) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, blood.after / 3);
@@ -517,8 +440,7 @@ export function draw() {
   }
   drawBloodMechanics();
   drawShadowFog();
-  drawWhiteAsh();
-  drawFrontierWeather();
+  drawFrontierHazards();
   drawVoidHazards();
   // Red demon samurai, with independent gun aim and death animation.
   // Teammates first, the local player on top. In multiplayer every player stands on a ring of their colour.
@@ -536,26 +458,8 @@ export function draw() {
   ctx.lineWidth = 8;
   ctx.strokeRect(4, 4, OVERWORLD_WIDTH - 8, world.h - 8);
   ctx.restore();
-  if (lightningFlash > 0) {
-    ctx.save();
-    ctx.globalAlpha = lightningFlash * 0.16;
-    ctx.fillStyle = '#dbe8f9';
-    ctx.fillRect(0, 0, W, H);
-    ctx.globalAlpha = lightningFlash * 0.34;
-    ctx.strokeStyle = '#f0f6ff';
-    ctx.lineWidth = 2.2;
-    const boltX = W * 0.12 + (Math.sin(lightningForkSeed) + 1) * 0.34 * W,
-      topY = 18;
-    ctx.beginPath();
-    ctx.moveTo(boltX, topY);
-    for (let n = 0; n < 8; n++) {
-      const px = boltX + Math.sin(lightningForkSeed + n * 1.83) * 34 + n * 4,
-        py = topY + 28 + n * 26;
-      ctx.lineTo(px, py);
-    }
-    ctx.stroke();
-    ctx.restore();
-  }
+  drawWeather();
+  drawLightning();
   drawRitualScreen();
   drawBloodScreen();
   drawVoidScreen();
@@ -602,7 +506,9 @@ export function draw() {
     g.fillRect(0, 0, w, h);
     vignetteCache = { w: W, h: H, c };
   }
+  ctx.globalAlpha = 1 - weather.sun * 0.6; // brighter edges in the sun
   ctx.drawImage(vignetteCache.c, 0, 0, W, H);
+  ctx.globalAlpha = 1;
 }
 function drawExpansionObjects(inView) {
   if (inView(merchant.x, merchant.y, 100)) {

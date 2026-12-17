@@ -1,7 +1,7 @@
 // Verdant Covenant: classes and races, guarded chests, the dungeon (solo and online) and campaign saves.
 // The bot fights with real attacks; nothing is killed by the test except where a comment says so.
 // Needs `npm run dev` and `npm run relay`.
-//   node tests/covenant.mjs [baseUrl] [--relay ws://...] [--only classes|soloDungeonAndSave|onlineDungeon]
+//   node tests/covenant.mjs [baseUrl] [--relay ws://...] [--only classes|uniqueAbilities|worldRules|soloDungeonAndSave|onlineDungeon]
 import puppeteer from './browser.mjs';
 
 const base = process.argv.find(a => a.startsWith('http')) || 'http://localhost:5173/';
@@ -31,16 +31,19 @@ async function classes() {
       const D = window.__riftboundDebug, P = D.peek(), me = P.player, start = { hp: me.max, atk: me.shotDamage };
       D.step(1 / 60);
       const damage = [];
+      // The Pale Exile: no Dogmonkeys that run between the player and the dummy. Clear the spot first.
+      for (const e of P.enemies) if (Math.hypot(e.x - 10900, e.y - 6400) < 1200) { e.hp = 0; e.respawn = 999; }
       for (let slot = 0; slot < 5; slot++) {
         const e = P.enemies.find(e => e.kind === 'stalker');
         me.max = me.hp = 5000; me.energy = 100; me.inv = 99; P.projectiles.length = 0; P.stormZones.length = 0;
-        Object.assign(e, { hp: 50000, max: 50000, slow: 99 }); // a sturdy training dummy
+        Object.assign(e, { x: 10900, y: 6400, hp: 50000, max: 50000, slow: 99, stun: 0, poison: null }); // a sturdy training dummy
         D.teleport(e.x - 90, e.y); D.aim(e.x, e.y); D.cast(slot);
         for (let i = 0; i < 90; i++) D.step(1 / 60);
         damage.push(Math.round(50000 - e.hp));
         for (let i = 0; i < 420; i++) D.step(1 / 60); // let every cooldown run out
         e.hp = 42; e.max = 42;
       }
+      // The fifth ability last: where does it take the player, and what does it leave behind?
       D.render();
       return { ...start, classId: me.classId, raceId: me.raceId, names: P.slots[0].skills.map(s => s.name), damage };
     });
@@ -51,6 +54,69 @@ async function classes() {
   check(new Set(Object.values(seen).map(r => r.names.join())).size === 4, 'classes share the same ability names');
   check(seen.warrior.hp > seen.mage.hp, 'the warrior should start with more health than the mage');
   return Object.fromEntries(Object.entries(seen).map(([k, r]) => [k, `hp ${r.hp}, attack ${r.atk}, damage ${r.damage.join('/')}`]));
+}
+
+// What makes each class play differently, checked by effect rather than by name.
+async function uniqueAbilities() {
+  const out = {};
+  for (const cls of ['warrior', 'necromancer', 'mage', 'shadowstalker']) {
+    const p = await open(browsers[0], '?seed=12345&manual');
+    await pick(p, cls, 'human'); await p.click('#start');
+    out[cls] = await p.evaluate(() => {
+      const D = window.__riftboundDebug, P = D.peek(), me = P.player, dt = 1 / 60, r = {};
+      me.max = me.hp = 5000; D.teleport(10810, 6400); D.step(dt, 5);
+      for (const e of P.enemies) if (Math.hypot(e.x - 10900, e.y - 6400) < 1200) { e.hp = 0; e.respawn = 999; }
+      const foe = P.enemies.find(e => e.kind === 'stalker');
+      const reset = () => { Object.assign(foe, { x: 10900, y: 6400, hp: 50000, max: 50000, speed: 0, stun: 0, slow: 0, poison: null }); me.energy = 100; me.inv = 0; D.teleport(10810, 6400); D.aim(foe.x, foe.y); D.step(dt, 480); foe.x = 10900; foe.y = 6400; foe.hp = 50000; D.teleport(10810, 6400); D.aim(foe.x, foe.y); me.energy = 100; };
+      reset(); D.cast(1); D.step(dt, 30); r.stunned = foe.stun > 0; r.hidden = me.stealthUntil > P.time;
+      reset(); D.cast(2); D.step(dt, 3); r.banner = me.bannerUntil > P.time; r.skeletons = P.minions.filter(m => m.kind === 'skeleton').length;
+      const hp = foe.hp; D.step(dt, 150); r.poisoned = !!foe.poison; r.minionDamage = r.skeletons ? Math.round(hp - foe.hp) : 0;
+      reset(); D.cast(3); D.step(dt, 2); r.barrier = Math.round(me.barrier || 0);
+      reset(); D.cast(4); D.step(dt, 2); r.movedBehind = me.x > foe.x; r.wraiths = P.minions.filter(m => m.kind === 'wraith').length;
+      return r;
+    });
+    await p.browserContext().close();
+  }
+  const { warrior: w, necromancer: n, mage: m, shadowstalker: s } = out;
+  check(w.stunned && w.banner, 'warrior: Earthshatter should stun and the War Banner should buff');
+  check(n.skeletons === 2 && n.minionDamage > 0, `necromancer: skeletons ${n.skeletons}, damage ${n.minionDamage}`);
+  check(n.wraiths === 1, 'necromancer: Soulwalk should leave a wraith');
+  check(m.stunned && m.barrier > 0, 'mage: Deep Freeze should freeze and Arcane Ward should shield');
+  check(s.hidden && s.poisoned && s.movedBehind, `shadowstalker: hidden ${s.hidden}, poison ${s.poisoned}, behind ${s.movedBehind}`);
+  return out;
+}
+
+// Weather follows the biome; every kill gives XP; the dungeon entrance is the same in every world.
+async function worldRules() {
+  const gates = [];
+  let xp, weather;
+  for (const seed of [12345, 7, 99]) {
+    const p = await open(browsers[0], `?seed=${seed}&manual`);
+    gates.push(await p.evaluate(() => { const D = window.__riftboundDebug, g = D.dungeonDetails().entrance; return { at: [g.x, g.y], ...D.sceneryNear(g.x, g.y, 470), guards: D.peek().enemies.filter(e => e.kind === 'covenantGuard').length }; }));
+    if (seed === 12345) {
+      await pick(p, 'mage', 'human'); await p.click('#start');
+      [xp, weather] = await p.evaluate(() => {
+        const D = window.__riftboundDebug, P = D.peek(), me = P.player, dt = 1 / 60, total = () => { let t = me.xp; for (let l = 1; l < me.level; l++) t += 1 + 2 * l; return t; };
+        const kills = []; me.max = me.hp = 9e5; me.shotDamage = 9999;
+        for (const kind of ['stalker', 'boneguard', 'archer', 'prairieProwler', 'demon', 'covenantGuard']) for (const e of P.enemies.filter(e => e.kind === kind).slice(0, 3)) {
+          const before = total(); D.teleport(e.x - 60, e.y); me.energy = 100; D.aim(e.x, e.y); D.cast(0); D.step(dt, 40);
+          if (e.hp <= 0) kills.push([kind, total() - before]);
+        }
+        const sky = {};
+        for (const [name, x, y] of [['plains', 700, 3000], ['forest', 4300, 3300], ['snow', 11500, 4300]]) { D.teleport(x, y); D.step(dt, 480); sky[name] = D.weather(); }
+        return [{ kills, inLoot: P.pickups.filter(q => q.type === 'xp').length }, sky];
+      });
+    }
+    await p.browserContext().close();
+  }
+  check(gates.every(g => JSON.stringify(g) === JSON.stringify(gates[0])), 'the dungeon entrance differs between worlds');
+  check(gates[0].random.length === 0, `random scenery next to the dungeon entrance: ${gates[0].random.length}`);
+  check(gates[0].trees.length === 12 && gates[0].guards === 4, `entrance: ${gates[0].trees.length} trees, ${gates[0].guards} guards`);
+  check(xp.kills.length >= 12 && xp.kills.every(k => k[1] > 0) && xp.inLoot === 0, `every kill must give XP: ${JSON.stringify(xp)}`);
+  check(weather.plains.sun > 0.8 && weather.plains.rain < 0.1, 'no sun on the plains');
+  check(weather.forest.rain > 0.8 && weather.forest.thunder > 0.8 && weather.forest.snow < 0.1, 'no thunderstorm in the forest');
+  check(weather.snow.snow > 0.8 && weather.snow.rain < 0.1, 'no snow in the winter zone');
+  return { entrance: gates[0].at, kills: xp.kills.length };
 }
 
 // Runs the whole dungeon with a bot; used in the page.
@@ -74,7 +140,7 @@ const dungeonRun = () => {
         if (i % 20 === 0) D.moveTo(d > 200 ? e.x : me.x + (e.y - me.y) / d * 90, d > 200 ? e.y : me.y - (e.x - me.x) / d * 90);
         if (i % 45 === 0) D.cast(Math.floor(i / 45) % 4);
       }
-      const hp = me.hp; D.step(dt); if (me.hp < hp) wing.hurt++;
+      const hp = me.hp, shield = me.barrier || 0; D.step(dt); if (me.hp < hp || me.barrier < shield) wing.hurt++;
       wing.seconds = Math.round(i / 60); me.hp = Math.max(me.hp, 2000);
     }
     D.render(); out.wings.push(wing);
@@ -150,6 +216,11 @@ async function onlineDungeon() {
   await host.keyboard.press('e'); await wait(700);
   check((await where(guest)).every(q => q[1]), 'guest does not see both players inside the dungeon');
 
+  // The guest raises skeletons: both players see them.
+  await guest.keyboard.press('3'); await wait(700);
+  const dead = await Promise.all([host, guest].map(p => p.evaluate(() => window.__riftboundDebug.peek().minions.length)));
+  check(dead[0] === 2 && dead[1] === 2, `skeletons seen by host/guest: ${dead}`);
+
   // Warning circles: the guest's own screen decides whether it was hit. Make host and guest disagree about where
   // the guest stands (its position reports are held back while it steps 300 px aside) and drop a circle on each spot.
   await guest.evaluate(() => {
@@ -193,7 +264,7 @@ async function onlineDungeon() {
 }
 
 const results = {}, only = process.argv.includes('--only') && process.argv[process.argv.indexOf('--only') + 1];
-for (const [name, fn] of Object.entries({ classes, soloDungeonAndSave, onlineDungeon })) {
+for (const [name, fn] of Object.entries({ classes, uniqueAbilities, worldRules, soloDungeonAndSave, onlineDungeon })) {
   if (only && only !== name) continue;
   try { results[name] = await fn(); } catch (e) { problems.push(`${name} crashed: ${e.message}`); }
 }

@@ -15,6 +15,7 @@ import {
   input,
   localSlot,
   lootState,
+  minions,
   mouseWorld,
   particles,
   pickups,
@@ -37,6 +38,7 @@ import { frontQuests } from '../player/progress.js';
 import { cam } from '../render/canvas.js';
 import { updateEffects } from '../render/effects.js';
 import { draw } from '../render/scene.js';
+import { weather } from '../render/weather.js';
 import { hashString } from '../rng.js';
 import { flushEvents } from '../ui/applyEvents.js';
 import { start } from '../ui/controls.js';
@@ -127,6 +129,7 @@ function simSnapshot() {
     pickups,
     frostNovaFx,
     stormZones,
+    minions,
     ritual,
     blood,
     arena,
@@ -157,6 +160,7 @@ export function setupTestHook() {
     pickups,
     frostNovaFx,
     stormZones,
+    minions,
     ritual,
     blood,
     arena,
@@ -280,6 +284,7 @@ export function setupTestHook() {
         enemyShots,
         pickups,
         stormZones,
+        minions,
         frostNovaFx,
         bag,
         particles,
@@ -315,6 +320,16 @@ export function setupTestHook() {
       received: NET.conn?.receivedBytes || 0,
       rtt: NET.conn?.rtt,
     }),
+    weather: () => ({ ...weather }),
+    // Trees, rocks and scenery within r of a point, relative to it.
+    sceneryNear(x, y, r) {
+      const near = (list) =>
+        list
+          .filter((o) => Math.hypot(o.x - x, o.y - y) < r)
+          .map((o) => [Math.round(o.x - x), Math.round(o.y - y)])
+          .sort();
+      return { trees: near(trees), rocks: near(obstacles), random: near([...wildDecor, ...chests, ...discoveries]) };
+    },
     // Test helper: a stationary enemy bullet at (x,y) that lives 1 s.
     spawnShot(x, y, damage = 20) {
       enemyShots.push(spawnHazard({ x, y, vx: 0, vy: 0, life: 1, r: 9, damage }));

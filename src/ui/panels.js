@@ -119,13 +119,7 @@ export function renderGear() {
     .join('');
 }
 export function renderTalents() {
-  const labels = [
-    ['Basic damage +7', 'Projectile speed +45', 'Basic damage +5'],
-    ['Nova radius +25', 'Nova damage +8', 'Slow lasts longer'],
-    ['Power duration +1s', 'Power damage +5', 'Power radius +18'],
-    ['Healing +12', 'Restore +5 energy', 'Healing +20%'],
-    ['Riftstep distance +35', 'Extra invulnerability', 'Rift burst damage +8'],
-  ];
+  const labels = classOf().talents;
   document.getElementById('talentgrid').innerHTML = skills
     .map(
       (sk, i) =>

@@ -1,6 +1,6 @@
 // Blood God Amathis: altar, phases, mirrors, beam, eclipse, rewards.
 import { spawnHazard } from '../combat/hazards.js';
-import { world } from '../core/constants.js';
+import { BOSS_DAMAGE, BOSS_SHOT_SPEED, world } from '../core/constants.js';
 import {
   addDamageNumber,
   bloodScreech,
@@ -107,12 +107,15 @@ function splitBlood(silent = false) {
 }
 function bloodMark(x, y, r, delay, damage) {
   if (blood.marks.length >= 32) return;
+  damage *= BOSS_DAMAGE;
   blood.marks.push(
     spawnHazard({ x: clamp(x, 0, world.w), y: clamp(y, 0, world.h), r, left: delay, total: delay, damage, hit: false }),
   );
 }
 function bloodVolley(e, n, speed, damage, aim = 0, spread = Math.PI * 2) {
   if (e.grace > 0) return;
+  speed *= BOSS_SHOT_SPEED;
+  damage *= BOSS_DAMAGE;
   const available = Math.max(0, 155 - enemyShots.length);
   n = Math.min(n, available);
   for (let i = 0; i < n; i++) {
@@ -397,7 +400,8 @@ export function updateBloodEntity(e, dt) {
     e.x = clamp(e.x + (dx / d) * speed * dt, 35, world.w - 35);
     e.y = clamp(e.y + (dy / d) * speed * dt, 35, world.h - 35);
   }
-  if (e.grace <= 0 && d < e.r + player.r + 9) bloodHurt(mirror ? 13 + ph * 2 : 30 + ph * 4, 'AMATHIS · BLOOD DRAIN');
+  if (e.grace <= 0 && d < e.r + player.r + 9)
+    bloodHurt((mirror ? 13 + ph * 2 : 30 + ph * 4) * BOSS_DAMAGE, 'AMATHIS · BLOOD DRAIN');
   if (mirror && e.grace <= 0) {
     e.attackIn -= dt;
     if (e.attackIn <= 0) {
@@ -459,7 +463,7 @@ export function finishBlood(e) {
       });
     }
     pickups.push({ pid: curSlot.id, x: e.x, y: e.y - 12, type: 'bloodChainWeapon', life: 90, bob: 0 });
-    gainXp(12);
+    gainXp(28);
   });
   setShake(35);
   toast('AMATHIS SHATTERED · THE BLOOD MOON FADES');
@@ -481,7 +485,7 @@ export function beamHitCheck(b) {
   forEachHittable(() => {
     for (const l of beamSegments(b))
       if (segmentHitsCircle(...l, player.x, player.y, player.r + 13)) {
-        bloodHurt(23 + blood.phase * 4, 'AMATHIS · FRACTURED RAY');
+        bloodHurt((23 + blood.phase * 4) * BOSS_DAMAGE, 'AMATHIS · FRACTURED RAY');
         break;
       }
   });
@@ -507,7 +511,7 @@ export function tickEclipse(dt) {
             Math.cos(ang - a) < Math.cos(0.55) &&
             Math.cos(ang - a - Math.PI) < Math.cos(0.55)
           )
-            bloodHurt(36 + blood.phase * 3, 'BLOOD ECLIPSE');
+            bloodHurt((36 + blood.phase * 3) * BOSS_DAMAGE, 'BLOOD ECLIPSE');
         }
       });
     }

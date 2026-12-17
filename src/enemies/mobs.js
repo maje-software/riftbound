@@ -1,7 +1,7 @@
 // Regular enemies: aggro, leash, steering, shooting.
 import { spawnHazard } from '../combat/hazards.js';
 import { burst } from '../core/events.js';
-import { enemyShots, player } from '../core/state.js';
+import { enemyShots, player, state } from '../core/state.js';
 import { hurtPlayer } from '../player/damage.js';
 import { collides, moveEntity } from '../world/collision.js';
 
@@ -43,10 +43,11 @@ export function updateMob(en, dt) {
   en.hit = Math.max(0, en.hit - dt);
   en.slow = Math.max(0, (en.slow || 0) - dt);
   const d = Math.hypot(player.x - en.x, player.y - en.y),
-    ai = en.ai;
+    ai = en.ai,
+    unseen = player.stealthUntil > state.time;
   // State transitions are shared by every mob type. Behaviour-specific movement
   // is kept below, so new mob archetypes can plug into the same leash lifecycle.
-  if (ai.state === 'idle' && d < ai.aggroRadius) {
+  if (ai.state === 'idle' && d < ai.aggroRadius && !unseen) {
     ai.state = 'combat';
     ai.returnX = en.x;
     ai.returnY = en.y;
@@ -54,7 +55,7 @@ export function updateMob(en, dt) {
   }
   if (
     ai.state === 'combat' &&
-    (d > ai.leashDistance || Math.hypot(en.x - ai.returnX, en.y - ai.returnY) > ai.leashDistance * 1.25)
+    (unseen || d > ai.leashDistance || Math.hypot(en.x - ai.returnX, en.y - ai.returnY) > ai.leashDistance * 1.25)
   ) {
     ai.state = 'return';
   }
@@ -95,7 +96,7 @@ export function updateMob(en, dt) {
             vy: ay * v,
             life: 2.4,
             r: en.rare ? 7 : 6,
-            damage: en.kind === 'skeletonArcher' ? 12 : en.kind === 'demonArcher' ? 15 : 9,
+            damage: en.damage ?? (en.kind === 'skeletonArcher' ? 12 : en.kind === 'demonArcher' ? 15 : 9),
           }),
         );
         en.shotCd = en.kind === 'skeletonArcher' ? 2.15 : 1.75;
@@ -110,6 +111,12 @@ export function updateMob(en, dt) {
     else steerMob(en, ((wp.x - en.x) / (pd || 1)) * en.speed * 0.72 * dt, ((wp.y - en.y) / (pd || 1)) * en.speed * 0.72 * dt);
   }
   if (ai.state === 'combat' && d < en.r + player.r + 4 && player.inv <= 0 && !en.range) {
-    hurtPlayer(en.rare ? 22 : en.kind === 'brute' || en.kind === 'boneguard' ? 18 : 12, 0.65, 8, 'YOU WERE HIT', false);
+    hurtPlayer(
+      en.damage ?? (en.rare ? 22 : en.kind === 'brute' || en.kind === 'boneguard' ? 18 : 12),
+      0.65,
+      8,
+      'YOU WERE HIT',
+      false,
+    );
   }
 }

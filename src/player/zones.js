@@ -1,0 +1,80 @@
+// Ground effects of abilities: Earthshatter, War Banner, Bone Graves, Meteor, Smoke Bomb.
+import { burst, gameSfx, shakeAtLeast } from '../core/events.js';
+import { alivePlayers, ownerOf } from '../core/party.js';
+import { asPlayer, curSlot, state, stormZones } from '../core/state.js';
+import { eidOf } from '../net/replication.js';
+import { foesNear, push, slow, strike, stun } from './strike.js';
+
+export function addZone(style, x, y, radius, duration, extra) {
+  stormZones.push({ pid: curSlot.id, style, x, y, radius, duration, age: 0, tickIn: 0, ...extra });
+}
+const ZONES = {
+  // Five eruptions running away from the warrior.
+  quake(z) {
+    while (z.done < 5 && z.age >= 0.06 + z.done * 0.09) {
+      const n = ++z.done,
+        x = z.x + z.dx * n * 64,
+        y = z.y + z.dy * n * 64;
+      for (const t of foesNear(x, y, z.radius)) {
+        if (z.hit.includes(eidOf(t))) continue;
+        z.hit.push(eidOf(t));
+        strike(t, z.damage, 1);
+        stun(t, z.stun);
+      }
+      burst(x, y, '#d8a868', 7);
+      gameSfx('slam');
+    }
+  },
+  // Allies inside hit harder and take less; foes inside are battered once a second.
+  banner(z) {
+    for (const s of alivePlayers())
+      if (Math.hypot(s.avatar.x - z.x, s.avatar.y - z.y) < z.radius) s.avatar.bannerUntil = state.time + 0.25;
+    if (!due(z, 1)) return;
+    for (const t of foesNear(z.x, z.y, z.radius)) strike(t, z.damage, 2);
+  },
+  // Skeletal hands hold everything that isn't a boss.
+  graves(z) {
+    if (!due(z, 0.5)) return;
+    for (const t of foesNear(z.x, z.y, z.radius)) {
+      strike(t, z.damage, 1);
+      stun(t, 0.6);
+    }
+  },
+  meteor(z) {
+    if (z.age < z.delay) return;
+    if (!z.landed) {
+      z.landed = true;
+      z.tickIn = 1;
+      for (const t of foesNear(z.x, z.y, z.radius)) {
+        strike(t, z.damage, 2);
+        push(t, z.x, z.y, 45);
+      }
+      burst(z.x, z.y, '#ffb45e', 30);
+      gameSfx('meteor');
+      shakeAtLeast(9);
+    } else if (due(z, 1)) for (const t of foesNear(z.x, z.y, z.radius * 0.75)) strike(t, z.burn, 2);
+  },
+  smoke(z) {
+    if (!due(z, 0.5)) return;
+    for (const t of foesNear(z.x, z.y, z.radius)) {
+      strike(t, z.damage, 1);
+      slow(t, 0.8);
+    }
+  },
+};
+let zoneDt = 0;
+function due(z, every) {
+  z.tickIn -= zoneDt;
+  if (z.tickIn > 0) return false;
+  z.tickIn += every;
+  return true;
+}
+export function updateZones(dt) {
+  zoneDt = dt;
+  for (let i = stormZones.length - 1; i >= 0; i--) {
+    const z = stormZones[i];
+    z.age += dt;
+    asPlayer(ownerOf(z), () => ZONES[z.style]?.(z));
+    if (z.age >= z.duration) stormZones.splice(i, 1);
+  }
+}

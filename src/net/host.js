@@ -10,6 +10,7 @@ import {
   addPlayer,
   asPlayer,
   frostNovaFx,
+  minions,
   pickups,
   player,
   slotById,
@@ -236,7 +237,11 @@ function buildSnapshot(g, events) {
   msg.pk = pickups
     .filter((p) => p.pid === g.id && near(p))
     .map((p) => compact({ x: p.x, y: p.y, type: p.type, bob: p.bob, life: p.life }));
-  msg.fx = { storm: compact(stormZones.filter(near)), nova: compact(frostNovaFx.filter(near)) };
+  msg.fx = {
+    storm: compact(stormZones.filter(near)),
+    nova: compact(frostNovaFx.filter(near)),
+    minions: compact(minions.filter(near)),
+  };
   msg.ev = events.filter((e) => eventVisibleTo(e, g));
   return msg;
 }

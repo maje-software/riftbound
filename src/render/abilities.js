@@ -1,0 +1,357 @@
+// Looks of class abilities: ground zones, minions, flashes, and the marks of stun and poison.
+import { hash2 } from '../core/math.js';
+import { frostNovaFx, minions, state, stormZones } from '../core/state.js';
+import { ctx } from './canvas.js';
+import { originPoly } from './players.js';
+
+function circle(x, y, r, stroke, width = 2, flat = 1) {
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  ctx.ellipse(x, y, r, r * flat, 0, 0, 6.283);
+  ctx.stroke();
+}
+const ZONE_ART = {
+  quake(z) {
+    for (let n = 1; n <= z.done; n++) {
+      const x = z.dx * n * 64,
+        y = z.dy * n * 64,
+        age = Math.max(0, z.age - 0.06 - (n - 1) * 0.09),
+        rise = Math.min(1, age * 9) * Math.max(0, 1 - age * 1.1);
+      ctx.fillStyle = '#2a1b1399';
+      ctx.beginPath();
+      ctx.ellipse(x, y, z.radius * 0.8, z.radius * 0.4, 0, 0, 6.283);
+      ctx.fill();
+      for (let k = 0; k < 5; k++) {
+        const px = x + (k - 2) * z.radius * 0.34,
+          h = (26 + hash2(n, k) * 34) * rise;
+        originPoly(
+          [
+            [px - 9, y + 6],
+            [px + (hash2(k, n) - 0.5) * 12, y - h],
+            [px + 9, y + 6],
+          ],
+          k % 2 ? '#a9794c' : '#7d5638',
+          '#f0c388',
+          1,
+        );
+      }
+    }
+  },
+  banner(z) {
+    const t = state.time,
+      fade = Math.min(1, (z.duration - z.age) * 2);
+    ctx.globalAlpha = fade * 0.14;
+    ctx.fillStyle = '#ff9c4a';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, z.radius, z.radius, 0, 0, 6.283);
+    ctx.fill();
+    ctx.globalAlpha = fade;
+    ctx.setLineDash([16, 10]);
+    ctx.lineDashOffset = -t * 20;
+    circle(0, 0, z.radius, '#ffbe7a', 2.5);
+    ctx.setLineDash([]);
+    circle(0, 0, z.radius * ((t * 0.7) % 1), '#ffbe7a66', 2);
+    ctx.fillStyle = '#4d3524';
+    ctx.fillRect(-3, -92, 6, 98);
+    const wave = (k) => Math.sin(t * 4 + k) * 4;
+    originPoly(
+      [
+        [3, -90],
+        [48, -84 + wave(0)],
+        [38, -66 + wave(1)],
+        [50, -48 + wave(2)],
+        [3, -44],
+      ],
+      '#b1282f',
+      '#ffd28c',
+      2,
+    );
+    ctx.fillStyle = '#ffd98f';
+    ctx.font = 'bold 22px Georgia';
+    ctx.textAlign = 'center';
+    ctx.fillText('⚔', 22, -60 + wave(1) * 0.5);
+  },
+  graves(z) {
+    const up = Math.min(1, z.age * 4) * Math.min(1, (z.duration - z.age) * 3);
+    ctx.fillStyle = '#0d1f1877';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, z.radius, z.radius * 0.8, 0, 0, 6.283);
+    ctx.fill();
+    circle(0, 0, z.radius, '#83e9a188', 2, 0.8);
+    for (let i = 0; i < 11; i++) {
+      const a = i * 2.39996,
+        r = z.radius * Math.sqrt((i + 0.5) / 11),
+        x = Math.cos(a) * r,
+        y = Math.sin(a) * r * 0.8,
+        sway = Math.sin(state.time * 6 + i) * 4;
+      ctx.strokeStyle = '#dfe8cf';
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x, y + 4);
+      ctx.lineTo(x + sway, y - 22 * up);
+      ctx.stroke();
+      ctx.lineWidth = 2;
+      for (let f = -1; f <= 1; f++) {
+        ctx.beginPath();
+        ctx.moveTo(x + sway, y - 22 * up);
+        ctx.lineTo(x + sway + f * 5, y - 32 * up);
+        ctx.stroke();
+      }
+    }
+  },
+  meteor(z) {
+    if (!z.landed) {
+      const k = Math.min(1, z.age / z.delay);
+      ctx.fillStyle = '#ff7a2a2c';
+      ctx.beginPath();
+      ctx.arc(0, 0, z.radius * k, 0, 6.283);
+      ctx.fill();
+      circle(0, 0, z.radius, '#ffb066', 3);
+      const x = -260 * (1 - k),
+        y = -560 * (1 - k);
+      ctx.strokeStyle = '#ff9a45aa';
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 26;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 60, y - 130);
+      ctx.stroke();
+      ctx.fillStyle = '#5b2a1d';
+      ctx.beginPath();
+      ctx.arc(x, y, 25, 0, 6.283);
+      ctx.fill();
+      circle(x, y, 25, '#ffd479', 5);
+      return;
+    }
+    const heat = Math.min(1, z.duration - z.age);
+    ctx.globalAlpha = heat;
+    ctx.fillStyle = '#2a0f0c99';
+    ctx.beginPath();
+    ctx.arc(0, 0, z.radius * 0.75, 0, 6.283);
+    ctx.fill();
+    const blast = (z.age - z.delay) * 3.2;
+    if (blast < 1) {
+      ctx.globalAlpha = 1 - blast;
+      ctx.fillStyle = '#ffd27a';
+      ctx.beginPath();
+      ctx.arc(0, 0, z.radius * (0.35 + blast * 0.7), 0, 6.283);
+      ctx.fill();
+    }
+    for (let i = 0; i < 16; i++) {
+      const a = i * 2.39996,
+        r = z.radius * 0.7 * Math.sqrt((i + 0.5) / 16),
+        f = 0.5 + 0.5 * Math.sin(state.time * 9 + i * 1.7),
+        x = Math.cos(a) * r,
+        y = Math.sin(a) * r;
+      ctx.globalAlpha = heat * 0.9;
+      originPoly(
+        [
+          [x - 7, y + 4],
+          [x + Math.sin(state.time * 7 + i) * 4, y - 12 - f * 16],
+          [x + 7, y + 4],
+        ],
+        i % 3 ? '#ff8a3c' : '#ffd166',
+        null,
+      );
+    }
+  },
+  smoke(z) {
+    const fade = Math.min(1, z.age * 4) * Math.min(1, (z.duration - z.age) * 1.5);
+    for (let i = 0; i < 16; i++) {
+      const a = i * 2.39996 + state.time * 0.25,
+        r = z.radius * 0.8 * Math.sqrt((i + 0.5) / 16);
+      ctx.globalAlpha = fade * 0.34;
+      ctx.fillStyle = i % 3 ? '#4b3d66' : '#7b659d';
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * r, Math.sin(a) * r * 0.85, 34 + Math.sin(state.time * 1.5 + i) * 8, 0, 6.283);
+      ctx.fill();
+    }
+  },
+};
+export function drawZones(visible) {
+  for (const z of stormZones) {
+    if (!visible(z.x, z.y, (z.reach || z.radius) + 60)) continue;
+    ctx.save();
+    ctx.translate(z.x, z.y);
+    ZONE_ART[z.style]?.(z);
+    ctx.restore();
+  }
+}
+// ---- Minions ----
+export function drawMinions(visible) {
+  for (const m of minions) {
+    if (!visible(m.x, m.y, 40)) continue;
+    const t = state.time + m.id,
+      wraith = m.kind === 'wraith',
+      bob = wraith ? Math.sin(t * 4) * 4 - 6 : -Math.abs(Math.sin(m.walk)) * 3,
+      flip = Math.cos(m.face) < 0 ? -1 : 1;
+    ctx.save();
+    ctx.translate(m.x, m.y);
+    ctx.globalAlpha = Math.min(1, m.life * 1.2);
+    ctx.fillStyle = '#04090799';
+    ctx.beginPath();
+    ctx.ellipse(0, 9, 12, 5, 0, 0, 6.283);
+    ctx.fill();
+    ctx.scale(flip, 1);
+    ctx.translate(0, bob);
+    if (wraith) {
+      ctx.globalAlpha *= 0.75;
+      originPoly(
+        [
+          [-11, -20],
+          [0, -32],
+          [11, -20],
+          [13, 2],
+          [6, -3],
+          [2, 9],
+          [-4, -2],
+          [-12, 8],
+        ],
+        '#58d6a0',
+        '#c9ffe4',
+        1.5,
+      );
+      ctx.fillStyle = '#0b2a20';
+      ctx.fillRect(-5, -21, 3, 4);
+      ctx.fillRect(3, -21, 3, 4);
+    } else {
+      ctx.strokeStyle = '#e4e8d4';
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 3;
+      const stride = Math.sin(m.walk) * 5;
+      ctx.beginPath();
+      ctx.moveTo(0, -5); // legs, spine, shoulders
+      ctx.lineTo(-4 + stride, 9);
+      ctx.moveTo(0, -5);
+      ctx.lineTo(4 - stride, 9);
+      ctx.moveTo(0, -5);
+      ctx.lineTo(0, -19);
+      ctx.moveTo(-8, -17);
+      ctx.lineTo(8, -17);
+      ctx.stroke();
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let k = 0; k < 3; k++) {
+        ctx.moveTo(-5, -14 + k * 3);
+        ctx.lineTo(5, -14 + k * 3);
+      }
+      ctx.stroke();
+      ctx.fillStyle = '#eef1e2';
+      ctx.beginPath();
+      ctx.arc(1, -26, 6.5, 0, 6.283);
+      ctx.fill();
+      ctx.fillStyle = '#4dffa0';
+      ctx.fillRect(-1, -28, 3, 3);
+      ctx.fillRect(4, -28, 3, 3);
+      ctx.translate(8, -16);
+      ctx.rotate(m.swing > 0 ? -1.5 + (0.22 - m.swing) * 12 : -0.5);
+      originPoly(
+        [
+          [-1, 2],
+          [20, -2],
+          [24, -5],
+          [20, 3],
+        ],
+        '#a9b7b0',
+        '#e8fff3',
+        1,
+      );
+    }
+    ctx.restore();
+  }
+}
+// ---- Flashes: frostNovaFx entries from flashFx() ----
+export function drawAbilityFx(visible) {
+  for (const f of frostNovaFx) {
+    if (!visible(f.x, f.y, f.radius + 60)) continue;
+    const k = Math.min(1, f.age / f.duration),
+      r = f.radius;
+    ctx.save();
+    ctx.translate(f.x, f.y);
+    ctx.globalAlpha = 1 - k;
+    if (f.style === 'cleave') {
+      ctx.rotate(f.face);
+      const from = -1.2 * f.side,
+        to = from + 2.4 * f.side * Math.min(1, k * 1.8);
+      ctx.beginPath();
+      ctx.arc(0, 0, r, from, to, f.side < 0);
+      ctx.arc(0, 0, r * 0.5, to, from, f.side > 0);
+      ctx.closePath();
+      ctx.fillStyle = '#ffce9b55';
+      ctx.fill();
+      ctx.strokeStyle = '#fff0d8';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.94, from, to, f.side < 0);
+      ctx.stroke();
+    } else if (f.style === 'charge') {
+      ctx.rotate(f.face);
+      for (let i = -2; i <= 2; i++) {
+        ctx.fillStyle = i % 2 ? '#ffb36b88' : '#fff0d899';
+        ctx.fillRect(r * k * 0.6, i * 9 - 2, r * (1 - k * 0.6), 3);
+      }
+    } else if (f.style === 'harvest') {
+      ctx.strokeStyle = '#7dffb4';
+      ctx.lineWidth = 4 * (1 - k) + 1;
+      for (const [x, y] of f.to) {
+        ctx.beginPath();
+        ctx.moveTo(x - f.x, y - f.y);
+        ctx.quadraticCurveTo((x - f.x) * 0.5 + 24, (y - f.y) * 0.5 - 40, 0, -12);
+        ctx.stroke();
+      }
+      circle(0, 0, r * (1 - k), '#83e9a1', 2);
+    } else if (f.style === 'frost') {
+      const reach = r * (0.25 + 0.75 * Math.sqrt(k));
+      ctx.fillStyle = '#bdefff30';
+      ctx.beginPath();
+      ctx.arc(0, 0, reach, 0, 6.283);
+      ctx.fill();
+      circle(0, 0, reach, '#d9f7ff', 4);
+      for (let i = 0; i < 16; i++) {
+        const a = (i * Math.PI) / 8,
+          x = Math.cos(a) * reach * 0.82,
+          y = Math.sin(a) * reach * 0.82,
+          s = 8 + 12 * (1 - k);
+        originPoly(
+          [
+            [x - 5, y + 4],
+            [x, y - s],
+            [x + 5, y + 4],
+          ],
+          i % 2 ? '#8ce8ff' : '#f0fdff',
+          null,
+        );
+      }
+    } else {
+      const color = { arcane: '#8fdcff', raise: '#83e9a1', shout: '#ffd08a' }[f.style] || '#ffffff';
+      circle(0, 0, r * (0.3 + 0.7 * k), color, 5 * (1 - k) + 1);
+      circle(0, 0, r * k * 0.7, color + '88', 2);
+    }
+    ctx.restore();
+  }
+}
+// Stars over stunned foes, green drops on poisoned ones.
+export function drawAfflictions(e) {
+  const t = state.time,
+    r = e.r || 18;
+  if (e.stun > 0) {
+    ctx.fillStyle = '#ffe48a';
+    for (let i = 0; i < 3; i++) {
+      const a = t * 4 + i * 2.094;
+      ctx.beginPath();
+      ctx.arc(e.x + Math.cos(a) * r * 0.8, e.y - r - 16 + Math.sin(a) * 4, 2.6, 0, 6.283);
+      ctx.fill();
+    }
+  }
+  if (e.poison) {
+    ctx.fillStyle = '#8fe36a';
+    for (let i = 0; i < 4; i++) {
+      const k = (t * 0.9 + i * 0.25) % 1;
+      ctx.beginPath();
+      ctx.arc(e.x + (i - 1.5) * r * 0.5, e.y - k * r * 1.6, 2.4 * (1 - k) + 0.6, 0, 6.283);
+      ctx.fill();
+    }
+  }
+}

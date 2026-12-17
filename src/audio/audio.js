@@ -5,6 +5,7 @@ import { dungeon, dungeonInside } from '../encounters/dungeon.js';
 import { frontierEncounter } from '../encounters/frontier.js';
 import { voidBusy } from '../encounters/null.js';
 import { ritual } from '../encounters/ritual.js';
+import { weather } from '../render/weather.js';
 import { frontSettings } from '../ui/frontierPanel.js';
 import { arena } from '../world/map.js';
 import { regionWeights, regions } from '../world/regions.js';
@@ -90,7 +91,7 @@ export function initAudio() {
       master.gain.value = 0;
       music.gain.value = 0.38;
       fx.gain.value = 0.56;
-      rainGain.gain.value = 0.025;
+      rainGain.gain.value = 0;
       music.connect(master);
       fx.connect(master);
       rainGain.connect(master);
@@ -222,7 +223,21 @@ export function playSfx(k) {
       tone(95, 35, 0.23, 0.18, 'sine');
       break;
     case 'thunder':
-      noise(1.2, 0.14, 170);
+      noise(0.3, 0.16, 2200); // the crack, then a long roll
+      noise(2.6, 0.34, 190);
+      tone(58, 28, 2.2, 0.2, 'sine', 'fx', 0.08, 0.2);
+      break;
+    case 'slam':
+      noise(0.2, 0.16, 420);
+      tone(120, 42, 0.22, 0.15, 'triangle');
+      break;
+    case 'meteor':
+      noise(0.9, 0.34, 380);
+      tone(95, 26, 0.9, 0.26, 'sine');
+      break;
+    case 'raise':
+      noise(0.6, 0.1, 700);
+      tone(70, 190, 0.7, 0.14, 'sawtooth', 'fx', 0, 0.25);
       break;
     case 'wave':
       tone(110, 85, 0.55, 0.12, 'triangle');
@@ -268,6 +283,8 @@ export function updateAudio() {
     nextMusic = ac.currentTime + 0.04;
     return;
   }
+  // Rain is heard where it rains.
+  audio.rainGain.gain.setTargetAtTime(weather.rain * 0.17 * frontSettings.fx, ac.currentTime, 0.4);
   const bloodIntense = blood.state === 'summoning' || blood.state === 'fighting',
     intense =
       bloodIntense ||

@@ -66,6 +66,21 @@ export function drawOrigin() {
     ctx.ellipse(0, -3, 26, 23, 0, 0, 6.283);
     ctx.stroke();
   }
+  if (a.barrier > 0 && a.barrierUntil > t) {
+    ctx.fillStyle = '#7fd4ff22';
+    ctx.strokeStyle = '#a8e6ff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, -12, 32, 37, 0, 0, 6.283);
+    ctx.fill();
+    ctx.stroke();
+  }
+  if (a.bannerUntil > t) {
+    ctx.strokeStyle = '#ffb36b';
+    ctx.beginPath();
+    ctx.ellipse(0, 10, 25, 11, 0, 0, 6.283);
+    ctx.stroke();
+  }
   if (a.emberRegenBuff > 0) {
     ctx.strokeStyle = '#8effad';
     ctx.beginPath();
@@ -76,7 +91,9 @@ export function drawOrigin() {
   ctx.translate(0, -bob - state.rockHop + fall * 8);
   ctx.rotate(fall * 1.45);
   ctx.globalAlpha =
-    (1 - clamp((death - 0.65) / 0.35, 0, 1)) * (a.inv > 0 && !state.dead && Math.floor(t * 18) % 2 === 0 ? 0.52 : 1);
+    (1 - clamp((death - 0.65) / 0.35, 0, 1)) *
+    (a.inv > 0 && !state.dead && Math.floor(t * 18) % 2 === 0 ? 0.52 : 1) *
+    (a.stealthUntil > t ? 0.35 : 1);
   ctx.scale(Math.cos(a.face) < 0 ? -1 : 1, 1);
   // Cloth, boots and distinct plate silhouettes.
   originPoly(
@@ -358,20 +375,6 @@ export function drawOrigin() {
     }
     ctx.restore();
   }
-  if (id === 'necromancer' && a.minionUntil > t) {
-    for (let i = 0; i < 3; i++) {
-      const q = t * 2 + i * 2.094,
-        x = Math.cos(q) * 52,
-        y = Math.sin(q) * 40 - 9;
-      ctx.fillStyle = '#6af4a5aa';
-      ctx.beginPath();
-      ctx.ellipse(x, y, 7, 10, 0, 0, 6.283);
-      ctx.fill();
-      ctx.fillStyle = '#172c26';
-      ctx.fillRect(x - 3, y - 2, 2, 2);
-      ctx.fillRect(x + 2, y - 2, 2, 2);
-    }
-  }
   if (death > 0) {
     ctx.globalAlpha = 1 - death;
     ctx.strokeStyle = d.color;
@@ -395,7 +398,20 @@ export function drawClassShot(p) {
   ctx.fillStyle = c;
   ctx.strokeStyle = c;
   ctx.lineWidth = 2;
-  if (id === 'mage' || id === 'necromancer') {
+  if (p.knife) {
+    ctx.rotate(state.time * 22);
+    originPoly(
+      [
+        [-11, 0],
+        [0, -3],
+        [12, 0],
+        [0, 3],
+      ],
+      '#e9defa',
+      c,
+      1.5,
+    );
+  } else if (id === 'mage' || id === 'necromancer') {
     ctx.globalAlpha = 0.4;
     ctx.beginPath();
     ctx.ellipse(-10, 0, 23, 10, 0, 0, 6.283);

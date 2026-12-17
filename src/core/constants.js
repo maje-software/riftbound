@@ -23,6 +23,11 @@ export const collisionCell = 128,
   collisionGrid = new Map();
 // Contact melee is separate from ranged casting and needs no Ember.
 export const BLADE_HIT_INTERVAL = 0.5;
+// Difficulty of every boss in one place: how fast their projectiles fly and how hard they hit.
+export const BOSS_SHOT_SPEED = 1.2,
+  BOSS_DAMAGE = 1.2;
+// The Verdant Covenant's entrance never moves, and nothing random is placed within `clear` of it.
+export const DUNGEON_GATE = { x: 5500, y: 4550, clear: 470 };
 export const DEATH_DURATION = 2.4;
 // Co-op revive: a living teammate standing next to a downed player for REVIVE_TIME brings them back.
 export const DOWNED_DURATION = 15,

@@ -11,6 +11,8 @@ import {
   input,
   localSlot,
   makeSlot,
+  minions,
+  mouseWorld,
   newPlayerTemplate,
   pickups,
   player,
@@ -29,7 +31,8 @@ import { ritual, tickRitualMarks } from '../encounters/ritual.js';
 import { worldRevision } from './joinSeed.js';
 import { GUEST_ACTIONS, HAZARD_LISTS, netBadge } from './replication.js';
 import { Interp } from './sync.js';
-import { dash, riftstepMove, tickPlayerTimers, updateLocalPlayer } from '../player/movement.js';
+import { abilityMove, dash, tickPlayerTimers, updateLocalPlayer } from '../player/movement.js';
+import { steerProjectile } from '../player/spells.js';
 import { H, W, cam } from '../render/canvas.js';
 import { applyEvent } from '../ui/applyEvents.js';
 import { applyProfile, lobbyStartButton, profile, showRoomInfo } from '../ui/lobby.js';
@@ -234,6 +237,11 @@ function netGuestApply(m) {
   stormZones.push(...m.fx.storm);
   frostNovaFx.length = 0;
   frostNovaFx.push(...m.fx.nova);
+  minions.length = 0;
+  for (const q of m.fx.minions) {
+    guestInterp(q, 'm' + q.id).push(now, q.x, q.y);
+    minions.push(q);
+  }
   for (const e of m.ev) applyEvent(e);
 }
 // Smooth display of everything the host moves: render NET.INTERP_MS in the past.
@@ -256,6 +264,7 @@ function netInterpolate() {
         s.avatar.y = p.y;
       }
     }
+  for (const q of minions) Object.assign(q, NET.interps.get('m' + q.id)?.sample(t));
   const bi = NET.interps.get('boss');
   const bp = bi && bi.sample(t);
   if (bp) {
@@ -277,6 +286,7 @@ function guestAction(a) {
   if (a.type === 'cast' || a.type === 'attack') {
     a = { ...a, aim: a.aim || aimWorldNow() };
     player.face = Math.atan2(a.aim.y - player.y, a.aim.x - player.x);
+    Object.assign(mouseWorld, a.aim, { known: true });
   }
   if (
     a.type === 'cast' &&
@@ -287,7 +297,7 @@ function guestAction(a) {
     state.skillCooldowns[4] <= 0 &&
     player.energy >= skills[4].cost
   )
-    riftstepMove(Math.cos(player.face), Math.sin(player.face));
+    abilityMove(Math.cos(player.face), Math.sin(player.face));
   NET.conn.send({ k: 'act', a }, 'host');
 }
 // Guest tick: my own player and the hazards that can hit me; everything else comes from the host.
@@ -300,6 +310,7 @@ export function guestUpdate(dt) {
   state.time += dt;
   netInterpolate();
   for (const p of projectiles) {
+    steerProjectile(p, dt);
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     p.life -= dt;

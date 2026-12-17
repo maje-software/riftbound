@@ -51,6 +51,7 @@ export const frontSettings = {
   music: 0.38,
   fx: 0.56,
   shake: true,
+  flashes: true,
   fps: false,
   bindings: { ...defaultBindings },
 };
@@ -157,7 +158,7 @@ export function renderFrontPanel() {
       .map((it) => `<article><div>${safeText(it.name)}</div>${btn('salvage', it.id, 'SALVAGE', !atForge())}</article>`)
       .join('')}`;
   if (frontTab === 'settings')
-    el.innerHTML = `<p>Music <input data-setting="music" type="range" min="0" max="1" step=".02" value="${frontSettings.music}"></p><p>Effects <input data-setting="fx" type="range" min="0" max="1" step=".02" value="${frontSettings.fx}"></p><p>Graphics <select data-setting="quality">${['auto', 'low', 'high'].map((x) => `<option ${x === frontSettings.quality ? 'selected' : ''}>${x}</option>`).join('')}</select></p><label><input type="checkbox" data-setting="shake" ${frontSettings.shake ? 'checked' : ''}> Screen shake</label> <label><input type="checkbox" data-setting="fps" ${frontSettings.fps ? 'checked' : ''}> FPS</label><hr><h3>Movement and spell keys</h3><div class="frontGrid">${Object.entries(
+    el.innerHTML = `<p>Music <input data-setting="music" type="range" min="0" max="1" step=".02" value="${frontSettings.music}"></p><p>Effects <input data-setting="fx" type="range" min="0" max="1" step=".02" value="${frontSettings.fx}"></p><p>Graphics <select data-setting="quality">${['auto', 'low', 'high'].map((x) => `<option ${x === frontSettings.quality ? 'selected' : ''}>${x}</option>`).join('')}</select></p><label><input type="checkbox" data-setting="shake" ${frontSettings.shake ? 'checked' : ''}> Screen shake</label> <label><input type="checkbox" data-setting="flashes" ${frontSettings.flashes ? 'checked' : ''}> Lightning flashes</label> <label><input type="checkbox" data-setting="fps" ${frontSettings.fps ? 'checked' : ''}> FPS</label><hr><h3>Movement and spell keys</h3><div class="frontGrid">${Object.entries(
       frontSettings.bindings,
     )
       .map(

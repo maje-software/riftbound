@@ -1,5 +1,5 @@
 // Hand-placed world: landmarks, NPCs, enemies, rocks, trees, cows, altars and their start positions.
-import { NORTH_EXPANSION, ORIGINAL_WORLD_H, WEST_EXPANSION } from '../core/constants.js';
+import { DUNGEON_GATE, NORTH_EXPANSION, ORIGINAL_WORLD_H, WEST_EXPANSION } from '../core/constants.js';
 import { rockRng, treeRng } from '../core/seed.js';
 import { player } from '../core/state.js';
 
@@ -134,6 +134,45 @@ export let respawnPoint;
 export let startingBloodAltar;
 export let merchant;
 export const arena = { x: 7750, y: 2550, r: 535, state: 'idle', wave: 0, best: 0, wait: 0, run: 0 };
+
+// The snow mountain (drawn by render/mountain.js). Solid outline: boxes stacked from the foot to the peak.
+export const mountain = { name: 'MOUNT HOARFROST', x: 11500, y: 2600, w: 1500, h: 1080 };
+export const mountainSolids = [0.46, 0.41, 0.34, 0.27, 0.2, 0.13, 0.07].map((half, i) => {
+  const step = (mountain.h * 0.94) / 7;
+  return { x: mountain.x - mountain.w * half, y: mountain.y - 22 - step * (i + 1), w: mountain.w * half * 2, h: step + 1 };
+});
+// Trees and stones around the dungeon entrance [dx, dy, size]: always the same, leaving the south side open.
+const gateTrees = [
+    [-330, -60, 27],
+    [-285, -190, 24],
+    [-190, -275, 28],
+    [-70, -330, 23],
+    [75, -325, 27],
+    [195, -270, 24],
+    [290, -185, 28],
+    [335, -55, 25],
+    [-385, 85, 22],
+    [390, 90, 23],
+    [-410, -190, 26],
+    [405, -205, 25],
+  ],
+  gateStones = [
+    [-235, -90, 24],
+    [240, -85, 22],
+    [-150, -205, 19],
+    [155, -200, 21],
+    [-300, 60, 17],
+    [305, 65, 18],
+    [-250, 190, 14],
+    [255, 195, 15],
+  ];
+function setupGateGrounds() {
+  const { x, y, clear } = DUNGEON_GATE;
+  for (const list of [trees, obstacles])
+    for (let i = list.length - 1; i >= 0; i--) if (Math.hypot(list[i].x - x, list[i].y - y) < clear) list.splice(i, 1);
+  for (const [dx, dy, r] of gateTrees) trees.push({ x: x + dx, y: y + dy, r });
+  for (const [dx, dy, r] of gateStones) rock(x + dx, y + dy, r);
+}
 
 // Runs once at startup, called by main.js.
 export function setupMap() {
@@ -358,4 +397,5 @@ export function setupMap() {
     if (Math.hypot(trees[i].x - startingBloodAltar.x, trees[i].y - startingBloodAltar.y) < 155) trees.splice(i, 1);
   for (let i = obstacles.length - 1; i >= 0; i--)
     if (Math.hypot(obstacles[i].x - startingBloodAltar.x, obstacles[i].y - startingBloodAltar.y) < 62) obstacles.splice(i, 1);
+  setupGateGrounds();
 }

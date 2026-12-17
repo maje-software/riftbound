@@ -1,0 +1,51 @@
+// Mage: area magic from a distance. Arcane Bolt (splash), Deep Freeze, Meteor, Arcane Ward (shield), Blink.
+import { player, state } from '../../core/state.js';
+import { aimPoint, flashFx, foesNear, shoot, slow, strike, stun } from '../strike.js';
+import { addZone } from '../zones.js';
+
+export const mage = [
+  function arcaneBolt({ tal }) {
+    shoot(player.face, 560 + tal[1] * 45, {
+      life: 1.3,
+      r: 10,
+      splash: 62,
+      damage: player.shotDamage + tal[0] * 7 + tal[2] * 5,
+      skill: 0,
+      bloodBlade: player.bloodWeapon,
+    });
+  },
+  function deepFreeze({ tal, power }) {
+    const radius = (115 + tal[0] * 25) * 1.3;
+    for (const t of foesNear(player.x, player.y, radius)) {
+      strike(t, (18 + tal[1] * 8) * power, 1);
+      stun(t, 1.2 + tal[2] * 0.25);
+      slow(t, 3 + tal[2] * 0.5);
+    }
+    flashFx('frost', player.x, player.y, radius, 0.55);
+  },
+  function meteor({ tal, power }) {
+    const at = aimPoint(620);
+    addZone('meteor', at.x, at.y, 150 + tal[2] * 18, 4 + tal[0], {
+      delay: 0.85,
+      damage: (48 + tal[1] * 15) * power,
+      burn: (9 + tal[1] * 3) * power,
+    });
+  },
+  function arcaneWard({ heal, tal }) {
+    heal(0.55);
+    player.barrier = Math.round(30 + tal[0] * 12 + player.max * 0.18);
+    player.barrierUntil = state.time + 10;
+  },
+  function blink({ tal, power, move }) {
+    const blast = () => {
+      for (const t of foesNear(player.x, player.y, 85 + tal[2] * 10)) {
+        strike(t, (15 + tal[2] * 8) * power, 4);
+        slow(t, 2);
+      }
+      flashFx('frost', player.x, player.y, 85 + tal[2] * 10, 0.4);
+    };
+    blast(); // a burst of frost where you were, and another where you appear
+    move();
+    blast();
+  },
+];

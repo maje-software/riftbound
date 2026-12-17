@@ -133,6 +133,7 @@ export const projectiles = [],
   damageNumbers = [],
   frostNovaFx = [],
   stormZones = [],
+  minions = [],
   bloodArcFx = [];
 export let mouseWorld = { x: 0, y: 0, known: false };
 state.deathAge = 0;

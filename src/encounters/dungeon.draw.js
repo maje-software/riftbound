@@ -5,7 +5,6 @@ import {
   asPlayer,
   damageNumbers,
   enemyShots,
-  frostNovaFx,
   localSlot,
   particles,
   pickups,
@@ -13,14 +12,12 @@ import {
   projectiles,
   slots,
   state,
-  stormZones,
 } from '../core/state.js';
 import { dungeon, dungeonInside, dungeonParty, dungeonRooms, dungeonStart } from './dungeon.js';
 import { deepSprites } from './frontier.draw.js';
 import { lootItems } from '../items/loot.js';
-import { CLASS_DEFS } from '../player/origins.js';
+import { drawAbilityFx, drawAfflictions, drawMinions, drawZones } from '../render/abilities.js';
 import { H, W, cam, ctx } from '../render/canvas.js';
-import { drawStorm } from '../render/effects.js';
 import { terrainCanvas } from '../render/ground.js';
 import { drawClassShot, drawOrigin, drawPlayerOverlay, originPoly } from '../render/players.js';
 import { createRng } from '../rng.js';
@@ -448,26 +445,19 @@ export function drawDungeonScene() {
       }
   }
   for (const e of enemies)
-    if (e.dungeonMob && e.hp > 0 && Math.abs(e.x - player.x) < W + 300 && Math.abs(e.y - player.y) < H + 300) drawNatureMob(e);
+    if (e.dungeonMob && e.hp > 0 && Math.abs(e.x - player.x) < W + 300 && Math.abs(e.y - player.y) < H + 300) {
+      drawNatureMob(e);
+      drawAfflictions(e);
+    }
   for (const s of slots)
     if (dungeonInside(s.avatar.x, s.avatar.y))
       asPlayer(s, () => {
         drawOrigin();
         drawPlayerOverlay(s);
       });
-  for (const z of stormZones) if (dungeonInside(z.x, z.y)) drawStorm(z);
-  for (const f of frostNovaFx)
-    if (dungeonInside(f.x, f.y)) {
-      const q = f.age / f.duration;
-      ctx.save();
-      ctx.globalAlpha = 1 - q;
-      ctx.strokeStyle = CLASS_DEFS[f.style]?.color || '#8cdfff';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.arc(f.x, f.y, Math.max(6, f.radius * q), 0, 6.283);
-      ctx.stroke();
-      ctx.restore();
-    }
+  drawZones(dungeonInside);
+  drawMinions(dungeonInside);
+  drawAbilityFx(dungeonInside);
   for (const p of projectiles) if (dungeonInside(p.x, p.y)) drawClassShot(p);
   for (const p of enemyShots)
     if (dungeonInside(p.x, p.y)) {
@@ -496,7 +486,7 @@ export function drawDungeonScene() {
     if (!dungeonInside(n.x, n.y)) continue;
     ctx.font = 'bold 15px system-ui';
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffdb98';
+    ctx.fillStyle = n.color || '#ffdb98';
     ctx.globalAlpha = clamp(n.life / n.max, 0, 1);
     ctx.fillText(n.text, n.x, n.y);
     ctx.globalAlpha = 1;

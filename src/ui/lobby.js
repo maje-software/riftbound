@@ -25,18 +25,18 @@ export function syncClassHud() {
     if (b.dataset.origin === player.classId) continue;
     b.dataset.origin = player.classId || 'legacy';
     b.querySelector('b').textContent = i + 1 + ' · ' + d.names[i].toUpperCase();
-    b.querySelector(':scope > span:not(.skill-art)').textContent = d.labels[i];
+    b.querySelector(':scope > span:not(.skill-art)').textContent = d.labels[i].split(' · ')[1];
     b.querySelector('.skill-art').style.setProperty('--spell-color', d.color);
     const sv = b.querySelector('svg'),
       mark = [
         { warrior: '⚔', necromancer: '☠', mage: '✦', shadowstalker: '✧' },
-        { warrior: '◆', necromancer: '✣', mage: '❄', shadowstalker: '☁' },
-        { warrior: '◉', necromancer: '♟', mage: '☄', shadowstalker: '☾' },
-        { warrior: '✚', necromancer: '♥', mage: '✚', shadowstalker: '✚' },
+        { warrior: '◆', necromancer: '✝', mage: '❄', shadowstalker: '☁' },
+        { warrior: '⚑', necromancer: '♟', mage: '☄', shadowstalker: '✺' },
+        { warrior: '✚', necromancer: '♥', mage: '◎', shadowstalker: '♦' },
         { warrior: '➤', necromancer: '◈', mage: '◇', shadowstalker: '➟' },
       ][i][player.classId || 'warrior'];
     sv.innerHTML = `<circle cx="20" cy="20" r="15" fill="${d.color}22" stroke="${d.color}" stroke-opacity=".7"/><path d="M20 3L37 20L20 37L3 20Z" stroke="${d.color}55" fill="none"/><text x="20" y="22" dominant-baseline="middle" text-anchor="middle" font-size="27" fill="${d.color}">${mark}</text>`;
-    b.title = d.labels[i] + ' · ' + skills[i].cost + ' Ember';
+    b.title = d.labels[i].replace(' · ', ': ') + ' · ' + skills[i].cost + ' Ember';
   }
 }
 export function setupOrigins() {

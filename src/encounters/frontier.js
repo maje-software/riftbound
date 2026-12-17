@@ -13,7 +13,7 @@ import { encounterActive } from './rules.js';
 import { addRelic, equipmentBases } from '../items/gear.js';
 import { grantCurrency, spawnLoot } from '../items/loot.js';
 import { hurtPlayer } from '../player/damage.js';
-import { gainXp, progress } from '../player/progress.js';
+import { gainXp, killXp, progress } from '../player/progress.js';
 import { collides, moveEntity } from '../world/collision.js';
 import { discoveryInteract } from '../world/discoveries.js';
 import { arena, boss, enemies } from '../world/map.js';
@@ -123,7 +123,7 @@ export function resetFrontierEvent() {
   for (let i = enemyShots.length - 1; i >= 0; i--) if (enemyShots[i].frontierShot) enemyShots.splice(i, 1);
 }
 export function frontierKill(e) {
-  gainXp(e.xpReward || 2);
+  killXp(e, e.xpReward || 2);
   spawnLoot(e);
   if (!e.wild) frontierEncounter.kills++;
 }

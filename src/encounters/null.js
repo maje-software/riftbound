@@ -1,7 +1,7 @@
 // NULL: summoning circle, black holes, rings, evolution.
 import { alreadyHit, hitOnce, spawnHazard } from '../combat/hazards.js';
 import { clearControls } from '../core/actions.js';
-import { sporeBorder, whiteBorder, world } from '../core/constants.js';
+import { BOSS_DAMAGE, BOSS_SHOT_SPEED, sporeBorder, whiteBorder, world } from '../core/constants.js';
 import { burst, gameSfx, setShake, shakeAtLeast, toast } from '../core/events.js';
 import { clamp } from '../core/math.js';
 import { forEachHittable, forEachParticipant, partyScale } from '../core/party.js';
@@ -119,7 +119,7 @@ function voidProfile() {
 function voidDamage(dmg, label) {
   if (state.dead || player.inv > 0) return;
   dmg = Math.round(dmg * (voidEncounter.profile?.damageScale || 1));
-  hurtPlayer(dmg, 0.65, 11, label, true, 'atLeast');
+  hurtPlayer(dmg * BOSS_DAMAGE, 0.65, 11, label, true, 'atLeast');
 }
 function beginVoidSummon() {
   const v = voidEncounter;
@@ -276,7 +276,7 @@ export function updateVoidEncounter(dt) {
   tickVoidRings(dt, phase);
 }
 export function voidRingRadius(q) {
-  return 65 + Math.max(0, q.age - 1.2) * 235;
+  return 65 + Math.max(0, q.age - 1.2) * 235 * BOSS_SHOT_SPEED;
 }
 export function voidRingGap(q) {
   return q.seed + Math.max(0, q.age - 1.2) * 0.44;
@@ -319,7 +319,7 @@ export function finishVoid(e) {
   setShake(35);
   forEachParticipant(e, () => {
     bossRelic('void');
-    gainXp(85);
+    gainXp(101);
     grantCurrency('coin', 35);
     grantCurrency('frostCrystal', 12);
     for (let i = 0; i < 12; i++) {

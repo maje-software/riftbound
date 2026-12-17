@@ -1,6 +1,6 @@
 // N'Zhaloth, the God Beneath: kill counter, summon, phases, rewards.
 import { spawnHazard } from '../combat/hazards.js';
-import { whiteBorder, world } from '../core/constants.js';
+import { BOSS_DAMAGE, BOSS_SHOT_SPEED, whiteBorder, world } from '../core/constants.js';
 import { burst, gameSfx, setShake, shakeAtLeast, toast } from '../core/events.js';
 import { clamp } from '../core/math.js';
 import { forEachHittable, forEachParticipant, partyScale } from '../core/party.js';
@@ -121,7 +121,7 @@ export function updateHorror(e, dt) {
             r: i ? 44 : 68,
             left: 1.12,
             total: 1.12,
-            damage: 15 + phase * 2,
+            damage: (15 + phase * 2) * BOSS_DAMAGE,
             hit: false,
           }),
         );
@@ -136,11 +136,11 @@ export function updateHorror(e, dt) {
           spawnHazard({
             x: e.x,
             y: e.y,
-            vx: Math.cos(ang) * (150 + phase * 23),
-            vy: Math.sin(ang) * (150 + phase * 23),
+            vx: Math.cos(ang) * (150 + phase * 23) * BOSS_SHOT_SPEED,
+            vy: Math.sin(ang) * (150 + phase * 23) * BOSS_SHOT_SPEED,
             life: 3.4,
             r: 8,
-            damage: 10 + phase * 2,
+            damage: (10 + phase * 2) * BOSS_DAMAGE,
             horror: true,
           }),
         );
@@ -149,7 +149,7 @@ export function updateHorror(e, dt) {
     }
   }
   if (d < e.r + player.r && player.inv <= 0) {
-    hurtPlayer(16, 0.75, 12);
+    hurtPlayer(16 * BOSS_DAMAGE, 0.75, 12);
   }
 }
 export function finishHorror(e) {
@@ -172,7 +172,7 @@ export function finishHorror(e) {
         bob: i,
       });
     }
-    gainXp(5);
+    gainXp(13);
   });
   burst(e.x, e.y, '#f2a1ff', 36);
   toast('N’ZHALOTH BANISHED · THE WORLD REMEMBERS');

@@ -1,16 +1,16 @@
 // Treasure chests: placement, guards, opening once per player, save migration.
-import { glassBorder, shadowBorder, southBorder, sporeBorder, whiteBorder, world } from '../core/constants.js';
+import { DUNGEON_GATE, glassBorder, shadowBorder, southBorder, sporeBorder, whiteBorder, world } from '../core/constants.js';
 import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
 import { clamp, hash2 } from '../core/math.js';
 import { chestRng, frontWorldRng, simRng, worldSeed } from '../core/seed.js';
 import { curSlot, player, skills } from '../core/state.js';
-import { dungeonEntrance } from '../encounters/dungeon.js';
+import { placeGateGuards } from '../encounters/dungeon.js';
 import { frontierSites } from '../encounters/frontier.js';
 import { addRelic, equipmentBases, rarityColors } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { progress } from '../player/progress.js';
 import { collides } from './collision.js';
-import { discoveries, worldClear } from './discoveries.js';
+import { discoveries } from './discoveries.js';
 import { arena, enemies, merchant, respawnPoint, startingBloodAltar } from './map.js';
 import { regionAt, regions } from './regions.js';
 import { waypoints } from './waypoints.js';
@@ -57,7 +57,8 @@ export function initCovenantWorld() {
       (c) =>
         regionAt(c.x, c.y).id === reg.id &&
         !collides(c.x, c.y, 20) &&
-        Math.hypot(c.x - respawnPoint.x, c.y - respawnPoint.y) > 650,
+        Math.hypot(c.x - respawnPoint.x, c.y - respawnPoint.y) > 650 &&
+        Math.hypot(c.x - DUNGEON_GATE.x, c.y - DUNGEON_GATE.y) > DUNGEON_GATE.clear + 200,
     );
     for (let n = 0; n < 3 && pool.length; n++) {
       const q = pool.splice(Math.floor(hash2(n + 9, worldSeed + reg.name.length) * pool.length), 1)[0];
@@ -155,28 +156,9 @@ export function initCovenantWorld() {
       });
     }
   }
-  for (let i = 0; i < 150; i++) {
-    const a = i * 2.39996,
-      r = Math.sqrt(i) * 22,
-      x = 5500 + Math.cos(a) * r,
-      y = 4550 + Math.sin(a) * r;
-    if (worldClear(x, y, 160)) {
-      Object.assign(dungeonEntrance, { x, y });
-      break;
-    }
-  }
-  const wp = { id: 'verdant', name: 'Verdant Covenant entrance', x: dungeonEntrance.x - 130, y: dungeonEntrance.y };
-  for (let i = 0; i < 24; i++) {
-    const a = i * 2.39996,
-      x = dungeonEntrance.x + Math.cos(a) * 135,
-      y = dungeonEntrance.y + Math.sin(a) * 135;
-    if (!collides(x, y, 30)) {
-      wp.x = x;
-      wp.y = y;
-      break;
-    }
-  }
-  waypoints.push(wp);
+  // South of the gate, outside the guards' reach.
+  waypoints.push({ id: 'verdant', name: 'Verdant Covenant entrance', x: DUNGEON_GATE.x, y: DUNGEON_GATE.y + 420 });
+  placeGateGuards();
   world.w = 22600;
 }
 export function chestGuardCount(c) {

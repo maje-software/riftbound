@@ -15,9 +15,23 @@ export const CLASS_DEFS = {
     crit: 0,
     move: 1,
     melee: 1,
-    desc: 'Frontline fighter · heavy armour, cleaving greatblade, ground quake.',
-    names: ['Cleave', 'Earthshatter', 'Warquake', 'Second Wind', 'Charge'],
-    labels: ['Iron cleave', 'Earthshatter', 'Warquake', 'Second Wind', 'Charge'],
+    desc: 'Up close and unbreakable · cleaves groups, plants a War Banner for the whole party, charges through enemies.',
+    names: ['Cleave', 'Shatter', 'War Banner', 'Second Wind', 'Charge'],
+    labels: [
+      'Cleave · wave every third swing',
+      'Earthshatter · stuns in a line',
+      'War Banner · party hits harder',
+      'Second Wind · heal and push back',
+      'Charge · ram and stun',
+    ],
+    sounds: ['iceslash', 'slam', 'wave', 'heal', 'dash'],
+    talents: [
+      ['Cleave damage +7', 'Wave speed +45', 'Cleave damage +5'],
+      ['Wider cracks', 'Damage +8', 'Stun lasts longer'],
+      ['Banner lasts +1s', 'Banner damage +4', 'Banner radius +18'],
+      ['Healing +12', 'Restore +5 energy', 'Healing +20%'],
+      ['Charge distance +54', 'Longer invulnerability', 'Charge damage +8'],
+    ],
     cost: [6.5, 10, 11, 12.5, 9],
     cd: [0.39, 2.1, 6.5, 5.5, 3],
   },
@@ -31,9 +45,23 @@ export const CLASS_DEFS = {
     crit: 0,
     move: 1,
     melee: 0,
-    desc: 'Soul caster · death bolts, chilling curse and three pursuing spirit familiars.',
-    names: ['Soulbolt', 'Gravebind', 'Raise Dead', 'Siphon', 'Soulwalk'],
-    labels: ['Soulbolt', 'Gravebind', 'Raise Dead', 'Siphon', 'Soulwalk'],
+    desc: 'Commander of the dead · raises skeletons that fight for you, holds enemies in bone graves, harvests souls.',
+    names: ['Soulbolt', 'Bone Graves', 'Raise Dead', 'Soul Harvest', 'Soulwalk'],
+    labels: [
+      'Soulbolt · homing, directs your minions',
+      'Bone Graves · holds enemies at the cursor',
+      'Raise Dead · summon two skeletons',
+      'Soul Harvest · drain everything nearby',
+      'Soulwalk · leaves a wraith fighting',
+    ],
+    sounds: ['ember', 'raise', 'raise', 'heal', 'void'],
+    talents: [
+      ['Soulbolt damage +7', 'Soulbolt speed +45', 'Soulbolt damage +5'],
+      ['Graves radius +22', 'Graves damage +4', 'Graves last longer'],
+      ['Minions last +5s', 'Minion damage +4', 'One more skeleton'],
+      ['Healing +12', 'Restore +5 energy', 'Healing +20%'],
+      ['Soulwalk distance +35', 'Longer invulnerability', 'Wraith lasts +2s'],
+    ],
     cost: [5.5, 10, 12, 12, 9],
     cd: [0.43, 2.1, 7.5, 5.5, 3],
   },
@@ -47,9 +75,23 @@ export const CLASS_DEFS = {
     crit: 4,
     move: 1,
     melee: 0,
-    desc: 'Elemental artillery · arcane missiles, expansive frost and meteor storms.',
-    names: ['Arcane', 'Frost', 'Meteor', 'Renewal', 'Blink'],
-    labels: ['Arcane bolt', 'Frost nova', 'Meteor storm', 'Renewal', 'Blink'],
+    desc: 'Elemental artillery · exploding bolts, deep freeze, meteors, and a ward that absorbs damage. Fragile.',
+    names: ['Arcane Bolt', 'Deep Freeze', 'Meteor', 'Arcane Ward', 'Blink'],
+    labels: [
+      'Arcane Bolt · explodes on impact',
+      'Deep Freeze · freezes all around you',
+      'Meteor · falls at the cursor, burns on',
+      'Arcane Ward · heal and shield',
+      'Blink · frost burst at both ends',
+    ],
+    sounds: ['ember', 'frost', 'warning', 'heal', 'void'],
+    talents: [
+      ['Bolt damage +7', 'Bolt speed +45', 'Bolt damage +5'],
+      ['Freeze radius +32', 'Freeze damage +8', 'Freeze lasts longer'],
+      ['Burns +1s', 'Meteor damage +15', 'Meteor radius +18'],
+      ['Healing and shield +12', 'Restore +5 energy', 'Healing +20%'],
+      ['Blink distance +40', 'Longer invulnerability', 'Frost burst damage +8'],
+    ],
     cost: [6, 9, 13, 12.5, 8],
     cd: [0.36, 1.8, 6, 5.5, 3],
   },
@@ -63,9 +105,23 @@ export const CLASS_DEFS = {
     crit: 10,
     move: 1.13,
     melee: 0.8,
-    desc: 'Agile assassin · throwing blades, shadow burst, ambush and rapid evasion.',
-    names: ['Nightblade', 'Smoke', 'Ambush', 'Leech', 'Shadowstep'],
-    labels: ['Nightblade', 'Smoke burst', 'Ambush', 'Leech', 'Shadowstep'],
+    desc: 'Assassin · vanishes in smoke, opens with a deadly first strike, poisons crowds, steps behind its prey.',
+    names: ['Nightblades', 'Smoke Bomb', 'Fan of Knives', 'Blood Frenzy', 'Shadowstep'],
+    labels: [
+      'Nightblades · three knives',
+      'Smoke Bomb · vanish, next strike x2.5',
+      'Fan of Knives · poison all around',
+      'Blood Frenzy · fast attacks, lifesteal',
+      'Shadowstep · appear behind your prey',
+    ],
+    sounds: ['iceslash', 'storm', 'iceslash', 'heal', 'void'],
+    talents: [
+      ['Knife damage +7', 'Knife speed +45', 'Knife damage +5'],
+      ['Smoke radius +25', 'Smoke damage +3', 'Smoke lasts longer'],
+      ['Poison lasts +1s', 'Knife damage +4, poison +2', 'Knives fly further'],
+      ['Healing +12', 'Restore +5 energy', 'Healing +20%'],
+      ['Shadowstep range +35', 'Longer invulnerability', 'Strike damage +8'],
+    ],
     cost: [5, 9, 11, 12.5, 7],
     cd: [0.29, 1.8, 6, 5.5, 2.5],
   },
@@ -104,6 +160,11 @@ export function validClass(v) {
 export function validRace(v) {
   return Object.hasOwn(RACE_DEFS, v) ? v : 'human';
 }
+// Gives the five skills the names, costs and cooldowns of the player's class (also after loading an older save).
+export function nameSkills() {
+  const d = classOf();
+  skills.forEach((s, i) => Object.assign(s, { name: d.names[i], label: d.labels[i], cost: d.cost[i], cd: d.cd[i] }));
+}
 export function refreshAppearance() {
   player.look = {};
   for (const [k, v] of Object.entries(gear))
@@ -123,7 +184,7 @@ export function chooseOrigin(c, r, lock = false) {
   player.max = Math.max(1, player.max + dh);
   player.hp = clamp(player.hp + dh, 1, player.max);
   player.shotDamage = Math.max(1, player.shotDamage + d.atk + race.atk - old.atk - oldRace.atk);
-  skills.forEach((s, i) => Object.assign(s, { name: d.names[i], label: d.labels[i], cost: d.cost[i], cd: d.cd[i] }));
+  nameSkills();
   if (lock) player.originLocked = true;
   if (gear.mainhand?.id === 'gear_ice_katana_001' || gear.mainhand?.id?.startsWith('gear_origin_')) {
     const name = {

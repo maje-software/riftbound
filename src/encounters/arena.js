@@ -11,7 +11,7 @@ import { voidBusy } from './null.js';
 import { ritual } from './ritual.js';
 import { addRelic, equipmentBases } from '../items/gear.js';
 import { grantCurrency, spawnLoot } from '../items/loot.js';
-import { gainXp, progress } from '../player/progress.js';
+import { gainXp, killXp, progress } from '../player/progress.js';
 import { arena, boss, enemies } from '../world/map.js';
 
 // An endless trial; no concurrent world-boss activation, no infinite entity accumulation.
@@ -81,7 +81,7 @@ function arenaSpawn() {
   shakeAtLeast(6);
 }
 export function arenaKill(e) {
-  gainXp(e.xpReward);
+  killXp(e, e.xpReward);
   spawnLoot(e);
   burst(e.x, e.y, arenaTypes[e.arenaType].color, 9);
   gameSfx('kill');

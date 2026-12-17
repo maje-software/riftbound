@@ -9,7 +9,7 @@ import { progress } from '../player/progress.js';
 import { H, W, cam, ctx } from '../render/canvas.js';
 import { terrainCanvas } from '../render/ground.js';
 import { discovered, discoveries, wildDecor } from '../world/discoveries.js';
-import { regionWeights, regions } from '../world/regions.js';
+import { regions } from '../world/regions.js';
 import { waypoints } from '../world/waypoints.js';
 
 function frontierSprite(id, variant) {
@@ -574,7 +574,8 @@ export function drawFrontierMob(e) {
   ctx.fillStyle = s.color;
   ctx.fillRect(e.x - r, e.y - r - 28, (r * 2 * e.hp) / e.max, 4);
 }
-export function drawFrontierWeather() {
+// Warning circles of the frontier expeditions.
+export function drawFrontierHazards() {
   for (const h of frontierHazards) {
     ctx.save();
     ctx.globalAlpha = h.hit ? 0.3 : 0.7;
@@ -590,50 +591,6 @@ export function drawFrontierWeather() {
     ctx.stroke();
     ctx.restore();
   }
-  const red = worldBloodAmount(),
-    t = state.time;
-  ctx.save();
-  const colors = ['#c5d9bb', '#b4d2e8', '#ef91a7', '#b69bdd', '#f8f3ed', '#7ee9bc', '#f9d5a5', '#ff8a4c'];
-  for (let region = 0; region < 8; region++) {
-    const center = regionWeights(cam.x + W / 2, cam.y + H / 2)[region];
-    if (
-      center < 0.001 &&
-      regionWeights(cam.x, cam.y + H / 2)[region] < 0.001 &&
-      regionWeights(cam.x + W, cam.y + H / 2)[region] < 0.001 &&
-      regionWeights(cam.x + W / 2, cam.y)[region] < 0.001 &&
-      regionWeights(cam.x + W / 2, cam.y + H)[region] < 0.001
-    )
-      continue;
-    const rain = region === 1 || region === 3;
-    ctx.fillStyle = red > 0.5 ? '#e34962' : colors[region];
-    ctx.strokeStyle = ctx.fillStyle;
-    ctx.lineWidth = 1.1;
-    const groups = [[], [], []];
-    for (let i = 0; i < (rain ? 125 : 72); i++) {
-      const x = cam.x + ((i * 167 + region * 41 + t * (rain ? 190 : region === 7 ? 48 : 13)) % (W + 60)) - 30,
-        y = cam.y + ((i * 113 + region * 77 + t * (rain ? 295 : 19)) % (H + 60)) - 30,
-        w = regionWeights(x, y)[region];
-      const band = Math.ceil(w * 3);
-      if (band > 0) groups[band - 1].push([x, y, i]);
-    }
-    for (let band = 1; band <= 3; band++) {
-      ctx.globalAlpha = band * (rain ? 0.085 : 0.16);
-      ctx.beginPath();
-      for (const [x, y, i] of groups[band - 1]) {
-        if (rain) {
-          ctx.moveTo(x, y);
-          ctx.lineTo(x - 7, y + 20);
-        } else {
-          const r = i % 5 === 0 ? 2.6 : 1.25;
-          ctx.moveTo(x + r, y);
-          ctx.arc(x, y, r, 0, 6.283);
-        }
-      }
-      if (rain) ctx.stroke();
-      else ctx.fill();
-    }
-  }
-  ctx.restore();
 }
 
 // Runs once at startup, called by main.js.

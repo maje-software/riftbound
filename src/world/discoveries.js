@@ -1,5 +1,14 @@
 // Lore, supply caches, sanctuaries, wilderness props and resident wildlife.
-import { ABYSS_BORDER, glassBorder, shadowBorder, southBorder, sporeBorder, whiteBorder, world } from '../core/constants.js';
+import {
+  ABYSS_BORDER,
+  DUNGEON_GATE,
+  glassBorder,
+  shadowBorder,
+  southBorder,
+  sporeBorder,
+  whiteBorder,
+  world,
+} from '../core/constants.js';
 import { burst, gameSfx, toast } from '../core/events.js';
 import { terrainHash } from '../core/math.js';
 import { loreRng, simRng, terrainSeed } from '../core/seed.js';
@@ -12,7 +21,7 @@ import { grantCurrency } from '../items/loot.js';
 import { gainXp, progress } from '../player/progress.js';
 import { chests, rollRarity } from './chests.js';
 import { collides } from './collision.js';
-import { arena, enemies, respawnPoint, startingBloodAltar } from './map.js';
+import { arena, enemies, mountain, respawnPoint, startingBloodAltar } from './map.js';
 import { regionAt, regionWeights, regions } from './regions.js';
 import { waypoints } from './waypoints.js';
 
@@ -83,6 +92,9 @@ export const discoveries = [],
 export function worldClear(x, y, pad = 180) {
   return (
     !collides(x, y, 30) &&
+    // Keep the foot of the mountain open, so it isn't hidden behind trees.
+    !(Math.abs(x - mountain.x) < mountain.w * 0.52 && y > mountain.y - mountain.h && y < mountain.y + 330) &&
+    Math.hypot(x - DUNGEON_GATE.x, y - DUNGEON_GATE.y) > DUNGEON_GATE.clear + 60 &&
     Math.hypot(x - respawnPoint.x, y - respawnPoint.y) > 300 &&
     Math.hypot(x - startingBloodAltar.x, y - startingBloodAltar.y) > 250 &&
     Math.hypot(x - arena.x, y - arena.y) > arena.r + pad &&

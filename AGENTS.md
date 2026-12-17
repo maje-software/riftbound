@@ -9,9 +9,12 @@ Every file in `src/` starts with a one-line comment saying what it is for. Don't
 
 | Task | File(s) in `src/` |
 |---|---|
-| A class or race (stats, ability names, costs, cooldowns) | `player/origins.js` |
-| What an ability does | `player/spells.js` (looks: `render/players.js`, `render/effects.js`, `render/scene.js`) |
-| Walking, dash, Riftstep, own-player timers | `player/movement.js` |
+| A class or race (stats, ability and talent names, costs, cooldowns) | `player/origins.js` |
+| What an ability does | `player/abilities/warrior.js`, `player/abilities/necromancer.js`, `player/abilities/mage.js`, `player/abilities/shadowstalker.js` |
+| Parts shared by all abilities | casting, healing, projectiles: `player/spells.js` · hitting, stun, slow, poison, aiming: `player/strike.js` |
+| Ground effects (banner, meteor, smoke…) / summoned minions | `player/zones.js` / `player/minions.js` |
+| How abilities, zones and minions look | `render/abilities.js` (the player models: `render/players.js`) |
+| Walking, dash, the movement of each class's 5th ability, own-player timers | `player/movement.js` |
 | Damage dealt: blade, crits, aggro, killing an enemy | `player/combat.js` |
 | Damage taken, defense | `player/damage.js` |
 | Going down, revive, respawn, team wipe | `player/death.js` |
@@ -27,6 +30,8 @@ Every file in `src/` starts with a one-line comment saying what it is for. Don't
 | Black Death arena | `encounters/arena.js` + `encounters/arena.draw.js` |
 | NULL | `encounters/null.js` + `encounters/null.draw.js` |
 | Verdant Covenant dungeon | `encounters/dungeon.js` + `encounters/dungeon.draw.js` |
+| The dungeon's entrance: arch, vines, guards' looks | `encounters/gate.draw.js` (place: `DUNGEON_GATE` in `core/constants.js`; its trees and stones: `world/map.js`; guards: `encounters/dungeon.js`) |
+| How hard all bosses hit, how fast their shots fly | `BOSS_DAMAGE`, `BOSS_SHOT_SPEED` in `core/constants.js` |
 | Frontier expeditions, Starfall | `encounters/frontier.js` + `encounters/frontier.draw.js` |
 | Which fights block each other | `encounters/rules.js` |
 | Bullets and other things that hit players | `combat/hazards.js` |
@@ -34,6 +39,8 @@ Every file in `src/` starts with a one-line comment saying what it is for. Don't
 | Placing landmarks, NPCs, enemies, trees, rocks | `world/map.js` |
 | Chests and guards / waypoints / lore, caches, wildlife | `world/chests.js` / `world/waypoints.js` / `world/discoveries.js` |
 | Collision | `world/collision.js` |
+| Weather per biome (later also per time), lightning | `render/weather.js` |
+| The snow mountain | `render/mountain.js` (place and solid outline: `world/map.js`) |
 | How it looks: ground / trees / players / creatures / particles | `render/ground.js` / `render/trees.js` / `render/players.js` / `render/creatures.js` / `render/effects.js` |
 | Frame draw order, minimap | `render/scene.js` (canvas and camera: `render/canvas.js`) |
 | HUD: bars, hints, party frames | `ui/hud.js` |
@@ -70,7 +77,8 @@ input → `core/actions.js` → `core/update.js` (60 ticks/s) → events → `ui
 6. **Moving a network player from the host:** also increase `avatar.tp`, or the guest ignores it.
 7. **Changing another module's variable:** objects can be changed in place, but an imported variable can't be reassigned. Use its `setX()` function.
 8. **Changing the map or what is sent online:** bump `worldRevision()` in `net/joinSeed.js`, so old and new versions refuse to play together.
-9. **New file:** start it with a one-line purpose comment and add it to the table above. Code that must run at startup goes in an exported `setup…()` called from `main.js`, not at the top level.
+9. **XP is never loot.** Kills give it through `killXp()` (`player/progress.js`); don't put it in a loot table.
+10. **New file:** start it with a one-line purpose comment and add it to the table above. Code that must run at startup goes in an exported `setup…()` called from `main.js`, not at the top level.
 
 **Adding a boss or event:** copy the shape of `encounters/arena.js`: a state object, `updateX(dt)` called from `core/update.js`, drawing in `x.draw.js` called from `render/scene.js`, a HUD part in `ui/hud.js`, the block in `encounters/rules.js`, cleanup in `resetWorldAfterWipe()` (`player/death.js`), state sent in `net/host.js` and applied in `net/guest.js`.
 
@@ -98,7 +106,7 @@ While working, run only what you touched (these need `npm run dev`, and the ones
 ## World facts
 
 Map 18,100 × 9,600, spawn near (1780, 2010). Biomes west to east: Sunlit Plains, Drowned Hollow (start), Shadow Wastes (x > 7000),
-Pale Exile (> 10000), Luminous Mycelium (> 12900), Shattered Meridian (> 15500); north: Crimson-Frost Abyss (y < 1500);
+Pale Exile (> 10000, the snowy winter zone with Mount Hoarfrost), Luminous Mycelium (> 12900), Shattered Meridian (> 15500); north: Crimson-Frost Abyss (y < 1500);
 south-west: Cinder Sea (y > 6200). The dungeon is a separate area at x > 18600.
 `world/map.js` places the oldest objects at old coordinates and then **shifts** them (+1500 x, +1200 y): put new things *after* the shifts.
 

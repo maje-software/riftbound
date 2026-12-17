@@ -11,28 +11,43 @@ import { voidEncounter } from '../encounters/null.js';
 import { classOf } from './origins.js';
 import { legendaryRegen, statTotals } from './progress.js';
 import { cast } from './spells.js';
+import { foeAtCursor } from './strike.js';
 import { H, W } from '../render/canvas.js';
 import { collides, moveEntity, onRock } from '../world/collision.js';
 
-// Direct ability hotkeys use the current cursor rather than the movement direction.
-// Riftstep's blink (also run by a network guest for its own player).
-export function riftstepMove(dx, dy) {
+// The movement part of every class's fifth ability. A network guest runs it for its own player.
+export function abilityMove(dx, dy) {
   const tal = skills[4].talents,
-    distance = (145 + tal[0] * 35) * (player.classId === 'shadowstalker' ? 1.3 : player.classId === 'warrior' ? 1.12 : 1),
-    tx = clamp(player.x + dx * distance, player.r, world.w - player.r),
-    ty = clamp(player.y + dy * distance, player.r, world.h - player.r),
+    base = 145 + tal[0] * 35;
+  player.inv = Math.max(player.inv, 0.35 + tal[1] * 0.15);
+  if (player.classId === 'shadowstalker') {
+    // Shadowstep: appear behind the foe at the cursor, facing it.
+    const t = foeAtCursor(300 + tal[0] * 35);
+    if (t) {
+      const d = Math.hypot(t.x - player.x, t.y - player.y) || 1,
+        behind = (t.r || 18) + 26,
+        x = t.x + ((t.x - player.x) / d) * behind,
+        y = t.y + ((t.y - player.y) / d) * behind;
+      if (!collides(x, y, player.r)) {
+        player.x = x;
+        player.y = y;
+        player.face = Math.atan2(t.y - y, t.x - x);
+        return;
+      }
+    }
+  }
+  const distance =
+      base *
+      (player.classId === 'shadowstalker' ? 1.3 : player.classId === 'mage' ? 1.15 : player.classId === 'necromancer' ? 1 : 1.55),
     startX = player.x,
     startY = player.y;
-  for (let n = 1; n <= 8; n++) {
-    const f = n / 8,
-      nx = startX + (tx - startX) * f,
-      ny = startY + (ty - startY) * f;
-    if (!collides(nx, ny, player.r)) {
-      player.x = nx;
-      player.y = ny;
-    } else break;
+  for (let n = 1; n <= 10; n++) {
+    const x = clamp(startX + (dx * distance * n) / 10, player.r, world.w - player.r),
+      y = clamp(startY + (dy * distance * n) / 10, player.r, world.h - player.r);
+    if (collides(x, y, player.r)) break;
+    player.x = x;
+    player.y = y;
   }
-  player.inv = Math.max(player.inv, 0.35 + tal[1] * 0.15);
 }
 export function dash(allowSkip = true) {
   if (state.talentsPaused || !state.started || state.dead || state.won || voidEncounter.state === 'summoning') return;

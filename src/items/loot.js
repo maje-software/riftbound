@@ -2,16 +2,14 @@
 import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
 import { simRng } from '../core/seed.js';
 import { bag, curSlot, lootState, pickups, player, state } from '../core/state.js';
-import { gainXp } from '../player/progress.js';
 
 export const lootItems = {
-  xp: { name: 'Ember Essence', icon: '✦', color: '#c99aff', kind: 'xp', message: '+1 XP' },
   ember: { name: 'Ember Mote', icon: '✧', color: '#74fff0', kind: 'ember', message: 'Vitality & charge restored' },
   potion: { name: 'Minor Healing Draught', icon: '♥', color: '#ff718d', kind: 'potion', message: 'Restored 30 vitality' },
   coin: { name: 'Ashen Coin', icon: '◈', color: '#f5ce70', kind: 'coin', message: '+1 coin' },
   bone: { name: 'Demon Bone', icon: '♢', color: '#e3d8c6', kind: 'material', message: '+1 material' },
   hide: { name: 'Beast Hide', icon: '◇', color: '#c89b68', kind: 'material', message: '+1 material' },
-  demonCore: { name: 'Demon Core', icon: '✹', color: '#ff536e', kind: 'core', message: '+2 XP and ember charge' },
+  demonCore: { name: 'Demon Core', icon: '✹', color: '#ff536e', kind: 'core', message: 'Vitality & ember charge restored' },
   frostCrystal: { name: 'Frostbound Crystal', icon: '❄', color: '#79dfff', kind: 'material', message: '+1 material' },
   bloodChainWeapon: {
     name: 'Hemorrhage Scepter',
@@ -22,7 +20,6 @@ export const lootItems = {
   },
 };
 const commonLootTable = [
-  { item: 'xp', weight: 35 },
   { item: 'ember', weight: 24 },
   { item: 'coin', weight: 24 },
   { item: 'potion', weight: 9 },
@@ -37,30 +34,25 @@ const mobLootTables = {
   ],
   stalker: [
     { item: 'hide', weight: 35 },
-    { item: 'xp', weight: 30 },
     { item: 'coin', weight: 25 },
     { item: 'potion', weight: 10 },
   ],
   prairieProwler: [
     { item: 'hide', weight: 55 },
-    { item: 'xp', weight: 25 },
     { item: 'coin', weight: 20 },
   ],
   brute: [
     { item: 'bone', weight: 40 },
     { item: 'coin', weight: 30 },
-    { item: 'xp', weight: 20 },
     { item: 'potion', weight: 10 },
   ],
   archer: [
     { item: 'bone', weight: 35 },
-    { item: 'xp', weight: 35 },
     { item: 'coin', weight: 20 },
     { item: 'ember', weight: 10 },
   ],
   skeletonArcher: [
     { item: 'bone', weight: 45 },
-    { item: 'xp', weight: 30 },
     { item: 'coin', weight: 15 },
     { item: 'potion', weight: 10 },
   ],
@@ -96,7 +88,6 @@ const mobLootTables = {
   ],
   cityPatrol: [
     { item: 'coin', weight: 40 },
-    { item: 'xp', weight: 30 },
     { item: 'potion', weight: 15 },
     { item: 'bone', weight: 15 },
   ],
@@ -130,7 +121,7 @@ export function spawnLoot(mob) {
   if (drops.length) toast(drops.length > 1 ? 'LOOT DROPPED' : 'REWARD DROPPED');
 }
 function addLootToBag(data, lootType, refresh = true) {
-  if (['xp', 'ember', 'potion', 'core'].includes(data.kind)) return;
+  if (['ember', 'potion', 'core'].includes(data.kind)) return;
   const stackable = ['coin', 'material'].includes(data.kind);
   const existing = stackable && bag.find((it) => it.lootType === lootType);
   if (existing) {
@@ -147,7 +138,7 @@ function addLootToBag(data, lootType, refresh = true) {
           ? 'Consumable'
           : data.kind === 'weapon'
             ? 'Weapon'
-            : data.kind === 'xp' || data.kind === 'core'
+            : data.kind === 'core'
               ? 'Essence'
               : 'Loot';
   bag.push({
@@ -166,12 +157,11 @@ function addLootToBag(data, lootType, refresh = true) {
 }
 export function collectLoot(item) {
   gameSfx('loot');
-  const data = lootItems[item.type] || lootItems.xp;
+  const data = lootItems[item.type] || lootItems.ember;
   // Every collected drop is recorded as an individual bag item as well as
   // applying its gameplay effect. The bag has no hidden fixed-size cap.
   addLootToBag(data, item.type);
-  if (data.kind === 'xp') gainXp(1);
-  else if (data.kind === 'ember') {
+  if (data.kind === 'ember') {
     player.energy = Math.min(100, player.energy + 28);
     player.hp = Math.min(player.max, player.hp + 8);
   } else if (data.kind === 'potion') player.hp = Math.min(player.max, player.hp + 30);
@@ -180,8 +170,8 @@ export function collectLoot(item) {
     lootState.materials++;
     lootState.counts[item.type] = (lootState.counts[item.type] || 0) + 1;
   } else if (data.kind === 'core') {
-    gainXp(2);
-    player.energy = Math.min(100, player.energy + 20);
+    player.energy = Math.min(100, player.energy + 35);
+    player.hp = Math.min(player.max, player.hp + 15);
   } else if (data.kind === 'weapon' && !player.bloodWeapon) {
     player.bloodWeapon = true;
     player.shotDamage += 8;

@@ -1,6 +1,6 @@
 // XP, levels, talents, stats, quests and per-player progress.
 import { clearControls } from '../core/actions.js';
-import { burst, toast, uiChanged } from '../core/events.js';
+import { addDamageNumber, burst, toast, uiChanged } from '../core/events.js';
 import { baseStats, curSlot, gear, player, skills, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { frontierSites } from '../encounters/frontier.js';
@@ -35,6 +35,20 @@ export function statLine(stats) {
       .map(([k, v]) => `${labels[k] || k}: +${v}`)
       .join(' · ') || 'No stat bonuses'
   );
+}
+// Every kill gives experience directly (it is not loot): tougher enemies give more.
+export function killXp(en, amount = Math.min(8, 1 + Math.floor((en.max || 0) / 70))) {
+  gainXp(amount);
+  addDamageNumber({
+    x: en.x + 16,
+    y: en.y - (en.r || 18) - 24,
+    text: `+${amount} XP`,
+    life: 1,
+    max: 1,
+    vy: -26,
+    flash: 0,
+    color: '#d3a8ff',
+  });
 }
 export function gainXp(amount) {
   player.xp += amount;

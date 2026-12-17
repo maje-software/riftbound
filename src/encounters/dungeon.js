@@ -1,7 +1,7 @@
 // The Verdant Covenant dungeon: portal, wings, bosses, rewards, warning circles.
 import { spawnHazard } from '../combat/hazards.js';
 import { clearControls } from '../core/actions.js';
-import { DUNGEON_BOUNDS, OVERWORLD_WIDTH, world } from '../core/constants.js';
+import { BOSS_DAMAGE, BOSS_SHOT_SPEED, DUNGEON_BOUNDS, DUNGEON_GATE, OVERWORLD_WIDTH, world } from '../core/constants.js';
 import { emit, toast, uiChanged } from '../core/events.js';
 import { clamp } from '../core/math.js';
 import { forEachHittable } from '../core/party.js';
@@ -22,7 +22,7 @@ import { encounterActive } from './rules.js';
 import { addRelic } from '../items/gear.js';
 import { grantCurrency, spawnLoot } from '../items/loot.js';
 import { hurtPlayer } from '../player/damage.js';
-import { gainXp, progress } from '../player/progress.js';
+import { gainXp, killXp, progress } from '../player/progress.js';
 import { H, W, cam } from '../render/canvas.js';
 import { moveEntity } from '../world/collision.js';
 import { enemies } from '../world/map.js';
@@ -35,7 +35,7 @@ export function dungeonInside(x, y) {
   const b = DUNGEON_BOUNDS;
   return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
 }
-export const dungeonEntrance = { x: 5500, y: 4550 },
+export const dungeonEntrance = { x: DUNGEON_GATE.x, y: DUNGEON_GATE.y },
   dungeonStart = { x: 19020, y: 4650 },
   dungeonRooms = [
     {
@@ -94,7 +94,6 @@ function dungeonTeleport(x, y) {
   clearControls();
   for (const arr of [projectiles, stormZones])
     for (let i = arr.length - 1; i >= 0; i--) if (arr[i].pid === curSlot.id) arr.splice(i, 1);
-  player.minionUntil = 0;
   player.x = x;
   player.y = y;
   player.tp = (player.tp || 0) + 1;
@@ -110,6 +109,47 @@ export function dungeonReset() {
   for (const arr of [projectiles, enemyShots, stormZones, pickups])
     for (let i = arr.length - 1; i >= 0; i--) if (dungeonInside(arr[i].x, arr[i].y)) arr.splice(i, 1);
   Object.assign(dungeon, { active: false, stage: 0, mode: 'idle', hazards: [], empty: 0, subtitle: '', subtitleUntil: 0 });
+}
+// Four Covenant Wardens stand outside the gate: two with spears in front, two archers behind them.
+export function placeGateGuards() {
+  for (const [dx, dy, ranged] of [
+    [-105, 75, false],
+    [105, 75, false],
+    [-195, 5, true],
+    [195, 5, true],
+  ]) {
+    const x = DUNGEON_GATE.x + dx,
+      y = DUNGEON_GATE.y + dy,
+      hp = ranged ? 340 : 460;
+    enemies.push({
+      kind: 'covenantGuard',
+      x,
+      y,
+      homeX: x,
+      homeY: y,
+      hp,
+      max: hp,
+      r: 19,
+      speed: ranged ? 62 : 84,
+      damage: ranged ? 18 : 26,
+      range: ranged ? 300 : undefined,
+      shotCd: 1.6,
+      hit: 0,
+      slow: 0,
+      respawn: 0,
+      respawnDelay: 150,
+      homePatrolIndex: 0,
+      ai: {
+        state: 'idle',
+        returnX: null,
+        returnY: null,
+        aggroRadius: 250,
+        leashDistance: 430,
+        combatSpeed: 1.25,
+        returnSpeed: 1.55,
+      },
+    });
+  }
 }
 export function dungeonInteract() {
   if (!dungeonInside(player.x, player.y) && !dungeonPortalNear()) return false;
@@ -239,10 +279,15 @@ function dungeonShot(e, a, v, damage) {
 export function updateDungeonMob(e, dt) {
   const party = dungeonLiving();
   if (!party.length || e.hp <= 0) return;
-  const threat = (s) => Math.hypot(s.avatar.x - e.x, s.avatar.y - e.y) * (s.avatar.classId === 'warrior' ? 0.78 : 1);
+  // Warriors draw attention, shadowstalkers in stealth avoid it.
+  const threat = (s) =>
+    Math.hypot(s.avatar.x - e.x, s.avatar.y - e.y) *
+    (s.avatar.classId === 'warrior' ? 0.78 : 1) *
+    (s.avatar.stealthUntil > state.time ? 2.5 : 1);
   const s = party.reduce((a, b) => (threat(a) < threat(b) ? a : b));
   asPlayer(s, () => {
     const r = dungeonRooms[e.wing],
+      damage = r.damage * BOSS_DAMAGE,
       dx = player.x - e.x,
       dy = player.y - e.y,
       dd = Math.hypot(dx, dy) || 1,
@@ -256,7 +301,7 @@ export function updateDungeonMob(e, dt) {
       target = ranged ? 240 : e.dungeonBoss ? 100 : 38;
     if (dd > target) moveEntity(e, (dx / dd) * speed * dt, (dy / dd) * speed * dt);
     if (dd < e.r + player.r + 8 && player.inv <= 0)
-      hurtPlayer(e.dungeonBoss ? r.damage : 18 + e.wing * 4, 0.65, 8, 'VERDANT ASSAULT');
+      hurtPlayer(e.dungeonBoss ? damage : 18 + e.wing * 4, 0.65, 8, 'VERDANT ASSAULT');
     e.attackIn -= dt;
     if (e.attackIn > 0) return;
     if (!e.dungeonBoss) {
@@ -286,25 +331,26 @@ export function updateDungeonMob(e, dt) {
     e.pattern = (e.pattern || 0) + 1;
     if (e.wing === 0) {
       for (let k = 0; k < 3 + phase; k++)
-        dungeonMark(px + Math.cos(k * 2.4) * k * 34, py + Math.sin(k * 2.4) * k * 34, 52 + phase * 8, r.damage, 'root');
+        dungeonMark(px + Math.cos(k * 2.4) * k * 34, py + Math.sin(k * 2.4) * k * 34, 52 + phase * 8, damage, 'root');
     } else if (e.wing === 1) {
       for (let k = 0; k < 8 + phase * 3; k++)
-        dungeonShot(e, a + (k * 6.283) / (8 + phase * 3), 240 + phase * 35, r.damage * 0.72);
-      for (let k = 0; k < phase; k++) dungeonMark(px + k * 72 - 50, py, 68, r.damage, 'storm');
+        dungeonShot(e, a + (k * 6.283) / (8 + phase * 3), (240 + phase * 35) * BOSS_SHOT_SPEED, damage * 0.72);
+      for (let k = 0; k < phase; k++) dungeonMark(px + k * 72 - 50, py, 68, damage, 'storm');
     } else {
       for (let k = 0; k < 4 + phase; k++) {
         const a2 = k * 2.39996 + e.pattern;
-        dungeonMark(px + Math.cos(a2) * k * 43, py + Math.sin(a2) * k * 43, 66, r.damage, 'bloom');
+        dungeonMark(px + Math.cos(a2) * k * 43, py + Math.sin(a2) * k * 43, 66, damage, 'bloom');
       }
       if (e.pattern % 2 === 0)
-        for (let k = 0; k < 10 + phase * 2; k++) dungeonShot(e, a + (k * 6.283) / (10 + phase * 2), 270, r.damage * 0.64);
+        for (let k = 0; k < 10 + phase * 2; k++)
+          dungeonShot(e, a + (k * 6.283) / (10 + phase * 2), 270 * BOSS_SHOT_SPEED, damage * 0.64);
     }
   });
 }
 export function dungeonKill(e) {
   e.respawn = 0;
   if (!e.dungeonBoss) {
-    gainXp(5 + e.wing * 3);
+    killXp(e, 5 + e.wing * 3);
     spawnLoot(e);
     return;
   }

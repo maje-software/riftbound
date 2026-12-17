@@ -14,7 +14,7 @@ import { finishWarden } from '../encounters/warden.js';
 import { damageCow } from '../enemies/cows.js';
 import { spawnLoot } from '../items/loot.js';
 import { classOf } from './origins.js';
-import { gainSkillXp, statTotals } from './progress.js';
+import { gainSkillXp, killXp, statTotals } from './progress.js';
 import { boss, cows, enemies } from '../world/map.js';
 
 export function defeatEnemy(en) {
@@ -47,9 +47,11 @@ export function defeatEnemy(en) {
     }
     if (isBlood(en)) {
       en.respawn = 0;
+      if (en.kind === 'bloodMirror') killXp(en, 1);
       finishBlood(en);
       return;
     }
+    killXp(en);
     spawnLoot(en);
     burst(en.x, en.y, '#a8fff0', 12);
     toast('HOLLOW CREATURE DISPELLED');
@@ -167,6 +169,7 @@ export function dealSpellDamage(target, amount, skillIndex) {
   return dealt;
 }
 export function criticalDamage(d) {
+  if (player.bannerUntil > state.time) d *= 1.2; // standing in a War Banner
   return simRng() < Math.min(0.65, Math.max(0, statTotals().crit / 100)) ? d * 1.6 : d;
 }
 export function hitWarden(d, i) {

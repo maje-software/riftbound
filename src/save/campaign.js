@@ -5,7 +5,7 @@ import { bag, gear, localSlot, lootState, pickups, player, skills, state } from 
 import { blood } from '../encounters/blood.js';
 import { voidEncounter } from '../encounters/null.js';
 import { ritual } from '../encounters/ritual.js';
-import { classOf, raceOf, refreshAppearance } from '../player/origins.js';
+import { classOf, nameSkills, raceOf, refreshAppearance } from '../player/origins.js';
 import { progress } from '../player/progress.js';
 import { importedCampaignPending } from '../ui/frontierPanel.js';
 import { updateSkillHud } from '../ui/hud.js';
@@ -94,6 +94,7 @@ export function restoreSavedCampaign() {
     }
     if (player.classId) {
       player.originLocked = true;
+      nameSkills();
       refreshAppearance();
       const picker = document.getElementById('originPicker');
       if (picker)

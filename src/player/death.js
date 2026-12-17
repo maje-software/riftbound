@@ -10,6 +10,7 @@ import {
   enemyShots,
   frostNovaFx,
   localSlot,
+  minions,
   player,
   projectiles,
   slots,
@@ -98,7 +99,7 @@ function resetWorldAfterWipe() {
       c.roamTimer = 0;
     }
   if (ritual.state !== 'defeated') state.dogmonkeyWaveIn = 12;
-  for (const a of [projectiles, enemyShots, frostNovaFx, stormZones]) a.length = 0;
+  for (const a of [projectiles, enemyShots, frostNovaFx, stormZones, minions]) a.length = 0;
 }
 function resetPlayerAtSpawn() {
   if (curSlot.remote) player.tp = (player.tp || 0) + 1; // tells a network guest to accept this teleport
@@ -118,7 +119,11 @@ function resetPlayerAtSpawn() {
   player.dashCd = 0;
   player.emberRegenBuff = 0;
   player.guardUntil = 0;
-  player.minionUntil = 0;
+  player.bannerUntil = 0;
+  player.stealthUntil = 0;
+  player.frenzyUntil = 0;
+  player.barrier = 0;
+  player.opener = false;
   player.leechUntil = 0;
   player.swordSwing = 0;
   player.bladeDrill = 0;

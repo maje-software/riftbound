@@ -260,9 +260,6 @@ export function drawVoidHazards() {
   }
   ctx.restore();
 }
-export function drawWhiteAsh() {
-  /* unified weather below blends ash across the border */
-}
 export function drawVoidScreen() {
   const v = voidEncounter;
   if (!voidBusy() && v.flash <= 0) return;

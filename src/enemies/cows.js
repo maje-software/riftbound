@@ -7,7 +7,7 @@ import { player } from '../core/state.js';
 import { spawnLoot } from '../items/loot.js';
 import { criticalDamage } from '../player/combat.js';
 import { hurtPlayer } from '../player/damage.js';
-import { gainSkillXp } from '../player/progress.js';
+import { gainSkillXp, killXp } from '../player/progress.js';
 import { collides, moveEntity } from '../world/collision.js';
 
 export function damageCow(cow, amount, skillIndex = 0) {
@@ -34,6 +34,7 @@ export function damageCow(cow, amount, skillIndex = 0) {
     cow.hp = 0;
     if (!cow.rewarded) {
       cow.rewarded = true;
+      killXp(cow);
       spawnLoot({ kind: 'prairieProwler', x: cow.x, y: cow.y });
       player.hp = Math.min(player.max, player.hp + 5);
       burst(player.x, player.y, '#8bffbd', 7);

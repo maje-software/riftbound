@@ -35,6 +35,15 @@ export function hurtPlayer(dmg, inv, shake, label = null, sfx = true, shakeMode 
     endScreen(false);
   }
 }
+// What is left of a hit after guard, banner, defense and the mage's shield (which it uses up).
 export function reduceIncoming(d) {
-  return (d * (player.guardUntil > state.time ? 0.78 : 1) * 100) / (100 + Math.max(0, statTotals().defense) * 2);
+  if (player.guardUntil > state.time) d *= 0.78;
+  if (player.bannerUntil > state.time) d *= 0.8;
+  d = (d * 100) / (100 + Math.max(0, statTotals().defense) * 2);
+  if (player.barrier > 0 && player.barrierUntil > state.time) {
+    const absorbed = Math.min(player.barrier, d);
+    player.barrier -= absorbed;
+    d -= absorbed;
+  }
+  return d;
 }

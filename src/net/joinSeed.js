@@ -3,7 +3,7 @@
 import { connectRelay } from './transport.js';
 
 export function worldRevision() {
-  return 'verdant-covenant-1';
+  return 'living-weather-1';
 }
 
 export function fetchHostSeed(room, params) {

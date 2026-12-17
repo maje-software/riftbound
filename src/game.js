@@ -1477,7 +1477,9 @@ function draw(){
  drawWhiteAsh();
  drawVoidHazards();
  // Red demon samurai, with independent gun aim and death animation.
- drawSamurai();
+ // Teammates first, the local player on top.
+ for(const s of slots)if(s!==localSlot)asPlayer(s,()=>{drawSamurai();drawPlayerOverlay(s);});
+ drawSamurai();if(state.downed)drawPlayerOverlay(localSlot);
  // world boundary
  ctx.strokeStyle='#17212c';ctx.lineWidth=8;ctx.strokeRect(4,4,world.w-8,world.h-8);
  ctx.restore();
@@ -1497,7 +1499,7 @@ function draw(){
  // minimap
  const mw=130,mh=94,mx=W-mw-20,my=H-mh-18;ctx.fillStyle=worldBloodAmount()>0?'#310b18dd':'#07131dcc';ctx.fillRect(mx,my,mw,mh);ctx.strokeStyle=worldBloodAmount()>0?'#c94b6088':'#92c6bd88';ctx.strokeRect(mx,my,mw,mh);
  const dot=(x,y,c,r=3)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(mx+x/world.w*mw,my+y/world.h*mh,r,0,Math.PI*2);ctx.fill()};
- dot(voidEncounter.x,voidEncounter.y,'#d8d2e6',4);if(voidEncounter.state==='fighting')dot(voidEncounter.entity.x,voidEncounter.entity.y,'#9e70ea',5);dot(arena.x,arena.y,'#aa80ff',4);dot(merchant.x,merchant.y,'#e5b962',3);dot(player.x,player.y,'#ffffff',3);dot(shrine.x,shrine.y,'#ffe18a',3);shards.filter(s=>!s.got).forEach(s=>dot(s.x,s.y,'#6ffff0',3));if(boss.alive)dot(boss.x,boss.y,'#ff577d',4);if(blood.state==='fighting'&&blood.entity&&blood.entity.hp>0)dot(blood.entity.x,blood.entity.y,'#ff193e',5);if(ritual.entity&&ritual.entity.hp>0)dot(ritual.entity.x,ritual.entity.y,'#ff69da',5);for(const e of enemies)if(e.kind==='dogmonkey'&&e.hp>0)dot(e.x,e.y,'#ff426b',2);
+ dot(voidEncounter.x,voidEncounter.y,'#d8d2e6',4);if(voidEncounter.state==='fighting')dot(voidEncounter.entity.x,voidEncounter.entity.y,'#9e70ea',5);dot(arena.x,arena.y,'#aa80ff',4);dot(merchant.x,merchant.y,'#e5b962',3);for(const s of slots)if(s!==localSlot&&!s.sim.dead)dot(s.avatar.x,s.avatar.y,s.color,3);dot(player.x,player.y,'#ffffff',3);dot(shrine.x,shrine.y,'#ffe18a',3);shards.filter(s=>!s.got).forEach(s=>dot(s.x,s.y,'#6ffff0',3));if(boss.alive)dot(boss.x,boss.y,'#ff577d',4);if(blood.state==='fighting'&&blood.entity&&blood.entity.hp>0)dot(blood.entity.x,blood.entity.y,'#ff193e',5);if(ritual.entity&&ritual.entity.hp>0)dot(ritual.entity.x,ritual.entity.y,'#ff69da',5);for(const e of enemies)if(e.kind==='dogmonkey'&&e.hp>0)dot(e.x,e.y,'#ff426b',2);
  // Cached gradient (rebuild only after viewport resize).
  if(!vignetteCache||vignetteCache.w!==W||vignetteCache.h!==H){const c=terrainCanvas(384,Math.max(1,Math.round(384*H/W))),g=c.getContext('2d'),w=c.width,h=c.height,gr=g.createRadialGradient(w/2,h/2,Math.min(w,h)*.2,w/2,h/2,Math.max(w,h)*.72);gr.addColorStop(0,'#0000');gr.addColorStop(1,'#02080c99');g.fillStyle=gr;g.fillRect(0,0,w,h);vignetteCache={w:W,h:H,c};}ctx.drawImage(vignetteCache.c,0,0,W,H);
 }
@@ -1811,6 +1813,7 @@ function updateEffects(dt){
 let hudNextAt=0;
 function renderHud(){
  const now=performance.now();if(now<hudNextAt)return;hudNextAt=now+100;
+ renderPartyFrames();
  document.getElementById('hud').style.visibility=blood.state==='summoning'?'hidden':'';
  if(count()>0||boss.alive||boss.hp===0)sayQuest(); // keep the intro text until the quest progresses
  const bossbar=document.getElementById('bossbar');bossbar.style.display=boss.alive?'block':'none';
@@ -1824,6 +1827,7 @@ function renderHud(){
  // NULL.
  const v=voidEncounter,ve=v.state==='fighting'&&v.entity;voidBar.style.display=ve?'block':'none';
  if(ve){const e=v.entity;voidFill.style.width=100*e.hp/e.max+'%';voidStatus.textContent=['','I · THE FACELESS','II · EVENT HORIZON','III · REALITY ENDS'][v.phase]+' · '+Math.ceil(e.hp).toLocaleString()+' / '+e.max.toLocaleString()+' HP · EVO '+(v.victories+1);}
+ if(state.downed){document.getElementById('hptext').textContent=`0 / ${player.max}`;document.getElementById('health').style.width='0%';document.getElementById('hint').classList.remove('show');}
  if(!state.started||state.dead||state.won||state.talentsPaused)return;
  // Player stats, interaction hint, Rift Warden bar (moved from the end of update()).
  let nearestShard=shards.find(s=>!s.got&&Math.hypot(player.x-s.x,player.y-s.y)<68);
@@ -1862,6 +1866,54 @@ function addPlayer(name){
  t.avatar.x=respawnPoint.x+40*id;t.avatar.y=respawnPoint.y+30;
  return makeSlot(id,name||'Player '+id,{...t,mouseWorld:{x:0,y:0,known:false},live:{keys:{},holdAttack:false,aimX:0,aimY:0}});
 }
+// ---- Co-op presentation: teammates' name tags, revive rings, party frames ---------------------------------
+// Runs as the given player (asPlayer), in world coordinates.
+function drawPlayerOverlay(s){
+ const a=s.avatar;ctx.save();ctx.textAlign='center';ctx.font='bold 11px system-ui';
+ if(s!==localSlot){ctx.fillStyle='#000a';ctx.fillText(s.name,a.x+1,a.y-49);ctx.fillStyle=s.color;ctx.fillText(s.name,a.x,a.y-50);}
+ if(s.sim.downed){
+  const left=Math.max(0,DOWNED_DURATION-s.sim.downedAge),p=clamp(s.sim.reviveProgress/REVIVE_TIME,0,1);
+  ctx.strokeStyle='#ffffff33';ctx.lineWidth=4;ctx.beginPath();ctx.arc(a.x,a.y,REVIVE_RANGE*.55,0,6.283);ctx.stroke();
+  if(p>0){ctx.strokeStyle='#8bffbd';ctx.beginPath();ctx.arc(a.x,a.y,REVIVE_RANGE*.55,-Math.PI/2,-Math.PI/2+p*6.283);ctx.stroke();}
+  ctx.fillStyle='#ffd0d8';ctx.font='bold 10px system-ui';ctx.fillText(s===localSlot?`DOWN · ${Math.ceil(left)}s · WAIT FOR A TEAMMATE`:`DOWN · ${Math.ceil(left)}s · STAND HERE TO REVIVE`,a.x,a.y+34);
+ }
+ ctx.restore();
+}
+let partyEl=null;
+function renderPartyFrames(){
+ const others=slots.filter(s=>s!==localSlot);
+ if(!others.length){if(partyEl)partyEl.style.display='none';return;}
+ if(!partyEl){partyEl=document.createElement('div');partyEl.id='partyFrames';partyEl.className='panel';partyEl.style.cssText='position:absolute;left:18px;bottom:112px;padding:8px 11px;min-width:170px;font-size:11px;color:#cfe0ee';document.getElementById('hud').appendChild(partyEl);}
+ partyEl.style.display='block';
+ partyEl.innerHTML='<div class="kicker">PARTY</div>'+others.map(s=>{const a=s.avatar,hp=s.sim.dead?0:Math.max(0,a.hp/a.max);
+  return `<div style="margin-top:6px"><div style="display:flex;justify-content:space-between"><b style="color:${s.color}">${s.name}</b><span>${s.sim.downed?'DOWN':s.sim.dead?'—':Math.ceil(a.hp)+' / '+a.max} · Lv ${a.level}</span></div><div class="bar" style="margin:3px 0 0;height:5px"><div class="fill" style="width:${hp*100}%;background:${s.sim.downed?'#a33':s.color}"></div></div></div>`;}).join('');
+}
+// ---- Local co-op test mode: ?coop=2 (up to 4) adds computer-controlled allies -----------------------------
+// Allies follow the local player, fight nearby enemies, and revive downed teammates. They feed the same
+// input/actions a human or network player would.
+const COOP_PLAYERS=clamp(Number(new URLSearchParams(location.search).get('coop'))||1,1,4);
+for(let i=1;i<COOP_PLAYERS;i++){const s=addPlayer('Ally '+i);s.bot={think:0,spell:i};}
+function driveBots(dt){
+ for(const s of slots){
+  if(!s.bot)continue;const b=s.bot,a=s.avatar,L=s.live,lead=localSlot.avatar;
+  if(!state.started||s.sim.dead){L.holdAttack=false;continue;}
+  b.think-=dt;if(b.think>0)continue;b.think=.2;
+  const downed=slots.find(o=>o!==s&&o.sim.downed&&Math.hypot(o.avatar.x-a.x,o.avatar.y-a.y)<900);
+  if(downed){L.holdAttack=false;queueAction({type:'moveTo',x:downed.avatar.x+18,y:downed.avatar.y+6},s);continue;}
+  const toLead=Math.hypot(a.x-lead.x,a.y-lead.y);
+  if(toLead>1600){a.x=lead.x+40*s.id;a.y=lead.y+30;continue;} // test helper: allies catch up instantly
+  let foe=null,fd=480;
+  for(const e of [...enemies,boss]){if((e===boss?!boss.alive:e.hp<=0))continue;const d=Math.hypot(e.x-a.x,e.y-a.y);if(d<fd&&Math.hypot(e.x-lead.x,e.y-lead.y)<750){fd=d;foe=e;}}
+  if(foe){
+   L.aimWorld={x:foe.x,y:foe.y};L.holdAttack=true;
+   const ang=Math.atan2(a.y-foe.y,a.x-foe.x)+.6*(s.id%2?1:-1);queueAction({type:'moveTo',x:foe.x+Math.cos(ang)*120,y:foe.y+Math.sin(ang)*120},s);
+   b.spell=(b.spell+1)%4;if(Math.random()<.35)queueAction({type:'cast',slot:b.spell},s);
+  }else{
+   L.holdAttack=false;L.aimWorld=null;
+   if(toLead>200){const ang=s.id*2.1;queueAction({type:'moveTo',x:lead.x+Math.cos(ang)*90,y:lead.y+Math.sin(ang)*90},s);}
+  }
+ }
+}
 // Register the shared game objects in `state`, so the complete simulation state is reachable from one object.
 // (Code still uses the direct names; these are the same objects, always mutated in place, never reassigned.)
 Object.assign(state,{player,skills,gear,bag,lootState,shards,shrine,boss,enemies,cows,projectiles,enemyShots,pickups,frostNovaFx,stormZones,ritual,blood,arena,voidEncounter,chests});
@@ -1897,7 +1949,7 @@ let last=0,qualityTime=0,qualityFrames=0,qualityCooldown=0,lastSkillPaint=-100;u
 // rendering interpolates between the last two ticks so motion stays smooth on any refresh rate.
 const TICK=1/60,MAX_TICKS_PER_FRAME=6;let tickAcc=0;
 const prevPos=new WeakMap();
-function interpolated(){return [player,boss,...enemies,...cows,...projectiles,...enemyShots,...pickups];}
+function interpolated(){return [...slots.map(s=>s.avatar),boss,...enemies,...cows,...projectiles,...enemyShots,...pickups];}
 function rememberPositions(){for(const o of interpolated()){let p=prevPos.get(o);if(!p)prevPos.set(o,p={x:0,y:0});p.x=o.x;p.y=o.y;}}
 // Draw with every moving thing placed between its previous and current tick position (alpha 0..1),
 // then put the real simulation positions back. Big jumps (teleport, respawn) are not smoothed.
@@ -1909,6 +1961,7 @@ function drawInterpolated(alpha){
 }
 function loop(ts){if(manualMode){requestAnimationFrame(loop);return;}const elapsed=last?ts-last:16.67;last=ts;const dt=Math.min(elapsed/1000,.10);
  tickAcc+=dt;let ticks=0;
+ driveBots(dt);
  while(tickAcc>=TICK&&ticks<MAX_TICKS_PER_FRAME){rememberPositions();update(TICK);flushEvents();tickAcc-=TICK;ticks++;}
  if(ticks===MAX_TICKS_PER_FRAME)tickAcc=Math.min(tickAcc,TICK);
  updateEffects(dt);renderHud();if(ts-lastSkillPaint>=65){updateSkillHud();lastSkillPaint=ts;}updateAudio();drawInterpolated(tickAcc/TICK);

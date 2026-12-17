@@ -24,7 +24,8 @@ async function open(b, query) {
   return p;
 }
 const net = p => p.evaluate(() => window.__riftboundDebug.net());
-const until = async (p, fn, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(fn, arg)) return true; await wait(100); } return false; };
+// Polls fn in the page; errors count as 'not yet' (a joining guest's game only exists once it has the host's seed).
+const until = async (p, fn, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (await p.evaluate(fn, arg)) return true; } catch (_) {} await wait(100); } return false; };
 
 try {
   // 1. Host creates a room; guest joins with a different seed and must adopt the host's.

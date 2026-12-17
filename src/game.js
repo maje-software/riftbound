@@ -673,7 +673,7 @@ function updateRitual(dt){
    ritual.entity=e;ritual.state='fighting';enemies.push(e);ritual.flash=.95;setShake(35);player.inv=Math.max(player.inv,1.2);burst(e.x,e.y,'#e758c9',32);toast('N’ZHALOTH · THE GOD BENEATH');gameSfx('roar');
   }
  }
- for(let i=ritual.marks.length-1;i>=0;i--){const m=ritual.marks[i];m.left-=dt;if(m.left<=0){if(!m.hit){m.hit=true;gameSfx('impact');forEachAlive(()=>{if(Math.hypot(player.x-m.x,player.y-m.y)<m.r+player.r&&player.inv<=0){hurtPlayer(m.damage,.7,13,'ABYSSAL RUPTURE');}});}if(m.left<-.32)ritual.marks.splice(i,1)}}
+ tickRitualMarks(dt);
 }
 function updateHorror(e,dt){
  e.hit=Math.max(0,e.hit-dt);e.slow=Math.max(0,e.slow-dt);
@@ -749,11 +749,11 @@ function bloodchainStrike(origin,target,damage,skillIndex=0){
 }
 function beamSegments(b){const e=blood.entity,a=b.angle,x=e.x,y=e.y,jx=x+Math.cos(a)*145,jy=y+Math.sin(a)*145,segments=[[x,y,jx,jy]];for(const off of [-.46,0,.46])segments.push([jx,jy,jx+Math.cos(a+off)*850,jy+Math.sin(a+off)*850]);if(blood.phase===4)segments.push([x,y,x-Math.cos(a)*850,y-Math.sin(a)*850]);return segments;}
 function updateBloodMechanics(dt){const e=blood.entity;
- if(blood.beam){const b=blood.beam;b.age+=dt;if(b.age>=1.35){if(!b.fired){b.fired=true;gameSfx('storm');shakeAtLeast(14);}b.angle+=b.dir*(.56+blood.phase*.085)*dt;forEachAlive(()=>{for(const l of beamSegments(b))if(segmentHitsCircle(...l,player.x,player.y,player.r+13)){bloodHurt(23+blood.phase*4,'AMATHIS · FRACTURED RAY');break;}});}if(b.age>6.35){blood.beam=null;blood.beamIn=7+simRng()*4;}}
+ if(blood.beam){const b=blood.beam;b.age+=dt;if(b.age>=1.35){if(!b.fired){b.fired=true;gameSfx('storm');shakeAtLeast(14);}b.angle+=b.dir*(.56+blood.phase*.085)*dt;beamHitCheck(b);}if(b.age>6.35){blood.beam=null;blood.beamIn=7+simRng()*4;}}
  else if(!blood.special&&(blood.beamIn-=dt)<=0){const p=bloodPredict(.65);blood.beam=spawnHazard({age:0,angle:Math.atan2(p.y-e.y,p.x-e.x),dir:simRng()<.5?-1:1,fired:false});toast('FRACTURED RAY · MOVE AROUND THE GOD');gameSfx('warning');}
  blood.specialIn-=dt;
  if(!blood.special&&blood.specialIn<=0){const p=bloodPredict(.8);blood.special=spawnHazard({x:p.x,y:p.y,age:0,seed:simRng()*6.28,hit:false});blood.specialIn=15+simRng()*30;blood.beam=null;blood.beamIn=6;blood.flash=.7;setShake(28);playBloodVoice(2);toast('BLOOD ECLIPSE · FIND THE GAPS');}
- if(blood.special){const q=blood.special;q.age+=dt;if(q.age>=2&&q.age<8){if(!q.hit){q.hit=true;bloodScreech();setShake(30);}forEachAlive(()=>{const d=Math.hypot(player.x-q.x,player.y-q.y),ang=Math.atan2(player.y-q.y,player.x-q.x);for(let k=0;k<3;k++){const r=eclipseRadius(q,k),a=eclipseGap(q,k);if(Math.abs(d-r)<23+player.r&&Math.cos(ang-a)<Math.cos(.55)&&Math.cos(ang-a-Math.PI)<Math.cos(.55))bloodHurt(36+blood.phase*3,'BLOOD ECLIPSE');}});}if(q.age>=8.3)blood.special=null;}
+ tickEclipse(dt);
 }
 function eclipseRadius(q,k){return 95+k*112+Math.max(0,q.age-2)*48;}
 function eclipseGap(q,k){return q.seed+k*1.2+(k%2?-1:1)*Math.max(0,q.age-2)*.72;}
@@ -771,7 +771,7 @@ function updateBlood(dt){
  if(ph!==blood.phase){blood.phase=ph;bloodVoice(Math.min(4,ph));blood.flash=.75;setShake(32);splitBlood();blood.attackIn=.9;if(ph===4){blood.transform=3;e.r=82;blood.beam=null;blood.beamIn=3;bloodScreech();toast("AMATHIS · THE TRUE FORM UNFOLDS");}}
  blood.transform=Math.max(0,blood.transform-dt);updateBloodMechanics(dt);if(state.dead)return;blood.splitIn-=dt;if(blood.splitIn<=0){blood.splitIn=[0,12,10,8,6][ph];splitBlood();}
  blood.attackIn-=dt;if(blood.attackIn<=0){blood.attackIn=[0,2.8,2.4,2.05,1.65][ph];blood.pattern++;const p=blood.pattern%4,aim=bloodPredict(.72),ang=Math.atan2(aim.y-e.y,aim.x-e.x);if(p===0){for(let i=0;i<3+ph*2;i++){const a=i*2.39996+blood.pattern,r=i?85+45*(i%3):0;bloodMark(aim.x+Math.cos(a)*r,aim.y+Math.sin(a)*r,i?45:76,.95+i*.035,22+ph*4);}gameSfx('warning');}else if(p===1){bloodVolley(e,12+ph*5,180+ph*30,14+ph*3,ang);gameSfx('void');}else if(p===2){for(let i=-3;i<=3;i++){bloodMark(aim.x+Math.cos(ang)*i*78,aim.y+Math.sin(ang)*i*78,48,1.05,24+ph*3);bloodMark(aim.x-Math.sin(ang)*i*78,aim.y+Math.cos(ang)*i*78,48,1.05,24+ph*3);}gameSfx('warning');}else{bloodVolley(e,7+ph*2,290+ph*22,20+ph*2,ang,1.45);const mirrors=enemies.filter(e=>e.kind==='bloodMirror'&&e.hp>0);for(const m of mirrors.filter(m=>m.grace<=0).slice(0,4))bloodVolley(m,3,220,12,Math.atan2(aim.y-m.y,aim.x-m.x),.5);gameSfx('storm');}}
- for(let i=blood.marks.length-1;i>=0;i--){const m=blood.marks[i];m.left-=dt;if(m.left<=0&&!m.hit){m.hit=true;forEachAlive(()=>{if(Math.hypot(player.x-m.x,player.y-m.y)<m.r+player.r)bloodHurt(m.damage,'BLOOD RUPTURE');});}if(m.left<-.28)blood.marks.splice(i,1);}
+ tickBloodMarks(dt);
  
 }
 function updateBloodEntity(e,dt){e.hit=Math.max(0,e.hit-dt);e.slow=Math.max(0,e.slow-dt);const mirror=e.kind==='bloodMirror',dx=player.x-e.x,dy=player.y-e.y,d=Math.hypot(dx,dy)||1,ph=blood.phase;e.grace=Math.max(0,(e.grace||0)-dt);const speed=(mirror?(155+ph*23)*.9:115+ph*24)*.95*(e.slow>0?.55:1);if(mirror){const slot=e.orbitSlot||0,a=slot*2.399963+state.time*.13,lunging=e.grace<=0&&((state.time+slot*.83)%6)<1.35,reach=lunging?30:112+(slot%3)*34,tx=player.x+Math.cos(a)*reach,ty=player.y+Math.sin(a)*reach;let vx=tx-e.x,vy=ty-e.y;for(const m of enemies){if(m===e||m.kind!=='bloodMirror'||m.hp<=0)continue;const sx=e.x-m.x,sy=e.y-m.y,sd=Math.hypot(sx,sy);if(sd>0&&sd<88){const f=(88-sd)*1.3/sd;vx+=sx*f;vy+=sy*f;}}const dist=Math.hypot(vx,vy);if(dist>3){const step=Math.min(speed*dt,dist);e.x=clamp(e.x+vx/dist*step,35,world.w-35);e.y=clamp(e.y+vy/dist*step,35,world.h-35);}}else if(d>Math.max(70,e.r+12)){e.x=clamp(e.x+dx/d*speed*dt,35,world.w-35);e.y=clamp(e.y+dy/d*speed*dt,35,world.h-35);}if(e.grace<=0&&d<e.r+player.r+9)bloodHurt(mirror?13+ph*2:30+ph*4,'AMATHIS · BLOOD DRAIN');if(mirror&&e.grace<=0){e.attackIn-=dt;if(e.attackIn<=0){e.attackIn=3.6-ph*.28+e.seed*.12;if(d<600)bloodVolley(e,1,200+ph*20,10+ph,Math.atan2(bloodPredict(.38).y-e.y,bloodPredict(.38).x-e.x));}}}
@@ -901,16 +901,45 @@ function update(dt){
  if(boss.alive)asPlayer(nearestAlive(boss),()=>{boss.hit=Math.max(0,boss.hit-dt);boss.phase+=dt;let d=Math.hypot(player.x-boss.x,player.y-boss.y);let dx=(player.x-boss.x)/(d||1),dy=(player.y-boss.y)/(d||1);if(d>110)moveEntity(boss,dx*92*dt,dy*92*dt);if(d<boss.r+player.r+9&&player.inv<=0){hurtPlayer(24,.8,11,'THE WARDEN STRIKES',false);}
  if(boss.phase>1.8){boss.phase=0;enemyShots.push(spawnHazard({x:boss.x,y:boss.y,vx:dx*190,vy:dy*190,life:2,r:9}))}});
  // Enemy bullets hit whichever living player they touch first.
- for(const p of enemyShots){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;for(const s of alivePlayers()){if(p.life<=0)break;asPlayer(s,()=>{if(Math.hypot(player.x-p.x,player.y-p.y)<player.r+p.r&&player.inv<=0){p.life=0;hurtPlayer(p.damage||14,.6,7,null,false);}});}}
- for(let i=enemyShots.length-1;i>=0;i--)if(enemyShots[i].life<=0)enemyShots.splice(i,1);
+ tickEnemyShots(dt);
  if(everyoneDown())return;
  for(const item of pickups){const owner=item.pid!==undefined?ownerOf(item):nearestAlive(item);if(owner.sim.dead){item.life-=dt;item.bob=(item.bob||0)+dt*5;continue;}asPlayer(owner,()=>{item.life-=dt;item.bob=(item.bob||0)+dt*5;let d=Math.hypot(player.x-item.x,player.y-item.y);if(d<115){item.x+=(player.x-item.x)/(d||1)*150*dt;item.y+=(player.y-item.y)/(d||1)*150*dt}if(d<22){item.life=0;collectLoot(item)}});}
  for(let i=pickups.length-1;i>=0;i--)if(pickups[i].life<=0)pickups.splice(i,1);
  cam.x=clamp(player.x-W/2,0,Math.max(0,world.w-W));cam.y=clamp(player.y-H/2,0,Math.max(0,world.h-H));
 }
+// ---- Hazard ticks (Phase 4): one function per hazard kind, each checks only the players this machine is
+// responsible for (hittablePlayers). The host runs them inside the encounter updates; a network guest runs
+// the same functions for its own player.
+function tickRitualMarks(dt){for(let i=ritual.marks.length-1;i>=0;i--){const m=ritual.marks[i];m.left-=dt;if(m.left<=0){if(!m.hit){m.hit=true;gameSfx('impact');forEachHittable(()=>{if(Math.hypot(player.x-m.x,player.y-m.y)<m.r+player.r&&player.inv<=0){hurtPlayer(m.damage,.7,13,'ABYSSAL RUPTURE');}});}if(m.left<-.32)ritual.marks.splice(i,1)}}}
+function tickBloodMarks(dt){for(let i=blood.marks.length-1;i>=0;i--){const m=blood.marks[i];m.left-=dt;if(m.left<=0&&!m.hit){m.hit=true;forEachHittable(()=>{if(Math.hypot(player.x-m.x,player.y-m.y)<m.r+player.r)bloodHurt(m.damage,'BLOOD RUPTURE');});}if(m.left<-.28)blood.marks.splice(i,1);}}
+function beamHitCheck(b){forEachHittable(()=>{for(const l of beamSegments(b))if(segmentHitsCircle(...l,player.x,player.y,player.r+13)){bloodHurt(23+blood.phase*4,'AMATHIS · FRACTURED RAY');break;}});}
+function tickEclipse(dt){if(blood.special){const q=blood.special;q.age+=dt;if(q.age>=2&&q.age<8){if(!q.hit){q.hit=true;bloodScreech();setShake(30);}forEachHittable(()=>{const d=Math.hypot(player.x-q.x,player.y-q.y),ang=Math.atan2(player.y-q.y,player.x-q.x);for(let k=0;k<3;k++){const r=eclipseRadius(q,k),a=eclipseGap(q,k);if(Math.abs(d-r)<23+player.r&&Math.cos(ang-a)<Math.cos(.55)&&Math.cos(ang-a-Math.PI)<Math.cos(.55))bloodHurt(36+blood.phase*3,'BLOOD ECLIPSE');}});}if(q.age>=8.3)blood.special=null;}}
+function tickVoidHoles(dt,phase){const v=voidEncounter;
+ for(let i=v.holes.length-1;i>=0;i--){const h=v.holes[i];h.age+=dt*2;const collapsing=h.age>=6.8&&!h.collapse;if(collapsing){h.collapse=true;gameSfx('impact');}
+  forEachHittable(()=>{const dx=h.x-player.x,dy=h.y-player.y,d=Math.hypot(dx,dy)||.01;
+  if(h.age>=1.5&&h.age<6.8){const reach=h.r*2.25;if(d<reach){const pull=(65+phase*24)*(1-d/reach);moveEntity(player,dx/d*pull*dt,dy/d*pull*dt);}if(d<h.r*.48+player.r)voidDamage(20+phase*5,'NULL · EVENT HORIZON');}
+  if(collapsing&&d<h.r*1.05+player.r)voidDamage(35+phase*7,'NULL · SINGULARITY COLLAPSE');});
+  if(collapsing)shakeAtLeast(12);if(h.age>7.2)v.holes.splice(i,1);
+ }
+}
+function tickVoidRings(dt,phase){const v=voidEncounter;
+ for(let i=v.rings.length-1;i>=0;i--){const q=v.rings[i];q.age+=dt*2;const r=voidRingRadius(q),gap=voidRingGap(q);forEachHittable(()=>{const d=Math.hypot(player.x-q.x,player.y-q.y),a=Math.atan2(player.y-q.y,player.x-q.x);if(q.age>1.2&&!alreadyHit(q)&&Math.abs(d-r)<23+player.r&&Math.cos(a-gap)<Math.cos(.49)&&Math.cos(a-gap-Math.PI)<Math.cos(.49)){hitOnce(q);q.hit=true;voidDamage(28+phase*6,'NULL · REALITY FRACTURE');}});if(q.age>4.7)v.rings.splice(i,1);}
+}
+function tickEnemyShots(dt){
+ for(const p of enemyShots){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;for(const s of hittablePlayers()){if(p.life<=0)break;asPlayer(s,()=>{if(Math.hypot(player.x-p.x,player.y-p.y)<player.r+p.r&&player.inv<=0){p.life=0;hurtPlayer(p.damage||14,.6,7,null,false);}});}}
+ for(let i=enemyShots.length-1;i>=0;i--)if(enemyShots[i].life<=0)enemyShots.splice(i,1);
+}
+// After a player moved (or reported a new position): held basic attack, Amathis' velocity tracking.
+function afterMove(dt,bloodPX,bloodPY){
+ if(state.input.holdAttack&&!state.dead&&!state.won){if(state.input.aimWorld){mouseWorld.x=state.input.aimWorld.x;mouseWorld.y=state.input.aimWorld.y;}else{const cx=clamp(player.x-W/2,0,Math.max(0,world.w-W)),cy=clamp(player.y-H/2,0,Math.max(0,world.h-H));mouseWorld.x=state.input.aimX+cx;mouseWorld.y=state.input.aimY+cy;}player.face=Math.atan2(mouseWorld.y-player.y,mouseWorld.x-player.x);cast();}
+ if(curSlot===(bloodFocus||localSlot)){blood.vx+=(clamp((player.x-bloodPX)/Math.max(dt,.001),-320,320)-blood.vx)*Math.min(1,dt*12);blood.vy+=(clamp((player.y-bloodPY)/Math.max(dt,.001),-320,320)-blood.vy)*Math.min(1,dt*12);} // Amathis predicts the movement of the player it focuses on
+}
 // ---- Multiplayer helpers for the tick ----
 let bloodFocus=null; // the player Amathis is focused on this tick (its velocity feeds blood.vx/vy)
 function alivePlayers(){return slots.filter(s=>!s.sim.dead);}
+// Players whose hits this machine decides: everyone except network players (their own client decides).
+function hittablePlayers(){return slots.filter(s=>!s.sim.dead&&!s.remote);}
+function forEachHittable(fn){for(const s of hittablePlayers())asPlayer(s,fn);}
 // Runs fn as every living player in turn (area hazards: each player checks whether it was hit).
 function forEachAlive(fn){for(const s of alivePlayers())asPlayer(s,fn);}
 // Hazards that may hit each player only once remember who they hit (kept outside the hazard object).
@@ -1081,8 +1110,7 @@ function updateLocalPlayer(dt){
   }
  }
  const walked=Math.hypot(player.x-bloodPX,player.y-bloodPY);player.walkCycle+=walked*.14;player.walkBlend+=(Math.min(1,walked/Math.max(.001,dt)/PLAYER_WALK_SPEED)-player.walkBlend)*Math.min(1,dt*14);
- if(state.input.holdAttack&&!state.dead&&!state.won){if(state.input.aimWorld){mouseWorld.x=state.input.aimWorld.x;mouseWorld.y=state.input.aimWorld.y;}else{const cx=clamp(player.x-W/2,0,Math.max(0,world.w-W)),cy=clamp(player.y-H/2,0,Math.max(0,world.h-H));mouseWorld.x=state.input.aimX+cx;mouseWorld.y=state.input.aimY+cy;}player.face=Math.atan2(mouseWorld.y-player.y,mouseWorld.x-player.x);cast();}
- if(curSlot===(bloodFocus||localSlot)){blood.vx+=(clamp((player.x-bloodPX)/Math.max(dt,.001),-320,320)-blood.vx)*Math.min(1,dt*12);blood.vy+=(clamp((player.y-bloodPY)/Math.max(dt,.001),-320,320)-blood.vy)*Math.min(1,dt*12);} // Amathis predicts the movement of the player it focuses on
+ afterMove(dt,bloodPX,bloodPY);
 }
 function drawStorm(storm){
  const t=storm.age,fade=Math.min(1,(storm.duration-storm.age)*2.5),r=storm.radius;
@@ -1728,13 +1756,8 @@ function updateVoidEncounter(dt){const v=voidEncounter;v.flash=Math.max(0,v.flas
   addVoidHole(p.x,p.y,phase===3?142:120);addVoidHole(p.x+Math.cos(a)*240,p.y+Math.sin(a)*240,phase===3?142:120);
   if(phase>=2){addVoidHole(p.x-Math.cos(a)*200,p.y-Math.sin(a)*200,108);addVoidHole(p.x+Math.cos(a+1.57)*260,p.y+Math.sin(a+1.57)*260,108);}gameSfx('warning');}
  if((v.nextPulse-=dt)<=0){v.nextPulse=[0,6.2,5.1,4.2][phase]/2;const seed=Math.atan2(player.y-e.y,player.x-e.x);for(let n=0;n<2&&v.rings.length<8;n++)v.rings.push(spawnHazard({x:e.x,y:e.y,age:-n*.64,seed:seed+n*.95,hit:false}));gameSfx('warning');}
- for(let i=v.holes.length-1;i>=0;i--){const h=v.holes[i];h.age+=dt*2;const collapsing=h.age>=6.8&&!h.collapse;if(collapsing){h.collapse=true;gameSfx('impact');}
-  forEachAlive(()=>{const dx=h.x-player.x,dy=h.y-player.y,d=Math.hypot(dx,dy)||.01;
-  if(h.age>=1.5&&h.age<6.8){const reach=h.r*2.25;if(d<reach){const pull=(65+phase*24)*(1-d/reach);moveEntity(player,dx/d*pull*dt,dy/d*pull*dt);}if(d<h.r*.48+player.r)voidDamage(20+phase*5,'NULL · EVENT HORIZON');}
-  if(collapsing&&d<h.r*1.05+player.r)voidDamage(35+phase*7,'NULL · SINGULARITY COLLAPSE');});
-  if(collapsing)shakeAtLeast(12);if(h.age>7.2)v.holes.splice(i,1);
- }
- for(let i=v.rings.length-1;i>=0;i--){const q=v.rings[i];q.age+=dt*2;const r=voidRingRadius(q),gap=voidRingGap(q);forEachAlive(()=>{const d=Math.hypot(player.x-q.x,player.y-q.y),a=Math.atan2(player.y-q.y,player.x-q.x);if(q.age>1.2&&!alreadyHit(q)&&Math.abs(d-r)<23+player.r&&Math.cos(a-gap)<Math.cos(.49)&&Math.cos(a-gap-Math.PI)<Math.cos(.49)){hitOnce(q);q.hit=true;voidDamage(28+phase*6,'NULL · REALITY FRACTURE');}});if(q.age>4.7)v.rings.splice(i,1);}
+ tickVoidHoles(dt,phase);
+ tickVoidRings(dt,phase);
  
 }
 function voidRingRadius(q){return 65+Math.max(0,q.age-1.2)*235;}

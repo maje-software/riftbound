@@ -1,8 +1,14 @@
 // Connection to the relay server (server/relay.js). Knows nothing about the game.
 //
-// const t = connectRelay({ relay, room, name, lag, jitter, onWelcome, onMessage, onPeerJoin, onPeerLeave, onHostLeft, onError, onClose })
+// const t = connectRelay({ relay, room, name, key, keep, lag, jitter, onWelcome, onMessage, onPeerLeave, onHostLeft, onHostAway, onLost, onError, onClose })
 //   room: omit to create a new room (you become the host)
-// t.send(data, to = 'all' | 'host' | peerId)   t.close()   t.rtt (ms, from pings)
+//   key: a secret that proves, after a lost connection, that this is the same player (net/seat.js)
+//   keep: come back by itself when the connection is lost. onLost() then tells that it is trying, onWelcome(m, true) that it worked
+// t.send(data, to = 'all' | 'host' | peerId)   t.close()   t.rtt (ms, from pings)   t.busy() (more is waiting than the line can carry)
+
+const PIECE = 45000; // the relay refuses messages over 64 KB: longer ones travel in pieces
+const SILENT = 8; // seconds without any answer: the line is dead, even if the browser hasn't noticed
+const GIVE_UP = 90; // seconds of trying before an answer like "no such room" is believed
 
 export function connectRelay(opts) {
   // ?relay=... in the address wins; then the relay baked into a production build; else a local relay on :8787.
@@ -10,10 +16,17 @@ export function connectRelay(opts) {
     opts.relay ||
     import.meta.env?.VITE_RELAY_URL ||
     `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.hostname || 'localhost'}:8787`;
-  const q = new URLSearchParams();
-  if (opts.room) q.set('room', opts.room);
-  for (const k of ['name', 'lag', 'jitter']) if (opts[k] != null && opts[k] !== '') q.set(k, opts[k]);
-  const ws = new WebSocket(`${relay}/?${q}`);
+  const isHost = !opts.room;
+  let ws = null,
+    stopped = false,
+    welcomed = false, // ever been in the room
+    lostAt = 0,
+    tries = 0,
+    silent = 0,
+    heard = true,
+    retryTimer = null,
+    pieceId = 0;
+  const pieces = new Map(); // sender -> { id, parts }
   const t = {
     id: null,
     room: null,
@@ -24,62 +37,140 @@ export function connectRelay(opts) {
     sentBytes: 0,
     received: 0,
     receivedBytes: 0,
+    busy: () => !ws || ws.bufferedAmount > 64000,
     send(d, to = 'all') {
-      if (ws.readyState !== 1) return;
-      const s = JSON.stringify({ t: 'send', to, d });
-      t.sent++;
-      t.sentBytes += s.length;
-      ws.send(s);
+      if (!t.open || ws.readyState !== 1) return;
+      const body = JSON.stringify(d);
+      if (body.length <= PIECE) return put(`{"t":"send","to":${JSON.stringify(to)},"d":${body}}`);
+      const id = ++pieceId,
+        of = Math.ceil(body.length / PIECE);
+      for (let i = 0; i < of; i++)
+        put(JSON.stringify({ t: 'send', to, d: { piece: id, i, of, s: body.slice(i * PIECE, (i + 1) * PIECE) } }));
     },
-    close() {
-      try {
-        ws.close();
-      } catch (_) {}
-    },
+    close: stop,
   };
-  let pingTimer = null;
-  ws.onopen = () => {
-    pingTimer = setInterval(() => {
-      if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'ping', c: performance.now() }));
-    }, 1000);
-  };
-  ws.onmessage = (e) => {
-    t.received++;
-    t.receivedBytes += e.data.length;
-    const m = JSON.parse(e.data);
-    switch (m.t) {
-      case 'welcome':
-        t.id = m.id;
-        t.room = m.room;
-        t.hostId = m.hostId;
-        t.open = true;
-        opts.onWelcome?.(m);
-        break;
-      case 'msg':
-        opts.onMessage?.(m.d, m.from);
-        break;
-      case 'peer-join':
-        opts.onPeerJoin?.(m.id, m.name);
-        break;
-      case 'peer-leave':
-        opts.onPeerLeave?.(m.id);
-        break;
-      case 'host-left':
-        opts.onHostLeft?.();
-        break;
-      case 'error':
-        opts.onError?.(m.reason);
-        break;
-      case 'pong':
-        t.rtt = performance.now() - m.c;
-        break;
-    }
-  };
-  ws.onclose = () => {
-    clearInterval(pingTimer);
+  function put(s) {
+    t.sent++;
+    t.sentBytes += s.length;
+    ws.send(s);
+  }
+  function stop() {
+    stopped = true;
     t.open = false;
+    clearInterval(pingTimer);
+    clearTimeout(retryTimer);
+    try {
+      ws.close(1000);
+    } catch (_) {}
+  }
+  // The connection is of no use any more: forget it and open another one.
+  function lost() {
+    const old = ws;
+    ws = null;
+    t.open = false;
+    if (old) {
+      old.onopen = old.onmessage = old.onclose = old.onerror = null;
+      try {
+        old.close();
+      } catch (_) {}
+    }
+    if (stopped) return;
+    if (!opts.keep || !welcomed) {
+      stop();
+      opts.onClose?.();
+      return;
+    }
+    if (!lostAt) {
+      lostAt = Date.now();
+      opts.onLost?.();
+    }
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(open, Math.min(4000, 300 * 2 ** tries++) + Math.random() * 300);
+  }
+  function refused(reason) {
+    // While coming back, the old connection may still take our seat, or the relay may have just restarted.
+    if (opts.keep && welcomed && reason !== 'replaced' && (!lostAt || Date.now() - lostAt < GIVE_UP * 1000)) return lost();
+    stop();
+    opts.onError?.(reason);
     opts.onClose?.();
-  };
-  ws.onerror = () => opts.onError?.('relay-unreachable');
+  }
+  function whole(d, from) {
+    if (!d || d.piece === undefined) return d;
+    let p = pieces.get(from);
+    if (p?.id !== d.piece) pieces.set(from, (p = { id: d.piece, parts: [] }));
+    p.parts[d.i] = d.s;
+    if (p.parts.filter((s) => s !== undefined).length < d.of) return undefined;
+    pieces.delete(from);
+    return JSON.parse(p.parts.join(''));
+  }
+  function open() {
+    const q = new URLSearchParams(),
+      room = t.room || opts.room;
+    if (room) q.set('room', room);
+    if (isHost && room) q.set('host', '1');
+    for (const k of ['name', 'key', 'lag', 'jitter']) if (opts[k] != null && opts[k] !== '') q.set(k, opts[k]);
+    silent = 0;
+    heard = true;
+    try {
+      ws = new WebSocket(`${relay}/?${q}`);
+    } catch (_) {
+      return refused('relay-unreachable');
+    }
+    ws.onmessage = (e) => {
+      heard = true;
+      t.received++;
+      t.receivedBytes += e.data.length;
+      const m = JSON.parse(e.data);
+      switch (m.t) {
+        case 'welcome': {
+          const again = welcomed;
+          Object.assign(t, { id: m.id, room: m.room, hostId: m.hostId, open: true });
+          welcomed = true;
+          lostAt = tries = 0;
+          opts.onWelcome?.(m, again);
+          break;
+        }
+        case 'msg': {
+          const d = whole(m.d, m.from);
+          if (d !== undefined) opts.onMessage?.(d, m.from);
+          break;
+        }
+        case 'peer-join':
+          opts.onPeerJoin?.(m.id, m.name);
+          break;
+        case 'peer-leave':
+          pieces.delete(m.id);
+          opts.onPeerLeave?.(m.id);
+          break;
+        case 'host-away':
+          opts.onHostAway?.();
+          break;
+        case 'host-left':
+          stop();
+          opts.onHostLeft?.();
+          opts.onClose?.();
+          break;
+        case 'error':
+          if (m.reason !== 'bad-message') refused(m.reason);
+          break;
+        case 'pong':
+          t.rtt = performance.now() - m.c;
+          break;
+      }
+    };
+    ws.onclose = lost;
+    ws.onerror = () => {
+      if (!welcomed) opts.onError?.('relay-unreachable');
+    };
+  }
+  // Once a second: a ping, and a look whether anything at all has arrived since the last one.
+  const pingTimer = setInterval(() => {
+    if (!ws) return;
+    silent = heard ? 0 : silent + 1;
+    heard = false;
+    if (silent >= SILENT && (welcomed || ws.readyState === 1)) return lost();
+    if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'ping', c: performance.now() }));
+  }, 1000);
+  open();
   return t;
 }

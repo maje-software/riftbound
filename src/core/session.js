@@ -20,6 +20,14 @@ export const NET = {
   ents: new Map(),
   interps: new Map(),
   badge: null,
+  // Guest: the link to the host is interrupted ('' = fine). The own player stands still until it is back.
+  lost: '',
+  snapAt: 0,
+  snapN: 0,
+  joined: false,
+  // Host: players who lost their connection, by their key. They get their character back.
+  away: new Map(),
+  held: [],
 };
 // Test/debug hook. `?manual` stops the real-time loop so tests can step the simulation with a fixed dt.
 export const manualMode = new URLSearchParams(location.search).has('manual');

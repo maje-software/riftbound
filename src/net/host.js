@@ -30,7 +30,47 @@ import { chests } from '../world/chests.js';
 import { clampY, groundY, layerOf } from '../world/layers.js';
 import { cows, enemies } from '../world/map.js';
 
+// Every snapshot has a number (n) and carries only what changed since the one before; guests answer with the last number they
+// got (ak). If one is missing, or no answer comes, the guest gets everything anew (full): nobody stays out of step for long.
+const STALLED = 2500; // ms without an answer: stop sending, and try a full snapshot now and then
+const wrongPeers = new Map();
+
 // ---- Host side ----
+// Everything anew with the next snapshot.
+function resync(slot) {
+  const now = performance.now();
+  Object.assign(slot, {
+    enc: new DeltaEncoder(),
+    known: new Set(),
+    sentEnts: new Set(),
+    privDirty: true,
+    full: true,
+    resyncAt: now,
+    ackedAt: now,
+  });
+}
+function seat(slot, from, key) {
+  Object.assign(slot, { remote: true, peer: from, key, seq: 0, acked: 0, tpWrongAt: 0 });
+  Object.assign(slot.live, { holdAttack: false, aimWorld: null });
+  resync(slot);
+  NET.peers.set(from, slot);
+  NET.conn.send({ k: 'welcome', id: slot.id }, from);
+}
+// Somebody whom we know, with a new connection.
+function welcomeBack(slot, from, key) {
+  if (NET.peers.get(slot.peer) === slot) NET.peers.delete(slot.peer);
+  else {
+    NET.away.delete(key);
+    slots.push(slot);
+    slot.color = PLAYER_COLORS[freeColor(PLAYER_COLORS.indexOf(slot.color), slot)];
+    for (const o of NET.peers.values()) for (const k of ['a', 's', 'm']) o.enc.forget(k + slot.id);
+    emit({ type: 'toast', text: `${slot.name.toUpperCase()} IS BACK`, pid: 0 });
+  }
+  slot.actions.length = 0;
+  Object.assign(slot.sim, { talentsPaused: false, shopOpen: false }); // windows of a page that may have been reloaded
+  slot.avatar.tp = (slot.avatar.tp || 0) + 1; // go to where the host has you
+  seat(slot, from, key);
+}
 export function netHostReceive(d, from) {
   if (!d || typeof d !== 'object') return;
   const s = NET.peers.get(from);
@@ -48,6 +88,9 @@ export function netHostReceive(d, from) {
       return;
     }
     if (s) return;
+    const key = typeof d.key === 'string' && d.key ? d.key : null,
+      known = key && ([...NET.peers.values()].find((o) => o.key === key) || NET.away.get(key));
+    if (known && (slots.includes(known) || slots.length < 4)) return welcomeBack(known, from, key);
     if (slots.length >= 4) {
       NET.conn.send({ k: 'full' }, from);
       return;
@@ -55,21 +98,34 @@ export function netHostReceive(d, from) {
     const slot = addPlayer(String(d.name || 'Player').slice(0, 16));
     asPlayer(slot, () => chooseOrigin(d.classId, d.raceId, false));
     slot.color = PLAYER_COLORS[freeColor(d.color, slot)];
-    slot.remote = true;
-    slot.peer = from;
-    slot.enc = new DeltaEncoder();
-    slot.known = new Set();
-    slot.sentEnts = new Set();
-    slot.privDirty = true;
     slot.avatar.tp = 0;
-    NET.peers.set(from, slot);
-    NET.conn.send({ k: 'welcome', id: slot.id }, from);
+    seat(slot, from, key);
     emit({ type: 'toast', text: `${slot.name.toUpperCase()} JOINED THE HOLLOW`, pid: 0 });
     return;
   }
-  if (!s) return;
+  if (!s) {
+    // Somebody who thinks to be in the game, but isn't: ask for a proper introduction.
+    const now = performance.now();
+    if (d.k === 'state' && now - (wrongPeers.get(from) || 0) > 1000) {
+      wrongPeers.set(from, now);
+      NET.conn.send({ k: 'who' }, from);
+    }
+    return;
+  }
   if (d.k === 'state') {
-    const a = s.avatar;
+    const a = s.avatar,
+      now = performance.now();
+    if (d.ak > s.acked && d.ak <= s.seq) {
+      s.acked = d.ak;
+      s.ackedAt = now;
+    }
+    // The guest should have followed the last teleport long ago: it doesn't know of it.
+    if (d.tp === (a.tp || 0)) s.tpWrongAt = 0;
+    else if (!s.tpWrongAt) s.tpWrongAt = now;
+    else if (now - s.tpWrongAt > 3000) {
+      s.tpWrongAt = now;
+      resync(s);
+    }
     // Sanity check (catches bugs, not cheaters): ignore jumps no legal move could make (Riftstep + dash + walking).
     // Flying up into the sky and falling back down keeps the place on the map (player/flight.js).
     const jump = Number.isFinite(d.x) ? Math.hypot(d.x - a.x, groundY(d.y) - groundY(a.y)) : 0,
@@ -102,6 +158,8 @@ export function netHostReceive(d, from) {
     }
     s.live.holdAttack = !s.sim.talentsPaused && !s.sim.shopOpen && !!d.hold;
     s.live.aimWorld = d.aim && Number.isFinite(d.aim.x) ? { x: d.aim.x, y: d.aim.y } : null;
+  } else if (d.k === 'resync') {
+    if (performance.now() - s.resyncAt > 800) resync(s);
   } else if (d.k === 'act' && d.a && GUEST_ACTIONS.has(d.a.type)) {
     const a = { ...d.a };
     if (a.aim && Number.isFinite(a.aim.x)) s.live.aimWorld = { x: a.aim.x, y: a.aim.y };
@@ -123,12 +181,19 @@ export function netHostReceive(d, from) {
     });
   }
 }
+// After our own connection came back: who is still there?
+export function netHostReturned(peers) {
+  const here = new Set(peers.map((p) => p.id));
+  for (const id of [...NET.peers.keys()]) if (!here.has(id)) netHostPeerLeft(id);
+  for (const s of NET.peers.values()) resync(s);
+}
 export function netHostPeerLeft(peer) {
   const s = NET.peers.get(peer);
   if (!s) return;
   NET.peers.delete(peer);
   slots.splice(slots.indexOf(s), 1);
-  emit({ type: 'toast', text: `${s.name.toUpperCase()} LEFT`, pid: 0 });
+  if (s.key) NET.away.set(s.key, s);
+  emit({ type: 'toast', text: `${s.name.toUpperCase()} LOST THE CONNECTION OR LEFT`, pid: 0 });
 }
 function buildSnapshot(g, events) {
   const enc = g.enc,
@@ -231,17 +296,40 @@ function buildSnapshot(g, events) {
     minions: compact(minions.filter(near)),
   };
   msg.ev = events.filter((e) => eventVisibleTo(e, g));
+  msg.n = ++g.seq;
+  if (g.full) msg.full = 1;
+  g.full = false;
   return msg;
 }
 export function netHostSend(dt) {
   NET.sendAcc += dt;
   if (NET.sendAcc < 1 / NET.SEND_HZ) return;
   NET.sendAcc = 0;
-  const events = NET.outEvents.splice(0);
-  for (const e of events)
+  const fresh = NET.outEvents.splice(0);
+  for (const e of fresh)
     if (e.type === 'ui' && e.pid !== undefined) {
       const s = slotById(e.pid);
       if (s && s.remote) s.privDirty = true;
     }
-  for (const s of NET.peers.values()) NET.conn.send(buildSnapshot(s, events), s.peer);
+  // Our own line is down or overloaded: build nothing (the changes go with the next one), keep the latest events.
+  const events = [...NET.held, ...fresh];
+  NET.held = NET.conn.open && !NET.conn.busy() ? [] : events.slice(-200);
+  if (NET.held.length || !NET.conn.open || NET.conn.busy()) return;
+  const now = performance.now();
+  for (const s of NET.peers.values()) {
+    if (s.seq === s.acked) s.ackedAt = now;
+    else if (now - s.ackedAt > STALLED) {
+      if (now - s.resyncAt < STALLED) continue;
+      const since = s.ackedAt;
+      resync(s);
+      s.ackedAt = since; // one full snapshot, then wait for the answer again
+    }
+    try {
+      NET.conn.send(buildSnapshot(s, events), s.peer);
+    } catch (err) {
+      // Trouble with one guest must not stop the others from getting theirs.
+      console.error('snapshot for', s.name, err);
+      s.full = true;
+    }
+  }
 }

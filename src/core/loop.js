@@ -75,6 +75,14 @@ export function loop(ts, background = false) {
     return;
   }
   if (!background) lastRafAt = performance.now();
+  // One frame that fails must not stop the game for good (for a host: for everybody).
+  try {
+    frame(ts, background);
+  } finally {
+    if (!background) requestAnimationFrame(loop);
+  }
+}
+function frame(ts, background) {
   const elapsed = last ? ts - last : 16.67;
   last = ts;
   const dt = Math.min(elapsed / 1000, 0.1);
@@ -124,7 +132,6 @@ export function loop(ts, background = false) {
       qualityFrames = 0;
     }
   }
-  requestAnimationFrame(loop);
 }
 
 // Runs once at startup, called by main.js.

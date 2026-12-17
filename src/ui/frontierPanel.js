@@ -171,7 +171,7 @@ export function renderFrontPanel() {
       )
       .join(
         '',
-      )}</div><p id="bindStatus"></p><button data-resetbind="1">RESET KEYS</button><hr><p>Host campaign saves are local to this browser. Guests keep progression during the room session; reconnect persistence is not implemented.</p>${NET.role !== 'guest' ? '<button data-save="1">SAVE CAMPAIGN</button> <button data-resume="1">RELOAD SAVED CAMPAIGN</button> <button data-export="1">EXPORT SAVE</button> <label>IMPORT SAVE <input type="file" accept=".json,application/json" data-import="1"></label>' : ''}<p id="saveStatus"></p>`;
+      )}</div><p id="bindStatus"></p><button data-resetbind="1">RESET KEYS</button><hr><p>Host campaign saves are local to this browser. Guests keep their character while the room is open: after a lost connection the game comes back by itself, and reloading the page or opening the invite link again gives you the same character.</p>${NET.role !== 'guest' ? '<button data-save="1">SAVE CAMPAIGN</button> <button data-resume="1">RELOAD SAVED CAMPAIGN</button> <button data-export="1">EXPORT SAVE</button> <label>IMPORT SAVE <input type="file" accept=".json,application/json" data-import="1"></label>' : ''}<p id="saveStatus"></p>`;
 }
 export function frontierFrame(elapsed) {
   if (state.started && NET.role !== 'guest' && !manualMode) {

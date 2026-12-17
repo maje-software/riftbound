@@ -3,8 +3,9 @@ import { toast } from '../core/events.js';
 import { NET, NET_PARAMS } from '../core/session.js';
 import { enemyShots, localSlot, projectiles, slotById, slots } from '../core/state.js';
 import { fights } from '../encounters/fights.js';
-import { netGuestReceive, netGuestSend } from './guest.js';
-import { netHostPeerLeft, netHostReceive, netHostSend } from './host.js';
+import { linkLost, netGuestReceive, netGuestSend, watchHost } from './guest.js';
+import { netHostPeerLeft, netHostReceive, netHostReturned, netHostSend } from './host.js';
+import { newKey, seatKey } from './seat.js';
 import { compact } from './sync.js';
 import { connectRelay } from './transport.js';
 import { LOCAL_ONLY_EVENTS, flushEvents } from '../ui/applyEvents.js';
@@ -19,8 +20,10 @@ import { enemies } from '../world/map.js';
 // HP, quests. It streams a snapshot to each guest SEND_HZ times per second: only fields that changed, only
 // things near that guest, and each bullet/telegraph once when it spawns.
 // Messages (payload of the relay's {t:'send'}):
-//   guest -> host  {k:'join'} {k:'hello',name,seed} {k:'state',...} 20/s  {k:'act',a} {k:'hit',dmg,inv}
-//   host -> guest  {k:'seed',seed} {k:'welcome',id} {k:'full'} {k:'snap',...} 20/s
+//   guest -> host  {k:'join'} {k:'hello',key,name,seed} {k:'state',...} 20/s  {k:'act',a} {k:'hit',dmg,inv} {k:'resync'}
+//   host -> guest  {k:'seed',seed} {k:'welcome',id} {k:'full'} {k:'who'} {k:'snap',n,full?,...} 20/s
+// Broken connections: transport.js reconnects by itself, the host knows returning players by their key (seat.js), and
+// numbered snapshots show when one is missing (host.js: resync). Checked by tests/reconnect.mjs.
 // ===========================================================================================================
 export const GUEST_ACTIONS = new Set([
   'character',
@@ -97,13 +100,26 @@ export function netBadge() {
       'position:fixed;left:50%;bottom:140px;transform:translateX(-50%);z-index:4;padding:6px 12px;font:11px/1.5 system-ui;color:#cfe6f5;pointer-events:none;white-space:nowrap';
     document.body.appendChild(NET.badge);
   }
+  banner();
   const ping = NET.conn && NET.conn.rtt != null ? ` · ping ${Math.round(NET.conn.rtt)} ms` : '';
   NET.badge.textContent =
     NET.role === 'host'
       ? NET.room
-        ? `HOSTING · ROOM ${NET.room} · ${slots.length} player${slots.length > 1 ? 's' : ''}${ping}`
+        ? `${NET.lost ? 'RECONNECTING' : 'HOSTING'} · ROOM ${NET.room} · ${slots.length} player${slots.length > 1 ? 's' : ''}${ping}`
         : `HOSTING · ${NET.status}`
       : `ROOM ${NET.room || NET_PARAMS.get('mp')} · ${NET.status}${NET.status === 'connected' ? ` · ${slots.length} player${slots.length > 1 ? 's' : ''}` : ''}${ping}`;
+}
+// The large note while the link to the others is interrupted.
+let note = null;
+function banner() {
+  if (!note) {
+    note = document.createElement('div');
+    note.id = 'netLost';
+    note.className = 'panel';
+    document.body.appendChild(note);
+  }
+  note.textContent = NET.lost;
+  note.style.display = NET.lost ? 'block' : 'none';
 }
 export function netStart() {
   const mp = NET_PARAMS.get('mp');
@@ -112,12 +128,19 @@ export function netStart() {
     relay: NET_PARAMS.get('relay'),
     lag: NET_PARAMS.get('lag'),
     jitter: NET_PARAMS.get('jitter'),
+    keep: true,
     onError: (r) => {
       NET.status = 'error: ' + r;
       netBadge();
     },
     onClose: () => {
-      if (NET.status !== 'host left') NET.status = 'disconnected';
+      if (NET.status !== 'host left') NET.status = NET.status === 'error: replaced' ? 'opened in another window' : 'disconnected';
+      NET.lost =
+        NET.status === 'host left'
+          ? 'THE HOST LEFT · THE SESSION IS OVER'
+          : NET.status === 'disconnected'
+            ? 'CONNECTION LOST · RELOAD THE PAGE TO COME BACK'
+            : 'THIS GAME IS OPEN IN ANOTHER WINDOW';
       netBadge();
     },
   };
@@ -129,10 +152,18 @@ export function netStart() {
     NET.conn = connectRelay({
       ...common,
       name: localSlot.name,
-      onWelcome: (m) => {
+      key: newKey(),
+      onLost: () => {
+        NET.status = 'reconnecting…';
+        NET.lost = 'CONNECTION LOST · RECONNECTING…';
+        netBadge();
+      },
+      onWelcome: (m, again) => {
         NET.room = m.room;
         NET.status = 'hosting';
+        NET.lost = '';
         netBadge();
+        if (again) return netHostReturned(m.peers);
         showRoomInfo();
         lobbyStartButton(true, 'ENTER THE HOLLOW');
       },
@@ -148,6 +179,16 @@ export function netStart() {
       ...common,
       room: NET.room,
       name: localSlot.name,
+      key: seatKey(NET.room),
+      onLost: () => {
+        NET.status = 'reconnecting…';
+        linkLost('CONNECTION LOST · RECONNECTING…');
+        netBadge();
+      },
+      onHostAway: () => {
+        NET.lost = 'THE HOST LOST THE CONNECTION · WAITING…';
+        netBadge();
+      },
       onWelcome: () => NET.conn.send({ k: 'join' }, 'host'),
       onMessage: netGuestReceive,
       onHostLeft: () => {
@@ -159,7 +200,10 @@ export function netStart() {
     });
   }
   netBadge();
-  setInterval(netBadge, 1000);
+  setInterval(() => {
+    if (NET.role === 'guest') watchHost();
+    netBadge();
+  }, 1000);
 }
 export function pruneEnt(e) {
   const o = {};

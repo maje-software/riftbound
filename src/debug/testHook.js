@@ -355,6 +355,7 @@ export function setupTestHook() {
     net: () => ({
       role: NET.role,
       status: NET.status,
+      lost: NET.lost,
       room: NET.room,
       myId: NET.myId,
       players: slots.map((s) => ({

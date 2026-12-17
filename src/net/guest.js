@@ -25,6 +25,7 @@ import {
 import { blood } from '../encounters/blood.js';
 import { fights } from '../encounters/fights.js';
 import { worldRevision } from './joinSeed.js';
+import { seatKey } from './seat.js';
 import { GUEST_ACTIONS, HAZARD_LISTS, netBadge } from './replication.js';
 import { Interp } from './sync.js';
 import { abilityMove, dash, tickPlayerTimers, updateLocalPlayer } from '../player/movement.js';
@@ -36,6 +37,41 @@ import { chests } from '../world/chests.js';
 import { cows, enemies } from '../world/map.js';
 
 // ---- Guest side ----
+const introduce = () =>
+  NET.conn.send(
+    {
+      k: 'hello',
+      key: seatKey(NET.room),
+      name: localSlot.name,
+      color: profile.color,
+      classId: profile.classId,
+      raceId: profile.raceId,
+      seed: worldSeed,
+      revision: worldRevision(),
+    },
+    'host',
+  );
+let askedAt = 0;
+function askResync() {
+  const now = performance.now();
+  if (now - askedAt < 1000) return;
+  askedAt = now;
+  NET.conn.send({ k: 'resync' }, 'host');
+}
+// The connection is interrupted: stand still and say so, instead of walking about in a world that only we see.
+export function linkLost(why) {
+  NET.joined = false;
+  if (NET.myId != null) NET.lost = why;
+}
+// Once a second: is the host still sending?
+export function watchHost() {
+  if (!NET.joined || !NET.snapAt) return;
+  const quiet = performance.now() - NET.snapAt;
+  if (quiet > 3000) {
+    NET.lost ||= 'WAITING FOR THE HOST';
+    askResync();
+  }
+}
 export function netGuestReceive(d) {
   if (!d || typeof d !== 'object') return;
   if (d.k === 'seed') {
@@ -50,21 +86,12 @@ export function netGuestReceive(d) {
       location.replace('?' + q);
       return;
     } // rebuild the host's world
-    NET.conn.send(
-      {
-        k: 'hello',
-        name: localSlot.name,
-        color: profile.color,
-        classId: profile.classId,
-        raceId: profile.raceId,
-        seed: worldSeed,
-        revision: worldRevision(),
-      },
-      'host',
-    );
+    introduce();
     return;
   }
+  if (d.k === 'who') return introduce();
   if (d.k === 'welcome') {
+    Object.assign(NET, { joined: true, snapN: 0, snapAt: performance.now() });
     NET.myId = d.id;
     localSlot.id = d.id;
     NET.status = 'connected';
@@ -92,7 +119,25 @@ export function netGuestReceive(d) {
     netBadge();
     return;
   }
-  if (d.k === 'snap' && NET.myId != null) netGuestApply(d);
+  if (d.k !== 'snap' || !NET.joined) return;
+  NET.snapAt = performance.now();
+  // Each snapshot builds on the one before. If one is missing, everything after it would be wrong.
+  if (!d.full && d.n !== NET.snapN + 1) return askResync();
+  try {
+    if (d.full) forgetWorld();
+    netGuestApply(d);
+  } catch (err) {
+    console.error('snapshot', err);
+    if (performance.now() - askedAt > 5000) return askResync();
+  }
+  NET.snapN = d.n;
+  NET.lost = '';
+}
+// Before a full snapshot: everything that came from the host is sent again.
+function forgetWorld() {
+  NET.ents.clear();
+  NET.interps.clear();
+  for (const [, list] of HAZARD_LISTS()) list.length = 0;
 }
 function guestInterp(o, key) {
   let i = NET.interps.get(key);
@@ -203,7 +248,11 @@ function netGuestApply(m) {
   applyEnts(m.e, m.ids, enemies, 'e');
   applyEnts(m.c, m.cids, cows, 'e');
   const alive = new Set([...m.ids, ...m.cids]);
-  for (const id of NET.ents.keys()) if (!alive.has(id)) NET.ents.delete(id);
+  for (const id of NET.ents.keys())
+    if (!alive.has(id)) {
+      NET.ents.delete(id);
+      NET.interps.delete('e' + id);
+    }
   // Boss fights; entity references point at our copies of those enemies.
   const ref = (v) => (v && typeof v === 'object' && v.$e !== undefined ? NET.ents.get(v.$e) || null : v);
   for (const f of fights()) {
@@ -284,6 +333,10 @@ function guestAction(a) {
 // Guest tick: my own player and the hazards that can hit me; everything else comes from the host.
 export function guestUpdate(dt) {
   const me = localSlot;
+  if (NET.lost) {
+    me.actions.length = 0;
+    return;
+  }
   asPlayer(me, () => {
     state.input = { keys: { ...me.live.keys }, holdAttack: me.live.holdAttack, aimX: me.live.aimX, aimY: me.live.aimY };
     for (const a of me.actions.splice(0)) guestAction(a);
@@ -318,7 +371,7 @@ export function guestUpdate(dt) {
 }
 export function netGuestSend(dt) {
   NET.sendAcc += dt;
-  if (NET.sendAcc < 1 / NET.SEND_HZ || NET.myId == null) return;
+  if (NET.sendAcc < 1 / NET.SEND_HZ || !NET.joined) return;
   NET.sendAcc = 0;
   const a = localSlot.avatar,
     aim = aimWorldNow();
@@ -332,6 +385,7 @@ export function netGuestSend(dt) {
       wb: +a.walkBlend.toFixed(2),
       rh: +(localSlot.sim.rockHop || 0).toFixed(2),
       tp: a.tp || 0,
+      ak: NET.snapN,
       al: +(a.alt || 0).toFixed(2),
       fl: !!a.flying,
       hold: !!input.holdAttack,

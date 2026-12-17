@@ -204,9 +204,10 @@ export function makeSlot(id, name, parts) {
 const firstSim = {};
 export let newPlayerTemplate;
 // Adds another player next to the spawn point (local co-op testing now, network guests in Phase 4).
+let lastId = 1; // never given twice: guests and those who lost their connection remember them
 export function addPlayer(name) {
   const t = structuredClone(newPlayerTemplate),
-    id = slots.length ? Math.max(...slots.map((s) => s.id)) + 1 : 1;
+    id = (lastId = Math.max(lastId, ...slots.map((s) => s.id)) + 1);
   t.avatar.x = respawnPoint.x + 40 * id;
   t.avatar.y = respawnPoint.y + 30;
   return makeSlot(id, name || 'Player ' + id, {

@@ -17,6 +17,10 @@ Decisions that are easy to undo by mistake:
 - **Voices are switched off** (`VOICES_ON` in `audio/voices.js`), code kept: browser voices sounded bad, something better may come later.
 - **The Ember Shards, the beacon and the Rift Warden are gone on purpose.** Old saves still load.
 - **No friendly fire.** A party always serves the same side. Up to four players, all in Europe (about 100 ms lag).
+- **Online, nothing may be lost silently.** Snapshots are deltas, numbered (`n`), and guests answer with the last one they got (`ak`):
+  a gap or silence means a full resend (`resync()` in `net/host.js`). The relay never drops messages (it cuts a connection that
+  floods or can't keep up instead), the client reconnects by itself, and the host gives a returning guest its own character
+  by its seat key (`net/seat.js`). A relay that dropped messages under load was why guests froze for good with 3–4 players.
 - The atlas (G) has **no list of waypoints**: one travels by clicking on the map.
 - Bosses must punish running in circles: they aim ahead (`encounters/predict.js`), and every hit must have a visible warning first.
 - Forests were thinned several times on request (`TREE_DENSITY`); don't add trees without being asked.
@@ -106,6 +110,7 @@ Wished for later: weather that also follows the time of day, better voice acting
 | Saving and loading | `save/campaign.js` |
 | Online: what is sent / host / guest | `net/replication.js` / `net/host.js` / `net/guest.js` |
 | Online: connection, joining, deltas | `net/transport.js`, `net/joinSeed.js`, `net/sync.js`; server: `server/relay.js` |
+| Online: coming back after a lost connection (the key of each guest's seat) | `net/seat.js` (how it all fits: the top of `net/replication.js`) |
 | Page markup, styles | `index.html`, `styles.css` |
 
 **Foundation:** `main.js` (startup order) · `core/state.js` (all shared state, player slots) · `core/update.js` (one game tick) ·
@@ -183,6 +188,7 @@ While working, run only what you touched (these need `npm run dev`, and the ones
 | The war, soldiers, orders | `node tests/war.mjs` * |
 | Rivers, bridges, the city, placing things on the map, trees | `node tests/land.mjs` |
 | Online play / title screen | `npm run test:net` * / `npm run test:lobby` * |
+| Lost connections, reconnecting | `node tests/reconnect.mjs` (starts its own relay) |
 | Interface | `npm run smoke` |
 
 - **Golden replay:** a bot plays a fixed scenario and the state must match a recording. If it fails after a refactor, you broke something. Only if the gameplay change is *intended*, re-record with `-- --record` on both replay commands and say so in the commit.

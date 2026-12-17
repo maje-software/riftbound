@@ -8,6 +8,7 @@ import os from 'node:os';
 const RELAY_PORT = 8799, relayArgs = ['--relay', `ws://localhost:${RELAY_PORT}`];
 // Slowest first, so the last suite to start is a short one.
 const suites = [
+  ['network: four players, bad lines, coming back', 'tests/reconnect.mjs'],
   ['network: host + guest via relay', 'tests/net-test.mjs', [...relayArgs, '--only', 'play']],
   ['smoke: the real game in a browser', 'tests/smoke.mjs'],
   ['dungeon online', 'tests/covenant.mjs', [...relayArgs, '--only', 'onlineDungeon']],

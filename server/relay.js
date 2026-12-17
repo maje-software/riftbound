@@ -2,6 +2,8 @@
 //
 // Connect:  ws://HOST:PORT/?room=CODE      join an existing room
 //           ws://HOST:PORT/                create a new room (you become the host)
+//           &key=SECRET    proves after a lost connection that this is the same player: the old connection makes way at once.
+//                          For the host (&host=1) the room waits HOST_GRACE for its return, and is made again if it is gone.
 // Optional query params (testing):
 //   lag=MS      one-way delay added in BOTH directions for this connection (RTT to relay = 2*lag)
 //   jitter=MS   extra random 0..jitter ms per message (message order is preserved)
@@ -14,8 +16,9 @@
 //   {t:'welcome', id, room, hostId, peers:[{id,name}]}
 //   {t:'msg', from, d}
 //   {t:'peer-join', id, name}   {t:'peer-leave', id}
-//   {t:'host-left'}             the room is closed (v1: session ends when the host leaves)
-//   {t:'error', reason}         then the socket closes ('room-not-found' | 'room-full' | 'bad-message')
+//   {t:'host-away'}             the host's connection broke; the room waits for it ({t:'host-back'})
+//   {t:'host-left'}             the room is closed: the host left, or didn't come back
+//   {t:'error', reason}         then the socket closes ('room-not-found' | 'room-full' | 'replaced' | 'flood')
 //   {t:'pong', c}
 import http from 'node:http';
 import { WebSocketServer } from 'ws';
@@ -23,7 +26,12 @@ import { WebSocketServer } from 'ws';
 const PORT = Number(process.env.PORT) || 8787;
 const MAX_PLAYERS = 4;
 const MAX_MESSAGE_BYTES = 64 * 1024;
-const RATE_PER_SECOND = 120;   // messages per connection; excess is dropped
+// Messages per connection. After a hiccup of the line everything arrives at once, so the burst is generous. Nothing is ever
+// dropped silently: the game sends only changes, and one lost message would leave players frozen for each other.
+const RATE_PER_SECOND = 300, BURST = 6000;
+const MAX_WAITING_BYTES = 4 * 1024 * 1024; // for a receiver that doesn't keep up: then its connection is cut (it comes back)
+const HEARTBEAT = 10000;                   // connections that miss two of these are dead
+const HOST_GRACE = Number(process.env.HOST_GRACE) || 60000;
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I or O
 // Public deployment limits (environment variables):
 //   ALLOWED_ORIGINS  comma-separated websites allowed to connect, e.g. "https://name.github.io,http://localhost:5173".
@@ -62,8 +70,19 @@ function scheduler(conn) {
 
 function send(conn, msg) {
   const data = JSON.stringify(msg);
-  conn.outbound(() => { if (conn.ws.readyState === conn.ws.OPEN) conn.ws.send(data); });
+  conn.outbound(() => { 
+    if (conn.ws.readyState !== conn.ws.OPEN) return;
+    if (conn.ws.bufferedAmount > MAX_WAITING_BYTES) { conn.ws.terminate(); return; }
+    conn.ws.send(data);
+  });
 }
+// Half-dead connections (Wi-Fi gone, laptop closed) would otherwise keep their seat for many minutes.
+setInterval(() => {
+  for (const ws of wss.clients) {
+    if ((ws.missed = (ws.missed || 0) + 1) > 2) ws.terminate();
+    else ws.ping();
+  }
+}, HEARTBEAT).unref();
 
 // Plain HTTP answers health checks (and lets you open the URL in a browser to see it's alive).
 const server = http.createServer((req, res) => {
@@ -88,7 +107,8 @@ wss.on('connection', (ws, req) => {
     name: (q.get('name') || '').slice(0, 24) || 'Player',
     lag: clampInt(q.get('lag'), 0, 2000),
     jitter: clampInt(q.get('jitter'), 0, 1000),
-    tokens: RATE_PER_SECOND,
+    key: (q.get('key') || '').slice(0, 64),
+    tokens: BURST,
     lastRefill: Date.now(),
     room: null,
   };
@@ -96,26 +116,32 @@ wss.on('connection', (ws, req) => {
   conn.outbound = scheduler(conn);
 
   const wanted = (q.get('room') || '').toUpperCase();
-  let room;
-  if (!wanted) {
-    if (rooms.size >= MAX_ROOMS) { send(conn, { t: 'error', reason: 'server-full' }); conn.outbound(() => ws.close()); return; }
-    room = { code: makeCode(), hostId: conn.id, peers: new Map() };
+  const refuse = reason => { send(conn, { t: 'error', reason }); conn.outbound(() => ws.close()); };
+  ws.on('pong', () => { ws.missed = 0; });
+  ws.on('error', () => {});
+  let room = rooms.get(wanted);
+  const asHost = !!conn.key && q.get('host') === '1' && (room ? room.hostKey === conn.key : /^[A-Z]{5}$/.test(wanted));
+  if (!wanted || (asHost && !room)) {
+    if (rooms.size >= MAX_ROOMS) return refuse('server-full');
+    room = { code: wanted || makeCode(), hostId: conn.id, hostKey: conn.key, peers: new Map(), grace: null };
     rooms.set(room.code, room);
   } else {
-    room = rooms.get(wanted);
-    if (!room) { send(conn, { t: 'error', reason: 'room-not-found' }); conn.outbound(() => ws.close()); return; }
-    if (room.peers.size >= MAX_PLAYERS) { send(conn, { t: 'error', reason: 'room-full' }); conn.outbound(() => ws.close()); return; }
+    if (!room) return refuse('room-not-found');
+    // The same player again: the old connection is dead, or about to be.
+    if (conn.key) for (const p of [...room.peers.values()]) if (p.key === conn.key) replace(p);
+    if (asHost) { clearTimeout(room.grace); room.grace = null; room.hostId = conn.id; }
+    const hostSeat = room.grace ? 1 : 0; // kept free while the host is away
+    if (!asHost && room.peers.size + hostSeat >= MAX_PLAYERS) return refuse('room-full');
   }
   conn.room = room;
   const others = [...room.peers.values()].map(p => ({ id: p.id, name: p.name }));
   room.peers.set(conn.id, conn);
   send(conn, { t: 'welcome', id: conn.id, room: room.code, hostId: room.hostId, peers: others });
-  for (const p of room.peers.values()) if (p !== conn) send(p, { t: 'peer-join', id: conn.id, name: conn.name });
+  for (const p of room.peers.values()) if (p !== conn) send(p, asHost && wanted ? { t: 'host-back' } : { t: 'peer-join', id: conn.id, name: conn.name });
   log(`${conn.name}#${conn.id} joined ${room.code} (${room.peers.size}/${MAX_PLAYERS})${conn.lag || conn.jitter ? ` lag=${conn.lag}±${conn.jitter}` : ''}`);
 
   ws.on('message', raw => conn.inbound(() => handle(conn, raw)));
-  ws.on('close', () => conn.inbound(() => leave(conn)));
-  ws.on('error', () => {});
+  ws.on('close', code => conn.inbound(() => leave(conn, code)));
 });
 
 function handle(conn, raw) {
@@ -123,9 +149,9 @@ function handle(conn, raw) {
   if (!room || !rooms.has(room.code)) return;
   // Token-bucket rate limit.
   const now = Date.now();
-  conn.tokens = Math.min(RATE_PER_SECOND, conn.tokens + (now - conn.lastRefill) / 1000 * RATE_PER_SECOND);
+  conn.tokens = Math.min(BURST, conn.tokens + (now - conn.lastRefill) / 1000 * RATE_PER_SECOND);
   conn.lastRefill = now;
-  if (conn.tokens < 1) return;
+  if (conn.tokens < 1) { send(conn, { t: 'error', reason: 'flood' }); conn.outbound(() => conn.ws.terminate()); return; }
   conn.tokens -= 1;
 
   let msg;
@@ -141,19 +167,32 @@ function handle(conn, raw) {
   }
 }
 
-function leave(conn) {
+function replace(old) {
+  send(old, { t: 'error', reason: 'replaced' });
+  old.outbound(() => old.ws.close());
+  setTimeout(() => old.ws.terminate(), 3000).unref();
+  old.room.peers.delete(old.id);
+  if (old.id !== old.room.hostId) for (const p of old.room.peers.values()) send(p, { t: 'peer-leave', id: old.id });
+}
+function closeRoom(room) {
+  for (const p of room.peers.values()) { send(p, { t: 'host-left' }); p.outbound(() => p.ws.close()); }
+  rooms.delete(room.code);
+  log(`room ${room.code} closed (host left)`);
+}
+
+function leave(conn, code) {
   const room = conn.room;
   if (!room || !room.peers.has(conn.id)) return;
   room.peers.delete(conn.id);
   log(`${conn.name}#${conn.id} left ${room.code}`);
   if (conn.id === room.hostId) {
-    for (const p of room.peers.values()) { send(p, { t: 'host-left' }); p.outbound(() => p.ws.close()); }
-    rooms.delete(room.code);
-    log(`room ${room.code} closed (host left)`);
+    // 1000 and 1001: closed on purpose (the tab was closed). Anything else: the line broke, so wait.
+    if (!conn.key || code === 1000 || code === 1001) return closeRoom(room);
+    for (const p of room.peers.values()) send(p, { t: 'host-away' });
+    room.grace = setTimeout(() => closeRoom(room), HOST_GRACE);
     return;
   }
   for (const p of room.peers.values()) send(p, { t: 'peer-leave', id: conn.id });
-  if (!room.peers.size) rooms.delete(room.code);
 }
 
 function log(s) { console.log(new Date().toISOString().slice(11, 19), s); }

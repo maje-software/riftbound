@@ -1981,7 +1981,7 @@ function netName(){return (NET_PARAMS.get('name')||(NET.role==='host'?'Host':'Gu
 function netBadge(){
  if(!NET.badge){NET.badge=document.createElement('div');NET.badge.id='netBadge';NET.badge.className='panel';NET.badge.style.cssText='position:fixed;left:50%;bottom:140px;transform:translateX(-50%);z-index:20;padding:6px 12px;font:11px/1.5 system-ui;color:#cfe6f5;pointer-events:none;white-space:nowrap';document.body.appendChild(NET.badge);}
  const ping=NET.conn&&NET.conn.rtt!=null?` · ping ${Math.round(NET.conn.rtt)} ms`:'';
- NET.badge.textContent=NET.role==='host'?(NET.room?`HOSTING · ROOM ${NET.room} · ${slots.length} player${slots.length>1?'s':''}${ping}`:`HOSTING · ${NET.status}`):`ROOM ${NET.room||NET_PARAMS.get('mp')} · ${NET.status}${ping}`;
+ NET.badge.textContent=NET.role==='host'?(NET.room?`HOSTING · ROOM ${NET.room} · ${slots.length} player${slots.length>1?'s':''}${ping}`:`HOSTING · ${NET.status}`):`ROOM ${NET.room||NET_PARAMS.get('mp')} · ${NET.status}${NET.status==='connected'?` · ${slots.length} player${slots.length>1?'s':''}`:''}${ping}`;
 }
 function netStart(){
  const mp=NET_PARAMS.get('mp');if(!mp)return;
@@ -2246,12 +2246,20 @@ function drawInterpolated(alpha){
  const cx=cam.x,cy=cam.y;cam.x=clamp(player.x-W/2,0,Math.max(0,world.w-W));cam.y=clamp(player.y-H/2,0,Math.max(0,world.h-H));
  try{draw();}finally{for(let i=0;i<moved.length;i+=3){moved[i].x=moved[i+1];moved[i].y=moved[i+2];}cam.x=cx;cam.y=cy;}
 }
-function loop(ts){if(manualMode){requestAnimationFrame(loop);return;}const elapsed=last?ts-last:16.67;last=ts;const dt=Math.min(elapsed/1000,.10);
+// Online games: browsers pause requestAnimationFrame in hidden or fully covered windows, which would freeze
+// the world for everyone (host) or stop your character (guest). A worker timer (not paused) keeps the
+// simulation and network running while hidden; it skips drawing.
+let lastRafAt=0;
+if(NET_PARAMS.get('mp')&&typeof Worker!=='undefined'){
+ const ticker=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'],{type:'text/javascript'})));
+ ticker.onmessage=()=>{const now=performance.now();if(now-lastRafAt>120)loop(now,true);};
+}
+function loop(ts,background=false){if(manualMode){if(!background)requestAnimationFrame(loop);return;}if(!background)lastRafAt=performance.now();const elapsed=last?ts-last:16.67;last=ts;const dt=Math.min(elapsed/1000,.10);
  tickAcc+=dt;let ticks=0;
  driveBots(dt);
  while(tickAcc>=TICK&&ticks<MAX_TICKS_PER_FRAME){rememberPositions();update(TICK);flushEvents();tickAcc-=TICK;ticks++;}
  if(ticks===MAX_TICKS_PER_FRAME)tickAcc=Math.min(tickAcc,TICK);
- netFrame(dt);updateEffects(dt);renderHud();if(ts-lastSkillPaint>=65){updateSkillHud();lastSkillPaint=ts;}updateAudio();drawInterpolated(tickAcc/TICK);
+ netFrame(dt);if(background)return;updateEffects(dt);renderHud();if(ts-lastSkillPaint>=65){updateSkillHud();lastSkillPaint=ts;}updateAudio();drawInterpolated(tickAcc/TICK);
  // Adjust only after sustained slow frames, not isolated spikes. CSS HUD remains full resolution.
  if(state.started&&!state.talentsPaused&&!state.dead&&!state.won&&!document.hidden){qualityTime+=elapsed;qualityFrames++;qualityCooldown=Math.max(0,qualityCooldown-elapsed);if(qualityTime>=1600){const ms=qualityTime/qualityFrames;if(ms>20.5&&renderQuality>.56&&qualityCooldown===0){renderQuality=Math.max(.56,renderQuality-.14);resize();qualityCooldown=2400;}qualityTime=0;qualityFrames=0;}}
  requestAnimationFrame(loop);

@@ -115,6 +115,21 @@ try {
   await guest.close(); await wait(1500);
   results.playersOnHostAfterLeave = (await net(host)).players.length;
   check(results.playersOnHostAfterLeave === 1, 'host still lists the guest after it left');
+  // 8. Host window hidden behind the guest (one normal browser, no anti-throttling flags): the world must
+  //    keep running and streaming, or the guest sees a frozen game.
+  const plain = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new', defaultViewport: { width: 1280, height: 800 } });
+  browsers.push(plain);
+  const h2 = await plain.newPage(); h2.on('pageerror', e => problems.push('hidden host page error: ' + e.message));
+  await h2.goto(base + `?mp=new&name=Hidden${relayQ}`, { waitUntil: 'load' }); await h2.click('#start');
+  check(await until(h2, () => !!window.__riftboundDebug.net().room), 'hidden-host test: no room');
+  const room2 = (await net(h2)).room;
+  const g2 = await plain.newPage(); await g2.goto(base + `?mp=${room2}&name=Front${relayQ}`, { waitUntil: 'load' });
+  await g2.bringToFront();
+  check(await until(g2, () => window.__riftboundDebug.net().status === 'connected', 10000), 'hidden-host test: guest did not connect');
+  await wait(1000);
+  const r0 = (await net(g2)).received; await wait(2000); const r1 = (await net(g2)).received;
+  results.hiddenHost = { hostHidden: await h2.evaluate(() => document.hidden), guestDownloadKBs: Math.round((r1 - r0) / 2 / 102.4) / 10, playersOnGuest: (await net(g2)).players.length };
+  check(results.hiddenHost.guestDownloadKBs > 3 && results.hiddenHost.playersOnGuest === 2, 'world froze while the host window was hidden');
 } catch (e) { problems.push('test crashed: ' + e.message); }
 
 for (const b of browsers) await b.close();

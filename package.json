@@ -6,12 +6,18 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "smoke": "node tests/smoke.mjs"
+    "smoke": "node tests/smoke.mjs",
+    "relay": "node server/relay.js",
+    "dev:lan": "vite --host",
+    "test:spike": "node tests/spike2tabs.mjs"
   },
   "type": "module",
   "devDependencies": {
     "puppeteer-core": "^26.2.0",
     "vite": "^8.4.4"
   },
-  "private": true
+  "private": true,
+  "dependencies": {
+    "ws": "^8.23.3"
+  }
 }

@@ -93,6 +93,14 @@ Check early whether the relay setup and lag feel acceptable, before the big refa
 
 **Done when:** you've seen two players walking around together and you know how the lag feels. Then **delete the hack**, keep only the relay.
 
+> **Status: built and tested automatically (2026-12-17). Waiting for a hands-on feel check before the hack is deleted.**
+> - `server/relay.js` (keep): rooms with 5-letter codes, first connection is host, `to: all|host|<id>` forwarding, max 4 players, 64 KB messages, 120 msgs/s rate limit, host leaving closes the room, `lag`/`jitter` simulation (order-preserving). Verified: unknown room, full room, targeted messages, flood limiting, host-left.
+> - `src/netSpike.js` + 3 lines in `src/game.js` tagged `netSpike` (throwaway): sends own position 20×/s, draws other players as name-tagged ghosts interpolated 100 ms in the past, status box with room code and ping.
+> - `tests/spike2tabs.mjs` (throwaway): two headless browsers through the relay. Passed at 0, 50±10, 100±20, 150±30 ms.
+> - **Lag parameter meaning:** `lag` is one player's one-way delay to the relay, applied in both directions. Delay *between* two players ≈ both players' lags added together (+ the 100 ms smoothing). A realistic Europe game is `lag=25`–`50` on each tab (≈ 50–100 ms between players).
+> - Learned: tabs in the same window can't both run, because the browser pauses the game loop of hidden tabs. Test with two separate windows side by side.
+> - Removed later in Phase 4 from the relay: room expiry after 5 minutes (rooms are currently deleted as soon as they're empty; this only matters once reconnect exists).
+
 ## Phase 1: Deterministic world
 
 1. Add a seeded RNG (e.g. mulberry32): `createRng(seed)`.

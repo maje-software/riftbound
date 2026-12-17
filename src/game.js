@@ -1,3 +1,4 @@
+import * as netSpike from './netSpike.js'; // netSpike: phase 0.5 throwaway
 (()=>{
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d',{alpha:false});
 let W=innerWidth,H=innerHeight,DPR=1,renderQuality=1;
@@ -1360,6 +1361,7 @@ function draw(){
  drawVoidHazards();
  // Red demon samurai, with independent gun aim and death animation.
  drawSamurai();
+ netSpike.eachGhost((s,g)=>{const keep={...player},hop=rockHop;Object.assign(player,s,{inv:0,emberRegenBuff:0});rockHop=0;ctx.save();ctx.globalAlpha=.9;drawSamurai();ctx.restore();Object.assign(player,keep);rockHop=hop;ctx.save();ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.fillStyle='#000a';ctx.fillText(g.name,s.x+1,s.y-55);ctx.fillStyle=g.color;ctx.fillText(g.name,s.x,s.y-56);ctx.restore();}); // netSpike
  // world boundary
  ctx.strokeStyle='#17212c';ctx.lineWidth=8;ctx.strokeRect(4,4,world.w-8,world.h-8);
  ctx.restore();
@@ -1636,7 +1638,7 @@ function updatePaleHud(){const v=voidEncounter;const show=player.x>=whiteBorder;
 
 let last=0,qualityTime=0,qualityFrames=0,qualityCooldown=0,lastSkillPaint=-100;updateSkillHud();
 function loop(ts){const elapsed=last?ts-last:16.67;last=ts;const dt=Math.min(elapsed/1000,.10),steps=Math.max(1,Math.ceil(dt/.025));
- for(let i=0;i<steps;i++)update(dt/steps);if(ts-lastSkillPaint>=65){updateSkillHud();lastSkillPaint=ts;}updateAudio();draw();
+ for(let i=0;i<steps;i++)update(dt/steps);netSpike.tick(player,started);if(ts-lastSkillPaint>=65){updateSkillHud();lastSkillPaint=ts;}updateAudio();draw();
  // Adjust only after sustained slow frames, not isolated spikes. CSS HUD remains full resolution.
  if(started&&!talentsPaused&&!dead&&!won&&!document.hidden){qualityTime+=elapsed;qualityFrames++;qualityCooldown=Math.max(0,qualityCooldown-elapsed);if(qualityTime>=1600){const ms=qualityTime/qualityFrames;if(ms>20.5&&renderQuality>.56&&qualityCooldown===0){renderQuality=Math.max(.56,renderQuality-.14);resize();qualityCooldown=2400;}qualityTime=0;qualityFrames=0;}}
  requestAnimationFrame(loop);

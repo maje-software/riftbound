@@ -10,6 +10,28 @@ function setShake(v){emit({type:'shake',v,mode:'set'});}
 function shakeAtLeast(v){emit({type:'shake',v,mode:'atLeast'});}
 function uiChanged(what){emit({type:'ui',what});}
 function addDamageNumber(n){emit({type:'damageNumber',n});}
+// Player input. The client keeps the live input; each tick the simulation works on a copy (state.input).
+// One-off actions (cast, dash, interact, buy...) are queued by input handlers and applied at the start
+// of the next tick, before any pause/death checks, so menus can still be closed while the game is paused.
+const input={keys:{},holdAttack:false,aimX:0,aimY:0};
+state.input={keys:{},holdAttack:false,aimX:0,aimY:0};
+const actionQueue=[];
+function queueAction(a){actionQueue.push(a);}
+function applyActions(){for(const a of actionQueue.splice(0))applyAction(a);}
+function applyAction(a){switch(a.type){
+ case 'cast':castSlot(a.slot);break;
+ case 'attack':if(a.aim)player.face=Math.atan2(a.aim.y-player.y,a.aim.x-player.x);cast();break;
+ case 'dash':dash(a.allowSkip!==false);break;
+ case 'interact':interact();break;
+ case 'moveTo':state.moveTarget=a.x==null?null:{x:a.x,y:a.y};break;
+ case 'equip':if(!state.dead&&!state.won)equipRelic(a.index);break;
+ case 'buy':buyOffer(a.index);break;
+ case 'talent':spendTalent(a.tree,a.node);break;
+ case 'openTalents':openTalents();break;
+ case 'closeTalents':closeTalents();break;
+ case 'closeShop':if(state.shopOpen)closeShop();break;
+}}
+function clearInput(){input.keys={};input.holdAttack=false;}
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d',{alpha:false});
 let W=innerWidth,H=innerHeight,DPR=1,renderQuality=1;
 function resize(){W=innerWidth;H=innerHeight;DPR=Math.min(devicePixelRatio||1,1,Math.sqrt(1050000/(W*H)))*renderQuality;canvas.width=Math.max(1,Math.round(W*DPR));canvas.height=Math.max(1,Math.round(H*DPR));canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='low';}
@@ -118,8 +140,8 @@ function renderGear(){
 }
 
 
-let keys={};state.started=false;state.won=false;state.dead=false;let shake=0;state.time=0;let toastTimer=0;let near=null;state.moveTarget=null;
-state.talentsPaused=false;let heldCast=false;let aimScreenX=0;let aimScreenY=0;state.rockHop=0;state.rockHopPhase=0;
+state.started=false;state.won=false;state.dead=false;let shake=0;state.time=0;let toastTimer=0;let near=null;state.moveTarget=null;
+state.talentsPaused=false;state.rockHop=0;state.rockHopPhase=0;
 let lightningFlash=0,lightningTimer=2.8+Math.random()*3.5,lightningForkSeed=Math.random()*9999;
 const shards=[{x:560,y:330,got:false},{x:1510,y:420,got:false},{x:1710,y:1220,got:false}];
 const shrine={x:1080,y:810,active:false};
@@ -449,7 +471,7 @@ function castSlot(index){
  if(!state.started||state.dead||state.won||state.talentsPaused||blood.state==='summoning')return;
  state.selectedSkill=index;
  if(mouseWorld.known){
-  mouseWorld.x=aimScreenX+cam.x;mouseWorld.y=aimScreenY+cam.y;
+  mouseWorld.x=state.input.aimX+cam.x;mouseWorld.y=state.input.aimY+cam.y;
   player.face=Math.atan2(mouseWorld.y-player.y,mouseWorld.x-player.x);
  }
  cast(index);uiChanged('skills');
@@ -470,9 +492,11 @@ function cast(index=0){
 const skillUI=Array.from(document.querySelectorAll('.skill-slot'),(b,i)=>({b,number:b.querySelector('.cooldown-number'),shade:b.querySelector('.cooldown-shade'),xp:document.getElementById('skillxp'+i),state:'',lastNumber:'',lastShade:'',lastXp:'',flashUntil:0}));
 function updateSkillHud(){skills.forEach((sk,i)=>{const u=skillUI[i],cd=state.skillCooldowns[i],slotState=cd>0?'cooling':player.energy<sk.cost?'no-energy':'ready';if(slotState!==u.state){const flash=u.state!==''&&slotState==='ready';u.b.classList.remove('cooling','no-energy','ready','ready-flash');u.b.classList.add(slotState);u.state=slotState;if(flash){u.flashUntil=state.time+.68;u.b.classList.add('ready-flash');}else u.flashUntil=0;}if(u.flashUntil&&state.time>=u.flashUntil){u.b.classList.remove('ready-flash');u.flashUntil=0;}const num=cd>0?(Math.ceil(cd*10)/10).toFixed(1):slotState==='no-energy'?'LOW':'';if(num!==u.lastNumber){u.number.textContent=num;u.lastNumber=num;}const shade=cd>0?`scaleY(${Math.ceil(cd/sk.cd*20)/20})`:'scaleY(0)';if(shade!==u.lastShade){u.shade.style.transform=shade;u.lastShade=shade;}const xp=`Lv ${sk.level} · ${sk.xp}/${sk.next}`;if(xp!==u.lastXp){u.xp.textContent=xp;u.lastXp=xp;}u.b.classList.toggle('active',i===state.selectedSkill);});}
 function renderTalents(){const labels=[["Ember damage +7","Bolt speed +45","Ember damage +5"],["Nova radius +25","Nova damage +8","Slow lasts longer"],["Chain hits +1","Chain damage +9","Chain range +40"],["Healing +12","Restore +5 energy","Healing +20%"],["Riftstep distance +35","Extra invulnerability","Rift burst damage +8"]];document.getElementById("talentgrid").innerHTML=skills.map((sk,i)=>`<section class="talent-branch"><h3>${sk.name} · LEVEL ${sk.level}</h3><p>${sk.xp}/${sk.next} category XP · ${sk.points} talent point(s)</p>${labels[i].map((label,j)=>`<button data-talent="${i}" data-node="${j}" ${sk.points<=0||sk.talents[j]>=3?"disabled":""}>${label} · RANK ${sk.talents[j]}/3</button>`).join("")}</section>`).join("");document.getElementById("talentpoints").textContent="Talent points are earned separately in each spell category."}
-function clearControls(){keys={};heldCast=false;state.moveTarget=null;}
-function openTalents(){if(state.shopOpen||!state.started||state.dead||state.won||blood.state==='summoning')return;state.talentsPaused=true;clearControls();renderTalents();document.getElementById("talents").style.display="grid";document.getElementById('talentpoints').textContent+=' · GAME PAUSED';}
-function closeTalents(){document.getElementById("talents").style.display="none";state.talentsPaused=false;clearControls();}
+// Simulation-side: clears this tick's input copy and the move target, and tells the client to drop its live input.
+function clearControls(){state.input.keys={};state.input.holdAttack=false;state.moveTarget=null;emit({type:'clearInput'});}
+function openTalents(){if(state.shopOpen||!state.started||state.dead||state.won||blood.state==='summoning')return;state.talentsPaused=true;clearControls();uiChanged('openTalents');}
+function closeTalents(){state.talentsPaused=false;clearControls();uiChanged('closeTalents');}
+function spendTalent(i,j){const sk=skills[i];if(sk&&sk.points>0&&sk.talents[j]<3){sk.points--;sk.talents[j]++;uiChanged('talents');toast(`${sk.name} talent upgraded`)}}
 const projectiles=[],enemyShots=[],pickups=[],particles=[],damageNumbers=[],frostNovaFx=[],stormZones=[],bloodArcFx=[];
 const mouseWorld={x:0,y:0,known:false};
 function aggroMobOnDamage(target){
@@ -516,7 +540,7 @@ function damageCow(cow,amount,skillIndex=0){
 }
 
 function dash(allowSkip=true){if(state.talentsPaused||!state.started||state.dead||state.won||voidEncounter.state==='summoning')return;if(blood.state==='summoning'){if(allowSkip){completeBloodSummon(true);clearControls();}return;}if(player.dashCd>0||player.energy<12)return;player.energy-=12;gameSfx('dash');player.dash=PLAYER_DASH_DURATION;player.dashCd=.75;player.inv=.24;
- let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
+ let dx=(state.input.keys.d||state.input.keys.arrowright?1:0)-(state.input.keys.a||state.input.keys.arrowleft?1:0),dy=(state.input.keys.s||state.input.keys.arrowdown?1:0)-(state.input.keys.w||state.input.keys.arrowup?1:0);
  if(!dx&&!dy&&state.moveTarget){dx=state.moveTarget.x-player.x;dy=state.moveTarget.y-player.y;}
  if(!dx&&!dy){dx=Math.cos(player.face);dy=Math.sin(player.face);}
  const length=Math.hypot(dx,dy)||1;player.dashX=dx/length;player.dashY=dy/length;}
@@ -550,33 +574,32 @@ startButton.addEventListener('pointerup',e=>{e.preventDefault();start();});
 document.getElementById('overlay').addEventListener('click',e=>{
  if(e.target===startButton||startButton.contains(e.target))start();
 });
-addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(k==='m'&&!e.repeat){toggleGameAudio();return}if(state.dead||state.won)return;if(state.shopOpen){if(k==='escape'||k==='e'){if(!e.repeat)closeShop();}return;}if(k==='t'){if(!e.repeat){if(state.talentsPaused)closeTalents();else openTalents();}return;}if(state.talentsPaused){if(k==='escape'){e.preventDefault();closeTalents();}return;}if(!state.started&&(k==='enter'||k===' ')){e.preventDefault();start();return;}if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();keys[k]=true;if(k===' '||k==='shift'){if(!e.repeat)dash(k===' ');}if(k>='1'&&k<='5'){e.preventDefault();if(!e.repeat)castSlot(Number(k)-1);return;}if(k==='j'||k==='k')cast();if((k==='e'||k==='enter')&&!e.repeat)interact();if(!e.repeat&&k==='c'){renderGear();togglePanel('characterPanel')}if(!e.repeat&&k==='b'){renderBag();togglePanel('bagPanel')}if(k==='escape'&&state.started){clearControls();state.started=false;document.getElementById('overlay').style.display='grid';document.getElementById('card').innerHTML='<div class="eyebrow">PAUSED</div><h1>RIFT<span>BOUND</span></h1><p>The Hollow can wait.</p><button id="resume">RETURN TO THE HOLLOW</button>';document.getElementById('resume').onclick=()=>{state.started=true;initAudio();document.getElementById('overlay').style.display='none'}}});
-addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-document.querySelectorAll('.skill-slot').forEach(b=>{b.addEventListener('click',()=>{castSlot(Number(b.dataset.skill));b.blur();});});
-document.getElementById('closeTalents').addEventListener('click',closeTalents);
+addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(k==='m'&&!e.repeat){toggleGameAudio();return}if(state.dead||state.won)return;if(state.shopOpen){if(k==='escape'||k==='e'){if(!e.repeat)queueAction({type:'closeShop'});}return;}if(k==='t'){if(!e.repeat)queueAction({type:state.talentsPaused?'closeTalents':'openTalents'});return;}if(state.talentsPaused){if(k==='escape'){e.preventDefault();queueAction({type:'closeTalents'});}return;}if(!state.started&&(k==='enter'||k===' ')){e.preventDefault();start();return;}if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();input.keys[k]=true;if(k===' '||k==='shift'){if(!e.repeat)queueAction({type:'dash',allowSkip:k===' '});}if(k>='1'&&k<='5'){e.preventDefault();if(!e.repeat)queueAction({type:'cast',slot:Number(k)-1});return;}if(k==='j'||k==='k')queueAction({type:'attack'});if((k==='e'||k==='enter')&&!e.repeat)queueAction({type:'interact'});if(!e.repeat&&k==='c'){renderGear();togglePanel('characterPanel')}if(!e.repeat&&k==='b'){renderBag();togglePanel('bagPanel')}if(k==='escape'&&state.started){clearInput();queueAction({type:'moveTo',x:null});state.started=false;document.getElementById('overlay').style.display='grid';document.getElementById('card').innerHTML='<div class="eyebrow">PAUSED</div><h1>RIFT<span>BOUND</span></h1><p>The Hollow can wait.</p><button id="resume">RETURN TO THE HOLLOW</button>';document.getElementById('resume').onclick=()=>{state.started=true;initAudio();document.getElementById('overlay').style.display='none'}}});
+addEventListener('keyup',e=>input.keys[e.key.toLowerCase()]=false);
+document.querySelectorAll('.skill-slot').forEach(b=>{b.addEventListener('click',()=>{queueAction({type:'cast',slot:Number(b.dataset.skill)});b.blur();});});
+document.getElementById('closeTalents').addEventListener('click',()=>queueAction({type:'closeTalents'}));
 document.getElementById('closeCharacter').addEventListener('click',()=>togglePanel('characterPanel'));
 document.getElementById('closeBag').addEventListener('click',()=>togglePanel('bagPanel'));
 document.getElementById('characterPanel').addEventListener('click',e=>{if(e.target.id==='characterPanel')togglePanel('characterPanel')});
 document.getElementById('bagPanel').addEventListener('click',e=>{if(e.target.id==='bagPanel')togglePanel('bagPanel')});
 renderGear();renderBag();
-document.getElementById('talents').addEventListener('click',e=>{if(e.target.id==='talents')closeTalents();const b=e.target.closest('[data-talent]');if(!b)return;const i=Number(b.dataset.talent),j=Number(b.dataset.node),sk=skills[i];if(sk.points>0&&sk.talents[j]<3){sk.points--;sk.talents[j]++;renderTalents();toast(`${sk.name} talent upgraded`)}});
+document.getElementById('talents').addEventListener('click',e=>{if(e.target.id==='talents')queueAction({type:'closeTalents'});const b=e.target.closest('[data-talent]');if(!b)return;queueAction({type:'talent',tree:Number(b.dataset.talent),node:Number(b.dataset.node)});});
 
-document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true;if(k==='j')cast();if(k===' ')dash()});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();input.keys[k]=true;if(k==='j')queueAction({type:'attack'});if(k===' ')queueAction({type:'dash'})});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>input.keys[k]=false))});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
-function updateAim(e){aimScreenX=e.clientX;aimScreenY=e.clientY;mouseWorld.x=aimScreenX+cam.x;mouseWorld.y=aimScreenY+cam.y;mouseWorld.known=true;}
-canvas.addEventListener('pointermove',e=>{updateAim(e);if(heldCast&&!(e.buttons&1))heldCast=false;});
-addEventListener('pointerup',e=>{if(e.button===0)heldCast=false;});
-addEventListener('pointercancel',()=>heldCast=false);canvas.addEventListener('pointerleave',()=>heldCast=false);
-addEventListener('blur',clearControls);document.addEventListener('visibilitychange',()=>{if(document.hidden)clearControls();});
+function updateAim(e){input.aimX=e.clientX;input.aimY=e.clientY;mouseWorld.x=input.aimX+cam.x;mouseWorld.y=input.aimY+cam.y;mouseWorld.known=true;}
+canvas.addEventListener('pointermove',e=>{updateAim(e);if(input.holdAttack&&!(e.buttons&1))input.holdAttack=false;});
+addEventListener('pointerup',e=>{if(e.button===0)input.holdAttack=false;});
+addEventListener('pointercancel',()=>input.holdAttack=false);canvas.addEventListener('pointerleave',()=>input.holdAttack=false);
+const dropInput=()=>{clearInput();queueAction({type:'moveTo',x:null});};addEventListener('blur',dropInput);document.addEventListener('visibilitychange',()=>{if(document.hidden)dropInput();});
 canvas.addEventListener('pointerdown',e=>{
  if(!state.started||state.talentsPaused||state.dead||state.won||blood.state==='summoning')return;
  updateAim(e);const sx=mouseWorld.x,sy=mouseWorld.y;
  if(e.button===2){
-  state.moveTarget={x:clamp(sx,player.r,world.w-player.r),y:clamp(sy,player.r,world.h-player.r)};
+  queueAction({type:'moveTo',x:clamp(sx,player.r,world.w-player.r),y:clamp(sy,player.r,world.h-player.r)});
  }else if(e.button===0){
-  heldCast=true;
-  player.face=Math.atan2(sy-player.y,sx-player.x);
-  cast();
+  input.holdAttack=true;
+  queueAction({type:'attack',aim:{x:sx,y:sy}});
  }
 });
 // One-time optional world boss; never overwrites the original Rift Warden.
@@ -774,6 +797,7 @@ function updateDogmonkey(e,dt){
 }
 
 function update(dt){
+ state.input={keys:{...input.keys},holdAttack:input.holdAttack,aimX:input.aimX,aimY:input.aimY};applyActions();
  if(state.dead){if(state.deathSequence&&state.deathAge<DEATH_DURATION){state.deathAge=Math.min(DEATH_DURATION,state.deathAge+dt);state.time+=dt;if(state.deathAge>=DEATH_DURATION)respawnPlayer();}return;}
  if(state.talentsPaused)return;
  state.time+=dt;
@@ -851,7 +875,7 @@ function update(dt){
   }
   if(storm.age>=storm.duration)stormZones.splice(si,1);
  }
- let mx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),my=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
+ let mx=(state.input.keys.d||state.input.keys.arrowright?1:0)-(state.input.keys.a||state.input.keys.arrowleft?1:0),my=(state.input.keys.s||state.input.keys.arrowdown?1:0)-(state.input.keys.w||state.input.keys.arrowup?1:0);
  let keyboardMoving=mx!==0||my!==0;
  if(keyboardMoving)state.moveTarget=null;
  if(!keyboardMoving&&state.moveTarget){
@@ -884,7 +908,7 @@ function update(dt){
   }
  }
  const walked=Math.hypot(player.x-bloodPX,player.y-bloodPY);player.walkCycle+=walked*.14;player.walkBlend+=(Math.min(1,walked/Math.max(.001,dt)/PLAYER_WALK_SPEED)-player.walkBlend)*Math.min(1,dt*14);
- if(heldCast&&!state.dead&&!state.won){const cx=clamp(player.x-W/2,0,Math.max(0,world.w-W)),cy=clamp(player.y-H/2,0,Math.max(0,world.h-H));mouseWorld.x=aimScreenX+cx;mouseWorld.y=aimScreenY+cy;player.face=Math.atan2(mouseWorld.y-player.y,mouseWorld.x-player.x);cast();}
+ if(state.input.holdAttack&&!state.dead&&!state.won){const cx=clamp(player.x-W/2,0,Math.max(0,world.w-W)),cy=clamp(player.y-H/2,0,Math.max(0,world.h-H));mouseWorld.x=state.input.aimX+cx;mouseWorld.y=state.input.aimY+cy;player.face=Math.atan2(mouseWorld.y-player.y,mouseWorld.x-player.x);cast();}
  blood.vx+=(clamp((player.x-bloodPX)/Math.max(dt,.001),-320,320)-blood.vx)*Math.min(1,dt*12);blood.vy+=(clamp((player.y-bloodPY)/Math.max(dt,.001),-320,320)-blood.vy)*Math.min(1,dt*12);
  updateBladeContact(dt);if(state.dead||state.won)return;
  for(const p of projectiles){
@@ -1527,7 +1551,7 @@ state.expansionItemId=0;
 function makeRelic(base,rarity){const mult={Common:1,Rare:1.5,Epic:2.1,Legendary:3}[rarity];return {...base,id:'shadow_relic_'+(++state.expansionItemId),type:'Equipment',rarity,name:rarity==='Common'?base.name:rarity+' '+base.name,description:'Click in your bag to equip. Replaces the current item in this slot.',lore:'Touched by the shadow beyond the Hollow.',stats:Object.fromEntries(Object.entries(base.stats).map(([k,v])=>[k,Math.round(v*mult)]))};}
 function addRelic(base,rarity){const it=makeRelic(base,rarity);bag.push(it);uiChanged('bag');return it;}
 function equipRelic(i){const it=bag[i];if(!it?.equipSlot)return;const old=gear[it.equipSlot];const da=(it.stats?.attack||0)-(old?.stats?.attack||0),dv=(it.stats?.vitality||0)-(old?.stats?.vitality||0);player.shotDamage=Math.max(1,player.shotDamage+da);player.max=Math.max(1,player.max+dv);player.hp=clamp(player.hp+Math.max(0,dv),1,player.max);gear[it.equipSlot]=it;if(old)bag.splice(i,1,{...old,equipSlot:it.equipSlot,rarity:old.rarity||'Common'});else bag.splice(i,1);uiChanged('hideTooltip');uiChanged('gear');uiChanged('bag');gameSfx('loot');toast('EQUIPPED · '+it.name);}
-document.getElementById('bagItems').addEventListener('click',e=>{const el=e.target.closest('[data-equip]');if(el&&!state.dead&&!state.won)equipRelic(Number(el.dataset.equip));});
+document.getElementById('bagItems').addEventListener('click',e=>{const el=e.target.closest('[data-equip]');if(el&&!state.dead&&!state.won)queueAction({type:'equip',index:Number(el.dataset.equip)});});
 function grantCurrency(type,n){for(let i=0;i<n;i++){addLootToBag(lootItems[type],type,false);if(type==='coin')lootState.coins++;else{lootState.counts[type]=(lootState.counts[type]||0)+1;lootState.materials++;}}uiChanged('bag');}
 function canPay(cost){return Object.entries(cost).every(([k,v])=>(k==='coin'?lootState.coins:lootState.counts[k]||0)>=v);}
 function pay(cost){if(!canPay(cost))return false;for(const [k,n] of Object.entries(cost)){if(k==='coin')lootState.coins-=n;else{lootState.counts[k]-=n;lootState.materials-=n;}let left=n;for(let i=bag.length-1;i>=0&&left>0;i--)if(bag[i].id.startsWith('loot_'+k+'_')){bag.splice(i,1);left--;}}uiChanged('bag');return true;}
@@ -1542,8 +1566,9 @@ const offers=[
 function costText(c){return Object.entries(c).map(([k,v])=>v+' '+lootItems[k].name+(v===1?'':'s')).join(' · ');}
 function renderShop(){document.getElementById('shopWallet').textContent=`${lootState.coins} Ashen Coins  •  ${lootState.counts.bone||0} Demon Bones  •  ${lootState.counts.hide||0} Beast Hides  •  ${lootState.counts.frostCrystal||0} Frostbound Crystals`;document.getElementById('shopOffers').innerHTML=offers.map((o,i)=>`<div class="shopOffer"><b style="color:${rarityColors[o.rarity]||'#cbb9ee'}">${o.name}</b><p>${o.desc}</p><p>${costText(o.cost)}</p><button data-buy="${i}" ${canPay(o.cost)?'':'disabled'}>${canPay(o.cost)?'BUY':'INSUFFICIENT MATERIALS'}</button></div>`).join('');}
 function openShop(){if(!state.started||state.dead||state.won||state.talentsPaused||arena.state!=='idle'||blood.state==='fighting'||ritual.state==='fighting'||ritual.state==='summoning'||boss.alive){toast('THE TRADER WILL NOT DEAL DURING AN ENCOUNTER');return;}state.shopOpen=true;state.talentsPaused=true;clearControls();uiChanged('openShop');}
-function closeShop(){state.shopOpen=false;merchantPanel.style.display='none';state.talentsPaused=false;clearControls();}
-document.getElementById('closeShop').onclick=closeShop;merchantPanel.addEventListener('click',e=>{if(e.target===merchantPanel){closeShop();return;}const b=e.target.closest('[data-buy]');if(!b||!state.shopOpen)return;const o=offers[Number(b.dataset.buy)];if(!o||!pay(o.cost))return;if(o.skill!==undefined){skills[o.skill].points++;updateSkillHud();}else addRelic(equipmentBases[o.base],o.rarity);gameSfx('loot');toast('PURCHASED · '+o.name);renderShop();});
+function closeShop(){state.shopOpen=false;state.talentsPaused=false;clearControls();uiChanged('closeShop');}
+function buyOffer(i){if(!state.shopOpen)return;const o=offers[i];if(!o||!pay(o.cost))return;if(o.skill!==undefined){skills[o.skill].points++;uiChanged('skills');}else addRelic(equipmentBases[o.base],o.rarity);gameSfx('loot');toast('PURCHASED · '+o.name);uiChanged('shop');}
+document.getElementById('closeShop').onclick=()=>queueAction({type:'closeShop'});merchantPanel.addEventListener('click',e=>{if(e.target===merchantPanel){queueAction({type:'closeShop'});return;}const b=e.target.closest('[data-buy]');if(!b||!state.shopOpen)return;queueAction({type:'buy',index:Number(b.dataset.buy)});});
 // Chests are placed in clear, genuinely randomized locations; contents roll at opening.
 const chests=[];
 function rollRarity(rng=simRng){let v=rng();for(const [r,p] of chestRarities){v-=p;if(v<0)return r;}return 'Legendary';}
@@ -1657,11 +1682,17 @@ function applyEvent(e){switch(e.type){
  case 'death':onDeath();break;
  case 'victory':showEndScreen(true);break;
  case 'respawn':onRespawn();break;
+ case 'clearInput':clearInput();break;
 }}
 function applyUiChange(what){
  if(what==='bag')renderBag();else if(what==='gear')renderGear();else if(what==='skills')updateSkillHud();
  else if(what==='hideTooltip')itemHoverTip.style.display='none';
  else if(what==='openShop'){renderShop();merchantPanel.style.display='grid';}
+ else if(what==='shop')renderShop();
+ else if(what==='closeShop')merchantPanel.style.display='none';
+ else if(what==='talents')renderTalents();
+ else if(what==='openTalents'){renderTalents();document.getElementById('talents').style.display='grid';document.getElementById('talentpoints').textContent+=' · GAME PAUSED';}
+ else if(what==='closeTalents')document.getElementById('talents').style.display='none';
 }
 function onDeath(){document.getElementById('hptext').textContent=`0 / ${player.max}`;document.getElementById('health').style.width='0%';document.getElementById('hint').classList.remove('show');document.getElementById('toast').classList.remove('show');document.getElementById('hud').style.visibility='';for(const id of ['bagPanel','characterPanel','talents'])document.getElementById(id).style.display='none';itemHoverTip.style.display='none';}
 function onRespawn(){particles.length=0;damageNumbers.length=0;bloodArcFx.length=0;activePanel=null;merchantPanel.style.display='none';document.getElementById('overlay').style.display='none';hudNextAt=0;}
@@ -1719,14 +1750,14 @@ window.__riftboundDebug={worldSeed,worldHash(){const r=v=>Math.round(v*100)/100;
  start(){start();},
  step(dt,n=1){for(let k=0;k<n;k++){update(dt);flushEvents();updateEffects(dt);}renderHud();},
  render(){draw();},
- keys(obj){keys={...obj};},
- moveTo(x,y){state.moveTarget=x==null?null:{x,y};},
- aim(x,y){aimScreenX=x-cam.x;aimScreenY=y-cam.y;mouseWorld.x=x;mouseWorld.y=y;mouseWorld.known=true;player.face=Math.atan2(y-player.y,x-player.x);},
- hold(on){heldCast=!!on;},
- cast(i){castSlot(i);},
- dash(){dash();},
- interact(){interact();},
- closeShop(){if(state.shopOpen)closeShop();},
+ keys(obj){input.keys={...obj};},
+ moveTo(x,y){queueAction({type:'moveTo',x,y});},
+ aim(x,y){input.aimX=x-cam.x;input.aimY=y-cam.y;mouseWorld.x=x;mouseWorld.y=y;mouseWorld.known=true;player.face=Math.atan2(y-player.y,x-player.x);},
+ hold(on){input.holdAttack=!!on;},
+ cast(i){queueAction({type:'cast',slot:i});},
+ dash(){queueAction({type:'dash'});},
+ interact(){queueAction({type:'interact'});},
+ closeShop(){queueAction({type:'closeShop'});},
  teleport(x,y){player.x=x;player.y=y;state.moveTarget=null;},
  peek(){return {player,enemies,cows,boss,shards,shrine,chests,arena,merchant,voidEncounter,blood,ritual,startingBloodAltar,get dead(){return state.dead},get won(){return state.won},get time(){return state.time}};},
  snapshot:simSnapshot

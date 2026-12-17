@@ -54,7 +54,18 @@ for (const [key, id] of [['t', 'talents'], ['c', 'characterPanel'], ['b', 'bagPa
   check(await display(id) === 'none', `${id} closes with ${key.toUpperCase()}`);
 }
 
-// 3. Blood God: walk onto the altar at spawn + (110, -65), skip the cinematic, fight starts.
+// 3. Shop: Vesper stands at spawn + (-125, 75). Walk there, open with E, close with Escape.
+await page.goto(url, { waitUntil: 'load' }); await wait(400);
+await page.click('#start'); await wait(900);
+await page.mouse.click(640 - 115, 400 + 70, { button: 'right' });
+await wait(1200);
+await page.keyboard.press('e'); await wait(300);
+check(await display('merchantPanel') !== 'none', 'shop opens with E next to Vesper');
+await shot('2-shop');
+await page.keyboard.press('Escape'); await wait(300);
+check(await display('merchantPanel') === 'none', 'shop closes with Escape');
+
+// 4. Blood God: walk onto the altar at spawn + (110, -65), skip the cinematic, fight starts.
 await page.goto(url, { waitUntil: 'load' }); await wait(400);
 await page.click('#start'); await wait(900);
 await page.mouse.click(640 + 110, 400 - 65, { button: 'right' });

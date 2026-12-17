@@ -21,6 +21,7 @@ import {
 import { blood, isBlood } from '../encounters/blood.js';
 import { dungeon, dungeonInside } from '../encounters/dungeon.js';
 import { frontierEncounter } from '../encounters/frontier.js';
+import { matriarch } from '../encounters/matriarch.js';
 import { voidEncounter } from '../encounters/null.js';
 import { ritual } from '../encounters/ritual.js';
 import { worldRevision } from './joinSeed.js';
@@ -181,6 +182,7 @@ function buildSnapshot(g, events) {
     e === ritual.entity ||
     e === voidEncounter.entity ||
     isBlood(e) ||
+    e.matriarchMob ||
     e.kind === 'horrorGod' ||
     e.kind === 'voidEntity';
   const cur = new Set();
@@ -213,6 +215,7 @@ function buildSnapshot(g, events) {
     a: enc.diff('arena', compact(arena)),
     v: enc.diff('void', pruneEnc(voidEncounter, ['holes', 'rings'])),
     f: enc.diff('frontier', compact(frontierEncounter)),
+    m: enc.diff('matriarch', pruneEnc(matriarch, ['hazards'])),
     d: enc.diff('dungeon', pruneEnc(dungeon, ['hazards'])),
   };
   for (const k in enc2) if (enc2[k]) (msg.enc ??= {})[k] = enc2[k];

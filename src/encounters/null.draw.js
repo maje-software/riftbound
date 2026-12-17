@@ -1,5 +1,5 @@
 // NULL and the Pale Exile: drawing.
-import { TRANSITION, sporeBorder, whiteBorder, world } from '../core/constants.js';
+import { MATRIARCH_DEN, TRANSITION, sporeBorder, whiteBorder, world } from '../core/constants.js';
 import { state } from '../core/state.js';
 import { voidBusy, voidEncounter, voidRingGap, voidRingRadius } from './null.js';
 import { H, W, cam, ctx } from '../render/canvas.js';
@@ -357,5 +357,9 @@ export function setupNullDraw() {
     y: 80 + ((i * 587) % (world.h - 180)),
     r: 12 + (i % 8) * 4,
     a: i * 2.39996,
-  })).filter((o) => Math.hypot(o.x - voidEncounter.x, o.y - voidEncounter.y) > 300);
+  })).filter(
+    (o) =>
+      Math.hypot(o.x - voidEncounter.x, o.y - voidEncounter.y) > 300 &&
+      Math.hypot(o.x - MATRIARCH_DEN.x, o.y - MATRIARCH_DEN.y) > MATRIARCH_DEN.r + 90,
+  );
 }

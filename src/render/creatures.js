@@ -6,6 +6,7 @@ import { drawBloodEntity } from '../encounters/blood.draw.js';
 import { isBlood } from '../encounters/blood.js';
 import { drawFrontierMob } from '../encounters/frontier.draw.js';
 import { drawGateGuard } from '../encounters/gate.draw.js';
+import { drawMatriarchMob } from '../encounters/matriarch.draw.js';
 import { drawVoidEntity } from '../encounters/null.draw.js';
 import { drawHorror } from '../encounters/ritual.draw.js';
 import { ctx } from './canvas.js';
@@ -113,6 +114,10 @@ function drawDogmonkey(e) {
 export function drawCreature(e, isBoss) {
   if (e.frontierMob) {
     drawFrontierMob(e);
+    return;
+  }
+  if (e.matriarchMob) {
+    drawMatriarchMob(e);
     return;
   }
   if (e.kind === 'voidEntity') {

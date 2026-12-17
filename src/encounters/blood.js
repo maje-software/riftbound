@@ -19,6 +19,7 @@ import { forEachHittable, forEachParticipant, partyScale } from '../core/party.j
 import { simRng } from '../core/seed.js';
 import { curSlot, enemyShots, pickups, player, state } from '../core/state.js';
 import { frontierEncounter } from './frontier.js';
+import { matriarchBusy } from './matriarch.js';
 import { voidBusy } from './null.js';
 import { ritual } from './ritual.js';
 import { fightBusyToast } from './rules.js';
@@ -261,7 +262,7 @@ export function updateBlood(dt) {
   blood.after = Math.max(0, blood.after - dt);
   if (
     blood.state === 'hidden' &&
-    (voidBusy() || boss.alive || ritual.state === 'summoning' || ritual.state === 'fighting') &&
+    (voidBusy() || matriarchBusy() || boss.alive || ritual.state === 'summoning' || ritual.state === 'fighting') &&
     Math.hypot(player.x - blood.altar.x, player.y - blood.altar.y) < 35
   )
     fightBusyToast();
@@ -270,6 +271,7 @@ export function updateBlood(dt) {
     !frontierEncounter.active &&
     arena.state === 'idle' &&
     !voidBusy() &&
+    !matriarchBusy() &&
     !boss.alive &&
     ritual.state !== 'summoning' &&
     ritual.state !== 'fighting' &&

@@ -80,6 +80,13 @@ const namedRelics = {
     stats: { vitality: 18, attack: 8, defense: 7 },
     rarity: 'Legendary',
   },
+  matriarch: {
+    equipSlot: 'chest',
+    name: 'Rimeplate of the Matriarch',
+    icon: '⬢',
+    stats: { vitality: 24, attack: 6, defense: 10 },
+    rarity: 'Legendary',
+  },
   void: { equipSlot: 'mainhand', name: 'Singularity Edge', icon: '⚔', stats: { attack: 20, haste: 9 }, rarity: 'Legendary' },
 };
 export function bossRelic(id) {

@@ -1,5 +1,12 @@
 // Hand-placed world: landmarks, NPCs, enemies, rocks, trees, cows, altars and their start positions.
-import { DUNGEON_GATE, NORTH_EXPANSION, ORIGINAL_WORLD_H, SKIP_EVERY_NTH_TREE, WEST_EXPANSION } from '../core/constants.js';
+import {
+  DUNGEON_GATE,
+  MATRIARCH_DEN,
+  NORTH_EXPANSION,
+  ORIGINAL_WORLD_H,
+  SKIP_EVERY_NTH_TREE,
+  WEST_EXPANSION,
+} from '../core/constants.js';
 import { rockRng, treeRng } from '../core/seed.js';
 import { player } from '../core/state.js';
 
@@ -141,6 +148,8 @@ export const mountainSolids = [0.46, 0.41, 0.34, 0.27, 0.2, 0.13, 0.07].map((hal
   const step = (mountain.h * 0.94) / 7;
   return { x: mountain.x - mountain.w * half, y: mountain.y - 22 - step * (i + 1), w: mountain.w * half * 2, h: step + 1 };
 });
+// The Matriarch's cave at the north rim of her den (drawn by encounters/matriarch.draw.js).
+export const caveSolid = { x: MATRIARCH_DEN.x - 180, y: MATRIARCH_DEN.y - MATRIARCH_DEN.r - 130, w: 360, h: 115 };
 // Trees and stones around the dungeon entrance [dx, dy, size]: always the same, leaving the south side open.
 const gateTrees = [
     [-330, -60, 27],

@@ -5,6 +5,7 @@ import { enemyShots, localSlot, projectiles, slotById, slots } from '../core/sta
 import { blood } from '../encounters/blood.js';
 import { dungeon } from '../encounters/dungeon.js';
 import { frontierHazards } from '../encounters/frontier.js';
+import { matriarch } from '../encounters/matriarch.js';
 import { voidEncounter } from '../encounters/null.js';
 import { ritual } from '../encounters/ritual.js';
 import { netGuestReceive, netGuestSend } from './guest.js';
@@ -51,6 +52,7 @@ export const HAZARD_LISTS = () => [
   ['G', voidEncounter.rings],
   ['F', frontierHazards],
   ['D', dungeon.hazards],
+  ['M', matriarch.hazards],
 ];
 const ENT_SKIP = new Set([
   'ai',

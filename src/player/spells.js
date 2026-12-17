@@ -122,7 +122,10 @@ export function updateProjectile(p, dt) {
     return;
   }
   for (const en of [...enemies, boss])
-    if ((en === boss ? boss.alive : en.hp > 0) && segmentHitsCircle(oldX, oldY, p.x, p.y, en.x, en.y, (en.r || 24) + p.r)) {
+    if (
+      (en === boss ? boss.alive : en.hp > 0 && !en.buried) &&
+      segmentHitsCircle(oldX, oldY, p.x, p.y, en.x, en.y, (en.r || 24) + p.r)
+    ) {
       const at = { x: en.x, y: en.y };
       p.life = 0;
       strike(en, p.damage, p.skill);

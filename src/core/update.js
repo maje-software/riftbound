@@ -10,6 +10,7 @@ import { updateArena, updateArenaMob } from '../encounters/arena.js';
 import { blood, bloodFocus, isBlood, setBloodFocus, updateBlood, updateBloodEntity } from '../encounters/blood.js';
 import { cameraRight, dungeon, dungeonInside, updateDungeon, updateDungeonMob } from '../encounters/dungeon.js';
 import { frontierEncounter, updateFrontierMob, updateFrontiers } from '../encounters/frontier.js';
+import { matriarchBusy, updateMatriarch, updateMatriarchMob } from '../encounters/matriarch.js';
 import { updateVoidEncounter, updateVoidEntity, voidBusy, voidEncounter } from '../encounters/null.js';
 import { recordMonkeyKill, ritual, updateHorror, updateRitual } from '../encounters/ritual.js';
 import { updateCow } from '../enemies/cows.js';
@@ -69,6 +70,7 @@ export function update(dt) {
   if (
     !dungeon.active &&
     !voidBusy() &&
+    !matriarchBusy() &&
     state.time >= state.ritualRetryAt &&
     ritual.state === 'hunting' &&
     ritual.kills >= 10 &&
@@ -84,11 +86,13 @@ export function update(dt) {
   updateFrontiers(dt);
   updateDungeon(dt);
   if (!dungeon.active) asPlayer(nearestAlive(voidEncounter.entity || voidEncounter), () => updateVoidEncounter(dt));
+  updateMatriarch(dt);
   if (everyoneDown() || voidEncounter.state === 'summoning') return;
   if (
     !dungeon.active &&
     !frontierEncounter.active &&
     !voidBusy() &&
+    !matriarchBusy() &&
     arena.state === 'idle' &&
     blood.state !== 'fighting' &&
     ritual.state === 'hunting'
@@ -109,6 +113,7 @@ export function update(dt) {
         enemies[i].arenaMob ||
         enemies[i].kind === 'voidEntity' ||
         enemies[i].frontierMob ||
+        enemies[i].matriarchMob ||
         enemies[i].dungeonMob) &&
       enemies[i].hp <= 0
     )
@@ -153,6 +158,10 @@ export function update(dt) {
         if (!en.wild || Math.hypot(en.x - slot.avatar.x, en.y - slot.avatar.y) < 1650)
           asPlayer(slot, () => updateFrontierMob(en, dt));
       }
+      continue;
+    }
+    if (en.matriarchMob) {
+      if (en.hp > 0 && !everyoneDown()) updateMatriarchMob(en, dt);
       continue;
     }
     if (en.kind === 'voidEntity') {

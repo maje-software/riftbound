@@ -18,6 +18,8 @@ const suites = [
   ['classes: picking and damage', 'tests/covenant.mjs', ['--only', 'classes']],
   ['classes: unique abilities', 'tests/covenant.mjs', ['--only', 'uniqueAbilities']],
   ['weather, XP, dungeon entrance', 'tests/covenant.mjs', ['--only', 'worldRules']],
+  ['Armored Matriarch: every rule', 'tests/matriarch.mjs', ['--only', 'solo']],
+  ['Armored Matriarch online', 'tests/matriarch.mjs', [...relayArgs, '--only', 'online']],
   ['network: hidden host window', 'tests/net-test.mjs', [...relayArgs, '--only', 'hidden']],
   ['same seed -> same world', 'tests/world-determinism.mjs'],
   ['Deep Wilds and guarded caches', 'tests/deep-wilds.mjs'],

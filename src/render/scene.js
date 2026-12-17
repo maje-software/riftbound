@@ -1,5 +1,5 @@
 // draw(): the whole frame, in order. Minimap and vignette.
-import { ABYSS_BORDER, NORTH_EXPANSION, ORIGINAL_WORLD_H, OVERWORLD_WIDTH, world } from '../core/constants.js';
+import { ABYSS_BORDER, MATRIARCH_DEN, NORTH_EXPANSION, ORIGINAL_WORLD_H, OVERWORLD_WIDTH, world } from '../core/constants.js';
 import { terrainSmooth } from '../core/math.js';
 import {
   asPlayer,
@@ -21,6 +21,8 @@ import { drawDungeonScene } from '../encounters/dungeon.draw.js';
 import { dungeonEntrance, dungeonInside } from '../encounters/dungeon.js';
 import { drawFrontierHazards, drawFrontierLand } from '../encounters/frontier.draw.js';
 import { drawGate } from '../encounters/gate.draw.js';
+import { drawMatriarchGround, drawMatriarchHazards } from '../encounters/matriarch.draw.js';
+import { matriarch, matriarchBusy } from '../encounters/matriarch.js';
 import { drawPaleLand, drawVoidHazards, drawVoidScreen } from '../encounters/null.draw.js';
 import { voidEncounter } from '../encounters/null.js';
 import { drawRitualGround, drawRitualScreen } from '../encounters/ritual.draw.js';
@@ -62,6 +64,7 @@ export function draw() {
   drawShadowLand();
   drawPaleLand();
   drawMountain();
+  drawMatriarchGround();
   drawFrontierLand();
   drawRitualGround();
   drawBloodGround();
@@ -271,7 +274,12 @@ export function draw() {
   for (const en of enemies)
     if (
       en.hp > 0 &&
-      inView(en.x, en.y, (en.r || 24) + (isBlood(en) || en.kind === 'voidEntity' ? 380 : en.kind === 'horrorGod' ? 170 : 35))
+      inView(
+        en.x,
+        en.y,
+        (en.r || 24) +
+          (en.matriarchMob ? 90 : isBlood(en) || en.kind === 'voidEntity' ? 380 : en.kind === 'horrorGod' ? 170 : 35),
+      )
     ) {
       drawCreature(en, false);
       drawAfflictions(en);
@@ -442,6 +450,7 @@ export function draw() {
   drawShadowFog();
   drawFrontierHazards();
   drawVoidHazards();
+  drawMatriarchHazards();
   // Red demon samurai, with independent gun aim and death animation.
   // Teammates first, the local player on top. In multiplayer every player stands on a ring of their colour.
   if (slots.length > 1) for (const s of slots) if (!s.sim.dead || s.sim.downed) drawPlayerRing(s);
@@ -482,6 +491,7 @@ export function draw() {
   dot(dungeonEntrance.x, dungeonEntrance.y, '#9cf4a9', 4);
   dot(voidEncounter.x, voidEncounter.y, '#d8d2e6', 4);
   if (voidEncounter.state === 'fighting') dot(voidEncounter.entity.x, voidEncounter.entity.y, '#9e70ea', 5);
+  if (matriarch.state !== 'away') dot(MATRIARCH_DEN.x, MATRIARCH_DEN.y, matriarchBusy() ? '#ff7a4d' : '#8fd4ff', 4);
   dot(arena.x, arena.y, '#aa80ff', 4);
   dot(merchant.x, merchant.y, '#e5b962', 3);
   for (const s of slots)

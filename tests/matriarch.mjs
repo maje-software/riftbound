@@ -1,0 +1,150 @@
+// The Armored Matriarch: every rule of the fight, then the fight online (the guest sees and dodges the same attacks).
+// Needs `npm run dev` and `npm run relay`.
+//   node tests/matriarch.mjs [baseUrl] [--relay ws://...] [--only solo|online]
+import puppeteer from './browser.mjs';
+
+const base = process.argv.find(a => a.startsWith('http')) || 'http://localhost:5173/';
+const ri = process.argv.indexOf('--relay'), relayQ = ri >= 0 ? `&relay=${encodeURIComponent(process.argv[ri + 1])}` : '';
+const oi = process.argv.indexOf('--only'), only = oi >= 0 ? process.argv[oi + 1] : null;
+const launch = () => puppeteer.launch({
+  headless: 'new', defaultViewport: { width: 1280, height: 800 }, protocolTimeout: 120000,
+  args: ['--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'],
+});
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const problems = [], check = (c, m) => { if (!c) problems.push(m); };
+async function open(b, query) {
+  const ctx = await b.createBrowserContext(), p = await ctx.newPage();
+  p.on('pageerror', e => problems.push(`page error: ${e.message}`));
+  await p.goto(base + query, { waitUntil: 'load' });
+  await p.waitForFunction(() => !!window.__riftboundDebug, { timeout: 15000 });
+  return p;
+}
+
+async function solo() {
+  const b = await launch(), p = await open(b, '?seed=12345&manual');
+  await p.click('[data-class="mage"]'); await p.click('#start');
+  const r = await p.evaluate(() => {
+    const D = window.__riftboundDebug, P = D.peek(), me = P.player, M = P.matriarch, dt = 1 / 60, den = { x: 11450, y: 5150 }, out = {};
+    const mom = () => P.enemies.find(e => e.kind === 'matriarch' && e.hp > 0), cubs = () => P.enemies.filter(e => e.kind === 'matriarchCub' && e.hp > 0);
+    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), xp = () => { let t = me.xp; for (let l = 1; l < me.level; l++) t += 1 + 2 * l; return t; };
+    me.max = me.hp = 1e6;
+    const start = () => { D.teleport(den.x, den.y + 120); D.step(dt, 2); D.interact(); D.step(dt, 110); };
+    // Keeps the mother and cubs from acting on their own, to test one attack at a time.
+    const freeze = () => { const m = mom(); m.act = 'walk'; m.ai.chargeTo = null; for (const k of ['next', 'swipe', 'slam', 'roar', 'spikes', 'protect', 'stay']) m.ai[k] = 999; M.hazards.length = 0; for (const c of cubs()) { c.act = 'walk'; c.buried = false; c.ai.trick = 999; } };
+    const attack = (kind, x, y) => { freeze(); Object.assign(mom(), { x: den.x, y: den.y }); D.teleport(x, y); for (const c of cubs()) { c.x = den.x; c.y = den.y - 400; c.ai.goal = { x: c.x, y: c.y }; } const ai = mom().ai; ai[kind] = 0; ai.next = 0; D.step(dt, 2); ai.next = 999; return M.hazards.filter(h => h.kind === { slam: 'wave', roar: 'roar', spikes: 'spike' }[kind]).map(h => ({ ...h })); };
+    const lose = (steps, each = () => {}) => { me.hp = me.max; me.inv = 0; for (let i = 0; i < steps; i++) { each(i); D.step(dt); } return Math.round(me.max - me.hp); };
+
+    start(); out.started = M.state === 'fighting' && cubs().length === 2;
+    out.blocksOthers = (() => { D.teleport(7750, 2550); D.interact(); D.step(dt); const busy = P.arena.state === 'idle'; D.teleport(den.x, den.y + 120); return busy; })();
+
+    // Groundbreaker: standing still and running away both get hit; a dash or the mage's teleport goes through.
+    out.waves = [attack('slam', den.x + 300, den.y).length];
+    out.waveStill = lose(240);
+    attack('slam', den.x + 200, den.y); D.moveTo(den.x + 800, den.y); out.waveRun = lose(260); D.moveTo(null);
+    const through = move => { attack('slam', den.x + 300, den.y); let used = false; return lose(240, () => { const h = M.hazards.find(h => h.kind === 'wave'); if (!used && h && h.age > h.wait && 300 - (50 + (h.age - h.wait) * 235) < 60) { used = true; me.energy = 100; move(); } }); };
+    out.waveDash = through(() => { D.keys({ a: true }); D.dash(); D.step(dt); D.keys({}); });
+    out.waveTeleport = through(() => { D.aim(den.x, den.y); D.cast(4); });
+
+    // Roar: hits in front of her, not behind her.
+    attack('roar', den.x + 250, den.y); out.roarFront = lose(150);
+    attack('roar', den.x + 250, den.y); D.teleport(den.x - 200, den.y); out.roarBehind = lose(150);
+
+    // Permafrost: 3-5 marked spots, each with its own timing; standing on one hurts, leaving it doesn't.
+    out.spikes = [];
+    for (let i = 0; i < 12; i++) { const s = attack('spikes', den.x + 300, den.y); out.spikes.push(s.length); out.sameTiming ||= new Set(s.map(h => h.wait.toFixed(2))).size !== s.length; }
+    out.spikeStay = lose(160);
+    attack('spikes', den.x + 300, den.y); D.teleport(den.x - 300, den.y); out.spikeLeave = lose(160);
+
+    // Protective instinct: next to a cub she turns and swipes at once, from any distance.
+    freeze(); const c0 = cubs()[0]; Object.assign(mom(), { x: den.x - 250, y: den.y, face: Math.PI }); c0.x = den.x + 60; c0.y = den.y; c0.ai.goal = { x: c0.x, y: c0.y }; D.teleport(den.x + 120, den.y); mom().ai.protect = 0;
+    D.step(dt); out.turnsAtOnce = Math.abs(mom().face) < 0.2 && ['lunge', 'swipe'].includes(mom().act); out.protectHit = lose(100);
+
+    // Slipping cub: slides far and knocks into players. Burrowing cub: gone, untouchable, comes up elsewhere.
+    freeze(); c0.ai.goal = null; const from = { x: c0.x, y: c0.y }; c0.act = 'wobble'; c0.actT = 0; c0.actFor = 0.1; let far = 0; for (let i = 0; i < 120; i++) { D.step(dt); far = Math.max(far, dist(c0, from)); } out.slid = Math.round(far);
+    freeze(); c0.act = 'dig'; c0.actT = 0; c0.actFor = 0.2; D.step(dt, 30); const under = { x: c0.x, y: c0.y, hp: c0.hp }; out.buried = c0.buried;
+    me.energy = 100; D.teleport(c0.x - 60, c0.y); D.aim(c0.x, c0.y); D.cast(0); D.step(dt, 30); out.safeUnderground = c0.hp === under.hp; freeze.call(); c0.buried = true; c0.act = 'under'; c0.actT = 0; D.step(dt, 160); out.resurfaced = !c0.buried && dist(c0, under) > 150;
+
+    // Hurt cubs hide behind their mother, who holds her ground; a burrowing one makes her charge and leave the other.
+    freeze(); Object.assign(mom(), { x: den.x, y: den.y }); D.teleport(den.x + 400, den.y); for (const c of cubs()) { c.hp = c.max * 0.3; c.x = den.x + 100; c.y = den.y + 100 * c.side; c.ai.cower = 0; }
+    D.step(dt, 150); for (const c of cubs()) c.ai.trick = 999; out.hidden = cubs().every(c => c.scared && c.x < mom().x - 50 && dist(c, mom()) < 130); out.holdsGround = mom().guarding && dist(mom(), den) < 5;
+    const [digger, other] = cubs(); digger.act = 'dig'; digger.actT = 0; digger.actFor = 0.2; let charged = false, leftBehind = 0; for (let i = 0; i < 200; i++) { D.step(dt); charged ||= mom().act === 'charge'; leftBehind = Math.max(leftBehind, dist(mom(), other)); } out.charged = charged; out.leftBehind = Math.round(leftBehind); out.reached = Math.round(dist(mom(), digger));
+
+    // Cub deaths: grief, then more damage dealt and taken, more waves with gaps.
+    const strike = () => { freeze(); me.shotDamage = 100; const m = mom(); m.hp = m.max; let best = 0; for (let i = 0; i < 12; i++) { m.x = den.x; m.y = den.y; D.teleport(den.x + 130, den.y); D.aim(m.x, m.y); me.energy = 100; const hp = m.hp; D.cast(0); D.step(dt, 40); const d = hp - m.hp; if (d > 0 && (!best || d < best)) best = d; } return best; };
+    const slam = () => { const w = attack('slam', den.x + 300, den.y); out.waves.push(w.length); out.gaps = (out.gaps ?? true) && w.every(h => h.gap !== null); return w[0].dmg; };
+    const kill = c => { c.buried = false; c.act = 'walk'; c.hp = 1; D.teleport(c.x - 70, c.y); D.aim(c.x, c.y); me.energy = 100; for (let i = 0; i < 60 && c.hp > 0; i++) { D.aim(c.x, c.y); if (i % 30 === 0) D.cast(0); D.step(dt); } };
+    const dmg = [attack('slam', den.x + 300, den.y)[0].dmg], taken = [strike()]; const xp0 = xp();
+    kill(cubs()[0]); out.mourns = mom()?.act === 'mourn'; out.cubXp = xp() - xp0; taken.push(strike()); dmg.push(slam());
+    kill(cubs()[0]); taken.push(strike()); dmg.push(slam());
+    out.deals = dmg.map(d => +(d / dmg[0]).toFixed(2)); out.takes = taken.map(d => +(d / taken[0]).toFixed(2));
+    // Enraged: standing in the gap of each wave is safe.
+    const w = attack('slam', den.x + 300, den.y); out.gapSafe = lose(400, () => { const h = M.hazards.filter(h => h.kind === 'wave').find(h => 50 + (h.age - h.wait) * 235 < 330); if (h) D.teleport(den.x + Math.cos(h.gap) * 300, den.y + Math.sin(h.gap) * 300); });
+    D.render();
+
+    // Victory: reward once, she is gone for a while; leaving or dying resets her.
+    const bag = P.bag.length, m = mom(); m.hp = 1; freeze(); D.teleport(m.x + 130, m.y); D.aim(m.x, m.y); me.energy = 100; D.cast(0); D.step(dt, 60);
+    out.won = M.state === 'away'; out.relic = P.bag.slice(bag).map(i => i.name).find(n => /Matriarch/.test(n)); out.cleared = !P.enemies.some(e => e.matriarchMob);
+    M.returnIn = 0.01; D.step(dt, 3); start(); D.teleport(den.x, den.y + 1200); D.step(dt, 240); out.leavingResets = M.state === 'asleep' && !P.enemies.some(e => e.matriarchMob);
+    start(); me.max = me.hp = 50; let i = 0; while (!P.dead && i++ < 3000) { me.inv = 0; D.step(dt); } D.step(dt, 300); out.deathResets = M.state === 'asleep' && !P.enemies.some(e => e.matriarchMob);
+    return out;
+  });
+  await b.close();
+  check(r.started, 'E did not start the fight with two cubs');
+  check(r.blocksOthers, 'the arena started during the fight');
+  check(r.waves.join() === '1,2,3' && r.gaps, `waves per dead cub: ${r.waves}, gaps ${r.gaps}`);
+  check(r.waveStill > 0 && r.waveRun > 0, `the ring must hit those who stand (${r.waveStill}) or run (${r.waveRun})`);
+  check(r.waveDash === 0 && r.waveTeleport === 0, `dash/teleport through the ring still hurt: ${r.waveDash}/${r.waveTeleport}`);
+  check(r.roarFront > 0 && r.roarBehind === 0, `roar: in front ${r.roarFront}, behind ${r.roarBehind}`);
+  check(r.spikes.every(n => n >= 3 && n <= 5) && new Set(r.spikes).size > 1 && !r.sameTiming, `spikes: ${r.spikes}, same timing ${r.sameTiming}`);
+  check(r.spikeStay > 0 && r.spikeLeave === 0, `spikes: stay ${r.spikeStay}, leave ${r.spikeLeave}`);
+  check(r.turnsAtOnce && r.protectHit > 0, `protective instinct: turns ${r.turnsAtOnce}, damage ${r.protectHit}`);
+  check(r.slid > 200, `the cub only slid ${r.slid}`);
+  check(r.buried && r.safeUnderground && r.resurfaced, `burrow: buried ${r.buried}, safe ${r.safeUnderground}, resurfaced ${r.resurfaced}`);
+  check(r.hidden && r.holdsGround, `hurt cubs hide ${r.hidden}, mother holds her ground ${r.holdsGround}`);
+  check(r.charged && r.leftBehind > 200 && r.reached < 160, `charge ${r.charged}, other cub left ${r.leftBehind} behind, ends ${r.reached} from the digger`);
+  check(r.mourns && r.cubXp > 0, `cub death: mourns ${r.mourns}, XP ${r.cubXp}`);
+  check(r.deals.join() === '1,1.4,1.75', `damage dealt: ${r.deals}`);
+  check(r.takes.join() === '1,1.3,1.6', `damage taken: ${r.takes}`);
+  check(r.gapSafe === 0, `standing in the gaps still cost ${r.gapSafe}`);
+  check(r.won && r.relic && r.cleared, `victory: won ${r.won}, relic ${r.relic}, cleared ${r.cleared}`);
+  check(r.leavingResets && r.deathResets, `reset: leaving ${r.leavingResets}, dying ${r.deathResets}`);
+  return r;
+}
+
+async function online() {
+  const [b1, b2] = [await launch(), await launch()];
+  const host = await open(b1, `?mp=new&seed=12345&name=Anna${relayQ}`);
+  await host.waitForFunction(() => window.__riftboundDebug.net().status === 'hosting', { timeout: 15000 });
+  const room = await host.evaluate(() => window.__riftboundDebug.net().room);
+  const guest = await open(b2, `?mp=${room}&name=Ben${relayQ}`);
+  await guest.waitForFunction(() => window.__riftboundDebug.net().status === 'connected', { timeout: 20000 });
+  for (const p of [host, guest]) await p.click('#start');
+  await wait(800);
+  const gid = await guest.evaluate(() => window.__riftboundDebug.net().myId);
+  await host.evaluate(id => {
+    const D = window.__riftboundDebug, P = D.peek();
+    for (const s of P.slots) { s.avatar.max = s.avatar.hp = 1e6; s.avatar.x = 11450 + (s.id === id ? 40 : -10); s.avatar.y = 5270; s.avatar.tp = (s.avatar.tp || 0) + 1; }
+  }, gid);
+  await wait(700);
+  await host.evaluate(() => window.__riftboundDebug.interact());
+  // Both browsers must show the same fight: entities, health bar and attacks.
+  const seen = { kinds: new Set(), hits: 0 };
+  let full = 1e6, view;
+  for (let i = 0; i < 60; i++) {
+    await wait(200);
+    view = await guest.evaluate(() => { const D = window.__riftboundDebug, P = D.peek(); return { state: P.matriarch.state, mobs: P.enemies.filter(e => e.matriarchMob).length, kinds: P.matriarch.hazards.map(h => h.kind), hp: P.player.hp, bar: getComputedStyle(document.getElementById('matriarchbar')).display }; });
+    view.kinds.forEach(k => seen.kinds.add(k));
+    if (view.hp < full) { seen.hits++; full = view.hp; }
+    if (seen.kinds.size >= 3 && seen.hits) break;
+  }
+  const hp = await host.evaluate(() => window.__riftboundDebug.peek().enemies.find(e => e.kind === 'matriarch')?.max);
+  check(view.state === 'fighting' && view.mobs === 3 && view.bar === 'block', `guest view: ${JSON.stringify(view)}`);
+  check(seen.kinds.size >= 2 && seen.hits > 0, `guest saw ${[...seen.kinds]} and was hit ${seen.hits} times`);
+  check(hp === Math.round(13000 * 1.75), `health for two players: ${hp}`);
+  await b1.close(); await b2.close();
+  return { room, attacksSeenByGuest: [...seen.kinds], guestHits: seen.hits, hp };
+}
+
+for (const [name, fn] of Object.entries({ solo, online })) if (!only || only === name) console.log(name, JSON.stringify(await fn()));
+console.log(problems.length ? 'MATRIARCH TEST FAILED\n- ' + problems.join('\n- ') : 'Matriarch test passed');
+process.exit(problems.length ? 1 : 0);

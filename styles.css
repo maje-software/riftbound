@@ -143,3 +143,6 @@ button.secondary:hover{border-color:var(--cyan)}
 
 /* Skill bar: the class ability's name only; the full description is the button's tooltip */
 #skillbar{align-items:stretch}.skill-slot{display:flex;flex-direction:column}.skill-slot b{flex:1;font-size:9px;line-height:1.25;letter-spacing:0;display:grid;place-items:center;overflow-wrap:normal}.skill-slot>span:not(.skill-art){display:none}
+
+/* The Armored Matriarch: health, how angry she is, and her two cubs */
+#matriarchbar{position:absolute;top:18px;left:50%;transform:translateX(-50%);width:min(460px,66vw);padding:10px 14px;display:none;text-align:center;background:#0e1a26e8;border-color:#9fd0ec}#matriarchfill{background:linear-gradient(90deg,#3c7ea8,#d3f0ff)}#matriarchbar.fury #matriarchfill{background:linear-gradient(90deg,#8e2a1c,#ff9b5c)}#matriarchbar.fury{border-color:#ff9b5c}#matriarchstatus{font-size:11px;color:#d7ecf8}#matriarchcubs{display:flex;gap:14px;justify-content:center;margin-top:7px;font-size:10px;color:#b9d6e6}#matriarchcubs span{display:flex;align-items:center;gap:6px}#matriarchcubs i{width:90px;height:5px;border-radius:3px;background:#ffffff22;overflow:hidden}#matriarchcubs b{display:block;height:100%;background:#9fe0ff}#matriarchcubs .dead{opacity:.45;text-decoration:line-through}

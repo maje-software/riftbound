@@ -3,6 +3,7 @@ import { clearControls } from '../core/actions.js';
 import { gameSfx, toast, uiChanged } from '../core/events.js';
 import { skills, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
+import { matriarchBusy } from '../encounters/matriarch.js';
 import { ritual } from '../encounters/ritual.js';
 import { addRelic, equipmentBases } from './gear.js';
 import { lootItems, pay } from './loot.js';
@@ -24,6 +25,7 @@ export function openShop() {
     blood.state === 'fighting' ||
     ritual.state === 'fighting' ||
     ritual.state === 'summoning' ||
+    matriarchBusy() ||
     boss.alive
   ) {
     toast('THE TRADER WILL NOT DEAL DURING AN ENCOUNTER');

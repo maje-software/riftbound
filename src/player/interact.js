@@ -6,6 +6,7 @@ import { startArena } from '../encounters/arena.js';
 import { blood } from '../encounters/blood.js';
 import { dungeon, dungeonInside, dungeonInteract } from '../encounters/dungeon.js';
 import { frontierInteract } from '../encounters/frontier.js';
+import { matriarchNear, startMatriarch } from '../encounters/matriarch.js';
 import { voidEncounter } from '../encounters/null.js';
 import { openShop } from '../items/shop.js';
 import { count } from './progress.js';
@@ -78,6 +79,7 @@ export function expansionHint() {
       ? 'SEALED · ' + chestGuardCount(c) + ' GUARDIANS REMAIN'
       : 'E · OPEN ' + c.rarity.toUpperCase() + ' CHEST';
   if (Math.hypot(player.x - arena.x, player.y - arena.y) < 90 && arena.state === 'idle') return 'E · BEGIN THE BLACK DEATH';
+  if (matriarchNear()) return 'E · WAKE THE ARMORED MATRIARCH';
   return '';
 }
 function tryExpansionInteract() {
@@ -92,6 +94,10 @@ function tryExpansionInteract() {
   }
   if (Math.hypot(player.x - arena.x, player.y - arena.y) < 90 && arena.state === 'idle') {
     startArena();
+    return true;
+  }
+  if (matriarchNear()) {
+    startMatriarch();
     return true;
   }
   return false;

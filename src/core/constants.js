@@ -28,6 +28,8 @@ export const BOSS_SHOT_SPEED = 1.2,
   BOSS_DAMAGE = 1.2;
 // The Verdant Covenant's entrance never moves, and nothing random is placed within `clear` of it.
 export const DUNGEON_GATE = { x: 5500, y: 4550, clear: 470 };
+// The Armored Matriarch's den in the Pale Exile: the round arena she fights in (r = its radius).
+export const MATRIARCH_DEN = { x: 11450, y: 5150, r: 620 };
 // Every n-th tree is left out (5 = 20% fewer): forest trees (world/map.js) and scenery (world/discoveries.js).
 export const SKIP_EVERY_NTH_TREE = 5;
 export const DEATH_DURATION = 2.4;

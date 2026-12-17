@@ -21,6 +21,7 @@ import { clearArena } from '../encounters/arena.js';
 import { blood, isBlood } from '../encounters/blood.js';
 import { cameraRight, dungeonReset } from '../encounters/dungeon.js';
 import { resetFrontierEvent } from '../encounters/frontier.js';
+import { resetMatriarch } from '../encounters/matriarch.js';
 import { resetVoidFight, resetVoidOrbit, voidBusy } from '../encounters/null.js';
 import { ritual } from '../encounters/ritual.js';
 import { H, W, cam } from '../render/canvas.js';
@@ -42,6 +43,7 @@ export function respawnPlayer() {
 function resetWorldAfterWipe() {
   dungeonReset();
   resetFrontierEvent();
+  resetMatriarch();
   if (voidBusy()) resetVoidFight();
   else resetVoidOrbit();
   if (arena.state !== 'idle') {

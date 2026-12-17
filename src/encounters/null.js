@@ -9,6 +9,7 @@ import { simRng } from '../core/seed.js';
 import { curSlot, pickups, player, skills, state } from '../core/state.js';
 import { blood, bloodPredict } from './blood.js';
 import { frontierEncounter } from './frontier.js';
+import { matriarchBusy } from './matriarch.js';
 import { ritual } from './ritual.js';
 import { fightBusyToast } from './rules.js';
 import { bossRelic } from '../items/gear.js';
@@ -160,6 +161,7 @@ export function updateVoidEncounter(dt) {
       resetVoidOrbit();
       if (
         !frontierEncounter.active &&
+        !matriarchBusy() &&
         player.x >= whiteBorder &&
         player.x < sporeBorder &&
         Math.hypot(player.x - v.x, player.y - v.y) < 850 &&
@@ -176,6 +178,7 @@ export function updateVoidEncounter(dt) {
   if (v.state === 'dormant') {
     if (
       frontierEncounter.active ||
+      matriarchBusy() ||
       player.x < whiteBorder ||
       player.x >= sporeBorder ||
       boss.alive ||

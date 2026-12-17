@@ -36,7 +36,11 @@ export function summon(kind, n, life, damage, cap, x = player.x, y = player.y) {
 // What the player is fighting comes first (the last Soulbolt target), then foes near the minion.
 function targetFor(m) {
   const focus = curSlot.minionFocus;
-  if (focus && (focus === boss ? boss.alive : focus.hp > 0) && Math.hypot(focus.x - player.x, focus.y - player.y) < 560)
+  if (
+    focus &&
+    (focus === boss ? boss.alive : focus.hp > 0 && !focus.buried) &&
+    Math.hypot(focus.x - player.x, focus.y - player.y) < 560
+  )
     return focus;
   return foesNear(m.x, m.y, 330, false).find((t) => Math.hypot(t.x - player.x, t.y - player.y) < 460) || null;
 }

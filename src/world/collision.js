@@ -1,7 +1,7 @@
 // Solid objects grid, rock lookup, moving with collision.
 import { DUNGEON_BOUNDS, OVERWORLD_WIDTH, collisionCell, collisionGrid, world } from '../core/constants.js';
 import { player } from '../core/state.js';
-import { buildingSolids, mountainSolids, obstacles, trees } from './map.js';
+import { buildingSolids, caveSolid, mountainSolids, obstacles, trees } from './map.js';
 
 function indexSolid(o, minX, minY, maxX, maxY) {
   for (let cy = Math.floor(minY / collisionCell); cy <= Math.floor(maxY / collisionCell); cy++)
@@ -70,5 +70,5 @@ export function setupCollision() {
     const r = t.r * 0.55;
     indexSolid({ x: t.x, y: t.y, r }, t.x - r, t.y - r, t.x + r, t.y + r);
   }
-  for (const b of [...buildingSolids, ...mountainSolids]) indexSolid(b, b.x, b.y, b.x + b.w, b.y + b.h);
+  for (const b of [...buildingSolids, ...mountainSolids, caveSolid]) indexSolid(b, b.x, b.y, b.x + b.w, b.y + b.h);
 }

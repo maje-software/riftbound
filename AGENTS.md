@@ -29,6 +29,7 @@ Every file in `src/` starts with a one-line comment saying what it is for. Don't
 | Blood God Amathis | `encounters/blood.js` + `encounters/blood.draw.js` |
 | Black Death arena | `encounters/arena.js` + `encounters/arena.draw.js` |
 | NULL | `encounters/null.js` + `encounters/null.draw.js` |
+| Armored Matriarch (bear and cubs) | `encounters/matriarch.js` + `encounters/matriarch.draw.js` (strength per dead cub: `MATRIARCH_FURY`; place: `MATRIARCH_DEN` in `core/constants.js`) |
 | Verdant Covenant dungeon | `encounters/dungeon.js` + `encounters/dungeon.draw.js` |
 | The dungeon's entrance: arch, vines, guards' looks | `encounters/gate.draw.js` (place: `DUNGEON_GATE` in `core/constants.js`; its trees and stones: `world/map.js`; guards: `encounters/dungeon.js`) |
 | How hard all bosses hit, how fast their shots fly | `BOSS_DAMAGE`, `BOSS_SHOT_SPEED` in `core/constants.js` |
@@ -97,6 +98,7 @@ While working, run only what you touched (these need `npm run dev`, and the ones
 | File layout, imports | `npm run test:structure` (instant, no server) |
 | Game logic | `npm run test:replay`, `npm run test:coop` |
 | Classes, chests, dungeon, saving | `npm run test:covenant` * |
+| The Armored Matriarch | `node tests/matriarch.mjs` * |
 | Online play / title screen | `npm run test:net` * / `npm run test:lobby` * |
 | Interface | `npm run smoke` |
 
@@ -106,7 +108,7 @@ While working, run only what you touched (these need `npm run dev`, and the ones
 ## World facts
 
 Map 18,100 × 9,600, spawn near (1780, 2010). Biomes west to east: Sunlit Plains, Drowned Hollow (start), Shadow Wastes (x > 7000),
-Pale Exile (> 10000, the snowy winter zone with Mount Hoarfrost), Luminous Mycelium (> 12900), Shattered Meridian (> 15500); north: Crimson-Frost Abyss (y < 1500);
+Pale Exile (> 10000, the snowy winter zone with Mount Hoarfrost, NULL's altar and the Matriarch's den), Luminous Mycelium (> 12900), Shattered Meridian (> 15500); north: Crimson-Frost Abyss (y < 1500);
 south-west: Cinder Sea (y > 6200). The dungeon is a separate area at x > 18600.
 `world/map.js` places the oldest objects at old coordinates and then **shifts** them (+1500 x, +1200 y): put new things *after* the shifts.
 

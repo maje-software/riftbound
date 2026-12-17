@@ -7,6 +7,7 @@ import { enemyShots, player, state } from '../core/state.js';
 import { blood, bloodHurt } from './blood.js';
 import { dungeon } from './dungeon.js';
 import { frontierEncounter } from './frontier.js';
+import { matriarchBusy } from './matriarch.js';
 import { voidBusy } from './null.js';
 import { ritual } from './ritual.js';
 import { addRelic, equipmentBases } from '../items/gear.js';
@@ -26,6 +27,7 @@ export function startArena() {
     dungeon.active ||
     frontierEncounter.active ||
     voidBusy() ||
+    matriarchBusy() ||
     blood.state === 'fighting' ||
     blood.state === 'summoning' ||
     ritual.state === 'fighting' ||

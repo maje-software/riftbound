@@ -26,6 +26,7 @@ import {
 import { beamHitCheck, blood, tickBloodMarks, tickEclipse } from '../encounters/blood.js';
 import { cameraRight, dungeon, tickDungeonHazards } from '../encounters/dungeon.js';
 import { frontierEncounter, tickFrontierHazards } from '../encounters/frontier.js';
+import { matriarch, tickMatriarchHazards } from '../encounters/matriarch.js';
 import { tickVoidHoles, tickVoidRings, voidEncounter } from '../encounters/null.js';
 import { ritual, tickRitualMarks } from '../encounters/ritual.js';
 import { worldRevision } from './joinSeed.js';
@@ -220,6 +221,7 @@ function netGuestApply(m) {
       ['v', voidEncounter],
       ['f', frontierEncounter],
       ['d', dungeon],
+      ['m', matriarch],
     ])
       if (m.enc[k]) for (const f in m.enc[k]) obj[f] = ref(m.enc[k][f]);
   }
@@ -337,6 +339,7 @@ export function guestUpdate(dt) {
     tickVoidRings(dt, voidEncounter.phase || 1);
     tickFrontierHazards(dt);
     tickDungeonHazards(dt);
+    tickMatriarchHazards(dt);
   } finally {
     setEmitMuted(false);
   }

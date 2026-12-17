@@ -31,6 +31,7 @@ import { update } from '../core/update.js';
 import { blood } from '../encounters/blood.js';
 import { dungeon, dungeonEntrance, dungeonMark, dungeonRooms } from '../encounters/dungeon.js';
 import { frontierEncounter } from '../encounters/frontier.js';
+import { matriarch } from '../encounters/matriarch.js';
 import { voidEncounter } from '../encounters/null.js';
 import { ritual } from '../encounters/ritual.js';
 import { worldRevision } from '../net/joinSeed.js';
@@ -134,6 +135,7 @@ function simSnapshot() {
     blood,
     arena,
     voidEncounter,
+    matriarch,
     chests: chests.map((c) => [chestOpened(c), c.rarity]),
   });
 }
@@ -277,6 +279,7 @@ export function setupTestHook() {
         arena,
         merchant,
         voidEncounter,
+        matriarch,
         blood,
         ritual,
         startingBloodAltar,

@@ -2,6 +2,7 @@
 import {
   ABYSS_BORDER,
   DUNGEON_GATE,
+  MATRIARCH_DEN,
   SKIP_EVERY_NTH_TREE,
   glassBorder,
   shadowBorder,
@@ -95,6 +96,8 @@ export function worldClear(x, y, pad = 180) {
     !collides(x, y, 30) &&
     // Keep the foot of the mountain open, so it isn't hidden behind trees.
     !(Math.abs(x - mountain.x) < mountain.w * 0.52 && y > mountain.y - mountain.h && y < mountain.y + 330) &&
+    // Trees are tall: the ones south of the den would hide the fight.
+    Math.hypot(x - MATRIARCH_DEN.x, y - MATRIARCH_DEN.y - (y > MATRIARCH_DEN.y ? 220 : 0)) > MATRIARCH_DEN.r + 170 &&
     Math.hypot(x - DUNGEON_GATE.x, y - DUNGEON_GATE.y) > DUNGEON_GATE.clear + 60 &&
     Math.hypot(x - respawnPoint.x, y - respawnPoint.y) > 300 &&
     Math.hypot(x - startingBloodAltar.x, y - startingBloodAltar.y) > 250 &&

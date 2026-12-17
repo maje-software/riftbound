@@ -3,6 +3,7 @@ import { player, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { dungeon, dungeonInside } from '../encounters/dungeon.js';
 import { frontierEncounter } from '../encounters/frontier.js';
+import { matriarchBusy } from '../encounters/matriarch.js';
 import { voidBusy } from '../encounters/null.js';
 import { ritual } from '../encounters/ritual.js';
 import { weather } from '../render/weather.js';
@@ -256,6 +257,29 @@ export function playSfx(k) {
       tone(75, 31, 1.6, 0.23, 'sawtooth', 'fx', 0, 0.1);
       tone(110, 40, 1.35, 0.14, 'triangle');
       break;
+    case 'bearRoar':
+      noise(1.3, 0.34, 620);
+      tone(120, 44, 1.2, 0.24, 'sawtooth', 'fx', 0, 0.06);
+      tone(84, 36, 1.4, 0.2, 'square', 'fx', 0.05, 0.1);
+      break;
+    case 'bearMourn': // a long, falling wail over a deep roar
+      noise(2.6, 0.3, 480);
+      tone(330, 92, 2.4, 0.2, 'sawtooth', 'fx', 0, 0.35);
+      tone(247, 69, 2.6, 0.17, 'triangle', 'fx', 0.12, 0.4);
+      tone(62, 30, 2.8, 0.26, 'sawtooth', 'fx', 0, 0.2);
+      break;
+    case 'iceSpike':
+      noise(0.28, 0.2, 4200);
+      tone(1250, 340, 0.3, 0.1, 'triangle');
+      tone(140, 50, 0.3, 0.14, 'sine');
+      break;
+    case 'iceSlide':
+      noise(1.4, 0.1, 5200);
+      tone(900, 420, 1.1, 0.05, 'sine', 'fx', 0, 0.2);
+      break;
+    case 'snowBurst':
+      noise(0.45, 0.2, 1200);
+      break;
     case 'warning':
       tone(420, 200, 0.7, 0.1, 'triangle');
       break;
@@ -292,6 +316,7 @@ export function updateAudio() {
       frontierEncounter.active ||
       arena.state !== 'idle' ||
       voidBusy() ||
+      matriarchBusy() ||
       ritual.state === 'summoning' ||
       ritual.state === 'fighting';
   if (nextMusic > ac.currentTime + 0.12) return;

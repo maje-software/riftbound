@@ -7,6 +7,7 @@ import { forEachHittable, forEachParticipant, partyScale } from '../core/party.j
 import { curSlot, enemyShots, pickups, player, state } from '../core/state.js';
 import { blood } from './blood.js';
 import { frontierEncounter } from './frontier.js';
+import { matriarchBusy } from './matriarch.js';
 import { voidBusy } from './null.js';
 import { bossRelic } from '../items/gear.js';
 import { hurtPlayer } from '../player/damage.js';
@@ -23,6 +24,7 @@ export function recordMonkeyKill(increment = true) {
     ritual.kills < 10 ||
     frontierEncounter.active ||
     voidBusy() ||
+    matriarchBusy() ||
     player.x >= whiteBorder ||
     state.time < state.ritualRetryAt ||
     arena.state !== 'idle' ||

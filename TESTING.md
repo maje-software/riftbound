@@ -19,6 +19,7 @@ npm run test:soak      # ~34 simulated minutes; needs `npm run dev` running
 | Structure (`tests/structure.mjs`) | `AGENTS.md` lists every module, files stay under 900 lines, game logic does not touch the page |
 | Deep Wilds (`tests/deep-wilds.mjs`) | World size, number of discoveries, waypoints, quests and chests; a guarded cache pays out once |
 | Covenant (`tests/covenant.mjs`) | All four classes chosen in the lobby and their attacks; what makes each class unique (stun, banner, skeletons, shield, stealth, poison); weather per biome; every kill gives XP; the dungeon entrance is identical in every world; chests locked until their guards die; level-25 dungeon gate; a bot clears all three wings and gets the rewards; save and reload through the settings panel; host and guest enter the dungeon and clear the first wing through the relay |
+| Armored Matriarch (`tests/matriarch.mjs`) | Each attack and how to avoid it, the cubs (slip, burrow, hide, charge), damage dealt/taken per dead cub (100/140/175 %, 100/130/160 %), waves with gaps, reward, reset; online: the guest sees and is hit by the same attacks |
 | Golden replay (`tests/replay.mjs`) | A scripted bot plays ~7 simulated minutes (spawn area, getting hit, Blood God, ritual + N'Zhaloth, arena, NULL, chests, shop, shards + Rift Warden) with seed 12345 and fixed 1/60 s steps. The state is fingerprinted every 5 s and must match `tests/golden/replay.json`. Also fails if any entity list grows past its limit |
 
 When the replay fails it prints the first checkpoint that differs and the first differing fields (compared with the previous run).
@@ -55,6 +56,7 @@ Tip: hold the original side by side in `legacy/riftbound_null_evolution.html` (o
 - [ ] Dogmonkey waves arrive; 10 kills summon N'Zhaloth; phases II/III change; defeat drops loot and stops waves
 - [ ] Blood altar next to spawn: cinematic with moon + voice lines, Space skips; world turns red; mirrors spawn; killing a mirror costs Amathis 3%; defeat drops the Hemorrhage Scepter
 - [ ] Black Death arena (Shadow Wastes): `E` at the center starts waves; leaving the ring abandons it; best wave is shown
+- [ ] Armored Matriarch (Frozen Den, Pale Exile): E wakes her; the ring can be dashed and teleported through; the roar misses behind her; a hurt cub hides behind her; her eyes glow and armor cracks when a cub dies; leaving the den resets her
 - [ ] NULL (Pale Exile): circling the black altar fills the % and summons it; leaving the zone resets it; after a win it can be re-summoned with more HP
 
 **Co-op (open with `?coop=2`)**

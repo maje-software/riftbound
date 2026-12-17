@@ -1,5 +1,14 @@
 // Treasure chests: placement, guards, opening once per player, save migration.
-import { DUNGEON_GATE, glassBorder, shadowBorder, southBorder, sporeBorder, whiteBorder, world } from '../core/constants.js';
+import {
+  DUNGEON_GATE,
+  MATRIARCH_DEN,
+  glassBorder,
+  shadowBorder,
+  southBorder,
+  sporeBorder,
+  whiteBorder,
+  world,
+} from '../core/constants.js';
 import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
 import { clamp, hash2 } from '../core/math.js';
 import { chestRng, frontWorldRng, simRng, worldSeed } from '../core/seed.js';
@@ -58,6 +67,7 @@ export function initCovenantWorld() {
         regionAt(c.x, c.y).id === reg.id &&
         !collides(c.x, c.y, 20) &&
         Math.hypot(c.x - respawnPoint.x, c.y - respawnPoint.y) > 650 &&
+        Math.hypot(c.x - MATRIARCH_DEN.x, c.y - MATRIARCH_DEN.y) > MATRIARCH_DEN.r + 200 &&
         Math.hypot(c.x - DUNGEON_GATE.x, c.y - DUNGEON_GATE.y) > DUNGEON_GATE.clear + 200,
     );
     for (let n = 0; n < 3 && pool.length; n++) {

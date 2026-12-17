@@ -8,6 +8,7 @@ import { arenaKill } from '../encounters/arena.js';
 import { blood, finishBlood, isBlood } from '../encounters/blood.js';
 import { dungeonKill } from '../encounters/dungeon.js';
 import { frontierKill } from '../encounters/frontier.js';
+import { matriarchKill } from '../encounters/matriarch.js';
 import { finishVoid } from '../encounters/null.js';
 import { finishHorror, recordMonkeyKill, ritual } from '../encounters/ritual.js';
 import { finishWarden } from '../encounters/warden.js';
@@ -29,6 +30,11 @@ export function defeatEnemy(en) {
     if (en.frontierMob) {
       en.respawn = 0;
       frontierKill(en);
+      return;
+    }
+    if (en.matriarchMob) {
+      en.respawn = 0;
+      matriarchKill(en);
       return;
     }
     if (en.kind === 'voidEntity') {
@@ -95,7 +101,7 @@ export function updateBladeContact(dt) {
     by = y + 53 * sn - 13 * c;
   const hits = [];
   function check(e) {
-    if (e.hp <= 0 || Math.abs(e.x - x) > 150 || Math.abs(e.y - y) > 150) return;
+    if (e.hp <= 0 || e.buried || Math.abs(e.x - x) > 150 || Math.abs(e.y - y) > 150) return;
     if (segmentHitsCircle(ax, ay, bx, by, e.x, e.y, (e.r || 25) + 5)) hits.push(e);
   }
   for (const e of enemies) check(e);
@@ -148,7 +154,8 @@ function aggroMobOnDamage(target) {
   }
 }
 export function dealSpellDamage(target, amount, skillIndex) {
-  amount = criticalDamage(amount);
+  if (target.buried) return 0;
+  amount = criticalDamage(amount) * (target.takes || 1);
   const dealt = Math.max(0, Math.min(amount, target.hp));
   if (dealt <= 0) return 0;
   gameSfx('hit');

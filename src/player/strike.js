@@ -18,7 +18,7 @@ export function foesNear(x, y, r, withCows = true) {
     const d = Math.hypot(t.x - x, t.y - y) - (t.r || 18) * 0.5;
     if (d < r) list.push([d, t]);
   };
-  for (const e of enemies) if (e.hp > 0) add(e);
+  for (const e of enemies) if (e.hp > 0 && !e.buried) add(e);
   if (withCows) for (const c of cows) if (c.hp > 0) add(c);
   if (boss.alive) add(boss);
   return list.sort((a, b) => a[0] - b[0]).map((q) => q[1]);

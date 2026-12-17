@@ -171,6 +171,15 @@ export function setupProgress() {
       coins: 25,
     },
     {
+      id: 'matriarch',
+      name: 'A Mother’s Wrath',
+      desc: 'Defeat the Armored Matriarch in the Pale Exile.',
+      goal: 1,
+      value: () => +progress().bosses.includes('matriarch'),
+      xp: 40,
+      coins: 25,
+    },
+    {
       id: 'arena',
       name: 'Black Death Champion',
       desc: 'Clear arena wave five.',

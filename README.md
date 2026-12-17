@@ -1,12 +1,15 @@
-# RIFTBOUND — The Last Ember
+# RIFTBOUND — Deep Wilds (Multiplayer)
 
 A dark-fantasy action RPG that runs in the browser. Explore the Hollow, reclaim the Ember Shards and fight
-optional god bosses, alone or **online with up to 4 friends**.
+optional god bosses, alone or **online with up to 4 players total**.
 
 **Play:** https://maje-software.github.io/riftbound/ *(once deployed, see [DEPLOY.md](DEPLOY.md))*
 
 Controls: right click / WASD move · hold left click attack · 1–5 spells · Space dash · E interact ·
 C character · B bag · T talents · M sound · Esc pause.
+G atlas · Q journal · F forge near attuned waypoint · O settings.
+
+See [DEEP_WILDS_NOTES.md](DEEP_WILDS_NOTES.md) for this update, save compatibility and validation limits. Both host and guests must run the same revision. See [PORT_NOTES.md](PORT_NOTES.md) for the earlier multiplayer port.
 
 ## Run it on your computer
 

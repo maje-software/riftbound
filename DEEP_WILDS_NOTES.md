@@ -1,0 +1,23 @@
+# Deep Wilds — world expansion
+
+Base: RIFTBOUND_Shattered_Frontiers_Multiplayer.zip. This remains a native host/guest multiplayer project; no standalone HTML was substituted.
+
+## World and gameplay
+- World dimensions 18,100 × 9,600 (72.65% larger by area). All eight biomes expand; the northern Abyss now reaches y=1500, the Cinder Sea begins at y=6200. Eastern boundaries are 7000/10000/12900/15500. The spawn and original early-game landmarks remain in place. NULL and eastern expedition sites moved to fit the new regions.
+- 1,700-unit-wide eastern transition belts with curved boundaries and organic noise. Northern/southern biome transitions are also feathered. Weather particles fade by local region weights, fog is no longer clipped at straight borders, music tempo and pitch are blended. Region labels retain stable logical zones for quest/encounter logic; the HUD shows mixed regions in transition belts.
+- 24 seed-deterministic interactable discoveries: lore memories, supply caches (coins, materials, gear), and one-time sanctuaries (heal, recharge and short regeneration buff). E to discover/read. A local safety check prevents harvesting while in encounters or near aggroed enemies. Each player tracks and earns discoveries privately; claims are handled by the host. Journal stores found lore and eight regional survey quests, plus three cross-region quests.
+- 16 additional waypoints and up to 72 new chests. Original chest generation order is preserved and original positions are migrated where needed. For seed 12345: 137 total chests, 25 waypoints, 21 quests, 24 discoveries, 2817 extra scenery objects. Counts vary with seed/clear placement. The atlas displays actual baked terrain, discovery dots and waypoint locations.
+- Added resident wildlife in original regions and wandering monsters in the new regions, with distance checks for frontier enemies. Existing creature archetypes are reused for some regions. New wilderness scenery includes regional tree variants, dangling tendrils, glow spores, mineral formations, ash trees, a rebuilt Lantern Cathedral and cached crimson variants of new scenery for Amathis. Some visual-only foliage can be walked through by design.
+- Existing combat, bosses, arena, expeditions, loot, crafting, settings and co-op architecture are retained. The HUD moves interaction prompts above the ability bar, with region/ritual panels separated.
+
+## Performance and compatibility
+- Baked terrain sample spacing increased from 4 to 5 world units to keep cached texture size near the prior build. A 512-unit spatial grid restricts new scenery drawing to nearby cells; visuals and weather are batched/cached. More inhabitants and effects may still affect FPS; sustained FPS is not benchmarked.
+- World handshake requires `deep-wilds-2`. Older clients must update; old maps cannot be synchronized with this layout. A new guest receives a clear version mismatch message when joining an old host.
+- Existing host saves use the same schema with an optional `progress.discoveries` array; it initializes for old saves. Legacy chest indices were checked against the previous build with seed 12345 (all 65 matched after migration). Existing waypoint IDs and quest IDs remain stable. Back up saves before migrating; all possible seeds/import paths have not been tested. Persistent guest reconnect restoration is still not implemented.
+
+## Validation performed
+- Node JS syntax checks passed for game.js, joinSeed.js and the new test script.
+- Chromium in-memory browser initialization, map determinism across two clients, guest private inventory/fast travel synchronization, private relic reward via host action, repeated relic interaction without duplicate rewards, guest snapshot receipt, save serialization, and rendering in the boundary and fungal region passed. Legacy chest index/rarity preservation checked against the previous ZIP on seed 12345. Sample Pale weights across 9100–10900 at y3500 increased from 0 to 0.968; no abrupt palette switch. No page errors during these checks.
+- The relay server started using the original uploaded ws dependency, but browser navigation to localhost was blocked by the test environment. Full real-WebSocket two-browser tests, Vite production build, replay/soak suites and actual save restore after a reload remain unverified. Golden replays from prior gameplay will likely differ intentionally and should be re-recorded only after review. Included `npm run test:depth` for use with a running dev server (not run as a packaged command here).
+
+Run `npm ci`, `npm run dev`, and in a second terminal `npm run relay`. Use the same version for all players.

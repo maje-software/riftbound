@@ -32,6 +32,22 @@ function applyAction(a){switch(a.type){
  case 'closeShop':if(state.shopOpen)closeShop();break;
 }}
 function clearInput(){input.keys={};input.holdAttack=false;}
+// ---- Hazards: everything that can hit a player -----------------------------------------------------------
+// Every hazard is created through spawnHazard(), which gives it an id (hid) and spawn time (born).
+// Its later state is a pure function of that spawn data and time, so in multiplayer the host sends
+// each hazard ONCE (Phase 4 hooks in here) and every client simulates it locally:
+//   enemyShots      straight line: x = x0 + vx*t, removed when life runs out or when its fight ends
+//                   (tags: horror / blood / arenaShot)
+//   ritual.marks,   fixed circle, explodes when 'left' reaches 0 (left = total - t)
+//   blood.marks
+//   voidEncounter.holes  fixed position, pulls and damages by age
+//   voidEncounter.rings  expanding ring from a fixed origin; radius and gap angle are functions of age
+//   blood.special   Blood Eclipse: fixed origin, rings and gaps are functions of age
+// Exception, sent as continuous state instead: blood.beam is anchored to the moving Amathis and its
+// turn rate depends on the current phase.
+// Per-player in multiplayer: 'hit' flags meaning "already hit the player" (rings, eclipse).
+let nextHazardId=1;
+function spawnHazard(h){h.hid=nextHazardId++;h.born=state.time;return h;}
 // Every hit on the player goes through here: HP, invulnerability frames, feedback, death.
 // (Split authority, Phase 3/4: each player's own client runs the "did something hit me" checks that call this.)
 function hurtPlayer(dmg,inv,shake,label=null,sfx=true,shakeMode='set'){
@@ -642,8 +658,8 @@ function updateHorror(e,dt){
  if(d>175){e.x=clamp(e.x+dx/d*speed*dt,52,world.w-52);e.y=clamp(e.y+dy/d*speed*dt,52,world.h-52)}
  e.attackIn-=dt;
  if(e.attackIn<=0){e.pattern++;e.attackIn=[0,2.8,2.25,1.8][phase];
-  if(e.pattern%2===1){const n=phase===1?1:phase===2?3:5;for(let i=0;i<n;i++){const a=i*2.399+e.pattern;const rad=i?95+25*(i%2):0;ritual.marks.push({x:clamp(player.x+Math.cos(a)*rad,0,world.w),y:clamp(player.y+Math.sin(a)*rad,0,world.h),r:i?44:68,left:1.12,total:1.12,damage:15+phase*2,hit:false})}gameSfx('warning')}
-  else {const n=8+phase*4,a=Math.atan2(dy,dx);for(let i=0;i<n;i++){const ang=a+i*Math.PI*2/n;enemyShots.push({x:e.x,y:e.y,vx:Math.cos(ang)*(150+phase*23),vy:Math.sin(ang)*(150+phase*23),life:3.4,r:8,damage:10+phase*2,horror:true})}gameSfx('void')}
+  if(e.pattern%2===1){const n=phase===1?1:phase===2?3:5;for(let i=0;i<n;i++){const a=i*2.399+e.pattern;const rad=i?95+25*(i%2):0;ritual.marks.push(spawnHazard({x:clamp(player.x+Math.cos(a)*rad,0,world.w),y:clamp(player.y+Math.sin(a)*rad,0,world.h),r:i?44:68,left:1.12,total:1.12,damage:15+phase*2,hit:false}))}gameSfx('warning')}
+  else {const n=8+phase*4,a=Math.atan2(dy,dx);for(let i=0;i<n;i++){const ang=a+i*Math.PI*2/n;enemyShots.push(spawnHazard({x:e.x,y:e.y,vx:Math.cos(ang)*(150+phase*23),vy:Math.sin(ang)*(150+phase*23),life:3.4,r:8,damage:10+phase*2,horror:true}))}gameSfx('void')}
  }
  if(d<e.r+player.r&&player.inv<=0){hurtPlayer(16,.75,12);}
  
@@ -685,8 +701,8 @@ function playBloodScreech(){playBloodVoiceNow(5);noise(1.4,.14,950);tone(58,29,1
 function bloodHurt(dmg,label){if(player.inv>0||state.dead)return;hurtPlayer(dmg,.64,16,label,true,'atLeast');}
 function bloodEntity(x,y,mirror=false){const hp=mirror?180+blood.phase*55:Math.round(Math.max(4200,player.shotDamage*65)*.8);return {kind:mirror?'bloodMirror':'amathis',x,y,hp,max:hp,r:mirror?32:60,grace:mirror?2:0,hit:0,slow:0,attackIn:1.1+simRng(),seed:simRng()*6.28,ai:{state:'combat',returnX:x,returnY:y}};}
 function splitBlood(silent=false){const e=blood.entity;if(!e||e.hp<=0)return;const live=enemies.filter(e=>e.kind==='bloodMirror'&&e.hp>0).length,n=Math.min(2+blood.phase,12-live);if(n<=0)return;const sources=[e,...enemies.filter(e=>e.kind==='bloodMirror'&&e.hp>0)];for(let i=0;i<n;i++){const s=sources[i%sources.length],a=i*2.39996+blood.pattern,x=clamp(s.x+Math.cos(a)*(170+i*28),45,world.w-45),y=clamp(s.y+Math.sin(a)*(170+i*28),45,world.h-45);const m=bloodEntity(x,y,true);const used=new Set(enemies.filter(q=>q.kind==='bloodMirror'&&q.hp>0).map(q=>q.orbitSlot));let slot=0;while(used.has(slot))slot++;m.orbitSlot=slot;enemies.push(m);burst(x,y,'#ff3265',7);}blood.flash=.42;shakeAtLeast(15);if(!silent)gameSfx('void');}
-function bloodMark(x,y,r,delay,damage){if(blood.marks.length>=32)return;blood.marks.push({x:clamp(x,0,world.w),y:clamp(y,0,world.h),r,left:delay,total:delay,damage,hit:false});}
-function bloodVolley(e,n,speed,damage,aim=0,spread=Math.PI*2){if(e.grace>0)return;const available=Math.max(0,155-enemyShots.length);n=Math.min(n,available);for(let i=0;i<n;i++){const a=aim+(n===1?0:(i/(spread===Math.PI*2?n:Math.max(1,n-1))-.5)*spread);enemyShots.push({x:e.x,y:e.y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,life:2.7,r:7,damage,blood:true});}}
+function bloodMark(x,y,r,delay,damage){if(blood.marks.length>=32)return;blood.marks.push(spawnHazard({x:clamp(x,0,world.w),y:clamp(y,0,world.h),r,left:delay,total:delay,damage,hit:false}));}
+function bloodVolley(e,n,speed,damage,aim=0,spread=Math.PI*2){if(e.grace>0)return;const available=Math.max(0,155-enemyShots.length);n=Math.min(n,available);for(let i=0;i<n;i++){const a=aim+(n===1?0:(i/(spread===Math.PI*2?n:Math.max(1,n-1))-.5)*spread);enemyShots.push(spawnHazard({x:e.x,y:e.y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,life:2.7,r:7,damage,blood:true}));}}
 
 function bloodPredict(t){const dx=blood.vx*t,dy=blood.vy*t;return {x:clamp(player.x+dx,20,world.w-20),y:clamp(player.y+dy,20,world.h-20)};}
 function spawnBloodArc(x1,y1,x2,y2,power=1){emit({type:'bloodArc',fx:{x1,y1,x2,y2,life:.22,max:.22,power}});}
@@ -709,9 +725,9 @@ function bloodchainStrike(origin,target,damage,skillIndex=0){
 function beamSegments(b){const e=blood.entity,a=b.angle,x=e.x,y=e.y,jx=x+Math.cos(a)*145,jy=y+Math.sin(a)*145,segments=[[x,y,jx,jy]];for(const off of [-.46,0,.46])segments.push([jx,jy,jx+Math.cos(a+off)*850,jy+Math.sin(a+off)*850]);if(blood.phase===4)segments.push([x,y,x-Math.cos(a)*850,y-Math.sin(a)*850]);return segments;}
 function updateBloodMechanics(dt){const e=blood.entity;
  if(blood.beam){const b=blood.beam;b.age+=dt;if(b.age>=1.35){if(!b.fired){b.fired=true;gameSfx('storm');shakeAtLeast(14);}b.angle+=b.dir*(.56+blood.phase*.085)*dt;for(const l of beamSegments(b))if(segmentHitsCircle(...l,player.x,player.y,player.r+13)){bloodHurt(23+blood.phase*4,'AMATHIS · FRACTURED RAY');break;}}if(b.age>6.35){blood.beam=null;blood.beamIn=7+simRng()*4;}}
- else if(!blood.special&&(blood.beamIn-=dt)<=0){const p=bloodPredict(.65);blood.beam={age:0,angle:Math.atan2(p.y-e.y,p.x-e.x),dir:simRng()<.5?-1:1,fired:false};toast('FRACTURED RAY · MOVE AROUND THE GOD');gameSfx('warning');}
+ else if(!blood.special&&(blood.beamIn-=dt)<=0){const p=bloodPredict(.65);blood.beam=spawnHazard({age:0,angle:Math.atan2(p.y-e.y,p.x-e.x),dir:simRng()<.5?-1:1,fired:false});toast('FRACTURED RAY · MOVE AROUND THE GOD');gameSfx('warning');}
  blood.specialIn-=dt;
- if(!blood.special&&blood.specialIn<=0){const p=bloodPredict(.8);blood.special={x:p.x,y:p.y,age:0,seed:simRng()*6.28,hit:false};blood.specialIn=15+simRng()*30;blood.beam=null;blood.beamIn=6;blood.flash=.7;setShake(28);playBloodVoice(2);toast('BLOOD ECLIPSE · FIND THE GAPS');}
+ if(!blood.special&&blood.specialIn<=0){const p=bloodPredict(.8);blood.special=spawnHazard({x:p.x,y:p.y,age:0,seed:simRng()*6.28,hit:false});blood.specialIn=15+simRng()*30;blood.beam=null;blood.beamIn=6;blood.flash=.7;setShake(28);playBloodVoice(2);toast('BLOOD ECLIPSE · FIND THE GAPS');}
  if(blood.special){const q=blood.special;q.age+=dt;const d=Math.hypot(player.x-q.x,player.y-q.y),ang=Math.atan2(player.y-q.y,player.x-q.x);if(q.age>=2&&q.age<8){if(!q.hit){q.hit=true;bloodScreech();setShake(30);}for(let k=0;k<3;k++){const r=eclipseRadius(q,k),a=eclipseGap(q,k);if(Math.abs(d-r)<23+player.r&&Math.cos(ang-a)<Math.cos(.55)&&Math.cos(ang-a-Math.PI)<Math.cos(.55))bloodHurt(36+blood.phase*3,'BLOOD ECLIPSE');}}if(q.age>=8.3)blood.special=null;}
 }
 function eclipseRadius(q,k){return 95+k*112+Math.max(0,q.age-2)*48;}
@@ -941,7 +957,7 @@ function update(dt){
     else if(d>en.range*1.08){moveEntity(en,(player.x-en.x)/(d||1)*combatSpeed*dt,(player.y-en.y)/(d||1)*combatSpeed*dt)}
     if(d<en.range+90&&en.shotCd<=0){
      const ax=(player.x-en.x)/(d||1),ay=(player.y-en.y)/(d||1),v=en.kind==='skeletonArcher'?245:210;
-     enemyShots.push({x:en.x,y:en.y,vx:ax*v,vy:ay*v,life:2.4,r:en.rare?7:6,damage:en.kind==='skeletonArcher'?12:en.kind==='demonArcher'?15:9});
+     enemyShots.push(spawnHazard({x:en.x,y:en.y,vx:ax*v,vy:ay*v,life:2.4,r:en.rare?7:6,damage:en.kind==='skeletonArcher'?12:en.kind==='demonArcher'?15:9}));
      en.shotCd=en.kind==='skeletonArcher'?2.15:1.75;
     }
    }else{
@@ -957,7 +973,7 @@ function update(dt){
   }
  }
  if(boss.alive){boss.hit=Math.max(0,boss.hit-dt);boss.phase+=dt;let d=Math.hypot(player.x-boss.x,player.y-boss.y);let dx=(player.x-boss.x)/(d||1),dy=(player.y-boss.y)/(d||1);if(d>110)moveEntity(boss,dx*92*dt,dy*92*dt);if(d<boss.r+player.r+9&&player.inv<=0){hurtPlayer(24,.8,11,'THE WARDEN STRIKES',false);}
- if(boss.phase>1.8){boss.phase=0;enemyShots.push({x:boss.x,y:boss.y,vx:dx*190,vy:dy*190,life:2,r:9})}}
+ if(boss.phase>1.8){boss.phase=0;enemyShots.push(spawnHazard({x:boss.x,y:boss.y,vx:dx*190,vy:dy*190,life:2,r:9}))}}
  for(const p of enemyShots){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(Math.hypot(player.x-p.x,player.y-p.y)<player.r+p.r&&player.inv<=0){p.life=0;hurtPlayer(p.damage||14,.6,7,null,false);}}
  for(let i=enemyShots.length-1;i>=0;i--)if(enemyShots[i].life<=0)enemyShots.splice(i,1);
  if(state.dead)return;
@@ -1601,7 +1617,7 @@ function arenaSpawn(){arena.wave++;arena.state='fighting';const w=arena.wave,n=M
 function arenaKill(e){gainXp(e.xpReward);spawnLoot(e);burst(e.x,e.y,arenaTypes[e.arenaType].color,9);gameSfx('kill');}
 function clearArena(){for(let i=enemies.length-1;i>=0;i--)if(enemies[i].arenaMob)enemies.splice(i,1);for(let i=enemyShots.length-1;i>=0;i--)if(enemyShots[i].arenaShot)enemyShots.splice(i,1);}
 function updateArena(dt){if(arena.state==='idle')return;if(Math.hypot(player.x-arena.x,player.y-arena.y)>arena.r+50){clearArena();arena.state='idle';toast('ARENA ABANDONED · BEST WAVE '+arena.best);return;}if(arena.state==='rest'){arena.wait-=dt;if(arena.wait<=0)arenaSpawn();return;}if(!enemies.some(e=>e.arenaMob&&e.hp>0)){arena.best=Math.max(arena.best,arena.wave);arena.state='rest';arena.wait=5;for(let i=enemyShots.length-1;i>=0;i--)if(enemyShots[i].arenaShot)enemyShots.splice(i,1);grantCurrency('coin',Math.min(30,2+arena.wave));grantCurrency(arena.wave%3===0?'frostCrystal':arena.wave%2===0?'bone':'hide',1+Math.floor(arena.wave/5));gainXp(arena.wave*2);player.hp=Math.min(player.max,player.hp+Math.ceil(player.max*.12));player.energy=Math.min(100,player.energy+25);if(arena.wave%5===0){const rarity=arena.wave%15===0?'Legendary':arena.wave%10===0?'Epic':'Rare';addRelic(equipmentBases[Math.floor(simRng()*equipmentBases.length)],rarity);}toast('WAVE '+arena.wave+' CLEARED · REWARDS CLAIMED');gameSfx('victory');}}
-function updateArenaMob(e,dt){e.hit=Math.max(0,e.hit-dt);e.slow=Math.max(0,e.slow-dt);if(e.arrival>0){e.arrival=Math.max(0,e.arrival-dt);return;}const dx=player.x-e.x,dy=player.y-e.y,d=Math.hypot(dx,dy)||1,a=Math.atan2(dy,dx),type=e.arenaType,s=e.speed*(e.slow>0?.48:1);e.face=a;e.attackIn-=dt;if(e.windup>0){e.windup=Math.max(0,e.windup-dt);if(e.windup===0){if(type===1){if(enemyShots.length<145){const dir=e.aim;for(let j=-1;j<=1;j++){const q=dir+j*.2;enemyShots.push({x:e.x,y:e.y,vx:Math.cos(q)*245,vy:Math.sin(q)*245,r:7,life:2.5,damage:e.damage,arenaShot:true});}}}else if(d<(type===3?112:e.r+player.r+20)){bloodHurt(e.damage,'BLACK DEATH · '+arenaTypes[type].kind.toUpperCase());}if(type===3){burst(e.x,e.y,'#b490da',12);shakeAtLeast(8);}e.attackIn=type===3?2.5:1.25;}return;}const desired=type===1?230:e.r+player.r+8;let move=d>desired?1:type===1&&d<160?-1:0;if(move){const angle=a+(type===0?Math.sin(state.time*4+e.seed)*.16:0);e.x+=Math.cos(angle)*s*dt*move;e.y+=Math.sin(angle)*s*dt*move;} // soft separation, bounded by wave cap
+function updateArenaMob(e,dt){e.hit=Math.max(0,e.hit-dt);e.slow=Math.max(0,e.slow-dt);if(e.arrival>0){e.arrival=Math.max(0,e.arrival-dt);return;}const dx=player.x-e.x,dy=player.y-e.y,d=Math.hypot(dx,dy)||1,a=Math.atan2(dy,dx),type=e.arenaType,s=e.speed*(e.slow>0?.48:1);e.face=a;e.attackIn-=dt;if(e.windup>0){e.windup=Math.max(0,e.windup-dt);if(e.windup===0){if(type===1){if(enemyShots.length<145){const dir=e.aim;for(let j=-1;j<=1;j++){const q=dir+j*.2;enemyShots.push(spawnHazard({x:e.x,y:e.y,vx:Math.cos(q)*245,vy:Math.sin(q)*245,r:7,life:2.5,damage:e.damage,arenaShot:true}));}}}else if(d<(type===3?112:e.r+player.r+20)){bloodHurt(e.damage,'BLACK DEATH · '+arenaTypes[type].kind.toUpperCase());}if(type===3){burst(e.x,e.y,'#b490da',12);shakeAtLeast(8);}e.attackIn=type===3?2.5:1.25;}return;}const desired=type===1?230:e.r+player.r+8;let move=d>desired?1:type===1&&d<160?-1:0;if(move){const angle=a+(type===0?Math.sin(state.time*4+e.seed)*.16:0);e.x+=Math.cos(angle)*s*dt*move;e.y+=Math.sin(angle)*s*dt*move;} // soft separation, bounded by wave cap
  for(const o of enemies){if(o===e||!o.arenaMob||o.hp<=0)continue;const xx=e.x-o.x,yy=e.y-o.y,dd=Math.hypot(xx,yy),rr=(e.r+o.r)*.75;if(dd>0&&dd<rr){e.x+=xx/dd*(rr-dd)*dt*3;e.y+=yy/dd*(rr-dd)*dt*3;}}
  if(e.attackIn<=0&&d<(type===1?460:type===3?108:e.r+player.r+16)){e.windup=type===3?.75:type===1?.45:.24;e.aim=Math.atan2(player.y+blood.vy*.35-e.y,player.x+blood.vx*.35-e.x);}}
 function updateExpansionHud(){const inZone=player.x>shadowBorder-100&&player.x<whiteBorder;arenaHud.style.display=inZone||arena.state!=='idle'?'block':'none';if(inZone||arena.state!=='idle'){document.getElementById('shadowStatus').textContent=arena.state==='idle'?'THE SHADOW WASTES':`WAVE ${arena.wave||1} · ${arena.state==='rest'?'PREPARE':'SURVIVE'}`;document.getElementById('shadowInfo').textContent=arena.state==='idle'?`Find the altar · Best cleared: ${arena.best}`:arena.state==='rest'?`Next wave in ${Math.ceil(arena.wait)}s · Leave the ring to retreat`:`${enemies.filter(e=>e.arenaMob&&e.hp>0).length} enemies left · Best: ${arena.best}`;}const el=document.getElementById('walletHud');if(el)el.textContent=`◈ ${lootState.coins} coins · ${lootState.materials} materials`;}
@@ -1625,7 +1641,7 @@ function voidProfile(){const stats=statTotals(),level=player.level,maxHP=player.
  return {level,maxHP,weapon,mastery,defense:stats.defense||0,hp:Math.round(base*(1+wins*.12)),damageScale:Math.max(1,maxHP/100)*(1+Math.min(.4,(stats.defense||0)*.008))*(1+Math.min(.35,wins*.035))};}
 function voidDamage(dmg,label){if(state.dead||player.inv>0)return;dmg=Math.round(dmg*(voidEncounter.profile?.damageScale||1));hurtPlayer(dmg,.65,11,label,true,'atLeast');}
 function beginVoidSummon(){const v=voidEncounter;v.profile=voidProfile();v.state='summoning';v.age=0;v.flash=.75;clearControls();player.dash=0;player.inv=4;setShake(24);gameSfx('summon');toast('THE CIRCLE IS COMPLETE · SOMETHING IS COMING');}
-function addVoidHole(x,y,r){const v=voidEncounter;if(v.holes.length>=14)return;v.holes.push({x:clamp(x,whiteBorder+90,world.w-90),y:clamp(y,90,world.h-90),r,age:0,seed:simRng()*6.283,collapse:false});}
+function addVoidHole(x,y,r){const v=voidEncounter;if(v.holes.length>=14)return;v.holes.push(spawnHazard({x:clamp(x,whiteBorder+90,world.w-90),y:clamp(y,90,world.h-90),r,age:0,seed:simRng()*6.283,collapse:false}));}
 function updateVoidEncounter(dt){const v=voidEncounter;v.flash=Math.max(0,v.flash-dt*.65);
  if(v.state==='recovering'){
   v.returnIn=Math.max(0,v.returnIn-dt);
@@ -1647,7 +1663,7 @@ function updateVoidEncounter(dt){const v=voidEncounter;v.flash=Math.max(0,v.flas
  if((v.nextHole-=dt)<=0){v.nextHole=[0,5.4,4.3,3.3][phase]/2;const p=bloodPredict(.65),a=Math.atan2(player.y-e.y,player.x-e.x)+Math.PI/2;
   addVoidHole(p.x,p.y,phase===3?142:120);addVoidHole(p.x+Math.cos(a)*240,p.y+Math.sin(a)*240,phase===3?142:120);
   if(phase>=2){addVoidHole(p.x-Math.cos(a)*200,p.y-Math.sin(a)*200,108);addVoidHole(p.x+Math.cos(a+1.57)*260,p.y+Math.sin(a+1.57)*260,108);}gameSfx('warning');}
- if((v.nextPulse-=dt)<=0){v.nextPulse=[0,6.2,5.1,4.2][phase]/2;const seed=Math.atan2(player.y-e.y,player.x-e.x);for(let n=0;n<2&&v.rings.length<8;n++)v.rings.push({x:e.x,y:e.y,age:-n*.64,seed:seed+n*.95,hit:false});gameSfx('warning');}
+ if((v.nextPulse-=dt)<=0){v.nextPulse=[0,6.2,5.1,4.2][phase]/2;const seed=Math.atan2(player.y-e.y,player.x-e.x);for(let n=0;n<2&&v.rings.length<8;n++)v.rings.push(spawnHazard({x:e.x,y:e.y,age:-n*.64,seed:seed+n*.95,hit:false}));gameSfx('warning');}
  for(let i=v.holes.length-1;i>=0;i--){const h=v.holes[i];h.age+=dt*2;const dx=h.x-player.x,dy=h.y-player.y,d=Math.hypot(dx,dy)||.01;
   if(h.age>=1.5&&h.age<6.8){const reach=h.r*2.25;if(d<reach){const pull=(65+phase*24)*(1-d/reach);moveEntity(player,dx/d*pull*dt,dy/d*pull*dt);}if(d<h.r*.48+player.r)voidDamage(20+phase*5,'NULL · EVENT HORIZON');}
   if(h.age>=6.8&&!h.collapse){h.collapse=true;gameSfx('impact');if(d<h.r*1.05+player.r)voidDamage(35+phase*7,'NULL · SINGULARITY COLLAPSE');shakeAtLeast(12);}if(h.age>7.2)v.holes.splice(i,1);
@@ -1757,7 +1773,7 @@ Object.assign(state,{player,skills,gear,bag,lootState,shards,shrine,boss,enemies
 // Test/debug hook. `?manual` stops the real-time loop so tests can step the simulation with a fixed dt.
 const manualMode=new URLSearchParams(location.search).has('manual');
 // Visual-only data excluded from snapshots: it uses Math.random and never affects gameplay.
-const SNAPSHOT_SKIP=new Set(['particles','bloodArcFx','boltSeed','boltPulse','jitter','damageNumbers']);
+const SNAPSHOT_SKIP=new Set(['particles','bloodArcFx','boltSeed','boltPulse','jitter','damageNumbers','hid','born']);
 function simSnapshot(){const seen=new WeakSet();const ser=v=>{if(typeof v==='number')return Number.isFinite(v)?Math.round(v*1000)/1000:String(v);if(v===null||typeof v!=='object')return v;if(v instanceof HTMLElement||v instanceof HTMLCanvasElement||v instanceof Image)return undefined;if(seen.has(v))return '<ref>';seen.add(v);if(Array.isArray(v))return v.map(ser);const o={};for(const k of Object.keys(v)){if(SNAPSHOT_SKIP.has(k)||typeof v[k]==='function')continue;const s=ser(v[k]);if(s!==undefined)o[k]=s;}return o;};
  return ser({time:state.time,dead:state.dead,won:state.won,started:state.started,deathAge:state.deathAge,deathSequence:state.deathSequence,talentsPaused:state.talentsPaused,shopOpen:state.shopOpen,selectedSkill:state.selectedSkill,skillCooldowns:state.skillCooldowns,dogmonkeyWaveIn:state.dogmonkeyWaveIn,ritualRetryAt:state.ritualRetryAt,nextLootItemId:state.nextLootItemId,expansionItemId:state.expansionItemId,moveTarget:state.moveTarget,player,skills,gear,bag,lootState,shards,shrine,boss,enemies,cows,projectiles,enemyShots,pickups,frostNovaFx,stormZones,ritual,blood,arena,voidEncounter,chests:chests.map(c=>[c.opened,c.rarity])});}
 window.__riftboundDebug={worldSeed,worldHash(){const r=v=>Math.round(v*100)/100;return hashString(JSON.stringify([terrainSeed,obstacles.map(o=>[r(o.x),r(o.y),r(o.r)]),trees.map(t=>[r(t.x),r(t.y),r(t.r)]),chests.map(c=>[r(c.x),r(c.y),c.rarity])])).toString(16);},counts:()=>({rocks:obstacles.length,trees:trees.length,chests:chests.length}),

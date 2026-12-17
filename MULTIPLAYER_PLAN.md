@@ -252,6 +252,12 @@ Implementations: `LoopbackTransport` (same tab, for tests and solo), `RelayTrans
 2. Relay → Fly.io / Render / Railway free tier, using `wss://`. Host it in a central EU region (e.g. Frankfurt or Amsterdam). Expect roughly 20–60 ms from most of Europe.
 3. Play a session with friends in other countries. Record ping, how other players' movement looks, and any fight that feels unfair.
 
+> **Status: DEPLOYED (2026-12-17)**, real-world session with friends still to do.
+> - Game: GitHub Pages, https://maje-software.github.io/riftbound/ — built and published by `.github/workflows/deploy-pages.yml` on every push to `main`, only after `npm test` passes on GitHub's Linux runners (verified: all 6 suites pass there, golden replays included). Pull requests run the tests too (`tests.yml`).
+> - Relay: Fly.io app `riftbound-relay`, Frankfurt, exactly one machine (rooms live in memory), sleeps when idle. `wss://riftbound-relay.fly.dev`; health page at https://riftbound-relay.fly.dev/. `ALLOWED_ORIGINS` = the Pages site + localhost.
+> - Verified against the live relay from a local game: network and lobby tests pass; real ping from Denmark ~30 ms.
+> - Setup and redeploy steps: `DEPLOY.md`. Collaborators: Settings → Collaborators; README explains the branch + pull request workflow.
+
 ## Phase 7: Polish & hardening (as needed)
 
 - Reconnect after a brief drop (rejoin with the same playerId within 30 s).

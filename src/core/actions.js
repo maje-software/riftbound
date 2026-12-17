@@ -1,0 +1,81 @@
+// Queue of player actions (cast, dash, buy...) and the switch that applies them.
+import { emit } from './events.js';
+import { curSlot, localSlot, player, state } from './state.js';
+import { frontAction } from '../items/forge.js';
+import { equipRelic, usePotion } from '../items/gear.js';
+import { buyOffer, closeShop } from '../items/shop.js';
+import { interact } from '../player/interact.js';
+import { dash } from '../player/movement.js';
+import { chooseOrigin } from '../player/origins.js';
+import { closeTalents, openTalents, spendTalent } from '../player/progress.js';
+import { cast, castSlot } from '../player/spells.js';
+
+// queueAction() adds to a player's own queue (default: the local player); applyActions() runs the current player's.
+export function queueAction(a, slot = localSlot) {
+  slot.actions.push(a);
+}
+export function applyActions() {
+  for (const a of curSlot.actions.splice(0)) applyAction(a);
+}
+function applyAction(a) {
+  switch (a.type) {
+    case 'character':
+      chooseOrigin(a.classId, a.raceId, true);
+      break;
+    case 'cast':
+      castSlot(a.slot);
+      break;
+    case 'attack':
+      if (a.aim) player.face = Math.atan2(a.aim.y - player.y, a.aim.x - player.x);
+      cast();
+      break;
+    case 'dash':
+      dash(a.allowSkip !== false);
+      break;
+    case 'interact':
+      interact();
+      break;
+    case 'moveTo':
+      state.moveTarget = a.x == null ? null : { x: a.x, y: a.y };
+      break;
+    case 'equip':
+      if (!state.dead && !state.won) equipRelic(a.index);
+      break;
+    case 'buy':
+      buyOffer(a.index);
+      break;
+    case 'talent':
+      spendTalent(a.tree, a.node);
+      break;
+    case 'openTalents':
+      openTalents();
+      break;
+    case 'closeTalents':
+      closeTalents();
+      break;
+    case 'closeShop':
+      if (state.shopOpen) closeShop();
+      break;
+    case 'usePotion':
+      usePotion(a.index);
+      break;
+    case 'frontAction':
+      frontAction(a);
+      break;
+    case 'menuPause':
+      state.talentsPaused = !!a.open;
+      clearControls();
+      break;
+  }
+}
+export function clearInput(slot = localSlot) {
+  slot.live.keys = {};
+  slot.live.holdAttack = false;
+}
+// Simulation-side: clears this tick's input copy and the move target, and tells the client to drop its live input.
+export function clearControls() {
+  state.input.keys = {};
+  state.input.holdAttack = false;
+  state.moveTarget = null;
+  emit({ type: 'clearInput' });
+}

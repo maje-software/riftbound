@@ -1,0 +1,150 @@
+// Cows: wandering, fighting back, being hit.
+import { world } from '../core/constants.js';
+import { addDamageNumber, burst, toast } from '../core/events.js';
+import { clamp } from '../core/math.js';
+import { simRng } from '../core/seed.js';
+import { player } from '../core/state.js';
+import { spawnLoot } from '../items/loot.js';
+import { criticalDamage } from '../player/combat.js';
+import { hurtPlayer } from '../player/damage.js';
+import { gainSkillXp } from '../player/progress.js';
+import { collides, moveEntity } from '../world/collision.js';
+
+export function damageCow(cow, amount, skillIndex = 0) {
+  if (cow.hp <= 0) return;
+  amount = criticalDamage(amount);
+  const dealt = Math.max(0, Math.min(cow.hp, amount));
+  cow.hp = Math.max(0, cow.hp - amount);
+  cow.hit = 0.18;
+  // Cows are neutral until directly harmed; then they defend themselves.
+  if (cow.ai.state === 'neutral') {
+    cow.ai.state = 'combat';
+    cow.ai.returnX = cow.x;
+    cow.ai.returnY = cow.y;
+  }
+  cow.roamTimer = 0;
+  cow.goalX = cow.x;
+  cow.goalY = cow.y;
+  if (dealt > 0) {
+    addDamageNumber({ x: cow.x, y: cow.y - 31, text: String(Math.round(dealt)), life: 0.62, max: 0.62, vy: -42, flash: 0.12 });
+    if (Number.isFinite(skillIndex)) gainSkillXp(skillIndex, 1);
+  }
+  burst(cow.x, cow.y - 8, '#f1dfbd', 5);
+  if (cow.hp <= 0) {
+    cow.hp = 0;
+    if (!cow.rewarded) {
+      cow.rewarded = true;
+      spawnLoot({ kind: 'prairieProwler', x: cow.x, y: cow.y });
+      player.hp = Math.min(player.max, player.hp + 5);
+      burst(player.x, player.y, '#8bffbd', 7);
+    }
+    cow.respawn = cow.respawnDelay;
+    cow.ai.state = 'neutral';
+    cow.ai.returnX = null;
+    cow.ai.returnY = null;
+    toast('COW DOWN · +5 VITALITY (UP TO MAX)');
+  }
+}
+export function updateCow(cow, dt) {
+  cow.hit = Math.max(0, (cow.hit || 0) - dt);
+  cow.interactPulse = Math.max(0, (cow.interactPulse || 0) - dt);
+  if (cow.hp <= 0) {
+    if (cow.respawn > 0) {
+      cow.respawn -= dt;
+      if (cow.respawn <= 0) {
+        cow.hp = cow.max;
+        cow.rewarded = false;
+        cow.x = cow.homeX;
+        cow.y = cow.homeY;
+        cow.ai.state = 'neutral';
+        cow.ai.returnX = null;
+        cow.ai.returnY = null;
+        cow.roamTimer = 1;
+        burst(cow.x, cow.y, '#f1dfbd', 8);
+      }
+    }
+    return;
+  }
+  const d = Math.hypot(player.x - cow.x, player.y - cow.y),
+    ai = cow.ai;
+  if (
+    ai.state === 'combat' &&
+    (d > ai.leashDistance || Math.hypot(cow.x - ai.returnX, cow.y - ai.returnY) > ai.leashDistance * 1.25)
+  )
+    ai.state = 'return';
+  if (ai.state === 'return') {
+    const rx = ai.returnX ?? cow.homeX,
+      ry = ai.returnY ?? cow.homeY,
+      rd = Math.hypot(rx - cow.x, ry - cow.y);
+    if (rd < 10) {
+      ai.state = 'neutral';
+      ai.returnX = null;
+      ai.returnY = null;
+      cow.roamTimer = 1.5;
+    } else moveEntity(cow, ((rx - cow.x) / (rd || 1)) * cow.speed * 1.4 * dt, ((ry - cow.y) / (rd || 1)) * cow.speed * 1.4 * dt);
+  } else if (ai.state === 'combat') {
+    if (d > cow.r + player.r + 8)
+      moveEntity(
+        cow,
+        ((player.x - cow.x) / (d || 1)) * cow.speed * ai.combatSpeed * dt,
+        ((player.y - cow.y) / (d || 1)) * cow.speed * ai.combatSpeed * dt,
+      );
+    else if (player.inv <= 0) {
+      hurtPlayer(7, 0.55, 5, 'THE COW KICKS BACK', false);
+    }
+  } else {
+    cow.roamTimer -= dt;
+    let dx = cow.goalX - cow.x,
+      dy = cow.goalY - cow.y,
+      distGoal = Math.hypot(dx, dy);
+    const pickCowGoal = () => {
+      for (let attempt = 0; attempt < 12; attempt++) {
+        const a = simRng() * Math.PI * 2,
+          range = 30 + simRng() * cow.roamRadius;
+        const gx = clamp(cow.homeX + Math.cos(a) * range, cow.r + 2, world.w - cow.r - 2);
+        const gy = clamp(cow.homeY + Math.sin(a) * range, cow.r + 2, world.h - cow.r - 2);
+        let clear = true,
+          steps = Math.max(2, Math.ceil(Math.hypot(gx - cow.x, gy - cow.y) / 12));
+        for (let n = 1; n <= steps; n++) {
+          const f = n / steps;
+          if (collides(cow.x + (gx - cow.x) * f, cow.y + (gy - cow.y) * f, cow.r)) {
+            clear = false;
+            break;
+          }
+        }
+        if (clear) {
+          cow.goalX = gx;
+          cow.goalY = gy;
+          return;
+        }
+      }
+      cow.goalX = cow.x;
+      cow.goalY = cow.y;
+    };
+    if (cow.roamTimer <= 0) {
+      pickCowGoal();
+      cow.roamTimer = 2.5 + simRng() * 4;
+      dx = cow.goalX - cow.x;
+      dy = cow.goalY - cow.y;
+      distGoal = Math.hypot(dx, dy);
+    }
+    if (distGoal > 2) {
+      const step = Math.min(distGoal, cow.speed * dt),
+        vx = (dx / (distGoal || 1)) * step,
+        vy = (dy / (distGoal || 1)) * step;
+      const bx = cow.x,
+        by = cow.y;
+      moveEntity(cow, vx, vy);
+      const moved = Math.hypot(cow.x - bx, cow.y - by);
+      if (moved > 0.1) {
+        cow.walkPhase += dt * (cow.speed / 8);
+        cow.facing = Math.atan2(cow.y - by, cow.x - bx);
+      }
+      if (moved < step * 0.45) {
+        cow.roamTimer = 0.5 + simRng();
+        cow.goalX = cow.x;
+        cow.goalY = cow.y;
+      }
+    }
+  }
+}

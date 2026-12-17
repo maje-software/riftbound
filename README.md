@@ -34,7 +34,7 @@ code in the other. Add `?lag=50` to the address before hosting/joining to feel ~
 
 ### The tests, and the one rule that matters
 
-`npm test` runs eight suites (details in [TESTING.md](TESTING.md)). The important one is the **golden
+`npm test` runs nine suites (details in [TESTING.md](TESTING.md)). The important one is the **golden
 replay**: a bot plays several minutes of the game with a fixed map and fixed timing, and the game state must
 match a recording exactly. It catches accidental gameplay changes in code that "should only be a refactor".
 
@@ -46,10 +46,10 @@ match a recording exactly. It catches accidental gameplay changes in code that "
 
 | | |
 |---|---|
-| `src/game.js` | The game (one big file; search for the section headers) |
+| `src/` | The game, in small modules. `AGENTS.md` says which file does what |
 | `src/net/` | Online play: relay connection, sync helpers, joining |
 | `server/relay.js` | The multiplayer relay server (deployed to Fly.io by the repo owner) |
 | `tests/` | All tests (`npm test` runs them) |
-| `CLAUDE.md` | Architecture rules: read before changing game logic (e.g. never touch the DOM from game logic; damage goes through `hurtPlayer`; hazards through `spawnHazard`) |
+| `AGENTS.md` | Start here (people and AI agents): where to change what, the rules, which tests to run |
 | `MULTIPLAYER_PLAN.md` | How multiplayer was built, decisions and known gaps |
 | `legacy/` | The original single-file version, for reference only |

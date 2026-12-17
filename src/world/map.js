@@ -1,0 +1,361 @@
+// Hand-placed world: landmarks, NPCs, enemies, rocks, trees, cows, altars and their start positions.
+import { NORTH_EXPANSION, ORIGINAL_WORLD_H, WEST_EXPANSION } from '../core/constants.js';
+import { rockRng, treeRng } from '../core/seed.js';
+import { player } from '../core/state.js';
+
+export const shards = [
+  { x: 560, y: 330, got: false },
+  { x: 1510, y: 420, got: false },
+  { x: 1710, y: 1220, got: false },
+];
+export const shrine = { x: 1080, y: 810, active: false };
+export const boss = { x: 1830, y: 800, hp: 180, max: 180, phase: 0, hit: 0, alive: false };
+export const enemies = [
+  { x: 730, y: 550, hp: 42, max: 42, r: 15, speed: 70, kind: 'stalker', hit: 0 },
+  { x: 870, y: 1140, hp: 44, max: 44, r: 15, speed: 76, kind: 'prairieProwler', hit: 0, aggroRadius: 360, leashDistance: 560 },
+  { x: 1080, y: 1450, hp: 44, max: 44, r: 15, speed: 74, kind: 'prairieProwler', hit: 0, aggroRadius: 360, leashDistance: 560 },
+  { x: 1130, y: 370, hp: 55, max: 55, r: 17, speed: 55, kind: 'brute', hit: 0 },
+  { x: 1400, y: 1030, hp: 42, max: 42, r: 15, speed: 72, kind: 'stalker', hit: 0 },
+  { x: 620, y: 1190, hp: 55, max: 55, r: 17, speed: 55, kind: 'brute', hit: 0 },
+  { x: 1640, y: 650, hp: 42, max: 42, r: 15, speed: 75, kind: 'stalker', hit: 0 },
+  { x: 1580, y: 250, hp: 38, max: 38, r: 14, speed: 42, kind: 'archer', range: 275, shotCd: 1.6, hit: 0 },
+  { x: 1810, y: 470, hp: 48, max: 48, r: 15, speed: 40, kind: 'skeletonArcher', range: 310, shotCd: 1.9, hit: 0 },
+  { x: 1920, y: 1110, hp: 68, max: 68, r: 18, speed: 58, kind: 'boneguard', hit: 0 },
+  { x: 760, y: 2050, hp: 82, max: 82, r: 19, speed: 48, kind: 'rareBrute', rare: true, hit: 0, rareRespawn: 45 },
+  { x: 4080, y: 2860, hp: 62, max: 62, r: 16, speed: 62, kind: 'rareStalker', rare: true, hit: 0, rareRespawn: 45 },
+  {
+    x: 1840,
+    y: 570,
+    hp: 76,
+    max: 76,
+    r: 17,
+    speed: 58,
+    kind: 'cityPatrol',
+    patrol: [
+      { x: 1840, y: 570 },
+      { x: 1940, y: 640 },
+      { x: 1880, y: 760 },
+      { x: 1780, y: 690 },
+    ],
+    patrolIndex: 0,
+    hit: 0,
+  },
+];
+export const structures = [
+  // Emberfall: broad eastern city quarter with generous streets and plazas.
+  { x: 2020, y: 180, w: 138, h: 96, type: 'house' },
+  { x: 2310, y: 190, w: 154, h: 108, type: 'hall' },
+  { x: 2630, y: 190, w: 132, h: 96, type: 'house' },
+  { x: 1900, y: 440, w: 126, h: 92, type: 'house' },
+  { x: 2220, y: 455, w: 150, h: 104, type: 'house' },
+  { x: 2550, y: 455, w: 140, h: 100, type: 'house' },
+  { x: 2860, y: 440, w: 126, h: 92, type: 'house' },
+  { x: 2050, y: 740, w: 150, h: 104, type: 'house' },
+  { x: 2390, y: 755, w: 174, h: 118, type: 'hall' },
+  { x: 2760, y: 735, w: 142, h: 100, type: 'house' },
+  { x: 2200, y: 1010, w: 130, h: 92, type: 'house' },
+  { x: 2630, y: 1015, w: 150, h: 104, type: 'house' },
+  // The Ashen Keep: large curtain wall, gatehouse and central keep.
+  { x: 2380, y: 1390, w: 1120, h: 34, type: 'wall' },
+  { x: 2380, y: 1390, w: 34, h: 1010, type: 'wall' },
+  { x: 3466, y: 1390, w: 34, h: 1010, type: 'wall' },
+  { x: 2380, y: 2366, w: 410, h: 34, type: 'wall' },
+  { x: 3100, y: 2366, w: 400, h: 34, type: 'wall' },
+  { x: 2790, y: 1590, w: 280, h: 220, type: 'keep' },
+  { x: 2790, y: 2366, w: 310, h: 34, type: 'gate' },
+];
+export let buildingSolids;
+export const npcs = [
+  {
+    x: 2600,
+    y: 1690,
+    name: 'Captain Elira',
+    role: 'Keep Guard',
+    line: 'The walls are strong, but the roads beyond them are not.',
+  },
+  { x: 3220, y: 1710, name: 'Quartermaster Bram', role: 'Quartermaster', line: 'A good pack is worth more than a sharp blade.' },
+  { x: 3000, y: 2020, name: 'Scribe Oren', role: 'Royal Scribe', line: 'The old maps show lands far beyond Emberfall.' },
+  { x: 2580, y: 2180, name: 'Mira', role: 'Healer', line: 'Rest here, traveller. The Hollow takes its toll.' },
+];
+export const obstacles = [];
+const distantLandmarks = [
+  { x: 3910, y: 620, label: 'THE SUNKEN OBSERVATORY' },
+  { x: 900, y: 3150, label: 'ASHEN WILDS' },
+  { x: 4250, y: 3200, label: 'THE FORGOTTEN SHRINE' },
+  { x: 3900, y: 1760, label: 'THE BLACKSTONE CAMP' },
+  { x: 900, y: 2650, label: 'CINDERWATCH RUINS' },
+  { x: 4380, y: 2380, label: 'THE SHATTERED CAUSEWAY' },
+];
+const frontierCamps = [
+  { x: 3900, y: 1760, r: 155, label: 'Blackstone Camp' },
+  { x: 900, y: 2650, r: 130, label: 'Cinderwatch Ruins' },
+  { x: 4380, y: 2380, r: 145, label: 'Shattered Causeway' },
+];
+function rock(x, y, r) {
+  obstacles.push({ x, y, r, type: 'rock' });
+}
+// Deliberate clear paths between the start, shrine and shard sites.
+export const cows = [
+  { x: 190, y: 340, phase: 0 },
+  { x: 430, y: 520, phase: 1.4 },
+  { x: 760, y: 330, phase: 2.5 },
+  { x: 1040, y: 720, phase: 3.3 },
+  { x: 360, y: 1120, phase: 4.1 },
+  { x: 690, y: 1510, phase: 5.2 },
+  { x: 1120, y: 1780, phase: 2.1 },
+  { x: 180, y: 1960, phase: 0.8 },
+].map((c, i) => ({
+  ...c,
+  homeX: c.x,
+  homeY: c.y,
+  goalX: c.x,
+  goalY: c.y,
+  roamTimer: 1 + (i % 4) * 0.7,
+  walkPhase: 0,
+  speed: 18 + (i % 3) * 5,
+}));
+export const trees = [];
+export const plainsPlants = [];
+const demonSpawns = [
+  [1850, 260, 'demon'],
+  [2250, 790, 'demon'],
+  [2780, 390, 'demonArcher'],
+  [3240, 880, 'demon'],
+  [3710, 260, 'demon'],
+  [4100, 700, 'demonArcher'],
+  [4620, 360, 'demon'],
+  [5050, 850, 'demon'],
+  [5520, 260, 'demonArcher'],
+  [5900, 720, 'demon'],
+  [1450, 780, 'demon'],
+  [3500, 560, 'demonArcher'],
+];
+export let respawnPoint;
+export let startingBloodAltar;
+export let merchant;
+export const arena = { x: 7750, y: 2550, r: 535, state: 'idle', wave: 0, best: 0, wait: 0, run: 0 };
+
+// Runs once at startup, called by main.js.
+export function setupMap() {
+  enemies.push(
+    { x: 3740, y: 560, hp: 48, max: 48, r: 15, speed: 70, kind: 'stalker', hit: 0 },
+    { x: 4010, y: 720, hp: 44, max: 44, r: 14, speed: 42, kind: 'archer', range: 290, shotCd: 1.8, hit: 0 },
+    { x: 3810, y: 1850, hp: 72, max: 72, r: 18, speed: 52, kind: 'boneguard', hit: 0 },
+    { x: 3970, y: 1740, hp: 48, max: 48, r: 15, speed: 75, kind: 'stalker', hit: 0 },
+    { x: 870, y: 2670, hp: 46, max: 46, r: 15, speed: 68, kind: 'stalker', hit: 0 },
+    { x: 1030, y: 2590, hp: 42, max: 42, r: 14, speed: 42, kind: 'skeletonArcher', range: 310, shotCd: 1.9, hit: 0 },
+    { x: 4360, y: 2440, hp: 70, max: 70, r: 18, speed: 54, kind: 'boneguard', hit: 0 },
+    { x: 4200, y: 2300, hp: 50, max: 50, r: 15, speed: 72, kind: 'stalker', hit: 0 },
+  );
+  enemies.forEach((e) => {
+    e.homeX = e.x;
+    e.homeY = e.y;
+    e.respawn = 0;
+    e.respawnDelay = e.rare ? e.rareRespawn || 45 : 9;
+    e.ai = {
+      state: 'idle',
+      returnX: null,
+      returnY: null,
+      aggroRadius: e.aggroRadius || 430,
+      leashDistance: e.leashDistance || 620,
+      combatSpeed: e.combatSpeed || 1.35,
+      returnSpeed: e.returnSpeed || 1.55,
+    };
+    e.homePatrolIndex = e.patrolIndex || 0;
+  });
+  // Flying monuments have no invisible ground collision; the keep walls stay solid.
+  buildingSolids = structures.filter((b) => b.type === 'wall');
+  for (let i = 0; i < 520; i++) {
+    let x = 80 + rockRng() * (4800 - 160),
+      y = 70 + rockRng() * (ORIGINAL_WORLD_H - 140);
+    if (
+      Math.hypot(x - 280, y - 810) > 170 &&
+      Math.hypot(x - 1080, y - 810) > 120 &&
+      Math.hypot(x - 1830, y - 800) > 150 &&
+      !(x > 1800 && x < 3050 && y > 100 && y < 1200) &&
+      !(x > 2450 && x < 3050 && y > 1400 && y < 1880)
+    )
+      rock(x, y, 10 + rockRng() * 19);
+  }
+  // Thin the original random rock population by exactly half before baking terrain.
+  for (let i = obstacles.length - 1; i >= 0; i--) if (i % 2 === 1) obstacles.splice(i, 1);
+  for (let i = 0; i < 760; i++) {
+    let x = 40 + treeRng() * (4800 - 80),
+      y = 40 + treeRng() * (ORIGINAL_WORLD_H - 80);
+    if (
+      Math.hypot(x - 280, y - 810) > 150 &&
+      Math.hypot(x - 1080, y - 810) > 120 &&
+      Math.hypot(x - 560, y - 330) > 110 &&
+      Math.hypot(x - 1510, y - 420) > 110 &&
+      Math.hypot(x - 1710, y - 1220) > 120 &&
+      !(x > 1800 && x < 3050 && y > 100 && y < 1200) &&
+      !(x > 2300 && x < 3550 && y > 1300 && y < 2500) &&
+      Math.hypot(x - 3910, y - 620) > 130 &&
+      Math.hypot(x - 4250, y - 3200) > 130
+    )
+      trees.push({ x, y, r: 15 + treeRng() * 13 });
+  }
+  for (const obj of [
+    player,
+    ...shards,
+    shrine,
+    boss,
+    ...enemies,
+    ...structures,
+    ...npcs,
+    ...obstacles,
+    ...distantLandmarks,
+    ...frontierCamps,
+    ...cows,
+    ...trees,
+  ]) {
+    if (obj && Number.isFinite(obj.x)) obj.x += WEST_EXPANSION;
+  }
+  player.x += 0; // original spawn is now safely inside the expanded map
+  // New plains wildlife and creatures occupy the added land, not the former starting area.
+  [
+    { x: 210, y: 380, phase: 0.2 },
+    { x: 480, y: 720, phase: 1.1 },
+    { x: 830, y: 460, phase: 2.4 },
+    { x: 1120, y: 980, phase: 3.2 },
+    { x: 330, y: 1510, phase: 4.3 },
+    { x: 760, y: 2140, phase: 5.1 },
+    { x: 1260, y: 2860, phase: 2.8 },
+    { x: 390, y: 3220, phase: 1.8 },
+    { x: 620, y: 1120, phase: 5.7 },
+    { x: 1040, y: 1900, phase: 1.9 },
+    { x: 180, y: 2570, phase: 3.8 },
+  ].forEach((c, i) =>
+    cows.push({
+      ...c,
+      homeX: c.x,
+      homeY: c.y,
+      goalX: c.x,
+      goalY: c.y,
+      roamTimer: 0.5 + (i % 5) * 0.8,
+      walkPhase: 0,
+      speed: 19 + (i % 4) * 4,
+    }),
+  );
+  for (const cow of cows) {
+    cow.r = 13;
+    cow.hp = cow.hp ?? 38;
+    cow.max = cow.max ?? 38;
+    cow.respawn = 0;
+    cow.respawnDelay = 18;
+    cow.ai = { state: 'neutral', returnX: null, returnY: null, aggroRadius: 0, leashDistance: 300, combatSpeed: 1.15 };
+    cow.homeX = cow.homeX ?? cow.x;
+    cow.homeY = cow.homeY ?? cow.y;
+    cow.goalX = cow.goalX ?? cow.x;
+    cow.goalY = cow.goalY ?? cow.y;
+    cow.roamRadius = 120;
+    cow.roamTimer = cow.roamTimer ?? 1;
+    cow.walkPhase = cow.walkPhase ?? 0;
+    cow.speed = cow.speed ?? 22;
+    cow.facing = cow.facing ?? 0;
+    cow.hit = 0;
+    cow.interactPulse = 0;
+  }
+  for (const [x, y] of [
+    [980, 1320],
+    [1260, 2460],
+    [430, 2650],
+  ]) {
+    const mob = {
+      x,
+      y,
+      hp: 52,
+      max: 52,
+      r: 16,
+      speed: 78,
+      kind: 'prairieProwler',
+      hit: 0,
+      aggroRadius: 380,
+      leashDistance: 590,
+      ai: {
+        state: 'idle',
+        returnX: null,
+        returnY: null,
+        aggroRadius: 380,
+        leashDistance: 590,
+        combatSpeed: 1.42,
+        returnSpeed: 1.55,
+      },
+      homeX: x,
+      homeY: y,
+      homePatrolIndex: 0,
+      respawn: 0,
+      respawnDelay: 9,
+    };
+    enemies.push(mob);
+  }
+  for (let i = 0; i < 520; i++) {
+    const x = 35 + ((i * 137) % 1410),
+      y = 35 + ((i * 251) % 3530);
+    plainsPlants.push({ x, y, type: i % 5, scale: 0.65 + ((i * 17) % 45) / 100, phase: (i % 11) * 0.4 });
+  }
+  // Move every existing world object south, making room for the new northern biome.
+  for (const obj of [
+    player,
+    ...shards,
+    shrine,
+    boss,
+    ...enemies,
+    ...structures,
+    ...npcs,
+    ...obstacles,
+    ...distantLandmarks,
+    ...frontierCamps,
+    ...cows,
+    ...trees,
+  ]) {
+    if (!obj) continue;
+    for (const key of ['y', 'homeY', 'goalY', 'returnY']) if (Number.isFinite(obj[key])) obj[key] += NORTH_EXPANSION;
+    if (Array.isArray(obj.patrol)) for (const point of obj.patrol) if (Number.isFinite(point.y)) point.y += NORTH_EXPANSION;
+    if (obj.ai && Number.isFinite(obj.ai.returnY)) obj.ai.returnY += NORTH_EXPANSION;
+  }
+  for (const [x, y, kind] of demonSpawns) {
+    const ranged = kind === 'demonArcher',
+      hp = ranged ? 78 : 105;
+    enemies.push({
+      x,
+      y,
+      hp,
+      max: hp,
+      r: ranged ? 18 : 21,
+      speed: ranged ? 47 : 66,
+      kind,
+      range: ranged ? 340 : undefined,
+      shotCd: ranged ? 1.4 : 0,
+      hit: 0,
+      aggroRadius: 470,
+      leashDistance: 700,
+      homeX: x,
+      homeY: y,
+      homePatrolIndex: 0,
+      respawn: 0,
+      respawnDelay: 14,
+      ai: {
+        state: 'idle',
+        returnX: null,
+        returnY: null,
+        aggroRadius: 470,
+        leashDistance: 700,
+        combatSpeed: 1.38,
+        returnSpeed: 1.55,
+      },
+    });
+  }
+  // The Blood God altar is visible in the starting clearing, east-northeast of spawn.
+  respawnPoint = { x: player.x, y: player.y };
+  startingBloodAltar = { x: player.x + 110, y: player.y - 65 };
+  merchant = { x: player.x - 125, y: player.y + 75 };
+  for (let i = trees.length - 1; i >= 0; i--)
+    if (Math.hypot(trees[i].x - merchant.x, trees[i].y - merchant.y) < 110) trees.splice(i, 1);
+  for (let i = obstacles.length - 1; i >= 0; i--)
+    if (Math.hypot(obstacles[i].x - merchant.x, obstacles[i].y - merchant.y) < 65) obstacles.splice(i, 1);
+  for (let i = trees.length - 1; i >= 0; i--)
+    if (Math.hypot(trees[i].x - startingBloodAltar.x, trees[i].y - startingBloodAltar.y) < 155) trees.splice(i, 1);
+  for (let i = obstacles.length - 1; i >= 0; i--)
+    if (Math.hypot(obstacles[i].x - startingBloodAltar.x, obstacles[i].y - startingBloodAltar.y) < 62) obstacles.splice(i, 1);
+}

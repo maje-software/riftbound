@@ -1,0 +1,103 @@
+// Relic generation, boss relics, equipping, potions.
+import { gameSfx, toast, uiChanged } from '../core/events.js';
+import { clamp } from '../core/math.js';
+import { simRng } from '../core/seed.js';
+import { bag, gear, player, state } from '../core/state.js';
+import { refreshAppearance } from '../player/origins.js';
+import { progress } from '../player/progress.js';
+
+export const rarityColors = { Common: '#c0c9ce', Rare: '#72b9ff', Epic: '#cb8dff', Legendary: '#ffce62' };
+export const equipmentBases = [
+  { equipSlot: 'head', name: 'Veil of the Hollow', icon: '♜', stats: { vitality: 8, attack: 2 } },
+  { equipSlot: 'chest', name: 'Black Death Cuirass', icon: '⬟', stats: { vitality: 14, attack: 2 } },
+  { equipSlot: 'hands', name: 'Nightreaver Gauntlets', icon: '✊', stats: { vitality: 4, attack: 5 } },
+  { equipSlot: 'legs', name: 'Gravewalker Greaves', icon: '♟', stats: { vitality: 8, attack: 3 } },
+  { equipSlot: 'offhand', name: 'Obsidian Heart', icon: '◆', stats: { vitality: 10, attack: 4 } },
+  { equipSlot: 'mainhand', name: 'Voidforged Hellfrost', icon: '⚔', stats: { vitality: 3, attack: 12 } },
+];
+function makeRelic(base, rarity) {
+  const mult = { Common: 1, Rare: 1.5, Epic: 2.1, Legendary: 3 }[rarity];
+  return {
+    ...base,
+    id: 'shadow_relic_' + ++state.expansionItemId,
+    type: 'Equipment',
+    rarity,
+    name: rarity === 'Common' ? base.name : rarity + ' ' + base.name,
+    description: 'Click in your bag to equip. Replaces the current item in this slot.',
+    lore: 'Touched by the shadow beyond the Hollow.',
+    stats: Object.fromEntries(Object.entries(base.stats).map(([k, v]) => [k, Math.round(v * mult * (0.9 + simRng() * 0.2))])),
+  };
+}
+export function addRelic(base, rarity) {
+  const it = makeRelic(base, rarity);
+  const tier = ['Common', 'Rare', 'Epic', 'Legendary'].indexOf(rarity);
+  if (tier > 0) {
+    const k = ['defense', 'haste', 'crit'][Math.floor(simRng() * 3)];
+    it.stats[k] = (it.stats[k] || 0) + tier * 2;
+  }
+  bag.push(it);
+  uiChanged('bag');
+  return it;
+}
+export function equipRelic(i) {
+  const it = bag[i];
+  if (!it?.equipSlot) return;
+  const old = gear[it.equipSlot];
+  const da = (it.stats?.attack || 0) - (old?.stats?.attack || 0),
+    dv = (it.stats?.vitality || 0) - (old?.stats?.vitality || 0);
+  player.shotDamage = Math.max(1, player.shotDamage + da);
+  player.max = Math.max(1, player.max + dv);
+  player.hp = clamp(player.hp, 0, player.max);
+  gear[it.equipSlot] = it;
+  refreshAppearance();
+  if (old) bag.splice(i, 1, { ...old, equipSlot: it.equipSlot, rarity: old.rarity || 'Common' });
+  else bag.splice(i, 1);
+  uiChanged('hideTooltip');
+  uiChanged('gear');
+  uiChanged('bag');
+  gameSfx('loot');
+  toast('EQUIPPED · ' + it.name);
+}
+const namedRelics = {
+  warden: {
+    equipSlot: 'offhand',
+    name: 'Beaconheart',
+    icon: '◈',
+    stats: { vitality: 12, attack: 4, defense: 8 },
+    rarity: 'Rare',
+  },
+  horror: {
+    equipSlot: 'head',
+    name: 'Crown of the Thousand Eyes',
+    icon: '◉',
+    stats: { vitality: 14, attack: 6, crit: 8 },
+    rarity: 'Epic',
+  },
+  blood: {
+    equipSlot: 'chest',
+    name: 'Amathis’s Crimson Mantle',
+    icon: '⬟',
+    stats: { vitality: 18, attack: 8, defense: 7 },
+    rarity: 'Legendary',
+  },
+  void: { equipSlot: 'mainhand', name: 'Singularity Edge', icon: '⚔', stats: { attack: 20, haste: 9 }, rarity: 'Legendary' },
+};
+export function bossRelic(id) {
+  const p = progress(),
+    base = namedRelics[id];
+  if (id === 'void') p.voidWins++;
+  if (p.bosses.includes(id) && id !== 'void') return;
+  if (!p.bosses.includes(id)) p.bosses.push(id);
+  const it = addRelic(base, base.rarity);
+  it.name = base.name;
+  it.set = 'Covenant of the Abyss';
+  it.lore = 'A unique relic claimed from a world boss.';
+  uiChanged('bag');
+}
+export function usePotion(i) {
+  if (!state.started || state.dead || !Number.isInteger(i) || bag[i]?.id !== 'item_potion_001' || player.hp >= player.max) return;
+  player.hp = Math.min(player.max, player.hp + 30);
+  bag.splice(i, 1);
+  uiChanged('bag');
+  gameSfx('heal');
+}

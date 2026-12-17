@@ -1,0 +1,25 @@
+// Who am I in the network game: URL parameters, NET role/connection, ?manual test mode.
+
+// A network guest (?mp=CODE) asks the host for its world seed before anything is built, so the map matches.
+export const JOIN_ROOM = (() => {
+  const mp = new URLSearchParams(location.search).get('mp');
+  return mp && mp !== 'new' ? mp.toUpperCase() : null;
+})();
+export const NET_PARAMS = new URLSearchParams(location.search);
+export const NET = {
+  role: 'solo',
+  conn: null,
+  status: '',
+  room: null,
+  myId: null,
+  peers: new Map(),
+  outEvents: [],
+  sendAcc: 0,
+  SEND_HZ: 20,
+  INTERP_MS: 100,
+  ents: new Map(),
+  interps: new Map(),
+  badge: null,
+};
+// Test/debug hook. `?manual` stops the real-time loop so tests can step the simulation with a fixed dt.
+export const manualMode = new URLSearchParams(location.search).has('manual');

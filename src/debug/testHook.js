@@ -1,0 +1,329 @@
+// window.__riftboundDebug: everything the tests use.
+import { spawnHazard } from '../combat/hazards.js';
+import { queueAction } from '../core/actions.js';
+import { OVERWORLD_WIDTH, world } from '../core/constants.js';
+import { terrainSeed, worldSeed } from '../core/seed.js';
+import { NET, manualMode } from '../core/session.js';
+import {
+  addPlayer,
+  asPlayer,
+  bag,
+  damageNumbers,
+  enemyShots,
+  frostNovaFx,
+  gear,
+  input,
+  localSlot,
+  lootState,
+  mouseWorld,
+  particles,
+  pickups,
+  player,
+  projectiles,
+  skills,
+  slotById,
+  slots,
+  state,
+  stormZones,
+} from '../core/state.js';
+import { update } from '../core/update.js';
+import { blood } from '../encounters/blood.js';
+import { dungeon, dungeonEntrance, dungeonMark, dungeonRooms } from '../encounters/dungeon.js';
+import { frontierEncounter } from '../encounters/frontier.js';
+import { voidEncounter } from '../encounters/null.js';
+import { ritual } from '../encounters/ritual.js';
+import { worldRevision } from '../net/joinSeed.js';
+import { frontQuests } from '../player/progress.js';
+import { cam } from '../render/canvas.js';
+import { updateEffects } from '../render/effects.js';
+import { draw } from '../render/scene.js';
+import { hashString } from '../rng.js';
+import { flushEvents } from '../ui/applyEvents.js';
+import { start } from '../ui/controls.js';
+import { renderHud } from '../ui/hud.js';
+import { chestOpened, chests } from '../world/chests.js';
+import { discoveries, wildDecor } from '../world/discoveries.js';
+import { arena, boss, cows, enemies, merchant, obstacles, shards, shrine, startingBloodAltar, trees } from '../world/map.js';
+import { regionWeights } from '../world/regions.js';
+import { waypoints } from '../world/waypoints.js';
+
+// Visual-only data excluded from snapshots: it uses Math.random and never affects gameplay.
+const SNAPSHOT_SKIP = new Set([
+  'particles',
+  'bloodArcFx',
+  'boltSeed',
+  'boltPulse',
+  'jitter',
+  'damageNumbers',
+  'hid',
+  'born',
+  'pid',
+  'eid',
+  'tp',
+]);
+function simSnapshot() {
+  const seen = new WeakSet();
+  const ser = (v) => {
+    if (typeof v === 'number') return Number.isFinite(v) ? Math.round(v * 1000) / 1000 : String(v);
+    if (v === null || typeof v !== 'object') return v;
+    if (v instanceof HTMLElement || v instanceof HTMLCanvasElement || v instanceof Image) return undefined;
+    if (seen.has(v)) return '<ref>';
+    seen.add(v);
+    if (Array.isArray(v)) return v.map(ser);
+    const o = {};
+    for (const k of Object.keys(v)) {
+      if (SNAPSHOT_SKIP.has(k) || typeof v[k] === 'function') continue;
+      const s = ser(v[k]);
+      if (s !== undefined) o[k] = s;
+    }
+    return o;
+  };
+  const party =
+    slots.length > 1
+      ? slots.map((p) => ({
+          id: p.id,
+          avatar: p.avatar,
+          skills: p.skills,
+          gear: p.gear,
+          bagSize: p.bag.length,
+          loot: p.lootState,
+          dead: p.sim.dead,
+          downed: p.sim.downed,
+          cooldowns: p.sim.skillCooldowns,
+        }))
+      : undefined;
+  return ser({
+    party,
+    progress: slots.map((s) => s.progress),
+    dungeon,
+    frontierEncounter,
+    time: state.time,
+    dead: state.dead,
+    won: state.won,
+    started: state.started,
+    deathAge: state.deathAge,
+    deathSequence: state.deathSequence,
+    talentsPaused: state.talentsPaused,
+    shopOpen: state.shopOpen,
+    selectedSkill: state.selectedSkill,
+    skillCooldowns: state.skillCooldowns,
+    dogmonkeyWaveIn: state.dogmonkeyWaveIn,
+    ritualRetryAt: state.ritualRetryAt,
+    nextLootItemId: state.nextLootItemId,
+    expansionItemId: state.expansionItemId,
+    moveTarget: state.moveTarget,
+    player,
+    skills,
+    gear,
+    bag,
+    lootState,
+    shards,
+    shrine,
+    boss,
+    enemies,
+    cows,
+    projectiles,
+    enemyShots,
+    pickups,
+    frostNovaFx,
+    stormZones,
+    ritual,
+    blood,
+    arena,
+    voidEncounter,
+    chests: chests.map((c) => [chestOpened(c), c.rarity]),
+  });
+}
+let dbgSlot = null;
+const dbgS = () => dbgSlot || localSlot;
+
+// Runs once at startup, called by main.js.
+export function setupTestHook() {
+  // Register the shared game objects in `state`, so the complete simulation state is reachable from one object.
+  // (Code still uses the direct names; these are the same objects, always mutated in place, never reassigned.)
+  Object.assign(state, {
+    player,
+    skills,
+    gear,
+    bag,
+    lootState,
+    shards,
+    shrine,
+    boss,
+    enemies,
+    cows,
+    projectiles,
+    enemyShots,
+    pickups,
+    frostNovaFx,
+    stormZones,
+    ritual,
+    blood,
+    arena,
+    voidEncounter,
+    chests,
+  });
+  window.__riftboundDebug = {
+    worldSeed,
+    revision: worldRevision(),
+    dungeonDetails: () => ({
+      entrance: { ...dungeonEntrance },
+      rooms: dungeonRooms.map((r) => ({ ...r })),
+      state: { ...dungeon },
+      chests: chests.length,
+    }),
+    worldDetails: () => ({
+      width: OVERWORLD_WIDTH,
+      height: world.h,
+      discoveries: discoveries.map((o) => ({ id: o.id, x: o.x, y: o.y, kind: o.kind, region: o.region })),
+      waypoints: waypoints.length,
+      quests: frontQuests.length,
+      props: wildDecor.length,
+      weights: regionWeights(10000, 3500),
+    }),
+    worldHash() {
+      const r = (v) => Math.round(v * 100) / 100;
+      return hashString(
+        JSON.stringify([
+          terrainSeed,
+          obstacles.map((o) => [r(o.x), r(o.y), r(o.r)]),
+          trees.map((t) => [r(t.x), r(t.y), r(t.r)]),
+          chests.map((c) => [r(c.x), r(c.y), c.rarity]),
+          discoveries.map((o) => [o.id, r(o.x), r(o.y)]),
+          waypoints.map((o) => [o.id, r(o.x), r(o.y)]),
+        ]),
+      ).toString(16);
+    },
+    counts: () => ({ rocks: obstacles.length, trees: trees.length, chests: chests.length }),
+    manual: manualMode,
+    start() {
+      start();
+    },
+    step(dt, n = 1) {
+      for (let k = 0; k < n; k++) {
+        update(dt);
+        flushEvents();
+        updateEffects(dt);
+      }
+      renderHud();
+    },
+    render() {
+      draw();
+    },
+    // use(id): later calls drive that player (default: the local player). addPlayer(name) adds one and returns its id.
+    use(id) {
+      dbgSlot = id == null ? null : slotById(id);
+    },
+    addPlayer(name) {
+      return addPlayer(name).id;
+    },
+    keys(obj) {
+      dbgS().live.keys = { ...obj };
+    },
+    moveTo(x, y) {
+      queueAction({ type: 'moveTo', x, y }, dbgS());
+    },
+    aim(x, y) {
+      const s = dbgS();
+      if (s !== localSlot) {
+        s.live.aimWorld = { x, y };
+        s.avatar.face = Math.atan2(y - s.avatar.y, x - s.avatar.x);
+        return;
+      }
+      input.aimX = x - cam.x;
+      input.aimY = y - cam.y;
+      mouseWorld.x = x;
+      mouseWorld.y = y;
+      mouseWorld.known = true;
+      player.face = Math.atan2(y - player.y, x - player.x);
+    },
+    hold(on) {
+      dbgS().live.holdAttack = !!on;
+    },
+    cast(i) {
+      queueAction({ type: 'cast', slot: i }, dbgS());
+    },
+    dash() {
+      queueAction({ type: 'dash' }, dbgS());
+    },
+    interact() {
+      queueAction({ type: 'interact' }, dbgS());
+    },
+    closeShop() {
+      queueAction({ type: 'closeShop' }, dbgS());
+    },
+    teleport(x, y) {
+      const s = dbgS();
+      asPlayer(s, () => {
+        player.x = x;
+        player.y = y;
+        state.moveTarget = null;
+      });
+    },
+    peek() {
+      return {
+        slots,
+        player,
+        enemies,
+        cows,
+        boss,
+        shards,
+        shrine,
+        chests,
+        arena,
+        merchant,
+        voidEncounter,
+        blood,
+        ritual,
+        startingBloodAltar,
+        projectiles,
+        enemyShots,
+        pickups,
+        stormZones,
+        frostNovaFx,
+        bag,
+        particles,
+        damageNumbers,
+        get dead() {
+          return state.dead;
+        },
+        get won() {
+          return state.won;
+        },
+        get time() {
+          return state.time;
+        },
+      };
+    },
+    net: () => ({
+      role: NET.role,
+      status: NET.status,
+      room: NET.room,
+      myId: NET.myId,
+      players: slots.map((s) => ({
+        id: s.id,
+        name: s.name,
+        remote: !!s.remote,
+        x: s.avatar.x,
+        y: s.avatar.y,
+        hp: s.avatar.hp,
+        dead: s.sim.dead,
+        downed: s.sim.downed,
+        level: s.avatar.level,
+      })),
+      sent: NET.conn?.sentBytes || 0,
+      received: NET.conn?.receivedBytes || 0,
+      rtt: NET.conn?.rtt,
+    }),
+    // Test helper: a stationary enemy bullet at (x,y) that lives 1 s.
+    spawnShot(x, y, damage = 20) {
+      enemyShots.push(spawnHazard({ x, y, vx: 0, vy: 0, life: 1, r: 9, damage }));
+    },
+    // Test helper: a dungeon warning circle at (x,y).
+    spawnDungeonMark(x, y, r = 60, damage = 300) {
+      dungeonMark(x, y, r, damage, 'root');
+    },
+    cam: () => ({ x: cam.x, y: cam.y }),
+    snapshot: simSnapshot,
+  };
+}

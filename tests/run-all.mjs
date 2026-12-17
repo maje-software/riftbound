@@ -15,6 +15,7 @@ const url = server.resolvedUrls.local[0];
 console.log(`Test server: ${url}\n`);
 
 const tests = [
+  ['code structure and agent guide', 'tests/structure.mjs'],
   ['smoke test', 'tests/smoke.mjs'],
   ['same seed -> same world', 'tests/world-determinism.mjs'],
   ['Deep Wilds and guarded caches', 'tests/deep-wilds.mjs'],

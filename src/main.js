@@ -1,0 +1,89 @@
+// Entry point: builds the world in order, then starts the loop.
+import { setupAudio } from './audio/audio.js';
+import { loop, setupLoop } from './core/loop.js';
+import { askHostForSeed, setupSeed } from './core/seed.js';
+import { PLAYER_COLORS, setupState, slots } from './core/state.js';
+import { setupBots } from './debug/bots.js';
+import { setupTestHook } from './debug/testHook.js';
+import { setupArenaDraw } from './encounters/arena.draw.js';
+import { setupBloodDraw } from './encounters/blood.draw.js';
+import { setupDungeonDraw } from './encounters/dungeon.draw.js';
+import { setupFrontierDraw } from './encounters/frontier.draw.js';
+import { setupNullDraw } from './encounters/null.draw.js';
+import { setupDogmonkeys } from './enemies/dogmonkeys.js';
+import { setupShop } from './items/shop.js';
+import { netStart } from './net/replication.js';
+import { setupProgress } from './player/progress.js';
+import { setupCanvas } from './render/canvas.js';
+import { setupCreatures } from './render/creatures.js';
+import { setupGround, setupGroundDetails } from './render/ground.js';
+import { setupTreeCycles, setupTrees } from './render/trees.js';
+import { restoreSavedCampaign, setupCampaign } from './save/campaign.js';
+import { setupControls } from './ui/controls.js';
+import { setupFrontierPanel } from './ui/frontierPanel.js';
+import { setupHud } from './ui/hud.js';
+import { applyProfile, freeColor, setupLobby, setupOrigins, setupProfile } from './ui/lobby.js';
+import { setupPanels } from './ui/panels.js';
+import { initCovenantWorld, setupChests } from './world/chests.js';
+import { setupCollision } from './world/collision.js';
+import { setupDiscoveries } from './world/discoveries.js';
+import { setupMap } from './world/map.js';
+import { setupWaypoints } from './world/waypoints.js';
+
+// The order matters: later steps read what earlier steps built (and draw from the same random streams).
+await askHostForSeed();
+setupCanvas();
+setupSeed();
+setupDungeonDraw();
+setupPanels();
+
+// World: placement, then collision (later steps ask what is blocked).
+setupMap();
+setupCollision();
+
+// Input, audio and waves.
+setupControls();
+setupBloodDraw();
+setupAudio();
+setupDogmonkeys();
+
+// Baked art: terrain, trees, creatures, boss scenery.
+setupGround();
+setupTrees();
+setupGroundDetails();
+setupTreeCycles();
+setupCreatures();
+setupShop();
+setupArenaDraw();
+setupNullDraw();
+
+// World content that needs collision: waypoints, quests, chests, discoveries.
+setupWaypoints();
+setupProgress();
+setupChests();
+setupDiscoveries();
+setupFrontierDraw();
+
+// Interface and saving.
+setupHud();
+setupFrontierPanel();
+setupCampaign();
+
+// Players: player 1 adopts everything built above.
+setupState();
+setupProfile();
+setupBots();
+setupTestHook();
+
+// Final world pass, title screen, network.
+initCovenantWorld();
+setupLobby();
+setupOrigins();
+applyProfile();
+for (const s of slots) if (s.bot) s.color = PLAYER_COLORS[freeColor(s.id - 1, s)];
+netStart();
+
+// Go.
+setupLoop();
+restoreSavedCampaign();
+requestAnimationFrame(loop);

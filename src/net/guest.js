@@ -1,0 +1,356 @@
+// Guest: applying snapshots, own movement and hit checks, sending input.
+import { tickEnemyShots } from '../combat/hazards.js';
+import { world } from '../core/constants.js';
+import { setEmitMuted } from '../core/events.js';
+import { clamp } from '../core/math.js';
+import { worldSeed } from '../core/seed.js';
+import { NET } from '../core/session.js';
+import {
+  asPlayer,
+  frostNovaFx,
+  input,
+  localSlot,
+  makeSlot,
+  newPlayerTemplate,
+  pickups,
+  player,
+  projectiles,
+  skills,
+  slotById,
+  slots,
+  state,
+  stormZones,
+} from '../core/state.js';
+import { beamHitCheck, blood, tickBloodMarks, tickEclipse } from '../encounters/blood.js';
+import { cameraRight, dungeon, tickDungeonHazards } from '../encounters/dungeon.js';
+import { frontierEncounter, tickFrontierHazards } from '../encounters/frontier.js';
+import { tickVoidHoles, tickVoidRings, voidEncounter } from '../encounters/null.js';
+import { ritual, tickRitualMarks } from '../encounters/ritual.js';
+import { worldRevision } from './joinSeed.js';
+import { GUEST_ACTIONS, HAZARD_LISTS, netBadge } from './replication.js';
+import { Interp } from './sync.js';
+import { dash, riftstepMove, tickPlayerTimers, updateLocalPlayer } from '../player/movement.js';
+import { H, W, cam } from '../render/canvas.js';
+import { applyEvent } from '../ui/applyEvents.js';
+import { applyProfile, lobbyStartButton, profile, showRoomInfo } from '../ui/lobby.js';
+import { chests } from '../world/chests.js';
+import { arena, boss, cows, enemies, shards } from '../world/map.js';
+
+// ---- Guest side ----
+export function netGuestReceive(d) {
+  if (!d || typeof d !== 'object') return;
+  if (d.k === 'seed') {
+    if (d.revision !== worldRevision()) {
+      NET.status = 'update required';
+      netBadge();
+      return;
+    }
+    if (d.seed !== worldSeed) {
+      const q = new URLSearchParams(location.search);
+      q.set('seed', d.seed);
+      location.replace('?' + q);
+      return;
+    } // rebuild the host's world
+    NET.conn.send(
+      {
+        k: 'hello',
+        name: localSlot.name,
+        color: profile.color,
+        classId: profile.classId,
+        raceId: profile.raceId,
+        seed: worldSeed,
+        revision: worldRevision(),
+      },
+      'host',
+    );
+    return;
+  }
+  if (d.k === 'welcome') {
+    NET.myId = d.id;
+    localSlot.id = d.id;
+    NET.status = 'connected';
+    netBadge();
+    showRoomInfo();
+    applyProfile();
+    const b = document.getElementById('start');
+    if (b) {
+      b.disabled = false;
+      b.style.opacity = '';
+      b.textContent = 'ENTER THE HOLLOW';
+    }
+    const sub = document.getElementById('sub');
+    if (sub) sub.textContent = 'CONNECTED · RIGHT CLICK MOVE · 1–5 CAST · HOLD LEFT CLICK ATTACK · SPACE DASH';
+    return;
+  }
+  if (d.k === 'version') {
+    NET.status = 'update required';
+    netBadge();
+    lobbyStartButton(false, 'UPDATE REQUIRED');
+    return;
+  }
+  if (d.k === 'full') {
+    NET.status = 'room full';
+    netBadge();
+    return;
+  }
+  if (d.k === 'snap' && NET.myId != null) netGuestApply(d);
+}
+function guestInterp(o, key) {
+  let i = NET.interps.get(key);
+  if (!i) {
+    i = new Interp();
+    NET.interps.set(key, i);
+  }
+  return i;
+}
+function netGuestApply(m) {
+  const now = performance.now();
+  state.started = m.st;
+  state.won = m.won;
+  state.ritualRetryAt = m.rr;
+  state.time = Math.abs(m.t - state.time) > 1 ? m.t : state.time + (m.t - state.time) * 0.2;
+  // Players.
+  const seen = new Set([localSlot.id]);
+  for (const p of m.pl) {
+    seen.add(p.id);
+    let s = slotById(p.id);
+    if (!s) {
+      const t = structuredClone(newPlayerTemplate);
+      s = makeSlot(p.id, 'Player ' + p.id, {
+        ...t,
+        mouseWorld: { x: 0, y: 0, known: false },
+        live: { keys: {}, holdAttack: false, aimX: 0, aimY: 0 },
+      });
+      s.remote = true;
+    }
+    if (p.m) Object.assign(s, p.m);
+    if (p.s) Object.assign(s.sim, p.s);
+    if (p.a) {
+      if (s === localSlot) {
+        // Remember where the host has me (deltas only carry changed fields); use it when the host teleports me.
+        if (p.a.x !== undefined) s.hostX = p.a.x;
+        if (p.a.y !== undefined) s.hostY = p.a.y;
+        const tp = p.a.tp;
+        const jumped = tp !== undefined && tp !== (s.avatar.tp || 0);
+        for (const k in p.a) if (k !== 'x' && k !== 'y') s.avatar[k] = p.a[k];
+        if (jumped) {
+          s.avatar.x = s.hostX ?? s.avatar.x;
+          s.avatar.y = s.hostY ?? s.avatar.y;
+          state.moveTarget = null;
+        }
+      } else {
+        for (const k in p.a) if (k !== 'x' && k !== 'y') s.avatar[k] = p.a[k];
+        if (p.a.x !== undefined || p.a.y !== undefined)
+          guestInterp(s, 'p' + s.id).push(now, p.a.x ?? s.avatar.x, p.a.y ?? s.avatar.y);
+      }
+    }
+  }
+  for (let i = slots.length - 1; i >= 0; i--) if (!seen.has(slots[i].id)) slots.splice(i, 1);
+  // My private data.
+  if (m.me) {
+    const me = localSlot,
+      d = m.me;
+    if (d.sim) Object.assign(me.sim, d.sim);
+    if (d.progress) me.progress = d.progress;
+    if (d.skills) d.skills.forEach((k, i) => Object.assign(me.skills[i], k));
+    if (d.gear) {
+      for (const k of Object.keys(me.gear)) if (!(k in d.gear)) delete me.gear[k];
+      Object.assign(me.gear, d.gear);
+    }
+    if (d.bag) {
+      me.bag.length = 0;
+      me.bag.push(...d.bag);
+    }
+    if (d.loot) Object.assign(me.lootState, d.loot);
+    if (d.chests)
+      for (const c of chests) {
+        c.openedBy?.delete(me.id);
+      }
+    if (d.chests) for (const i of d.chests) (chests[i].openedBy ??= new Set()).add(me.id);
+    if (d.shards)
+      d.shards.forEach((g, i) => {
+        if (shards[i]) shards[i].got = g;
+      });
+  }
+  // Enemies and cows.
+  const applyEnts = (list, ids, arr, prefix) => {
+    for (const d of list) {
+      let o = NET.ents.get(d.id);
+      const fresh = !o;
+      if (fresh) {
+        o = { eid: d.id };
+        NET.ents.set(d.id, o);
+      }
+      for (const k in d) if (k !== 'id' && k !== 'x' && k !== 'y') o[k] = d[k];
+      if (d.x !== undefined || d.y !== undefined) {
+        const x = d.x ?? o.x,
+          y = d.y ?? o.y;
+        if (fresh) {
+          o.x = x;
+          o.y = y;
+          guestInterp(o, prefix + d.id).reset(now, x, y);
+        } else guestInterp(o, prefix + d.id).push(now, x, y);
+      }
+    }
+    arr.length = 0;
+    for (const id of ids) {
+      const o = NET.ents.get(id);
+      if (o) arr.push(o);
+    }
+  };
+  applyEnts(m.e, m.ids, enemies, 'e');
+  applyEnts(m.c, m.cids, cows, 'e');
+  const alive = new Set([...m.ids, ...m.cids]);
+  for (const id of NET.ents.keys()) if (!alive.has(id)) NET.ents.delete(id);
+  if (m.boss) {
+    for (const k in m.boss) if (k !== 'x' && k !== 'y') boss[k] = m.boss[k];
+    if (m.boss.x !== undefined || m.boss.y !== undefined)
+      guestInterp(boss, 'boss').push(now, m.boss.x ?? boss.x, m.boss.y ?? boss.y);
+  }
+  // Boss fights; entity references point at our copies of those enemies.
+  const ref = (v) => (v && typeof v === 'object' && v.$e !== undefined ? NET.ents.get(v.$e) || null : v);
+  if (m.enc) {
+    for (const [k, obj] of [
+      ['b', blood],
+      ['r', ritual],
+      ['a', arena],
+      ['v', voidEncounter],
+      ['f', frontierEncounter],
+      ['d', dungeon],
+    ])
+      if (m.enc[k]) for (const f in m.enc[k]) obj[f] = ref(m.enc[k][f]);
+  }
+  for (const obj of [blood, ritual, voidEncounter]) if (obj.entity && obj.entity.$e !== undefined) obj.entity = ref(obj.entity);
+  // Hazards: add new ones, remove announced ones. We simulate them ourselves from here on.
+  const lists = Object.fromEntries(HAZARD_LISTS());
+  for (const [tag, h] of m.sp) if (lists[tag]) lists[tag].push(h);
+  if (m.dp.length) {
+    const gone = new Set(m.dp);
+    for (const arr of Object.values(lists)) for (let i = arr.length - 1; i >= 0; i--) if (gone.has(arr[i].hid)) arr.splice(i, 1);
+  }
+  pickups.length = 0;
+  for (const p of m.pk) pickups.push({ ...p, pid: localSlot.id });
+  stormZones.length = 0;
+  stormZones.push(...m.fx.storm);
+  frostNovaFx.length = 0;
+  frostNovaFx.push(...m.fx.nova);
+  for (const e of m.ev) applyEvent(e);
+}
+// Smooth display of everything the host moves: render NET.INTERP_MS in the past.
+function netInterpolate() {
+  const t = performance.now() - NET.INTERP_MS;
+  for (const o of [...enemies, ...cows]) {
+    const i = NET.interps.get('e' + o.eid);
+    const p = i && i.sample(t);
+    if (p) {
+      o.x = p.x;
+      o.y = p.y;
+    }
+  }
+  for (const s of slots)
+    if (s !== localSlot) {
+      const i = NET.interps.get('p' + s.id);
+      const p = i && i.sample(t);
+      if (p) {
+        s.avatar.x = p.x;
+        s.avatar.y = p.y;
+      }
+    }
+  const bi = NET.interps.get('boss');
+  const bp = bi && bi.sample(t);
+  if (bp) {
+    boss.x = bp.x;
+    boss.y = bp.y;
+  }
+}
+function aimWorldNow() {
+  return { x: input.aimX + cam.x, y: input.aimY + cam.y };
+}
+// Guest: my own actions. Movement-type actions happen here immediately; everything is also sent to the host.
+function guestAction(a) {
+  if (a.type === 'moveTo') {
+    state.moveTarget = a.x == null ? null : { x: a.x, y: a.y };
+    return;
+  }
+  if (!GUEST_ACTIONS.has(a.type)) return;
+  if (a.type === 'dash' && blood.state !== 'summoning') dash(a.allowSkip !== false);
+  if (a.type === 'cast' || a.type === 'attack') {
+    a = { ...a, aim: a.aim || aimWorldNow() };
+    player.face = Math.atan2(a.aim.y - player.y, a.aim.x - player.x);
+  }
+  if (
+    a.type === 'cast' &&
+    a.slot === 4 &&
+    state.started &&
+    !state.dead &&
+    !state.talentsPaused &&
+    state.skillCooldowns[4] <= 0 &&
+    player.energy >= skills[4].cost
+  )
+    riftstepMove(Math.cos(player.face), Math.sin(player.face));
+  NET.conn.send({ k: 'act', a }, 'host');
+}
+// Guest tick: my own player and the hazards that can hit me; everything else comes from the host.
+export function guestUpdate(dt) {
+  const me = localSlot;
+  asPlayer(me, () => {
+    state.input = { keys: { ...me.live.keys }, holdAttack: me.live.holdAttack, aimX: me.live.aimX, aimY: me.live.aimY };
+    for (const a of me.actions.splice(0)) guestAction(a);
+  });
+  state.time += dt;
+  netInterpolate();
+  for (const p of projectiles) {
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+  }
+  for (let i = projectiles.length - 1; i >= 0; i--) if (projectiles[i].life <= 0) projectiles.splice(i, 1);
+  for (const it of pickups) it.bob = (it.bob || 0) + dt * 5;
+  if (!state.started || state.won) return;
+  if (!state.dead) {
+    tickPlayerTimers(dt);
+    updateLocalPlayer(dt);
+    if (state.input.holdAttack) {
+      const a = aimWorldNow();
+      player.face = Math.atan2(a.y - player.y, a.x - player.x);
+    }
+  }
+  setEmitMuted(true);
+  try {
+    tickEnemyShots(dt);
+    tickRitualMarks(dt);
+    tickBloodMarks(dt);
+    if (blood.beam && blood.beam.age >= 1.35 && blood.entity) beamHitCheck(blood.beam);
+    if (blood.special) tickEclipse(dt);
+    tickVoidHoles(dt, voidEncounter.phase || 1);
+    tickVoidRings(dt, voidEncounter.phase || 1);
+    tickFrontierHazards(dt);
+    tickDungeonHazards(dt);
+  } finally {
+    setEmitMuted(false);
+  }
+  cam.x = clamp(player.x - W / 2, 0, Math.max(0, cameraRight() - W));
+  cam.y = clamp(player.y - H / 2, 0, Math.max(0, world.h - H));
+}
+export function netGuestSend(dt) {
+  NET.sendAcc += dt;
+  if (NET.sendAcc < 1 / NET.SEND_HZ || NET.myId == null) return;
+  NET.sendAcc = 0;
+  const a = localSlot.avatar,
+    aim = aimWorldNow();
+  NET.conn.send(
+    {
+      k: 'state',
+      x: +a.x.toFixed(1),
+      y: +a.y.toFixed(1),
+      face: +a.face.toFixed(3),
+      wc: +a.walkCycle.toFixed(2),
+      wb: +a.walkBlend.toFixed(2),
+      rh: +(localSlot.sim.rockHop || 0).toFixed(2),
+      tp: a.tp || 0,
+      hold: !!input.holdAttack,
+      aim: { x: Math.round(aim.x), y: Math.round(aim.y) },
+    },
+    'host',
+  );
+}

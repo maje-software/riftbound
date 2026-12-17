@@ -2,5 +2,5 @@
 // so asset paths are relative. VITE_RELAY_URL (wss://...) is baked in at build time; see DEPLOY.md.
 export default {
   base: './',
-  build: { target: 'es2022' }, // joining a room uses top-level await (src/game.js)
+  build: { target: 'es2022' }, // joining a room uses top-level await (src/main.js)
 };

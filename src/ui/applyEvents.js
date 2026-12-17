@@ -1,0 +1,126 @@
+// Turns simulation events into toasts, sounds, particles and panel refreshes.
+import {
+  bloodVoiceSource,
+  playBloodScreech,
+  playBloodVoiceNow,
+  playNatureVoice,
+  playSfx,
+  setBloodVoiceSource,
+} from '../audio/audio.js';
+import { clearInput } from '../core/actions.js';
+import { simEvents } from '../core/events.js';
+import { NET } from '../core/session.js';
+import { bloodArcFx, damageNumbers, localSlot, particles, player, slotById, slots } from '../core/state.js';
+import { eventVisibleTo } from '../net/replication.js';
+import { compact } from '../net/sync.js';
+import { setShakeValue, shake, spawnBurst } from '../render/effects.js';
+import { showEndScreen } from './controls.js';
+import { closeFrontPanel, frontTab, renderFrontPanel } from './frontierPanel.js';
+import { setHudNextAt, showToast, updateSkillHud } from './hud.js';
+import { itemHoverTip, merchantPanel, renderBag, renderGear, renderShop, renderTalents, setActivePanel } from './panels.js';
+
+// Test/debug hook: fingerprint of the generated world (rocks, trees, chests, terrain seed).
+
+// ---- Client presentation layer --------------------------------------------------------------------------
+// Applies simulation events, runs visual-only effects and renders the HUD from the state.
+// Nothing here may change gameplay state.
+export function flushEvents() {
+  if (NET.role === 'host') for (const e of simEvents) NET.outEvents.push(compact(e));
+  for (let i = 0; i < simEvents.length; i++) applyEvent(simEvents[i]);
+  simEvents.length = 0;
+}
+// Screen shake, panels and death/respawn screens only apply to the local player's own events.
+export const LOCAL_ONLY_EVENTS = new Set(['shake', 'ui', 'death', 'respawn', 'voiceStop']);
+export function applyEvent(e) {
+  if (e.type === 'clearInput') {
+    clearInput(slotById(e.pid) || localSlot);
+    return;
+  }
+  if (!eventVisibleTo(e, localSlot)) return;
+  switch (e.type) {
+    case 'toast':
+      showToast(e.text);
+      break;
+    case 'sfx':
+      if (e.name === 'bloodScreech') playBloodScreech();
+      else playSfx(e.name);
+      break;
+    case 'voice':
+      playBloodVoiceNow(e.i);
+      break;
+    case 'natureVoice':
+      playNatureVoice(e.i);
+      break;
+    case 'voiceStop':
+      if (bloodVoiceSource) {
+        try {
+          bloodVoiceSource.stop();
+        } catch (_) {}
+        setBloodVoiceSource(null);
+      }
+      break;
+    case 'burst':
+      spawnBurst(e.x, e.y, e.color, e.n);
+      break;
+    case 'damageNumber':
+      damageNumbers.push(e.n);
+      break;
+    case 'bloodArc':
+      bloodArcFx.push({ ...e.fx, jitter: Math.random() * 99 });
+      break;
+    case 'shake':
+      setShakeValue(e.mode === 'atLeast' ? Math.max(shake, e.v) : e.v);
+      break;
+    case 'ui':
+      applyUiChange(e.what);
+      break;
+    case 'death':
+      onDeath();
+      break;
+    case 'victory':
+      showEndScreen(true);
+      break;
+    case 'respawn':
+      onRespawn();
+      break;
+  }
+}
+function applyUiChange(what) {
+  if (what === 'bag') renderBag();
+  else if (what === 'gear') renderGear();
+  else if (what === 'skills') updateSkillHud();
+  else if (what === 'hideTooltip') itemHoverTip.style.display = 'none';
+  else if (what === 'openShop') {
+    renderShop();
+    merchantPanel.style.display = 'grid';
+  } else if (what === 'shop') renderShop();
+  else if (what === 'closeShop') merchantPanel.style.display = 'none';
+  else if (what === 'talents') renderTalents();
+  else if (what === 'openTalents') {
+    renderTalents();
+    document.getElementById('talents').style.display = 'grid';
+    document.getElementById('talentpoints').textContent += slots.length === 1 ? ' · GAME PAUSED' : ' · ONLINE WORLD CONTINUES';
+  } else if (what === 'closeTalents') document.getElementById('talents').style.display = 'none';
+  else if (what === 'frontRefresh' && frontTab) renderFrontPanel();
+  else if (what === 'frontClose') closeFrontPanel(false);
+}
+function onDeath() {
+  closeFrontPanel(false);
+  setActivePanel(null);
+  document.getElementById('hptext').textContent = `0 / ${player.max}`;
+  document.getElementById('health').style.width = '0%';
+  document.getElementById('hint').classList.remove('show');
+  document.getElementById('toast').classList.remove('show');
+  document.getElementById('hud').style.visibility = '';
+  for (const id of ['bagPanel', 'characterPanel', 'talents']) document.getElementById(id).style.display = 'none';
+  itemHoverTip.style.display = 'none';
+}
+function onRespawn() {
+  particles.length = 0;
+  damageNumbers.length = 0;
+  bloodArcFx.length = 0;
+  setActivePanel(null);
+  merchantPanel.style.display = 'none';
+  document.getElementById('overlay').style.display = 'none';
+  setHudNextAt(0);
+}

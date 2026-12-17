@@ -1,0 +1,134 @@
+// Frame loop: fixed ticks, interpolation between ticks, background ticking, adaptive quality.
+import { updateAudio } from '../audio/audio.js';
+import { MAX_TICKS_PER_FRAME, TICK, world } from './constants.js';
+import { clamp } from './math.js';
+import { NET_PARAMS, manualMode } from './session.js';
+import { enemyShots, pickups, player, projectiles, slots, state } from './state.js';
+import { update } from './update.js';
+import { driveBots } from '../debug/bots.js';
+import { cameraRight } from '../encounters/dungeon.js';
+import { netFrame } from '../net/replication.js';
+import { H, W, cam, renderQuality, resize, setRenderQuality } from '../render/canvas.js';
+import { updateEffects } from '../render/effects.js';
+import { draw } from '../render/scene.js';
+import { flushEvents } from '../ui/applyEvents.js';
+import { frontSettings, frontierFrame } from '../ui/frontierPanel.js';
+import { renderHud, updateSkillHud } from '../ui/hud.js';
+import { boss, cows, enemies } from '../world/map.js';
+
+let last = 0,
+  qualityTime = 0,
+  qualityFrames = 0,
+  qualityCooldown = 0,
+  lastSkillPaint = -100;
+let tickAcc = 0;
+const prevPos = new WeakMap();
+function interpolated() {
+  return [...slots.map((s) => s.avatar), boss, ...enemies, ...cows, ...projectiles, ...enemyShots, ...pickups];
+}
+function rememberPositions() {
+  for (const o of interpolated()) {
+    let p = prevPos.get(o);
+    if (!p) prevPos.set(o, (p = { x: 0, y: 0 }));
+    p.x = o.x;
+    p.y = o.y;
+  }
+}
+// Draw with every moving thing placed between its previous and current tick position (alpha 0..1),
+// then put the real simulation positions back. Big jumps (teleport, respawn) are not smoothed.
+function drawInterpolated(alpha) {
+  const moved = [];
+  for (const o of interpolated()) {
+    const p = prevPos.get(o);
+    if (!p) continue;
+    const dx = o.x - p.x,
+      dy = o.y - p.y;
+    if (dx * dx + dy * dy > 200 * 200 || (!dx && !dy)) continue;
+    moved.push(o, o.x, o.y);
+    o.x = p.x + dx * alpha;
+    o.y = p.y + dy * alpha;
+  }
+  const cx = cam.x,
+    cy = cam.y;
+  cam.x = clamp(player.x - W / 2, 0, Math.max(0, cameraRight() - W));
+  cam.y = clamp(player.y - H / 2, 0, Math.max(0, world.h - H));
+  try {
+    draw();
+  } finally {
+    for (let i = 0; i < moved.length; i += 3) {
+      moved[i].x = moved[i + 1];
+      moved[i].y = moved[i + 2];
+    }
+    cam.x = cx;
+    cam.y = cy;
+  }
+}
+// Online games: browsers pause requestAnimationFrame in hidden or fully covered windows, which would freeze
+// the world for everyone (host) or stop your character (guest). A worker timer (not paused) keeps the
+// simulation and network running while hidden; it skips drawing.
+let lastRafAt = 0;
+export function loop(ts, background = false) {
+  if (manualMode) {
+    if (!background) requestAnimationFrame(loop);
+    return;
+  }
+  if (!background) lastRafAt = performance.now();
+  const elapsed = last ? ts - last : 16.67;
+  last = ts;
+  const dt = Math.min(elapsed / 1000, 0.1);
+  tickAcc += dt;
+  let ticks = 0;
+  driveBots(dt);
+  while (tickAcc >= TICK && ticks < MAX_TICKS_PER_FRAME) {
+    rememberPositions();
+    update(TICK);
+    flushEvents();
+    tickAcc -= TICK;
+    ticks++;
+  }
+  if (ticks === MAX_TICKS_PER_FRAME) tickAcc = Math.min(tickAcc, TICK);
+  netFrame(dt);
+  if (background) return;
+  updateEffects(dt);
+  renderHud();
+  if (ts - lastSkillPaint >= 65) {
+    updateSkillHud();
+    lastSkillPaint = ts;
+  }
+  updateAudio();
+  drawInterpolated(tickAcc / TICK);
+  frontierFrame(elapsed);
+  // Adjust only after sustained slow frames, not isolated spikes. CSS HUD remains full resolution.
+  if (state.started && !state.talentsPaused && !state.dead && !state.won && !document.hidden) {
+    qualityTime += elapsed;
+    qualityFrames++;
+    qualityCooldown = Math.max(0, qualityCooldown - elapsed);
+    if (qualityTime >= 1600) {
+      const ms = qualityTime / qualityFrames;
+      if (frontSettings.quality === 'auto' && ms > 20.5 && renderQuality > 0.56 && qualityCooldown === 0) {
+        setRenderQuality(Math.max(0.56, renderQuality - 0.14));
+        resize();
+        qualityCooldown = 2400;
+      } else if (frontSettings.quality === 'auto' && ms < 16.8 && renderQuality < 1 && qualityCooldown === 0) {
+        setRenderQuality(Math.min(1, renderQuality + 0.07));
+        resize();
+        qualityCooldown = 3500;
+      }
+      qualityTime = 0;
+      qualityFrames = 0;
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+// Runs once at startup, called by main.js.
+export function setupLoop() {
+  updateSkillHud();
+  if (NET_PARAMS.get('mp') && typeof Worker !== 'undefined') {
+    const ticker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'], { type: 'text/javascript' })));
+    ticker.onmessage = () => {
+      const now = performance.now();
+      if (now - lastRafAt > 120) loop(now, true);
+    };
+  }
+}

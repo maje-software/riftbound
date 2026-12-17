@@ -1,0 +1,208 @@
+// N'Zhaloth, the God Beneath: kill counter, summon, phases, rewards.
+import { spawnHazard } from '../combat/hazards.js';
+import { whiteBorder, world } from '../core/constants.js';
+import { burst, gameSfx, setShake, shakeAtLeast, toast } from '../core/events.js';
+import { clamp } from '../core/math.js';
+import { forEachHittable, forEachParticipant, partyScale } from '../core/party.js';
+import { curSlot, enemyShots, pickups, player, state } from '../core/state.js';
+import { blood } from './blood.js';
+import { frontierEncounter } from './frontier.js';
+import { voidBusy } from './null.js';
+import { bossRelic } from '../items/gear.js';
+import { hurtPlayer } from '../player/damage.js';
+import { gainXp } from '../player/progress.js';
+import { arena, enemies } from '../world/map.js';
+
+// One-time optional world boss; never overwrites the original Rift Warden.
+export const ritual = { kills: 0, state: 'hunting', age: 0, x: 0, y: 0, entity: null, marks: [], flash: 0, after: 0 };
+export function recordMonkeyKill(increment = true) {
+  if (increment) ritual.kills++;
+  if (ritual.state !== 'hunting') return;
+
+  if (
+    ritual.kills < 10 ||
+    frontierEncounter.active ||
+    voidBusy() ||
+    player.x >= whiteBorder ||
+    state.time < state.ritualRetryAt ||
+    arena.state !== 'idle' ||
+    blood.state === 'summoning' ||
+    blood.state === 'fighting'
+  )
+    return;
+  ritual.state = 'summoning';
+  ritual.age = 0;
+  ritual.flash = 0.6;
+  const a = player.face;
+  ritual.x = clamp(player.x + Math.cos(a) * 180, 90, world.w - 90);
+  ritual.y = clamp(player.y + Math.sin(a) * 180, 90, world.h - 90);
+  forEachParticipant(ritual, () => {
+    player.inv = Math.max(player.inv, 4.6);
+    player.energy = 100;
+    player.hp = Math.min(player.max, player.hp + 35);
+  });
+  toast('TEN SOULS · THE GOD BENEATH AWAKENS');
+  gameSfx('summon');
+}
+export function updateRitual(dt) {
+  ritual.flash = Math.max(0, ritual.flash - dt * 1.5);
+  ritual.after = Math.max(0, ritual.after - dt);
+  if (ritual.state === 'summoning') {
+    const before = ritual.age;
+    ritual.age += dt;
+    player.inv = Math.max(player.inv, 0.25);
+    shakeAtLeast(8 + ritual.age * 7);
+    if (before < 2.3 && ritual.age >= 2.3) {
+      ritual.flash = 0.75;
+      gameSfx('summonRise');
+    }
+    if (ritual.age >= 4) {
+      const hp = Math.round(Math.max(640, Math.round(player.shotDamage * 19)) * partyScale(ritual));
+      const e = {
+        kind: 'horrorGod',
+        x: ritual.x,
+        y: ritual.y,
+        hp,
+        max: hp,
+        r: 52,
+        hit: 0,
+        slow: 0,
+        phase: 1,
+        attackIn: 1.6,
+        pattern: 0,
+        ai: { state: 'combat', returnX: ritual.x, returnY: ritual.y },
+      };
+      ritual.entity = e;
+      ritual.state = 'fighting';
+      enemies.push(e);
+      ritual.flash = 0.95;
+      setShake(35);
+      player.inv = Math.max(player.inv, 1.2);
+      burst(e.x, e.y, '#e758c9', 32);
+      toast('N’ZHALOTH · THE GOD BENEATH');
+      gameSfx('roar');
+    }
+  }
+  tickRitualMarks(dt);
+}
+export function updateHorror(e, dt) {
+  e.hit = Math.max(0, e.hit - dt);
+  e.slow = Math.max(0, e.slow - dt);
+  const phase = e.hp / e.max <= 0.3 ? 3 : e.hp / e.max <= 0.65 ? 2 : 1;
+  if (phase !== e.phase) {
+    e.phase = phase;
+    ritual.flash = 0.6;
+    setShake(25);
+    e.attackIn = 0.9;
+    gameSfx('roar');
+    toast(phase === 2 ? 'THE THOUSAND EYES OPEN' : 'REALITY IS UNRAVELLING');
+  }
+  const dx = player.x - e.x,
+    dy = player.y - e.y,
+    d = Math.hypot(dx, dy) || 1,
+    speed = (75 + phase * 20) * (e.slow > 0 ? 0.55 : 1);
+  if (d > 175) {
+    e.x = clamp(e.x + (dx / d) * speed * dt, 52, world.w - 52);
+    e.y = clamp(e.y + (dy / d) * speed * dt, 52, world.h - 52);
+  }
+  e.attackIn -= dt;
+  if (e.attackIn <= 0) {
+    e.pattern++;
+    e.attackIn = [0, 2.8, 2.25, 1.8][phase];
+    if (e.pattern % 2 === 1) {
+      const n = phase === 1 ? 1 : phase === 2 ? 3 : 5;
+      for (let i = 0; i < n; i++) {
+        const a = i * 2.399 + e.pattern;
+        const rad = i ? 95 + 25 * (i % 2) : 0;
+        ritual.marks.push(
+          spawnHazard({
+            x: clamp(player.x + Math.cos(a) * rad, 0, world.w),
+            y: clamp(player.y + Math.sin(a) * rad, 0, world.h),
+            r: i ? 44 : 68,
+            left: 1.12,
+            total: 1.12,
+            damage: 15 + phase * 2,
+            hit: false,
+          }),
+        );
+      }
+      gameSfx('warning');
+    } else {
+      const n = 8 + phase * 4,
+        a = Math.atan2(dy, dx);
+      for (let i = 0; i < n; i++) {
+        const ang = a + (i * Math.PI * 2) / n;
+        enemyShots.push(
+          spawnHazard({
+            x: e.x,
+            y: e.y,
+            vx: Math.cos(ang) * (150 + phase * 23),
+            vy: Math.sin(ang) * (150 + phase * 23),
+            life: 3.4,
+            r: 8,
+            damage: 10 + phase * 2,
+            horror: true,
+          }),
+        );
+      }
+      gameSfx('void');
+    }
+  }
+  if (d < e.r + player.r && player.inv <= 0) {
+    hurtPlayer(16, 0.75, 12);
+  }
+}
+export function finishHorror(e) {
+  ritual.state = 'defeated';
+  ritual.marks.length = 0;
+  ritual.after = 3;
+  ritual.flash = 0.7;
+  setShake(30);
+  for (let i = enemyShots.length - 1; i >= 0; i--) if (enemyShots[i].horror) enemyShots.splice(i, 1);
+  forEachParticipant(e, () => {
+    bossRelic('horror');
+    for (let i = 0; i < 8; i++) {
+      let a = (i * Math.PI) / 4;
+      pickups.push({
+        pid: curSlot.id,
+        x: e.x + Math.cos(a) * 45,
+        y: e.y + Math.sin(a) * 45,
+        type: i < 4 ? 'demonCore' : i < 6 ? 'frostCrystal' : 'coin',
+        life: 40,
+        bob: i,
+      });
+    }
+    gainXp(5);
+  });
+  burst(e.x, e.y, '#f2a1ff', 36);
+  toast('N’ZHALOTH BANISHED · THE WORLD REMEMBERS');
+  gameSfx('victory');
+  state.dogmonkeyWaveIn = Infinity;
+  for (const m of enemies)
+    if (m.kind === 'dogmonkey' && m.hp > 0) {
+      m.hp = 0;
+      m.rewarded = true;
+      burst(m.x, m.y, '#8b3856', 5);
+    }
+}
+// ---- Hazard ticks (Phase 4): one function per hazard kind, each checks only the players this machine is
+// responsible for (hittablePlayers). The host runs them inside the encounter updates; a network guest runs
+// the same functions for its own player.
+export function tickRitualMarks(dt) {
+  for (let i = ritual.marks.length - 1; i >= 0; i--) {
+    const m = ritual.marks[i];
+    m.left -= dt;
+    if (m.left <= 0) {
+      if (!m.hit) {
+        m.hit = true;
+        gameSfx('impact');
+        forEachHittable(() => {
+          if (Math.hypot(player.x - m.x, player.y - m.y) < m.r + player.r && player.inv <= 0) {
+            hurtPlayer(m.damage, 0.7, 13, 'ABYSSAL RUPTURE');
+          }
+        });
+      }
+      if (m.left < -0.32) ritual.marks.splice(i, 1);
+    }
+  }
+}

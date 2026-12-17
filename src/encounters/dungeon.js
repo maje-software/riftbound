@@ -1,0 +1,383 @@
+// The Verdant Covenant dungeon: portal, wings, bosses, rewards, warning circles.
+import { spawnHazard } from '../combat/hazards.js';
+import { clearControls } from '../core/actions.js';
+import { DUNGEON_BOUNDS, OVERWORLD_WIDTH, world } from '../core/constants.js';
+import { emit, toast, uiChanged } from '../core/events.js';
+import { clamp } from '../core/math.js';
+import { forEachHittable } from '../core/party.js';
+import { simRng } from '../core/seed.js';
+import {
+  asPlayer,
+  curSlot,
+  enemyShots,
+  localSlot,
+  pickups,
+  player,
+  projectiles,
+  slots,
+  state,
+  stormZones,
+} from '../core/state.js';
+import { encounterActive } from './rules.js';
+import { addRelic } from '../items/gear.js';
+import { grantCurrency, spawnLoot } from '../items/loot.js';
+import { hurtPlayer } from '../player/damage.js';
+import { gainXp, progress } from '../player/progress.js';
+import { H, W, cam } from '../render/canvas.js';
+import { moveEntity } from '../world/collision.js';
+import { enemies } from '../world/map.js';
+import { waypoints } from '../world/waypoints.js';
+
+export function cameraRight() {
+  return dungeonInside(player.x, player.y) ? DUNGEON_BOUNDS.right : OVERWORLD_WIDTH;
+}
+export function dungeonInside(x, y) {
+  const b = DUNGEON_BOUNDS;
+  return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
+}
+export const dungeonEntrance = { x: 5500, y: 4550 },
+  dungeonStart = { x: 19020, y: 4650 },
+  dungeonRooms = [
+    {
+      x: 19300,
+      y: 3650,
+      name: 'The Rootbound Gate',
+      boss: 'Thornmaw',
+      title: 'Thornmaw · The Living Bulwark',
+      color: '#8cc875',
+      hp: 2350,
+      damage: 34,
+    },
+    {
+      x: 20420,
+      y: 3000,
+      name: 'The Elemental Confluence',
+      boss: 'Veyra',
+      title: 'Veyra · Heart of the Tempest',
+      color: '#7adfff',
+      hp: 3350,
+      damage: 42,
+    },
+    {
+      x: 21550,
+      y: 3650,
+      name: 'The Elderheart',
+      boss: 'Auralon',
+      title: 'Auralon · The Antlered Warden',
+      color: '#e4c66b',
+      hp: 5400,
+      damage: 48,
+    },
+  ];
+export const dungeon = {
+  active: false,
+  run: 0,
+  stage: 0,
+  mode: 'idle',
+  hazards: [],
+  empty: 0,
+  scale: 1,
+  subtitle: '',
+  subtitleUntil: 0,
+  cleared: 0,
+};
+export function dungeonParty() {
+  return slots.filter((s) => dungeonInside(s.avatar.x, s.avatar.y));
+}
+function dungeonLiving() {
+  return dungeonParty().filter((s) => !s.sim.dead);
+}
+function dungeonPortalNear() {
+  return Math.hypot(player.x - dungeonEntrance.x, player.y - dungeonEntrance.y) < 100;
+}
+function dungeonTeleport(x, y) {
+  clearControls();
+  for (const arr of [projectiles, stormZones])
+    for (let i = arr.length - 1; i >= 0; i--) if (arr[i].pid === curSlot.id) arr.splice(i, 1);
+  player.minionUntil = 0;
+  player.x = x;
+  player.y = y;
+  player.tp = (player.tp || 0) + 1;
+  player.dash = 0;
+  player.inv = Math.max(player.inv, 2);
+  if (curSlot === localSlot) {
+    cam.x = clamp(x - W / 2, 0, cameraRight() - W);
+    cam.y = clamp(y - H / 2, 0, world.h - H);
+  }
+}
+export function dungeonReset() {
+  for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].dungeonMob) enemies.splice(i, 1);
+  for (const arr of [projectiles, enemyShots, stormZones, pickups])
+    for (let i = arr.length - 1; i >= 0; i--) if (dungeonInside(arr[i].x, arr[i].y)) arr.splice(i, 1);
+  Object.assign(dungeon, { active: false, stage: 0, mode: 'idle', hazards: [], empty: 0, subtitle: '', subtitleUntil: 0 });
+}
+export function dungeonInteract() {
+  if (!dungeonInside(player.x, player.y) && !dungeonPortalNear()) return false;
+  if (!dungeonInside(player.x, player.y)) {
+    if (player.level < 25) {
+      toast('VERDANT COVENANT · LEVEL 25 REQUIRED (RECOMMENDED 25–30)');
+      return true;
+    }
+    if (!dungeon.active && encounterActive()) {
+      toast('FINISH THE ACTIVE WORLD ENCOUNTER FIRST');
+      return true;
+    }
+    if (!dungeon.active) {
+      dungeonReset();
+      dungeon.active = true;
+      dungeon.run++;
+      dungeon.mode = 'ready';
+    }
+    if (dungeon.mode === 'complete') {
+      toast('THIS RUN IS COMPLETE · WAIT UNTIL EVERYONE EXITS');
+      return true;
+    }
+    dungeonTeleport(dungeonStart.x, dungeonStart.y);
+    progress().waypoints.includes('verdant') || progress().waypoints.push('verdant');
+    toast('THE VERDANT COVENANT · ENTERED INSTANCE');
+    return true;
+  }
+  if (
+    Math.hypot(player.x - dungeonStart.x, player.y - dungeonStart.y) < 100 ||
+    (dungeon.mode === 'complete' && Math.hypot(player.x - dungeonRooms[2].x, player.y - dungeonRooms[2].y) < 180)
+  ) {
+    const wp = waypoints.find((w) => w.id === 'verdant');
+    dungeonTeleport(wp.x, wp.y);
+    toast('RETURNED TO THE HOLLOW');
+    if (!dungeonParty().length) dungeonReset();
+    return true;
+  }
+  const r = dungeonRooms[dungeon.stage];
+  if (dungeon.mode === 'ready' && r && Math.hypot(player.x - r.x, player.y - r.y) < 180) {
+    startDungeonWing();
+    return true;
+  }
+  return false;
+}
+export function dungeonHint() {
+  if (dungeonPortalNear() && !dungeonInside(player.x, player.y)) return 'E · VERDANT COVENANT · LEVEL 25–30';
+  if (!dungeonInside(player.x, player.y)) return '';
+  if (Math.hypot(player.x - dungeonStart.x, player.y - dungeonStart.y) < 100) return 'E · LEAVE DUNGEON';
+  if (dungeon.mode === 'complete') return 'E · RETURN VIA ELDERHEART OR ENTRANCE';
+  const r = dungeonRooms[dungeon.stage];
+  return dungeon.mode === 'ready' && r && Math.hypot(player.x - r.x, player.y - r.y) < 180
+    ? 'E · AWAKEN ' + r.name.toUpperCase()
+    : '';
+}
+function dungeonMob(x, y, type, room, boss = false) {
+  const scale = dungeon.scale,
+    hp = Math.round((boss ? room.hp : type === 1 ? 260 : 330) * scale);
+  return {
+    kind: boss ? 'covenantBoss' : 'covenantTrash',
+    dungeonMob: true,
+    dungeonBoss: boss,
+    wing: dungeon.stage,
+    variant: type,
+    x,
+    y,
+    homeX: x,
+    homeY: y,
+    hp,
+    max: hp,
+    r: boss ? 65 : type === 1 ? 19 : 24,
+    speed: boss ? 75 : 105,
+    hit: 0,
+    slow: 0,
+    arrival: 1.2,
+    attackIn: 2 + simRng(),
+    phase: 1,
+    seed: simRng() * 6.28,
+    ai: { state: 'combat' },
+  };
+}
+function startDungeonWing() {
+  const r = dungeonRooms[dungeon.stage];
+  dungeon.scale = 1 + 0.64 * Math.max(0, dungeonLiving().length - 1);
+  dungeon.mode = 'trash';
+  dungeon.hazards = [];
+  for (let i = 0; i < 6 + dungeon.stage * 2; i++) {
+    const a = i * 2.39996;
+    enemies.push(dungeonMob(r.x + Math.cos(a) * (180 + i * 9), r.y + Math.sin(a) * (180 + i * 9), i % 3, r));
+  }
+  dungeonBroadcast('THE ' + r.name.toUpperCase() + ' · CLEAR THE GUARDIANS');
+}
+const natureLines = [
+  'You tread upon the bones of the first forest. Kneel before the Elderheart.',
+  'The roots remember. Rise, children of earth and storm.',
+  'I am the storm in the branches, the fire within the seed. Nature will not yield!',
+  'The forest... shall dream again.',
+];
+function dungeonBroadcast(text, voice = -1) {
+  dungeon.subtitle = voice >= 0 ? 'Auralon: ' + natureLines[voice] : text;
+  dungeon.subtitleUntil = state.time + (voice >= 0 ? 9 : 5);
+  for (const s of dungeonParty())
+    asPlayer(s, () => {
+      toast(text);
+      if (voice >= 0) emit({ type: 'natureVoice', i: voice });
+    });
+}
+export function dungeonMark(x, y, r, damage, kind) {
+  if (dungeon.hazards.length >= 30) return;
+  dungeon.hazards.push(spawnHazard({ x, y, r, damage, kind, age: 0, hit: false }));
+}
+function dungeonShot(e, a, v, damage) {
+  if (enemyShots.length < 180)
+    enemyShots.push(
+      spawnHazard({
+        x: e.x,
+        y: e.y,
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v,
+        life: 2.4,
+        r: 9,
+        damage,
+        natureShot: true,
+        wing: e.wing,
+      }),
+    );
+}
+export function updateDungeonMob(e, dt) {
+  const party = dungeonLiving();
+  if (!party.length || e.hp <= 0) return;
+  const threat = (s) => Math.hypot(s.avatar.x - e.x, s.avatar.y - e.y) * (s.avatar.classId === 'warrior' ? 0.78 : 1);
+  const s = party.reduce((a, b) => (threat(a) < threat(b) ? a : b));
+  asPlayer(s, () => {
+    const r = dungeonRooms[e.wing],
+      dx = player.x - e.x,
+      dy = player.y - e.y,
+      dd = Math.hypot(dx, dy) || 1,
+      a = Math.atan2(dy, dx),
+      ranged = !e.dungeonBoss && e.variant === 1;
+    e.hit = Math.max(0, e.hit - dt);
+    e.slow = Math.max(0, e.slow - dt);
+    e.arrival = Math.max(0, e.arrival - dt);
+    if (e.arrival > 0) return;
+    const speed = e.speed * (e.slow > 0 ? 0.55 : 1),
+      target = ranged ? 240 : e.dungeonBoss ? 100 : 38;
+    if (dd > target) moveEntity(e, (dx / dd) * speed * dt, (dy / dd) * speed * dt);
+    if (dd < e.r + player.r + 8 && player.inv <= 0)
+      hurtPlayer(e.dungeonBoss ? r.damage : 18 + e.wing * 4, 0.65, 8, 'VERDANT ASSAULT');
+    e.attackIn -= dt;
+    if (e.attackIn > 0) return;
+    if (!e.dungeonBoss) {
+      e.attackIn = 2.8 + simRng();
+      if (ranged && dd < 550) dungeonShot(e, a, 250, 18 + e.wing * 5);
+      else if (e.variant === 2 && dd < 260) dungeonMark(player.x, player.y, 53, 24 + e.wing * 4, 'root');
+      return;
+    }
+    const phase = e.hp / e.max < 0.35 ? 3 : e.hp / e.max < 0.7 ? 2 : 1;
+    if (phase !== e.phase) {
+      e.phase = phase;
+      dungeonBroadcast(r.boss.toUpperCase() + ' · NATURE AWAKENS', e.wing === 2 ? phase - 1 : -1);
+      if (e.wing === 2) {
+        for (let k = 0; k < phase; k++) {
+          const a = k * 2.4;
+          enemies.push(dungeonMob(e.x + Math.cos(a) * 115, e.y + Math.sin(a) * 115, k % 3, r));
+        }
+      }
+    }
+    e.attackIn = 3.7 - phase * 0.45;
+    const px = clamp(
+        player.x + Math.cos(player.face) * player.walkBlend * 72,
+        DUNGEON_BOUNDS.left + 30,
+        DUNGEON_BOUNDS.right - 30,
+      ),
+      py = clamp(player.y + Math.sin(player.face) * player.walkBlend * 72, DUNGEON_BOUNDS.top + 30, DUNGEON_BOUNDS.bottom - 30);
+    e.pattern = (e.pattern || 0) + 1;
+    if (e.wing === 0) {
+      for (let k = 0; k < 3 + phase; k++)
+        dungeonMark(px + Math.cos(k * 2.4) * k * 34, py + Math.sin(k * 2.4) * k * 34, 52 + phase * 8, r.damage, 'root');
+    } else if (e.wing === 1) {
+      for (let k = 0; k < 8 + phase * 3; k++)
+        dungeonShot(e, a + (k * 6.283) / (8 + phase * 3), 240 + phase * 35, r.damage * 0.72);
+      for (let k = 0; k < phase; k++) dungeonMark(px + k * 72 - 50, py, 68, r.damage, 'storm');
+    } else {
+      for (let k = 0; k < 4 + phase; k++) {
+        const a2 = k * 2.39996 + e.pattern;
+        dungeonMark(px + Math.cos(a2) * k * 43, py + Math.sin(a2) * k * 43, 66, r.damage, 'bloom');
+      }
+      if (e.pattern % 2 === 0)
+        for (let k = 0; k < 10 + phase * 2; k++) dungeonShot(e, a + (k * 6.283) / (10 + phase * 2), 270, r.damage * 0.64);
+    }
+  });
+}
+export function dungeonKill(e) {
+  e.respawn = 0;
+  if (!e.dungeonBoss) {
+    gainXp(5 + e.wing * 3);
+    spawnLoot(e);
+    return;
+  }
+  for (const s of dungeonParty())
+    asPlayer(s, () => {
+      if (state.dead || Math.hypot(player.x - e.x, player.y - e.y) > 1400) return;
+      gainXp(30 + e.wing * 15);
+      grantCurrency('coin', 12 + e.wing * 6);
+      grantCurrency('hide', 4 + e.wing);
+      const base = {
+        equipSlot: ['chest', 'offhand', 'mainhand'][e.wing],
+        name: ['Thornmaw Carapace', 'Veyra’s Elemental Heart', 'Auralon’s Elderbranch'][e.wing],
+        icon: ['⬟', '◆', '⚔'][e.wing],
+        stats: [
+          { vitality: 35, defense: 10 },
+          { attack: 15, haste: 8 },
+          { attack: 28, crit: 8 },
+        ][e.wing],
+      };
+      addRelic(base, e.wing === 2 ? 'Legendary' : 'Epic');
+      uiChanged('bag');
+    });
+  dungeon.hazards = [];
+  for (const m of enemies)
+    if (m.dungeonMob && !m.dungeonBoss && m.hp > 0) {
+      m.hp = 0;
+      m.rewarded = true;
+    }
+  for (let i = enemyShots.length - 1; i >= 0; i--) if (enemyShots[i].natureShot) enemyShots.splice(i, 1);
+  if (e.wing === 2) {
+    dungeon.mode = 'complete';
+    dungeon.cleared++;
+    for (const s of dungeonParty())
+      asPlayer(s, () => {
+        if (Math.hypot(player.x - e.x, player.y - e.y) < 1400 && !state.dead && !progress().bosses.includes('verdant'))
+          progress().bosses.push('verdant');
+      });
+    dungeonBroadcast('AURALON FALLS · THE COVENANT IS RESTORED', 3);
+  } else {
+    dungeon.stage++;
+    dungeon.mode = 'ready';
+    dungeonBroadcast('THE PATH OPENS · PROCEED TO ' + dungeonRooms[dungeon.stage].name.toUpperCase());
+  }
+}
+export function updateDungeon(dt) {
+  if (!dungeon.active) return;
+  if (!dungeonParty().length) {
+    dungeon.empty += dt;
+    if (dungeon.empty > 2) dungeonReset();
+    return;
+  }
+  dungeon.empty = 0;
+  if (!dungeonLiving().length) return;
+  if (dungeon.mode === 'trash' && !enemies.some((e) => e.dungeonMob && e.hp > 0)) {
+    const r = dungeonRooms[dungeon.stage];
+    dungeon.mode = 'boss';
+    enemies.push(dungeonMob(r.x, r.y, 0, r, true));
+    dungeonBroadcast(r.title.toUpperCase(), dungeon.stage === 2 ? 0 : -1);
+  }
+  tickDungeonHazards(dt);
+}
+// Warning circles: sent to guests once (spawnHazard); each player's own client decides whether it was hit.
+export function tickDungeonHazards(dt) {
+  for (let i = dungeon.hazards.length - 1; i >= 0; i--) {
+    const h = dungeon.hazards[i];
+    h.age += dt;
+    if (h.age >= 1.15 && !h.hit) {
+      h.hit = true;
+      forEachHittable(() => {
+        if (player.inv <= 0 && Math.hypot(player.x - h.x, player.y - h.y) < h.r + player.r)
+          hurtPlayer(h.damage, 0.7, 12, 'NATURE · ' + h.kind.toUpperCase());
+      });
+    }
+    if (h.age > 1.75) dungeon.hazards.splice(i, 1);
+  }
+}

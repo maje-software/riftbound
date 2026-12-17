@@ -497,7 +497,8 @@ function updateBladeContact(dt){
 function castSlot(index){
  if(!state.started||state.dead||state.won||state.talentsPaused||blood.state==='summoning')return;
  state.selectedSkill=index;
- if(mouseWorld.known){
+ if(state.input.aimWorld){mouseWorld.x=state.input.aimWorld.x;mouseWorld.y=state.input.aimWorld.y;mouseWorld.known=true;player.face=Math.atan2(mouseWorld.y-player.y,mouseWorld.x-player.x);}
+ else if(mouseWorld.known){
   mouseWorld.x=state.input.aimX+cam.x;mouseWorld.y=state.input.aimY+cam.y;
   player.face=Math.atan2(mouseWorld.y-player.y,mouseWorld.x-player.x);
  }
@@ -509,9 +510,9 @@ function cast(index=0){
  if(state.skillCooldowns[i]>0||player.energy<sk.cost)return;
  state.selectedSkill=i;state.skillCooldowns[i]=sk.cd;player.energy-=sk.cost;gameSfx(['iceslash','frost','storm','heal','void'][i]);
  const dx=Math.cos(player.face),dy=Math.sin(player.face);
- if(i===0){player.swordSwing=.24;player.swordAim=player.face;player.swingSide*=-1;projectiles.push({x:player.x+dx*18,y:player.y+dy*18,vx:dx*(520+tal[1]*45),vy:dy*(520+tal[1]*45),life:1.35,r:12,damage:player.shotDamage+tal[0]*7+tal[2]*5,skill:0});}
+ if(i===0){player.swordSwing=.24;player.swordAim=player.face;player.swingSide*=-1;projectiles.push({pid:curSlot.id,x:player.x+dx*18,y:player.y+dy*18,vx:dx*(520+tal[1]*45),vy:dy*(520+tal[1]*45),life:1.35,r:12,damage:player.shotDamage+tal[0]*7+tal[2]*5,skill:0});}
  if(i===1){const radius=115+tal[0]*25;frostNovaFx.push({x:player.x,y:player.y,age:0,duration:.82/1.5,radius});burst(player.x,player.y,"#8ce8ff",24);for(const en of enemies)if(en.hp>0&&Math.hypot(en.x-player.x,en.y-player.y)<radius){dealSpellDamage(en,16+tal[1]*8,i);en.slow=Math.max(en.slow||0,1.8+tal[2]*.5);if(en.hp<=0)defeatEnemy(en)}for(const cow of cows)if(cow.hp>0&&Math.hypot(cow.x-player.x,cow.y-player.y)<radius)damageCow(cow,16+tal[1]*8,i);}
- if(i===2){const sx=mouseWorld.known?mouseWorld.x:player.x+dx*180,sy=mouseWorld.known?mouseWorld.y:player.y+dy*180;stormZones.push({x:clamp(sx,0,world.w),y:clamp(sy,0,world.h),age:0,duration:5,radius:160+tal[2]*18,tickIn:0,tickDamage:12+tal[1]*5,boltPulse:.01,boltSeed:Math.random()*10000});burst(sx,sy,"#b7d9ff",18);toast("STORM CHAIN · LIGHTNING STORM");}
+ if(i===2){const sx=mouseWorld.known?mouseWorld.x:player.x+dx*180,sy=mouseWorld.known?mouseWorld.y:player.y+dy*180;stormZones.push({pid:curSlot.id,x:clamp(sx,0,world.w),y:clamp(sy,0,world.h),age:0,duration:5,radius:160+tal[2]*18,tickIn:0,tickDamage:12+tal[1]*5,boltPulse:.01,boltSeed:Math.random()*10000});burst(sx,sy,"#b7d9ff",18);toast("STORM CHAIN · LIGHTNING STORM");}
  if(i===3){const heal=(24+tal[0]*12)*(1+tal[2]*.2)+5;const restored=Math.min(heal,Math.max(0,player.max-player.hp));player.hp=Math.min(player.max,player.hp+heal);player.emberRegenBuff=8;player.energy=Math.min(100,player.energy+tal[1]*5);burst(player.x,player.y,"#8bffbd",22);toast(`VERDANT MEND · +${Math.round(restored)} HP · +20% EMBER REGEN FOR 8s`)}
  if(i===4){const distance=145+tal[0]*35,tx=clamp(player.x+dx*distance,player.r,world.w-player.r),ty=clamp(player.y+dy*distance,player.r,world.h-player.r);for(let n=1;n<=8;n++){const f=n/8,nx=player.x+(tx-player.x)*f,ny=player.y+(ty-player.y)*f;if(!collides(nx,ny,player.r)){player.x=nx;player.y=ny}else break}player.inv=Math.max(player.inv,.35+tal[1]*.15);burst(player.x,player.y,"#d69aff",20);for(const en of enemies)if(en.hp>0&&Math.hypot(en.x-player.x,en.y-player.y)<55+tal[2]*15){dealSpellDamage(en,14+tal[2]*8,i);if(en.hp<=0)defeatEnemy(en)}for(const cow of cows)if(cow.hp>0&&Math.hypot(cow.x-player.x,cow.y-player.y)<55+tal[2]*15)damageCow(cow,14+tal[2]*8,i);}
  uiChanged('skills');
@@ -824,12 +825,78 @@ function updateDogmonkey(e,dt){
 }
 
 function update(dt){
- for(const s of slots)asPlayer(s,()=>{state.input={keys:{...s.live.keys},holdAttack:s.live.holdAttack,aimX:s.live.aimX,aimY:s.live.aimY};applyActions();});
- if(state.dead){if(state.deathSequence&&state.deathAge<DEATH_DURATION){state.deathAge=Math.min(DEATH_DURATION,state.deathAge+dt);state.time+=dt;if(state.deathAge>=DEATH_DURATION)respawnPlayer();}return;}
- if(state.talentsPaused)return;
+ for(const s of slots)asPlayer(s,()=>{state.input={keys:{...s.live.keys},holdAttack:s.live.holdAttack,aimX:s.live.aimX,aimY:s.live.aimY};if(s.live.aimWorld)state.input.aimWorld={...s.live.aimWorld};applyActions();});
+ // Players who died: run their death sequence. While EVERYONE is down the world is frozen (as in solo).
+ const allDown=everyoneDown();
+ if(allDown)state.time+=dt;
+ for(const s of slots)if(s.sim.dead)asPlayer(s,()=>{if(state.deathSequence&&state.deathAge<DEATH_DURATION){state.deathAge=Math.min(DEATH_DURATION,state.deathAge+dt);if(state.deathAge>=DEATH_DURATION)respawnPlayer();}});
+ if(allDown)return;
+ if(slots.length===1&&state.talentsPaused)return; // menus pause the game only in solo
  state.time+=dt;
  // Cows are neutral by default. They roam peacefully until a player attack hits one.
- for(const cow of cows){
+ for(const cow of cows)asPlayer(nearestAlive(cow),()=>updateCow(cow,dt));
+ if(!state.started||state.won)return;
+ for(const s of alivePlayers())asPlayer(s,()=>tickPlayerTimers(dt));
+ bloodFocus=nearestAlive(blood.entity||blood.altar||startingBloodAltar);
+ asPlayer(bloodFocus,()=>updateBlood(dt));
+ if(blood.state==='summoning'||everyoneDown())return;
+ if(!voidBusy()&&state.time>=state.ritualRetryAt&&ritual.state==='hunting'&&ritual.kills>=10&&blood.state!=='fighting'){const s=alivePlayers().find(s=>s.avatar.x<whiteBorder);if(s)asPlayer(s,()=>recordMonkeyKill(false));}
+ asPlayer(nearestAlive(ritual.entity||ritual),()=>updateRitual(dt));
+ if(everyoneDown())return;
+ asPlayer(nearestAlive(arena),()=>updateArena(dt));
+ asPlayer(nearestAlive(voidEncounter.entity||voidEncounter),()=>updateVoidEncounter(dt));if(everyoneDown()||voidEncounter.state==='summoning')return;
+ if(!voidBusy()&&arena.state==='idle'&&blood.state!=='fighting'&&ritual.state==='hunting'){const s=pickAlive(p=>p.avatar.x<whiteBorder);if(s){state.dogmonkeyWaveIn-=dt;if(state.dogmonkeyWaveIn<=0){state.dogmonkeyWaveIn+=dogmonkeyConfig.interval;asPlayer(s,spawnDogmonkeyWave);}}}
+ for(let i=enemies.length-1;i>=0;i--)if((['dogmonkey','horrorGod'].includes(enemies[i].kind)||isBlood(enemies[i])||enemies[i].arenaMob||enemies[i].kind==='voidEntity')&&enemies[i].hp<=0)enemies.splice(i,1);
+ // Storm Chain: a five-second area storm centered on the cursor, striking once per second (as its caster).
+ for(let si=stormZones.length-1;si>=0;si--){
+  const storm=stormZones[si];
+  asPlayer(ownerOf(storm),()=>{storm.age+=dt;storm.tickIn-=dt;storm.boltPulse-=dt;
+  if(storm.boltPulse<=0){storm.boltPulse=.22+Math.random()*.22;storm.boltSeed=Math.random()*10000}
+  if(storm.tickIn<=0&&storm.age<=storm.duration){storm.tickIn+=1;
+   const targets=[...enemies,...cows];
+   for(const target of targets){if(target.hp<=0||Math.hypot(target.x-storm.x,target.y-storm.y)>storm.radius)continue;
+    if(cows.includes(target))damageCow(target,storm.tickDamage,2);
+    else{dealSpellDamage(target,storm.tickDamage,2);if(target.hp<=0)defeatEnemy(target)}
+   }
+   if(boss.alive&&Math.hypot(boss.x-storm.x,boss.y-storm.y)<=storm.radius){const dealt=Math.min(storm.tickDamage,boss.hp);boss.hp-=dealt;addDamageNumber({x:boss.x,y:boss.y-45,text:String(Math.round(dealt)),life:.62,max:.62,vy:-42,flash:.12});gainSkillXp(2,2);if(boss.hp<=0){boss.hp=0;boss.alive=false;state.won=true;endScreen(true)}}
+   burst(storm.x+(Math.random()-.5)*storm.radius,storm.y+(Math.random()-.5)*storm.radius,'#a9dfff',10);
+  }});
+  if(storm.age>=storm.duration)stormZones.splice(si,1);
+ }
+ for(const s of alivePlayers())asPlayer(s,()=>updateLocalPlayer(dt));
+ for(const s of alivePlayers())asPlayer(s,()=>updateBladeContact(dt));if(everyoneDown()||state.won)return;
+ for(const p of projectiles)asPlayer(ownerOf(p),()=>updateProjectile(p,dt));
+ for(let i=projectiles.length-1;i>=0;i--)if(projectiles[i].life<=0)projectiles.splice(i,1);
+ for(let i=frostNovaFx.length-1;i>=0;i--){frostNovaFx[i].age+=dt;if(frostNovaFx[i].age>=frostNovaFx[i].duration)frostNovaFx.splice(i,1)}
+ for(const en of enemies){
+  if(en.hp>0&&(en.kind==='voidEntity'||en.arenaMob||isBlood(en)||en.kind==='horrorGod'||en.kind==='dogmonkey')&&everyoneDown())continue;
+  if(en.kind==='voidEntity'){if(en.hp>0)asPlayer(nearestAlive(en),()=>updateVoidEntity(en,dt));continue;}
+  if(en.arenaMob){if(en.hp>0)asPlayer(nearestAlive(en),()=>updateArenaMob(en,dt));continue;}
+  if(isBlood(en)){if(en.hp>0)asPlayer(nearestAlive(en),()=>updateBloodEntity(en,dt));continue;}
+  if(en.kind==='horrorGod'){if(en.hp>0)asPlayer(nearestAlive(en),()=>updateHorror(en,dt));continue;}
+  if(en.kind==='dogmonkey'){if(en.hp>0)asPlayer(en.target&&!en.target.sim.dead?en.target:nearestAlive(en),()=>updateDogmonkey(en,dt));continue;}
+  asPlayer(nearestAlive(en),()=>updateMob(en,dt));
+ }
+ if(boss.alive)asPlayer(nearestAlive(boss),()=>{boss.hit=Math.max(0,boss.hit-dt);boss.phase+=dt;let d=Math.hypot(player.x-boss.x,player.y-boss.y);let dx=(player.x-boss.x)/(d||1),dy=(player.y-boss.y)/(d||1);if(d>110)moveEntity(boss,dx*92*dt,dy*92*dt);if(d<boss.r+player.r+9&&player.inv<=0){hurtPlayer(24,.8,11,'THE WARDEN STRIKES',false);}
+ if(boss.phase>1.8){boss.phase=0;enemyShots.push(spawnHazard({x:boss.x,y:boss.y,vx:dx*190,vy:dy*190,life:2,r:9}))}});
+ // Enemy bullets hit whichever living player they touch first.
+ for(const p of enemyShots){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;for(const s of alivePlayers()){if(p.life<=0)break;asPlayer(s,()=>{if(Math.hypot(player.x-p.x,player.y-p.y)<player.r+p.r&&player.inv<=0){p.life=0;hurtPlayer(p.damage||14,.6,7,null,false);}});}}
+ for(let i=enemyShots.length-1;i>=0;i--)if(enemyShots[i].life<=0)enemyShots.splice(i,1);
+ if(everyoneDown())return;
+ for(const item of pickups)asPlayer(nearestAlive(item),()=>{item.life-=dt;item.bob=(item.bob||0)+dt*5;let d=Math.hypot(player.x-item.x,player.y-item.y);if(d<115){item.x+=(player.x-item.x)/(d||1)*150*dt;item.y+=(player.y-item.y)/(d||1)*150*dt}if(d<22){item.life=0;collectLoot(item)}});
+ for(let i=pickups.length-1;i>=0;i--)if(pickups[i].life<=0)pickups.splice(i,1);
+ cam.x=clamp(player.x-W/2,0,Math.max(0,world.w-W));cam.y=clamp(player.y-H/2,0,Math.max(0,world.h-H));
+}
+// ---- Multiplayer helpers for the tick ----
+let bloodFocus=null; // the player Amathis is focused on this tick (its velocity feeds blood.vx/vy)
+function alivePlayers(){return slots.filter(s=>!s.sim.dead);}
+function everyoneDown(){return slots.every(s=>s.sim.dead);}
+// Nearest living player to a point/entity. With one player this is always that player.
+function nearestAlive(o){const a=alivePlayers();if(a.length<=1||!o)return a[0]||localSlot;let best=a[0],bd=Infinity;for(const s of a){const d=Math.hypot(s.avatar.x-o.x,s.avatar.y-o.y);if(d<bd){bd=d;best=s;}}return best;}
+// A random living player matching filter (no random draw when there is only one, so solo stays identical).
+function pickAlive(filter=()=>true){const a=alivePlayers().filter(filter);return a.length<=1?a[0]:a[Math.floor(simRng()*a.length)];}
+function ownerOf(o){return (o&&o.pid!==undefined&&slotById(o.pid))||localSlot;}
+function updateCow(cow,dt){
   cow.hit=Math.max(0,(cow.hit||0)-dt);
   cow.interactPulse=Math.max(0,(cow.interactPulse||0)-dt);
   if(cow.hp<=0){
@@ -837,7 +904,7 @@ function update(dt){
     cow.hp=cow.max;cow.rewarded=false;cow.x=cow.homeX;cow.y=cow.homeY;cow.ai.state='neutral';
     cow.ai.returnX=null;cow.ai.returnY=null;cow.roamTimer=1;burst(cow.x,cow.y,'#f1dfbd',8);
    }}
-   continue;
+   return;
   }
   const d=Math.hypot(player.x-cow.x,player.y-cow.y),ai=cow.ai;
   if(ai.state==='combat'&&(d>ai.leashDistance||Math.hypot(cow.x-ai.returnX,cow.y-ai.returnY)>ai.leashDistance*1.25))ai.state='return';
@@ -873,66 +940,11 @@ function update(dt){
     if(moved<step*.45){cow.roamTimer=.5+simRng();cow.goalX=cow.x;cow.goalY=cow.y}
    }
   }
- }
- if(!state.started||state.dead||state.won)return;
- tickPlayerTimers(dt);
- updateBlood(dt);
- if(blood.state==='summoning'||state.dead)return;
- if(!voidBusy()&&player.x<whiteBorder&&state.time>=state.ritualRetryAt&&ritual.state==='hunting'&&ritual.kills>=10&&blood.state!=='fighting')recordMonkeyKill(false);
- updateRitual(dt);
- if(state.dead)return;
- updateArena(dt);
- updateVoidEncounter(dt);if(state.dead||voidEncounter.state==='summoning')return;
- if(!voidBusy()&&player.x<whiteBorder&&arena.state==='idle'&&blood.state!=='fighting'&&ritual.state==='hunting'){state.dogmonkeyWaveIn-=dt;if(state.dogmonkeyWaveIn<=0){state.dogmonkeyWaveIn+=dogmonkeyConfig.interval;spawnDogmonkeyWave();}}
- for(let i=enemies.length-1;i>=0;i--)if((['dogmonkey','horrorGod'].includes(enemies[i].kind)||isBlood(enemies[i])||enemies[i].arenaMob||enemies[i].kind==='voidEntity')&&enemies[i].hp<=0)enemies.splice(i,1);
- // Storm Chain: a five-second area storm centered on the cursor, striking once per second.
- for(let si=stormZones.length-1;si>=0;si--){
-  const storm=stormZones[si];storm.age+=dt;storm.tickIn-=dt;storm.boltPulse-=dt;
-  if(storm.boltPulse<=0){storm.boltPulse=.22+Math.random()*.22;storm.boltSeed=Math.random()*10000}
-  if(storm.tickIn<=0&&storm.age<=storm.duration){storm.tickIn+=1;
-   const targets=[...enemies,...cows];
-   for(const target of targets){if(target.hp<=0||Math.hypot(target.x-storm.x,target.y-storm.y)>storm.radius)continue;
-    if(cows.includes(target))damageCow(target,storm.tickDamage,2);
-    else{dealSpellDamage(target,storm.tickDamage,2);if(target.hp<=0)defeatEnemy(target)}
-   }
-   if(boss.alive&&Math.hypot(boss.x-storm.x,boss.y-storm.y)<=storm.radius){const dealt=Math.min(storm.tickDamage,boss.hp);boss.hp-=dealt;addDamageNumber({x:boss.x,y:boss.y-45,text:String(Math.round(dealt)),life:.62,max:.62,vy:-42,flash:.12});gainSkillXp(2,2);if(boss.hp<=0){boss.hp=0;boss.alive=false;state.won=true;endScreen(true)}}
-   burst(storm.x+(Math.random()-.5)*storm.radius,storm.y+(Math.random()-.5)*storm.radius,'#a9dfff',10);
-  }
-  if(storm.age>=storm.duration)stormZones.splice(si,1);
- }
- updateLocalPlayer(dt);
- updateBladeContact(dt);if(state.dead||state.won)return;
- for(const p of projectiles){
-  const oldX=p.x,oldY=p.y;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
-  // Peaceful cows still have solid projectile hitboxes: bolts stop on impact rather than passing through.
-  for(const cow of cows){
-   if(cow.hp>0&&segmentHitsCircle(oldX,oldY,p.x,p.y,cow.x,cow.y,24+(p.r||0))){
-    damageCow(cow,p.damage,p.skill);
-    p.life=0;break;
-   }
-  }
-  if(p.life<=0)continue;
-  for(const en of [...enemies,boss])if((en===boss?boss.alive:en.hp>0)&&segmentHitsCircle(oldX,oldY,p.x,p.y,en.x,en.y,(en.r||24)+p.r)){
-   if(en===boss){const dealt=Math.max(0,Math.min(17,en.hp));en.hp-=17;if(dealt>0){addDamageNumber({x:en.x,y:en.y-(en.r||24)-5,text:String(Math.round(dealt)),life:.62,max:.62,vy:-42,flash:.12});gainSkillXp(p.skill,2);if(player.bloodWeapon)bloodchainStrike({x:en.x,y:en.y},en,14,p.skill)}}
-   else dealSpellDamage(en,p.damage,p.skill);
-   if(player.bloodWeapon&&en!==boss)bloodchainStrike({x:en.x,y:en.y},en,p.damage*.68,p.skill);
-   en.hit=.12;p.life=0;
-   if(en.hp<=0&&en!==boss)defeatEnemy(en);
-   if(en===boss&&boss.hp<=0){boss.hp=0;boss.alive=false;state.won=true;endScreen(true)}
-   break;
-  }
- }
- for(let i=projectiles.length-1;i>=0;i--)if(projectiles[i].life<=0)projectiles.splice(i,1);
- for(let i=frostNovaFx.length-1;i>=0;i--){frostNovaFx[i].age+=dt;if(frostNovaFx[i].age>=frostNovaFx[i].duration)frostNovaFx.splice(i,1)}
- for(const en of enemies){
-  if(en.kind==='voidEntity'){if(en.hp>0&&!state.dead)updateVoidEntity(en,dt);continue;}
-  if(en.arenaMob){if(en.hp>0&&!state.dead)updateArenaMob(en,dt);continue;}
-  if(isBlood(en)){if(en.hp>0&&!state.dead)updateBloodEntity(en,dt);continue;}
-  if(en.kind==='horrorGod'){if(en.hp>0&&!state.dead)updateHorror(en,dt);continue;}
-  if(en.kind==='dogmonkey'){if(en.hp>0&&!state.dead)updateDogmonkey(en,dt);continue;}
+}
+function updateMob(en,dt){
   if(en.hp<=0){
    if(en.respawn>0){en.respawn-=dt;if(en.respawn<=0){en.hp=en.max;en.x=en.homeX;en.y=en.homeY;en.rewarded=false;en.shotCd=en.range?(en.kind==='skeletonArcher'?1.9:1.6):0;en.ai.state='idle';en.ai.returnX=null;en.ai.returnY=null;en.patrolIndex=en.homePatrolIndex;burst(en.x,en.y,en.rare?'#ffd36d':'#9d7bbd',en.rare?18:8)}}
-   continue;
+   return;
   }
   en.hit=Math.max(0,en.hit-dt);en.slow=Math.max(0,(en.slow||0)-dt);
   const d=Math.hypot(player.x-en.x,player.y-en.y), ai=en.ai;
@@ -974,15 +986,26 @@ function update(dt){
   if(ai.state==='combat'&&d<en.r+player.r+4&&player.inv<=0&&!en.range){
    hurtPlayer(en.rare?22:en.kind==='brute'||en.kind==='boneguard'?18:12,.65,8,'YOU WERE HIT',false);
   }
- }
- if(boss.alive){boss.hit=Math.max(0,boss.hit-dt);boss.phase+=dt;let d=Math.hypot(player.x-boss.x,player.y-boss.y);let dx=(player.x-boss.x)/(d||1),dy=(player.y-boss.y)/(d||1);if(d>110)moveEntity(boss,dx*92*dt,dy*92*dt);if(d<boss.r+player.r+9&&player.inv<=0){hurtPlayer(24,.8,11,'THE WARDEN STRIKES',false);}
- if(boss.phase>1.8){boss.phase=0;enemyShots.push(spawnHazard({x:boss.x,y:boss.y,vx:dx*190,vy:dy*190,life:2,r:9}))}}
- for(const p of enemyShots){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(Math.hypot(player.x-p.x,player.y-p.y)<player.r+p.r&&player.inv<=0){p.life=0;hurtPlayer(p.damage||14,.6,7,null,false);}}
- for(let i=enemyShots.length-1;i>=0;i--)if(enemyShots[i].life<=0)enemyShots.splice(i,1);
- if(state.dead)return;
- for(const item of pickups){item.life-=dt;item.bob=(item.bob||0)+dt*5;let d=Math.hypot(player.x-item.x,player.y-item.y);if(d<115){item.x+=(player.x-item.x)/(d||1)*150*dt;item.y+=(player.y-item.y)/(d||1)*150*dt}if(d<22){item.life=0;collectLoot(item)}}
- for(let i=pickups.length-1;i>=0;i--)if(pickups[i].life<=0)pickups.splice(i,1);
- cam.x=clamp(player.x-W/2,0,Math.max(0,world.w-W));cam.y=clamp(player.y-H/2,0,Math.max(0,world.h-H));
+}
+function updateProjectile(p,dt){
+  const oldX=p.x,oldY=p.y;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
+  // Peaceful cows still have solid projectile hitboxes: bolts stop on impact rather than passing through.
+  for(const cow of cows){
+   if(cow.hp>0&&segmentHitsCircle(oldX,oldY,p.x,p.y,cow.x,cow.y,24+(p.r||0))){
+    damageCow(cow,p.damage,p.skill);
+    p.life=0;break;
+   }
+  }
+  if(p.life<=0)return;
+  for(const en of [...enemies,boss])if((en===boss?boss.alive:en.hp>0)&&segmentHitsCircle(oldX,oldY,p.x,p.y,en.x,en.y,(en.r||24)+p.r)){
+   if(en===boss){const dealt=Math.max(0,Math.min(17,en.hp));en.hp-=17;if(dealt>0){addDamageNumber({x:en.x,y:en.y-(en.r||24)-5,text:String(Math.round(dealt)),life:.62,max:.62,vy:-42,flash:.12});gainSkillXp(p.skill,2);if(player.bloodWeapon)bloodchainStrike({x:en.x,y:en.y},en,14,p.skill)}}
+   else dealSpellDamage(en,p.damage,p.skill);
+   if(player.bloodWeapon&&en!==boss)bloodchainStrike({x:en.x,y:en.y},en,p.damage*.68,p.skill);
+   en.hit=.12;p.life=0;
+   if(en.hp<=0&&en!==boss)defeatEnemy(en);
+   if(en===boss&&boss.hp<=0){boss.hp=0;boss.alive=false;state.won=true;endScreen(true)}
+   break;
+  }
 }
 // ---- Own player (Phase 2 split) -------------------------------------------------------------------------
 // Runs on the player's own client in multiplayer: timers, input -> movement, dash, rock hopping, walk animation,
@@ -1025,8 +1048,8 @@ function updateLocalPlayer(dt){
   }
  }
  const walked=Math.hypot(player.x-bloodPX,player.y-bloodPY);player.walkCycle+=walked*.14;player.walkBlend+=(Math.min(1,walked/Math.max(.001,dt)/PLAYER_WALK_SPEED)-player.walkBlend)*Math.min(1,dt*14);
- if(state.input.holdAttack&&!state.dead&&!state.won){const cx=clamp(player.x-W/2,0,Math.max(0,world.w-W)),cy=clamp(player.y-H/2,0,Math.max(0,world.h-H));mouseWorld.x=state.input.aimX+cx;mouseWorld.y=state.input.aimY+cy;player.face=Math.atan2(mouseWorld.y-player.y,mouseWorld.x-player.x);cast();}
- blood.vx+=(clamp((player.x-bloodPX)/Math.max(dt,.001),-320,320)-blood.vx)*Math.min(1,dt*12);blood.vy+=(clamp((player.y-bloodPY)/Math.max(dt,.001),-320,320)-blood.vy)*Math.min(1,dt*12);
+ if(state.input.holdAttack&&!state.dead&&!state.won){if(state.input.aimWorld){mouseWorld.x=state.input.aimWorld.x;mouseWorld.y=state.input.aimWorld.y;}else{const cx=clamp(player.x-W/2,0,Math.max(0,world.w-W)),cy=clamp(player.y-H/2,0,Math.max(0,world.h-H));mouseWorld.x=state.input.aimX+cx;mouseWorld.y=state.input.aimY+cy;}player.face=Math.atan2(mouseWorld.y-player.y,mouseWorld.x-player.x);cast();}
+ if(curSlot===(bloodFocus||localSlot)){blood.vx+=(clamp((player.x-bloodPX)/Math.max(dt,.001),-320,320)-blood.vx)*Math.min(1,dt*12);blood.vy+=(clamp((player.y-bloodPY)/Math.max(dt,.001),-320,320)-blood.vy)*Math.min(1,dt*12);} // Amathis predicts the movement of the player it focuses on
 }
 function drawStorm(storm){
  const t=storm.age,fade=Math.min(1,(storm.duration-storm.age)*2.5),r=storm.radius;
@@ -1806,24 +1829,28 @@ Object.assign(state,{player,skills,gear,bag,lootState,shards,shrine,boss,enemies
 // Test/debug hook. `?manual` stops the real-time loop so tests can step the simulation with a fixed dt.
 const manualMode=new URLSearchParams(location.search).has('manual');
 // Visual-only data excluded from snapshots: it uses Math.random and never affects gameplay.
-const SNAPSHOT_SKIP=new Set(['particles','bloodArcFx','boltSeed','boltPulse','jitter','damageNumbers','hid','born']);
+const SNAPSHOT_SKIP=new Set(['particles','bloodArcFx','boltSeed','boltPulse','jitter','damageNumbers','hid','born','pid']);
 function simSnapshot(){const seen=new WeakSet();const ser=v=>{if(typeof v==='number')return Number.isFinite(v)?Math.round(v*1000)/1000:String(v);if(v===null||typeof v!=='object')return v;if(v instanceof HTMLElement||v instanceof HTMLCanvasElement||v instanceof Image)return undefined;if(seen.has(v))return '<ref>';seen.add(v);if(Array.isArray(v))return v.map(ser);const o={};for(const k of Object.keys(v)){if(SNAPSHOT_SKIP.has(k)||typeof v[k]==='function')continue;const s=ser(v[k]);if(s!==undefined)o[k]=s;}return o;};
  return ser({time:state.time,dead:state.dead,won:state.won,started:state.started,deathAge:state.deathAge,deathSequence:state.deathSequence,talentsPaused:state.talentsPaused,shopOpen:state.shopOpen,selectedSkill:state.selectedSkill,skillCooldowns:state.skillCooldowns,dogmonkeyWaveIn:state.dogmonkeyWaveIn,ritualRetryAt:state.ritualRetryAt,nextLootItemId:state.nextLootItemId,expansionItemId:state.expansionItemId,moveTarget:state.moveTarget,player,skills,gear,bag,lootState,shards,shrine,boss,enemies,cows,projectiles,enemyShots,pickups,frostNovaFx,stormZones,ritual,blood,arena,voidEncounter,chests:chests.map(c=>[c.opened,c.rarity])});}
+let dbgSlot=null;const dbgS=()=>dbgSlot||localSlot;
 window.__riftboundDebug={worldSeed,worldHash(){const r=v=>Math.round(v*100)/100;return hashString(JSON.stringify([terrainSeed,obstacles.map(o=>[r(o.x),r(o.y),r(o.r)]),trees.map(t=>[r(t.x),r(t.y),r(t.r)]),chests.map(c=>[r(c.x),r(c.y),c.rarity])])).toString(16);},counts:()=>({rocks:obstacles.length,trees:trees.length,chests:chests.length}),
  manual:manualMode,
  start(){start();},
  step(dt,n=1){for(let k=0;k<n;k++){update(dt);flushEvents();updateEffects(dt);}renderHud();},
  render(){draw();},
- keys(obj){input.keys={...obj};},
- moveTo(x,y){queueAction({type:'moveTo',x,y});},
- aim(x,y){input.aimX=x-cam.x;input.aimY=y-cam.y;mouseWorld.x=x;mouseWorld.y=y;mouseWorld.known=true;player.face=Math.atan2(y-player.y,x-player.x);},
- hold(on){input.holdAttack=!!on;},
- cast(i){queueAction({type:'cast',slot:i});},
- dash(){queueAction({type:'dash'});},
- interact(){queueAction({type:'interact'});},
- closeShop(){queueAction({type:'closeShop'});},
- teleport(x,y){player.x=x;player.y=y;state.moveTarget=null;},
- peek(){return {player,enemies,cows,boss,shards,shrine,chests,arena,merchant,voidEncounter,blood,ritual,startingBloodAltar,projectiles,enemyShots,pickups,stormZones,frostNovaFx,bag,particles,damageNumbers,get dead(){return state.dead},get won(){return state.won},get time(){return state.time}};},
+ // use(id): later calls drive that player (default: the local player). addPlayer(name) adds one and returns its id.
+ use(id){dbgSlot=id==null?null:slotById(id);},
+ addPlayer(name){return addPlayer(name).id;},
+ keys(obj){dbgS().live.keys={...obj};},
+ moveTo(x,y){queueAction({type:'moveTo',x,y},dbgS());},
+ aim(x,y){const s=dbgS();if(s!==localSlot){s.live.aimWorld={x,y};s.avatar.face=Math.atan2(y-s.avatar.y,x-s.avatar.x);return;}input.aimX=x-cam.x;input.aimY=y-cam.y;mouseWorld.x=x;mouseWorld.y=y;mouseWorld.known=true;player.face=Math.atan2(y-player.y,x-player.x);},
+ hold(on){dbgS().live.holdAttack=!!on;},
+ cast(i){queueAction({type:'cast',slot:i},dbgS());},
+ dash(){queueAction({type:'dash'},dbgS());},
+ interact(){queueAction({type:'interact'},dbgS());},
+ closeShop(){queueAction({type:'closeShop'},dbgS());},
+ teleport(x,y){const s=dbgS();asPlayer(s,()=>{player.x=x;player.y=y;state.moveTarget=null;});},
+ peek(){return {slots,player,enemies,cows,boss,shards,shrine,chests,arena,merchant,voidEncounter,blood,ritual,startingBloodAltar,projectiles,enemyShots,pickups,stormZones,frostNovaFx,bag,particles,damageNumbers,get dead(){return state.dead},get won(){return state.won},get time(){return state.time}};},
  snapshot:simSnapshot
 };
 let last=0,qualityTime=0,qualityFrames=0,qualityCooldown=0,lastSkillPaint=-100;updateSkillHud();

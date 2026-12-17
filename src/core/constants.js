@@ -30,7 +30,9 @@ export const DOWNED_DURATION = 15,
   REVIVE_RANGE = 70;
 // Boss fights: the participants are the living players near the fight (they walk in and out freely).
 export const PARTICIPANT_RANGE = 900;
-export const terrainStep = 5; // similar baked texture pixel count to previous world
+// World units per pixel of the baked ground (looks only). Tests set __fastGround (tests/browser.mjs): painting the
+// full texture takes seconds.
+export const terrainStep = globalThis.__fastGround ? 25 : 5;
 export const decorBuckets = new Map(),
   decorCell = 512;
 // Fixed timestep: the simulation always advances in exact TICK steps (same on every machine);

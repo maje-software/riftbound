@@ -1,6 +1,7 @@
 // Verdant Covenant: classes and races, guarded chests, the dungeon (solo and online) and campaign saves.
 // The bot fights with real attacks; nothing is killed by the test except where a comment says so.
-// Needs `npm run dev` and `npm run relay`.   node tests/covenant.mjs [baseUrl] [--relay ws://...]
+// Needs `npm run dev` and `npm run relay`.
+//   node tests/covenant.mjs [baseUrl] [--relay ws://...] [--only classes|soloDungeonAndSave|onlineDungeon]
 import puppeteer from './browser.mjs';
 
 const base = process.argv.find(a => a.startsWith('http')) || 'http://localhost:5173/';
@@ -191,8 +192,9 @@ async function onlineDungeon() {
   return { guestOrigin: origin, circleDamage: circles, guardiansOnBoth: started, thornmawHp: bossMax, guestGotRelic: relic };
 }
 
-const results = {};
+const results = {}, only = process.argv.includes('--only') && process.argv[process.argv.indexOf('--only') + 1];
 for (const [name, fn] of Object.entries({ classes, soloDungeonAndSave, onlineDungeon })) {
+  if (only && only !== name) continue;
   try { results[name] = await fn(); } catch (e) { problems.push(`${name} crashed: ${e.message}`); }
 }
 for (const b of browsers) await b.close();

@@ -1,37 +1,57 @@
-// npm test: starts its own Vite dev server, runs every test against it, then shuts it down.
+// npm test: starts its own dev server and relay, runs the suites side by side, then shuts everything down.
+//   npm test -- replay        only suites whose name contains "replay"
+//   TEST_JOBS=1 npm test      one at a time (default: half the CPU threads, at most 4; more only slows them down)
 import { createServer } from 'vite';
 import { spawn } from 'node:child_process';
+import os from 'node:os';
 
-// Async on purpose: the Vite server runs in this process and must keep answering while a test runs.
-const run = (file, url, extra = []) => new Promise(resolve => spawn(process.execPath, [file, url, ...extra], { stdio: 'inherit' }).on('exit', code => resolve(code)));
-// A private relay for the network test, so npm test doesn't depend on `npm run relay`.
-const RELAY_PORT = 8799;
+const RELAY_PORT = 8799, relayArgs = ['--relay', `ws://localhost:${RELAY_PORT}`];
+// Slowest first, so the last suite to start is a short one.
+const suites = [
+  ['network: host + guest via relay', 'tests/net-test.mjs', [...relayArgs, '--only', 'play']],
+  ['smoke: the real game in a browser', 'tests/smoke.mjs'],
+  ['dungeon online', 'tests/covenant.mjs', [...relayArgs, '--only', 'onlineDungeon']],
+  ['golden replay', 'tests/replay.mjs'],
+  ['co-op replay (2 players)', 'tests/coop-replay.mjs'],
+  ['guarded chests, dungeon, saving', 'tests/covenant.mjs', ['--only', 'soloDungeonAndSave']],
+  ['lobby: host and join from the title screen', 'tests/lobby-test.mjs', relayArgs],
+  ['classes', 'tests/covenant.mjs', ['--only', 'classes']],
+  ['network: hidden host window', 'tests/net-test.mjs', [...relayArgs, '--only', 'hidden']],
+  ['same seed -> same world', 'tests/world-determinism.mjs'],
+  ['Deep Wilds and guarded caches', 'tests/deep-wilds.mjs'],
+  ['code structure and agent guide', 'tests/structure.mjs'],
+];
+const filter = process.argv[2]?.toLowerCase();
+const todo = suites.filter(([name]) => !filter || name.toLowerCase().includes(filter));
+if (!todo.length) { console.error(`No suite matches "${filter}". Suites:\n- ${suites.map(s => s[0]).join('\n- ')}`); process.exit(1); }
+const jobs = Math.max(1, Number(process.env.TEST_JOBS) || Math.min(4, Math.floor(os.cpus().length / 2)));
+
+const t0 = Date.now(), seconds = since => ((Date.now() - since) / 1000).toFixed(1) + ' s';
 const relay = spawn(process.execPath, ['server/relay.js'], { env: { ...process.env, PORT: String(RELAY_PORT) }, stdio: 'ignore' });
-await new Promise(r => setTimeout(r, 400));
-
 const server = await createServer({ server: { port: 5199 }, logLevel: 'error' });
 await server.listen();
 const url = server.resolvedUrls.local[0];
-console.log(`Test server: ${url}\n`);
 
-const tests = [
-  ['code structure and agent guide', 'tests/structure.mjs'],
-  ['smoke test', 'tests/smoke.mjs'],
-  ['same seed -> same world', 'tests/world-determinism.mjs'],
-  ['Deep Wilds and guarded caches', 'tests/deep-wilds.mjs'],
-  ['classes, guarded chests, dungeon, saving', 'tests/covenant.mjs', ['--relay', `ws://localhost:${RELAY_PORT}`]],
-  ['golden replay', 'tests/replay.mjs'],
-  ['co-op replay (2 players)', 'tests/coop-replay.mjs'],
-  ['network: host + guest via relay', 'tests/net-test.mjs', ['--relay', `ws://localhost:${RELAY_PORT}`]],
-  ['lobby: host and join from the title screen', 'tests/lobby-test.mjs', ['--relay', `ws://localhost:${RELAY_PORT}`]],
-];
+// Async on purpose: the dev server lives in this process and must keep answering while tests run.
 const failed = [];
-for (const [name, file, extra] of tests) {
-  console.log(`--- ${name} ---`);
-  if (await run(file, url, extra) !== 0) failed.push(name);
-  console.log('');
+function run([name, file, extra = []]) {
+  return new Promise(resolve => {
+    const start = Date.now();
+    let out = '';
+    const p = spawn(process.execPath, [file, url, ...extra]);
+    for (const s of [p.stdout, p.stderr]) s.on('data', d => { out += d; });
+    p.on('exit', code => {
+      console.log(`${code === 0 ? 'ok    ' : 'FAILED'} ${seconds(start).padStart(7)}  ${name}`);
+      if (code !== 0) failed.push([name, out]);
+      resolve();
+    });
+  });
 }
+const queue = [...todo];
+await Promise.all(Array.from({ length: jobs }, async () => { while (queue.length) await run(queue.shift()); }));
+
 await server.close();
 relay.kill();
-console.log(failed.length ? `FAILED: ${failed.join(', ')}` : `All ${tests.length} test suites passed`);
+for (const [name, out] of failed) console.error(`\n--- ${name} ---\n${out.trim()}`);
+console.log(failed.length ? `\nFAILED: ${failed.map(f => f[0]).join(', ')} (${seconds(t0)})` : `\nAll ${todo.length} test suites passed in ${seconds(t0)}`);
 process.exit(failed.length ? 1 : 0);

@@ -79,7 +79,7 @@ input → `core/actions.js` → `core/update.js` (60 ticks/s) → events → `ui
 ```
 npm run dev        # http://localhost:5173  (?seed=12345 fixed map · ?coop=2 bot ally · ?mp=new host · ?lag=50)
 npm run relay      # needed for online play on your machine
-npm test           # everything, a few minutes; starts its own servers
+npm test           # everything, under a minute; starts its own servers (npm test -- dungeon: only matching suites)
 ```
 
 While working, run only what you touched (these need `npm run dev`, and the ones marked * also `npm run relay`):

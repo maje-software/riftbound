@@ -28,13 +28,13 @@ code in the other. Add `?lag=50` to the address before hosting/joining to feel ~
 ## Working on the game together
 
 1. **Make a branch** for your change: `git switch -c my-change`.
-2. **Run all tests before pushing:** `npm test` (about a minute; starts its own servers).
+2. **Run all tests before pushing:** `npm test` (under a minute; starts its own servers).
 3. **Push the branch and open a pull request.** GitHub runs the tests again and shows ✓ or ✗.
 4. Merging to `main` publishes the game automatically, but only if all tests pass.
 
 ### The tests, and the one rule that matters
 
-`npm test` runs nine suites (details in [TESTING.md](TESTING.md)). The important one is the **golden
+`npm test` runs all suites (details in [TESTING.md](TESTING.md)). The important one is the **golden
 replay**: a bot plays several minutes of the game with a fixed map and fixed timing, and the game state must
 match a recording exactly. It catches accidental gameplay changes in code that "should only be a refactor".
 

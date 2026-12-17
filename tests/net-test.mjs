@@ -15,7 +15,8 @@ const launch = () => puppeteer.launch({
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const problems = [], results = {};
 const check = (cond, msg) => { if (!cond) problems.push(msg); };
-const browsers = [await launch(), await launch()];
+const only = arg('--only', ''); // 'play' (parts 1-7) or 'hidden' (part 8); default both
+const browsers = only === 'hidden' ? [] : [await launch(), await launch()];
 async function open(b, query) {
   const p = await b.newPage();
   p.on('pageerror', e => problems.push(`${query.slice(0, 20)} page error: ${e.message}`));
@@ -27,7 +28,7 @@ const net = p => p.evaluate(() => window.__riftboundDebug.net());
 // Polls fn in the page; errors count as 'not yet' (a joining guest's game only exists once it has the host's seed).
 const until = async (p, fn, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (await p.evaluate(fn, arg)) return true; } catch (_) {} await wait(100); } return false; };
 
-try {
+if (only !== 'hidden') try {
   // 1. Host creates a room; guest joins with a different seed and must adopt the host's.
   const host = await open(browsers[0], `?mp=new&name=Hosty&seed=777&lag=${lag}&jitter=${jitter}${relayQ}`);
   await host.click('#start');
@@ -116,6 +117,8 @@ try {
   await guest.close(); await wait(1500);
   results.playersOnHostAfterLeave = (await net(host)).players.length;
   check(results.playersOnHostAfterLeave === 1, 'host still lists the guest after it left');
+} catch (e) { problems.push('test crashed: ' + e.message); }
+if (only !== 'play') try {
   // 8. Host window hidden behind the guest (one normal browser, no anti-throttling flags): the world must
   //    keep running and streaming, or the guest sees a frozen game.
   const plain = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new', defaultViewport: { width: 1280, height: 800 } });

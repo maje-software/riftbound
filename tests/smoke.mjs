@@ -14,7 +14,7 @@ if (shotsDir) fs.mkdirSync(shotsDir, { recursive: true });
 
 const browser = await puppeteer.launch({
   executablePath: chrome,
-  headless: 'new',
+  headless: 'new', fullGround: true, // the one test that loads the game exactly as players do
   args: ['--autoplay-policy=no-user-gesture-required'],
   defaultViewport: { width: 1280, height: 800 },
 });
@@ -53,6 +53,9 @@ for (const [key, id] of [['t', 'talents'], ['c', 'characterPanel'], ['b', 'bagPa
   await page.keyboard.press(key); await wait(200);
   check(await display(id) === 'none', `${id} closes with ${key.toUpperCase()}`);
 }
+
+// The full-size ground has been covered; load the next pages faster.
+await page.evaluateOnNewDocument(() => { globalThis.__fastGround = true; });
 
 // 3. Shop: Vesper stands at spawn + (-125, 75). Walk there, open with E, close with Escape.
 await page.goto(url, { waitUntil: 'load' }); await wait(400);

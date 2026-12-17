@@ -3,7 +3,9 @@
 ## Automated tests (run after every change)
 
 ```
-npm test               # starts its own dev server and relay; runs all nine suites below
+npm test               # starts its own dev server and relay; runs all suites below side by side (under a minute)
+npm test -- dungeon    # only the suites whose name contains "dungeon"
+TEST_JOBS=1 npm test   # one at a time, if a run looks unreliable
 npm run test:soak      # ~34 simulated minutes; needs `npm run dev` running
 ```
 

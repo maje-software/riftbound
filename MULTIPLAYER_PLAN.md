@@ -77,6 +77,13 @@ The networking itself is the smaller part. **Most of the work is untangling the 
 
 **Done when:** the game plays exactly as before from the dev server.
 
+> **Status: DONE (2026-12-17).** Changes from the original plan:
+> - The code was **not** split into `src/sim`, `src/render`, `src/ui` yet. The game is one closure with hundreds of shared mutable variables (`time`, `dead`, `player`, `cam`…). ES module imports are read-only, so splitting it now would mean rewriting much of it at once. The split happens step by step in Phase 2, as state moves into a `state` object. For now: `index.html`, `styles.css`, `src/game.js` (unchanged code), `public/assets/` (moons + voice lines extracted from base64).
+> - Tooling: Vite (`npm run dev` / `build`), plus `npm run smoke`, a headless-Chrome smoke test (`tests/smoke.mjs`). Checklist in `TESTING.md`.
+> - The original file is kept at `legacy/riftbound_null_evolution.html` for side-by-side comparison.
+> - Tiny fixes: removed a stray visible `\n` text node and a duplicated `x`/`y` key in the Rift Warden object.
+> - Verified: game.js has no undeclared variables (ESLint `no-undef`) so strict-mode module loading is safe; the smoke test produced identical results for the original and the split version (same Blood God HP/phase, same player HP).
+
 ## Phase 0.5: Network spike (throwaway)
 
 Check early whether the relay setup and lag feel acceptable, before the big refactor.

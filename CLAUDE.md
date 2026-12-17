@@ -1,20 +1,33 @@
 # RIFTBOUND — The Last Ember (game context for AI assistants)
 
-Single-file browser action-RPG: `riftbound_null_evolution.html` (~750 KB, ~1840 lines).
-No build step, no dependencies, no network requests. Open the file in a browser to play.
-A plan for adding online co-op lives in `MULTIPLAYER_PLAN.md`.
+Browser action-RPG, being converted to online co-op. The plan and progress live in `MULTIPLAYER_PLAN.md`.
+
+## Running
+
+```
+npm install
+npm run dev      # Vite dev server at http://localhost:5173/
+npm run smoke    # headless-Chrome smoke test (dev server must be running)
+npm run build    # production build into dist/
+```
+ES modules don't load from `file://`, so always use the dev server. Testing: see `TESTING.md`.
 
 ## Read this first: file layout & gotchas
 
-- **~520 KB of the file is base64 data**, not code. Do not read those lines whole:
-  - line ~900: `moonPale` / `moonRed` — WebP moon images (data URIs) for the Blood God encounter
-  - lines ~906–907: `bloodVoiceData` — array of base64 MP3 voice lines for Amathis (indices 0–7)
-  - To read the code, strip blobs first, e.g. `sed -E 's/[A-Za-z0-9+\/=]{200,}/<B64>/g'` into a scratch copy.
-- Code is **dense / semi-minified**: many functions are a single very long line. Use grep for function names, then read with a column cut.
-- Structure: `<style>` (lines 7–117) → HUD/overlay DOM (120–192) → one `<script>` IIFE (193–1839). All state is closure-local; nothing is on `window`.
+| Path | What |
+|---|---|
+| `index.html` | Page, HUD and panel markup |
+| `styles.css` | All styles |
+| `src/game.js` | **The whole game** (~1650 lines), still one IIFE loaded as an ES module. All state is closure-local; nothing is on `window` |
+| `public/assets/` | `moon-pale.webp`, `moon-red.webp` (Blood God cinematic), `blood-voice-0..7.mp3` (Amathis voice lines, loaded with `fetch`) |
+| `tests/smoke.mjs` | Automated smoke test |
+| `legacy/riftbound_null_evolution.html` | The original single-file version (base64 assets inline). **Reference only, don't edit** |
+
+- `src/game.js` is **dense / semi-minified**: many functions are a single very long line. Use grep for function names, then read with a column cut (e.g. `cut -c1-400`).
+- Line numbers mentioned below refer to the legacy file; in `src/game.js` subtract ~193.
 - **Coordinate shifting**: original entities are defined at their old coordinates, then *moved* in place: `+WEST_EXPANSION (1500)` on x and `+NORTH_EXPANSION (1200)` on y (lines ~393–434). Anything added *after* those loops (demons, merchant, arena, chests, void altar, Pale Exile) uses final world coordinates. Watch which side of the shift loops you add things on.
 - No save/persistence (no localStorage). Victory screen offers `location.reload()`.
-- Known oddities: a literal `\n` text node at line 185 before `#talents`; the Storm skill is labelled "Storm Chain" and its talent labels say "Chain hits/range" but it is actually a 5 s lightning *zone* at the cursor (talent[1] = tick damage, talent[2] = radius). Level-up toast still says "EMBER BOLTS" from an earlier projectile design.
+- Known oddities: the Storm skill is labelled "Storm Chain" and its talent labels say "Chain hits/range" but it is actually a 5 s lightning *zone* at the cursor (talent[1] = tick damage, talent[2] = radius). Level-up toast still says "EMBER BOLTS" from an earlier projectile design.
 
 ## Rendering & engine
 
@@ -30,7 +43,7 @@ A plan for adding online co-op lives in `MULTIPLAYER_PLAN.md`.
 
 - Web Audio, created on first start (`initAudio`). Buses: master → music / fx / rain.
 - Music and SFX are **synthesized** (`tone`, `noise`, `gameSfx(name)`); music intensifies during boss encounters. Voice cap of 40.
-- `M` / `#soundToggle` mutes. Blood God voice lines are decoded from the embedded MP3s.
+- `M` / `#soundToggle` mutes. Blood God voice lines are fetched from `public/assets/blood-voice-*.mp3` when audio starts.
 
 ## Controls
 

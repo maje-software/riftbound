@@ -1,0 +1,28 @@
+# Fly.io config for the RIFTBOUND relay server. See DEPLOY.md.
+# The app name must be unique on Fly.io: change it if `fly apps create` says it is taken.
+app = "riftbound-relay"
+primary_region = "fra"   # Frankfurt: central for players in Europe
+
+[build]
+  dockerfile = "server/Dockerfile"
+
+[env]
+  PORT = "8080"
+  # ALLOWED_ORIGINS is set with `fly secrets set` (see DEPLOY.md).
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # The machine sleeps when nobody is connected and wakes up (a few seconds) on the next connection.
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 600
+    hard_limit = 800
+
+# IMPORTANT: rooms live in memory, so run exactly ONE machine (deploy with --ha=false).
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

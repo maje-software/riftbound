@@ -1,0 +1,83 @@
+# Putting RIFTBOUND online
+
+Two pieces go online:
+
+| Piece | Where | Cost |
+|---|---|---|
+| **The game** (static files from `npm run build`) | GitHub Pages: `https://YOUR-NAME.github.io/REPO-NAME/` | Free for **public** repositories |
+| **The relay** (`server/relay.js`, connects players) | Fly.io, Frankfurt: `https://APP-NAME.fly.dev` | Fly.io needs a payment card. One small machine that sleeps when nobody plays costs cents per month |
+
+Do part A first (you need the relay address for part B).
+
+---
+
+## A. Relay on Fly.io
+
+1. **Install the Fly CLI** (PowerShell):
+   ```powershell
+   iwr https://fly.io/install.ps1 -useb | iex
+   ```
+   Close and reopen the terminal afterwards so `fly` is found.
+
+2. **Sign up / log in** (opens the browser):
+   ```
+   fly auth signup        # or: fly auth login
+   ```
+
+3. **Create the app.** In `C:\dev\BrowserGame`:
+   ```
+   fly apps create riftbound-relay
+   ```
+   If the name is taken, pick another (e.g. `riftbound-relay-casper`) and change `app = "..."` in `fly.toml` to match.
+
+4. **Allow only your game to connect** (replace `YOUR-NAME` with your GitHub user name; keep localhost so you can still test locally):
+   ```
+   fly secrets set ALLOWED_ORIGINS="https://YOUR-NAME.github.io,http://localhost:5173"
+   ```
+
+5. **Deploy with exactly one machine** (rooms live in memory; two machines would split players apart):
+   ```
+   fly deploy --ha=false
+   fly scale count 1
+   ```
+
+6. **Check it:** open `https://APP-NAME.fly.dev` in a browser. It should say `riftbound relay ok · 0 rooms · 0 connections`.
+   Your relay address for the game is `wss://APP-NAME.fly.dev`.
+
+Updating the relay later: run `fly deploy --ha=false` again after changing `server/relay.js`.
+
+---
+
+## B. Game on GitHub Pages
+
+1. **Create a repository** on github.com (New repository). Name it e.g. `riftbound`.
+   It must be **public** for free GitHub Pages. Don't add a README/licence there (this project already has files).
+
+2. **Push this project** (in `C:\dev\BrowserGame`, replace `YOUR-NAME` and the repo name):
+   ```
+   git remote add origin https://github.com/YOUR-NAME/riftbound.git
+   git push -u origin main
+   ```
+
+3. **Tell the build where the relay is:** on GitHub, open the repository, then
+   **Settings → Secrets and variables → Actions → Variables tab → New repository variable**:
+   - Name: `RELAY_URL`
+   - Value: `wss://APP-NAME.fly.dev`
+
+4. **Turn on Pages:** **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+5. **Deploy:** **Actions** tab → "Deploy game to GitHub Pages" → **Run workflow** (later, every push to `main` deploys automatically).
+   After a minute the game is at `https://YOUR-NAME.github.io/riftbound/`.
+
+---
+
+## C. Play with friends
+
+1. You open the game link, type your name, **Host a game**, then **Copy invite link**.
+2. Send the link to your friends. They open it (or type the 5-letter code under **Join**).
+3. The first connection after a quiet period can take a few seconds while the relay machine wakes up.
+
+**Troubleshooting**
+- "The multiplayer server could not be reached": check `https://APP-NAME.fly.dev` loads; check `ALLOWED_ORIGINS` contains exactly `https://YOUR-NAME.github.io` (no path, no trailing slash); check the `RELAY_URL` variable starts with `wss://`.
+- Room not found: the host reloaded or left (a new room code is created each time someone hosts).
+- See relay logs: `fly logs`.

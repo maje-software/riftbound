@@ -19,7 +19,7 @@ export function fetchHostSeed(room, params) {
       onWelcome: () => conn.send({ k: 'join' }, 'host'),
       onMessage: d => { if (d && d.k === 'seed' && !done) { done = true; conn.close(); resolve(d.seed >>> 0); } },
       onError: r => fail(r === 'room-not-found' ? 'This room does not exist (any more). Check the code, or ask the host for a new one.'
-        : r === 'room-full' ? 'This room is full (4 players).' : 'The multiplayer server could not be reached.'),
+        : r === 'room-full' ? 'This room is full (4 players).' : r === 'server-full' ? 'The multiplayer server is full right now. Try again in a minute.' : 'The multiplayer server could not be reached.'),
       onHostLeft: () => fail('The host has left.'),
     });
     setTimeout(() => fail('The host did not answer. Ask them to check their game is still open.'), 10000);

@@ -1,0 +1,4 @@
+# Only server/ is needed to build the relay image.
+*
+!server/package.json
+!server/relay.js

@@ -1,0 +1,8 @@
+{
+  "name": "riftbound-relay",
+  "private": true,
+  "type": "module",
+  "description": "RIFTBOUND multiplayer relay: rooms + message forwarding",
+  "scripts": { "start": "node relay.js" },
+  "dependencies": { "ws": "^8.23.3" }
+}

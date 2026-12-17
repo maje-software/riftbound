@@ -4,7 +4,8 @@
 //   room: omit to create a new room (you become the host)
 // t.send(data, to = 'all' | 'host' | peerId)   t.close()   t.rtt (ms, from pings)
 export function connectRelay(opts) {
-  const relay = opts.relay || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.hostname || 'localhost'}:8787`;
+  // ?relay=... in the address wins; then the relay baked into a production build; else a local relay on :8787.
+  const relay = opts.relay || import.meta.env?.VITE_RELAY_URL || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.hostname || 'localhost'}:8787`;
   const q = new URLSearchParams();
   if (opts.room) q.set('room', opts.room);
   for (const k of ['name', 'lag', 'jitter']) if (opts[k] != null && opts[k] !== '') q.set(k, opts[k]);

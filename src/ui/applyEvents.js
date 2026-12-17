@@ -15,6 +15,7 @@ import { eventVisibleTo } from '../net/replication.js';
 import { compact } from '../net/sync.js';
 import { setShakeValue, shake, spawnBurst } from '../render/effects.js';
 import { showEndScreen } from './controls.js';
+import { closeDialogue, openDialogue, showSpeech } from './dialogue.js';
 import { closeFrontPanel, frontTab, renderFrontPanel } from './frontierPanel.js';
 import { setHudNextAt, showToast, updateSkillHud } from './hud.js';
 import { itemHoverTip, merchantPanel, renderBag, renderGear, renderShop, renderTalents, setActivePanel } from './panels.js';
@@ -30,7 +31,7 @@ export function flushEvents() {
   simEvents.length = 0;
 }
 // Screen shake, panels and death/respawn screens only apply to the local player's own events.
-export const LOCAL_ONLY_EVENTS = new Set(['shake', 'ui', 'death', 'respawn', 'voiceStop']);
+export const LOCAL_ONLY_EVENTS = new Set(['shake', 'ui', 'death', 'respawn', 'voiceStop', 'dialogue']);
 export function applyEvent(e) {
   if (e.type === 'clearInput') {
     clearInput(slotById(e.pid) || localSlot);
@@ -50,6 +51,12 @@ export function applyEvent(e) {
       break;
     case 'natureVoice':
       playNatureVoice(e.i);
+      break;
+    case 'dialogue':
+      openDialogue(e);
+      break;
+    case 'speech':
+      showSpeech(e);
       break;
     case 'voiceStop':
       if (bloodVoiceSource) {
@@ -91,6 +98,7 @@ function applyUiChange(what) {
   else if (what === 'skills') updateSkillHud();
   else if (what === 'hideTooltip') itemHoverTip.style.display = 'none';
   else if (what === 'openShop') {
+    closeDialogue();
     renderShop();
     merchantPanel.style.display = 'grid';
   } else if (what === 'shop') renderShop();
@@ -105,6 +113,7 @@ function applyUiChange(what) {
   else if (what === 'frontClose') closeFrontPanel(false);
 }
 function onDeath() {
+  closeDialogue();
   closeFrontPanel(false);
   setActivePanel(null);
   document.getElementById('hptext').textContent = `0 / ${player.max}`;

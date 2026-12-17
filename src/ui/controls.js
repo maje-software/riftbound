@@ -100,6 +100,7 @@ export function setupControls() {
     }
     if (k === 'j' || k === 'k') queueAction({ type: 'attack' });
     if ((k === 'e' || k === 'enter') && !e.repeat) queueAction({ type: 'interact' });
+    if (!e.repeat && k === 'z') queueAction({ type: 'mount' });
     if (!e.repeat && k === 'c') {
       renderGear();
       togglePanel('characterPanel');

@@ -1,6 +1,6 @@
 // Host: receiving guests, building and sending snapshots.
 import { queueAction } from '../core/actions.js';
-import { OVERWORLD_WIDTH, world } from '../core/constants.js';
+import { OVERWORLD_WIDTH, pocketAt, world } from '../core/constants.js';
 import { emit } from '../core/events.js';
 import { clamp } from '../core/math.js';
 import { worldSeed } from '../core/seed.js';
@@ -18,12 +18,11 @@ import {
   state,
   stormZones,
 } from '../core/state.js';
-import { dungeonInside } from '../encounters/dungeon.js';
 import { fightOf, fights } from '../encounters/fights.js';
 import { worldRevision } from './joinSeed.js';
 import { GUEST_ACTIONS, HAZARD_LISTS, OWN_AVATAR_SKIP, eidOf, eventVisibleTo, pruneEnc, pruneEnt } from './replication.js';
 import { DeltaEncoder, compact } from './sync.js';
-import { reduceIncoming } from '../player/damage.js';
+import { reduceIncoming, struck } from '../player/damage.js';
 import { endScreen } from '../player/death.js';
 import { chooseOrigin } from '../player/origins.js';
 import { freeColor } from '../ui/lobby.js';
@@ -88,7 +87,7 @@ export function netHostReceive(d, from) {
       Number.isFinite(d.x) &&
       Number.isFinite(d.y)
     ) {
-      if (dungeonInside(d.x, d.y) !== dungeonInside(a.x, a.y) || (d.x > OVERWORLD_WIDTH && !dungeonInside(d.x, d.y))) {
+      if (pocketAt(d.x, d.y) !== pocketAt(a.x, a.y) || (d.x > OVERWORLD_WIDTH && !pocketAt(d.x, d.y))) {
         a.tp = (a.tp || 0) + 1;
         return;
       }
@@ -114,7 +113,8 @@ export function netHostReceive(d, from) {
     // The guest decided it was hit by a bullet/telegraph; the host owns the HP number.
     asPlayer(s, () => {
       if (state.dead) return;
-      player.hp = Math.max(0, player.hp - reduceIncoming(clamp(+d.dmg || 0, 0, 1000)));
+      player.hp = Math.max(0, player.hp - reduceIncoming(clamp(+d.dmg || 0, 0, 20000)));
+      struck();
       player.inv = Math.max(player.inv, clamp(+d.inv || 0, 0, 3));
       if (player.hp <= 0) {
         state.dead = true;

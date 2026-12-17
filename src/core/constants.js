@@ -2,21 +2,32 @@
 
 export const NORTH_EXPANSION = 1200,
   ORIGINAL_WORLD_H = 3600;
-export const world = { w: 18100, h: 9600 }; // 72.7% larger; legacy coordinates retained where practical
-export const shadowBorder = 7000,
-  whiteBorder = 10000,
-  sporeBorder = 12900,
-  glassBorder = 15500,
-  southBorder = 6200;
-export const TRANSITION = 850,
-  ABYSS_BORDER = 1500;
-// All players in a room share one dungeon run. Pocket coordinates never overlap the overworld.
-export const OVERWORLD_WIDTH = 18100,
-  DUNGEON_BOUNDS = { left: 18600, right: 22300, top: 2000, bottom: 5200 };
+// The map was once 18,100 x 9,600. Every biome is now three times as large: far() stretches old places and distances.
+export const GROW = 1.7321;
+export const far = (v) => Math.round(v * GROW);
+export const plainsBorder = far(1700),
+  shadowBorder = far(7000),
+  whiteBorder = far(10000),
+  sporeBorder = far(12900),
+  glassBorder = far(15500),
+  marchBorder = far(18100), // the Deathless March, for high levels, lies beyond the old edge of the world
+  southBorder = far(6200);
+export const TRANSITION = 1150,
+  ABYSS_BORDER = far(1500);
+export const OVERWORLD_WIDTH = marchBorder + 5600;
+export const world = { w: OVERWORLD_WIDTH, h: far(9600) };
+// Instances: places of their own beside the map, shared by everybody in the room. They never overlap the overworld.
+export const DUNGEON_BOUNDS = { left: OVERWORLD_WIDTH + 500, right: OVERWORLD_WIDTH + 4200, top: 2000, bottom: 5200 };
+export const MAW_GATE = { x: far(16800), y: far(2260) }; // the door of the raid, outside
+export const RAID_BOUNDS = { left: OVERWORLD_WIDTH + 500, right: OVERWORLD_WIDTH + 4200, top: 6400, bottom: 10400 };
+const inside = (b, x, y) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
+// Which instance is this? 'verdant' (the Verdant Covenant), 'maw' (the Cleansing Maw) or '' (the open world).
+export const pocketAt = (x, y) =>
+  x <= OVERWORLD_WIDTH ? '' : inside(DUNGEON_BOUNDS, x, y) ? 'verdant' : inside(RAID_BOUNDS, x, y) ? 'maw' : '';
 // The sky and the caves lie over and under the same map, but far away in coordinates: sky y = ground y + SKY. So nothing
 // on one layer can ever touch something on another (world/layers.js).
-export const SKY = 12000,
-  DEEP = 24000;
+export const SKY = 20000,
+  DEEP = 40000;
 export const PLAYER_WALK_SPEED = 220;
 export const PLAYER_DASH_SPEED = 610 * 1.25,
   PLAYER_DASH_DURATION = 0.17;
@@ -25,15 +36,16 @@ export const WEST_EXPANSION = 1500;
 // Static spatial index: nearby obstacle tests only, including cow path probes.
 export const collisionCell = 128,
   collisionGrid = new Map();
+export const gridKey = (cx, cy) => cy * 1024 + cx;
 // Contact melee is separate from ranged casting and needs no Ember.
 export const BLADE_HIT_INTERVAL = 0.5;
 // Difficulty of every boss in one place: how fast their projectiles fly and how hard they hit.
 export const BOSS_SHOT_SPEED = 1.2,
   BOSS_DAMAGE = 1.2;
 // The Verdant Covenant's entrance never moves, and nothing random is placed within `clear` of it.
-export const DUNGEON_GATE = { x: 5500, y: 4550, clear: 470 };
+export const DUNGEON_GATE = { x: far(5500), y: far(4550), clear: 470 };
 // The Armored Matriarch's den in the Pale Exile: the round arena she fights in (r = its radius).
-export const MATRIARCH_DEN = { x: 11450, y: 5150, r: 620 };
+export const MATRIARCH_DEN = { x: far(11450), y: far(5150), r: 620 };
 // How many of the trees that could grow do: forest trees (world/map.js), scenery (world/discoveries.js).
 export const TREE_DENSITY = 0.65;
 export const keepTree = (_, i) => Math.floor((i + 1) * TREE_DENSITY) > Math.floor(i * TREE_DENSITY);
@@ -46,7 +58,7 @@ export const DOWNED_DURATION = 15,
 export const PARTICIPANT_RANGE = 900;
 // World units per pixel of the baked ground (looks only). Tests set __fastGround (tests/browser.mjs): painting the
 // full texture takes seconds.
-export const terrainStep = globalThis.__fastGround ? 25 : 5;
+export const terrainStep = globalThis.__fastGround ? 48 : 8;
 export const decorBuckets = new Map(),
   decorCell = 512;
 // Fixed timestep: the simulation always advances in exact TICK steps (same on every machine);

@@ -2,7 +2,8 @@
 import { MATRIARCH_DEN } from '../core/constants.js';
 import { clamp, hash2 } from '../core/math.js';
 import { state } from '../core/state.js';
-import { ROAR, SWIPE, WAVE_GAP, matriarch, waveRadius } from './matriarch.js';
+import { ancientFight } from './ancient.js';
+import { ROAR, SWIPE, WAVE_GAP, matriarch, matriarchFight, waveRadius } from './matriarch.js';
 import { H, W, cam, ctx } from '../render/canvas.js';
 import { terrainCanvas } from '../render/ground.js';
 import { enemies } from '../world/map.js';
@@ -122,8 +123,49 @@ export function drawMatriarchGround() {
   ctx.fillStyle = '#33506a';
   ctx.fillText('THE FROZEN DEN', den.x, den.y - den.r + 96);
   ctx.restore();
+  drawIceWall(false);
   if (matriarch.state === 'asleep') drawSleepers();
   drawWarnings();
+}
+// The ice wall around the arena during both phases. south: the half in front of everyone.
+let wallUp = 0;
+function drawIceWall(south) {
+  if (!inSight(den.x, den.y, den.r + 240)) return;
+  const closed = matriarchFight.cage() || ancientFight.cage();
+  if (!south) wallUp = clamp(wallUp + (closed ? 0.03 : -0.03), 0, 1);
+  if (!wallUp) return;
+  const n = 84;
+  for (let k = 0; k < n / 2; k++) {
+    // From back to front.
+    const i = south ? (k % 2 ? n / 2 - 1 - (k >> 1) : k >> 1) : (n * 3) / 4 + (k % 2 ? -1 - (k >> 1) : k >> 1),
+      a = ((i + 0.5) * 6.283) / n,
+      x = den.x + Math.cos(a) * (den.r + 14),
+      y = den.y + Math.sin(a) * (den.r + 14);
+    if (!inSight(x, y, 130)) continue;
+    const h = (78 + hash2(i, 31) * 46) * clamp(wallUp * 1.6 - hash2(i, 32) * 0.6, 0, 1),
+      w = 29;
+    ctx.globalAlpha = south ? 0.8 : 1;
+    ctx.fillStyle = ['#8fc4e6', '#a9d6f0', '#7ab3da'][i % 3];
+    ctx.strokeStyle = '#2f6fa4';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x - w, y + 10);
+    ctx.lineTo(x - w * 0.8, y - h * 0.8);
+    ctx.lineTo(x - w * 0.1, y - h);
+    ctx.lineTo(x + w * 0.75, y - h * 0.72);
+    ctx.lineTo(x + w, y + 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#e9f8ffcc';
+    ctx.beginPath();
+    ctx.moveTo(x - w * 0.8, y - h * 0.8);
+    ctx.lineTo(x - w * 0.1, y - h);
+    ctx.lineTo(x - w * 0.3, y + 4);
+    ctx.lineTo(x - w * 0.75, y + 6);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
 }
 function drawSleepers() {
   const breath = Math.sin(state.time * 1.4) * 0.02;
@@ -146,9 +188,12 @@ export function drawMatriarchMob(e) {
   if (e.kind === 'matriarch') {
     drawBlessings(e);
     drawBear(e, 1, LOOKS.mother);
+    if (e.act === 'slumber') drawSlumber(e);
     return;
   }
   const look = LOOKS[e.gift];
+  if (matriarch.state === 'fighting' && enemies.some((m) => m.kind === 'matriarch' && m.act === 'slumber'))
+    drawHealing(e.x, e.y, 34);
   if (e.act === 'under') {
     // Only a moving mound of snow.
     for (let i = 0; i < 3; i++)
@@ -168,6 +213,44 @@ export function drawMatriarchMob(e) {
   ctx.fillRect(e.x - 20, e.y - 38, 40, 4);
   ctx.fillStyle = e.scared ? '#ffd27a' : look.bar;
   ctx.fillRect(e.x - 20, e.y - 38, (40 * e.hp) / e.max, 4);
+}
+// Asleep behind a dome of ice, healing.
+function drawSlumber(e) {
+  const up = clamp(e.actT * 2, 0, 1),
+    g = ctx.createRadialGradient(e.x - 30, e.y - 50, 10, e.x, e.y, 128);
+  g.addColorStop(0, '#ffffff66');
+  g.addColorStop(0.75, '#7fc4ee55');
+  g.addColorStop(1, '#3f8fd0aa');
+  ctx.save();
+  ctx.globalAlpha = up;
+  ctx.fillStyle = g;
+  ctx.strokeStyle = '#eaf8ff';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let i = 0; i <= 10; i++) {
+    const a = (i * 6.283) / 10 + 0.2,
+      r = 120 + (i % 2) * 10;
+    ctx.lineTo(e.x + Math.cos(a) * r, e.y + Math.sin(a) * r);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+  drawHealing(e.x, e.y, 92);
+}
+// Small green crosses that rise.
+function drawHealing(x, y, spread) {
+  ctx.save();
+  ctx.fillStyle = '#2fd07a';
+  for (let i = 0; i < 6; i++) {
+    const k = (state.time * 0.7 + i / 6) % 1,
+      px = x + (hash2(i, 41) - 0.5) * 2 * spread,
+      py = y + 20 - k * 80;
+    ctx.globalAlpha = Math.sin(k * 3.14);
+    ctx.fillRect(px - 6, py - 2, 12, 4);
+    ctx.fillRect(px - 2, py - 6, 4, 12);
+  }
+  ctx.restore();
 }
 // line: the outline, so the fur stands out against the ice. The mother wears armor; the frost cub has icicles on its back;
 // the fury cub smokes with rage.
@@ -265,7 +348,7 @@ function drawCubAura(c) {
 export function drawBear(e, scale, look) {
   const { armored, line: LINE } = look,
     fury = armored && matriarch.state === 'fighting' ? matriarch.fury : 0,
-    asleep = e.act === 'sleep',
+    asleep = e.act === 'sleep' || e.act === 'slumber',
     fur = e.hit > 0 ? '#ffffff' : look.fur,
     { shade } = look,
     gait = asleep ? 0 : Math.sin(e.anim * 3.2);
@@ -284,6 +367,13 @@ export function drawBear(e, scale, look) {
     rear = 0.6 + Math.sin(e.actT * 5) * 0.1;
   }
   if (e.act === 'swipe') paw = clamp(e.actT / e.actFor, 0, 1);
+  // The shoulder slam: she pulls back, then throws her right side into the ice.
+  const lean =
+    e.act === 'shoulder'
+      ? e.actT < e.actFor - 0.4
+        ? -0.5 * clamp(e.actT / (e.actFor - 0.4), 0, 1)
+        : 0.45 * clamp((e.actFor - e.actT) / 0.4, 0, 1)
+      : 0;
   const s = scale * (1 + rear * 0.16),
     tremble =
       e.act === 'wobble'
@@ -294,7 +384,7 @@ export function drawBear(e, scale, look) {
   ctx.save();
   ctx.translate(e.x, e.y);
   if (!look.glow) oval(ctx, 8, 14 + rear * 16, 96 * scale, 58 * scale, '#2b425555', e.face);
-  ctx.rotate(e.face + tremble);
+  ctx.rotate(e.face + tremble + lean);
   ctx.scale(s, s);
   // Legs: hind, then front. In a slam the front paws reach forward; a swipe sweeps the right one across.
   for (const side of [-1, 1]) {
@@ -512,7 +602,7 @@ function drawWarnings() {
       landed = h.age >= h.wait;
     ctx.save();
     ctx.translate(h.x, h.y);
-    if (h.kind === 'spike' && !landed) {
+    if ((h.kind === 'spike' || h.kind === 'plate') && !landed) {
       // The outer circle is the danger; the inner one fills it up and shows when.
       ctx.strokeStyle = '#1f6fae';
       ctx.lineWidth = 3;
@@ -527,7 +617,8 @@ function drawWarnings() {
       ctx.fill();
     } else if ((h.kind === 'roar' || h.kind === 'swipe') && !landed) {
       const a = h.kind === 'roar' ? { half: ROAR.half, reach: h.reach } : SWIPE,
-        color = h.kind === 'roar' ? '#3c95d6' : '#e0553f';
+        color = h.echo ? '#b0286a' : h.kind === 'roar' ? '#3c95d6' : '#e0553f';
+      if (h.echo && h.wait - h.age > 0.75) ctx.globalAlpha = 0.45;
       ctx.rotate(h.angle);
       ctx.fillStyle = color + '2e';
       ctx.strokeStyle = color + 'cc';
@@ -557,12 +648,14 @@ function drawWarnings() {
   }
 }
 export function drawMatriarchHazards() {
+  drawIceWall(true);
   for (const h of matriarch.hazards) {
     const t = h.age - h.wait;
-    if (t < 0) continue;
+    if (t < 0 && !(h.kind === 'plate' && h.age > h.flies)) continue;
     ctx.save();
     ctx.translate(h.x, h.y);
     if (h.kind === 'wave') drawWave(h);
+    else if (h.kind === 'plate') drawPlate(h, t);
     else if (h.kind === 'roar') drawWind(h, t);
     else if (h.kind === 'spike') drawSpike(h, t);
     else {
@@ -641,6 +734,41 @@ function drawWind(h, t) {
     ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
     ctx.lineTo(Math.cos(a + curl) * (r + len), Math.sin(a + curl) * (r + len));
     ctx.stroke();
+  }
+}
+// A piece of ice armor: spins through the air, lands, breaks.
+function drawPlate(h, t) {
+  const k = clamp((h.age - h.flies) / (h.wait - h.flies), 0, 1),
+    piece = (x, y, size, turn) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(turn);
+      ctx.fillStyle = '#b9dcf2';
+      ctx.strokeStyle = '#2c5f8c';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      for (const [px, py] of [
+        [-15, -9],
+        [2, -15],
+        [16, -4],
+        [10, 12],
+        [-10, 11],
+      ])
+        ctx.lineTo(px * size, py * size);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    };
+  if (t < 0) {
+    piece((h.fx - h.x) * (1 - k), (h.fy - h.y) * (1 - k) - Math.sin(k * 3.14) * 110, 1.1, h.age * 13 + (h.hid % 7));
+    return;
+  }
+  ctx.globalAlpha = clamp(1 - t / 0.6, 0, 1);
+  oval(ctx, 0, 4, h.r, h.r * 0.65, '#5f8fb266');
+  for (let i = 0; i < 6; i++) {
+    const a = i * 1.05 + (h.hid % 5);
+    piece(Math.cos(a) * (8 + t * 60), Math.sin(a) * (6 + t * 42), 0.5, a * 3);
   }
 }
 function drawSpike(h, t) {

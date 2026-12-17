@@ -1,0 +1,233 @@
+// Where the elites of the world stand: ten rare beasts that come back after a while, the guards of the two cities, and the
+// ranks of the Deathless March. How they fight: enemies/elites.js.
+import { MATRIARCH_DEN, far } from '../core/constants.js';
+import { gameSfx, toast } from '../core/events.js';
+import { simRng, worldSeed } from '../core/seed.js';
+import { asPlayer, player, slots, state } from '../core/state.js';
+import { war } from '../encounters/war.js';
+import { makeElite } from './elites.js';
+import { ROSTER } from './roster.js';
+import { pay } from '../items/loot.js';
+import { progress } from '../player/progress.js';
+import { createRng, deriveSeed } from '../rng.js';
+import { landClear } from '../world/city.js';
+import { collides } from '../world/collision.js';
+import { otherSide } from '../world/front.js';
+import { onGround } from '../world/layers.js';
+import { enemies } from '../world/map.js';
+import { strongholds } from '../world/strongholds.js';
+
+// ---- Rare beasts ---------------------------------------------------------------------------------------------------------
+// Each has two or three haunts; nobody knows which one it will choose next.
+const HAUNTS = {
+  goldhorn: [
+    [far(700), far(3300)],
+    [far(900), far(5900)],
+    [far(450), far(1900)],
+  ],
+  bogmother: [
+    [far(2500), far(5800)],
+    [far(3300), far(5300)],
+    [far(2950), far(3300)],
+  ],
+  twinflame: [
+    [far(2600), far(800)],
+    [far(5200), far(900)],
+  ],
+  lanternjaw: [
+    [far(8300), far(4700)],
+    [far(9200), far(1500)],
+    [far(7700), far(5200)],
+  ],
+  snowblind: [
+    [far(11100), far(5600)],
+    [MATRIARCH_DEN.x - 1500, MATRIARCH_DEN.y + 1300],
+  ],
+  oldspore: [
+    [far(14000), far(5500)],
+    [far(13500), far(1600)],
+  ],
+  prismatica: [
+    [far(16400), far(5300)],
+    [far(17200), far(3000)],
+  ],
+  cinderking: [
+    [far(6300), far(8600)],
+    [far(2900), far(8500)],
+  ],
+  palecollector: [
+    [33200, 2600],
+    [35900, 6400],
+  ],
+  bonewyrm: [
+    [32600, 13200],
+    [36000, 14800],
+  ],
+};
+const FIRST = 40,
+  BACK = [260, 420]; // seconds
+export const rares = {}; // type -> { left, x, y } (left: seconds until it comes back, 0 while it is here)
+let rng;
+export const rareTypes = Object.keys(HAUNTS);
+function clearSpot(x, y, r) {
+  for (let k = 0; k < 300; k++) {
+    const a = k * 2.4,
+      d = 22 * Math.sqrt(k),
+      px = x + Math.cos(a) * d,
+      py = y + Math.sin(a) * d;
+    if (!collides(px, py, r) && landClear(px, py, 30)) return { x: px, y: py };
+  }
+  return { x, y };
+}
+function updateRares(dt) {
+  for (const type of rareTypes) {
+    const q = (rares[type] ??= { left: FIRST + rareTypes.indexOf(type) * 12, x: 0, y: 0 });
+    if (q.left <= 0) continue;
+    q.left -= dt;
+    if (q.left > 0) continue;
+    q.left = 0;
+    const [hx, hy] = HAUNTS[type][Math.floor(simRng() * HAUNTS[type].length)],
+      at = clearSpot(hx, hy, ROSTER[type].r + 6);
+    Object.assign(q, at);
+    enemies.push(
+      makeElite(type, at.x, at.y, {
+        rare: true,
+        onDeath() {
+          q.left = BACK[0] + simRng() * (BACK[1] - BACK[0]);
+        },
+      }),
+    );
+    for (const s of slots)
+      if (onGround(s.avatar) && Math.hypot(s.avatar.x - at.x, s.avatar.y - at.y) < 3200)
+        asPlayer(s, () => {
+          toast(`THE GROUND TREMBLES · ${ROSTER[type].name.toUpperCase()} IS NEAR`);
+          gameSfx('horn');
+        });
+  }
+}
+// What a tavern knows: marks one living rare on the map for a while.
+export function rareNews() {
+  if (!pay({ coin: 3 })) return ['Information wants to be free. I do not.'];
+  const here = rareTypes.filter((t) => rares[t] && !rares[t].left),
+    told = (progress().rumours ??= {}),
+    next = here.find((t) => !(told[t] > state.time)) || here[0];
+  if (!next) return ['Quiet out there today. Too quiet. Have another.'];
+  told[next] = state.time + 900;
+  return [
+    `Somebody came in white as milk. Says that they have seen ${ROSTER[next].name}.`,
+    'I have put a cross on your map. Do leave the good boots behind, in case you do not come back for them.',
+  ];
+}
+
+// ---- The guards of Dawnhold and Veilspire -----------------------------------------------------------------------------------
+const GUARD_BACK = 90;
+const missing = []; // { left, make }
+function setupGuards() {
+  for (const s of strongholds) {
+    const kind = s.side === 'sun' ? 'sunguard' : 'moonguard',
+      post = (type, x, y, extra) => {
+        const make = () =>
+          makeElite(type, x, y, {
+            side: s.side,
+            friend: true,
+            home: s.side,
+            ...extra,
+            onDeath: () => missing.push({ left: GUARD_BACK, side: s.side, make }),
+          });
+        enemies.push(make());
+      };
+    // Two at each gate, just inside.
+    s.gates.forEach((g, i) => {
+      for (const q of [-1, 1]) {
+        const nx = Math.cos(g.a),
+          ny = Math.sin(g.a);
+        post(kind, g.x - nx * 60 - ny * 118 * q, g.y - ny * 60 + nx * 118 * q + (Math.abs(ny) > 0.9 ? 0 : 20), {
+          pack: s.side + 'gate' + i,
+        });
+      }
+    });
+    // The marshal and their four before the keep.
+    const keep = s.at(0, 0);
+    post(s.side === 'sun' ? 'sunmarshal' : 'moonmarshal', keep.x - 70 * s.m, keep.y - 290, { pack: s.side + 'keep' });
+    for (const [x, y] of [
+      [-200, -300],
+      [60, -300],
+      [-560, -230],
+    ]) {
+      const at = s.at(x, y);
+      post(kind, at.x, at.y, { pack: s.side + 'keep' });
+    }
+    // Patrols along the streets.
+    const around = (...points) => points.map(([x, y]) => [s.at(x, y).x, s.at(x, y).y]);
+    const routes = [
+      around([0, 40], [880, 40], [880, 60], [0, 60]),
+      around([-40, 60], [-880, 20], [-880, 40], [0, 80]),
+      around([30, 100], [30, 900], [0, 900], [0, 100]),
+    ];
+    for (const route of routes)
+      for (const q of [0, 1])
+        post(kind, route[q * 2][0], route[q * 2][1], { route, step: q * 2 + 1, pack: s.side + 'patrol' + route[1][1] });
+  }
+}
+function updateGuards(dt) {
+  for (const e of enemies) if (e.kind === 'elite' && e.side) e.friend = war.pledge !== otherSide(e.side);
+  for (let i = missing.length - 1; i >= 0; i--) {
+    const m = missing[i];
+    // Nobody takes their place while the city is under siege.
+    if (war.siege && war.siege.by !== m.side) continue;
+    if ((m.left -= dt) > 0) continue;
+    missing.splice(i, 1);
+    enemies.push(m.make());
+  }
+}
+
+// ---- The Deathless March ------------------------------------------------------------------------------------------------------
+const MARCH_BACK = 75,
+  RANKS = [
+    ['deadknight', 'deadknight', 'bonechanter'],
+    ['deadlancer', 'deadlancer'],
+    ['gravehound', 'gravehound', 'gravehound', 'bonechanter'],
+    ['deadknight', 'deadlancer', 'deadknight', 'bonechanter'],
+  ];
+function setupMarch() {
+  let n = 0;
+  for (let y = 1500; y < 16000; y += 1180)
+    for (let x = 32200; x < 36600; x += 1150) {
+      const cx = x + rng() * 500,
+        cy = y + rng() * 560;
+      // Around the gate there is peace.
+      if (Math.hypot(cx - far(18900), cy - far(4350)) < 900) continue;
+      const pack = 'march' + n;
+      RANKS[n++ % RANKS.length].forEach((type, i) => {
+        const at = clearSpot(cx + (i - 1) * 78, cy + (i % 2) * 70, 26),
+          make = () =>
+            makeElite(type, at.x, at.y, { pack, march: true, onDeath: () => missing.push({ left: MARCH_BACK, make }) });
+        enemies.push(make());
+      });
+    }
+}
+export function setupElites() {
+  rng = createRng(deriveSeed(worldSeed, 'elites'));
+  setupGuards();
+  setupMarch();
+}
+export const rareFight = {
+  id: 'rares',
+  busy: () => false,
+  reset() {},
+  update(dt) {
+    updateRares(dt);
+    updateGuards(dt);
+  },
+  state: rares,
+  marks() {
+    if (!onGround(player)) return [];
+    const told = progress().rumours || {};
+    return rareTypes
+      .filter(
+        (t) =>
+          rares[t] && !rares[t].left && (told[t] > state.time || Math.hypot(rares[t].x - player.x, rares[t].y - player.y) < 2600),
+      )
+      .map((t) => [rares[t].x, rares[t].y, '#ff9a3c', 4]);
+  },
+};

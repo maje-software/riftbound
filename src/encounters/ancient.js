@@ -6,6 +6,7 @@ import { alivePlayers, forEachHittable, forEachParticipant, nearestAlive, partyS
 import { simRng } from '../core/seed.js';
 import { asPlayer, player, slotById, state } from '../core/state.js';
 import { act, keepInArena, matriarchLeaves, walk } from './matriarch.js';
+import { ahead, watchPlayers } from './predict.js';
 import { encounterActive, fightBusyToast } from './rules.js';
 import { bossRelic } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
@@ -15,16 +16,17 @@ import { moveEntity } from '../world/collision.js';
 import { enemies } from '../world/map.js';
 
 const den = MATRIARCH_DEN;
-const HEALTH = 8500,
+const HEALTH = 11900,
   RETRY_FOR = 300, // after losing to it, how long it can be challenged again without fighting the Matriarch first
-  DAMAGE = { shard: 24, freeze: 62, phantom: 34, chain: 40, howl: 36 };
+  DAMAGE = { shard: 24, freeze: 87, phantom: 34, chain: 40, howl: 36 };
 // The scene between the two fights, in seconds since her health reached zero.
 export const SCENE = { roar: 1.7, down: 2.5, glow: 5.6, rise: 8, end: 10.8 };
-export const SHARD_SPEED = 400,
+export const SHARD_SPEED = 520,
+  SHARD_R = 18,
   PHANTOM = { speed: 950, half: 34, warn: 1.5 },
-  CHAIN = { catches: 125, breaks: 290, lasts: 5, slowTo: 0.8 },
+  CHAIN = { catches: 125, breaks: 290, lasts: 5, slowTo: 0.65 },
   HOWL = { near: 190, reach: 240, wait: 0.75 },
-  FREEZE = { wait: 4.4, safe: 80 };
+  FREEZE = { wait: 4.4, safe: 66 };
 // quiet > farewell (the scene) > fighting > quiet. Losing: waiting (challenge it again), then quiet.
 export const ancient = { state: 'quiet', t: 0, left: 0, outside: 0, body: null, cubs: [], hazards: [] };
 const spirit = () => enemies.find((e) => e.kind === 'ancientOne' && e.hp > 0);
@@ -147,7 +149,7 @@ export function tickAncientHazards(dt) {
         } else if (h.kind === 'shard') {
           const x = h.x + Math.cos(h.angle) * SHARD_SPEED * t,
             y = h.y + Math.sin(h.angle) * SHARD_SPEED * t;
-          if (Math.hypot(player.x - x, player.y - y) < 13 + player.r) hit(h, 'ICE SHARD');
+          if (Math.hypot(player.x - x, player.y - y) < SHARD_R + player.r) hit(h, 'ICE SHARD');
         } else if (t * PHANTOM.speed < h.len) {
           const at = runAlong(h, t);
           if (Math.hypot(player.x - at.x, player.y - at.y) < PHANTOM.half + player.r * 0.6)
@@ -195,6 +197,7 @@ export function updateAncient(dt) {
   if (m.state === 'farewell') updateFarewell(dt);
   else {
     m.t += dt;
+    watchPlayers(dt);
     tickAncientHazards(dt);
     // The living cubs flee into the cave.
     for (const c of m.cubs) if (!c.ghost && !c.gone) c.gone = walk(c, den.x, den.y - den.r - 10, 230, dt);
@@ -274,11 +277,15 @@ export function updateAncientMob(e, dt) {
     return;
   }
   if (ai.chains <= 0) return ghostlyChains(e);
-  if (ai.shards <= 0) iceShards(e, angle, tempo);
+  if (ai.shards <= 0) iceShards(e, target, tempo);
 }
-function iceShards(e, angle, tempo) {
-  const wait = 0.55 / tempo;
-  e.ai.shards = 2.1;
+// Aimed at where the player will be when they arrive.
+function iceShards(e, target, tempo) {
+  const wait = 0.45 / tempo;
+  let aim = target;
+  for (let i = 0; i < 2; i++) aim = ahead(target, wait + Math.hypot(aim.x - e.x, aim.y - e.y) / SHARD_SPEED, den);
+  const angle = Math.atan2(aim.y - e.y, aim.x - e.x);
+  e.ai.shards = 1.5;
   for (const off of [-0.17, 0, 0.17])
     addHazard('shard', e.x + Math.cos(angle + off * 3) * 70, e.y + Math.sin(angle + off * 3) * 70, wait + Math.abs(off) * 0.6, {
       angle: angle + off,
@@ -325,10 +332,11 @@ function frozenTime(e, weak) {
   gameSfx('timeStops');
   toast('FROZEN TIME · REACH THE LIGHT');
 }
-// Two spirits, one path each, crossing near a player and never touching a safe zone.
+// Two spirits, one path each, crossing near a player and never touching a safe zone. On the way each throws two ice
+// shards at random places.
 function phantomCubs(safe, wait) {
   const near = alivePlayers().filter((s) => Math.hypot(s.avatar.x - den.x, s.avatar.y - den.y) < den.r);
-  const aim = near.length ? near[Math.floor(simRng() * near.length)].avatar : den;
+  const aim = near.length ? ahead(near[Math.floor(simRng() * near.length)].avatar, 0.8, den) : den;
   for (let i = 0; i < 80; i++) {
     const spread = i * 6,
       x = aim.x + (simRng() - 0.5) * spread,
@@ -337,9 +345,23 @@ function phantomCubs(safe, wait) {
     const a = simRng() * 6.283,
       paths = [a, a + 1.57 + (simRng() - 0.5) * 0.9].map((angle) => across(x, y, angle));
     if (!paths.every((p) => safe.every((s) => fromPath(p, s) > s.r + PHANTOM.half + 14))) continue;
-    paths.forEach((p, k) =>
-      addHazard('phantom', p.x, p.y, wait + k * 0.25, { angle: p.angle, len: p.len, gift: k ? 'fury' : 'frost' }),
-    );
+    paths.forEach((p, k) => {
+      const starts = wait + k * 0.25;
+      addHazard('phantom', p.x, p.y, starts, { angle: p.angle, len: p.len, gift: k ? 'fury' : 'frost' });
+      for (const along of [0.3, 0.65]) phantomShard(p, starts, p.len * (along + (simRng() - 0.5) * 0.2), safe);
+    });
+    return;
+  }
+}
+function phantomShard(p, starts, along, safe) {
+  const x = p.x + Math.cos(p.angle) * along,
+    y = p.y + Math.sin(p.angle) * along;
+  for (let i = 0; i < 20; i++) {
+    const a = simRng() * 6.283,
+      r = Math.sqrt(simRng()) * den.r,
+      angle = Math.atan2(den.y + Math.sin(a) * r - y, den.x + Math.cos(a) * r - x);
+    if (safe.some((s) => fromPath({ x, y, angle, len: den.r * 2 }, s) < s.r + SHARD_R + 20)) continue;
+    addHazard('shard', x, y, starts + along / PHANTOM.speed, { angle });
     return;
   }
 }
@@ -373,6 +395,7 @@ export const ancientFight = {
   guestTick: tickAncientHazards,
   everywhere: true,
   storm: true,
+  cage: () => (ancientFight.busy() ? den : null),
   hint: () =>
     ancient.state === 'waiting' && Math.hypot(player.x - ancient.body.x, player.y - ancient.body.y) < 170
       ? 'E · FACE THE ANCIENT ONE'

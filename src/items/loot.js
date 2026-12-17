@@ -11,6 +11,9 @@ export const lootItems = {
   hide: { name: 'Beast Hide', icon: '◇', color: '#c89b68', kind: 'material', message: '+1 material' },
   demonCore: { name: 'Demon Core', icon: '✹', color: '#ff536e', kind: 'core', message: 'Vitality & ember charge restored' },
   frostCrystal: { name: 'Frostbound Crystal', icon: '❄', color: '#79dfff', kind: 'material', message: '+1 material' },
+  graveDust: { name: 'Grave Dust', icon: '☠', color: '#9fe8d8', kind: 'material', message: '+1 material' },
+  lightMote: { name: 'Mote of Cleansed Light', icon: '✺', color: '#fff3b0', kind: 'material', message: '+1 material' },
+  trophy: { name: 'Hunter’s Trophy', icon: '♛', color: '#ffb45c', kind: 'material', message: '+1 material' },
   bloodChainWeapon: {
     name: 'Hemorrhage Scepter',
     icon: '⚚',

@@ -2,9 +2,10 @@
 import { MATRIARCH_DEN } from '../core/constants.js';
 import { clamp, hash2 } from '../core/math.js';
 import { slotById, state } from '../core/state.js';
-import { CHAIN, HOWL, PHANTOM, SCENE, SHARD_SPEED, ancient, runAlong } from './ancient.js';
-import { LOOKS, drawBear, oval } from './matriarch.draw.js';
+import { CHAIN, HOWL, PHANTOM, SCENE, SHARD_R, SHARD_SPEED, ancient, runAlong } from './ancient.js';
+import { LOOKS, drawBear } from './matriarch.draw.js';
 import { H, W, cam, ctx } from '../render/canvas.js';
+import { oval } from '../render/horses.js';
 
 const den = MATRIARCH_DEN;
 const inSight = (x, y, pad) => x > cam.x - pad && x < cam.x + W + pad && y > cam.y - pad && y < cam.y + H + pad;
@@ -267,7 +268,9 @@ function drawShard(h, t) {
   const fly = Math.max(0, t) * SHARD_SPEED;
   ctx.translate(h.x + Math.cos(h.angle) * fly, h.y + Math.sin(h.angle) * fly);
   ctx.rotate(h.angle);
-  const size = t < 0 ? clamp(h.age / h.wait, 0, 1) : 1;
+  // It forms during the last half second.
+  const size = clamp(1 + t * 2, 0, 1) * (SHARD_R / 13);
+  if (!size) return;
   if (t > 0) {
     const g = ctx.createLinearGradient(-110, 0, 0, 0);
     g.addColorStop(0, '#3f9dff00');

@@ -5,6 +5,8 @@ import {
   MATRIARCH_DEN,
   glassBorder,
   keepTree,
+  marchBorder,
+  plainsBorder,
   shadowBorder,
   southBorder,
   sporeBorder,
@@ -29,14 +31,15 @@ import { regionAt, regionWeights, regions } from './regions.js';
 import { waypoints } from './waypoints.js';
 
 const regionBounds = [
-  [100, 1700, ABYSS_BORDER + 100, southBorder],
-  [1800, shadowBorder, ABYSS_BORDER + 100, southBorder],
+  [100, plainsBorder, ABYSS_BORDER + 100, southBorder],
+  [plainsBorder + 100, shadowBorder, ABYSS_BORDER + 100, southBorder],
   [100, shadowBorder, 80, ABYSS_BORDER - 80],
   [shadowBorder, whiteBorder, 100, world.h - 100],
   [whiteBorder, sporeBorder, 100, world.h - 100],
   [sporeBorder, glassBorder, 100, world.h - 100],
-  [glassBorder, world.w, 100, world.h - 100],
+  [glassBorder, marchBorder, 100, world.h - 100],
   [100, shadowBorder, southBorder, world.h - 100],
+  [marchBorder, world.w, 100, world.h - 100],
 ];
 const loreNames = [
   ['The Shepherd’s Bell', 'The Broken Sundial', 'The Last Orchard'],
@@ -47,6 +50,7 @@ const loreNames = [
   ['The Sleeping Bloom', 'The Spore Oracle', 'The Root of Dreams'],
   ['The Singing Obelisk', 'The Glass Ossuary', 'The Hourglass Tomb'],
   ['The Cinder Throne', 'The Furnace Shrine', 'The Charred Crown'],
+  ['The Stirrup Cairn', 'The Paymaster’s Coffin', 'The Last Warm Stone'],
 ];
 const loreText = [
   [
@@ -89,6 +93,11 @@ const loreText = [
     'A shrine of cooling obsidian conceals the forge’s last offerings.',
     'The charred crown casts a gentle warmth in the burning wastes.',
   ],
+  [
+    'Nine hundred riders left their stirrups here. None of them came back for them, and all of them came back.',
+    'The dead were promised wages. Somebody kept the promise and then hid the chest.',
+    'One stone is still warm. Whoever slept here last meant to return by morning.',
+  ],
 ];
 export const discoveries = [],
   wildDecor = [];
@@ -119,6 +128,9 @@ const wildernessTypes = [
   ['skeletonArcher', 'boneguard', 'rareStalker'],
   ['boneguard', 'rareBrute', 'skeletonArcher'],
 ];
+// Creatures per biome, for its whole area.
+const WILDERNESS = 42,
+  FRONTIER_WILD = 62;
 export function discovered() {
   return (progress().discoveries ??= []);
 }
@@ -147,7 +159,7 @@ export function discoveryInteract() {
     grantCurrency('frostCrystal', 2);
     addRelic(
       equipmentBases[Math.floor(simRng() * equipmentBases.length)],
-      ['shadow', 'pale', 'glass', 'cinder'].includes(o.region) ? 'Epic' : 'Rare',
+      o.region === 'march' ? 'Legendary' : ['shadow', 'pale', 'glass', 'cinder'].includes(o.region) ? 'Epic' : 'Rare',
     );
   } else if (o.kind === 'sanctuary') {
     player.hp = player.max;
@@ -183,15 +195,19 @@ export function setupDiscoveries() {
         break;
       }
     }
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 3; i++) {
       for (let j = 0; j < 120; j++) {
         const q = point();
         if (regionAt(q.x, q.y).id !== reg.id || !worldClear(q.x, q.y, 350)) continue;
-        waypoints.push({ ...q, id: reg.id + '-outpost-' + i, name: reg.name + ' · ' + (i ? 'Far Watch' : 'Crossroads') });
+        waypoints.push({
+          ...q,
+          id: reg.id + '-outpost-' + i,
+          name: reg.name + ' · ' + ['Crossroads', 'Far Watch', 'Last Rest'][i],
+        });
         break;
       }
     }
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 12; i++) {
       for (let j = 0; j < 80; j++) {
         const q = point();
         if (!worldClear(q.x, q.y, 150)) continue;
@@ -207,7 +223,7 @@ export function setupDiscoveries() {
         pick = terrainHash(Math.floor(q.x), Math.floor(q.y), terrainSeed + 499);
       let k = 0,
         v = pick;
-      for (; k < 7; k++) {
+      for (; k < 8; k++) {
         v -= weights[k];
         if (v <= 0) break;
       }
@@ -218,7 +234,7 @@ export function setupDiscoveries() {
   for (const site of frontierSites) {
     const r = regions.findIndex((q) => q.id === site.id),
       b = regionBounds[r];
-    for (let i = 0; i < 22; i++) {
+    for (let i = 0; i < FRONTIER_WILD; i++) {
       for (let j = 0; j < 60; j++) {
         const x = b[0] + 150 + loreRng() * (b[1] - b[0] - 300),
           y = b[2] + 150 + loreRng() * (b[3] - b[2] - 300);
@@ -240,7 +256,7 @@ export function setupDiscoveries() {
   for (let r = 0; r < 5; r++) {
     const b = regionBounds[r],
       types = wildernessTypes[r];
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < WILDERNESS; i++) {
       for (let j = 0; j < 90; j++) {
         const x = b[0] + 100 + loreRng() * (b[1] - b[0] - 200),
           y = b[2] + 100 + loreRng() * (b[3] - b[2] - 200);

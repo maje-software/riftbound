@@ -4,15 +4,24 @@ import { drawArenaMob, drawShadowFog, drawShadowLand } from '../encounters/arena
 import { drawBloodEntity, drawBloodGround, drawBloodMechanics, drawBloodScreen } from '../encounters/blood.draw.js';
 import { drawFrontierHazards, drawFrontierLand, drawFrontierMob } from '../encounters/frontier.draw.js';
 import { drawMatriarchGround, drawMatriarchHazards, drawMatriarchMob } from '../encounters/matriarch.draw.js';
+import { drawMawGate, drawMawMob } from '../encounters/maw.draw.js';
 import { drawPaleLand, drawVoidEntity, drawVoidHazards, drawVoidScreen } from '../encounters/null.draw.js';
 import { drawHorror, drawRitualGround, drawRitualScreen } from '../encounters/ritual.draw.js';
+import { H, W, cam } from './canvas.js';
+import { drawElite } from './elites.js';
+import { drawPeople } from './quests.js';
+import { drawShapes } from './shapes.js';
 import { drawFront, drawSoldier } from './war.js';
 
 // ground: below everyone · mob(e): its enemies (reach: how far they stick out) · above: over everyone · screen: over the view
+const onScreen = (x, y, pad = 100) => x + pad >= cam.x && x - pad <= cam.x + W && y + pad >= cam.y && y - pad <= cam.y + H;
 let art = null; // filled on first use, because the drawing modules also import each other
 export function encounterArt() {
   return (art ??= {
     war: { ground: drawFront, mob: drawSoldier },
+    maw: { ground: drawMawGate, mob: drawMawMob, reach: 330 },
+    talk: { ground: drawPeople },
+    elites: { ground: () => drawShapes(onScreen), mob: drawElite, reach: 170 },
     arena: { ground: drawShadowLand, mob: drawArenaMob, above: drawShadowFog },
     void: { ground: drawPaleLand, mob: drawVoidEntity, above: drawVoidHazards, screen: drawVoidScreen, reach: 380 },
     matriarch: { ground: drawMatriarchGround, mob: drawMatriarchMob, above: drawMatriarchHazards, reach: 90 },

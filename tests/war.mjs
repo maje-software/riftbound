@@ -26,8 +26,8 @@ async function solo() {
   const r = await p.evaluate(() => {
     const D = window.__riftboundDebug, P = D.peek(), me = P.player, W = P.war, dt = 1 / 60, out = {}, prog = P.slots[0].progress;
     const men = (side, role) => P.enemies.filter(e => e.kind === 'soldier' && e.hp > 0 && (!side || e.side === side) && (!role || e.role === role));
-    const officer = (side, job) => P.officers.find(o => o.side === side && o.job === job), put = (x, y) => { D.keys({}); D.moveTo(null); D.teleport(x, y); };
-    const talk = o => { put(o.x, o.y + 35); D.step(dt); D.interact(); D.step(dt); };
+    const officer = (side, job) => P.people.find(o => o.side === side && o.job === job), put = (x, y) => { D.keys({}); D.moveTo(null); D.teleport(x, y); };
+    const talk = (o, ...ops) => { put(o.x, o.y + 35); D.step(dt); for (const op of ops) D.act({ type: 'talk', npc: o.id, op }); D.step(dt); D.closeTalk(); D.step(dt); };
     me.max = me.hp = 1e6;
     out.armies = [men('sun').length, men('moon').length]; out.standing = men().filter(e => D.collides(e.x, e.y, 10)).length;
     // Nobody helps: they march, fight, fall and come back.
@@ -37,25 +37,25 @@ async function solo() {
     for (let i = 0; i < 120; i++) { D.teleport(knight.x + 60, knight.y); me.energy = 100; D.aim(knight.x, knight.y); if (i % 20 === 0) D.cast(0); D.step(dt); friendly &&= men().every(e => e.friend); }
     out.neutral = friendly && me.hp === me.max;
     // The first E tells their cause, the second pledges the party.
-    const boss = officer('sun', 'commander'); talk(boss); out.asked = !prog.war.side; talk(boss); out.pledged = prog.war.side === 'sun'; D.step(dt);
+    const boss = officer('sun', 'commander'); talk(boss, 'cause'); out.asked = !prog.war?.side; talk(boss, 'pledge'); out.pledged = prog.war.side === 'sun'; D.step(dt);
     out.flags = men('moon').every(e => !e.friend) && men('sun').every(e => e.friend);
     // Orders: kill five.
-    talk(boss); out.order = prog.war.active; me.shotDamage = 5000;
+    talk(boss, 'orders', 'takeOrder'); out.order = prog.war.active; me.shotDamage = 5000;
     const slay = e => { for (let i = 0; i < 90 && e.hp > 0; i++) { D.teleport(e.x - 120, e.y); me.hp = me.max; me.energy = 100; D.aim(e.x, e.y); if (i % 15 === 0) D.cast(0); D.step(dt); } return e.hp <= 0; };
     const xp = me.xp + me.level * 1e4; for (let i = 0; i < 7; i++) { const e = men('moon').find(e => e.role !== 'captain'); if (e) slay(e); } out.slain = prog.war.have; out.xp = me.xp + me.level * 1e4 > xp;
-    const coins = P.slots[0].lootState.coins; talk(boss); out.paid = prog.war.step === 1 && !prog.war.active && prog.war.marks > 0 && P.slots[0].lootState.coins > coins;
+    const coins = P.slots[0].lootState.coins; talk(boss, 'orders'); out.paid = prog.war.step === 1 && !prog.war.active && prog.war.marks > 0 && P.slots[0].lootState.coins > coins;
     // Enemy soldiers hurt you.
     me.hp = me.max; me.inv = 0; const foe = men('moon', 'knight')[0]; for (let i = 0; i < 400 && me.hp === me.max; i++) { D.teleport(foe.x + 40, foe.y); me.inv = 0; D.step(dt); } out.hurt = me.max - me.hp;
     // A banner.
-    talk(boss); const i = W.banners.findIndex(q => q.owner !== 'sun'), at = { 0: [6600, 6080], 1: [7700, 6280], 2: [8800, 6000], 3: [9450, 5200], 4: [9650, 4300] }[i]; for (let k = 0; k < 60 && W.banners[i].owner !== 'sun'; k++) { for (const e of men('moon')) if (Math.hypot(e.x - at[0], e.y - at[1]) < 400) slay(e); me.hp = me.max; D.teleport(...at); D.step(dt, 60); } out.banner = W.banners[i].owner === 'sun' && prog.war.have === 1;
+    talk(boss, 'orders', 'takeOrder'); const i = W.banners.findIndex(q => q.owner !== 'sun'), at = [D.banners[i].x, D.banners[i].y]; for (let k = 0; k < 60 && W.banners[i].owner !== 'sun'; k++) { for (const e of men('moon')) if (Math.hypot(e.x - at[0], e.y - at[1]) < 400) slay(e); me.hp = me.max; D.teleport(...at); D.step(dt, 60); } out.banner = W.banners[i].owner === 'sun' && prog.war.have === 1;
     // Rank, gear and an escort from the stores.
-    prog.war.renown = 80; prog.war.marks = 9; const stores = officer('sun', 'stores'), bag = P.bag.length; talk(stores); talk(stores); out.gear = P.bag.slice(bag).map(q => q.name); me.hp = me.max; talk(stores); out.escort = men('sun').filter(e => e.escort !== undefined).length; out.marks = prog.war.marks;
-    put(4300, 5900); D.step(dt, 360); out.follows = men('sun').filter(e => e.escort !== undefined && Math.hypot(e.x - me.x, e.y - me.y) < 260).length; D.render();
+    prog.war.renown = 80; prog.war.marks = 9; const stores = officer('sun', 'stores'), bag = P.bag.length; talk(stores, 'stores'); talk(stores, 'stores'); out.gear = P.bag.slice(bag).map(q => q.name); me.hp = me.max; { put(stores.x, stores.y + 35); D.step(dt); D.act({ type: 'talk', npc: stores.id, op: 'shop' }); D.step(dt); D.closeTalk(); D.act({ type: 'buy', index: 0 }); D.step(dt); D.closeShop(); D.step(dt); } out.escort = men('sun').filter(e => e.escort !== undefined).length; out.marks = prog.war.marks;
+    put(stores.x + 330, stores.y); D.step(dt, 360); out.follows = men('sun').filter(e => e.escort !== undefined && Math.hypot(e.x - me.x, e.y - me.y) < 260).length; D.render();
     // All five banners: a siege; their captain falls, the war is won and starts again.
     for (const q of W.banners) { q.owner = 'sun'; q.hold = 1; } D.step(dt, 2); out.siege = W.siege?.by === 'sun'; prog.war.active = true; const cap = men('moon', 'captain')[0]; out.cap = !!cap; if (cap) slay(cap); D.step(dt, 3); out.won = W.wins.sun === 1 && !W.siege && W.banners.map(q => q.owner).join() === 'sun,sun,,moon,moon';
     out.status = document.getElementById('frontEvent').textContent;
     // The envoy ends it.
-    talk(P.envoy); talk(P.envoy); out.left = !prog.war.side; D.step(dt); out.peace = men().every(e => e.friend);
+    talk(P.people.find(o => o.job === 'envoy'), 'leaveAsk', 'leave'); out.left = !prog.war.side; D.step(dt); out.peace = men().every(e => e.friend);
     return out;
   });
   await b.close();
@@ -79,9 +79,9 @@ async function online() {
   await wait(500);
   const put = (x, y) => host.evaluate(([x, y]) => { const g = window.__riftboundDebug.peek().slots[1].avatar; g.max = g.hp = 1e6; g.x = x; g.y = y; g.tp = (g.tp || 0) + 1; }, [x, y]);
   // The guest pledges for the party.
-  const boss = await host.evaluate(() => { const o = window.__riftboundDebug.peek().officers.find(o => o.side === 'moon' && o.job === 'commander'); return [o.x, o.y + 35]; });
+  const boss = await host.evaluate(() => { const o = window.__riftboundDebug.peek().people.find(o => o.side === 'moon' && o.job === 'commander'); return [o.x, o.y + 35, o.id]; });
   await put(...boss); await wait(900);
-  for (let i = 0; i < 2; i++) { await guest.evaluate(() => window.__riftboundDebug.interact()); await wait(500); }
+  for (const op of ['cause', 'pledge']) { await guest.evaluate(a => window.__riftboundDebug.act({ type: 'talk', ...a }), { npc: boss[2], op }); await wait(500); }
   const side = [await host.evaluate(() => window.__riftboundDebug.peek().slots[0].progress.war?.side), await guest.evaluate(() => window.__riftboundDebug.peek().war.pledge)];
   check(side.every(s => s === 'moon'), `pledge: host ${side[0]}, guest ${side[1]}`);
   // The guest sees both armies, who is an enemy, the banners; and can be hit.

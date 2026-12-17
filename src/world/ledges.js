@@ -1,4 +1,5 @@
 // High ledges: steep rock towers on the ground map. Nobody can climb them; whoever can fly lands on top, where a chest waits.
+import { far } from '../core/constants.js';
 import { freeSpot } from './caves.js';
 import { chests } from './chests.js';
 import { addWall } from './collision.js';
@@ -12,12 +13,17 @@ const PLACES = [
   [10900, 900],
   [14600, 2300],
   [17000, 7300],
+  [2300, 7900],
+  [9000, 900],
+  [12100, 8600],
+  [15900, 700],
+  [2000, 2900],
 ];
 
 // Runs once at startup, called by main.js.
 export function setupLedges() {
   PLACES.forEach(([x, y], i) => {
-    const o = { ...freeSpot(x, y, 190), r: 130, seed: i * 2.7 + 1 };
+    const o = { ...freeSpot(far(x), far(y), 190), r: 130, seed: i * 2.7 + 1 };
     ledges.push(o);
     // The rim: a closed ring of short walls.
     const at = (k) => [o.x + Math.cos((k * 6.283) / 18) * o.r, o.y + Math.sin((k * 6.283) / 18) * o.r];

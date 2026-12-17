@@ -1,11 +1,10 @@
 // Breath of the Ancient One: hold space to fly. Climbing through the clouds, gliding down, landing.
-import { OVERWORLD_WIDTH, SKY } from '../core/constants.js';
+import { OVERWORLD_WIDTH, SKY, pocketAt } from '../core/constants.js';
 import { burst, gameSfx, toast } from '../core/events.js';
 import { clamp } from '../core/math.js';
 import { freeFlight } from '../core/session.js';
 import { player, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
-import { dungeonInside } from '../encounters/dungeon.js';
 import { encounterActive } from '../encounters/rules.js';
 import { progress } from './progress.js';
 import { inCave, mouths } from '../world/caves.js';
@@ -26,11 +25,11 @@ export const FLIGHT = {
 export const airborne = (p = player) => (p.alt || 0) > 0;
 const outOfReach = (p) => (p.alt || 0) > FLIGHT.aboveReach && layerOf(p.y) === 'ground' && !encounterActive();
 export const unreachable = () => outOfReach(player);
-const canFly = () => (!!progress().skyborne || freeFlight) && !dungeonInside(player.x, player.y) && blood.state !== 'summoning';
+const canFly = () => (!!progress().skyborne || freeFlight) && !pocketAt(player.x, player.y) && blood.state !== 'summoning';
 
 // Walls, water, trees and islands only matter on foot; a cave's rock matters always.
 function blockedInAir(x, y) {
-  if (dungeonInside(x, y) || x > OVERWORLD_WIDTH - player.r) return true;
+  if (pocketAt(x, y) || x > OVERWORLD_WIDTH - player.r) return true;
   return layerOf(y) === 'deep' && !inCave(x, y, player.r, true);
 }
 // The nearest place to stand, searched in growing circles.

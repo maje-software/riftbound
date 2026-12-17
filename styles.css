@@ -146,3 +146,38 @@ button.secondary:hover{border-color:var(--cyan)}
 
 /* The shared boss bar: health, mood (angry) and parts such as the Matriarch's cubs */
 #bossCard{position:absolute;top:18px;left:50%;transform:translateX(-50%);width:min(460px,66vw);padding:10px 14px;display:none;text-align:center;background:#0e1a26e8;border-color:#9fd0ec}#bossCard .fill{background:linear-gradient(90deg,#3c7ea8,#d3f0ff)}#bossCard.angry .fill{background:linear-gradient(90deg,#8e2a1c,#ff9b5c)}#bossCard.angry{border-color:#ff9b5c}#bossCard.spirit .fill{background:linear-gradient(90deg,#1f5fd0,#9ff0ff)}#bossCard.spirit{border-color:#69b8ff;box-shadow:0 0 26px #3f9dff66}#bossCard .status{font-size:11px;color:#d7ecf8}#bossCard .parts{display:flex;gap:14px;justify-content:center;margin-top:7px;font-size:10px;color:#b9d6e6}#bossCard .parts span{display:flex;align-items:center;gap:6px}#bossCard .parts i{width:90px;height:5px;border-radius:3px;background:#ffffff22;overflow:hidden}#bossCard .parts em{font-style:normal}#bossCard .parts b{display:block;height:100%;background:#9fe0ff}#bossCard .parts .dead{opacity:.45;text-decoration:line-through}
+
+/* The small map: size by dragging its corner */
+#mapFrame{position:absolute;right:14px;bottom:14px;pointer-events:auto;border:3px solid #8b6f3c;border-radius:10px;box-shadow:0 0 0 2px #1a130a,0 0 0 4px #c9a65a66,0 10px 34px #000a;line-height:0;background:#0b1520;z-index:2}
+#mapFrame canvas{display:block;border-radius:7px;cursor:crosshair}
+#mapFrame .grip{position:absolute;left:-9px;top:-9px;width:22px;height:22px;cursor:nwse-resize;border-left:5px solid #e8c873;border-top:5px solid #e8c873;border-radius:8px 0 0 0;touch-action:none}
+#mapFrame .mapButtons{position:absolute;right:5px;top:5px;display:flex;flex-direction:column;gap:4px}
+#mapFrame button{width:22px;height:22px;padding:0;border-radius:6px;font-size:13px;line-height:20px;background:#1a2430d9;color:#f2dfae;border:1px solid #c9a65a88;box-shadow:none}
+#mapFrame button:hover{background:#3a4a5c}
+#mapFrame .pinned{position:absolute;left:8px;bottom:7px;font:bold 11px/1 system-ui;color:#ffb8f4;text-shadow:0 1px 3px #000}
+#atlas{position:relative;border:3px solid #8b6f3c;border-radius:10px;overflow:hidden;box-shadow:inset 0 0 40px #000}
+#atlas canvas{display:block;width:100%;touch-action:none}
+.mapTip{display:none;position:absolute;pointer-events:none;padding:5px 9px;border-radius:6px;background:#0a1018f2;border:1px solid #c9a65a;color:#f6e6bd;font-size:11px;white-space:nowrap}
+/* Conversations */
+#dialogue{display:none;position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:12;width:min(900px,calc(100vw - 28px));min-height:236px;padding:16px 20px;gap:20px;align-items:flex-end;background:linear-gradient(160deg,#1c1a20f5,#0c0e16f5);border:2px solid #a5833f;border-radius:16px;box-shadow:0 0 0 4px #17110a,0 24px 80px #000c;cursor:pointer;animation:rise .22s ease-out}
+@keyframes rise{from{opacity:0;transform:translate(-50%,24px)}}
+#dialogue canvas{flex:0 0 auto;width:200px;height:230px;margin-top:-64px;border-radius:12px;border:2px solid #a5833f;background:radial-gradient(circle at 50% 35%,#4a4250,#16131c);box-shadow:0 8px 30px #000a}
+#dialogue .words{flex:1;align-self:stretch;display:flex;flex-direction:column;min-width:0}
+#dialogue header b{font:bold 20px Georgia,serif;color:#ffe09a}#dialogue header small{margin-left:10px;color:#a99b80;font-style:italic}
+#dialogue p{flex:1;margin:10px 0 6px;min-height:74px;font:18px/1.5 Georgia,serif;color:#f3ead8;transition:opacity .2s,transform .2s}
+#dialogue p.gone{opacity:0;transform:translateY(-12px)}#dialogue p.note{font:italic 14px/1.5 system-ui;color:#a9c4d6}
+#dialogue .more{height:16px;text-align:right;font:bold 11px system-ui;letter-spacing:.14em;color:#e8c873;animation:pulse 1.1s infinite alternate}
+@keyframes pulse{from{opacity:.4}}
+#dialogue .answers{display:grid;gap:6px;max-height:36vh;overflow:auto}
+#dialogue .answer{display:flex;gap:10px;align-items:baseline;text-align:left;padding:9px 12px;background:#26303cd9;color:#eadfc8;border:1px solid #5d6b78;box-shadow:none;font:600 14px/1.35 system-ui;letter-spacing:0;border-radius:9px}
+#dialogue .answer:hover{border-color:#ffe09a;background:#33404e}
+#dialogue .answer.quest{color:#ffe08a;border-color:#a5833f}#dialogue .answer.danger{color:#ffb0a0;border-color:#a04a3c}#dialogue .answer.dim{color:#b8c0c8}
+#dialogue .answer small{display:block;margin-top:4px;font-weight:400;font-size:12px;color:#b9c6d0;white-space:pre-line}
+#speechLine{position:fixed;left:50%;top:31%;transform:translate(-50%,-8px);z-index:6;max-width:min(720px,90vw);text-align:center;opacity:0;transition:.4s;pointer-events:none;font:italic 21px/1.4 Georgia,serif;color:#fff6dc;text-shadow:0 2px 4px #000,0 0 16px #000}
+#speechLine.show{opacity:1;transform:translate(-50%,0)}#speechLine b{display:block;font:bold 11px system-ui;letter-spacing:.3em;color:#ffd76a}
+@media(max-width:700px){#dialogue canvas{width:96px;height:112px;margin-top:-40px}#dialogue p{font-size:15px}#mapFrame{bottom:190px}}
+/* Guide and tracker */
+#tracker>div{margin-top:8px;padding-top:7px;border-top:1px solid #ffffff1c;font-size:11px;line-height:1.4;color:#b9cddd}#tracker b{display:block;color:#ffd23c}#tracker .done b{color:#9affb0}
+#frontPanel nav.guideTabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}.guideTabs button{padding:7px 12px;font-size:11px;background:#16293a;color:#cfe0ee;border:1px solid #48647a;box-shadow:none}.guideTabs button.on{background:#e8c873;color:#1c1408}
+.guideTable{width:100%;border-collapse:collapse;font-size:12px;line-height:1.45}.guideTable th{text-align:left;color:#e8c873;font-size:10px;letter-spacing:.1em}.guideTable td,.guideTable th{padding:8px 9px;border-bottom:1px solid #ffffff18;vertical-align:top}.guideTable .num{font-size:16px;font-weight:800;color:#fff;text-align:right}
+#frontHud nav{flex-wrap:wrap;gap:4px}#frontHud nav button{padding:5px 7px;font-size:9px;letter-spacing:.04em}

@@ -4,11 +4,15 @@ import { addDamageNumber, burst, toast, uiChanged } from '../core/events.js';
 import { baseStats, curSlot, gear, player, skills, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { frontierSites } from '../encounters/frontier.js';
+import { tonicGives } from '../items/tonics.js';
+import { faithGives } from './faith.js';
 import { classOf, raceOf } from './origins.js';
 import { discovered } from '../world/discoveries.js';
 import { shards } from '../world/map.js';
 import { regionAt, regions } from '../world/regions.js';
 
+export const UNBURNT = 'Vestments of the Unburnt';
+export const setPieces = (name) => Object.values(gear).filter((i) => i?.set === name).length;
 export function statTotals() {
   const total = { ...baseStats };
   if (player.classId) {
@@ -20,9 +24,16 @@ export function statTotals() {
   }
   for (const item of Object.values(gear))
     if (item && item.stats) for (const [k, v] of Object.entries(item.stats)) total[k] = (total[k] || 0) + v;
-  const setCount = Object.values(gear).filter((i) => i?.set === 'Covenant of the Abyss').length;
-  if (setCount >= 2) total.defense += 10;
-  if (setCount >= 4) total.haste += 12;
+  const abyss = setPieces('Covenant of the Abyss'),
+    unburnt = setPieces(UNBURNT); // six pieces: +15% damage (player/combat.js)
+  if (abyss >= 2) total.defense += 10;
+  if (abyss >= 4) total.haste += 12;
+  if (unburnt >= 2) total.defense += 14;
+  if (unburnt >= 4) {
+    total.haste += 15;
+    total.crit += 8;
+  }
+  for (const k of ['defense', 'haste', 'crit']) total[k] += faithGives(k) + tonicGives(k);
   total.vitality = player.max;
   total.attack = player.shotDamage;
   return total;
@@ -131,17 +142,17 @@ export function setupProgress() {
       desc: 'Complete the Verdant Covenant dungeon (level 25–30).',
       goal: 1,
       value: () => +progress().bosses.includes('verdant'),
-      xp: 80,
-      coins: 40,
+      xp: 200,
+      coins: 120,
     },
     {
       id: 'explore',
       name: 'A World Beyond the Hollow',
-      desc: 'Discover all eight regions.',
-      goal: 8,
+      desc: 'Discover all nine regions.',
+      goal: 9,
       value: () => progress().visited.length,
-      xp: 16,
-      coins: 12,
+      xp: 40,
+      coins: 36,
     },
     {
       id: 'treasure',
@@ -149,8 +160,8 @@ export function setupProgress() {
       desc: 'Open eight treasure chests.',
       goal: 8,
       value: () => progress().chests,
-      xp: 10,
-      coins: 12,
+      xp: 25,
+      coins: 36,
     },
     {
       id: 'warden',
@@ -158,8 +169,8 @@ export function setupProgress() {
       desc: 'Defeat the Rift Warden.',
       goal: 1,
       value: () => +progress().bosses.includes('warden'),
-      xp: 15,
-      coins: 15,
+      xp: 38,
+      coins: 45,
     },
     {
       id: 'god',
@@ -167,8 +178,8 @@ export function setupProgress() {
       desc: 'Defeat Amathis and N’Zhaloth.',
       goal: 2,
       value: () => +progress().bosses.includes('blood') + +progress().bosses.includes('horror'),
-      xp: 35,
-      coins: 25,
+      xp: 88,
+      coins: 75,
     },
     {
       id: 'matriarch',
@@ -176,8 +187,8 @@ export function setupProgress() {
       desc: 'Defeat the Armored Matriarch in the Pale Exile.',
       goal: 1,
       value: () => +progress().bosses.includes('matriarch'),
-      xp: 40,
-      coins: 25,
+      xp: 100,
+      coins: 75,
     },
     {
       id: 'arena',
@@ -185,8 +196,8 @@ export function setupProgress() {
       desc: 'Clear arena wave five.',
       goal: 5,
       value: () => progress().arenaBest,
-      xp: 25,
-      coins: 20,
+      xp: 63,
+      coins: 60,
     },
     ...frontierSites.map((s) => ({
       id: s.id,
@@ -194,8 +205,8 @@ export function setupProgress() {
       desc: 'Complete ' + s.name + '.',
       goal: 1,
       value: () => progress().events[s.id],
-      xp: 22,
-      coins: 16,
+      xp: 55,
+      coins: 48,
     })),
     {
       id: 'starfall',
@@ -203,8 +214,8 @@ export function setupProgress() {
       desc: 'Complete three Starfalls.',
       goal: 3,
       value: () => progress().starfalls,
-      xp: 24,
-      coins: 20,
+      xp: 60,
+      coins: 60,
     },
     {
       id: 'null',
@@ -212,8 +223,8 @@ export function setupProgress() {
       desc: 'Defeat NULL three times.',
       goal: 3,
       value: () => progress().voidWins,
-      xp: 65,
-      coins: 40,
+      xp: 163,
+      coins: 120,
     },
     {
       id: 'relic8',
@@ -221,8 +232,8 @@ export function setupProgress() {
       desc: 'Discover eight ancient landmarks with E.',
       goal: 8,
       value: () => discovered().length,
-      xp: 24,
-      coins: 18,
+      xp: 60,
+      coins: 54,
     },
     {
       id: 'relic24',
@@ -230,8 +241,8 @@ export function setupProgress() {
       desc: 'Discover all 24 ancient landmarks.',
       goal: 24,
       value: () => discovered().length,
-      xp: 60,
-      coins: 40,
+      xp: 150,
+      coins: 120,
     },
     {
       id: 'roads',
@@ -239,8 +250,8 @@ export function setupProgress() {
       desc: 'Attune 18 waypoints.',
       goal: 18,
       value: () => progress().waypoints.length,
-      xp: 35,
-      coins: 24,
+      xp: 88,
+      coins: 72,
     },
     ...regions.map((r) => ({
       id: 'survey-' + r.id,
@@ -248,8 +259,8 @@ export function setupProgress() {
       desc: 'Discover the three relics in this region.',
       goal: 3,
       value: () => discovered().filter((id) => id.startsWith(r.id + '-')).length,
-      xp: 12,
-      coins: 9,
+      xp: 30,
+      coins: 27,
     })),
   ];
 }

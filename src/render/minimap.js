@@ -1,67 +1,358 @@
-// The small map in the corner and the dark edges of the screen. Same size however far the camera is zoomed out.
-import { OVERWORLD_WIDTH, world } from '../core/constants.js';
+// The map: painting any part of the world with its signs (the small map in the corner and the atlas share this), and the dark
+// edges of the screen. The frame around the small map, its size and zoom: ui/mapFrame.js.
+import { DUNGEON_BOUNDS, OVERWORLD_WIDTH, pocketAt, terrainStep, world } from '../core/constants.js';
 import { clamp } from '../core/math.js';
-import { localSlot, player, slots } from '../core/state.js';
+import { localSlot, player, slots, state } from '../core/state.js';
 import { worldBloodAmount } from '../encounters/blood.js';
-import { dungeonInside } from '../encounters/dungeon.js';
 import { fights } from '../encounters/fights.js';
-import { ctx, zoom } from './canvas.js';
-import { terrainCanvas } from './ground.js';
-import { weather } from './weather.js';
-import { groundY } from '../world/layers.js';
+import { progress } from '../player/progress.js';
+import { people } from '../quests/people.js';
+import { markOf } from '../quests/talk.js';
+import { CITY, buildings, cityWalls, roads } from '../world/city.js';
+import { groundY, layerOf, onGround } from '../world/layers.js';
 import { enemies, shards, shrine, traders } from '../world/map.js';
+import { regions } from '../world/regions.js';
 import { rivers } from '../world/rivers.js';
+import { MAW_ARENA, MAW_CHOIR, MAW_HALLS } from '../world/sanctuary.js';
+import { strongholds } from '../world/strongholds.js';
+import { waypoints } from '../world/waypoints.js';
+import { H, W, cam, ctx, zoom } from './canvas.js';
+import { groundTextures, terrainCanvas } from './ground.js';
+import { weather } from './weather.js';
 
-let vignetteCache = null;
-export function drawMinimap() {
-  const W = innerWidth,
-    H = innerHeight;
-  ctx.save();
-  ctx.scale(1 / zoom, 1 / zoom);
-  const mw = 130,
-    mh = 94,
-    mx = W - mw - 20,
-    my = H - mh - 18;
-  ctx.fillStyle = worldBloodAmount() > 0 ? '#310b18dd' : '#07131dcc';
-  ctx.fillRect(mx, my, mw, mh);
-  ctx.strokeStyle = worldBloodAmount() > 0 ? '#c94b6088' : '#92c6bd88';
-  ctx.strokeRect(mx, my, mw, mh);
-  const dot = (x, y, c, r = 3) => {
-    ctx.fillStyle = c;
-    ctx.beginPath();
-    ctx.arc(mx + (x / OVERWORLD_WIDTH) * mw, my + (groundY(y) / world.h) * mh, r, 0, Math.PI * 2);
-    ctx.fill();
+// ---- The sheet: terrain, rivers, roads and walls, painted once -------------------------------------------------------------
+let sheet = null;
+const SHEET = 2400;
+function makeSheet() {
+  const c = terrainCanvas(SHEET, Math.round((SHEET * world.h) / OVERWORLD_WIDTH)),
+    g = c.getContext('2d'),
+    k = SHEET / OVERWORLD_WIDTH;
+  g.filter = 'brightness(1.45) saturate(0.6) contrast(0.9)';
+  g.drawImage(groundTextures[0], 0, 0, OVERWORLD_WIDTH / terrainStep, groundTextures[0].height, 0, 0, c.width, c.height);
+  g.filter = 'none';
+  // The snow would outshine every sign on it.
+  g.globalCompositeOperation = 'darken';
+  g.fillStyle = '#b9bccb';
+  g.fillRect(0, 0, c.width, c.height);
+  g.globalCompositeOperation = 'source-over';
+  g.scale(k, k);
+  g.lineJoin = g.lineCap = 'round';
+  const path = (points) => {
+    g.beginPath();
+    for (const p of points) g.lineTo(p.x ?? p[0], p.y ?? p[1]);
+    g.stroke();
   };
-  for (const f of fights()) for (const mark of f.marks?.() || []) dot(...mark);
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = worldBloodAmount() > 0 ? '#a3304a' : '#5aa3bd';
-  for (const { course } of rivers) {
-    ctx.beginPath();
-    for (const [x, y] of course) ctx.lineTo(mx + clamp(x / OVERWORLD_WIDTH, 0, 1) * mw, my + clamp(y / world.h, 0, 1) * mh);
-    ctx.stroke();
+  for (const [color, w] of [
+    ['#12303f', 190],
+    ['#5fb4d8', 120],
+  ]) {
+    g.strokeStyle = color;
+    g.lineWidth = w;
+    for (const r of rivers) path(r.course);
   }
-  for (const t of traders) dot(t.x, t.y, '#e5b962', 3);
+  for (const [color, w] of [
+    ['#2a1f14aa', 110],
+    ['#d9bd86', 56],
+  ]) {
+    g.strokeStyle = color;
+    g.lineWidth = w;
+    for (const r of roads) path(r.points);
+  }
+  for (const { x, y, r, fill, line } of [
+    { ...CITY, fill: '#c9a86a', line: '#4a3418' },
+    ...strongholds.map((s) => ({
+      x: s.x,
+      y: s.y,
+      r: 1100,
+      fill: s.side === 'sun' ? '#d88a3a' : '#6f62c0',
+      line: s.side === 'sun' ? '#5a2416' : '#221e4a',
+    })),
+  ]) {
+    g.fillStyle = fill;
+    g.strokeStyle = line;
+    g.lineWidth = 90;
+    g.beginPath();
+    g.arc(x, y, r, 0, 6.283);
+    g.fill();
+    g.stroke();
+  }
+  return c;
+}
+
+// Streets and houses of the three cities, when one looks closely.
+const ROOFS = { keep: '#e8d2a0', temple: '#f2dfa4', stall: '#e0b060' };
+function paintCities(g, X, Y, k, seen) {
+  for (const s of [...strongholds, { ...CITY, buildings, walls: cityWalls, side: 'home' }]) {
+    if (!seen(X(s.x), Y(s.y), 1250 * k)) continue;
+    const [floor, wall, house] = {
+      sun: ['#cbb084', '#7a4a26', '#b4472f'],
+      moon: ['#6c6f9e', '#25254a', '#8a7ae0'],
+      home: ['#b9a886', '#5a4c3a', '#b06a3c'],
+    }[s.side];
+    g.fillStyle = floor;
+    g.beginPath();
+    g.arc(X(s.x), Y(s.y), (s.side === 'home' ? CITY.r : 1100) * k, 0, 6.283);
+    g.fill();
+    g.strokeStyle = wall;
+    g.lineWidth = Math.max(3, 34 * k);
+    g.beginPath();
+    for (const w of s.walls) {
+      g.moveTo(X(w.x), Y(w.y));
+      g.lineTo(X(w.x2), Y(w.y2));
+    }
+    g.stroke();
+    g.strokeStyle = '#0008';
+    g.lineWidth = 1;
+    for (const b of s.buildings) {
+      g.fillStyle = ROOFS[b.kind] || house;
+      g.fillRect(X(b.x - b.w / 2), Y(b.y) - b.h * 0.75 * k, b.w * k, b.h * 0.75 * k);
+      g.strokeRect(X(b.x - b.w / 2), Y(b.y) - b.h * 0.75 * k, b.w * k, b.h * 0.75 * k);
+    }
+  }
+}
+
+// ---- Signs -------------------------------------------------------------------------------------------------------------------
+const dot = (g, x, y, r, color) => {
+  g.fillStyle = color;
+  g.strokeStyle = '#0a0c12';
+  g.lineWidth = 1.2;
+  g.beginPath();
+  g.arc(x, y, r, 0, 6.283);
+  g.fill();
+  g.stroke();
+};
+function sign(g, x, y, text, color, size = 15) {
+  g.font = `900 ${size}px Georgia`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  // Names near the edge of the world stay readable.
+  if (text.length > 2) x = Math.max(x, g.measureText(text).width / 2 + 6);
+  g.lineWidth = 4;
+  g.strokeStyle = '#140d05';
+  g.strokeText(text, x, y);
+  g.fillStyle = color;
+  g.fillText(text, x, y);
+}
+function diamond(g, x, y, r, color) {
+  g.fillStyle = color;
+  g.strokeStyle = '#0a0c12';
+  g.lineWidth = 1.2;
+  g.beginPath();
+  g.moveTo(x, y - r);
+  g.lineTo(x + r, y);
+  g.lineTo(x, y + r);
+  g.lineTo(x - r, y);
+  g.closePath();
+  g.fill();
+  g.stroke();
+}
+function arrow(g, x, y, a, color, r = 7) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(a);
+  g.fillStyle = color;
+  g.strokeStyle = '#0a0c12';
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(r * 1.35, 0);
+  g.lineTo(-r, r * 0.85);
+  g.lineTo(-r * 0.45, 0);
+  g.lineTo(-r, -r * 0.85);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  g.restore();
+}
+export const pin = { at: null }; // the place that the player marked
+// Marks of people change slowly; asking again a few times a second is enough.
+const asked = { at: -1, list: [] };
+function questGivers() {
+  if (state.time - asked.at > 0.7 || state.time < asked.at) {
+    asked.at = state.time;
+    asked.list = people.map((p) => [p, p.secret ? '' : markOf(p)]).filter(([, m]) => m && m !== '…');
+  }
+  return asked.list;
+}
+
+// Paints the part of the world around (view.x, view.y), view.scale pixels per unit of the world, w × h pixels big.
+// Returns the signs with a name, for pointing at them: [{ x, y, name, waypoint }].
+export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
+  sheet ??= makeSheet();
+  const named = [],
+    X = (x) => w / 2 + (x - view.x) * view.scale,
+    Y = (y) => h / 2 + (groundY(y) - view.y) * view.scale,
+    seen = (x, y, pad = 12) => x > -pad && y > -pad && x < w + pad && y < h + pad,
+    layer = layerOf(player.y),
+    pocket = pocketAt(player.x, player.y),
+    blood = worldBloodAmount();
+  g.save();
+  g.fillStyle = '#0b1520';
+  g.fillRect(0, 0, w, h);
+  const put = (x, y, name, draw, extra) => {
+    const px = X(x),
+      py = Y(y);
+    if (!seen(px, py)) return;
+    draw(px, py);
+    if (name) named.push({ x: px, y: py, name, ...extra });
+  };
+  if (!pocket) {
+    const k = SHEET / OVERWORLD_WIDTH;
+    g.globalAlpha = layer === 'ground' ? 1 : 0.22;
+    g.imageSmoothingEnabled = true;
+    g.drawImage(
+      sheet,
+      0,
+      0,
+      sheet.width,
+      sheet.height,
+      X(0),
+      h / 2 - view.y * view.scale,
+      (sheet.width / k) * view.scale,
+      (sheet.height / k) * view.scale,
+    );
+    g.globalAlpha = 1;
+    if (blood > 0) {
+      g.fillStyle = `rgba(120,0,24,${blood * 0.4})`;
+      g.fillRect(0, 0, w, h);
+    }
+  }
+  if (pocket) {
+    // A simple plan of the halls inside.
+    g.fillStyle = pocket === 'maw' ? '#d9c79a' : '#2f5b41';
+    if (pocket === 'maw') {
+      for (const [l, t, r, b] of MAW_HALLS) g.fillRect(X(MAW_ARENA.x + l), Y(t), (r - l) * view.scale, (b - t) * view.scale);
+      for (const o of [MAW_CHOIR, MAW_ARENA]) {
+        g.beginPath();
+        g.arc(X(o.x), Y(o.y), o.r * view.scale, 0, 6.283);
+        g.fill();
+      }
+    } else
+      g.fillRect(
+        X(DUNGEON_BOUNDS.left),
+        Y(DUNGEON_BOUNDS.top),
+        (DUNGEON_BOUNDS.right - DUNGEON_BOUNDS.left) * view.scale,
+        (DUNGEON_BOUNDS.bottom - DUNGEON_BOUNDS.top) * view.scale,
+      );
+  }
+  if (!pocket && layer === 'ground') {
+    if (view.scale > 0.045) paintCities(g, X, Y, view.scale, seen);
+    if (names)
+      for (const [x, y, text, color] of regionNames())
+        put(x, y, '', (px, py) => sign(g, px, py, text, color, clamp(view.scale * 470, 10, 20)));
+    for (const p of waypoints)
+      put(
+        p.x,
+        p.y,
+        p.name,
+        (x, y) => diamond(g, x, y, small ? 4 : 6, progress().waypoints.includes(p.id) ? '#8dffe0' : '#8a93a0'),
+        { waypoint: p.id },
+      );
+    if (view.scale > 0.05)
+      for (const t of traders) put(t.x, t.y, t.name + ' · trader', (x, y) => sign(g, x, y, '◈', '#ffd477', 13));
+    // Shopkeepers and priests, when one looks closely enough.
+    if (view.scale > 0.085)
+      for (const p of people)
+        if (!p.secret && (p.vendor || p.faith))
+          put(p.x, p.y, `${p.name} · ${p.title}`, (x, y) =>
+            sign(g, x, y, p.vendor ? '◈' : '✦', p.vendor ? '#ffd477' : '#d8ccff', 13),
+          );
+    put(shrine.x, shrine.y, 'The Beacon', (x, y) => dot(g, x, y, 4, '#ffe18a'));
+    for (const s of shards) if (!s.got) put(s.x, s.y, 'Ember Shard', (x, y) => diamond(g, x, y, 5, '#6ffff0'));
+  }
+  for (const f of fights()) {
+    for (const [x, y, color, r = 3, mark] of f.marks?.() || [])
+      put(x, y, '', (px, py) =>
+        mark ? sign(g, px, py, mark, color, 19) : dot(g, px, py, Math.min(r + (small ? 0 : 1), 12), color),
+      );
+    if (names && !pocket && layer === 'ground')
+      for (const [x, y, text, color] of f.names?.() || []) put(x, y, text, (px, py) => sign(g, px, py - 13, text, color, 12));
+  }
+  if (!pocket && layer === 'ground') {
+    if (names) put(CITY.x, CITY.y, CITY.name, (px, py) => sign(g, px, py - 13, CITY.name, '#f5d492', 12));
+    for (const [p, m] of questGivers()) put(p.x, p.y, p.name, (x, y) => sign(g, x, y, m, '#ffd23c', small ? 16 : 20));
+  }
+  // Foes and soldiers, close up only.
+  if (view.scale > 0.045)
+    for (const e of enemies)
+      if (e.hp > 0 && Math.abs(e.x - player.x) < 1500 && Math.abs(e.y - player.y) < 1200)
+        put(e.x, e.y, '', (x, y) =>
+          dot(g, x, y, e.kind === 'elite' ? 3.4 : 2.2, e.friend ? (e.side === 'sun' ? '#f0a93c' : '#a695ff') : '#ff4a5c'),
+        );
+  // What the screen shows.
+  if (!names || view.scale > 0.03) {
+    g.strokeStyle = '#ffffff88';
+    g.lineWidth = 1.2;
+    g.strokeRect(X(cam.x), Y(cam.y), W * view.scale, H * view.scale);
+  }
+  if (pin.at && layer === 'ground' && !pocket) {
+    g.strokeStyle = '#ff9cf0';
+    g.lineWidth = 2;
+    g.setLineDash([5, 5]);
+    g.beginPath();
+    g.moveTo(X(player.x), Y(player.y));
+    g.lineTo(X(pin.at.x), Y(pin.at.y));
+    g.stroke();
+    g.setLineDash([]);
+    dot(g, X(pin.at.x), Y(pin.at.y), 5 + Math.sin(performance.now() / 200), '#ff9cf0');
+  }
   for (const s of slots)
-    if (s !== localSlot && !s.sim.dead) if (!dungeonInside(s.avatar.x, s.avatar.y)) dot(s.avatar.x, s.avatar.y, s.color, 3);
-  dot(player.x, player.y, '#ffffff', 3);
-  dot(shrine.x, shrine.y, '#ffe18a', 3);
-  shards.filter((s) => !s.got).forEach((s) => dot(s.x, s.y, '#6ffff0', 3));
-  for (const e of enemies) if (e.kind === 'dogmonkey' && e.hp > 0) dot(e.x, e.y, '#ff426b', 2);
-  // Cached gradient (rebuild only after viewport resize).
-  if (!vignetteCache || vignetteCache.w !== W || vignetteCache.h !== H) {
-    const c = terrainCanvas(384, Math.max(1, Math.round((384 * H) / W))),
+    if (s !== localSlot && !s.sim.dead && pocketAt(s.avatar.x, s.avatar.y) === pocket)
+      put(s.avatar.x, s.avatar.y, s.name, (x, y) => arrow(g, x, y, s.avatar.face || 0, s.color, 6));
+  put(player.x, player.y, '', (x, y) => arrow(g, x, y, player.face || 0, '#ffffff'));
+  g.restore();
+  return named;
+}
+const regionNames = () => [
+  [3000, 7000, 'SUNLIT PLAINS', '#e6f0b0'],
+  [8600, 5000, 'DROWNED HOLLOW', '#b8dfe8'],
+  [5600, 1250, 'CRIMSON-FROST ABYSS', '#ff9ab0'],
+  [14600, 8800, 'SHADOW WASTES', '#cdb6ff'],
+  [20100, 11200, 'PALE EXILE', '#ffffff'],
+  [25300, 9300, 'LUMINOUS MYCELIUM', '#9affd6'],
+  [29300, 11200, 'SHATTERED MERIDIAN', '#ffd59a'],
+  [5600, 13700, 'CINDER SEA', '#ff9a70'],
+  [33600, 8900, 'THE DEATHLESS MARCH', '#b4fff0'],
+];
+export const regionList = () => regions.map((r) => r.name);
+// Keeps a view inside the world.
+export function fitView(view, w, h) {
+  view.scale = clamp(view.scale, Math.max(w / OVERWORLD_WIDTH, h / world.h) * 0.999, 0.4);
+  const hw = w / 2 / view.scale,
+    hh = h / 2 / view.scale;
+  if (!pocketAt(player.x, player.y)) {
+    view.x = clamp(view.x, hw, Math.max(hw, OVERWORLD_WIDTH - hw));
+    view.y = clamp(view.y, hh, Math.max(hh, world.h - hh));
+  }
+  return view;
+}
+export const mapCentre = () => ({ x: player.x, y: groundY(player.y) });
+export const onMap = () => onGround(player) && !pocketAt(player.x, player.y);
+
+// ---- The dark edges of the screen ------------------------------------------------------------------------------------------------
+let vignetteCache = null;
+export function drawVignette() {
+  const w = innerWidth,
+    h = innerHeight;
+  if (!vignetteCache || vignetteCache.w !== w || vignetteCache.h !== h) {
+    const c = terrainCanvas(384, Math.max(1, Math.round((384 * h) / w))),
       g = c.getContext('2d'),
-      w = c.width,
-      h = c.height,
-      gr = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.2, w / 2, h / 2, Math.max(w, h) * 0.72);
+      gr = g.createRadialGradient(
+        c.width / 2,
+        c.height / 2,
+        Math.min(c.width, c.height) * 0.2,
+        c.width / 2,
+        c.height / 2,
+        Math.max(c.width, c.height) * 0.72,
+      );
     gr.addColorStop(0, '#0000');
     gr.addColorStop(1, '#02080c99');
     g.fillStyle = gr;
-    g.fillRect(0, 0, w, h);
-    vignetteCache = { w: W, h: H, c };
+    g.fillRect(0, 0, c.width, c.height);
+    vignetteCache = { w, h, c };
   }
+  ctx.save();
+  ctx.scale(1 / zoom, 1 / zoom);
   ctx.globalAlpha = 1 - weather.sun * 0.6; // brighter edges in the sun
-  ctx.drawImage(vignetteCache.c, 0, 0, W, H);
-  ctx.globalAlpha = 1;
+  ctx.drawImage(vignetteCache.c, 0, 0, w, h);
   ctx.restore();
 }

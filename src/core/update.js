@@ -2,11 +2,10 @@
 import { tickEnemyShots } from '../combat/hazards.js';
 import { applyActions } from './actions.js';
 import { followPlayer } from './camera.js';
-import { DEATH_DURATION, whiteBorder } from './constants.js';
+import { DEATH_DURATION, pocketAt, whiteBorder } from './constants.js';
 import { alivePlayers, everyoneDown, nearestAlive, ownerOf, pickAlive } from './party.js';
 import { NET } from './session.js';
 import { asPlayer, frostNovaFx, pickups, player, projectiles, slots, state } from './state.js';
-import { dungeonInside } from '../encounters/dungeon.js';
 import { fightOf, fights } from '../encounters/fights.js';
 import { ritual } from '../encounters/ritual.js';
 import { encounterActive } from '../encounters/rules.js';
@@ -28,6 +27,7 @@ import { inCity } from '../world/city.js';
 import { onGround } from '../world/layers.js';
 import { cows, enemies } from '../world/map.js';
 
+const RESTS = 2200;
 export function update(dt) {
   if (NET.role === 'guest') {
     guestUpdate(dt);
@@ -58,7 +58,8 @@ export function update(dt) {
   if (slots.length === 1 && state.talentsPaused) return; // menus pause the game only in solo
   state.time += dt;
   // Cows are neutral by default. They roam peacefully until a player attack hits one.
-  for (const cow of cows) asPlayer(nearestAlive(cow), () => updateCow(cow, dt));
+  for (const cow of cows)
+    if (slots.some((s) => Math.abs(s.avatar.x - cow.x) < RESTS)) asPlayer(nearestAlive(cow), () => updateCow(cow, dt));
   if (!state.started || state.won) return;
   for (const s of alivePlayers()) asPlayer(s, () => tickPlayerTimers(dt));
   for (const f of fights()) {
@@ -66,7 +67,7 @@ export function update(dt) {
     if (f.freezes?.() || everyoneDown()) return;
   }
   for (const slot of alivePlayers())
-    if (!dungeonInside(slot.avatar.x, slot.avatar.y) && onGround(slot.avatar)) asPlayer(slot, () => discoverRegion());
+    if (!pocketAt(slot.avatar.x, slot.avatar.y) && onGround(slot.avatar)) asPlayer(slot, () => discoverRegion());
   if (!encounterActive('warden') && ritual.state === 'hunting') {
     const s = pickAlive((p) => p.avatar.x < whiteBorder && onGround(p.avatar) && !inCity(p.avatar.x, p.avatar.y));
     if (s) {
@@ -100,9 +101,13 @@ export function update(dt) {
     frostNovaFx[i].age += dt;
     if (frostNovaFx[i].age >= frostNovaFx[i].duration) frostNovaFx.splice(i, 1);
   }
+  // Creatures far away from everybody rest: the world is much larger than anybody can see.
+  const awake = alivePlayers().map((s) => s.avatar),
+    asleep = (o) => !awake.some((p) => Math.abs(p.x - o.x) < RESTS && Math.abs(p.y - o.y) < RESTS);
   for (const en of enemies) {
     if (en.hp > 0 && en.stun > 0) continue;
-    if (!en.dungeonMob && !alivePlayers().some((s) => !dungeonInside(s.avatar.x, s.avatar.y))) continue;
+    if (en.hp > 0 && en.ai?.state === 'idle' && en.kind !== 'soldier' && !en.everywhere && asleep(en)) continue;
+    if (!pocketAt(en.x, en.y) && !alivePlayers().some((s) => !pocketAt(s.avatar.x, s.avatar.y))) continue;
     const fight = fightOf(en);
     if (fight) {
       if (en.hp > 0 && !everyoneDown()) fight.updateMob(en, dt);

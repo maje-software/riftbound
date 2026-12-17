@@ -1,9 +1,9 @@
 // Building blocks for abilities: who is nearby, hitting, stunning, slowing, poisoning, pushing, shooting.
 import { spawnHazard } from '../combat/hazards.js';
+import { pocketAt } from '../core/constants.js';
 import { ownerOf } from '../core/party.js';
 import { asPlayer, curSlot, frostNovaFx, mouseWorld, player, projectiles } from '../core/state.js';
 import { isBlood } from '../encounters/blood.js';
-import { dungeonInside } from '../encounters/dungeon.js';
 import { damageCow } from '../enemies/cows.js';
 import { canHit, dealSpellDamage, defeatEnemy, hitWarden } from './combat.js';
 import { moveEntity } from '../world/collision.js';
@@ -78,7 +78,7 @@ export function aimPoint(range) {
     k = Math.min(1, range / d);
   x = player.x + (x - player.x) * k;
   y = player.y + (y - player.y) * k;
-  return dungeonInside(x, y) === dungeonInside(player.x, player.y) ? { x, y } : { x: player.x, y: player.y };
+  return pocketAt(x, y) === pocketAt(player.x, player.y) ? { x, y } : { x: player.x, y: player.y };
 }
 // The foe closest to the cursor that is within range of the player (Shadowstep; guests run it too).
 export function foeAtCursor(range) {

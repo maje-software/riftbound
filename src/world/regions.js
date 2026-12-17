@@ -1,5 +1,16 @@
 // The eight biomes: borders, blending weights, lookup.
-import { ABYSS_BORDER, TRANSITION, glassBorder, shadowBorder, southBorder, sporeBorder, whiteBorder } from '../core/constants.js';
+import {
+  ABYSS_BORDER,
+  TRANSITION,
+  far,
+  glassBorder,
+  marchBorder,
+  plainsBorder,
+  shadowBorder,
+  southBorder,
+  sporeBorder,
+  whiteBorder,
+} from '../core/constants.js';
 import { terrainSmooth } from '../core/math.js';
 import { groundY } from './layers.js';
 
@@ -7,6 +18,11 @@ import { groundY } from './layers.js';
 export function regionWarp(x, y) {
   return 240 * Math.sin(y / 770) + 110 * Math.sin(y / 290 + x / 1600);
 }
+// How wide the soft borders are, shared with the ground painter (render/ground.js).
+export const SOUTH_BLEND = 900,
+  NORTH_BLEND = 700,
+  FOREST_FROM = far(950),
+  FOREST_TO = far(2300);
 export function regionWeights(x, y) {
   y = groundY(y); // the sky and the caves belong to the land below or above them
   const xx = x + regionWarp(x, y),
@@ -15,9 +31,10 @@ export function regionWeights(x, y) {
     b = terrainSmooth(whiteBorder - TRANSITION, whiteBorder + TRANSITION, xx),
     c = terrainSmooth(sporeBorder - TRANSITION, sporeBorder + TRANSITION, xx),
     d = terrainSmooth(glassBorder - TRANSITION, glassBorder + TRANSITION, xx),
-    south = terrainSmooth(southBorder - 650, southBorder + 650, yy),
-    north = 1 - terrainSmooth(ABYSS_BORDER - 480, ABYSS_BORDER + 480, yy),
-    forest = terrainSmooth(950, 2300, xx);
+    e = terrainSmooth(marchBorder - TRANSITION, marchBorder + TRANSITION, xx),
+    south = terrainSmooth(southBorder - SOUTH_BLEND, southBorder + SOUTH_BLEND, yy),
+    north = 1 - terrainSmooth(ABYSS_BORDER - NORTH_BLEND, ABYSS_BORDER + NORTH_BLEND, yy),
+    forest = terrainSmooth(FOREST_FROM, FOREST_TO, xx);
   return [
     (1 - a) * (1 - south) * (1 - north) * (1 - forest),
     (1 - a) * (1 - south) * (1 - north) * forest,
@@ -25,8 +42,9 @@ export function regionWeights(x, y) {
     a * (1 - b),
     b * (1 - c),
     c * (1 - d),
-    d,
+    d * (1 - e),
     (1 - a) * south,
+    e,
   ];
 }
 export const regions = [
@@ -38,22 +56,27 @@ export const regions = [
   { id: 'spore', name: 'Luminous Mycelium', color: '#6fe4b9', roots: [55, 82.4, 65.4, 73.4], beat: 0.62 },
   { id: 'glass', name: 'Shattered Meridian', color: '#eab56d', roots: [55, 58.27, 73.4, 46.25], beat: 0.57 },
   { id: 'cinder', name: 'Cinder Sea', color: '#ff7950', roots: [41.2, 38.89, 49, 36.7], beat: 0.49 },
+  { id: 'march', name: 'The Deathless March', color: '#9fe8d8', roots: [36.7, 43.65, 34.6, 41.2], beat: 0.8 },
 ];
+// The March is for seasoned heroes: its creatures are far stronger than anywhere else.
+export const MARCH_LEVEL = 45;
 export function regionAt(x, y) {
   y = groundY(y);
   return y >= southBorder && x < shadowBorder
     ? regions[7]
-    : x >= glassBorder
-      ? regions[6]
-      : x >= sporeBorder
-        ? regions[5]
-        : x >= whiteBorder
-          ? regions[4]
-          : x >= shadowBorder
-            ? regions[3]
-            : y < ABYSS_BORDER
-              ? regions[2]
-              : x < 1700
-                ? regions[0]
-                : regions[1];
+    : x >= marchBorder
+      ? regions[8]
+      : x >= glassBorder
+        ? regions[6]
+        : x >= sporeBorder
+          ? regions[5]
+          : x >= whiteBorder
+            ? regions[4]
+            : x >= shadowBorder
+              ? regions[3]
+              : y < ABYSS_BORDER
+                ? regions[2]
+                : x < plainsBorder
+                  ? regions[0]
+                  : regions[1];
 }

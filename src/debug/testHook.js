@@ -1,7 +1,8 @@
 // window.__riftboundDebug: everything the tests use.
 import { spawnHazard } from '../combat/hazards.js';
+import { shapes } from '../combat/shapes.js';
 import { queueAction } from '../core/actions.js';
-import { OVERWORLD_WIDTH, world } from '../core/constants.js';
+import { DEEP, MATRIARCH_DEN, OVERWORLD_WIDTH, SKY, far, world } from '../core/constants.js';
 import { terrainSeed, worldSeed } from '../core/seed.js';
 import { NET, manualMode } from '../core/session.js';
 import {
@@ -33,11 +34,17 @@ import { blood } from '../encounters/blood.js';
 import { dungeon, dungeonEntrance, dungeonMark, dungeonRooms } from '../encounters/dungeon.js';
 import { frontierEncounter, frontierSites } from '../encounters/frontier.js';
 import { matriarch } from '../encounters/matriarch.js';
+import { maw } from '../encounters/maw.js';
 import { voidEncounter } from '../encounters/null.js';
 import { ritual } from '../encounters/ritual.js';
 import { plan, war } from '../encounters/war.js';
+import { rares } from '../enemies/rares.js';
+import { VENDORS } from '../items/vendors.js';
 import { worldRevision } from '../net/joinSeed.js';
 import { frontQuests } from '../player/progress.js';
+import { curios } from '../quests/curios.js';
+import { BOOK, gatherSpots, stepOf } from '../quests/journey.js';
+import { people, secrets } from '../quests/people.js';
 import { cam } from '../render/canvas.js';
 import { updateEffects } from '../render/effects.js';
 import { updateZoom } from '../render/flight.js';
@@ -47,6 +54,7 @@ import { weather } from '../render/weather.js';
 import { hashString } from '../rng.js';
 import { flushEvents } from '../ui/applyEvents.js';
 import { start } from '../ui/controls.js';
+import { closeDialogue } from '../ui/dialogue.js';
 import { renderHud } from '../ui/hud.js';
 import { chasms, halls, mouths, tunnels, veins } from '../world/caves.js';
 import { chestOpened, chests } from '../world/chests.js';
@@ -54,7 +62,7 @@ import { CITY, inCity, landClear, roads } from '../world/city.js';
 import { collides } from '../world/collision.js';
 import { discoveries, wildDecor } from '../world/discoveries.js';
 import { exploring } from '../world/exploring.js';
-import { envoy, officers } from '../world/front.js';
+import { BANNERS } from '../world/front.js';
 import { ledges } from '../world/ledges.js';
 import {
   arena,
@@ -70,9 +78,10 @@ import {
   traders,
   trees,
 } from '../world/map.js';
-import { regionWeights } from '../world/regions.js';
+import { regionAt, regionWeights } from '../world/regions.js';
 import { bridges, inWater, rivers } from '../world/rivers.js';
 import { aeris, islands, windRings } from '../world/sky.js';
+import { strongholds } from '../world/strongholds.js';
 import { waypoints } from '../world/waypoints.js';
 
 // Visual-only data excluded from snapshots: it uses Math.random and never affects gameplay.
@@ -271,6 +280,10 @@ export function setupTestHook() {
     hold(on) {
       dbgS().live.holdAttack = !!on;
     },
+    closeTalk: closeDialogue,
+    act(a) {
+      queueAction(a, dbgS());
+    },
     cast(i) {
       queueAction({ type: 'cast', slot: i }, dbgS());
     },
@@ -292,6 +305,12 @@ export function setupTestHook() {
       });
     },
     collides,
+    far,
+    SKY,
+    DEEP,
+    den: MATRIARCH_DEN,
+    banners: BANNERS,
+    regionAt,
     // The zoom glides there over time; the tests want it now.
     zoomNow: () => updateZoom(9),
     peek() {
@@ -321,8 +340,13 @@ export function setupTestHook() {
         exploring,
         war,
         fallen: plan.fallen,
-        officers,
-        envoy,
+        people,
+        maw,
+        rares,
+        strongholds,
+        quests: { BOOK, gatherSpots, stepOf, secrets },
+        VENDORS,
+        curios,
         blood,
         ritual,
         startingBloodAltar,
@@ -335,6 +359,10 @@ export function setupTestHook() {
         bag,
         particles,
         damageNumbers,
+        get progress() {
+          return slots[0].progress;
+        },
+        shapes,
         get dead() {
           return state.dead;
         },

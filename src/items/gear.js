@@ -3,8 +3,11 @@ import { gameSfx, toast, uiChanged } from '../core/events.js';
 import { clamp } from '../core/math.js';
 import { simRng } from '../core/seed.js';
 import { bag, gear, player, state } from '../core/state.js';
+import { drink } from './tonics.js';
+import { pleases } from '../player/faith.js';
 import { refreshAppearance } from '../player/origins.js';
 import { progress } from '../player/progress.js';
+import { didDeed } from '../quests/journey.js';
 
 export const rarityColors = { Common: '#c0c9ce', Rare: '#72b9ff', Epic: '#cb8dff', Legendary: '#ffce62' };
 export const equipmentBases = [
@@ -87,12 +90,21 @@ const namedRelics = {
     stats: { vitality: 24, attack: 6, defense: 10 },
     rarity: 'Legendary',
   },
+  maw: {
+    equipSlot: 'offhand',
+    name: 'Halo of the Unfinished',
+    icon: '☼',
+    stats: { vitality: 50, attack: 30, defense: 12, crit: 8 },
+    rarity: 'Legendary',
+  },
   void: { equipSlot: 'mainhand', name: 'Singularity Edge', icon: '⚔', stats: { attack: 20, haste: 9 }, rarity: 'Legendary' },
 };
 export function bossRelic(id) {
   const p = progress(),
     base = namedRelics[id];
   if (id === 'void') p.voidWins++;
+  didDeed(id);
+  pleases('boss');
   if (p.bosses.includes(id) && id !== 'void') return;
   if (!p.bosses.includes(id)) p.bosses.push(id);
   const it = addRelic(base, base.rarity);
@@ -102,6 +114,7 @@ export function bossRelic(id) {
   uiChanged('bag');
 }
 export function usePotion(i) {
+  if (bag[i]?.tonic) return drink(i);
   if (!state.started || state.dead || !Number.isInteger(i) || bag[i]?.id !== 'item_potion_001' || player.hp >= player.max) return;
   player.hp = Math.min(player.max, player.hp + 30);
   bag.splice(i, 1);

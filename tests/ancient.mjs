@@ -24,7 +24,7 @@ async function solo() {
   const b = await launch(), p = await open(b, '?seed=12345&manual');
   await p.click('[data-class="mage"]'); await p.click('#start');
   const r = await p.evaluate(() => {
-    const D = window.__riftboundDebug, P = D.peek(), me = P.player, A = P.ancient, M = P.matriarch, dt = 1 / 60, den = { x: 11450, y: 5150 }, out = {};
+    const D = window.__riftboundDebug, P = D.peek(), me = P.player, A = P.ancient, M = P.matriarch, dt = 1 / 60, den = D.den, out = {};
     const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), spirit = () => P.enemies.find(e => e.kind === 'ancientOne' && e.hp > 0);
     me.max = me.hp = 1e6; P.enemies.length = 0;
     const shootAt = t => { me.energy = 100; for (let i = 0; i < 80 && t.hp > 0; i++) { D.aim(t.x, t.y); if (i % 30 === 0) D.cast(0); D.step(dt); } };
@@ -44,6 +44,8 @@ async function solo() {
     // Three shards: standing still is hit, stepping aside is not.
     out.shards = cast('shards', den.x, den.y + 420).length; out.shardStay = lose(150);
     cast('shards', den.x, den.y + 420); D.keys({ d: true }); out.shardWalk = lose(150); D.keys({});
+    // Keep walking the same way and they hit: it aims ahead.
+    quiet(); D.teleport(den.x - 250, den.y + 380); D.keys({ d: true }); D.step(dt, 30); { const e = spirit(); e.ai.shards = 0; e.ai.next = 0; D.step(dt); e.ai.shards = e.ai.next = 999; } out.shardLead = lose(120); D.keys({});
     // Too close: a roar that hits and pushes away. From range nothing happens.
     cast('howl', den.x, den.y + 120); out.howlClose = lose(70); out.pushed = Math.round(dist(me, den)); out.howlFar = cast('howl', den.x, den.y + 260).length;
     // Chains: 20% slower, broken by running, painful if you stay.
@@ -58,6 +60,7 @@ async function solo() {
     for (let k = 0; k < 24; k++) {
       const a = k * 1.7, e = spirit(); e.hp = e.max * 0.3; e.ai.next = 999;
       const h = cast('freeze', den.x + Math.cos(a) * (250 + k * 14), den.y + Math.sin(a) * (250 + k * 14)), z = h.find(q => q.kind === 'freeze').safe, runs = h.filter(q => q.kind === 'phantom');
+      for (const q of h.filter(q => q.kind === 'shard')) { out.cubShards = (out.cubShards || 0) + 1; for (const s of z) { const t = Math.max(0, (s.x - q.x) * Math.cos(q.angle) + (s.y - q.y) * Math.sin(q.angle)); if (Math.hypot(q.x + Math.cos(q.angle) * t - s.x, q.y + Math.sin(q.angle) * t - s.y) < s.r + 18) out.overlap++; } }
       out.trails += runs.length;
       for (const q of runs) for (const s of z) { const t = Math.max(0, Math.min(q.len, (s.x - q.x) * Math.cos(q.angle) + (s.y - q.y) * Math.sin(q.angle))); if (Math.hypot(q.x + Math.cos(q.angle) * t - s.x, q.y + Math.sin(q.angle) * t - s.y) < s.r + 34) out.overlap++; }
       A.hazards.splice(0, 99, ...A.hazards.filter(q => q.kind === 'freeze'));
@@ -65,7 +68,7 @@ async function solo() {
     }
     out.walked = out.walked.filter(Boolean).length;
     // Phantom cubs: two paths that cross; standing on one hurts.
-    spirit().hp = spirit().max; const ph = cast('phantoms', den.x + 60, den.y + 380); out.phantoms = ph.length; out.phantomStay = lose(260);
+    spirit().hp = spirit().max; const all = cast('phantoms', den.x + 60, den.y + 380), ph = all.filter(q => q.kind === 'phantom'); out.phantomShards = all.length - ph.length; out.phantoms = ph.length; out.phantomStay = lose(260);
     const cross = ph.length === 2 && Math.abs(Math.sin(ph[0].angle - ph[1].angle)) > 0.4; out.cross = cross; D.render();
     // Dying: it waits, and can be challenged again without the Matriarch.
     quiet(); D.teleport(den.x, den.y + 1300); D.step(dt, 240); out.waits = A.state === 'waiting' && !spirit(); D.teleport(A.body.x, A.body.y + 100); D.step(dt, 2); D.interact(); D.step(dt, 2); out.again = A.state === 'fighting' && !!spirit();
@@ -79,8 +82,10 @@ async function solo() {
   check(r.safeScene && r.cried, `scene: nobody is hurt ${r.safeScene}, both cubs cry at her side ${r.cried}`);
   check(r.awake, 'the spirit did not awaken');
   check(r.shards === 3 && r.shardStay > 0 && r.shardWalk === 0, `shards ${r.shards}: stay ${r.shardStay}, walk ${r.shardWalk}`);
+  check(r.shardLead > 0, 'ice shards missed somebody who kept walking straight on');
+  check(r.phantomShards === 4 && r.cubShards >= 70, `shards thrown by the phantom cubs: ${r.phantomShards}, with frozen time ${r.cubShards}`);
   check(r.howlClose > 0 && r.pushed > 200 && r.howlFar === 0, `roar: close ${r.howlClose}, pushed to ${r.pushed}, from range ${r.howlFar}`);
-  check(Math.abs(r.slowed - 0.8) < 0.03, `chains slow to ${r.slowed}`);
+  check(Math.abs(r.slowed - 0.65) < 0.03, `chains slow to ${r.slowed}`);
   check(r.brokeAfter < 3 && r.chainRun === 0 && r.chainStay > 0 && r.chainDodge === 0, `chains: broken after ${r.brokeAfter} s, run ${r.chainRun}, stay ${r.chainStay}, left in time ${r.chainDodge}`);
   check(r.freezeStay > 0 && r.walked === 0, `frozen time: stay ${r.freezeStay}, ${r.walked} of 24 walks to the light failed`);
   check(r.trails >= 40 && r.overlap === 0, `phantom trails during frozen time: ${r.trails}, over safe zones: ${r.overlap}`);
@@ -102,9 +107,9 @@ async function online() {
   // Skip to the last phase: the scene is almost over.
   await host.evaluate(() => {
     const D = window.__riftboundDebug, P = D.peek();
-    for (const s of P.slots) { s.avatar.max = s.avatar.hp = 1e6; s.avatar.x = 11450 + s.id * 40; s.avatar.y = 5450; s.avatar.tp = (s.avatar.tp || 0) + 1; }
+    for (const s of P.slots) { s.avatar.max = s.avatar.hp = 1e6; const den = window.__riftboundDebug.den; s.avatar.x = den.x + s.id * 40; s.avatar.y = den.y + 300; s.avatar.tp = (s.avatar.tp || 0) + 1; }
     P.matriarch.state = 'fallen';
-    Object.assign(P.ancient, { state: 'farewell', t: 9.5, body: { x: 11450, y: 5150, face: 1 }, cubs: [{ x: 11500, y: 5200, face: 0, gift: 'frost', ghost: true }] });
+    Object.assign(P.ancient, { state: 'farewell', t: 9.5, body: { x: window.__riftboundDebug.den.x, y: window.__riftboundDebug.den.y, face: 1 }, cubs: [{ x: window.__riftboundDebug.den.x + 50, y: window.__riftboundDebug.den.y + 50, face: 0, gift: 'frost', ghost: true }] });
   });
   const seen = { kinds: new Set(), hits: 0, slowed: false };
   let full = Infinity, view;

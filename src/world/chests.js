@@ -1,8 +1,11 @@
 // Treasure chests: placement, guards, opening once per player, save migration.
 import {
+  DUNGEON_BOUNDS,
   DUNGEON_GATE,
   MATRIARCH_DEN,
+  far,
   glassBorder,
+  marchBorder,
   shadowBorder,
   southBorder,
   sporeBorder,
@@ -49,17 +52,22 @@ function migrateChest(c) {
     shadow: [6800, 8900, shadowBorder, whiteBorder],
     pale: [8900, 11000, whiteBorder, sporeBorder],
     spore: [11000, 12900, sporeBorder, glassBorder],
-    glass: [12900, 14800, glassBorder, world.w],
+    glass: [12900, 14800, glassBorder, marchBorder],
   };
   if (spans[id]) {
     const [a, b, d, e] = spans[id];
     c.x = d + ((c.x - a) / (b - a)) * (e - d);
     c.y = (c.y / 6800) * world.h;
   } else if (id === 'cinder') c.y = southBorder + ((c.y - 4800) / 2000) * (world.h - southBorder);
+  else {
+    c.x = far(c.x);
+    c.y = far(c.y);
+  }
   return c;
 }
+const CHESTS_PER_BIOME = 6;
 export function initCovenantWorld() {
-  // Preserve original chest identifiers for migration; retain only three per biome.
+  // Preserve original chest identifiers for migration; keep only CHESTS_PER_BIOME of them.
   chests.forEach((c, i) => (c.legacyId = i));
   const kept = [];
   for (const reg of regions) {
@@ -72,9 +80,10 @@ export function initCovenantWorld() {
         Math.hypot(c.x - MATRIARCH_DEN.x, c.y - MATRIARCH_DEN.y) > MATRIARCH_DEN.r + 200 &&
         Math.hypot(c.x - DUNGEON_GATE.x, c.y - DUNGEON_GATE.y) > DUNGEON_GATE.clear + 200,
     );
-    for (let n = 0; n < 3 && pool.length; n++) {
+    for (let n = 0; n < CHESTS_PER_BIOME && pool.length; n++) {
       const q = pool.splice(Math.floor(hash2(n + 9, worldSeed + reg.name.length) * pool.length), 1)[0];
-      if (n === 2 && q.rarity === 'Common') q.rarity = 'Rare';
+      if (n % 3 === 2 && q.rarity === 'Common') q.rarity = 'Rare';
+      if (reg.id === 'march') q.rarity = n % 3 === 2 ? 'Legendary' : 'Epic';
       kept.push(q);
     }
   }
@@ -97,8 +106,18 @@ export function initCovenantWorld() {
         }
       }
       if (!p) continue;
-      const kind = ['prairieProwler', 'stalker', 'demon', 'boneguard', 'rareBrute', 'stalker', 'skeletonArcher', 'brute'][reg],
-        hp = 55 + reg * 25 + i * 8;
+      const kind = [
+          'prairieProwler',
+          'stalker',
+          'demon',
+          'boneguard',
+          'rareBrute',
+          'stalker',
+          'skeletonArcher',
+          'brute',
+          'boneguard',
+        ][reg],
+        hp = (55 + reg * 25 + i * 8) * (reg === 8 ? 6 : 1);
       enemies.push({
         kind,
         ...p,
@@ -171,7 +190,7 @@ export function initCovenantWorld() {
   // South of the gate, outside the guards' reach.
   waypoints.push({ id: 'verdant', name: 'Verdant Covenant entrance', x: DUNGEON_GATE.x, y: DUNGEON_GATE.y + 420 });
   placeGateGuards();
-  world.w = 22600;
+  world.w = DUNGEON_BOUNDS.right + 300;
 }
 export function chestGuardCount(c) {
   return enemies.filter((e) => e.guardId === c.legacyId && e.hp > 0).length;
@@ -241,7 +260,6 @@ export function setupChests() {
         y = 100 + chestRng() * 6600;
       if (
         collides(x, y, 30) ||
-        Math.hypot(x - 9800, y - 2520) < 320 ||
         Math.hypot(x - arena.x, y - arena.y) < arena.r + 40 ||
         Math.hypot(x - startingBloodAltar.x, y - startingBloodAltar.y) < 180 ||
         Math.hypot(x - merchant.x, y - merchant.y) < 100 ||

@@ -3,15 +3,16 @@ import { decorBuckets, decorCell, glassBorder, shadowBorder, southBorder, sporeB
 import { clamp, terrainHash } from '../core/math.js';
 import { frontArtRng, terrainSeed } from '../core/seed.js';
 import { state } from '../core/state.js';
-import { worldBloodAmount } from './blood.js';
-import { frontierEncounter, frontierHazards, frontierSites } from './frontier.js';
 import { progress } from '../player/progress.js';
 import { H, W, cam, ctx } from '../render/canvas.js';
+import { paintMarch } from '../render/marchland.js';
 import { drawSprite, finishSprite, spriteFrom, startSprite } from '../render/sprites.js';
 import { landClear } from '../world/city.js';
 import { discovered, discoveries, wildDecor } from '../world/discoveries.js';
 import { regions } from '../world/regions.js';
 import { waypoints } from '../world/waypoints.js';
+import { worldBloodAmount } from './blood.js';
+import { frontierEncounter, frontierHazards, frontierSites } from './frontier.js';
 
 function frontierSprite(id, variant) {
   const g = startSprite();
@@ -156,7 +157,8 @@ function makeDeepSprite(reg, v) {
   g.beginPath();
   g.ellipse(0, 6, 74, 19, 0, 0, 6.283);
   g.fill();
-  if (reg.id === 'forest' || reg.id === 'plains' || reg.id === 'shadow' || reg.id === 'pale') {
+  if (reg.id === 'march') paintMarch(g, v, rand);
+  else if (reg.id === 'forest' || reg.id === 'plains' || reg.id === 'shadow' || reg.id === 'pale') {
     const pale = reg.id === 'pale',
       plains = reg.id === 'plains',
       trunk = pale ? '#77727d' : plains ? '#5c533d' : '#151424',

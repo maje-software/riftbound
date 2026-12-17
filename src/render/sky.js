@@ -5,7 +5,7 @@ import { player, state } from '../core/state.js';
 import { progress } from '../player/progress.js';
 import { drawCombat, drawParty, drawTradersAndChests } from './actors.js';
 import { H, W, cam, ctx } from './canvas.js';
-import { drawPerson } from './city.js';
+import { drawPerson } from './people.js';
 import { setShakeValue, shake } from './effects.js';
 import { groundTextures, terrainCanvas } from './ground.js';
 import { drawLantern } from './rivers.js';

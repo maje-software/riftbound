@@ -32,11 +32,11 @@ async function classes() {
       D.step(1 / 60);
       const damage = [];
       // The Pale Exile: no Dogmonkeys that run between the player and the dummy. Clear the spot first.
-      for (const e of P.enemies) if (Math.hypot(e.x - 10900, e.y - 6400) < 1200) { e.hp = 0; e.respawn = 999; }
+      for (const e of P.enemies) if (Math.hypot(e.x - 18880, e.y - 11085) < 1200) { e.hp = 0; e.respawn = 999; }
       for (let slot = 0; slot < 5; slot++) {
         const e = P.enemies.find(e => e.kind === 'stalker');
         me.max = me.hp = 5000; me.energy = 100; me.inv = 99; P.projectiles.length = 0; P.stormZones.length = 0;
-        Object.assign(e, { x: 10900, y: 6400, hp: 50000, max: 50000, slow: 99, stun: 0, poison: null }); // a sturdy training dummy
+        Object.assign(e, { x: 18880, y: 11085, hp: 50000, max: 50000, slow: 99, stun: 0, poison: null }); // a sturdy training dummy
         D.teleport(e.x - 90, e.y); D.aim(e.x, e.y); D.cast(slot);
         for (let i = 0; i < 90; i++) D.step(1 / 60);
         damage.push(Math.round(50000 - e.hp));
@@ -64,10 +64,10 @@ async function uniqueAbilities() {
     await pick(p, cls, 'human'); await p.click('#start');
     out[cls] = await p.evaluate(() => {
       const D = window.__riftboundDebug, P = D.peek(), me = P.player, dt = 1 / 60, r = {};
-      me.max = me.hp = 5000; D.teleport(10810, 6400); D.step(dt, 5);
-      for (const e of P.enemies) if (Math.hypot(e.x - 10900, e.y - 6400) < 1200) { e.hp = 0; e.respawn = 999; }
+      me.max = me.hp = 5000; D.teleport(18790, 11085); D.step(dt, 5);
+      for (const e of P.enemies) if (Math.hypot(e.x - 18880, e.y - 11085) < 1200) { e.hp = 0; e.respawn = 999; }
       const foe = P.enemies.find(e => e.kind === 'stalker');
-      const reset = () => { Object.assign(foe, { x: 10900, y: 6400, hp: 50000, max: 50000, speed: 0, stun: 0, slow: 0, poison: null }); me.energy = 100; me.inv = 0; D.teleport(10810, 6400); D.aim(foe.x, foe.y); D.step(dt, 480); foe.x = 10900; foe.y = 6400; foe.hp = 50000; D.teleport(10810, 6400); D.aim(foe.x, foe.y); me.energy = 100; };
+      const reset = () => { Object.assign(foe, { x: 18880, y: 11085, hp: 50000, max: 50000, speed: 0, stun: 0, slow: 0, poison: null }); me.energy = 100; me.inv = 0; D.teleport(18790, 11085); D.aim(foe.x, foe.y); D.step(dt, 480); foe.x = 18880; foe.y = 11085; foe.hp = 50000; D.teleport(18790, 11085); D.aim(foe.x, foe.y); me.energy = 100; };
       reset(); D.cast(1); D.step(dt, 30); r.stunned = foe.stun > 0; r.hidden = me.stealthUntil > P.time;
       reset(); D.cast(2); D.step(dt, 3); r.banner = me.bannerUntil > P.time; r.skeletons = P.minions.filter(m => m.kind === 'skeleton').length;
       const hp = foe.hp; D.step(dt, 150); r.poisoned = !!foe.poison; r.minionDamage = r.skeletons ? Math.round(hp - foe.hp) : 0;
@@ -103,7 +103,7 @@ async function worldRules() {
           if (e.hp <= 0) kills.push([kind, total() - before]);
         }
         const sky = {};
-        for (const [name, x, y] of [['plains', 700, 3000], ['forest', 4300, 3300], ['snow', 11500, 4300]]) { D.teleport(x, y); D.step(dt, 480); sky[name] = D.weather(); }
+        for (const [name, x, y] of [['plains', D.far(700), D.far(3000)], ['forest', D.far(4300), D.far(3300)], ['snow', D.far(11500), D.far(4300)]]) { D.teleport(x, y); D.step(dt, 480); sky[name] = D.weather(); }
         return [{ kills, inLoot: P.pickups.filter(q => q.type === 'xp').length }, sky];
       });
     }
@@ -122,7 +122,7 @@ async function worldRules() {
 // Runs the whole dungeon with a bot; used in the page.
 const dungeonRun = () => {
   const D = window.__riftboundDebug, P = D.peek(), me = P.player, dt = 1 / 60, info = () => D.dungeonDetails(), out = { wings: [] };
-  const gate = info().entrance, inside = () => me.x > 18100;
+  const gate = info().entrance, inside = () => me.x > 36951;
   me.level = 24; me.xp = 0; me.nextXp = 51; /* what level 25 really costs */ D.teleport(gate.x, gate.y); D.interact(); D.step(dt); out.enteredAt24 = inside();
   me.level = 25; D.interact(); D.step(dt); out.enteredAt25 = inside();
   me.max = me.hp = 4000; me.shotDamage = 160; // health so the bot survives; damage is that of a geared level 25-30
@@ -210,7 +210,7 @@ async function onlineDungeon() {
   // The host places both players at the portal at level 27; the guest enters first, with its own key press.
   await host.evaluate(() => { const D = window.__riftboundDebug, g = D.dungeonDetails().entrance; for (const s of D.peek().slots) Object.assign(s.avatar, { level: 27, max: 4000, hp: 4000, shotDamage: 400, x: g.x, y: g.y, tp: (s.avatar.tp || 0) + 1 }); });
   await wait(700); await guest.keyboard.press('e'); await wait(700);
-  const where = p => p.evaluate(() => window.__riftboundDebug.net().players.map(q => [q.name, q.x > 18100]));
+  const where = p => p.evaluate(() => window.__riftboundDebug.net().players.map(q => [q.name, q.x > 36951]));
   const split = Object.fromEntries(await where(host));
   check(split.Guest && !split.Host, `only the guest should be inside: ${JSON.stringify(split)}`);
   await host.keyboard.press('e'); await wait(700);

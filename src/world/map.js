@@ -1,5 +1,16 @@
 // Hand-placed world: landmarks, NPCs, enemies, rocks, trees, cows, altars and their start positions.
-import { DUNGEON_GATE, MATRIARCH_DEN, NORTH_EXPANSION, ORIGINAL_WORLD_H, WEST_EXPANSION, keepTree } from '../core/constants.js';
+import {
+  ABYSS_BORDER,
+  DUNGEON_GATE,
+  MATRIARCH_DEN,
+  NORTH_EXPANSION,
+  ORIGINAL_WORLD_H,
+  WEST_EXPANSION,
+  far,
+  keepTree,
+  plainsBorder,
+  southBorder,
+} from '../core/constants.js';
 import { rockRng, treeRng } from '../core/seed.js';
 import { player } from '../core/state.js';
 import { citizens, cityTrader, landClear } from './city.js';
@@ -135,10 +146,10 @@ export let respawnPoint;
 export let startingBloodAltar;
 export let merchant;
 export let traders;
-export const arena = { x: 7750, y: 2550, r: 535, state: 'idle', wave: 0, best: 0, wait: 0, run: 0 };
+export const arena = { x: far(7750), y: far(2550), r: 535, state: 'idle', wave: 0, best: 0, wait: 0, run: 0 };
 
 // The snow mountain (drawn by render/mountain.js). Solid outline: boxes stacked from the foot to the peak.
-export const mountain = { name: 'MOUNT HOARFROST', x: 11500, y: 2600, w: 1500, h: 1080 };
+export const mountain = { name: 'MOUNT HOARFROST', x: far(11500), y: far(2600), w: 1900, h: 1370 };
 export const mountainSolids = [0.46, 0.41, 0.34, 0.27, 0.2, 0.13, 0.07].map((half, i) => {
   const step = (mountain.h * 0.94) / 7;
   return { x: mountain.x - mountain.w * half, y: mountain.y - 22 - step * (i + 1), w: mountain.w * half * 2, h: step + 1 };
@@ -170,12 +181,50 @@ const gateTrees = [
     [-250, 190, 14],
     [255, 195, 15],
   ];
+// Within the curtain wall of the Ashen Keep.
+const inKeep = (x, y) =>
+  structures.some((b) => b.type === 'keep' && Math.abs(x - b.x - 140) < 590 && Math.abs(y - b.y - 305) < 620);
 function setupGateGrounds() {
   const { x, y, clear } = DUNGEON_GATE;
   for (const list of [trees, obstacles])
     for (let i = list.length - 1; i >= 0; i--) if (Math.hypot(list[i].x - x, list[i].y - y) < clear) list.splice(i, 1);
   for (const [dx, dy, r] of gateTrees) trees.push({ x: x + dx, y: y + dy, r });
   for (const [dx, dy, r] of gateStones) rock(x + dx, y + dy, r);
+}
+
+// The old map, stretched to three times its area: distances grow, but whatever is built as one piece stays in one piece.
+function stretchMap() {
+  const keep = { x: 4440, y: 3095 },
+    town = { x: 3950, y: 1810 },
+    move = (o, from = o) => {
+      const dx = far(from.x) - from.x,
+        dy = far(from.y) - from.y;
+      for (const [kx, ky] of [
+        ['x', 'y'],
+        ['homeX', 'homeY'],
+        ['goalX', 'goalY'],
+      ])
+        if (Number.isFinite(o[kx])) {
+          o[kx] += dx;
+          o[ky] += dy;
+        }
+      for (const p of o.patrol || []) {
+        p.x += dx;
+        p.y += dy;
+      }
+    };
+  for (const b of structures) move(b, ['wall', 'keep', 'gate'].includes(b.type) ? keep : town);
+  for (const n of npcs) move(n, keep);
+  for (const o of [player, ...shards, shrine, boss, ...enemies.map((e) => e), ...obstacles, ...cows, ...trees])
+    move(o, { x: o.x, y: o.y });
+  // Two more herds' worth of cows for the wider plains.
+  for (const c of [...cows])
+    for (const k of [1, 2]) {
+      const x = 200 + ((c.x * 1.9 + k * 913) % (plainsBorder - 300)),
+        y = ABYSS_BORDER + 400 + ((c.y * 2.3 + k * 1777) % (southBorder - ABYSS_BORDER - 900));
+      if (!landClear(x, y, 40)) continue;
+      cows.push({ ...c, ai: { ...c.ai }, x, y, homeX: x, homeY: y, goalX: x, goalY: y, phase: c.phase + k });
+    }
 }
 
 // Runs once at startup, called by main.js.
@@ -208,7 +257,7 @@ export function setupMap() {
   });
   // Flying monuments have no invisible ground collision; the keep walls stay solid.
   buildingSolids = structures.filter((b) => b.type === 'wall');
-  for (let i = 0; i < 520; i++) {
+  for (let i = 0; i < 1560; i++) {
     let x = 80 + rockRng() * (4800 - 160),
       y = 70 + rockRng() * (ORIGINAL_WORLD_H - 140);
     if (
@@ -222,7 +271,7 @@ export function setupMap() {
   }
   // Thin the original random rock population by exactly half before baking terrain.
   for (let i = obstacles.length - 1; i >= 0; i--) if (i % 2 === 1) obstacles.splice(i, 1);
-  for (let i = 0; i < 760; i++) {
+  for (let i = 0; i < 2280; i++) {
     let x = 40 + treeRng() * (4800 - 80),
       y = 40 + treeRng() * (ORIGINAL_WORLD_H - 80);
     if (
@@ -332,9 +381,9 @@ export function setupMap() {
     };
     enemies.push(mob);
   }
-  for (let i = 0; i < 520; i++) {
-    const x = 35 + ((i * 137) % 1410),
-      y = 35 + ((i * 251) % 3530);
+  for (let i = 0; i < 1560; i++) {
+    const x = 35 + ((i * 137) % far(1410)),
+      y = 35 + ((i * 251) % far(3530));
     plainsPlants.push({ x, y, type: i % 5, scale: 0.65 + ((i * 17) % 45) / 100, phase: (i % 11) * 0.4 });
   }
   // Move every existing world object south, making room for the new northern biome.
@@ -389,6 +438,7 @@ export function setupMap() {
       },
     });
   }
+  stretchMap();
   // The Blood God altar is visible in the starting clearing, east-northeast of spawn.
   respawnPoint = { x: player.x, y: player.y };
   startingBloodAltar = { x: player.x + 110, y: player.y - 65 };
@@ -401,7 +451,7 @@ export function setupMap() {
     if (Math.hypot(trees[i].x - startingBloodAltar.x, trees[i].y - startingBloodAltar.y) < 155) trees.splice(i, 1);
   for (let i = obstacles.length - 1; i >= 0; i--)
     if (Math.hypot(obstacles[i].x - startingBloodAltar.x, obstacles[i].y - startingBloodAltar.y) < 62) obstacles.splice(i, 1);
-  trees.splice(0, trees.length, ...trees.filter(keepTree).filter((t) => landClear(t.x, t.y, 26, true)));
+  trees.splice(0, trees.length, ...trees.filter(keepTree).filter((t) => landClear(t.x, t.y, 26, true) && !inKeep(t.x, t.y)));
   obstacles.splice(0, obstacles.length, ...obstacles.filter((o) => landClear(o.x, o.y, o.r + 4)));
   setupGateGrounds();
   // Hearthmere's people, and its own trader next to Vesper.

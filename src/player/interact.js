@@ -8,9 +8,10 @@ import { fights } from '../encounters/fights.js';
 import { frontierInteract } from '../encounters/frontier.js';
 import { voidEncounter } from '../encounters/null.js';
 import { openShop } from '../items/shop.js';
+import { pleases } from './faith.js';
 import { count } from './progress.js';
 import { chestGuardCount, nearestChest, openChest } from '../world/chests.js';
-import { boss, cows, npcs, shards, shrine, traders } from '../world/map.js';
+import { boss, cows, shards, shrine, traders } from '../world/map.js';
 
 export function interact() {
   if (
@@ -36,6 +37,7 @@ export function interact() {
   }
   if (cow && cowDist < 82) {
     cow.interactPulse = 0.7;
+    pleases('cow');
     cow.roamTimer = 0;
     toast('MOO! · THE COW NUDGES YOUR HAND');
     burst(cow.x, cow.y - 12, '#f4e5c7', 5);
@@ -46,11 +48,6 @@ export function interact() {
     shard.got = true;
     player.hp = Math.min(player.max, player.hp + 15);
     toast('EMBER SHARD CLAIMED · +15 VITALITY');
-    return;
-  }
-  const npc = npcs.find((n) => Math.hypot(player.x - n.x, player.y - n.y) < 62);
-  if (npc) {
-    toast(`${npc.name} · ${npc.line}`);
     return;
   }
   if (Math.hypot(player.x - shrine.x, player.y - shrine.y) < 68) {

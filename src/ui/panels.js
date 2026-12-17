@@ -4,6 +4,7 @@ import { bag, gear, lootState, player, skills, state } from '../core/state.js';
 import { rarityColors } from '../items/gear.js';
 import { canPay } from '../items/loot.js';
 import { costText, offers } from '../items/shop.js';
+import { VENDORS, canAfford, currencyCount } from '../items/vendors.js';
 import { classOf, raceOf } from '../player/origins.js';
 import { statLine, statTotals } from '../player/progress.js';
 import { frontTab } from './frontierPanel.js';
@@ -90,7 +91,7 @@ export function renderBag() {
       const it = entry?.it,
         i = entry?.i ?? j;
       return it
-        ? `<div class="bag-item" ${it.equipSlot ? `data-equip="${i}" style="--rarity:${rarityColors[it.rarity] || '#bcb1e6'}"` : ''} ${it.id === 'item_potion_001' ? `data-use="${i}"` : ``} data-tooltip="${itemTooltip(it).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/\n/g, '&#10;')}" aria-label="${it.name}"><span class="slot-number">${i + 1}</span><span class="item-icon">${it.icon || { item_potion_001: '🧪', item_shard_001: '🔶', item_scrap_001: '⚙️' }[it.id] || '📦'}</span><b>${it.name}${it.qty > 1 ? ` ×${it.qty}` : ``}</b>${it.id === 'item_potion_001' ? `<small>CLICK TO HEAL</small>` : ``}${it.equipSlot ? `<small>${it.rarity || 'Common'} · EQUIP</small>` : ``}</div>`
+        ? `<div class="bag-item" ${it.equipSlot ? `data-equip="${i}" style="--rarity:${rarityColors[it.rarity] || '#bcb1e6'}"` : ''} ${it.id === 'item_potion_001' || it.tonic ? `data-use="${i}"` : ``} data-tooltip="${itemTooltip(it).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/\n/g, '&#10;')}" aria-label="${it.name}"><span class="slot-number">${i + 1}</span><span class="item-icon">${it.icon || { item_potion_001: '🧪', item_shard_001: '🔶', item_scrap_001: '⚙️' }[it.id] || '📦'}</span><b>${it.name}${it.qty > 1 ? ` ×${it.qty}` : ``}</b>${it.id === 'item_potion_001' ? `<small>CLICK TO HEAL</small>` : it.tonic ? `<small>CLICK TO DRINK</small>` : ``}${it.equipSlot ? `<small>${it.rarity || 'Common'} · EQUIP</small>` : ``}</div>`
         : `<div class="bag-item empty" aria-label="Empty bag slot"><span class="slot-number">${i + 1}</span><span class="item-icon">＋</span><small>Empty</small></div>`;
     })
     .join('');
@@ -130,7 +131,36 @@ export function renderTalents() {
 }
 export const merchantPanel = document.getElementById('merchantPanel'),
   arenaHud = document.getElementById('shadowHud');
+const SIGNS = {
+  coin: 'coins',
+  bone: 'Demon Bones',
+  hide: 'Beast Hides',
+  frostCrystal: 'Crystals',
+  graveDust: 'Grave Dust',
+  lightMote: 'Motes of Light',
+  trophy: 'Trophies',
+  marks: 'War Marks',
+};
+const purse = (k) => (k === 'coin' ? lootState.coins : (currencyCount(k) ?? (lootState.counts[k] || 0)));
+// A shop of items/vendors.js.
+function renderVendor(v) {
+  const used = [...new Set(v.wares.flatMap((w) => Object.keys(w.cost)))];
+  document.querySelector('#merchantCard .kicker').textContent = v.title;
+  document.querySelector('#merchantCard h2').textContent = v.line;
+  document.getElementById('shopWallet').textContent =
+    used.map((k) => `${purse(k)} ${SIGNS[k]}`).join('  •  ') + (v.hint ? '  ·  ' + v.hint : '');
+  document.getElementById('shopOffers').innerHTML = v.wares
+    .map((w, i) => {
+      const no = w.can?.() || '',
+        poor = !canAfford(w.cost);
+      return `<div class="shopOffer"><b style="color:${rarityColors[w.rarity] || '#e9d9b4'}">${w.name}</b><p>${typeof w.desc === 'function' ? w.desc() : w.desc}</p><p>${costText(w.cost)}</p><button data-buy="${i}" ${no || poor ? 'disabled' : ''}>${no ? no.toUpperCase() : poor ? 'TOO EXPENSIVE' : 'BUY'}</button></div>`;
+    })
+    .join('');
+}
 export function renderShop() {
+  if (VENDORS[state.shopOpen]) return renderVendor(VENDORS[state.shopOpen]);
+  document.querySelector('#merchantCard .kicker').textContent = 'THE ASHEN EXCHANGE';
+  document.querySelector('#merchantCard h2').textContent = 'Relics of the Hollow';
   document.getElementById('shopWallet').textContent =
     `${lootState.coins} Ashen Coins  •  ${lootState.counts.bone || 0} Demon Bones  •  ${lootState.counts.hide || 0} Beast Hides  •  ${lootState.counts.frostCrystal || 0} Frostbound Crystals`;
   document.getElementById('shopOffers').innerHTML = offers

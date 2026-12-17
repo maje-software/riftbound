@@ -7,9 +7,13 @@ import { clamp } from '../core/math.js';
 import { NET } from '../core/session.js';
 import { curSlot, localSlot, mouseWorld, player, skills, state } from '../core/state.js';
 import { blood, bloodFocus, completeBloodSummon } from '../encounters/blood.js';
+import { fights } from '../encounters/fights.js';
 import { voidEncounter } from '../encounters/null.js';
 import { encounterActive } from '../encounters/rules.js';
+import { tonicGives } from '../items/tonics.js';
+import { faithGives } from './faith.js';
 import { airborne, updateFlight } from './flight.js';
+import { rideFactor, tickMount } from './mounts.js';
 import { classOf } from './origins.js';
 import { legendaryRegen, statTotals } from './progress.js';
 import { cast } from './spells.js';
@@ -119,8 +123,30 @@ export function tickPlayerTimers(dt) {
   // Within Hearthmere's walls wounds mend, unless a fight is going on.
   if (player.hp > 0 && player.hp < player.max && inCity(player.x, player.y) && !encounterActive())
     player.hp = Math.min(player.max, player.hp + player.max * 0.04 * dt);
+  const mending = faithGives('regen');
+  if (mending && player.hp > 0 && player.hp < player.max)
+    player.hp = Math.min(player.max, player.hp + (player.max * mending * dt) / 100);
+  if (NET.role !== 'guest') tickMount(dt);
   const haste = 1 + Math.min(0.65, statTotals().haste / 100);
   state.skillCooldowns = state.skillCooldowns.map((v) => Math.max(0, v - dt * haste));
+}
+// Some fights are walled in: you can come in, but not out, however you move.
+function stayCaged() {
+  const c = fights()
+    .map((f) => f.cage?.())
+    .find(Boolean);
+  if (!c) {
+    if (player.caged) player.caged = false;
+    return;
+  }
+  const d = Math.hypot(player.x - c.x, player.y - c.y),
+    max = c.r - player.r;
+  // Much further away: respawned somewhere else.
+  if (!player.caged || d > c.r + 400) player.caged = d <= max;
+  else if (d > max) {
+    player.x = c.x + ((player.x - c.x) / d) * max;
+    player.y = c.y + ((player.y - c.y) / d) * max;
+  }
 }
 export function updateLocalPlayer(dt) {
   if (state.talentsPaused || state.shopOpen) return;
@@ -149,6 +175,7 @@ export function updateLocalPlayer(dt) {
     bloodPY = player.y;
   feelWind();
   if (updateFlight(dt, mx, my)) {
+    stayCaged();
     afterMove(dt, bloodPX, bloodPY);
     return;
   }
@@ -167,7 +194,8 @@ export function updateLocalPlayer(dt) {
     moveEntity(player, dx * PLAYER_DASH_SPEED * dashDt, dy * PLAYER_DASH_SPEED * dashDt);
     player.dash = Math.max(0, player.dash - dashDt);
   }
-  let speed = PLAYER_WALK_SPEED * classOf().move * (player.slowFor > 0 ? player.slowTo : 1);
+  let speed =
+    PLAYER_WALK_SPEED * classOf().move * (player.slowFor > 0 ? player.slowTo : 1) * rideFactor() * (1 + tonicGives('walk') / 100);
   const stepping =
     walkDt > 0 &&
     len > 0 &&
@@ -189,6 +217,7 @@ export function updateLocalPlayer(dt) {
       if (remaining < 7) state.moveTarget = null;
     }
   }
+  stayCaged();
   const walked = Math.hypot(player.x - bloodPX, player.y - bloodPY);
   player.walkCycle += walked * 0.14;
   player.walkBlend += (Math.min(1, walked / Math.max(0.001, dt) / PLAYER_WALK_SPEED) - player.walkBlend) * Math.min(1, dt * 14);

@@ -93,11 +93,13 @@ const result = await page.evaluate(() => {
   for (let i = 0; i < 60 && P.slots.some(s => s.sim.dead || s.sim.downed); i++) step(0.5);
   label = 'blood god'; buff(); tp(P.startingBloodAltar.x, P.startingBloodAltar.y);
   D.use(1); D.teleport(P.startingBloodAltar.x, P.startingBloodAltar.y); D.use(null);
-  step(8);
+  const alive = () => { const b = P.blood.entity; if (b) b.hp = Math.max(b.hp, b.max * 0.5); };
+  step(8, alive);
   // Player 2 runs off to circle NULL's altar mid-fight: must not summon NULL or break the Blood God fight.
   const v = P.voidEncounter;
   D.use(2); D.teleport(v.x + 170, v.y); D.use(null);
-  step(10, both(fighterFor(S1, null), () => { D.use(2); const a = Math.atan2(S2.avatar.y - v.y, S2.avatar.x - v.x) + 0.3; D.moveTo(v.x + Math.cos(a) * 170, v.y + Math.sin(a) * 170); }));
+  // Amathis must outlast that walk.
+  step(10, both(fighterFor(S1, null), () => { alive(); D.use(2); const a = Math.atan2(S2.avatar.y - v.y, S2.avatar.x - v.x) + 0.3; D.moveTo(v.x + Math.cos(a) * 170, v.y + Math.sin(a) * 170); }));
   checks.farAwayPlayer = { bloodState: P.blood.state, nullState: v.state, scaledAmathisHp: P.blood.entity && P.blood.entity.max };
   D.use(2); D.teleport(S1.avatar.x + 40, S1.avatar.y); D.use(null);
   step(80, both(fighterFor(S1, null), fighterFor(S2, null)));
@@ -119,7 +121,7 @@ const result = await page.evaluate(() => {
   for (const s of P.shards) { tp(s.x, s.y); D.use(2); D.interact(); D.use(null); step(0.5); }
   tp(P.shrine.x + 30, P.shrine.y); D.use(1); D.interact(); D.use(null); step(0.2);
   checks.wardenMaxHp = P.boss.max;
-  step(40, both(fighterFor(S1, null), fighterFor(S2, null)));
+  step(80, both(fighterFor(S1, null), fighterFor(S2, null)));
 
   const pl = s => ({ level: s.avatar.level, bag: s.bag.length, coins: s.lootState.coins, skillLevels: s.skills.map(k => k.level).join('/') });
   return {

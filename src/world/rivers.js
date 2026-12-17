@@ -1,4 +1,5 @@
 // Rivers and bridges: their course, what is water, and the way across. Same on every map. Drawn by render/rivers.js.
+import { far } from '../core/constants.js';
 
 const SPACING = 30; // distance between two points of a river or road
 // A smooth line through the given points, as evenly spaced points with the direction (dx, dy) at each.
@@ -44,7 +45,7 @@ export function smoothLine(through) {
 export const rivers = [
   {
     name: 'The Rimeflow', // Abyss, Drowned Hollow and, as lava, the Cinder Sea
-    w: 84,
+    w: 96,
     course: [
       [6300, -80],
       [6250, 500],
@@ -70,7 +71,7 @@ export const rivers = [
   },
   {
     name: 'The Hearthwater', // from the plains past the city into the Rimeflow
-    w: 68,
+    w: 78,
     course: [
       [-80, 4140],
       [390, 4170],
@@ -94,7 +95,7 @@ export const rivers = [
   },
   {
     name: 'The Pale Run', // between the Pale Exile and the Luminous Mycelium
-    w: 88,
+    w: 100,
     course: [
       [12900, -80],
       [12780, 700],
@@ -115,6 +116,7 @@ export const rivers = [
     ],
   },
 ];
+for (const r of rivers) for (const list of [r.course, r.bridges]) for (const p of list) p.forEach((v, i) => (p[i] = far(v)));
 // Every bridge: its middle, the direction you walk over it (ax, ay), half its length and half its width.
 export const bridges = [];
 for (const river of rivers) {

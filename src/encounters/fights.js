@@ -5,10 +5,14 @@ import { bloodFight } from './blood.js';
 import { dungeonFight } from './dungeon.js';
 import { frontierFight } from './frontier.js';
 import { matriarchFight } from './matriarch.js';
+import { mawFight } from './maw.js';
 import { voidFight } from './null.js';
 import { ritualFight } from './ritual.js';
 import { warFight } from './war.js';
 import { wardenFight } from './warden.js';
+import { eliteFight } from '../enemies/elites.js';
+import { rareFight } from '../enemies/rares.js';
+import { talkFight } from '../quests/talk.js';
 import { exploringFight } from '../world/exploring.js';
 
 // Each fight is described at the end of its own file. Everything except id, busy and reset is optional:
@@ -22,15 +26,19 @@ import { exploringFight } from '../world/exploring.js';
 //   hazards()       [[tag, list]] of things that can hit players (tags must be unique)
 //   guestTick(dt)   the same hazards on a guest's machine
 //   storm           its biome's weather turns into a storm during the fight (only snow has one: see render/weather.js)
+//   cage()          { x, y, r } or null: whoever is inside this circle can't leave it (player/movement.js)
 //   everywhere      guests always receive its enemies, however far away they are
 //   hint(), start() text at the E key (empty = not here), and what E does
 //   bar()           health bar: { title, status, share, angry, spirit, parts: [{ name, share, color }] } or null (angry, spirit: its colours)
 //   status()        one line for the corner of the screen, or ''; journal(): { title, text } for the journal (Q)
+//   marks may have a fifth entry: a sign to draw ('!' '?')
 //   names()         names on the atlas (G): [[x, y, text, colour]]
 //   marks()         dots on the minimap and the atlas: [[x, y, colour, size]]
 let list = null; // filled on first use, because these modules also import each other
 export function fights() {
   return (list ??= [
+    mawFight,
+    talkFight,
     bloodFight,
     ritualFight,
     arenaFight,
@@ -42,6 +50,8 @@ export function fights() {
     wardenFight,
     exploringFight,
     warFight,
+    eliteFight,
+    rareFight,
   ]);
 }
 export function fightOf(e) {

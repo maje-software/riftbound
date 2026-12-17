@@ -12,8 +12,10 @@ import { updateEffects } from '../render/effects.js';
 import { updateZoom } from '../render/flight.js';
 import { draw } from '../render/scene.js';
 import { flushEvents } from '../ui/applyEvents.js';
+import { dialogueFrame } from '../ui/dialogue.js';
 import { frontSettings, frontierFrame } from '../ui/frontierPanel.js';
 import { renderHud, updateSkillHud } from '../ui/hud.js';
+import { mapFrame } from '../ui/mapFrame.js';
 import { boss, cows, enemies } from '../world/map.js';
 
 let last = 0,
@@ -91,6 +93,8 @@ export function loop(ts, background = false) {
   updateEffects(dt);
   updateZoom(dt);
   renderHud();
+  mapFrame();
+  dialogueFrame(performance.now());
   if (ts - lastSkillPaint >= 65) {
     updateSkillHud();
     lastSkillPaint = ts;

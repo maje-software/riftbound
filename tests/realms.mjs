@@ -24,7 +24,7 @@ async function solo(seed) {
   const b = await launch(), p = await open(b, `?seed=${seed}&manual`);
   await p.click('[data-class="mage"]'); await p.click('#start');
   const r = await p.evaluate(() => {
-    const D = window.__riftboundDebug, P = D.peek(), me = P.player, dt = 1 / 60, out = {}, SKY = 12000, DEEP = 24000;
+    const D = window.__riftboundDebug, P = D.peek(), me = P.player, dt = 1 / 60, out = {}, { SKY, DEEP } = D, WX = D.worldDetails().width, WY = D.worldDetails().height, home = { x: D.far(1780), y: D.far(2010) };
     const prog = P.slots[0].progress, dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
     const put = (x, y) => { D.keys({}); D.teleport(x, y); me.alt = 0; me.holdFly = 0; me.dash = 0; D.step(dt); };
     // Everything that must be reachable, and from where. A grid fill over each layer, on foot.
@@ -33,29 +33,29 @@ async function solo(seed) {
       while (todo.length) { const [i, j] = todo.pop(), k = key(i, j); if (seen.has(k)) continue; const x = i * cell, y = j * cell; if (x < box[0] || x > box[2] || y < box[1] || y > box[3] || D.collides(x, y, 16)) continue; seen.add(k); todo.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]); }
       return q => { for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) if (seen.has(key(Math.round(q.x / cell) + a, Math.round(q.y / cell) + c))) return true; return false; };
     };
-    const m0 = P.mouths[0], cave = walkable({ x: m0.x, y: m0.y + DEEP + 40 }, [0, DEEP, 18100, DEEP + 9600]), land = walkable({ x: 1780, y: 2010 }, [0, 0, 18100, 9600], 30);
+    const m0 = P.mouths[0], cave = walkable({ x: m0.x, y: m0.y + DEEP + 40 }, [0, DEEP, WX, DEEP + WY]), land = walkable(home, [0, 0, WX, WY], 30);
     out.mouths = P.mouths.length; out.mouthsOnFoot = P.mouths.filter(m => land({ x: m.x, y: m.y + 60 })).length;
     out.halls = P.halls.filter(h => h.kind !== 'vault' && !cave(h.kind === 'lake' ? { x: h.x + h.r * .8, y: h.y } : h)).map(h => h.name);
     out.vaultsOnFoot = P.halls.filter(h => h.kind === 'vault' && cave(h)).length;
     out.ledgesOnFoot = P.ledges.filter(o => land(o)).length; out.ledgeTops = P.ledges.filter(o => !D.collides(o.x, o.y + 20, 18)).length;
     out.onSpot = [...P.ledges.map(o => [o, 170]), ...P.mouths.map(o => [o, 100])].filter(([o, r]) => P.chests.some(c => Math.hypot(c.x - o.x, c.y - o.y) < r && c.legacyId < 3000)).length;
-    out.lostMobs = P.enemies.filter(e => e.y > 11000 && D.collides(e.homeX, e.homeY, 12)).length;
+    out.lostMobs = P.enemies.filter(e => e.y > 17000 && D.collides(e.homeX, e.homeY, 12)).length;
     out.chests = P.chests.filter(c => c.legacyId >= 1000).length; out.badChests = P.chests.filter(c => c.legacyId >= 1000 && [0, 1, 2, 3].every(k => D.collides(c.x + Math.cos(k * 1.57) * 34, c.y + Math.sin(k * 1.57) * 34, 14))).length;
 
     // Without the Ancient One's gift, space is only a dash.
-    put(1780, 2010); D.keys({ ' ': true }); D.step(dt, 60); out.locked = !me.alt; D.keys({});
+    put(home.x, home.y); D.keys({ ' ': true }); D.step(dt, 60); out.locked = !me.alt; D.keys({});
     prog.skyborne = true; me.max = me.hp = 1e5; P.enemies.length = 0;
     // Up, with attacks switched off; down again when space is released.
-    put(1780, 2010); D.keys({ ' ': true, d: true }); D.step(dt, 70); out.alt = +me.alt.toFixed(2); out.flown = Math.round(me.x - 1780);
+    put(home.x, home.y); D.keys({ ' ': true, d: true }); D.step(dt, 70); out.alt = +me.alt.toFixed(2); out.flown = Math.round(me.x - home.x);
     me.energy = 100; const shots = P.projectiles.length; D.aim(me.x + 100, me.y); D.cast(0); D.step(dt); out.noAttack = P.projectiles.length === shots;
-    D.keys({}); D.step(dt, 120); out.landed = me.alt === 0 && me.y < 9600 && !D.collides(me.x, me.y, me.r);
+    D.keys({}); D.step(dt, 120); out.landed = me.alt === 0 && me.y < WY && !D.collides(me.x, me.y, me.r);
     me.energy = 100; D.cast(0); D.step(dt); out.attackAgain = P.projectiles.length > shots;
     // Through the clouds, and falling back where there is no island.
-    put(1780, 2010); D.keys({ ' ': true, d: true }); for (let i = 0; i < 400 && me.y < 9600; i++) D.step(dt); out.sky = me.y > 9600; D.render();
-    const free = { x: 0, y: 0 }; for (let i = 0; i < 4000; i++) { const x = 500 + (i * 137) % 17000, y = SKY + 500 + (i * 911) % 8500; if (P.islands.every(o => Math.hypot(o.x - x, o.y - y) > o.r * 1.1 + 60)) { free.x = x; free.y = y; break; } }
-    put(free.x, free.y); out.fell = false; D.step(dt, 200); out.fell = me.y < 9600 && me.alt === 0 && !D.collides(me.x, me.y, me.r);
+    put(home.x, home.y); D.keys({ ' ': true, d: true }); for (let i = 0; i < 400 && me.y < WY; i++) D.step(dt); out.sky = me.y > WY; D.render();
+    const free = { x: 0, y: 0 }; for (let i = 0; i < 4000; i++) { const x = 500 + (i * 137) % (WX - 1100), y = SKY + 500 + (i * 911) % (WY - 1100); if (P.islands.every(o => Math.hypot(o.x - x, o.y - y) > o.r * 1.1 + 60)) { free.x = x; free.y = y; break; } }
+    put(free.x, free.y); out.fell = false; D.step(dt, 200); out.fell = me.y < WY && me.alt === 0 && !D.collides(me.x, me.y, me.r);
     // Standing on an island, its edge holds you; from one to the next only by air.
-    const isle = P.islands[0]; put(isle.x, isle.y + 60); D.keys({ a: true }); D.step(dt, 400); out.onIsle = me.y > 11000 && me.alt === 0 && dist(me, isle) < isle.r * 1.1; D.keys({});
+    const isle = P.islands[0]; put(isle.x, isle.y + 60); D.keys({ a: true }); D.step(dt, 400); out.onIsle = me.y > 17000 && me.alt === 0 && dist(me, isle) < isle.r * 1.1; D.keys({});
     out.islands = P.islands.length; out.isleKinds = new Set(P.islands.map(o => o.kind)).size;
     // A wind ring counts once and pushes.
     const q = P.windRings[0]; D.teleport(q.x, q.y); me.alt = 0.9; D.keys({ ' ': true }); D.step(dt, 3); out.ring = prog.rings.length === 1 && me.boost > 0; D.keys({});
@@ -63,14 +63,14 @@ async function solo(seed) {
     put(P.aeris.x, P.aeris.y + 40); D.interact(); D.step(dt); out.aeris = !!prog.metAeris;
     // Down into a cave and up again.
     put(m0.x, m0.y + 70); D.interact(); D.step(dt, 2); out.down = me.y > DEEP - 1000 && !D.collides(me.x, me.y, me.r); D.render();
-    D.interact(); D.step(dt, 2); out.up = me.y < 9600 && !D.collides(me.x, me.y, me.r);
+    D.interact(); D.step(dt, 2); out.up = me.y < WY && !D.collides(me.x, me.y, me.r);
     // Flying over a chasm to a vault; rock stops flying too.
     const c = P.chasms[0], v = P.halls.filter(h => h.kind === 'vault').sort((a, b) => dist(a, c) - dist(b, c))[0], ux = (v.x - c.x) / dist(v, c), uy = (v.y - c.y) / dist(v, c);
     put(c.x - ux * 190, c.y - uy * 190); D.moveTo(v.x, v.y); D.step(dt, 200); out.chasmWalk = dist(me, v) > 250;
     put(c.x - ux * 190, c.y - uy * 190); D.keys({ ' ': true }); for (let i = 0; i < 200 && dist(me, v) > 60; i++) { D.moveTo(v.x, v.y); D.step(dt); } D.keys({}); D.step(dt, 90); out.chasmFly = dist(me, v) < 260 && me.alt === 0;
     D.keys({ ' ': true, w: true }); D.step(dt, 300); out.rock = me.y > DEEP - 1000; D.keys({}); D.step(dt, 90); out.rockLand = !D.collides(me.x, me.y, me.r);
     // Crystal.
-    const ve = P.veins[0]; put(ve.x + 20, ve.y + 20); const before = P.slots[0].progress.mined || 0; D.interact(); D.step(dt); D.interact(); D.step(dt); out.mined = (prog.mined || 0) - before;
+    const ve = P.veins.find(v => P.veins.every(o => o === v || dist(o, v) > 160)); put(ve.x + 20, ve.y + 20); const before = P.slots[0].progress.mined || 0; D.interact(); D.step(dt); D.interact(); D.step(dt); out.mined = (prog.mined || 0) - before;
     // A ledge from the air.
     const l = P.ledges[0]; put(l.x - 330, l.y); D.keys({ ' ': true }); for (let i = 0; i < 200 && dist(me, l) > 50; i++) { D.moveTo(l.x, l.y); D.step(dt); } D.keys({}); D.moveTo(null); D.step(dt, 120); out.ledge = dist(me, l) < 150 && me.alt === 0;
     return out;
@@ -80,7 +80,7 @@ async function solo(seed) {
   check(r.mouths === 7 && r.mouthsOnFoot === 7, at + `cave mouths ${r.mouths}, reachable on foot ${r.mouthsOnFoot}`);
   check(!r.halls.length, at + `halls that can't be reached on foot: ${r.halls}`);
   check(r.vaultsOnFoot === 0 && r.ledgesOnFoot === 0, at + `without flying: ${r.vaultsOnFoot} vaults and ${r.ledgesOnFoot} ledges reachable`);
-  check(r.ledgeTops === 7, at + `only ${r.ledgeTops} ledges have room on top`);
+  check(r.ledgeTops === 12, at + `only ${r.ledgeTops} ledges have room on top`);
   check(!r.lostMobs && !r.badChests && r.chests >= 20, at + `${r.lostMobs} creatures and ${r.badChests} of ${r.chests} chests stand where nobody can`);
   check(!r.onSpot, at + `${r.onSpot} ledges or cave mouths stand on a chest`);
   check(r.islands >= 20 && r.isleKinds === 5, at + `${r.islands} islands of ${r.isleKinds} kinds`);
@@ -104,10 +104,10 @@ async function online() {
   // The guest flies up; the host sees it rise through the clouds and stay there.
   await guest.evaluate(() => { const keys = { ' ': true, d: true }; window.__fly = setInterval(() => window.__riftboundDebug.keys(keys), 50); });
   let rose = 0, up = null;
-  for (let i = 0; i < 60; i++) { await wait(100); const v = await host.evaluate(() => { const g = window.__riftboundDebug.peek().slots[1].avatar; return { y: g.y, alt: g.alt || 0 }; }); rose = Math.max(rose, v.y < 9000 ? v.alt : 0); if (v.y > 11000) { up = v; break; } }
+  for (let i = 0; i < 60; i++) { await wait(100); const v = await host.evaluate(() => { const g = window.__riftboundDebug.peek().slots[1].avatar; return { y: g.y, alt: g.alt || 0 }; }); rose = Math.max(rose, v.y < 16000 ? v.alt : 0); if (v.y > 17000) { up = v; break; } }
   check(up && rose > 0.5, `host view of the guest: rose to ${rose}, in the sky ${JSON.stringify(up)}`);
   await wait(600);
-  const both = await guest.evaluate(() => window.__riftboundDebug.peek().player.y); check(both > 11000, `the guest was pulled back to y ${both}`);
+  const both = await guest.evaluate(() => window.__riftboundDebug.peek().player.y); check(both > 17000, `the guest was pulled back to y ${both}`);
   // Landing on the Sanctum and talking to Aeris: the E key is carried out by the host.
   await guest.evaluate(() => { clearInterval(window.__fly); window.__riftboundDebug.keys({}); });
   await host.evaluate(() => { const P = window.__riftboundDebug.peek(), g = P.slots[1].avatar; g.x = P.aeris.x; g.y = P.aeris.y + 40; g.tp = (g.tp || 0) + 1; });
@@ -118,7 +118,7 @@ async function online() {
   await host.evaluate(() => { const P = window.__riftboundDebug.peek(), g = P.slots[1].avatar; g.x = P.mouths[0].x; g.y = P.mouths[0].y + 70; g.tp++; });
   await wait(900); await guest.evaluate(() => window.__riftboundDebug.interact()); await wait(900);
   const deep = [await guest.evaluate(() => window.__riftboundDebug.peek().player.y), await host.evaluate(() => window.__riftboundDebug.peek().slots[1].avatar.y)];
-  check(deep.every(y => y > 23000), `the guest's cave: y ${deep}`);
+  check(deep.every(y => y > 39000), `the guest's cave: y ${deep}`);
   await b1.close(); await b2.close();
   return { rose, met, deep };
 }

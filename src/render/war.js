@@ -2,10 +2,10 @@
 import { clamp } from '../core/math.js';
 import { state } from '../core/state.js';
 import { war } from '../encounters/war.js';
-import { H, W, cam, ctx } from './canvas.js';
-import { drawPerson } from './city.js';
 import { roads } from '../world/city.js';
-import { BANNERS, BANNER_R, FACTIONS, HOLD_R, KEEP, PALISADE, TENTS, envoy, officers } from '../world/front.js';
+import { BANNERS, BANNER_R, FACTIONS } from '../world/front.js';
+import { H, W, cam, ctx } from './canvas.js';
+import { drawStrongholds } from './strongholds.js';
 
 const inView = (x, y, pad = 80) => x + pad >= cam.x && x - pad <= cam.x + W && y + pad >= cam.y && y - pad <= cam.y + H;
 const oval = (x, y, rx, ry, color, rot = 0) => {
@@ -21,7 +21,7 @@ const shape = (color, ...points) => {
   ctx.closePath();
   ctx.fill();
 };
-function label(text, x, y, color, size = 14) {
+export function label(text, x, y, color, size = 14) {
   ctx.textAlign = 'center';
   ctx.font = `bold ${size}px Georgia`;
   ctx.lineWidth = 4;
@@ -31,7 +31,7 @@ function label(text, x, y, color, size = 14) {
   ctx.fillText(text, x, y);
 }
 // Cloth that waves, hanging from (x, y) to the right, with the side's sign.
-function flag(x, y, w, h, f, seed = 0) {
+export function flag(x, y, w, h, f, seed = 0) {
   const wave = (k) => Math.sin(state.time * 3.4 + seed - k * 4) * 5 * k;
   ctx.fillStyle = f ? f.cloth : '#8d8d94';
   ctx.beginPath();
@@ -49,7 +49,7 @@ function flag(x, y, w, h, f, seed = 0) {
   ctx.textAlign = 'center';
   ctx.fillText(f.sign, x + w * 0.46, y + h * 0.76 + wave(0.45));
 }
-function brazier(x, y, color) {
+export function brazier(x, y, color) {
   oval(x, y + 4, 12, 5, '#0006');
   ctx.fillStyle = '#3b3136';
   ctx.fillRect(x - 3, y - 18, 6, 22);
@@ -63,100 +63,6 @@ function brazier(x, y, color) {
   g.addColorStop(1, color + '00');
   ctx.fillStyle = g;
   ctx.fillRect(x - 70, y - 94, 140, 140);
-}
-
-// ---- Strongholds -----------------------------------------------------------------------------------------------
-function drawHold(side) {
-  const f = FACTIONS[side],
-    { x, y } = f.hold;
-  if (!inView(x, y, 560)) return;
-  ctx.save();
-  ctx.translate(x, y);
-  // Trampled ground.
-  for (let i = 0; i < 26; i++) {
-    const a = i * 2.4,
-      r = Math.sqrt(i / 26) * 250;
-    ctx.globalAlpha = 0.16;
-    oval(Math.cos(a) * r, Math.sin(a) * r, 74, 48, side === 'sun' ? '#6b4a30' : '#33304f');
-  }
-  ctx.globalAlpha = 1;
-  oval(0, 20, 118, 78, side === 'sun' ? '#b88a5455' : '#8f88c955');
-  const stake = (a) => {
-    const px = Math.cos(a) * HOLD_R,
-      py = Math.sin(a) * HOLD_R;
-    ctx.fillStyle = side === 'sun' ? '#6b4527' : '#3b3857';
-    ctx.fillRect(px - 7, py - 42, 13, 48);
-    ctx.fillStyle = side === 'sun' ? '#8f6238' : '#57538a';
-    ctx.fillRect(px - 7, py - 42, 5, 48);
-    shape(side === 'sun' ? '#a87646' : '#6f6ab0', [px - 8, py - 42], [px, py - 56], [px + 7, py - 42]);
-  };
-  // From back to front: the north palisade, the keep, tents, people, the south palisade.
-  for (let a = PALISADE[2][0]; a <= PALISADE[2][1]; a += 0.047) stake(a);
-  drawKeep(f, side);
-  for (const [i, [tx, ty]] of TENTS.entries()) if (ty < 0) drawTent(tx, ty, f, i);
-  brazier(-110, -60, f.color);
-  brazier(110, -60, f.color);
-  for (const [i, [tx, ty]] of TENTS.entries()) if (ty > 0) drawTent(tx, ty, f, i);
-  for (const [from, to] of PALISADE.slice(0, 2)) for (let a = from; a <= to; a += 0.047) stake(a);
-  label(f.hold.name, 0, -330, f.color, 24);
-  ctx.restore();
-  for (const o of officers) if (o.side === side) drawPerson(o);
-}
-function drawKeep(f, side) {
-  const { x, y, w } = KEEP,
-    sun = side === 'sun',
-    wall = sun ? '#a88a6c' : '#4d4a72',
-    dark = sun ? '#7a6049' : '#34325a',
-    light = sun ? '#d0b48f' : '#6f6ba6';
-  ctx.save();
-  ctx.translate(x, y);
-  oval(0, 6, w * 0.6, 26, '#0005');
-  const tower = (tx, width, height) => {
-    ctx.fillStyle = wall;
-    ctx.fillRect(tx - width / 2, -height, width, height + 4);
-    ctx.fillStyle = dark;
-    ctx.fillRect(tx + width * 0.16, -height, width * 0.34, height + 4);
-    if (sun) {
-      ctx.fillStyle = light;
-      for (let k = 0; k < 4; k++) ctx.fillRect(tx - width / 2 - 4 + (k * (width + 8)) / 4, -height - 11, (width + 8) / 7, 13);
-      ctx.fillRect(tx - width / 2 - 4, -height, width + 8, 6);
-    } else {
-      shape('#5c4fb0', [tx - width / 2 - 8, -height], [tx, -height - width * 1.7], [tx + width / 2 + 8, -height]);
-      shape('#8676e0', [tx - width / 2 - 8, -height], [tx, -height - width * 1.7], [tx - 2, -height]);
-    }
-    ctx.fillStyle = sun ? '#ffd27a' : '#bdb2ff';
-    ctx.fillRect(tx - 4, -height + 24, 8, 17);
-  };
-  tower(0, 112, 112);
-  tower(-76, 46, 138);
-  tower(76, 46, 138);
-  shape('#1b1418', [-20, 4], [-20, -34], [0, -52], [20, -34], [20, 4]);
-  ctx.strokeStyle = light;
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  for (const p of [
-    [-20, 4],
-    [-20, -34],
-    [0, -52],
-    [20, -34],
-    [20, 4],
-  ])
-    ctx.lineTo(...p);
-  ctx.stroke();
-  ctx.fillStyle = '#4b3a30';
-  ctx.fillRect(-2, -200, 4, 92);
-  flag(2, -198, 58, 34, f, 1);
-  ctx.restore();
-}
-function drawTent(x, y, f, seed) {
-  oval(x, y + 14, 58, 17, '#0005');
-  shape(f.dark, [x - 52, y + 14], [x, y - 58], [x + 52, y + 14]);
-  shape(f.cloth, [x - 52, y + 14], [x, y - 58], [x - 8, y + 14]);
-  shape(f.color, [x - 30, y + 14], [x, y - 58], [x - 20, y + 14]);
-  shape('#1a1216', [x - 6, y + 14], [x + 4, y - 26], [x + 18, y + 14]);
-  ctx.fillStyle = '#4b3a30';
-  ctx.fillRect(x - 1.5, y - 80, 3, 24);
-  flag(x + 1, y - 80, 24, 13, f, seed);
 }
 
 // ---- Banners -----------------------------------------------------------------------------------------------------
@@ -367,8 +273,6 @@ export function drawTravellers() {
   }
 }
 export function drawFront() {
-  drawHold('sun');
-  drawHold('moon');
+  drawStrongholds(inView);
   war.banners.forEach(drawBanner);
-  if (inView(envoy.x, envoy.y)) drawPerson(envoy);
 }

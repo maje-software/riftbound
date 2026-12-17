@@ -37,6 +37,9 @@ export const GUEST_ACTIONS = new Set([
   'usePotion',
   'frontAction',
   'menuPause',
+  'talk',
+  'mount',
+  'chooseMount',
 ]);
 export const HAZARD_LISTS = () => [['S', enemyShots], ['P', projectiles], ...fights().flatMap((f) => f.hazards?.() || [])];
 const ENT_SKIP = new Set([
@@ -52,7 +55,7 @@ const ENT_SKIP = new Set([
   'returnPatrolIndex',
 ]);
 // Owned by the player's own machine: the host only passes them on to the others.
-const FLIGHT_FIELDS = ['alt', 'flying', 'holdFly', 'boost', 'landing', 'slowFor', 'slowTo'];
+const FLIGHT_FIELDS = ['alt', 'flying', 'holdFly', 'boost', 'landing', 'slowFor', 'slowTo', 'caged'];
 export const OWN_AVATAR_SKIP = new Set([
   'inv',
   'dash',

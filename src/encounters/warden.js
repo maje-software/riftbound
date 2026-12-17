@@ -1,6 +1,6 @@
 // The Rift Warden (main quest boss): movement, defeat and rewards.
 import { spawnHazard } from '../combat/hazards.js';
-import { BOSS_DAMAGE, BOSS_SHOT_SPEED } from '../core/constants.js';
+import { BOSS_DAMAGE, BOSS_SHOT_SPEED, far } from '../core/constants.js';
 import { gameSfx, toast } from '../core/events.js';
 import { forEachParticipant, nearestAlive } from '../core/party.js';
 import { asPlayer, enemyShots, player } from '../core/state.js';
@@ -59,8 +59,8 @@ export const wardenFight = {
     if (!boss.alive) return;
     boss.alive = false;
     boss.hp = boss.max;
-    boss.x = 3330;
-    boss.y = 2000;
+    boss.x = far(3330);
+    boss.y = far(2000);
     boss.phase = 0;
   },
   marks: () => (boss.alive ? [[boss.x, boss.y, '#ff577d', 4]] : []),

@@ -1,0 +1,161 @@
+// The small map in its frame (drag its corner for another size, wheel to zoom, click to mark a place) and the atlas on G.
+import { frontSettings, openFrontPanel, persistFrontSettings } from './frontierPanel.js';
+import { queueAction } from '../core/actions.js';
+import { clamp } from '../core/math.js';
+import { player, state } from '../core/state.js';
+import { blood } from '../encounters/blood.js';
+import { fitView, mapCentre, onMap, paintMap, pin } from '../render/minimap.js';
+
+const frame = document.createElement('div');
+let canvas,
+  g,
+  beat = 0;
+const view = { x: 0, y: 0, scale: 0.05 };
+const width = () => clamp(frontSettings.mapSize || 250, 150, Math.min(620, innerWidth * 0.6));
+function size() {
+  const w = Math.round(width()),
+    h = Math.round(w * 0.68);
+  if (canvas.width !== w) {
+    canvas.width = w;
+    canvas.height = h;
+  }
+}
+// Steps of the zoom, from close by to the whole world.
+const ZOOMS = [0.16, 0.1, 0.06, 0.035, 0.02, 0];
+export function mapFrame() {
+  frame.style.display = state.started && blood.state !== 'summoning' && !state.dead ? 'block' : 'none';
+  if (frame.style.display === 'none' || beat++ % 2) return; // 30 times a second is plenty
+  size();
+  Object.assign(view, mapCentre(), { scale: ZOOMS[frontSettings.mapZoom ?? 1] });
+  fitView(view, canvas.width, canvas.height);
+  paintMap(g, canvas.width, canvas.height, view, { small: true });
+  const far = frame.querySelector('.pinned');
+  if (pin.at && Math.hypot(pin.at.x - player.x, pin.at.y - player.y) < 70) pin.at = null;
+  far.textContent = pin.at && onMap() ? `◎ ${Math.round(Math.hypot(pin.at.x - player.x, pin.at.y - player.y) / 10)} m` : '';
+}
+const zoomBy = (n) => {
+  frontSettings.mapZoom = clamp((frontSettings.mapZoom ?? 1) + n, 0, ZOOMS.length - 1);
+  persistFrontSettings();
+};
+const placeAt = (e, el, v) => {
+  const r = el.getBoundingClientRect();
+  return {
+    x: v.x + ((e.clientX - r.left) * (el.width / r.width) - el.width / 2) / v.scale,
+    y: v.y + ((e.clientY - r.top) * (el.height / r.height) - el.height / 2) / v.scale,
+  };
+};
+
+// ---- The atlas: the same map, large. Drag to move, wheel to zoom, click a diamond to travel --------------------------------
+const atlas = { x: 0, y: 0, scale: 0, shown: [] };
+export function mountAtlas(el, travel) {
+  const c = el.querySelector('canvas'),
+    tip = el.querySelector('.mapTip'),
+    gg = c.getContext('2d');
+  c.width = Math.round(c.clientWidth || 840);
+  c.height = Math.round(c.width * 0.45);
+  if (!atlas.scale) Object.assign(atlas, mapCentre(), { scale: 0 });
+  const paint = () => {
+    if (!c.isConnected) return;
+    fitView(atlas, c.width, c.height);
+    atlas.shown = paintMap(gg, c.width, c.height, atlas, { names: true });
+    setTimeout(() => requestAnimationFrame(paint), 90);
+  };
+  paint();
+  let drag = null;
+  const under = (e) => {
+    const r = c.getBoundingClientRect(),
+      x = (e.clientX - r.left) * (c.width / r.width),
+      y = (e.clientY - r.top) * (c.height / r.height);
+    return atlas.shown.filter((s) => Math.hypot(s.x - x, s.y - y) < 13).sort((a, b) => !!b.waypoint - !!a.waypoint)[0];
+  };
+  c.onwheel = (e) => {
+    e.preventDefault();
+    const at = placeAt(e, c, atlas),
+      k = e.deltaY < 0 ? 1.25 : 0.8;
+    const before = atlas.scale;
+    atlas.scale *= k;
+    fitView(atlas, c.width, c.height);
+    const q = before / atlas.scale;
+    atlas.x = at.x + (atlas.x - at.x) * q;
+    atlas.y = at.y + (atlas.y - at.y) * q;
+  };
+  c.onpointerdown = (e) => {
+    drag = { x: e.clientX, y: e.clientY, moved: false };
+    c.setPointerCapture(e.pointerId);
+  };
+  c.onpointermove = (e) => {
+    if (drag) {
+      const dx = e.clientX - drag.x,
+        dy = e.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+      if (drag.moved) {
+        atlas.x -= dx / atlas.scale;
+        atlas.y -= dy / atlas.scale;
+        Object.assign(drag, { x: e.clientX, y: e.clientY });
+      }
+    }
+    const s = under(e);
+    tip.style.display = s ? 'block' : 'none';
+    c.style.cursor = s?.waypoint ? 'pointer' : 'grab';
+    if (s) {
+      const r = el.getBoundingClientRect();
+      tip.textContent = s.name + (s.waypoint ? ' · click to travel' : '');
+      tip.style.left = e.clientX - r.left + 14 + 'px';
+      tip.style.top = e.clientY - r.top + 12 + 'px';
+    }
+  };
+  c.onpointerup = (e) => {
+    const d = drag;
+    drag = null;
+    if (!d || d.moved) return;
+    const s = under(e);
+    if (s?.waypoint) travel(s.waypoint);
+    else
+      pin.at =
+        pin.at && Math.hypot(pin.at.x - placeAt(e, c, atlas).x, pin.at.y - placeAt(e, c, atlas).y) < 400
+          ? null
+          : placeAt(e, c, atlas);
+  };
+}
+// Runs once at startup, called by main.js.
+export function setupMapFrame() {
+  frame.id = 'mapFrame';
+  frame.innerHTML =
+    '<canvas></canvas><i class="grip" title="Drag for another size"></i><div class="mapButtons"><button data-z="-1" title="Closer">＋</button><button data-z="1" title="Further away">－</button><button data-atlas="1" title="The whole world (G)">◱</button></div><span class="pinned"></span>';
+  document.getElementById('hud').append(frame);
+  canvas = frame.querySelector('canvas');
+  g = canvas.getContext('2d');
+  frame.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b?.dataset.z) zoomBy(Number(b.dataset.z));
+    if (b?.dataset.atlas) openFrontPanel('map');
+    b?.blur();
+  });
+  frame.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      zoomBy(Math.sign(e.deltaY));
+    },
+    { passive: false },
+  );
+  frame.addEventListener('contextmenu', (e) => e.preventDefault());
+  // Left click marks a place; right click walks there, as on the field.
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!onMap()) return;
+    const at = placeAt(e, canvas, view);
+    if (e.button === 2) queueAction({ type: 'moveTo', ...at });
+    else pin.at = pin.at && Math.hypot(pin.at.x - at.x, pin.at.y - at.y) < 10 / view.scale ? null : at;
+  });
+  const grip = frame.querySelector('.grip');
+  grip.addEventListener('pointerdown', (e) => {
+    const from = { x: e.clientX, y: e.clientY, w: width() };
+    grip.setPointerCapture(e.pointerId);
+    grip.onpointermove = (m) =>
+      (frontSettings.mapSize = clamp(from.w + Math.max(from.x - m.clientX, (from.y - m.clientY) / 0.68), 150, 620));
+    grip.onpointerup = () => {
+      grip.onpointermove = null;
+      persistFrontSettings();
+    };
+  });
+}

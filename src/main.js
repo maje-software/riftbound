@@ -1,5 +1,6 @@
 // Entry point: builds the world in order, then starts the loop.
 import { setupAudio } from './audio/audio.js';
+import { setupVoices } from './audio/voices.js';
 import { loop, setupLoop } from './core/loop.js';
 import { askHostForSeed, setupSeed } from './core/seed.js';
 import { PLAYER_COLORS, setupState, slots } from './core/state.js';
@@ -12,6 +13,7 @@ import { setupFrontierDraw } from './encounters/frontier.draw.js';
 import { setupNullDraw } from './encounters/null.draw.js';
 import { setupWar } from './encounters/war.js';
 import { setupDogmonkeys } from './enemies/dogmonkeys.js';
+import { setupElites } from './enemies/rares.js';
 import { setupShop } from './items/shop.js';
 import { netStart } from './net/replication.js';
 import { setupProgress } from './player/progress.js';
@@ -21,9 +23,11 @@ import { setupGround, setupGroundDetails } from './render/ground.js';
 import { setupTreeCycles, setupTrees } from './render/trees.js';
 import { restoreSavedCampaign, setupCampaign } from './save/campaign.js';
 import { setupControls } from './ui/controls.js';
+import { setupDialogue } from './ui/dialogue.js';
 import { setupFrontierPanel } from './ui/frontierPanel.js';
 import { setupHud } from './ui/hud.js';
 import { applyProfile, freeColor, setupLobby, setupOrigins, setupProfile } from './ui/lobby.js';
+import { setupMapFrame } from './ui/mapFrame.js';
 import { setupPanels } from './ui/panels.js';
 import { setupCaves } from './world/caves.js';
 import { initCovenantWorld, setupChests } from './world/chests.js';
@@ -71,6 +75,9 @@ setupFrontierDraw();
 // Interface and saving.
 setupHud();
 setupFrontierPanel();
+setupMapFrame();
+setupDialogue();
+setupVoices();
 setupCampaign();
 
 // Players: player 1 adopts everything built above.
@@ -85,6 +92,7 @@ setupLedges();
 setupCaves();
 setupSky();
 setupWar();
+setupElites();
 setupLobby();
 setupOrigins();
 applyProfile();

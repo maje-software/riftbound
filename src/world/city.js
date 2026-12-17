@@ -1,8 +1,10 @@
 // Hearthmere, the friendly city: walls, houses, people, the roads around it, and what must stay clear of all that.
+import { MAW_GATE, far } from '../core/constants.js';
+import { WANDERERS } from '../quests/cast/wanderers.js';
 import { FRONT_ROAD, SIDE_ROADS, frontClear } from './front.js';
 import { bridgeEnds, bridges, inWater, smoothLine } from './rivers.js';
 
-export const CITY = { name: 'HEARTHMERE', x: 1000, y: 5060, r: 600 };
+export const CITY = { name: 'HEARTHMERE', x: far(1000), y: far(5060), r: 600 };
 const { x: CX, y: CY, r: CR } = CITY;
 // Inside the walls: enemies lose interest, and wounds heal.
 export function inCity(x, y, pad = 0) {
@@ -91,24 +93,17 @@ export const citizens = [
 ].map(person);
 
 // Roads: lines through points; a number is a bridge to walk over (index in `bridges`).
+const at = (...places) => places.map((p) => (Array.isArray(p) ? p.map(far) : p)); // places on the old, smaller map
 const ring = (a) => [CX + Math.cos(a) * (CR + 150), CY + Math.sin(a) * (CR + 150)];
 export const roads = [
   // Start clearing, over the Hearthwater to the north gate, the square and the south gate, down to the Cinder Sea.
   [
-    [1770, 2030],
-    [1660, 2500],
-    [1500, 3050],
-    [1260, 3600],
-    [1040, 3950],
-    5,
+    ...at([1770, 2030], [1660, 2500], [1500, 3050], [1260, 3600], [1040, 3950], 5),
     [CX, CY - CR],
     [CX, CY - 150],
     [CX, CY + 150],
     [CX, CY + CR],
-    [1120, 6250],
-    [1700, 6900],
-    [2600, 7350],
-    [3720, 7640],
+    ...at([1120, 6250], [1700, 6900], [2600, 7350], [3720, 7640]),
   ],
   // West gate, the square, the east gate, the Ashen Keep, the dungeon entrance and the Shadow Wastes.
   [
@@ -116,28 +111,19 @@ export const roads = [
     [CX - 150, CY],
     [CX + 150, CY],
     [CX + CR, CY],
-    [2000, 5010],
-    [2330, 4800],
-    6,
-    [2800, 4080],
-    [3600, 3850],
-    [4445, 3680],
-    [4780, 4100],
-    [4880, 4700],
-    [5200, 5010],
-    [5650, 5010],
-    2,
-    [6850, 4600],
-    [7080, 3700],
-    [7100, 2700],
+    ...at([2000, 5010], [2330, 4800], 6, [2800, 4080], [3600, 3850]),
+    [far(4440) + 5, far(3095) + 585],
+    ...at([4780, 4100], [4880, 4700], [5200, 5010], [5650, 5010], 2, [6850, 4600], [7080, 3700], [7100, 2700]),
   ],
   // Around the city, outside the walls.
   [0, 0.4, 0.8, 1.2, Math.PI / 2, 1.94, 2.34, 2.74, Math.PI].map(ring),
   // Emberfall to the Black Death Arena.
-  [[3880, 1810], [4500, 2200], [5400, 2420], 1, [6750, 2520], [7080, 2560]],
+  at([3880, 1810], [4500, 2200], [5400, 2420], 1, [6750, 2520], [7080, 2560]),
   // Past the furnace into the southern Wastes; from the Pale Exile to the Lantern Cathedral.
-  [[4780, 7640], [5400, 7640], 4, [6700, 7560], [7400, 7500]],
-  [[11200, 3560], [12100, 3500], 10, [13200, 3280], [13640, 3230]],
+  at([4780, 7640], [5400, 7640], 4, [6700, 7560], [7400, 7500]),
+  at([11200, 3560], [12100, 3500], 10, [13200, 3280], [13640, 3230]),
+  // Past the Cathedral and the Mirror of Noon to the gates of the Deathless March.
+  at([14500, 3300], [15400, 3500], [16300, 4100], [17200, 4300], [18100, 4200], [18900, 4350]),
   // The war front, and how to get there.
   FRONT_ROAD,
   ...SIDE_ROADS,
@@ -149,8 +135,11 @@ export const roads = [
       continue;
     }
     const [px, py] = through[through.length - 1];
-    for (const e of bridgeEnds(bridges[stop], 30).sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py)))
-      through.push([e.x, e.y]);
+    // Straight over the bridge: out on land, the near end, the far end, out on land.
+    const near = (a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py),
+      [a, d] = bridgeEnds(bridges[stop], 75).sort(near),
+      [b, c] = bridgeEnds(bridges[stop], -20).sort(near);
+    for (const e of [a, b, c, d]) through.push([e.x, e.y]);
   }
   return { w: 42, points: smoothLine(through) };
 });
@@ -171,6 +160,8 @@ export function landClear(x, y, pad = 30, tall = false) {
   if (Math.hypot(x - CX, y - CY - (tall && y > CY ? 190 : 0)) < CR + 60 + pad) return false;
   if (inWater(x, y, Math.min(64, pad)) || !frontClear(x, y, pad)) return false;
   for (const b of bridges) if (Math.hypot(x - b.x, y - b.y - (tall && y > b.y ? 90 : 0)) < b.long + pad) return false;
+  if (Math.hypot(x - MAW_GATE.x, y - MAW_GATE.y) < 260 + pad) return false;
+  for (const p of WANDERERS) if (Math.hypot(x - p.x, y - p.y - (tall ? 60 : 0)) < (tall ? 130 : 56) + pad) return false;
   for (const road of roads)
     for (const p of road.points) {
       const dx = x - p.x,

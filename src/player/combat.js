@@ -2,23 +2,38 @@
 import { BLADE_HIT_INTERVAL } from '../core/constants.js';
 import { addDamageNumber, burst, gameSfx, toast } from '../core/events.js';
 import { segmentHitsCircle } from '../core/math.js';
+import { alivePlayers } from '../core/party.js';
 import { simRng } from '../core/seed.js';
-import { player, skills, state } from '../core/state.js';
+import { asPlayer, curSlot, player, skills, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { fightOf } from '../encounters/fights.js';
 import { recordMonkeyKill, ritual } from '../encounters/ritual.js';
 import { finishWarden } from '../encounters/warden.js';
 import { damageCow } from '../enemies/cows.js';
 import { spawnLoot } from '../items/loot.js';
+import { tonicGives } from '../items/tonics.js';
+import { faithGives, pleases } from './faith.js';
 import { airborne } from './flight.js';
+import { fought } from './mounts.js';
 import { classOf } from './origins.js';
-import { gainSkillXp, killXp, statTotals } from './progress.js';
+import { UNBURNT, gainSkillXp, killXp, setPieces, statTotals } from './progress.js';
+import { killCounts } from '../quests/journey.js';
 import { boss, cows, enemies } from '../world/map.js';
 
+// A kill counts for the tasks and the god of everybody who is near. (Soldiers and elites: their own files do it.)
+function countKill(en) {
+  for (const s of alivePlayers())
+    if (s === curSlot || Math.hypot(s.avatar.x - en.x, s.avatar.y - en.y) < 900)
+      asPlayer(s, () => {
+        killCounts(en);
+        pleases('kill');
+      });
+}
 export function defeatEnemy(en) {
   if (en.hp <= 0 && !en.rewarded) {
     en.hp = 0;
     en.rewarded = true;
+    if (en.kind !== 'soldier' && en.kind !== 'elite') countKill(en);
     const fight = fightOf(en);
     if (fight) {
       en.respawn = 0;
@@ -134,6 +149,9 @@ export function dealSpellDamage(target, amount, skillIndex) {
   aggroMobOnDamage(target);
   target.hp -= dealt;
   target.hit = 0.16;
+  fought();
+  const thirst = faithGives('leech');
+  if (thirst) player.hp = Math.min(player.max, player.hp + Math.min(player.max * 0.01, (dealt * thirst) / 100));
   if (player.leechUntil > state.time) player.hp = Math.min(player.max, player.hp + Math.min(10, dealt * 0.09));
   addDamageNumber({
     x: target.x,
@@ -148,6 +166,7 @@ export function dealSpellDamage(target, amount, skillIndex) {
   return dealt;
 }
 export function criticalDamage(d) {
+  d *= 1 + (faithGives('attack') + tonicGives('attack') + (setPieces(UNBURNT) >= 6 ? 15 : 0)) / 100;
   if (player.bannerUntil > state.time) d *= 1.2; // standing in a War Banner
   return simRng() < Math.min(0.65, Math.max(0, statTotals().crit / 100)) ? d * 1.6 : d;
 }

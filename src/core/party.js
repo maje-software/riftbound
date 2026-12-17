@@ -1,8 +1,7 @@
 // Which player does this concern: nearest/alive/hittable players, fight participants, party scaling.
-import { PARTICIPANT_RANGE } from './constants.js';
+import { PARTICIPANT_RANGE, pocketAt } from './constants.js';
 import { simRng } from './seed.js';
 import { asPlayer, localSlot, slotById, slots } from './state.js';
-import { dungeonInside } from '../encounters/dungeon.js';
 
 export function alivePlayers() {
   return slots.filter((s) => !s.sim.dead);
@@ -23,7 +22,7 @@ export function everyoneDown() {
 }
 // Nearest living player to a point/entity. With one player this is always that player.
 export function nearestAlive(o) {
-  const matching = alivePlayers().filter((s) => !o || dungeonInside(s.avatar.x, s.avatar.y) === dungeonInside(o.x, o.y));
+  const matching = alivePlayers().filter((s) => !o || pocketAt(s.avatar.x, s.avatar.y) === pocketAt(o.x, o.y));
   const a = matching.length ? matching : alivePlayers();
   if (a.length <= 1 || !o) return a[0] || localSlot;
   let best = a[0],

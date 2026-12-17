@@ -1,5 +1,5 @@
 // The Underroads: cave mouths, halls, tunnels, chasms, crystal veins and what lives down there. Under the ground map (+DEEP).
-import { DEEP, world } from '../core/constants.js';
+import { DEEP, far, world } from '../core/constants.js';
 import { clamp } from '../core/math.js';
 import { worldSeed } from '../core/seed.js';
 import { createRng, deriveSeed } from '../rng.js';
@@ -110,11 +110,12 @@ function dig(a, b, half, rng, wild) {
 export function setupCaves() {
   const rng = createRng(deriveSeed(worldSeed, 'caves'));
   for (const [name, x, y] of MOUTHS) {
-    const spot = freeSpot(x, y, 80);
+    const spot = freeSpot(far(x), far(y), 80);
     mouths.push({ name, ...spot });
     halls.push({ x: spot.x, y: spot.y + DEEP, r: 230, seed: rng() * 99, kind: 'entrance', name });
   }
-  for (const [kind, name, x, y, r] of HALLS) halls.push({ x, y: y + DEEP, r, seed: rng() * 99, kind, name });
+  for (const [kind, name, x, y, r] of HALLS)
+    halls.push({ x: far(x), y: far(y) + DEEP, r: Math.round(r * 1.3), seed: rng() * 99, kind, name });
   const named = (name) => halls.find((h) => h.name === name);
   for (const [a, b] of JOINS) dig(named(a), named(b), 88, rng, 330);
   for (const [name, from, angle] of VAULTS) {
@@ -142,7 +143,7 @@ export function setupCaves() {
     if (h.kind !== 'entrance') {
       const at = h.kind === 'lake' ? onFoot() : { x: h.x, y: h.y - 30 };
       chests.push({ ...at, rarity: vault ? 'Legendary' : 'Epic', opened: false, legacyId });
-      const hard = 1 + h.x / 18000;
+      const hard = 1 + h.x / 24000;
       for (let k = 0; k < (vault ? 1 : 4); k++) {
         const p = onFoot(),
           kind = vault ? 'crystalGolem' : k % 2 ? 'gloomSeer' : 'caveCrawler',
@@ -162,14 +163,16 @@ export function setupCaves() {
   // A few hunters in the tunnels.
   tunnels.forEach((t, i) => {
     if (i >= JOINS.length) return;
-    const [x, y] = t.line[Math.floor(t.line.length * (0.4 + rng() * 0.2))];
-    for (const side of [-1, 1])
-      enemies.push(
-        guardMob('caveCrawler', x + side * 34, y + side * 12, Math.round(230 * (1 + x / 18000)), {
-          damage: 19,
-          respawnDelay: 70,
-        }),
-      );
+    for (const part of [0.3, 0.65]) {
+      const [x, y] = t.line[Math.floor(t.line.length * (part + rng() * 0.12))];
+      for (const side of [-1, 1])
+        enemies.push(
+          guardMob('caveCrawler', x + side * 34, y + side * 12, Math.round(230 * (1 + x / 24000)), {
+            damage: 19,
+            respawnDelay: 70,
+          }),
+        );
+    }
   });
 }
 // The nearest place to (x, y) with nothing within `pad`: no tree, water, road, landmark or enemy camp.

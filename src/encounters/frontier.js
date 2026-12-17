@@ -1,12 +1,11 @@
 // Expeditions at the three frontier sites, and Starfall.
 import { hitOnce, spawnHazard } from '../combat/hazards.js';
-import { world } from '../core/constants.js';
+import { far, pocketAt, world } from '../core/constants.js';
 import { burst, gameSfx, toast } from '../core/events.js';
 import { clamp } from '../core/math.js';
 import { asNearest, forEachHittable, forEachParticipant, nearestAlive, partyScale, pickAlive } from '../core/party.js';
 import { simRng } from '../core/seed.js';
 import { asPlayer, enemyShots, player, state } from '../core/state.js';
-import { dungeonInside } from './dungeon.js';
 import { encounterActive } from './rules.js';
 import { addRelic, equipmentBases } from '../items/gear.js';
 import { grantCurrency, spawnLoot } from '../items/loot.js';
@@ -23,8 +22,8 @@ import { safeTravel, waypoints } from '../world/waypoints.js';
 export const frontierSites = [
   {
     id: 'spore',
-    x: 14150,
-    y: 3200,
+    x: far(14150),
+    y: far(3200),
     name: 'The Lantern Cathedral',
     color: '#61f3b5',
     title: 'Sporefall',
@@ -36,8 +35,8 @@ export const frontierSites = [
   },
   {
     id: 'glass',
-    x: 16800,
-    y: 5350,
+    x: far(16800),
+    y: far(5350),
     name: 'The Mirror of Noon',
     color: '#ffca80',
     title: 'Prism Storm',
@@ -49,8 +48,8 @@ export const frontierSites = [
   },
   {
     id: 'cinder',
-    x: 4250,
-    y: 7600,
+    x: far(4250),
+    y: far(7600),
     name: 'The Furnace Crown',
     color: '#ff764d',
     title: 'The Ashen Hunt',
@@ -251,7 +250,7 @@ export function updateFrontiers(dt) {
       f.starfallIn = 75 + simRng() * 65;
     }
   } else if (!encounterActive() && (f.starfallIn -= dt) <= 0) {
-    const slot = pickAlive((s) => onGround(s.avatar) && !dungeonInside(s.avatar.x, s.avatar.y));
+    const slot = pickAlive((s) => onGround(s.avatar) && !pocketAt(s.avatar.x, s.avatar.y));
     if (slot)
       asPlayer(slot, () => {
         const fragments = [],

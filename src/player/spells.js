@@ -1,9 +1,9 @@
 // Casting the five abilities and their projectiles.
+import { pocketAt } from '../core/constants.js';
 import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
 import { clamp, segmentHitsCircle } from '../core/math.js';
 import { curSlot, mouseWorld, player, skills, state } from '../core/state.js';
 import { blood, bloodchainStrike } from '../encounters/blood.js';
-import { dungeonInside } from '../encounters/dungeon.js';
 import { voidEncounter } from '../encounters/null.js';
 import { damageCow } from '../enemies/cows.js';
 import { mage } from './abilities/mage.js';
@@ -12,6 +12,7 @@ import { shadowstalker } from './abilities/shadowstalker.js';
 import { warrior } from './abilities/warrior.js';
 import { canHit } from './combat.js';
 import { airborne } from './flight.js';
+import { dismount } from './mounts.js';
 import { abilityMove } from './movement.js';
 import { classOf } from './origins.js';
 import { gainSkillXp } from './progress.js';
@@ -58,6 +59,7 @@ export function cast(index = 0) {
   state.skillCooldowns[i] = sk.cd;
   player.energy -= sk.cost;
   gameSfx(classOf().sounds[i]);
+  if (player.mount || player.mounting > 0) dismount();
   const dx = Math.cos(player.face),
     dy = Math.sin(player.face);
   if (i === 0) {
@@ -120,7 +122,7 @@ export function updateProjectile(p, dt) {
     }
   }
   if (p.life <= 0) return;
-  if (dungeonInside(oldX, oldY) !== dungeonInside(p.x, p.y)) {
+  if (pocketAt(oldX, oldY) !== pocketAt(p.x, p.y)) {
     p.life = 0;
     return;
   }

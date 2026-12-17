@@ -1,7 +1,7 @@
 // NULL: summoning circle, black holes, rings, evolution.
 import { alreadyHit, hitOnce, spawnHazard } from '../combat/hazards.js';
 import { clearControls } from '../core/actions.js';
-import { BOSS_DAMAGE, BOSS_SHOT_SPEED, sporeBorder, whiteBorder, world } from '../core/constants.js';
+import { BOSS_DAMAGE, BOSS_SHOT_SPEED, far, sporeBorder, whiteBorder, world } from '../core/constants.js';
 import { burst, gameSfx, setShake, shakeAtLeast, toast } from '../core/events.js';
 import { clamp } from '../core/math.js';
 import { asNearest, forEachHittable, forEachParticipant, nearestAlive, partyScale } from '../core/party.js';
@@ -72,8 +72,8 @@ export function tickVoidRings(dt, phase) {
 }
 export const voidEncounter = {
   state: 'dormant',
-  x: 11400,
-  y: 3540,
+  x: far(11400),
+  y: far(3540),
   entity: null,
   orbit: 0,
   lastAngle: null,

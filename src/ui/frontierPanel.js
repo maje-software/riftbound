@@ -1,35 +1,25 @@
 // Atlas, journal, forge and settings panel (G Q F O), key bindings.
 import { audio } from '../audio/audio.js';
 import { clearInput, queueAction } from '../core/actions.js';
-import {
-  ABYSS_BORDER,
-  OVERWORLD_WIDTH,
-  glassBorder,
-  shadowBorder,
-  southBorder,
-  sporeBorder,
-  whiteBorder,
-  world,
-} from '../core/constants.js';
 import { NET, manualMode } from '../core/session.js';
-import { bag, gear, lootState, player, slots, state } from '../core/state.js';
+import { bag, gear, lootState, player, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
-import { dungeonEntrance, dungeonInside } from '../encounters/dungeon.js';
 import { fights } from '../encounters/fights.js';
 import { frontierEncounter, frontierSites } from '../encounters/frontier.js';
 import { forgeCosts } from '../items/forge.js';
 import { canPay } from '../items/loot.js';
 import { costText } from '../items/shop.js';
 import { frontQuests, progress } from '../player/progress.js';
+import { activeQuests, rewardText, stepOf, story } from '../quests/journey.js';
+import { personById } from '../quests/people.js';
 import { renderQuality, resize, setRenderQuality } from '../render/canvas.js';
 import { setShakeValue } from '../render/effects.js';
-import { groundTextures, terrainCanvas } from '../render/ground.js';
 import { campaignData, saveCampaign } from '../save/campaign.js';
-import { activePanel, togglePanel } from './panels.js';
-import { CITY } from '../world/city.js';
 import { discovered, discoveries, discoveryNear } from '../world/discoveries.js';
-import { groundY } from '../world/layers.js';
 import { atForge, safeTravel, waypoints } from '../world/waypoints.js';
+import { guideHtml, setGuidePage } from './guide.js';
+import { mountAtlas } from './mapFrame.js';
+import { activePanel, togglePanel } from './panels.js';
 
 export function frontierHint() {
   const o = discoveryNear();
@@ -53,6 +43,9 @@ export const frontSettings = {
   quality: 'auto',
   music: 0.38,
   fx: 0.56,
+  voices: 0.8,
+  mapSize: 250,
+  mapZoom: 1,
   shake: true,
   flashes: true,
   fps: false,
@@ -64,7 +57,7 @@ export function logicalKey(raw) {
   for (const [action, key] of Object.entries(b)) if (key === k) return action;
   return Object.hasOwn(defaultBindings, k) ? 'unbound' : k;
 }
-function persistFrontSettings() {
+export function persistFrontSettings() {
   try {
     localStorage.setItem('riftbound-mp-settings', JSON.stringify(frontSettings));
   } catch (_) {}
@@ -95,35 +88,21 @@ export function closeFrontPanel(send = true) {
   if (send) queueAction({ type: 'menuPause', open: false });
   clearInput();
 }
-let atlasTexture = null;
-function frontMap() {
-  const sx = (x) => (x / OVERWORLD_WIDTH) * 740,
-    sy = (y) => (groundY(y) / world.h) * 340;
-  if (!atlasTexture) {
-    const c = terrainCanvas(740, 340);
-    c.getContext('2d').drawImage(groundTextures[0], 0, 0, 740, 340);
-    atlasTexture = c.toDataURL();
-  }
-  const box = (x, y, w, h, c, t) =>
-    `<rect x="${sx(x)}" y="${sy(y)}" width="${sx(w)}" height="${sy(h)}" fill="${c}" opacity=".10"/><text x="${sx(x + w / 2)}" y="${sy(y + h / 2)}" fill="#f2eaf6" font-size="10" text-anchor="middle">${t}</text>`;
-  return `<svg viewBox="0 0 740 340"><image href="${atlasTexture}" width="740" height="340"/>${box(0, 0, shadowBorder, ABYSS_BORDER, '#61293c', 'Crimson-Frost')}${box(0, ABYSS_BORDER, 1700, southBorder - ABYSS_BORDER, '#687346', 'Plains')}${box(1700, ABYSS_BORDER, shadowBorder - 1700, southBorder - ABYSS_BORDER, '#244b56', 'Drowned Hollow')}${box(shadowBorder, 0, whiteBorder - shadowBorder, world.h, '#473065', 'Shadow Wastes')}${box(whiteBorder, 0, sporeBorder - whiteBorder, world.h, '#777783', 'Pale Exile')}${box(sporeBorder, 0, glassBorder - sporeBorder, world.h, '#17695c', 'Mycelium')}${box(glassBorder, 0, OVERWORLD_WIDTH - glassBorder, world.h, '#865b48', 'Meridian')}${box(0, southBorder, shadowBorder, world.h - southBorder, '#7a342b', 'Cinder Sea')}${waypoints.map((w) => `<circle cx="${sx(w.x)}" cy="${sy(w.y)}" r="5" fill="${progress().waypoints.includes(w.id) ? '#91ffdc' : '#999'}" stroke="#14121a"/>`).join('')}${frontierSites.map((s) => `<circle cx="${sx(s.x)}" cy="${sy(s.y)}" r="6" stroke="${s.color}" fill="none"/>`).join('')}${discoveries.map((o) => `<circle cx="${sx(o.x)}" cy="${sy(o.y)}" r="3" fill="${discovered().includes(o.id) ? '#e5dca0' : '#b6b1ce'}" opacity="${discovered().includes(o.id) ? 1 : 0.55}"/>`).join('')}<text x="${sx(CITY.x)}" y="${sy(CITY.y) + 22}" fill="#f5d492" font-size="9" font-weight="bold" text-anchor="middle">${CITY.name}</text>${fights()
-    .flatMap((f) => f.marks?.() || [])
-    .map(([x, y, c, r]) => `<circle cx="${sx(x)}" cy="${sy(y)}" r="${r}" fill="${c}" stroke="#14121a" stroke-width=".6"/>`)
-    .join('')}${fights()
-    .flatMap((f) => f.names?.() || [])
-    .map(
-      ([x, y, t, c]) =>
-        `<text x="${sx(x)}" y="${sy(y) - 8}" fill="${c}" font-size="9" font-weight="bold" text-anchor="middle">${t}</text>`,
-    )
-    .join(
-      '',
-    )}<circle cx="${sx(dungeonEntrance.x)}" cy="${sy(dungeonEntrance.y)}" r="7" fill="none" stroke="#8df5ac" stroke-width="2"/>${slots
-    .filter((s) => !dungeonInside(s.avatar.x, s.avatar.y))
-    .map((s) => `<circle cx="${sx(s.avatar.x)}" cy="${sy(s.avatar.y)}" r="4" fill="${s.color}" stroke="white"/>`)
-    .join('')}</svg>`;
-}
 function safeText(v) {
   return String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+// The tasks that are going on, with what to do next.
+function tasksHtml() {
+  const list = activeQuests();
+  if (!list.length)
+    return '<p>No tasks. People with a golden <b style="color:#ffd23c">!</b> over their heads have some: start in Dawnhold, Veilspire or Hearthmere.</p>';
+  return list
+    .map((q) => {
+      const step = stepOf(q),
+        at = story().on[q.id];
+      return `<article><div><b style="color:#ffd23c">${q.chapter ? `Chapter ${q.chapter} · ` : ''}${safeText(q.title)}</b><p>${step ? `${safeText(step.text)}${step.count > 1 ? ` · ${at.have || 0}/${step.count}` : ''}` : `Return to ${safeText(personById(q.giver).name)}`}<br><small>${safeText(rewardText(q.reward))}</small></p></div></article>`;
+    })
+    .join('');
 }
 export function renderFrontPanel() {
   if (!frontTab) return;
@@ -134,15 +113,23 @@ export function renderFrontPanel() {
     quests: 'Expedition Journal',
     forge: 'The Ashen Forge',
     settings: 'Settings',
+    guide: 'Traveller’s Guide',
   }[frontTab];
   const btn = (op, id, label, disabled = false) =>
     `<button data-op="${op}" data-id="${safeText(id)}" ${disabled ? 'disabled' : ''}>${safeText(label)}</button>`;
   if (frontTab === 'map')
     el.innerHTML =
-      frontMap() +
-      `<p>Atlas: large dots are waypoints; small pale dots are undiscovered relics, gold dots are recorded relics. Attune with E; travel requires safety. Online menus never pause other players.</p><div class="frontGrid">${waypoints.map((w) => btn('travel', w.id, w.name + (p.waypoints.includes(w.id) ? '' : ' · LOCKED'), !p.waypoints.includes(w.id) || !safeTravel())).join('')}</div>`;
+      '<div id="atlas"><canvas></canvas><div class="mapTip"></div></div>' +
+      `<p><b>Wheel</b> zooms, <b>drag</b> moves, <b>click</b> marks a place. <span style="color:#8dffe0">◆</span> a waypoint: click to travel when you are safe (attune them with E first) · <span style="color:#ffd23c">! ?</span> tasks · <span style="color:#ffd477">◈</span> shops and <span style="color:#d8ccff">✦</span> priests when you zoom in · <span style="color:#ff9a3c">●</span> rare beasts you have heard of.</p><p>Waypoints: ${p.waypoints.length} of ${waypoints.length}</p><div class="frontGrid">${waypoints
+        .filter((w) => p.waypoints.includes(w.id))
+        .map((w) => btn('travel', w.id, w.name, !safeTravel()))
+        .join('')}</div>`;
+  if (frontTab === 'map')
+    mountAtlas(document.getElementById('atlas'), (id) => queueAction({ type: 'frontAction', op: 'travel', id }));
+  if (frontTab === 'guide') el.innerHTML = guideHtml();
   if (frontTab === 'quests')
     el.innerHTML =
+      tasksHtml() +
       `<p>Ancient discoveries: ${discovered().length}/${discoveries.length} · Attune waypoints and survey each region for rewards.</p>` +
       fights()
         .map((f) => f.journal?.())
@@ -177,7 +164,7 @@ export function renderFrontPanel() {
       .map((it) => `<article><div>${safeText(it.name)}</div>${btn('salvage', it.id, 'SALVAGE', !atForge())}</article>`)
       .join('')}`;
   if (frontTab === 'settings')
-    el.innerHTML = `<p>Music <input data-setting="music" type="range" min="0" max="1" step=".02" value="${frontSettings.music}"></p><p>Effects <input data-setting="fx" type="range" min="0" max="1" step=".02" value="${frontSettings.fx}"></p><p>Graphics <select data-setting="quality">${['auto', 'low', 'high'].map((x) => `<option ${x === frontSettings.quality ? 'selected' : ''}>${x}</option>`).join('')}</select></p><label><input type="checkbox" data-setting="shake" ${frontSettings.shake ? 'checked' : ''}> Screen shake</label> <label><input type="checkbox" data-setting="flashes" ${frontSettings.flashes ? 'checked' : ''}> Lightning flashes</label> <label><input type="checkbox" data-setting="fps" ${frontSettings.fps ? 'checked' : ''}> FPS</label><hr><h3>Movement and spell keys</h3><div class="frontGrid">${Object.entries(
+    el.innerHTML = `<p>Music <input data-setting="music" type="range" min="0" max="1" step=".02" value="${frontSettings.music}"></p><p>Effects <input data-setting="fx" type="range" min="0" max="1" step=".02" value="${frontSettings.fx}"></p><p>Voices <input data-setting="voices" type="range" min="0" max="1" step=".05" value="${frontSettings.voices}"> <small>read aloud by your browser</small></p><p>Small map <input data-setting="mapSize" type="range" min="150" max="620" step="10" value="${frontSettings.mapSize}"></p><p>Graphics <select data-setting="quality">${['auto', 'low', 'high'].map((x) => `<option ${x === frontSettings.quality ? 'selected' : ''}>${x}</option>`).join('')}</select></p><label><input type="checkbox" data-setting="shake" ${frontSettings.shake ? 'checked' : ''}> Screen shake</label> <label><input type="checkbox" data-setting="flashes" ${frontSettings.flashes ? 'checked' : ''}> Lightning flashes</label> <label><input type="checkbox" data-setting="fps" ${frontSettings.fps ? 'checked' : ''}> FPS</label><hr><h3>Movement and spell keys</h3><div class="frontGrid">${Object.entries(
       frontSettings.bindings,
     )
       .map(
@@ -224,7 +211,7 @@ export function setupFrontierPanel() {
   }
   frontPanel.id = 'frontPanel';
   frontPanel.innerHTML =
-    '<section class="panel"><header><div><div class="kicker">SHATTERED FRONTIERS</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · G</button><button data-tab="quests">Journal · Q</button><button data-tab="forge">Forge · F</button><button data-tab="settings">Settings · O</button></nav><div id="frontContent"></div></section>';
+    '<section class="panel"><header><div><div class="kicker">SHATTERED FRONTIERS</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · G</button><button data-tab="quests">Journal · Q</button><button data-tab="forge">Forge · F</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Settings · O</button></nav><div id="frontContent"></div></section>';
   document.body.append(frontPanel);
   frontPanel.addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -235,6 +222,15 @@ export function setupFrontierPanel() {
     }
     if (b.dataset.tab) {
       openFrontPanel(b.dataset.tab);
+      return;
+    }
+    if (b.dataset.guide) {
+      setGuidePage(b.dataset.guide);
+      renderFrontPanel();
+      return;
+    }
+    if (b.dataset.mount) {
+      queueAction({ type: 'chooseMount', id: b.dataset.mount });
       return;
     }
     if (b.dataset.op) {
@@ -286,7 +282,7 @@ export function setupFrontierPanel() {
         old = frontSettings.bindings[k];
       if (
         !/^[a-z0-9]$/.test(v) ||
-        'mtecbgfqojk'.includes(v) ||
+        'mtecbgfqojkzh'.includes(v) ||
         Object.entries(frontSettings.bindings).some(([a, x]) => a !== k && x === v)
       ) {
         e.target.value = old;
@@ -333,7 +329,7 @@ export function setupFrontierPanel() {
     'keydown',
     (e) => {
       const k = e.key.toLowerCase(),
-        tab = { g: 'map', q: 'quests', f: 'forge', o: 'settings' }[k];
+        tab = { g: 'map', q: 'quests', f: 'forge', o: 'settings', h: 'guide' }[k];
       if (frontTab) {
         if (e.target.tagName === 'INPUT' && k !== 'escape') return;
         if (k === 'escape' || tab) {

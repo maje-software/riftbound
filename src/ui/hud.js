@@ -1,5 +1,5 @@
 // The HUD, derived from state about 10 times a second.
-import { shadowBorder, sporeBorder, whiteBorder } from '../core/constants.js';
+import { pocketAt, shadowBorder, sporeBorder, whiteBorder } from '../core/constants.js';
 import { freeFlight } from '../core/session.js';
 import { localSlot, lootState, player, skills, slots, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
@@ -10,15 +10,17 @@ import { voidEncounter } from '../encounters/null.js';
 import { ritual } from '../encounters/ritual.js';
 import { expansionHint } from '../player/interact.js';
 import { count, progress } from '../player/progress.js';
-import { frontierHint, openFrontPanel } from './frontierPanel.js';
-import { syncClassHud } from './lobby.js';
-import { arenaHud } from './panels.js';
+import { activeQuests, stepOf, story } from '../quests/journey.js';
+import { personById } from '../quests/people.js';
 import { hallAt } from '../world/caves.js';
 import { CITY, inCity } from '../world/city.js';
 import { layerOf } from '../world/layers.js';
-import { arena, boss, cows, enemies, npcs, shards, shrine } from '../world/map.js';
+import { arena, boss, cows, enemies, shards, shrine } from '../world/map.js';
 import { regionAt, regionWeights, regions } from '../world/regions.js';
 import { islandAt, windRings } from '../world/sky.js';
+import { frontierHint, openFrontPanel } from './frontierPanel.js';
+import { syncClassHud } from './lobby.js';
+import { arenaHud } from './panels.js';
 
 function updateDungeonHud() {
   const el = document.getElementById('dungeonHud'),
@@ -185,6 +187,7 @@ export function renderHud() {
   if (now < hudNextAt) return;
   hudNextAt = now + 100;
   renderPartyFrames();
+  updateTracker();
   updateDungeonHud();
   document.getElementById('hud').style.visibility = blood.state === 'summoning' ? 'hidden' : '';
   if (count() > 0 || boss.alive || boss.hp === 0) sayQuest(); // keep the intro text until the quest progresses
@@ -244,16 +247,13 @@ export function renderHud() {
   // Player stats, interaction hint, Rift Warden bar (moved from the end of update()).
   let nearestShard = shards.find((s) => !s.got && Math.hypot(player.x - s.x, player.y - s.y) < 68);
   const nearbyCow = cows.find((c) => c.hp > 0 && Math.hypot(player.x - c.x, player.y - c.y) < 82);
-  const nearbyNpc = npcs.find((n) => Math.hypot(player.x - n.x, player.y - n.y) < 72);
   near = nearestShard
     ? 'Press E to claim the Ember Shard'
-    : nearbyNpc
-      ? `Press E to talk to ${nearbyNpc.name}`
-      : nearbyCow
-        ? 'Press E to greet the cow'
-        : Math.hypot(player.x - shrine.x, player.y - shrine.y) < 78
-          ? 'Press E at the shrine'
-          : '';
+    : nearbyCow
+      ? 'Press E to greet the cow'
+      : Math.hypot(player.x - shrine.x, player.y - shrine.y) < 78
+        ? 'Press E at the shrine'
+        : '';
   near = dungeonHint() || (dungeonInside(player.x, player.y) ? '' : frontierHint() || expansionHint() || near);
   updateExpansionHud();
   updatePaleHud();
@@ -276,6 +276,20 @@ export function renderHud() {
     document.getElementById('bosstext').textContent = Math.ceil((boss.hp / boss.max) * 100) + '%';
   }
 }
+// The tasks that are going on, below the main purpose.
+const tracker = document.createElement('div');
+let tracked = '';
+function updateTracker() {
+  const list = activeQuests().slice(0, 4),
+    html = list
+      .map((q) => {
+        const step = stepOf(q),
+          at = story().on[q.id];
+        return `<div class="${step ? '' : 'done'}"><b>${step ? '!' : '?'} ${q.title}</b><span>${step ? step.text + (step.count > 1 ? ` · ${at.have || 0}/${step.count}` : '') : 'Return to ' + personById(q.giver).name}</span></div>`;
+      })
+      .join('');
+  if (html !== tracked) tracker.innerHTML = tracked = html;
+}
 const frontHud = document.createElement('div');
 const ISLAND_NAMES = {
   sanctum: 'The Sanctum',
@@ -288,6 +302,14 @@ function updateFrontierHud() {
   if (dungeonInside(player.x, player.y)) {
     document.getElementById('frontRegion').textContent = 'THE VERDANT COVENANT';
     document.getElementById('frontEvent').textContent = 'Instanced dungeon · 25–30';
+    return;
+  }
+  if (pocketAt(player.x, player.y) === 'maw') {
+    document.getElementById('frontRegion').textContent = 'THE CLEANSING MAW';
+    document.getElementById('frontEvent').textContent =
+      fights()
+        .map((f) => f.status?.())
+        .find(Boolean) || 'Raid · level 40 to 75';
     return;
   }
   document.getElementById('flyHint').hidden = !progress().skyborne && !freeFlight;
@@ -355,11 +377,13 @@ export function setHudNextAt(v) {
 export function setupHud() {
   walletEl.id = 'walletHud';
   document.getElementById('stats').appendChild(walletEl);
+  tracker.id = 'tracker';
   updateExpansionHud();
   frontHud.id = 'frontHud';
   frontHud.className = 'panel';
   frontHud.innerHTML =
-    '<b id="frontRegion"></b><small id="frontEvent"></small><nav><button data-tab="map">MAP</button><button data-tab="quests">QUESTS</button><button data-tab="forge">FORGE</button><button data-tab="settings">SETTINGS</button></nav><small id="frontFps"></small>';
+    '<b id="frontRegion"></b><small id="frontEvent"></small><nav><button data-tab="map">MAP</button><button data-tab="quests">QUESTS</button><button data-tab="forge">FORGE</button><button data-tab="guide">GUIDE</button><button data-tab="settings">SETTINGS</button></nav><small id="frontFps"></small>';
+  frontHud.append(tracker);
   document.getElementById('hud').append(frontHud);
   frontHud.addEventListener('click', (e) => {
     const b = e.target.closest('[data-tab]');

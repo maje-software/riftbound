@@ -1,8 +1,8 @@
 // spawnHazard (everything that can hit a player), hit-once memory, enemy bullets.
+import { pocketAt } from '../core/constants.js';
 import { segmentHitsCircle } from '../core/math.js';
 import { hittablePlayers } from '../core/party.js';
 import { asPlayer, curSlot, enemyShots, player, state } from '../core/state.js';
-import { dungeonInside } from '../encounters/dungeon.js';
 import { hurtPlayer } from '../player/damage.js';
 
 // ---- Hazards: everything that can hit a player -----------------------------------------------------------
@@ -32,7 +32,7 @@ export function tickEnemyShots(dt) {
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     p.life -= dt;
-    if (dungeonInside(ox, oy) !== dungeonInside(p.x, p.y)) {
+    if (pocketAt(ox, oy) !== pocketAt(p.x, p.y)) {
       p.life = 0;
       continue;
     }
@@ -41,7 +41,7 @@ export function tickEnemyShots(dt) {
       asPlayer(s, () => {
         if (segmentHitsCircle(ox, oy, p.x, p.y, player.x, player.y, player.r + p.r) && player.inv <= 0) {
           p.life = 0;
-          hurtPlayer(p.damage || 14, 0.6, 7, null, false);
+          hurtPlayer((p.damage || 14) + (p.share || 0) * player.max, 0.6, 7, null, false);
         }
       });
     }

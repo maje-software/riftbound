@@ -63,7 +63,7 @@ export function updateMinions(dt) {
         gy = goal.y,
         d = Math.hypot(gx - m.x, gy - m.y) || 1,
         stop = goal === t ? (t.r || 18) + m.r + 6 : 10;
-      if (d > stop) {
+      if (d > stop + 0.5) {
         const step = Math.min(d - stop, kind.speed * dt);
         moveEntity(m, ((gx - m.x) / d) * step, ((gy - m.y) / d) * step);
         m.walk += step * 0.12;

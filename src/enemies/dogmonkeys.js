@@ -9,6 +9,7 @@ import { hurtPlayer } from '../player/damage.js';
 import { inCity } from '../world/city.js';
 import { enemies } from '../world/map.js';
 import { inWater, wayTo } from '../world/rivers.js';
+import { strongholdAt } from '../world/strongholds.js';
 
 export const dogmonkeyConfig = {
   firstWave: 12,
@@ -20,7 +21,7 @@ export const dogmonkeyConfig = {
   damage: 9,
 };
 export function spawnDogmonkeyWave() {
-  if (ritual.state === 'defeated') return;
+  if (ritual.state === 'defeated' || strongholdAt(player.x, player.y)) return;
   const live = enemies.reduce((n, e) => n + (e.kind === 'dogmonkey' && e.hp > 0 ? 1 : 0), 0),
     count = Math.min(dogmonkeyConfig.waveSize, dogmonkeyConfig.maxAlive - live);
   if (count <= 0) return;

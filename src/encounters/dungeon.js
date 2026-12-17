@@ -2,7 +2,7 @@
 import { spawnHazard } from '../combat/hazards.js';
 import { clearControls } from '../core/actions.js';
 import { followPlayer } from '../core/camera.js';
-import { BOSS_DAMAGE, BOSS_SHOT_SPEED, DUNGEON_BOUNDS, DUNGEON_GATE, OVERWORLD_WIDTH } from '../core/constants.js';
+import { BOSS_DAMAGE, BOSS_SHOT_SPEED, DUNGEON_BOUNDS, DUNGEON_GATE, OVERWORLD_WIDTH, pocketAt } from '../core/constants.js';
 import { emit, toast, uiChanged } from '../core/events.js';
 import { clamp } from '../core/math.js';
 import { forEachHittable } from '../core/party.js';
@@ -29,17 +29,16 @@ import { enemies } from '../world/map.js';
 import { waypoints } from '../world/waypoints.js';
 
 export function cameraRight() {
-  return dungeonInside(player.x, player.y) ? DUNGEON_BOUNDS.right : OVERWORLD_WIDTH;
+  return pocketAt(player.x, player.y) ? DUNGEON_BOUNDS.right : OVERWORLD_WIDTH;
 }
 export function dungeonInside(x, y) {
-  const b = DUNGEON_BOUNDS;
-  return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
+  return pocketAt(x, y) === 'verdant';
 }
 export const dungeonEntrance = { x: DUNGEON_GATE.x, y: DUNGEON_GATE.y },
-  dungeonStart = { x: 19020, y: 4650 },
+  dungeonStart = { x: DUNGEON_BOUNDS.left + 420, y: 4650 },
   dungeonRooms = [
     {
-      x: 19300,
+      x: DUNGEON_BOUNDS.left + 700,
       y: 3650,
       name: 'The Rootbound Gate',
       boss: 'Thornmaw',
@@ -49,7 +48,7 @@ export const dungeonEntrance = { x: DUNGEON_GATE.x, y: DUNGEON_GATE.y },
       damage: 34,
     },
     {
-      x: 20420,
+      x: DUNGEON_BOUNDS.left + 1820,
       y: 3000,
       name: 'The Elemental Confluence',
       boss: 'Veyra',
@@ -59,7 +58,7 @@ export const dungeonEntrance = { x: DUNGEON_GATE.x, y: DUNGEON_GATE.y },
       damage: 42,
     },
     {
-      x: 21550,
+      x: DUNGEON_BOUNDS.left + 2950,
       y: 3650,
       name: 'The Elderheart',
       boss: 'Auralon',

@@ -1,5 +1,5 @@
 // The Skyreach: floating islands above the clouds, wind rings between them, who lives there. Above the ground map (+SKY).
-import { OVERWORLD_WIDTH, SKY, world } from '../core/constants.js';
+import { OVERWORLD_WIDTH, SKY, far, world } from '../core/constants.js';
 import { clamp } from '../core/math.js';
 import { worldSeed } from '../core/seed.js';
 import { createRng, deriveSeed } from '../rng.js';
@@ -7,7 +7,7 @@ import { chests } from './chests.js';
 import { enemies } from './map.js';
 import { waypoints } from './waypoints.js';
 
-export const SANCTUM = { x: 10550, y: 4550 + SKY, r: 400 };
+export const SANCTUM = { x: far(10550), y: far(4550) + SKY, r: 400 };
 export const islands = []; // { x, y, r, seed, kind: sanctum | meadow | ruin | crystal | storm }
 export const windRings = []; // { id, x, y, angle }: three in a row between two islands
 export const aeris = { x: SANCTUM.x, y: SANCTUM.y - 120, name: 'AERIS · KEEPER OF WINDS', color: '#4f8fd0' };
@@ -40,11 +40,11 @@ export function guardMob(kind, x, y, hp, extra) {
 export function setupSky() {
   const rng = createRng(deriveSeed(worldSeed, 'sky'));
   islands.push({ ...SANCTUM, seed: 1.7, kind: 'sanctum' });
-  // One island somewhere in each field of an 8 x 5 grid, unless it would touch another.
-  for (let i = 0; i < 40; i++) {
+  // One island somewhere in each field of an 14 x 8 grid, unless it would touch another.
+  for (let i = 0; i < 112; i++) {
     const r = 165 + rng() * 150,
-      x = ((i % 8) + 0.15 + rng() * 0.7) * (OVERWORLD_WIDTH / 8),
-      y = (Math.floor(i / 8) + 0.2 + rng() * 0.6) * (world.h / 5),
+      x = ((i % 14) + 0.15 + rng() * 0.7) * (OVERWORLD_WIDTH / 14),
+      y = (Math.floor(i / 14) + 0.2 + rng() * 0.6) * (world.h / 8),
       o = { x: clamp(x, 420, OVERWORLD_WIDTH - 420), y: SKY + clamp(y, 420, world.h - 420), r, seed: rng() * 99 };
     o.kind = ['meadow', 'ruin', 'crystal', 'storm'][Math.floor(rng() * 4)];
     if (rng() < 0.12 || islands.some((q) => Math.hypot(q.x - o.x, q.y - o.y) < q.r + r + 190)) continue;

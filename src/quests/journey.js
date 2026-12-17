@@ -1,0 +1,236 @@
+// The quest engine: who is on which task, what counts for it, things to pick up, foes to call, rewards.
+// The tasks themselves are only data, in quests/book/. One task:
+//   { id, title, giver (a person's id), side?, chapter?, level?, needs? [ids], intro [pages], steps, outro [pages], reward }
+//   Chapters of one side follow each other by themselves.
+// Steps, done one after the other:
+//   { type: 'kill', match, count }        match: 'soldier', 'march', or a region's id (any foe killed there)
+//   { type: 'gather', at, spread, count, look }      { type: 'slay', foe (enemies/roster.js), at }
+//   { type: 'talk', who, pages }          { type: 'deed', deed, count }  (see didDeed)          { type: 'boss', boss }
+// reward: { xp, coin, marks, crystal, dust, mote, trophy, devotion, mount, title, relic: [slot, name, rarity] }
+import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
+import { alivePlayers } from '../core/party.js';
+import { asPlayer, player } from '../core/state.js';
+import { makeElite } from '../enemies/elites.js';
+import { ROSTER } from '../enemies/roster.js';
+import { addRelic } from '../items/gear.js';
+import { grantCurrency } from '../items/loot.js';
+import { addDevotion, pleases } from '../player/faith.js';
+import { learnMount } from '../player/mounts.js';
+import { gainXp, progress } from '../player/progress.js';
+import { addMarks } from '../player/service.js';
+import { DAWN } from './book/dawn.js';
+import { ROADS } from './book/roads.js';
+import { VEIL } from './book/veil.js';
+import { personById } from './people.js';
+import { collides } from '../world/collision.js';
+import { onGround } from '../world/layers.js';
+import { enemies } from '../world/map.js';
+import { regionAt } from '../world/regions.js';
+
+export const BOOK = [...DAWN, ...VEIL, ...ROADS];
+const byId = new Map(BOOK.map((q) => [q.id, q]));
+export const questById = (id) => byId.get(id);
+// A player's part: done { id: 1 }, on { id: { step, have, got } } (got: which things on the ground are already taken).
+export const story = () => (progress().story ??= { done: {}, on: {} });
+export const stepOf = (q) => {
+  const at = story().on[q.id];
+  return at ? q.steps[at.step] || null : null; // null: everything done, report back
+};
+export function available(q) {
+  const s = story();
+  if (s.done[q.id] || s.on[q.id]) return false;
+  if (q.side && progress().war?.side !== q.side) return false;
+  if (q.chapter > 1 && !s.done[q.id.slice(0, -1) + (q.chapter - 1)]) return false;
+  return (q.needs || []).every((id) => s.done[id]);
+}
+export const activeQuests = () => Object.keys(story().on).map(questById).filter(Boolean);
+export const isActive = (q) => !!story().on[q.id];
+export const ready = (q) => isActive(q) && story().on[q.id].step >= q.steps.length;
+
+// ---- Things on the ground ------------------------------------------------------------------------------------------------
+const spots = new Map(); // 'quest step' -> places that can be reached
+export function gatherSpots(q, n) {
+  const key = q.id + ' ' + n;
+  if (!spots.has(key)) {
+    const step = q.steps[n],
+      [x, y] = step.at,
+      list = [];
+    for (let i = 0; i < step.count; i++) {
+      const a = i * (6.283 / step.count) + q.id.length,
+        r = step.spread ? step.spread * (0.55 + 0.45 * ((i * 0.618) % 1)) : 0;
+      list.push(freeSpot(x + Math.cos(a) * r, y + Math.sin(a) * r));
+    }
+    spots.set(key, list);
+  }
+  return spots.get(key);
+}
+export function freeSpot(x, y, r = 26) {
+  for (let k = 0; k < 400; k++) {
+    const a = k * 2.4,
+      d = 14 * Math.sqrt(k) * 1.6,
+      px = x + Math.cos(a) * d,
+      py = y + Math.sin(a) * d;
+    if (!collides(px, py, r)) return { x: px, y: py };
+  }
+  return { x, y };
+}
+// What lies there for the current player: [{ q, i, x, y, look }]
+export function thingsHere() {
+  const list = [];
+  for (const q of activeQuests()) {
+    const step = stepOf(q);
+    if (step?.type !== 'gather') continue;
+    const at = story().on[q.id];
+    gatherSpots(q, at.step).forEach((p, i) => {
+      if (!(at.got || []).includes(i)) list.push({ q, i, ...p, look: step.look });
+    });
+  }
+  return list;
+}
+export const nearThing = () => onGround(player) && thingsHere().find((o) => Math.hypot(o.x - player.x, o.y - player.y) < 62);
+export function pickThing(o) {
+  const at = story().on[o.q.id];
+  (at.got ??= []).push(o.i);
+  burst(o.x, o.y, '#ffe9a0', 14);
+  gameSfx('loot');
+  count(o.q);
+}
+
+// ---- Progress ----------------------------------------------------------------------------------------------------------------
+function count(q, n = 1) {
+  const at = story().on[q.id],
+    step = q.steps[at.step],
+    goal = step.count || 1;
+  at.have = Math.min(goal, (at.have || 0) + n);
+  if (at.have < goal) return toast(`${step.text.toUpperCase()} · ${at.have}/${goal}`);
+  at.step++;
+  at.have = 0;
+  at.got = [];
+  const next = q.steps[at.step];
+  toast(
+    next ? `NEXT · ${next.text.toUpperCase()}` : `${q.title.toUpperCase()} · RETURN TO ${personById(q.giver).name.toUpperCase()}`,
+  );
+  gameSfx(next ? 'ui' : 'heal');
+  uiChanged('frontRefresh');
+}
+const each = (type, test) => {
+  for (const q of activeQuests()) {
+    const step = stepOf(q);
+    if (step?.type === type && test(step)) count(q);
+  }
+};
+// The current player took part in killing e.
+export function killCounts(e) {
+  const here = onGround(e) ? regionAt(e.x, e.y).id : '';
+  each('kill', (s) => (s.match === 'soldier' ? e.kind === 'soldier' : e.kind !== 'soldier' && s.match === here));
+  if (e.kind === 'elite') each('slay', (s) => s.foe === e.type);
+}
+// The current player did something notable: banner, rare, boss names...
+export function didDeed(deed) {
+  each('deed', (s) => s.deed === deed);
+  each('boss', (s) => s.boss === deed);
+}
+// Talking to somebody who is part of a step: returns its pages, and counts it when they have been read.
+export const talkStep = (id) => activeQuests().find((q) => stepOf(q)?.type === 'talk' && stepOf(q).who === id);
+export const talked = (q) => count(q);
+
+export function accept(q) {
+  if (!available(q)) return false;
+  story().on[q.id] = { step: 0, have: 0 };
+  toast('NEW TASK · ' + q.title.toUpperCase());
+  gameSfx('ui');
+  uiChanged('frontRefresh');
+  return true;
+}
+export function finish(q) {
+  if (!ready(q)) return false;
+  delete story().on[q.id];
+  story().done[q.id] = 1;
+  const r = q.reward;
+  if (r.relic) {
+    const [slot, name, rarity] = r.relic,
+      icon = { head: '♜', chest: '⬟', hands: '✊', legs: '♟', offhand: '◆', mainhand: '⚔' }[slot],
+      it = addRelic({ equipSlot: slot, name, icon, stats: { ...RELIC_STATS[slot] } }, rarity);
+    it.name = name;
+    it.lore = `For “${q.title}”.`;
+  }
+  for (const [key, item] of Object.entries({
+    coin: 'coin',
+    crystal: 'frostCrystal',
+    dust: 'graveDust',
+    mote: 'lightMote',
+    trophy: 'trophy',
+  }))
+    if (r[key]) grantCurrency(item, r[key]);
+  if (r.marks) addMarks(r.marks);
+  if (r.devotion) addDevotion(r.devotion);
+  pleases('quest');
+  if (r.title) (progress().titles ??= []).push(r.title);
+  if (r.mount) learnMount(r.mount);
+  toast(`${q.title.toUpperCase()} COMPLETE · +${r.xp} XP${r.coin ? ` · +${r.coin} COINS` : ''}`);
+  gainXp(r.xp);
+  gameSfx('victory');
+  burst(player.x, player.y, '#ffe08a', 40);
+  uiChanged('bag');
+  return true;
+}
+const RELIC_STATS = {
+  head: { vitality: 10, attack: 5, crit: 3 },
+  chest: { vitality: 18, attack: 4, defense: 4 },
+  hands: { vitality: 5, attack: 8, haste: 2 },
+  legs: { vitality: 12, attack: 4, haste: 3 },
+  offhand: { vitality: 12, attack: 6, defense: 3 },
+  mainhand: { vitality: 6, attack: 17, crit: 3 },
+};
+export function rewardText(r) {
+  const n = (v, word) => v && `${v} ${word}`;
+  return [
+    n(r.xp, 'XP'),
+    n(r.coin, 'coins'),
+    n(r.marks, 'war marks'),
+    n(r.crystal, 'crystals'),
+    n(r.dust, 'grave dust'),
+    n(r.mote, 'motes of light'),
+    n(r.trophy, 'trophies'),
+    r.relic && r.relic[1],
+    r.mount && 'a mount',
+    r.title && `the title “${r.title}”`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+// ---- Foes of a step appear when somebody on that task comes close ------------------------------------------------------------
+export function updateJourneys() {
+  for (const s of alivePlayers())
+    asPlayer(s, () => {
+      if (!onGround(player)) return;
+      for (const q of activeQuests()) {
+        const step = stepOf(q);
+        if (step?.type !== 'slay') continue;
+        const [x, y] = step.at;
+        if (Math.hypot(x - player.x, y - player.y) > 900) continue;
+        if (enemies.some((e) => e.kind === 'elite' && e.type === step.foe && e.hp > 0 && Math.hypot(e.x - x, e.y - y) < 2400))
+          continue;
+        const at = freeSpot(x, y, ROSTER[step.foe].r + 8);
+        enemies.push(makeElite(step.foe, at.x, at.y, { quest: q.id }));
+        toast(ROSTER[step.foe].name.toUpperCase() + ' IS NEAR');
+        gameSfx('horn');
+      }
+    });
+}
+// Where to go next: [x, y, quest] for the map.
+export function questPlaces() {
+  const list = [];
+  for (const q of activeQuests()) {
+    const step = stepOf(q);
+    if (!step) {
+      const p = personById(q.giver);
+      list.push([p.x, p.y, q, true]);
+    } else if (step.who) {
+      const p = personById(step.who);
+      list.push([p.x, p.y, q, true]);
+    } else if (step.at) list.push([step.at[0], step.at[1], q, false]);
+  }
+  return list;
+}

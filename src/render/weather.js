@@ -1,10 +1,10 @@
 // Weather of the biome you are in: sun, rain with thunder, snow, and drifting particles. Looks and sound only.
 // What each biome's weather is made of (0..1). Ids: world/regions.js.
 import { playSfx } from '../audio/audio.js';
+import { pocketAt } from '../core/constants.js';
 import { hash2 } from '../core/math.js';
 import { player, state } from '../core/state.js';
 import { worldBloodAmount } from '../encounters/blood.js';
-import { dungeonInside } from '../encounters/dungeon.js';
 import { fights } from '../encounters/fights.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { terrainCanvas } from './ground.js';
@@ -21,11 +21,12 @@ const BIOME_WEATHER = {
   spore: { spores: 1 },
   glass: { dust: 1 },
   cinder: { embers: 1, dust: 0.3 },
+  march: { spores: 0.8, dust: 0.5 },
 };
 // The weather right now; it eases towards the biome's weather as you walk.
 export const weather = { sun: 0, rain: 0, snow: 0, blizzard: 0, thunder: 0, embers: 0, spores: 0, dust: 0 };
 function weatherTarget(kind) {
-  if (dungeonInside(player.x, player.y)) return 0;
+  if (pocketAt(player.x, player.y)) return 0;
   // A boss fight can whip the snow of its zone into a blizzard.
   if (kind === 'blizzard') return fights().some((f) => f.storm && f.busy()) ? weatherTarget('snow') : 0;
   if (!onGround(player)) return 0; // above the clouds, or under the rock

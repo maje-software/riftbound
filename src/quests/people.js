@@ -1,0 +1,23 @@
+// Everybody one can talk to, with their places on the map. What they say about tasks: quests/book/. Their looks: render/people.js.
+import { DAWNHOLD } from './cast/dawnhold.js';
+import { VEILSPIRE } from './cast/veilspire.js';
+import { WANDERERS } from './cast/wanderers.js';
+import { strongholdOf } from '../world/strongholds.js';
+
+const settle = (side, cast) => cast.map((p) => ({ ...p, side, ...strongholdOf(side).at(p.x, p.y) }));
+export const people = [...settle('sun', DAWNHOLD), ...settle('moon', VEILSPIRE), ...WANDERERS];
+export const secrets = people.filter((p) => p.secret);
+const byId = new Map(people.map((p) => [p.id, p]));
+export const personById = (id) => byId.get(id);
+// The old townspeople (world/city.js and the Keep) have a name, a role and one line.
+export const townPerson = (n) =>
+  byId.get('town ' + n.name) ??
+  (byId.set('town ' + n.name, {
+    ...n,
+    id: 'town ' + n.name,
+    title: n.role || '',
+    small: n.role === 'Child',
+    voice: n.role === 'Child' ? 'child' : ['man', 'woman', 'man-old', 'woman-low'][n.name.length % 4],
+    lines: [[n.line]],
+  }),
+  byId.get('town ' + n.name));

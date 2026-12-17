@@ -8,14 +8,16 @@ import { asPlayer, curSlot, player, slotById, slots } from '../core/state.js';
 import { fightOf } from './fights.js';
 import { makeSoldier, nearestStep, road, updateSoldier } from '../enemies/soldiers.js';
 import { grantCurrency } from '../items/loot.js';
+import { pleases } from '../player/faith.js';
 import { airborne } from '../player/flight.js';
 import { killXp } from '../player/progress.js';
-import { currentOrder, didService, serviceHint, serviceJournal, serviceOf, serviceTalk } from '../player/service.js';
+import { currentOrder, didService, serviceJournal, serviceOf } from '../player/service.js';
+import { didDeed, killCounts } from '../quests/journey.js';
 import { createRng, deriveSeed } from '../rng.js';
-import { addWall } from '../world/collision.js';
-import { BANNERS, BANNER_R, FACTIONS, HOLD_R, KEEP, PALISADE, TENTS, frontClear, otherSide } from '../world/front.js';
+import { BANNERS, BANNER_R, FACTIONS, frontClear, otherSide } from '../world/front.js';
 import { onGround } from '../world/layers.js';
 import { enemies } from '../world/map.js';
+import { strongholds } from '../world/strongholds.js';
 import { waypoints } from '../world/waypoints.js';
 
 const SQUADS = 4,
@@ -100,7 +102,12 @@ function updateBanners(dt) {
     b.owner = owner;
     plan.next = 0;
     herald(`${FACTIONS[owner].short} BANNER OVER ${at.name}`, at);
-    if (owner === war.pledge) for (const s of helpers) asPlayer(s, () => didService('banner'));
+    if (owner === war.pledge)
+      for (const s of helpers)
+        asPlayer(s, () => {
+          didService('banner');
+          didDeed('banner');
+        });
   });
 }
 function updateSiege(dt) {
@@ -136,7 +143,14 @@ function winWar(by) {
   war.wins[by]++;
   const at = FACTIONS[otherSide(by)].hold;
   herald(`${FACTIONS[by].name.toUpperCase()} HAS TAKEN ${at.name}`, at, 'victory');
-  if (by === war.pledge) for (const s of slots) if (!s.sim.dead) asPlayer(s, () => didService('siege'));
+  if (by === war.pledge)
+    for (const s of slots)
+      if (!s.sim.dead)
+        asPlayer(s, () => {
+          didService('siege');
+          didDeed('siege');
+          pleases('siege');
+        });
   resetBanners();
 }
 export function updateWar(dt) {
@@ -181,7 +195,8 @@ export function callEscort(seconds) {
   return chosen.length;
 }
 function killedByPlayer(e) {
-  killXp(e);
+  killXp(e, e.role === 'captain' ? 30 : 5);
+  killCounts(e);
   grantCurrency('coin', e.role === 'captain' ? 8 : 1);
   burst(e.x, e.y, FACTIONS[e.side].color, 14);
   gameSfx('kill');
@@ -199,20 +214,10 @@ export function setupWar() {
     const e = enemies[i];
     if (!e.guardId && !fightOf(e) && onGround(e) && !frontClear(e.homeX, e.homeY, 60)) enemies.splice(i, 1);
   }
-  for (const side of ['sun', 'moon']) {
-    const { hold } = FACTIONS[side],
-      solid = (x, y, x2, r) => addWall({ x: hold.x + x, y: hold.y + y, x2: hold.x + x2, y2: hold.y + y, r });
-    solid(KEEP.x - 62, KEEP.y - 30, KEEP.x + 62, 32);
-    for (const [x, y] of TENTS) solid(x - 14, y - 8, x + 14, 24);
-    for (const [from, to] of PALISADE)
-      for (let a = from; a < to - 0.01; a += 0.1) {
-        const p = (q) => [hold.x + Math.cos(q) * HOLD_R, hold.y + Math.sin(q) * HOLD_R],
-          [x, y] = p(a),
-          [x2, y2] = p(Math.min(to, a + 0.1));
-        addWall({ x, y, x2, y2, r: 9 });
-      }
-    waypoints.push({ id: 'hold-' + side, name: side === 'sun' ? 'Dawnhold' : 'Veilspire', x: hold.x + 20, y: hold.y + 90 });
-  }
+  strongholds.forEach((s) => {
+    const at = s.at(60, 150);
+    waypoints.push({ id: 'hold-' + s.side, name: s.side === 'sun' ? 'Dawnhold' : 'Veilspire', x: at.x, y: at.y });
+  });
   resetBanners();
   for (const side of ['sun', 'moon']) {
     const own = side === 'sun' ? [1, 1, 0, 0] : [3, 3, 4, 4],
@@ -224,7 +229,7 @@ export function setupWar() {
       });
     enlist(side, 'captain', 0, 4, BANNERS[own[0]].x, BANNERS[own[0]].y);
     // The watch at home.
-    SQUAD.forEach((role, n) => enlist(side, role, SQUADS, n, hold.x + (n - 1.5) * 60, hold.y + 70));
+    SQUAD.forEach((role, n) => enlist(side, role, SQUADS, n, hold.x + (n - 1.5) * 60, hold.y + 40));
     giveOrders(side);
   }
 }
@@ -240,8 +245,6 @@ export const warFight = {
   updateMob: updateSoldier,
   kill: killedByPlayer,
   state: war,
-  hint: serviceHint,
-  start: serviceTalk,
   status() {
     const order = currentOrder(),
       line = war.banners.map((b) => (b.owner ? FACTIONS[b.owner].sign : '·')).join(' ');

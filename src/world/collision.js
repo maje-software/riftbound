@@ -1,17 +1,19 @@
 // Solid objects grid, rock lookup, moving with collision.
-import { DUNGEON_BOUNDS, OVERWORLD_WIDTH, collisionCell, collisionGrid, world } from '../core/constants.js';
+import { DUNGEON_BOUNDS, OVERWORLD_WIDTH, RAID_BOUNDS, collisionCell, collisionGrid, gridKey, world } from '../core/constants.js';
 import { player } from '../core/state.js';
 import { inCave } from './caves.js';
 import { citySolids } from './city.js';
 import { layerOf } from './layers.js';
 import { buildingSolids, caveSolid, mountainSolids, obstacles, trees } from './map.js';
 import { inWater } from './rivers.js';
+import { strongholdSolids } from './strongholds.js';
+import { raidWall } from './sanctuary.js';
 import { islandAt } from './sky.js';
 
 function indexSolid(o, minX, minY, maxX, maxY) {
   for (let cy = Math.floor(minY / collisionCell); cy <= Math.floor(maxY / collisionCell); cy++)
     for (let cx = Math.floor(minX / collisionCell); cx <= Math.floor(maxX / collisionCell); cx++) {
-      const key = cy * 128 + cx;
+      const key = gridKey(cx, cy);
       let bucket = collisionGrid.get(key);
       if (!bucket) collisionGrid.set(key, (bucket = []));
       bucket.push(o);
@@ -28,7 +30,7 @@ export function onRock(x, y, r = player.r) {
     cy = Math.floor(y / collisionCell);
   for (let j = -1; j <= 1; j++)
     for (let i = -1; i <= 1; i++) {
-      const b = rockGrid.get((cy + j) * 128 + cx + i);
+      const b = rockGrid.get(gridKey(cx + i, cy + j));
       if (!b) continue;
       for (const o of b) {
         const dx = x - o.x,
@@ -44,13 +46,14 @@ export function collides(x, y, r) {
   if (layer !== 'ground') return layer === 'sky' ? !islandAt(x, y, r) : !inCave(x, y, r);
   if (x < r || y < r || x > world.w - r || y > world.h - r) return true;
   if (x + r > OVERWORLD_WIDTH) {
-    const b = DUNGEON_BOUNDS;
+    const b = y < RAID_BOUNDS.top - 200 ? DUNGEON_BOUNDS : RAID_BOUNDS;
+    if (b === RAID_BOUNDS && raidWall(x, y, r)) return true;
     return x - r < b.left || x + r > b.right || y - r < b.top || y + r > b.bottom;
   }
   if (inWater(x, y, r)) return true;
   for (let cy = Math.floor((y - r) / collisionCell); cy <= Math.floor((y + r) / collisionCell); cy++)
     for (let cx = Math.floor((x - r) / collisionCell); cx <= Math.floor((x + r) / collisionCell); cx++) {
-      const bucket = collisionGrid.get(cy * 128 + cx);
+      const bucket = collisionGrid.get(gridKey(cx, cy));
       if (!bucket) continue;
       for (const o of bucket) {
         if (o.x2 !== undefined) {
@@ -79,7 +82,7 @@ export function moveEntity(e, dx, dy) {
 // Runs once at startup, called by main.js.
 export function setupCollision() {
   for (const o of obstacles) {
-    const key = Math.floor(o.y / collisionCell) * 128 + Math.floor(o.x / collisionCell);
+    const key = gridKey(Math.floor(o.x / collisionCell), Math.floor(o.y / collisionCell));
     let bucket = rockGrid.get(key);
     if (!bucket) rockGrid.set(key, (bucket = []));
     bucket.push(o);
@@ -88,7 +91,7 @@ export function setupCollision() {
     const r = t.r * 0.55;
     indexSolid({ x: t.x, y: t.y, r }, t.x - r, t.y - r, t.x + r, t.y + r);
   }
-  for (const o of citySolids) {
+  for (const o of [...citySolids, ...strongholdSolids]) {
     const r = o.r || 0;
     indexSolid(
       o,

@@ -19,22 +19,22 @@ for (const seed of [12345, 999, 4242]) {
   const r = await page.evaluate(() => {
     const D = __riftboundDebug, L = D.land(), P = D.peek(), bad = [];
     const spots = [
-      ...L.waypoints.filter(o => o.y < 10000).map(o => ['waypoint ' + o.name, o]), ...L.discoveries.map(o => ['discovery ' + o.id, o]), ...P.chests.filter(o => o.legacyId < 1000 || o.legacyId === undefined).map((o, i) => ['chest ' + i, o]), // the others need wings or a cave: tests/realms.mjs
+      ...L.waypoints.filter(o => o.y < 17000).map(o => ['waypoint ' + o.name, o]), ...L.discoveries.map(o => ['discovery ' + o.id, o]), ...P.chests.filter(o => o.legacyId < 1000 || o.legacyId === undefined).map((o, i) => ['chest ' + i, o]), // the others need wings or a cave: tests/realms.mjs
       ...P.shards.map((o, i) => ['shard ' + i, o]), ...L.npcs.map(o => [o.name, o]), ...L.traders.map(o => ['trader ' + o.name, o]), ...L.sites.map(o => [o.name, o]),
-      ['shrine', P.shrine], ['altar', P.startingBloodAltar], ['arena', P.arena], ['NULL', P.voidEncounter], ['Matriarch', { x: 11450, y: 5150 }], ['dungeon gate', { x: 5500, y: 4650 }], ['player', P.player],
+      ['shrine', P.shrine], ['altar', P.startingBloodAltar], ['arena', P.arena], ['NULL', P.voidEncounter], ['Matriarch', window.__riftboundDebug.den], ['dungeon gate', window.__riftboundDebug.dungeonDetails().entrance], ['player', P.player],
     ];
     for (const [name, o] of spots) if (L.inWater(o.x, o.y, 14)) bad.push(name + ' stands in water');
     for (const e of P.enemies) if (L.inWater(e.x, e.y, 10) || L.inCity(e.x, e.y)) bad.push(`${e.kind} at ${Math.round(e.x)},${Math.round(e.y)} starts in water or in the city`);
     for (const c of P.cows) if (L.inWater(c.x, c.y, 10) || L.inCity(c.x, c.y)) bad.push(`cow at ${Math.round(c.x)},${Math.round(c.y)} starts in water or in the city`);
     for (const [name, list] of [['tree', L.trees], ['scenery', L.wildDecor], ['chest', P.chests]]) for (const o of list) if (!L.landClear(o.x, o.y, 20)) bad.push(`${name} at ${Math.round(o.x)},${Math.round(o.y)} is in water, on a road or in the city`);
     // Walk the whole map from the start, like a player (radius 14) would.
-    const S = 20, cols = Math.floor(18100 / S), rows = Math.floor(9600 / S), seen = new Uint8Array(cols * rows), todo = [];
+    const S = 20, cols = Math.floor(window.__riftboundDebug.worldDetails().width / S), rows = Math.floor(window.__riftboundDebug.worldDetails().height / S), seen = new Uint8Array(cols * rows), todo = [];
     const visit = (i, j) => { if (i < 0 || j < 0 || i >= cols || j >= rows || seen[j * cols + i]) return; seen[j * cols + i] = 1; if (L.collides(i * S, j * S, 14)) return; seen[j * cols + i] = 2; todo.push([i, j]); };
     visit(Math.round(P.player.x / S), Math.round(P.player.y / S));
     while (todo.length) { const [i, j] = todo.pop(); visit(i + 1, j); visit(i - 1, j); visit(i, j + 1); visit(i, j - 1); }
     const reached = (x, y, within) => { for (let j = Math.ceil((y - within) / S); j * S <= y + within; j++) for (let i = Math.ceil((x - within) / S); i * S <= x + within; i++) if (seen[j * cols + i] === 2) return true; return false; };
     for (const [name, o] of spots) if (!reached(o.x, o.y, 45)) bad.push(name + ' cannot be reached on foot');
-    for (const road of L.roads) for (const p of road.points) if (L.collides(p.x, p.y, 14) && Math.hypot(p.x - L.CITY.x, p.y - L.CITY.y) > 80) bad.push(`road blocked at ${Math.round(p.x)},${Math.round(p.y)}`);
+    for (const road of L.roads) for (const p of road.points) if (L.collides(p.x, p.y, 14) && Math.hypot(p.x - L.CITY.x, p.y - L.CITY.y) > 80 && !P.strongholds.some(s => Math.hypot(p.x - s.x, p.y - s.y) < 300)) bad.push(`road blocked at ${Math.round(p.x)},${Math.round(p.y)}`);
     for (const b of L.bridges) if (!reached(b.x, b.y, 25)) bad.push(`bridge at ${Math.round(b.x)},${Math.round(b.y)} cannot be reached`);
     D.render();
     return { bad, trees: L.trees.length, scenery: L.wildDecor.length, cut: L.cutSprites, spots: spots.length };
@@ -57,7 +57,7 @@ const r = await page.evaluate(async () => {
   const walk = (x, y, dx, dy, dash) => { D.teleport(x, y); D.moveTo(x + dx, y + dy); let wet = false; for (let i = 0; i < 150; i++) { if (dash && i % 40 === 5) D.dash(); D.step(dt); wet ||= L.inWater(me.x, me.y, me.r - 1); } return { wet, gone: Math.hypot(me.x - x, me.y - y) }; };
   out.crossed = []; tough();
   for (const river of L.rivers) for (let i = 12; i < river.points.length - 12; i += 9) {
-    const p = river.points[i]; if (p.x < 200 || p.y < 200 || p.y > 9400 || L.bridges.some(b => Math.hypot(b.x - p.x, b.y - p.y) < 260)) continue;
+    const p = river.points[i]; if (p.x < 200 || p.y < 200 || p.y > 16400 || L.bridges.some(b => Math.hypot(b.x - p.x, b.y - p.y) < 260)) continue;
     for (const s of [-1, 1]) { const x = p.x - p.dy * s * (p.w + 40), y = p.y + p.dx * s * (p.w + 40); if (L.collides(x, y, me.r)) continue; const w = walk(x, y, p.dy * s * 2 * (p.w + 40), -p.dx * s * 2 * (p.w + 40), i % 2); if (w.wet) out.crossed.push([river.name, Math.round(p.x), Math.round(p.y)]); }
   }
   out.bridges = L.bridges.map(b => walk(b.x - b.ax * (b.long + 25), b.y - b.ay * (b.long + 25), b.ax * 2 * (b.long + 25), b.ay * 2 * (b.long + 25))).map((w, i) => w.gone > L.bridges[i].long * 2 && !w.wet);
@@ -75,7 +75,7 @@ const r = await page.evaluate(async () => {
   const wolf = { kind: 'stalker', x: L.CITY.x + 800, y: L.CITY.y, homeX: L.CITY.x + 800, homeY: L.CITY.y, hp: 500, max: 500, r: 15, speed: 80, hit: 0, slow: 0, respawn: 0, homePatrolIndex: 0, ai: { state: 'idle', returnX: null, returnY: null, aggroRadius: 430, leashDistance: 620, combatSpeed: 1.3, returnSpeed: 1.5 } };
   P.enemies.push(wolf); D.step(dt, 5); out.chases = wolf.ai.state; D.teleport(L.CITY.x + 400, L.CITY.y); D.step(dt, 240); out.givesUp = wolf.ai.state !== 'combat' && !L.inCity(wolf.x, wolf.y);
   P.enemies.length = 0; me.max = 100; me.hp = 40; D.step(dt, 300); out.healed = me.hp;
-  D.teleport(700, 3000); me.hp = 40; D.step(dt, 300); out.healedOutside = me.hp;
+  D.teleport(D.far(700), D.far(3000)); me.hp = 40; D.step(dt, 300); out.healedOutside = me.hp;
   const t = L.traders[1]; D.teleport(t.x, t.y + 20); await hud(); out.region = document.getElementById('frontRegion').textContent; out.hint = document.getElementById('hint').textContent; D.interact(); D.step(dt); out.shop = document.body.innerText.includes('Gravewalker'); D.closeShop(); D.step(dt);
   return out;
 });

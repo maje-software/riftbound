@@ -4,6 +4,7 @@ import { NET } from '../core/session.js';
 import { curSlot, localSlot, player, state } from '../core/state.js';
 import { endScreen } from './death.js';
 import { unreachable } from './flight.js';
+import { dismount, fought } from './mounts.js';
 import { statTotals } from './progress.js';
 
 // Every hit on the player goes through here: HP, invulnerability frames, feedback, death.
@@ -27,6 +28,7 @@ export function hurtPlayer(dmg, inv, shake, label = null, sfx = true, shakeMode 
     return;
   }
   player.hp = Math.max(0, player.hp - reduceIncoming(dmg));
+  struck();
   player.inv = inv;
   if (shakeMode === 'atLeast') shakeAtLeast(shake);
   else setShake(shake);
@@ -36,6 +38,11 @@ export function hurtPlayer(dmg, inv, shake, label = null, sfx = true, shakeMode 
     state.dead = true;
     endScreen(false);
   }
+}
+// Whoever is hit falls off their mount, and can't get back on for a while.
+export function struck() {
+  fought();
+  if (player.mount) dismount(true);
 }
 // What is left of a hit after guard, banner, defense and the mage's shield (which it uses up).
 export function reduceIncoming(d) {

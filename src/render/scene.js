@@ -1,5 +1,5 @@
 // draw(): the whole frame, in order. Minimap and vignette.
-import { ABYSS_BORDER, NORTH_EXPANSION, ORIGINAL_WORLD_H, OVERWORLD_WIDTH, world } from '../core/constants.js';
+import { ABYSS_BORDER, NORTH_EXPANSION, OVERWORLD_WIDTH, far, world } from '../core/constants.js';
 import { terrainSmooth } from '../core/math.js';
 import { player } from '../core/state.js';
 import { blood, worldBloodAmount } from '../encounters/blood.js';
@@ -10,11 +10,14 @@ import { count } from '../player/progress.js';
 import { drawCombat, drawParty, drawTradersAndChests } from './actors.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { drawDeepScene } from './caves.js';
-import { drawCity, drawPerson } from './city.js';
+import { drawCity } from './city.js';
+import { drawPerson } from './people.js';
+import { drawMawScene } from '../encounters/maw.draw.js';
+import { pocketAt } from '../core/constants.js';
 import { setShakeValue, shake } from './effects.js';
 import { encounterArt } from './encounterArt.js';
 import { drawContinuousGround } from './ground.js';
-import { drawMinimap } from './minimap.js';
+import { drawVignette } from './minimap.js';
 import { drawMountain } from './mountain.js';
 import { drawCaveMouths, drawLedges } from './outlands.js';
 import { drawRivers } from './rivers.js';
@@ -31,11 +34,16 @@ export function draw() {
     drawDungeonScene();
     return;
   }
+  if (pocketAt(player.x, player.y) === 'maw') {
+    drawMawScene();
+    drawVignette();
+    return;
+  }
   const layer = layerOf(player.y);
   if (layer !== 'ground') {
     if (layer === 'sky') drawSkyScene();
     else drawDeepScene();
-    if (blood.state !== 'summoning') drawMinimap();
+    drawVignette();
     return;
   }
   if (W > world.w || H > world.h || shake > 0) {
@@ -63,9 +71,9 @@ export function draw() {
   const hellTop = Math.max(0, cam.y - 40),
     hellBottom = Math.min(ABYSS_BORDER, cam.y + H + 40);
   if (hellBottom > hellTop) {
-    for (let i = 0; i < 26; i++) {
-      const x = 160 + ((i * 487) % 6100),
-        y = 80 + ((i * 173) % 1040);
+    for (let i = 0; i < 78; i++) {
+      const x = 160 + ((i * 487) % far(6100)),
+        y = 80 + ((i * 173) % far(1040));
       if (x < cam.x - 100 || x > cam.x + W + 100 || y < hellTop - 80 || y > hellBottom + 80 || !landClear(x, y, 50)) continue;
       ctx.save();
       ctx.translate(x, y);
@@ -83,9 +91,9 @@ export function draw() {
       ctx.stroke();
       ctx.restore();
     }
-    for (let i = 0; i < 42; i++) {
-      const x = 95 + ((i * 311) % 6200),
-        y = 55 + ((i * 251) % 1090);
+    for (let i = 0; i < 126; i++) {
+      const x = 95 + ((i * 311) % far(6200)),
+        y = 55 + ((i * 251) % far(1090));
       if (x < cam.x - 70 || x > cam.x + W + 70 || y < hellTop - 70 || y > hellBottom + 70 || !landClear(x, y, 25)) continue;
       const r = 12 + ((i * 7) % 18);
       ctx.save();
@@ -112,10 +120,10 @@ export function draw() {
     ctx.fillStyle = '#ff8292';
     ctx.shadowBlur = 18;
     ctx.shadowColor = '#ff244c';
-    ctx.fillText('THE CRIMSON-FROST ABYSS', 3150, 72);
+    ctx.fillText('THE CRIMSON-FROST ABYSS', far(3150), 72);
     ctx.font = 'bold 12px Georgia';
     ctx.fillStyle = '#8fdfff';
-    ctx.fillText('WHERE EMBERS FREEZE AND DEMONS STIR', 3150, 96);
+    ctx.fillText('WHERE EMBERS FREEZE AND DEMONS STIR', far(3150), 96);
     ctx.restore();
   }
   ctx.save();
@@ -123,23 +131,23 @@ export function draw() {
   let viewL = Math.max(0, Math.floor(cam.x / 64) * 64 - 64),
     viewT = Math.max(0, Math.floor((cam.y - NORTH_EXPANSION) / 64) * 64 - 64);
   let viewR = Math.min(world.w, cam.x + W + 64),
-    viewB = Math.min(ORIGINAL_WORLD_H, cam.y + H - NORTH_EXPANSION + 64);
+    viewB = Math.min(world.h, cam.y + H - NORTH_EXPANSION + 64);
   let inView = (x, y, pad = 80) => x + pad >= viewL && x - pad <= viewR && y + pad >= viewT && y - pad <= viewB;
   // Seamless terrain is drawn once above, including naturally blended wet soil.
   const smoothBlend = terrainSmooth;
   ctx.fillStyle = '#b9c0c8';
   ctx.font = 'bold 19px Georgia';
   ctx.textAlign = 'center';
-  if (inView(720, 95, 140)) ctx.fillText('STORM-WORN PLAINS', 720, 95);
+  if (inView(far(720), far(1295) - 1200, 140)) ctx.fillText('STORM-WORN PLAINS', far(720), far(1295) - 1200);
 
   ctx.save();
   ctx.font = 'bold 18px Georgia';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f0c77f';
-  if (inView(2450, 120, 150)) ctx.fillText('EMBERFALL', 2450, 120);
-  if (inView(2940, 1360, 150)) ctx.fillText('THE ASHEN KEEP', 2940, 1360);
+  if (inView(far(3950), far(1810) - 1690, 150)) ctx.fillText('EMBERFALL', far(3950), far(1810) - 1690);
+  if (inView(far(4440), far(3095) - 1735, 150)) ctx.fillText('THE ASHEN KEEP', far(4440), far(3095) - 1735);
   ctx.fillStyle = '#b7cad8';
-  if (inView(2110, 3140, 150)) ctx.fillText('THE DROWNED HOLLOW', 2110, 3140);
+  if (inView(far(3610), far(4340) - 1200, 150)) ctx.fillText('THE DROWNED HOLLOW', far(3610), far(4340) - 1200);
   ctx.restore();
 
   ctx.restore();
@@ -269,5 +277,5 @@ export function draw() {
   drawLightning();
   drawCloudVeil();
   for (const a of art) a.screen?.();
-  if (blood.state !== 'summoning') drawMinimap();
+  drawVignette();
 }

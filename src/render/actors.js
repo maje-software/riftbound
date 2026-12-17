@@ -8,6 +8,7 @@ import {
   localSlot,
   particles,
   pickups,
+  player,
   projectiles,
   slots,
   state,
@@ -15,14 +16,15 @@ import {
 import { fightOf } from '../encounters/fights.js';
 import { rarityColors } from '../items/gear.js';
 import { lootItems } from '../items/loot.js';
+import { chestGuardCount, chestOpened, chests } from '../world/chests.js';
+import { boss, cows, enemies, traders } from '../world/map.js';
 import { drawAbilityFx, drawAfflictions, drawMinions, drawZones } from './abilities.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { drawCow, drawCreature } from './creatures.js';
 import { encounterArt } from './encounterArt.js';
 import { drawInFlight } from './flight.js';
 import { drawClassShot, drawPlayerOverlay, drawPlayerRing, drawSamurai } from './players.js';
-import { chestGuardCount, chestOpened, chests } from '../world/chests.js';
-import { boss, cows, enemies, traders } from '../world/map.js';
+import { RIDER_UP, drawMount, drawMounting } from './quests.js';
 
 export function drawCombat(inView) {
   // peaceful cattle grazing across the Sunlit Plains
@@ -41,6 +43,20 @@ export function drawCombat(inView) {
   }
   for (const p of enemyShots) {
     if (!inView(p.x, p.y, 24)) continue;
+    if (p.glow) {
+      ctx.shadowBlur = 16;
+      ctx.shadowColor = p.glow;
+      ctx.fillStyle = p.glow;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r + 2, 0, 6.283);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#fffef4';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * 0.6, 0, 6.283);
+      ctx.fill();
+      continue;
+    }
     if (p.arenaShot) {
       ctx.fillStyle = '#a176ed';
       ctx.beginPath();
@@ -184,16 +200,26 @@ export function drawCombat(inView) {
   }
   drawAbilityFx(inView);
 }
+// The player, on a mount or on foot.
+function drawRider() {
+  if (!player.mount) return drawSamurai();
+  drawMount();
+  ctx.save();
+  ctx.translate(0, -RIDER_UP);
+  drawSamurai();
+  ctx.restore();
+}
 // Teammates first, the local player on top. In multiplayer every player stands on a ring of their colour.
 export function drawParty() {
   if (slots.length > 1) for (const s of slots) if (!s.sim.dead || s.sim.downed) drawPlayerRing(s);
   for (const s of slots)
     if (s !== localSlot)
       asPlayer(s, () => {
-        drawInFlight(drawSamurai);
+        drawInFlight(drawRider);
         drawPlayerOverlay(s);
       });
-  drawInFlight(drawSamurai);
+  drawInFlight(drawRider);
+  drawMounting();
   if (state.downed) drawPlayerOverlay(localSlot);
 }
 export function drawTradersAndChests(inView) {

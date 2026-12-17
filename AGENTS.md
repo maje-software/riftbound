@@ -29,11 +29,14 @@ Every file in `src/` starts with a one-line comment saying what it is for. Don't
 | Blood God Amathis | `encounters/blood.js` + `encounters/blood.draw.js` |
 | Black Death arena | `encounters/arena.js` + `encounters/arena.draw.js` |
 | NULL | `encounters/null.js` + `encounters/null.draw.js` |
-| Armored Matriarch (bear and cubs) | `encounters/matriarch.js` + `encounters/matriarch.draw.js` (strength per dead cub: `MATRIARCH_FURY`; what living cubs give her: `BLESSING`; place: `MATRIARCH_DEN` in `core/constants.js`) |
+| Armored Matriarch (bear and cubs) | `encounters/matriarch.js` + `encounters/matriarch.draw.js` (strength per dead cub: `MATRIARCH_FURY`; what living cubs give her: `BLESSING`; sleeping when nobody comes near: `SLUMBER`; place: `MATRIARCH_DEN` in `core/constants.js`) |
+| Where a player will be in a moment (aiming ahead) | `encounters/predict.js`: `watchPlayers(dt)` every tick, then `ahead(avatar, seconds, arena)` |
 | The Ancient One (the Matriarch's death scene and last phase) | `encounters/ancient.js` + `encounters/ancient.draw.js` |
 | Verdant Covenant dungeon | `encounters/dungeon.js` + `encounters/dungeon.draw.js` |
 | The dungeon's entrance: arch, vines, guards' looks | `encounters/gate.draw.js` (place: `DUNGEON_GATE` in `core/constants.js`; its trees and stones: `world/map.js`; guards: `encounters/dungeon.js`) |
 | How hard all bosses hit, how fast their shots fly | `BOSS_DAMAGE`, `BOSS_SHOT_SPEED` in `core/constants.js` |
+| The raid: The Cleansing Maw, Seraphel | `encounters/maw.js` + `encounters/maw.draw.js` (its halls: `world/sanctuary.js`; door: `MAW_GATE` in `core/constants.js`) |
+| Warning shapes that then strike (circle, cone, line, wave, pool…) | `combat/shapes.js`: `shape({…})`; looks: `render/shapes.js` |
 | Frontier expeditions, Starfall | `encounters/frontier.js` + `encounters/frontier.draw.js` |
 | The list of all bosses and events, what each can define | `encounters/fights.js`; how they are drawn: `render/encounterArt.js` |
 | Which fights block each other | `encounters/rules.js` |
@@ -50,6 +53,19 @@ Every file in `src/` starts with a one-line comment saying what it is for. Don't
 | High ledges (only reachable by flying) | `world/ledges.js`; how they look: `render/outlands.js` |
 | E in the sky and the caves: entrances, mining, rings, Aeris | `world/exploring.js` |
 | Creatures of the sky and the caves: looks | `render/realmMobs.js` |
+| **The two faction cities**: plan, streets, buildings, walls, what is solid | `world/strongholds.js`; looks: `render/strongholds.js`, fountains, statues and other sights: `render/sights.js` |
+| Elite guards, rare beasts, the dead of the March, story foes: numbers / moves / looks | `enemies/roster.js` / `enemies/elites.js` / `render/elites.js` |
+| When and where rare beasts appear, who stands guard | `enemies/rares.js` (what they drop: `items/trophies.js`) |
+| **Quests and storylines**: the texts, steps and rewards | `quests/book/dawn.js` (Legion), `quests/book/veil.js` (Court), `quests/book/roads.js` (everybody, mounts) |
+| The people: who they are, where they stand, what they say, secrets | `quests/cast/dawnhold.js`, `quests/cast/veilspire.js`, `quests/cast/wanderers.js` (all together: `quests/people.js`); looks: `render/people.js` |
+| How quests work (kinds of steps, counting, rewards) / conversations and answers | `quests/journey.js` / `quests/talk.js` |
+| The box with the talking portrait, SPACE / voices | `ui/dialogue.js` / `audio/voices.js` |
+| Things in the cities that answer to E (fountain, ducks, graves…) | `quests/curios.js` |
+| Things to pick up for quests, shrines, people and riders in the world | `render/quests.js` |
+| The gods: devotion, prayers, gifts | `player/faith.js` |
+| Mounts: speed, who may ride when / looks | `player/mounts.js` / `render/horses.js` |
+| Shops: what each trader sells / tonics | `items/vendors.js` / `items/tonics.js` |
+| Decorations of the Deathless March | `render/marchland.js` |
 | The war: banners, sieges, reinforcements, orders to the squads | `encounters/war.js`; names and places: `world/front.js` |
 | Soldiers: strength, marching, who they fight, escorts | `enemies/soldiers.js` |
 | Pledging, orders from the commanders, ranks, stores, the envoy | `player/service.js` |
@@ -62,7 +78,8 @@ Every file in `src/` starts with a one-line comment saying what it is for. Don't
 | How it looks: ground / trees / players / creatures / particles | `render/ground.js` / `render/trees.js` / `render/players.js` / `render/creatures.js` / `render/effects.js` |
 | Frame draw order | `render/scene.js` (canvas and zoom: `render/canvas.js`, where the camera stands: `core/camera.js`) |
 | Drawing everything that moves, loot, chests, players (any layer) | `render/actors.js` |
-| Minimap | `render/minimap.js` |
+| Minimap and atlas: painting / size, zoom, pins | `render/minimap.js` / `ui/mapFrame.js` |
+| The guide (H): currencies, factions, gods, mounts, secrets | `ui/guide.js` |
 | HUD: bars, hints, party frames | `ui/hud.js` |
 | Bag, gear, talents, shop windows, tooltips | `ui/panels.js` |
 | Atlas, journal, forge, settings, key bindings | `ui/frontierPanel.js` |
@@ -89,7 +106,7 @@ input → `core/actions.js` → `core/update.js` (60 ticks/s) → events → `ui
 
 ## Rules
 
-1. **Game logic never touches the page, canvas or sound.** (`core`, `world`, `player`, `items`, `combat`, `enemies`, `encounters` except `*.draw.js`.) Call `toast()`, `gameSfx()`, `burst()`, `setShake()`, `uiChanged('bag')`… from `core/events.js`. The HUD reads state; never write HUD text from logic.
+1. **Game logic never touches the page, canvas or sound.** (`core`, `world`, `player`, `items`, `combat`, `enemies`, `quests`, `encounters` except `*.draw.js`.) Call `toast()`, `gameSfx()`, `burst()`, `setShake()`, `uiChanged('bag')`… from `core/events.js`. The HUD reads state; never write HUD text from logic.
 2. **Never assume one player.** `player`, `skills`, `gear`, `bag`, `lootState` and per-player `state.*` fields mean the *current* player. Use `asPlayer(slot, fn)` and pick with `nearestAlive`, `alivePlayers`, `participants`, `ownerOf`. Things a player creates carry `pid: curSlot.id`.
 3. **Hurt players only through `hurtPlayer()`.**
 4. **Anything dodgeable:** create it with `spawnHazard()`, add its list to `HAZARD_LISTS` (`net/replication.js`), check hits with `forEachHittable()`, and call its tick function from the host's update *and* from `guestUpdate()`.
@@ -99,6 +116,10 @@ input → `core/actions.js` → `core/update.js` (60 ticks/s) → events → `ui
 8. **Changing the map or what is sent online:** bump `worldRevision()` in `net/joinSeed.js`, so old and new versions refuse to play together.
 9. **XP is never loot.** Kills give it through `killXp()` (`player/progress.js`); don't put it in a loot table.
 10. **New file:** start it with a one-line purpose comment and add it to the table above. Code that must run at startup goes in an exported `setup…()` called from `main.js`, not at the top level.
+
+**Adding a quest:** one object in a file of `quests/book/` (the fields are explained at the top of `quests/journey.js`); its giver must be in `quests/cast/`. Nothing else is needed: marks, tracker, journal, map and saving follow. `tests/factions.mjs` plays every quest to the end.
+
+**Adding a person or a trader:** one object in `quests/cast/`, `vendor: '…'` points at a shop in `items/vendors.js`.
 
 **Adding a boss or event** (copy the shape of `encounters/matriarch.js`):
 
@@ -127,6 +148,8 @@ While working, run only what you touched (these need `npm run dev`, and the ones
 | The Armored Matriarch | `node tests/matriarch.mjs` * |
 | The Ancient One | `node tests/ancient.mjs` * |
 | Flying, the sky, the caves, high ledges | `node tests/realms.mjs` * |
+| Cities, quests, people, gods, shops, mounts, secrets | `node tests/factions.mjs` * |
+| The raid | `node tests/maw.mjs` |
 | The war, soldiers, orders | `node tests/war.mjs` * |
 | Rivers, bridges, the city, placing things on the map, trees | `node tests/land.mjs` |
 | Online play / title screen | `npm run test:net` * / `npm run test:lobby` * |
@@ -137,11 +160,11 @@ While working, run only what you touched (these need `npm run dev`, and the ones
 
 ## World facts
 
-Map 18,100 × 9,600, spawn near (1780, 2010). Biomes west to east: Sunlit Plains, Drowned Hollow (start), Shadow Wastes (x > 7000),
-Pale Exile (> 10000, the snowy winter zone with Mount Hoarfrost, NULL's altar and the Matriarch's den), Luminous Mycelium (> 12900), Shattered Meridian (> 15500); north: Crimson-Frost Abyss (y < 1500);
-south-west: Cinder Sea (y > 6200). The dungeon is a separate area at x > 18600.
-The front: Dawnhold (5200, 6000) – five banners – Veilspire (9900, 3200), all in `world/front.js`. Soldiers are in `enemies` with `friend: true` while the party isn't at war with their side; use `canHit(e)` (`player/combat.js`) wherever a player's attack picks a target.
-**Layers:** the sky is the same map 12,000 further down in y, the caves 24,000. Use `layerOf(y)`, `groundY(y)`, `onGround(o)`; never compare a raw y with a place on the map without them. Anything far away in y never meets, so each layer needs no other special cases.
+Map 36,951 × 16,628, spawn near `(far(1780), far(2010))`. The map was once 18,100 × 9,600; `far(v)` (`core/constants.js`) turns an old coordinate into today's, and **all numbers below are old coordinates unless marked**. Keys besides the usual ones: Z mount, H guide. Biomes west to east: Sunlit Plains, Drowned Hollow (start), Shadow Wastes (x > 7000),
+Pale Exile (> 10000, the snowy winter zone with Mount Hoarfrost, NULL's altar and the Matriarch's den), Luminous Mycelium (> 12900), Shattered Meridian (> 15500), the Deathless March (x > 31351 *today*, level 55+, from there comes the Divine Deathcharger); north: Crimson-Frost Abyss (y < 1500);
+south-west: Cinder Sea (y > 6200). The dungeon and the raid are separate areas east of the map (`DUNGEON_BOUNDS`, `RAID_BOUNDS`; ask `pocketAt(x, y)`).
+The front: Dawnhold (8700, 10750 *today*) – five banners – Veilspire (17148, 5543 *today*), radius `HOLD_R`; the plans of both cities are in `world/strongholds.js`, the road in `world/front.js`. Elite guards attack whoever belongs to the other side. Soldiers are in `enemies` with `friend: true` while the party isn't at war with their side; use `canHit(e)` (`player/combat.js`) wherever a player's attack picks a target.
+**Layers:** the sky is the same map `SKY` (20,000) further down in y, the caves `DEEP` (40,000). Use `layerOf(y)`, `groundY(y)`, `onGround(o)`; never compare a raw y with a place on the map without them. Anything far away in y never meets, so each layer needs no other special cases.
 The friendly city Hearthmere is at (1000, 5060): enemies lose interest there and wounds heal. Three rivers block walking (not shots); cross at the bridges.
 Anything placed on the map must pass `landClear()` (`world/city.js`): not in water, on a road, on a bridge or in the city. Chasing things use `wayTo()` to find a bridge.
 `world/map.js` places the oldest objects at old coordinates and then **shifts** them (+1500 x, +1200 y): put new things *after* the shifts.

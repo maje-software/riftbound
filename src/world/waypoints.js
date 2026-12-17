@@ -1,6 +1,6 @@
 // Waypoints and safe fast travel rules.
+import { far, marchBorder, pocketAt } from '../core/constants.js';
 import { player, state } from '../core/state.js';
-import { dungeonInside } from '../encounters/dungeon.js';
 import { frontierSites } from '../encounters/frontier.js';
 import { encounterActive } from '../encounters/rules.js';
 import { progress } from '../player/progress.js';
@@ -11,7 +11,7 @@ import { arena, enemies, respawnPoint } from './map.js';
 export let waypoints;
 export function safeTravel() {
   return (
-    !dungeonInside(player.x, player.y) &&
+    !pocketAt(player.x, player.y) &&
     state.started &&
     !state.dead &&
     !encounterActive() &&
@@ -29,11 +29,12 @@ export function setupWaypoints() {
   waypoints = [
     { id: 'home', name: 'Starting clearing', x: respawnPoint.x, y: respawnPoint.y },
     { id: 'city', name: 'Hearthmere', x: cityWaypoint.x, y: cityWaypoint.y },
-    { id: 'plains', name: 'Sunlit Plains', x: 700, y: 3000 },
-    { id: 'forest', name: 'Drowned Hollow', x: 5400, y: 3900 },
-    { id: 'abyss', name: 'Crimson-Frost Abyss', x: 3250, y: 650 },
+    { id: 'plains', name: 'Sunlit Plains', x: far(700), y: far(3000) },
+    { id: 'forest', name: 'Drowned Hollow', x: far(5400), y: far(3900) },
+    { id: 'abyss', name: 'Crimson-Frost Abyss', x: far(3250), y: far(650) },
     { id: 'shadow', name: 'Black Death Arena', x: arena.x - 650, y: arena.y },
-    { id: 'pale', name: 'Pale Exile', x: 11050, y: 3540 },
+    { id: 'pale', name: 'Pale Exile', x: far(11400) - 500, y: far(3540) },
+    { id: 'march', name: 'Gate of the Deathless March', x: marchBorder + 700, y: far(4330) },
     ...frontierSites.map((s) => ({ id: s.id, name: s.name, x: s.x - 150, y: s.y + 150 })),
   ];
   for (const w of waypoints) {

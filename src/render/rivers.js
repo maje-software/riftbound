@@ -1,4 +1,5 @@
 // How rivers, bridges and road lanterns look. Their course: world/rivers.js and world/city.js (roads).
+import { shadowBorder } from '../core/constants.js';
 import { hash2 } from '../core/math.js';
 import { state } from '../core/state.js';
 import { worldBloodAmount } from '../encounters/blood.js';
@@ -57,6 +58,12 @@ const WATER = [
     [255, 142, 48],
     [255, 226, 150],
   ], // cinder: lava
+  [
+    [40, 48, 54],
+    [86, 148, 140],
+    [38, 74, 78],
+    [190, 255, 236],
+  ], // march
 ];
 function waterColors(x, y) {
   const weights = regionWeights(x, y),
@@ -149,7 +156,7 @@ function drawFlow() {
   ctx.globalAlpha = 1;
 }
 function drawBridge(b) {
-  const stone = b.x > 7000, // timber in the west, stone in the cold east
+  const stone = b.x > shadowBorder, // timber in the west, stone in the cold east
     [beam, plank, light, dark] = stone
       ? ['#3b4152', '#7f8799', '#b4bccb', '#555d70']
       : ['#2e1f17', '#84603f', '#b48a5c', '#59402b'],

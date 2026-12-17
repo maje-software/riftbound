@@ -5,10 +5,12 @@ import { frontAction } from '../items/forge.js';
 import { equipRelic, usePotion } from '../items/gear.js';
 import { buyOffer, closeShop } from '../items/shop.js';
 import { interact } from '../player/interact.js';
+import { chooseMount, toggleMount } from '../player/mounts.js';
 import { dash } from '../player/movement.js';
 import { chooseOrigin } from '../player/origins.js';
 import { closeTalents, openTalents, spendTalent } from '../player/progress.js';
 import { cast, castSlot } from '../player/spells.js';
+import { chooseInTalk } from '../quests/talk.js';
 
 // queueAction() adds to a player's own queue (default: the local player); applyActions() runs the current player's.
 export function queueAction(a, slot = localSlot) {
@@ -58,6 +60,15 @@ function applyAction(a) {
       break;
     case 'usePotion':
       usePotion(a.index);
+      break;
+    case 'talk':
+      chooseInTalk(a);
+      break;
+    case 'mount':
+      toggleMount();
+      break;
+    case 'chooseMount':
+      chooseMount(a.id);
       break;
     case 'frontAction':
       frontAction(a);

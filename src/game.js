@@ -573,8 +573,15 @@ function dash(allowSkip=true){if(state.talentsPaused||!state.started||state.dead
  if(!dx&&!dy){dx=Math.cos(player.face);dy=Math.sin(player.face);}
  const length=Math.hypot(dx,dy)||1;player.dashX=dx/length;player.dashY=dy/length;}
 const DEATH_DURATION=2.4;state.deathAge=0;state.deathSequence=false;state.ritualRetryAt=0;
+// A player's death sequence finished. Team wipe (nobody alive): the world resets and everyone respawns.
+// Otherwise (a downed co-op player whose time ran out) only this player respawns.
 function respawnPlayer(){
  if(!state.dead)return;
+ if(!everyoneDown()){resetPlayerAtSpawn();return;}
+ resetWorldAfterWipe();
+ const me=curSlot;resetPlayerAtSpawn();for(const s of slots)if(s!==me&&s.sim.dead)asPlayer(s,resetPlayerAtSpawn);
+}
+function resetWorldAfterWipe(){
  if(voidBusy())resetVoidFight();else resetVoidOrbit();
  if(arena.state!=='idle'){clearArena();arena.state='idle';arena.wave=0;}
  if(blood.state==='summoning'||blood.state==='fighting'){blood.state='hidden';blood.entity=null;blood.phase=1;blood.age=0;blood.marks.length=0;blood.beam=null;blood.special=null;blood.flash=0;blood.after=0;blood.voiceTime=0;emit({type:'voiceStop'});}
@@ -584,9 +591,23 @@ function respawnPlayer(){
  for(const c of cows)if(c.hp>0){c.ai.state='neutral';c.ai.returnX=null;c.ai.returnY=null;c.roamTimer=0;}
  if(ritual.state!=='defeated')state.dogmonkeyWaveIn=12;
  for(const a of [projectiles,enemyShots,frostNovaFx,stormZones])a.length=0;
- clearControls();state.dead=false;state.deathSequence=false;state.deathAge=0;player.x=respawnPoint.x;player.y=respawnPoint.y;player.hp=player.max;player.energy=100;player.inv=3;player.dash=0;player.dashCd=0;player.emberRegenBuff=0;player.swordSwing=0;player.bladeDrill=0;player.bladeTick=0;player.walkBlend=0;state.skillCooldowns.fill(0);setShake(0);state.rockHop=0;state.talentsPaused=false;state.shopOpen=false;cam.x=clamp(player.x-W/2,0,Math.max(0,world.w-W));cam.y=clamp(player.y-H/2,0,Math.max(0,world.h-H));emit({type:'respawn'});toast('REBORN · ALL PROGRESSION RETAINED');uiChanged('skills');
 }
-function endScreen(win){if(win){emit({type:'victory'});return;}if(state.deathSequence)return;state.deathSequence=true;state.dead=true;player.hp=0;player.dash=0;clearControls();state.deathAge=0;setShake(10);emit({type:'death'});}
+function resetPlayerAtSpawn(){
+ state.downed=false;state.downedAge=0;state.reviveProgress=0;
+ clearControls();state.dead=false;state.deathSequence=false;state.deathAge=0;player.x=respawnPoint.x;player.y=respawnPoint.y;player.hp=player.max;player.energy=100;player.inv=3;player.dash=0;player.dashCd=0;player.emberRegenBuff=0;player.swordSwing=0;player.bladeDrill=0;player.bladeTick=0;player.walkBlend=0;state.skillCooldowns.fill(0);setShake(0);state.rockHop=0;state.talentsPaused=false;state.shopOpen=false;if(curSlot===localSlot){cam.x=clamp(player.x-W/2,0,Math.max(0,world.w-W));cam.y=clamp(player.y-H/2,0,Math.max(0,world.h-H));}emit({type:'respawn'});toast('REBORN · ALL PROGRESSION RETAINED');uiChanged('skills');
+}
+// Co-op revive: a living teammate standing next to a downed player for REVIVE_TIME brings them back.
+const DOWNED_DURATION=15,REVIVE_TIME=2,REVIVE_RANGE=70;
+function updateDowned(dt){
+ state.downedAge+=dt;
+ const helper=alivePlayers().some(s=>Math.hypot(s.avatar.x-player.x,s.avatar.y-player.y)<REVIVE_RANGE);
+ state.reviveProgress=helper?state.reviveProgress+dt:Math.max(0,state.reviveProgress-dt);
+ if(state.reviveProgress>=REVIVE_TIME){state.dead=false;state.downed=false;state.deathSequence=false;state.deathAge=0;state.reviveProgress=0;player.hp=Math.round(player.max*.3);player.inv=2;toast('REVIVED');burst(player.x,player.y,'#8bffbd',18);return;}
+ if(state.downedAge>=DOWNED_DURATION)resetPlayerAtSpawn();
+}function endScreen(win){if(win){emit({type:'victory'});return;}if(state.deathSequence)return;state.deathSequence=true;state.dead=true;player.hp=0;player.dash=0;clearControls();state.deathAge=0;setShake(10);
+ // Co-op: while a teammate is alive you are only down and can be revived.
+ if(alivePlayers().length>0){state.downed=true;state.downedAge=0;state.reviveProgress=0;toast('YOU ARE DOWN · A TEAMMATE CAN REVIVE YOU');return;}
+ emit({type:'death'});}
 function showEndScreen(win){document.getElementById('overlay').style.display='grid';document.getElementById('card').innerHTML=win?`<div class="eyebrow">THE EMBER BURNS AGAIN</div><h1>YOU ARE <span>RIFTBOUND</span></h1><p>You restored the beacon and sealed the Hollow. Every shard found its way home because you did.</p><button onclick="location.reload()">PLAY AGAIN</button><div id="sub">THE END · FOR NOW</div>`:`<div class="eyebrow">THE HOLLOW CLAIMS ANOTHER</div><h1>LIGHT <span>FADED</span></h1><p>The rift was stronger this time. The Hollow is still waiting.</p><button onclick="location.reload()">TRY AGAIN</button><div id="sub">LEARN THE PATTERNS · KEEP MOVING</div>`}
 const start=()=>{
  if(state.started)return;
@@ -602,7 +623,7 @@ startButton.addEventListener('pointerup',e=>{e.preventDefault();start();});
 document.getElementById('overlay').addEventListener('click',e=>{
  if(e.target===startButton||startButton.contains(e.target))start();
 });
-addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(k==='m'&&!e.repeat){toggleGameAudio();return}if(state.dead||state.won)return;if(state.shopOpen){if(k==='escape'||k==='e'){if(!e.repeat)queueAction({type:'closeShop'});}return;}if(k==='t'){if(!e.repeat)queueAction({type:state.talentsPaused?'closeTalents':'openTalents'});return;}if(state.talentsPaused){if(k==='escape'){e.preventDefault();queueAction({type:'closeTalents'});}return;}if(!state.started&&(k==='enter'||k===' ')){e.preventDefault();start();return;}if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();input.keys[k]=true;if(k===' '||k==='shift'){if(!e.repeat)queueAction({type:'dash',allowSkip:k===' '});}if(k>='1'&&k<='5'){e.preventDefault();if(!e.repeat)queueAction({type:'cast',slot:Number(k)-1});return;}if(k==='j'||k==='k')queueAction({type:'attack'});if((k==='e'||k==='enter')&&!e.repeat)queueAction({type:'interact'});if(!e.repeat&&k==='c'){renderGear();togglePanel('characterPanel')}if(!e.repeat&&k==='b'){renderBag();togglePanel('bagPanel')}if(k==='escape'&&state.started){clearInput();queueAction({type:'moveTo',x:null});state.started=false;document.getElementById('overlay').style.display='grid';document.getElementById('card').innerHTML='<div class="eyebrow">PAUSED</div><h1>RIFT<span>BOUND</span></h1><p>The Hollow can wait.</p><button id="resume">RETURN TO THE HOLLOW</button>';document.getElementById('resume').onclick=()=>{state.started=true;initAudio();document.getElementById('overlay').style.display='none'}}});
+addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(k==='m'&&!e.repeat){toggleGameAudio();return}if(state.dead||state.won)return;if(state.shopOpen){if(k==='escape'||k==='e'){if(!e.repeat)queueAction({type:'closeShop'});}return;}if(k==='t'){if(!e.repeat)queueAction({type:state.talentsPaused?'closeTalents':'openTalents'});return;}if(state.talentsPaused){if(k==='escape'){e.preventDefault();queueAction({type:'closeTalents'});}return;}if(!state.started&&(k==='enter'||k===' ')){e.preventDefault();start();return;}if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();input.keys[k]=true;if(k===' '||k==='shift'){if(!e.repeat)queueAction({type:'dash',allowSkip:k===' '});}if(k>='1'&&k<='5'){e.preventDefault();if(!e.repeat)queueAction({type:'cast',slot:Number(k)-1});return;}if(k==='j'||k==='k')queueAction({type:'attack'});if((k==='e'||k==='enter')&&!e.repeat)queueAction({type:'interact'});if(!e.repeat&&k==='c'){renderGear();togglePanel('characterPanel')}if(!e.repeat&&k==='b'){renderBag();togglePanel('bagPanel')}if(k==='escape'&&state.started){clearInput();queueAction({type:'moveTo',x:null});if(slots.length===1)state.started=false;document.getElementById('overlay').style.display='grid';document.getElementById('card').innerHTML='<div class="eyebrow">PAUSED</div><h1>RIFT<span>BOUND</span></h1><p>The Hollow can wait.</p><button id="resume">RETURN TO THE HOLLOW</button>';document.getElementById('resume').onclick=()=>{state.started=true;initAudio();document.getElementById('overlay').style.display='none'}}});
 addEventListener('keyup',e=>input.keys[e.key.toLowerCase()]=false);
 document.querySelectorAll('.skill-slot').forEach(b=>{b.addEventListener('click',()=>{queueAction({type:'cast',slot:Number(b.dataset.skill)});b.blur();});});
 document.getElementById('closeTalents').addEventListener('click',()=>queueAction({type:'closeTalents'}));
@@ -829,7 +850,7 @@ function update(dt){
  // Players who died: run their death sequence. While EVERYONE is down the world is frozen (as in solo).
  const allDown=everyoneDown();
  if(allDown)state.time+=dt;
- for(const s of slots)if(s.sim.dead)asPlayer(s,()=>{if(state.deathSequence&&state.deathAge<DEATH_DURATION){state.deathAge=Math.min(DEATH_DURATION,state.deathAge+dt);if(state.deathAge>=DEATH_DURATION)respawnPlayer();}});
+ for(const s of slots)if(s.sim.dead)asPlayer(s,()=>{if(state.downed){if(!allDown)updateDowned(dt);return;}if(state.deathSequence&&state.deathAge<DEATH_DURATION){state.deathAge=Math.min(DEATH_DURATION,state.deathAge+dt);if(state.deathAge>=DEATH_DURATION)respawnPlayer();}});
  if(allDown)return;
  if(slots.length===1&&state.talentsPaused)return; // menus pause the game only in solo
  state.time+=dt;
@@ -1481,7 +1502,7 @@ function draw(){
  if(!vignetteCache||vignetteCache.w!==W||vignetteCache.h!==H){const c=terrainCanvas(384,Math.max(1,Math.round(384*H/W))),g=c.getContext('2d'),w=c.width,h=c.height,gr=g.createRadialGradient(w/2,h/2,Math.min(w,h)*.2,w/2,h/2,Math.max(w,h)*.72);gr.addColorStop(0,'#0000');gr.addColorStop(1,'#02080c99');g.fillStyle=gr;g.fillRect(0,0,w,h);vignetteCache={w:W,h:H,c};}ctx.drawImage(vignetteCache.c,0,0,W,H);
 }
 function drawSamurai(){
- const d=state.deathSequence?clamp(state.deathAge/DEATH_DURATION,0,1):0,fall=clamp((d-.08)/.35,0,1),fade=1-clamp((d-.60)/.40,0,1),walking=state.dead?0:player.walkBlend,step=Math.sin(player.walkCycle)*3.4*walking,bob=Math.abs(Math.sin(player.walkCycle))*1.4*walking;
+ const d=state.downed?.55:state.deathSequence?clamp(state.deathAge/DEATH_DURATION,0,1):0,fall=clamp((d-.08)/.35,0,1),fade=1-clamp((d-.60)/.40,0,1),walking=state.dead?0:player.walkBlend,step=Math.sin(player.walkCycle)*3.4*walking,bob=Math.abs(Math.sin(player.walkCycle))*1.4*walking;
  ctx.save();ctx.translate(player.x,player.y);ctx.fillStyle='#02040bb0';ctx.beginPath();ctx.ellipse(1,10,19+fall*12,8,0,0,6.283);ctx.fill();
  if(player.emberRegenBuff>0&&!state.dead){ctx.strokeStyle='#80e8aa99';ctx.lineWidth=1.8;ctx.beginPath();ctx.ellipse(0,7,19+Math.sin(state.time*5)*2,10,0,0,6.283);ctx.stroke();}
  ctx.save();ctx.translate(0,-state.rockHop-bob+fall*8);ctx.rotate(fall*1.45);ctx.globalAlpha=fade*(!state.dead&&player.inv>0&&Math.floor(state.time*18)%2===0?.45:1);
@@ -1814,7 +1835,8 @@ function renderHud(){
 // lootState / mouseWorld and the per-player state fields below point at the current slot (curSlot).
 // asPlayer(slot, fn) runs fn as another player and switches back afterwards. Outside of that, the
 // current player is the local one (the player sitting at this screen).
-const PER_PLAYER_STATE=['dead','deathAge','deathSequence','talentsPaused','shopOpen','selectedSkill','skillCooldowns','moveTarget','rockHop','rockHopPhase','input'];
+state.downed=false;state.downedAge=0;state.reviveProgress=0;
+const PER_PLAYER_STATE=['downed','downedAge','reviveProgress','dead','deathAge','deathSequence','talentsPaused','shopOpen','selectedSkill','skillCooldowns','moveTarget','rockHop','rockHopPhase','input'];
 function setContext(slot){curSlot=slot;player=slot.avatar;skills=slot.skills;gear=slot.gear;bag=slot.bag;lootState=slot.lootState;mouseWorld=slot.mouseWorld;}
 function asPlayer(slot,fn){const prev=curSlot;if(prev===slot)return fn();setContext(slot);try{return fn();}finally{setContext(prev);}}
 function slotById(id){return slots.find(s=>s.id===id);}

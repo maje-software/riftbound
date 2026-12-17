@@ -1,0 +1,27 @@
+// Joining a room: ask the host for its world seed BEFORE the game builds the map, so the guest generates
+// the same world straight away (no wrong map, no reload). Shows progress on the title screen.
+import { connectRelay } from './transport.js';
+
+export function fetchHostSeed(room, params) {
+  const btn = document.getElementById('start'), sub = document.getElementById('sub');
+  const say = (text, detail) => { if (btn) { btn.textContent = text; btn.disabled = true; btn.style.opacity = '.7'; } if (sub && detail) sub.textContent = detail; };
+  say(`JOINING ROOM ${room}…`, 'CONNECTING TO THE HOST');
+  return new Promise(resolve => {
+    let done = false;
+    const fail = why => {
+      if (done) return; done = true; conn.close();
+      const card = document.getElementById('card');
+      if (card) card.innerHTML = `<div class="eyebrow">COULD NOT JOIN</div><h1>ROOM <span>${room}</span></h1><p>${why}</p><button onclick="location.href=location.pathname">PLAY SOLO INSTEAD</button>`;
+      // Stay on this screen: the game must not start with a world that doesn't match the room.
+    };
+    const conn = connectRelay({
+      relay: params.get('relay'), room, name: (params.get('name') || 'Guest').slice(0, 16),
+      onWelcome: () => conn.send({ k: 'join' }, 'host'),
+      onMessage: d => { if (d && d.k === 'seed' && !done) { done = true; conn.close(); resolve(d.seed >>> 0); } },
+      onError: r => fail(r === 'room-not-found' ? 'This room does not exist (any more). Check the code, or ask the host for a new one.'
+        : r === 'room-full' ? 'This room is full (4 players).' : 'The multiplayer server could not be reached.'),
+      onHostLeft: () => fail('The host has left.'),
+    });
+    setTimeout(() => fail('The host did not answer. Ask them to check their game is still open.'), 10000);
+  });
+}

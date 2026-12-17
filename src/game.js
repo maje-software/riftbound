@@ -1,6 +1,10 @@
 import {createRng,deriveSeed,seedFromUrl,hashString} from './rng.js';
 import {connectRelay} from './net/transport.js';
 import {compact,DeltaEncoder,Interp} from './net/sync.js';
+import {fetchHostSeed} from './net/joinSeed.js';
+// A network guest (?mp=CODE) asks the host for its world seed before anything is built, so the map matches.
+const JOIN_ROOM=(()=>{const mp=new URLSearchParams(location.search).get('mp');return mp&&mp!=='new'?mp.toUpperCase():null;})();
+const HOST_SEED=JOIN_ROOM?await fetchHostSeed(JOIN_ROOM,new URLSearchParams(location.search)):null;
 (()=>{
 // Game state shared by the simulation (Phase 2). See MULTIPLAYER_PLAN.md.
 const state={};
@@ -74,7 +78,7 @@ addEventListener('resize',resize);resize();
 const NORTH_EXPANSION=1200,ORIGINAL_WORLD_H=3600;
 const world={w:9600,h:ORIGINAL_WORLD_H+NORTH_EXPANSION};
 // Deterministic world: the same seed builds the same map on every machine (see src/rng.js).
-const worldSeed=seedFromUrl();
+const worldSeed=HOST_SEED??seedFromUrl();
 const rockRng=createRng(deriveSeed(worldSeed,'rocks')),treeRng=createRng(deriveSeed(worldSeed,'trees')),chestRng=createRng(deriveSeed(worldSeed,'chests'));
 const simRng=createRng(deriveSeed(worldSeed,'sim'));
 const shadowBorder=6300,whiteBorder=7800;
@@ -622,6 +626,7 @@ function updateDowned(dt){
 function showEndScreen(win){document.getElementById('overlay').style.display='grid';document.getElementById('card').innerHTML=win?`<div class="eyebrow">THE EMBER BURNS AGAIN</div><h1>YOU ARE <span>RIFTBOUND</span></h1><p>You restored the beacon and sealed the Hollow. Every shard found its way home because you did.</p><button onclick="location.reload()">PLAY AGAIN</button><div id="sub">THE END · FOR NOW</div>`:`<div class="eyebrow">THE HOLLOW CLAIMS ANOTHER</div><h1>LIGHT <span>FADED</span></h1><p>The rift was stronger this time. The Hollow is still waiting.</p><button onclick="location.reload()">TRY AGAIN</button><div id="sub">LEARN THE PATTERNS · KEEP MOVING</div>`}
 const start=()=>{
  const opening=document.getElementById('overlay');
+ if(NET.role==='guest'&&NET.myId==null)return; // not joined yet
  // A network guest may already be "started" by the host; the title screen still has to close.
  if(state.started&&opening.style.display==='none')return;
  state.started=true;initAudio();
@@ -2086,7 +2091,7 @@ function netGuestReceive(d){
   if(d.seed!==worldSeed){const q=new URLSearchParams(location.search);q.set('seed',d.seed);location.replace('?'+q);return;} // rebuild the host's world
   NET.conn.send({k:'hello',name:localSlot.name,seed:worldSeed},'host');return;
  }
- if(d.k==='welcome'){NET.myId=d.id;localSlot.id=d.id;NET.status='connected';netBadge();return;}
+ if(d.k==='welcome'){NET.myId=d.id;localSlot.id=d.id;NET.status='connected';netBadge();const b=document.getElementById('start');if(b){b.disabled=false;b.style.opacity='';b.textContent='ENTER THE HOLLOW';}const sub=document.getElementById('sub');if(sub)sub.textContent='CONNECTED · RIGHT CLICK MOVE · 1–5 CAST · HOLD LEFT CLICK ATTACK · SPACE DASH';return;}
  if(d.k==='full'){NET.status='room full';netBadge();return;}
  if(d.k==='snap'&&NET.myId!=null)netGuestApply(d);
 }

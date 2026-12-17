@@ -9,11 +9,12 @@ npm install
 npm run dev      # Vite dev server at http://localhost:5173/
 npm test         # ALL tests (starts its own server): smoke, same seed → same map, golden replay
 npm run test:soak # ~34 simulated minutes, checks entity lists stay bounded (needs npm run dev)
+npm run test:coop # two-player replay (needs npm run dev); also part of npm test
 npm run build    # production build into dist/
 npm run relay    # multiplayer relay server on ws://localhost:8787 (server/relay.js)
 npm run dev:lan  # dev server reachable from other devices on the local network
 ```
-Add `?seed=12345` to the URL to get a specific map. ES modules don't load from `file://`, so always use the dev server. Testing: see `TESTING.md`.
+Add `?seed=12345` to the URL to get a specific map, `?coop=2` (up to 4) for computer-controlled allies. ES modules don't load from `file://`, so always use the dev server. Testing: see `TESTING.md`.
 
 ## Read this first: file layout & gotchas
 
@@ -50,6 +51,8 @@ The code is split into **simulation** (game logic, will run on the multiplayer h
 - **Anything that can hit a player** (bullets, telegraphs, rings…): create it with `spawnHazard({...})`. See the table above that function.
 - **Randomness:** gameplay uses `simRng()`, map generation uses the seeded world streams, `Math.random` only for visuals.
 - **Timing:** `update()` always runs with `TICK` = 1/60 s (fixed timestep in `loop()`); drawing goes through `drawInterpolated()`.
+- **Players (Phase 3):** `slots` holds every player; `localSlot` is the one at this screen. `player`/`skills`/`gear`/`bag`/`lootState`/`mouseWorld` and per-player `state` fields (`dead`, `downed`, `moveTarget`, `input`, `skillCooldowns`…) always mean the **current** player. Run code as someone else with `asPlayer(slot, fn)`. Pick who: `nearestAlive(o)`, `alivePlayers()`, `forEachAlive(fn)` (area hazards), `participants(center)` / `forEachParticipant` (boss fights, rewards), `ownerOf(o)` (things with a `pid`). Never assume there is only one player.
+- **Ownership:** things created by a player carry `pid:curSlot.id` (projectiles, storms, pickups, dogmonkeys). Solo-only behaviour (pausing) checks `slots.length===1`.
 - **After any change run `npm test`.** If the golden replay fails, the error lists the first differing fields. Re-record (`npm run test:replay -- --record`) **only** when the behaviour change is intended.
 
 ## Rendering & engine

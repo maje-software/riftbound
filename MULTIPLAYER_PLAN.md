@@ -165,6 +165,17 @@ Do this in small steps, running the regression checklist after each one.
 
 **Done when:** two players in one tab can finish the main quest and every boss together, and a second player far away can't accidentally break the first player's fight.
 
+> **Status: DONE (2026-12-17).** Verified by `tests/coop-replay.mjs` (part of `npm test`): two bot players beat Amathis, N'Zhaloth, arena waves and the Rift Warden together; player 2 leaving mid-fight to circle NULL's altar neither breaks the fight nor summons NULL. Solo golden replay unchanged throughout.
+> - **Context switching:** `player`, `skills`, `gear`, `bag`, `lootState`, `mouseWorld` and the per-player `state` fields (`dead`, `downed`, `moveTarget`, `input`, cooldowns…) point at the *current* player; `asPlayer(slot, fn)` switches. Existing code runs unchanged; multiplayer logic decides *which* player code runs as.
+> - **Tick:** per player (actions, death/downed timers, timers, movement, blade); world code runs as the relevant player: nearest living player for cows/enemies/bosses, caster for projectiles/storms, owner for pickups. Area hazards check every living player (`forEachAlive`), rings hit each player once. The world freezes only when everyone is down.
+> - **Pause:** menus and Esc pause only in solo. In co-op the world keeps running.
+> - **Fights:** `participants(center)` = living players within 900 px; health x(1 + 0.75 per extra participant); cinematics protect all participants; boss rewards go to every participant.
+> - **Death:** with a teammate alive you go down for 15 s; a teammate standing next to you for 2 s revives you at 30% HP; otherwise you respawn alone. Last one down = team wipe (world reset, everyone respawns).
+> - **Loot:** drops belong to the killer (only they see/collect them); shards shared; chests once per player.
+> - **Local co-op test mode:** `?coop=2`..`4` adds computer-controlled allies (follow, fight, revive). Name tags, revive rings, party frames, minimap dots.
+> - **Aim:** non-mouse players use world-space aim (`input.aimWorld`); the local mouse keeps screen-space aim.
+> - **Not done / for Phase 4:** event routing per player is minimal (shake, panels and death screens are local-only; toasts and sounds from other players still show on this screen). Each player's own client deciding its own hits (split authority) needs Phase 4: today one simulation decides everything.
+
 ## Phase 4: Networking
 
 ### Relay server (`server/relay.js`)

@@ -3,7 +3,7 @@
 ## Automated tests (run after every change)
 
 ```
-npm test               # starts its own server; runs all three suites below
+npm test               # starts its own server; runs all four suites below
 npm run test:soak      # ~34 simulated minutes; needs `npm run dev` running
 ```
 
@@ -11,6 +11,7 @@ npm run test:soak      # ~34 simulated minutes; needs `npm run dev` running
 |---|---|
 | Smoke (`tests/smoke.mjs`) | Real UI in headless Chrome: start, movement, all 5 spells, basic attack, dash, talents/character/bag panels, shop open/close, Blood God summon + fight start. Fails on any page error, console error, failed request or failed check |
 | World (`tests/world-determinism.mjs`) | Same seed → identical map; different seeds → different maps |
+| Co-op replay (`tests/coop-replay.mjs`) | Two bot players beat Amathis, N'Zhaloth, arena waves and the Rift Warden together; a far-away player must not break a fight; checks health scaling, both players' progression, damage, loot and list limits; fingerprint vs `tests/golden/replay-coop.json` |
 | Golden replay (`tests/replay.mjs`) | A scripted bot plays ~7 simulated minutes (spawn area, getting hit, Blood God, ritual + N'Zhaloth, arena, NULL, chests, shop, shards + Rift Warden) with seed 12345 and fixed 1/60 s steps. The state is fingerprinted every 5 s and must match `tests/golden/replay.json`. Also fails if any entity list grows past its limit |
 
 When the replay fails it prints the first checkpoint that differs and the first differing fields (compared with the previous run).
@@ -48,6 +49,12 @@ Tip: hold the original side by side in `legacy/riftbound_null_evolution.html` (o
 - [ ] Blood altar next to spawn: cinematic with moon + voice lines, Space skips; world turns red; mirrors spawn; killing a mirror costs Amathis 3%; defeat drops the Hemorrhage Scepter
 - [ ] Black Death arena (Shadow Wastes): `E` at the center starts waves; leaving the ring abandons it; best wave is shown
 - [ ] NULL (Pale Exile): circling the black altar fills the % and summons it; leaving the zone resets it; after a win it can be re-summoned with more HP
+
+**Co-op (open with `?coop=2`)**
+- [ ] An ally appears with a name tag, follows you and fights
+- [ ] Party frame shows the ally's HP; ally visible on the minimap
+- [ ] When you go down, the ally comes and revives you; when nobody comes, you respawn alone after 15 s
+- [ ] Menus (talents, shop) don't pause the game in co-op
 
 **Death**
 - [ ] Dying plays the death sequence and respawns at the start with full HP

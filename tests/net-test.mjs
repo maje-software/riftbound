@@ -1,0 +1,112 @@
+// Network test: a host and a guest in two separate headless browsers, talking through the relay with
+// simulated lag. Needs `npm run dev` and `npm run relay`.
+//   node tests/net-test.mjs [baseUrl] [--lag 25] [--jitter 5]
+import puppeteer from 'puppeteer-core';
+
+const base = process.argv.find(a => a.startsWith('http')) || 'http://localhost:5173/';
+const arg = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : d; };
+const lag = arg('--lag', '25'), jitter = arg('--jitter', '5');
+const launch = () => puppeteer.launch({
+  executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  headless: 'new', defaultViewport: { width: 1280, height: 800 },
+  args: ['--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'],
+});
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const problems = [], results = {};
+const check = (cond, msg) => { if (!cond) problems.push(msg); };
+const browsers = [await launch(), await launch()];
+async function open(b, query) {
+  const p = await b.newPage();
+  p.on('pageerror', e => problems.push(`${query.slice(0, 20)} page error: ${e.message}`));
+  p.on('console', m => { if (m.type() === 'error') problems.push(`${query.slice(0, 20)} console error: ${m.text()}`); });
+  await p.goto(base + query, { waitUntil: 'load' });
+  return p;
+}
+const net = p => p.evaluate(() => window.__riftboundDebug.net());
+const until = async (p, fn, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(fn, arg)) return true; await wait(100); } return false; };
+
+try {
+  // 1. Host creates a room; guest joins with a different seed and must adopt the host's.
+  const host = await open(browsers[0], `?mp=new&name=Hosty&seed=777&lag=${lag}&jitter=${jitter}`);
+  await host.click('#start');
+  check(await until(host, () => !!window.__riftboundDebug.net().room), 'host got no room code');
+  const room = (await net(host)).room;
+  const guest = await open(browsers[1], `?mp=${room}&name=Guesty&seed=1&lag=${lag}&jitter=${jitter}`);
+  check(await until(guest, () => window.__riftboundDebug.net().status === 'connected', 10000), 'guest did not connect');
+  results.guestSeedAfterJoin = await guest.evaluate(() => window.__riftboundDebug.worldSeed);
+  check(results.guestSeedAfterJoin === 777, `guest did not adopt the host seed (has ${results.guestSeedAfterJoin})`);
+  await guest.click('#start');
+  await wait(800);
+  const hn = await net(host), gn = await net(guest);
+  results.playersOnHost = hn.players.map(p => p.name); results.playersOnGuest = gn.players.map(p => p.name);
+  check(hn.players.length === 2 && gn.players.length === 2, 'both should see two players');
+  const sameWorld = await Promise.all([host, guest].map(p => p.evaluate(() => window.__riftboundDebug.worldHash())));
+  check(sameWorld[0] === sameWorld[1], 'host and guest built different maps');
+
+  // 2. Guest walks right: the host sees it. Host walks down: the guest sees it.
+  const gid = gn.myId;
+  const posOnHost = async id => (await net(host)).players.find(p => p.id === id);
+  const g0 = await posOnHost(gid);
+  await guest.keyboard.down('d'); await wait(1000); await guest.keyboard.up('d'); await wait(400);
+  const g1 = await posOnHost(gid);
+  results.guestMovedOnHost = Math.round(g1.x - g0.x);
+  check(g1.x - g0.x > 150, `host did not see the guest move (${results.guestMovedOnHost}px)`);
+  const h0 = (await net(guest)).players.find(p => p.id === 1);
+  await host.keyboard.down('s'); await wait(1000); await host.keyboard.up('s'); await wait(500);
+  const h1 = (await net(guest)).players.find(p => p.id === 1);
+  results.hostMovedOnGuest = Math.round(h1.y - h0.y);
+  check(h1.y - h0.y > 150, `guest did not see the host move (${results.hostMovedOnGuest}px)`);
+
+  // 3. The guest sees the world and fights: aim at the nearest enemy, cast Ember Slash a few times.
+  const target = await guest.evaluate(() => { const P = window.__riftboundDebug.peek(), me = P.slots.find(s => !s.remote).avatar; let best = null, bd = 1e9; for (const e of P.enemies) { const d = Math.hypot(e.x - me.x, e.y - me.y); if (e.hp > 0 && d < bd) { bd = d; best = e; } } return best && { eid: best.eid, x: best.x, y: best.y, d: Math.round(bd), n: P.enemies.length, cows: P.cows.length }; });
+  results.guestSeesEnemies = target && { enemies: target.n, cows: target.cows };
+  check(target && target.n > 0, 'guest sees no enemies');
+  if (target) {
+    // Walk the guest next to the target on the host side, so the fight happens near it.
+    await guest.evaluate(t => { const D = window.__riftboundDebug, P = D.peek(), me = P.slots.find(s => !s.remote).avatar; me.x = t.x - 140; me.y = t.y; }, target);
+    await wait(500);
+    const hp0 = await host.evaluate(eid => { const e = window.__riftboundDebug.peek().enemies.find(e => e.eid === eid); return e && e.hp; }, target.eid);
+    const xp0 = await host.evaluate(id => window.__riftboundDebug.peek().slots.find(s => s.id === id).skills[0].xp + window.__riftboundDebug.peek().slots.find(s => s.id === id).skills[0].level * 1000, gid);
+    for (let i = 0; i < 6; i++) {
+      const sp = await guest.evaluate(eid => { const D = window.__riftboundDebug, e = D.peek().enemies.find(e => e.eid === eid), c = D.cam(); return e && { x: e.x - c.x, y: e.y - c.y }; }, target.eid);
+      if (!sp) break;
+      await guest.mouse.move(sp.x, sp.y); await guest.keyboard.press('1'); await wait(450);
+    }
+    await wait(600);
+    const hp1 = await host.evaluate(eid => { const e = window.__riftboundDebug.peek().enemies.find(e => e.eid === eid); return e ? e.hp : 0; }, target.eid);
+    const xp1 = await host.evaluate(id => window.__riftboundDebug.peek().slots.find(s => s.id === id).skills[0].xp + window.__riftboundDebug.peek().slots.find(s => s.id === id).skills[0].level * 1000, gid);
+    results.guestAttack = { enemyHpOnHost: [hp0, hp1], guestEmberXpOnHost: [xp0, xp1] };
+    check(hp1 < hp0 || xp1 > xp0, 'guest spells did not damage anything on the host');
+  }
+
+  // 4. A bullet appears on the guest: the guest decides it was hit, the host lowers its HP.
+  const gHp0 = (await posOnHost(gid)).hp;
+  await host.evaluate(id => { const D = window.__riftboundDebug, s = D.peek().slots.find(s => s.id === id); s.avatar.inv = 0; D.spawnShot(s.avatar.x, s.avatar.y, 17); }, gid);
+  await wait(900);
+  const gHp1 = (await posOnHost(gid)).hp;
+  results.bulletHit = { guestHpOnHost: [gHp0, gHp1] };
+  check(gHp1 < gHp0, 'guest did not report the bullet hit to the host');
+
+  // 5. Guest goes down; the host walks over and revives it.
+  await host.evaluate(id => { const D = window.__riftboundDebug, s = D.peek().slots.find(s => s.id === id); s.avatar.hp = 1; s.avatar.inv = 0; D.spawnShot(s.avatar.x, s.avatar.y, 50); }, gid);
+  check(await until(guest, () => window.__riftboundDebug.net().players.find(p => !p.remote).downed, 4000), 'guest never went down');
+  results.guestDownedOnBoth = [(await posOnHost(gid)).downed, (await net(guest)).players.find(p => p.id === gid).downed];
+  await host.evaluate(id => { const D = window.__riftboundDebug, P = D.peek(), g = P.slots.find(s => s.id === id); P.slots[0].avatar.x = g.avatar.x + 20; P.slots[0].avatar.y = g.avatar.y; }, gid);
+  check(await until(guest, () => { const me = window.__riftboundDebug.net().players.find(p => !p.remote); return !me.downed && !me.dead && me.hp > 0; }, 6000), 'guest was not revived by the host');
+  results.revivedHp = (await posOnHost(gid)).hp;
+
+  // 6. Bandwidth (guest download) over 3 s of normal play.
+  const b0 = (await net(guest)).received; await wait(3000); const b1 = (await net(guest)).received;
+  results.guestDownloadKBs = Math.round((b1 - b0) / 3 / 1024 * 10) / 10;
+  results.ping = { host: Math.round((await net(host)).rtt), guest: Math.round((await net(guest)).rtt) };
+
+  // 7. Guest leaves: the host drops the player.
+  await guest.close(); await wait(1500);
+  results.playersOnHostAfterLeave = (await net(host)).players.length;
+  check(results.playersOnHostAfterLeave === 1, 'host still lists the guest after it left');
+} catch (e) { problems.push('test crashed: ' + e.message); }
+
+for (const b of browsers) await b.close();
+console.log(JSON.stringify(results, null, 1));
+if (problems.length) { console.error('NETWORK TEST FAILED\n- ' + problems.join('\n- ')); process.exit(1); }
+console.log('Network test passed');

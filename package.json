@@ -13,7 +13,8 @@
     "test:replay": "node tests/replay.mjs",
     "test": "node tests/run-all.mjs",
     "test:soak": "node tests/replay.mjs --soak 5",
-    "test:coop": "node tests/coop-replay.mjs"
+    "test:coop": "node tests/coop-replay.mjs",
+    "test:net": "node tests/net-test.mjs"
   },
   "type": "module",
   "devDependencies": {

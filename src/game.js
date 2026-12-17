@@ -1,4 +1,6 @@
 import {createRng,deriveSeed,seedFromUrl,hashString} from './rng.js';
+import {connectRelay} from './net/transport.js';
+import {compact,DeltaEncoder,Interp} from './net/sync.js';
 (()=>{
 // Game state shared by the simulation (Phase 2). See MULTIPLAYER_PLAN.md.
 const state={};
@@ -7,8 +9,12 @@ const state={};
 // Player slots (Phase 3), declared early because emit() and the event code use them. See "Players" below.
 const slots=[];
 let curSlot=null,localSlot=null;
+// Networking state (Phase 4); see "Networking" near the end of the file.
+let emitMuted=false;
+const NET_PARAMS=new URLSearchParams(location.search);
+const NET={role:'solo',conn:null,status:'',room:null,myId:null,peers:new Map(),outEvents:[],sendAcc:0,SEND_HZ:20,INTERP_MS:100,ents:new Map(),interps:new Map(),badge:null};
 const simEvents=[];
-function emit(e){if(curSlot&&e.pid===undefined)e.pid=curSlot.id;simEvents.push(e);}
+function emit(e){if(emitMuted)return;if(curSlot&&e.pid===undefined)e.pid=curSlot.id;simEvents.push(e);}
 function setShake(v){emit({type:'shake',v,mode:'set'});}
 function shakeAtLeast(v){emit({type:'shake',v,mode:'atLeast'});}
 function uiChanged(what){emit({type:'ui',what});}
@@ -54,6 +60,8 @@ function spawnHazard(h){h.hid=nextHazardId++;h.born=state.time;return h;}
 // Every hit on the player goes through here: HP, invulnerability frames, feedback, death.
 // (Split authority, Phase 3/4: each player's own client runs the "did something hit me" checks that call this.)
 function hurtPlayer(dmg,inv,shake,label=null,sfx=true,shakeMode='set'){
+ // Network guest: my own client decided I was hit; tell the host (it owns my HP) and show the feedback now.
+ if(NET.role==='guest'&&curSlot===localSlot){player.inv=inv;NET.conn.send({k:'hit',dmg,inv},'host');const m=emitMuted;emitMuted=false;try{if(shakeMode==='atLeast')shakeAtLeast(shake);else setShake(shake);if(label)toast(label);if(sfx)gameSfx('hurt');}finally{emitMuted=m;}return;}
  player.hp=Math.max(0,player.hp-dmg);player.inv=inv;
  if(shakeMode==='atLeast')shakeAtLeast(shake);else setShake(shake);
  if(label)toast(label);if(sfx)gameSfx('hurt');
@@ -494,6 +502,8 @@ function updateBladeContact(dt){
  }
 }
 // Direct ability hotkeys use the current cursor rather than the movement direction.
+// Riftstep's blink (also run by a network guest for its own player).
+function riftstepMove(dx,dy){const tal=skills[4].talents,distance=145+tal[0]*35,tx=clamp(player.x+dx*distance,player.r,world.w-player.r),ty=clamp(player.y+dy*distance,player.r,world.h-player.r);for(let n=1;n<=8;n++){const f=n/8,nx=player.x+(tx-player.x)*f,ny=player.y+(ty-player.y)*f;if(!collides(nx,ny,player.r)){player.x=nx;player.y=ny}else break}player.inv=Math.max(player.inv,.35+tal[1]*.15);}
 function castSlot(index){
  if(!state.started||state.dead||state.won||state.talentsPaused||blood.state==='summoning')return;
  state.selectedSkill=index;
@@ -510,11 +520,11 @@ function cast(index=0){
  if(state.skillCooldowns[i]>0||player.energy<sk.cost)return;
  state.selectedSkill=i;state.skillCooldowns[i]=sk.cd;player.energy-=sk.cost;gameSfx(['iceslash','frost','storm','heal','void'][i]);
  const dx=Math.cos(player.face),dy=Math.sin(player.face);
- if(i===0){player.swordSwing=.24;player.swordAim=player.face;player.swingSide*=-1;projectiles.push({pid:curSlot.id,x:player.x+dx*18,y:player.y+dy*18,vx:dx*(520+tal[1]*45),vy:dy*(520+tal[1]*45),life:1.35,r:12,damage:player.shotDamage+tal[0]*7+tal[2]*5,skill:0});}
+ if(i===0){player.swordSwing=.24;player.swordAim=player.face;player.swingSide*=-1;projectiles.push(spawnHazard({pid:curSlot.id,x:player.x+dx*18,y:player.y+dy*18,vx:dx*(520+tal[1]*45),vy:dy*(520+tal[1]*45),life:1.35,r:12,damage:player.shotDamage+tal[0]*7+tal[2]*5,skill:0}));}
  if(i===1){const radius=115+tal[0]*25;frostNovaFx.push({x:player.x,y:player.y,age:0,duration:.82/1.5,radius});burst(player.x,player.y,"#8ce8ff",24);for(const en of enemies)if(en.hp>0&&Math.hypot(en.x-player.x,en.y-player.y)<radius){dealSpellDamage(en,16+tal[1]*8,i);en.slow=Math.max(en.slow||0,1.8+tal[2]*.5);if(en.hp<=0)defeatEnemy(en)}for(const cow of cows)if(cow.hp>0&&Math.hypot(cow.x-player.x,cow.y-player.y)<radius)damageCow(cow,16+tal[1]*8,i);}
  if(i===2){const sx=mouseWorld.known?mouseWorld.x:player.x+dx*180,sy=mouseWorld.known?mouseWorld.y:player.y+dy*180;stormZones.push({pid:curSlot.id,x:clamp(sx,0,world.w),y:clamp(sy,0,world.h),age:0,duration:5,radius:160+tal[2]*18,tickIn:0,tickDamage:12+tal[1]*5,boltPulse:.01,boltSeed:Math.random()*10000});burst(sx,sy,"#b7d9ff",18);toast("STORM CHAIN · LIGHTNING STORM");}
  if(i===3){const heal=(24+tal[0]*12)*(1+tal[2]*.2)+5;const restored=Math.min(heal,Math.max(0,player.max-player.hp));player.hp=Math.min(player.max,player.hp+heal);player.emberRegenBuff=8;player.energy=Math.min(100,player.energy+tal[1]*5);burst(player.x,player.y,"#8bffbd",22);toast(`VERDANT MEND · +${Math.round(restored)} HP · +20% EMBER REGEN FOR 8s`)}
- if(i===4){const distance=145+tal[0]*35,tx=clamp(player.x+dx*distance,player.r,world.w-player.r),ty=clamp(player.y+dy*distance,player.r,world.h-player.r);for(let n=1;n<=8;n++){const f=n/8,nx=player.x+(tx-player.x)*f,ny=player.y+(ty-player.y)*f;if(!collides(nx,ny,player.r)){player.x=nx;player.y=ny}else break}player.inv=Math.max(player.inv,.35+tal[1]*.15);burst(player.x,player.y,"#d69aff",20);for(const en of enemies)if(en.hp>0&&Math.hypot(en.x-player.x,en.y-player.y)<55+tal[2]*15){dealSpellDamage(en,14+tal[2]*8,i);if(en.hp<=0)defeatEnemy(en)}for(const cow of cows)if(cow.hp>0&&Math.hypot(cow.x-player.x,cow.y-player.y)<55+tal[2]*15)damageCow(cow,14+tal[2]*8,i);}
+ if(i===4){if(!curSlot.remote)riftstepMove(dx,dy);else player.inv=Math.max(player.inv,.35+tal[1]*.15);/* a network player moves itself */burst(player.x,player.y,"#d69aff",20);for(const en of enemies)if(en.hp>0&&Math.hypot(en.x-player.x,en.y-player.y)<55+tal[2]*15){dealSpellDamage(en,14+tal[2]*8,i);if(en.hp<=0)defeatEnemy(en)}for(const cow of cows)if(cow.hp>0&&Math.hypot(cow.x-player.x,cow.y-player.y)<55+tal[2]*15)damageCow(cow,14+tal[2]*8,i);}
  uiChanged('skills');
 }
 const skillUI=Array.from(document.querySelectorAll('.skill-slot'),(b,i)=>({b,number:b.querySelector('.cooldown-number'),shade:b.querySelector('.cooldown-shade'),xp:document.getElementById('skillxp'+i),state:'',lastNumber:'',lastShade:'',lastXp:'',flashUntil:0}));
@@ -593,6 +603,7 @@ function resetWorldAfterWipe(){
  for(const a of [projectiles,enemyShots,frostNovaFx,stormZones])a.length=0;
 }
 function resetPlayerAtSpawn(){
+ if(curSlot.remote)player.tp=(player.tp||0)+1; // tells a network guest to accept this teleport
  state.downed=false;state.downedAge=0;state.reviveProgress=0;
  clearControls();state.dead=false;state.deathSequence=false;state.deathAge=0;player.x=respawnPoint.x;player.y=respawnPoint.y;player.hp=player.max;player.energy=100;player.inv=3;player.dash=0;player.dashCd=0;player.emberRegenBuff=0;player.swordSwing=0;player.bladeDrill=0;player.bladeTick=0;player.walkBlend=0;state.skillCooldowns.fill(0);setShake(0);state.rockHop=0;state.talentsPaused=false;state.shopOpen=false;if(curSlot===localSlot){cam.x=clamp(player.x-W/2,0,Math.max(0,world.w-W));cam.y=clamp(player.y-H/2,0,Math.max(0,world.h-H));}emit({type:'respawn'});toast('REBORN · ALL PROGRESSION RETAINED');uiChanged('skills');
 }
@@ -846,6 +857,7 @@ function updateDogmonkey(e,dt){
 }
 
 function update(dt){
+ if(NET.role==='guest'){guestUpdate(dt);return;}
  for(const s of slots)asPlayer(s,()=>{state.input={keys:{...s.live.keys},holdAttack:s.live.holdAttack,aimX:s.live.aimX,aimY:s.live.aimY};if(s.live.aimWorld)state.input.aimWorld={...s.live.aimWorld};applyActions();});
  // Players who died: run their death sequence. While EVERYONE is down the world is frozen (as in solo).
  const allDown=everyoneDown();
@@ -884,7 +896,7 @@ function update(dt){
   }});
   if(storm.age>=storm.duration)stormZones.splice(si,1);
  }
- for(const s of alivePlayers())asPlayer(s,()=>updateLocalPlayer(dt));
+ for(const s of alivePlayers())asPlayer(s,()=>{if(!s.remote){updateLocalPlayer(dt);return;}afterMove(dt,s.prevX??player.x,s.prevY??player.y);s.prevX=player.x;s.prevY=player.y;});
  for(const s of alivePlayers())asPlayer(s,()=>updateBladeContact(dt));if(everyoneDown()||state.won)return;
  for(const p of projectiles)asPlayer(ownerOf(p),()=>updateProjectile(p,dt));
  for(let i=projectiles.length-1;i>=0;i--)if(projectiles[i].life<=0)projectiles.splice(i,1);
@@ -931,6 +943,7 @@ function tickEnemyShots(dt){
 }
 // After a player moved (or reported a new position): held basic attack, Amathis' velocity tracking.
 function afterMove(dt,bloodPX,bloodPY){
+ if(NET.role==='guest')return; // casting happens on the host
  if(state.input.holdAttack&&!state.dead&&!state.won){if(state.input.aimWorld){mouseWorld.x=state.input.aimWorld.x;mouseWorld.y=state.input.aimWorld.y;}else{const cx=clamp(player.x-W/2,0,Math.max(0,world.w-W)),cy=clamp(player.y-H/2,0,Math.max(0,world.h-H));mouseWorld.x=state.input.aimX+cx;mouseWorld.y=state.input.aimY+cy;}player.face=Math.atan2(mouseWorld.y-player.y,mouseWorld.x-player.x);cast();}
  if(curSlot===(bloodFocus||localSlot)){blood.vx+=(clamp((player.x-bloodPX)/Math.max(dt,.001),-320,320)-blood.vx)*Math.min(1,dt*12);blood.vy+=(clamp((player.y-bloodPY)/Math.max(dt,.001),-320,320)-blood.vy)*Math.min(1,dt*12);} // Amathis predicts the movement of the player it focuses on
 }
@@ -1788,10 +1801,10 @@ function updatePaleHud(){const v=voidEncounter;const show=player.x>=whiteBorder;
 // ---- Client presentation layer --------------------------------------------------------------------------
 // Applies simulation events, runs visual-only effects and renders the HUD from the state.
 // Nothing here may change gameplay state.
-function flushEvents(){for(let i=0;i<simEvents.length;i++)applyEvent(simEvents[i]);simEvents.length=0;}
+function flushEvents(){if(NET.role==='host')for(const e of simEvents)NET.outEvents.push(compact(e));for(let i=0;i<simEvents.length;i++)applyEvent(simEvents[i]);simEvents.length=0;}
 // Screen shake, panels and death/respawn screens only apply to the local player's own events.
 const LOCAL_ONLY_EVENTS=new Set(['shake','ui','death','respawn','voiceStop']);
-function applyEvent(e){if(LOCAL_ONLY_EVENTS.has(e.type)&&e.pid!==undefined&&e.pid!==localSlot.id)return;switch(e.type){
+function applyEvent(e){if(e.type==='clearInput'){clearInput(slotById(e.pid)||localSlot);return;}if(!eventVisibleTo(e,localSlot))return;switch(e.type){
  case 'toast':showToast(e.text);break;
  case 'sfx':if(e.name==='bloodScreech')playBloodScreech();else playSfx(e.name);break;
  case 'voice':playBloodVoiceNow(e.i);break;
@@ -1804,7 +1817,6 @@ function applyEvent(e){if(LOCAL_ONLY_EVENTS.has(e.type)&&e.pid!==undefined&&e.pi
  case 'death':onDeath();break;
  case 'victory':showEndScreen(true);break;
  case 'respawn':onRespawn();break;
- case 'clearInput':clearInput(slotById(e.pid)||localSlot);break;
 }}
 function applyUiChange(what){
  if(what==='bag')renderBag();else if(what==='gear')renderGear();else if(what==='skills')updateSkillHud();
@@ -1915,7 +1927,7 @@ function renderPartyFrames(){
 // Allies follow the local player, fight nearby enemies, and revive downed teammates. They feed the same
 // input/actions a human or network player would.
 const COOP_PLAYERS=clamp(Number(new URLSearchParams(location.search).get('coop'))||1,1,4);
-for(let i=1;i<COOP_PLAYERS;i++){const s=addPlayer('Ally '+i);s.bot={think:0,spell:i};}
+for(let i=1;i<COOP_PLAYERS&&(!NET_PARAMS.get('mp')||NET_PARAMS.get('mp')==='new');i++){const s=addPlayer('Ally '+i);s.bot={think:0,spell:i};}
 function driveBots(dt){
  for(const s of slots){
   if(!s.bot)continue;const b=s.bot,a=s.avatar,L=s.live,lead=localSlot.avatar;
@@ -1937,13 +1949,254 @@ function driveBots(dt){
   }
  }
 }
+// ===========================================================================================================
+// ---- Networking (Phase 4) ---------------------------------------------------------------------------------
+// Roles (NET.role): 'solo' (default) · 'host' (?mp=new: runs the world, others join) · 'guest' (?mp=CODE).
+// Split authority: a guest moves its own player and decides whether bullets and telegraphed attacks hit it
+// (fair dodging under lag). The host runs everything else: enemies, bosses, melee hits, damage dealt, loot,
+// HP, quests. It streams a snapshot to each guest SEND_HZ times per second: only fields that changed, only
+// things near that guest, and each bullet/telegraph once when it spawns.
+// Messages (payload of the relay's {t:'send'}):
+//   guest -> host  {k:'join'} {k:'hello',name,seed} {k:'state',...} 20/s  {k:'act',a} {k:'hit',dmg,inv}
+//   host -> guest  {k:'seed',seed} {k:'welcome',id} {k:'full'} {k:'snap',...} 20/s
+// ===========================================================================================================
+const GUEST_ACTIONS=new Set(['cast','attack','dash','interact','equip','buy','talent','openTalents','closeTalents','closeShop']);
+const HAZARD_LISTS=()=>[['S',enemyShots],['P',projectiles],['R',ritual.marks],['B',blood.marks],['H',voidEncounter.holes],['G',voidEncounter.rings]];
+const ENT_SKIP=new Set(['ai','patrol','homeX','homeY','homePatrolIndex','respawnDelay','rareRespawn','rewarded','eid','returnPatrolIndex']);
+const OWN_AVATAR_SKIP=new Set(['inv','dash','dashX','dashY','dashCd','walkCycle','walkBlend','face']);
+let nextEid=1;
+// Which events a player should see: their own, global ones, and things happening near them.
+function eventVisibleTo(e,s){
+ if(LOCAL_ONLY_EVENTS.has(e.type))return e.pid===undefined||e.pid===s.id;
+ if(e.pid===0||e.type==='victory')return true;
+ const a=s.avatar,near=(x,y)=>Math.abs(x-a.x)<1400&&Math.abs(y-a.y)<1000;
+ if(e.type==='burst')return near(e.x,e.y);
+ if(e.type==='damageNumber')return near(e.n.x,e.n.y);
+ if(e.type==='bloodArc')return near(e.fx.x1,e.fx.y1);
+ if(e.pid===undefined||e.pid===s.id)return true;
+ const o=slotById(e.pid);return !o||near(o.avatar.x,o.avatar.y);
+}
+function netName(){return (NET_PARAMS.get('name')||(NET.role==='host'?'Host':'Guest')).slice(0,16);}
+function netBadge(){
+ if(!NET.badge){NET.badge=document.createElement('div');NET.badge.id='netBadge';NET.badge.className='panel';NET.badge.style.cssText='position:fixed;left:50%;bottom:140px;transform:translateX(-50%);z-index:20;padding:6px 12px;font:11px/1.5 system-ui;color:#cfe6f5;pointer-events:none;white-space:nowrap';document.body.appendChild(NET.badge);}
+ const ping=NET.conn&&NET.conn.rtt!=null?` · ping ${Math.round(NET.conn.rtt)} ms`:'';
+ NET.badge.textContent=NET.role==='host'?(NET.room?`HOSTING · ROOM ${NET.room} · ${slots.length} player${slots.length>1?'s':''}${ping}`:`HOSTING · ${NET.status}`):`ROOM ${NET.room||NET_PARAMS.get('mp')} · ${NET.status}${ping}`;
+}
+function netStart(){
+ const mp=NET_PARAMS.get('mp');if(!mp)return;
+ const common={relay:NET_PARAMS.get('relay'),lag:NET_PARAMS.get('lag'),jitter:NET_PARAMS.get('jitter'),
+  onError:r=>{NET.status='error: '+r;netBadge();},onClose:()=>{if(NET.status!=='host left')NET.status='disconnected';netBadge();}};
+ if(mp==='new'){
+  NET.role='host';NET.status='connecting…';localSlot.name=netName();
+  NET.conn=connectRelay({...common,name:localSlot.name,onWelcome:m=>{NET.room=m.room;NET.status='hosting';netBadge();},onMessage:netHostReceive,onPeerLeave:netHostPeerLeft});
+ }else{
+  NET.role='guest';NET.status='joining…';NET.room=mp.toUpperCase();localSlot.name=netName();
+  NET.conn=connectRelay({...common,room:NET.room,name:localSlot.name,onWelcome:()=>NET.conn.send({k:'join'},'host'),onMessage:netGuestReceive,
+   onHostLeft:()=>{NET.status='host left';netBadge();toast('THE HOST LEFT · SESSION ENDED');flushEvents();}});
+ }
+ netBadge();setInterval(netBadge,1000);
+}
+// ---- Host side ----
+function netHostReceive(d,from){
+ if(!d||typeof d!=='object')return;
+ const s=NET.peers.get(from);
+ if(d.k==='join'){NET.conn.send({k:'seed',seed:worldSeed},from);return;}
+ if(d.k==='hello'){
+  if(d.seed!==worldSeed){NET.conn.send({k:'seed',seed:worldSeed},from);return;}
+  if(s)return;
+  if(slots.length>=4){NET.conn.send({k:'full'},from);return;}
+  const slot=addPlayer(String(d.name||'Player').slice(0,16));
+  slot.remote=true;slot.peer=from;slot.enc=new DeltaEncoder();slot.known=new Set();slot.sentEnts=new Set();slot.privDirty=true;slot.avatar.tp=0;
+  NET.peers.set(from,slot);
+  NET.conn.send({k:'welcome',id:slot.id},from);
+  emit({type:'toast',text:`${slot.name.toUpperCase()} JOINED THE HOLLOW`,pid:0});
+  return;
+ }
+ if(!s)return;
+ if(d.k==='state'){
+  const a=s.avatar;
+  if(!s.sim.dead&&d.tp===(a.tp||0)&&Number.isFinite(d.x)&&Number.isFinite(d.y)){
+   a.x=clamp(d.x,a.r,world.w-a.r);a.y=clamp(d.y,a.r,world.h-a.r);a.face=+d.face||0;a.walkCycle=+d.wc||0;a.walkBlend=+d.wb||0;s.sim.rockHop=+d.rh||0;
+  }
+  s.live.holdAttack=!!d.hold;s.live.aimWorld=d.aim&&Number.isFinite(d.aim.x)?{x:d.aim.x,y:d.aim.y}:null;
+ }else if(d.k==='act'&&d.a&&GUEST_ACTIONS.has(d.a.type)){
+  const a={...d.a};if(a.aim&&Number.isFinite(a.aim.x))s.live.aimWorld={x:a.aim.x,y:a.aim.y};
+  queueAction(a,s);
+ }else if(d.k==='hit'){
+  // The guest decided it was hit by a bullet/telegraph; the host owns the HP number.
+  asPlayer(s,()=>{if(state.dead)return;player.hp=Math.max(0,player.hp-clamp(+d.dmg||0,0,1000));player.inv=Math.max(player.inv,clamp(+d.inv||0,0,3));if(player.hp<=0){state.dead=true;endScreen(false);}});
+ }
+}
+function netHostPeerLeft(peer){
+ const s=NET.peers.get(peer);if(!s)return;
+ NET.peers.delete(peer);slots.splice(slots.indexOf(s),1);
+ emit({type:'toast',text:`${s.name.toUpperCase()} LEFT`,pid:0});
+}
+function pruneEnt(e){const o={};for(const k in e){if(ENT_SKIP.has(k))continue;const v=e[k];if(typeof v==='function'||v===undefined)continue;o[k]=compact(v);}if(e.ai)o.ai={state:e.ai.state};return o;}
+// Encounter objects: hazard lists travel separately, entity references become {$e:eid}.
+function pruneEnc(o,skip){const r={};for(const k in o){if(skip.includes(k))continue;const v=o[k];if(typeof v==='function'||v===undefined)continue;r[k]=v&&typeof v==='object'&&enemies.includes(v)?{$e:(v.eid??=nextEid++)}:compact(v);}return r;}
+function buildSnapshot(g,events){
+ const enc=g.enc,ga=g.avatar,near=o=>Math.abs(o.x-ga.x)<1500&&Math.abs(o.y-ga.y)<1100;
+ const msg={k:'snap',t:+state.time.toFixed(3),st:state.started,won:state.won,rr:state.ritualRetryAt};
+ msg.pl=slots.map(s=>{
+  const own=s===g,p={id:s.id},av={};
+  for(const k in s.avatar){if(own&&OWN_AVATAR_SKIP.has(k))continue;av[k]=compact(s.avatar[k]);}
+  const da=enc.diff('a'+s.id,av);if(da)p.a=da;
+  const ds=enc.diff('s'+s.id,{dead:s.sim.dead,downed:s.sim.downed,downedAge:compact(s.sim.downedAge),reviveProgress:compact(s.sim.reviveProgress),deathAge:compact(s.sim.deathAge),deathSequence:s.sim.deathSequence,rockHop:compact(s.sim.rockHop)});if(ds)p.s=ds;
+  const dm=enc.diff('m'+s.id,{name:s.name,color:s.color});if(dm)p.m=dm;
+  return p;
+ });
+ // The guest's own private data: inventory and skills only when they changed (ui events), the rest by diff.
+ const mine={sim:compact({selectedSkill:g.sim.selectedSkill,skillCooldowns:g.sim.skillCooldowns,talentsPaused:g.sim.talentsPaused,shopOpen:g.sim.shopOpen}),
+  chests:chests.map((c,i)=>c.openedBy&&c.openedBy.has(g.id)?i:-1).filter(i=>i>=0),shards:shards.map(s=>s.got)};
+ if(g.privDirty){g.privDirty=false;Object.assign(mine,{skills:compact(g.skills),gear:compact(g.gear),bag:compact(g.bag),loot:compact(g.lootState)});}
+ const dme=enc.diff('me',mine);if(dme)msg.me=dme;
+ // Enemies and cows near the guest (plus every boss-fight entity), as deltas.
+ const isFight=e=>e===blood.entity||e===ritual.entity||e===voidEncounter.entity||isBlood(e)||e.kind==='horrorGod'||e.kind==='voidEntity';
+ const cur=new Set();
+ const pack=(list,out,ids)=>{for(const e of list){if(!(e.hp>0)||(!near(e)&&!isFight(e)))continue;e.eid??=nextEid++;ids.push(e.eid);cur.add(e.eid);const d=enc.diff('e'+e.eid,pruneEnt(e));if(d){d.id=e.eid;out.push(d);}}};
+ msg.e=[];msg.ids=[];pack(enemies,msg.e,msg.ids);
+ msg.c=[];msg.cids=[];pack(cows,msg.c,msg.cids);
+ for(const id of g.sentEnts)if(!cur.has(id))enc.forget('e'+id);g.sentEnts=cur;
+ const db=enc.diff('boss',compact(boss));if(db)msg.boss=db;
+ const enc2={b:enc.diff('blood',pruneEnc(blood,['marks','vx','vy'])),r:enc.diff('ritual',pruneEnc(ritual,['marks'])),a:enc.diff('arena',compact(arena)),v:enc.diff('void',pruneEnc(voidEncounter,['holes','rings']))};
+ for(const k in enc2)if(enc2[k])(msg.enc??={})[k]=enc2[k];
+ // Bullets, projectiles and telegraphs: sent once when they appear, removal announced.
+ const live=new Set();msg.sp=[];msg.dp=[];
+ for(const [tag,arr] of HAZARD_LISTS())for(const h of arr){if(h.hid==null)continue;live.add(h.hid);if(!g.known.has(h.hid)){g.known.add(h.hid);msg.sp.push([tag,compact(h)]);}}
+ for(const hid of g.known)if(!live.has(hid)){g.known.delete(hid);msg.dp.push(hid);}
+ msg.pk=pickups.filter(p=>p.pid===g.id&&near(p)).map(p=>compact({x:p.x,y:p.y,type:p.type,bob:p.bob,life:p.life}));
+ msg.fx={storm:compact(stormZones.filter(near)),nova:compact(frostNovaFx.filter(near))};
+ msg.ev=events.filter(e=>eventVisibleTo(e,g));
+ return msg;
+}
+function netHostSend(dt){
+ NET.sendAcc+=dt;if(NET.sendAcc<1/NET.SEND_HZ)return;NET.sendAcc=0;
+ const events=NET.outEvents.splice(0);
+ for(const e of events)if(e.type==='ui'&&e.pid!==undefined){const s=slotById(e.pid);if(s&&s.remote)s.privDirty=true;}
+ for(const s of NET.peers.values())NET.conn.send(buildSnapshot(s,events),s.peer);
+}
+// ---- Guest side ----
+function netGuestReceive(d){
+ if(!d||typeof d!=='object')return;
+ if(d.k==='seed'){
+  if(d.seed!==worldSeed){const q=new URLSearchParams(location.search);q.set('seed',d.seed);location.replace('?'+q);return;} // rebuild the host's world
+  NET.conn.send({k:'hello',name:localSlot.name,seed:worldSeed},'host');return;
+ }
+ if(d.k==='welcome'){NET.myId=d.id;localSlot.id=d.id;NET.status='connected';netBadge();return;}
+ if(d.k==='full'){NET.status='room full';netBadge();return;}
+ if(d.k==='snap'&&NET.myId!=null)netGuestApply(d);
+}
+function guestInterp(o,key){let i=NET.interps.get(key);if(!i){i=new Interp();NET.interps.set(key,i);}return i;}
+function netGuestApply(m){
+ const now=performance.now();
+ state.started=m.st;state.won=m.won;state.ritualRetryAt=m.rr;
+ state.time=Math.abs(m.t-state.time)>1?m.t:state.time+(m.t-state.time)*.2;
+ // Players.
+ const seen=new Set([localSlot.id]);
+ for(const p of m.pl){
+  seen.add(p.id);
+  let s=slotById(p.id);
+  if(!s){const t=structuredClone(newPlayerTemplate);s=makeSlot(p.id,'Player '+p.id,{...t,mouseWorld:{x:0,y:0,known:false},live:{keys:{},holdAttack:false,aimX:0,aimY:0}});s.remote=true;}
+  if(p.m)Object.assign(s,p.m);
+  if(p.s)Object.assign(s.sim,p.s);
+  if(p.a){
+   if(s===localSlot){
+    const tp=p.a.tp;const jumped=tp!==undefined&&tp!==(s.avatar.tp||0);
+    for(const k in p.a)if(k!=='x'&&k!=='y')s.avatar[k]=p.a[k];
+    if(jumped){s.avatar.x=p.a.x??s.avatar.x;s.avatar.y=p.a.y??s.avatar.y;state.moveTarget=null;}
+   }else{
+    for(const k in p.a)if(k!=='x'&&k!=='y')s.avatar[k]=p.a[k];
+    if(p.a.x!==undefined||p.a.y!==undefined)guestInterp(s,'p'+s.id).push(now,p.a.x??s.avatar.x,p.a.y??s.avatar.y);
+   }
+  }
+ }
+ for(let i=slots.length-1;i>=0;i--)if(!seen.has(slots[i].id))slots.splice(i,1);
+ // My private data.
+ if(m.me){
+  const me=localSlot,d=m.me;
+  if(d.sim)Object.assign(me.sim,d.sim);
+  if(d.skills)d.skills.forEach((k,i)=>Object.assign(me.skills[i],k));
+  if(d.gear){for(const k of Object.keys(me.gear))if(!(k in d.gear))delete me.gear[k];Object.assign(me.gear,d.gear);}
+  if(d.bag){me.bag.length=0;me.bag.push(...d.bag);}
+  if(d.loot)Object.assign(me.lootState,d.loot);
+  if(d.chests)for(const c of chests){c.openedBy?.delete(me.id);}
+  if(d.chests)for(const i of d.chests)(chests[i].openedBy??=new Set()).add(me.id);
+  if(d.shards)d.shards.forEach((g,i)=>{if(shards[i])shards[i].got=g;});
+ }
+ // Enemies and cows.
+ const applyEnts=(list,ids,arr,prefix)=>{
+  for(const d of list){let o=NET.ents.get(d.id);const fresh=!o;if(fresh){o={eid:d.id};NET.ents.set(d.id,o);}
+   for(const k in d)if(k!=='id'&&k!=='x'&&k!=='y')o[k]=d[k];
+   if(d.x!==undefined||d.y!==undefined){const x=d.x??o.x,y=d.y??o.y;if(fresh){o.x=x;o.y=y;guestInterp(o,prefix+d.id).reset(now,x,y);}else guestInterp(o,prefix+d.id).push(now,x,y);}
+  }
+  arr.length=0;for(const id of ids){const o=NET.ents.get(id);if(o)arr.push(o);}
+ };
+ applyEnts(m.e,m.ids,enemies,'e');applyEnts(m.c,m.cids,cows,'e');
+ const alive=new Set([...m.ids,...m.cids]);for(const id of NET.ents.keys())if(!alive.has(id))NET.ents.delete(id);
+ if(m.boss){for(const k in m.boss)if(k!=='x'&&k!=='y')boss[k]=m.boss[k];if(m.boss.x!==undefined||m.boss.y!==undefined)guestInterp(boss,'boss').push(now,m.boss.x??boss.x,m.boss.y??boss.y);}
+ // Boss fights; entity references point at our copies of those enemies.
+ const ref=v=>v&&typeof v==='object'&&v.$e!==undefined?NET.ents.get(v.$e)||null:v;
+ if(m.enc){
+  for(const [k,obj] of [['b',blood],['r',ritual],['a',arena],['v',voidEncounter]])if(m.enc[k])for(const f in m.enc[k])obj[f]=ref(m.enc[k][f]);
+ }
+ for(const obj of [blood,ritual,voidEncounter])if(obj.entity&&obj.entity.$e!==undefined)obj.entity=ref(obj.entity);
+ // Hazards: add new ones, remove announced ones. We simulate them ourselves from here on.
+ const lists=Object.fromEntries(HAZARD_LISTS());
+ for(const [tag,h] of m.sp)if(lists[tag])lists[tag].push(h);
+ if(m.dp.length){const gone=new Set(m.dp);for(const arr of Object.values(lists))for(let i=arr.length-1;i>=0;i--)if(gone.has(arr[i].hid))arr.splice(i,1);}
+ pickups.length=0;for(const p of m.pk)pickups.push({...p,pid:localSlot.id});
+ stormZones.length=0;stormZones.push(...m.fx.storm);frostNovaFx.length=0;frostNovaFx.push(...m.fx.nova);
+ for(const e of m.ev)applyEvent(e);
+}
+// Smooth display of everything the host moves: render NET.INTERP_MS in the past.
+function netInterpolate(){
+ const t=performance.now()-NET.INTERP_MS;
+ for(const o of [...enemies,...cows]){const i=NET.interps.get('e'+o.eid);const p=i&&i.sample(t);if(p){o.x=p.x;o.y=p.y;}}
+ for(const s of slots)if(s!==localSlot){const i=NET.interps.get('p'+s.id);const p=i&&i.sample(t);if(p){s.avatar.x=p.x;s.avatar.y=p.y;}}
+ const bi=NET.interps.get('boss');const bp=bi&&bi.sample(t);if(bp){boss.x=bp.x;boss.y=bp.y;}
+}
+function aimWorldNow(){return {x:input.aimX+cam.x,y:input.aimY+cam.y};}
+// Guest: my own actions. Movement-type actions happen here immediately; everything is also sent to the host.
+function guestAction(a){
+ if(a.type==='moveTo'){state.moveTarget=a.x==null?null:{x:a.x,y:a.y};return;}
+ if(!GUEST_ACTIONS.has(a.type))return;
+ if(a.type==='dash'&&blood.state!=='summoning')dash(a.allowSkip!==false);
+ if(a.type==='cast'||a.type==='attack'){a={...a,aim:a.aim||aimWorldNow()};player.face=Math.atan2(a.aim.y-player.y,a.aim.x-player.x);}
+ if(a.type==='cast'&&a.slot===4&&state.started&&!state.dead&&!state.talentsPaused&&state.skillCooldowns[4]<=0&&player.energy>=skills[4].cost)riftstepMove(Math.cos(player.face),Math.sin(player.face));
+ NET.conn.send({k:'act',a},'host');
+}
+// Guest tick: my own player and the hazards that can hit me; everything else comes from the host.
+function guestUpdate(dt){
+ const me=localSlot;
+ asPlayer(me,()=>{state.input={keys:{...me.live.keys},holdAttack:me.live.holdAttack,aimX:me.live.aimX,aimY:me.live.aimY};for(const a of me.actions.splice(0))guestAction(a);});
+ state.time+=dt;
+ netInterpolate();
+ for(const p of projectiles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;}
+ for(let i=projectiles.length-1;i>=0;i--)if(projectiles[i].life<=0)projectiles.splice(i,1);
+ for(const it of pickups)it.bob=(it.bob||0)+dt*5;
+ if(!state.started||state.won)return;
+ if(!state.dead){tickPlayerTimers(dt);updateLocalPlayer(dt);if(state.input.holdAttack){const a=aimWorldNow();player.face=Math.atan2(a.y-player.y,a.x-player.x);}}
+ emitMuted=true;
+ try{tickEnemyShots(dt);tickRitualMarks(dt);tickBloodMarks(dt);if(blood.beam&&blood.beam.age>=1.35&&blood.entity)beamHitCheck(blood.beam);if(blood.special)tickEclipse(dt);tickVoidHoles(dt,voidEncounter.phase||1);tickVoidRings(dt,voidEncounter.phase||1);}
+ finally{emitMuted=false;}
+ cam.x=clamp(player.x-W/2,0,Math.max(0,world.w-W));cam.y=clamp(player.y-H/2,0,Math.max(0,world.h-H));
+}
+function netGuestSend(dt){
+ NET.sendAcc+=dt;if(NET.sendAcc<1/NET.SEND_HZ||NET.myId==null)return;NET.sendAcc=0;
+ const a=localSlot.avatar,aim=aimWorldNow();
+ NET.conn.send({k:'state',x:+a.x.toFixed(1),y:+a.y.toFixed(1),face:+a.face.toFixed(3),wc:+a.walkCycle.toFixed(2),wb:+a.walkBlend.toFixed(2),rh:+(localSlot.sim.rockHop||0).toFixed(2),tp:a.tp||0,hold:!!input.holdAttack,aim:{x:Math.round(aim.x),y:Math.round(aim.y)}},'host');
+}
+// Called once per frame from the main loop.
+function netFrame(dt){if(NET.role==='host')netHostSend(dt);else if(NET.role==='guest')netGuestSend(dt);}
+
 // Register the shared game objects in `state`, so the complete simulation state is reachable from one object.
 // (Code still uses the direct names; these are the same objects, always mutated in place, never reassigned.)
 Object.assign(state,{player,skills,gear,bag,lootState,shards,shrine,boss,enemies,cows,projectiles,enemyShots,pickups,frostNovaFx,stormZones,ritual,blood,arena,voidEncounter,chests});
 // Test/debug hook. `?manual` stops the real-time loop so tests can step the simulation with a fixed dt.
 const manualMode=new URLSearchParams(location.search).has('manual');
 // Visual-only data excluded from snapshots: it uses Math.random and never affects gameplay.
-const SNAPSHOT_SKIP=new Set(['particles','bloodArcFx','boltSeed','boltPulse','jitter','damageNumbers','hid','born','pid']);
+const SNAPSHOT_SKIP=new Set(['particles','bloodArcFx','boltSeed','boltPulse','jitter','damageNumbers','hid','born','pid','eid','tp']);
 function simSnapshot(){const seen=new WeakSet();const ser=v=>{if(typeof v==='number')return Number.isFinite(v)?Math.round(v*1000)/1000:String(v);if(v===null||typeof v!=='object')return v;if(v instanceof HTMLElement||v instanceof HTMLCanvasElement||v instanceof Image)return undefined;if(seen.has(v))return '<ref>';seen.add(v);if(Array.isArray(v))return v.map(ser);const o={};for(const k of Object.keys(v)){if(SNAPSHOT_SKIP.has(k)||typeof v[k]==='function')continue;const s=ser(v[k]);if(s!==undefined)o[k]=s;}return o;};
  const party=slots.length>1?slots.map(p=>({id:p.id,avatar:p.avatar,skills:p.skills,gear:p.gear,bagSize:p.bag.length,loot:p.lootState,dead:p.sim.dead,downed:p.sim.downed,cooldowns:p.sim.skillCooldowns})):undefined;
  return ser({party,time:state.time,dead:state.dead,won:state.won,started:state.started,deathAge:state.deathAge,deathSequence:state.deathSequence,talentsPaused:state.talentsPaused,shopOpen:state.shopOpen,selectedSkill:state.selectedSkill,skillCooldowns:state.skillCooldowns,dogmonkeyWaveIn:state.dogmonkeyWaveIn,ritualRetryAt:state.ritualRetryAt,nextLootItemId:state.nextLootItemId,expansionItemId:state.expansionItemId,moveTarget:state.moveTarget,player,skills,gear,bag,lootState,shards,shrine,boss,enemies,cows,projectiles,enemyShots,pickups,frostNovaFx,stormZones,ritual,blood,arena,voidEncounter,chests:chests.map(c=>[chestOpened(c),c.rarity])});}
@@ -1966,8 +2219,13 @@ window.__riftboundDebug={worldSeed,worldHash(){const r=v=>Math.round(v*100)/100;
  closeShop(){queueAction({type:'closeShop'},dbgS());},
  teleport(x,y){const s=dbgS();asPlayer(s,()=>{player.x=x;player.y=y;state.moveTarget=null;});},
  peek(){return {slots,player,enemies,cows,boss,shards,shrine,chests,arena,merchant,voidEncounter,blood,ritual,startingBloodAltar,projectiles,enemyShots,pickups,stormZones,frostNovaFx,bag,particles,damageNumbers,get dead(){return state.dead},get won(){return state.won},get time(){return state.time}};},
+ net:()=>({role:NET.role,status:NET.status,room:NET.room,myId:NET.myId,players:slots.map(s=>({id:s.id,name:s.name,remote:!!s.remote,x:s.avatar.x,y:s.avatar.y,hp:s.avatar.hp,dead:s.sim.dead,downed:s.sim.downed,level:s.avatar.level})),sent:NET.conn?.sentBytes||0,received:NET.conn?.receivedBytes||0,rtt:NET.conn?.rtt}),
+ // Test helper: a stationary enemy bullet at (x,y) that lives 1 s.
+ spawnShot(x,y,damage=20){enemyShots.push(spawnHazard({x,y,vx:0,vy:0,life:1,r:9,damage}));},
+ cam:()=>({x:cam.x,y:cam.y}),
  snapshot:simSnapshot
 };
+netStart();
 let last=0,qualityTime=0,qualityFrames=0,qualityCooldown=0,lastSkillPaint=-100;updateSkillHud();
 // Fixed timestep: the simulation always advances in exact TICK steps (same on every machine);
 // rendering interpolates between the last two ticks so motion stays smooth on any refresh rate.
@@ -1988,7 +2246,7 @@ function loop(ts){if(manualMode){requestAnimationFrame(loop);return;}const elaps
  driveBots(dt);
  while(tickAcc>=TICK&&ticks<MAX_TICKS_PER_FRAME){rememberPositions();update(TICK);flushEvents();tickAcc-=TICK;ticks++;}
  if(ticks===MAX_TICKS_PER_FRAME)tickAcc=Math.min(tickAcc,TICK);
- updateEffects(dt);renderHud();if(ts-lastSkillPaint>=65){updateSkillHud();lastSkillPaint=ts;}updateAudio();drawInterpolated(tickAcc/TICK);
+ netFrame(dt);updateEffects(dt);renderHud();if(ts-lastSkillPaint>=65){updateSkillHud();lastSkillPaint=ts;}updateAudio();drawInterpolated(tickAcc/TICK);
  // Adjust only after sustained slow frames, not isolated spikes. CSS HUD remains full resolution.
  if(state.started&&!state.talentsPaused&&!state.dead&&!state.won&&!document.hidden){qualityTime+=elapsed;qualityFrames++;qualityCooldown=Math.max(0,qualityCooldown-elapsed);if(qualityTime>=1600){const ms=qualityTime/qualityFrames;if(ms>20.5&&renderQuality>.56&&qualityCooldown===0){renderQuality=Math.max(.56,renderQuality-.14);resize();qualityCooldown=2400;}qualityTime=0;qualityFrames=0;}}
  requestAnimationFrame(loop);

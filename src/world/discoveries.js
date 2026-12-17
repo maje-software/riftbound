@@ -2,6 +2,7 @@
 import {
   ABYSS_BORDER,
   DUNGEON_GATE,
+  SKIP_EVERY_NTH_TREE,
   glassBorder,
   shadowBorder,
   southBorder,
@@ -208,6 +209,7 @@ export function setupDiscoveries() {
       wildDecor.push({ ...q, region: regions[k].id, variant: i % 4, scale: 0.55 + loreRng() * 1.25, phase: loreRng() * 6.283 });
     }
   }
+  for (let i = wildDecor.length - 1; i >= 0; i--) if (i % SKIP_EVERY_NTH_TREE === 0) wildDecor.splice(i, 1);
   for (const site of frontierSites) {
     const r = regions.findIndex((q) => q.id === site.id),
       b = regionBounds[r];

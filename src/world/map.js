@@ -1,5 +1,5 @@
 // Hand-placed world: landmarks, NPCs, enemies, rocks, trees, cows, altars and their start positions.
-import { DUNGEON_GATE, NORTH_EXPANSION, ORIGINAL_WORLD_H, WEST_EXPANSION } from '../core/constants.js';
+import { DUNGEON_GATE, NORTH_EXPANSION, ORIGINAL_WORLD_H, SKIP_EVERY_NTH_TREE, WEST_EXPANSION } from '../core/constants.js';
 import { rockRng, treeRng } from '../core/seed.js';
 import { player } from '../core/state.js';
 
@@ -397,5 +397,6 @@ export function setupMap() {
     if (Math.hypot(trees[i].x - startingBloodAltar.x, trees[i].y - startingBloodAltar.y) < 155) trees.splice(i, 1);
   for (let i = obstacles.length - 1; i >= 0; i--)
     if (Math.hypot(obstacles[i].x - startingBloodAltar.x, obstacles[i].y - startingBloodAltar.y) < 62) obstacles.splice(i, 1);
+  for (let i = trees.length - 1; i >= 0; i--) if (i % SKIP_EVERY_NTH_TREE === 0) trees.splice(i, 1);
   setupGateGrounds();
 }

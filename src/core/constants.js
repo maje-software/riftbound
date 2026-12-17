@@ -28,6 +28,8 @@ export const BOSS_SHOT_SPEED = 1.2,
   BOSS_DAMAGE = 1.2;
 // The Verdant Covenant's entrance never moves, and nothing random is placed within `clear` of it.
 export const DUNGEON_GATE = { x: 5500, y: 4550, clear: 470 };
+// Every n-th tree is left out (5 = 20% fewer): forest trees (world/map.js) and scenery (world/discoveries.js).
+export const SKIP_EVERY_NTH_TREE = 5;
 export const DEATH_DURATION = 2.4;
 // Co-op revive: a living teammate standing next to a downed player for REVIVE_TIME brings them back.
 export const DOWNED_DURATION = 15,

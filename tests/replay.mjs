@@ -85,12 +85,15 @@ const result = await page.evaluate(rounds => {
   step(60, fighter(around(350)));
 
   // Stand still and get hit (dogmonkey bites, enemy contact): covers the player-damage path.
-  // Pick a quiet spot (no regular enemy within 900 px) so dogmonkey bites aren't swallowed by
-  // invulnerability frames from other attackers.
+  // Go to the emptiest spot of the western half (Dogmonkeys only hunt there), so their bites aren't swallowed
+  // by invulnerability frames from other attackers. Enemies notice you from at most 470 px.
   label = 'take hits' + R; D.hold(false); D.moveTo(null);
-  let quiet = { x: sx, y: sy };
-  search: for (const rad of [700, 1100, 1500, 2000, 2500, 3000, 3500, 4000]) for (let k = 0; k < 24; k++) { const a = k * 0.2618, q = { x: sx + Math.cos(a) * rad, y: sy + Math.sin(a) * rad }; if (q.x < 100 || q.y < 100 || q.x > 6500 || q.y > D.worldDetails().height - 100) continue; if (!P.enemies.some(e => e.hp > 0 && Math.hypot(e.x - q.x, e.y - q.y) < 900)) { quiet = q; break search; } }
-  if (quiet.x === sx && quiet.y === sy) throw new Error('replay: no quiet spot found for the take-hits segment');
+  let quiet = null;
+  for (let x = 300; x < 6500; x += 200) for (let y = 300; y < D.worldDetails().height - 300; y += 200) {
+    const room = Math.min(...P.enemies.filter(e => e.hp > 0).map(e => Math.hypot(e.x - x, e.y - y)));
+    if (!quiet || room > quiet.room) quiet = { x, y, room };
+  }
+  if (quiet.room < 550) throw new Error('replay: no quiet spot found for the take-hits segment');
   D.teleport(quiet.x, quiet.y);
   P.player.max = 3000; P.player.hp = 3000; // survive long enough for a dogmonkey wave to arrive and bite
   step(30);

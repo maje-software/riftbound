@@ -5,15 +5,21 @@ export const canvas = document.getElementById('game'),
 export let W = innerWidth,
   H = innerHeight,
   DPR = 1,
-  renderQuality = 1;
+  renderQuality = 1,
+  zoom = 1;
 export function resize() {
-  W = innerWidth;
-  H = innerHeight;
-  DPR = Math.min(devicePixelRatio || 1, 1, Math.sqrt(1050000 / (W * H))) * renderQuality;
-  canvas.width = Math.max(1, Math.round(W * DPR));
-  canvas.height = Math.max(1, Math.round(H * DPR));
-  canvas.style.width = W + 'px';
-  canvas.style.height = H + 'px';
+  DPR = Math.min(devicePixelRatio || 1, 1, Math.sqrt(1050000 / (innerWidth * innerHeight))) * renderQuality;
+  canvas.width = Math.max(1, Math.round(innerWidth * DPR));
+  canvas.height = Math.max(1, Math.round(innerHeight * DPR));
+  canvas.style.width = innerWidth + 'px';
+  canvas.style.height = innerHeight + 'px';
+  setZoom(zoom);
+}
+// W and H are how much of the world is visible: more than the screen when zoomed out (flying high).
+export function setZoom(z) {
+  zoom = z;
+  W = innerWidth / z;
+  H = innerHeight / z;
   ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'low';

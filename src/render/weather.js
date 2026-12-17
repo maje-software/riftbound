@@ -5,9 +5,11 @@ import { hash2 } from '../core/math.js';
 import { player, state } from '../core/state.js';
 import { worldBloodAmount } from '../encounters/blood.js';
 import { dungeonInside } from '../encounters/dungeon.js';
+import { fights } from '../encounters/fights.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { terrainCanvas } from './ground.js';
 import { frontSettings } from '../ui/frontierPanel.js';
+import { onGround } from '../world/layers.js';
 import { regionWeights, regions } from '../world/regions.js';
 
 const BIOME_WEATHER = {
@@ -21,9 +23,12 @@ const BIOME_WEATHER = {
   cinder: { embers: 1, dust: 0.3 },
 };
 // The weather right now; it eases towards the biome's weather as you walk.
-export const weather = { sun: 0, rain: 0, snow: 0, thunder: 0, embers: 0, spores: 0, dust: 0 };
+export const weather = { sun: 0, rain: 0, snow: 0, blizzard: 0, thunder: 0, embers: 0, spores: 0, dust: 0 };
 function weatherTarget(kind) {
   if (dungeonInside(player.x, player.y)) return 0;
+  // A boss fight can whip the snow of its zone into a blizzard.
+  if (kind === 'blizzard') return fights().some((f) => f.storm && f.busy()) ? weatherTarget('snow') : 0;
+  if (!onGround(player)) return 0; // above the clouds, or under the rock
   const weights = regionWeights(player.x, player.y);
   // Changes over time (time of day, passing showers) belong here: scale the result by a factor of state.time.
   return regions.reduce((sum, r, i) => sum + weights[i] * (BIOME_WEATHER[r.id][kind] || 0), 0);
@@ -52,7 +57,8 @@ function wrap(i, step, drift, size, camera) {
   return ((((i * step + drift - camera) % size) + size) % size) - 30;
 }
 let sunlight = null,
-  cloud = null;
+  cloud = null,
+  powder = null;
 function makeSunlight() {
   const c = terrainCanvas(320, 200),
     g = c.getContext('2d'),
@@ -77,6 +83,17 @@ function makeCloud() {
     g.fillStyle = puff;
     g.fillRect(x - r, y - r, r * 2, r * 2);
   }
+  return c;
+}
+function makePowder() {
+  const c = terrainCanvas(320, 100),
+    g = c.getContext('2d');
+  g.scale(3.2, 1);
+  const puff = g.createRadialGradient(50, 50, 4, 50, 50, 50);
+  puff.addColorStop(0, '#ffffffb0');
+  puff.addColorStop(1, '#ffffff00');
+  g.fillStyle = puff;
+  g.fillRect(0, 0, 100, 100);
   return c;
 }
 function drawSun(amount) {
@@ -157,6 +174,46 @@ function drawSnow(amount, color) {
     ctx.stroke(); // a thin blue rim keeps flakes visible on white ground
   }
 }
+// Added on top of the falling snow: driving flakes in a hard wind and gusts of powder. Thin enough to keep attacks visible.
+function drawBlizzard(amount, color) {
+  const t = state.time;
+  powder ??= makePowder();
+  ctx.globalAlpha = amount * 0.13;
+  ctx.fillStyle = '#5f7ba6';
+  ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = amount * 0.7;
+  for (let i = 0; i < 5; i++)
+    ctx.drawImage(
+      powder,
+      wrap(i, 730, -t * (330 + i * 45), W + 1100, cam.x) - 900,
+      wrap(i, 410, t * 70, H + 500, cam.y) - 300,
+      950,
+      300,
+    );
+  ctx.lineCap = 'round';
+  // Far and near flakes as short streaks: a blue edge first, then the white flake on it.
+  for (const [count, wind, fall, width, length] of [
+    [340, 440, 200, 2, 0.022],
+    [150, 680, 300, 3.6, 0.028],
+  ]) {
+    ctx.beginPath();
+    for (let i = 0; i < count * amount; i++) {
+      const speed = 1 + (i % 5) * 0.08,
+        x = wrap(i, 197, -t * wind * speed, W + 80, cam.x),
+        y = wrap(i, 139 + (i % 7) * 11, t * fall * speed + Math.sin(t * 1.3 + i) * 18, H + 80, cam.y);
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + wind * length, y - fall * length);
+    }
+    ctx.globalAlpha = amount * 0.55;
+    ctx.strokeStyle = '#7d90b3';
+    ctx.lineWidth = width + 1.2;
+    ctx.stroke();
+    ctx.globalAlpha = amount * 0.95;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+}
 function drawDrift(amount, color, count, vx, vy, size, glow) {
   const t = state.time;
   ctx.fillStyle = color;
@@ -183,6 +240,7 @@ export function drawWeather() {
   if (w.sun > 0.02 && !red) drawSun(w.sun);
   if (w.rain > 0.02) drawRain(w.rain, red ? '#e34962' : '#b9d8ee');
   if (w.snow > 0.02) drawSnow(w.snow, red ? '#ff9aa9' : '#ffffff');
+  if (w.blizzard > 0.02) drawBlizzard(w.blizzard, red ? '#ff9aa9' : '#ffffff');
   if (w.embers > 0.02) drawDrift(w.embers, red ? '#e34962' : '#ff9a5c', 70, 26, -34, 1.5, true);
   if (w.spores > 0.02) drawDrift(w.spores, red ? '#e34962' : '#9df2cb', 70, 12, 9, 1.5, true);
   if (w.dust > 0.02) drawDrift(w.dust, red ? '#e34962' : '#f9d5a5', 80, 70, 10, 1.2, false);

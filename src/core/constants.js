@@ -13,6 +13,10 @@ export const TRANSITION = 850,
 // All players in a room share one dungeon run. Pocket coordinates never overlap the overworld.
 export const OVERWORLD_WIDTH = 18100,
   DUNGEON_BOUNDS = { left: 18600, right: 22300, top: 2000, bottom: 5200 };
+// The sky and the caves lie over and under the same map, but far away in coordinates: sky y = ground y + SKY. So nothing
+// on one layer can ever touch something on another (world/layers.js).
+export const SKY = 12000,
+  DEEP = 24000;
 export const PLAYER_WALK_SPEED = 220;
 export const PLAYER_DASH_SPEED = 610 * 1.25,
   PLAYER_DASH_DURATION = 0.17;
@@ -30,8 +34,9 @@ export const BOSS_SHOT_SPEED = 1.2,
 export const DUNGEON_GATE = { x: 5500, y: 4550, clear: 470 };
 // The Armored Matriarch's den in the Pale Exile: the round arena she fights in (r = its radius).
 export const MATRIARCH_DEN = { x: 11450, y: 5150, r: 620 };
-// Every n-th tree is left out (5 = 20% fewer): forest trees (world/map.js) and scenery (world/discoveries.js).
-export const SKIP_EVERY_NTH_TREE = 5;
+// How many of the trees that could grow do: forest trees (world/map.js), scenery (world/discoveries.js).
+export const TREE_DENSITY = 0.65;
+export const keepTree = (_, i) => Math.floor((i + 1) * TREE_DENSITY) > Math.floor(i * TREE_DENSITY);
 export const DEATH_DURATION = 2.4;
 // Co-op revive: a living teammate standing next to a downed player for REVIVE_TIME brings them back.
 export const DOWNED_DURATION = 15,

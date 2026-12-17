@@ -10,6 +10,7 @@ import { recordMonkeyKill, ritual } from '../encounters/ritual.js';
 import { finishWarden } from '../encounters/warden.js';
 import { damageCow } from '../enemies/cows.js';
 import { spawnLoot } from '../items/loot.js';
+import { airborne } from './flight.js';
 import { classOf } from './origins.js';
 import { gainSkillXp, killXp, statTotals } from './progress.js';
 import { boss, cows, enemies } from '../world/map.js';
@@ -33,6 +34,8 @@ export function defeatEnemy(en) {
     if (en.kind === 'dogmonkey') recordMonkeyKill();
   }
 }
+// Can a player's attack hit this enemy? Not when it is burrowed, nor a soldier who isn't their enemy.
+export const canHit = (e) => e.hp > 0 && !e.buried && !e.friend;
 export function bladePose() {
   const swing = player.swordSwing / 0.24,
     progress = 1 - swing;
@@ -50,6 +53,7 @@ export function updateBladeContact(dt) {
   player.bladeDrill = Math.max(0, player.bladeDrill - dt);
   if (
     player.bladeTick > 0 ||
+    airborne() ||
     state.dead ||
     state.won ||
     !state.started ||
@@ -69,7 +73,7 @@ export function updateBladeContact(dt) {
     by = y + 53 * sn - 13 * c;
   const hits = [];
   function check(e) {
-    if (e.hp <= 0 || e.buried || Math.abs(e.x - x) > 150 || Math.abs(e.y - y) > 150) return;
+    if (!canHit(e) || Math.abs(e.x - x) > 150 || Math.abs(e.y - y) > 150) return;
     if (segmentHitsCircle(ax, ay, bx, by, e.x, e.y, (e.r || 25) + 5)) hits.push(e);
   }
   for (const e of enemies) check(e);
@@ -122,7 +126,7 @@ function aggroMobOnDamage(target) {
   }
 }
 export function dealSpellDamage(target, amount, skillIndex) {
-  if (target.buried) return 0;
+  if (target.buried || target.friend) return 0;
   amount = criticalDamage(amount) * (target.takes || 1);
   const dealt = Math.max(0, Math.min(amount, target.hp));
   if (dealt <= 0) return 0;

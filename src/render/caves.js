@@ -1,0 +1,270 @@
+// The Underroads: rock, halls, tunnels, lakes, chasms, crystals and the light you carry.
+import { hash2 } from '../core/math.js';
+import { enemyShots, localSlot, projectiles, slots, state } from '../core/state.js';
+import { drawCombat, drawParty, drawTradersAndChests } from './actors.js';
+import { H, W, cam, ctx } from './canvas.js';
+import { setShakeValue, shake } from './effects.js';
+import { terrainCanvas } from './ground.js';
+import { LAKE, chasms, hallAt, hallEdge, halls, tunnels, veins } from '../world/caves.js';
+import { chests } from '../world/chests.js';
+import { exploring } from '../world/exploring.js';
+
+const inView = (x, y, pad = 80) => x + pad >= cam.x && x - pad <= cam.x + W && y + pad >= cam.y && y - pad <= cam.y + H;
+const oval = (x, y, rx, ry, color, rot = 0) => {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, rot, 0, 6.283);
+  ctx.fill();
+};
+let rock = null,
+  floor = null;
+function pattern(base, light, dark, seed) {
+  const c = terrainCanvas(256, 256),
+    g = c.getContext('2d');
+  g.fillStyle = base;
+  g.fillRect(0, 0, 256, 256);
+  g.globalAlpha = 0.28;
+  for (let i = 0; i < 90; i++) {
+    const x = hash2(i, seed) * 256,
+      y = hash2(i, seed + 1) * 256,
+      r = 5 + hash2(i, seed + 2) * 26;
+    g.fillStyle = i % 2 ? light : dark;
+    // Drawn nine times, so the tile repeats without seams.
+    for (const ox of [-256, 0, 256])
+      for (const oy of [-256, 0, 256]) {
+        g.beginPath();
+        g.ellipse(x + ox, y + oy, r, r * 0.6, i, 0, 6.283);
+        g.fill();
+      }
+  }
+  return ctx.createPattern(c, 'repeat');
+}
+const tunnelInView = (t) =>
+  t.box[2] > cam.x - 60 && t.box[0] < cam.x + W + 60 && t.box[3] > cam.y - 60 && t.box[1] < cam.y + H + 60;
+// All open ground as one shape, grown by `more` and moved down by `dy`.
+function openGround(color, more, dy = 0) {
+  ctx.strokeStyle = ctx.fillStyle = color;
+  ctx.lineCap = ctx.lineJoin = 'round';
+  for (const t of tunnels)
+    if (tunnelInView(t)) {
+      ctx.lineWidth = (t.half + more) * 2;
+      ctx.beginPath();
+      for (const [x, y] of t.line) ctx.lineTo(x, y + dy);
+      ctx.stroke();
+    }
+  for (const h of halls) {
+    if (!inView(h.x, h.y, h.r + 80)) continue;
+    ctx.beginPath();
+    for (let i = 0; i <= 64; i++) {
+      const a = (i * 6.283) / 64,
+        e = hallEdge(h, a) + more;
+      ctx.lineTo(h.x + Math.cos(a) * e, h.y + Math.sin(a) * e + dy);
+    }
+    ctx.fill();
+  }
+}
+export function drawMushroom(x, y, size, hue, i) {
+  const glow = 0.6 + 0.4 * Math.sin(state.time * 1.6 + i);
+  oval(x, y + 2, 9 * size, 3.5 * size, '#0007');
+  ctx.fillStyle = '#d8d2c0';
+  ctx.fillRect(x - 2.5 * size, y - 15 * size, 5 * size, 17 * size);
+  ctx.fillStyle = `hsl(${hue} 75% ${48 + glow * 16}%)`;
+  ctx.beginPath();
+  ctx.ellipse(x, y - 15 * size, 13 * size, 9 * size, 0, Math.PI, 6.283);
+  ctx.fill();
+  ctx.fillStyle = `hsla(${hue} 90% 82% / .8)`;
+  for (const q of [-6, 0, 6]) {
+    ctx.beginPath();
+    ctx.arc(x + q * size, y - (18 + (q ? 0 : 3)) * size, 1.8 * size, 0, 6.283);
+    ctx.fill();
+  }
+}
+function drawCrystals(x, y, size, hue, dull = false) {
+  for (const [dx, k, tone] of [
+    [-11, 0.62, 48],
+    [11, 0.7, 58],
+    [0, 1, 70],
+  ]) {
+    ctx.fillStyle = dull ? '#3d4450' : `hsl(${hue} 80% ${tone}%)`;
+    ctx.strokeStyle = dull ? '#59616e' : '#e9fbff';
+    ctx.lineWidth = 1.4;
+    const h = (dull ? 9 : 38) * k * size;
+    ctx.beginPath();
+    ctx.moveTo(x + (dx - 7) * size, y + 4);
+    ctx.lineTo(x + dx * 1.5 * size, y - h);
+    ctx.lineTo(x + (dx + 7) * size, y + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+
+// ---- Darkness --------------------------------------------------------------------------------------------
+let lights = []; // [x, y, radius], collected while drawing, then cut out of the darkness
+let dark = null;
+function drawDarkness() {
+  const q = 0.25,
+    w = Math.ceil(W * q),
+    h = Math.ceil(H * q);
+  dark ??= terrainCanvas(1, 1);
+  if (dark.width !== w || dark.height !== h) {
+    dark.width = w;
+    dark.height = h;
+  }
+  const g = dark.getContext('2d');
+  g.globalCompositeOperation = 'source-over';
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = 'rgba(4,5,14,.9)';
+  g.fillRect(0, 0, w, h);
+  g.globalCompositeOperation = 'destination-out';
+  for (const [lx, ly, lr] of lights) {
+    const x = (lx - cam.x) * q,
+      y = (ly - cam.y) * q,
+      r = lr * q,
+      hole = g.createRadialGradient(x, y, r * 0.15, x, y, r);
+    hole.addColorStop(0, 'rgba(0,0,0,1)');
+    hole.addColorStop(0.55, 'rgba(0,0,0,.6)');
+    hole.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = hole;
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  ctx.drawImage(dark, 0, 0, W, H);
+}
+
+// ---- The scene -------------------------------------------------------------------------------------------
+export function drawDeepScene() {
+  rock ??= pattern('#1b1a29', '#2a283d', '#100f1a', 3);
+  floor ??= pattern('#4d4757', '#625a69', '#38333f', 9);
+  lights = [];
+  ctx.save();
+  if (shake > 0) {
+    ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    setShakeValue(Math.max(0, shake - 0.6));
+  }
+  ctx.translate(-cam.x, -cam.y);
+  ctx.fillStyle = rock;
+  ctx.fillRect(cam.x - 30, cam.y - 30, W + 60, H + 60);
+  openGround('#0b0a13', 30, -14);
+  openGround('#2c2837', 16, -20); // the wall behind, seen from above
+  openGround(floor, 0);
+  for (const h of halls) if (inView(h.x, h.y, h.r + 60)) drawHall(h);
+  for (const c of chasms) if (inView(c.x, c.y, c.r + 60)) drawChasm(c);
+  drawTunnelPlants();
+  for (const v of veins)
+    if (inView(v.x, v.y)) {
+      const empty = exploring.mined[v.id] > 0;
+      drawCrystals(v.x, v.y, 0.9, 190, empty);
+      if (!empty) lights.push([v.x, v.y - 12, 120]);
+    }
+  drawTradersAndChests(inView);
+  for (const c of chests) if (inView(c.x, c.y)) lights.push([c.x, c.y, 130]);
+  drawCombat(inView);
+  drawParty();
+  ctx.restore();
+  for (const s of slots) lights.push([s.avatar.x, s.avatar.y - 10, s === localSlot ? 430 : 300]);
+  for (const p of [...projectiles, ...enemyShots]) if (inView(p.x, p.y)) lights.push([p.x, p.y, 110]);
+  drawDarkness();
+  // Dust in the light.
+  ctx.fillStyle = '#bfe8ff';
+  for (let i = 0; i < 40; i++) {
+    ctx.globalAlpha = 0.18 + 0.12 * Math.sin(state.time + i);
+    ctx.fillRect((i * 211 + state.time * 6 * (1 + (i % 3))) % W, (i * 157 + Math.sin(state.time * 0.4 + i) * 40 + H) % H, 2, 2);
+  }
+  ctx.globalAlpha = 1;
+}
+function drawTunnelPlants() {
+  for (const [n, t] of tunnels.entries()) {
+    if (!tunnelInView(t)) continue;
+    for (let i = 2; i < t.line.length - 1; i += 2) {
+      const [x, y] = t.line[i],
+        [px, py] = t.line[i - 1],
+        a = Math.atan2(y - py, x - px) + (i % 4 ? 1.57 : -1.57),
+        mx = x + Math.cos(a) * (t.half - 14),
+        my = y + Math.sin(a) * (t.half - 14);
+      if (!inView(mx, my) || hallAt(mx, my) || chasms.some((c) => Math.hypot(c.x - mx, c.y - my) < c.r + 20)) continue;
+      drawMushroom(mx, my, 0.8 + hash2(i, n) * 0.7, 160 + ((n * 47) % 150), i);
+      if (i % 4 === 0) lights.push([mx, my - 10, 150]);
+    }
+  }
+}
+function drawHall(h) {
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4 + h.seed,
+      r = hallEdge(h, a) - 20,
+      x = h.x + Math.cos(a) * r,
+      y = h.y + Math.sin(a) * r;
+    if (i % 3) drawMushroom(x, y, 1 + hash2(i, 4), h.kind === 'vault' ? 44 : 170 + (h.seed % 110), i);
+    else drawCrystals(x, y, 1.1, h.kind === 'vault' ? 44 : 260);
+    lights.push([x, y - 12, 170]);
+  }
+  if (h.kind === 'entrance') drawDaylight(h);
+  else if (h.kind === 'lake') drawLake(h);
+  else lights.push([h.x, h.y, h.r * 0.9]);
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 16px Georgia';
+  ctx.fillStyle = '#e9dcc0bb';
+  ctx.fillText(h.name.toUpperCase(), h.x, h.y - h.r + 44);
+}
+// Daylight falls through the mouth above.
+function drawDaylight(h) {
+  const g = ctx.createRadialGradient(h.x, h.y, 10, h.x, h.y, 135);
+  g.addColorStop(0, '#fff2c4aa');
+  g.addColorStop(1, '#fff2c400');
+  ctx.fillStyle = g;
+  ctx.fillRect(h.x - 135, h.y - 135, 270, 270);
+  ctx.fillStyle = '#fff6d422';
+  ctx.beginPath();
+  ctx.moveTo(h.x - 30, h.y - 420);
+  ctx.lineTo(h.x + 30, h.y - 420);
+  ctx.lineTo(h.x + 96, h.y + 10);
+  ctx.lineTo(h.x - 96, h.y + 10);
+  ctx.fill();
+  lights.push([h.x, h.y, 340]);
+}
+function drawLake(h) {
+  const rx = h.r * LAKE,
+    ry = rx / 1.25;
+  oval(h.x, h.y, rx + 14, ry + 12, '#2c2735');
+  oval(h.x, h.y, rx, ry, '#123a52');
+  oval(h.x - rx * 0.1, h.y + ry * 0.08, rx * 0.78, ry * 0.72, '#1d6a80');
+  ctx.strokeStyle = '#8ff0e6';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 5; i++) {
+    const k = (state.time * 0.22 + i / 5) % 1;
+    ctx.globalAlpha = (1 - k) * 0.5;
+    ctx.beginPath();
+    ctx.ellipse(h.x + (hash2(i, 6) - 0.5) * rx, h.y + (hash2(i, 7) - 0.5) * ry, 10 + k * 70, 6 + k * 40, 0, 0, 6.283);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  // Pale fish that glow.
+  for (let i = 0; i < 7; i++) {
+    const a = state.time * (0.2 + i * 0.03) * (i % 2 ? 1 : -1) + i;
+    oval(h.x + Math.cos(a) * rx * 0.6, h.y + Math.sin(a) * ry * 0.6, 11, 4, '#b7fff0cc', a + 1.57);
+  }
+  lights.push([h.x, h.y, rx * 1.5]);
+}
+function drawChasm(c) {
+  for (const [k, color] of [
+    [1.08, '#241f2d'],
+    [1, '#0d0b16'],
+    [0.82, '#05040a'],
+  ])
+    oval(c.x, c.y, c.r * k, c.r * k, color);
+  ctx.strokeStyle = '#6fb8ff';
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'round';
+  // An updraft: here you can fly.
+  for (let i = 0; i < 12; i++) {
+    const k = (state.time * 0.7 + i / 12) % 1,
+      x = c.x + (hash2(i, 14) - 0.5) * c.r * 1.3,
+      y = c.y + c.r * 0.6 - k * c.r * 1.3;
+    ctx.globalAlpha = Math.sin(k * 3.14) * 0.6;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + 4, y - 22);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  lights.push([c.x, c.y, 150]);
+}

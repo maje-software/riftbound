@@ -3,9 +3,13 @@ import { spawnHazard } from '../combat/hazards.js';
 import { burst } from '../core/events.js';
 import { enemyShots, player, state } from '../core/state.js';
 import { hurtPlayer } from '../player/damage.js';
+import { unreachable } from '../player/flight.js';
+import { inCity } from '../world/city.js';
 import { collides, moveEntity } from '../world/collision.js';
+import { onGround } from '../world/layers.js';
+import { wayTo } from '../world/rivers.js';
 
-function steerMob(e, dx, dy) {
+export function steerMob(e, dx, dy) {
   const x = e.x,
     y = e.y;
   moveEntity(e, dx, dy);
@@ -44,7 +48,7 @@ export function updateMob(en, dt) {
   en.slow = Math.max(0, (en.slow || 0) - dt);
   const d = Math.hypot(player.x - en.x, player.y - en.y),
     ai = en.ai,
-    unseen = player.stealthUntil > state.time;
+    unseen = player.stealthUntil > state.time || unreachable() || inCity(player.x, player.y);
   // State transitions are shared by every mob type. Behaviour-specific movement
   // is kept below, so new mob archetypes can plug into the same leash lifecycle.
   if (ai.state === 'idle' && d < ai.aggroRadius && !unseen) {
@@ -102,7 +106,9 @@ export function updateMob(en, dt) {
         en.shotCd = en.kind === 'skeletonArcher' ? 2.15 : 1.75;
       }
     } else {
-      steerMob(en, ((player.x - en.x) / (d || 1)) * combatSpeed * dt, ((player.y - en.y) / (d || 1)) * combatSpeed * dt);
+      const goal = onGround(en) ? wayTo(en, player) : player,
+        gd = Math.hypot(goal.x - en.x, goal.y - en.y) || 1;
+      steerMob(en, ((goal.x - en.x) / gd) * combatSpeed * dt, ((goal.y - en.y) / gd) * combatSpeed * dt);
     }
   } else if (en.patrol) {
     const wp = en.patrol[en.patrolIndex],

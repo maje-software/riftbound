@@ -6,7 +6,9 @@ import { simRng } from '../core/seed.js';
 import { curSlot, player, state } from '../core/state.js';
 import { ritual } from '../encounters/ritual.js';
 import { hurtPlayer } from '../player/damage.js';
+import { inCity } from '../world/city.js';
 import { enemies } from '../world/map.js';
+import { inWater, wayTo } from '../world/rivers.js';
 
 export const dogmonkeyConfig = {
   firstWave: 12,
@@ -26,8 +28,13 @@ export function spawnDogmonkeyWave() {
   for (let i = 0; i < count; i++) {
     const a = angle + (i * Math.PI * 2) / count,
       dist = 380 + simRng() * 140;
-    const x = clamp(player.x + Math.cos(a) * dist, 26, world.w - 26),
-      y = clamp(player.y + Math.sin(a) * dist, 26, world.h - 26);
+    let x, y;
+    // Walk around the player until the spot is on dry land.
+    for (let k = 0; k < 16; k++) {
+      x = clamp(player.x + Math.cos(a + k * 0.4) * dist, 26, world.w - 26);
+      y = clamp(player.y + Math.sin(a + k * 0.4) * dist, 26, world.h - 26);
+      if (!inWater(x, y, 18) && !inCity(x, y)) break;
+    }
     const en = {
       kind: 'dogmonkey',
       pid: curSlot.id,
@@ -86,8 +93,14 @@ export function updateDogmonkey(e, dt) {
   }
   if (d > e.r + player.r + 2) {
     const step = Math.min(d - (e.r + player.r + 2), e.speed * (e.slow > 0 ? 0.42 : 1) * dt);
-    e.x = clamp(e.x + (dx / (d || 1)) * step, e.r, world.w - e.r);
-    e.y = clamp(e.y + (dy / (d || 1)) * step, e.r, world.h - e.r);
+    // They leap over trees and rocks, but need the bridges and stay out of Hearthmere.
+    const goal = wayTo(e, player),
+      gd = Math.hypot(goal.x - e.x, goal.y - e.y) || 1,
+      x = clamp(e.x + ((goal.x - e.x) / gd) * step, e.r, world.w - e.r),
+      y = clamp(e.y + ((goal.y - e.y) / gd) * step, e.r, world.h - e.r),
+      free = (x, y) => !inWater(x, y) && !inCity(x, y);
+    if (free(x, e.y) || !free(e.x, e.y)) e.x = x;
+    if (free(e.x, y) || !free(e.x, e.y)) e.y = y;
   } else if (e.attackIn <= 0) e.windup = 0.32;
 }
 

@@ -89,6 +89,8 @@ const result = await page.evaluate(() => {
   D.start();
   label = 'spawn area'; step(45, both(fighterFor(S1, around(350, 0)), fighterFor(S2, around(300, 60))));
 
+  // Nobody may be in the middle of dying: they would respawn far from the altar.
+  for (let i = 0; i < 60 && P.slots.some(s => s.sim.dead || s.sim.downed); i++) step(0.5);
   label = 'blood god'; buff(); tp(P.startingBloodAltar.x, P.startingBloodAltar.y);
   D.use(1); D.teleport(P.startingBloodAltar.x, P.startingBloodAltar.y); D.use(null);
   step(8);

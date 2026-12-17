@@ -264,6 +264,45 @@ export function playSfx(k) {
       tone(247, 69, 2.6, 0.17, 'triangle', 'fx', 0.12, 0.4);
       tone(62, 30, 2.8, 0.26, 'sawtooth', 'fx', 0, 0.2);
       break;
+    case 'ui':
+      tone(520, 660, 0.09, 0.05, 'triangle');
+      break;
+    case 'horn': // two long notes from far away
+      tone(147, 150, 0.7, 0.15, 'sawtooth', 'fx', 0, 0.08);
+      tone(220, 222, 1.3, 0.14, 'sawtooth', 'fx', 0.55, 0.1);
+      tone(110, 111, 1.3, 0.12, 'triangle', 'fx', 0.55, 0.1);
+      break;
+    case 'wind':
+      noise(0.9, 0.16, 1900);
+      tone(240, 520, 0.8, 0.05, 'sine', 'fx', 0, 0.2);
+      break;
+    case 'cubCry':
+      tone(760, 470, 0.5, 0.1, 'triangle', 'fx', 0, 0.06);
+      tone(880, 520, 0.6, 0.09, 'triangle', 'fx', 0.55, 0.06);
+      break;
+    case 'spiritRise':
+      for (let i = 0; i < 5; i++)
+        tone(146 * [1, 1.5, 2, 2.4, 3][i], 148 * [1, 1.5, 2, 2.4, 3][i], 2.6, 0.07, 'sine', 'fx', i * 0.3, 0.6);
+      noise(2.8, 0.1, 2600);
+      break;
+    case 'spiritRoar':
+      noise(1.5, 0.24, 1500);
+      tone(190, 62, 1.5, 0.2, 'sawtooth', 'fx', 0, 0.06);
+      tone(380, 128, 1.7, 0.1, 'sine', 'fx', 0.04, 0.1);
+      break;
+    case 'chain':
+      for (let i = 0; i < 5; i++) tone(1500 - i * 130, 900 - i * 60, 0.12, 0.06, 'square', 'fx', i * 0.06);
+      noise(0.4, 0.12, 3800);
+      break;
+    case 'timeStops':
+      tone(520, 130, 2.2, 0.12, 'sine', 'fx', 0, 0.1);
+      for (let i = 0; i < 8; i++) tone(1200, 1200, 0.05, 0.05, 'square', 'fx', i * 0.5);
+      break;
+    case 'deepFreeze':
+      noise(1, 0.34, 5200);
+      tone(1800, 200, 0.9, 0.12, 'triangle');
+      tone(70, 28, 1, 0.22, 'sine');
+      break;
     case 'iceSpike':
       noise(0.28, 0.2, 4200);
       tone(1250, 340, 0.3, 0.1, 'triangle');

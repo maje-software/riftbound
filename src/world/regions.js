@@ -1,12 +1,14 @@
 // The eight biomes: borders, blending weights, lookup.
 import { ABYSS_BORDER, TRANSITION, glassBorder, shadowBorder, southBorder, sporeBorder, whiteBorder } from '../core/constants.js';
 import { terrainSmooth } from '../core/math.js';
+import { groundY } from './layers.js';
 
 // One world-anchored boundary function drives terrain, ambience and region discovery.
 export function regionWarp(x, y) {
   return 240 * Math.sin(y / 770) + 110 * Math.sin(y / 290 + x / 1600);
 }
 export function regionWeights(x, y) {
+  y = groundY(y); // the sky and the caves belong to the land below or above them
   const xx = x + regionWarp(x, y),
     yy = y + 150 * Math.sin(x / 860);
   const a = terrainSmooth(shadowBorder - TRANSITION, shadowBorder + TRANSITION, xx),
@@ -38,6 +40,7 @@ export const regions = [
   { id: 'cinder', name: 'Cinder Sea', color: '#ff7950', roots: [41.2, 38.89, 49, 36.7], beat: 0.49 },
 ];
 export function regionAt(x, y) {
+  y = groundY(y);
   return y >= southBorder && x < shadowBorder
     ? regions[7]
     : x >= glassBorder

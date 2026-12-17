@@ -4,6 +4,7 @@ import { state } from '../core/state.js';
 import { voidEncounter, voidFight, voidRingGap, voidRingRadius } from './null.js';
 import { H, W, cam, ctx } from '../render/canvas.js';
 import { terrainCanvas } from '../render/ground.js';
+import { landClear } from '../world/city.js';
 
 let voidHoleSprite;
 let voidBody;
@@ -359,6 +360,7 @@ export function setupNullDraw() {
     a: i * 2.39996,
   })).filter(
     (o) =>
+      landClear(o.x, o.y, 30) &&
       Math.hypot(o.x - voidEncounter.x, o.y - voidEncounter.y) > 300 &&
       Math.hypot(o.x - MATRIARCH_DEN.x, o.y - MATRIARCH_DEN.y) > MATRIARCH_DEN.r + 90,
   );

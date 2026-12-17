@@ -1,15 +1,15 @@
 // Frame loop: fixed ticks, interpolation between ticks, background ticking, adaptive quality.
 import { updateAudio } from '../audio/audio.js';
-import { MAX_TICKS_PER_FRAME, TICK, world } from './constants.js';
-import { clamp } from './math.js';
+import { followPlayer } from './camera.js';
+import { MAX_TICKS_PER_FRAME, TICK } from './constants.js';
 import { NET_PARAMS, manualMode } from './session.js';
-import { enemyShots, pickups, player, projectiles, slots, state } from './state.js';
+import { enemyShots, pickups, projectiles, slots, state } from './state.js';
 import { update } from './update.js';
 import { driveBots } from '../debug/bots.js';
-import { cameraRight } from '../encounters/dungeon.js';
 import { netFrame } from '../net/replication.js';
-import { H, W, cam, renderQuality, resize, setRenderQuality } from '../render/canvas.js';
+import { cam, renderQuality, resize, setRenderQuality } from '../render/canvas.js';
 import { updateEffects } from '../render/effects.js';
+import { updateZoom } from '../render/flight.js';
 import { draw } from '../render/scene.js';
 import { flushEvents } from '../ui/applyEvents.js';
 import { frontSettings, frontierFrame } from '../ui/frontierPanel.js';
@@ -50,8 +50,7 @@ function drawInterpolated(alpha) {
   }
   const cx = cam.x,
     cy = cam.y;
-  cam.x = clamp(player.x - W / 2, 0, Math.max(0, cameraRight() - W));
-  cam.y = clamp(player.y - H / 2, 0, Math.max(0, world.h - H));
+  followPlayer();
   try {
     draw();
   } finally {
@@ -90,6 +89,7 @@ export function loop(ts, background = false) {
   netFrame(dt);
   if (background) return;
   updateEffects(dt);
+  updateZoom(dt);
   renderHud();
   if (ts - lastSkillPaint >= 65) {
     updateSkillHud();

@@ -1,22 +1,27 @@
 // Own player: timers, walking, dash, Riftstep, held attack.
 import { clearControls } from '../core/actions.js';
+import { cameraFor } from '../core/camera.js';
 import { PLAYER_DASH_DURATION, PLAYER_DASH_SPEED, PLAYER_WALK_SPEED, world } from '../core/constants.js';
 import { gameSfx } from '../core/events.js';
 import { clamp } from '../core/math.js';
 import { NET } from '../core/session.js';
 import { curSlot, localSlot, mouseWorld, player, skills, state } from '../core/state.js';
 import { blood, bloodFocus, completeBloodSummon } from '../encounters/blood.js';
-import { cameraRight } from '../encounters/dungeon.js';
 import { voidEncounter } from '../encounters/null.js';
+import { encounterActive } from '../encounters/rules.js';
+import { airborne, updateFlight } from './flight.js';
 import { classOf } from './origins.js';
 import { legendaryRegen, statTotals } from './progress.js';
 import { cast } from './spells.js';
 import { foeAtCursor } from './strike.js';
-import { H, W } from '../render/canvas.js';
+import { inCity } from '../world/city.js';
 import { collides, moveEntity, onRock } from '../world/collision.js';
+import { feelWind } from '../world/exploring.js';
+import { clampY } from '../world/layers.js';
 
 // The movement part of every class's fifth ability. A network guest runs it for its own player.
 export function abilityMove(dx, dy) {
+  if (airborne()) return;
   const tal = skills[4].talents,
     base = 145 + tal[0] * 35;
   player.inv = Math.max(player.inv, 0.35 + tal[1] * 0.15);
@@ -43,7 +48,7 @@ export function abilityMove(dx, dy) {
     startY = player.y;
   for (let n = 1; n <= 10; n++) {
     const x = clamp(startX + (dx * distance * n) / 10, player.r, world.w - player.r),
-      y = clamp(startY + (dy * distance * n) / 10, player.r, world.h - player.r);
+      y = clampY(startY + (dy * distance * n) / 10, player.r);
     if (collides(x, y, player.r)) break;
     player.x = x;
     player.y = y;
@@ -58,7 +63,7 @@ export function dash(allowSkip = true) {
     }
     return;
   }
-  if (player.dashCd > 0 || player.energy < 12) return;
+  if (player.dashCd > 0 || player.energy < 12 || player.alt > 0) return;
   player.energy -= 12;
   gameSfx('dash');
   player.dash = PLAYER_DASH_DURATION;
@@ -87,10 +92,9 @@ export function afterMove(dt, bloodPX, bloodPY) {
       mouseWorld.x = state.input.aimWorld.x;
       mouseWorld.y = state.input.aimWorld.y;
     } else {
-      const cx = clamp(player.x - W / 2, 0, Math.max(0, cameraRight() - W)),
-        cy = clamp(player.y - H / 2, 0, Math.max(0, world.h - H));
-      mouseWorld.x = state.input.aimX + cx;
-      mouseWorld.y = state.input.aimY + cy;
+      const at = cameraFor(player);
+      mouseWorld.x = state.input.aimX + at.x;
+      mouseWorld.y = state.input.aimY + at.y;
     }
     player.face = Math.atan2(mouseWorld.y - player.y, mouseWorld.x - player.x);
     cast();
@@ -106,11 +110,15 @@ export function afterMove(dt, bloodPX, bloodPY) {
 export function tickPlayerTimers(dt) {
   player.inv = Math.max(0, player.inv - dt);
   player.dashCd = Math.max(0, player.dashCd - dt);
+  if (player.slowFor > 0) player.slowFor = Math.max(0, player.slowFor - dt);
   player.attackCd = Math.max(0, player.attackCd - dt);
   const bonusTime = Math.min(dt, player.emberRegenBuff);
   player.energy = Math.min(100, player.energy + 13 * (dt + bonusTime * 0.2) * (1 + legendaryRegen()));
   player.emberRegenBuff = Math.max(0, player.emberRegenBuff - dt);
   player.swordSwing = Math.max(0, player.swordSwing - dt);
+  // Within Hearthmere's walls wounds mend, unless a fight is going on.
+  if (player.hp > 0 && player.hp < player.max && inCity(player.x, player.y) && !encounterActive())
+    player.hp = Math.min(player.max, player.hp + player.max * 0.04 * dt);
   const haste = 1 + Math.min(0.65, statTotals().haste / 100);
   state.skillCooldowns = state.skillCooldowns.map((v) => Math.max(0, v - dt * haste));
 }
@@ -138,8 +146,13 @@ export function updateLocalPlayer(dt) {
     player.face = Math.atan2(my, mx);
   }
   const bloodPX = player.x,
-    bloodPY = player.y,
-    dashing = player.dash > 0;
+    bloodPY = player.y;
+  feelWind();
+  if (updateFlight(dt, mx, my)) {
+    afterMove(dt, bloodPX, bloodPY);
+    return;
+  }
+  const dashing = player.dash > 0;
   // Integrate the dash separately, including a partial final frame. A full dash
   // covers 129.625 world units instead of the original 103.7 on clear ground.
   const dashDt = Math.min(dt, Math.max(0, player.dash)),
@@ -154,7 +167,7 @@ export function updateLocalPlayer(dt) {
     moveEntity(player, dx * PLAYER_DASH_SPEED * dashDt, dy * PLAYER_DASH_SPEED * dashDt);
     player.dash = Math.max(0, player.dash - dashDt);
   }
-  let speed = PLAYER_WALK_SPEED * classOf().move;
+  let speed = PLAYER_WALK_SPEED * classOf().move * (player.slowFor > 0 ? player.slowTo : 1);
   const stepping =
     walkDt > 0 &&
     len > 0 &&

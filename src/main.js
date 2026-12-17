@@ -10,6 +10,7 @@ import { setupBloodDraw } from './encounters/blood.draw.js';
 import { setupDungeonDraw } from './encounters/dungeon.draw.js';
 import { setupFrontierDraw } from './encounters/frontier.draw.js';
 import { setupNullDraw } from './encounters/null.draw.js';
+import { setupWar } from './encounters/war.js';
 import { setupDogmonkeys } from './enemies/dogmonkeys.js';
 import { setupShop } from './items/shop.js';
 import { netStart } from './net/replication.js';
@@ -24,10 +25,13 @@ import { setupFrontierPanel } from './ui/frontierPanel.js';
 import { setupHud } from './ui/hud.js';
 import { applyProfile, freeColor, setupLobby, setupOrigins, setupProfile } from './ui/lobby.js';
 import { setupPanels } from './ui/panels.js';
+import { setupCaves } from './world/caves.js';
 import { initCovenantWorld, setupChests } from './world/chests.js';
 import { setupCollision } from './world/collision.js';
 import { setupDiscoveries } from './world/discoveries.js';
+import { setupLedges } from './world/ledges.js';
 import { setupMap } from './world/map.js';
+import { setupSky } from './world/sky.js';
 import { setupWaypoints } from './world/waypoints.js';
 
 // The order matters: later steps read what earlier steps built (and draw from the same random streams).
@@ -77,6 +81,10 @@ setupTestHook();
 
 // Final world pass, title screen, network.
 initCovenantWorld();
+setupLedges();
+setupCaves();
+setupSky();
+setupWar();
 setupLobby();
 setupOrigins();
 applyProfile();

@@ -4,6 +4,7 @@ import { dungeonInside } from '../encounters/dungeon.js';
 import { frontierSites } from '../encounters/frontier.js';
 import { encounterActive } from '../encounters/rules.js';
 import { progress } from '../player/progress.js';
+import { cityWaypoint } from './city.js';
 import { collides } from './collision.js';
 import { arena, enemies, respawnPoint } from './map.js';
 
@@ -27,6 +28,7 @@ export function atForge() {
 export function setupWaypoints() {
   waypoints = [
     { id: 'home', name: 'Starting clearing', x: respawnPoint.x, y: respawnPoint.y },
+    { id: 'city', name: 'Hearthmere', x: cityWaypoint.x, y: cityWaypoint.y },
     { id: 'plains', name: 'Sunlit Plains', x: 700, y: 3000 },
     { id: 'forest', name: 'Drowned Hollow', x: 5400, y: 3900 },
     { id: 'abyss', name: 'Crimson-Frost Abyss', x: 3250, y: 650 },

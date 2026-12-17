@@ -6,6 +6,7 @@ import { drawGateGuard } from '../encounters/gate.draw.js';
 import { ctx } from './canvas.js';
 import { encounterArt } from './encounterArt.js';
 import { terrainCanvas } from './ground.js';
+import { drawRealmMob } from './realmMobs.js';
 import { shadowSprite } from './trees.js';
 
 export function drawCow(cow) {
@@ -116,6 +117,7 @@ export function drawCreature(e, isBoss) {
     drawDogmonkey(e);
     return;
   }
+  if (drawRealmMob(e)) return;
   if (e.kind === 'covenantGuard') {
     drawGateGuard(e);
     return;

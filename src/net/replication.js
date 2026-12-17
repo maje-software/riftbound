@@ -51,7 +51,19 @@ const ENT_SKIP = new Set([
   'eid',
   'returnPatrolIndex',
 ]);
-export const OWN_AVATAR_SKIP = new Set(['inv', 'dash', 'dashX', 'dashY', 'dashCd', 'walkCycle', 'walkBlend', 'face']);
+// Owned by the player's own machine: the host only passes them on to the others.
+const FLIGHT_FIELDS = ['alt', 'flying', 'holdFly', 'boost', 'landing', 'slowFor', 'slowTo'];
+export const OWN_AVATAR_SKIP = new Set([
+  'inv',
+  'dash',
+  'dashX',
+  'dashY',
+  'dashCd',
+  'walkCycle',
+  'walkBlend',
+  'face',
+  ...FLIGHT_FIELDS,
+]);
 let nextEid = 1;
 export function eidOf(e) {
   return (e.eid ??= nextEid++);

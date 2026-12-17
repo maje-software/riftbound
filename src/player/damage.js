@@ -3,11 +3,13 @@ import { emitMuted, gameSfx, setEmitMuted, setShake, shakeAtLeast, toast } from 
 import { NET } from '../core/session.js';
 import { curSlot, localSlot, player, state } from '../core/state.js';
 import { endScreen } from './death.js';
+import { unreachable } from './flight.js';
 import { statTotals } from './progress.js';
 
 // Every hit on the player goes through here: HP, invulnerability frames, feedback, death.
 // (Split authority, Phase 3/4: each player's own client runs the "did something hit me" checks that call this.)
 export function hurtPlayer(dmg, inv, shake, label = null, sfx = true, shakeMode = 'set') {
+  if (unreachable()) return; // high above it all (player/flight.js)
   // Network guest: my own client decided I was hit; tell the host (it owns my HP) and show the feedback now.
   if (NET.role === 'guest' && curSlot === localSlot) {
     player.inv = inv;

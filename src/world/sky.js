@@ -1,0 +1,100 @@
+// The Skyreach: floating islands above the clouds, wind rings between them, who lives there. Above the ground map (+SKY).
+import { OVERWORLD_WIDTH, SKY, world } from '../core/constants.js';
+import { clamp } from '../core/math.js';
+import { worldSeed } from '../core/seed.js';
+import { createRng, deriveSeed } from '../rng.js';
+import { chests } from './chests.js';
+import { enemies } from './map.js';
+import { waypoints } from './waypoints.js';
+
+export const SANCTUM = { x: 10550, y: 4550 + SKY, r: 400 };
+export const islands = []; // { x, y, r, seed, kind: sanctum | meadow | ruin | crystal | storm }
+export const windRings = []; // { id, x, y, angle }: three in a row between two islands
+export const aeris = { x: SANCTUM.x, y: SANCTUM.y - 120, name: 'AERIS · KEEPER OF WINDS', color: '#4f8fd0' };
+
+// Distance from the middle to the edge in a direction: islands are not round.
+export const islandEdge = (o, a) =>
+  o.r * (0.86 + 0.08 * Math.sin(a * 3 + o.seed) + 0.06 * Math.sin(a * 5 + o.seed * 2.3) + 0.04 * Math.sin(a * 9 + o.seed * 4));
+export function islandAt(x, y, r = 0) {
+  for (const o of islands) {
+    const dx = x - o.x,
+      dy = y - o.y,
+      d = Math.hypot(dx, dy);
+    if (d < o.r * 1.05 && d < islandEdge(o, Math.atan2(dy, dx)) - r * 0.6) return o;
+  }
+  return null;
+}
+export function guardMob(kind, x, y, hp, extra) {
+  return {
+    ...{ kind, x, y, homeX: x, homeY: y, hp, max: hp, r: 18, speed: 105, hit: 0, slow: 0 },
+    ...{ respawn: 0, respawnDelay: 120, homePatrolIndex: 0 },
+    ai: {
+      ...{ state: 'idle', returnX: null, returnY: null },
+      ...{ aggroRadius: 360, leashDistance: 560, combatSpeed: 1.2, returnSpeed: 1.5 },
+    },
+    ...extra,
+  };
+}
+
+// Runs once at startup, called by main.js.
+export function setupSky() {
+  const rng = createRng(deriveSeed(worldSeed, 'sky'));
+  islands.push({ ...SANCTUM, seed: 1.7, kind: 'sanctum' });
+  // One island somewhere in each field of an 8 x 5 grid, unless it would touch another.
+  for (let i = 0; i < 40; i++) {
+    const r = 165 + rng() * 150,
+      x = ((i % 8) + 0.15 + rng() * 0.7) * (OVERWORLD_WIDTH / 8),
+      y = (Math.floor(i / 8) + 0.2 + rng() * 0.6) * (world.h / 5),
+      o = { x: clamp(x, 420, OVERWORLD_WIDTH - 420), y: SKY + clamp(y, 420, world.h - 420), r, seed: rng() * 99 };
+    o.kind = ['meadow', 'ruin', 'crystal', 'storm'][Math.floor(rng() * 4)];
+    if (rng() < 0.12 || islands.some((q) => Math.hypot(q.x - o.x, q.y - o.y) < q.r + r + 190)) continue;
+    islands.push(o);
+  }
+  // From each island to its nearest neighbour: three rings of wind.
+  const pairs = new Set();
+  islands.forEach((a, i) => {
+    const near = islands.map((b, j) => [Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r, j]).filter(([, j]) => j !== i);
+    near.sort((p, q) => p[0] - q[0]);
+    for (const [, j] of near.slice(0, 2)) {
+      const b = islands[j],
+        key = Math.min(i, j) + '-' + Math.max(i, j);
+      if (pairs.has(key)) continue;
+      pairs.add(key);
+      const angle = Math.atan2(b.y - a.y, b.x - a.x),
+        d = Math.hypot(b.x - a.x, b.y - a.y),
+        from = a.r + 70,
+        span = d - a.r - b.r - 140;
+      if (span < 60) continue;
+      for (let k = 0; k < 3; k++) {
+        const at = from + (span * k) / 2;
+        windRings.push({ id: key + '-' + k, x: a.x + Math.cos(angle) * at, y: a.y + Math.sin(angle) * at, angle });
+      }
+    }
+  });
+  waypoints.push({ id: 'sky', name: 'The Skyreach Sanctum', x: SANCTUM.x, y: SANCTUM.y + 130 });
+  // Every island but the meadows hides a chest, guarded by what the wind brought.
+  const kinds = {
+    ruin: ['galeWraith', 'ramSentinel'],
+    crystal: ['galeWraith', 'galeWraith'],
+    storm: ['ramSentinel', 'galeWraith'],
+  };
+  islands.forEach((o, i) => {
+    if (!kinds[o.kind]) return;
+    const legacyId = 1000 + i;
+    chests.push({ x: o.x, y: o.y - 20, rarity: o.kind === 'storm' ? 'Legendary' : 'Epic', opened: false, legacyId });
+    const n = o.kind === 'storm' ? 4 : 3;
+    for (let k = 0; k < n; k++) {
+      const kind = kinds[o.kind][k % 2],
+        a = (k * 6.283) / n + 0.5,
+        ranged = kind === 'galeWraith',
+        hp = (ranged ? 330 : 520) * (o.kind === 'storm' ? 1.4 : 1);
+      enemies.push(
+        guardMob(kind, o.x + Math.cos(a) * o.r * 0.5, o.y + Math.sin(a) * o.r * 0.5, Math.round(hp), {
+          guardId: legacyId,
+          damage: ranged ? 20 : 28,
+          ...(ranged ? { range: 270, shotCd: 1 } : { r: 22 }),
+        }),
+      );
+    }
+  });
+}

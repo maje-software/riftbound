@@ -1,14 +1,8 @@
 // Hand-placed world: landmarks, NPCs, enemies, rocks, trees, cows, altars and their start positions.
-import {
-  DUNGEON_GATE,
-  MATRIARCH_DEN,
-  NORTH_EXPANSION,
-  ORIGINAL_WORLD_H,
-  SKIP_EVERY_NTH_TREE,
-  WEST_EXPANSION,
-} from '../core/constants.js';
+import { DUNGEON_GATE, MATRIARCH_DEN, NORTH_EXPANSION, ORIGINAL_WORLD_H, WEST_EXPANSION, keepTree } from '../core/constants.js';
 import { rockRng, treeRng } from '../core/seed.js';
 import { player } from '../core/state.js';
+import { citizens, cityTrader, landClear } from './city.js';
 
 export const shards = [
   { x: 560, y: 330, got: false },
@@ -140,6 +134,7 @@ const demonSpawns = [
 export let respawnPoint;
 export let startingBloodAltar;
 export let merchant;
+export let traders;
 export const arena = { x: 7750, y: 2550, r: 535, state: 'idle', wave: 0, best: 0, wait: 0, run: 0 };
 
 // The snow mountain (drawn by render/mountain.js). Solid outline: boxes stacked from the foot to the peak.
@@ -406,6 +401,10 @@ export function setupMap() {
     if (Math.hypot(trees[i].x - startingBloodAltar.x, trees[i].y - startingBloodAltar.y) < 155) trees.splice(i, 1);
   for (let i = obstacles.length - 1; i >= 0; i--)
     if (Math.hypot(obstacles[i].x - startingBloodAltar.x, obstacles[i].y - startingBloodAltar.y) < 62) obstacles.splice(i, 1);
-  for (let i = trees.length - 1; i >= 0; i--) if (i % SKIP_EVERY_NTH_TREE === 0) trees.splice(i, 1);
+  trees.splice(0, trees.length, ...trees.filter(keepTree).filter((t) => landClear(t.x, t.y, 26, true)));
+  obstacles.splice(0, obstacles.length, ...obstacles.filter((o) => landClear(o.x, o.y, o.r + 4)));
   setupGateGrounds();
+  // Hearthmere's people, and its own trader next to Vesper.
+  npcs.push(...citizens);
+  traders = [{ ...merchant, name: 'VESPER' }, cityTrader];
 }

@@ -1,0 +1,18 @@
+// Where the camera stands for a player, and moving it there.
+import { world } from './constants.js';
+import { clamp } from './math.js';
+import { player } from './state.js';
+import { cameraRight } from '../encounters/dungeon.js';
+import { H, W, cam } from '../render/canvas.js';
+import { layerTop } from '../world/layers.js';
+
+export function cameraFor(p) {
+  const top = layerTop(p.y);
+  return {
+    x: clamp(p.x - W / 2, 0, Math.max(0, cameraRight() - W)),
+    y: clamp(p.y - H / 2, top, top + Math.max(0, world.h - H)),
+  };
+}
+export function followPlayer() {
+  Object.assign(cam, cameraFor(player));
+}

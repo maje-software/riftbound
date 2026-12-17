@@ -17,6 +17,7 @@ import { terrainSeed } from '../core/seed.js';
 import { state } from '../core/state.js';
 import { blood, worldBloodAmount } from '../encounters/blood.js';
 import { H, W, cam, ctx } from './canvas.js';
+import { paintRivers, paintRoadMask } from './rivers.js';
 import { shadowSprite } from './trees.js';
 import { obstacles, plainsPlants, trees } from '../world/map.js';
 import { regionWarp } from '../world/regions.js';
@@ -66,6 +67,10 @@ function createGround() {
       route(n);
     }
   mc.restore();
+  mc.save();
+  mc.scale(1 / terrainStep, 1 / terrainStep);
+  paintRoadMask(mc);
+  mc.restore();
   const roads = mc.getImageData(0, 0, tw, th).data,
     ia = ac.createImageData(tw, th),
     A = ia.data;
@@ -97,7 +102,11 @@ function createGround() {
       let r = (79 + 33 * mix + 13 * m) * (1 - forest) + fr * forest,
         g = (95 + 32 * mix + 10 * n) * (1 - forest) + fg * forest,
         bl = (50 + 27 * mix + 10 * f) * (1 - forest) + fb * forest;
-      const road = terrainSmooth(0.07, 0.62, roads[idx + 3] / 255) * (0.56 + 0.23 * f + 0.14 * d);
+      // Old trails are white on the mask, the paved road network red.
+      const anyRoad = terrainSmooth(0.07, 0.62, roads[idx + 3] / 255) * (0.56 + 0.23 * f + 0.14 * d),
+        trail = roads[idx + 1] / 255,
+        road = anyRoad * trail,
+        paved = anyRoad * (1 - trail);
       r = r * (1 - road) + (66 + 23 * mix + 9 * d) * road;
       g = g * (1 - road) + (53 + 18 * mix + 7 * d) * road;
       bl = bl * (1 - road) + (48 + 20 * wet + 9 * d) * road;
@@ -140,6 +149,9 @@ function createGround() {
       r += 7 * (shelf - 0.5) - stream * 9 + gl * strata * 9;
       g += 12 * (shelf - 0.5) - stream * 6 + sp * stream * 16;
       bl += 14 * (shelf - 0.5) + stream * 13 + gl * strata * 7;
+      r = r * (1 - paved) + (0.25 * r + 84 + 22 * mix + 16 * d) * paved;
+      g = g * (1 - paved) + (0.25 * g + 72 + 19 * mix + 14 * d) * paved;
+      bl = bl * (1 - paved) + (0.25 * bl + 56 + 16 * mix + 12 * d) * paved;
       const tint = (forest * (1 - abyss) + abyss * 0.75) * (1 - taint) * (1 - pale),
         shift = (n - 0.25) * 12;
       A[idx] = r + ridge + 0.24 * tint * (7 + shift);
@@ -236,6 +248,7 @@ function bakeGroundDetails() {
   }
 
   ctx.restore();
+  paintRivers(ctx);
   for (const t of trees) {
     const q = t.scale;
     ctx.drawImage(shadowSprite, t.x - 35 * q, t.y - 20 * q, 110 * q, 67 * q);

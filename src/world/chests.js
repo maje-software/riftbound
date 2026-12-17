@@ -18,6 +18,7 @@ import { frontierSites } from '../encounters/frontier.js';
 import { addRelic, equipmentBases, rarityColors } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { progress } from '../player/progress.js';
+import { landClear } from './city.js';
 import { collides } from './collision.js';
 import { discoveries } from './discoveries.js';
 import { arena, enemies, merchant, respawnPoint, startingBloodAltar } from './map.js';
@@ -66,6 +67,7 @@ export function initCovenantWorld() {
       (c) =>
         regionAt(c.x, c.y).id === reg.id &&
         !collides(c.x, c.y, 20) &&
+        landClear(c.x, c.y, 40) &&
         Math.hypot(c.x - respawnPoint.x, c.y - respawnPoint.y) > 650 &&
         Math.hypot(c.x - MATRIARCH_DEN.x, c.y - MATRIARCH_DEN.y) > MATRIARCH_DEN.r + 200 &&
         Math.hypot(c.x - DUNGEON_GATE.x, c.y - DUNGEON_GATE.y) > DUNGEON_GATE.clear + 200,

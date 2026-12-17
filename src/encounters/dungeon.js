@@ -1,7 +1,8 @@
 // The Verdant Covenant dungeon: portal, wings, bosses, rewards, warning circles.
 import { spawnHazard } from '../combat/hazards.js';
 import { clearControls } from '../core/actions.js';
-import { BOSS_DAMAGE, BOSS_SHOT_SPEED, DUNGEON_BOUNDS, DUNGEON_GATE, OVERWORLD_WIDTH, world } from '../core/constants.js';
+import { followPlayer } from '../core/camera.js';
+import { BOSS_DAMAGE, BOSS_SHOT_SPEED, DUNGEON_BOUNDS, DUNGEON_GATE, OVERWORLD_WIDTH } from '../core/constants.js';
 import { emit, toast, uiChanged } from '../core/events.js';
 import { clamp } from '../core/math.js';
 import { forEachHittable } from '../core/party.js';
@@ -23,7 +24,6 @@ import { addRelic } from '../items/gear.js';
 import { grantCurrency, spawnLoot } from '../items/loot.js';
 import { hurtPlayer } from '../player/damage.js';
 import { gainXp, killXp, progress } from '../player/progress.js';
-import { H, W, cam } from '../render/canvas.js';
 import { moveEntity } from '../world/collision.js';
 import { enemies } from '../world/map.js';
 import { waypoints } from '../world/waypoints.js';
@@ -99,10 +99,7 @@ function dungeonTeleport(x, y) {
   player.tp = (player.tp || 0) + 1;
   player.dash = 0;
   player.inv = Math.max(player.inv, 2);
-  if (curSlot === localSlot) {
-    cam.x = clamp(x - W / 2, 0, cameraRight() - W);
-    cam.y = clamp(y - H / 2, 0, world.h - H);
-  }
+  if (curSlot === localSlot) followPlayer();
 }
 export function dungeonReset() {
   for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].dungeonMob) enemies.splice(i, 1);

@@ -26,6 +26,7 @@ export function frontAction(a) {
       player.tp = (player.tp || 0) + 1;
       player.inv = 2;
       player.dash = 0;
+      player.alt = 0;
       state.talentsPaused = false;
       uiChanged('frontClose');
       toast('WAYPOINT · ' + w.name);

@@ -23,3 +23,5 @@ export const NET = {
 };
 // Test/debug hook. `?manual` stops the real-time loop so tests can step the simulation with a fixed dt.
 export const manualMode = new URLSearchParams(location.search).has('manual');
+// ?fly=1 on a local dev server: fly without having beaten the Ancient One.
+export const freeFlight = !!import.meta.env?.DEV && new URLSearchParams(location.search).has('fly');

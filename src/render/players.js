@@ -57,7 +57,7 @@ export function drawOrigin() {
   ctx.translate(a.x, a.y);
   ctx.fillStyle = '#05070db0';
   ctx.beginPath();
-  ctx.ellipse(0, 10, 19, 8, 0, 0, 6.283);
+  if (!a.alt) ctx.ellipse(0, 10, 19, 8, 0, 0, 6.283);
   ctx.fill();
   if (a.guardUntil > t) {
     ctx.strokeStyle = '#e8cc8d88';
@@ -454,7 +454,7 @@ export function drawSamurai() {
   ctx.translate(player.x, player.y);
   ctx.fillStyle = '#02040bb0';
   ctx.beginPath();
-  ctx.ellipse(1, 10, 19 + fall * 12, 8, 0, 0, 6.283);
+  if (!player.alt) ctx.ellipse(1, 10, 19 + fall * 12, 8, 0, 0, 6.283);
   ctx.fill();
   if (player.emberRegenBuff > 0 && !state.dead) {
     ctx.strokeStyle = '#80e8aa99';

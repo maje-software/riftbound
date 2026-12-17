@@ -29,7 +29,8 @@ Every file in `src/` starts with a one-line comment saying what it is for. Don't
 | Blood God Amathis | `encounters/blood.js` + `encounters/blood.draw.js` |
 | Black Death arena | `encounters/arena.js` + `encounters/arena.draw.js` |
 | NULL | `encounters/null.js` + `encounters/null.draw.js` |
-| Armored Matriarch (bear and cubs) | `encounters/matriarch.js` + `encounters/matriarch.draw.js` (strength per dead cub: `MATRIARCH_FURY`; place: `MATRIARCH_DEN` in `core/constants.js`) |
+| Armored Matriarch (bear and cubs) | `encounters/matriarch.js` + `encounters/matriarch.draw.js` (strength per dead cub: `MATRIARCH_FURY`; what living cubs give her: `BLESSING`; place: `MATRIARCH_DEN` in `core/constants.js`) |
+| The Ancient One (the Matriarch's death scene and last phase) | `encounters/ancient.js` + `encounters/ancient.draw.js` |
 | Verdant Covenant dungeon | `encounters/dungeon.js` + `encounters/dungeon.draw.js` |
 | The dungeon's entrance: arch, vines, guards' looks | `encounters/gate.draw.js` (place: `DUNGEON_GATE` in `core/constants.js`; its trees and stones: `world/map.js`; guards: `encounters/dungeon.js`) |
 | How hard all bosses hit, how fast their shots fly | `BOSS_DAMAGE`, `BOSS_SHOT_SPEED` in `core/constants.js` |
@@ -40,11 +41,28 @@ Every file in `src/` starts with a one-line comment saying what it is for. Don't
 | Biome borders and blending | `world/regions.js` (sizes: `core/constants.js`) |
 | Placing landmarks, NPCs, enemies, trees, rocks | `world/map.js` |
 | Chests and guards / waypoints / lore, caches, wildlife | `world/chests.js` / `world/waypoints.js` / `world/discoveries.js` |
+| Rivers and bridges: course, width, what is water, the way across | `world/rivers.js`; how they look: `render/rivers.js` |
+| Hearthmere (the friendly city): walls, houses, people, trader; the roads | `world/city.js`; how it looks: `render/city.js` |
+| The layers: ground, sky, caves (which y is where) | `world/layers.js` (offsets: `SKY`, `DEEP` in `core/constants.js`) |
+| Flying (hold space): speed, height, landing | `player/flight.js`; wings and zoom: `render/flight.js` |
+| The sky: islands, wind rings, guards | `world/sky.js`; how it looks: `render/sky.js` |
+| The caves: mouths, halls, tunnels, chasms, veins | `world/caves.js`; how they look: `render/caves.js` (mouths on the map: `render/outlands.js`) |
+| High ledges (only reachable by flying) | `world/ledges.js`; how they look: `render/outlands.js` |
+| E in the sky and the caves: entrances, mining, rings, Aeris | `world/exploring.js` |
+| Creatures of the sky and the caves: looks | `render/realmMobs.js` |
+| The war: banners, sieges, reinforcements, orders to the squads | `encounters/war.js`; names and places: `world/front.js` |
+| Soldiers: strength, marching, who they fight, escorts | `enemies/soldiers.js` |
+| Pledging, orders from the commanders, ranks, stores, the envoy | `player/service.js` |
+| Strongholds, banners, soldiers, travellers on the roads: looks | `render/war.js` |
+| Baking a drawing into a sprite (never cut off at the edges) | `render/sprites.js` |
+| How many trees | `TREE_DENSITY` in `core/constants.js` |
 | Collision | `world/collision.js` |
-| Weather per biome (later also per time), lightning | `render/weather.js` |
+| Weather per biome (later also per time), lightning, blizzard during a fight (`storm` in its description object) | `render/weather.js` |
 | The snow mountain | `render/mountain.js` (place and solid outline: `world/map.js`) |
 | How it looks: ground / trees / players / creatures / particles | `render/ground.js` / `render/trees.js` / `render/players.js` / `render/creatures.js` / `render/effects.js` |
-| Frame draw order, minimap | `render/scene.js` (canvas and camera: `render/canvas.js`) |
+| Frame draw order | `render/scene.js` (canvas and zoom: `render/canvas.js`, where the camera stands: `core/camera.js`) |
+| Drawing everything that moves, loot, chests, players (any layer) | `render/actors.js` |
+| Minimap | `render/minimap.js` |
 | HUD: bars, hints, party frames | `ui/hud.js` |
 | Bag, gear, talents, shop windows, tooltips | `ui/panels.js` |
 | Atlas, journal, forge, settings, key bindings | `ui/frontierPanel.js` |
@@ -94,9 +112,9 @@ Never check for a specific boss outside its own files; add a field to the descri
 ## Commands and tests
 
 ```
-npm run dev        # http://localhost:5173  (?seed=12345 fixed map · ?coop=2 bot ally · ?mp=new host · ?lag=50)
+npm run dev        # http://localhost:5173  (?seed=12345 fixed map · ?coop=2 bot ally · ?fly=1 fly at once, local only · ?mp=new host · ?lag=50)
 npm run relay      # needed for online play on your machine
-npm test           # everything, under a minute; starts its own servers (npm test -- dungeon: only matching suites)
+npm test           # everything, under two minutes; starts its own servers (npm test -- dungeon: only matching suites)
 ```
 
 While working, run only what you touched (these need `npm run dev`, and the ones marked * also `npm run relay`):
@@ -107,6 +125,10 @@ While working, run only what you touched (these need `npm run dev`, and the ones
 | Game logic | `npm run test:replay`, `npm run test:coop` |
 | Classes, chests, dungeon, saving | `npm run test:covenant` * |
 | The Armored Matriarch | `node tests/matriarch.mjs` * |
+| The Ancient One | `node tests/ancient.mjs` * |
+| Flying, the sky, the caves, high ledges | `node tests/realms.mjs` * |
+| The war, soldiers, orders | `node tests/war.mjs` * |
+| Rivers, bridges, the city, placing things on the map, trees | `node tests/land.mjs` |
 | Online play / title screen | `npm run test:net` * / `npm run test:lobby` * |
 | Interface | `npm run smoke` |
 
@@ -118,6 +140,10 @@ While working, run only what you touched (these need `npm run dev`, and the ones
 Map 18,100 × 9,600, spawn near (1780, 2010). Biomes west to east: Sunlit Plains, Drowned Hollow (start), Shadow Wastes (x > 7000),
 Pale Exile (> 10000, the snowy winter zone with Mount Hoarfrost, NULL's altar and the Matriarch's den), Luminous Mycelium (> 12900), Shattered Meridian (> 15500); north: Crimson-Frost Abyss (y < 1500);
 south-west: Cinder Sea (y > 6200). The dungeon is a separate area at x > 18600.
+The front: Dawnhold (5200, 6000) – five banners – Veilspire (9900, 3200), all in `world/front.js`. Soldiers are in `enemies` with `friend: true` while the party isn't at war with their side; use `canHit(e)` (`player/combat.js`) wherever a player's attack picks a target.
+**Layers:** the sky is the same map 12,000 further down in y, the caves 24,000. Use `layerOf(y)`, `groundY(y)`, `onGround(o)`; never compare a raw y with a place on the map without them. Anything far away in y never meets, so each layer needs no other special cases.
+The friendly city Hearthmere is at (1000, 5060): enemies lose interest there and wounds heal. Three rivers block walking (not shots); cross at the bridges.
+Anything placed on the map must pass `landClear()` (`world/city.js`): not in water, on a road, on a bridge or in the city. Chasing things use `wayTo()` to find a bridge.
 `world/map.js` places the oldest objects at old coordinates and then **shifts** them (+1500 x, +1200 y): put new things *after* the shifts.
 
 ## Other documents (read only when needed)

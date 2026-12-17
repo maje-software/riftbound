@@ -8,10 +8,11 @@ import { NET } from '../core/session.js';
 import { input, mouseWorld, player, slots, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { chooseOrigin } from '../player/origins.js';
-import { cam, canvas } from '../render/canvas.js';
+import { cam, canvas, zoom } from '../render/canvas.js';
 import { logicalKey } from './frontierPanel.js';
 import { profile } from './lobby.js';
 import { renderBag, renderGear, togglePanel } from './panels.js';
+import { clampY } from '../world/layers.js';
 
 export function showEndScreen(win) {
   document.getElementById('overlay').style.display = 'grid';
@@ -36,8 +37,8 @@ export const start = () => {
 };
 const startButton = document.getElementById('start');
 function updateAim(e) {
-  input.aimX = e.clientX;
-  input.aimY = e.clientY;
+  input.aimX = e.clientX / zoom;
+  input.aimY = e.clientY / zoom;
   mouseWorld.x = input.aimX + cam.x;
   mouseWorld.y = input.aimY + cam.y;
   mouseWorld.known = true;
@@ -183,7 +184,7 @@ export function setupControls() {
     const sx = mouseWorld.x,
       sy = mouseWorld.y;
     if (e.button === 2) {
-      queueAction({ type: 'moveTo', x: clamp(sx, player.r, world.w - player.r), y: clamp(sy, player.r, world.h - player.r) });
+      queueAction({ type: 'moveTo', x: clamp(sx, player.r, world.w - player.r), y: clampY(sy, player.r) });
     } else if (e.button === 0) {
       input.holdAttack = true;
       queueAction({ type: 'attack', aim: { x: sx, y: sy } });

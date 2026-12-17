@@ -3,23 +3,33 @@ import { hitOnce, spawnHazard } from '../combat/hazards.js';
 import { BOSS_DAMAGE, MATRIARCH_DEN } from '../core/constants.js';
 import { burst, gameSfx, shakeAtLeast, toast } from '../core/events.js';
 import { clamp } from '../core/math.js';
-import { alivePlayers, forEachHittable, forEachParticipant, nearestAlive, partyScale } from '../core/party.js';
+import { alivePlayers, forEachHittable, nearestAlive, partyScale } from '../core/party.js';
 import { simRng } from '../core/seed.js';
 import { asPlayer, player, state } from '../core/state.js';
+import { beginFarewell } from './ancient.js';
 import { encounterActive, fightBusyToast } from './rules.js';
-import { bossRelic } from '../items/gear.js';
-import { grantCurrency } from '../items/loot.js';
 import { hurtPlayer } from '../player/damage.js';
-import { gainXp, killXp } from '../player/progress.js';
+import { killXp } from '../player/progress.js';
 import { enemies } from '../world/map.js';
 
 const den = MATRIARCH_DEN;
 // How she fights with 0, 1 and 2 dead cubs. Change her difficulty here.
+// `waves`: rings per groundbreaker, all released within `within` seconds.
 export const MATRIARCH_FURY = [
-  { deals: 1, takes: 1, tempo: 1, waves: 1 },
-  { deals: 1.4, takes: 1.3, tempo: 1.15, waves: 2 },
-  { deals: 1.75, takes: 1.6, tempo: 1.3, waves: 3 },
+  { deals: 1, takes: 1, tempo: 1, waves: 1, within: 0 },
+  { deals: 1.4, takes: 1.3, tempo: 1.15, waves: 4, within: 1.05 },
+  { deals: 1.75, takes: 1.6, tempo: 1.3, waves: 5, within: 2.1 },
 ];
+// What her cubs give her while they live, at first; the gifts grow to `strongest` times that within `growsFor` seconds.
+//   frost cub: `less` damage taken, and armor (1 point = 1% more health) that builds up; both fade `fades` s after its death
+//   fury cub: `more` damage, shorter windups, a wider roar; gone the moment it dies
+export const BLESSING = {
+  bothAlive: 1.2, // her maximum health while she has both
+  growsFor: 90,
+  strongest: 1.75,
+  frost: { less: 0.2, armorPerSecond: 0.4, armorMost: 25, fades: 8 },
+  fury: { more: 0.2, windup: 0.86, roar: 1.3 },
+};
 const HEALTH = 13000,
   CUB_HEALTH = 2300,
   SCARED_BELOW = 0.4, // share of health at which a cub hides behind its mother
@@ -28,13 +38,42 @@ const HEALTH = 13000,
 const DAMAGE = { wave: 52, roar: 30, spike: 26, swipe: 32, charge: 36, slide: 13 };
 export const WAVE_SPEED = 235, // just faster than walking: dash or teleport through it
   WAVE_REACH = 900,
-  WAVE_GAP = 0.42,
+  WAVE_GAP = 0.34, // half the width of the opening, in radians
   ROAR = { half: 0.6, reach: 470, blow: 1.1 },
   SWIPE = { half: 0.95, reach: 185 };
 
-export const matriarch = { state: 'asleep', fury: 0, returnIn: 0, outside: 0, hazards: [] };
+// state: asleep > fighting > fallen (her ancestor's turn, see ancient.js) > away > asleep.
+// power, frost (0..1), armor, rage (0 or 1): how strong the cubs' blessings are right now.
+export const matriarch = {
+  ...{ state: 'asleep', fury: 0, returnIn: 0, outside: 0, hazards: [] },
+  ...{ power: 1, frost: 0, armor: 0, rage: 0 },
+};
 const matriarchEntity = () => enemies.find((e) => e.kind === 'matriarch' && e.hp > 0);
 const matriarchCubs = () => enemies.filter((e) => e.kind === 'matriarchCub' && e.hp > 0);
+const frostShield = () => BLESSING.frost.less * matriarch.power * matriarch.frost;
+const furyBonus = () => BLESSING.fury.more * matriarch.power * matriarch.rage;
+const dealsNow = () => MATRIARCH_FURY[matriarch.fury].deals * (1 + furyBonus());
+const takesNow = () => (MATRIARCH_FURY[matriarch.fury].takes * (1 - frostShield()) * 100) / (100 + matriarch.armor);
+// How long her windups are, compared to normal.
+const windup = () => (matriarch.rage ? BLESSING.fury.windup : 1) / MATRIARCH_FURY[matriarch.fury].tempo;
+
+function updateBlessings(dt) {
+  const m = matriarch,
+    cubs = matriarchCubs(),
+    mother = matriarchEntity(),
+    { frost, strongest, growsFor } = BLESSING;
+  if (!mother) return;
+  if (cubs.length) m.power = Math.min(strongest, m.power + ((strongest - 1) / growsFor) * dt);
+  if (cubs.some((c) => c.gift === 'frost')) {
+    m.frost = Math.min(1, m.frost + dt);
+    m.armor = Math.min(frost.armorMost, m.armor + frost.armorPerSecond * m.power * dt);
+  } else {
+    m.frost = Math.max(0, m.frost - dt / frost.fades);
+    m.armor = Math.max(0, m.armor - (frost.armorMost / frost.fades) * dt);
+  }
+  m.rage = +cubs.some((c) => c.gift === 'fury');
+  mother.takes = takesNow();
+}
 
 export function startMatriarch() {
   if (encounterActive()) {
@@ -45,10 +84,9 @@ export function startMatriarch() {
     mob = (kind, x, y, hp, r, extra) =>
       enemies.push({ kind, matriarchMob: true, x, y, hp, max: hp, r, hit: 0, slow: 0, anim: 0, act: 'walk', actT: 0, ...extra });
   matriarch.state = 'fighting';
-  matriarch.fury = 0;
-  matriarch.outside = 0;
+  Object.assign(matriarch, { fury: 0, outside: 0, power: 1, frost: 0, armor: 0, rage: 1 });
   matriarch.hazards.length = 0;
-  mob('matriarch', den.x, den.y, Math.round(HEALTH * scale), 58, {
+  mob('matriarch', den.x, den.y, Math.round(HEALTH * scale * BLESSING.bothAlive), 58, {
     face: Math.atan2(player.y - den.y, player.x - den.x),
     takes: 1,
     ai: { state: 'combat', next: 0.8, swipe: 0, slam: 4, roar: 2, spikes: 0, protect: 0, stay: 0, chargeTo: null, hits: null },
@@ -57,6 +95,7 @@ export function startMatriarch() {
     mob('matriarchCub', den.x - 60, den.y + side * 85, Math.round(CUB_HEALTH * scale), 20, {
       face: 0,
       side,
+      gift: side < 0 ? 'frost' : 'fury',
       scared: false,
       buried: false,
       ai: { state: 'combat', trick: 4 + side * 1.5 + simRng() * 2, cower: 0, goal: null, hits: null },
@@ -96,7 +135,7 @@ export function tickMatriarchHazards(dt) {
         const inGap = h.gap !== null && angleOff(a, h.gap) < WAVE_GAP;
         if (!inGap && Math.abs(d - waveRadius(h)) < 14 + player.r * 0.6) hit(h, 'GROUNDBREAKER');
       } else if (h.kind === 'roar') {
-        if (t < ROAR.blow && d < ROAR.reach && angleOff(a, h.angle) < ROAR.half) hit(h, 'FREEZING ROAR');
+        if (t < ROAR.blow && d < h.reach && angleOff(a, h.angle) < ROAR.half) hit(h, 'FREEZING ROAR');
       } else if (h.kind === 'spike') {
         if (starts && d < h.r + player.r * 0.6) hit(h, 'PERMAFROST SPIKE');
       } else if (starts && d < SWIPE.reach + player.r && angleOff(a, h.angle) < SWIPE.half) hit(h, 'THE MATRIARCH SWIPES');
@@ -105,9 +144,7 @@ export function tickMatriarchHazards(dt) {
   }
 }
 function addHazard(kind, x, y, wait, extra) {
-  matriarch.hazards.push(
-    spawnHazard({ kind, x, y, wait, age: 0, dmg: DAMAGE[kind] * BOSS_DAMAGE * MATRIARCH_FURY[matriarch.fury].deals, ...extra }),
-  );
+  matriarch.hazards.push(spawnHazard({ kind, x, y, wait, age: 0, dmg: DAMAGE[kind] * BOSS_DAMAGE * dealsNow(), ...extra }));
 }
 
 // ---- The fight -------------------------------------------------------------------------------------------
@@ -118,6 +155,7 @@ export function updateMatriarch(dt) {
     return;
   }
   if (m.state !== 'fighting') return;
+  updateBlessings(dt);
   tickMatriarchHazards(dt);
   const someone = alivePlayers().some((s) => Math.hypot(s.avatar.x - den.x, s.avatar.y - den.y) < den.r + 260);
   m.outside = someone ? 0 : m.outside + dt;
@@ -143,43 +181,51 @@ export function matriarchKill(en) {
     mother = matriarchEntity();
   if (!mother) return;
   m.fury = 2 - matriarchCubs().length;
-  mother.takes = MATRIARCH_FURY[m.fury].takes;
+  if (m.fury === 1) {
+    // The strength she drew from having both is gone; the share of health she has left stays the same.
+    mother.hp = Math.max(1, Math.round(mother.hp / BLESSING.bothAlive));
+    mother.max = Math.round(mother.max / BLESSING.bothAlive);
+  }
+  updateBlessings(0);
   // Grief breaks off whatever she was doing: attacks that had not landed yet never do.
   for (let i = m.hazards.length - 1; i >= 0; i--) if (m.hazards[i].age < m.hazards[i].wait) m.hazards.splice(i, 1);
   mother.ai.chargeTo = null;
   act(mother, 'mourn', 1.9);
   shakeAtLeast(24);
   gameSfx('bearMourn');
-  toast(m.fury === 1 ? 'A CUB HAS FALLEN · HER ARMOR CRACKS WITH GRIEF' : 'BOTH CUBS ARE GONE · NOTHING LEFT BUT RAGE');
+  toast(
+    m.fury === 2
+      ? 'BOTH CUBS ARE GONE · NOTHING LEFT BUT RAGE'
+      : en.gift === 'frost'
+        ? 'THE FROST CUB HAS FALLEN · HER ICE ARMOR MELTS AWAY'
+        : 'THE FURY CUB HAS FALLEN · ITS RAGE LEAVES HER, GRIEF TAKES ITS PLACE',
+  );
 }
+// She falls, but the fight goes on: the rest, with the reward, is in ancient.js.
 function finishMatriarch(e) {
-  const orphans = matriarchCubs();
-  for (const c of orphans) {
-    c.hp = 0; // they escape into the snow; the cleanup in core/update.js removes them
-    c.rewarded = true;
-    burst(c.x, c.y, '#eef8ff', 16);
-  }
+  const cubs = enemies
+    .filter((c) => c.kind === 'matriarchCub' && c.hp > 0)
+    .map((c) => ({ x: c.x, y: c.y, face: c.face, gift: c.gift, ghost: false }));
+  for (const c of enemies)
+    if (c.kind === 'matriarchCub') {
+      c.hp = 0; // from here on they are part of the scene; the cleanup in core/update.js removes them
+      c.rewarded = true;
+    }
+  matriarch.state = 'fallen';
+  matriarch.hazards.length = 0;
+  beginFarewell(e, cubs);
+}
+export function matriarchLeaves() {
   matriarch.state = 'away';
   matriarch.returnIn = RETURNS_AFTER;
-  matriarch.hazards.length = 0;
-  forEachParticipant(e, () => {
-    bossRelic('matriarch');
-    gainXp(45);
-    grantCurrency('coin', 30);
-    grantCurrency('frostCrystal', 12);
-  });
-  burst(e.x, e.y, '#bfe6ff', 40);
-  shakeAtLeast(26);
-  gameSfx('victory');
-  toast('THE ARMORED MATRIARCH HAS FALLEN' + (orphans.length ? ' · HER CUBS FLEE INTO THE SNOW' : ''));
 }
 
-function act(e, name, seconds) {
+export function act(e, name, seconds) {
   e.act = name;
   e.actT = 0;
   e.actFor = seconds;
 }
-function keepInArena(e, margin) {
+export function keepInArena(e, margin) {
   const d = Math.hypot(e.x - den.x, e.y - den.y),
     max = den.r - margin;
   if (d <= max) return false;
@@ -188,7 +234,7 @@ function keepInArena(e, margin) {
   return true;
 }
 // Moves towards a point; returns true on arrival.
-function walk(e, x, y, speed, dt) {
+export function walk(e, x, y, speed, dt) {
   const d = Math.hypot(x - e.x, y - e.y),
     step = speed * (e.slow > 0 ? 0.65 : 1) * dt;
   if (d <= step) return true;
@@ -208,7 +254,7 @@ function bump(e, damage, label) {
       if (e.ai.hits.includes(s.id) || player.inv > 0) return;
       if (Math.hypot(player.x - e.x, player.y - e.y) > e.r + player.r + 4) return;
       e.ai.hits.push(s.id);
-      hurtPlayer(damage * BOSS_DAMAGE * MATRIARCH_FURY[matriarch.fury].deals * Math.max(1, player.max / 150), 0.65, 10, label);
+      hurtPlayer(damage * BOSS_DAMAGE * dealsNow() * Math.max(1, player.max / 150), 0.65, 10, label);
     });
 }
 export function updateMatriarchMob(e, dt) {
@@ -226,7 +272,8 @@ function updateMother(e, dt) {
     { tempo } = MATRIARCH_FURY[matriarch.fury],
     target = nearestAlive(e).avatar,
     d = Math.hypot(target.x - e.x, target.y - e.y),
-    toTarget = Math.atan2(target.y - e.y, target.x - e.x);
+    toTarget = Math.atan2(target.y - e.y, target.x - e.x),
+    roarReach = ROAR.reach * (matriarch.rage ? BLESSING.fury.roar : 1);
   e.guarding = cubs.some((c) => c.scared);
   for (const k of ['swipe', 'slam', 'roar', 'spikes', 'protect']) ai[k] -= dt * tempo;
   ai.stay -= dt;
@@ -242,7 +289,7 @@ function updateMother(e, dt) {
   }
   if (e.act === 'lunge') {
     e.face = toTarget;
-    if (d < 130 || e.actT > 0.8) swipe(e, toTarget, tempo);
+    if (d < 130 || e.actT > 0.8) swipe(e, toTarget);
     else {
       walk(e, target.x, target.y, 520, dt);
       keepInArena(e, 60);
@@ -266,7 +313,7 @@ function updateMother(e, dt) {
     e.tx = ai.chargeTo.x;
     e.ty = ai.chargeTo.y;
     for (const c of cubs) if (c.scared && !c.buried) c.ai.cower = 5; // the other one is left behind
-    act(e, 'chargeWind', 0.6 / tempo);
+    act(e, 'chargeWind', 0.6 * windup());
     gameSfx('bearRoar');
     return;
   }
@@ -278,7 +325,7 @@ function updateMother(e, dt) {
     if (threat) {
       ai.protect = 2.4;
       e.face = Math.atan2(threat.y - e.y, threat.x - e.x);
-      if (Math.hypot(threat.x - e.x, threat.y - e.y) < SWIPE.reach) swipe(e, e.face, tempo);
+      if (Math.hypot(threat.x - e.x, threat.y - e.y) < SWIPE.reach) swipe(e, e.face);
       else act(e, 'lunge', 0.8);
       return;
     }
@@ -292,45 +339,46 @@ function updateMother(e, dt) {
   if ((ai.next -= dt) > 0) return;
   if (d < SWIPE.reach - 20 && ai.swipe <= 0) {
     ai.swipe = e.guarding ? 1.4 : 2.4;
-    swipe(e, toTarget, tempo);
+    swipe(e, toTarget);
     return;
   }
-  const ready = [ai.slam <= 0 && 'slam', ai.roar <= 0 && d < ROAR.reach - 40 && 'roar', ai.spikes <= 0 && 'spikes'].filter(
+  const ready = [ai.slam <= 0 && 'slam', ai.roar <= 0 && d < roarReach - 40 && 'roar', ai.spikes <= 0 && 'spikes'].filter(
     Boolean,
   );
   if (!ready.length) return;
   const pick = ready[Math.floor(simRng() * ready.length)];
-  if (pick === 'slam') groundbreaker(e, toTarget, tempo);
+  if (pick === 'slam') groundbreaker(e, toTarget);
   else if (pick === 'roar') {
     ai.roar = 7;
     e.face = toTarget;
-    addHazard('roar', e.x, e.y, 0.85 / tempo, { angle: toTarget });
-    act(e, 'roar', 0.85 / tempo + ROAR.blow);
+    addHazard('roar', e.x, e.y, 0.85 * windup(), { angle: toTarget, reach: roarReach });
+    act(e, 'roar', 0.85 * windup() + ROAR.blow);
     gameSfx('warning');
-  } else permafrost(e, tempo);
+  } else permafrost(e);
 }
-function swipe(e, angle, tempo) {
+function swipe(e, angle) {
   e.face = angle;
-  addHazard('swipe', e.x, e.y, 0.42 / tempo, { angle });
-  act(e, 'swipe', 0.42 / tempo + 0.28);
+  addHazard('swipe', e.x, e.y, 0.42 * windup(), { angle });
+  act(e, 'swipe', 0.42 * windup() + 0.28);
 }
-// One slow ring to dash through. Enraged: several in a row, each with a gap in a different place.
-function groundbreaker(e, toTarget, tempo) {
-  const { waves } = MATRIARCH_FURY[matriarch.fury],
+// One slow ring to dash through. Enraged: several in a row, each with a gap in a different place. The gap moves no
+// further than a player can walk before the next ring arrives.
+function groundbreaker(e, toTarget) {
+  const { waves, within } = MATRIARCH_FURY[matriarch.fury],
     side = simRng() < 0.5 ? -1 : 1;
   let gap = toTarget + side * (0.5 + simRng() * 0.4);
   e.ai.slam = 8;
-  e.slamWait = 1.15 / tempo;
-  e.slamEvery = 1.05;
+  e.slamWait = 1.15 * windup();
+  e.slamEvery = within / Math.max(1, waves - 1);
   for (let i = 0; i < waves; i++) {
     addHazard('wave', e.x, e.y, e.slamWait + i * e.slamEvery, { gap: waves > 1 ? gap : null });
-    gap += (simRng() < 0.5 ? -1 : 1) * (0.55 + simRng() * 0.25);
+    gap += (simRng() < 0.5 ? -1 : 1) * e.slamEvery * (0.5 + simRng() * 0.25);
   }
   act(e, 'slam', e.slamWait + (waves - 1) * e.slamEvery + 0.4);
   gameSfx('warning');
 }
 // 3-5 marked places, each erupting at its own moment. The first ones are where the players are heading.
-function permafrost(e, tempo) {
+function permafrost(e) {
   const near = alivePlayers().filter((s) => Math.hypot(s.avatar.x - den.x, s.avatar.y - den.y) < den.r + 260),
     n = 3 + Math.floor(simRng() * 3);
   e.ai.spikes = 5;
@@ -338,9 +386,9 @@ function permafrost(e, tempo) {
     const a = near[i % near.length].avatar,
       r = i < near.length ? 0 : 75 + simRng() * 130,
       at = simRng() * 6.283;
-    addHazard('spike', a.x + Math.cos(at) * r, a.y + Math.sin(at) * r, (0.95 + i * 0.28 + simRng() * 0.25) / tempo, { r: 52 });
+    addHazard('spike', a.x + Math.cos(at) * r, a.y + Math.sin(at) * r, (0.95 + i * 0.28 + simRng() * 0.25) * windup(), { r: 52 });
   }
-  act(e, 'spikes', 0.5 / tempo);
+  act(e, 'spikes', 0.5 * windup());
   gameSfx('frost');
 }
 
@@ -449,23 +497,30 @@ function run(c, x, y, speed, dt) {
 }
 
 function matriarchBar() {
-  const e = matriarchFight.busy() && enemies.find((e) => e.kind === 'matriarch' && e.hp > 0);
+  const e = matriarchFight.busy() && matriarchEntity();
   if (!e) return null;
-  const f = MATRIARCH_FURY[matriarch.fury],
+  const m = matriarch,
     percent = (k) => Math.round(k * 100) + '%';
   return {
     title: 'THE ARMORED MATRIARCH',
     status: [
-      ['PROTECTIVE', 'ENRAGED', 'NOTHING LEFT TO LOSE'][matriarch.fury],
+      ['PROTECTIVE', 'ENRAGED', 'NOTHING LEFT TO LOSE'][m.fury],
       `${Math.ceil(e.hp).toLocaleString()} / ${e.max.toLocaleString()} HP`,
-      `DEALS ${percent(f.deals)}`,
-      `TAKES ${percent(f.takes)}`,
-    ].join(' · '),
+      `DEALS ${percent(dealsNow())}`,
+      `TAKES ${percent(takesNow())}`,
+      m.armor >= 1 && `ICE ARMOR ${Math.round(m.armor)}`,
+    ]
+      .filter(Boolean)
+      .join(' · '),
     share: e.hp / e.max,
-    angry: matriarch.fury > 0,
+    angry: m.fury > 0,
     parts: [-1, 1].map((side) => {
       const c = matriarchCubs().find((c) => c.side === side);
-      return { name: 'CUB', share: c ? c.hp / c.max : 0 };
+      return {
+        name: side < 0 ? `FROST CUB · −${percent(frostShield())} DAMAGE` : `FURY CUB · +${percent(furyBonus())} DAMAGE`,
+        share: c ? c.hp / c.max : 0,
+        color: side < 0 ? '#4f9dff' : '#ff4a36',
+      };
     }),
   };
 }
@@ -482,6 +537,7 @@ export const matriarchFight = {
   hazards: () => [['M', matriarch.hazards]],
   guestTick: tickMatriarchHazards,
   everywhere: true,
+  storm: true,
   hint: () =>
     matriarch.state === 'asleep' && Math.hypot(player.x - den.x, player.y - den.y) < 170 ? 'E · WAKE THE ARMORED MATRIARCH' : '',
   start: startMatriarch,

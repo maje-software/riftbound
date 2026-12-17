@@ -1,7 +1,12 @@
 // Solid objects grid, rock lookup, moving with collision.
 import { DUNGEON_BOUNDS, OVERWORLD_WIDTH, collisionCell, collisionGrid, world } from '../core/constants.js';
 import { player } from '../core/state.js';
+import { inCave } from './caves.js';
+import { citySolids } from './city.js';
+import { layerOf } from './layers.js';
 import { buildingSolids, caveSolid, mountainSolids, obstacles, trees } from './map.js';
+import { inWater } from './rivers.js';
+import { islandAt } from './sky.js';
 
 function indexSolid(o, minX, minY, maxX, maxY) {
   for (let cy = Math.floor(minY / collisionCell); cy <= Math.floor(maxY / collisionCell); cy++)
@@ -11,6 +16,10 @@ function indexSolid(o, minX, minY, maxX, maxY) {
       if (!bucket) collisionGrid.set(key, (bucket = []));
       bucket.push(o);
     }
+}
+// A wall from (x, y) to (x2, y2), r thick on both sides.
+export function addWall(o) {
+  indexSolid(o, Math.min(o.x, o.x2) - o.r, Math.min(o.y, o.y2) - o.r, Math.max(o.x, o.x2) + o.r, Math.max(o.y, o.y2) + o.r);
 }
 // Rocks are soft terrain, never solid blockers. Index by center for inexpensive player probes.
 const rockGrid = new Map();
@@ -31,17 +40,26 @@ export function onRock(x, y, r = player.r) {
   return false;
 }
 export function collides(x, y, r) {
+  const layer = layerOf(y);
+  if (layer !== 'ground') return layer === 'sky' ? !islandAt(x, y, r) : !inCave(x, y, r);
   if (x < r || y < r || x > world.w - r || y > world.h - r) return true;
   if (x + r > OVERWORLD_WIDTH) {
     const b = DUNGEON_BOUNDS;
     return x - r < b.left || x + r > b.right || y - r < b.top || y + r > b.bottom;
   }
+  if (inWater(x, y, r)) return true;
   for (let cy = Math.floor((y - r) / collisionCell); cy <= Math.floor((y + r) / collisionCell); cy++)
     for (let cx = Math.floor((x - r) / collisionCell); cx <= Math.floor((x + r) / collisionCell); cx++) {
       const bucket = collisionGrid.get(cy * 128 + cx);
       if (!bucket) continue;
       for (const o of bucket) {
-        if (o.w !== undefined) {
+        if (o.x2 !== undefined) {
+          // a wall from (x, y) to (x2, y2)
+          const wx = o.x2 - o.x,
+            wy = o.y2 - o.y,
+            t = Math.max(0, Math.min(1, ((x - o.x) * wx + (y - o.y) * wy) / (wx * wx + wy * wy)));
+          if (Math.hypot(x - o.x - wx * t, y - o.y - wy * t) < r + o.r) return true;
+        } else if (o.w !== undefined) {
           if (x + r > o.x && x - r < o.x + o.w && y + r > o.y && y - r < o.y + o.h) return true;
         } else {
           const dx = x - o.x,
@@ -69,6 +87,16 @@ export function setupCollision() {
   for (const t of trees) {
     const r = t.r * 0.55;
     indexSolid({ x: t.x, y: t.y, r }, t.x - r, t.y - r, t.x + r, t.y + r);
+  }
+  for (const o of citySolids) {
+    const r = o.r || 0;
+    indexSolid(
+      o,
+      Math.min(o.x, o.x2 ?? o.x) - r,
+      Math.min(o.y, o.y2 ?? o.y) - r,
+      Math.max(o.x + (o.w || 0), o.x2 ?? o.x) + r,
+      Math.max(o.y + (o.h || 0), o.y2 ?? o.y) + r,
+    );
   }
   for (const b of [...buildingSolids, ...mountainSolids, caveSolid]) indexSolid(b, b.x, b.y, b.x + b.w, b.y + b.h);
 }

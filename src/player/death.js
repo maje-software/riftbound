@@ -1,8 +1,8 @@
 // Going down, revive, respawn, team wipe, resetting the world.
 import { clearControls } from '../core/actions.js';
-import { DOWNED_DURATION, REVIVE_RANGE, REVIVE_TIME, world } from '../core/constants.js';
+import { followPlayer } from '../core/camera.js';
+import { DOWNED_DURATION, REVIVE_RANGE, REVIVE_TIME } from '../core/constants.js';
 import { burst, emit, setShake, toast, uiChanged } from '../core/events.js';
-import { clamp } from '../core/math.js';
 import { alivePlayers, everyoneDown } from '../core/party.js';
 import {
   asPlayer,
@@ -17,10 +17,8 @@ import {
   state,
   stormZones,
 } from '../core/state.js';
-import { cameraRight } from '../encounters/dungeon.js';
 import { fightOf, fights } from '../encounters/fights.js';
 import { ritual } from '../encounters/ritual.js';
-import { H, W, cam } from '../render/canvas.js';
 import { cows, enemies, respawnPoint } from '../world/map.js';
 
 // A player's death sequence finished. Team wipe (nobody alive): the world resets and everyone respawns.
@@ -94,10 +92,8 @@ function resetPlayerAtSpawn() {
   state.rockHop = 0;
   state.talentsPaused = false;
   state.shopOpen = false;
-  if (curSlot === localSlot) {
-    cam.x = clamp(player.x - W / 2, 0, Math.max(0, cameraRight() - W));
-    cam.y = clamp(player.y - H / 2, 0, Math.max(0, world.h - H));
-  }
+  player.alt = 0;
+  if (curSlot === localSlot) followPlayer();
   emit({ type: 'respawn' });
   toast('REBORN · ALL PROGRESSION RETAINED');
   uiChanged('skills');

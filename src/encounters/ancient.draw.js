@@ -1,0 +1,383 @@
+// The Ancient One: drawing of the Matriarch's death scene, the spirit bear and its attacks.
+import { MATRIARCH_DEN } from '../core/constants.js';
+import { clamp, hash2 } from '../core/math.js';
+import { slotById, state } from '../core/state.js';
+import { CHAIN, HOWL, PHANTOM, SCENE, SHARD_SPEED, ancient, runAlong } from './ancient.js';
+import { LOOKS, drawBear, oval } from './matriarch.draw.js';
+import { H, W, cam, ctx } from '../render/canvas.js';
+
+const den = MATRIARCH_DEN;
+const inSight = (x, y, pad) => x > cam.x - pad && x < cam.x + W + pad && y > cam.y - pad && y < cam.y + H + pad;
+function halo(x, y, r, color, alpha) {
+  ctx.save();
+  ctx.globalAlpha = clamp(alpha, 0, 1);
+  const g = ctx.createRadialGradient(x, y, r * 0.1, x, y, r);
+  g.addColorStop(0, color);
+  g.addColorStop(1, color + '00');
+  ctx.fillStyle = g;
+  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  ctx.restore();
+}
+
+// ---- The scene -------------------------------------------------------------------------------------------
+export function drawAncientGround() {
+  const { state: now, body, t } = ancient;
+  if (now === 'quiet' || !body || !inSight(den.x, den.y, den.r + 300)) return;
+  const scene = now === 'farewell',
+    age = scene ? t : SCENE.end,
+    fall = clamp((age - SCENE.roar) / 0.6, 0, 1),
+    glow = clamp((age - SCENE.glow) / 2, 0, 1);
+  if (glow) halo(body.x, body.y, 190 + Math.sin(state.time * 2.2) * 14, '#3f9dff', glow * (scene ? 0.95 : 0.5));
+  if (fall < 1) drawBear({ ...body, act: 'mourn', actT: age, anim: 0 }, 1 + (1 - fall) * 0.12, LOOKS.mother);
+  else {
+    // She lies still; snow begins to cover her.
+    drawBear({ ...body, act: 'sleep', actT: 0, anim: 0.8 }, 0.97, LOOKS.mother);
+    ctx.globalAlpha = clamp((age - SCENE.down) / 8, 0, 0.75);
+    for (let i = 0; i < 16; i++)
+      oval(ctx, body.x + (hash2(i, 5) - 0.5) * 150, body.y + (hash2(i, 6) - 0.5) * 84, 9 + hash2(i, 7) * 12, 6, '#ffffff');
+    ctx.globalAlpha = 1;
+  }
+  for (const c of ancient.cubs) drawMourner(c, age);
+  if (scene && age > SCENE.rise) {
+    // The spirit climbs out of her.
+    const k = clamp((age - SCENE.rise) / (SCENE.end - SCENE.rise), 0, 1);
+    ctx.save();
+    ctx.strokeStyle = '#4fb0ff';
+    for (let i = 0; i < 4; i++) {
+      const w = (state.time * 0.7 + i / 4) % 1;
+      ctx.globalAlpha = (1 - w) * 0.6;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.ellipse(body.x, body.y, 60 + w * 220, 36 + w * 140, 0, 0, 6.283);
+      ctx.stroke();
+    }
+    ctx.restore();
+    drawSpiritBear(
+      { ...body, y: body.y - k * 46, act: k > 0.6 ? 'roar' : 'walk', actT: (k - 0.6) * 3, anim: 0 },
+      0.8 + k * 0.45,
+      k,
+    );
+  }
+  drawWarnings();
+}
+function drawMourner(c, age) {
+  if (c.gone) return;
+  const fade = c.ghost ? clamp(age / 2, 0, 1) * clamp((SCENE.end + 2 - Math.max(age, ancient.t)) / 2, 0, 1) : 1;
+  if (!fade) return;
+  ctx.save();
+  ctx.globalAlpha = fade * (c.ghost ? 0.6 : 1);
+  const sob = c.crying ? Math.abs(Math.sin(state.time * 5 + (c.gift === 'fury' ? 1 : 0))) : 0;
+  drawBear(
+    { ...c, y: c.y - sob * 4, act: 'walk', actT: 0, anim: c.crying ? 0 : state.time * 6 },
+    0.4,
+    c.ghost ? LOOKS.spirit : { ...LOOKS[c.gift], mad: false },
+  );
+  if (c.crying) {
+    // Tears, and a little cry now and then.
+    for (let i = 0; i < 6; i++) {
+      const k = (state.time * 1.3 + i / 6) % 1,
+        side = i % 2 ? 1 : -1;
+      ctx.globalAlpha = fade * (1 - k);
+      oval(
+        ctx,
+        c.x + Math.cos(c.face) * 32 + side * (9 + k * 16),
+        c.y + Math.sin(c.face) * 32 - 10 + k * k * 34,
+        3,
+        4.5,
+        '#3f9dff',
+      );
+    }
+    ctx.globalAlpha = fade * clamp(Math.sin(state.time * 1.7 + (c.gift === 'fury' ? 2 : 0)) * 2, 0, 1);
+    ctx.fillStyle = '#23497e';
+    ctx.font = 'italic bold 15px Georgia';
+    ctx.textAlign = 'center';
+    ctx.fillText(c.gift === 'fury' ? 'mama…' : 'awoo…', c.x, c.y - 42);
+  }
+  ctx.restore();
+}
+
+// ---- The spirit ------------------------------------------------------------------------------------------
+export function drawAncientMob(e) {
+  drawSpiritBear({ ...e, act: e.act === 'howl' || e.act === 'freeze' ? 'roar' : e.act }, 1.25, 1);
+}
+function drawSpiritBear(e, scale, alpha) {
+  const t = state.time,
+    float = Math.sin(t * 2) * 5 - 8;
+  halo(e.x, e.y, 200 * scale, '#2f8dff', 0.55 * alpha);
+  // Wisps trail behind it.
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 14; i++) {
+    const k = (t * 0.8 + i / 14) % 1,
+      a = e.face + 3.14 + (hash2(i, 3) - 0.5) * 1.5,
+      r = (60 + k * 130) * scale;
+    ctx.globalAlpha = alpha * (1 - k) * 0.6;
+    ctx.strokeStyle = i % 2 ? '#8fd6ff' : '#3f86ee';
+    ctx.lineWidth = (12 - k * 9) * scale;
+    ctx.beginPath();
+    ctx.moveTo(e.x + Math.cos(a) * r, e.y + Math.sin(a) * r + float);
+    ctx.lineTo(e.x + Math.cos(a) * (r + 24) + Math.sin(t * 4 + i) * 8, e.y + Math.sin(a) * (r + 24) + float - 10);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = alpha * 0.9;
+  ctx.shadowColor = '#4fb0ff';
+  ctx.shadowBlur = 18;
+  drawBear({ ...e, y: e.y + float, anim: t * 0.8 }, scale, LOOKS.spirit);
+  ctx.shadowBlur = 0;
+  // Old runes burn along its back.
+  ctx.translate(e.x, e.y + float);
+  ctx.rotate(e.face);
+  ctx.scale(scale, scale);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 5; i++) {
+    ctx.globalAlpha = alpha * (0.45 + 0.45 * Math.sin(t * 3 + i));
+    const x = -66 + i * 22;
+    ctx.beginPath();
+    ctx.moveTo(x, -15);
+    ctx.lineTo(x + 9, -3);
+    ctx.lineTo(x, 4);
+    ctx.lineTo(x + 9, 16);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ---- Attacks ---------------------------------------------------------------------------------------------
+// Warnings lie on the ground, below everyone.
+function drawWarnings() {
+  for (const h of ancient.hazards) {
+    const k = clamp(h.age / h.wait, 0, 1),
+      t = h.age - h.wait;
+    ctx.save();
+    if (h.kind === 'freeze') drawFrozenGround(h, k, t);
+    else if (h.kind === 'phantom') drawTrail(h, k, t);
+    else if (h.kind === 'howl' && t < 0) {
+      ctx.translate(h.x, h.y);
+      ctx.fillStyle = '#e0553f2e';
+      ctx.strokeStyle = '#e0553f';
+      ctx.lineWidth = 3;
+      for (const r of [HOWL.reach, HOWL.reach * k]) {
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, 6.283);
+        ctx.fill();
+        ctx.stroke();
+      }
+    } else if (h.kind === 'chain' && t < 0) {
+      ctx.translate(h.x, h.y);
+      ctx.strokeStyle = '#2f6fd0';
+      ctx.fillStyle = '#2f6fd033';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([14, 8]);
+      ctx.lineDashOffset = -state.time * 50;
+      ctx.beginPath();
+      ctx.arc(0, 0, CHAIN.catches * (1.15 - k * 0.15), 0, 6.283);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+function drawFrozenGround(h, k, t) {
+  ctx.beginPath();
+  ctx.arc(den.x, den.y, den.r + 40, 0, 6.283);
+  for (const s of h.safe) {
+    ctx.moveTo(s.x + s.r, s.y);
+    ctx.arc(s.x, s.y, s.r, 0, 6.283, true);
+  }
+  ctx.fillStyle = t < 0 ? `rgba(24,72,160,${0.12 + k * 0.3})` : `rgba(190,235,255,${0.95 - t * 0.85})`;
+  ctx.fill('evenodd');
+  // Warm light marks the places that stay safe; its rim runs out like a clock.
+  for (const s of h.safe) {
+    const fade = t < 0 ? 1 : clamp(1 - t, 0, 1);
+    halo(s.x, s.y, s.r * 1.5, '#ffc24a', 0.75 * fade);
+    ctx.globalAlpha = fade;
+    ctx.strokeStyle = '#fff3c4';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, 6.283);
+    ctx.stroke();
+    ctx.strokeStyle = '#d97a12';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, -1.571, -1.571 + (1 - k) * 6.283);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+}
+// Where a spirit cub will run: a path of paw prints between two lines.
+function drawTrail(h, k, t) {
+  const fade = t < 0 ? 0.35 + k * 0.65 : clamp(1 - (t - 0.4) * 1.5, 0, 1),
+    color = h.gift === 'fury' ? '#c23a5c' : '#2456c8';
+  ctx.globalAlpha = fade;
+  ctx.translate(h.x, h.y);
+  ctx.rotate(h.angle);
+  ctx.fillStyle = color + '30';
+  ctx.fillRect(0, -PHANTOM.half, h.len, PHANTOM.half * 2);
+  ctx.fillStyle = color + '55';
+  ctx.fillRect(0, -PHANTOM.half, h.len * k, PHANTOM.half * 2);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([22, 12]);
+  ctx.lineDashOffset = -state.time * 120;
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(0, side * PHANTOM.half);
+    ctx.lineTo(h.len, side * PHANTOM.half);
+    ctx.stroke();
+  }
+  for (let x = 24, i = 0; x < h.len; x += 46, i++) {
+    const y = i % 2 ? 10 : -10;
+    oval(ctx, x, y, 8, 7, color);
+    for (const q of [-1, 0, 1]) oval(ctx, x + 11, y + q * 6, 3, 2.6, color);
+  }
+}
+export function drawAncientHazards() {
+  for (const h of ancient.hazards) {
+    const t = h.age - h.wait;
+    ctx.save();
+    if (h.kind === 'shard') drawShard(h, t);
+    else if (h.kind === 'freeze') drawFallingIce(h, t);
+    else if (t >= 0 && h.kind === 'phantom') {
+      if (t * PHANTOM.speed < h.len) {
+        const at = runAlong(h, t);
+        ctx.globalAlpha = 0.8;
+        halo(at.x, at.y, 80, h.gift === 'fury' ? '#ff5a7c' : '#3f9dff', 0.7);
+        for (const back of [0.06, 0.03, 0]) {
+          const p = runAlong(h, Math.max(0, t - back));
+          ctx.globalAlpha = 0.85 - back * 9;
+          drawBear({ x: p.x, y: p.y, face: h.angle, act: 'walk', actT: 0, anim: state.time * 9 }, 0.5, LOOKS.spirit);
+        }
+      }
+    } else if (t >= 0 && h.kind === 'howl') {
+      ctx.translate(h.x, h.y);
+      for (let i = 0; i < 4; i++) {
+        ctx.globalAlpha = clamp(1 - t * 2, 0, 1) * (1 - i * 0.2);
+        ctx.strokeStyle = i % 2 ? '#ffffff' : '#3f9dff';
+        ctx.lineWidth = 12 - i * 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, clamp(60 + t * 900 - i * 34, 1, HOWL.reach), 0, 6.283);
+        ctx.stroke();
+      }
+    } else if (t >= 0 && h.kind === 'chain' && h.holds) drawChain(h, t);
+    ctx.restore();
+  }
+}
+function drawShard(h, t) {
+  const fly = Math.max(0, t) * SHARD_SPEED;
+  ctx.translate(h.x + Math.cos(h.angle) * fly, h.y + Math.sin(h.angle) * fly);
+  ctx.rotate(h.angle);
+  const size = t < 0 ? clamp(h.age / h.wait, 0, 1) : 1;
+  if (t > 0) {
+    const g = ctx.createLinearGradient(-110, 0, 0, 0);
+    g.addColorStop(0, '#3f9dff00');
+    g.addColorStop(1, '#3f9dffaa');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(-110, 0);
+    ctx.lineTo(0, -10);
+    ctx.lineTo(0, 10);
+    ctx.fill();
+  } else {
+    // Where it is going to fly.
+    ctx.strokeStyle = '#2f6fd055';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(30, 0);
+    ctx.lineTo(420, 0);
+    ctx.stroke();
+  }
+  ctx.scale(size, size);
+  ctx.shadowColor = '#2f8dff';
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = '#dff6ff';
+  ctx.strokeStyle = '#1f55b8';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(32, 0);
+  ctx.lineTo(2, -11);
+  ctx.lineTo(-24, 0);
+  ctx.lineTo(2, 11);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.beginPath();
+  ctx.moveTo(32, 0);
+  ctx.lineTo(-24, 0);
+  ctx.stroke();
+}
+// The cold comes down as a sky full of ice; it lands exactly when the time is up.
+function drawFallingIce(h, t) {
+  const up = Math.max(0, -t) * 420;
+  for (let i = 0; i < 70; i++) {
+    const a = hash2(i, 81) * 6.283,
+      r = Math.sqrt(hash2(i, 82)) * den.r,
+      x = den.x + Math.cos(a) * r,
+      y = den.y + Math.sin(a) * r;
+    if (!inSight(x, y, 60) || h.safe.some((s) => Math.hypot(x - s.x, y - s.y) < s.r + 14)) continue;
+    const tall = 30 + hash2(i, 83) * 44,
+      fade = t < 0 ? clamp(1 - up / 700, 0, 0.9) : clamp(1.1 - t, 0, 1);
+    if (!fade) continue;
+    ctx.globalAlpha = fade * 0.5;
+    oval(ctx, x, y + 3, 12, 5, '#123a7c');
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = i % 2 ? '#bfe8ff' : '#f2fbff';
+    ctx.strokeStyle = '#2f6fc4';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (t < 0) {
+      ctx.moveTo(x, y - up); // falling point first
+      ctx.lineTo(x - 9, y - up - tall);
+      ctx.lineTo(x + 9, y - up - tall);
+    } else {
+      ctx.moveTo(x - 12, y + 4);
+      ctx.lineTo(x + (hash2(i, 84) - 0.5) * 20, y - tall);
+      ctx.lineTo(x + 12, y + 4);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+function drawChain(h, t) {
+  const a = slotById(h.pid)?.avatar;
+  if (!a) return;
+  const d = Math.hypot(a.x - h.x, a.y - h.y),
+    strain = clamp(d / CHAIN.breaks, 0, 1),
+    up = clamp(t * 5, 0, 1);
+  // How far to run.
+  ctx.strokeStyle = `rgba(47,111,208,${0.25 + strain * 0.45})`;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 12]);
+  ctx.beginPath();
+  ctx.arc(h.x, h.y, CHAIN.breaks, 0, 6.283);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  oval(ctx, h.x, h.y, 34, 18, '#eef8ff');
+  oval(ctx, h.x, h.y, 20, 10, '#2c5fae');
+  ctx.shadowColor = '#4fb0ff';
+  ctx.shadowBlur = 10;
+  for (const side of [-1, 0, 1]) {
+    const sx = h.x + side * 26,
+      sy = h.y + Math.abs(side) * 6,
+      n = Math.max(5, Math.round(d / 17)),
+      shake = strain * 5 * Math.sin(state.time * 40 + side);
+    for (let i = 0; i <= n * up; i++) {
+      const k = i / n,
+        sag = Math.sin(k * 3.14) * (34 * (1 - strain) + 6) * (side || 0.3),
+        x = sx + (a.x - sx) * k + shake * Math.sin(k * 3.14),
+        y = sy + (a.y - sy) * k + sag;
+      ctx.strokeStyle = strain > 0.75 ? '#ffffff' : i % 2 ? '#a9e2ff' : '#3f86ee';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 9, i % 2 ? 3 : 6, Math.atan2(a.y - sy, a.x - sx), 0, 6.283);
+      ctx.stroke();
+    }
+  }
+  ctx.strokeStyle = '#dff6ff';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.ellipse(a.x, a.y, 20, 11, 0, 0, 6.283);
+  ctx.stroke();
+}

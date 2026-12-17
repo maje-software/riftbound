@@ -1,9 +1,11 @@
 // The necromancer's summoned minions: following, choosing a target, attacking. Run by the host.
 import { burst } from '../core/events.js';
 import { asPlayer, curSlot, minions, player, slotById } from '../core/state.js';
+import { canHit } from './combat.js';
 import { foesNear, strike } from './strike.js';
 import { moveEntity } from '../world/collision.js';
 import { boss } from '../world/map.js';
+import { wayTo } from '../world/rivers.js';
 
 let nextMinionId = 1;
 const KINDS = {
@@ -36,11 +38,7 @@ export function summon(kind, n, life, damage, cap, x = player.x, y = player.y) {
 // What the player is fighting comes first (the last Soulbolt target), then foes near the minion.
 function targetFor(m) {
   const focus = curSlot.minionFocus;
-  if (
-    focus &&
-    (focus === boss ? boss.alive : focus.hp > 0 && !focus.buried) &&
-    Math.hypot(focus.x - player.x, focus.y - player.y) < 560
-  )
+  if (focus && (focus === boss ? boss.alive : canHit(focus)) && Math.hypot(focus.x - player.x, focus.y - player.y) < 560)
     return focus;
   return foesNear(m.x, m.y, 330, false).find((t) => Math.hypot(t.x - player.x, t.y - player.y) < 460) || null;
 }
@@ -60,16 +58,17 @@ export function updateMinions(dt) {
         m.y = player.y + Math.sin(home) * 45;
       }
       const t = targetFor(m),
-        gx = t ? t.x : player.x + Math.cos(home) * 62,
-        gy = t ? t.y : player.y + Math.sin(home) * 48,
+        goal = wayTo(m, t || { x: player.x + Math.cos(home) * 62, y: player.y + Math.sin(home) * 48 }),
+        gx = goal.x,
+        gy = goal.y,
         d = Math.hypot(gx - m.x, gy - m.y) || 1,
-        stop = t ? (t.r || 18) + m.r + 6 : 10;
+        stop = goal === t ? (t.r || 18) + m.r + 6 : 10;
       if (d > stop) {
         const step = Math.min(d - stop, kind.speed * dt);
         moveEntity(m, ((gx - m.x) / d) * step, ((gy - m.y) / d) * step);
         m.walk += step * 0.12;
         m.face = Math.atan2(gy - m.y, gx - m.x);
-      } else if (t && m.hitIn <= 0) {
+      } else if (goal === t && t && m.hitIn <= 0) {
         m.hitIn = kind.every;
         m.swing = 0.22;
         strike(t, m.damage, 2);

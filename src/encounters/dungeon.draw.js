@@ -20,6 +20,7 @@ import { drawAbilityFx, drawAfflictions, drawMinions, drawZones } from '../rende
 import { H, W, cam, ctx } from '../render/canvas.js';
 import { terrainCanvas } from '../render/ground.js';
 import { drawClassShot, drawOrigin, drawPlayerOverlay, originPoly } from '../render/players.js';
+import { drawSprite } from '../render/sprites.js';
 import { createRng } from '../rng.js';
 import { enemies } from '../world/map.js';
 
@@ -394,7 +395,7 @@ export function drawDungeonScene() {
     if (Math.abs(o.x - player.x) > W * 0.6 + 200 || Math.abs(o.y - player.y) > H * 0.6 + 250) continue;
     const q = o.scale,
       img = deepSprites[o.kind]?.[o.v];
-    if (img) ctx.drawImage(img, o.x - 105 * q, o.y - 235 * q, 210 * q, 280 * q);
+    if (img) drawSprite(img, o.x, o.y, q);
   }
   drawPortal(dungeonStart.x, dungeonStart.y, true);
   for (let i = 0; i < 3; i++) {

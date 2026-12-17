@@ -28,26 +28,51 @@ import {
   stormZones,
 } from '../core/state.js';
 import { update } from '../core/update.js';
+import { ancient } from '../encounters/ancient.js';
 import { blood } from '../encounters/blood.js';
 import { dungeon, dungeonEntrance, dungeonMark, dungeonRooms } from '../encounters/dungeon.js';
-import { frontierEncounter } from '../encounters/frontier.js';
+import { frontierEncounter, frontierSites } from '../encounters/frontier.js';
 import { matriarch } from '../encounters/matriarch.js';
 import { voidEncounter } from '../encounters/null.js';
 import { ritual } from '../encounters/ritual.js';
+import { plan, war } from '../encounters/war.js';
 import { worldRevision } from '../net/joinSeed.js';
 import { frontQuests } from '../player/progress.js';
 import { cam } from '../render/canvas.js';
 import { updateEffects } from '../render/effects.js';
+import { updateZoom } from '../render/flight.js';
 import { draw } from '../render/scene.js';
+import { cutSprites } from '../render/sprites.js';
 import { weather } from '../render/weather.js';
 import { hashString } from '../rng.js';
 import { flushEvents } from '../ui/applyEvents.js';
 import { start } from '../ui/controls.js';
 import { renderHud } from '../ui/hud.js';
+import { chasms, halls, mouths, tunnels, veins } from '../world/caves.js';
 import { chestOpened, chests } from '../world/chests.js';
+import { CITY, inCity, landClear, roads } from '../world/city.js';
+import { collides } from '../world/collision.js';
 import { discoveries, wildDecor } from '../world/discoveries.js';
-import { arena, boss, cows, enemies, merchant, obstacles, shards, shrine, startingBloodAltar, trees } from '../world/map.js';
+import { exploring } from '../world/exploring.js';
+import { envoy, officers } from '../world/front.js';
+import { ledges } from '../world/ledges.js';
+import {
+  arena,
+  boss,
+  cows,
+  enemies,
+  merchant,
+  npcs,
+  obstacles,
+  shards,
+  shrine,
+  startingBloodAltar,
+  traders,
+  trees,
+} from '../world/map.js';
 import { regionWeights } from '../world/regions.js';
+import { bridges, inWater, rivers } from '../world/rivers.js';
+import { aeris, islands, windRings } from '../world/sky.js';
 import { waypoints } from '../world/waypoints.js';
 
 // Visual-only data excluded from snapshots: it uses Math.random and never affects gameplay.
@@ -266,6 +291,9 @@ export function setupTestHook() {
         state.moveTarget = null;
       });
     },
+    collides,
+    // The zoom glides there over time; the tests want it now.
+    zoomNow: () => updateZoom(9),
     peek() {
       return {
         slots,
@@ -280,6 +308,21 @@ export function setupTestHook() {
         merchant,
         voidEncounter,
         matriarch,
+        ancient,
+        islands,
+        windRings,
+        aeris,
+        mouths,
+        halls,
+        tunnels,
+        chasms,
+        veins,
+        ledges,
+        exploring,
+        war,
+        fallen: plan.fallen,
+        officers,
+        envoy,
         blood,
         ritual,
         startingBloodAltar,
@@ -324,6 +367,11 @@ export function setupTestHook() {
       rtt: NET.conn?.rtt,
     }),
     weather: () => ({ ...weather }),
+    // Rivers, bridges, roads and the city, for tests/land.mjs.
+    land: () => ({
+      ...{ bridges, rivers, roads, CITY, inWater, inCity, collides, landClear, cutSprites },
+      ...{ waypoints, discoveries, npcs, traders, sites: frontierSites, trees, wildDecor },
+    }),
     // Trees, rocks and scenery within r of a point, relative to it.
     sceneryNear(x, y, r) {
       const near = (list) =>

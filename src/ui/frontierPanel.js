@@ -15,6 +15,7 @@ import { NET, manualMode } from '../core/session.js';
 import { bag, gear, lootState, player, slots, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { dungeonEntrance, dungeonInside } from '../encounters/dungeon.js';
+import { fights } from '../encounters/fights.js';
 import { frontierEncounter, frontierSites } from '../encounters/frontier.js';
 import { forgeCosts } from '../items/forge.js';
 import { canPay } from '../items/loot.js';
@@ -25,7 +26,9 @@ import { setShakeValue } from '../render/effects.js';
 import { groundTextures, terrainCanvas } from '../render/ground.js';
 import { campaignData, saveCampaign } from '../save/campaign.js';
 import { activePanel, togglePanel } from './panels.js';
+import { CITY } from '../world/city.js';
 import { discovered, discoveries, discoveryNear } from '../world/discoveries.js';
+import { groundY } from '../world/layers.js';
 import { atForge, safeTravel, waypoints } from '../world/waypoints.js';
 
 export function frontierHint() {
@@ -95,7 +98,7 @@ export function closeFrontPanel(send = true) {
 let atlasTexture = null;
 function frontMap() {
   const sx = (x) => (x / OVERWORLD_WIDTH) * 740,
-    sy = (y) => (y / world.h) * 340;
+    sy = (y) => (groundY(y) / world.h) * 340;
   if (!atlasTexture) {
     const c = terrainCanvas(740, 340);
     c.getContext('2d').drawImage(groundTextures[0], 0, 0, 740, 340);
@@ -103,7 +106,18 @@ function frontMap() {
   }
   const box = (x, y, w, h, c, t) =>
     `<rect x="${sx(x)}" y="${sy(y)}" width="${sx(w)}" height="${sy(h)}" fill="${c}" opacity=".10"/><text x="${sx(x + w / 2)}" y="${sy(y + h / 2)}" fill="#f2eaf6" font-size="10" text-anchor="middle">${t}</text>`;
-  return `<svg viewBox="0 0 740 340"><image href="${atlasTexture}" width="740" height="340"/>${box(0, 0, shadowBorder, ABYSS_BORDER, '#61293c', 'Crimson-Frost')}${box(0, ABYSS_BORDER, 1700, southBorder - ABYSS_BORDER, '#687346', 'Plains')}${box(1700, ABYSS_BORDER, shadowBorder - 1700, southBorder - ABYSS_BORDER, '#244b56', 'Drowned Hollow')}${box(shadowBorder, 0, whiteBorder - shadowBorder, world.h, '#473065', 'Shadow Wastes')}${box(whiteBorder, 0, sporeBorder - whiteBorder, world.h, '#777783', 'Pale Exile')}${box(sporeBorder, 0, glassBorder - sporeBorder, world.h, '#17695c', 'Mycelium')}${box(glassBorder, 0, OVERWORLD_WIDTH - glassBorder, world.h, '#865b48', 'Meridian')}${box(0, southBorder, shadowBorder, world.h - southBorder, '#7a342b', 'Cinder Sea')}${waypoints.map((w) => `<circle cx="${sx(w.x)}" cy="${sy(w.y)}" r="5" fill="${progress().waypoints.includes(w.id) ? '#91ffdc' : '#999'}" stroke="#14121a"/>`).join('')}${frontierSites.map((s) => `<circle cx="${sx(s.x)}" cy="${sy(s.y)}" r="6" stroke="${s.color}" fill="none"/>`).join('')}${discoveries.map((o) => `<circle cx="${sx(o.x)}" cy="${sy(o.y)}" r="3" fill="${discovered().includes(o.id) ? '#e5dca0' : '#b6b1ce'}" opacity="${discovered().includes(o.id) ? 1 : 0.55}"/>`).join('')}<circle cx="${sx(dungeonEntrance.x)}" cy="${sy(dungeonEntrance.y)}" r="7" fill="none" stroke="#8df5ac" stroke-width="2"/>${slots
+  return `<svg viewBox="0 0 740 340"><image href="${atlasTexture}" width="740" height="340"/>${box(0, 0, shadowBorder, ABYSS_BORDER, '#61293c', 'Crimson-Frost')}${box(0, ABYSS_BORDER, 1700, southBorder - ABYSS_BORDER, '#687346', 'Plains')}${box(1700, ABYSS_BORDER, shadowBorder - 1700, southBorder - ABYSS_BORDER, '#244b56', 'Drowned Hollow')}${box(shadowBorder, 0, whiteBorder - shadowBorder, world.h, '#473065', 'Shadow Wastes')}${box(whiteBorder, 0, sporeBorder - whiteBorder, world.h, '#777783', 'Pale Exile')}${box(sporeBorder, 0, glassBorder - sporeBorder, world.h, '#17695c', 'Mycelium')}${box(glassBorder, 0, OVERWORLD_WIDTH - glassBorder, world.h, '#865b48', 'Meridian')}${box(0, southBorder, shadowBorder, world.h - southBorder, '#7a342b', 'Cinder Sea')}${waypoints.map((w) => `<circle cx="${sx(w.x)}" cy="${sy(w.y)}" r="5" fill="${progress().waypoints.includes(w.id) ? '#91ffdc' : '#999'}" stroke="#14121a"/>`).join('')}${frontierSites.map((s) => `<circle cx="${sx(s.x)}" cy="${sy(s.y)}" r="6" stroke="${s.color}" fill="none"/>`).join('')}${discoveries.map((o) => `<circle cx="${sx(o.x)}" cy="${sy(o.y)}" r="3" fill="${discovered().includes(o.id) ? '#e5dca0' : '#b6b1ce'}" opacity="${discovered().includes(o.id) ? 1 : 0.55}"/>`).join('')}<text x="${sx(CITY.x)}" y="${sy(CITY.y) + 22}" fill="#f5d492" font-size="9" font-weight="bold" text-anchor="middle">${CITY.name}</text>${fights()
+    .flatMap((f) => f.marks?.() || [])
+    .map(([x, y, c, r]) => `<circle cx="${sx(x)}" cy="${sy(y)}" r="${r}" fill="${c}" stroke="#14121a" stroke-width=".6"/>`)
+    .join('')}${fights()
+    .flatMap((f) => f.names?.() || [])
+    .map(
+      ([x, y, t, c]) =>
+        `<text x="${sx(x)}" y="${sy(y) - 8}" fill="${c}" font-size="9" font-weight="bold" text-anchor="middle">${t}</text>`,
+    )
+    .join(
+      '',
+    )}<circle cx="${sx(dungeonEntrance.x)}" cy="${sy(dungeonEntrance.y)}" r="7" fill="none" stroke="#8df5ac" stroke-width="2"/>${slots
     .filter((s) => !dungeonInside(s.avatar.x, s.avatar.y))
     .map((s) => `<circle cx="${sx(s.avatar.x)}" cy="${sy(s.avatar.y)}" r="4" fill="${s.color}" stroke="white"/>`)
     .join('')}</svg>`;
@@ -130,6 +144,11 @@ export function renderFrontPanel() {
   if (frontTab === 'quests')
     el.innerHTML =
       `<p>Ancient discoveries: ${discovered().length}/${discoveries.length} · Attune waypoints and survey each region for rewards.</p>` +
+      fights()
+        .map((f) => f.journal?.())
+        .filter(Boolean)
+        .map((j) => `<article><div><b>${safeText(j.title)}</b><p>${safeText(j.text)}</p></div></article>`)
+        .join('') +
       frontQuests
         .map(
           (q) =>

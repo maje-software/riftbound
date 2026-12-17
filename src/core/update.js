@@ -1,12 +1,12 @@
 // The 60 Hz simulation tick: calls every system in order.
 import { tickEnemyShots } from '../combat/hazards.js';
 import { applyActions } from './actions.js';
-import { DEATH_DURATION, whiteBorder, world } from './constants.js';
-import { clamp } from './math.js';
+import { followPlayer } from './camera.js';
+import { DEATH_DURATION, whiteBorder } from './constants.js';
 import { alivePlayers, everyoneDown, nearestAlive, ownerOf, pickAlive } from './party.js';
 import { NET } from './session.js';
 import { asPlayer, frostNovaFx, pickups, player, projectiles, slots, state } from './state.js';
-import { cameraRight, dungeonInside } from '../encounters/dungeon.js';
+import { dungeonInside } from '../encounters/dungeon.js';
 import { fightOf, fights } from '../encounters/fights.js';
 import { ritual } from '../encounters/ritual.js';
 import { encounterActive } from '../encounters/rules.js';
@@ -24,7 +24,8 @@ import { discoverRegion } from '../player/progress.js';
 import { updateProjectile } from '../player/spells.js';
 import { updateAfflictions } from '../player/strike.js';
 import { updateZones } from '../player/zones.js';
-import { H, W, cam } from '../render/canvas.js';
+import { inCity } from '../world/city.js';
+import { onGround } from '../world/layers.js';
 import { cows, enemies } from '../world/map.js';
 
 export function update(dt) {
@@ -64,9 +65,10 @@ export function update(dt) {
     f.update?.(dt);
     if (f.freezes?.() || everyoneDown()) return;
   }
-  for (const slot of alivePlayers()) if (!dungeonInside(slot.avatar.x, slot.avatar.y)) asPlayer(slot, () => discoverRegion());
+  for (const slot of alivePlayers())
+    if (!dungeonInside(slot.avatar.x, slot.avatar.y) && onGround(slot.avatar)) asPlayer(slot, () => discoverRegion());
   if (!encounterActive('warden') && ritual.state === 'hunting') {
-    const s = pickAlive((p) => p.avatar.x < whiteBorder);
+    const s = pickAlive((p) => p.avatar.x < whiteBorder && onGround(p.avatar) && !inCity(p.avatar.x, p.avatar.y));
     if (s) {
       state.dogmonkeyWaveIn -= dt;
       if (state.dogmonkeyWaveIn <= 0) {
@@ -139,6 +141,5 @@ export function update(dt) {
     });
   }
   for (let i = pickups.length - 1; i >= 0; i--) if (pickups[i].life <= 0) pickups.splice(i, 1);
-  cam.x = clamp(player.x - W / 2, 0, Math.max(0, cameraRight() - W));
-  cam.y = clamp(player.y - H / 2, 0, Math.max(0, world.h - H));
+  followPlayer();
 }

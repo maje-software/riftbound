@@ -5,16 +5,17 @@ import { state } from '../core/state.js';
 import { ROAR, SWIPE, WAVE_GAP, matriarch, waveRadius } from './matriarch.js';
 import { H, W, cam, ctx } from '../render/canvas.js';
 import { terrainCanvas } from '../render/ground.js';
+import { enemies } from '../world/map.js';
 
 const den = MATRIARCH_DEN;
 const inSight = (x, y, pad) => x > cam.x - pad && x < cam.x + W + pad && y > cam.y - pad && y < cam.y + H + pad;
-const wedge = (r, half) => {
+export const wedge = (r, half) => {
   ctx.beginPath();
   ctx.moveTo(0, 0);
   ctx.arc(0, 0, r, -half, half);
   ctx.closePath();
 };
-const oval = (g, x, y, rx, ry, color, rot = 0) => {
+export const oval = (g, x, y, rx, ry, color, rot = 0) => {
   g.fillStyle = color;
   g.beginPath();
   g.ellipse(x, y, rx, ry, rot, 0, 6.283);
@@ -126,9 +127,9 @@ export function drawMatriarchGround() {
 }
 function drawSleepers() {
   const breath = Math.sin(state.time * 1.4) * 0.02;
-  drawBear({ x: den.x, y: den.y, face: 0.5, act: 'sleep', actT: 0, anim: 0.8 }, 1 + breath, true);
-  drawBear({ x: den.x + 78, y: den.y + 92, face: -2.4, act: 'sleep', actT: 0, anim: 0 }, 0.4 + breath, false);
-  drawBear({ x: den.x - 34, y: den.y + 84, face: -0.6, act: 'sleep', actT: 0, anim: 0 }, 0.4 - breath, false);
+  drawBear({ x: den.x, y: den.y, face: 0.5, act: 'sleep', actT: 0, anim: 0.8 }, 1 + breath, LOOKS.mother);
+  drawBear({ x: den.x + 78, y: den.y + 92, face: -2.4, act: 'sleep', actT: 0, anim: 0 }, 0.4 + breath, LOOKS.frost);
+  drawBear({ x: den.x - 34, y: den.y + 84, face: -0.6, act: 'sleep', actT: 0, anim: 0 }, 0.4 - breath, LOOKS.fury);
   ctx.save();
   ctx.fillStyle = '#4d6c86';
   ctx.font = 'bold 17px Georgia';
@@ -143,9 +144,11 @@ function drawSleepers() {
 // ---- The bears -------------------------------------------------------------------------------------------
 export function drawMatriarchMob(e) {
   if (e.kind === 'matriarch') {
-    drawBear(e, 1, true);
+    drawBlessings(e);
+    drawBear(e, 1, LOOKS.mother);
     return;
   }
+  const look = LOOKS[e.gift];
   if (e.act === 'under') {
     // Only a moving mound of snow.
     for (let i = 0; i < 3; i++)
@@ -153,7 +156,8 @@ export function drawMatriarchMob(e) {
     return;
   }
   const sink = e.act === 'dig' ? clamp(e.actT / 0.9, 0, 1) : 0;
-  drawBear(e, 0.4 * (1 - sink * 0.45), false);
+  if (!sink) drawCubAura(e);
+  drawBear(e, 0.4 * (1 - sink * 0.45), look);
   if (sink)
     for (let i = 0; i < 9; i++) {
       const a = i * 2.4 + state.time * 9,
@@ -162,23 +166,115 @@ export function drawMatriarchMob(e) {
     }
   ctx.fillStyle = '#1c2632bb';
   ctx.fillRect(e.x - 20, e.y - 38, 40, 4);
-  ctx.fillStyle = e.scared ? '#ffb27a' : '#9fe0ff';
+  ctx.fillStyle = e.scared ? '#ffd27a' : look.bar;
   ctx.fillRect(e.x - 20, e.y - 38, (40 * e.hp) / e.max, 4);
 }
-const LINE = '#4b3f35'; // outline, so the pale fur stands out against the ice
-// Facing right at angle 0. Armored = the mother.
-function drawBear(e, scale, armored) {
-  const fury = armored && matriarch.state === 'fighting' ? matriarch.fury : 0,
+// line: the outline, so the fur stands out against the ice. The mother wears armor; the frost cub has icicles on its back;
+// the fury cub smokes with rage.
+export const LOOKS = {
+  mother: { line: '#4b3f35', fur: '#f1e4cf', shade: '#cdb898', eyes: '#9fe6ff', ears: '#8d7f88', armored: true },
+  frost: { line: '#0f2350', fur: '#4f86dc', shade: '#2450a4', eyes: '#c9f6ff', ears: '#16336f', bar: '#4f9dff', icy: true },
+  fury: { line: '#3c0b0a', fur: '#e2452f', shade: '#981c16', eyes: '#ffe25a', ears: '#5e100d', bar: '#ff5a3c', mad: true },
+  spirit: { line: '#2a63cf', fur: '#a5dcff', shade: '#5fa3ee', eyes: '#ffffff', ears: '#2f6ad0', glow: '#4fb0ff' },
+};
+// What the living cubs give her: a ring of frost shields that thickens with the armor, and a red heat.
+function drawBlessings(e) {
+  const { frost, armor, rage, power } = matriarch,
+    t = state.time;
+  for (const c of enemies)
+    if (c.kind === 'matriarchCub' && c.hp > 0 && !c.buried) {
+      // A thread of light from each cub to its mother.
+      const color = LOOKS[c.gift].bar;
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = 0.3 + 0.12 * Math.sin(t * 4);
+      ctx.lineWidth = 2 + power * 2;
+      ctx.setLineDash([16, 12]);
+      ctx.lineDashOffset = -t * 60;
+      ctx.beginPath();
+      ctx.moveTo(c.x, c.y);
+      ctx.lineTo(e.x, e.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+  if (rage) {
+    const g = ctx.createRadialGradient(e.x, e.y, 30, e.x, e.y, 118 + power * 14);
+    g.addColorStop(0, '#ff3a1c77');
+    g.addColorStop(1, '#ff3a1c00');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(e.x, e.y, 150, 0, 6.283);
+    ctx.fill();
+  }
+  if (frost < 0.02) return;
+  ctx.save();
+  ctx.translate(e.x, e.y);
+  ctx.globalAlpha = frost;
+  const size = 9 + armor * 0.55;
+  for (let i = 0; i < 12; i++) {
+    const a = t * 0.5 + (i * 6.283) / 12;
+    ctx.save();
+    ctx.rotate(a);
+    ctx.translate(112, 0);
+    ctx.fillStyle = i % 2 ? '#8fd0ff' : '#dff5ff';
+    ctx.strokeStyle = '#2b66c9';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(size * 0.45, 0);
+    ctx.lineTo(0, size);
+    ctx.lineTo(-size * 0.45, 0);
+    ctx.lineTo(0, -size);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+function drawCubAura(c) {
+  const t = state.time + (c.gift === 'fury' ? 3 : 0);
+  if (c.gift === 'frost') {
+    const g = ctx.createRadialGradient(c.x, c.y, 8, c.x, c.y, 62);
+    g.addColorStop(0, '#2f7dff66');
+    g.addColorStop(1, '#2f7dff00');
+    ctx.fillStyle = g;
+    ctx.fillRect(c.x - 62, c.y - 62, 124, 124);
+    for (let i = 0; i < 6; i++) {
+      const a = t * 0.9 + i * 1.05,
+        r = 34 + Math.sin(t * 2 + i) * 6;
+      oval(ctx, c.x + Math.cos(a) * r, c.y + Math.sin(a) * r * 0.7, 3, 3, '#2f7dffcc');
+    }
+    return;
+  }
+  // Furious: red heat, and puffs of steam shooting from its ears.
+  const beat = 0.5 + 0.5 * Math.sin(t * 13),
+    g = ctx.createRadialGradient(c.x, c.y, 8, c.x, c.y, 60 + beat * 12);
+  g.addColorStop(0, '#ff2a0c99');
+  g.addColorStop(1, '#ff2a0c00');
+  ctx.fillStyle = g;
+  ctx.fillRect(c.x - 74, c.y - 74, 148, 148);
+  for (let i = 0; i < 6; i++) {
+    const k = (t * 1.5 + i / 6) % 1,
+      side = i % 2 ? 1 : -1;
+    ctx.globalAlpha = (1 - k) * 0.7;
+    oval(ctx, c.x + side * (14 + k * 26), c.y - 20 - k * 34, 4 + k * 9, 4 + k * 8, i % 3 ? '#6b5a5a' : '#ff6a3c');
+  }
+  ctx.globalAlpha = 1;
+}
+// Facing right at angle 0.
+export function drawBear(e, scale, look) {
+  const { armored, line: LINE } = look,
+    fury = armored && matriarch.state === 'fighting' ? matriarch.fury : 0,
     asleep = e.act === 'sleep',
-    fur = e.hit > 0 ? '#ffffff' : armored ? '#f1e4cf' : '#fbf6ec',
-    shade = armored ? '#cdb898' : '#ddd0bb',
+    fur = e.hit > 0 ? '#ffffff' : look.fur,
+    { shade } = look,
     gait = asleep ? 0 : Math.sin(e.anim * 3.2);
   let rear = 0,
     open = 0,
     paw = 0;
   if (e.act === 'slam') {
     const t = e.actT - e.slamWait,
-      inWave = t < 0 ? e.actT / e.slamWait : (t % e.slamEvery) / e.slamEvery,
+      inWave = t < 0 ? e.actT / e.slamWait : (t % (e.slamEvery || 1)) / (e.slamEvery || 1),
       done = t > e.actFor - 0.4 - e.slamWait + 0.01;
     rear = done ? 0 : t < 0 ? inWave : Math.max(0, inWave * 1.4 - 0.4);
   }
@@ -189,10 +285,15 @@ function drawBear(e, scale, armored) {
   }
   if (e.act === 'swipe') paw = clamp(e.actT / e.actFor, 0, 1);
   const s = scale * (1 + rear * 0.16),
-    tremble = e.act === 'wobble' ? Math.sin(state.time * 45) * 0.3 : e.act === 'mourn' ? Math.sin(state.time * 50) * 0.02 : 0;
+    tremble =
+      e.act === 'wobble'
+        ? Math.sin(state.time * 45) * 0.3
+        : e.act === 'mourn' || (look.mad && !asleep)
+          ? Math.sin(state.time * 50) * (look.mad ? 0.05 : 0.02)
+          : 0;
   ctx.save();
   ctx.translate(e.x, e.y);
-  oval(ctx, 8, 14 + rear * 16, 96 * scale, 58 * scale, '#2b425555', e.face);
+  if (!look.glow) oval(ctx, 8, 14 + rear * 16, 96 * scale, 58 * scale, '#2b425555', e.face);
   ctx.rotate(e.face + tremble);
   ctx.scale(s, s);
   // Legs: hind, then front. In a slam the front paws reach forward; a swipe sweeps the right one across.
@@ -236,7 +337,9 @@ function drawBear(e, scale, armored) {
   oval(ctx, 17, 0, 47, 43, shade);
   oval(ctx, 19, -2, 43, 38, fur);
   if (armored) drawArmor(fury);
-  drawHead(e, fury, open, asleep, armored, fur, shade);
+  if (look.icy) drawIcicles();
+  if (look.mad) drawMane();
+  drawHead(e, fury, look.mad && !asleep ? Math.max(open, 0.7) : open, asleep, look, fur);
   ctx.restore();
 }
 function drawArmor(fury) {
@@ -289,15 +392,51 @@ function drawArmor(fury) {
   }
   ctx.restore();
 }
-function drawHead(e, fury, open, asleep, armored, fur, shade) {
-  const big = armored ? 1 : 1.3; // cubs have a large head
+// The frost cub: a ridge of ice crystals along its back.
+function drawIcicles() {
+  ctx.strokeStyle = '#123a86';
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 9; i++) {
+    const x = -74 + i * 13,
+      side = (i % 3) - 1,
+      tall = 24 + hash2(i, 41) * 18;
+    ctx.fillStyle = i % 2 ? '#e4f8ff' : '#8fd2ff';
+    ctx.beginPath();
+    ctx.moveTo(x + 9, side * 17 - 9);
+    ctx.lineTo(x - tall, side * 30);
+    ctx.lineTo(x + 9, side * 17 + 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+// The fury cub: bristling fur with glowing embers.
+function drawMane() {
+  for (let i = 0; i < 22; i++) {
+    const a = hash2(i, 51) * 6.283,
+      r = 14 + hash2(i, 52) * 34,
+      x = -16 + Math.cos(a) * r * 1.3,
+      y = Math.sin(a) * r,
+      flick = 14 + Math.sin(state.time * 16 + i * 2) * 5;
+    ctx.strokeStyle = ['#ffb43c', '#ff6a2c', '#6d0f0c'][i % 3];
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - flick, y + Math.sign(y) * 7);
+    ctx.stroke();
+  }
+}
+function drawHead(e, fury, open, asleep, look, fur) {
+  const { armored, shade, line: LINE } = look,
+    big = armored || look.glow ? 1 : 1.3; // cubs have a large head
   ctx.save();
   ctx.translate(62 + open * 7, 0);
   ctx.scale(big, big);
   for (const side of [-1, 1]) {
     oval(ctx, -13, side * 24, 13, 13, LINE);
     oval(ctx, -13, side * 24, 10, 10, shade);
-    oval(ctx, -12, side * 24, 5, 5, '#8d7f88');
+    oval(ctx, -12, side * 24, 5, 5, look.ears);
   }
   oval(ctx, 0, 0, 32, 30, LINE);
   oval(ctx, 23 + open * 5, -open * 7, 20, 15 - open * 3, LINE);
@@ -345,7 +484,22 @@ function drawHead(e, fury, open, asleep, armored, fur, shade) {
       oval(ctx, 13, side * 13, 5 + fury, 4 + fury, fury === 2 ? '#ff3b1f' : '#ff8a3d');
       oval(ctx, 14, side * 13, 2.5, 2.5, '#fff3c9');
       ctx.restore();
-    } else oval(ctx, 13, side * 13, 4, 4, armored ? '#9fe6ff' : '#1d242c');
+    } else {
+      ctx.save();
+      ctx.shadowColor = look.glow || look.bar || look.eyes;
+      ctx.shadowBlur = armored ? 0 : 16;
+      oval(ctx, 13, side * 13, armored ? 4 : 6, armored ? 4 : 5, look.eyes);
+      ctx.restore();
+      if (look.mad) {
+        // Brows pulled together, and a little vein of anger.
+        ctx.strokeStyle = LINE;
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(6, side * 24);
+        ctx.lineTo(20, side * 6);
+        ctx.stroke();
+      }
+    }
   }
   ctx.restore();
 }
@@ -372,7 +526,7 @@ function drawWarnings() {
       ctx.arc(0, 0, h.r * k, 0, 6.283);
       ctx.fill();
     } else if ((h.kind === 'roar' || h.kind === 'swipe') && !landed) {
-      const a = h.kind === 'roar' ? ROAR : SWIPE,
+      const a = h.kind === 'roar' ? { half: ROAR.half, reach: h.reach } : SWIPE,
         color = h.kind === 'roar' ? '#3c95d6' : '#e0553f';
       ctx.rotate(h.angle);
       ctx.fillStyle = color + '2e';
@@ -465,21 +619,22 @@ function drawWave(h) {
 function drawWind(h, t) {
   const fade = clamp(t < ROAR.blow ? t * 6 : 1 - (t - ROAR.blow) * 3.3, 0, 1);
   ctx.rotate(h.angle);
-  const g = ctx.createRadialGradient(0, 0, 30, 0, 0, ROAR.reach);
+  const { reach } = h,
+    g = ctx.createRadialGradient(0, 0, 30, 0, 0, reach);
   g.addColorStop(0.14, 'rgba(235,250,255,0)');
   g.addColorStop(0.24, `rgba(235,250,255,${0.75 * fade})`);
   g.addColorStop(0.7, `rgba(120,195,240,${0.45 * fade})`);
   g.addColorStop(1, 'rgba(120,195,240,0)');
   ctx.fillStyle = g;
-  wedge(ROAR.reach, ROAR.half);
+  wedge(reach, ROAR.half);
   ctx.fill();
   ctx.lineCap = 'round';
   for (let i = 0; i < 46; i++) {
     const a = (hash2(i, 11) - 0.5) * 2 * ROAR.half * 0.95,
-      r = 95 + ((hash2(i, 12) * ROAR.reach + t * (620 + hash2(i, 13) * 380)) % (ROAR.reach - 95)),
+      r = 95 + ((hash2(i, 12) * reach + t * (620 + hash2(i, 13) * 380)) % (reach - 95)),
       len = 26 + hash2(i, 14) * 48,
       curl = Math.sin(t * 9 + i) * 0.03;
-    ctx.globalAlpha = fade * (1 - r / ROAR.reach) * 0.95;
+    ctx.globalAlpha = fade * (1 - r / reach) * 0.95;
     ctx.strokeStyle = i % 3 ? '#ffffff' : '#4fa5dc';
     ctx.lineWidth = 1.5 + hash2(i, 15) * 3;
     ctx.beginPath();

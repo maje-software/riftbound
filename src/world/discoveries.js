@@ -3,8 +3,8 @@ import {
   ABYSS_BORDER,
   DUNGEON_GATE,
   MATRIARCH_DEN,
-  SKIP_EVERY_NTH_TREE,
   glassBorder,
+  keepTree,
   shadowBorder,
   southBorder,
   sporeBorder,
@@ -22,6 +22,7 @@ import { addRelic, equipmentBases } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { gainXp, progress } from '../player/progress.js';
 import { chests, rollRarity } from './chests.js';
+import { landClear } from './city.js';
 import { collides } from './collision.js';
 import { arena, enemies, mountain, respawnPoint, startingBloodAltar } from './map.js';
 import { regionAt, regionWeights, regions } from './regions.js';
@@ -94,6 +95,7 @@ export const discoveries = [],
 export function worldClear(x, y, pad = 180) {
   return (
     !collides(x, y, 30) &&
+    landClear(x, y, 45, true) &&
     // Keep the foot of the mountain open, so it isn't hidden behind trees.
     !(Math.abs(x - mountain.x) < mountain.w * 0.52 && y > mountain.y - mountain.h && y < mountain.y + 330) &&
     // Trees are tall: the ones south of the den would hide the fight.
@@ -212,7 +214,7 @@ export function setupDiscoveries() {
       wildDecor.push({ ...q, region: regions[k].id, variant: i % 4, scale: 0.55 + loreRng() * 1.25, phase: loreRng() * 6.283 });
     }
   }
-  for (let i = wildDecor.length - 1; i >= 0; i--) if (i % SKIP_EVERY_NTH_TREE === 0) wildDecor.splice(i, 1);
+  wildDecor.splice(0, wildDecor.length, ...wildDecor.filter(keepTree));
   for (const site of frontierSites) {
     const r = regions.findIndex((q) => q.id === site.id),
       b = regionBounds[r];

@@ -1,0 +1,116 @@
+// Breath of the Ancient One: hold space to fly. Climbing through the clouds, gliding down, landing.
+import { OVERWORLD_WIDTH, SKY } from '../core/constants.js';
+import { burst, gameSfx, toast } from '../core/events.js';
+import { clamp } from '../core/math.js';
+import { freeFlight } from '../core/session.js';
+import { player, state } from '../core/state.js';
+import { blood } from '../encounters/blood.js';
+import { dungeonInside } from '../encounters/dungeon.js';
+import { encounterActive } from '../encounters/rules.js';
+import { progress } from './progress.js';
+import { inCave, mouths } from '../world/caves.js';
+import { collides } from '../world/collision.js';
+import { clampY, groundY, layerOf } from '../world/layers.js';
+
+export const FLIGHT = {
+  holdFor: 0.26, // a short press is still a dash
+  climb: 2.2, // seconds from the ground to the clouds
+  sink: 1.5,
+  speed: 540,
+  glide: 330,
+  boost: 1.7, // through a wind ring
+  aboveReach: 0.3, // higher than this, nothing on the ground can hurt you...
+  duringFight: 0.28, // ...and boss fights don't let you get there
+  caveRoof: 0.5,
+};
+export const airborne = (p = player) => (p.alt || 0) > 0;
+const outOfReach = (p) => (p.alt || 0) > FLIGHT.aboveReach && layerOf(p.y) === 'ground' && !encounterActive();
+export const unreachable = () => outOfReach(player);
+const canFly = () => (!!progress().skyborne || freeFlight) && !dungeonInside(player.x, player.y) && blood.state !== 'summoning';
+
+// Walls, water, trees and islands only matter on foot; a cave's rock matters always.
+function blockedInAir(x, y) {
+  if (dungeonInside(x, y) || x > OVERWORLD_WIDTH - player.r) return true;
+  return layerOf(y) === 'deep' && !inCave(x, y, player.r, true);
+}
+// The nearest place to stand, searched in growing circles.
+function landingSpot() {
+  for (let r = 20; r < 1500; r += 22)
+    for (let i = 0; i < 16; i++) {
+      const a = (i * 6.283) / 16 + r,
+        x = player.x + Math.cos(a) * r,
+        y = player.y + Math.sin(a) * r;
+      if (clampY(y, player.r) === y && !blockedInAir(x, y) && !collides(x, y, player.r)) return { x, y };
+    }
+  return null;
+}
+function changeLayer(top, alt, text) {
+  player.y = top + groundY(player.y);
+  player.alt = alt;
+  state.moveTarget = null;
+  gameSfx(top === SKY ? 'spiritRise' : 'dash');
+  if (text) toast(text);
+}
+// Part of the own player's tick (a network guest runs it for itself). mx, my: the direction of the movement keys.
+// Returns true while flying: then it has moved the player, and walking is skipped.
+export function updateFlight(dt, mx, my) {
+  const held = !!state.input.keys[' '],
+    was = player.alt || 0;
+  player.holdFly = held ? (player.holdFly || 0) + dt : 0;
+  player.boost = Math.max(0, (player.boost || 0) - dt);
+  const up = held && canFly() && (was > 0 || (player.holdFly > FLIGHT.holdFor && !(player.slowFor > 0)));
+  player.flying = up;
+  const layer = layerOf(player.y);
+  if (!up && !was) {
+    if (layer !== 'sky' || !collides(player.x, player.y, player.r)) return false;
+    changeLayer(0, 0.97); // nothing under your feet
+    return true;
+  }
+  const roof = layer === 'deep' ? FLIGHT.caveRoof : layer === 'ground' && encounterActive() ? FLIGHT.duringFight : 1;
+  if (!was) {
+    gameSfx('wind');
+    player.dash = 0;
+  }
+  player.alt =
+    up && was < roof ? Math.min(roof, was + dt / FLIGHT.climb) : up && was <= roof ? was : Math.max(0, was - dt / FLIGHT.sink);
+
+  // Flying always moves forward; gliding down only where you steer.
+  const steering = mx || my,
+    speed = (up ? FLIGHT.speed : FLIGHT.glide) * (player.boost > 0 ? FLIGHT.boost : 1) * (player.slowFor > 0 ? player.slowTo : 1);
+  let dx = steering ? mx : up ? Math.cos(player.face) : 0,
+    dy = steering ? my : up ? Math.sin(player.face) : 0;
+  if (player.alt <= 0.06 && !up && (layer !== 'sky' || player.landing) && collides(player.x, player.y, player.r)) {
+    // Nowhere to stand here: drift to the nearest spot.
+    player.alt = 0.06;
+    player.landing ??= landingSpot();
+    if (player.landing) {
+      const d = Math.hypot(player.landing.x - player.x, player.landing.y - player.y) || 1;
+      dx = (player.landing.x - player.x) / d;
+      dy = (player.landing.y - player.y) / d;
+      if (d < 10) {
+        player.x = player.landing.x;
+        player.y = player.landing.y;
+        player.landing = null;
+        return true;
+      }
+    }
+  } else player.landing = null;
+  const nx = clamp(player.x + dx * speed * dt, player.r, OVERWORLD_WIDTH - player.r - 1),
+    ny = clampY(player.y + dy * speed * dt, player.r);
+  if (!blockedInAir(nx, player.y)) player.x = nx;
+  if (!blockedInAir(player.x, ny)) player.y = ny;
+  player.walkBlend = 0;
+
+  if (layer === 'ground' && player.alt >= 1)
+    changeLayer(SKY, 0.5, visitedSky() ? '' : 'ABOVE THE CLOUDS · LAND ON AN ISLAND, OR LET GO TO FALL');
+  else if (layer === 'sky' && !player.alt && collides(player.x, player.y, player.r)) changeLayer(0, 0.97);
+  else if (
+    layer === 'deep' &&
+    player.alt >= FLIGHT.caveRoof &&
+    mouths.some((m) => Math.hypot(m.x - player.x, m.y - groundY(player.y)) < 80)
+  )
+    changeLayer(0, 0.4, 'BACK IN THE DAYLIGHT');
+  if (!player.alt) burst(player.x, player.y + 8, '#bfe6ff', 10);
+  return true;
+}
+const visitedSky = () => progress().waypoints.includes('sky');

@@ -1,8 +1,7 @@
 // Guest: applying snapshots, own movement and hit checks, sending input.
 import { tickEnemyShots } from '../combat/hazards.js';
-import { world } from '../core/constants.js';
+import { followPlayer } from '../core/camera.js';
 import { setEmitMuted } from '../core/events.js';
-import { clamp } from '../core/math.js';
 import { worldSeed } from '../core/seed.js';
 import { NET } from '../core/session.js';
 import {
@@ -24,14 +23,13 @@ import {
   stormZones,
 } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
-import { cameraRight } from '../encounters/dungeon.js';
 import { fights } from '../encounters/fights.js';
 import { worldRevision } from './joinSeed.js';
 import { GUEST_ACTIONS, HAZARD_LISTS, netBadge } from './replication.js';
 import { Interp } from './sync.js';
 import { abilityMove, dash, tickPlayerTimers, updateLocalPlayer } from '../player/movement.js';
 import { steerProjectile } from '../player/spells.js';
-import { H, W, cam } from '../render/canvas.js';
+import { cam } from '../render/canvas.js';
 import { applyEvent } from '../ui/applyEvents.js';
 import { applyProfile, lobbyStartButton, profile, showRoomInfo } from '../ui/lobby.js';
 import { chests } from '../world/chests.js';
@@ -104,6 +102,12 @@ function guestInterp(o, key) {
   }
   return i;
 }
+// Changing layers (or any other big jump) is shown at once instead of sliding across the map.
+function moveShown(interp, now, x, y) {
+  const last = interp.buf.at(-1);
+  if (last && Math.hypot(x - last[1], y - last[2]) > 900) interp.reset(now, x, y);
+  else interp.push(now, x, y);
+}
 function netGuestApply(m) {
   const now = performance.now();
   state.started = m.st;
@@ -137,12 +141,13 @@ function netGuestApply(m) {
         if (jumped) {
           s.avatar.x = s.hostX ?? s.avatar.x;
           s.avatar.y = s.hostY ?? s.avatar.y;
+          s.avatar.alt = 0;
           state.moveTarget = null;
         }
       } else {
         for (const k in p.a) if (k !== 'x' && k !== 'y') s.avatar[k] = p.a[k];
         if (p.a.x !== undefined || p.a.y !== undefined)
-          guestInterp(s, 'p' + s.id).push(now, p.a.x ?? s.avatar.x, p.a.y ?? s.avatar.y);
+          moveShown(guestInterp(s, 'p' + s.id), now, p.a.x ?? s.avatar.x, p.a.y ?? s.avatar.y);
       }
     }
   }
@@ -324,8 +329,7 @@ export function guestUpdate(dt) {
   } finally {
     setEmitMuted(false);
   }
-  cam.x = clamp(player.x - W / 2, 0, Math.max(0, cameraRight() - W));
-  cam.y = clamp(player.y - H / 2, 0, Math.max(0, world.h - H));
+  followPlayer();
 }
 export function netGuestSend(dt) {
   NET.sendAcc += dt;
@@ -343,6 +347,8 @@ export function netGuestSend(dt) {
       wb: +a.walkBlend.toFixed(2),
       rh: +(localSlot.sim.rockHop || 0).toFixed(2),
       tp: a.tp || 0,
+      al: +(a.alt || 0).toFixed(2),
+      fl: !!a.flying,
       hold: !!input.holdAttack,
       aim: { x: Math.round(aim.x), y: Math.round(aim.y) },
     },

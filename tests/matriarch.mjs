@@ -27,14 +27,15 @@ async function solo() {
     const D = window.__riftboundDebug, P = D.peek(), me = P.player, M = P.matriarch, dt = 1 / 60, den = { x: 11450, y: 5150 }, out = {};
     const mom = () => P.enemies.find(e => e.kind === 'matriarch' && e.hp > 0), cubs = () => P.enemies.filter(e => e.kind === 'matriarchCub' && e.hp > 0);
     const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), xp = () => { let t = me.xp; for (let l = 1; l < me.level; l++) t += 1 + 2 * l; return t; };
-    me.max = me.hp = 1e6;
+    me.max = me.hp = 1e6; P.enemies.length = 0; // no wild enemies wandering into the den
     const start = () => { D.teleport(den.x, den.y + 120); D.step(dt, 2); D.interact(); D.step(dt, 110); };
     // Keeps the mother and cubs from acting on their own, to test one attack at a time.
     const freeze = () => { const m = mom(); m.act = 'walk'; m.ai.chargeTo = null; for (const k of ['next', 'swipe', 'slam', 'roar', 'spikes', 'protect', 'stay']) m.ai[k] = 999; M.hazards.length = 0; for (const c of cubs()) { c.act = 'walk'; c.buried = false; c.ai.trick = 999; } };
     const attack = (kind, x, y) => { freeze(); Object.assign(mom(), { x: den.x, y: den.y }); D.teleport(x, y); for (const c of cubs()) { c.x = den.x; c.y = den.y - 400; c.ai.goal = { x: c.x, y: c.y }; } const ai = mom().ai; ai[kind] = 0; ai.next = 0; D.step(dt, 2); ai.next = 999; return M.hazards.filter(h => h.kind === { slam: 'wave', roar: 'roar', spikes: 'spike' }[kind]).map(h => ({ ...h })); };
     const lose = (steps, each = () => {}) => { me.hp = me.max; me.inv = 0; for (let i = 0; i < steps; i++) { each(i); D.step(dt); } return Math.round(me.max - me.hp); };
 
-    start(); out.started = M.state === 'fighting' && cubs().length === 2;
+    const gift = g => cubs().find(c => c.gift === g), now = () => { const h = attack('slam', den.x + 300, den.y)[0], roar = attack('roar', den.x + 250, den.y)[0]; return { deals: +(h.dmg / 62.4).toFixed(3), takes: +mom().takes.toFixed(3), windup: +h.wait.toFixed(2), roar: Math.round(roar.reach), armor: +M.armor.toFixed(1), power: +M.power.toFixed(2), max: mom().max }; };
+    start(); out.blessed = [now()]; M.state = 'asleep'; P.enemies.length = 0; start(); out.started = M.state === 'fighting' && cubs().length === 2; D.step(dt, 240); out.storm = [D.weather().blizzard];
     out.blocksOthers = (() => { D.teleport(7750, 2550); D.interact(); D.step(dt); const busy = P.arena.state === 'idle'; D.teleport(den.x, den.y + 120); return busy; })();
 
     // Groundbreaker: standing still and running away both get hit; a dash or the mage's teleport goes through.
@@ -71,27 +72,34 @@ async function solo() {
 
     // Cub deaths: grief, then more damage dealt and taken, more waves with gaps.
     const strike = () => { freeze(); me.shotDamage = 100; const m = mom(); m.hp = m.max; let best = 0; for (let i = 0; i < 12; i++) { m.x = den.x; m.y = den.y; D.teleport(den.x + 130, den.y); D.aim(m.x, m.y); me.energy = 100; const hp = m.hp; D.cast(0); D.step(dt, 40); const d = hp - m.hp; if (d > 0 && (!best || d < best)) best = d; } return best; };
-    const slam = () => { const w = attack('slam', den.x + 300, den.y); out.waves.push(w.length); out.gaps = (out.gaps ?? true) && w.every(h => h.gap !== null); return w[0].dmg; };
+    const slam = () => { const w = attack('slam', den.x + 300, den.y); out.waves.push(w.length); out.gaps = (out.gaps ?? true) && w.every(h => h.gap !== null); const waits = w.map(h => h.wait); (out.spans ??= []).push(+(Math.max(...waits) - Math.min(...waits)).toFixed(2));
+      // On foot, without dashing: walk from opening to opening, ten times. Nothing may hit.
+      const walked = []; for (let k = 0; k < 10; k++) { attack('slam', den.x + 300, den.y); walked.push(lose(400, () => { const h = M.hazards.filter(h => h.kind === 'wave').find(h => 50 + (h.age - h.wait) * 235 < Math.hypot(me.x - den.x, me.y - den.y) + 24); if (h) D.moveTo(den.x + Math.cos(h.gap) * 300, den.y + Math.sin(h.gap) * 300); })); D.moveTo(null); } (out.walked ??= []).push(walked.filter(Boolean).length);
+      return w[0].dmg; };
     const kill = c => { c.buried = false; c.act = 'walk'; c.hp = 1; D.teleport(c.x - 70, c.y); D.aim(c.x, c.y); me.energy = 100; for (let i = 0; i < 60 && c.hp > 0; i++) { D.aim(c.x, c.y); if (i % 30 === 0) D.cast(0); D.step(dt); } };
-    const dmg = [attack('slam', den.x + 300, den.y)[0].dmg], taken = [strike()]; const xp0 = xp();
-    kill(cubs()[0]); out.mourns = mom()?.act === 'mourn'; out.cubXp = xp() - xp0; taken.push(strike()); dmg.push(slam());
-    kill(cubs()[0]); taken.push(strike()); dmg.push(slam());
-    out.deals = dmg.map(d => +(d / dmg[0]).toFixed(2)); out.takes = taken.map(d => +(d / taken[0]).toFixed(2));
+    // The blessings: frost = less damage taken and growing armor, fury = more damage, faster and wider; stronger with time.
+    freeze(); D.step(dt, 60 * 30); out.blessed.push(now());
+    const taken = [strike()]; const xp0 = xp();
+    kill(gift('frost')); out.mourns = mom()?.act === 'mourn'; out.cubXp = xp() - xp0; out.half = [+mom().takes.toFixed(2)]; freeze(); D.step(dt, 60 * 9); out.half.push(+mom().takes.toFixed(2)); slam(); out.blessed.push(now());
+    kill(gift('fury')); slam(); freeze(); D.step(dt, 60); out.blessed.push(now()); taken.push(strike()); out.takesMore = taken[1] / taken[0];
     // Enraged: standing in the gap of each wave is safe.
     const w = attack('slam', den.x + 300, den.y); out.gapSafe = lose(400, () => { const h = M.hazards.filter(h => h.kind === 'wave').find(h => 50 + (h.age - h.wait) * 235 < 330); if (h) D.teleport(den.x + Math.cos(h.gap) * 300, den.y + Math.sin(h.gap) * 300); });
     D.render();
 
     // Victory: reward once, she is gone for a while; leaving or dying resets her.
     const bag = P.bag.length, m = mom(); m.hp = 1; freeze(); D.teleport(m.x + 130, m.y); D.aim(m.x, m.y); me.energy = 100; D.cast(0); D.step(dt, 60);
-    out.won = M.state === 'away'; out.relic = P.bag.slice(bag).map(i => i.name).find(n => /Matriarch/.test(n)); out.cleared = !P.enemies.some(e => e.matriarchMob);
-    M.returnIn = 0.01; D.step(dt, 3); start(); D.teleport(den.x, den.y + 1200); D.step(dt, 240); out.leavingResets = M.state === 'asleep' && !P.enemies.some(e => e.matriarchMob);
+    out.fell = M.state === 'fallen' && P.ancient.state === 'farewell' && P.bag.length === bag; out.cleared = !P.enemies.some(e => e.matriarchMob);
+    P.ancient.state = 'quiet'; P.ancient.cubs.length = 0; M.state = 'asleep'; D.step(dt, 3); start(); D.teleport(den.x, den.y + 1200); D.step(dt, 240); D.step(dt, 240); out.storm.push(D.weather().blizzard); out.leavingResets = M.state === 'asleep' && !P.enemies.some(e => e.matriarchMob);
     start(); me.max = me.hp = 50; let i = 0; while (!P.dead && i++ < 3000) { me.inv = 0; D.step(dt); } D.step(dt, 300); out.deathResets = M.state === 'asleep' && !P.enemies.some(e => e.matriarchMob);
     return out;
   });
   await b.close();
   check(r.started, 'E did not start the fight with two cubs');
   check(r.blocksOthers, 'the arena started during the fight');
-  check(r.waves.join() === '1,2,3' && r.gaps, `waves per dead cub: ${r.waves}, gaps ${r.gaps}`);
+  check(r.waves.join() === '1,4,5' && r.gaps, `waves per dead cub: ${r.waves}, gaps ${r.gaps}`);
+  check(r.spans.join() === '1.05,2.1', `the rings take ${r.spans} s instead of 1.05 and 2.1`);
+  check(r.walked.every(n => n === 0), `walking through the openings was hit in ${r.walked} of 10 tries`);
+  check(r.storm[0] > 0.8 && r.storm[1] < 0.1, `the snow must turn into a blizzard during the fight and calm down after it: ${r.storm}`);
   check(r.waveStill > 0 && r.waveRun > 0, `the ring must hit those who stand (${r.waveStill}) or run (${r.waveRun})`);
   check(r.waveDash === 0 && r.waveTeleport === 0, `dash/teleport through the ring still hurt: ${r.waveDash}/${r.waveTeleport}`);
   check(r.roarFront > 0 && r.roarBehind === 0, `roar: in front ${r.roarFront}, behind ${r.roarBehind}`);
@@ -103,10 +111,16 @@ async function solo() {
   check(r.hidden && r.holdsGround, `hurt cubs hide ${r.hidden}, mother holds her ground ${r.holdsGround}`);
   check(r.charged && r.leftBehind > 200 && r.reached < 160, `charge ${r.charged}, other cub left ${r.leftBehind} behind, ends ${r.reached} from the digger`);
   check(r.mourns && r.cubXp > 0, `cub death: mourns ${r.mourns}, XP ${r.cubXp}`);
-  check(r.deals.join() === '1,1.4,1.75', `damage dealt: ${r.deals}`);
-  check(r.takes.join() === '1,1.3,1.6', `damage taken: ${r.takes}`);
+  const [early, late, oneLeft, none] = r.blessed, near = (a, b) => Math.abs(a - b) < 0.03;
+  check(near(early.deals, 1 + 0.2 * early.power) && early.deals >= 1.2 && near(early.takes, (1 - 0.2 * early.power) * 100 / (100 + early.armor)), `blessings: ${JSON.stringify(early)}`);
+  check(late.power > early.power + 0.15 && late.deals > early.deals && late.takes < early.takes && late.armor > early.armor + 5, `they must grow: ${JSON.stringify([early, late])}`);
+  check(r.half[0] < 1.1 && r.half[1] === 1.3 && oneLeft.armor === 0, `frost must fade after that cub's death: takes ${r.half}`);
+  check(near(oneLeft.deals, 1.4 * (1 + 0.2 * oneLeft.power)), `rage while the fury cub lives: ${JSON.stringify(oneLeft)}`);
+  check(near(none.deals, 1.75) && none.takes === 1.6 && r.takesMore > 2, `no blessings left: ${JSON.stringify(none)}, takes x${r.takesMore}`);
+  check(early.windup === 0.99 && none.windup === 0.88 && early.roar === 611 && none.roar === 470, `windup ${early.windup}/${none.windup}, roar ${early.roar}/${none.roar}`);
+  check(early.max === 15600 && oneLeft.max === 13000, `maximum health ${early.max} > ${oneLeft.max}`);
   check(r.gapSafe === 0, `standing in the gaps still cost ${r.gapSafe}`);
-  check(r.won && r.relic && r.cleared, `victory: won ${r.won}, relic ${r.relic}, cleared ${r.cleared}`);
+  check(r.fell && r.cleared, `her death must start the farewell: ${r.fell}, cleared ${r.cleared}`);
   check(r.leavingResets && r.deathResets, `reset: leaving ${r.leavingResets}, dying ${r.deathResets}`);
   return r;
 }
@@ -140,7 +154,7 @@ async function online() {
   const hp = await host.evaluate(() => window.__riftboundDebug.peek().enemies.find(e => e.kind === 'matriarch')?.max);
   check(view.state === 'fighting' && view.mobs === 3 && view.bar === 'block', `guest view: ${JSON.stringify(view)}`);
   check(seen.kinds.size >= 2 && seen.hits > 0, `guest saw ${[...seen.kinds]} and was hit ${seen.hits} times`);
-  check(hp === Math.round(13000 * 1.75), `health for two players: ${hp}`);
+  check(hp === Math.round(13000 * 1.75 * 1.2), `health for two players: ${hp}`);
   await b1.close(); await b2.close();
   return { room, attacksSeenByGuest: [...seen.kinds], guestHits: seen.hits, hp };
 }

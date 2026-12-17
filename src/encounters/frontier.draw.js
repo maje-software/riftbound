@@ -7,15 +7,14 @@ import { worldBloodAmount } from './blood.js';
 import { frontierEncounter, frontierHazards, frontierSites } from './frontier.js';
 import { progress } from '../player/progress.js';
 import { H, W, cam, ctx } from '../render/canvas.js';
-import { terrainCanvas } from '../render/ground.js';
+import { drawSprite, finishSprite, spriteFrom, startSprite } from '../render/sprites.js';
+import { landClear } from '../world/city.js';
 import { discovered, discoveries, wildDecor } from '../world/discoveries.js';
 import { regions } from '../world/regions.js';
 import { waypoints } from '../world/waypoints.js';
 
 function frontierSprite(id, variant) {
-  const c = terrainCanvas(180, 240),
-    g = c.getContext('2d');
-  g.translate(90, 210);
+  const g = startSprite();
   const r = () => frontArtRng();
   g.lineCap = 'round';
   g.lineJoin = 'round';
@@ -140,16 +139,14 @@ function frontierSprite(id, variant) {
       g.stroke();
     }
   }
-  return c;
+  return finishSprite();
 }
 const frontierSprites = {};
 const landmarkSprites = {};
 const frontierDecor = [];
 export const deepSprites = {};
 function makeDeepSprite(reg, v) {
-  const c = terrainCanvas(210, 280),
-    g = c.getContext('2d');
-  g.translate(105, 235);
+  const g = startSprite();
   const color = reg.color;
   g.lineJoin = 'round';
   g.lineCap = 'round';
@@ -298,25 +295,25 @@ function makeDeepSprite(reg, v) {
       g.stroke();
     }
   }
-  return c;
+  return finishSprite();
 }
 const bloodDeepSprites = {};
 function* nearbyDecor() {
-  for (let y = Math.floor((cam.y - 100) / decorCell); y <= Math.floor((cam.y + H + 400) / decorCell); y++)
-    for (let x = Math.floor((cam.x - 210) / decorCell); x <= Math.floor((cam.x + W + 210) / decorCell); x++)
+  for (let y = Math.floor((cam.y - 100) / decorCell); y <= Math.floor((cam.y + H + 520) / decorCell); y++)
+    for (let x = Math.floor((cam.x - 300) / decorCell); x <= Math.floor((cam.x + W + 300) / decorCell); x++)
       yield* decorBuckets.get(x + ',' + y) || [];
 }
 function drawDeepLand() {
   const t = state.time;
   for (const o of nearbyDecor()) {
-    if (o.x < cam.x - 210 || o.x > cam.x + W + 210 || o.y < cam.y - 100 || o.y > cam.y + H + 400) continue;
+    if (o.x < cam.x - 300 || o.x > cam.x + W + 300 || o.y < cam.y - 100 || o.y > cam.y + H + 520) continue;
     const q = o.scale,
       red = worldBloodAmount();
-    if (red < 1) ctx.drawImage(deepSprites[o.region][o.variant], o.x - 105 * q, o.y - 235 * q, 210 * q, 280 * q);
+    if (red < 1) drawSprite(deepSprites[o.region][o.variant], o.x, o.y, q);
     if (red > 0) {
       ctx.save();
       ctx.globalAlpha = red;
-      ctx.drawImage(bloodDeepSprites[o.region][o.variant], o.x - 105 * q, o.y - 235 * q, 210 * q, 280 * q);
+      drawSprite(bloodDeepSprites[o.region][o.variant], o.x, o.y, q);
       ctx.restore();
     }
     if (o.variant === 0) {
@@ -348,7 +345,7 @@ function drawDeepLand() {
       ctx.fillStyle = '#282333';
       ctx.fillRect(Math.cos(a) * 74 - 5, Math.sin(a) * 32 - 5, 10, 10);
     }
-    ctx.drawImage(deepSprites[o.region][2], -70, -176, 140, 187);
+    drawSprite(deepSprites[o.region][2], 0, -19, 2 / 3);
     ctx.strokeStyle = o.color;
     ctx.lineWidth = 2;
     ctx.globalAlpha = found ? 0.4 : 0.8;
@@ -392,9 +389,8 @@ export function drawFrontierLand() {
     }
   }
   for (const o of frontierDecor) {
-    if (o.x < cam.x - 155 || o.x > cam.x + W + 155 || o.y < cam.y - 40 || o.y > cam.y + H + 340) continue;
-    const q = o.scale;
-    ctx.drawImage(frontierSprites[o.id][o.variant], o.x - 90 * q, o.y - 210 * q, 180 * q, 240 * q);
+    if (o.x < cam.x - 220 || o.x > cam.x + W + 220 || o.y < cam.y - 40 || o.y > cam.y + H + 340) continue;
+    drawSprite(frontierSprites[o.id][o.variant], o.x, o.y, o.scale);
   }
   for (const w of waypoints) {
     if (Math.abs(w.x - cam.x - W / 2) > W / 2 + 80 || Math.abs(w.y - cam.y - H / 2) > H / 2 + 100) continue;
@@ -425,7 +421,7 @@ export function drawFrontierLand() {
     if (Math.abs(site.x - cam.x - W / 2) > W / 2 + 450 || Math.abs(site.y - cam.y - H / 2) > H / 2 + 450) continue;
     ctx.save();
     ctx.translate(site.x, site.y);
-    ctx.drawImage(landmarkSprites[site.id], -220, -480 + Math.sin(state.time * 0.7) * 5);
+    drawSprite(landmarkSprites[site.id], 0, -165 + Math.sin(state.time * 0.7) * 5);
     ctx.strokeStyle = site.color + '55';
     ctx.lineWidth = 4;
     ctx.beginPath();
@@ -598,9 +594,7 @@ export function setupFrontierDraw() {
   for (const id of ['spore', 'glass', 'cinder', 'forest'])
     frontierSprites[id] = Array.from({ length: 5 }, (_, i) => frontierSprite(id, i));
   for (const site of frontierSites) {
-    const c = terrainCanvas(440, 360),
-      g = c.getContext('2d');
-    g.translate(220, 315);
+    const g = startSprite();
     g.lineJoin = 'round';
     const color = site.color;
     g.fillStyle = '#07081270';
@@ -619,7 +613,7 @@ export function setupFrontierDraw() {
       glow.addColorStop(0, '#71e7b844');
       glow.addColorStop(1, '#71e7b800');
       g.fillStyle = glow;
-      g.fillRect(-205, -310, 410, 330);
+      g.fillRect(-205, -360, 410, 410);
       for (let i = -3; i <= 3; i++) {
         const x = i * 47,
           h = 170 - Math.abs(i) * 26;
@@ -739,7 +733,7 @@ export function setupFrontierDraw() {
       g.closePath();
       g.fill();
     }
-    landmarkSprites[site.id] = c;
+    landmarkSprites[site.id] = finishSprite();
   }
   for (const site of frontierSites) {
     const range =
@@ -748,25 +742,24 @@ export function setupFrontierDraw() {
         : site.id === 'spore'
           ? [sporeBorder + 100, glassBorder - 100, 100, world.h - 100]
           : [glassBorder + 100, world.w - 100, 100, world.h - 100];
-    for (let i = 0; i < 145; i++) {
+    for (let i = 0; i < 117; i++) {
       const x = range[0] + frontArtRng() * (range[1] - range[0]),
         y = range[2] + frontArtRng() * (range[3] - range[2]);
-      if (Math.hypot(x - site.x, y - site.y) < 470) continue;
+      if (Math.hypot(x - site.x, y - site.y) < 470 || !landClear(x, y, 45, true)) continue;
       frontierDecor.push({ x, y, id: site.id, variant: i % 5, scale: 0.7 + frontArtRng() * 0.85 });
     }
   }
   frontierDecor.sort((a, b) => a.y - b.y);
   for (const reg of regions) deepSprites[reg.id] = Array.from({ length: 4 }, (_, i) => makeDeepSprite(reg, i));
   for (const reg of regions)
-    bloodDeepSprites[reg.id] = deepSprites[reg.id].map((src) => {
-      const c = terrainCanvas(src.width, src.height),
-        g = c.getContext('2d');
-      g.drawImage(src, 0, 0);
-      g.globalCompositeOperation = 'source-atop';
-      g.fillStyle = '#a90038a6';
-      g.fillRect(0, 0, c.width, c.height);
-      return c;
-    });
+    bloodDeepSprites[reg.id] = deepSprites[reg.id].map((src) =>
+      spriteFrom(src, (g, w, h) => {
+        g.drawImage(src, 0, 0);
+        g.globalCompositeOperation = 'source-atop';
+        g.fillStyle = '#a90038a6';
+        g.fillRect(0, 0, w, h);
+      }),
+    );
   for (const o of wildDecor) {
     const key = Math.floor(o.x / decorCell) + ',' + Math.floor(o.y / decorCell);
     if (!decorBuckets.has(key)) decorBuckets.set(key, []);

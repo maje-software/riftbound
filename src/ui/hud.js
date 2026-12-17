@@ -1,5 +1,6 @@
 // The HUD, derived from state about 10 times a second.
 import { shadowBorder, sporeBorder, whiteBorder } from '../core/constants.js';
+import { freeFlight } from '../core/session.js';
 import { localSlot, lootState, player, skills, slots, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { dungeon, dungeonHint, dungeonInside, dungeonRooms } from '../encounters/dungeon.js';
@@ -8,12 +9,16 @@ import { frontierEncounter, frontierSites } from '../encounters/frontier.js';
 import { voidEncounter } from '../encounters/null.js';
 import { ritual } from '../encounters/ritual.js';
 import { expansionHint } from '../player/interact.js';
-import { count } from '../player/progress.js';
+import { count, progress } from '../player/progress.js';
 import { frontierHint, openFrontPanel } from './frontierPanel.js';
 import { syncClassHud } from './lobby.js';
 import { arenaHud } from './panels.js';
+import { hallAt } from '../world/caves.js';
+import { CITY, inCity } from '../world/city.js';
+import { layerOf } from '../world/layers.js';
 import { arena, boss, cows, enemies, npcs, shards, shrine } from '../world/map.js';
 import { regionAt, regionWeights, regions } from '../world/regions.js';
+import { islandAt, windRings } from '../world/sky.js';
 
 function updateDungeonHud() {
   const el = document.getElementById('dungeonHud'),
@@ -139,6 +144,7 @@ function updateBossCard() {
   bossCard.style.display = bar ? 'block' : 'none';
   if (!bar) return;
   bossCard.classList.toggle('angry', !!bar.angry);
+  bossCard.classList.toggle('spirit', !!bar.spirit);
   bossCard.querySelector('.kicker').textContent = bar.title;
   bossCard.querySelector('.status').textContent = bar.status;
   bossCard.querySelector('.fill').style.width = 100 * bar.share + '%';
@@ -151,6 +157,7 @@ function updateBossCard() {
     el.classList.toggle('dead', p.share <= 0);
     el.querySelector('em').textContent = p.name;
     el.querySelector('b').style.width = 100 * p.share + '%';
+    el.querySelector('b').style.background = p.color || '';
   });
 }
 const voidBar = document.getElementById('voidbar'),
@@ -270,25 +277,46 @@ export function renderHud() {
   }
 }
 const frontHud = document.createElement('div');
+const ISLAND_NAMES = {
+  sanctum: 'The Sanctum',
+  meadow: 'Drifting meadow',
+  ruin: 'Fallen colonnade',
+  crystal: 'Crystal garden',
+  storm: 'Storm island',
+};
 function updateFrontierHud() {
   if (dungeonInside(player.x, player.y)) {
     document.getElementById('frontRegion').textContent = 'THE VERDANT COVENANT';
     document.getElementById('frontEvent').textContent = 'Instanced dungeon · 25–30';
     return;
   }
+  document.getElementById('flyHint').hidden = !progress().skyborne && !freeFlight;
+  const layer = layerOf(player.y);
+  if (layer !== 'ground') {
+    const sky = layer === 'sky',
+      place = sky ? islandAt(player.x, player.y) : hallAt(player.x, player.y);
+    document.getElementById('frontRegion').textContent = sky ? 'THE SKYREACH' : 'THE UNDERROADS';
+    document.getElementById('frontEvent').textContent = sky
+      ? `${ISLAND_NAMES[place?.kind] || 'Open sky'} · ${(progress().rings || []).length}/${windRings.length} wind rings`
+      : place?.name || 'Between the halls';
+    return;
+  }
   const r = regionAt(player.x, player.y),
     f = frontierEncounter;
   const weights = regionWeights(player.x, player.y),
     order = weights.map((w, i) => ({ w, i })).sort((a, b) => b.w - a.w);
-  document.getElementById('frontRegion').textContent =
-    order[1].w > 0.22
+  document.getElementById('frontRegion').textContent = inCity(player.x, player.y)
+    ? CITY.name + ' · SAFE'
+    : order[1].w > 0.22
       ? regions[order[0].i].name.toUpperCase() + ' / ' + regions[order[1].i].name.toUpperCase()
       : r.name.toUpperCase();
   document.getElementById('frontEvent').textContent = f.active
     ? `${frontierSites.find((s) => s.id === f.site)?.title} · Wave ${f.wave}/3`
     : f.starfall
       ? `Starfall · ${Math.ceil(f.starfall.left)}s · ${f.starfall.fragments.filter((f) => f.got).length}/3`
-      : '';
+      : fights()
+          .map((f) => f.status?.())
+          .find(Boolean) || '';
 }
 let partyEl = null;
 function renderPartyFrames() {

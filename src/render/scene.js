@@ -1,44 +1,41 @@
 // draw(): the whole frame, in order. Minimap and vignette.
 import { ABYSS_BORDER, NORTH_EXPANSION, ORIGINAL_WORLD_H, OVERWORLD_WIDTH, world } from '../core/constants.js';
 import { terrainSmooth } from '../core/math.js';
-import {
-  asPlayer,
-  bloodArcFx,
-  damageNumbers,
-  enemyShots,
-  localSlot,
-  particles,
-  pickups,
-  player,
-  projectiles,
-  slots,
-  state,
-} from '../core/state.js';
+import { player } from '../core/state.js';
 import { blood, worldBloodAmount } from '../encounters/blood.js';
 import { drawDungeonScene } from '../encounters/dungeon.draw.js';
 import { dungeonEntrance, dungeonInside } from '../encounters/dungeon.js';
-import { fightOf, fights } from '../encounters/fights.js';
 import { drawGate } from '../encounters/gate.draw.js';
-import { rarityColors } from '../items/gear.js';
-import { lootItems } from '../items/loot.js';
 import { count } from '../player/progress.js';
-import { drawAbilityFx, drawAfflictions, drawMinions, drawZones } from './abilities.js';
+import { drawCombat, drawParty, drawTradersAndChests } from './actors.js';
 import { H, W, cam, ctx } from './canvas.js';
-import { drawCow, drawCreature } from './creatures.js';
+import { drawDeepScene } from './caves.js';
+import { drawCity, drawPerson } from './city.js';
 import { setShakeValue, shake } from './effects.js';
 import { encounterArt } from './encounterArt.js';
-import { drawContinuousGround, terrainCanvas } from './ground.js';
+import { drawContinuousGround } from './ground.js';
+import { drawMinimap } from './minimap.js';
 import { drawMountain } from './mountain.js';
-import { drawClassShot, drawPlayerOverlay, drawPlayerRing, drawSamurai } from './players.js';
+import { drawCaveMouths, drawLedges } from './outlands.js';
+import { drawRivers } from './rivers.js';
+import { drawCloudVeil, drawSkyScene } from './sky.js';
 import { drawFloatingMonument, drawWeirdTree } from './trees.js';
-import { drawLightning, drawWeather, weather } from './weather.js';
-import { chestGuardCount, chestOpened, chests } from '../world/chests.js';
-import { boss, cows, enemies, merchant, npcs, shards, shrine, structures, trees } from '../world/map.js';
+import { drawTravellers } from './war.js';
+import { drawLightning, drawWeather } from './weather.js';
+import { landClear } from '../world/city.js';
+import { layerOf } from '../world/layers.js';
+import { npcs, shards, shrine, structures, trees } from '../world/map.js';
 
-let vignetteCache = null;
 export function draw() {
   if (dungeonInside(player.x, player.y)) {
     drawDungeonScene();
+    return;
+  }
+  const layer = layerOf(player.y);
+  if (layer !== 'ground') {
+    if (layer === 'sky') drawSkyScene();
+    else drawDeepScene();
+    if (blood.state !== 'summoning') drawMinimap();
     return;
   }
   if (W > world.w || H > world.h || shake > 0) {
@@ -52,11 +49,16 @@ export function draw() {
   }
   ctx.translate(-cam.x, -cam.y);
   drawContinuousGround();
+  drawRivers();
+  drawCity();
   if (Math.abs(dungeonEntrance.x - cam.x - W / 2) < W / 2 + 400 && Math.abs(dungeonEntrance.y - cam.y - H / 2) < H / 2 + 480)
     drawGate(dungeonEntrance.x, dungeonEntrance.y);
   const art = Object.values(encounterArt());
   for (const a of art) a.ground?.();
   drawMountain();
+  drawTravellers();
+  drawCaveMouths();
+  drawLedges();
   // NEW NORTHERN BIOME: the Crimson-Frost Abyss, a scorched red-and-blue demon realm.
   const hellTop = Math.max(0, cam.y - 40),
     hellBottom = Math.min(ABYSS_BORDER, cam.y + H + 40);
@@ -64,7 +66,7 @@ export function draw() {
     for (let i = 0; i < 26; i++) {
       const x = 160 + ((i * 487) % 6100),
         y = 80 + ((i * 173) % 1040);
-      if (x < cam.x - 100 || x > cam.x + W + 100 || y < hellTop - 80 || y > hellBottom + 80) continue;
+      if (x < cam.x - 100 || x > cam.x + W + 100 || y < hellTop - 80 || y > hellBottom + 80 || !landClear(x, y, 50)) continue;
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate((i % 5) * 0.37);
@@ -84,7 +86,7 @@ export function draw() {
     for (let i = 0; i < 42; i++) {
       const x = 95 + ((i * 311) % 6200),
         y = 55 + ((i * 251) % 1090);
-      if (x < cam.x - 70 || x > cam.x + W + 70 || y < hellTop - 70 || y > hellBottom + 70) continue;
+      if (x < cam.x - 70 || x > cam.x + W + 70 || y < hellTop - 70 || y > hellBottom + 70 || !landClear(x, y, 25)) continue;
       const r = 12 + ((i * 7) % 18);
       ctx.save();
       ctx.translate(x, y);
@@ -175,29 +177,15 @@ export function draw() {
   // Shadows precede the tall trees, whose original trunk collision radii stay intact.
   const visibleTrees = trees.filter(
     (t) =>
-      t.x + 100 * t.scale >= cam.x - 10 &&
-      t.x - 100 * t.scale <= cam.x + W + 10 &&
+      t.x + 175 * t.scale >= cam.x - 10 &&
+      t.x - 175 * t.scale <= cam.x + W + 10 &&
       t.y + 30 * t.scale >= cam.y - 10 &&
-      t.y - 235 * t.scale <= cam.y + H + 10,
+      t.y - 335 * t.scale <= cam.y + H + 10,
   );
   for (const t of visibleTrees) drawWeirdTree(t);
-  drawExpansionObjects(inView);
-  // Keep residents
-  for (const n of npcs) {
-    if (!inView(n.x, n.y, 55)) continue;
-    ctx.fillStyle = '#172c3b';
-    ctx.beginPath();
-    ctx.arc(n.x, n.y, 11, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#d9b88a';
-    ctx.beginPath();
-    ctx.arc(n.x, n.y - 7, 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#f0d69b';
-    ctx.font = '10px system-ui';
-    ctx.textAlign = 'center';
-    ctx.fillText(n.name, n.x, n.y - 22);
-  }
+  drawTradersAndChests(inView);
+  // The people of the Keep and of Hearthmere
+  for (const n of npcs) if (inView(n.x, n.y, 55)) drawPerson(n);
   // shard pedestals
   shards.forEach((s, i) => {
     if (!inView(s.x, s.y, 55)) return;
@@ -257,164 +245,7 @@ export function draw() {
     ctx.fillText('BEACON', 0, 57);
     ctx.restore();
   }
-  // peaceful cattle grazing across the Sunlit Plains
-  for (const cow of cows) if (cow.hp > 0 && inView(cow.x, cow.y, 45)) drawCow(cow);
-  // enemies
-  for (const en of enemies)
-    if (en.hp > 0 && inView(en.x, en.y, (en.r || 24) + (encounterArt()[fightOf(en)?.id]?.reach || 35))) {
-      drawCreature(en, false);
-      drawAfflictions(en);
-    }
-  if (boss.alive && inView(boss.x, boss.y, (boss.r || 40) + 40)) drawCreature(boss, true);
-  drawZones(inView);
-  drawMinions(inView);
-  for (const p of projectiles) {
-    if (inView(p.x, p.y, 40)) drawClassShot(p);
-  }
-  for (const p of enemyShots) {
-    if (!inView(p.x, p.y, 24)) continue;
-    if (p.arenaShot) {
-      ctx.fillStyle = '#a176ed';
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, 6.283);
-      ctx.fill();
-      ctx.strokeStyle = '#d6baff';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    } else if (p.blood) {
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(Math.atan2(p.vy, p.vx));
-      ctx.shadowBlur = 14;
-      ctx.shadowColor = '#ff3559';
-      ctx.fillStyle = '#ff6a81';
-      ctx.beginPath();
-      ctx.moveTo(p.r + 3, 0);
-      ctx.quadraticCurveTo(-1, -p.r * 1.08, -p.r * 0.84, 0);
-      ctx.quadraticCurveTo(-1, p.r * 1.08, p.r + 3, 0);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(151,0,27,.7)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(-p.r * 0.5, 0);
-      ctx.lineTo(-p.r * 1.9, 0);
-      ctx.stroke();
-      ctx.restore();
-    } else {
-      ctx.shadowBlur = 15;
-      ctx.shadowColor = p.damage > 10 ? '#d8f6ff' : '#ff527c';
-      ctx.fillStyle = p.damage > 10 ? '#e7fbff' : '#ff8198';
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.shadowBlur = 0;
-    }
-  }
-  for (const arc of bloodArcFx) {
-    if (
-      Math.max(arc.x1, arc.x2) < cam.x - 40 ||
-      Math.min(arc.x1, arc.x2) > cam.x + W + 40 ||
-      Math.max(arc.y1, arc.y2) < cam.y - 40 ||
-      Math.min(arc.y1, arc.y2) > cam.y + H + 40
-    )
-      continue;
-    const alpha = Math.max(0, arc.life / arc.max);
-    const dx = arc.x2 - arc.x1,
-      dy = arc.y2 - arc.y1,
-      len = Math.hypot(dx, dy) || 1,
-      nx = -dy / len,
-      ny = dx / len;
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(92,0,20,.85)';
-    ctx.lineWidth = 6 * arc.power;
-    ctx.beginPath();
-    ctx.moveTo(arc.x1, arc.y1);
-    for (let s = 1; s <= 4; s++) {
-      const t = s / 4,
-        j = Math.sin(state.time * 35 + s + arc.jitter) * 10 * arc.power;
-      ctx.lineTo(arc.x1 + dx * t + nx * j, arc.y1 + dy * t + ny * j);
-    }
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,63,98,.95)';
-    ctx.lineWidth = 2.6 * arc.power;
-    ctx.stroke();
-    ctx.restore();
-  }
-  // glowing rewards, combat particles, and click destination marker
-  for (const item of pickups) {
-    if (item.pid !== undefined && item.pid !== localSlot.id) continue;
-    if (!inView(item.x, item.y, 26)) continue;
-    const data = lootItems[item.type] || lootItems.xp;
-    ctx.save();
-    ctx.translate(item.x, item.y + Math.sin(state.time * 5 + (item.bob || 0)) * 2);
-    const rr = item.type === 'bloodChainWeapon' ? 10 : 6 + Math.sin(state.time * 8 + (item.bob || 0)) * 1.2;
-    ctx.shadowBlur = item.type === 'bloodChainWeapon' ? 26 : 18;
-    ctx.shadowColor = data.color;
-    ctx.fillStyle = data.color;
-    ctx.beginPath();
-    ctx.arc(0, 0, rr, 0, Math.PI * 2);
-    ctx.fill();
-    if (item.type === 'bloodChainWeapon') {
-      ctx.strokeStyle = '#ffd2da';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 0, rr + 4 + Math.sin(state.time * 6) * 1.5, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = '#1c1b29';
-    ctx.font = item.type === 'bloodChainWeapon' ? 'bold 12px system-ui' : 'bold 9px system-ui';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(data.icon, 0, 0);
-    ctx.restore();
-  }
-  for (const p of particles) {
-    if (!inView(p.x, p.y, 20)) continue;
-    ctx.globalAlpha = Math.max(0, p.life / p.max);
-    ctx.fillStyle = p.color;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  }
-  if (state.moveTarget) {
-    ctx.save();
-    ctx.strokeStyle = '#b5fff0';
-    ctx.globalAlpha = 0.8;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(state.moveTarget.x, state.moveTarget.y, 10 + Math.sin(state.time * 8) * 2, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(state.moveTarget.x - 5, state.moveTarget.y);
-    ctx.lineTo(state.moveTarget.x + 5, state.moveTarget.y);
-    ctx.moveTo(state.moveTarget.x, state.moveTarget.y - 5);
-    ctx.lineTo(state.moveTarget.x, state.moveTarget.y + 5);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // floating damage numbers
-  for (const n of damageNumbers) {
-    if (!inView(n.x, n.y, 35)) continue;
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, n.life / n.max);
-    ctx.font = '900 19px system-ui';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.shadowBlur = n.flash > 0 ? 18 : 7;
-    ctx.shadowColor = n.flash > 0 ? '#fff2a8' : '#ffb35c';
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = '#251b20';
-    ctx.strokeText(n.text, n.x, n.y);
-    ctx.fillStyle = n.flash > 0 ? '#fff8cf' : n.color || '#ffd18a';
-    ctx.fillText(n.text, n.x, n.y);
-    ctx.restore();
-  }
-  drawAbilityFx(inView);
+  drawCombat(inView);
   if (blood.state === 'defeated' && blood.after > 0) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, blood.after / 3);
@@ -428,17 +259,7 @@ export function draw() {
     ctx.restore();
   }
   for (const a of art) a.above?.();
-  // Red demon samurai, with independent gun aim and death animation.
-  // Teammates first, the local player on top. In multiplayer every player stands on a ring of their colour.
-  if (slots.length > 1) for (const s of slots) if (!s.sim.dead || s.sim.downed) drawPlayerRing(s);
-  for (const s of slots)
-    if (s !== localSlot)
-      asPlayer(s, () => {
-        drawSamurai();
-        drawPlayerOverlay(s);
-      });
-  drawSamurai();
-  if (state.downed) drawPlayerOverlay(localSlot);
+  drawParty();
   // world boundary
   ctx.strokeStyle = '#17212c';
   ctx.lineWidth = 8;
@@ -446,123 +267,7 @@ export function draw() {
   ctx.restore();
   drawWeather();
   drawLightning();
+  drawCloudVeil();
   for (const a of art) a.screen?.();
-  if (blood.state === 'summoning') return;
-  // minimap
-  const mw = 130,
-    mh = 94,
-    mx = W - mw - 20,
-    my = H - mh - 18;
-  ctx.fillStyle = worldBloodAmount() > 0 ? '#310b18dd' : '#07131dcc';
-  ctx.fillRect(mx, my, mw, mh);
-  ctx.strokeStyle = worldBloodAmount() > 0 ? '#c94b6088' : '#92c6bd88';
-  ctx.strokeRect(mx, my, mw, mh);
-  const dot = (x, y, c, r = 3) => {
-    ctx.fillStyle = c;
-    ctx.beginPath();
-    ctx.arc(mx + (x / OVERWORLD_WIDTH) * mw, my + (y / world.h) * mh, r, 0, Math.PI * 2);
-    ctx.fill();
-  };
-  for (const f of fights()) for (const mark of f.marks?.() || []) dot(...mark);
-  dot(merchant.x, merchant.y, '#e5b962', 3);
-  for (const s of slots)
-    if (s !== localSlot && !s.sim.dead) if (!dungeonInside(s.avatar.x, s.avatar.y)) dot(s.avatar.x, s.avatar.y, s.color, 3);
-  dot(player.x, player.y, '#ffffff', 3);
-  dot(shrine.x, shrine.y, '#ffe18a', 3);
-  shards.filter((s) => !s.got).forEach((s) => dot(s.x, s.y, '#6ffff0', 3));
-  for (const e of enemies) if (e.kind === 'dogmonkey' && e.hp > 0) dot(e.x, e.y, '#ff426b', 2);
-  // Cached gradient (rebuild only after viewport resize).
-  if (!vignetteCache || vignetteCache.w !== W || vignetteCache.h !== H) {
-    const c = terrainCanvas(384, Math.max(1, Math.round((384 * H) / W))),
-      g = c.getContext('2d'),
-      w = c.width,
-      h = c.height,
-      gr = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.2, w / 2, h / 2, Math.max(w, h) * 0.72);
-    gr.addColorStop(0, '#0000');
-    gr.addColorStop(1, '#02080c99');
-    g.fillStyle = gr;
-    g.fillRect(0, 0, w, h);
-    vignetteCache = { w: W, h: H, c };
-  }
-  ctx.globalAlpha = 1 - weather.sun * 0.6; // brighter edges in the sun
-  ctx.drawImage(vignetteCache.c, 0, 0, W, H);
-  ctx.globalAlpha = 1;
-}
-function drawExpansionObjects(inView) {
-  if (inView(merchant.x, merchant.y, 100)) {
-    ctx.save();
-    ctx.translate(merchant.x, merchant.y);
-    ctx.fillStyle = '#170f18';
-    ctx.beginPath();
-    ctx.ellipse(0, 12, 30, 11, 0, 0, 6.283);
-    ctx.fill();
-    ctx.fillStyle = '#392c4a';
-    ctx.beginPath();
-    ctx.moveTo(-18, 8);
-    ctx.lineTo(-12, -25);
-    ctx.lineTo(0, -42);
-    ctx.lineTo(12, -25);
-    ctx.lineTo(18, 8);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#ba9a61';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.fillStyle = '#0c0912';
-    ctx.beginPath();
-    ctx.ellipse(0, -19, 9, 11, 0, 0, 6.283);
-    ctx.fill();
-    ctx.fillStyle = '#f4cc80';
-    ctx.fillRect(-5, -21, 3, 2);
-    ctx.fillRect(3, -21, 3, 2);
-    ctx.fillStyle = '#eacb92';
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 11px system-ui';
-    ctx.fillText('VESPER · TRADER', 0, -50);
-    ctx.restore();
-  }
-  for (const c of chests) {
-    if (!inView(c.x, c.y, 42)) continue;
-    ctx.save();
-    ctx.translate(c.x, c.y);
-    const col = rarityColors[c.rarity];
-    ctx.fillStyle = '#0b0810';
-    ctx.beginPath();
-    ctx.ellipse(0, 10, 20, 8, 0, 0, 6.283);
-    ctx.fill();
-    ctx.fillStyle = chestOpened(c) ? '#231a24' : '#342137';
-    ctx.fillRect(-15, -3, 30, 16);
-    ctx.strokeStyle = chestOpened(c) ? '#5c4c5b' : col;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(-15, -3, 30, 16);
-    ctx.fillStyle = chestOpened(c) ? '#201722' : '#534062';
-    ctx.beginPath();
-    ctx.moveTo(-15, -3);
-    ctx.lineTo(-12, chestOpened(c) ? -17 : -12);
-    ctx.lineTo(12, chestOpened(c) ? -17 : -12);
-    ctx.lineTo(15, -3);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    if (!chestOpened(c)) {
-      const guards = chestGuardCount(c);
-      if (guards) {
-        ctx.font = 'bold 10px system-ui';
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#e6c696';
-        ctx.fillText('SEALED · ' + guards, 0, -30);
-      }
-      ctx.fillStyle = col;
-      ctx.fillRect(-3, -4, 6, 7);
-      ctx.globalAlpha = 0.55 + 0.3 * Math.sin(state.time * 2 + c.x);
-      ctx.beginPath();
-      ctx.moveTo(0, -22);
-      ctx.lineTo(4, -17);
-      ctx.lineTo(0, -12);
-      ctx.lineTo(-4, -17);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
-  }
+  if (blood.state !== 'summoning') drawMinimap();
 }

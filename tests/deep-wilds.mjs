@@ -9,7 +9,7 @@ try {
  await page.waitForFunction(()=>!!window.__riftboundDebug);
  const world=await page.evaluate(()=>{const d=window.__riftboundDebug;return {details:d.worldDetails(),hash:d.worldHash(),counts:d.counts()};});
  assert.equal(world.details.width,18100);assert.equal(world.details.height,9600);
- assert.equal(world.details.discoveries.length,24);assert.equal(world.details.waypoints,26);assert.equal(world.details.quests,23);assert.equal(world.counts.chests,24);
+ assert.equal(world.details.discoveries.length,24);assert.equal(world.details.waypoints,30);assert.equal(world.details.quests,23);assert.equal(world.counts.chests,65);
  const result=await page.evaluate(()=>{const d=window.__riftboundDebug;d.start();const relic=d.worldDetails().discoveries.find(o=>o.kind==='cache');d.teleport(relic.x,relic.y);for(const e of d.peek().enemies)if(e.cacheGuard===relic.id)e.hp=0;d.interact();d.step(1/60);const first=d.peek().bag.find(it=>it.lootType==='coin')?.qty||0;d.interact();d.step(1/60);const second=d.peek().bag.find(it=>it.lootType==='coin')?.qty||0;d.render();return {first,second};});
  assert.equal(result.first,6);assert.equal(result.second,6);assert.deepEqual(errors,[]);
  console.log('Deep Wilds: world size, discovery count, one-time reward and browser render passed.');

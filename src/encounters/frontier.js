@@ -6,6 +6,7 @@ import { clamp } from '../core/math.js';
 import { asNearest, forEachHittable, forEachParticipant, nearestAlive, partyScale, pickAlive } from '../core/party.js';
 import { simRng } from '../core/seed.js';
 import { asPlayer, enemyShots, player, state } from '../core/state.js';
+import { dungeonInside } from './dungeon.js';
 import { encounterActive } from './rules.js';
 import { addRelic, equipmentBases } from '../items/gear.js';
 import { grantCurrency, spawnLoot } from '../items/loot.js';
@@ -13,6 +14,7 @@ import { hurtPlayer } from '../player/damage.js';
 import { gainXp, killXp, progress } from '../player/progress.js';
 import { collides, moveEntity } from '../world/collision.js';
 import { discoveryInteract } from '../world/discoveries.js';
+import { onGround } from '../world/layers.js';
 import { enemies } from '../world/map.js';
 import { regionAt } from '../world/regions.js';
 import { safeTravel, waypoints } from '../world/waypoints.js';
@@ -249,7 +251,7 @@ export function updateFrontiers(dt) {
       f.starfallIn = 75 + simRng() * 65;
     }
   } else if (!encounterActive() && (f.starfallIn -= dt) <= 0) {
-    const slot = pickAlive();
+    const slot = pickAlive((s) => onGround(s.avatar) && !dungeonInside(s.avatar.x, s.avatar.y));
     if (slot)
       asPlayer(slot, () => {
         const fragments = [],

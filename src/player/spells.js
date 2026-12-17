@@ -10,6 +10,8 @@ import { mage } from './abilities/mage.js';
 import { necromancer } from './abilities/necromancer.js';
 import { shadowstalker } from './abilities/shadowstalker.js';
 import { warrior } from './abilities/warrior.js';
+import { canHit } from './combat.js';
+import { airborne } from './flight.js';
 import { abilityMove } from './movement.js';
 import { classOf } from './origins.js';
 import { gainSkillXp } from './progress.js';
@@ -41,7 +43,8 @@ export function cast(index = 0) {
     state.dead ||
     state.won ||
     blood.state === 'summoning' ||
-    voidEncounter.state === 'summoning'
+    voidEncounter.state === 'summoning' ||
+    airborne() // both hands full of wind
   )
     return;
   const i = index,
@@ -122,10 +125,7 @@ export function updateProjectile(p, dt) {
     return;
   }
   for (const en of [...enemies, boss])
-    if (
-      (en === boss ? boss.alive : en.hp > 0 && !en.buried) &&
-      segmentHitsCircle(oldX, oldY, p.x, p.y, en.x, en.y, (en.r || 24) + p.r)
-    ) {
+    if ((en === boss ? boss.alive : canHit(en)) && segmentHitsCircle(oldX, oldY, p.x, p.y, en.x, en.y, (en.r || 24) + p.r)) {
       const at = { x: en.x, y: en.y };
       p.life = 0;
       strike(en, p.damage, p.skill);

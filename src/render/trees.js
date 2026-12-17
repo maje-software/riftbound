@@ -5,6 +5,7 @@ import { state } from '../core/state.js';
 import { worldBloodAmount } from '../encounters/blood.js';
 import { ctx } from './canvas.js';
 import { terrainCanvas } from './ground.js';
+import { drawSprite, finishSprite, spriteFrom, startSprite } from './sprites.js';
 import { structures, trees } from '../world/map.js';
 
 // Strange trees: cached hand-shaped procedural silhouettes, roots, bark, hanging tendrils.
@@ -17,10 +18,8 @@ const treePalettes = [
   ['#393026', '#675139', '#ae9360'],
 ];
 function makeTreeSprite(shape, palette) {
-  const c = terrainCanvas(180, 248),
-    g = c.getContext('2d'),
+  const g = startSprite(),
     cols = treePalettes[palette];
-  g.translate(90, 222);
   let seed = shape * 19319 + 82411;
   const rng = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) | 0;
@@ -142,7 +141,7 @@ function makeTreeSprite(shape, palette) {
     g.stroke();
   }
   g.globalAlpha = 1;
-  return c;
+  return finishSprite();
 }
 let treeSprites;
 let bloodTreeSprites;
@@ -157,13 +156,12 @@ export function drawWeirdTree(t) {
     frames = treeCycles[t.style],
     idx = Math.floor(phase * treeCycleSteps) % frames.length;
   const corruption = worldBloodAmount(),
-    x = t.x + Math.sin(state.time * 0.75 + t.huePhase) * 1.4 - 90 * q,
-    y = t.y - 222 * q;
-  if (corruption < 1) ctx.drawImage(frames[idx], x, y, 180 * q, 248 * q);
+    x = t.x + Math.sin(state.time * 0.75 + t.huePhase) * 1.4;
+  if (corruption < 1) drawSprite(frames[idx], x, t.y, q);
   if (corruption > 0) {
     ctx.save();
     ctx.globalAlpha = corruption;
-    ctx.drawImage(bloodTreeSprites[t.style], x, y, 180 * q, 248 * q);
+    drawSprite(bloodTreeSprites[t.style], x, t.y, q);
     ctx.restore();
   }
 }
@@ -455,12 +453,13 @@ export function setupTreeCycles() {
           frames.push(sprites[order[i]]);
           continue;
         }
-        const c = terrainCanvas(120, 166),
-          g = c.getContext('2d');
-        g.drawImage(sprites[order[i]], 0, 0, 120, 166);
-        g.globalAlpha = terrainSmooth(0, 1, f / treeCycleSteps);
-        g.drawImage(sprites[order[(i + 1) % 6]], 0, 0, 120, 166);
-        frames.push(c);
+        // The colours share one shape, so their sprites have the same size.
+        const blend = (g, w, h) => {
+          g.drawImage(sprites[order[i]], 0, 0, w, h);
+          g.globalAlpha = terrainSmooth(0, 1, f / treeCycleSteps);
+          g.drawImage(sprites[order[(i + 1) % 6]], 0, 0, w, h);
+        };
+        frames.push(spriteFrom(sprites[order[i]], blend, 2 / 3));
       }
     return frames;
   });

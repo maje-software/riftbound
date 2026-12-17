@@ -10,7 +10,7 @@ import { voidEncounter } from '../encounters/null.js';
 import { openShop } from '../items/shop.js';
 import { count } from './progress.js';
 import { chestGuardCount, nearestChest, openChest } from '../world/chests.js';
-import { boss, cows, merchant, npcs, shards, shrine } from '../world/map.js';
+import { boss, cows, npcs, shards, shrine, traders } from '../world/map.js';
 
 export function interact() {
   if (
@@ -70,8 +70,10 @@ export function interact() {
     } else toast(`THE SHRINE NEEDS ${3 - count()} MORE SHARD${count() === 2 ? '' : 'S'}`);
   }
 }
+const nearTrader = () => traders.find((t) => Math.hypot(player.x - t.x, player.y - t.y) < 78);
 export function expansionHint() {
-  if (Math.hypot(player.x - merchant.x, player.y - merchant.y) < 78) return 'E · TRADE WITH VESPER';
+  const trader = nearTrader();
+  if (trader) return 'E · TRADE WITH ' + trader.name;
   const c = nearestChest();
   if (c)
     return chestGuardCount(c)
@@ -81,7 +83,7 @@ export function expansionHint() {
   return '';
 }
 function tryExpansionInteract() {
-  if (Math.hypot(player.x - merchant.x, player.y - merchant.y) < 78) {
+  if (nearTrader()) {
     openShop();
     return true;
   }

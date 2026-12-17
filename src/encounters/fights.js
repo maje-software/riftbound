@@ -1,4 +1,5 @@
 // The list of all bosses and events. The rest of the game only knows them through this list.
+import { ancientFight } from './ancient.js';
 import { arenaFight } from './arena.js';
 import { bloodFight } from './blood.js';
 import { dungeonFight } from './dungeon.js';
@@ -6,7 +7,9 @@ import { frontierFight } from './frontier.js';
 import { matriarchFight } from './matriarch.js';
 import { voidFight } from './null.js';
 import { ritualFight } from './ritual.js';
+import { warFight } from './war.js';
 import { wardenFight } from './warden.js';
+import { exploringFight } from '../world/exploring.js';
 
 // Each fight is described at the end of its own file. Everything except id, busy and reset is optional:
 //   id              unique name; also the key in render/encounterArt.js
@@ -18,13 +21,28 @@ import { wardenFight } from './warden.js';
 //   state, syncSkip what guests receive, without these fields
 //   hazards()       [[tag, list]] of things that can hit players (tags must be unique)
 //   guestTick(dt)   the same hazards on a guest's machine
+//   storm           its biome's weather turns into a storm during the fight (only snow has one: see render/weather.js)
 //   everywhere      guests always receive its enemies, however far away they are
 //   hint(), start() text at the E key (empty = not here), and what E does
-//   bar()           health bar: { title, status, share, angry, parts: [{ name, share }] } or null
-//   marks()         minimap dots: [[x, y, colour, size]]
+//   bar()           health bar: { title, status, share, angry, spirit, parts: [{ name, share, color }] } or null (angry, spirit: its colours)
+//   status()        one line for the corner of the screen, or ''; journal(): { title, text } for the journal (Q)
+//   names()         names on the atlas (G): [[x, y, text, colour]]
+//   marks()         dots on the minimap and the atlas: [[x, y, colour, size]]
 let list = null; // filled on first use, because these modules also import each other
 export function fights() {
-  return (list ??= [bloodFight, ritualFight, arenaFight, frontierFight, dungeonFight, voidFight, matriarchFight, wardenFight]);
+  return (list ??= [
+    bloodFight,
+    ritualFight,
+    arenaFight,
+    frontierFight,
+    dungeonFight,
+    voidFight,
+    matriarchFight,
+    ancientFight,
+    wardenFight,
+    exploringFight,
+    warFight,
+  ]);
 }
 export function fightOf(e) {
   return fights().find((f) => f.owns?.(e));

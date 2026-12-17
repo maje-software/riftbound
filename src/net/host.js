@@ -4,7 +4,7 @@ import { OVERWORLD_WIDTH, world } from '../core/constants.js';
 import { emit } from '../core/events.js';
 import { clamp } from '../core/math.js';
 import { worldSeed } from '../core/seed.js';
-import { NET } from '../core/session.js';
+import { NET, freeFlight } from '../core/session.js';
 import {
   PLAYER_COLORS,
   addPlayer,
@@ -28,6 +28,7 @@ import { endScreen } from '../player/death.js';
 import { chooseOrigin } from '../player/origins.js';
 import { freeColor } from '../ui/lobby.js';
 import { chests } from '../world/chests.js';
+import { clampY, groundY, layerOf } from '../world/layers.js';
 import { boss, cows, enemies, shards } from '../world/map.js';
 
 // ---- Host side ----
@@ -71,8 +72,10 @@ export function netHostReceive(d, from) {
   if (d.k === 'state') {
     const a = s.avatar;
     // Sanity check (catches bugs, not cheaters): ignore jumps no legal move could make (Riftstep + dash + walking).
-    const jump = Number.isFinite(d.x) ? Math.hypot(d.x - a.x, d.y - a.y) : 0;
-    if (jump > 520 && d.tp === (a.tp || 0)) {
+    // Flying up into the sky and falling back down keeps the place on the map (player/flight.js).
+    const jump = Number.isFinite(d.x) ? Math.hypot(d.x - a.x, groundY(d.y) - groundY(a.y)) : 0,
+      newLayer = Number.isFinite(d.y) && layerOf(d.y) !== layerOf(a.y);
+    if ((jump > 520 || (newLayer && !s.progress.skyborne && !freeFlight)) && d.tp === (a.tp || 0)) {
       NET.rejected = (NET.rejected || 0) + 1;
       a.tp = (a.tp || 0) + 1;
       return;
@@ -90,7 +93,9 @@ export function netHostReceive(d, from) {
         return;
       }
       a.x = clamp(d.x, a.r, world.w - a.r);
-      a.y = clamp(d.y, a.r, world.h - a.r);
+      a.y = clampY(d.y, a.r);
+      a.alt = clamp(+d.al || 0, 0, 1);
+      a.flying = !!d.fl;
       a.face = +d.face || 0;
       a.walkCycle = +d.wc || 0;
       a.walkBlend = +d.wb || 0;

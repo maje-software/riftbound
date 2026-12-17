@@ -14,6 +14,7 @@ const tests = [
   ['smoke test', 'tests/smoke.mjs'],
   ['same seed -> same world', 'tests/world-determinism.mjs'],
   ['golden replay', 'tests/replay.mjs'],
+  ['co-op replay (2 players)', 'tests/coop-replay.mjs'],
 ];
 const failed = [];
 for (const [name, file] of tests) {

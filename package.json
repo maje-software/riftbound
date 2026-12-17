@@ -12,7 +12,8 @@
     "test:world": "node tests/world-determinism.mjs",
     "test:replay": "node tests/replay.mjs",
     "test": "node tests/run-all.mjs",
-    "test:soak": "node tests/replay.mjs --soak 5"
+    "test:soak": "node tests/replay.mjs --soak 5",
+    "test:coop": "node tests/coop-replay.mjs"
   },
   "type": "module",
   "devDependencies": {

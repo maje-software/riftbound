@@ -1763,8 +1763,25 @@ window.__riftboundDebug={worldSeed,worldHash(){const r=v=>Math.round(v*100)/100;
  snapshot:simSnapshot
 };
 let last=0,qualityTime=0,qualityFrames=0,qualityCooldown=0,lastSkillPaint=-100;updateSkillHud();
-function loop(ts){if(manualMode){requestAnimationFrame(loop);return;}const elapsed=last?ts-last:16.67;last=ts;const dt=Math.min(elapsed/1000,.10),steps=Math.max(1,Math.ceil(dt/.025));
- for(let i=0;i<steps;i++){update(dt/steps);flushEvents();}updateEffects(dt);renderHud();if(ts-lastSkillPaint>=65){updateSkillHud();lastSkillPaint=ts;}updateAudio();draw();
+// Fixed timestep: the simulation always advances in exact TICK steps (same on every machine);
+// rendering interpolates between the last two ticks so motion stays smooth on any refresh rate.
+const TICK=1/60,MAX_TICKS_PER_FRAME=6;let tickAcc=0;
+const prevPos=new WeakMap();
+function interpolated(){return [player,boss,...enemies,...cows,...projectiles,...enemyShots,...pickups];}
+function rememberPositions(){for(const o of interpolated()){let p=prevPos.get(o);if(!p)prevPos.set(o,p={x:0,y:0});p.x=o.x;p.y=o.y;}}
+// Draw with every moving thing placed between its previous and current tick position (alpha 0..1),
+// then put the real simulation positions back. Big jumps (teleport, respawn) are not smoothed.
+function drawInterpolated(alpha){
+ const moved=[];
+ for(const o of interpolated()){const p=prevPos.get(o);if(!p)continue;const dx=o.x-p.x,dy=o.y-p.y;if(dx*dx+dy*dy>200*200||(!dx&&!dy))continue;moved.push(o,o.x,o.y);o.x=p.x+dx*alpha;o.y=p.y+dy*alpha;}
+ const cx=cam.x,cy=cam.y;cam.x=clamp(player.x-W/2,0,Math.max(0,world.w-W));cam.y=clamp(player.y-H/2,0,Math.max(0,world.h-H));
+ try{draw();}finally{for(let i=0;i<moved.length;i+=3){moved[i].x=moved[i+1];moved[i].y=moved[i+2];}cam.x=cx;cam.y=cy;}
+}
+function loop(ts){if(manualMode){requestAnimationFrame(loop);return;}const elapsed=last?ts-last:16.67;last=ts;const dt=Math.min(elapsed/1000,.10);
+ tickAcc+=dt;let ticks=0;
+ while(tickAcc>=TICK&&ticks<MAX_TICKS_PER_FRAME){rememberPositions();update(TICK);flushEvents();tickAcc-=TICK;ticks++;}
+ if(ticks===MAX_TICKS_PER_FRAME)tickAcc=Math.min(tickAcc,TICK);
+ updateEffects(dt);renderHud();if(ts-lastSkillPaint>=65){updateSkillHud();lastSkillPaint=ts;}updateAudio();drawInterpolated(tickAcc/TICK);
  // Adjust only after sustained slow frames, not isolated spikes. CSS HUD remains full resolution.
  if(state.started&&!state.talentsPaused&&!state.dead&&!state.won&&!document.hidden){qualityTime+=elapsed;qualityFrames++;qualityCooldown=Math.max(0,qualityCooldown-elapsed);if(qualityTime>=1600){const ms=qualityTime/qualityFrames;if(ms>20.5&&renderQuality>.56&&qualityCooldown===0){renderQuality=Math.max(.56,renderQuality-.14);resize();qualityCooldown=2400;}qualityTime=0;qualityFrames=0;}}
  requestAnimationFrame(loop);

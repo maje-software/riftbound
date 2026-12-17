@@ -32,6 +32,14 @@ function applyAction(a){switch(a.type){
  case 'closeShop':if(state.shopOpen)closeShop();break;
 }}
 function clearInput(){input.keys={};input.holdAttack=false;}
+// Every hit on the player goes through here: HP, invulnerability frames, feedback, death.
+// (Split authority, Phase 3/4: each player's own client runs the "did something hit me" checks that call this.)
+function hurtPlayer(dmg,inv,shake,label=null,sfx=true,shakeMode='set'){
+ player.hp=Math.max(0,player.hp-dmg);player.inv=inv;
+ if(shakeMode==='atLeast')shakeAtLeast(shake);else setShake(shake);
+ if(label)toast(label);if(sfx)gameSfx('hurt');
+ if(player.hp<=0){state.dead=true;endScreen(false);}
+}
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d',{alpha:false});
 let W=innerWidth,H=innerHeight,DPR=1,renderQuality=1;
 function resize(){W=innerWidth;H=innerHeight;DPR=Math.min(devicePixelRatio||1,1,Math.sqrt(1050000/(W*H)))*renderQuality;canvas.width=Math.max(1,Math.round(W*DPR));canvas.height=Math.max(1,Math.round(H*DPR));canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='low';}
@@ -624,7 +632,7 @@ function updateRitual(dt){
    ritual.entity=e;ritual.state='fighting';enemies.push(e);ritual.flash=.95;setShake(35);player.inv=Math.max(player.inv,1.2);burst(e.x,e.y,'#e758c9',32);toast('N’ZHALOTH · THE GOD BENEATH');gameSfx('roar');
   }
  }
- for(let i=ritual.marks.length-1;i>=0;i--){const m=ritual.marks[i];m.left-=dt;if(m.left<=0){if(!m.hit){m.hit=true;gameSfx('impact');if(Math.hypot(player.x-m.x,player.y-m.y)<m.r+player.r&&player.inv<=0){player.hp=Math.max(0,player.hp-m.damage);player.inv=.7;setShake(13);toast('ABYSSAL RUPTURE');gameSfx('hurt');if(player.hp<=0){state.dead=true;endScreen(false)}}}if(m.left<-.32)ritual.marks.splice(i,1)}}
+ for(let i=ritual.marks.length-1;i>=0;i--){const m=ritual.marks[i];m.left-=dt;if(m.left<=0){if(!m.hit){m.hit=true;gameSfx('impact');if(Math.hypot(player.x-m.x,player.y-m.y)<m.r+player.r&&player.inv<=0){hurtPlayer(m.damage,.7,13,'ABYSSAL RUPTURE');}}if(m.left<-.32)ritual.marks.splice(i,1)}}
 }
 function updateHorror(e,dt){
  e.hit=Math.max(0,e.hit-dt);e.slow=Math.max(0,e.slow-dt);
@@ -637,7 +645,7 @@ function updateHorror(e,dt){
   if(e.pattern%2===1){const n=phase===1?1:phase===2?3:5;for(let i=0;i<n;i++){const a=i*2.399+e.pattern;const rad=i?95+25*(i%2):0;ritual.marks.push({x:clamp(player.x+Math.cos(a)*rad,0,world.w),y:clamp(player.y+Math.sin(a)*rad,0,world.h),r:i?44:68,left:1.12,total:1.12,damage:15+phase*2,hit:false})}gameSfx('warning')}
   else {const n=8+phase*4,a=Math.atan2(dy,dx);for(let i=0;i<n;i++){const ang=a+i*Math.PI*2/n;enemyShots.push({x:e.x,y:e.y,vx:Math.cos(ang)*(150+phase*23),vy:Math.sin(ang)*(150+phase*23),life:3.4,r:8,damage:10+phase*2,horror:true})}gameSfx('void')}
  }
- if(d<e.r+player.r&&player.inv<=0){player.hp=Math.max(0,player.hp-16);player.inv=.75;setShake(12);gameSfx('hurt');if(player.hp<=0){state.dead=true;endScreen(false)}}
+ if(d<e.r+player.r&&player.inv<=0){hurtPlayer(16,.75,12);}
  
 }
 function finishHorror(e){ritual.state='defeated';ritual.marks.length=0;ritual.after=3;ritual.flash=.7;setShake(30);for(let i=enemyShots.length-1;i>=0;i--)if(enemyShots[i].horror)enemyShots.splice(i,1);for(let i=0;i<8;i++){let a=i*Math.PI/4;pickups.push({x:e.x+Math.cos(a)*45,y:e.y+Math.sin(a)*45,type:i<4?'demonCore':i<6?'frostCrystal':'coin',life:40,bob:i})}gainXp(5);burst(e.x,e.y,'#f2a1ff',36);toast('N’ZHALOTH BANISHED · THE WORLD REMEMBERS');gameSfx('victory');state.dogmonkeyWaveIn=Infinity;for(const m of enemies)if(m.kind==='dogmonkey'&&m.hp>0){m.hp=0;m.rewarded=true;burst(m.x,m.y,'#8b3856',5)}}
@@ -674,7 +682,7 @@ function findBloodAltar(){return {...startingBloodAltar};}
 function bloodVoice(n){const lines=['VRAKTHÛR... ZHÂL MORVEK.','KRAZH VEL... NARÛM AKH.','THRÂK ZHUR... VEKH AMATHIS.','DRAKHÛM... VOR ZHAL KETH.','MORVAK... KHAL ZHÛR NATH.'];blood.voice=lines[n];blood.voiceTime=3.5;playBloodVoice(n);}
 function bloodScreech(){emit({type:'sfx',name:'bloodScreech'});}
 function playBloodScreech(){playBloodVoiceNow(5);noise(1.4,.14,950);tone(58,29,1.5,.18,'sine');}
-function bloodHurt(dmg,label){if(player.inv>0||state.dead)return;player.hp=Math.max(0,player.hp-dmg);player.inv=.64;shakeAtLeast(16);toast(label);gameSfx('hurt');if(!player.hp){state.dead=true;endScreen(false)}}
+function bloodHurt(dmg,label){if(player.inv>0||state.dead)return;hurtPlayer(dmg,.64,16,label,true,'atLeast');}
 function bloodEntity(x,y,mirror=false){const hp=mirror?180+blood.phase*55:Math.round(Math.max(4200,player.shotDamage*65)*.8);return {kind:mirror?'bloodMirror':'amathis',x,y,hp,max:hp,r:mirror?32:60,grace:mirror?2:0,hit:0,slow:0,attackIn:1.1+simRng(),seed:simRng()*6.28,ai:{state:'combat',returnX:x,returnY:y}};}
 function splitBlood(silent=false){const e=blood.entity;if(!e||e.hp<=0)return;const live=enemies.filter(e=>e.kind==='bloodMirror'&&e.hp>0).length,n=Math.min(2+blood.phase,12-live);if(n<=0)return;const sources=[e,...enemies.filter(e=>e.kind==='bloodMirror'&&e.hp>0)];for(let i=0;i<n;i++){const s=sources[i%sources.length],a=i*2.39996+blood.pattern,x=clamp(s.x+Math.cos(a)*(170+i*28),45,world.w-45),y=clamp(s.y+Math.sin(a)*(170+i*28),45,world.h-45);const m=bloodEntity(x,y,true);const used=new Set(enemies.filter(q=>q.kind==='bloodMirror'&&q.hp>0).map(q=>q.orbitSlot));let slot=0;while(used.has(slot))slot++;m.orbitSlot=slot;enemies.push(m);burst(x,y,'#ff3265',7);}blood.flash=.42;shakeAtLeast(15);if(!silent)gameSfx('void');}
 function bloodMark(x,y,r,delay,damage){if(blood.marks.length>=32)return;blood.marks.push({x:clamp(x,0,world.w),y:clamp(y,0,world.h),r,left:delay,total:delay,damage,hit:false});}
@@ -791,7 +799,7 @@ function updateDogmonkey(e,dt){
  e.hit=Math.max(0,e.hit-dt);e.slow=Math.max(0,e.slow-dt);e.attackIn=Math.max(0,e.attackIn-dt);
  if(e.arrival>0){e.arrival=Math.max(0,e.arrival-dt);return;}
  const dx=player.x-e.x,dy=player.y-e.y,d=Math.hypot(dx,dy);e.face=Math.atan2(dy,dx);
- if(e.windup>0){e.windup=Math.max(0,e.windup-dt);if(e.windup===0){e.attackIn=1.25;if(d<e.r+player.r+12&&player.inv<=0){player.hp=Math.max(0,player.hp-dogmonkeyConfig.damage);player.inv=.55;setShake(5);toast('DOGMONKEY BITE');gameSfx('hurt');if(player.hp<=0){state.dead=true;endScreen(false);}}}return;}
+ if(e.windup>0){e.windup=Math.max(0,e.windup-dt);if(e.windup===0){e.attackIn=1.25;if(d<e.r+player.r+12&&player.inv<=0){hurtPlayer(dogmonkeyConfig.damage,.55,5,'DOGMONKEY BITE');}}return;}
  if(d>e.r+player.r+2){const step=Math.min(d-(e.r+player.r+2),e.speed*(e.slow>0?.42:1)*dt);e.x=clamp(e.x+dx/(d||1)*step,e.r,world.w-e.r);e.y=clamp(e.y+dy/(d||1)*step,e.r,world.h-e.r);}
  else if(e.attackIn<=0)e.windup=.32;
 }
@@ -821,8 +829,7 @@ function update(dt){
   }else if(ai.state==='combat'){
    if(d>cow.r+player.r+8)moveEntity(cow,(player.x-cow.x)/(d||1)*cow.speed*ai.combatSpeed*dt,(player.y-cow.y)/(d||1)*cow.speed*ai.combatSpeed*dt);
    else if(player.inv<=0){
-    player.hp-=7;player.inv=.55;setShake(5);toast('THE COW KICKS BACK');
-    if(player.hp<=0){player.hp=0;state.dead=true;endScreen(false)}
+    hurtPlayer(7,.55,5,'THE COW KICKS BACK',false);
    }
   }else{
    cow.roamTimer-=dt;
@@ -849,8 +856,7 @@ function update(dt){
   }
  }
  if(!state.started||state.dead||state.won)return;
- player.inv=Math.max(0,player.inv-dt);player.dashCd=Math.max(0,player.dashCd-dt);player.attackCd=Math.max(0,player.attackCd-dt);
- const bonusTime=Math.min(dt,player.emberRegenBuff);player.energy=Math.min(100,player.energy+13*(dt+bonusTime*.20));player.emberRegenBuff=Math.max(0,player.emberRegenBuff-dt);player.swordSwing=Math.max(0,player.swordSwing-dt);state.skillCooldowns=state.skillCooldowns.map(v=>Math.max(0,v-dt));
+ tickPlayerTimers(dt);
  updateBlood(dt);
  if(blood.state==='summoning'||state.dead)return;
  if(!voidBusy()&&player.x<whiteBorder&&state.time>=state.ritualRetryAt&&ritual.state==='hunting'&&ritual.kills>=10&&blood.state!=='fighting')recordMonkeyKill(false);
@@ -875,41 +881,7 @@ function update(dt){
   }
   if(storm.age>=storm.duration)stormZones.splice(si,1);
  }
- let mx=(state.input.keys.d||state.input.keys.arrowright?1:0)-(state.input.keys.a||state.input.keys.arrowleft?1:0),my=(state.input.keys.s||state.input.keys.arrowdown?1:0)-(state.input.keys.w||state.input.keys.arrowup?1:0);
- let keyboardMoving=mx!==0||my!==0;
- if(keyboardMoving)state.moveTarget=null;
- if(!keyboardMoving&&state.moveTarget){
-  const dx=state.moveTarget.x-player.x,dy=state.moveTarget.y-player.y,d=Math.hypot(dx,dy);
-  if(d<7)state.moveTarget=null;
-  else{mx=dx/d;my=dy/d}
- }
- let len=Math.hypot(mx,my);
- if(len){mx/=len;my/=len;player.face=Math.atan2(my,mx)}
- const bloodPX=player.x,bloodPY=player.y, dashing=player.dash>0;
- // Integrate the dash separately, including a partial final frame. A full dash
- // covers 129.625 world units instead of the original 103.7 on clear ground.
- const dashDt=Math.min(dt,Math.max(0,player.dash)),walkDt=dt-dashDt;
- if(dashing){
-  if(len){player.dashX=mx;player.dashY=my;}
-  const dx=player.dashX??Math.cos(player.face),dy=player.dashY??Math.sin(player.face);
-  moveEntity(player,dx*PLAYER_DASH_SPEED*dashDt,dy*PLAYER_DASH_SPEED*dashDt);
-  player.dash=Math.max(0,player.dash-dashDt);
- }
- let speed=PLAYER_WALK_SPEED;
- const stepping=walkDt>0&&len>0&&(onRock(player.x,player.y)||onRock(player.x+mx*speed*walkDt,player.y+my*speed*walkDt));
- if(stepping){speed*=.82;state.rockHopPhase+=walkDt*16;state.rockHop=5+4*Math.sin(state.rockHopPhase);}else{state.rockHop=Math.max(0,state.rockHop-dt*55);state.rockHopPhase=0;}
- if(len){
-  const step=speed*walkDt;
-  if(step>0)moveEntity(player,mx*step,my*step);
-  if(state.moveTarget&&!keyboardMoving){
-   // Stop the click-to-move command if an obstacle blocks progress.
-   const remaining=Math.hypot(state.moveTarget.x-player.x,state.moveTarget.y-player.y);
-   if(remaining<7)state.moveTarget=null;
-  }
- }
- const walked=Math.hypot(player.x-bloodPX,player.y-bloodPY);player.walkCycle+=walked*.14;player.walkBlend+=(Math.min(1,walked/Math.max(.001,dt)/PLAYER_WALK_SPEED)-player.walkBlend)*Math.min(1,dt*14);
- if(state.input.holdAttack&&!state.dead&&!state.won){const cx=clamp(player.x-W/2,0,Math.max(0,world.w-W)),cy=clamp(player.y-H/2,0,Math.max(0,world.h-H));mouseWorld.x=state.input.aimX+cx;mouseWorld.y=state.input.aimY+cy;player.face=Math.atan2(mouseWorld.y-player.y,mouseWorld.x-player.x);cast();}
- blood.vx+=(clamp((player.x-bloodPX)/Math.max(dt,.001),-320,320)-blood.vx)*Math.min(1,dt*12);blood.vy+=(clamp((player.y-bloodPY)/Math.max(dt,.001),-320,320)-blood.vy)*Math.min(1,dt*12);
+ updateLocalPlayer(dt);
  updateBladeContact(dt);if(state.dead||state.won)return;
  for(const p of projectiles){
   const oldX=p.x,oldY=p.y;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
@@ -981,18 +953,61 @@ function update(dt){
    else moveEntity(en,(wp.x-en.x)/(pd||1)*en.speed*.72*dt,(wp.y-en.y)/(pd||1)*en.speed*.72*dt);
   }
   if(ai.state==='combat'&&d<en.r+player.r+4&&player.inv<=0&&!en.range){
-   player.hp-=en.rare?22:en.kind==='brute'||en.kind==='boneguard'?18:12;player.inv=.65;setShake(8);toast('YOU WERE HIT');
-   if(player.hp<=0){player.hp=0;state.dead=true;endScreen(false)}
+   hurtPlayer(en.rare?22:en.kind==='brute'||en.kind==='boneguard'?18:12,.65,8,'YOU WERE HIT',false);
   }
  }
- if(boss.alive){boss.hit=Math.max(0,boss.hit-dt);boss.phase+=dt;let d=Math.hypot(player.x-boss.x,player.y-boss.y);let dx=(player.x-boss.x)/(d||1),dy=(player.y-boss.y)/(d||1);if(d>110)moveEntity(boss,dx*92*dt,dy*92*dt);if(d<boss.r+player.r+9&&player.inv<=0){player.hp-=24;player.inv=.8;setShake(11);toast('THE WARDEN STRIKES');if(player.hp<=0){player.hp=0;state.dead=true;endScreen(false)}}
+ if(boss.alive){boss.hit=Math.max(0,boss.hit-dt);boss.phase+=dt;let d=Math.hypot(player.x-boss.x,player.y-boss.y);let dx=(player.x-boss.x)/(d||1),dy=(player.y-boss.y)/(d||1);if(d>110)moveEntity(boss,dx*92*dt,dy*92*dt);if(d<boss.r+player.r+9&&player.inv<=0){hurtPlayer(24,.8,11,'THE WARDEN STRIKES',false);}
  if(boss.phase>1.8){boss.phase=0;enemyShots.push({x:boss.x,y:boss.y,vx:dx*190,vy:dy*190,life:2,r:9})}}
- for(const p of enemyShots){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(Math.hypot(player.x-p.x,player.y-p.y)<player.r+p.r&&player.inv<=0){p.life=0;player.hp-=p.damage||14;player.inv=.6;setShake(7);if(player.hp<=0){player.hp=0;state.dead=true;endScreen(false)}}}
+ for(const p of enemyShots){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(Math.hypot(player.x-p.x,player.y-p.y)<player.r+p.r&&player.inv<=0){p.life=0;hurtPlayer(p.damage||14,.6,7,null,false);}}
  for(let i=enemyShots.length-1;i>=0;i--)if(enemyShots[i].life<=0)enemyShots.splice(i,1);
  if(state.dead)return;
  for(const item of pickups){item.life-=dt;item.bob=(item.bob||0)+dt*5;let d=Math.hypot(player.x-item.x,player.y-item.y);if(d<115){item.x+=(player.x-item.x)/(d||1)*150*dt;item.y+=(player.y-item.y)/(d||1)*150*dt}if(d<22){item.life=0;collectLoot(item)}}
  for(let i=pickups.length-1;i>=0;i--)if(pickups[i].life<=0)pickups.splice(i,1);
  cam.x=clamp(player.x-W/2,0,Math.max(0,world.w-W));cam.y=clamp(player.y-H/2,0,Math.max(0,world.h-H));
+}
+// ---- Own player (Phase 2 split) -------------------------------------------------------------------------
+// Runs on the player's own client in multiplayer: timers, input -> movement, dash, rock hopping, walk animation,
+// held basic attack. Called from update() at exactly the points where this code used to be inline.
+function tickPlayerTimers(dt){
+ player.inv=Math.max(0,player.inv-dt);player.dashCd=Math.max(0,player.dashCd-dt);player.attackCd=Math.max(0,player.attackCd-dt);
+ const bonusTime=Math.min(dt,player.emberRegenBuff);player.energy=Math.min(100,player.energy+13*(dt+bonusTime*.20));player.emberRegenBuff=Math.max(0,player.emberRegenBuff-dt);player.swordSwing=Math.max(0,player.swordSwing-dt);state.skillCooldowns=state.skillCooldowns.map(v=>Math.max(0,v-dt));
+}
+function updateLocalPlayer(dt){
+ let mx=(state.input.keys.d||state.input.keys.arrowright?1:0)-(state.input.keys.a||state.input.keys.arrowleft?1:0),my=(state.input.keys.s||state.input.keys.arrowdown?1:0)-(state.input.keys.w||state.input.keys.arrowup?1:0);
+ let keyboardMoving=mx!==0||my!==0;
+ if(keyboardMoving)state.moveTarget=null;
+ if(!keyboardMoving&&state.moveTarget){
+  const dx=state.moveTarget.x-player.x,dy=state.moveTarget.y-player.y,d=Math.hypot(dx,dy);
+  if(d<7)state.moveTarget=null;
+  else{mx=dx/d;my=dy/d}
+ }
+ let len=Math.hypot(mx,my);
+ if(len){mx/=len;my/=len;player.face=Math.atan2(my,mx)}
+ const bloodPX=player.x,bloodPY=player.y, dashing=player.dash>0;
+ // Integrate the dash separately, including a partial final frame. A full dash
+ // covers 129.625 world units instead of the original 103.7 on clear ground.
+ const dashDt=Math.min(dt,Math.max(0,player.dash)),walkDt=dt-dashDt;
+ if(dashing){
+  if(len){player.dashX=mx;player.dashY=my;}
+  const dx=player.dashX??Math.cos(player.face),dy=player.dashY??Math.sin(player.face);
+  moveEntity(player,dx*PLAYER_DASH_SPEED*dashDt,dy*PLAYER_DASH_SPEED*dashDt);
+  player.dash=Math.max(0,player.dash-dashDt);
+ }
+ let speed=PLAYER_WALK_SPEED;
+ const stepping=walkDt>0&&len>0&&(onRock(player.x,player.y)||onRock(player.x+mx*speed*walkDt,player.y+my*speed*walkDt));
+ if(stepping){speed*=.82;state.rockHopPhase+=walkDt*16;state.rockHop=5+4*Math.sin(state.rockHopPhase);}else{state.rockHop=Math.max(0,state.rockHop-dt*55);state.rockHopPhase=0;}
+ if(len){
+  const step=speed*walkDt;
+  if(step>0)moveEntity(player,mx*step,my*step);
+  if(state.moveTarget&&!keyboardMoving){
+   // Stop the click-to-move command if an obstacle blocks progress.
+   const remaining=Math.hypot(state.moveTarget.x-player.x,state.moveTarget.y-player.y);
+   if(remaining<7)state.moveTarget=null;
+  }
+ }
+ const walked=Math.hypot(player.x-bloodPX,player.y-bloodPY);player.walkCycle+=walked*.14;player.walkBlend+=(Math.min(1,walked/Math.max(.001,dt)/PLAYER_WALK_SPEED)-player.walkBlend)*Math.min(1,dt*14);
+ if(state.input.holdAttack&&!state.dead&&!state.won){const cx=clamp(player.x-W/2,0,Math.max(0,world.w-W)),cy=clamp(player.y-H/2,0,Math.max(0,world.h-H));mouseWorld.x=state.input.aimX+cx;mouseWorld.y=state.input.aimY+cy;player.face=Math.atan2(mouseWorld.y-player.y,mouseWorld.x-player.x);cast();}
+ blood.vx+=(clamp((player.x-bloodPX)/Math.max(dt,.001),-320,320)-blood.vx)*Math.min(1,dt*12);blood.vy+=(clamp((player.y-bloodPY)/Math.max(dt,.001),-320,320)-blood.vy)*Math.min(1,dt*12);
 }
 function drawStorm(storm){
  const t=storm.age,fade=Math.min(1,(storm.duration-storm.age)*2.5),r=storm.radius;
@@ -1608,7 +1623,7 @@ function resetVoidOrbit(){voidEncounter.orbit=0;voidEncounter.lastAngle=null;voi
 function voidProfile(){const stats=statTotals(),level=player.level,maxHP=player.max,weapon=player.shotDamage,mastery=skills.reduce((n,k)=>n+k.level-1+k.talents.reduce((a,b)=>a+b,0),0),wins=voidEncounter.victories;
  const base=Math.max(10000,weapon*200+maxHP*20+level*150+mastery*100);
  return {level,maxHP,weapon,mastery,defense:stats.defense||0,hp:Math.round(base*(1+wins*.12)),damageScale:Math.max(1,maxHP/100)*(1+Math.min(.4,(stats.defense||0)*.008))*(1+Math.min(.35,wins*.035))};}
-function voidDamage(dmg,label){if(state.dead||player.inv>0)return;dmg=Math.round(dmg*(voidEncounter.profile?.damageScale||1));player.hp=Math.max(0,player.hp-dmg);player.inv=.65;shakeAtLeast(11);gameSfx('hurt');toast(label);if(player.hp<=0)endScreen(false);}
+function voidDamage(dmg,label){if(state.dead||player.inv>0)return;dmg=Math.round(dmg*(voidEncounter.profile?.damageScale||1));hurtPlayer(dmg,.65,11,label,true,'atLeast');}
 function beginVoidSummon(){const v=voidEncounter;v.profile=voidProfile();v.state='summoning';v.age=0;v.flash=.75;clearControls();player.dash=0;player.inv=4;setShake(24);gameSfx('summon');toast('THE CIRCLE IS COMPLETE · SOMETHING IS COMING');}
 function addVoidHole(x,y,r){const v=voidEncounter;if(v.holes.length>=14)return;v.holes.push({x:clamp(x,whiteBorder+90,world.w-90),y:clamp(y,90,world.h-90),r,age:0,seed:simRng()*6.283,collapse:false});}
 function updateVoidEncounter(dt){const v=voidEncounter;v.flash=Math.max(0,v.flash-dt*.65);

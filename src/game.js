@@ -4,8 +4,11 @@ import {createRng,deriveSeed,seedFromUrl,hashString} from './rng.js';
 const state={};
 // Simulation -> presentation events. Game logic never touches the DOM, audio, particles or screen shake
 // directly: it emits events and the client applies them in flushEvents(). In multiplayer the host sends these to guests.
+// Player slots (Phase 3), declared early because emit() and the event code use them. See "Players" below.
+const slots=[];
+let curSlot=null,localSlot=null;
 const simEvents=[];
-function emit(e){simEvents.push(e);}
+function emit(e){if(curSlot&&e.pid===undefined)e.pid=curSlot.id;simEvents.push(e);}
 function setShake(v){emit({type:'shake',v,mode:'set'});}
 function shakeAtLeast(v){emit({type:'shake',v,mode:'atLeast'});}
 function uiChanged(what){emit({type:'ui',what});}
@@ -15,9 +18,9 @@ function addDamageNumber(n){emit({type:'damageNumber',n});}
 // of the next tick, before any pause/death checks, so menus can still be closed while the game is paused.
 const input={keys:{},holdAttack:false,aimX:0,aimY:0};
 state.input={keys:{},holdAttack:false,aimX:0,aimY:0};
-const actionQueue=[];
-function queueAction(a){actionQueue.push(a);}
-function applyActions(){for(const a of actionQueue.splice(0))applyAction(a);}
+// queueAction() adds to a player's own queue (default: the local player); applyActions() runs the current player's.
+function queueAction(a,slot=localSlot){slot.actions.push(a);}
+function applyActions(){for(const a of curSlot.actions.splice(0))applyAction(a);}
 function applyAction(a){switch(a.type){
  case 'cast':castSlot(a.slot);break;
  case 'attack':if(a.aim)player.face=Math.atan2(a.aim.y-player.y,a.aim.x-player.x);cast();break;
@@ -31,7 +34,7 @@ function applyAction(a){switch(a.type){
  case 'closeTalents':closeTalents();break;
  case 'closeShop':if(state.shopOpen)closeShop();break;
 }}
-function clearInput(){input.keys={};input.holdAttack=false;}
+function clearInput(slot=localSlot){slot.live.keys={};slot.live.holdAttack=false;}
 // ---- Hazards: everything that can hit a player -----------------------------------------------------------
 // Every hazard is created through spawnHazard(), which gives it an id (hid) and spawn time (born).
 // Its later state is a pure function of that spawn data and time, so in multiplayer the host sends
@@ -69,8 +72,8 @@ const simRng=createRng(deriveSeed(worldSeed,'sim'));
 const shadowBorder=6300,whiteBorder=7800;
 const PLAYER_WALK_SPEED=220;
 const PLAYER_DASH_SPEED=610*1.25,PLAYER_DASH_DURATION=.17;
-const player={x:280,y:810,r:13,hp:100,max:100,energy:100,face:0,inv:0,dash:0,dashCd:0,attackCd:0,level:1,xp:0,nextXp:3,shotDamage:25,bloodWeapon:false,emberRegenBuff:0,walkCycle:0,walkBlend:0,swordSwing:0,swordAim:0,swingSide:1,bladeTick:0,bladeDrill:0};
-const skills=[
+let player={x:280,y:810,r:13,hp:100,max:100,energy:100,face:0,inv:0,dash:0,dashCd:0,attackCd:0,level:1,xp:0,nextXp:3,shotDamage:25,bloodWeapon:false,emberRegenBuff:0,walkCycle:0,walkBlend:0,swordSwing:0,swordAim:0,swingSide:1,bladeTick:0,bladeDrill:0};
+let skills=[
 {name:"Ember",label:"Ember Slash",xp:0,level:1,next:8,points:0,talents:[0,0,0],cost:6.5,cd:.34},
 {name:"Frost",label:"Frost Nova",xp:0,level:1,next:8,points:0,talents:[0,0,0],cost:10,cd:1.8},
 {name:"Storm",label:"Storm Chain",xp:0,level:1,next:8,points:0,talents:[0,0,0],cost:11,cd:6.5},
@@ -79,7 +82,7 @@ const skills=[
 ];
 state.selectedSkill=0;state.skillCooldowns=[0,0,0,0,0];
 const baseStats={vitality:100,attack:10,defense:0,haste:0,crit:5};
-const gear={
+let gear={
  head:{id:'gear_hood_001',name:'Wayfarer Hood',description:'A simple cloth hood, worn soft by long journeys.',lore:'A road-worn hood favoured by travellers who prefer the quiet edges of the realm.',stats:{defense:2,vitality:3}},
  chest:{id:'gear_tunic_001',name:'Emberwoven Tunic',description:'A basic shirt reinforced with ember-thread.',lore:'Its faint warmth remains even after the fire has gone cold.',stats:{defense:4,vitality:8}},
  hands:{id:'gear_gloves_001',name:'Scout Gloves',description:'Simple leather gloves for grip and protection.',lore:'The fingertips are stained with charcoal and old map ink.',stats:{attack:1,crit:1}},
@@ -87,7 +90,7 @@ const gear={
  mainhand:{id:'gear_ice_katana_001',name:'Azure Hellfrost',description:'A violet hellfire katana that releases crescent slashes and drills enemies touching its blade. Contact damage is shared, with +20% total damage per additional target.',lore:'Forged in a flame so cold it freezes the soul.',stats:{attack:5,crit:2}},
  offhand:null
 };
-const bag=[
+let bag=[
  {id:'item_potion_001',name:'Minor Healing Potion',type:'Consumable',description:'A small vial that restores a little vitality.',lore:'Brewed by village healers from bitterroot and emberleaf.',stats:{vitality:10}},
  {id:'item_shard_001',name:'Dull Ember Shard',type:'Quest Item',description:'A dull fragment of crystallised ember.',lore:'It pulses faintly when brought near an ancient shrine.',stats:{attack:1}},
  {id:'item_scrap_001',name:'Iron Scrap',type:'Material',description:'A piece of ordinary iron scrap. Useful for simple crafting.',lore:'No maker’s mark remains.',stats:{defense:1}}
@@ -383,7 +386,7 @@ function interact(){
  }
 }
 function gainSkillXp(index,amount=2){const sk=skills[index];sk.xp+=amount;while(sk.xp>=sk.next){sk.xp-=sk.next;sk.level++;sk.next+=5;sk.points++;toast(`${sk.name.toUpperCase()} MASTERY ${sk.level} · TALENT POINT +1`);burst(player.x,player.y,"#ffe08a",15)}uiChanged('skills')}
-const lootState={coins:0,materials:0,counts:{}};
+let lootState={coins:0,materials:0,counts:{}};
 const lootItems={
  xp:{name:"Ember Essence",icon:"✦",color:"#c99aff",kind:"xp",message:"+1 XP"},
  ember:{name:"Ember Mote",icon:"✧",color:"#74fff0",kind:"ember",message:"Vitality & charge restored"},
@@ -522,7 +525,7 @@ function openTalents(){if(state.shopOpen||!state.started||state.dead||state.won|
 function closeTalents(){state.talentsPaused=false;clearControls();uiChanged('closeTalents');}
 function spendTalent(i,j){const sk=skills[i];if(sk&&sk.points>0&&sk.talents[j]<3){sk.points--;sk.talents[j]++;uiChanged('talents');toast(`${sk.name} talent upgraded`)}}
 const projectiles=[],enemyShots=[],pickups=[],particles=[],damageNumbers=[],frostNovaFx=[],stormZones=[],bloodArcFx=[];
-const mouseWorld={x:0,y:0,known:false};
+let mouseWorld={x:0,y:0,known:false};
 function aggroMobOnDamage(target){
  // Being hit overrides idle or return behaviour: the attacker becomes the mob's target.
  if(!target||!target.ai||target.hp<=0)return;
@@ -821,7 +824,7 @@ function updateDogmonkey(e,dt){
 }
 
 function update(dt){
- state.input={keys:{...input.keys},holdAttack:input.holdAttack,aimX:input.aimX,aimY:input.aimY};applyActions();
+ for(const s of slots)asPlayer(s,()=>{state.input={keys:{...s.live.keys},holdAttack:s.live.holdAttack,aimX:s.live.aimX,aimY:s.live.aimY};applyActions();});
  if(state.dead){if(state.deathSequence&&state.deathAge<DEATH_DURATION){state.deathAge=Math.min(DEATH_DURATION,state.deathAge+dt);state.time+=dt;if(state.deathAge>=DEATH_DURATION)respawnPlayer();}return;}
  if(state.talentsPaused)return;
  state.time+=dt;
@@ -1700,7 +1703,9 @@ function updatePaleHud(){const v=voidEncounter;const show=player.x>=whiteBorder;
 // Applies simulation events, runs visual-only effects and renders the HUD from the state.
 // Nothing here may change gameplay state.
 function flushEvents(){for(let i=0;i<simEvents.length;i++)applyEvent(simEvents[i]);simEvents.length=0;}
-function applyEvent(e){switch(e.type){
+// Screen shake, panels and death/respawn screens only apply to the local player's own events.
+const LOCAL_ONLY_EVENTS=new Set(['shake','ui','death','respawn','voiceStop']);
+function applyEvent(e){if(LOCAL_ONLY_EVENTS.has(e.type)&&e.pid!==undefined&&e.pid!==localSlot.id)return;switch(e.type){
  case 'toast':showToast(e.text);break;
  case 'sfx':if(e.name==='bloodScreech')playBloodScreech();else playSfx(e.name);break;
  case 'voice':playBloodVoiceNow(e.i);break;
@@ -1713,7 +1718,7 @@ function applyEvent(e){switch(e.type){
  case 'death':onDeath();break;
  case 'victory':showEndScreen(true);break;
  case 'respawn':onRespawn();break;
- case 'clearInput':clearInput();break;
+ case 'clearInput':clearInput(slotById(e.pid)||localSlot);break;
 }}
 function applyUiChange(what){
  if(what==='bag')renderBag();else if(what==='gear')renderGear();else if(what==='skills')updateSkillHud();
@@ -1766,6 +1771,34 @@ function renderHud(){
  document.getElementById('hint').textContent=near;document.getElementById('hint').classList.toggle('show',!!near);
  document.getElementById('hptext').textContent=`${Math.ceil(player.hp)} / ${player.max}`;document.getElementById('health').style.width=(100*player.hp/player.max)+'%';document.getElementById('enText').textContent=Math.floor(player.energy)+'%';const emberLabel=document.getElementById('emberLabel');emberLabel.textContent=player.emberRegenBuff>0?`EMBER +20% · ${Math.ceil(player.emberRegenBuff)}s`:'EMBER CHARGE';emberLabel.style.color=player.emberRegenBuff>0?'#a5ffb9':'';document.getElementById('energy').style.width=player.energy+'%';document.getElementById('levelText').textContent=player.level;document.getElementById('xpText').textContent=`${player.xp} / ${player.nextXp} XP`;document.getElementById('xpbar').style.width=(player.xp/player.nextXp*100)+'%';
  if(boss.alive){document.getElementById('bossfill').style.width=(boss.hp/boss.max*100)+'%';document.getElementById('bosstext').textContent=Math.ceil(boss.hp/boss.max*100)+'%'}
+}
+// ---- Players (Phase 3) ----------------------------------------------------------------------------------
+// Every player has a slot. Game code always runs "as" one player: the bindings player / skills / gear / bag /
+// lootState / mouseWorld and the per-player state fields below point at the current slot (curSlot).
+// asPlayer(slot, fn) runs fn as another player and switches back afterwards. Outside of that, the
+// current player is the local one (the player sitting at this screen).
+const PER_PLAYER_STATE=['dead','deathAge','deathSequence','talentsPaused','shopOpen','selectedSkill','skillCooldowns','moveTarget','rockHop','rockHopPhase','input'];
+function setContext(slot){curSlot=slot;player=slot.avatar;skills=slot.skills;gear=slot.gear;bag=slot.bag;lootState=slot.lootState;mouseWorld=slot.mouseWorld;}
+function asPlayer(slot,fn){const prev=curSlot;if(prev===slot)return fn();setContext(slot);try{return fn();}finally{setContext(prev);}}
+function slotById(id){return slots.find(s=>s.id===id);}
+const PLAYER_COLORS=['#ff5a5f','#5ab4ff','#ffd166','#8bffb0'];
+function makeSlot(id,name,parts){
+ const slot={id,name,color:PLAYER_COLORS[(id-1)%PLAYER_COLORS.length],actions:[],live:parts.live,sim:parts.sim,
+  avatar:parts.avatar,skills:parts.skills,gear:parts.gear,bag:parts.bag,lootState:parts.lootState,mouseWorld:parts.mouseWorld};
+ slots.push(slot);return slot;
+}
+// Player 1 adopts the objects the game was built with.
+const firstSim={};for(const k of PER_PLAYER_STATE){firstSim[k]=state[k];delete state[k];}
+for(const k of PER_PLAYER_STATE)Object.defineProperty(state,k,{get(){return curSlot.sim[k];},set(v){curSlot.sim[k]=v;},enumerable:true});
+// Fresh copies for players who join later (taken before any play happens).
+const newPlayerTemplate=structuredClone({avatar:player,skills,gear,bag,lootState,sim:firstSim});
+localSlot=makeSlot(1,'Player 1',{avatar:player,skills,gear,bag,lootState,mouseWorld,sim:firstSim,live:input});
+setContext(localSlot);
+// Adds another player next to the spawn point (local co-op testing now, network guests in Phase 4).
+function addPlayer(name){
+ const t=structuredClone(newPlayerTemplate),id=slots.length?Math.max(...slots.map(s=>s.id))+1:1;
+ t.avatar.x=respawnPoint.x+40*id;t.avatar.y=respawnPoint.y+30;
+ return makeSlot(id,name||'Player '+id,{...t,mouseWorld:{x:0,y:0,known:false},live:{keys:{},holdAttack:false,aimX:0,aimY:0}});
 }
 // Register the shared game objects in `state`, so the complete simulation state is reachable from one object.
 // (Code still uses the direct names; these are the same objects, always mutated in place, never reassigned.)

@@ -127,12 +127,27 @@ Do this in small steps, running the regression checklist after each one.
 3. **Event queue instead of side effects:** the simulation pushes `{type:'toast', text, playerId?}`, `{type:'sfx', name, x, y}`, `{type:'burst', ...}`, `{type:'damageNumber', ...}`, `{type:'shake', amount}`, `{type:'hud', ...}`. The client consumes them, and later they're sent over the network.
 4. **Input → commands:** keyboard/mouse produce per-tick commands:
    `{seq, move, moveTarget, aim, holdAttack, cast:i|null, dash, interact, equip:i, buy:i, talent:[tree,node]}`
-5. **Fixed timestep:** run the simulation at a fixed **30 Hz** (accumulator loop). Render every frame and interpolate positions between the last two ticks so motion stays smooth at 60+ fps. Retune anything that relied on the old variable steps (speeds are per-second already, but check timers and collisions of fast dashes/projectiles).
+5. **Fixed timestep:** run the simulation at a fixed **60 Hz** (was 30 Hz, see status) (accumulator loop). Render every frame and interpolate positions between the last two ticks so motion stays smooth at 60+ fps. Retune anything that relied on the old variable steps (speeds are per-second already, but check timers and collisions of fast dashes/projectiles).
 6. **Split own-player code from world code:** player movement, collision, dash/Riftstep and "did something hit me" go in `src/sim/localPlayer.js` (runs on the owning client). Enemies, bosses, projectiles' effects on enemies, loot and quests go in `src/sim/world.js` (runs on the host). In solo, both run in the same tab.
 7. **Deterministic hazards:** every enemy bullet, warning mark, ring, beam and black hole is defined by spawn data only (`{id, kind, x, y, vx, vy, spawnTime, params}`). Its position at any time comes from a pure function of that data and the current time. This is what lets Phase 4 send each hazard once.
 8. **Automated tests in Node:** now that `world.js` needs no browser, add tests: same seed → same map hash; a scripted bot that runs the sim for 10+ simulated minutes and checks entity arrays stay bounded.
 
 **Done when:** single-player works through input → commands → fixed-step sim → events → render/HUD/audio, and the Node tests pass.
+
+> **Status: DONE (2026-12-17).** Every step was verified against a golden replay (see Testing strategy), so behaviour is unchanged except where noted.
+> - **Safety net first:** `?manual` mode + debug controls; `tests/replay.mjs` bot plays ~7 simulated minutes across every system with a fixed seed and fixed steps, fingerprinting the state every 5 s. Proven to catch a 1-point damage change.
+> - **Step 1:** 17 scalar variables → `state.*` (scope-aware rewrite, 266 references); shared objects registered in `state`.
+> - **Steps 2–3:** `emit()` event queue. `toast`, `gameSfx`, `burst`, voice lines, damage numbers, blood arcs, screen shake, UI refreshes, death/victory/respawn are events applied by the client in `flushEvents()`. All boss bars, phase names, quest panel, ritual counter and stats are **derived from state** in `renderHud()`. Particles, damage-number motion, lightning and toast timeout run in the client's `updateEffects()`.
+> - **Step 4:** live input in a client `input` object, copied each tick to `state.input`; handlers call `queueAction()` (cast, attack, dash, interact, moveTo, equip, buy, talent, open/close menus), applied at the top of `update()` before pause checks.
+> - **Step 5:** fixed **60 Hz** tick (not 30 Hz): tick rate is independent of the network snapshot rate, the sim is cheap (~400× real time), and 60 Hz keeps today's feel and collision behaviour exactly. Rendering interpolates between the last two ticks (measured: steady 3.8–4.1 px per frame while walking).
+> - **Step 6:** `hurtPlayer()` is the single entry point for all player damage; `tickPlayerTimers()` / `updateLocalPlayer()` hold the own-player code. **Deviation:** these are functions inside `game.js`, not separate `localPlayer.js` / `world.js` files. The game is one closure sharing ~100 objects and splitting files now would be a large, risky rewrite with no gameplay benefit; Phase 3 rewrites these functions per player anyway, which is the better moment to split files if still wanted.
+> - **Step 7:** `spawnHazard()` tags every bullet, telegraph, black hole, ring, eclipse and beam with `hid` + `born`; table in the code documents that all are pure functions of spawn data + time except Amathis' beam (continuous state).
+> - **Step 8:** `npm test` (own Vite server; smoke + world + replay), `npm run test:soak` (5 rounds, ~34 simulated minutes), bounds check on every entity list. **Deviation:** tests run in headless Chrome rather than Node, because the code isn't split into browser-free modules.
+> - **Findings for later phases:**
+>   - The bag grows without limit by design (584 items after a 34-minute soak); consider stacking or a cap before long co-op sessions.
+>   - Aiming still uses screen coordinates + camera (`state.input.aimX/aimY`, `W`, `H`) inside `castSlot` and the held attack. Phase 3 must switch to world-space aim per player.
+>   - Pause (Esc) and the title screen write `state.started` from the client; multiplayer needs a different pause model (Phase 3).
+>   - Invulnerability frames from one attacker swallow simultaneous hits from others (seen with dogmonkeys + a stalker). Fine solo; worth knowing when balancing co-op.
 
 ## Phase 3: Multiple players in one simulation (still offline)
 
@@ -178,7 +193,7 @@ Implementations: `LoopbackTransport` (same tab, for tests and solo), `RelayTrans
 | `bye` | either | disconnect | once |
 
 ### Host loop
-- Runs `world.js` at 30 Hz using everyone's latest reported positions and queued actions.
+- Runs the world simulation at 60 Hz using everyone's latest reported positions and queued actions.
 - Applies `selfHit` reports to its record of that player's HP (for boss targeting, revive, encounter reset).
 - **Interest management:** each client only gets enemies within ~1.5 screens of their player, plus everything in a boss fight they're part of.
 - Static world (trees, rocks) is never sent, because clients rebuild it from `worldSeed`.
@@ -222,7 +237,7 @@ Implementations: `LoopbackTransport` (same tab, for tests and solo), `RelayTrans
 ## Testing strategy
 
 - Every step ends with the manual regression checklist in solo mode.
-- From Phase 2: automated Node tests (map hash per seed, long bot runs checking arrays stay bounded).
+- From Phase 2: `npm test` (smoke, same seed → same map, golden replay) and `npm run test:soak` (long bot run, entity lists stay bounded). Re-record the golden (`npm run test:replay -- --record`) only when behaviour is *meant* to change.
 - From Phase 3: local co-op debug mode.
 - From Phase 4: two tabs + relay with `lag` and simulated jitter. A bot client that sends random inputs for soak testing (watch for desyncs, stuck fights, memory growth).
 

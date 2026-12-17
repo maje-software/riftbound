@@ -7,7 +7,8 @@ Browser action-RPG, being converted to online co-op. The plan and progress live 
 ```
 npm install
 npm run dev      # Vite dev server at http://localhost:5173/
-npm run smoke    # headless-Chrome smoke test (dev server must be running)
+npm test         # ALL tests (starts its own server): smoke, same seed → same map, golden replay
+npm run test:soak # ~34 simulated minutes, checks entity lists stay bounded (needs npm run dev)
 npm run build    # production build into dist/
 npm run relay    # multiplayer relay server on ws://localhost:8787 (server/relay.js)
 npm run dev:lan  # dev server reachable from other devices on the local network
@@ -20,11 +21,13 @@ Add `?seed=12345` to the URL to get a specific map. ES modules don't load from `
 |---|---|
 | `index.html` | Page, HUD and panel markup |
 | `styles.css` | All styles |
-| `src/game.js` | **The whole game** (~1650 lines), still one IIFE loaded as an ES module. All state is closure-local; nothing is on `window` |
+| `src/game.js` | **The whole game** (~1750 lines), one IIFE loaded as an ES module. Only `window.__riftboundDebug` (test hook) is global |
 | `public/assets/` | `moon-pale.webp`, `moon-red.webp` (Blood God cinematic), `blood-voice-0..7.mp3` (Amathis voice lines, loaded with `fetch`) |
 | `src/rng.js` | Seeded RNG. `worldSeed` (URL `?seed=N` or random) drives map generation; `simRng` drives gameplay randomness; `Math.random` only for visual effects |
-| `tests/smoke.mjs` | Automated smoke test |
-| `tests/world-determinism.mjs` | `npm run test:world`: same seed → same map |
+| `tests/smoke.mjs` | Automated smoke test (real UI: start, move, spells, panels, shop, Blood God) |
+| `tests/world-determinism.mjs` | Same seed → same map |
+| `tests/replay.mjs`, `tests/golden/replay.json` | **Golden replay**: scripted bot, fixed seed and steps, state fingerprint every 5 s. Must match after any refactor |
+| `tests/run-all.mjs` | `npm test` runner |
 | `server/relay.js` | WebSocket relay: rooms + message forwarding, lag simulation. Protocol documented at the top of the file |
 | `legacy/riftbound_null_evolution.html` | The original single-file version (base64 assets inline). **Reference only, don't edit** |
 
@@ -34,10 +37,25 @@ Add `?seed=12345` to the URL to get a specific map. ES modules don't load from `
 - No save/persistence (no localStorage). Victory screen offers `location.reload()`.
 - Known oddities: the Storm skill is labelled "Storm Chain" and its talent labels say "Chain hits/range" but it is actually a 5 s lightning *zone* at the cursor (talent[1] = tick damage, talent[2] = radius). Level-up toast still says "EMBER BOLTS" from an earlier projectile design.
 
+## Architecture rules (Phase 2) — follow these when changing the game
+
+The code is split into **simulation** (game logic, will run on the multiplayer host) and **client presentation**
+(DOM, canvas, audio, effects). The rules that keep that split intact:
+
+- **State:** gameplay scalars live in `state.*` (`state.time`, `state.dead`, `state.moveTarget`…). Shared objects (`player`, `enemies`, `blood`…) are also registered in `state`; mutate them in place, never reassign.
+- **Simulation never touches DOM, audio, particles or screen shake directly.** Use the emitters: `toast()`, `gameSfx()`, `burst()`, `playBloodVoice()`, `bloodScreech()`, `addDamageNumber()`, `spawnBloodArc()`, `setShake()` / `shakeAtLeast()`, `uiChanged('bag'|'gear'|'skills'|'shop'|…)`, or `emit({type:…})`. The client applies events in `flushEvents()` → `applyEvent()`. Real implementations: `showToast`, `playSfx`, `spawnBurst`, `playBloodVoiceNow`.
+- **HUD is derived from state** in `renderHud()` (~10×/s): boss bars, phase names, quest panel, ritual counter, stats, hints. Don't write HUD text from game logic.
+- **Input:** handlers update the client `input` object (held keys, holdAttack, aim) or call `queueAction({type:…})`. Actions are applied at the top of `update()` via `applyAction()`. The simulation reads `state.input` (a per-tick copy). `clearControls()` is simulation-side and emits `clearInput`.
+- **Damage to the player:** always `hurtPlayer(dmg, inv, shake, label, sfx, shakeMode)`.
+- **Anything that can hit a player** (bullets, telegraphs, rings…): create it with `spawnHazard({...})`. See the table above that function.
+- **Randomness:** gameplay uses `simRng()`, map generation uses the seeded world streams, `Math.random` only for visuals.
+- **Timing:** `update()` always runs with `TICK` = 1/60 s (fixed timestep in `loop()`); drawing goes through `drawInterpolated()`.
+- **After any change run `npm test`.** If the golden replay fails, the error lists the first differing fields. Re-record (`npm run test:replay -- --record`) **only** when the behaviour change is intended.
+
 ## Rendering & engine
 
 - Canvas 2D (`#game`, `alpha:false`) plus a DOM/CSS HUD overlaid (`#hud`, `pointer-events:none` except buttons).
-- Main loop `loop()` (end of file): fixed sub-steps of ≤25 ms, `dt` capped at 0.1 s; `update(dt)` then `draw()`.
+- Main loop `loop()` (end of file): fixed 60 Hz ticks (`update(TICK)` + `flushEvents()`, max 6 per frame), then `updateEffects()`, `renderHud()`, `drawInterpolated(alpha)`. `?manual` disables the loop for tests.
 - **Adaptive quality**: DPR is capped at 1 and by pixel budget (~1.05 MP); if average frame time > 20.5 ms over 1.6 s, `renderQuality` drops in 0.14 steps (min 0.56). HUD stays full resolution.
 - Camera centres on player, clamped to world. Screen shake via `shake`.
 - **All art is procedural**: terrain noise baked to offscreen canvases (`terrainCanvas`, `createGround`, `bakeGroundDetails`), tree sprite atlases with colour-cycling palettes, monuments, creatures drawn with paths/gradients. Expensive art is cached in sprites (`voidHoleSprite`, `voidBody`, `arenaFog`, `bloodSprite`…). Only exceptions: the two moon WebPs and the voice MP3s.

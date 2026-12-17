@@ -1640,9 +1640,31 @@ function drawVoidScreen(){const v=voidEncounter;if(!voidBusy()&&v.flash<=0)retur
 function updatePaleHud(){const v=voidEncounter;const show=player.x>=whiteBorder;paleHud.style.display=show?'block':'none';if(!show)return;document.getElementById('paleInfo').textContent=v.state==='dormant'?'Circle the black altar · '+Math.min(100,Math.round(Math.abs(v.orbit)/6.238*100))+'%':v.state==='recovering'?'Evolution '+(v.victories+1)+' · '+Math.ceil(v.returnIn)+'s · '+v.profile.hp.toLocaleString()+' HP':v.state==='summoning'?'The circle is complete':'Escape the gravity wells · Dodge the rings';}
 
 // Test/debug hook: fingerprint of the generated world (rocks, trees, chests, terrain seed).
-window.__riftboundDebug={worldSeed,worldHash(){const r=v=>Math.round(v*100)/100;return hashString(JSON.stringify([terrainSeed,obstacles.map(o=>[r(o.x),r(o.y),r(o.r)]),trees.map(t=>[r(t.x),r(t.y),r(t.r)]),chests.map(c=>[r(c.x),r(c.y),c.rarity])])).toString(16);},counts:()=>({rocks:obstacles.length,trees:trees.length,chests:chests.length})};
+// Test/debug hook. `?manual` stops the real-time loop so tests can step the simulation with a fixed dt.
+const manualMode=new URLSearchParams(location.search).has('manual');
+// Visual-only data excluded from snapshots: it uses Math.random and never affects gameplay.
+const SNAPSHOT_SKIP=new Set(['particles','bloodArcFx','boltSeed','boltPulse','jitter','damageNumbers']);
+function simSnapshot(){const seen=new WeakSet();const ser=v=>{if(typeof v==='number')return Number.isFinite(v)?Math.round(v*1000)/1000:String(v);if(v===null||typeof v!=='object')return v;if(v instanceof HTMLElement||v instanceof HTMLCanvasElement||v instanceof Image)return undefined;if(seen.has(v))return '<ref>';seen.add(v);if(Array.isArray(v))return v.map(ser);const o={};for(const k of Object.keys(v)){if(SNAPSHOT_SKIP.has(k)||typeof v[k]==='function')continue;const s=ser(v[k]);if(s!==undefined)o[k]=s;}return o;};
+ return ser({time,dead,won,started,deathAge,deathSequence,talentsPaused,shopOpen,selectedSkill,skillCooldowns,dogmonkeyWaveIn,ritualRetryAt,nextLootItemId,expansionItemId,moveTarget,player,skills,gear,bag,lootState,shards,shrine,boss,enemies,cows,projectiles,enemyShots,pickups,frostNovaFx,stormZones,ritual,blood,arena,voidEncounter,chests:chests.map(c=>[c.opened,c.rarity])});}
+window.__riftboundDebug={worldSeed,worldHash(){const r=v=>Math.round(v*100)/100;return hashString(JSON.stringify([terrainSeed,obstacles.map(o=>[r(o.x),r(o.y),r(o.r)]),trees.map(t=>[r(t.x),r(t.y),r(t.r)]),chests.map(c=>[r(c.x),r(c.y),c.rarity])])).toString(16);},counts:()=>({rocks:obstacles.length,trees:trees.length,chests:chests.length}),
+ manual:manualMode,
+ start(){start();},
+ step(dt,n=1){for(let k=0;k<n;k++)update(dt);},
+ render(){draw();},
+ keys(obj){keys={...obj};},
+ moveTo(x,y){moveTarget=x==null?null:{x,y};},
+ aim(x,y){aimScreenX=x-cam.x;aimScreenY=y-cam.y;mouseWorld.x=x;mouseWorld.y=y;mouseWorld.known=true;player.face=Math.atan2(y-player.y,x-player.x);},
+ hold(on){heldCast=!!on;},
+ cast(i){castSlot(i);},
+ dash(){dash();},
+ interact(){interact();},
+ closeShop(){if(shopOpen)closeShop();},
+ teleport(x,y){player.x=x;player.y=y;moveTarget=null;},
+ peek(){return {player,enemies,cows,boss,shards,shrine,chests,arena,merchant,voidEncounter,blood,ritual,startingBloodAltar,get dead(){return dead},get won(){return won},get time(){return time}};},
+ snapshot:simSnapshot
+};
 let last=0,qualityTime=0,qualityFrames=0,qualityCooldown=0,lastSkillPaint=-100;updateSkillHud();
-function loop(ts){const elapsed=last?ts-last:16.67;last=ts;const dt=Math.min(elapsed/1000,.10),steps=Math.max(1,Math.ceil(dt/.025));
+function loop(ts){if(manualMode){requestAnimationFrame(loop);return;}const elapsed=last?ts-last:16.67;last=ts;const dt=Math.min(elapsed/1000,.10),steps=Math.max(1,Math.ceil(dt/.025));
  for(let i=0;i<steps;i++)update(dt/steps);if(ts-lastSkillPaint>=65){updateSkillHud();lastSkillPaint=ts;}updateAudio();draw();
  // Adjust only after sustained slow frames, not isolated spikes. CSS HUD remains full resolution.
  if(started&&!talentsPaused&&!dead&&!won&&!document.hidden){qualityTime+=elapsed;qualityFrames++;qualityCooldown=Math.max(0,qualityCooldown-elapsed);if(qualityTime>=1600){const ms=qualityTime/qualityFrames;if(ms>20.5&&renderQuality>.56&&qualityCooldown===0){renderQuality=Math.max(.56,renderQuality-.14);resize();qualityCooldown=2400;}qualityTime=0;qualityFrames=0;}}

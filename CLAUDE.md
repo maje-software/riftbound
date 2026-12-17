@@ -11,11 +11,12 @@ npm test         # ALL tests (starts its own server): smoke, same seed → same 
 npm run test:soak # ~34 simulated minutes, checks entity lists stay bounded (needs npm run dev)
 npm run test:coop # two-player replay (needs npm run dev); also part of npm test
 npm run test:net  # host + guest in two browsers via the relay (needs npm run dev + npm run relay); part of npm test
+npm run test:lobby # host and join through the title-screen lobby; part of npm test
 npm run build    # production build into dist/
 npm run relay    # multiplayer relay server on ws://localhost:8787 (server/relay.js)
 npm run dev:lan  # dev server reachable from other devices on the local network
 ```
-Add `?seed=12345` to the URL to get a specific map, `?coop=2` (up to 4) for computer-controlled allies. ES modules don't load from `file://`, so always use the dev server. Testing: see `TESTING.md`.
+Add `?seed=12345` to the URL to get a specific map, `?coop=2` (up to 4) for computer-controlled allies. Online play: `npm run relay`, then use **Host a game** / **Join** on the title screen (URLs `?mp=new` / `?mp=CODE`; `&lag=50` simulates lag). ES modules don't load from `file://`, so always use the dev server. Testing: see `TESTING.md`.
 
 ## Read this first: file layout & gotchas
 

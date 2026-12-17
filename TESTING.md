@@ -3,7 +3,7 @@
 ## Automated tests (run after every change)
 
 ```
-npm test               # starts its own dev server and relay; runs all five suites below
+npm test               # starts its own dev server and relay; runs all six suites below
 npm run test:soak      # ~34 simulated minutes; needs `npm run dev` running
 ```
 
@@ -13,6 +13,7 @@ npm run test:soak      # ~34 simulated minutes; needs `npm run dev` running
 | World (`tests/world-determinism.mjs`) | Same seed → identical map; different seeds → different maps |
 | Co-op replay (`tests/coop-replay.mjs`) | Two bot players beat Amathis, N'Zhaloth, arena waves and the Rift Warden together; a far-away player must not break a fight; checks health scaling, both players' progression, damage, loot and list limits; fingerprint vs `tests/golden/replay-coop.json` |
 | Network (`tests/net-test.mjs`) | Host and guest in two browsers through the relay with simulated lag: seed hand-off, movement both ways, guest damages enemies, guest-detected bullet hit lowers HP on the host, bogus jumps refused, downed + revived over the network, leaving. `--lag 50 --jitter 10` for 100 ms between players |
+| Lobby (`tests/lobby-test.mjs`) | Host and guest through the title screen: name, colour, Host, a bad code hint, Join with a typed code; both see the right names and different colours; typing doesn't trigger game keys |
 | Golden replay (`tests/replay.mjs`) | A scripted bot plays ~7 simulated minutes (spawn area, getting hit, Blood God, ritual + N'Zhaloth, arena, NULL, chests, shop, shards + Rift Warden) with seed 12345 and fixed 1/60 s steps. The state is fingerprinted every 5 s and must match `tests/golden/replay.json`. Also fails if any entity list grows past its limit |
 
 When the replay fails it prints the first checkpoint that differs and the first differing fields (compared with the previous run).
@@ -57,7 +58,9 @@ Tip: hold the original side by side in `legacy/riftbound_null_evolution.html` (o
 - [ ] When you go down, the ally comes and revives you; when nobody comes, you respawn alone after 15 s
 - [ ] Menus (talents, shop) don't pause the game in co-op
 
-**Online (two windows, not tabs)** — `npm run relay` and `npm run dev`, then window 1 `?mp=new&name=A`, window 2 `?mp=CODE&name=B` (code from the box above the skill bar). Add `&lag=50` to both for ~100 ms between players.
+**Online** — `npm run relay` and `npm run dev`. Window 1: type a name, **Host a game**, note the code. Window 2: type a name, enter the code, **Join**. (For ~100 ms lag use `?lag=50` on both title screens before clicking.)
+- [ ] Host card shows the room code; Copy invite link works; the invite link joins directly
+- [ ] Same colour picked twice: the second player gets another colour; rings under players
 - [ ] Both players see each other move smoothly; names and party frames correct
 - [ ] Guest's spells and basic attack hurt enemies; guest gets XP and loot (only its own drops)
 - [ ] Dodging bullets / warning circles as the guest feels fair

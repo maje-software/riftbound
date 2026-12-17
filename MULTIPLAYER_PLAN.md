@@ -239,6 +239,13 @@ Implementations: `LoopbackTransport` (same tab, for tests and solo), `RelayTrans
 3. Ping indicator. Downed/revive prompts. "Another fight is in progress" message.
 4. Solo mode = the same code with a `LoopbackTransport` and one player, so there's only one code path.
 
+> **Status: DONE (2026-12-17).** Verified by `tests/lobby-test.mjs` (in `npm test`).
+> - Title screen: name + colour (saved in the browser), **Play solo**, **Host a game**, **Join** with a typed code. Host/Join load the page as `?mp=new` / `?mp=CODE` (a guest must know the host's seed before the world is built, so joining is a page load, not an in-page switch).
+> - Host card: big room code + **Copy invite link** (`?mp=CODE`). Guest card: the room joined. Enter unlocks once the room exists / the guest has joined; wrong or closed rooms explain themselves.
+> - Players never share a colour; coloured ring under each player online; name/colour changes are sent to the host and shown to everyone. Name tags, party frames, ping, downed/revive prompts were already in place from Phases 3–4.
+> - Pause screen has **Leave game** online; "another fight is in progress" when trying to start a second boss fight.
+> - **Deviation:** no `LoopbackTransport`. Solo simply runs without a network; host and solo share all game code, and only the guest path differs (`guestUpdate`). A loopback would add a layer without removing any code path.
+
 ## Phase 6: Deploy & real-world test
 
 1. Static site → GitHub Pages / Netlify / Cloudflare Pages (HTTPS).

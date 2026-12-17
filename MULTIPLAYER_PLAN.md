@@ -99,7 +99,7 @@ Check early whether the relay setup and lag feel acceptable, before the big refa
 > - `tests/spike2tabs.mjs` (throwaway): two headless browsers through the relay. Passed at 0, 50±10, 100±20, 150±30 ms.
 > - **Lag parameter meaning:** `lag` is one player's one-way delay to the relay, applied in both directions. Delay *between* two players ≈ both players' lags added together (+ the 100 ms smoothing). A realistic Europe game is `lag=25`–`50` on each tab (≈ 50–100 ms between players).
 > - Learned: tabs in the same window can't both run, because the browser pauses the game loop of hidden tabs. Test with two separate windows side by side.
-> - Removed later in Phase 4 from the relay: room expiry after 5 minutes (rooms are currently deleted as soon as they're empty; this only matters once reconnect exists).
+> - Deferred to Phase 4 for the relay: room expiry after 5 minutes (rooms are currently deleted as soon as they're empty; this only matters once reconnect exists).
 
 ## Phase 1: Deterministic world
 

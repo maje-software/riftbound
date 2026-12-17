@@ -13,6 +13,10 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 
 const record = process.argv.includes('--record');
+const soakIdx = process.argv.indexOf('--soak');
+const rounds = soakIdx >= 0 ? Math.max(1, Number(process.argv[soakIdx + 1]) || 4) : 1;
+// Upper limits for entity lists. The game caps these itself; exceeding one means something leaks.
+const LIMITS = { enemies: 140, enemyShots: 170, projectiles: 120, pickups: 250, stormZones: 20, frostNovaFx: 20, ritualMarks: 40, bloodMarks: 40, voidHoles: 16, voidRings: 10, particles: 200, damageNumbers: 300 };
 const base = process.argv.find(a => a.startsWith('http')) || 'http://localhost:5173/';
 const GOLDEN = new URL('./golden/replay.json', import.meta.url);
 const FULL = new URL('./golden/replay.full.json', import.meta.url);
@@ -29,16 +33,20 @@ page.on('console', m => { if (m.type() === 'error') errors.push('console error: 
 await page.goto(base + '?seed=12345&manual', { waitUntil: 'load' });
 
 const t0 = Date.now();
-const result = await page.evaluate(() => {
+const result = await page.evaluate(rounds => {
   const D = window.__riftboundDebug, P = D.peek(), dt = 1 / 60, CP = 5;
   const checkpoints = [];
   let simT = 0, nextCp = CP, label = '', deaths = 0, wasDead = false, wp = 0;
+  const peak = {};
+  const track = (k, n) => { if (!(peak[k] >= n)) peak[k] = n; };
+  const measure = () => { track('enemies', P.enemies.length); track('enemyShots', P.enemyShots.length); track('projectiles', P.projectiles.length); track('pickups', P.pickups.length); track('stormZones', P.stormZones.length); track('frostNovaFx', P.frostNovaFx.length); track('ritualMarks', P.ritual.marks.length); track('bloodMarks', P.blood.marks.length); track('voidHoles', P.voidEncounter.holes.length); track('voidRings', P.voidEncounter.rings.length); track('particles', P.particles.length); track('damageNumbers', P.damageNumbers.length); track('bagItems', P.bag.length); };
   const step = (seconds, brain) => {
     const n = Math.round(seconds / dt);
     for (let i = 0; i < n; i++) {
       if (brain) brain(i);
       D.step(dt);
       simT += dt;
+      if (i % 6 === 0) measure();
       if (P.dead && !wasDead) deaths++;
       wasDead = P.dead;
       if (simT >= nextCp - 1e-9) { checkpoints.push({ label, t: +simT.toFixed(2), s: JSON.stringify(D.snapshot()) }); nextCp += CP; }
@@ -68,33 +76,51 @@ const result = await page.evaluate(() => {
   const sx = P.player.x, sy = P.player.y;
   const around = r => [{ x: sx + r, y: sy }, { x: sx, y: sy + r }, { x: sx - r, y: sy }, { x: sx, y: sy - r }];
 
-  label = 'spawn area'; D.start();
+  D.start();
+  for (let round = 1; round <= rounds; round++) {
+  const R = rounds > 1 ? ` #${round}` : '';
+  label = 'spawn area' + R;
   step(60, fighter(around(350)));
 
-  label = 'blood god'; buff(); D.hold(false); D.teleport(P.startingBloodAltar.x, P.startingBloodAltar.y);
+  // Stand still and get hit (dogmonkey bites, enemy contact): covers the player-damage path.
+  // Pick a quiet spot (no regular enemy within 900 px) so dogmonkey bites aren't swallowed by
+  // invulnerability frames from other attackers.
+  label = 'take hits' + R; D.hold(false); D.moveTo(null);
+  let quiet = { x: sx, y: sy };
+  search: for (const rad of [700, 1100, 1500, 2000]) for (let k = 0; k < 24; k++) { const a = k * 0.2618, q = { x: sx + Math.cos(a) * rad, y: sy + Math.sin(a) * rad }; if (q.x < 100 || q.y < 100 || q.x > 6000 || q.y > 4600) continue; if (!P.enemies.some(e => e.hp > 0 && Math.hypot(e.x - q.x, e.y - q.y) < 900)) { quiet = q; break search; } }
+  if (quiet.x === sx && quiet.y === sy) throw new Error('replay: no quiet spot found for the take-hits segment');
+  D.teleport(quiet.x, quiet.y);
+  P.player.max = 3000; P.player.hp = 3000; // survive long enough for a dogmonkey wave to arrive and bite
+  step(30);
+
+  label = 'blood god' + R; buff(); D.hold(false); D.teleport(P.startingBloodAltar.x, P.startingBloodAltar.y);
   step(8); step(75, fighter(null));
 
-  label = 'dogmonkeys + ritual'; buff(); D.teleport(sx, sy);
+  label = 'dogmonkeys + ritual' + R; buff(); D.teleport(sx, sy);
   step(110, fighter(around(250)));
 
-  label = 'arena'; buff(); D.teleport(P.arena.x, P.arena.y); D.interact();
+  label = 'arena' + R; buff(); D.teleport(P.arena.x, P.arena.y); D.interact();
   step(60, fighter(null, e => Math.hypot(e.x - P.arena.x, e.y - P.arena.y) < P.arena.r));
   D.teleport(P.arena.x + P.arena.r + 200, P.arena.y); step(1);
 
-  label = 'null'; buff(); const v = P.voidEncounter; D.teleport(v.x + 170, v.y); D.hold(false);
+  label = 'null' + R; buff(); const v = P.voidEncounter; D.teleport(v.x + 170, v.y); D.hold(false);
   step(9, () => { const a = Math.atan2(P.player.y - v.y, P.player.x - v.x) + 0.3; D.moveTo(v.x + Math.cos(a) * 170, v.y + Math.sin(a) * 170); });
   step(45, fighter(null));
 
-  label = 'chests + shop'; buff(); D.hold(false);
+  label = 'chests + shop' + R; buff(); D.hold(false);
   for (const c of P.chests.slice(0, 4)) { D.teleport(c.x + 25, c.y); D.interact(); step(0.5); }
   D.teleport(P.merchant.x + 30, P.merchant.y); D.interact(); step(0.5); D.closeShop(); step(0.5);
 
-  label = 'shards + rift warden'; buff();
+  // Winning ends the game, so in a soak run only the last round goes for the victory.
+  if (round < rounds) continue;
+  label = 'shards + rift warden' + R; buff();
   for (const s of P.shards) { D.teleport(s.x, s.y); D.interact(); step(0.5); }
   D.teleport(P.shrine.x + 30, P.shrine.y); D.interact();
   step(40, fighter(null));
+  }
 
   return {
+    peak,
     checkpoints, deaths,
     summary: {
       simSeconds: Math.round(simT), deaths, won: P.won, bossAlive: P.boss.alive, bloodState: P.blood.state, bloodPhase: P.blood.phase,
@@ -102,19 +128,23 @@ const result = await page.evaluate(() => {
       nullState: P.voidEncounter.state, shards: P.shards.filter(s => s.got).length, level: P.player.level,
     },
   };
-});
+}, rounds);
 await browser.close();
 
 const hash = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 16);
 const current = result.checkpoints.map(c => ({ label: c.label, t: c.t, hash: hash(c.s) }));
 console.log(`Simulated ${result.summary.simSeconds}s in ${((Date.now() - t0) / 1000).toFixed(1)}s real time, ${current.length} checkpoints`);
 console.log('Coverage:', result.summary);
+console.log('Peak list sizes:', result.peak);
+const over = Object.entries(LIMITS).filter(([k, max]) => result.peak[k] > max).map(([k, max]) => `${k}: ${result.peak[k]} > ${max}`);
+if (over.length) errors.push('entity list over its limit (leak?): ' + over.join(', '));
 if (errors.length) { console.error('FAILED: errors during replay\n- ' + errors.join('\n- ')); process.exit(1); }
 
 fs.mkdirSync(new URL('./golden/', import.meta.url), { recursive: true });
 if (fs.existsSync(FULL)) fs.copyFileSync(FULL, FULL_PREV);
 fs.writeFileSync(FULL, JSON.stringify(result.checkpoints.map(c => ({ label: c.label, t: c.t, s: JSON.parse(c.s) }))));
 
+if (rounds > 1) { console.log(`Soak run (${rounds} rounds) passed: no errors, all lists within limits`); process.exit(0); }
 if (record) {
   fs.writeFileSync(GOLDEN, JSON.stringify({ seed: 12345, dt: '1/60', summary: result.summary, checkpoints: current }, null, 1) + '\n');
   console.log('Recorded golden replay to tests/golden/replay.json');

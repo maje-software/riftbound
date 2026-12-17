@@ -1790,7 +1790,7 @@ window.__riftboundDebug={worldSeed,worldHash(){const r=v=>Math.round(v*100)/100;
  interact(){queueAction({type:'interact'});},
  closeShop(){queueAction({type:'closeShop'});},
  teleport(x,y){player.x=x;player.y=y;state.moveTarget=null;},
- peek(){return {player,enemies,cows,boss,shards,shrine,chests,arena,merchant,voidEncounter,blood,ritual,startingBloodAltar,get dead(){return state.dead},get won(){return state.won},get time(){return state.time}};},
+ peek(){return {player,enemies,cows,boss,shards,shrine,chests,arena,merchant,voidEncounter,blood,ritual,startingBloodAltar,projectiles,enemyShots,pickups,stormZones,frostNovaFx,bag,particles,damageNumbers,get dead(){return state.dead},get won(){return state.won},get time(){return state.time}};},
  snapshot:simSnapshot
 };
 let last=0,qualityTime=0,qualityFrames=0,qualityCooldown=0,lastSkillPaint=-100;updateSkillHud();

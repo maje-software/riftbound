@@ -10,7 +10,9 @@
     "relay": "node server/relay.js",
     "dev:lan": "vite --host",
     "test:world": "node tests/world-determinism.mjs",
-    "test:replay": "node tests/replay.mjs"
+    "test:replay": "node tests/replay.mjs",
+    "test": "node tests/run-all.mjs",
+    "test:soak": "node tests/replay.mjs --soak 5"
   },
   "type": "module",
   "devDependencies": {

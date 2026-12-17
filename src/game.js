@@ -381,7 +381,7 @@ function interact(){
  const npc=npcs.find(n=>Math.hypot(player.x-n.x,player.y-n.y)<62);
  if(npc){toast(`${npc.name} · ${npc.line}`);return}
  if(Math.hypot(player.x-shrine.x,player.y-shrine.y)<68){
-  if(count()===3){if(!boss.alive&&boss.hp===0){state.won=true;endScreen(true)}else if(!boss.alive){boss.alive=true;toast('THE RIFT WARDEN HAS AWAKENED');}}
+  if(count()===3){if(!boss.alive&&boss.hp===0){state.won=true;endScreen(true)}else if(!boss.alive){boss.max=Math.round(180*partyScale(shrine));boss.hp=boss.max;boss.alive=true;toast('THE RIFT WARDEN HAS AWAKENED');}}
   else toast(`THE SHRINE NEEDS ${3-count()} MORE SHARD${count()===2?'':'S'}`);
  }
 }
@@ -639,7 +639,7 @@ function recordMonkeyKill(increment=true){
  if(ritual.kills<10||voidBusy()||player.x>=whiteBorder||state.time<state.ritualRetryAt||arena.state!=='idle'||blood.state==='summoning'||blood.state==='fighting')return;
  ritual.state='summoning';ritual.age=0;ritual.flash=.6;
  const a=player.face;ritual.x=clamp(player.x+Math.cos(a)*180,90,world.w-90);ritual.y=clamp(player.y+Math.sin(a)*180,90,world.h-90);
- player.inv=Math.max(player.inv,4.6);player.energy=100;player.hp=Math.min(player.max,player.hp+35);
+ forEachParticipant(ritual,()=>{player.inv=Math.max(player.inv,4.6);player.energy=100;player.hp=Math.min(player.max,player.hp+35);});
  toast('TEN SOULS · THE GOD BENEATH AWAKENS');gameSfx('summon');
 }
 function updateRitual(dt){
@@ -648,7 +648,7 @@ function updateRitual(dt){
   const before=ritual.age;ritual.age+=dt;player.inv=Math.max(player.inv,.25);shakeAtLeast(8+ritual.age*7);
   if(before<2.3&&ritual.age>=2.3){ritual.flash=.75;gameSfx('summonRise')}
   if(ritual.age>=4){
-   const hp=Math.max(640,Math.round(player.shotDamage*19));const e={kind:'horrorGod',x:ritual.x,y:ritual.y,hp,max:hp,r:52,hit:0,slow:0,phase:1,attackIn:1.6,pattern:0,ai:{state:'combat',returnX:ritual.x,returnY:ritual.y}};
+   const hp=Math.round(Math.max(640,Math.round(player.shotDamage*19))*partyScale(ritual));const e={kind:'horrorGod',x:ritual.x,y:ritual.y,hp,max:hp,r:52,hit:0,slow:0,phase:1,attackIn:1.6,pattern:0,ai:{state:'combat',returnX:ritual.x,returnY:ritual.y}};
    ritual.entity=e;ritual.state='fighting';enemies.push(e);ritual.flash=.95;setShake(35);player.inv=Math.max(player.inv,1.2);burst(e.x,e.y,'#e758c9',32);toast('N’ZHALOTH · THE GOD BENEATH');gameSfx('roar');
   }
  }
@@ -703,7 +703,7 @@ function bloodVoice(n){const lines=['VRAKTHÛR... ZHÂL MORVEK.','KRAZH VEL... N
 function bloodScreech(){emit({type:'sfx',name:'bloodScreech'});}
 function playBloodScreech(){playBloodVoiceNow(5);noise(1.4,.14,950);tone(58,29,1.5,.18,'sine');}
 function bloodHurt(dmg,label){if(player.inv>0||state.dead)return;hurtPlayer(dmg,.64,16,label,true,'atLeast');}
-function bloodEntity(x,y,mirror=false){const hp=mirror?180+blood.phase*55:Math.round(Math.max(4200,player.shotDamage*65)*.8);return {kind:mirror?'bloodMirror':'amathis',x,y,hp,max:hp,r:mirror?32:60,grace:mirror?2:0,hit:0,slow:0,attackIn:1.1+simRng(),seed:simRng()*6.28,ai:{state:'combat',returnX:x,returnY:y}};}
+function bloodEntity(x,y,mirror=false){const hp=mirror?Math.round((180+blood.phase*55)*partyScale(blood.altar)):Math.round(Math.max(4200,player.shotDamage*65)*.8*partyScale(blood.altar));return {kind:mirror?'bloodMirror':'amathis',x,y,hp,max:hp,r:mirror?32:60,grace:mirror?2:0,hit:0,slow:0,attackIn:1.1+simRng(),seed:simRng()*6.28,ai:{state:'combat',returnX:x,returnY:y}};}
 function splitBlood(silent=false){const e=blood.entity;if(!e||e.hp<=0)return;const live=enemies.filter(e=>e.kind==='bloodMirror'&&e.hp>0).length,n=Math.min(2+blood.phase,12-live);if(n<=0)return;const sources=[e,...enemies.filter(e=>e.kind==='bloodMirror'&&e.hp>0)];for(let i=0;i<n;i++){const s=sources[i%sources.length],a=i*2.39996+blood.pattern,x=clamp(s.x+Math.cos(a)*(170+i*28),45,world.w-45),y=clamp(s.y+Math.sin(a)*(170+i*28),45,world.h-45);const m=bloodEntity(x,y,true);const used=new Set(enemies.filter(q=>q.kind==='bloodMirror'&&q.hp>0).map(q=>q.orbitSlot));let slot=0;while(used.has(slot))slot++;m.orbitSlot=slot;enemies.push(m);burst(x,y,'#ff3265',7);}blood.flash=.42;shakeAtLeast(15);if(!silent)gameSfx('void');}
 function bloodMark(x,y,r,delay,damage){if(blood.marks.length>=32)return;blood.marks.push(spawnHazard({x:clamp(x,0,world.w),y:clamp(y,0,world.h),r,left:delay,total:delay,damage,hit:false}));}
 function bloodVolley(e,n,speed,damage,aim=0,spread=Math.PI*2){if(e.grace>0)return;const available=Math.max(0,155-enemyShots.length);n=Math.min(n,available);for(let i=0;i<n;i++){const a=aim+(n===1?0:(i/(spread===Math.PI*2?n:Math.max(1,n-1))-.5)*spread);enemyShots.push(spawnHazard({x:e.x,y:e.y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,life:2.7,r:7,damage,blood:true}));}}
@@ -742,8 +742,8 @@ function drawBloodMechanics(){ctx.save();if(blood.beam){const b=blood.beam,activ
 function completeBloodSummon(skip=false){if(blood.state!=='summoning')return false;if(skip)emit({type:'voiceStop'});const a=blood.altar,e=bloodEntity(clamp(a.x+150,70,world.w-70),clamp(a.y-100,70,world.h-70));blood.entity=e;enemies.push(e);blood.state='fighting';blood.splitIn=3;blood.attackIn=2;blood.beamIn=7;blood.specialIn=15+simRng()*30;blood.flash=.8;setShake(35);player.inv=1.8;splitBlood(true);blood.age=6.2;return true;}
 function updateBlood(dt){
  if(!blood.altar)blood.altar=findBloodAltar();blood.flash=Math.max(0,blood.flash-dt*1.7);blood.voiceTime=Math.max(0,blood.voiceTime-dt);blood.after=Math.max(0,blood.after-dt);
- if(blood.state==='hidden'&&!voidBusy()&&!boss.alive&&ritual.state!=='summoning'&&ritual.state!=='fighting'&&Math.hypot(player.x-blood.altar.x,player.y-blood.altar.y)<35){blood.state='summoning';blood.age=0;state.moveTarget=null;player.inv=8;player.hp=player.max;player.energy=100;playBloodVoice(7);toast('THE BLOOD ALTAR HAS BEEN DESECRATED');}
- if(blood.state==='summoning'){const old=blood.age;blood.age+=dt;player.inv=Math.max(player.inv,.3);if(old<3.25&&blood.age>=3.25){blood.flash=.9;setShake(40);}if(blood.age>=6.2)completeBloodSummon();return;}
+ if(blood.state==='hidden'&&!voidBusy()&&!boss.alive&&ritual.state!=='summoning'&&ritual.state!=='fighting'&&Math.hypot(player.x-blood.altar.x,player.y-blood.altar.y)<35){blood.state='summoning';blood.age=0;forEachParticipant(blood.altar,()=>{state.moveTarget=null;player.inv=8;player.hp=player.max;player.energy=100;});playBloodVoice(7);toast('THE BLOOD ALTAR HAS BEEN DESECRATED');}
+ if(blood.state==='summoning'){const old=blood.age;blood.age+=dt;forEachParticipant(blood.altar,()=>{player.inv=Math.max(player.inv,.3);});if(old<3.25&&blood.age>=3.25){blood.flash=.9;setShake(40);}if(blood.age>=6.2)completeBloodSummon();return;}
  if(blood.state!=='fighting')return;
  const e=blood.entity;if(!e||e.hp<=0)return;
  const ph=e.hp/e.max<=.20?4:e.hp/e.max<=.45?3:e.hp/e.max<=.75?2:1;
@@ -810,7 +810,7 @@ function spawnDogmonkeyWave(){
  for(let i=0;i<count;i++){
   const a=angle+i*Math.PI*2/count,dist=380+simRng()*140;
   const x=clamp(player.x+Math.cos(a)*dist,26,world.w-26),y=clamp(player.y+Math.sin(a)*dist,26,world.h-26);
-  const en={kind:'dogmonkey',x,y,homeX:x,homeY:y,hp:dogmonkeyConfig.hp,max:dogmonkeyConfig.hp,r:18,speed:dogmonkeyConfig.speed,hit:0,slow:0,phase:simRng()*6.28,arrival:2,attackIn:0,windup:0,face:Math.atan2(player.y-y,player.x-x),ai:{state:'combat',returnX:x,returnY:y,aggroRadius:Infinity,leashDistance:Infinity,combatSpeed:1,returnSpeed:1}};
+  const en={kind:'dogmonkey',pid:curSlot.id,x,y,homeX:x,homeY:y,hp:dogmonkeyConfig.hp,max:dogmonkeyConfig.hp,r:18,speed:dogmonkeyConfig.speed,hit:0,slow:0,phase:simRng()*6.28,arrival:2,attackIn:0,windup:0,face:Math.atan2(player.y-y,player.x-x),ai:{state:'combat',returnX:x,returnY:y,aggroRadius:Infinity,leashDistance:Infinity,combatSpeed:1,returnSpeed:1}};
   enemies.push(en);burst(x,y,'#ed557c',7);
  }
  toast('POSSESSED DOGMONKEYS · INCOMING');gameSfx('wave');
@@ -874,7 +874,7 @@ function update(dt){
   if(en.arenaMob){if(en.hp>0)asPlayer(nearestAlive(en),()=>updateArenaMob(en,dt));continue;}
   if(isBlood(en)){if(en.hp>0)asPlayer(nearestAlive(en),()=>updateBloodEntity(en,dt));continue;}
   if(en.kind==='horrorGod'){if(en.hp>0)asPlayer(nearestAlive(en),()=>updateHorror(en,dt));continue;}
-  if(en.kind==='dogmonkey'){if(en.hp>0)asPlayer(en.target&&!en.target.sim.dead?en.target:nearestAlive(en),()=>updateDogmonkey(en,dt));continue;}
+  if(en.kind==='dogmonkey'){if(en.hp>0)asPlayer(en.pid!==undefined&&!ownerOf(en).sim.dead?ownerOf(en):nearestAlive(en),()=>updateDogmonkey(en,dt));continue;}
   asPlayer(nearestAlive(en),()=>updateMob(en,dt));
  }
  if(boss.alive)asPlayer(nearestAlive(boss),()=>{boss.hit=Math.max(0,boss.hit-dt);boss.phase+=dt;let d=Math.hypot(player.x-boss.x,player.y-boss.y);let dx=(player.x-boss.x)/(d||1),dy=(player.y-boss.y)/(d||1);if(d>110)moveEntity(boss,dx*92*dt,dy*92*dt);if(d<boss.r+player.r+9&&player.inv<=0){hurtPlayer(24,.8,11,'THE WARDEN STRIKES',false);}
@@ -901,6 +901,12 @@ function everyoneDown(){return slots.every(s=>s.sim.dead);}
 function nearestAlive(o){const a=alivePlayers();if(a.length<=1||!o)return a[0]||localSlot;let best=a[0],bd=Infinity;for(const s of a){const d=Math.hypot(s.avatar.x-o.x,s.avatar.y-o.y);if(d<bd){bd=d;best=s;}}return best;}
 // A random living player matching filter (no random draw when there is only one, so solo stays identical).
 function pickAlive(filter=()=>true){const a=alivePlayers().filter(filter);return a.length<=1?a[0]:a[Math.floor(simRng()*a.length)];}
+// Boss fights: the participants are the living players near the fight (they walk in and out freely).
+const PARTICIPANT_RANGE=900;
+function participants(center){const a=alivePlayers();if(!center||a.length<=1)return a;return a.filter(s=>Math.hypot(s.avatar.x-center.x,s.avatar.y-center.y)<PARTICIPANT_RANGE);}
+// Co-op scaling for boss and arena health: x1 solo, x1.75 for two players, x2.5 for three...
+function partyScale(center){return 1+.75*(Math.max(1,participants(center).length)-1);}
+function forEachParticipant(center,fn){for(const s of participants(center))asPlayer(s,fn);}
 function ownerOf(o){return (o&&o.pid!==undefined&&slotById(o.pid))||localSlot;}
 function updateCow(cow,dt){
   cow.hit=Math.max(0,(cow.hit||0)-dt);
@@ -1645,7 +1651,7 @@ function tryExpansionInteract(){if(Math.hypot(player.x-merchant.x,player.y-merch
 // An endless trial; no concurrent world-boss activation, no infinite entity accumulation.
 const arenaTypes=[{kind:'Grave Hound',color:'#b5a6ff',hp:36,speed:142,r:16,dmg:9},{kind:'Veil Weaver',color:'#92c5e0',hp:46,speed:92,r:19,dmg:11},{kind:'Hollow Reaper',color:'#dc83e7',hp:68,speed:112,r:22,dmg:15},{kind:'Obsidian Colossus',color:'#e5c280',hp:130,speed:70,r:29,dmg:23}];
 function startArena(){if(voidBusy()||blood.state==='fighting'||blood.state==='summoning'||ritual.state==='fighting'||ritual.state==='summoning'||boss.alive){toast('FINISH THE ACTIVE BOSS ENCOUNTER FIRST');return;}arena.run++;arena.wave=0;arena.state='rest';arena.wait=1.5;toast('THE BLACK DEATH · THE VEIL OPENS');gameSfx('wave');}
-function arenaSpawn(){arena.wave++;arena.state='fighting';const w=arena.wave,n=Math.min(24,3+w*2),scale=1+.23*(w-1)+.015*(w-1)**2;for(let i=0;i<n;i++){const type=w%5===0&&i===n-1?3:i===0?0:w>=3&&i%5===0?2:i%3===0?1:0,a=i*6.283/n+simRng()*.25,r=370+simRng()*105,t=arenaTypes[type],hp=Math.round(t.hp*scale);enemies.push({kind:'arena'+type,arenaMob:true,arenaRun:arena.run,arenaType:type,x:arena.x+Math.cos(a)*r,y:arena.y+Math.sin(a)*r,hp,max:hp,r:t.r,hit:0,slow:0,seed:a,arrival:1.4,attackIn:1.1+simRng(),windup:0,damage:Math.round(t.dmg*(1+.085*(w-1))),speed:t.speed*Math.min(1.65,1+.025*(w-1)),xpReward:w+(type===3?3:0),ai:{state:'combat'}});}toast('BLACK DEATH · WAVE '+w);gameSfx('wave');shakeAtLeast(6);}
+function arenaSpawn(){arena.wave++;arena.state='fighting';const w=arena.wave,n=Math.min(24,3+w*2),scale=(1+.23*(w-1)+.015*(w-1)**2)*partyScale(arena);for(let i=0;i<n;i++){const type=w%5===0&&i===n-1?3:i===0?0:w>=3&&i%5===0?2:i%3===0?1:0,a=i*6.283/n+simRng()*.25,r=370+simRng()*105,t=arenaTypes[type],hp=Math.round(t.hp*scale);enemies.push({kind:'arena'+type,arenaMob:true,arenaRun:arena.run,arenaType:type,x:arena.x+Math.cos(a)*r,y:arena.y+Math.sin(a)*r,hp,max:hp,r:t.r,hit:0,slow:0,seed:a,arrival:1.4,attackIn:1.1+simRng(),windup:0,damage:Math.round(t.dmg*(1+.085*(w-1))),speed:t.speed*Math.min(1.65,1+.025*(w-1)),xpReward:w+(type===3?3:0),ai:{state:'combat'}});}toast('BLACK DEATH · WAVE '+w);gameSfx('wave');shakeAtLeast(6);}
 function arenaKill(e){gainXp(e.xpReward);spawnLoot(e);burst(e.x,e.y,arenaTypes[e.arenaType].color,9);gameSfx('kill');}
 function clearArena(){for(let i=enemies.length-1;i>=0;i--)if(enemies[i].arenaMob)enemies.splice(i,1);for(let i=enemyShots.length-1;i>=0;i--)if(enemyShots[i].arenaShot)enemyShots.splice(i,1);}
 function updateArena(dt){if(arena.state==='idle')return;if(Math.hypot(player.x-arena.x,player.y-arena.y)>arena.r+50){clearArena();arena.state='idle';toast('ARENA ABANDONED · BEST WAVE '+arena.best);return;}if(arena.state==='rest'){arena.wait-=dt;if(arena.wait<=0)arenaSpawn();return;}if(!enemies.some(e=>e.arenaMob&&e.hp>0)){arena.best=Math.max(arena.best,arena.wave);arena.state='rest';arena.wait=5;for(let i=enemyShots.length-1;i>=0;i--)if(enemyShots[i].arenaShot)enemyShots.splice(i,1);grantCurrency('coin',Math.min(30,2+arena.wave));grantCurrency(arena.wave%3===0?'frostCrystal':arena.wave%2===0?'bone':'hide',1+Math.floor(arena.wave/5));gainXp(arena.wave*2);player.hp=Math.min(player.max,player.hp+Math.ceil(player.max*.12));player.energy=Math.min(100,player.energy+25);if(arena.wave%5===0){const rarity=arena.wave%15===0?'Legendary':arena.wave%10===0?'Epic':'Rare';addRelic(equipmentBases[Math.floor(simRng()*equipmentBases.length)],rarity);}toast('WAVE '+arena.wave+' CLEARED · REWARDS CLAIMED');gameSfx('victory');}}
@@ -1670,9 +1676,9 @@ function resetVoidOrbit(){voidEncounter.orbit=0;voidEncounter.lastAngle=null;voi
 // Snapshot real character progression, not missing HP, to avoid rewarding deliberate self-damage.
 function voidProfile(){const stats=statTotals(),level=player.level,maxHP=player.max,weapon=player.shotDamage,mastery=skills.reduce((n,k)=>n+k.level-1+k.talents.reduce((a,b)=>a+b,0),0),wins=voidEncounter.victories;
  const base=Math.max(10000,weapon*200+maxHP*20+level*150+mastery*100);
- return {level,maxHP,weapon,mastery,defense:stats.defense||0,hp:Math.round(base*(1+wins*.12)),damageScale:Math.max(1,maxHP/100)*(1+Math.min(.4,(stats.defense||0)*.008))*(1+Math.min(.35,wins*.035))};}
+ return {level,maxHP,weapon,mastery,defense:stats.defense||0,hp:Math.round(base*(1+wins*.12)*partyScale(voidEncounter)),damageScale:Math.max(1,maxHP/100)*(1+Math.min(.4,(stats.defense||0)*.008))*(1+Math.min(.35,wins*.035))};}
 function voidDamage(dmg,label){if(state.dead||player.inv>0)return;dmg=Math.round(dmg*(voidEncounter.profile?.damageScale||1));hurtPlayer(dmg,.65,11,label,true,'atLeast');}
-function beginVoidSummon(){const v=voidEncounter;v.profile=voidProfile();v.state='summoning';v.age=0;v.flash=.75;clearControls();player.dash=0;player.inv=4;setShake(24);gameSfx('summon');toast('THE CIRCLE IS COMPLETE · SOMETHING IS COMING');}
+function beginVoidSummon(){const v=voidEncounter;v.profile=voidProfile();v.state='summoning';v.age=0;v.flash=.75;forEachParticipant(v,()=>{clearControls();player.dash=0;player.inv=4;});setShake(24);gameSfx('summon');toast('THE CIRCLE IS COMPLETE · SOMETHING IS COMING');}
 function addVoidHole(x,y,r){const v=voidEncounter;if(v.holes.length>=14)return;v.holes.push(spawnHazard({x:clamp(x,whiteBorder+90,world.w-90),y:clamp(y,90,world.h-90),r,age:0,seed:simRng()*6.283,collapse:false}));}
 function updateVoidEncounter(dt){const v=voidEncounter;v.flash=Math.max(0,v.flash-dt*.65);
  if(v.state==='recovering'){

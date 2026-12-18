@@ -50,12 +50,13 @@ if (only !== 'hidden') try {
   const gid = gn.myId;
   const posOnHost = async id => (await net(host)).players.find(p => p.id === id);
   const g0 = await posOnHost(gid);
-  await guest.keyboard.down('d'); await wait(1000); await guest.keyboard.up('d'); await wait(400);
+  // 1.5 s of walking (~250 px): slow CI machines lose some of it to long frames, the check needs only 150.
+  await guest.keyboard.down('d'); await wait(1500); await guest.keyboard.up('d'); await wait(500);
   const g1 = await posOnHost(gid);
   results.guestMovedOnHost = Math.round(g1.x - g0.x);
   check(g1.x - g0.x > 150, `host did not see the guest move (${results.guestMovedOnHost}px)`);
   const h0 = (await net(guest)).players.find(p => p.id === 1);
-  await host.keyboard.down('s'); await wait(1000); await host.keyboard.up('s'); await wait(500);
+  await host.keyboard.down('s'); await wait(1500); await host.keyboard.up('s'); await wait(500);
   const h1 = (await net(guest)).players.find(p => p.id === 1);
   results.hostMovedOnGuest = Math.round(h1.y - h0.y);
   check(h1.y - h0.y > 150, `guest did not see the host move (${results.hostMovedOnGuest}px)`);

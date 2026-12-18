@@ -170,7 +170,7 @@ export function netHostReceive(d, from) {
   } else if (d.k === 'hit') {
     // The guest decided it was hit by a bullet/telegraph; the host owns the HP number.
     asPlayer(s, () => {
-      if (state.dead) return;
+      if (state.dead || player.godMode) return; // godMode: debug key K
       player.hp = Math.max(0, player.hp - reduceIncoming(clamp(+d.dmg || 0, 0, 20000)));
       struck();
       player.inv = Math.max(player.inv, clamp(+d.inv || 0, 0, 3));

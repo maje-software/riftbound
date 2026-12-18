@@ -105,7 +105,10 @@ export function setupControls() {
       if (!e.repeat) queueAction({ type: 'cast', slot: Number(k) - 1 });
       return;
     }
-    if (k === 'j' || k === 'k') queueAction({ type: 'attack' });
+    if (k === 'j') queueAction({ type: 'attack' });
+    // Debug keys (player/cheats.js): L takes 8% of the target's health, K makes you immune to damage.
+    if (k === 'l') queueAction({ type: 'debugStrike', x: mouseWorld.x, y: mouseWorld.y });
+    if (k === 'k' && !e.repeat) queueAction({ type: 'godMode' });
     if ((k === 'e' || k === 'enter') && !e.repeat) queueAction({ type: 'interact' });
     if (!e.repeat && k === 'x') queueAction({ type: 'weapon' });
     if (!e.repeat && k === 'r') quickHeal();

@@ -12,6 +12,7 @@ import { dash } from '../player/movement.js';
 import { chooseOrigin } from '../player/origins.js';
 import { closeTalents, openTalents } from '../player/progress.js';
 import { learnTalent, resetTalents } from '../player/talents.js';
+import { debugStrike, toggleGodMode } from '../player/cheats.js';
 import { cast, castSlot } from '../player/spells.js';
 import { chooseInTalk } from '../quests/talk.js';
 
@@ -54,6 +55,12 @@ function applyAction(a) {
       break;
     case 'talent':
       learnTalent(a.id);
+      break;
+    case 'debugStrike':
+      debugStrike(a.x, a.y);
+      break;
+    case 'godMode':
+      toggleGodMode();
       break;
     case 'resetTalents':
       resetTalents();

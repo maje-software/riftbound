@@ -43,6 +43,7 @@ Wished for later: better voice acting.
 | XP, levels, stats, quests | `player/progress.js` |
 | Talents: one point per level, three spec trees per class / the trees themselves (names, ranks, what each gives) | `player/talents.js` / `player/talentTrees.js` |
 | What `E` does and its hint | `player/interact.js` |
+| Debug keys: L takes 8% of a target's max health (0.3 s cooldown), K immune to damage | `player/cheats.js` |
 | Loot tables, pickups, currency | `items/loot.js` |
 | Relics, rarity, equipping, potions | `items/gear.js` |
 | Vesper's shop / forge, quest claims, fast travel | `items/shop.js` / `items/forge.js` |

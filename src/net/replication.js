@@ -36,6 +36,8 @@ export const GUEST_ACTIONS = new Set([
   'talent',
   'weapon',
   'resetTalents',
+  'debugStrike',
+  'godMode',
   'openTalents',
   'closeTalents',
   'closeShop',

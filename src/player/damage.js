@@ -13,6 +13,7 @@ import { talentGives } from './talents.js';
 // (Split authority, Phase 3/4: each player's own client runs the "did something hit me" checks that call this.)
 export function hurtPlayer(dmg, inv, shake, label = null, sfx = true, shakeMode = 'set') {
   if (unreachable()) return; // high above it all (player/flight.js)
+  if (player.godMode) return; // debug key K (player/cheats.js)
   // Network guest: my own client decided I was hit; tell the host (it owns my HP) and show the feedback now.
   if (NET.role === 'guest' && curSlot === localSlot) {
     player.inv = inv;

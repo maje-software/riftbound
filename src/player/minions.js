@@ -3,6 +3,7 @@ import { burst } from '../core/events.js';
 import { asPlayer, curSlot, minions, player, slotById } from '../core/state.js';
 import { canHit } from './combat.js';
 import { foesNear, strike } from './strike.js';
+import { talentGives } from './talents.js';
 import { moveEntity } from '../world/collision.js';
 import { wayTo } from '../world/rivers.js';
 
@@ -69,7 +70,7 @@ export function updateMinions(dt) {
       } else if (goal === t && t && m.hitIn <= 0) {
         m.hitIn = kind.every;
         m.swing = 0.22;
-        strike(t, m.damage, 2);
+        strike(t, m.damage * (1 + talentGives('minion', slotById(m.pid)?.avatar || player) / 100), 2);
       }
     });
   }

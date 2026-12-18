@@ -23,7 +23,7 @@ Press **F** near an attuned waypoint to forge a weapon. Equip it from **B** and 
 | Blackthorn Twins | Night Venom | Throw seven poisoned knives. |
 | Bell of the Drowned | Death Knell | Stun enemies and restore up to 18% health. |
 
-Each of your five abilities has its own tree in **T**. Spend four points, including one in the middle and one on the side you want. The fifth point unlocks one of two mutually exclusive specialisations. For example, a movement skill can stun enemies where you left or recharge 30% sooner. You can reset a tree for free outside encounters, after six seconds out of combat. Movement skills and War Banner also earn experience through use in combat.
+Your class has three spec trees in **T**, and every level from 2 gives one point. Each tree opens a new row for every five points you spend in it. Some talents pick one of two final branches for an ability. For example, a movement skill can stun enemies where you left or recharge 30% sooner. An ability takes only one branch. You can reset every talent for free outside encounters, after six seconds out of combat.
 
 ## Hunting the Armored Matriarch
 

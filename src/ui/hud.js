@@ -8,6 +8,7 @@ import { setupRibbon, updateRibbon, destinations, refreshKeys } from './ribbon.j
 import { DOWNED_DURATION, REVIVE_TIME, pocketAt, shadowBorder, sporeBorder, whiteBorder } from '../core/constants.js';
 import { freeFlight } from '../core/session.js';
 import { localSlot, lootState, player, skills, slots, state } from '../core/state.js';
+import { cooldownFactor, costFactor } from '../player/talents.js';
 import { blood } from '../encounters/blood.js';
 import { dungeon, dungeonHint, dungeonInside, dungeonRooms } from '../encounters/dungeon.js';
 import { fights } from '../encounters/fights.js';
@@ -121,12 +122,12 @@ export function updateSkillHud() {
       u.number.textContent = num;
       u.lastNumber = num;
     }
-    const shade = cd > 0 ? `scaleY(${Math.ceil((cd / sk.cd) * 20) / 20})` : 'scaleY(0)';
+    const shade = cd > 0 ? `scaleY(${Math.ceil(Math.min(1, cd / (sk.cd * cooldownFactor(i))) * 20) / 20})` : 'scaleY(0)';
     if (shade !== u.lastShade) {
       u.shade.style.transform = shade;
       u.lastShade = shade;
     }
-    const xp = `Lv ${sk.level} · ${sk.xp}/${sk.next}`;
+    const xp = `${Math.round(sk.cost * costFactor(i) * 10) / 10} Ember`;
     if (xp !== u.lastXp) {
       u.xp.textContent = xp;
       u.lastXp = xp;

@@ -15,7 +15,7 @@ import {
 import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
 import { clamp, hash2 } from '../core/math.js';
 import { chestRng, frontWorldRng, simRng, worldSeed } from '../core/seed.js';
-import { curSlot, player, skills } from '../core/state.js';
+import { curSlot, player } from '../core/state.js';
 import { placeGateGuards } from '../encounters/dungeon.js';
 import { frontierSites } from '../encounters/frontier.js';
 import { addRelic, equipmentBases, rarityColors } from '../items/gear.js';
@@ -226,10 +226,11 @@ export function openChest(c) {
   grantCurrency(['hide', 'bone', 'frostCrystal'][Math.floor(simRng() * 3)], 1 + tier);
   let reward;
   if (simRng() < 0.25) {
-    const i = Math.floor(simRng() * skills.length),
-      n = 1 + (tier === 3 ? 1 : 0);
-    skills[i].points += n;
-    reward = `${n} ${skills[i].name} talent point${n > 1 ? 's' : ''}`;
+    // A pouch instead of a relic (talent points come only from levels).
+    const coins = 6 + tier * 6;
+    grantCurrency('coin', coins);
+    grantCurrency('frostCrystal', 1 + tier);
+    reward = `a pouch of ${coins + 2 + tier * 3} coins and crystals`;
   } else {
     const it = addRelic(equipmentBases[Math.floor(simRng() * equipmentBases.length)], c.rarity);
     reward = it.name;

@@ -7,6 +7,7 @@ import { voidEncounter } from '../encounters/null.js';
 import { ritual } from '../encounters/ritual.js';
 import { classOf, nameSkills, raceOf, refreshAppearance } from '../player/origins.js';
 import { progress, xpToNext } from '../player/progress.js';
+import { applyTalents } from '../player/talents.js';
 import { importedCampaignPending } from '../ui/frontierPanel.js';
 import { updateSkillHud } from '../ui/hud.js';
 import { renderBag, renderGear } from '../ui/panels.js';
@@ -27,6 +28,8 @@ export function campaignData() {
       classId: player.classId,
       raceId: player.raceId,
       originLocked: player.originLocked,
+      talentRanks: player.talentRanks || {},
+      talentHp: player.talentHp || 0,
     },
     gear,
     bag,
@@ -78,7 +81,19 @@ export function restoreSavedCampaign() {
       !d.progress
     )
       return;
-    for (const k of ['level', 'xp', 'nextXp', 'max', 'shotDamage', 'bloodWeapon', 'classId', 'raceId', 'originLocked'])
+    for (const k of [
+      'level',
+      'xp',
+      'nextXp',
+      'max',
+      'shotDamage',
+      'bloodWeapon',
+      'classId',
+      'raceId',
+      'originLocked',
+      'talentRanks',
+      'talentHp',
+    ])
       if (d.avatar[k] !== undefined) player[k] = d.avatar[k];
     // Old saves used a flatter XP curve: keep the level, measure the next one by today's curve.
     player.nextXp = xpToNext(player.level);
@@ -96,6 +111,7 @@ export function restoreSavedCampaign() {
     if (player.classId) {
       player.originLocked = true;
       nameSkills();
+      applyTalents(); // also turns the old per-ability talents of earlier saves back into points
       refreshAppearance();
       const picker = document.getElementById('originPicker');
       if (picker)

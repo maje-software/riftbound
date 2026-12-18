@@ -1,7 +1,7 @@
 // What every vendor sells, for which currency. Buying itself: items/shop.js.
 import { gameSfx, toast, uiChanged } from '../core/events.js';
 import { simRng } from '../core/seed.js';
-import { bag, gear, player, skills } from '../core/state.js';
+import { bag, gear, player } from '../core/state.js';
 import { addRelic, equipmentBases } from './gear.js';
 import { canPay, grantCurrency, pay } from './loot.js';
 import { TONICS, giveTonic } from './tonics.js';
@@ -139,15 +139,6 @@ export const VENDORS = {
         cost: { coin: 45, frostCrystal: 2 },
         give: () => gainXp(80),
       },
-      ...[0, 1, 2, 3, 4].map((i) => ({
-        name: ['First', 'Second', 'Third', 'Fourth', 'Fifth'][i] + ' Treatise',
-        desc: () => `+1 talent point in ${skills[i].name}`,
-        cost: { coin: 14, hide: 2 },
-        give() {
-          skills[i].points++;
-          uiChanged('skills');
-        },
-      })),
     ],
   },
   changer: {

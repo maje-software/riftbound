@@ -44,7 +44,7 @@ import { plan, war } from '../encounters/war.js';
 import { rares } from '../enemies/rares.js';
 import { VENDORS } from '../items/vendors.js';
 import { worldRevision } from '../net/joinSeed.js';
-import { frontQuests } from '../player/progress.js';
+import { frontQuests, statTotals } from '../player/progress.js';
 import { curios } from '../quests/curios.js';
 import { BOOK, gatherSpots, stepOf } from '../quests/journey.js';
 import { people, secrets } from '../quests/people.js';
@@ -52,6 +52,7 @@ import { cam } from '../render/canvas.js';
 import { updateEffects } from '../render/effects.js';
 import { updateZoom } from '../render/flight.js';
 import { draw } from '../render/scene.js';
+import { talentGives } from '../player/talents.js';
 import { cutSprites } from '../render/sprites.js';
 import { weather } from '../render/weather.js';
 import { hashString } from '../rng.js';
@@ -405,6 +406,9 @@ export function setupTestHook() {
       dungeonMark(x, y, r, damage, 'root');
     },
     cam: () => ({ x: cam.x, y: cam.y }),
+    // The current player's stats with everything counted (gear, gods, talents), and what talents give for one key.
+    stats: () => statTotals(),
+    talentGives: (key) => talentGives(key),
     snapshot: simSnapshot,
   };
 }

@@ -6,6 +6,7 @@ import { asPlayer, curSlot, frostNovaFx, mouseWorld, player, projectiles } from 
 import { isBlood } from '../encounters/blood.js';
 import { damageCow } from '../enemies/cows.js';
 import { canHit, dealSpellDamage, defeatEnemy } from './combat.js';
+import { talentGives } from './talents.js';
 import { moveEntity } from '../world/collision.js';
 import { cows, enemies } from '../world/map.js';
 
@@ -64,7 +65,7 @@ export function updateAfflictions(dt) {
     p.tick -= dt;
     if (p.tick <= 0) {
       p.tick += 1;
-      asPlayer(ownerOf(p), () => strike(t, p.dps, 2));
+      asPlayer(ownerOf(p), () => strike(t, p.dps * (1 + talentGives('poison') / 100), 2));
     }
     if (p.left <= 0) t.poison = null;
   }

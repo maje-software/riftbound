@@ -1,15 +1,17 @@
-// Inventory art and talent branches. Each tree shares the spell used on the action bar.
-import { arts, eligible, paths, spent, weaponType } from '../player/armory.js';
-import { player, skills } from '../core/state.js';
+// Inventory art, and the talent window: three spec trees whose ability talents show that ability's picture.
+import { arts, weaponType } from '../player/armory.js';
+import { player } from '../core/state.js';
+import { TIER_POINTS, blockedBy, myTrees, rankOf, specOf, spentIn, spentTotal, unspent } from '../player/talents.js';
 import { classOf } from '../player/origins.js';
+// hue tints the picture; a filter is costly to paint, so only pictures that need one get it.
 export const icon = (n, hue = 0) =>
   '<i aria-hidden="true" class="relicIcon" style="background-position:' +
   (n % 5) * 25 +
   '% ' +
   Math.floor(n / 5) * 25 +
-  '%;filter:hue-rotate(' +
-  hue +
-  'deg)"></i>';
+  '%' +
+  (hue ? ';filter:hue-rotate(' + hue + 'deg)' : '') +
+  '"></i>';
 export function itemArt(it, slot = it.equipSlot) {
   const n =
     slot === 'mainhand'
@@ -24,103 +26,77 @@ export function itemArt(it, slot = it.equipSlot) {
         : 0;
   return icon(n, hue);
 }
-const nodes = [
-  [15, 17, 20],
-  [16, 22, 21],
-  [24, 23, 16],
-  [18, 20, 21],
-  [19, 21, 15],
-];
-export function talentRows() {
-  const row = ['warrior', 'necromancer', 'mage', 'shadowstalker'].indexOf(player.classId);
-  return skills
-    .map((sk, i) => {
-      const def = classOf(),
-        pt = sk.points,
-        paid = spent(sk);
-      const main = def.talents[i]
-        .map((label, j) => {
-          const level = sk.talents[j];
-          return (
-            '<button data-talent="' +
-            i +
-            '" data-node="' +
-            j +
-            '" class="' +
-            (level ? 'lit' : '') +
-            '" ' +
-            (pt <= 0 || level >= 3 ? 'disabled' : '') +
-            '>' +
-            icon(nodes[i][j]) +
-            '<span>' +
-            label +
-            '<small>' +
-            level +
-            ' / 3</small></span></button>'
-          );
-        })
-        .join('');
-      const finals = paths[i]
-        .map(([name, desc, n], k) => {
-          const have = sk.path === k + 1,
-            ok = eligible(sk, k + 1);
-          return (
-            '<button class="cap ' +
-            (have ? 'lit' : '') +
-            '" data-tree="' +
-            i +
-            '" data-path="' +
-            (k + 1) +
-            '" ' +
-            (pt <= 0 || !ok ? 'disabled' : '') +
-            ' title="' +
-            (have ? 'Learned' : ok ? 'Costs one point' : 'Spend four points including both linked talents') +
-            '">' +
-            icon(n) +
-            '<span>' +
-            (have ? '✓ ' : '') +
-            name +
-            '<small>' +
-            desc +
-            '</small></span></button>'
-          );
-        })
-        .join('');
-      return (
-        '<section class="branch"><header><i class="treeSpell" style="background-position:' +
-        i * 25 +
-        '% ' +
-        (Math.max(0, row) * 100) / 3 +
-        '%"></i><div><h3>' +
-        sk.name +
-        '</h3><small>Lv ' +
-        sk.level +
-        ' · ' +
-        sk.xp +
-        '/' +
-        sk.next +
-        ' XP</small><progress value="' +
-        sk.xp +
-        '" max="' +
-        sk.next +
-        '"></progress></div><b>' +
-        pt +
-        ' pt</b></header><div class="growth"><p>' +
-        def.labels[i] +
-        ' · ' +
-        sk.cost +
-        ' Ember · ' +
-        sk.cd +
-        's</p><div class="fork">' +
-        main +
-        '</div><div class="links"><i></i><i></i></div><div class="finals">' +
-        finals +
-        '</div></div><button class="refund" data-tree="' +
-        i +
-        '" data-path="0" ' +
-        (!paid ? 'disabled' : '') +
-        '>Reset</button></section>'
-      );
+// ---- The talent window (T): three spec trees side by side, seven tiers each ------------------------------------------------
+const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+// General talents get a picture from the armoury sheet; ability talents show that ability's own picture.
+const GENERAL = {
+  crit: 9,
+  critDmg: 8,
+  haste: 7,
+  defense: 1,
+  hp: 0,
+  dmg: 5,
+  leech: 11,
+  bleed: 8,
+  heal: 12,
+  taken: 4,
+  lowTaken: 4,
+};
+function nodeIcon(x, row) {
+  const ability =
+    x.gives.tal?.[0] ??
+    x.gives.path?.[0] ??
+    Object.keys(x.gives)
+      .find((k) => /^(cd|cost)\d$/.test(k))
+      ?.slice(-1);
+  if (ability !== undefined)
+    return `<i class="treeSpell" style="background-position:${ability * 25}% ${(Math.max(0, row) * 100) / 3}%"></i>`;
+  const key = Object.keys(x.gives)[0],
+    n = GENERAL[key] ?? 15 + (key.length % 10);
+  return icon(n);
+}
+export function talentWindow() {
+  const row = ['warrior', 'necromancer', 'mage', 'shadowstalker'].indexOf(player.classId),
+    spec = specOf();
+  return myTrees()
+    .map((tr) => {
+      const spent = spentIn(tr),
+        tiers = tr.tiers
+          .map((tier, t) => {
+            const open = spent >= t * TIER_POINTS;
+            return (
+              `<div class="tier ${open ? 'open' : 'shut'}" data-need="${t * TIER_POINTS}">` +
+              tier
+                .map((x) => {
+                  const r = rankOf(x.id),
+                    why = blockedBy(x),
+                    full = r >= x.ranks,
+                    tip =
+                      `${x.name}\nRank ${r} / ${x.ranks}${x.gives.path ? ' · final branch' : ''}\n\n${x.text}` +
+                      (x.ranks > 1 ? `\n(per rank; ${x.ranks} ranks)` : '') +
+                      (why && !full ? `\n\n${why}.` : full ? '' : '\n\nClick to learn.');
+                  return `<button class="node ${r ? 'lit' : ''} ${full ? 'full' : ''} ${x.gives.path ? 'final' : ''} ${t === 6 ? 'capstone' : ''}" data-learn="${esc(x.id)}" data-tooltip="${esc(tip)}" ${why ? 'aria-disabled="true"' : ''}>${nodeIcon(x, row)}<em>${r}/${x.ranks}</em><span>${esc(x.name)}</span></button>`;
+                })
+                .join('') +
+              '</div>'
+            );
+          })
+          .join('');
+      return `<section class="specTree ${spec === tr ? 'main' : ''}" style="--spec:${tr.color}"><header>${nodeIcon({ gives: { tal: [tr.icon] } }, row)}<div><h3>${tr.name}</h3><small>${tr.role}</small></div><b>${spent}</b></header>${tiers}</section>`;
     })
     .join('');
+}
+export function talentSummary() {
+  const free = unspent(),
+    spec = specOf();
+  return (
+    (spec ? `${spec.name} ${classOf().name}` : classOf().name) +
+    ' · ' +
+    (free
+      ? `${free} point${free > 1 ? 's' : ''} to spend`
+      : player.level < 2
+        ? 'Your first point comes at level 2'
+        : 'No points left') +
+    ` · ${spentTotal()} spent · one point per level · a new tier opens every ${TIER_POINTS} points in a tree`
+  );
 }

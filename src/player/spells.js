@@ -16,7 +16,7 @@ import { airborne } from './flight.js';
 import { dismount } from './mounts.js';
 import { abilityMove } from './movement.js';
 import { classOf } from './origins.js';
-import { gainSkillXp } from './progress.js';
+import { cooldownFactor, costFactor, talentGives } from './talents.js';
 import { flashFx, foesNear, poison, strike } from './strike.js';
 import { cam } from '../render/canvas.js';
 import { cows, enemies } from '../world/map.js';
@@ -55,10 +55,11 @@ export function cast(index = 0) {
     origin = player.classId || 'warrior',
     power = Math.max(1, Math.pow(player.shotDamage / 35, 0.65));
   if (!player.originLocked && curSlot.remote) player.originLocked = true;
-  if (state.skillCooldowns[i] > 0 || player.energy < sk.cost) return;
+  const cost = sk.cost * costFactor(i);
+  if (state.skillCooldowns[i] > 0 || player.energy < cost) return;
   state.selectedSkill = i;
-  state.skillCooldowns[i] = sk.cd;
-  player.energy -= sk.cost;
+  state.skillCooldowns[i] = sk.cd * cooldownFactor(i);
+  player.energy -= cost;
   gameSfx(classOf().sounds[i]);
   if (player.mount || player.mounting > 0) dismount();
   const dx = Math.cos(player.face),
@@ -71,7 +72,6 @@ export function cast(index = 0) {
   }
   const oldX = player.x,
     oldY = player.y;
-  const support = (i === 4 || (i === 2 && origin === 'warrior')) && state.time - (player.foughtAt ?? -99) < 6;
   KITS[origin][i]({
     dx,
     dy,
@@ -85,18 +85,18 @@ export function cast(index = 0) {
     },
   });
   extraCast(i, sk.path, oldX, oldY);
-  if (support) gainSkillXp(i, 2);
   uiChanged('skills');
 }
 const KITS = { warrior, necromancer, mage, shadowstalker };
 // Healing shared by every class's fourth ability; share = how much of the full heal this class gets.
 function mend(share, extra, tal) {
-  const heal = ((24 + tal[0] * 12) * (1 + tal[2] * 0.2) + 5) * share * Math.max(1, Math.pow(player.max / 130, 0.35)) + extra,
+  const heal =
+      (((24 + tal[0] * 12) * (1 + tal[2] * 0.2) + 5) * share * Math.max(1, Math.pow(player.max / 130, 0.35)) + extra) *
+      (1 + talentGives('heal') / 100),
     restored = Math.min(heal, Math.max(0, player.max - player.hp));
   player.hp += restored;
   player.emberRegenBuff = 8;
   player.energy = Math.min(100, player.energy + tal[1] * 5);
-  if (restored > 0) gainSkillXp(3, 2);
   burst(player.x, player.y, '#8bffbd', 22);
   toast(`${classOf().labels[3].toUpperCase()} · +${Math.round(restored)} HP`);
 }

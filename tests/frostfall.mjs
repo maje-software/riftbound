@@ -36,24 +36,32 @@ try {
   await host.evaluate(() => {
     const P = __riftboundDebug.peek();
     const guest = P.slots.find((s) => s.remote);
-    guest.skills[0].points = 6;
-    guest.privDirty = true;
+    guest.avatar.level = 26; // 25 talent points (one per level from level 2)
   });
-  await guest.waitForFunction(() => document.getElementById('unspent').textContent === '6');
+  await guest.waitForFunction(() => document.getElementById('unspent').textContent === '25');
   await guest.keyboard.press('t');
-  await guest.waitForSelector('[data-talent="0"]:enabled', { visible: true });
+  await guest.waitForSelector('.specTree .node', { visible: true });
+  // The guest fills the first four tiers of its first tree (20 points open the fifth), then learns the fifth tier's final
+  // branch for one of its abilities.
   await guest.evaluate(() => {
-    const D = __riftboundDebug;
-    D.act({ type: 'specialise', tree: 0, node: 1 });
-    for (const node of [0, 1, 0, 1]) D.act({ type: 'talent', tree: 0, node });
-    for (const node of [2, 1, 2]) D.act({ type: 'specialise', tree: 0, node });
+    const D = __riftboundDebug,
+      tiers = [...document.querySelectorAll('.specTree:first-child .tier')];
+    let spent = 0;
+    for (const tier of tiers.slice(0, 4))
+      for (const b of tier.querySelectorAll('.node')) {
+        const max = Number(b.querySelector('em').textContent.split('/')[1]);
+        for (let r = 0; r < max && spent < 20; r++, spent++) D.act({ type: 'talent', id: b.dataset.learn });
+      }
+    D.act({ type: 'talent', id: tiers[4].querySelector('.node.final').dataset.learn });
   });
-  await guest.waitForSelector('[data-tree="0"][data-path="1"].lit');
+  await guest.waitForSelector('.specTree:first-child .node.final.lit');
   assert.ok(
     await host.evaluate(() => {
-      const sk = __riftboundDebug.peek().slots.find((s) => s.remote).skills[0];
-      return sk.path === 1 && sk.points === 1;
+      const s = __riftboundDebug.peek().slots.find((s) => s.remote),
+        spent = Object.values(s.avatar.talentRanks || {}).reduce((a, b) => a + b, 0);
+      return spent === 21 && s.skills.some((sk) => sk.path > 0);
     }),
+    'the guest learned 21 points of talents, including a final branch',
   );
   await guest.keyboard.press('Escape');
   await guest.waitForFunction(() => document.getElementById('talents').style.display === 'none');

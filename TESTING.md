@@ -51,10 +51,10 @@ Tip: hold the original side by side in `legacy/riftbound_null_evolution.html` (o
 - [ ] `E` on an NPC in Emberfall/Ashen Keep shows their line
 - [ ] Enemies aggro, chase, leash back home, and respawn later
 - [ ] Loot drops, gets pulled to the player, appears in the bag (`B`)
-- [ ] A chest opens with `E` and gives coins/materials + relic or talent point
+- [ ] A chest opens with `E` and gives coins/materials + a relic or a pouch
 - [ ] Clicking a relic in the bag equips it; character panel (`C`) stats change
 - [ ] Vesper's shop opens with `E`, pauses combat, buying works, Esc closes
-- [ ] Talents (`T`) pause the game; spending a point works
+- [ ] Talents (`T`) pause the game; a level gives one point; a locked row says what it needs; reset works out of combat
 
 **Main quest**
 - [ ] "Your purpose" shows the next step of the main story

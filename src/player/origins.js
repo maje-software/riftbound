@@ -2,6 +2,7 @@
 import { uiChanged } from '../core/events.js';
 import { clamp } from '../core/math.js';
 import { gear, player, skills } from '../core/state.js';
+import { applyTalents } from './talents.js';
 
 // ---- Origins & The Verdant Covenant (room-scoped dungeon) ----
 export const CLASS_DEFS = {
@@ -192,6 +193,7 @@ export function chooseOrigin(c, r, lock = false) {
   player.hp = clamp(player.hp + dh, 1, player.max);
   player.shotDamage = Math.max(1, player.shotDamage + d.atk + race.atk - old.atk - oldRace.atk);
   nameSkills();
+  applyTalents(); // another class: its own trees (talents of the old class are forgotten)
   if (lock) player.originLocked = true;
   if (gear.mainhand?.id === 'gear_ice_katana_001' || gear.mainhand?.id?.startsWith('gear_origin_')) {
     const name = {

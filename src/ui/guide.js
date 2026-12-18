@@ -36,7 +36,7 @@ const CURRENCIES = [
     'Beast Hides',
     () => n('hide'),
     'Beasts and stalkers.',
-    'Smiths, talent treatises, gifts to the Pale Mother and the Old Root.',
+    'Smiths, old histories, gifts to the Pale Mother and the Old Root.',
   ],
   [
     '❄',
@@ -94,7 +94,7 @@ const PAGES = {
       ) +
       article(
         'Talents · T',
-        'Each ability has its own XP and points. Spend four in one tree, including the centre and either outer talent, then use a fifth to learn the connected upgrade. Reset out of combat for free.',
+        'Every level from 2 gives one talent point. Your class has three trees, one for each spec. A tree opens a new row for every 5 points you put in it, and its last talent needs 30. Talents improve your abilities, give each ability one of two final branches, or make you tougher, faster and deadlier. The tree with the most points is your spec. Reset out of combat for free.',
       ) +
       article(
         'The Drowned Belfry',
@@ -187,8 +187,7 @@ const PAGES = {
         Object.entries(VENDORS)
           .filter(([v]) => v !== 'cow')
           .map(([v, d]) => article(`◈ ${d.title}`, `${d.line}<br><small>${where(v)}</small>`))
-          .join('') +
-        '<p>Vesper and Marlo sell old relics and talent points. The other side’s shops are closed to you once you have sworn.</p>'
+          .join('') + '<p>Vesper and Marlo sell old relics. The other side’s shops are closed to you once you have sworn.</p>'
       );
     },
   ],

@@ -1,7 +1,7 @@
 // Vesper: offers and buying.
 import { clearControls } from '../core/actions.js';
 import { gameSfx, toast, uiChanged } from '../core/events.js';
-import { skills, state } from '../core/state.js';
+import { state } from '../core/state.js';
 import { encounterActive } from '../encounters/rules.js';
 import { addRelic, equipmentBases } from './gear.js';
 import { lootItems, pay } from './loot.js';
@@ -35,10 +35,7 @@ export function buyOffer(i) {
   if (VENDORS[state.shopOpen]) return buyWare(VENDORS[state.shopOpen].wares[i]);
   const o = offers[i];
   if (!o || !pay(o.cost)) return;
-  if (o.skill !== undefined) {
-    skills[o.skill].points++;
-    uiChanged('skills');
-  } else addRelic(equipmentBases[o.base], o.rarity);
+  addRelic(equipmentBases[o.base], o.rarity);
   gameSfx('loot');
   toast('PURCHASED · ' + o.name);
   uiChanged('shop');
@@ -92,11 +89,5 @@ export function setupShop() {
       base: 5,
       rarity: 'Epic',
     },
-    ...skills.map((sk, i) => ({
-      name: sk.name + ' Talent Point',
-      desc: '+1 spendable point in the ' + sk.name + ' talent tree',
-      cost: { coin: 5, hide: 1 },
-      skill: i,
-    })),
-  ];
+  ]; // talent points come only from levels (player/talents.js)
 }

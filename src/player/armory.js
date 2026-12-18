@@ -1,12 +1,11 @@
-// Weapon arts and the two final branches in each spell tree. The host owns costs, upgrades and hits.
-import { gear, player, state, skills } from '../core/state.js';
-import { toast, burst, gameSfx, uiChanged } from '../core/events.js';
+// Weapon arts, and what the final branch of each ability does (chosen with talents). The host owns costs and hits.
+import { gear, player, state } from '../core/state.js';
+import { toast, burst, gameSfx } from '../core/events.js';
 import { airborne } from './flight.js';
 import { dismount } from './mounts.js';
 import { flashFx, foesNear, shoot, strike, stun, slow } from './strike.js';
 import { blood } from '../encounters/blood.js';
 import { voidEncounter } from '../encounters/null.js';
-import { encounterActive } from '../encounters/rules.js';
 
 export const weapons = [
   { id: 'axe', name: 'Coalbreaker', art: 6, stats: { attack: 12, vitality: 6 }, rarity: 'Rare', cost: { coin: 6, hide: 2 } },
@@ -90,47 +89,7 @@ export function useArt() {
   }
   toast(name.toUpperCase());
 }
-export const paths = [
-  [
-    ['Forked edge', 'Two side bolts for 22% attack.', 17],
-    ['Kindling', 'Refund 2 Ember per cast.', 20],
-  ],
-  [
-    ['Cold snap', 'Chill nearby enemies for 2 s.', 16],
-    ['Aftershock', 'Shock nearby foes for 45% attack.', 22],
-  ],
-  [
-    ['Convergence', 'Launch two seeking bolts for 42% attack.', 23],
-    ['Quick ritual', 'Reduce this cooldown by 25%.', 24],
-  ],
-  [
-    ['Last light', 'Restore another 8% of max HP.', 18],
-    ['Reprisal', 'Remove 3 s from your weapon cooldown.', 6],
-  ],
-  [
-    ['Ice trail', 'Stun enemies at departure for 1 s.', 21],
-    ['Second stride', 'Reduce this cooldown by 30%.', 19],
-  ],
-];
-export const spent = (sk) => sk.talents.reduce((a, b) => a + b, 0);
-export const eligible = (sk, n) => !sk.path && spent(sk) >= 4 && sk.talents[1] > 0 && sk.talents[n === 1 ? 0 : 2] > 0;
-export function specialise(i, n) {
-  if (!Number.isInteger(i) || i < 0 || i >= skills.length || state.dead || !state.talentsPaused) return;
-  const sk = skills[i];
-  if (n === 0) {
-    if (state.time - (player.foughtAt ?? -99) < 6 || encounterActive()) return toast('LEAVE COMBAT TO RESET TALENTS');
-    sk.points += spent(sk) + (sk.path ? 1 : 0);
-    sk.talents = [0, 0, 0];
-    sk.path = 0;
-  } else {
-    if (![1, 2].includes(n) || sk.points <= 0 || !eligible(sk, n)) return;
-    sk.path = n;
-    sk.points--;
-    toast(paths[i][n - 1][0].toUpperCase() + ' LEARNED');
-  }
-  uiChanged('talents');
-  uiChanged('skills');
-}
+// What an ability's final branch does (path 1 or 2, chosen by a talent in player/talentTrees.js).
 export function extraCast(i, path, x, y) {
   if (!path) return;
   if (i === 0 || i === 2) {

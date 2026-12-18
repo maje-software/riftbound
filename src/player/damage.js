@@ -7,6 +7,7 @@ import { endScreen } from './death.js';
 import { unreachable } from './flight.js';
 import { dismount, fought } from './mounts.js';
 import { statTotals } from './progress.js';
+import { talentGives } from './talents.js';
 
 // Every hit on the player goes through here: HP, invulnerability frames, feedback, death.
 // (Split authority, Phase 3/4: each player's own client runs the "did something hit me" checks that call this.)
@@ -51,6 +52,8 @@ export function reduceIncoming(d) {
   if (player.guardUntil > state.time) d *= 0.78;
   if (player.bannerUntil > state.time) d *= 0.8;
   d = (d * 100) / (100 + Math.max(0, statTotals().defense) * 2);
+  d *= 1 - Math.min(0.4, talentGives('taken') / 100);
+  if (player.hp < player.max * 0.35) d *= 1 - Math.min(0.3, talentGives('lowTaken') / 100);
   if (player.barrier > 0 && player.barrierUntil > state.time) {
     const absorbed = Math.min(player.barrier, d);
     player.barrier -= absorbed;

@@ -99,7 +99,7 @@ export const DAWNHOLD = [
         'Welcome to the library, or what’s left of it! We pulled these books out of a fire, so I must apologise for the smell, and for the ones that stop halfway through.',
       ],
       [
-        'Are you looking for something in particular? I have treatises for every talent, and a surprisingly good history of bread.',
+        'Are you looking for something in particular? I have histories of every war we’ve lost, and a surprisingly good history of bread.',
       ],
     ],
   },

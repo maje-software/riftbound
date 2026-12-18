@@ -16,7 +16,8 @@ import { faithGives, pleases } from './faith.js';
 import { airborne } from './flight.js';
 import { fought } from './mounts.js';
 import { classOf } from './origins.js';
-import { UNBURNT, gainSkillXp, killXp, setPieces, statTotals } from './progress.js';
+import { UNBURNT, killXp, setPieces, statTotals } from './progress.js';
+import { talentGives } from './talents.js';
 import { killCounts } from '../quests/journey.js';
 import { cows, enemies } from '../world/map.js';
 
@@ -124,7 +125,10 @@ function aggroMobOnDamage(target) {
 }
 export function dealSpellDamage(target, amount, skillIndex) {
   if (target.buried || target.friend) return 0;
+  // Talents: more against held foes (stunned, slowed or frozen).
+  if (target.stun > 0 || target.slow > 0) amount *= 1 + talentGives('stunned') / 100;
   amount = criticalDamage(amount) * (target.takes || 1);
+  const crit = lastCrit;
   if (target.arenaMob) amount = trialStrike(target, amount);
   const dealt = Math.max(0, Math.min(amount, target.hp));
   if (dealt <= 0) return 0;
@@ -136,6 +140,14 @@ export function dealSpellDamage(target, amount, skillIndex) {
   const thirst = faithGives('leech');
   if (thirst) player.hp = Math.min(player.max, player.hp + Math.min(player.max * 0.01, (dealt * thirst) / 100));
   if (player.leechUntil > state.time) player.hp = Math.min(player.max, player.hp + Math.min(10, dealt * 0.09));
+  const leech = talentGives('leech');
+  if (leech) player.hp = Math.min(player.max, player.hp + Math.min(player.max * 0.02, (dealt * leech) / 100));
+  // Talents: a critical hit leaves a bleed (rot, burn) over 4 s, unless something stronger already eats at it.
+  const bleed = crit && talentGives('bleed');
+  if (bleed && target.hp > 0) {
+    const dps = (dealt * bleed) / 100 / 4;
+    if (!target.poison || target.poison.dps < dps) target.poison = { pid: curSlot.id, dps, left: 4, tick: 1 };
+  }
   addDamageNumber({
     x: target.x,
     y: target.y - (target.r || 18) - 5,
@@ -145,11 +157,12 @@ export function dealSpellDamage(target, amount, skillIndex) {
     vy: -42,
     flash: 0.12,
   });
-  gainSkillXp(skillIndex, 2);
   return dealt;
 }
+let lastCrit = false; // whether the last criticalDamage() was a critical hit
 export function criticalDamage(d) {
-  d *= 1 + (faithGives('attack') + tonicGives('attack') + (setPieces(UNBURNT) >= 6 ? 15 : 0)) / 100;
+  d *= 1 + (faithGives('attack') + tonicGives('attack') + talentGives('dmg') + (setPieces(UNBURNT) >= 6 ? 15 : 0)) / 100;
   if (player.bannerUntil > state.time) d *= 1.2; // standing in a War Banner
-  return simRng() < Math.min(0.65, Math.max(0, statTotals().crit / 100)) ? d * 1.6 : d;
+  lastCrit = simRng() < Math.min(0.65, Math.max(0, statTotals().crit / 100));
+  return lastCrit ? d * (1.6 + talentGives('critDmg') / 100) : d;
 }

@@ -7,7 +7,7 @@ import { player } from '../core/state.js';
 import { spawnLoot } from '../items/loot.js';
 import { criticalDamage } from '../player/combat.js';
 import { hurtPlayer } from '../player/damage.js';
-import { gainSkillXp, killXp } from '../player/progress.js';
+import { killXp } from '../player/progress.js';
 import { collides, moveEntity } from '../world/collision.js';
 
 export function damageCow(cow, amount, skillIndex = 0) {
@@ -27,7 +27,6 @@ export function damageCow(cow, amount, skillIndex = 0) {
   cow.goalY = cow.y;
   if (dealt > 0) {
     addDamageNumber({ x: cow.x, y: cow.y - 31, text: String(Math.round(dealt)), life: 0.62, max: 0.62, vy: -42, flash: 0.12 });
-    if (Number.isFinite(skillIndex)) gainSkillXp(skillIndex, 1);
   }
   burst(cow.x, cow.y - 8, '#f1dfbd', 5);
   if (cow.hp <= 0) {

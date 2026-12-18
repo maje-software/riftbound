@@ -1,5 +1,5 @@
 // Queue of player actions (cast, dash, buy...) and the switch that applies them.
-import { useArt, specialise } from '../player/armory.js';
+import { useArt } from '../player/armory.js';
 import { chooseBoon } from '../encounters/boons.js';
 import { emit } from './events.js';
 import { bag, curSlot, localSlot, player, state } from './state.js';
@@ -10,7 +10,8 @@ import { interact } from '../player/interact.js';
 import { chooseMount, toggleMount } from '../player/mounts.js';
 import { dash } from '../player/movement.js';
 import { chooseOrigin } from '../player/origins.js';
-import { closeTalents, openTalents, spendTalent } from '../player/progress.js';
+import { closeTalents, openTalents } from '../player/progress.js';
+import { learnTalent, resetTalents } from '../player/talents.js';
 import { cast, castSlot } from '../player/spells.js';
 import { chooseInTalk } from '../quests/talk.js';
 
@@ -51,11 +52,11 @@ function applyAction(a) {
     case 'weapon':
       useArt();
       break;
-    case 'specialise':
-      specialise(a.tree, a.node);
-      break;
     case 'talent':
-      spendTalent(a.tree, a.node);
+      learnTalent(a.id);
+      break;
+    case 'resetTalents':
+      resetTalents();
       break;
     case 'openTalents':
       openTalents();

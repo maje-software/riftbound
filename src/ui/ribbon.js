@@ -4,7 +4,8 @@ import { icon } from './icons.js';
 import { tracking, showTarget } from './tracker.js';
 import { blessings, trial } from '../encounters/boons.js';
 import { queueAction } from '../core/actions.js';
-import { bag, localSlot, player, skills, state } from '../core/state.js';
+import { bag, localSlot, player, state } from '../core/state.js';
+import { unspent } from '../player/talents.js';
 import { classOf } from '../player/origins.js';
 import { progress } from '../player/progress.js';
 import { BOOK, story, stepOf } from '../quests/journey.js';
@@ -129,7 +130,7 @@ export function updateRibbon() {
   const left = (player.artReady || 0) - state.time;
   b.classList.toggle('spent', left > 0 || player.energy < 14);
   write('artCount', left > 0 ? left.toFixed(1) : '');
-  const points = skills.reduce((sum, s) => sum + s.points, 0);
+  const points = unspent();
   write('unspent', points > 0 ? points : '');
   el('quickHeal').classList.toggle('spent', !bag.some(potion));
   el('quickDash').classList.toggle('spent', player.dashCd > 0 || player.alt > 0 || player.energy < 12);

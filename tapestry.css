@@ -359,3 +359,33 @@ body:has(#overlay:not([style*="none"])) #netBadge{z-index:31;bottom:8px!importan
 .links i:after{content:'';position:absolute;left:50%;height:9px;bottom:-11px;border-left:2px solid #96724a}
 .links i:before{content:'';position:absolute;left:calc(50% - 3px);bottom:-12px;width:8px;height:8px;background:#ac8951;transform:rotate(45deg)}
 .finals{margin:0 16%}
+
+/* The talent window: three spec trees (ui/icons.js talentWindow) */
+#talentcard{width:min(1180px,100%)}
+#talentgrid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.talentButtons{display:flex;gap:8px}
+.talentFoot{margin-top:10px;color:#a8bdce;font:500 11px system-ui}
+.specTree{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid #675539;border-radius:6px;background:linear-gradient(180deg,color-mix(in srgb,var(--spec) 14%,#0b1320),#08111f 40%)}
+.specTree.main{border-color:var(--spec);box-shadow:0 0 0 1px var(--spec)}
+.specTree header{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;margin-bottom:4px}
+.specTree header .treeSpell{width:44px;height:44px}
+.specTree h3{margin:0;color:var(--spec);font:700 18px var(--title)}
+.specTree header small{display:block;color:#cfc4b2;font:500 11px/1.25 system-ui}
+.specTree header b{font:700 22px var(--label);color:#ffe2a9;min-width:30px;text-align:right}
+.tier{position:relative;display:flex;justify-content:center;gap:8px;padding:3px 0}
+.tier.shut{opacity:.4}
+.tier.shut::after{content:attr(data-need) ' pts';position:absolute;left:0;top:50%;transform:translateY(-50%);font:700 9px var(--label);color:#a8946c}
+.node{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;width:74px;padding:4px 2px 3px!important;border:1px solid #5a4a33!important;background:#0e1724!important;border-radius:6px;cursor:pointer;text-transform:none!important}
+.node .treeSpell,.node .relicIcon{width:36px;height:36px}
+.node span{font:600 10px/1.05 var(--label);color:#d8cdb9;text-align:center;min-height:21px;display:flex;align-items:center}
+.node em{position:absolute;top:30px;right:6px;font:700 10px var(--label);font-style:normal;color:#fff;background:#000c;border-radius:3px;padding:0 3px}
+.node.lit{border-color:#76dfbd!important;background:#14261f!important}
+.node.lit em{color:#8ff0c8}
+.node.full{border-color:var(--gold)!important;background:#2b2216!important}
+.node.full em{color:var(--gold)}
+.node.final{border-style:dashed!important}
+.node.capstone{width:96px}
+.node.capstone .treeSpell,.node.capstone .relicIcon{width:44px;height:44px;box-shadow:0 0 0 2px var(--spec)}
+.node[aria-disabled]:not(.lit) i{opacity:.55}
+.node:hover{border-color:#ffe2a9!important}
+@media(max-width:900px){#talentgrid{grid-template-columns:1fr}}

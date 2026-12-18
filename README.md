@@ -15,7 +15,7 @@ The release ZIP contains the game, the source and an offline solo edition. See [
 Talk to Nels Reed next to the starting stone. Follow the missing passenger lists west into Saltwind Strand and the Drowned Belfry. See [FROSTFALL.md](FROSTFALL.md) for the three new quests, the bear encounter changes, weapon recipes and talent branches.
 
 - **Q** opens the quest log. **M** (or **G**) opens the map with tracked objectives, hunting grounds, the new coast and mountain passes.
-- **X** uses the equipped weapon’s special attack. **F** offers four recipes near an attuned waypoint. **T** lets you specialise or reset each ability separately.
+- **X** uses the equipped weapon’s special attack. **F** offers four recipes near an attuned waypoint. **T** opens your talents: three spec trees per class and one point per level.
 - **Esc** opens the compact in-game menu. **O** opens options, including save export and import.
 - The solo and co-op replay recordings were regenerated for the new terrain, enemy placement and combat progression. The Frostfall browser test runs an online pair through talent selection, weapon use and the Drowned Belfry.
 

@@ -1,8 +1,8 @@
 // Bag, gear, character, talents and shop panels, tooltips.
-import { itemArt, talentRows } from './icons.js';
+import { itemArt, talentSummary, talentWindow } from './icons.js';
 import { arts, weaponType } from '../player/armory.js';
 import { clearInput, queueAction } from '../core/actions.js';
-import { bag, gear, lootState, player, skills, state, localSlot } from '../core/state.js';
+import { bag, gear, lootState, player, state, localSlot } from '../core/state.js';
 import { rarityColors } from '../items/gear.js';
 import { canPay } from '../items/loot.js';
 import { costText, offers } from '../items/shop.js';
@@ -137,9 +137,8 @@ export function renderGear() {
     .join('');
 }
 export function renderTalents() {
-  document.getElementById('talentgrid').innerHTML = talentRows();
-  document.getElementById('talentpoints').textContent =
-    'Spend 4 points in a tree, including both linked talents. Use 1 more point to learn one of its two final abilities.';
+  document.getElementById('talentgrid').innerHTML = talentWindow();
+  document.getElementById('talentpoints').textContent = talentSummary();
 }
 export const merchantPanel = document.getElementById('merchantPanel'),
   arenaHud = document.getElementById('shadowHud');

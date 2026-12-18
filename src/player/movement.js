@@ -18,6 +18,7 @@ import { classOf } from './origins.js';
 import { legendaryRegen, statTotals } from './progress.js';
 import { cast } from './spells.js';
 import { foeAtCursor } from './strike.js';
+import { talentGives } from './talents.js';
 import { inCity } from '../world/city.js';
 import { collides, moveEntity, onRock } from '../world/collision.js';
 import { feelWind } from '../world/exploring.js';
@@ -117,7 +118,10 @@ export function tickPlayerTimers(dt) {
   if (player.slowFor > 0) player.slowFor = Math.max(0, player.slowFor - dt);
   player.attackCd = Math.max(0, player.attackCd - dt);
   const bonusTime = Math.min(dt, player.emberRegenBuff);
-  player.energy = Math.min(100, player.energy + 13 * (dt + bonusTime * 0.2) * (1 + legendaryRegen()));
+  player.energy = Math.min(
+    100,
+    player.energy + 13 * (dt + bonusTime * 0.2) * (1 + legendaryRegen() + talentGives('regen') / 100),
+  );
   player.emberRegenBuff = Math.max(0, player.emberRegenBuff - dt);
   player.swordSwing = Math.max(0, player.swordSwing - dt);
   // Within Hearthmere's walls wounds mend, unless a fight is going on.
@@ -195,7 +199,11 @@ export function updateLocalPlayer(dt) {
     player.dash = Math.max(0, player.dash - dashDt);
   }
   let speed =
-    PLAYER_WALK_SPEED * classOf().move * (player.slowFor > 0 ? player.slowTo : 1) * rideFactor() * (1 + tonicGives('walk') / 100);
+    PLAYER_WALK_SPEED *
+    classOf().move *
+    (player.slowFor > 0 ? player.slowTo : 1) *
+    rideFactor() *
+    (1 + (tonicGives('walk') + talentGives('move')) / 100);
   const stepping =
     walkDt > 0 &&
     len > 0 &&

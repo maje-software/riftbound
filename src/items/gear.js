@@ -6,6 +6,7 @@ import { bag, gear, player, state } from '../core/state.js';
 import { drink } from './tonics.js';
 import { pleases } from '../player/faith.js';
 import { refreshAppearance } from '../player/origins.js';
+import { applyTalents } from '../player/talents.js';
 import { progress } from '../player/progress.js';
 import { didDeed } from '../quests/journey.js';
 
@@ -52,6 +53,7 @@ export function equipRelic(i) {
   player.max = Math.max(1, player.max + dv);
   player.hp = clamp(player.hp, 0, player.max);
   gear[it.equipSlot] = it;
+  applyTalents(); // health talents count a share of the new max health
   refreshAppearance();
   if (old) bag.splice(i, 1, { ...old, equipSlot: it.equipSlot, rarity: old.rarity || 'Common' });
   else bag.splice(i, 1);

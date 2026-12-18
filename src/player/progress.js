@@ -1,7 +1,7 @@
 // XP, levels, talents, stats, quests and per-player progress.
 import { clearControls } from '../core/actions.js';
 import { addDamageNumber, burst, toast, uiChanged } from '../core/events.js';
-import { baseStats, curSlot, gear, player, skills, state } from '../core/state.js';
+import { baseStats, curSlot, gear, player, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { frontierSites } from '../encounters/frontier.js';
 import { tonicGives } from '../items/tonics.js';
@@ -9,6 +9,7 @@ import { discovered } from '../world/discoveries.js';
 import { regionAt, regions } from '../world/regions.js';
 import { faithGives } from './faith.js';
 import { classOf, raceOf } from './origins.js';
+import { applyTalents, talentGives } from './talents.js';
 
 export const UNBURNT = 'Vestments of the Unburnt';
 export const setPieces = (name) => Object.values(gear).filter((i) => i?.set === name).length;
@@ -32,7 +33,7 @@ export function statTotals() {
     total.haste += 15;
     total.crit += 8;
   }
-  for (const k of ['defense', 'haste', 'crit']) total[k] += faithGives(k) + tonicGives(k);
+  for (const k of ['defense', 'haste', 'crit']) total[k] += faithGives(k) + tonicGives(k) + talentGives(k);
   total.vitality = player.max;
   total.attack = player.shotDamage;
   return total;
@@ -73,31 +74,10 @@ export function gainXp(amount) {
     player.hp = Math.min(player.max, player.hp + 28);
     player.shotDamage += 4;
     player.energy = 100;
-    toast(`LEVEL ${player.level} · EMBER BOLTS GROW STRONGER`);
-    burst(player.x, player.y, '#ffe08a', 24);
-  }
-}
-export function gainSkillXp(index, amount = 2) {
-  const sk = skills[index];
-  sk.xp += amount;
-  while (sk.xp >= sk.next) {
-    sk.xp -= sk.next;
-    sk.level++;
-    sk.next += 5;
-    sk.points++;
-    toast(`${sk.name.toUpperCase()} MASTERY ${sk.level} · TALENT POINT +1`);
-    burst(player.x, player.y, '#ffe08a', 15);
-  }
-  uiChanged('skills');
-}
-export function spendTalent(i, j) {
-  if (!Number.isInteger(i) || !Number.isInteger(j) || j < 0 || j > 2) return;
-  const sk = skills[i];
-  if (sk && sk.points > 0 && sk.talents[j] < 3) {
-    sk.points--;
-    sk.talents[j]++;
+    applyTalents();
+    toast(`LEVEL ${player.level} · TALENT POINT +1 · PRESS T`);
     uiChanged('talents');
-    toast(`${sk.name} talent upgraded`);
+    burst(player.x, player.y, '#ffe08a', 24);
   }
 }
 export function newProgress() {

@@ -169,14 +169,12 @@ export function setupControls() {
   renderBag();
   document.getElementById('talents').addEventListener('click', (e) => {
     if (e.target.id === 'talents') queueAction({ type: 'closeTalents' });
-    const path = e.target.closest('[data-path]');
-    if (path) {
-      queueAction({ type: 'specialise', tree: Number(path.dataset.tree), node: Number(path.dataset.path) });
+    if (e.target.closest('#resetTalents')) {
+      queueAction({ type: 'resetTalents' });
       return;
     }
-    const b = e.target.closest('[data-talent]');
-    if (!b) return;
-    queueAction({ type: 'talent', tree: Number(b.dataset.talent), node: Number(b.dataset.node) });
+    const b = e.target.closest('[data-learn]');
+    if (b) queueAction({ type: 'talent', id: b.dataset.learn });
   });
   document.querySelectorAll('[data-key]').forEach((b) => {
     let k = b.dataset.key;

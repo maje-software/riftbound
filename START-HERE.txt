@@ -36,7 +36,7 @@ Press Q, select the quest and choose Show on map. Recover four lists on
 Saltwind Strand to open the Briarfall and Drowned Belfry quests.
 
 Press X for your weapon attack. Forge weapons with F near an attuned
-waypoint and equip them in B. Open T to specialise each of your five skills.
+waypoint and equip them in B. Open T to spend a talent point each level.
 See FROSTFALL.md for the bear fight, weapons and dungeon guide.
 
 WASD or right click to move. Hold left click to attack. Press 1 to 5 to cast,

@@ -47,11 +47,14 @@ await shot('1-play');
 
 // 2. Panels open and close.
 for (const [key, id] of [['t', 'talents'], ['c', 'characterPanel'], ['b', 'bagPanel']]) {
-  await page.keyboard.press(key); await wait(200);
-  check(await display(id) !== 'none', `${id} opens with ${key.toUpperCase()}`);
+  // Opening a window can take one long frame in a headless browser (software painting): wait for it, up to 3 s.
+  const shown = (open) => page.waitForFunction((id, open) => (document.getElementById(id).style.display !== 'none') === open, { timeout: 3000 }, id, open).then(() => true, () => false);
+  await page.keyboard.press(key);
+  check(await shown(true), `${id} opens with ${key.toUpperCase()}`);
+  await wait(200);
   await shot('2-panel-' + id);
-  await page.keyboard.press(key); await wait(200);
-  check(await display(id) === 'none', `${id} closes with ${key.toUpperCase()}`);
+  await page.keyboard.press(key);
+  check(await shown(false), `${id} closes with ${key.toUpperCase()}`);
 }
 
 // The full-size ground has been covered; load the next pages faster.

@@ -40,7 +40,8 @@ Wished for later: better voice acting.
 | Damage dealt: blade, crits, aggro, killing an enemy | `player/combat.js` |
 | Damage taken, defense | `player/damage.js` |
 | Going down, revive, respawn, team wipe | `player/death.js` |
-| XP, levels, talents, stats, quests | `player/progress.js` |
+| XP, levels, stats, quests | `player/progress.js` |
+| Talents: one point per level, three spec trees per class / the trees themselves (names, ranks, what each gives) | `player/talents.js` / `player/talentTrees.js` |
 | What `E` does and its hint | `player/interact.js` |
 | Loot tables, pickups, currency | `items/loot.js` |
 | Relics, rarity, equipping, potions | `items/gear.js` |
@@ -110,7 +111,7 @@ Wished for later: better voice acting.
 | The guide (H): currencies, factions, gods, mounts, secrets | `ui/guide.js` |
 | HUD: bars, hints, party frames | `ui/hud.js` |
 | Local quest log and objective tracking | `ui/tracker.js` |
-| Weapon arts and branching talents | `player/armory.js`, `ui/icons.js` |
+| Weapon arts, what each ability's two final branches do / the talent window | `player/armory.js` / `ui/icons.js` |
 | Coastal paths, regional passes and wildlife | `world/relief.js`, `world/passes.js`, `render/wilds.js`, `render/pines.js` |
 | Drowned Belfry instance | `world/belfry.js`, `encounters/belfry.js`, `encounters/belfry.draw.js` |
 | Bag, gear, talents, shop windows, tooltips | `ui/panels.js` |
@@ -201,7 +202,8 @@ While working, run only what you touched (these need `npm run dev`, and the ones
 | The war, soldiers, orders | `node tests/war.mjs` * |
 | Rivers, bridges, the city, placing things on the map, trees | `node tests/land.mjs` |
 | Online play / title screen | `npm run test:net` * / `npm run test:lobby` * |
-| Guest weapon arts, talent paths and the Belfry | `node tests/frostfall.mjs` * |
+| Talents: the trees / in play | `node tests/talents.mjs` (no server) / `node tests/talents-play.mjs` |
+| Guest weapon arts, guest talents and the Belfry | `node tests/frostfall.mjs` * |
 | Personal arena rewards and quick potions in co-op | `node tests/ember.mjs` * |
 | Lost connections, reconnecting | `node tests/reconnect.mjs` (starts its own relay) |
 | Interface | `npm run smoke` |

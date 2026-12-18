@@ -1,5 +1,5 @@
 // Title screen: name, colour, host/join, origin picker.
-import { paths } from '../player/armory.js';
+import { cooldownFactor, costFactor, pathTalent, spentTotal } from '../player/talents.js';
 import { clamp } from '../core/math.js';
 import { NET, NET_PARAMS } from '../core/session.js';
 import { PLAYER_COLORS, localSlot, player, skills, slots } from '../core/state.js';
@@ -16,9 +16,10 @@ export function syncClassHud() {
   const d = classOf();
   for (let i = 0; i < 5; i++) {
     const b = skillUI[i].b;
-    const path = skills[i].path || 0;
-    if (b.dataset.origin === player.classId && b.dataset.pathId === String(path)) continue;
-    b.dataset.pathId = String(path);
+    const path = skills[i].path || 0,
+      key = path + ':' + spentTotal();
+    if (b.dataset.origin === player.classId && b.dataset.pathId === key) continue;
+    b.dataset.pathId = key;
     b.classList.toggle('specialised', !!path);
     b.dataset.origin = player.classId || 'legacy';
     b.querySelector('b').textContent = d.names[i];
@@ -31,11 +32,11 @@ export function syncClassHud() {
     b.dataset.tip =
       d.labels[i] +
       '  •  ' +
-      skills[i].cost +
+      Math.round(skills[i].cost * costFactor(i) * 10) / 10 +
       ' Ember  •  ' +
-      skills[i].cd +
+      Math.round(skills[i].cd * cooldownFactor(i) * 100) / 100 +
       's' +
-      (path ? ' · ' + paths[i][path - 1].slice(0, 2).join(' · ') : '');
+      (path ? ' · ' + pathTalent(i).name + ' · ' + pathTalent(i).text : '');
   }
 }
 export function setupOrigins() {

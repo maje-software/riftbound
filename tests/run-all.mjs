@@ -13,6 +13,8 @@ const suites = [
   ['smoke: the real game in a browser', 'tests/smoke.mjs'],
   ['dungeon online', 'tests/covenant.mjs', [...relayArgs, '--only', 'onlineDungeon']],
   ['golden replay', 'tests/replay.mjs'],
+  ['talent trees (data)', 'tests/talents.mjs'],
+  ['talents in play: points, tiers, effects, reset', 'tests/talents-play.mjs'],
   ['co-op replay (2 players)', 'tests/coop-replay.mjs'],
   ['guarded chests, dungeon, saving', 'tests/covenant.mjs', ['--only', 'soloDungeonAndSave']],
   ['lobby: host and join from the title screen', 'tests/lobby-test.mjs', relayArgs],

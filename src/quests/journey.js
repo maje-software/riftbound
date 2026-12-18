@@ -1,9 +1,10 @@
 // The quest engine: who is on which task, what counts for it, things to pick up, foes to call, rewards.
 // The tasks themselves are only data, in quests/book/. One task:
-//   { id, title, giver (a person's id), side?, chapter?, level?, needs? [ids], intro [pages], steps, outro [pages], reward }
+//   { id, title, giver (a person's id), side?, chapter?, prologue?, level?, needs? [ids], intro [pages], steps, outro [pages], reward }
+//   prologue: the starting area's tasks (Emberwatch); YOUR PURPOSE shows them before the choice of a side.
 //   Chapters of one side follow each other by themselves.
 // Steps, done one after the other:
-//   { type: 'kill', match, count }        match: 'soldier', 'march', or a region's id (any foe killed there)
+//   { type: 'kill', match, count }        match: 'soldier', 'march', a region's or a district's id (any foe killed there)
 //   { type: 'gather', at, spread, count, look }      { type: 'slay', foe (enemies/roster.js), at }
 //   { type: 'talk', who, pages }          { type: 'deed', deed, count }  (see didDeed)          { type: 'boss', boss }
 // reward: { xp, coin, marks, crystal, dust, mote, trophy, devotion, mount, title, relic: [slot, name, rarity] }
@@ -26,6 +27,7 @@ import { collides } from '../world/collision.js';
 import { onGround } from '../world/layers.js';
 import { enemies } from '../world/map.js';
 import { regionAt } from '../world/regions.js';
+import { districtAt } from '../world/relief.js';
 
 export const BOOK = [...DAWN, ...VEIL, ...ROADS];
 const byId = new Map(BOOK.map((q) => [q.id, q]));
@@ -121,8 +123,11 @@ const each = (type, test) => {
 };
 // The current player took part in killing e.
 export function killCounts(e) {
-  const here = onGround(e) ? regionAt(e.x, e.y).id : '';
-  each('kill', (s) => (s.match === 'soldier' ? e.kind === 'soldier' : e.kind !== 'soldier' && s.match === here));
+  const here = onGround(e) ? regionAt(e.x, e.y).id : '',
+    district = onGround(e) ? districtAt(e.x, e.y)?.id : '';
+  each('kill', (s) =>
+    s.match === 'soldier' ? e.kind === 'soldier' : e.kind !== 'soldier' && (s.match === here || s.match === district),
+  );
   if (e.kind === 'elite') each('slay', (s) => s.foe === e.type);
 }
 // The current player did something notable: banner, rare, boss names...

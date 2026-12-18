@@ -17,6 +17,7 @@ import { drawCombat, drawParty, drawTradersAndChests } from './actors.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { drawDeepScene } from './caves.js';
 import { drawCity } from './city.js';
+import { drawEmberwatch } from './emberwatch.js';
 import { setShakeValue, shake } from './effects.js';
 import { encounterArt } from './encounterArt.js';
 import { drawContinuousGround } from './ground.js';
@@ -66,6 +67,7 @@ export function draw() {
   drawRivers();
   drawRelief();
   drawCity();
+  drawEmberwatch();
   if (Math.abs(dungeonEntrance.x - cam.x - W / 2) < W / 2 + 400 && Math.abs(dungeonEntrance.y - cam.y - H / 2) < H / 2 + 480)
     drawGate(dungeonEntrance.x, dungeonEntrance.y);
   const art = Object.values(encounterArt());

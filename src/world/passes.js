@@ -10,25 +10,36 @@ import { chests } from './chests.js';
 import { mouths } from './caves.js';
 import { ledges } from './ledges.js';
 import { addWall, collides } from './collision.js';
-import { landClear } from './city.js';
+import { CITY, landClear, roads } from './city.js';
+import { strongholds } from './strongholds.js';
+import { BANNERS, HOLD_R } from './front.js';
 import { bridges } from './rivers.js';
 import { arena, respawnPoint, cows, traders, npcs, enemies } from './map.js';
 import { atSea, peaks, buildRelief, belfryGate, districts } from './relief.js';
 import { enableBorders } from './regions.js';
+// Moves something that ended up in the sea toward the middle of the continent until it stands on dry land.
+function ashore(o, r) {
+  if (!atSea(o.x, o.y, r + 40)) return;
+  const cx = OVERWORLD_WIDTH / 2,
+    cy = 8300;
+  for (let i = 0; i < 200 && (atSea(o.x, o.y, r + 40) || collides(o.x, o.y, r)); i++) {
+    const d = Math.hypot(cx - o.x, cy - o.y) || 1;
+    o.x += ((cx - o.x) / d) * 60;
+    o.y += ((cy - o.y) / d) * 60;
+  }
+  if ('homeX' in o) Object.assign(o, { homeX: o.x, homeY: o.y, goalX: o.x, goalY: o.y });
+}
 export function setupPasses() {
   Object.assign(belfryGate, freeSpot(belfryGate.x, belfryGate.y, 80));
   const giver = personById('nels');
   Object.assign(giver, freeSpot(respawnPoint.x + 218, respawnPoint.y + 53, 40));
   const keep = [
     ...waypoints,
-    ...discoveries,
-    ...chests,
     ...mouths,
     ...ledges,
     ...people,
     ...bridges,
     ...npcs,
-    ...cows,
     ...traders,
     { ...arena, margin: 850 },
     { ...MATRIARCH_DEN, margin: 1030 },
@@ -39,7 +50,14 @@ export function setupPasses() {
     { ...voidEncounter, margin: 900 },
     ...frontierSites.map((o) => ({ ...o, margin: 720 })),
   ];
+  // Chests, lore stones and cows keep the mountains off, but not the sea: what the sea takes moves inland (ashore).
+  keep.push(...[...chests, ...discoveries, ...cows].map((o) => ({ x: o.x, y: o.y, margin: o.margin, coast: false })));
   for (const q of BOOK) for (const s of q.steps) if (s.at) keep.push({ x: s.at[0], y: s.at[1], margin: (s.spread || 0) + 205 });
+  // The cities, the banners of the war and every road stay on dry land, however deep a gulf reaches.
+  keep.push({ ...CITY, margin: CITY.r + 450 }, ...strongholds.map((s) => ({ x: s.x, y: s.y, margin: HOLD_R + 350 })));
+  keep.push(...BANNERS.map((b) => ({ ...b, margin: 450 })));
+  for (const road of roads)
+    road.points.forEach((p, i) => i % 6 === 0 && keep.push({ x: p.x ?? p[0], y: p.y ?? p[1], margin: 260 }));
   buildRelief(
     keep.filter((o) => o.y < 17000 && o.x <= OVERWORLD_WIDTH && Number.isFinite(o.x)),
     (x, y, r) => landClear(x, y, r + 70, true),
@@ -50,10 +68,13 @@ export function setupPasses() {
     const at = o.id === 'salt' ? belfryGate : o;
     waypoints.push({ id: o.id, name: o.name, ...freeSpot(at.x + 155, at.y + 85, 36) });
   }
+  // Chests, lore stones and cows don't hold the coast back: whatever the sea took walks inland to dry ground.
+  for (const o of [...chests, ...discoveries, ...cows]) ashore(o, o.r || 30);
   const blocked = (o) =>
     atSea(o.x, o.y, 28) || peaks.some((p) => Math.abs(o.x - p.x) < p.r + 35 && Math.hypot(o.x - p.x, o.y - p.y) < p.r + 35);
   for (const e of enemies)
     if (e.y < 17000 && e.x < OVERWORLD_WIDTH && blocked(e)) {
+      ashore(e, Math.max(30, e.r || 20));
       const at = freeSpot(e.x, e.y, Math.max(30, e.r || 20));
       if (!collides(at.x, at.y, 24)) Object.assign(e, at, { homeX: at.x, homeY: at.y });
       else {

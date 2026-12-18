@@ -70,3 +70,5 @@ match a recording exactly. It catches accidental gameplay changes in code that "
 | `AGENTS.md` | Start here (people and AI agents): where to change what, the rules, which tests to run |
 | `MULTIPLAYER_PLAN.md` | How multiplayer was built, decisions and known gaps |
 | `legacy/` | The original single-file version, for reference only |
+- **Emberwatch** is the starting area: a fortified camp around the clearing where you wake, with cottages, a campfire and Warden Hale. Her three tasks (levels 1–3) teach the basics and send you along the road to Hearthmere, where Envoy Sorrel explains the war before you choose a side.
+- The continent has its own shape: the Frostbite Fjord and the Sporewater bite in from the north, the Gulf of Ash and the Meridian Bight from the south, with capes between them.

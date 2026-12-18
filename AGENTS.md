@@ -69,6 +69,7 @@ Wished for later: better voice acting.
 | Chests and guards / waypoints / lore, caches, wildlife | `world/chests.js` / `world/waypoints.js` / `world/discoveries.js` |
 | Rivers and bridges: course, width, what is water, the way across | `world/rivers.js`; how they look: `render/rivers.js` |
 | Hearthmere (the friendly city): walls, houses, people, trader; the roads | `world/city.js`; how it looks: `render/city.js` |
+| **Emberwatch, the starting area** around the spawn: cottages, palisade, campfire, Warden Hale's place (her tasks: `quests/book/roads.js`, `prologue: true`) | `world/emberwatch.js`; how it looks: `render/emberwatch.js` |
 | The layers: ground, sky, caves (which y is where) | `world/layers.js` (offsets: `SKY`, `DEEP` in `core/constants.js`) |
 | Flying (hold space): speed, height, landing | `player/flight.js`; wings and zoom: `render/flight.js` |
 | The sky: islands, wind rings, guards | `world/sky.js`; how it looks: `render/sky.js` |

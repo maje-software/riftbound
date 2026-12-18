@@ -16,6 +16,25 @@ export const WANDERERS = [
     look: { coat: '#225972', trim: '#eab879', hair: '#9b8565', beard: '#ceb298' },
     lines: [['When the tide comes in, the old church bell rings under the water. We used to set our watches by it.']],
   },
+  // The first person everybody meets: she keeps the fire at Emberwatch (placed by world/emberwatch.js).
+  {
+    id: 'hale',
+    name: 'Warden Hale',
+    title: 'Keeps the fire at Emberwatch',
+    x: 2915,
+    y: 3330,
+    job: 'envoy',
+    voice: 'woman-low',
+    look: { coat: '#7a4a2a', trim: '#f0c46a', hair: '#5a3a24' },
+    after: {
+      ember3: [
+        ['Sorrel will have told you about the two cities by now. Whatever you pick, come back and sit by the fire sometimes.'],
+      ],
+    },
+    lines: [
+      ['People turn up in this clearing with no idea how they got here. You’re the third this month. Sit down and get warm.'],
+    ],
+  },
 
   {
     id: 'sorrel',

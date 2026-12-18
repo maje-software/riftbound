@@ -27,7 +27,7 @@ export function atForge() {
 // Runs once at startup, called by main.js.
 export function setupWaypoints() {
   waypoints = [
-    { id: 'home', name: 'Starting clearing', x: respawnPoint.x, y: respawnPoint.y },
+    { id: 'home', name: 'Emberwatch', x: respawnPoint.x, y: respawnPoint.y },
     { id: 'city', name: 'Hearthmere', x: cityWaypoint.x, y: cityWaypoint.y },
     { id: 'plains', name: 'Sunlit Plains', x: far(700), y: far(3000) },
     { id: 'forest', name: 'Drowned Hollow', x: far(5400), y: far(3900) },

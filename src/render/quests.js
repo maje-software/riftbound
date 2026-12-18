@@ -77,6 +77,11 @@ const THINGS = {
       oval(x, y, 5.4, 5, '#ffd23c');
     line('#8a9a2c', 2, [0, 4], [1, 12]);
   },
+  kindling() {
+    for (let i = 0; i < 5; i++) line(i % 2 ? '#8a5a32' : '#b07a44', 3.2, [-11, -3 + i * 2], [11, -6 + i * 2]);
+    line('#c9a35a', 2, [-3, -8], [-3, 8]);
+    line('#c9a35a', 2, [4, -9], [4, 7]);
+  },
   shoe() {
     ctx.strokeStyle = '#eaf6ff';
     ctx.lineWidth = 5;

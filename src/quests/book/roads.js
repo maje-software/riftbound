@@ -4,6 +4,66 @@ import { MATRIARCH_DEN, far } from '../../core/constants.js';
 const CX = far(1000),
   CY = far(5060);
 export const ROADS = [
+  // ---- Emberwatch, the starting area: where to go first, and on to Hearthmere -------------------------------------------
+  {
+    id: 'ember1',
+    title: 'A Fire Worth Keeping',
+    giver: 'hale',
+    prologue: true,
+    level: 1,
+    intro: [
+      'You woke up in the clearing, didn’t you? Most people do. Nobody knows why, and I’ve stopped asking.',
+      'This is Emberwatch. We keep the fire going so people like you have somewhere to come to. The wolves and prowlers keep coming closer.',
+      'Take care of six of them around the camp. Stay close to the fire if it goes badly.',
+    ],
+    steps: [{ type: 'kill', match: 'ember', count: 6, text: 'Drive off six beasts around Emberwatch' }],
+    outro: ['Good. That’s the first night in a week I won’t have to sit up with a torch.', 'You’ll want a decent meal. Here.'],
+    reward: { xp: 8, coin: 6 },
+  },
+  {
+    id: 'ember2',
+    title: 'Dry Wood',
+    giver: 'hale',
+    prologue: true,
+    level: 2,
+    needs: ['ember1'],
+    intro: [
+      'The rain gets into everything here. If the fire goes out at night, the things in the Hollow come right up to the cottages.',
+      'There are bundles of kindling under the tarps by the old woodcutter’s stumps, east of the camp. Bring me five.',
+    ],
+    steps: [
+      { type: 'gather', at: [3700, 3420], spread: 260, count: 5, look: 'kindling', text: 'Bring five bundles of dry kindling' },
+    ],
+    outro: ['That will last us the week. Thank you.', 'Here, this was my husband’s. It’s better used than hanging on a nail.'],
+    reward: { xp: 12, coin: 6, relic: ['offhand', 'Hale’s Old Lantern', 'Common'] },
+  },
+  {
+    id: 'ember3',
+    title: 'The Road to Hearthmere',
+    giver: 'hale',
+    prologue: true,
+    level: 3,
+    needs: ['ember2'],
+    intro: [
+      'You can’t stay at a campfire forever. Hearthmere is south-west along the road, past the bridge. It’s the only town that isn’t at war.',
+      'Two armies are fighting over the Rift, and sooner or later both will want you. Envoy Sorrel carries messages between them and can explain it better than me.',
+      'Follow the road to Hearthmere and find Sorrel by the fountain.',
+    ],
+    steps: [
+      {
+        type: 'talk',
+        who: 'sorrel',
+        text: 'Find Envoy Sorrel at the fountain in Hearthmere',
+        pages: [
+          'Hale sent you? Then you already know more than most. Sit down, this takes a minute.',
+          'Dawnhold wants to close the Rift and burn it shut. Veilspire wants it kept open, because their dead write back to them. Both are sure the other is mad.',
+          'Go and hear them out, Marshal Voss in Dawnhold and Duchess Ysolde in Veilspire. Then pick one. I’ll keep carrying letters either way.',
+        ],
+      },
+    ],
+    outro: ['Sorrel told you, then. I hope you choose well. Come back and tell me about it when you can.'],
+    reward: { xp: 18, coin: 12 },
+  },
   {
     id: 'strand',
     title: 'The Last Ferry',

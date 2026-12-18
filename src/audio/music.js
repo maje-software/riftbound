@@ -143,6 +143,19 @@ const THEMES = {
     density: 0.55,
     high: 12,
   },
+  // Emberwatch, the starting area: a warm folk tune by the fire.
+  ember: {
+    key: 45,
+    mode: 'major',
+    prog: [0, 4, 5, 3],
+    step: 0.3,
+    lead: 'harp',
+    pad: 'warm',
+    bass: 'soft',
+    drums: 'k.....s.k.....s.',
+    density: 0.5,
+    high: 12,
+  },
   fen: {
     key: 41,
     mode: 'dorian',

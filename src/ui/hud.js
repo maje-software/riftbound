@@ -62,6 +62,15 @@ function mainGoal() {
   const tracked = follow(pin);
   if (tracked) return [tracked.num + ' · ' + tracked.q.title, tracked.text];
   const side = progress().war?.side;
+  // The starting area first: Warden Hale's tasks at Emberwatch lead to Hearthmere and the choice of a side.
+  const first = !side && BOOK.find((q) => q.prologue && !story().done[q.id]);
+  if (first) {
+    const step = stepOf(first),
+      giver = personById(first.giver).name;
+    if (step) return [first.title, step.text + (step.count > 1 ? ` · ${story().on[first.id].have || 0}/${step.count}` : '')];
+    if (ready(first)) return [first.title, `Done. Go back to ${giver}.`];
+    return [first.title, `Talk to ${giver} by the campfire at Emberwatch.`];
+  }
   if (!side)
     return [
       'Choose a side',

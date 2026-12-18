@@ -1,7 +1,7 @@
 // window.__riftboundDebug: everything the tests use.
 import { belfry } from '../encounters/belfry.js';
 import { bells, stairs } from '../world/belfry.js';
-import { peaks, belfryGate } from '../world/relief.js';
+import { atSea, districtAt, edges, peaks, belfryGate } from '../world/relief.js';
 import { spawnHazard } from '../combat/hazards.js';
 import { shapes } from '../combat/shapes.js';
 import { queueAction } from '../core/actions.js';
@@ -408,6 +408,10 @@ export function setupTestHook() {
     cam: () => ({ x: cam.x, y: cam.y }),
     // The current player's stats with everything counted (gear, gods, talents), and what talents give for one key.
     stats: () => statTotals(),
+    // The sea: is (x, y) water, and how deep the coast reaches in from each edge (north, south, west, east).
+    atSea: (x, y) => atSea(x, y),
+    districtAt: (x, y) => districtAt(x, y),
+    coastDepth: (edge, at) => edges[edge]?.[Math.round(at / 55)],
     talentGives: (key) => talentGives(key),
     snapshot: simSnapshot,
   };

@@ -2,7 +2,7 @@
 import { W, H, cam, ctx } from './canvas.js';
 import { world, OVERWORLD_WIDTH as width } from '../core/constants.js';
 import { hash2 } from '../core/math.js';
-import { atSea, peaks, coastline, districts, districtAt } from '../world/relief.js';
+import { SEA_REACH, atSea, peaks, coastline, districts, districtAt } from '../world/relief.js';
 import { state, player } from '../core/state.js';
 import { frontSettings } from '../ui/frontierPanel.js';
 import { glow } from './landscape.js';
@@ -113,9 +113,10 @@ function crag(g, x, y, r, v, map) {
   g.restore();
 }
 function shore(g, map) {
-  const t = state.time;
+  const t = state.time,
+    R = SEA_REACH + 40;
   for (let j = 0; j < 4; j++) {
-    if (!map && [cam.y > 3240, cam.y + H < world.h - 3240, cam.x > 3240, cam.x + W < width - 3240][j]) continue;
+    if (!map && [cam.y > R, cam.y + H < world.h - R, cam.x > R, cam.x + W < width - R][j]) continue;
     const all = coastline[j];
     if (!all?.length) continue;
     const a = map ? 0 : Math.max(0, Math.floor((j < 2 ? cam.x : cam.y) / 55) - 5),
@@ -185,11 +186,12 @@ function shore(g, map) {
   }
 }
 function district(g, o, map) {
+  if (o.id === 'ember' && !map) return; // the starting area has its own looks (render/emberwatch.js)
   if (!map && !visible(o.x, o.y, o.rx * 1.3)) return;
   g.save();
   g.translate(o.x, o.y);
   g.scale(1, o.ry / o.rx);
-  const color = o.id === 'fen' ? '#bf6b24' : '#409999',
+  const color = o.id === 'fen' ? '#bf6b24' : o.id === 'ember' ? '#d9a04a' : '#409999',
     grad = g.createRadialGradient(0, 0, 10, 0, 0, o.rx * 1.14);
   grad.addColorStop(0, color + (map ? 'c4' : '62'));
   grad.addColorStop(1, color + '00');

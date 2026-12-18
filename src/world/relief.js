@@ -14,6 +14,8 @@ export function districtAt(x, y) {
       if (Math.hypot((x - o.x) / o.rx, (y - o.y) / o.ry) < 1 + 0.09 * Math.sin(a * 5) + 0.06 * Math.sin(a * 8)) return o;
     }
 }
+// How far the sea may reach into the map from any edge (deep gulfs included).
+export const SEA_REACH = 6200;
 export const peaks = [],
   coastline = [],
   edges = [];
@@ -137,10 +139,10 @@ function get(a, n) {
 export function atSea(x, y, r = 0) {
   if (!edges.length || x > W || y > H) return false;
   return (
-    (y < 3200 && y - r < get(edges[0], x)) ||
-    (y > H - 3200 && H - y - r < get(edges[1], x)) ||
-    (x < 3200 && x - r < get(edges[2], y)) ||
-    (x > W - 3200 && W - x - r < get(edges[3], y))
+    (y < SEA_REACH && y - r < get(edges[0], x)) ||
+    (y > H - SEA_REACH && H - y - r < get(edges[1], x)) ||
+    (x < SEA_REACH && x - r < get(edges[2], y)) ||
+    (x > W - SEA_REACH && W - x - r < get(edges[3], y))
   );
 }
 export function buildRelief(keep, clear, wall) {
@@ -163,37 +165,50 @@ export function buildRelief(keep, clear, wall) {
             70 * Math.cos(n / 91) +
             hash2(i, j) * 67);
       a += 1650 * Math.exp(-Math.min(t, L - t) / 1100);
+      // The shape of the continent, edge by edge (north, south, west, east): [where, how deep, how wide].
+      // Deep gulfs bite into the land; negative depths are capes and peninsulas that reach out to sea.
       for (const [p, h, w] of [
         [
           [8550, 1040, 1140],
+          [14200, 2600, 1500], // the Frostbite Fjord, north of the Shadow Wastes
           [17010, 1410, 1030],
-          [23760, 1240, 1530],
-          [33700, 1550, 1950],
+          [20400, -700, 900], // Cape Hoarfrost
+          [23760, 2900, 1700], // the Sporewater, a long northern gulf into the Mycelium
+          [28400, -650, 1100],
+          [33700, 2550, 1950],
         ],
         [
           [2930, 1730, 1200],
-          [12060, 1490, 1820],
-          [25740, 2380, 2100],
-          [32500, 1260, 1170],
+          [7000, -600, 1000], // the Cinder Horn
+          [12060, 2300, 1820],
+          [18300, 4300, 2100], // the Gulf of Ash, deep into the south of the Pale Exile
+          [21800, -650, 900],
+          [25740, 3300, 2100], // the Meridian Bight
+          [32500, 2260, 1170],
         ],
         [
           [3660, 470, 700],
-          [12770, 830, 850],
+          [12300, 1500, 1000], // Wrecker's Cove, on the Cinder coast
+          [12770, 1430, 850],
         ],
         [
+          [3200, 2400, 1300], // the Bone Sound
           [4950, 940, 980],
-          [11490, 1370, 990],
+          [8300, -700, 1100], // the Last Cape, the March's eastern point
+          [11490, 2970, 990],
+          [14300, 1700, 900],
         ],
       ][j])
         a += h * Math.exp(-(((t - p) / w) ** 2));
       for (const p of keep) {
+        if (p.coast === false) continue; // only the mountains keep away from it; the sea may take it (passes.js moves it)
         const delta = Math.abs((j < 2 ? p.x : p.y) - t);
         if (delta > 3800) continue;
         const d = [p.y, H - p.y, p.x, W - p.x][j],
           b = p.margin || 180;
         a = Math.min(a, d - b + Math.max(0, delta - b) * 1.05);
       }
-      a = Math.min(3020, Math.max(12, a));
+      a = Math.min(SEA_REACH - 200, Math.max(12, a));
       arr.push(a);
       points.push(j < 2 ? [Math.min(t, L), j ? H - a : a] : [j === 2 ? a : W - a, Math.min(t, L)]);
     }
@@ -211,7 +226,7 @@ export function buildRelief(keep, clear, wall) {
         const x = x1 + ((x2 - x1) * m) / n + 65 * Math.sin(m * 0.9),
           y = y1 + ((y2 - y1) * m) / n + 67 * Math.sin(m * 1.45);
         if (
-          atSea(x, y, r + 100) ||
+          atSea(x, y, r + 420) || // a walkable strip of shore between the mountains and the sea
           !clear(x, y, r) ||
           keep.some((p) => Math.abs(p.x - x) < r + (p.margin || 145) && Math.abs(p.y - y) < r + (p.margin || 145))
         )

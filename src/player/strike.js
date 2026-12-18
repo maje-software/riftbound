@@ -9,7 +9,8 @@ import { canHit, dealSpellDamage, defeatEnemy } from './combat.js';
 import { moveEntity } from '../world/collision.js';
 import { cows, enemies } from '../world/map.js';
 
-export const isHeavy = (t) => isBlood(t) || t.dungeonBoss || (t.r || 0) >= 40;
+// Bosses (marked `boss: true` where they are made) and anything big can't be stunned or pushed.
+export const isHeavy = (t) => t.boss || isBlood(t) || t.dungeonBoss || (t.r || 0) >= 40;
 // Everything that can be hit within r of a point, nearest first.
 export function foesNear(x, y, r, withCows = true) {
   const list = [];

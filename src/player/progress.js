@@ -60,12 +60,15 @@ export function killXp(en, amount = Math.min(8, 1 + Math.floor((en.max || 0) / 7
     color: '#d3a8ff',
   });
 }
+// XP needed to go from this level to the next. Grows with the level, so the first levels take a few fights each and
+// later ones a good while (it was 3 + 2 per level, and one quest could give five levels at once).
+export const xpToNext = (level) => Math.round(10 + 3 * level + 0.12 * level * level);
 export function gainXp(amount) {
   player.xp += amount;
   while (player.xp >= player.nextXp) {
     player.xp -= player.nextXp;
     player.level++;
-    player.nextXp += 2;
+    player.nextXp = xpToNext(player.level);
     player.max += 8;
     player.hp = Math.min(player.max, player.hp + 28);
     player.shotDamage += 4;

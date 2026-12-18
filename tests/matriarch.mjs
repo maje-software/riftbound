@@ -26,7 +26,7 @@ async function solo() {
   const r = await p.evaluate(() => {
     const D = window.__riftboundDebug, P = D.peek(), me = P.player, M = P.matriarch, dt = 1 / 60, den = D.den, out = {};
     const mom = () => P.enemies.find(e => e.kind === 'matriarch' && e.hp > 0), cubs = () => P.enemies.filter(e => e.kind === 'matriarchCub' && e.hp > 0);
-    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), xp = () => { let t = me.xp; for (let l = 1; l < me.level; l++) t += 1 + 2 * l; return t; };
+    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), xp = () => { let t = me.xp; for (let l = 1; l < me.level; l++) t += Math.round(10 + 3 * l + 0.12 * l * l); return t; };
     me.max = me.hp = 1e6; P.enemies.length = 0; // no wild enemies wandering into the den
     const start = () => { D.teleport(den.x, den.y + 120); D.step(dt, 2); D.interact(); D.step(dt, 110); };
     // Keeps the mother and cubs from acting on their own, to test one attack at a time.
@@ -135,7 +135,7 @@ async function solo() {
   check(near(oneLeft.deals, 1.4 * (1 + 0.2 * oneLeft.power)), `rage while the fury cub lives: ${JSON.stringify(oneLeft)}`);
   check(near(none.deals, 1.75) && none.takes === 1.35 && r.takesMore > 2, `no blessings left: ${JSON.stringify(none)}, takes x${r.takesMore}`);
   check(early.windup === 0.82 && none.windup === 0.76 && early.roar === 611 && none.roar === 470, `windup ${early.windup}/${none.windup}, roar ${early.roar}/${none.roar}`);
-  check(early.max === 21091 && oneLeft.max === 17576, `maximum health ${early.max} > ${oneLeft.max}`);
+  check(early.max === 20280 && oneLeft.max === 16900, `maximum health ${early.max} > ${oneLeft.max}`);
   check(r.gapSafe === 0, `standing in the gaps still cost ${r.gapSafe}`);
   check(r.fell && r.cleared, `her death must start the farewell: ${r.fell}, cleared ${r.cleared}`);
   check(r.leavingResets && r.deathResets, `reset: leaving ${r.leavingResets}, dying ${r.deathResets}`);
@@ -171,7 +171,7 @@ async function online() {
   const hp = await host.evaluate(() => window.__riftboundDebug.peek().enemies.find(e => e.kind === 'matriarch')?.max);
   check(view.state === 'fighting' && view.mobs === 3 && view.bar === 'block', `guest view: ${JSON.stringify(view)}`);
   check(seen.kinds.size >= 2 && seen.hits > 0, `guest saw ${[...seen.kinds]} and was hit ${seen.hits} times`);
-  check(hp === Math.round(16900 * 1.75 * 1.2 * 1.04), `health for two players: ${hp}`);
+  check(hp === Math.round(16900 * 1.75 * 1.2), `health for two players: ${hp}`);
   await b1.close(); await b2.close();
   return { room, attacksSeenByGuest: [...seen.kinds], guestHits: seen.hits, hp };
 }

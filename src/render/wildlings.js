@@ -1,5 +1,5 @@
 // Silhouette and motion for the small overworld enemies, independent of their hit circles and AI.
-import { mouseWorld, state } from '../core/state.js';
+import { state } from '../core/state.js';
 import { nearestAlive } from '../core/party.js';
 import { ctx } from './canvas.js';
 import { shade, glow } from './landscape.js';
@@ -22,6 +22,15 @@ const names = {
   demonArcher: 'Rift weaver',
   cityPatrol: 'Patrol',
 };
+// A creature's name for people to read: its own name, a known kind, or the kind written out ("bellGuard" -> "Bell guard").
+export function creatureName(e) {
+  if (e.name) return e.name;
+  if (names[e.kind]) return names[e.kind];
+  const words = String(e.kind || 'Creature')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .toLowerCase();
+  return words[0].toUpperCase() + words.slice(1);
+}
 function plate(fill, ...points) {
   shape(fill, ...points);
   ctx.strokeStyle = ink;
@@ -184,18 +193,17 @@ export function drawWildling(e) {
   if (animal) beast(e, gait, bob, t, bite);
   else marauder(e, gait, bob, t, bite);
   ctx.restore();
-  const over = mouseWorld.known && Math.hypot(mouseWorld.x - e.x, mouseWorld.y - e.y + r * 0.5) < r * 1.5;
   const y = e.y - r * (animal ? 2.1 : 2.5),
     bar = e.rare ? '#ecad44' : '#e44c55';
   ctx.fillStyle = '#190e1c';
   ctx.fillRect(e.x - r - 1, y - 1, 2 * r + 2, 5);
   ctx.fillStyle = bar;
   ctx.fillRect(e.x - r, y, 2 * r * Math.min(1, e.hp / e.max), 3);
-  if (over || e.rare) {
+  if (e.rare) {
     ctx.save();
     ctx.textAlign = 'center';
     ctx.font = '700 13px Barlow, sans-serif';
-    const text = (names[e.kind] || e.kind) + (over ? '  ' + Math.ceil(e.hp) + ' / ' + e.max : '');
+    const text = creatureName(e);
     ctx.lineWidth = 3.3;
     ctx.strokeStyle = ink;
     ctx.fillStyle = e.rare ? '#ffdf83' : '#fff0d6';

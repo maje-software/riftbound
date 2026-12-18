@@ -29,7 +29,7 @@ export let player = {
   attackCd: 0,
   level: 1,
   xp: 0,
-  nextXp: 3,
+  nextXp: 13, // xpToNext(1) in player/progress.js
   shotDamage: 25,
   bloodWeapon: false,
   emberRegenBuff: 0,

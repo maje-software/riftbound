@@ -150,10 +150,6 @@ export function placeGateGuards() {
 export function dungeonInteract() {
   if (!dungeonInside(player.x, player.y) && !dungeonPortalNear()) return false;
   if (!dungeonInside(player.x, player.y)) {
-    if (player.level < 25) {
-      toast('VERDANT COVENANT · LEVEL 25 REQUIRED (RECOMMENDED 25–30)');
-      return true;
-    }
     if (!dungeon.active && encounterActive()) {
       toast('FINISH THE ACTIVE WORLD ENCOUNTER FIRST');
       return true;
@@ -191,7 +187,7 @@ export function dungeonInteract() {
   return false;
 }
 export function dungeonHint() {
-  if (dungeonPortalNear() && !dungeonInside(player.x, player.y)) return 'E · VERDANT COVENANT · LEVEL 25–30';
+  if (dungeonPortalNear() && !dungeonInside(player.x, player.y)) return 'E · VERDANT COVENANT · RECOMMENDED LEVEL 25–30';
   if (!dungeonInside(player.x, player.y)) return '';
   if (Math.hypot(player.x - dungeonStart.x, player.y - dungeonStart.y) < 100) return 'E · LEAVE DUNGEON';
   if (dungeon.mode === 'complete') return 'E · RETURN VIA ELDERHEART OR ENTRANCE';

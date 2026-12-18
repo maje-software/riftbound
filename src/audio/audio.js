@@ -1,11 +1,11 @@
-// Synthesised music and sounds, voice lines, mute.
+// Synthesised sounds, voice lines, mute; schedules the music (themes: audio/music.js).
 import { player, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { dungeon, dungeonInside } from '../encounters/dungeon.js';
 import { encounterActive } from '../encounters/rules.js';
 import { weather } from '../render/weather.js';
 import { frontSettings } from '../ui/frontierPanel.js';
-import { regionWeights, regions } from '../world/regions.js';
+import { playMusicStep } from './music.js';
 
 let natureVoiceAudio = null;
 export function playNatureVoice(i) {
@@ -76,7 +76,6 @@ export function playBloodVoiceNow(i) {
 export let audio = null,
   audioMuted = false,
   nextMusic = 0,
-  musicBeat = 0,
   lastHitSound = -10,
   voices = 0;
 const audioButton = document.getElementById('soundToggle');
@@ -127,7 +126,7 @@ export function toggleGameAudio() {
   audioMuted = !audioMuted;
   if (audioMuted && natureVoiceAudio) natureVoiceAudio.pause();
   if (!audioMuted) initAudio();
-  audioButton.textContent = audioMuted ? '♪ AUDIO OFF · M' : '♪ AUDIO ON · M';
+  audioButton.textContent = audioMuted ? '♪ AUDIO OFF · N' : '♪ AUDIO ON · N';
   if (audio) audio.master.gain.setTargetAtTime(audioMuted ? 0 : 0.65, audio.ac.currentTime, 0.035);
 }
 function tone(freq, end, dur, vol, type = 'sine', bus = 'fx', when = 0, attack = 0.025) {
@@ -333,7 +332,6 @@ export function playSfx(k) {
       break;
   }
 }
-let audioRegionMix = null;
 export function updateAudio() {
   if (!audio) return;
   const { ac } = audio,
@@ -348,48 +346,16 @@ export function updateAudio() {
     return;
   }
   // Rain is heard where it rains.
-  audio.rainGain.gain.setTargetAtTime(weather.rain * 0.17 * frontSettings.fx, ac.currentTime, 0.4);
+  audio.rainGain.gain.setTargetAtTime(weather.rain * 0.119 * frontSettings.fx, ac.currentTime, 0.4);
   const bloodIntense = blood.state === 'summoning' || blood.state === 'fighting',
     intense =
       bloodIntense ||
       (dungeonInside(player.x, player.y) && ['trash', 'boss'].includes(dungeon.mode)) ||
       encounterActive('blood', 'dungeon');
-  if (nextMusic > ac.currentTime + 0.12) return;
+  // Schedule a little ahead, one eighth note at a time; the themes themselves are in audio/music.js.
   if (nextMusic < ac.currentTime - 0.25) nextMusic = ac.currentTime + 0.02;
-  const weights = regionWeights(player.x, player.y);
-  if (!audioRegionMix) audioRegionMix = weights;
-  else audioRegionMix = audioRegionMix.map((v, i) => v + (weights[i] - v) * 0.18);
-  const total = audioRegionMix.reduce((a, b) => a + b, 0) || 1,
-    theme = {
-      beat: regions.reduce((a, r, i) => a + r.beat * audioRegionMix[i], 0) / total,
-      roots: [0, 1, 2, 3].map((k) =>
-        Math.exp(regions.reduce((a, r, i) => a + Math.log(r.roots[k]) * audioRegionMix[i], 0) / total),
-      ),
-    },
-    beat = bloodIntense ? 0.29 : intense ? 0.36 : theme.beat,
-    when = Math.max(0, nextMusic - ac.currentTime),
-    step = musicBeat++ % 16,
-    roots = dungeonInside(player.x, player.y)
-      ? [65.4, 73.4, 82.4, 55]
-      : bloodIntense
-        ? [41.2, 43.65, 58.27, 38.89]
-        : intense
-          ? [55, 51.91, 46.25, 58.27]
-          : theme.roots,
-    root = roots[Math.floor(step / 4)];
-  if (step % 4 === 0) {
-    tone(root, root, beat * 4.5, 0.22, 'sine', 'music', when, 0.24);
-    tone(root * 1.498, root * 1.498, beat * 4, 0.075, 'triangle', 'music', when, 0.4);
-    tone(root * 2.006, root * 2.006, beat * 4, 0.055, 'sine', 'music', when, 0.35);
-  }
-  if (intense) {
-    tone(step % 2 ? root * 2 : root * 1.01, root * 0.5, beat * 0.9, 0.2, 'triangle', 'music', when, 0.025);
-    if (step % 2 === 0) tone(78, 32, 0.25, 0.19, 'sine', 'music', when);
-  } else if (step % 2 === 1) {
-    const n = root * [2, 3, 2.67, 4][(step >> 1) % 4];
-    tone(n, n * 0.997, 1.2, 0.055, 'sine', 'music', when, 0.12);
-  }
-  nextMusic += beat;
+  while (nextMusic < ac.currentTime + 0.12)
+    nextMusic += playMusicStep(audio, Math.max(0, nextMusic - ac.currentTime), player.x, player.y, intense);
 }
 export function setBloodVoiceSource(v) {
   return (bloodVoiceSource = v);

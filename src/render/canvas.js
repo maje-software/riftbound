@@ -8,9 +8,10 @@ export let W = innerWidth,
   renderQuality = 1,
   zoom = 1;
 export function resize() {
-  // Auto is native at 1080p. High also supports 4K / Retina, with a bounded backing store.
-  const budget = ultra ? 8400000 : 3750000;
-  DPR = Math.min(devicePixelRatio || 1, ultra ? 2 : 1.5, Math.sqrt(budget / (innerWidth * innerHeight))) * renderQuality;
+  // Auto paints at most about 1080p worth of pixels (more costs every frame on laptops with 125–150 % scaling).
+  // High also supports 4K / Retina, with a bounded backing store.
+  const budget = ultra ? 8400000 : 2100000;
+  DPR = Math.min(devicePixelRatio || 1, ultra ? 2 : 1.25, Math.sqrt(budget / (innerWidth * innerHeight))) * renderQuality;
   canvas.width = Math.max(1, Math.round(innerWidth * DPR));
   canvas.height = Math.max(1, Math.round(innerHeight * DPR));
   canvas.style.width = innerWidth + 'px';

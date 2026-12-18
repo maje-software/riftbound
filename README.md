@@ -8,13 +8,13 @@ The release ZIP contains the game, the source and an offline solo edition. See [
 
 - **Solo**. Open `Riftbound-Quickplay.html` in a desktop browser.
 - **Co-op on a private network**. On the host computer, install Node.js 22.12 or newer and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the extracted directory. The prebuilt server includes its runtime libraries. Open [the local game](http://localhost:5173/) and select **Host game**. Friends visit the LAN address shown in the terminal and enter your five-letter code.
-- **Internet co-op**. Use the original [deployment instructions](DEPLOY.md) to connect your web build to a shared relay. Everyone must use revision `winter-5`. The packed server is designed for trusted local networks.
+- **Internet co-op**. Use the original [deployment instructions](DEPLOY.md) to connect your web build to a shared relay. Everyone must use revision `winter-6`. The packed server is designed for trusted local networks.
 
 ## Frostfall
 
 Talk to Nels Reed next to the starting stone. Follow the missing passenger lists west into Saltwind Strand and the Drowned Belfry. See [FROSTFALL.md](FROSTFALL.md) for the three new quests, the bear encounter changes, weapon recipes and talent branches.
 
-- **Q** opens the quest log. **G** shows tracked objectives, hunting grounds, the new coast and mountain passes.
+- **Q** opens the quest log. **M** (or **G**) opens the map with tracked objectives, hunting grounds, the new coast and mountain passes.
 - **X** uses the equipped weapon’s special attack. **F** offers four recipes near an attuned waypoint. **T** lets you specialise or reset each ability separately.
 - **Esc** opens the compact in-game menu. **O** opens options, including save export and import.
 - The solo and co-op replay recordings were regenerated for the new terrain, enemy placement and combat progression. The Frostfall browser test runs an online pair through talent selection, weapon use and the Drowned Belfry.

@@ -258,12 +258,12 @@ const PAGES = {
         ['Mouse wheel', 'Zoom the world. The wheel over a map zooms that map instead.'],
         ['Campaign', 'Click a destination to mark it. Follow the arrow and click × to clear it.'],
         ['B · C · T', 'Bag · character · talents'],
-        ['G · Q · F · H · O', 'Atlas · journal · forge · this guide · settings'],
+        ['M or G · Q · F · H · O', 'Map · journal · forge · this guide · settings'],
         [
           'Small map',
           'Left click marks a place, right click walks there, the wheel zooms, its upper left corner changes its size',
         ],
-        ['M', 'Sound'],
+        ['N', 'Sound on / off'],
       ]
         .map(([k, v]) => `<tr><td><kbd>${k}</kbd></td><td>${v}</td></tr>`)
         .join('')}</table>`,

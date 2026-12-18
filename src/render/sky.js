@@ -12,6 +12,7 @@ import { drawLantern } from './rivers.js';
 import { layerOf } from '../world/layers.js';
 import { aeris, islandEdge, islands, windRings } from '../world/sky.js';
 import { waypoints } from '../world/waypoints.js';
+import { forEachFlock } from './wilds.js';
 
 const inView = (x, y, pad = 80) => x + pad >= cam.x && x - pad <= cam.x + W && y + pad >= cam.y && y - pad <= cam.y + H;
 // A position that drifts and wraps around the screen. depth: 1 moves with the world, less = farther below.
@@ -394,21 +395,23 @@ function drawBirds() {
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 2.6;
   ctx.lineCap = 'round';
-  for (let f = 0; f < 3; f++) {
-    const x0 = cam.x + wrap(f * 900 + state.time * (70 + f * 16), W + 900, cam.x, 1),
-      y0 = cam.y + wrap(f * 640 + Math.sin(state.time * 0.3 + f) * 90, H + 800, cam.y, 1);
+  forEachFlock(2200, 0.5, (lx, ly, a, seed) => {
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(a);
     for (let i = 0; i < 7; i++) {
       const row = Math.ceil(i / 2) * 30,
-        x = x0 - row,
-        y = y0 + (i % 2 ? row : -row) * 0.6,
-        flap = Math.sin(state.time * 8 + i + f) * 6;
+        x = -row,
+        y = (i % 2 ? row : -row) * 0.6,
+        flap = Math.sin(state.time * 8 + i + seed * 9) * 6;
       ctx.beginPath();
       ctx.moveTo(x - 4, y - 11 + flap * 0.5);
       ctx.quadraticCurveTo(x + 3, y - 3, x + 5, y);
       ctx.quadraticCurveTo(x + 3, y + 3, x - 4, y + 11 - flap * 0.5);
       ctx.stroke();
     }
-  }
+    ctx.restore();
+  });
 }
 export function drawSkyScene() {
   ctx.save();

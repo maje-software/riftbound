@@ -267,26 +267,55 @@ export function drawRelief() {
   for (const { x, y, r, seed } of peaks) if (visible(x, y, r * 2)) crag(ctx, x, y, r * 1.1, seed, false);
   shore(ctx, false);
 }
+// Flocks fly fixed paths through the world (never with the camera): each cell of the map may hold one flock that
+// crosses it in its own direction and rhythm. fn(x, y, angle, seed) gets the leader of every flock near the view.
+export function forEachFlock(cell, chance, fn, t = state.time) {
+  const x0 = Math.floor((cam.x - cell) / cell),
+    y0 = Math.floor((cam.y - cell) / cell),
+    x1 = Math.floor((cam.x + W + cell) / cell),
+    y1 = Math.floor((cam.y + H + cell) / cell);
+  for (let cx = x0; cx <= x1; cx++)
+    for (let cy = y0; cy <= y1; cy++) {
+      const seed = hash2(cx * 7 + 3, cy * 13 + 5);
+      if (seed > chance) continue;
+      const a = hash2(cx, cy + 99) * Math.PI * 2,
+        period = 34 + hash2(cx + 41, cy) * 22,
+        p = ((((t + seed * 997) % period) + period) % period) / period,
+        mx = (cx + 0.5) * cell,
+        my = (cy + 0.5) * cell,
+        span = cell * 1.6;
+      const x = mx + Math.cos(a) * span * (p - 0.5),
+        y = my + Math.sin(a) * span * (p - 0.5);
+      if (visible(x, y, 260)) fn(x, y, a, seed, p);
+    }
+}
 export function wildlife() {
   if (!frontSettings.scenery) return;
-  const t = state.time,
-    bySea = player.x < 2150 || player.y < 2100 || player.x > width - 1900 || player.y > world.h - 2400;
-  if (!bySea && Math.sin(t * 0.21) < 0.22) return;
-  for (let i = 0; i < 5; i++) {
-    const x = cam.x + ((t * 84 + i * 63) % (W + 420)) - 140,
-      y = cam.y + H * 0.24 + Math.sin(t * 0.5 + i * 0.56) * 62 + Math.abs(i - 2) * 24;
-    const h = 3 + Math.sin(t * 5 + i * 2) * 5;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.lineWidth = 2.2;
-    ctx.shadowColor = '#010b19';
-    ctx.shadowOffsetY = 2;
+  const t = state.time;
+  ctx.save();
+  ctx.lineWidth = 2.2;
+  ctx.shadowColor = '#010b19';
+  ctx.shadowOffsetY = 2;
+  forEachFlock(2400, 0.32, (lx, ly, a, seed, p) => {
+    const bySea = lx < 2150 || ly < 2100 || lx > width - 1900 || ly > world.h - 2400,
+      fade = Math.min(1, p * 8, (1 - p) * 8);
+    if (!bySea && seed > 0.16) return;
+    ctx.globalAlpha = fade;
     ctx.strokeStyle = bySea ? '#eee6cc' : '#2a2335';
-    ctx.beginPath();
-    ctx.moveTo(-12, -h);
-    ctx.quadraticCurveTo(-6, -h - 2, 0, 1);
-    ctx.quadraticCurveTo(7, -h - 2, 13, -h);
-    ctx.stroke();
-    ctx.restore();
-  }
+    const ux = Math.cos(a),
+      uy = Math.sin(a);
+    for (let i = 0; i < 5; i++) {
+      const back = Math.ceil(i / 2) * 34,
+        side = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 26,
+        x = lx - ux * back - uy * side + Math.sin(t * 0.7 + i) * 6,
+        y = ly - uy * back + ux * side + Math.sin(t * 0.5 + i * 0.56) * 8;
+      const h = 3 + Math.sin(t * 5 + i * 2 + seed * 9) * 5;
+      ctx.beginPath();
+      ctx.moveTo(x - 12, y - h);
+      ctx.quadraticCurveTo(x - 6, y - h - 2, x, y + 1);
+      ctx.quadraticCurveTo(x + 7, y - h - 2, x + 13, y - h);
+      ctx.stroke();
+    }
+  });
+  ctx.restore();
 }

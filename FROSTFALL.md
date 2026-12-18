@@ -46,6 +46,6 @@ The bear den lies in the Pale Exile. Stay close enough to keep the Matriarch awa
 
 ## Saves and settings
 
-Before switching builds, open **O** in the old game and export your save. In Frostfall, choose **Import Save** and **Reload Saved Campaign**. The host owns the campaign. All players should use this build together, with room revision `winter-5`. The compact **Esc** menu pauses solo play. Online combat continues while menus are open.
+Before switching builds, open **O** in the old game and export your save. In Frostfall, choose **Import Save** and **Reload Saved Campaign**. The host owns the campaign. All players should use this build together, with room revision `winter-6`. The compact **Esc** menu pauses solo play. Online combat continues while menus are open.
 
 For launch instructions see [START-HERE.txt](START-HERE.txt). The in-game guide opens with **H**.

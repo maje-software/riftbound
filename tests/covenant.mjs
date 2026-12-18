@@ -96,7 +96,7 @@ async function worldRules() {
     if (seed === 12345) {
       await pick(p, 'mage', 'human'); await p.click('#start');
       [xp, weather] = await p.evaluate(() => {
-        const D = window.__riftboundDebug, P = D.peek(), me = P.player, dt = 1 / 60, total = () => { let t = me.xp; for (let l = 1; l < me.level; l++) t += 1 + 2 * l; return t; };
+        const D = window.__riftboundDebug, P = D.peek(), me = P.player, dt = 1 / 60, total = () => { let t = me.xp; for (let l = 1; l < me.level; l++) t += Math.round(10 + 3 * l + 0.12 * l * l); return t; };
         const kills = []; me.max = me.hp = 9e5; me.shotDamage = 9999;
         for (const kind of ['stalker', 'boneguard', 'archer', 'prairieProwler', 'demon', 'covenantGuard']) for (const e of P.enemies.filter(e => e.kind === kind).slice(0, 3)) {
           const before = total(); D.teleport(e.x - 60, e.y); me.energy = 100; D.aim(e.x, e.y); D.cast(0); D.step(dt, 40);
@@ -123,8 +123,8 @@ async function worldRules() {
 const dungeonRun = () => {
   const D = window.__riftboundDebug, P = D.peek(), me = P.player, dt = 1 / 60, info = () => D.dungeonDetails(), out = { wings: [] };
   const gate = info().entrance, inside = () => me.x > 36951;
-  me.level = 24; me.xp = 0; me.nextXp = 51; /* what level 25 really costs */ D.teleport(gate.x, gate.y); D.interact(); D.step(dt); out.enteredAt24 = inside();
-  me.level = 25; D.interact(); D.step(dt); out.enteredAt25 = inside();
+  me.level = 1; D.teleport(gate.x, gate.y); D.interact(); D.step(dt); out.enteredLow = inside(); /* no level is required */
+  me.level = 25; me.xp = 0;
   me.max = me.hp = 4000; me.shotDamage = 160; // health so the bot survives; damage is that of a geared level 25-30
   const bag0 = P.bag.length;
   for (let w = 0; w < 3; w++) {
@@ -170,7 +170,7 @@ async function soloDungeonAndSave() {
   check(chest.opened === 1 && chest.again === 1, 'a chest should open exactly once after its guards die');
 
   const d = await p.evaluate(dungeonRun);
-  check(!d.enteredAt24 && d.enteredAt25, 'the dungeon should open at level 25, not before');
+  check(d.enteredLow, 'the dungeon should let any level in (25 is only recommended)');
   check(d.wings.map(w => w.trash).join() === '6,8,10', `guardians per wing: ${d.wings.map(w => w.trash)}`);
   check(d.wings.map(w => w.bossHp).join() === '2350,3350,5400', `boss health: ${d.wings.map(w => w.bossHp)}`);
   // Bosses only re-check their phase when they attack, so a strong player can skip one: require at least two.

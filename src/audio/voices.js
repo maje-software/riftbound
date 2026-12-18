@@ -1,5 +1,5 @@
 // Voice acting: the browser reads the lines aloud, with another voice for every kind of person. Without voices: a murmur.
-// Switched off for now (VOICES_ON): conversations are text only until there is something better than computer voices.
+// The browser voices are switched off for now (VOICES_ON); the murmur (a babble per syllable) and the greeting still play.
 import { audio, audioMuted } from './audio.js';
 import { frontSettings } from '../ui/frontierPanel.js';
 
@@ -76,25 +76,86 @@ export function hush() {
 }
 export const speaking = () => !!current && !!synth?.speaking;
 // One syllable of the murmur that stands in for a voice.
-export function murmur(kindName) {
-  if (!audio || !volume()) return;
+// The murmur is not a computer voice, so it plays even while VOICES_ON is false: a soft babble in the speaker's
+// register, one syllable at a time, shaped like vowels (two formant filters) and falling towards the end of a sentence.
+const murmurVolume = () => (audioMuted ? 0 : (frontSettings.voices ?? 0.8));
+const VOWELS = [
+  [730, 1090], // a
+  [530, 1840], // e
+  [390, 1990], // i
+  [570, 840], // o
+  [440, 1020], // u
+];
+// fall: 0 in the middle of a sentence, up to 1 on its last syllables (the pitch drops), ask: a question (it rises).
+export function murmur(kindName, { fall = 0, ask = false, stress = false } = {}) {
+  if (!audio || !murmurVolume()) return;
   const { tone } = KINDS[kindName] || KINDS.man,
-    t = audio.ac.currentTime,
-    o = audio.ac.createOscillator(),
-    g = audio.ac.createGain(),
-    f = audio.ac.createBiquadFilter();
+    { ac } = audio,
+    t = ac.currentTime,
+    len = 0.07 + Math.random() * 0.035 + (stress ? 0.03 : 0),
+    [f1, f2] = VOWELS[(Math.random() * VOWELS.length) | 0],
+    lift = tone > 200 ? 1.15 : 1,
+    base = tone * (0.95 + Math.random() * 0.12) * (ask ? 1 + fall * 0.25 : 1 - fall * 0.18) * (stress ? 1.08 : 1),
+    o = ac.createOscillator(),
+    vib = ac.createOscillator(),
+    vibDepth = ac.createGain(),
+    a = ac.createBiquadFilter(),
+    b = ac.createBiquadFilter(),
+    mixA = ac.createGain(),
+    mixB = ac.createGain(),
+    g = ac.createGain();
   o.type = 'sawtooth';
-  o.frequency.setValueAtTime(tone * (0.9 + Math.random() * 0.25), t);
-  o.frequency.linearRampToValueAtTime(tone * (0.85 + Math.random() * 0.2), t + 0.08);
-  f.type = 'bandpass';
-  f.frequency.value = 500 + Math.random() * 900;
-  f.Q.value = 3;
+  o.frequency.setValueAtTime(base, t);
+  o.frequency.linearRampToValueAtTime(base * (ask ? 1.06 : 0.94), t + len);
+  vib.frequency.value = 6;
+  vibDepth.gain.value = base * 0.015;
+  vib.connect(vibDepth).connect(o.frequency);
+  for (const [f, freq, q] of [
+    [a, f1 * lift, 7],
+    [b, f2 * lift, 9],
+  ]) {
+    f.type = 'bandpass';
+    f.frequency.value = freq;
+    f.Q.value = q;
+  }
+  mixA.gain.value = 1;
+  mixB.gain.value = 0.55;
+  o.connect(a).connect(mixA).connect(g);
+  o.connect(b).connect(mixB).connect(g);
+  const v = 0.3 * murmurVolume();
   g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(0.16 * volume(), t + 0.015);
-  g.gain.linearRampToValueAtTime(0, t + 0.09);
-  o.connect(f).connect(g).connect(audio.master);
+  g.gain.linearRampToValueAtTime(v, t + 0.012);
+  g.gain.setValueAtTime(v * 0.8, t + len * 0.6);
+  g.gain.linearRampToValueAtTime(0, t + len);
+  g.connect(audio.fx);
   o.start(t);
-  o.stop(t + 0.1);
+  vib.start(t);
+  o.stop(t + len + 0.02);
+  vib.stop(t + len + 0.02);
+  o.onended = () => g.disconnect();
+}
+// A small sound as a conversation starts: a soft two-note chime, then the speaker's "hm?" in their register.
+export function greet(kindName) {
+  if (!audio || !murmurVolume()) return;
+  const { ac } = audio,
+    t = ac.currentTime;
+  for (const [freq, when] of [
+    [660, 0],
+    [990, 0.07],
+  ]) {
+    const o = ac.createOscillator(),
+      g = ac.createGain();
+    o.type = 'triangle';
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0, t + when);
+    g.gain.linearRampToValueAtTime(0.05 * murmurVolume(), t + when + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + when + 0.5);
+    o.connect(g).connect(audio.fx);
+    o.start(t + when);
+    o.stop(t + when + 0.55);
+    o.onended = () => g.disconnect();
+  }
+  setTimeout(() => murmur(kindName, { stress: true, ask: true, fall: 1 }), 120);
 }
 // Runs once at startup, called by main.js.
 export function setupVoices() {

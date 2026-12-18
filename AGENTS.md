@@ -80,7 +80,7 @@ Wished for later: better voice acting.
 | **Quests and storylines**: the texts, steps and rewards | `quests/book/dawn.js` (Legion), `quests/book/veil.js` (Court), `quests/book/roads.js` (everybody, mounts) |
 | The people: who they are, where they stand, what they say, secrets | `quests/cast/dawnhold.js`, `quests/cast/veilspire.js`, `quests/cast/wanderers.js` (all together: `quests/people.js`); looks: `render/people.js` |
 | How quests work (kinds of steps, counting, rewards) / conversations and answers | `quests/journey.js` / `quests/talk.js` |
-| The box with the talking portrait, SPACE / voices (switched off: `VOICES_ON`) | `ui/dialogue.js` / `audio/voices.js` |
+| The box with the talking portrait, SPACE / voices (switched off: `VOICES_ON`; the murmur and greeting still play) | `ui/dialogue.js` / `audio/voices.js` |
 | Things in the cities that answer to E (fountain, ducks, graves…) | `quests/curios.js` |
 | Things to pick up for quests, shrines, people and riders in the world | `render/quests.js` |
 | The gods: devotion, prayers, gifts | `player/faith.js` |
@@ -117,7 +117,9 @@ Wished for later: better voice acting.
 | Atlas, journal, forge, settings, key bindings | `ui/frontierPanel.js` |
 | Title screen, character picker, host/join | `ui/lobby.js` |
 | Keyboard, mouse, touch | `ui/controls.js` → `core/actions.js` |
-| Music, sounds, voices | `audio/audio.js` |
+| Sounds, voices, mute | `audio/audio.js` |
+| Music: one theme per zone, city, layer and instance (scale, chords, instruments, drums) | `audio/music.js` |
+| The name-and-health plate under the mouse (every creature) | `render/hover.js` |
 | Saving and loading | `save/campaign.js` |
 | Online: what is sent / host / guest | `net/replication.js` / `net/host.js` / `net/guest.js` |
 | Online: connection, joining, deltas | `net/transport.js`, `net/joinSeed.js`, `net/sync.js`; server: `server/relay.js` |
@@ -211,7 +213,7 @@ While working, run only what you touched (these need `npm run dev`, and the ones
 
 Frostfall adds Saltwind Strand and Briarfall, the coastline and mountain passes in `world/relief.js`. Use current coordinates here. The gate at (1120, 3890) leads to a third pocket called `belfry`. Skills have two exclusive final paths. X uses the equipped main hand. Q opens the quest log. See `FROSTFALL.md` for tuning and controls.
 
-Map 36,951 × 16,628, spawn near `(far(1780), far(2010))`. The map was once 18,100 × 9,600; `far(v)` (`core/constants.js`) turns an old coordinate into today's, and **all numbers below are old coordinates unless marked**. Keys besides the usual ones: Z mount, H guide. Biomes west to east: Sunlit Plains, Drowned Hollow (start), Shadow Wastes (x > 7000),
+Map 36,951 × 16,628, spawn near `(far(1780), far(2010))`. The map was once 18,100 × 9,600; `far(v)` (`core/constants.js`) turns an old coordinate into today's, and **all numbers below are old coordinates unless marked**. Keys besides the usual ones: Z mount, H guide, M (or G) map, N sound. Biomes west to east: Sunlit Plains, Drowned Hollow (start), Shadow Wastes (x > 7000),
 Pale Exile (> 10000, the snowy winter zone with Mount Hoarfrost, NULL's altar and the Matriarch's den), Luminous Mycelium (> 12900), Shattered Meridian (> 15500), the Deathless March (x > 31351 *today*, level 55+, from there comes the Divine Deathcharger); north: Crimson-Frost Abyss (y < 1500);
 south-west: Cinder Sea (y > 6200). The dungeon and the raid are separate areas east of the map (`DUNGEON_BOUNDS`, `RAID_BOUNDS`; ask `pocketAt(x, y)`).
 The front: Dawnhold (8700, 10750 *today*) – five banners – Veilspire (17148, 5543 *today*), radius `HOLD_R`; the plans of both cities are in `world/strongholds.js`, the road in `world/front.js`. Elite guards attack whoever belongs to the other side. Soldiers are in `enemies` with `friend: true` while the party isn't at war with their side; use `canHit(e)` (`player/combat.js`) wherever a player's attack picks a target.

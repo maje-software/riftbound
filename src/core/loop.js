@@ -22,6 +22,8 @@ let last = 0,
   qualityTime = 0,
   qualityFrames = 0,
   qualityCooldown = 0,
+  qualityCeiling = 1,
+  lastQualityUp = false,
   lastSkillPaint = -100;
 let tickAcc = 0;
 const prevPos = new WeakMap();
@@ -114,20 +116,27 @@ function frame(ts, background) {
     drawInterpolated(tickAcc / TICK);
   frontierFrame(elapsed);
   // Adjust only after sustained slow frames, not isolated spikes. CSS HUD remains full resolution.
+  // Resizing clears the canvas, so it is repainted at once (no black frame), and quality only climbs back after a long,
+  // clearly fast stretch: going up and down again and again is what made the screen flicker.
   if (state.started && !state.talentsPaused && !state.dead && !state.won && !document.hidden) {
     qualityTime += elapsed;
     qualityFrames++;
     qualityCooldown = Math.max(0, qualityCooldown - elapsed);
     if (qualityTime >= 1600) {
-      const ms = qualityTime / qualityFrames;
-      if (frontSettings.quality === 'auto' && ms > 20.5 && renderQuality > 0.74 && qualityCooldown === 0) {
-        setRenderQuality(Math.max(0.74, renderQuality - 0.09));
+      const ms = qualityTime / qualityFrames,
+        auto = frontSettings.quality === 'auto' && qualityCooldown === 0;
+      let next = renderQuality;
+      if (auto && ms > 20.5 && renderQuality > 0.6) next = Math.max(0.6, renderQuality - 0.1);
+      else if (auto && ms < 17.4 && renderQuality < qualityCeiling) next = Math.min(qualityCeiling, renderQuality + 0.1);
+      if (next !== renderQuality) {
+        const up = next > renderQuality;
+        // Climbing back made it slow again: stay at the level that held.
+        if (!up && lastQualityUp) qualityCeiling = next;
+        lastQualityUp = up;
+        setRenderQuality(next);
         resize();
-        qualityCooldown = 2400;
-      } else if (frontSettings.quality === 'auto' && ms < 17.4 && renderQuality < 1 && qualityCooldown === 0) {
-        setRenderQuality(Math.min(1, renderQuality + 0.07));
-        resize();
-        qualityCooldown = 3500;
+        drawInterpolated(tickAcc / TICK);
+        qualityCooldown = up ? 30000 : 4000;
       }
       qualityTime = 0;
       qualityFrames = 0;

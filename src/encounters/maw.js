@@ -22,7 +22,8 @@ import { moveEntity } from '../world/collision.js';
 import { enemies } from '../world/map.js';
 import { MAW_ARENA, MAW_CHOIR, MAW_START, mawDoor } from '../world/sanctuary.js';
 
-export const MIN_LEVEL = 40;
+// No level is required to enter (only recommended): the raid scales to the party's level.
+export const RECOMMENDED_LEVEL = 60;
 const GOLD = '#ffd76a',
   WHITE = '#fff6d0',
   ROSE = '#ff9aa8',
@@ -93,7 +94,6 @@ function travel(x, y) {
   if (curSlot === localSlot) followPlayer();
 }
 function enter() {
-  if (player.level < MIN_LEVEL) return toast(`THE CLEANSING MAW · LEVEL ${MIN_LEVEL} REQUIRED · MADE FOR 60 TO ${LEVEL_CAP}`);
   if (maw.mode === 'idle' && encounterActive()) return toast('FINISH THE OTHER FIGHT FIRST');
   if (['choir', 'waking', 'fight'].includes(maw.mode)) return toast('THE DOOR IS SHUT · THERE IS SINGING BEHIND IT');
   if (maw.mode === 'idle') {
@@ -138,7 +138,7 @@ function measure() {
 }
 const foe = (kind, x, y, r, hp, extra) => {
   const e = {
-    ...{ kind, maw: true, x, y, homeX: x, homeY: y, r, hp, max: hp, speed: 60, hit: 0, slow: 0, face: 1.57, act: '' },
+    ...{ kind, maw: true, boss: true, x, y, homeX: x, homeY: y, r, hp, max: hp, speed: 60, hit: 0, slow: 0, face: 1.57, act: '' },
     ...{ seed: simRng() * 6.28, cool: 2.5, turn: 0, ai: { state: 'combat' } },
     ...extra,
   };
@@ -680,7 +680,7 @@ export const mawFight = {
   guestTick: mawGround, // the shapes themselves are ticked by enemies/elites.js
   hint() {
     if (pocketAt(player.x, player.y) !== 'maw')
-      return atGate() ? `E · ENTER THE CLEANSING MAW · RAID · LEVEL ${MIN_LEVEL} TO ${LEVEL_CAP}` : '';
+      return atGate() ? `E · ENTER THE CLEANSING MAW · RAID · RECOMMENDED LEVEL ${RECOMMENDED_LEVEL}–${LEVEL_CAP}` : '';
     if (atStart() && !mawFight.busy()) return 'E · LEAVE THE MAW';
     return atEnd() ? 'E · WALK OUT INTO THE DARK' : '';
   },

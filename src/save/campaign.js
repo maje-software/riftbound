@@ -6,7 +6,7 @@ import { blood } from '../encounters/blood.js';
 import { voidEncounter } from '../encounters/null.js';
 import { ritual } from '../encounters/ritual.js';
 import { classOf, nameSkills, raceOf, refreshAppearance } from '../player/origins.js';
-import { progress } from '../player/progress.js';
+import { progress, xpToNext } from '../player/progress.js';
 import { importedCampaignPending } from '../ui/frontierPanel.js';
 import { updateSkillHud } from '../ui/hud.js';
 import { renderBag, renderGear } from '../ui/panels.js';
@@ -80,6 +80,9 @@ export function restoreSavedCampaign() {
       return;
     for (const k of ['level', 'xp', 'nextXp', 'max', 'shotDamage', 'bloodWeapon', 'classId', 'raceId', 'originLocked'])
       if (d.avatar[k] !== undefined) player[k] = d.avatar[k];
+    // Old saves used a flatter XP curve: keep the level, measure the next one by today's curve.
+    player.nextXp = xpToNext(player.level);
+    player.xp = Math.min(player.xp, player.nextXp - 1);
     player.hp = player.max;
     Object.assign(gear, d.gear);
     bag.splice(0, bag.length, ...d.bag.filter((it) => it.id !== 'item_shard_001')); // Ember Shards are gone from the game

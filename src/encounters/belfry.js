@@ -70,6 +70,7 @@ function awaken(group) {
       x,
       y,
       role: i,
+      boss: i > 0,
       seed: k,
       r: [22, 34, 54][i],
       max: hp,

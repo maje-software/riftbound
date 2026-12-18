@@ -13,7 +13,7 @@ const r = await p.evaluate(() => {
   const enter = () => { D.teleport(29098, 4020); D.step(dt, 3); D.interact(); D.step(dt, 3); return me.x > 38000; };
   // Behind the nearest whole pillar, seen from Seraphel.
   const hide = () => { const e = m.boss, q = m.pillars.filter(q => q.whole).sort((a, c) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(c.x - me.x, c.y - me.y))[0]; if (!q) return false; const d = Math.hypot(q.x - e.x, q.y - e.y); me.x = q.x + (q.x - e.x) / d * 75; me.y = q.y + (q.y - e.y) / d * 75; return true; };
-  level(20); out.tooLow = !enter(); level(70); out.inside = enter();
+  level(20); out.low = enter(); level(70); out.inside = enter();
   // The choir: standing still hurts a lot.
   D.teleport(39301, 9300); let least = 1; for (let i = 0; i < 600; i++) { D.step(dt); least = Math.min(least, me.hp / me.max); me.hp = me.max; } out.choir = m.mode; out.blow = 1 - least; out.cantors = P.enemies.filter(e => e.kind === 'mawCantor').map(e => e.max);
   const strike = e => { D.teleport(e.x, e.y + e.r + 30); me.inv = 5; me.energy = 100; me.hp = me.max; D.aim(e.x, e.y); D.cast(0); D.step(dt); };
@@ -34,7 +34,7 @@ const r = await p.evaluate(() => {
   out.scale = [45, 75, 120].map(start); out.reset = m.mode; return out;
 });
 console.log(JSON.stringify(r)); await b.close();
-check(r.tooLow && r.inside, 'the door does not keep low levels out, or keeps high levels out');
+check(r.low && r.inside, 'the door should let every level in (only a level is recommended)');
 check(r.choir === 'choir' && r.blow > 0.35, `the choir: ${r.choir}, hardest blow ${r.blow}`); check(r.sleeps && r.rises && r.hall === 'hall', `the two cantors: ${r.sleeps} ${r.rises} ${r.hall}`);
 check(r.fight === 'fight' && r.phases.length >= 3 && r.moves.length >= 4, `phases ${r.phases}, attacks ${r.moves}`); check(r.hid && r.broken >= 1, `pillars: hid ${r.hid}, broken ${r.broken}`);
 check(r.dead === 'dead' && r.relic && r.quest, `reward: ${r.dead} ${r.relic} ${r.quest}`); check(r.out && r.reset === 'idle', `leaving or a wipe: ${r.out} ${r.reset}`);

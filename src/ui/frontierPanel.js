@@ -425,7 +425,7 @@ export function setupFrontierPanel() {
     'keydown',
     (e) => {
       const k = e.key.toLowerCase(),
-        tab = { g: 'map', q: 'quests', f: 'forge', o: 'settings', h: 'guide' }[k];
+        tab = { g: 'map', m: 'map', q: 'quests', f: 'forge', o: 'settings', h: 'guide' }[k];
       if (pausedOptions) {
         if (k === 'escape') {
           e.preventDefault();

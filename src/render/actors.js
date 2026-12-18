@@ -23,6 +23,7 @@ import { drawAbilityFx, drawAfflictions, drawMinions, drawZones } from './abilit
 import { H, W, cam, ctx } from './canvas.js';
 import { drawCow, drawCreature } from './creatures.js';
 import { encounterArt } from './encounterArt.js';
+import { drawHover } from './hover.js';
 import { drawInFlight } from './flight.js';
 import { drawClassShot, drawPlayerOverlay, drawPlayerRing, drawSamurai } from './players.js';
 import { RIDER_UP, drawMount, drawMounting } from './quests.js';
@@ -200,6 +201,7 @@ export function drawCombat(inView) {
     ctx.restore();
   }
   drawAbilityFx(inView);
+  drawHover(inView);
 }
 // The player, on a mount or on foot.
 function drawRider() {

@@ -68,7 +68,7 @@ export function setupControls() {
       }
       return;
     }
-    if (k === 'm' && !e.repeat) {
+    if (k === 'n' && !e.repeat) {
       toggleGameAudio();
       return;
     }

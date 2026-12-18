@@ -1,6 +1,6 @@
 // The conversation window: a portrait that talks, the text as it is spoken, SPACE for the next part, answers at the end.
 // Also the lines that bosses say across the screen. What is said: quests/talk.js; voices: audio/voices.js.
-import { hush, murmur, speak, speaking } from '../audio/voices.js';
+import { greet, hush, murmur, speak, speaking } from '../audio/voices.js';
 import { clearInput, queueAction } from '../core/actions.js';
 import { state } from '../core/state.js';
 import { paintPortrait } from '../render/people.js';
@@ -24,6 +24,7 @@ export function openDialogue(e) {
   title.textContent = e.who.title || '';
   clearInput();
   queueAction({ type: 'menuPause', open: true });
+  greet(e.who.voice);
   startPage();
 }
 function startPage() {
@@ -42,6 +43,8 @@ function startPage() {
     });
 }
 const finished = () => talk.shown >= talk.full.length;
+// After a comma or a full stop the speaker takes a breath.
+const breath = (ch) => (/[,;:—–]/.test(ch) ? 0.16 : /[.!?…]/.test(ch) ? 0.3 : 0);
 const isLast = () => talk.page >= talk.pages.length - 1;
 // SPACE: first shows the whole text, then goes on.
 function next() {
@@ -126,10 +129,17 @@ export function dialogueFrame(now) {
   } else if (!finished()) {
     talk.shown = Math.min(talk.full.length, talk.shown + LETTERS * dt);
     const n = Math.floor(talk.shown);
-    if (n !== text.textContent.length) text.textContent = talk.full.slice(0, n);
+    if (n !== text.textContent.length) {
+      for (let i = text.textContent.length; i < n; i++) talk.syllable = Math.max(talk.syllable, breath(talk.full[i]));
+      text.textContent = talk.full.slice(0, n);
+    }
     if (!talk.voiced && !talk.full.startsWith('(') && (talk.syllable -= dt) <= 0 && /[a-z]/i.test(talk.full[n] || '')) {
-      talk.syllable = 0.11;
-      murmur(talk.who.voice);
+      // Syllables follow the text: a pause at commas and full stops, the pitch falls at a sentence's end.
+      const rest = talk.full.slice(n),
+        end = rest.search(/[.!?…]/),
+        ask = end >= 0 && rest[end] === '?';
+      talk.syllable = 0.1 + Math.random() * 0.04;
+      murmur(talk.who.voice, { fall: end >= 0 && end < 10 ? 1 - end / 10 : 0, ask, stress: /[A-Z]/.test(talk.full[n]) });
     }
   } else {
     if (text.textContent !== talk.full) text.textContent = talk.full;

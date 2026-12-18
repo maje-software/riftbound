@@ -1,0 +1,68 @@
+// The plate under the mouse: name and health of whatever creature you point at (every enemy, boss, cow and beast alike).
+import { mouseWorld } from '../core/state.js';
+import { clamp } from '../core/math.js';
+import { isHeavy } from '../player/strike.js';
+import { cows, enemies } from '../world/map.js';
+import { ctx } from './canvas.js';
+import { creatureName } from './wildlings.js';
+
+// Nearest living creature whose body is under the mouse (a little generous, so small ones are easy to point at).
+export function hovered(inView) {
+  if (!mouseWorld.known) return null;
+  let best = null,
+    bestD = Infinity;
+  const consider = (e) => {
+    if (!(e.hp > 0) || !inView(e.x, e.y, 60)) return;
+    const r = e.r || 18,
+      d = Math.hypot(mouseWorld.x - e.x, mouseWorld.y - (e.y - r * 0.4));
+    if (d < r * 1.5 + 10 && d < bestD) [best, bestD] = [e, d];
+  };
+  for (const e of enemies) consider(e);
+  for (const c of cows) consider(c);
+  return best;
+}
+
+export function drawHover(inView) {
+  const e = hovered(inView);
+  if (!e) return;
+  const boss = isHeavy(e),
+    friend = e.friend || cows.includes(e),
+    name = cows.includes(e) ? 'Cow' : creatureName(e),
+    tag = boss ? 'Boss' : e.rare ? 'Rare' : e.elite ? 'Elite' : '',
+    hp = Math.max(0, Math.ceil(e.hp)),
+    max = Math.max(1, Math.round(e.max || e.hp)),
+    text = hp.toLocaleString('en') + ' / ' + max.toLocaleString('en');
+  ctx.save();
+  ctx.font = '700 13px Barlow, sans-serif';
+  const w = Math.max(118, ctx.measureText(name).width + (tag ? ctx.measureText(tag).width + 16 : 0) + 20),
+    x = mouseWorld.x + 18,
+    y = mouseWorld.y + 14;
+  ctx.fillStyle = 'rgba(12,10,18,.86)';
+  ctx.strokeStyle = boss ? '#d9a441' : friend ? '#6fae7d' : '#a8574f';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, 40, 5);
+  ctx.fill();
+  ctx.stroke();
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = boss ? '#ffd98a' : '#fff0d6';
+  ctx.fillText(name, x + 9, y + 6);
+  if (tag) {
+    ctx.textAlign = 'right';
+    ctx.fillStyle = boss ? '#e7b04e' : e.rare ? '#ffdf83' : '#c9b8ff';
+    ctx.fillText(tag, x + w - 9, y + 6);
+    ctx.textAlign = 'left';
+  }
+  ctx.fillStyle = '#2a1d24';
+  ctx.fillRect(x + 9, y + 23, w - 18, 11);
+  ctx.fillStyle = friend ? '#3f9f5a' : '#b8302b';
+  ctx.fillRect(x + 9, y + 23, (w - 18) * clamp(hp / max, 0, 1), 11);
+  ctx.font = '700 10px Barlow, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = '#120c10';
+  ctx.strokeText(text, x + w / 2, y + 23.5);
+  ctx.fillStyle = '#fff';
+  ctx.fillText(text, x + w / 2, y + 23.5);
+  ctx.restore();
+}

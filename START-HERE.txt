@@ -44,9 +44,9 @@ Space to dash, E to interact, Z to mount, and R to drink a healing potion.
 Use the mouse wheel over the world to zoom, or over a map to zoom that map.
 
 Click Dawnhold or Veilspire on the campaign card for directions to its leader.
-Open the atlas with G. Check the quest log with Q and the guide with H.
+Open the map with M (or G). Check the quest log with Q and the guide with H.
 Use C for gear, B for your bag, T for talents and F for the forge.
-Press O for settings and M for sound. Esc pauses a solo adventure. In co-op,
+Press O for settings and N for sound. Esc pauses a solo adventure. In co-op,
 the party keeps playing while you use menus.
 
 For the endless challenge, visit the Black Death altar in the Shadow Wastes.

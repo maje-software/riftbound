@@ -4,6 +4,7 @@ import { clamp, hash2 } from '../core/math.js';
 import { state } from '../core/state.js';
 import { beamSegments, blood, eclipseGap, eclipseRadius, worldBloodAmount } from './blood.js';
 import { H, W, cam, ctx } from '../render/canvas.js';
+import { paintAmathis } from './amathis.draw.js';
 import { terrainCanvas } from '../render/ground.js';
 import { shadowSprite } from '../render/trees.js';
 
@@ -196,84 +197,8 @@ export function drawBloodGround() {
     ctx.restore();
   }
 }
-let bloodSprite = null,
-  moonSprite = null,
+let moonSprite = null,
   paleMoonSprite = null;
-function getBloodSprite() {
-  if (bloodSprite) return bloodSprite;
-  const c = terrainCanvas(280, 300),
-    g = c.getContext('2d');
-  g.translate(140, 155);
-  g.lineJoin = 'round';
-  g.fillStyle = '#130811';
-  g.strokeStyle = '#8e203d';
-  g.lineWidth = 2;
-  for (let side of [-1, 1]) {
-    g.beginPath();
-    g.moveTo(side * 20, -40);
-    g.bezierCurveTo(side * 90, -130, side * 130, -110, side * 124, 20);
-    g.lineTo(side * 86, -13);
-    g.lineTo(side * 104, 60);
-    g.lineTo(side * 50, 24);
-    g.lineTo(side * 28, 70);
-    g.closePath();
-    g.fill();
-    g.stroke();
-  }
-  const gr = g.createLinearGradient(-45, -70, 50, 90);
-  gr.addColorStop(0, '#c24d67');
-  gr.addColorStop(0.42, '#52152e');
-  gr.addColorStop(1, '#140812');
-  g.fillStyle = gr;
-  g.beginPath();
-  g.moveTo(-43, -60);
-  g.lineTo(-65, 0);
-  g.lineTo(-38, 58);
-  g.lineTo(0, 104);
-  g.lineTo(38, 58);
-  g.lineTo(65, 0);
-  g.lineTo(43, -60);
-  g.closePath();
-  g.fill();
-  g.stroke();
-  g.fillStyle = '#180913';
-  g.beginPath();
-  g.moveTo(-44, -48);
-  g.lineTo(-62, -112);
-  g.lineTo(-20, -78);
-  g.lineTo(0, -121);
-  g.lineTo(20, -78);
-  g.lineTo(62, -112);
-  g.lineTo(44, -48);
-  g.lineTo(0, -17);
-  g.closePath();
-  g.fill();
-  g.stroke();
-  g.fillStyle = '#ffb1b3';
-  for (let i = -1; i <= 1; i++) {
-    g.beginPath();
-    g.ellipse(i * 22, -57 + Math.abs(i) * 7, 9, 4, 0, 0, 6.29);
-    g.fill();
-  }
-  g.fillStyle = '#f72c57';
-  g.beginPath();
-  g.moveTo(0, -20);
-  g.lineTo(16, 3);
-  g.lineTo(0, 24);
-  g.lineTo(-16, 3);
-  g.closePath();
-  g.fill();
-  g.strokeStyle = '#e46d81';
-  g.lineWidth = 1.5;
-  for (let i = -2; i <= 2; i++) {
-    g.beginPath();
-    g.moveTo(i * 12, 23);
-    g.lineTo(i * 19, 50);
-    g.lineTo(i * 7, 70);
-    g.stroke();
-  }
-  return (bloodSprite = c);
-}
 let trueBloodSprite = null;
 function getTrueBloodSprite() {
   if (trueBloodSprite) return trueBloodSprite;
@@ -447,11 +372,8 @@ export function drawBloodEntity(e) {
   ctx.beginPath();
   ctx.ellipse(0, -35, 110, 104, 0, state.time * 0.8 + e.seed, state.time * 0.8 + e.seed + 4.7);
   ctx.stroke();
-  ctx.drawImage(getBloodSprite(), -140, -155);
-  ctx.fillStyle = '#ffd5d5';
-  ctx.beginPath();
-  ctx.arc(0, 2, 3 + Math.sin(state.time * 5) * 1.5, 0, 6.29);
-  ctx.fill();
+  ctx.scale(0.82, 0.82);
+  paintAmathis(state.time + e.seed, { pale: mir, rage: e.windup > 0 || blood.beam ? 1 : 0 });
   ctx.restore();
   if (mir) {
     if (e.grace > 0) {

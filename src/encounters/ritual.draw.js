@@ -80,93 +80,193 @@ export function drawRitualGround() {
     ctx.restore();
   }
 }
+// N'Zhaloth: a god rising out of a cracked pit. Tentacles with suckers writhe up from the ground, a many-eyed head
+// blinks eye by eye, a jaw of teeth opens and shuts, veins pulse, ichor drips. Phase 3 turns it red.
+const hInk = '#0a0612';
+function hPath(pts, fill, width = 2) {
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (width) {
+    ctx.strokeStyle = hInk;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+}
+function tentacle(t, i, angry, phase) {
+  const a = (i / 8) * 6.283 + 0.2,
+    base = [Math.cos(a) * 70, Math.sin(a) * 30 + 10],
+    reach = 95 + (i % 3) * 22 + phase * 8,
+    w1 = Math.sin(t * 2.2 + i * 1.7),
+    w2 = Math.cos(t * 1.6 + i * 0.9);
+  const pts = [];
+  for (let k = 0; k <= 12; k++) {
+    const q = k / 12,
+      curl = q * q * (2.2 + w2 * 0.8);
+    pts.push([
+      base[0] + Math.cos(a) * reach * q * 0.7 + Math.sin(curl + i) * 22 * q + w1 * 18 * q,
+      base[1] - reach * q * 1.05 + Math.sin(a) * 18 * q + Math.cos(curl) * 14 * q,
+    ]);
+  }
+  // Thick at the root, thin at the tip; a darker underside and a row of suckers.
+  for (let k = 0; k < pts.length - 1; k++) {
+    const q = k / 12,
+      w = 22 * (1 - q) + 3;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = hInk;
+    ctx.lineWidth = w + 4;
+    ctx.beginPath();
+    ctx.moveTo(...pts[k]);
+    ctx.lineTo(...pts[k + 1]);
+    ctx.stroke();
+    ctx.strokeStyle = angry ? (k % 2 ? '#7a1a3a' : '#8e2246') : k % 2 ? '#3e2a6a' : '#4a3278';
+    ctx.lineWidth = w;
+    ctx.stroke();
+    if (k % 2 === 0 && k < 10) {
+      ctx.fillStyle = angry ? '#ffb0c0' : '#d8a6e8';
+      ctx.beginPath();
+      ctx.arc(pts[k][0] + w * 0.25, pts[k][1], w * 0.16 + 0.8, 0, 6.283);
+      ctx.fill();
+    }
+  }
+}
 export function drawHorror(e) {
   const t = state.time,
-    bob = Math.sin(t * 1.9) * 6;
+    angry = e.phase === 3,
+    rise = Math.sin(t * 1.4) * 5;
   ctx.save();
   ctx.translate(e.x, e.y);
-  ctx.fillStyle = 'rgba(3,0,10,.58)';
+  // The pit: cracked earth glowing from below.
+  const pit = ctx.createRadialGradient(0, 8, 10, 0, 8, 120);
+  pit.addColorStop(0, angry ? '#ff3a6acc' : '#a86affcc');
+  pit.addColorStop(0.35, '#1a0f2acc');
+  pit.addColorStop(1, '#03000a00');
+  ctx.fillStyle = pit;
   ctx.beginPath();
-  ctx.ellipse(0, 8, 83, 33, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 8, 120, 46, 0, 0, 6.283);
   ctx.fill();
-  ctx.translate(0, -35 - bob);
-  ctx.globalAlpha = e.hit > 0 ? 0.8 : 1;
-  // An impossible, many-eyed silhouette with branching, animated tendrils.
-  for (let i = 0; i < 12; i++) {
-    const a = (i * Math.PI) / 6,
-      dir = Math.cos(a),
-      dy = Math.sin(a),
-      w = Math.sin(t * 2.4 + i * 1.9),
-      ex = dir * (93 + e.phase * 8) + w * 14,
-      ey = dy * 65 + Math.cos(t * 2 + i) * 14;
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = '#100c1e';
-    ctx.lineWidth = 14;
-    ctx.beginPath();
-    ctx.moveTo(dir * 30, dy * 24);
-    ctx.bezierCurveTo(dir * 63, dy * 45 + w * 25, ex - dir * 15, ey + w * 29, ex, ey);
-    ctx.stroke();
-    ctx.strokeStyle = i % 2 ? '#7d2a67' : '#39477a';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.fillStyle = '#d86ba3';
-    ctx.beginPath();
-    ctx.arc(ex, ey, 2.8, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  const g = ctx.createRadialGradient(-15, -19, 3, 0, 0, 58);
-  g.addColorStop(0, e.phase === 3 ? '#ac365a' : '#5b396f');
-  g.addColorStop(0.55, '#271b40');
-  g.addColorStop(1, '#100c20');
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 49, 55, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#95619f';
+  ctx.strokeStyle = angry ? '#ff6a8a' : '#b88aff';
   ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.fillStyle = '#100917';
-  ctx.beginPath();
-  ctx.moveTo(-37, -35);
-  ctx.lineTo(-57, -81);
-  ctx.lineTo(-13, -49);
-  ctx.lineTo(0, -76);
-  ctx.lineTo(13, -49);
-  ctx.lineTo(57, -81);
-  ctx.lineTo(37, -35);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = '#81547e';
-  ctx.stroke();
-  for (let i = 0; i < 7 + e.phase * 2; i++) {
-    const a = i * 2.39996,
-      rad = i ? Math.sqrt(i / 13) * 37 : 0,
-      x = Math.cos(a) * rad,
-      y = Math.sin(a) * rad;
-    const r = i === 0 ? 12 : 5 + ((i * 3) % 4);
-    ctx.fillStyle = '#140c23';
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * 6.283;
     ctx.beginPath();
-    ctx.ellipse(x, y, r * 1.45, r * 0.86, a * 0.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = e.phase === 3 ? '#ff708e' : '#a8f8e8';
-    ctx.beginPath();
-    ctx.ellipse(x, y, r, r * 0.55, a * 0.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#220e2b';
-    ctx.fillRect(x - 1.5, y - r * 0.45, 3, r * 0.9);
+    ctx.moveTo(Math.cos(a) * 70, 8 + Math.sin(a) * 26);
+    ctx.lineTo(Math.cos(a + 0.12) * 104, 8 + Math.sin(a + 0.12) * 40);
+    ctx.lineTo(Math.cos(a + 0.05) * 128, 8 + Math.sin(a + 0.05) * 48);
+    ctx.stroke();
   }
-  ctx.fillStyle = '#0b0815';
+  ctx.globalAlpha = e.hit > 0 ? 0.8 : 1;
+  // Back tentacles, then the head, then the front tentacles.
+  for (let i = 0; i < 8; i++) if (Math.sin((i / 8) * 6.283 + 0.2) < 0) tentacle(t, i, angry, e.phase);
+  ctx.translate(0, -60 + rise);
+  // The head: a great bulb, veined, with a crown of bone.
+  const skin = ctx.createRadialGradient(-20, -30, 6, 0, 0, 80);
+  skin.addColorStop(0, angry ? '#c4486e' : '#6e4a98');
+  skin.addColorStop(0.6, angry ? '#5a1430' : '#2e1e50');
+  skin.addColorStop(1, '#120a22');
+  ctx.fillStyle = skin;
   ctx.beginPath();
-  ctx.ellipse(0, 34, 18, 10, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, 64, 70, 0, 0, 6.283);
   ctx.fill();
-  ctx.fillStyle = '#d9b5cb';
-  for (let i = -2; i <= 2; i++) {
+  ctx.strokeStyle = hInk;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  const pulse = 0.5 + 0.5 * Math.sin(t * 3.4);
+  ctx.strokeStyle = angry ? `rgba(255,90,120,${0.4 + pulse * 0.4})` : `rgba(180,120,255,${0.35 + pulse * 0.4})`;
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 6; i++) {
+    const a = -2.6 + i * 0.42;
     ctx.beginPath();
-    ctx.moveTo(i * 6 - 2, 28);
-    ctx.lineTo(i * 6 + 3, 28);
-    ctx.lineTo(i * 6, 36);
+    ctx.moveTo(Math.cos(a) * 62, Math.sin(a) * 66);
+    ctx.quadraticCurveTo(Math.cos(a) * 34 + 8, Math.sin(a) * 40, Math.cos(a) * 20, Math.sin(a) * 24 + 10);
+    ctx.stroke();
+  }
+  for (let i = -3; i <= 3; i++) {
+    const h = 34 - Math.abs(i) * 6 + (angry ? 10 : 0);
+    hPath(
+      [
+        [i * 17 - 7, -60 + Math.abs(i) * 4],
+        [i * 21, -60 - h + Math.abs(i) * 6],
+        [i * 17 + 7, -60 + Math.abs(i) * 4],
+      ],
+      '#e8dcc4',
+      1.6,
+    );
+  }
+  // Eyes: each blinks on its own clock; the big one follows the nearest player.
+  const eyes = [
+    [0, -14, 15],
+    [-30, -30, 8],
+    [30, -30, 8],
+    [-40, 2, 6],
+    [40, 2, 6],
+    [-18, -42, 5],
+    [18, -42, 5],
+    [-24, 22, 5],
+    [24, 22, 5],
+  ].slice(0, 5 + e.phase * 2);
+  eyes.forEach(([x, y, r], i) => {
+    const shut = (t * (0.33 + i * 0.07) + i * 0.37) % 1 < 0.06;
+    ctx.fillStyle = hInk;
+    ctx.beginPath();
+    ctx.ellipse(x, y, r * 1.5, r * 1.05, 0, 0, 6.283);
+    ctx.fill();
+    if (shut) {
+      ctx.strokeStyle = angry ? '#ff708e' : '#a8f8e8';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x - r * 1.2, y);
+      ctx.lineTo(x + r * 1.2, y);
+      ctx.stroke();
+      return;
+    }
+    ctx.fillStyle = angry ? '#ff708e' : '#c8fff0';
+    ctx.beginPath();
+    ctx.ellipse(x, y, r * 1.25, r * 0.85, 0, 0, 6.283);
+    ctx.fill();
+    const look = Math.sin(t * 0.9 + i) * r * 0.35;
+    ctx.fillStyle = '#16061e';
+    ctx.beginPath();
+    ctx.ellipse(x + look, y, r * 0.3, r * 0.72, 0, 0, 6.283);
+    ctx.fill();
+  });
+  // The jaw opens and shuts; teeth above and below, ichor dripping.
+  const gape = 8 + Math.max(0, Math.sin(t * 2.3)) * (angry ? 22 : 14);
+  ctx.fillStyle = '#12020c';
+  ctx.beginPath();
+  ctx.ellipse(0, 44, 34, gape, 0, 0, 6.283);
+  ctx.fill();
+  for (let i = -4; i <= 4; i++) {
+    hPath(
+      [
+        [i * 7.5 - 3.5, 44 - gape + 2],
+        [i * 7.5 + 3.5, 44 - gape + 2],
+        [i * 7.5, 44 - gape + 12],
+      ],
+      '#efe2d0',
+      1,
+    );
+    hPath(
+      [
+        [i * 7.5 - 3.5, 44 + gape - 2],
+        [i * 7.5 + 3.5, 44 + gape - 2],
+        [i * 7.5, 44 + gape - 11],
+      ],
+      '#efe2d0',
+      1,
+    );
+  }
+  for (let i = 0; i < 3; i++) {
+    const d = (t * 0.8 + i / 3) % 1;
+    ctx.fillStyle = angry ? `rgba(255,90,140,${1 - d})` : `rgba(170,255,210,${1 - d})`;
+    ctx.beginPath();
+    ctx.ellipse(-14 + i * 14, 44 + gape + d * 40, 2.4, 3.6, 0, 0, 6.283);
     ctx.fill();
   }
+  ctx.translate(0, 60 - rise);
+  for (let i = 0; i < 8; i++) if (Math.sin((i / 8) * 6.283 + 0.2) >= 0) tentacle(t, i, angry, e.phase);
   ctx.restore();
 }
 export function drawRitualScreen() {

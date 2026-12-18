@@ -49,7 +49,7 @@ Wished for later: better voice acting.
 | Vesper's shop / forge, quest claims, fast travel | `items/shop.js` / `items/forge.js` |
 | Regular enemies / cows / dogmonkeys | `enemies/mobs.js` / `enemies/cows.js` / `enemies/dogmonkeys.js` |
 | N'Zhaloth | `encounters/ritual.js` + `encounters/ritual.draw.js` |
-| Blood God Amathis | `encounters/blood.js` + `encounters/blood.draw.js` |
+| Blood God Amathis | `encounters/blood.js` + `encounters/blood.draw.js` (the animated model of Amathis and its mirrors: `encounters/amathis.draw.js`) |
 | Black Death arena | `encounters/arena.js` + `encounters/arena.draw.js` |
 | NULL | `encounters/null.js` + `encounters/null.draw.js` |
 | Armored Matriarch (bear and cubs) | `encounters/matriarch.js` + `encounters/matriarch.draw.js` (strength per dead cub: `MATRIARCH_FURY`; what living cubs give her: `BLESSING`; sleeping when nobody comes near: `SLUMBER`; place: `MATRIARCH_DEN` in `core/constants.js`) |

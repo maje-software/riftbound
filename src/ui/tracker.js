@@ -1,0 +1,164 @@
+// Personal log and map targets. Follow live enemies locally and use hunting grounds beyond replication range.
+import { icon, itemArt } from './icons.js';
+import { belfryGate, districtAt } from '../world/relief.js';
+import { player } from '../core/state.js';
+import { MAW_GATE, pocketAt } from '../core/constants.js';
+import { activeQuests, available, BOOK, rewardText, stepOf, story, thingsHere } from '../quests/journey.js';
+import { personById } from '../quests/people.js';
+import { BANNERS } from '../world/front.js';
+import { war } from '../encounters/war.js';
+import { enemies } from '../world/map.js';
+import { regionAt } from '../world/regions.js';
+import { progress } from '../player/progress.js';
+
+export const tracking = { id: '', next: 0, records: [] };
+const distance = (o) => Math.hypot(o.x - player.x, o.y - player.y);
+const grounds = { march: [34480, 7520], cinder: [4930, 13300], pale: [19120, 7280] };
+function locate(q, s, items) {
+  if (!s || s.type === 'talk') return [personById(s?.who || q.giver)];
+  if (s.type === 'gather') return items.filter((o) => o.q === q);
+  if (s.type === 'boss') return [s.boss === 'belfry' ? belfryGate : MAW_GATE];
+  const banners = () => BANNERS.filter((b, i) => war.banners[i]?.owner !== progress().war?.side);
+  if (s.deed === 'banner') return banners();
+  const live = enemies
+    .filter((e) => {
+      if (e.hp <= 0 || e.friend || e.y > 17000 || pocketAt(e.x, e.y)) return false;
+      if (s.type === 'slay') return e.kind === 'elite' && e.type === s.foe;
+      if (s.deed === 'rare') return e.rare;
+      if (s.match === 'soldier') return e.kind === 'soldier' && e.side !== progress().war?.side;
+      return e.kind !== 'soldier' && s.match && regionAt(e.x, e.y).id === s.match;
+    })
+    .sort((a, b) => distance(a) - distance(b))
+    .slice(0, 10);
+  if (live.length) return live;
+  if (s.match === 'soldier') return BANNERS;
+  const at = s.at || grounds[s.match];
+  return at ? [{ x: at[0], y: at[1] }] : [];
+}
+export function records(force = false) {
+  if (!force && performance.now() < tracking.next) return tracking.records;
+  tracking.next = performance.now() + 200;
+  const items = thingsHere();
+  tracking.records = activeQuests().map((q, i) => {
+    const s = stepOf(q),
+      a = story().on[q.id],
+      points = locate(q, s, items).sort((a, b) => distance(a) - distance(b));
+    const text = s
+      ? s.text + (s.count > 1 ? ' · ' + (a.have || 0) + '/' + s.count : '')
+      : 'Return to ' + personById(q.giver).name;
+    return { q, s, points, text, num: i + 1, target: points[0], active: tracking.id === q.id };
+  });
+  if (tracking.id && !tracking.records.some((r) => r.active)) tracking.id = '';
+  return tracking.records;
+}
+export function showTarget(r, pin) {
+  tracking.id = r?.q.id || '';
+  tracking.next = 0;
+  if (r?.target) pin.at = { x: r.target.x, y: r.target.y, name: r.q.title, task: tracking.id };
+  else if (pin.at?.task) pin.at = null;
+}
+export function follow(pin) {
+  const r = records().find((r) => r.active);
+  if (pin.at?.task && !r) pin.at = null;
+  if (r?.target && (!pin.at || pin.at.task))
+    Object.assign((pin.at ??= {}), { x: r.target.x, y: r.target.y, name: r.q.title, task: r.q.id });
+  else if (r && !r.target && pin.at?.task) pin.at = null;
+  return r;
+}
+let selected = '';
+export function browseQuest(id) {
+  selected = id;
+}
+function zone(o) {
+  return (districtAt(o.x, o.y) || regionAt(o.x, o.y)).name;
+}
+export function taskBook(escape) {
+  const list = records(true),
+    done = BOOK.filter((q) => story().done[q.id]);
+  const offered = BOOK.filter((q) => available(q) && !personById(q.giver)?.secret).sort(
+    (a, b) => distance(personById(a.giver)) - distance(personById(b.giver)),
+  );
+  const open = [...list.map((r) => r.q), ...offered];
+  const q = open.find((q) => q.id === selected) || list.find((r) => r.active)?.q || open[0];
+  const button = (choice, mark, detail) =>
+    '<button data-book="' +
+    choice.id +
+    '" class="' +
+    (choice === q ? 'selected' : '') +
+    '"><i>' +
+    mark +
+    '</i><span>' +
+    escape(choice.title) +
+    '<small>' +
+    escape(detail) +
+    '</small></span></button>';
+  const left =
+    '<div class="entries"><h4>Quest log · ' +
+    list.length +
+    '</h4>' +
+    (list
+      .map((r) => button(r.q, r.num, r.active ? 'Tracking' : r.s ? (r.target ? zone(r.target) : 'Hunting') : 'Ready to return'))
+      .join('') || '<p>Select a lead to find its giver.</p>') +
+    '<h4>Available · ' +
+    offered.length +
+    '</h4>' +
+    offered.map((q) => button(q, '!', zone(personById(q.giver)) + ' · Lv ' + (q.level || 1))).join('') +
+    '</div>';
+  let sheet = '<div class="parchment">No active leads. Explore the towns and the two faction capitals to find more work.</div>';
+  if (q) {
+    const rec = list.find((o) => o.q === q),
+      giver = personById(q.giver),
+      place = rec ? rec.target : giver;
+    const destination = place ? zone(place) + ' · ' + Math.round(distance(place) / 10) + ' m' : 'Waiting for targets';
+    const body = rec ? rec.text : 'Speak to ' + giver.name + ' to take this quest.';
+    const stage = rec && rec.s ? story().on[q.id].step + 1 : null;
+    const prize = q.reward.relic;
+    const actions = rec
+      ? '<button data-track="' +
+        q.id +
+        '">' +
+        (rec.active ? 'Untrack' : 'Track quest') +
+        '</button>' +
+        (place ? '<button data-locate="' + q.id + '">Show on map</button>' : '')
+      : '<button data-lead="' + q.giver + '">Find giver</button>';
+    sheet =
+      '<div class="parchment"><span class="inkKicker">' +
+      escape(destination) +
+      '</span><h3>' +
+      escape(q.title) +
+      '</h3><b>' +
+      escape(giver.name) +
+      ' · Level ' +
+      (q.level || 1) +
+      '</b>' +
+      '<p class="questStory">' +
+      escape(rec ? q.intro.at(-1) : q.intro[0]) +
+      '</p><h5>' +
+      (stage ? 'Objective ' + stage + ' of ' + q.steps.length : rec ? 'Complete' : 'New lead') +
+      '</h5><p class="taskText">' +
+      escape(body) +
+      '</p>' +
+      '<h5>Rewards</h5><div class="rewards">' +
+      icon(14) +
+      (prize ? itemArt({ equipSlot: prize[0], rarity: prize[2], name: prize[1] }) : '') +
+      '<b>' +
+      escape(rewardText(q.reward)) +
+      '</b></div><div class="questActions">' +
+      actions +
+      '</div></div>';
+  }
+  return (
+    '<div class="bookSpread">' +
+    left +
+    sheet +
+    '</div>' +
+    (done.length
+      ? '<details class="leads"><summary>Completed · ' +
+        done.length +
+        '</summary><p>' +
+        done.map((q) => '✓ ' + escape(q.title)).join('<br>') +
+        '</p></details>'
+      : '') +
+    '<h3 class="logTitle">Expedition goals</h3>'
+  );
+}

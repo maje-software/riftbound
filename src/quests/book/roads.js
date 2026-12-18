@@ -4,6 +4,62 @@ import { MATRIARCH_DEN, far } from '../../core/constants.js';
 const CX = far(1000),
   CY = far(5060);
 export const ROADS = [
+  {
+    id: 'strand',
+    title: 'The Last Ferry',
+    giver: 'nels',
+    level: 1,
+    intro: [
+      'My daughter took the last boat across before the church went under. I know she made it. Her name was on the list.',
+      'The pages washed up along Saltwind Strand, west of here. Bring me the four that are left. There are families still waiting to hear.',
+    ],
+    steps: [
+      {
+        type: 'gather',
+        at: [1450, 4080],
+        spread: 250,
+        count: 4,
+        look: 'letter',
+        text: 'Recover the passenger lists on Saltwind Strand',
+      },
+    ],
+    outro: [
+      'Here they are. The Millers, all six of them. I’ll tell their grandmother myself.',
+      'Take this for your trouble. Vesper can show you the forge.',
+    ],
+    reward: { xp: 9, coin: 12 },
+  },
+  {
+    id: 'toll',
+    title: 'Under the Bell',
+    giver: 'nels',
+    level: 5,
+    needs: ['strand'],
+    intro: [
+      'The bell has been ringing since dawn. I saw a man walk into the water when he heard it. I had to drag him out.',
+      'At the arch on Saltwind Strand, take the stairs down to the Drowned Belfry and stop the bell keeper. Bring friends if you can.',
+    ],
+    steps: [{ type: 'boss', boss: 'belfry', text: 'Silence the keeper in the Drowned Belfry' }],
+    outro: ['I sat on the bank for an hour this morning and all I could hear was the gulls. I’d forgotten how loud they are.'],
+    reward: { xp: 45, coin: 25, crystal: 2 },
+  },
+  {
+    id: 'briar',
+    title: 'Lanterns for the Crossing',
+    giver: 'nels',
+    level: 3,
+    needs: ['strand'],
+    intro: [
+      'I’ve got a boat ready. A lantern would help. The lamps we use here go out in the spray.',
+      'You’ll find amber lights in Briarfall, southeast of camp. Five will see us through the night.',
+    ],
+    steps: [
+      { type: 'gather', at: [6170, 5820], spread: 580, count: 5, look: 'mote', text: 'Catch the amber lights in Briarfall' },
+    ],
+    outro: ['See how it burns even under water? My girl used to put them in jars and keep them under her pillow.'],
+    reward: { xp: 23, coin: 11, relic: ['offhand', 'Reed’s Storm Lantern', 'Rare'] },
+  },
+
   // ---- A horse of one's own -----------------------------------------------------------------------------------------
   {
     id: 'horse1',

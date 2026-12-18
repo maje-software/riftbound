@@ -168,7 +168,14 @@ export function nameSkills() {
 export function refreshAppearance() {
   player.look = {};
   for (const [k, v] of Object.entries(gear))
-    if (v) player.look[k] = { id: v.id, name: v.name, rarity: v.rarity || 'Common', enchant: v.enchant || 0 };
+    if (v)
+      player.look[k] = {
+        ...(v.weapon ? { weapon: v.weapon } : {}),
+        id: v.id,
+        name: v.name,
+        rarity: v.rarity || 'Common',
+        enchant: v.enchant || 0,
+      };
 }
 export function chooseOrigin(c, r, lock = false) {
   if (player.originLocked) return false;

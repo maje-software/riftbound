@@ -1,4 +1,5 @@
 // Crafting, enchanting, salvage, quest claims and travel (frontAction).
+import { weapons, weaponBase } from '../player/armory.js';
 import { clearControls } from '../core/actions.js';
 import { toast, uiChanged } from '../core/events.js';
 import { simRng } from '../core/seed.js';
@@ -38,6 +39,14 @@ export function frontAction(a) {
       p.claimed.push(q.id);
       gainXp(q.xp);
       grantCurrency('coin', q.coins);
+      break;
+    }
+    case 'weapon': {
+      const w = weapons.find((w) => w.id === a.id && w.cost);
+      if (!w || !atForge() || !pay(w.cost)) return;
+      const it = addRelic(weaponBase(w), w.rarity);
+      it.name = w.name;
+      toast(w.name.toUpperCase() + ' · ADDED TO BAG');
       break;
     }
     case 'craft': {

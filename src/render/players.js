@@ -1,19 +1,13 @@
 // Player models, teammate overlays, rings.
 import { DEATH_DURATION, DOWNED_DURATION, REVIVE_RANGE, REVIVE_TIME } from '../core/constants.js';
 import { clamp } from '../core/math.js';
-import { localSlot, player, state } from '../core/state.js';
+import { curSlot, localSlot, player, state } from '../core/state.js';
 import { bladePose } from '../player/combat.js';
-import { CLASS_DEFS, classOf, raceOf } from '../player/origins.js';
+import { CLASS_DEFS, classOf } from '../player/origins.js';
 import { ctx } from './canvas.js';
-import { hashString } from '../rng.js';
+import { paintHero } from './hero.js';
+import { glow, shade } from './landscape.js';
 
-function originColor(slot, fallback) {
-  const it = player.look?.[slot];
-  if (!it || it.id?.startsWith('gear_')) return fallback;
-  const h = hashString(it.name || it.id) % 360,
-    rar = it.rarity === 'Legendary' ? 42 : it.rarity === 'Epic' ? 280 : it.rarity === 'Rare' ? 195 : h;
-  return `hsl(${(rar + (h % 24)) % 360} ${it.rarity === 'Common' ? 28 : 63}% ${it.enchant ? 55 : 39}%)`;
-}
 export function originPoly(pts, fill, stroke = '#130e1a', width = 1.3) {
   ctx.beginPath();
   pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
@@ -29,36 +23,26 @@ export function originPoly(pts, fill, stroke = '#130e1a', width = 1.3) {
 export function drawOrigin() {
   const a = player,
     d = classOf(),
-    race = raceOf(),
-    id = a.classId || 'warrior',
-    t = state.time,
-    death = state.downed ? 0.55 : state.deathSequence ? clamp(state.deathAge / DEATH_DURATION, 0, 1) : 0,
-    fall = clamp((death - 0.08) / 0.35, 0, 1),
-    walk = a.walkBlend || 0,
-    step = Math.sin(a.walkCycle || 0) * 3.5 * walk,
-    bob = Math.abs(step) * 0.5,
-    armor = originColor(
-      'chest',
-      id === 'warrior'
-        ? '#9e2838'
-        : id === 'necro'
-          ? '#274d3f'
-          : id === 'necromancer'
-            ? '#284d3d'
-            : id === 'mage'
-              ? '#314e82'
-              : '#332448',
-    ),
-    helm = originColor('head', armor),
-    boots = originColor('legs', '#242436'),
-    glove = originColor('hands', armor),
-    wcolor = a.bloodWeapon ? '#ff466e' : originColor('mainhand', id === 'warrior' ? '#c48aff' : d.color);
+    t = state.time;
+  const death = state.downed ? 0.55 : state.deathSequence ? clamp(state.deathAge / DEATH_DURATION, 0, 1) : 0;
+  const fall = clamp((death - 0.08) / 0.35, 0, 1);
   ctx.save();
   ctx.translate(a.x, a.y);
-  ctx.fillStyle = '#05070db0';
-  ctx.beginPath();
-  if (!a.alt) ctx.ellipse(0, 10, 19, 8, 0, 0, 6.283);
-  ctx.fill();
+  if (!a.alt && !a.mount) {
+    shade(0, 14, 28, 10);
+    if (!death && curSlot === localSlot) {
+      ctx.beginPath();
+      ctx.ellipse(0, 12, 29, 11, 0, 0, Math.PI * 2);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#c1ff9ccc';
+      ctx.stroke();
+    }
+    if (a.dash > 0) {
+      for (let i = 1; i <= 6; i++) {
+        glow(-i * a.dashX * 10, -i * a.dashY * 10 - 6, 28 - i, d.color, 0.62 - i * 0.08);
+      }
+    }
+  }
   if (a.guardUntil > t) {
     ctx.strokeStyle = '#e8cc8d88';
     ctx.lineWidth = 2;
@@ -88,293 +72,14 @@ export function drawOrigin() {
     ctx.stroke();
   }
   ctx.save();
-  ctx.translate(0, -bob - state.rockHop + fall * 8);
+  ctx.translate(0, -state.rockHop + fall * 8);
   ctx.rotate(fall * 1.45);
   ctx.globalAlpha =
     (1 - clamp((death - 0.65) / 0.35, 0, 1)) *
-    (a.inv > 0 && !state.dead && Math.floor(t * 18) % 2 === 0 ? 0.52 : 1) *
-    (a.stealthUntil > t ? 0.35 : 1);
-  ctx.scale(Math.cos(a.face) < 0 ? -1 : 1, 1);
-  // Cloth, boots and distinct plate silhouettes.
-  originPoly(
-    [
-      [-10, -5],
-      [-17, 18],
-      [-4, 13],
-      [0, 20],
-      [13, 16],
-      [15, -4],
-    ],
-    armor,
-  );
-  originPoly(
-    [
-      [-10, 7],
-      [-2, 7],
-      [-3, 18 + step],
-      [-12, 19 + step],
-    ],
-    boots,
-  );
-  originPoly(
-    [
-      [2, 7],
-      [9, 7],
-      [13, 19 - step],
-      [3, 18 - step],
-    ],
-    boots,
-  );
-  const broad = (id === 'warrior' ? 19 : id === 'shadowstalker' ? 12 : 15) + (a.raceId === 'stonekin' ? 3 : 0);
-  originPoly(
-    [
-      [-broad, -13],
-      [-10, -18],
-      [10, -18],
-      [broad, -13],
-      [11, 7],
-      [0, 12],
-      [-11, 7],
-    ],
-    armor,
-  );
-  originPoly(
-    [
-      [-9, -10],
-      [9, -10],
-      [7, 4],
-      [0, 8],
-      [-7, 4],
-    ],
-    '#161e2d',
-    d.color,
-    0.8,
-  );
-  for (let s of [-1, 1]) {
-    originPoly(
-      [
-        [s * 9, -16],
-        [s * broad, -20],
-        [s * (broad + 3), -10],
-        [s * 13, -5],
-      ],
-      glove,
-      d.color,
-      1,
-    );
-    originPoly(
-      [
-        [s * 12, -8],
-        [s * 17, -7],
-        [s * 18, 5],
-        [s * 13, 8],
-      ],
-      glove,
-    );
-  }
-  if (id === 'warrior') {
-    for (let i = 0; i < 3; i++)
-      originPoly(
-        [
-          [-9, -5 + i * 4],
-          [9, -5 + i * 4],
-          [7, -2 + i * 4],
-          [-7, -2 + i * 4],
-        ],
-        armor,
-        d.color,
-        0.5,
-      );
-  }
-  // Faces and race features stay visible beneath class-specific helmets.
-  ctx.fillStyle = race.skin;
-  ctx.beginPath();
-  ctx.ellipse(0, -23, 10, 11, 0, 0, 6.283);
-  ctx.fill();
-  if (a.raceId === 'sylvan')
-    for (const s of [-1, 1])
-      originPoly(
-        [
-          [s * 8, -23],
-          [s * 18, -31],
-          [s * 12, -17],
-        ],
-        race.skin,
-      );
-  if (a.raceId === 'dreadborn')
-    for (const s of [-1, 1])
-      originPoly(
-        [
-          [s * 8, -29],
-          [s * 17, -41],
-          [s * 15, -22],
-        ],
-        '#c5a2a3',
-      );
-  if (a.raceId === 'stonekin') {
-    ctx.strokeStyle = '#5e5868';
-    ctx.beginPath();
-    ctx.moveTo(-5, -33);
-    ctx.lineTo(-2, -24);
-    ctx.lineTo(-7, -17);
-    ctx.stroke();
-  }
-  if (id === 'mage')
-    originPoly(
-      [
-        [-15, -26],
-        [-5, -38],
-        [2, -46],
-        [9, -30],
-        [15, -25],
-      ],
-      helm,
-      d.color,
-    );
-  else if (id === 'necromancer')
-    originPoly(
-      [
-        [-13, -18],
-        [-14, -32],
-        [0, -39],
-        [14, -32],
-        [13, -18],
-        [8, -28],
-        [-8, -28],
-      ],
-      helm,
-      d.color,
-    );
-  else if (id === 'warrior')
-    originPoly(
-      [
-        [-13, -22],
-        [-10, -34],
-        [0, -37],
-        [10, -34],
-        [13, -22],
-        [7, -20],
-        [-7, -20],
-      ],
-      helm,
-      d.color,
-    );
-  else
-    originPoly(
-      [
-        [-12, -22],
-        [-9, -33],
-        [0, -35],
-        [11, -31],
-        [13, -19],
-        [7, -15],
-        [-7, -15],
-      ],
-      helm,
-    );
-  ctx.fillStyle = d.color;
-  ctx.fillRect(-6, -24, 4, 2);
-  ctx.fillRect(2, -24, 4, 2);
-  if (a.look?.offhand) {
-    ctx.fillStyle = originColor('offhand', d.color);
-    ctx.strokeStyle = d.color;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(-20, -8);
-    ctx.lineTo(-29, -1);
-    ctx.lineTo(-25, 13);
-    ctx.lineTo(-14, 7);
-    ctx.lineTo(-13, -3);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  }
-  if (a.look?.chest?.rarity === 'Legendary') {
-    ctx.strokeStyle = '#f4d18c';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(-11, -15);
-    ctx.lineTo(0, -6);
-    ctx.lineTo(11, -15);
-    ctx.stroke();
-  }
+    (a.inv > 0 && !state.dead && Math.floor(t * 18) % 2 === 0 ? 0.62 : 1) *
+    (a.stealthUntil > t ? 0.38 : 1);
+  paintHero(ctx, a, t, bladePose().angle, state.dead);
   ctx.restore();
-  // The attack animation follows the same blade pose used by the hit test.
-  if (!state.dead) {
-    const angle = bladePose().angle;
-    ctx.save();
-    ctx.translate(0, -bob - state.rockHop - 4);
-    ctx.rotate(angle);
-    ctx.lineCap = 'round';
-    if (id === 'mage' || id === 'necromancer') {
-      ctx.strokeStyle = '#211c24';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(8, 1);
-      ctx.lineTo(35, -7);
-      ctx.stroke();
-      ctx.strokeStyle = wcolor;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.fillStyle = wcolor;
-      ctx.beginPath();
-      ctx.arc(38, -8, 6 + Math.sin(t * 6) * 1.5, 0, 6.283);
-      ctx.fill();
-      for (let i = 0; i < 3; i++) {
-        const b = t * 4 + i * 2.094;
-        ctx.strokeStyle = wcolor;
-        ctx.beginPath();
-        ctx.ellipse(38, -8, 12, 5, b, 0, 4);
-        ctx.stroke();
-      }
-    } else {
-      ctx.fillStyle = '#161421';
-      ctx.fillRect(9, -3, 13, 6);
-      originPoly(
-        [
-          [19, -7],
-          [24, -7],
-          [24, 7],
-          [19, 7],
-        ],
-        wcolor,
-      );
-      originPoly(
-        [
-          [23, -5],
-          [53, -13],
-          [44, 1],
-          [23, 4],
-        ],
-        wcolor,
-        '#f9d9ff',
-        1.2,
-      );
-      for (let i = 0; i < 5; i++) {
-        const x = 25 + i * 5,
-          y = -i * 1.7,
-          f = 5 + Math.sin(t * 12 + i * 2) * 4;
-        originPoly(
-          [
-            [x - 3, y],
-            [x + 2, y - f - 5],
-            [x + 5, y],
-          ],
-          id === 'warrior' ? '#ac4cffaa' : wcolor,
-          null,
-        );
-      }
-    }
-    if (a.swordSwing > 0) {
-      ctx.strokeStyle = wcolor;
-      ctx.globalAlpha = (a.swordSwing / 0.24) * 0.55;
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.arc(0, 0, 46, -0.8, 0.75);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
   if (death > 0) {
     ctx.globalAlpha = 1 - death;
     ctx.strokeStyle = d.color;
@@ -825,9 +530,9 @@ export function drawPlayerOverlay(s) {
   ctx.font = 'bold 11px system-ui';
   if (s !== localSlot) {
     ctx.fillStyle = '#000a';
-    ctx.fillText(s.name, a.x + 1, a.y - 49);
+    ctx.fillText(s.name, a.x + 1, a.y - 64);
     ctx.fillStyle = s.color;
-    ctx.fillText(s.name, a.x, a.y - 50);
+    ctx.fillText(s.name, a.x, a.y - 65);
   }
   if (s.sim.downed) {
     const left = Math.max(0, DOWNED_DURATION - s.sim.downedAge),
@@ -860,7 +565,7 @@ export function drawPlayerRing(s) {
   ctx.globalAlpha = 0.75;
   ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.ellipse(a.x, a.y + 9, 21, 8, 0, 0, 6.283);
+  ctx.ellipse(a.x, a.y + 11, 31, 12, 0, 0, 6.283);
   ctx.stroke();
   ctx.restore();
 }

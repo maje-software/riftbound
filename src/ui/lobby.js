@@ -1,61 +1,62 @@
 // Title screen: name, colour, host/join, origin picker.
+import { paths } from '../player/armory.js';
 import { clamp } from '../core/math.js';
 import { NET, NET_PARAMS } from '../core/session.js';
 import { PLAYER_COLORS, localSlot, player, skills, slots } from '../core/state.js';
 import { CLASS_DEFS, RACE_DEFS, classOf, validClass, validRace } from '../player/origins.js';
 import { skillUI } from './hud.js';
 
-function classPortrait(id) {
-  const d = CLASS_DEFS[id],
-    c = d.color,
-    weapon =
-      id === 'mage'
-        ? '<path d="M47 64L61 21" stroke="#9c8b7b" stroke-width="4"/><circle cx="62" cy="20" r="7" fill="' + c + '"/>'
-        : id === 'necromancer'
-          ? '<path d="M47 64L61 20" stroke="#77695b" stroke-width="4"/><path d="M54 23L61 10L68 23L61 29Z" fill="' + c + '"/>'
-          : '<path d="M47 62L69 19L65 14L43 54Z" fill="' +
-            c +
-            '" stroke="#f0eef2"/><path d="M40 51L52 58" stroke="#e0c49b" stroke-width="3"/>';
-  return `<svg viewBox="0 0 80 82" class="originPortrait"><ellipse cx="39" cy="73" rx="23" ry="6" fill="#080d15"/><path d="M24 37L15 69L32 62L39 75L47 63L56 69L53 38Z" fill="#293041" stroke="${c}"/><path d="M26 34L14 42L24 54L39 59L54 54L64 42L52 34Z" fill="#283541" stroke="${c}" stroke-width="2"/><path d="M28 34L25 22L39 ${id === 'mage' ? 4 : id === 'necromancer' ? 12 : 16}L53 22L50 34L39 42Z" fill="#192330" stroke="${c}" stroke-width="2"/><path d="M31 29L36 31M42 31L47 29" stroke="${c}" stroke-width="3"/>${weapon}</svg>`;
-}
+const traits = {
+  warrior: 'Cleave through packs, charge into battle and rally allies under your War Banner.',
+  necromancer: 'Command a skeletal army, trap your enemies in bone and harvest their souls.',
+  mage: 'Freeze a crowd, call down meteors and blink out of danger.',
+  shadowstalker: 'Slip into smoke, strike from behind and poison whole groups with a fan of knives.',
+};
 export function syncClassHud() {
   const d = classOf();
   for (let i = 0; i < 5; i++) {
     const b = skillUI[i].b;
-    if (b.dataset.origin === player.classId) continue;
+    const path = skills[i].path || 0;
+    if (b.dataset.origin === player.classId && b.dataset.pathId === String(path)) continue;
+    b.dataset.pathId = String(path);
+    b.classList.toggle('specialised', !!path);
     b.dataset.origin = player.classId || 'legacy';
-    b.querySelector('b').textContent = i + 1 + ' · ' + d.names[i].toUpperCase();
+    b.querySelector('b').textContent = d.names[i];
     b.querySelector(':scope > span:not(.skill-art)').textContent = d.labels[i].split(' · ')[1];
     b.querySelector('.skill-art').style.setProperty('--spell-color', d.color);
-    const sv = b.querySelector('svg'),
-      mark = [
-        { warrior: '⚔', necromancer: '☠', mage: '✦', shadowstalker: '✧' },
-        { warrior: '◆', necromancer: '✝', mage: '❄', shadowstalker: '☁' },
-        { warrior: '⚑', necromancer: '♟', mage: '☄', shadowstalker: '✺' },
-        { warrior: '✚', necromancer: '♥', mage: '◎', shadowstalker: '♦' },
-        { warrior: '➤', necromancer: '◈', mage: '◇', shadowstalker: '➟' },
-      ][i][player.classId || 'warrior'];
-    sv.innerHTML = `<circle cx="20" cy="20" r="15" fill="${d.color}22" stroke="${d.color}" stroke-opacity=".7"/><path d="M20 3L37 20L20 37L3 20Z" stroke="${d.color}55" fill="none"/><text x="20" y="22" dominant-baseline="middle" text-anchor="middle" font-size="27" fill="${d.color}">${mark}</text>`;
-    b.title = d.labels[i].replace(' · ', ': ') + ' · ' + skills[i].cost + ' Ember';
+    const row = Object.keys(CLASS_DEFS).indexOf(player.classId);
+    b.style.setProperty('--row', Math.max(0, row));
+    b.style.setProperty('--column', i);
+    b.setAttribute('aria-label', d.labels[i]);
+    b.dataset.tip =
+      d.labels[i] +
+      '  •  ' +
+      skills[i].cost +
+      ' Ember  •  ' +
+      skills[i].cd +
+      's' +
+      (path ? ' · ' + paths[i][path - 1].slice(0, 2).join(' · ') : '');
   }
 }
 export function setupOrigins() {
   const root = document.getElementById('originPicker');
   if (!root) return;
   function render() {
-    root.innerHTML = `<div class="originHeading">CHOOSE YOUR ORIGIN <small>CLASS & RACE</small></div><div class="originClasses">${Object.entries(
-      CLASS_DEFS,
+    root.innerHTML = `<div class="originHeading">Choose your class</div><div class="originClasses">${Object.entries(CLASS_DEFS)
+      .map(
+        ([id, d]) =>
+          `<button type="button" class="originChoice ${profile.classId === id ? 'chosen' : ''}" data-class="${id}" aria-pressed="${profile.classId === id}" title="${d.desc}" style="--origin:${d.color}"><span class="face" data-hero="${id}"></span><b>${d.name}</b></button>`,
+      )
+      .join(
+        '',
+      )}</div><p class="classDetail" aria-live="polite">${traits[profile.classId]}</p><div class="originHeading">Ancestry</div><div class="originRaces">${Object.entries(
+      RACE_DEFS,
     )
       .map(
         ([id, d]) =>
-          `<button type="button" class="originChoice ${profile.classId === id ? 'chosen' : ''}" data-class="${id}" style="--origin:${d.color}">${classPortrait(id)}<b>${d.name}</b><small>${d.desc}</small></button>`,
+          `<button type="button" class="raceChoice ${profile.raceId === id ? 'chosen' : ''}" data-race="${id}" title="${d.desc}" aria-pressed="${profile.raceId === id}">${d.name}</button>`,
       )
-      .join('')}</div><div class="originRaces">${Object.entries(RACE_DEFS)
-      .map(
-        ([id, d]) =>
-          `<button type="button" class="raceChoice ${profile.raceId === id ? 'chosen' : ''}" data-race="${id}" title="${d.desc}"><i style="background:${d.skin}"></i>${d.name}</button>`,
-      )
-      .join('')}</div><p class="originDetail">${RACE_DEFS[profile.raceId].desc} · Left click basic attack, 1–5 class powers.</p>`;
+      .join('')}</div><p class="originDetail">${RACE_DEFS[profile.raceId].desc}</p>`;
   }
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -65,6 +66,7 @@ export function setupOrigins() {
     if (b.dataset.race) profile.raceId = validRace(b.dataset.race);
     saveProfile();
     render();
+    if (e.detail === 0) root.querySelector(b.dataset.class ? '.originChoice.chosen' : '.raceChoice.chosen').focus();
   });
   render();
 }
@@ -129,6 +131,13 @@ export function setupLobby() {
     err = document.getElementById('lobbyError');
   if (!nameEl) return;
   nameEl.value = profile.name;
+  document.getElementById('sub').textContent = '';
+  const sparks = document.querySelector('.sparks');
+  for (let i = 0; i < 32; i++) {
+    const ember = document.createElement('i');
+    ember.style.cssText = `left:${44 + Math.random() * 56}%;bottom:${Math.random() * 51}%;animation-delay:-${i * 1.71}s;animation-duration:${4 + (i % 6)}s`;
+    sparks.append(ember);
+  }
   const swatches = () => {
     pick.innerHTML = PLAYER_COLORS.map(
       (c, i) =>
@@ -153,9 +162,37 @@ export function setupLobby() {
   for (const el of [nameEl, pick]) el.addEventListener('click', (e) => e.stopPropagation());
   if (NET_PARAMS.get('mp')) {
     document.getElementById('onlineMenu').style.display = 'none';
+    const back = document.createElement('button');
+    back.textContent = 'Back to title';
+    back.className = 'secondary';
+    back.onclick = () => (location.href = location.pathname);
+    document.getElementById('start').after(back);
     return;
   }
   lobbyStartButton(true, 'PLAY SOLO');
+  try {
+    const d = JSON.parse(localStorage.getItem('riftbound-mp-campaign-v1'));
+    if (d?.version === 1 && d.avatar && !NET_PARAMS.has('resume')) {
+      const resume = document.createElement('button');
+      resume.id = 'continueGame';
+      resume.className = 'secondary';
+      resume.textContent = 'Continue  ·  Lv ' + d.avatar.level + ' ' + (CLASS_DEFS[d.avatar.classId]?.name || 'Wanderer');
+      resume.onclick = () => {
+        location.search = '?resume=1';
+      };
+      document.getElementById('start').before(resume);
+      document.getElementById('sub').textContent = 'Starting a new solo or hosted game replaces your local campaign.';
+    }
+    if (NET_PARAMS.has('resume') && d?.avatar) lobbyStartButton(true, 'ENTER THE HOLLOW');
+  } catch (_) {}
+  if (globalThis.__riftArt) {
+    document.getElementById('onlineMenu').style.display = 'none';
+    const note = document.createElement('small');
+    note.className = 'offlineNote';
+    note.textContent = 'Offline adventure  ·  For co-op, use the multiplayer ZIP';
+    document.getElementById('start').after(note);
+    return;
+  }
   // Testing settings in the address (relay, lag, jitter) are carried over.
   const go = (q) => {
     saveProfile();

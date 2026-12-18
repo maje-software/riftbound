@@ -604,7 +604,7 @@ function drawWarnings() {
     ctx.translate(h.x, h.y);
     if ((h.kind === 'spike' || h.kind === 'plate') && !landed) {
       // The outer circle is the danger; the inner one fills it up and shows when.
-      ctx.strokeStyle = '#1f6fae';
+      ctx.strokeStyle = h.kind === 'plate' ? '#d2742b' : '#1f6fae';
       ctx.lineWidth = 3;
       ctx.fillStyle = '#2f86c733';
       ctx.beginPath();
@@ -640,8 +640,18 @@ function drawWarnings() {
         // Where the opening will be.
         ctx.rotate(h.gap);
         ctx.fillStyle = `rgba(70,190,130,${near * 0.28})`;
-        wedge(330, WAVE_GAP);
+        wedge(490, WAVE_GAP);
         ctx.fill();
+        ctx.translate(105 + h.order * 31, 0);
+        ctx.rotate(-h.gap);
+        ctx.fillStyle = '#13473a';
+        ctx.beginPath();
+        ctx.arc(0, 0, 12, 0, 6.284);
+        ctx.fill();
+        ctx.fillStyle = '#b9ffbd';
+        ctx.font = '700 16px Barlow';
+        ctx.textAlign = 'center';
+        ctx.fillText(h.order, 0, 5);
       }
     }
     ctx.restore();

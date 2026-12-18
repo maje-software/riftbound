@@ -48,6 +48,16 @@ export function drawPerson(n, mark = '') {
   if (l.face === 'cow') {
     drawCowFolk(l, bob);
   } else {
+    for (const s of [-1, 1]) {
+      oval(ctx, s * 5, 10, 5, 4, '#201626');
+      oval(ctx, s * 5, 9, 4, 2.5, '#695047');
+      const lift = bob * (s + 1) - 1.5;
+      oval(ctx, s * 10, -3 + lift, 4, 7, '#211b2d', s * 0.27);
+      oval(ctx, s * 10, -4 + lift, 3.5, 6, l.coat, s * 0.27);
+      oval(ctx, s * 10, -6 + lift, 4.5, 2.5, l.trim, s * 0.27);
+      oval(ctx, s * 12, 2 + lift, 3.4, 3.4, '#261727');
+      oval(ctx, s * 12, 1 + lift, 2.6, 2.6, l.skin);
+    }
     if (n.guard) {
       ctx.fillStyle = '#6b4c31';
       ctx.fillRect(13, -34, 3, 46);
@@ -67,12 +77,25 @@ export function drawPerson(n, mark = '') {
     ctx.fillStyle = l.trim;
     ctx.fillRect(-10, 2, 20, 3);
     ctx.fillRect(-1.5, -9 + bob, 3, 19 - bob);
+    poly(ctx, '#110e2066', [-9, 1], [-1, -5], [7, 10], [-10, 10]);
+    oval(ctx, 0, 3, 3.5, 2.8, '#4d2b22');
+    oval(ctx, 0, 2, 2.5, 2, l.trim);
+    oval(ctx, 0, -16 + bob, 8, 8, '#1d1522');
     oval(ctx, 0, -16 + bob, 7, 7, l.face === 'skull' ? '#e4ddc8' : l.skin);
     if (l.face === 'skull' || l.face === 'mask') {
       oval(ctx, -2.6, -16 + bob, 1.8, 2.2, '#15181c');
       oval(ctx, 2.6, -16 + bob, 1.8, 2.2, '#15181c');
+    } else {
+      for (const s of [-1, 1]) {
+        oval(ctx, 2.75 * s, -15.6 + bob, 1.15, Math.sin(t * 2 + n.y) > 0.99 ? 0.25 : 1.55, '#251928');
+        oval(ctx, s * 3, -18 + bob, 2, 0.6, l.hair, s * 0.18);
+      }
     }
-    if (l.beard) oval(ctx, 0, -11.5 + bob, 5, 4.5, l.beard);
+    if (l.beard) {
+      const flutter = Math.sin(t * 3 + n.x) * 1.5;
+      poly(ctx, l.beard, [-6, -14 + bob], [0, -12 + bob], [6, -14 + bob], [4, -8 + bob], [flutter, -4 + bob], [-4, -8 + bob]);
+      poly(ctx, '#ffffff42', [-5, -13 + bob], [-2, -11 + bob], [flutter, -6 + bob], [-4, -10 + bob]);
+    }
     if (l.style !== 'bald') {
       ctx.fillStyle = l.hair;
       ctx.beginPath();
@@ -84,7 +107,7 @@ export function drawPerson(n, mark = '') {
   }
   ctx.globalAlpha = 1;
   ctx.textAlign = 'center';
-  ctx.font = '600 10px system-ui';
+  ctx.font = '700 13px Barlow, sans-serif';
   ctx.lineWidth = 3;
   ctx.strokeStyle = '#0d0f14bb';
   ctx.fillStyle = n.vendor ? '#f5ce70' : '#f0e2c0';

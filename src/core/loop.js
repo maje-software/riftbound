@@ -110,7 +110,8 @@ function frame(ts, background) {
   }
   updateAudio();
   // Behind the atlas the world is hardly visible: drawing it rarely keeps the map smooth.
-  if (frontTab !== 'map' || frames++ % 10 === 0) drawInterpolated(tickAcc / TICK);
+  if (document.getElementById('overlay').style.display === 'none' && (frontTab !== 'map' || frames++ % 10 === 0))
+    drawInterpolated(tickAcc / TICK);
   frontierFrame(elapsed);
   // Adjust only after sustained slow frames, not isolated spikes. CSS HUD remains full resolution.
   if (state.started && !state.talentsPaused && !state.dead && !state.won && !document.hidden) {
@@ -119,11 +120,11 @@ function frame(ts, background) {
     qualityCooldown = Math.max(0, qualityCooldown - elapsed);
     if (qualityTime >= 1600) {
       const ms = qualityTime / qualityFrames;
-      if (frontSettings.quality === 'auto' && ms > 20.5 && renderQuality > 0.56 && qualityCooldown === 0) {
-        setRenderQuality(Math.max(0.56, renderQuality - 0.14));
+      if (frontSettings.quality === 'auto' && ms > 20.5 && renderQuality > 0.74 && qualityCooldown === 0) {
+        setRenderQuality(Math.max(0.74, renderQuality - 0.09));
         resize();
         qualityCooldown = 2400;
-      } else if (frontSettings.quality === 'auto' && ms < 16.8 && renderQuality < 1 && qualityCooldown === 0) {
+      } else if (frontSettings.quality === 'auto' && ms < 17.4 && renderQuality < 1 && qualityCooldown === 0) {
         setRenderQuality(Math.min(1, renderQuality + 0.07));
         resize();
         qualityCooldown = 3500;

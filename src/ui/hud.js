@@ -1,5 +1,11 @@
 // The HUD, derived from state about 10 times a second.
-import { pocketAt, shadowBorder, sporeBorder, whiteBorder } from '../core/constants.js';
+import { belfry } from '../encounters/belfry.js';
+import { bells } from '../world/belfry.js';
+import { districtAt } from '../world/relief.js';
+import { tracking, follow } from './tracker.js';
+import { pin } from '../render/minimap.js';
+import { setupRibbon, updateRibbon, destinations, refreshKeys } from './ribbon.js';
+import { DOWNED_DURATION, REVIVE_TIME, pocketAt, shadowBorder, sporeBorder, whiteBorder } from '../core/constants.js';
 import { freeFlight } from '../core/session.js';
 import { localSlot, lootState, player, skills, slots, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
@@ -52,6 +58,8 @@ export function showToast(t) {
 const purposeTitle = document.getElementById('qtitle'),
   purposeText = document.getElementById('qdesc');
 function mainGoal() {
+  const tracked = follow(pin);
+  if (tracked) return [tracked.num + ' · ' + tracked.q.title, tracked.text];
   const side = progress().war?.side;
   if (!side)
     return [
@@ -72,6 +80,7 @@ function mainGoal() {
 }
 function sayPurpose() {
   const [head, words] = mainGoal();
+  destinations();
   if (purposeTitle.textContent !== head) purposeTitle.textContent = head;
   if (purposeText.textContent !== words) purposeText.textContent = words;
 }
@@ -88,6 +97,7 @@ export const skillUI = Array.from(document.querySelectorAll('.skill-slot'), (b, 
 }));
 export function updateSkillHud() {
   syncClassHud();
+  refreshKeys(skillUI);
   skills.forEach((sk, i) => {
     const u = skillUI[i],
       cd = state.skillCooldowns[i],
@@ -201,6 +211,7 @@ export function renderHud() {
   if (now < hudNextAt) return;
   hudNextAt = now + 100;
   renderPartyFrames();
+  updateRibbon();
   updateTracker();
   updateDungeonHud();
   document.getElementById('hud').style.visibility = blood.state === 'summoning' ? 'hidden' : '';
@@ -282,7 +293,7 @@ const tracker = document.createElement('div');
 let tracked = '';
 function updateTracker() {
   const list = activeQuests()
-      .filter((q) => !q.chapter) // the main story has its own panel
+      .filter((q) => !q.chapter && q.id !== tracking.id) // the main story has its own panel
       .slice(0, 4),
     html = list
       .map((q) => {
@@ -302,6 +313,16 @@ const ISLAND_NAMES = {
   storm: 'Storm island',
 };
 function updateFrontierHud() {
+  if (pocketAt(player.x, player.y) === 'belfry') {
+    document.getElementById('frontRegion').textContent = 'THE DROWNED BELFRY';
+    document.getElementById('frontEvent').textContent =
+      belfry.mode === 'cleared'
+        ? 'Return through the last bell'
+        : belfry.mode === 'ready'
+          ? 'Head east · ' + bells[belfry.stage].name
+          : 'Keep clear of the red rings';
+    return;
+  }
   if (dungeonInside(player.x, player.y)) {
     document.getElementById('frontRegion').textContent = 'THE VERDANT COVENANT';
     document.getElementById('frontEvent').textContent = 'Instanced dungeon · 25–30';
@@ -330,11 +351,13 @@ function updateFrontierHud() {
     f = frontierEncounter;
   const weights = regionWeights(player.x, player.y),
     order = weights.map((w, i) => ({ w, i })).sort((a, b) => b.w - a.w);
-  document.getElementById('frontRegion').textContent = inCity(player.x, player.y)
-    ? CITY.name + ' · SAFE'
-    : order[1].w > 0.22
-      ? regions[order[0].i].name.toUpperCase() + ' / ' + regions[order[1].i].name.toUpperCase()
-      : r.name.toUpperCase();
+  document.getElementById('frontRegion').textContent =
+    districtAt(player.x, player.y)?.name.toUpperCase() ||
+    (inCity(player.x, player.y)
+      ? CITY.name + ' · SAFE'
+      : order[1].w > 0.22
+        ? regions[order[0].i].name.toUpperCase() + ' / ' + regions[order[1].i].name.toUpperCase()
+        : r.name.toUpperCase());
   document.getElementById('frontEvent').textContent = f.active
     ? `${frontierSites.find((s) => s.id === f.site)?.title} · Wave ${f.wave}/3`
     : f.starfall
@@ -359,15 +382,28 @@ function renderPartyFrames() {
     document.getElementById('hud').appendChild(partyEl);
   }
   partyEl.style.display = 'block';
-  partyEl.innerHTML =
+  const html =
     '<div class="kicker">PARTY</div>' +
     others
       .map((s) => {
         const a = s.avatar,
           hp = s.sim.dead ? 0 : Math.max(0, a.hp / a.max);
-        return `<div style="margin-top:6px"><div style="display:flex;justify-content:space-between"><b style="color:${s.color}">${s.name}</b><span>${s.sim.downed ? 'DOWN' : s.sim.dead ? '—' : Math.ceil(a.hp) + ' / ' + a.max} · Lv ${a.level}</span></div><div class="bar" style="margin:3px 0 0;height:5px"><div class="fill" style="width:${hp * 100}%;background:${s.sim.downed ? '#a33' : s.color}"></div></div></div>`;
+        const bearing = Math.atan2(a.y - player.y, a.x - player.x);
+        const direction = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'][(Math.round((bearing * 4) / Math.PI) + 8) % 8];
+        const status = s.sim.downed
+          ? s.sim.reviveProgress
+            ? 'Reviving ' + Math.floor((100 * s.sim.reviveProgress) / REVIVE_TIME) + '%'
+            : 'Down · ' + Math.max(0, Math.ceil(DOWNED_DURATION - s.sim.downedAge)) + 's'
+          : s.sim.dead
+            ? 'Fallen'
+            : Math.ceil(a.hp) + ' / ' + a.max + ' · Lv ' + a.level;
+        return `<div class="partyMember" style="margin-top:6px"><div style="display:flex;justify-content:space-between"><b style="color:${s.color}">${s.name.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])}</b><span>${status}</span></div><div class="bar" style="margin:3px 0 0;height:5px"><div class="fill" style="width:${hp * 100}%;background:${s.sim.downed ? '#a33' : s.color}"></div></div><small>${direction}  ${Math.round(Math.hypot(a.x - player.x, a.y - player.y) / 10)} m${s.sim.downed ? ' · Stand nearby to revive' : ''}</small></div>`;
       })
       .join('');
+  if (partyEl.dataset.last !== html) {
+    partyEl.innerHTML = html;
+    partyEl.dataset.last = html;
+  }
 }
 export function setToastTimer(v) {
   return (toastTimer = v);
@@ -381,15 +417,18 @@ export function setupHud() {
   walletEl.id = 'walletHud';
   document.getElementById('stats').appendChild(walletEl);
   tracker.id = 'tracker';
+  document.getElementById('objectives').append(tracker);
+  setupRibbon();
   updateExpansionHud();
   frontHud.id = 'frontHud';
   frontHud.className = 'panel';
   frontHud.innerHTML =
-    '<b id="frontRegion"></b><small id="frontEvent"></small><nav><button data-tab="map">MAP</button><button data-tab="quests">QUESTS</button><button data-tab="forge">FORGE</button><button data-tab="guide">GUIDE</button><button data-tab="settings">SETTINGS</button></nav><small id="frontFps"></small>';
-  frontHud.append(tracker);
-  document.getElementById('hud').append(frontHud);
-  frontHud.addEventListener('click', (e) => {
+    '<b id="frontRegion"></b><small id="frontEvent"></small><nav><button data-tab="map">MAP</button><button data-tab="quests">QUESTS</button><button data-tab="forge">FORGE</button><button data-tab="guide">GUIDE</button><button data-tab="settings">OPTIONS</button></nav><small id="frontFps"></small>';
+  const nav = frontHud.querySelector('nav');
+  document.getElementById('bottom').append(nav);
+  nav.addEventListener('click', (e) => {
     const b = e.target.closest('[data-tab]');
     if (b) openFrontPanel(b.dataset.tab);
   });
+  document.getElementById('hud').append(frontHud);
 }

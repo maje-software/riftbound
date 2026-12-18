@@ -1,4 +1,6 @@
 // Solid objects grid, rock lookup, moving with collision.
+import { belfryWall } from './belfry.js';
+import { atSea } from './relief.js';
 import { DUNGEON_BOUNDS, OVERWORLD_WIDTH, RAID_BOUNDS, collisionCell, collisionGrid, gridKey, world } from '../core/constants.js';
 import { player } from '../core/state.js';
 import { inCave } from './caves.js';
@@ -46,11 +48,12 @@ export function collides(x, y, r) {
   if (layer !== 'ground') return layer === 'sky' ? !islandAt(x, y, r) : !inCave(x, y, r);
   if (x < r || y < r || x > world.w - r || y > world.h - r) return true;
   if (x + r > OVERWORLD_WIDTH) {
+    if (y > 11500) return belfryWall(x, y, r);
     const b = y < RAID_BOUNDS.top - 200 ? DUNGEON_BOUNDS : RAID_BOUNDS;
     if (b === RAID_BOUNDS && raidWall(x, y, r)) return true;
     return x - r < b.left || x + r > b.right || y - r < b.top || y + r > b.bottom;
   }
-  if (inWater(x, y, r)) return true;
+  if (atSea(x, y, r) || inWater(x, y, r)) return true;
   for (let cy = Math.floor((y - r) / collisionCell); cy <= Math.floor((y + r) / collisionCell); cy++)
     for (let cx = Math.floor((x - r) / collisionCell); cx <= Math.floor((x + r) / collisionCell); cx++) {
       const bucket = collisionGrid.get(gridKey(cx, cy));

@@ -129,13 +129,13 @@ async function solo() {
   check(r.charged && r.leftBehind > 200 && r.reached < 160, `charge ${r.charged}, other cub left ${r.leftBehind} behind, ends ${r.reached} from the digger`);
   check(r.mourns && r.cubXp > 0, `cub death: mourns ${r.mourns}, XP ${r.cubXp}`);
   const [early, late, oneLeft, none] = r.blessed, near = (a, b) => Math.abs(a - b) < 0.03;
-  check(near(early.deals, 1 + 0.2 * early.power) && early.deals >= 1.2 && near(early.takes, 0.7 * (1 - 0.2 * early.power) * 100 / (100 + early.armor)), `blessings: ${JSON.stringify(early)}`);
+  check(near(early.deals, 1 + 0.2 * early.power) && early.deals >= 1.2 && near(early.takes, 0.49 * (1 - 0.2 * early.power) * 100 / (100 + early.armor)), `blessings: ${JSON.stringify(early)}`);
   check(late.power > early.power + 0.15 && late.deals > early.deals && late.takes < early.takes && late.armor > early.armor + 5, `they must grow: ${JSON.stringify([early, late])}`);
   check(r.half[0] < 1.1 && r.half[1] === 1.2 && oneLeft.armor === 0, `frost must fade after that cub's death: takes ${r.half}`);
   check(near(oneLeft.deals, 1.4 * (1 + 0.2 * oneLeft.power)), `rage while the fury cub lives: ${JSON.stringify(oneLeft)}`);
   check(near(none.deals, 1.75) && none.takes === 1.35 && r.takesMore > 2, `no blessings left: ${JSON.stringify(none)}, takes x${r.takesMore}`);
-  check(early.windup === 0.9 && none.windup === 0.82 && early.roar === 611 && none.roar === 470, `windup ${early.windup}/${none.windup}, roar ${early.roar}/${none.roar}`);
-  check(early.max === 15600 && oneLeft.max === 13000, `maximum health ${early.max} > ${oneLeft.max}`);
+  check(early.windup === 0.82 && none.windup === 0.76 && early.roar === 611 && none.roar === 470, `windup ${early.windup}/${none.windup}, roar ${early.roar}/${none.roar}`);
+  check(early.max === 21091 && oneLeft.max === 17576, `maximum health ${early.max} > ${oneLeft.max}`);
   check(r.gapSafe === 0, `standing in the gaps still cost ${r.gapSafe}`);
   check(r.fell && r.cleared, `her death must start the farewell: ${r.fell}, cleared ${r.cleared}`);
   check(r.leavingResets && r.deathResets, `reset: leaving ${r.leavingResets}, dying ${r.deathResets}`);
@@ -171,7 +171,7 @@ async function online() {
   const hp = await host.evaluate(() => window.__riftboundDebug.peek().enemies.find(e => e.kind === 'matriarch')?.max);
   check(view.state === 'fighting' && view.mobs === 3 && view.bar === 'block', `guest view: ${JSON.stringify(view)}`);
   check(seen.kinds.size >= 2 && seen.hits > 0, `guest saw ${[...seen.kinds]} and was hit ${seen.hits} times`);
-  check(hp === Math.round(13000 * 1.75 * 1.2), `health for two players: ${hp}`);
+  check(hp === Math.round(16900 * 1.75 * 1.2 * 1.04), `health for two players: ${hp}`);
   await b1.close(); await b2.close();
   return { room, attacksSeenByGuest: [...seen.kinds], guestHits: seen.hits, hp };
 }

@@ -6,6 +6,18 @@ const CX = far(1000),
   CY = far(5060);
 export const WANDERERS = [
   {
+    id: 'nels',
+    name: 'Nels Reed',
+    title: 'Keeper of the ferry',
+    x: 3300,
+    y: 3535,
+    job: 'envoy',
+    voice: 'man-old',
+    look: { coat: '#225972', trim: '#eab879', hair: '#9b8565', beard: '#ceb298' },
+    lines: [['When the tide comes in, the old church bell rings under the water. We used to set our watches by it.']],
+  },
+
+  {
     id: 'sorrel',
     name: 'Envoy Sorrel',
     title: 'Neither side, both tables',

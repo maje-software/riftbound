@@ -1,4 +1,5 @@
 // The Black Death: endless arena waves.
+import { awardChoice } from './boons.js';
 import { spawnHazard } from '../combat/hazards.js';
 import { burst, gameSfx, shakeAtLeast, toast } from '../core/events.js';
 import { asNearest, forEachParticipant, nearestAlive, partyScale } from '../core/party.js';
@@ -97,6 +98,7 @@ export function updateArena(dt) {
     arena.wait = 5;
     for (let i = enemyShots.length - 1; i >= 0; i--) if (enemyShots[i].arenaShot) enemyShots.splice(i, 1);
     forEachParticipant(arena, () => {
+      awardChoice();
       progress().arenaBest = Math.max(progress().arenaBest, arena.best);
       grantCurrency('coin', Math.min(30, 2 + arena.wave));
       grantCurrency(

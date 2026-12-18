@@ -3,58 +3,74 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>RIFTBOUND — The Last Ember</title>
-<link rel="icon" href="data:,">
+<title>RIFTBOUND · Frostfall</title>
+<link rel="icon" href="/art/rift.svg">
+<link rel="preload" as="image" href="/art/hollow.webp">
 <link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./tapestry.css">
 </head>
 <body>
 <canvas id="game"></canvas>
 <div id="hud"><div id="dungeonHud" class="panel"><b></b><small></small><div class="bar"><div class="fill"></div></div><em></em></div>
-<div id="voidbar" class="panel"><div class="kicker">NULL · THE THING BETWEEN WORLDS</div><div id="voidstatus">10,000 / 10,000 HP</div><div class="bar" style="margin:6px 0 0"><div id="voidfill" class="fill" style="width:100%"></div></div></div><div id="bossCard" class="panel"><div class="kicker"></div><div class="status"></div><div class="bar" style="margin:6px 0 0"><div class="fill"></div></div><div class="parts"></div></div><div id="paleHud" class="panel"><div class="kicker">THE PALE EXILE</div><div id="paleInfo"></div></div><div id="shadowHud" class="panel"><div class="kicker">BLACK DEATH ARENA</div><b id="shadowStatus">Dormant</b><small id="shadowInfo"></small></div>
+<div id="voidbar" class="panel"><div class="kicker">NULL · THE THING BETWEEN WORLDS</div><div id="voidstatus">10,000 / 10,000 HP</div><div class="bar" style="margin:6px 0 0"><div id="voidfill" class="fill" style="width:100%"></div></div></div><div id="bossCard" class="panel"><div class="kicker"></div><div class="status"></div><div class="bar" style="margin:6px 0 0"><div class="fill"></div></div><div class="parts"></div></div><div id="paleHud" class="panel"><div class="kicker">THE PALE EXILE</div><div id="paleInfo"></div></div><div id="shadowHud" class="panel"><div class="kicker">BLACK DEATH ARENA</div><b id="shadowStatus">Dormant</b><small id="shadowInfo"></small><small id="trialBuild"></small></div><div id="boonPanel" class="panel" role="group" aria-label="Choose an arena boon" hidden></div>
  <div id="top">
-  <div id="brand" class="panel"><b>RIFTBOUND</b><small>THE LAST EMBER</small></div>
-  <div id="stats" class="panel">
-   <div class="statline"><span>VITALITY</span><span id="hptext">100 / 100</span></div><div class="bar"><div id="health" class="fill" style="width:100%"></div></div>
-   <div class="statline"><span id="emberLabel">EMBER CHARGE</span><span id="enText">100%</span></div><div class="bar"><div id="energy" class="fill" style="width:100%"></div></div><div class="statline"><span>LEVEL <b id="levelText">1</b></span><span id="xpText">0 / 3 XP</span></div><div class="bar"><div id="xpbar" class="fill" style="width:0%;background:linear-gradient(90deg,#c38aff,#ffe08a)"></div></div>
+  <button type="button" id="heroPortrait" title="Character · C" aria-label="Character equipment"><span class="face" data-hero="warrior"></span><span id="levelText">1</span></button>
+  <div id="stats">
+   <div class="identity"><strong id="heroName"></strong><span id="heroClass"></span></div>
+   <div class="bar"><div id="health" class="fill"></div><div class="statline"><span>Vitality</span><span id="hptext"></span></div></div>
+   <div class="bar"><div id="energy" class="fill"></div><div class="statline"><span id="emberLabel"></span><span id="enText"></span></div></div>
+   <div class="bar experience"><div id="xpbar" class="fill"></div></div><span id="xpText"></span>
   </div>
  </div>
- <div id="quest" class="panel"><div class="kicker">YOUR PURPOSE</div><h3 id="qtitle">Choose a side</h3><p id="qdesc"></p></div>
+ <div id="objectives">
+ <div id="quest" class="panel"><div class="kicker">Campaign</div><h3 id="qtitle">Choose a side</h3><p id="qdesc"></p><div id="destinations"></div></div>
  <div id="ritualhud" class="panel"><b>THE FORBIDDEN RITE</b><div id="ritualCount">Dogmonkeys slain: 0 / 10</div></div>
+ </div>
  <div id="bloodbar" class="panel"><div id="bloodname">BLOOD GOD AMATHIS</div><div id="bloodphase">THE BLOOD COVENANT</div><div class="bar"><div class="fill" id="bloodfill" style="width:100%"></div></div></div>
  <div id="horrorbar" class="panel"><div id="horrorname">N'ZHALOTH · THE GOD BENEATH</div><div id="horrorphase">I · THE AWAKENING</div><div class="bar"><div id="horrorfill" class="fill" style="width:100%"></div></div></div>
  <button id="soundToggle" type="button" aria-label="Toggle game audio">♪ AUDIO ON · M</button>
- <div id="bottom" class="panel"><kbd>RIGHT CLICK</kbd> move &nbsp; <kbd>HOLD LEFT CLICK</kbd> basic attack &nbsp; <kbd>SPACE</kbd> dash <span id="flyHint" hidden>· hold to fly</span><br><kbd>1–5</kbd> cast spell instantly &nbsp; <kbd>T</kbd> talents<br><kbd>WASD</kbd> move &nbsp; <kbd>E</kbd> interact &nbsp; <kbd>C</kbd> character &nbsp; <kbd>B</kbd> bag<br><kbd>Z</kbd> mount &nbsp; <kbd>G</kbd> map &nbsp; <kbd>Q</kbd> quests &nbsp; <kbd>H</kbd> guide</div>
+ <div id="bottom">
+  <div class="tips"><kbd>WASD</kbd> or right click to move<br>Hold left click to attack &nbsp; <kbd>E</kbd> interact <br><kbd>Z</kbd> mount &nbsp; <kbd>Space</kbd> dash <span id="flyHint" hidden>· hold to fly</span></div>
+  <nav id="actions">
+   <button data-ui="characterPanel">Hero <kbd>C</kbd></button><button data-ui="bagPanel">Bag <kbd>B</kbd></button><button data-ui="talents">Talents <kbd>T</kbd><span id="unspent"></span></button>
+  </nav>
+ </div>
  <div id="skillbar">
-<button class="skill-slot active" data-skill="0"><span class="skill-art" style="--spell-color:#60ccff"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 29Q27 31 33 5Q42 24 26 35Q14 42 5 29Z" fill="#1469cf"/><path d="M8 29Q28 27 33 5Q34 23 23 31Q15 35 8 29Z" fill="#aaf8ff"/><path d="M9 35L29 12M7 38l4-3" stroke="#f4ffff" stroke-width="2"/></svg><span class="cooldown-shade"></span><span class="cooldown-number"></span></span><b>1 · EMBER</b><span>Slash</span><small id="skillxp0">Lv 1</small></button>
-<button class="skill-slot" data-skill="1"><span class="skill-art" style="--spell-color:#8eeeff"><svg viewBox="0 0 40 40" aria-hidden="true"><g stroke="#a5eeff" stroke-width="2" stroke-linecap="round"><path d="M20 4v32M6 12l28 16M6 28l28-16M15 8l5 5 5-5M15 32l5-5 5 5M8 17l7-2-2-7M32 23l-7 2 2 7M8 23l7 2-2 7M32 17l-7-2 2-7"/></g><circle cx="20" cy="20" r="4" fill="#e7ffff"/></svg><span class="cooldown-shade"></span><span class="cooldown-number"></span></span><b>2 · FROST</b><span>Nova</span><small id="skillxp1">Lv 1</small></button>
-<button class="skill-slot" data-skill="2"><span class="skill-art" style="--spell-color:#9e9eff"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M7 18Q3 10 12 9Q18 0 26 8Q37 5 37 15Q40 22 31 23H11Q5 23 7 18" fill="#6871a8" stroke="#b5c8ff"/><path d="M21 13L12 27H20L15 38L32 20H23L28 13Z" fill="#e9e5ff"/><path d="M10 26l-3 6M33 27l-3 6" stroke="#7fafff" stroke-width="2"/></svg><span class="cooldown-shade"></span><span class="cooldown-number"></span></span><b>3 · STORM</b><span>Chain</span><small id="skillxp2">Lv 1</small></button>
-<button class="skill-slot" data-skill="3"><span class="skill-art" style="--spell-color:#9bffc0"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 35C15 29 3 24 5 14Q8 4 20 13Q32 4 35 14C37 24 25 29 20 35Z" fill="#25895c" stroke="#a3ffc9" stroke-width="1.6"/><path d="M20 14v13M13.5 20.5h13" stroke="#e3ffeb" stroke-width="4" stroke-linecap="round"/><path d="M5 4l4 3M34 4l-4 3" stroke="#86f2b0" stroke-width="2"/></svg><span class="cooldown-shade"></span><span class="cooldown-number"></span></span><b>4 · LIFE</b><span>Mend</span><small id="skillxp3">Lv 1</small></button>
-<button class="skill-slot" data-skill="4"><span class="skill-art" style="--spell-color:#d1a2ff"><svg viewBox="0 0 40 40" aria-hidden="true"><ellipse cx="22" cy="20" rx="10" ry="16" transform="rotate(25 22 20)" fill="#34125e" stroke="#d7a6ff" stroke-width="2"/><path d="M24 5Q8 20 18 35Q30 21 24 5" fill="#a66aff"/><path d="M3 14h11M2 21h10M6 28h8" stroke="#c3a0ff" stroke-width="2" stroke-linecap="round"/></svg><span class="cooldown-shade"></span><span class="cooldown-number"></span></span><b>5 · VOID</b><span>Riftstep</span><small id="skillxp4">Lv 1</small></button>
-</div><div id="hint" class="panel">Press E to interact</div><div id="toast" class="panel"></div>
+ <button class="quick" id="quickHeal" data-tip="Healing potion · Restore 30 vitality" aria-label="Drink a healing potion">
+ <svg viewBox="0 0 48 48" aria-hidden="true"><defs><radialGradient id="ruby" cx=".35" cy=".23" r=".8"><stop stop-color="#ff9976"/><stop offset=".4" stop-color="#ff2139"/><stop offset=".8" stop-color="#830835"/><stop offset="1" stop-color="#ec515d"/></radialGradient></defs><path fill="#e49644" stroke="#663310" stroke-width="2" d="M17 3H31L29 14H19Z"/><path fill="#482236" stroke="#f1c9a3" stroke-width="2" d="M18 10H30V16C49 27 37 44 28 44H20C9 44-1 25 18 16Z"/><path fill="url(#ruby)" d="M11 24Q20 20 26 23T37 23C43 35 33 42 26 42H22C12 42 7 31 11 24"/><path stroke="#ffe697" stroke-width="4" d="M15 10H33"/><path stroke="white" stroke-width="3" stroke-linecap="round" d="M18 20Q13 23 13 28"/></svg>
+ <em id="potionCount"></em><kbd>R</kbd></button>
+<button class="skill-slot" data-skill="0"><span class="skill-art"><span class="cooldown-shade"></span><span class="cooldown-number"></span></span><kbd></kbd><b></b><span></span><small id="skillxp0"></small></button>
+<button class="skill-slot" data-skill="1"><span class="skill-art"><span class="cooldown-shade"></span><span class="cooldown-number"></span></span><kbd></kbd><b></b><span></span><small id="skillxp1"></small></button>
+<button class="skill-slot" data-skill="2"><span class="skill-art"><span class="cooldown-shade"></span><span class="cooldown-number"></span></span><kbd></kbd><b></b><span></span><small id="skillxp2"></small></button>
+<button class="skill-slot" data-skill="3"><span class="skill-art"><span class="cooldown-shade"></span><span class="cooldown-number"></span></span><kbd></kbd><b></b><span></span><small id="skillxp3"></small></button>
+<button class="skill-slot" data-skill="4"><span class="skill-art"><span class="cooldown-shade"></span><span class="cooldown-number"></span></span><kbd></kbd><b></b><span></span><small id="skillxp4"></small></button>
+<button class="quick" id="weaponArt" data-tip="Weapon art"></button><button class="quick" id="quickDash" aria-label="Dash" data-tip="Dash · 12 Ember · 0.75s">
+ <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#439dcc" d="M2 14L16 22L0 30L9 22ZM14 6L34 22L5 41L20 22Z"/><path fill="#e5fbff" d="M22 4L46 22L11 45L33 22Z"/></svg>
+ <em id="dashCount"></em><kbd>Space</kbd></button>
+</div><div id="bearing" hidden><span>➤</span><b></b><button aria-label="Clear map pin">×</button></div><div id="hint" class="panel">Press E to interact</div><div id="toast" class="panel"></div>
 </div>
-<div id="merchantPanel"><div id="merchantCard" class="panel"><div class="inventory-head"><div><div class="kicker">THE ASHEN EXCHANGE</div><h2>Vesper, the relic trader</h2></div><button id="closeShop">CLOSE · ESC</button></div><div id="shopWallet"></div><div id="shopOffers"></div><p class="muted" style="font-size:11px">Buy equipment and talent points. Click new gear in your bag to equip it. Combat is paused while trading.</p></div></div>
-<div id="overlay"><div id="card" class="panel">
- <div class="eyebrow">A SMALL WORLD. A BIG ADVENTURE.</div>
- <h1>RIFT<span>BOUND</span></h1>
- <p>Two armies are fighting over the Rift: one wants to seal it, the other wants to keep it open. Explore the Hollow, pick a side, and find out what is feeding on both of them.</p>
+<div id="merchantPanel"><div id="merchantCard" class="panel"><div class="inventory-head"><div><div class="kicker">THE ASHEN EXCHANGE</div><h2>Vesper, the relic trader</h2></div><button id="closeShop">CLOSE · ESC</button></div><div id="shopWallet"></div><div id="shopOffers"></div><p class="muted" style="font-size:11px">Buy equipment and talent points. Click new gear in your bag to equip it. Trading pauses combat only when playing alone.</p></div></div>
+<div id="overlay"><div class="sparks" aria-hidden="true"></div><div id="card" class="panel">
+ <h1>Riftbound</h1>
+ <div class="subtitle">The Last Ember · Frostfall</div>
  <div id="lobby"><section id="originPicker" aria-label="Character creation"></section>
   <div class="lobby-profile">
-   <label for="playerName">YOUR NAME</label>
-   <input id="playerName" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Wanderer">
-   <div id="colorPick" role="radiogroup" aria-label="Your colour"></div>
+   <label for="playerName">Hero name</label>
+   <input id="playerName" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Wanderer" aria-label="Hero name">
+   <div id="colorPick" title="Party colour" role="radiogroup" aria-label="Your colour"></div>
   </div>
   <div id="roomInfo"></div>
-  <button id="start" type="button">ENTER THE HOLLOW</button>
+  <button id="start" type="button" disabled>FORGING THE REALM…</button>
   <div id="onlineMenu">
-   <div class="lobby-or">OR PLAY WITH FRIENDS ONLINE</div>
+   <div class="lobby-or">Online co-op &nbsp; • &nbsp; 2–4 players</div>
    <div class="lobby-online">
-    <button id="hostBtn" type="button" class="secondary">HOST A GAME</button>
-    <div class="lobby-join"><input id="joinCode" maxlength="5" autocomplete="off" spellcheck="false" placeholder="ROOM CODE" aria-label="Room code"><button id="joinBtn" type="button" class="secondary">JOIN</button></div>
+    <button id="hostBtn" type="button" class="secondary">Host game</button>
+    <div class="lobby-join"><input id="joinCode" maxlength="5" autocomplete="off" spellcheck="false" placeholder="ROOM CODE" aria-label="Room code"><button id="joinBtn" type="button" class="secondary">Join</button></div>
    </div>
    <div id="lobbyError"></div>
   </div>
  </div>
- <div id="sub">RIGHT CLICK MOVE · 1–5 INSTANT CAST · HOLD LEFT CLICK BASIC ATTACK · SPACE DASH · E INTERACT · C CHARACTER · B BAG</div>
+ <div id="sub" role="status"></div>
 </div></div>
 
 <div id="characterPanel"><div class="inventory-card character-card">
@@ -65,15 +81,7 @@
    <div class="gear-slot" data-slot="hands"></div>
    <div class="gear-slot" data-slot="mainhand"></div>
   </div>
-  <div class="human-silhouette" aria-label="Character equipment silhouette">
-   <svg viewBox="0 0 180 330" role="img" aria-hidden="true">
-    <circle cx="90" cy="35" r="25" fill="#b9a58b" stroke="#e8d2ae" stroke-width="3"/>
-    <path d="M66 70 Q90 58 114 70 L129 150 L113 190 L121 300 L96 300 L90 205 L84 300 L59 300 L67 190 L51 150 Z" fill="#526d78" stroke="#a9c5c8" stroke-width="3"/>
-    <path d="M60 78 L30 155 L42 165 L72 112 M120 78 L150 155 L138 165 L108 112" fill="none" stroke="#8da8ad" stroke-width="17" stroke-linecap="round"/>
-    <path d="M74 82 L90 104 L106 82 L111 160 L69 160 Z" fill="#9a654b" opacity=".9"/>
-    <path d="M60 300 L84 300 L82 320 L52 320 Z M96 300 L120 300 L128 320 L98 320 Z" fill="#5b493d"/>
-   </svg>
-  </div>
+  <div class="human-silhouette"><canvas id="paperDoll" width="560" height="560" aria-label="Your equipped hero"></canvas></div>
   <div class="gear-column right-gear">
    <div class="gear-slot" data-slot="chest"></div>
    <div class="gear-slot" data-slot="legs"></div>
@@ -85,17 +93,17 @@
 </div></div>
 <div id="bagPanel"><div class="inventory-card">
  <div class="inventory-head"><div><div class="kicker">INVENTORY</div><h2>Adventurer's Bag</h2></div><button id="closeBag">CLOSE · B</button></div>
- <div id="bagWallet" class="muted"></div><label class="muted">Filter <select id="bagFilter"><option>All</option><option>Gear</option><option>Materials</option><option>Other</option></select></label><div id="bagItems"></div>
+ <div id="bagWallet" class="muted"></div><input id="bagSearch" type="search" placeholder="Search your bag" aria-label="Search by name, slot or rarity"> <label class="muted">Filter <select id="bagFilter"><option>All</option><option>Gear</option><option>Materials</option><option>Other</option></select></label><div id="bagItems"></div>
  <p class="muted">Materials and coins stack. Hover equipment to compare. Click gear to equip.</p>
 </div></div>
 <div id="itemHoverTip" role="tooltip"></div>
 <div id="talents"><div id="talentcard" class="panel">
 <div id="talenthead"><div><div class="kicker">SPELL MASTERY</div><h2 style="margin:4px 0">Talent trees</h2><div id="talentpoints" style="font-size:11px;color:#b8cbd8">Earn points by mastering spells.</div></div><button id="closeTalents">CLOSE · T</button></div>
-<div id="talentgrid"></div><div style="margin-top:12px;color:#a8bdce;font-size:11px">Cast a spell to earn XP in its category. Each category level grants one talent point for that tree.</div>
+<div id="talentgrid"></div><div style="margin-top:12px;color:#a8bdce;font-size:11px">Deal damage or restore health to earn skill XP. Mobility and War Banner also earn XP when used in combat. Reset a tree outside combat to refund its points.</div>
 </div></div>
 <div id="mobile">
  <div class="pad"><button data-key="w">▲</button><button data-key="a">◀</button><button data-key="s">▼</button><button data-key="d">▶</button></div>
- <div class="actionpad"><button data-key="j">ATTACK</button><button data-key=" ">DASH</button></div>
+ <div class="actionpad"><button data-key="j">ATTACK</button><button id="interactMobile">E</button><button data-key=" ">DASH</button></div>
 </div>
 <script type="module" src="./src/main.js"></script>
 </body>

@@ -1,4 +1,7 @@
 // draw(): the whole frame, in order. Minimap and vignette.
+import { drawBelfry } from '../encounters/belfry.draw.js';
+import { drawRelief, wildlife } from './wilds.js';
+import { atSea, belfryGate } from '../world/relief.js';
 import { ABYSS_BORDER, NORTH_EXPANSION, OVERWORLD_WIDTH, far, pocketAt, world } from '../core/constants.js';
 import { terrainSmooth } from '../core/math.js';
 import { player } from '../core/state.js';
@@ -28,6 +31,11 @@ import { drawTravellers } from './war.js';
 import { drawLightning, drawWeather } from './weather.js';
 
 export function draw() {
+  if (pocketAt(player.x, player.y) === 'belfry') {
+    drawBelfry();
+    drawVignette();
+    return;
+  }
   if (dungeonInside(player.x, player.y)) {
     drawDungeonScene();
     return;
@@ -56,6 +64,7 @@ export function draw() {
   ctx.translate(-cam.x, -cam.y);
   drawContinuousGround();
   drawRivers();
+  drawRelief();
   drawCity();
   if (Math.abs(dungeonEntrance.x - cam.x - W / 2) < W / 2 + 400 && Math.abs(dungeonEntrance.y - cam.y - H / 2) < H / 2 + 480)
     drawGate(dungeonEntrance.x, dungeonEntrance.y);
@@ -183,6 +192,8 @@ export function draw() {
   // Shadows precede the tall trees, whose original trunk collision radii stay intact.
   const visibleTrees = trees.filter(
     (t) =>
+      !atSea(t.x, t.y) &&
+      Math.hypot(t.x - belfryGate.x, t.y - belfryGate.y) > 98 &&
       t.x + 175 * t.scale >= cam.x - 10 &&
       t.x - 175 * t.scale <= cam.x + W + 10 &&
       t.y + 30 * t.scale >= cam.y - 10 &&
@@ -207,10 +218,7 @@ export function draw() {
   }
   for (const a of art) a.above?.();
   drawParty();
-  // world boundary
-  ctx.strokeStyle = '#17212c';
-  ctx.lineWidth = 8;
-  ctx.strokeRect(4, 4, OVERWORLD_WIDTH - 8, world.h - 8);
+  wildlife();
   ctx.restore();
   drawWeather();
   drawLightning();

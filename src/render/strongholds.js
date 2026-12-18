@@ -1,4 +1,5 @@
 // How Dawnhold and Veilspire look: golden sandstone and red roofs, night-blue stone and needle spires. The plan: world/strongholds.js.
+import { building, realmReady } from './landscape.js';
 // Everything that stands still is painted once into a picture, a piece per frame while you come closer.
 import { H, W, cam, ctx } from './canvas.js';
 import { terrainCanvas } from './ground.js';
@@ -102,12 +103,14 @@ function paintGround(g, s, st, from, to) {
         q = paved(px * s.m, y),
         n = hash2(px + 3000, y + 3000);
       if (!q || Math.hypot(px, y) > HOLD_R + 48) continue;
-      const tone = (q === 2 ? 1 : 0.84) * (0.86 + n * 0.22),
+      const tone = (q === 2 ? 1 : 0.84) * (0.74 + n * 0.19),
         [r, gr, b] = st.pave;
       g.fillStyle = `rgb(${r * tone},${gr * tone},${b * tone})`;
       g.beginPath();
       g.roundRect(px - TILE / 2 + 1, y - TILE / 4 + 1, TILE - 2, TILE / 2 - 2, 3);
       g.fill();
+      g.fillStyle = '#fff2c930';
+      g.fillRect(px - TILE / 2 + 3, y - TILE / 4 + 1, TILE - 6, 1.4);
     }
 }
 function paintBase(g, s, st) {
@@ -417,7 +420,12 @@ function paintStall(g, b, st, n) {
   const sw = w / 8;
   for (let i = 0; i < 8; i++) {
     const a = -w / 2 + i * sw;
-    poly(g, st.cloth[i % 2], [
+    const fabric = g.createLinearGradient(a, -h, a, -h + 32);
+    fabric.addColorStop(0, st.cloth[i % 2]);
+    fabric.addColorStop(0.6, i % 2 ? '#ffe2a8' : n % 3 === 2 ? '#a03766' : st.cloth[0]);
+    fabric.addColorStop(0.85, i % 2 ? '#b69b7d' : '#5e2841');
+    fabric.addColorStop(1, st.cloth[i % 2]);
+    poly(g, fabric, [
       [a * 0.94, -h],
       [(a + sw) * 0.94, -h],
       [a + sw, -h + 26],
@@ -519,7 +527,8 @@ function paintBuilding(g, s, st, b, n) {
   g.save();
   g.translate(b.x - s.x, b.y - s.y);
   const paint = PAINTERS[b.kind] || paintGreatHouse;
-  if (b.kind === 'stall') paint(g, b, st, n);
+  if (building(g, b, s.side, n)) paintSign(g, b, st, b.h * 0.57);
+  else if (b.kind === 'stall') paint(g, b, st, n);
   else paint(g, b, st, s.side, n);
   g.restore();
 }
@@ -644,7 +653,7 @@ export function drawStrongholds(inView) {
       continue;
     }
     let p = pictures.get(s);
-    if (!p) pictures.set(s, (p = startPicture(s)));
+    if (!p || p.ready !== realmReady) pictures.set(s, (p = { ...startPicture(s), ready: realmReady }));
     for (let n = far < 60 ? p.jobs.length : 1; n > 0 && p.jobs.length; n--) p.jobs.shift()();
     if (far > 60) continue;
     ctx.drawImage(p.canvas, s.x - HALF, s.y - UP, HALF * 2, UP + HALF);

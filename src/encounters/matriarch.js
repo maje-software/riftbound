@@ -1,9 +1,10 @@
 // The Armored Matriarch: a mother bear and her two cubs in the Pale Exile. Attacks, cub behaviour, rewards.
+import { adjustDen, openDen, denSize, firstSide, gapLine } from './den.js';
 import { hitOnce, spawnHazard } from '../combat/hazards.js';
 import { BOSS_DAMAGE, MATRIARCH_DEN } from '../core/constants.js';
 import { burst, gameSfx, shakeAtLeast, toast } from '../core/events.js';
 import { clamp } from '../core/math.js';
-import { alivePlayers, forEachHittable, nearestAlive, partyScale } from '../core/party.js';
+import { alivePlayers, forEachHittable, nearestAlive } from '../core/party.js';
 import { simRng } from '../core/seed.js';
 import { asPlayer, player, state } from '../core/state.js';
 import { beginFarewell } from './ancient.js';
@@ -14,12 +15,12 @@ import { killXp } from '../player/progress.js';
 import { enemies } from '../world/map.js';
 
 const den = MATRIARCH_DEN;
-// How she fights with 0, 1 and 2 dead cubs. Change her difficulty here. takes: 0.7 = 30% less damage.
+// How she fights with 0, 1 and 2 dead cubs. Change her difficulty here. Opening armour stacks multiplicatively with the frost blessing.
 // `waves`: rings per groundbreaker, all released within `within` seconds.
 export const MATRIARCH_FURY = [
-  { deals: 1, takes: 0.7, tempo: 1.1, waves: 1, within: 0 },
-  { deals: 1.4, takes: 1.2, tempo: 1.25, waves: 4, within: 1.05 },
-  { deals: 1.75, takes: 1.35, tempo: 1.4, waves: 5, within: 2.1 },
+  { deals: 1, takes: 0.49, tempo: 1.2, waves: 1, within: 0 },
+  { deals: 1.4, takes: 1.2, tempo: 1.36, waves: 4, within: 1.05 },
+  { deals: 1.75, takes: 1.35, tempo: 1.52, waves: 5, within: 2.1 },
 ];
 // What her cubs give her while they live, at first; the gifts grow to `strongest` times that within `growsFor` seconds.
 //   frost cub: `less` damage taken, and armor (1 point = 1% more health) that builds up; both fade `fades` s after its death
@@ -35,16 +36,16 @@ export const BLESSING = {
 const ECHO = { later: 0.6, share: 0.5 };
 // Everyone stays further away than `far` for `after` seconds: she slumbers behind ice, and she and her cubs heal (share of
 // maximum health per second), until somebody comes `close`.
-export const SLUMBER = { far: 430, after: 2.5, close: 330, heals: 0.012, takes: 0.5 };
-const HEALTH = 13000,
-  CUB_HEALTH = 2300,
+export const SLUMBER = { far: 425, after: 2.1, close: 330, heals: 0.012, takes: 0.5 };
+const HEALTH = 16900,
+  CUB_HEALTH = 3220,
   SCARED_BELOW = 0.4, // share of health at which a cub hides behind its mother
   RETURNS_AFTER = 300;
 // Base damage for a player with up to 150 health; it grows with more (see hit()).
 const DAMAGE = { wave: 52, roar: 30, spike: 26, swipe: 32, plate: 24, charge: 36, slide: 13 };
 export const WAVE_SPEED = 235, // just faster than walking: dash or teleport through it
   WAVE_REACH = 900,
-  WAVE_GAP = 0.34, // half the width of the opening, in radians
+  WAVE_GAP = 0.22, // half the width of the opening, in radians
   ROAR = { half: 0.6, reach: 470, blow: 1.1 },
   SWIPE = { half: 0.95, reach: 185 };
 
@@ -89,7 +90,7 @@ export function startMatriarch() {
     fightBusyToast();
     return;
   }
-  const scale = partyScale(den),
+  const scale = openDen(),
     mob = (kind, x, y, hp, r, extra) =>
       enemies.push({ kind, matriarchMob: true, x, y, hp, max: hp, r, hit: 0, slow: 0, anim: 0, act: 'walk', actT: 0, ...extra });
   matriarch.state = 'fighting';
@@ -97,7 +98,7 @@ export function startMatriarch() {
   matriarch.hazards.length = 0;
   mob('matriarch', den.x, den.y, Math.round(HEALTH * scale * BLESSING.bothAlive), 58, {
     face: Math.atan2(player.y - den.y, player.x - den.x),
-    takes: 1,
+    takes: MATRIARCH_FURY[0].takes,
     ai: {
       state: 'combat',
       next: 0.8,
@@ -183,6 +184,8 @@ export function updateMatriarch(dt) {
   }
   if (m.state !== 'fighting') return;
   watchPlayers(dt);
+  adjustDen([matriarchEntity(), ...matriarchCubs()]);
+  matriarch.fighters = denSize();
   updateBlessings(dt);
   tickMatriarchHazards(dt);
   const someone = alivePlayers().some((s) => Math.hypot(s.avatar.x - den.x, s.avatar.y - den.y) < den.r + 260);
@@ -400,7 +403,8 @@ function slumber(e, cubs, d, dt) {
   const { ai } = e;
   if (asleepNow(e)) {
     for (const b of [e, ...cubs]) b.hp = Math.min(b.max, b.hp + b.max * SLUMBER.heals * dt);
-    if (d > SLUMBER.close && !ai.chargeTo) return true;
+    if (d > SLUMBER.close) return true;
+    e.takes = takesNow();
     ai.far = 0;
     ai.next = 0.3;
     act(e, 'walk', 0);
@@ -408,7 +412,11 @@ function slumber(e, cubs, d, dt) {
     return false;
   }
   ai.far = d > SLUMBER.far ? ai.far + dt : 0;
-  if (ai.far < SLUMBER.after || e.act !== 'walk' || ai.chargeTo) return false;
+  e.drowsy = d > SLUMBER.far ? Math.max(0, Math.min(1, ai.far / SLUMBER.after)) : 0;
+  if (ai.far < SLUMBER.after || ['wake', 'mourn', 'charge', 'chargeWind'].includes(e.act)) return false;
+  e.drowsy = 0;
+  ai.chargeTo = null;
+  e.takes = takesNow() * SLUMBER.takes;
   act(e, 'slumber', 0);
   gameSfx('frost');
   toast('SHE SLUMBERS AND HEALS · GET CLOSE TO WAKE HER');
@@ -445,16 +453,18 @@ function swipe(e, angle) {
 // straight at them: the gaps jump left and right, no further than a player can walk before the next ring arrives.
 function groundbreaker(e, target) {
   const { waves, within } = MATRIARCH_FURY[matriarch.fury],
-    middle = angleTo(e, lead(target, 1));
-  let side = simRng() < 0.5 ? -1 : 1,
-    off = side * (0.44 + simRng() * 0.16);
+    middle = gapLine(e, target, 0.95),
+    side = firstSide(),
+    // Walk the player across the predicted bearing, then back. Adjacent windows stay reachable.
+    offsets = waves === 4 ? [0.43, 0.19, -0.05, -0.29] : [0.46, 0.11, -0.24, 0.11, 0.46];
   e.ai.slam = 8;
   e.slamWait = 1.15 * windup();
   e.slamEvery = within / Math.max(1, waves - 1);
   for (let i = 0; i < waves; i++) {
-    addHazard('wave', e.x, e.y, e.slamWait + i * e.slamEvery, { gap: waves > 1 ? middle + off : null });
-    if (Math.abs(off) > 0.3) side = -Math.sign(off); // back across the player's path
-    off += side * e.slamEvery * (0.6 + simRng() * 0.15);
+    addHazard('wave', e.x, e.y, e.slamWait + i * e.slamEvery, {
+      gap: waves > 1 ? middle + side * offsets[i] : null,
+      order: i + 1,
+    });
   }
   act(e, 'slam', e.slamWait + (waves - 1) * e.slamEvery + 0.4);
   gameSfx('warning');
@@ -531,7 +541,7 @@ function updateCub(c, dt) {
     c.poison = null;
     ai.goal = randomSpot(c.scared ? mother : c, 300);
     ai.speed = Math.hypot(ai.goal.x - c.x, ai.goal.y - c.y) / 2.3;
-    if (c.scared) mother.ai.chargeTo = { ...ai.goal };
+    if (c.scared && !asleepNow(mother)) mother.ai.chargeTo = { ...ai.goal };
     act(c, 'under', 2.3);
     return;
   }
@@ -548,7 +558,7 @@ function updateCub(c, dt) {
   }
   ai.cower -= dt;
   if ((ai.trick -= dt) <= 0) {
-    const charging = mother.ai.chargeTo || mother.act === 'mourn' || mother.act === 'wake';
+    const charging = asleepNow(mother) || mother.ai.chargeTo || mother.act === 'mourn' || mother.act === 'wake';
     if (charging) ai.trick = 1;
     else {
       ai.trick = c.scared ? 8 + simRng() * 4 : 5 + simRng() * 4;
@@ -592,7 +602,12 @@ function matriarchBar() {
       `${Math.ceil(e.hp).toLocaleString()} / ${e.max.toLocaleString()} HP`,
       `DEALS ${percent(dealsNow())}`,
       `TAKES ${percent(e.takes)}`,
-      asleepNow(e) && 'SLUMBERING · HEALING',
+      asleepNow(e)
+        ? 'DEFENSIVE STANCE · CLOSE IN TO WAKE'
+        : e.drowsy > 0.18
+          ? 'CLOSE IN · SLEEP IN ' + (SLUMBER.after * (1 - e.drowsy)).toFixed(1) + 's'
+          : null,
+      m.fighters > 1 && m.fighters + ' HEROES',
       m.armor >= 1 && `ICE ARMOR ${Math.round(m.armor)}`,
     ]
       .filter(Boolean)

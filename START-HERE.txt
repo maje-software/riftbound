@@ -1,0 +1,66 @@
+RIFTBOUND
+THE LAST EMBER  /  FROSTFALL
+
+Extract the entire ZIP before playing.
+
+SOLO
+
+Open Riftbound-Quickplay.html in a desktop browser. All art, audio and game code
+are inside the file. You can play without an internet connection or Node.js.
+
+CO-OP WITH UP TO FOUR PLAYERS
+
+One person runs the included server on a trusted private network. Only that
+computer needs Node.js. Use Node.js 22.12 or newer from https://nodejs.org/.
+
+1. On Windows, double-click Play-Riftbound.cmd. On macOS or Linux, open a
+   terminal in the extracted folder and run node play.cjs.
+2. Keep that terminal open. On the host computer, open http://localhost:5173/
+   in a browser and choose Host game. Wait for the five-letter room code.
+3. Friends on the same network open the host's LAN address from the terminal
+   in their browser and enter that code under Join. A link containing localhost
+   only works on the host computer. Use the LAN address on other computers.
+4. Everyone chooses a class and ancestry, then enters the Hollow. The host
+   browser runs the world. Keep the tab open. Press Ctrl+C in the terminal
+   when everyone is finished.
+
+The prebuilt launcher includes the relay. It serves the game on TCP 5173 and
+room traffic on TCP 8787. Use a trusted private network. For friends on separate
+networks, see DEPLOY.md for the hosted game and secure relay setup. The room
+code only works for players connected to the same relay and client revision.
+
+YOUR FIRST ADVENTURE
+
+Look for Nels Reed just east of the starting stone. Take The Last Ferry.
+Press Q, select the quest and choose Show on map. Recover four lists on
+Saltwind Strand to open the Briarfall and Drowned Belfry quests.
+
+Press X for your weapon attack. Forge weapons with F near an attuned
+waypoint and equip them in B. Open T to specialise each of your five skills.
+See FROSTFALL.md for the bear fight, weapons and dungeon guide.
+
+WASD or right click to move. Hold left click to attack. Press 1 to 5 to cast,
+Space to dash, E to interact, Z to mount, and R to drink a healing potion.
+Use the mouse wheel over the world to zoom, or over a map to zoom that map.
+
+Click Dawnhold or Veilspire on the campaign card for directions to its leader.
+Open the atlas with G. Check the quest log with Q and the guide with H.
+Use C for gear, B for your bag, T for talents and F for the forge.
+Press O for settings and M for sound. Esc pauses a solo adventure. In co-op,
+the party keeps playing while you use menus.
+
+For the endless challenge, visit the Black Death altar in the Shadow Wastes.
+After a wave, each surviving player in the ring can pick one of three boons.
+Pick before the next wave ends. These bonuses last for the current run only.
+To help a fallen teammate, stand close to them for two seconds.
+
+SAVES
+
+The local campaign belongs to the solo player or host. Guests can reconnect
+while the room is active. Saves are tied to a browser profile and location.
+Opening a file and opening a hosted game may use separate storage. To move
+a character between them, use O, Export Save in the old game. In the new
+game choose O, Import Save, then Reload Saved Campaign.
+
+Export your current character before starting another game in the same browser
+location. A new solo or hosted game can replace your previous autosave.

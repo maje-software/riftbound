@@ -1,4 +1,6 @@
 // Keyboard, mouse and touch input.
+import { saveCampaign } from '../save/campaign.js';
+import { quickHeal } from './ribbon.js';
 import { initAudio, toggleGameAudio } from '../audio/audio.js';
 import { clearInput, queueAction } from '../core/actions.js';
 import { world } from '../core/constants.js';
@@ -9,12 +11,13 @@ import { input, mouseWorld, player, slots, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { chooseOrigin } from '../player/origins.js';
 import { cam, canvas, zoom } from '../render/canvas.js';
-import { logicalKey } from './frontierPanel.js';
+import { openPausedOptions, frontSettings, persistFrontSettings, logicalKey } from './frontierPanel.js';
 import { profile } from './lobby.js';
-import { renderBag, renderGear, togglePanel } from './panels.js';
+import { waitingForMenu, activePanel, renderBag, renderGear, togglePanel } from './panels.js';
 import { clampY } from '../world/layers.js';
 
 export const start = () => {
+  if (!profile) return;
   const opening = document.getElementById('overlay');
   if (NET.role === 'guest' && NET.myId == null) return; // not joined yet
   // A network guest may already be "started" by the host; the title screen still has to close.
@@ -55,11 +58,21 @@ export function setupControls() {
   addEventListener('keydown', (e) => {
     if (e.target && e.target.tagName === 'INPUT') return;
     let k = logicalKey(e.key);
+    if (document.getElementById('overlay').style.display !== 'none') {
+      if (e.target.tagName === 'BUTTON' && k !== 'escape') return;
+      if (!e.repeat && (k === 'enter' || k === ' ' || k === 'escape')) {
+        e.preventDefault();
+        const resume = document.getElementById('resume');
+        if (resume) resume.click();
+        else if (k !== 'escape' && !startButton.disabled) start();
+      }
+      return;
+    }
     if (k === 'm' && !e.repeat) {
       toggleGameAudio();
       return;
     }
-    if (state.dead || state.won) return;
+    if (state.dead || state.won || activePanel) return;
     if (state.shopOpen) {
       if (k === 'escape' || k === 'e') {
         if (!e.repeat) queueAction({ type: 'closeShop' });
@@ -67,10 +80,10 @@ export function setupControls() {
       return;
     }
     if (k === 't') {
-      if (!e.repeat) queueAction({ type: state.talentsPaused ? 'closeTalents' : 'openTalents' });
+      if (!e.repeat) queueAction({ type: waitingForMenu() ? 'closeTalents' : 'openTalents' });
       return;
     }
-    if (state.talentsPaused) {
+    if (waitingForMenu()) {
       if (k === 'escape') {
         e.preventDefault();
         queueAction({ type: 'closeTalents' });
@@ -94,25 +107,34 @@ export function setupControls() {
     }
     if (k === 'j' || k === 'k') queueAction({ type: 'attack' });
     if ((k === 'e' || k === 'enter') && !e.repeat) queueAction({ type: 'interact' });
+    if (!e.repeat && k === 'x') queueAction({ type: 'weapon' });
+    if (!e.repeat && k === 'r') quickHeal();
     if (!e.repeat && k === 'z') queueAction({ type: 'mount' });
     if (!e.repeat && k === 'c') {
-      renderGear();
       togglePanel('characterPanel');
     }
     if (!e.repeat && k === 'b') {
-      renderBag();
       togglePanel('bagPanel');
     }
-    if (k === 'escape' && state.started) {
+    if (k === 'escape' && state.started && !e.repeat) {
+      document.getElementById('overlay').classList.add('paused');
       clearInput();
       queueAction({ type: 'moveTo', x: null });
-      if (slots.length === 1) state.started = false;
+      if (NET.role === 'solo' && slots.length === 1) state.started = false;
+      document.getElementById('overlay').removeAttribute('aria-hidden');
       document.getElementById('overlay').style.display = 'grid';
       document.getElementById('card').innerHTML =
-        '<div class="eyebrow">PAUSED</div><h1>RIFT<span>BOUND</span></h1><p>The Hollow can wait.</p><button id="resume">RETURN TO THE HOLLOW</button>' +
+        `<div class="eyebrow">${state.started ? 'IN GAME' : 'PAUSED'}</div><h1>RIFT<span>BOUND</span></h1><p>${state.started ? 'Your party is still in the world.' : 'The Hollow can wait.'}</p><button id="resume">RETURN TO THE HOLLOW</button><button id="pauseOptions">OPTIONS</button>${NET.role !== 'guest' ? '<button id="quickSave">SAVE CAMPAIGN</button>' : ''}` +
         (NET.role !== 'solo'
           ? '<div style="margin-top:12px"><button id="leaveGame" class="secondary" type="button">LEAVE GAME</button></div>'
           : '');
+      document.getElementById('pauseOptions').onclick = openPausedOptions;
+      const save = document.getElementById('quickSave');
+      if (save)
+        save.onclick = () => {
+          save.textContent = saveCampaign() ? 'Campaign saved' : 'Could not save';
+          save.blur();
+        };
       const lv = document.getElementById('leaveGame');
       if (lv)
         lv.onclick = () => {
@@ -120,7 +142,9 @@ export function setupControls() {
         };
       document.getElementById('resume').onclick = () => {
         state.started = true;
+        document.getElementById('overlay').classList.remove('paused');
         initAudio();
+        document.getElementById('overlay').setAttribute('aria-hidden', 'true');
         document.getElementById('overlay').style.display = 'none';
       };
     }
@@ -145,6 +169,11 @@ export function setupControls() {
   renderBag();
   document.getElementById('talents').addEventListener('click', (e) => {
     if (e.target.id === 'talents') queueAction({ type: 'closeTalents' });
+    const path = e.target.closest('[data-path]');
+    if (path) {
+      queueAction({ type: 'specialise', tree: Number(path.dataset.tree), node: Number(path.dataset.path) });
+      return;
+    }
     const b = e.target.closest('[data-talent]');
     if (!b) return;
     queueAction({ type: 'talent', tree: Number(b.dataset.talent), node: Number(b.dataset.node) });
@@ -159,6 +188,17 @@ export function setupControls() {
     });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => (input.keys[k] = false)));
   });
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      if (!state.started || state.talentsPaused || e.ctrlKey || state.dead) return;
+      e.preventDefault();
+      updateAim(e);
+      frontSettings.cameraZoom = clamp(Math.round((frontSettings.cameraZoom - 0.08 * Math.sign(e.deltaY)) * 100) / 100, 0.8, 1.7);
+      persistFrontSettings();
+    },
+    { passive: false },
+  );
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('pointermove', (e) => {
     updateAim(e);

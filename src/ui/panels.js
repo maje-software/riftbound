@@ -1,6 +1,8 @@
 // Bag, gear, character, talents and shop panels, tooltips.
+import { itemArt, talentRows } from './icons.js';
+import { arts, weaponType } from '../player/armory.js';
 import { clearInput, queueAction } from '../core/actions.js';
-import { bag, gear, lootState, player, skills, state } from '../core/state.js';
+import { bag, gear, lootState, player, skills, state, localSlot } from '../core/state.js';
 import { rarityColors } from '../items/gear.js';
 import { canPay } from '../items/loot.js';
 import { costText, offers } from '../items/shop.js';
@@ -10,13 +12,20 @@ import { statLine, statTotals } from '../player/progress.js';
 import { frontTab } from './frontierPanel.js';
 
 export let activePanel = null;
+// Let rapid menu changes take effect even if the close action is still waiting for the next tick.
+export function waitingForMenu() {
+  return state.talentsPaused && !localSlot.actions.some((a) => a.type === 'menuPause' && !a.open);
+}
 export function togglePanel(which) {
   const el = document.getElementById(which);
+  if (which === 'characterPanel') renderGear();
+  if (which === 'bagPanel') renderBag();
   if (state.started && !state.dead && !state.shopOpen && !frontTab) {
     queueAction({ type: 'menuPause', open: activePanel !== which });
     clearInput();
   }
   if (activePanel === which) {
+    if (el.contains(document.activeElement)) document.activeElement.blur();
     el.style.display = 'none';
     activePanel = null;
     itemHoverTip.style.display = 'none';
@@ -45,7 +54,7 @@ function itemTooltip(it, slotLabel = '') {
             .filter(Boolean)
             .join('\n')
         : '';
-  return `${it.name}\n${it.description || 'A basic item.'}\n${lore}\n${statLine(it.stats)}${it.qty > 1 ? '\nQuantity: ' + it.qty : ''}${comparison}\nID: ${it.id}`;
+  return `${it.name}${slotLabel === 'Main hand' || it.equipSlot === 'mainhand' ? '\nX · ' + arts[weaponType(it)].slice(0, 2).join(' · ') : ''}\n${it.description || 'A basic item.'}\n${lore}\n${statLine(it.stats)}${it.qty > 1 ? '\nQuantity: ' + it.qty : ''}${comparison}\nID: ${it.id}`;
 }
 export const itemHoverTip = document.getElementById('itemHoverTip');
 function showItemTooltip(el, x, y) {
@@ -68,8 +77,10 @@ function showItemTooltip(el, x, y) {
 }
 let bagFilter = 'All';
 export function renderBag() {
+  const query = document.getElementById('bagSearch').value.trim().toLowerCase();
   const indices = bag
     .map((it, i) => ({ it, i }))
+    .filter(({ it }) => !query || [it.name, it.rarity, it.equipSlot, it.type].join(' ').toLowerCase().includes(query))
     .filter(
       ({ it }) =>
         bagFilter === 'All' ||
@@ -85,13 +96,17 @@ export function renderBag() {
         ['Legendary', 'Epic', 'Rare', 'Common'].indexOf(b.it.rarity || 'Common'),
     );
   document.getElementById('bagWallet').textContent = `◈ ${lootState.coins} Ashen Coins · ${lootState.materials} materials`;
+  if (!indices.length && query) {
+    document.getElementById('bagItems').innerHTML = '<p class="muted" style="grid-column:1/-1">No matching items</p>';
+    return;
+  }
   const slots = Array.from({ length: Math.max(8, indices.length) }, (_, j) => indices[j] || null);
   document.getElementById('bagItems').innerHTML = slots
     .map((entry, j) => {
       const it = entry?.it,
         i = entry?.i ?? j;
       return it
-        ? `<div class="bag-item" ${it.equipSlot ? `data-equip="${i}" style="--rarity:${rarityColors[it.rarity] || '#bcb1e6'}"` : ''} ${it.id === 'item_potion_001' || it.tonic ? `data-use="${i}"` : ``} data-tooltip="${itemTooltip(it).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/\n/g, '&#10;')}" aria-label="${it.name}"><span class="slot-number">${i + 1}</span><span class="item-icon">${it.icon || { item_potion_001: '🧪', item_shard_001: '🔶', item_scrap_001: '⚙️' }[it.id] || '📦'}</span><b>${it.name}${it.qty > 1 ? ` ×${it.qty}` : ``}</b>${it.id === 'item_potion_001' ? `<small>CLICK TO HEAL</small>` : it.tonic ? `<small>CLICK TO DRINK</small>` : ``}${it.equipSlot ? `<small>${it.rarity || 'Common'} · EQUIP</small>` : ``}</div>`
+        ? `<div class="bag-item" ${it.equipSlot ? `data-equip="${i}" style="--rarity:${rarityColors[it.rarity] || '#bcb1e6'}"` : ''} ${it.id === 'item_potion_001' || it.tonic ? `data-use="${i}"` : ``} data-tooltip="${itemTooltip(it).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/\n/g, '&#10;')}" aria-label="${it.name}"><span class="slot-number">${i + 1}</span><span class="item-icon">${itemArt(it)}</span><b>${it.name}${it.qty > 1 ? ` ×${it.qty}` : ``}</b>${it.id === 'item_potion_001' ? `<small>CLICK TO HEAL</small>` : it.tonic ? `<small>CLICK TO DRINK</small>` : ``}${it.equipSlot ? `<small>${it.rarity || 'Common'} · EQUIP</small>` : ``}</div>`
         : `<div class="bag-item empty" aria-label="Empty bag slot"><span class="slot-number">${i + 1}</span><span class="item-icon">＋</span><small>Empty</small></div>`;
     })
     .join('');
@@ -99,18 +114,20 @@ export function renderBag() {
 export function renderGear() {
   const label = document.getElementById('originSummary');
   if (label) label.textContent = player.classId ? raceOf().name + ' · ' + classOf().name : 'Legacy wanderer';
-  const icons = { head: '🪖', chest: '🛡️', hands: '🧤', legs: '🥾', mainhand: '⚔️', offhand: '🔰' };
+
   const labels = { head: 'Head', chest: 'Chest', hands: 'Hands', legs: 'Legs', mainhand: 'Main hand', offhand: 'Off hand' };
   document.querySelectorAll('.gear-slot[data-slot]').forEach((el) => {
     const slot = el.dataset.slot,
       it = gear[slot];
+    el.dataset.label = labels[slot];
     const detail = itemTooltip(it, labels[slot]);
     el.classList.toggle('empty', !it);
     el.dataset.tooltip = detail;
     el.setAttribute('aria-label', detail.replace(/\n/g, ' '));
-    el.innerHTML = `<span class="item-icon">${it ? it.icon || icons[slot] : '＋'}</span>`;
+    el.innerHTML = `<span class="item-icon">${it ? itemArt(it, slot) : '＋'}</span>`;
     el.style.borderColor = it?.rarity ? rarityColors[it.rarity] : '';
   });
+  document.getElementById('itemHoverTip').style.display = 'none';
   const totals = statTotals();
   document.getElementById('characterStats').innerHTML = Object.entries(totals)
     .map(
@@ -120,14 +137,9 @@ export function renderGear() {
     .join('');
 }
 export function renderTalents() {
-  const labels = classOf().talents;
-  document.getElementById('talentgrid').innerHTML = skills
-    .map(
-      (sk, i) =>
-        `<section class="talent-branch"><h3>${sk.name} · LEVEL ${sk.level}</h3><p>${sk.xp}/${sk.next} category XP · ${sk.points} talent point(s)</p>${labels[i].map((label, j) => `<button data-talent="${i}" data-node="${j}" ${sk.points <= 0 || sk.talents[j] >= 3 ? 'disabled' : ''}>${label} · RANK ${sk.talents[j]}/3</button>`).join('')}</section>`,
-    )
-    .join('');
-  document.getElementById('talentpoints').textContent = 'Talent points are earned separately in each spell category.';
+  document.getElementById('talentgrid').innerHTML = talentRows();
+  document.getElementById('talentpoints').textContent =
+    'Spend 4 points in a tree, including both linked talents. Use 1 more point to learn one of its two final abilities.';
 }
 export const merchantPanel = document.getElementById('merchantPanel'),
   arenaHud = document.getElementById('shadowHud');
@@ -207,6 +219,7 @@ export function setupPanels() {
     if (!b || !state.shopOpen) return;
     queueAction({ type: 'buy', index: Number(b.dataset.buy) });
   });
+  document.getElementById('bagSearch').addEventListener('input', renderBag);
   document.getElementById('bagFilter').addEventListener('change', (e) => {
     bagFilter = e.target.value;
     renderBag();

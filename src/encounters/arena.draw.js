@@ -1,4 +1,7 @@
 // Arena enemies, Shadow Wastes scenery and fog.
+import { drawTrialSpirit } from '../render/elites.js';
+import { motes, plaque, glow, shade } from '../render/landscape.js';
+import { shape } from '../render/horses.js';
 import { TRANSITION, shadowBorder, whiteBorder, world } from '../core/constants.js';
 import { clamp } from '../core/math.js';
 import { state } from '../core/state.js';
@@ -8,6 +11,125 @@ import { H, W, cam, ctx } from '../render/canvas.js';
 import { terrainCanvas } from '../render/ground.js';
 import { arena } from '../world/map.js';
 import { regionWeights } from '../world/regions.js';
+
+// The arena floor is a single cached mosaic. The rim lights and the runes move independently.
+let floorPlate;
+function mosaic() {
+  const n = arena.r + 15,
+    c = terrainCanvas(2 * n, 2 * n),
+    g = c.getContext('2d');
+  g.translate(n, n);
+  const fill = g.createRadialGradient(0, 0, 20, 0, 0, n);
+  fill.addColorStop(0, '#644875');
+  fill.addColorStop(0.36, '#352344');
+  fill.addColorStop(0.83, '#1c1830');
+  fill.addColorStop(1, '#462b50');
+  g.fillStyle = fill;
+  g.beginPath();
+  g.arc(0, 0, n - 15, 0, 6.284);
+  g.fill();
+  for (let row = 0; row < 7; row++) {
+    const inner = 100 + row * 57,
+      count = 16 + row * 7;
+    for (let i = 0; i < count; i++) {
+      const a = ((i + row * 0.4) * 6.283) / count,
+        b = a + 6.283 / count - 0.007;
+      g.beginPath();
+      g.arc(0, 0, inner + 55, a, b);
+      g.arc(0, 0, inner, b, a, true);
+      g.closePath();
+      g.fillStyle = ['#68468529', '#170f273d', '#af7dcb12', '#0a091738', '#31294171'][(i * i + row * 3 + i * row) % 5];
+      g.fill();
+      g.lineWidth = 2;
+      g.strokeStyle = '#0e0a1d88';
+      g.stroke();
+      g.beginPath();
+      g.arc(0, 0, inner + 2, a, b);
+      g.lineWidth = 1;
+      g.strokeStyle = '#cc99e629';
+      g.stroke();
+    }
+  }
+  for (const radius of [98, 111, 301, 309, 484, 490, 525, 531]) {
+    g.strokeStyle = radius > 480 ? '#a97bc2' : '#805b8d88';
+    g.lineWidth = radius === 531 ? 6 : 2;
+    g.beginPath();
+    g.arc(0, 0, radius, 0, 6.284);
+    g.stroke();
+  }
+  for (let i = 0; i < 64; i++) {
+    g.rotate(Math.PI / 32);
+    g.strokeStyle = '#976da4';
+    g.lineWidth = 1.4;
+    g.beginPath();
+    g.moveTo(-14, -506);
+    g.lineTo(0, -517);
+    g.lineTo(14, -506);
+    g.lineTo(0, -497);
+    g.closePath();
+    g.stroke();
+    g.fillStyle = '#b398c8';
+    g.fillRect(-2, -510, 4, 7);
+    if (i % 8 === 0) {
+      g.beginPath();
+      g.moveTo(-27, -304);
+      g.lineTo(0, -432);
+      g.lineTo(27, -304);
+      g.lineTo(0, -144);
+      g.closePath();
+      g.fillStyle = '#e2a9ff0c';
+      g.fill();
+      g.strokeStyle = '#b87ede40';
+      g.stroke();
+    }
+  }
+  return c;
+}
+function runeFloor() {
+  const r = arena.r,
+    t = state.time,
+    busy = arena.state !== 'idle';
+  floorPlate ??= mosaic();
+  ctx.drawImage(floorPlate, -r - 15, -r - 15);
+  ctx.save();
+  ctx.rotate(0.065 * t);
+  for (let i = 0; i < 16; i++) {
+    ctx.rotate(Math.PI / 8);
+    ctx.globalAlpha = (busy ? 0.75 : 0.34) + 0.19 * Math.sin(t * 2 + i);
+    ctx.strokeStyle = '#d593ff';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-11, -61);
+    ctx.lineTo(0, -94);
+    ctx.lineTo(11, -61);
+    ctx.lineTo(0, -30);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.fillStyle = '#ffdfa0';
+    ctx.fillRect(-2, -75, 4, 9);
+  }
+  ctx.restore();
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6,
+      x = Math.cos(a) * (r - 8),
+      y = Math.sin(a) * (r - 8);
+    glow(x, y, 72, '#c462ff', busy ? 0.66 : 0.25);
+    ctx.save();
+    ctx.translate(x, y);
+    shape('#130e24', [-24, 0], [-13, -13], [12, -13], [24, 0], [8, 11], [-12, 11]);
+    const bob = Math.sin(t * 2 + i * 0.45) * 4;
+    ctx.translate(0, -22 + bob);
+    shape('#7737c7', [-11, 0], [0, -28], [11, 0], [0, 17]);
+    shape('#ffdeff', [-11, 0], [0, -28], [0, -3]);
+    shape('#cb84ff', [0, -28], [11, 0], [0, -3]);
+    shape('#9c78ff', [-11, 0], [0, -3], [0, 17]);
+    motes(0, -3, '#ecbbff', 3, 13);
+    ctx.restore();
+  }
+  if (!busy) {
+    plaque('BLACK DEATH ARENA   ·   E to begin', 0, -125, '#f5daff');
+  }
+}
 
 let arenaFog;
 let shadowDecor;
@@ -38,51 +160,7 @@ export function drawShadowLand() {
   }
   if (Math.abs(arena.x - cam.x - W / 2) < W / 2 + arena.r + 70 && Math.abs(arena.y - cam.y - H / 2) < H / 2 + arena.r + 70) {
     ctx.translate(arena.x, arena.y);
-    ctx.fillStyle = '#130c24b8';
-    ctx.beginPath();
-    ctx.arc(0, 0, arena.r, 0, 6.283);
-    ctx.fill();
-    ctx.strokeStyle = '#4e326d';
-    ctx.lineWidth = 12;
-    ctx.stroke();
-    ctx.strokeStyle = arena.state === 'idle' ? '#8b6bb6' : '#d2a0ff';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, 0, arena.r - 12, 0, 6.283);
-    ctx.stroke();
-    ctx.setLineDash([12, 18]);
-    ctx.beginPath();
-    ctx.arc(0, 0, arena.r - 25, 0, 6.283);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    for (let i = 0; i < 12; i++) {
-      const a = (i * Math.PI) / 6,
-        x = Math.cos(a) * (arena.r - 38),
-        y = Math.sin(a) * (arena.r - 38);
-      ctx.fillStyle = '#38224d';
-      ctx.fillRect(x - 7, y - 7, 14, 14);
-      ctx.strokeStyle = '#b78be4';
-      ctx.strokeRect(x - 7, y - 7, 14, 14);
-    }
-    ctx.strokeStyle = '#694996';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, 0, 95, 0, 6.283);
-    ctx.stroke();
-    for (let i = 0; i < 8; i++) {
-      const a = (i * Math.PI) / 4;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * 45, Math.sin(a) * 45);
-      ctx.lineTo(Math.cos(a + 0.39) * 85, Math.sin(a + 0.39) * 85);
-      ctx.lineTo(Math.cos(a + 0.79) * 45, Math.sin(a + 0.79) * 45);
-      ctx.stroke();
-    }
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#cdb4ec';
-    ctx.font = 'bold 24px Georgia';
-    ctx.fillText('BLACK DEATH ARENA', 0, -125);
-    ctx.font = '12px Georgia';
-    ctx.fillText(arena.state === 'idle' ? 'TOUCH THE SEAL · PRESS E' : 'THE VEIL IS OPEN', 0, -105);
+    runeFloor();
   }
   ctx.restore();
 }
@@ -103,105 +181,67 @@ export function drawArenaMob(e) {
   const t = arenaTypes[e.arenaType],
     r = e.r,
     b = Math.sin(state.time * 3 + e.seed) * 3;
+  const kind = e.arenaType,
+    attack = e.windup > 0,
+    arrival = clamp((e.arrival || 0) / 1.4, 0, 1);
+  const time = state.time + (e.seed || 0);
   ctx.save();
   ctx.translate(e.x, e.y);
-  ctx.globalAlpha = e.arrival > 0 ? 0.25 + 0.65 * (1 - e.arrival / 1.4) : e.hit > 0 ? 0.6 : 1;
-  ctx.fillStyle = '#07040b';
-  ctx.beginPath();
-  ctx.ellipse(0, 5, r * 1.1, r * 0.55, 0, 0, 6.283);
-  ctx.fill();
-  if (e.windup > 0) {
-    ctx.strokeStyle = '#eeb3ff';
+  ctx.lineJoin = ctx.lineCap = 'round';
+  shade(0, 7, r * 1.2, r * 0.56);
+  if (attack) {
+    const phase = 1 - e.windup / [0.24, 0.45, 0.24, 0.75][kind];
+    ctx.save();
+    ctx.rotate(e.aim || 0);
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = '#ffb18a';
+    ctx.fillStyle = '#ff715637';
+    if (kind === 1) {
+      for (let j = -1; j <= 1; j++) {
+        ctx.save();
+        ctx.rotate(0.2 * j);
+        ctx.fillRect(8, -7, 250, 14);
+        ctx.beginPath();
+        ctx.moveTo(15, 0);
+        ctx.lineTo(260 * phase, 0);
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else {
+      const reach = kind === 3 ? 112 : r + 36;
+      ctx.beginPath();
+      ctx.arc(0, 0, reach, 0, 6.284);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#fff8c2';
+      ctx.lineWidth = 3.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, reach, -Math.PI / 2, phase * 6.284 - Math.PI / 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  if (arrival) {
+    ctx.strokeStyle = t.color;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(0, 0, e.arenaType === 3 ? 108 : r + 14, 0, 6.283);
+    ctx.ellipse(0, 5, r + arrival * 21, r * 0.6 + arrival * 14, 0, 0, 6.284);
     ctx.stroke();
+    glow(0, 0, r * 2, t.color, 0.7);
+    motes(0, 2, t.color, 6, r);
+    ctx.globalAlpha = 1 - arrival * 0.8;
   }
-  ctx.translate(0, -8 + b);
-  ctx.strokeStyle = t.color;
-  ctx.fillStyle = '#22152f';
-  ctx.lineWidth = 2;
-  if (e.arenaType === 0) {
-    ctx.rotate(e.face || 0);
-    ctx.beginPath();
-    ctx.moveTo(-r * 1.35, 0);
-    ctx.lineTo(-r * 0.5, -r * 0.75);
-    ctx.lineTo(r * 0.3, -r * 0.5);
-    ctx.lineTo(r * 0.7, -r);
-    ctx.lineTo(r * 0.8, -r * 0.4);
-    ctx.lineTo(r * 1.25, 0);
-    ctx.lineTo(r * 0.45, r * 0.6);
-    ctx.lineTo(-r * 0.6, r * 0.65);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = t.color;
-    ctx.fillRect(r * 0.55, -r * 0.3, 5, 3);
-  } else if (e.arenaType === 1) {
-    for (let j = 0; j < 6; j++) {
-      const a = (j * Math.PI) / 3 + state.time * 0.5;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(Math.cos(a) * r * 1.5, Math.sin(a) * r * 1.5);
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.moveTo(0, -r);
-    ctx.lineTo(r * 0.65, 0);
-    ctx.lineTo(0, r);
-    ctx.lineTo(-r * 0.65, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = t.color;
-    ctx.fillRect(-3, -3, 6, 6);
-  } else {
-    ctx.beginPath();
-    ctx.moveTo(0, -r * 1.4);
-    ctx.lineTo(r * 0.85, -r * 0.5);
-    ctx.lineTo(r * 1.05, r * 0.6);
-    ctx.lineTo(0, r);
-    ctx.lineTo(-r * 1.05, r * 0.6);
-    ctx.lineTo(-r * 0.85, -r * 0.5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = t.color;
-    ctx.fillRect(-r * 0.36, -r * 0.45, 6, 3);
-    ctx.fillRect(r * 0.15, -r * 0.45, 6, 3);
-    ctx.beginPath();
-    ctx.moveTo(r * 0.9, r * 0.5);
-    ctx.lineTo(r * 1.55, -r * 0.5);
-    ctx.lineTo(r * 1.1, -r * 1.05);
-    ctx.stroke();
-    if (e.arenaType === 2) {
-      ctx.strokeStyle = '#d487de';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(-r * 0.65, r * 0.7);
-      ctx.lineTo(-r * 1.5, -r * 0.75);
-      ctx.quadraticCurveTo(-r * 1.3, -r * 1.7, r * 0.1, -r * 1.45);
-      ctx.stroke();
-    } else {
-      ctx.fillStyle = '#35283e';
-      ctx.strokeStyle = t.color;
-      for (const side of [-1, 1]) {
-        ctx.beginPath();
-        ctx.moveTo(side * r * 0.6, -r * 0.6);
-        ctx.lineTo(side * r * 1.55, -r * 0.7);
-        ctx.lineTo(side * r * 1.35, r * 0.55);
-        ctx.lineTo(side * r * 0.65, r * 0.45);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      }
-    }
-  }
+  ctx.translate(0, -6 + b - arrival * 46);
+  const scale = [0.88, 0.93, 1.09, 1.45][kind] * (1 - arrival * 0.42);
+  ctx.scale(Math.cos(e.face || 0) < 0 ? -scale : scale, scale);
+  if (attack) ctx.rotate(-e.windup * 0.32);
+  drawTrialSpirit(kind, time, e.hit > 0, attack);
   ctx.restore();
-  ctx.fillStyle = '#160b20';
-  ctx.fillRect(e.x - r, e.y - r - 22, r * 2, 4);
+  const y = e.y - [36, 63, 65, 68][kind] - arrival * 31;
+  ctx.fillStyle = '#100a19';
+  ctx.fillRect(e.x - r - 1, y - 1, r * 2 + 2, 6);
   ctx.fillStyle = t.color;
-  ctx.fillRect(e.x - r, e.y - r - 22, r * 2 * clamp(e.hp / e.max, 0, 1), 4);
+  ctx.fillRect(e.x - r, y, r * 2 * clamp(e.hp / e.max, 0, 1), 4);
 }
 
 // Runs once at startup, called by main.js.

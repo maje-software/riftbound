@@ -1,4 +1,5 @@
 // Damage taken: hurtPlayer (the only way to hurt a player) and damage reduction.
+import { trialDefense } from '../encounters/boons.js';
 import { emitMuted, gameSfx, setEmitMuted, setShake, shakeAtLeast, toast } from '../core/events.js';
 import { NET } from '../core/session.js';
 import { curSlot, localSlot, player, state } from '../core/state.js';
@@ -46,6 +47,7 @@ export function struck() {
 }
 // What is left of a hit after guard, banner, defense and the mage's shield (which it uses up).
 export function reduceIncoming(d) {
+  d = trialDefense(d);
   if (player.guardUntil > state.time) d *= 0.78;
   if (player.bannerUntil > state.time) d *= 0.8;
   d = (d * 100) / (100 + Math.max(0, statTotals().defense) * 2);

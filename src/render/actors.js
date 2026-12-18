@@ -1,4 +1,5 @@
 // Everything that moves or can be picked up, on any layer: creatures, shots, loot, numbers, players, traders and chests.
+import { wagon } from './landscape.js';
 // inView(x, y, pad) says what is on the screen.
 import {
   asPlayer,
@@ -185,10 +186,11 @@ export function drawCombat(inView) {
     if (!inView(n.x, n.y, 35)) continue;
     ctx.save();
     ctx.globalAlpha = Math.max(0, n.life / n.max);
-    ctx.font = '900 19px system-ui';
+    const pop = Math.sin(Math.min(1, (n.max - n.life) * 6) * Math.PI);
+    ctx.font = '700 ' + Math.round(20 + pop * 7) + 'px Barlow, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.shadowBlur = n.flash > 0 ? 18 : 7;
+    ctx.shadowBlur = n.flash > 0 ? 8 : 0;
     ctx.shadowColor = n.flash > 0 ? '#fff2a8' : '#ffb35c';
     ctx.lineWidth = 4;
     ctx.strokeStyle = '#251b20';
@@ -226,6 +228,10 @@ export function drawTradersAndChests(inView) {
     if (!inView(trader.x, trader.y, 100)) continue;
     ctx.save();
     ctx.translate(trader.x, trader.y);
+    if (wagon(trader)) {
+      ctx.restore();
+      continue;
+    }
     ctx.fillStyle = '#170f18';
     ctx.beginPath();
     ctx.ellipse(0, 12, 30, 11, 0, 0, 6.283);

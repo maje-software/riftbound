@@ -1,4 +1,6 @@
 // Atlas, journal, forge and settings panel (G Q F O), key bindings.
+import { weapons, arts } from '../player/armory.js';
+import { icon } from './icons.js';
 import { audio } from '../audio/audio.js';
 import { VOICES_ON } from '../audio/voices.js';
 import { clearInput, queueAction } from '../core/actions.js';
@@ -11,16 +13,17 @@ import { forgeCosts } from '../items/forge.js';
 import { canPay } from '../items/loot.js';
 import { costText } from '../items/shop.js';
 import { frontQuests, progress } from '../player/progress.js';
-import { activeQuests, rewardText, stepOf, story } from '../quests/journey.js';
+import { browseQuest, taskBook, records, showTarget } from './tracker.js';
+import { pin } from '../render/minimap.js';
 import { personById } from '../quests/people.js';
-import { renderQuality, resize, setRenderQuality } from '../render/canvas.js';
+import { renderQuality, applyResolution } from '../render/canvas.js';
 import { setShakeValue } from '../render/effects.js';
 import { campaignData, saveCampaign } from '../save/campaign.js';
 import { discovered, discoveries, discoveryNear } from '../world/discoveries.js';
 import { atForge, waypoints } from '../world/waypoints.js';
 import { guideHtml, setGuidePage } from './guide.js';
-import { mountAtlas } from './mapFrame.js';
-import { activePanel, togglePanel } from './panels.js';
+import { focusAtlas, mountAtlas } from './mapFrame.js';
+import { waitingForMenu, activePanel, togglePanel } from './panels.js';
 
 export function frontierHint() {
   const o = discoveryNear();
@@ -42,12 +45,15 @@ export let frontTab = null,
 const defaultBindings = { w: 'w', a: 'a', s: 's', d: 'd', 1: '1', 2: '2', 3: '3', 4: '4', 5: '5' };
 export const frontSettings = {
   quality: 'auto',
+  cameraZoom: 1.18,
+  cycle: true,
   music: 0.38,
   fx: 0.56,
   voices: 0.8,
   mapSize: 250,
   mapZoom: 1,
   shake: true,
+  scenery: true,
   flashes: true,
   fps: false,
   bindings: { ...defaultBindings },
@@ -64,6 +70,55 @@ export function persistFrontSettings() {
   } catch (_) {}
 }
 const frontPanel = document.createElement('div');
+let pausedOptions = false;
+export function openPausedOptions() {
+  pausedOptions = true;
+  frontPanel.classList.add('pausedPanel');
+  frontTab = 'settings';
+  frontPanel.style.display = 'grid';
+  renderFrontPanel();
+}
+function optionsHtml() {
+  const slider = (name, key, min, max, step) =>
+    '<label>' +
+    name +
+    '<input data-setting="' +
+    key +
+    '" type="range" min="' +
+    min +
+    '" max="' +
+    max +
+    '" step="' +
+    step +
+    '" value="' +
+    frontSettings[key] +
+    '"><output>' +
+    formatValue(key, frontSettings[key]) +
+    '</output></label>';
+  const toggle = (key, name) =>
+    '<label><input type="checkbox" data-setting="' + key + '" ' + (frontSettings[key] ? 'checked' : '') + '>' + name + '</label>';
+  return (
+    '<div class="optionsGrid"><div><h3>Sound</h3>' +
+    slider('Music', 'music', 0, 1, 0.02) +
+    slider('Effects', 'fx', 0, 1, 0.02) +
+    (VOICES_ON ? slider('Voices', 'voices', 0, 1, 0.05) : '') +
+    '<h3>Interface</h3>' +
+    slider('Minimap', 'mapSize', 150, 620, 10) +
+    slider('Zoom', 'cameraZoom', 0.8, 1.7, 0.02) +
+    '</div><div><h3>Graphics</h3><label>Quality <select data-setting="quality">' +
+    ['auto', 'low', 'high']
+      .map((q) => '<option ' + (q === frontSettings.quality ? 'selected' : '') + '>' + q + '</option>')
+      .join('') +
+    '</select></label>' +
+    toggle('cycle', 'Day and night') +
+    toggle('shake', 'Screen shake') +
+    toggle('flashes', 'Lightning flashes') +
+    toggle('fps', 'Frame rate') +
+    toggle('scenery', 'Ambient wildlife') +
+    '</div></div>'
+  );
+}
+const formatValue = (k, v) => (k === 'mapSize' ? v + ' px' : Math.round(v * 100) + '%');
 export function openFrontPanel(tab) {
   if (
     !state.started ||
@@ -71,7 +126,7 @@ export function openFrontPanel(tab) {
     state.shopOpen ||
     activePanel ||
     blood.state === 'summoning' ||
-    (!frontTab && state.talentsPaused)
+    (!frontTab && waitingForMenu())
   )
     return;
   if (!frontTab) {
@@ -86,48 +141,49 @@ export function closeFrontPanel(send = true) {
   if (!frontTab) return;
   frontTab = null;
   frontPanel.style.display = 'none';
+  if (pausedOptions) {
+    pausedOptions = false;
+    frontPanel.classList.remove('pausedPanel');
+    clearInput();
+    return;
+  }
   if (send) queueAction({ type: 'menuPause', open: false });
   clearInput();
 }
 function safeText(v) {
   return String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
-// The tasks that are going on, with what to do next.
-function tasksHtml() {
-  const list = activeQuests();
-  if (!list.length)
-    return '<p>No tasks. People with a golden <b style="color:#ffd23c">!</b> over their heads have some: start in Dawnhold, Veilspire or Hearthmere.</p>';
-  return list
-    .map((q) => {
-      const step = stepOf(q),
-        at = story().on[q.id];
-      return `<article><div><b style="color:#ffd23c">${q.chapter ? `Chapter ${q.chapter} · ` : ''}${safeText(q.title)}</b><p>${step ? `${safeText(step.text)}${step.count > 1 ? ` · ${at.have || 0}/${step.count}` : ''}` : `Return to ${safeText(personById(q.giver).name)}`}<br><small>${safeText(rewardText(q.reward))}</small></p></div></article>`;
-    })
-    .join('');
-}
 export function renderFrontPanel() {
   if (!frontTab) return;
+  for (const b of frontPanel.querySelectorAll('button[data-tab]')) b.classList.toggle('active', b.dataset.tab === frontTab);
   const el = document.getElementById('frontContent'),
     p = progress();
   document.getElementById('frontTitle').textContent = {
     map: 'World Atlas',
-    quests: 'Expedition Journal',
+    quests: 'Quest Log',
     forge: 'The Ashen Forge',
-    settings: 'Settings',
+    settings: 'Options',
     guide: 'Traveller’s Guide',
   }[frontTab];
   const btn = (op, id, label, disabled = false) =>
     `<button data-op="${op}" data-id="${safeText(id)}" ${disabled ? 'disabled' : ''}>${safeText(label)}</button>`;
   if (frontTab === 'map')
     el.innerHTML =
-      '<div id="atlas"><canvas></canvas><div class="mapTip"></div></div>' +
-      `<p><b>Wheel</b> zooms, <b>drag</b> moves, <b>click</b> marks a place. <span style="color:#8dffe0">◆</span> a waypoint: click to travel when you are safe (attune them with E first) · <span style="color:#ffd23c">! ?</span> tasks · <span style="color:#ffd477">◈</span> shops and <span style="color:#d8ccff">✦</span> priests when you zoom in · <span style="color:#ff9a3c">●</span> rare beasts you have heard of.</p>`;
+      '<div id="atlas"><canvas></canvas><div class="mapTip"></div><button class="mapReset" title="Zoom out to the continent">Full map</button></div>' +
+      `<p><b>Wheel</b> zooms, <b>drag</b> moves, <b>click</b> marks a place. <span style="color:#8dffe0">◆</span> a waypoint: click to travel when you are safe (attune them with E first) · <span style="color:#ffd23c">! ?</span> quests · numbered markers show your objectives. Click one to track it · <span style="color:#ffd477">◈</span> shops and <span style="color:#d8ccff">✦</span> priests when you zoom in · <span style="color:#ff9a3c">●</span> rare beasts you have heard of.</p>`;
+  if (frontTab === 'map')
+    el.innerHTML +=
+      '<div class="atlasLog">' +
+      records(true)
+        .map((r) => '<button data-locate="' + r.q.id + '">' + r.num + ' · ' + safeText(r.q.title) + '</button>')
+        .join('') +
+      '</div>';
   if (frontTab === 'map')
     mountAtlas(document.getElementById('atlas'), (id) => queueAction({ type: 'frontAction', op: 'travel', id }));
   if (frontTab === 'guide') el.innerHTML = guideHtml();
   if (frontTab === 'quests')
     el.innerHTML =
-      tasksHtml() +
+      taskBook(safeText) +
       `<p>Ancient discoveries: ${discovered().length}/${discoveries.length} · Attune waypoints and survey each region for rewards.</p>` +
       fights()
         .map((f) => f.journal?.())
@@ -149,7 +205,27 @@ export function renderFrontPanel() {
           .join('') || '<p>Discover ancient relics with E to record their stories here.</p>'
       }`;
   if (frontTab === 'forge')
-    el.innerHTML = `<p>${atForge() ? 'Forge available' : 'Stand near an attuned waypoint outside combat.'} · ${lootState.coins} coins</p>${forgeCosts.map((c, i) => `<article><div><b>${['Rare', 'Epic', 'Legendary'][i]} random equipment</b><p>${costText(c)}</p></div>${btn('craft', i, 'CRAFT', !atForge() || !canPay(c))}</article>`).join('')}<h3>Enchant equipped gear</h3>${Object.entries(
+    el.innerHTML = `<p>${atForge() ? 'Forge available' : 'Stand near an attuned waypoint outside combat.'} · ${lootState.coins} coins</p><h3>Weapons · X to use</h3>${weapons
+      .filter((w) => w.cost)
+      .map(
+        (w) =>
+          '<article class="forgeItem">' +
+          icon(w.art) +
+          '<div><b>' +
+          w.name +
+          ' · ' +
+          arts[w.id][0] +
+          '</b><p>' +
+          arts[w.id][1] +
+          '</p><small>' +
+          costText(w.cost) +
+          '</small></div>' +
+          btn('weapon', w.id, 'Forge', !atForge() || !canPay(w.cost)) +
+          '</article>',
+      )
+      .join(
+        '',
+      )}<h3>Random relics</h3>${forgeCosts.map((c, i) => `<article><div><b>${['Rare', 'Epic', 'Legendary'][i]} random equipment</b><p>${costText(c)}</p></div>${btn('craft', i, 'CRAFT', !atForge() || !canPay(c))}</article>`).join('')}<h3>Enchant equipped gear</h3>${Object.entries(
       gear,
     )
       .filter(([k, it]) => it)
@@ -162,16 +238,16 @@ export function renderFrontPanel() {
       .map((it) => `<article><div>${safeText(it.name)}</div>${btn('salvage', it.id, 'SALVAGE', !atForge())}</article>`)
       .join('')}`;
   if (frontTab === 'settings')
-    el.innerHTML = `<p>Music <input data-setting="music" type="range" min="0" max="1" step=".02" value="${frontSettings.music}"></p><p>Effects <input data-setting="fx" type="range" min="0" max="1" step=".02" value="${frontSettings.fx}"></p>${VOICES_ON ? `<p>Voices <input data-setting="voices" type="range" min="0" max="1" step=".05" value="${frontSettings.voices}"> <small>read aloud by your browser</small></p>` : ''}<p>Small map <input data-setting="mapSize" type="range" min="150" max="620" step="10" value="${frontSettings.mapSize}"></p><p>Graphics <select data-setting="quality">${['auto', 'low', 'high'].map((x) => `<option ${x === frontSettings.quality ? 'selected' : ''}>${x}</option>`).join('')}</select></p><label><input type="checkbox" data-setting="shake" ${frontSettings.shake ? 'checked' : ''}> Screen shake</label> <label><input type="checkbox" data-setting="flashes" ${frontSettings.flashes ? 'checked' : ''}> Lightning flashes</label> <label><input type="checkbox" data-setting="fps" ${frontSettings.fps ? 'checked' : ''}> FPS</label><hr><h3>Movement and spell keys</h3><div class="frontGrid">${Object.entries(
-      frontSettings.bindings,
-    )
-      .map(
-        ([k, v]) =>
-          `<label>${{ w: 'Up', a: 'Left', s: 'Down', d: 'Right' }[k] || 'Spell ' + k} <input data-bind="${k}" maxlength="1" value="${safeText(v)}" style="width:42px;text-align:center"></label>`,
-      )
-      .join(
-        '',
-      )}</div><p id="bindStatus"></p><button data-resetbind="1">RESET KEYS</button><hr><p>Host campaign saves are local to this browser. Guests keep their character while the room is open: after a lost connection the game comes back by itself, and reloading the page or opening the invite link again gives you the same character.</p>${NET.role !== 'guest' ? '<button data-save="1">SAVE CAMPAIGN</button> <button data-resume="1">RELOAD SAVED CAMPAIGN</button> <button data-export="1">EXPORT SAVE</button> <label>IMPORT SAVE <input type="file" accept=".json,application/json" data-import="1"></label>' : ''}<p id="saveStatus"></p>`;
+    el.innerHTML =
+      optionsHtml() +
+      `<h3>Movement and spell keys</h3><div class="frontGrid">${Object.entries(frontSettings.bindings)
+        .map(
+          ([k, v]) =>
+            `<label>${{ w: 'Up', a: 'Left', s: 'Down', d: 'Right' }[k] || 'Spell ' + k} <input data-bind="${k}" maxlength="1" value="${safeText(v)}" style="width:42px;text-align:center"></label>`,
+        )
+        .join(
+          '',
+        )}</div><p id="bindStatus"></p><button data-resetbind="1">RESET KEYS</button><hr><p>Host campaign saves are local to this browser. Guests keep their character while the room is open: after a lost connection the game comes back by itself, and reloading the page or opening the invite link again gives you the same character.</p>${NET.role !== 'guest' ? '<button data-save="1">SAVE CAMPAIGN</button> <button data-resume="1">RELOAD SAVED CAMPAIGN</button> <button data-export="1">EXPORT SAVE</button> <label>IMPORT SAVE <input type="file" accept=".json,application/json" data-import="1"></label>' : ''}<p id="saveStatus"></p>`;
 }
 export function frontierFrame(elapsed) {
   if (state.started && NET.role !== 'guest' && !manualMode) {
@@ -203,19 +279,41 @@ export function setupFrontierPanel() {
     Object.assign(frontSettings, JSON.parse(localStorage.getItem('riftbound-mp-settings') || '{}'));
   } catch (_) {}
   frontSettings.bindings = { ...defaultBindings, ...frontSettings.bindings };
-  if (frontSettings.quality === 'low') {
-    setRenderQuality(0.58);
-    resize();
-  }
+  applyResolution(frontSettings.quality);
   frontPanel.id = 'frontPanel';
   frontPanel.innerHTML =
-    '<section class="panel"><header><div><div class="kicker">SHATTERED FRONTIERS</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · G</button><button data-tab="quests">Journal · Q</button><button data-tab="forge">Forge · F</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Settings · O</button></nav><div id="frontContent"></div></section>';
+    '<section class="panel"><header><div><div class="kicker">FROSTFALL</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · G</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
   document.body.append(frontPanel);
   frontPanel.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.close) {
       closeFrontPanel();
+      return;
+    }
+    if (b.dataset.book) {
+      const pos = frontPanel.querySelector('.entries').scrollTop;
+      browseQuest(b.dataset.book);
+      renderFrontPanel();
+      frontPanel.querySelector('.entries').scrollTop = pos;
+      return;
+    }
+    if (b.dataset.lead) {
+      const { x, y, name } = personById(b.dataset.lead);
+      showTarget(null, pin);
+      pin.at = { x, y, name };
+      focusAtlas(pin.at);
+      openFrontPanel('map');
+      return;
+    }
+    if (b.dataset.track || b.dataset.locate) {
+      const r = records(true).find((t) => t.q.id === (b.dataset.track || b.dataset.locate));
+      if (!r) return;
+      showTarget(b.dataset.track && r.active ? null : r, pin);
+      if (b.dataset.locate && r.target) {
+        focusAtlas(r.target);
+        openFrontPanel('map');
+      } else renderFrontPanel();
       return;
     }
     if (b.dataset.tab) {
@@ -265,9 +363,9 @@ export function setupFrontierPanel() {
     if (!k) return;
     frontSettings[k] =
       e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'range' ? Number(e.target.value) : e.target.value;
+    if (e.target.type === 'range') e.target.nextElementSibling.textContent = formatValue(k, frontSettings[k]);
     if (k === 'quality') {
-      setRenderQuality(frontSettings.quality === 'low' ? 0.58 : 1);
-      resize();
+      applyResolution(frontSettings.quality);
     }
     try {
       localStorage.setItem('riftbound-mp-settings', JSON.stringify(frontSettings));
@@ -280,7 +378,7 @@ export function setupFrontierPanel() {
         old = frontSettings.bindings[k];
       if (
         !/^[a-z0-9]$/.test(v) ||
-        'mtecbgfqojkzh'.includes(v) ||
+        'mtecbgfqojkzhrx'.includes(v) ||
         Object.entries(frontSettings.bindings).some(([a, x]) => a !== k && x === v)
       ) {
         e.target.value = old;
@@ -328,6 +426,15 @@ export function setupFrontierPanel() {
     (e) => {
       const k = e.key.toLowerCase(),
         tab = { g: 'map', q: 'quests', f: 'forge', o: 'settings', h: 'guide' }[k];
+      if (pausedOptions) {
+        if (k === 'escape') {
+          e.preventDefault();
+          if (!e.repeat) closeFrontPanel();
+        }
+        e.stopImmediatePropagation();
+        return;
+      }
+      if (document.getElementById('overlay').style.display !== 'none') return;
       if (frontTab) {
         if (e.target.tagName === 'INPUT' && k !== 'escape') return;
         if (k === 'escape' || tab) {
@@ -337,18 +444,19 @@ export function setupFrontierPanel() {
             if (k === 'escape' || tab === frontTab) closeFrontPanel();
             else openFrontPanel(tab);
           }
-        } else if (!['INPUT', 'SELECT', 'BUTTON'].includes(e.target.tagName)) {
+        } else {
           e.stopImmediatePropagation();
         }
         return;
       }
+      if (e.target.tagName === 'INPUT' && k !== 'escape') return;
       if (activePanel && ['escape', 'b', 'c'].includes(k)) {
         e.preventDefault();
         e.stopImmediatePropagation();
-        togglePanel(activePanel);
+        if (!e.repeat) togglePanel(k === 'escape' ? activePanel : k === 'b' ? 'bagPanel' : 'characterPanel');
         return;
       }
-      if (tab && !e.repeat && state.started && !state.dead && !activePanel && !state.talentsPaused) {
+      if (tab && !e.repeat && state.started && !state.dead && !activePanel && !waitingForMenu()) {
         e.preventDefault();
         e.stopImmediatePropagation();
         openFrontPanel(tab);

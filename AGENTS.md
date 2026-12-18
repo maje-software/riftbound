@@ -10,7 +10,7 @@ Writing quests or dialogue: read `STORY.md` first. Keep this file up to date as 
 
 The player picks a class and race, explores, and joins one of two warring cities. **The main goal is the faction storyline**
 (eight chapters per side, ending in the raid on Seraphel); the panel "YOUR PURPOSE" always shows its next step (`mainGoal()` in
-`ui/hud.js`). Around it: the war for five banners, a dungeon, optional bosses, rare beasts, gods, mounts, shops, sky and caves.
+`ui/hud.js`). Around it: the war for five banners, two dungeons, optional bosses, rare beasts, gods, mounts, shops, sky and caves.
 
 Decisions that are easy to undo by mistake:
 
@@ -25,7 +25,7 @@ Decisions that are easy to undo by mistake:
 - Bosses must punish running in circles: they aim ahead (`encounters/predict.js`), and every hit must have a visible warning first.
 - Forests were thinned several times on request (`TREE_DENSITY`); don't add trees without being asked.
 
-Wished for later: weather that also follows the time of day, better voice acting.
+Wished for later: better voice acting.
 
 ## Where do I change…
 
@@ -94,14 +94,25 @@ Wished for later: weather that also follows the time of day, better voice acting
 | Baking a drawing into a sprite (never cut off at the edges) | `render/sprites.js` |
 | How many trees | `TREE_DENSITY` in `core/constants.js` |
 | Collision | `world/collision.js` |
-| Weather per biome (later also per time), lightning, blizzard during a fight (`storm` in its description object) | `render/weather.js` |
+| Weather per biome and time of day, lightning, blizzard during a fight (`storm` in its description object) | `render/weather.js` |
 | The snow mountain | `render/mountain.js` (place and solid outline: `world/map.js`) |
+| Painted scenery, ground textures and props | `render/landscape.js` |
+| Ground pigments and background texture generation | `render/terrain.js` / `render/terrain.worker.js` |
+| Animated hero rigs, armour and class weapons | `render/hero.js` |
+| Animated wolves, brutes, archers, undead and fiends | `render/wildlings.js` |
+| Personal boons for each Black Death arena run | `encounters/boons.js` |
+| Bear encounter roster, scaling and gap prediction | `encounters/den.js` |
+| Action bar, player frames and campaign pins | `ui/ribbon.js` |
 | How it looks: ground / trees / players / creatures / particles | `render/ground.js` / `render/trees.js` / `render/players.js` / `render/creatures.js` / `render/effects.js` |
 | Frame draw order | `render/scene.js` (canvas and zoom: `render/canvas.js`, where the camera stands: `core/camera.js`) |
 | Drawing everything that moves, loot, chests, players (any layer) | `render/actors.js` |
 | Minimap and atlas: painting / size, zoom, pins | `render/minimap.js` / `ui/mapFrame.js` |
 | The guide (H): currencies, factions, gods, mounts, secrets | `ui/guide.js` |
 | HUD: bars, hints, party frames | `ui/hud.js` |
+| Local quest log and objective tracking | `ui/tracker.js` |
+| Weapon arts and branching talents | `player/armory.js`, `ui/icons.js` |
+| Coastal paths, regional passes and wildlife | `world/relief.js`, `world/passes.js`, `render/wilds.js`, `render/pines.js` |
+| Drowned Belfry instance | `world/belfry.js`, `encounters/belfry.js`, `encounters/belfry.draw.js` |
 | Bag, gear, talents, shop windows, tooltips | `ui/panels.js` |
 | Atlas, journal, forge, settings, key bindings | `ui/frontierPanel.js` |
 | Title screen, character picker, host/join | `ui/lobby.js` |
@@ -188,6 +199,8 @@ While working, run only what you touched (these need `npm run dev`, and the ones
 | The war, soldiers, orders | `node tests/war.mjs` * |
 | Rivers, bridges, the city, placing things on the map, trees | `node tests/land.mjs` |
 | Online play / title screen | `npm run test:net` * / `npm run test:lobby` * |
+| Guest weapon arts, talent paths and the Belfry | `node tests/frostfall.mjs` * |
+| Personal arena rewards and quick potions in co-op | `node tests/ember.mjs` * |
 | Lost connections, reconnecting | `node tests/reconnect.mjs` (starts its own relay) |
 | Interface | `npm run smoke` |
 
@@ -195,6 +208,8 @@ While working, run only what you touched (these need `npm run dev`, and the ones
 - Pushing to `main` publishes the game if all tests pass on GitHub. Don't push unless asked.
 
 ## World facts
+
+Frostfall adds Saltwind Strand and Briarfall, the coastline and mountain passes in `world/relief.js`. Use current coordinates here. The gate at (1120, 3890) leads to a third pocket called `belfry`. Skills have two exclusive final paths. X uses the equipped main hand. Q opens the quest log. See `FROSTFALL.md` for tuning and controls.
 
 Map 36,951 × 16,628, spawn near `(far(1780), far(2010))`. The map was once 18,100 × 9,600; `far(v)` (`core/constants.js`) turns an old coordinate into today's, and **all numbers below are old coordinates unless marked**. Keys besides the usual ones: Z mount, H guide. Biomes west to east: Sunlit Plains, Drowned Hollow (start), Shadow Wastes (x > 7000),
 Pale Exile (> 10000, the snowy winter zone with Mount Hoarfrost, NULL's altar and the Matriarch's den), Luminous Mycelium (> 12900), Shattered Meridian (> 15500), the Deathless March (x > 31351 *today*, level 55+, from there comes the Divine Deathcharger); north: Crimson-Frost Abyss (y < 1500);

@@ -1,4 +1,5 @@
 // Frontier and wilderness scenery, frontier enemies, weather.
+import { canopy, waystone } from '../render/landscape.js';
 import { decorBuckets, decorCell, glassBorder, shadowBorder, southBorder, sporeBorder, world } from '../core/constants.js';
 import { clamp, terrainHash } from '../core/math.js';
 import { frontArtRng, terrainSeed } from '../core/seed.js';
@@ -311,7 +312,8 @@ function drawDeepLand() {
     if (o.x < cam.x - 300 || o.x > cam.x + W + 300 || o.y < cam.y - 100 || o.y > cam.y + H + 520) continue;
     const q = o.scale,
       red = worldBloodAmount();
-    if (red < 1) drawSprite(deepSprites[o.region][o.variant], o.x, o.y, q);
+    if (red < 1 && !(['plains', 'forest', 'shadow', 'pale'].includes(o.region) && canopy(o, q, o.region)))
+      drawSprite(deepSprites[o.region][o.variant], o.x, o.y, q);
     if (red > 0) {
       ctx.save();
       ctx.globalAlpha = red;
@@ -398,6 +400,10 @@ export function drawFrontierLand() {
     if (Math.abs(w.x - cam.x - W / 2) > W / 2 + 80 || Math.abs(w.y - cam.y - H / 2) > H / 2 + 100) continue;
     ctx.save();
     ctx.translate(w.x, w.y);
+    if (waystone(w, progress().waypoints.includes(w.id))) {
+      ctx.restore();
+      continue;
+    }
     ctx.strokeStyle = progress().waypoints.includes(w.id) ? '#76e8c9' : '#77848a';
     ctx.fillStyle = '#0c2027';
     ctx.lineWidth = 3;
@@ -763,6 +769,7 @@ export function setupFrontierDraw() {
       }),
     );
   for (const o of wildDecor) {
+    if (o.hidden) continue;
     const key = Math.floor(o.x / decorCell) + ',' + Math.floor(o.y / decorCell);
     if (!decorBuckets.has(key)) decorBuckets.set(key, []);
     decorBuckets.get(key).push(o);

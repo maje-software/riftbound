@@ -1,4 +1,5 @@
 // A player in the air: shadow on the ground, wings of blue wind, and the camera that zooms out with the height.
+import { frontSettings } from '../ui/frontierPanel.js';
 // Draws the current player with paint(), lifted to its height.
 import { hash2 } from '../core/math.js';
 import { input, player, state } from '../core/state.js';
@@ -69,7 +70,8 @@ export function drawInFlight(paint) {
 export function updateZoom(dt) {
   const alt = player.alt || 0,
     layer = layerOf(player.y),
-    want = state.dead ? 1 : layer === 'sky' ? 0.72 : layer === 'deep' ? 1 - alt * 0.2 : 1 - alt * 0.3,
+    base = Math.max(0.8, Math.min(1.7, Number(frontSettings.cameraZoom) || 1)),
+    want = state.dead ? 1 : base * (layer === 'sky' ? 0.72 : layer === 'deep' ? 1 - alt * 0.2 : 1 - alt * 0.3),
     now = Math.abs(want - zoom) < 0.002 ? want : zoom + (want - zoom) * (1 - Math.exp(-dt * 5));
   if (now === zoom) return;
   // The mouse keeps pointing at the same place on the screen.

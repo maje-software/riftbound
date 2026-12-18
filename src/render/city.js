@@ -1,4 +1,5 @@
 // How Hearthmere looks: cobbles, walls, houses, fountain, people. Where everything stands: world/city.js.
+import { building, realmReady } from './landscape.js';
 import { hash2 } from '../core/math.js';
 import { state } from '../core/state.js';
 import { worldBloodAmount } from '../encounters/blood.js';
@@ -10,7 +11,8 @@ import { CITY, WALL_HEIGHT, buildings, cityWalls, fountain, gateTowers, gates } 
 const SCALE = 1.5, // baked a little finer than the screen
   HALF = CITY.r + 70, // half the width of the baked picture
   UP = CITY.r + 150;
-let picture = null;
+let picture = null,
+  painted = false;
 
 function polygon(g, points, color, line) {
   g.fillStyle = color;
@@ -91,6 +93,10 @@ function paintHouse(g, b, n) {
     [lit, shade] = ROOF_COLORS[b.roof];
   g.save();
   g.translate(b.x - CITY.x, b.y - CITY.y);
+  if (building(g, b, 'sun', n)) {
+    g.restore();
+    return;
+  }
   g.fillStyle = '#0005';
   g.beginPath();
   g.ellipse(8, 0, w * 0.56, 13, 0, 0, 6.283);
@@ -410,7 +416,10 @@ const LANTERNS = [
 ];
 export function drawCity() {
   if (Math.abs(CITY.x - cam.x - W / 2) > W / 2 + HALF + 60 || Math.abs(CITY.y - cam.y - H / 2) > H / 2 + UP + 60) return;
-  picture ??= bakeCity();
+  if (!picture || painted !== realmReady) {
+    picture = bakeCity();
+    painted = realmReady;
+  }
   ctx.drawImage(picture, CITY.x - HALF, CITY.y - UP, HALF * 2, UP + HALF);
   const blood = worldBloodAmount(),
     t = state.time;

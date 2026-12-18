@@ -1,4 +1,5 @@
 // Damage dealt: blade contact, spell damage, crits, aggro, killing an enemy.
+import { trialStrike } from '../encounters/boons.js';
 import { BLADE_HIT_INTERVAL } from '../core/constants.js';
 import { addDamageNumber, burst, gameSfx, toast } from '../core/events.js';
 import { segmentHitsCircle } from '../core/math.js';
@@ -124,6 +125,7 @@ function aggroMobOnDamage(target) {
 export function dealSpellDamage(target, amount, skillIndex) {
   if (target.buried || target.friend) return 0;
   amount = criticalDamage(amount) * (target.takes || 1);
+  if (target.arenaMob) amount = trialStrike(target, amount);
   const dealt = Math.max(0, Math.min(amount, target.hp));
   if (dealt <= 0) return 0;
   gameSfx('hit');

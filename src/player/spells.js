@@ -1,4 +1,5 @@
 // Casting the five abilities and their projectiles.
+import { extraCast } from './armory.js';
 import { pocketAt } from '../core/constants.js';
 import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
 import { clamp, segmentHitsCircle } from '../core/math.js';
@@ -68,6 +69,9 @@ export function cast(index = 0) {
     player.swingSide *= -1;
     if (player.frenzyUntil > state.time) state.skillCooldowns[0] *= 0.7;
   }
+  const oldX = player.x,
+    oldY = player.y;
+  const support = (i === 4 || (i === 2 && origin === 'warrior')) && state.time - (player.foughtAt ?? -99) < 6;
   KITS[origin][i]({
     dx,
     dy,
@@ -80,6 +84,8 @@ export function cast(index = 0) {
       else player.inv = Math.max(player.inv, 0.35 + tal[1] * 0.15);
     },
   });
+  extraCast(i, sk.path, oldX, oldY);
+  if (support) gainSkillXp(i, 2);
   uiChanged('skills');
 }
 const KITS = { warrior, necromancer, mage, shadowstalker };

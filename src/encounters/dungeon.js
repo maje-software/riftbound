@@ -89,7 +89,7 @@ function dungeonLiving() {
 function dungeonPortalNear() {
   return Math.hypot(player.x - dungeonEntrance.x, player.y - dungeonEntrance.y) < 100;
 }
-function dungeonTeleport(x, y) {
+export function dungeonTeleport(x, y) {
   clearControls();
   for (const arr of [projectiles, stormZones])
     for (let i = arr.length - 1; i >= 0; i--) if (arr[i].pid === curSlot.id) arr.splice(i, 1);

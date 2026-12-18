@@ -25,14 +25,28 @@ const BIOME_WEATHER = {
 };
 // The weather right now; it eases towards the biome's weather as you walk.
 export const weather = { sun: 0, rain: 0, snow: 0, blizzard: 0, thunder: 0, embers: 0, spores: 0, dust: 0 };
+// Eight-minute solar cycle. Weather never changes combat, visibility checks or world generation.
+export function daylight() {
+  return frontSettings.cycle ? 0.5 + 0.5 * Math.cos(((state.time - 62) * Math.PI) / 240) : 1;
+}
 function weatherTarget(kind) {
   if (pocketAt(player.x, player.y)) return 0;
   // A boss fight can whip the snow of its zone into a blizzard.
   if (kind === 'blizzard') return fights().some((f) => f.storm && f.busy()) ? weatherTarget('snow') : 0;
   if (!onGround(player)) return 0; // above the clouds, or under the rock
   const weights = regionWeights(player.x, player.y);
-  // Changes over time (time of day, passing showers) belong here: scale the result by a factor of state.time.
-  return regions.reduce((sum, r, i) => sum + weights[i] * (BIOME_WEATHER[r.id][kind] || 0), 0);
+  const shower = 0.55 + 0.45 * Math.sin(state.time * 0.058 + 0.4);
+  const strength =
+    kind === 'sun'
+      ? daylight()
+      : kind === 'thunder'
+        ? shower
+        : kind === 'rain'
+          ? 0.36 + 0.64 * shower
+          : kind === 'spores'
+            ? 1 - 0.4 * daylight()
+            : 1;
+  return strength * regions.reduce((sum, r, i) => sum + weights[i] * (BIOME_WEATHER[r.id][kind] || 0), 0);
 }
 let flash = 0, // current lightning brightness
   nextBolt = 4,
@@ -238,6 +252,17 @@ export function drawWeather() {
   const red = worldBloodAmount() > 0.5,
     w = weather;
   ctx.save();
+  const day = daylight();
+  if (day < 0.99 && !red) {
+    ctx.fillStyle = 'rgba(12,19,76,' + 0.36 * (1 - day) + ')';
+    ctx.fillRect(0, 0, W, H);
+    const dusk = 1 - Math.abs(day - 0.5) * 2;
+    ctx.globalAlpha = 0.21 * dusk * dusk;
+    sunlight ??= makeSunlight();
+    ctx.drawImage(sunlight, 0, 0, W, H);
+    ctx.globalAlpha = 1;
+    if (day < 0.38) drawDrift((0.38 - day) * 2.2, '#ffed96', 44, 6, -9, 1.6, true);
+  }
   if (w.sun > 0.02 && !red) drawSun(w.sun);
   if (w.rain > 0.02) drawRain(w.rain, red ? '#e34962' : '#b9d8ee');
   if (w.snow > 0.02) drawSnow(w.snow, red ? '#ff9aa9' : '#ffffff');

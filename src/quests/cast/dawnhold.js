@@ -137,7 +137,7 @@ export const DAWNHOLD = [
     id: 'quill',
     name: 'Factor Quill',
     title: 'Counting House',
-    x: 740,
+    x: 640,
     y: 282,
     vendor: 'changer',
     voice: 'man-high',

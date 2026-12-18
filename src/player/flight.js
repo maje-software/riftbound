@@ -34,7 +34,7 @@ function blockedInAir(x, y) {
 }
 // The nearest place to stand, searched in growing circles.
 function landingSpot() {
-  for (let r = 20; r < 1500; r += 22)
+  for (let r = 20; r < 5100; r += 22)
     for (let i = 0; i < 16; i++) {
       const a = (i * 6.283) / 16 + r,
         x = player.x + Math.cos(a) * r,
@@ -75,7 +75,9 @@ export function updateFlight(dt, mx, my) {
 
   // Flying always moves forward; gliding down only where you steer.
   const steering = mx || my,
-    speed = (up ? FLIGHT.speed : FLIGHT.glide) * (player.boost > 0 ? FLIGHT.boost : 1) * (player.slowFor > 0 ? player.slowTo : 1);
+    initialSpeed =
+      (up ? FLIGHT.speed : FLIGHT.glide) * (player.boost > 0 ? FLIGHT.boost : 1) * (player.slowFor > 0 ? player.slowTo : 1);
+  let speed = initialSpeed;
   let dx = steering ? mx : up ? Math.cos(player.face) : 0,
     dy = steering ? my : up ? Math.sin(player.face) : 0;
   if (player.alt <= 0.06 && !up && (layer !== 'sky' || player.landing) && collides(player.x, player.y, player.r)) {
@@ -84,6 +86,7 @@ export function updateFlight(dt, mx, my) {
     player.landing ??= landingSpot();
     if (player.landing) {
       const d = Math.hypot(player.landing.x - player.x, player.landing.y - player.y) || 1;
+      speed = Math.min(2050, Math.max(speed, d * 4.8));
       dx = (player.landing.x - player.x) / d;
       dy = (player.landing.y - player.y) / d;
       if (d < 10) {

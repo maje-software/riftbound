@@ -1,5 +1,5 @@
 // The Skyreach: the land far below, clouds, floating islands, wind rings, sky whales and birds.
-import { OVERWORLD_WIDTH, SKY, terrainStep, world } from '../core/constants.js';
+import { OVERWORLD_WIDTH, SKY, world } from '../core/constants.js';
 import { clamp, hash2 } from '../core/math.js';
 import { player, state } from '../core/state.js';
 import { progress } from '../player/progress.js';
@@ -7,7 +7,7 @@ import { drawCombat, drawParty, drawTradersAndChests } from './actors.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { drawPerson } from './people.js';
 import { setShakeValue, shake } from './effects.js';
-import { groundTextures, terrainCanvas } from './ground.js';
+import { groundTextures, terrainCanvas, terrainStep } from './ground.js';
 import { drawLantern } from './rivers.js';
 import { layerOf } from '../world/layers.js';
 import { aeris, islandEdge, islands, windRings } from '../world/sky.js';

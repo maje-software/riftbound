@@ -8,7 +8,9 @@ export let W = innerWidth,
   renderQuality = 1,
   zoom = 1;
 export function resize() {
-  DPR = Math.min(devicePixelRatio || 1, 1, Math.sqrt(1050000 / (innerWidth * innerHeight))) * renderQuality;
+  // Auto is native at 1080p. High also supports 4K / Retina, with a bounded backing store.
+  const budget = ultra ? 8400000 : 3750000;
+  DPR = Math.min(devicePixelRatio || 1, ultra ? 2 : 1.5, Math.sqrt(budget / (innerWidth * innerHeight))) * renderQuality;
   canvas.width = Math.max(1, Math.round(innerWidth * DPR));
   canvas.height = Math.max(1, Math.round(innerHeight * DPR));
   canvas.style.width = innerWidth + 'px';
@@ -24,8 +26,11 @@ export function setZoom(z) {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'low';
 }
-function screen(p) {
-  return { x: p.x - cam.x, y: p.y - cam.y };
+let ultra = false;
+export function applyResolution(preset) {
+  ultra = preset === 'high';
+  setRenderQuality(preset === 'low' ? 0.6 : 1);
+  resize();
 }
 export let cam = { x: 0, y: 0 };
 export function setRenderQuality(v) {

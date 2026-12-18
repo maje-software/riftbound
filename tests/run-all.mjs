@@ -16,6 +16,8 @@ const suites = [
   ['co-op replay (2 players)', 'tests/coop-replay.mjs'],
   ['guarded chests, dungeon, saving', 'tests/covenant.mjs', ['--only', 'soloDungeonAndSave']],
   ['lobby: host and join from the title screen', 'tests/lobby-test.mjs', relayArgs],
+  ['arena boons and guest potions', 'tests/ember.mjs', relayArgs],
+  ['Frostfall: talents, weapon arts and the Belfry online', 'tests/frostfall.mjs', relayArgs],
   ['classes: picking and damage', 'tests/covenant.mjs', ['--only', 'classes']],
   ['classes: unique abilities', 'tests/covenant.mjs', ['--only', 'uniqueAbilities']],
   ['weather, XP, dungeon entrance', 'tests/covenant.mjs', ['--only', 'worldRules']],

@@ -16,7 +16,8 @@ import { groundY } from './layers.js';
 
 // One world-anchored boundary function drives terrain, ambience and region discovery.
 export function regionWarp(x, y) {
-  return 240 * Math.sin(y / 770) + 110 * Math.sin(y / 290 + x / 1600);
+  const d = Math.min(1, Math.max(0.21, (x - 3400) / 6100));
+  return d * (1210 * Math.sin(y / 1640 + x / 4200) + 540 * Math.sin(y / 770 - x / 2100) + 210 * Math.sin(y / 290 + x / 1600));
 }
 // How wide the soft borders are, shared with the ground painter (render/ground.js).
 export const SOUTH_BLEND = 900,
@@ -26,7 +27,7 @@ export const SOUTH_BLEND = 900,
 export function regionWeights(x, y) {
   y = groundY(y); // the sky and the caves belong to the land below or above them
   const xx = x + regionWarp(x, y),
-    yy = y + 150 * Math.sin(x / 860);
+    yy = y + crossWarp(x);
   const a = terrainSmooth(shadowBorder - TRANSITION, shadowBorder + TRANSITION, xx),
     b = terrainSmooth(whiteBorder - TRANSITION, whiteBorder + TRANSITION, xx),
     c = terrainSmooth(sporeBorder - TRANSITION, sporeBorder + TRANSITION, xx),
@@ -60,8 +61,18 @@ export const regions = [
 ];
 // The March is for seasoned heroes: its creatures are far stronger than anywhere else.
 export const MARCH_LEVEL = 45;
+export const crossWarp = (x) => 440 * Math.sin(x / 1220) + 240 * Math.sin(x / 490);
+let bordersLive = false;
+export function enableBorders() {
+  bordersLive = true;
+}
 export function regionAt(x, y) {
   y = groundY(y);
+  if (bordersLive) {
+    const dx = regionWarp(x, y);
+    y += crossWarp(x);
+    x += dx;
+  }
   return y >= southBorder && x < shadowBorder
     ? regions[7]
     : x >= marchBorder

@@ -1,4 +1,5 @@
 // The small map in its frame (drag its corner for another size, wheel to zoom, click to mark a place) and the atlas on G.
+import { records, showTarget } from './tracker.js';
 import { frontSettings, openFrontPanel, persistFrontSettings } from './frontierPanel.js';
 import { queueAction } from '../core/actions.js';
 import { clamp } from '../core/math.js';
@@ -30,7 +31,7 @@ export function mapFrame() {
   fitView(view, canvas.width, canvas.height);
   paintMap(g, canvas.width, canvas.height, view, { small: true });
   const far = frame.querySelector('.pinned');
-  if (pin.at && Math.hypot(pin.at.x - player.x, pin.at.y - player.y) < 70) pin.at = null;
+  if (pin.at && !pin.at.task && Math.hypot(pin.at.x - player.x, pin.at.y - player.y) < 70) pin.at = null;
   far.textContent = pin.at && onMap() ? `◎ ${Math.round(Math.hypot(pin.at.x - player.x, pin.at.y - player.y) / 10)} m` : '';
 }
 const zoomBy = (n) => {
@@ -47,7 +48,15 @@ const placeAt = (e, el, v) => {
 
 // ---- The atlas: the same map, large. Drag to move, wheel to zoom, click a diamond to travel --------------------------------
 const atlas = { x: 0, y: 0, scale: 0, shown: [], zoom: null }; // zoom: where the wheel is taking us { scale, px, py }
+export function focusAtlas(p) {
+  Object.assign(atlas, { x: p.x, y: p.y, scale: 0.15, zoom: null });
+}
 export function mountAtlas(el, travel) {
+  if (el.querySelector('.mapReset'))
+    el.querySelector('.mapReset').onclick = () => {
+      Object.assign(atlas, mapCentre(), { scale: 0, zoom: null });
+      moved = true;
+    };
   const c = el.querySelector('canvas'),
     tip = el.querySelector('.mapTip'),
     gg = c.getContext('2d');
@@ -115,12 +124,12 @@ export function mountAtlas(el, travel) {
     }
     const s = under(e);
     tip.style.display = s ? 'block' : 'none';
-    c.style.cursor = s?.waypoint ? 'pointer' : 'grab';
+    c.style.cursor = s?.waypoint || s?.task ? 'pointer' : 'grab';
     if (s) {
       const r = el.getBoundingClientRect();
       tip.textContent = s.name + (s.waypoint ? ' · click to travel' : '');
-      tip.style.left = e.clientX - r.left + 14 + 'px';
-      tip.style.top = e.clientY - r.top + 12 + 'px';
+      tip.style.left = Math.max(0, Math.min(e.clientX - r.left + 14, r.width - tip.offsetWidth - 9)) + 'px';
+      tip.style.top = Math.max(0, Math.min(e.clientY - r.top + 12, r.height - tip.offsetHeight - 9)) + 'px';
     }
   };
   c.onpointerup = (e) => {
@@ -128,7 +137,12 @@ export function mountAtlas(el, travel) {
     drag = null;
     if (!d || d.moved) return;
     const s = under(e);
-    if (s?.waypoint) travel(s.waypoint);
+    if (s?.task)
+      showTarget(
+        records().find((r) => r.q.id === s.task),
+        pin,
+      );
+    else if (s?.waypoint) travel(s.waypoint);
     else
       pin.at =
         pin.at && Math.hypot(pin.at.x - placeAt(e, c, atlas).x, pin.at.y - placeAt(e, c, atlas).y) < 400

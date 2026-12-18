@@ -1,6 +1,8 @@
 // Queue of player actions (cast, dash, buy...) and the switch that applies them.
+import { useArt, specialise } from '../player/armory.js';
+import { chooseBoon } from '../encounters/boons.js';
 import { emit } from './events.js';
-import { curSlot, localSlot, player, state } from './state.js';
+import { bag, curSlot, localSlot, player, state } from './state.js';
 import { frontAction } from '../items/forge.js';
 import { equipRelic, usePotion } from '../items/gear.js';
 import { buyOffer, closeShop } from '../items/shop.js';
@@ -46,6 +48,12 @@ function applyAction(a) {
     case 'buy':
       buyOffer(a.index);
       break;
+    case 'weapon':
+      useArt();
+      break;
+    case 'specialise':
+      specialise(a.tree, a.node);
+      break;
     case 'talent':
       spendTalent(a.tree, a.node);
       break;
@@ -57,6 +65,12 @@ function applyAction(a) {
       break;
     case 'closeShop':
       if (state.shopOpen) closeShop();
+      break;
+    case 'boon':
+      chooseBoon(a);
+      break;
+    case 'quickHeal':
+      if (!state.talentsPaused && !state.shopOpen && !state.won) usePotion(bag.findIndex((it) => it.id === 'item_potion_001'));
       break;
     case 'usePotion':
       usePotion(a.index);

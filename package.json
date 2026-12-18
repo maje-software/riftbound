@@ -1,7 +1,7 @@
 {
   "name": "riftbound",
   "version": "1.0.0",
-  "description": "RIFTBOUND — The Last Ember, browser action-RPG",
+  "description": "RIFTBOUND \u2014 The Last Ember, browser action-RPG",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -18,7 +18,9 @@
     "test:lobby": "node tests/lobby-test.mjs",
     "test:depth": "node tests/deep-wilds.mjs",
     "test:covenant": "node tests/covenant.mjs",
-    "test:structure": "node tests/structure.mjs"
+    "test:structure": "node tests/structure.mjs",
+    "start": "node server/play.js",
+    "release": "npm run build && node scripts/release.mjs"
   },
   "type": "module",
   "devDependencies": {

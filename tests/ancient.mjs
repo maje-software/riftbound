@@ -30,6 +30,8 @@ async function solo() {
     const shootAt = t => { me.energy = 100; for (let i = 0; i < 80 && t.hp > 0; i++) { D.aim(t.x, t.y); if (i % 30 === 0) D.cast(0); D.step(dt); } };
     // Kill the frost cub, then the mother: one living cub and one spirit must come to her.
     D.teleport(den.x, den.y + 120); D.step(dt, 2); D.interact(); D.step(dt, 110);
+    const phaseScale=Math.round(16660*(1+.04*(me.level-1)));
+    out.cubHP=P.enemies.filter(e=>e.kind==='matriarchCub').every(c=>c.max===Math.round(3220*(1+.04*(me.level-1))));
     const mob = k => P.enemies.find(e => e.kind === k && e.hp > 0), calm = () => { for (const e of P.enemies) if (e.matriarchMob) { e.act = 'walk'; e.buried = false; for (const k in e.ai) if (typeof e.ai[k] === 'number') e.ai[k] = 999; } };
     calm(); const frost = P.enemies.find(e => e.gift === 'frost'); frost.hp = 1; D.teleport(frost.x - 70, frost.y); shootAt(frost); calm(); const m = mob('matriarch'); m.hp = 1; D.teleport(m.x + 150, m.y); shootAt(m);
     const bag = P.bag.length;
@@ -37,10 +39,14 @@ async function solo() {
     let safeScene = true, cried = false; for (let i = 0; i < 60 * 12 && A.state === 'farewell'; i++) { D.step(dt); safeScene &&= me.hp === me.max; cried ||= A.cubs.every(c => c.crying && dist(c, A.body) < 130); if (i % 40 === 0) D.render(); }
     Object.assign(out, { safeScene, cried, awake: A.state === 'fighting' && !!spirit() });
 
-    const quiet = () => { const e = spirit(); Object.assign(e, { x: den.x, y: den.y, act: 'walk' }); for (const k of ['next', 'shards', 'chains', 'freeze', 'phantoms', 'howl']) e.ai[k] = 999; A.hazards.length = 0; me.slowFor = 0; return e; };
-    const cast = (kind, x, y) => { const e = quiet(); D.keys({}); D.moveTo(null); D.teleport(x, y); e.face = Math.atan2(y - e.y, x - e.x); e.ai[kind] = 0; e.ai.next = 0; D.step(dt); for (const k of ['next', 'shards', 'chains', 'freeze', 'phantoms', 'howl']) e.ai[k] = 999; return A.hazards.map(h => ({ ...h })); };
+    const quiet = () => { const e = spirit(); Object.assign(e, { x: den.x, y: den.y, act: 'walk' }); for (const k of ['next', 'shards', 'chains', 'freeze', 'phantoms', 'howl', 'rime']) e.ai[k] = 999; A.hazards.length = 0; me.slowFor = 0; return e; };
+    const cast = (kind, x, y) => { const e = quiet(); D.keys({}); D.moveTo(null); D.teleport(x, y); e.face = Math.atan2(y - e.y, x - e.x); e.ai[kind] = 0; e.ai.next = 0; D.step(dt); for (const k of ['next', 'shards', 'chains', 'freeze', 'phantoms', 'howl', 'rime']) e.ai[k] = 999; return A.hazards.map(h => ({ ...h })); };
     const lose = (steps, each = () => {}) => { me.hp = me.max; me.inv = 0; for (let i = 0; i < steps; i++) { each(i); D.step(dt); } return Math.round(me.max - me.hp); };
 
+    out.phaseHP=spirit().max===phaseScale&&spirit().takes===1.2;
+    {const e=quiet();D.teleport(den.x+340,den.y);e.ai.rime=.01;e.ai.next=0;D.step(dt,2);
+     const rings=A.hazards.filter(h=>h.kind==='rime');out.alternates=rings.length===3&&Math.abs(rings[0].gap-rings[1].gap)>.67&&Math.abs(rings[0].gap-rings[2].gap)<.001;D.render();
+     e.ai.howl=0;D.teleport(e.x+12,e.y);D.step(dt,1);out.overlapRoar=A.hazards.some(h=>h.kind==='howl');}
     // Three shards: standing still is hit, stepping aside is not.
     out.shards = cast('shards', den.x, den.y + 420).length; out.shardStay = lose(150);
     cast('shards', den.x, den.y + 420); D.keys({ d: true }); out.shardWalk = lose(150); D.keys({});
@@ -48,7 +54,7 @@ async function solo() {
     quiet(); D.teleport(den.x - 250, den.y + 380); D.keys({ d: true }); D.step(dt, 30); { const e = spirit(); e.ai.shards = 0; e.ai.next = 0; D.step(dt); e.ai.shards = e.ai.next = 999; } out.shardLead = lose(120); D.keys({});
     // Too close: a roar that hits and pushes away. From range nothing happens.
     cast('howl', den.x, den.y + 120); out.howlClose = lose(70); out.pushed = Math.round(dist(me, den)); out.howlFar = cast('howl', den.x, den.y + 260).length;
-    // Chains: 20% slower, broken by running, painful if you stay.
+    // Chains: 50% slower, broken by running, painful if you stay.
     const speed = () => { const from = { x: me.x, y: me.y }; D.step(dt, 30); return dist(me, from); };
     quiet(); D.teleport(den.x - 200, den.y + 350); D.keys({ d: true }); const free = speed(); D.keys({});
     cast('chains', den.x, den.y + 350); D.step(dt, 60); D.keys({ d: true }); D.step(dt, 5); out.slowed = +(speed() / free).toFixed(2); me.hp = me.max; let n = 0; while (A.hazards.length && n++ < 400) D.step(dt); out.brokeAfter = +(n / 60).toFixed(1); out.chainRun = me.max - me.hp; D.keys({});
@@ -80,12 +86,14 @@ async function solo() {
   await b.close();
   check(r.scene && r.ghosts === '0,1', `death scene ${r.scene}, living and ghost cubs ${r.ghosts}`);
   check(r.safeScene && r.cried, `scene: nobody is hurt ${r.safeScene}, both cubs cry at her side ${r.cried}`);
+  check(r.phaseHP&&r.cubHP,'scaled health or enrage multiplier incorrect');
+  check(r.alternates&&r.overlapRoar,'rime timer or overlapping melee response failed');
   check(r.awake, 'the spirit did not awaken');
   check(r.shards === 3 && r.shardStay > 0 && r.shardWalk === 0, `shards ${r.shards}: stay ${r.shardStay}, walk ${r.shardWalk}`);
   check(r.shardLead > 0, 'ice shards missed somebody who kept walking straight on');
   check(r.phantomShards === 4 && r.cubShards >= 70, `shards thrown by the phantom cubs: ${r.phantomShards}, with frozen time ${r.cubShards}`);
   check(r.howlClose > 0 && r.pushed > 200 && r.howlFar === 0, `roar: close ${r.howlClose}, pushed to ${r.pushed}, from range ${r.howlFar}`);
-  check(Math.abs(r.slowed - 0.65) < 0.03, `chains slow to ${r.slowed}`);
+  check(Math.abs(r.slowed - 0.5) < 0.03, `chains slow to ${r.slowed}`);
   check(r.brokeAfter < 3 && r.chainRun === 0 && r.chainStay > 0 && r.chainDodge === 0, `chains: broken after ${r.brokeAfter} s, run ${r.chainRun}, stay ${r.chainStay}, left in time ${r.chainDodge}`);
   check(r.freezeStay > 0 && r.walked === 0, `frozen time: stay ${r.freezeStay}, ${r.walked} of 24 walks to the light failed`);
   check(r.trails >= 40 && r.overlap === 0, `phantom trails during frozen time: ${r.trails}, over safe zones: ${r.overlap}`);

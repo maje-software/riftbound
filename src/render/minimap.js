@@ -1,6 +1,9 @@
 // The map: painting any part of the world with its signs (the small map in the corner and the atlas share this), and the dark
+import { bells, bellDoor } from '../world/belfry.js';
+import { reliefAtlas } from './wilds.js';
+import { records } from '../ui/tracker.js';
 // edges of the screen. The frame around the small map, its size and zoom: ui/mapFrame.js.
-import { DUNGEON_BOUNDS, OVERWORLD_WIDTH, pocketAt, terrainStep, world } from '../core/constants.js';
+import { DUNGEON_BOUNDS, OVERWORLD_WIDTH, pocketAt, world } from '../core/constants.js';
 import { clamp } from '../core/math.js';
 import { localSlot, player, slots, state } from '../core/state.js';
 import { worldBloodAmount } from '../encounters/blood.js';
@@ -17,11 +20,12 @@ import { MAW_ARENA, MAW_CHOIR, MAW_HALLS } from '../world/sanctuary.js';
 import { strongholds } from '../world/strongholds.js';
 import { waypoints } from '../world/waypoints.js';
 import { H, W, cam, ctx, zoom } from './canvas.js';
-import { groundTextures, terrainCanvas } from './ground.js';
+import { groundTextures, terrainCanvas, terrainStep } from './ground.js';
 import { weather } from './weather.js';
 
 // ---- The sheet: terrain, rivers, roads and walls, painted once -------------------------------------------------------------
-let sheet = null;
+let sheet = null,
+  sheetStep;
 const SHEET = 2400;
 function makeSheet() {
   const c = terrainCanvas(SHEET, Math.round((SHEET * world.h) / OVERWORLD_WIDTH)),
@@ -76,6 +80,7 @@ function makeSheet() {
     g.fill();
     g.stroke();
   }
+  reliefAtlas(g);
   return c;
 }
 
@@ -177,7 +182,10 @@ function questGivers() {
 // Paints the part of the world around (view.x, view.y), view.scale pixels per unit of the world, w × h pixels big.
 // Returns the signs with a name, for pointing at them: [{ x, y, name, waypoint }].
 export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
-  sheet ??= makeSheet();
+  if (!sheet || sheetStep !== terrainStep) {
+    sheet = makeSheet();
+    sheetStep = terrainStep;
+  }
   const named = [],
     X = (x) => w / 2 + (x - view.x) * view.scale,
     Y = (y) => h / 2 + (groundY(y) - view.y) * view.scale,
@@ -186,7 +194,7 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
     pocket = pocketAt(player.x, player.y),
     blood = worldBloodAmount();
   g.save();
-  g.fillStyle = '#0b1520';
+  g.fillStyle = pocket ? '#0b1520' : '#14374a';
   g.fillRect(0, 0, w, h);
   const put = (x, y, name, draw, extra) => {
     const px = X(x),
@@ -225,7 +233,15 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
   if (pocket) {
     // A simple plan of the halls inside.
     g.fillStyle = pocket === 'maw' ? '#d9c79a' : '#2f5b41';
-    if (pocket === 'maw') {
+    if (pocket === 'belfry') {
+      for (const [i, o] of bells.entries()) {
+        g.fillStyle = i > bellDoor.open ? '#243241' : '#356477';
+        g.beginPath();
+        g.arc(X(o.x), Y(o.y), o.r * view.scale, 0, 6.284);
+        g.fill();
+        if (i > 0 && i <= bellDoor.open) g.fillRect(X(bells[i - 1].x), Y(o.y - 90), 1170 * view.scale, 180 * view.scale);
+      }
+    } else if (pocket === 'maw') {
       for (const [l, t, r, b] of MAW_HALLS) g.fillRect(X(MAW_ARENA.x + l), Y(t), (r - l) * view.scale, (b - t) * view.scale);
       for (const o of [MAW_CHOIR, MAW_ARENA]) {
         g.beginPath();
@@ -282,6 +298,34 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
         put(e.x, e.y, '', (x, y) =>
           dot(g, x, y, e.kind === 'elite' ? 3.4 : 2.2, e.friend ? (e.side === 'sun' ? '#f0a93c' : '#a695ff') : '#ff4a5c'),
         );
+  if (!pocket && layer === 'ground') {
+    const drawn = [];
+    for (const r of records()
+      .slice()
+      .sort((a, b) => Number(b.active) - Number(a.active))) {
+      for (const o of r.points) {
+        const px = X(o.x),
+          py = Y(o.y);
+        if (!seen(px, py) || drawn.some((p) => Math.hypot(px - p.x, py - p.y) < (p.id === r.num ? 14 : 9))) continue;
+        drawn.push({ x: px, y: py, id: r.num });
+        const color = r.active ? '#9bffe4' : '#ffe58c';
+        const rad = small ? 6 : 9;
+        g.lineWidth = r.active ? 2.5 : 1.6;
+        g.strokeStyle = color;
+        g.fillStyle = r.active ? '#083e3a' : '#49301c';
+        g.beginPath();
+        g.arc(px, py, rad, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillStyle = color;
+        g.font = 'bold ' + (small ? 10 : 12) + 'px sans-serif';
+        g.fillText(String(r.num), px, py + 0.5);
+        named.push({ x: px, y: py, task: r.q.id, name: r.q.title + ' · ' + r.text });
+      }
+    }
+  }
   // What the screen shows.
   if (!names || view.scale > 0.03) {
     g.strokeStyle = '#ffffff88';
@@ -289,7 +333,7 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
     g.strokeRect(X(cam.x), Y(cam.y), W * view.scale, H * view.scale);
   }
   if (pin.at && layer === 'ground' && !pocket) {
-    g.strokeStyle = '#ff9cf0';
+    g.strokeStyle = pin.at.task ? '#bffff0' : '#ff9cf0';
     g.lineWidth = 2;
     g.setLineDash([5, 5]);
     g.beginPath();
@@ -297,7 +341,7 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
     g.lineTo(X(pin.at.x), Y(pin.at.y));
     g.stroke();
     g.setLineDash([]);
-    dot(g, X(pin.at.x), Y(pin.at.y), 5 + Math.sin(performance.now() / 200), '#ff9cf0');
+    if (!pin.at.task) dot(g, X(pin.at.x), Y(pin.at.y), 5 + Math.sin(performance.now() / 200), '#ff9cf0');
   }
   for (const s of slots)
     if (s !== localSlot && !s.sim.dead && pocketAt(s.avatar.x, s.avatar.y) === pocket)
@@ -307,6 +351,8 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
   return named;
 }
 const regionNames = () => [
+  [6600, 6120, 'BRIARFALL', '#ffd587'],
+  [2170, 2900, 'SALTWIND STRAND', '#8ffaea'],
   [3000, 7000, 'SUNLIT PLAINS', '#e6f0b0'],
   [8600, 5000, 'DROWNED HOLLOW', '#b8dfe8'],
   [5600, 1250, 'CRIMSON-FROST ABYSS', '#ff9ab0'],
@@ -320,12 +366,12 @@ const regionNames = () => [
 export const regionList = () => regions.map((r) => r.name);
 // Keeps a view inside the world.
 export function fitView(view, w, h) {
-  view.scale = clamp(view.scale, Math.max(w / OVERWORLD_WIDTH, h / world.h) * 0.999, 0.4);
+  view.scale = clamp(view.scale, Math.max(w / OVERWORLD_WIDTH, h / world.h) * 0.94, 0.4);
   const hw = w / 2 / view.scale,
     hh = h / 2 / view.scale;
   if (!pocketAt(player.x, player.y)) {
-    view.x = clamp(view.x, hw, Math.max(hw, OVERWORLD_WIDTH - hw));
-    view.y = clamp(view.y, hh, Math.max(hh, world.h - hh));
+    view.x = hw * 2 > OVERWORLD_WIDTH ? OVERWORLD_WIDTH / 2 : clamp(view.x, hw, OVERWORLD_WIDTH - hw);
+    view.y = hh * 2 > world.h ? world.h / 2 : clamp(view.y, hh, world.h - hh);
   }
   return view;
 }

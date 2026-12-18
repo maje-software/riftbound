@@ -12,7 +12,9 @@ export function playNatureVoice(i) {
   if (audioMuted) return;
   try {
     if (natureVoiceAudio) natureVoiceAudio.pause();
-    natureVoiceAudio = new Audio((import.meta.env?.BASE_URL || './') + 'assets/nature-voice-' + i + '.mp3');
+    natureVoiceAudio = new Audio(
+      globalThis.__riftArt?.['nature-voice-' + i] || (import.meta.env?.BASE_URL || './') + 'assets/nature-voice-' + i + '.mp3',
+    );
     natureVoiceAudio.volume = Math.min(0.85, frontSettings.fx);
     natureVoiceAudio.play().catch(() => {});
   } catch (_) {}
@@ -22,7 +24,10 @@ export function playBloodScreech() {
   noise(1.4, 0.14, 950);
   tone(58, 29, 1.5, 0.18, 'sine');
 }
-const bloodVoiceData = Array.from({ length: 8 }, (_, i) => `assets/blood-voice-${i}.mp3`);
+const bloodVoiceData = Array.from(
+  { length: 8 },
+  (_, i) => globalThis.__riftArt?.['blood-voice-' + i] || `assets/blood-voice-${i}.mp3`,
+);
 const bloodVoiceBuffers = [];
 export let bloodVoiceLoading = false,
   bloodVoiceSource = null;

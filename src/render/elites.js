@@ -1,6 +1,6 @@
 // How elite enemies look: knights, beasts, wraiths, golems, riders, the bone wyrm. Their data: enemies/roster.js.
 import { clamp } from '../core/math.js';
-import { state } from '../core/state.js';
+import { mouseWorld, state } from '../core/state.js';
 import { colorOf } from '../enemies/elites.js';
 import { ROSTER } from '../enemies/roster.js';
 import { ctx } from './canvas.js';
@@ -69,17 +69,22 @@ function paintKnight(style, t, hit, act) {
     plate = hit ? '#fff' : c.plate,
     cape = Math.sin(t * 3) * 3,
     arm = act ? Math.sin(t * 12) * 1.4 : -0.45 + Math.sin(t * 2) * 0.05;
+  ctx.translate(0, Math.sin(t * 2) * 0.85);
+  line('#21162b', 2.6, [-22 + cape, 12], [-6, -14], [7, -12], [0, 15], [-22 + cape, 12]);
   shape(c.cloth, [-8, -14], [5, -14], [0, 13], [-12 + cape * 0.4, 15], [-23 + cape, 12]);
   ctx.fillStyle = c.dark;
   ctx.fillRect(-8, 3, 6, 12 + Math.sin(t * 8) * 1.5);
   ctx.fillRect(2, 3, 6, 12 - Math.sin(t * 8) * 1.5);
   shape(c.trim, [-9, 14], [-9, 9], [-2, 9], [-1, 15]);
   shape(c.trim, [1, 15], [2, 9], [8, 9], [9, 14]);
+  shape('#241529', [-13, 7], [-14, -11], [0, -17], [14, -11], [13, 7], [0, 12]);
   shape(plate, [-11, 6], [-12, -10], [0, -15], [12, -10], [11, 6], [0, 10]);
   shape(c.dark, [2, 9], [4, -13], [12, -10], [11, 6]);
   line(c.trim, 1.6, [-11, 6], [0, 10], [11, 6]);
   line(c.trim, 1.6, [-8, -9], [0, -3], [8, -9]);
   glowing(c.glow, 9, () => oval(0, -3, 2.6, 2.6, c.glow));
+  oval(-11, -10, 8, 6.5, '#211828', -0.4);
+  oval(11, -10, 8, 6.5, '#211828', 0.4);
   oval(-11, -10, 6.5, 5, plate, -0.4);
   oval(11, -10, 6.5, 5, c.dark, 0.4);
   shape(c.trim, [-16, -11], [-13, -19], [-8, -13]);
@@ -95,8 +100,11 @@ function paintKnight(style, t, hit, act) {
     ctx.arc(0, -22, 8.4, Math.PI, 6.283);
     ctx.fill();
   } else {
+    shape('#251825', [-10, -12], [-10, -23], [-5, -30], [5, -30], [10, -23], [10, -13], [0, -9]);
     shape(plate, [-8, -13], [-8.5, -22], [-4, -28], [4, -28], [8.5, -22], [8, -13], [0, -10]);
     shape(c.dark, [1, -11], [3, -28], [8.5, -22], [8, -13]);
+    shape(c.trim, [-8, -22], [-4, -27], [1, -27], [-1, -24]);
+    line(c.trim, 1.6, [1, -28], [1, -22]);
     ctx.fillStyle = c.hollow ? '#fffbe0' : '#120d14';
     ctx.fillRect(-5.5, -21, 12, 3.4);
     ctx.fillRect(-0.8, -19, 2.4, 7);
@@ -108,8 +116,10 @@ function paintKnight(style, t, hit, act) {
   }
   paintCrest(c, t);
   if (c.shield) {
+    shape('#1c1422', [-22, -13], [-6, -17], [-4, 5], [-13, 15], [-22, 5]);
     shape(c.dark, [-20, -12], [-7, -15], [-6, 4], [-13, 13], [-20, 4]);
     shape(plate, [-18.5, -10], [-8.5, -12.5], [-7.5, 3], [-13, 10], [-18.5, 3]);
+    shape(c.cloth, [-17, -9], [-10, -11], [-9, 3], [-13, 8], [-17, 3]);
     glowing(c.glow, 6, () => oval(-13, -2, 3.4, 3.4, c.glow));
     for (let i = 0; i < 8; i++) {
       const x = Math.cos(i * 0.785),
@@ -125,6 +135,7 @@ function paintKnight(style, t, hit, act) {
 }
 
 const BEASTS = {
+  hound: { fur: '#bdb8e4', dark: '#3c2d68', light: '#e1d9ff', glow: '#ffc366', body: [20, 10], ribs: true },
   bull: { fur: '#c89236', dark: '#7d5518', light: '#ffe19a', horns: 'bull', mane: '#8a5a1c', glow: '#ffe07a', body: [27, 15] },
   maw: { fur: '#2a2234', dark: '#15101d', light: '#6f5a8c', horns: 'lantern', glow: '#ffd76a', body: [25, 12] },
   stag: { fur: '#dfeaf4', dark: '#93a9c2', light: '#ffffff', horns: 'stag', glow: '#9be0ff', body: [23, 11] },
@@ -189,6 +200,8 @@ function paintBeast(style, t, hit, act) {
 }
 
 const WRAITHS = {
+  weaver: { robe: '#385381', dark: '#141933', glow: '#93ebff', face: '#0e1538', wings: '#647ea2' },
+  reaper: { robe: '#85428e', dark: '#371a4d', glow: '#ff9ac8', face: '#f7ddeb', held: 'scythe' },
   bog: { robe: '#3a4a2c', dark: '#1c2716', glow: '#b6ff7a', face: '#7f9a5a' },
   grave: { robe: '#22383a', dark: '#101d20', glow: '#8fffe0', face: '#dcd6c0', held: 'scythe' },
   ember: { robe: '#4a1f18', dark: '#220e10', glow: '#ff8a3c', face: '#2c1512', held: 'censer' },
@@ -238,6 +251,7 @@ function paintWraith(style, t, hit, act) {
   });
 }
 const GOLEMS = {
+  colossus: { rock: '#706078', dark: '#251d33', light: '#ffca64' },
   spore: { rock: '#3a5a4c', dark: '#1d332c', light: '#7dffb8', caps: true },
   glass: { rock: '#d69a5c', dark: '#8a5636', light: '#fff0c9' },
 };
@@ -318,6 +332,11 @@ function paintRider(style, t, hit, act, fighting) {
   ctx.scale(0.86, 0.86);
   paintKnight(style, t, hit, act);
 }
+export function drawTrialSpirit(kind, t, hit, act) {
+  if (kind === 0) paintBeast('hound', t, hit, act);
+  else if (kind === 3) paintGolem('colossus', t, hit, act);
+  else paintWraith(kind === 1 ? 'weaver' : 'reaper', t, hit, act);
+}
 const PAINT = {
   ...{ knight: paintKnight, beast: paintBeast, wraith: paintWraith, golem: paintGolem },
   ...{ demon: paintDemon, wyrm: paintWyrm, rider: paintRider },
@@ -355,6 +374,15 @@ export function drawElite(e) {
     ctx.strokeStyle = color;
     ctx.lineWidth = 1;
     ctx.strokeRect(-30.5, top - 0.5, 61, 7);
+  }
+  if (
+    e.friend &&
+    !fighting &&
+    ['sunguard', 'moonguard'].includes(e.type) &&
+    !(mouseWorld.known && Math.hypot(mouseWorld.x - e.x, mouseWorld.y - e.y) < e.r * 1.6)
+  ) {
+    ctx.restore();
+    return;
   }
   ctx.textAlign = 'center';
   ctx.font = `bold ${d.xp >= 30 ? 12 : 10}px Georgia`;

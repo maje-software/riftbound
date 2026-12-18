@@ -1,0 +1,224 @@
+// Coast samples and mountain footprints are shared by walking, map painting, and the field renderer.
+import { OVERWORLD_WIDTH as W, world } from '../core/constants.js';
+import { hash2 } from '../core/math.js';
+const H = world.h;
+export const districts = [
+  { id: 'salt', name: 'Saltwind Strand', x: 1320, y: 4020, rx: 1230, ry: 860, color: '#68e2e6' },
+  { id: 'fen', name: 'Briarfall', x: 6220, y: 5930, rx: 1550, ry: 1060, color: '#ffab46' },
+];
+export const belfryGate = { x: 1120, y: 3890 };
+export function districtAt(x, y) {
+  for (const o of districts)
+    if (Math.abs(x - o.x) < 1.15 * o.rx && Math.abs(y - o.y) < 1.15 * o.ry) {
+      const a = Math.atan2(y - o.y, x - o.x);
+      if (Math.hypot((x - o.x) / o.rx, (y - o.y) / o.ry) < 1 + 0.09 * Math.sin(a * 5) + 0.06 * Math.sin(a * 8)) return o;
+    }
+}
+export const peaks = [],
+  coastline = [],
+  edges = [];
+const mountains = [
+  [
+    [1950, 1600],
+    [3300, 1960],
+    [4700, 1800],
+    [5840, 2380],
+    [7900, 2200],
+    [9400, 2700],
+  ],
+  [
+    [1740, 6110],
+    [3000, 5800],
+    [3610, 5100],
+    [4380, 4920],
+    [4550, 4350],
+  ],
+  [
+    [4480, 7300],
+    [5400, 6720],
+    [7300, 6990],
+    [7820, 6020],
+    [9000, 5370],
+  ],
+  [
+    [8810, 1380],
+    [10100, 1980],
+    [10050, 3880],
+    [9600, 5080],
+  ],
+  [
+    [1380, 12980],
+    [2920, 11500],
+    [4420, 10990],
+    [5300, 10590],
+    [7140, 10900],
+  ],
+  [
+    [3950, 14330],
+    [6640, 14700],
+    [8020, 15100],
+    [9410, 14320],
+  ],
+  [
+    [12190, 990],
+    [14950, 1620],
+    [15420, 3010],
+    [17690, 3430],
+    [18320, 4960],
+  ],
+  [
+    [12440, 5900],
+    [13800, 6220],
+    [14700, 7420],
+    [14100, 8750],
+  ],
+  [
+    [16400, 9200],
+    [17260, 10340],
+    [17860, 11860],
+    [19610, 12720],
+    [21050, 12900],
+  ],
+  [
+    [12790, 11960],
+    [13340, 13700],
+    [15600, 14300],
+    [16820, 14990],
+  ],
+  [
+    [17950, 6400],
+    [18210, 7300],
+    [17400, 8590],
+  ],
+  [
+    [19860, 3100],
+    [21040, 3810],
+    [21460, 6450],
+    [20200, 6860],
+  ],
+  [
+    [24420, 1850],
+    [25420, 4450],
+    [27520, 5230],
+    [27970, 7130],
+  ],
+  [
+    [24100, 8990],
+    [25830, 8590],
+    [27060, 9910],
+    [26850, 11560],
+    [24720, 13420],
+    [24240, 14980],
+  ],
+  [
+    [29560, 2180],
+    [31050, 3560],
+    [32800, 4210],
+    [33380, 6090],
+  ],
+  [
+    [30620, 8290],
+    [29930, 10430],
+    [31520, 11700],
+    [32240, 13840],
+  ],
+  [
+    [33220, 9460],
+    [34110, 9250],
+    [35140, 8060],
+    [35600, 7390],
+  ],
+];
+function get(a, n) {
+  const v = Math.max(0, Math.min(a.length - 1.001, n / 55)),
+    i = Math.floor(v);
+  return a[i] + (a[i + 1] - a[i]) * (v - i);
+}
+export function atSea(x, y, r = 0) {
+  if (!edges.length || x > W || y > H) return false;
+  return (
+    (y < 3200 && y - r < get(edges[0], x)) ||
+    (y > H - 3200 && H - y - r < get(edges[1], x)) ||
+    (x < 3200 && x - r < get(edges[2], y)) ||
+    (x > W - 3200 && W - x - r < get(edges[3], y))
+  );
+}
+export function buildRelief(keep, clear, wall) {
+  peaks.length = edges.length = coastline.length = 0;
+  for (let j = 0; j < 4; j++) {
+    const L = j < 2 ? W : H,
+      arr = [],
+      points = [];
+    for (let i = 0; i <= Math.ceil(L / 55); i++) {
+      const t = i * 55,
+        n = t + j * 7760,
+        k = j < 2 ? 1 : 0.59;
+      let a =
+        140 +
+        k *
+          (480 +
+            270 * Math.sin(n / 825) +
+            250 * Math.sin(n / 1330) +
+            130 * Math.sin(n / 350) +
+            70 * Math.cos(n / 91) +
+            hash2(i, j) * 67);
+      a += 1650 * Math.exp(-Math.min(t, L - t) / 1100);
+      for (const [p, h, w] of [
+        [
+          [8550, 1040, 1140],
+          [17010, 1410, 1030],
+          [23760, 1240, 1530],
+          [33700, 1550, 1950],
+        ],
+        [
+          [2930, 1730, 1200],
+          [12060, 1490, 1820],
+          [25740, 2380, 2100],
+          [32500, 1260, 1170],
+        ],
+        [
+          [3660, 470, 700],
+          [12770, 830, 850],
+        ],
+        [
+          [4950, 940, 980],
+          [11490, 1370, 990],
+        ],
+      ][j])
+        a += h * Math.exp(-(((t - p) / w) ** 2));
+      for (const p of keep) {
+        const delta = Math.abs((j < 2 ? p.x : p.y) - t);
+        if (delta > 3800) continue;
+        const d = [p.y, H - p.y, p.x, W - p.x][j],
+          b = p.margin || 180;
+        a = Math.min(a, d - b + Math.max(0, delta - b) * 1.05);
+      }
+      a = Math.min(3020, Math.max(12, a));
+      arr.push(a);
+      points.push(j < 2 ? [Math.min(t, L), j ? H - a : a] : [j === 2 ? a : W - a, Math.min(t, L)]);
+    }
+    edges.push(arr);
+    coastline.push(points);
+  }
+  for (const [idx, line] of mountains.entries())
+    for (let i = 1; i < line.length; i++) {
+      const [x1, y1] = line[i - 1],
+        [x2, y2] = line[i],
+        n = Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 154);
+      for (let m = 0; m < n; m++) {
+        const seed = hash2(idx * 981 + i, m + 17),
+          r = 105 + seed * 64;
+        const x = x1 + ((x2 - x1) * m) / n + 65 * Math.sin(m * 0.9),
+          y = y1 + ((y2 - y1) * m) / n + 67 * Math.sin(m * 1.45);
+        if (
+          atSea(x, y, r + 100) ||
+          !clear(x, y, r) ||
+          keep.some((p) => Math.abs(p.x - x) < r + (p.margin || 145) && Math.abs(p.y - y) < r + (p.margin || 145))
+        )
+          continue;
+        peaks.push({ x, y, r, seed });
+        wall({ x: x - 2, y, x2: x + 2, y2: y, r });
+      }
+    }
+  peaks.sort((a, b) => a.y - b.y);
+}

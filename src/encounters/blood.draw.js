@@ -1,4 +1,5 @@
 // Blood God Amathis: drawing, cinematic, moons.
+import { seal } from '../render/landscape.js';
 import { clamp, hash2 } from '../core/math.js';
 import { state } from '../core/state.js';
 import { beamSegments, blood, eclipseGap, eclipseRadius, worldBloodAmount } from './blood.js';
@@ -111,45 +112,47 @@ export function drawBloodGround() {
   if (a && Math.abs(a.x - cam.x - W / 2) < W / 2 + 100 && Math.abs(a.y - cam.y - H / 2) < H / 2 + 100) {
     ctx.save();
     ctx.translate(a.x, a.y);
-    ctx.fillStyle = '#150a13';
-    ctx.strokeStyle = '#643044';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(0, 0, 39, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.strokeStyle = blood.state === 'hidden' ? '#a43e52' : '#f34d66';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (let i = 0; i <= 8; i++) {
-      const p = (i * Math.PI * 3) / 4;
-      const x = Math.cos(p) * 29,
-        y = Math.sin(p) * 29;
-      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-    }
-    ctx.stroke();
-    for (let i = 0; i < 8; i++) {
-      const p = (i * Math.PI) / 4;
-      ctx.fillStyle = '#512333';
-      ctx.fillRect(Math.cos(p) * 43 - 4, Math.sin(p) * 43 - 4, 8, 8);
-    }
-    ctx.fillStyle = '#e06a78';
-    ctx.beginPath();
-    ctx.arc(0, 0, 4 + Math.sin(state.time * 2) * 1.5, 0, Math.PI * 2);
-    ctx.fill();
-    if (blood.state === 'hidden') {
-      ctx.strokeStyle = '#f55b6a99';
-      ctx.lineWidth = 1.5;
+    if (!seal(blood.state === 'hidden')) {
+      ctx.fillStyle = '#150a13';
+      ctx.strokeStyle = '#643044';
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(0, 0, 35, 0, 6.283);
+      ctx.arc(0, 0, 39, 0, Math.PI * 2);
+      ctx.fill();
       ctx.stroke();
-      ctx.textAlign = 'center';
-      ctx.font = 'bold 11px Georgia';
-      ctx.fillStyle = '#ff9a9e';
-      ctx.fillText('BLOOD ALTAR', 0, -53);
-      ctx.font = '10px system-ui';
-      ctx.fillStyle = '#d8a1aa';
-      ctx.fillText('Step onto the seal', 0, 59);
+      ctx.strokeStyle = blood.state === 'hidden' ? '#a43e52' : '#f34d66';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i <= 8; i++) {
+        const p = (i * Math.PI * 3) / 4;
+        const x = Math.cos(p) * 29,
+          y = Math.sin(p) * 29;
+        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      }
+      ctx.stroke();
+      for (let i = 0; i < 8; i++) {
+        const p = (i * Math.PI) / 4;
+        ctx.fillStyle = '#512333';
+        ctx.fillRect(Math.cos(p) * 43 - 4, Math.sin(p) * 43 - 4, 8, 8);
+      }
+      ctx.fillStyle = '#e06a78';
+      ctx.beginPath();
+      ctx.arc(0, 0, 4 + Math.sin(state.time * 2) * 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      if (blood.state === 'hidden') {
+        ctx.strokeStyle = '#f55b6a99';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 35, 0, 6.283);
+        ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 11px Georgia';
+        ctx.fillStyle = '#ff9a9e';
+        ctx.fillText('BLOOD ALTAR', 0, -53);
+        ctx.font = '10px system-ui';
+        ctx.fillStyle = '#d8a1aa';
+        ctx.fillText('Step onto the seal', 0, 59);
+      }
     }
     ctx.restore();
   }
@@ -579,6 +582,6 @@ export function drawBloodScreen() {
 
 // Runs once at startup, called by main.js.
 export function setupBloodDraw() {
-  moonPale.src = 'assets/moon-pale.webp';
-  moonRed.src = 'assets/moon-red.webp';
+  moonPale.src = globalThis.__riftArt?.['moon-pale'] || 'assets/moon-pale.webp';
+  moonRed.src = globalThis.__riftArt?.['moon-red'] || 'assets/moon-red.webp';
 }

@@ -1,4 +1,5 @@
 // The guide (H): what the currencies are for, the factions, the gods, mounts, shops, rare beasts, the raid, the keys.
+import { blessings } from '../encounters/boons.js';
 import { lootState, state } from '../core/state.js';
 import { rares, rareTypes } from '../enemies/rares.js';
 import { ROSTER } from '../enemies/roster.js';
@@ -80,6 +81,35 @@ const CURRENCIES = [
 ];
 const article = (title, text, extra = '') => `<article><div><b>${title}</b><p>${text}</p></div>${extra}</article>`;
 const PAGES = {
+  frostfall: [
+    'Frostfall',
+    () =>
+      article(
+        'The western road',
+        'Find Nels Reed just east of the starting stone. Follow his leads to Saltwind Strand and Briarfall. Use Q to track a step and G to see its numbered markers. Select Find giver to mark the start of a quest.',
+      ) +
+      article(
+        'Weapon arts · X',
+        'Spend 14 Ember to use your main hand. The forge at each attuned waypoint offers four weapon recipes. Equip one from your bag to learn its attack.',
+      ) +
+      article(
+        'Talents · T',
+        'Each ability has its own XP and points. Spend four in one tree, including the centre and either outer talent, then use a fifth to learn the connected upgrade. Reset out of combat for free.',
+      ) +
+      article(
+        'The Drowned Belfry',
+        'Enter the brass arch on Saltwind Strand with E. Walk east to wake each room. When Orren rings twice, leave the inner circle, then run back in. Claim your hammer on the first clear and crystals on later runs.',
+      ) +
+      article(
+        'Armored Matriarch',
+        'While both cubs live, their gifts grow stronger. Frost protects her and Fury echoes attacks behind her. Keep a fighter close or she will slumber and heal. Losing a cub increases her damage taken to 120%, then 135%, before surviving armour.',
+      ) +
+      article(
+        'The Ancient One',
+        'Keep out of melee range. Alternate directions through numbered gaps and run away from a chain to break it. Stand in a patch of light before Frozen Time lands.',
+      ),
+  ],
+
   currencies: [
     'Currencies',
     () =>
@@ -198,6 +228,21 @@ const PAGES = {
       article('IV · The Sentence', 'It speaks one sentence, word by word. Kill it before it gets to the end.') +
       `<p>Reward: Motes of Cleansed Light, for the Vestments of the Unburnt. 2 pieces: +14 defense. 4 pieces: +15 haste, +8% critical hits. 6 pieces: +15% damage. Victories: ${progress().mawWins || 0}.</p>`,
   ],
+  trial: [
+    'Arena',
+    () =>
+      article(
+        'The Black Death',
+        'Cross the Shadow Wastes to the arena altar. Press E to start. The waves get stronger and a colossus joins every fifth wave. Leave the ring to retreat.',
+      ) +
+      article(
+        'Choose a boon',
+        'Each living hero in the ring receives three choices after a wave. Pick one before the next wave ends. Bonuses stack for this run only. No vote or pause is needed.',
+      ) +
+      Object.values(blessings)
+        .map((b) => article(b.name, b.text + (b.limit ? ' · ' + b.limit + ' ranks' : '')))
+        .join(''),
+  ],
   keys: [
     'Keys',
     () =>
@@ -205,9 +250,13 @@ const PAGES = {
         ['Right click, W A S D', 'Walk'],
         ['Left click (hold)', 'Basic attack'],
         ['1 to 5', 'Abilities'],
+        ['X', 'Use the attack granted by your equipped weapon'],
         ['SPACE', 'Dash. Hold it to fly, once you may. In a conversation: the next part'],
         ['E', 'Talk, take, open, enter'],
         ['Z', 'Mount'],
+        ['R', 'Use a healing potion. Restores up to 30 vitality.'],
+        ['Mouse wheel', 'Zoom the world. The wheel over a map zooms that map instead.'],
+        ['Campaign', 'Click a destination to mark it. Follow the arrow and click × to clear it.'],
         ['B · C · T', 'Bag · character · talents'],
         ['G · Q · F · H · O', 'Atlas · journal · forge · this guide · settings'],
         [
@@ -239,7 +288,7 @@ const PAGES = {
     },
   ],
 };
-let page = 'currencies';
+let page = 'frostfall';
 export const setGuidePage = (p) => PAGES[p] && (page = p);
 export const guideHtml = () =>
   state.started || page

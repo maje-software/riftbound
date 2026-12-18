@@ -1,5 +1,13 @@
 # Testing
 
+## Ember release coverage
+
+The full suite includes `tests/ember.mjs`. It connects two independent browsers, uses a guest potion, checks a personal draft on each client and rejects duplicate, stale and unoffered choices. It checks that retreat clears the active build. Run `npm test -- "arena boons"` to isolate it.
+
+For release testing, use `npm run release`, copy just `dist/` and `play.cjs` to an empty folder and run `node play.cjs` there. In the project directory run `node tests/lobby-test.mjs http://127.0.0.1:5173/` and `node tests/ember.mjs http://127.0.0.1:5173/`. Open the standalone HTML from disk and check Continue after a save. The test harness normally uses reduced terrain resolution for speed. Check the full terrain in a regular browser as well.
+
+
+
 ## Automated tests (run after every change)
 
 ```

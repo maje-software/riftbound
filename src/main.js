@@ -1,4 +1,6 @@
 // Entry point: builds the world in order, then starts the loop.
+import { setupPasses } from './world/passes.js';
+import { setupLandscape } from './render/landscape.js';
 import { setupAudio } from './audio/audio.js';
 import { setupVoices } from './audio/voices.js';
 import { loop, setupLoop } from './core/loop.js';
@@ -39,6 +41,7 @@ import { setupSky } from './world/sky.js';
 import { setupWaypoints } from './world/waypoints.js';
 
 // The order matters: later steps read what earlier steps built (and draw from the same random streams).
+setupLandscape();
 await askHostForSeed();
 setupCanvas();
 setupSeed();
@@ -93,6 +96,7 @@ setupCaves();
 setupSky();
 setupWar();
 setupElites();
+setupPasses();
 setupLobby();
 setupOrigins();
 applyProfile();

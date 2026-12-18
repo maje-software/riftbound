@@ -1,4 +1,5 @@
 // The Ancient One: drawing of the Matriarch's death scene, the spirit bear and its attacks.
+import { RIME_HALF, rimeRadius } from './ancient.js';
 import { MATRIARCH_DEN } from '../core/constants.js';
 import { clamp, hash2 } from '../core/math.js';
 import { slotById, state } from '../core/state.js';
@@ -151,7 +152,43 @@ function drawWarnings() {
     const k = clamp(h.age / h.wait, 0, 1),
       t = h.age - h.wait;
     ctx.save();
-    if (h.kind === 'freeze') drawFrozenGround(h, k, t);
+    if (h.kind === 'rime') {
+      const r = Math.max(55, rimeRadius(h));
+      ctx.translate(h.x, h.y);
+      ctx.rotate(h.gap);
+      ctx.globalAlpha = t < 0 ? Math.max(0.14, 1 + t * 0.75) : 1;
+      const radius = t < 0 ? 95 + 45 * h.order : r;
+      for (const [color, width] of [
+        ['#291245', t < 0 ? 5 : 23],
+        ['#9b70ee', t < 0 ? 3 : 17],
+        ['#fff2fc', t < 0 ? 1 : 4],
+      ]) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, RIME_HALF, 6.283 - RIME_HALF);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = '#70ffbd';
+      ctx.lineWidth = 4;
+      for (const a of [-RIME_HALF, RIME_HALF]) {
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * (radius - 23), Math.sin(a) * (radius - 23));
+        ctx.lineTo(Math.cos(a) * (radius + 42), Math.sin(a) * (radius + 42));
+        ctx.stroke();
+      }
+      ctx.translate(radius, 0);
+      ctx.rotate(-h.gap);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#10392d';
+      ctx.beginPath();
+      ctx.arc(0, 0, 12, 0, 6.284);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#aeffcc';
+      ctx.font = '700 16px Barlow';
+      ctx.fillText(h.order, 0, 5);
+    } else if (h.kind === 'freeze') drawFrozenGround(h, k, t);
     else if (h.kind === 'phantom') drawTrail(h, k, t);
     else if (h.kind === 'howl' && t < 0) {
       ctx.translate(h.x, h.y);
@@ -283,11 +320,11 @@ function drawShard(h, t) {
     ctx.fill();
   } else {
     // Where it is going to fly.
-    ctx.strokeStyle = '#2f6fd055';
+    ctx.strokeStyle = h.cub ? '#a54788c9' : '#20528adb';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(30, 0);
-    ctx.lineTo(420, 0);
+    ctx.lineTo(720, 0);
     ctx.stroke();
   }
   ctx.scale(size, size);

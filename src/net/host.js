@@ -231,6 +231,7 @@ function buildSnapshot(g, events) {
       skillCooldowns: g.sim.skillCooldowns,
       talentsPaused: g.sim.talentsPaused,
       shopOpen: g.sim.shopOpen,
+      trial: g.sim.trial || null,
     }),
     progress: compact(g.progress),
     chests: chests.map((c, i) => (c.openedBy && c.openedBy.has(g.id) ? i : -1)).filter((i) => i >= 0),

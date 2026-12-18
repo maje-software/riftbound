@@ -17,11 +17,15 @@ button:focus-visible,input:focus-visible{outline:2px solid #ffe39c;outline-offse
 #originPicker{background:none;padding:0;margin:0;border:none;min-width:0}
 .originHeading{margin:0 0 9px}
 .originClasses,.originRaces{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(6px,.85vw,13px)}
+.originClasses{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media(max-width:700px){.originClasses{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .originClasses .originChoice{display:block;position:relative;padding:3px;border:1px solid #94744d;background:#090f18;border-radius:4px;box-shadow:0 3px 12px #0009}
-.face{display:block;background:url('/art/heroes.webp') 0 0/200% 200%;aspect-ratio:1}
-.face[data-hero=necromancer]{background-position:100% 0}
+.face{display:block;background:url('/art/heroes.webp') 0 0/300% 200%;aspect-ratio:1}
+.face[data-hero=necromancer]{background-position:50% 0}
+.face[data-hero=lightwarden]{background-position:100% 0}
 .face[data-hero=mage]{background-position:0 100%}
-.face[data-hero=shadowstalker]{background-position:100% 100%}
+.face[data-hero=shadowstalker]{background-position:50% 100%}
+.face[data-hero=ranger]{background-position:100% 100%}
 .originChoice .face{filter:saturate(.7) brightness(.83);transition:filter .16s}
 .originChoice:is(:hover,.chosen) .face{filter:none}
 .originChoice b{font:700 clamp(13px,1.08vw,16px)/1.8 var(--label);letter-spacing:.035em;text-transform:none;background:linear-gradient(#1a2530,#101722);color:#f4eadd;margin:0}
@@ -149,7 +153,7 @@ kbd{font:700 12px var(--label);text-transform:uppercase;color:#f0d39a;background
 #skillbar:before,#skillbar:after{content:"";position:absolute;left:-5px;top:46%;height:8px;width:8px;background:#ffe1a0;box-shadow:0 0 0 2px #73431f;transform:rotate(45deg)}
 #skillbar:after{left:auto;right:-5px}
 #skillbar .skill-slot{width:72px;align-items:center;justify-content:center;padding:0;gap:2px;background:none;border:0;box-shadow:none;outline:none;text-transform:none}
-#skillbar .skill-art{margin:0 0 2px;border-radius:4px;width:60px;height:60px;background:url('/art/powers.webp') calc(var(--column)*25%) calc(var(--row)*100%/3)/500% 400%;border:2px solid #a38150;box-shadow:0 0 0 2px #050912,inset 0 0 5px #0b060d}
+#skillbar .skill-art{margin:0 0 2px;border-radius:4px;width:60px;height:60px;background:url('/art/powers.webp') calc(var(--column)*25%) calc(var(--row)*100%/5)/500% 600%;border:2px solid #a38150;box-shadow:0 0 0 2px #050912,inset 0 0 5px #0b060d}
 #skillbar .active .skill-art,#skillbar .skill-slot:hover .skill-art{box-shadow:0 0 8px #ffbb4ba8;border-color:#ffdd90}
 #skillbar .cooling .skill-art,#skillbar .no-energy .skill-art{filter:grayscale(.68)}
 #skillbar .skill-slot b{font:700 13px/1.15 var(--label);color:#ffe2b0;white-space:nowrap}
@@ -236,7 +240,7 @@ kbd{font:700 12px var(--label);text-transform:uppercase;color:#f0d39a;background
 #boonPanel:before{content:'Choose a boon for this run';text-align:center;color:var(--gold);font:700 15px var(--title);grid-column:1/-1}
 #boonPanel button{min-width:0;color:#ffe095;font:700 16px var(--label);text-transform:none;letter-spacing:.02em;padding:6px 4px}
 #boonPanel small{display:block;font:700 13px/1.1 var(--label);color:#ede5f4;margin-top:3px}
-#boonPanel i{display:block;width:31px;aspect-ratio:1;float:left;margin:2px 0 2px 2px;background:url('/art/powers.webp') 0 0/500% 400%;box-shadow:0 0 0 1px #ffcb83}
+#boonPanel i{display:block;width:31px;aspect-ratio:1;float:left;margin:2px 0 2px 2px;background:url('/art/powers.webp') 0 0/500% 600%;box-shadow:0 0 0 1px #ffcb83}
 #hud:has(#boonPanel:not([hidden])) :is(#toast,#bearing){display:none}
 @media(max-width:1100px){
 #boonPanel i{display:none}
@@ -314,7 +318,7 @@ body:has(#overlay:not([style*="none"])) #netBadge{z-index:31;bottom:8px!importan
 .branch header b{grid-column:1/-1;text-align:center;color:#8dead2}
 .branch header small{font-size:12px;color:#d0c6bb}
 .branch progress{display:block;width:100%;height:6px;accent-color:#f9ba50;margin-top:4px}
-.treeSpell{background-image:url('/art/powers.webp');background-size:500% 400%;width:50px;height:50px}
+.treeSpell{background-image:url('/art/powers.webp');background-size:500% 600%;width:50px;height:50px}
 .fork,.finals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
 .finals{grid-template-columns:1fr 1fr;margin:0 10%}
 .growth p{font:500 12px system-ui;color:#d9d4c7;margin:0 0 6px}

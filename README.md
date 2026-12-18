@@ -21,7 +21,7 @@ Talk to Nels Reed next to the starting stone. Follow the missing passenger lists
 
 ## The Last Ember
 
-- The four classes have animated articulated characters with armour, weapon poses and class portraits. Twenty painted icons distinguish the abilities. Your equipment screen uses the same animated model as the world.
+- Six classes: Warrior, Necromancer, Mage, Shadowstalker, the Lightwarden (a holy knight who heals the party) and the Ranger (bow and a wolf). They have animated articulated characters with armour, weapon poses and class portraits, and thirty icons distinguish the abilities. Your equipment screen uses the same animated model as the world. The portraits and icons of the two new classes are painted by `scripts/bake-class-art.mjs`.
 - Painted foliage, stonework, settlements and magical sites replace much of the original scenery. Eight minutes span a day and night. Switch off the cycle, lightning or camera shake under **O**.
 - Auto resolution adapts to frame rate. High supports up to 8.4 million backing pixels. The game generates the detailed terrain in a background worker while you play on a lighter version of the same landscape. Browsers that restrict workers keep the lighter terrain.
 - Use the mouse wheel to change viewing distance, R for a potion, B to search your bag, and the campaign buttons to find the two faction leaders. Party frames show distance, direction, and revival progress.

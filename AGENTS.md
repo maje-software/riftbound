@@ -8,7 +8,7 @@ Writing quests or dialogue: read `STORY.md` first. Keep this file up to date as 
 
 ## What the game is now
 
-The player picks a class and race, explores, and joins one of two warring cities. **The main goal is the faction storyline**
+The player picks one of six classes (Warrior, Necromancer, Mage, Shadowstalker, Lightwarden, Ranger) and a race, explores, and joins one of two warring cities. **The main goal is the faction storyline**
 (eight chapters per side, ending in the raid on Seraphel); the panel "YOUR PURPOSE" always shows its next step (`mainGoal()` in
 `ui/hud.js`). Around it: the war for five banners, two dungeons, optional bosses, rare beasts, gods, mounts, shops, sky and caves.
 
@@ -32,7 +32,7 @@ Wished for later: better voice acting.
 | Task | File(s) in `src/` |
 |---|---|
 | A class or race (stats, ability and talent names, costs, cooldowns) | `player/origins.js` |
-| What an ability does | `player/abilities/warrior.js`, `player/abilities/necromancer.js`, `player/abilities/mage.js`, `player/abilities/shadowstalker.js` |
+| What an ability does | `player/abilities/warrior.js`, `player/abilities/necromancer.js`, `player/abilities/mage.js`, `player/abilities/shadowstalker.js`, `player/abilities/lightwarden.js` (healer; `mendAlly()` heals other players), `player/abilities/ranger.js` (bow and wolf) |
 | Parts shared by all abilities | casting, healing, projectiles: `player/spells.js` · hitting, stun, slow, poison, aiming: `player/strike.js` |
 | Ground effects (banner, meteor, smoke…) / summoned minions | `player/zones.js` / `player/minions.js` |
 | How abilities, zones and minions look | `render/abilities.js` (the player models: `render/players.js`) |

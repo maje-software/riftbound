@@ -98,7 +98,7 @@ function updateBoonPanel() {
         '<i style="background-position:' +
         (icon % 5) * 25 +
         '% ' +
-        (Math.floor(icon / 5) * 100) / 3 +
+        (Math.floor(icon / 5) * 100) / 5 +
         '%"></i><strong>' +
         name +
         '</strong><small>' +

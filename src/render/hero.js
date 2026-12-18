@@ -10,6 +10,8 @@ const styles = {
   mage: ['#213fa3', '#3d9df2', '#24429e', '#77befc', gold],
   necromancer: ['#093b39', '#238e6e', '#302c41', '#847c96', '#efe0b9'],
   shadowstalker: ['#3d1e63', '#9451d8', '#292341', '#7e73a9', '#d8d2f7'],
+  lightwarden: ['#f3ecd8', '#ffe39a', '#b9a77a', '#fffbe8', gold],
+  ranger: ['#2f4a24', '#7fbf4f', '#5a4630', '#c4b48a', '#e7c98b'],
 };
 function dye(a, slot, fallback) {
   const item = a.look?.[slot];
@@ -52,11 +54,29 @@ function brushes(g) {
 }
 function head(g, b, v) {
   const { p, oval, ramp, jewel } = b,
-    { a, back, stalker, warrior, necro, mage, steel, trim, glint, cloth, light, c, turn, t, run } = v;
+    { a, back, stalker, warrior, holy, ranger, necro, mage, steel, trim, glint, cloth, light, c, turn, t, run } = v;
   const skin = raceOf(a).skin,
     helm = dye(a, 'head', warrior ? steel : cloth);
+  // The Lightwarden's halo turns slowly and breathes.
+  if (holy) {
+    const glow = 0.55 + 0.25 * Math.sin(t * 2.4);
+    g.save();
+    g.globalAlpha *= glow;
+    oval(0, -54, 15, 4.6, '#fff4bf55');
+    g.lineWidth = 2.4;
+    g.strokeStyle = '#ffe58a';
+    g.beginPath();
+    g.ellipse(0, -54, 12, 3.4, Math.sin(t * 0.9) * 0.08, 0, 2 * Math.PI);
+    g.stroke();
+    g.restore();
+  }
+  // The ranger's hood carries a long feather that sways as they walk.
+  if (ranger) {
+    const sway = Math.sin(t * 3) * 1.5 - run * 3;
+    p(ramp(-20, -54, 14, 18, '#f4f0d8', '#b0402c', '#4b1f19'), [6, -40, 14, -52 + sway, 20, -60 + sway, 15, -48, 9, -38]);
+  }
   // The plume flexes at the root and trails motion at the tip.
-  if (warrior) {
+  if (warrior && !holy) {
     const tail = -36 + Math.sin(t * 5) * 2 - run * 5;
     p(ramp(0, -55, 0, 16, '#ffab45', '#f52421', '#7a0d23'), [
       2,
@@ -309,6 +329,18 @@ function pauldron(g, b, v, s) {
   jewel(3, -1, 2.6, c);
   g.restore();
 }
+// A quiver of fletched arrows across the ranger's back.
+function quiver(g, b, v) {
+  const { p, ramp } = b;
+  g.save();
+  g.translate(-6, -14);
+  g.rotate(-0.42);
+  for (let i = 0; i < 4; i++)
+    p(i % 2 ? '#e9e0c2' : '#b0402c', [-4 + i * 2.6, -18, -2 + i * 2.6, -26, 0 + i * 2.6, -18], ink, 0.6);
+  p(ramp(-5, -18, 10, 26, '#a07a4c', '#6a4628', ink), [-6, -18, 6, -18, 5, 9, -5, 9]);
+  p(v.trim, [-6, -15, 6, -15, 6, -12, -6, -12], null);
+  g.restore();
+}
 // The preview and the game use exactly the same model, including equipped colours and race features.
 export function paintHero(g, a, time, pose, dead = false) {
   const id = a.classId || 'warrior',
@@ -338,10 +370,12 @@ export function paintHero(g, a, time, pose, dead = false) {
     swing,
     light,
     cloth: dye(a, 'chest', base),
-    warrior: id === 'warrior',
+    warrior: id === 'warrior' || id === 'lightwarden', // plate, helm and a shield
     necro: id === 'necromancer',
     mage: id === 'mage',
     stalker: id === 'shadowstalker',
+    holy: id === 'lightwarden',
+    ranger: id === 'ranger',
   };
   const b = brushes(g),
     { p, ramp, oval, jewel } = b;
@@ -361,6 +395,7 @@ export function paintHero(g, a, time, pose, dead = false) {
     g.restore();
   }
   if (Math.sin(pose) < -0.73) sword();
+  if (v.ranger && !back) quiver(g, b, v);
   if (!back) coat(g, b, v);
   for (const s of [1, -1]) {
     const stride = step * s,
@@ -394,6 +429,7 @@ export function paintHero(g, a, time, pose, dead = false) {
   jewel(1, 0, 3, trim);
   p(ramp(-11, -23, 8, 10, light, v.cloth), [-14, -21, 14, -21, 11, -16, 0, -10, -13, -15]);
   if (back) coat(g, b, v);
+  if (v.ranger && back) quiver(g, b, v);
   for (const s of [1, -1]) {
     g.save();
     g.translate(s * 17, -10);

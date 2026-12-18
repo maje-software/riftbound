@@ -116,6 +116,48 @@ export function drawClassShot(p) {
       c,
       1.5,
     );
+  } else if (p.arrow) {
+    // A fletched arrow with a faint streak behind it.
+    ctx.globalAlpha = 0.35;
+    ctx.fillRect(-34, -1, 22, 2);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#8a6238';
+    ctx.fillRect(-14, -1.2, 24, 2.4);
+    originPoly(
+      [
+        [10, -4],
+        [19, 0],
+        [10, 4],
+      ],
+      '#e8f2ff',
+      '#3b4152',
+      1,
+    );
+    originPoly(
+      [
+        [-16, -5],
+        [-10, -1],
+        [-10, 1],
+        [-16, 5],
+        [-13, 0],
+      ],
+      c,
+      '#22301a',
+      0.8,
+    );
+  } else if (p.holy) {
+    // Judgement: a spinning star of light.
+    ctx.rotate(state.time * 6);
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = '#fff1b0';
+    ctx.beginPath();
+    ctx.arc(0, 0, 17, 0, 6.283);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    const star = [];
+    for (let i = 0; i < 8; i++)
+      star.push([Math.cos((i * Math.PI) / 4) * (i % 2 ? 5 : 13), Math.sin((i * Math.PI) / 4) * (i % 2 ? 5 : 13)]);
+    originPoly(star, '#fffbe0', '#e0a63a', 1.4);
   } else if (id === 'mage' || id === 'necromancer') {
     ctx.globalAlpha = 0.4;
     ctx.beginPath();

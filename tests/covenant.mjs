@@ -24,7 +24,7 @@ const pick = async (p, cls, race) => { await p.click(`[data-class="${cls}"]`); a
 
 async function classes() {
   const seen = {};
-  for (const [cls, race] of [['warrior', 'human'], ['necromancer', 'sylvan'], ['mage', 'dreadborn'], ['shadowstalker', 'stonekin']]) {
+  for (const [cls, race] of [['warrior', 'human'], ['necromancer', 'sylvan'], ['mage', 'dreadborn'], ['shadowstalker', 'stonekin'], ['lightwarden', 'stonekin'], ['ranger', 'sylvan']]) {
     const p = await open(browsers[0], '?seed=12345&manual');
     await pick(p, cls, race); await p.click('#start');
     const r = await p.evaluate(() => {
@@ -51,7 +51,7 @@ async function classes() {
     for (const i of [0, 1, 2]) check(r.damage[i] > 0, `${cls}: ability ${i + 1} (${r.names[i]}) did no damage`);
     seen[cls] = r; await p.browserContext().close();
   }
-  check(new Set(Object.values(seen).map(r => r.names.join())).size === 4, 'classes share the same ability names');
+  check(new Set(Object.values(seen).map(r => r.names.join())).size === 6, 'classes share the same ability names');
   check(seen.warrior.hp > seen.mage.hp, 'the warrior should start with more health than the mage');
   return Object.fromEntries(Object.entries(seen).map(([k, r]) => [k, `hp ${r.hp}, attack ${r.atk}, damage ${r.damage.join('/')}`]));
 }
@@ -59,7 +59,7 @@ async function classes() {
 // What makes each class play differently, checked by effect rather than by name.
 async function uniqueAbilities() {
   const out = {};
-  for (const cls of ['warrior', 'necromancer', 'mage', 'shadowstalker']) {
+  for (const cls of ['warrior', 'necromancer', 'mage', 'shadowstalker', 'lightwarden', 'ranger']) {
     const p = await open(browsers[0], '?seed=12345&manual');
     await pick(p, cls, 'human'); await p.click('#start');
     out[cls] = await p.evaluate(() => {
@@ -70,14 +70,21 @@ async function uniqueAbilities() {
       const reset = () => { Object.assign(foe, { x: 18880, y: 11085, hp: 50000, max: 50000, speed: 0, stun: 0, slow: 0, poison: null }); me.energy = 100; me.inv = 0; D.teleport(18790, 11085); D.aim(foe.x, foe.y); D.step(dt, 480); foe.x = 18880; foe.y = 11085; foe.hp = 50000; D.teleport(18790, 11085); D.aim(foe.x, foe.y); me.energy = 100; };
       reset(); D.cast(1); D.step(dt, 30); r.stunned = foe.stun > 0; r.hidden = me.stealthUntil > P.time;
       reset(); D.cast(2); D.step(dt, 3); r.banner = me.bannerUntil > P.time; r.skeletons = P.minions.filter(m => m.kind === 'skeleton').length;
-      const hp = foe.hp; D.step(dt, 150); r.poisoned = !!foe.poison; r.minionDamage = r.skeletons ? Math.round(hp - foe.hp) : 0;
-      reset(); D.cast(3); D.step(dt, 2); r.barrier = Math.round(me.barrier || 0);
+      r.wolves = P.minions.filter(m => m.kind === 'wolf').length; r.hallowed = P.stormZones.some(z => z.style === 'consecrate');
+      if (r.hallowed) { me.hp = 1000; D.step(dt, 70); r.hallowHealed = Math.round(me.hp - 1000); }
+      const hp = foe.hp; D.step(dt, 150); r.poisoned = !!foe.poison; r.minionDamage = r.skeletons || r.wolves ? Math.round(hp - foe.hp) : 0;
+      reset(); me.hp = 1000; D.cast(3); D.step(dt, 2); r.barrier = Math.round(me.barrier || 0); r.healed = Math.round(me.hp - 1000); r.instinct = me.instinctUntil > P.time;
       reset(); D.cast(4); D.step(dt, 2); r.movedBehind = me.x > foe.x; r.wraiths = P.minions.filter(m => m.kind === 'wraith').length;
+      r.stepShield = Math.round(me.barrier || 0); r.arrows = P.projectiles.filter(p => p.arrow).length;
       return r;
     });
     await p.browserContext().close();
   }
-  const { warrior: w, necromancer: n, mage: m, shadowstalker: s } = out;
+  const { warrior: w, necromancer: n, mage: m, shadowstalker: s, lightwarden: l, ranger: g } = out;
+  check(l.stunned && l.hallowed && l.hallowHealed > 0, `lightwarden: Judgement stun ${l.stunned}, Consecration ${l.hallowed}, heals ${l.hallowHealed}`);
+  check(l.healed > 0 && l.stepShield > 0, `lightwarden: Holy Light heals ${l.healed}, Radiant Step shield ${l.stepShield}`);
+  check(g.wolves === 1 && g.minionDamage > 0, `ranger: wolves ${g.wolves}, damage ${g.minionDamage}`);
+  check(g.instinct && g.healed > 0 && g.arrows === 5, `ranger: instinct ${g.instinct}, heals ${g.healed}, Tumble Shot arrows ${g.arrows}`);
   check(w.stunned && w.banner, 'warrior: Earthshatter should stun and the War Banner should buff');
   check(n.skeletons === 2 && n.minionDamage > 0, `necromancer: skeletons ${n.skeletons}, damage ${n.minionDamage}`);
   check(n.wraiths === 1, 'necromancer: Soulwalk should leave a wraith');

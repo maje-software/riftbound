@@ -1,7 +1,7 @@
 // The talent trees: three specs per class, seven tiers each (a tier opens after 5 points in that tree), one point per level.
 // A talent's `gives` (per rank) is read by player/talents.js:
 //   stats: crit, haste, defense (points) · percentages: hp (max health), dmg (all damage), critDmg (crit multiplier),
-//   heal (healing you get), leech (damage dealt that heals you), taken (less damage taken), lowTaken (less, below 35 %
+//   heal (healing you get), healOthers (your healing of allies), leech (damage dealt that heals you), taken (less damage taken), lowTaken (less, below 35 %
 //   health), move (walking speed), regen (Ember), stunned (more damage to stunned or slowed foes), bleed (crits leave a
 //   bleed of that share over 4 s), poison (poison damage), minion (minion damage), cdAll / costAll (all abilities)
 //   ability i: cd<i> / cost<i> (% shorter / cheaper), tal: [i, slot] (one rank of that ability's upgrade, see
@@ -314,6 +314,171 @@ export const TREES = {
         t('Killing Spree', 2, 'All cooldowns are 4% shorter.', { cdAll: 4 }),
       ],
       [t('Blade Flurry', 1, '+12 haste and 2% more of your damage heals you.', { haste: 12, leech: 2 })],
+    ]),
+  ],
+  lightwarden: [
+    tree('holy', 'Holy', 'Mend the party and keep everyone standing.', '#ffe9a0', 3, [
+      [
+        t('Divine Favor', 3, 'Holy Light heals 12 more.', tal(3, 0)),
+        t('Healing Light', 5, 'Your healing of allies is 4% stronger.', { healOthers: 4 }),
+      ],
+      [
+        t('Illumination', 2, 'Holy Light gives 5 Ember.', tal(3, 1)),
+        t('Sanctity', 3, 'Consecration burns and mends more.', tal(2, 1)),
+      ],
+      [
+        t('Holy Power', 3, 'Holy Light heals 20% more.', tal(3, 2)),
+        t('Spiritual Focus', 3, '+5% Ember regeneration.', { regen: 5 }),
+        t('Blessed Life', 3, '+3% max health.', { hp: 3 }),
+      ],
+      [
+        t('Hallowed Ground', 3, 'Consecration lasts 1 s longer.', tal(2, 0)),
+        t('Purifying Power', 2, 'All abilities cost 4% less Ember.', { costAll: 4 }),
+      ],
+      [
+        t('Last Light', 1, 'Holy Light restores another 8% of your max health.', path(3, 1)),
+        t('Light’s Grace', 3, 'Holy Light’s cooldown is 6% shorter.', { cd3: 6 }),
+      ],
+      [
+        t('Aura Mastery', 3, 'Consecration covers more ground.', tal(2, 2)),
+        t('Benediction', 3, 'Your healing of allies is 5% stronger.', { healOthers: 5 }),
+        t('Sacred Duty', 2, '+3 defense.', { defense: 3 }),
+      ],
+      [
+        t('Avatar of Dawn', 1, 'Your healing of allies is 25% stronger and you get 10% more healing.', {
+          healOthers: 25,
+          heal: 10,
+        }),
+      ],
+    ]),
+    tree('protection', 'Protection', 'Plate, a shield of light and foes held in place.', '#9fc4ff', 4, [
+      [t('Divine Strength', 5, '+3 defense.', { defense: 3 }), t('Toughness', 5, '+2% max health.', { hp: 2 })],
+      [
+        t('Guardian’s Favor', 3, 'Radiant Step’s shield is stronger.', tal(4, 2)),
+        t('Blessing of Kings', 3, 'Take 2% less damage.', { taken: 2 }),
+      ],
+      [
+        t('Reckoning', 3, 'Judgement holds foes longer.', tal(1, 2)),
+        t('Ardent Defender', 3, 'Below 35% health, take 5% less damage.', { lowTaken: 5 }),
+        t('Steady Step', 2, 'Radiant Step keeps you untouchable longer.', tal(4, 1)),
+      ],
+      [
+        t('Shield of the Templar', 3, 'Hammer of Light mends you more per foe.', tal(0, 1)),
+        t('Improved Judgement', 3, 'Judgement deals +8 damage.', tal(1, 1)),
+      ],
+      [
+        t('Cold Snap', 1, 'Judgement also chills foes near it for 2 s.', path(1, 1)),
+        t('Holy Shield', 3, '+3% max health and 2% more healing.', { hp: 3, heal: 2 }),
+      ],
+      [
+        t('Ice Trail', 1, 'Radiant Step stuns foes where you set off.', path(4, 1)),
+        t('Righteous Fury', 3, '+6% damage to stunned or slowed foes.', { stunned: 6 }),
+        t('Long Step', 2, 'Radiant Step goes further.', tal(4, 0)),
+      ],
+      [t('Bastion of Light', 1, '+12% max health and 6% less damage taken.', { hp: 12, taken: 6 })],
+    ]),
+    tree('retribution', 'Retribution', 'Righteous blows that burn with light.', '#ff9d4a', 0, [
+      [
+        t('Benediction of Steel', 3, 'Hammer of Light deals +7 damage.', tal(0, 0)),
+        t('Conviction', 5, '+2 critical chance.', { crit: 2 }),
+      ],
+      [
+        t('Seal of Command', 3, 'Critical hits burn for 8% of the hit over 4 s.', { bleed: 8 }),
+        t('Pursuit of Justice', 2, '+3% walking speed.', { move: 3 }),
+      ],
+      [t('Crusade', 5, '+2% damage.', { dmg: 2 }), t('Sanctified Light', 3, 'Judgement deals +8 damage.', tal(1, 1))],
+      [
+        t('Two-Handed Mastery', 3, 'Hammer of Light deals +5 more damage.', tal(0, 2)),
+        t('Vengeance', 3, 'Critical hits deal +10% more.', { critDmg: 10 }),
+      ],
+      [
+        t('Forked Light', 1, 'Hammer of Light also throws two side bolts.', path(0, 1)),
+        t('Fanaticism', 3, '+2 haste.', { haste: 2 }),
+      ],
+      [
+        t('Quick Ritual', 1, 'Consecration’s cooldown is 25% shorter.', path(2, 2)),
+        t('Sanctified Ground', 3, 'Consecration burns and mends more.', tal(2, 1)),
+        t('Art of War', 2, 'Hammer of Light’s cooldown is 8% shorter.', { cd0: 8 }),
+      ],
+      [t('Wrath of Dawn', 1, '+10% damage and +6 critical chance.', { dmg: 10, crit: 6 })],
+    ]),
+  ],
+  ranger: [
+    tree('marksmanship', 'Marksmanship', 'One arrow, perfectly placed.', '#c7e86b', 0, [
+      [t('Lethal Shots', 5, '+2 critical chance.', { crit: 2 }), t('Improved Aim', 3, 'Aimed Shot deals +7 damage.', tal(0, 0))],
+      [
+        t('Swift Flight', 2, 'Aimed Shot flies faster.', tal(0, 1)),
+        t('Mortal Shots', 3, 'Critical hits deal +10% more.', { critDmg: 10 }),
+      ],
+      [
+        t('Barrage', 3, 'Rain of Arrows covers more ground.', tal(1, 0)),
+        t('Careful Aim', 3, 'Aimed Shot deals +5 more damage.', tal(0, 2)),
+        t('Ranged Weapon Specialization', 5, '+2% damage.', { dmg: 2 }),
+      ],
+      [
+        t('Hawk Eye', 3, '+6% damage to stunned or slowed foes.', { stunned: 6 }),
+        t('Rapid Killing', 2, 'Aimed Shot’s cooldown is 8% shorter.', { cd0: 8 }),
+      ],
+      [
+        t('Split Shot', 1, 'Aimed Shot also looses two side arrows.', path(0, 1)),
+        t('Piercing Shots', 3, 'Critical hits leave a bleed for 8% of the hit over 4 s.', { bleed: 8 }),
+      ],
+      [
+        t('Thundering Rain', 1, 'Rain of Arrows shocks everything near you.', path(1, 2)),
+        t('Concussive Volley', 3, 'Rain of Arrows hits harder.', tal(1, 1)),
+      ],
+      [t('Trueshot', 1, '+10% damage and critical hits deal +15% more.', { dmg: 10, critDmg: 15 })],
+    ]),
+    tree('beastmastery', 'Beast Mastery', 'Fight as a pack.', '#e8a95a', 2, [
+      [
+        t('Kindred Spirits', 5, 'Your wolf deals 4% more.', { minion: 4 }),
+        t('Endurance Training', 3, 'Your wolf stays 10 s longer.', tal(2, 0)),
+      ],
+      [
+        t('Spirit Bond', 3, '1% of the damage you deal heals you.', { leech: 1 }),
+        t('Sharp Fangs', 3, 'Your wolf deals +5 damage.', tal(2, 1)),
+      ],
+      [t('Frenzy', 5, '+2 haste.', { haste: 2 }), t('Bestial Discipline', 3, '+5% Ember regeneration.', { regen: 5 })],
+      [
+        t('Second Wolf', 1, 'Call Wolf brings two wolves.', tal(2, 2)),
+        t('Ferocity', 3, 'Your wolf deals 5% more.', { minion: 5 }),
+        t('Thick Hide', 3, '+3 defense.', { defense: 3 }),
+      ],
+      [
+        t('Convergence', 1, 'Call Wolf also sends two seeking arrows.', path(2, 1)),
+        t('Animal Handler', 2, 'Call Wolf’s cooldown is 10% shorter.', { cd2: 10 }),
+      ],
+      [
+        t('Kill Command', 3, 'Your wolf deals 5% more and you deal 1% more.', { minion: 5, dmg: 1 }),
+        t('Pack Tactics', 2, 'All abilities cost 4% less Ember.', { costAll: 4 }),
+      ],
+      [t('Pack Leader', 1, 'Your wolves deal 25% more and Call Wolf costs 25% less.', { minion: 25, cost2: 25 })],
+    ]),
+    tree('survival', 'Survival', 'Never caught, never still.', '#7fd8b0', 4, [
+      [t('Pathfinding', 3, '+2% walking speed.', { move: 2 }), t('Survivalist', 5, '+2% max health.', { hp: 2 })],
+      [
+        t('Roll With It', 3, 'Tumble Shot rolls further.', tal(4, 0)),
+        t('Mend Wounds', 3, 'Survival Instinct heals 12 more.', tal(3, 0)),
+      ],
+      [
+        t('Deflection', 3, 'Below 35% health, take 5% less damage.', { lowTaken: 5 }),
+        t('Sharp Tumble', 3, 'Tumble Shot’s arrows deal +6 damage.', tal(4, 2)),
+        t('Lingering Rain', 3, 'Rain of Arrows lasts longer.', tal(1, 2)),
+      ],
+      [
+        t('Instinct', 3, 'Survival Instinct heals 20% more.', tal(3, 2)),
+        t('Evasive', 2, 'Tumble Shot keeps you untouchable longer.', tal(4, 1)),
+      ],
+      [
+        t('Second Stride', 1, 'Tumble Shot’s cooldown is 30% shorter.', path(4, 2)),
+        t('Wilderness', 3, 'Take 2% less damage.', { taken: 2 }),
+      ],
+      [
+        t('Last Light', 1, 'Survival Instinct restores another 8% of your max health.', path(3, 1)),
+        t('Hunter’s Wit', 2, 'Survival Instinct gives 5 Ember.', tal(3, 1)),
+        t('Lightning Reflexes', 3, '+2 haste.', { haste: 2 }),
+      ],
+      [t('Untamed', 1, '+8% walking speed, +10% max health and 5% less damage taken.', { move: 8, hp: 10, taken: 5 })],
     ]),
   ],
 };

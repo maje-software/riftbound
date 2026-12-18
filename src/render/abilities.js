@@ -3,6 +3,7 @@ import { hash2 } from '../core/math.js';
 import { frostNovaFx, minions, state, stormZones } from '../core/state.js';
 import { ctx } from './canvas.js';
 import { originPoly } from './players.js';
+import { drawCompanionWolf } from './wildlings.js';
 
 function circle(x, y, r, stroke, width = 2, flat = 1) {
   ctx.strokeStyle = stroke;
@@ -101,6 +102,102 @@ const ZONE_ART = {
       }
     }
   },
+  // Hallowed ground: a golden ring with runes that turn, light rising from the ground.
+  consecrate(z) {
+    const t = state.time,
+      fade = Math.min(1, z.age * 4, (z.duration - z.age) * 2);
+    ctx.globalAlpha = fade * 0.2;
+    ctx.fillStyle = '#ffd86b';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, z.radius, z.radius * 0.8, 0, 0, 6.283);
+    ctx.fill();
+    ctx.globalAlpha = fade;
+    circle(0, 0, z.radius, '#ffe9a0', 3, 0.8);
+    circle(0, 0, z.radius * 0.72, '#ffe9a088', 1.5, 0.8);
+    for (let i = 0; i < 10; i++) {
+      const a = t * 0.5 + (i * Math.PI) / 5;
+      originPoly(
+        [
+          [Math.cos(a) * z.radius * 0.86 - 4, Math.sin(a) * z.radius * 0.69],
+          [Math.cos(a) * z.radius * 0.86, Math.sin(a) * z.radius * 0.69 - 6],
+          [Math.cos(a) * z.radius * 0.86 + 4, Math.sin(a) * z.radius * 0.69],
+          [Math.cos(a) * z.radius * 0.86, Math.sin(a) * z.radius * 0.69 + 6],
+        ],
+        '#fff6c8',
+        null,
+      );
+    }
+    // Motes of light rising and fading.
+    for (let i = 0; i < 14; i++) {
+      const k = (t * 0.6 + hash2(i, 3)) % 1,
+        a = hash2(i, 7) * 6.283,
+        r = Math.sqrt(hash2(i, 9)) * z.radius * 0.9;
+      ctx.globalAlpha = fade * (1 - k) * 0.8;
+      ctx.fillStyle = '#fff3b8';
+      ctx.fillRect(Math.cos(a) * r - 1.5, Math.sin(a) * r * 0.8 - k * 46, 3, 7);
+    }
+  },
+  // Rain of Arrows: shafts streak down all over the circle and stick in the ground.
+  arrows(z) {
+    const t = state.time,
+      fade = Math.min(1, (z.duration - z.age) * 3);
+    ctx.globalAlpha = fade * 0.15;
+    ctx.fillStyle = '#c7e86b';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, z.radius, z.radius * 0.8, 0, 0, 6.283);
+    ctx.fill();
+    ctx.globalAlpha = fade;
+    circle(0, 0, z.radius, '#d8f29a99', 2, 0.8);
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 28; i++) {
+      const cycle = (t * 2.2 + hash2(i, 1)) % 1,
+        a = hash2(i, Math.floor(t * 2.2 + hash2(i, 1))) * 6.283,
+        r = Math.sqrt(hash2(i, 5)) * z.radius * 0.92,
+        x = Math.cos(a) * r,
+        y = Math.sin(a) * r * 0.8;
+      if (cycle < 0.35) {
+        // falling
+        const h = (1 - cycle / 0.35) * 160;
+        ctx.strokeStyle = '#fff8e0';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x - h * 0.25 - 7, y - h - 30);
+        ctx.lineTo(x - h * 0.25, y - h);
+        ctx.stroke();
+      } else {
+        // stuck in the ground
+        ctx.strokeStyle = '#3a2614';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - 7, y - 22);
+        ctx.stroke();
+        ctx.strokeStyle = '#c08a4c';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        originPoly(
+          [
+            [x - 6, y - 19],
+            [x - 13, y - 28],
+            [x - 4, y - 25],
+          ],
+          '#e04a30',
+          '#3a1410',
+          1,
+        );
+        originPoly(
+          [
+            [x - 6, y - 19],
+            [x - 2, y - 30],
+            [x - 9, y - 24],
+          ],
+          '#f0e6c8',
+          '#3a1410',
+          1,
+        );
+      }
+    }
+  },
   meteor(z) {
     if (!z.landed) {
       const k = Math.min(1, z.age / z.delay);
@@ -183,6 +280,10 @@ export function drawZones(visible) {
 export function drawMinions(visible) {
   for (const m of minions) {
     if (!visible(m.x, m.y, 40)) continue;
+    if (m.kind === 'wolf') {
+      drawCompanionWolf(m, Math.cos(m.face) < 0 ? -1 : 1);
+      continue;
+    }
     const t = state.time + m.id,
       wraith = m.kind === 'wraith',
       bob = wraith ? Math.sin(t * 4) * 4 - 6 : -Math.abs(Math.sin(m.walk)) * 3,
@@ -325,9 +426,18 @@ export function drawAbilityFx(visible) {
         );
       }
     } else {
-      const color = { arcane: '#8fdcff', raise: '#83e9a1', shout: '#ffd08a' }[f.style] || '#ffffff';
+      const color = f.holy ? '#fff0a8' : { arcane: '#8fdcff', raise: '#83e9a1', shout: '#ffd08a' }[f.style] || '#ffffff';
       circle(0, 0, r * (0.3 + 0.7 * k), color, 5 * (1 - k) + 1);
       circle(0, 0, r * k * 0.7, color + '88', 2);
+      if (f.holy) {
+        // Holy Light: a pillar of light and rays falling on the caster.
+        ctx.globalAlpha = (1 - k) * 0.55;
+        const beam = ctx.createLinearGradient(0, -220, 0, 0);
+        beam.addColorStop(0, '#fff7d000');
+        beam.addColorStop(1, '#fff7d0');
+        ctx.fillStyle = beam;
+        ctx.fillRect(-22 * (1 - k * 0.5), -220, 44 * (1 - k * 0.5), 220);
+      }
     }
     ctx.restore();
   }

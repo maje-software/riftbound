@@ -1,4 +1,4 @@
-// The necromancer's summoned minions: following, choosing a target, attacking. Run by the host.
+// Summoned minions (the necromancer's dead, the ranger's wolf): following, choosing a target, attacking. Run by the host.
 import { burst } from '../core/events.js';
 import { asPlayer, curSlot, minions, player, slotById } from '../core/state.js';
 import { canHit } from './combat.js';
@@ -11,6 +11,7 @@ let nextMinionId = 1;
 const KINDS = {
   skeleton: { speed: 175, every: 0.85, r: 11 },
   wraith: { speed: 260, every: 0.5, r: 13 },
+  wolf: { speed: 250, every: 0.7, r: 14 }, // the ranger's
 };
 // Adds minions for the current player; the oldest crumble when there are more than `cap`.
 export function summon(kind, n, life, damage, cap, x = player.x, y = player.y) {

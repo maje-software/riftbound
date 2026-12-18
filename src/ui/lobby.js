@@ -11,6 +11,8 @@ const traits = {
   necromancer: 'Command a skeletal army, trap your enemies in bone and harvest their souls.',
   mage: 'Freeze a crowd, call down meteors and blink out of danger.',
   shadowstalker: 'Slip into smoke, strike from behind and poison whole groups with a fan of knives.',
+  lightwarden: 'Crush foes with a hammer of light, hallow the ground beneath your allies and keep the whole party standing.',
+  ranger: 'Loose arrows from afar, rain them on packs and hunt beside your loyal wolf.',
 };
 export function syncClassHud() {
   const d = classOf();

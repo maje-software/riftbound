@@ -38,10 +38,11 @@ function plate(fill, ...points) {
   ctx.stroke();
 }
 function beast(e, gait, bob, t, bite) {
-  const cat = e.kind === 'prairieProwler';
-  const dark = cat ? '#693022' : e.rare ? '#2f1856' : '#252445';
-  const fur = cat ? '#ce6b2f' : e.rare ? '#8d57a4' : '#57558c';
-  const light = cat ? '#ffbd54' : e.rare ? '#e19aff' : '#a9a7e3';
+  const cat = e.kind === 'prairieProwler',
+    pet = e.kind === 'companion'; // the ranger's wolf: grey-brown, like a real one
+  const dark = cat ? '#693022' : pet ? '#3a3128' : e.rare ? '#2f1856' : '#252445';
+  const fur = cat ? '#ce6b2f' : pet ? '#8a7a64' : e.rare ? '#8d57a4' : '#57558c';
+  const light = cat ? '#ffbd54' : pet ? '#e2d6bd' : e.rare ? '#e19aff' : '#a9a7e3';
   const tail = Math.sin(t * 4) * 5;
   ctx.save();
   ctx.translate(0, -bob);
@@ -159,6 +160,21 @@ function marauder(e, gait, bob, t, bite) {
     plate(cloth, [-10, 4], [-12, -5], [-8, -11], [0, -13], [10, -8], [11, -3], [3, -6], [-6, -4]);
     shape('#b4d5a6', [-10, -6], [-6, -10], [1, -12], [6, -9], [-1, -10]);
   }
+}
+// The ranger's wolf (a minion, player/minions.js): the same animated beast, at the minion's place, biting when it strikes.
+export function drawCompanionWolf(m, flip) {
+  const t = state.time + m.id,
+    gait = Math.sin(m.walk * 1.4),
+    bob = Math.abs(gait) * 3 + Math.sin(t * 3) * 1.1,
+    bite = m.swing > 0 ? Math.sin((m.swing / 0.22) * Math.PI) : 0;
+  shade(m.x, m.y + 9, 21, 7.5);
+  ctx.save();
+  ctx.translate(m.x, m.y);
+  ctx.scale(flip * 0.9, 0.9);
+  ctx.lineJoin = ctx.lineCap = 'round';
+  ctx.globalAlpha = Math.min(1, m.life * 1.2);
+  beast({ kind: 'companion' }, gait, bob, t, bite);
+  ctx.restore();
 }
 export function drawWildling(e) {
   const now = state.time,

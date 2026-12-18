@@ -40,7 +40,13 @@ export const arts = {
 export const weaponType = (it) =>
   Object.hasOwn(arts, it?.weapon)
     ? it.weapon
-    : { gear_origin_mage: 'staff', gear_origin_shadowstalker: 'knives', gear_origin_necromancer: 'skull' }[it?.id] || 'sword';
+    : {
+        gear_origin_mage: 'staff',
+        gear_origin_shadowstalker: 'knives',
+        gear_origin_necromancer: 'skull',
+        gear_origin_lightwarden: 'hammer',
+        gear_origin_ranger: 'bow',
+      }[it?.id] || 'sword';
 export const weaponArt = () => arts[weaponType(gear.mainhand)];
 export const weaponBase = (w) => ({ equipSlot: 'mainhand', weapon: w.id, icon: '⚔', name: w.name, stats: w.stats });
 export function useArt() {

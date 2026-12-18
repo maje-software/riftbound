@@ -47,8 +47,7 @@ export function abilityMove(dx, dy) {
     }
   }
   const distance =
-      base *
-      (player.classId === 'shadowstalker' ? 1.3 : player.classId === 'mage' ? 1.15 : player.classId === 'necromancer' ? 1 : 1.55),
+      base * ({ shadowstalker: 1.3, mage: 1.15, necromancer: 1, lightwarden: 1.35, ranger: 1.2 }[player.classId] ?? 1.55),
     startX = player.x,
     startY = player.y;
   for (let n = 1; n <= 10; n++) {
@@ -203,7 +202,8 @@ export function updateLocalPlayer(dt) {
     classOf().move *
     (player.slowFor > 0 ? player.slowTo : 1) *
     rideFactor() *
-    (1 + (tonicGives('walk') + talentGives('move')) / 100);
+    (1 + (tonicGives('walk') + talentGives('move')) / 100) *
+    (player.instinctUntil > state.time ? 1.25 : 1); // the ranger's Survival Instinct
   const stepping =
     walkDt > 0 &&
     len > 0 &&

@@ -2,7 +2,7 @@
 import { arts, weaponType } from '../player/armory.js';
 import { player } from '../core/state.js';
 import { TIER_POINTS, blockedBy, myTrees, rankOf, specOf, spentIn, spentTotal, unspent } from '../player/talents.js';
-import { classOf } from '../player/origins.js';
+import { CLASS_DEFS, classOf } from '../player/origins.js';
 // hue tints the picture; a filter is costly to paint, so only pictures that need one get it.
 export const icon = (n, hue = 0) =>
   '<i aria-hidden="true" class="relicIcon" style="background-position:' +
@@ -50,13 +50,13 @@ function nodeIcon(x, row) {
       .find((k) => /^(cd|cost)\d$/.test(k))
       ?.slice(-1);
   if (ability !== undefined)
-    return `<i class="treeSpell" style="background-position:${ability * 25}% ${(Math.max(0, row) * 100) / 3}%"></i>`;
+    return `<i class="treeSpell" style="background-position:${ability * 25}% ${(Math.max(0, row) * 100) / 5}%"></i>`;
   const key = Object.keys(x.gives)[0],
     n = GENERAL[key] ?? 15 + (key.length % 10);
   return icon(n);
 }
 export function talentWindow() {
-  const row = ['warrior', 'necromancer', 'mage', 'shadowstalker'].indexOf(player.classId),
+  const row = Object.keys(CLASS_DEFS).indexOf(player.classId),
     spec = specOf();
   return myTrees()
     .map((tr) => {

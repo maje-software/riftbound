@@ -11,13 +11,15 @@ import { mage } from './abilities/mage.js';
 import { necromancer } from './abilities/necromancer.js';
 import { shadowstalker } from './abilities/shadowstalker.js';
 import { warrior } from './abilities/warrior.js';
+import { lightwarden } from './abilities/lightwarden.js';
+import { ranger } from './abilities/ranger.js';
 import { canHit } from './combat.js';
 import { airborne } from './flight.js';
 import { dismount } from './mounts.js';
 import { abilityMove } from './movement.js';
 import { classOf } from './origins.js';
 import { cooldownFactor, costFactor, talentGives } from './talents.js';
-import { flashFx, foesNear, poison, strike } from './strike.js';
+import { flashFx, foesNear, poison, strike, stun } from './strike.js';
 import { cam } from '../render/canvas.js';
 import { cows, enemies } from '../world/map.js';
 
@@ -87,7 +89,7 @@ export function cast(index = 0) {
   extraCast(i, sk.path, oldX, oldY);
   uiChanged('skills');
 }
-const KITS = { warrior, necromancer, mage, shadowstalker };
+const KITS = { warrior, necromancer, mage, shadowstalker, lightwarden, ranger };
 // Healing shared by every class's fourth ability; share = how much of the full heal this class gets.
 function mend(share, extra, tal) {
   const heal =
@@ -138,6 +140,7 @@ export function updateProjectile(p, dt) {
       p.life = 0;
       strike(en, p.damage, p.skill);
       if (p.poison) poison(en, p.poison, p.poisonFor);
+      if (p.stunFor) stun(en, p.stunFor);
       if (p.splash) {
         for (const t of foesNear(at.x, at.y, p.splash)) if (t !== en) strike(t, p.damage * 0.5, p.skill);
         flashFx('arcane', at.x, at.y, p.splash, 0.28);

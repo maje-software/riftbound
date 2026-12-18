@@ -10,80 +10,259 @@ import { terrainCanvas } from './ground.js';
 import { drawRealmMob } from './realmMobs.js';
 import { shadowSprite } from './trees.js';
 
-export function drawCow(cow) {
-  const sway = Math.sin(state.time * 0.85 + cow.phase) * 1.6;
-  ctx.save();
-  ctx.translate(cow.x + sway, cow.y + Math.sin(state.time * 0.65 + cow.phase) * 0.7);
-  ctx.rotate((cow.facing || 0) * 0.1);
-  ctx.fillStyle = '#34402a66';
+// A cow: outlined like the other creatures, spotted by its own seed, grazing, walking, flicking ears and tail,
+// rearing before it kicks (cow.windup) and flashing when hit.
+const cowInk = '#1d1427';
+function cowPath(points, fill, width = 1.6) {
   ctx.beginPath();
-  ctx.ellipse(0, 13, 25, 8, 0, 0, Math.PI * 2);
+  points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  ctx.fillStyle = fill;
   ctx.fill();
-  ctx.strokeStyle = '#57483b';
-  ctx.lineWidth = 4;
-  ctx.lineCap = 'round';
-  const gait = Math.sin((cow.walkPhase || 0) * 7);
-  for (const [i, x] of [-14, -5, 8, 16].entries()) {
-    const phase = gait * (i % 2 === 0 ? 1 : -1);
-    ctx.beginPath();
-    ctx.moveTo(x, 5);
-    ctx.lineTo(x + phase * 2.6, 17 - Math.abs(phase) * 1.3);
+  ctx.strokeStyle = cowInk;
+  ctx.lineWidth = width;
+  ctx.stroke();
+}
+function cowOval(x, y, rx, ry, fill, rot = 0, width = 1.6) {
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, rot, 0, 6.283);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (width) {
+    ctx.strokeStyle = cowInk;
+    ctx.lineWidth = width;
     ctx.stroke();
   }
-  ctx.fillStyle = cow.hit > 0 ? '#fff4c9' : '#eee8d7';
+}
+export function drawCow(cow) {
+  const t = state.time + cow.phase,
+    moving = cow.lastX !== undefined && Math.hypot(cow.x - cow.lastX, cow.y - cow.lastY) > 0.05;
+  cow.lastX = cow.x;
+  cow.lastY = cow.y;
+  cow.gait = (cow.gait || 0) + ((moving ? 1 : 0) - (cow.gait || 0)) * 0.12;
+  const gait = cow.gait,
+    stride = (cow.walkPhase || 0) * 7,
+    dir = Math.cos(cow.facing || 0) < 0 ? -1 : 1,
+    graze = (1 - gait) * (cow.ai?.state === 'neutral' ? Math.max(0, Math.sin(t * 0.4)) : 0),
+    rear = cow.windup > 0 ? Math.sin(Math.min(1, 1 - cow.windup / 0.45) * Math.PI * 0.5) : 0,
+    flash = cow.hit > 0,
+    hide = flash ? '#fffbea' : '#f3ecdc',
+    spot = flash ? '#c9b9a6' : '#3f342c',
+    shade = flash ? '#efe3cf' : '#cfc3ab';
+  ctx.drawImage(shadowSprite, cow.x - 30, cow.y + 3, 60, 22);
+  ctx.save();
+  ctx.translate(cow.x, cow.y + 2);
+  ctx.scale(dir * 0.92, 0.92);
+  ctx.lineJoin = ctx.lineCap = 'round';
+  // Rearing: the front lifts and the cow leans back on its hind legs.
+  ctx.translate(-14, 14);
+  ctx.rotate(-rear * 0.32);
+  ctx.translate(14, -14);
+  const bob = Math.abs(Math.sin(stride)) * 1.6 * gait;
+  ctx.translate(0, -bob);
+  // Legs: far pair first, darker; hooves; each leg bends at the knee as it swings.
+  const leg = (x, phase, far) => {
+    const swing = Math.sin(stride + phase) * 5 * gait,
+      lift = Math.max(0, Math.cos(stride + phase)) * 3 * gait;
+    const c = far ? shade : hide;
+    cowPath(
+      [
+        [x - 3.6, 2],
+        [x + 3.6, 2],
+        [x + 3 + swing * 0.5, 10],
+        [x + 2.8 + swing, 17 - lift],
+        [x - 2.8 + swing, 17 - lift],
+        [x - 3 + swing * 0.5, 10],
+      ],
+      c,
+      1.4,
+    );
+    cowPath(
+      [
+        [x - 3 + swing, 16 - lift],
+        [x + 3 + swing, 16 - lift],
+        [x + 3.4 + swing, 20 - lift],
+        [x - 3.4 + swing, 20 - lift],
+      ],
+      '#2b221c',
+      1.2,
+    );
+  };
+  leg(-15, Math.PI, true);
+  leg(11, 0, true);
+  // Tail with a tuft, swishing.
+  const swish = Math.sin(t * 2.3) * 5 + Math.sin(t * 5.1) * 1.5;
+  ctx.strokeStyle = cowInk;
+  ctx.lineWidth = 3.4;
   ctx.beginPath();
-  ctx.ellipse(-1, -1, 24, 13, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.moveTo(-24, -8);
+  ctx.quadraticCurveTo(-32, -2 + swish * 0.3, -31 + swish * 0.4, 10);
+  ctx.stroke();
+  ctx.strokeStyle = shade;
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+  cowOval(-31 + swish * 0.4, 12, 3, 4.4, spot, 0, 1.2);
+  // Body: a barrel with a belly shadow, spots placed by the cow's own seed, an udder.
+  cowPath(
+    [
+      [-25, -10],
+      [-18, -17],
+      [6, -18],
+      [20, -14],
+      [24, -4],
+      [20, 6],
+      [-4, 9],
+      [-22, 6],
+      [-27, -2],
+    ],
+    hide,
+    2,
+  );
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = shade;
+  ctx.fillRect(-30, 1, 60, 10);
+  for (let i = 0; i < 4; i++) {
+    const h = Math.sin(cow.phase * 91.7 + i * 12.9) * 0.5 + 0.5,
+      k = Math.sin(cow.phase * 47.3 + i * 7.7) * 0.5 + 0.5;
+    ctx.beginPath();
+    ctx.ellipse(-20 + i * 12 + h * 5, -12 + k * 12, 5 + h * 4, 4 + k * 3, h * 2, 0, 6.283);
+    ctx.fillStyle = spot;
+    ctx.fill();
+  }
+  ctx.restore();
+  cowOval(4, 8, 5, 3, '#f0b8b0', 0, 1.2);
+  leg(-11, 0, false);
+  leg(15, Math.PI, false);
+  // Neck and head: lowered to graze, raised when walking or angry.
+  const hx = 25,
+    hy = -12 + graze * 14 - rear * 2;
+  cowPath(
+    [
+      [14, -16],
+      [hx - 2, hy - 6],
+      [hx + 5, hy + 6],
+      [18, 2],
+    ],
+    hide,
+    1.8,
+  );
+  ctx.save();
+  ctx.translate(hx, hy);
+  ctx.rotate(graze * 0.55 - rear * 0.2);
+  // Ears flick now and then.
+  const flick = Math.max(0, Math.sin(t * 1.7)) ** 12 * 0.6;
+  cowPath(
+    [
+      [-3, -6],
+      [-13, -10 - flick * 6],
+      [-6, -2],
+    ],
+    shade,
+    1.3,
+  );
+  // Horns.
+  cowPath(
+    [
+      [0, -8],
+      [3, -15],
+      [6, -16],
+      [4, -8],
+    ],
+    '#efe3c2',
+    1.2,
+  );
+  cowPath(
+    [
+      [-6, -8],
+      [-6, -15],
+      [-3, -16],
+      [-2, -8],
+    ],
+    '#d9caa6',
+    1.2,
+  );
+  // Head and pink muzzle.
+  cowPath(
+    [
+      [-6, -9],
+      [6, -10],
+      [12, -2],
+      [13, 6],
+      [3, 9],
+      [-5, 4],
+    ],
+    hide,
+    1.8,
+  );
+  cowOval(-1, -6, 3.4, 2.4, spot, 0.4, 0);
+  cowOval(9.5, 5, 5.4, 4.2, flash ? '#ffd8d0' : '#e9a9a0', 0, 1.3);
+  cowOval(8, 4.6, 0.9, 1.2, '#5a2a26', 0, 0);
+  cowOval(11.5, 4.6, 0.9, 1.2, '#5a2a26', 0, 0);
+  // Eye: angry red while fighting, blinks otherwise.
+  const angry = cow.ai?.state === 'combat',
+    blink = !angry && t % 4.3 < 0.12;
+  if (blink) {
+    ctx.strokeStyle = cowInk;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(1.5, -3);
+    ctx.lineTo(5.5, -3);
+    ctx.stroke();
+  } else {
+    cowOval(3.6, -3, 2, 2.2, '#fff', 0, 0.9);
+    cowOval(4.2, -2.8, 1.1, 1.3, angry ? '#c22a2a' : '#1c120c', 0, 0);
+    if (angry) {
+      ctx.strokeStyle = cowInk;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(0.5, -6.5);
+      ctx.lineTo(6.5, -4.6);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+  // A bell on a red collar, swinging as it walks.
+  const ring = Math.sin(stride * 0.5) * 3 * gait + Math.sin(t * 1.3) * 0.8;
+  ctx.strokeStyle = '#a3322a';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(16, -12);
+  ctx.lineTo(20, 0);
+  ctx.stroke();
+  cowPath(
+    [
+      [20 + ring - 3, 1],
+      [20 + ring + 3, 1],
+      [20 + ring + 4.4, 7],
+      [20 + ring - 4.4, 7],
+    ],
+    '#e0b24a',
+    1.2,
+  );
   if (cow.interactPulse > 0) {
     ctx.strokeStyle = `rgba(255,235,180,${cow.interactPulse / 0.7})`;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(0, 0, 30 + 8 * (1 - cow.interactPulse / 0.7), 19 + 5 * (1 - cow.interactPulse / 0.7), 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 32 + 8 * (1 - cow.interactPulse / 0.7), 20 + 5 * (1 - cow.interactPulse / 0.7), 0, 0, 6.283);
     ctx.stroke();
   }
-  ctx.fillStyle = '#51483f';
-  ctx.beginPath();
-  ctx.ellipse(-10, -2, 8, 8, 0.35, 0, Math.PI * 2);
-  ctx.ellipse(8, 3, 7, 5, -0.4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#e9e2d2';
-  ctx.beginPath();
-  ctx.ellipse(19, -6, 8, 10, -0.3, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#d5b6a8';
-  ctx.beginPath();
-  ctx.ellipse(25, -2, 6, 4, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#51483f';
-  ctx.beginPath();
-  ctx.ellipse(17, -13, 5, 3, -0.6, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#d8c8a4';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(18, -14);
-  ctx.lineTo(15, -19);
-  ctx.moveTo(22, -14);
-  ctx.lineTo(25, -18);
-  ctx.stroke();
-  ctx.fillStyle = '#332c28';
-  ctx.beginPath();
-  ctx.arc(26, -5, 1.3, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#51483f';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(-22, -3);
-  ctx.quadraticCurveTo(-31, -8, -30, -15);
-  ctx.stroke();
   ctx.restore();
-  // Compact health bar, matching the hostile mob presentation.
+  // A kick is coming: a red ring like every other foe's warning.
+  if (cow.windup > 0) {
+    ctx.strokeStyle = '#ff435f';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(cow.x, cow.y + 8, 34, 15, 0, 0, 6.283);
+    ctx.stroke();
+  }
+  // Health bar like other creatures, red once it fights back.
   const barW = 38,
-    barY = cow.y - 28;
-  ctx.fillStyle = '#241f1b';
-  ctx.fillRect(cow.x - barW / 2, barY, barW, 4);
-  ctx.fillStyle = '#8cc66b';
-  ctx.fillRect(cow.x - barW / 2, barY, barW * clamp(cow.hp / cow.max, 0, 1), 4);
+    barY = cow.y - 34;
+  ctx.fillStyle = '#190e1c';
+  ctx.fillRect(cow.x - barW / 2 - 1, barY - 1, barW + 2, 5);
+  ctx.fillStyle = cow.ai?.state === 'combat' ? '#e44c55' : '#8cc66b';
+  ctx.fillRect(cow.x - barW / 2, barY, barW * clamp(cow.hp / cow.max, 0, 1), 3);
 }
 let dogmonkeySprites;
 function drawDogmonkey(e) {

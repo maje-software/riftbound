@@ -1,4 +1,4 @@
-// Cows: wandering, fighting back, being hit.
+// Cows: wandering and grazing, fighting back with a telegraphed kick, being hit, stunned and slowed like any creature.
 import { world } from '../core/constants.js';
 import { addDamageNumber, burst, toast } from '../core/events.js';
 import { clamp } from '../core/math.js';
@@ -65,8 +65,16 @@ export function updateCow(cow, dt) {
     }
     return;
   }
+  // Like every other creature: stunned cows stand still, slowed ones move at half speed.
+  if (cow.stun > 0) {
+    cow.windup = 0;
+    return;
+  }
   const d = Math.hypot(player.x - cow.x, player.y - cow.y),
-    ai = cow.ai;
+    ai = cow.ai,
+    pace = cow.slow > 0 ? 0.5 : 1;
+  if (cow.slow > 0) cow.slow = Math.max(0, cow.slow - dt);
+  cow.kickCd = Math.max(0, (cow.kickCd || 0) - dt);
   if (
     ai.state === 'combat' &&
     (d > ai.leashDistance || Math.hypot(cow.x - ai.returnX, cow.y - ai.returnY) > ai.leashDistance * 1.25)
@@ -83,15 +91,24 @@ export function updateCow(cow, dt) {
       cow.roamTimer = 1.5;
     } else moveEntity(cow, ((rx - cow.x) / (rd || 1)) * cow.speed * 1.4 * dt, ((ry - cow.y) / (rd || 1)) * cow.speed * 1.4 * dt);
   } else if (ai.state === 'combat') {
-    if (d > cow.r + player.r + 8)
+    const reach = cow.r + player.r + 10;
+    cow.facing = Math.atan2(player.y - cow.y, player.x - cow.x);
+    if (cow.windup > 0) {
+      // It rears for a moment (drawn with a red ring), then kicks whoever is still in reach.
+      cow.windup -= dt;
+      if (cow.windup <= 0) {
+        cow.windup = 0;
+        cow.kickCd = 1.5;
+        if (d < reach + 8 && player.inv <= 0) hurtPlayer(9, 0.55, 7, 'THE COW KICKS BACK', false);
+      }
+    } else if (d > reach) {
       moveEntity(
         cow,
-        ((player.x - cow.x) / (d || 1)) * cow.speed * ai.combatSpeed * dt,
-        ((player.y - cow.y) / (d || 1)) * cow.speed * ai.combatSpeed * dt,
+        ((player.x - cow.x) / (d || 1)) * cow.speed * ai.combatSpeed * pace * dt,
+        ((player.y - cow.y) / (d || 1)) * cow.speed * ai.combatSpeed * pace * dt,
       );
-    else if (player.inv <= 0) {
-      hurtPlayer(7, 0.55, 5, 'THE COW KICKS BACK', false);
-    }
+      cow.walkPhase += dt * ((cow.speed * ai.combatSpeed * pace) / 8);
+    } else if (cow.kickCd <= 0) cow.windup = 0.45;
   } else {
     cow.roamTimer -= dt;
     let dx = cow.goalX - cow.x,
@@ -129,7 +146,7 @@ export function updateCow(cow, dt) {
       distGoal = Math.hypot(dx, dy);
     }
     if (distGoal > 2) {
-      const step = Math.min(distGoal, cow.speed * dt),
+      const step = Math.min(distGoal, cow.speed * pace * dt),
         vx = (dx / (distGoal || 1)) * step,
         vy = (dy / (distGoal || 1)) * step;
       const bx = cow.x,

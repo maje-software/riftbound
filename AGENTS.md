@@ -60,7 +60,7 @@ Wished for later: better voice acting.
 | How hard all bosses hit, how fast their shots fly | `BOSS_DAMAGE`, `BOSS_SHOT_SPEED` in `core/constants.js` |
 | The raid: The Cleansing Maw, Seraphel | `encounters/maw.js` + `encounters/maw.draw.js` (its halls: `world/sanctuary.js`; door: `MAW_GATE` in `core/constants.js`) |
 | Warning shapes that then strike (circle, cone, line, wave, pool…) | `combat/shapes.js`: `shape({…})`; looks: `render/shapes.js` |
-| Frontier expeditions, Starfall | `encounters/frontier.js` + `encounters/frontier.draw.js` |
+| Frontier expeditions, Starfall | `encounters/frontier.js` + `encounters/frontier.draw.js` (the creatures' looks: `encounters/frontierFoes.draw.js`) |
 | The list of all bosses and events, what each can define | `encounters/fights.js`; how they are drawn: `render/encounterArt.js` |
 | Which fights block each other | `encounters/rules.js` |
 | Bullets and other things that hit players | `combat/hazards.js` |

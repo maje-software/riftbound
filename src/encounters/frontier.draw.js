@@ -6,6 +6,7 @@ import { frontArtRng, terrainSeed } from '../core/seed.js';
 import { state } from '../core/state.js';
 import { progress } from '../player/progress.js';
 import { H, W, cam, ctx } from '../render/canvas.js';
+import { paintCinderImp, paintGlassMoth, paintSporeling } from './frontierFoes.draw.js';
 import { paintMarch } from '../render/marchland.js';
 import { drawSprite, finishSprite, spriteFrom, startSprite } from '../render/sprites.js';
 import { landClear } from '../world/city.js';
@@ -480,91 +481,15 @@ export function drawFrontierMob(e) {
   ctx.globalAlpha = e.arrival > 0 ? 0.25 + 0.65 * (1 - e.arrival / 1.6) : e.hit > 0 ? 0.6 : 1;
   ctx.strokeStyle = s.color;
   ctx.lineWidth = 2;
-  if (e.site === 'spore') {
-    for (let i = 0; i < 6; i++) {
-      const a = (i * Math.PI) / 3,
-        w = Math.sin(state.time * 4 + i) * 8;
-      ctx.strokeStyle = '#407e66';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * 8, Math.sin(a) * 8);
-      ctx.quadraticCurveTo(Math.cos(a) * r, Math.sin(a) * r + w, Math.cos(a) * r * 1.4, Math.sin(a) * r * 1.3);
-      ctx.stroke();
-    }
-    ctx.fillStyle = '#163d37';
-    ctx.strokeStyle = s.color;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(0, -6, r * 0.88, r * 0.68, 0, 0, 6.283);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#74e1ab';
-    ctx.beginPath();
-    ctx.moveTo(-r * 1.2, -r * 0.38);
-    ctx.quadraticCurveTo(0, -r * 2, r * 1.2, -r * 0.38);
-    ctx.quadraticCurveTo(0, r * 0.2, -r * 1.2, -r * 0.38);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#101d29';
-    for (const x of [-7, 7]) {
-      ctx.beginPath();
-      ctx.arc(x, -5, 3, 0, 6.283);
-      ctx.fill();
-    }
-  } else if (e.site === 'glass') {
-    ctx.rotate(Math.sin(state.time * 1.5 + e.seed) * 0.18);
-    for (const side of [-1, 1]) {
-      ctx.fillStyle = '#b6a2c6';
-      ctx.strokeStyle = '#ffd2a0';
-      ctx.beginPath();
-      ctx.moveTo(0, -5);
-      ctx.lineTo(side * r * 1.9, -r * 1.1);
-      ctx.lineTo(side * r * 1.35, r * 0.5);
-      ctx.lineTo(side * r * 0.7, r * 0.23);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
-    ctx.fillStyle = '#3c314e';
-    ctx.beginPath();
-    ctx.moveTo(0, -r * 1.1);
-    ctx.lineTo(r * 0.7, 0);
-    ctx.lineTo(0, r * 1.1);
-    ctx.lineTo(-r * 0.7, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#ffdc91';
-    ctx.beginPath();
-    ctx.arc(0, 0, 5, 0, 6.283);
-    ctx.fill();
-  } else {
-    ctx.fillStyle = '#33202c';
-    ctx.strokeStyle = '#ec7047';
-    ctx.beginPath();
-    ctx.moveTo(-r * 0.7, -r * 0.55);
-    ctx.lineTo(-r * 1.05, -r * 1.4);
-    ctx.lineTo(-r * 0.3, -r * 0.75);
-    ctx.lineTo(r * 0.3, -r * 0.75);
-    ctx.lineTo(r * 1.05, -r * 1.4);
-    ctx.lineTo(r * 0.7, -r * 0.55);
-    ctx.lineTo(r * 0.9, r * 0.7);
-    ctx.lineTo(0, r);
-    ctx.lineTo(-r * 0.9, r * 0.7);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.strokeStyle = '#ff994a';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(0, -r * 0.65);
-    ctx.lineTo(-4, -3);
-    ctx.lineTo(5, 3);
-    ctx.lineTo(0, r * 0.65);
-    ctx.stroke();
-    ctx.fillStyle = '#ffb16a';
-    for (const x of [-8, 8]) ctx.fillRect(x - 2, -r * 0.35, 5, 3);
-  }
+  const t = state.time + e.seed,
+    walk = Math.sin(t * 7),
+    k = r / 16;
+  ctx.lineJoin = ctx.lineCap = 'round';
+  ctx.scale(k, k);
+  if (e.site === 'spore') paintSporeling(t, walk, e.windup > 0);
+  else if (e.site === 'glass') paintGlassMoth(t, e.windup > 0);
+  else paintCinderImp(t, walk, e.windup > 0);
+  ctx.scale(1 / k, 1 / k);
   if (e.windup > 0) {
     ctx.strokeStyle = s.color;
     ctx.lineWidth = 3;

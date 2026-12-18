@@ -4,7 +4,7 @@ import { seatKey } from './seat.js';
 import { connectRelay } from './transport.js';
 
 export function worldRevision() {
-  return 'winter-7';
+  return 'winter-8';
 }
 
 export function fetchHostSeed(room, params) {

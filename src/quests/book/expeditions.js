@@ -13,6 +13,48 @@ const boss = (boss, text) => ({ type: 'boss', boss, text });
 const deed = (deed, text, count = 1) => ({ type: 'deed', deed, text, count });
 export const EXPEDITIONS = [
   {
+    id: 'lostwake',
+    giver: 'mira',
+    level: 12,
+    title: 'Three Fires for the Missing',
+    intro: [
+      'My brother sailed for Bellhaven with six passengers. This morning a box of their shoes washed ashore. Every pair was tied together, just as you would tie them before going to sleep.',
+      'Take the ferry south of the Drowned Belfry. Light the three watchfires in Vesperra. Look inside the Pearl Vault for his log.',
+    ],
+    steps: [{ type: 'boss', boss: 'pearlVault', text: 'Light three beacons, then open the vault in the Last Harbour' }],
+    outro: ['He ferried them up the cliff in a fishing net. Barefoot, every one of them. I think I can sleep tonight.'],
+    reward: { xp: 60, coin: 54 },
+  },
+  {
+    id: 'inkheart',
+    giver: 'oren',
+    level: 14,
+    title: 'The Price of an Echo',
+    intro: [
+      'The miners at Hollowroot keep hearing picks in a gallery that flooded thirty years ago. They swear the knocking follows their rhythm, one beat behind.',
+      'Take the Copper Steps east past the reservoir. Strike a crystal in Salt Cathedral and count the blows that come back.',
+    ],
+    steps: [{ type: 'deed', deed: 'cathedral', text: 'Mine a vein inside Salt Cathedral in the Underroads' }],
+    outro: ['Eight answers to seven strikes. Tell them to seal the lower shaft. I will write to the families.'],
+    reward: { xp: 64, coin: 40, relic: ['neck', 'Echo of the Salt Choir', 'Rare'] },
+  },
+  {
+    id: 'fourthseal',
+    giver: 'tavi',
+    level: 60,
+    title: 'A Crown Is a Lid',
+    intro: [
+      'I held the repaired lens up to the Nightgate. Three shadows stood on the stone. A fourth moved underneath it.',
+      'Go south from the Broken Field. The watch holds the only gap in the peaks. Inside, follow the bells to the buried throne.',
+    ],
+    steps: [{ type: 'boss', boss: 'nhal', text: 'Defeat the Nightgate watch and silence the creature beneath the Sunken Crown' }],
+    outro: [
+      'For nine years the crown kept that thing asleep. Tonight, for the first time, all the shadows point away from the light.',
+    ],
+    reward: { xp: 180, coin: 130, title: 'Keeper of the Fourth Seal' },
+  },
+
+  {
     id: 'shutters',
     title: 'Keep the Shutters Closed',
     level: 9,

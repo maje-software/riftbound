@@ -1,4 +1,5 @@
 // Damage dealt: blade contact, spell damage, crits, aggro, killing an enemy.
+import { gear } from '../core/state.js';
 import { trialStrike } from '../encounters/boons.js';
 import { BLADE_HIT_INTERVAL } from '../core/constants.js';
 import { addDamageNumber, burst, gameSfx, toast } from '../core/events.js';
@@ -127,6 +128,16 @@ export function dealSpellDamage(target, amount, skillIndex) {
   if (target.buried || target.friend) return 0;
   // Talents: more against held foes (stunned, slowed or frozen).
   if (target.stun > 0 || target.slow > 0) amount *= 1 + talentGives('stunned') / 100;
+  const bonuses = statTotals();
+  amount *= 1 + bonuses.damage / 100;
+  let pulse = false;
+  if (gear.trinket?.effect === 'eclipse' && amount > 0) {
+    player.pearlHits = ((player.pearlHits || 0) + 1) % 8;
+    if (!player.pearlHits) {
+      pulse = true;
+      amount *= 1.6;
+    }
+  }
   amount = criticalDamage(amount) * (target.takes || 1);
   const crit = lastCrit;
   if (target.arenaMob) amount = trialStrike(target, amount);
@@ -135,6 +146,35 @@ export function dealSpellDamage(target, amount, skillIndex) {
   gameSfx('hit');
   aggroMobOnDamage(target);
   target.hp -= dealt;
+  if (player.hp > 0 && bonuses.leech > 0) receiveHealing((dealt * bonuses.leech) / 100);
+  if (gear.ring?.effect === 'gyre' && player.hp > 0) {
+    player.gyreHits = ((player.gyreHits || 0) + 1) % 5;
+    if (!player.gyreHits) {
+      player.gyreUntil = state.time + 0.78;
+      for (let j = 1; j < 5; j++) state.skillCooldowns[j] = Math.max(0, (state.skillCooldowns[j] || 0) - 1);
+      burst(player.x, player.y, '#8adcf8', 10);
+    }
+  }
+  if (gear.trinket?.effect === 'coral' && player.hp > 0) {
+    player.coralHits = ((player.coralHits || 0) + 1) % 10;
+    if (!player.coralHits) {
+      const origin = player;
+      origin.coralUntil = state.time + 1;
+      for (const slot of slots)
+        if (slot.avatar.hp > 0 && Math.hypot(slot.avatar.x - origin.x, slot.avatar.y - origin.y) < 320)
+          asPlayer(slot, () => {
+            receiveHealing(player.max * 0.05);
+            burst(player.x, player.y, '#ff9679', 13);
+          });
+    }
+  }
+  if (pulse && player.hp > 0) {
+    player.pearlUntil = state.time + 0.92;
+    receiveHealing(player.max * 0.06);
+    burst(player.x, player.y, '#9ffbef', 33);
+    gameSfx('heal');
+  }
+
   // Avatar fields are part of the authoritative delta stream, including the guest's own avatar.
   let latest = null;
   for (const { avatar } of slots) if (avatar.combatTotal && (!latest || avatar.combatLast > latest.combatLast)) latest = avatar;

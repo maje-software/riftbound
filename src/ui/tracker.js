@@ -1,4 +1,7 @@
 // Personal log and map targets. Follow live enemies locally and use hunting grounds beyond replication range.
+import { port, gate, shrines } from '../world/tide.js';
+import { arch, throne, watch } from '../world/umbrage.js';
+import { halls as lower } from '../world/caves.js';
 import { icon, itemArt } from './icons.js';
 import { belfryGate, districtAt } from '../world/relief.js';
 import { warrenGate } from '../world/warren.js';
@@ -27,6 +30,18 @@ const grounds = { march: [34480, 7520], cinder: [4930, 13300], pale: [19120, 728
 function locate(q, s, items) {
   if (!s || s.type === 'talk') return [personById(s?.who || q.giver)];
   if (s.type === 'gather') return items.filter((o) => o.q === q);
+  if (s.boss === 'pearlVault') {
+    if (pocketAt(player.x, player.y) !== 'tide') return [port];
+    const unlit = shrines.filter((_, j) => !progress().bosses.includes('beacon' + j));
+    return unlit.length ? unlit : [gate];
+  }
+  if (s.deed === 'cathedral') {
+    const h = lower.find((a) => a.name === 'Salt Cathedral');
+    return layerOf(player.y) === 'deep'
+      ? veins.filter((v) => !exploring.mined[v.id] && Math.hypot(h.x - v.x, h.y - v.y) < h.r + 50)
+      : mouths.filter((m) => m.name === 'Hollowroot Descent');
+  }
+  if (s.boss === 'nhal') return [watch.open ? throne : arch];
   if (s.deed === 'starfall') return frontierEncounter.starfall?.fragments.filter((f) => !f.got) || [];
   if (s.deed === 'vein') return layerOf(player.y) === 'deep' ? veins.filter((v) => !exploring.mined[v.id]) : [...mouths];
   if (s.deed === 'ring')

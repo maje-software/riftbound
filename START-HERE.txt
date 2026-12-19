@@ -1,11 +1,11 @@
 RIFTBOUND
-FIRST LIGHT  /  MOONGLASS REACH
+NIGHTGATE
 
 Extract the entire ZIP before playing.
 
 SOLO
 
-Open Riftbound-First-Light.html in a desktop browser. All art, audio and game code
+Open Riftbound-Nightgate-Solo.html in a desktop browser. All art, audio and game code
 are inside the file. You can play without an internet connection or Node.js.
 
 CO-OP WITH UP TO FOUR PLAYERS
@@ -31,7 +31,7 @@ code only works for players connected to the same relay and client revision.
 
 YOUR FIRST ADVENTURE
 
-Talk to Warden Hale at the Emberwatch fire. Follow his three opening quests.
+Talk to your camp elder, or to Warden Hale if you start in Emberwatch.
 Press Q for the quest log and select Show on map to track an objective.
 East of Briarfall, look for Tavi Reed in Moonglass Reach. Finish her three
 quests to unlock the Glasswing mount and six Legendary weapon patterns.
@@ -43,6 +43,16 @@ Press O to rebind controls. Gear comparisons show gains in green and losses
 in red. Levels grant one point each, including your first.
 
 Use the mouse wheel over the world to zoom, or over a map to zoom that map.
+
+Click the small map to scout, click again to keep moving, or press Space
+to return to your character. Shift+M toggles a temporary full map reveal.
+Your explored chart stays in this browser. Old materials and marks now pay gold.
+
+Meet Mira in Hearthmere and take the ferry south of Drowned Belfry to Vesperra.
+Ask Oren about the new route from Hollowroot to Salt Cathedral. For the level
+60 Shadow Wastes, follow Tavi's lead south through the Twilight Marches and
+defeat the five Nightgate guards. The throne leads to the Sunken Crown.
+Stay after the third captain falls.
 
 Click Dawnhold or Veilspire on the campaign card for directions to its leader.
 Open the map with M (or G). Check the quest log with Q and the guide with H.

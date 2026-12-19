@@ -43,13 +43,13 @@ async function solo() {
     talk(boss, 'orders', 'takeOrder'); out.order = prog.war.active; me.shotDamage = 5000;
     const slay = e => { for (let i = 0; i < 90 && e.hp > 0; i++) { D.teleport(e.x - 120, e.y); me.hp = me.max; me.energy = 100; D.aim(e.x, e.y); if (i % 15 === 0) D.cast(0); D.step(dt); } return e.hp <= 0; };
     const xp = me.xp + me.level * 1e4; for (let i = 0; i < 7; i++) { const e = men('moon').find(e => e.role !== 'captain'); if (e) slay(e); } out.slain = prog.war.have; out.xp = me.xp + me.level * 1e4 > xp;
-    const coins = P.slots[0].lootState.coins; talk(boss, 'orders'); out.paid = prog.war.step === 1 && !prog.war.active && prog.war.marks > 0 && P.slots[0].lootState.coins > coins;
+    const coins = P.slots[0].lootState.coins; talk(boss, 'orders'); out.paid = prog.war.step === 1 && !prog.war.active && P.slots[0].lootState.coins >= coins + 29;
     // Enemy soldiers hurt you.
     me.hp = me.max; me.inv = 0; const foe = men('moon', 'knight')[0]; for (let i = 0; i < 400 && me.hp === me.max; i++) { D.teleport(foe.x + 40, foe.y); me.inv = 0; D.step(dt); } out.hurt = me.max - me.hp;
     // A banner.
     talk(boss, 'orders', 'takeOrder'); const i = W.banners.findIndex(q => q.owner !== 'sun'), at = [D.banners[i].x, D.banners[i].y]; for (let k = 0; k < 60 && W.banners[i].owner !== 'sun'; k++) { for (const e of men('moon')) if (Math.hypot(e.x - at[0], e.y - at[1]) < 400) slay(e); me.hp = me.max; D.teleport(...at); D.step(dt, 60); } out.banner = W.banners[i].owner === 'sun' && prog.war.have === 1;
     // Rank, gear and an escort from the stores.
-    prog.war.renown = 80; prog.war.marks = 9; const stores = officer('sun', 'stores'), bag = P.bag.length; talk(stores, 'stores'); talk(stores, 'stores'); out.gear = P.bag.slice(bag).map(q => q.name); me.hp = me.max; { put(stores.x, stores.y + 35); D.step(dt); D.act({ type: 'talk', npc: stores.id, op: 'shop' }); D.step(dt); D.closeTalk(); D.act({ type: 'buy', index: 0 }); D.step(dt); D.closeShop(); D.step(dt); } out.escort = men('sun').filter(e => e.escort !== undefined).length; out.marks = prog.war.marks;
+    prog.war.renown = 80; P.slots[0].lootState.coins = 72; const stores = officer('sun', 'stores'), bag = P.bag.length; talk(stores, 'stores'); talk(stores, 'stores'); out.gear = P.bag.slice(bag).map(q => q.name); me.hp = me.max; { put(stores.x, stores.y + 35); D.step(dt); D.act({ type: 'talk', npc: stores.id, op: 'shop' }); D.step(dt); D.closeTalk(); D.act({ type: 'buy', index: 0 }); D.step(dt); D.closeShop(); D.step(dt); } out.escort = men('sun').filter(e => e.escort !== undefined).length; out.gold = P.slots[0].lootState.coins;
     put(stores.x + 330, stores.y); D.step(dt, 360); out.follows = men('sun').filter(e => e.escort !== undefined && Math.hypot(e.x - me.x, e.y - me.y) < 260).length; D.render();
     // All five banners: a siege; their captain falls, the war is won and starts again.
     for (const q of W.banners) { q.owner = 'sun'; q.hold = 1; } D.step(dt, 2); out.siege = W.siege?.by === 'sun'; prog.war.active = true; const cap = men('moon', 'captain')[0]; out.cap = !!cap; if (cap) slay(cap); D.step(dt, 3); out.won = W.wins.sun === 1 && !W.siege && W.banners.map(q => q.owner).join() === 'sun,sun,,moon,moon';
@@ -61,7 +61,7 @@ async function solo() {
   await b.close();
   check(r.armies[0] === 21 && r.armies[1] === 21 && !r.standing, `armies of ${r.armies}, ${r.standing} stand inside something`);
   check(r.fell >= 3 && r.fresh >= 3, `in 90 s at most ${r.fell} fallen at once, ${r.fresh} new soldiers`);
-  check(r.escort === 3 && r.follows >= 2 && r.marks === 5, `escort ${r.escort}, ${r.follows} follow, ${r.marks} marks left`);
+  check(r.escort === 3 && r.follows >= 2 && r.gold === 40, `escort ${r.escort}, ${r.follows} follow, ${r.gold} gold left`);
   check(r.gear.join() === 'Emberbound Grips,Lionhelm of Dawnhold', `gear of rank: ${r.gear}`);
   check(r.slain === 5 && r.hurt > 0, `slain ${r.slain} for the order, hurt by ${r.hurt}`);
   for (const k of ['neutral', 'asked', 'pledged', 'flags', 'order', 'xp', 'paid', 'banner', 'siege', 'cap', 'won', 'left', 'peace']) check(r[k], `${k} failed`);

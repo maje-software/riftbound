@@ -1,4 +1,5 @@
 // Title screen: name, colour, host/join, origin picker.
+import { emblem, medallion } from './medallions.js';
 import { mastered } from '../player/abilities/hemomancer.js';
 import { statTotals } from '../player/progress.js';
 import { notes } from './spellbook.js';
@@ -25,7 +26,7 @@ export function syncClassHud() {
   for (let i = 0; i < 5; i++) {
     const b = skillUI[i].b;
     const path = skills[i].path || 0,
-      key = path + ':' + spentTotal() + ':' + haste + ':' + mastered();
+      key = player.raceId + ':' + player.bodyId + ':' + path + ':' + spentTotal() + ':' + haste + ':' + mastered();
     if (b.dataset.origin === player.classId && b.dataset.pathId === key) continue;
     b.dataset.pathId = key;
     b.classList.toggle('specialised', !!path);
@@ -36,6 +37,7 @@ export function syncClassHud() {
     const row = Object.keys(CLASS_DEFS).indexOf(player.classId);
     b.style.setProperty('--row', Math.max(0, row));
     b.style.setProperty('--column', i);
+    b.querySelector('.skill-art').style.setProperty('background', emblem(i) + ' center/cover', 'important');
     b.setAttribute('aria-label', d.labels[i]);
     b.dataset.tip =
       d.names[i] +
@@ -87,6 +89,7 @@ export function setupOrigins() {
       .join(
         '',
       )}</div><p class="originDetail">Your hero turns slowly: this is exactly how you will look in the world.</p></div></div>`;
+    for (const el of root.querySelectorAll('[data-hero]')) medallion(el, profile, el.dataset.hero);
     preview = root.querySelector('.originPreview');
   }
   // The preview paints the same model the game uses, turning slowly, while the title screen is open.
@@ -187,7 +190,7 @@ export function showRoomInfo() {
   } else el.innerHTML = `<small>YOU JOINED ROOM</small><div class="code">${NET.room}</div>`;
 }
 // The title's moving backdrop (index.html #titleVideo): it plays only while the title shows, never behind the pause menu
-// or the game. Where it can't (the single-file release has no video file, the browser refuses to start it, the player
+// or the game. Where it can't (the browser refuses to start it, the player
 // asked for less motion) the painted poster shows instead (.noVideo in tapestry.css); test pages show it too, as their
 // ground is coarse (__fastGround, tests/browser.mjs): decoding the video would only slow them down.
 function titleVideo() {
@@ -316,7 +319,7 @@ export function setupLobby() {
     document.getElementById('onlineMenu').style.display = 'none';
     const note = document.createElement('small');
     note.className = 'offlineNote';
-    note.textContent = 'Single player  ·  Your journey begins at Emberwatch';
+    note.textContent = 'Single player  ·  Each race has its own homeland';
     document.getElementById('start').after(note);
     return;
   }

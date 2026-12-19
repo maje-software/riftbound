@@ -1,4 +1,5 @@
 // Hemomancy, two sworn companions, smart or explicit focus and delayed healing. No additional player slots.
+import { statTotals } from '../progress.js';
 import { player as a, state, mouseWorld, slots, curSlot, slotById } from '../../core/state.js';
 import { burst, gameSfx, toast, addDamageNumber } from '../../core/events.js';
 import { pocketAt } from '../../core/constants.js';
@@ -146,6 +147,7 @@ function recover(p, value, source = 'spell') {
     source === 'echo'
       ? value
       : value *
+        (1 + statTotals().healing / 100) *
         (1 + perk('heal') / 100) *
         (eclipseActive() ? 1.45 : 1) *
         (1 + Math.max(0, active().filter((q) => dist(p, q) < 245).length - 1) * 0.08);

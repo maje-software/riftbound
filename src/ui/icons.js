@@ -1,4 +1,5 @@
 // Inventory art, and the talent window: three spec trees whose ability talents show that ability's picture.
+import { crest } from './medallions.js';
 import { prettyKey } from './bindings.js';
 import { arts as sigArts } from '../player/signatures.js';
 import { arts, weaponType } from '../player/armory.js';
@@ -15,6 +16,11 @@ export const icon = (n, hue = 0) =>
   (hue ? ';filter:hue-rotate(' + hue + 'deg)' : '') +
   '"></i>';
 export function itemArt(it, slot = it.equipSlot) {
+  if (it.rarity === 'Poor' || ['trinket', 'neck', 'ring', 'shoulders'].includes(slot))
+    return crest(
+      slot === 'mainhand' ? 0 : slot,
+      { Poor: '#888584', Common: '#63ad78', Rare: '#4086c3', Epic: '#b563ed', Legendary: '#e89b28' }[it.rarity] || '#86aea3',
+    );
   if (slot === 'mainhand' && weaponType(it) === 'chalice') return '<i class="relicIcon ruby"></i>';
   const n =
     slot === 'mainhand'
@@ -74,13 +80,19 @@ function nodeIcon(x, row) {
           orbDmg: 0,
         }[key] ??
         6;
-    return `<i class="treeSpell" data-blood="${cut}"></i>`;
+    return crest(Number(cut));
   }
-  if (ability !== undefined)
-    return `<i class="treeSpell" style="background-position:${ability * 25}% ${(Math.max(0, row) * 100) / 5}%"></i>`;
+  if (ability !== undefined) return crest(Number(ability));
   const key = Object.keys(x.gives)[0],
     n = GENERAL[key] ?? 15 + (key.length % 10);
   return icon(n);
+}
+export function rankText(x, r) {
+  if (r < 2 || x.ranks === 1) return x.text;
+  return x.text.replace(/([+−-]?)(\d+(?:\.\d+)?)(%?)/g, (m, sign, num, pct) => {
+    if (!sign && !pct) return m;
+    return sign + Number((Number(num) * r).toFixed(2)) + pct;
+  });
 }
 export function talentWindow() {
   const row = Object.keys(CLASS_DEFS).indexOf(player.classId),
@@ -99,8 +111,8 @@ export function talentWindow() {
                     why = blockedBy(x),
                     full = r >= x.ranks,
                     tip =
-                      `${x.name}\nRank ${r} / ${x.ranks}${x.gives.path ? ' · final branch' : ''}\n\n${x.text}` +
-                      (x.ranks > 1 ? `\n(per rank; ${x.ranks} ranks)` : '') +
+                      `${x.name}\nRank ${r} / ${x.ranks}${x.gives.path ? ' · final branch' : ''}\n\n${rankText(x, r)}` +
+                      (x.ranks > 1 ? `\n(${r ? 'Total for ' + r + ' ranks' : 'First rank'})` : '') +
                       (why && !full ? `\n\n${why}.` : full ? '' : '\n\nClick to learn.');
                   return `<button class="node ${r ? 'lit' : ''} ${full ? 'full' : ''} ${x.gives.path ? 'final' : ''} ${t === 6 ? 'capstone' : ''}" data-learn="${esc(x.id)}" data-tooltip="${esc(tip)}" ${why ? 'aria-disabled="true"' : ''}>${nodeIcon(x, row)}<em>${r}/${x.ranks}</em><span>${esc(x.name)}</span></button>`;
                 })

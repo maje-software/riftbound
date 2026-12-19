@@ -1,4 +1,5 @@
 // Where the camera stands for a player, and moving it there.
+import { focus } from './scout.js';
 import { world } from './constants.js';
 import { clamp } from './math.js';
 import { player } from './state.js';
@@ -14,5 +15,6 @@ export function cameraFor(p) {
   };
 }
 export function followPlayer() {
-  Object.assign(cam, cameraFor(player));
+  const a = focus();
+  Object.assign(cam, cameraFor(a ? { x: a.x, y: a.y + layerTop(player.y) } : player));
 }

@@ -26,7 +26,7 @@ export const moonGear = [
   ),
 ];
 
-// The keeper's six master patterns. Complete the observatory chain and earn raid materials for each.
+// The keeper's six master patterns. Complete the observatory chain and earn enough gold for each.
 export const lensCost = { lightMote: 54, trophy: 20, frostCrystal: 32, coin: 300 };
 export const masterworks = [
   ['bow', 'Moonpiercer', { attack: 58, crit: 11, haste: 9 }],

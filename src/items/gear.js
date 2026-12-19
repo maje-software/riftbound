@@ -1,4 +1,5 @@
 // Relic generation, boss relics, equipping, potions.
+import { affinity } from './attributes.js';
 import { gameSfx, toast, uiChanged } from '../core/events.js';
 import { clamp } from '../core/math.js';
 import { simRng } from '../core/seed.js';
@@ -10,8 +11,13 @@ import { applyTalents } from '../player/talents.js';
 import { progress } from '../player/progress.js';
 import { didDeed } from '../quests/journey.js';
 
-export const rarityColors = { Common: '#c0c9ce', Rare: '#72b9ff', Epic: '#cb8dff', Legendary: '#ffce62' };
+export const rarityColors = { Poor: '#93979c', Common: '#c0c9ce', Rare: '#72b9ff', Epic: '#cb8dff', Legendary: '#ffce62' };
 export const equipmentBases = [
+  { equipSlot: 'shoulders', name: 'Ramhide Mantle', icon: '▲', stats: { vitality: 6, reduction: 2 } },
+  { equipSlot: 'neck', name: 'Lantern Locket', icon: '◇', stats: { healing: 4, damage: 2 } },
+  { equipSlot: 'ring', name: 'Thorn Band', icon: '◌', stats: { leech: 2, haste: 2 } },
+  { equipSlot: 'trinket', name: 'Bottled Aurora', icon: '✧', stats: { crit: 3, damage: 2 } },
+
   { equipSlot: 'head', name: 'Veil of the Hollow', icon: '♜', stats: { vitality: 8, attack: 2 } },
   { equipSlot: 'chest', name: 'Black Death Cuirass', icon: '⬟', stats: { vitality: 14, attack: 2 } },
   { equipSlot: 'hands', name: 'Nightreaver Gauntlets', icon: '✊', stats: { vitality: 4, attack: 5 } },
@@ -28,7 +34,7 @@ function makeRelic(base, rarity) {
     rarity,
     name: rarity === 'Common' ? base.name : rarity + ' ' + base.name,
     description: 'Click in your bag to equip. Replaces the current item in this slot.',
-    lore: 'Touched by the shadow beyond the Hollow.',
+    lore: base.lore || 'Touched by the shadow beyond the Hollow.',
     stats: Object.fromEntries(Object.entries(base.stats).map(([k, v]) => [k, Math.round(v * mult * (0.9 + simRng() * 0.2))])),
   };
 }
@@ -39,6 +45,7 @@ export function addRelic(base, rarity) {
     const k = ['defense', 'haste', 'crit'][Math.floor(simRng() * 3)];
     it.stats[k] = (it.stats[k] || 0) + tier * 2;
   }
+  affinity(it, player.classId);
   bag.push(it);
   uiChanged('bag');
   return it;
@@ -46,6 +53,7 @@ export function addRelic(base, rarity) {
 export function equipRelic(i) {
   const it = bag[i];
   if (!it?.equipSlot) return;
+  if (it.bound && it.bound !== player.classId) return toast('REQUIRES ' + it.bound.toUpperCase());
   const old = gear[it.equipSlot];
   const da = (it.stats?.attack || 0) - (old?.stats?.attack || 0),
     dv = (it.stats?.vitality || 0) - (old?.stats?.vitality || 0);

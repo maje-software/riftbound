@@ -1,4 +1,6 @@
 // draw(): the whole frame, in order. Minimap and vignette.
+import { nightAir } from './veil.js';
+import { tideScene } from '../encounters/tide.draw.js';
 import { details } from './field.js';
 import { lap } from '../debug/fps.js';
 import { debugOn } from '../debug/console.js';
@@ -81,6 +83,11 @@ function abyssClear(i, x, y, r) {
 }
 export function draw() {
   lap('draw.prep');
+  if (['tide', 'rift'].includes(pocketAt(player.x, player.y))) {
+    tideScene();
+    drawVignette();
+    return;
+  }
   if (pocketAt(player.x, player.y) === 'mine') {
     worksScene();
     drawVignette();
@@ -291,6 +298,7 @@ export function draw() {
     drawCloudVeil();
   }
   lap('draw.weather');
+  nightAir();
   for (const a of art) a.screen?.();
   drawVignette();
   lap('draw.overlay');

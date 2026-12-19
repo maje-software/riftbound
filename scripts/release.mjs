@@ -11,7 +11,13 @@ await server.write({
 });
 await server.close();
 
-const mime = { '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
+const mime = {
+  '.webm': 'video/webm',
+  '.mp3': 'audio/mpeg',
+  '.woff2': 'font/woff2',
+  '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
+};
 function data(name) {
   return 'data:' + mime[extname(name)] + ';base64,' + readFileSync('dist/' + name).toString('base64');
 }
@@ -31,6 +37,7 @@ const notices = readdirSync('dist/art')
   .join('\n');
 html = html
   .replace(/<link rel="preload"[^>]*>/, '')
+  .replace('./assets/video/riftbound_portal_3d_loop.webm', () => data('assets/video/riftbound_portal_3d_loop.webm'))
   .replace('./art/rift.svg', data('art/rift.svg'))
   .replace(/<link rel="stylesheet"[^>]*>/, () => '<style>/* ' + notices + ' */\n' + css + '</style>')
   .replace(
@@ -42,5 +49,5 @@ html = html
       js.replace(/<\/script/gi, '<\\/script') +
       '\n</script>',
   );
-writeFileSync('Riftbound-First-Light.html', html);
-console.log('Created Riftbound-First-Light.html');
+writeFileSync('Riftbound-Nightgate-Solo.html', html);
+console.log('Created Riftbound-Nightgate-Solo.html');

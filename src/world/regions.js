@@ -1,4 +1,5 @@
 // The biomes: borders, blending weights, lookup. Nine of the old continent, then the five homelands of the Southern Reaches.
+import { depth } from './umbrage.js';
 import {
   ABYSS_BORDER,
   SOUTHLANDS,
@@ -68,7 +69,7 @@ export const regions = [
   { id: 'plains', name: 'Sunlit Plains', color: '#a9b979', roots: [65.4, 73.4, 55, 82.4], beat: 0.86 },
   { id: 'forest', name: 'Drowned Hollow', color: '#7b9ba3', roots: [55, 49, 58.27, 41.2], beat: 0.72 },
   { id: 'abyss', name: 'Crimson-Frost Abyss', color: '#e06486', roots: [41.2, 46.25, 43.65, 36.7], beat: 0.48 },
-  { id: 'shadow', name: 'Shadow Wastes', color: '#a98adf', roots: [43.65, 51.91, 38.89, 46.25], beat: 0.65 },
+  { id: 'shadow', name: 'Twilight Marches', color: '#a98adf', roots: [43.65, 51.91, 38.89, 46.25], beat: 0.65 },
   { id: 'pale', name: 'Pale Exile', color: '#d8d6e5', roots: [82.4, 73.4, 65.4, 92.5], beat: 1.0 },
   { id: 'spore', name: 'Luminous Mycelium', color: '#6fe4b9', roots: [55, 82.4, 65.4, 73.4], beat: 0.62 },
   { id: 'glass', name: 'Shattered Meridian', color: '#eab56d', roots: [55, 58.27, 73.4, 46.25], beat: 0.57 },
@@ -90,7 +91,9 @@ let bordersLive = false;
 export function enableBorders() {
   bordersLive = true;
 }
+const highBasin = { ...regions[3], name: 'Shadow Wastes' };
 export function regionAt(x, y) {
+  if (depth(x, y) < 1) return highBasin;
   y = groundY(y);
   let xs = x;
   if (bordersLive) {

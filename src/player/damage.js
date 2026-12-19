@@ -2,7 +2,7 @@
 import { trialDefense } from '../encounters/boons.js';
 import { emitMuted, gameSfx, setEmitMuted, setShake, shakeAtLeast, toast } from '../core/events.js';
 import { NET } from '../core/session.js';
-import { curSlot, localSlot, player, state } from '../core/state.js';
+import { gear, curSlot, localSlot, player, state } from '../core/state.js';
 import { endScreen } from './death.js';
 import { unreachable } from './flight.js';
 import { dismount, fought } from './mounts.js';
@@ -33,6 +33,13 @@ export function hurtPlayer(dmg, inv, shake, label = null, sfx = true, shakeMode 
     return;
   }
   player.hp = Math.max(0, player.hp - reduceIncoming(dmg));
+  if (gear.shoulders?.effect === 'hull' && player.hp > 0 && player.hp < player.max / 2 && !(player.hullNext > state.time)) {
+    player.hullNext = state.time + 35;
+    player.hullUntil = state.time + 1.3;
+    player.shell = (player.shellEnd > state.time ? player.shell || 0 : 0) + Math.round(0.14 * player.max);
+    player.shellEnd = Math.max(player.shellEnd || 0, state.time + 6);
+    gameSfx('iceSpike');
+  }
   struck();
   player.inv = inv;
   if (shakeMode === 'atLeast') shakeAtLeast(shake);
@@ -55,7 +62,7 @@ export function reduceIncoming(d) {
   if (eclipseActive()) d *= 0.7;
   if (player.guardUntil > state.time) d *= 0.78;
   if (player.bannerUntil > state.time) d *= 0.8;
-  d = (d * 100) / (100 + Math.max(0, statTotals().defense) * 2);
+  d *= 1 - statTotals().reduction / 100;
   d *= 1 - Math.min(0.4, talentGives('taken') / 100);
   if (player.hp < player.max * 0.35) d *= 1 - Math.min(0.3, talentGives('lowTaken') / 100);
   if (player.barrier > 0 && player.barrierUntil > state.time) {

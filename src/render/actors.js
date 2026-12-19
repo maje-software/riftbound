@@ -220,6 +220,61 @@ function drawRider() {
 }
 // Teammates first, the local player on top. In multiplayer every player stands on a ring of their colour.
 export function drawParty() {
+  for (const { avatar: a } of slots) {
+    const t = state.time,
+      hull = a.hullUntil > t,
+      coral = a.coralUntil > t,
+      pearl = a.pearlUntil > t;
+    if (!hull && !coral && !pearl && !(a.gyreUntil > t)) continue;
+    const f = hull
+      ? (a.hullUntil - t) / 1.3
+      : coral
+        ? a.coralUntil - t
+        : pearl
+          ? (a.pearlUntil - t) / 0.92
+          : (a.gyreUntil - t) / 0.78;
+    ctx.save();
+    ctx.translate(a.x, a.y - 12);
+    ctx.globalAlpha = f;
+    ctx.strokeStyle = hull ? '#ffd47a' : coral ? '#ff9887' : '#81fbea';
+    ctx.shadowColor = ctx.strokeStyle;
+    ctx.shadowBlur = 10;
+    ctx.lineWidth = 4;
+    if (coral) {
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 320 * (1 - f), 250 * (1 - f), 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (pearl) {
+      ctx.fillStyle = '#171024';
+      ctx.beginPath();
+      ctx.arc(0, -73, 26, 0, 6.29);
+      ctx.fill();
+      ctx.stroke();
+      for (let j = 0; j < 3; j++) {
+        ctx.rotate((1 - f) * 4 + 2.1);
+        ctx.strokeStyle = ['#78ffde', '#f4b5ff', '#ffde87'][j];
+        ctx.lineWidth = 4 - j;
+        ctx.beginPath();
+        ctx.arc(0, 0, 22 + (1 - f) * 124 + j * 9, 0, 4.9);
+        ctx.stroke();
+      }
+    } else
+      for (let j = 0; j < 6; j++) {
+        ctx.rotate(Math.PI / 3);
+        ctx.beginPath();
+        if (hull) {
+          ctx.moveTo(33, -16);
+          ctx.lineTo(44, 0);
+          ctx.lineTo(33, 16);
+        } else {
+          const r = coral ? 55 - 22 * f : 29 + 30 * f;
+          ctx.arc(0, 0, r, t * 7, t * 7 + 0.79);
+        }
+        ctx.stroke();
+      }
+    ctx.restore();
+  }
   drawSworn();
   if (slots.length > 1) for (const s of slots) if (!s.sim.dead || s.sim.downed) drawPlayerRing(s);
   for (const s of slots)

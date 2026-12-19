@@ -1,4 +1,5 @@
 // The quest engine: who is on which task, what counts for it, things to pick up, foes to call, rewards.
+import { goldPrice } from '../items/loot.js';
 // The tasks themselves are only data, in quests/book/. One task:
 //   { id, title, giver (a person's id), side?, chapter?, prologue?, level?, needs? [ids], intro [pages], steps, outro [pages], reward }
 //   prologue: a starting area's tasks; YOUR PURPOSE shows them before the choice of a side, those of one's own homeland.
@@ -172,7 +173,7 @@ export function finish(q) {
   const r = { ...q.reward, xp: effectiveXP(q.reward) };
   if (r.relic) {
     const [slot, name, rarity] = r.relic,
-      icon = { head: '♜', chest: '⬟', hands: '✊', legs: '♟', offhand: '◆', mainhand: '⚔' }[slot],
+      icon = { neck: '◇', head: '♜', chest: '⬟', hands: '✊', legs: '♟', offhand: '◆', mainhand: '⚔' }[slot],
       it = addRelic({ equipSlot: slot, name, icon, stats: { ...RELIC_STATS[slot] } }, rarity);
     it.name = name;
     it.lore = `For “${q.title}”.`;
@@ -202,6 +203,7 @@ export function finish(q) {
   return true;
 }
 const RELIC_STATS = {
+  neck: { damage: 3, healing: 4 },
   head: { vitality: 10, attack: 5, crit: 3 },
   chest: { vitality: 18, attack: 4, defense: 4 },
   hands: { vitality: 5, attack: 8, haste: 2 },
@@ -214,12 +216,17 @@ export function rewardText(r) {
   const n = (v, word) => v && `${v} ${word}`;
   return [
     n(effectiveXP(r), 'XP'),
-    n(r.coin, 'coins'),
-    n(r.marks, 'war marks'),
-    n(r.crystal, 'crystals'),
-    n(r.dust, 'grave dust'),
-    n(r.mote, 'motes of light'),
-    n(r.trophy, 'trophies'),
+    n(
+      goldPrice({
+        coin: r.coin || 0,
+        marks: r.marks || 0,
+        lightMote: r.mote || 0,
+        graveDust: r.dust || 0,
+        trophy: r.trophy || 0,
+        frostCrystal: r.crystal || 0,
+      }),
+      'gold',
+    ),
     r.relic && r.relic[1],
     r.mount && 'a mount',
     r.title && `the title “${r.title}”`,

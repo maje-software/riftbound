@@ -1,4 +1,5 @@
 // Atlas, journal, forge and settings panel (G Q F O), key bindings.
+import { survey } from '../core/scout.js';
 import { masterworks, lensCost } from '../items/reach.js';
 import { spellbook } from './spellbook.js';
 import { weapons, arts } from '../player/armory.js';
@@ -100,9 +101,9 @@ function optionsHtml() {
     slider('Master', 'master', 0, 1, 0.02) +
     slider('Music', 'music', 0, 1, 0.02) +
     slider('Effects', 'fx', 0, 1, 0.02) +
-    slider('Voices', 'voices', 0, 1, 0.02) +
+    slider('Boss voices', 'voices', 0, 1, 0.02) +
     slider('Weather', 'ambience', 0, 1, 0.02) +
-    '<p class="optionsNote">Effects: combat, spells and the interface. Voices: people talking and the gods. Weather: rain and thunder. N turns all sound off and on.</p>' +
+    '<p class="optionsNote">Effects: combat, spells and the interface. Voices affect boss scenes. Quest dialogue is silent. Weather: rain and thunder. N turns all sound off and on.</p>' +
     '<h3>Interface</h3>' +
     slider('Minimap', 'mapSize', 150, 620, 10) +
     slider('Zoom', 'cameraZoom', 0.8, 1.7, 0.02) +
@@ -198,7 +199,7 @@ export function renderFrontPanel() {
       frontQuests
         .map(
           (q) =>
-            `<article><div><b>${q.name}</b><p>${q.desc} · ${Math.min(q.goal, q.value())}/${q.goal} · ${milestoneXP(q)} XP / ${q.coins} coins</p></div>${p.claimed.includes(q.id) ? '✓ Earned' : ''}</article>`,
+            `<article><div><b>${q.name}</b><p>${q.desc} · ${Math.min(q.goal, q.value())}/${q.goal} · ${milestoneXP(q)} XP / ${q.coins} gold</p></div>${p.claimed.includes(q.id) ? '✓ Earned' : ''}</article>`,
         )
         .join('') +
       `<h3>Field notes</h3>${
@@ -210,7 +211,7 @@ export function renderFrontPanel() {
           .join('') || '<p>Discover ancient relics with E to record their stories here.</p>'
       }`;
   if (frontTab === 'forge')
-    el.innerHTML = `<p>${atForge() ? 'Forge available' : 'Stand near an attuned waypoint outside combat.'} · ${lootState.coins} coins</p><h3>Weapons · only Legendaries grant an attack</h3>${weapons
+    el.innerHTML = `<p>${atForge() ? 'Forge available' : 'Stand near an attuned waypoint outside combat.'} · ${lootState.coins} gold</p><h3>Weapons · only Legendaries grant an attack</h3>${weapons
       .filter((w) => w.cost)
       .map(
         (w) =>
@@ -295,7 +296,7 @@ export function setupFrontierPanel() {
   applyResolution(frontSettings.quality);
   frontPanel.id = 'frontPanel';
   frontPanel.innerHTML =
-    '<section class="panel"><header><div><div class="kicker">FIRST LIGHT</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · M</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="spells">Spells · P</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
+    '<section class="panel"><header><div><div class="kicker">NIGHTGATE</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · M</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="spells">Spells · P</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
   document.body.append(frontPanel);
   frontPanel.addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -418,6 +419,12 @@ export function setupFrontierPanel() {
   addEventListener(
     'keydown',
     (e) => {
+      if (state.started && e.code === 'KeyM' && e.shiftKey && e.target.tagName !== 'INPUT') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!e.repeat) survey.debug = !survey.debug;
+        return;
+      }
       const k = e.key === 'Escape' && (frontTab || pausedOptions || activePanel) ? 'escape' : actionKey(e),
         tab = { g: 'map', m: 'map', q: 'quests', f: 'forge', o: 'settings', h: 'guide', p: 'spells' }[k];
       if (k === 'y' && !e.repeat && state.started && !frontTab && !pausedOptions && e.target.tagName !== 'INPUT') {

@@ -1,4 +1,5 @@
 // Keyboard, mouse and touch input.
+import { focus, survey } from '../core/scout.js';
 import { actionKey, relayPointer } from './bindings.js';
 import { saveCampaign } from '../save/campaign.js';
 import { quickHeal } from './ribbon.js';
@@ -60,6 +61,11 @@ export function setupControls() {
   });
   addEventListener('keydown', (e) => {
     if (e.target && e.target.tagName === 'INPUT') return;
+    if (state.started && e.code === 'Space' && focus()) {
+      e.preventDefault();
+      survey.focus = null;
+      return;
+    }
     let k = actionKey(e);
     if (k === 'unbound') return;
     if (state.started && ['tab', ' ', 'arrowup', 'arrowdown', 'arrowright', 'arrowleft', 'enter'].includes(e.key.toLowerCase()))

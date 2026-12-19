@@ -1,4 +1,5 @@
 // The list of all bosses and events. The rest of the game only knows them through this list.
+import { tideFight } from './tide.js';
 import { belfryFight } from './belfry.js';
 import { warrenFight } from './warren.js';
 import { ancientFight } from './ancient.js';
@@ -39,6 +40,7 @@ import { worksFight } from './works.js';
 let list = null; // filled on first use, because these modules also import each other
 export function fights() {
   return (list ??= [
+    tideFight,
     worksFight,
     belfryFight,
     warrenFight,

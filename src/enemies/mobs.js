@@ -1,4 +1,5 @@
 // Regular enemies: aggro, leash, steering, shooting.
+import { depth } from '../world/umbrage.js';
 import { regionAt } from '../world/regions.js';
 import { districtAt } from '../world/relief.js';
 import { spawnHazard } from '../combat/hazards.js';
@@ -47,7 +48,7 @@ export function updateMob(en, dt) {
   if (!en.fieldLevel && en.hp > 0 && !en.boss && !en.dungeonBoss && !en.rare && !en.guardId && !en.cacheGuard) {
     const hx = en.homeX ?? en.x,
       hy = en.homeY ?? en.y,
-      level = districtAt(hx, hy)?.level ?? (wildScale[regionAt(hx, hy).id] || 1);
+      level = depth(hx, hy) < 1 ? 7 : (districtAt(hx, hy)?.level ?? (wildScale[regionAt(hx, hy).id] || 1));
     en.fieldLevel = level;
     if (level > 1 && en.max < 240) {
       const hp = Math.round(en.max * level);

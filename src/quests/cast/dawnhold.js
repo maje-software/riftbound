@@ -136,17 +136,12 @@ export const DAWNHOLD = [
   {
     id: 'quill',
     name: 'Factor Quill',
-    title: 'Counting House',
+    title: 'Road surveyor',
     x: 640,
     y: 282,
-    vendor: 'changer',
     voice: 'man-high',
     look: { coat: '#2f4a3e', trim: '#f2c84e', hair: '#1f1a18', face: 'glasses', hat: 'cap' },
-    lines: [
-      [
-        'I change one currency into another. Bones, hides, crystals, coins. There’s a small fee each time, and no, I can’t waive it.',
-      ],
-    ],
+    lines: [['The only path into the Shadow Wastes leads south through the Nightgate. Listen for the three stones.']],
   },
   {
     id: 'sabatine',
@@ -162,7 +157,7 @@ export const DAWNHOLD = [
         'Sit wherever you like, except for the corner table. That’s for the lads who haven’t come back yet. We still put their cups out.',
       ],
       [
-        'I hear most things in here. If you’re after one of the rare beasts, give me three coins and I’ll tell you where it was last seen.',
+        'I hear most things in here. If you’re after one of the rare beasts, give me three gold and I’ll tell you where it was last seen.',
       ],
     ],
   },
@@ -281,7 +276,7 @@ export const DAWNHOLD = [
     look: { coat: '#7a6a58', trim: '#a89a80', hair: '#4a3a2c', style: 'wild' },
     lines: [
       [
-        'I owe Odo forty coins, so he had me locked up until I can pay him. And I can’t earn anything while I’m locked up. I don’t think he’s thought this through.',
+        'I owe Odo forty gold, so he had me locked up until I can pay him. And I can’t earn anything while I’m locked up. I don’t think he’s thought this through.',
       ],
     ],
   },

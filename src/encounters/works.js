@@ -236,7 +236,7 @@ function kill(e) {
       toast('RARE · HEART OF THE WORKS');
     } else {
       grantCurrency('frostCrystal', 3);
-      toast('CLEARED · THREE FROSTBOUND CRYSTALS');
+      toast('CLEARED · 12 GOLD');
     }
     uiChanged('bag');
     uiChanged('frontRefresh');

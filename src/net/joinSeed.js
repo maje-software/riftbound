@@ -4,7 +4,7 @@ import { seatKey } from './seat.js';
 import { connectRelay } from './transport.js';
 
 export function worldRevision() {
-  return 'first-light-online-5';
+  return 'nightgate-1';
 }
 
 export function fetchHostSeed(room, params) {

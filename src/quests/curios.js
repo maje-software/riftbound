@@ -26,7 +26,7 @@ const GRAVES = {
   ],
 };
 const KINDS = {
-  fountain: { r: 96, hint: 'THROW IN A COIN AND MAKE A WISH' },
+  fountain: { r: 96, hint: 'THROW IN ONE GOLD AND MAKE A WISH' },
   statue: { r: 84, hint: 'LOOK THE STATUE IN THE EYE' },
   well: { r: 70, hint: 'SHOUT INTO THE WELL' },
   graves: { r: 110, hint: 'READ A GRAVESTONE' },
@@ -43,15 +43,15 @@ export const curioHere = () => onGround(player) && curios.find((o) => Math.hypot
 
 const ACTS = {
   fountain(o, n) {
-    if (!pay({ coin: 1 })) return toast('YOU WISH THAT YOU HAD A COIN');
+    if (!pay({ coin: 1 })) return toast('YOU WISH THAT YOU HAD ONE GOLD');
     if (n === 12) {
       grantCurrency('coin', 100);
-      return toast('THIRTEEN WISHES · THE FOUNTAIN SIGHS, AND GIVES THEM ALL BACK · +100 COINS');
+      return toast('THIRTEEN WISHES · THE FOUNTAIN SIGHS, AND GIVES THEM ALL BACK · +100 GOLD');
     }
     const luck = simRng();
     if (luck < 0.12) {
       grantCurrency('coin', 6);
-      toast('SOMETHING DOWN THERE THROWS SIX COINS BACK');
+      toast('SOMETHING DOWN THERE THROWS SIX GOLD BACK');
     } else if (luck < 0.3) {
       player.hp = player.max;
       toast('THE WATER IS WARM · YOU FEEL WHOLE AGAIN');

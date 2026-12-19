@@ -31,75 +31,13 @@ const CURRENCIES = [
     'coin',
     '◈',
     '#f5ce70',
-    'Ashen Coins',
+    'Gold',
     () => lootState.coins,
-    'Everything that you fight, every task and every chest.',
-    'Every shop. Gems, elixirs, the gambler, the Forge (F).',
-  ],
-  [
-    'bone',
-    '♢',
-    '#e3d8c6',
-    'Demon Bones',
-    () => n('bone'),
-    'Skeletons, brutes and demons.',
-    'Smiths, the Forge, gifts to the Ember, new horseshoes.',
-  ],
-  [
-    'hide',
-    '◇',
-    '#c89b68',
-    'Beast Hides',
-    () => n('hide'),
-    'Beasts and stalkers.',
-    'Smiths, old histories, gifts to the Pale Mother and the Old Root.',
-  ],
-  [
-    'frostCrystal',
-    '❄',
-    '#79dfff',
-    'Frostbound Crystals',
-    () => n('frostCrystal'),
-    'Frost demons, crystal veins in the caves (E), tasks.',
-    'Gems, enchanting, the best of the smiths’ work, gifts to the First Light.',
-  ],
-  [
-    'marks',
-    '⚑',
-    '#ff8a5c',
-    'War Marks',
-    () => serviceOf(progress()).marks,
-    'Orders from your commander, banners, sieges, enemy captains, chapters of your story.',
-    'The war stores of your own city: escorts, tonics, and the Warlord’s gear.',
-  ],
-  [
-    'trophy',
-    '♛',
-    '#ffb45c',
-    'Hunter’s Trophies',
-    () => n('trophy'),
-    'Rare beasts (1 to 3) and the elite guards of the enemy’s city.',
-    'The Guild of Trophies in either city: Wyrmtooth, Hide of Ten Beasts…',
-  ],
-  [
-    'graveDust',
-    '☠',
-    '#9fe8d8',
-    'Grave Dust',
-    () => n('graveDust'),
-    'The Deathless, in the March at the eastern end of the world.',
-    'The Trades in Dust at the gate of the March.',
-  ],
-  [
-    'lightMote',
-    '✺',
-    '#fff3b0',
-    'Motes of Cleansed Light',
-    () => n('lightMote'),
-    'The raid alone: the two choirmasters and Seraphel.',
-    'The Vestments of the Unburnt, the best gear there is.',
+    'Quests, chests, monsters and professions.',
+    'Every shop and the Forge.',
   ],
 ];
+// Where a person stands
 // Where a person stands, in words: their city, Hearthmere, their district or region.
 const placeOf = (p) =>
   p.side
@@ -126,15 +64,31 @@ function spentAt(id) {
 const article = (title, text, extra = '') => `<article><div><b>${title}</b><p>${text}</p></div>${extra}</article>`;
 const PAGES = {
   frostfall: [
-    'First Light',
+    'Nightgate',
     () =>
+      article(
+        'Start in your homeland',
+        'Speak to the camp elder, or to Warden Hale in Emberwatch. Each race has its own starting camp. Open the atlas with M. Click the minimap to scout, press Space to return or Shift+M to temporarily see the land.',
+      ) +
+      article(
+        'Vesperra and the Underroads',
+        'Meet Mira in Hearthmere. Take the ferry south of Drowned Belfry and light three beacons. Ask Oren about the new Lower Road to Salt Cathedral through Hollowroot Descent.',
+      ) +
+      article(
+        'Shadow Wastes · Level 60 and above',
+        'Meet Tavi at Moonglass, then go south from the Twilight Marches. Kill the five watchers to open the Nightgate. Look for three stones and a buried throne. In the Sunken Crown, clear each guard line to summon the captain. Stay after the floor shatters.',
+      ) +
+      article(
+        'Class gear',
+        'Warriors favour strength. Agility suits rangers and shadowstalkers. Mages and necromancers use intellect. Hemomancers favour spirit. Each point of the primary stat adds 1% damage. Spirit adds 2% healing. Haste and crit cap at 65%, lifesteal at 25% and equipment reduction at 75%.',
+      ) +
       article(
         'The western road',
         `At Emberwatch, speak to Warden Hale by the fire with ${key('e')}. Spend your first talent point with ${key('t')}. Follow the trail to Hearthmere and meet Sorrel to unlock travel to both capitals. Nels Reed has work on the coast and in Briarfall, including the Lantern Warren and Cinderclock Works. Press ${key('q')} to track a quest, then ${key('m')} to see its targets.`,
       ) +
       article(
         'Moonglass Reach · Levels 9–13',
-        'Travel east from Briarfall, below the Violet Seal. Meet Tavi Reed at the west end of the lantern road. Complete her three contracts to earn a Glasswing. Mirrorbacks and Lantern Moths carry moonwright gear. The central waypoint unlocks fast travel. Finishing the chain unlocks six Legendary weapon patterns at the forge. Collect motes from the Cleansing Maw and trophies from rare beasts.',
+        'Travel east from Briarfall, below the Violet Seal. Meet Tavi Reed at the west end of the lantern road. Complete her three contracts to earn a Glasswing. Mirrorbacks and Lantern Moths carry moonwright gear. The central waypoint unlocks fast travel. Finishing the chain unlocks six Legendary weapon patterns at the forge. Bring gold to the forge.',
       ) +
       article(
         'Spellbook · ' + key('p'),
@@ -160,7 +114,7 @@ const PAGES = {
       ) +
       article(
         'The Drowned Belfry',
-        'Enter the brass arch on Saltwind Strand with E. Walk east to wake each room. When Orren rings twice, leave the inner circle, then run back in. Claim your hammer on the first clear and crystals on later runs.',
+        'Enter the brass arch on Saltwind Strand with E. Walk east to wake each room. When Orren rings twice, leave the inner circle, then run back in. Claim your hammer on the first clear and gold on later runs.',
       ) +
       article(
         'Armored Matriarch',
@@ -173,16 +127,13 @@ const PAGES = {
   ],
 
   currencies: [
-    'Currencies',
+    'Gold',
     () =>
-      `<p>Eight currencies. Each table row says where it comes from, and below it every shop that takes it, who keeps that shop and where. Talk to a shopkeeper with ${key('e')} and choose their shop. Faction stores open better wares as your standing grows (Factions page).</p><table class="guideTable"><tr><th></th><th>Currency</th><th>You have</th><th>Where it comes from</th><th>What it is for</th></tr>${CURRENCIES.map(
-        ([id, i, c, name, have, from, use]) => {
-          const at = spentAt(id);
-          return `<tr><td style="color:${c};font-size:20px">${i}</td><td><b style="color:${c}">${name}</b></td><td class="num">${have().toLocaleString('en')}</td><td>${from}</td><td>${use}${at ? `<ul class="guideShops">${at}</ul>` : ''}</td></tr>`;
-        },
-      ).join(
-        '',
-      )}</table><p>The counting houses in Dawnhold and Veilspire change one for another. Coins are dropped by everything, so when in doubt: fight, then shop.</p>`,
+      article(
+        'Your purse',
+        lootState.coins +
+          ' gold. Gold is the only currency for shops, upgrades and the forge. Older materials and war marks convert on load.',
+      ),
   ],
   factions: [
     'Factions',
@@ -197,7 +148,7 @@ const PAGES = {
               done = book.filter((q) => s.done[q.id]).length;
             return article(
               `<span style="color:${f.color}">${f.sign} ${f.name}${w.side === side ? ' · YOURS' : ''}</span>`,
-              `${side === 'sun' ? 'They carry the Ember and mean to burn the Rift shut. City: Dawnhold, south of the Hollow.' : 'Their dead answer them from the far side of the Rift, and they will not let it be closed. City: Veilspire, where the Wastes turn white.'}<br>Story: ${done} of ${book.length} chapters.${w.side === side ? ` Rank: ${rankOf(w.renown).name}, ${w.renown} renown, ${w.marks} war marks.` : ''}`,
+              `${side === 'sun' ? 'They carry the Ember and mean to burn the Rift shut. City: Dawnhold, south of the Hollow.' : 'Their dead answer them from the far side of the Rift, and they will not let it be closed. City: Veilspire, where the Wastes turn white.'}<br>Story: ${done} of ${book.length} chapters.${w.side === side ? ` Rank: ${rankOf(w.renown).name}, ${w.renown} renown.` : ''}`,
             );
           })
           .join('') +
@@ -275,7 +226,7 @@ const PAGES = {
             );
           })
           .join('') +
-        `<p>New horseshoes (stables, 40 coins) make all of them 4% faster, up to five times. You have ${s.shoes || 0}.</p>`
+        `<p>New horseshoes (stables, 40 gold) make all of them 4% faster, up to five times. You have ${s.shoes || 0}.</p>`
       );
     },
   ],
@@ -301,7 +252,7 @@ const PAGES = {
     () => {
       const seen = progress().rares || {};
       return (
-        '<p>They wander, they are much stronger than their neighbours, and they drop Trophies and a Rare, with a 6% chance of an Epic instead. A horn sounds when one appears near you. Tavern keepers know where one is, for three coins.</p>' +
+        '<p>They wander, they are much stronger than their neighbours, and they drop gold and a Rare, with a 6% chance of an Epic instead. A horn sounds when one appears near you. Tavern keepers know where one is, for three gold.</p>' +
         rareTypes
           .map((t) => {
             const r = ROSTER[t],
@@ -330,7 +281,7 @@ const PAGES = {
       ) +
       article('III · The Mouth Opens', 'The safe part of the floor gets smaller and smaller.') +
       article('IV · The Sentence', 'It speaks one sentence, word by word. Kill it before it gets to the end.') +
-      `<p>Reward: Motes of Cleansed Light, for the Vestments of the Unburnt. 2 pieces: +14 defense. 4 pieces: +15 haste, +8% critical hits. 6 pieces: +15% damage. Victories: ${progress().mawWins || 0}.</p>`,
+      `<p>Reward: Gold for the Vestments of the Unburnt. 2 pieces: +14 defense. 4 pieces: +15 haste, +8% critical hits. 6 pieces: +15% damage. Victories: ${progress().mawWins || 0}.</p>`,
   ],
   trial: [
     'Arena',
@@ -419,7 +370,7 @@ const PAGES = {
         [keys(['m', 'q', 'f', 'h', 'o']), 'Map · journal · forge · this guide · settings'],
         [
           'Small map',
-          'Left click marks a place, right click walks there, the wheel zooms, its upper left corner changes its size',
+          'Left click scouts. Space returns. Shift+M reveals the chart. Right click walks there, the wheel zooms, its upper left corner changes its size',
         ],
         [key('n'), 'Sound on / off'],
       ]

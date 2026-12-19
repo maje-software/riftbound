@@ -19,7 +19,24 @@ const poly = (g, c, pts) => {
 function crag(g, x, y, r, v, map) {
   g.save();
   g.translate(x, y);
-  g.scale(r, r);
+  const bias = Math.sin(x * 0.133 + y * 0.511);
+  g.scale(r * (bias < -0.45 ? -1 : 1) * (0.97 + 0.12 * bias), r * (1 + 0.35 * bias));
+  if (bias > 0.42) {
+    for (const sign of [-1, 1]) {
+      const X = sign * 0.57,
+        tip = -1.6 + sign * bias * 0.58;
+      poly(g, '#252839', [
+        [X - 0.64, 0.16],
+        [X + 0.12, tip],
+        [X + 0.68, 0.16],
+      ]);
+      poly(g, '#737488', [
+        [X - 0.63, 0.14],
+        [X + 0.12, tip],
+        [X - 0.09, -0.2],
+      ]);
+    }
+  }
   // Ashfall Vale's peaks smoulder: a glowing ember crown instead of snow. No snow anywhere in the Southern Reaches.
   const ashen = y > SOUTHLANDS && x > 5000 && x < 12000,
     snowy = y < SOUTHLANDS && ((x > 17300 && x < 22650) || y < 2850 || v > 0.68);
@@ -218,6 +235,49 @@ function district(g, o, map) {
       y = o.y + (hash2(4, j) - 0.5) * 2 * o.ry;
     if (!visible(x, y, 22) || districtAt(x, y)?.id !== o.id) continue;
     const b = o.id === 'fen';
+    if (j % 3) {
+      g.save();
+      g.translate(x, y);
+      if (o.id === 'reach') {
+        for (let i = -1; i < 2; i++) {
+          const u = i * 6,
+            v = (i ? -7 : -14) + 2 * Math.sin(j + state.time);
+          g.fillStyle = i ? '#7963af' : '#d2aafe';
+          g.beginPath();
+          g.moveTo(0, 0);
+          g.lineTo(u - 4, v);
+          g.lineTo(u, v - 6);
+          g.lineTo(u + 4, v);
+          g.fill();
+        }
+      } else if (b) {
+        for (let i = -1; i <= 1; i++) {
+          const u = i * 7 + Math.sin(j + state.time),
+            v = -12 + i * 4;
+          g.strokeStyle = '#643628';
+          g.lineWidth = 1.6;
+          g.beginPath();
+          g.moveTo(0, 0);
+          g.lineTo(u, v);
+          g.stroke();
+          g.fillStyle = '#f29231';
+          g.beginPath();
+          g.ellipse(u, v, 2.5, 5, i * 0.5, 0, 6.29);
+          g.fill();
+        }
+      } else {
+        g.rotate(j);
+        for (let i = 0; i < 6; i++) {
+          g.fillStyle = i % 2 ? '#f2d8a4' : '#cf9374';
+          g.beginPath();
+          g.ellipse(0, -5, 2.4, 6, 0, 0, 6.29);
+          g.fill();
+          g.rotate(0.32);
+        }
+      }
+      g.restore();
+      continue;
+    }
     for (let k = 0; k < 6; k++) {
       const a = j + k * 2.39,
         dx = Math.cos(a) * k * 2,

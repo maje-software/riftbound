@@ -96,7 +96,7 @@ function menu(p) {
   }
   if (p.job === 'stores') options.push({ op: 'stores', label: 'What have I earned?' });
   if (p.job === 'envoy' && progress().war?.side) options.push({ op: 'leaveAsk', label: 'I want to leave the war' });
-  if (p.job === 'tavern') options.push({ op: 'news', label: 'Heard anything? (3 coins)' });
+  if (p.job === 'tavern') options.push({ op: 'news', label: 'Heard anything? (3 gold)' });
   if (p.faith) options.push({ op: 'faith', label: 'Tell me about the gods' });
   if (p.vendor) options.push({ op: 'shop', label: VENDORS[p.vendor].ask || 'Show me what you sell' });
   return options;

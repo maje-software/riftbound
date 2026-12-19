@@ -1,4 +1,6 @@
 // Cut passes for roads, portals and campaign sites after seeded landmarks have settled.
+import { arch, throne, ruins, depth } from './umbrage.js';
+import { port } from './tide.js';
 import { MATRIARCH_DEN, DUNGEON_GATE, MAW_GATE, OVERWORLD_WIDTH, world } from '../core/constants.js';
 import { BOOK, freeSpot } from '../quests/journey.js';
 import { people, personById } from '../quests/people.js';
@@ -45,6 +47,7 @@ function clearTreesOver(g, halfW = 150, above = 140, below = 90) {
   forgetTrees(gone);
 }
 export function setupPasses() {
+  Object.assign(port, freeSpot(850, 5200, 88));
   Object.assign(hatch, freeSpot(hatch.x, hatch.y, 86));
   Object.assign(belfryGate, freeSpot(belfryGate.x, belfryGate.y, 80));
   Object.assign(warrenGate, freeSpot(warrenGate.x, warrenGate.y, 100));
@@ -55,6 +58,9 @@ export function setupPasses() {
   Object.assign(sealSite, freeSpot(sealSite.x, sealSite.y, 100));
   Object.assign(personById('tavi'), freeSpot(9310, 7410, 48));
   const keep = [
+    { ...port, margin: 280 },
+    { ...arch, margin: 780 },
+    { ...throne, margin: 2600 },
     { x: 10520, y: 7410, margin: 540 },
     { x: 11830, y: 7520, margin: 390 },
     { ...startingBloodAltar, margin: 700 },
@@ -95,6 +101,11 @@ export function setupPasses() {
   const onSlope = new Set();
   for (let i = trees.length - 1; i >= 0; i--) if (onPeak(trees[i].x, trees[i].y, 12)) onSlope.add(trees.splice(i, 1)[0]);
   forgetTrees(onSlope);
+  clearTreesOver(arch, 220, 545, 920);
+  for (const h of [port, throne, ...ruins]) {
+    Object.assign(h, freeSpot(h.x, h.y, 65));
+    clearTreesOver(h, 200, 220, 200);
+  }
   for (const o of districts) {
     const at = o.id === 'salt' ? belfryGate : o.camp ? { x: o.camp[0] - 155, y: o.camp[1] - 260 } : o;
     waypoints.push({ id: o.id, name: o.name, ...freeSpot(at.x + 155, at.y + 85, 36) });
@@ -105,6 +116,15 @@ export function setupPasses() {
     const dx = o.x,
       dy = o.y;
     ashore(o, o.r || 30);
+    if (depth(o.x, o.y) < 1.13 && !(o.legacyId >= 3000 && o.legacyId < 3012)) {
+      for (let i = 0; i < 96; i++) {
+        const at = freeSpot(11610 - (i % 8) * 115, 12200 + ((o.y + i * 211) % 2400), 52);
+        if (landClear(at.x, at.y, 32) && !collides(at.x, at.y, 28)) {
+          Object.assign(o, at);
+          break;
+        }
+      }
+    }
     // Only the twelve flight caches belong inside the closed rims.
     if (!(o.legacyId >= 3000 && o.legacyId < 3012)) {
       const ledge = ledges.find((v) => Math.hypot(o.x - v.x, o.y - v.y) < v.r + 51);

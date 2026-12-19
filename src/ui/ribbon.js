@@ -1,4 +1,5 @@
 // Character portrait, quick actions, world directions, cooldown feedback and equipment preview.
+import { medallion, crest } from './medallions.js';
 import { refreshMeter } from './meter.js';
 import { prettyKey } from './bindings.js';
 import { ultimates } from '../player/ultimates.js';
@@ -138,6 +139,7 @@ export function updateRibbon() {
   updateBoonPanel();
   const portrait = el('heroPortrait').firstElementChild;
   if (portrait.dataset.hero !== player.classId) portrait.dataset.hero = player.classId || 'warrior';
+  medallion(portrait, player, player.classId || 'warrior');
   write('heroName', localSlot.name);
   write('heroClass', classOf().name);
   write('potionCount', bag.filter(potion).length);
@@ -149,7 +151,7 @@ export function updateRibbon() {
     ult.dataset.name = name;
     ult.dataset.tip = name + ' · Ultimate · 60s · ' + description;
     ult.setAttribute('aria-label', ult.dataset.tip);
-    ult.innerHTML = icon(artNo) + '<em id="ultCount"></em><kbd>' + prettyKey('u') + '</kbd>';
+    ult.innerHTML = crest(5) + '<em id="ultCount"></em><kbd>' + prettyKey('u') + '</kbd>';
     ult.style.setProperty('--tone', color);
   }
   ult.classList.toggle('spent', rem > 0);
@@ -160,7 +162,7 @@ export function updateRibbon() {
   const id = (focus ? focus.id + focus.cd : 'blank') + prettyKey('t') + prettyKey('v');
   if (slot.dataset.name !== id) {
     slot.dataset.name = id;
-    slot.innerHTML = icon(focus?.art[2] ?? 7) + '<em id="sigCount"></em><kbd>' + prettyKey('v') + '</kbd>';
+    slot.innerHTML = crest(6) + '<em id="sigCount"></em><kbd>' + prettyKey('v') + '</kbd>';
     slot.dataset.tip = focus
       ? focus.art[0] + ' · ' + focus.name + ' · 18 Ember · ' + focus.cd + 's · ' + focus.art[1]
       : 'Open talents with ' + prettyKey('t') + ' and spend a point to unlock your ' + prettyKey('v') + ' ability.';

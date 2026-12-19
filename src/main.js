@@ -3,7 +3,6 @@ import { setupReach } from './enemies/rares.js';
 import { setupPasses } from './world/passes.js';
 import { setupLandscape } from './render/landscape.js';
 import { setupAudio } from './audio/audio.js';
-import { setupVoices } from './audio/voices.js';
 import { loop, setupLoop } from './core/loop.js';
 import { askHostForSeed, setupSeed } from './core/seed.js';
 import { PLAYER_COLORS, setupState, slots } from './core/state.js';
@@ -105,7 +104,7 @@ setupHud();
 setupFrontierPanel();
 setupMapFrame();
 setupDialogue();
-setupVoices();
+
 setupCampaign();
 
 // Players: player 1 adopts everything built above.

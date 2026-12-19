@@ -1,4 +1,5 @@
 // Breath of the Ancient One: hold space to fly. Climbing through the clouds, gliding down, landing.
+import { rimWall } from '../world/umbrage.js';
 import { OVERWORLD_WIDTH, SKY, pocketAt } from '../core/constants.js';
 import { burst, gameSfx, toast } from '../core/events.js';
 import { clamp } from '../core/math.js';
@@ -29,7 +30,8 @@ const canFly = () => (!!progress().skyborne || freeFlight) && !pocketAt(player.x
 
 // Walls, water, trees and islands only matter on foot; a cave's rock matters always.
 function blockedInAir(x, y) {
-  if (pocketAt(x, y) || x > OVERWORLD_WIDTH - player.r) return true;
+  if ((layerOf(y) !== 'deep' && rimWall(x, groundY(y), player.r, true)) || pocketAt(x, y) || x > OVERWORLD_WIDTH - player.r)
+    return true;
   return layerOf(y) === 'deep' && !inCave(x, y, player.r, true);
 }
 // The nearest place to stand, searched in growing circles.

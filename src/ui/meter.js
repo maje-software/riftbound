@@ -5,8 +5,15 @@ let lastKey = '';
 export function refreshMeter(settings) {
   const box = document.getElementById('damageMeter');
   const roster = slots.filter((s) => s.avatar.combatTotal > 0);
-  box.hidden = !settings.meter || !state.started || !roster.length;
+  box.hidden = !settings.meter || !state.started;
   if (box.hidden) return;
+  if (!roster.length) {
+    if (lastKey !== 'idle') {
+      lastKey = 'idle';
+      box.innerHTML = '<header>Damage · 0 DPS</header>';
+    }
+    return;
+  }
   roster.sort((a, b) => b.avatar.combatTotal - a.avatar.combatTotal);
   const start = Math.max(...roster.map((s) => s.avatar.combatStart)),
     team = roster.filter((s) => s.avatar.combatStart === start);

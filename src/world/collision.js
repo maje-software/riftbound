@@ -1,4 +1,6 @@
 // Solid objects grid, rock lookup, moving with collision.
+import { arch, rimWall } from './umbrage.js';
+import { tideWall } from './tide.js';
 import { belfryWall } from './belfry.js';
 import { warrenWall } from './warren.js';
 import { atSea } from './relief.js';
@@ -56,6 +58,7 @@ export function collides(x, y, r) {
   if (layer !== 'ground') return layer === 'sky' ? !islandAt(x, y, r) : !inCave(x, y, r);
   if (x < r || y < r || x > world.w - r || y > world.h - r) return true;
   if (x + r > OVERWORLD_WIDTH) {
+    if (x > OVERWORLD_WIDTH + 4850) return tideWall(x, y, r);
     if (y > 14650) return warrenWall(x, y, r);
     if (y < 1800) return metalWall(x, y, r);
     if (y > 11500) return belfryWall(x, y, r);
@@ -63,6 +66,8 @@ export function collides(x, y, r) {
     if (b === RAID_BOUNDS && raidWall(x, y, r)) return true;
     return x - r < b.left || x + r > b.right || y - r < b.top || y + r > b.bottom;
   }
+  if (rimWall(x, y, r)) return true;
+  if (Math.abs(x - arch.x) < 95 - r && y > arch.y - 560 && y < arch.y + 910) return false;
   if (atSea(x, y, r) || inWater(x, y, r)) return true;
   for (let cy = Math.floor((y - r) / collisionCell); cy <= Math.floor((y + r) / collisionCell); cy++)
     for (let cx = Math.floor((x - r) / collisionCell); cx <= Math.floor((x + r) / collisionCell); cx++) {

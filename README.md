@@ -1,16 +1,34 @@
-# Riftbound · First Light · Moonglass Reach
+# Riftbound · Nightgate
 
 A browser action RPG for one to four players. Start solo or use Host Game to open a room for friends. Guests select a hero, enter the five-letter code and join the host’s world. The host keeps the campaign save. Guest characters can reconnect while the room stays open.
 
 ## Play together
 
-For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `first-light-online-1`.
+For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `nightgate-1`.
 
-For solo play, open `Riftbound-First-Light.html` in a desktop browser. The standalone file embeds the artwork, music and game code. It can run offline.
+For solo play, open `Riftbound-Nightgate-Solo.html` in a desktop browser. The standalone file embeds the artwork, music and game code. It can run offline.
+
+## Beyond the Nightgate
+
+Start in your race’s homeland. Humans begin by the Emberwatch fire. Other characters can speak to their own camp elder. New heroes wear patched linen and frayed breeches and carry a worn weapon. Each level gives one point, including level one.
+
+* At Hearthmere, meet Mira and take the Saltwind ferry south of the Drowned Belfry. Light three beacons in Vesperra and open the vault northeast of Redglass Reach.
+* Meet Oren, enter Hollowroot Descent and follow the eastern tunnels from the Copper Steps to Salt Cathedral. Two chasm vaults lie off this route.
+* At Moonglass, take Tavi’s quest **A Crown Is a Lid**. Go south across the Twilight Marches to the five Nightgate guards. The Wastes are tuned for level 60 and above. The guard victory opens the pass for everyone in the session. Flying over the rim is blocked.
+* Look for three whispering stones inside the basin. The buried throne leads into **The Sunken Crown**. Clear the guards in each chamber to draw out its captain. After the third victory, wait for the floor to give way. The last relic triggers on every eighth successful hit.
+* At the Lantern Warren, each bridge opens for everyone once the host records the encounter’s completion.
+
+## Equipment and the atlas
+
+The right-hand minimap holds the damage meter above it. Left click to inspect another place, click again to keep moving the view, or press Space to return. Right click orders movement. Discovered map cells are local to your browser, world seed, race, class and layer. Shift+M temporarily shows all terrain. Scouting and the reveal switch do not write exploration. Exporting a character does not export this local chart.
+
+The shoulder, neck, ring and trinket slots are empty at the start. Hover gear in your bag to compare the changes to your totals. Main hands, chest pieces, shoulder pieces and necklaces from relic drops attune to their finder. Strength is for warriors, agility for rangers and shadowstalkers, intellect for mages and necromancers, and spirit for hemomancers. Each primary point adds 1% damage. Spirit adds 2% healing per point. The healer can also use intellect for damage and the necromancer gets lifesteal from spirit. Haste increases the rate of attacks and cooldown recovery.
+
+Keep an export of an older campaign before loading it. Old resource balances and war marks are converted into gold once. All party members should use the same build. The standalone release and the portable server package use compressed copies of the soundtrack.
 
 ## Moonglass Reach
 
-Travel east from Briarfall and meet Tavi Reed on the lantern road, south of the Violet Seal. Her three quests lead to Orris at the observatory, a rideable Glasswing and six Legendary weapon patterns. Spend Light Motes, trophies, crystals and coins to forge one. The region also has eight ordinary weapon designs and fifteen armour and off-hand items. Visit the farrier in Hearthmere for a Briarback Tusker or Nightglass Lynx.
+Travel east from Briarfall and meet Tavi Reed on the lantern road, south of the Violet Seal. Her three quests lead to Orris at the observatory, a rideable Glasswing and six Legendary weapon patterns. Spend gold at the forge to craft one. The region also has eight ordinary weapon designs and fifteen armour and off-hand items. Visit the farrier in Hearthmere for a Briarback Tusker or Nightglass Lynx.
 
 The first level takes 72 XP. An individual quest can award up to a quarter of the XP needed for the next level. Existing saves retain the fraction of the XP bar earned. Standard chest rolls are 84% Common, 15.5% Rare and 0.5% Epic. The Belfry keeper has a 3% chance to award the Bell of the Drowned on each clear until it drops, guaranteed by clear 20.
 
@@ -18,7 +36,7 @@ The damage meter uses effective hits, including pets and ongoing damage, on a sh
 
 ## Starting out
 
-Talk to Warden Hale by the fire at Emberwatch. Hunt the small packs outside the cottages, gather kindling, then meet Sorrel at Hearthmere. Both capital waystones open when you speak with Sorrel on the prologue route. Visit both cities before you pledge. A death in the field returns you to a nearby attuned stone or friendly capital.
+If you start in Emberwatch, talk to Warden Hale by the fire. Hunt the small packs outside the cottages, gather kindling, then meet Sorrel at Hearthmere. Both capital waystones open when you speak with Sorrel on the prologue route. Visit both cities before you pledge. A death in the field returns you to a nearby attuned stone or friendly capital.
 
 Open the quest log and select an objective. The atlas shows numbered targets. Zoom in to separate nearby targets, click to mark a destination and follow the arrow back in the world. The journal handles contracts, while exploration milestones pay out automatically.
 
@@ -34,7 +52,8 @@ Open the quest log and select an objective. The atlas shows numbered targets. Zo
 | X | Attack granted by a Legendary main hand |
 | Tab | Cycle the Hemomancer’s healing target |
 | E or Enter | Talk, gather, attune or interact |
-| Space | Dash, advance dialogue or hold to fly once unlocked |
+| Space | Return to hero while scouting, otherwise dash or hold to fly once unlocked |
+| Shift+M | Toggle full map reveal |
 | Z and R | Mount and potion |
 | T, C and B | Talents, equipment and bag |
 | M, Q, F and H | Atlas, journal, forge and guide |
@@ -71,7 +90,7 @@ Pulse specialises in direct healing, Bloodguard in shields and storage, and Cove
 
 ## Beyond Emberwatch
 
-Nels Reed offers A Debt of Brass. Find Cinderclock Works in northern Briarfall. Sidestep Flint’s shears, power the bridge at both switches and counter Orla’s clock hands. The first clear awards Heart of the Works, an epic off-hand item. Later clears award three crystals.
+Nels Reed offers A Debt of Brass. Find Cinderclock Works in northern Briarfall. Sidestep Flint’s shears, power the bridge at both switches and counter Orla’s clock hands. The first clear awards Heart of the Works, an epic off-hand item. Later clears award 12 gold.
 
 The Verdant Covenant, Lantern Warren, Drowned Belfry, Cinderclock Works and Cleansing Maw can all be entered at level one. The campaign still offers recommended levels. XP requirements increase with level, early contract and milestone rewards are capped, and more dangerous regions have tougher ordinary enemies. Look for Oren, Mira, Bram and Elira in Hearthmere for optional contracts, or your commander for repeatable orders.
 
@@ -85,6 +104,6 @@ One local campaign is stored in the current browser profile. Back up using Optio
 
 Use Node.js 22.12 or newer with npm. For development, run `npm ci`, then start `npm run dev` and `npm run relay` in separate terminals. Open the Vite address. Run `npm test` for browser, gameplay and networking checks. The tests run their own servers. Set `CHROME_PATH` if Chrome or Chromium is in a nonstandard location.
 
-Run `npm run release` to build `dist/`, the portable server `play.cjs` and the offline `Riftbound-First-Light.html`. Keep the server beside `dist/`. Run `npm start` after building to serve the web game with the bundled relay from source.
+Run `npm run release` to build `dist/`, the portable server `play.cjs` and the offline `Riftbound-Nightgate-Solo.html`. Keep the server beside `dist/`. Run `npm start` after building to serve the web game with the bundled relay from source.
 
 Work on a branch and open a pull request. On this repository a push to main starts the GitHub Pages deployment after tests pass. The solo and co-op replay fixtures were recorded again for the changed XP and loot, new residents and voluntary boss summons. See [TESTING.md](TESTING.md) and [AGENTS.md](AGENTS.md) for the simulation checks.

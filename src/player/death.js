@@ -1,4 +1,5 @@
 // Going down, revive, respawn, team wipe, resetting the world.
+import { port } from '../world/tide.js';
 import { clearControls } from '../core/actions.js';
 import { followPlayer } from '../core/camera.js';
 import { DOWNED_DURATION, REVIVE_RANGE, REVIVE_TIME } from '../core/constants.js';
@@ -83,7 +84,15 @@ function resetPlayerAtSpawn() {
   const p = progress(),
     side = p.war?.side,
     from = pocketAt(player.x, player.y);
-  const gate = { verdant: DUNGEON_GATE, belfry: belfryGate, warren: warrenGate, mine: hatch, maw: MAW_GATE }[from];
+  const gate = {
+    tide: port,
+    rift: port,
+    verdant: DUNGEON_GATE,
+    belfry: belfryGate,
+    warren: warrenGate,
+    mine: hatch,
+    maw: MAW_GATE,
+  }[from];
   const pos = gate || { x: player.x, y: groundY(player.y) };
   const eligible = waypoints.filter(
     (w) =>

@@ -21,7 +21,7 @@ export const TREES = {
       [t('Honed Edge', 3, 'Cleave deals +7 damage.', tal(0, 0)), t('Weapon Mastery', 5, '+2% damage.', { dmg: 2 })],
       [
         t('Deep Wounds', 3, 'Critical hits leave a bleed for 8% of the hit over 4 s.', { bleed: 8 }),
-        t('Rolling Wave', 2, 'Cleave’s wave flies faster.', tal(0, 1)),
+        t('Rolling Wave', 2, '+45 projectile speed.', tal(0, 1)),
       ],
       [
         t('Shattering Blows', 3, 'Earthshatter deals +8 damage.', tal(1, 1)),
@@ -47,16 +47,16 @@ export const TREES = {
       ],
       [
         t('Banner of War', 3, 'War Banner batters foes for +4 damage.', tal(2, 1)),
-        t('Long March', 2, 'War Banner lasts 1 s longer.', tal(2, 0)),
+        t('Long March', 2, 'War Banner lasts +1 s longer.', tal(2, 0)),
       ],
       [
         t('Unbridled Wrath', 3, '+5% Ember regeneration.', { regen: 5 }),
         t('Kindling', 1, 'Cleave gives back 2 Ember.', path(0, 2)),
         t('Flurry', 3, '+2% damage.', { dmg: 2 }),
       ],
-      [t('Wide Standard', 3, 'War Banner covers a wider area.', tal(2, 2)), t('Enrage', 3, '+2 critical chance.', { crit: 2 })],
+      [t('Wide Standard', 3, '+18 banner radius.', tal(2, 2)), t('Enrage', 3, '+2 critical chance.', { crit: 2 })],
       [
-        t('Rampage', 3, 'Charge goes further.', tal(4, 0)),
+        t('Rampage', 3, '+54.25 charge distance.', tal(4, 0)),
         t('Quick Muster', 1, 'War Banner’s cooldown is 25% shorter.', path(2, 2)),
       ],
       [
@@ -68,19 +68,16 @@ export const TREES = {
     ]),
     tree('guardian', 'Guardian', 'Armour, health and a wall the party stands behind.', '#7fb6e6', 3, [
       [t('Toughness', 5, '+3 defense.', { defense: 3 }), t('Iron Body', 5, '+2% max health.', { hp: 2 })],
-      [t('Second Wind', 3, 'Second Wind heals 12 more.', tal(3, 0)), t('Hold the Line', 3, 'Take 2% less damage.', { taken: 2 })],
+      [t('Second Wind', 3, '+12 base healing.', tal(3, 0)), t('Hold the Line', 3, 'Take 2% less damage.', { taken: 2 })],
       [
         t('Last Stand', 3, 'Below 35% health, take 5% less damage.', { lowTaken: 5 }),
-        t('Rally', 2, 'Second Wind gives 5 Ember.', tal(3, 1)),
-        t('Tremor', 3, 'Earthshatter cracks a wider line.', tal(1, 0)),
+        t('Rally', 2, '+5 Ember.', tal(3, 1)),
+        t('Tremor', 3, '+8 quake radius.', tal(1, 0)),
       ],
-      [
-        t('Deep Breath', 3, 'Second Wind heals 20% more.', tal(3, 2)),
-        t('Unshakeable', 2, 'Charge keeps you untouchable longer.', tal(4, 1)),
-      ],
+      [t('Deep Breath', 3, 'Second Wind heals 20% more.', tal(3, 2)), t('Unshakeable', 2, '+0.15 s invulnerability.', tal(4, 1))],
       [
         t('Last Light', 1, 'Second Wind restores another 8% of your max health.', path(3, 1)),
-        t('Concussion', 3, 'Earthshatter stuns longer.', tal(1, 2)),
+        t('Concussion', 3, '+0.3 s stun.', tal(1, 2)),
       ],
       [
         t('Shockwave', 1, 'Charge stuns foes where you set off.', path(4, 1)),
@@ -95,7 +92,7 @@ export const TREES = {
       [t('Soul Fire', 3, 'Soulbolt deals +7 damage.', tal(0, 0)), t('Grave Chill', 5, '+2% damage.', { dmg: 2 })],
       [
         t('Rot', 3, 'Critical hits rot for 8% of the hit over 4 s.', { bleed: 8 }),
-        t('Swift Souls', 2, 'Soulbolt flies faster.', tal(0, 1)),
+        t('Swift Souls', 2, '+45 projectile speed.', tal(0, 1)),
       ],
       [
         t('Virulence', 3, 'Poison and rot deal 10% more.', { poison: 10 }),
@@ -118,15 +115,15 @@ export const TREES = {
       [t('Lord of Rot', 1, '+10% damage and poison and rot deal 20% more.', { dmg: 10, poison: 20 })],
     ]),
     tree('legion', 'Legion', 'An army of skeletons and wraiths.', '#c3d6a8', 2, [
-      [t('Bone Lords', 5, 'Minions deal 4% more.', { minion: 4 }), t('Long Service', 3, 'Skeletons stay 5 s longer.', tal(2, 0))],
       [
-        t('Sharpened Bones', 3, 'Skeletons deal +4 damage.', tal(2, 1)),
-        t('Grave Ground', 3, 'Bone Graves cover a wider area.', tal(1, 0)),
+        t('Bone Lords', 5, 'Minions deal 4% more.', { minion: 4 }),
+        t('Long Service', 3, 'Skeletons stay +5 s longer.', tal(2, 0)),
       ],
-      [t('Lingering Graves', 3, 'Bone Graves last longer.', tal(1, 2)), t('Necrotic Haste', 5, '+2 haste.', { haste: 2 })],
+      [t('Sharpened Bones', 3, 'Skeletons deal +4 damage.', tal(2, 1)), t('Grave Ground', 3, '+22 grave radius.', tal(1, 0))],
+      [t('Lingering Graves', 3, '+0.5 s grave duration.', tal(1, 2)), t('Necrotic Haste', 5, '+2 haste.', { haste: 2 })],
       [
         t('Third Skeleton', 1, 'Raise Dead raises one more skeleton.', tal(2, 2)),
-        t('Lasting Wraith', 3, 'Grave Pact’s wraith stays 2 s longer.', tal(4, 2)),
+        t('Lasting Wraith', 3, 'Grave Pact’s wraith stays +2 s longer.', tal(4, 2)),
         t('Command', 3, 'Minions deal 5% more.', { minion: 5 }),
       ],
       [
@@ -145,19 +142,19 @@ export const TREES = {
         t('Vampiric Touch', 3, '1% of the damage you deal heals you.', { leech: 1 }),
         t('Thick Blood', 5, '+2% max health.', { hp: 2 }),
       ],
-      [t('Harvest', 3, 'Soul Harvest heals 12 more.', tal(3, 0)), t('Pale Skin', 5, '+2 defense.', { defense: 2 })],
+      [t('Harvest', 3, '+12 base healing.', tal(3, 0)), t('Pale Skin', 5, '+2 defense.', { defense: 2 })],
       [
         t('Bloodsoaked', 3, 'Soul Harvest heals 20% more.', tal(3, 2)),
         t('Undying', 3, 'Below 35% health, take 5% less damage.', { lowTaken: 5 }),
       ],
       [
-        t('Soul Thief', 2, 'Soul Harvest gives 5 Ember.', tal(3, 1)),
-        t('Long Reach', 3, 'Grave Pact has longer range.', tal(4, 0)),
+        t('Soul Thief', 2, '+5 Ember.', tal(3, 1)),
+        t('Long Reach', 3, '+40 pact range.', tal(4, 0)),
         t('Sanguine', 3, '2% more healing.', { heal: 2 }),
       ],
       [
         t('Last Light', 1, 'Soul Harvest restores another 8% of your max health.', path(3, 1)),
-        t('Grave Chill', 2, 'Grave Pact slows foes for an extra second.', tal(4, 1)),
+        t('Grave Chill', 2, '+1 s slow.', tal(4, 1)),
       ],
       [
         t('Restless Spirits', 1, 'Grave Pact’s cooldown is 30% shorter.', path(4, 2)),
@@ -174,18 +171,15 @@ export const TREES = {
         t('Arcane Mind', 5, '+5% Ember regeneration.', { regen: 5 }),
       ],
       [
-        t('Swift Bolts', 2, 'Arcane Bolt flies faster.', tal(0, 1)),
+        t('Swift Bolts', 2, '+45 projectile speed.', tal(0, 1)),
         t('Clearcasting', 3, 'All abilities cost 3% less Ember.', { costAll: 3 }),
       ],
       [t('Arcane Power', 3, 'Arcane Bolt deals +5 more damage.', tal(0, 2)), t('Quickened Mind', 5, '+2 haste.', { haste: 2 })],
-      [
-        t('Ward Weaving', 3, 'Arcane Ward heals and shields 12 more.', tal(3, 0)),
-        t('Presence of Mind', 3, '+2% damage.', { dmg: 2 }),
-      ],
+      [t('Ward Weaving', 3, '+12 base healing and +12 shield.', tal(3, 0)), t('Presence of Mind', 3, '+2% damage.', { dmg: 2 })],
       [
         t('Forked Bolt', 1, 'Arcane Bolt also throws two side bolts.', path(0, 1)),
-        t('Mana Spring', 2, 'Arcane Ward gives 5 Ember.', tal(3, 1)),
-        t('Far Blink', 3, 'Blink goes further.', tal(4, 0)),
+        t('Mana Spring', 2, '+5 Ember.', tal(3, 1)),
+        t('Far Blink', 3, '+40.25 blink distance.', tal(4, 0)),
       ],
       [
         t('Kindling Ward', 1, 'Arcane Ward restores 10 Ember.', path(3, 2)),
@@ -197,10 +191,10 @@ export const TREES = {
       [t('Molten Rock', 3, 'Meteor deals +15 damage.', tal(2, 1)), t('Searing Heat', 5, '+2 critical chance.', { crit: 2 })],
       [
         t('Ignite', 3, 'Critical hits burn for 8% of the hit over 4 s.', { bleed: 8 }),
-        t('Lasting Flames', 3, 'Meteor’s fire burns 1 s longer.', tal(2, 0)),
+        t('Lasting Flames', 3, 'Meteor’s fire burns +1 s longer.', tal(2, 0)),
       ],
       [
-        t('Wide Impact', 3, 'Meteor hits a wider area.', tal(2, 2)),
+        t('Wide Impact', 3, '+18 impact radius.', tal(2, 2)),
         t('Combustion', 3, 'Critical hits deal +10% more.', { critDmg: 10 }),
       ],
       [t('Fire Power', 5, '+2% damage.', { dmg: 2 }), t('Pyre', 2, 'Meteor’s cooldown is 10% shorter.', { cd2: 10 })],
@@ -217,13 +211,10 @@ export const TREES = {
     ]),
     tree('frost', 'Frost', 'Freeze them, shatter them, never be caught.', '#7fd6ff', 1, [
       [t('Ice Shards', 3, 'Deep Freeze deals +8 damage.', tal(1, 1)), t('Frost Armor', 5, '+3 defense.', { defense: 3 })],
+      [t('Bitter Cold', 3, '+32.5 radius.', tal(1, 0)), t('Shatter', 3, '+8% damage to frozen or slowed foes.', { stunned: 8 })],
       [
-        t('Bitter Cold', 3, 'Deep Freeze reaches further.', tal(1, 0)),
-        t('Shatter', 3, '+8% damage to frozen or slowed foes.', { stunned: 8 }),
-      ],
-      [
-        t('Permafrost', 3, 'Deep Freeze holds longer.', tal(1, 2)),
-        t('Glacial Ward', 3, 'Arcane Ward heals and shields 12 more.', tal(3, 0)),
+        t('Permafrost', 3, '+0.25 s freeze and +0.5 s slow.', tal(1, 2)),
+        t('Glacial Ward', 3, '+12 base healing and +12 shield.', tal(3, 0)),
         t('Ice Barrier', 3, '+2% max health.', { hp: 2 }),
       ],
       [
@@ -244,7 +235,7 @@ export const TREES = {
   ],
   shadowstalker: [
     tree('assassination', 'Assassination', 'Poison on every blade.', '#8fe36b', 2, [
-      [t('Venom', 3, 'Fan of Knives poisons 1 s longer.', tal(2, 0)), t('Lethality', 5, '+2 critical chance.', { crit: 2 })],
+      [t('Venom', 3, 'Fan of Knives poisons +1 s longer.', tal(2, 0)), t('Lethality', 5, '+2 critical chance.', { crit: 2 })],
       [
         t('Deadly Poison', 5, 'Poison deals 6% more.', { poison: 6 }),
         t('Sharpened Knives', 3, 'Nightblades deal +7 damage.', tal(0, 0)),
@@ -253,7 +244,7 @@ export const TREES = {
         t('Toxic Blades', 3, 'Fan of Knives deals +4 damage and poisons harder.', tal(2, 1)),
         t('Seal Fate', 3, 'Critical hits leave a bleed for 8% of the hit over 4 s.', { bleed: 8 }),
       ],
-      [t('Long Reach', 2, 'Fan of Knives flies further.', tal(2, 2)), t('Vile Strikes', 3, '+2% damage.', { dmg: 2 })],
+      [t('Long Reach', 2, '+0.05 s dagger flight.', tal(2, 2)), t('Vile Strikes', 3, '+2% damage.', { dmg: 2 })],
       [
         t('Convergence', 1, 'Fan of Knives also sends two seeking bolts.', path(2, 1)),
         t('Cut to the Chase', 2, 'Fan of Knives’ cooldown is 10% shorter.', { cd2: 10 }),
@@ -265,16 +256,10 @@ export const TREES = {
       [t('Kingsbane', 1, 'Poison deals 25% more and +8% damage.', { poison: 25, dmg: 8 })],
     ]),
     tree('subtlety', 'Subtlety', 'Strike from the smoke, step through shadows.', '#b48cff', 1, [
+      [t('Shadow Smoke', 3, '+25 smoke radius.', tal(1, 0)), t('Opportunity', 5, 'Critical hits deal +4% more.', { critDmg: 4 })],
+      [t('Choking Smoke', 3, 'Smoke Bomb deals +3 damage.', tal(1, 1)), t('Death Mark Range', 3, '+50 mark range.', tal(4, 0))],
       [
-        t('Shadow Smoke', 3, 'Smoke Bomb covers more ground.', tal(1, 0)),
-        t('Opportunity', 5, 'Critical hits deal +4% more.', { critDmg: 4 }),
-      ],
-      [
-        t('Choking Smoke', 3, 'Smoke Bomb deals +3 damage.', tal(1, 1)),
-        t('Death Mark Range', 3, 'Death Mark reaches further.', tal(4, 0)),
-      ],
-      [
-        t('Lingering Smoke', 3, 'Smoke Bomb lasts longer.', tal(1, 2)),
+        t('Lingering Smoke', 3, '+0.5 s smoke duration.', tal(1, 2)),
         t('Find Weakness', 3, '+6% damage to stunned or slowed foes.', { stunned: 6 }),
       ],
       [
@@ -293,14 +278,11 @@ export const TREES = {
       [t('Shadow Dance', 1, 'Critical hits deal +25% more and +5 critical chance.', { critDmg: 25, crit: 5 })],
     ]),
     tree('duelist', 'Duelist', 'Fast hands, blood frenzy and never standing still.', '#ffb347', 3, [
-      [t('Lightning Reflexes', 5, '+2 haste.', { haste: 2 }), t('Quick Knives', 2, 'Nightblades fly faster.', tal(0, 1))],
-      [
-        t('Frenzy', 3, 'Blood Frenzy heals 12 more.', tal(3, 0)),
-        t('Bloodlust', 3, '1% of the damage you deal heals you.', { leech: 1 }),
-      ],
+      [t('Lightning Reflexes', 5, '+2 haste.', { haste: 2 }), t('Quick Knives', 2, '+45 projectile speed.', tal(0, 1))],
+      [t('Frenzy', 3, '+12 base healing.', tal(3, 0)), t('Bloodlust', 3, '1% of the damage you deal heals you.', { leech: 1 })],
       [
         t('Twin Knives', 3, 'Nightblades deal +5 more damage.', tal(0, 2)),
-        t('Adrenaline', 2, 'Blood Frenzy gives 5 Ember.', tal(3, 1)),
+        t('Adrenaline', 2, '+5 Ember.', tal(3, 1)),
         t('Footwork', 3, '+2% walking speed.', { move: 2 }),
       ],
       [
@@ -367,7 +349,7 @@ export const TREES = {
     tree('marksmanship', 'Marksmanship', 'One arrow, perfectly placed.', '#c7e86b', 0, [
       [t('Lethal Shots', 5, '+2 critical chance.', { crit: 2 }), t('Improved Aim', 3, 'Aimed Shot deals +7 damage.', tal(0, 0))],
       [
-        t('Swift Flight', 2, 'Aimed Shot flies faster.', tal(0, 1)),
+        t('Swift Flight', 2, '+45 projectile speed.', tal(0, 1)),
         t('Mortal Shots', 3, 'Critical hits deal +10% more.', { critDmg: 10 }),
       ],
       [
@@ -392,7 +374,7 @@ export const TREES = {
     tree('beastmastery', 'Beast Mastery', 'Fight as a pack.', '#e8a95a', 2, [
       [
         t('Kindred Spirits', 5, 'Your wolf deals 4% more.', { minion: 4 }),
-        t('Endurance Training', 3, 'Your wolf stays 10 s longer.', tal(2, 0)),
+        t('Endurance Training', 3, 'Your wolf stays +10 s longer.', tal(2, 0)),
       ],
       [
         t('Spirit Bond', 3, '1% of the damage you deal heals you.', { leech: 1 }),
@@ -416,10 +398,7 @@ export const TREES = {
     ]),
     tree('survival', 'Survival', 'Never caught, never still.', '#7fd8b0', 4, [
       [t('Pathfinding', 3, '+2% walking speed.', { move: 2 }), t('Survivalist', 5, '+2% max health.', { hp: 2 })],
-      [
-        t('Wider Net', 3, 'Barbed Volley covers a wider area.', tal(4, 0)),
-        t('Mend Wounds', 3, 'Survival Instinct heals 12 more.', tal(3, 0)),
-      ],
+      [t('Wider Net', 3, '+24 volley radius.', tal(4, 0)), t('Mend Wounds', 3, '+12 base healing.', tal(3, 0))],
       [
         t('Deflection', 3, 'Below 35% health, take 5% less damage.', { lowTaken: 5 }),
         t('Sharp Barbs', 3, 'Barbed Volley deals +6 damage.', tal(4, 2)),
@@ -427,7 +406,7 @@ export const TREES = {
       ],
       [
         t('Instinct', 3, 'Survival Instinct heals 20% more.', tal(3, 2)),
-        t('Evasive', 2, 'Barbed Volley stuns for 0.55s longer.', tal(4, 1)),
+        t('Evasive', 2, 'Barbed Volley stuns for +0.55s longer.', tal(4, 1)),
       ],
       [
         t('Quick Draw', 1, 'Barbed Volley’s cooldown is 30% shorter.', path(4, 2)),
@@ -435,7 +414,7 @@ export const TREES = {
       ],
       [
         t('Last Light', 1, 'Survival Instinct restores another 8% of your max health.', path(3, 1)),
-        t('Hunter’s Wit', 2, 'Survival Instinct gives 5 Ember.', tal(3, 1)),
+        t('Hunter’s Wit', 2, '+5 Ember.', tal(3, 1)),
         t('Lightning Reflexes', 3, '+2 haste.', { haste: 2 }),
       ],
       [t('Untamed', 1, '+8% walking speed, +10% max health and 5% less damage taken.', { move: 8, hp: 10, taken: 5 })],

@@ -102,9 +102,9 @@ try {
     const actual = G.statTotals();
     for (const k in actual) check(preview[k] === actual[k], 'gear did not match preview ' + k);
     check(actual.defense === start.defense + 9 && H.reduceIncoming(100) < reduce, 'defense');
-    check(actual.attack === start.attack + 21 && a.shotDamage === actual.attack, 'attack');
+    check(actual.attack === start.attack + 26 && a.shotDamage === actual.attack, 'attack');
     check(actual.vitality >= start.vitality + 49 && actual.vitality === a.max, 'vitality');
-    check(actual.crit === start.crit + 5, 'crit');
+    check(actual.crit === start.crit + 7, 'crit');
     check(actual.haste === start.haste + 22, 'haste');
     C.state.skillCooldowns[0] = 1;
     K.tickPlayerTimers(0.2);

@@ -1,7 +1,7 @@
 // The conversation window: a portrait that talks, the text as it is spoken, SPACE for the next part, answers at the end.
 import { actionKey } from './bindings.js';
-// Also the lines that bosses say across the screen. What is said: quests/talk.js; voices: audio/voices.js.
-import { greet, hush, murmur, speak, speaking } from '../audio/voices.js';
+// Also the lines that bosses say across the screen. What is said: quests/talk.js.
+import { questById, rewardText } from '../quests/journey.js';
 import { clearInput, queueAction } from '../core/actions.js';
 import { state } from '../core/state.js';
 import { paintPortrait } from '../render/people.js';
@@ -25,7 +25,35 @@ export function openDialogue(e) {
   title.textContent = e.who.title || '';
   clearInput();
   queueAction({ type: 'menuPause', open: true });
-  greet(e.who.voice, e.who.id || e.who.name);
+  const offer = talk.options.find((o) => o.op === 'accept');
+  const q = offer && questById(offer.id);
+  const details = box.querySelector('.parchment');
+  details.replaceChildren();
+  details.hidden = !q;
+  box.classList.toggle('contract', !!q);
+  if (q) {
+    name.textContent = q.title;
+    title.textContent = e.who.name + ' · Recommended ' + (q.level || 1);
+    const head = document.createElement('h3');
+    head.textContent = 'Objectives';
+    details.append(head);
+    for (const s of q.steps) {
+      const li = document.createElement('div');
+      li.textContent = '◇  ' + s.text;
+      details.append(li);
+    }
+    const reward = document.createElement('h3');
+    reward.textContent = 'Rewards';
+    details.append(reward);
+    const pay = document.createElement('div');
+    pay.textContent = rewardText(q.reward);
+    details.append(pay);
+    offer.note = '';
+    offer.label = 'Accept quest';
+    talk.options.at(-1).label = 'Decline';
+  }
+  talk.pages = [talk.pages.join('\n\n')];
+  box.scrollTop = 0;
   startPage();
 }
 function startPage() {
@@ -37,11 +65,9 @@ function startPage() {
   text.classList.toggle('note', page.startsWith('('));
   choices.innerHTML = '';
   more.textContent = '';
-  talk.voiced =
-    !page.startsWith('(') &&
-    speak(page, talk.who.voice, talk.who.id, {
-      onWord: (i) => talk && (talk.heard = i),
-    });
+  talk.shown = page.length;
+  text.textContent = page;
+  showChoices();
 }
 const finished = () => talk.shown >= talk.full.length;
 // After a comma or a full stop the speaker takes a breath.
@@ -58,7 +84,7 @@ function next() {
     if (talk.options.length === 1) choose(0);
     return;
   }
-  hush();
+
   talk.left = FADE;
   text.classList.add('gone');
 }
@@ -91,7 +117,7 @@ function choose(i) {
 function close(reply = false) {
   if (!talk) return;
   talk = null;
-  hush();
+
   queueAction({ type: 'menuPause', open: false });
   clearInput();
   waiting = reply ? 0.35 : 0;
@@ -111,7 +137,6 @@ export function showSpeech(e) {
   line.lastChild.textContent = e.text;
   line.classList.add('show');
   lineLeft = 2.6 + e.text.length * 0.055;
-  if (!talk) speak(e.text, e.voice, e.who || '');
 }
 
 // Every frame, whether the game is paused or not.
@@ -127,32 +152,9 @@ export function dialogueFrame(now) {
       talk.page++;
       startPage();
     }
-  } else if (!finished()) {
-    talk.shown = Math.min(talk.full.length, talk.shown + LETTERS * dt);
-    const n = Math.floor(talk.shown);
-    if (n !== text.textContent.length) {
-      for (let i = text.textContent.length; i < n; i++) talk.syllable = Math.max(talk.syllable, breath(talk.full[i]));
-      text.textContent = talk.full.slice(0, n);
-    }
-    if (!talk.voiced && !talk.full.startsWith('(') && (talk.syllable -= dt) <= 0 && /[a-z]/i.test(talk.full[n] || '')) {
-      // Syllables follow the text: a pause at commas and full stops, the pitch falls at a sentence's end.
-      const rest = talk.full.slice(n),
-        end = rest.search(/[.!?…]/),
-        ask = end >= 0 && rest[end] === '?';
-      talk.syllable = 0.1 + Math.random() * 0.04;
-      murmur(talk.who.voice, { fall: end >= 0 && end < 10 ? 1 - end / 10 : 0, ask, stress: /[A-Z]/.test(talk.full[n]) });
-    }
-  } else {
-    if (text.textContent !== talk.full) text.textContent = talk.full;
-    if (!isLast()) more.textContent = 'SPACE ▸';
-    else {
-      more.textContent = talk.options.length === 1 ? 'SPACE · GOODBYE' : '';
-      showChoices();
-    }
-  }
+  } else showChoices();
   const t = now / 1000,
-    speaks = !talk.full.startsWith('(') && talk.left <= 0 && (talk.voiced ? speaking() : !finished()),
-    mouth = speaks ? Math.max(0, 0.5 + 0.5 * Math.sin(t * 19) * Math.sin(t * 7.3 + 1) + 0.25 * Math.sin(t * 31)) : 0,
+    mouth = 0,
     g = face.getContext('2d');
   g.clearRect(0, 0, face.width, face.height);
   paintPortrait(g, talk.who, t, mouth, face.width, face.height);
@@ -162,7 +164,7 @@ export function dialogueFrame(now) {
 export function setupDialogue() {
   box.id = 'dialogue';
   box.innerHTML =
-    '<canvas width="260" height="300"></canvas><div class="words"><header><b></b><small></small></header><p></p><div class="more"></div><div class="answers"></div></div>';
+    '<canvas width="260" height="300"></canvas><div class="words"><header><b></b><small></small></header><p></p><section class="parchment"></section><div class="more"></div><div class="answers"></div></div>';
   face = box.querySelector('canvas');
   [name, title, text] = ['b', 'small', 'p'].map((q) => box.querySelector(q));
   more = box.querySelector('.more');

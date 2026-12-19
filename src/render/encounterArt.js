@@ -1,4 +1,5 @@
 // How every boss and event is drawn: one line per fight, by the id used in encounters/fights.js.
+import { ship, tideMob } from '../encounters/tide.draw.js';
 import { drawBelfryGate, drawBellGuard } from '../encounters/belfry.draw.js';
 import { drawLanternling, drawWarrenGate } from '../encounters/warren.draw.js';
 import { drawAncientGround, drawAncientHazards, drawAncientMob } from '../encounters/ancient.draw.js';
@@ -21,6 +22,7 @@ const onScreen = (x, y, pad = 100) => x + pad >= cam.x && x - pad <= cam.x + W &
 let art = null; // filled on first use, because the drawing modules also import each other
 export function encounterArt() {
   return (art ??= {
+    tide: { ground: ship, mob: tideMob, reach: 200 },
     mine: { ground: foundryGate, mob: clockmaker, reach: 135 },
     belfry: { ground: drawBelfryGate, mob: drawBellGuard, reach: 120 },
     warren: { ground: drawWarrenGate, mob: drawLanternling, reach: 130 },

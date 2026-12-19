@@ -58,6 +58,35 @@ function head(g, b, v) {
   const skin = raceOf(a).skin,
     helm = dye(a, 'head', warrior ? steel : cloth),
     { fem, race, hair } = v;
+  if (!a.look?.head) {
+    const tuft = Math.sin(t * 2) * 1.4;
+    if (fem) for (const s of [-1, 1]) p(hair, [s * 10, -35, s * 16, -28, s * 18 + tuft, -6, s * 11, -11, s * 6, -29]);
+    if (race === 'vulpin' || race === 'tidekin') raceEars(g, b, v, skin, false);
+    for (const s of [-1, 1]) {
+      if (race === 'sylvan') p(skin, [s * 9, -30, s * 26, -39, s * 18, -24, s * 11, -21]);
+      if (race === 'dreadborn') p('#ffb05c', [s * 8, -35, s * 18, -52, s * 18, -37, s * 12, -25]);
+      if (race === 'stonekin') p('#7d8798', [s * 6, -29, s * 15, -32, s * 17, -25, s * 12, -19]);
+    }
+    oval(0, -27, 14.3, 14.3, ink);
+    oval(0, -27, 13.3, 13.2, back ? hair : skin);
+    p(hair, [-14, -27, -14, -37, -9, -42, 0, -40, 7, -45, 15, -37, 14, -27, 7, -33, 0, -30, -7, -33]);
+    if (back) return;
+    for (const s of [-1, 1]) {
+      oval(s * 5, -26, 2.7, 3.8, '#fff9df');
+      oval(s * 5 + turn, -26, 1.9, 3.2, ink);
+      oval(s * 5 + 0.4, -27, 0.67, 0.87, 'white');
+      p(ink, [s * 2, -29, s * 9, -33, s * 10, -31, s * 3, -28], null);
+      if (fem) oval(s * 9, -22, 2, 1, '#ef8b78');
+      if (race === 'tidekin') p('#7ffde2', [s * 8, -24, s * 12, -26, s * 10, -21], null);
+    }
+    if (race === 'stonekin') p('#968781', [-13, -23, -5, -20, 0, -22, 6, -20, 13, -23, 10, -14, 0, -6, -9, -14]);
+    if (race === 'vulpin') {
+      oval(0, -21, 6, 4, '#fff2cd');
+      oval(0, -23, 2.4, 1.4, ink);
+    }
+    p(ink, [-4, -20, 0, -19, 4, -20, 0, -17.8], null);
+    return;
+  }
   // Long hair falls behind the head (a ponytail under the helm), and swings as the hero runs.
   if (fem && !back) {
     const sway = Math.sin(t * 3.2) * 2 - run * 5;
@@ -473,6 +502,7 @@ function coat(g, b, v) {
   p(trim, [tail + 4, hem - 4, -10, -8, tail + 6, hem - 4], null);
 }
 function pauldron(g, b, v, s) {
+  if (!v.a.look?.shoulders) return;
   const { p, ramp, jewel } = b,
     { a, necro, warrior, stalker, steel, glint, trim, c, cloth } = v;
   g.save();
@@ -531,7 +561,7 @@ export function paintHero(g, a, time, pose, dead = false) {
     c,
     swing,
     light,
-    cloth: dye(a, 'chest', base),
+    cloth: a.look?.chest?.rarity === 'Poor' ? '#856648' : dye(a, 'chest', base),
     warrior: id === 'warrior', // plate, helm and a shield
     necro: id === 'necromancer' || id === 'hemomancer',
     mage: id === 'mage',

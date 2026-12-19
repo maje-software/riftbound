@@ -11,7 +11,7 @@ import { gainXp, progress } from '../player/progress.js';
 import { callHelp, rankOf, serviceOf } from '../player/service.js';
 import { FACTIONS, lacksStanding } from '../player/standing.js';
 
-// A ware: { name, desc, cost: { currency: n }, give(), can?() }. The currency 'marks' is the war marks of the service record.
+// A ware: { name, desc, cost: { currency: n }, give(), can?() }. Costs are converted to gold by goldPrice().
 const tonic = (id, cost) => ({ name: TONICS[id].name, desc: TONICS[id].desc, cost, give: () => giveTonic(id) });
 const relic = (slot, name, rarity, stats, cost, set, lore) => ({
   name,
@@ -27,12 +27,6 @@ const relic = (slot, name, rarity, stats, cost, set, lore) => ({
     it.stats = { ...stats };
     uiChanged('bag');
   },
-});
-const swap = (from, n, to, m, text) => ({
-  name: text,
-  desc: 'As often as you like',
-  cost: { [from]: n },
-  give: () => grantCurrency(to, m),
 });
 const gem = (name, slot, stat, value) => ({
   name,
@@ -75,7 +69,7 @@ const STORES = [
   tonic('stone', { marks: 3 }),
   {
     name: 'War Chest',
-    desc: '60 coins and 8 crystals',
+    desc: '92 gold',
     cost: { marks: 12 },
     give: () => (grantCurrency('coin', 60), grantCurrency('frostCrystal', 8)),
   },
@@ -165,14 +159,14 @@ export const VENDORS = {
   ...Object.fromEntries(Object.keys(QUARTERMASTERS).map((id) => [id, quartermaster(id)])),
   stores: {
     title: 'WAR STORES',
-    line: 'Paid for in war marks. You earn them with orders, banners and enemy captains.',
-    ask: 'Open the stores (war marks)',
+    line: 'Earn gold by carrying out orders and capturing banners.',
+    ask: 'Open the stores',
     wares: STORES,
     side: true,
   },
   smith: {
     title: 'THE FORGE',
-    line: 'Weapons and armour for coins and materials.',
+    line: 'Weapons and armour for gold.',
     wares: SMITH,
     hint: 'F opens the forge: craft, enchant and salvage, here as well.',
   },
@@ -218,32 +212,18 @@ export const VENDORS = {
       },
     ],
   },
-  changer: {
-    title: 'COUNTING HOUSE',
-    line: 'Swap one currency for another. There’s a fee.',
-    wares: [
-      swap('bone', 4, 'coin', 3, '4 Demon Bones → 3 coins'),
-      swap('hide', 4, 'coin', 3, '4 Beast Hides → 3 coins'),
-      swap('frostCrystal', 2, 'coin', 8, '2 Crystals → 8 coins'),
-      swap('coin', 12, 'frostCrystal', 2, '12 coins → 2 Crystals'),
-      swap('coin', 6, 'bone', 4, '6 coins → 4 Demon Bones'),
-      swap('coin', 6, 'hide', 4, '6 coins → 4 Beast Hides'),
-      swap('trophy', 1, 'coin', 45, '1 Trophy → 45 coins'),
-      swap('graveDust', 2, 'coin', 12, '2 Grave Dust → 12 coins'),
-    ],
-  },
   gambler: {
     title: 'GAMES OF SKILL',
-    line: 'Random gear for coins. Usually bad, sometimes very good.',
+    line: 'Random gear for gold. Usually bad, sometimes very good.',
     wares: [
       {
         name: 'Double or nothing',
-        desc: 'Win 20 coins, or lose 10',
+        desc: 'Win 20 gold, or lose 10',
         cost: { coin: 10 },
         give() {
           if (simRng() < 0.47) {
             grantCurrency('coin', 20);
-            toast('YOU WIN · +20 COINS');
+            toast('YOU WIN · +20 GOLD');
           } else toast('THE HOUSE THANKS YOU');
         },
       },
@@ -335,16 +315,8 @@ export const VENDORS = {
     ],
   },
 };
-export const currencyCount = (k) => (k === 'marks' ? progress().war?.marks || 0 : null);
-export const canAfford = (cost) => {
-  const { marks = 0, ...rest } = cost;
-  return (currencyCount('marks') || 0) >= marks && canPay(rest);
-};
-export function spend(cost) {
-  if (!canAfford(cost)) return false;
-  const { marks = 0, ...rest } = cost;
-  if (marks) serviceOf(progress()).marks -= marks;
-  return pay(rest);
-}
+export const currencyCount = () => null;
+export const canAfford = (cost) => canPay(cost);
+export const spend = (cost) => pay(cost);
 export const bagRoom = () => bag.length < 400;
 export const chime = () => gameSfx('loot');

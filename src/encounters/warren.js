@@ -8,7 +8,7 @@ import { asPlayer, player, slots } from '../core/state.js';
 import { nearestAlive } from '../core/party.js';
 import { simRng } from '../core/seed.js';
 import { enemies } from '../world/map.js';
-import { warrenGate, halls, burrowStairs, warrenDoor } from '../world/warren.js';
+import { warrenGate, halls, burrowStairs, warren } from '../world/warren.js';
 import { encounterActive, fightBusyToast } from './rules.js';
 import { dungeonTeleport } from './dungeon.js';
 import { ahead, watchPlayers } from './predict.js';
@@ -18,7 +18,7 @@ import { gainXp, progress } from '../player/progress.js';
 import { dismount } from '../player/mounts.js';
 import { didDeed } from '../quests/journey.js';
 
-export const warren = { mode: 'idle', stage: 0, run: 0, level: 1, scale: 1 };
+export { warren };
 const inside = (p) => pocketAt(p.x, p.y) === 'warren';
 const party = () => slots.filter((s) => inside(s.avatar) && !s.sim.dead);
 const near = (o, d, p = player) => Math.hypot(p.x - o.x, p.y - o.y) < d;
@@ -38,7 +38,6 @@ const ROSTER = [
 ];
 const reset = () => {
   Object.assign(warren, { mode: 'idle', stage: 0 });
-  warrenDoor.open = 0;
   clearShapes((s) => s.warren);
   for (let j = enemies.length - 1; j >= 0; j--) if (unit(enemies[j])) enemies.splice(j, 1);
 };
@@ -302,7 +301,6 @@ function update(dt) {
   if (warren.mode === 'idle') return;
   if (!slots.some((s) => inside(s.avatar))) return reset();
   watchPlayers(dt);
-  warrenDoor.open = warren.stage;
   const group = party();
   if (warren.mode === 'ready' && group.some((s) => near(halls[warren.stage], 300, s.avatar))) awaken(group);
 }
@@ -312,7 +310,6 @@ function kill(e) {
   clearShapes((s) => s.warren);
   const last = warren.stage === 2;
   warren.stage++;
-  warrenDoor.open = warren.stage;
   warren.mode = last ? 'cleared' : 'ready';
   each(() => {
     gainXp(last ? 28 : 8);
@@ -335,7 +332,7 @@ function kill(e) {
       toast('RARE · KESTREL’S ORRERY');
     } else {
       grantCurrency('frostCrystal', 3);
-      toast('WARREN CLEARED · 3 FROSTBOUND CRYSTALS');
+      toast('WARREN CLEARED · 12 GOLD');
     }
     gameSfx('victory');
     uiChanged('bag');

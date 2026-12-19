@@ -48,10 +48,10 @@ function itemTooltip(it, slotLabel = '') {
         ? '\n\nCompared with ' +
           (old?.name || 'empty slot') +
           '\n' +
-          ['vitality', 'attack', 'defense', 'haste', 'crit']
+          Object.keys({ ...now, ...after })
             .map((k) => {
-              const a = now[k],
-                b = after[k];
+              const a = now[k] ?? 0,
+                b = after[k] ?? 0;
               return a === b
                 ? null
                 : (k === 'crit' ? 'critical chance %' : k === 'haste' ? 'haste %' : k) +
@@ -61,13 +61,13 @@ function itemTooltip(it, slotLabel = '') {
                     b +
                     ' (' +
                     (b > a ? '+' : '') +
-                    (b - a) +
+                    Number((b - a).toFixed(2)) +
                     ')';
             })
             .filter(Boolean)
             .join('\n')
         : '';
-  return `${it.name}${it.rarity === 'Legendary' && (slotLabel === 'Main hand' || it.equipSlot === 'mainhand') ? '\n' + prettyKey('x') + ' · ' + arts[weaponType(it)].slice(0, 2).join(' · ') : ''}\n${it.description || 'A basic item.'}\n${lore}\n${statLine(it.stats)}${it.qty > 1 ? '\nQuantity: ' + it.qty : ''}${comparison}\nID: ${it.id}`;
+  return `${it.name}${it.bound ? ' · ' + it.bound.toUpperCase() : ''}${it.rarity === 'Legendary' && (slotLabel === 'Main hand' || it.equipSlot === 'mainhand') ? '\n' + prettyKey('x') + ' · ' + arts[weaponType(it)].slice(0, 2).join(' · ') : ''}\n${it.description || 'A basic item.'}\n${lore}\n${statLine(it.stats)}${it.qty > 1 ? '\nQuantity: ' + it.qty : ''}${comparison}\nID: ${it.id}`;
 }
 export const itemHoverTip = document.getElementById('itemHoverTip');
 function showItemTooltip(el, x, y) {
@@ -101,21 +101,13 @@ export function renderBag() {
   const indices = bag
     .map((it, i) => ({ it, i }))
     .filter(({ it }) => !query || [it.name, it.rarity, it.equipSlot, it.type].join(' ').toLowerCase().includes(query))
-    .filter(
-      ({ it }) =>
-        bagFilter === 'All' ||
-        (bagFilter === 'Gear'
-          ? !!it.equipSlot
-          : bagFilter === 'Materials'
-            ? ['Material', 'Currency'].includes(it.type)
-            : !it.equipSlot && !['Material', 'Currency'].includes(it.type)),
-    )
+    .filter(({ it }) => bagFilter === 'All' || (bagFilter === 'Gear' ? !!it.equipSlot : !it.equipSlot))
     .sort(
       (a, b) =>
-        ['Legendary', 'Epic', 'Rare', 'Common'].indexOf(a.it.rarity || 'Common') -
-        ['Legendary', 'Epic', 'Rare', 'Common'].indexOf(b.it.rarity || 'Common'),
+        ['Legendary', 'Epic', 'Rare', 'Common', 'Poor'].indexOf(a.it.rarity || 'Common') -
+        ['Legendary', 'Epic', 'Rare', 'Common', 'Poor'].indexOf(b.it.rarity || 'Common'),
     );
-  document.getElementById('bagWallet').textContent = `◈ ${lootState.coins} Ashen Coins · ${lootState.materials} materials`;
+  document.getElementById('bagWallet').textContent = `◈ ${lootState.coins} gold`;
   if (!indices.length && query) {
     document.getElementById('bagItems').innerHTML = '<p class="muted" style="grid-column:1/-1">No matching items</p>';
     return;
@@ -135,7 +127,18 @@ export function renderGear() {
   const label = document.getElementById('originSummary');
   if (label) label.textContent = player.classId ? raceOf().name + ' · ' + classOf().name : 'Legacy wanderer';
 
-  const labels = { head: 'Head', chest: 'Chest', hands: 'Hands', legs: 'Legs', mainhand: 'Main hand', offhand: 'Off hand' };
+  const labels = {
+    ring: 'Ring',
+    neck: 'Neck',
+    trinket: 'Trinket',
+    shoulders: 'Shoulders',
+    head: 'Head',
+    chest: 'Chest',
+    hands: 'Hands',
+    legs: 'Legs',
+    mainhand: 'Main hand',
+    offhand: 'Off hand',
+  };
   document.querySelectorAll('.gear-slot[data-slot]').forEach((el) => {
     const slot = el.dataset.slot,
       it = gear[slot];
@@ -149,10 +152,26 @@ export function renderGear() {
   });
   document.getElementById('itemHoverTip').style.display = 'none';
   const totals = statTotals();
-  document.getElementById('characterStats').innerHTML = Object.entries(totals)
+  const title = {
+    vitality: 'Health',
+    attack: 'Attack',
+    crit: 'Critical chance',
+    haste: 'Haste',
+    leech: 'Lifesteal',
+    damage: 'Damage',
+    healing: 'Healing power',
+    reduction: 'Damage reduction',
+    defense: 'Armour',
+    strength: 'Strength',
+    agility: 'Agility',
+    intellect: 'Intellect',
+    spirit: 'Spirit',
+  };
+  document.getElementById('characterStats').innerHTML = Object.entries(title)
+    .filter(([k]) => k in totals)
     .map(
-      ([k, v]) =>
-        `<div class="char-stat" title="${{ vitality: 'Maximum health, including talent bonuses', attack: 'Base attack power before damage multipliers', defense: 'Reduces incoming damage by ' + (100 - 10000 / (100 + 2 * v)).toFixed(1) + '%', haste: 'Accelerates recovery of abilities 1–5, up to 65%', crit: 'Chance to critically hit, up to 65%' }[k]}"><span>${{ vitality: 'Vitality', attack: 'Attack', defense: 'Defense', haste: 'Haste', crit: 'Critical' }[k] || k}</span><b>${v}${k === 'crit' || k === 'haste' ? '%' : ''}</b></div>`,
+      ([k, n]) =>
+        `<div class="char-stat"><span>${n}</span><b>${totals[k]}${['crit', 'haste', 'damage', 'healing', 'leech', 'reduction'].includes(k) ? '%' : ''}</b></div>`,
     )
     .join('');
 }
@@ -162,24 +181,12 @@ export function renderTalents() {
 }
 export const merchantPanel = document.getElementById('merchantPanel'),
   arenaHud = document.getElementById('shadowHud');
-const SIGNS = {
-  coin: 'coins',
-  bone: 'Demon Bones',
-  hide: 'Beast Hides',
-  frostCrystal: 'Crystals',
-  graveDust: 'Grave Dust',
-  lightMote: 'Motes of Light',
-  trophy: 'Trophies',
-  marks: 'War Marks',
-};
-const purse = (k) => (k === 'coin' ? lootState.coins : (currencyCount(k) ?? (lootState.counts[k] || 0)));
 // A shop of items/vendors.js.
 function renderVendor(v) {
   const used = [...new Set(v.wares.flatMap((w) => Object.keys(w.cost)))];
   document.querySelector('#merchantCard .kicker').textContent = v.title;
   document.querySelector('#merchantCard h2').textContent = v.line;
-  document.getElementById('shopWallet').textContent =
-    used.map((k) => `${purse(k)} ${SIGNS[k]}`).join('  •  ') + (v.hint ? '  ·  ' + v.hint : '');
+  document.getElementById('shopWallet').textContent = lootState.coins + ' gold';
   document.getElementById('shopOffers').innerHTML = v.wares
     .map((w, i) => {
       const no = w.can?.() || '',
@@ -192,12 +199,11 @@ export function renderShop() {
   if (VENDORS[state.shopOpen]) return renderVendor(VENDORS[state.shopOpen]);
   document.querySelector('#merchantCard .kicker').textContent = 'THE ASHEN EXCHANGE';
   document.querySelector('#merchantCard h2').textContent = 'Relics of the Hollow';
-  document.getElementById('shopWallet').textContent =
-    `${lootState.coins} Ashen Coins  •  ${lootState.counts.bone || 0} Demon Bones  •  ${lootState.counts.hide || 0} Beast Hides  •  ${lootState.counts.frostCrystal || 0} Frostbound Crystals`;
+  document.getElementById('shopWallet').textContent = lootState.coins + ' gold';
   document.getElementById('shopOffers').innerHTML = offers
     .map(
       (o, i) =>
-        `<div class="shopOffer"><b style="color:${rarityColors[o.rarity] || '#cbb9ee'}">${o.name}</b><p>${o.desc}</p><p>${costText(o.cost)}</p><button data-buy="${i}" ${canPay(o.cost) ? '' : 'disabled'}>${canPay(o.cost) ? 'BUY' : 'INSUFFICIENT MATERIALS'}</button></div>`,
+        `<div class="shopOffer"><b style="color:${rarityColors[o.rarity] || '#cbb9ee'}">${o.name}</b><p>${o.desc}</p><p>${costText(o.cost)}</p><button data-buy="${i}" ${canPay(o.cost) ? '' : 'disabled'}>${canPay(o.cost) ? 'BUY' : 'NOT ENOUGH GOLD'}</button></div>`,
     )
     .join('');
 }

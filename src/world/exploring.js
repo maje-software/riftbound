@@ -1,4 +1,5 @@
 // What you do on the other layers: going in and out of caves, mining, wind rings, talking to Aeris. (Written as an entry
+import { halls as lower } from './caves.js';
 // of encounters/fights.js, so hints, the E key, minimap and online sync work by themselves.)
 import { clearControls } from '../core/actions.js';
 import { followPlayer } from '../core/camera.js';
@@ -51,9 +52,10 @@ function mine(v) {
   progress().mined = (progress().mined || 0) + 1;
   didService('vein');
   didDeed('vein');
+  if (lower.some((h) => h.name === 'Salt Cathedral' && Math.hypot(h.x - v.x, h.y - v.y) < h.r + 50)) didDeed('cathedral');
   gameSfx('iceSpike');
   burst(v.x, v.y - 10, '#8fe6ff', 18);
-  toast('CRYSTAL VEIN · +2 CRYSTALS');
+  toast('CRYSTAL VEIN · +11 GOLD');
 }
 function talkToAeris() {
   const p = progress(),

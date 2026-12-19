@@ -189,7 +189,7 @@ function kill(e) {
       toast('LEGENDARY · BELL OF THE DROWNED');
     } else {
       grantCurrency('frostCrystal', 3);
-      toast('3 FROSTBOUND CRYSTALS' + (p.bellWon ? '' : ' · BELL ' + p.bellRuns + '/20'));
+      toast('12 GOLD' + (p.bellWon ? '' : ' · BELL ' + p.bellRuns + '/20'));
     }
     gameSfx('victory');
     uiChanged('bag');

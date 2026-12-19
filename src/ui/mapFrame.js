@@ -1,4 +1,5 @@
 // The small map in its frame (drag its corner for another size, wheel to zoom, click to mark a place) and the atlas on G.
+import { look, focus, chartKey, survey } from '../core/scout.js';
 import { records, showTarget } from './tracker.js';
 import { frontSettings, openFrontPanel, persistFrontSettings } from './frontierPanel.js';
 import { queueAction } from '../core/actions.js';
@@ -28,7 +29,7 @@ export function mapFrame() {
   frame.style.display = state.started && blood.state !== 'summoning' && !state.dead ? 'block' : 'none';
   if (frame.style.display === 'none' || beat++ % 2) return; // 30 times a second is plenty
   size();
-  Object.assign(view, mapCentre(), { scale: ZOOMS[frontSettings.mapZoom ?? 1] });
+  Object.assign(view, focus() || mapCentre(), { scale: ZOOMS[frontSettings.mapZoom ?? 1] });
   fitView(view, canvas.width, canvas.height);
   paintMap(g, canvas.width, canvas.height, view, { small: true });
   const far = frame.querySelector('.pinned');
@@ -64,7 +65,9 @@ export function mountAtlas(el, travel) {
   // As tall as the map's own shape asks, as long as the window has the room.
   c.width = Math.round(c.clientWidth || 840);
   c.height = Math.round(Math.min(c.width * (world.h / OVERWORLD_WIDTH), Math.max(330, innerHeight - 370)));
-  if (!atlas.scale) Object.assign(atlas, mapCentre(), { scale: 0 });
+  if (!atlas.scale || (atlas.chart && atlas.chart !== chartKey())) Object.assign(atlas, mapCentre(), { scale: 0.113 });
+  if (atlas.chart !== chartKey()) delete atlas.previous;
+  atlas.chart = chartKey();
   atlas.zoom = null;
   // Every frame while it moves, otherwise a few times a second (the pin and the people on it are alive).
   let moved = true,
@@ -72,6 +75,15 @@ export function mountAtlas(el, travel) {
   const paint = (now) => {
     if (!c.isConnected) return;
     requestAnimationFrame(paint);
+    if (survey.debug && !atlas.previous) {
+      atlas.previous = { x: atlas.x, y: atlas.y, scale: atlas.scale };
+      Object.assign(atlas, mapCentre(), { scale: 0, zoom: null });
+      moved = true;
+    } else if (!survey.debug && atlas.previous) {
+      Object.assign(atlas, atlas.previous, { zoom: null });
+      delete atlas.previous;
+      moved = true;
+    }
     if (!moved && !atlas.zoom && now - paintedAt < 120) return;
     moved = false;
     paintedAt = now;
@@ -156,8 +168,9 @@ export function mountAtlas(el, travel) {
 export function setupMapFrame() {
   frame.id = 'mapFrame';
   frame.innerHTML =
-    '<canvas></canvas><i class="grip" title="Drag for another size"></i><div class="mapButtons"><button data-z="-1" title="Closer">＋</button><button data-z="1" title="Further away">－</button><button data-atlas="1" title="The whole world (G)">◱</button></div><span class="pinned"></span>';
+    '<canvas></canvas><i class="grip" title="Drag for another size"></i><div class="mapButtons"><button data-z="-1" title="Closer">＋</button><button data-z="1" title="Further away">－</button><button data-atlas="1" title="Atlas M · Shift+M reveal · Space return">◱</button></div><span class="pinned"></span>';
   document.getElementById('hud').append(frame);
+  frame.append(document.getElementById('damageMeter'));
   canvas = frame.querySelector('canvas');
   g = canvas.getContext('2d');
   frame.addEventListener('click', (e) => {
@@ -175,12 +188,16 @@ export function setupMapFrame() {
     { passive: false },
   );
   frame.addEventListener('contextmenu', (e) => e.preventDefault());
-  // Left click marks a place; right click walks there, as on the field.
+  // Left click scouts; right click walks there, as on the field.
   canvas.addEventListener('pointerdown', (e) => {
-    if (!onMap()) return;
+    if (!onMap() && chartKey() !== 'tide') return;
     const at = placeAt(e, canvas, view);
     if (e.button === 2) queueAction({ type: 'moveTo', ...at });
-    else pin.at = pin.at && Math.hypot(pin.at.x - at.x, pin.at.y - at.y) < 10 / view.scale ? null : at;
+    else if (e.button === 0) {
+      look(at);
+      e.preventDefault();
+      e.stopPropagation();
+    }
   });
   const grip = frame.querySelector('.grip');
   grip.addEventListener('pointerdown', (e) => {

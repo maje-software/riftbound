@@ -176,6 +176,28 @@ function drawFlow() {
         x = a.x + (b.x - a.x) * life * 2.2 - a.dy * a.w * lane,
         y = a.y + (b.y - a.y) * life * 2.2 + a.dx * a.w * lane,
         long = 9 + hash2(i, 53) * 13;
+      if (a.x < 12400 && a.y > 9570 && a.y < 12130) {
+        ctx.save();
+        ctx.globalAlpha = 0.64;
+        ctx.lineWidth = 3.8;
+        for (const sign of [1, -1]) {
+          ctx.strokeStyle = sign === 1 ? '#ff984f' : '#66deef';
+          ctx.beginPath();
+          for (let j = 0; j < 16; j++) {
+            const swirl = sign * a.w * 0.28 * Math.sin(i * 0.19 + t + j * 0.26);
+            ctx.lineTo(a.x + j * a.dx * 9 - a.dy * swirl, a.y + j * a.dy * 9 + a.dx * swirl);
+          }
+          ctx.stroke();
+        }
+        if (i % 3 === 0) {
+          ctx.globalAlpha = 0.19 * (1 - life);
+          ctx.fillStyle = '#eee2c7';
+          ctx.beginPath();
+          ctx.arc(x, y - life * 42, 6 + life * 13, 0, 6.29);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
       ctx.globalAlpha = Math.sin(life * Math.PI) * 0.5;
       ctx.strokeStyle = blood > 0.5 ? '#ff7d92' : rgb(a.colors[3]);
       ctx.beginPath();

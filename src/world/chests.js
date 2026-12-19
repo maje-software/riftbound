@@ -193,7 +193,7 @@ export function initCovenantWorld() {
   // South of the gate, outside the guards' reach.
   waypoints.push({ id: 'verdant', name: 'Verdant Covenant entrance', x: DUNGEON_GATE.x, y: DUNGEON_GATE.y + 420 });
   placeGateGuards();
-  world.w = DUNGEON_BOUNDS.right + 300;
+  world.w = DUNGEON_BOUNDS.right + 11700;
 }
 export function chestGuardCount(c) {
   return enemies.filter((e) => e.guardId === c.legacyId && e.hp > 0).length;

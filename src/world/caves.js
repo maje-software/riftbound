@@ -27,6 +27,10 @@ const MOUTHS = [
   ['The Singing Crack', 16700, 4700],
 ];
 const HALLS = [
+  ['grotto', 'The Copper Steps', 4800, 4200, 445],
+  ['lake', 'Inkheart Reservoir', 6500, 3750, 530],
+  ['grotto', 'The Lantern Exchange', 7900, 3200, 400],
+  ['grotto', 'Salt Cathedral', 9250, 4050, 470],
   ['grotto', 'Gallery of Teeth', 3400, 5000, 300],
   ['lake', 'The Sunless Lake', 6300, 6100, 430],
   ['grotto', 'The Bone Market', 9300, 7100, 320],
@@ -35,6 +39,12 @@ const HALLS = [
 ];
 // Which halls a tunnel joins, by name.
 const JOINS = [
+  ['Hollowroot Descent', 'The Copper Steps'],
+  ['The Copper Steps', 'Inkheart Reservoir'],
+  ['Inkheart Reservoir', 'The Lantern Exchange'],
+  ['The Lantern Exchange', 'Salt Cathedral'],
+  ['Salt Cathedral', 'Widow’s Well'],
+  ['Salt Cathedral', 'The Blue Crevasse'],
   ['Hollowroot Descent', 'Gallery of Teeth'],
   ['Millstone Cellar', 'Gallery of Teeth'],
   ['Gallery of Teeth', 'The Smoking Throat'],
@@ -52,6 +62,8 @@ const JOINS = [
 ];
 // Treasure rooms: behind a chasm, so only for those who can fly. [name, from which hall, direction]
 const VAULTS = [
+  ['The Coffers of Low Tide', 'Salt Cathedral', -1.3],
+  ['The Wax Archive', 'The Copper Steps', -1.55],
   ['Vault of the First King', 'Gallery of Teeth', 3.0],
   ['Vault of Drowned Bells', 'The Sunless Lake', 1.5],
   ['Vault of Frost', 'The Blue Crevasse', -1.2],
@@ -126,6 +138,9 @@ export function setupCaves() {
     dig(a, h, 80, rng, 0);
     chasms.push({ x: a.x + Math.cos(angle) * (a.r + 200), y: a.y + Math.sin(angle) * (a.r + 200), r: 150 });
   }
+  // Keep the original 16 chest and vein IDs stable.
+  const annex = [...HALLS.slice(0, 4).map((h) => h[1]), ...VAULTS.slice(0, 2).map((h) => h[0])];
+  halls.sort((a, b) => Number(annex.includes(a.name)) - Number(annex.includes(b.name)));
   // Life, treasure and crystal.
   halls.forEach((h, i) => {
     const vault = h.kind === 'vault',

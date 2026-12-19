@@ -1,4 +1,6 @@
 // The HUD, derived from state about 10 times a second.
+import { depth } from '../world/umbrage.js';
+import { sea, coast } from '../world/tide.js';
 import { statTotals } from '../player/progress.js';
 import { prettyKey } from './bindings.js';
 import { mastered, releaseReady } from '../player/abilities/hemomancer.js';
@@ -195,7 +197,7 @@ function updateExpansionHud() {
           : `${enemies.filter((e) => e.arenaMob && e.hp > 0).length} enemies left · Best: ${arena.best}`;
   }
   const el = document.getElementById('walletHud');
-  if (el) el.textContent = `◈ ${lootState.coins} coins · ${lootState.materials} materials`;
+  if (el) el.textContent = `◈ ${lootState.coins} gold`;
 }
 const walletEl = document.createElement('div');
 // THE PALE EXILE — white ash beyond the Shadow Wastes.
@@ -354,6 +356,19 @@ const ISLAND_NAMES = {
   storm: 'Storm island',
 };
 function updateFrontierHud() {
+  const region = pocketAt(player.x, player.y);
+  if (depth(player.x, player.y) < 1) {
+    document.getElementById('frontRegion').textContent = 'SHADOW WASTES · 60+';
+    document.getElementById('frontEvent').textContent = 'Find three whispering stones and the buried throne';
+    return;
+  }
+  if (region === 'tide' || region === 'rift') {
+    document.getElementById('frontRegion').textContent =
+      region === 'rift' ? 'THE SUNKEN CROWN' : 'VESPERRA · ' + (coast(player.x, player.y)?.name || 'Coast');
+    document.getElementById('frontEvent').textContent =
+      region === 'rift' ? sea.text : 'M · Light three beacons and open the Pearl Vault';
+    return;
+  }
   if (pocketAt(player.x, player.y) === 'mine') {
     document.getElementById('frontRegion').textContent = 'CINDERCLOCK WORKS';
     document.getElementById('frontEvent').textContent =

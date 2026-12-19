@@ -101,7 +101,7 @@ export function didService(deed) {
   if (!w?.side) return;
   const worth = { kill: 1, captain: 8, banner: 4, siege: 25 }[deed];
   if (worth) {
-    w.marks += deed === 'kill' ? 0 : Math.ceil(worth / 4);
+    if (deed !== 'kill') grantCurrency('marks', Math.ceil(worth / 4));
     renown(worth);
   }
   const order = currentOrder();
@@ -112,7 +112,7 @@ export function didService(deed) {
 
 // ---- Talking (the conversations themselves: quests/talk.js) ------------------------------------------------------
 export const addMarks = (n) => {
-  mine().marks += n;
+  grantCurrency('marks', n);
   renown(n);
 };
 export function joinText(side) {
@@ -155,11 +155,11 @@ export function ordersTalk() {
     w.active = false;
     w.step++;
     w.have = 0;
-    w.marks += pay;
+    grantCurrency('marks', pay);
     grantCurrency('coin', 20 + pay);
     gainXp(xp);
     renown(10);
-    toast(`ORDER COMPLETE · +${pay} WAR MARKS · +${20 + pay} COINS · +${xp} XP`);
+    toast(`ORDER COMPLETE · +${20 + 9 * pay} GOLD · +${xp} XP`);
     gameSfx('victory');
     pages.push('I heard. Good work. Here’s your pay.');
   }
@@ -183,7 +183,7 @@ export function storesTalk() {
     return ['I can only hand things out to people who’ve joined us. Talk to the commander first, in front of the keep.'];
   if (!due)
     return [
-      `(${rankOf(w.renown).name} · ${w.renown} renown · ${w.marks} war marks.)`,
+      `(${rankOf(w.renown).name} · ${w.renown} renown.)`,
       next
         ? `Nothing new for you today. Once you’re a ${next.name}, at ${next.from} renown, I’ve got something put aside for you.`
         : 'You’ve had everything I can give you. There’s no higher rank than yours.',
@@ -203,7 +203,7 @@ export function callHelp() {
   const men = callEscort(180);
   toast(men ? `${men} SOLDIERS ESCORT YOU FOR THREE MINUTES` : 'EVERYONE IS AT THE FRONT · COME BACK LATER');
   if (men) gameSfx('horn');
-  else mine().marks += 4;
+  else grantCurrency('marks', 4);
 }
 export function serviceJournal() {
   const w = progress().war;
@@ -216,6 +216,6 @@ export function serviceJournal() {
     next = RANKS.find((r) => r.from > w.renown);
   return {
     title: `${FACTIONS[w.side].name} · ${rankOf(w.renown).name}`,
-    text: `${order ? `${order.title}: ${order.have}/${order.goal}. ` : 'No orders: speak with your commander. '}${w.marks} war marks, ${w.renown} renown${next ? ` (${next.name} at ${next.from})` : ''}.`,
+    text: `${order ? `${order.title}: ${order.have}/${order.goal}. ` : 'No orders: speak with your commander. '}${w.renown} renown${next ? ` (${next.name} at ${next.from})` : ''}.`,
   };
 }

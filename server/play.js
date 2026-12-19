@@ -9,6 +9,7 @@ const types = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.webm': 'video/webm',
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
   '.svg': 'image/svg+xml',
@@ -21,7 +22,7 @@ function asset(name) {
   if (type) files.set('/' + name, { type, data: readFileSync(join('dist', name)) });
 }
 asset('index.html');
-for (const folder of ['assets', 'assets/music', 'art']) {
+for (const folder of ['assets', 'assets/music', 'assets/video', 'art']) {
   for (const file of readdirSync(join('dist', folder), { withFileTypes: true }))
     if (file.isFile()) asset(folder + '/' + file.name);
 }
@@ -44,7 +45,7 @@ const server = createServer((req, res) => {
   res.end(req.method === 'GET' ? item.data : undefined);
 });
 server.listen(port, '0.0.0.0', () => {
-  console.log('\nRIFTBOUND  /  THE LAST EMBER\n');
+  console.log('\nRIFTBOUND  /  NIGHTGATE\n');
   console.log('On this computer, open http://localhost:' + port + '/');
   console.log('For other players on this network, use the address of this computer on your shared Wi-Fi or Ethernet.');
   try {

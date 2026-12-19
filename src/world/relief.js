@@ -10,9 +10,9 @@ export const districts = [
   { id: 'salt', name: 'Saltwind Strand', x: 1320, y: 4020, rx: 1230, ry: 860, color: '#68e2e6' },
   { id: 'fen', name: 'Briarfall', x: 6220, y: 5930, rx: 1550, ry: 1060, color: '#ffab46' },
   // The homelands' camps (world/homelands.js), each the heart of its own region of the Southern Reaches (world/regions.js).
-  { id: 'glade', name: 'The Thorn Circle', x: 20700, y: 19300, rx: 1450, ry: 1050, color: '#9fe07a', level: 1, home: 'sylvan' },
-  { id: 'cairn', name: 'Wintercairn', x: 14600, y: 19500, rx: 1450, ry: 1050, color: '#c9c3b4', level: 1, home: 'stonekin' },
-  { id: 'ashfall', name: 'Smokehollow', x: 8500, y: 19300, rx: 1400, ry: 1050, color: '#ff9468', level: 1, home: 'dreadborn' },
+  { id: 'glade', name: 'The Thorn Circle', x: 21300, y: 20260, rx: 1450, ry: 1050, color: '#9fe07a', level: 1, home: 'sylvan' },
+  { id: 'cairn', name: 'Wintercairn', x: 15100, y: 18750, rx: 1450, ry: 1050, color: '#c9c3b4', level: 1, home: 'stonekin' },
+  { id: 'ashfall', name: 'Smokehollow', x: 8120, y: 20400, rx: 1400, ry: 1050, color: '#ff9468', level: 1, home: 'dreadborn' },
   {
     id: 'isle',
     name: 'Gullrest Landing',

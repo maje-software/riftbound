@@ -1,4 +1,5 @@
 // Saving, loading, export and import of a campaign.
+import { meltOldWallet } from '../items/loot.js';
 import { worldSeed } from '../core/seed.js';
 import { JOIN_ROOM, NET, NET_PARAMS, manualMode } from '../core/session.js';
 import { bag, gear, localSlot, lootState, pickups, player, skills, state } from '../core/state.js';
@@ -141,6 +142,7 @@ export function restoreSavedCampaign() {
     d.skills.forEach((sk, i) => Object.assign(skills[i], sk));
     Object.assign(lootState, d.lootState);
     localSlot.progress = d.progress;
+    meltOldWallet(d.progress.war);
     for (const i of d.chests || []) {
       const c = chests.find((c) => c.legacyId === i);
       if (c) markChestOpened(c);

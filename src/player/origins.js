@@ -272,12 +272,12 @@ export function chooseOrigin(c, r, lock = false, body) {
   if (lock) player.originLocked = true;
   if (gear.mainhand?.id === 'gear_ice_katana_001' || gear.mainhand?.id?.startsWith('gear_origin_')) {
     const name = {
-      warrior: 'Azure Hellfrost',
-      necromancer: 'Gravecaller Scepter',
-      mage: 'Astral Focus',
-      shadowstalker: 'Nightglass Blade',
-      hemomancer: 'Ruby Vesper',
-      ranger: 'Thornwood Longbow',
+      warrior: 'Rusty Billhook',
+      necromancer: 'Knotted Yew',
+      mage: 'Chalk Rod',
+      shadowstalker: 'Kitchen Knife',
+      hemomancer: 'Tin Cup',
+      ranger: 'Bent Hunting Bow',
     }[c];
     gear.mainhand = {
       ...gear.mainhand,

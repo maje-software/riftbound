@@ -1,4 +1,5 @@
 // Casting the five abilities and their projectiles.
+import { statTotals } from './progress.js';
 import { extraCast } from './armory.js';
 import { pocketAt } from '../core/constants.js';
 import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
@@ -95,7 +96,8 @@ const KITS = { warrior, necromancer, mage, shadowstalker, hemomancer, ranger };
 function mend(share, extra, tal) {
   const heal =
       (((24 + tal[0] * 12) * (1 + tal[2] * 0.2) + 5) * share * Math.max(1, Math.pow(player.max / 130, 0.35)) + extra) *
-      (1 + talentGives('heal') / 100),
+      (1 + talentGives('heal') / 100) *
+      (1 + statTotals().healing / 100),
     restored = Math.min(heal, Math.max(0, player.max - player.hp));
   player.hp += restored;
   player.emberRegenBuff = 8;

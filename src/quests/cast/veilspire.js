@@ -112,13 +112,12 @@ export const VEILSPIRE = [
   {
     id: 'hush',
     name: 'Mister Hush',
-    title: 'Counting House',
+    title: 'Road surveyor',
     x: 640,
     y: 282,
-    vendor: 'changer',
     voice: 'man',
     look: { coat: '#24242f', trim: '#c9c9d8', hair: '#101018', hat: 'wide', hatColor: '#1c1c26', skin: '#b8b4c4' },
-    lines: [['Same rates as yesterday. Have a look.']],
+    lines: [['The only path into the Shadow Wastes leads south through the Nightgate. Listen for the three stones.']],
   },
   {
     id: 'velvet',
@@ -131,7 +130,7 @@ export const VEILSPIRE = [
     look: { coat: '#5c2a5a', trim: '#f0c0e0', hair: '#8a86a0', style: 'bun', skin: '#c9a8a8' },
     lines: [
       ['What’ll you have? Oh, don’t sit there, that’s Harald’s seat. Yes, I know you can’t see him.'],
-      ['You hear all sorts behind a bar. Give me three coins and I’ll tell you where one of the rare beasts has been seen.'],
+      ['You hear all sorts behind a bar. Give me three gold and I’ll tell you where one of the rare beasts has been seen.'],
     ],
   },
   {

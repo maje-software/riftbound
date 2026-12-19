@@ -289,7 +289,7 @@ ground runs into Thornglade's. The island is reached by the ferry (E at a jetty)
 creatures' level (elsewhere `wildScale` in `enemies/mobs.js`). Each homeland is also a faction with reputation (`player/standing.js`; kills anywhere in its
 region count), and its elder keeps the faction's stores.
 **Before a side is chosen** the purpose panel shows the first unfinished `prologue` quest of the hero's own homeland (`homeland:`; none means Emberwatch, Warden Hale). XP per level: `xpToNext()` in `player/progress.js`.
-The front: Dawnhold (8700, 10750 *today*) – five banners – Veilspire (17148, 5543 *today*), radius `HOLD_R`; the plans of both cities are in `world/strongholds.js`, the road in `world/front.js`. Elite guards attack whoever belongs to the other side. Soldiers are in `enemies` with `friend: true` while the party isn't at war with their side; use `canHit(e)` (`player/combat.js`) wherever a player's attack picks a target.
+The front: Dawnhold (7990, 11030) – five banners – Veilspire (16690, 5640), radius `HOLD_R`; the plans of both cities are in `world/strongholds.js`, the road in `world/front.js`. Elite guards attack whoever belongs to the other side. Soldiers are in `enemies` with `friend: true` while the party isn't at war with their side; use `canHit(e)` (`player/combat.js`) wherever a player's attack picks a target.
 **Layers:** the sky is the same map `SKY` (30,000) further down in y, the caves `DEEP` (60,000). Use `layerOf(y)`, `groundY(y)`, `onGround(o)`; never compare a raw y with a place on the map without them. Anything far away in y never meets, so each layer needs no other special cases.
 The friendly city Hearthmere is at (1000, 5060): enemies lose interest there and wounds heal. Three rivers block walking (not shots); cross at the bridges.
 Anything placed on the map must pass `landClear()` (`world/city.js`): not in water, on a road, on a bridge or in the city. Chasing things use `wayTo()` to find a bridge.
@@ -301,3 +301,10 @@ Anything placed on the map must pass `landClear()` (`world/city.js`): not in wat
 `STORY.md` plot and voices · `TESTING.md` test details, manual checklist · `DEPLOY.md` GitHub Pages and Fly.io · `VERDANT_COVENANT_NOTES.md`, `DEEP_WILDS_NOTES.md`,
 `PORT_NOTES.md` what each update added · `MULTIPLAYER_PLAN.md` history of how online play was built (says `game.js`, which is now split into `src/`) ·
 `legacy/` the original single file, never edit.
+
+## Nightgate
+
+* The shared pass lives in `world/umbrage.js`. Walking and flight share the rim. `render/veil.js` paints the arch, echoes, crags and weather.
+* `world/tide.js` and `world/coast.js` define the ferry, coastline and crossings. `encounters/tide.js` runs the watch, beacons and the Sunken Crown. `encounters/tide.draw.js` paints the continent and the raid.
+* `core/scout.js` holds local camera focus. `render/survey.js` stores the discovery grid and draws fog. Camera moves must never grant map progress.
+* Gear affinity is in `items/attributes.js`. Spend gold through `items/loot.js`. `ui/medallions.js` builds spell seals and hero portraits. Conversations use a silent quest folio.

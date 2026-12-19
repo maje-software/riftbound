@@ -52,43 +52,22 @@ state.selectedSkill = 0;
 state.skillCooldowns = [0, 0, 0, 0, 0];
 export const baseStats = { vitality: 100, attack: 10, defense: 0, haste: 0, crit: 5 };
 export let gear = {
-  head: {
-    id: 'gear_hood_001',
-    name: 'Wayfarer Hood',
-    description: 'A simple cloth hood, worn soft by long journeys.',
-    lore: 'A road-worn hood favoured by travellers who prefer the quiet edges of the realm.',
-    stats: { defense: 2, vitality: 3 },
-  },
+  head: null,
+  hands: null,
+  shoulders: null,
+  ring: null,
+  trinket: null,
+  neck: null,
+  offhand: null,
   chest: {
     id: 'gear_tunic_001',
-    name: 'Emberwoven Tunic',
-    description: 'A basic shirt reinforced with ember-thread.',
-    lore: 'Its faint warmth remains even after the fire has gone cold.',
-    stats: { defense: 4, vitality: 8 },
+    name: 'Patched Linen',
+    rarity: 'Poor',
+    stats: { defense: 1 },
+    lore: 'A crooked stitch holds one sleeve on.',
   },
-  hands: {
-    id: 'gear_gloves_001',
-    name: 'Scout Gloves',
-    description: 'Simple leather gloves for grip and protection.',
-    lore: 'The fingertips are stained with charcoal and old map ink.',
-    stats: { attack: 1, crit: 1 },
-  },
-  legs: {
-    id: 'gear_boots_001',
-    name: 'Trail Boots',
-    description: 'Basic boots made for rough ground.',
-    lore: 'Their soles carry the dust of roads that no longer appear on maps.',
-    stats: { defense: 2, haste: 1 },
-  },
-  mainhand: {
-    id: 'gear_ice_katana_001',
-    name: 'Azure Hellfrost',
-    description:
-      'A violet hellfire katana that releases crescent slashes and drills enemies touching its blade. Contact damage is shared, with +20% total damage per additional target.',
-    lore: 'Forged in a flame so cold it freezes the soul.',
-    stats: { attack: 5, crit: 2 },
-  },
-  offhand: null,
+  legs: { id: 'gear_boots_001', name: 'Frayed Breeches', rarity: 'Poor', stats: {}, lore: 'Barley husks in the pockets.' },
+  mainhand: { id: 'gear_ice_katana_001', name: 'Work Knife', rarity: 'Poor', stats: {} },
 };
 export let bag = [
   {
@@ -98,14 +77,6 @@ export let bag = [
     description: 'A small vial that restores a little vitality.',
     lore: 'Brewed by village healers from bitterroot and emberleaf.',
     stats: { vitality: 10 },
-  },
-  {
-    id: 'item_scrap_001',
-    name: 'Iron Scrap',
-    type: 'Material',
-    description: 'A piece of ordinary iron scrap. Useful for simple crafting.',
-    lore: 'No maker’s mark remains.',
-    stats: { defense: 1 },
   },
 ];
 state.started = false;

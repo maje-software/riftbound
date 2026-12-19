@@ -140,7 +140,7 @@ export const roads = [
   // Emberfall to the Black Death Arena.
   at([3880, 1810], [4500, 2200], [5400, 2420], 1, [6750, 2520], [7080, 2560]),
   // Past the furnace into the southern Wastes; from the Pale Exile to the Lantern Cathedral.
-  at([4780, 7640], [5400, 7640], 4, [6700, 7560], [7400, 7500]),
+  at([4780, 7640], [5400, 7640], 4, [6680, 7560], [6770, 7020]),
   at([11200, 3560], [12100, 3500], 10, [13200, 3280], [13640, 3230]),
   // Past the Cathedral and the Mirror of Noon to the gates of the Deathless March.
   at([14500, 3300], [15400, 3500], [16300, 4100], [17200, 4300], [18100, 4200], [18900, 4350]),
@@ -177,7 +177,7 @@ export const roads = [
   ],
   // Dawnhold's south gate down to the Southern Road.
   [
-    [8700, 11850],
+    [7990, 12130],
     [8600, 12900],
     [8250, 14300],
     [7800, 15900],

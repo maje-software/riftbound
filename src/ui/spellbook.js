@@ -1,4 +1,5 @@
 // Live class reference. Costs, cooldowns, final branches and ability icons come from the equipped build.
+import { crest } from './medallions.js';
 import { player, skills } from '../core/state.js';
 import { classOf, CLASS_DEFS } from '../player/origins.js';
 import { cooldownFactor, costFactor, myTrees, pathTalent } from '../player/talents.js';
@@ -93,10 +94,7 @@ export function spellbook() {
     skills
       .map((sk, i) => {
         const p = pathTalent(i),
-          pic =
-            id === 'hemomancer'
-              ? '<i class="treeSpell" data-blood="' + i + '"></i>'
-              : '<i class="treeSpell" style="background-position:' + i * 25 + '% ' + row * 20 + '%"></i>';
+          pic = crest(i);
         return entry(
           pic,
           String(i + 1),
@@ -112,7 +110,7 @@ export function spellbook() {
         );
       })
       .join('') +
-    entry(icon(art), 'u', name, 'Ultimate · 60s · Free', info) +
+    entry(crest(5), 'u', name, 'Ultimate · 60s · Free', info) +
     (w ? entry(icon(w[2]), 'x', w[0], 'Legendary · ' + w[3] + 's · 14 Ember', w[1]) : '') +
     '</section><h3>Specialisations</h3><p>Spend points with ' +
     key('t') +
@@ -121,7 +119,7 @@ export function spellbook() {
       .map((t) => {
         const a = arts[t.id];
         return entry(
-          icon(a[2]),
+          crest(6),
           'v',
           a[0],
           t.name + ' · ' + (spec?.id === t.id ? 'Active · ' + spec.cd + 's' : '18s base') + ' · 18 Ember',

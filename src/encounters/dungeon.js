@@ -30,7 +30,11 @@ import { waypoints } from '../world/waypoints.js';
 import { didDeed } from '../quests/journey.js';
 
 export function cameraRight() {
-  return pocketAt(player.x, player.y) ? DUNGEON_BOUNDS.right : OVERWORLD_WIDTH;
+  return player.x > OVERWORLD_WIDTH + 4850
+    ? OVERWORLD_WIDTH + 15200
+    : pocketAt(player.x, player.y)
+      ? DUNGEON_BOUNDS.right
+      : OVERWORLD_WIDTH;
 }
 export function dungeonInside(x, y) {
   return pocketAt(x, y) === 'verdant';

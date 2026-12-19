@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>RIFTBOUND · First Light</title>
+<title>RIFTBOUND · Nightgate</title>
 <link rel="icon" href="/art/rift.svg">
 <link rel="stylesheet" href="./styles.css">
 <link rel="stylesheet" href="./tapestry.css">
@@ -51,7 +51,7 @@
 <div id="merchantPanel"><div id="merchantCard" class="panel"><div class="inventory-head"><div><div class="kicker">THE ASHEN EXCHANGE</div><h2>Vesper, the relic trader</h2></div><button id="closeShop">CLOSE · ESC</button></div><div id="shopWallet"></div><div id="shopOffers"></div><p class="muted" style="font-size:11px">Buy equipment and supplies. Click new gear in your bag to equip it. Trading pauses combat.</p></div></div>
 <div id="overlay"><video id="titleVideo" src="/assets/video/riftbound_portal_3d_loop.webm" autoplay muted loop playsinline preload="auto" disablepictureinpicture aria-hidden="true" tabindex="-1"></video><div class="sparks" aria-hidden="true"></div><div id="card" class="panel">
  <h1>Riftbound</h1>
- <div class="subtitle">First Light</div>
+ <div class="subtitle">Nightgate</div>
  <div id="lobby"><section id="originPicker" aria-label="Character creation"></section>
   <div class="lobby-profile">
    <label for="playerName">Hero name</label>
@@ -78,13 +78,13 @@
   <div class="gear-column left-gear">
    <div class="gear-slot" data-slot="head"></div>
    <div class="gear-slot" data-slot="hands"></div>
-   <div class="gear-slot" data-slot="mainhand"></div>
+   <div class="gear-slot" data-slot="mainhand"></div><div class="gear-slot" data-slot="shoulders"></div><div class="gear-slot" data-slot="ring"></div>
   </div>
   <div class="human-silhouette"><canvas id="paperDoll" width="560" height="560" aria-label="Your equipped hero"></canvas></div>
   <div class="gear-column right-gear">
    <div class="gear-slot" data-slot="chest"></div>
    <div class="gear-slot" data-slot="legs"></div>
-   <div class="gear-slot" data-slot="offhand"></div>
+   <div class="gear-slot" data-slot="offhand"></div><div class="gear-slot" data-slot="neck"></div><div class="gear-slot" data-slot="trinket"></div>
   </div>
  </div>
  <h3 class="stats-heading">Character stats</h3><div id="characterStats"></div>
@@ -92,8 +92,8 @@
 </div></div>
 <div id="bagPanel"><div class="inventory-card">
  <div class="inventory-head"><div><div class="kicker">INVENTORY</div><h2>Adventurer's Bag</h2></div><button id="closeBag">CLOSE · B</button></div>
- <div id="bagWallet" class="muted"></div><input id="bagSearch" type="search" placeholder="Search your bag" aria-label="Search by name, slot or rarity"> <label class="muted">Filter <select id="bagFilter"><option>All</option><option>Gear</option><option>Materials</option><option>Other</option></select></label><div id="bagItems"></div>
- <p class="muted">Materials and coins stack. Hover equipment to compare. Click gear to equip.</p>
+ <div id="bagWallet" class="muted"></div><input id="bagSearch" type="search" placeholder="Search your bag" aria-label="Search by name, slot or rarity"> <label class="muted">Filter <select id="bagFilter"><option>All</option><option>Gear</option><option>Other</option></select></label><div id="bagItems"></div>
+ <p class="muted">Hover to compare with worn gear. Green shows gains and red shows losses. Click to equip.</p>
 </div></div>
 <div id="itemHoverTip" role="tooltip"></div>
 <div id="talents"><div id="talentcard" class="panel">

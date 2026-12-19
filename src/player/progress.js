@@ -1,4 +1,5 @@
 // XP, levels, talents, stats, quests and per-player progress.
+import { attributes } from '../items/attributes.js';
 import { clearControls } from '../core/actions.js';
 import { addDamageNumber, burst, toast, uiChanged } from '../core/events.js';
 import { baseStats, curSlot, gear, player, state } from '../core/state.js';
@@ -41,10 +42,20 @@ export function statTotals(swap = null) {
   total.vitality = swap ? Math.max(1, base + Math.round((base * talentGives('hp')) / 100)) : player.max;
   total.attack = Math.max(1, player.shotDamage + change('attack'));
   for (const k of ['crit', 'haste']) total[k] = Math.min(65, Math.max(0, total[k]));
-  return total;
+  return attributes(total, player.classId);
 }
 export function statLine(stats) {
-  const labels = { vitality: 'Vitality', attack: 'Attack', defense: 'Defense', haste: 'Haste', crit: 'Critical chance' };
+  const labels = {
+    damage: 'Damage %',
+    healing: 'Healing power %',
+    reduction: 'Damage reduction %',
+    leech: 'Lifesteal %',
+    vitality: 'Vitality',
+    attack: 'Attack',
+    defense: 'Defense',
+    haste: 'Haste',
+    crit: 'Critical chance',
+  };
   return (
     Object.entries(stats || {})
       .filter(([, v]) => v)

@@ -45,6 +45,29 @@ export function drawPerson(n, mark = '') {
   }
   if (n.ghost) ctx.globalAlpha = 0.6 + 0.15 * Math.sin(t * 2);
   oval(ctx, 0, 11, 13, 5, '#0006');
+  if (['mira', 'oren', 'tavi', 'hale'].includes(n.id)) {
+    const k = n.id,
+      b = -9 + bob;
+    ctx.save();
+    ctx.translate(-14, b);
+    ctx.rotate(0.15 + 0.06 * Math.sin(t * 2));
+    line(ctx, '#331c21', 3, [0, 17], [0, -12]);
+    if (k === 'oren') {
+      line(ctx, '#b4dbef', 3, [-7, -9], [0, -13], [6, -10], [9, -6]);
+    } else if (k === 'tavi') {
+      oval(ctx, 0, -13, 6, 6, '#563343');
+      oval(ctx, 0, -13, 4, 4, '#85edeb');
+      oval(ctx, -1, -14, 1, 1, '#fff');
+    } else if (k === 'mira') {
+      line(ctx, '#ffdc94', 1, [-4, -12], [0, -17], [4, -12]);
+      poly(ctx, '#673934', [-6, -12], [6, -12], [3, -2], [-3, -2]);
+      oval(ctx, 0, -7, 3, 4, '#ffd655');
+    } else {
+      poly(ctx, '#a22f20', [0, -12], [-13, -9], [-9, -5], [-14, -2], [0, -3]);
+      oval(ctx, 0, -14, 2, 3, '#ffda80');
+    }
+    ctx.restore();
+  }
   if (l.face === 'cow') {
     drawCowFolk(l, bob);
   } else {
@@ -121,6 +144,8 @@ export function drawPerson(n, mark = '') {
     } else {
       for (const s of [-1, 1]) {
         oval(ctx, 2.75 * s, -15.6 + bob, 1.15, Math.sin(t * 2 + n.y) > 0.99 ? 0.25 : 1.55, '#251928');
+        oval(ctx, s * 2.75 - 0.35, -16.2 + bob, 0.44, 0.46, '#fff5dd');
+        oval(ctx, s * 4.5, -13.8 + bob, 1.35, 0.65, '#ec715359');
         oval(ctx, s * 3, -18 + bob, 2, 0.6, l.hair, s * 0.18);
       }
     }

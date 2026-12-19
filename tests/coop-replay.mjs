@@ -28,6 +28,7 @@ const result = await page.evaluate(() => {
   const D = window.__riftboundDebug, P = D.peek(), dt = 1 / 60, CP = 5;
   D.addPlayer('Player 2');
   const [S1, S2] = P.slots;
+  const initial = P.slots.map(s=>s.bag.length);
   const checkpoints = [], peak = {}, residents = P.enemies.length, stats = { 1: { hurt: 0, downs: 0 }, 2: { hurt: 0, downs: 0 } };
   const last = { 1: { hp: S1.avatar.hp, downed: false }, 2: { hp: S2.avatar.hp, downed: false } };
   let simT = 0, nextCp = CP, label = '', wipes = 0, wasAllDown = false;
@@ -118,7 +119,7 @@ const result = await page.evaluate(() => {
   step(9, () => { for (const s of P.slots) { D.use(s.id); const a = Math.atan2(s.avatar.y - v.y, s.avatar.x - v.x) + 0.3; D.moveTo(v.x + Math.cos(a) * 170, v.y + Math.sin(a) * 170); } });
   step(40, both(fighterFor(S1, null), fighterFor(S2, null)));
 
-  const pl = s => ({ level: s.avatar.level, bag: s.bag.length, coins: s.lootState.coins, skillLevels: s.skills.map(k => k.level).join('/') });
+  const pl = s => ({ level: s.avatar.level, bag: s.bag.length, acquired:s.bag.length-initial[s.id-1], coins: s.lootState.coins, skillLevels: s.skills.map(k => k.level).join('/') });
   return {
     checkpoints, peak, checks, stats, wipes,
     summary: {
@@ -145,7 +146,7 @@ want(s.ritual === 'defeated', "N'Zhaloth was not defeated together");
 want(s.arenaBestWave >= 1, 'no arena wave cleared together');
 want(s.player1.level > 1 && s.player2.level > 1, 'both players should have levelled up');
 want(result.stats[1].hurt > 0 && result.stats[2].hurt > 0, 'both players should have taken damage');
-want(s.player1.bag > 3 && s.player2.bag > 3, 'both players should have collected loot');
+want(s.player1.acquired > 0 && s.player2.acquired > 0 && s.player1.coins > 0 && s.player2.coins > 0, 'both players should have collected loot');
 for (const [k, max] of Object.entries(LIMITS)) want(!(result.peak[k] > max), `${k} over limit: ${result.peak[k]} > ${max}`);
 
 if (record && !fail.length) {

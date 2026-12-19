@@ -31,17 +31,21 @@ const inside = (b, x, y) => x >= b.left && x <= b.right && y >= b.top && y <= b.
 export const pocketAt = (x, y) =>
   x <= OVERWORLD_WIDTH
     ? ''
-    : y > 0 && y < 1800 && x < DUNGEON_BOUNDS.right
-      ? 'mine'
-      : inside(DUNGEON_BOUNDS, x, y)
-        ? 'verdant'
-        : inside(RAID_BOUNDS, x, y)
-          ? 'maw'
-          : inside(BELFRY_BOUNDS, x, y)
-            ? 'belfry'
-            : inside(WARREN_BOUNDS, x, y)
-              ? 'warren'
-              : '';
+    : x > OVERWORLD_WIDTH + 4850
+      ? y < 10000
+        ? 'tide'
+        : 'rift'
+      : y > 0 && y < 1800 && x < DUNGEON_BOUNDS.right
+        ? 'mine'
+        : inside(DUNGEON_BOUNDS, x, y)
+          ? 'verdant'
+          : inside(RAID_BOUNDS, x, y)
+            ? 'maw'
+            : inside(BELFRY_BOUNDS, x, y)
+              ? 'belfry'
+              : inside(WARREN_BOUNDS, x, y)
+                ? 'warren'
+                : '';
 // The sky and the caves lie over and under the same map, but far away in coordinates: sky y = ground y + SKY. So nothing
 // on one layer can ever touch something on another (world/layers.js).
 export const SKY = 30000,

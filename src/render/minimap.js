@@ -1,4 +1,9 @@
 // The map: painting any part of the world with its signs (the small map in the corner and the atlas share this), and the
+import { fog } from './survey.js';
+import { survey } from '../core/scout.js';
+import { west, land as islesWest, gate as vault, dock, rooms as seaRooms, shrines, sea } from '../world/tide.js';
+import { outline as outlineWest, roads as seaRoads } from '../world/coast.js';
+import { ridges } from '../world/umbrage.js';
 // dark edges of the screen.
 import { bells, bellDoor } from '../world/belfry.js';
 import { halls, warrenDoor } from '../world/warren.js';
@@ -215,7 +220,7 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
     // Draws the names of one kind that are at least partly in view; the places' names also answer to the pointer.
     caption = (kind) => {
       for (const o of captions) {
-        if (o.kind !== kind) continue;
+        if (o.kind !== kind || !known(o.ax, o.ay)) continue;
         if (o.y !== null && o.x + o.half > 0 && o.x - o.half < w && o.y + o.size > 0 && o.y - o.size < h)
           sign(g, o.x, o.y, o.text, o.color, o.size);
         if (kind !== 'zone' && seen(o.ax, o.ay)) named.push({ x: o.ax, y: o.ay, name: o.text });
@@ -261,7 +266,44 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
   if (pocket) {
     // A simple plan of the halls inside.
     g.fillStyle = pocket === 'maw' ? '#d9c79a' : '#2f5b41';
-    if (pocket === 'mine') {
+    if (pocket === 'tide') {
+      g.save();
+      g.translate(X(0), Y(0));
+      g.scale(view.scale, view.scale);
+      for (const h of islesWest) {
+        outlineWest(g, h);
+        g.fillStyle = h.color;
+        g.fill();
+      }
+      g.strokeStyle = '#efca8f';
+      g.lineWidth = 25;
+      for (const [a, b] of seaRoads) {
+        g.beginPath();
+        g.moveTo(a.x, a.y);
+        g.lineTo(b.x, b.y);
+        g.stroke();
+      }
+      g.restore();
+      for (const h of [dock, ...islesWest, vault]) {
+        const x = X(h.x),
+          y = Y(h.y);
+        diamond(g, x, y, 5, '#ffe594');
+        if (names) {
+          g.font = 'bold 13px Georgia';
+          g.fillStyle = '#fff6ce';
+          g.textAlign = 'center';
+          g.fillText(h.name || (h === dock ? 'Ferry' : 'Pearl Vault'), x, y - 9);
+        }
+      }
+    } else if (pocket === 'rift') {
+      for (let i = 0; i < seaRooms.length; i++) {
+        const a = seaRooms[i];
+        g.fillStyle = i <= sea.stage ? '#815571' : '#292235';
+        g.beginPath();
+        g.arc(X(a.x), Y(a.y), a.r * view.scale, 0, 6.29);
+        g.fill();
+      }
+    } else if (pocket === 'mine') {
       g.fillStyle = '#b98247';
       for (const o of floors) {
         g.beginPath();
@@ -303,8 +345,19 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
       );
   }
   if (!pocket && layer === 'ground') {
+    for (const r of ridges) {
+      const a = X(r.x),
+        b = Y(r.y),
+        z = Math.max(2, (85 + r.seed * 36) * view.scale);
+      if (!seen(a, b, z)) continue;
+      g.fillStyle = r.seed > 0.5 ? '#1a1024' : '#4b3a62';
+      g.beginPath();
+      g.moveTo(a - z, b);
+      g.lineTo(a, b - z * 1.6);
+      g.lineTo(a + z, b);
+      g.fill();
+    }
     if (view.scale > 0.045) paintCities(g, X, Y, view.scale, seen);
-    caption('zone');
     for (const p of waypoints)
       put(
         p.x,
@@ -328,9 +381,7 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
       put(x, y, '', (px, py) =>
         mark ? sign(g, px, py, mark, color, 19) : dot(g, px, py, Math.min(r + (small ? 0 : 1), 12), color),
       );
-  caption('place');
   if (!pocket && layer === 'ground') {
-    caption('city');
     for (const [p, m] of questGivers()) put(p.x, p.y, p.name, (x, y) => sign(g, x, y, m, '#ffd23c', small ? 16 : 20));
   }
   // Foes and soldiers, close up only.
@@ -375,6 +426,18 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
     g.lineWidth = 1.2;
     g.strokeRect(X(cam.x), Y(cam.y), W * view.scale, H * view.scale);
   }
+  const known = fog(g, w, h, view, named);
+  caption('zone');
+  caption('place');
+  caption('city');
+  if (names) {
+    g.fillStyle = '#09131fde';
+    g.fillRect(6, h - 25, 218, 21);
+    g.font = 'bold 12px Georgia';
+    g.textAlign = 'left';
+    g.fillStyle = '#ffe5a0';
+    g.fillText(survey.debug ? 'Shift + M   ·   Full reveal ON' : 'Shift + M   ·   Reveal entire map', 12, h - 10);
+  }
   if (pin.at && layer === 'ground' && !pocket) {
     g.strokeStyle = pin.at.task ? '#bffff0' : '#ff9cf0';
     g.lineWidth = 2;
@@ -400,7 +463,8 @@ const regionNames = () => [
   [3000, 7000, 'SUNLIT PLAINS', '#e6f0b0'],
   [9160, 4110, 'DROWNED HOLLOW', '#b8dfe8'],
   [5600, 1250, 'CRIMSON-FROST ABYSS', '#ff9ab0'],
-  [14600, 8800, 'SHADOW WASTES', '#cdb6ff'],
+  [14600, 8400, 'TWILIGHT MARCHES', '#cdb6ff'],
+  [14400, 13330, 'SHADOW WASTES · 60+', '#dab8ff'],
   [20100, 11200, 'PALE EXILE', '#ffffff'],
   [25300, 9300, 'LUMINOUS MYCELIUM', '#9affd6'],
   [29300, 11200, 'SHATTERED MERIDIAN', '#ffd59a'],
@@ -442,6 +506,17 @@ function layCaptions(g, X, Y, scale) {
 export const regionList = () => regions.map((r) => r.name);
 // Keeps a view inside the world.
 export function fitView(view, w, h) {
+  const area = pocketAt(player.x, player.y);
+  if (area === 'tide' || area === 'rift') {
+    const isle = area === 'tide',
+      min = Math.min(w / (isle ? 9700 : 5400), h / (isle ? 6650 : 1660));
+    if (view.scale <= min) {
+      view.x = west + (isle ? 4700 : 4300);
+      view.y = isle ? 6030 : 12000;
+    }
+    view.scale = clamp(view.scale, min, 0.46);
+    return view;
+  }
   view.scale = clamp(view.scale, Math.min(w / OVERWORLD_WIDTH, h / world.h) * 0.94, 0.4); // zoomed out: the whole map
   const hw = w / 2 / view.scale,
     hh = h / 2 / view.scale;

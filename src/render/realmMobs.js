@@ -1,4 +1,5 @@
 // Creatures of the sky and the caves: gale wraith, ram sentinel, cave crawler, gloom seer, crystal golem.
+import { noteColors } from '../world/caves.js';
 import { clamp } from '../core/math.js';
 import { player, state } from '../core/state.js';
 import { ctx } from './canvas.js';
@@ -462,6 +463,40 @@ export function drawRealmMob(e) {
       );
       oval(s * 15, -14, 1, 3, '#fff');
     }
+  }
+  if (e.bellNote != null) {
+    // A swinging bell in the ward's colour marks the survivors of each pack.
+    const glow = noteColors[e.bellNote];
+    ctx.translate(-3, -14);
+    ctx.rotate(Math.sin(t * 3.4) * 0.29);
+    oval(0, -6, 12, 11, glow + '46');
+    oval(0, -10, 3, 4, '#ffa851', 0, 1);
+    oval(0, 2, 3, 3, glow, 0, 1);
+    poly(
+      '#c0703b',
+      [
+        [-8, 1],
+        [-5, -5],
+        [-4, -9],
+        [0, -11],
+        [4, -9],
+        [5, -5],
+        [8, 1],
+      ],
+      1.4,
+    );
+    poly(
+      glow,
+      [
+        [-6, -2],
+        [-3, -9],
+        [0, -10],
+        [2, -9],
+        [2, -2],
+      ],
+      0.6,
+    );
+    oval(0, 0, 8, 1.5, '#ffda93', 0, 1);
   }
   ctx.restore();
   ctx.fillStyle = '#12101bcc';

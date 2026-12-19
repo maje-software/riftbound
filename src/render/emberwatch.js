@@ -1,16 +1,12 @@
 // How Emberwatch looks: thatched cottages, the palisade and its watchtowers, the campfire, smoke and lantern light.
+import { cottage as paintHome } from './hamlets.js';
 import { state } from '../core/state.js';
 import { EMBERWATCH, campfire, cottages, stakes, towers } from '../world/emberwatch.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { drawSprite, finishSprite, startSprite } from './sprites.js';
 import { depthSource } from './depth.js';
 
-const ink = '#1d1427',
-  ROOFS = [
-    ['#c9a25a', '#9a7638'],
-    ['#b8904a', '#87642c'],
-    ['#d4b06a', '#a07c40'],
-  ];
+const ink = '#1d1427';
 const seen = (x, y, pad) => x + pad > cam.x && x - pad < cam.x + W && y + pad > cam.y && y - pad < cam.y + H;
 function poly(g, pts, fill, edge = ink, width = 1.6) {
   g.beginPath();
@@ -25,86 +21,9 @@ function poly(g, pts, fill, edge = ink, width = 1.6) {
   }
 }
 // A cottage of wattle and timber under a thick thatched roof, its foot at (0, 0).
-function bakeCottage(w, h, roof) {
-  const g = startSprite(),
-    front = h * 0.5,
-    [lit, shade] = ROOFS[roof];
-  g.fillStyle = '#0006';
-  g.beginPath();
-  g.ellipse(6, 0, w * 0.58, 12, 0, 0, 6.283);
-  g.fill();
-  poly(
-    g,
-    [
-      [-w / 2 + 6, 0],
-      [-w / 2 + 6, -front],
-      [w / 2 - 6, -front],
-      [w / 2 - 6, 0],
-    ],
-    '#d9c7a2',
-    '#4a382b',
-  );
-  g.fillStyle = '#6b4a30';
-  for (const x of [-w / 2 + 6, -4, w / 2 - 11]) g.fillRect(x, -front, 5, front);
-  g.fillRect(-w / 2 + 6, -front * 0.55, w - 12, 4);
-  g.fillStyle = '#857a6c';
-  g.fillRect(-w / 2 + 5, -8, w - 10, 8);
-  g.fillStyle = '#3a2619';
-  g.beginPath();
-  g.roundRect(w * 0.16 - 10, -34, 20, 34, [9, 9, 0, 0]);
-  g.fill();
-  g.fillStyle = '#8f6238';
-  g.beginPath();
-  g.roundRect(w * 0.16 - 7, -31, 14, 31, [7, 7, 0, 0]);
-  g.fill();
-  g.fillStyle = '#4a3325';
-  g.fillRect(-w * 0.28 - 10, -front * 0.75, 20, 17);
-  g.fillStyle = '#ffd98a';
-  g.fillRect(-w * 0.28 - 8, -front * 0.75 + 2, 16, 13);
-  g.fillStyle = '#4a3325';
-  g.fillRect(-w * 0.28 - 1, -front * 0.75 + 2, 2, 13);
-  // Thatch: a far slope, then the near slope in rough bundles hanging over the eaves.
-  const ridge = -h,
-    eaves = -front + 12;
-  poly(
-    g,
-    [
-      [-w / 2 + 10, ridge + 16],
-      [-w / 2 + 22, ridge],
-      [w / 2 - 22, ridge],
-      [w / 2 - 10, ridge + 16],
-    ],
-    shade,
-    '#3a2a18',
-  );
-  poly(
-    g,
-    [
-      [-w / 2 - 6, eaves],
-      [-w / 2 + 10, ridge + 16],
-      [w / 2 - 10, ridge + 16],
-      [w / 2 + 6, eaves],
-    ],
-    lit,
-    '#3a2a18',
-  );
-  g.strokeStyle = shade;
-  g.lineWidth = 1.2;
-  for (let x = -w / 2; x < w / 2; x += 7) {
-    g.beginPath();
-    g.moveTo(x * 0.8, ridge + 18);
-    g.lineTo(x * 1.02, eaves - 1);
-    g.stroke();
-  }
-  g.strokeStyle = '#3a2a18';
-  g.lineWidth = 1.4;
-  g.beginPath();
-  for (let x = -w / 2 - 5; x < w / 2 + 5; x += 9) g.lineTo(x, eaves + (x % 2 ? 3 : 0));
-  g.stroke();
-  g.fillStyle = '#6d625b';
-  g.fillRect(w * 0.22, ridge - 6, 13, 22);
-  g.fillStyle = '#45403d';
-  g.fillRect(w * 0.22 - 2, ridge - 9, 17, 5);
+function bakeCottage(c, i) {
+  const g = startSprite();
+  paintHome(g, c.w, c.h, i, [2, 4, 0, 1, 3, 2][i % 6]);
   return finishSprite();
 }
 function bakeStake(h) {
@@ -179,7 +98,7 @@ function bakeTower() {
 let art = null;
 function bake() {
   art = {
-    cottages: cottages.map((c) => bakeCottage(c.w, c.h, c.roof)),
+    cottages: cottages.map(bakeCottage),
     stakes: [26, 30, 34].map(bakeStake),
     tower: bakeTower(),
   };

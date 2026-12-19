@@ -7,9 +7,10 @@ import { bag, gear, lootState, player, state, localSlot } from '../core/state.js
 import { rarityColors } from '../items/gear.js';
 import { canPay } from '../items/loot.js';
 import { costText, offers } from '../items/shop.js';
-import { VENDORS, canAfford, currencyCount } from '../items/vendors.js';
+import { VENDORS, canAfford } from '../items/vendors.js';
 import { classOf, raceOf } from '../player/origins.js';
-import { statLine, statTotals } from '../player/progress.js';
+import { collection } from './armours.js';
+import { statLine, sheetTotals as statTotals } from '../player/progress.js';
 import { frontTab } from './frontierPanel.js';
 
 export let activePanel = null;
@@ -39,6 +40,25 @@ export function togglePanel(which) {
 }
 function itemTooltip(it, slotLabel = '') {
   if (!it) return `${slotLabel}: Empty`;
+  const set = it.order && collection(slotLabel ? gear : { ...gear, [it.equipSlot]: it });
+  const setInfo = set
+    ? '\n' +
+      set.material +
+      ' · ' +
+      set.name +
+      ' · ' +
+      set.n +
+      '/4 ' +
+      (slotLabel ? 'equipped' : 'after swap') +
+      '\n2 · ' +
+      set.pair +
+      '\n4 · ' +
+      set.full +
+      '\n' +
+      set.echo
+    : it.set
+      ? '\n' + it.set
+      : '';
   const lore = it.lore || 'No known lore. Just a simple, ordinary item.';
   const old = it.equipSlot ? gear[it.equipSlot] : null,
     now = it.equipSlot && !slotLabel ? statTotals() : null,
@@ -54,7 +74,9 @@ function itemTooltip(it, slotLabel = '') {
                 b = after[k] ?? 0;
               return a === b
                 ? null
-                : (k === 'crit' ? 'critical chance %' : k === 'haste' ? 'haste %' : k) +
+                : ({ crit: 'critical chance', leech: 'lifesteal', healing: 'healing power', reduction: 'damage reduction' }[k] ||
+                    k) +
+                    (['crit', 'haste', 'damage', 'reduction', 'healing', 'leech'].includes(k) ? ' %' : '') +
                     '  ' +
                     a +
                     ' → ' +
@@ -67,7 +89,7 @@ function itemTooltip(it, slotLabel = '') {
             .filter(Boolean)
             .join('\n')
         : '';
-  return `${it.name}${it.bound ? ' · ' + it.bound.toUpperCase() : ''}${it.rarity === 'Legendary' && (slotLabel === 'Main hand' || it.equipSlot === 'mainhand') ? '\n' + prettyKey('x') + ' · ' + arts[weaponType(it)].slice(0, 2).join(' · ') : ''}\n${it.description || 'A basic item.'}\n${lore}\n${statLine(it.stats)}${it.qty > 1 ? '\nQuantity: ' + it.qty : ''}${comparison}\nID: ${it.id}`;
+  return `${it.name}${it.bound ? ' · ' + it.bound.toUpperCase() : ''}${it.rarity === 'Legendary' && (slotLabel === 'Main hand' || it.equipSlot === 'mainhand') ? '\n' + prettyKey('x') + ' · ' + arts[weaponType(it)].slice(0, 2).join(' · ') : ''}\n${it.equipSlot ? it.rarity + ' · ' + it.equipSlot : it.description || 'A basic item.'}\n${lore}\n${statLine(it.stats)}${it.qty > 1 ? '\nQuantity: ' + it.qty : ''}${setInfo}${it.gem ? '\nGem · ' + it.gem : ''}${it.enchant ? '\nEnchanted · ' + it.enchant + '/3' : ''}${comparison}`;
 }
 export const itemHoverTip = document.getElementById('itemHoverTip');
 function showItemTooltip(el, x, y) {
@@ -100,7 +122,14 @@ export function renderBag() {
   const query = document.getElementById('bagSearch').value.trim().toLowerCase();
   const indices = bag
     .map((it, i) => ({ it, i }))
-    .filter(({ it }) => !query || [it.name, it.rarity, it.equipSlot, it.type].join(' ').toLowerCase().includes(query))
+    .filter(
+      ({ it }) =>
+        !query ||
+        [it.name, it.rarity, it.equipSlot, it.type, it.set, it.material, it.bound, ...Object.keys(it.stats || {})]
+          .join(' ')
+          .toLowerCase()
+          .includes(query),
+    )
     .filter(({ it }) => bagFilter === 'All' || (bagFilter === 'Gear' ? !!it.equipSlot : !it.equipSlot))
     .sort(
       (a, b) =>
@@ -118,7 +147,7 @@ export function renderBag() {
       const it = entry?.it,
         i = entry?.i ?? j;
       return it
-        ? `<div class="bag-item" ${it.equipSlot ? `data-equip="${i}" style="--rarity:${rarityColors[it.rarity] || '#bcb1e6'}"` : ''} ${it.id === 'item_potion_001' || it.tonic ? `data-use="${i}"` : ``} data-tooltip="${itemTooltip(it).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/\n/g, '&#10;')}" aria-label="${it.name}"><span class="slot-number">${i + 1}</span><span class="item-icon">${itemArt(it)}</span><b>${it.name}${it.qty > 1 ? ` ×${it.qty}` : ``}</b>${it.id === 'item_potion_001' ? `<small>CLICK TO HEAL</small>` : it.tonic ? `<small>CLICK TO DRINK</small>` : ``}${it.equipSlot ? `<small>${it.rarity || 'Common'} · EQUIP</small>` : ``}</div>`
+        ? `<div class="bag-item" ${it.equipSlot ? `data-equip="${i}" style="--rarity:${rarityColors[it.rarity] || '#bcb1e6'}"` : ''} ${it.id === 'item_potion_001' || it.tonic ? `data-use="${i}"` : ``} data-tooltip="${itemTooltip(it).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/\n/g, '&#10;')}" aria-label="${it.name}"><span class="slot-number">${i + 1}</span><span class="item-icon">${itemArt(it)}</span><b>${it.name}${it.qty > 1 ? ` ×${it.qty}` : ``}</b>${it.id === 'item_potion_001' ? `<small>CLICK TO HEAL</small>` : it.tonic ? `<small>CLICK TO ${it.tonic === 'apple' ? 'EAT' : 'DRINK'}</small>` : ``}${it.equipSlot ? `<small>${it.rarity || 'Common'} · EQUIP</small>` : ``}</div>`
         : `<div class="bag-item empty" aria-label="Empty bag slot"><span class="slot-number">${i + 1}</span><span class="item-icon">＋</span><small>Empty</small></div>`;
     })
     .join('');
@@ -167,13 +196,49 @@ export function renderGear() {
     intellect: 'Intellect',
     spirit: 'Spirit',
   };
+  const details = {
+    vitality: 'Maximum health, including equipment and talents.',
+    attack: 'Base damage before ability multipliers, damage bonuses and critical hits.',
+    crit: 'Chance to land a critical hit. Base critical damage is 160%. Chance caps at 65%.',
+    haste: 'Speeds up primary attacks and recovery for skills, signatures, ultimates and weapon attacks. Caps at 65%.',
+    leech: 'Restores health from damage dealt. Equipment caps at 25%. Talent and faith healing have separate limits per hit.',
+    damage: 'Extra damage from attributes, equipment and passive bonuses, before critical hits.',
+    healing: 'Extra healing power from Spirit, equipment and talents.',
+    reduction: 'Damage prevented by armour, equipment and talents. Equipment reduction caps at 75%.',
+    defense: 'Contributes to damage reduction. Each point prevents a little less than the one before it.',
+    strength: 'Warrior • +1% damage per point and +1 armour for every 3 points.',
+    agility: 'Ranger and Shadowstalker • +1% damage per point and +1% critical chance for every 4 points.',
+    intellect:
+      'Mage and Necromancer • +1% damage per point and +1% haste for every 4 points. Hemomancer gains +1% damage per point.',
+    spirit: '+2% healing per point. Hemomancer also gains +1% damage per point, Necromancer gains +1% lifesteal.',
+  };
   document.getElementById('characterStats').innerHTML = Object.entries(title)
     .filter(([k]) => k in totals)
     .map(
       ([k, n]) =>
-        `<div class="char-stat"><span>${n}</span><b>${totals[k]}${['crit', 'haste', 'damage', 'healing', 'leech', 'reduction'].includes(k) ? '%' : ''}</b></div>`,
+        `<div class="char-stat" data-tooltip="${n} · ${details[k]}"><span>${n}</span><b>${totals[k]}${['crit', 'haste', 'damage', 'healing', 'leech', 'reduction'].includes(k) ? '%' : ''}</b></div>`,
     )
     .join('');
+  const set = collection();
+  if (set?.n)
+    document
+      .getElementById('characterStats')
+      .insertAdjacentHTML(
+        'beforeend',
+        '<div class="orderNote"><strong>' +
+          set.name +
+          ' · ' +
+          set.n +
+          '/4</strong> &nbsp; <span class="' +
+          (set.n >= 2 ? 'unlocked' : '') +
+          '">2 · ' +
+          set.pair +
+          '</span><br><span class="' +
+          (set.n >= 4 ? 'unlocked' : '') +
+          '">4 · ' +
+          set.full +
+          '</span></div>',
+      );
 }
 export function renderTalents() {
   document.getElementById('talentgrid').innerHTML = talentWindow();
@@ -183,7 +248,6 @@ export const merchantPanel = document.getElementById('merchantPanel'),
   arenaHud = document.getElementById('shadowHud');
 // A shop of items/vendors.js.
 function renderVendor(v) {
-  const used = [...new Set(v.wares.flatMap((w) => Object.keys(w.cost)))];
   document.querySelector('#merchantCard .kicker').textContent = v.title;
   document.querySelector('#merchantCard h2').textContent = v.line;
   document.getElementById('shopWallet').textContent = lootState.coins + ' gold';

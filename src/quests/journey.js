@@ -1,4 +1,7 @@
 // The quest engine: who is on which task, what counts for it, things to pick up, foes to call, rewards.
+import { pocketAt } from '../core/constants.js';
+import { CROSSROADS } from './book/crossroads.js';
+import { LETTERS } from './book/vesperra.js';
 import { goldPrice } from '../items/loot.js';
 // The tasks themselves are only data, in quests/book/. One task:
 //   { id, title, giver (a person's id), side?, chapter?, prologue?, level?, needs? [ids], intro [pages], steps, outro [pages], reward }
@@ -36,7 +39,7 @@ import { HOMELAND_TASKS } from './book/homelands.js';
 import { FACTIONS, addRep, repForKill } from '../player/standing.js';
 import { inCity } from '../world/city.js';
 
-export const BOOK = [...DAWN, ...VEIL, ...HOMELAND_TASKS, ...ROADS, ...EXPEDITIONS];
+export const BOOK = [...DAWN, ...VEIL, ...HOMELAND_TASKS, ...ROADS, ...EXPEDITIONS, ...LETTERS, ...CROSSROADS];
 const byId = new Map(BOOK.map((q) => [q.id, q]));
 export const questById = (id) => byId.get(id);
 // A player's part: done { id: 1 }, on { id: { step, have, got } } (got: which things on the ground are already taken).
@@ -130,6 +133,10 @@ const each = (type, test) => {
 };
 // The current player took part in killing e.
 export function killCounts(e) {
+  if (pocketAt(e.x, e.y) === 'tide') {
+    if (e.kind === 'elite') each('slay', (s) => s.foe === e.type);
+    return;
+  }
   const here = onGround(e) ? regionAt(e.x, e.y).id : '',
     district = onGround(e) ? districtAt(e.x, e.y)?.id : '';
   // A homeland's faction thanks its hunters anywhere in its region of the Southern Reaches, not only near the camp.
@@ -146,7 +153,9 @@ export function didDeed(deed) {
 }
 // Talking to somebody who is part of a step: returns its pages, and counts it when they have been read.
 export const talkStep = (id) => activeQuests().find((q) => stepOf(q)?.type === 'talk' && stepOf(q).who === id);
-export function talked(q) {
+export function talked(q, route = 0) {
+  const answer = stepOf(q)?.routes?.[route];
+  if (answer) (story().choices ??= {})[q.id] = answer[1];
   if (q.id === 'ember3' || q.opens)
     for (const id of ['city', 'hold-sun', 'hold-moon']) if (!progress().waypoints.includes(id)) progress().waypoints.push(id);
   count(q);
@@ -173,7 +182,9 @@ export function finish(q) {
   const r = { ...q.reward, xp: effectiveXP(q.reward) };
   if (r.relic) {
     const [slot, name, rarity] = r.relic,
-      icon = { neck: '◇', head: '♜', chest: '⬟', hands: '✊', legs: '♟', offhand: '◆', mainhand: '⚔' }[slot],
+      icon = { ring: '◌', trinket: '◆', neck: '◇', head: '♜', chest: '⬟', hands: '✊', legs: '♟', offhand: '◆', mainhand: '⚔' }[
+        slot
+      ],
       it = addRelic({ equipSlot: slot, name, icon, stats: { ...RELIC_STATS[slot] } }, rarity);
     it.name = name;
     it.lore = `For “${q.title}”.`;
@@ -188,6 +199,8 @@ export function finish(q) {
     if (r[key]) grantCurrency(item, r[key]);
   if (r.marks) addMarks(r.marks);
   if (r.rep) addRep(...r.rep);
+  const ally = story().choices?.[q.id];
+  if (ally && FACTIONS[ally]) addRep(ally, 175);
   // The townsfolk of Hearthmere hear about everything done for anyone in their city.
   const giver = personById(q.giver);
   if (giver && inCity(giver.x, giver.y, 100)) addRep('hearth', 120);
@@ -195,7 +208,8 @@ export function finish(q) {
   pleases('quest');
   if (r.title) (progress().titles ??= []).push(r.title);
   if (r.mount) learnMount(r.mount);
-  toast(`${q.title.toUpperCase()} COMPLETE · +${r.xp} XP${r.coin ? ` · +${r.coin} COINS` : ''}`);
+  const gold = rewardGold(r);
+  toast(`${q.title.toUpperCase()} COMPLETE · +${r.xp} XP${gold ? ` · +${gold} GOLD` : ''}`);
   gainXp(r.xp);
   gameSfx('victory');
   burst(player.x, player.y, '#ffe08a', 40);
@@ -203,6 +217,8 @@ export function finish(q) {
   return true;
 }
 const RELIC_STATS = {
+  ring: { crit: 3, haste: 3 },
+  trinket: { reduction: 3, haste: 4 },
   neck: { damage: 3, healing: 4 },
   head: { vitality: 10, attack: 5, crit: 3 },
   chest: { vitality: 18, attack: 4, defense: 4 },
@@ -212,21 +228,20 @@ const RELIC_STATS = {
   mainhand: { vitality: 6, attack: 17, crit: 3 },
 };
 const effectiveXP = (r) => Math.min(r.xp || 0, Math.round(player.nextXp * 0.25));
+const rewardGold = (r) =>
+  goldPrice({
+    coin: r.coin || 0,
+    marks: r.marks || 0,
+    lightMote: r.mote || 0,
+    graveDust: r.dust || 0,
+    trophy: r.trophy || 0,
+    frostCrystal: r.crystal || 0,
+  });
 export function rewardText(r) {
   const n = (v, word) => v && `${v} ${word}`;
   return [
     n(effectiveXP(r), 'XP'),
-    n(
-      goldPrice({
-        coin: r.coin || 0,
-        marks: r.marks || 0,
-        lightMote: r.mote || 0,
-        graveDust: r.dust || 0,
-        trophy: r.trophy || 0,
-        frostCrystal: r.crystal || 0,
-      }),
-      'gold',
-    ),
+    n(rewardGold(r), 'gold'),
     r.relic && r.relic[1],
     r.mount && 'a mount',
     r.title && `the title “${r.title}”`,

@@ -6,14 +6,14 @@ import { ultimates } from '../player/ultimates.js';
 import { crimson, isHemo, mastered, team, allyName } from '../player/abilities/hemomancer.js';
 import { signature } from '../player/signatures.js';
 import { weaponArt } from '../player/armory.js';
-import { icon } from './icons.js';
+import { itemArt } from './icons.js';
 import { tracking, showTarget } from './tracker.js';
 import { blessings, trial } from '../encounters/boons.js';
 import { queueAction } from '../core/actions.js';
-import { bag, localSlot, player, state } from '../core/state.js';
+import { gear, bag, localSlot, player, state } from '../core/state.js';
 import { unspent } from '../player/talents.js';
 import { classOf } from '../player/origins.js';
-import { progress } from '../player/progress.js';
+import { progress, statTotals } from '../player/progress.js';
 import { BOOK, story, stepOf } from '../quests/journey.js';
 import { personById } from '../quests/people.js';
 import { paintHero } from '../render/hero.js';
@@ -144,12 +144,17 @@ export function updateRibbon() {
   write('heroClass', classOf().name);
   write('potionCount', bag.filter(potion).length);
   updateCrimsonPanel();
+  const haste = 1 + Math.min(0.65, statTotals().haste / 100);
+  const seconds = (n) => Math.round((n * 100) / haste) / 100;
+  const remaining = (ready) => ((ready || 0) - state.time) / haste;
+  const stamp = [player.classId, player.raceId, player.bodyId, haste].join(':');
   const ult = el('ultimate'),
-    [name, description, artNo, color] = ultimates[player.classId] || ultimates.warrior,
-    rem = (player.ultReady || 0) - state.time;
-  if (ult.dataset.name !== name) {
+    [name, description, , color] = ultimates[player.classId] || ultimates.warrior,
+    rem = remaining(player.ultReady);
+  if (ult.dataset.stamp !== stamp) {
+    ult.dataset.stamp = stamp;
     ult.dataset.name = name;
-    ult.dataset.tip = name + ' · Ultimate · 60s · ' + description;
+    ult.dataset.tip = name + ' · Ultimate · ' + seconds(60) + 's · ' + description;
     ult.setAttribute('aria-label', ult.dataset.tip);
     ult.innerHTML = crest(5) + '<em id="ultCount"></em><kbd>' + prettyKey('u') + '</kbd>';
     ult.style.setProperty('--tone', color);
@@ -158,13 +163,14 @@ export function updateRibbon() {
   write('ultCount', rem > 0 ? Math.ceil(rem) : '');
   const focus = signature(),
     slot = el('signature'),
-    wait = (player.sigReady || 0) - state.time;
-  const id = (focus ? focus.id + focus.cd : 'blank') + prettyKey('t') + prettyKey('v');
+    wait = remaining(player.sigReady);
+  const id = stamp + (focus ? focus.id + focus.cd : 'blank') + prettyKey('t') + prettyKey('v');
   if (slot.dataset.name !== id) {
     slot.dataset.name = id;
-    slot.innerHTML = crest(6) + '<em id="sigCount"></em><kbd>' + prettyKey('v') + '</kbd>';
+    slot.innerHTML =
+      (focus ? crest(focus.id, focus.color) : crest(6)) + '<em id="sigCount"></em><kbd>' + prettyKey('v') + '</kbd>';
     slot.dataset.tip = focus
-      ? focus.art[0] + ' · ' + focus.name + ' · 18 Ember · ' + focus.cd + 's · ' + focus.art[1]
+      ? focus.art[0] + ' · ' + focus.name + ' · 18 Ember · ' + seconds(focus.cd) + 's · ' + focus.art[1]
       : 'Open talents with ' + prettyKey('t') + ' and spend a point to unlock your ' + prettyKey('v') + ' ability.';
     slot.style.setProperty('--tone', focus?.color || '#82745a');
     slot.setAttribute('aria-label', slot.dataset.tip);
@@ -175,14 +181,15 @@ export function updateRibbon() {
     artInfo = weaponArt();
   b.hidden = !artInfo;
   if (artInfo) {
-    const [art, desc, num, cd] = artInfo;
-    if (b.dataset.name !== art) {
+    const [art, desc, , cd] = artInfo;
+    if (b.dataset.name !== art || b.dataset.stamp !== stamp) {
+      b.dataset.stamp = stamp;
       b.dataset.name = art;
-      b.innerHTML = icon(num) + '<em id="artCount"></em><kbd>' + prettyKey('x') + '</kbd>';
-      b.dataset.tip = art + ' · 14 Ember · ' + cd + 's · ' + desc;
+      b.innerHTML = itemArt(gear.mainhand, 'mainhand') + '<em id="artCount"></em><kbd>' + prettyKey('x') + '</kbd>';
+      b.dataset.tip = art + ' · 14 Ember · ' + seconds(cd) + 's · ' + desc;
       b.setAttribute('aria-label', b.dataset.tip);
     }
-    const left = (player.artReady || 0) - state.time;
+    const left = remaining(player.artReady);
     b.classList.toggle('spent', left > 0 || player.energy < 14);
     write('artCount', left > 0 ? left.toFixed(1) : '');
   }

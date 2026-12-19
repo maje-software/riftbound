@@ -1,5 +1,4 @@
 // What you do on the other layers: going in and out of caves, mining, wind rings, talking to Aeris. (Written as an entry
-import { halls as lower } from './caves.js';
 // of encounters/fights.js, so hints, the E key, minimap and online sync work by themselves.)
 import { clearControls } from '../core/actions.js';
 import { followPlayer } from '../core/camera.js';
@@ -14,6 +13,7 @@ import { gainXp, progress } from '../player/progress.js';
 import { didService } from '../player/service.js';
 import { halls, mouths, veins } from './caves.js';
 import { groundY, layerOf, onGround } from './layers.js';
+import { signalHint, playSignal, trackSignals } from './resonance.js';
 import { aeris, islands, windRings } from './sky.js';
 import { didDeed } from '../quests/journey.js';
 
@@ -52,7 +52,7 @@ function mine(v) {
   progress().mined = (progress().mined || 0) + 1;
   didService('vein');
   didDeed('vein');
-  if (lower.some((h) => h.name === 'Salt Cathedral' && Math.hypot(h.x - v.x, h.y - v.y) < h.r + 50)) didDeed('cathedral');
+  if (halls.some((h) => h.name === 'Salt Cathedral' && Math.hypot(h.x - v.x, h.y - v.y) < h.r + 50)) didDeed('cathedral');
   gameSfx('iceSpike');
   burst(v.x, v.y - 10, '#8fe6ff', 18);
   toast('CRYSTAL VEIN · +11 GOLD');
@@ -71,7 +71,8 @@ function talkToAeris() {
 }
 function updateExploring(dt) {
   for (const id in exploring.mined) if ((exploring.mined[id] -= dt) <= 0) delete exploring.mined[id];
-  for (const s of alivePlayers())
+  for (const s of alivePlayers()) {
+    if (s.avatar.sailUntil || layerOf(s.avatar.y) === 'deep') asPlayer(s, trackSignals);
     if (layerOf(s.avatar.y) === 'sky')
       asPlayer(s, () => {
         const ring = windRings.find((q) => near(q, 70)),
@@ -83,6 +84,7 @@ function updateExploring(dt) {
         gainXp(1);
         grantCurrency('coin', 1);
       });
+  }
 }
 // The own player's part, also on a guest's machine: rings speed you up.
 export function feelWind() {
@@ -102,12 +104,13 @@ export const exploringFight = {
     const m = mouthHere();
     if (m) return onGround(player) ? 'E · DESCEND INTO ' + m.name.toUpperCase() : 'E · CLIMB BACK TO THE SURFACE';
     if (layerOf(player.y) === 'sky' && near(aeris, 80)) return 'E · SPEAK WITH AERIS';
-    return veinHere() ? 'E · MINE THE CRYSTAL VEIN' : '';
+    return signalHint() || (veinHere() ? 'E · MINE THE CRYSTAL VEIN' : '');
   },
   start() {
     const m = mouthHere();
     if (m) return useMouth(m);
     if (layerOf(player.y) === 'sky' && near(aeris, 80)) return talkToAeris();
+    if (signalHint()) return playSignal();
     const v = veinHere();
     if (v) mine(v);
   },

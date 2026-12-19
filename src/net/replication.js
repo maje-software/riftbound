@@ -39,6 +39,7 @@ export const GUEST_ACTIONS = new Set([
   'ultimate',
   'signature',
   'resetTalents',
+  'mapJump',
   'debugStrike',
   'godMode',
   'openTalents',

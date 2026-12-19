@@ -2,10 +2,10 @@
 import { crest } from './medallions.js';
 import { prettyKey } from './bindings.js';
 import { arts as sigArts } from '../player/signatures.js';
-import { arts, weaponType } from '../player/armory.js';
+import { weaponType } from '../player/armory.js';
 import { player } from '../core/state.js';
 import { TIER_POINTS, blockedBy, myTrees, rankOf, specOf, spentIn, spentTotal, unspent } from '../player/talents.js';
-import { CLASS_DEFS, classOf } from '../player/origins.js';
+import { classOf } from '../player/origins.js';
 // hue tints the picture; a filter is costly to paint, so only pictures that need one get it.
 export const icon = (n, hue = 0) =>
   '<i aria-hidden="true" class="relicIcon" style="background-position:' +
@@ -16,42 +16,20 @@ export const icon = (n, hue = 0) =>
   (hue ? ';filter:hue-rotate(' + hue + 'deg)' : '') +
   '"></i>';
 export function itemArt(it, slot = it.equipSlot) {
-  if (it.rarity === 'Poor' || ['trinket', 'neck', 'ring', 'shoulders'].includes(slot))
+  if (slot) {
     return crest(
-      slot === 'mainhand' ? 0 : slot,
-      { Poor: '#888584', Common: '#63ad78', Rare: '#4086c3', Epic: '#b563ed', Legendary: '#e89b28' }[it.rarity] || '#86aea3',
+      slot === 'mainhand' ? weaponType(it) : slot,
+      { Poor: '#89827a', Common: '#72b563', Rare: '#368aed', Epic: '#b662fe', Legendary: '#ff9828' }[it.rarity] || '#86aea3',
+      it.order || (it.set ? 'faction' : null),
     );
-  if (slot === 'mainhand' && weaponType(it) === 'chalice') return '<i class="relicIcon ruby"></i>';
-  const n =
-    slot === 'mainhand'
-      ? arts[weaponType(it)][2]
-      : ({ head: 0, chest: 1, hands: 2, legs: 3, offhand: 4 }[slot] ??
-        (it.tonic || it.id === 'item_potion_001' ? 12 : it.type === 'Currency' ? 14 : 13));
-  const hue =
-    it.equipSlot && it.rarity && it.rarity !== 'Common'
-      ? ({ Rare: 10, Epic: 68, Legendary: 159 }[it.rarity] || 0) + ((it.name?.length || 0) % 17)
-      : n === 13 || it.tonic
-        ? ((it.name?.length || 0) * 27) % 360
-        : 0;
-  return icon(n, hue);
+  }
+  if (it.tonic || it.id === 'item_potion_001') return crest('tonic', it.tonic ? '#4facba' : '#d62354');
+  return icon(it.type === 'Currency' ? 14 : 13);
 }
 // ---- The talent window (T): three spec trees side by side, seven tiers each ------------------------------------------------
 const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-// General talents get a picture from the armoury sheet; ability talents show that ability's own picture.
-const GENERAL = {
-  crit: 9,
-  critDmg: 8,
-  haste: 7,
-  defense: 1,
-  hp: 0,
-  dmg: 5,
-  leech: 11,
-  bleed: 8,
-  heal: 12,
-  taken: 4,
-  lowTaken: 4,
-};
-function nodeIcon(x, row) {
+// Ability upgrades use the spell that they change. Shared passives use the same stat glyph in each class.
+function nodeIcon(x) {
   const ability =
     x.gives.tal?.[0] ??
     x.gives.path?.[0] ??
@@ -83,20 +61,18 @@ function nodeIcon(x, row) {
     return crest(Number(cut));
   }
   if (ability !== undefined) return crest(Number(ability));
-  const key = Object.keys(x.gives)[0],
-    n = GENERAL[key] ?? 15 + (key.length % 10);
-  return icon(n);
+  return crest(Object.keys(x.gives)[0]);
 }
 export function rankText(x, r) {
   if (r < 2 || x.ranks === 1) return x.text;
   return x.text.replace(/([+−-]?)(\d+(?:\.\d+)?)(%?)/g, (m, sign, num, pct) => {
-    if (!sign && !pct) return m;
+    // The health threshold stays fixed. Only the damage reduction grows with rank.
+    if ((!sign && !pct) || (x.gives?.lowTaken && x.text.startsWith('Below ' + m))) return m;
     return sign + Number((Number(num) * r).toFixed(2)) + pct;
   });
 }
 export function talentWindow() {
-  const row = Object.keys(CLASS_DEFS).indexOf(player.classId),
-    spec = specOf();
+  const spec = specOf();
   return myTrees()
     .map((tr) => {
       const spent = spentIn(tr),
@@ -114,14 +90,14 @@ export function talentWindow() {
                       `${x.name}\nRank ${r} / ${x.ranks}${x.gives.path ? ' · final branch' : ''}\n\n${rankText(x, r)}` +
                       (x.ranks > 1 ? `\n(${r ? 'Total for ' + r + ' ranks' : 'First rank'})` : '') +
                       (why && !full ? `\n\n${why}.` : full ? '' : '\n\nClick to learn.');
-                  return `<button class="node ${r ? 'lit' : ''} ${full ? 'full' : ''} ${x.gives.path ? 'final' : ''} ${t === 6 ? 'capstone' : ''}" data-learn="${esc(x.id)}" data-tooltip="${esc(tip)}" ${why ? 'aria-disabled="true"' : ''}>${nodeIcon(x, row)}<em>${r}/${x.ranks}</em><span>${esc(x.name)}</span></button>`;
+                  return `<button class="node ${r ? 'lit' : ''} ${full ? 'full' : ''} ${x.gives.path ? 'final' : ''} ${t === 6 ? 'capstone' : ''}" data-learn="${esc(x.id)}" data-tooltip="${esc(tip)}" ${why ? 'aria-disabled="true"' : ''}>${nodeIcon(x)}<em>${r}/${x.ranks}</em><span>${esc(x.name)}</span></button>`;
                 })
                 .join('') +
               '</div>'
             );
           })
           .join('');
-      return `<section class="specTree ${spec === tr ? 'main' : ''}" style="--spec:${tr.color}"><header>${nodeIcon({ gives: { tal: [tr.icon] } }, row)}<div><h3>${tr.name}</h3><small>${tr.role}</small><div class="sigLine" data-tooltip="${esc(sigArts[tr.id][1])}">${esc(prettyKey('v'))} · ${sigArts[tr.id][0]}</div></div><b>${spent}</b></header>${tiers}</section>`;
+      return `<section class="specTree ${spec === tr ? 'main' : ''}" style="--spec:${tr.color}"><header>${crest(tr.id, tr.color)}<div><h3>${tr.name}</h3><small>${tr.role}</small><div class="sigLine" data-tooltip="${esc(sigArts[tr.id][1])}">${esc(prettyKey('v'))} · ${sigArts[tr.id][0]}</div></div><b>${spent}</b></header>${tiers}</section>`;
     })
     .join('');
 }

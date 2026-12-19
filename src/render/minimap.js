@@ -1,4 +1,6 @@
 // The map: painting any part of the world with its signs (the small map in the corner and the atlas share this), and the
+import { chartWreck } from './vesperra.js';
+import { realmChart } from './realmChart.js';
 import { fog } from './survey.js';
 import { survey } from '../core/scout.js';
 import { west, land as islesWest, gate as vault, dock, rooms as seaRooms, shrines, sea } from '../world/tide.js';
@@ -263,6 +265,7 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
       g.fillRect(0, 0, w, h);
     }
   }
+  const realmNames = !pocket && layer !== 'ground' ? realmChart(g, w, h, X, Y, view.scale, layer, names) : null;
   if (pocket) {
     // A simple plan of the halls inside.
     g.fillStyle = pocket === 'maw' ? '#d9c79a' : '#2f5b41';
@@ -284,6 +287,7 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
         g.stroke();
       }
       g.restore();
+      chartWreck(g,X,Y,view.scale,names);
       for (const h of [dock, ...islesWest, vault]) {
         const x = X(h.x),
           y = Y(h.y);
@@ -381,8 +385,8 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
       put(x, y, '', (px, py) =>
         mark ? sign(g, px, py, mark, color, 19) : dot(g, px, py, Math.min(r + (small ? 0 : 1), 12), color),
       );
-  if (!pocket && layer === 'ground') {
-    for (const [p, m] of questGivers()) put(p.x, p.y, p.name, (x, y) => sign(g, x, y, m, '#ffd23c', small ? 16 : 20));
+  if ((!pocket || pocket==='tide') && layer === 'ground') {
+    for (const [p, m] of questGivers()) if(pocketAt(p.x,p.y)===pocket) put(p.x, p.y, p.name, (x, y) => sign(g, x, y, m, '#ffd23c', small ? 16 : 20));
   }
   // Foes and soldiers, close up only.
   if (view.scale > 0.045)
@@ -391,13 +395,13 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
         put(e.x, e.y, '', (x, y) =>
           dot(g, x, y, e.kind === 'elite' ? 3.4 : 2.2, e.friend ? (e.side === 'sun' ? '#f0a93c' : '#a695ff') : '#ff4a5c'),
         );
-  if (!pocket) {
+  if (!pocket || pocket==='tide') {
     const drawn = [];
     for (const r of records()
       .slice()
       .sort((a, b) => Number(b.active) - Number(a.active))) {
       for (const o of r.points) {
-        if (layerOf(o.y) !== layer) continue;
+        if (layerOf(o.y) !== layer || pocketAt(o.x,o.y)!==pocket) continue;
         const px = X(o.x),
           py = Y(o.y);
         if (!seen(px, py) || drawn.some((p) => Math.hypot(px - p.x, py - p.y) < (p.id === r.num ? 14 : 9))) continue;
@@ -427,6 +431,7 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
     g.strokeRect(X(cam.x), Y(cam.y), W * view.scale, H * view.scale);
   }
   const known = fog(g, w, h, view, named);
+  realmNames?.(known);
   caption('zone');
   caption('place');
   caption('city');
@@ -438,7 +443,7 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
     g.fillStyle = '#ffe5a0';
     g.fillText(survey.debug ? 'Shift + M   ·   Full reveal ON' : 'Shift + M   ·   Reveal entire map', 12, h - 10);
   }
-  if (pin.at && layer === 'ground' && !pocket) {
+  if (pin.at && layerOf(pin.at.y)===layer && pocketAt(pin.at.x,pin.at.y)===pocket && (!pocket || pocket==='tide')) {
     g.strokeStyle = pin.at.task ? '#bffff0' : '#ff9cf0';
     g.lineWidth = 2;
     g.setLineDash([5, 5]);
@@ -450,7 +455,7 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
     if (!pin.at.task) dot(g, X(pin.at.x), Y(pin.at.y), 5 + Math.sin(performance.now() / 200), '#ff9cf0');
   }
   for (const s of slots)
-    if (s !== localSlot && !s.sim.dead && pocketAt(s.avatar.x, s.avatar.y) === pocket)
+    if (s !== localSlot && !s.sim.dead && layerOf(s.avatar.y)===layer && pocketAt(s.avatar.x, s.avatar.y) === pocket)
       put(s.avatar.x, s.avatar.y, s.name, (x, y) => arrow(g, x, y, s.avatar.face || 0, s.color, 6));
   put(player.x, player.y, '', (x, y) => arrow(g, x, y, player.face || 0, '#ffffff'));
   g.restore();
@@ -527,7 +532,8 @@ export function fitView(view, w, h) {
   return view;
 }
 export const mapCentre = () => ({ x: player.x, y: groundY(player.y) });
-export const onMap = () => onGround(player) && !pocketAt(player.x, player.y);
+export const onMap = () => ['', 'tide'].includes(pocketAt(player.x,player.y)) &&
+  (!pin.at || (pocketAt(pin.at.x,pin.at.y) === pocketAt(player.x,player.y) && layerOf(pin.at.y)===layerOf(player.y)));
 
 // ---- The dark edges of the screen ------------------------------------------------------------------------------------------------
 let vignetteCache = null;

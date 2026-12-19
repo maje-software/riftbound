@@ -175,7 +175,7 @@ export function canopy(o, scale, biome, crown) {
   if (seed > 0.53) ctx.scale(-1, 1);
   if (Math.abs(x - player.x) < w * 0.5 && y - player.y > 12 && y - player.y < h) ctx.globalAlpha *= 0.4;
   const area = districtAt(x, y);
-  const own = area?.id === 'fen' || area?.id === 'claw' ? 7 : kind === 'pale' ? 6 : area?.id === 'salt' ? 1 : id;
+  const own = localCrown(area?.id, kind, id, hash2(Math.floor(y) + 31, Math.floor(x) - 28));
   paintCrown(ctx, crown ?? own, seed, h);
   ctx.restore();
   if (seed < 0.7) {
@@ -294,4 +294,13 @@ export function waystone(w, lit) {
   }
   plaque(w.name, 0, 43, lit ? '#a6ffec' : '#fff3de');
   return true;
+}
+function localCrown(area, kind, id, n) {
+  if (area === 'salt' || kind === 'isle') return n < 0.68 ? 12 : 3;
+  if (area === 'fen' || kind === 'claw') return n < 0.4 ? 14 : 7;
+  if (kind === 'march' || kind === 'shadow' || kind === 'abyss') return n < 0.59 ? 11 : id;
+  if (kind === 'pale' || kind === 'cairn') return n < 0.34 ? 13 : 6;
+  if (kind === 'cinder' || kind === 'ashfall') return n < 0.6 ? 8 : 14;
+  if (kind === 'forest' || kind === 'glade' || kind === 'spore') return n < 0.31 ? 10 : id;
+  return n < 0.18 ? 14 : id;
 }

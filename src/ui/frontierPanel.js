@@ -1,27 +1,22 @@
 // Atlas, journal, forge and settings panel (G Q F O), key bindings.
 import { survey } from '../core/scout.js';
-import { masterworks, lensCost } from '../items/reach.js';
+import { forgeView, setShelf } from './armours.js';
 import { spellbook } from './spellbook.js';
-import { weapons, arts } from '../player/armory.js';
-import { icon } from './icons.js';
 import { clearInput, queueAction } from '../core/actions.js';
 import { NET, manualMode } from '../core/session.js';
-import { bag, gear, lootState, player, state } from '../core/state.js';
+import { player, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { fights } from '../encounters/fights.js';
 import { frontierEncounter, frontierSites } from '../encounters/frontier.js';
-import { forgeCosts } from '../items/forge.js';
-import { canPay } from '../items/loot.js';
-import { costText } from '../items/shop.js';
-import { statLine, frontQuests, milestoneXP, progress } from '../player/progress.js';
-import { browseQuest, taskBook, records, showTarget } from './tracker.js';
+import { frontQuests, milestoneXP, progress } from '../player/progress.js';
+import { chartTarget, browseQuest, taskBook, records, showTarget } from './tracker.js';
 import { pin } from '../render/minimap.js';
 import { personById } from '../quests/people.js';
 import { renderQuality, applyResolution } from '../render/canvas.js';
 import { setShakeValue } from '../render/effects.js';
 import { campaignData, saveCampaign } from '../save/campaign.js';
 import { discovered, discoveries, discoveryNear } from '../world/discoveries.js';
-import { atForge, waypoints } from '../world/waypoints.js';
+import { waypoints } from '../world/waypoints.js';
 import { guideHtml, setGuidePage } from './guide.js';
 import { focusAtlas, mountAtlas } from './mapFrame.js';
 import { waitingForMenu, activePanel, togglePanel } from './panels.js';
@@ -174,7 +169,7 @@ export function renderFrontPanel() {
   if (frontTab === 'map')
     el.innerHTML =
       '<div id="atlas"><canvas></canvas><div class="mapTip"></div><button class="mapReset" title="Zoom out to the continent">Full map</button></div>' +
-      `<p><b>Wheel</b> zooms, <b>drag</b> moves, <b>click</b> marks a place. <span style="color:#8dffe0">◆</span> a waypoint: click to travel when you are safe (attune them with E first) · <span style="color:#ffd23c">! ?</span> quests · numbered markers show your objectives. Click one to track it · <span style="color:#ffd477">◈</span> shops and <span style="color:#d8ccff">✦</span> priests when you zoom in · <span style="color:#ff9a3c">●</span> rare beasts you have heard of.</p>`;
+      `<p><b>Wheel</b> zooms, drag pans, click to pin. <span style="color:#8dffe0">◆</span> a waypoint: click to travel when you are safe (attune them with E first) · <span style="color:#ffd23c">! ?</span> quests · numbered markers show your objectives. Click one to track it · <span style="color:#ffd477">◈</span> shops and <span style="color:#d8ccff">✦</span> priests when you zoom in · <span style="color:#ff9a3c">●</span> rare beasts you have heard of.</p>`;
   if (frontTab === 'map')
     el.innerHTML +=
       '<div class="atlasLog">' +
@@ -210,42 +205,7 @@ export function renderFrontPanel() {
           )
           .join('') || '<p>Discover ancient relics with E to record their stories here.</p>'
       }`;
-  if (frontTab === 'forge')
-    el.innerHTML = `<p>${atForge() ? 'Forge available' : 'Stand near an attuned waypoint outside combat.'} · ${lootState.coins} gold</p><h3>Weapons · only Legendaries grant an attack</h3>${weapons
-      .filter((w) => w.cost)
-      .map(
-        (w) =>
-          '<article class="forgeItem">' +
-          icon(w.art) +
-          '<div><b>' +
-          w.name +
-          ' · ' +
-          w.rarity +
-          '</b><p>' +
-          Object.entries(w.stats)
-            .map(([k, v]) => '+' + v + ' ' + k)
-            .join(' · ') +
-          ' base' +
-          '</p><small>' +
-          costText(w.cost) +
-          '</small></div>' +
-          btn('weapon', w.id, 'Forge', !atForge() || !canPay(w.cost)) +
-          '</article>',
-      )
-      .join(
-        '',
-      )}<h3>Moonwright masterworks</h3><p>${progress().story?.done?.secondmoon ? 'Patterns unlocked' : 'Finish The Second Moon for Tavi in Moonglass Reach to unlock the six patterns.'} Each requires ${costText(lensCost)}.</p>${masterworks.map((w) => `<article class="forgeItem">${icon(arts[w.weapon][2], 40)}<div><b style="color:#ffce62">${w.name} · ${w.weapon}</b><p>${statLine(w.stats)}</p><small>${prettyKey('x')} · ${arts[w.weapon][0]} · ${arts[w.weapon][1]}</small></div>${btn('masterwork', w.weapon, 'Forge', !progress().story?.done?.secondmoon || !atForge() || !canPay(lensCost))}</article>`).join('')}<h3>Random relics</h3>${forgeCosts.map((c, i) => `<article><div><b>${['Common', 'Rare', 'Epic'][i]} random equipment</b><p>${costText(c)}</p></div>${btn('craft', i, 'CRAFT', !atForge() || !canPay(c))}</article>`).join('')}<h3>Enchant equipped gear</h3>${Object.entries(
-      gear,
-    )
-      .filter(([k, it]) => it)
-      .map(
-        ([k, it]) =>
-          `<article><div>${safeText(it.name)} · +${it.enchant || 0}/3</div>${btn('enchant', k, 'ENCHANT', !atForge() || (it.enchant || 0) >= 3 || !canPay({ coin: 6 + 3 * (it.enchant || 0), frostCrystal: 2 }))}</article>`,
-      )
-      .join('')}<h3>Salvage equipment</h3>${bag
-      .filter((it) => it.equipSlot)
-      .map((it) => `<article><div>${safeText(it.name)}</div>${btn('salvage', it.id, 'SALVAGE', !atForge())}</article>`)
-      .join('')}`;
+  if (frontTab === 'forge') el.innerHTML = forgeView(btn);
   for (const t of frontPanel.querySelectorAll('nav [data-tab]'))
     t.textContent =
       ({ settings: 'Options', map: 'Atlas' }[t.dataset.tab] || t.dataset.tab.toUpperCase()) +
@@ -296,7 +256,7 @@ export function setupFrontierPanel() {
   applyResolution(frontSettings.quality);
   frontPanel.id = 'frontPanel';
   frontPanel.innerHTML =
-    '<section class="panel"><header><div><div class="kicker">NIGHTGATE</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · M</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="spells">Spells · P</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
+    '<section class="panel"><header><div><div class="kicker">HORIZONS</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · M</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="spells">Spells · P</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
   document.body.append(frontPanel);
   frontPanel.addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -313,7 +273,7 @@ export function setupFrontierPanel() {
       return;
     }
     if (b.dataset.lead) {
-      const { x, y, name } = personById(b.dataset.lead);
+      const { x, y, name } = chartTarget(personById(b.dataset.lead));
       showTarget(null, pin);
       pin.at = { x, y, name };
       focusAtlas(pin.at);
@@ -341,6 +301,11 @@ export function setupFrontierPanel() {
     }
     if (b.dataset.mount) {
       queueAction({ type: 'chooseMount', id: b.dataset.mount });
+      return;
+    }
+    if (b.dataset.shelf) {
+      setShelf(b.dataset.shelf);
+      renderFrontPanel();
       return;
     }
     if (b.dataset.op) {

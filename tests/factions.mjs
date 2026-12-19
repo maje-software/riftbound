@@ -333,7 +333,9 @@ async function solo() {
     const foe = P.enemies.find((e) => e.kind === 'elite' && e.side === 'sun');
     T.put(foe.x + 60, foe.y);
     me.inv = 0;
-    D.step(dt, 150);
+    // Try mounting on the first blow. Taking three extra hits here can kill the
+    // test hero and hide the save menu before the persistence check.
+    for (let z = 0; z < 150 && me.hp === me.max; z++) D.step(dt);
     out.hurt = me.hp < me.max;
     D.act({ type: 'mount' });
     D.step(dt, 60);

@@ -1,4 +1,5 @@
 // Silhouette and motion for the small overworld enemies, independent of their hit circles and AI.
+import { pelt as showPelt, battleKit } from './bestiary.js';
 import { state } from '../core/state.js';
 import { nearestAlive } from '../core/party.js';
 import { ctx } from './canvas.js';
@@ -100,11 +101,12 @@ function beast(e, gait, bob, t, bite) {
   plate('#fff1c7', [19, -3], [22, -3], [19, 2 + 3 * bite]);
   shape('#ff553b', [9, -13], [17, -10], [14, -7], [11, -8]);
   oval(14, -10, 1.7, 1, '#fff985');
+  showPelt(e.kind, t, bite);
   ctx.restore();
 }
 function marauder(e, gait, bob, t, bite) {
   const undead = e.kind === 'skeletonArcher' || e.kind === 'boneguard',
-    fiend = e.kind.startsWith('demon'),
+    fiend = e.kind?.startsWith('demon'),
     bow = e.range || /archer/i.test(e.kind);
   const skin = undead ? '#c9b888' : fiend ? (bow ? '#4572bf' : '#c13e4d') : bow ? '#77ac52' : '#a96237';
   const high = undead ? bone : fiend ? (bow ? '#8ee8ff' : '#ff8565') : bow ? '#b7e76a' : '#e4a255';
@@ -170,10 +172,11 @@ function marauder(e, gait, bob, t, bite) {
   shape(ink, [-6, -2], [3, 0], [10, -3], [9, 2], [6, 3], [3, 1], [1, 3], [-4, 2]);
   oval(-0.5, 0.9, 1.7, 0.9, eye, 0.15);
   oval(7.5, 0.2, 1.4, 0.9, eye, -0.32);
-  if (bow && !fiend) {
+  if (bow && !fiend && !undead) {
     plate(cloth, [-10, 4], [-12, -5], [-8, -11], [0, -13], [10, -8], [11, -3], [3, -6], [-6, -4]);
     shape('#b4d5a6', [-10, -6], [-6, -10], [1, -12], [6, -9], [-1, -10]);
   }
+  battleKit(e, t, bow, undead, fiend);
 }
 // The ranger's wolf (a minion, player/minions.js): the same animated beast, at the minion's place, biting when it strikes.
 export function drawCompanionWolf(m, flip) {
@@ -223,7 +226,7 @@ export function drawWildling(e) {
   if (animal) beast(e, gait, bob, t, bite);
   else marauder(e, gait, bob, t, bite);
   ctx.restore();
-  const y = e.y - r * (animal ? 2.1 : 2.5),
+  const y = e.y - r * (animal ? 2.7 : 2.65),
     bar = e.rare ? '#ecad44' : '#e44c55';
   ctx.fillStyle = '#190e1c';
   ctx.fillRect(e.x - r - 1, y - 1, 2 * r + 2, 5);

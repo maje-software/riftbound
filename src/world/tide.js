@@ -12,7 +12,7 @@ export const land = [
 ].map(([name, x, y, rx, ry, color]) => ({ name, x: x + west, y: y + 3000, rx, ry, color }));
 export const dock = { x: west + 510, y: 6550 },
   gate = { x: west + 8090, y: 5160 };
-export const sea = { unsealed: false, mode: 'idle', stage: 0, breakTime: 0, text: '', level: 1 };
+export const sea = { deck: 0, crossing: 'idle', unsealed: false, mode: 'idle', stage: 0, breakTime: 0, text: '', level: 1 };
 export const arena = { x: west + 4300, y: 12000, r: 650 };
 export const rooms = [0, 1, 2].map((i) => ({ ...arena, x: arena.x + 1850 * (i - 1) }));
 export const stairs = { x: rooms[0].x - 460, y: arena.y };
@@ -26,6 +26,7 @@ export function coast(x, y, r = 0) {
   });
 }
 export function tideWall(x, y, r) {
+  if (wreck({ x, y })) return !atDeck(x, y, r);
   if (y < 10000) return !coast(x, y, r);
   return !rooms.some(
     (h, i) =>
@@ -33,3 +34,22 @@ export function tideWall(x, y, r) {
       (Math.hypot(x - h.x, y - h.y) < h.r - r || (i > 0 && x > rooms[i - 1].x && x < h.x && Math.abs(y - h.y) < 116 - r)),
   );
 }
+
+// The Mercy broke on a reef south of Redglass. Decks, the skiff and
+// causeways use the same measurements on the atlas and in the simulation.
+export const anchorage = { x: west + 1070, y: 6920, name: 'Bellhaven skiff' };
+export const decks = ['Cargo hold', 'The flooded chapel', 'The quarterdeck'].map((name, i) => ({
+  x: west + 6720 + i * 982,
+  y: 8650,
+  rx: 432,
+  ry: 334,
+  name,
+}));
+export const landing = { x: decks[0].x - 330, y: decks[0].y, name: 'Skiff to Bellhaven' };
+export const wreck = (p) => p.x > west + 6200 && p.x < west + 9230 && p.y > 8190 && p.y < 9200;
+export const atDeck = (x, y, r = 0) =>
+  decks.some(
+    (h, i) =>
+      Math.hypot((x - h.x) / h.rx, (y - h.y) / h.ry) < 1 - r / h.ry ||
+      (i && sea.deck >= i && x > decks[i - 1].x && x < h.x && Math.abs(y - h.y) < 76 - r),
+  );

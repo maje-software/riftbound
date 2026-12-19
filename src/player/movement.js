@@ -130,6 +130,13 @@ export function tickPlayerTimers(dt) {
   if (NET.role !== 'guest') tickMount(dt);
   const haste = 1 + Math.min(0.65, statTotals().haste / 100);
   state.skillCooldowns = state.skillCooldowns.map((v) => Math.max(0, v - dt * haste));
+  // Absolute timers already lose dt as the world clock advances.
+  const bonus = (haste - 1) * dt;
+  if (bonus > 0) {
+    if (player.artReady > state.time) player.artReady -= bonus;
+    if (player.sigReady > state.time) player.sigReady -= bonus;
+    if (player.ultReady > state.time) player.ultReady -= bonus;
+  }
 }
 // Some fights are walled in: you can come in, but not out, however you move.
 function stayCaged() {

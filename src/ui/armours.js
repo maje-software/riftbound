@@ -1,0 +1,236 @@
+// The player's forge shelves, recipe gates and a shared set summary for equipment and tooltips.
+import './armours.css';
+import { bag, gear, lootState, player } from '../core/state.js';
+import { canPay } from '../items/loot.js';
+import { costText } from '../items/shop.js';
+import { ownedMasterwork, forgeCosts, hasPattern, enchantCost, salvageGold } from '../items/forge.js';
+import { rarityColors } from '../items/gear.js';
+import {
+  orders,
+  pattern,
+  patternSlots,
+  patternLock,
+  patternPrice,
+  pieceCount,
+  attunements,
+  victories,
+  awakeningLock,
+  awakenings,
+  awakeningCost,
+} from '../items/regalia.js';
+import { masterworks, lensCost } from '../items/reach.js';
+import { weapons, arts } from '../player/armory.js';
+import { classOf } from '../player/origins.js';
+import { progress, statLine } from '../player/progress.js';
+import { specOf } from '../player/talents.js';
+import { atForge } from '../world/waypoints.js';
+import { itemArt } from './icons.js';
+import { prettyKey } from './bindings.js';
+
+const shelves = {
+  order: 'Class armour',
+  weapon: 'Weapons',
+  legacy: 'Legendaries',
+  craft: 'Relics',
+  enchant: 'Enchant',
+  salvage: 'Salvage',
+};
+let current = 'order';
+export function setShelf(key) {
+  if (Object.hasOwn(shelves, key)) current = key;
+}
+const escape = (v) =>
+  String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+export function collection(worn = gear) {
+  const cls = player.classId,
+    order = orders[cls],
+    spec = specOf(),
+    n = pieceCount(worn, cls);
+  if (!order) return;
+  const pair = statLine(order.pair),
+    full = spec ? spec.name + ' · ' + statLine(attunements[spec.id]) : 'Choose a talent tree to unlock its bonus.';
+  return {
+    name: order.set,
+    material: order.material,
+    n,
+    pair,
+    full,
+    echo: 'Every fourth primary cast removes 2s from signature recovery.',
+  };
+}
+function ledger() {
+  const c = collection();
+  if (!c) return '';
+  return (
+    '<div class="threads"><div><strong>' +
+    c.name +
+    '</strong><span>' +
+    classOf().name +
+    ' · ' +
+    c.material +
+    ' · ' +
+    c.n +
+    '/4 equipped</span></div>' +
+    '<div><span class="' +
+    (c.n >= 2 ? 'unlocked' : '') +
+    '">2 pieces · ' +
+    c.pair +
+    '</span><span class="' +
+    (c.n >= 4 && specOf() ? 'unlocked' : '') +
+    '">4 pieces · ' +
+    c.full +
+    '</span><small>' +
+    c.echo +
+    '</small></div></div>'
+  );
+}
+export function forgeView(btn) {
+  const p = progress(),
+    here = atForge(),
+    id = player.classId,
+    order = orders[id];
+  const top =
+    '<div class="forgeTabs">' +
+    Object.entries(shelves)
+      .map(([key, name]) => '<button data-shelf="' + key + '" aria-pressed="' + (key === current) + '">' + name + '</button>')
+      .join('') +
+    '</div>' +
+    '<div class="forgeStatus"><span>' +
+    (here ? 'The forge is lit' : 'Stand at an attuned waypoint outside combat to forge') +
+    '</span><b>◈ ' +
+    lootState.coins +
+    ' gold</b></div>';
+  function card(it, detail, op, key, cost, lock = '', action = 'Forge') {
+    const label = lock || (!here ? 'At forge' : !canPay(cost) ? 'Short on gold' : action);
+    return (
+      '<article class="forgeItem"><div class="forgeGem">' +
+      itemArt(it) +
+      '</div><div><b style="color:' +
+      (rarityColors[it.rarity] || '#efcf84') +
+      '">' +
+      escape(it.name) +
+      '</b> <small>' +
+      escape(op === 'craft' ? '· any slot' : it.equipSlot ? '· ' + it.equipSlot : '') +
+      '</small><p>' +
+      escape(detail) +
+      '</p><small>' +
+      costText(cost) +
+      '</small></div>' +
+      btn(op, key, label, !!lock || !here || !canPay(cost)) +
+      '</article>'
+    );
+  }
+  let body = '';
+  if (current === 'order') {
+    body = !order
+      ? '<p>Choose a class to see its patterns.</p>'
+      : ledger() +
+        patternSlots
+          .map((slot, i) => {
+            const it = pattern(id, slot),
+              lock = hasPattern(slot) ? (gear[slot]?.order === id ? 'Equipped' : 'In bag') : patternLock(slot, p, player.level);
+            return card(it, statLine(it.stats), 'order', slot, { coin: patternPrice[i] }, lock);
+          })
+          .join('') +
+        '<p>Set bonuses follow your leading talent tree. Dungeon and world boss victories · ' +
+        victories(p) +
+        '</p>';
+  }
+  if (current === 'weapon') {
+    body =
+      '<p>Rare weapons roll near 150% of their base stats and gain a random bonus. Legendary weapons unlock a special attack.</p>' +
+      weapons
+        .filter((w) => w.cost)
+        .sort((a, b) => Number(b.id === order?.weapon) - Number(a.id === order?.weapon))
+        .map((w) => card({ ...w, equipSlot: 'mainhand', weapon: w.id }, 'Base · ' + statLine(w.stats), 'weapon', w.id, w.cost))
+        .join('');
+  }
+  if (current === 'legacy') {
+    if (order) {
+      const [name, description] = awakenings[order.weapon];
+      const lock = awakeningLock(gear.mainhand, p, id);
+      body =
+        '<div class="oldEmber"><b>Awakening · ' +
+        name +
+        '</b><p>Every fifth primary cast · ' +
+        description +
+        '</p><small>Equip this weapon, open Vesperra’s Pearl Vault and defeat Nhal beneath the Sunken Crown. Keep your gems and enchants.</small><div>' +
+        btn(
+          'awaken',
+          gear.mainhand?.id || '',
+          lock || 'Awaken · ' + costText(awakeningCost),
+          !!lock || !here || !canPay(awakeningCost),
+        ) +
+        '</div></div>';
+    }
+    body +=
+      '<p>Finish The Second Moon with Tavi in Moonglass Reach to learn all six weapon patterns. Your class can awaken ' +
+      (order ? awakenings[order.weapon][0] : 'one pattern') +
+      '.</p>';
+    body += [...masterworks]
+      .sort((a, b) => Number(b.weapon === order?.weapon) - Number(a.weapon === order?.weapon))
+      .map((w) =>
+        card(
+          { ...w, rarity: 'Legendary' },
+          statLine(w.stats) + ' · ' + prettyKey('x') + ' · ' + arts[w.weapon][0] + ' · ' + arts[w.weapon][1],
+          'masterwork',
+          w.weapon,
+          lensCost,
+          ownedMasterwork(w) ? 'Owned' : p.story?.done?.secondmoon ? '' : 'Quest required',
+        ),
+      )
+      .join('');
+  }
+  if (current === 'craft')
+    body =
+      '<p>Each recipe draws from the Hollow and Moonglass equipment tables. Your chosen rarity is guaranteed.</p>' +
+      forgeCosts
+        .map((cost, i) =>
+          card(
+            { name: ['Common', 'Rare', 'Epic'][i] + ' relic', rarity: ['Common', 'Rare', 'Epic'][i], equipSlot: 'ring' },
+            'One random equipment slot',
+            'craft',
+            i,
+            cost,
+            i === 2 && !victories(p) ? 'Clear a dungeon or boss' : '',
+            'Craft',
+          ),
+        )
+        .join('');
+  if (current === 'enchant')
+    body =
+      '<p>Add 3 attack and 4 health to an equipped item. Each item may be enchanted three times.</p>' +
+      Object.entries(gear)
+        .filter(([, it]) => it)
+        .map(([slot, it]) =>
+          card(
+            { ...it, equipSlot: slot },
+            'Enchantments · ' + (it.enchant || 0) + '/3',
+            'enchant',
+            slot,
+            enchantCost(it),
+            it.enchant >= 3 ? 'Fully enchanted' : '',
+            'Enchant',
+          ),
+        )
+        .join('');
+  if (current === 'salvage')
+    body =
+      '<p>Salvage permanently removes an item from your bag. Legendary items, set pieces and special effects are protected.</p>' +
+      (bag
+        .filter((it) => it.equipSlot && salvageGold(it) && !it.order && !it.set && !it.effect)
+        .map(
+          (it) =>
+            '<article class="forgeItem">' +
+            itemArt(it) +
+            '<div><b>' +
+            escape(it.name) +
+            '</b><p>' +
+            escape(statLine(it.stats)) +
+            '</p></div>' +
+            btn('salvage', it.id, 'Salvage · +' + salvageGold(it) + ' gold', !here) +
+            '</article>',
+        )
+        .join('') || '<p>No salvageable equipment.</p>');
+  return '<div class="forgeBook">' + top + body + '</div>';
+}

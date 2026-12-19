@@ -1,6 +1,6 @@
 // The HUD, derived from state about 10 times a second.
 import { depth } from '../world/umbrage.js';
-import { sea, coast } from '../world/tide.js';
+import { sea, coast, decks, wreck } from '../world/tide.js';
 import { statTotals } from '../player/progress.js';
 import { prettyKey } from './bindings.js';
 import { mastered, releaseReady } from '../player/abilities/hemomancer.js';
@@ -362,11 +362,22 @@ function updateFrontierHud() {
     document.getElementById('frontEvent').textContent = 'Find three whispering stones and the buried throne';
     return;
   }
+  if (region === 'tide' && wreck(player)) {
+    document.getElementById('frontRegion').textContent = 'THE STRANDED MERCY';
+    const order = sea.crossing === 'clear' ? 'E at the compass to return' :
+      sea.crossing === 'cross' ? 'Cross the gangplank east' : sea.deck === 2 ? 'Free Captain Roan' : 'Clear the deck';
+    document.getElementById('frontEvent').textContent = decks[sea.deck].name + ' · ' + order;
+    return;
+  }
   if (region === 'tide' || region === 'rift') {
     document.getElementById('frontRegion').textContent =
       region === 'rift' ? 'THE SUNKEN CROWN' : 'VESPERRA · ' + (coast(player.x, player.y)?.name || 'Coast');
     document.getElementById('frontEvent').textContent =
-      region === 'rift' ? sea.text : 'M · Light three beacons and open the Pearl Vault';
+      region === 'rift' ? sea.text :
+       !progress().bosses.includes('signal') ? 'M · Light three beacons and open the Pearl Vault' :
+       !progress().bosses.includes('pearlVault') ? 'Open the Pearl Vault in the Last Harbour' :
+       !progress().bosses.includes('mercy') ? 'A skiff south of Bellhaven leads to the wreck' :
+       'Vesperra · ' + progress().bosses.filter(k=>String(k).startsWith('drift')).length + '/4 lost letters';
     return;
   }
   if (pocketAt(player.x, player.y) === 'mine') {

@@ -64,11 +64,11 @@ function spentAt(id) {
 const article = (title, text, extra = '') => `<article><div><b>${title}</b><p>${text}</p></div>${extra}</article>`;
 const PAGES = {
   frostfall: [
-    'Nightgate',
+    'Horizons',
     () =>
       article(
         'Start in your homeland',
-        'Speak to the camp elder, or to Warden Hale in Emberwatch. Each race has its own starting camp. Open the atlas with M. Click the minimap to scout, press Space to return or Shift+M to temporarily see the land.',
+        'Speak to the camp elder, or to Warden Hale in Emberwatch. Each race has its own starting camp. Open the atlas with M. Click the minimap to scout, press Space to return or Shift+M to temporarily see the land. Use Find a landmark to pin a route. Shift + left click on either map is a debug teleport.',
       ) +
       article(
         'Vesperra and the Underroads',
@@ -77,6 +77,18 @@ const PAGES = {
       article(
         'Shadow Wastes · Level 60 and above',
         'Meet Tavi at Moonglass, then go south from the Twilight Marches. Kill the five watchers to open the Nightgate. Look for three stones and a buried throne. In the Sunken Crown, clear each guard line to summon the captain. Stay after the floor shatters.',
+      ) +
+      article(
+        'The Stranded Mercy',
+        'Meet Trell at Bellhaven Quay. The skiff south of town sails to the wreck. Take it back when you finish. Recover the drowned letters and listen for the bells.',
+      ) +
+      article(
+        'Bells and wind',
+        'Below the Bone Market, seek the Bellfoundry. Wake the three bells and play their melody in the Sunken Choir. Above the clouds, land on the east terrace of the Sanctum to fly the eight gates. Collect a star lily from each of three different meadows.',
+      ) +
+      article(
+        'The Sunken Crown',
+        'Varric puts down gold rings. Hold them together until they light up. The Sister numbers her bells in order. Touch each one. For the Regent, leave the centre and spread out. Breaking a seal exposes the boss for 4.5 seconds. If time runs out, move away from the pools.',
       ) +
       article(
         'Class gear',

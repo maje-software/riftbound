@@ -12,7 +12,7 @@ export function affinity(it, id) {
   if (!k) return;
   const n = { Common: 1, Rare: 3, Epic: 5, Legendary: 7 }[it.rarity] || 1;
   it.primary = k;
-  it.stats[k] = n;
+  it.stats[k] = Math.max(n, it.stats[k] || 0);
   if (['chest', 'mainhand', 'shoulders', 'neck'].includes(it.equipSlot)) it.bound = id;
   if (id === 'necromancer' && it.equipSlot === 'offhand') it.stats.spirit = n;
   if (id === 'hemomancer' && it.equipSlot === 'offhand') it.stats.intellect = n;

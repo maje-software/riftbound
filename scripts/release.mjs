@@ -49,5 +49,5 @@ html = html
       js.replace(/<\/script/gi, '<\\/script') +
       '\n</script>',
   );
-writeFileSync('Riftbound-Nightgate-Solo.html', html);
-console.log('Created Riftbound-Nightgate-Solo.html');
+writeFileSync('Riftbound-Horizons-Solo.html', html);
+console.log('Created Riftbound-Horizons-Solo.html');

@@ -1,4 +1,5 @@
 // A player in the air: shadow on the ground, wings of blue wind, and the camera that zooms out with the height.
+import { progress } from '../player/progress.js';
 import { frontSettings } from '../ui/frontierPanel.js';
 // Draws the current player with paint(), lifted to its height.
 import { hash2 } from '../core/math.js';
@@ -23,30 +24,43 @@ export function drawInFlight(paint) {
   ctx.beginPath();
   ctx.ellipse(x, y + 11, 19 * (1 - alt * 0.35), 8 * (1 - alt * 0.35), 0, 0, 6.283);
   ctx.fill();
+  ctx.globalAlpha = 0.96;
   ctx.translate(x, y - lift);
   ctx.scale(size, size);
-  ctx.shadowColor = '#4fb0ff';
-  ctx.shadowBlur = 14;
-  ctx.lineCap = 'round';
-  // Wings: four feathers of wind on each side.
-  const beat = Math.sin(t * (player.flying ? 11 : 5)),
-    back = player.flying ? Math.cos(player.face) : 0;
-  for (const side of [-1, 1])
-    for (let k = 0; k < 4; k++) {
-      ctx.strokeStyle = ['#eafaff', '#a9e2ff', '#6cbcff', '#3f86ee'][k];
-      ctx.globalAlpha = 0.9 - k * 0.15;
-      ctx.lineWidth = 7 - k;
+  // Articulated primaries fold toward the body on the upstroke. Relay finishers
+  // gain gilt tips. Recovering the four-note choir adds a violet inner fan.
+  const beat = Math.sin(t * (player.flying ? 8.5 : 4.2)),
+    spread = 0.91 + 0.17 * Math.cos(t * (player.flying ? 8.5 : 4.2));
+  const gold = !!progress().relayBest,
+    dusk = !!progress().choir;
+  for (const d of [-1, 1]) {
+    ctx.save();
+    ctx.scale(d, 1);
+    ctx.translate(4, -14);
+    ctx.rotate(0.31 * beat - d * Math.cos(player.face) * 0.28);
+    for (let i = 6; i >= 0; i--) {
+      const x = (60 - i * 4) * spread,
+        y = -38 + 12 * i + beat * (7 + i);
       ctx.beginPath();
-      ctx.moveTo(side * 8, -8 + k * 3);
-      ctx.quadraticCurveTo(
-        side * (30 + k * 2) - back * 10,
-        -30 + beat * 12 + k * 8,
-        side * (48 - k * 5) - back * 26,
-        -10 + beat * 20 + k * 11,
-      );
+      ctx.moveTo(0, i * 2 - 2);
+      ctx.quadraticCurveTo(17, -30 + i * 7, x, y);
+      ctx.quadraticCurveTo(x - 13, y + 16, 24, i * 2 - 1);
+      ctx.lineTo(4, 11 + i);
+      ctx.closePath();
+      ctx.strokeStyle = '#232b59';
+      ctx.lineWidth = 2.6;
+      ctx.fillStyle = (dusk ? ['#d29bff', '#9e62da', '#8f4ab7'] : ['#adfcff', '#54d4f1', '#378cde'])[Math.floor(i / 3)];
+      ctx.stroke();
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = gold ? '#ffe091' : '#eeffff';
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x - 9, y + 8, x - 23, y + 7);
       ctx.stroke();
     }
-  ctx.shadowBlur = 0;
+    ctx.restore();
+  }
   // Streams of air behind.
   if (player.flying)
     for (let i = 0; i < 9; i++) {

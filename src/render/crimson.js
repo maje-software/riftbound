@@ -146,6 +146,8 @@ function sworn() {
         walkBlend: 0.45,
         walkCycle: v.stride,
         swordSwing: v.swing,
+        bowAim: v.face || 0,
+        bowAt: v.role && v.swing ? t - (0.3 - v.swing) : -10,
       },
       t,
       v.face || 0,

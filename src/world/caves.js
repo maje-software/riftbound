@@ -189,6 +189,7 @@ export function setupCaves() {
         );
     }
   });
+  digBellRoad();
 }
 // The nearest place to (x, y) with nothing within `pad`: no tree, water, road, landmark or enemy camp.
 export function freeSpot(x, y, pad) {
@@ -213,4 +214,46 @@ export function freeSpot(x, y, pad) {
       return { x: Math.round(q.x), y: Math.round(q.y) };
   }
   return { x, y };
+}
+
+// The bell road branches south from the two central halls. Added after seeded
+// generation, so all old veins, chests and vault crossings stay put.
+export const belfries = [];
+export const lowerNames = ['Bellfoundry', 'The Ember Loom', 'Pearl Ossuary', 'Silkmoth Hollow', 'Sunken Choir'];
+export const pitches = ['Dawn', 'Tide', 'Ash'];
+export const noteColors = ['#ffd16d', '#55fdeb', '#ff886d'];
+export const tune = [1, 2, 0, 1];
+function digBellRoad() {
+  const [market, mirror] = ['The Bone Market', 'Mirror of the Deep'].map((n) => halls.find((h) => h.name === n));
+  const south = [
+    [16220, 14660, 455, 'foundry'],
+    [18450, 15160, 490, 'forge'],
+    [20800, 15870, 525, 'pearl'],
+    [16540, 17050, 510, 'silk'],
+    [18800, 18000, 660, 'choir'],
+  ].map(([x, y, r, style], i) => ({ x, y: y + DEEP, r, style, name: lowerNames[i], seed: 16 * i + 18, kind: 'grotto' }));
+  halls.push(...south);
+  const [hub, fire, shell, silk, organ] = south;
+  const rng = createRng(deriveSeed(worldSeed, 'bell road'));
+  for (const [from, to] of [
+    [market, hub],
+    [mirror, shell],
+    [hub, fire],
+    [fire, shell],
+    [shell, organ],
+    [organ, silk],
+    [silk, hub],
+    [fire, organ],
+  ])
+    dig(from, to, 108, rng, 260);
+  for (const [i, h] of [silk, shell, fire].entries()) belfries.push({ x: h.x, y: h.y, note: i, name: h.name });
+  for (let i = 0; i < 3; i++)
+    belfries.push({ x: organ.x + (i - 1) * 226, y: organ.y + (i === 1 ? -90 : 55), note: i, play: true, name: organ.name });
+  for (let i = 0; i < south.length; i++) {
+    const h = south[i];
+    for (let j = 0; j < 3; j++) {
+      const a = 2.095 * j + 0.4 * i;
+      veins.push({ id: 'forge-' + i + '-' + j, x: h.x + Math.cos(a) * h.r * 0.67, y: h.y + Math.sin(a) * h.r * 0.67 });
+    }
+  }
 }

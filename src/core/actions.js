@@ -1,4 +1,5 @@
 // Queue of player actions (cast, dash, buy...) and the switch that applies them.
+import { mapJump } from '../player/mapJump.js';
 import { useArt } from '../player/armory.js';
 import { chooseBoon } from '../encounters/boons.js';
 import { emit } from './events.js';
@@ -33,7 +34,7 @@ function applyAction(a) {
   }
   switch (a.type) {
     case 'character':
-      chooseOrigin(a.classId, a.raceId, true, a.bodyId);
+      chooseOrigin(a.classId, a.raceId, true, a.bodyId, a.styleCode);
       break;
     case 'cast':
       castSlot(a.slot);
@@ -71,6 +72,9 @@ function applyAction(a) {
       break;
     case 'talent':
       learnTalent(a.id);
+      break;
+    case 'mapJump':
+      mapJump(a);
       break;
     case 'debugStrike':
       debugStrike(a.x, a.y);

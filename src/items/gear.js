@@ -50,9 +50,20 @@ export function addRelic(base, rarity) {
   uiChanged('bag');
   return it;
 }
+// Fixed-stat recipes and shop wares keep their class affinity and never roll random bonuses.
+export function grantPattern(base, rarity) {
+  const it = makeRelic({ ...base, stats: {} }, rarity);
+  it.stats = { ...base.stats };
+  it.name = base.name;
+  affinity(it, player.classId);
+  bag.push(it);
+  uiChanged('bag');
+  return it;
+}
 export function equipRelic(i) {
   const it = bag[i];
-  if (!it?.equipSlot) return;
+  if (!it?.equipSlot || !Object.hasOwn(gear, it.equipSlot) || state.dead || state.won) return;
+  if (it.order && it.order !== player.classId) return toast('WRONG ARMOUR CLASS');
   if (it.bound && it.bound !== player.classId) return toast('REQUIRES ' + it.bound.toUpperCase());
   const old = gear[it.equipSlot];
   const da = (it.stats?.attack || 0) - (old?.stats?.attack || 0),
@@ -61,6 +72,7 @@ export function equipRelic(i) {
   player.max = Math.max(1, player.max + dv);
   player.hp = clamp(player.hp, 0, player.max);
   gear[it.equipSlot] = it;
+  if (it.equipSlot === 'mainhand' && player.awakeCasts) player.awakeCasts = 0;
   applyTalents(); // health talents count a share of the new max health
   refreshAppearance();
   if (old) bag.splice(i, 1, { ...old, equipSlot: it.equipSlot, rarity: old.rarity || 'Common' });

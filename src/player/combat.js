@@ -12,12 +12,11 @@ import { fightOf } from '../encounters/fights.js';
 import { recordMonkeyKill, ritual } from '../encounters/ritual.js';
 import { damageCow } from '../enemies/cows.js';
 import { spawnLoot } from '../items/loot.js';
-import { tonicGives } from '../items/tonics.js';
 import { faithGives, pleases } from './faith.js';
 import { airborne } from './flight.js';
 import { fought } from './mounts.js';
 import { classOf } from './origins.js';
-import { UNBURNT, killXp, setPieces, statTotals } from './progress.js';
+import { combatPower, killXp, statTotals } from './progress.js';
 import { talentGives } from './talents.js';
 import { killCounts } from '../quests/journey.js';
 import { cows, enemies } from '../world/map.js';
@@ -138,7 +137,7 @@ export function dealSpellDamage(target, amount, skillIndex) {
       amount *= 1.6;
     }
   }
-  amount = criticalDamage(amount) * (target.takes || 1);
+  amount = criticalDamage(amount, bonuses) * (target.takes || 1);
   const crit = lastCrit;
   if (target.arenaMob) amount = trialStrike(target, amount);
   const dealt = Math.max(0, Math.min(amount, target.hp));
@@ -210,10 +209,10 @@ export function dealSpellDamage(target, amount, skillIndex) {
   return dealt;
 }
 let lastCrit = false; // whether the last criticalDamage() was a critical hit
-export function criticalDamage(d) {
-  d *= 1 + (faithGives('attack') + tonicGives('attack') + talentGives('dmg') + (setPieces(UNBURNT) >= 6 ? 15 : 0)) / 100;
+export function criticalDamage(d, bonuses = statTotals()) {
+  d *= 1 + combatPower() / 100;
   if (player.bannerUntil > state.time) d *= 1.2; // standing in a War Banner
-  lastCrit = simRng() < Math.min(0.65, Math.max(0, statTotals().crit / 100));
+  lastCrit = simRng() < Math.min(0.65, Math.max(0, bonuses.crit / 100));
   return lastCrit ? d * (1.6 + talentGives('critDmg') / 100) : d;
 }
 

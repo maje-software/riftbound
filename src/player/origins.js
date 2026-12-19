@@ -1,4 +1,5 @@
 // Classes and races: stats, ability names/costs, choosing an origin.
+import { validStyle } from './appearance.js';
 import { uiChanged } from '../core/events.js';
 import { clamp } from '../core/math.js';
 import { gear, player, skills } from '../core/state.js';
@@ -250,11 +251,13 @@ export function refreshAppearance() {
       };
 }
 // body: 'male' or 'female' (looks only).
-export function chooseOrigin(c, r, lock = false, body) {
+export function chooseOrigin(c, r, lock = false, body, styleCode) {
   if (player.originLocked) return false;
   c = validClass(c);
   r = validRace(r);
   player.bodyId = validBody(body ?? player.bodyId);
+  const chosen = validStyle(styleCode);
+  if (chosen || player.styleCode) player.styleCode = chosen;
   const old = player.classId ? classOf() : { hp: 0, atk: 0 },
     oldRace = player.raceId ? raceOf() : { hp: 0, atk: 0 };
   player.classId = c;

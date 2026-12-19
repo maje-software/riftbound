@@ -214,12 +214,14 @@ const HUT = {
     oval(w * 0.2, -h * 0.35, 4, 5, '#ffe7a0');
   },
 };
+import { hutTrade } from './hamlets.js';
 function drawHut(o) {
   shade(o.x, o.y, o.w * 0.55, o.w * 0.14);
   ctx.save();
   ctx.translate(o.x, o.y);
   ctx.lineJoin = 'round';
   HUT[o.kind](o.w, o.seed);
+  hutTrade(ctx, o, state.time);
   ctx.restore();
 }
 function drawFire(o) {

@@ -12,6 +12,12 @@ const freePort = () => new Promise(r => { const s = net.createServer().listen(0,
 const RELAY_PORT = await freePort(), relayArgs = ['--relay', `ws://localhost:${RELAY_PORT}`];
 // Slowest first, so the last suite to start is a short one.
 const suites = [
+  ['Horizons map jumps, seals and bosses','tests/horizons.mjs'],
+  ['Sky relay and buried bells','tests/resonance.mjs'],
+  ['Character creation and restyling','tests/atelier.mjs'],
+  ['Vesperra voyages and shipwreck','tests/vesperra.mjs'],
+  ['Regalia and awakened legendaries','tests/regalia.mjs'],
+  ['Abilities and spellbook illustrations','tests/ability-art.mjs'],
   ['Nightgate survey and equipment','tests/nightgate.mjs'],
   ['Nightgate raid and Warren bridge online','tests/nightgate-online.mjs',relayArgs],
   ['First Light healer, classes, travel and Works','tests/first-light.mjs'],

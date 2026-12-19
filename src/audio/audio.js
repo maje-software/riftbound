@@ -193,6 +193,15 @@ function noise(dur, vol, cutoff = 500, when = 0, bus = 'fx') {
 export function playSfx(k) {
   if (!audio || audioMuted) return;
   switch (k) {
+    case 'bell0':
+    case 'bell1':
+    case 'bell2': {
+      const pitch = [293.66, 369.99, 440][Number(k[4])];
+      tone(pitch, pitch, 1.65, 0.13, 'sine');
+      tone(2.01 * pitch, 2 * pitch, 0.87, 0.052, 'sine');
+      tone(3.52 * pitch, 3.49 * pitch, 0.27, 0.024, 'triangle');
+      break;
+    }
     case 'icegrind':
       noise(0.19, 0.045, 1500);
       tone(86, 112, 0.17, 0.035, 'sawtooth');

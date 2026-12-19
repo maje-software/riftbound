@@ -4,6 +4,7 @@ import { shape as p, oval as o, line as l } from './horses.js';
 import { arch, watch, depth, ridges, throne, ruins } from '../world/umbrage.js';
 import { state, player } from '../core/state.js';
 import { regionAt } from '../world/regions.js';
+import { paintSummit } from './highlands.js';
 import { glow, plaque } from './landscape.js';
 const see = (h) => h.x > cam.x - 350 && h.x < cam.x + W + 350 && h.y > cam.y - 210 && h.y < cam.y + H + 430;
 export function gates() {
@@ -29,19 +30,25 @@ export function gates() {
   }
   for (const h of ridges) {
     if (!see(h)) continue;
+    // Broken ridgeline and lingering star shards. Stay inside the rim footprint near the gate.
+    const a = h.seed,
+      b = 108 + a * 146;
+    paintSummit(g, { x: h.x, y: h.y + 8, r: 88 + 20 * a, seed: a }, 'moon');
+    if (a < 0.35) continue;
     g.save();
     g.translate(h.x, h.y);
-    const a = h.seed,
-      b = 115 + a * 165;
-    o(0, 25, 126, 81, '#100f25b7');
-    for (let j = -1; j <= 1; j++) {
-      const x = 59 * j,
-        top = -b * (j ? 0.59 + 0.29 * Math.sin(a * 32 + j) : 1),
-        tip = x + 63 * (a - 0.5);
-      p('#191531', [x - 72, 58], [tip - 16, top + 38], [tip, top], [x + 57, 27], [x + 18, 79]);
-      p('#483b69', [x - 68, 52], [tip - 14, top + 39], [tip, top + 5], [x - 8, -27]);
-      p('#8870b1', [tip, top], [tip + 15, top + 47], [tip - 2, top + 28], [tip - 26, top + 73]);
-      if (a > 0.56) l('#b274ee', 2, [x, 22], [tip - 8, top * 0.42], [tip + 9, top * 0.57], [tip, top * 0.84]);
+    const x = 64 * (a - 0.7),
+      top = -b;
+    p('#161129', [x - 51, 43], [x - 30, top + 61], [x + 7, top], [x + 23, top + 29], [x + 47, 26], [x, 68]);
+    p('#423264', [x - 45, 32], [x - 27, top + 62], [x + 7, top + 6], [x - 3, -46], [x + 9, 18]);
+    p('#7564a4', [x - 27, top + 62], [x + 7, top + 6], [x + 16, top + 34], [x - 7, top + 70], [x - 11, top + 49]);
+    l('#8743bc', 5, [x + 2, 24], [x - 8, top * 0.41], [x + 7, top * 0.56], [x, top * 0.77]);
+    l('#f6bdff', 1.4, [x + 2, 24], [x - 8, top * 0.41], [x + 7, top * 0.56], [x, top * 0.77]);
+    if (a > 0.7) {
+      const y = top - 25 + 6 * Math.sin(t * 2 + 15 * a);
+      glow(x, y, 32, '#a24de9', 0.67);
+      p('#f5bbff', [x - 8, y], [x + 7, y - 21], [x + 12, y - 3], [x, y + 15]);
+      p('#8326ce', [x - 5, y], [x + 6, y - 16], [x, y + 10]);
     }
     g.restore();
   }
@@ -50,18 +57,66 @@ export function gates() {
     g.translate(arch.x, arch.y);
     for (const d of [-1, 1]) {
       const x = d * 176;
-      p('#141322', [x - 54, 88], [x - 43, -144], [x, -242], [x + 43, -144], [x + 57, 88]);
-      for (let j = 0; j < 6; j++) {
-        g.fillStyle = j % 2 ? '#382548' : '#594364';
-        g.fillRect(x - 38, 42 - j * 35, 76, 30);
+      const ink = '#141322',
+        gold = '#edaf68';
+      o(x, 59, 77, 48, '#100a21ad');
+      p(ink, [x - 61, 77], [x - 49, -136], [x, -262], [x + 49, -136], [x + 61, 77], [x, 102]);
+      for (let j = 0; j < 7; j++) {
+        const y = 54 - j * 31,
+          w = 53 - j * 1.5;
+        p(j % 2 ? '#493056' : '#614369', [x - w, y], [x - w + 2, y - 29], [x, y - 10], [x, y + 20]);
+        p(j % 2 ? '#332747' : '#281e3c', [x, y + 20], [x, y - 10], [x + w - 2, y - 29], [x + w, y]);
+        l('#8c7184', 2, [x - w + 1, y - 26], [x - 1, y - 8]);
       }
-      l('#ffba73', 5, [x, 65], [x, -152]);
-      glow(x, -112, 67, '#ec67f5', 0.77);
-      o(x, -115, 10, 25, '#ffd3ff');
+      for (const y of [58, -34, -122]) {
+        l(ink, 15, [x - 53, y], [x, y + 20], [x + 53, y]);
+        l(gold, 3, [x - 52, y - 2], [x, y + 18], [x + 52, y - 2]);
+      }
+      p(ink, [x - 63, -116], [x - 25, -194], [x, -264], [x + 25, -194], [x + 63, -116], [x, -83]);
+      p('#77467f', [x - 56, -118], [x - 23, -191], [x, -256], [x, -90]);
+      p('#c1778b', [x - 55, -117], [x - 23, -191], [x, -256], [x - 9, -160]);
+      l(gold, 4, [x - 58, -118], [x, -90], [x + 58, -118]);
+      for (const k of [-1, 1]) {
+        const u = x + k * 45;
+        p(ink, [u - 10, -109], [u, -173], [u + 10, -109], [u, -85]);
+        l('#bb7c66', 3, [u, -153], [u, -104]);
+      }
+      for (const [size, c] of [
+        [39, ink],
+        [33, gold],
+        [29, '#462458'],
+        [20, watch.open ? '#7bfac2' : '#f098ff'],
+        [10, '#fffdd6'],
+      ]) {
+        p(c, [x, -86 - size * 1.65], [x - size, -86], [x, -86 + size * 1.65], [x + size, -86]);
+      }
+      glow(x, -86, 70, watch.open ? '#67f5b4' : '#ec67f5', 0.64 + 0.18 * Math.sin(2 * t));
+      l(ink, 9, [x, -24], [x, 39]);
+      l(gold, 2, [x, -22], [x, 39]);
     }
-    l('#151124', 30, [-160, -103], [0, -190], [160, -103]);
-    l('#efaa70', 4, [-160, -117], [0, -204], [160, -117]);
-    if (!watch.open) for (let j = -5; j <= 5; j++) l('#9769c8', 10, [j * 25, -140], [j * 25, 68]);
+    l('#151124', 31, [-140, -106], [0, -183], [140, -106]);
+    l('#724c79', 14, [-140, -106], [0, -183], [140, -106]);
+    l('#efaa70', 4, [-140, -116], [0, -193], [140, -116]);
+    if (!watch.open) {
+      for (let j = -5; j <= 5; j++) {
+        const x = j * 24,
+          y = -169 + Math.abs(j) * 13;
+        l('#130e25', 13, [x, y], [x, 57]);
+        l('#9769c8', 4, [x - 2, y], [x - 2, 57]);
+        p('#b896d3', [x - 8, 47], [x, 73], [x + 8, 47], [x, 36]);
+      }
+      for (const y of [-60, 21]) {
+        l('#130e25', 15, [-128, y], [128, y]);
+        l('#b07369', 3, [-128, y - 4], [128, y - 4]);
+      }
+    }
+    // A slit pupil tracks the traveller. The watch closes its eye when defeated.
+    o(0, -181, 41, 34, '#151124');
+    o(0, -181, 35, 26, '#efaa70');
+    o(0, -181, 32, 23, '#482456');
+    const h = watch.open ? 1 : 13 + 3 * Math.cos(t * 2);
+    p('#ffc8ff', [-31, -181], [0, -181 - h], [31, -181], [0, -181 + h]);
+    if (!watch.open) o(10 * Math.tanh((player.x - arch.x) / 125), -181, 4, h, '#330f38');
     plaque(watch.open ? 'NIGHTGATE · OPEN' : 'NIGHTGATE · DEFEAT THE WATCH', 0, -230, '#ffdf8c');
     g.restore();
   }

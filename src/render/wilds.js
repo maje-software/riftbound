@@ -1,4 +1,6 @@
-// Animated surf, scree, gulls, and two small wilderness regions. The atlas uses these same silhouettes.
+// Animated surf, scree, gulls, and two small wilderness regions. The atlas uses simplified peak silhouettes.
+import { roadLife } from './caravan.js';
+import { paintSummit } from './highlands.js';
 import { W, H, cam, ctx } from './canvas.js';
 import { SOUTHLANDS, world, OVERWORLD_WIDTH as width } from '../core/constants.js';
 import { hash2 } from '../core/math.js';
@@ -16,7 +18,7 @@ const poly = (g, c, pts) => {
   g.closePath();
   g.fill();
 };
-function crag(g, x, y, r, v, map) {
+function crag(g, x, y, r, v) {
   g.save();
   g.translate(x, y);
   const bias = Math.sin(x * 0.133 + y * 0.511);
@@ -90,27 +92,6 @@ function crag(g, x, y, r, v, map) {
     [0.39, 0.8],
     [0.19, 0.42],
   ]);
-  if (!map) {
-    for (let j = 0; j < 12; j++) {
-      const k = hash2(x, j),
-        l = hash2(y, j);
-      const u = (k - 0.5) * 1.55,
-        w = 0.71 - l * 0.69 - Math.abs(u) * 0.18;
-      poly(g, u < 0 ? '#574e49' : '#2a2d39', [
-        [u - 0.08, w],
-        [u - 0.03, w - 0.29],
-        [u + 0.02, w - 0.67],
-        [u + 0.13, w - 0.13],
-        [u + 0.06, w + 0.06],
-      ]);
-      poly(g, u < 0 ? '#b3a790' : '#666777', [
-        [u - 0.1, w],
-        [u - 0.03, w - 0.32],
-        [u + 0.02, w - 0.67],
-        [u, w - 0.22],
-      ]);
-    }
-  }
   if (snowy)
     poly(g, '#c1d6e0', [
       [apex, top],
@@ -299,7 +280,7 @@ function district(g, o, map) {
 // land(g): paints the atlas's land inside the current clip (render/minimap.js), for the isles.
 export function reliefAtlas(g, land) {
   for (const o of districts) district(g, o, true);
-  for (const { x, y, r, seed } of peaks) crag(g, x, y, r * 1.37, seed, true);
+  for (const { x, y, r, seed } of peaks) crag(g, x, y, r * 1.37, seed);
   // Close the coastline once so that the four shore strips never cross on the chart.
   const [top, bottom, left, right] = coastline;
   if (!top) return;
@@ -345,10 +326,11 @@ export function reliefAtlas(g, land) {
   g.restore();
   drawIsleLand(g, land);
 }
-const drawPeak = (p) => crag(ctx, p.x, p.y, p.r * 1.1, p.seed, false);
+const drawPeak = (p) => paintSummit(ctx, p);
 // Runs once at startup, called by main.js: mountains are drawn in the depth-sorted pass (render/depth.js), by their foot.
 // Nothing stands inside one (world/passes.js), so whatever is drawn after a mountain really stands in front of it.
 export function setupWilds() {
+  depthSource(roadLife);
   depthSource((add) => {
     for (const p of peaks) if (visible(p.x, p.y, p.r * 2)) add(p.y, drawPeak, p);
   });

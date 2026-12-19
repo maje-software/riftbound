@@ -1,4 +1,7 @@
 // XP, levels, talents, stats, quests and per-player progress.
+import { orders, pieceCount, attunements } from '../items/regalia.js';
+import { specOf } from './talents.js';
+import { ROSTER } from '../enemies/roster.js';
 import { attributes } from '../items/attributes.js';
 import { clearControls } from '../core/actions.js';
 import { addDamageNumber, burst, toast, uiChanged } from '../core/events.js';
@@ -28,6 +31,12 @@ export function statTotals(swap = null) {
   }
   for (const item of Object.values(worn))
     if (item && item.stats) for (const [k, v] of Object.entries(item.stats)) total[k] = (total[k] || 0) + v;
+  const n = pieceCount(worn, player.classId);
+  if (n >= 2) {
+    for (const bonus of [orders[player.classId]?.pair, n >= 4 && attunements[specOf()?.id]]) {
+      if (bonus) for (const [k, v] of Object.entries(bonus)) total[k] = (total[k] || 0) + v;
+    }
+  }
   const abyss = setPieces('Covenant of the Abyss', worn),
     unburnt = setPieces(UNBURNT, worn); // six pieces: +15% damage (player/combat.js)
   if (abyss >= 2) total.defense += 10;
@@ -44,12 +53,30 @@ export function statTotals(swap = null) {
   for (const k of ['crit', 'haste']) total[k] = Math.min(65, Math.max(0, total[k]));
   return attributes(total, player.classId);
 }
+// These modifiers multiply equipment damage. Use the same calculation for combat and the comparison sheet.
+export function combatPower(worn = gear) {
+  return faithGives('attack') + tonicGives('attack') + talentGives('dmg') + (setPieces(UNBURNT, worn) >= 6 ? 15 : 0);
+}
+export function sheetTotals(swap = null) {
+  const total = statTotals(swap),
+    worn = swap ? { ...gear, [swap.equipSlot]: swap } : gear;
+  const round = (n) => Number(n.toFixed(2));
+  total.damage = round((100 + total.damage) * (1 + combatPower(worn) / 100) - 100);
+  total.reduction = round(100 - (100 - total.reduction) * (1 - Math.min(0.4, talentGives('taken') / 100)));
+  total.leech = round(total.leech + faithGives('leech') + talentGives('leech'));
+  total.healing = round((100 + total.healing) * (1 + talentGives('heal') / 100) - 100);
+  return total;
+}
 export function statLine(stats) {
   const labels = {
-    damage: 'Damage %',
-    healing: 'Healing power %',
-    reduction: 'Damage reduction %',
-    leech: 'Lifesteal %',
+    strength: 'Strength',
+    agility: 'Agility',
+    intellect: 'Intellect',
+    spirit: 'Spirit',
+    damage: 'Damage',
+    healing: 'Healing power',
+    reduction: 'Damage reduction',
+    leech: 'Lifesteal',
     vitality: 'Vitality',
     attack: 'Attack',
     defense: 'Defense',
@@ -59,12 +86,22 @@ export function statLine(stats) {
   return (
     Object.entries(stats || {})
       .filter(([, v]) => v)
-      .map(([k, v]) => `${labels[k] || k}: +${v}`)
+      .map(
+        ([k, v]) =>
+          `+${v}${['damage', 'healing', 'reduction', 'leech', 'haste', 'crit'].includes(k) ? '%' : ''} ${labels[k] || k}`,
+      )
       .join(' · ') || 'No stat bonuses'
   );
 }
 // Every kill gives experience directly (it is not loot): tougher enemies give more.
+// Later elite health scales with the party. Keep trivial camps and the starter curve unchanged.
+export function huntXp(en, amount, level = player.level) {
+  const target = en.kind === 'elite' && ROSTER[en.type];
+  if (!target || target.level < 15 || level <= 15) return amount;
+  return Math.round(amount * (1 + Math.min(40, level - 15, target.level) / 40));
+}
 export function killXp(en, amount = Math.min(8, 1 + Math.floor((en.max || 0) / 70))) {
+  amount = huntXp(en, amount);
   amount = Math.min(amount, Math.ceil(player.nextXp * 0.35));
   gainXp(amount);
   addDamageNumber({
@@ -145,7 +182,7 @@ export function setupProgress() {
     {
       id: 'explore',
       name: 'A World Beyond the Hollow',
-      desc: 'Discover all nine regions.',
+      desc: 'Explore nine different regions.',
       goal: 9,
       value: () => progress().visited.length,
       xp: 40,
@@ -226,7 +263,7 @@ export function setupProgress() {
     {
       id: 'relic24',
       name: 'Chronicler of the Expanse',
-      desc: 'Discover all 24 ancient landmarks.',
+      desc: 'Discover 24 ancient landmarks.',
       goal: 24,
       value: () => discovered().length,
       xp: 150,

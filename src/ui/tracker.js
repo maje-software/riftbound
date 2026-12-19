@@ -1,5 +1,6 @@
 // Personal log and map targets. Follow live enemies locally and use hunting grounds beyond replication range.
-import { port, gate, shrines } from '../world/tide.js';
+import { bells } from '../world/coast.js';
+import { dock, coast, wreck, decks, sea, landing, anchorage, port, gate, shrines } from '../world/tide.js';
 import { arch, throne, watch } from '../world/umbrage.js';
 import { halls as lower } from '../world/caves.js';
 import { icon, itemArt } from './icons.js';
@@ -27,7 +28,23 @@ import { hatch } from '../world/works.js';
 export const tracking = { id: '', next: 0, records: [] };
 const distance = (o) => Math.hypot(o.x - player.x, o.y - player.y);
 const grounds = { march: [34480, 7520], cinder: [4930, 13300], pale: [19120, 7280] };
+export function chartTarget(o) {
+  if (!o) return o;
+  const away = pocketAt(o.x, o.y) === 'tide',
+    here = pocketAt(player.x, player.y) === 'tide';
+  if (wreck(player) && !wreck(o)) return { ...landing, name: 'Skiff to Bellhaven' };
+  if (here && !away) return { ...dock, name: 'Ferry to Saltwind' };
+  if (!here && away) return { ...port, name: 'Ferry to Vesperra' };
+  if (here && !wreck(player) && wreck(o)) return anchorage;
+  return o;
+}
 function locate(q, s, items) {
+  if (s?.boss === 'threebells') return [bells[[2, 0, 1][progress().chime || 0]]];
+  if (s?.boss === 'mercy') return [wreck(player) ? decks[sea.deck] : anchorage];
+  if (s?.type === 'slay' && pocketAt(...s.at) === 'tide') {
+    const e = enemies.find((e) => e.type === s.foe && e.hp > 0);
+    return [e || { x: s.at[0], y: s.at[1] }];
+  }
   if (!s || s.type === 'talk') return [personById(s?.who || q.giver)];
   if (s.type === 'gather') return items.filter((o) => o.q === q);
   if (s.boss === 'pearlVault') {
@@ -87,7 +104,13 @@ export function records(force = false) {
   tracking.records = activeQuests().map((q, i) => {
     const s = stepOf(q),
       a = story().on[q.id],
-      points = locate(q, s, items).sort((a, b) => distance(a) - distance(b));
+      points = Array.from(
+        new Map(
+          locate(q, s, items)
+            .map(chartTarget)
+            .map((o) => [o.x + '-' + o.y, o]),
+        ).values(),
+      ).sort((a, b) => distance(a) - distance(b));
     const text = s
       ? s.text + (s.count > 1 ? ' · ' + (a.have || 0) + '/' + s.count : '')
       : 'Return to ' + personById(q.giver).name;
@@ -115,6 +138,10 @@ export function browseQuest(id) {
   selected = id;
 }
 function zone(o) {
+  if (wreck(o)) return 'The Stranded Mercy';
+  if (pocketAt(o.x, o.y) === 'tide') return coast(o.x, o.y)?.name || 'Vesperra';
+  if (layerOf(o.y) === 'deep') return 'Underroads';
+  if (layerOf(o.y) === 'sky') return 'Skyreach';
   return (districtAt(o.x, o.y) || regionAt(o.x, o.y)).name;
 }
 export function taskBook(escape) {
@@ -153,9 +180,11 @@ export function taskBook(escape) {
   if (q) {
     const rec = list.find((o) => o.q === q),
       giver = personById(q.giver),
-      place = rec ? rec.target : giver;
+      place = rec ? rec.target : chartTarget(giver);
     const destination = place ? zone(place) + ' · ' + Math.round(distance(place) / 10) + ' m' : 'Waiting for targets';
-    const body = rec ? rec.text : 'Speak to ' + giver.name + ' to take this quest.';
+    const body =
+      (place?.name?.startsWith('Ferry to ') ? place.name + ' · ' : '') +
+      (rec ? rec.text : 'Speak to ' + giver.name + ' to take this quest.');
     const stage = rec && rec.s ? story().on[q.id].step + 1 : null;
     const prize = q.reward.relic;
     const actions = rec

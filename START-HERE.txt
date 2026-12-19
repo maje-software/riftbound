@@ -1,11 +1,11 @@
 RIFTBOUND
-NIGHTGATE
+HORIZONS
 
 Extract the entire ZIP before playing.
 
 SOLO
 
-Open Riftbound-Nightgate-Solo.html in a desktop browser. All art, audio and game code
+Open Riftbound-Horizons-Solo.html in a desktop browser. All art, audio and game code
 are inside the file. You can play without an internet connection or Node.js.
 
 CO-OP WITH UP TO FOUR PLAYERS
@@ -28,6 +28,20 @@ The prebuilt launcher includes the relay. It serves the game on TCP 5173 and
 room traffic on TCP 8787. Use a trusted private network. For friends on separate
 networks, see DEPLOY.md for the hosted game and secure relay setup. The room
 code only works for players connected to the same relay and client revision.
+
+HORIZONS
+
+Before starting a new campaign, export your current save from Options.
+Choose your race, class and appearance, then turn your hero or try Walk.
+Continue lets you restyle your existing character and keep their equipment.
+
+Press M and use Find a landmark to pin your route. For testing, Shift + left
+click on either map jumps your character to clear ground on that chart.
+Guests can jump too. Use this build with people you trust.
+
+Try the bells south of the Bone Market, the skiff south of Bellhaven,
+or the eight-gate race on the east terrace of the Skyreach Sanctum.
+Press H for the guide and F to see your class armour and weapon upgrades.
 
 YOUR FIRST ADVENTURE
 

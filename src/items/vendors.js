@@ -3,7 +3,8 @@ import { applyTalents } from '../player/talents.js';
 import { gameSfx, toast, uiChanged } from '../core/events.js';
 import { simRng } from '../core/seed.js';
 import { bag, gear, player } from '../core/state.js';
-import { addRelic, equipmentBases } from './gear.js';
+import { victories } from './regalia.js';
+import { addRelic, grantPattern, equipmentBases } from './gear.js';
 import { canPay, grantCurrency, pay } from './loot.js';
 import { TONICS, giveTonic } from './tonics.js';
 import { stable, learnMount, MOUNTS } from '../player/mounts.js';
@@ -12,7 +13,16 @@ import { callHelp, rankOf, serviceOf } from '../player/service.js';
 import { FACTIONS, lacksStanding } from '../player/standing.js';
 
 // A ware: { name, desc, cost: { currency: n }, give(), can?() }. Costs are converted to gold by goldPrice().
-const tonic = (id, cost) => ({ name: TONICS[id].name, desc: TONICS[id].desc, cost, give: () => giveTonic(id) });
+const tonic = (id, cost) => ({
+  get name() {
+    return TONICS[id].name;
+  },
+  get desc() {
+    return TONICS[id].desc;
+  },
+  cost,
+  give: () => giveTonic(id),
+});
 const relic = (slot, name, rarity, stats, cost, set, lore) => ({
   name,
   desc: `${rarity} · ${Object.entries(stats)
@@ -21,16 +31,13 @@ const relic = (slot, name, rarity, stats, cost, set, lore) => ({
   rarity,
   cost,
   give() {
-    const base = equipmentBases.find((b) => b.equipSlot === slot),
-      it = addRelic({ ...base, stats: {} }, rarity);
-    Object.assign(it, { name, set, lore: lore || it.lore });
-    it.stats = { ...stats };
-    uiChanged('bag');
+    const base = equipmentBases.find((b) => b.equipSlot === slot);
+    grantPattern({ ...base, name, set, lore, stats }, rarity);
   },
 });
 const gem = (name, slot, stat, value) => ({
   name,
-  desc: `Set into the ${{ mainhand: 'weapon', offhand: 'off-hand', head: 'helmet', chest: 'chest piece', legs: 'greaves', hands: 'gloves' }[slot]} you wear: +${value} ${stat}. One gem per item`,
+  desc: `Set into the ${{ mainhand: 'weapon', offhand: 'off-hand', head: 'helmet', chest: 'chest piece', legs: 'greaves', hands: 'gloves', neck: 'necklace', ring: 'ring', shoulders: 'shoulders', trinket: 'trinket' }[slot]} you wear: +${value} ${stat}. One gem per item`,
   cost: { frostCrystal: 5, coin: 25 },
   can: () => (!gear[slot] ? 'You wear nothing there' : gear[slot].gem ? 'It already holds a gem' : ''),
   give() {
@@ -49,7 +56,7 @@ const RARITIES = ['Common', 'Rare', 'Epic', 'Legendary'];
 function gamble(weights) {
   let roll = simRng() * weights.reduce((a, b) => a + b, 0),
     k = 0;
-  while ((roll -= weights[k]) > 0) k++;
+  while (k < weights.length - 1 && (roll -= weights[k]) >= 0) k++;
   const it = addRelic(equipmentBases[Math.floor(simRng() * equipmentBases.length)], RARITIES[k]);
   toast(`${RARITIES[k].toUpperCase()} · ${it.name.toUpperCase()}`);
 }
@@ -68,10 +75,12 @@ const STORES = [
   tonic('fury', { marks: 3 }),
   tonic('stone', { marks: 3 }),
   {
-    name: 'War Chest',
-    desc: '92 gold',
-    cost: { marks: 12 },
-    give: () => (grantCurrency('coin', 60), grantCurrency('frostCrystal', 8)),
+    name: 'Field medic’s satchel',
+    desc: 'Three Greater Healing Draughts. Share a 12 second cooldown.',
+    cost: { coin: 42 },
+    give: () => {
+      for (let i = 0; i < 3; i++) giveTonic('bigheal');
+    },
   },
   needsRank('Champion', relic('offhand', 'Oathkeeper’s Signet', 'Epic', { attack: 16, vitality: 22, crit: 4 }, { marks: 60 })),
   needsRank('Warlord', relic('mainhand', 'Warlord’s Verdict', 'Legendary', { attack: 48, crit: 8, haste: 6 }, { marks: 160 })),
@@ -166,8 +175,10 @@ export const VENDORS = {
   },
   smith: {
     title: 'THE FORGE',
-    line: 'Weapons and armour for gold.',
-    wares: SMITH,
+    line: 'The smith’s finest work requires a dungeon or world boss victory.',
+    wares: SMITH.map((w) =>
+      w.rarity === 'Epic' ? { ...w, can: () => (victories(progress()) ? '' : 'Clear a dungeon or boss') } : w,
+    ),
     hint: 'F opens the forge: craft, enchant and salvage, here as well.',
   },
   alchemist: {
@@ -192,6 +203,10 @@ export const VENDORS = {
       gem('Deep Sapphire', 'chest', 'vitality', 32),
       gem('Wind Emerald', 'legs', 'haste', 8),
       gem('Garnet Knuckle', 'hands', 'attack', 9),
+      gem('Coral Tear', 'neck', 'healing', 8),
+      gem('Scarlet Thorn', 'ring', 'leech', 2),
+      gem('Slate Eye', 'shoulders', 'reduction', 2),
+      gem('Tideglass', 'trinket', 'damage', 3),
     ],
   },
   books: {
@@ -229,13 +244,13 @@ export const VENDORS = {
       },
       {
         name: 'A wrapped something',
-        desc: 'A random item. Sometimes a good one',
+        desc: '85% Common · 15% Rare',
         cost: { coin: 25 },
         give: () => gamble([85, 15]),
       },
       {
         name: 'The box that hums',
-        desc: 'A random item, at least Rare',
+        desc: '99% Rare · 1% Epic',
         cost: { coin: 70, frostCrystal: 2 },
         give: () => gamble([0, 99, 1]),
       },
@@ -243,14 +258,23 @@ export const VENDORS = {
   },
   hunter: {
     title: 'GUILD OF TROPHIES',
-    line: 'Trophies come from rare beasts and from the elite guards of the enemy.',
+    line: 'Hunt one rare species to unlock epic gear and three for legendary gear.',
     wares: [
       relic('head', 'Crown of Goldhorn', 'Epic', { vitality: 30, attack: 12, crit: 4 }, { trophy: 12 }),
       relic('hands', 'Lanternjaw Claws', 'Epic', { attack: 24, crit: 7 }, { trophy: 12 }),
       relic('legs', 'Stag-Runner Greaves', 'Epic', { vitality: 22, haste: 12, attack: 6 }, { trophy: 16 }),
       relic('chest', 'Hide of Ten Beasts', 'Legendary', { vitality: 58, attack: 10, defense: 10 }, { trophy: 32 }),
       relic('mainhand', 'Wyrmtooth', 'Legendary', { attack: 46, crit: 10 }, { trophy: 40 }),
-    ],
+    ].map((w) => {
+      const need = w.rarity === 'Legendary' ? 3 : 1;
+      return {
+        ...w,
+        can: () => {
+          const n = Object.keys(progress().rares || {}).length;
+          return n >= need ? '' : 'Rare hunts ' + n + '/' + need;
+        },
+      };
+    }),
   },
   stable: {
     title: 'STABLES',
@@ -264,7 +288,14 @@ export const VENDORS = {
         give: () => (stable().shoes = (stable().shoes || 0) + 1),
       },
       tonic('swift', { coin: 22, frostCrystal: 1 }),
-      { name: 'An Apple', desc: 'For the horse', cost: { coin: 1 }, give: () => toast('CRUNCH. YOU ARE LIKED.') },
+      {
+        name: 'Orchard Apple',
+        get desc() {
+          return TONICS.apple.desc;
+        },
+        cost: { coin: 2 },
+        give: () => giveTonic('apple'),
+      },
       ...['boar', 'lynx'].map((id) => ({
         name: MOUNTS[id].name,
         desc: 'Mount · +' + MOUNTS[id].speed + '% movement speed',
@@ -275,19 +306,21 @@ export const VENDORS = {
     ],
   },
   grave: {
-    title: 'TRADES IN DUST',
-    line: 'The Deathless leave dust behind when you defeat them. Bring it here.',
+    title: 'MARCH QUARTERMASTER',
+    line: 'Conquer two different dungeons or world bosses to unlock the Deathless armoury.',
     wares: [
       relic('head', 'Helm of the Last Rank', 'Legendary', { vitality: 44, attack: 18, defense: 9 }, { graveDust: 72 }),
       relic('hands', 'Grip of the Deathless', 'Legendary', { attack: 34, haste: 9 }, { graveDust: 72 }),
       relic('legs', 'Boots That Never Stopped', 'Legendary', { vitality: 38, haste: 14, attack: 10 }, { graveDust: 72 }),
       relic('offhand', 'Lantern of the Standard-Bearer', 'Legendary', { vitality: 34, attack: 24, crit: 8 }, { graveDust: 90 }),
       tonic('bigheal', { graveDust: 6 }),
-    ],
+    ].map((w) =>
+      w.rarity === 'Legendary' ? { ...w, can: () => (victories(progress()) >= 2 ? '' : 'Two different bosses') } : w,
+    ),
   },
   maw: {
     title: 'WHAT THE LIGHT COULD NOT EAT',
-    line: 'Motes of Cleansed Light come from the raid alone. Wear 2, 4 or 6 of the set.',
+    line: 'Defeat Seraphel in the Cleansing Maw. Wear 2, 4 or 6 pieces for set bonuses.',
     ask: 'Show me the Vestments of the Unburnt',
     wares: [
       maw('head', 'Crown of the Unburnt', { vitality: 60, attack: 24, crit: 8 }, { lightMote: 36 }),
@@ -296,7 +329,7 @@ export const VENDORS = {
       maw('legs', 'Stride of the Unburnt', { vitality: 60, attack: 18, haste: 16 }, { lightMote: 36 }),
       maw('offhand', 'The Unfinished Sentence', { vitality: 50, attack: 32, defense: 12 }, { lightMote: 42 }),
       maw('mainhand', 'Seraphel’s Last Tooth', { attack: 74, crit: 14, haste: 8 }, { lightMote: 66 }),
-    ],
+    ].map((w) => ({ ...w, can: () => (progress().bosses.includes('maw') ? '' : 'Defeat Seraphel') })),
   },
   cow: {
     title: 'CONTRABAND',

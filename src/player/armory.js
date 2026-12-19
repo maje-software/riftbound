@@ -1,5 +1,8 @@
 // Weapon arts, and what the final branch of each ability does (chosen with talents). The host owns costs and hits.
-import { gear, player, state } from '../core/state.js';
+import { orders, pieceCount } from '../items/regalia.js';
+import { summon } from './minions.js';
+import { specOf } from './talents.js';
+import { asPlayer, gear, player, slots, state } from '../core/state.js';
 import { toast, burst, gameSfx } from '../core/events.js';
 import { airborne } from './flight.js';
 import { dismount } from './mounts.js';
@@ -8,8 +11,8 @@ import { blood } from '../encounters/blood.js';
 import { voidEncounter } from '../encounters/null.js';
 
 export const weapons = [
-  { id: 'axe', name: 'Coalbreaker', art: 6, stats: { attack: 12, vitality: 6 }, rarity: 'Rare', cost: { coin: 6, hide: 2 } },
-  { id: 'bow', name: 'Galestring', art: 9, stats: { attack: 10, crit: 6 }, rarity: 'Rare', cost: { coin: 9, bone: 2 } },
+  { id: 'axe', name: 'Coalbreaker', art: 6, stats: { attack: 12, vitality: 6 }, rarity: 'Rare', cost: { coin: 24 } },
+  { id: 'bow', name: 'Galestring', art: 9, stats: { attack: 10, crit: 6 }, rarity: 'Rare', cost: { coin: 24 } },
   {
     id: 'staff',
     name: 'Tideglass Spire',
@@ -26,6 +29,8 @@ export const weapons = [
     rarity: 'Rare',
     cost: { coin: 16, bone: 5, hide: 3 },
   },
+  { id: 'skull', name: 'Lantern of Ash', art: 11, stats: { attack: 9, spirit: 2 }, rarity: 'Rare', cost: { coin: 28 } },
+  { id: 'chalice', name: 'Rosewater Cup', art: 11, stats: { attack: 7, healing: 6 }, rarity: 'Rare', cost: { coin: 28 } },
   { id: 'hammer', name: 'Bell of the Drowned', art: 10, stats: { attack: 16, vitality: 12, defense: 5 }, rarity: 'Legendary' },
 ];
 export const arts = {
@@ -98,6 +103,51 @@ export function useArt() {
     gameSfx('iceslash');
   }
   toast(name.toUpperCase());
+}
+// Only successful primary casts advance set and weapon effects. Host handles remote casters too.
+export function primaryEcho() {
+  if (pieceCount(gear, player.classId) >= 4 && specOf()) {
+    player.orderCasts = ((player.orderCasts || 0) + 1) % 4;
+    if (!player.orderCasts) {
+      if (player.sigReady > state.time) player.sigReady = Math.max(state.time, player.sigReady - 2);
+      burst(player.x, player.y, '#f2d591', 7);
+    }
+  }
+  const it = gear.mainhand;
+  if (!it?.awakened || it.rarity !== 'Legendary' || it.weapon !== orders[player.classId]?.weapon) return;
+  player.awakeCasts = ((player.awakeCasts || 0) + 1) % 5;
+  if (player.awakeCasts) return;
+  const w = it.weapon;
+  const d = player.shotDamage;
+  burst(player.x, player.y, '#ffedb3', 20);
+  if (w === 'bow' || w === 'knives') {
+    const bow = w === 'bow';
+    for (const k of [-1, 0, 1])
+      shoot(player.face + k * 0.24, 670, {
+        life: 1,
+        r: 9,
+        damage: d * (bow ? 0.55 : 0.42),
+        skill: 0,
+        ...(bow ? { arrow: true, homing: 4 } : { knife: true, poison: d * 0.13, poisonFor: 3 }),
+      });
+  } else if (w === 'staff') {
+    player.energy = Math.min(100, player.energy + 6);
+    for (let i = 1; i <= 4; i++) state.skillCooldowns[i] = Math.max(0, state.skillCooldowns[i] - 1.5);
+    flashFx('arcane', player.x, player.y, 86, 0.5);
+  } else if (w === 'axe') {
+    player.barrier = Math.max(player.barrierUntil > state.time ? player.barrier || 0 : 0, player.max * 0.1);
+    player.barrierUntil = Math.max(player.barrierUntil || 0, state.time + 4);
+    flashFx('shout', player.x, player.y, 78, 0.48);
+  } else if (w === 'skull') summon('wraith', 1, 5, d * 0.17, 4, player.x, player.y);
+  else if (w === 'chalice') {
+    const caster = player;
+    for (const slot of slots)
+      if (!slot.sim.dead && slot.avatar.hp > 0 && Math.hypot(slot.avatar.x - caster.x, slot.avatar.y - caster.y) <= 330)
+        asPlayer(slot, () => {
+          receiveHealing(player.max * 0.06);
+          burst(player.x, player.y, '#ff4770', 12);
+        });
+  }
 }
 // What an ability's final branch does (path 1 or 2, chosen by a talent in player/talentTrees.js).
 export function extraCast(i, path, x, y) {

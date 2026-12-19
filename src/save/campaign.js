@@ -1,4 +1,5 @@
 // Saving, loading, export and import of a campaign.
+import { validStyle } from '../player/appearance.js';
 import { meltOldWallet } from '../items/loot.js';
 import { worldSeed } from '../core/seed.js';
 import { JOIN_ROOM, NET, NET_PARAMS, manualMode } from '../core/session.js';
@@ -6,7 +7,7 @@ import { bag, gear, localSlot, lootState, pickups, player, skills, state } from 
 import { blood } from '../encounters/blood.js';
 import { voidEncounter } from '../encounters/null.js';
 import { ritual } from '../encounters/ritual.js';
-import { classOf, nameSkills, raceOf, refreshAppearance } from '../player/origins.js';
+import { classOf, nameSkills, refreshAppearance } from '../player/origins.js';
 import { progress, xpToNext } from '../player/progress.js';
 import { applyTalents } from '../player/talents.js';
 import { importedCampaignPending } from '../ui/frontierPanel.js';
@@ -29,6 +30,7 @@ export function campaignData() {
       classId: player.classId,
       raceId: player.raceId,
       bodyId: player.bodyId,
+      styleCode: player.styleCode,
       originLocked: player.originLocked,
       talentRanks: player.talentRanks || {},
       talentHp: player.talentHp || 0,
@@ -98,6 +100,7 @@ export function restoreSavedCampaign() {
       'talentHp',
     ])
       if (d.avatar[k] !== undefined) player[k] = d.avatar[k];
+    if (d.avatar.styleCode !== undefined) player.styleCode = validStyle(d.avatar.styleCode);
     // Old saves used a flatter XP curve: keep the level, measure the next one by today's curve.
     player.xp = Math.floor((player.xp * xpToNext(player.level)) / Math.max(1, player.nextXp));
     player.nextXp = xpToNext(player.level);
@@ -152,14 +155,8 @@ export function restoreSavedCampaign() {
       nameSkills();
       applyTalents(); // also turns the old per-ability talents of earlier saves back into points
       refreshAppearance();
-      const picker = document.getElementById('originPicker');
-      if (picker)
-        picker.innerHTML =
-          '<div class="originHeading">RESUMING · ' +
-          raceOf().name.toUpperCase() +
-          ' ' +
-          classOf().name.toUpperCase() +
-          '</div><p class="originDetail">Your saved adventure continues in First Light.</p>';
+      // Preserve the animated preview. Existing heroes can change cosmetics without rerolling stats.
+      document.getElementById('originPicker')?.dispatchEvent(new CustomEvent('campaignRestored', { detail: player }));
     }
     if (d.blood) {
       blood.state = 'defeated';

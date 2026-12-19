@@ -5,7 +5,7 @@ import { gameSfx, toast, uiChanged } from '../core/events.js';
 import { state } from '../core/state.js';
 import { encounterActive } from '../encounters/rules.js';
 import { addRelic, equipmentBases } from './gear.js';
-import { lootItems, pay } from './loot.js';
+import { pay } from './loot.js';
 import { VENDORS, spend } from './vendors.js';
 
 export let offers;
@@ -56,35 +56,35 @@ export function setupShop() {
     {
       name: 'Rare Gravewalker Greaves',
       desc: '+12 Vitality, +5 Attack (approx. before class bonuses)',
-      cost: { coin: 7, hide: 2 },
+      cost: { coin: 24 },
       base: 7,
       rarity: 'Rare',
     },
     {
       name: 'Rare Nightreaver Gauntlets',
       desc: '+6 Vitality, +8 Attack (approx. before class bonuses)',
-      cost: { coin: 8, bone: 2 },
+      cost: { coin: 26 },
       base: 6,
       rarity: 'Rare',
     },
     {
       name: 'Rare Black Death Cuirass',
       desc: '+21 Vitality, +3 Attack (approx. before class bonuses)',
-      cost: { coin: 15, bone: 4 },
+      cost: { coin: 31 },
       base: 5,
       rarity: 'Rare',
     },
     {
       name: 'Rare Obsidian Heart',
       desc: '+15 Vitality, +6 Attack (approx. before class bonuses)',
-      cost: { coin: 24, frostCrystal: 3 },
+      cost: { coin: 36 },
       base: 8,
       rarity: 'Rare',
     },
     {
       name: 'Rare Voidforged Hellfrost',
       desc: '+5 Vitality, +18 Attack (approx. before class bonuses)',
-      cost: { coin: 19, bone: 3, frostCrystal: 1 },
+      cost: { coin: 44 },
       base: 9,
       rarity: 'Rare',
     },

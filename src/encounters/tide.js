@@ -1,4 +1,5 @@
 // Vesperra and the Sunken Crown. Only the host spawns packs and advances shared causeways.
+import { clearOath, tickOath } from './oaths.js';
 import { arch, throne, ruins, watch } from '../world/umbrage.js';
 import { collides } from '../world/collision.js';
 import { didDeed } from '../quests/journey.js';
@@ -29,6 +30,7 @@ const last = rooms[2];
 function clean(z) {
   clearShapes((h) => h.tide === z);
   for (let i = enemies.length - 1; i >= 0; i--) if (owns(enemies[i]) && zone(enemies[i]) === z) enemies.splice(i, 1);
+  if (z === 'rift') clearOath();
   if (z === 'rift') Object.assign(s, { stage: 0, mode: 'idle', text: '', breakTime: 0 });
 }
 function travel(h, msg) {
@@ -153,6 +155,7 @@ function summon(i) {
 }
 let populated = false;
 function update(dt) {
+  if (!watch.open && slots[0]?.progress?.bosses?.includes('gateWatch')) s.unsealed = true;
   if (!watch.open && team('').some((u) => distance(u.avatar, arch) < 1200) && !living().some((e) => zone(e) === '')) {
     for (const [dx, dy, r] of [
       [-130, -215, 0],
@@ -196,6 +199,7 @@ function act(e, dt) {
   e.hit = Math.max(0, e.hit - dt);
   e.slow = Math.max(0, e.slow - dt);
   e.wind = Math.max(0, e.wind - dt);
+  if (boss && z === 'rift' && tickOath(e, team('rift'), dt)) return;
   if (e.stun > 0) {
     e.stun -= dt;
     return;
@@ -241,6 +245,17 @@ function act(e, dt) {
       cast('circle', { ...t, r: 109, label: 'UNDERTOW' });
     }
   }
+  const low = e.hp < e.max * 0.35;
+  if (low && k && e.index !== 3) {
+    cast('wave', {
+      speed: 190,
+      width: 27,
+      until: 1050,
+      delay: 1.68,
+      gaps: [a - 0.42, a + Math.PI * 0.6, a - Math.PI * 0.6],
+      gap: 0.58,
+    });
+  }
   if (e.index === 0) {
     s.text = 'Broadside · sidestep the spears';
     for (const j of [-1, 0, 1]) cast('line', { a: a + j * 0.54, len: 1390, half: 44, delay: 1.18 + Math.abs(j) * 0.35 });
@@ -257,13 +272,13 @@ function act(e, dt) {
     e.clock = 3.4;
   } else {
     s.text = 'Slip through the breaks in the tide';
-    for (let j = 0; j < 2; j++)
+    for (let j = 0; j < (low ? 3 : 2); j++)
       cast('wave', {
         speed: 244,
         width: 36,
         until: 1370,
         delay: 1 + j * 1.18,
-        gaps: [a + 0.34 - j * 0.65, a + 3.14 - j * 0.65],
+        gaps: [a + 0.34 - (j % 2) * 0.65, a + 3.14 - (j % 2) * 0.65],
         gap: 0.42,
       });
     e.clock = 3.65;
@@ -279,6 +294,8 @@ function kill(e) {
   if (!z) {
     if (!living().some((u) => !zone(u))) {
       s.unsealed = true;
+      const log = slots[0]?.progress?.bosses;
+      if (log && !log.includes('gateWatch')) log.push('gateWatch');
       each('', () => toast('THE NIGHTGATE OPENS'));
     }
     return;
@@ -286,6 +303,7 @@ function kill(e) {
   if (z === 'tide' || living().some((u) => zone(u) === 'rift')) return;
   clearShapes((q) => q.tide === 'rift');
   if (e.index < 0) return summon(s.stage);
+  clearOath();
   if (e.index < 3)
     each('rift', () => {
       const id = 'crown' + e.index,

@@ -1,14 +1,14 @@
 // Live class reference. Costs, cooldowns, final branches and ability icons come from the equipped build.
 import { crest } from './medallions.js';
-import { player, skills } from '../core/state.js';
-import { classOf, CLASS_DEFS } from '../player/origins.js';
+import { gear, player, skills } from '../core/state.js';
+import { classOf } from '../player/origins.js';
 import { cooldownFactor, costFactor, myTrees, pathTalent } from '../player/talents.js';
 import { statTotals } from '../player/progress.js';
 import { arts, signature } from '../player/signatures.js';
 import { ultimates } from '../player/ultimates.js';
 import { weaponArt } from '../player/armory.js';
 import { mastered, releaseReady } from '../player/abilities/hemomancer.js';
-import { icon } from './icons.js';
+import { itemArt } from './icons.js';
 import { prettyKey } from './bindings.js';
 
 export const notes = {
@@ -60,9 +60,8 @@ const key = (k) => prettyKey(k).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
 export function spellbook() {
   const id = player.classId || 'warrior',
     cl = classOf(),
-    row = Object.keys(CLASS_DEFS).indexOf(id),
     spec = signature(),
-    [name, info, art] = ultimates[id],
+    [name, info] = ultimates[id],
     w = weaponArt();
   const haste = 1 + Math.min(0.65, statTotals().haste / 100);
   const entry = (pic, binding, title, meta, desc, extra = '') =>
@@ -110,8 +109,8 @@ export function spellbook() {
         );
       })
       .join('') +
-    entry(crest(5), 'u', name, 'Ultimate · 60s · Free', info) +
-    (w ? entry(icon(w[2]), 'x', w[0], 'Legendary · ' + w[3] + 's · 14 Ember', w[1]) : '') +
+    entry(crest(5), 'u', name, 'Ultimate · ' + num(60 / haste) + 's · Free', info) +
+    (w ? entry(itemArt(gear.mainhand, 'mainhand'), 'x', w[0], 'Legendary · ' + num(w[3] / haste) + 's · 14 Ember', w[1]) : '') +
     '</section><h3>Specialisations</h3><p>Spend points with ' +
     key('t') +
     '. Your leading tree grants one active skill. Ties favour the leftmost tree.</p><section>' +
@@ -119,10 +118,13 @@ export function spellbook() {
       .map((t) => {
         const a = arts[t.id];
         return entry(
-          crest(6),
+          crest(t.id, t.color),
           'v',
           a[0],
-          t.name + ' · ' + (spec?.id === t.id ? 'Active · ' + spec.cd + 's' : '18s base') + ' · 18 Ember',
+          t.name +
+            ' · ' +
+            (spec?.id === t.id ? 'Active · ' + num(spec.cd / haste) + 's' : num(18 / haste) + 's before tree bonuses') +
+            ' · 18 Ember',
           a[1],
         );
       })

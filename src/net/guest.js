@@ -49,6 +49,7 @@ const introduce = () =>
       classId: profile.classId,
       raceId: profile.raceId,
       bodyId: profile.bodyId,
+      styleCode: profile.styleCode,
       seed: worldSeed,
       revision: worldRevision(),
     },

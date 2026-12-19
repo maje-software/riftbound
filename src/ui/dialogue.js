@@ -39,7 +39,7 @@ export function openDialogue(e) {
     details.append(head);
     for (const s of q.steps) {
       const li = document.createElement('div');
-      li.textContent = '◇  ' + s.text;
+      li.textContent = (s.routes ? '◆  ' : '◇  ') + s.text + (s.routes ? ' · Choose a community for +175 standing' : '');
       details.append(li);
     }
     const reward = document.createElement('h3');

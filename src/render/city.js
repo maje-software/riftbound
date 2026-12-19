@@ -88,12 +88,18 @@ const WALL_COLORS = ['#d9c7a2', '#c9b69a', '#d3bda6', '#cdb892'],
     ['#8a6d43', '#684f2f'],
     ['#6f4a78', '#523358'],
   ];
+import { cottage } from './hamlets.js';
 function paintHouse(g, b, n) {
   const { w, h } = b,
     front = Math.min(62, h * 0.46), // height of the front wall
     [lit, shade] = ROOF_COLORS[b.roof];
   g.save();
   g.translate(b.x - CITY.x, b.y - CITY.y);
+  if (n % 3 !== 0 || b.kind === 'inn') {
+    cottage(g, w, h, n, (n + b.roof + 1) % 6);
+    g.restore();
+    return;
+  }
   if (building(g, b, 'sun', n)) {
     g.restore();
     return;

@@ -1,4 +1,6 @@
 // Frontier and wilderness scenery, frontier enemies, weather.
+import { arch } from '../world/umbrage.js';
+import { curios, curioRegions } from '../render/highlands.js';
 import { canopy, waystone } from '../render/landscape.js';
 import {
   SOUTHLANDS,
@@ -173,7 +175,8 @@ function makeDeepSprite(reg, v) {
   g.beginPath();
   g.ellipse(0, 6, 74, 19, 0, 0, 6.283);
   g.fill();
-  if (reg.id === 'march') paintMarch(g, v, rand);
+  if (v === 4) curios(g, reg.id);
+  else if (reg.id === 'march') paintMarch(g, v, rand);
   else if (reg.id === 'forest' || reg.id === 'plains' || reg.id === 'shadow' || reg.id === 'pale') {
     const pale = reg.id === 'pale',
       plains = reg.id === 'plains',
@@ -289,7 +292,7 @@ function makeDeepSprite(reg, v) {
   else if (reg.id === 'abyss' && v !== 3) paintThorns(g, v, rand);
   else if (reg.id === 'glass') paintRuin(g, v, rand);
   else {
-    // The old crystal spikes: still one variant in four in the Abyss.
+    // The old crystal spikes: still one variant in five in the Abyss.
     for (let j = 0; j < 5; j++) {
       const x = (j - 2) * 24,
         h = 35 + rand() * 148,
@@ -321,6 +324,22 @@ function makeDeepSprite(reg, v) {
   return finishSprite();
 }
 const bloodDeepSprites = {};
+// One-time art choice at bake time. Prefer a silhouette the neighbours haven't used yet.
+// Keep the original scenery record intact for world hashes, placement, pathing and saves.
+const artVariant = new WeakMap();
+function chooseVariant(o, column, row) {
+  const distances = Array(5).fill(decorCell ** 2);
+  for (let y = row - 1; y <= row + 1; y++)
+    for (let x = column - 1; x <= column + 1; x++)
+      for (const n of decorBuckets.get(x + ',' + y) || []) {
+        if (n.region !== o.region) continue;
+        const v = artVariant.get(n) ?? n.variant;
+        distances[v] = Math.min(distances[v], (n.x - o.x) ** 2 + (n.y - o.y) ** 2);
+      }
+  let best = o.phase < 1.25 ? 4 : o.variant;
+  for (let i = 0; i < distances.length; i++) if (distances[i] > distances[best]) best = i;
+  artVariant.set(o, best);
+}
 function* nearbyDecor() {
   for (let y = Math.floor((cam.y - 100) / decorCell); y <= Math.floor((cam.y + H + 520) / decorCell); y++)
     for (let x = Math.floor((cam.x - 300) / decorCell); x <= Math.floor((cam.x + W + 300) / decorCell); x++)
@@ -329,17 +348,18 @@ function* nearbyDecor() {
 // One tree, bush or rock of the wild decor (world/discoveries.js), drawn in the depth-sorted pass (render/depth.js).
 function drawDecor(o) {
   const t = state.time;
-  const q = o.scale,
+  const variant = artVariant.get(o) ?? o.variant,
+    q = variant === 4 ? Math.min(o.scale, 1.24) : o.scale,
     red = worldBloodAmount();
   if (red < 1 && !(['plains', 'forest', 'shadow', 'pale'].includes(o.region) && canopy(o, q, o.region)))
-    drawSprite(deepSprites[o.region][o.variant], o.x, o.y, q);
+    drawSprite(deepSprites[o.region][variant], o.x, o.y, q);
   if (red > 0) {
     ctx.save();
     ctx.globalAlpha = red;
-    drawSprite(bloodDeepSprites[o.region][o.variant], o.x, o.y, q);
+    drawSprite(bloodDeepSprites[o.region][variant], o.x, o.y, q);
     ctx.restore();
   }
-  if (o.variant === 0) {
+  if (variant === 0) {
     ctx.fillStyle = regions.find((r) => r.id === o.region).color + 'aa';
     ctx.beginPath();
     for (let j = 0; j < 3; j++) {
@@ -708,7 +728,10 @@ export function setupFrontierDraw() {
     }
   }
   frontierDecor.sort((a, b) => a.y - b.y);
-  for (const reg of regions) deepSprites[reg.id] = Array.from({ length: 4 }, (_, i) => makeDeepSprite(reg, i));
+  for (const reg of regions) {
+    const length = curioRegions.has(reg.id) ? 5 : 4;
+    deepSprites[reg.id] = Array.from({ length }, (_, i) => makeDeepSprite(reg, i));
+  }
   for (const reg of regions)
     bloodDeepSprites[reg.id] = deepSprites[reg.id].map((src) =>
       spriteFrom(src, (g, w, h) => {
@@ -720,7 +743,12 @@ export function setupFrontierDraw() {
     );
   for (const o of wildDecor) {
     if (o.hidden) continue;
-    const key = Math.floor(o.x / decorCell) + ',' + Math.floor(o.y / decorCell);
+    // Gate sightline. These decorative crowns are separate from the solid trunks cleared by passes.js.
+    if (Math.abs(o.x - arch.x) < 285 && o.y > arch.y - 470 && o.y < arch.y + 335) continue;
+    const col = Math.floor(o.x / decorCell),
+      row = Math.floor(o.y / decorCell);
+    if (curioRegions.has(o.region)) chooseVariant(o, col, row);
+    const key = col + ',' + row;
     if (!decorBuckets.has(key)) decorBuckets.set(key, []);
     decorBuckets.get(key).push(o);
   }

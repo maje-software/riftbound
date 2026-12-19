@@ -99,7 +99,7 @@ export function netHostReceive(d, from) {
       return;
     }
     const slot = addPlayer(String(d.name || 'Player').slice(0, 16));
-    asPlayer(slot, () => chooseOrigin(d.classId, d.raceId, false, d.bodyId));
+    asPlayer(slot, () => chooseOrigin(d.classId, d.raceId, false, d.bodyId, d.styleCode));
     slot.color = PLAYER_COLORS[freeColor(d.color, slot)];
     slot.avatar.tp = 0;
     seat(slot, from, key);

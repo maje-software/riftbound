@@ -27,8 +27,8 @@ export const start = () => {
   if (state.started && opening.style.display === 'none') return;
   if (!player.originLocked) {
     if (NET.role === 'guest')
-      queueAction({ type: 'character', classId: profile.classId, raceId: profile.raceId, bodyId: profile.bodyId });
-    else chooseOrigin(profile.classId, profile.raceId, true, profile.bodyId);
+      queueAction({ type: 'character', classId: profile.classId, raceId: profile.raceId, bodyId: profile.bodyId, styleCode: profile.styleCode });
+    else chooseOrigin(profile.classId, profile.raceId, true, profile.bodyId, profile.styleCode);
   }
   state.started = true;
   initAudio();

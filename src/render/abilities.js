@@ -1,4 +1,5 @@
 // Looks of class abilities: ground zones, minions, flashes, and the marks of stun and poison.
+import { contact, fallingStone, ultimateMark } from './castArt.js';
 import { hash2 } from '../core/math.js';
 import { frostNovaFx, minions, state, stormZones } from '../core/state.js';
 import { ctx } from './canvas.js';
@@ -139,7 +140,7 @@ const ZONE_ART = {
   },
   // Rain of Arrows: shafts streak down all over the circle and stick in the ground.
   arrows(z) {
-    const t = state.time,
+    const t = z.age,
       fade = Math.min(1, (z.duration - z.age) * 3);
     ctx.globalAlpha = fade * 0.15;
     ctx.fillStyle = '#c7e86b';
@@ -150,14 +151,34 @@ const ZONE_ART = {
     circle(0, 0, z.radius, '#d8f29a99', 2, 0.8);
     ctx.lineCap = 'round';
     for (let i = 0; i < 28; i++) {
-      const cycle = (t * 2.2 + hash2(i, 1)) % 1,
-        a = hash2(i, Math.floor(t * 2.2 + hash2(i, 1))) * 6.283,
+      const flightTime = t * 2.2 - hash2(i, 1);
+      if (flightTime < 0) continue;
+      const cycle = flightTime % 1,
+        a = hash2(i, Math.floor(flightTime)) * 6.283,
         r = Math.sqrt(hash2(i, 5)) * z.radius * 0.92,
         x = Math.cos(a) * r,
         y = Math.sin(a) * r * 0.8;
       if (cycle < 0.35) {
         // falling
-        const h = (1 - cycle / 0.35) * 160;
+        const h = (1 - (cycle / 0.35) ** 1.55) * 160;
+        const px = x - h * 0.25,
+          py = y - h;
+        ctx.strokeStyle = '#252232';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px - 7, py - 30);
+        ctx.stroke();
+        originPoly(
+          [
+            [px + 2, py + 3],
+            [px - 7, py - 5],
+            [px + 2, py - 7],
+          ],
+          '#fffbe3',
+          '#292525',
+          1,
+        );
         ctx.strokeStyle = '#fff8e0';
         ctx.lineWidth = 3;
         ctx.beginPath();
@@ -165,6 +186,8 @@ const ZONE_ART = {
         ctx.lineTo(x - h * 0.25, y - h);
         ctx.stroke();
       } else {
+        const settle = Math.max(0, 1 - (cycle - 0.35) * 4);
+        if (settle) circle(x, y, 13 * (1 - settle) + 2, '#eff9bd', 2 * settle, 0.45);
         // stuck in the ground
         ctx.strokeStyle = '#3a2614';
         ctx.lineWidth = 4;
@@ -206,20 +229,9 @@ const ZONE_ART = {
       ctx.arc(0, 0, z.radius * k, 0, 6.283);
       ctx.fill();
       circle(0, 0, z.radius, '#ffb066', 3);
-      const x = -260 * (1 - k),
-        y = -560 * (1 - k);
-      ctx.strokeStyle = '#ff9a45aa';
-      ctx.lineCap = 'round';
-      ctx.lineWidth = 26;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x - 60, y - 130);
-      ctx.stroke();
-      ctx.fillStyle = '#5b2a1d';
-      ctx.beginPath();
-      ctx.arc(x, y, 25, 0, 6.283);
-      ctx.fill();
-      circle(x, y, 25, '#ffd479', 5);
+      const x = -260 * (1 - k * k),
+        y = -560 * (1 - k * k);
+      fallingStone(ctx, x, y, k, z.radius);
       return;
     }
     const heat = Math.min(1, z.duration - z.age);
@@ -230,7 +242,23 @@ const ZONE_ART = {
     ctx.fill();
     const blast = (z.age - z.delay) * 3.2;
     if (blast < 1) {
-      ctx.globalAlpha = 1 - blast;
+      for (let j = 0; j < 15; j++) {
+        const a = j * 2.4;
+        const x = Math.cos(a) * z.radius * blast,
+          y = Math.sin(a) * z.radius * blast - 60 * Math.sin(blast * Math.PI);
+        originPoly(
+          [
+            [x - 6, y],
+            [x, y - 8],
+            [x + 7, y - 1],
+            [x + 3, y + 5],
+          ],
+          '#903e2a',
+          '#ffa542',
+          1.6,
+        );
+      }
+      ctx.globalAlpha = 0.58 * (1 - blast);
       ctx.fillStyle = '#ffd27a';
       ctx.beginPath();
       ctx.arc(0, 0, z.radius * (0.35 + blast * 0.7), 0, 6.283);
@@ -389,7 +417,13 @@ export function drawAbilityFx(visible) {
       ctx.stroke();
     } else if (f.style === 'crest') {
       const rad = r * (1 - Math.pow(1 - k, 4));
-      circle(0, 0, rad, f.color, 6);
+      const unique = (f.arms === 16 || f.arms === 12) && ultimateMark(ctx, f, k, rad);
+      circle(0, 0, rad, f.color, 4);
+      // Multiple volleys can overlap. One clean perimeter keeps each one legible.
+      if (unique) {
+        ctx.restore();
+        continue;
+      }
       circle(0, 0, rad * 0.82, '#fff8cb', 2);
       ctx.rotate(k * 1.5);
       ctx.lineJoin = 'round';
@@ -422,6 +456,19 @@ export function drawAbilityFx(visible) {
       ctx.beginPath();
       ctx.arc(0, 0, r * 0.94, from, to, f.side < 0);
       ctx.stroke();
+      const reach = r * 0.94,
+        x = Math.cos(to) * reach,
+        y = Math.sin(to) * reach;
+      for (let j = 0; j < 7; j++) {
+        const a = to + (j - 3) * 0.23,
+          d = k * (14 + j * 2.3);
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
+        ctx.lineTo(x + Math.cos(a) * (d + 12), y + Math.sin(a) * (d + 12));
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = j % 2 ? '#ffd36f' : '#fff1bc';
+        ctx.stroke();
+      }
     } else if (f.style === 'charge') {
       ctx.rotate(f.face);
       for (let i = -2; i <= 2; i++) {
@@ -436,6 +483,12 @@ export function drawAbilityFx(visible) {
         ctx.moveTo(x - f.x, y - f.y);
         ctx.quadraticCurveTo((x - f.x) * 0.5 + 24, (y - f.y) * 0.5 - 40, 0, -12);
         ctx.stroke();
+        const px = (1 - k) * (x - f.x + 48 * k),
+          py = (1 - k) * (y - f.y - 80 * k) - 12 * k * k;
+        ctx.beginPath();
+        ctx.arc(px, py, 5, 0, 6.284);
+        ctx.fillStyle = '#f0ffe9';
+        ctx.fill();
       }
       circle(0, 0, r * (1 - k), '#83e9a1', 2);
     } else if (f.style === 'frost') {
@@ -479,6 +532,7 @@ export function drawAbilityFx(visible) {
 }
 // Stars over stunned foes, green drops on poisoned ones.
 export function drawAfflictions(e) {
+  contact(ctx, e);
   const t = state.time,
     r = e.r || 18;
   if (e.stun > 0) {

@@ -1,4 +1,5 @@
 // How the people look: the little figure on the map and the big talking portrait in a conversation. Who they are: quests/cast/.
+import { trade } from './bestiary.js';
 import { state } from '../core/state.js';
 import { ctx } from './canvas.js';
 
@@ -90,7 +91,7 @@ export function drawPerson(n, mark = '') {
       oval(ctx, s * 12, 2 + lift, 3.4, 3.4, '#261727');
       oval(ctx, s * 12, 1 + lift, 2.6, 2.6, l.skin);
     }
-    if (n.id === 'hale' || n.id === 'nels' || n.id === 'oren') {
+    if (n.id === 'nels') {
       const y = bob - 2;
       ctx.fillStyle = '#45292a';
       ctx.fillRect(-18, -24 + bob, 2.7, 38);
@@ -166,6 +167,32 @@ export function drawPerson(n, mark = '') {
       if (l.style === 'bun') oval(ctx, 0, -27 + bob, 4, 4, l.hair);
     }
     drawSmallHat(l, bob);
+    // The southern elders carry their homeland's silhouette even at map scale.
+    if (n.id === 'thessaly' || n.id === 'russet' || n.id === 'veshka' || n.id === 'maren')
+      for (const d of [-1, 1]) {
+        ctx.save();
+        ctx.scale(d, 1);
+        ctx.translate(0, bob);
+        if (n.id === 'thessaly') {
+          poly(ctx, '#edcca1', [5, -17], [17, -23], [9, -14], [6, -14]);
+          oval(ctx, 9, -16, 1, 2, '#fcba58');
+        }
+        if (n.id === 'russet') {
+          poly(ctx, '#442233', [2, -19], [12, -31], [11, -17]);
+          poly(ctx, '#e2954b', [4, -20], [11, -28], [9, -18]);
+          poly(ctx, '#ffe7b9', [7, -20], [10, -25], [9, -19]);
+        }
+        if (n.id === 'veshka') {
+          poly(ctx, '#e2914e', [5, -20], [12, -22], [13, -31], [7, -26], [3, -24]);
+          poly(ctx, '#ffe87a', [8, -22], [12, -29], [11, -24]);
+        }
+        if (n.id === 'maren') {
+          poly(ctx, '#68decd', [7, -12], [15, -17], [11, -18], [14, -22], [5, -19]);
+          oval(ctx, 8, -16, 2, 2, '#ffde91');
+        }
+        ctx.restore();
+      }
+    trade(n, t, bob);
   }
   ctx.globalAlpha = 1;
   ctx.textAlign = 'center';

@@ -1,0 +1,97 @@
+// Atlas signposts point to entrances and local trails. Picking one never explores a cell or attunes a waypoint.
+import { DUNGEON_GATE, MAW_GATE, MATRIARCH_DEN } from '../core/constants.js';
+import { player } from '../core/state.js';
+import { progress } from '../player/progress.js';
+import { halls, mouths } from '../world/caves.js';
+import { launchPad, islands } from '../world/sky.js';
+import { belfryGate } from '../world/relief.js';
+import { warrenGate } from '../world/warren.js';
+import { hatch } from '../world/works.js';
+import { villages } from '../world/coast.js';
+import { port, dock, anchorage, landing, wreck, gate, shrines } from '../world/tide.js';
+import { arch, throne, watch } from '../world/umbrage.js';
+import { waypoints } from '../world/waypoints.js';
+
+function trails(chart) {
+  if (chart === 'sky')
+    return [
+      ['Sky Relay', launchPad, 'Land on the east terrace and press E to start the timer.'],
+      ...islands
+        .filter((o) => o.kind === 'meadow')
+        .map((h, n) => [
+          'Meadow ' + (n + 1),
+          h,
+          progress().nectar?.includes(islands.indexOf(h)) ? 'Star lily collected.' : 'Gather a star lily with E.',
+        ]),
+    ];
+  if (chart === 'deep')
+    return halls
+      .filter((h) => h.kind !== 'vault')
+      .map((h) => [
+        h.name,
+        h,
+        h.kind === 'entrance'
+          ? 'Follow the tunnel to the lift back up.'
+          : h.kind === 'lake'
+            ? 'Look for a passage along the shore.'
+            : 'Follow the lit tunnels.',
+      ]);
+  if (chart === 'tide')
+    return wreck(player)
+      ? [['Return skiff', landing, 'Head back to Bellhaven.']]
+      : [
+          ['Saltwind ferry', dock, 'Return to the old continent.'],
+          ['The Stranded Mercy', anchorage, 'Board the Bellhaven skiff with E.'],
+          ...villages.map((h) => [h.name, h, 'Visit the settlement and look for work.']),
+          ...shrines.map((h, i) => [
+            h.name + ' beacon',
+            h,
+            progress().bosses.includes('beacon' + i) ? 'Already lit.' : 'Clear its guards, then light the beacon with E.',
+          ]),
+          ['Pearl Vault', gate, 'Light all three beacons to open the vault.'],
+        ];
+  if (chart !== 'ground') return [];
+  return [
+    ['Vesperra ferry', port, 'Take the ferry south of the Drowned Belfry with E.'],
+    [
+      'Hollowroot Descent',
+      mouths.find((m) => m.name === 'Hollowroot Descent') || mouths[0],
+      'Enter the Underroads and follow the southern tunnels from the Bone Market.',
+    ],
+    ['Nightgate', arch, 'Break the five guards to open the pass. Recommended level 60.'],
+    ...(watch.open ? [['Sunken Crown', throne, 'Enter the buried throne with E.']] : []),
+    ['Lantern Warren', warrenGate, 'Go east to wake the wardens. Each victory opens a bridge for the whole party.'],
+    ['Cinderclock Works', hatch, 'Enter the lift and power the bridge.'],
+    ['Drowned Belfry', belfryGate, 'Walk east through the flooded halls.'],
+    ['Verdant Covenant', DUNGEON_GATE, 'Three wings lie beyond the arch.'],
+    ['Armored Matriarch', MATRIARCH_DEN, 'Clear the den, then defeat the Ancient One to earn flight.'],
+    ['Cleansing Maw', MAW_GATE, 'Gather at the gate to begin the raid.'],
+    ...waypoints
+      .filter((w) => progress().waypoints.includes(w.id))
+      .map((w) => [w.name, w, 'Attuned. Click the diamond to travel when safe.']),
+  ];
+}
+export function mountTrails(el, chart, choose) {
+  const data = trails(chart).filter(([, h]) => h && Number.isFinite(h.x) && Number.isFinite(h.y));
+  if (!data.length) return;
+  const bar = document.createElement('div'),
+    dropdown = document.createElement('select'),
+    hint = document.createElement('span');
+  bar.className = 'atlasTrails';
+  dropdown.setAttribute('aria-label', 'Locate a landmark on this map');
+  dropdown.add(new Option('Find a landmark…', ''));
+  data.forEach(([label], i) => dropdown.add(new Option(label, i)));
+  const guide = 'Select a destination to pin it. Shift + left click jumps to a safe landing for testing.';
+  hint.textContent = guide;
+  dropdown.onchange = () => {
+    const pick = data[dropdown.value];
+    if (pick) {
+      const [name, h, tip] = pick;
+      hint.textContent = tip;
+      choose({ x: h.x, y: h.y, name });
+    } else hint.textContent = guide;
+    dropdown.blur();
+  };
+  bar.append(dropdown, hint);
+  el.after(bar);
+}

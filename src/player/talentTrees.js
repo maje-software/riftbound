@@ -353,7 +353,7 @@ export const TREES = {
         t('Mortal Shots', 3, 'Critical hits deal +10% more.', { critDmg: 10 }),
       ],
       [
-        t('Barrage', 3, 'Rain of Arrows covers more ground.', tal(1, 0)),
+        t('Barrage', 3, 'Rain of Arrows gains +20 radius.', tal(1, 0)),
         t('Careful Aim', 3, 'Aimed Shot deals +5 more damage.', tal(0, 2)),
         t('Ranged Weapon Specialization', 5, '+2% damage.', { dmg: 2 }),
       ],
@@ -367,7 +367,7 @@ export const TREES = {
       ],
       [
         t('Thundering Rain', 1, 'Rain of Arrows shocks everything near you.', path(1, 2)),
-        t('Concussive Volley', 3, 'Rain of Arrows hits harder.', tal(1, 1)),
+        t('Concussive Volley', 3, 'Rain of Arrows deals +5 damage per second.', tal(1, 1)),
       ],
       [t('Trueshot', 1, '+10% damage and critical hits deal +15% more.', { dmg: 10, critDmg: 15 })],
     ]),
@@ -402,7 +402,7 @@ export const TREES = {
       [
         t('Deflection', 3, 'Below 35% health, take 5% less damage.', { lowTaken: 5 }),
         t('Sharp Barbs', 3, 'Barbed Volley deals +6 damage.', tal(4, 2)),
-        t('Lingering Rain', 3, 'Rain of Arrows lasts longer.', tal(1, 2)),
+        t('Lingering Rain', 3, 'Rain of Arrows lasts +0.6 s longer.', tal(1, 2)),
       ],
       [
         t('Instinct', 3, 'Survival Instinct heals 20% more.', tal(3, 2)),

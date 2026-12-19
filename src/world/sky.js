@@ -9,6 +9,9 @@ import { waypoints } from './waypoints.js';
 
 export const SANCTUM = { x: far(10550), y: far(4550) + SKY, r: 400 };
 export const islands = []; // { x, y, r, seed, kind: sanctum | meadow | ruin | crystal | storm }
+export const sailCourse = [];
+export const launchPad = { x: SANCTUM.x + 208, y: SANCTUM.y };
+export const raceSeconds = 30;
 export const windRings = []; // { id, x, y, angle }: three in a row between two islands
 export const aeris = { x: SANCTUM.x, y: SANCTUM.y - 120, name: 'AERIS · KEEPER OF WINDS', color: '#4f8fd0' };
 
@@ -38,6 +41,23 @@ export function guardMob(kind, x, y, hp, extra) {
 
 // Runs once at startup, called by main.js.
 export function setupSky() {
+  // This course clears the Nightgate no-flight ring in all world seeds.
+  const offsets = [
+    [780, 0],
+    [1500, -720],
+    [850, -1380],
+    [-460, -1380],
+    [-1200, -600],
+    [-1200, 580],
+    [-530, 1170],
+    [0, 0],
+  ];
+  for (const [dx, dy] of offsets) {
+    const prev = sailCourse.at(-1) || launchPad;
+    const x = SANCTUM.x + dx,
+      y = SANCTUM.y + dy;
+    sailCourse.push({ x, y, angle: Math.atan2(y - prev.y, x - prev.x) });
+  }
   const rng = createRng(deriveSeed(worldSeed, 'sky'));
   islands.push({ ...SANCTUM, seed: 1.7, kind: 'sanctum' });
   // One island somewhere in each field of a grid 14 fields wide (8 rows over the old continent, more over the Southern

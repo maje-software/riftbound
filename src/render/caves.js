@@ -1,4 +1,6 @@
 // The Underroads: rock, halls, tunnels, lakes, chasms, crystals and the light you carry.
+import { bellHall, deepLake } from './bellworks.js';
+import { glow } from './landscape.js';
 import { hash2 } from '../core/math.js';
 import { enemyShots, localSlot, projectiles, slots, state } from '../core/state.js';
 import { drawCombat, drawParty, drawTradersAndChests } from './actors.js';
@@ -9,6 +11,7 @@ import { LAKE, chasms, hallAt, hallEdge, halls, tunnels, veins } from '../world/
 import { chests } from '../world/chests.js';
 import { exploring } from '../world/exploring.js';
 
+const tau = 2 * Math.PI;
 const inView = (x, y, pad = 80) => x + pad >= cam.x && x - pad <= cam.x + W && y + pad >= cam.y && y - pad <= cam.y + H;
 const oval = (x, y, rx, ry, color, rot = 0) => {
   ctx.fillStyle = color;
@@ -33,7 +36,15 @@ function pattern(base, light, dark, seed) {
     for (const ox of [-256, 0, 256])
       for (const oy of [-256, 0, 256]) {
         g.beginPath();
-        g.ellipse(x + ox, y + oy, r, r * 0.6, i, 0, 6.283);
+        for (let k = 0; k < 7; k++) {
+          const a = (k * tau) / 7,
+            d = r * (0.84 + 0.12 * Math.sin(k + i));
+          g.lineTo(x + ox + Math.cos(a) * d, y + oy + Math.sin(a) * d * 0.61);
+        }
+        g.closePath();
+        g.strokeStyle = '#16152688';
+        g.lineWidth = 1.5;
+        g.stroke();
         g.fill();
       }
   }
@@ -114,7 +125,7 @@ function drawDarkness() {
   const g = dark.getContext('2d');
   g.globalCompositeOperation = 'source-over';
   g.clearRect(0, 0, w, h);
-  g.fillStyle = 'rgba(4,5,14,.9)';
+  g.fillStyle = 'rgba(7,6,21,.84)';
   g.fillRect(0, 0, w, h);
   g.globalCompositeOperation = 'destination-out';
   for (const [lx, ly, lr] of lights) {
@@ -134,7 +145,7 @@ function drawDarkness() {
 // ---- The scene -------------------------------------------------------------------------------------------
 export function drawDeepScene() {
   rock ??= pattern('#1b1a29', '#2a283d', '#100f1a', 3);
-  floor ??= pattern('#4d4757', '#625a69', '#38333f', 9);
+  floor ??= pattern('#423753', '#725a78', '#201c3a', 9);
   lights = [];
   ctx.save();
   if (shake > 0) {
@@ -153,7 +164,12 @@ export function drawDeepScene() {
   for (const v of veins)
     if (inView(v.x, v.y)) {
       const empty = exploring.mined[v.id] > 0;
-      drawCrystals(v.x, v.y, 0.9, 190, empty);
+      drawCrystals(v.x, v.y, 0.92, 190, empty);
+      if (!empty) {
+        glow(v.x, v.y - 18, 62, '#3ee8ff', 0.53);
+        const pulse = (state.time * 0.54 + v.x * 0.12) % 1;
+        oval(v.x + 7 * Math.cos(pulse * 6), v.y - 31 - pulse * 29, 1.8, 2.7, '#9bfff9');
+      }
       if (!empty) lights.push([v.x, v.y - 12, 120]);
     }
   drawTradersAndChests(inView);
@@ -197,12 +213,16 @@ function drawHall(h) {
     else drawCrystals(x, y, 1.1, h.kind === 'vault' ? 44 : 260);
     lights.push([x, y - 12, 170]);
   }
+  bellHall(h, lights);
   if (h.kind === 'entrance') drawDaylight(h);
   else if (h.kind === 'lake') drawLake(h);
   else lights.push([h.x, h.y, h.r * 0.9]);
   ctx.textAlign = 'center';
   ctx.font = 'bold 16px Georgia';
-  ctx.fillStyle = '#e9dcc0bb';
+  ctx.fillStyle = '#ffe6be';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#24142e';
+  ctx.strokeText(h.name.toUpperCase(), h.x, h.y - h.r + 44);
   ctx.fillText(h.name.toUpperCase(), h.x, h.y - h.r + 44);
 }
 // Daylight falls through the mouth above.
@@ -242,6 +262,7 @@ function drawLake(h) {
     const a = state.time * (0.2 + i * 0.03) * (i % 2 ? 1 : -1) + i;
     oval(h.x + Math.cos(a) * rx * 0.6, h.y + Math.sin(a) * ry * 0.6, 11, 4, '#b7fff0cc', a + 1.57);
   }
+  deepLake(h);
   lights.push([h.x, h.y, rx * 1.5]);
 }
 function drawChasm(c) {
@@ -251,6 +272,14 @@ function drawChasm(c) {
     [0.82, '#05040a'],
   ])
     oval(c.x, c.y, c.r * k, c.r * k, color);
+  for (let i = 0; i < 6; i++) {
+    const f = (state.time * 0.32 + i / 6) % 1;
+    ctx.beginPath();
+    ctx.ellipse(c.x, c.y, 144 * f, 105 * f, 0.28 * state.time + f, 0, tau);
+    ctx.strokeStyle = 'rgba(120,93,245,' + (1 - f) + ')';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
   ctx.strokeStyle = '#6fb8ff';
   ctx.lineWidth = 2.5;
   ctx.lineCap = 'round';

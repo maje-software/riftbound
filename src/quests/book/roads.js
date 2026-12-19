@@ -325,21 +325,21 @@ export const ROADS = [
     intro: i
       ? [
           'You’re the one they’ve been talking about. I could use you. There are ten rare beasts in this world, and the guild pays for each one that’s brought down.',
-          'Kill any three and you’re a member. A horn sounds when one is near. If you don’t know where to start, Old Velvet at the Sunken Moon will tell you where one was last seen, for three coins.',
+          'Kill any three and you’re a member. A horn sounds when one is near. If you don’t know where to start, Old Velvet at the Sunken Moon will tell you where one was last seen, for three gold.',
         ]
       : [
           'Sit down, have something to eat. You look like you can handle yourself, so I’ll make you an offer. There are ten rare beasts out there, each one bigger and meaner than anything that lives around it, and the guild pays for proof that they’re dead.',
-          'Bring down any three and you’re a member. You’ll hear a horn when one of them is close. If you can’t find any, ask Sabatine at the tavern. She usually knows where one’s been seen, and it only costs three coins.',
+          'Bring down any three and you’re a member. You’ll hear a horn when one of them is close. If you can’t find any, ask Sabatine at the tavern. She usually knows where one’s been seen, and it only costs three gold.',
         ],
     steps: [{ type: 'deed', deed: 'rare', count: 3, text: 'Bring down three of the ten rare beasts' }],
     outro: i
       ? [
           'Three already. My first three took me two years.',
-          'You’re a member now. Bring me your trophies and I’ll give you gear for them. Save up for the expensive pieces.',
+          'You’re a member now. You can buy gear here with the gold from your hunts. Save up for the expensive pieces.',
         ]
       : [
           'Three of them! And you’ve still got all your fingers. Come on, tell me everything, and start with the biggest one.',
-          'You’re in. Bring me your trophies and I’ll trade you gear for them. The good pieces cost a lot, but they’re worth it.',
+          'You’re in. Spend your hunting gold on gear here. The good pieces cost a lot, but they’re worth it.',
         ],
     reward: { xp: 260, coin: 150, trophy: 4, marks: 10 },
   })),

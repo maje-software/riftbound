@@ -1,5 +1,7 @@
 // Conversations: who stands next to you, what they say, what you can answer. Shown by ui/dialogue.js; the choices come back
 // here as the action { type: 'talk', npc, op, id } and are checked again, because online they come from another machine.
+import { shoreHint, shoreAction, resetWreck, updateWreck, mercyBar } from './shipwreck.js';
+import { sea } from '../world/tide.js';
 import { emit, gameSfx, toast } from '../core/events.js';
 import { curSlot, player, state } from '../core/state.js';
 import { rareNews } from '../enemies/rares.js';
@@ -10,6 +12,7 @@ import { faithOp, faithTalk, pleases } from '../player/faith.js';
 import { airborne } from '../player/flight.js';
 import { gainXp, progress } from '../player/progress.js';
 import { envoyOp, joinText, ordersTalk, pledge, storesTalk, takeOrder } from '../player/service.js';
+import { FACTIONS as clans } from '../player/standing.js';
 import { FACTIONS } from '../world/front.js';
 import { onGround } from '../world/layers.js';
 import { npcs } from '../world/map.js';
@@ -59,7 +62,7 @@ export function markOf(p) {
   for (const q of BOOK) {
     if (q.giver === p.id) {
       if (ready(q)) return '?';
-      if (available(q) && player.level >= (q.level || 1) - 6) mark = '!';
+      if (available(q) && (p.shore || player.level >= (q.level || 1) - 6)) mark = '!';
       else if (isActive(q) && !mark) mark = '…';
     }
     if (isActive(q) && stepOf(q)?.who === p.id) return '?';
@@ -131,6 +134,20 @@ function speakTo(p) {
         : `I don’t deal with the ${p.side === 'sun' ? 'Court' : 'Legion'}. You’d better leave before the guards see you.`,
     ]);
   const q = talkStep(p.id);
+  if (q && stepOf(q).routes) {
+    const s = stepOf(q);
+    return show(
+      p,
+      s.pages,
+      s.routes.map(([label, id], i) => ({
+        op: i ? 'alternate' : 'heard',
+        id: q.id,
+        label,
+        tone: 'quest',
+        note: 'On return · +175 standing with ' + clans[id].name,
+      })),
+    );
+  }
   if (q) return show(p, stepOf(q).pages, [{ op: 'heard', id: q.id, label: 'All right', tone: 'quest' }]);
   show(p, greet(p), menu(p));
 }
@@ -169,8 +186,18 @@ const OPS = {
     finish(q);
     show(p, pages, menu(p));
   },
+  alternate(p, q) {
+    if (!q || talkStep(p.id) !== q || !stepOf(q)?.routes?.[1]) return;
+    const reply = stepOf(q).routes[1][2];
+    talked(q, 1);
+    show(p, [reply]);
+  },
   heard(p, q) {
-    if (q && talkStep(p.id) === q) talked(q);
+    if (q && talkStep(p.id) === q) {
+      const reply = stepOf(q).routes?.[0]?.[2];
+      talked(q);
+      if (reply) show(p, [reply]);
+    }
   },
   cause(p) {
     if (p.job === 'commander' && !progress().war?.side)
@@ -248,12 +275,17 @@ function nearest() {
 // The E key, the marks on the maps, the journal (an entry of encounters/fights.js).
 export const talkFight = {
   id: 'talk',
-  busy: () => false,
-  reset() {},
-  update: updateJourneys,
+  busy: () => sea.crossing !== 'idle',
+  reset: resetWreck,
+  bar: mercyBar,
+  update(dt) {
+    updateJourneys(dt);
+    updateWreck();
+  },
   hint() {
     const thing = nearThing();
     if (thing) return 'E · TAKE IT';
+    if (shoreHint()) return shoreHint();
     const { p, c } = nearest();
     if (p) return `E · TALK TO ${p.name.toUpperCase()}`;
     return c ? 'E · ' + c.hint : '';
@@ -261,6 +293,7 @@ export const talkFight = {
   start() {
     const thing = nearThing();
     if (thing) return pickThing(thing);
+    if (shoreHint()) return shoreAction();
     const { p, c } = nearest();
     if (p) return speakTo(p);
     if (c) useCurio(c);

@@ -1,6 +1,9 @@
 // Articulated hero rig. Feet, coat, upper body, head and weapon each follow a separate motion curve.
 import { hashString } from '../rng.js';
-import { CLASS_DEFS, raceOf } from '../player/origins.js';
+import { appearance } from '../player/appearance.js';
+import { unmasked, bodies } from './ancestry.js';
+import { bowFrame, bowString, staffSpark } from './castArt.js';
+import { CLASS_DEFS } from '../player/origins.js';
 
 const ink = '#100e1b',
   gold = '#ffd47a',
@@ -55,38 +58,10 @@ function brushes(g) {
 function head(g, b, v) {
   const { p, oval, ramp, jewel } = b,
     { a, back, stalker, warrior, ranger, necro, mage, steel, trim, glint, cloth, light, c, turn, t, run } = v;
-  const skin = raceOf(a).skin,
+  const skin = v.skin,
     helm = dye(a, 'head', warrior ? steel : cloth),
     { fem, race, hair } = v;
-  if (!a.look?.head) {
-    const tuft = Math.sin(t * 2) * 1.4;
-    if (fem) for (const s of [-1, 1]) p(hair, [s * 10, -35, s * 16, -28, s * 18 + tuft, -6, s * 11, -11, s * 6, -29]);
-    if (race === 'vulpin' || race === 'tidekin') raceEars(g, b, v, skin, false);
-    for (const s of [-1, 1]) {
-      if (race === 'sylvan') p(skin, [s * 9, -30, s * 26, -39, s * 18, -24, s * 11, -21]);
-      if (race === 'dreadborn') p('#ffb05c', [s * 8, -35, s * 18, -52, s * 18, -37, s * 12, -25]);
-      if (race === 'stonekin') p('#7d8798', [s * 6, -29, s * 15, -32, s * 17, -25, s * 12, -19]);
-    }
-    oval(0, -27, 14.3, 14.3, ink);
-    oval(0, -27, 13.3, 13.2, back ? hair : skin);
-    p(hair, [-14, -27, -14, -37, -9, -42, 0, -40, 7, -45, 15, -37, 14, -27, 7, -33, 0, -30, -7, -33]);
-    if (back) return;
-    for (const s of [-1, 1]) {
-      oval(s * 5, -26, 2.7, 3.8, '#fff9df');
-      oval(s * 5 + turn, -26, 1.9, 3.2, ink);
-      oval(s * 5 + 0.4, -27, 0.67, 0.87, 'white');
-      p(ink, [s * 2, -29, s * 9, -33, s * 10, -31, s * 3, -28], null);
-      if (fem) oval(s * 9, -22, 2, 1, '#ef8b78');
-      if (race === 'tidekin') p('#7ffde2', [s * 8, -24, s * 12, -26, s * 10, -21], null);
-    }
-    if (race === 'stonekin') p('#968781', [-13, -23, -5, -20, 0, -22, 6, -20, 13, -23, 10, -14, 0, -6, -9, -14]);
-    if (race === 'vulpin') {
-      oval(0, -21, 6, 4, '#fff2cd');
-      oval(0, -23, 2.4, 1.4, ink);
-    }
-    p(ink, [-4, -20, 0, -19, 4, -20, 0, -17.8], null);
-    return;
-  }
+  if (!a.look?.head) return unmasked(g, b, v);
   // Long hair falls behind the head (a ponytail under the helm), and swings as the hero runs.
   if (fem && !back) {
     const sway = Math.sin(t * 3.2) * 2 - run * 5;
@@ -311,7 +286,7 @@ function tail(g, b, v) {
   if (race !== 'vulpin' && race !== 'dreadborn') return;
   const sway = Math.sin(t * 2.6) * 4 + run * 6;
   if (race === 'vulpin') {
-    p(ramp(-30, 0, 20, 10, '#f3e6d4', '#d98a4e', '#9c4f22'), [
+    p(ramp(-30, 0, 20, 10, '#f3e6d4', v.skin, v.hair), [
       -6,
       4,
       -18,
@@ -329,13 +304,13 @@ function tail(g, b, v) {
     ]);
     p('#f3e6d4', [-31, -6 + sway, -36, 2 + sway, -30, 6 + sway, -29, -1 + sway], null);
   } else {
-    g.strokeStyle = '#a84848';
+    g.strokeStyle = v.skin;
     g.lineWidth = 2.6;
     g.beginPath();
     g.moveTo(-5, 6);
     g.quadraticCurveTo(-20, 14 + sway, -28, 2 + sway);
     g.stroke();
-    p('#7a2232', [-28, -4 + sway, -24, 2 + sway, -28, 7 + sway, -33, 2 + sway]);
+    p(v.skin, [-28, -4 + sway, -24, 2 + sway, -28, 7 + sway, -33, 2 + sway]);
   }
 }
 function weapon(g, b, v) {
@@ -343,7 +318,7 @@ function weapon(g, b, v) {
     { a, c, trim, t, necro, mage, stalker, swing } = v;
   const blade = dye(a, 'mainhand', a.bloodWeapon ? '#ff355e' : c);
   const magic = a.bloodWeapon ? '#ff3652' : blade;
-  if (swing > 0 && !v.ranger) {
+  if (swing > 0 && !v.ranger && !v.mage && !v.necro) {
     const dir = a.swingSide || 1;
     g.save();
     g.rotate(-0.23);
@@ -382,6 +357,7 @@ function weapon(g, b, v) {
     );
     p(trim, [-12, -19, 12, -19, 11, -16, -11, -16], ink, 0.8);
     jewel(0, -12, 4, c);
+    staffSpark(g, v, 0, -27);
     g.shadowColor = '#ff154b';
     g.shadowBlur = 9;
     jewel(0, -27 + Math.sin(t * 3) * 2, 5.8, c);
@@ -406,30 +382,52 @@ function weapon(g, b, v) {
     return;
   }
   if (form === 'bow') {
-    const dt = t - (a.bowAt ?? -10),
-      pull = dt < 0 ? 0 : dt < 0.12 ? Math.sin(dt * 13.09) : dt < 0.16 ? 1 - (dt - 0.12) * 25 : 0;
-    const recoil = dt > 0.12 && dt < 0.3 ? Math.sin((dt - 0.12) * 47) * Math.exp(-18 * (dt - 0.12)) : 0;
-    const tip = -9 - 8 * pull,
-      tail = -8 - 19 * pull + recoil * 7,
-      span = 31 - pull * 4;
-    g.translate(23 + 3 * pull - 4 * recoil, 0);
+    const frame = v.bow || bowFrame(1);
+    const { grip, pull, span, tip, string, reload } = frame;
+    const lacquer = a.look?.mainhand?.rarity === 'Poor' ? '#a26035' : blade;
+    g.translate(grip, 0);
+    bowString(g, frame, c);
     for (const d of [-1, 1]) {
-      p('#723521', [-3, 0, 2, 0, 2, 14 * d, tip + 4, span * d, tip, span * d, -4, 14 * d]);
-      p(trim, [-1, 3 * d, 2, 7 * d, 2, 14 * d, tip + 2, span * d, 0, 13 * d], ink, 0.65);
-      p(silver, [tip, span * d, tip - 3, (span + 4) * d, tip + 6, (span - 6) * d], ink, 0.8);
-      g.strokeStyle = '#fff8c9';
-      g.lineWidth = 1.2;
+      g.save();
+      g.scale(1, d);
+      // Flexible laminated limbs under tension, with silver recurve tips.
       g.beginPath();
-      g.moveTo(tip, span * d);
-      g.lineTo(tail, 0);
+      g.moveTo(-4, 2);
+      g.quadraticCurveTo(-3, 21, tip, span);
+      g.lineTo(tip + 5, span);
+      g.quadraticCurveTo(6 - pull * 2, 16, 4, 1);
+      g.closePath();
+      g.fillStyle = lacquer;
+      g.strokeStyle = ink;
+      g.lineWidth = 1.7;
+      g.fill();
       g.stroke();
+      g.strokeStyle = trim;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(0, 6);
+      g.quadraticCurveTo(2 - pull * 2, 17, tip + 2, span);
+      g.stroke();
+      p(silver, [tip, span, tip - 3, span + 5, tip + 7, span - 6], ink, 0.9);
+      g.beginPath();
+      g.moveTo(tip, span);
+      g.lineTo(string, 0);
+      g.strokeStyle = '#30251d';
+      g.lineWidth = 2.7;
+      g.stroke();
+      g.strokeStyle = '#fff8c9';
+      g.lineWidth = 1.3;
+      g.stroke();
+      g.restore();
     }
     oval(0, 0, 5, 5, '#352825');
     jewel(1, 0, 3, '#a9f385');
-    if (dt < 0.12 || dt > 0.27) {
-      g.translate(tail, 0);
-      p('#fdd986', [-2, -1, 42, -1, 42, 1, -2, 1], ink, 0.8);
-      p('#f2ffff', [39, -4, 50, 0, 39, 4, 41, 0], ink, 0.8);
+    if (reload > 0) {
+      g.globalAlpha *= reload;
+      g.translate(string, -14 * (1 - reload));
+      g.rotate(-0.25 * (1 - reload));
+      p('#fdd986', [-2, -1, 41, -1, 41, 1, -2, 1], ink, 0.8);
+      p('#f2ffff', [37, -4, 47, 0, 37, 4, 39, 0], ink, 0.8);
       for (const d of [-1, 1]) p('#a4f96f', [0, 0, -5, 5 * d, 4, 4 * d, 9, 0], ink, 0.6);
     }
     return;
@@ -444,6 +442,7 @@ function weapon(g, b, v) {
     for (const s of [-1, 1]) p(trim, [26, -6, 34, -6 + s * 10, 42, -6 + s * 12, 36, -6 + s * 6, 35, -6]);
     g.save();
     g.translate(39, -8);
+    staffSpark(g, v, 0, 0);
     g.rotate(t * 1.6);
     g.shadowColor = c;
     g.shadowBlur = 9;
@@ -536,7 +535,13 @@ export function paintHero(g, a, time, pose, dead = false) {
     [base, light, steel, glint, trim] = styles[id] || styles.warrior;
   const drawAge = time - (a.bowAt ?? -10),
     drawing = id === 'ranger' && drawAge >= 0 && drawAge < 0.29;
-  if (id === 'ranger') pose = drawing ? a.bowAim : a.face || 0;
+  if (id === 'ranger' && !a.posedForPortrait) pose = drawing ? (a.bowAim ?? a.face ?? 0) : a.face || 0;
+  const casting = id === 'mage' || id === 'necromancer' || id === 'hemomancer';
+  if (casting && a.swordSwing > 0) {
+    const f = Math.min(1, a.swordSwing / 0.24);
+    // Point at the target on launch, then ease the wrist back to rest.
+    pose = (a.swordAim ?? a.face ?? 0) + 0.18 * Math.sin(f * Math.PI) - 0.48 * (1 - f) ** 2;
+  }
   const face = drawing ? pose : a.face || 0,
     dir = Math.cos(face) < 0 ? -1 : 1,
     turn = Math.abs(Math.cos(face)),
@@ -568,32 +573,34 @@ export function paintHero(g, a, time, pose, dead = false) {
     stalker: id === 'shadowstalker',
     hemo: id === 'hemomancer',
     ranger: id === 'ranger',
+    bow: id === 'ranger' ? bowFrame(drawAge) : null,
     fem: a.bodyId === 'female',
     race: a.raceId || 'human',
-    hair: (() => {
-      const tones = raceOf(a).hair || ['#32202b'];
-      return tones[hashString((a.raceId || '') + (a.bodyId || '') + id) % tones.length];
-    })(),
+    ...appearance(a),
   };
+  if (a.look?.chest?.rarity === 'Poor' || !a.look?.chest) v.cloth = v.dye;
   const b = brushes(g),
     { p, ramp, oval, jewel } = b;
   const angle = dir === 1 ? pose : Math.PI - pose;
   g.save();
   g.lineJoin = 'round';
-  g.scale(dir, 1);
-  const gripX = (v.ranger ? 23 : 15) * Math.cos(angle) + 2 * Math.sin(angle),
-    gripY = -4 + (v.ranger ? 23 : 15) * Math.sin(angle) - 2 * Math.cos(angle);
+  const [width, height] = bodies[v.race] || bodies.human;
+  g.translate(0, 18 * (1 - height));
+  g.scale(dir, height);
+  const wristHeight = -4 - 1.4 * Math.abs(Math.sin(a.walkCycle || 0)) * run;
+  const glide = casting ? Math.sin(swing * Math.PI) * 4 : 0;
   function sword() {
     if (dead) return;
     g.save();
-    g.translate(0, -4 - 1.4 * Math.abs(Math.sin(a.walkCycle || 0)) * run);
+    g.translate(0, wristHeight);
     g.rotate(angle);
+    if (glide) g.translate(glide, 0);
     if (dir < 0) g.scale(1, -1);
     weapon(g, b, v);
     g.restore();
   }
   if (!dead) {
-    if (v.warrior)
+    if (v.warrior && a.look?.shoulders)
       for (const s of [-1, 1]) {
         g.save();
         g.scale(s, 1);
@@ -647,23 +654,32 @@ export function paintHero(g, a, time, pose, dead = false) {
     const stride = step * s,
       dx = s * (8 - turn * 2) + turn * stride * 9,
       dy = 18 - Math.max(0, s * Math.cos(phase)) * run * 7 + Math.sin(face) * stride * 3;
-    const leather = dye(a, 'legs', '#473747');
+    const leather = dye(a, 'boots', dye(a, 'legs', '#543548'));
     p('#251f30', [s * 7 - 6, -3, s * 7 + 6, -3, dx + 5, dy - 4, dx - 5, dy - 4]);
     g.save();
     g.translate(dx, dy);
     g.rotate(-stride * 0.25);
-    p(ramp(-5, -10, 10, 7, glint, leather, ink), [-6, -12, 5, -11, 5, -6, 9, -3, 9, 1, -6, 1]);
-    p(trim, [-6, -11, 5, -10, 6, -8, -6, -9], null);
+    // Cuffed boots with a rounded toe turned out in the direction of the stride.
+    g.scale(s < 0 && turn < 0.65 ? -1 : 1, 1);
+    p(ramp(-5, -11, 10, 12, glint, leather, ink), [-5.8, -11, 5, -11, 5, -6, 8, -5, 9, -2, 8, 1, -5, 1, -6, -2]);
+    p('#16111d', [-5.5, -1, 9, -1.5, 8, 1, -5, 1], null);
+    p(ramp(-5, -11, 11, 0, leather, v.dye, leather), [-6, -11.5, 5, -10.5, 5.7, -7.7, -6, -8.5], ink, 0.7);
+    p('#fff6da5c', [2, -5.5, 6, -4.8, 7, -3.4, 4, -4], null);
+    oval(3, -9, 0.8, 0.8, trim);
     g.restore();
   }
   // Female heroes are narrower in the shoulders with a waist; male heroes a little broader.
-  const breadth = (a.raceId === 'stonekin' ? 1.13 : 1) * (v.stalker ? 0.91 : 1) * (v.fem ? 0.9 : 1.04);
+  const breadth = width * (v.stalker ? 0.91 : 1) * (v.fem ? 0.9 : 1.04);
   g.save();
-  g.translate(strike * 4 + run * 1.5, -bob + 1.1 * Math.sin(t * 3.1));
-  g.rotate(run * 0.095 + strike * 0.13 + step * 0.045);
+  const brace = v.bow ? v.bow.pull * 0.12 - v.bow.kick * 0.24 : 0;
+  const bodyX = strike * 4 + run * 1.5 + brace * 9,
+    bodyY = -bob + 1.1 * Math.sin(t * 3.1),
+    lean = run * 0.095 + strike * 0.13 + step * 0.045 + brace;
+  g.translate(bodyX, bodyY);
+  g.rotate(lean);
   g.scale(breadth, 1);
   // Cuirass, split tabard and a heavy belt.
-  const plate = dye(a, 'chest', steel);
+  const plate = a.look?.chest?.rarity === 'Poor' || !a.look?.chest ? '#745443' : dye(a, 'chest', steel);
   p(
     ramp(-8, -24, 14, 25, glint, plate, ink),
     v.fem
@@ -671,11 +687,12 @@ export function paintHero(g, a, time, pose, dead = false) {
       : [-14, -16, 0, -23, 14, -16, 11, 0, 16, 7, 0, 9, -16, 7, -11, 0],
   );
   p(
-    ramp(-7, -6, 12, 19, light, v.cloth, ink),
+    ramp(-7, -6, 12, 19, light, v.dye, ink),
     [-6, -7, 6, -7, v.mage || v.necro ? 15 : 6, 10, 1, v.mage || v.necro ? 16 : 13, v.mage || v.necro ? -16 : -6, 10],
     ink,
     0.8,
   );
+  p(v.dye, [-4, 8, 0, 10, 4, 8, 4, 9, 0, 11.3, -4, 9], null);
   p(trim, [-13, -12, 1, -6, 13, -12, 12, -9, 1, -3, -13, -9], null);
   p('#432633', [-11, -2, 11, -2, 11, 3, -11, 3]);
   jewel(1, 0, 3, trim);
@@ -686,16 +703,40 @@ export function paintHero(g, a, time, pose, dead = false) {
   for (const s of [1, -1]) {
     g.save();
     g.translate(s * 17, -10);
-    const hand =
-      s > 0
-        ? { x: gripX - 17, y: gripY + 10 }
-        : drawing
-          ? {
-              x: 17 + Math.cos(angle) * (12 - 19 * Math.min(1, drawAge / 0.12)),
-              y: 5 + Math.sin(angle) * (12 - 19 * Math.min(1, drawAge / 0.12)),
-            }
-          : { x: step * 5 - 1, y: 12 + Math.sin(t * 3) * 1.3 };
-    p('#382731', [-6, 0, 5, 0, hand.x + 4, hand.y, hand.x - 4, hand.y]);
+    // Inverse torso transform keeps both hands on the moving weapon even
+    // for a short, broad hero strafing through a full draw.
+    let hand;
+    if (s > 0 || drawing) {
+      const reach = v.bow ? (s > 0 ? v.bow.grip : v.bow.hand) : glide + 15,
+        x = reach * Math.cos(angle) - bodyX,
+        y = wristHeight + reach * Math.sin(angle) - bodyY;
+      hand = {
+        x: (x * Math.cos(lean) + y * Math.sin(lean)) / breadth - s * 17,
+        y: y * Math.cos(lean) - x * Math.sin(lean) + 10,
+      };
+    }
+    if (s < 0) {
+      const idleX = step * 5 - 1,
+        idleY = 12 + Math.sin(t * 3) * 1.3 - (casting ? strike * 18 : 0);
+      if (drawing) {
+        // Reach for the nock, then lower the free arm in an arc after release.
+        const hold = v.bow.hold;
+        hand.x = idleX + (hand.x - idleX) * hold;
+        hand.y = idleY + (hand.y - idleY) * hold - Math.sin(hold * Math.PI) * 4;
+      } else hand = { x: idleX, y: idleY };
+    }
+    const elbowX = hand.x * 0.46 + 4 * s;
+    const elbowY = hand.y * 0.44 + (drawing && s < 0 ? 2 : 5);
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.quadraticCurveTo(elbowX, elbowY, hand.x, hand.y);
+    g.strokeStyle = ink;
+    g.lineWidth = 9;
+    g.lineCap = 'round';
+    g.stroke();
+    g.strokeStyle = v.cloth;
+    g.lineWidth = 6;
+    g.stroke();
     oval(hand.x, hand.y, 6, 6, ink);
     oval(hand.x, hand.y - 1, 5, 4.5, ramp(hand.x, hand.y - 6, 1, 9, glint, steel, ink));
     g.restore();
@@ -707,7 +748,7 @@ export function paintHero(g, a, time, pose, dead = false) {
   head(g, b, v);
   g.restore();
   pauldron(g, b, v, -1);
-  if (a.look?.offhand || v.warrior) {
+  if (!v.ranger && (a.look?.offhand || (v.warrior && a.look?.shoulders))) {
     const face = dye(a, 'offhand', v.cloth);
     g.save();
     g.translate(-19 + step * 3, 4);

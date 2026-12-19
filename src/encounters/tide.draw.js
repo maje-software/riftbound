@@ -1,4 +1,7 @@
 // Copper sails, tidal forests, and a crown built over a living sea.
+import {drawVesperra} from '../render/vesperra.js';
+import {townGround} from '../world/coast.js';
+import {deepWater,mosaic,embellish,drawOath} from './oaths.draw.js';
 import { gates } from '../render/veil.js';
 import { ctx as g, cam, W, H } from '../render/canvas.js';
 import { oval as o, shape as p, line as l } from '../render/horses.js';
@@ -103,7 +106,7 @@ function world() {
         x = i * 95 + f * 70,
         y = j * 86 + Math.cos(v) * 29,
         h = coast(x, y, 36);
-      if (!h) continue;
+      if (!h || townGround(x,y)) continue;
       o(x, y, 23 + f * 19, 13, '#12213426', f);
       if (f < 0.73) {
         for (let k = 0; k < 4; k++)
@@ -221,16 +224,13 @@ function raid() {
       for (const d of [-1, 1]) l(gold, 5, [x - 1850, y + d * 116], [x, y + d * 116]);
     }
     if (!vis(x, y, 780)) continue;
-    o(x, y, r, r, '#213146');
-    ring(x, y, r, '#c1976a', 16);
-    for (let j = 0; j < 32; j++) {
-      const a = (j * tau) / 32,
-        u = Math.cos(a),
-        v = Math.sin(a);
-      l('#40516a', 2, [x + u * 80, y + v * 80], [x + u * r, y + v * r]);
-      o(x + u * 610, y + v * 610, 9, 9, j % 4 ? gold : aqua);
+    mosaic(i,h);
+    for(let j=0;j<32;j++) {
+      const a=j*tau/32,u=Math.cos(a),v=Math.sin(a);
+      const x1=x+u*610,y1=y+v*610;
+      if(j%4===0)glow(x1,y1,39,aqua,.37);
+      o(x1,y1,7,7,j%4?gold:aqua);
     }
-    for (let j = 1; j < 7; j++) ring(x, y, j * 100, '#526078', 3);
     if (i === 2 && (sea.mode === 'break' || sea.mode === 'clear' || (sea.mode === 'battle' && sea.breakTime < 0))) {
       const t = sea.mode === 'break' ? 1 - sea.breakTime / 3.8 : 1;
       for (let j = 0; j < 19; j++) {
@@ -252,7 +252,7 @@ function raid() {
       }
       glow(x, y, 180 * t, '#dd1961', 0.86);
       o(x, y, 104 * t, 78 * t, '#110d24');
-      if (sea.mode === 'clear') plaque('E · LAST HARBOUR', x, y + 40, aqua);
+      if (sea.mode === 'clear') plaque('E · SHADOW WASTES', x, y + 40, aqua);
     }
     if (i < 2 && sea.stage === i) plaque('SEALED', x + 580, y, gold);
   }
@@ -263,10 +263,11 @@ export function tideScene() {
   const raidHere = player.y > 10000;
   g.fillStyle = raidHere ? '#110f24' : '#194860';
   g.fillRect(0, 0, W, H);
+  if (raidHere) deepWater();
   g.save();
   g.translate(-cam.x, -cam.y);
-  if (raidHere) raid();
-  else world();
+  if (raidHere) { raid(); drawOath(); }
+  else {world();drawVesperra();}
   drawShapes(vis);
   drawCombat(vis);
   drawParty();
@@ -355,6 +356,10 @@ export function tideMob(e) {
       o(0, -25, 32, 21, c);
       o(0, -25, 7, 19, ink);
     }
+  }
+  if(i>=0){
+    embellish(i,t,c,e.wind?22:0);
+    if (sea.oath==='exposed') {ring(0,-12,88+3*Math.sin(t*5),aqua,3);glow(0,-15,115,aqua,.25)}
   }
   if (e.wind > 0) glow(0, -16, 56, c, 0.64);
   g.restore();

@@ -1,6 +1,6 @@
 // Casting the five abilities and their projectiles.
 import { statTotals } from './progress.js';
-import { extraCast } from './armory.js';
+import { extraCast, primaryEcho } from './armory.js';
 import { pocketAt } from '../core/constants.js';
 import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
 import { clamp, segmentHitsCircle } from '../core/math.js';
@@ -76,7 +76,7 @@ export function cast(index = 0) {
   }
   const oldX = player.x,
     oldY = player.y;
-  KITS[origin][i]({
+  kits()[origin][i]({
     dx,
     dy,
     tal,
@@ -89,9 +89,10 @@ export function cast(index = 0) {
     },
   });
   extraCast(i, sk.path, oldX, oldY);
+  if (i === 0) primaryEcho();
   uiChanged('skills');
 }
-const KITS = { warrior, necromancer, mage, shadowstalker, hemomancer, ranger };
+const kits = () => ({ warrior, necromancer, mage, shadowstalker, hemomancer, ranger });
 // Healing shared by every class's fourth ability; share = how much of the full heal this class gets.
 function mend(share, extra, tal) {
   const heal =

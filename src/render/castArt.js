@@ -1,0 +1,223 @@
+// Visual-only timing curves and class silhouettes for attacks, impacts and ultimates.
+import { ultimates } from '../player/ultimates.js';
+const tau = Math.PI * 2;
+const ice = '#edffff';
+const clamp = (v) => Math.max(0, Math.min(1, v));
+const ease = (t) => t * t * (3 - 2 * t);
+function fleck(g, x, y, r, c, angle = 0) {
+  const dx = r * Math.cos(angle),
+    dy = r * Math.sin(angle);
+  g.beginPath();
+  g.moveTo(x - dx, y - dy);
+  g.lineTo(x - dy * 0.24, y + dx * 0.24);
+  g.lineTo(x + dx, y + dy);
+  g.lineTo(x + dy * 0.24, y - dx * 0.24);
+  g.closePath();
+  g.fillStyle = c;
+  g.fill();
+}
+function glimmer(g, x, y, r, c) {
+  fleck(g, x, y, r, c);
+  fleck(g, x, y, r * 0.86, c, Math.PI / 2);
+  fleck(g, x, y, r * 0.6, ice);
+}
+function filament(g, colour, width, x, y, u, v, h, k) {
+  g.lineCap = 'round';
+  g.strokeStyle = colour;
+  g.lineWidth = width;
+  g.beginPath();
+  g.moveTo(x, y);
+  g.quadraticCurveTo(u, v, h, k);
+  g.stroke();
+}
+// Release time matches player/abilities/ranger.js. The grip and string are
+// computed once for the bow, free hand, nock and both bending limbs.
+export function bowFrame(age) {
+  const fired = age >= 0.12,
+    elapsed = age - 0.12;
+  const pull = age < 0 ? 0 : fired ? Math.exp(-elapsed * 33) * Math.cos(elapsed * 80) : ease(clamp(age / 0.12));
+  const recoil = fired ? Math.sin(elapsed * 44) * Math.exp(-elapsed * 16) : 0;
+  const grip = 24 + pull * 3.6 - recoil * 3.8;
+  const draw = fired ? ease(clamp((elapsed - 0.026) / 0.144)) : 0;
+  const string = -11 - 21 * pull;
+  return {
+    grip,
+    pull,
+    string,
+    tip: -11 - pull * 6,
+    span: 31 - pull * 4,
+    hand: fired ? (-8 - 8 * recoil) * (1 - draw) + 13 * draw : grip + string,
+    reload: fired ? ease(clamp((elapsed - 0.094) / 0.068)) : 1,
+    hold: fired ? 1 - ease(clamp((elapsed - 0.064) / 0.106)) : ease(clamp(age / 0.043)),
+    kick: recoil,
+    burst: fired ? clamp(1 - elapsed / 0.13) : 0,
+  };
+}
+export function bowString(g, b, c) {
+  if (!b.burst) return;
+  g.save();
+  g.globalAlpha *= b.burst;
+  const reach = 21 + 14 * (1 - b.burst);
+  for (const d of [-1, 1]) {
+    filament(g, c, 1.9, 1, d * 23, reach * 0.7, d * 19, reach * 0.8, d * 3);
+    fleck(g, reach - 5, d * (9 + 8 * (1 - b.burst)), 11, '#ecffc5', -d * 0.17);
+  }
+  glimmer(g, 11, 0, 12 * b.burst, '#ffffaa');
+  g.restore();
+}
+// A spell leaves a short rotating seal. Its centre remains attached to the
+// staff head, so aiming up or across the body never detaches the effect.
+export function staffSpark(g, v, x, y) {
+  if (v.swing <= 0) return;
+  const t = 1 - v.swing,
+    rad = 9 + 18 * (1 - v.swing * v.swing);
+  g.save();
+  g.translate(x, y);
+  g.globalAlpha *= Math.min(1, v.swing * 2.2);
+  g.scale(0.67, 1);
+  g.rotate(t * 2.5);
+  const colour = v.hemo ? '#ff3758' : v.mage ? '#91edf9' : '#8ffdaf';
+  const count = v.hemo ? 4 : v.mage ? 6 : 3;
+  for (let j = 0; j < count; j++) {
+    g.rotate(tau / count);
+    g.beginPath();
+    g.arc(0, 0, rad, 0.12, tau / count - 0.16);
+    g.lineWidth = 2;
+    g.strokeStyle = colour;
+    g.stroke();
+    if (v.necro && !v.hemo) filament(g, colour, 3, rad, 0, rad * 1.4, -rad * 0.8, 0, -rad * 0.47);
+    else fleck(g, rad, 0, 5, ice, Math.PI / 2);
+  }
+  glimmer(g, 0, 0, 17 * v.swing, colour);
+  g.restore();
+}
+// Impact sparks belong to the target. The game already sends hit timers
+// for each enemy, so guest views never need to infer where the shot landed.
+export function contact(g, e) {
+  if (!(e.hit > 0 && e.hit <= 0.16)) return;
+  const u = 1 - e.hit / 0.16,
+    r = Math.min(42, e.r || 18);
+  g.save();
+  g.translate(e.x, e.y - r * 0.28);
+  g.globalAlpha *= 1 - u * u;
+  for (let k = 0; k < 6; k++) {
+    const a = (k * tau) / 6 + (e.hx || e.x) * 0.123,
+      dist = r * (0.4 + u) + 4;
+    fleck(g, Math.cos(a) * dist, Math.sin(a) * dist, 3 + 6 * (1 - u), k % 2 ? ice : '#ffd174', a);
+  }
+  if (u < 0.55) glimmer(g, 0, 0, 14 * (1 - u), '#ffdf91');
+  g.restore();
+}
+export function fallingStone(g, x, y, k, r) {
+  g.save();
+  // The impact circle stays unobstructed as the fireball accelerates.
+  g.strokeStyle = '#ffdf83';
+  g.lineWidth = 2;
+  for (let j = 0; j < 8; j++) {
+    const a = (j * tau) / 8 + k * 0.66;
+    g.beginPath();
+    g.arc(0, 0, r * 0.92, a, a + 0.4);
+    g.stroke();
+  }
+  g.translate(x, y);
+  for (let i = -2; i <= 2; i++) {
+    const off = i * 8,
+      dy = -170 + Math.abs(i) * 28 + 14 * Math.sin(k * 33 + i);
+    filament(g, i % 2 ? '#fd7329ad' : '#ffc145b8', 14, off, 0, off - 28, -65, off + dy * 0.42, dy);
+    glimmer(g, off + dy * 0.43, dy, 5, '#ffea9b');
+  }
+  g.rotate(k * 5);
+  g.fillStyle = '#762c29';
+  g.strokeStyle = '#ffbf63';
+  g.lineWidth = 3;
+  g.beginPath();
+  for (let i = 0; i < 9; i++) {
+    const a = (i * tau) / 9,
+      d = i % 2 ? 26 : 21;
+    g.lineTo(d * Math.cos(a), d * Math.sin(a));
+  }
+  g.closePath();
+  g.fill();
+  g.stroke();
+  for (let j = 0; j < 4; j++) {
+    g.rotate(1.61);
+    filament(g, '#fa6630', 4, -12, 19, -8, 10, 1, 6);
+    fleck(g, -13, 5, 9, '#e4472b', 0.4);
+  }
+  g.restore();
+}
+// One silhouette per field. These are short, sparse bursts, keeping hostile
+// warning circles visible under the effects of a full party.
+export function ultimateMark(g, f, u, rad) {
+  const key = f.color;
+  const spikes = key === ultimates.warrior[3],
+    wings = key === ultimates.ranger[3],
+    icy = key === ultimates.mage[3];
+  const fangs = key === ultimates.necromancer[3],
+    shade = key === ultimates.shadowstalker[3],
+    blood = key === ultimates.hemomancer[3];
+  if (!(spikes || wings || icy || fangs || shade || blood)) return false;
+  g.save();
+  g.globalAlpha *= 0.83;
+  if (spikes) {
+    for (let i = 0; i < 12; i++) {
+      g.rotate(tau / 12);
+      g.beginPath();
+      g.moveTo(rad * 0.17, 0);
+      g.lineTo(rad * 0.34, 8);
+      g.lineTo(rad * 0.59, -12);
+      g.lineTo(rad * 0.76, 3);
+      g.lineTo(rad * 0.98, 0);
+      g.strokeStyle = '#321c25';
+      g.lineWidth = 6;
+      g.stroke();
+      g.strokeStyle = '#ffcd72';
+      g.lineWidth = 2.5;
+      g.stroke();
+      fleck(g, rad * 0.68, -17 * Math.sin(u * Math.PI), 10, key, 0.65 * i);
+    }
+  } else if (wings) {
+    for (let j = 0; j < 8; j++) {
+      const x = (j % 2 ? -1 : 1) * (25 + Math.floor(j * 0.5) * 0.2 * rad),
+        y = -135 * (1 - u) + j * 9;
+      const spread = (1 - u) * 26 * (j % 2 ? -1 : 1);
+      filament(g, '#d9ff9c', 1.9, x + spread, y - 46, x + spread * 0.5, y - 22, x, y);
+      fleck(g, x, y, 10, ice, 1.57 + Math.atan2(spread, 50));
+    }
+  } else if (icy) {
+    for (let j = 0; j < 3; j++) {
+      g.rotate(tau / 3 + u * 0.3);
+      g.strokeStyle = '#a8fcff';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.ellipse(0, 0, rad * 0.69, rad * 0.22, 0, 0, tau);
+      g.stroke();
+      const a = u * 9;
+      glimmer(g, Math.cos(a) * rad * 0.69, Math.sin(a) * rad * 0.22, 14, ice);
+    }
+  } else if (shade) {
+    for (let j = 0; j < 6; j++) {
+      const a = (tau * j) / 6 + u * 1.1;
+      const x = rad * 0.57 * Math.cos(a),
+        y = rad * 0.57 * Math.sin(a);
+      fleck(g, x, y, rad * 0.52, key, a + 0.35);
+      fleck(g, x, y, rad * 0.46, '#ffedf9', a + 0.35);
+    }
+  } else {
+    for (let j = 0; j < 9; j++) {
+      const a = (tau * j) / 9 + u * 0.4;
+      const x = rad * 0.62 * Math.cos(a),
+        y = rad * 0.59 * Math.sin(a);
+      if (blood) {
+        filament(g, key, 3, x, y, x - 21, y - 51 * u, x, y - 90 * u);
+        glimmer(g, x, y - 90 * u, 10, '#ffb7b1');
+      } else {
+        const v = 50 * Math.sin(u * Math.PI);
+        for (let d = -1; d <= 1; d++)
+          filament(g, d === 0 ? '#e4ffd3' : key, 3, x, y, x + d * 7, y - v * 0.75, x + d * 10, y - v + Math.abs(d) * 9);
+      }
+    }
+  }
+  g.restore();
+  return true;
+}

@@ -224,7 +224,7 @@ export const WANDERERS = [
   {
     id: 'widow',
     name: 'The Toll-Widow',
-    title: 'Trades in dust',
+    title: 'March outfitter',
     x: far(18900) + 330,
     y: far(4350) + 190,
     vendor: 'grave',
@@ -232,7 +232,7 @@ export const WANDERERS = [
     look: { coat: '#26363a', trim: '#8fffe0', face: 'skull', hair: '#e8e4d8', hat: 'hood', hatColor: '#1c2a2e', aura: '#8fffe0' },
     lines: [
       [
-        'My husband’s out there, marching in the fourth rank. I see him go past about twice a year. When you put any of them to rest, bring me the dust and I’ll trade you for it.',
+        'My husband’s out there, marching in the fourth rank. I see him go past about twice a year. When you put any of them to rest, take the gold you find and I’ll fit you out for the road home.',
       ],
     ],
   },

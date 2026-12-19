@@ -1,4 +1,5 @@
 // How elite enemies look: knights, beasts, wraiths, golems, riders, the bone wyrm. Their data: enemies/roster.js.
+import { crabber, lantern, helmsman } from './wreckfolk.js';
 import { moth, mirrorback, orris } from './moonglass.js';
 import { clamp } from '../core/math.js';
 import { mouseWorld, state } from '../core/state.js';
@@ -339,6 +340,9 @@ export function drawTrialSpirit(kind, t, hit, act) {
   else paintWraith(kind === 1 ? 'weaver' : 'reaper', t, hit, act);
 }
 const PAINT = {
+  crabber,
+  lantern,
+  helmsman,
   glassmoth: moth,
   shardling: mirrorback,
   orris,
@@ -346,7 +350,7 @@ const PAINT = {
   ...{ demon: paintDemon, wyrm: paintWyrm, rider: paintRider },
 };
 const WIDE = { wyrm: 40, rider: 26 },
-  TALL = { glassmoth: 62, orris: 64, wyrm: 34, rider: 66 };
+  TALL = { crabber: 58, lantern: 72, helmsman: 92, glassmoth: 62, orris: 64, wyrm: 34, rider: 66 };
 export function drawElite(e) {
   const d = ROSTER[e.type],
     s = d.size,

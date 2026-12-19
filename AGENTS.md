@@ -312,3 +312,16 @@ Anything placed on the map must pass `landClear()` (`world/city.js`): not in wat
 * `world/tide.js` and `world/coast.js` define the ferry, coastline and crossings. `encounters/tide.js` runs the watch, beacons and the Sunken Crown. `encounters/tide.draw.js` paints the continent and the raid.
 * `core/scout.js` holds local camera focus. `render/survey.js` stores the discovery grid and draws fog. Camera moves must never grant map progress.
 * Gear affinity is in `items/attributes.js`. Spend gold through `items/loot.js`. `ui/medallions.js` builds spell seals and hero portraits. Conversations use a silent quest folio.
+
+## Horizons
+
+| Feature | Code |
+| --- | --- |
+| Character creation, saved palette and anatomy | `ui/atelier.js`, `player/appearance.js`, `render/ancestry.js` |
+| Spell seals and casting effects | `ui/illuminations.js`, `render/castArt.js` |
+| Specialisation perks, armour and masterwork upgrades | `items/regalia.js`, `ui/armours.js` |
+| Landing validation for debug map travel | `player/mapJump.js`, `ui/itineraries.js` |
+| Sunken Crown seal phases and floor art | `encounters/oaths.js`, `encounters/oaths.draw.js` |
+| Vesperra population and voyages | `quests/book/vesperra.js`, `quests/book/crossroads.js`, `quests/cast/vesperra.js`, `quests/shipwreck.js`, `render/vesperra.js`, `render/wreckfolk.js` |
+| Sky challenges, underground bells and map layers | `world/resonance.js`, `render/aerie.js`, `render/bellworks.js`, `render/realmChart.js` |
+| Towns, roads and peaks | `render/hamlets.js`, `render/bestiary.js`, `render/caravan.js`, `render/highlands.js` |

@@ -1,9 +1,11 @@
 // The small map in its frame (drag its corner for another size, wheel to zoom, click to mark a place) and the atlas on G.
+import { mountTrails } from './itineraries.js';
 import { look, focus, chartKey, survey } from '../core/scout.js';
 import { records, showTarget } from './tracker.js';
-import { frontSettings, openFrontPanel, persistFrontSettings } from './frontierPanel.js';
+import { closeFrontPanel, frontSettings, openFrontPanel, persistFrontSettings } from './frontierPanel.js';
 import { queueAction } from '../core/actions.js';
 import { OVERWORLD_WIDTH, world } from '../core/constants.js';
+import { groundY, layerTop } from '../world/layers.js';
 import { clamp } from '../core/math.js';
 import { player, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
@@ -48,10 +50,18 @@ const placeAt = (e, el, v) => {
   };
 };
 
+function jumpTo(at) {
+  closeFrontPanel();
+  survey.focus = null;
+  queueAction({ type: 'mapJump', chart: chartKey(), x: at.x, y: at.y });
+  atlas.scale = 0;
+  atlas.zoom = null;
+  delete atlas.previous;
+}
 // ---- The atlas: the same map, large. Drag to move, wheel to zoom, click a diamond to travel --------------------------------
 const atlas = { x: 0, y: 0, scale: 0, shown: [], zoom: null }; // zoom: where the wheel is taking us { scale, px, py }
 export function focusAtlas(p) {
-  Object.assign(atlas, { x: p.x, y: p.y, scale: 0.15, zoom: null });
+  Object.assign(atlas, { x: p.x, y: groundY(p.y), scale: 0.15, zoom: null, chart: chartKey() });
 }
 export function mountAtlas(el, travel) {
   if (el.querySelector('.mapReset'))
@@ -103,6 +113,12 @@ export function mountAtlas(el, travel) {
   };
   requestAnimationFrame(paint);
   let drag = null;
+  mountTrails(el, chartKey(), (target) => {
+    showTarget(null, pin);
+    pin.at = target;
+    focusAtlas(target);
+    moved = true;
+  });
   const under = (e) => {
     const r = c.getBoundingClientRect(),
       x = (e.clientX - r.left) * (c.width / r.width),
@@ -120,7 +136,8 @@ export function mountAtlas(el, travel) {
     };
   };
   c.onpointerdown = (e) => {
-    drag = { x: e.clientX, y: e.clientY, moved: false };
+    if (e.button !== 0) return;
+    drag = { x: e.clientX, y: e.clientY, moved: false, jump: e.shiftKey };
     c.setPointerCapture(e.pointerId);
   };
   c.onpointermove = (e) => {
@@ -137,19 +154,26 @@ export function mountAtlas(el, travel) {
       }
     }
     const s = under(e);
-    tip.style.display = s ? 'block' : 'none';
-    c.style.cursor = s?.waypoint || s?.task ? 'pointer' : 'grab';
-    if (s) {
+    tip.style.display = e.shiftKey || s ? 'block' : 'none';
+    c.style.cursor = e.shiftKey ? 'crosshair' : s?.waypoint || s?.task ? 'pointer' : 'grab';
+    if (s || e.shiftKey) {
       const r = el.getBoundingClientRect();
-      tip.textContent = s.name + (s.waypoint ? ' · click to travel' : '');
+      const to = placeAt(e, c, atlas);
+      tip.textContent = e.shiftKey
+        ? 'Jump · ' + Math.round(to.x) + ' / ' + Math.round(to.y)
+        : s.name + (s.waypoint ? ' · click to travel' : '');
       tip.style.left = Math.max(0, Math.min(e.clientX - r.left + 14, r.width - tip.offsetWidth - 9)) + 'px';
       tip.style.top = Math.max(0, Math.min(e.clientY - r.top + 12, r.height - tip.offsetHeight - 9)) + 'px';
     }
   };
+  c.onpointercancel = () => {
+    drag = null;
+  };
   c.onpointerup = (e) => {
     const d = drag;
     drag = null;
-    if (!d || d.moved) return;
+    if (!d || d.moved || e.button !== 0) return;
+    if (d.jump && atlas.scale > 0) return jumpTo(placeAt(e, c, atlas));
     const s = under(e);
     if (s?.task)
       showTarget(
@@ -159,9 +183,9 @@ export function mountAtlas(el, travel) {
     else if (s?.waypoint) travel(s.waypoint);
     else
       pin.at =
-        pin.at && Math.hypot(pin.at.x - placeAt(e, c, atlas).x, pin.at.y - placeAt(e, c, atlas).y) < 400
+        pin.at && Math.hypot(pin.at.x - placeAt(e, c, atlas).x, groundY(pin.at.y) - placeAt(e, c, atlas).y) < 400
           ? null
-          : placeAt(e, c, atlas);
+          : { ...placeAt(e, c, atlas), y: placeAt(e, c, atlas).y + layerTop(player.y) };
   };
 }
 // Runs once at startup, called by main.js.
@@ -190,9 +214,14 @@ export function setupMapFrame() {
   frame.addEventListener('contextmenu', (e) => e.preventDefault());
   // Left click scouts; right click walks there, as on the field.
   canvas.addEventListener('pointerdown', (e) => {
-    if (!onMap() && chartKey() !== 'tide') return;
     const at = placeAt(e, canvas, view);
-    if (e.button === 2) queueAction({ type: 'moveTo', ...at });
+    if (e.shiftKey && e.button === 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      return jumpTo(at);
+    }
+    if (!['ground', 'sky', 'deep', 'tide'].includes(chartKey())) return;
+    if (e.button === 2) queueAction({ type: 'moveTo', x: at.x, y: at.y + layerTop(player.y) });
     else if (e.button === 0) {
       look(at);
       e.preventDefault();

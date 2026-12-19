@@ -226,13 +226,11 @@ export function drawParty() {
       coral = a.coralUntil > t,
       pearl = a.pearlUntil > t;
     if (!hull && !coral && !pearl && !(a.gyreUntil > t)) continue;
-    const f = hull
-      ? (a.hullUntil - t) / 1.3
-      : coral
-        ? a.coralUntil - t
-        : pearl
-          ? (a.pearlUntil - t) / 0.92
-          : (a.gyreUntil - t) / 0.78;
+    // A guest can briefly receive a proc before its local clock reaches the host tick.
+    const f = Math.min(
+      1,
+      hull ? (a.hullUntil - t) / 1.3 : coral ? a.coralUntil - t : pearl ? (a.pearlUntil - t) / 0.92 : (a.gyreUntil - t) / 0.78,
+    );
     ctx.save();
     ctx.translate(a.x, a.y - 12);
     ctx.globalAlpha = f;

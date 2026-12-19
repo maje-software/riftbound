@@ -1,5 +1,6 @@
 // The Skyreach: the land far below, clouds, floating islands, wind rings, sky whales and birds.
-import { OVERWORLD_WIDTH, SKY, world } from '../core/constants.js';
+import { firmament, airship, islandArt, navigation } from './aerie.js';
+import { OVERWORLD_WIDTH, SKY } from '../core/constants.js';
 import { clamp, hash2 } from '../core/math.js';
 import { player, state } from '../core/state.js';
 import { progress } from '../player/progress.js';
@@ -7,7 +8,7 @@ import { drawCombat, drawParty, drawTradersAndChests } from './actors.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { drawPerson } from './people.js';
 import { setShakeValue, shake } from './effects.js';
-import { groundTextures, terrainCanvas, terrainStep } from './ground.js';
+import { terrainCanvas } from './ground.js';
 import { drawLantern } from './rivers.js';
 import { layerOf } from '../world/layers.js';
 import { aeris, islandEdge, islands, windRings } from '../world/sky.js';
@@ -57,52 +58,13 @@ function cloudLayer(count, depth, size, alpha, speed, seed) {
   }
   ctx.globalAlpha = 1;
 }
-// The real map, small and hazy, right under your feet.
-function drawLandBelow() {
-  const scale = 0.5,
-    px = cam.x + W / 2,
-    py = cam.y + H / 2 - SKY;
-  ctx.fillStyle = '#6fa3d8';
-  ctx.fillRect(cam.x - 30, cam.y - 30, W + 60, H + 60);
-  ctx.drawImage(
-    groundTextures[0],
-    0,
-    0,
-    OVERWORLD_WIDTH / terrainStep,
-    world.h / terrainStep,
-    cam.x + W / 2 - px * scale,
-    cam.y + H / 2 - py * scale,
-    OVERWORLD_WIDTH * scale,
-    world.h * scale,
-  );
-  // The edges of the world dissolve in haze.
-  const left = cam.x + W / 2 - px * scale,
-    top = cam.y + H / 2 - py * scale,
-    right = left + OVERWORLD_WIDTH * scale,
-    bottom = top + world.h * scale;
-  for (const [x1, y1, x2, y2] of [
-    [left, 0, left + 420, 0],
-    [right, 0, right - 420, 0],
-    [0, top, 0, top + 420],
-    [0, bottom, 0, bottom - 420],
-  ]) {
-    const g = ctx.createLinearGradient(x1, y1, x2, y2);
-    g.addColorStop(0, '#6fa3d8');
-    g.addColorStop(1, '#6fa3d800');
-    ctx.fillStyle = g;
-    ctx.fillRect(cam.x - 30, cam.y - 30, W + 60, H + 60);
-  }
-  ctx.fillStyle = 'rgba(126,176,226,.45)';
-  ctx.fillRect(cam.x - 30, cam.y - 30, W + 60, H + 60);
-}
-
 // ---- Islands ---------------------------------------------------------------------------------------------
 const baked = new Map(),
-  BAKE = 0.7;
+  BAKE = 1;
 const PALETTE = {
-  sanctum: { top: '#7fc07a', light: '#b5dd8f', rock: '#8f8199' },
-  meadow: { top: '#6fb26a', light: '#a8d67c', rock: '#85715f' },
-  ruin: { top: '#8aa27c', light: '#bcc79a', rock: '#7c7a84' },
+  sanctum: { top: '#298684', light: '#7cd699', rock: '#695193' },
+  meadow: { top: '#629752', light: '#add666', rock: '#744769' },
+  ruin: { top: '#b37151', light: '#ffb96a', rock: '#7c5260' },
   crystal: { top: '#6f9fb8', light: '#a9d7e6', rock: '#586b93' },
   storm: { top: '#5a6288', light: '#8089b8', rock: '#3f4262' },
 };
@@ -139,6 +101,28 @@ function bakeIsland(o) {
     g.fillStyle = `rgba(20,18,48,${0.16 + k * 0.055})`;
     g.fill();
   }
+  // The underside fractures along the actual contour, catching warm top light.
+  for (let i = 0; i < 25; i++) {
+    const a = ((i + 0.28) * Math.PI) / 25,
+      x = Math.cos(a) * islandEdge(o, a),
+      y = Math.sin(a) * islandEdge(o, a);
+    const endX = x * (0.5 + hash2(i, o.seed) * 0.4),
+      depth = o.r * (0.21 + 0.56 * hash2(i + 40, o.seed)) * (0.3 + 0.7 * Math.sin(a));
+    const w = o.r * 0.11;
+    for (const d of [-1, 1]) {
+      g.fillStyle = d < 0 ? p.rock : '#332e58';
+      g.beginPath();
+      g.moveTo(x - w * d, y - 6);
+      g.lineTo(x, y - 3);
+      g.lineTo(endX, y + depth);
+      g.lineTo(x - w * d, y + depth * 0.36);
+      g.fill();
+    }
+    if (i % 4 === 1) {
+      dot(endX, y + depth * 0.76, 1.6, 6, '#8fe2ff');
+      dot(endX + 6, y + depth + 8, 2, 3, '#d1fdff');
+    }
+  }
   for (let i = 0; i < 16; i++) {
     const a = 0.35 + (i / 16) * 2.45,
       e = islandEdge(o, a),
@@ -155,7 +139,11 @@ function bakeIsland(o) {
   g.fillStyle = '#5d4a45';
   g.fill();
   shape(1, 0);
-  g.fillStyle = p.top;
+  const wash = g.createLinearGradient(-o.r, -o.r, o.r, o.r);
+  wash.addColorStop(0, p.light);
+  wash.addColorStop(0.39, p.top);
+  wash.addColorStop(1, p.rock);
+  g.fillStyle = wash;
   g.fill();
   g.save();
   g.clip();
@@ -167,6 +155,20 @@ function bakeIsland(o) {
     dot(Math.cos(a) * r, Math.sin(a) * r, s, s * 0.6, i % 3 ? p.light : p.rock);
   }
   g.globalAlpha = 1;
+  // Mica and flagstones. Twisting gullies cut across the older sky islands.
+  for (let j = 0; j < 124; j++) {
+    const x = (hash2(j, o.seed + 41) * 2 - 1) * o.r,
+      y = (hash2(j, o.seed + 817) * 2 - 1) * o.r;
+    const k = 3 + hash2(j, 5) * 21;
+    g.fillStyle = j % 2 ? '#24203e28' : '#fff9bd2f';
+    g.beginPath();
+    g.moveTo(x - k, y - 3);
+    g.lineTo(x + k * 0.2, y - k * 0.47);
+    g.lineTo(x + k, y);
+    g.lineTo(x + k * 0.32, y + k * 0.47);
+    g.lineTo(x - k * 0.8, y + 6);
+    g.fill();
+  }
   for (let i = 0; i < 150; i++) {
     const a = hash2(i, o.seed + 3) * 6.283,
       r = Math.sqrt(hash2(i, o.seed + 4)) * o.r * 0.95,
@@ -186,8 +188,26 @@ function bakeIsland(o) {
   }
   if (o.kind === 'sanctum') {
     // A round terrace with a star of inlaid stone.
-    dot(0, 0, 178, 150, '#d9d2c4');
-    dot(0, 0, 164, 137, '#bfb6ad');
+    for (let i = 0; i < 32; i++) {
+      const a = (i * Math.PI) / 16;
+      g.save();
+      g.rotate(a);
+      g.fillStyle = i % 2 ? '#20314c' : '#182749';
+      g.strokeStyle = '#bf914b';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(148, -20);
+      g.lineTo(i % 4 ? 206 : 244, 0);
+      g.lineTo(148, 20);
+      g.fill();
+      g.stroke();
+      g.restore();
+    }
+    dot(0, 0, 178, 150, '#f2daa2');
+    dot(0, 0, 168, 142, '#694758');
+    dot(0, 0, 162, 136, '#4c5574');
+    dot(0, 0, 139, 117, '#283855');
+    dot(0, 0, 121, 103, '#3c8095');
     g.strokeStyle = '#f2e6ba';
     g.lineWidth = 5;
     for (let k = 0; k < 8; k++) {
@@ -212,6 +232,7 @@ function bakeIsland(o) {
     return { x: Math.cos(a) * r, y: Math.sin(a) * r, i };
   }).sort((a, b) => a.y - b.y);
   for (const t of things) {
+    if (o.kind === 'sanctum' && (t.y < -40 || Math.hypot(t.x - 210, t.y) < 83)) continue;
     const tall = 34 + hash2(t.i, o.seed + 9) * 34;
     dot(t.x + 4, t.y + 4, 18, 7, '#16243a44');
     if (o.kind === 'crystal' || o.kind === 'storm') {
@@ -250,12 +271,29 @@ function bakeIsland(o) {
       g.quadraticCurveTo(t.x + 2, t.y - tall * 0.5, t.x + 12, t.y - tall);
       g.stroke();
       const leaf = [
-        ['#e58fb6', '#ffc3da'],
-        ['#5fa565', '#9fd987'],
-        ['#f0f3ff', '#ffffff'],
+        ['#783659', '#c9588b', '#fa91b6', '#ffded2'],
+        ['#1f5551', '#318771', '#92cc76', '#fff8ad'],
+        ['#614e8d', '#a497d7', '#ddcef5', '#fffced'],
       ][t.i % 3];
-      for (let k = 0; k < 6; k++)
-        dot(t.x + 12 + (hash2(k, t.i) - 0.5) * 44, t.y - tall - 6 + (hash2(k, t.i + 9) - 0.5) * 24, 17, 13, leaf[+(k > 2)]);
+      const crown = t.y - tall;
+      for (const d of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(t.x + 6, crown + tall * 0.42);
+        g.lineTo(t.x + 12 + d * 16, crown - 4);
+        g.stroke();
+      }
+      const buds = Array.from({ length: 8 }, (_, k) => [
+        t.x + 10 + (hash2(k, t.i) - 0.5) * 41,
+        crown - 1 - k * 2 + hash2(k, t.i + 2) * 15,
+        10 + hash2(k, o.seed + t.i) * 7,
+      ]);
+      for (const [x, y, r] of buds) dot(x, y + 3, r + 2, r * 0.85 + 2, leaf[0]);
+      for (const [x, y, r] of buds) {
+        dot(x, y, r, r * 0.85, leaf[1]);
+        dot(x - 2, y - 4, r - 2, r * 0.62, leaf[2]);
+        dot(x - 6, y - 6, 3, 2, leaf[3]);
+        dot(x - 1, y - 8, 1.5, 1.5, leaf[3]);
+      }
     }
   }
   return { c, w, h, dx: w / 2, dy: o.r + pad };
@@ -267,10 +305,15 @@ function drawIsland(o) {
   ctx.ellipse(o.x + 60, o.y + o.r * 1.5, o.r * (0.95 + Math.sin(state.time * 0.8 + o.seed) * 0.03), o.r * 0.4, 0, 0, 6.283);
   ctx.fill();
   let b = baked.get(o);
-  if (!b) baked.set(o, (b = bakeIsland(o)));
+  if (!b) {
+    // Cap off-screen texture memory during long flights.
+    if (baked.size >= 24) baked.delete(baked.keys().next().value);
+    baked.set(o, (b = bakeIsland(o)));
+  }
   ctx.drawImage(b.c, o.x - b.dx, o.y - b.dy, b.w, b.h);
   if (o.kind === 'meadow' || o.kind === 'sanctum') drawWaterfall(o);
   if (o.kind === 'storm') drawStorm(o);
+  islandArt(o);
 }
 // Water falls over the edge into nothing.
 function drawWaterfall(o) {
@@ -317,7 +360,8 @@ function drawRing(q, done) {
   ctx.rotate(q.angle);
   const r = 60 + Math.sin(state.time * 3 + q.x) * 4;
   for (const [color, width] of [
-    [done ? '#ffffff66' : '#f2a93bcc', 10],
+    ['#15275499', 14],
+    [done ? '#baf5ff77' : '#ffa23f', 10],
     [done ? '#ffffffaa' : '#fff7d8', 4],
   ]) {
     ctx.strokeStyle = color;
@@ -325,6 +369,16 @@ function drawRing(q, done) {
     ctx.beginPath();
     ctx.ellipse(0, 0, r * 0.42, r, 0, 0, 6.283);
     ctx.stroke();
+  }
+  for (const d of [-1, 1]) {
+    ctx.fillStyle = done ? '#cfffff' : '#ffe4a1';
+    const y = d * r;
+    ctx.beginPath();
+    ctx.moveTo(-18, y);
+    ctx.lineTo(0, y - 14);
+    ctx.lineTo(18, y);
+    ctx.lineTo(0, y + 14);
+    ctx.fill();
   }
   ctx.strokeStyle = '#ffffff99';
   ctx.lineWidth = 2;
@@ -420,10 +474,11 @@ export function drawSkyScene() {
     setShakeValue(Math.max(0, shake - 0.6));
   }
   ctx.translate(-cam.x, -cam.y);
-  drawLandBelow();
-  cloudLayer(13, 0.6, 1.5, 0.55, 9, 40);
-  cloudLayer(11, 0.82, 1.2, 0.8, 14, 60);
-  for (let i = 0; i < 3; i++) drawWhale(i);
+  firmament();
+  cloudLayer(12, 0.52, 1.75, 0.45, 9, 40);
+  airship();
+  cloudLayer(10, 0.83, 1.26, 0.62, 17, 60);
+  for (let i = 0; i < 9; i++) drawWhale(i);
   const rings = new Set(progress().rings || []);
   for (const o of islands) drawIsland(o);
   for (const q of windRings) drawRing(q, rings.has(q.id));
@@ -434,10 +489,11 @@ export function drawSkyScene() {
   drawParty();
   drawBirds();
   // A few wisps between you and the camera.
-  cloudLayer(5, 1.25, 2, 0.22, 30, 80);
+  cloudLayer(5, 1.25, 2, 0.13, 30, 80);
+  navigation();
   ctx.restore();
   const glow = ctx.createRadialGradient(W * 0.12, -40, 20, W * 0.12, -40, W * 0.75);
-  glow.addColorStop(0, '#fff3c0aa');
+  glow.addColorStop(0, '#fff3c045');
   glow.addColorStop(1, '#fff3c000');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);

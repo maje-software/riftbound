@@ -37,6 +37,14 @@ const LOOKS = {
       const u = (t * 3 + k / 4 + s) % 1;
       dot(-u * 46, Math.sin(k * 2.4 + s) * 14 * u, 1.8 * (1 - u) + 0.4, '#e8fbff');
     }
+    // Interlaced tails follow the actual projectile heading.
+    for (const n of [-1, 1]) {
+      ctx.beginPath();
+      for (let i = 0; i < 12; i++) ctx.lineTo(-i * 5, Math.sin(t * 28 + s + i * 0.67) * n * (10 - i * 0.8));
+      ctx.strokeStyle = n < 0 ? '#c586ff' : '#beffff';
+      ctx.lineWidth = 1.7;
+      ctx.stroke();
+    }
     glow(0, 0, 26, c, 0.85);
     ctx.save();
     ctx.rotate(t * 7);
@@ -169,6 +177,30 @@ const LOOKS = {
   },
   // Arrow: shaft, steel head with a glint, fletching, and wind lines peeling away behind it.
   arrow(c, t, s) {
+    // A compressed bow wave behind the arrowhead and feathered gradient tail.
+    const tail = ctx.createLinearGradient(-74, 0, 13, 0);
+    tail.addColorStop(0, '#b4fb9600');
+    tail.addColorStop(1, c);
+    ctx.globalAlpha = 0.74;
+    poly(
+      [
+        [-79, -1],
+        [8, -4],
+        [14, 0],
+        [8, 4],
+      ],
+      tail,
+    );
+    for (const d of [-1, 1]) {
+      const bend = d * (7 + 2 * Math.sin(t * 24 + s));
+      ctx.beginPath();
+      ctx.moveTo(-35, bend);
+      ctx.quadraticCurveTo(2, bend * 1.66, 18, 0);
+      ctx.strokeStyle = '#dcffc8';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
     ctx.strokeStyle = 'rgba(235,245,255,0.45)';
     ctx.lineWidth = 1;
     for (let k = 0; k < 3; k++) {
@@ -184,7 +216,9 @@ const LOOKS = {
     ctx.fillStyle = c;
     ctx.fillRect(-40, -1, 26, 2);
     ctx.globalAlpha = 1;
-    ctx.fillStyle = '#8a6238';
+    ctx.fillStyle = '#191d28';
+    ctx.fillRect(-14, -2, 26, 4);
+    ctx.fillStyle = '#f2be6b';
     ctx.fillRect(-14, -1.2, 25, 2.4);
     poly(
       [
@@ -209,7 +243,21 @@ const LOOKS = {
       '#22301a',
       0.8,
     );
-    if (Math.sin(t * 9 + s * 10) > 0.4) glow(17, -1, 6, '#ffffff', 0.9);
+    const sparkle = (1 + Math.sin(t * 27 + s * 10)) * 0.5;
+    glow(16, -1, 6, '#ffffff', 0.35 + 0.56 * sparkle);
+    poly(
+      [
+        [16, -8 * sparkle],
+        [17, -1],
+        [22, 0],
+        [17, 1],
+        [16, 8 * sparkle],
+        [15, 1],
+        [10, 0],
+        [15, -1],
+      ],
+      '#ffffff',
+    );
   },
   // Judgement: a spinning star of light in a halo, with rays that flicker.
   holy(c, t) {
@@ -261,6 +309,15 @@ export function drawClassShot(p) {
   ctx.rotate(Math.atan2(p.vy, p.vx));
   ctx.lineJoin = 'round';
   const look = p.knife ? 'knife' : p.arrow ? 'arrow' : p.holy ? 'holy' : LOOKS[id] ? id : 'warrior';
+  if (p.poison) {
+    ctx.strokeStyle = '#97db6788';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-14, Math.sin(t * 29 + s) * 7, -39, 0);
+    ctx.stroke();
+    glow(0, 0, 13, '#ade375', 0.52);
+  }
   LOOKS[look](c, t, s);
   ctx.restore();
 }

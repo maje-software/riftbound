@@ -1,0 +1,483 @@
+/* A character creation screen over the title loop. The pause card and gameplay HUD are separate. */
+#overlay.atForge:not(.paused)::before {
+  background:
+    linear-gradient(#03091388 0%, #070a1224 36%, #0208167d 74%, #030816eb),
+    radial-gradient(ellipse at center, transparent 14%, #07112337 55%, #020716aa 100%);
+}
+#overlay.atForge:not(.paused) #card {
+  margin: auto;
+  width: min(94vw, 1280px);
+  max-width: none;
+  max-height: none;
+  padding: 2vh 0;
+}
+#overlay.atForge #card:has(#originPicker) h1 {
+  font-size: clamp(48px, 7.4vh, 92px);
+}
+#overlay.atForge #card .subtitle {
+  margin: 0 auto clamp(9px, 2.2vh, 27px);
+  max-width: min(60vw, 420px);
+  font-size: clamp(14px, 2vh, 19px);
+}
+#overlay.atForge #lobby {
+  display: grid;
+  grid-template-columns: minmax(302px, 1fr) minmax(243px, 1.23fr) minmax(302px, 1fr);
+  align-items: center;
+  column-gap: clamp(14px, 2vw, 32px);
+  row-gap: clamp(10px, 2vh, 23px);
+}
+#overlay.atForge #originPicker {
+  display: grid;
+  grid-column: 1/-1;
+  grid-template-columns: subgrid;
+  align-items: stretch;
+  justify-items: stretch;
+  --border-loom: #c9a96a;
+}
+#originPicker .loomSide {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  background: radial-gradient(ellipse at top, #253749cc, #101c2bd4 53%, #090f1bf5), linear-gradient(45deg, #030e22c4, #0a162487);
+  border: 1px solid #b5945e;
+  box-shadow:
+    inset 0 0 0 3px #050e1b,
+    inset 0 0 0 4px #b592534d,
+    inset 0 0 66px #060c16a3,
+    0 14px 40px #020713a8;
+  border-radius: 5px;
+  padding: clamp(14px, 2.15vh, 26px) clamp(14px, 1.45vw, 24px);
+  gap: clamp(6px, 1.1vh, 12px);
+}
+#originPicker .loomSide::before,
+#originPicker .loomSide::after {
+  position: absolute;
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: #fdd584;
+  border: 1px solid #fcc97a;
+  box-shadow:
+    0 0 0 2px #46281b,
+    0 0 0 3px #e2ba7d,
+    0 0 18px #ffe5a071;
+  left: calc(50% - 4px);
+  top: -5px;
+  transform: rotate(45deg);
+}
+#originPicker .loomSide::after {
+  bottom: -5px;
+  top: auto;
+}
+#originPicker h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  color: #ffe2a2;
+  font: 700 clamp(16px, 2.15vh, 24px)/1.15 var(--title);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+#originPicker h2::after,
+#originPicker h2::before {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, #b79054, #b790541a);
+}
+#originPicker h2::before {
+  transform: rotate(180deg);
+}
+#originPicker .loomCards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(5px, 0.73vh, 9px);
+}
+#originPicker button {
+  padding: 0;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#originPicker .loomCards button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 0 5px;
+  font: 700 clamp(13px, 1.68vh, 16px)/1.1 var(--label);
+  color: #d5def0;
+  letter-spacing: 0.015em;
+  text-transform: none;
+  background: linear-gradient(160deg, #2639507d, #07101e8c);
+  border-color: #41526a;
+  box-shadow:
+    inset 0 0 0 2px #07101e91,
+    0 2px 2px #03091280;
+}
+#originPicker .loomCards i {
+  display: block;
+  width: clamp(33px, 5.5vh, 62px);
+  aspect-ratio: 1;
+  border-radius: 5px;
+  box-shadow:
+    0 0 0 1px #aea27880,
+    0 3px 9px #0009;
+}
+#originPicker .loomCards [data-race] i {
+  border-radius: 50%;
+}
+#originPicker button:enabled:is([aria-pressed='true'], :hover, :focus-visible) {
+  color: #ffe4ab;
+  border-color: #f4cc83;
+  box-shadow:
+    inset 0 0 0 2px #46311f,
+    0 0 12px #fbb75017;
+  background: linear-gradient(#765034, #3f291a);
+}
+#originPicker .loomCards button[aria-pressed='true'] i {
+  box-shadow:
+    0 0 0 1px #fae099,
+    0 2px 9px #0009;
+}
+#originPicker .raceGifts,
+#originPicker .careerGifts {
+  text-align: center;
+  font: 500 clamp(12px, 1.49vh, 14px)/1.46 system-ui;
+  color: #e1e9ef;
+  text-wrap: balance;
+}
+#originPicker .raceGifts {
+  color: #e7ca95;
+  min-height: 1.6em;
+}
+#originPicker .careerGifts {
+  min-height: 6.15em;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+}
+#originPicker .careerGifts small {
+  font: 700 clamp(13px, 1.8vh, 16px)/1.22 var(--label);
+  color: #edc482;
+  letter-spacing: 0.02em;
+}
+#originPicker .mannequin {
+  position: relative;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 1vh 0 0.6vh;
+  background:
+    radial-gradient(ellipse at 50% 96%, #07101ddb, transparent 48%),
+    radial-gradient(ellipse at 50% 10%, #050b17ac, transparent 50%);
+}
+#originPicker .loomHeadline {
+  text-shadow:
+    0 1px 4px #080913,
+    0 1px 12px #080913,
+    0 1px 26px #080913;
+  position: relative;
+  z-index: 1;
+}
+#originPicker .loomHeadline strong {
+  display: block;
+  color: #fff2d5;
+  font: 700 clamp(20px, 2.05vw, 31px)/1.24 var(--title);
+  font-variant: small-caps;
+  letter-spacing: -0.02em;
+}
+#originPicker .loomCalling,
+#originPicker .where span {
+  display: block;
+  font: 700 clamp(13px, 1.75vh, 18px)/1.4 var(--label);
+  color: #ffdb97;
+  letter-spacing: 0.19em;
+  text-transform: uppercase;
+}
+#originPicker .where {
+  font: 700 clamp(16px, 2.15vh, 22px)/1.4 var(--title);
+  color: #fff1ce;
+  text-shadow: 0 2px 6px #030816;
+}
+#originPicker .turntable {
+  min-height: 0;
+  width: 100%;
+  height: 0;
+  flex: 1 0;
+  object-fit: contain;
+  margin: -1.3vh 0 -2vh;
+  cursor: grab;
+  touch-action: none;
+  filter: drop-shadow(0 4px 8px #03071698);
+}
+#originPicker .turntable:active {
+  cursor: grabbing;
+}
+#originPicker .orbit {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 1.5vh;
+}
+#originPicker .orbit button {
+  min-width: 36px;
+  height: 35px;
+  font: 700 22px Georgia;
+}
+#originPicker .orbit [data-walk] {
+  font: 700 14px var(--label);
+  letter-spacing: 0.11em;
+  min-width: 88px;
+}
+#originPicker .silhouette,
+#originPicker .loomActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+#originPicker .silhouette button,
+#originPicker .loomActions button {
+  height: clamp(33px, 4.7vh, 49px);
+  font-size: clamp(14px, 2vh, 18px);
+  letter-spacing: 0.08em;
+}
+#originPicker .loomPaint,
+#originPicker .loomCycle {
+  display: grid;
+  grid-template-columns: minmax(64px, 1fr) 2.4fr;
+  gap: 9px;
+  align-items: center;
+}
+#originPicker .tailor div > span {
+  font: 700 clamp(14px, 1.88vh, 18px)/1.25 var(--label);
+  text-transform: uppercase;
+  color: #eac487;
+  letter-spacing: 0.06em;
+}
+#originPicker .loomPaint > div,
+#originPicker .loomCycle > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+#originPicker .loomPaint button[data-paint] {
+  position: relative;
+  width: clamp(20px, min(2.2vw, 3.6vh), 33px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #060e1f;
+  background:
+    radial-gradient(ellipse at 30% 15%, #fff6, transparent 47%), linear-gradient(transparent 52%, #03091c4d), var(--dye);
+  box-shadow:
+    0 0 0 1px #7e7b79,
+    inset 0 0 0 1px #fff2;
+}
+#originPicker .loomPaint button[data-paint][aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px #f9d389,
+    0 0 15px #fda64870;
+}
+#originPicker .loomPaint button[data-paint][aria-pressed='true']::after {
+  content: '';
+  width: 25%;
+  height: 25%;
+  position: absolute;
+  inset: 0;
+  transform: rotate(45deg);
+  background: #fff2cb;
+  border: 1px solid #1f1820;
+  margin: auto;
+}
+#originPicker .loomCycle > div {
+  border: 1px solid #685736;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #091422;
+}
+#originPicker .loomCycle button {
+  width: 30px;
+  height: clamp(28px, 4vh, 42px);
+  font: 700 25px/1 Georgia;
+  display: grid;
+  place-content: center;
+  color: #ecc481;
+  border: none;
+  border-radius: 0;
+}
+#originPicker .loomCycle strong {
+  font: 700 clamp(14px, 1.98vh, 19px) var(--label);
+  color: #f5e9d3;
+  white-space: nowrap;
+}
+#overlay.atForge #lobby .lobby-profile {
+  grid-column: 1;
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 10px;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+}
+#overlay.atForge #playerName {
+  width: 100%;
+  height: 40px;
+}
+#overlay.atForge #lobby label {
+  grid-column: 1/-1;
+  font-size: 13px;
+}
+#overlay.atForge #lobby #start {
+  grid-row: 2;
+  grid-column: 2;
+  font-size: clamp(14px, 1.48vw, 20px);
+  padding: 6px 5px;
+}
+#overlay.atForge #start::before,
+#overlay.atForge #start::after {
+  margin: 0 8px;
+}
+#overlay.atForge #lobby #onlineMenu,
+#overlay.atForge #lobby #roomInfo {
+  grid-row: 2;
+  grid-column: 3;
+  gap: 6px;
+}
+#overlay.atForge #lobby #onlineMenu .lobby-online {
+  display: grid;
+  grid-template-columns: 0.73fr 1.4fr;
+  gap: 10px;
+}
+#overlay.atForge #lobby #onlineMenu .lobby-join {
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+#overlay.atForge #lobby #onlineMenu .secondary,
+#overlay.atForge #lobby #joinCode {
+  min-height: 40px;
+  height: 40px;
+  padding: 4px 10px;
+}
+#overlay.atForge #lobby .offlineNote {
+  grid-column: 3;
+  grid-row: 2;
+  line-height: 1.6;
+  color: #dbe3ef;
+}
+#overlay.atForge #lobby > button.secondary {
+  grid-column: 2;
+  min-height: 36px;
+}
+#overlay.atForge #lobby #continueGame {
+  grid-column: 2;
+  grid-row: 3;
+}
+#overlay.atForge #sub {
+  margin-top: 8px;
+}
+@media (max-width: 1030px) and (min-width: 731px) {
+  #overlay.atForge:not(.paused) #card {
+    width: 97vw;
+  }
+  #overlay.atForge #lobby {
+    grid-template-columns: minmax(244px, 1fr) minmax(189px, 1.05fr) minmax(249px, 1fr);
+    column-gap: 10px;
+  }
+  #originPicker .loomSide {
+    padding-inline: 10px;
+  }
+  #originPicker .loomCards button {
+    font-size: 12px;
+  }
+  #originPicker .loomPaint button[data-paint] {
+    width: 19px;
+  }
+  #overlay.atForge #colorPick {
+    gap: 7px;
+  }
+  #overlay.atForge #lobby #onlineMenu .secondary,
+  #overlay.atForge #lobby #joinCode {
+    font-size: 12px;
+    padding: 4px;
+  }
+  #overlay.atForge #lobby #onlineMenu .lobby-online {
+    gap: 5px;
+  }
+  #overlay.atForge #lobby .lobby-profile {
+    gap: 5px;
+  }
+  #originPicker .loomHeadline strong {
+    font-size: 17px;
+  }
+}
+@media (max-width: 730px) {
+  #overlay.atForge:not(.paused) #card {
+    width: min(94vw, 500px);
+    margin: auto;
+  }
+  #overlay.atForge #lobby {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+  #overlay.atForge #originPicker {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  #originPicker .mannequin {
+    grid-row: 1;
+  }
+  #originPicker .turntable {
+    height: 260px;
+    flex: 0 0 260px;
+  }
+  #originPicker .loomSide {
+    gap: 11px;
+  }
+  #originPicker .loomPaint button[data-paint] {
+    width: min(30px, 6vw);
+  }
+  #overlay.atForge #lobby .lobby-profile {
+    width: 100%;
+  }
+}
+
+@media (max-width: 730px) and (min-height: 655px) {
+  #originPicker .mannequin {
+    position: sticky;
+    z-index: 2;
+    top: 0;
+    background: linear-gradient(165deg, #142437fc, #040c1afe);
+    border-block: 1px solid #ccac7277;
+    box-shadow: 0 7px 16px #03091993;
+  }
+  #originPicker .turntable {
+    height: min(225px, 26vh);
+    flex-basis: min(225px, 26vh);
+    touch-action: pan-y;
+  }
+  #originPicker .where span {
+    display: inline;
+    font-size: 11px;
+    margin-right: 8px;
+  }
+}
+#originPicker .loomCards button:disabled {
+  cursor: default;
+}
+#originPicker .loomCards button:disabled[aria-pressed='false'] {
+  opacity: 0.42;
+  filter: grayscale(0.65);
+}

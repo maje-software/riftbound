@@ -1,4 +1,5 @@
 // Cached cut-paper boughs and leaf clusters, built around each tree's trunk and sunlit side.
+import { grove } from './highlands.js';
 import { hash2 } from '../core/math.js';
 import { W, canvas } from './canvas.js';
 const cache = new Map();
@@ -24,6 +25,10 @@ function build(id, v) {
   const random = () => hash2(17 + v * 47, i++),
     ink = inks[id];
   g.lineJoin = 'round';
+  if (id >= 10) {
+    grove(g, id, v, random);
+    return c;
+  }
   function poly(color, xy, edge, width = 1.5) {
     g.beginPath();
     for (let j = 0; j < xy.length; j += 2) g.lineTo(xy[j], xy[j + 1]);

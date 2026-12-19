@@ -23,6 +23,12 @@ function indexSolid(o, minX, minY, maxX, maxY) {
       bucket.push(o);
     }
 }
+// Trees taken off the map after collision was built (world/passes.js clears gates placed late): their trunks stop blocking.
+export function forgetTrees(gone) {
+  if (!gone.size) return;
+  for (const bucket of collisionGrid.values())
+    for (let i = bucket.length - 1; i >= 0; i--) if (gone.has(bucket[i].tree)) bucket.splice(i, 1);
+}
 // A wall from (x, y) to (x2, y2), r thick on both sides.
 export function addWall(o) {
   indexSolid(o, Math.min(o.x, o.x2) - o.r, Math.min(o.y, o.y2) - o.r, Math.max(o.x, o.x2) + o.r, Math.max(o.y, o.y2) + o.r);
@@ -96,7 +102,7 @@ export function setupCollision() {
   }
   for (const t of trees) {
     const r = t.r * 0.55;
-    indexSolid({ x: t.x, y: t.y, r }, t.x - r, t.y - r, t.x + r, t.y + r);
+    indexSolid({ x: t.x, y: t.y, r, tree: t }, t.x - r, t.y - r, t.x + r, t.y + r);
   }
   for (const o of [...citySolids, ...strongholdSolids]) {
     const r = o.r || 0;

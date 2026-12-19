@@ -9,13 +9,13 @@ import { discoveries, wildDecor } from './discoveries.js';
 import { chests } from './chests.js';
 import { mouths } from './caves.js';
 import { ledges } from './ledges.js';
-import { addWall, collides } from './collision.js';
+import { addWall, collides, forgetTrees } from './collision.js';
 import { CITY, landClear, roads } from './city.js';
 import { strongholds } from './strongholds.js';
 import { BANNERS, HOLD_R } from './front.js';
 import { bridges } from './rivers.js';
-import { arena, respawnPoint, cows, traders, npcs, enemies } from './map.js';
-import { atSea, peaks, buildRelief, belfryGate, districts } from './relief.js';
+import { arena, respawnPoint, cows, traders, npcs, enemies, trees } from './map.js';
+import { atSea, peaks, buildRelief, belfryGate, districts, onPeak } from './relief.js';
 import { warrenGate } from './warren.js';
 import { enableBorders } from './regions.js';
 import { startingBloodAltar, sealSite } from './map.js';
@@ -32,10 +32,23 @@ function ashore(o, r) {
   }
   if ('homeX' in o) Object.assign(o, { homeX: o.x, homeY: o.y, goalX: o.x, goalY: o.y });
 }
+// No tree may stand on a gate or hide it behind its crown: a tree is drawn up to 335 × its scale above its foot and about
+// 150 × its scale to each side; the gate's picture and the place where one presses E are kept free.
+function clearTreesOver(g, halfW = 150, above = 140, below = 90) {
+  const gone = new Set();
+  for (let i = trees.length - 1; i >= 0; i--) {
+    const t = trees[i],
+      s = t.scale ?? 0.6 + t.r / 38;
+    const overlaps = Math.abs(t.x - g.x) < halfW + 150 * s && t.y - 335 * s < g.y + below && t.y + 20 > g.y - above;
+    if (overlaps) gone.add(trees.splice(i, 1)[0]);
+  }
+  forgetTrees(gone);
+}
 export function setupPasses() {
   Object.assign(hatch, freeSpot(hatch.x, hatch.y, 86));
   Object.assign(belfryGate, freeSpot(belfryGate.x, belfryGate.y, 80));
   Object.assign(warrenGate, freeSpot(warrenGate.x, warrenGate.y, 100));
+  clearTreesOver(warrenGate);
   const giver = personById('nels');
   Object.assign(giver, freeSpot(respawnPoint.x + 218, respawnPoint.y + 53, 40));
   Object.assign(startingBloodAltar, freeSpot(startingBloodAltar.x, startingBloodAltar.y, 95));
@@ -78,6 +91,10 @@ export function setupPasses() {
     addWall,
   );
   enableBorders();
+  // The mountains came last: no tree may grow out of one (only its trunk was solid, so they were placed on the slopes).
+  const onSlope = new Set();
+  for (let i = trees.length - 1; i >= 0; i--) if (onPeak(trees[i].x, trees[i].y, 12)) onSlope.add(trees.splice(i, 1)[0]);
+  forgetTrees(onSlope);
   for (const o of districts) {
     const at = o.id === 'salt' ? belfryGate : o;
     waypoints.push({ id: o.id, name: o.name, ...freeSpot(at.x + 155, at.y + 85, 36) });
@@ -117,5 +134,6 @@ export function setupPasses() {
         }
       }
     }
-  for (const o of wildDecor) if (blocked(o) || Math.hypot(o.x - belfryGate.x, o.y - belfryGate.y) < 145) o.hidden = true;
+  for (const o of wildDecor)
+    if (blocked(o) || onPeak(o.x, o.y, 10) || Math.hypot(o.x - belfryGate.x, o.y - belfryGate.y) < 145) o.hidden = true;
 }

@@ -54,7 +54,7 @@ Wished for later: better voice acting.
 | Talents: one point per level, three spec trees per class / the trees themselves (names, ranks, what each gives) | `player/talents.js` / `player/talentTrees.js` |
 | What `E` does and its hint | `player/interact.js` |
 | Debug keys: L takes 8% of a target's max health (0.3 s cooldown), K immune to damage | `player/cheats.js` |
-| Console debug channels (`debug.fps`, `debug.packets`, `debug.canvas`, `debug.help` in DevTools): the registry / frame timing / network messages / canvas draw calls / switches that leave a part out (`debug.noweather`, `debug.nohud`, `debug.noworld`) | `debug/console.js` / `debug/fps.js` / `debug/packets.js` / `debug/canvas.js` / `debug/experiments.js` |
+| Console debug channels (`debug.fps`, `debug.packets`, `debug.canvas`, `debug.help` in DevTools): the registry / frame timing / network messages / canvas draw calls / your position (`debug.pos`, `debug.here()`) / switches that leave a part out (`debug.noweather`, `debug.nohud`, `debug.noworld`) | `debug/console.js` / `debug/fps.js` / `debug/packets.js` / `debug/canvas.js` / `debug/position.js` / `debug/experiments.js` |
 | Loot tables, pickups, currency | `items/loot.js` |
 | Relics, rarity, equipping, potions | `items/gear.js` |
 | Vesper's shop / forge, quest claims, fast travel | `items/shop.js` / `items/forge.js` |
@@ -271,6 +271,7 @@ The front: Dawnhold (8700, 10750 *today*) – five banners – Veilspire (17148,
 **Layers:** the sky is the same map `SKY` (20,000) further down in y, the caves `DEEP` (40,000). Use `layerOf(y)`, `groundY(y)`, `onGround(o)`; never compare a raw y with a place on the map without them. Anything far away in y never meets, so each layer needs no other special cases.
 The friendly city Hearthmere is at (1000, 5060): enemies lose interest there and wounds heal. Three rivers block walking (not shots); cross at the bridges.
 Anything placed on the map must pass `landClear()` (`world/city.js`): not in water, on a road, on a bridge or in the city. Chasing things use `wayTo()` to find a bridge.
+**Mountains** (`peaks`, built late in `setupPasses()`) are drawn much larger than their solid foot: anything placed on the map must also pass `onPeak(x, y)` (`world/relief.js`), or it stands inside a mountain's picture. Trees there are removed in `world/passes.js`.
 `world/map.js` places the oldest objects at old coordinates and then **shifts** them (+1500 x, +1200 y): put new things *after* the shifts.
 
 ## Other documents (read only when needed)

@@ -11,6 +11,7 @@ import { setupBots } from './debug/bots.js';
 import { setupCanvasDebug } from './debug/canvas.js';
 import { setupDebugConsole } from './debug/console.js';
 import { setupExperiments } from './debug/experiments.js';
+import { setupPositionDebug } from './debug/position.js';
 import { setupFpsDebug } from './debug/fps.js';
 import { setupPacketDebug } from './debug/packets.js';
 import { setupTestHook } from './debug/testHook.js';
@@ -53,6 +54,7 @@ setupFpsDebug();
 setupPacketDebug();
 setupCanvasDebug();
 setupExperiments();
+setupPositionDebug();
 // The order matters: later steps read what earlier steps built (and draw from the same random streams).
 setupLandscape();
 await askHostForSeed();

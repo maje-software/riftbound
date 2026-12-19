@@ -158,8 +158,60 @@ export function atSea(x, y, r = 0) {
     (x > W - SEA_REACH && W - x - r < get(edges[3], y))
   );
 }
+// The outline a mountain is drawn with (render/wilds.js crag(), at PEAK_DRAWN × r around its foot), in units of that size.
+// v: the peak's seed, which moves its top. Nothing may stand inside it: onPeak() tells.
+export const PEAK_DRAWN = 1.1;
+export function peakOutline(v) {
+  const apex = (v - 0.5) * 0.53,
+    top = -1.26 - v * 0.31;
+  return [
+    [-1.19, 0.33],
+    [-0.74, -0.76],
+    [apex, top - 0.04],
+    [0.61, -0.98],
+    [1.21, 0.46],
+    [0.37, 0.99],
+    [-0.48, 0.9],
+  ];
+}
+const PEAK_CELL = 512;
+let peakGrid = null; // cell -> peaks whose drawn outline reaches into it (built on first use, after buildRelief)
+function inside(poly, x, y) {
+  let hit = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i],
+      [xj, yj] = poly[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+  }
+  return hit;
+}
+// Whether (x, y) lies on a drawn mountain; pad widens every outline by that many world units.
+export function onPeak(x, y, pad = 0) {
+  if (!peakGrid) {
+    peakGrid = new Map();
+    for (const p of peaks) {
+      const R = p.r * PEAK_DRAWN,
+        poly = peakOutline(p.seed);
+      p.drawn = poly;
+      for (let cx = Math.floor((p.x - 1.3 * R) / PEAK_CELL); cx <= Math.floor((p.x + 1.3 * R) / PEAK_CELL); cx++)
+        for (let cy = Math.floor((p.y - 1.7 * R) / PEAK_CELL); cy <= Math.floor((p.y + 1.1 * R) / PEAK_CELL); cy++) {
+          const k = cx * 4096 + cy;
+          if (!peakGrid.has(k)) peakGrid.set(k, []);
+          peakGrid.get(k).push(p);
+        }
+    }
+  }
+  const near = peakGrid.get(Math.floor(x / PEAK_CELL) * 4096 + Math.floor(y / PEAK_CELL));
+  if (!near) return false;
+  for (const p of near) {
+    const R = p.r * PEAK_DRAWN + pad;
+    if (inside(p.drawn, (x - p.x) / R, (y - p.y) / R)) return true;
+  }
+  return false;
+}
 export function buildRelief(keep, clear, wall) {
   peaks.length = edges.length = coastline.length = 0;
+  peakGrid = null;
   for (let j = 0; j < 4; j++) {
     const L = j < 2 ? W : H,
       arr = [],

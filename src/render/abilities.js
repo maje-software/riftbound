@@ -1,6 +1,8 @@
 // Looks of class abilities: ground zones, minions, flashes, and the marks of stun and poison.
 import { contact, fallingStone, ultimateMark } from './castArt.js';
 import { hash2 } from '../core/math.js';
+import { ownerOf } from '../core/party.js';
+import { project, supportAt } from '../core/projection.js';
 import { frostNovaFx, minions, state, stormZones } from '../core/state.js';
 import { ctx } from './canvas.js';
 import { originPoly } from './players.js';
@@ -296,20 +298,23 @@ const ZONE_ART = {
   },
 };
 export function drawZones(visible) {
-  for (const z of stormZones) {
-    if (!visible(z.x, z.y, (z.reach || z.radius) + 60)) continue;
+  for (const zone of stormZones) {
+    const at = zone.z ? project(zone.x, zone.y, zone.z) : zone;
+    if (!visible(at.x, at.y, (zone.reach || zone.radius) + 60)) continue;
     ctx.save();
-    ctx.translate(z.x, z.y);
-    ZONE_ART[z.style]?.(z);
+    ctx.translate(at.x, at.y);
+    ZONE_ART[zone.style]?.(zone);
     ctx.restore();
   }
 }
 // ---- Minions ----
 export function drawMinions(visible) {
   for (const m of minions) {
-    if (!visible(m.x, m.y, 40)) continue;
+    const z = supportAt(m.x, m.y, ownerOf(m).avatar);
+    const at = z ? project(m.x, m.y, z) : m;
+    if (!visible(at.x, at.y, 40)) continue;
     if (m.kind === 'wolf') {
-      drawCompanionWolf(m, Math.cos(m.face) < 0 ? -1 : 1);
+      drawCompanionWolf(z ? { ...m, ...at } : m, Math.cos(m.face) < 0 ? -1 : 1);
       continue;
     }
     const t = state.time + m.id,
@@ -317,7 +322,7 @@ export function drawMinions(visible) {
       bob = wraith ? Math.sin(t * 4) * 4 - 6 : -Math.abs(Math.sin(m.walk)) * 3,
       flip = Math.cos(m.face) < 0 ? -1 : 1;
     ctx.save();
-    ctx.translate(m.x, m.y);
+    ctx.translate(at.x, at.y);
     ctx.globalAlpha = Math.min(1, m.life * 1.2);
     ctx.fillStyle = '#04090799';
     ctx.beginPath();
@@ -394,21 +399,23 @@ export function drawMinions(visible) {
 // ---- Flashes: frostNovaFx entries from flashFx() ----
 export function drawAbilityFx(visible) {
   for (const f of frostNovaFx) {
-    if (!visible(f.x, f.y, f.radius + 60)) continue;
+    const at = f.z ? project(f.x, f.y, f.z) : f;
+    if (!visible(at.x, at.y, f.radius + 60)) continue;
     const k = Math.min(1, f.age / f.duration),
       r = f.radius;
     ctx.save();
-    ctx.translate(f.x, f.y);
+    ctx.translate(at.x, at.y);
     ctx.globalAlpha = 1 - k;
     if (f.style === 'fork') {
+      const dy = f.z || f.endZ ? project(f.x + f.dx, f.y + f.dy, f.endZ).y - at.y : f.dy;
       ctx.lineJoin = 'round';
       ctx.beginPath();
       ctx.moveTo(0, 0);
       for (let i = 1; i < 11; i++) {
         const z = Math.sin(i * 37 + k * 12) * 10;
-        ctx.lineTo((f.dx * i) / 11 + z, (f.dy * i) / 11 - z);
+        ctx.lineTo((f.dx * i) / 11 + z, (dy * i) / 11 - z);
       }
-      ctx.lineTo(f.dx, f.dy);
+      ctx.lineTo(f.dx, dy);
       ctx.strokeStyle = f.color;
       ctx.lineWidth = 7 * (1 - k);
       ctx.stroke();

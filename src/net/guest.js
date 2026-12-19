@@ -3,6 +3,7 @@ import { debugOn, dlog } from '../debug/console.js';
 import { readMagic } from '../player/abilities/hemomancer.js';
 import { tickEnemyShots } from '../combat/hazards.js';
 import { followPlayer } from '../core/camera.js';
+import { pickGround } from '../core/projection.js';
 import { setEmitMuted } from '../core/events.js';
 import { worldSeed } from '../core/seed.js';
 import { NET } from '../core/session.js';
@@ -36,6 +37,7 @@ import { cam } from '../render/canvas.js';
 import { applyEvent } from '../ui/applyEvents.js';
 import { applyProfile, lobbyStartButton, profile, showRoomInfo } from '../ui/lobby.js';
 import { chests } from '../world/chests.js';
+import { isDeck, isTrial, setSupport } from '../world/elevation.js';
 import { cows, enemies } from '../world/map.js';
 
 // ---- Guest side ----
@@ -56,6 +58,8 @@ const introduce = () =>
     'host',
   );
 let askedAt = 0;
+// Per-tick waypoints since the preceding 20 Hz send. Only used on Skybreak.
+const via = [];
 function askResync() {
   const now = performance.now();
   if (now - askedAt < 1000) return;
@@ -64,6 +68,7 @@ function askResync() {
 }
 // The connection is interrupted: stand still and say so, instead of walking about in a world that only we see.
 export function linkLost(why) {
+  via.length = 0;
   NET.joined = false;
   if (NET.myId != null) NET.lost = why;
 }
@@ -155,9 +160,9 @@ function guestInterp(o, key) {
   return i;
 }
 // Changing layers (or any other big jump) is shown at once instead of sliding across the map.
-function moveShown(interp, now, x, y) {
+function moveShown(interp, now, x, y, jumped) {
   const last = interp.buf.at(-1);
-  if (last && Math.hypot(x - last[1], y - last[2]) > 900) interp.reset(now, x, y);
+  if (jumped || (last && Math.hypot(x - last[1], y - last[2]) > 900)) interp.reset(now, x, y);
   else interp.push(now, x, y);
 }
 function netGuestApply(m) {
@@ -183,23 +188,25 @@ function netGuestApply(m) {
     if (p.m) Object.assign(s, p.m);
     if (p.s) Object.assign(s.sim, p.s);
     if (p.a) {
+      // Deltas may omit either axis or support, even during a correction. Retain the
+      // last authoritative values separately from prediction and interpolation.
+      if (p.a.x !== undefined) s.hostX = p.a.x;
+      if (p.a.y !== undefined) s.hostY = p.a.y;
+      if (p.a.surfaceId !== undefined) s.hostSurface = p.a.surfaceId;
+      const jumped = p.a.tp !== undefined && p.a.tp !== (s.avatar.tp || 0);
+      for (const k in p.a) if (k !== 'x' && k !== 'y' && k !== 'z' && k !== 'surfaceId') s.avatar[k] = p.a[k];
       if (s === localSlot) {
-        // Remember where the host has me (deltas only carry changed fields); use it when the host teleports me.
-        if (p.a.x !== undefined) s.hostX = p.a.x;
-        if (p.a.y !== undefined) s.hostY = p.a.y;
-        const tp = p.a.tp;
-        const jumped = tp !== undefined && tp !== (s.avatar.tp || 0);
-        for (const k in p.a) if (k !== 'x' && k !== 'y') s.avatar[k] = p.a[k];
         if (jumped) {
           s.avatar.x = s.hostX ?? s.avatar.x;
           s.avatar.y = s.hostY ?? s.avatar.y;
           s.avatar.alt = 0;
+          setSupport(s.avatar, s.hostSurface);
+          via.length = 0;
           state.moveTarget = null;
         }
-      } else {
-        for (const k in p.a) if (k !== 'x' && k !== 'y') s.avatar[k] = p.a[k];
-        if (p.a.x !== undefined || p.a.y !== undefined)
-          moveShown(guestInterp(s, 'p' + s.id), now, p.a.x ?? s.avatar.x, p.a.y ?? s.avatar.y);
+      } else if (jumped || p.a.x !== undefined || p.a.y !== undefined || p.a.surfaceId !== undefined) {
+        moveShown(guestInterp(s, 'p' + s.id), now, s.hostX ?? s.avatar.x, s.hostY ?? s.avatar.y, jumped);
+        if (jumped || m.full) s.avatar.surfaceId = s.hostSurface;
       }
     }
   }
@@ -307,12 +314,16 @@ function netInterpolate() {
       if (p) {
         s.avatar.x = p.x;
         s.avatar.y = p.y;
+        // Re-sample the actual slope at the displayed feet. As a walker leaves the
+        // deck their 100 ms delayed model must stay on it until it reaches the bank.
+        if (s.avatar.z || s.avatar.surfaceId || s.hostSurface || isTrial(p.x, p.y))
+          setSupport(s.avatar, isDeck(s.avatar.surfaceId) ? 'bridge' : s.hostSurface);
       }
     }
   for (const q of minions) Object.assign(q, NET.interps.get('m' + q.id)?.sample(t));
 }
 function aimWorldNow() {
-  return { x: input.aimX + cam.x, y: input.aimY + cam.y };
+  return pickGround(input.aimX + cam.x, input.aimY + cam.y, player);
 }
 // Guest: my own actions. Movement-type actions happen here immediately; everything is also sent to the host.
 function guestAction(a) {
@@ -365,6 +376,10 @@ export function guestUpdate(dt) {
   if (!state.dead) {
     tickPlayerTimers(dt);
     updateLocalPlayer(dt);
+    if (isTrial(player.x, player.y, 2)) {
+      const last = via.at(-1);
+      if (!last || last[0] !== player.x || last[1] !== player.y) via.push([player.x, player.y]);
+    }
     if (state.input.holdAttack) {
       const a = aimWorldNow();
       player.face = Math.atan2(a.y - player.y, a.x - player.x);
@@ -384,12 +399,15 @@ export function netGuestSend(dt) {
   if (NET.sendAcc < 1 / NET.SEND_HZ || !NET.joined) return;
   NET.sendAcc = 0;
   const a = localSlot.avatar,
+    trial = isTrial(a.x, a.y, 2),
     aim = aimWorldNow();
   NET.conn.send(
     {
       k: 'state',
-      x: +a.x.toFixed(1),
-      y: +a.y.toFixed(1),
+      x: trial ? a.x : +a.x.toFixed(1),
+      y: trial ? a.y : +a.y.toFixed(1),
+      sid: a.surfaceId || undefined,
+      via: via.length > 1 ? via.slice(0, -1) : undefined,
       face: +a.face.toFixed(3),
       wc: +a.walkCycle.toFixed(2),
       wb: +a.walkBlend.toFixed(2),
@@ -403,4 +421,5 @@ export function netGuestSend(dt) {
     },
     'host',
   );
+  via.length = 0;
 }

@@ -3,7 +3,8 @@ import { arch, rimWall } from './umbrage.js';
 import { tideWall } from './tide.js';
 import { belfryWall } from './belfry.js';
 import { warrenWall } from './warren.js';
-import { atSea } from './relief.js';
+import { atSea, skybreakReady } from './relief.js';
+import { blockedAt, inTrialBounds, isTrial, recordStep, stepSupport } from './elevation.js';
 import { DUNGEON_BOUNDS, OVERWORLD_WIDTH, RAID_BOUNDS, collisionCell, collisionGrid, gridKey, world } from '../core/constants.js';
 import { player } from '../core/state.js';
 import { inCave } from './caves.js';
@@ -53,7 +54,7 @@ export function onRock(x, y, r = player.r) {
     }
   return false;
 }
-export function collides(x, y, r) {
+export function collides(x, y, r, surfaceId = '') {
   const layer = layerOf(y);
   if (layer !== 'ground') return layer === 'sky' ? rimWall(x, groundY(y), r, true) || !islandAt(x, y, r) : !inCave(x, y, r);
   if (x < r || y < r || x > world.w - r || y > world.h - r) return true;
@@ -66,6 +67,7 @@ export function collides(x, y, r) {
     if (b === RAID_BOUNDS && raidWall(x, y, r)) return true;
     return x - r < b.left || x + r > b.right || y - r < b.top || y + r > b.bottom;
   }
+  if (skybreakReady && isTrial(x, y) && blockedAt(x, y, r, surfaceId)) return true;
   if (rimWall(x, y, r)) return true;
   if (Math.abs(x - arch.x) < 95 - r && y > arch.y - 560 && y < arch.y + 910) return false;
   if (atSea(x, y, r) || inWater(x, y, r)) return true;
@@ -92,7 +94,35 @@ export function collides(x, y, r) {
     }
   return false;
 }
+// For normal walking and ability displacement. Resolve support first so a pillar below a bridge
+// never collides with a rider on its deck. Flat-world collision remains authoritative at the landfall.
+function trialMove(e, x, y) {
+  return skybreakReady && (isTrial(e.x, e.y) || isTrial(x, y));
+}
+export function tryMove(e, x, y) {
+  if (trialMove(e, x, y)) {
+    const next = stepSupport(e, x, y);
+    if (!next.ok) return next.reason;
+    if (collides(x, y, e.r || 12, next.surfaceId)) return 'obstacle';
+    e.z = next.z;
+    e.surfaceId = next.surfaceId;
+  } else if (collides(x, y, e.r || 12)) return 'obstacle';
+  e.x = x;
+  e.y = y;
+  return '';
+}
 export function moveEntity(e, dx, dy) {
+  if (
+    skybreakReady &&
+    (inTrialBounds(e.x, e.y, 30) || inTrialBounds(e.x + dx, e.y + dy, 30)) &&
+    (isTrial(e.x, e.y) || isTrial(e.x + dx, e.y + dy) || isTrial(e.x + dx, e.y))
+  ) {
+    const { x, y, z = 0, surfaceId } = e;
+    const blockedX = dx && tryMove(e, x + dx, y);
+    const blockedY = dy && tryMove(e, e.x, y + dy);
+    recordStep(e, z, x !== e.x || y !== e.y, blockedX || blockedY, surfaceId);
+    return;
+  }
   if (!collides(e.x + dx, e.y, e.r || 12)) e.x += dx;
   if (!collides(e.x, e.y + dy, e.r || 12)) e.y += dy;
 }

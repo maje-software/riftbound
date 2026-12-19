@@ -1,4 +1,5 @@
 // Going down, revive, respawn, team wipe, resetting the world.
+import { setSupport } from '../world/elevation.js';
 import { port } from '../world/tide.js';
 import { clearControls } from '../core/actions.js';
 import { followPlayer } from '../core/camera.js';
@@ -104,6 +105,7 @@ function resetPlayerAtSpawn() {
   const home = eligible.sort((a, b) => distance(a) - distance(b))[0] || respawnPoint;
   player.x = home.x;
   player.y = home.y;
+  setSupport(player);
   player.flying = false;
   player.holdFly = 0;
   player.hp = player.max;

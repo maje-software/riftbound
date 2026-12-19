@@ -1,12 +1,23 @@
 RIFTBOUND
-EQUINOX
+SKYBREAK
 
-Extract the entire ZIP before playing. Open Riftbound-Equinox-Guide.html
-for pictures of the new controls, coast and mountain crossings.
+Extract the entire ZIP before playing. Read SKYBREAK.md for the walking
+route, test results and technical notes.
+
+TRY THE NEW TERRAIN
+
+Open Riftbound-Skybreak-Lab.html. Choose a race and class, click Accept,
+then Test Skybreak. Press F8 to see the ground height, your current surface
+and collision outlines. Walk east up the turquoise ramp, cross the bridge
+and take the stairs south. Head west to the green track and follow it north
+under the same bridge. This offline test uses a separate campaign save.
+
+In the regular game, open M and find Skybreak Isle. Follow the trail from
+Foxholt on foot. The test overlay is only in the Lab and development builds.
 
 SOLO
 
-Open Riftbound-Equinox-Solo.html in a desktop browser. All art, audio and game code
+Open Riftbound-Skybreak-Solo.html in a desktop browser. All art, audio and game code
 are inside the file. You can play without an internet connection or Node.js.
 
 CO-OP WITH UP TO FOUR PLAYERS
@@ -30,7 +41,7 @@ room traffic on TCP 8787. Use a trusted private network. For friends on separate
 networks, see DEPLOY.md for the hosted game and secure relay setup. The room
 code only works for players connected to the same relay and client revision.
 
-EQUINOX
+YOUR CAMPAIGN
 
 Before starting a new campaign, export your current save from Options.
 Choose a race and class, then press Accept. The left panel switches to

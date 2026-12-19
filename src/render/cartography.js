@@ -236,7 +236,12 @@ function compass(g, x, y) {
   g.restore();
 }
 export function atlasVoyages(g) {
-  compass(g, 34930, 20630);
+  // Keep the compass in open water, below Skybreak.
+  g.save();
+  g.translate(35000, 23140);
+  g.scale(0.61, 0.61);
+  compass(g, 0, 0);
+  g.restore();
   const jetty = ferries[0];
   if (jetty) {
     g.save();

@@ -1,5 +1,6 @@
 // The map: painting any part of the world with its signs (the small map in the corner and the atlas share this), and the
 import { atlasRelief, atlasTown, atlasRiver, atlasCrossings, atlasVoyages } from './cartography.js';
+import { skybreakChart, foxholtTrail, landingTrail } from './skybreakChart.js';
 import { chartWreck } from './vesperra.js';
 import { realmChart } from './realmChart.js';
 import { fog } from './survey.js';
@@ -100,6 +101,7 @@ function makeSheet() {
     atlasTown(g, town);
   reliefAtlas(g, sheetLand);
   atlasVoyages(g);
+  foxholtTrail(g);
   chartGloam(g);
   return c;
 }
@@ -253,6 +255,7 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
         (high / k) * view.scale,
       );
     g.globalAlpha = 1;
+    if (layer === 'ground') skybreakChart(g, X, Y, view.scale, w, h);
     if (blood > 0) {
       g.fillStyle = `rgba(120,0,24,${blood * 0.4})`;
       g.fillRect(0, 0, w, h);
@@ -434,12 +437,17 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
     g.beginPath();
     g.moveTo(X(player.x), Y(player.y));
     if (!pocket && layer !== 'deep') {
-      const route = spineRoute(
-        { x: player.x, y: groundY(player.y) },
-        { x: pin.at.x, y: groundY(pin.at.y) },
-        layer === 'sky' || !watch.open,
-      );
+      const from = { x: player.x, y: groundY(player.y) },
+        to = { x: pin.at.x, y: groundY(pin.at.y) },
+        bends = layer === 'ground' ? landingTrail(from, to, roads) : [],
+        route = spineRoute(from, bends[0] || to, layer === 'sky' || !watch.open);
       for (const q of route) g.lineTo(X(q.x), Y(q.y));
+      // The range may stop the guide at a locked gate. Only continue when it actually reaches the Claw.
+      const end = route.at(-1);
+      if (bends.length && end?.x === bends[0].x && end.y === bends[0].y) {
+        for (const q of bends.slice(1)) g.lineTo(X(q.x), Y(q.y));
+        g.lineTo(X(to.x), Y(to.y));
+      }
     } else g.lineTo(X(pin.at.x), Y(pin.at.y));
     g.stroke();
     g.setLineDash([]);
@@ -479,6 +487,23 @@ const regionNames = () => [
 function layCaptions(g, X, Y, scale) {
   const list = [
       ...regionNames().map(([x, y, text, color]) => ['zone', x, y, text, color, clamp(scale * 470, 11, 19), 0]),
+      ['zone', 35120, 19325, 'SKYBREAK ISLE', '#fff1af', clamp(scale * 435, 11, 18), scale > 0.065 ? -12 : -23],
+      ...(scale > 0.09
+        ? [
+            ['place', 33455, 19700, 'CAUSEWAY', '#ffe4a9', 11, -24],
+            ['place', 35160, 19700, 'HIGH BRIDGE', '#ffdda4', 11, -24],
+            ['place', 35160, 20220, 'UNDERPASS', '#abffe7', 11, 1],
+            ['place', 34670, 20900, 'GENTLE HILL', '#dbffc3', 11, 16],
+            ['place', 35645, 20330, 'STAIRS', '#fff3ca', 11, 16],
+            ['place', 36015, 19935, 'SCREE · BLOCKED', '#ffc6a5', 11, 27],
+          ]
+        : []),
+      ...(scale > 0.14
+        ? [
+            ['place', 34260, 19700, 'RAMP', '#fff3ca', 11, -32],
+            ['place', 36020, 19700, 'STEEP SLOPE', '#ffda9c', 11, -32],
+          ]
+        : []),
       ...fights().flatMap((f) => (f.names?.() || []).map(([x, y, text, color]) => ['place', x, y, text, color, 12, -13])),
       ...(scale > 0.05 ? passes.map((q) => ['place', q.x, q.y, q.name.toUpperCase(), '#ffe6a2', 12, -22]) : []),
       ['city', CITY.x, CITY.y, CITY.name, '#f5d492', 12, -13],

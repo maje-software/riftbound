@@ -13,6 +13,10 @@ const freePort = () => new Promise(r => { const s = net.createServer().listen(0,
 const RELAY_PORT = await freePort(), relayArgs = ['--relay', `ws://localhost:${RELAY_PORT}`];
 // Slowest first, so the last suite to start is a short one.
 const suites = [
+  ['Skybreak surface geometry, footprint and projection', 'tests/surfaces.mjs'],
+  ['Skybreak walking, elevation, occlusion and debug display', 'tests/elevation.mjs'],
+  ['Skybreak aiming and elevated spells', 'tests/elevation-aim.mjs'],
+  ['Skybreak elevation online', 'tests/elevation-online.mjs', relayArgs],
   ['Regional scenery and clipping','tests/scenery.mjs'],
   ['Mainland shores and offshore islands','tests/shore.mjs'],
   ['Gloamspine passes, flight and routes','tests/gloam.mjs'],

@@ -20,6 +20,7 @@
     "test:covenant": "node tests/covenant.mjs",
     "test:structure": "node tests/structure.mjs",
     "start": "node server/play.js",
+    "release:lab": "vite build --mode skybreak --outDir dist-lab && node scripts/release.mjs --lab",
     "release": "npm run build && node scripts/release.mjs"
   },
   "type": "module",

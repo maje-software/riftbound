@@ -1,4 +1,5 @@
 // The small map in its frame (drag its corner for another size, wheel to zoom, click to mark a place) and the atlas on G.
+import { westLanding } from '../render/skybreakChart.js';
 import { mountTrails } from './itineraries.js';
 import { look, focus, chartKey, survey } from '../core/scout.js';
 import { records, showTarget } from './tracker.js';
@@ -117,6 +118,9 @@ export function mountAtlas(el, travel) {
     showTarget(null, pin);
     pin.at = target;
     focusAtlas(target);
+    // Keep the landing centred even when the map's east edge would clamp the camera to the causeway.
+    if (target.x === westLanding.x && target.y === westLanding.y)
+      atlas.scale = Math.max(atlas.scale, c.width / (2 * (OVERWORLD_WIDTH - target.x - 40)));
     moved = true;
   });
   const under = (e) => {

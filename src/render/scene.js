@@ -1,4 +1,6 @@
 // draw(): the whole frame, in order. Minimap and vignette.
+import { drawElevationDebug } from '../debug/elevation.js';
+import { drawSkybreak } from './skybreak.js';
 import { nightAir } from './veil.js';
 import { tideScene } from '../encounters/tide.draw.js';
 import { details } from './field.js';
@@ -20,7 +22,7 @@ import { drawMawScene } from '../encounters/maw.draw.js';
 import { landClear } from '../world/city.js';
 import { layerOf } from '../world/layers.js';
 import { npcs, structures, trees } from '../world/map.js';
-import { drawCombat, drawParty, drawTradersAndChests } from './actors.js';
+import { drawCombat, drawCrossing, drawParty, drawTradersAndChests } from './actors.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { drawDeepScene } from './caves.js';
 import { drawCity } from './city.js';
@@ -264,11 +266,13 @@ export function draw() {
   lap('draw.abyss+structures');
   // Trees, wild decor, mountains, Emberwatch's houses: all upright scenery in one pass, ordered by where each stands.
   drawDepth();
+  drawSkybreak();
   lap('draw.depth');
   drawTradersAndChests(inView);
   // The people of the Keep and of Hearthmere
   for (const n of npcs) if (inView(n.x, n.y, 55)) drawPerson(n);
   lap('draw.people');
+  drawCrossing();
   drawCombat(inView);
   lap('draw.combat');
   if (blood.state === 'defeated' && blood.after > 0) {
@@ -284,7 +288,7 @@ export function draw() {
     ctx.restore();
   }
   for (const a of art) a.above?.();
-  drawParty();
+  drawParty(true);
   lap('draw.party');
   wildlife();
   lap('draw.wildlife');
@@ -301,6 +305,7 @@ export function draw() {
   nightAir();
   for (const a of art) a.screen?.();
   drawVignette();
+  if (import.meta.env.DEV || import.meta.env.MODE === 'skybreak') drawElevationDebug();
   lap('draw.overlay');
 }
 

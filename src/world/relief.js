@@ -2,6 +2,15 @@
 import { OVERWORLD_WIDTH as W, world } from '../core/constants.js';
 import { buildShore, shoal, shoreline, gullrest } from './continent.js';
 import { hash2 } from '../core/math.js';
+import { isTrial } from './elevation.js';
+
+// Activate after seed placement so no ordinary quest, enemy or chest is ever placed on a raised surface.
+// This district does not generate a waypoint or change the parent biome's stats and discovery progress.
+const skybreak = { id: 'skybreak', name: 'Skybreak Isle' };
+export let skybreakReady = false;
+export function openSkybreak() {
+  skybreakReady = true;
+}
 const H = world.h;
 export const reach = { id: 'reach', name: 'Moonglass Reach', x: 10520, y: 7410, rx: 2130, ry: 1490, color: '#baacf8' };
 // level: how strong the creatures of a district are (1 = a new hero's first fights), over the biome's own strength.
@@ -167,6 +176,7 @@ function shoreDistance(pts, x, y) {
 }
 export const belfryGate = { x: 1120, y: 3890 };
 export function districtAt(x, y) {
+  if (skybreakReady && isTrial(x, y)) return skybreak;
   for (const o of districts) {
     if (o.camp && isles.some((i) => i.id === o.id)) {
       // An isle's district is the isle itself, beach and shallows included.
@@ -348,7 +358,7 @@ const mountains = [
 ];
 export function atSea(x, y, r = 0) {
   if (!edges.length || x > W || y > H) return false;
-  return mainSea(x, y, r) && !onIsle(x, y, r);
+  return mainSea(x, y, r) && !onIsle(x, y, r) && !(skybreakReady && isTrial(x, y, -r));
 }
 // The ocean outside the mainland, before adding islands.
 export function mainSea(x, y, r = 0) {
@@ -407,6 +417,7 @@ export function onPeak(x, y, pad = 0) {
   return false;
 }
 export function buildRelief(keep, clear, wall) {
+  skybreakReady = false;
   peaks.length = edges.length = coastline.length = 0;
   buildIsles();
   // What stands on an isle needs no protection from the sea: the isle is dry land wherever the coast runs.

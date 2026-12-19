@@ -30,6 +30,8 @@ import { endScreen } from '../player/death.js';
 import { chooseOrigin } from '../player/origins.js';
 import { freeColor } from '../ui/lobby.js';
 import { chests } from '../world/chests.js';
+import { tryMove } from '../world/collision.js';
+import { isTrial } from '../world/elevation.js';
 import { clampY, groundY, layerOf } from '../world/layers.js';
 import { cows, enemies } from '../world/map.js';
 
@@ -73,6 +75,31 @@ function welcomeBack(slot, from, key) {
   Object.assign(slot.sim, { talentsPaused: false, shopOpen: false }); // windows of a page that may have been reloaded
   slot.avatar.tp = (slot.avatar.tp || 0) + 1; // go to where the host has you
   seat(slot, from, key);
+}
+// A guest can round a corner in the ticks between two network updates. Replay the
+// short path, using the last accepted support, before committing ANY of the move.
+// A surface ID is a consistency check only. Never adopt an elevation sent by a guest.
+function validSupport(a, d) {
+  if (layerOf(d.y) === 'sky' && isTrial(d.x, groundY(d.y), a.r)) return false;
+  if (!isTrial(a.x, a.y, 2) && !isTrial(d.x, d.y, 2)) return true;
+  if (d.al || d.fl || (d.via && (!Array.isArray(d.via) || d.via.length > 12))) return false;
+  const probe = { x: a.x, y: a.y, r: a.r, z: a.z, surfaceId: a.surfaceId };
+  let travel = 0;
+  function advance(x, y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+    const length = Math.hypot(x - probe.x, y - probe.y);
+    travel += length;
+    if (travel > 520) return false;
+    if (!tryMove(probe, x, y)) return true;
+    // Ordinary movement resolves X then Y in a tick. Recover that legal turn
+    // around a corner, without allowing longer displacement abilities to bend.
+    return length <= 14 && !tryMove(probe, x, probe.y) && !tryMove(probe, x, y);
+  }
+  if (d.via) for (const p of d.via) if (!Array.isArray(p) || !advance(p[0], p[1])) return false;
+  if (!advance(d.x, d.y) || (d.sid || '') !== (probe.surfaceId || '')) return false;
+  a.surfaceId = probe.surfaceId;
+  a.z = probe.z;
+  return true;
 }
 export function netHostReceive(d, from) {
   if (!d || typeof d !== 'object') return;
@@ -146,7 +173,7 @@ export function netHostReceive(d, from) {
       Number.isFinite(d.x) &&
       Number.isFinite(d.y)
     ) {
-      if (pocketAt(d.x, d.y) !== pocketAt(a.x, a.y) || (d.x > OVERWORLD_WIDTH && !pocketAt(d.x, d.y))) {
+      if (pocketAt(d.x, d.y) !== pocketAt(a.x, a.y) || (d.x > OVERWORLD_WIDTH && !pocketAt(d.x, d.y)) || !validSupport(a, d)) {
         a.tp = (a.tp || 0) + 1;
         return;
       }
@@ -210,6 +237,11 @@ function buildSnapshot(g, events) {
     for (const k in s.avatar) {
       if (own && OWN_AVATAR_SKIP.has(k)) continue;
       av[k] = compact(s.avatar[k]);
+    }
+    // Compact coordinates can round a foot onto the next stair or across a deck boundary.
+    if (isTrial(s.avatar.x, s.avatar.y, 2)) {
+      av.x = s.avatar.x;
+      av.y = s.avatar.y;
     }
     if (s.avatar.classId === 'hemomancer') {
       const magic = enc.diff('blood' + s.id, compact(writeMagic(s)));

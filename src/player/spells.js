@@ -2,6 +2,7 @@
 import { statTotals } from './progress.js';
 import { extraCast, primaryEcho } from './armory.js';
 import { pocketAt } from '../core/constants.js';
+import { pickGround } from '../core/projection.js';
 import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
 import { clamp, segmentHitsCircle } from '../core/math.js';
 import { curSlot, mouseWorld, player, skills, state } from '../core/state.js';
@@ -28,14 +29,12 @@ export function castSlot(index) {
   if (!Number.isInteger(index) || index < 0 || index >= skills.length) return;
   if (!state.started || state.dead || state.won || state.talentsPaused || blood.state === 'summoning') return;
   state.selectedSkill = index;
-  if (state.input.aimWorld) {
-    mouseWorld.x = state.input.aimWorld.x;
-    mouseWorld.y = state.input.aimWorld.y;
+  if (state.input.aimWorld || mouseWorld.known) {
+    // Remote aims have already been unprojected on the sender's camera.
+    const target = state.input.aimWorld || pickGround(state.input.aimX + cam.x, state.input.aimY + cam.y, player);
+    mouseWorld.x = target.x;
+    mouseWorld.y = target.y;
     mouseWorld.known = true;
-    player.face = Math.atan2(mouseWorld.y - player.y, mouseWorld.x - player.x);
-  } else if (mouseWorld.known) {
-    mouseWorld.x = state.input.aimX + cam.x;
-    mouseWorld.y = state.input.aimY + cam.y;
     player.face = Math.atan2(mouseWorld.y - player.y, mouseWorld.x - player.x);
   }
   cast(index);

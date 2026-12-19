@@ -1,4 +1,5 @@
 // The Verdant Covenant dungeon: portal, wings, bosses, rewards, warning circles.
+import { setSupport } from '../world/elevation.js';
 import { spawnHazard } from '../combat/hazards.js';
 import { clearControls } from '../core/actions.js';
 import { followPlayer } from '../core/camera.js';
@@ -100,6 +101,7 @@ export function dungeonTeleport(x, y) {
     for (let i = arr.length - 1; i >= 0; i--) if (arr[i].pid === curSlot.id) arr.splice(i, 1);
   player.x = x;
   player.y = y;
+  setSupport(player);
   player.tp = (player.tp || 0) + 1;
   player.dash = 0;
   player.inv = Math.max(player.inv, 2);

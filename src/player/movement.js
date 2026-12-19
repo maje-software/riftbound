@@ -1,4 +1,6 @@
 // Own player: timers, walking, dash, Riftstep, held attack.
+import { pickGround } from '../core/projection.js';
+import { isTrial, recordStep, setSupport } from '../world/elevation.js';
 import { clearControls } from '../core/actions.js';
 import { cameraFor } from '../core/camera.js';
 import { PLAYER_DASH_DURATION, PLAYER_DASH_SPEED, PLAYER_WALK_SPEED, world } from '../core/constants.js';
@@ -20,7 +22,7 @@ import { cast } from './spells.js';
 import { foeAtCursor } from './strike.js';
 import { talentGives } from './talents.js';
 import { inCity } from '../world/city.js';
-import { collides, moveEntity, onRock } from '../world/collision.js';
+import { tryMove, moveEntity, onRock } from '../world/collision.js';
 import { feelWind } from '../world/exploring.js';
 import { clampY } from '../world/layers.js';
 
@@ -38,9 +40,7 @@ export function abilityMove(dx, dy) {
         behind = (t.r || 18) + 26,
         x = t.x + ((t.x - player.x) / d) * behind,
         y = t.y + ((t.y - player.y) / d) * behind;
-      if (!collides(x, y, player.r)) {
-        player.x = x;
-        player.y = y;
+      if (!tryMove(player, x, y)) {
         player.face = Math.atan2(t.y - y, t.x - x);
         return;
       }
@@ -52,9 +52,7 @@ export function abilityMove(dx, dy) {
   for (let n = 1; n <= 10; n++) {
     const x = clamp(startX + (dx * distance * n) / 10, player.r, world.w - player.r),
       y = clampY(startY + (dy * distance * n) / 10, player.r);
-    if (collides(x, y, player.r)) break;
-    player.x = x;
-    player.y = y;
+    if (tryMove(player, x, y)) break;
   }
 }
 export function dash(allowSkip = true) {
@@ -96,8 +94,7 @@ export function afterMove(dt, bloodPX, bloodPY) {
       mouseWorld.y = state.input.aimWorld.y;
     } else {
       const at = cameraFor(player);
-      mouseWorld.x = state.input.aimX + at.x;
-      mouseWorld.y = state.input.aimY + at.y;
+      Object.assign(mouseWorld, pickGround(state.input.aimX + at.x, state.input.aimY + at.y, player));
     }
     player.face = Math.atan2(mouseWorld.y - player.y, mouseWorld.x - player.x);
     cast();
@@ -179,6 +176,9 @@ export function updateLocalPlayer(dt) {
     my /= len;
     player.face = Math.atan2(my, mx);
   }
+  // Warps and respawns can bypass movement. Refresh only on actual atlas transitions.
+  if (!!player.surfaceId !== isTrial(player.x, player.y)) setSupport(player);
+  if (player.surfaceId && !len && !(player.dash > 0)) recordStep(player, player.z, false, '');
   const bloodPX = player.x,
     bloodPY = player.y;
   feelWind();
@@ -225,6 +225,7 @@ export function updateLocalPlayer(dt) {
   if (len) {
     const step = speed * walkDt;
     if (step > 0) moveEntity(player, mx * step, my * step);
+    if (state.moveTarget && player.surfaceId && player.x === bloodPX && player.y === bloodPY) state.moveTarget = null;
     if (state.moveTarget && !keyboardMoving) {
       // Stop the click-to-move command if an obstacle blocks progress.
       const remaining = Math.hypot(state.moveTarget.x - player.x, state.moveTarget.y - player.y);

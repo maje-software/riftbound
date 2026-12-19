@@ -1,4 +1,5 @@
 // Expeditions at the three frontier sites, and Starfall.
+import { isTrial } from '../world/elevation.js';
 import { hitOnce, spawnHazard } from '../combat/hazards.js';
 import { far, pocketAt, world } from '../core/constants.js';
 import { burst, gameSfx, toast } from '../core/events.js';
@@ -252,7 +253,8 @@ export function updateFrontiers(dt) {
       f.starfallIn = 75 + simRng() * 65;
     }
   } else if (!encounterActive() && (f.starfallIn -= dt) <= 0) {
-    const slot = pickAlive((s) => onGround(s.avatar) && !pocketAt(s.avatar.x, s.avatar.y));
+    // Keep the level-ground collection event clear of the two-storey crossing.
+    const slot = pickAlive((s) => onGround(s.avatar) && !pocketAt(s.avatar.x, s.avatar.y) && !isTrial(s.avatar.x, s.avatar.y));
     if (slot)
       asPlayer(slot, () => {
         const fragments = [],
@@ -263,7 +265,12 @@ export function updateFrontiers(dt) {
               rad = 130 + simRng() * 370,
               x = clamp(player.x + Math.cos(a) * rad, 50, world.w - 50),
               y = clamp(player.y + Math.sin(a) * rad, 50, world.h - 50);
-            if (regionAt(x, y).id !== r || collides(x, y, 28) || fragments.some((p) => Math.hypot(p.x - x, p.y - y) < 125))
+            if (
+              isTrial(x, y) ||
+              regionAt(x, y).id !== r ||
+              collides(x, y, 28) ||
+              fragments.some((p) => Math.hypot(p.x - x, p.y - y) < 125)
+            )
               continue;
             fragments.push({ x, y, got: false });
             break;

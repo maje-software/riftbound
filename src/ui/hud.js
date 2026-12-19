@@ -72,6 +72,21 @@ const purposeTitle = document.getElementById('qtitle'),
 function mainGoal() {
   const tracked = follow(pin);
   if (tracked) return [tracked.num + ' · ' + tracked.q.title, tracked.text];
+  if (player.surfaceId) {
+    const route = {
+      causeway: ['Skybreak Isle', 'Cross east on foot. Follow the turquoise arrows up the ramp.'],
+      ramp: ['The west ramp', 'Climb east to the western terrace. The deck joins the two summits.'],
+      west: ['West terrace', 'Walk east over the arch or descend the grassy slope to the south.'],
+      bridge: ['High crossing', 'Continue east. Use the south stairs to reach the lower road.'],
+      east: ['East terrace', 'Descend south by the steps or take the steeper slope east. Red scree is impassable.'],
+      stairs: ['The south stairs', 'At the foot, head west and follow the green path north under the bridge.'],
+      steep: ['Steep trail', 'Climb west. The red scree beside this trail is too steep to cross.'],
+      hill: ['Sunward hill', 'Climb north to the western terrace or head south to the shore.'],
+    };
+    return route[player.surfaceId] || (player.x<34070 && Math.abs(player.y-19700)<200
+      ? ['Skybreak Isle', 'Walk east up the ramp. Return west across the causeway to Foxholt.']
+      : ['Lower road', 'Walk beneath the central arch. Take the grassy hill or the stone stairs to climb.']);
+  }
   const side = progress().war?.side;
   // The starting area first: the tasks of one's own homeland (Warden Hale's at Emberwatch for humans, quests/book/homelands.js
   // for the other races) lead to Hearthmere and the choice of a side.

@@ -1,4 +1,6 @@
 // window.__riftboundDebug: everything the tests use.
+import { project, supportAt, worldToScreen } from '../core/projection.js';
+import { setSupport, terrainState, MAX_STEP } from '../world/elevation.js';
 import { hatch, works, floors, switches } from '../world/works.js';
 import { belfry } from '../encounters/belfry.js';
 import { warren } from '../encounters/warren.js';
@@ -52,7 +54,7 @@ import { frontQuests, statTotals } from '../player/progress.js';
 import { curios } from '../quests/curios.js';
 import { BOOK, gatherSpots, stepOf } from '../quests/journey.js';
 import { people, secrets } from '../quests/people.js';
-import { cam } from '../render/canvas.js';
+import { cam, canvas, ctx, zoom, setZoom } from '../render/canvas.js';
 import { updateEffects } from '../render/effects.js';
 import { updateZoom } from '../render/flight.js';
 import { draw } from '../render/scene.js';
@@ -197,6 +199,22 @@ export function setupTestHook() {
     chests,
   });
   window.__riftboundDebug = {
+    ...(import.meta.env.DEV
+      ? {
+          elevationProbe: {
+            terrainState,
+            MAX_STEP,
+            worldToScreen,
+            canvas,
+            ctx,
+            cam,
+            get zoom() {
+              return zoom;
+            },
+            setZoom,
+          },
+        }
+      : {}),
     worldSeed,
     // Sound: the recorded song playing (audio/tracks.js), the theme of the place you stand in and the one the music
     // follows (they differ a short way over a border: musicTheme() in audio/music.js), and each channel's volume right now.
@@ -285,7 +303,7 @@ export function setupTestHook() {
         return;
       }
       input.aimX = x - cam.x;
-      input.aimY = y - cam.y;
+      input.aimY = project(x, y, supportAt(x, y, player)).y - cam.y;
       mouseWorld.x = x;
       mouseWorld.y = y;
       mouseWorld.known = true;
@@ -315,6 +333,7 @@ export function setupTestHook() {
       asPlayer(s, () => {
         player.x = x;
         player.y = y;
+        setSupport(player);
         state.moveTarget = null;
       });
     },

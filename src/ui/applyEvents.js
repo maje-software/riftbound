@@ -9,6 +9,7 @@ import {
 } from '../audio/audio.js';
 import { clearInput } from '../core/actions.js';
 import { simEvents } from '../core/events.js';
+import { project, supportAt } from '../core/projection.js';
 import { NET } from '../core/session.js';
 import { bloodArcFx, damageNumbers, localSlot, particles, player, slotById, slots } from '../core/state.js';
 import { eventVisibleTo } from '../net/replication.js';
@@ -65,12 +66,18 @@ export function applyEvent(e) {
         setBloodVoiceSource(null);
       }
       break;
-    case 'burst':
-      spawnBurst(e.x, e.y, e.color, e.n);
+    case 'burst': {
+      // Anchor at emission so moving particles don't pop when they drift past a cliff.
+      const z = supportAt(e.x, e.y, slotById(e.pid)?.avatar);
+      const at = z ? project(e.x, e.y, z) : e;
+      spawnBurst(at.x, at.y, e.color, e.n);
       break;
-    case 'damageNumber':
-      damageNumbers.push(e.n);
+    }
+    case 'damageNumber': {
+      const z = supportAt(e.n.x, e.n.y, slotById(e.pid)?.avatar);
+      damageNumbers.push(z ? { ...e.n, ...project(e.n.x, e.n.y, z) } : e.n);
       break;
+    }
     case 'bloodArc':
       bloodArcFx.push({ ...e.fx, jitter: Math.random() * 99 });
       break;

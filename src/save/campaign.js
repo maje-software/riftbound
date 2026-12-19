@@ -2,7 +2,7 @@
 import { validStyle } from '../player/appearance.js';
 import { meltOldWallet } from '../items/loot.js';
 import { worldSeed } from '../core/seed.js';
-import { JOIN_ROOM, NET, NET_PARAMS, manualMode } from '../core/session.js';
+import { campaignKey, JOIN_ROOM, NET, NET_PARAMS, manualMode } from '../core/session.js';
 import { bag, gear, localSlot, lootState, pickups, player, skills, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { voidEncounter } from '../encounters/null.js';
@@ -54,7 +54,7 @@ export function campaignData() {
 export function saveCampaign() {
   if (NET.role === 'guest' || importedCampaignPending) return false;
   try {
-    localStorage.setItem('riftbound-firstlight-v1', JSON.stringify(campaignData()));
+    localStorage.setItem(campaignKey, JSON.stringify(campaignData()));
     return true;
   } catch (_) {
     return false;
@@ -63,7 +63,7 @@ export function saveCampaign() {
 export function resumeSeed() {
   try {
     if (!new URLSearchParams(location.search).has('resume') || JOIN_ROOM) return null;
-    const d = JSON.parse(localStorage.getItem('riftbound-firstlight-v1'));
+    const d = JSON.parse(localStorage.getItem(campaignKey));
     return Number.isInteger(d?.seed) ? d.seed : null;
   } catch (_) {
     return null;
@@ -72,7 +72,7 @@ export function resumeSeed() {
 export function restoreSavedCampaign() {
   if (!NET_PARAMS.has('resume') || NET.role === 'guest') return;
   try {
-    const d = JSON.parse(localStorage.getItem('riftbound-firstlight-v1'));
+    const d = JSON.parse(localStorage.getItem(campaignKey));
     if (
       d?.version !== 1 ||
       d.seed !== worldSeed ||

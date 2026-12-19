@@ -338,3 +338,9 @@ Anything placed on the map must pass `landClear()` (`world/city.js`): not in wat
 * The mainland and shared shore distance field are in `world/continent.js`. Shore art lives in `render/tidewater.js` and the atlas in `render/cartography.js`. The Gloamspine, its crossings and route guides live in `world/gloam.js` and `render/gloam.js`.
 * `render/heath.js` and `render/understory.js` provide regional variations for trees, rocks and small scenery.
 * In browser tests, accept the origin before choosing a body and starting. Saved characters open at appearance. The shared test launcher marks the story as seen. Use `skipPrologue: false` to test a new viewer.
+
+## Skybreak Isle
+
+* Physical X/Y remain on the ground plane. `world/elevation.js` defines the island polygon, height functions, permitted joins, collision samples and walls. The deck has its own support ID above a walkable strand. A surface ID is essential to distinguish two players at the same X/Y. Never infer it from the highest Z. `core/projection.js` projects feet and resolves pointer coordinates. Keep flight altitude independent.
+* `world/relief.js` enables the island after normal map generation. `render/skybreak.js` and `render/travertine.js` draw it, `render/skybreakChart.js` draws the chart, and `render/actors.js` puts characters in the local depth pass.
+* F8 in Vite development builds shows surface, wall and actor diagnostics in `debug/elevation.js`. Find the island on the atlas or take the east causeway from the Crooked Claw at Y 19700.

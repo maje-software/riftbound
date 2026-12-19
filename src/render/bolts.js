@@ -3,6 +3,7 @@
 // and the hemomancer's blood orb. Trails follow from the velocity and the time, so a shot needs no history. Looks only.
 import { state } from '../core/state.js';
 import { CLASS_DEFS } from '../player/origins.js';
+import { project } from '../core/projection.js';
 import { ctx } from './canvas.js';
 import { glow } from './landscape.js';
 
@@ -299,14 +300,30 @@ const LOOKS = {
 LOOKS.shadowstalker = LOOKS.knife;
 LOOKS.ranger = LOOKS.arrow;
 
-export function drawClassShot(p) {
+// Only the visual ray climbs or descends. Aim at the cursor's surface, then
+// continue on that level. Project once so culling and drawing agree.
+export function shotView(p) {
+  if (!p.z && !p.slope) return p;
+  let z = p.z || 0,
+    vz = 0;
+  if (p.slope) {
+    const { rise, run, life } = p.slope;
+    const speed = Math.hypot(p.vx, p.vy);
+    const fraction = Math.max(0, ((life - p.life) * speed) / run);
+    z += rise * Math.min(1, fraction);
+    if (fraction < 1) vz = (speed * rise) / run;
+  }
+  return { ...project(p.x, p.y, z), vz };
+}
+
+export function drawClassShot(p, at = shotView(p)) {
   const t = state.time,
     s = ((Math.abs(p.vx * 7.3 + p.vy * 3.1) % 1000) / 1000) * 6.283, // a phase of its own, so shots don't move in step
     id = p.origin || 'warrior',
     c = p.bloodBlade ? '#ff466e' : id === 'warrior' ? '#c48aff' : CLASS_DEFS[id]?.color || '#c48aff';
   ctx.save();
-  ctx.translate(p.x, p.y);
-  ctx.rotate(Math.atan2(p.vy, p.vx));
+  ctx.translate(at.x, at.y);
+  ctx.rotate(Math.atan2(p.vy - (at.vz || 0), p.vx));
   ctx.lineJoin = 'round';
   const look = p.knife ? 'knife' : p.arrow ? 'arrow' : p.holy ? 'holy' : LOOKS[id] ? id : 'warrior';
   if (p.poison) {

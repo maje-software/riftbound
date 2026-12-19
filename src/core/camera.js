@@ -9,9 +9,12 @@ import { layerTop } from '../world/layers.js';
 
 export function cameraFor(p) {
   const top = layerTop(p.y);
+  // The top-down camera follows physical ground coordinates. Only on very short viewports,
+  // leave enough headroom to see a rider on a ledge. The scout camera has no altitude.
+  const headroom = p.z ? Math.max(0, p.z + 88 - H / 2) : 0;
   return {
     x: clamp(p.x - W / 2, 0, Math.max(0, cameraRight() - W)),
-    y: clamp(p.y - H / 2, top, top + Math.max(0, world.h - H)),
+    y: clamp(p.y - H / 2 - headroom, top, top + Math.max(0, world.h - H)),
   };
 }
 export function followPlayer() {

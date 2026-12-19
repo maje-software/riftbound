@@ -3,7 +3,7 @@ import { survey } from '../core/scout.js';
 import { forgeView, setShelf } from './armours.js';
 import { spellbook } from './spellbook.js';
 import { clearInput, queueAction } from '../core/actions.js';
-import { NET, manualMode } from '../core/session.js';
+import { campaignKey, NET, manualMode } from '../core/session.js';
 import { player, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { fights } from '../encounters/fights.js';
@@ -256,7 +256,7 @@ export function setupFrontierPanel() {
   applyResolution(frontSettings.quality);
   frontPanel.id = 'frontPanel';
   frontPanel.innerHTML =
-    '<section class="panel"><header><div><div class="kicker">EQUINOX</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · M</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="spells">Spells · P</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
+    '<section class="panel"><header><div><div class="kicker">SKYBREAK</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · M</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="spells">Spells · P</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
   document.body.append(frontPanel);
   frontPanel.addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -373,7 +373,7 @@ export function setupFrontierPanel() {
           !Array.isArray(d.progress.bosses)
         )
           throw Error('Invalid campaign');
-        localStorage.setItem('riftbound-firstlight-v1', JSON.stringify(d));
+        localStorage.setItem(campaignKey, JSON.stringify(d));
         importedCampaignPending = true;
         el.textContent = 'Imported. Choose Reload Saved Campaign to resume it.';
       } catch (err) {

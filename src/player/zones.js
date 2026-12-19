@@ -1,12 +1,17 @@
 // Ground effects of abilities: Earthshatter, War Banner, Bone Graves, Consecration, Rain of Arrows, Meteor, Smoke Bomb.
 import { burst, gameSfx, shakeAtLeast } from '../core/events.js';
 import { alivePlayers, ownerOf } from '../core/party.js';
-import { asPlayer, curSlot, state, stormZones } from '../core/state.js';
+import { supportAt } from '../core/projection.js';
+import { asPlayer, curSlot, player, state, stormZones } from '../core/state.js';
 import { eidOf } from '../net/replication.js';
 import { foesNear, push, slow, strike, stun } from './strike.js';
 
 export function addZone(style, x, y, radius, duration, extra) {
-  stormZones.push({ pid: curSlot.id, style, x, y, radius, duration, age: 0, tickIn: 0, ...extra });
+  const zone = { pid: curSlot.id, style, x, y, radius, duration, age: 0, tickIn: 0, ...extra };
+  // A banner or meteor stays on the chosen surface after its caster walks away.
+  const z = supportAt(x, y, player);
+  if (z) zone.z = z;
+  stormZones.push(zone);
 }
 const ZONES = {
   // Five eruptions running away from the warrior.

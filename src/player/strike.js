@@ -1,6 +1,7 @@
 // Building blocks for abilities: who is nearby, hitting, stunning, slowing, poisoning, pushing, shooting.
 import { spawnHazard } from '../combat/hazards.js';
 import { pocketAt } from '../core/constants.js';
+import { supportAt } from '../core/projection.js';
 import { ownerOf } from '../core/party.js';
 import { asPlayer, curSlot, frostNovaFx, mouseWorld, player, projectiles } from '../core/state.js';
 import { isBlood } from '../encounters/blood.js';
@@ -91,19 +92,34 @@ export function foeAtCursor(range) {
   return foesNear(mouseWorld.x, mouseWorld.y, 170, false).find((t) => Math.hypot(t.x - player.x, t.y - player.y) < range) || null;
 }
 export function shoot(angle, speed, extra) {
-  projectiles.push(
-    spawnHazard({
-      pid: curSlot.id,
-      x: player.x + Math.cos(angle) * 18,
-      y: player.y + Math.sin(angle) * 18,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed,
-      origin: player.classId || 'warrior',
-      ...extra,
-    }),
-  );
+  const reach = 18;
+  const shot = spawnHazard({
+    pid: curSlot.id,
+    x: player.x + Math.cos(angle) * reach,
+    y: player.y + Math.sin(angle) * reach,
+    vx: Math.cos(angle) * speed,
+    vy: Math.sin(angle) * speed,
+    origin: player.classId || 'warrior',
+    ...extra,
+  });
+  // Keep launch and aim heights after the caster moves. The renderer alone uses
+  // them. Host and guests already share the shot's lifetime and XY trajectory.
+  if (player.z > 0) shot.z = player.z;
+  if (player.surfaceId && mouseWorld.known) {
+    const rise = supportAt(mouseWorld.x, mouseWorld.y, player) - (shot.z || 0);
+    const distance = Math.hypot(mouseWorld.x - player.x, mouseWorld.y - player.y);
+    if (rise && distance > reach + 1) shot.slope = { rise, run: distance - reach, life: shot.life };
+  }
+  projectiles.push(shot);
 }
 // Short-lived visual (rings, arcs, beams), drawn by render/abilities.js.
 export function flashFx(style, x, y, radius, duration, extra) {
-  frostNovaFx.push({ style, x, y, radius, duration, age: 0, ...extra });
+  const fx = { style, x, y, radius, duration, age: 0, ...extra };
+  const z = supportAt(x, y, player);
+  if (z) fx.z = z;
+  if (style === 'fork') {
+    const end = supportAt(x + fx.dx, y + fx.dy, player);
+    if (end) fx.endZ = end;
+  }
+  frostNovaFx.push(fx);
 }

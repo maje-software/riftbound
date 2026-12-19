@@ -1,4 +1,7 @@
 // Everything that moves or can be picked up, on any layer: creatures, shots, loot, numbers, players, traders and chests.
+import { surfaces, isDeck, isTrial } from '../world/elevation.js';
+import { skybreakObjects } from './skybreak.js';
+import { drawLocalDepth } from './depth.js';
 import { drawSworn, drawBloodMagic } from './crimson.js';
 import { wagon } from './landscape.js';
 // inView(x, y, pad) says what is on the screen.
@@ -15,6 +18,8 @@ import {
   slots,
   state,
 } from '../core/state.js';
+import { shotView } from './bolts.js';
+import { project, supportAt } from '../core/projection.js';
 import { fightOf } from '../encounters/fights.js';
 import { rarityColors } from '../items/gear.js';
 import { lootItems } from '../items/loot.js';
@@ -46,7 +51,8 @@ export function drawCombat(inView) {
   drawZones(inView);
   drawMinions(inView);
   for (const p of projectiles) {
-    if (inView(p.x, p.y, 40)) drawClassShot(p);
+    const at = shotView(p);
+    if (inView(at.x, at.y, 40)) drawClassShot(p, at);
   }
   for (const p of enemyShots) {
     if (!inView(p.x, p.y, 24)) continue;
@@ -172,18 +178,20 @@ export function drawCombat(inView) {
     ctx.globalAlpha = 1;
   }
   if (state.moveTarget) {
+    const { x, y } = state.moveTarget;
+    const at = project(x, y, supportAt(x, y, player));
     ctx.save();
     ctx.strokeStyle = '#b5fff0';
     ctx.globalAlpha = 0.8;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(state.moveTarget.x, state.moveTarget.y, 10 + Math.sin(state.time * 8) * 2, 0, Math.PI * 2);
+    ctx.arc(at.x, at.y, 10 + Math.sin(state.time * 8) * 2, 0, Math.PI * 2);
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(state.moveTarget.x - 5, state.moveTarget.y);
-    ctx.lineTo(state.moveTarget.x + 5, state.moveTarget.y);
-    ctx.moveTo(state.moveTarget.x, state.moveTarget.y - 5);
-    ctx.lineTo(state.moveTarget.x, state.moveTarget.y + 5);
+    ctx.moveTo(at.x - 5, at.y);
+    ctx.lineTo(at.x + 5, at.y);
+    ctx.moveTo(at.x, at.y - 5);
+    ctx.lineTo(at.x, at.y + 5);
     ctx.stroke();
     ctx.restore();
   }
@@ -219,7 +227,41 @@ function drawRider() {
   ctx.restore();
 }
 // Teammates first, the local player on top. In multiplayer every player stands on a ring of their colour.
-export function drawParty() {
+function paintMember(s) {
+  asPlayer(s, () => {
+    drawInFlight(drawRider);
+    if (s === localSlot) {
+      drawMounting();
+      drawBloodMagic();
+    }
+    if (s !== localSlot || state.downed) drawPlayerOverlay(s);
+  });
+}
+function crossingMember(s) {
+  const a = s.avatar;
+  ctx.save();
+  const foot = project(a.x, a.y, a.z);
+  ctx.translate(0, foot.y - a.y);
+  if (slots.length > 1 && (!s.sim.dead || s.sim.downed)) drawPlayerRing(s);
+  paintMember(s);
+  ctx.restore();
+}
+const deck = surfaces.find((s) => isDeck(s.id));
+// Always sort by ground depth. On the span reserve an interval after the deck but before its parapet.
+// The lower road still uses ordinary Y, even while walking through the deck's footprint.
+function queueCrossing(add) {
+  skybreakObjects(add);
+  for (const s of slots) {
+    const a = s.avatar;
+    if (!isTrial(a.x, a.y)) continue;
+    const order = isDeck(a.surfaceId) && a.z > 0 ? deck.y + deck.h + 0.1 + (0.8 * (a.y - deck.y)) / deck.h : a.y;
+    add(order, crossingMember, s);
+  }
+}
+export function drawCrossing() {
+  if (cam.x + W > 32600 && cam.x < 36700 && cam.y + H > 18500 && cam.y < 22100) drawLocalDepth(queueCrossing);
+}
+export function drawParty(crossingDrawn = false) {
   for (const { avatar: a } of slots) {
     const t = state.time,
       hull = a.hullUntil > t,
@@ -232,7 +274,7 @@ export function drawParty() {
       hull ? (a.hullUntil - t) / 1.3 : coral ? a.coralUntil - t : pearl ? (a.pearlUntil - t) / 0.92 : (a.gyreUntil - t) / 0.78,
     );
     ctx.save();
-    ctx.translate(a.x, a.y - 12);
+    ctx.translate(a.x, a.y - (a.z || 0) - 12);
     ctx.globalAlpha = f;
     ctx.strokeStyle = hull ? '#ffd47a' : coral ? '#ff9887' : '#81fbea';
     ctx.shadowColor = ctx.strokeStyle;
@@ -274,17 +316,10 @@ export function drawParty() {
     ctx.restore();
   }
   drawSworn();
-  if (slots.length > 1) for (const s of slots) if (!s.sim.dead || s.sim.downed) drawPlayerRing(s);
-  for (const s of slots)
-    if (s !== localSlot)
-      asPlayer(s, () => {
-        drawInFlight(drawRider);
-        drawPlayerOverlay(s);
-      });
-  drawInFlight(drawRider);
-  drawMounting();
-  drawBloodMagic();
-  if (state.downed) drawPlayerOverlay(localSlot);
+  const drawn = (s) => crossingDrawn && isTrial(s.avatar.x, s.avatar.y);
+  if (slots.length > 1) for (const s of slots) if (!drawn(s) && (!s.sim.dead || s.sim.downed)) drawPlayerRing(s);
+  for (const s of slots) if (s !== localSlot && !drawn(s)) paintMember(s);
+  if (!drawn(localSlot)) paintMember(localSlot);
 }
 export function drawTradersAndChests(inView) {
   for (const trader of traders) {

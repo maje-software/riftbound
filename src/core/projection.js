@@ -1,0 +1,39 @@
+// Canvas world projection. The game already applies zoom and camera translation to the world drawing context.
+import { contains, surfaces, surfaceAt, surfaceZ, isDeck, inTrialBounds } from '../world/elevation.js';
+export const project = (x, y, z = 0) => ({ x, y: y - z });
+export function worldToScreen(x, y, z = 0, cam = { x: 0, y: 0 }, zoom = 1) {
+  const p = project(x, y, z);
+  return { x: (p.x - cam.x) * zoom, y: (p.y - cam.y) * zoom };
+}
+// Sample after XY interpolation, without ever writing the projected position to simulation state.
+export function supportHeight(a) {
+  if (!inTrialBounds(a.x, a.y)) return 0;
+  return surfaceZ(surfaceAt(a.x, a.y, a.surfaceId), a.x, a.y);
+}
+// The input here has already been converted from CSS pixels to the camera's world plane.
+// In overlapping regions the lower path remains selectable from below, even through the deck.
+export function pickGround(x, y, a) {
+  if (!inTrialBounds(x, y, 150)) return { x, y };
+  for (const s of surfaces) {
+    if (x < s.x || x > s.x + s.w || y < s.y - s.z || y > s.y + s.h) continue;
+    if (isDeck(s.id) && !(a?.z > 0)) continue;
+    let v = y + surfaceZ(s, x, y);
+    if (s.axis === 'N') {
+      // Invert a monotone slope, including the short vertical risers between stair treads.
+      let lo = s.y,
+        hi = s.y + s.h;
+      for (let i = 0; i < 18; i++) {
+        const mid = (lo + hi) / 2;
+        if (project(x, mid, surfaceZ(s, x, mid)).y < y) lo = mid;
+        else hi = mid;
+      }
+      v = (lo + hi) * 0.5;
+    }
+    if (contains(s, x, v)) return { x, y: v };
+  }
+  return { x, y };
+}
+// Anchor an effect or destination on the same level picked by the caster's cursor.
+export function supportAt(x, y, a) {
+  return surfaceZ(surfaceAt(x, y, a?.z > 0 ? 'bridge' : ''), x, y);
+}

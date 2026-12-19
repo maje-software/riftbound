@@ -1,4 +1,5 @@
 // Frame loop: fixed ticks, interpolation between ticks, background ticking, adaptive quality.
+import { supportHeight } from './projection.js';
 import { updateAudio } from '../audio/audio.js';
 import { followPlayer } from './camera.js';
 import { MAX_TICKS_PER_FRAME, TICK } from './constants.js';
@@ -46,6 +47,7 @@ function remember(o) {
   if (!p) prevPos.set(o, (p = { x: 0, y: 0 }));
   p.x = o.x;
   p.y = o.y;
+  p.surfaceId = o.surfaceId;
 }
 function rememberPositions() {
   eachMoving(remember);
@@ -64,9 +66,13 @@ function drawInterpolated(alpha) {
     const dx = o.x - p.x,
       dy = o.y - p.y;
     if (dx * dx + dy * dy > 200 * 200 || (!dx && !dy)) return;
-    moved.push(o, o.x, o.y);
+    moved.push(o, o.x, o.y, o.z, o.surfaceId);
     o.x = p.x + dx * alpha;
     o.y = p.y + dy * alpha;
+    if (o.surfaceId || p.surfaceId) {
+      if (p.surfaceId === 'bridge') o.surfaceId = 'bridge';
+      o.z = supportHeight(o);
+    }
   });
   const cx = cam.x,
     cy = cam.y;
@@ -77,9 +83,13 @@ function drawInterpolated(alpha) {
     draw();
     drawFailed = false;
   } finally {
-    for (let i = 0; i < moved.length; i += 3) {
+    for (let i = 0; i < moved.length; i += 5) {
       moved[i].x = moved[i + 1];
       moved[i].y = moved[i + 2];
+      if (moved[i].surfaceId || moved[i + 4]) {
+        moved[i].z = moved[i + 3];
+        moved[i].surfaceId = moved[i + 4];
+      }
     }
     cam.x = cx;
     cam.y = cy;

@@ -1,4 +1,5 @@
 // Breath of the Ancient One: hold space to fly. Climbing through the clouds, gliding down, landing.
+import { isTrial } from '../world/elevation.js';
 import { rimWall } from '../world/umbrage.js';
 import { OVERWORLD_WIDTH, SKY, pocketAt } from '../core/constants.js';
 import { burst, gameSfx, toast } from '../core/events.js';
@@ -30,6 +31,7 @@ const canFly = () => (!!progress().skyborne || freeFlight) && !pocketAt(player.x
 
 // Walls, water, trees and islands only matter on foot; a cave's rock matters always.
 function blockedInAir(x, y) {
+  if (layerOf(y) !== 'deep' && isTrial(x, groundY(y), player.r)) return true;
   if ((layerOf(y) !== 'deep' && rimWall(x, groundY(y), player.r, true)) || pocketAt(x, y) || x > OVERWORLD_WIDTH - player.r)
     return true;
   return layerOf(y) === 'deep' && !inCave(x, y, player.r, true);
@@ -46,7 +48,10 @@ function landingSpot() {
       let clear = true;
       if (layerOf(y) !== 'deep')
         for (let s = 48; s < r; s += 48)
-          if (rimWall(player.x + Math.cos(a) * s, groundY(player.y) + Math.sin(a) * s, player.r, true)) {
+          if (
+            rimWall(player.x + Math.cos(a) * s, groundY(player.y) + Math.sin(a) * s, player.r, true) ||
+            isTrial(player.x + Math.cos(a) * s, groundY(player.y) + Math.sin(a) * s, player.r)
+          ) {
             clear = false;
             break;
           }
@@ -68,7 +73,11 @@ export function updateFlight(dt, mx, my) {
     was = player.alt || 0;
   player.holdFly = held ? (player.holdFly || 0) + dt : 0;
   player.boost = Math.max(0, (player.boost || 0) - dt);
-  const up = held && canFly() && (was > 0 || (player.holdFly > FLIGHT.holdFor && !(player.slowFor > 0)));
+  // A walking trial. Don't let a glider skip the ramp, or launch while standing below the bridge.
+  const grounded = held && isTrial(player.x, player.y, player.r);
+  if (grounded && player.holdFly >= FLIGHT.holdFor && player.holdFly - dt < FLIGHT.holdFor && canFly())
+    toast('SKYBREAK ISLE · CROSS ON FOOT');
+  const up = held && !grounded && canFly() && (was > 0 || (player.holdFly > FLIGHT.holdFor && !(player.slowFor > 0)));
   player.flying = up;
   const layer = layerOf(player.y);
   if (!up && !was) {

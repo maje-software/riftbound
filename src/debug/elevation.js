@@ -1,0 +1,281 @@
+// F8 in development. Draw after the world transform is restored so the gauge stays legible at any zoom.
+import { channel, debugOn } from './console.js';
+import { player, state } from '../core/state.js';
+import { canvas, ctx as g, zoom, cam } from '../render/canvas.js';
+import { activePanel } from '../ui/panels.js';
+import { frontTab } from '../ui/frontierPanel.js';
+import { talking } from '../ui/dialogue.js';
+import { worldToScreen, supportHeight, supportAt } from '../core/projection.js';
+import { collides } from '../world/collision.js';
+import { causeway, shore, surfaces, walls, solidEdges, surfaceZ, terrainState, MAX_SLOPE } from '../world/elevation.js';
+
+function playing() {
+  return (
+    state.started &&
+    !state.dead &&
+    !state.won &&
+    !state.shopOpen &&
+    !state.talentsPaused &&
+    !activePanel &&
+    !frontTab &&
+    !talking() &&
+    document.getElementById('overlay').style.display === 'none'
+  );
+}
+
+if (import.meta.env.DEV || import.meta.env.MODE === 'skybreak') {
+  channel('elevation', 'F8 · terrain surfaces, contacts and the projected position of your feet', { temporary: true });
+  const toggle = (e) => {
+    if (
+      e.code !== 'F8' ||
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.shiftKey ||
+      !playing() ||
+      e.target?.matches?.('input,textarea,[contenteditable]')
+    )
+      return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (!e.repeat) void globalThis.debug.elevation;
+  };
+  window.addEventListener('keydown', toggle, true);
+  if (import.meta.hot) import.meta.hot.dispose(() => window.removeEventListener('keydown', toggle, true));
+}
+
+const ink = '#0b1220',
+  gold = '#ffda83',
+  paper = '#fff6dc',
+  aqua = '#64f4dc',
+  coral = '#ff836c',
+  blue = '#81bdff';
+const fmt = (n) => n.toFixed(1);
+function polygon(points, color, opacity, dashed = false) {
+  g.beginPath();
+  points.forEach(({ x, y }, i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+  g.closePath();
+  if (opacity) {
+    g.globalAlpha = opacity;
+    g.fillStyle = color;
+    g.fill();
+    g.globalAlpha = 1;
+  }
+  g.setLineDash(dashed ? [5, 4] : []);
+  g.strokeStyle = color;
+  g.lineWidth = dashed ? 1.25 : 1.8;
+  g.stroke();
+  g.setLineDash([]);
+}
+
+function tag(x, y, text, color) {
+  g.font = 'bold 12px monospace';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const w = g.measureText(text).width + 12;
+  g.fillStyle = '#06111bec';
+  g.fillRect(x - w / 2, y - 10, w, 20);
+  g.fillStyle = color;
+  g.fillText(text, x, y);
+}
+
+const screen = (x, y, z = 0) => worldToScreen(x, y, z, cam, zoom);
+const corners = ({ x, y, w, h }) => [
+  [x, y],
+  [x + w, y],
+  [x + w, y + h],
+  [x, y + h],
+];
+const level = (s, z = 0) => corners(s).map(([x, y]) => screen(x, y, z));
+function edge(a, b, color, width = 1) {
+  g.strokeStyle = color;
+  g.lineWidth = width;
+  g.beginPath();
+  g.moveTo(a.x, a.y);
+  g.lineTo(b.x, b.y);
+  g.stroke();
+}
+function label(o, text, z, color) {
+  const at = screen(o.x + o.w / 2, o.y + o.h / 2, z);
+  if (at.x < 0 || at.x > innerWidth || at.y < 0 || at.y > innerHeight) return;
+  const foot = screen(player.x, player.y, supportHeight(player));
+  const clearY = foot.y - 65 * zoom - 18;
+  const near = Math.abs(foot.x - at.x) < 110 && at.y > clearY && at.y < foot.y + 26;
+  tag(at.x, near ? clearY : at.y, text, color);
+}
+function wireframe() {
+  polygon(
+    shore.map(([x, y]) => screen(x, y)),
+    aqua,
+    0.04,
+  );
+  polygon(level(causeway), aqua, 0.07);
+  label(causeway, 'CAUSEWAY  0', 0, aqua);
+  for (const s of surfaces) {
+    const walk = s.slope <= MAX_SLOPE;
+    const color = walk ? aqua : coral;
+    const foot = level(s);
+    const top = corners(s).map(([x, y]) => screen(x, y, surfaceZ(s, x, y)));
+    polygon(foot, blue, 0.04, true);
+    for (let i = 0; i < 4; i++) edge(foot[i], top[i], blue);
+    polygon(top, color, player.surfaceId === s.id ? 0.18 : 0.08);
+    // Only the solid portions are coral. Open intervals mark genuine connections to ramps or another surface.
+    for (const { owner, x1, y1, x2, y2 } of solidEdges) {
+      if (owner !== s.id) continue;
+      const z1 = surfaceZ(s, x1, y1),
+        z2 = surfaceZ(s, x2, y2);
+      edge(screen(x1, y1, z1), screen(x2, y2, z2), coral, 3);
+    }
+    const n = s.steps || 4;
+    if (s.axis)
+      for (let j = 1; j < n; j++) {
+        const x = s.x + (s.w * j) / n,
+          y = s.y + (s.h * j) / n;
+        if (s.axis === 'N') {
+          const z = surfaceZ(s, s.x, y);
+          edge(screen(s.x, y, z), screen(s.x + s.w, y, z), color + 'bb');
+        } else {
+          const z = surfaceZ(s, x, s.y);
+          edge(screen(x, s.y, z), screen(x, s.y + s.h, z), color + 'bb');
+        }
+      }
+    label(s, s.id.toUpperCase() + '  ' + (s.axis ? '0–' : '') + s.z, surfaceZ(s, s.x + s.w / 2, s.y + s.h / 2), color);
+  }
+  for (const wall of walls) {
+    const base = level(wall, wall.z);
+    const top = level(wall, wall.z + wall.height);
+    if (wall.z) polygon(level(wall), blue, 0, true);
+    polygon(base, coral, 0.25, true);
+    for (let i = 0; i < 4; i++) edge(base[i], top[i], coral);
+    polygon(top, coral, 0.17);
+    label(wall, 'WALL  ' + wall.z + '–' + (wall.z + wall.height), wall.z + wall.height, coral);
+  }
+}
+function anchors(ground, foot) {
+  const r = player.r * zoom;
+  g.beginPath();
+  g.moveTo(foot.x, foot.y);
+  g.lineTo(ground.x, ground.y);
+  g.lineWidth = 4;
+  g.strokeStyle = ink;
+  g.stroke();
+  g.lineWidth = 1.8;
+  g.strokeStyle = gold;
+  g.stroke();
+  g.beginPath();
+  g.arc(ground.x, ground.y, r, 0, Math.PI * 2);
+  g.strokeStyle = ink;
+  g.lineWidth = 4;
+  g.stroke();
+  g.strokeStyle = blue;
+  g.lineWidth = 2;
+  g.stroke();
+  // The blue circle is the actual XY collider. Its gold outline follows the current level across slopes and joins.
+  const footprint = [];
+  for (let i = 0; i < 48; i++) {
+    const t = (2 * i * Math.PI) / 48;
+    const x = player.x + player.r * Math.cos(t);
+    const y = player.y + player.r * Math.sin(t);
+    footprint.push(screen(x, y, supportAt(x, y, player)));
+  }
+  polygon(footprint, gold, 0.12, Math.abs(ground.y - foot.y) < 2);
+  const { x, y } = foot;
+  polygon(
+    [
+      { x, y: y - 6 },
+      { x: x + 6, y },
+      { x, y: y + 6 },
+      { x: x - 6, y },
+    ],
+    gold,
+    1,
+  );
+  if (Math.abs(ground.y - y) > 34) {
+    tag(x + r + 36, y, 'FEET', gold);
+    tag(ground.x + r + 36, ground.y, 'XY', blue);
+  }
+}
+
+function gauge(id, elevation, ground, motion, transition, contact, supported, foot) {
+  g.save();
+  const scale = Math.min(1, innerWidth / 780, innerHeight / 595);
+  g.translate(13, Math.min(179, innerHeight * 0.29));
+  g.scale(scale, scale);
+  const width = 286;
+  const border = g.createLinearGradient(0, 0, width, 0);
+  border.addColorStop(0, '#866d46');
+  border.addColorStop(0.55, gold);
+  border.addColorStop(1, '#866d46');
+  g.fillStyle = '#081421f5';
+  g.strokeStyle = border;
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.roundRect(0, 0, width, 275, 7);
+  g.fill();
+  g.stroke();
+  g.textBaseline = 'middle';
+  g.textAlign = 'left';
+  g.fillStyle = gold;
+  g.font = 'bold 15px Georgia, serif';
+  g.fillText('Terrain survey', 13, 18);
+  g.textAlign = 'right';
+  g.font = 'bold 13px monospace';
+  g.fillText('F8', width - 13, 18);
+  g.fillStyle = '#847452';
+  g.fillRect(11, 35, width - 22, 1);
+  function row(y, name, value, color = paper) {
+    g.font = '12px sans-serif';
+    g.textAlign = 'left';
+    g.fillStyle = '#bbcede';
+    g.fillText(name, 13, y);
+    g.font = 'bold 12px monospace';
+    g.textAlign = 'right';
+    g.fillStyle = color;
+    g.fillText(value, width - 13, y, width - 90);
+  }
+  row(51, 'World XY', fmt(player.x) + '   ' + fmt(player.y), blue);
+  row(72, 'World Z', fmt(elevation), gold);
+  row(93, 'Screen XY', Math.round(foot.x) + '   ' + Math.round(foot.y), gold);
+  row(114, 'Surface', id);
+  row(135, 'Ground Z', fmt(ground), aqua);
+  row(156, 'Transition', transition || '—');
+  row(177, 'Motion', motion);
+  row(198, 'Radius', fmt(player.r), blue);
+  row(219, 'Collision', contact, contact === 'clear' ? aqua : coral);
+  row(240, 'Walkable', supported ? 'YES' : 'NO', supported ? aqua : coral);
+  g.font = 'bold 11px sans-serif';
+  g.textAlign = 'left';
+  for (const [x, color, name] of [
+    [13, aqua, 'SURFACE'],
+    [91, blue, 'BASE'],
+    [151, coral, 'SOLID'],
+    [215, gold, 'FEET'],
+  ]) {
+    g.fillStyle = color;
+    g.fillRect(x, 258, 6, 6);
+    g.fillText(name, x + 10, 261);
+  }
+  g.restore();
+}
+
+export function drawElevationDebug() {
+  if (!(import.meta.env.DEV || import.meta.env.MODE === 'skybreak') || !debugOn.elevation || !playing()) return;
+  g.save();
+  try {
+    g.setTransform(canvas.width / innerWidth, 0, 0, canvas.height / innerHeight, 0, 0);
+    g.globalAlpha = 1;
+    g.lineJoin = 'round';
+    wireframe();
+    const z = player.z ?? 0;
+    const ground = supportHeight(player);
+    const foot = screen(player.x, player.y, ground);
+    anchors(screen(player.x, player.y), foot);
+    const { motion, collision, transition, valid } = terrainState(player);
+    const walkable = valid && !collides(player.x, player.y, player.r, player.surfaceId);
+    const moving = player.surfaceId ? motion : player.walkBlend > 0.1 ? 'walking' : 'idle';
+    const contact = player.surfaceId ? collision : walkable ? 'clear' : 'obstacle';
+    gauge(player.surfaceId || 'overworld', z, ground, player.dash > 0 ? 'dashing' : moving, transition, contact, walkable, foot);
+  } finally {
+    g.restore();
+  }
+}

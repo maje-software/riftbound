@@ -64,8 +64,12 @@ function spentAt(id) {
 const article = (title, text, extra = '') => `<article><div><b>${title}</b><p>${text}</p></div>${extra}</article>`;
 const PAGES = {
   frostfall: [
-    'Equinox',
+    'Skybreak',
     () =>
+      article(
+        'Skybreak Isle',
+        'Cross the causeway east of Foxholt or find Skybreak Isle in the atlas. Walk east up the turquoise ramp, across the bridge and down the south stairs. Follow the green track north under the arch. The red scree is too steep. The gentler western hill is a second way up.',
+      ) +
       article(
         'Start in your homeland',
         'Speak to the camp elder, or to Warden Hale in Emberwatch. Each race has its own starting camp. Open the atlas with M. Click the minimap to scout, press Space to return or Shift+M to temporarily see the land. Use Find a landmark to pin a route. Shift + left click on either map is a debug teleport.',

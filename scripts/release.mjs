@@ -3,13 +3,17 @@ import { rolldown } from 'rolldown';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { extname, parse } from 'node:path';
 const read = (p) => readFileSync(p, 'utf8');
-const server = await rolldown({ input: 'server/play.js', platform: 'node', external: ['bufferutil', 'utf-8-validate'] });
-await server.write({
-  file: 'play.cjs',
-  format: 'cjs',
-  banner: '/* Includes ws under its MIT licence.\n' + read('node_modules/ws/LICENSE') + '\n*/',
-});
-await server.close();
+const lab = process.argv.includes('--lab');
+const folder = lab ? 'dist-lab/' : 'dist/';
+if (!lab) {
+  const server = await rolldown({ input: 'server/play.js', platform: 'node', external: ['bufferutil', 'utf-8-validate'] });
+  await server.write({
+    file: 'play.cjs',
+    format: 'cjs',
+    banner: '/* Includes ws under its MIT licence.\n' + read('node_modules/ws/LICENSE') + '\n*/',
+  });
+  await server.close();
+}
 
 const mime = {
   '.webm': 'video/webm',
@@ -19,21 +23,21 @@ const mime = {
   '.webp': 'image/webp',
 };
 function data(name) {
-  return 'data:' + mime[extname(name)] + ';base64,' + readFileSync('dist/' + name).toString('base64');
+  return 'data:' + mime[extname(name)] + ';base64,' + readFileSync(folder + name).toString('base64');
 }
 const art = {};
 for (const f of ['grove.webp', 'meadow.webp', 'realm.webp']) art[parse(f).name] = data('art/' + f);
-for (const f of readdirSync('dist/assets')) if (mime[extname(f)]) art[parse(f).name] = data('assets/' + f);
-for (const f of readdirSync('dist/assets/music')) if (f.endsWith('.mp3')) art['music-' + f] = data('assets/music/' + f);
-let html = read('dist/index.html');
-const js = read('dist/' + html.match(/src="\.\/(assets\/[^"]+\.js)"/)[1]);
-const css = read('dist/' + html.match(/href="\.\/(assets\/[^"]+\.css)"/)[1]).replace(
+for (const f of readdirSync(folder + 'assets')) if (mime[extname(f)]) art[parse(f).name] = data('assets/' + f);
+for (const f of readdirSync(folder + 'assets/music')) if (f.endsWith('.mp3')) art['music-' + f] = data('assets/music/' + f);
+let html = read(folder + 'index.html');
+const js = read(folder + html.match(/src="\.\/(assets\/[^"]+\.js)"/)[1]);
+const css = read(folder + html.match(/href="\.\/(assets\/[^"]+\.css)"/)[1]).replace(
   /url\(\.\.\/(art\/[^)]+)\)/g,
   (_, name) => 'url(' + data(name) + ')',
 );
-const notices = readdirSync('dist/art')
+const notices = readdirSync(folder + 'art')
   .filter((f) => f.endsWith('LICENSE.txt'))
-  .map((f) => read('dist/art/' + f))
+  .map((f) => read(folder + 'art/' + f))
   .join('\n');
 html = html
   .replace(/<link rel="preload"[^>]*>/, '')
@@ -49,5 +53,6 @@ html = html
       js.replace(/<\/script/gi, '<\\/script') +
       '\n</script>',
   );
-writeFileSync('Riftbound-Equinox-Solo.html', html);
-console.log('Created Riftbound-Equinox-Solo.html');
+const filename = lab ? 'Riftbound-Skybreak-Lab.html' : 'Riftbound-Skybreak-Solo.html';
+writeFileSync(filename, html);
+console.log('Created ' + filename);

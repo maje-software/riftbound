@@ -33,3 +33,7 @@ export const NET = {
 export const manualMode = new URLSearchParams(location.search).has('manual');
 // ?fly=1 on a local dev server: fly without having beaten the Ancient One.
 export const freeFlight = !!import.meta.env?.DEV && new URLSearchParams(location.search).has('fly');
+
+// Offline terrain workshop, compiled explicitly. Campaign storage stays isolated from the normal game.
+export const terrainLab = import.meta.env?.MODE === 'skybreak';
+export const campaignKey = terrainLab ? 'riftbound-skybreak-lab-v1' : 'riftbound-firstlight-v1';

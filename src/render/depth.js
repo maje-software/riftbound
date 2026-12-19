@@ -27,3 +27,11 @@ export function drawDepth() {
   for (const [, paint, thing] of list) paint(thing);
   for (let i = 0; i < count; i++) items[i][2] = null; // don't hold on to things that were removed
 }
+
+// A separate local pass lets multi-level surfaces occlude people here without changing the old world's paint order.
+export function drawLocalDepth(queue) {
+  const list = [];
+  queue((y, paint, thing) => list.push([y, paint, thing, list.length]));
+  list.sort(byFoot);
+  for (const [, paint, thing] of list) paint(thing);
+}

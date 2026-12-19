@@ -11,6 +11,7 @@ import { villages } from '../world/coast.js';
 import { port, dock, anchorage, landing, wreck, gate, shrines } from '../world/tide.js';
 import { arch, throne, watch } from '../world/umbrage.js';
 import { passes } from '../world/gloam.js';
+import { westLanding } from '../render/skybreakChart.js';
 import { waypoints } from '../world/waypoints.js';
 
 function trails(chart) {
@@ -68,6 +69,11 @@ function trails(chart) {
         : 'Approach from Veilspire and follow the road south between the peaks.',
     ]),
     ...(watch.open ? [['Sunken Crown', throne, 'Enter the buried throne with E.']] : []),
+    [
+      'Skybreak Isle',
+      westLanding,
+      'From Foxholt, follow the Claw northeast, then cross the causeway. The turquoise ramp leads onto the high bridge.',
+    ],
     ['Lantern Warren', warrenGate, 'Go east to wake the wardens. Each victory opens a bridge for the whole party.'],
     ['Cinderclock Works', hatch, 'Enter the lift and power the bridge.'],
     ['Drowned Belfry', belfryGate, 'Walk east through the flooded halls.'],

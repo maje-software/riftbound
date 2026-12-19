@@ -1,4 +1,5 @@
 // Keyboard, mouse and touch input.
+import { setSupport } from '../world/elevation.js';
 import { beforeAdventure } from './prologue.js';
 import { focus, survey } from '../core/scout.js';
 import { actionKey, relayPointer } from './bindings.js';
@@ -7,9 +8,10 @@ import { quickHeal } from './ribbon.js';
 import { initAudio, toggleGameAudio } from '../audio/audio.js';
 import { clearInput, queueAction } from '../core/actions.js';
 import { world } from '../core/constants.js';
+import { pickGround } from '../core/projection.js';
 import { toast } from '../core/events.js';
 import { clamp } from '../core/math.js';
-import { NET } from '../core/session.js';
+import { terrainLab, NET } from '../core/session.js';
 import { input, mouseWorld, player, slots, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { chooseOrigin } from '../player/origins.js';
@@ -26,28 +28,43 @@ export const start = () => {
   if (NET.role === 'guest' && NET.myId == null) return; // not joined yet
   // A network guest may already be "started" by the host; the title screen still has to close.
   if (state.started && opening.style.display === 'none') return;
-  if (!state.started && !player.originLocked && beforeAdventure(profile, enterWorld)) return;
+  if (!state.started && !terrainLab && !player.originLocked && beforeAdventure(profile, enterWorld)) return;
   enterWorld();
 };
 function enterWorld() {
   const opening = document.getElementById('overlay');
   if (!player.originLocked) {
     if (NET.role === 'guest')
-      queueAction({ type: 'character', classId: profile.classId, raceId: profile.raceId, bodyId: profile.bodyId, styleCode: profile.styleCode });
+      queueAction({
+        type: 'character',
+        classId: profile.classId,
+        raceId: profile.raceId,
+        bodyId: profile.bodyId,
+        styleCode: profile.styleCode,
+      });
     else chooseOrigin(profile.classId, profile.raceId, true, profile.bodyId, profile.styleCode);
+  }
+  const workshopStart = terrainLab && !state.started && NET.role === 'solo';
+  if (workshopStart) {
+    player.x = 34010;
+    player.y = 19700;
+    setSupport(player);
+    state.moveTarget = null;
   }
   state.started = true;
   initAudio();
   opening.style.display = 'none';
   opening.setAttribute('aria-hidden', 'true');
-  toast(wakeLine(player.raceId));
+  toast(workshopStart ? 'SKYBREAK  ·  WALK EAST TO ASCEND  ·  F8 SURVEY' : wakeLine(player.raceId));
 }
 const startButton = document.getElementById('start');
 function updateAim(e) {
   input.aimX = e.clientX / zoom;
   input.aimY = e.clientY / zoom;
-  mouseWorld.x = input.aimX + cam.x;
-  mouseWorld.y = input.aimY + cam.y;
+  // Keep the pointer in view coordinates for zoom and camera motion. Actions consume ground coordinates.
+  const target = pickGround(input.aimX + cam.x, input.aimY + cam.y, player);
+  mouseWorld.x = target.x;
+  mouseWorld.y = target.y;
   mouseWorld.known = true;
 }
 const dropInput = () => {
@@ -70,8 +87,12 @@ export function setupControls() {
     const overlay = document.getElementById('overlay');
     if (overlay.classList.contains('watchingPrologue')) return;
     // A host can already be playing while a guest is creating their hero. Keep native Tab and buttons working.
-    if (overlay.style.display !== 'none' && !overlay.classList.contains('paused') &&
-        (e.key === 'Tab' || (e.target.tagName === 'BUTTON' && e.key !== 'Escape'))) return;
+    if (
+      overlay.style.display !== 'none' &&
+      !overlay.classList.contains('paused') &&
+      (e.key === 'Tab' || (e.target.tagName === 'BUTTON' && e.key !== 'Escape'))
+    )
+      return;
     if (state.started && e.code === 'Space' && focus()) {
       e.preventDefault();
       survey.focus = null;
@@ -87,7 +108,8 @@ export function setupControls() {
       if (!e.repeat && (k === 'enter' || k === ' ' || k === 'escape')) {
         e.preventDefault();
         const resume = document.getElementById('resume');
-        const accept = document.getElementById('acceptOrigin'), back = document.getElementById('backOrigin');
+        const accept = document.getElementById('acceptOrigin'),
+          back = document.getElementById('backOrigin');
         if (resume) resume.click();
         else if (k === 'escape') {
           if (back && !back.hidden) back.click();

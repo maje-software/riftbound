@@ -6,7 +6,7 @@ import { notes } from './spellbook.js';
 import { validStyle } from '../player/appearance.js';
 import { cooldownFactor, costFactor, pathTalent, spentTotal } from '../player/talents.js';
 import { clamp } from '../core/math.js';
-import { NET, NET_PARAMS } from '../core/session.js';
+import { terrainLab, campaignKey, NET, NET_PARAMS } from '../core/session.js';
 import { PLAYER_COLORS, localSlot, player, skills, slots } from '../core/state.js';
 import { CLASS_DEFS, classOf, validBody, validClass, validRace } from '../player/origins.js';
 import { skillUI } from './hud.js';
@@ -231,9 +231,9 @@ export function setupLobby() {
     document.getElementById('start').after(back);
     return;
   }
-  lobbyStartButton(true, 'PLAY SOLO');
+  lobbyStartButton(true, terrainLab ? 'TEST SKYBREAK' : 'PLAY SOLO');
   try {
-    const d = JSON.parse(localStorage.getItem('riftbound-firstlight-v1'));
+    const d = JSON.parse(localStorage.getItem(campaignKey));
     if (d?.version === 1 && d.avatar && !NET_PARAMS.has('resume')) {
       const resume = document.createElement('button');
       resume.id = 'continueGame';
@@ -256,7 +256,7 @@ export function setupLobby() {
     document.getElementById('onlineMenu').style.display = 'none';
     const note = document.createElement('small');
     note.className = 'offlineNote';
-    note.textContent = 'Single player  ·  Each race has its own homeland';
+    note.textContent = terrainLab ? 'Terrain workshop  ·  F8 to survey  ·  Separate save' : 'Single player  ·  Each race has its own homeland';
     document.getElementById('start').after(note);
     return;
   }

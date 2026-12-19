@@ -16,6 +16,8 @@ export let curSlot = null,
 export const input = { keys: {}, holdAttack: false, aimX: 0, aimY: 0 };
 state.input = { keys: {}, holdAttack: false, aimX: 0, aimY: 0 };
 export let player = {
+  z: 0,
+  surfaceId: '',
   x: 280,
   y: 810,
   r: 13,

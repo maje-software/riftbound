@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-lab/
 .DS_Store
 *.log
 tests/golden/replay.full*.json
@@ -12,3 +13,5 @@ tests/golden/replay.full*.json
 /Riftbound-Nightgate-Solo.html
 /Riftbound-Horizons-Solo.html
 /Riftbound-Equinox-Solo.html
+/Riftbound-Skybreak-Solo.html
+/Riftbound-Skybreak-Lab.html

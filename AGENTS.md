@@ -80,7 +80,8 @@ Wished for later: better voice acting.
 | Chests and guards / waypoints / lore, caches, wildlife | `world/chests.js` / `world/waypoints.js` / `world/discoveries.js` |
 | Rivers and bridges: course, width, what is water, the way across | `world/rivers.js`; how they look: `render/rivers.js` |
 | Hearthmere (the friendly city): walls, houses, people, trader; the roads | `world/city.js`; how it looks: `render/city.js` (the grander buildings, also used in the two faction cities: `render/townhouses.js`) |
-| **The homelands** where the other races begin (Thornglade, Cairnmoor, Ashfall Vale, Gullrest Isle, the Crooked Claw): camps, elders' places, low-level packs, the isles' plants, the ferry, placing a new hero at home / their looks / the elders / their first tasks (`homeland:`, `opens:`) | `world/homelands.js` / `render/homelands.js` / `quests/cast/homelands.js` / `quests/book/homelands.js` (the districts, with `level`, `home` and `camp`, and the isles' outlines: `world/relief.js`) |
+| **The homelands** where the other races begin (Thornglade, Cairnmoor, Ashfall Vale, Gullrest Isle, the Crooked Claw): camps, elders' places, low-level packs, the isles' plants, the ferry, placing a new hero at home / their looks / the elders / their first tasks (`homeland:`, `attune:`, `opens:`) | `world/homelands.js` / `render/homelands.js` / `quests/cast/homelands.js` / `quests/book/homelands.js` (the camps' districts, with `level`, `home` and `camp`, and the isles' outlines: `world/relief.js`) |
+| **The Southern Reaches** (the five homelands as regions of their own, south of the old continent): each region's beasts, outposts, lore stones, chests and scenery / the scenery's looks / their woods / their ground colours / their beasts' pelts | `world/southlands.js` / `render/southlands.js` (baked in `encounters/frontier.draw.js`) / `SOUTH_WOODS` in `world/map.js` / `southGround()` in `render/terrain.js` / `PELTS` in `render/wildlings.js` (the regions: `SOUTH_SPLITS` in `world/regions.js`; the coast between the two seas: `southLand()` in `world/relief.js`) |
 | Reputation with the homeland factions and Hearthmere: ranks, earning it (quest `reward.rep`, kills in a homeland), what the quartermasters' wares need | `player/standing.js` (the wares: `QUARTERMASTERS` in `items/vendors.js`) |
 | **Emberwatch, the starting area** around the spawn: cottages, palisade, campfire, Warden Hale's place (her tasks: `quests/book/roads.js`, `prologue: true`) | `world/emberwatch.js`; how it looks: `render/emberwatch.js` |
 | The layers: ground, sky, caves (which y is where) | `world/layers.js` (offsets: `SKY`, `DEEP` in `core/constants.js`) |
@@ -223,6 +224,9 @@ In the browser console `__riftboundDebug` can do the same and more: `peek()` (al
 Traps when scripting: a conversation or menu **pauses solo play** (call `closeTalk()`), and never search `tests/golden/*.json` (lines of many megabytes).
 More traps, each of which cost time before:
 - `import('/src/…')` inside `page.evaluate` loads a **second copy** of the module with empty state. Add what you need to `debug/testHook.js` instead.
+  A dev server that has seen an edit serves the changed modules and everything that imports them with `?t=…`, so the old tests
+  that still import (`tests/first-light.mjs`) fail against it: run them with `npm test -- "first light"` (a fresh server),
+  and don't edit files while any test runs (Vite reloads its pages).
 - Setting an enemy's `hp = 0` does not kill it (no `kill()`, no reward). Set `hp = 1` and hit it (`D.aim`, `D.hold(true)`, `D.step`).
 - `tests/factions.mjs` runs `calm()`, which removes every enemy within 1100 of a quest giver. A kill step whose place is near a giver needs a creature brought in (the test does this for small districts).
 - E does the first thing in reach, and a dungeon gate wins over a quest item: keep gates away from `gather` spots and quest people.
@@ -260,9 +264,13 @@ While working, run only what you touched (these need `npm run dev`, and the ones
 
 Frostfall adds Saltwind Strand and Briarfall, the coastline and mountain passes in `world/relief.js`. Use current coordinates here. The gate at (1120, 3890) leads to the pocket `belfry`; the Lantern Warren's burrow in east Briarfall to `warren`. Skills have two exclusive final paths. X only works with a Legendary main hand. P opens the spellbook and Y toggles party DPS. Q opens the quest log. See `FROSTFALL.md` for tuning and controls.
 
-Map 36,951 × 16,628, spawn near `(far(1780), far(2010))`. The map was once 18,100 × 9,600; `far(v)` (`core/constants.js`) turns an old coordinate into today's, and **all numbers below are old coordinates unless marked**. Keys besides the usual ones: Z mount, H guide, M (or G) map, N sound. Biomes west to east: Sunlit Plains, Drowned Hollow (start), Shadow Wastes (x > 7000),
+Map 36,951 × 24,228, spawn near `(far(1780), far(2010))`. The map was once 18,100 × 9,600; `far(v)` (`core/constants.js`) turns an old coordinate into today's, and **all numbers below are old coordinates unless marked**. Keys besides the usual ones: Z mount, H guide, M (or G) map, N sound. Biomes west to east: Sunlit Plains, Drowned Hollow (start), Shadow Wastes (x > 7000),
 Pale Exile (> 10000, the snowy winter zone with Mount Hoarfrost, NULL's altar and the Matriarch's den), Luminous Mycelium (> 12900), Shattered Meridian (> 15500), the Deathless March (x > 31351 *today*, level 55+, from there comes the Divine Deathcharger); north: Crimson-Frost Abyss (y < 1500);
-south-west: Cinder Sea (y > 6200).
+south-west: Cinder Sea (y > 6200). **The Southern Reaches** lie below the old continent (y > `SOUTHLANDS` = 16,628 *today*, `SOUTH_BAND` deep): five regions of their own, the
+homelands, west to east Gullrest Isle (an island in the south-western sea), Ashfall Vale, Cairnmoor, Thornglade and the Crooked Claw (a hooked peninsula
+in the south-eastern sea), split at `SOUTH_SPLITS` (`world/regions.js`, `south: true`, after the nine old ones: `NORTHERN`). The Southern Road runs through
+them from Hearthmere's southern road to Foxholt, with a branch up to Dawnhold's south gate (`world/city.js`). Checks by x alone (a zone of the old continent)
+must also test `y < SOUTHLANDS`.
 **Instances** are separate areas east of the map (x > `OVERWORLD_WIDTH`), stacked in y; ask `pocketAt(x, y)`: `verdant` (`DUNGEON_BOUNDS`, y 2000–5200), `maw` (`RAID_BOUNDS`, 6400–10400),
 `belfry` (12100–14500), `warren` (14800–16500). None has a level limit: they scale with the party's size and level. **Adding one** (copy the Lantern Warren):
 bounds and a name in `pocketAt` (`core/constants.js`); its walls in `collides()` (`world/collision.js`, the y tests go from the bottom up); a scene branch in `render/scene.js`;
@@ -272,13 +280,15 @@ the gate on land via `freeSpot()` in `world/passes.js`, and trees hidden near it
 quest places (its `keep` list; `coast: false` entries only keep mountains off) and moves chests, lore stones and cows the sea took back ashore. Districts (Emberwatch, Saltwind Strand, Briarfall) are
 named ovals inside biomes (`districtAt(x, y)`, `districts` in `world/relief.js`): own name on screen, own music if `audio/music.js` has a theme with its id, and a quest `kill` step can `match` one.
 **Races and homelands:** six races (`RACE_DEFS` in `player/origins.js`), each with a male and a female body (`bodyId`, drawn in `render/hero.js`) and a `home`.
-A new hero wakes there (`startAtHomeland()`, `world/homelands.js`): humans at Emberwatch, the others in their own level-1 district (Thornglade, Cairnmoor, Ashfall Vale,
-Gullrest Isle, the Crooked Claw), each with a camp, an elder and three tasks that end at Sorrel in Hearthmere. Gullrest Isle and the Crooked Claw are `isles` in
+A new hero wakes there (`startAtHomeland()`, `world/homelands.js`): humans at Emberwatch, the others at the camp of their own region of the Southern Reaches
+(a level-1 district: the Thorn Circle, Wintercairn, Smokehollow, Gullrest Landing, Foxholt), each with an elder and three tasks that end at Sorrel in Hearthmere
+(the last one wakes Hearthmere's waystone, `attune:`, as the walk is long). Gullrest Isle and the Crooked Claw are `isles` in
 `world/relief.js`: outlines that stay dry land wherever the sea reaches (`onIsle`); the island is reached by the ferry (E at a jetty). A district's `level` sets its
-creatures' level. Each homeland is also a faction with reputation (`player/standing.js`), and its elder keeps the faction's stores.
+creatures' level (elsewhere `wildScale` in `enemies/mobs.js`). Each homeland is also a faction with reputation (`player/standing.js`; kills anywhere in its
+region count), and its elder keeps the faction's stores.
 **Before a side is chosen** the purpose panel shows the first unfinished `prologue` quest of the hero's own homeland (`homeland:`; none means Emberwatch, Warden Hale). XP per level: `xpToNext()` in `player/progress.js`.
 The front: Dawnhold (8700, 10750 *today*) – five banners – Veilspire (17148, 5543 *today*), radius `HOLD_R`; the plans of both cities are in `world/strongholds.js`, the road in `world/front.js`. Elite guards attack whoever belongs to the other side. Soldiers are in `enemies` with `friend: true` while the party isn't at war with their side; use `canHit(e)` (`player/combat.js`) wherever a player's attack picks a target.
-**Layers:** the sky is the same map `SKY` (20,000) further down in y, the caves `DEEP` (40,000). Use `layerOf(y)`, `groundY(y)`, `onGround(o)`; never compare a raw y with a place on the map without them. Anything far away in y never meets, so each layer needs no other special cases.
+**Layers:** the sky is the same map `SKY` (30,000) further down in y, the caves `DEEP` (60,000). Use `layerOf(y)`, `groundY(y)`, `onGround(o)`; never compare a raw y with a place on the map without them. Anything far away in y never meets, so each layer needs no other special cases.
 The friendly city Hearthmere is at (1000, 5060): enemies lose interest there and wounds heal. Three rivers block walking (not shots); cross at the bridges.
 Anything placed on the map must pass `landClear()` (`world/city.js`): not in water, on a road, on a bridge or in the city. Chasing things use `wayTo()` to find a bridge.
 **Mountains** (`peaks`, built late in `setupPasses()`) are drawn much larger than their solid foot: anything placed on the map must also pass `onPeak(x, y)` (`world/relief.js`), or it stands inside a mountain's picture. Trees there are removed in `world/passes.js`.

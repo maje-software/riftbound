@@ -1,4 +1,5 @@
-// Emberwatch standards and regional field details. All decoration is anchored to the map.
+// Emberwatch standards and regional field details (burnt grass in Ashfall, heather on Cairnmoor, ferns in Thornglade...).
+// All decoration is anchored to the map.
 import { observatory } from './moonglass.js';
 import { ctx as g, W, H, cam } from './canvas.js';
 import { shade, glow } from './landscape.js';
@@ -134,6 +135,45 @@ export function details() {
         p('#746679', [-10, 0], [-7, -17], [-2, -22], [-1, -4]);
         l('#c8b693', 1, [-8, -18], [-2, -23], [9, -17]);
         glow(2, -12 + Math.sin(t * 2 + i) * 3, 7, '#8bd9f2');
+      } else if (id === 'ashfall') {
+        // Burnt grass and a lump of pumice, now and then an ember still alive in it.
+        shade(0, 0, 15, 4);
+        for (let k = -2; k <= 2; k++) l('#2a2224', 1.6, [k * 3, 2], [k * 5 + Math.sin(t + k) * 0.6, -9 - (k & 1) * 4]);
+        o(8, 0, 5, 3, '#5c5456');
+        o(7, -1, 3, 1.6, '#8a8284');
+        if (seed > 0.72) glow(0, -6, 12, '#ff6a1f', 0.45 + 0.25 * Math.sin(t * 3 + x));
+      } else if (id === 'cairn') {
+        // A tuft of heather beside a small grey stone.
+        shade(0, 0, 16, 4);
+        o(-9, -1, 6, 4, '#6d6a70');
+        o(-10, -2, 4, 2, '#a3a0a6');
+        for (let k = 0; k < 7; k++) {
+          const sway = Math.sin(t * 1.3 + k) * 1.2,
+            tip = -7 - (k % 3) * 3;
+          l('#3d4a2a', 1.6, [k * 3 - 4, 2], [k * 3 - 4 + sway, tip]);
+          o(k * 3 - 4 + sway, tip - 1, 1.6, 2.4, k % 2 ? '#9b5bb0' : '#c27ad0');
+        }
+      } else if (id === 'glade') {
+        // Young ferns unrolling, and sometimes a few pale toadstools.
+        for (let k = -1; k <= 1; k++) {
+          const h = 14 + hash2(i + k, j) * 8,
+            sway = Math.sin(t * 1.1 + k + seed * 6) * 1.5;
+          l('#2f5a26', 2, [k * 7, 2], [k * 9 + sway, -h]);
+          for (let m = 1; m < 5; m++) {
+            const fx = k * 7 + ((k * 2 + sway) * m) / 5,
+              fy = (-h * m) / 5;
+            l('#4e8a34', 1.6, [fx, fy], [fx - 5, fy + 3]);
+            l('#4e8a34', 1.6, [fx, fy], [fx + 5, fy + 3]);
+          }
+        }
+        if (seed > 0.8)
+          for (let k = 0; k < 3; k++) {
+            l('#e9dcc0', 1.6, [13 + k * 5, 2], [13 + k * 5, -3 - k]);
+            o(13 + k * 5, -4 - k, 3, 1.8, '#f3ead6');
+          }
+      } else if (id === 'claw') {
+        // A drift of fallen leaves.
+        for (let k = 0; k < 6; k++) o((k - 2.5) * 5, (k % 2) * 3, 4, 2, ['#c4421c', '#e8742a', '#f2a33a'][k % 3], k * 0.9);
       } else if (id === 'spore' || id === 'forest') {
         for (let k = 0; k < 3; k++) {
           const h = 6 + hash2(i, j + k) * 15;

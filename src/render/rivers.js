@@ -64,6 +64,36 @@ const WATER = [
     [38, 74, 78],
     [190, 255, 236],
   ], // march
+  [
+    [180, 160, 112],
+    [72, 170, 168],
+    [30, 110, 132],
+    [228, 255, 246],
+  ], // isle: clear sea-green water over sand
+  [
+    [34, 22, 22],
+    [210, 72, 28],
+    [255, 140, 44],
+    [255, 222, 140],
+  ], // ashfall: the Rimeflow still runs as lava
+  [
+    [70, 60, 46],
+    [92, 112, 96],
+    [44, 58, 54],
+    [200, 216, 198],
+  ], // cairn: peaty moor water
+  [
+    [30, 40, 24],
+    [52, 112, 84],
+    [22, 66, 50],
+    [180, 236, 196],
+  ], // glade: dark forest water
+  [
+    [92, 60, 34],
+    [96, 140, 120],
+    [48, 84, 80],
+    [255, 226, 170],
+  ], // claw
 ];
 function waterColors(x, y) {
   const weights = regionWeights(x, y),

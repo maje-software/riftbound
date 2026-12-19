@@ -13,7 +13,7 @@ const districtName = (id) => districts.find((o) => o.id === id)?.name || id;
 import { tracking, follow } from './tracker.js';
 import { pin } from '../render/minimap.js';
 import { setupRibbon, updateRibbon, destinations, refreshKeys } from './ribbon.js';
-import { DOWNED_DURATION, REVIVE_TIME, pocketAt, shadowBorder, sporeBorder, whiteBorder } from '../core/constants.js';
+import { DOWNED_DURATION, REVIVE_TIME, SOUTHLANDS, pocketAt, shadowBorder, sporeBorder, whiteBorder } from '../core/constants.js';
 import { freeFlight } from '../core/session.js';
 import { localSlot, lootState, player, skills, slots, state } from '../core/state.js';
 import { cooldownFactor, costFactor } from '../player/talents.js';
@@ -180,7 +180,7 @@ const bloodBar = document.getElementById('bloodbar'),
   bloodPhase = document.getElementById('bloodphase');
 let nextHudAt = 0;
 function updateExpansionHud() {
-  const inZone = player.x > shadowBorder - 100 && player.x < whiteBorder;
+  const inZone = player.x > shadowBorder - 100 && player.x < whiteBorder && player.y < SOUTHLANDS;
   arenaHud.style.display = inZone || arena.state !== 'idle' ? 'block' : 'none';
   if (inZone || arena.state !== 'idle') {
     document.getElementById('shadowStatus').textContent =
@@ -229,7 +229,7 @@ const voidBar = document.getElementById('voidbar'),
   paleHud = document.getElementById('paleHud');
 function updatePaleHud() {
   const v = voidEncounter;
-  const show = player.x >= whiteBorder && player.x < sporeBorder;
+  const show = player.x >= whiteBorder && player.x < sporeBorder && player.y < SOUTHLANDS;
   paleHud.style.display = show ? 'block' : 'none';
   if (!show) return;
   document.getElementById('paleInfo').textContent =

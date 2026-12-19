@@ -1,6 +1,7 @@
 // Deterministic biome pigments for a road mask, and the scarlet version of the completed ground.
 import {
   ABYSS_BORDER,
+  SOUTHLANDS,
   TRANSITION,
   glassBorder,
   marchBorder,
@@ -10,7 +11,18 @@ import {
   whiteBorder,
 } from '../core/constants.js';
 import { clamp, terrainHash, terrainNoise, terrainSmooth } from '../core/math.js';
-import { crossWarp, FOREST_FROM, FOREST_TO, NORTH_BLEND, SOUTH_BLEND, regionWarp } from '../world/regions.js';
+import {
+  crossWarp,
+  FOREST_FROM,
+  FOREST_TO,
+  NORTH_BLEND,
+  SOUTH_BLEND,
+  SOUTH_EDGE_BLEND,
+  SOUTH_SPLIT_BLEND,
+  SOUTH_SPLITS,
+  regionWarp,
+  southWarp,
+} from '../world/regions.js';
 
 // Each pixel uses just its own road mask channels, so the buffer can be reused in place.
 export function paintTerrain({ width: tw, height: th, step: terrainStep, seed: terrainSeed, pixels: roads }) {
@@ -89,22 +101,86 @@ export function paintTerrain({ width: tw, height: th, step: terrainStep, seed: t
       r = r * (1 - ci) + (44 + 66 * mix + vein2 * 100) * ci;
       g = g * (1 - ci) + (20 + 23 * mix + vein2 * 30) * ci;
       bl = bl * (1 - ci) + (24 + 19 * mix) * ci;
+      // The Southern Reaches: each homeland its own ground (the order of SOUTH_SPLITS, west to east).
+      const band = terrainSmooth(
+        SOUTHLANDS - SOUTH_EDGE_BLEND,
+        SOUTHLANDS + SOUTH_EDGE_BLEND,
+        y + crossWarp(x) + 150 * (n - 0.5),
+      );
+      if (band > 0) {
+        const xs = x + southWarp(x, y) + 200 * (m - 0.5),
+          [s0, s1, s2, s3] = SOUTH_SPLITS.map((b) => terrainSmooth(b - SOUTH_SPLIT_BLEND, b + SOUTH_SPLIT_BLEND, xs)),
+          share = [1 - s0, s0 * (1 - s1), s1 * (1 - s2), s2 * (1 - s3), s3];
+        const own = southGround(mix, n, m, f, d, warp, wet, mud, vein2);
+        let sr = 0,
+          sg = 0,
+          sb = 0;
+        for (let k = 0; k < 5; k++) {
+          sr += share[k] * own[k][0];
+          sg += share[k] * own[k][1];
+          sb += share[k] * own[k][2];
+        }
+        r = r * (1 - band) + sr * band;
+        g = g * (1 - band) + sg * band;
+        bl = bl * (1 - band) + sb * band;
+      }
+      const north = 1 - band;
       const shelf = terrainNoise(x, y, 1100, terrainSeed + 321),
         stream = Math.pow(Math.max(0, 1 - Math.abs(warp - 0.43) * 13), 4),
         strata = Math.sin(y / 115 + 4 * n + 3 * shelf) * 0.5 + 0.5;
-      r += 7 * (shelf - 0.5) - stream * 9 + gl * strata * 9;
-      g += 12 * (shelf - 0.5) - stream * 6 + sp * stream * 16;
-      bl += 14 * (shelf - 0.5) + stream * 13 + gl * strata * 7;
+      r += 7 * (shelf - 0.5) - stream * 9 + north * gl * strata * 9;
+      g += 12 * (shelf - 0.5) - stream * 6 + north * sp * stream * 16;
+      bl += 14 * (shelf - 0.5) + stream * 13 + north * gl * strata * 7;
       r = r * (1 - paved) + (0.25 * r + 84 + 22 * mix + 16 * d) * paved;
       g = g * (1 - paved) + (0.25 * g + 72 + 19 * mix + 14 * d) * paved;
       bl = bl * (1 - paved) + (0.25 * bl + 56 + 16 * mix + 12 * d) * paved;
-      const tint = (forest * (1 - abyss) + abyss * 0.75) * (1 - taint) * (1 - pale),
+      const tint = north * (forest * (1 - abyss) + abyss * 0.75) * (1 - taint) * (1 - pale),
         shift = (n - 0.25) * 12;
       A[idx] = r + ridge + 0.24 * tint * (7 + shift);
       A[idx + 1] = g + ridge + 0.24 * tint * (5 - 6 * warp);
       A[idx + 2] = bl + ridge + 0.24 * tint * (12 + 5 * m);
       A[idx + 3] = 255;
     }
+}
+// The ground of each homeland of the Southern Reaches, from the same noises as the rest of the map: [r, g, b] for Gullrest
+// Isle (sea meadow and sand), Ashfall Vale (grey ash, charcoal, ember veins), Cairnmoor (moor grass, heather and peat),
+// Thornglade (deep moss and loam) and the Crooked Claw (autumn leaves).
+function southGround(mix, n, m, f, d, warp, wet, mud, vein) {
+  const sand = terrainSmooth(0.6, 0.78, warp * 0.7 + f * 0.3),
+    isle = [
+      (66 + 44 * mix + 10 * f) * (1 - sand) + (196 + 22 * f) * sand,
+      (116 + 42 * mix + 12 * n) * (1 - sand) + (176 + 18 * f) * sand,
+      (50 + 20 * mix) * (1 - sand) + (126 + 16 * d) * sand,
+    ];
+  const coal = terrainSmooth(0.38, 0.62, mud * 0.6 + m * 0.4),
+    ember = Math.pow(vein, 1.4),
+    ash = [
+      (88 + 34 * mix) * (1 - coal) + (40 + 14 * f) * coal + ember * 190,
+      (80 + 28 * mix) * (1 - coal) + (34 + 10 * f) * coal + ember * 60,
+      (78 + 24 * mix) * (1 - coal) + (38 + 10 * f) * coal + ember * 12,
+    ];
+  const heather = terrainSmooth(0.52, 0.72, m * 0.55 + warp * 0.45),
+    peat = terrainSmooth(0.5, 0.75, wet),
+    moor = [
+      (92 + 30 * mix) * (1 - heather) + (112 + 26 * f) * heather - 34 * peat,
+      (100 + 26 * mix) * (1 - heather) + (70 + 14 * f) * heather - 40 * peat,
+      (62 + 16 * mix) * (1 - heather) + (98 + 20 * f) * heather - 28 * peat,
+    ];
+  const loam = terrainSmooth(0.35, 0.65, mud),
+    sun = terrainSmooth(0.62, 0.85, f * 0.6 + n * 0.4),
+    glade = [
+      (30 + 20 * mix) * (1 - loam) + (52 + 12 * f) * loam + 34 * sun,
+      (66 + 42 * mix) * (1 - loam) + (44 + 10 * f) * loam + 44 * sun,
+      (34 + 16 * mix) * (1 - loam) + (30 + 8 * f) * loam + 10 * sun,
+    ];
+  const gold = terrainSmooth(0.55, 0.75, warp * 0.5 + f * 0.5),
+    green = terrainSmooth(0.66, 0.82, n),
+    claw = [
+      (140 + 40 * mix) * (1 - gold) + (184 + 24 * f) * gold - 40 * green,
+      (76 + 26 * mix) * (1 - gold) + (132 + 20 * f) * gold + 14 * green,
+      (38 + 12 * mix) * (1 - gold) + (52 + 12 * d) * gold + 6 * green,
+    ];
+  return [isle, ash, moor, glade, claw];
 }
 export function paintCorruption({ width: w, height: h, step: terrainStep, seed: terrainSeed, pixels: d }) {
   for (let y = 0; y < h; y++)

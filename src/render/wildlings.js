@@ -13,6 +13,11 @@ const names = {
   stalker: 'Gloam wolf',
   rareStalker: 'Starfang',
   prairieProwler: 'Prairie prowler',
+  duneProwler: 'Dune prowler',
+  ashStalker: 'Ash hound',
+  moorStalker: 'Moor wolf',
+  mossStalker: 'Thornwood wolf',
+  lynxProwler: 'Autumn lynx',
   brute: 'Hill brute',
   rareBrute: 'Ironjaw',
   archer: 'Briar archer',
@@ -37,12 +42,21 @@ function plate(fill, ...points) {
   ctx.lineWidth = 1.45;
   ctx.stroke();
 }
+// The pelts of the homelands' beasts (world/homelands.js): dark, fur, light.
+const PELTS = {
+  duneProwler: ['#6a5634', '#c9ad72', '#fff0c4'],
+  ashStalker: ['#1a1414', '#3e3434', '#ff8a3a'],
+  moorStalker: ['#2e3036', '#6a6d76', '#cfd1d8'],
+  mossStalker: ['#1c2a1a', '#4b6a38', '#b9e07a'],
+  lynxProwler: ['#4a3018', '#b8783a', '#f6dcae'],
+};
 function beast(e, gait, bob, t, bite) {
   const cat = e.kind === 'prairieProwler',
-    pet = e.kind === 'companion'; // the ranger's wolf: grey-brown, like a real one
-  const dark = cat ? '#693022' : pet ? '#3a3128' : e.rare ? '#2f1856' : '#252445';
-  const fur = cat ? '#ce6b2f' : pet ? '#8a7a64' : e.rare ? '#8d57a4' : '#57558c';
-  const light = cat ? '#ffbd54' : pet ? '#e2d6bd' : e.rare ? '#e19aff' : '#a9a7e3';
+    pet = e.kind === 'companion', // the ranger's wolf: grey-brown, like a real one
+    pelt = !e.rare && PELTS[e.kind];
+  const dark = pelt ? pelt[0] : cat ? '#693022' : pet ? '#3a3128' : e.rare ? '#2f1856' : '#252445';
+  const fur = pelt ? pelt[1] : cat ? '#ce6b2f' : pet ? '#8a7a64' : e.rare ? '#8d57a4' : '#57558c';
+  const light = pelt ? pelt[2] : cat ? '#ffbd54' : pet ? '#e2d6bd' : e.rare ? '#e19aff' : '#a9a7e3';
   const tail = Math.sin(t * 4) * 5;
   ctx.save();
   ctx.translate(0, -bob);

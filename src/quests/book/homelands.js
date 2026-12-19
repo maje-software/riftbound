@@ -1,11 +1,14 @@
-// The first tasks of the homelands where the other races begin (Thornglade, Cairnmoor, Ashfall Vale, Gullrest Isle, the
-// Crooked Claw). homeland: YOUR PURPOSE shows them to a new hero of that race before Warden Hale's. Anybody may do them.
+// The first tasks of the homelands where the other races begin, the five regions of the Southern Reaches (Thornglade,
+// Cairnmoor, Ashfall Vale, Gullrest Isle, the Crooked Claw). homeland: YOUR PURPOSE shows them to a new hero of that race
+// before Warden Hale's. Anybody may do them. attune: the last one wakes Hearthmere's waystone, the long walk being optional;
 // opens: talking to Sorrel at the end opens the two capitals' waystones, as Hale's last task does. See quests/journey.js.
 const SORREL = [
   'Another one from the edges of the map. Good, the cities could use people who didn’t grow up hating each other.',
   'Dawnhold wants to close the Rift and burn it shut. Veilspire wants it kept open, because their dead write back to them. Both are sure the other is mad.',
   'I’ve opened both capital waystones for you. Press M and choose Dawnhold or Veilspire. Hear both commanders out before you pledge.',
 ];
+const WAYSTONE =
+  'The waystone by our fire knows Hearthmere’s now. Press M and choose it if you’d rather not walk. Walk if you can, though: the Reaches are worth seeing once.';
 const road = (id, giver, homeland, intro, outro, rep) => ({
   id,
   title: 'The Road to Hearthmere',
@@ -14,8 +17,9 @@ const road = (id, giver, homeland, intro, outro, rep) => ({
   prologue: true,
   level: 3,
   needs: [id.slice(0, -1) + '2'],
+  attune: ['city'],
   opens: true,
-  intro,
+  intro: [...intro, WAYSTONE],
   steps: [{ type: 'talk', who: 'sorrel', text: 'Find Envoy Sorrel at the fountain in Hearthmere', pages: SORREL }],
   outro,
   reward: { xp: 18, coin: 12, rep: [rep, 250] },
@@ -50,7 +54,7 @@ export const HOMELAND_TASKS = [
       'Wildheart grows where the roots come up to breathe. We brew it for anyone who leaves the glade, so they find their way back.',
       'There’s a patch east of the camp. Bring me five sprigs, and pick them from the top, not the root.',
     ],
-    steps: [{ type: 'gather', at: [9700, 5060], spread: 240, count: 5, look: 'herb', text: 'Pick five sprigs of wildheart' }],
+    steps: [{ type: 'gather', at: [21900, 19150], spread: 240, count: 5, look: 'herb', text: 'Pick five sprigs of wildheart' }],
     outro: ['From the top. You listened. Most people don’t.', 'Take this. It was carved from a branch that fell on its own.'],
     reward: { xp: 12, coin: 6, rep: ['circle', 150], relic: ['offhand', 'Fallen-Branch Charm', 'Common'] },
   },
@@ -60,8 +64,8 @@ export const HOMELAND_TASKS = [
     'glade',
     [
       'Out past the glade there’s a war. Two cities, each sure it’s right. They will both want you.',
-      'Envoy Sorrel speaks for neither of them, which makes him the only one worth hearing first. He waits by the fountain in Hearthmere, south-west of here.',
-      'Go and find Sorrel. The road west will take you most of the way.',
+      'Envoy Sorrel speaks for neither of them, which makes him the only one worth hearing first. He waits by the fountain in Hearthmere, far to the north-west.',
+      'Go and find Sorrel. The Southern Road runs west out of the glade, across the moor and the ash, and then north.',
     ],
     ['Sorrel told you, then. Choose with your head. The heart can come along afterwards.'],
     'circle',
@@ -76,7 +80,7 @@ export const HOMELAND_TASKS = [
     level: 1,
     intro: [
       'You’re one of ours. I can tell by the way you stand. Took you a while to wake, though.',
-      'Prowlers came down off the hills this autumn and they’ve been taking goats. If we lose the goats, we lose the winter.',
+      'Moor wolves came down off the hills this autumn and they’ve been taking goats. If we lose the goats, we lose the winter.',
       'Six of them. Anywhere on Cairnmoor. Bring back nothing, I don’t want to look at them.',
     ],
     steps: [{ type: 'kill', match: 'cairn', count: 6, text: 'Drive off six beasts on Cairnmoor' }],
@@ -95,7 +99,7 @@ export const HOMELAND_TASKS = [
       'Hearthstone holds heat all night. We put a piece in every bed in winter.',
       'The outcrop to the north-east is full of it. Five good pieces. Grey with the red vein, not the plain grey.',
     ],
-    steps: [{ type: 'gather', at: [5380, 9330], spread: 250, count: 5, look: 'ore', text: 'Bring five pieces of hearthstone' }],
+    steps: [{ type: 'gather', at: [15700, 18700], spread: 250, count: 5, look: 'ore', text: 'Bring five pieces of hearthstone' }],
     outro: ['Red vein, every one of them. You’ll do.', 'Here, my old gauntlets. They’ve outlived two of my brothers.'],
     reward: { xp: 12, coin: 6, rep: ['cairn', 150], relic: ['hands', 'Brannoc’s Old Gauntlets', 'Common'] },
   },
@@ -105,7 +109,7 @@ export const HOMELAND_TASKS = [
     'cairn',
     [
       'Down in the lowlands there’s a war on. Two cities. Both of them will ask you to bleed for them.',
-      'Before you agree to anything, talk to Envoy Sorrel. He stands by the fountain in Hearthmere, west of here along the road.',
+      'Before you agree to anything, talk to Envoy Sorrel. He stands by the fountain in Hearthmere, north-west of here. The Southern Road goes west through Ashfall, then turns north.',
       'Go to Hearthmere and find Sorrel.',
     ],
     ['So now you know. Whatever you choose, come back for the winter.'],
@@ -121,7 +125,7 @@ export const HOMELAND_TASKS = [
     level: 1,
     intro: [
       'Up you get. You slept through the ashfall, which means you’re either brave or very tired.',
-      'The beasts that come out of the Cinder Sea have learned our children are slow on the slopes. I want them to unlearn it.',
+      'The ash hounds that come down out of the Cinder Sea have learned our children are slow on the slopes. I want them to unlearn it.',
       'Kill six of them anywhere in Ashfall Vale.',
     ],
     steps: [{ type: 'kill', match: 'ashfall', count: 6, text: 'Drive off six beasts in Ashfall Vale' }],
@@ -137,10 +141,10 @@ export const HOMELAND_TASKS = [
     level: 2,
     needs: ['ash1'],
     intro: [
-      'Our forge eats more than we can feed it. There are coals still glowing in the old lava cracks east of here.',
+      'Our forge eats more than we can feed it. There are coals still glowing in the old lava cracks south-east of here.',
       'Bring me five. Use the tongs from the rack, unless you like having fingers less than I think you do.',
     ],
-    steps: [{ type: 'gather', at: [6900, 15100], spread: 250, count: 5, look: 'cinder', text: 'Bring five glowing coals' }],
+    steps: [{ type: 'gather', at: [9400, 20100], spread: 250, count: 5, look: 'cinder', text: 'Bring five glowing coals' }],
     outro: ['The forge thanks you. I thank you a little less loudly.', 'This came out of the last good firing. It’s yours.'],
     reward: { xp: 12, coin: 6, rep: ['kindred', 150], relic: ['mainhand', 'Ashfall Cleaver', 'Common'] },
   },
@@ -150,7 +154,7 @@ export const HOMELAND_TASKS = [
     'ashfall',
     [
       'You’ll want to see the world. Everyone does, and the world will want to see your horns. Let it.',
-      'There’s a war between two cities. Envoy Sorrel at the fountain in Hearthmere explains it better than anyone. Hearthmere is north-west, up the road.',
+      'There’s a war between two cities. Envoy Sorrel at the fountain in Hearthmere explains it better than anyone. Hearthmere is north-west, a long way up the Southern Road.',
       'Go to Hearthmere and find Sorrel.',
     ],
     ['Back already, and in one piece. I’ll tell the others.'],
@@ -185,7 +189,7 @@ export const HOMELAND_TASKS = [
       'The beacon burns oil from the big spiral shells. We run low every storm season, and it’s always storm season.',
       'They wash up on the south beach. Bring me five, and shake them out first. Some of them are still lived in.',
     ],
-    steps: [{ type: 'gather', at: [2550, 15050], spread: 260, count: 5, look: 'shell', text: 'Collect five spiral shells' }],
+    steps: [{ type: 'gather', at: [3300, 20850], spread: 260, count: 5, look: 'shell', text: 'Collect five spiral shells' }],
     outro: ['Empty, all five. You did shake them.', 'Have this. It kept my father dry for thirty years.'],
     reward: { xp: 12, coin: 6, rep: ['tide', 150], relic: ['chest', 'Oilskin of Gullrest', 'Common'] },
   },
@@ -230,7 +234,7 @@ export const HOMELAND_TASKS = [
       'The old oaks near the second bend drop acorns that shine like copper. We trade them in Hearthmere for twice what they’re worth.',
       'Five of them, please. Don’t tell the buyers where they come from.',
     ],
-    steps: [{ type: 'gather', at: [8650, 1560], spread: 150, count: 5, look: 'acorn', text: 'Gather five copper acorns' }],
+    steps: [{ type: 'gather', at: [29550, 20150], spread: 150, count: 5, look: 'acorn', text: 'Gather five copper acorns' }],
     outro: ['Lovely. Shiny. Expensive.', 'Take my spare hood. The ears fit through the holes.'],
     reward: { xp: 12, coin: 6, rep: ['foxfire', 150], relic: ['head', 'Russet’s Spare Hood', 'Common'] },
   },
@@ -240,7 +244,7 @@ export const HOMELAND_TASKS = [
     'claw',
     [
       'Now, the big world. There’s a war, two cities, very loud, very sure of themselves.',
-      'Envoy Sorrel at the fountain in Hearthmere will tell it straighter than I would. Follow the Claw back to the coast and take the road south-west.',
+      'Envoy Sorrel at the fountain in Hearthmere will tell it straighter than I would. Follow the Claw back to the mainland and take the Southern Road west, then north.',
       'Go and find Sorrel in Hearthmere.',
     ],
     ['You found him. Did he do the voices? He never does the voices.'],

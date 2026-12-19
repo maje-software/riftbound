@@ -1,6 +1,7 @@
-// The eight biomes: borders, blending weights, lookup.
+// The biomes: borders, blending weights, lookup. Nine of the old continent, then the five homelands of the Southern Reaches.
 import {
   ABYSS_BORDER,
+  SOUTHLANDS,
   TRANSITION,
   far,
   glassBorder,
@@ -24,10 +25,20 @@ export const SOUTH_BLEND = 900,
   NORTH_BLEND = 700,
   FOREST_FROM = far(950),
   FOREST_TO = far(2300);
+// The Southern Reaches, below SOUTHLANDS: Gullrest Isle's sea | Ashfall Vale | Cairnmoor | Thornglade | the Crooked Claw's sea.
+// SOUTH_SPLITS are the borders between them (west to east); their own, gentler warp keeps the two seas' borders off the land.
+export const SOUTH_SPLITS = [5300, 11800, 18200, 25000],
+  SOUTH_EDGE_BLEND = 700,
+  SOUTH_SPLIT_BLEND = 900;
+export const southWarp = (x, y) => 0.4 * regionWarp(x, y);
 export function regionWeights(x, y) {
   y = groundY(y); // the sky and the caves belong to the land below or above them
   const xx = x + regionWarp(x, y),
     yy = y + crossWarp(x);
+  const band = terrainSmooth(SOUTHLANDS - SOUTH_EDGE_BLEND, SOUTHLANDS + SOUTH_EDGE_BLEND, yy),
+    xs = x + southWarp(x, y),
+    [s0, s1, s2, s3] = SOUTH_SPLITS.map((b) => terrainSmooth(b - SOUTH_SPLIT_BLEND, b + SOUTH_SPLIT_BLEND, xs)),
+    old = 1 - band;
   const a = terrainSmooth(shadowBorder - TRANSITION, shadowBorder + TRANSITION, xx),
     b = terrainSmooth(whiteBorder - TRANSITION, whiteBorder + TRANSITION, xx),
     c = terrainSmooth(sporeBorder - TRANSITION, sporeBorder + TRANSITION, xx),
@@ -37,15 +48,20 @@ export function regionWeights(x, y) {
     north = 1 - terrainSmooth(ABYSS_BORDER - NORTH_BLEND, ABYSS_BORDER + NORTH_BLEND, yy),
     forest = terrainSmooth(FOREST_FROM, FOREST_TO, xx);
   return [
-    (1 - a) * (1 - south) * (1 - north) * (1 - forest),
-    (1 - a) * (1 - south) * (1 - north) * forest,
-    (1 - a) * (1 - south) * north,
-    a * (1 - b),
-    b * (1 - c),
-    c * (1 - d),
-    d * (1 - e),
-    (1 - a) * south,
-    e,
+    old * (1 - a) * (1 - south) * (1 - north) * (1 - forest),
+    old * (1 - a) * (1 - south) * (1 - north) * forest,
+    old * (1 - a) * (1 - south) * north,
+    old * a * (1 - b),
+    old * b * (1 - c),
+    old * c * (1 - d),
+    old * d * (1 - e),
+    old * (1 - a) * south,
+    old * e,
+    band * (1 - s0),
+    band * s0 * (1 - s1),
+    band * s1 * (1 - s2),
+    band * s2 * (1 - s3),
+    band * s3,
   ];
 }
 export const regions = [
@@ -58,7 +74,15 @@ export const regions = [
   { id: 'glass', name: 'Shattered Meridian', color: '#eab56d', roots: [55, 58.27, 73.4, 46.25], beat: 0.57 },
   { id: 'cinder', name: 'Cinder Sea', color: '#ff7950', roots: [41.2, 38.89, 49, 36.7], beat: 0.49 },
   { id: 'march', name: 'The Deathless March', color: '#9fe8d8', roots: [36.7, 43.65, 34.6, 41.2], beat: 0.8 },
+  // The Southern Reaches. Their ids are also the homeland districts' ids (world/relief.js) and the races' `home`.
+  { id: 'isle', name: 'Gullrest Isle', color: '#7fe6d9', roots: [61.7, 55, 73.4, 49], beat: 0.7, south: true },
+  { id: 'ashfall', name: 'Ashfall Vale', color: '#ff9468', roots: [41.2, 49, 46.25, 36.7], beat: 0.6, south: true },
+  { id: 'cairn', name: 'Cairnmoor', color: '#c9c3b4', roots: [36.7, 49, 43.65, 55], beat: 0.66, south: true },
+  { id: 'glade', name: 'Thornglade', color: '#9fe07a', roots: [65.4, 73.4, 49, 55], beat: 0.74, south: true },
+  { id: 'claw', name: 'The Crooked Claw', color: '#ffb35c', roots: [51.91, 58.27, 69.3, 46.25], beat: 0.78, south: true },
 ];
+// The old continent's nine (world/discoveries.js fills them; the south fills its own: world/homelands.js).
+export const NORTHERN = 9;
 // The March is for seasoned heroes: its creatures are far stronger than anywhere else.
 export const MARCH_LEVEL = 45;
 export const crossWarp = (x) => 440 * Math.sin(x / 1220) + 240 * Math.sin(x / 490);
@@ -68,10 +92,16 @@ export function enableBorders() {
 }
 export function regionAt(x, y) {
   y = groundY(y);
+  let xs = x;
   if (bordersLive) {
     const dx = regionWarp(x, y);
+    xs = x + southWarp(x, y);
     y += crossWarp(x);
     x += dx;
+  }
+  if (y >= SOUTHLANDS) {
+    const i = SOUTH_SPLITS.findIndex((b) => xs < b);
+    return regions[NORTHERN + (i < 0 ? SOUTH_SPLITS.length : i)];
   }
   return y >= southBorder && x < shadowBorder
     ? regions[7]

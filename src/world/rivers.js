@@ -44,7 +44,7 @@ export function smoothLine(through) {
 // `w` is half the width of the water. `bridges` are places near which a bridge crosses.
 export const rivers = [
   {
-    name: 'The Rimeflow', // Abyss, Drowned Hollow and, as lava, the Cinder Sea
+    name: 'The Rimeflow', // Abyss, Drowned Hollow and, as lava, the Cinder Sea and Ashfall Vale down to the southern sea
     w: 96,
     course: [
       [6300, -80],
@@ -60,6 +60,10 @@ export const rivers = [
       [5900, 7200],
       [6120, 8200],
       [5950, 9700],
+      [5773, 10681],
+      [6120, 11778],
+      [5831, 12875],
+      [6004, 14145],
     ],
     bridges: [
       [6400, 950],
@@ -68,6 +72,7 @@ export const rivers = [
       [5950, 6000],
       [5980, 7600],
     ],
+    later: [[5947, 11258]], // bridge 13: the Southern Road, from Ashfall Vale to Cairnmoor
   },
   {
     name: 'The Hearthwater', // from the plains past the city into the Rimeflow
@@ -94,7 +99,7 @@ export const rivers = [
     ],
   },
   {
-    name: 'The Pale Run', // between the Pale Exile and the Luminous Mycelium
+    name: 'The Pale Run', // between the Pale Exile and the Luminous Mycelium, then through Thornglade
     w: 100,
     course: [
       [12900, -80],
@@ -107,6 +112,10 @@ export const rivers = [
       [12620, 6600],
       [12820, 8000],
       [12650, 9700],
+      [12413, 10623],
+      [12817, 11662],
+      [12470, 12759],
+      [12701, 14145],
     ],
     bridges: [
       [12800, 900],
@@ -114,20 +123,25 @@ export const rivers = [
       [12850, 5300],
       [12790, 7800],
     ],
+    later: [[12805, 11720]], // bridge 14: the Southern Road, from Thornglade to the Crooked Claw
   },
 ];
-for (const r of rivers) for (const list of [r.course, r.bridges]) for (const p of list) p.forEach((v, i) => (p[i] = far(v)));
-// Every bridge: its middle, the direction you walk over it (ax, ay), half its length and half its width.
+for (const r of rivers)
+  for (const list of [r.course, r.bridges, r.later || []]) for (const p of list) p.forEach((v, i) => (p[i] = far(v)));
+// Every bridge: its middle, the direction you walk over it (ax, ay), half its length and half its width. Roads name a bridge
+// by its place in this list (world/city.js), so the bridges of the Southern Reaches (`later`) come after all the others.
 export const bridges = [];
+function span(river, [x, y]) {
+  const p = river.points.reduce((a, b) => (Math.hypot(b.x - x, b.y - y) < Math.hypot(a.x - x, a.y - y) ? b : a));
+  bridges.push({ x: p.x, y: p.y, ax: -p.dy, ay: p.dx, long: river.w * 1.15 + 48, wide: 56 });
+}
 for (const river of rivers) {
   river.points = smoothLine(river.course);
   // The water swells and narrows a little on its way.
   river.points.forEach((p, i) => (p.w = river.w * (1 + 0.09 * Math.sin(i * 0.31) + 0.06 * Math.sin(i * 0.13 + 2))));
-  for (const [x, y] of river.bridges) {
-    const p = river.points.reduce((a, b) => (Math.hypot(b.x - x, b.y - y) < Math.hypot(a.x - x, a.y - y) ? b : a));
-    bridges.push({ x: p.x, y: p.y, ax: -p.dy, ay: p.dx, long: river.w * 1.15 + 48, wide: 56 });
-  }
+  for (const at of river.bridges) span(river, at);
 }
+for (const river of rivers) for (const at of river.later || []) span(river, at);
 // The two ends of a bridge, `beyond` further out on land.
 export function bridgeEnds(b, beyond = 0) {
   return [-1, 1].map((s) => ({ x: b.x + b.ax * s * (b.long + beyond), y: b.y + b.ay * s * (b.long + beyond) }));

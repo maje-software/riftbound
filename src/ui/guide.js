@@ -15,13 +15,15 @@ import { lootItems } from '../items/loot.js';
 import { inCity } from '../world/city.js';
 import { districtAt, districts } from '../world/relief.js';
 const districtName = (id) => districts.find((o) => o.id === id)?.name || id;
-import { regionAt } from '../world/regions.js';
+import { regionAt, regions } from '../world/regions.js';
 import { MOUNTS, stable } from '../player/mounts.js';
 import { progress } from '../player/progress.js';
 import { rankOf, serviceOf } from '../player/service.js';
 import { BOOK, story } from '../quests/journey.js';
 import { people, secrets } from '../quests/people.js';
 import { FACTIONS } from '../world/front.js';
+// A homeland: its region of the Southern Reaches, and the camp where its people live.
+const homeName = (id) => `${regions.find((r) => r.id === id)?.name || id} · ${districtName(id)}`;
 
 const n = (k) => lootState.counts[k] || 0;
 const CURRENCIES = [
@@ -205,7 +207,7 @@ const PAGES = {
         )
           .map(([id, f]) => {
             const r = standing(id),
-              home = id === 'hearth' ? 'Hearthmere' : id === 'wardens' ? 'Emberwatch' : districtName(f.home);
+              home = id === 'hearth' ? 'Hearthmere' : id === 'wardens' ? 'Emberwatch' : homeName(f.home);
             return `<tr><td><b style="color:${f.color}">${f.name}</b><br><small>${f.desc}</small></td><td>${home}</td><td><b>${r.name}</b><br><small>${r.value}${r.next ? ` / ${r.next.at} for ${r.next.name}` : ''}</small></td><td><small>${sellers(id)}</small></td></tr>`;
           })
           .join('')}</table>` +

@@ -11,6 +11,8 @@ const inks = [
   ['#1f1b28', '#282239', '#363556', '#534775', '#8f6e9e', '#d3a2ba'],
   ['#172536', '#2e485b', '#4c7483', '#88a6b9', '#c3dbe8', '#f3fffa'],
   ['#251d21', '#633121', '#983d1f', '#c86927', '#f49f37', '#ffdc78'],
+  ['#120c0d', '#26130f', '#3f1a12', '#5f2414', '#a8421c', '#ff9a45'], // 8: Ashfall Vale, charred and ember-lit
+  ['#0c1a12', '#123020', '#1c4a2a', '#2c6b34', '#5a9a3c', '#b6e07a'], // 9: Thornglade, deep old green
 ];
 function build(id, v) {
   const c = document.createElement('canvas');

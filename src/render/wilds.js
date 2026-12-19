@@ -1,6 +1,6 @@
 // Animated surf, scree, gulls, and two small wilderness regions. The atlas uses these same silhouettes.
 import { W, H, cam, ctx } from './canvas.js';
-import { world, OVERWORLD_WIDTH as width } from '../core/constants.js';
+import { SOUTHLANDS, world, OVERWORLD_WIDTH as width } from '../core/constants.js';
 import { hash2 } from '../core/math.js';
 import { SEA_REACH, atSea, peaks, coastline, districts, districtAt } from '../world/relief.js';
 import { state, player } from '../core/state.js';
@@ -20,7 +20,9 @@ function crag(g, x, y, r, v, map) {
   g.save();
   g.translate(x, y);
   g.scale(r, r);
-  const snowy = (x > 17300 && x < 22650) || y < 2850 || v > 0.68;
+  // Ashfall Vale's peaks smoulder: a glowing ember crown instead of snow. No snow anywhere in the Southern Reaches.
+  const ashen = y > SOUTHLANDS && x > 5000 && x < 12000,
+    snowy = y < SOUTHLANDS && ((x > 17300 && x < 22650) || y < 2850 || v > 0.68);
   const apex = (v - 0.5) * 0.53,
     top = -1.26 - v * 0.31;
   g.fillStyle = '#08111e66';
@@ -104,7 +106,16 @@ function crag(g, x, y, r, v, map) {
       [0.53, -0.7],
       [0.6, -0.89],
     ]);
-  poly(g, snowy ? '#fffbeb' : '#cab695', [
+  if (ashen)
+    poly(g, '#5a2a20', [
+      [apex, top],
+      [-0.66, -0.7],
+      [-0.45, -0.79],
+      [-0.13, -0.78],
+      [0.19, -0.83],
+      [0.6, -0.89],
+    ]);
+  poly(g, snowy ? '#fffbeb' : ashen ? '#ff7a36' : '#cab695', [
     [apex, top],
     [-0.64, -0.71],
     [-0.41, -0.94],
@@ -189,6 +200,7 @@ function shore(g, map) {
 }
 function district(g, o, map) {
   if (o.id === 'ember' && !map) return; // the starting area has its own looks (render/emberwatch.js)
+  if (o.home) return; // the homelands' camps look like the regions around them (the Southern Reaches)
   if (!map && !visible(o.x, o.y, o.rx * 1.3)) return;
   g.save();
   g.translate(o.x, o.y);

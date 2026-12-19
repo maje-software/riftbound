@@ -1,7 +1,8 @@
 // What makes each zone feel alive, drawn over the world in some parts of it: shadows that creep through the air of the
 // Shadow Wastes, mist banks in the Drowned Hollow, spore-jellies over the Mycelium, stone shards that float over the
 // Shattered Meridian, flame jets in the Cinder Sea, ghost-lights marching in the Deathless March, butterflies on the plains,
-// and the aurora over the Pale Exile at night. Looks only: nothing here touches the game. Positions follow from the time
+// and the aurora over the Pale Exile at night; in the Southern Reaches fireflies in Thornglade, cinders rising in Ashfall
+// Vale, wisps over Cairnmoor at dusk, leaves falling on the Crooked Claw and gulls wheeling over Gullrest Isle. Looks only: nothing here touches the game. Positions follow from the time
 // and a hash of the map cell, so nothing is stored and every player sees the same.
 import { hash2 } from '../core/math.js';
 import { player, state } from '../core/state.js';
@@ -11,7 +12,7 @@ import { daylight } from './weather.js';
 import { pocketAt } from '../core/constants.js';
 import { onGround } from '../world/layers.js';
 import { regionAt } from '../world/regions.js';
-import { atSea, districtAt } from '../world/relief.js';
+import { atSea } from '../world/relief.js';
 
 const CELL = 760;
 // Which share of a zone's cells has its effect (the rest is quiet), and how many of the thing each such cell holds.
@@ -23,6 +24,11 @@ const KINDS = {
   cinder: { share: 0.45, n: 2, draw: jet },
   march: { share: 0.5, n: 1, draw: procession },
   plains: { share: 0.5, n: 4, draw: butterfly },
+  glade: { share: 0.6, n: 7, draw: firefly },
+  ashfall: { share: 0.55, n: 6, draw: cinder },
+  cairn: { share: 0.4, n: 2, draw: wisp },
+  claw: { share: 0.6, n: 5, draw: leaf },
+  isle: { share: 0.5, n: 2, draw: gull },
 };
 const cells = new Map();
 function cellKind(i, j) {
@@ -31,7 +37,7 @@ function cellKind(i, j) {
   if (k === undefined) {
     const x = (i + 0.5) * CELL,
       y = (j + 0.5) * CELL,
-      id = districtAt(x, y)?.home ? null : regionAt(x, y).id;
+      id = regionAt(x, y).id;
     k = id && KINDS[id] && !atSea(x, y, 0) && hash2(i * 3 + 1, j * 7 + 2) < KINDS[id].share ? id : null;
     if (cells.size > 6000) cells.clear();
     cells.set(key, k);
@@ -267,6 +273,115 @@ function butterfly(bx, by, t, seed) {
   }
   ctx.fillStyle = '#2a1a10';
   ctx.fillRect(x - 0.6, y - 2, 1.2, 4);
+  ctx.globalAlpha = 1;
+}
+
+// ---- Thornglade: fireflies drifting low between the trees, faint by day and bright at dusk.
+function firefly(bx, by, t, seed, k) {
+  const x = bx + Math.sin(t * 0.21 + seed * 30) * 220 + Math.sin(t * 1.3 + k) * 14,
+    y = by + Math.cos(t * 0.17 + seed * 17) * 160 - 26 + Math.sin(t * 1.9 + seed * 9) * 9;
+  if (x < cam.x - 30 || x > cam.x + W + 30 || y < cam.y - 30 || y > cam.y + H + 30) return;
+  const pulse = Math.max(0, Math.sin(t * (1.4 + seed) + seed * 40)),
+    light = (0.3 + 0.7 * (1 - daylight())) * pulse;
+  if (light < 0.04) return;
+  glow(x, y, 14, '#d8ff6a', light * 0.8);
+  ctx.globalAlpha = Math.min(1, light * 1.4);
+  ctx.fillStyle = '#f6ffc4';
+  ctx.fillRect(x - 1, y - 1, 2.4, 2.4);
+  ctx.globalAlpha = 1;
+}
+
+// ---- Ashfall Vale: cinders and flakes of ash rising off the ground and drifting away on the warm air.
+function cinder(bx, by, t, seed, k) {
+  const life = 7 + seed * 5,
+    u = ((t + seed * 50) / life) % 1,
+    lap = Math.floor((t + seed * 50) / life),
+    ox = bx + (hash2(lap, k + seed * 99) - 0.5) * 600,
+    oy = by + (hash2(k, lap + 7) - 0.5) * 500,
+    x = ox + Math.sin(t * 0.8 + seed * 9) * 26 + u * 90,
+    y = oy - u * 260;
+  if (x < cam.x - 20 || x > cam.x + W + 20 || y < cam.y - 20 || y > cam.y + H + 20) return;
+  const fade = Math.min(1, u * 6, (1 - u) * 3);
+  if (seed < 0.45) {
+    glow(x, y, 8, '#ff7a2a', fade * 0.7);
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = '#ffd27a';
+    ctx.fillRect(x - 1, y - 1, 2, 2);
+  } else {
+    ctx.globalAlpha = fade * 0.65;
+    ctx.fillStyle = '#cfc8c4';
+    ctx.beginPath();
+    ctx.ellipse(x, y, 3, 1.6, t * 2 + seed * 9, 0, 6.283);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---- Cairnmoor: pale wisps that bob over the heather at dusk and at night, and drift away from whoever comes near.
+function wisp(bx, by, t, seed) {
+  const night = 1 - daylight();
+  if (night < 0.25) return;
+  let x = bx + Math.sin(t * 0.09 + seed * 20) * 240,
+    y = by + Math.cos(t * 0.07 + seed * 13) * 180 - 34 + Math.sin(t * 1.6 + seed * 5) * 8;
+  const dx = x - player.x,
+    dy = y - player.y,
+    d = Math.hypot(dx, dy);
+  if (d < 260 && d > 1) {
+    x += (dx / d) * (260 - d) * 0.6;
+    y += (dy / d) * (260 - d) * 0.6;
+  }
+  if (x < cam.x - 40 || x > cam.x + W + 40 || y < cam.y - 40 || y > cam.y + H + 40) return;
+  const a = Math.min(1, (night - 0.25) * 2.5) * (0.65 + 0.35 * Math.sin(t * 3 + seed * 20));
+  glow(x, y, 26, '#b8f0ff', a * 0.6);
+  ctx.globalAlpha = a;
+  ctx.fillStyle = '#eaffff';
+  ctx.beginPath();
+  ctx.ellipse(x, y, 3.2, 4.2, 0, 0, 6.283);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+// ---- The Crooked Claw: leaves spinning down from the autumn oaks.
+function leaf(bx, by, t, seed, k) {
+  const life = 6 + seed * 4,
+    u = ((t + seed * 30) / life) % 1,
+    lap = Math.floor((t + seed * 30) / life),
+    x = bx + (hash2(lap, k * 3 + 1) - 0.5) * 640 + Math.sin(t * 2.2 + seed * 9) * 22 + u * 60,
+    y = by + (hash2(k * 5, lap) - 0.5) * 520 - 120 + u * 150;
+  if (x < cam.x - 20 || x > cam.x + W + 20 || y < cam.y - 20 || y > cam.y + H + 20) return;
+  ctx.globalAlpha = Math.min(1, u * 5, (1 - u) * 5);
+  ctx.fillStyle = ['#c4421c', '#e8742a', '#f2a33a', '#ffd36a'][Math.floor(seed * 4)];
+  ctx.beginPath();
+  ctx.ellipse(x, y, 4.5 * Math.abs(Math.sin(t * 3 + seed * 20)) + 1, 2.4, t * 1.7 + seed * 9, 0, 6.283);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+// ---- Gullrest Isle: gulls wheeling over the shore by day, their shadows sliding over the ground beneath them.
+function gull(bx, by, t, seed) {
+  const day = daylight();
+  if (day < 0.25) return;
+  const a = t * (0.25 + seed * 0.2) * (seed < 0.5 ? 1 : -1) + seed * 40,
+    r = 120 + seed * 160,
+    x = bx + Math.cos(a) * r,
+    y = by + Math.sin(a) * r * 0.6 - 90;
+  if (x < cam.x - 60 || x > cam.x + W + 60 || y < cam.y - 60 || y > cam.y + H + 160) return;
+  const flap = Math.sin(t * 7 + seed * 30) * 4,
+    dir = seed < 0.5 ? 1 : -1;
+  ctx.globalAlpha = 0.18 * day;
+  ctx.fillStyle = '#0c1a1c';
+  ctx.beginPath();
+  ctx.ellipse(x + 20, y + 120, 9, 3, 0, 0, 6.283);
+  ctx.fill();
+  ctx.globalAlpha = day;
+  ctx.strokeStyle = '#f4f6f2';
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x - 11, y - flap);
+  ctx.quadraticCurveTo(x - 5 * dir, y - 4 - flap * 0.5, x, y);
+  ctx.quadraticCurveTo(x + 5 * dir, y - 4 - flap * 0.5, x + 11, y - flap);
+  ctx.stroke();
   ctx.globalAlpha = 1;
 }
 

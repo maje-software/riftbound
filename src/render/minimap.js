@@ -1,5 +1,5 @@
-// The map: painting any part of the world with its signs (the small map in the corner and the atlas share this), and the dark
-import { districts } from '../world/relief.js';
+// The map: painting any part of the world with its signs (the small map in the corner and the atlas share this), and the
+// dark edges of the screen.
 import { bells, bellDoor } from '../world/belfry.js';
 import { halls, warrenDoor } from '../world/warren.js';
 import { reliefAtlas } from './wilds.js';
@@ -403,12 +403,16 @@ const regionNames = () => [
   [29300, 11200, 'SHATTERED MERIDIAN', '#ffd59a'],
   [5600, 13700, 'CINDER SEA', '#ff9a70'],
   [33600, 8900, 'THE DEATHLESS MARCH', '#b4fff0'],
-  ...districts.filter((d) => d.home).map((d) => [d.x, d.y, d.name.toUpperCase(), d.color]),
+  [3200, 21650, 'GULLREST ISLE', '#a8fff2'],
+  [8700, 20900, 'ASHFALL VALE', '#ffb08a'],
+  [15100, 21000, 'CAIRNMOOR', '#ece6d6'],
+  [21200, 21400, 'THORNGLADE', '#c6f7a0'],
+  [29900, 23300, 'THE CROOKED CLAW', '#ffc98a'],
 ];
 export const regionList = () => regions.map((r) => r.name);
 // Keeps a view inside the world.
 export function fitView(view, w, h) {
-  view.scale = clamp(view.scale, Math.max(w / OVERWORLD_WIDTH, h / world.h) * 0.94, 0.4);
+  view.scale = clamp(view.scale, Math.min(w / OVERWORLD_WIDTH, h / world.h) * 0.94, 0.4); // zoomed out: the whole map
   const hw = w / 2 / view.scale,
     hh = h / 2 / view.scale;
   if (!pocketAt(player.x, player.y)) {

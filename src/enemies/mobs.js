@@ -28,7 +28,21 @@ export function steerMob(e, dx, dy) {
     }
   }
 }
-const wildScale = { abyss: 1.6, shadow: 2, pale: 2.65, spore: 3.5, glass: 4.4, cinder: 2.5, march: 5 };
+// Outside a district's own level (world/relief.js). The Southern Reaches are the homelands: gentle, a little tougher away
+// from the camps.
+const wildScale = {
+  abyss: 1.6,
+  shadow: 2,
+  pale: 2.65,
+  spore: 3.5,
+  glass: 4.4,
+  cinder: 2.5,
+  march: 5,
+  ashfall: 1.25,
+  cairn: 1.25,
+  glade: 1.25,
+  claw: 1.25,
+};
 export function updateMob(en, dt) {
   if (!en.fieldLevel && en.hp > 0 && !en.boss && !en.dungeonBoss && !en.rare && !en.guardId && !en.cacheGuard) {
     const hx = en.homeX ?? en.x,

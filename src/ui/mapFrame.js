@@ -2,6 +2,7 @@
 import { records, showTarget } from './tracker.js';
 import { frontSettings, openFrontPanel, persistFrontSettings } from './frontierPanel.js';
 import { queueAction } from '../core/actions.js';
+import { OVERWORLD_WIDTH, world } from '../core/constants.js';
 import { clamp } from '../core/math.js';
 import { player, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
@@ -60,8 +61,9 @@ export function mountAtlas(el, travel) {
   const c = el.querySelector('canvas'),
     tip = el.querySelector('.mapTip'),
     gg = c.getContext('2d');
+  // As tall as the map's own shape asks, as long as the window has the room.
   c.width = Math.round(c.clientWidth || 840);
-  c.height = Math.round(c.width * 0.45);
+  c.height = Math.round(Math.min(c.width * (world.h / OVERWORLD_WIDTH), Math.max(330, innerHeight - 370)));
   if (!atlas.scale) Object.assign(atlas, mapCentre(), { scale: 0 });
   atlas.zoom = null;
   // Every frame while it moves, otherwise a few times a second (the pin and the people on it are alive).

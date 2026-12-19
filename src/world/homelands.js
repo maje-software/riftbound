@@ -19,7 +19,7 @@ export const isleProps = []; // { x, y, kind, scale, seed, biome }: the isles' o
 export const ferries = []; // { x, y, to, name, angle }: E at one sails to the other
 const ELDERS = { glade: 'thessaly', cairn: 'brannoc', ashfall: 'veshka', isle: 'maren', claw: 'russet' };
 const HUTS = { glade: 'leaf', cairn: 'stone', ashfall: 'tent', isle: 'stilt', claw: 'lodge' };
-const FOES = { glade: 'stalker', cairn: 'prairieProwler', ashfall: 'stalker', isle: 'prairieProwler', claw: 'stalker' };
+const FOES = { glade: 'mossStalker', cairn: 'moorStalker', ashfall: 'ashStalker', isle: 'duneProwler', claw: 'lynxProwler' };
 
 function clearTrees(x, y, r) {
   const gone = new Set();
@@ -107,8 +107,8 @@ const GROWTH = {
   ],
 };
 const KEEP_CLEAR = [
-  [2550, 15050, 340], // the shells of 'isle2'
-  [8650, 1560, 230], // the acorns of 'claw2'
+  [3300, 20850, 340], // the shells of 'isle2'
+  [29550, 20150, 230], // the acorns of 'claw2'
 ];
 function plant(o) {
   const camp = camps.find((c) => c.home === o.id),
@@ -149,7 +149,7 @@ function buildFerry() {
   while (onIsle(x, y - 20, 40)) y -= 20;
   const here = freeSpot(x, y, 20);
   let my = y;
-  while (atSea(x, my, 60) && my > y - 4000) my -= 20;
+  while (atSea(x, my, 60) && my > y - 9000) my -= 20;
   const there = freeSpot(x, my - 60, 24);
   if (!landClear(there.x, there.y, 10)) Object.assign(there, freeSpot(there.x + 120, there.y - 80, 24));
   const a = { ...here, name: 'GULLREST ISLE', angle: -Math.PI / 2 },

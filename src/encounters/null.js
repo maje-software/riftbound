@@ -1,7 +1,7 @@
 // NULL: summoning circle, black holes, rings, evolution.
 import { alreadyHit, hitOnce, spawnHazard } from '../combat/hazards.js';
 import { clearControls } from '../core/actions.js';
-import { BOSS_DAMAGE, BOSS_SHOT_SPEED, far, sporeBorder, whiteBorder, world } from '../core/constants.js';
+import { BOSS_DAMAGE, BOSS_SHOT_SPEED, SOUTHLANDS, far, sporeBorder, whiteBorder, world } from '../core/constants.js';
 import { burst, gameSfx, setShake, shakeAtLeast, toast } from '../core/events.js';
 import { clamp } from '../core/math.js';
 import { asNearest, forEachHittable, forEachParticipant, nearestAlive, partyScale } from '../core/party.js';
@@ -160,6 +160,7 @@ export function updateVoidEncounter(dt) {
         !encounterActive() &&
         player.x >= whiteBorder &&
         player.x < sporeBorder &&
+        player.y < SOUTHLANDS &&
         Math.hypot(player.x - v.x, player.y - v.y) < 850
       )
         beginVoidSummon();
@@ -168,7 +169,7 @@ export function updateVoidEncounter(dt) {
     return;
   }
   if (v.state === 'dormant') {
-    if (encounterActive() || player.x < whiteBorder || player.x >= sporeBorder) {
+    if (encounterActive() || player.x < whiteBorder || player.x >= sporeBorder || player.y > SOUTHLANDS) {
       if (player.x >= whiteBorder && Math.hypot(player.x - v.x, player.y - v.y) < 240) fightBusyToast();
       resetVoidOrbit();
       return;

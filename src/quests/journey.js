@@ -3,6 +3,7 @@
 //   { id, title, giver (a person's id), side?, chapter?, prologue?, level?, needs? [ids], intro [pages], steps, outro [pages], reward }
 //   prologue: a starting area's tasks; YOUR PURPOSE shows them before the choice of a side, those of one's own homeland.
 //   homeland: the district id of that starting area (none: Emberwatch). opens: its talk opens the capitals' waystones.
+//   attune: [waypoint ids] whose waystones wake when the task is accepted (a far homeland's road to Hearthmere).
 //   Chapters of one side follow each other by themselves.
 // Steps, done one after the other:
 //   { type: 'kill', match, count }        match: 'soldier', 'march', a region's or a district's id (any foe killed there)
@@ -130,7 +131,8 @@ const each = (type, test) => {
 export function killCounts(e) {
   const here = onGround(e) ? regionAt(e.x, e.y).id : '',
     district = onGround(e) ? districtAt(e.x, e.y)?.id : '';
-  if (district) repForKill(district);
+  // A homeland's faction thanks its hunters anywhere in its region of the Southern Reaches, not only near the camp.
+  if (district || here) repForKill(district || here);
   each('kill', (s) =>
     s.match === 'soldier' ? e.kind === 'soldier' : e.kind !== 'soldier' && (s.match === here || s.match === district),
   );
@@ -154,6 +156,7 @@ export function accept(q) {
   story().on[q.id] = { step: 0, have: 0 };
   const first = q.steps[0],
     p = progress();
+  for (const id of q.attune || []) if (!p.waypoints.includes(id)) p.waypoints.push(id);
   if ((first.type === 'boss' && p.bosses.includes(first.boss)) || (first.type === 'deed' && p.events?.[first.deed] > 0)) count(q);
   if (first.deed === 'ring' && (p.rings || []).length >= 3) count(q, 3);
 

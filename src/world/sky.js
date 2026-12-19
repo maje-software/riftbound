@@ -1,5 +1,5 @@
 // The Skyreach: floating islands above the clouds, wind rings between them, who lives there. Above the ground map (+SKY).
-import { OVERWORLD_WIDTH, SKY, far, world } from '../core/constants.js';
+import { OVERWORLD_WIDTH, SKY, SOUTHLANDS, far, world } from '../core/constants.js';
 import { clamp } from '../core/math.js';
 import { worldSeed } from '../core/seed.js';
 import { createRng, deriveSeed } from '../rng.js';
@@ -40,11 +40,13 @@ export function guardMob(kind, x, y, hp, extra) {
 export function setupSky() {
   const rng = createRng(deriveSeed(worldSeed, 'sky'));
   islands.push({ ...SANCTUM, seed: 1.7, kind: 'sanctum' });
-  // One island somewhere in each field of an 14 x 8 grid, unless it would touch another.
-  for (let i = 0; i < 112; i++) {
+  // One island somewhere in each field of a grid 14 fields wide (8 rows over the old continent, more over the Southern
+  // Reaches), unless it would touch another.
+  const row = SOUTHLANDS / 8;
+  for (let i = 0; i < 14 * Math.ceil(world.h / row); i++) {
     const r = 165 + rng() * 150,
       x = ((i % 14) + 0.15 + rng() * 0.7) * (OVERWORLD_WIDTH / 14),
-      y = (Math.floor(i / 14) + 0.2 + rng() * 0.6) * (world.h / 8),
+      y = (Math.floor(i / 14) + 0.2 + rng() * 0.6) * row,
       o = { x: clamp(x, 420, OVERWORLD_WIDTH - 420), y: SKY + clamp(y, 420, world.h - 420), r, seed: rng() * 99 };
     o.kind = ['meadow', 'ruin', 'crystal', 'storm'][Math.floor(rng() * 4)];
     if (rng() < 0.12 || islands.some((q) => Math.hypot(q.x - o.x, q.y - o.y) < q.r + r + 190)) continue;

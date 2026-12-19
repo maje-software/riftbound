@@ -74,3 +74,20 @@ Hale keeps a fire burning at Emberwatch so that newcomers survive their first ni
 - Mira investigates roots in the Verdant Covenant, the fungal forests and the circle that leads to NULL.
 
 Rook and Linnet are the Hemomancer’s two sworn companions. Their bond belongs to the travelling party. The choice between the two cities still belongs to the player.
+
+## The Southern Reaches
+
+South of the old continent lie the homelands where the other races begin, far from the war and the Rift. Each people has
+one camp, one elder and a few things it remembers (the lore stones, in `src/world/southlands.js`). None of them has taken a
+side; the elders send their young to Sorrel so that they hear both cities before they choose.
+
+- **Gullrest Isle** (Tidekin, Beaconkeeper Maren at Gullrest Landing): an island in the south-western sea, reached by the
+  ferry. Gulls, salt, nets, and a beacon that must not go out. They ring a ship’s bell for every boat that didn’t come home.
+- **Ashfall Vale** (Dreadborn, Matron Veshka at Smokehollow): grey ash and old lava south of the Cinder Sea. Nobody else
+  wanted the valley. The Kindred are patient, dry and proud of their forge.
+- **Cairnmoor** (Stonekin, Cairnwarden Brannoc at Wintercairn): moor, heather and standing stones. One stone on the cairn
+  for every winter they outlasted, forty-one so far. They speak little and mean all of it.
+- **Thornglade** (Sylvan, Elder Thessaly at the Thorn Circle): old thorn-trees and fireflies. The trees are said to know a
+  Sylvan’s step. They take from the top of a plant, never from the root.
+- **The Crooked Claw** (Vulpin, Old Russet at Foxholt): a long hooked peninsula of autumn woods in the south-eastern sea.
+  Trappers and storytellers; Russet’s father said a giant fox lay down there and never got up.

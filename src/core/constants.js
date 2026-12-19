@@ -15,7 +15,11 @@ export const plainsBorder = far(1700),
 export const TRANSITION = 1150,
   ABYSS_BORDER = far(1500);
 export const OVERWORLD_WIDTH = marchBorder + 5600;
-export const world = { w: OVERWORLD_WIDTH, h: far(9600) };
+// The Southern Reaches: the map once ended at SOUTHLANDS. Below it lie the homelands of the other races (world/regions.js),
+// a sea in the south-west around Gullrest Isle and one in the south-east that the Crooked Claw winds out into.
+export const SOUTHLANDS = far(9600),
+  SOUTH_BAND = 7600;
+export const world = { w: OVERWORLD_WIDTH, h: SOUTHLANDS + SOUTH_BAND };
 // Instances: places of their own beside the map, shared by everybody in the room. They never overlap the overworld.
 export const DUNGEON_BOUNDS = { left: OVERWORLD_WIDTH + 500, right: OVERWORLD_WIDTH + 4200, top: 2000, bottom: 5200 };
 export const MAW_GATE = { x: far(16800), y: far(2260) }; // the door of the raid, outside
@@ -40,8 +44,8 @@ export const pocketAt = (x, y) =>
               : '';
 // The sky and the caves lie over and under the same map, but far away in coordinates: sky y = ground y + SKY. So nothing
 // on one layer can ever touch something on another (world/layers.js).
-export const SKY = 20000,
-  DEEP = 40000;
+export const SKY = 30000,
+  DEEP = 60000;
 export const PLAYER_WALK_SPEED = 220;
 export const PLAYER_DASH_SPEED = 610 * 1.25,
   PLAYER_DASH_DURATION = 0.17;

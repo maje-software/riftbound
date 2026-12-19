@@ -3,6 +3,7 @@ import {
   ABYSS_BORDER,
   DUNGEON_GATE,
   MATRIARCH_DEN,
+  SOUTHLANDS,
   glassBorder,
   keepTree,
   marchBorder,
@@ -28,19 +29,19 @@ import { chests, rollRarity } from './chests.js';
 import { landClear } from './city.js';
 import { collides } from './collision.js';
 import { arena, enemies, mountain, respawnPoint, startingBloodAltar } from './map.js';
-import { regionAt, regionWeights, regions } from './regions.js';
+import { NORTHERN, regionAt, regionWeights, regions } from './regions.js';
 import { waypoints } from './waypoints.js';
 
 const regionBounds = [
   [100, plainsBorder, ABYSS_BORDER + 100, southBorder],
   [plainsBorder + 100, shadowBorder, ABYSS_BORDER + 100, southBorder],
   [100, shadowBorder, 80, ABYSS_BORDER - 80],
-  [shadowBorder, whiteBorder, 100, world.h - 100],
-  [whiteBorder, sporeBorder, 100, world.h - 100],
-  [sporeBorder, glassBorder, 100, world.h - 100],
-  [glassBorder, marchBorder, 100, world.h - 100],
-  [100, shadowBorder, southBorder, world.h - 100],
-  [marchBorder, world.w, 100, world.h - 100],
+  [shadowBorder, whiteBorder, 100, SOUTHLANDS - 100],
+  [whiteBorder, sporeBorder, 100, SOUTHLANDS - 100],
+  [sporeBorder, glassBorder, 100, SOUTHLANDS - 100],
+  [glassBorder, marchBorder, 100, SOUTHLANDS - 100],
+  [100, shadowBorder, southBorder, SOUTHLANDS - 100],
+  [marchBorder, world.w, 100, SOUTHLANDS - 100],
 ];
 const loreNames = [
   ['The Shepherd’s Bell', 'The Broken Sundial', 'The Last Orchard'],
@@ -159,10 +160,7 @@ export function discoveryInteract() {
   if (o.kind === 'cache') {
     grantCurrency('coin', 6);
     grantCurrency('frostCrystal', 2);
-    addRelic(
-      equipmentBases[Math.floor(simRng() * equipmentBases.length)],
-      o.region==='march'?'Rare':'Common',
-    );
+    addRelic(equipmentBases[Math.floor(simRng() * equipmentBases.length)], o.region === 'march' ? 'Rare' : 'Common');
   } else if (o.kind === 'sanctuary') {
     player.hp = player.max;
     player.energy = 100;
@@ -177,7 +175,7 @@ export function discoveryInteract() {
 
 // Runs once at startup, called by main.js.
 export function setupDiscoveries() {
-  for (let r = 0; r < regions.length; r++) {
+  for (let r = 0; r < NORTHERN; r++) {
     const reg = regions[r],
       b = regionBounds[r];
     const point = () => ({ x: b[0] + 70 + loreRng() * (b[1] - b[0] - 140), y: b[2] + 70 + loreRng() * (b[3] - b[2] - 140) });
@@ -225,7 +223,7 @@ export function setupDiscoveries() {
         pick = terrainHash(Math.floor(q.x), Math.floor(q.y), terrainSeed + 499);
       let k = 0,
         v = pick;
-      for (; k < 8; k++) {
+      for (; k < weights.length - 1; k++) {
         v -= weights[k];
         if (v <= 0) break;
       }

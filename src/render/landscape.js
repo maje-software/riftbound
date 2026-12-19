@@ -146,6 +146,11 @@ const types = {
   march: [5, 5, 4, 5, 2, 5],
   abyss: [5, 2, 5, 4, 5, 5],
   spore: [4, 4, 1, 4, 2, 4],
+  isle: [3, 1, 3, 0, 1, 3],
+  ashfall: [8, 8, 5, 8, 8, 8],
+  cairn: [2, 0, 2, 3, 0, 2],
+  glade: [9, 9, 1, 9, 0, 9],
+  claw: [7, 7, 7, 3, 7, 7],
 };
 // crown: which crown to paint (render/pines.js), instead of the biome's choice.
 export function canopy(o, scale, biome, crown) {

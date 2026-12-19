@@ -144,32 +144,54 @@ export const roads = [
   at([11200, 3560], [12100, 3500], 10, [13200, 3280], [13640, 3230]),
   // Past the Cathedral and the Mirror of Noon to the gates of the Deathless March.
   at([14500, 3300], [15400, 3500], [16300, 4100], [17200, 4300], [18100, 4200], [18900, 4350]),
-  // The homelands (world/homelands.js; today's coordinates): spurs off the old roads to each camp.
-  [ring(0.4), [3900, 9500], [4500, 9590], [4760, 9640]], // Cairnmoor
-  [
-    [7794, 3810],
-    [8240, 3420],
-    [8260, 2950],
-    [7900, 2420],
-    [8000, 2080],
-  ], // the Crooked Claw
-  [
-    [8279, 7101],
-    [8750, 6500],
-    [9050, 5950],
-    [9220, 5560],
-  ], // Thornglade
+  // The Southern Road (today's coordinates): from the end of Hearthmere's southern road down into Ashfall Vale, then east past
+  // every camp of the Southern Reaches, over the Rimeflow and the Pale Run, and out along the Crooked Claw to Foxholt.
   [
     [6443, 13233],
     [6520, 14000],
     [6480, 14700],
-    [6470, 15000],
-  ], // Ashfall Vale
+    [6650, 15700],
+    [7050, 16700],
+    [7650, 17950],
+    [8500, 18700],
+    [9400, 19050],
+    13,
+    [11200, 19700],
+    [12600, 19750],
+    [13800, 19400],
+    [14650, 18950],
+    [15700, 19150],
+    [16800, 19450],
+    [17700, 19550],
+    [18300, 19600],
+    [19400, 19150],
+    [20650, 18800],
+    [21500, 19350],
+    14,
+    [23300, 20450],
+    [24150, 20400],
+    [24950, 20500],
+    [25900, 21000],
+    [26750, 21650],
+    [27250, 21900],
+  ],
+  // Dawnhold's south gate down to the Southern Road.
+  [
+    [8700, 11850],
+    [8600, 12900],
+    [8250, 14300],
+    [7800, 15900],
+    [7650, 17950],
+  ],
+  // Down from Hearthmere's southern road to the ferry over the sound to Gullrest Isle.
   [
     [1940, 10826],
     [2150, 11500],
     [2300, 12250],
-  ], // down to the ferry to Gullrest Isle
+    [2650, 13100],
+    [3250, 13850],
+    [3260, 14700],
+  ],
   // South off the eastern road, through the Luminous Mycelium into the Shattered Meridian.
   [
     [26674, 6062],

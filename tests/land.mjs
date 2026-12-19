@@ -19,7 +19,7 @@ for (const seed of [12345, 999, 4242]) {
   const r = await page.evaluate(() => {
     const D = __riftboundDebug, L = D.land(), P = D.peek(), bad = [];
     const spots = [
-      ...L.waypoints.filter(o => o.y < 17000).map(o => ['waypoint ' + o.name, o]), ...L.discoveries.map(o => ['discovery ' + o.id, o]), ...P.chests.filter(o => o.legacyId < 1000 || o.legacyId === undefined).map((o, i) => ['chest ' + i, o]), // the others need wings or a cave: tests/realms.mjs
+      ...L.waypoints.filter(o => o.y < D.worldDetails().height).map(o => ['waypoint ' + o.name, o]), ...L.discoveries.map(o => ['discovery ' + o.id, o]), ...P.chests.filter(o => o.legacyId < 1000 || o.legacyId >= 4000 || o.legacyId === undefined).map((o, i) => ['chest ' + i, o]), // the others need wings or a cave: tests/realms.mjs (4000 on: the Southern Reaches')
       ...L.npcs.map(o => [o.name, o]), ...L.traders.map(o => ['trader ' + o.name, o]), ...L.sites.map(o => [o.name, o]),
       ['altar', P.startingBloodAltar], ['arena', P.arena], ['NULL', P.voidEncounter], ['Matriarch', window.__riftboundDebug.den], ['dungeon gate', window.__riftboundDebug.dungeonDetails().entrance], ['player', P.player],
     ];

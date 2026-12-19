@@ -1,6 +1,15 @@
 // Frontier and wilderness scenery, frontier enemies, weather.
 import { canopy, waystone } from '../render/landscape.js';
-import { decorBuckets, decorCell, glassBorder, shadowBorder, southBorder, sporeBorder, world } from '../core/constants.js';
+import {
+  SOUTHLANDS,
+  decorBuckets,
+  decorCell,
+  glassBorder,
+  shadowBorder,
+  southBorder,
+  sporeBorder,
+  world,
+} from '../core/constants.js';
 import { clamp, terrainHash } from '../core/math.js';
 import { frontArtRng, terrainSeed } from '../core/seed.js';
 import { state } from '../core/state.js';
@@ -10,6 +19,7 @@ import { paintCinderImp, paintGlassMoth, paintSporeling } from './frontierFoes.d
 import { paintMarch } from '../render/marchland.js';
 import { paintBasalt, paintRuin, paintThorns } from '../render/outcrops.js';
 import { drawSprite, finishSprite, spriteFrom, startSprite } from '../render/sprites.js';
+import { paintSouthern, southern } from '../render/southlands.js';
 import { landClear } from '../world/city.js';
 import { discovered, discoveries, wildDecor } from '../world/discoveries.js';
 import { regions } from '../world/regions.js';
@@ -275,6 +285,7 @@ function makeDeepSprite(reg, v) {
       }
     }
   } else if (reg.id === 'cinder') paintBasalt(g, v, rand);
+  else if (southern(reg.id)) paintSouthern(g, reg.id, v, rand);
   else if (reg.id === 'abyss' && v !== 3) paintThorns(g, v, rand);
   else if (reg.id === 'glass') paintRuin(g, v, rand);
   else {
@@ -685,10 +696,10 @@ export function setupFrontierDraw() {
   for (const site of frontierSites) {
     const range =
       site.id === 'cinder'
-        ? [100, shadowBorder - 100, southBorder + 100, world.h - 100]
+        ? [100, shadowBorder - 100, southBorder + 100, SOUTHLANDS - 100]
         : site.id === 'spore'
-          ? [sporeBorder + 100, glassBorder - 100, 100, world.h - 100]
-          : [glassBorder + 100, world.w - 100, 100, world.h - 100];
+          ? [sporeBorder + 100, glassBorder - 100, 100, SOUTHLANDS - 100]
+          : [glassBorder + 100, world.w - 100, 100, SOUTHLANDS - 100];
     for (let i = 0; i < 117; i++) {
       const x = range[0] + frontArtRng() * (range[1] - range[0]),
         y = range[2] + frontArtRng() * (range[3] - range[2]);

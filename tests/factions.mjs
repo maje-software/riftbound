@@ -124,7 +124,7 @@ async function open(b, query) {
                     ? e.march
                     : e.kind !== 'soldier' &&
                       (e.kind !== 'elite' || s.match==='reach') &&
-                      e.y < 17000 &&
+                      e.y < D.worldDetails().height &&
                       (H.region(e) === s.match || D.districtAt(e.x, e.y)?.id === s.match));
               // A small place whose foes calm() took away (it clears around every quest giver): bring one creature in.
               const place =

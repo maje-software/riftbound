@@ -3,7 +3,7 @@ import { titan } from '../render/regalia.js';
 import { drawTrialSpirit } from '../render/elites.js';
 import { motes, plaque, glow, shade } from '../render/landscape.js';
 import { shape } from '../render/horses.js';
-import { TRANSITION, shadowBorder, whiteBorder, world } from '../core/constants.js';
+import { SOUTHLANDS, TRANSITION, shadowBorder, whiteBorder } from '../core/constants.js';
 import { clamp } from '../core/math.js';
 import { state } from '../core/state.js';
 import { arenaTypes } from './arena.js';
@@ -268,7 +268,7 @@ export function setupArenaDraw() {
   }
   shadowDecor = Array.from({ length: 170 }, (_, i) => ({
     x: shadowBorder + 140 + ((i * 337) % (whiteBorder - shadowBorder - 280)),
-    y: 90 + ((i * 617) % (world.h - 180)),
+    y: 90 + ((i * 617) % (SOUTHLANDS - 180)),
     size: 13 + (i % 7) * 5,
     a: i * 1.91,
   })).filter((o) => Math.hypot(o.x - arena.x, o.y - arena.y) > arena.r + 35);

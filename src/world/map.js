@@ -5,15 +5,19 @@ import {
   MATRIARCH_DEN,
   NORTH_EXPANSION,
   ORIGINAL_WORLD_H,
+  SOUTHLANDS,
   WEST_EXPANSION,
   far,
   keepTree,
   plainsBorder,
   southBorder,
+  world,
 } from '../core/constants.js';
-import { rockRng, treeRng } from '../core/seed.js';
+import { rockRng, treeRng, worldSeed } from '../core/seed.js';
 import { player } from '../core/state.js';
+import { createRng, deriveSeed } from '../rng.js';
 import { citizens, cityTrader, landClear } from './city.js';
+import { regionAt } from './regions.js';
 
 export const enemies = [
   { x: 730, y: 550, hp: 42, max: 42, r: 15, speed: 70, kind: 'stalker', hit: 0 },
@@ -230,6 +234,34 @@ function stretchMap() {
     }
 }
 
+// The woods of the Southern Reaches: Thornglade's old forest in stands with glades between them, copses on Cairnmoor, and
+// burned trees standing alone in the ash of Ashfall Vale. The isles grow their own (world/homelands.js); whatever the sea
+// takes is cleared there too.
+const SOUTH_WOODS = [
+  // [region, from x, to x, stands, trees per stand, stand radius, lone trees]
+  ['glade', 18100, 25200, 64, 13, 430, 150],
+  ['cairn', 11700, 18300, 16, 6, 260, 30],
+  ['ashfall', 5600, 11900, 8, 5, 300, 110],
+];
+function plantSouthernWoods() {
+  const rng = createRng(deriveSeed(worldSeed, 'southwoods')),
+    top = SOUTHLANDS + 250,
+    grow = (id, x, y) => {
+      if (y > top && y < world.h - 300 && regionAt(x, y).id === id) trees.push({ x, y, r: 15 + rng() * 13 });
+    };
+  for (const [id, x0, x1, stands, per, radius, lone] of SOUTH_WOODS) {
+    for (let i = 0; i < stands; i++) {
+      const cx = x0 + rng() * (x1 - x0),
+        cy = top + rng() * (world.h - top);
+      for (let k = 0; k < per; k++) {
+        const a = rng() * 6.283,
+          d = radius * Math.sqrt(rng());
+        grow(id, cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.8);
+      }
+    }
+    for (let i = 0; i < lone; i++) grow(id, x0 + rng() * (x1 - x0), top + rng() * (world.h - top));
+  }
+}
 // Runs once at startup, called by main.js.
 export function setupMap() {
   enemies.push(
@@ -448,6 +480,7 @@ export function setupMap() {
     if (Math.hypot(trees[i].x - startingBloodAltar.x, trees[i].y - startingBloodAltar.y) < 155) trees.splice(i, 1);
   for (let i = obstacles.length - 1; i >= 0; i--)
     if (Math.hypot(obstacles[i].x - startingBloodAltar.x, obstacles[i].y - startingBloodAltar.y) < 62) obstacles.splice(i, 1);
+  plantSouthernWoods();
   trees.splice(0, trees.length, ...trees.filter(keepTree).filter((t) => landClear(t.x, t.y, 26, true) && !inKeep(t.x, t.y)));
   spaceTrees();
   obstacles.splice(0, obstacles.length, ...obstacles.filter((o) => landClear(o.x, o.y, o.r + 4)));

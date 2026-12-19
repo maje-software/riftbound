@@ -5,6 +5,7 @@ import {
   DUNGEON_BOUNDS,
   DUNGEON_GATE,
   MATRIARCH_DEN,
+  SOUTHLANDS,
   far,
   glassBorder,
   marchBorder,
@@ -59,8 +60,8 @@ function migrateChest(c) {
   if (spans[id]) {
     const [a, b, d, e] = spans[id];
     c.x = d + ((c.x - a) / (b - a)) * (e - d);
-    c.y = (c.y / 6800) * world.h;
-  } else if (id === 'cinder') c.y = southBorder + ((c.y - 4800) / 2000) * (world.h - southBorder);
+    c.y = (c.y / 6800) * SOUTHLANDS;
+  } else if (id === 'cinder') c.y = southBorder + ((c.y - 4800) / 2000) * (SOUTHLANDS - southBorder);
   else {
     c.x = far(c.x);
     c.y = far(c.y);

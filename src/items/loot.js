@@ -28,22 +28,30 @@ const commonLootTable = [
   { item: 'potion', weight: 9 },
   { item: 'bone', weight: 8 },
 ];
+const WOLF = [
+    { item: 'hide', weight: 35 },
+    { item: 'coin', weight: 25 },
+    { item: 'potion', weight: 10 },
+  ],
+  FOX = [
+    { item: 'hide', weight: 55 },
+    { item: 'coin', weight: 20 },
+  ];
 const mobLootTables = {
+  // The homelands' beasts (world/homelands.js) drop what their cousins drop.
+  ashStalker: WOLF,
+  moorStalker: WOLF,
+  mossStalker: WOLF,
+  duneProwler: FOX,
+  lynxProwler: FOX,
   dogmonkey: [
     { item: 'demonCore', weight: 30 },
     { item: 'hide', weight: 35 },
     { item: 'coin', weight: 25 },
     { item: 'potion', weight: 10 },
   ],
-  stalker: [
-    { item: 'hide', weight: 35 },
-    { item: 'coin', weight: 25 },
-    { item: 'potion', weight: 10 },
-  ],
-  prairieProwler: [
-    { item: 'hide', weight: 55 },
-    { item: 'coin', weight: 20 },
-  ],
+  stalker: WOLF,
+  prairieProwler: FOX,
   brute: [
     { item: 'bone', weight: 40 },
     { item: 'coin', weight: 30 },

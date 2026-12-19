@@ -1,6 +1,6 @@
 // NULL and the Pale Exile: drawing.
 import { riftBlades } from '../render/regalia.js';
-import { MATRIARCH_DEN, TRANSITION, sporeBorder, whiteBorder, world } from '../core/constants.js';
+import { MATRIARCH_DEN, SOUTHLANDS, TRANSITION, sporeBorder, whiteBorder } from '../core/constants.js';
 import { state } from '../core/state.js';
 import { voidEncounter, voidFight, voidRingGap, voidRingRadius } from './null.js';
 import { H, W, cam, ctx } from '../render/canvas.js';
@@ -357,7 +357,7 @@ export function setupNullDraw() {
   }
   paleDecor = Array.from({ length: 155 }, (_, i) => ({
     x: whiteBorder + 100 + ((i * 317) % (sporeBorder - whiteBorder - 200)),
-    y: 80 + ((i * 587) % (world.h - 180)),
+    y: 80 + ((i * 587) % (SOUTHLANDS - 180)),
     r: 12 + (i % 8) * 4,
     a: i * 2.39996,
   })).filter(

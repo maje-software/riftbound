@@ -22,6 +22,11 @@ const BIOME_WEATHER = {
   glass: { dust: 1 },
   cinder: { embers: 1, dust: 0.3 },
   march: { spores: 0.8, dust: 0.5 },
+  isle: { sun: 1 },
+  ashfall: { embers: 0.7, dust: 0.6 },
+  cairn: { rain: 0.55 },
+  glade: { sun: 0.5, spores: 0.35 },
+  claw: { sun: 0.8, dust: 0.15 },
 };
 // The weather right now; it eases towards the biome's weather as you walk.
 export const weather = { sun: 0, rain: 0, snow: 0, blizzard: 0, thunder: 0, embers: 0, spores: 0, dust: 0 };

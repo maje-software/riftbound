@@ -1,6 +1,6 @@
 // Coast samples and mountain footprints are shared by walking, map painting, and the field renderer.
-import { OVERWORLD_WIDTH as W, world } from '../core/constants.js';
-import { hash2 } from '../core/math.js';
+import { OVERWORLD_WIDTH as W, SOUTHLANDS, SOUTH_BAND, world } from '../core/constants.js';
+import { hash2, terrainSmooth } from '../core/math.js';
 const H = world.h;
 export const reach = { id: 'reach', name: 'Moonglass Reach', x: 10520, y: 7410, rx: 2130, ry: 1490, color: '#baacf8' };
 // level: how strong the creatures of a district are (1 = a new hero's first fights), over the biome's own strength.
@@ -9,36 +9,38 @@ export const districts = [
   reach,
   { id: 'salt', name: 'Saltwind Strand', x: 1320, y: 4020, rx: 1230, ry: 860, color: '#68e2e6' },
   { id: 'fen', name: 'Briarfall', x: 6220, y: 5930, rx: 1550, ry: 1060, color: '#ffab46' },
-  { id: 'glade', name: 'Thornglade', x: 9300, y: 5250, rx: 1000, ry: 700, color: '#9fe07a', level: 1, home: 'sylvan' },
-  { id: 'cairn', name: 'Cairnmoor', x: 5000, y: 9550, rx: 1050, ry: 700, color: '#c9c3b4', level: 1, home: 'stonekin' },
-  { id: 'ashfall', name: 'Ashfall Vale', x: 6500, y: 15250, rx: 1150, ry: 720, color: '#ff9468', level: 1, home: 'dreadborn' },
+  // The homelands' camps (world/homelands.js), each the heart of its own region of the Southern Reaches (world/regions.js).
+  { id: 'glade', name: 'The Thorn Circle', x: 20700, y: 19300, rx: 1450, ry: 1050, color: '#9fe07a', level: 1, home: 'sylvan' },
+  { id: 'cairn', name: 'Wintercairn', x: 14600, y: 19500, rx: 1450, ry: 1050, color: '#c9c3b4', level: 1, home: 'stonekin' },
+  { id: 'ashfall', name: 'Smokehollow', x: 8500, y: 19300, rx: 1400, ry: 1050, color: '#ff9468', level: 1, home: 'dreadborn' },
   {
     id: 'isle',
-    name: 'Gullrest Isle',
-    x: 2300,
-    y: 14600,
-    rx: 1250,
-    ry: 900,
+    name: 'Gullrest Landing',
+    x: 3200,
+    y: 19700,
+    rx: 2300,
+    ry: 1700,
     color: '#7fe6d9',
     level: 1,
     home: 'tidekin',
-    camp: [2300, 14480],
+    camp: [3250, 19150],
   },
   {
     id: 'claw',
-    name: 'The Crooked Claw',
-    x: 8450,
-    y: 1900,
-    rx: 950,
-    ry: 1500,
+    name: 'Foxholt',
+    x: 27700,
+    y: 22200,
+    rx: 1500,
+    ry: 900,
     color: '#ffb35c',
     level: 1,
     home: 'vulpin',
-    camp: [8080, 1850],
+    camp: [27650, 22250],
   },
 ];
-// Land out in the sea: an island, and a crooked peninsula that winds out from the north coast. Each is a closed outline
-// of [x, y] points; ground: how its land is painted (render/wilds.js). atSea() treats them as dry land.
+// Land out in the sea: Gullrest Isle in the south-west, and the Crooked Claw, a peninsula that winds out of Thornglade into
+// the south-eastern sea. Each is a closed outline of [x, y] points; ground: how its land is painted (render/homelands.js).
+// atSea() treats them as dry land.
 export const isles = [];
 function outline(cx, cy, rx, ry, seed) {
   const pts = [];
@@ -74,21 +76,27 @@ function spine(joints) {
 }
 function buildIsles() {
   isles.length = 0;
-  isles.push({ id: 'isle', ground: 'isle', pts: outline(2300, 14600, 1120, 760, 1.7) });
-  // The Crooked Claw: a long finger of autumn woods that bends twice and ends in a curled tip around a lagoon.
+  isles.push({ id: 'isle', ground: 'isle', pts: outline(3200, 19950, 1700, 1250, 1.7) });
+  // The Crooked Claw: a long finger of autumn woods that leaves Thornglade's coast, bends twice and ends in a curled tip
+  // around a lagoon.
   isles.push({
     id: 'claw',
     ground: 'claw',
     pts: spine([
-      [8300, 3500, 420],
-      [8260, 2950, 210],
-      [7880, 2420, 190],
-      [8080, 1850, 300],
-      [8700, 1600, 180],
-      [9150, 1150, 230],
-      [8960, 640, 190],
-      [8420, 500, 160],
-      [8120, 840, 140],
+      [24150, 20350, 560],
+      [24950, 20500, 380],
+      [25900, 21000, 330],
+      [26800, 21850, 430],
+      [27700, 22250, 560],
+      [28700, 22000, 380],
+      [29400, 21100, 330],
+      [29600, 19900, 300],
+      [30300, 18950, 360],
+      [31400, 18750, 330],
+      [32300, 19400, 300],
+      [32500, 20500, 260],
+      [31900, 21300, 230],
+      [31000, 21300, 200],
     ]),
   });
   for (const o of isles) {
@@ -147,8 +155,9 @@ export function districtAt(x, y) {
     }
   }
 }
-// How far the sea may reach into the map from any edge (deep gulfs included).
-export const SEA_REACH = 6200;
+// How far the sea may reach into the map from any edge (deep gulfs included; the south-western and south-eastern seas reach
+// all the way up to the old continent's coast).
+export const SEA_REACH = 13600;
 export const peaks = [],
   coastline = [],
   edges = [];
@@ -263,6 +272,44 @@ const mountains = [
     [35140, 8060],
     [35600, 7390],
   ],
+  // The Southern Reaches: the Smoking Teeth over Ashfall Vale, the tors of Cairnmoor, the Greywall between the moor and
+  // Thornglade (the Southern Road goes through its gap), and the Hollow Hills in Thornglade's north-east.
+  [
+    [6900, 21800],
+    [7800, 22350],
+    [8800, 21950],
+  ],
+  [
+    [7300, 17400],
+    [8300, 17050],
+    [9300, 17350],
+  ],
+  [
+    [12700, 17900],
+    [13500, 17450],
+    [14300, 17750],
+  ],
+  [
+    [16300, 21300],
+    [17000, 20650],
+    [17600, 21350],
+  ],
+  [
+    [12400, 22000],
+    [13300, 22550],
+  ],
+  [
+    [18350, 17100],
+    [18050, 18500],
+  ],
+  [
+    [18100, 20700],
+    [18450, 22200],
+  ],
+  [
+    [23100, 17500],
+    [23900, 18300],
+  ],
 ];
 function get(a, n) {
   const v = Math.max(0, Math.min(a.length - 1.001, n / 55)),
@@ -334,6 +381,51 @@ export function onPeak(x, y, pad = 0) {
   }
   return false;
 }
+// The shape of the continent, edge by edge (north, south, west, east): [where, how deep, how wide]. Deep gulfs bite into
+// the land; negative depths are capes and peninsulas that reach out to sea. The south list is the old continent's coast:
+// only the two seas of the Southern Reaches still reach it.
+const GULFS = [
+  [
+    [8550, 1040, 1140],
+    [14200, 2600, 1500], // the Frostbite Fjord, north of the Shadow Wastes
+    [17010, 1410, 1030],
+    [20400, -700, 900], // Cape Hoarfrost
+    [23760, 2900, 1700], // the Sporewater, a long northern gulf into the Mycelium
+    [28400, -650, 1100],
+    [33700, 2550, 1950],
+  ],
+  [
+    [2930, 1730, 1200],
+    [7000, -600, 1000], // the Cinder Horn
+    [12060, 2300, 1820],
+    [18300, 4300, 2100],
+    [21800, -650, 900],
+    [25740, 3300, 2100], // the Meridian Bight
+    [32500, 2260, 1170],
+  ],
+  [
+    [3660, 470, 700],
+    [12300, 1500, 1000], // Wrecker's Cove, on the Cinder coast
+    [12770, 1430, 850],
+  ],
+  [
+    [3200, 2400, 1300], // the Bone Sound
+    [4950, 940, 980],
+    [8300, -700, 1100], // the Last Cape, the March's eastern point
+    [11490, 2970, 990],
+    [14300, 1700, 900],
+  ],
+];
+// The Southern Reaches' own coast along the new south edge.
+const SOUTH_COAST = [
+  [9000, 1600, 900], // the Ashen Firth
+  [15600, 2300, 1300], // Stonewater Bay
+  [20200, -500, 800],
+  [22900, 1400, 900],
+];
+const bite = (list, t) => list.reduce((sum, [p, h, w]) => sum + h * Math.exp(-(((t - p) / w) ** 2)), 0);
+// How much of the south edge belongs to the Southern Reaches' land (1) rather than to one of its two seas (0).
+export const southLand = (x) => terrainSmooth(5000, 6800, x) * (1 - terrainSmooth(24200, 25800, x));
 export function buildRelief(keep, clear, wall) {
   peaks.length = edges.length = coastline.length = 0;
   buildIsles();
@@ -358,49 +450,21 @@ export function buildRelief(keep, clear, wall) {
             70 * Math.cos(n / 91) +
             hash2(i, j) * 67);
       a += 1650 * Math.exp(-Math.min(t, L - t) / 1100);
-      // The shape of the continent, edge by edge (north, south, west, east): [where, how deep, how wide].
-      // Deep gulfs bite into the land; negative depths are capes and peninsulas that reach out to sea.
-      for (const [p, h, w] of [
-        [
-          [8350, 2750, 1500], // the Claw's Gulf, around the Crooked Claw
-          [14200, 2600, 1500], // the Frostbite Fjord, north of the Shadow Wastes
-          [17010, 1410, 1030],
-          [20400, -700, 900], // Cape Hoarfrost
-          [23760, 2900, 1700], // the Sporewater, a long northern gulf into the Mycelium
-          [28400, -650, 1100],
-          [33700, 2550, 1950],
-        ],
-        [
-          [2500, 3000, 1400], // Gullrest Bay, around Gullrest Isle
-          [7000, -600, 1000], // the Cinder Horn
-          [12060, 2300, 1820],
-          [18300, 4300, 2100], // the Gulf of Ash, deep into the south of the Pale Exile
-          [21800, -650, 900],
-          [25740, 3300, 2100], // the Meridian Bight
-          [32500, 2260, 1170],
-        ],
-        [
-          [3660, 470, 700],
-          [14700, 3600, 1500], // Gullrest Bay, from the west
-          [12300, 1500, 1000], // Wrecker's Cove, on the Cinder coast
-          [12770, 1430, 850],
-        ],
-        [
-          [3200, 2400, 1300], // the Bone Sound
-          [4950, 940, 980],
-          [8300, -700, 1100], // the Last Cape, the March's eastern point
-          [11490, 2970, 990],
-          [14300, 1700, 900],
-        ],
-      ][j])
-        a += h * Math.exp(-(((t - p) / w) ** 2));
+      if (j === 1) {
+        // The old continent's coast lies SOUTH_BAND further in; between the two seas the Southern Reaches reach the edge.
+        const land = southLand(t);
+        a = land * (a + bite(SOUTH_COAST, t)) + (1 - land) * (a + bite(GULFS[1], t) + SOUTH_BAND);
+      } else a += bite(GULFS[j], t);
       for (const p of keep) {
         if (p.coast === false) continue; // only the mountains keep away from it; the sea may take it (passes.js moves it)
         const delta = Math.abs((j < 2 ? p.x : p.y) - t);
         if (delta > 3800) continue;
         const d = [p.y, H - p.y, p.x, W - p.x][j],
-          b = p.margin || 180;
-        a = Math.min(a, d - b + Math.max(0, delta - b) * 1.05);
+          b = p.margin || 180,
+          // In the Southern Reaches the south coast curves away from what it spares more steeply, or a road near the
+          // Claw would hold a whole shelf of land out into the sea beside it.
+          slope = j === 1 && p.y > SOUTHLANDS ? 3 : 1.05;
+        a = Math.min(a, d - b + Math.max(0, delta - b) * slope);
       }
       a = Math.min(SEA_REACH - 200, Math.max(12, a));
       arr.push(a);

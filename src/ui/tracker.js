@@ -3,7 +3,7 @@ import { icon, itemArt } from './icons.js';
 import { belfryGate, districtAt } from '../world/relief.js';
 import { warrenGate } from '../world/warren.js';
 import { player } from '../core/state.js';
-import { MAW_GATE, pocketAt } from '../core/constants.js';
+import { MAW_GATE, pocketAt, world } from '../core/constants.js';
 import { activeQuests, available, BOOK, rewardText, stepOf, story, thingsHere } from '../quests/journey.js';
 import { personById } from '../quests/people.js';
 import { BANNERS } from '../world/front.js';
@@ -52,7 +52,7 @@ function locate(q, s, items) {
   if (s.deed === 'banner') return banners();
   const live = enemies
     .filter((e) => {
-      if (e.hp <= 0 || e.friend || e.y > 17000 || pocketAt(e.x, e.y)) return false;
+      if (e.hp <= 0 || e.friend || e.y > world.h || pocketAt(e.x, e.y)) return false;
       if (s.type === 'slay') return e.kind === 'elite' && e.type === s.foe;
       if (s.deed === 'rare') return e.rare;
       if (s.match === 'soldier') return e.kind === 'soldier' && e.side !== progress().war?.side;

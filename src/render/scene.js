@@ -1,5 +1,6 @@
 // draw(): the whole frame, in order. Minimap and vignette.
 import { details } from './field.js';
+import { lap } from '../debug/fps.js';
 import { drawBelfry } from '../encounters/belfry.draw.js';
 import { drawWarren } from '../encounters/warren.draw.js';
 import { warrenGate } from '../world/warren.js';
@@ -76,6 +77,7 @@ function abyssClear(i, x, y, r) {
   return ok;
 }
 export function draw() {
+  lap('draw.prep');
   if (pocketAt(player.x, player.y) === 'mine') {
     worksScene();
     drawVignette();
@@ -118,11 +120,14 @@ export function draw() {
   }
   ctx.translate(-cam.x, -cam.y);
   drawContinuousGround();
+  lap('draw.ground');
   drawRivers();
   drawRelief();
   details();
+  lap('draw.terrain');
   drawCity();
   drawEmberwatch();
+  lap('draw.towns');
   if (Math.abs(dungeonEntrance.x - cam.x - W / 2) < W / 2 + 400 && Math.abs(dungeonEntrance.y - cam.y - H / 2) < H / 2 + 480)
     drawGate(dungeonEntrance.x, dungeonEntrance.y);
   const art = Object.values(encounterArt());
@@ -131,6 +136,7 @@ export function draw() {
   drawTravellers();
   drawCaveMouths();
   drawLedges();
+  lap('draw.landmarks');
   // NEW NORTHERN BIOME: the Crimson-Frost Abyss, a scorched red-and-blue demon realm.
   const hellTop = Math.max(0, cam.y - 40),
     hellBottom = Math.min(ABYSS_BORDER, cam.y + H + 40);
@@ -244,11 +250,15 @@ export function draw() {
     }
   }
   // Shadows precede the tall trees, whose original trunk collision radii stay intact.
+  lap('draw.abyss+structures');
   for (const t of treesInView()) drawWeirdTree(t);
+  lap('draw.trees');
   drawTradersAndChests(inView);
   // The people of the Keep and of Hearthmere
   for (const n of npcs) if (inView(n.x, n.y, 55)) drawPerson(n);
+  lap('draw.people');
   drawCombat(inView);
+  lap('draw.combat');
   if (blood.state === 'defeated' && blood.after > 0) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, blood.after / 3);
@@ -263,11 +273,15 @@ export function draw() {
   }
   for (const a of art) a.above?.();
   drawParty();
+  lap('draw.party');
   wildlife();
+  lap('draw.wildlife');
   ctx.restore();
   drawWeather();
   drawLightning();
   drawCloudVeil();
+  lap('draw.weather');
   for (const a of art) a.screen?.();
   drawVignette();
+  lap('draw.overlay');
 }

@@ -1,4 +1,5 @@
 // Host: receiving guests, building and sending snapshots.
+import { debugOn, dlog } from '../debug/console.js';
 import { writeMagic } from '../player/abilities/hemomancer.js';
 import { queueAction } from '../core/actions.js';
 import { OVERWORLD_WIDTH, pocketAt, world } from '../core/constants.js';
@@ -327,6 +328,11 @@ export function netHostSend(dt) {
     else if (now - s.ackedAt > STALLED) {
       if (now - s.resyncAt < STALLED) continue;
       const since = s.ackedAt;
+      if (debugOn.packets)
+        dlog(
+          'packets',
+          `${s.name} (seat ${s.id}) silent: last ack #${s.acked} of #${s.seq}, ${(now - since).toFixed(0)} ms ago → full resend`,
+        );
       resync(s);
       s.ackedAt = since; // one full snapshot, then wait for the answer again
     }

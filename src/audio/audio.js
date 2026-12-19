@@ -364,7 +364,7 @@ export function updateAudio() {
     return;
   }
   // Rain is heard where it rains.
-  audio.rainGain.gain.setTargetAtTime(weather.rain * 0.119, ac.currentTime, 0.4);
+  audio.rainGain.gain.setTargetAtTime(weather.rain * 0.0595, ac.currentTime, 0.4);
   const bloodIntense = blood.state === 'summoning' || blood.state === 'fighting',
     intense =
       bloodIntense ||

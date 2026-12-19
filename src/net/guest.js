@@ -1,4 +1,5 @@
 // Guest: applying snapshots, own movement and hit checks, sending input.
+import { debugOn, dlog } from '../debug/console.js';
 import { readMagic } from '../player/abilities/hemomancer.js';
 import { tickEnemyShots } from '../combat/hazards.js';
 import { followPlayer } from '../core/camera.js';
@@ -123,7 +124,10 @@ export function netGuestReceive(d) {
   if (d.k !== 'snap' || !NET.joined) return;
   NET.snapAt = performance.now();
   // Each snapshot builds on the one before. If one is missing, everything after it would be wrong.
-  if (!d.full && d.n !== NET.snapN + 1) return askResync();
+  if (!d.full && d.n !== NET.snapN + 1) {
+    if (debugOn.packets) dlog('packets', `snapshot gap: got #${d.n}, expected #${NET.snapN + 1} → asking for a full resend`);
+    return askResync();
+  }
   try {
     if (d.full) forgetWorld();
     netGuestApply(d);

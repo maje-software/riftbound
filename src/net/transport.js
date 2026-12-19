@@ -6,6 +6,8 @@
 //   keep: come back by itself when the connection is lost. onLost() then tells that it is trying, onWelcome(m, true) that it worked
 // t.send(data, to = 'all' | 'host' | peerId)   t.close()   t.rtt (ms, from pings)   t.busy() (more is waiting than the line can carry)
 
+import { kindOf, packetIn, packetOut, watchLine } from '../debug/packets.js';
+
 const PIECE = 45000; // the relay refuses messages over 64 KB: longer ones travel in pieces
 const SILENT = 8; // seconds without any answer: the line is dead, even if the browser hasn't noticed
 const GIVE_UP = 90; // seconds of trying before an answer like "no such room" is believed
@@ -41,6 +43,7 @@ export function connectRelay(opts) {
     send(d, to = 'all') {
       if (!t.open || ws.readyState !== 1) return;
       const body = JSON.stringify(d);
+      packetOut(d, to, body.length);
       if (body.length <= PIECE) return put(`{"t":"send","to":${JSON.stringify(to)},"d":${body}}`);
       const id = ++pieceId,
         of = Math.ceil(body.length / PIECE);
@@ -49,6 +52,7 @@ export function connectRelay(opts) {
     },
     close: stop,
   };
+  watchLine(t, () => ws?.bufferedAmount || 0);
   function put(s) {
     t.sent++;
     t.sentBytes += s.length;
@@ -121,6 +125,7 @@ export function connectRelay(opts) {
       t.received++;
       t.receivedBytes += e.data.length;
       const m = JSON.parse(e.data);
+      packetIn(m.t === 'msg' ? kindOf(m.d) : 'relay:' + m.t, m.from, e.data.length, m.t === 'msg' ? m.d : m);
       switch (m.t) {
         case 'welcome': {
           const again = welcomed;
@@ -132,6 +137,7 @@ export function connectRelay(opts) {
         }
         case 'msg': {
           const d = whole(m.d, m.from);
+          if (d !== undefined && m.d?.piece !== undefined) packetIn(kindOf(d) + ' (from pieces)', m.from, 0, d);
           if (d !== undefined) opts.onMessage?.(d, m.from);
           break;
         }

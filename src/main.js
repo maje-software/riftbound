@@ -8,6 +8,9 @@ import { loop, setupLoop } from './core/loop.js';
 import { askHostForSeed, setupSeed } from './core/seed.js';
 import { PLAYER_COLORS, setupState, slots } from './core/state.js';
 import { setupBots } from './debug/bots.js';
+import { setupDebugConsole } from './debug/console.js';
+import { setupFpsDebug } from './debug/fps.js';
+import { setupPacketDebug } from './debug/packets.js';
 import { setupTestHook } from './debug/testHook.js';
 import { setupArenaDraw } from './encounters/arena.draw.js';
 import { setupBloodDraw } from './encounters/blood.draw.js';
@@ -42,6 +45,10 @@ import { setupMap } from './world/map.js';
 import { setupSky } from './world/sky.js';
 import { setupWaypoints } from './world/waypoints.js';
 
+// Debug channels first, so `debug.packets` also sees the first messages (joining, the seed).
+setupDebugConsole();
+setupFpsDebug();
+setupPacketDebug();
 // The order matters: later steps read what earlier steps built (and draw from the same random streams).
 setupLandscape();
 await askHostForSeed();

@@ -6,6 +6,7 @@ import { NET_PARAMS, manualMode } from './session.js';
 import { enemyShots, pickups, projectiles, slots, state } from './state.js';
 import { update } from './update.js';
 import { driveBots } from '../debug/bots.js';
+import { frameEnd, frameStart, lap, setFpsExtra } from '../debug/fps.js';
 import { netFrame } from '../net/replication.js';
 import { H, W, cam, renderQuality, resize, setRenderQuality } from '../render/canvas.js';
 import { updateEffects } from '../render/effects.js';
@@ -99,6 +100,7 @@ function frame(ts, background) {
   const dt = Math.min(elapsed / 1000, 0.1);
   tickAcc += dt;
   let ticks = 0;
+  frameStart();
   driveBots(dt);
   while (tickAcc >= TICK && ticks < MAX_TICKS_PER_FRAME) {
     rememberPositions();
@@ -108,22 +110,31 @@ function frame(ts, background) {
     ticks++;
   }
   if (ticks === MAX_TICKS_PER_FRAME) tickAcc = Math.min(tickAcc, TICK);
+  lap('update');
   netFrame(dt);
-  if (background) return;
+  lap('net');
+  if (background) return frameEnd(elapsed, ticks);
   updateEffects(dt);
   updateZoom(dt);
+  lap('effects');
   renderHud();
+  lap('hud');
   mapFrame();
+  lap('minimap');
   dialogueFrame(performance.now());
   if (ts - lastSkillPaint >= 65) {
     updateSkillHud();
     lastSkillPaint = ts;
   }
+  lap('hud');
   updateAudio();
+  lap('audio');
   // Behind the atlas the world is hardly visible: drawing it rarely keeps the map smooth.
   if (document.getElementById('overlay').style.display === 'none' && (frontTab !== 'map' || frames++ % 10 === 0))
     drawInterpolated(tickAcc / TICK);
+  lap('draw.rest');
   frontierFrame(elapsed);
+  lap('panels');
   // Adjust only after sustained slow frames, not isolated spikes. CSS HUD remains full resolution.
   // Resizing clears the canvas, so it is repainted at once (no black frame), and quality only climbs back after a long,
   // clearly fast stretch: going up and down again and again is what made the screen flicker.
@@ -151,11 +162,20 @@ function frame(ts, background) {
       qualityFrames = 0;
     }
   }
+  frameEnd(elapsed, ticks);
 }
 
 // Runs once at startup, called by main.js.
 export function setupLoop() {
   updateSkillHud();
+  setFpsExtra(() => ({
+    quality: renderQuality,
+    view: `${W}x${H}`,
+    enemies: enemies.length,
+    projectiles: projectiles.length,
+    enemyShots: enemyShots.length,
+    pickups: pickups.length,
+  }));
   if (NET_PARAMS.get('mp') && typeof Worker !== 'undefined') {
     const ticker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'], { type: 'text/javascript' })));
     ticker.onmessage = () => {

@@ -3,6 +3,7 @@ import { state } from '../core/state.js';
 import { EMBERWATCH, campfire, cottages, stakes, towers } from '../world/emberwatch.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { drawSprite, finishSprite, startSprite } from './sprites.js';
+import { depthSource } from './depth.js';
 
 const ink = '#1d1427',
   ROOFS = [
@@ -253,12 +254,22 @@ export function drawEmberwatch() {
   if (!seen(EMBERWATCH.x, EMBERWATCH.y, 1100)) return;
   if (!art) bake();
   if (seen(campfire.x, campfire.y, 280)) drawYard();
-  const things = [
-    ...cottages.map((c, i) => [c.y, () => seen(c.x, c.y, 160) && drawSprite(art.cottages[i], c.x, c.y)]),
-    ...stakes.map((s, i) => [s.y, () => seen(s.x, s.y, 60) && drawSprite(art.stakes[i % 3], s.x, s.y)]),
-    ...towers.map((o) => [o.y, () => seen(o.x, o.y, 140) && drawSprite(art.tower, o.x, o.y)]),
-  ];
-  for (const [, paint] of things.sort((a, b) => a[0] - b[0])) paint();
-  cottages.forEach((c, i) => c.smoke && seen(c.x, c.y, 200) && drawSmoke(c, i));
-  if (seen(campfire.x, campfire.y, 200)) drawFire();
+}
+
+// Runs once at startup, called by main.js: the cottages, the palisade's stakes and the watchtowers stand in the
+// depth-sorted pass (render/depth.js), so a tree in front of a cottage covers it and one behind it doesn't.
+export function setupEmberwatchLooks() {
+  const cottage = (c) => {
+      drawSprite(art.cottages[c.i], c.x, c.y);
+      if (c.smoke) drawSmoke(c, c.i);
+    },
+    stake = (o) => drawSprite(art.stakes[o.i % 3], o.x, o.y),
+    tower = (o) => drawSprite(art.tower, o.x, o.y);
+  depthSource((add) => {
+    if (!art || !seen(EMBERWATCH.x, EMBERWATCH.y, 1100)) return;
+    cottages.forEach((c, i) => seen(c.x, c.y, 200) && add(c.y, cottage, ((c.i = i), c)));
+    stakes.forEach((o, i) => seen(o.x, o.y, 60) && add(o.y, stake, ((o.i = i), o)));
+    for (const o of towers) if (seen(o.x, o.y, 140)) add(o.y, tower, o);
+    if (seen(campfire.x, campfire.y, 200)) add(campfire.y, drawFire);
+  });
 }

@@ -33,6 +33,7 @@ import { drawPerson } from './people.js';
 import { drawRivers } from './rivers.js';
 import { drawCloudVeil, drawSkyScene } from './sky.js';
 import { drawFloatingMonument, drawWeirdTree } from './trees.js';
+import { depthSource, drawDepth } from './depth.js';
 import { drawTravellers } from './war.js';
 import { drawLightning, drawWeather } from './weather.js';
 import { hatch } from '../world/works.js';
@@ -250,10 +251,10 @@ export function draw() {
       drawFloatingMonument(b);
     }
   }
-  // Shadows precede the tall trees, whose original trunk collision radii stay intact.
   lap('draw.abyss+structures');
-  for (const t of treesInView()) drawWeirdTree(t);
-  lap('draw.trees');
+  // Trees, wild decor, mountains, Emberwatch's houses: all upright scenery in one pass, ordered by where each stands.
+  drawDepth();
+  lap('draw.depth');
   drawTradersAndChests(inView);
   // The people of the Keep and of Hearthmere
   for (const n of npcs) if (inView(n.x, n.y, 55)) drawPerson(n);
@@ -287,4 +288,11 @@ export function draw() {
   for (const a of art) a.screen?.();
   drawVignette();
   lap('draw.overlay');
+}
+
+// Runs once at startup, called by main.js: the map's trees join the depth-sorted pass (render/depth.js).
+export function setupScene() {
+  depthSource((add) => {
+    for (const t of treesInView()) add(t.y, drawWeirdTree, t);
+  });
 }

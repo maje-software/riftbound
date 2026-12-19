@@ -15,6 +15,7 @@ import { regions } from '../world/regions.js';
 import { waypoints } from '../world/waypoints.js';
 import { worldBloodAmount } from './blood.js';
 import { frontierEncounter, frontierHazards, frontierSites } from './frontier.js';
+import { depthSource } from '../render/depth.js';
 
 function frontierSprite(id, variant) {
   const g = startSprite();
@@ -307,32 +308,33 @@ function* nearbyDecor() {
     for (let x = Math.floor((cam.x - 300) / decorCell); x <= Math.floor((cam.x + W + 300) / decorCell); x++)
       yield* decorBuckets.get(x + ',' + y) || [];
 }
+// One tree, bush or rock of the wild decor (world/discoveries.js), drawn in the depth-sorted pass (render/depth.js).
+function drawDecor(o) {
+  const t = state.time;
+  const q = o.scale,
+    red = worldBloodAmount();
+  if (red < 1 && !(['plains', 'forest', 'shadow', 'pale'].includes(o.region) && canopy(o, q, o.region)))
+    drawSprite(deepSprites[o.region][o.variant], o.x, o.y, q);
+  if (red > 0) {
+    ctx.save();
+    ctx.globalAlpha = red;
+    drawSprite(bloodDeepSprites[o.region][o.variant], o.x, o.y, q);
+    ctx.restore();
+  }
+  if (o.variant === 0) {
+    ctx.fillStyle = regions.find((r) => r.id === o.region).color + 'aa';
+    ctx.beginPath();
+    for (let j = 0; j < 3; j++) {
+      const x = o.x + Math.sin(t * 0.8 + o.phase + j * 2) * 34 * q,
+        y = o.y - 55 * q - j * 19 - ((t * 12 + j * 23) % 32);
+      ctx.moveTo(x + 2, y);
+      ctx.arc(x, y, 1.8, 0, 6.283);
+    }
+    ctx.fill();
+  }
+}
 function drawDeepLand() {
   const t = state.time;
-  for (const o of nearbyDecor()) {
-    if (o.x < cam.x - 300 || o.x > cam.x + W + 300 || o.y < cam.y - 100 || o.y > cam.y + H + 520) continue;
-    const q = o.scale,
-      red = worldBloodAmount();
-    if (red < 1 && !(['plains', 'forest', 'shadow', 'pale'].includes(o.region) && canopy(o, q, o.region)))
-      drawSprite(deepSprites[o.region][o.variant], o.x, o.y, q);
-    if (red > 0) {
-      ctx.save();
-      ctx.globalAlpha = red;
-      drawSprite(bloodDeepSprites[o.region][o.variant], o.x, o.y, q);
-      ctx.restore();
-    }
-    if (o.variant === 0) {
-      ctx.fillStyle = regions.find((r) => r.id === o.region).color + 'aa';
-      ctx.beginPath();
-      for (let j = 0; j < 3; j++) {
-        const x = o.x + Math.sin(t * 0.8 + o.phase + j * 2) * 34 * q,
-          y = o.y - 55 * q - j * 19 - ((t * 12 + j * 23) % 32);
-        ctx.moveTo(x + 2, y);
-        ctx.arc(x, y, 1.8, 0, 6.283);
-      }
-      ctx.fill();
-    }
-  }
   for (const o of discoveries) {
     if (o.x < cam.x - 250 || o.x > cam.x + W + 250 || o.y < cam.y - 180 || o.y > cam.y + H + 260) continue;
     const found = discovered().includes(o.id);
@@ -392,10 +394,6 @@ export function drawFrontierLand() {
       ctx.fill();
       ctx.restore();
     }
-  }
-  for (const o of frontierDecor) {
-    if (o.x < cam.x - 220 || o.x > cam.x + W + 220 || o.y < cam.y - 40 || o.y > cam.y + H + 340) continue;
-    drawSprite(frontierSprites[o.id][o.variant], o.x, o.y, o.scale);
   }
   for (const w of waypoints) {
     if (Math.abs(w.x - cam.x - W / 2) > W / 2 + 80 || Math.abs(w.y - cam.y - H / 2) > H / 2 + 100) continue;
@@ -523,7 +521,15 @@ export function drawFrontierHazards() {
 }
 
 // Runs once at startup, called by main.js.
+const drawSiteProp = (o) => drawSprite(frontierSprites[o.id][o.variant], o.x, o.y, o.scale);
 export function setupFrontierDraw() {
+  // The wild decor and the props around the frontier sites stand in the depth-sorted pass with every other tree.
+  depthSource((add) => {
+    for (const o of nearbyDecor())
+      if (o.x > cam.x - 300 && o.x < cam.x + W + 300 && o.y > cam.y - 100 && o.y < cam.y + H + 520) add(o.y, drawDecor, o);
+    for (const o of frontierDecor)
+      if (o.x > cam.x - 220 && o.x < cam.x + W + 220 && o.y > cam.y - 40 && o.y < cam.y + H + 340) add(o.y, drawSiteProp, o);
+  });
   for (const id of ['spore', 'glass', 'cinder', 'forest'])
     frontierSprites[id] = Array.from({ length: 5 }, (_, i) => frontierSprite(id, i));
   for (const site of frontierSites) {

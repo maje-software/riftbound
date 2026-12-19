@@ -6,6 +6,7 @@ import { SEA_REACH, atSea, peaks, coastline, districts, districtAt } from '../wo
 import { state, player } from '../core/state.js';
 import { frontSettings } from '../ui/frontierPanel.js';
 import { glow } from './landscape.js';
+import { depthSource } from './depth.js';
 const visible = (x, y, r) => x + r > cam.x && x - r < cam.x + W && y + r > cam.y && y - r < cam.y + H;
 const poly = (g, c, pts) => {
   g.fillStyle = c;
@@ -269,9 +270,16 @@ export function reliefAtlas(g) {
   }
   g.restore();
 }
+const drawPeak = (p) => crag(ctx, p.x, p.y, p.r * 1.1, p.seed, false);
+// Runs once at startup, called by main.js: mountains are drawn in the depth-sorted pass (render/depth.js), by their foot.
+// Nothing stands inside one (world/passes.js), so whatever is drawn after a mountain really stands in front of it.
+export function setupWilds() {
+  depthSource((add) => {
+    for (const p of peaks) if (visible(p.x, p.y, p.r * 2)) add(p.y, drawPeak, p);
+  });
+}
 export function drawRelief() {
   for (const o of districts) district(ctx, o, false);
-  for (const { x, y, r, seed } of peaks) if (visible(x, y, r * 2)) crag(ctx, x, y, r * 1.1, seed, false);
   shore(ctx, false);
 }
 // Flocks fly fixed paths through the world (never with the camera): each cell of the map may hold one flock that

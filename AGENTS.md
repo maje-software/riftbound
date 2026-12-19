@@ -119,6 +119,7 @@ Wished for later: better voice acting.
 | Action bar, player frames and campaign pins | `ui/ribbon.js` |
 | How it looks: ground / trees / players / creatures / particles | `render/ground.js` / `render/trees.js` / `render/players.js` / `render/creatures.js` / `render/effects.js` |
 | Frame draw order | `render/scene.js` (canvas and zoom: `render/canvas.js`, where the camera stands: `core/camera.js`) |
+| **Upright scenery in front of or behind each other** (trees, wild decor, mountains, Emberwatch's houses): one pass sorted by foot y; a new kind of upright thing registers with `depthSource()` in its `setup…()` instead of drawing in a pass of its own | `render/depth.js` |
 | Drawing everything that moves, loot, chests, players (any layer) | `render/actors.js` |
 | Minimap and atlas: painting / size, zoom, pins | `render/minimap.js` / `ui/mapFrame.js` |
 | The guide (H): currencies, factions, gods, mounts, secrets | `ui/guide.js` |

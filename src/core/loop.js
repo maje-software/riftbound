@@ -13,6 +13,7 @@ import { H, W, cam, renderQuality, resize, setRenderQuality } from '../render/ca
 import { updateEffects } from '../render/effects.js';
 import { updateZoom } from '../render/flight.js';
 import { draw } from '../render/scene.js';
+import { depthCount } from '../render/depth.js';
 import { flushEvents } from '../ui/applyEvents.js';
 import { dialogueFrame } from '../ui/dialogue.js';
 import { frontSettings, frontierFrame, frontTab } from '../ui/frontierPanel.js';
@@ -180,6 +181,7 @@ export function setupLoop() {
     projectiles: projectiles.length,
     enemyShots: enemyShots.length,
     pickups: pickups.length,
+    scenery: depthCount(), // upright things sorted into the depth pass (render/depth.js)
   }));
   if (NET_PARAMS.get('mp') && typeof Worker !== 'undefined') {
     const ticker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'], { type: 'text/javascript' })));

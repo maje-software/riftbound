@@ -6,6 +6,7 @@
 //   ...
 //   if (debugOn.ai) dlog('ai', 'wolf picked', target.id);   // the check costs nothing while the channel is off
 // A channel may pass { on() {}, off() {} } to start or stop work of its own (timers, observers).
+// { temporary: true }: not remembered over a reload (experiments that change the game).
 // Which channels are on is kept in localStorage, so they survive a reload (the log starts at once).
 
 export const debugOn = Object.create(null); // channel name -> true while on; read it before building anything to log
@@ -22,7 +23,7 @@ const remembered = () => {
 };
 const remember = () => {
   try {
-    localStorage.setItem(STORE, JSON.stringify(Object.keys(debugOn)));
+    localStorage.setItem(STORE, JSON.stringify(Object.keys(debugOn).filter((n) => !channels.get(n)?.hooks.temporary)));
   } catch (_) {}
 };
 

@@ -6,6 +6,7 @@ import { NET_PARAMS, manualMode } from './session.js';
 import { enemyShots, pickups, projectiles, slots, state } from './state.js';
 import { update } from './update.js';
 import { driveBots } from '../debug/bots.js';
+import { debugOn } from '../debug/console.js';
 import { frameEnd, frameStart, lap, setFpsExtra } from '../debug/fps.js';
 import { netFrame } from '../net/replication.js';
 import { H, W, cam, renderQuality, resize, setRenderQuality } from '../render/canvas.js';
@@ -130,7 +131,11 @@ function frame(ts, background) {
   updateAudio();
   lap('audio');
   // Behind the atlas the world is hardly visible: drawing it rarely keeps the map smooth.
-  if (document.getElementById('overlay').style.display === 'none' && (frontTab !== 'map' || frames++ % 10 === 0))
+  if (
+    !debugOn.noworld &&
+    document.getElementById('overlay').style.display === 'none' &&
+    (frontTab !== 'map' || frames++ % 10 === 0)
+  )
     drawInterpolated(tickAcc / TICK);
   lap('draw.rest');
   frontierFrame(elapsed);

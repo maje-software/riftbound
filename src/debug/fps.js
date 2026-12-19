@@ -22,7 +22,22 @@ const fresh = () => ({
   ticks: 0,
   longTasks: 0,
   longMs: 0,
+  page: 0, // ms of the browser's own page work after our frame (style, layout, paint of the HTML interface), summed
+  pageMax: 0,
+  pageN: 0,
 });
+// The browser renders the page (style, layout, paint) right after the frame's animation callbacks; a message posted at the
+// end of our frame is delivered only after that, so the time until it arrives measures the browser's page work.
+let ping = null, // a MessageChannel, made by setupFpsDebug()
+  pingAt = 0;
+function pageDone() {
+  if (!sec || !pingAt) return;
+  const ms = performance.now() - pingAt;
+  pingAt = 0;
+  sec.page += ms;
+  sec.pageN++;
+  if (ms > sec.pageMax) sec.pageMax = ms;
+}
 
 export function frameStart() {
   if (!debugOn.fps) return;
@@ -57,6 +72,10 @@ export function frameEnd(elapsed, ticks) {
   }
   frame = null;
   const now = performance.now();
+  if (ping && !pingAt) {
+    pingAt = now;
+    ping.port2.postMessage(0);
+  }
   if (now - sec.start >= 1000) report(now);
 }
 export function setFpsExtra(fn) {
@@ -78,7 +97,10 @@ function report(now) {
   const head =
     `${fps.toFixed(0)} fps · frame avg ${avg.toFixed(1)} / p95 ${pct(0.95).toFixed(1)} / max ${sorted.at(-1)?.toFixed(1) ?? 0} ms` +
     ` · slow ${s.slow}/${s.frames} · ticks/frame ${(s.ticks / s.frames).toFixed(2)} · our work ${work.toFixed(1)} ms` +
-    (s.slow && work < 12 ? ` (the rest is the browser and GPU: try debug.canvas)` : '') +
+    (s.pageN ? ` · page render ${(s.page / s.pageN).toFixed(1)} / max ${s.pageMax.toFixed(1)} ms` : '') +
+    (s.slow && work < 12
+      ? `\n   slow, but our code is quick: the browser or GPU. Try debug.canvas, or switch parts off: debug.noweather, debug.nohud, debug.noworld`
+      : '') +
     (s.longTasks ? ` · long tasks ${s.longTasks} (${s.longMs.toFixed(0)} ms)` : '') +
     mem;
   const counts = extra ? extra() : null;
@@ -92,6 +114,10 @@ function report(now) {
 
 // Runs once at startup, called by main.js.
 export function setupFpsDebug() {
+  if (typeof MessageChannel !== 'undefined') {
+    ping = new MessageChannel();
+    ping.port1.onmessage = pageDone;
+  }
   channel('fps', 'Frame rate each second, where frame time goes, slow frames and spikes over 40 ms', {
     on() {
       sec = null;

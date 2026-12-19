@@ -1,6 +1,7 @@
 // draw(): the whole frame, in order. Minimap and vignette.
 import { details } from './field.js';
 import { lap } from '../debug/fps.js';
+import { debugOn } from '../debug/console.js';
 import { drawBelfry } from '../encounters/belfry.draw.js';
 import { drawWarren } from '../encounters/warren.draw.js';
 import { warrenGate } from '../world/warren.js';
@@ -277,9 +278,11 @@ export function draw() {
   wildlife();
   lap('draw.wildlife');
   ctx.restore();
-  drawWeather();
-  drawLightning();
-  drawCloudVeil();
+  if (!debugOn.noweather) {
+    drawWeather();
+    drawLightning();
+    drawCloudVeil();
+  }
   lap('draw.weather');
   for (const a of art) a.screen?.();
   drawVignette();

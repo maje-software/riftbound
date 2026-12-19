@@ -54,7 +54,7 @@ Wished for later: better voice acting.
 | Talents: one point per level, three spec trees per class / the trees themselves (names, ranks, what each gives) | `player/talents.js` / `player/talentTrees.js` |
 | What `E` does and its hint | `player/interact.js` |
 | Debug keys: L takes 8% of a target's max health (0.3 s cooldown), K immune to damage | `player/cheats.js` |
-| Console debug channels (`debug.fps`, `debug.packets`, `debug.canvas`, `debug.help` in DevTools): the registry / frame timing / network messages / canvas draw calls | `debug/console.js` / `debug/fps.js` / `debug/packets.js` / `debug/canvas.js` |
+| Console debug channels (`debug.fps`, `debug.packets`, `debug.canvas`, `debug.help` in DevTools): the registry / frame timing / network messages / canvas draw calls / switches that leave a part out (`debug.noweather`, `debug.nohud`, `debug.noworld`) | `debug/console.js` / `debug/fps.js` / `debug/packets.js` / `debug/canvas.js` / `debug/experiments.js` |
 | Loot tables, pickups, currency | `items/loot.js` |
 | Relics, rarity, equipping, potions | `items/gear.js` |
 | Vesper's shop / forge, quest claims, fast travel | `items/shop.js` / `items/forge.js` |
@@ -152,6 +152,8 @@ Wished for later: better voice acting.
 the parts are `lap('name')` calls (`core/loop.js`, `render/scene.js`): add a lap after any work you want to see measured.
 The GPU draws after our code returns, so slow frames with little "our work" need `debug.canvas`: draw calls per frame per canvas,
 and how many use shadowBlur or a filter (both costly), image pixels copied and pixel reads.
+`debug.fps` also shows "page render": the browser's own style, layout and paint of the HTML interface after our frame.
+To find a cost by elimination, the experiment switches leave one part out (not remembered over a reload).
 **Adding a channel:** `channel('name', 'what it shows')` in a `setup…()`, then `if (debugOn.name) dlog('name', …)` where it happens
 (all from `debug/console.js`). The check costs nothing while it is off, so channels can stay in the code.
 

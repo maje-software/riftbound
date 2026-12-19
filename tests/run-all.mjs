@@ -1,4 +1,5 @@
-// npm test: starts its own dev server and relay, runs the suites side by side, then shuts everything down.
+// npm test: starts its own dev server and relay, runs the suites side by side (the network ones alone, at the end), then
+// shuts everything down.
 //   npm test -- replay        only suites whose name contains "replay"
 //   TEST_JOBS=1 npm test      one at a time (default: half the CPU threads, at most 4; more only slows them down)
 import { createServer } from 'vite';
@@ -93,8 +94,13 @@ function run([name, file, extra = []]) {
     });
   });
 }
-const queue = [...todo];
+// The network suites run alone, one after another, once all the others are done. Each puts two to four whole games in
+// browsers at once, and two of them side by side (six game pages) put GitHub's 4-core machine so far behind that their
+// timing checks failed.
+const alone = ([name]) => name.startsWith('network:');
+const queue = todo.filter(s => !alone(s));
 await Promise.all(Array.from({ length: jobs }, async () => { while (queue.length) await run(queue.shift()); }));
+for (const s of todo.filter(alone)) await run(s);
 
 await server.close();
 const relayLost = relayGone;

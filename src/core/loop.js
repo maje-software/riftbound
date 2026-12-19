@@ -104,8 +104,11 @@ export function loop(ts, background = false) {
   }
 }
 function frame(ts, background) {
-  const elapsed = last ? ts - last : 16.67;
-  last = ts;
+  // Time never runs backwards here. Frames come from requestAnimationFrame, stamped when the frame was due, and online
+  // also from the worker timer below (performance.now()): a late frame can carry an earlier time than the timer's last.
+  // A negative step swung the camera's zoom through zero (render/flight.js) and froze slow players' pages.
+  const elapsed = last ? Math.max(0, ts - last) : 16.67;
+  last = Math.max(last, ts);
   const dt = Math.min(elapsed / 1000, 0.1);
   tickAcc += dt;
   let ticks = 0;

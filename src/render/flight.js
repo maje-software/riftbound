@@ -86,7 +86,9 @@ export function updateZoom(dt) {
     layer = layerOf(player.y),
     base = Math.max(0.8, Math.min(1.7, Number(frontSettings.cameraZoom) || 1)),
     want = state.dead ? 1 : base * (layer === 'sky' ? 0.72 : layer === 'deep' ? 1 - alt * 0.2 : 1 - alt * 0.3),
-    now = Math.abs(want - zoom) < 0.002 ? want : zoom + (want - zoom) * (1 - Math.exp(-dt * 5));
+    // Always toward the target: a step with dt < 0 would push the zoom away, through zero, and a zoom near zero shows
+    // so much of the world that drawing it takes minutes (core/loop.js keeps dt from going below zero too).
+    now = Math.abs(want - zoom) < 0.002 ? want : zoom + (want - zoom) * (1 - Math.exp(-Math.max(0, dt) * 5));
   if (now === zoom) return;
   // The mouse keeps pointing at the same place on the screen.
   input.aimX *= zoom / now;

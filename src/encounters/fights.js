@@ -56,6 +56,13 @@ export function fights() {
     rareFight,
   ]);
 }
+// Which fight owns an enemy never changes while its kind stays the same (every owns() looks at fields set when it is made),
+// so the answer is remembered: this is asked for every enemy every tick and every frame.
+const owner = new WeakMap();
 export function fightOf(e) {
-  return fights().find((f) => f.owns?.(e));
+  const known = owner.get(e);
+  if (known && known.kind === e.kind) return known.fight;
+  const fight = fights().find((f) => f.owns?.(e));
+  owner.set(e, { kind: e.kind, fight });
+  return fight;
 }

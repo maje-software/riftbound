@@ -33,6 +33,44 @@ import { drawFloatingMonument, drawWeirdTree } from './trees.js';
 import { drawTravellers } from './war.js';
 import { drawLightning, drawWeather } from './weather.js';
 
+// Trees never change after the map is built, so the ones that are drawn at all (not at sea, not on a dungeon gate) are
+// sorted once into a grid of cells; each frame looks only at the cells in view, in the trees' original order.
+const CELL = 512;
+let treeGrid = null;
+function treesInView() {
+  if (!treeGrid) {
+    treeGrid = new Map();
+    trees.forEach((t, i) => {
+      if (atSea(t.x, t.y) || Math.hypot(t.x - belfryGate.x, t.y - belfryGate.y) <= 98) return;
+      if (Math.hypot(t.x - warrenGate.x, t.y - warrenGate.y) <= 140) return;
+      const k = Math.floor(t.x / CELL) * 4096 + Math.floor(t.y / CELL);
+      if (!treeGrid.has(k)) treeGrid.set(k, []);
+      treeGrid.get(k).push([i, t]);
+    });
+  }
+  const found = [];
+  // A tree reaches up to 335 x its scale above its foot and 175 to the side (scale stays under 2).
+  for (let cx = Math.floor((cam.x - 360) / CELL); cx <= Math.floor((cam.x + W + 360) / CELL); cx++)
+    for (let cy = Math.floor((cam.y - 80) / CELL); cy <= Math.floor((cam.y + H + 680) / CELL); cy++)
+      for (const it of treeGrid.get(cx * 4096 + cy) || []) {
+        const t = it[1];
+        if (
+          t.x + 175 * t.scale >= cam.x - 10 &&
+          t.x - 175 * t.scale <= cam.x + W + 10 &&
+          t.y + 30 * t.scale >= cam.y - 10 &&
+          t.y - 335 * t.scale <= cam.y + H + 10
+        )
+          found.push(it);
+      }
+  return found.sort((a, b) => a[0] - b[0]).map((it) => it[1]);
+}
+// The Abyss's decorations stand where the land is clear; that never changes, so it is asked once per decoration.
+const abyssSpots = new Map();
+function abyssClear(i, x, y, r) {
+  let ok = abyssSpots.get(i);
+  if (ok === undefined) abyssSpots.set(i, (ok = landClear(x, y, r)));
+  return ok;
+}
 export function draw() {
   if (pocketAt(player.x, player.y) === 'belfry') {
     drawBelfry();
@@ -90,7 +128,7 @@ export function draw() {
     for (let i = 0; i < 78; i++) {
       const x = 160 + ((i * 487) % far(6100)),
         y = 80 + ((i * 173) % far(1040));
-      if (x < cam.x - 100 || x > cam.x + W + 100 || y < hellTop - 80 || y > hellBottom + 80 || !landClear(x, y, 50)) continue;
+      if (x < cam.x - 100 || x > cam.x + W + 100 || y < hellTop - 80 || y > hellBottom + 80 || !abyssClear(i, x, y, 50)) continue;
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate((i % 5) * 0.37);
@@ -110,7 +148,8 @@ export function draw() {
     for (let i = 0; i < 126; i++) {
       const x = 95 + ((i * 311) % far(6200)),
         y = 55 + ((i * 251) % far(1090));
-      if (x < cam.x - 70 || x > cam.x + W + 70 || y < hellTop - 70 || y > hellBottom + 70 || !landClear(x, y, 25)) continue;
+      if (x < cam.x - 70 || x > cam.x + W + 70 || y < hellTop - 70 || y > hellBottom + 70 || !abyssClear(1000 + i, x, y, 25))
+        continue;
       const r = 12 + ((i * 7) % 18);
       ctx.save();
       ctx.translate(x, y);
@@ -199,17 +238,7 @@ export function draw() {
     }
   }
   // Shadows precede the tall trees, whose original trunk collision radii stay intact.
-  const visibleTrees = trees.filter(
-    (t) =>
-      !atSea(t.x, t.y) &&
-      Math.hypot(t.x - belfryGate.x, t.y - belfryGate.y) > 98 &&
-      Math.hypot(t.x - warrenGate.x, t.y - warrenGate.y) > 140 &&
-      t.x + 175 * t.scale >= cam.x - 10 &&
-      t.x - 175 * t.scale <= cam.x + W + 10 &&
-      t.y + 30 * t.scale >= cam.y - 10 &&
-      t.y - 335 * t.scale <= cam.y + H + 10,
-  );
-  for (const t of visibleTrees) drawWeirdTree(t);
+  for (const t of treesInView()) drawWeirdTree(t);
   drawTradersAndChests(inView);
   // The people of the Keep and of Hearthmere
   for (const n of npcs) if (inView(n.x, n.y, 55)) drawPerson(n);

@@ -48,8 +48,13 @@ export function poison(t, damagePerSecond, seconds) {
   if (t.hp > 0) t.poison = { pid: curSlot.id, dps: damagePerSecond, left: seconds, tick: 1 };
 }
 // Once per tick on the host: stuns run out, poison bites once a second (as the player who applied it).
+// A kill can end a fight that then removes its creatures, so the list is copied first (into one reused array).
+const afflicted = [];
 export function updateAfflictions(dt) {
-  for (const t of [...enemies, ...cows]) {
+  afflicted.length = 0;
+  for (const t of enemies) afflicted.push(t);
+  for (const t of cows) afflicted.push(t);
+  for (const t of afflicted) {
     if (t.hp <= 0) {
       if (t.stun) t.stun = 0;
       if (t.poison) t.poison = null;

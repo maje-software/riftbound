@@ -87,7 +87,8 @@ if (only !== 'hidden') try {
   // 3b. A bogus jump reported by the guest is refused and the guest is sent back.
   const before = await posOnHost(gid);
   await guest.evaluate(() => { const me = window.__riftboundDebug.peek().slots.find(s => !s.remote).avatar; me.x += 2000; });
-  await wait(800);
+  // The host's answer takes a snapshot to arrive: wait for it (slow CI machines need far more than 800 ms), not a fixed time.
+  await until(guest, (x) => Math.abs(window.__riftboundDebug.peek().slots.find(s => !s.remote).avatar.x - x) < 300, 8000, before.x);
   const afterHost = await posOnHost(gid), afterGuest = (await net(guest)).players.find(p => p.id === gid);
   results.bogusJump = { hostX: [Math.round(before.x), Math.round(afterHost.x)], guestBackAt: Math.round(afterGuest.x) };
   check(Math.abs(afterHost.x - before.x) < 300, 'host accepted a 2000 px jump');

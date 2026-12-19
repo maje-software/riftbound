@@ -7,7 +7,7 @@ import { enemyShots, pickups, projectiles, slots, state } from './state.js';
 import { update } from './update.js';
 import { driveBots } from '../debug/bots.js';
 import { netFrame } from '../net/replication.js';
-import { cam, renderQuality, resize, setRenderQuality } from '../render/canvas.js';
+import { H, W, cam, renderQuality, resize, setRenderQuality } from '../render/canvas.js';
 import { updateEffects } from '../render/effects.js';
 import { updateZoom } from '../render/flight.js';
 import { draw } from '../render/scene.js';
@@ -27,31 +27,40 @@ let last = 0,
   lastSkillPaint = -100;
 let tickAcc = 0;
 const prevPos = new WeakMap();
-function interpolated() {
-  return [...slots.map((s) => s.avatar), ...enemies, ...cows, ...projectiles, ...enemyShots, ...pickups];
+// Everything that moves and is near the view (only that is drawn). Walks the lists without building a new one.
+const MARGIN = 700;
+function eachMoving(fn) {
+  const l = cam.x - MARGIN,
+    r = cam.x + W + MARGIN,
+    t = cam.y - MARGIN,
+    b = cam.y + H + MARGIN;
+  for (const s of slots) fn(s.avatar);
+  for (const list of [enemies, cows, projectiles, enemyShots, pickups])
+    for (const o of list) if (o.x > l && o.x < r && o.y > t && o.y < b) fn(o);
+}
+function remember(o) {
+  let p = prevPos.get(o);
+  if (!p) prevPos.set(o, (p = { x: 0, y: 0 }));
+  p.x = o.x;
+  p.y = o.y;
 }
 function rememberPositions() {
-  for (const o of interpolated()) {
-    let p = prevPos.get(o);
-    if (!p) prevPos.set(o, (p = { x: 0, y: 0 }));
-    p.x = o.x;
-    p.y = o.y;
-  }
+  eachMoving(remember);
 }
 // Draw with every moving thing placed between its previous and current tick position (alpha 0..1),
 // then put the real simulation positions back. Big jumps (teleport, respawn) are not smoothed.
 function drawInterpolated(alpha) {
   const moved = [];
-  for (const o of interpolated()) {
+  eachMoving((o) => {
     const p = prevPos.get(o);
-    if (!p) continue;
+    if (!p) return;
     const dx = o.x - p.x,
       dy = o.y - p.y;
-    if (dx * dx + dy * dy > 200 * 200 || (!dx && !dy)) continue;
+    if (dx * dx + dy * dy > 200 * 200 || (!dx && !dy)) return;
     moved.push(o, o.x, o.y);
     o.x = p.x + dx * alpha;
     o.y = p.y + dy * alpha;
-  }
+  });
   const cx = cam.x,
     cy = cam.y;
   followPlayer();

@@ -159,9 +159,10 @@ async function online() {
   await wait(700);
   await host.evaluate(() => window.__riftboundDebug.interact());
   // Both browsers must show the same fight: entities, health bar and attacks.
+  // Up to 30 s: a loaded machine runs the fight slower (it stops as soon as enough was seen).
   const seen = { kinds: new Set(), hits: 0 };
   let full = 1e6, view;
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 150; i++) {
     await wait(200);
     view = await guest.evaluate(() => { const D = window.__riftboundDebug, P = D.peek(); return { state: P.matriarch.state, mobs: P.enemies.filter(e => e.matriarchMob).length, kinds: P.matriarch.hazards.map(h => h.kind), hp: P.player.hp, bar: getComputedStyle(document.getElementById('bossCard')).display }; });
     view.kinds.forEach(k => seen.kinds.add(k));

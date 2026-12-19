@@ -32,8 +32,13 @@ export function drawCombat(inView) {
   // peaceful cattle grazing across the Sunlit Plains
   for (const cow of cows) if (cow.hp > 0 && inView(cow.x, cow.y, 45)) drawCow(cow);
   // enemies
+  // First the widest possible test (the largest reach is NULL's, 380), then the exact one for its fight.
   for (const en of enemies)
-    if (en.hp > 0 && inView(en.x, en.y, (en.r || 24) + (encounterArt()[fightOf(en)?.id]?.reach || 35))) {
+    if (
+      en.hp > 0 &&
+      inView(en.x, en.y, (en.r || 24) + 400) &&
+      inView(en.x, en.y, (en.r || 24) + (encounterArt()[fightOf(en)?.id]?.reach || 35))
+    ) {
       drawCreature(en);
       drawAfflictions(en);
     }

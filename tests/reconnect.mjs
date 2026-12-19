@@ -109,16 +109,22 @@ try {
     const seen = [];
     for (let i = 0; i < guests.length; i++) {
       const g = guests[i];
+      // Hold the key until this guest has walked 160 px on its own screen (a slow CI machine needs longer than a fast
+      // one), then give the host time to hear of it. What is tested is the connection, not the machine's speed.
+      const walk = async (key) => {
+        const from = await g.evaluate(() => window.__riftboundDebug.peek().player.x);
+        await g.keyboard.down(key);
+        const t = Date.now();
+        await wait(600);
+        while (Date.now() - t < 4000 && Math.abs((await g.evaluate(() => window.__riftboundDebug.peek().player.x)) - from) < 160)
+          await wait(50);
+        await g.keyboard.up(key);
+        await wait(400);
+      };
       const a = await onHost(ids[i]);
-      await g.keyboard.down('a');
-      await wait(600);
-      await g.keyboard.up('a');
-      await wait(250);
+      await walk('a');
       const b = await onHost(ids[i]);
-      await g.keyboard.down('d');
-      await wait(600);
-      await g.keyboard.up('d');
-      await wait(250);
+      await walk('d');
       const c = await onHost(ids[i]);
       seen.push(a && b && c ? Math.round(Math.abs(b.x - a.x) + Math.abs(c.x - b.x)) : 0);
     }

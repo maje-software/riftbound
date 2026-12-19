@@ -64,7 +64,7 @@ function findFoe(e, m) {
     return true;
   };
   for (const o of enemies) {
-    if (o.hp <= 0 || o === e) continue;
+    if (o.hp <= 0 || o === e || Math.abs(o.x - e.x) > SEES || Math.abs(o.y - e.y) > SEES) continue;
     const foe = o.kind === 'soldier' ? o.side !== e.side : e.escort !== undefined && !fightOf(o) && onGround(o);
     if (foe && near(o)) m.target = o;
   }

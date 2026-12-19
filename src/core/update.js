@@ -102,11 +102,12 @@ export function update(dt) {
   }
   // Creatures far away from everybody rest: the world is much larger than anybody can see.
   const awake = alivePlayers().map((s) => s.avatar),
-    asleep = (o) => !awake.some((p) => Math.abs(p.x - o.x) < RESTS && Math.abs(p.y - o.y) < RESTS);
+    asleep = (o) => !awake.some((p) => Math.abs(p.x - o.x) < RESTS && Math.abs(p.y - o.y) < RESTS),
+    someoneOutside = awake.some((p) => !pocketAt(p.x, p.y));
   for (const en of enemies) {
     if (en.hp > 0 && en.stun > 0) continue;
     if (en.hp > 0 && en.ai?.state === 'idle' && en.kind !== 'soldier' && !en.everywhere && asleep(en)) continue;
-    if (!pocketAt(en.x, en.y) && !alivePlayers().some((s) => !pocketAt(s.avatar.x, s.avatar.y))) continue;
+    if (!someoneOutside && !pocketAt(en.x, en.y)) continue;
     const fight = fightOf(en);
     if (fight) {
       if (en.hp > 0 && !everyoneDown()) fight.updateMob(en, dt);

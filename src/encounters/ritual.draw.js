@@ -1,10 +1,49 @@
 // N'Zhaloth: drawing.
+import { reapers } from '../render/regalia.js';
 import { clamp } from '../core/math.js';
 import { state } from '../core/state.js';
 import { ritual } from './ritual.js';
 import { H, W, ctx } from '../render/canvas.js';
+import { sealSite } from '../world/map.js';
+import { player } from '../core/state.js';
 
 export function drawRitualGround() {
+  if (ritual.state === 'hunting' && Math.hypot(player.x - sealSite.x, player.y - sealSite.y) < 1800) {
+    ctx.save();
+    ctx.translate(sealSite.x, sealSite.y);
+    if (ritual.awake) {
+      ctx.beginPath();
+      ctx.arc(0, 0, 620, 0, Math.PI * 2);
+      ctx.strokeStyle = '#d577ffb6';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#24172dcc';
+    ctx.strokeStyle = '#dd92e8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 61, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffe2fb';
+    ctx.font = 'bold 13px Georgia';
+    ctx.textAlign = 'center';
+    ctx.fillText('THE VIOLET SEAL', 0, -78);
+    ctx.rotate(state.time * 0.17);
+    for (let i = 0; i < 10; i++) {
+      ctx.rotate(Math.PI / 5);
+      ctx.strokeStyle = '#af5bc7';
+      ctx.beginPath();
+      ctx.moveTo(-22, 30);
+      ctx.lineTo(0, -38);
+      ctx.lineTo(22, 30);
+      ctx.stroke();
+      ctx.fillStyle = i < ritual.kills ? '#fff0bc' : '#932fb3';
+      ctx.fillRect(-5, -58, 10, 10);
+    }
+    ctx.restore();
+  }
+
   if (ritual.state === 'summoning') {
     const a = ritual.age,
       x = ritual.x,
@@ -133,6 +172,7 @@ function tentacle(t, i, angry, phase) {
   }
 }
 export function drawHorror(e) {
+  reapers(e, true);
   const t = state.time,
     angry = e.phase === 3,
     rise = Math.sin(t * 1.4) * 5;

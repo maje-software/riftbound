@@ -1,4 +1,6 @@
 // Treasure chests: placement, guards, opening once per player, save migration.
+import { moonGear } from '../items/reach.js';
+import { districtAt } from './relief.js';
 import {
   DUNGEON_BOUNDS,
   DUNGEON_GATE,
@@ -83,7 +85,7 @@ export function initCovenantWorld() {
     for (let n = 0; n < CHESTS_PER_BIOME && pool.length; n++) {
       const q = pool.splice(Math.floor(hash2(n + 9, worldSeed + reg.name.length) * pool.length), 1)[0];
       if (n % 3 === 2 && q.rarity === 'Common') q.rarity = 'Rare';
-      if (reg.id === 'march') q.rarity = n % 3 === 2 ? 'Legendary' : 'Epic';
+      if (reg.id === 'march') q.rarity = n % 3 === 2 ? 'Rare' : 'Common';
       kept.push(q);
     }
   }
@@ -196,10 +198,9 @@ export function chestGuardCount(c) {
   return enemies.filter((e) => e.guardId === c.legacyId && e.hp > 0).length;
 }
 const chestRarities = [
-  ['Common', 0.59],
-  ['Rare', 0.28],
-  ['Epic', 0.11],
-  ['Legendary', 0.02],
+  ['Common', 0.84],
+  ['Rare', 0.155],
+  ['Epic', 0.005],
 ];
 // Chests are placed in clear, genuinely randomized locations; contents roll at opening.
 export const chests = [];
@@ -209,7 +210,7 @@ export function rollRarity(rng = simRng) {
     v -= p;
     if (v < 0) return r;
   }
-  return 'Legendary';
+  return 'Epic';
 }
 export function openChest(c) {
   if (chestOpened(c)) return;
@@ -232,7 +233,8 @@ export function openChest(c) {
     grantCurrency('frostCrystal', 1 + tier);
     reward = `a pouch of ${coins + 2 + tier * 3} coins and crystals`;
   } else {
-    const it = addRelic(equipmentBases[Math.floor(simRng() * equipmentBases.length)], c.rarity);
+    const pool = districtAt(c.x, c.y)?.id === 'reach' || simRng() < 0.27 ? moonGear : equipmentBases;
+    const it = addRelic(pool[Math.floor(simRng() * pool.length)], c.rarity);
     reward = it.name;
   }
   gameSfx('loot');

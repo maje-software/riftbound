@@ -1,11 +1,12 @@
 // What every vendor sells, for which currency. Buying itself: items/shop.js.
+import { applyTalents } from '../player/talents.js';
 import { gameSfx, toast, uiChanged } from '../core/events.js';
 import { simRng } from '../core/seed.js';
 import { bag, gear, player } from '../core/state.js';
 import { addRelic, equipmentBases } from './gear.js';
 import { canPay, grantCurrency, pay } from './loot.js';
 import { TONICS, giveTonic } from './tonics.js';
-import { stable } from '../player/mounts.js';
+import { stable, learnMount, MOUNTS } from '../player/mounts.js';
 import { gainXp, progress } from '../player/progress.js';
 import { callHelp, rankOf, serviceOf } from '../player/service.js';
 
@@ -42,7 +43,10 @@ const gem = (name, slot, stat, value) => ({
     it.gem = name;
     it.stats = { ...it.stats, [stat]: (it.stats?.[stat] || 0) + value };
     if (stat === 'attack') player.shotDamage += value;
-    if (stat === 'vitality') player.max += value;
+    if (stat === 'vitality') {
+      player.max += value;
+      applyTalents();
+    }
     uiChanged('gear');
   },
 });
@@ -60,9 +64,9 @@ const maw = (slot, name, stats, cost) =>
 const SMITH = [
   relic('mainhand', 'Soldier’s Edge', 'Rare', { attack: 20, vitality: 5 }, { coin: 30, bone: 6 }),
   relic('chest', 'Riveted Hauberk', 'Rare', { vitality: 26, defense: 5 }, { coin: 30, bone: 6 }),
-  relic('head', 'Siege Helm', 'Epic', { vitality: 24, defense: 8, attack: 6 }, { coin: 70, bone: 12, hide: 6 }),
-  relic('legs', 'Long-Road Greaves', 'Epic', { vitality: 24, haste: 8, attack: 6 }, { coin: 70, hide: 14 }),
-  relic('mainhand', 'Masterwork Warblade', 'Epic', { attack: 33, crit: 6 }, { coin: 120, bone: 18, frostCrystal: 5 }),
+  relic('head', 'Siege Helm', 'Epic', { vitality: 24, defense: 8, attack: 6 }, { coin: 150, trophy: 6, bone: 12, hide: 6 }),
+  relic('legs', 'Long-Road Greaves', 'Epic', { vitality: 24, haste: 8, attack: 6 }, { coin: 150, trophy: 6, hide: 14 }),
+  relic('mainhand', 'Masterwork Warblade', 'Epic', { attack: 33, crit: 6 }, { coin: 220, trophy: 9, bone: 18, frostCrystal: 5 }),
 ];
 const STORES = [
   { name: 'Escort', desc: 'Three soldiers go with you for three minutes', cost: { marks: 4 }, can: () => '', give: callHelp },
@@ -74,9 +78,12 @@ const STORES = [
     cost: { marks: 12 },
     give: () => (grantCurrency('coin', 60), grantCurrency('frostCrystal', 8)),
   },
-  needsRank('Champion', relic('offhand', 'Oathkeeper’s Signet', 'Epic', { attack: 16, vitality: 22, crit: 4 }, { marks: 30 })),
-  needsRank('Warlord', relic('mainhand', 'Warlord’s Verdict', 'Legendary', { attack: 48, crit: 8, haste: 6 }, { marks: 80 })),
-  needsRank('Warlord', relic('chest', 'Warlord’s Bulwark', 'Legendary', { vitality: 64, defense: 14, attack: 8 }, { marks: 80 })),
+  needsRank('Champion', relic('offhand', 'Oathkeeper’s Signet', 'Epic', { attack: 16, vitality: 22, crit: 4 }, { marks: 60 })),
+  needsRank('Warlord', relic('mainhand', 'Warlord’s Verdict', 'Legendary', { attack: 48, crit: 8, haste: 6 }, { marks: 160 })),
+  needsRank(
+    'Warlord',
+    relic('chest', 'Warlord’s Bulwark', 'Legendary', { vitality: 64, defense: 14, attack: 8 }, { marks: 160 }),
+  ),
 ];
 function needsRank(rank, ware) {
   const order = ['Recruit', 'Veteran', 'Champion', 'Warlord'];
@@ -129,15 +136,15 @@ export const VENDORS = {
     wares: [
       {
         name: 'A Short History of the Rift',
-        desc: '+25 XP. The last page is missing',
+        desc: '+6 XP. The last page is missing',
         cost: { coin: 18 },
-        give: () => gainXp(25),
+        give: () => gainXp(6),
       },
       {
         name: 'On the Teeth of Light',
-        desc: '+80 XP. Bound in something warm',
+        desc: '+16 XP. Bound in something warm',
         cost: { coin: 45, frostCrystal: 2 },
-        give: () => gainXp(80),
+        give: () => gainXp(16),
       },
     ],
   },
@@ -174,13 +181,13 @@ export const VENDORS = {
         name: 'A wrapped something',
         desc: 'A random item. Sometimes a good one',
         cost: { coin: 25 },
-        give: () => gamble([45, 38, 14, 3]),
+        give: () => gamble([85, 15]),
       },
       {
         name: 'The box that hums',
         desc: 'A random item, at least Rare',
         cost: { coin: 70, frostCrystal: 2 },
-        give: () => gamble([0, 58, 32, 10]),
+        give: () => gamble([0, 99, 1]),
       },
     ],
   },
@@ -188,11 +195,11 @@ export const VENDORS = {
     title: 'GUILD OF TROPHIES',
     line: 'Trophies come from rare beasts and from the elite guards of the enemy.',
     wares: [
-      relic('head', 'Crown of Goldhorn', 'Epic', { vitality: 30, attack: 12, crit: 4 }, { trophy: 3 }),
-      relic('hands', 'Lanternjaw Claws', 'Epic', { attack: 24, crit: 7 }, { trophy: 3 }),
-      relic('legs', 'Stag-Runner Greaves', 'Epic', { vitality: 22, haste: 12, attack: 6 }, { trophy: 4 }),
-      relic('chest', 'Hide of Ten Beasts', 'Legendary', { vitality: 58, attack: 10, defense: 10 }, { trophy: 8 }),
-      relic('mainhand', 'Wyrmtooth', 'Legendary', { attack: 46, crit: 10 }, { trophy: 10 }),
+      relic('head', 'Crown of Goldhorn', 'Epic', { vitality: 30, attack: 12, crit: 4 }, { trophy: 12 }),
+      relic('hands', 'Lanternjaw Claws', 'Epic', { attack: 24, crit: 7 }, { trophy: 12 }),
+      relic('legs', 'Stag-Runner Greaves', 'Epic', { vitality: 22, haste: 12, attack: 6 }, { trophy: 16 }),
+      relic('chest', 'Hide of Ten Beasts', 'Legendary', { vitality: 58, attack: 10, defense: 10 }, { trophy: 32 }),
+      relic('mainhand', 'Wyrmtooth', 'Legendary', { attack: 46, crit: 10 }, { trophy: 40 }),
     ],
   },
   stable: {
@@ -208,17 +215,24 @@ export const VENDORS = {
       },
       tonic('swift', { coin: 22, frostCrystal: 1 }),
       { name: 'An Apple', desc: 'For the horse', cost: { coin: 1 }, give: () => toast('CRUNCH. YOU ARE LIKED.') },
+      ...['boar', 'lynx'].map((id) => ({
+        name: MOUNTS[id].name,
+        desc: 'Mount · +' + MOUNTS[id].speed + '% movement speed',
+        cost: id === 'boar' ? { coin: 95, hide: 15 } : { coin: 140, trophy: 18 },
+        can: () => (stable().have.includes(id) ? 'Already owned' : ''),
+        give: () => learnMount(id),
+      })),
     ],
   },
   grave: {
     title: 'TRADES IN DUST',
     line: 'The Deathless leave dust behind when you defeat them. Bring it here.',
     wares: [
-      relic('head', 'Helm of the Last Rank', 'Legendary', { vitality: 44, attack: 18, defense: 9 }, { graveDust: 24 }),
-      relic('hands', 'Grip of the Deathless', 'Legendary', { attack: 34, haste: 9 }, { graveDust: 24 }),
-      relic('legs', 'Boots That Never Stopped', 'Legendary', { vitality: 38, haste: 14, attack: 10 }, { graveDust: 24 }),
-      relic('offhand', 'Lantern of the Standard-Bearer', 'Legendary', { vitality: 34, attack: 24, crit: 8 }, { graveDust: 30 }),
-      tonic('bigheal', { graveDust: 2 }),
+      relic('head', 'Helm of the Last Rank', 'Legendary', { vitality: 44, attack: 18, defense: 9 }, { graveDust: 72 }),
+      relic('hands', 'Grip of the Deathless', 'Legendary', { attack: 34, haste: 9 }, { graveDust: 72 }),
+      relic('legs', 'Boots That Never Stopped', 'Legendary', { vitality: 38, haste: 14, attack: 10 }, { graveDust: 72 }),
+      relic('offhand', 'Lantern of the Standard-Bearer', 'Legendary', { vitality: 34, attack: 24, crit: 8 }, { graveDust: 90 }),
+      tonic('bigheal', { graveDust: 6 }),
     ],
   },
   maw: {
@@ -226,12 +240,12 @@ export const VENDORS = {
     line: 'Motes of Cleansed Light come from the raid alone. Wear 2, 4 or 6 of the set.',
     ask: 'Show me the Vestments of the Unburnt',
     wares: [
-      maw('head', 'Crown of the Unburnt', { vitality: 60, attack: 24, crit: 8 }, { lightMote: 12 }),
-      maw('chest', 'Mantle of the Unburnt', { vitality: 92, attack: 14, defense: 18 }, { lightMote: 16 }),
-      maw('hands', 'Hands of the Unburnt', { attack: 42, haste: 12 }, { lightMote: 12 }),
-      maw('legs', 'Stride of the Unburnt', { vitality: 60, attack: 18, haste: 16 }, { lightMote: 12 }),
-      maw('offhand', 'The Unfinished Sentence', { vitality: 50, attack: 32, defense: 12 }, { lightMote: 14 }),
-      maw('mainhand', 'Seraphel’s Last Tooth', { attack: 74, crit: 14, haste: 8 }, { lightMote: 22 }),
+      maw('head', 'Crown of the Unburnt', { vitality: 60, attack: 24, crit: 8 }, { lightMote: 36 }),
+      maw('chest', 'Mantle of the Unburnt', { vitality: 92, attack: 14, defense: 18 }, { lightMote: 48 }),
+      maw('hands', 'Hands of the Unburnt', { attack: 42, haste: 12 }, { lightMote: 36 }),
+      maw('legs', 'Stride of the Unburnt', { vitality: 60, attack: 18, haste: 16 }, { lightMote: 36 }),
+      maw('offhand', 'The Unfinished Sentence', { vitality: 50, attack: 32, defense: 12 }, { lightMote: 42 }),
+      maw('mainhand', 'Seraphel’s Last Tooth', { attack: 74, crit: 14, haste: 8 }, { lightMote: 66 }),
     ],
   },
   cow: {

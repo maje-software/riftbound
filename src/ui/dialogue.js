@@ -1,4 +1,5 @@
 // The conversation window: a portrait that talks, the text as it is spoken, SPACE for the next part, answers at the end.
+import { actionKey } from './bindings.js';
 // Also the lines that bosses say across the screen. What is said: quests/talk.js; voices: audio/voices.js.
 import { greet, hush, murmur, speak, speaking } from '../audio/voices.js';
 import { clearInput, queueAction } from '../core/actions.js';
@@ -24,7 +25,7 @@ export function openDialogue(e) {
   title.textContent = e.who.title || '';
   clearInput();
   queueAction({ type: 'menuPause', open: true });
-  greet(e.who.voice);
+  greet(e.who.voice, e.who.id || e.who.name);
   startPage();
 }
 function startPage() {
@@ -173,7 +174,7 @@ export function setupDialogue() {
     'keydown',
     (e) => {
       if (!talk && waiting <= 0) return;
-      const k = e.key.toLowerCase();
+      const k = e.key === 'Escape' ? 'escape' : actionKey(e);
       if (k === 'm') return;
       e.preventDefault();
       e.stopImmediatePropagation();

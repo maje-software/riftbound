@@ -12,6 +12,7 @@ import { inWater } from './rivers.js';
 import { strongholdSolids } from './strongholds.js';
 import { raidWall } from './sanctuary.js';
 import { islandAt } from './sky.js';
+import { metalWall } from './works.js';
 
 function indexSolid(o, minX, minY, maxX, maxY) {
   for (let cy = Math.floor(minY / collisionCell); cy <= Math.floor(maxY / collisionCell); cy++)
@@ -50,6 +51,7 @@ export function collides(x, y, r) {
   if (x < r || y < r || x > world.w - r || y > world.h - r) return true;
   if (x + r > OVERWORLD_WIDTH) {
     if (y > 14650) return warrenWall(x, y, r);
+    if (y < 1800) return metalWall(x, y, r);
     if (y > 11500) return belfryWall(x, y, r);
     const b = y < RAID_BOUNDS.top - 200 ? DUNGEON_BOUNDS : RAID_BOUNDS;
     if (b === RAID_BOUNDS && raidWall(x, y, r)) return true;

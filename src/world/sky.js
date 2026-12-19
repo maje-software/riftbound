@@ -81,7 +81,7 @@ export function setupSky() {
   islands.forEach((o, i) => {
     if (!kinds[o.kind]) return;
     const legacyId = 1000 + i;
-    chests.push({ x: o.x, y: o.y - 20, rarity: o.kind === 'storm' ? 'Legendary' : 'Epic', opened: false, legacyId });
+    chests.push({ x: o.x, y: o.y - 20, rarity: o.kind === 'storm' ? 'Rare' : 'Common', opened: false, legacyId });
     const n = o.kind === 'storm' ? 4 : 3;
     for (let k = 0; k < n; k++) {
       const kind = kinds[o.kind][k % 2],

@@ -142,6 +142,13 @@ export function updateSoldier(e, dt) {
   e.cool = Math.max(0, e.cool - dt);
   e.swing = Math.max(0, e.swing - dt);
   if ((m.think -= dt) <= 0) {
+    const levels = Math.max(0, Math.min(50, localSlot.avatar.level - 10));
+    const max = Math.round(role.hp * (1 + levels * 0.041));
+    if (max !== e.max) {
+      e.hp = (e.hp * max) / e.max;
+      e.max = max;
+      e.damage = Math.round(role.damage * (1 + levels * 0.023));
+    }
     m.think = 0.35;
     const had = m.target || m.slot;
     findFoe(e, m);

@@ -18,6 +18,7 @@ function data(name) {
 const art = {};
 for (const f of ['grove.webp', 'meadow.webp', 'realm.webp']) art[parse(f).name] = data('art/' + f);
 for (const f of readdirSync('dist/assets')) if (mime[extname(f)]) art[parse(f).name] = data('assets/' + f);
+for (const f of readdirSync('dist/assets/music')) if (f.endsWith('.mp3')) art['music-' + f] = data('assets/music/' + f);
 let html = read('dist/index.html');
 const js = read('dist/' + html.match(/src="\.\/(assets\/[^"]+\.js)"/)[1]);
 const css = read('dist/' + html.match(/href="\.\/(assets\/[^"]+\.css)"/)[1]).replace(
@@ -41,5 +42,5 @@ html = html
       js.replace(/<\/script/gi, '<\\/script') +
       '\n</script>',
   );
-writeFileSync('Riftbound-Quickplay.html', html);
-console.log('Created play.cjs and Riftbound-Quickplay.html');
+writeFileSync('Riftbound-First-Light.html', html);
+console.log('Created Riftbound-First-Light.html');

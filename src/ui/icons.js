@@ -1,4 +1,6 @@
 // Inventory art, and the talent window: three spec trees whose ability talents show that ability's picture.
+import { prettyKey } from './bindings.js';
+import { arts as sigArts } from '../player/signatures.js';
 import { arts, weaponType } from '../player/armory.js';
 import { player } from '../core/state.js';
 import { TIER_POINTS, blockedBy, myTrees, rankOf, specOf, spentIn, spentTotal, unspent } from '../player/talents.js';
@@ -13,13 +15,14 @@ export const icon = (n, hue = 0) =>
   (hue ? ';filter:hue-rotate(' + hue + 'deg)' : '') +
   '"></i>';
 export function itemArt(it, slot = it.equipSlot) {
+  if (slot === 'mainhand' && weaponType(it) === 'chalice') return '<i class="relicIcon ruby"></i>';
   const n =
     slot === 'mainhand'
       ? arts[weaponType(it)][2]
       : ({ head: 0, chest: 1, hands: 2, legs: 3, offhand: 4 }[slot] ??
         (it.tonic || it.id === 'item_potion_001' ? 12 : it.type === 'Currency' ? 14 : 13));
   const hue =
-    it.equipSlot && it.rarity && it.rarity !== 'Common' && !it.weapon
+    it.equipSlot && it.rarity && it.rarity !== 'Common'
       ? ({ Rare: 10, Epic: 68, Legendary: 159 }[it.rarity] || 0) + ((it.name?.length || 0) % 17)
       : n === 13 || it.tonic
         ? ((it.name?.length || 0) * 27) % 360
@@ -49,6 +52,30 @@ function nodeIcon(x, row) {
     Object.keys(x.gives)
       .find((k) => /^(cd|cost)\d$/.test(k))
       ?.slice(-1);
+  if (player.classId === 'hemomancer') {
+    const key = Object.keys(x.gives)[0],
+      cut =
+        ability ??
+        {
+          shell: 2,
+          shellTime: 2,
+          link: 3,
+          linkTime: 3,
+          orb: 0,
+          stream: 1,
+          capacity: 4,
+          affinity: 5,
+          heal: 5,
+          memory: 5,
+          swornDmg: 6,
+          sworn: 3,
+          overflow: 4,
+          reach: 4,
+          orbDmg: 0,
+        }[key] ??
+        6;
+    return `<i class="treeSpell" data-blood="${cut}"></i>`;
+  }
   if (ability !== undefined)
     return `<i class="treeSpell" style="background-position:${ability * 25}% ${(Math.max(0, row) * 100) / 5}%"></i>`;
   const key = Object.keys(x.gives)[0],
@@ -82,7 +109,7 @@ export function talentWindow() {
             );
           })
           .join('');
-      return `<section class="specTree ${spec === tr ? 'main' : ''}" style="--spec:${tr.color}"><header>${nodeIcon({ gives: { tal: [tr.icon] } }, row)}<div><h3>${tr.name}</h3><small>${tr.role}</small></div><b>${spent}</b></header>${tiers}</section>`;
+      return `<section class="specTree ${spec === tr ? 'main' : ''}" style="--spec:${tr.color}"><header>${nodeIcon({ gives: { tal: [tr.icon] } }, row)}<div><h3>${tr.name}</h3><small>${tr.role}</small><div class="sigLine" data-tooltip="${esc(sigArts[tr.id][1])}">${esc(prettyKey('v'))} · ${sigArts[tr.id][0]}</div></div><b>${spent}</b></header>${tiers}</section>`;
     })
     .join('');
 }
@@ -92,11 +119,7 @@ export function talentSummary() {
   return (
     (spec ? `${spec.name} ${classOf().name}` : classOf().name) +
     ' · ' +
-    (free
-      ? `${free} point${free > 1 ? 's' : ''} to spend`
-      : player.level < 2
-        ? 'Your first point comes at level 2'
-        : 'No points left') +
-    ` · ${spentTotal()} spent · one point per level · a new tier opens every ${TIER_POINTS} points in a tree`
+    (free ? `${free} point${free > 1 ? 's' : ''} to spend` : 'No points left') +
+    ` · ${spentTotal()} spent · ${prettyKey('v')} uses your leading tree · ties favour the leftmost tree · new tier every ${TIER_POINTS} points in a tree`
   );
 }

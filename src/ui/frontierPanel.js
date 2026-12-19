@@ -1,4 +1,6 @@
 // Atlas, journal, forge and settings panel (G Q F O), key bindings.
+import { masterworks, lensCost } from '../items/reach.js';
+import { spellbook } from './spellbook.js';
 import { weapons, arts } from '../player/armory.js';
 import { icon } from './icons.js';
 import { clearInput, queueAction } from '../core/actions.js';
@@ -10,7 +12,7 @@ import { frontierEncounter, frontierSites } from '../encounters/frontier.js';
 import { forgeCosts } from '../items/forge.js';
 import { canPay } from '../items/loot.js';
 import { costText } from '../items/shop.js';
-import { frontQuests, progress } from '../player/progress.js';
+import { statLine, frontQuests, milestoneXP, progress } from '../player/progress.js';
 import { browseQuest, taskBook, records, showTarget } from './tracker.js';
 import { pin } from '../render/minimap.js';
 import { personById } from '../quests/people.js';
@@ -29,7 +31,7 @@ export function frontierHint() {
   const r = frontierEncounter.starfall;
   if (r?.fragments.some((f) => !f.got && Math.hypot(f.x - player.x, f.y - player.y) < 65)) return 'E · CLAIM STARFALL FRAGMENT';
   const w = waypoints.find((w) => Math.hypot(w.x - player.x, w.y - player.y) < 58);
-  if (w) return progress().waypoints.includes(w.id) ? 'G · ATLAS / F · FORGE' : 'E · ATTUNE ' + w.name;
+  if (w) return progress().waypoints.includes(w.id) ? 'M · ATLAS / F · FORGE' : 'E · ATTUNE ' + w.name;
   const site = frontierSites.find((s) => Math.hypot(s.x - player.x, s.y - player.y) < 85);
   if (site && !frontierEncounter.active) return 'E · BEGIN ' + site.title.toUpperCase();
   return '';
@@ -40,7 +42,8 @@ export let frontTab = null,
   frontSaveAt = 0,
   frontFrameTime = 0,
   frontFrames = 0;
-const defaultBindings = { w: 'w', a: 'a', s: 's', d: 'd', 1: '1', 2: '2', 3: '3', 4: '4', 5: '5' };
+import { bindingList, initBindings, defaults as defaultBindings, actionKey, prettyKey } from './bindings.js';
+import { classOf } from '../player/origins.js';
 export const frontSettings = {
   quality: 'auto',
   cameraZoom: 1.18,
@@ -56,17 +59,12 @@ export const frontSettings = {
   scenery: true,
   flashes: true,
   fps: false,
+  meter: true,
   bindings: { ...defaultBindings },
 };
-export function logicalKey(raw) {
-  const k = raw.toLowerCase(),
-    b = frontSettings.bindings;
-  for (const [action, key] of Object.entries(b)) if (key === k) return action;
-  return Object.hasOwn(defaultBindings, k) ? 'unbound' : k;
-}
 export function persistFrontSettings() {
   try {
-    localStorage.setItem('riftbound-mp-settings', JSON.stringify(frontSettings));
+    localStorage.setItem('riftbound-firstlight-settings', JSON.stringify(frontSettings));
   } catch (_) {}
 }
 const frontPanel = document.createElement('div');
@@ -116,6 +114,7 @@ function optionsHtml() {
     toggle('cycle', 'Day and night') +
     toggle('shake', 'Screen shake') +
     toggle('flashes', 'Lightning flashes') +
+    toggle('meter', 'Party damage meter') +
     toggle('fps', 'Frame rate') +
     toggle('scenery', 'Ambient wildlife') +
     '</div></div>'
@@ -167,6 +166,7 @@ export function renderFrontPanel() {
     forge: 'The Ashen Forge',
     settings: 'Options',
     guide: 'Traveller’s Guide',
+    spells: 'Spellbook',
   }[frontTab];
   const btn = (op, id, label, disabled = false) =>
     `<button data-op="${op}" data-id="${safeText(id)}" ${disabled ? 'disabled' : ''}>${safeText(label)}</button>`;
@@ -183,20 +183,22 @@ export function renderFrontPanel() {
       '</div>';
   if (frontTab === 'map')
     mountAtlas(document.getElementById('atlas'), (id) => queueAction({ type: 'frontAction', op: 'travel', id }));
+  if (frontTab === 'spells') el.innerHTML = spellbook();
   if (frontTab === 'guide') el.innerHTML = guideHtml();
   if (frontTab === 'quests')
     el.innerHTML =
       taskBook(safeText) +
-      `<p>Ancient discoveries: ${discovered().length}/${discoveries.length} · Attune waypoints and survey each region for rewards.</p>` +
+      `<h3>Encounter guide</h3><p>Ancient discoveries: ${discovered().length}/${discoveries.length} · Attune waypoints and survey each region for rewards.</p>` +
       fights()
         .map((f) => f.journal?.())
         .filter(Boolean)
         .map((j) => `<article><div><b>${safeText(j.title)}</b><p>${safeText(j.text)}</p></div></article>`)
         .join('') +
+      '<h3>Exploration milestones</h3><p>Earn these bonuses automatically as you explore.</p>' +
       frontQuests
         .map(
           (q) =>
-            `<article><div><b>${q.name}</b><p>${q.desc} · ${Math.min(q.goal, q.value())}/${q.goal} · ${q.xp} XP / ${q.coins} coins</p></div>${btn('claim', q.id, p.claimed.includes(q.id) ? 'CLAIMED' : 'CLAIM', p.claimed.includes(q.id) || q.value() < q.goal)}</article>`,
+            `<article><div><b>${q.name}</b><p>${q.desc} · ${Math.min(q.goal, q.value())}/${q.goal} · ${milestoneXP(q)} XP / ${q.coins} coins</p></div>${p.claimed.includes(q.id) ? '✓ Earned' : ''}</article>`,
         )
         .join('') +
       `<h3>Field notes</h3>${
@@ -208,7 +210,7 @@ export function renderFrontPanel() {
           .join('') || '<p>Discover ancient relics with E to record their stories here.</p>'
       }`;
   if (frontTab === 'forge')
-    el.innerHTML = `<p>${atForge() ? 'Forge available' : 'Stand near an attuned waypoint outside combat.'} · ${lootState.coins} coins</p><h3>Weapons · X to use</h3>${weapons
+    el.innerHTML = `<p>${atForge() ? 'Forge available' : 'Stand near an attuned waypoint outside combat.'} · ${lootState.coins} coins</p><h3>Weapons · only Legendaries grant an attack</h3>${weapons
       .filter((w) => w.cost)
       .map(
         (w) =>
@@ -217,9 +219,12 @@ export function renderFrontPanel() {
           '<div><b>' +
           w.name +
           ' · ' +
-          arts[w.id][0] +
+          w.rarity +
           '</b><p>' +
-          arts[w.id][1] +
+          Object.entries(w.stats)
+            .map(([k, v]) => '+' + v + ' ' + k)
+            .join(' · ') +
+          ' base' +
           '</p><small>' +
           costText(w.cost) +
           '</small></div>' +
@@ -228,7 +233,7 @@ export function renderFrontPanel() {
       )
       .join(
         '',
-      )}<h3>Random relics</h3>${forgeCosts.map((c, i) => `<article><div><b>${['Rare', 'Epic', 'Legendary'][i]} random equipment</b><p>${costText(c)}</p></div>${btn('craft', i, 'CRAFT', !atForge() || !canPay(c))}</article>`).join('')}<h3>Enchant equipped gear</h3>${Object.entries(
+      )}<h3>Moonwright masterworks</h3><p>${progress().story?.done?.secondmoon ? 'Patterns unlocked' : 'Finish The Second Moon for Tavi in Moonglass Reach to unlock the six patterns.'} Each requires ${costText(lensCost)}.</p>${masterworks.map((w) => `<article class="forgeItem">${icon(arts[w.weapon][2], 40)}<div><b style="color:#ffce62">${w.name} · ${w.weapon}</b><p>${statLine(w.stats)}</p><small>${prettyKey('x')} · ${arts[w.weapon][0]} · ${arts[w.weapon][1]}</small></div>${btn('masterwork', w.weapon, 'Forge', !progress().story?.done?.secondmoon || !atForge() || !canPay(lensCost))}</article>`).join('')}<h3>Random relics</h3>${forgeCosts.map((c, i) => `<article><div><b>${['Common', 'Rare', 'Epic'][i]} random equipment</b><p>${costText(c)}</p></div>${btn('craft', i, 'CRAFT', !atForge() || !canPay(c))}</article>`).join('')}<h3>Enchant equipped gear</h3>${Object.entries(
       gear,
     )
       .filter(([k, it]) => it)
@@ -240,17 +245,16 @@ export function renderFrontPanel() {
       .filter((it) => it.equipSlot)
       .map((it) => `<article><div>${safeText(it.name)}</div>${btn('salvage', it.id, 'SALVAGE', !atForge())}</article>`)
       .join('')}`;
+  for (const t of frontPanel.querySelectorAll('nav [data-tab]'))
+    t.textContent =
+      ({ settings: 'Options', map: 'Atlas' }[t.dataset.tab] || t.dataset.tab.toUpperCase()) +
+      ' · ' +
+      prettyKey({ map: 'm', quests: 'q', forge: 'f', guide: 'h', spells: 'p', settings: 'o' }[t.dataset.tab]);
   if (frontTab === 'settings')
     el.innerHTML =
       optionsHtml() +
-      `<h3>Movement and spell keys</h3><div class="frontGrid">${Object.entries(frontSettings.bindings)
-        .map(
-          ([k, v]) =>
-            `<label>${{ w: 'Up', a: 'Left', s: 'Down', d: 'Right' }[k] || 'Spell ' + k} <input data-bind="${k}" maxlength="1" value="${safeText(v)}" style="width:42px;text-align:center"></label>`,
-        )
-        .join(
-          '',
-        )}</div><p id="bindStatus"></p><button data-resetbind="1">RESET KEYS</button><hr><p>Host campaign saves are local to this browser. Guests keep their character while the room is open: after a lost connection the game comes back by itself, and reloading the page or opening the invite link again gives you the same character.</p>${NET.role !== 'guest' ? '<button data-save="1">SAVE CAMPAIGN</button> <button data-resume="1">RELOAD SAVED CAMPAIGN</button> <button data-export="1">EXPORT SAVE</button> <label>IMPORT SAVE <input type="file" accept=".json,application/json" data-import="1"></label>' : ''}<p id="saveStatus"></p>`;
+      bindingList(classOf().names, safeText) +
+      `<button data-resetbind="1">RESET KEYS</button><hr><p>Your adventure saves locally in this browser. Export a copy before switching files or machines.</p>${NET.role !== 'guest' ? '<button data-save="1">SAVE CAMPAIGN</button> <button data-resume="1">RELOAD SAVED CAMPAIGN</button> <button data-export="1">EXPORT SAVE</button> <label>IMPORT SAVE <input type="file" accept=".json,application/json" data-import="1"></label>' : ''}<p id="saveStatus"></p>`;
 }
 export function frontierFrame(elapsed) {
   if (state.started && NET.role !== 'guest' && !manualMode) {
@@ -274,14 +278,24 @@ export function frontierFrame(elapsed) {
 
 // Runs once at startup, called by main.js.
 export function setupFrontierPanel() {
+  document.getElementById('openBook').onclick = () => openFrontPanel('spells');
   try {
-    Object.assign(frontSettings, JSON.parse(localStorage.getItem('riftbound-mp-settings') || '{}'));
+    Object.assign(frontSettings, JSON.parse(localStorage.getItem('riftbound-firstlight-settings') || '{}'));
   } catch (_) {}
   frontSettings.bindings = { ...defaultBindings, ...frontSettings.bindings };
+  initBindings(frontSettings, () => {
+    clearInput();
+    persistFrontSettings();
+    for (const t of frontPanel.querySelectorAll('nav [data-tab]'))
+      t.textContent =
+        t.textContent.split(' · ')[0] +
+        ' · ' +
+        prettyKey({ map: 'm', quests: 'q', forge: 'f', guide: 'h', spells: 'p', settings: 'o' }[t.dataset.tab]);
+  });
   applyResolution(frontSettings.quality);
   frontPanel.id = 'frontPanel';
   frontPanel.innerHTML =
-    '<section class="panel"><header><div><div class="kicker">FROSTFALL</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · G</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
+    '<section class="panel"><header><div><div class="kicker">FIRST LIGHT</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · M</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="spells">Spells · P</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
   document.body.append(frontPanel);
   frontPanel.addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -367,29 +381,10 @@ export function setupFrontierPanel() {
       applyResolution(frontSettings.quality);
     }
     try {
-      localStorage.setItem('riftbound-mp-settings', JSON.stringify(frontSettings));
+      localStorage.setItem('riftbound-firstlight-settings', JSON.stringify(frontSettings));
     } catch (_) {}
   });
   frontPanel.addEventListener('change', async (e) => {
-    const k = e.target.dataset.bind;
-    if (k) {
-      const v = e.target.value.trim().toLowerCase(),
-        old = frontSettings.bindings[k];
-      if (
-        !/^[a-z0-9]$/.test(v) ||
-        'mtecbgfqojkzhrx'.includes(v) ||
-        Object.entries(frontSettings.bindings).some(([a, x]) => a !== k && x === v)
-      ) {
-        e.target.value = old;
-        document.getElementById('bindStatus').textContent = 'Choose an unused letter or digit (not a reserved menu key).';
-        return;
-      }
-      frontSettings.bindings[k] = v;
-      clearInput();
-      persistFrontSettings();
-      document.getElementById('bindStatus').textContent = 'Key saved';
-      return;
-    }
     if (e.target.dataset.import && NET.role !== 'guest') {
       const el = document.getElementById('saveStatus');
       try {
@@ -412,7 +407,7 @@ export function setupFrontierPanel() {
           !Array.isArray(d.progress.bosses)
         )
           throw Error('Invalid campaign');
-        localStorage.setItem('riftbound-mp-campaign-v1', JSON.stringify(d));
+        localStorage.setItem('riftbound-firstlight-v1', JSON.stringify(d));
         importedCampaignPending = true;
         el.textContent = 'Imported. Choose Reload Saved Campaign to resume it.';
       } catch (err) {
@@ -423,8 +418,13 @@ export function setupFrontierPanel() {
   addEventListener(
     'keydown',
     (e) => {
-      const k = e.key.toLowerCase(),
-        tab = { g: 'map', m: 'map', q: 'quests', f: 'forge', o: 'settings', h: 'guide' }[k];
+      const k = e.key === 'Escape' && (frontTab || pausedOptions || activePanel) ? 'escape' : actionKey(e),
+        tab = { g: 'map', m: 'map', q: 'quests', f: 'forge', o: 'settings', h: 'guide', p: 'spells' }[k];
+      if (k === 'y' && !e.repeat && state.started && !frontTab && !pausedOptions && e.target.tagName !== 'INPUT') {
+        frontSettings.meter = !frontSettings.meter;
+        persistFrontSettings();
+        return;
+      }
       if (pausedOptions) {
         if (k === 'escape') {
           e.preventDefault();

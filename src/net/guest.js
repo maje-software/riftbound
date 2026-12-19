@@ -1,4 +1,5 @@
 // Guest: applying snapshots, own movement and hit checks, sending input.
+import { readMagic } from '../player/abilities/hemomancer.js';
 import { tickEnemyShots } from '../combat/hazards.js';
 import { followPlayer } from '../core/camera.js';
 import { setEmitMuted } from '../core/events.js';
@@ -197,6 +198,8 @@ function netGuestApply(m) {
     }
   }
   for (let i = slots.length - 1; i >= 0; i--) if (!seen.has(slots[i].id)) slots.splice(i, 1);
+  // Resolve references after all party avatars exist, including on reconnection.
+  for (const p of m.pl) if (p.magic) readMagic(slotById(p.id), p.magic);
   // My private data.
   if (m.me) {
     const me = localSlot,
@@ -313,7 +316,7 @@ function guestAction(a) {
   }
   if (!GUEST_ACTIONS.has(a.type)) return;
   if (a.type === 'dash' && blood.state !== 'summoning') dash(a.allowSkip !== false);
-  if (a.type === 'cast' || a.type === 'attack') {
+  if (['cast', 'attack', 'ultimate', 'signature', 'weapon'].includes(a.type)) {
     a = { ...a, aim: a.aim || aimWorldNow() };
     player.face = Math.atan2(a.aim.y - player.y, a.aim.x - player.x);
     Object.assign(mouseWorld, a.aim, { known: true });
@@ -321,6 +324,7 @@ function guestAction(a) {
   if (
     a.type === 'cast' &&
     a.slot === 4 &&
+    ['warrior', 'mage'].includes(player.classId) &&
     state.started &&
     !state.dead &&
     !state.talentsPaused &&

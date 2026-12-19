@@ -4,7 +4,6 @@ import { alivePlayers, ownerOf } from '../core/party.js';
 import { asPlayer, curSlot, state, stormZones } from '../core/state.js';
 import { eidOf } from '../net/replication.js';
 import { foesNear, push, slow, strike, stun } from './strike.js';
-import { mendAlly } from './abilities/lightwarden.js';
 
 export function addZone(style, x, y, radius, duration, extra) {
   stormZones.push({ pid: curSlot.id, style, x, y, radius, duration, age: 0, tickIn: 0, ...extra });
@@ -40,12 +39,6 @@ const ZONES = {
       strike(t, z.damage, 1);
       stun(t, 0.6);
     }
-  },
-  // Hallowed ground: foes inside burn once a second, allies inside are mended.
-  consecrate(z) {
-    if (!due(z, 1)) return;
-    for (const t of foesNear(z.x, z.y, z.radius)) strike(t, z.damage, 2);
-    for (const s of alivePlayers()) if (Math.hypot(s.avatar.x - z.x, s.avatar.y - z.y) < z.radius) mendAlly(s.avatar, z.mend);
   },
   // Arrows fall all over the circle, a volley every 0.4 s.
   arrows(z) {

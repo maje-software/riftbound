@@ -21,7 +21,7 @@ function asset(name) {
   if (type) files.set('/' + name, { type, data: readFileSync(join('dist', name)) });
 }
 asset('index.html');
-for (const folder of ['assets', 'art']) {
+for (const folder of ['assets', 'assets/music', 'art']) {
   for (const file of readdirSync(join('dist', folder), { withFileTypes: true }))
     if (file.isFile()) asset(folder + '/' + file.name);
 }

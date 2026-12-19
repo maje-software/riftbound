@@ -1,4 +1,5 @@
 // How the Cleansing Maw looks: its gate in the Shattered Meridian, the white halls, the cantors, the echoes, and Seraphel.
+import { orrery } from '../render/regalia.js';
 import { MAW_GATE, RAID_BOUNDS, pocketAt } from '../core/constants.js';
 import { hash2 } from '../core/math.js';
 import { player, slots, state } from '../core/state.js';
@@ -347,6 +348,7 @@ function drawSeraphel(e) {
   ctx.fillStyle = glow;
   ctx.fillRect(-330, -370, 660, 660);
   ctx.translate(0, -40 + Math.sin(t * 1.4) * 8);
+  orrery(n, open);
   // Wings: three pairs.
   for (let k = 0; k < 3; k++)
     for (const s of [-1, 1]) {

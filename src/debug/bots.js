@@ -8,7 +8,7 @@ import { enemies } from '../world/map.js';
 // ---- Local co-op test mode: ?coop=2 (up to 4) adds computer-controlled allies -----------------------------
 // Allies follow the local player, fight nearby enemies, and revive downed teammates. They feed the same
 // input/actions a human or network player would.
-const COOP_PLAYERS = clamp(Number(new URLSearchParams(location.search).get('coop')) || 1, 1, 4);
+const COOP_PLAYERS = clamp(Number(NET_PARAMS.get('coop')) || 1, 1, 4);
 export function driveBots(dt) {
   for (const s of slots) {
     if (!s.bot) continue;

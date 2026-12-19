@@ -2,7 +2,9 @@
 import { OVERWORLD_WIDTH as W, world } from '../core/constants.js';
 import { hash2 } from '../core/math.js';
 const H = world.h;
+export const reach = { id: 'reach', name: 'Moonglass Reach', x: 10520, y: 7410, rx: 2130, ry: 1490, color: '#baacf8' };
 export const districts = [
+  reach,
   { id: 'salt', name: 'Saltwind Strand', x: 1320, y: 4020, rx: 1230, ry: 860, color: '#68e2e6' },
   { id: 'fen', name: 'Briarfall', x: 6220, y: 5930, rx: 1550, ry: 1060, color: '#ffab46' },
 ];
@@ -11,6 +13,17 @@ export function districtAt(x, y) {
   for (const o of districts)
     if (Math.abs(x - o.x) < 1.15 * o.rx && Math.abs(y - o.y) < 1.15 * o.ry) {
       const a = Math.atan2(y - o.y, x - o.x);
+      if (o === reach) {
+        // A crescent of moor around the inlet on the north side.
+        const v = (x - o.x) / o.rx,
+          u = (y - o.y) / o.ry;
+        if (
+          Math.hypot(v, u + 0.19 * Math.cos(4 * v)) < 0.91 + 0.1 * Math.sin(5 * a) + 0.05 * Math.cos(9 * a) &&
+          Math.hypot(v + 0.19, u + 1.11) > 0.48
+        )
+          return o;
+        continue;
+      }
       if (Math.hypot((x - o.x) / o.rx, (y - o.y) / o.ry) < 1 + 0.09 * Math.sin(a * 5) + 0.06 * Math.sin(a * 8)) return o;
     }
 }

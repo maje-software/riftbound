@@ -17,6 +17,7 @@ import { onGround } from '../world/layers.js';
 import { enemies } from '../world/map.js';
 import { regionAt } from '../world/regions.js';
 import { safeTravel, waypoints } from '../world/waypoints.js';
+import { didDeed } from '../quests/journey.js';
 
 // ---- Shattered Frontiers: shared host simulation, private player progression ----
 export const frontierSites = [
@@ -84,6 +85,7 @@ export function frontierInteract() {
       if (r.fragments.every((x) => x.got)) {
         forEachParticipant(part, () => {
           progress().starfalls++;
+          didDeed('starfall');
           grantCurrency('coin', 8);
           grantCurrency('frostCrystal', 2);
           gainXp(9);
@@ -305,10 +307,11 @@ export function updateFrontiers(dt) {
         if (f.wave >= 3) {
           forEachParticipant(s, () => {
             progress().events[s.id]++;
+            didDeed(s.id);
             gainXp(20);
             grantCurrency('coin', 16);
             grantCurrency(s.material, 5);
-            addRelic(equipmentBases[Math.floor(simRng() * equipmentBases.length)], 'Epic');
+            addRelic(equipmentBases[Math.floor(simRng() * equipmentBases.length)], 'Rare');
             toast(s.title.toUpperCase() + ' · EXPEDITION COMPLETE');
           });
           resetFrontierEvent();

@@ -1,10 +1,32 @@
 // Recorded songs (public/assets/music) that loop in some places instead of the generated theme. They go through the
 // music channel, so the Music volume and the mute (N) apply. A song is downloaded only when you first get there; while it
-// loads, and if it cannot load (the offline single-file build has no songs), the generated theme plays.
+// loads, and if it cannot load, the generated theme plays.
 
 // Where: a theme id from themeAt() in audio/music.js (an instance's name, a region, a district) -> a file.
 const SONGS = {
-  maw: 'bg_deep_below.mp3', // the raid, The Cleansing Maw
+  ember: 'first_light.mp3',
+  plains: 'bg_long_road.mp3',
+  forest: 'the_hollowed_wood.mp3',
+  abyss: 'bg_before_storm.mp3',
+  shadow: 'under_the_black_pines.mp3',
+  pale: 'bg_snowfall.mp3',
+  spore: 'bg_rain_library.mp3',
+  glass: 'the_endless_stair.mp3',
+  cinder: 'ogres_gate.mp3',
+  march: 'the_last_wall.mp3',
+  salt: 'lullaby_lighthouse_keeper.mp3',
+  fen: 'bg_old_map.mp3',
+  hearthmere: 'bg_market.mp3',
+  sun: 'bg_monastery.mp3',
+  moon: 'bg_lanterns.mp3',
+  sky: 'picnic_parade.mp3',
+  deep: 'hollow_house.mp3',
+  verdant: 'bg_unmade_god.mp3',
+  warren: 'bg_clockmaker.mp3',
+  belfry: 'canon_of_the_sunken_bells.mp3',
+  maw: 'bg_deep_below.mp3',
+  mine: 'passacaglia_clockwork_heart.mp3',
+  battle: 'last_man_standing.mp3',
 };
 const LEVEL = 0.4, // every song's volume on the music channel
   FADE_IN = 0.8, // time constants in seconds (about three times as long to the end)
@@ -17,7 +39,7 @@ const songs = new Map(); // file -> { el, gain, ready, failed, from, leaving, ho
 function load(audio, file) {
   let s = songs.get(file);
   if (s) return s;
-  const el = new Audio((import.meta.env?.BASE_URL || './') + 'assets/music/' + file);
+  const el = new Audio(globalThis.__riftArt?.['music-' + file] || (import.meta.env?.BASE_URL || './') + 'assets/music/' + file);
   el.loop = true;
   el.preload = 'auto';
   s = {

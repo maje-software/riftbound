@@ -1,4 +1,7 @@
 // Crafting, enchanting, salvage, quest claims and travel (frontAction).
+import { moonGear, lensCost, masterworks } from './reach.js';
+import { applyTalents } from '../player/talents.js';
+import { refreshAppearance } from '../player/origins.js';
 import { weapons, weaponBase } from '../player/armory.js';
 import { clearControls } from '../core/actions.js';
 import { toast, uiChanged } from '../core/events.js';
@@ -6,13 +9,13 @@ import { simRng } from '../core/seed.js';
 import { bag, gear, player, state } from '../core/state.js';
 import { addRelic, equipmentBases } from './gear.js';
 import { grantCurrency, pay } from './loot.js';
-import { frontQuests, gainXp, progress } from '../player/progress.js';
+import { frontQuests, milestoneXP, gainXp, progress } from '../player/progress.js';
 import { atForge, safeTravel, waypoints } from '../world/waypoints.js';
 
 export const forgeCosts = [
   { coin: 8, bone: 2, hide: 2 },
-  { coin: 18, bone: 4, frostCrystal: 2 },
-  { coin: 36, bone: 6, frostCrystal: 5 },
+  { coin: 32, bone: 9, frostCrystal: 4 },
+  { coin: 190, bone: 32, frostCrystal: 18, trophy: 12 },
 ];
 export function frontAction(a) {
   if (!state.started || state.dead) return;
@@ -37,8 +40,18 @@ export function frontAction(a) {
       const q = frontQuests.find((q) => q.id === a.id);
       if (!q || p.claimed.includes(q.id) || q.value() < q.goal) return;
       p.claimed.push(q.id);
-      gainXp(q.xp);
+      gainXp(milestoneXP(q));
       grantCurrency('coin', q.coins);
+      break;
+    }
+    case 'masterwork': {
+      const pattern = masterworks.find((w) => w.weapon === a.id);
+      if (!pattern || !p.story?.done?.secondmoon || !atForge() || !pay(lensCost)) return;
+      const reward = addRelic({ ...pattern, stats: {} }, 'Legendary');
+      reward.stats = { ...pattern.stats };
+      reward.name = pattern.name;
+      reward.lore = 'A white spark from the Maw, sealed beneath Moonglass.';
+      toast('LEGENDARY · ' + pattern.name.toUpperCase());
       break;
     }
     case 'weapon': {
@@ -52,7 +65,8 @@ export function frontAction(a) {
     case 'craft': {
       const i = a.tier;
       if (!atForge() || !Number.isInteger(i) || !forgeCosts[i] || !pay(forgeCosts[i])) return;
-      addRelic(equipmentBases[Math.floor(simRng() * equipmentBases.length)], ['Rare', 'Epic', 'Legendary'][i]);
+      const pool = [...equipmentBases, ...moonGear];
+      addRelic(pool[Math.floor(simRng() * pool.length)], ['Common', 'Rare', 'Epic'][i]);
       break;
     }
     case 'salvage': {
@@ -74,6 +88,8 @@ export function frontAction(a) {
       it.stats.vitality = (it.stats.vitality || 0) + 4;
       player.shotDamage += 3;
       player.max += 4;
+      applyTalents();
+      refreshAppearance();
       uiChanged('gear');
       break;
     }

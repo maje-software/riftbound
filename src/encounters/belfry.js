@@ -1,4 +1,5 @@
 // The Drowned Belfry. A shared courtyard, twin wardens, then the keeper's alternating peals.
+import { simRng } from '../core/seed.js';
 import { spawnHazard } from '../combat/hazards.js';
 import { pocketAt } from '../core/constants.js';
 import { gameSfx, toast, uiChanged, burst } from '../core/events.js';
@@ -177,8 +178,10 @@ function kill(e) {
     }
     const p = progress();
     didDeed('belfry');
-    if (!p.bosses.includes('belfry')) {
-      p.bosses.push('belfry');
+    if (!p.bosses.includes('belfry')) p.bosses.push('belfry');
+    p.bellRuns = (p.bellRuns || 0) + 1;
+    if (!p.bellWon && (p.bellRuns >= 20 || simRng() < 0.03)) {
+      p.bellWon = true;
       const w = weapons.find((w) => w.id === 'hammer'),
         item = addRelic(weaponBase(w), w.rarity);
       item.name = w.name;
@@ -186,7 +189,7 @@ function kill(e) {
       toast('LEGENDARY · BELL OF THE DROWNED');
     } else {
       grantCurrency('frostCrystal', 3);
-      toast('BELFRY CLEARED · 3 FROSTBOUND CRYSTALS');
+      toast('3 FROSTBOUND CRYSTALS' + (p.bellWon ? '' : ' · BELL ' + p.bellRuns + '/20'));
     }
     gameSfx('victory');
     uiChanged('bag');
@@ -229,6 +232,6 @@ export const belfryFight = {
   names: () => [[belfryGate.x + 600, belfryGate.y + 970, 'DROWNED BELFRY', '#88f6f1']],
   journal: () => ({
     title: 'The Drowned Belfry',
-    text: 'Take the arch on Saltwind Strand, west of the clearing. Cross three halls for a legendary hammer. The keeper’s second peal hits the outer ring.',
+    text: 'Take the arch on Saltwind Strand, west of the clearing. The keeper can drop a Legendary hammer (3%, guaranteed by clear 20). The keeper’s second peal hits the outer ring.',
   }),
 };

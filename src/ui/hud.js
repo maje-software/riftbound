@@ -1,4 +1,8 @@
 // The HUD, derived from state about 10 times a second.
+import { statTotals } from '../player/progress.js';
+import { prettyKey } from './bindings.js';
+import { mastered, releaseReady } from '../player/abilities/hemomancer.js';
+
 import { belfry } from '../encounters/belfry.js';
 import { bells } from '../world/belfry.js';
 import { halls } from '../world/warren.js';
@@ -30,6 +34,7 @@ import { islandAt, windRings } from '../world/sky.js';
 import { frontierHint, openFrontPanel } from './frontierPanel.js';
 import { syncClassHud } from './lobby.js';
 import { arenaHud } from './panels.js';
+import { works } from '../world/works.js';
 
 function updateDungeonHud() {
   const el = document.getElementById('dungeonHud'),
@@ -76,7 +81,9 @@ function mainGoal() {
   if (!side)
     return [
       'Choose a side',
-      'Two armies are fighting over the Rift. Talk to Marshal Voss in Dawnhold and Duchess Ysolde in Veilspire, then join one of them.',
+      'Press ' +
+        prettyKey('m') +
+        ' to visit either capital. Hear Marshal Voss in Dawnhold and Duchess Ysolde in Veilspire before you pledge.',
     ];
   const q = BOOK.find((q) => q.side === side && q.chapter && !story().done[q.id]);
   if (!q)
@@ -87,7 +94,7 @@ function mainGoal() {
   if (ready(q)) return [q.title, `Done. Go back to ${giver}.`];
   return [
     `Chapter ${q.chapter}: ${q.title}`,
-    `Talk to ${giver} in ${side === 'sun' ? 'Dawnhold' : 'Veilspire'}.${player.level < (q.level || 1) ? ` Meant for level ${q.level}; you are ${player.level}.` : ''}`,
+    `Talk to ${giver} in ${side === 'sun' ? 'Dawnhold' : 'Veilspire'}.${player.level < (q.level || 1) ? ` Suggested Lv ${q.level}. Ask your commander for orders or open Q for expeditions.` : ''}`,
   ];
 }
 function sayPurpose() {
@@ -110,10 +117,17 @@ export const skillUI = Array.from(document.querySelectorAll('.skill-slot'), (b, 
 export function updateSkillHud() {
   syncClassHud();
   refreshKeys(skillUI);
+  const haste = 1 + statTotals().haste / 100;
   skills.forEach((sk, i) => {
     const u = skillUI[i],
       cd = state.skillCooldowns[i],
-      slotState = cd > 0 ? 'cooling' : player.energy < sk.cost ? 'no-energy' : 'ready';
+      slotState = releaseReady(i)
+        ? 'ready'
+        : cd > 0
+          ? 'cooling'
+          : player.energy < sk.cost * costFactor(i) * (mastered() ? 0.5 : 1)
+            ? 'no-energy'
+            : 'ready';
     if (slotState !== u.state) {
       const flash = u.state !== '' && slotState === 'ready';
       u.b.classList.remove('cooling', 'no-energy', 'ready', 'ready-flash');
@@ -128,17 +142,24 @@ export function updateSkillHud() {
       u.b.classList.remove('ready-flash');
       u.flashUntil = 0;
     }
-    const num = cd > 0 ? (Math.ceil(cd * 10) / 10).toFixed(1) : slotState === 'no-energy' ? 'LOW' : '';
+    const num = releaseReady(i)
+      ? 'BURST'
+      : cd > 0
+        ? (Math.ceil((cd * 10) / haste) / 10).toFixed(1)
+        : slotState === 'no-energy'
+          ? 'LOW'
+          : '';
     if (num !== u.lastNumber) {
       u.number.textContent = num;
       u.lastNumber = num;
     }
-    const shade = cd > 0 ? `scaleY(${Math.ceil(Math.min(1, cd / (sk.cd * cooldownFactor(i))) * 20) / 20})` : 'scaleY(0)';
+    const shade =
+      !releaseReady(i) && cd > 0 ? `scaleY(${Math.ceil(Math.min(1, cd / (sk.cd * cooldownFactor(i))) * 20) / 20})` : 'scaleY(0)';
     if (shade !== u.lastShade) {
       u.shade.style.transform = shade;
       u.lastShade = shade;
     }
-    const xp = `${Math.round(sk.cost * costFactor(i) * 10) / 10} Ember`;
+    const xp = releaseReady(i) ? 'Release' : Math.round(sk.cost * costFactor(i) * (mastered() ? 0.5 : 1) * 10) / 10 + ' Ember';
     if (xp !== u.lastXp) {
       u.xp.textContent = xp;
       u.lastXp = xp;
@@ -246,6 +267,10 @@ export function renderHud() {
     horrorFill.style.width = (e.hp / e.max) * 100 + '%';
     horrorPhase.textContent = ['', 'I · THE AWAKENING', 'II · THE THOUSAND EYES', 'III · THE END OF ALL THINGS'][e.phase];
   }
+  ritualCount.parentElement.style.display =
+    ritual.state === 'fighting' || ritual.state === 'summoning' || (ritual.awake && ritual.state === 'hunting')
+      ? 'block'
+      : 'none';
   ritualCount.textContent =
     ritual.state === 'summoning'
       ? 'The seal is broken…'
@@ -287,7 +312,7 @@ export function renderHud() {
   updatePaleHud();
   updateFrontierHud();
   updateDungeonHud();
-  document.getElementById('hint').textContent = near;
+  document.getElementById('hint').textContent = (near || '').replace(/\b[EFTQMZ]\b/g, (key) => prettyKey(key.toLowerCase()));
   document.getElementById('hint').classList.toggle('show', !!near);
   document.getElementById('hptext').textContent = `${Math.ceil(player.hp)} / ${player.max}`;
   document.getElementById('health').style.width = (100 * player.hp) / player.max + '%';
@@ -325,6 +350,18 @@ const ISLAND_NAMES = {
   storm: 'Storm island',
 };
 function updateFrontierHud() {
+  if (pocketAt(player.x, player.y) === 'mine') {
+    document.getElementById('frontRegion').textContent = 'CINDERCLOCK WORKS';
+    document.getElementById('frontEvent').textContent =
+      {
+        first: 'Approach the brass dial to the east',
+        levers: 'Pull both levers on the east bank · E',
+        second: 'Cross the bridge to the east',
+        cleared: 'Return through the central lift · E',
+        battle: works.text,
+      }[works.mode] || '';
+    return;
+  }
   if (pocketAt(player.x, player.y) === 'belfry') {
     document.getElementById('frontRegion').textContent = 'THE DROWNED BELFRY';
     document.getElementById('frontEvent').textContent =
@@ -347,7 +384,7 @@ function updateFrontierHud() {
   }
   if (dungeonInside(player.x, player.y)) {
     document.getElementById('frontRegion').textContent = 'THE VERDANT COVENANT';
-    document.getElementById('frontEvent').textContent = 'Instanced dungeon · 25–30';
+    document.getElementById('frontEvent').textContent = 'Dungeon · Scales with you';
     return;
   }
   if (pocketAt(player.x, player.y) === 'maw') {
@@ -355,7 +392,7 @@ function updateFrontierHud() {
     document.getElementById('frontEvent').textContent =
       fights()
         .map((f) => f.status?.())
-        .find(Boolean) || 'Raid · level 40 to 75';
+        .find(Boolean) || 'Raid · Scales with you';
     return;
   }
   document.getElementById('flyHint').hidden = !progress().skyborne && !freeFlight;

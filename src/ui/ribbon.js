@@ -1,4 +1,9 @@
 // Character portrait, quick actions, world directions, cooldown feedback and equipment preview.
+import { refreshMeter } from './meter.js';
+import { prettyKey } from './bindings.js';
+import { ultimates } from '../player/ultimates.js';
+import { crimson, isHemo, mastered, team, allyName } from '../player/abilities/hemomancer.js';
+import { signature } from '../player/signatures.js';
 import { weaponArt } from '../player/armory.js';
 import { icon } from './icons.js';
 import { tracking, showTarget } from './tracker.js';
@@ -31,13 +36,29 @@ export function quickHeal() {
 }
 let lastKeys = '';
 export function refreshKeys(icons) {
-  const keys = icons
-    .map((_, i) => frontSettings.bindings[i + 1])
-    .join('')
-    .toUpperCase();
-  if (lastKeys === keys) return;
-  lastKeys = keys;
+  const keys = icons.map((_, i) => prettyKey(i + 1));
+  const stamp = JSON.stringify(frontSettings.bindings);
+  if (lastKeys === stamp) return;
+  lastKeys = stamp;
+  const fly = el('flyHint'),
+    tips = document.querySelector('#bottom .tips');
+  if (!tips.dataset.keys) {
+    tips.dataset.keys = '1';
+    tips.innerHTML =
+      '<kbd></kbd> or <kbd></kbd> to move<br>Hold <kbd></kbd> to attack &nbsp; <kbd></kbd> interact<br><kbd></kbd> mount &nbsp; <kbd></kbd> dash ';
+    tips.append(fly);
+  }
+  el('openBook').querySelector('kbd').textContent = prettyKey('p');
+  const names = [['w', 'a', 's', 'd'].map(prettyKey).join(' '), ...['mouse2', 'mouse0', 'e', 'z', ' '].map(prettyKey)];
+  tips.querySelectorAll('kbd').forEach((k, i) => (k.textContent = names[i]));
+  el('soundToggle').textContent = el('soundToggle').textContent.split(' · ')[0] + ' · ' + prettyKey('n');
   icons.forEach(({ b }, i) => (b.querySelector('kbd').textContent = keys[i]));
+  for (const [id, key] of Object.entries({ quickHeal: 'r', quickDash: ' ', weaponArt: 'x', signature: 'v', ultimate: 'u' })) {
+    const k = el(id).querySelector('kbd');
+    if (k) k.textContent = prettyKey(key);
+  }
+  for (const [id, key] of Object.entries({ characterPanel: 'c', bagPanel: 'b', talents: 't' }))
+    document.querySelector('[data-ui="' + id + '"] kbd').textContent = prettyKey(key);
 }
 let previous = '';
 export function destinations() {
@@ -113,23 +134,56 @@ function updateBoonPanel() {
   );
 }
 export function updateRibbon() {
+  refreshMeter(frontSettings);
   updateBoonPanel();
   const portrait = el('heroPortrait').firstElementChild;
   if (portrait.dataset.hero !== player.classId) portrait.dataset.hero = player.classId || 'warrior';
   write('heroName', localSlot.name);
   write('heroClass', classOf().name);
   write('potionCount', bag.filter(potion).length);
-  const [art, desc, num, cd] = weaponArt(),
-    b = el('weaponArt');
-  if (b.dataset.name !== art) {
-    b.dataset.name = art;
-    b.innerHTML = icon(num) + '<em id="artCount"></em><kbd>X</kbd>';
-    b.dataset.tip = art + ' · 14 Ember · ' + cd + 's · ' + desc;
-    b.setAttribute('aria-label', b.dataset.tip);
+  updateCrimsonPanel();
+  const ult = el('ultimate'),
+    [name, description, artNo, color] = ultimates[player.classId] || ultimates.warrior,
+    rem = (player.ultReady || 0) - state.time;
+  if (ult.dataset.name !== name) {
+    ult.dataset.name = name;
+    ult.dataset.tip = name + ' · Ultimate · 60s · ' + description;
+    ult.setAttribute('aria-label', ult.dataset.tip);
+    ult.innerHTML = icon(artNo) + '<em id="ultCount"></em><kbd>' + prettyKey('u') + '</kbd>';
+    ult.style.setProperty('--tone', color);
   }
-  const left = (player.artReady || 0) - state.time;
-  b.classList.toggle('spent', left > 0 || player.energy < 14);
-  write('artCount', left > 0 ? left.toFixed(1) : '');
+  ult.classList.toggle('spent', rem > 0);
+  write('ultCount', rem > 0 ? Math.ceil(rem) : '');
+  const focus = signature(),
+    slot = el('signature'),
+    wait = (player.sigReady || 0) - state.time;
+  const id = (focus ? focus.id + focus.cd : 'blank') + prettyKey('t') + prettyKey('v');
+  if (slot.dataset.name !== id) {
+    slot.dataset.name = id;
+    slot.innerHTML = icon(focus?.art[2] ?? 7) + '<em id="sigCount"></em><kbd>' + prettyKey('v') + '</kbd>';
+    slot.dataset.tip = focus
+      ? focus.art[0] + ' · ' + focus.name + ' · 18 Ember · ' + focus.cd + 's · ' + focus.art[1]
+      : 'Open talents with ' + prettyKey('t') + ' and spend a point to unlock your ' + prettyKey('v') + ' ability.';
+    slot.style.setProperty('--tone', focus?.color || '#82745a');
+    slot.setAttribute('aria-label', slot.dataset.tip);
+  }
+  slot.classList.toggle('spent', !focus || wait > 0 || player.energy < 18);
+  write('sigCount', !focus ? prettyKey('t') : wait > 0 ? wait.toFixed(1) : '');
+  const b = el('weaponArt'),
+    artInfo = weaponArt();
+  b.hidden = !artInfo;
+  if (artInfo) {
+    const [art, desc, num, cd] = artInfo;
+    if (b.dataset.name !== art) {
+      b.dataset.name = art;
+      b.innerHTML = icon(num) + '<em id="artCount"></em><kbd>' + prettyKey('x') + '</kbd>';
+      b.dataset.tip = art + ' · 14 Ember · ' + cd + 's · ' + desc;
+      b.setAttribute('aria-label', b.dataset.tip);
+    }
+    const left = (player.artReady || 0) - state.time;
+    b.classList.toggle('spent', left > 0 || player.energy < 14);
+    write('artCount', left > 0 ? left.toFixed(1) : '');
+  }
   const points = unspent();
   write('unspent', points > 0 ? points : '');
   el('quickHeal').classList.toggle('spent', !bag.some(potion));
@@ -155,7 +209,12 @@ function doll() {
   g.translate(231, 365);
   g.scale(5.5, 5.5);
   const t = performance.now() / 1000;
-  paintHero(g, { ...player, face: 0.49, walkCycle: 0, walkBlend: 0, swordSwing: 0 }, t, -0.54 + 0.045 * Math.sin(t * 3));
+  paintHero(
+    g,
+    { ...player, face: 0.49, walkCycle: 0, walkBlend: 0, swordSwing: 0 },
+    t,
+    (isHemo() ? 0.26 : -0.54) + 0.045 * Math.sin(t * 3),
+  );
   dollFrame = requestAnimationFrame(doll);
 }
 export function setupRibbon() {
@@ -167,6 +226,12 @@ export function setupRibbon() {
     showTarget(null, pin);
     pin.at = null;
   };
+  el('ultimate').onclick = () => queueAction({ type: 'ultimate' });
+  el('sworn').onclick = (e) => {
+    const b = e.target.closest('button');
+    if (b) queueAction({ type: 'focus', index: Number(b.dataset.ally) });
+  };
+  el('signature').onclick = () => queueAction({ type: signature() ? 'signature' : 'openTalents' });
   el('weaponArt').onclick = () => queueAction({ type: 'weapon' });
   el('quickHeal').onclick = quickHeal;
   el('quickDash').onclick = () => queueAction({ type: 'dash' });
@@ -181,4 +246,57 @@ export function setupRibbon() {
     if (ui === 'talents') queueAction({ type: 'openTalents' });
     else togglePanel(ui);
   });
+}
+
+function updateCrimsonPanel() {
+  const view = el('sworn'),
+    c = isHemo() ? crimson() : null;
+  view.hidden = !isHemo() || !state.started || state.dead || state.won;
+  if (view.hidden) return;
+  const group = team();
+  if (!view.firstChild || view.querySelectorAll('button').length !== group.length + 1)
+    view.innerHTML =
+      '<strong>Blood Energy</strong><small></small>' +
+      ['Smart', ...group.map(() => '')]
+        .map((n, i) => '<button data-ally="' + (i - 1) + '"><b>' + n + '</b><span></span></button>')
+        .join('') +
+      '<small></small>';
+  const rows = view.querySelectorAll('button'),
+    status = view.querySelectorAll('small');
+  view.querySelector('strong').textContent = 'Blood Energy · ' + Math.floor(c.affinity) + ' / 100';
+  status[0].textContent = mastered() ? 'Mastery ready · Half cost' : 'Mastery · ' + c.casts + ' / 4';
+  rows.forEach((btn, i) => {
+    const ally = group[i - 1];
+    btn.classList.toggle('focus', i - 1 === c.focus);
+    const span = btn.querySelector('span');
+    if (!i) {
+      span.textContent = prettyKey('tab') + ' · cycle';
+      return;
+    }
+    if (!ally) return;
+    btn.querySelector('b').textContent = allyName(ally).slice(0, 16);
+    btn.title = allyName(ally);
+    if (Math.hypot(player.x - ally.x, player.y - ally.y) > 560) {
+      span.textContent = 'Out of range';
+      btn.style.setProperty('--life', '0%');
+      return;
+    }
+    span.textContent =
+      ally.hp > 0
+        ? Math.ceil(ally.hp) + ' / ' + Math.ceil(ally.max) + (ally.shell ? ' +' + Math.ceil(ally.shell) : '')
+        : ally.backAt
+          ? 'Down · ' + Math.ceil(ally.backAt - state.time)
+          : 'Down';
+    btn.style.setProperty('--life', (100 * ally.hp) / ally.max + '%');
+  });
+  const secs = (n) => Math.ceil(n - state.time) + 's';
+  status[1].textContent =
+    [
+      c.stream && 'Stream ' + secs(c.stream.end),
+      c.bond && 'Bond ' + secs(c.bond.end),
+      c.bank && 'Stored ' + Math.floor(c.bank.stored) + ' · ' + prettyKey('5') + ' to burst',
+      c.eclipse > state.time && 'Eclipse ' + secs(c.eclipse),
+    ]
+      .filter(Boolean)
+      .join(' · ') || 'Aim or select an ally';
 }

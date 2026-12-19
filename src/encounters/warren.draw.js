@@ -180,7 +180,7 @@ export function drawWarren() {
   drawParty();
   g.restore();
 }
-// Pip Wickthief: a stub of a candle with a flame far too big for it, a stolen wick in its fists.
+// Tallow Wickthief: a stub of a candle with a flame far too big for it, a stolen wick in its fists.
 function pip(e, t) {
   const hop = e.hop ? Math.sin(Math.min(1, 1 - e.hop.t / 0.95) * Math.PI) * 60 : 0,
     squash = 1 + Math.sin(t * 9) * 0.05;
@@ -225,7 +225,7 @@ function pip(e, t) {
   }
   poly('#1a0f08', [-5, -11, 5, -11, 0, -6], null);
 }
-// A moth: Lumen white-gold, Umbra violet and starry. The wings beat fast; eyespots glow.
+// A moth: Lumen white-gold, Dusksilk violet and starry. The wings beat fast; eyespots glow.
 function moth(e, t, dark) {
   const flap = Math.abs(Math.sin(t * 16 + e.seed)),
     wing = dark ? '#3a2266' : '#fff0c0',
@@ -257,7 +257,7 @@ function moth(e, t, dark) {
     disc(s * 2.5, -12, 1.8, dark ? '#d9b8ff' : '#3a2414', null);
   }
 }
-// The Brass Wren: a clockwork bird with a spinning gear in its chest and a fan of blade feathers.
+// The Brass Kestrel: a clockwork bird with a spinning gear in its chest and a fan of blade feathers.
 function wren(e, t) {
   const diving = !!e.hop,
     flap = diving ? 0.15 : Math.abs(Math.sin(t * 10)),

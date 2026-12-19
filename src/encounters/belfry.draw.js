@@ -1,4 +1,5 @@
 // A tidal chapel of brass and slate. The wardens swing their bells before each peal.
+import { censer } from '../render/regalia.js';
 import { cam, ctx as g, W, H } from '../render/canvas.js';
 import { glow, plaque } from '../render/landscape.js';
 import { drawCombat, drawParty } from '../render/actors.js';
@@ -154,6 +155,7 @@ export function drawBellGuard(e) {
   g.translate(0, Math.sin(t * 2.8 + e.seed) * 3 - 5);
   if (e.hit > 0.04) g.globalAlpha = 0.65;
   const cloth = boss ? '#854034' : e.role === 1 ? '#593a74' : '#195564';
+  if (boss) censer(wind);
   poly(cloth, [-21, -51, 21, -51, 34, 1, 11, -6, 0, 6, -18, -3, -37, 3]);
   poly('#122937', [-17, -38, 15, -38, 7, -6, -6, -1]);
   for (const d of [-1, 1]) {

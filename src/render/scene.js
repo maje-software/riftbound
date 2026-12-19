@@ -1,4 +1,5 @@
 // draw(): the whole frame, in order. Minimap and vignette.
+import { details } from './field.js';
 import { drawBelfry } from '../encounters/belfry.draw.js';
 import { drawWarren } from '../encounters/warren.draw.js';
 import { warrenGate } from '../world/warren.js';
@@ -32,6 +33,8 @@ import { drawCloudVeil, drawSkyScene } from './sky.js';
 import { drawFloatingMonument, drawWeirdTree } from './trees.js';
 import { drawTravellers } from './war.js';
 import { drawLightning, drawWeather } from './weather.js';
+import { hatch } from '../world/works.js';
+import { worksScene } from '../encounters/works.draw.js';
 
 // Trees never change after the map is built, so the ones that are drawn at all (not at sea, not on a dungeon gate) are
 // sorted once into a grid of cells; each frame looks only at the cells in view, in the trees' original order.
@@ -41,6 +44,7 @@ function treesInView() {
   if (!treeGrid) {
     treeGrid = new Map();
     trees.forEach((t, i) => {
+      if (Math.hypot(t.x - hatch.x, t.y - hatch.y) < 146) return;
       if (atSea(t.x, t.y) || Math.hypot(t.x - belfryGate.x, t.y - belfryGate.y) <= 98) return;
       if (Math.hypot(t.x - warrenGate.x, t.y - warrenGate.y) <= 140) return;
       const k = Math.floor(t.x / CELL) * 4096 + Math.floor(t.y / CELL);
@@ -72,6 +76,11 @@ function abyssClear(i, x, y, r) {
   return ok;
 }
 export function draw() {
+  if (pocketAt(player.x, player.y) === 'mine') {
+    worksScene();
+    drawVignette();
+    return;
+  }
   if (pocketAt(player.x, player.y) === 'belfry') {
     drawBelfry();
     drawVignette();
@@ -111,6 +120,7 @@ export function draw() {
   drawContinuousGround();
   drawRivers();
   drawRelief();
+  details();
   drawCity();
   drawEmberwatch();
   if (Math.abs(dungeonEntrance.x - cam.x - W / 2) < W / 2 + 400 && Math.abs(dungeonEntrance.y - cam.y - H / 2) < H / 2 + 480)
@@ -193,16 +203,12 @@ export function draw() {
   ctx.fillStyle = '#b9c0c8';
   ctx.font = 'bold 19px Georgia';
   ctx.textAlign = 'center';
-  if (inView(far(720), far(1295) - 1200, 140)) ctx.fillText('STORM-WORN PLAINS', far(720), far(1295) - 1200);
 
   ctx.save();
   ctx.font = 'bold 18px Georgia';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f0c77f';
-  if (inView(far(3950), far(1810) - 1690, 150)) ctx.fillText('EMBERFALL', far(3950), far(1810) - 1690);
-  if (inView(far(4440), far(3095) - 1735, 150)) ctx.fillText('THE ASHEN KEEP', far(4440), far(3095) - 1735);
   ctx.fillStyle = '#b7cad8';
-  if (inView(far(3610), far(4340) - 1200, 150)) ctx.fillText('THE DROWNED HOLLOW', far(3610), far(4340) - 1200);
   ctx.restore();
 
   ctx.restore();

@@ -68,7 +68,7 @@ export const VEIL = [
       'One person wrote all of these. None of it came from our families. I’ve read these letters out loud to widows, for nine years, and I told them it was real.',
       'I’ll have to tell the Duchess. You can have my lantern. I won’t be going up to those stones again.',
     ],
-    reward: { xp: 130, coin: 80, marks: 10, crystal: 6, relic: ['offhand', 'Lantern of the Last Letter', 'Epic'] },
+    reward: { xp: 130, coin: 80, marks: 10, crystal: 6, relic: ['offhand', 'Lantern of the Last Letter', 'Rare'] },
   },
   {
     id: 'veil4',
@@ -91,7 +91,7 @@ export const VEIL = [
       'I tried something tonight. I wrote to my husband and asked him what he called me at our wedding. He answered, “Something lovely, I’m sure.” He called me a menace, in front of my mother, and he was terribly proud of it.',
       'So whoever it is, they never met him. Here, take these boots. I danced in them that day, and I don’t want to look at them just now.',
     ],
-    reward: { xp: 170, coin: 100, marks: 16, relic: ['legs', 'Dancing Boots of the Menace', 'Epic'] },
+    reward: { xp: 170, coin: 100, marks: 16, relic: ['legs', 'Dancing Boots of the Menace', 'Rare'] },
   },
   {
     id: 'veil5',
@@ -180,7 +180,7 @@ export const VEIL = [
       'I have the creature’s name as well. It was in my oldest book, on a page that somebody had tried to cut out. It’s called Seraphel.',
       'The Duchess is waiting for you. She’s wearing armour over her ball gown. I did advise against it.',
     ],
-    reward: { xp: 360, coin: 220, marks: 20, mote: 3, relic: ['chest', 'Gown of the Last Dance', 'Legendary'] },
+    reward: { xp: 360, coin: 220, marks: 20, mote: 3, relic: ['chest', 'Gown of the Last Dance', 'Epic'] },
   },
   {
     id: 'veil8',
@@ -207,7 +207,7 @@ export const VEIL = [
       marks: 60,
       mote: 10,
       title: 'Veilkeeper',
-      relic: ['mainhand', 'The Answered Prayer', 'Legendary'],
+      relic: ['mainhand', 'The Answered Prayer', 'Epic'],
     },
   },
 ];

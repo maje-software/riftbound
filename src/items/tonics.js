@@ -16,7 +16,7 @@ export const TONICS = {
     desc: '+15 haste and +8% walking speed for five minutes',
     give: { haste: 15, walk: 8 },
   },
-  wisdom: { name: 'Elixir of Remembering', icon: '✺', desc: '+120 XP. You remember things that you never did', xp: 120 },
+  wisdom: { name: 'Elixir of Remembering', icon: '✺', desc: '+24 XP. You remember things that you never did', xp: 24 },
   milk: { name: 'Contraband Milk', icon: '🥛', desc: 'Heals 10%. Moustache for five minutes', heal: 0.1, give: { defense: 1 } },
 };
 export function giveTonic(id) {
@@ -47,7 +47,7 @@ export function drink(i) {
     if (wait > 0 && wait <= 12) return toast(`YOU CANNOT DRINK AGAIN FOR ${wait} SECONDS`);
     if (player.hp >= player.max && !t.give) return;
     player.drankAt = state.time;
-    player.hp = Math.min(player.max, player.hp + player.max * t.heal);
+    receiveHealing(player.max * t.heal);
   }
   if (t.give) (progress().tonics ??= {})[it.tonic] = state.time + MINUTES * 60;
   if (t.xp) gainXp(t.xp);
@@ -63,3 +63,5 @@ export function tonicGives(what) {
   for (const id in on) if (on[id] > state.time && on[id] < state.time + MINUTES * 60 + 5) sum += TONICS[id].give?.[what] || 0;
   return sum;
 }
+
+import { receiveHealing } from '../player/abilities/hemomancer.js';

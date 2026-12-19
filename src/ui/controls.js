@@ -1,4 +1,5 @@
 // Keyboard, mouse and touch input.
+import { actionKey, relayPointer } from './bindings.js';
 import { saveCampaign } from '../save/campaign.js';
 import { quickHeal } from './ribbon.js';
 import { initAudio, toggleGameAudio } from '../audio/audio.js';
@@ -11,7 +12,7 @@ import { input, mouseWorld, player, slots, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { chooseOrigin } from '../player/origins.js';
 import { cam, canvas, zoom } from '../render/canvas.js';
-import { openPausedOptions, frontSettings, persistFrontSettings, logicalKey } from './frontierPanel.js';
+import { openPausedOptions, frontSettings, persistFrontSettings } from './frontierPanel.js';
 import { profile } from './lobby.js';
 import { waitingForMenu, activePanel, renderBag, renderGear, togglePanel } from './panels.js';
 import { clampY } from '../world/layers.js';
@@ -30,7 +31,7 @@ export const start = () => {
   initAudio();
   opening.style.display = 'none';
   opening.setAttribute('aria-hidden', 'true');
-  toast('THE HOLLOW AWAITS');
+  toast('EMBERWATCH · MEET WARDEN HALE AT THE FIRE');
 };
 const startButton = document.getElementById('start');
 function updateAim(e) {
@@ -57,7 +58,11 @@ export function setupControls() {
   });
   addEventListener('keydown', (e) => {
     if (e.target && e.target.tagName === 'INPUT') return;
-    let k = logicalKey(e.key);
+    let k = actionKey(e);
+    if (k === 'unbound') return;
+    if (state.started && ['tab', ' ', 'arrowup', 'arrowdown', 'arrowright', 'arrowleft', 'enter'].includes(e.key.toLowerCase()))
+      e.preventDefault();
+    if (state.started && (e.ctrlKey || e.altKey || e.metaKey || e.key.startsWith('F'))) e.preventDefault();
     if (document.getElementById('overlay').style.display !== 'none') {
       if (e.target.tagName === 'BUTTON' && k !== 'escape') return;
       if (!e.repeat && (k === 'enter' || k === ' ' || k === 'escape')) {
@@ -96,6 +101,11 @@ export function setupControls() {
       return;
     }
     if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
+    if (k === '=' || k === '-') {
+      frontSettings.cameraZoom = clamp(Math.round((frontSettings.cameraZoom + (k === '=' ? 0.08 : -0.08)) * 100) / 100, 0.8, 1.7);
+      persistFrontSettings();
+      return;
+    }
     input.keys[k] = true;
     if (k === ' ' || k === 'shift') {
       if (!e.repeat) queueAction({ type: 'dash', allowSkip: k === ' ' });
@@ -110,6 +120,12 @@ export function setupControls() {
     if (k === 'l') queueAction({ type: 'debugStrike', x: mouseWorld.x, y: mouseWorld.y });
     if (k === 'k' && !e.repeat) queueAction({ type: 'godMode' });
     if ((k === 'e' || k === 'enter') && !e.repeat) queueAction({ type: 'interact' });
+    if (k === 'mouse0') input.holdAttack = true;
+    if (k === 'mouse2' && !e.repeat)
+      queueAction({ type: 'moveTo', x: clamp(mouseWorld.x, player.r, world.w - player.r), y: clampY(mouseWorld.y, player.r) });
+    if (!e.repeat && k === 'tab') queueAction({ type: 'focus' });
+    if (!e.repeat && k === 'u') queueAction({ type: 'ultimate' });
+    if (!e.repeat && k === 'v') queueAction({ type: 'signature' });
     if (!e.repeat && k === 'x') queueAction({ type: 'weapon' });
     if (!e.repeat && k === 'r') quickHeal();
     if (!e.repeat && k === 'z') queueAction({ type: 'mount' });
@@ -127,7 +143,7 @@ export function setupControls() {
       document.getElementById('overlay').removeAttribute('aria-hidden');
       document.getElementById('overlay').style.display = 'grid';
       document.getElementById('card').innerHTML =
-        `<div class="eyebrow">${state.started ? 'IN GAME' : 'PAUSED'}</div><h1>RIFT<span>BOUND</span></h1><p>${state.started ? 'Your party is still in the world.' : 'The Hollow can wait.'}</p><button id="resume">RETURN TO THE HOLLOW</button><button id="pauseOptions">OPTIONS</button>${NET.role !== 'guest' ? '<button id="quickSave">SAVE CAMPAIGN</button>' : ''}` +
+        `<div class="eyebrow">${state.started ? 'IN GAME' : 'PAUSED'}</div><h1>RIFT<span>BOUND</span></h1><p>${state.started ? 'Your party is still in the world.' : 'Your adventure is saved locally.'}</p><button id="resume">RESUME ADVENTURE</button><button id="pauseOptions">OPTIONS</button>${NET.role !== 'guest' ? '<button id="quickSave">SAVE CAMPAIGN</button>' : ''}` +
         (NET.role !== 'solo'
           ? '<div style="margin-top:12px"><button id="leaveGame" class="secondary" type="button">LEAVE GAME</button></div>'
           : '');
@@ -152,7 +168,12 @@ export function setupControls() {
       };
     }
   });
-  addEventListener('keyup', (e) => (input.keys[logicalKey(e.key)] = false));
+  addEventListener('keyup', (e) => {
+    const k = actionKey(e);
+    input.keys[k] = false;
+    if (k === 'mouse0') input.holdAttack = false;
+  });
+  const mouseKeys = new Map();
   document.querySelectorAll('.skill-slot').forEach((b) => {
     b.addEventListener('click', () => {
       queueAction({ type: 'cast', slot: Number(b.dataset.skill) });
@@ -203,10 +224,12 @@ export function setupControls() {
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('pointermove', (e) => {
     updateAim(e);
-    if (input.holdAttack && !(e.buttons & 1)) input.holdAttack = false;
   });
   addEventListener('pointerup', (e) => {
-    if (e.button === 0) input.holdAttack = false;
+    const k = mouseKeys.get(e.button);
+    if (k === 'mouse0') input.holdAttack = false;
+    else if (k) relayPointer(k, false);
+    mouseKeys.delete(e.button);
   });
   addEventListener('pointercancel', () => (input.holdAttack = false));
   canvas.addEventListener('pointerleave', () => (input.holdAttack = false));
@@ -219,11 +242,14 @@ export function setupControls() {
     updateAim(e);
     const sx = mouseWorld.x,
       sy = mouseWorld.y;
-    if (e.button === 2) {
+    e.preventDefault();
+    const key = actionKey(e);
+    mouseKeys.set(e.button, key);
+    if (key === 'mouse2') {
       queueAction({ type: 'moveTo', x: clamp(sx, player.r, world.w - player.r), y: clampY(sy, player.r) });
-    } else if (e.button === 0) {
+    } else if (key === 'mouse0') {
       input.holdAttack = true;
       queueAction({ type: 'attack', aim: { x: sx, y: sy } });
-    }
+    } else if (key !== 'unbound') relayPointer(key, true);
   });
 }

@@ -142,7 +142,7 @@ export function setupCaves() {
       };
     if (h.kind !== 'entrance') {
       const at = h.kind === 'lake' ? onFoot() : { x: h.x, y: h.y - 30 };
-      chests.push({ ...at, rarity: vault ? 'Legendary' : 'Epic', opened: false, legacyId });
+      chests.push({ ...at, rarity: vault ? 'Rare' : 'Common', opened: false, legacyId });
       const hard = 1 + h.x / 24000;
       for (let k = 0; k < (vault ? 1 : 4); k++) {
         const p = onFoot(),

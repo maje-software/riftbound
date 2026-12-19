@@ -1,4 +1,5 @@
 // Everything that moves or can be picked up, on any layer: creatures, shots, loot, numbers, players, traders and chests.
+import { drawSworn, drawBloodMagic } from './crimson.js';
 import { wagon } from './landscape.js';
 // inView(x, y, pad) says what is on the screen.
 import {
@@ -219,6 +220,7 @@ function drawRider() {
 }
 // Teammates first, the local player on top. In multiplayer every player stands on a ring of their colour.
 export function drawParty() {
+  drawSworn();
   if (slots.length > 1) for (const s of slots) if (!s.sim.dead || s.sim.downed) drawPlayerRing(s);
   for (const s of slots)
     if (s !== localSlot)
@@ -228,6 +230,7 @@ export function drawParty() {
       });
   drawInFlight(drawRider);
   drawMounting();
+  drawBloodMagic();
   if (state.downed) drawPlayerOverlay(localSlot);
 }
 export function drawTradersAndChests(inView) {

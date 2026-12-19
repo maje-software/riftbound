@@ -12,6 +12,9 @@ import { enemies } from '../world/map.js';
 
 // speed: percent faster than walking. look: render/horses.js.
 export const MOUNTS = {
+ glasswing:{name:'Tavi’s Glasswing',look:'glasswing',speed:65,from:'Tavi Reed in Moonglass Reach · The Second Moon'},
+ boar:{name:'Briarback Tusker',look:'boar',speed:56,from:'Farrier Dunstan · 95 coins and 15 hides'},
+ lynx:{name:'Nightglass Lynx',look:'lynx',speed:76,from:'Farrier Dunstan · 18 trophies and 140 coins'},
   courser: { name: 'Hearthmere Courser', look: 'courser', speed: 45, from: 'Farrier Dunstan in Hearthmere' },
   ember: { name: 'Cinder, the Ember Mare', look: 'ember', speed: 65, from: 'the story of the Dawnward Legion, chapter 5' },
   veil: { name: 'Left Ear, the Veil Hart', look: 'veil', speed: 65, from: 'the story of the Veilborn Court, chapter 5' },

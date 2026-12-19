@@ -69,28 +69,28 @@ const namedRelics = {
     name: 'Crown of the Thousand Eyes',
     icon: '◉',
     stats: { vitality: 14, attack: 6, crit: 8 },
-    rarity: 'Epic',
+    rarity: 'Rare',
   },
   blood: {
     equipSlot: 'chest',
     name: 'Amathis’s Crimson Mantle',
     icon: '⬟',
     stats: { vitality: 18, attack: 8, defense: 7 },
-    rarity: 'Legendary',
+    rarity: 'Epic',
   },
   matriarch: {
     equipSlot: 'chest',
     name: 'Rimeplate of the Matriarch',
     icon: '⬢',
     stats: { vitality: 24, attack: 6, defense: 10 },
-    rarity: 'Legendary',
+    rarity: 'Epic',
   },
   maw: {
     equipSlot: 'offhand',
     name: 'Halo of the Unfinished',
     icon: '☼',
     stats: { vitality: 50, attack: 30, defense: 12, crit: 8 },
-    rarity: 'Legendary',
+    rarity: 'Epic',
   },
   void: { equipSlot: 'mainhand', name: 'Singularity Edge', icon: '⚔', stats: { attack: 20, haste: 9 }, rarity: 'Legendary' },
 };
@@ -102,6 +102,12 @@ export function bossRelic(id) {
   pleases('boss');
   if (p.bosses.includes(id) && id !== 'void') return;
   if (!p.bosses.includes(id)) p.bosses.push(id);
+  if (id === 'void' && p.edgeWon) return;
+  if (id === 'void' && p.voidWins < 12 && simRng() >= 0.025) {
+    if (p.voidWins === 1) addRelic(base, 'Rare');
+    return;
+  }
+  if (id === 'void') p.edgeWon = true;
   const it = addRelic(base, base.rarity);
   it.name = base.name;
   it.set = 'Covenant of the Abyss';
@@ -111,8 +117,10 @@ export function bossRelic(id) {
 export function usePotion(i) {
   if (bag[i]?.tonic) return drink(i);
   if (!state.started || state.dead || !Number.isInteger(i) || bag[i]?.id !== 'item_potion_001' || player.hp >= player.max) return;
-  player.hp = Math.min(player.max, player.hp + 30);
+  receiveHealing(30);
   bag.splice(i, 1);
   uiChanged('bag');
   gameSfx('heal');
 }
+
+import { receiveHealing } from '../player/abilities/hemomancer.js';

@@ -274,8 +274,8 @@ export function drawGate(x, y) {
   ctx.fillStyle = '#d4f5b5';
   ctx.fillText('THE VERDANT COVENANT', 0, -308);
   ctx.font = 'bold 11px system-ui';
-  ctx.strokeText('DUNGEON · RECOMMENDED 25–30', 0, -291);
-  ctx.fillText('DUNGEON · RECOMMENDED 25–30', 0, -291);
+  ctx.strokeText('DUNGEON · SCALES WITH YOU', 0, -291);
+  ctx.fillText('DUNGEON · SCALES WITH YOU', 0, -291);
   ctx.restore();
 }
 // Covenant Warden: bark armour and antlers, with a spear or a bow.

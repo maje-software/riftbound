@@ -36,7 +36,7 @@ try {
   await host.evaluate(() => {
     const P = __riftboundDebug.peek();
     const guest = P.slots.find((s) => s.remote);
-    guest.avatar.level = 26; // 25 talent points (one per level from level 2)
+    guest.avatar.level=25; // One point per level, including the first.
   });
   await guest.waitForFunction(() => document.getElementById('unspent').textContent === '25');
   await guest.keyboard.press('t');
@@ -66,7 +66,8 @@ try {
   await guest.keyboard.press('Escape');
   await guest.waitForFunction(() => document.getElementById('talents').style.display === 'none');
   await guest.keyboard.press('x');
-  await host.waitForFunction(() => __riftboundDebug.peek().slots.find((s) => s.remote).avatar.artReady > 0);
+  assert.ok(await guest.$eval('#weaponArt',b=>b.hidden));
+  await host.evaluate(()=>{for(const s of __riftboundDebug.peek().slots)s.progress.bellRuns=19});
   await host.evaluate(() => {
     const P = __riftboundDebug.peek();
     for (const s of P.slots)
@@ -124,8 +125,11 @@ try {
     D.act({ type: 'equip', index: D.peek().bag.findIndex((o) => o.weapon === 'hammer') });
   });
   await guest.waitForFunction(() => document.getElementById('weaponArt').dataset.name === 'Death knell');
-  await Promise.all([host, guest].map((p) => p.keyboard.press('e')));
-  await host.waitForFunction(() => __riftboundDebug.peek().belfry.mode === 'idle');
+  assert.ok(await host.evaluate(()=>!__riftboundDebug.peek().slots.find(s=>s.remote).avatar.artReady));
+  await guest.keyboard.press('x');
+  await host.waitForFunction(()=>__riftboundDebug.peek().slots.find(s=>s.remote).avatar.artReady>0);
+  await Promise.all([host,guest].map(p=>p.keyboard.press('e')));
+  await host.waitForFunction(()=>__riftboundDebug.peek().belfry.mode==='idle');
   assert.deepEqual(errors, []);
   console.log('Talent prerequisites, guest weapon art, three rooms, shared clear and individual rewards passed.');
 } finally {

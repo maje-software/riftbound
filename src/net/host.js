@@ -1,4 +1,5 @@
 // Host: receiving guests, building and sending snapshots.
+import { writeMagic } from '../player/abilities/hemomancer.js';
 import { queueAction } from '../core/actions.js';
 import { OVERWORLD_WIDTH, pocketAt, world } from '../core/constants.js';
 import { emit } from '../core/events.js';
@@ -207,6 +208,10 @@ function buildSnapshot(g, events) {
     for (const k in s.avatar) {
       if (own && OWN_AVATAR_SKIP.has(k)) continue;
       av[k] = compact(s.avatar[k]);
+    }
+    if (s.avatar.classId === 'hemomancer') {
+      const magic = enc.diff('blood' + s.id, compact(writeMagic(s)));
+      if (magic) p.magic = magic;
     }
     const da = enc.diff('a' + s.id, av);
     if (da) p.a = da;

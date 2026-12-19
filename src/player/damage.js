@@ -7,6 +7,7 @@ import { endScreen } from './death.js';
 import { unreachable } from './flight.js';
 import { dismount, fought } from './mounts.js';
 import { statTotals } from './progress.js';
+import { eclipseActive, applyShell } from './abilities/hemomancer.js';
 import { talentGives } from './talents.js';
 
 // Every hit on the player goes through here: HP, invulnerability frames, feedback, death.
@@ -50,6 +51,7 @@ export function struck() {
 // What is left of a hit after guard, banner, defense and the mage's shield (which it uses up).
 export function reduceIncoming(d) {
   d = trialDefense(d);
+  if (eclipseActive()) d *= 0.7;
   if (player.guardUntil > state.time) d *= 0.78;
   if (player.bannerUntil > state.time) d *= 0.8;
   d = (d * 100) / (100 + Math.max(0, statTotals().defense) * 2);
@@ -60,5 +62,5 @@ export function reduceIncoming(d) {
     player.barrier -= absorbed;
     d -= absorbed;
   }
-  return d;
+  return applyShell(player, d);
 }

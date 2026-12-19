@@ -11,11 +11,25 @@ import { bossRelic } from '../items/gear.js';
 import { hurtPlayer } from '../player/damage.js';
 import { gainXp } from '../player/progress.js';
 import { enemies } from '../world/map.js';
+import { sealSite } from '../world/map.js';
 
 // One-time optional world boss.
-export const ritual = { kills: 0, state: 'hunting', age: 0, x: 0, y: 0, entity: null, marks: [], flash: 0, after: 0 };
+export const nearSeal = (a = player, r = 620) => Math.hypot(a.x - sealSite.x, a.y - sealSite.y) < r;
+export const ritual = {
+  awake: false,
+  kills: 0,
+  state: 'hunting',
+  age: 0,
+  x: 0,
+  y: 0,
+  entity: null,
+  marks: [],
+  flash: 0,
+  after: 0,
+};
 export function recordMonkeyKill(increment = true) {
-  if (increment) ritual.kills++;
+  if (!ritual.awake || !nearSeal()) return;
+  if (increment) ritual.kills = Math.min(10, 1 + ritual.kills);
   if (ritual.state !== 'hunting') return;
 
   if (ritual.kills < 10 || encounterActive() || player.x >= whiteBorder || state.time < state.ritualRetryAt) return;
@@ -198,8 +212,22 @@ export function tickRitualMarks(dt) {
 
 export const ritualFight = {
   id: 'ritual',
+  hint: () =>
+    ritual.state === 'hunting' && !ritual.awake && nearSeal(player, 85) ? 'E · BEGIN THE FORBIDDEN RITE · TEN HOUNDS' : '',
+  start() {
+    if (encounterActive() || !nearSeal(player, 85) || ritual.state !== 'hunting') return;
+    ritual.awake = true;
+    state.dogmonkeyWaveIn = 1.4;
+    toast('STAY WITHIN THE VIOLET SEAL · KILL TEN HOUNDS');
+    gameSfx('horn');
+  },
+  journal: () => ({
+    title: 'The Violet Seal',
+    text: 'Captain Elira in Hearthmere knows the way. Press E at the seal and hunt ten hounds nearby to bring out N’Zhaloth. Leave to stop the waves. Return and press E to resume.',
+  }),
   busy: () => ritual.state === 'summoning' || ritual.state === 'fighting',
   reset() {
+    ritual.awake = false;
     if (!ritualFight.busy()) return;
     ritual.state = 'hunting';
     ritual.entity = null;
@@ -210,10 +238,15 @@ export const ritualFight = {
     state.ritualRetryAt = state.time + 25;
   },
   update(dt) {
+    if (ritual.state === 'hunting' && ritual.awake && !alivePlayers().some((s) => nearSeal(s.avatar))) {
+      ritual.awake = false;
+      for (const e of enemies) if (e.kind === 'dogmonkey') e.hp = 0;
+      toast('RITE PAUSED · RETURN TO THE SEAL TO RESUME');
+    }
     if (dungeon.active) return;
     // Ten souls were collected while another fight was going on: summon it as soon as possible.
-    if (state.time >= state.ritualRetryAt && ritual.state === 'hunting' && ritual.kills >= 10) {
-      const s = alivePlayers().find((s) => s.avatar.x < whiteBorder);
+    if (ritual.awake && state.time >= state.ritualRetryAt && ritual.state === 'hunting' && ritual.kills >= 10) {
+      const s = alivePlayers().find((s) => nearSeal(s.avatar));
       if (s) asPlayer(s, () => recordMonkeyKill(false));
     }
     asPlayer(nearestAlive(ritual.entity || ritual), () => updateRitual(dt));
@@ -226,5 +259,10 @@ export const ritualFight = {
   hazards: () => [['R', ritual.marks]],
   guestTick: tickRitualMarks,
   everywhere: true,
-  marks: () => (ritual.entity?.hp > 0 ? [[ritual.entity.x, ritual.entity.y, '#ff69da', 5]] : []),
+  marks: () =>
+    ritual.entity?.hp > 0
+      ? [[ritual.entity.x, ritual.entity.y, '#ff69da', 5]]
+      : ritual.state === 'hunting'
+        ? [[sealSite.x, sealSite.y, '#ec8fff', 5]]
+        : [],
 };

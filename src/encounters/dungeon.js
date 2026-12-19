@@ -27,6 +27,7 @@ import { gainXp, killXp, progress } from '../player/progress.js';
 import { moveEntity } from '../world/collision.js';
 import { enemies } from '../world/map.js';
 import { waypoints } from '../world/waypoints.js';
+import { didDeed } from '../quests/journey.js';
 
 export function cameraRight() {
   return pocketAt(player.x, player.y) ? DUNGEON_BOUNDS.right : OVERWORLD_WIDTH;
@@ -187,7 +188,7 @@ export function dungeonInteract() {
   return false;
 }
 export function dungeonHint() {
-  if (dungeonPortalNear() && !dungeonInside(player.x, player.y)) return 'E · VERDANT COVENANT · RECOMMENDED LEVEL 25–30';
+  if (dungeonPortalNear() && !dungeonInside(player.x, player.y)) return 'E · VERDANT COVENANT · SCALES WITH YOU';
   if (!dungeonInside(player.x, player.y)) return '';
   if (Math.hypot(player.x - dungeonStart.x, player.y - dungeonStart.y) < 100) return 'E · LEAVE DUNGEON';
   if (dungeon.mode === 'complete') return 'E · RETURN VIA ELDERHEART OR ENTRANCE';
@@ -362,7 +363,7 @@ export function dungeonKill(e) {
           { attack: 28, crit: 8 },
         ][e.wing],
       };
-      addRelic(base, e.wing === 2 ? 'Legendary' : 'Epic');
+      addRelic(base, e.wing === 2 && simRng() < 0.095 ? 'Epic' : 'Rare');
       uiChanged('bag');
     });
   dungeon.hazards = [];
@@ -379,6 +380,7 @@ export function dungeonKill(e) {
       asPlayer(s, () => {
         if (Math.hypot(player.x - e.x, player.y - e.y) < 1400 && !state.dead && !progress().bosses.includes('verdant'))
           progress().bosses.push('verdant');
+        if (Math.hypot(player.x - e.x, player.y - e.y) < 1400 && !state.dead) didDeed('verdant');
       });
     dungeonBroadcast('AURALON FALLS · THE COVENANT IS RESTORED', 3);
   } else {

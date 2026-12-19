@@ -1,7 +1,7 @@
 // The Lantern Warren under Briarfall: three round burrow halls joined by tunnels. Only the halls (and tunnels once open) can be walked.
 import { WARREN_BOUNDS as box } from '../core/constants.js';
 export const warrenGate = { x: 7250, y: 6250 }; // the burrow mouth in Briarfall (moved to a free spot by world/passes.js)
-export const halls = ['The Wick Cellar', 'The Moth Gallery', 'The Wren’s Orrery'].map((name, i) => ({
+export const halls = ['The Wick Cellar', 'The Moth Gallery', 'The Kestrel’s Orrery'].map((name, i) => ({
   name,
   x: box.left + 720 + i * 1150,
   y: (box.top + box.bottom) / 2,

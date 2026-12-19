@@ -109,7 +109,7 @@ export function updateArena(dt) {
       player.hp = Math.min(player.max, player.hp + Math.ceil(player.max * 0.12));
       player.energy = Math.min(100, player.energy + 25);
       if (arena.wave % 5 === 0) {
-        const rarity = arena.wave % 15 === 0 ? 'Legendary' : arena.wave % 10 === 0 ? 'Epic' : 'Rare';
+        const rarity = arena.wave % 30 === 0 ? 'Epic' : arena.wave % 10 === 0 ? 'Rare' : 'Common';
         addRelic(equipmentBases[Math.floor(simRng() * equipmentBases.length)], rarity);
       }
     });

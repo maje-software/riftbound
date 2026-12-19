@@ -8,6 +8,9 @@ import os from 'node:os';
 const RELAY_PORT = 8799, relayArgs = ['--relay', `ws://localhost:${RELAY_PORT}`];
 // Slowest first, so the last suite to start is a short one.
 const suites = [
+  ['First Light healer, classes, travel and Works','tests/first-light.mjs'],
+  ['Moonglass items, stats, damage, spellbook and bow','tests/moonglass.mjs'],
+  ['First Light healer and Works online','tests/first-light-online.mjs',relayArgs],
   ['network: four players, bad lines, coming back', 'tests/reconnect.mjs'],
   ['network: host + guest via relay', 'tests/net-test.mjs', [...relayArgs, '--only', 'play']],
   ['smoke: the real game in a browser', 'tests/smoke.mjs'],

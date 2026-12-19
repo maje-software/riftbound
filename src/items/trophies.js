@@ -1,4 +1,5 @@
 // What elite enemies leave behind (enemies/roster.js): trophies, grave dust, sometimes gear.
+import { moonGear } from './reach.js';
 import { toast } from '../core/events.js';
 import { simRng } from '../core/seed.js';
 import { addRelic, equipmentBases } from './gear.js';
@@ -16,18 +17,28 @@ function dropRelic(rarity, name) {
 export function eliteDrops(e, data) {
   killCounts(e);
   pleases('elite');
+  if (['lenskeeper', 'shardling', 'glassmoth'].includes(e.type)) {
+    const boss = e.type === 'lenskeeper';
+    if (boss || simRng() < 0.32) {
+      const rarity = boss ? (simRng() < 0.09 ? 'Epic' : 'Rare') : simRng() < 0.22 ? 'Rare' : 'Common';
+      const it = addRelic(moonGear[Math.floor(simRng() * moonGear.length)], rarity);
+      toast(it.name.toUpperCase());
+    }
+    if (boss) grantCurrency('trophy', 2);
+    return;
+  }
   const grave = e.march;
   if (e.rare) {
     const seen = (progress().rares ??= {});
     seen[e.type] = (seen[e.type] || 0) + 1;
     didDeed('rare');
     grantCurrency('trophy', data.level >= 50 ? 3 : data.level >= 20 ? 2 : 1);
-    dropRelic(data.level >= 20 && simRng() < 0.35 ? 'Legendary' : 'Epic');
+    dropRelic(simRng() < 0.06 ? 'Epic' : 'Rare');
   } else if (e.side) {
     grantCurrency('trophy', data.level >= 45 ? 3 : 1);
-    if (simRng() < (data.level >= 45 ? 1 : 0.25)) dropRelic(data.level >= 45 ? 'Legendary' : 'Epic');
+    if (simRng() < (data.level >= 45 ? 0.15 : 0.04)) dropRelic('Rare');
   } else if (grave) {
     grantCurrency('graveDust', data.xp >= 20 ? 2 : 1);
-    if (simRng() < 0.05) dropRelic('Epic');
+    if (simRng() < 0.006) dropRelic('Epic');
   }
 }

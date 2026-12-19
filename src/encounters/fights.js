@@ -15,6 +15,7 @@ import { eliteFight } from '../enemies/elites.js';
 import { rareFight } from '../enemies/rares.js';
 import { talkFight } from '../quests/talk.js';
 import { exploringFight } from '../world/exploring.js';
+import { worksFight } from './works.js';
 
 // Each fight is described at the end of its own file. Everything except id, busy and reset is optional:
 //   id              unique name; also the key in render/encounterArt.js
@@ -38,6 +39,7 @@ import { exploringFight } from '../world/exploring.js';
 let list = null; // filled on first use, because these modules also import each other
 export function fights() {
   return (list ??= [
+    worksFight,
     belfryFight,
     warrenFight,
     mawFight,

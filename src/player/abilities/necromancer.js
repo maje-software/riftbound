@@ -1,5 +1,5 @@
 // Necromancer: commands the dead. Soulbolt (homing, marks a target for the minions), Bone Graves, Raise Dead,
-// Soul Harvest, Soulwalk (leaves a wraith behind).
+// Soul Harvest, Grave Pact (a slowing blast and a wraith).
 import { player, skills, state } from '../../core/state.js';
 import { summon } from '../minions.js';
 import { aimPoint, flashFx, foesNear, shoot, slow, strike } from '../strike.js';
@@ -32,11 +32,13 @@ export const necromancer = [
     heal(0.55 + prey.length * 0.22);
     player.leechUntil = state.time + 4;
   },
-  function soulwalk({ tal, power, move }) {
-    const x = player.x,
-      y = player.y;
-    move();
+  function pact({ tal, power }) {
+    const { x, y } = aimPoint(470 + tal[0] * 40);
     summon('wraith', 1, 6 + tal[2] * 2, minionDamage(skills[2].talents, power) * 1.1, 2, x, y);
-    for (const t of foesNear(x, y, 75)) slow(t, 2);
+    for (const e of foesNear(x, y, 148, false)) {
+      slow(e, 3 + tal[1]);
+      strike(e, player.shotDamage * 0.82, 4);
+    }
+    flashFx('crest', x, y, 148, 0.62, { arms: 7, color: '#51eeaa' });
   },
 ];

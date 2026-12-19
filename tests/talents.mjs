@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { TREES, treesOf } from '../src/player/talentTrees.js';
 
-const KEYS = new Set(['crit', 'haste', 'defense', 'hp', 'dmg', 'critDmg', 'heal', 'healOthers', 'leech', 'taken', 'lowTaken', 'move', 'regen',
+const KEYS = new Set(['orb','stream','memory','shell','capacity','shellTime','overflow','reach','sworn','link','linkTime','orbDmg','affinity','swornDmg','crit', 'haste', 'defense', 'hp', 'dmg', 'critDmg', 'heal', 'healOthers', 'leech', 'taken', 'lowTaken', 'move', 'regen',
   'stunned', 'bleed', 'poison', 'minion', 'cdAll', 'costAll', 'tal', 'path', ...[0, 1, 2, 3, 4].flatMap((i) => ['cd' + i, 'cost' + i])]);
 const TIER = 5, ids = new Set();
 let count = 0;

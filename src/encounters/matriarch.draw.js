@@ -1,4 +1,5 @@
 // The Armored Matriarch: drawing of the den, the bears (seen from above) and every attack.
+import { rimeplate } from '../render/regalia.js';
 import { MATRIARCH_DEN } from '../core/constants.js';
 import { clamp, hash2 } from '../core/math.js';
 import { state } from '../core/state.js';
@@ -429,6 +430,7 @@ export function drawBear(e, scale, look) {
   if (armored) drawArmor(fury);
   if (look.icy) drawIcicles();
   if (look.mad) drawMane();
+  rimeplate(e, look, fury, asleep);
   drawHead(e, fury, look.mad && !asleep ? Math.max(open, 0.7) : open, asleep, look, fur);
   ctx.restore();
 }

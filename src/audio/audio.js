@@ -1,4 +1,5 @@
 // Synthesised sounds, voice lines, mute; the sound channels and their volumes; schedules the music (themes: audio/music.js,
+import { prettyKey } from '../ui/bindings.js';
 // recorded songs: audio/tracks.js).
 import { player, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
@@ -136,7 +137,7 @@ export function toggleGameAudio() {
   audioMuted = !audioMuted;
   if (audioMuted && natureVoiceAudio) natureVoiceAudio.pause();
   if (!audioMuted) initAudio();
-  audioButton.textContent = audioMuted ? '♪ AUDIO OFF · N' : '♪ AUDIO ON · N';
+  audioButton.textContent = (audioMuted ? '♪ AUDIO OFF · ' : '♪ AUDIO ON · ') + prettyKey('n');
   if (audio) audio.master.gain.setTargetAtTime(audioMuted ? 0 : MASTER * frontSettings.master, audio.ac.currentTime, 0.035);
 }
 function tone(freq, end, dur, vol, type = 'sine', bus = 'fx', when = 0, attack = 0.025) {

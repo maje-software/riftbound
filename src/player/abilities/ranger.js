@@ -1,21 +1,37 @@
 // Ranger: a hunter with a bow and a wolf. Aimed Shot (fast, heavy arrow; the wolf goes for its target), Rain of Arrows
-// (at the cursor), Call Wolf, Survival Instinct (heal, run faster), Tumble Shot (roll forward, loose a fan).
-import { player, state } from '../../core/state.js';
+// (at the cursor), Call Wolf, Survival Instinct (heal, run faster), Barbed Volley (pin a group).
+import { curSlot, player, state } from '../../core/state.js';
 import { summon } from '../minions.js';
-import { aimPoint, shoot } from '../strike.js';
+import { aimPoint, shoot, foesNear, strike, stun, slow, flashFx } from '../strike.js';
 import { addZone } from '../zones.js';
 
 export const wolfDamage = (tal, power) => (8 + tal[1] * 5) * power;
+// Nock on the host. Keep facing fixed through release, including when the archer strafes.
+export function releaseArrow() {
+  const q = curSlot.drawnArrow;
+  if (!q || state.time < q.at) return;
+  curSlot.drawnArrow = null;
+  if (player.tp !== q.tp || state.time - q.at > 0.3 || player.mount || player.alt > 0) return;
+  shoot(q.aim, q.speed, q.shot);
+}
 export const ranger = [
   function aimedShot({ tal }) {
-    shoot(player.face, 820 + tal[1] * 45, {
-      life: 1.05,
-      r: 8,
-      arrow: true,
-      damage: (player.shotDamage + tal[0] * 7 + tal[2] * 5) * 1.05,
-      skill: 0,
-      bloodBlade: player.bloodWeapon,
-    });
+    player.bowAt = state.time;
+    player.bowAim = player.face;
+    curSlot.drawnArrow = {
+      at: state.time + 0.12,
+      tp: player.tp,
+      aim: player.face,
+      speed: 820 + tal[1] * 45,
+      shot: {
+        life: 1.05,
+        r: 8,
+        arrow: true,
+        damage: (player.shotDamage + tal[0] * 7 + tal[2] * 5) * 1.05,
+        skill: 0,
+        bloodBlade: player.bloodWeapon,
+      },
+    };
   },
   function rainOfArrows({ tal, power }) {
     const at = aimPoint(560);
@@ -29,9 +45,13 @@ export const ranger = [
     heal(0.9);
     player.instinctUntil = state.time + 4; // runs 25 % faster (player/movement.js)
   },
-  function tumbleShot({ tal, power, move }) {
-    move();
-    for (let i = -2; i <= 2; i++)
-      shoot(player.face + i * 0.16, 700, { life: 0.7, r: 7, arrow: true, damage: (9 + tal[2] * 6) * power, skill: 4 });
+  function briar({ tal, power }) {
+    const { x, y } = aimPoint(530);
+    for (const e of foesNear(x, y, 135 + tal[0] * 24, false)) {
+      strike(e, (18 + tal[2] * 6) * power, 4);
+      stun(e, 1.4 + tal[1] * 0.55);
+      slow(e, 4);
+    }
+    flashFx('crest', x, y, 135 + tal[0] * 24, 0.67, { color: '#dde98a', arms: 13 });
   },
 ];

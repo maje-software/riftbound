@@ -1,4 +1,6 @@
 // Where the elites of the world stand: ten rare beasts that come back after a while, the guards of the two cities, and the
+import { freeSpot } from '../quests/journey.js';
+import { districtAt } from '../world/relief.js';
 // ranks of the Deathless March. How they fight: enemies/elites.js.
 import { MATRIARCH_DEN, far } from '../core/constants.js';
 import { gameSfx, toast } from '../core/events.js';
@@ -205,6 +207,29 @@ function setupMarch() {
         enemies.push(make());
       });
     }
+}
+export function setupReach() {
+  const sites = [
+    [-900, -390],
+    [-735, 320],
+    [-506, 647],
+    [-185, -622],
+    [195, 463],
+    [405, -546],
+    [618, 351],
+    [806, -240],
+    [1130, 627],
+    [1260, -475],
+    [-407, -307],
+    [1555, 220],
+  ];
+  for (const [i, [dx, dy]] of sites.entries()) {
+    const at = freeSpot(10520 + dx, 7410 + dy, 38);
+    if (collides(at.x, at.y, 25) || districtAt(at.x, at.y)?.id !== 'reach') continue;
+    const make = () =>
+      makeElite(i % 2 ? 'glassmoth' : 'shardling', at.x, at.y, { onDeath: () => missing.push({ left: 68, make }) });
+    enemies.push(make());
+  }
 }
 export function setupElites() {
   rng = createRng(deriveSeed(worldSeed, 'elites'));

@@ -32,6 +32,6 @@ export function setupLedges() {
         [x2, y2] = at(k + 1);
       addWall({ x: x1, y: y1, x2, y2, r: 24 });
     }
-    chests.push({ x: o.x, y: o.y - 12, rarity: i % 3 ? 'Epic' : 'Legendary', opened: false, legacyId: 3000 + i });
+    chests.push({ x: o.x, y: o.y - 12, rarity: i % 3 ? 'Common' : 'Rare', opened: false, legacyId: 3000 + i });
   });
 }

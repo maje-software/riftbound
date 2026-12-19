@@ -1,4 +1,5 @@
 // Blood God Amathis: drawing, cinematic, moons.
+import { reapers } from '../render/regalia.js';
 import { seal } from '../render/landscape.js';
 import { clamp, hash2 } from '../core/math.js';
 import { state } from '../core/state.js';
@@ -351,6 +352,7 @@ function drawTrueBlood(e) {
   ctx.restore();
 }
 export function drawBloodEntity(e) {
+  if (e.kind === 'amathis') reapers(e);
   if (e.kind === 'amathis' && blood.phase === 4) {
     drawTrueBlood(e);
     return;

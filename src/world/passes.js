@@ -18,6 +18,8 @@ import { arena, respawnPoint, cows, traders, npcs, enemies } from './map.js';
 import { atSea, peaks, buildRelief, belfryGate, districts } from './relief.js';
 import { warrenGate } from './warren.js';
 import { enableBorders } from './regions.js';
+import { startingBloodAltar, sealSite } from './map.js';
+import { hatch } from './works.js';
 // Moves something that ended up in the sea toward the middle of the continent until it stands on dry land.
 function ashore(o, r) {
   if (!atSea(o.x, o.y, r + 40)) return;
@@ -31,12 +33,22 @@ function ashore(o, r) {
   if ('homeX' in o) Object.assign(o, { homeX: o.x, homeY: o.y, goalX: o.x, goalY: o.y });
 }
 export function setupPasses() {
+  Object.assign(hatch, freeSpot(hatch.x, hatch.y, 86));
   Object.assign(belfryGate, freeSpot(belfryGate.x, belfryGate.y, 80));
   Object.assign(warrenGate, freeSpot(warrenGate.x, warrenGate.y, 100));
   const giver = personById('nels');
   Object.assign(giver, freeSpot(respawnPoint.x + 218, respawnPoint.y + 53, 40));
+  Object.assign(startingBloodAltar, freeSpot(startingBloodAltar.x, startingBloodAltar.y, 95));
+  Object.assign(sealSite, freeSpot(sealSite.x, sealSite.y, 100));
+  Object.assign(personById('tavi'), freeSpot(9310, 7410, 48));
   const keep = [
+    { x: 10520, y: 7410, margin: 540 },
+    { x: 11830, y: 7520, margin: 390 },
+    { ...startingBloodAltar, margin: 700 },
+    { ...sealSite, margin: 750 },
+    { ...warrenGate, margin: 250 },
     ...waypoints,
+    { ...hatch, margin: 230 },
     ...mouths,
     ...ledges,
     ...people,
@@ -71,7 +83,23 @@ export function setupPasses() {
     waypoints.push({ id: o.id, name: o.name, ...freeSpot(at.x + 155, at.y + 85, 36) });
   }
   // Chests, lore stones and cows don't hold the coast back: whatever the sea took walks inland to dry ground.
-  for (const o of [...chests, ...discoveries, ...cows]) ashore(o, o.r || 30);
+  for (const o of [...chests, ...discoveries, ...cows]) {
+    if (o.y > 17000) continue;
+    const dx = o.x,
+      dy = o.y;
+    ashore(o, o.r || 30);
+    // Only the twelve flight caches belong inside the closed rims.
+    if (!(o.legacyId >= 3000 && o.legacyId < 3012)) {
+      const ledge = ledges.find((v) => Math.hypot(o.x - v.x, o.y - v.y) < v.r + 51);
+      if (ledge) Object.assign(o, freeSpot(ledge.x + ledge.r + 125, ledge.y, 43));
+    }
+    if (dx === o.x && dy === o.y) continue;
+    for (const e of enemies)
+      if ((chests.includes(o) && e.guardId === o.legacyId) || (discoveries.includes(o) && e.cacheGuard === o.id)) {
+        const pos = freeSpot(o.x + e.x - dx, o.y + e.y - dy, 26);
+        Object.assign(e, pos, { homeX: pos.x, homeY: pos.y });
+      }
+  }
   const blocked = (o) =>
     atSea(o.x, o.y, 28) || peaks.some((p) => Math.abs(o.x - p.x) < p.r + 35 && Math.hypot(o.x - p.x, o.y - p.y) < p.r + 35);
   for (const e of enemies)

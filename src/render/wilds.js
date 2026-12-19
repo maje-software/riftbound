@@ -191,7 +191,7 @@ function district(g, o, map) {
   g.save();
   g.translate(o.x, o.y);
   g.scale(1, o.ry / o.rx);
-  const color = o.id === 'fen' ? '#bf6b24' : o.id === 'ember' ? '#d9a04a' : '#409999',
+  const color = o.id === 'reach' ? '#654692' : o.id === 'fen' ? '#bf6b24' : o.id === 'ember' ? '#d9a04a' : '#409999',
     grad = g.createRadialGradient(0, 0, 10, 0, 0, o.rx * 1.14);
   grad.addColorStop(0, color + (map ? 'c4' : '62'));
   grad.addColorStop(1, color + '00');
@@ -202,13 +202,18 @@ function district(g, o, map) {
   for (let j = 0; j < 460; j++) {
     const x = o.x + (hash2(j, 9) - 0.5) * 2 * o.rx,
       y = o.y + (hash2(4, j) - 0.5) * 2 * o.ry;
-    if (!visible(x, y, 22) || !districtAt(x, y)) continue;
+    if (!visible(x, y, 22) || districtAt(x, y)?.id !== o.id) continue;
     const b = o.id === 'fen';
     for (let k = 0; k < 6; k++) {
       const a = j + k * 2.39,
         dx = Math.cos(a) * k * 2,
         dy = Math.sin(a) * k;
-      g.fillStyle = b ? ['#ae5629', '#dc973e', '#ffca59'][k % 3] : ['#bda784', '#dfd9bf', '#fbf7da'][k % 3];
+      g.fillStyle =
+        o.id === 'reach'
+          ? ['#7274c6', '#ffc7ce', '#baffee'][k % 3]
+          : b
+            ? ['#ae5629', '#dc973e', '#ffca59'][k % 3]
+            : ['#bda784', '#dfd9bf', '#fbf7da'][k % 3];
       g.beginPath();
       g.ellipse(x + dx, y + dy, 3.7, 1.6, a, 0, 6.283);
       g.fill();

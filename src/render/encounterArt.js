@@ -14,12 +14,14 @@ import { drawElite } from './elites.js';
 import { drawPeople } from './quests.js';
 import { drawShapes } from './shapes.js';
 import { drawFront, drawSoldier } from './war.js';
+import { clockmaker, foundryGate } from '../encounters/works.draw.js';
 
 // ground: below everyone · mob(e): its enemies (reach: how far they stick out) · above: over everyone · screen: over the view
 const onScreen = (x, y, pad = 100) => x + pad >= cam.x && x - pad <= cam.x + W && y + pad >= cam.y && y - pad <= cam.y + H;
 let art = null; // filled on first use, because the drawing modules also import each other
 export function encounterArt() {
   return (art ??= {
+    mine: { ground: foundryGate, mob: clockmaker, reach: 135 },
     belfry: { ground: drawBelfryGate, mob: drawBellGuard, reach: 120 },
     warren: { ground: drawWarrenGate, mob: drawLanternling, reach: 130 },
     war: { ground: drawFront, mob: drawSoldier },

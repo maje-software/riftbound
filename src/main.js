@@ -8,6 +8,7 @@ import { loop, setupLoop } from './core/loop.js';
 import { askHostForSeed, setupSeed } from './core/seed.js';
 import { PLAYER_COLORS, setupState, slots } from './core/state.js';
 import { setupBots } from './debug/bots.js';
+import { setupCanvasDebug } from './debug/canvas.js';
 import { setupDebugConsole } from './debug/console.js';
 import { setupFpsDebug } from './debug/fps.js';
 import { setupPacketDebug } from './debug/packets.js';
@@ -49,6 +50,7 @@ import { setupWaypoints } from './world/waypoints.js';
 setupDebugConsole();
 setupFpsDebug();
 setupPacketDebug();
+setupCanvasDebug();
 // The order matters: later steps read what earlier steps built (and draw from the same random streams).
 setupLandscape();
 await askHostForSeed();

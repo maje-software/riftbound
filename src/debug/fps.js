@@ -78,6 +78,7 @@ function report(now) {
   const head =
     `${fps.toFixed(0)} fps · frame avg ${avg.toFixed(1)} / p95 ${pct(0.95).toFixed(1)} / max ${sorted.at(-1)?.toFixed(1) ?? 0} ms` +
     ` · slow ${s.slow}/${s.frames} · ticks/frame ${(s.ticks / s.frames).toFixed(2)} · our work ${work.toFixed(1)} ms` +
+    (s.slow && work < 12 ? ` (the rest is the browser and GPU: try debug.canvas)` : '') +
     (s.longTasks ? ` · long tasks ${s.longTasks} (${s.longMs.toFixed(0)} ms)` : '') +
     mem;
   const counts = extra ? extra() : null;

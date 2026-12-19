@@ -39,10 +39,10 @@ export function dlog(name, ...args) {
   const c = channels.get(name);
   console.log(`%c[${name}]`, `color:${c?.color || '#ccc'};font-weight:bold`, ...args);
 }
-// Warnings stand out in the console (and can be filtered with "Warnings").
+// Something worth a look: the same line on an orange background. (Not console.warn: Chrome adds a stack trace to each one.)
 export function dwarn(name, ...args) {
   if (!debugOn[name]) return;
-  console.warn(`[${name}]`, ...args);
+  console.log(`%c[${name}] ⚠`, 'color:#1b1b1b;background:#ffb35c;font-weight:bold;padding:0 4px', ...args);
 }
 
 function set(name, on, quiet = false) {

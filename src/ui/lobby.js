@@ -16,7 +16,7 @@ const traits = {
   necromancer: 'Command a skeletal army, trap your enemies in bone and harvest their souls.',
   mage: 'Freeze a crowd, call down meteors and blink out of danger.',
   shadowstalker: 'Slip into smoke, strike from behind and poison whole groups with a fan of knives.',
-  hemomancer: 'Heal your party, or Rook and Linnet when solo. Link their wounds and call down a Blood Eclipse.',
+  hemomancer: 'Heal your party, or Rook and Linnet when solo. Link wounds and call a Blood Eclipse.',
   ranger: 'Loose arrows from afar, rain them on packs and hunt beside your loyal wolf.',
 };
 export function syncClassHud() {
@@ -52,17 +52,25 @@ export function syncClassHud() {
 export function setupOrigins() {
   const root = document.getElementById('originPicker');
   if (!root) return;
+  // Every class's text is on the page, stacked in one place with only the chosen one visible: the space always fits the
+  // longest one at this width, so picking another class never moves (or, on a short window, rescales) the menu.
+  const details = () =>
+    `<div class="classDetails">${Object.keys(CLASS_DEFS)
+      .map((id) => {
+        const on = id === profile.classId,
+          paths = treesOf(id)
+            .map((o) => o.name)
+            .join('  ·  ');
+        return `<p class="classDetail${on ? ' shown' : ''}" ${on ? 'aria-live="polite"' : 'aria-hidden="true"'}>${traits[id]}<span class="paths">${paths}</span></p>`;
+      })
+      .join('')}</div>`;
   function render() {
     root.innerHTML = `<div class="originHeading">Choose your class</div><div class="originClasses">${Object.entries(CLASS_DEFS)
       .map(
         ([id, d]) =>
           `<button type="button" class="originChoice ${profile.classId === id ? 'chosen' : ''}" data-class="${id}" aria-pressed="${profile.classId === id}" title="${d.desc}" style="--origin:${d.color}"><span class="face" data-hero="${id}"></span><b>${d.name}</b></button>`,
       )
-      .join('')}</div><p class="classDetail" aria-live="polite">${traits[profile.classId]}<span class="paths">${treesOf(
-      profile.classId,
-    )
-      .map((o) => o.name)
-      .join('  ·  ')}</span></p><div class="originHeading">Ancestry</div><div class="originRaces">${Object.entries(RACE_DEFS)
+      .join('')}</div>${details()}<div class="originHeading">Ancestry</div><div class="originRaces">${Object.entries(RACE_DEFS)
       .map(
         ([id, d]) =>
           `<button type="button" class="raceChoice ${profile.raceId === id ? 'chosen' : ''}" data-race="${id}" title="${d.desc}" aria-pressed="${profile.raceId === id}">${d.name}</button>`,
@@ -178,7 +186,69 @@ export function showRoomInfo() {
     };
   } else el.innerHTML = `<small>YOU JOINED ROOM</small><div class="code">${NET.room}</div>`;
 }
+// The title's moving backdrop (index.html #titleVideo): it plays only while the title shows, never behind the pause menu
+// or the game. Where it can't (the single-file release has no video file, the browser refuses to start it, the player
+// asked for less motion) the painted poster shows instead (.noVideo in tapestry.css); test pages show it too, as their
+// ground is coarse (__fastGround, tests/browser.mjs): decoding the video would only slow them down.
+function titleVideo() {
+  const overlay = document.getElementById('overlay'),
+    video = document.getElementById('titleVideo');
+  if (!overlay || !video) return;
+  const poster = () => {
+    overlay.classList.add('noVideo');
+    video.pause();
+    video.removeAttribute('src');
+    video.load(); // lets go of the file
+  };
+  if (video.error || globalThis.__fastGround || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    poster();
+    return;
+  }
+  video.addEventListener('error', poster, { once: true });
+  const sync = () => {
+    if (overlay.classList.contains('noVideo')) return;
+    if (overlay.style.display === 'none' || overlay.classList.contains('paused')) video.pause();
+    // A start cut short by a pause is no failure; a refused or impossible one is.
+    else if (video.paused) video.play()?.catch((e) => ['NotAllowedError', 'NotSupportedError'].includes(e.name) && poster());
+  };
+  new MutationObserver(sync).observe(overlay, { attributes: true, attributeFilter: ['style', 'class'] });
+  sync();
+}
+// The title menu must fit a maximized window without a scroll bar. Its spacing already follows the window's height
+// (tapestry.css); a window shorter still shrinks the whole menu (CSS zoom keeps its proportions), down to FIT_MIN, below
+// which it scrolls. Narrow screens get a one-column menu made to scroll, and the pause menu reuses the card: neither shrinks.
+const FIT_MIN = 0.7;
+function fitTitle() {
+  const overlay = document.getElementById('overlay'),
+    card = document.getElementById('card'),
+    wide = matchMedia('(min-width: 731px)');
+  if (!overlay || !card) return;
+  const fit = () => {
+    card.style.zoom = '';
+    if (!wide.matches || overlay.style.display === 'none' || overlay.classList.contains('paused')) return;
+    for (let zoom = 1, i = 0; i < 3 && zoom > FIT_MIN && overlay.scrollHeight > overlay.clientHeight; i++) {
+      const tall = card.getBoundingClientRect().height,
+        room = overlay.clientHeight - (overlay.scrollHeight - tall);
+      zoom = Math.max(FIT_MIN, Math.floor((zoom * room * 1000) / tall) / 1000);
+      card.style.zoom = String(zoom);
+    }
+  };
+  // Once per frame at most, after whatever changed the menu (a longer class text, the room code, fonts arriving).
+  let queued = 0;
+  const later = () => {
+    queued ||= requestAnimationFrame(() => {
+      queued = 0;
+      fit();
+    });
+  };
+  addEventListener('resize', later);
+  new ResizeObserver(later).observe(card);
+  new MutationObserver(later).observe(overlay, { attributes: true, attributeFilter: ['style', 'class'] });
+  fit();
+}
 export function setupLobby() {
+  titleVideo();
+  fitTitle();
   const nameEl = document.getElementById('playerName'),
     pick = document.getElementById('colorPick'),
     err = document.getElementById('lobbyError');

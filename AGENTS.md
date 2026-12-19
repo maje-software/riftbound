@@ -136,7 +136,7 @@ Wished for later: better voice acting.
 | **Lantern Warren** instance under Briarfall: halls, walls / its three small bosses (Pip, the twin moths, the Brass Wren) / looks | `world/warren.js` / `encounters/warren.js` / `encounters/warren.draw.js` (bounds: `WARREN_BOUNDS` in `core/constants.js`; quest `warren` in `quests/book/roads.js`) |
 | Bag, gear, talents, shop windows, tooltips | `ui/panels.js` |
 | Atlas, journal, forge, settings (the sound volumes, graphics), key bindings | `ui/frontierPanel.js` (Options: the O key, OPTIONS at the bottom left, Escape → OPTIONS) |
-| Title screen, character picker, host/join | `ui/lobby.js` |
+| Title screen, character picker, host/join; the looping video behind it (`public/assets/video`; the painted poster `art/hollow.webp` where it can't play) and shrinking the menu to fit a short window instead of scrolling | `ui/lobby.js` (looks: `tapestry.css`) |
 | Keyboard, mouse, touch | `ui/controls.js` → `core/actions.js` |
 | Sounds, voices, mute; the sound channels, each with a volume in Options: master, music, effects, voices (people and gods), weather (rain, thunder) | `audio/audio.js` |
 | Music: one theme per zone, city, layer and instance (scale, chords, instruments, drums) | `audio/music.js` |
@@ -146,7 +146,7 @@ Wished for later: better voice acting.
 | Online: what is sent / host / guest | `net/replication.js` / `net/host.js` / `net/guest.js` |
 | Online: connection, joining, deltas | `net/transport.js`, `net/joinSeed.js`, `net/sync.js`; server: `server/relay.js` |
 | Online: coming back after a lost connection (the key of each guest's seat) | `net/seat.js` (how it all fits: the top of `net/replication.js`) |
-| Page markup, styles | `index.html`, `styles.css` |
+| Page markup, styles | `index.html`, `styles.css` (the title screen's and the interface's brass look on top: `tapestry.css`) |
 
 **Foundation:** `main.js` (startup order) · `core/state.js` (all shared state, player slots) · `core/update.js` (one game tick) ·
 `core/loop.js` (frames, interpolation) · `core/events.js` (emitters) · `ui/applyEvents.js` (carries them out) ·

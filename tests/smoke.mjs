@@ -25,7 +25,12 @@ page.on('pageerror', (e) => problems.push('page error: ' + e.message));
 page.on('console', (m) => {
   if (m.type() === 'error') problems.push('console error: ' + m.text());
 });
-page.on('requestfailed', (r) => problems.push('request failed: ' + r.url() + ' ' + r.failure()?.errorText));
+page.on('requestfailed', (r) => {
+  // Chrome cancels a video or song download by itself when it pauses (the title video, once the game starts):
+  // no error. A missing file still fails below, by its HTTP status.
+  if (/\.(webm|mp4|mp3)$/.test(new URL(r.url()).pathname) && r.failure()?.errorText === 'net::ERR_ABORTED') return;
+  problems.push('request failed: ' + r.url() + ' ' + r.failure()?.errorText);
+});
 page.on('response', (r) => {
   if (r.status() >= 400) problems.push(`HTTP ${r.status()}: ${r.url()}`);
 });

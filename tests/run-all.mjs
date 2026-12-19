@@ -35,6 +35,7 @@ const suites = [
   ['quests, mounts and the raid online', 'tests/factions.mjs', [...relayArgs, '--only', 'online']],
   ['the raid: The Cleansing Maw', 'tests/maw.mjs'],
   ['network: hidden host window', 'tests/net-test.mjs', [...relayArgs, '--only', 'hidden']],
+  ['the Lantern Warren: halls, bosses, reward', 'tests/warren.mjs'],
   ['rivers, bridges, the city, uncut trees', 'tests/land.mjs'],
   ['same seed -> same world', 'tests/world-determinism.mjs'],
   ['Deep Wilds and guarded caches', 'tests/deep-wilds.mjs'],

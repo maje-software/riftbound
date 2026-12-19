@@ -1,6 +1,8 @@
 // The HUD, derived from state about 10 times a second.
 import { belfry } from '../encounters/belfry.js';
 import { bells } from '../world/belfry.js';
+import { halls } from '../world/warren.js';
+import { warren } from '../encounters/warren.js';
 import { districtAt } from '../world/relief.js';
 import { tracking, follow } from './tracker.js';
 import { pin } from '../render/minimap.js';
@@ -331,6 +333,16 @@ function updateFrontierHud() {
         : belfry.mode === 'ready'
           ? 'Head east · ' + bells[belfry.stage].name
           : 'Keep clear of the red rings';
+    return;
+  }
+  if (pocketAt(player.x, player.y) === 'warren') {
+    document.getElementById('frontRegion').textContent = 'THE LANTERN WARREN';
+    document.getElementById('frontEvent').textContent =
+      warren.mode === 'cleared'
+        ? 'Climb out from the last hall'
+        : warren.mode === 'ready'
+          ? 'Head east · ' + halls[warren.stage].name
+          : 'Read the warnings on the ground';
     return;
   }
   if (dungeonInside(player.x, player.y)) {

@@ -116,6 +116,7 @@ Wished for later: better voice acting.
 | Weapon arts, what each ability's two final branches do / the talent window | `player/armory.js` / `ui/icons.js` |
 | Coastal paths, regional passes and wildlife | `world/relief.js`, `world/passes.js`, `render/wilds.js`, `render/pines.js` |
 | Drowned Belfry instance | `world/belfry.js`, `encounters/belfry.js`, `encounters/belfry.draw.js` |
+| **Lantern Warren** instance under Briarfall: halls, walls / its three small bosses (Pip, the twin moths, the Brass Wren) / looks | `world/warren.js` / `encounters/warren.js` / `encounters/warren.draw.js` (bounds: `WARREN_BOUNDS` in `core/constants.js`; quest `warren` in `quests/book/roads.js`) |
 | Bag, gear, talents, shop windows, tooltips | `ui/panels.js` |
 | Atlas, journal, forge, settings, key bindings | `ui/frontierPanel.js` |
 | Title screen, character picker, host/join | `ui/lobby.js` |
@@ -205,6 +206,7 @@ While working, run only what you touched (these need `npm run dev`, and the ones
 | Rivers, bridges, the city, placing things on the map, trees | `node tests/land.mjs` |
 | Online play / title screen | `npm run test:net` * / `npm run test:lobby` * |
 | Talents: the trees / in play | `node tests/talents.mjs` (no server) / `node tests/talents-play.mjs` |
+| The Lantern Warren | `node tests/warren.mjs` |
 | Guest weapon arts, guest talents and the Belfry | `node tests/frostfall.mjs` * |
 | Personal arena rewards and quick potions in co-op | `node tests/ember.mjs` * |
 | Lost connections, reconnecting | `node tests/reconnect.mjs` (starts its own relay) |

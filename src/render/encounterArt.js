@@ -1,5 +1,6 @@
 // How every boss and event is drawn: one line per fight, by the id used in encounters/fights.js.
 import { drawBelfryGate, drawBellGuard } from '../encounters/belfry.draw.js';
+import { drawLanternling, drawWarrenGate } from '../encounters/warren.draw.js';
 import { drawAncientGround, drawAncientHazards, drawAncientMob } from '../encounters/ancient.draw.js';
 import { drawArenaMob, drawShadowFog, drawShadowLand } from '../encounters/arena.draw.js';
 import { drawBloodEntity, drawBloodGround, drawBloodMechanics, drawBloodScreen } from '../encounters/blood.draw.js';
@@ -20,6 +21,7 @@ let art = null; // filled on first use, because the drawing modules also import 
 export function encounterArt() {
   return (art ??= {
     belfry: { ground: drawBelfryGate, mob: drawBellGuard, reach: 120 },
+    warren: { ground: drawWarrenGate, mob: drawLanternling, reach: 130 },
     war: { ground: drawFront, mob: drawSoldier },
     maw: { ground: drawMawGate, mob: drawMawMob, reach: 330 },
     talk: { ground: drawPeople },

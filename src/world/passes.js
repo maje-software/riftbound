@@ -16,6 +16,7 @@ import { BANNERS, HOLD_R } from './front.js';
 import { bridges } from './rivers.js';
 import { arena, respawnPoint, cows, traders, npcs, enemies } from './map.js';
 import { atSea, peaks, buildRelief, belfryGate, districts } from './relief.js';
+import { warrenGate } from './warren.js';
 import { enableBorders } from './regions.js';
 // Moves something that ended up in the sea toward the middle of the continent until it stands on dry land.
 function ashore(o, r) {
@@ -31,6 +32,7 @@ function ashore(o, r) {
 }
 export function setupPasses() {
   Object.assign(belfryGate, freeSpot(belfryGate.x, belfryGate.y, 80));
+  Object.assign(warrenGate, freeSpot(warrenGate.x, warrenGate.y, 100));
   const giver = personById('nels');
   Object.assign(giver, freeSpot(respawnPoint.x + 218, respawnPoint.y + 53, 40));
   const keep = [

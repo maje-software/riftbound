@@ -1,5 +1,6 @@
 // Solid objects grid, rock lookup, moving with collision.
 import { belfryWall } from './belfry.js';
+import { warrenWall } from './warren.js';
 import { atSea } from './relief.js';
 import { DUNGEON_BOUNDS, OVERWORLD_WIDTH, RAID_BOUNDS, collisionCell, collisionGrid, gridKey, world } from '../core/constants.js';
 import { player } from '../core/state.js';
@@ -48,6 +49,7 @@ export function collides(x, y, r) {
   if (layer !== 'ground') return layer === 'sky' ? !islandAt(x, y, r) : !inCave(x, y, r);
   if (x < r || y < r || x > world.w - r || y > world.h - r) return true;
   if (x + r > OVERWORLD_WIDTH) {
+    if (y > 14650) return warrenWall(x, y, r);
     if (y > 11500) return belfryWall(x, y, r);
     const b = y < RAID_BOUNDS.top - 200 ? DUNGEON_BOUNDS : RAID_BOUNDS;
     if (b === RAID_BOUNDS && raidWall(x, y, r)) return true;

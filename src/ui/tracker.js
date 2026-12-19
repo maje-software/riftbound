@@ -1,6 +1,7 @@
 // Personal log and map targets. Follow live enemies locally and use hunting grounds beyond replication range.
 import { icon, itemArt } from './icons.js';
 import { belfryGate, districtAt } from '../world/relief.js';
+import { warrenGate } from '../world/warren.js';
 import { player } from '../core/state.js';
 import { MAW_GATE, pocketAt } from '../core/constants.js';
 import { activeQuests, available, BOOK, rewardText, stepOf, story, thingsHere } from '../quests/journey.js';
@@ -17,7 +18,7 @@ const grounds = { march: [34480, 7520], cinder: [4930, 13300], pale: [19120, 728
 function locate(q, s, items) {
   if (!s || s.type === 'talk') return [personById(s?.who || q.giver)];
   if (s.type === 'gather') return items.filter((o) => o.q === q);
-  if (s.type === 'boss') return [s.boss === 'belfry' ? belfryGate : MAW_GATE];
+  if (s.type === 'boss') return [s.boss === 'belfry' ? belfryGate : s.boss === 'warren' ? warrenGate : MAW_GATE];
   const banners = () => BANNERS.filter((b, i) => war.banners[i]?.owner !== progress().war?.side);
   if (s.deed === 'banner') return banners();
   const live = enemies

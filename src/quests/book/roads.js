@@ -119,6 +119,20 @@ export const ROADS = [
     outro: ['See how it burns even under water? My girl used to put them in jars and keep them under her pillow.'],
     reward: { xp: 23, coin: 11, relic: ['offhand', 'Reed’s Storm Lantern', 'Rare'] },
   },
+  {
+    id: 'warren',
+    title: 'Who Steals the Lights',
+    giver: 'nels',
+    level: 6,
+    needs: ['briar'],
+    intro: [
+      'Those amber lights you caught were fewer than last year, and fewer again the year before. Something in Briarfall is taking them.',
+      'There’s a burrow in Briarfall with lanterns hung at its door. Go down, find whatever is hoarding the lights and stop it. They’re small, I hear, but don’t let that fool you.',
+    ],
+    steps: [{ type: 'boss', boss: 'warren', text: 'Clear the Lantern Warren under Briarfall' }],
+    outro: ['A brass bird? Built by someone, then, and left running. I wonder who wanted all that light, and what for.'],
+    reward: { xp: 60, coin: 30, crystal: 2 },
+  },
 
   // ---- A horse of one's own -----------------------------------------------------------------------------------------
   {

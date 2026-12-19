@@ -1,5 +1,7 @@
 // draw(): the whole frame, in order. Minimap and vignette.
 import { drawBelfry } from '../encounters/belfry.draw.js';
+import { drawWarren } from '../encounters/warren.draw.js';
+import { warrenGate } from '../world/warren.js';
 import { drawRelief, wildlife } from './wilds.js';
 import { atSea, belfryGate } from '../world/relief.js';
 import { ABYSS_BORDER, NORTH_EXPANSION, OVERWORLD_WIDTH, far, pocketAt, world } from '../core/constants.js';
@@ -34,6 +36,11 @@ import { drawLightning, drawWeather } from './weather.js';
 export function draw() {
   if (pocketAt(player.x, player.y) === 'belfry') {
     drawBelfry();
+    drawVignette();
+    return;
+  }
+  if (pocketAt(player.x, player.y) === 'warren') {
+    drawWarren();
     drawVignette();
     return;
   }
@@ -196,6 +203,7 @@ export function draw() {
     (t) =>
       !atSea(t.x, t.y) &&
       Math.hypot(t.x - belfryGate.x, t.y - belfryGate.y) > 98 &&
+      Math.hypot(t.x - warrenGate.x, t.y - warrenGate.y) > 140 &&
       t.x + 175 * t.scale >= cam.x - 10 &&
       t.x - 175 * t.scale <= cam.x + W + 10 &&
       t.y + 30 * t.scale >= cam.y - 10 &&

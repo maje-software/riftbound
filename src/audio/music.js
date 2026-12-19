@@ -240,6 +240,18 @@ const THEMES = {
     density: 0.55,
     high: 12,
   },
+  warren: {
+    key: 43,
+    mode: 'dorian',
+    prog: [0, 3, 4, 0],
+    step: 0.28,
+    lead: 'harp',
+    pad: 'mist',
+    bass: 'drone',
+    drums: 'k...s.k.k...s...',
+    density: 0.5,
+    high: 12,
+  },
   belfry: {
     key: 39,
     mode: 'phrygian',

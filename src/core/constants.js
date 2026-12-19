@@ -20,9 +20,10 @@ export const world = { w: OVERWORLD_WIDTH, h: far(9600) };
 export const DUNGEON_BOUNDS = { left: OVERWORLD_WIDTH + 500, right: OVERWORLD_WIDTH + 4200, top: 2000, bottom: 5200 };
 export const MAW_GATE = { x: far(16800), y: far(2260) }; // the door of the raid, outside
 export const BELFRY_BOUNDS = { left: OVERWORLD_WIDTH + 500, right: OVERWORLD_WIDTH + 4200, top: 12100, bottom: 14500 };
+export const WARREN_BOUNDS = { left: OVERWORLD_WIDTH + 500, right: OVERWORLD_WIDTH + 4200, top: 14800, bottom: 16500 };
 export const RAID_BOUNDS = { left: OVERWORLD_WIDTH + 500, right: OVERWORLD_WIDTH + 4200, top: 6400, bottom: 10400 };
 const inside = (b, x, y) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
-// Which instance is this? 'verdant' (the Verdant Covenant), 'maw' (the Cleansing Maw) or '' (the open world).
+// Which instance is this? 'verdant' (the Verdant Covenant), 'maw' (the Cleansing Maw), 'belfry', 'warren' or '' (the open world).
 export const pocketAt = (x, y) =>
   x <= OVERWORLD_WIDTH
     ? ''
@@ -32,7 +33,9 @@ export const pocketAt = (x, y) =>
         ? 'maw'
         : inside(BELFRY_BOUNDS, x, y)
           ? 'belfry'
-          : '';
+          : inside(WARREN_BOUNDS, x, y)
+            ? 'warren'
+            : '';
 // The sky and the caves lie over and under the same map, but far away in coordinates: sky y = ground y + SKY. So nothing
 // on one layer can ever touch something on another (world/layers.js).
 export const SKY = 20000,

@@ -1,5 +1,7 @@
 // window.__riftboundDebug: everything the tests use.
 import { belfry } from '../encounters/belfry.js';
+import { warren } from '../encounters/warren.js';
+import { halls as warrenHalls, burrowStairs, warrenGate } from '../world/warren.js';
 import { bells, stairs } from '../world/belfry.js';
 import { atSea, districtAt, edges, peaks, belfryGate } from '../world/relief.js';
 import { spawnHazard } from '../combat/hazards.js';
@@ -310,6 +312,10 @@ export function setupTestHook() {
         voidEncounter,
         matriarch,
         belfry,
+        warren,
+        warrenHalls,
+        burrowStairs,
+        warrenGate,
         bells,
         stairs,
         peaks,

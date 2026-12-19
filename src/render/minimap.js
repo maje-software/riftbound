@@ -1,5 +1,6 @@
 // The map: painting any part of the world with its signs (the small map in the corner and the atlas share this), and the dark
 import { bells, bellDoor } from '../world/belfry.js';
+import { halls, warrenDoor } from '../world/warren.js';
 import { reliefAtlas } from './wilds.js';
 import { records } from '../ui/tracker.js';
 // edges of the screen. The frame around the small map, its size and zoom: ui/mapFrame.js.
@@ -240,6 +241,14 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
         g.arc(X(o.x), Y(o.y), o.r * view.scale, 0, 6.284);
         g.fill();
         if (i > 0 && i <= bellDoor.open) g.fillRect(X(bells[i - 1].x), Y(o.y - 90), 1170 * view.scale, 180 * view.scale);
+      }
+    } else if (pocket === 'warren') {
+      for (const [i, o] of halls.entries()) {
+        g.fillStyle = i > warrenDoor.open ? '#3a2a1a' : '#8a6a3a';
+        g.beginPath();
+        g.arc(X(o.x), Y(o.y), o.r * view.scale, 0, 6.284);
+        g.fill();
+        if (i > 0 && i <= warrenDoor.open) g.fillRect(X(halls[i - 1].x), Y(o.y - 86), 1150 * view.scale, 172 * view.scale);
       }
     } else if (pocket === 'maw') {
       for (const [l, t, r, b] of MAW_HALLS) g.fillRect(X(MAW_ARENA.x + l), Y(t), (r - l) * view.scale, (b - t) * view.scale);

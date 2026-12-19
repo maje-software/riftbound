@@ -4,7 +4,7 @@ A browser action RPG for one to four players. Start solo or use Host Game to ope
 
 ## Play together
 
-For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `nightgate-1`.
+For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `nightgate-2`.
 
 For solo play, open `Riftbound-Nightgate-Solo.html` in a desktop browser. The standalone file embeds the artwork, music and game code. It can run offline.
 

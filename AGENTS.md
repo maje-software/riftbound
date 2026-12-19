@@ -306,6 +306,8 @@ Anything placed on the map must pass `landClear()` (`world/city.js`): not in wat
 
 ## Nightgate
 
+* Inside the basin `regionAt()` returns a renamed copy of the Twilight Marches (`highBasin`, `world/regions.js`): compare regions by `id`, never
+  as objects (`regions.indexOf(regionAt(…))` gave −1 there, left chest guards without a kind, and broke the whole view).
 * The shared pass lives in `world/umbrage.js`. Walking and flight share the rim. `render/veil.js` paints the arch, echoes, crags and weather.
 * `world/tide.js` and `world/coast.js` define the ferry, coastline and crossings. `encounters/tide.js` runs the watch, beacons and the Sunken Crown. `encounters/tide.draw.js` paints the continent and the raid.
 * `core/scout.js` holds local camera focus. `render/survey.js` stores the discovery grid and draws fog. Camera moves must never grant map progress.

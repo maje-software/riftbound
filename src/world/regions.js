@@ -91,6 +91,9 @@ let bordersLive = false;
 export function enableBorders() {
   bordersLive = true;
 }
+// Inside the Nightgate basin the Twilight Marches go by another name. A copy, so not in `regions`: compare regions by id,
+// never as objects. regions.indexOf(regionAt(…)) once gave −1 there, chest guards got no kind, and drawing them broke
+// every frame (render/wildlings.js reads it).
 const highBasin = { ...regions[3], name: 'Shadow Wastes' };
 export function regionAt(x, y) {
   if (depth(x, y) < 1) return highBasin;

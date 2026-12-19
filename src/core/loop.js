@@ -50,6 +50,10 @@ function remember(o) {
 function rememberPositions() {
   eachMoving(remember);
 }
+// A drawing that stops halfway (an exception) leaves the canvas moved and scaled where it stopped, its save()
+// without a restore(): every later frame would land in the wrong place, the view broken for good while the game,
+// minimap and music went on. So the frame after one that failed starts from a fresh canvas (resize() resets it).
+let drawFailed = false;
 // Draw with every moving thing placed between its previous and current tick position (alpha 0..1),
 // then put the real simulation positions back. Big jumps (teleport, respawn) are not smoothed.
 function drawInterpolated(alpha) {
@@ -68,7 +72,10 @@ function drawInterpolated(alpha) {
     cy = cam.y;
   followPlayer();
   try {
+    if (drawFailed) resize();
+    drawFailed = true;
     draw();
+    drawFailed = false;
   } finally {
     for (let i = 0; i < moved.length; i += 3) {
       moved[i].x = moved[i + 1];

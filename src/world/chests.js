@@ -94,7 +94,7 @@ export function initCovenantWorld() {
   chests.splice(0, chests.length, ...kept);
   for (let k = 0; k < chests.length; k++) {
     const c = chests[k],
-      reg = regions.indexOf(regionAt(c.x, c.y)),
+      reg = regions.findIndex((r) => r.id === regionAt(c.x, c.y).id), // by id: see highBasin in world/regions.js
       n = 3 + (reg > 3 ? 1 : 0);
     for (let i = 0; i < n; i++) {
       let p = null;

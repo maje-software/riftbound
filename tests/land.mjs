@@ -25,6 +25,8 @@ for (const seed of [12345, 999, 4242]) {
     ];
     for (const [name, o] of spots) if (L.inWater(o.x, o.y, 14)) bad.push(name + ' stands in water');
     for (const e of P.enemies) if (L.inWater(e.x, e.y, 10) || L.inCity(e.x, e.y)) bad.push(`${e.kind} at ${Math.round(e.x)},${Math.round(e.y)} starts in water or in the city`);
+    // Drawing a creature reads its kind (render/wildlings.js): one without stops every frame there, and the view breaks.
+    for (const e of P.enemies) if (typeof e.kind !== 'string') bad.push(`a creature without a kind at ${Math.round(e.x)},${Math.round(e.y)}${e.guardId ? ' (guard of chest ' + e.guardId + ')' : ''}`);
     for (const c of P.cows) if (L.inWater(c.x, c.y, 10) || L.inCity(c.x, c.y)) bad.push(`cow at ${Math.round(c.x)},${Math.round(c.y)} starts in water or in the city`);
     for (const [name, list] of [['tree', L.trees], ['scenery', L.wildDecor], ['chest', P.chests]]) for (const o of list) if (!L.landClear(o.x, o.y, 20)) bad.push(`${name} at ${Math.round(o.x)},${Math.round(o.y)} is in water, on a road or in the city`);
     // Walk the whole map from the start, like a player (radius 14) would.

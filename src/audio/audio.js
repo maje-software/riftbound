@@ -363,8 +363,8 @@ export function updateAudio() {
     nextMusic = ac.currentTime + 0.04;
     return;
   }
-  // Rain is heard where it rains.
-  audio.rainGain.gain.setTargetAtTime(weather.rain * 0.0595, ac.currentTime, 0.4);
+  // Rain is heard where it rains (0.035: about 10 dB under the old 0.119, which sounds half as loud).
+  audio.rainGain.gain.setTargetAtTime(weather.rain * 0.035, ac.currentTime, 0.4);
   const bloodIntense = blood.state === 'summoning' || blood.state === 'fighting',
     intense =
       bloodIntense ||

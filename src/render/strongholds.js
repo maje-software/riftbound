@@ -1,4 +1,5 @@
 // How Dawnhold and Veilspire look: golden sandstone and red roofs, night-blue stone and needle spires. The plan: world/strongholds.js.
+import { GRAND, drawMillSails, paintGrand } from './townhouses.js';
 import { building, realmReady } from './landscape.js';
 // Everything that stands still is painted once into a picture, a piece per frame while you come closer.
 import { H, W, cam, ctx } from './canvas.js';
@@ -523,6 +524,7 @@ function paintKeep(g, b, st, side) {
   }
 }
 const PAINTERS = { keep: paintKeep, temple: paintTemple, tower: paintSpire, stall: paintStall, house: paintHouse };
+for (const kind of GRAND) PAINTERS[kind] = (g, b, st, side, n) => paintGrand(g, { ...b, x: 0, y: 0 }, n);
 function paintBuilding(g, s, st, b, n) {
   g.save();
   g.translate(b.x - s.x, b.y - s.y);
@@ -682,6 +684,7 @@ function drawAlive(s, inView) {
   }
   for (const [i, b] of s.buildings.entries()) {
     if (!inView(b.x, b.y - b.h / 2, b.h)) continue;
+    if (b.kind === 'windmill') drawMillSails(b);
     if (b.kind === 'keep') {
       flag(b.x + 1, b.y - b.h - 78, 70, 40, f, 1);
       box(ctx, b.x - 2, b.y - b.h - 80, 3.5, 78, '#4b3a30');

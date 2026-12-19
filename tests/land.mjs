@@ -76,9 +76,9 @@ const r = await page.evaluate(async () => {
     out[kind] = { wet, near: Math.hypot(e.x - me.x, e.y - me.y) < 80 };
   }
   // Hearthmere: a chasing enemy gives up, wounds heal, the trader trades.
-  P.enemies.length = 0; D.teleport(L.CITY.x + 690, L.CITY.y + 10);
-  const wolf = { kind: 'stalker', x: L.CITY.x + 800, y: L.CITY.y, homeX: L.CITY.x + 800, homeY: L.CITY.y, hp: 500, max: 500, r: 15, speed: 80, hit: 0, slow: 0, respawn: 0, homePatrolIndex: 0, ai: { state: 'idle', returnX: null, returnY: null, aggroRadius: 430, leashDistance: 620, combatSpeed: 1.3, returnSpeed: 1.5 } };
-  P.enemies.push(wolf); D.step(dt, 5); out.chases = wolf.ai.state; D.teleport(L.CITY.x + 400, L.CITY.y); D.step(dt, 240); out.givesUp = wolf.ai.state !== 'combat' && !L.inCity(wolf.x, wolf.y);
+  P.enemies.length = 0; D.teleport(L.CITY.x + L.CITY.r + 90, L.CITY.y + 10);
+  const wolf = { kind: 'stalker', x: L.CITY.x + L.CITY.r + 200, y: L.CITY.y, homeX: L.CITY.x + L.CITY.r + 200, homeY: L.CITY.y, hp: 500, max: 500, r: 15, speed: 80, hit: 0, slow: 0, respawn: 0, homePatrolIndex: 0, ai: { state: 'idle', returnX: null, returnY: null, aggroRadius: 430, leashDistance: 620, combatSpeed: 1.3, returnSpeed: 1.5 } };
+  P.enemies.push(wolf); D.step(dt, 5); out.chases = wolf.ai.state; D.teleport(L.CITY.x + L.CITY.r - 200, L.CITY.y); D.step(dt, 240); out.givesUp = wolf.ai.state !== 'combat' && !L.inCity(wolf.x, wolf.y);
   P.enemies.length = 0; me.max = 100; me.hp = 40; D.step(dt, 300); out.healed = me.hp;
   D.teleport(D.far(700), D.far(3000)); me.hp = 40; D.step(dt, 300); out.healedOutside = me.hp;
   const t = L.traders[1]; D.teleport(t.x, t.y + 20); await hud(); out.region = document.getElementById('frontRegion').textContent; out.hint = document.getElementById('hint').textContent; D.interact(); D.step(dt); out.shop = document.body.innerText.includes('Gravewalker'); D.closeShop(); D.step(dt);

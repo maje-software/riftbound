@@ -183,7 +183,7 @@ export function canopy(o, scale, biome, crown) {
   return true;
 }
 export function building(g, b, side, n) {
-  if (!sprites[12] || ['stall', 'tower', 'temple'].includes(b.kind)) return false;
+  if (!sprites[12] || !['house', 'inn', 'smithy', 'keep', 'alchemist'].includes(b.kind)) return false;
   const moon = side === 'moon',
     keep = b.kind === 'keep';
   const id = keep

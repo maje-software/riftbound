@@ -4,7 +4,7 @@ import { WANDERERS } from '../quests/cast/wanderers.js';
 import { FRONT_ROAD, SIDE_ROADS, frontClear } from './front.js';
 import { bridgeEnds, bridges, inWater, smoothLine } from './rivers.js';
 
-export const CITY = { name: 'HEARTHMERE', x: far(1000), y: far(5060), r: 600 };
+export const CITY = { name: 'HEARTHMERE', x: far(1000), y: far(5060), r: 780 };
 const { x: CX, y: CY, r: CR } = CITY;
 // Inside the walls: enemies lose interest, and wounds heal.
 export function inCity(x, y, pad = 0) {
@@ -31,6 +31,34 @@ export const buildings = [
   [165, 140, 100, 66, 'stall', 0],
   [300, 140, 100, 66, 'stall', 1],
 ].map(place);
+// The outer ring, between the old houses and the wall: Hearthmere's grander buildings (render/townhouses.js). A place is
+// left empty where it would touch a person, a street through a gate, or a building already there.
+const GRAND_SIZES = {
+  townhouse: [130, 170],
+  towerhouse: [100, 175],
+  chapel: [190, 190],
+  granary: [160, 130],
+  manor: [230, 170],
+  windmill: [110, 190],
+};
+// prettier-ignore
+const RING = ['townhouse', 'granary', 'towerhouse', 'townhouse', 'manor', 'townhouse', 'chapel', 'towerhouse', 'townhouse', 'towerhouse', 'windmill', 'townhouse', 'granary', 'townhouse', 'towerhouse', 'manor'];
+RING.forEach((kind, i) => {
+  const quarter = Math.floor(i / 4),
+    a = ((quarter * 90 + [22, 38, 53, 68][i % 4]) * Math.PI) / 180,
+    north = Math.sin(a) < 0,
+    [w, h] = GRAND_SIZES[kind],
+    r = north ? 575 - h * 0.25 : 660 - (Math.abs(Math.cos(a)) > 0.9 ? 40 : 0),
+    x = CX + Math.cos(a) * r,
+    y = CY + Math.sin(a) * r + (north ? 0 : -20);
+  const clashes =
+    buildings.some((b) => Math.abs(b.x - x) < (b.w + w) / 2 + 14 && b.y - b.h < y + 14 && y - h < b.y + 14) ||
+    WANDERERS.some((p) => Math.hypot(p.x - x, p.y - y + h / 3) < Math.max(w, h) / 2 + 60) ||
+    Math.abs(x - CX) < w / 2 + 70 ||
+    Math.abs(y - CY) < 70 ||
+    (y - h < CY && y + 30 > CY);
+  if (!clashes) buildings.push({ x, y, w, h, kind, roof: i % 4 });
+});
 export const fountain = { x: CX, y: CY, r: 50 };
 
 // The round wall with a gate in each direction. Each piece runs from (x, y) to (x2, y2).
@@ -65,10 +93,10 @@ export const cityTrader = { x: CX + 165, y: CY + 194, name: 'MARLO' };
 export const cityWaypoint = { x: CX - 64, y: CY + 122 };
 const person = ([x, y, name, role, line, color, guard]) => ({ x: CX + x, y: CY + y, name, role, line, color, guard });
 export const citizens = [
-  [-62, -628, 'Guard Linn', 'Gate Guard', 'Nothing with claws gets past these gates. Rest easy.', '#3c5f86', true],
-  [655, 62, 'Guard Yrsa', 'Gate Guard', 'The east road leads over the bridge to the Verdant Covenant.', '#3c5f86', true],
-  [62, 640, 'Guard Tobin', 'Gate Guard', 'South lies the Cinder Sea. The river itself burns down there.', '#3c5f86', true],
-  [-655, 62, 'Guard Maren', 'Gate Guard', 'Only cows out west. Good cows, though.', '#3c5f86', true],
+  [-62, -CR - 28, 'Guard Linn', 'Gate Guard', 'Nothing with claws gets past these gates. Rest easy.', '#3c5f86', true],
+  [CR + 55, 62, 'Guard Yrsa', 'Gate Guard', 'The east road leads over the bridge to the Verdant Covenant.', '#3c5f86', true],
+  [62, CR + 40, 'Guard Tobin', 'Gate Guard', 'South lies the Cinder Sea. The river itself burns down there.', '#3c5f86', true],
+  [-CR - 55, 62, 'Guard Maren', 'Gate Guard', 'Only cows out west. Good cows, though.', '#3c5f86', true],
   [95, -75, 'Mayor Odalys', 'Mayor', 'Welcome to Hearthmere! Stay within our walls and your wounds will mend.', '#8a3f55'],
   [-96, 92, 'Fenna', 'Baker', 'Fresh bread at dawn, gossip all day long.', '#b98a4a'],
   [300, 176, 'Jorun', 'Fishmonger', 'Never swim in the rivers, friend. The bridges are there for a reason.', '#4c8577'],

@@ -1,5 +1,6 @@
 // How Hearthmere looks: cobbles, walls, houses, fountain, people. Where everything stands: world/city.js.
 import { building, realmReady } from './landscape.js';
+import { GRAND, drawMillSails, paintGrand } from './townhouses.js';
 import { hash2 } from '../core/math.js';
 import { state } from '../core/state.js';
 import { worldBloodAmount } from '../encounters/blood.js';
@@ -352,7 +353,15 @@ function bakeCity() {
   paintGround(g);
   // From north to south, so that what stands in front covers what is behind.
   const things = [
-    ...buildings.map((b, i) => [b.y, () => (b.kind === 'stall' ? paintStall(g, b) : paintHouse(g, b, i))]),
+    ...buildings.map((b, i) => [
+      b.y,
+      () =>
+        b.kind === 'stall'
+          ? paintStall(g, b)
+          : GRAND.includes(b.kind)
+            ? paintGrand(g, { ...b, x: b.x - CITY.x, y: b.y - CITY.y }, i)
+            : paintHouse(g, b, i),
+    ]),
     ...cityWalls.map((w) => [(w.y + w.y2) / 2, () => paintWall(g, w)]),
     ...gateTowers.map((t) => [t.y + 8, () => paintTower(g, t)]),
   ];
@@ -432,7 +441,8 @@ export function drawCity() {
   drawFountain();
   // Smoke from the chimneys
   for (const [i, b] of buildings.entries()) {
-    if (b.kind === 'stall' || i % 2) continue;
+    if (b.kind === 'windmill') drawMillSails(b);
+    if (!['house', 'inn', 'townhouse', 'manor'].includes(b.kind) || i % 2) continue;
     for (let k = 0; k < 4; k++) {
       const age = (t * 0.22 + k / 4 + i * 0.13) % 1;
       ctx.fillStyle = `rgba(214,212,206,${0.26 * (1 - age)})`;

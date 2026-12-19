@@ -79,7 +79,7 @@ Wished for later: better voice acting.
 | Placing landmarks, NPCs, enemies, trees, rocks | `world/map.js` |
 | Chests and guards / waypoints / lore, caches, wildlife | `world/chests.js` / `world/waypoints.js` / `world/discoveries.js` |
 | Rivers and bridges: course, width, what is water, the way across | `world/rivers.js`; how they look: `render/rivers.js` |
-| Hearthmere (the friendly city): walls, houses, people, trader; the roads | `world/city.js`; how it looks: `render/city.js` |
+| Hearthmere (the friendly city): walls, houses, people, trader; the roads | `world/city.js`; how it looks: `render/city.js` (the grander buildings, also used in the two faction cities: `render/townhouses.js`) |
 | **The homelands** where the other races begin (Thornglade, Cairnmoor, Ashfall Vale, Gullrest Isle, the Crooked Claw): camps, elders' places, low-level packs, the isles' plants, the ferry, placing a new hero at home / their looks / the elders / their first tasks (`homeland:`, `opens:`) | `world/homelands.js` / `render/homelands.js` / `quests/cast/homelands.js` / `quests/book/homelands.js` (the districts, with `level`, `home` and `camp`, and the isles' outlines: `world/relief.js`) |
 | Reputation with the homeland factions and Hearthmere: ranks, earning it (quest `reward.rep`, kills in a homeland), what the quartermasters' wares need | `player/standing.js` (the wares: `QUARTERMASTERS` in `items/vendors.js`) |
 | **Emberwatch, the starting area** around the spawn: cottages, palisade, campfire, Warden Hale's place (her tasks: `quests/book/roads.js`, `prologue: true`) | `world/emberwatch.js`; how it looks: `render/emberwatch.js` |

@@ -182,13 +182,21 @@ Never check for a specific boss outside its own files; add a field to the descri
 ```
 npm run dev        # http://localhost:5173  (?seed=12345 fixed map · ?coop=2 bot ally · ?fly=1 fly at once, local only · ?mp=new host · ?lag=50)
 npm run relay      # needed for online play on your machine
-npm test           # everything, under two minutes; starts its own servers (npm test -- dungeon: only matching suites)
+npm test           # everything (32 suites, about 3.5 minutes); starts its own servers (npm test -- dungeon: only matching suites)
 ```
 
 **Seeing it:** `node tests/look.mjs out.png edda --keys e` saves a picture at a person (or at `x y`); look at it after every change to looks.
+It also takes `--js "…"` (runs first, with `D` = `__riftboundDebug` and `P` = `D.peek()`: teleport, start a fight, step), `--size 1200x750` and `--class ranger`.
 In the browser console `__riftboundDebug` can do the same and more: `peek()` (all state), `teleport(x, y)`, `interact()`, `step(1/60, n)`, `act({…})`, `closeTalk()`. With `?manual` in the address time stands still until `step()` is called; the tests use that.
 
 Traps when scripting: a conversation or menu **pauses solo play** (call `closeTalk()`), and never search `tests/golden/*.json` (lines of many megabytes).
+More traps, each of which cost time before:
+- `import('/src/…')` inside `page.evaluate` loads a **second copy** of the module with empty state. Add what you need to `debug/testHook.js` instead.
+- Setting an enemy's `hp = 0` does not kill it (no `kill()`, no reward). Set `hp = 1` and hit it (`D.aim`, `D.hold(true)`, `D.step`).
+- `tests/factions.mjs` runs `calm()`, which removes every enemy within 1100 of a quest giver. A kill step whose place is near a giver needs a creature brought in (the test does this for small districts).
+- E does the first thing in reach, and a dungeon gate wins over a quest item: keep gates away from `gather` spots and quest people.
+- Anything that moves objects near the spawn (Emberwatch, trees, the coast) changes the golden replays; re-record only if that was the point.
+- Some bosses wake by walking near them (Amathis on her altar, NULL when you circle his): don't park test creatures or players there by accident.
 
 While working, run only what you touched (these need `npm run dev`, and the ones marked * also `npm run relay`):
 
@@ -217,11 +225,20 @@ While working, run only what you touched (these need `npm run dev`, and the ones
 
 ## World facts
 
-Frostfall adds Saltwind Strand and Briarfall, the coastline and mountain passes in `world/relief.js`. Use current coordinates here. The gate at (1120, 3890) leads to a third pocket called `belfry`. Skills have two exclusive final paths. X uses the equipped main hand. Q opens the quest log. See `FROSTFALL.md` for tuning and controls.
+Frostfall adds Saltwind Strand and Briarfall, the coastline and mountain passes in `world/relief.js`. Use current coordinates here. The gate at (1120, 3890) leads to the pocket `belfry`; the Lantern Warren's burrow in east Briarfall to `warren`. Skills have two exclusive final paths. X uses the equipped main hand. Q opens the quest log. See `FROSTFALL.md` for tuning and controls.
 
 Map 36,951 × 16,628, spawn near `(far(1780), far(2010))`. The map was once 18,100 × 9,600; `far(v)` (`core/constants.js`) turns an old coordinate into today's, and **all numbers below are old coordinates unless marked**. Keys besides the usual ones: Z mount, H guide, M (or G) map, N sound. Biomes west to east: Sunlit Plains, Drowned Hollow (start), Shadow Wastes (x > 7000),
 Pale Exile (> 10000, the snowy winter zone with Mount Hoarfrost, NULL's altar and the Matriarch's den), Luminous Mycelium (> 12900), Shattered Meridian (> 15500), the Deathless March (x > 31351 *today*, level 55+, from there comes the Divine Deathcharger); north: Crimson-Frost Abyss (y < 1500);
-south-west: Cinder Sea (y > 6200). The dungeon and the raid are separate areas east of the map (`DUNGEON_BOUNDS`, `RAID_BOUNDS`; ask `pocketAt(x, y)`).
+south-west: Cinder Sea (y > 6200).
+**Instances** are separate areas east of the map (x > `OVERWORLD_WIDTH`), stacked in y; ask `pocketAt(x, y)`: `verdant` (`DUNGEON_BOUNDS`, y 2000–5200), `maw` (`RAID_BOUNDS`, 6400–10400),
+`belfry` (12100–14500), `warren` (14800–16500). None has a level limit: they scale with the party's size and level. **Adding one** (copy the Lantern Warren):
+bounds and a name in `pocketAt` (`core/constants.js`); its walls in `collides()` (`world/collision.js`, the y tests go from the bottom up); a scene branch in `render/scene.js`;
+a plan in `render/minimap.js`; a HUD line in `ui/hud.js` (`updateFrontierHud`); a theme in `audio/music.js`; for a quest's `boss` step, its gate in `ui/tracker.js`;
+the gate on land via `freeSpot()` in `world/passes.js`, and trees hidden near it in `render/scene.js`. Warning shapes (`combat/shapes.js`) tick everywhere by themselves, but a scene of its own must call `drawShapes()`.
+**The coast and districts:** the sea may reach `SEA_REACH` into the map; the gulfs and capes per edge are listed in `world/relief.js`. `world/passes.js` keeps the coast back from cities, banners, roads and
+quest places (its `keep` list; `coast: false` entries only keep mountains off) and moves chests, lore stones and cows the sea took back ashore. Districts (Emberwatch, Saltwind Strand, Briarfall) are
+named ovals inside biomes (`districtAt(x, y)`, `districts` in `world/relief.js`): own name on screen, own music if `audio/music.js` has a theme with its id, and a quest `kill` step can `match` one.
+**Before a side is chosen** the purpose panel shows the first unfinished `prologue` quest (Warden Hale at Emberwatch). XP per level: `xpToNext()` in `player/progress.js`.
 The front: Dawnhold (8700, 10750 *today*) – five banners – Veilspire (17148, 5543 *today*), radius `HOLD_R`; the plans of both cities are in `world/strongholds.js`, the road in `world/front.js`. Elite guards attack whoever belongs to the other side. Soldiers are in `enemies` with `friend: true` while the party isn't at war with their side; use `canHit(e)` (`player/combat.js`) wherever a player's attack picks a target.
 **Layers:** the sky is the same map `SKY` (20,000) further down in y, the caves `DEEP` (40,000). Use `layerOf(y)`, `groundY(y)`, `onGround(o)`; never compare a raw y with a place on the map without them. Anything far away in y never meets, so each layer needs no other special cases.
 The friendly city Hearthmere is at (1000, 5060): enemies lose interest there and wounds heal. Three rivers block walking (not shots); cross at the bridges.

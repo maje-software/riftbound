@@ -8,6 +8,7 @@ import { progress } from '../player/progress.js';
 import { H, W, cam, ctx } from '../render/canvas.js';
 import { paintCinderImp, paintGlassMoth, paintSporeling } from './frontierFoes.draw.js';
 import { paintMarch } from '../render/marchland.js';
+import { paintBasalt, paintRuin, paintThorns } from '../render/outcrops.js';
 import { drawSprite, finishSprite, spriteFrom, startSprite } from '../render/sprites.js';
 import { landClear } from '../world/city.js';
 import { discovered, discoveries, wildDecor } from '../world/discoveries.js';
@@ -61,7 +62,9 @@ function frontierSprite(id, variant) {
         g.stroke();
       }
     }
-  } else if (id === 'glass') {
+  } else if (id === 'glass' && variant < 4) paintRuin(g, variant, r);
+  else if (id === 'cinder') paintBasalt(g, variant % 4, r);
+  else if (id === 'glass') {
     for (let i = 0; i < 6; i++) {
       const x = (i - 2.5) * 20,
         h = 50 + r() * 115,
@@ -271,7 +274,11 @@ function makeDeepSprite(reg, v) {
         g.stroke();
       }
     }
-  } else {
+  } else if (reg.id === 'cinder') paintBasalt(g, v, rand);
+  else if (reg.id === 'abyss' && v !== 3) paintThorns(g, v, rand);
+  else if (reg.id === 'glass') paintRuin(g, v, rand);
+  else {
+    // The old crystal spikes: still one variant in four in the Abyss.
     for (let j = 0; j < 5; j++) {
       const x = (j - 2) * 24,
         h = 35 + rand() * 148,

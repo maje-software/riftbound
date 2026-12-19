@@ -110,6 +110,8 @@ Wished for later: better voice acting.
 | Baking a drawing into a sprite (never cut off at the edges) | `render/sprites.js` |
 | How many trees / how close two may stand | `TREE_DENSITY` in `core/constants.js` / `TREE_GAP` in `world/map.js` |
 | Collision | `world/collision.js` |
+| Zone ambience, in some parts of each zone (creeping shadows in the Shadow Wastes, mist, spore-jellies, floating shards, flame jets, ghost-lights, butterflies, the aurora) | `render/ambience.js` |
+| The big scenery of the harsh regions (basalt columns, thorn brambles, broken colonnades; they replaced most crystals) | `render/outcrops.js` (baked in `encounters/frontier.draw.js`) |
 | Weather per biome and time of day, lightning, blizzard during a fight (`storm` in its description object) | `render/weather.js` |
 | The snow mountain | `render/mountain.js` (place and solid outline: `world/map.js`) |
 | Painted scenery, ground textures and props | `render/landscape.js` |

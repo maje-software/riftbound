@@ -395,6 +395,8 @@ export function setupTestHook() {
         },
       };
     },
+    // Sets the clock (for pictures at night: the day is eight minutes, midnight at 302 s).
+    setTime: (t) => (state.time = t),
     net: () => ({
       role: NET.role,
       status: NET.status,

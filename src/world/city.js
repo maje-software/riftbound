@@ -116,6 +116,40 @@ export const roads = [
   at([11200, 3560], [12100, 3500], 10, [13200, 3280], [13640, 3230]),
   // Past the Cathedral and the Mirror of Noon to the gates of the Deathless March.
   at([14500, 3300], [15400, 3500], [16300, 4100], [17200, 4300], [18100, 4200], [18900, 4350]),
+  // The homelands (world/homelands.js; today's coordinates): spurs off the old roads to each camp.
+  [ring(0.4), [3900, 9500], [4500, 9590], [4760, 9640]], // Cairnmoor
+  [
+    [7794, 3810],
+    [8240, 3420],
+    [8260, 2950],
+    [7900, 2420],
+    [8000, 2080],
+  ], // the Crooked Claw
+  [
+    [8279, 7101],
+    [8750, 6500],
+    [9050, 5950],
+    [9220, 5560],
+  ], // Thornglade
+  [
+    [6443, 13233],
+    [6520, 14000],
+    [6480, 14700],
+    [6470, 15000],
+  ], // Ashfall Vale
+  [
+    [1940, 10826],
+    [2150, 11500],
+    [2300, 12250],
+  ], // down to the ferry to Gullrest Isle
+  // South off the eastern road, through the Luminous Mycelium into the Shattered Meridian.
+  [
+    [26674, 6062],
+    [26450, 7800],
+    [26800, 9600],
+    [27900, 11100],
+    [29300, 11800],
+  ],
   // The war front, and how to get there.
   FRONT_ROAD,
   ...SIDE_ROADS,

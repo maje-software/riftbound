@@ -83,6 +83,36 @@ export function details() {
         }
         glow(0, -31, 40, '#73ddd3', 0.48);
         o(12 * Math.sin(t + seed), -38 + 12 * Math.cos(2 * t + x), 2, 2, '#c6fdfa');
+      } else if (id === 'cinder' && seed < 0.97) {
+        // A small smoking vent in the ash, magma glowing in its throat.
+        shade(0, 0, 18, 5);
+        p('#2a2124', [-16, 0], [-7, -10], [7, -11], [16, 0]);
+        p('#3e3236', [-7, -10], [7, -11], [4, -6], [-5, -6]);
+        o(0, -9, 5, 2, '#ff7a2a');
+        glow(0, -10, 22, '#ff6a21', 0.35 + 0.15 * Math.sin(3 * t + x));
+        for (let k = 0; k < 3; k++) {
+          const u = (t * 0.5 + k / 3 + seed) % 1;
+          o(Math.sin(t + k * 2) * 5 * u, -12 - u * 34, 4 + u * 7, 3 + u * 5, `rgba(70,60,64,${0.5 * (1 - u)})`);
+        }
+      } else if (id === 'pale' && seed < 0.97) {
+        // A snow-laden juniper with icicles.
+        shade(0, 0, 18, 5);
+        for (let k = 0; k < 3; k++) o((k - 1) * 9, -8 - (k % 2) * 4, 10, 8, '#2f4a46');
+        for (let k = 0; k < 3; k++) o((k - 1) * 9, -13 - (k % 2) * 4, 9, 4, '#f2f8ff');
+        for (let k = -1; k <= 1; k++) p('#cfefff', [k * 9 - 2, -5], [k * 9, 3], [k * 9 + 2, -5]);
+      } else if (id === 'abyss' && seed < 0.97) {
+        // Red frost-ferns curling up out of the snow.
+        shade(0, 0, 16, 5);
+        for (let k = -2; k <= 2; k++) {
+          l('#5a1424', 2, [0, 0], [k * 6, -14 - Math.abs(k) * -2], [k * 9, -20 + Math.abs(k) * 4]);
+          o(k * 9, -20 + Math.abs(k) * 4, 3, 3, k % 2 ? '#d43a5a' : '#f2f8ff');
+        }
+      } else if (id === 'glass' && seed < 0.97) {
+        // A toppled stone drum with a band of old gold.
+        shade(0, 0, 16, 5);
+        o(0, -6, 13, 8, '#cdbb98');
+        o(-3, -8, 7, 4, '#efe0bd');
+        l('#ffd36a', 1.4, [-12, -3], [12, -3]);
       } else if (['pale', 'glass', 'abyss', 'cinder'].includes(id)) {
         const color = { pale: '#a0efff', glass: '#ffd997', abyss: '#fc5f80', cinder: '#ff6f21' }[id];
         shade(0, 0, 21, 6);

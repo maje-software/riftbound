@@ -36,6 +36,7 @@ import { drawFloatingMonument, drawWeirdTree } from './trees.js';
 import { depthSource, drawDepth } from './depth.js';
 import { drawTravellers } from './war.js';
 import { drawLightning, drawWeather } from './weather.js';
+import { drawAmbience, drawAurora } from './ambience.js';
 import { hatch } from '../world/works.js';
 import { worksScene } from '../encounters/works.draw.js';
 
@@ -278,9 +279,12 @@ export function draw() {
   lap('draw.party');
   wildlife();
   lap('draw.wildlife');
+  if (!debugOn.noweather) drawAmbience();
+  lap('draw.ambience');
   ctx.restore();
   if (!debugOn.noweather) {
     drawWeather();
+    drawAurora();
     drawLightning();
     drawCloudVeil();
   }

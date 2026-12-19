@@ -131,7 +131,7 @@ function plant(o) {
     }
     const tall = kind === 'palm' || kind === 'tree';
     if (spots.some((s) => Math.hypot(s.x - x, s.y - y) < (tall && (s.kind === 'palm' || s.kind === 'tree') ? 130 : 70))) continue;
-    if (collides(x, y, tall ? 20 : 10)) continue;
+    if (collides(x, y, tall ? 20 : 10) || !landClear(x, y, tall ? 20 : 6)) continue;
     const p = { x, y, kind, seed, scale: 0.8 + hash2(k, 421) * 0.5, biome: o.ground };
     spots.push(p);
     if (tall) addWall({ x: x - 2, y, x2: x + 2, y2: y, r: 15 });

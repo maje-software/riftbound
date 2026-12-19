@@ -1,0 +1,312 @@
+// What makes each zone feel alive, drawn over the world in some parts of it: shadows that creep through the air of the
+// Shadow Wastes, mist banks in the Drowned Hollow, spore-jellies over the Mycelium, stone shards that float over the
+// Shattered Meridian, flame jets in the Cinder Sea, ghost-lights marching in the Deathless March, butterflies on the plains,
+// and the aurora over the Pale Exile at night. Looks only: nothing here touches the game. Positions follow from the time
+// and a hash of the map cell, so nothing is stored and every player sees the same.
+import { hash2 } from '../core/math.js';
+import { player, state } from '../core/state.js';
+import { H, W, cam, ctx } from './canvas.js';
+import { glow } from './landscape.js';
+import { daylight } from './weather.js';
+import { pocketAt } from '../core/constants.js';
+import { onGround } from '../world/layers.js';
+import { regionAt } from '../world/regions.js';
+import { atSea, districtAt } from '../world/relief.js';
+
+const CELL = 760;
+// Which share of a zone's cells has its effect (the rest is quiet), and how many of the thing each such cell holds.
+const KINDS = {
+  shadow: { share: 0.5, n: 3, draw: creeper },
+  forest: { share: 0.55, n: 3, draw: mist },
+  spore: { share: 0.6, n: 5, draw: jelly },
+  glass: { share: 0.5, n: 6, draw: shard },
+  cinder: { share: 0.45, n: 2, draw: jet },
+  march: { share: 0.5, n: 1, draw: procession },
+  plains: { share: 0.5, n: 4, draw: butterfly },
+};
+const cells = new Map();
+function cellKind(i, j) {
+  const key = i * 4096 + j;
+  let k = cells.get(key);
+  if (k === undefined) {
+    const x = (i + 0.5) * CELL,
+      y = (j + 0.5) * CELL,
+      id = districtAt(x, y)?.home ? null : regionAt(x, y).id;
+    k = id && KINDS[id] && !atSea(x, y, 0) && hash2(i * 3 + 1, j * 7 + 2) < KINDS[id].share ? id : null;
+    if (cells.size > 6000) cells.clear();
+    cells.set(key, k);
+  }
+  return k;
+}
+
+// Runs every frame inside the camera transform, after the creatures and before the weather.
+export function drawAmbience() {
+  if (pocketAt(player.x, player.y) || !onGround(player)) return;
+  const t = state.time;
+  ctx.save();
+  for (let i = Math.floor((cam.x - 200) / CELL); i <= (cam.x + W + 200) / CELL; i++)
+    for (let j = Math.floor((cam.y - 200) / CELL); j <= (cam.y + H + 300) / CELL; j++) {
+      const id = cellKind(i, j);
+      if (!id) continue;
+      const kind = KINDS[id];
+      for (let k = 0; k < kind.n; k++) {
+        const seed = hash2(i * 13 + k, j * 17 - k);
+        kind.draw(i * CELL + hash2(i, j + k * 5) * CELL, j * CELL + hash2(j + k * 3, i) * CELL, t, seed, k);
+      }
+    }
+  ctx.restore();
+}
+
+// ---- Shadow Wastes: a shadow that creeps through the air, trailing tendrils, two eyes in it, leaning toward the living.
+function creeper(bx, by, t, seed) {
+  const s = t * (0.05 + seed * 0.04) + seed * 40;
+  let x = bx + Math.sin(s) * 320 + Math.sin(s * 2.3) * 90,
+    y = by + Math.cos(s * 0.8) * 220 - 70;
+  const dx = player.x - x,
+    dy = player.y - 60 - y,
+    d = Math.hypot(dx, dy);
+  // It notices you: it drifts closer, but never quite reaches.
+  if (d < 520 && d > 1) {
+    const pull = Math.min(140, (520 - d) * 0.35);
+    x += (dx / d) * pull;
+    y += (dy / d) * pull;
+  }
+  if (x < cam.x - 260 || x > cam.x + W + 260 || y < cam.y - 260 || y > cam.y + H + 260) return;
+  const size = 0.8 + seed * 0.7,
+    breathe = 1 + 0.08 * Math.sin(t * 1.7 + seed * 9),
+    dir = Math.atan2(dy, dx);
+  // Tendrils first, behind the body, waving and trailing away from where it heads.
+  ctx.lineCap = 'round';
+  for (let k = 0; k < 5; k++) {
+    const a = dir + Math.PI + (k - 2) * 0.42 + Math.sin(t * 1.3 + k + seed * 5) * 0.25,
+      L = (90 + 40 * Math.sin(t * 0.9 + k * 1.7)) * size;
+    ctx.strokeStyle = `rgba(14,6,24,${0.42 - k * 0.03})`;
+    ctx.lineWidth = (14 - k) * size * 0.8;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    const mx = x + Math.cos(a) * L * 0.5 + Math.sin(t * 2 + k) * 18,
+      my = y + Math.sin(a) * L * 0.5 + Math.cos(t * 2.2 + k) * 18;
+    ctx.quadraticCurveTo(mx, my, x + Math.cos(a + Math.sin(t + k) * 0.4) * L, y + Math.sin(a + Math.sin(t + k) * 0.4) * L);
+    ctx.stroke();
+  }
+  // A cold violet aura behind it, so its outline shows against dark ground.
+  glow(x, y - 6, 100 * size * breathe, '#7a4ad0', 0.22);
+  // The body: overlapping puffs of darkness.
+  for (let k = 0; k < 6; k++) {
+    const a = k * 1.05 + t * 0.4,
+      r = (46 + 12 * Math.sin(t * 2 + k)) * size * breathe;
+    glow(x + Math.cos(a) * 20 * size, y + Math.sin(a) * 14 * size, r, '#0a0414', 0.55);
+  }
+  // The eyes, which blink now and then.
+  const open = Math.sin(t * 0.7 + seed * 20) > -0.92 ? 1 : 0.15,
+    ex = Math.cos(dir) * 6 * size,
+    ey = Math.sin(dir) * 4 * size;
+  for (const side of [-1, 1]) {
+    const px = x + ex + side * 9 * size,
+      py = y + ey - 4;
+    glow(px, py, 12 * size, '#b48cff', 0.6);
+    ctx.fillStyle = '#efe2ff';
+    ctx.beginPath();
+    ctx.ellipse(px, py, 3.2 * size, 1.6 * size * open, side * 0.25, 0, 6.283);
+    ctx.fill();
+  }
+}
+
+// ---- Drowned Hollow: a low bank of mist rolling slowly over the ground.
+function mist(bx, by, t, seed) {
+  const x = bx + Math.sin(t * 0.03 + seed * 30) * 260,
+    y = by;
+  if (x < cam.x - 420 || x > cam.x + W + 420 || y < cam.y - 200 || y > cam.y + H + 200) return;
+  const a = 0.22 + 0.12 * (1 - daylight());
+  for (let k = 0; k < 7; k++) glow(x + (k - 3) * 70 + Math.sin(t * 0.2 + k) * 20, y + Math.sin(k * 2.1) * 26, 110, '#c8dce6', a);
+  // Fireflies in it at dusk and night.
+  if (daylight() < 0.6)
+    for (let k = 0; k < 5; k++) {
+      const fx = x + Math.sin(t * 0.7 + k * 2.4 + seed) * 180,
+        fy = y - 40 + Math.cos(t * 0.9 + k * 1.3) * 50,
+        on = 0.5 + 0.5 * Math.sin(t * 3 + k * 5);
+      glow(fx, fy, 14, '#e7ff8a', on * (0.6 - daylight()));
+    }
+}
+
+// ---- Luminous Mycelium: a spore-jelly drifting upward, its frills pulsing, then fading out high above.
+function jelly(bx, by, t, seed) {
+  const life = 14 + seed * 8,
+    u = ((t + seed * 50) % life) / life,
+    x = bx + Math.sin(t * 0.4 + seed * 20) * 50,
+    y = by - u * 420;
+  if (x < cam.x - 80 || x > cam.x + W + 80 || y < cam.y - 80 || y > cam.y + H + 80) return;
+  const fade = Math.sin(u * Math.PI),
+    pulse = 1 + 0.15 * Math.sin(t * 3 + seed * 9),
+    r = (9 + seed * 8) * pulse;
+  glow(x, y, r * 4, seed > 0.5 ? '#6fe4b9' : '#8ad8ff', 0.5 * fade);
+  ctx.globalAlpha = 0.8 * fade;
+  ctx.fillStyle = '#d8fff2';
+  ctx.beginPath();
+  ctx.ellipse(x, y, r, r * 0.7, 0, Math.PI, 0);
+  ctx.fill();
+  ctx.strokeStyle = '#9affd6';
+  ctx.lineWidth = 1.2;
+  for (let k = -2; k <= 2; k++) {
+    ctx.beginPath();
+    ctx.moveTo(x + k * r * 0.35, y);
+    ctx.quadraticCurveTo(x + k * r * 0.4 + Math.sin(t * 4 + k) * 4, y + r, x + k * r * 0.3, y + r * 1.8);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---- Shattered Meridian: a broken stone floating and turning slowly, a glint of gold on its edge.
+function shard(bx, by, t, seed) {
+  const x = bx + Math.sin(t * 0.1 + seed * 10) * 40,
+    y = by - 90 - 30 * Math.sin(t * 0.8 + seed * 12);
+  if (x < cam.x - 60 || x > cam.x + W + 60 || y < cam.y - 60 || y > cam.y + H + 160) return;
+  const r = 8 + seed * 16,
+    a = t * (0.2 + seed * 0.3) + seed * 6;
+  // Its shadow on the ground.
+  ctx.fillStyle = 'rgba(30,20,12,0.22)';
+  ctx.beginPath();
+  ctx.ellipse(x, by + 10, r * 1.1, r * 0.35, 0, 0, 6.283);
+  ctx.fill();
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(a);
+  ctx.fillStyle = '#bba57e';
+  ctx.strokeStyle = '#3a3020';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(-r, -r * 0.3);
+  ctx.lineTo(-r * 0.2, -r * 0.8);
+  ctx.lineTo(r, -r * 0.2);
+  ctx.lineTo(r * 0.5, r * 0.6);
+  ctx.lineTo(-r * 0.6, r * 0.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#ead9b4';
+  ctx.beginPath();
+  ctx.moveTo(-r, -r * 0.3);
+  ctx.lineTo(-r * 0.2, -r * 0.8);
+  ctx.lineTo(0, -r * 0.1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  // Dust falls off it now and then.
+  const u = (t * 0.6 + seed * 3) % 1;
+  ctx.fillStyle = `rgba(230,210,170,${0.6 * (1 - u)})`;
+  ctx.fillRect(x - 1, y + r * 0.5 + u * (by - y), 2, 2);
+  if (Math.sin(t * 2 + seed * 30) > 0.96) glow(x + r * 0.6, y - r * 0.3, 12, '#ffe7a0', 0.9);
+}
+
+// ---- Cinder Sea: now and then the ground splits and a jet of flame roars up.
+function jet(bx, by, t, seed) {
+  if (bx < cam.x - 80 || bx > cam.x + W + 80 || by < cam.y - 60 || by > cam.y + H + 260) return;
+  const period = 7 + seed * 6,
+    u = ((t + seed * 30) % period) / period;
+  // The vent: a cracked mouth glowing more as the jet nears.
+  glow(bx, by, 30, '#ff5a1f', 0.3 + 0.4 * (u > 0.7 ? (u - 0.7) / 0.3 : 0));
+  ctx.fillStyle = '#1c1416';
+  ctx.beginPath();
+  ctx.ellipse(bx, by, 16, 6, 0, 0, 6.283);
+  ctx.fill();
+  ctx.fillStyle = '#ff7a2a';
+  ctx.beginPath();
+  ctx.ellipse(bx, by, 8, 2.5, 0, 0, 6.283);
+  ctx.fill();
+  if (u > 0.16) return;
+  const k = u / 0.16,
+    h = 190 * Math.sin(k * Math.PI);
+  for (let n = 0; n < 9; n++) {
+    const f = n / 9,
+      w = 18 * (1 - f) + 4;
+    glow(bx + Math.sin(t * 30 + n) * 5 * f, by - h * f, w * 1.6, n % 2 ? '#ffb347' : '#ff5a1f', 0.85 * (1 - f * 0.6));
+  }
+  glow(bx, by - h, 26, '#fff1b0', 0.7);
+}
+
+// ---- The Deathless March: a file of ghost-lights walking the old roads in silence.
+function procession(bx, by, t, seed) {
+  const dir = seed * 6.283,
+    speed = 22,
+    len = 1200,
+    head = ((t * speed + seed * 900) % len) - len / 2;
+  for (let k = 0; k < 7; k++) {
+    const d = head - k * 46,
+      x = bx + Math.cos(dir) * d,
+      y = by + Math.sin(dir) * d * 0.6;
+    if (x < cam.x - 40 || x > cam.x + W + 40 || y < cam.y - 60 || y > cam.y + H + 60) continue;
+    const bob = Math.sin(t * 4 + k) * 3,
+      fade = Math.min(1, (len / 2 - Math.abs(d)) / 200);
+    if (fade <= 0) continue;
+    glow(x, y - 30 + bob, 22, '#9fe8d8', 0.5 * fade);
+    ctx.fillStyle = `rgba(190,255,240,${0.32 * fade})`;
+    ctx.beginPath();
+    ctx.moveTo(x - 7, y + bob);
+    ctx.quadraticCurveTo(x - 8, y - 30 + bob, x, y - 38 + bob);
+    ctx.quadraticCurveTo(x + 8, y - 30 + bob, x + 7, y + bob);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+// ---- Sunlit Plains: butterflies by day.
+function butterfly(bx, by, t, seed) {
+  const day = daylight();
+  if (day < 0.3) return;
+  const x = bx + Math.sin(t * 0.3 + seed * 20) * 160 + Math.sin(t * 1.7 + seed) * 20,
+    y = by + Math.cos(t * 0.24 + seed * 11) * 120 - 30 + Math.sin(t * 2.3) * 10;
+  if (x < cam.x - 20 || x > cam.x + W + 20 || y < cam.y - 20 || y > cam.y + H + 20) return;
+  const flap = Math.abs(Math.sin(t * 14 + seed * 40)),
+    c = ['#ffd36a', '#f39bb5', '#9fd4ff', '#ffffff'][Math.floor(seed * 4)];
+  ctx.globalAlpha = day;
+  ctx.fillStyle = c;
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.ellipse(x + s * 3 * flap, y, 4 * flap + 0.6, 3, s * 0.5, 0, 6.283);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#2a1a10';
+  ctx.fillRect(x - 0.6, y - 2, 1.2, 4);
+  ctx.globalAlpha = 1;
+}
+
+// ---- The Pale Exile at night: aurora curtains across the top of the screen (drawn without the camera transform), made of
+// thin rays whose brightness runs along the curtain. The Crimson-Frost Abyss has a red one.
+const curtains = new Map();
+function curtain(c) {
+  let g = curtains.get(c);
+  if (!g) {
+    g = ctx.createLinearGradient(0, 0, 0, 170);
+    g.addColorStop(0, c + '00');
+    g.addColorStop(0.25, c + 'cc');
+    g.addColorStop(0.6, c + '55');
+    g.addColorStop(1, c + '00');
+    curtains.set(c, g);
+  }
+  return g;
+}
+export function drawAurora() {
+  if (pocketAt(player.x, player.y) || !onGround(player)) return;
+  const id = regionAt(player.x, player.y).id,
+    night = 1 - daylight();
+  if ((id !== 'pale' && id !== 'abyss') || night < 0.2) return;
+  const t = state.time,
+    strength = Math.min(1, (night - 0.2) / 0.5) * 0.42,
+    colors = id === 'abyss' ? ['#ff4a6a', '#c04aff'] : ['#6fffc8', '#8ab8ff'];
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let band = 0; band < 2; band++) {
+    ctx.fillStyle = curtain(colors[band]);
+    const top = H * (0.06 + band * 0.1);
+    for (let x = 0; x < W; x += 8) {
+      const wx = x + cam.x * 0.05,
+        dy = top + Math.sin(wx * 0.004 + t * 0.12 + band * 2) * 46 + Math.sin(wx * 0.013 - t * 0.25 + band) * 14,
+        ray = 0.5 + 0.25 * Math.sin(wx * 0.07 + t * 0.9 + band) + 0.25 * Math.sin(wx * 0.021 - t * 0.4);
+      ctx.globalAlpha = strength * ray * ray;
+      ctx.translate(0, dy);
+      ctx.fillRect(x, 0, 9, 150 + 40 * ray);
+      ctx.translate(0, -dy);
+    }
+  }
+  ctx.restore();
+}

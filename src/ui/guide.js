@@ -1,4 +1,9 @@
 // The guide (H): what the currencies are for, the factions, the gods, mounts, shops, rare beasts, the raid, the keys.
+import { ultimates } from '../player/ultimates.js';
+import { CLASS_DEFS } from '../player/origins.js';
+import { prettyKey } from './bindings.js';
+const key = (id) => prettyKey(id).replaceAll('&', '&amp;').replaceAll('<', '&lt;');
+const keys = (ids) => ids.map(key).join(' · ');
 import { blessings } from '../encounters/boons.js';
 import { lootState, state } from '../core/state.js';
 import { rares, rareTypes } from '../enemies/rares.js';
@@ -82,19 +87,37 @@ const CURRENCIES = [
 const article = (title, text, extra = '') => `<article><div><b>${title}</b><p>${text}</p></div>${extra}</article>`;
 const PAGES = {
   frostfall: [
-    'Frostfall',
+    'First Light',
     () =>
       article(
         'The western road',
-        'Find Nels Reed just east of the starting stone. Follow his leads to Saltwind Strand and Briarfall. Use Q to track a step and G to see its numbered markers. Select Find giver to mark the start of a quest.',
+        `At Emberwatch, speak to Warden Hale by the fire with ${key('e')}. Spend your first talent point with ${key('t')}. Follow the trail to Hearthmere and meet Sorrel to unlock travel to both capitals. Nels Reed has work on the coast and in Briarfall, including the Lantern Warren and Cinderclock Works. Press ${key('q')} to track a quest, then ${key('m')} to see its targets.`,
       ) +
       article(
-        'Weapon arts · X',
-        'Spend 14 Ember to use your main hand. The forge at each attuned waypoint offers four weapon recipes. Equip one from your bag to learn its attack.',
+        'Moonglass Reach · Levels 9–13',
+        'Travel east from Briarfall, below the Violet Seal. Meet Tavi Reed at the west end of the lantern road. Complete her three contracts to earn a Glasswing. Mirrorbacks and Lantern Moths carry moonwright gear. The central waypoint unlocks fast travel. Finishing the chain unlocks six Legendary weapon patterns at the forge. Collect motes from the Cleansing Maw and trophies from rare beasts.',
       ) +
       article(
-        'Talents · T',
-        'Every level from 2 gives one talent point. Your class has three trees, one for each spec. A tree opens a new row for every 5 points you put in it, and its last talent needs 30. Talents improve your abilities, give each ability one of two final branches, or make you tougher, faster and deadlier. The tree with the most points is your spec. Reset out of combat for free.',
+        'Spellbook · ' + key('p'),
+        'See each spell, its cost and recovery time. Use ' +
+          key('y') +
+          ' to toggle party damage. For gear, green numbers show gains and red numbers show losses after talents and set bonuses. Critical chance and haste cap at 65%.',
+      ) +
+      article(
+        'Legendary arts · ' + key('x'),
+        'Only a Legendary main hand unlocks an extra attack for 14 Ember. The Belfry keeper has a 3% chance to drop the Bell of the Drowned. Your twentieth victory guarantees it.',
+      ) +
+      article(
+        'Talents · ' + key('t'),
+        'You start with one point and earn one per level. Your class has three trees, one for each spec. A tree opens a new row for every 5 points you put in it, and its last talent needs 30. Talents improve your abilities, give each ability one of two final branches, or make you tougher, faster and deadlier. The tree with the most points determines your specialisation ability. Ties favour the leftmost tree. Reset out of combat for free.',
+      ) +
+      article(
+        'Hearthmere expeditions',
+        'Find Oren and Mira on the west side of the square, Bram and Elira on the east. They offer work through level 42. Speak to your faction commander for repeatable war orders between chapters. On death you return to the nearest attuned stone or your capital.',
+      ) +
+      article(
+        'Cinderclock Works',
+        'Take the brass lift in north Briarfall. Sidestep Flint’s shears, then pull both levers. Cross the bridge and dodge Orla’s clock hands. When the floor burns, stand inside the blue circle.',
       ) +
       article(
         'The Drowned Belfry',
@@ -196,7 +219,7 @@ const PAGES = {
     () => {
       const seen = progress().rares || {};
       return (
-        '<p>They wander, they are much stronger than their neighbours, and they drop Trophies and at least an Epic. A horn sounds when one appears near you. Tavern keepers know where one is, for three coins.</p>' +
+        '<p>They wander, they are much stronger than their neighbours, and they drop Trophies and a Rare, with a 6% chance of an Epic instead. A horn sounds when one appears near you. Tavern keepers know where one is, for three coins.</p>' +
         rareTypes
           .map((t) => {
             const r = ROSTER[t],
@@ -213,7 +236,7 @@ const PAGES = {
   raid: [
     'The raid',
     () =>
-      `<p style="color:#fff0b0">THE CLEANSING MAW · one to four players · level 40 at least, made for 60 to 75</p><p>Far in the north of the Shattered Meridian stands a door that breathes. Behind it is Seraphel. Its strength follows the level of the party, up to level 75.</p>` +
+      `<p style="color:#fff0b0">THE CLEANSING MAW · open at any level · story chapter 8 at level 45</p><p>Far in the north of the Shattered Meridian stands a door that breathes. Behind it is Seraphel. Its strength follows the level of the party, up to level 75.</p>` +
       article(
         'Two choirmasters',
         'They must fall within a few seconds of each other, or the one who is left sings the other back.',
@@ -242,27 +265,81 @@ const PAGES = {
         .map((b) => article(b.name, b.text + (b.limit ? ' · ' + b.limit + ' ranks' : '')))
         .join(''),
   ],
+  crimson: [
+    'Hemomancer',
+    () =>
+      article(
+        'Rook and Linnet',
+        'Rook closes in with his blade. Linnet fires from behind you. Aim Sanguine Orb at an enemy to direct their attacks. Fallen companions return in 11 seconds. Use your basic attack or the Ruby Vesper’s three bolts to finish a target.',
+      ) +
+      article(
+        'Targeting · ' + key('tab'),
+        'Click a party row to keep healing that ally. Smart heals whoever you aim at, then the lowest percentage of health. Cycle back to Smart to clear your lock.',
+      ) +
+      article(
+        key('1') + ' Sanguine Orb · ' + key('2') + ' Crimson Stream',
+        'The orb restores health when it lands, then strikes a nearby foe. The stream follows one ally for three seconds. Keep that ally close.',
+      ) +
+      article(
+        key('3') + ' Crimson Shell · ' + key('4') + ' Hemorrhagic Bond',
+        'Shield an ally for six seconds. Bond links your target to the most wounded other ally for 14 seconds and copies 40% of effective healing in either direction.',
+      ) +
+      article(
+        key('5') + ' Blood Reservoir',
+        'Place an orb near the party. Overhealing fills it. Cast again to release the stored healing around the orb, or let it burst after 20 seconds.',
+      ) +
+      article(
+        key('u') + ' Blood Eclipse · 60s cooldown',
+        'Crimson Rain heals the group for nine seconds. Blood Blessing reduces damage by 30%. Vital Surge improves incoming healing by 45%. The Final Pulse heals the party when the eclipse ends.',
+      ) +
+      article(
+        'Crimson Overflow · Blood Affinity',
+        'Overhealing grants a temporary shield. Restoring a companion’s missing health fills Blood Energy. A floating heart means full power. Your next Orb, Stream or Reservoir spends that energy for stronger healing.',
+      ) +
+      article(
+        'Circulation · Blood Memory',
+        'Allies you heal move faster for 2.4 seconds and regenerate health for four seconds.',
+      ) +
+      article(
+        'Vitality · Sanguine Mastery',
+        'Group up for 8% extra healing per nearby ally. After four casts, the next spell in your five-slot kit costs half as much Ember, gains 35% power and shields everyone.',
+      ),
+  ],
+  ultimates: [
+    'Ultimates',
+    () =>
+      article(
+        'Ultimate · ' + key('u'),
+        'Ready at level one. Each ultimate recovers in 60 seconds. Your separate specialisation power on ' +
+          key('v') +
+          ' comes from your leading talent tree.',
+      ) +
+      Object.entries(ultimates)
+        .map(([id, [name, desc]]) => article(CLASS_DEFS[id].name + ' · ' + name, desc))
+        .join(''),
+  ],
   keys: [
     'Keys',
     () =>
       `<table class="guideTable">${[
-        ['Right click, W A S D', 'Walk'],
-        ['Left click (hold)', 'Basic attack'],
-        ['1 to 5', 'Abilities'],
-        ['X', 'Use the attack granted by your equipped weapon'],
-        ['SPACE', 'Dash. Hold it to fly, once you may. In a conversation: the next part'],
-        ['E', 'Talk, take, open, enter'],
-        ['Z', 'Mount'],
-        ['R', 'Use a healing potion. Restores up to 30 vitality.'],
-        ['Mouse wheel', 'Zoom the world. The wheel over a map zooms that map instead.'],
+        [keys(['mouse2', 'w', 'a', 's', 'd']), 'Walk'],
+        [keys(['mouse0', 'j']), 'Basic attack'],
+        [keys(['1', '2', '3', '4', '5']), 'Abilities'],
+        [keys(['v', 'u', 'tab']), 'Specialisation · Ultimate · Cycle healing target'],
+        [key('x'), 'Use a Legendary weapon attack'],
+        [key(' '), 'Dash. Hold to fly once unlocked. Advance dialogue.'],
+        [key('e'), 'Talk, take, open, enter'],
+        [key('z'), 'Mount'],
+        [key('r'), 'Use a healing potion. Restores up to 30 vitality.'],
+        [keys(['=', '-']) + ' or mouse wheel', 'Zoom the world. The wheel over a map zooms that map instead.'],
         ['Campaign', 'Click a destination to mark it. Follow the arrow and click × to clear it.'],
-        ['B · C · T', 'Bag · character · talents'],
-        ['M or G · Q · F · H · O', 'Map · journal · forge · this guide · settings'],
+        [keys(['b', 'c', 't']), 'Bag · character · talents'],
+        [keys(['m', 'q', 'f', 'h', 'o']), 'Map · journal · forge · this guide · settings'],
         [
           'Small map',
           'Left click marks a place, right click walks there, the wheel zooms, its upper left corner changes its size',
         ],
-        ['N', 'Sound on / off'],
+        [key('n'), 'Sound on / off'],
       ]
         .map(([k, v]) => `<tr><td><kbd>${k}</kbd></td><td>${v}</td></tr>`)
         .join('')}</table>`,

@@ -70,18 +70,7 @@ export const structures = [
   { x: 2790, y: 2366, w: 310, h: 34, type: 'gate' },
 ];
 export let buildingSolids;
-export const npcs = [
-  {
-    x: 2600,
-    y: 1690,
-    name: 'Captain Elira',
-    role: 'Keep Guard',
-    line: 'The walls are strong, but the roads beyond them are not.',
-  },
-  { x: 3220, y: 1710, name: 'Quartermaster Bram', role: 'Quartermaster', line: 'A good pack is worth more than a sharp blade.' },
-  { x: 3000, y: 2020, name: 'Scribe Oren', role: 'Royal Scribe', line: 'The old maps show lands far beyond Emberfall.' },
-  { x: 2580, y: 2180, name: 'Mira', role: 'Healer', line: 'Rest here, traveller. The Hollow takes its toll.' },
-];
+export const npcs = [];
 export const obstacles = [];
 const distantLandmarks = [
   { x: 3910, y: 620, label: 'THE SUNKEN OBSERVATORY' },
@@ -136,6 +125,7 @@ const demonSpawns = [
 ];
 export let respawnPoint;
 export let startingBloodAltar;
+export const sealSite = { x: 9350, y: 6470 };
 export let merchant;
 export let traders;
 export const arena = { x: far(7750), y: far(2550), r: 535, state: 'idle', wave: 0, best: 0, wait: 0, run: 0 };
@@ -424,9 +414,9 @@ export function setupMap() {
     });
   }
   stretchMap();
-  // The Blood God altar is visible in the starting clearing, east-northeast of spawn.
+  // Both god sites lie outside the Emberwatch district.
   respawnPoint = { x: player.x, y: player.y };
-  startingBloodAltar = { x: player.x + 110, y: player.y - 65 };
+  startingBloodAltar = { x: 7840, y: 3790 };
   merchant = { x: player.x - 125, y: player.y + 75 };
   for (let i = trees.length - 1; i >= 0; i--)
     if (Math.hypot(trees[i].x - merchant.x, trees[i].y - merchant.y) < 110) trees.splice(i, 1);

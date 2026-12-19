@@ -1,4 +1,5 @@
 // NULL and the Pale Exile: drawing.
+import { riftBlades } from '../render/regalia.js';
 import { MATRIARCH_DEN, TRANSITION, sporeBorder, whiteBorder, world } from '../core/constants.js';
 import { state } from '../core/state.js';
 import { voidEncounter, voidFight, voidRingGap, voidRingRadius } from './null.js';
@@ -22,6 +23,7 @@ export function drawVoidEntity(e) {
   ctx.fill();
   ctx.translate(0, -92 - bob);
   ctx.rotate(spin);
+  riftBlades(p);
   ctx.scale(1 + (p - 1) * 0.12, 1 + (p - 1) * 0.12);
   ctx.globalAlpha = e.hit > 0 ? 0.72 : 1;
   ctx.lineCap = 'round';

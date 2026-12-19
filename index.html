@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>RIFTBOUND · Frostfall</title>
+<title>RIFTBOUND · First Light</title>
 <link rel="icon" href="/art/rift.svg">
 <link rel="preload" as="image" href="/art/hollow.webp">
 <link rel="stylesheet" href="./styles.css">
@@ -22,17 +22,17 @@
    <div class="bar experience"><div id="xpbar" class="fill"></div></div><span id="xpText"></span>
   </div>
  </div>
- <div id="objectives">
+ <section id="sworn" hidden></section><div id="objectives">
  <div id="quest" class="panel"><div class="kicker">Campaign</div><h3 id="qtitle">Choose a side</h3><p id="qdesc"></p><div id="destinations"></div></div>
- <div id="ritualhud" class="panel"><b>THE FORBIDDEN RITE</b><div id="ritualCount">Dogmonkeys slain: 0 / 10</div></div>
+ <div id="ritualhud" style="display:none" class="panel"><b>THE FORBIDDEN RITE</b><div id="ritualCount">Dogmonkeys slain: 0 / 10</div></div>
  </div>
  <div id="bloodbar" class="panel"><div id="bloodname">BLOOD GOD AMATHIS</div><div id="bloodphase">THE BLOOD COVENANT</div><div class="bar"><div class="fill" id="bloodfill" style="width:100%"></div></div></div>
  <div id="horrorbar" class="panel"><div id="horrorname">N'ZHALOTH · THE GOD BENEATH</div><div id="horrorphase">I · THE AWAKENING</div><div class="bar"><div id="horrorfill" class="fill" style="width:100%"></div></div></div>
  <button id="soundToggle" type="button" aria-label="Toggle game audio">♪ AUDIO ON · N</button>
- <div id="bottom">
+ <aside id="damageMeter" hidden></aside><div id="bottom">
   <div class="tips"><kbd>WASD</kbd> or right click to move<br>Hold left click to attack &nbsp; <kbd>E</kbd> interact <br><kbd>Z</kbd> mount &nbsp; <kbd>Space</kbd> dash <span id="flyHint" hidden>· hold to fly</span></div>
   <nav id="actions">
-   <button data-ui="characterPanel">Hero <kbd>C</kbd></button><button data-ui="bagPanel">Bag <kbd>B</kbd></button><button data-ui="talents">Talents <kbd>T</kbd><span id="unspent"></span></button>
+   <button id="openBook">Spells <kbd>P</kbd></button><button data-ui="characterPanel">Hero <kbd>C</kbd></button><button data-ui="bagPanel">Bag <kbd>B</kbd></button><button data-ui="talents">Talents <kbd>T</kbd><span id="unspent"></span></button>
   </nav>
  </div>
  <div id="skillbar">
@@ -44,15 +44,15 @@
 <button class="skill-slot" data-skill="2"><span class="skill-art"><span class="cooldown-shade"></span><span class="cooldown-number"></span></span><kbd></kbd><b></b><span></span><small id="skillxp2"></small></button>
 <button class="skill-slot" data-skill="3"><span class="skill-art"><span class="cooldown-shade"></span><span class="cooldown-number"></span></span><kbd></kbd><b></b><span></span><small id="skillxp3"></small></button>
 <button class="skill-slot" data-skill="4"><span class="skill-art"><span class="cooldown-shade"></span><span class="cooldown-number"></span></span><kbd></kbd><b></b><span></span><small id="skillxp4"></small></button>
-<button class="quick" id="weaponArt" data-tip="Weapon art"></button><button class="quick" id="quickDash" aria-label="Dash" data-tip="Dash · 12 Ember · 0.75s">
+<button class="quick" id="ultimate" data-tip="Ultimate"></button><button class="quick" id="signature" data-tip="Talent skill"></button><button class="quick" id="weaponArt" hidden data-tip="Weapon art"></button><button class="quick" id="quickDash" aria-label="Dash" data-tip="Dash · 12 Ember · 0.75s">
  <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#439dcc" d="M2 14L16 22L0 30L9 22ZM14 6L34 22L5 41L20 22Z"/><path fill="#e5fbff" d="M22 4L46 22L11 45L33 22Z"/></svg>
  <em id="dashCount"></em><kbd>Space</kbd></button>
 </div><div id="bearing" hidden><span>➤</span><b></b><button aria-label="Clear map pin">×</button></div><div id="hint" class="panel">Press E to interact</div><div id="toast" class="panel"></div>
 </div>
-<div id="merchantPanel"><div id="merchantCard" class="panel"><div class="inventory-head"><div><div class="kicker">THE ASHEN EXCHANGE</div><h2>Vesper, the relic trader</h2></div><button id="closeShop">CLOSE · ESC</button></div><div id="shopWallet"></div><div id="shopOffers"></div><p class="muted" style="font-size:11px">Buy equipment and talent points. Click new gear in your bag to equip it. Trading pauses combat only when playing alone.</p></div></div>
+<div id="merchantPanel"><div id="merchantCard" class="panel"><div class="inventory-head"><div><div class="kicker">THE ASHEN EXCHANGE</div><h2>Vesper, the relic trader</h2></div><button id="closeShop">CLOSE · ESC</button></div><div id="shopWallet"></div><div id="shopOffers"></div><p class="muted" style="font-size:11px">Buy equipment and supplies. Click new gear in your bag to equip it. Trading pauses combat.</p></div></div>
 <div id="overlay"><div class="sparks" aria-hidden="true"></div><div id="card" class="panel">
  <h1>Riftbound</h1>
- <div class="subtitle">The Last Ember · Frostfall</div>
+ <div class="subtitle">First Light</div>
  <div id="lobby"><section id="originPicker" aria-label="Character creation"></section>
   <div class="lobby-profile">
    <label for="playerName">Hero name</label>

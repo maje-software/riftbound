@@ -5,7 +5,7 @@ import { addDamageNumber, burst, gameSfx, toast } from '../core/events.js';
 import { segmentHitsCircle } from '../core/math.js';
 import { alivePlayers } from '../core/party.js';
 import { simRng } from '../core/seed.js';
-import { asPlayer, curSlot, player, skills, state } from '../core/state.js';
+import { asPlayer, curSlot, player, skills, slots, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { fightOf } from '../encounters/fights.js';
 import { recordMonkeyKill, ritual } from '../encounters/ritual.js';
@@ -135,13 +135,23 @@ export function dealSpellDamage(target, amount, skillIndex) {
   gameSfx('hit');
   aggroMobOnDamage(target);
   target.hp -= dealt;
+  // Avatar fields are part of the authoritative delta stream, including the guest's own avatar.
+  let latest = null;
+  for (const { avatar } of slots) if (avatar.combatTotal && (!latest || avatar.combatLast > latest.combatLast)) latest = avatar;
+  const start = latest && state.time - latest.combatLast <= 7 ? latest.combatStart : state.time;
+  if (player.combatStart !== start) {
+    player.combatTotal = 0;
+    player.combatStart = start;
+  }
+  player.combatLast = state.time;
+  player.combatTotal += dealt;
   target.hit = 0.16;
   fought();
   const thirst = faithGives('leech');
-  if (thirst) player.hp = Math.min(player.max, player.hp + Math.min(player.max * 0.01, (dealt * thirst) / 100));
-  if (player.leechUntil > state.time) player.hp = Math.min(player.max, player.hp + Math.min(10, dealt * 0.09));
+  if (thirst) receiveHealing(Math.min(player.max * 0.01, (dealt * thirst) / 100));
+  if (player.leechUntil > state.time) receiveHealing(Math.min(10, dealt * 0.09));
   const leech = talentGives('leech');
-  if (leech) player.hp = Math.min(player.max, player.hp + Math.min(player.max * 0.02, (dealt * leech) / 100));
+  if (leech) receiveHealing(Math.min(player.max * 0.02, (dealt * leech) / 100));
   // Talents: a critical hit leaves a bleed (rot, burn) over 4 s, unless something stronger already eats at it.
   const bleed = crit && talentGives('bleed');
   if (bleed && target.hp > 0) {
@@ -166,3 +176,5 @@ export function criticalDamage(d) {
   lastCrit = simRng() < Math.min(0.65, Math.max(0, statTotals().crit / 100));
   return lastCrit ? d * (1.6 + talentGives('critDmg') / 100) : d;
 }
+
+import { receiveHealing } from '../player/abilities/hemomancer.js';

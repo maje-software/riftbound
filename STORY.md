@@ -62,3 +62,15 @@ Only a few people are funny, and they don't know it.
 
 Use they/them for people whose gender isn't given (Moth, for example). `after` in a person's entry gives them other lines once a
 task is done, so that nobody talks about a problem that the player has already solved.
+
+## First Light field notes
+
+Hale keeps a fire burning at Emberwatch so that newcomers survive their first night. Sorrel gives travellers a way to hear both cities before they choose. The people who once tended the old keep now work out of Hearthmere. Their expeditions run alongside the eight chapters.
+
+- Nels is owed a tide clock. Above Briarfall, Flint and Orla guard the machinery that keeps the debt unpaid.
+- Oren looks for signs of the Rift below ground, in fallen stars and above the clouds. The last trail takes flight.
+- Bram keeps the accounts of missing workers around the Blood Altar and the furnace. Amathis waits for an invitation.
+- Elira hears the buried god at the Violet Seal. Her patrol follows the disturbances through the Pale Exile and on towards the northern door.
+- Mira investigates roots in the Verdant Covenant, the fungal forests and the circle that leads to NULL.
+
+Rook and Linnet are the Hemomancer’s two sworn companions. Their bond belongs to the travelling party. The choice between the two cities still belongs to the player.

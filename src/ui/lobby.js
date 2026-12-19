@@ -1,4 +1,8 @@
 // Title screen: name, colour, host/join, origin picker.
+import { mastered } from '../player/abilities/hemomancer.js';
+import { statTotals } from '../player/progress.js';
+import { notes } from './spellbook.js';
+import { treesOf } from '../player/talentTrees.js';
 import { cooldownFactor, costFactor, pathTalent, spentTotal } from '../player/talents.js';
 import { clamp } from '../core/math.js';
 import { NET, NET_PARAMS } from '../core/session.js';
@@ -7,19 +11,20 @@ import { CLASS_DEFS, RACE_DEFS, classOf, validClass, validRace } from '../player
 import { skillUI } from './hud.js';
 
 const traits = {
-  warrior: 'Cleave through packs, charge into battle and rally allies under your War Banner.',
+  warrior: 'Cleave through packs, charge into battle and fight under your War Banner.',
   necromancer: 'Command a skeletal army, trap your enemies in bone and harvest their souls.',
   mage: 'Freeze a crowd, call down meteors and blink out of danger.',
   shadowstalker: 'Slip into smoke, strike from behind and poison whole groups with a fan of knives.',
-  lightwarden: 'Crush foes with a hammer of light, hallow the ground beneath your allies and keep the whole party standing.',
+  hemomancer: 'Heal your party, or Rook and Linnet when solo. Link their wounds and call down a Blood Eclipse.',
   ranger: 'Loose arrows from afar, rain them on packs and hunt beside your loyal wolf.',
 };
 export function syncClassHud() {
   const d = classOf();
+  const haste = 1 + statTotals().haste / 100;
   for (let i = 0; i < 5; i++) {
     const b = skillUI[i].b;
     const path = skills[i].path || 0,
-      key = path + ':' + spentTotal();
+      key = path + ':' + spentTotal() + ':' + haste + ':' + mastered();
     if (b.dataset.origin === player.classId && b.dataset.pathId === key) continue;
     b.dataset.pathId = key;
     b.classList.toggle('specialised', !!path);
@@ -32,11 +37,13 @@ export function syncClassHud() {
     b.style.setProperty('--column', i);
     b.setAttribute('aria-label', d.labels[i]);
     b.dataset.tip =
-      d.labels[i] +
+      d.names[i] +
+      ' · ' +
+      (notes[player.classId]?.[i] || d.labels[i]) +
       '  •  ' +
-      Math.round(skills[i].cost * costFactor(i) * 10) / 10 +
+      Math.round(skills[i].cost * costFactor(i) * (mastered() ? 5 : 10)) / 10 +
       ' Ember  •  ' +
-      Math.round(skills[i].cd * cooldownFactor(i) * 100) / 100 +
+      Math.round((skills[i].cd * cooldownFactor(i) * 100) / haste) / 100 +
       's' +
       (path ? ' · ' + pathTalent(i).name + ' · ' + pathTalent(i).text : '');
   }
@@ -50,11 +57,11 @@ export function setupOrigins() {
         ([id, d]) =>
           `<button type="button" class="originChoice ${profile.classId === id ? 'chosen' : ''}" data-class="${id}" aria-pressed="${profile.classId === id}" title="${d.desc}" style="--origin:${d.color}"><span class="face" data-hero="${id}"></span><b>${d.name}</b></button>`,
       )
-      .join(
-        '',
-      )}</div><p class="classDetail" aria-live="polite">${traits[profile.classId]}</p><div class="originHeading">Ancestry</div><div class="originRaces">${Object.entries(
-      RACE_DEFS,
+      .join('')}</div><p class="classDetail" aria-live="polite">${traits[profile.classId]}<span class="paths">${treesOf(
+      profile.classId,
     )
+      .map((o) => o.name)
+      .join('  ·  ')}</span></p><div class="originHeading">Ancestry</div><div class="originRaces">${Object.entries(RACE_DEFS)
       .map(
         ([id, d]) =>
           `<button type="button" class="raceChoice ${profile.raceId === id ? 'chosen' : ''}" data-race="${id}" title="${d.desc}" aria-pressed="${profile.raceId === id}">${d.name}</button>`,
@@ -174,25 +181,29 @@ export function setupLobby() {
   }
   lobbyStartButton(true, 'PLAY SOLO');
   try {
-    const d = JSON.parse(localStorage.getItem('riftbound-mp-campaign-v1'));
+    const d = JSON.parse(localStorage.getItem('riftbound-firstlight-v1'));
     if (d?.version === 1 && d.avatar && !NET_PARAMS.has('resume')) {
       const resume = document.createElement('button');
       resume.id = 'continueGame';
       resume.className = 'secondary';
-      resume.textContent = 'Continue  ·  Lv ' + d.avatar.level + ' ' + (CLASS_DEFS[d.avatar.classId]?.name || 'Wanderer');
+      resume.textContent =
+        'Continue  ·  Lv ' +
+        d.avatar.level +
+        ' ' +
+        (d.avatar.classId === 'lightwarden' ? 'Hemomancer' : CLASS_DEFS[d.avatar.classId]?.name || 'Wanderer');
       resume.onclick = () => {
         location.search = '?resume=1';
       };
       document.getElementById('start').before(resume);
-      document.getElementById('sub').textContent = 'Starting a new solo or hosted game replaces your local campaign.';
+      document.getElementById('sub').textContent = 'Starting a new adventure replaces your local campaign.';
     }
-    if (NET_PARAMS.has('resume') && d?.avatar) lobbyStartButton(true, 'ENTER THE HOLLOW');
+    if (NET_PARAMS.has('resume') && d?.avatar) lobbyStartButton(true, 'CONTINUE ADVENTURE');
   } catch (_) {}
   if (globalThis.__riftArt) {
     document.getElementById('onlineMenu').style.display = 'none';
     const note = document.createElement('small');
     note.className = 'offlineNote';
-    note.textContent = 'Offline adventure  ·  For co-op, use the multiplayer ZIP';
+    note.textContent = 'Single player  ·  Your journey begins at Emberwatch';
     document.getElementById('start').after(note);
     return;
   }

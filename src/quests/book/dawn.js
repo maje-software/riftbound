@@ -72,7 +72,7 @@ export const DAWN = [
       'Something has been feeding on the Ember since the beginning, and it takes a little from everyone who sits near the fire. I think that’s where our memories have been going.',
       'I’ll write this up for the Marshal. She won’t like it. Here, take this lens, I have a better one.',
     ],
-    reward: { xp: 130, coin: 80, marks: 10, crystal: 6, relic: ['head', 'Corvin’s Second-Best Lens', 'Epic'] },
+    reward: { xp: 130, coin: 80, marks: 10, crystal: 6, relic: ['head', 'Corvin’s Second-Best Lens', 'Rare'] },
   },
   {
     id: 'dawn4',
@@ -93,7 +93,7 @@ export const DAWN = [
       'I saw the flag go up from the keep. They’ve been singing in the barracks ever since. Good. It’s been a bad month.',
       'I’m going to walk around tonight and count the fires myself. If there are eight, I’ll buy you a drink and we’ll both forget about Varn’s letter.',
     ],
-    reward: { xp: 170, coin: 100, marks: 16, relic: ['offhand', 'Banner-Bearer’s Vow', 'Epic'] },
+    reward: { xp: 170, coin: 100, marks: 16, relic: ['offhand', 'Banner-Bearer’s Vow', 'Rare'] },
   },
   {
     id: 'dawn5',
@@ -196,7 +196,7 @@ export const DAWN = [
       'Emmerich! The young man in the portrait is my brother Emmerich. I’d forgotten I had one. Give me a moment, please.',
       'Right. I’ve also found the creature’s name, in one of the oldest books we saved. It’s called Seraphel. Put this armour on and go and see the Marshal. She’s been waiting for you.',
     ],
-    reward: { xp: 360, coin: 220, marks: 20, mote: 3, relic: ['chest', 'Plate of the Unforgotten', 'Legendary'] },
+    reward: { xp: 360, coin: 220, marks: 20, mote: 3, relic: ['chest', 'Plate of the Unforgotten', 'Epic'] },
   },
   {
     id: 'dawn8',
@@ -223,7 +223,7 @@ export const DAWN = [
       marks: 60,
       mote: 10,
       title: 'Dawnbreaker',
-      relic: ['mainhand', 'Nightfall’s End', 'Legendary'],
+      relic: ['mainhand', 'Nightfall’s End', 'Epic'],
     },
   },
 ];

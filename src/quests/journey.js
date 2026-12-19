@@ -28,8 +28,9 @@ import { onGround } from '../world/layers.js';
 import { enemies } from '../world/map.js';
 import { regionAt } from '../world/regions.js';
 import { districtAt } from '../world/relief.js';
+import { EXPEDITIONS } from './book/expeditions.js';
 
-export const BOOK = [...DAWN, ...VEIL, ...ROADS];
+export const BOOK = [...DAWN, ...VEIL, ...ROADS, ...EXPEDITIONS];
 const byId = new Map(BOOK.map((q) => [q.id, q]));
 export const questById = (id) => byId.get(id);
 // A player's part: done { id: 1 }, on { id: { step, have, got } } (got: which things on the ground are already taken).
@@ -137,11 +138,20 @@ export function didDeed(deed) {
 }
 // Talking to somebody who is part of a step: returns its pages, and counts it when they have been read.
 export const talkStep = (id) => activeQuests().find((q) => stepOf(q)?.type === 'talk' && stepOf(q).who === id);
-export const talked = (q) => count(q);
+export function talked(q) {
+  if (q.id === 'ember3')
+    for (const id of ['city', 'hold-sun', 'hold-moon']) if (!progress().waypoints.includes(id)) progress().waypoints.push(id);
+  count(q);
+}
 
 export function accept(q) {
   if (!available(q)) return false;
   story().on[q.id] = { step: 0, have: 0 };
+  const first = q.steps[0],
+    p = progress();
+  if ((first.type === 'boss' && p.bosses.includes(first.boss)) || (first.type === 'deed' && p.events?.[first.deed] > 0)) count(q);
+  if (first.deed === 'ring' && (p.rings || []).length >= 3) count(q, 3);
+
   toast('NEW TASK · ' + q.title.toUpperCase());
   gameSfx('ui');
   uiChanged('frontRefresh');
@@ -151,7 +161,7 @@ export function finish(q) {
   if (!ready(q)) return false;
   delete story().on[q.id];
   story().done[q.id] = 1;
-  const r = q.reward;
+  const r = { ...q.reward, xp: effectiveXP(q.reward) };
   if (r.relic) {
     const [slot, name, rarity] = r.relic,
       icon = { head: '♜', chest: '⬟', hands: '✊', legs: '♟', offhand: '◆', mainhand: '⚔' }[slot],
@@ -187,10 +197,11 @@ const RELIC_STATS = {
   offhand: { vitality: 12, attack: 6, defense: 3 },
   mainhand: { vitality: 6, attack: 17, crit: 3 },
 };
+const effectiveXP = (r) => Math.min(r.xp || 0, Math.round(player.nextXp * 0.25));
 export function rewardText(r) {
   const n = (v, word) => v && `${v} ${word}`;
   return [
-    n(r.xp, 'XP'),
+    n(effectiveXP(r), 'XP'),
     n(r.coin, 'coins'),
     n(r.marks, 'war marks'),
     n(r.crystal, 'crystals'),

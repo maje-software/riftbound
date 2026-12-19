@@ -91,7 +91,7 @@ const result = await page.evaluate(() => {
   // Nobody may be in the middle of dying: they would respawn far from the altar.
   for (let i = 0; i < 60 && P.slots.some(s => s.sim.dead || s.sim.downed); i++) step(0.5);
   label = 'blood god'; buff(); tp(P.startingBloodAltar.x, P.startingBloodAltar.y);
-  D.use(1); D.teleport(P.startingBloodAltar.x, P.startingBloodAltar.y); D.use(null);
+  D.use(1); D.teleport(P.startingBloodAltar.x, P.startingBloodAltar.y);D.interact(); D.use(null);
   const alive = () => { const b = P.blood.entity; if (b) b.hp = Math.max(b.hp, b.max * 0.5); };
   step(8, alive);
   // Player 2 runs off to circle NULL's altar mid-fight: must not summon NULL or break the Blood God fight.
@@ -104,8 +104,9 @@ const result = await page.evaluate(() => {
   step(80, both(fighterFor(S1, null), fighterFor(S2, null)));
   checks.bloodAfterFight = P.blood.state;
 
-  label = 'dogmonkeys + ritual'; buff(); tp(sx, sy);
-  step(120, both(fighterFor(S1, around(250, 0)), fighterFor(S2, around(220, 80))));
+  label = 'dogmonkeys + ritual'; buff(); const {x,y}=P.sealSite;tp(x,y);D.use(1);D.interact();D.use(null);
+  const circle=[{x:x+165,y},{x,y:y-165},{x:x-165,y},{x,y:y+165}];
+  step(120,both(fighterFor(S1,circle),fighterFor(S2,circle.slice().reverse())));
 
   label = 'arena'; buff(); tp(P.arena.x, P.arena.y); D.use(1); D.interact(); D.use(null);
   const inArena = e => Math.hypot(e.x - P.arena.x, e.y - P.arena.y) < P.arena.r;

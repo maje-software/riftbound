@@ -1,4 +1,5 @@
 // The Ancient One: drawing of the Matriarch's death scene, the spirit bear and its attacks.
+import { spectral } from '../render/regalia.js';
 import { RIME_HALF, rimeRadius } from './ancient.js';
 import { MATRIARCH_DEN } from '../core/constants.js';
 import { clamp, hash2 } from '../core/math.js';
@@ -106,6 +107,7 @@ function drawSpiritBear(e, scale, alpha) {
   const t = state.time,
     float = Math.sin(t * 2) * 5 - 8;
   halo(e.x, e.y, 200 * scale, '#2f8dff', 0.55 * alpha);
+  spectral(e, scale, alpha);
   // Wisps trail behind it.
   ctx.save();
   ctx.lineCap = 'round';

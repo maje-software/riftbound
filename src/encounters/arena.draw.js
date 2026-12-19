@@ -1,4 +1,5 @@
 // Arena enemies, Shadow Wastes scenery and fog.
+import { titan } from '../render/regalia.js';
 import { drawTrialSpirit } from '../render/elites.js';
 import { motes, plaque, glow, shade } from '../render/landscape.js';
 import { shape } from '../render/horses.js';
@@ -235,6 +236,7 @@ export function drawArenaMob(e) {
   const scale = [0.88, 0.93, 1.09, 1.45][kind] * (1 - arrival * 0.42);
   ctx.scale(Math.cos(e.face || 0) < 0 ? -scale : scale, scale);
   if (attack) ctx.rotate(-e.windup * 0.32);
+  if (kind === 3) titan(attack);
   drawTrialSpirit(kind, time, e.hit > 0, attack);
   ctx.restore();
   const y = e.y - [36, 63, 65, 68][kind] - arrival * 31;

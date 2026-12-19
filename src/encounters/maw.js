@@ -605,7 +605,7 @@ function seraphelFell(b) {
       p.mawBest = Math.max(p.mawBest || 0, maw.level);
       grantCurrency('lightMote', first ? 14 : 9);
       grantCurrency('coin', 200);
-      addRelic(random(LIGHT_LOOT), 'Legendary');
+      addRelic(random(LIGHT_LOOT), simRng() < 0.04 ? 'Legendary' : simRng() < 0.2 ? 'Epic' : 'Rare');
       killXp(b, first ? 900 : 500);
       didDeed('maw');
       pleases('boss');
@@ -727,6 +727,6 @@ export const mawFight = {
     title: 'The Cleansing Maw',
     text: progress().bosses.includes('maw')
       ? `Seraphel is dead. And yet the door is still there, and still warm. Victories: ${progress().mawWins || 1}, highest level ${progress().mawBest || '?'}.`
-      : 'North of the Mirror of Noon, in the Shattered Meridian, there is a door that breathes. A raid for one to four players, from level 40, made for 60 to 75. It grows with you up to level 75.',
+      : 'North of the Mirror of Noon, in the Shattered Meridian, there is a door that breathes. Enter at any level. The eighth chapter leads here around level 45. The raid scales with you up to level 75.',
   }),
 };

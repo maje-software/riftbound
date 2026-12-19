@@ -236,9 +236,8 @@ export function updateBlood(dt) {
   blood.flash = Math.max(0, blood.flash - dt * 1.7);
   blood.voiceTime = Math.max(0, blood.voiceTime - dt);
   blood.after = Math.max(0, blood.after - dt);
-  const onAltar = blood.state === 'hidden' && Math.hypot(player.x - blood.altar.x, player.y - blood.altar.y) < 35;
-  if (onAltar && encounterActive()) fightBusyToast();
-  else if (onAltar) {
+  if (blood.invoke && blood.state === 'hidden') {
+    blood.invoke = false;
     blood.state = 'summoning';
     blood.age = 0;
     forEachParticipant(blood.altar, () => {
@@ -507,6 +506,18 @@ function resetBlood() {
 }
 export const bloodFight = {
   id: 'blood',
+  hint: () =>
+    blood.state === 'hidden' && blood.altar && Math.hypot(player.x - blood.altar.x, player.y - blood.altar.y) < 75
+      ? 'E · SUMMON AMATHIS · BLOOD GOD'
+      : '',
+  start() {
+    if (encounterActive()) return fightBusyToast();
+    if (bloodFight.hint()) blood.invoke = true;
+  },
+  journal: () => ({
+    title: 'The Blood Altar',
+    text: 'Bram in Hearthmere can mark the altar. Press E on its seal to call Amathis. Break the mirrors before the beam crosses them.',
+  }),
   busy: () => blood.state === 'summoning' || blood.state === 'fighting',
   reset: resetBlood,
   update(dt) {
@@ -529,5 +540,10 @@ export const bloodFight = {
     if (blood.special) tickEclipse(dt);
   },
   everywhere: true,
-  marks: () => (blood.state === 'fighting' && blood.entity?.hp > 0 ? [[blood.entity.x, blood.entity.y, '#ff193e', 5]] : []),
+  marks: () =>
+    blood.state === 'fighting' && blood.entity?.hp > 0
+      ? [[blood.entity.x, blood.entity.y, '#ff193e', 5]]
+      : blood.state === 'hidden' && blood.altar
+        ? [[blood.altar.x, blood.altar.y, '#fb484f', 5]]
+        : [],
 };

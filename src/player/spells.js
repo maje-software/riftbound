@@ -11,7 +11,7 @@ import { mage } from './abilities/mage.js';
 import { necromancer } from './abilities/necromancer.js';
 import { shadowstalker } from './abilities/shadowstalker.js';
 import { warrior } from './abilities/warrior.js';
-import { lightwarden } from './abilities/lightwarden.js';
+import { hemomancer, prepareBlood, isHemo, releaseReady, mastered } from './abilities/hemomancer.js';
 import { ranger } from './abilities/ranger.js';
 import { canHit } from './combat.js';
 import { airborne } from './flight.js';
@@ -57,7 +57,8 @@ export function cast(index = 0) {
     origin = player.classId || 'warrior',
     power = Math.max(1, Math.pow(player.shotDamage / 35, 0.65));
   if (!player.originLocked && curSlot.remote) player.originLocked = true;
-  const cost = sk.cost * costFactor(i);
+  if (isHemo() && !prepareBlood(i)) return;
+  const cost = sk.cost * costFactor(i) * (mastered() ? 0.5 : 1);
   if (state.skillCooldowns[i] > 0 || player.energy < cost) return;
   state.selectedSkill = i;
   state.skillCooldowns[i] = sk.cd * cooldownFactor(i);
@@ -89,7 +90,7 @@ export function cast(index = 0) {
   extraCast(i, sk.path, oldX, oldY);
   uiChanged('skills');
 }
-const KITS = { warrior, necromancer, mage, shadowstalker, lightwarden, ranger };
+const KITS = { warrior, necromancer, mage, shadowstalker, hemomancer, ranger };
 // Healing shared by every class's fourth ability; share = how much of the full heal this class gets.
 function mend(share, extra, tal) {
   const heal =

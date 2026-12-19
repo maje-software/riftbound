@@ -123,7 +123,7 @@ async function open(b, query) {
                   : s.match === 'march'
                     ? e.march
                     : e.kind !== 'soldier' &&
-                      e.kind !== 'elite' &&
+                      (e.kind !== 'elite' || s.match==='reach') &&
                       e.y < 17000 &&
                       (H.region(e) === s.match || D.districtAt(e.x, e.y)?.id === s.match));
               // A small place whose foes calm() took away (it clears around every quest giver): bring one creature in.
@@ -436,7 +436,8 @@ async function online() {
   await host.evaluate(() => {
     window.__riftboundDebug.peek().slots[1].progress.stable = { have: ['deathcharger'], use: 'deathcharger', shoes: 0 };
   });
-  await put([1], 3232, 7864);
+  // Mount at the protected centre of Hearthmere, away from wandering enemies.
+  await put([1], 1732, 8765);
   await wait(6500);
   await guest.evaluate(() => window.__riftboundDebug.act({ type: 'mount' }));
   const rides = {

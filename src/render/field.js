@@ -1,0 +1,120 @@
+// Emberwatch standards and regional field details. All decoration is anchored to the map.
+import { observatory } from './moonglass.js';
+import { ctx as g, W, H, cam } from './canvas.js';
+import { shade, glow } from './landscape.js';
+import { shape as p, line as l, oval as o } from './horses.js';
+import { state } from '../core/state.js';
+import { hash2 } from '../core/math.js';
+import { districtAt, atSea } from '../world/relief.js';
+import { regionAt } from '../world/regions.js';
+import { inWater } from '../world/rivers.js';
+import { respawnPoint } from '../world/map.js';
+const wood = '#452433',
+  rim = '#f4c678';
+function post(x, y, high) {
+  shade(x, y, 11, 5);
+  l(wood, 9, [x, y], [x, y - high]);
+  l('#a47142', 4, [x - 1, y], [x - 1, y - high]);
+  o(x, y - high, 5, 2, rim);
+}
+function flag(x, y, t) {
+  post(x, y, 85);
+  g.save();
+  g.translate(x, y - 77);
+  for (let i = 0; i < 45; i++) {
+    let v = Math.sin(i * 0.14 - t * 4) * i * 0.11,
+      h = 29 - Math.max(0, i - 29) * 0.58;
+    g.fillStyle = i < 4 ? '#ffd477' : v < 0 ? '#90223b' : '#bf3742';
+    g.fillRect(i, v, 1.35, h);
+    g.fillStyle = '#ffcc61';
+    g.fillRect(i, v, 1.35, 1.4);
+    g.fillRect(i, v + h - 1, 1.35, 1.3);
+    if (Math.abs(i - 18) < 10) g.fillRect(i, v + 14 - (10 - Math.abs(i - 18)) * 0.9, 1.5, (10 - Math.abs(i - 18)) * 1.8);
+  }
+  p('#ffb950', [-5, -8], [0, -20], [6, -8], [0, -2]);
+  g.restore();
+}
+function brazier(x, y, t) {
+  post(x, y, 29);
+  p(wood, [x - 12, y - 35], [x + 12, y - 35], [x + 6, y - 22], [x - 6, y - 22]);
+  l(rim, 3, [x - 12, y - 33], [x + 12, y - 33]);
+  glow(x, y - 39, 62, '#ff9420', 0.61);
+  for (let i = 0; i < 7; i++) {
+    const a = (i * 0.3 + t * 1.5) % 1;
+    o(x + Math.sin(i + t * 5) * a * 8, y - 36 - a * 22, 7 * (1 - a), 10 * (1 - a), i % 2 ? '#ff8723' : '#fffabe');
+  }
+}
+export function details() {
+  const t = state.time;
+  observatory(t);
+  const { x: sx, y: sy } = respawnPoint;
+  if (Math.abs(sx - cam.x - W / 2) < W / 2 + 490 && Math.abs(sy - cam.y - H / 2) < H / 2 + 510) {
+    for (const s of [-1, 1]) {
+      flag(sx + s * 295, sy - 77, t + s * 0.3);
+      brazier(sx + s * 224, sy + 182, t + s);
+    }
+  }
+  for (let i = Math.floor(cam.x / 168) - 1; i <= (cam.x + W) / 168; i++)
+    for (let j = Math.floor(cam.y / 168) - 1; j <= (cam.y + H) / 168; j++) {
+      const seed = hash2(i, j),
+        x = (i + hash2(j, i)) * 168,
+        y = (j + seed) * 168;
+      if (seed < 0.37 || atSea(x, y, 12) || inWater(x, y, 7) || Math.hypot(x - respawnPoint.x, y - respawnPoint.y) < 218)
+        continue;
+      const id = districtAt(x, y)?.id || regionAt(x, y).id;
+      g.save();
+      g.translate(x, y);
+      g.scale(0.7 + seed * 0.4, 0.7 + seed * 0.4);
+      if (id === 'reach') {
+        shade(0, 0, 26, 6);
+        for (let n = -2; n <= 2; n++) {
+          const x = n * 7,
+            y = -24 + Math.sin(t * 1.4 + n + x) * 3 - Math.cos(n) * 14;
+          l('#213a4d', 2, [0, 0], [x, y]);
+          o(x, y, 7, 3, '#b387e4', n * 0.4);
+          o(x, y - 1, 3, 2, '#fff4cc');
+        }
+        glow(0, -31, 40, '#73ddd3', 0.48);
+        o(12 * Math.sin(t + seed), -38 + 12 * Math.cos(2 * t + x), 2, 2, '#c6fdfa');
+      } else if (['pale', 'glass', 'abyss', 'cinder'].includes(id)) {
+        const color = { pale: '#a0efff', glass: '#ffd997', abyss: '#fc5f80', cinder: '#ff6f21' }[id];
+        shade(0, 0, 21, 6);
+        for (let k = -1; k <= 1; k++) {
+          const h = 12 + hash2(i + k, j) * 21;
+          g.save();
+          g.translate(k * 8, k * 2);
+          g.rotate(k * 0.45);
+          p('#192032', [-6, 0], [-5, -h * 0.7], [0, -h], [6, -h * 0.8], [6, -1]);
+          p(color, [-5, -2], [-4, -h * 0.7], [0, -h], [2, -5]);
+          p('#fffcd5', [0, -h], [-4, -h * 0.7], [0, -h * 0.48]);
+          g.restore();
+        }
+        glow(0, -15, 38, color, 0.4 + 0.1 * Math.sin(3 * t + x));
+      } else if (id === 'shadow' || id === 'march') {
+        shade(0, 0, 19, 5);
+        g.rotate(seed - 0.65);
+        p('#272335', [-11, 1], [-8, -19], [-1, -24], [9, -17], [10, 1]);
+        p('#746679', [-10, 0], [-7, -17], [-2, -22], [-1, -4]);
+        l('#c8b693', 1, [-8, -18], [-2, -23], [9, -17]);
+        glow(2, -12 + Math.sin(t * 2 + i) * 3, 7, '#8bd9f2');
+      } else if (id === 'spore' || id === 'forest') {
+        for (let k = 0; k < 3; k++) {
+          const h = 6 + hash2(i, j + k) * 15;
+          const c = id === 'spore' ? '#82fff7' : '#f5884b';
+          l('#debf93', 3, [k * 10, 0], [k * 10, -h]);
+          o(k * 10, -h, h * 0.61, h * 0.3, '#39223f');
+          o(k * 10, -h - 3, h * 0.52, h * 0.26, c);
+          o(k * 10 - 1, -h - 4, 2, 2, '#ffefcb');
+          if (id === 'spore') glow(k * 10, -h - 4, h * 1.2, c, 0.5);
+        }
+      } else {
+        for (let h = 0; h < 6; h++) {
+          const dx = h * 4,
+            v = Math.sin(t + dx) * 3;
+          l('#758342', 2, [dx, 4], [dx + v, -8]);
+          o(dx + v, -9, 3, 2, h % 2 ? '#ffcc56' : '#fff0e6');
+        }
+      }
+      g.restore();
+    }
+}

@@ -1,4 +1,5 @@
 // Entry point: builds the world in order, then starts the loop.
+import { setupReach } from './enemies/rares.js';
 import { setupPasses } from './world/passes.js';
 import { setupLandscape } from './render/landscape.js';
 import { setupAudio } from './audio/audio.js';
@@ -99,6 +100,7 @@ setupWar();
 setupElites();
 setupPasses();
 setupEmberwatch();
+setupReach();
 setupLobby();
 setupOrigins();
 applyProfile();

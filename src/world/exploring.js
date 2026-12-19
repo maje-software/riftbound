@@ -14,6 +14,7 @@ import { didService } from '../player/service.js';
 import { halls, mouths, veins } from './caves.js';
 import { groundY, layerOf, onGround } from './layers.js';
 import { aeris, islands, windRings } from './sky.js';
+import { didDeed } from '../quests/journey.js';
 
 const REGROWS = 240;
 export const exploring = { mined: {} }; // vein id -> seconds until it has grown back
@@ -49,6 +50,7 @@ function mine(v) {
   gainXp(2);
   progress().mined = (progress().mined || 0) + 1;
   didService('vein');
+  didDeed('vein');
   gameSfx('iceSpike');
   burst(v.x, v.y - 10, '#8fe6ff', 18);
   toast('CRYSTAL VEIN · +2 CRYSTALS');
@@ -75,6 +77,7 @@ function updateExploring(dt) {
         if (!ring || done.includes(ring.id)) return;
         done.push(ring.id);
         didService('ring');
+        didDeed('ring');
         gainXp(1);
         grantCurrency('coin', 1);
       });

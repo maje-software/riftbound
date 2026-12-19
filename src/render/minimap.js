@@ -23,6 +23,7 @@ import { waypoints } from '../world/waypoints.js';
 import { H, W, cam, ctx, zoom } from './canvas.js';
 import { groundTextures, terrainCanvas, terrainStep } from './ground.js';
 import { weather } from './weather.js';
+import { works, floors, switches } from '../world/works.js';
 
 // ---- The sheet: terrain, rivers, roads and walls, painted once -------------------------------------------------------------
 let sheet = null,
@@ -187,6 +188,24 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
     sheet = makeSheet();
     sheetStep = terrainStep;
   }
+  const labels = [];
+  function caption(x, y, text, color, size) {
+    g.font = '900 ' + size + 'px Georgia';
+    const half = g.measureText(text).width * 0.5 + 5;
+    x = clamp(x, half + 2, w - half - 2);
+    for (const lift of [0, -17, 17, -34, 34, -51, 51, -68, 68]) {
+      const u = y + lift;
+      if (
+        u < size ||
+        u > h - size ||
+        labels.some((q) => Math.abs(u - q.y) < (size + q.size) * 0.5 + 4 && Math.abs(x - q.x) < half + q.half)
+      )
+        continue;
+      labels.push({ x, y: u, size, half });
+      sign(g, x, u, text, color, size);
+      return;
+    }
+  }
   const named = [],
     X = (x) => w / 2 + (x - view.x) * view.scale,
     Y = (y) => h / 2 + (groundY(y) - view.y) * view.scale,
@@ -234,7 +253,17 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
   if (pocket) {
     // A simple plan of the halls inside.
     g.fillStyle = pocket === 'maw' ? '#d9c79a' : '#2f5b41';
-    if (pocket === 'belfry') {
+    if (pocket === 'mine') {
+      g.fillStyle = '#b98247';
+      for (const o of floors) {
+        g.beginPath();
+        g.arc(X(o.x), Y(o.y), o.r * view.scale, 0, 6.284);
+        g.fill();
+      }
+      if (works.power === 3) g.fillRect(X(floors[0].x), Y(floors[0].y - 85), 1600 * view.scale, 170 * view.scale);
+      else if (works.mode === 'levers')
+        switches.forEach((o, i) => diamond(g, X(o.x), Y(o.y), 5, works.power & (1 << i) ? '#52facc' : '#ffe15d'));
+    } else if (pocket === 'belfry') {
       for (const [i, o] of bells.entries()) {
         g.fillStyle = i > bellDoor.open ? '#243241' : '#356477';
         g.beginPath();
@@ -269,7 +298,7 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
     if (view.scale > 0.045) paintCities(g, X, Y, view.scale, seen);
     if (names)
       for (const [x, y, text, color] of regionNames())
-        put(x, y, '', (px, py) => sign(g, px, py, text, color, clamp(view.scale * 470, 10, 20)));
+        put(x, y, '', (px, py) => caption(px, py, text, color, clamp(view.scale * 470, 11, 19)));
     for (const p of waypoints)
       put(
         p.x,
@@ -294,10 +323,10 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
         mark ? sign(g, px, py, mark, color, 19) : dot(g, px, py, Math.min(r + (small ? 0 : 1), 12), color),
       );
     if (names && !pocket && layer === 'ground')
-      for (const [x, y, text, color] of f.names?.() || []) put(x, y, text, (px, py) => sign(g, px, py - 13, text, color, 12));
+      for (const [x, y, text, color] of f.names?.() || []) put(x, y, text, (px, py) => caption(px, py - 13, text, color, 12));
   }
   if (!pocket && layer === 'ground') {
-    if (names) put(CITY.x, CITY.y, CITY.name, (px, py) => sign(g, px, py - 13, CITY.name, '#f5d492', 12));
+    if (names) put(CITY.x, CITY.y, CITY.name, (px, py) => caption(px, py - 13, CITY.name, '#f5d492', 12));
     for (const [p, m] of questGivers()) put(p.x, p.y, p.name, (x, y) => sign(g, x, y, m, '#ffd23c', small ? 16 : 20));
   }
   // Foes and soldiers, close up only.
@@ -307,12 +336,13 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
         put(e.x, e.y, '', (x, y) =>
           dot(g, x, y, e.kind === 'elite' ? 3.4 : 2.2, e.friend ? (e.side === 'sun' ? '#f0a93c' : '#a695ff') : '#ff4a5c'),
         );
-  if (!pocket && layer === 'ground') {
+  if (!pocket) {
     const drawn = [];
     for (const r of records()
       .slice()
       .sort((a, b) => Number(b.active) - Number(a.active))) {
       for (const o of r.points) {
+        if (layerOf(o.y) !== layer) continue;
         const px = X(o.x),
           py = Y(o.y);
         if (!seen(px, py) || drawn.some((p) => Math.hypot(px - p.x, py - p.y) < (p.id === r.num ? 14 : 9))) continue;
@@ -360,10 +390,11 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
   return named;
 }
 const regionNames = () => [
-  [6600, 6120, 'BRIARFALL', '#ffd587'],
+  [3440, 2010, 'EMBERWATCH', '#ffe79c'],
+  [5460, 6700, 'BRIARFALL', '#ffd587'],
   [2170, 2900, 'SALTWIND STRAND', '#8ffaea'],
   [3000, 7000, 'SUNLIT PLAINS', '#e6f0b0'],
-  [8600, 5000, 'DROWNED HOLLOW', '#b8dfe8'],
+  [9160, 4110, 'DROWNED HOLLOW', '#b8dfe8'],
   [5600, 1250, 'CRIMSON-FROST ABYSS', '#ff9ab0'],
   [14600, 8800, 'SHADOW WASTES', '#cdb6ff'],
   [20100, 11200, 'PALE EXILE', '#ffffff'],

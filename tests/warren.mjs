@@ -61,7 +61,7 @@ const r = await p.evaluate(() => {
     D.step(dt, 5);
     out.halls[i].after = [P.warren.stage, P.warren.mode];
   }
-  out.bag = P.bag.some((it) => it.name === 'Wren’s Orrery');
+  out.bag = P.bag.some((it) => it.name === 'Kestrel’s Orrery');
   out.boss = P.progress?.bosses?.includes('warren') ?? D.peek().progress.bosses.includes('warren');
   const h = P.warrenHalls[2];
   D.teleport(h.x, h.y);
@@ -83,7 +83,7 @@ r.halls.forEach((h, i) => {
   check(h.hurt, `hall ${i + 1}: standing in the warnings did not hurt`);
   check(h.after[0] === i + 1, `hall ${i + 1}: not won (${h.after})`);
 });
-check(r.bag, 'no Wren’s Orrery after the last hall');
+check(r.bag, 'no Kestrel’s Orrery after the last hall');
 check(r.boss, 'the Warren is not counted as beaten');
 check(r.out, 'E in the last hall did not take the player back up');
 check(r.reset === 'idle', 'the Warren did not reset after everyone left: ' + r.reset);

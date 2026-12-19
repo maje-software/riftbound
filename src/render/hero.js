@@ -10,7 +10,7 @@ const styles = {
   mage: ['#213fa3', '#3d9df2', '#24429e', '#77befc', gold],
   necromancer: ['#093b39', '#238e6e', '#302c41', '#847c96', '#efe0b9'],
   shadowstalker: ['#3d1e63', '#9451d8', '#292341', '#7e73a9', '#d8d2f7'],
-  lightwarden: ['#f3ecd8', '#ffe39a', '#b9a77a', '#fffbe8', gold],
+  hemomancer: ['#390d29', '#e5254b', '#331932', '#eb8c85', '#ffbb87'],
   ranger: ['#2f4a24', '#7fbf4f', '#5a4630', '#c4b48a', '#e7c98b'],
 };
 function dye(a, slot, fallback) {
@@ -54,29 +54,16 @@ function brushes(g) {
 }
 function head(g, b, v) {
   const { p, oval, ramp, jewel } = b,
-    { a, back, stalker, warrior, holy, ranger, necro, mage, steel, trim, glint, cloth, light, c, turn, t, run } = v;
+    { a, back, stalker, warrior, ranger, necro, mage, steel, trim, glint, cloth, light, c, turn, t, run } = v;
   const skin = raceOf(a).skin,
     helm = dye(a, 'head', warrior ? steel : cloth);
-  // The Lightwarden's halo turns slowly and breathes.
-  if (holy) {
-    const glow = 0.55 + 0.25 * Math.sin(t * 2.4);
-    g.save();
-    g.globalAlpha *= glow;
-    oval(0, -54, 15, 4.6, '#fff4bf55');
-    g.lineWidth = 2.4;
-    g.strokeStyle = '#ffe58a';
-    g.beginPath();
-    g.ellipse(0, -54, 12, 3.4, Math.sin(t * 0.9) * 0.08, 0, 2 * Math.PI);
-    g.stroke();
-    g.restore();
-  }
   // The ranger's hood carries a long feather that sways as they walk.
   if (ranger) {
     const sway = Math.sin(t * 3) * 1.5 - run * 3;
     p(ramp(-20, -54, 14, 18, '#f4f0d8', '#b0402c', '#4b1f19'), [6, -40, 14, -52 + sway, 20, -60 + sway, 15, -48, 9, -38]);
   }
   // The plume flexes at the root and trails motion at the tip.
-  if (warrior && !holy) {
+  if (warrior) {
     const tail = -36 + Math.sin(t * 5) * 2 - run * 5;
     p(ramp(0, -55, 0, 16, '#ffab45', '#f52421', '#7a0d23'), [
       2,
@@ -132,7 +119,7 @@ function head(g, b, v) {
       -12,
     ]);
   }
-  if (a.raceId === 'dreadborn' || necro) {
+  if (a.raceId === 'dreadborn' || (necro && !v.hemo)) {
     for (const sign of [-1, 1]) {
       g.save();
       g.scale(sign, 1);
@@ -151,7 +138,7 @@ function head(g, b, v) {
   g.save();
   g.translate(4.5 * turn, 0);
   g.scale(1 - turn * 0.13, 1);
-  const bone = necro ? '#e2d4ad' : skin;
+  const bone = v.hemo ? '#f3d8dc' : necro ? '#e2d4ad' : skin;
   p(
     ramp(-4, -38, 6, 27, ink, bone, necro ? '#756049' : '#623b41'),
     [-11, -30, -7, -37, 7, -37, 11, -31, 10, -21, 5, -15, -3, -15, -10, -21],
@@ -166,7 +153,14 @@ function head(g, b, v) {
     p(trim, [-12, -37, 0, -34, 12, -37, 11, -33, 0, -31, -12, -34], ink, 0.8);
   }
   if (necro || mage || stalker) jewel(0, -35, 3.5, c);
-  if (necro) {
+  if (v.hemo) {
+    for (const s of [-1, 1]) {
+      p('#220e24', [s * 6, -31, s * 11, -28, s * 13, -13, s * 8, -9 + 2 * Math.sin(t * 2 + s), s * 9, -22], ink, 0.65);
+      p(trim, [s * 12, -30, s * 15, -35, s * 11, -40, 0, -45, 0, -43, s * 12, -35], ink, 0.65);
+      jewel(s * 11, -18, 1.95, c);
+    }
+    p('#8d1445', [-3, -19, 0, -19.8, 3, -19, 0, -18], null);
+  } else if (necro) {
     p(ink, [-2, -22, 0, -25, 2, -22], null);
     for (let i = -3; i <= 3; i += 2) ((g.fillStyle = ink), g.fillRect(i, -19, 0.9, 3));
   } else if (stalker) {
@@ -203,7 +197,7 @@ function weapon(g, b, v) {
     { a, c, trim, t, necro, mage, stalker, swing } = v;
   const blade = dye(a, 'mainhand', a.bloodWeapon ? '#ff355e' : c);
   const magic = a.bloodWeapon ? '#ff3652' : blade;
-  if (swing > 0) {
+  if (swing > 0 && !v.ranger) {
     const dir = a.swingSide || 1;
     g.save();
     g.rotate(-0.23);
@@ -217,7 +211,23 @@ function weapon(g, b, v) {
     }
     g.restore();
   }
-  const form = a.look?.mainhand?.weapon;
+  const form = v.ranger ? 'bow' : a.look?.mainhand?.weapon;
+  if (form === 'chalice' || (v.hemo && !form)) {
+    g.save();
+    g.translate(20, 7);
+    g.rotate(-0.25 + Math.sin(t * 2) * 0.09);
+    p(
+      ramp(-5, -12, 10, 9, '#ffdf9c', '#902a4a', '#341835'),
+      [-7, 5, -2, 1, -2, -6, -8, -9, -11, -18, 11, -18, 8, -9, 2, -6, 2, 1, 7, 5],
+    );
+    p(trim, [-12, -19, 12, -19, 11, -16, -11, -16], ink, 0.8);
+    jewel(0, -12, 4, c);
+    g.shadowColor = '#ff154b';
+    g.shadowBlur = 9;
+    jewel(0, -27 + Math.sin(t * 3) * 2, 5.8, c);
+    g.restore();
+    return;
+  }
   if (form === 'axe' || form === 'hammer') {
     p('#895332', [-8, -2, 44, -6, 46, 1, -8, 3]);
     p(trim, [1, -1, 42, -5, 42, -3, 1, 1], null);
@@ -236,15 +246,32 @@ function weapon(g, b, v) {
     return;
   }
   if (form === 'bow') {
-    p(trim, [2, -2, -6, -28, 6, -18, 11, 0, 6, 17, -6, 28, 1, 3]);
-    g.strokeStyle = '#fff9ba';
-    g.lineWidth = 1;
-    g.beginPath();
-    g.moveTo(-6, -28);
-    g.lineTo(-11, 0);
-    g.lineTo(-6, 28);
-    g.stroke();
-    p(silver, [-11, -1, 27, -1, 24, -4, 36, 0, 24, 4, 27, 1, -11, 1], ink, 0.6);
+    const dt = t - (a.bowAt ?? -10),
+      pull = dt < 0 ? 0 : dt < 0.12 ? Math.sin(dt * 13.09) : dt < 0.16 ? 1 - (dt - 0.12) * 25 : 0;
+    const recoil = dt > 0.12 && dt < 0.3 ? Math.sin((dt - 0.12) * 47) * Math.exp(-18 * (dt - 0.12)) : 0;
+    const tip = -9 - 8 * pull,
+      tail = -8 - 19 * pull + recoil * 7,
+      span = 31 - pull * 4;
+    g.translate(23 + 3 * pull - 4 * recoil, 0);
+    for (const d of [-1, 1]) {
+      p('#723521', [-3, 0, 2, 0, 2, 14 * d, tip + 4, span * d, tip, span * d, -4, 14 * d]);
+      p(trim, [-1, 3 * d, 2, 7 * d, 2, 14 * d, tip + 2, span * d, 0, 13 * d], ink, 0.65);
+      p(silver, [tip, span * d, tip - 3, (span + 4) * d, tip + 6, (span - 6) * d], ink, 0.8);
+      g.strokeStyle = '#fff8c9';
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.moveTo(tip, span * d);
+      g.lineTo(tail, 0);
+      g.stroke();
+    }
+    oval(0, 0, 5, 5, '#352825');
+    jewel(1, 0, 3, '#a9f385');
+    if (dt < 0.12 || dt > 0.27) {
+      g.translate(tail, 0);
+      p('#fdd986', [-2, -1, 42, -1, 42, 1, -2, 1], ink, 0.8);
+      p('#f2ffff', [39, -4, 50, 0, 39, 4, 41, 0], ink, 0.8);
+      for (const d of [-1, 1]) p('#a4f96f', [0, 0, -5, 5 * d, 4, 4 * d, 9, 0], ink, 0.6);
+    }
     return;
   }
   if (form === 'knives') {
@@ -345,7 +372,10 @@ function quiver(g, b, v) {
 export function paintHero(g, a, time, pose, dead = false) {
   const id = a.classId || 'warrior',
     [base, light, steel, glint, trim] = styles[id] || styles.warrior;
-  const face = a.face || 0,
+  const drawAge = time - (a.bowAt ?? -10),
+    drawing = id === 'ranger' && drawAge >= 0 && drawAge < 0.29;
+  if (id === 'ranger') pose = drawing ? a.bowAim : a.face || 0;
+  const face = drawing ? pose : a.face || 0,
     dir = Math.cos(face) < 0 ? -1 : 1,
     turn = Math.abs(Math.cos(face)),
     back = Math.sin(face) < -0.55,
@@ -355,7 +385,7 @@ export function paintHero(g, a, time, pose, dead = false) {
     step = run * Math.sin(phase),
     bob = Math.abs(step) * 3,
     swing = dead ? 0 : Math.min(1, (a.swordSwing || 0) / 0.24),
-    strike = Math.sin(swing * Math.PI),
+    strike = id === 'ranger' ? 0 : Math.sin(swing * Math.PI),
     c = CLASS_DEFS[id]?.color || gold;
   const v = {
     a,
@@ -370,11 +400,11 @@ export function paintHero(g, a, time, pose, dead = false) {
     swing,
     light,
     cloth: dye(a, 'chest', base),
-    warrior: id === 'warrior' || id === 'lightwarden', // plate, helm and a shield
-    necro: id === 'necromancer',
+    warrior: id === 'warrior', // plate, helm and a shield
+    necro: id === 'necromancer' || id === 'hemomancer',
     mage: id === 'mage',
     stalker: id === 'shadowstalker',
-    holy: id === 'lightwarden',
+    hemo: id === 'hemomancer',
     ranger: id === 'ranger',
   };
   const b = brushes(g),
@@ -383,8 +413,8 @@ export function paintHero(g, a, time, pose, dead = false) {
   g.save();
   g.lineJoin = 'round';
   g.scale(dir, 1);
-  const gripX = 15 * Math.cos(angle) + 2 * Math.sin(angle),
-    gripY = -4 + 15 * Math.sin(angle) - 2 * Math.cos(angle);
+  const gripX = (v.ranger ? 23 : 15) * Math.cos(angle) + 2 * Math.sin(angle),
+    gripY = -4 + (v.ranger ? 23 : 15) * Math.sin(angle) - 2 * Math.cos(angle);
   function sword() {
     if (dead) return;
     g.save();
@@ -394,6 +424,53 @@ export function paintHero(g, a, time, pose, dead = false) {
     weapon(g, b, v);
     g.restore();
   }
+  if (!dead) {
+    if (v.warrior)
+      for (const s of [-1, 1]) {
+        g.save();
+        g.scale(s, 1);
+        g.translate(15, -15);
+        g.rotate(0.1 * Math.sin(t * 3) - strike * 0.24);
+        for (let i = 0; i < 3; i++) {
+          g.rotate(0.28);
+          const length = 23 - i * 4 + run * 4;
+          p(steel, [-7, 0, 1, -length, 7, -6, 4, 5]);
+          p(glint, [-5, -2, 1, 3 - length, 1, -5], null);
+        }
+        g.restore();
+      }
+    if ((v.mage || v.necro) && id !== 'hemomancer')
+      for (let i = 0; i < 3; i++) {
+        const u = t * 1.7 + 2.094 * i,
+          x = 31 * Math.cos(u),
+          y = -36 + 8 * Math.sin(u);
+        if (v.mage) jewel(x, y, 4, '#9df8ff');
+        else {
+          oval(x, y, 5, 5, ink);
+          oval(x, y - 1, 4, 4, '#b7ffb4');
+          oval(x - 1.4, y, 1.2, 1.5, ink);
+          oval(x + 1.4, y, 1.2, 1.5, ink);
+        }
+      }
+    if (v.stalker || v.ranger) {
+      for (let i = 0; i < 2; i++) {
+        const length = 35 + i * 8 + run * 16,
+          y = -14 + i * 6 + 5 * Math.sin(t * 4 + i);
+        p(i ? base : light, [-7, -23, -23, y - 10, -length, y + 3, -length + 5, y + 3, -length + 1, y + 10, -23, y, -7, -13]);
+      }
+    }
+  }
+  if (id === 'hemomancer')
+    for (const side of [-1, 1]) {
+      g.save();
+      g.scale(side, 1);
+      g.translate(10, -9);
+      g.rotate(0.1 * Math.sin(t * 2));
+      p('#460821', [-9, 3, 4, -4, 22, -32, 16, 6, 23, 28, 3, 19, -3, 10]);
+      p('#a9223f', [4, 0, 22, -32, 12, 2, 21, 25, 9, 13], gold, 0.85);
+      jewel(10, -8, 4, '#ff1b44');
+      g.restore();
+    }
   if (Math.sin(pose) < -0.73) sword();
   if (v.ranger && !back) quiver(g, b, v);
   if (!back) coat(g, b, v);
@@ -433,7 +510,15 @@ export function paintHero(g, a, time, pose, dead = false) {
   for (const s of [1, -1]) {
     g.save();
     g.translate(s * 17, -10);
-    const hand = s > 0 ? { x: gripX - 17, y: gripY + 10 } : { x: step * 5 - 1, y: 12 + Math.sin(t * 3) * 1.3 };
+    const hand =
+      s > 0
+        ? { x: gripX - 17, y: gripY + 10 }
+        : drawing
+          ? {
+              x: 17 + Math.cos(angle) * (12 - 19 * Math.min(1, drawAge / 0.12)),
+              y: 5 + Math.sin(angle) * (12 - 19 * Math.min(1, drawAge / 0.12)),
+            }
+          : { x: step * 5 - 1, y: 12 + Math.sin(t * 3) * 1.3 };
     p('#382731', [-6, 0, 5, 0, hand.x + 4, hand.y, hand.x - 4, hand.y]);
     oval(hand.x, hand.y, 6, 6, ink);
     oval(hand.x, hand.y - 1, 5, 4.5, ramp(hand.x, hand.y - 6, 1, 9, glint, steel, ink));

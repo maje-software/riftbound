@@ -1,4 +1,5 @@
 // Regular enemies: aggro, leash, steering, shooting.
+import { regionAt } from '../world/regions.js';
 import { spawnHazard } from '../combat/hazards.js';
 import { burst } from '../core/events.js';
 import { enemyShots, player, state } from '../core/state.js';
@@ -8,6 +9,7 @@ import { inCity } from '../world/city.js';
 import { collides, moveEntity } from '../world/collision.js';
 import { onGround } from '../world/layers.js';
 import { wayTo } from '../world/rivers.js';
+import { campfire } from '../world/emberwatch.js';
 
 export function steerMob(e, dx, dy) {
   const x = e.x,
@@ -25,7 +27,29 @@ export function steerMob(e, dx, dy) {
     }
   }
 }
+const wildScale = { abyss: 1.6, shadow: 2, pale: 2.65, spore: 3.5, glass: 4.4, cinder: 2.5, march: 5 };
 export function updateMob(en, dt) {
+  if (!en.fieldLevel && en.hp > 0 && !en.boss && !en.dungeonBoss && !en.rare && !en.guardId && !en.cacheGuard) {
+    const level = wildScale[regionAt(en.homeX ?? en.x, en.homeY ?? en.y).id] || 1;
+    en.fieldLevel = level;
+    if (level > 1 && en.max < 240) {
+      const hp = Math.round(en.max * level);
+      en.hp = Math.ceil((en.hp * hp) / en.max);
+      en.max = hp;
+      const base =
+        en.damage ??
+        (en.range
+          ? en.kind === 'skeletonArcher'
+            ? 12
+            : en.kind === 'demonArcher'
+              ? 15
+              : 9
+          : en.kind === 'brute' || en.kind === 'boneguard'
+            ? 18
+            : 12);
+      en.damage = Math.round(base * (1 + (level - 1) * 0.31));
+    }
+  }
   if (en.hp <= 0) {
     if (en.respawn > 0) {
       en.respawn -= dt;
@@ -48,7 +72,11 @@ export function updateMob(en, dt) {
   en.slow = Math.max(0, (en.slow || 0) - dt);
   const d = Math.hypot(player.x - en.x, player.y - en.y),
     ai = en.ai,
-    unseen = player.stealthUntil > state.time || unreachable() || inCity(player.x, player.y);
+    unseen =
+      player.stealthUntil > state.time ||
+      unreachable() ||
+      inCity(player.x, player.y) ||
+      Math.hypot(player.x - campfire.x, player.y - campfire.y) < 218;
   // State transitions are shared by every mob type. Behaviour-specific movement
   // is kept below, so new mob archetypes can plug into the same leash lifecycle.
   if (ai.state === 'idle' && d < ai.aggroRadius && !unseen) {

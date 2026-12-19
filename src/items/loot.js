@@ -166,15 +166,15 @@ export function collectLoot(item) {
   addLootToBag(data, item.type);
   if (data.kind === 'ember') {
     player.energy = Math.min(100, player.energy + 28);
-    player.hp = Math.min(player.max, player.hp + 8);
-  } else if (data.kind === 'potion') player.hp = Math.min(player.max, player.hp + 30);
+    receiveHealing(8);
+  } else if (data.kind === 'potion') receiveHealing(30);
   else if (data.kind === 'coin') lootState.coins++;
   else if (data.kind === 'material') {
     lootState.materials++;
     lootState.counts[item.type] = (lootState.counts[item.type] || 0) + 1;
   } else if (data.kind === 'core') {
     player.energy = Math.min(100, player.energy + 35);
-    player.hp = Math.min(player.max, player.hp + 15);
+    receiveHealing(15);
   } else if (data.kind === 'weapon' && !player.bloodWeapon) {
     player.bloodWeapon = true;
     player.shotDamage += 8;
@@ -217,3 +217,5 @@ export function pay(cost) {
   uiChanged('bag');
   return true;
 }
+
+import { receiveHealing } from '../player/abilities/hemomancer.js';

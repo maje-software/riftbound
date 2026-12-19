@@ -2,7 +2,7 @@
 import { useArt } from '../player/armory.js';
 import { chooseBoon } from '../encounters/boons.js';
 import { emit } from './events.js';
-import { bag, curSlot, localSlot, player, state } from './state.js';
+import { mouseWorld, bag, curSlot, localSlot, player, state } from './state.js';
 import { frontAction } from '../items/forge.js';
 import { equipRelic, usePotion } from '../items/gear.js';
 import { buyOffer, closeShop } from '../items/shop.js';
@@ -14,6 +14,9 @@ import { closeTalents, openTalents } from '../player/progress.js';
 import { learnTalent, resetTalents } from '../player/talents.js';
 import { debugStrike, toggleGodMode } from '../player/cheats.js';
 import { cast, castSlot } from '../player/spells.js';
+import { ultimate } from '../player/ultimates.js';
+import { focusAlly } from '../player/abilities/hemomancer.js';
+import { unleash } from '../player/signatures.js';
 import { chooseInTalk } from '../quests/talk.js';
 
 // queueAction() adds to a player's own queue (default: the local player); applyActions() runs the current player's.
@@ -24,6 +27,10 @@ export function applyActions() {
   for (const a of curSlot.actions.splice(0)) applyAction(a);
 }
 function applyAction(a) {
+  if (curSlot.remote && a.aim && Number.isFinite(a.aim.x) && Number.isFinite(a.aim.y)) {
+    Object.assign(mouseWorld, { x: a.aim.x, y: a.aim.y, known: true });
+    player.face = Math.atan2(a.aim.y - player.y, a.aim.x - player.x);
+  }
   switch (a.type) {
     case 'character':
       chooseOrigin(a.classId, a.raceId, true);
@@ -49,6 +56,15 @@ function applyAction(a) {
       break;
     case 'buy':
       buyOffer(a.index);
+      break;
+    case 'focus':
+      focusAlly(a.index);
+      break;
+    case 'ultimate':
+      ultimate();
+      break;
+    case 'signature':
+      unleash();
       break;
     case 'weapon':
       useArt();

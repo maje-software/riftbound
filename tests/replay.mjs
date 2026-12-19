@@ -97,11 +97,11 @@ const result = await page.evaluate(rounds => {
   P.player.max = 3000; P.player.hp = 3000; // survive long enough for a dogmonkey wave to arrive and bite
   step(30);
 
-  label = 'blood god' + R; buff(); D.hold(false); D.teleport(P.startingBloodAltar.x, P.startingBloodAltar.y);
+  label = 'blood god' + R; buff(); D.hold(false); D.teleport(P.startingBloodAltar.x, P.startingBloodAltar.y);D.interact();
   step(8); step(75, fighter(null));
 
-  label = 'dogmonkeys + ritual' + R; buff(); D.teleport(sx, sy);
-  step(110, fighter(around(250)));
+  label = 'dogmonkeys + ritual' + R; buff(); const {x,y}=P.sealSite;D.teleport(x,y);D.interact();
+  step(110, fighter([{x:x+165,y},{x,y:y-165},{x:x-165,y},{x,y:y+165}],e=>Math.hypot(e.x-x,e.y-y)<345));
 
   label = 'arena' + R; buff(); D.teleport(P.arena.x, P.arena.y); D.interact();
   step(60, fighter(null, e => Math.hypot(e.x - P.arena.x, e.y - P.arena.y) < P.arena.r));

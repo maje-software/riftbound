@@ -7,7 +7,7 @@ import { encounterActive } from '../encounters/rules.js';
 import { treesOf } from './talentTrees.js';
 
 export const TIER_POINTS = 5; // points spent in a tree to open its next tier
-export const talentPoints = (a = player) => Math.max(0, (a.level || 1) - 1);
+export const talentPoints = (a = player) => Math.max(1, a.level || 1);
 export const ranksOf = (a = player) => (a.talentRanks ??= {});
 export const rankOf = (id, a = player) => ranksOf(a)[id] || 0;
 export const myTrees = (a = player) => treesOf(a.classId);
@@ -44,7 +44,7 @@ export function blockedBy(x, a = player) {
   if (spentIn(tr, a) < x.tier * TIER_POINTS) return `Needs ${x.tier * TIER_POINTS} points in ${tr.name}`;
   if (x.gives.path && pathTaken(x.gives.path[0], a, x))
     return `${skills[x.gives.path[0]]?.name || 'That ability'} already has a final branch`;
-  if (unspent(a) <= 0) return a.level < 2 ? 'Your first point comes at level 2' : 'No points left: gain a level';
+  if (unspent(a) <= 0) return 'Gain a level for another point';
   return '';
 }
 

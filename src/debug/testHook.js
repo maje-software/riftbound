@@ -1,4 +1,5 @@
 // window.__riftboundDebug: everything the tests use.
+import { hatch, works, floors, switches } from '../world/works.js';
 import { belfry } from '../encounters/belfry.js';
 import { warren } from '../encounters/warren.js';
 import { halls as warrenHalls, burrowStairs, warrenGate } from '../world/warren.js';
@@ -70,7 +71,7 @@ import { discoveries, wildDecor } from '../world/discoveries.js';
 import { exploring } from '../world/exploring.js';
 import { BANNERS } from '../world/front.js';
 import { ledges } from '../world/ledges.js';
-import { arena, cows, enemies, merchant, npcs, obstacles, startingBloodAltar, traders, trees } from '../world/map.js';
+import { arena, cows, enemies, merchant, npcs, obstacles, sealSite, startingBloodAltar, traders, trees } from '../world/map.js';
 import { regionAt, regionWeights } from '../world/regions.js';
 import { bridges, inWater, rivers } from '../world/rivers.js';
 import { aeris, islands, windRings } from '../world/sky.js';
@@ -351,6 +352,11 @@ export function setupTestHook() {
         curios,
         blood,
         ritual,
+        hatch,
+        works,
+        floors,
+        switches,
+        sealSite,
         startingBloodAltar,
         projectiles,
         enemyShots,

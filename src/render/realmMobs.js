@@ -400,7 +400,69 @@ export function drawRealmMob(e) {
     ctx.ellipse(0, e.r, e.r * 1.3, e.r * 0.5, 0, 0, 6.283);
     ctx.stroke();
   }
-  paint(state.time + (e.homeX || 0), e);
+  const t = state.time + (e.homeX || 0);
+  paint(t, e);
+  if (e.kind === 'caveCrawler') {
+    for (const s of [-1, 1]) {
+      const gap = 5 + Math.sin(t * 7) * 2;
+      poly(
+        '#f6cb98',
+        [
+          [14, -8 + s * 5],
+          [23, -8 + s * gap],
+          [26, -8],
+          [21, -8 + s * 2],
+          [14, -8 + s * 2],
+        ],
+        1,
+      );
+    }
+  } else if (e.kind === 'galeWraith' || e.kind === 'gloomSeer') {
+    const cold = e.kind === 'galeWraith',
+      color = cold ? '#69f4ff' : '#ec79ff';
+    for (let i = 0; i < 4; i++) {
+      const ang = t * 1.6 + i * 1.571,
+        x = Math.cos(ang) * 22,
+        y = -9 + 17 * Math.sin(ang);
+      oval(x, y, 6, 6, color + '38');
+      poly(
+        color,
+        [
+          [x - 2, y],
+          [x, y - 5],
+          [x + 2, y],
+          [x, y + 4],
+        ],
+        0.8,
+      );
+    }
+  } else if (e.kind === 'crystalGolem' || e.kind === 'ramSentinel') {
+    const light = e.kind === 'crystalGolem' ? '#64edff' : '#ffcb69',
+      v = Math.sin(t * 3) * 2;
+    for (const s of [-1, 1]) {
+      poly(
+        '#554550',
+        [
+          [s * 8, -11],
+          [s * 16, -24 - v],
+          [s * 21, -12],
+          [s * 15, -6],
+        ],
+        1.35,
+      );
+      poly(
+        light,
+        [
+          [s * 11, -11],
+          [s * 16, -22 - v],
+          [s * 18, -12],
+          [s * 15, -9],
+        ],
+        0.65,
+      );
+      oval(s * 15, -14, 1, 3, '#fff');
+    }
+  }
   ctx.restore();
   ctx.fillStyle = '#12101bcc';
   ctx.fillRect(-e.r, -e.r - 26, e.r * 2, 4);

@@ -1,11 +1,11 @@
 RIFTBOUND
-THE LAST EMBER  /  FROSTFALL
+FIRST LIGHT  /  MOONGLASS REACH
 
 Extract the entire ZIP before playing.
 
 SOLO
 
-Open Riftbound-Quickplay.html in a desktop browser. All art, audio and game code
+Open Riftbound-First-Light.html in a desktop browser. All art, audio and game code
 are inside the file. You can play without an internet connection or Node.js.
 
 CO-OP WITH UP TO FOUR PLAYERS
@@ -31,16 +31,17 @@ code only works for players connected to the same relay and client revision.
 
 YOUR FIRST ADVENTURE
 
-Look for Nels Reed just east of the starting stone. Take The Last Ferry.
-Press Q, select the quest and choose Show on map. Recover four lists on
-Saltwind Strand to open the Briarfall and Drowned Belfry quests.
+Talk to Warden Hale at the Emberwatch fire. Follow his three opening quests.
+Press Q for the quest log and select Show on map to track an objective.
+East of Briarfall, look for Tavi Reed in Moonglass Reach. Finish her three
+quests to unlock the Glasswing mount and six Legendary weapon patterns.
 
-Press X for your weapon attack. Forge weapons with F near an attuned
-waypoint and equip them in B. Open T to spend a talent point each level.
-See FROSTFALL.md for the bear fight, weapons and dungeon guide.
+P opens your spellbook. Y toggles the party damage meter. X works only with
+a Legendary main hand. V uses your leading talent tree and U your ultimate.
+Use Tab or click a party portrait to choose a healing target as a Hemomancer.
+Press O to rebind controls. Gear comparisons show gains in green and losses
+in red. Levels grant one point each, including your first.
 
-WASD or right click to move. Hold left click to attack. Press 1 to 5 to cast,
-Space to dash, E to interact, Z to mount, and R to drink a healing potion.
 Use the mouse wheel over the world to zoom, or over a map to zoom that map.
 
 Click Dawnhold or Veilspire on the campaign card for directions to its leader.

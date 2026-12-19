@@ -1,4 +1,5 @@
 // The Verdant Covenant: scene, enemies, portal.
+import { grove } from '../render/regalia.js';
 import { DUNGEON_BOUNDS } from '../core/constants.js';
 import { clamp, hash2, terrainHash } from '../core/math.js';
 import {
@@ -184,6 +185,7 @@ function drawNatureMob(e) {
   ctx.ellipse(0, 8, r * 1.2, r * 0.46, 0, 0, 6.283);
   ctx.fill();
   ctx.translate(0, -6 - Math.sin(t * 3) * 3);
+  if (e.dungeonBoss) grove(e);
   if (e.dungeonBoss && e.wing === 2) {
     // Original antlered forest demigod, stag body and humanoid torso.
     ctx.scale(1.17, 1.17);

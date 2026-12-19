@@ -11,6 +11,15 @@ import { war } from '../encounters/war.js';
 import { enemies } from '../world/map.js';
 import { regionAt } from '../world/regions.js';
 import { progress } from '../player/progress.js';
+import { startingBloodAltar, sealSite } from '../world/map.js';
+import { DUNGEON_GATE, MATRIARCH_DEN } from '../core/constants.js';
+import { voidEncounter } from '../encounters/null.js';
+import { frontierEncounter, frontierSites } from '../encounters/frontier.js';
+import { mouths, veins } from '../world/caves.js';
+import { exploring } from '../world/exploring.js';
+import { layerOf } from '../world/layers.js';
+import { windRings } from '../world/sky.js';
+import { hatch } from '../world/works.js';
 
 export const tracking = { id: '', next: 0, records: [] };
 const distance = (o) => Math.hypot(o.x - player.x, o.y - player.y);
@@ -18,7 +27,27 @@ const grounds = { march: [34480, 7520], cinder: [4930, 13300], pale: [19120, 728
 function locate(q, s, items) {
   if (!s || s.type === 'talk') return [personById(s?.who || q.giver)];
   if (s.type === 'gather') return items.filter((o) => o.q === q);
-  if (s.type === 'boss') return [s.boss === 'belfry' ? belfryGate : s.boss === 'warren' ? warrenGate : MAW_GATE];
+  if (s.deed === 'starfall') return frontierEncounter.starfall?.fragments.filter((f) => !f.got) || [];
+  if (s.deed === 'vein') return layerOf(player.y) === 'deep' ? veins.filter((v) => !exploring.mined[v.id]) : [...mouths];
+  if (s.deed === 'ring')
+    return windRings
+      .filter((o) => !(progress().rings || []).includes(o.id))
+      .sort((a, b) => distance(a) - distance(b))
+      .slice(0, 3);
+  const post = frontierSites.find((o) => o.id === s.deed);
+  if (post) return [post];
+  if (s.type === 'boss') {
+    const site = {
+      blood: startingBloodAltar,
+      horror: sealSite,
+      verdant: DUNGEON_GATE,
+      void: voidEncounter,
+      matriarch: MATRIARCH_DEN,
+    }[s.boss];
+    if (site) return [site];
+  }
+  if (s.type === 'boss')
+    return [s.boss === 'mine' ? hatch : s.boss === 'belfry' ? belfryGate : s.boss === 'warren' ? warrenGate : MAW_GATE];
   const banners = () => BANNERS.filter((b, i) => war.banners[i]?.owner !== progress().war?.side);
   if (s.deed === 'banner') return banners();
   const live = enemies
@@ -27,7 +56,7 @@ function locate(q, s, items) {
       if (s.type === 'slay') return e.kind === 'elite' && e.type === s.foe;
       if (s.deed === 'rare') return e.rare;
       if (s.match === 'soldier') return e.kind === 'soldier' && e.side !== progress().war?.side;
-      return e.kind !== 'soldier' && s.match && regionAt(e.x, e.y).id === s.match;
+      return e.kind !== 'soldier' && s.match && (regionAt(e.x, e.y).id === s.match || districtAt(e.x, e.y)?.id === s.match);
     })
     .sort((a, b) => distance(a) - distance(b))
     .slice(0, 10);

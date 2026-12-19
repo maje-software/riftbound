@@ -1,4 +1,5 @@
 // Bag, gear, character, talents and shop panels, tooltips.
+import { prettyKey } from './bindings.js';
 import { itemArt, talentSummary, talentWindow } from './icons.js';
 import { arts, weaponType } from '../player/armory.js';
 import { clearInput, queueAction } from '../core/actions.js';
@@ -40,6 +41,8 @@ function itemTooltip(it, slotLabel = '') {
   if (!it) return `${slotLabel}: Empty`;
   const lore = it.lore || 'No known lore. Just a simple, ordinary item.';
   const old = it.equipSlot ? gear[it.equipSlot] : null,
+    now = it.equipSlot && !slotLabel ? statTotals() : null,
+    after = now ? statTotals(it) : null,
     comparison =
       it.equipSlot && !slotLabel
         ? '\n\nCompared with ' +
@@ -47,14 +50,24 @@ function itemTooltip(it, slotLabel = '') {
           '\n' +
           ['vitality', 'attack', 'defense', 'haste', 'crit']
             .map((k) => {
-              const a = old?.stats?.[k] || 0,
-                b = it.stats?.[k] || 0;
-              return a === b ? null : k + ': ' + a + ' → ' + b + ' (' + (b > a ? '+' : '') + (b - a) + ')';
+              const a = now[k],
+                b = after[k];
+              return a === b
+                ? null
+                : (k === 'crit' ? 'critical chance %' : k === 'haste' ? 'haste %' : k) +
+                    '  ' +
+                    a +
+                    ' → ' +
+                    b +
+                    ' (' +
+                    (b > a ? '+' : '') +
+                    (b - a) +
+                    ')';
             })
             .filter(Boolean)
             .join('\n')
         : '';
-  return `${it.name}${slotLabel === 'Main hand' || it.equipSlot === 'mainhand' ? '\nX · ' + arts[weaponType(it)].slice(0, 2).join(' · ') : ''}\n${it.description || 'A basic item.'}\n${lore}\n${statLine(it.stats)}${it.qty > 1 ? '\nQuantity: ' + it.qty : ''}${comparison}\nID: ${it.id}`;
+  return `${it.name}${it.rarity === 'Legendary' && (slotLabel === 'Main hand' || it.equipSlot === 'mainhand') ? '\n' + prettyKey('x') + ' · ' + arts[weaponType(it)].slice(0, 2).join(' · ') : ''}\n${it.description || 'A basic item.'}\n${lore}\n${statLine(it.stats)}${it.qty > 1 ? '\nQuantity: ' + it.qty : ''}${comparison}\nID: ${it.id}`;
 }
 export const itemHoverTip = document.getElementById('itemHoverTip');
 function showItemTooltip(el, x, y) {
@@ -63,7 +76,14 @@ function showItemTooltip(el, x, y) {
     itemHoverTip.style.display = 'none';
     return;
   }
-  itemHoverTip.textContent = detail;
+  itemHoverTip.replaceChildren(
+    ...detail.split('\n').map((line, i) => {
+      const row = document.createElement('span');
+      row.textContent = (i ? '\n' : '') + line;
+      if (line.includes('→')) row.className = line.includes('(+') ? 'statGain' : 'statLoss';
+      return row;
+    }),
+  );
   itemHoverTip.style.display = 'block';
   const pad = 12,
     w = itemHoverTip.offsetWidth,
@@ -132,7 +152,7 @@ export function renderGear() {
   document.getElementById('characterStats').innerHTML = Object.entries(totals)
     .map(
       ([k, v]) =>
-        `<div class="char-stat"><span>${{ vitality: 'Vitality', attack: 'Attack', defense: 'Defense', haste: 'Haste', crit: 'Critical' }[k] || k}</span><b>${v}${k === 'crit' || k === 'haste' ? '%' : ''}</b></div>`,
+        `<div class="char-stat" title="${{ vitality: 'Maximum health, including talent bonuses', attack: 'Base attack power before damage multipliers', defense: 'Reduces incoming damage by ' + (100 - 10000 / (100 + 2 * v)).toFixed(1) + '%', haste: 'Accelerates recovery of abilities 1–5, up to 65%', crit: 'Chance to critically hit, up to 65%' }[k]}"><span>${{ vitality: 'Vitality', attack: 'Attack', defense: 'Defense', haste: 'Haste', crit: 'Critical' }[k] || k}</span><b>${v}${k === 'crit' || k === 'haste' ? '%' : ''}</b></div>`,
     )
     .join('');
 }

@@ -16,8 +16,8 @@ const r = await p.evaluate(() => {
   const D = window.__riftboundDebug, P = D.peek(), me = P.player, sk = P.slots[0].skills, dt = 1 / 60, out = {};
   const learn = (name, n = 1) => { for (let i = 0; i < n; i++) D.act({ type: 'talent', id: 'warrior.' + name }); D.step(dt); };
   const spent = () => Object.values(me.talentRanks || {}).reduce((a, b) => a + b, 0);
-  learn('arms.precision'); out.levelOne = spent(); // no points at level 1
-  me.level = 31; D.step(dt);
+  learn('arms.honed-edge',2); out.levelOne = spent(); // only one rank fits at level 1
+  me.level = 30; D.step(dt);
   learn('arms.deep-wounds'); out.tierShut = spent(); // tier 2 needs 5 points in Arms
   const crit0 = D.stats().crit, max0 = me.max;
   learn('arms.honed-edge', 3); learn('arms.weapon-mastery', 5); learn('guardian.iron-body', 3);
@@ -29,7 +29,7 @@ const r = await p.evaluate(() => {
   learn('arms.second-edge', 3); learn('arms.impale', 3); learn('arms.forked-edge'); // 26 points in Arms: tier 6 is open
   out.branch = sk[0].path;
   learn('fury.kindling'); out.secondBranch = sk[0].path; // Cleave already took Forked Edge
-  learn('arms.sweeping-strikes', 2); // only one rank fits: 30 points at level 31, Cleave 8 % faster
+  learn('arms.sweeping-strikes', 2); // only one rank fits: 30 points at level 30, Cleave 8 % faster
   me.energy = 100; P.slots[0].sim.skillCooldowns[0] = 0; D.cast(0); D.step(dt); // the tick also counts it down a little
   out.cooldown = +((P.slots[0].sim.skillCooldowns[0] + dt * (1 + D.stats().haste / 100)) / sk[0].cd).toFixed(2);
   out.spentBeforeLimit = spent();
@@ -40,8 +40,8 @@ const r = await p.evaluate(() => {
   out.reset = [spent(), me.max === max0, sk[0].talents.join(), sk[0].path];
   return out;
 });
-check(r.levelOne === 0, `a level 1 player has no points (${r.levelOne} spent)`);
-check(r.tierShut === 0, `the second tier must wait for 5 points (${r.tierShut} spent)`);
+check(r.levelOne === 1, `a level 1 player has one point (${r.levelOne} spent)`);
+check(r.tierShut === 1, `the second tier must wait for 5 points (${r.tierShut} spent)`);
 check(r.upgrade === 3, `Honed Edge feeds Cleave's upgrade (${r.upgrade})`);
 check(r.dmg === 10, `Weapon Mastery 5/5 gives +10% damage (${r.dmg})`);
 check(r.health[1] - r.health[0] === r.health[2] && r.health[2] === Math.round(r.health[0] * 0.06), `Iron Body 3/5: +6% health ${r.health}`);

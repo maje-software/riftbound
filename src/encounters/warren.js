@@ -1,5 +1,5 @@
-// The Lantern Warren under Briarfall: three small bosses with big tricks. Pip the candle imp hops and sets fires, the twin
-// moths Lumen and Umbra pair a cone with a ring (kill one and the other hurries), and the Brass Wren dives, sends out a
+// The Lantern Warren under Briarfall: three small bosses with big tricks. Tallow the candle imp hops and sets fires, the twin
+// moths Lumen and Dusksilk pair a cone with a ring (kill one and the other hurries), and the Brass Kestrel dives, sends out a
 // ring of gears with one gap, and at half health sweeps a turning beam.
 import { shape, clearShapes } from '../combat/shapes.js';
 import { BOSS_DAMAGE, pocketAt } from '../core/constants.js';
@@ -29,12 +29,12 @@ const each = (fn) => {
 };
 // Who fights in each hall: [name, size, base health, speed].
 const ROSTER = [
-  [['Pip Wickthief', 17, 520, 150]],
+  [['Tallow Wickthief', 17, 520, 150]],
   [
     ['Lumen', 16, 300, 120],
-    ['Umbra', 16, 300, 120],
+    ['Dusksilk', 16, 300, 120],
   ],
-  [['The Brass Wren', 19, 1500, 135]],
+  [['The Brass Kestrel', 19, 1500, 135]],
 ];
 const reset = () => {
   Object.assign(warren, { mode: 'idle', stage: 0 });
@@ -159,7 +159,7 @@ function act(e, dt) {
   if (e.role === 0) {
     if (e.casts % 3) {
       // Hop: a ring where it will land, then a fire on the spot.
-      mark({ kind: 'circle', x: at.x, y: at.y, r: 78, delay: 0.95, damage: hurt(16), color: '#ffb347', label: 'PIP LANDS' });
+      mark({ kind: 'circle', x: at.x, y: at.y, r: 78, delay: 0.95, damage: hurt(16), color: '#ffb347', label: 'TALLOW LANDS' });
       e.hop = { x: at.x, y: at.y, t: 0.95, fire: true };
       e.attackIn = half ? 1.5 : 2.1;
     } else {
@@ -207,7 +207,7 @@ function act(e, dt) {
           color: '#fff2a8',
         });
     } else {
-      // Umbra: a ring of dark around itself; only right next to it is safe.
+      // Dusksilk: a ring of dark around itself; only right next to it is safe.
       mark({
         kind: 'donut',
         x: e.x,
@@ -217,7 +217,7 @@ function act(e, dt) {
         delay: 1.25,
         damage: hurt(18),
         color: '#a77bff',
-        label: 'UMBRA’S HUSH',
+        label: 'DUSKSILK’S HUSH',
       });
       if (lonely) mark({ kind: 'circle', x: at.x, y: at.y, r: 80, delay: 1.0, damage: hurt(14), color: '#a77bff' });
     }
@@ -239,7 +239,7 @@ function act(e, dt) {
         delay: 0.85,
         damage: hurt(24),
         color: '#ffcf6b',
-        label: 'THE WREN DIVES',
+        label: 'THE KESTREL DIVES',
       });
       e.hop = { x: e.x + Math.cos(a) * (len - 30), y: e.y + Math.sin(a) * (len - 30), t: 1.05 };
       e.attackIn = half ? 1.7 : 2.3;
@@ -327,12 +327,12 @@ function kill(e) {
     if (!p.bosses.includes('warren')) {
       p.bosses.push('warren');
       const it = addRelic(
-        { equipSlot: 'offhand', name: 'Wren’s Orrery', icon: '◆', stats: { vitality: 14, attack: 9, haste: 4 } },
-        'Epic',
+        { equipSlot: 'offhand', name: 'Kestrel’s Orrery', icon: '◆', stats: { vitality: 14, attack: 9, haste: 4 } },
+        'Rare',
       );
-      it.name = 'Wren’s Orrery';
+      it.name = 'Kestrel’s Orrery';
       it.lore = 'A brass bird’s clockwork heart. It still ticks when danger is near.';
-      toast('EPIC · WREN’S ORRERY');
+      toast('RARE · KESTREL’S ORRERY');
     } else {
       grantCurrency('frostCrystal', 3);
       toast('WARREN CLEARED · 3 FROSTBOUND CRYSTALS');
@@ -376,6 +376,6 @@ export const warrenFight = {
   names: () => [[warrenGate.x, warrenGate.y - 260, 'LANTERN WARREN', '#ffcf7a']],
   journal: () => ({
     title: 'The Lantern Warren',
-    text: 'A burrow in Briarfall. Three halls, three small bosses: Pip lands where the ring is, the moths pair a cone with a ring (stand close to Umbra), and the Brass Wren’s gear ring has one gap.',
+    text: 'A burrow in Briarfall. Three halls, three small bosses: Tallow lands where the ring is, the moths pair a cone with a ring (stand close to Dusksilk), and the Brass Kestrel’s gear ring has one gap.',
   }),
 };

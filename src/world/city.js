@@ -65,16 +65,8 @@ export const cityTrader = { x: CX + 165, y: CY + 194, name: 'MARLO' };
 export const cityWaypoint = { x: CX - 64, y: CY + 122 };
 const person = ([x, y, name, role, line, color, guard]) => ({ x: CX + x, y: CY + y, name, role, line, color, guard });
 export const citizens = [
-  [-62, -628, 'Warden Hale', 'Gate Guard', 'Nothing with claws gets past these gates. Rest easy.', '#3c5f86', true],
-  [
-    655,
-    62,
-    'Guard Yrsa',
-    'Gate Guard',
-    'The east road leads over the bridge to the Keep, and on to the old gate in the woods.',
-    '#3c5f86',
-    true,
-  ],
+  [-62, -628, 'Guard Linn', 'Gate Guard', 'Nothing with claws gets past these gates. Rest easy.', '#3c5f86', true],
+  [655, 62, 'Guard Yrsa', 'Gate Guard', 'The east road leads over the bridge to the Verdant Covenant.', '#3c5f86', true],
   [62, 640, 'Guard Tobin', 'Gate Guard', 'South lies the Cinder Sea. The river itself burns down there.', '#3c5f86', true],
   [-655, 62, 'Guard Maren', 'Gate Guard', 'Only cows out west. Good cows, though.', '#3c5f86', true],
   [95, -75, 'Mayor Odalys', 'Mayor', 'Welcome to Hearthmere! Stay within our walls and your wounds will mend.', '#8a3f55'],

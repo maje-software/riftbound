@@ -159,7 +159,7 @@ export function discoveryInteract() {
     grantCurrency('frostCrystal', 2);
     addRelic(
       equipmentBases[Math.floor(simRng() * equipmentBases.length)],
-      o.region === 'march' ? 'Legendary' : ['shadow', 'pale', 'glass', 'cinder'].includes(o.region) ? 'Epic' : 'Rare',
+      o.region==='march'?'Rare':'Common',
     );
   } else if (o.kind === 'sanctuary') {
     player.hp = player.max;

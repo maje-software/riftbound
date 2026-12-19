@@ -10,10 +10,11 @@ import { inCity } from '../world/city.js';
 import { enemies } from '../world/map.js';
 import { inWater, wayTo } from '../world/rivers.js';
 import { strongholdAt } from '../world/strongholds.js';
+import { collides } from '../world/collision.js';
 
 export const dogmonkeyConfig = {
   firstWave: 12,
-  interval: 26,
+  interval: 10,
   waveSize: 3,
   maxAlive: 6,
   speed: PLAYER_WALK_SPEED * 2,
@@ -21,7 +22,7 @@ export const dogmonkeyConfig = {
   damage: 9,
 };
 export function spawnDogmonkeyWave() {
-  if (ritual.state === 'defeated' || strongholdAt(player.x, player.y)) return;
+  if (!ritual.awake || ritual.state !== 'hunting' || strongholdAt(player.x, player.y)) return;
   const live = enemies.reduce((n, e) => n + (e.kind === 'dogmonkey' && e.hp > 0 ? 1 : 0), 0),
     count = Math.min(dogmonkeyConfig.waveSize, dogmonkeyConfig.maxAlive - live);
   if (count <= 0) return;
@@ -34,7 +35,7 @@ export function spawnDogmonkeyWave() {
     for (let k = 0; k < 16; k++) {
       x = clamp(player.x + Math.cos(a + k * 0.4) * dist, 26, world.w - 26);
       y = clamp(player.y + Math.sin(a + k * 0.4) * dist, 26, world.h - 26);
-      if (!inWater(x, y, 18) && !inCity(x, y)) break;
+      if (!collides(x, y, 18) && !inWater(x, y, 18) && !inCity(x, y)) break;
     }
     const en = {
       kind: 'dogmonkey',

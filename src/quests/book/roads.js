@@ -57,7 +57,7 @@ export const ROADS = [
         pages: [
           'Hale sent you? Then you already know more than most. Sit down, this takes a minute.',
           'Dawnhold wants to close the Rift and burn it shut. Veilspire wants it kept open, because their dead write back to them. Both are sure the other is mad.',
-          'Go and hear them out, Marshal Voss in Dawnhold and Duchess Ysolde in Veilspire. Then pick one. I’ll keep carrying letters either way.',
+          'I’ve opened both capital waystones for you. Press M and choose Dawnhold or Veilspire. Hear both commanders out before you pledge. The survey patrol takes work here in town, too.',
         ],
       },
     ],
@@ -275,7 +275,7 @@ export const ROADS = [
       'You found all of them! Feel this, they’re still warm. They’d be cold if she’d lost them a long time ago, wouldn’t they?',
       'So she’s still out there somewhere, and then he must be as well. I knew it!',
     ],
-    reward: { xp: 380, coin: 140, dust: 10, relic: ['legs', 'Greaves of the Long Road', 'Legendary'] },
+    reward: { xp: 380, coin: 140, dust: 10, relic: ['legs', 'Greaves of the Long Road', 'Epic'] },
   },
   {
     id: 'ride3',
@@ -358,7 +358,7 @@ export const ROADS = [
       'Guard Tobin saw it from the south gate. He says eleven little lights went up over the Cinder Sea, and then a bigger one went after them. So it found them in the end. I’m very glad to hear that.',
       'This was on the altar in the village. I’ve carried it around for years. You should have it.',
     ],
-    reward: { xp: 170, coin: 90, devotion: 40, relic: ['head', 'Crown of a Very Small God', 'Epic'] },
+    reward: { xp: 170, coin: 90, devotion: 40, relic: ['head', 'Crown of a Very Small God', 'Rare'] },
   },
   {
     id: 'town',

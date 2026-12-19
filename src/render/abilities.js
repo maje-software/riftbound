@@ -372,7 +372,42 @@ export function drawAbilityFx(visible) {
     ctx.save();
     ctx.translate(f.x, f.y);
     ctx.globalAlpha = 1 - k;
-    if (f.style === 'cleave') {
+    if (f.style === 'fork') {
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      for (let i = 1; i < 11; i++) {
+        const z = Math.sin(i * 37 + k * 12) * 10;
+        ctx.lineTo((f.dx * i) / 11 + z, (f.dy * i) / 11 - z);
+      }
+      ctx.lineTo(f.dx, f.dy);
+      ctx.strokeStyle = f.color;
+      ctx.lineWidth = 7 * (1 - k);
+      ctx.stroke();
+      ctx.lineWidth = 1.7;
+      ctx.strokeStyle = '#fff';
+      ctx.stroke();
+    } else if (f.style === 'crest') {
+      const rad = r * (1 - Math.pow(1 - k, 4));
+      circle(0, 0, rad, f.color, 6);
+      circle(0, 0, rad * 0.82, '#fff8cb', 2);
+      ctx.rotate(k * 1.5);
+      ctx.lineJoin = 'round';
+      for (let i = 0; i < f.arms; i++) {
+        ctx.rotate(6.283 / f.arms);
+        ctx.beginPath();
+        ctx.moveTo(-8, -rad * 0.84);
+        ctx.lineTo(0, -rad - 16);
+        ctx.lineTo(8, -rad * 0.84);
+        ctx.lineTo(0, -rad * 0.6);
+        ctx.closePath();
+        ctx.fillStyle = f.color;
+        ctx.fill();
+        ctx.strokeStyle = '#fff8d1';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    } else if (f.style === 'cleave') {
       ctx.rotate(f.face);
       const from = -1.2 * f.side,
         to = from + 2.4 * f.side * Math.min(1, k * 1.8);

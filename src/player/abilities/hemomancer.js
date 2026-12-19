@@ -1,0 +1,417 @@
+// Hemomancy, two sworn companions, smart or explicit focus and delayed healing. No additional player slots.
+import { player as a, state, mouseWorld, slots, curSlot, slotById } from '../../core/state.js';
+import { burst, gameSfx, toast, addDamageNumber } from '../../core/events.js';
+import { pocketAt } from '../../core/constants.js';
+import { aimPoint, foesNear, flashFx, strike } from '../strike.js';
+import { talentGives as perk } from '../talents.js';
+import { moveEntity } from '../../world/collision.js';
+import { onGround } from '../../world/layers.js';
+
+export const crimson = (slot = curSlot) =>
+  (slot.crimson ??= {
+    allies: [],
+    orbs: [],
+    focus: -1,
+    affinity: 0,
+    casts: 0,
+    stream: null,
+    bond: null,
+    bank: null,
+    eclipse: 0,
+    beat: 0,
+  });
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+export const isHemo = () => a.classId === 'hemomancer';
+const peers = () => slots.filter((s) => s !== curSlot).sort((s, t) => s.id - t.id);
+export const team = () => (slots.length > 1 ? [a, ...peers().map((s) => s.avatar)] : [a, ...crimson().allies]);
+export const allyName = (p) => (p === a ? 'Self' : slots.find((s) => s.avatar === p)?.name || p?.name || 'Ally');
+// Network data contains stable player IDs. Never copy avatar references, foes or live AI into the snapshot.
+export function writeMagic(slot) {
+  const { focus, affinity, casts, stream, bond, bank, eclipse, orbs } = crimson(slot);
+  const id = (p) => slots.find((s) => s.avatar === p)?.id;
+  return {
+    focus,
+    affinity,
+    casts,
+    bank,
+    eclipse,
+    orbs: orbs.map(({ x, y }) => ({ x, y })),
+    stream: stream ? { ally: id(stream.ally), end: stream.end } : null,
+    bond: bond ? { p: id(bond.p), q: id(bond.q), end: bond.end, share: bond.share } : null,
+  };
+}
+export function readMagic(slot, delta) {
+  if (!slot) return;
+  const c = crimson(slot);
+  Object.assign(c, delta);
+  if (delta.stream) c.stream = { ...delta.stream, ally: slotById(delta.stream.ally)?.avatar };
+  if (delta.bond) c.bond = { ...delta.bond, p: slotById(delta.bond.p)?.avatar, q: slotById(delta.bond.q)?.avatar };
+  if (!c.stream?.ally) c.stream = null;
+  if (!c.bond?.p || !c.bond?.q) c.bond = null;
+}
+
+const active = () => team().filter((p) => p.hp > 0 && dist(a, p) < 570);
+const ward = (p, value, max = 0.16) => {
+  p.shell = Math.min(Math.max(p.shell || 0, p.max * max), (p.shell || 0) + value);
+  p.shellEnd = state.time + 6 + perk('shellTime');
+};
+export function resetCrimson() {
+  const c = crimson();
+  Object.assign(c, {
+    near: null,
+    command: null,
+    focus: -1,
+    affinity: 0,
+    casts: 0,
+    stream: null,
+    bond: null,
+    bank: null,
+    eclipse: 0,
+    beat: 0,
+  });
+  c.orbs.length = c.allies.length = 0;
+  a.shell = 0;
+  a.memory = 0;
+  a.circulation = 0;
+}
+export function formParty() {
+  const c = crimson();
+  if (!isHemo()) return;
+  const names = slots
+    .map((s) => s.id)
+    .sort()
+    .join(',');
+  if (c.membership !== names) {
+    c.membership = names;
+    c.focus = -1;
+    c.stream = null;
+    c.bond = null;
+    c.orbs.length = 0;
+    c.allies.length = 0;
+  }
+  if (slots.length > 1 || c.allies.length) return;
+  for (const [i, name] of ['Rook', 'Linnet'].entries()) {
+    const max = Math.round(a.max * (i ? 0.78 : 1.2));
+    c.allies.push({ name, role: i, x: a.x, y: a.y, hp: max, max, r: 13, swing: 0, stride: 0, cd: 0.3, warn: 0, alert: 2 });
+  }
+}
+export function focusAlly(index) {
+  const c = crimson();
+  if (!isHemo()) return;
+  formParty();
+  if (index !== undefined && (!Number.isInteger(index) || index < -1 || index >= team().length)) return;
+  c.focus = index ?? ((c.focus + 2) % (team().length + 1)) - 1;
+  const who = team()[c.focus];
+  toast('HEAL TARGET · ' + (who === a ? 'SELF' : who ? allyName(who).toUpperCase() : 'SMART'));
+}
+export function healingTarget() {
+  formParty();
+  const selected = team()[crimson().focus];
+  if (selected?.hp > 0 && dist(a, selected) < 560) return selected;
+  const group = active();
+  if (mouseWorld.known) {
+    const hover = group.filter((p) => dist(p, mouseWorld) < 44).sort((a, b) => dist(a, mouseWorld) - dist(b, mouseWorld))[0];
+    if (hover) return hover;
+  }
+  return group.sort((a, b) => a.hp / a.max - b.hp / b.max)[0] || a;
+}
+export function eclipseActive() {
+  return slots.some((s) => !s.sim.dead && s.crimson?.eclipse > state.time && dist(s.avatar, a) < 430);
+}
+export function applyShell(p, damage) {
+  if (p.shellEnd > state.time && p.shell > 0) {
+    const soak = Math.min(p.shell, damage);
+    p.shell -= soak;
+    damage -= soak;
+    if (soak > 0) burst(p.x, p.y, '#ff4273', 4);
+  }
+  return damage;
+}
+// Equipment, draughts and regeneration also benefit from Vital Surge and a live Bond.
+export function receiveHealing(value) {
+  const actual = Math.min(Math.max(0, a.max - a.hp), value * (eclipseActive() ? 1.45 : 1));
+  a.hp += actual;
+  if (!(actual > 0)) return;
+  for (const s of slots) {
+    if (s.sim.dead || !(s.crimson?.bond?.end > state.time)) continue;
+    const link = s.crimson.bond;
+    const other = link.p === a ? link.q : link.q === a ? link.p : null;
+    if (other && other.hp > 0 && dist(other, a) < 610) other.hp = Math.min(other.max, other.hp + actual * link.share);
+  }
+}
+function recover(p, value, source = 'spell') {
+  const c = crimson();
+  if (!p || p.hp <= 0 || dist(p, a) > 610) return;
+  const amount =
+    source === 'echo'
+      ? value
+      : value *
+        (1 + perk('heal') / 100) *
+        (eclipseActive() ? 1.45 : 1) *
+        (1 + Math.max(0, active().filter((q) => dist(p, q) < 245).length - 1) * 0.08);
+  const actual = Math.min(amount, p.max - p.hp),
+    excess = amount - actual;
+  p.hp += actual;
+  if (actual > 0) {
+    p.circulation = state.time + 2.4;
+    p.memory = state.time + 4;
+    p.memoryOwner = curSlot.id;
+    if (p !== a && source !== 'echo')
+      c.affinity = Math.min(100, c.affinity + Math.max(4, (actual / p.max) * 125) * (1 + perk('affinity') / 100));
+    addDamageNumber({
+      x: p.x,
+      y: p.y - 28,
+      text: '+' + Math.ceil(actual),
+      life: 0.72,
+      max: 0.72,
+      vy: -31,
+      color: '#7effb7',
+      flash: 0,
+    });
+    if (source !== 'echo' && c.bond?.end > state.time) {
+      const other = c.bond.p === p ? c.bond.q : c.bond.q === p ? c.bond.p : null;
+      if (other) recover(other, actual * c.bond.share, 'echo');
+    }
+  }
+  if (excess > 0) {
+    ward(p, excess * (0.34 + perk('overflow') / 100));
+    if (c.bank && source !== 'release') c.bank.stored = Math.min(c.bank.cap, c.bank.stored + excess);
+  }
+  burst(p.x, p.y, '#ff5277', 4);
+}
+function release() {
+  const c = crimson();
+  if (!c.bank) return;
+  const b = c.bank;
+  c.bank = null;
+  for (const p of active()) if (dist(p, b) < b.r) recover(p, b.base + b.stored * 0.56, 'release');
+  flashFx('crest', b.x, b.y, b.r, 0.75, { arms: 9, color: '#ff4a71' });
+  gameSfx('heal');
+  state.skillCooldowns[4] = Math.max(1, state.skillCooldowns[4]);
+  toast('RESERVOIR · HEALING WAVE');
+}
+export const releaseReady = (i) => isHemo() && i === 4 && !!crimson().bank;
+export const mastered = () => isHemo() && crimson().casts >= 4;
+export function prepareBlood(i) {
+  if (releaseReady(i)) {
+    release();
+    return false;
+  }
+  formParty();
+  if (i === 3 && active().length < 2) {
+    toast('BOND NEEDS A SECOND ALLY');
+    return false;
+  }
+  return true;
+}
+function empowered(i) {
+  const c = crimson();
+  const master = mastered(),
+    spent = i === 0 || i === 1 || i === 4 ? c.affinity : 0;
+  c.affinity -= spent;
+  c.casts = master ? 0 : c.casts + 1;
+  if (master) {
+    for (const p of active()) ward(p, p.max * 0.08);
+    flashFx('crest', a.x, a.y, 165, 0.55, { arms: 6, color: '#ffe8bd' });
+  }
+  return (1 + spent / 180) * (master ? 1.35 : 1);
+}
+const point = () => Math.max(1, a.max / 165);
+export const hemomancer = [
+  function orb() {
+    const ally = healingTarget(),
+      amount = (14 + perk('orb')) * point() * empowered(0);
+    crimson().orbs.push({ x: a.x - 12, y: a.y - 46, ally, amount, age: 0 });
+    const cursor = aimPoint(540);
+    const en = foesNear(cursor.x, cursor.y, 104, false).find((e) => dist(e, a) < 575) || foesNear(a.x, a.y, 265, false)[0];
+    if (en) crimson().command = { e: en, end: state.time + 4 };
+  },
+  function stream() {
+    const amount = (6 + perk('stream')) * point() * empowered(1);
+    crimson().stream = { ally: healingTarget(), end: state.time + 3, amount, tick: 0 };
+  },
+  function shell() {
+    const p = healingTarget();
+    ward(p, p.max * (0.28 + perk('shell') / 100) * empowered(2) * (slots.length > 1 ? 1 + perk('sworn') / 100 : 1), 0.65);
+    flashFx('crest', p.x, p.y, 69, 0.5, { arms: 7, color: '#ff3766' });
+  },
+  function bond() {
+    const p = healingTarget(),
+      q = active()
+        .filter((v) => v !== p)
+        .sort((x, y) => x.hp / x.max - y.hp / y.max)[0];
+    if (!q) return;
+    crimson().bond = {
+      p,
+      q,
+      share: Math.min(0.86, (0.4 + perk('link') / 100) * empowered(3)),
+      end: state.time + 14 + perk('linkTime'),
+    };
+    toast('BONDED · ' + allyName(p) + ' + ' + allyName(q));
+  },
+  function reservoir() {
+    const at = aimPoint(310);
+    crimson().bank = {
+      ...at,
+      base: point() * 22 * empowered(4),
+      r: 310 + perk('reach'),
+      cap: a.max * (0.7 + perk('capacity') / 100),
+      stored: 0,
+      end: state.time + 20,
+    };
+    toast('RESERVOIR · CAST AGAIN TO RELEASE');
+  },
+];
+export function bloodArt(id) {
+  const c = crimson();
+  if (id === 'pulse') for (const p of active()) recover(p, 0.12 * p.max);
+  if (id === 'aegis') for (const p of active()) ward(p, p.max * 0.2, 0.46);
+  if (id === 'covenant') {
+    c.affinity = 100;
+    for (const p of active()) {
+      p.memory = state.time + 6;
+      p.memoryOwner = curSlot.id;
+    }
+  }
+}
+export function startEclipse() {
+  const c = crimson();
+  formParty();
+  c.eclipse = state.time + 9;
+  c.rain = 0;
+}
+function follower(p, dt) {
+  const c = crimson();
+  const i = p.role,
+    max = Math.round(a.max * (i ? 0.78 : 1.2) * (1 + perk('sworn') / 100));
+  if (p.max !== max) {
+    p.hp *= max / p.max;
+    p.max = max;
+  }
+  if (dist(p, a) > 480 || pocketAt(p.x, p.y) !== pocketAt(a.x, a.y)) {
+    p.x = a.x;
+    p.y = a.y;
+    p.warn = 0;
+  }
+  if (p.hp <= 0) {
+    if (p.backAt < state.time) {
+      p.hp = p.max * 0.6;
+      p.x = a.x;
+      p.y = a.y;
+      p.alert = 2;
+      burst(p.x, p.y, '#ff759b', 15);
+    }
+    return;
+  }
+  const order = c.command?.end > state.time ? c.command.e : null;
+  const prey =
+    order?.hp > 0 && dist(a, order) < 530
+      ? order
+      : c.near.find((v) => v.hp > 0 && (v.ai?.state === 'combat' || v.boss || v.dungeonBoss));
+  const target = !i && prey ? prey : { x: a.x + (i ? -1 : 1) * 62, y: a.y + 31 + Math.sin(state.time * 1.6 + i) * 7 };
+  const d = dist(p, target);
+  p.swing = Math.max(0, p.swing - dt);
+  p.cd -= dt;
+  if (d > (i || !prey ? 8 : 46)) {
+    const move = Math.min(d, dt * (dist(a, p) > 230 ? 370 : 223) * (p.circulation > state.time ? 1.2 : 1));
+    if (onGround(a) && !a.flying) moveEntity(p, ((target.x - p.x) * move) / d, ((target.y - p.y) * move) / d);
+    else {
+      p.x += ((target.x - p.x) * move) / d;
+      p.y += ((target.y - p.y) * move) / d;
+    }
+    p.stride += dt * 12;
+  }
+  if (!prey || a.flying || a.alt > 0) {
+    p.warn = 0;
+    return;
+  }
+  p.face = Math.atan2(prey.y - p.y, prey.x - p.x);
+  if (p.cd <= 0 && dist(p, prey) < (i ? 580 : 84) && prey.hp > 0) {
+    p.cd = i ? 0.92 : 0.76;
+    p.swing = 0.3;
+    if (i) flashFx('fork', p.x, p.y, 630, 0.24, { dx: prey.x - p.x, dy: prey.y - p.y, color: '#ffcd7a' });
+    strike(prey, a.shotDamage * (i ? 0.77 : 0.64) * (1 + perk('swornDmg') / 100), 0);
+  }
+  if (prey.hp <= 0 || dist(p, prey) > (i ? 440 : 135) || prey.stun > 0) {
+    p.warn = 0;
+    return;
+  }
+  p.alert -= dt;
+  if (p.alert <= 0 && !p.warn) p.warn = 0.95;
+  if (p.warn > 0 && (p.warn -= dt) <= 0) {
+    p.warn = 0;
+    p.alert = i ? 3.6 : 2.2;
+    const maxHit = prey.boss || prey.dungeonBoss ? 0.24 : 0.135;
+    const hit = applyShell(p, p.max * maxHit * (eclipseActive() ? 0.7 : 1));
+    p.hp = Math.max(0, p.hp - hit);
+    burst(p.x, p.y, '#ff3759', 9);
+    if (!p.hp) {
+      p.backAt = state.time + 11;
+      toast(p.name.toUpperCase() + ' DOWN · RETURNS IN 11s');
+    }
+  }
+}
+export function tickCrimson(dt) {
+  const c = crimson();
+  if (a.shellEnd <= state.time && a.shell) a.shell = 0;
+  if (!isHemo() || state.dead || a.hp <= 0) {
+    if (curSlot.crimson?.allies.length) resetCrimson();
+    return;
+  }
+  formParty();
+  if (!c.near || state.time >= (c.scan || 0)) {
+    c.near = foesNear(a.x, a.y, 530, false);
+    c.scan = state.time + 0.1;
+  }
+  for (const p of c.allies) follower(p, dt);
+  for (let i = c.orbs.length - 1; i >= 0; i--) {
+    const f = c.orbs[i],
+      p = f.ally,
+      d = dist(f, p) || 1,
+      k = Math.min(1, (dt * 275) / d);
+    f.age += dt;
+    f.x += (p.x - f.x) * k;
+    f.y += (p.y - f.y) * k;
+    if (f.age > 1.6 || (d < 10 && f.age > 0.19)) {
+      recover(p, f.amount);
+      const victim =
+        foesNear(p.x, p.y, 240, false).find((t) => t.ai?.state === 'combat' || t.boss || t.dungeonBoss) || c.command?.e;
+      if (victim?.hp > 0 && dist(a, victim) < 585) {
+        flashFx('fork', p.x, p.y, 700, 0.25, { dx: victim.x - p.x, dy: victim.y - p.y, color: '#fc295b' });
+        strike(victim, a.shotDamage * (0.58 + perk('orbDmg') / 100) * (slots.length > 1 ? 1 + perk('swornDmg') / 100 : 1), 0);
+      }
+      c.orbs.splice(i, 1);
+    }
+  }
+  const ch = c.stream;
+  if (ch) {
+    if (state.time > ch.end || ch.ally.hp <= 0 || dist(a, ch.ally) > 560) c.stream = null;
+    else if ((ch.tick -= dt) <= 0) {
+      recover(ch.ally, ch.amount);
+      ch.tick += 0.3;
+    }
+  }
+  if (c.bond && (c.bond.end <= state.time || !c.bond.p.hp || !c.bond.q.hp)) c.bond = null;
+  if (c.bank && c.bank.end <= state.time) release();
+  for (const p of active()) {
+    if (p.shellEnd <= state.time) p.shell = 0;
+    if (p.memory > state.time && p.hp < p.max && p.memoryOwner === curSlot.id) {
+      const recovered = Math.min(p.max - p.hp, p.max * (0.009 + perk('memory') / 1000) * dt * (eclipseActive() ? 1.45 : 1));
+      p.hp += recovered;
+      const partner = c.bond?.p === p ? c.bond.q : c.bond?.q === p ? c.bond.p : null;
+      if (partner && partner.hp > 0) partner.hp = Math.min(partner.max, partner.hp + recovered * c.bond.share);
+    }
+  }
+  if (c.eclipse > 0) {
+    const done = c.eclipse <= state.time;
+    if (done || (c.rain -= dt) <= 0) {
+      for (const p of active()) if (dist(a, p) < 430) recover(p, p.max * (done ? 0.32 : 0.037));
+      c.rain = 0.65;
+    }
+    if (done) {
+      c.eclipse = 0;
+      flashFx('crest', a.x, a.y, 430, 0.92, { arms: 15, color: '#ff214a' });
+      gameSfx('heal');
+    }
+  }
+}

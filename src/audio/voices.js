@@ -89,7 +89,7 @@ const VOWELS = [
 ];
 // fall: 0 in the middle of a sentence, up to 1 on its last syllables (the pitch drops), ask: a question (it rises).
 export function murmur(kindName, { fall = 0, ask = false, stress = false } = {}) {
-  if (!audio || !murmurVolume()) return;
+  if (!audio || !murmurVolume() || audio.ac.currentTime < quietUntil) return;
   const { tone } = KINDS[kindName] || KINDS.man,
     { ac } = audio,
     t = ac.currentTime,
@@ -123,7 +123,7 @@ export function murmur(kindName, { fall = 0, ask = false, stress = false } = {})
   mixB.gain.value = 0.55;
   o.connect(a).connect(mixA).connect(g);
   o.connect(b).connect(mixB).connect(g);
-  const v = 0.17 * murmurVolume();
+  const v = 0.075 * murmurVolume();
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(v, t + 0.012);
   g.gain.setValueAtTime(v * 0.8, t + len * 0.6);
@@ -136,8 +136,46 @@ export function murmur(kindName, { fall = 0, ask = false, stress = false } = {})
   o.onended = () => g.disconnect();
 }
 // A small sound as a conversation starts: a soft two-note chime, then the speaker's "hm?" in their register.
-export function greet(kindName) {
+const clips = new Map();
+let quietUntil = 0,
+  lastGreeting = '',
+  lastAt = -9,
+  greetingSource = null;
+function sayHello(kind, id) {
+  const { ac } = audio;
+  if (kind === 'cow' || kind === 'seraph' || (lastGreeting === id && ac.currentTime - lastAt < 12)) return;
+  lastAt = ac.currentTime;
+  lastGreeting = id;
+  const tone = kind === 'child' ? 4 : kind?.startsWith('woman') ? 2 : kind === 'man-old' ? 3 : kind === 'man-low' ? 0 : 1;
+  const file = 'hello-' + tone + '-' + Math.floor(Math.random() * 3);
+  const src = globalThis.__riftArt?.[file] || 'assets/' + file + '.mp3';
+  if (!clips.has(file))
+    clips.set(
+      file,
+      fetch(src)
+        .then((r) => r.arrayBuffer())
+        .then((b) => ac.decodeAudioData(b)),
+    );
+  quietUntil = ac.currentTime + 1;
+  clips
+    .get(file)
+    .then((buffer) => {
+      if (lastGreeting !== id || audioMuted || ac.currentTime - lastAt > 1.5) return;
+      greetingSource?.stop();
+      greetingSource = ac.createBufferSource();
+      greetingSource.buffer = buffer;
+      greetingSource.connect(audio.voice);
+      greetingSource.start();
+      quietUntil = ac.currentTime + buffer.duration + 0.12;
+    })
+    .catch(() => {
+      quietUntil = 0;
+      clips.delete(file);
+    });
+}
+export function greet(kindName, id) {
   if (!audio || !murmurVolume()) return;
+  sayHello(kindName, id);
   const { ac } = audio,
     t = ac.currentTime;
   for (const [freq, when] of [

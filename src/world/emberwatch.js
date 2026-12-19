@@ -3,7 +3,7 @@ import { personById } from '../quests/people.js';
 import { freeSpot } from '../quests/journey.js';
 import { landClear } from './city.js';
 import { addWall, collides } from './collision.js';
-import { respawnPoint, trees } from './map.js';
+import { respawnPoint, trees, enemies } from './map.js';
 import { districts } from './relief.js';
 
 // The district: its name shows on the screen and the map, and it has its own music (audio/music.js, theme 'ember').
@@ -52,6 +52,43 @@ export function setupEmberwatch() {
     addWall({ x: x - 4, y, x2: x + 4, y2: y, r: 13 });
   }
   for (const i of [0, stakes.length - 1]) if (stakes[i]) towers.push({ x: stakes[i].x, y: stakes[i].y + 4 });
+  // Small packs on both approaches guarantee that six targets are reachable without leaving the district.
+  for (const [dx, dy] of [
+    [-595, 120],
+    [-585, 260],
+    [-465, 365],
+    [-275, 465],
+    [570, 96],
+    [640, 174],
+    [473, 382],
+    [280, 485],
+  ]) {
+    const { x, y } = freeSpot(sx + dx, sy + dy, 32);
+    if (collides(x, y, 20)) continue;
+    enemies.push({
+      x,
+      y,
+      homeX: x,
+      homeY: y,
+      hp: 37,
+      max: 37,
+      r: 14,
+      speed: 74,
+      kind: 'stalker',
+      hit: 0,
+      respawn: 0,
+      respawnDelay: 27,
+      ai: {
+        state: 'idle',
+        returnX: null,
+        returnY: null,
+        aggroRadius: 185,
+        leashDistance: 340,
+        combatSpeed: 1.32,
+        returnSpeed: 1.55,
+      },
+    });
+  }
   // Warden Hale stands by the fire.
   const hale = personById('hale');
   if (hale) Object.assign(hale, freeSpot(campfire.x + 70, campfire.y + 40, 40));

@@ -126,7 +126,7 @@ export const TREES = {
       [t('Lingering Graves', 3, 'Bone Graves last longer.', tal(1, 2)), t('Necrotic Haste', 5, '+2 haste.', { haste: 2 })],
       [
         t('Third Skeleton', 1, 'Raise Dead raises one more skeleton.', tal(2, 2)),
-        t('Lasting Wraith', 3, 'Soulwalk’s wraith stays 2 s longer.', tal(4, 2)),
+        t('Lasting Wraith', 3, 'Grave Pact’s wraith stays 2 s longer.', tal(4, 2)),
         t('Command', 3, 'Minions deal 5% more.', { minion: 5 }),
       ],
       [
@@ -135,7 +135,7 @@ export const TREES = {
       ],
       [
         t('Grave Haste', 2, 'Raise Dead’s cooldown is 10% shorter.', { cd2: 10 }),
-        t('Ice Trail', 1, 'Soulwalk stuns foes where you set off.', path(4, 1)),
+        t('Grave Knell', 1, 'Grave Pact stuns nearby foes for 1 s.', path(4, 1)),
         t('Grim Resolve', 3, '+3 defense.', { defense: 3 }),
       ],
       [t('Army of the Dead', 1, 'Minions deal 20% more and Raise Dead costs 20% less.', { minion: 20, cost2: 20 })],
@@ -152,15 +152,15 @@ export const TREES = {
       ],
       [
         t('Soul Thief', 2, 'Soul Harvest gives 5 Ember.', tal(3, 1)),
-        t('Far Walk', 3, 'Soulwalk goes further.', tal(4, 0)),
+        t('Long Reach', 3, 'Grave Pact has longer range.', tal(4, 0)),
         t('Sanguine', 3, '2% more healing.', { heal: 2 }),
       ],
       [
         t('Last Light', 1, 'Soul Harvest restores another 8% of your max health.', path(3, 1)),
-        t('Ghost Step', 2, 'Soulwalk keeps you untouchable longer.', tal(4, 1)),
+        t('Grave Chill', 2, 'Grave Pact slows foes for an extra second.', tal(4, 1)),
       ],
       [
-        t('Second Stride', 1, 'Soulwalk’s cooldown is 30% shorter.', path(4, 2)),
+        t('Restless Spirits', 1, 'Grave Pact’s cooldown is 30% shorter.', path(4, 2)),
         t('Crimson Ward', 3, 'Take 2% less damage.', { taken: 2 }),
         t('Blood Price', 2, 'All abilities cost 4% less Ember.', { costAll: 4 }),
       ],
@@ -188,7 +188,7 @@ export const TREES = {
         t('Far Blink', 3, 'Blink goes further.', tal(4, 0)),
       ],
       [
-        t('Kindling Ward', 1, 'Arcane Ward takes 3 s off your weapon art.', path(3, 2)),
+        t('Kindling Ward', 1, 'Arcane Ward restores 10 Ember.', path(3, 2)),
         t('Temporal Shift', 2, 'All cooldowns are 4% shorter.', { cdAll: 4 }),
       ],
       [t('Archmage', 1, '+10% damage and +10% Ember regeneration.', { dmg: 10, regen: 10 })],
@@ -271,18 +271,18 @@ export const TREES = {
       ],
       [
         t('Choking Smoke', 3, 'Smoke Bomb deals +3 damage.', tal(1, 1)),
-        t('Shadowstep Range', 3, 'Shadowstep reaches further.', tal(4, 0)),
+        t('Death Mark Range', 3, 'Death Mark reaches further.', tal(4, 0)),
       ],
       [
         t('Lingering Smoke', 3, 'Smoke Bomb lasts longer.', tal(1, 2)),
         t('Find Weakness', 3, '+6% damage to stunned or slowed foes.', { stunned: 6 }),
       ],
       [
-        t('Ambush', 3, 'Shadowstep’s strike deals +8 damage.', tal(4, 2)),
+        t('Ambush', 3, 'Death Mark’s strike deals +8 damage.', tal(4, 2)),
         t('Night Vision', 3, '+2 critical chance.', { crit: 2 }),
       ],
       [
-        t('Ice Trail', 1, 'Shadowstep stuns foes where you set off.', path(4, 1)),
+        t('Smoke Shroud', 1, 'Death Mark stuns nearby foes for 1 s.', path(4, 1)),
         t('Cloak', 3, 'Take 2% less damage.', { taken: 2 }),
         t('Fleet', 3, '+2% walking speed.', { move: 2 }),
       ],
@@ -309,98 +309,58 @@ export const TREES = {
       ],
       [t('Kindling', 1, 'Nightblades give back 2 Ember.', path(0, 2)), t('Riposte', 3, '+2% damage.', { dmg: 2 })],
       [
-        t('Second Stride', 1, 'Shadowstep’s cooldown is 30% shorter.', path(4, 2)),
+        t('Relentless', 1, 'Death Mark’s cooldown is 30% shorter.', path(4, 2)),
         t('Evasion', 3, 'Below 35% health, take 5% less damage.', { lowTaken: 5 }),
         t('Killing Spree', 2, 'All cooldowns are 4% shorter.', { cdAll: 4 }),
       ],
       [t('Blade Flurry', 1, '+12 haste and 2% more of your damage heals you.', { haste: 12, leech: 2 })],
     ]),
   ],
-  lightwarden: [
-    tree('holy', 'Holy', 'Mend the party and keep everyone standing.', '#ffe9a0', 3, [
+  hemomancer: [
+    tree('pulse', 'Pulse', 'Direct healing and regeneration.', '#ff7799', 0, [
+      [t('Vital Thread', 3, '+3% healing.', { heal: 3 }), t('Deep Wells', 3, '+2 Orb healing.', { orb: 2 })],
+      [t('Red Current', 3, '+1 Stream healing per tick.', { stream: 1 }), t('Flow', 3, '+5% lower Stream cost.', { cost1: 5 })],
       [
-        t('Divine Favor', 3, 'Holy Light heals 12 more.', tal(3, 0)),
-        t('Healing Light', 5, 'Your healing of allies is 4% stronger.', { healOthers: 4 }),
+        t('Quickening', 3, '+3% shorter Orb cooldown.', { cd0: 3 }),
+        t('Remembrance', 3, '+0.3% extra regeneration per second.', { memory: 3 }),
       ],
-      [
-        t('Illumination', 2, 'Holy Light gives 5 Ember.', tal(3, 1)),
-        t('Sanctity', 3, 'Consecration burns and mends more.', tal(2, 1)),
-      ],
-      [
-        t('Holy Power', 3, 'Holy Light heals 20% more.', tal(3, 2)),
-        t('Spiritual Focus', 3, '+5% Ember regeneration.', { regen: 5 }),
-        t('Blessed Life', 3, '+3% max health.', { hp: 3 }),
-      ],
-      [
-        t('Hallowed Ground', 3, 'Consecration lasts 1 s longer.', tal(2, 0)),
-        t('Purifying Power', 2, 'All abilities cost 4% less Ember.', { costAll: 4 }),
-      ],
-      [
-        t('Last Light', 1, 'Holy Light restores another 8% of your max health.', path(3, 1)),
-        t('Light’s Grace', 3, 'Holy Light’s cooldown is 6% shorter.', { cd3: 6 }),
-      ],
-      [
-        t('Aura Mastery', 3, 'Consecration covers more ground.', tal(2, 2)),
-        t('Benediction', 3, 'Your healing of allies is 5% stronger.', { healOthers: 5 }),
-        t('Sacred Duty', 2, '+3 defense.', { defense: 3 }),
-      ],
-      [
-        t('Avatar of Dawn', 1, 'Your healing of allies is 25% stronger and you get 10% more healing.', {
-          healOthers: 25,
-          heal: 10,
-        }),
-      ],
+      [t('Second Pulse', 3, '+4% shorter Stream cooldown.', { cd1: 4 }), t('Warmth', 3, '+4% healing.', { heal: 4 })],
+      [t('Chorus', 3, '+6% Ember regeneration.', { regen: 6 }), t('Font', 3, '+3 Orb healing.', { orb: 3 })],
+      [t('Surge', 3, '+1 Stream healing per tick.', { stream: 1 }), t('Vital Wave', 3, '+2% shorter cooldowns.', { cdAll: 2 })],
+      [t('Lifebloom', 1, '+25% healing.', { heal: 25 })],
     ]),
-    tree('protection', 'Protection', 'Plate, a shield of light and foes held in place.', '#9fc4ff', 4, [
-      [t('Divine Strength', 5, '+3 defense.', { defense: 3 }), t('Toughness', 5, '+2% max health.', { hp: 2 })],
+    tree('aegis', 'Bloodguard', 'Longer shields, protection and stored healing.', '#ffc299', 2, [
+      [t('Harden', 3, '+2% more of target health shielded.', { shell: 2 }), t('Runic Mantle', 3, '+2 defense.', { defense: 2 })],
+      [t('Vessel', 3, '+6% more health stored.', { capacity: 6 }), t('Ember Ward', 3, '+5% lower Shell cost.', { cost2: 5 })],
       [
-        t('Guardian’s Favor', 3, 'Radiant Step’s shield is stronger.', tal(4, 2)),
-        t('Blessing of Kings', 3, 'Take 2% less damage.', { taken: 2 }),
+        t('Enduring Shell', 3, '+1s shield duration.', { shellTime: 1 }),
+        t('Spillway', 3, '+4% more excess healing shielded.', { overflow: 4 }),
       ],
+      [t('Veil', 3, '+2% damage reduction.', { taken: 2 }), t('Outpour', 3, '+20 Reservoir radius.', { reach: 20 })],
+      [t('Blood Bank', 3, '+5% shorter Reservoir cooldown.', { cd4: 5 }), t('Tempered', 3, '+3% maximum health.', { hp: 3 })],
       [
-        t('Reckoning', 3, 'Judgement holds foes longer.', tal(1, 2)),
-        t('Ardent Defender', 3, 'Below 35% health, take 5% less damage.', { lowTaken: 5 }),
-        t('Steady Step', 2, 'Radiant Step keeps you untouchable longer.', tal(4, 1)),
+        t('Guardian', 3, '+6% shorter Shell cooldown.', { cd2: 6 }),
+        t('Aegis', 3, '+3% more of target health shielded.', { shell: 3 }),
       ],
-      [
-        t('Shield of the Templar', 3, 'Hammer of Light mends you more per foe.', tal(0, 1)),
-        t('Improved Judgement', 3, 'Judgement deals +8 damage.', tal(1, 1)),
-      ],
-      [
-        t('Cold Snap', 1, 'Judgement also chills foes near it for 2 s.', path(1, 1)),
-        t('Holy Shield', 3, '+3% max health and 2% more healing.', { hp: 3, heal: 2 }),
-      ],
-      [
-        t('Ice Trail', 1, 'Radiant Step stuns foes where you set off.', path(4, 1)),
-        t('Righteous Fury', 3, '+6% damage to stunned or slowed foes.', { stunned: 6 }),
-        t('Long Step', 2, 'Radiant Step goes further.', tal(4, 0)),
-      ],
-      [t('Bastion of Light', 1, '+12% max health and 6% less damage taken.', { hp: 12, taken: 6 })],
+      [t('Crimson Keep', 1, '+30% companion health or party shield strength.', { sworn: 30 })],
     ]),
-    tree('retribution', 'Retribution', 'Righteous blows that burn with light.', '#ff9d4a', 0, [
+    tree('covenant', 'Covenant', 'Stronger allies and shared healing.', '#db88ff', 3, [
       [
-        t('Benediction of Steel', 3, 'Hammer of Light deals +7 damage.', tal(0, 0)),
-        t('Conviction', 5, '+2 critical chance.', { crit: 2 }),
+        t('Oath', 3, '+4% companion health or party shield strength.', { sworn: 4 }),
+        t('Sympathy', 3, '+2% more shared healing.', { link: 2 }),
       ],
+      [t('Devotion', 3, '+1s bond duration.', { linkTime: 1 }), t('Vengeance', 3, '+4% Orb strike damage.', { orbDmg: 4 })],
       [
-        t('Seal of Command', 3, 'Critical hits burn for 8% of the hit over 4 s.', { bleed: 8 }),
-        t('Pursuit of Justice', 2, '+3% walking speed.', { move: 3 }),
+        t('Kinship', 3, '+6% Blood Energy earned.', { affinity: 6 }),
+        t('Loyalty', 3, '+4% companion damage or Orb damage in a party.', { swornDmg: 4 }),
       ],
-      [t('Crusade', 5, '+2% damage.', { dmg: 2 }), t('Sanctified Light', 3, 'Judgement deals +8 damage.', tal(1, 1))],
+      [t('Rapture', 3, '+4% Ember regeneration.', { regen: 4 }), t('Conduit', 3, '+6% lower Bond cost.', { cost3: 6 })],
+      [t('Survival', 3, '+3% maximum health.', { hp: 3 }), t('Thicker Blood', 3, '+2% more shared healing.', { link: 2 })],
       [
-        t('Two-Handed Mastery', 3, 'Hammer of Light deals +5 more damage.', tal(0, 2)),
-        t('Vengeance', 3, 'Critical hits deal +10% more.', { critDmg: 10 }),
+        t('Night Watch', 3, '+5% companion health or party shield strength.', { sworn: 5 }),
+        t('Hunger', 3, '+5% companion damage or Orb damage in a party.', { swornDmg: 5 }),
       ],
-      [
-        t('Forked Light', 1, 'Hammer of Light also throws two side bolts.', path(0, 1)),
-        t('Fanaticism', 3, '+2 haste.', { haste: 2 }),
-      ],
-      [
-        t('Quick Ritual', 1, 'Consecration’s cooldown is 25% shorter.', path(2, 2)),
-        t('Sanctified Ground', 3, 'Consecration burns and mends more.', tal(2, 1)),
-        t('Art of War', 2, 'Hammer of Light’s cooldown is 8% shorter.', { cd0: 8 }),
-      ],
-      [t('Wrath of Dawn', 1, '+10% damage and +6 critical chance.', { dmg: 10, crit: 6 })],
+      [t('One Heart', 1, '+15% more shared healing.', { link: 15 })],
     ]),
   ],
   ranger: [
@@ -457,20 +417,20 @@ export const TREES = {
     tree('survival', 'Survival', 'Never caught, never still.', '#7fd8b0', 4, [
       [t('Pathfinding', 3, '+2% walking speed.', { move: 2 }), t('Survivalist', 5, '+2% max health.', { hp: 2 })],
       [
-        t('Roll With It', 3, 'Tumble Shot rolls further.', tal(4, 0)),
+        t('Wider Net', 3, 'Barbed Volley covers a wider area.', tal(4, 0)),
         t('Mend Wounds', 3, 'Survival Instinct heals 12 more.', tal(3, 0)),
       ],
       [
         t('Deflection', 3, 'Below 35% health, take 5% less damage.', { lowTaken: 5 }),
-        t('Sharp Tumble', 3, 'Tumble Shot’s arrows deal +6 damage.', tal(4, 2)),
+        t('Sharp Barbs', 3, 'Barbed Volley deals +6 damage.', tal(4, 2)),
         t('Lingering Rain', 3, 'Rain of Arrows lasts longer.', tal(1, 2)),
       ],
       [
         t('Instinct', 3, 'Survival Instinct heals 20% more.', tal(3, 2)),
-        t('Evasive', 2, 'Tumble Shot keeps you untouchable longer.', tal(4, 1)),
+        t('Evasive', 2, 'Barbed Volley stuns for 0.55s longer.', tal(4, 1)),
       ],
       [
-        t('Second Stride', 1, 'Tumble Shot’s cooldown is 30% shorter.', path(4, 2)),
+        t('Quick Draw', 1, 'Barbed Volley’s cooldown is 30% shorter.', path(4, 2)),
         t('Wilderness', 3, 'Take 2% less damage.', { taken: 2 }),
       ],
       [

@@ -156,6 +156,18 @@ const THEMES = {
     density: 0.5,
     high: 12,
   },
+  reach: {
+    key: 46,
+    mode: 'dorian',
+    prog: [0, 5, 3, 6],
+    step: 0.37,
+    lead: 'harp',
+    pad: 'mist',
+    bass: 'soft',
+    drums: '....s...k.......',
+    density: 0.42,
+    high: 24,
+  },
   fen: {
     key: 41,
     mode: 'dorian',
@@ -238,6 +250,18 @@ const THEMES = {
     bass: 'war',
     drums: 'k..sk.s.k..sk.ss',
     density: 0.55,
+    high: 12,
+  },
+  mine: {
+    key: 43,
+    mode: 'dorian',
+    prog: [0, 3, 4, 0],
+    step: 0.28,
+    lead: 'harp',
+    pad: 'mist',
+    bass: 'drone',
+    drums: 'k...s.k.k...s...',
+    density: 0.5,
     high: 12,
   },
   warren: {
@@ -613,6 +637,7 @@ function ensureEcho(audio) {
 // ---- Where you are: which theme ---------------------------------------------------------------------------------------------
 export function themeAt(x, y, intense) {
   const pocket = pocketAt(x, y);
+  if (pocket === 'mine') return pocket;
   if (pocket) return pocket in THEMES ? pocket : 'verdant';
   if (intense) return 'battle';
   const layer = layerOf(y);

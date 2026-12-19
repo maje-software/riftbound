@@ -1,4 +1,5 @@
 // Drawing the things one can ride: horses of flesh, fire, moonlight and bone, a bear, a cow. Used for mounts and for riders.
+import { exotic } from './moonglass.js';
 import { ctx } from './canvas.js';
 
 export const oval = (x, y, rx, ry, color, rot = 0) => {
@@ -61,6 +62,7 @@ const HORSES = {
 };
 // t: time; gait: 0 standing to 1 galloping. Faces right; the rider sits at (0, -22).
 export function paintHorse(kind, t, gait, hit) {
+  if (['glasswing', 'boar', 'lynx'].includes(kind)) return exotic(kind, t, gait, hit);
   const c = HORSES[kind],
     coat = hit ? '#fff' : c.coat,
     heavy = c.bear || c.cow,

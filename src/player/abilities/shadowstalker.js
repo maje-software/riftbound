@@ -1,6 +1,6 @@
-// Shadowstalker: strikes from stealth. Three knives, Smoke Bomb (stealth), Fan of Knives (poison), Blood Frenzy, Shadowstep.
+// Shadowstalker: strikes from stealth. Three knives, Smoke Bomb (stealth), Fan of Knives (poison), Blood Frenzy, Death Mark.
 import { player, state } from '../../core/state.js';
-import { foeAtCursor, shoot, strike, stun } from '../strike.js';
+import { foeAtCursor, shoot, strike, stun, foesNear, flashFx } from '../strike.js';
 import { addZone } from '../zones.js';
 
 const OPENER = 2.5; // the first knives thrown out of the shadows
@@ -48,13 +48,13 @@ export const shadowstalker = [
     player.leechUntil = state.time + 6;
     player.frenzyUntil = state.time + 6; // Nightblades come back much faster (spells.js)
   },
-  function shadowstep({ tal, power, move }) {
-    const target = foeAtCursor(300 + tal[0] * 35);
-    move();
-    vanish(1.2);
-    if (target) {
-      strike(target, (18 + tal[2] * 8) * power * 1.2, 4);
-      stun(target, 0.5);
+  function deathMark({ tal, power }) {
+    const e = foeAtCursor(440 + tal[0] * 50) || foesNear(player.x, player.y, 440 + tal[0] * 50, false)[0];
+    vanish(1.4 + tal[1] * 0.45);
+    if (e) {
+      flashFx('fork', player.x, player.y, 640, 0.55, { dx: e.x - player.x, dy: e.y - player.y, color: '#cd76ff' });
+      strike(e, (18 + tal[2] * 8) * power * (e.hp / e.max < 0.35 ? 3 : 1.2), 4);
+      stun(e, 0.5);
     }
   },
 ];

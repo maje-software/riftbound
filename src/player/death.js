@@ -20,9 +20,19 @@ import {
 import { fightOf, fights } from '../encounters/fights.js';
 import { ritual } from '../encounters/ritual.js';
 import { cows, enemies, respawnPoint } from '../world/map.js';
+import { groundY } from '../world/layers.js';
+import { waypoints } from '../world/waypoints.js';
+import { collides } from '../world/collision.js';
+import { progress } from './progress.js';
+import { pocketAt, DUNGEON_GATE, MAW_GATE } from '../core/constants.js';
+import { belfryGate } from '../world/relief.js';
+import { warrenGate } from '../world/warren.js';
+import { hatch } from '../world/works.js';
 
 // A player's death sequence finished. Team wipe (nobody alive): the world resets and everyone respawns.
 // Otherwise (a downed co-op player whose time ran out) only this player respawns.
+import { resetCrimson } from './abilities/hemomancer.js';
+import { endField } from './ultimates.js';
 export function respawnPlayer() {
   if (!state.dead) return;
   if (!everyoneDown()) {
@@ -60,6 +70,8 @@ function resetWorldAfterWipe() {
   for (const a of [projectiles, enemyShots, frostNovaFx, stormZones, minions]) a.length = 0;
 }
 function resetPlayerAtSpawn() {
+  resetCrimson();
+  endField();
   if (curSlot.remote) player.tp = (player.tp || 0) + 1; // tells a network guest to accept this teleport
   state.downed = false;
   state.downedAge = 0;
@@ -68,8 +80,23 @@ function resetPlayerAtSpawn() {
   state.dead = false;
   state.deathSequence = false;
   state.deathAge = 0;
-  player.x = respawnPoint.x;
-  player.y = respawnPoint.y;
+  const p = progress(),
+    side = p.war?.side,
+    from = pocketAt(player.x, player.y);
+  const gate = { verdant: DUNGEON_GATE, belfry: belfryGate, warren: warrenGate, mine: hatch, maw: MAW_GATE }[from];
+  const pos = gate || { x: player.x, y: groundY(player.y) };
+  const eligible = waypoints.filter(
+    (w) =>
+      (p.waypoints.includes(w.id) || w.id === 'hold-' + side) &&
+      (!side || !w.id.startsWith('hold-') || w.id === 'hold-' + side) &&
+      !collides(w.x, w.y, player.r),
+  );
+  const distance = (w) => Math.hypot(w.x - pos.x, w.y - pos.y);
+  const home = eligible.sort((a, b) => distance(a) - distance(b))[0] || respawnPoint;
+  player.x = home.x;
+  player.y = home.y;
+  player.flying = false;
+  player.holdFly = 0;
   player.hp = player.max;
   player.energy = 100;
   player.inv = 3;
@@ -95,7 +122,7 @@ function resetPlayerAtSpawn() {
   player.alt = 0;
   if (curSlot === localSlot) followPlayer();
   emit({ type: 'respawn' });
-  toast('REBORN · ALL PROGRESSION RETAINED');
+  toast('REBORN · ' + (home.name || 'Emberwatch').toUpperCase() + ' · PROGRESS KEPT');
   uiChanged('skills');
 }
 export function updateDowned(dt) {

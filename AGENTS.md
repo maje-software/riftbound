@@ -1,6 +1,6 @@
 # RIFTBOUND: guide for AI agents
 
-Browser action RPG (canvas 2D, no framework), solo or online co-op for up to 4. Plain ES modules, bundled by Vite.
+Browser action RPG (canvas 2D, no framework), First Light online edition. Plain ES modules, bundled by Vite.
 
 **How to use this file:** find your task in "Where do I change…", open only those files, follow the rules, run the tests.
 Every file in `src/` starts with a one-line comment saying what it is for. Don't read the whole codebase.
@@ -8,9 +8,9 @@ Writing quests or dialogue: read `STORY.md` first. Keep this file up to date as 
 
 ## What the game is now
 
-The player picks one of six classes (Warrior, Necromancer, Mage, Shadowstalker, Lightwarden, Ranger) and a race, explores, and joins one of two warring cities. **The main goal is the faction storyline**
+The player picks one of six classes (Warrior, Necromancer, Mage, Shadowstalker, Hemomancer, Ranger) and a race, explores, and joins one of two warring cities. **The main goal is the faction storyline**
 (eight chapters per side, ending in the raid on Seraphel); the panel "YOUR PURPOSE" always shows its next step (`mainGoal()` in
-`ui/hud.js`). Around it: the war for five banners, two dungeons, optional bosses, rare beasts, gods, mounts, shops, sky and caves.
+`ui/hud.js`). Around it: the war for five banners, four dungeons, optional bosses, rare beasts, gods, mounts, shops, sky and caves.
 
 Decisions that are easy to undo by mistake:
 
@@ -34,7 +34,15 @@ Wished for later: better voice acting.
 | Task | File(s) in `src/` |
 |---|---|
 | A class or race (stats, ability and talent names, costs, cooldowns) | `player/origins.js` |
-| What an ability does | `player/abilities/warrior.js`, `player/abilities/necromancer.js`, `player/abilities/mage.js`, `player/abilities/shadowstalker.js`, `player/abilities/lightwarden.js` (healer; `mendAlly()` heals other players), `player/abilities/ranger.js` (bow and wolf) |
+| Spellbook and party damage | `ui/spellbook.js`, `ui/meter.js` |
+| Moonglass Reach drops and models | `items/reach.js`, `render/moonglass.js` |
+| Hemomancy effects and companions | `render/crimson.js` |
+| Ultimates and leading-tree skills | `player/ultimates.js`, `player/signatures.js` |
+| Cinderclock Works | `world/works.js`, `encounters/works.js`, `encounters/works.draw.js` |
+| Hearthmere contracts | `quests/book/expeditions.js` |
+| Zone details and boss animation | `render/field.js`, `render/regalia.js` |
+| Keyboard and mouse bindings | `ui/bindings.js` |
+| What an ability does | `player/abilities/warrior.js`, `player/abilities/necromancer.js`, `player/abilities/mage.js`, `player/abilities/shadowstalker.js`, `player/abilities/hemomancer.js` (healer with two sworn companions), `player/abilities/ranger.js` (bow and wolf) |
 | Parts shared by all abilities | casting, healing, projectiles: `player/spells.js` · hitting, stun, slow, poison, aiming: `player/strike.js` |
 | Ground effects (banner, meteor, smoke…) / summoned minions | `player/zones.js` / `player/minions.js` |
 | How abilities, zones and minions look | `render/abilities.js` (the player models: `render/players.js`) |
@@ -180,7 +188,11 @@ Never check for a specific boss outside its own files; add a field to the descri
 
 **Style:** Prettier with `.prettierrc.json` (130 wide, single quotes), files under 900 lines, dialogue with ’ and “ ”.
 
-## Commands and tests
+## First Light verification
+
+See README.md for the current solo build and tests. Network development notes and older test suites below describe the upstream project. The solo client ignores room parameters. Use E at the separate altar or seal to opt in to the Amathis and N’Zhaloth encounters.
+
+## Original multiplayer development commands
 
 ```
 npm run dev        # http://localhost:5173  (?seed=12345 fixed map · ?coop=2 bot ally · ?fly=1 fly at once, local only · ?mp=new host · ?lag=50)
@@ -201,7 +213,7 @@ More traps, each of which cost time before:
 - Anything that moves objects near the spawn (Emberwatch, trees, the coast) changes the golden replays; re-record only if that was the point.
 - `?manual` (replays and most tests) skips the real frame loop in `core/loop.js`: after changing it, run `npm run smoke`, which plays in real time.
 - CI machines run five browsers at under 10 fps. An online check must **wait until** something happens (with a generous limit), never check after a fixed delay.
-- Some bosses wake by walking near them (Amathis on her altar, NULL when you circle his): don't park test creatures or players there by accident.
+- Some bosses wake by walking near them (NULL when you circle his): don't park test creatures or players there by accident.
 
 While working, run only what you touched (these need `npm run dev`, and the ones marked * also `npm run relay`):
 
@@ -230,7 +242,7 @@ While working, run only what you touched (these need `npm run dev`, and the ones
 
 ## World facts
 
-Frostfall adds Saltwind Strand and Briarfall, the coastline and mountain passes in `world/relief.js`. Use current coordinates here. The gate at (1120, 3890) leads to the pocket `belfry`; the Lantern Warren's burrow in east Briarfall to `warren`. Skills have two exclusive final paths. X uses the equipped main hand. Q opens the quest log. See `FROSTFALL.md` for tuning and controls.
+Frostfall adds Saltwind Strand and Briarfall, the coastline and mountain passes in `world/relief.js`. Use current coordinates here. The gate at (1120, 3890) leads to the pocket `belfry`; the Lantern Warren's burrow in east Briarfall to `warren`. Skills have two exclusive final paths. X only works with a Legendary main hand. P opens the spellbook and Y toggles party DPS. Q opens the quest log. See `FROSTFALL.md` for tuning and controls.
 
 Map 36,951 × 16,628, spawn near `(far(1780), far(2010))`. The map was once 18,100 × 9,600; `far(v)` (`core/constants.js`) turns an old coordinate into today's, and **all numbers below are old coordinates unless marked**. Keys besides the usual ones: Z mount, H guide, M (or G) map, N sound. Biomes west to east: Sunlit Plains, Drowned Hollow (start), Shadow Wastes (x > 7000),
 Pale Exile (> 10000, the snowy winter zone with Mount Hoarfrost, NULL's altar and the Matriarch's den), Luminous Mycelium (> 12900), Shattered Meridian (> 15500), the Deathless March (x > 31351 *today*, level 55+, from there comes the Divine Deathcharger); north: Crimson-Frost Abyss (y < 1500);

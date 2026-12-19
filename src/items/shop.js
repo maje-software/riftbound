@@ -10,7 +10,13 @@ import { VENDORS, spend } from './vendors.js';
 export let offers;
 export function costText(c) {
   return Object.entries(c)
-    .map(([k, v]) => (k === 'marks' ? v + ' War Marks' : v + ' ' + lootItems[k].name + (v === 1 || k === 'graveDust' ? '' : 's')))
+    .map(([k, v]) =>
+      k === 'marks'
+        ? v + ' War Marks'
+        : k === 'trophy' && v !== 1
+          ? v + ' Hunter’s Trophies'
+          : v + ' ' + lootItems[k].name + (v === 1 || k === 'graveDust' ? '' : 's'),
+    )
     .join(' · ');
 }
 // vendor: a name from items/vendors.js, or 'vesper' for the traders who sell the offers below.
@@ -69,25 +75,25 @@ export function setupShop() {
       rarity: 'Rare',
     },
     {
-      name: 'Epic Black Death Cuirass',
-      desc: '+29 Vitality, +4 Attack (equipment stats)',
+      name: 'Rare Black Death Cuirass',
+      desc: '+21 Vitality, +3 Attack (equipment stats)',
       cost: { coin: 15, bone: 4 },
       base: 1,
-      rarity: 'Epic',
+      rarity: 'Rare',
     },
     {
-      name: 'Legendary Obsidian Heart',
-      desc: '+30 Vitality, +12 Attack (equipment stats)',
+      name: 'Rare Obsidian Heart',
+      desc: '+15 Vitality, +6 Attack (equipment stats)',
       cost: { coin: 24, frostCrystal: 3 },
       base: 4,
-      rarity: 'Legendary',
+      rarity: 'Rare',
     },
     {
-      name: 'Epic Voidforged Hellfrost',
-      desc: '+6 Vitality, +25 Attack (equipment stats)',
+      name: 'Rare Voidforged Hellfrost',
+      desc: '+5 Vitality, +18 Attack (equipment stats)',
       cost: { coin: 19, bone: 3, frostCrystal: 1 },
       base: 5,
-      rarity: 'Epic',
+      rarity: 'Rare',
     },
   ]; // talent points come only from levels (player/talents.js)
 }

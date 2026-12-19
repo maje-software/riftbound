@@ -12,8 +12,11 @@ import { classOf, raceOf } from './origins.js';
 import { applyTalents, talentGives } from './talents.js';
 
 export const UNBURNT = 'Vestments of the Unburnt';
-export const setPieces = (name) => Object.values(gear).filter((i) => i?.set === name).length;
-export function statTotals() {
+export const setPieces = (name, items = gear) => Object.values(items).filter((i) => i?.set === name).length;
+// A preview uses the same bonuses as a real swap. Attack and health already include the worn items.
+export function statTotals(swap = null) {
+  const worn = swap ? { ...gear, [swap.equipSlot]: swap } : gear;
+  const change = (k) => (swap ? (swap.stats?.[k] || 0) - (gear[swap.equipSlot]?.stats?.[k] || 0) : 0);
   const total = { ...baseStats };
   if (player.classId) {
     const c = classOf(),
@@ -22,10 +25,10 @@ export function statTotals() {
     total.haste += c.haste;
     total.crit += c.crit + r.crit;
   }
-  for (const item of Object.values(gear))
+  for (const item of Object.values(worn))
     if (item && item.stats) for (const [k, v] of Object.entries(item.stats)) total[k] = (total[k] || 0) + v;
-  const abyss = setPieces('Covenant of the Abyss'),
-    unburnt = setPieces(UNBURNT); // six pieces: +15% damage (player/combat.js)
+  const abyss = setPieces('Covenant of the Abyss', worn),
+    unburnt = setPieces(UNBURNT, worn); // six pieces: +15% damage (player/combat.js)
   if (abyss >= 2) total.defense += 10;
   if (abyss >= 4) total.haste += 12;
   if (unburnt >= 2) total.defense += 14;
@@ -34,8 +37,10 @@ export function statTotals() {
     total.crit += 8;
   }
   for (const k of ['defense', 'haste', 'crit']) total[k] += faithGives(k) + tonicGives(k) + talentGives(k);
-  total.vitality = player.max;
-  total.attack = player.shotDamage;
+  const base = player.max - (player.talentHp || 0) + change('vitality');
+  total.vitality = swap ? Math.max(1, base + Math.round((base * talentGives('hp')) / 100)) : player.max;
+  total.attack = Math.max(1, player.shotDamage + change('attack'));
+  for (const k of ['crit', 'haste']) total[k] = Math.min(65, Math.max(0, total[k]));
   return total;
 }
 export function statLine(stats) {
@@ -49,6 +54,7 @@ export function statLine(stats) {
 }
 // Every kill gives experience directly (it is not loot): tougher enemies give more.
 export function killXp(en, amount = Math.min(8, 1 + Math.floor((en.max || 0) / 70))) {
+  amount = Math.min(amount, Math.ceil(player.nextXp * 0.35));
   gainXp(amount);
   addDamageNumber({
     x: en.x + 16,
@@ -61,9 +67,9 @@ export function killXp(en, amount = Math.min(8, 1 + Math.floor((en.max || 0) / 7
     color: '#d3a8ff',
   });
 }
-// XP needed to go from this level to the next. Grows with the level, so the first levels take a few fights each and
-// later ones a good while (it was 3 + 2 per level, and one quest could give five levels at once).
-export const xpToNext = (level) => Math.round(10 + 3 * level + 0.12 * level * level);
+// Longer campaigns. Avoid giving multiple levels from a single quest, boss or automatic milestone.
+export const xpToNext = (level) => Math.round(60 + 12 * level + 0.48 * level * level);
+export const milestoneXP = (q) => Math.min(q.xp, Math.round(player.nextXp * 0.1));
 export function gainXp(amount) {
   player.xp += amount;
   while (player.xp >= player.nextXp) {
@@ -118,7 +124,7 @@ export function setupProgress() {
     {
       id: 'verdant',
       name: 'Heart of the Wild',
-      desc: 'Complete the Verdant Covenant dungeon (level 25–30).',
+      desc: 'Clear the Verdant Covenant at any level.',
       goal: 1,
       value: () => +progress().bosses.includes('verdant'),
       xp: 200,

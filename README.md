@@ -1,74 +1,90 @@
-# Riftbound · The Last Ember · Frostfall
+# Riftbound · First Light · Moonglass Reach
 
-A browser action RPG for one to four players. Take a side in the war between Dawnhold and Veilspire, hunt world bosses, explore the sky and caves or enter the endless Black Death arena.
+A browser action RPG for one to four players. Start solo or use Host Game to open a room for friends. Guests select a hero, enter the five-letter code and join the host’s world. The host keeps the campaign save. Guest characters can reconnect while the room stays open.
 
-## Play the packaged build
+## Play together
 
-The release ZIP contains the game, the source and an offline solo edition. See [START-HERE.txt](START-HERE.txt) for the controls and how to bring friends into a room.
+For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `first-light-online-1`.
 
-- **Solo**. Open `Riftbound-Quickplay.html` in a desktop browser.
-- **Co-op on a private network**. On the host computer, install Node.js 22.12 or newer and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the extracted directory. The prebuilt server includes its runtime libraries. Open [the local game](http://localhost:5173/) and select **Host game**. Friends visit the LAN address shown in the terminal and enter your five-letter code.
-- **Internet co-op**. Use the original [deployment instructions](DEPLOY.md) to connect your web build to a shared relay. Everyone must use revision `winter-6`. The packed server is designed for trusted local networks.
+For solo play, open `Riftbound-First-Light.html` in a desktop browser. The standalone file embeds the artwork, music and game code. It can run offline.
 
-## Frostfall
+## Moonglass Reach
 
-Talk to Nels Reed next to the starting stone. Follow the missing passenger lists west into Saltwind Strand and the Drowned Belfry. See [FROSTFALL.md](FROSTFALL.md) for the three new quests, the bear encounter changes, weapon recipes and talent branches.
+Travel east from Briarfall and meet Tavi Reed on the lantern road, south of the Violet Seal. Her three quests lead to Orris at the observatory, a rideable Glasswing and six Legendary weapon patterns. Spend Light Motes, trophies, crystals and coins to forge one. The region also has eight ordinary weapon designs and fifteen armour and off-hand items. Visit the farrier in Hearthmere for a Briarback Tusker or Nightglass Lynx.
 
-- **Q** opens the quest log. **M** (or **G**) opens the map with tracked objectives, hunting grounds, the new coast and mountain passes.
-- **X** uses the equipped weapon’s special attack. **F** offers four recipes near an attuned waypoint. **T** opens your talents: three spec trees per class and one point per level.
-- **Esc** opens the compact in-game menu. **O** opens options, including save export and import.
-- The solo and co-op replay recordings were regenerated for the new terrain, enemy placement and combat progression. The Frostfall browser test runs an online pair through talent selection, weapon use and the Drowned Belfry.
+The first level takes 72 XP. An individual quest can award up to a quarter of the XP needed for the next level. Existing saves retain the fraction of the XP bar earned. Standard chest rolls are 84% Common, 15.5% Rare and 0.5% Epic. The Belfry keeper has a 3% chance to award the Bell of the Drowned on each clear until it drops, guaranteed by clear 20.
 
-## The Last Ember
+The damage meter uses effective hits, including pets and ongoing damage, on a shared party clock. It excludes excess damage after a killing blow. A seven-second break ends a fight. Hover over unequipped items to compare stats after talents and equipment bonuses. Green shows gains, red shows losses. Haste and critical chance cap at 65%.
 
-- Six classes: Warrior, Necromancer, Mage, Shadowstalker, the Lightwarden (a holy knight who heals the party) and the Ranger (bow and a wolf). They have animated articulated characters with armour, weapon poses and class portraits, and thirty icons distinguish the abilities. Your equipment screen uses the same animated model as the world. The portraits and icons of the two new classes are painted by `scripts/bake-class-art.mjs`.
-- Painted foliage, stonework, settlements and magical sites replace much of the original scenery. Eight minutes span a day and night. Switch off the cycle, lightning or camera shake under **O**.
-- Auto resolution adapts to frame rate. High supports up to 8.4 million backing pixels. The game generates the detailed terrain in a background worker while you play on a lighter version of the same landscape. Browsers that restrict workers keep the lighter terrain.
-- Use the mouse wheel to change viewing distance, R for a potion, B to search your bag, and the campaign buttons to find the two faction leaders. Party frames show distance, direction, and revival progress.
-- The Black Death arena now offers a personal choice after each cleared wave. The host checks offers, ranks and duplicate selections. The rewards leave your long-term campaign progression unchanged. See **H → Arena**.
-- Existing version 1 saves retain their original format. Use **O → Export Save** before moving a save or starting a new campaign. Online guests can reconnect to a running room. The host owns the persistent campaign.
+## Starting out
 
-## Build from source
+Talk to Warden Hale by the fire at Emberwatch. Hunt the small packs outside the cottages, gather kindling, then meet Sorrel at Hearthmere. Both capital waystones open when you speak with Sorrel on the prologue route. Visit both cities before you pledge. A death in the field returns you to a nearby attuned stone or friendly capital.
 
-Use Node.js 22.12 or newer, npm and Chrome or Chromium for the browser tests. Run these from the project directory.
+Open the quest log and select an objective. The atlas shows numbered targets. Zoom in to separate nearby targets, click to mark a destination and follow the arrow back in the world. The journal handles contracts, while exploration milestones pay out automatically.
 
-```sh
-npm ci
-npm run release
-npm test
-```
+| Default control | Action |
+| --- | --- |
+| WASD, arrows or right mouse | Move |
+| Hold left mouse or tap J | Use your primary attack |
+| 1 to 5 | Class abilities |
+| U | Ultimate, available from level one with a 60 second cooldown |
+| V | Ability granted by the tree with the most points |
+| P | Spellbook, including specialisations and current costs |
+| Y | Toggle the party damage meter |
+| X | Attack granted by a Legendary main hand |
+| Tab | Cycle the Hemomancer’s healing target |
+| E or Enter | Talk, gather, attune or interact |
+| Space | Dash, advance dialogue or hold to fly once unlocked |
+| Z and R | Mount and potion |
+| T, C and B | Talents, equipment and bag |
+| M, Q, F and H | Atlas, journal, forge and guide |
+| O or Escape → Options | Sound, graphics, size, controls, saves |
+| N | Mute |
+| Mouse wheel, = and - | World zoom |
 
-The release step builds `dist/`, bundles the local server in `play.cjs` and generates `Riftbound-Quickplay.html`. Run it again after editing source. Use `npm run dev` and `npm run relay` in separate terminals for development. The regular `npm run build` and hosting workflow still build only the web client. Add `?coop=2` on the local development URL to test with an AI companion.
+Click an entry in Options → Key bindings and press a key, a modified key or a mouse button. Assigning a key that is in use swaps the two actions. Escape cancels capture. Reset Keys restores the defaults. Browsers and operating systems may reserve some combinations. K and L are developer shortcuts inherited from the original project. Avoid them during regular play.
 
-The new art is bundled locally under `public/art/`. This build uses Cinzel and Barlow Condensed. Their font licences are in the same directory. The generated server includes the ws licence. Earlier design notes are in [VERDANT_COVENANT_NOTES.md](VERDANT_COVENANT_NOTES.md), [DEEP_WILDS_NOTES.md](DEEP_WILDS_NOTES.md) and [PORT_NOTES.md](PORT_NOTES.md).
+## The six classes
 
-## Working on the game together
+Every level grants one talent point, including level one. Each of the three trees opens another tier every five points. The leading tree grants a separate ability. Ties favour the leftmost tree. You can reset your talents for free outside combat.
 
-1. **Make a branch** for your change: `git switch -c my-change`.
-2. **Run all tests before pushing:** `npm test` (starts its own servers).
-3. **Push the branch and open a pull request.** GitHub runs the tests again and shows ✓ or ✗.
-4. Merging to `main` publishes the game automatically, but only if all tests pass.
+| Class | Fifth ability | Ultimate |
+| --- | --- | --- |
+| Warrior | Charge | Earthbreaker |
+| Mage | Blink | Astral Collapse |
+| Ranger | Barbed Volley | Storm of Talons |
+| Shadowstalker | Death Mark | Midnight Requiem |
+| Necromancer | Grave Pact | The Unburied |
+| Hemomancer | Blood Reservoir | Blood Eclipse |
 
-### The tests, and the one rule that matters
+### Playing the Hemomancer
 
-`npm test` runs all suites (details in [TESTING.md](TESTING.md)). The important one is the **golden
-replay**: a bot plays several minutes of the game with a fixed map and fixed timing, and the game state must
-match a recording exactly. It catches accidental gameplay changes in code that "should only be a refactor".
+In a room you can select actual party members. When you play alone, Rook fights at close range. Linnet shoots from behind you. Their health bars are clickable. Smart targeting prioritises the ally under your cursor, then the lowest percentage of health. Aim at a foe and cast Sanguine Orb to direct your companions while you heal. A fallen ally returns after 11 seconds.
 
-- If it fails, it prints the first fields that differ. Either you changed behaviour by accident (fix it), or
-  on purpose (balance change, new mechanic): then re-record with `npm run test:replay -- --record` and
-  `npm run test:coop -- --record`, and say so in your commit message.
+1. Use Sanguine Orb for direct healing. Crimson Stream follows one target for three seconds.
+2. Use Crimson Shell before a big hit. Hemorrhagic Bond links your chosen target with the most injured other ally for 14 seconds.
+3. Place Blood Reservoir near the group, then overheal to fill it. Recast to release the wave early. It bursts automatically after 20 seconds.
+4. Blood Eclipse grants nine seconds of Crimson Rain, Blood Blessing and Vital Surge, then a Final Pulse. Stay together.
+5. Watch the orbiting orbs. A heart signals full Blood Energy. Every fifth core cast costs half as much Ember and grants an extra shield. The Hemomancer page in the guide explains all six passives.
 
-### Where things are
+Pulse specialises in direct healing, Bloodguard in shields and storage, and Covenant in companions and linked healing. Their V powers are Heart Song, Ruby Mantle and Full Heart.
 
-| | |
-|---|---|
-| `src/` | The game, in small modules. `AGENTS.md` says which file does what |
-| `src/net/` | Online play: relay connection, sync helpers, joining |
-| `server/relay.js` | The multiplayer relay server (deployed to Fly.io by the repo owner) |
-| `tests/` | All tests (`npm test` runs them) |
-| `AGENTS.md` | Start here (people and AI agents): where to change what, the rules, which tests to run |
-| `MULTIPLAYER_PLAN.md` | How multiplayer was built, decisions and known gaps |
-| `legacy/` | The original single-file version, for reference only |
-- **Emberwatch** is the starting area: a fortified camp around the clearing where you wake, with cottages, a campfire and Warden Hale. Her three tasks (levels 1–3) teach the basics and send you along the road to Hearthmere, where Envoy Sorrel explains the war before you choose a side.
-- The continent has its own shape: the Frostbite Fjord and the Sporewater bite in from the north, the Gulf of Ash and the Meridian Bight from the south, with capes between them.
+## Beyond Emberwatch
+
+Nels Reed offers A Debt of Brass. Find Cinderclock Works in northern Briarfall. Sidestep Flint’s shears, power the bridge at both switches and counter Orla’s clock hands. The first clear awards Heart of the Works, an epic off-hand item. Later clears award three crystals.
+
+The Verdant Covenant, Lantern Warren, Drowned Belfry, Cinderclock Works and Cleansing Maw can all be entered at level one. The campaign still offers recommended levels. XP requirements increase with level, early contract and milestone rewards are capped, and more dangerous regions have tougher ordinary enemies. Look for Oren, Mira, Bram and Elira in Hearthmere for optional contracts, or your commander for repeatable orders.
+
+The Violet Seal and Blood Altar require deliberate interaction. The Armored Matriarch defends and heals her family when you retreat too far. Watch for delayed attacks, ice fragments, the Ancient One’s roar and moving openings. The two sworn companions do not count as additional players for boss scaling.
+
+## Saves
+
+One local campaign is stored in the current browser profile. Back up using Options → Export Save before changing files, clearing browser data or starting a new character. To bring a compatible version 1 campaign from the previous game, export it there, open First Light, press O after starting, choose Import Save, then Reload Saved Campaign. The original file keeps its own save. Old Lightwardens become Hemomancers and receive their points back. The new XP curve retains your level and proportion of progress. Controls and graphics settings are stored separately. A save restores progression and gear. A running fight and temporary combat effects are not checkpoints.
+
+## Building and testing
+
+Use Node.js 22.12 or newer with npm. For development, run `npm ci`, then start `npm run dev` and `npm run relay` in separate terminals. Open the Vite address. Run `npm test` for browser, gameplay and networking checks. The tests run their own servers. Set `CHROME_PATH` if Chrome or Chromium is in a nonstandard location.
+
+Run `npm run release` to build `dist/`, the portable server `play.cjs` and the offline `Riftbound-First-Light.html`. Keep the server beside `dist/`. Run `npm start` after building to serve the web game with the bundled relay from source.
+
+Work on a branch and open a pull request. On this repository a push to main starts the GitHub Pages deployment after tests pass. The solo and co-op replay fixtures were recorded again for the changed XP and loot, new residents and voluntary boss summons. See [TESTING.md](TESTING.md) and [AGENTS.md](AGENTS.md) for the simulation checks.

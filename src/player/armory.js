@@ -15,7 +15,7 @@ export const weapons = [
     name: 'Tideglass Spire',
     art: 7,
     stats: { attack: 13, haste: 5 },
-    rarity: 'Epic',
+    rarity: 'Rare',
     cost: { coin: 16, frostCrystal: 2 },
   },
   {
@@ -23,12 +23,13 @@ export const weapons = [
     name: 'Blackthorn Twins',
     art: 8,
     stats: { attack: 11, crit: 7 },
-    rarity: 'Epic',
+    rarity: 'Rare',
     cost: { coin: 16, bone: 5, hide: 3 },
   },
   { id: 'hammer', name: 'Bell of the Drowned', art: 10, stats: { attack: 16, vitality: 12, defense: 5 }, rarity: 'Legendary' },
 ];
 export const arts = {
+  chalice: ['Crimson volley', 'Launch three seeking bolts that poison foes for 3s.', 11, 6],
   sword: ['Rift cut', 'Fire a cutting wave that bursts on hit.', 5, 5],
   axe: ['Furnace spin', 'Smash every foe within 165 and stun for 1 s.', 6, 7],
   bow: ['Gale volley', 'Loose five arrows in a tight fan.', 9, 6],
@@ -44,10 +45,10 @@ export const weaponType = (it) =>
         gear_origin_mage: 'staff',
         gear_origin_shadowstalker: 'knives',
         gear_origin_necromancer: 'skull',
-        gear_origin_lightwarden: 'hammer',
+        gear_origin_hemomancer: 'chalice',
         gear_origin_ranger: 'bow',
       }[it?.id] || 'sword';
-export const weaponArt = () => arts[weaponType(gear.mainhand)];
+export const weaponArt = () => (gear.mainhand?.rarity === 'Legendary' ? arts[weaponType(gear.mainhand)] : null);
 export const weaponBase = (w) => ({ equipSlot: 'mainhand', weapon: w.id, icon: '⚔', name: w.name, stats: w.stats });
 export function useArt() {
   if (
@@ -61,6 +62,7 @@ export function useArt() {
     voidEncounter.state === 'summoning'
   )
     return;
+  if (!weaponArt()) return;
   const k = weaponType(gear.mainhand),
     [name, , , cd] = arts[k];
   if ((player.artReady || 0) > state.time) return;
@@ -80,13 +82,15 @@ export function useArt() {
       stun(t, k === 'axe' ? 1 : 1.65);
       strike(t, d * (k === 'axe' ? 1.65 : 2.15), 0);
     }
-    if (k === 'hammer') player.hp = Math.min(player.max, player.hp + Math.min(3, group.length) * 0.06 * player.max);
+    if (k === 'hammer') receiveHealing(Math.min(3, group.length) * 0.06 * player.max);
     burst(player.x, player.y, k === 'axe' ? '#ff9c3e' : '#71ecff', 25);
     gameSfx('slam');
   } else {
     const shot = (off, mul, extras = {}) =>
       shoot(player.face + off, 670, { life: 1, r: 11, damage: d * mul, skill: 0, ...extras });
-    if (k === 'bow') for (let i = -2; i <= 2; i++) shot(i * 0.115, 0.64, { knife: true });
+    if (k === 'chalice')
+      for (const off of [-0.25, 0, 0.25]) shot(off, 0.91, { bloodBlade: true, homing: 4, poison: d * 0.13, poisonFor: 3 });
+    if (k === 'bow') for (let i = -2; i <= 2; i++) shot(i * 0.115, 0.64, { arrow: true });
     if (k === 'knives') for (let i = -3; i <= 3; i++) shot(i * 0.245, 0.52, { knife: true, poison: d * 0.24, poisonFor: 4 });
     if (k === 'staff') for (let i = -1; i <= 1; i++) shot(i * 0.42, 0.72, { splash: 92, homing: 4 });
     if (k === 'skull') shot(0, 1.35, { homing: 5, poison: d * 0.28, poisonFor: 4, r: 16 });
@@ -118,8 +122,8 @@ export function extraCast(i, path, x, y) {
     flashFx('arcane', x, y, 180, 0.29);
   }
   if (i === 3) {
-    if (path === 1) player.hp = Math.min(player.max, player.hp + player.max * 0.08);
-    else player.artReady = Math.max(state.time, (player.artReady || 0) - 3);
+    if (path === 1) receiveHealing(player.max * 0.08);
+    else player.energy = Math.min(100, player.energy + 10);
   }
   if (i === 4) {
     if (path === 1) {
@@ -128,3 +132,5 @@ export function extraCast(i, path, x, y) {
     } else state.skillCooldowns[i] *= 0.7;
   }
 }
+
+import { receiveHealing } from '../player/abilities/hemomancer.js';

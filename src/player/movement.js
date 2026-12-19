@@ -46,8 +46,7 @@ export function abilityMove(dx, dy) {
       }
     }
   }
-  const distance =
-      base * ({ shadowstalker: 1.3, mage: 1.15, necromancer: 1, lightwarden: 1.35, ranger: 1.2 }[player.classId] ?? 1.55),
+  const distance = base * ({ shadowstalker: 1.3, mage: 1.15, necromancer: 1, ranger: 1.2 }[player.classId] ?? 1.55),
     startX = player.x,
     startY = player.y;
   for (let n = 1; n <= 10; n++) {
@@ -125,10 +124,9 @@ export function tickPlayerTimers(dt) {
   player.swordSwing = Math.max(0, player.swordSwing - dt);
   // Within Hearthmere's walls wounds mend, unless a fight is going on.
   if (player.hp > 0 && player.hp < player.max && inCity(player.x, player.y) && !encounterActive())
-    player.hp = Math.min(player.max, player.hp + player.max * 0.04 * dt);
+    receiveHealing(player.max * 0.04 * dt);
   const mending = faithGives('regen');
-  if (mending && player.hp > 0 && player.hp < player.max)
-    player.hp = Math.min(player.max, player.hp + (player.max * mending * dt) / 100);
+  if (mending && player.hp > 0 && player.hp < player.max) receiveHealing((player.max * mending * dt) / 100);
   if (NET.role !== 'guest') tickMount(dt);
   const haste = 1 + Math.min(0.65, statTotals().haste / 100);
   state.skillCooldowns = state.skillCooldowns.map((v) => Math.max(0, v - dt * haste));
@@ -198,6 +196,7 @@ export function updateLocalPlayer(dt) {
     player.dash = Math.max(0, player.dash - dashDt);
   }
   let speed =
+    (player.circulation > state.time ? 1.16 : 1) *
     PLAYER_WALK_SPEED *
     classOf().move *
     (player.slowFor > 0 ? player.slowTo : 1) *
@@ -231,3 +230,5 @@ export function updateLocalPlayer(dt) {
   player.walkBlend += (Math.min(1, walked / Math.max(0.001, dt) / PLAYER_WALK_SPEED) - player.walkBlend) * Math.min(1, dt * 14);
   afterMove(dt, bloodPX, bloodPY);
 }
+
+import { receiveHealing } from '../player/abilities/hemomancer.js';

@@ -1,4 +1,5 @@
 // The 60 Hz simulation tick: calls every system in order.
+import { releaseArrow } from '../player/abilities/ranger.js';
 import { tickEnemyShots } from '../combat/hazards.js';
 import { applyActions } from './actions.js';
 import { followPlayer } from './camera.js';
@@ -7,7 +8,7 @@ import { alivePlayers, everyoneDown, nearestAlive, ownerOf, pickAlive } from './
 import { NET } from './session.js';
 import { asPlayer, frostNovaFx, pickups, player, projectiles, slots, state } from './state.js';
 import { fightOf, fights } from '../encounters/fights.js';
-import { ritual } from '../encounters/ritual.js';
+import { ritual, nearSeal } from '../encounters/ritual.js';
 import { encounterActive } from '../encounters/rules.js';
 import { updateCow } from '../enemies/cows.js';
 import { dogmonkeyConfig, spawnDogmonkeyWave, updateDogmonkey } from '../enemies/dogmonkeys.js';
@@ -25,7 +26,12 @@ import { updateZones } from '../player/zones.js';
 import { inCity } from '../world/city.js';
 import { onGround } from '../world/layers.js';
 import { cows, enemies } from '../world/map.js';
+import { frontQuests, progress, milestoneXP } from '../player/progress.js';
+import { frontAction } from '../items/forge.js';
+import { toast } from './events.js';
 
+import { tickCrimson } from '../player/abilities/hemomancer.js';
+import { tickUltimate } from '../player/ultimates.js';
 const RESTS = 2200;
 export function update(dt) {
   if (NET.role === 'guest') {
@@ -66,9 +72,22 @@ export function update(dt) {
     if (f.freezes?.() || everyoneDown()) return;
   }
   for (const slot of alivePlayers())
-    if (!pocketAt(slot.avatar.x, slot.avatar.y) && onGround(slot.avatar)) asPlayer(slot, () => discoverRegion());
-  if (!encounterActive() && ritual.state === 'hunting') {
-    const s = pickAlive((p) => p.avatar.x < whiteBorder && onGround(p.avatar) && !inCity(p.avatar.x, p.avatar.y));
+    asPlayer(slot, () => {
+      if (!pocketAt(slot.avatar.x, slot.avatar.y) && onGround(slot.avatar)) discoverRegion();
+      if (Math.floor(state.time * 2) !== Math.floor((state.time - dt) * 2)) {
+        const p = progress();
+        for (const q of frontQuests)
+          if (!p.claimed.includes(q.id) && q.value() >= q.goal) {
+            const xp = milestoneXP(q);
+            frontAction({ op: 'claim', id: q.id });
+            toast(q.name.toUpperCase() + ' · +' + xp + ' XP · +' + q.coins + ' COINS');
+          }
+      }
+    });
+  if (!encounterActive() && ritual.awake && ritual.kills < 10 && ritual.state === 'hunting') {
+    const s = pickAlive(
+      (p) => nearSeal(p.avatar) && p.avatar.x < whiteBorder && onGround(p.avatar) && !inCity(p.avatar.x, p.avatar.y),
+    );
     if (s) {
       state.dogmonkeyWaveIn -= dt;
       if (state.dogmonkeyWaveIn <= 0) {
@@ -82,6 +101,12 @@ export function update(dt) {
   updateZones(dt);
   updateAfflictions(dt);
   updateMinions(dt);
+  for (const s of alivePlayers())
+    asPlayer(s, () => {
+      releaseArrow();
+      tickCrimson(dt);
+      tickUltimate();
+    });
   for (const s of alivePlayers())
     asPlayer(s, () => {
       if (!s.remote) {

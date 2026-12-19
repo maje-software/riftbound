@@ -35,11 +35,13 @@ if (only !== 'hidden') try {
   check(await until(host, () => !!window.__riftboundDebug.net().room), 'host got no room code');
   const room = (await net(host)).room;
   const guest = await open(browsers[1], `?mp=${room}&name=Guesty&seed=1&lag=${lag}&jitter=${jitter}${relayQ}`);
-  check(await until(guest, () => window.__riftboundDebug.net().status === 'connected', 10000), 'guest did not connect');
+  check(await until(guest, () => window.__riftboundDebug.net().status === 'connected', 30000), 'guest did not connect');
   results.guestSeedAfterJoin = await guest.evaluate(() => window.__riftboundDebug.worldSeed);
   check(results.guestSeedAfterJoin === 777, `guest did not adopt the host seed (has ${results.guestSeedAfterJoin})`);
   await guest.click('#start');
-  await wait(800);
+  // Waits, as everything below, for what it checks (a slow CI machine takes seconds), never a fixed time: here until both
+  // list both players, so the host has made the guest's character.
+  for (const p of [host, guest]) await until(p, () => window.__riftboundDebug.net().players.length === 2, 20000);
   const hn = await net(host), gn = await net(guest);
   results.playersOnHost = hn.players.map(p => p.name); results.playersOnGuest = gn.players.map(p => p.name);
   check(hn.players.length === 2 && gn.players.length === 2, 'both should see two players');
@@ -49,17 +51,19 @@ if (only !== 'hidden') try {
   // 2. Guest walks right: the host sees it. Host walks down: the guest sees it.
   const gid = gn.myId;
   const posOnHost = async id => (await net(host)).players.find(p => p.id === id);
-  const g0 = await posOnHost(gid);
-  // 1.5 s of walking (~250 px): slow CI machines lose some of it to long frames, the check needs only 150.
-  await guest.keyboard.down('d'); await wait(1500); await guest.keyboard.up('d'); await wait(500);
-  const g1 = await posOnHost(gid);
-  results.guestMovedOnHost = Math.round(g1.x - g0.x);
-  check(g1.x - g0.x > 150, `host did not see the guest move (${results.guestMovedOnHost}px)`);
-  const h0 = (await net(guest)).players.find(p => p.id === 1);
-  await host.keyboard.down('s'); await wait(1500); await host.keyboard.up('s'); await wait(500);
-  const h1 = (await net(guest)).players.find(p => p.id === 1);
-  results.hostMovedOnGuest = Math.round(h1.y - h0.y);
-  check(h1.y - h0.y > 150, `guest did not see the host move (${results.hostMovedOnGuest}px)`);
+  // Holds the key until the other side has seen 150 px of walking: under a second on a fast machine, longer on a slow CI
+  // machine that loses frames. What is tested is the connection, not the machine's speed.
+  const walk = async (walker, key, seer, id, axis) => {
+    const from = (await net(seer)).players.find(p => p.id === id)?.[axis];
+    await walker.keyboard.down(key);
+    await until(seer, ([id, axis, from]) => window.__riftboundDebug.net().players.find(p => p.id === id)?.[axis] - from > 150, 15000, [id, axis, from]);
+    await walker.keyboard.up(key);
+    return Math.round((await net(seer)).players.find(p => p.id === id)?.[axis] - from) || 0;
+  };
+  results.guestMovedOnHost = await walk(guest, 'd', host, gid, 'x');
+  check(results.guestMovedOnHost > 150, `host did not see the guest move (${results.guestMovedOnHost}px)`);
+  results.hostMovedOnGuest = await walk(host, 's', guest, 1, 'y');
+  check(results.hostMovedOnGuest > 150, `guest did not see the host move (${results.hostMovedOnGuest}px)`);
 
   // 3. The guest sees the world and fights: aim at the nearest enemy, cast Ember Slash a few times.
   const target = await guest.evaluate(() => { const P = window.__riftboundDebug.peek(), me = P.slots.find(s => !s.remote).avatar; let best = null, bd = 1e9; for (const e of P.enemies) { const d = Math.hypot(e.x - me.x, e.y - me.y); if (e.hp > 0 && d < bd) { bd = d; best = e; } } return best && { eid: best.eid, x: best.x, y: best.y, d: Math.round(bd), n: P.enemies.length, cows: P.cows.length }; });
@@ -97,7 +101,7 @@ if (only !== 'hidden') try {
   // 4. A bullet appears on the guest: the guest decides it was hit, the host lowers its HP.
   const gHp0 = (await posOnHost(gid)).hp;
   await host.evaluate(id => { const D = window.__riftboundDebug, s = D.peek().slots.find(s => s.id === id); s.avatar.inv = 0; D.spawnShot(s.avatar.x, s.avatar.y, 17); }, gid);
-  await wait(900);
+  await until(host, ([id, hp]) => window.__riftboundDebug.net().players.find(p => p.id === id)?.hp < hp, 8000, [gid, gHp0]);
   const gHp1 = (await posOnHost(gid)).hp;
   results.bulletHit = { guestHpOnHost: [gHp0, gHp1] };
   check(gHp1 < gHp0, 'guest did not report the bullet hit to the host');
@@ -116,7 +120,7 @@ if (only !== 'hidden') try {
   results.ping = { host: Math.round((await net(host)).rtt), guest: Math.round((await net(guest)).rtt) };
 
   // 7. Guest leaves: the host drops the player.
-  await guest.close(); await wait(1500);
+  await guest.close(); await until(host, () => window.__riftboundDebug.net().players.length === 1, 15000);
   results.playersOnHostAfterLeave = (await net(host)).players.length;
   check(results.playersOnHostAfterLeave === 1, 'host still lists the guest after it left');
 } catch (e) { problems.push('test crashed: ' + e.message); }
@@ -131,8 +135,8 @@ if (only !== 'play') try {
   const room2 = (await net(h2)).room;
   const g2 = await plain.newPage(); await g2.goto(base + `?mp=${room2}&name=Front${relayQ}`, { waitUntil: 'load' });
   await g2.bringToFront();
-  check(await until(g2, () => window.__riftboundDebug.net().status === 'connected', 10000), 'hidden-host test: guest did not connect');
-  await wait(1000);
+  check(await until(g2, () => window.__riftboundDebug.net().status === 'connected', 30000), 'hidden-host test: guest did not connect');
+  await until(g2, () => window.__riftboundDebug.net().players.length === 2, 20000);
   const r0 = (await net(g2)).received; await wait(2000); const r1 = (await net(g2)).received;
   results.hiddenHost = { hostHidden: await h2.evaluate(() => document.hidden), guestDownloadKBs: Math.round((r1 - r0) / 2 / 102.4) / 10, playersOnGuest: (await net(g2)).players.length };
   check(results.hiddenHost.guestDownloadKBs > 3 && results.hiddenHost.playersOnGuest === 2, 'world froze while the host window was hidden');

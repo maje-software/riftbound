@@ -26,6 +26,8 @@ Decisions that are easy to undo by mistake:
 - The atlas (G) has **no list of waypoints**: one travels by clicking on the map.
 - Bosses must punish running in circles: they aim ahead (`encounters/predict.js`), and every hit must have a visible warning first.
 - Forests were thinned several times on request (`TREE_DENSITY`); don't add trees without being asked.
+- **The title video has no `autoplay` on purpose.** A line in `index.html` starts it, except on test pages (`__fastGround`),
+  which never load it: decoding it in every test browser starved GitHub's test machine and failed the network tests.
 
 Wished for later: better voice acting.
 
@@ -214,7 +216,7 @@ See README.md for the current solo build and tests. Network development notes an
 ```
 npm run dev        # http://localhost:5173  (?seed=12345 fixed map · ?coop=2 bot ally · ?fly=1 fly at once, local only · ?mp=new host · ?lag=50)
 npm run relay      # needed for online play on your machine
-npm test           # everything (32 suites, about 3.5 minutes); starts its own servers (npm test -- dungeon: only matching suites)
+npm test           # everything (37 suites, about 4 minutes); starts its own servers on free ports (npm test -- dungeon: only matching suites)
 ```
 
 **Seeing it:** `node tests/look.mjs out.png edda --keys e` saves a picture at a person (or at `x y`); look at it after every change to looks.

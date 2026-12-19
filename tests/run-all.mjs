@@ -3,9 +3,13 @@
 //   TEST_JOBS=1 npm test      one at a time (default: half the CPU threads, at most 4; more only slows them down)
 import { createServer } from 'vite';
 import { spawn } from 'node:child_process';
+import net from 'node:net';
 import os from 'node:os';
 
-const RELAY_PORT = 8799, relayArgs = ['--relay', `ws://localhost:${RELAY_PORT}`];
+// The relay gets a free port of its own. On a fixed one, a second run at the same time couldn't start its relay, used the
+// first run's, and lost it when that run ended: its online suites then failed for no reason of their own.
+const freePort = () => new Promise(r => { const s = net.createServer().listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
+const RELAY_PORT = await freePort(), relayArgs = ['--relay', `ws://localhost:${RELAY_PORT}`];
 // Slowest first, so the last suite to start is a short one.
 const suites = [
   ['Nightgate survey and equipment','tests/nightgate.mjs'],
@@ -53,6 +57,17 @@ const jobs = Math.max(1, Number(process.env.TEST_JOBS) || Math.min(4, Math.floor
 
 const t0 = Date.now(), seconds = since => ((Date.now() - since) / 1000).toFixed(1) + ' s';
 const relay = spawn(process.execPath, ['server/relay.js'], { env: { ...process.env, PORT: String(RELAY_PORT) }, stdio: 'ignore' });
+let relayGone = null; // why the relay stopped, if it did before the end
+relay.on('exit', (code, signal) => { relayGone ??= `exit ${code ?? signal}`; });
+const answers = () => new Promise(r => net.connect(RELAY_PORT, '127.0.0.1').on('connect', function () { this.destroy(); r(true); }).on('error', () => r(false)));
+for (const t = Date.now(); !(await answers());) {
+  if (relayGone || Date.now() - t > 15000) {
+    console.error(`The test relay did not start (${relayGone || 'no answer within 15 s'}).`);
+    relay.kill();
+    process.exit(1);
+  }
+  await new Promise(r => setTimeout(r, 100));
+}
 const server = await createServer({ server: { port: 5199 }, logLevel: 'error' });
 await server.listen();
 const url = server.resolvedUrls.local[0];
@@ -76,7 +91,9 @@ const queue = [...todo];
 await Promise.all(Array.from({ length: jobs }, async () => { while (queue.length) await run(queue.shift()); }));
 
 await server.close();
+const relayLost = relayGone;
 relay.kill();
+if (relayLost) failed.push(['the test relay', `It stopped during the run (${relayLost}), so online suites could not connect.`]);
 for (const [name, out] of failed) console.error(`\n--- ${name} ---\n${out.trim()}`);
 console.log(failed.length ? `\nFAILED: ${failed.map(f => f[0]).join(', ')} (${seconds(t0)})` : `\nAll ${todo.length} test suites passed in ${seconds(t0)}`);
 process.exit(failed.length ? 1 : 0);

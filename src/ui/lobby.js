@@ -189,10 +189,10 @@ export function showRoomInfo() {
     };
   } else el.innerHTML = `<small>YOU JOINED ROOM</small><div class="code">${NET.room}</div>`;
 }
-// The title's moving backdrop (index.html #titleVideo): it plays only while the title shows, never behind the pause menu
-// or the game. Where it can't (the browser refuses to start it, the player
-// asked for less motion) the painted poster shows instead (.noVideo in tapestry.css); test pages show it too, as their
-// ground is coarse (__fastGround, tests/browser.mjs): decoding the video would only slow them down.
+// The title's moving backdrop (index.html #titleVideo, started by a line there as the page loads): it plays only while the
+// title shows, never behind the pause menu or the game. Where it can't (the browser refuses to start it, the player asked
+// for less motion) the painted poster shows instead (.noVideo in tapestry.css). Test pages (__fastGround, tests/browser.mjs)
+// show the poster and never load the video: decoding it in every test browser starved GitHub's test machine.
 function titleVideo() {
   const overlay = document.getElementById('overlay'),
     video = document.getElementById('titleVideo');

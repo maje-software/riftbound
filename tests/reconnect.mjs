@@ -96,11 +96,12 @@ try {
   const guests = [];
   for (let i = 1; i < 4; i++) {
     const g = await open(i, `?mp=${room}&name=Guest${i}`);
-    check(await until(g, () => window.__riftboundDebug.net().status === 'connected', 20000), `guest ${i} did not connect`);
+    check(await until(g, () => window.__riftboundDebug.net().status === 'connected', 45000), `guest ${i} did not connect`);
     await g.click('#start');
     guests.push(g);
   }
-  await wait(1500);
+  // Until the host has made all three guests' characters (a slow CI machine takes seconds), not a fixed time.
+  check(await until(host, () => window.__riftboundDebug.net().players.length === 4, 30000), 'the host did not list all four');
   const ids = [];
   for (const g of guests) ids.push((await info(g)).myId);
   const onHost = async (id) => (await info(host)).players.find((o) => o.id === id);

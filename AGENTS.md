@@ -196,6 +196,8 @@ More traps, each of which cost time before:
 - `tests/factions.mjs` runs `calm()`, which removes every enemy within 1100 of a quest giver. A kill step whose place is near a giver needs a creature brought in (the test does this for small districts).
 - E does the first thing in reach, and a dungeon gate wins over a quest item: keep gates away from `gather` spots and quest people.
 - Anything that moves objects near the spawn (Emberwatch, trees, the coast) changes the golden replays; re-record only if that was the point.
+- `?manual` (replays and most tests) skips the real frame loop in `core/loop.js`: after changing it, run `npm run smoke`, which plays in real time.
+- CI machines run five browsers at under 10 fps. An online check must **wait until** something happens (with a generous limit), never check after a fixed delay.
 - Some bosses wake by walking near them (Amathis on her altar, NULL when you circle his): don't park test creatures or players there by accident.
 
 While working, run only what you touched (these need `npm run dev`, and the ones marked * also `npm run relay`):

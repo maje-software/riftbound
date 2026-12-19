@@ -79,6 +79,7 @@ import { aeris, islands, windRings } from '../world/sky.js';
 import { strongholds } from '../world/strongholds.js';
 import { waypoints } from '../world/waypoints.js';
 import { songNow } from '../audio/tracks.js';
+import { followedTheme, themeAt } from '../audio/music.js';
 import { audio } from '../audio/audio.js';
 import { paintHero } from '../render/hero.js';
 
@@ -197,10 +198,13 @@ export function setupTestHook() {
   });
   window.__riftboundDebug = {
     worldSeed,
-    // Sound: the recorded song playing (audio/tracks.js) and each channel's volume right now.
+    // Sound: the recorded song playing (audio/tracks.js), the theme of the place you stand in and the one the music
+    // follows (they differ a short way over a border: musicTheme() in audio/music.js), and each channel's volume right now.
     sound: () =>
       audio && {
         song: songNow(),
+        place: themeAt(player.x, player.y, false),
+        theme: followedTheme(),
         state: audio.ac.state,
         ...Object.fromEntries(['master', 'music', 'fx', 'voice', 'ambience'].map((k) => [k, audio[k].gain.value])),
       },

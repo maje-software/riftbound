@@ -139,7 +139,7 @@ Wished for later: better voice acting.
 | Title screen, character picker, host/join; the looping video behind it (`public/assets/video`; the painted poster `art/hollow.webp` where it can't play) and shrinking the menu to fit a short window instead of scrolling | `ui/lobby.js` (looks: `tapestry.css`) |
 | Keyboard, mouse, touch | `ui/controls.js` → `core/actions.js` |
 | Sounds, voices, mute; the sound channels, each with a volume in Options: master, music, effects, voices (people and gods), weather (rain, thunder) | `audio/audio.js` |
-| Music: one theme per zone, city, layer and instance (scale, chords, instruments, drums) | `audio/music.js` |
+| Music: one theme per zone, city, layer and instance (scale, chords, instruments, drums); how far over a border the music waits before it changes (`musicTheme()`: `SETTLE_DIST`, `SETTLE_TIME`) | `audio/music.js` |
 | Recorded songs (MP3s in `public/assets/music`) that loop in a place instead of its generated theme: the raid plays `bg_deep_below.mp3` | `audio/tracks.js` (`SONGS`: theme id → file) |
 | The name-and-health plate under the mouse (every creature) | `render/hover.js` |
 | Saving and loading | `save/campaign.js` |

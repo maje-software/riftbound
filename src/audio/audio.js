@@ -7,7 +7,7 @@ import { dungeon, dungeonInside } from '../encounters/dungeon.js';
 import { encounterActive } from '../encounters/rules.js';
 import { weather } from '../render/weather.js';
 import { frontSettings } from '../ui/frontierPanel.js';
-import { playMusicStep, themeAt } from './music.js';
+import { musicTheme, playMusicStep } from './music.js';
 import { updateSongs } from './tracks.js';
 
 let natureVoiceAudio = null;
@@ -359,7 +359,7 @@ export function updateAudio() {
   audio.voice.gain.value = frontSettings.voices;
   audio.ambience.gain.value = frontSettings.ambience;
   if (!playing || audioMuted) {
-    updateSongs(audio, themeAt(player.x, player.y, false), true);
+    updateSongs(audio, musicTheme(player.x, player.y, false, ac.currentTime), true);
     nextMusic = ac.currentTime + 0.04;
     return;
   }
@@ -370,15 +370,17 @@ export function updateAudio() {
       bloodIntense ||
       (dungeonInside(player.x, player.y) && ['trash', 'boss'].includes(dungeon.mode)) ||
       encounterActive('blood', 'dungeon');
-  // A recorded song for this place (audio/tracks.js) replaces the generated theme while it plays.
-  if (updateSongs(audio, themeAt(player.x, player.y, intense), false)) {
+  // The place's music, once it is yours (musicTheme(): a short way over a border it waits). A recorded song for it
+  // (audio/tracks.js) replaces the generated theme while it plays.
+  const theme = musicTheme(player.x, player.y, intense, ac.currentTime);
+  if (updateSongs(audio, theme, false)) {
     nextMusic = ac.currentTime + 0.04;
     return;
   }
   // Schedule a little ahead, one eighth note at a time; the themes themselves are in audio/music.js.
   if (nextMusic < ac.currentTime - 0.25) nextMusic = ac.currentTime + 0.02;
   while (nextMusic < ac.currentTime + 0.12)
-    nextMusic += playMusicStep(audio, Math.max(0, nextMusic - ac.currentTime), player.x, player.y, intense);
+    nextMusic += playMusicStep(audio, Math.max(0, nextMusic - ac.currentTime), theme, intense);
 }
 export function setBloodVoiceSource(v) {
   return (bloodVoiceSource = v);

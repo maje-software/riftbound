@@ -1,5 +1,6 @@
 // Music that changes zone by zone: each biome, city, layer and instance has its own theme (scale, chords, instruments,
-// drums, tempo). The theme of the place you stand in leads; a new place takes over at the end of a musical phrase.
+// drums, tempo). The theme of the place you stand in leads once you are well inside it (musicTheme()); a new place takes
+// over at the end of a musical phrase.
 import { pocketAt } from '../core/constants.js';
 import { inCity } from '../world/city.js';
 import { layerOf, groundY } from '../world/layers.js';
@@ -713,6 +714,29 @@ export function themeAt(x, y, intense) {
   return regions[w.indexOf(Math.max(...w))].id;
 }
 
+// ---- What the music follows: a place has to be yours before its music plays ----------------------------------------------------
+// Over a border, the music waits until you are SETTLE_DIST into the new place or have stayed there SETTLE_TIME seconds; step
+// back before that and it plays on, so walking back and forth along an edge never flips it. A jump (a waystone, a gate, the
+// sky, a cave, a respawn: more than JUMP in one frame, above any ability's move) and a fight starting or ending change it at once.
+const SETTLE_DIST = 400,
+  SETTLE_TIME = 6,
+  JUMP = 600;
+const follow = { theme: null, intense: false, x: 0, y: 0, next: null, nx: 0, ny: 0, since: 0 };
+// Once a frame (audio.js); now: seconds on any steady clock.
+export function musicTheme(x, y, intense, now) {
+  const here = themeAt(x, y, intense),
+    jumped = Math.hypot(x - follow.x, y - follow.y) > JUMP;
+  follow.x = x;
+  follow.y = y;
+  if (!follow.theme || jumped || intense !== follow.intense) Object.assign(follow, { theme: here, intense, next: null });
+  else if (here === follow.theme) follow.next = null;
+  else if (here !== follow.next) Object.assign(follow, { next: here, nx: x, ny: y, since: now });
+  else if (Math.hypot(x - follow.nx, y - follow.ny) > SETTLE_DIST || now - follow.since > SETTLE_TIME)
+    Object.assign(follow, { theme: here, next: null });
+  return follow.theme;
+}
+export const followedTheme = () => follow.theme;
+
 // ---- The player ----------------------------------------------------------------------------------------------------------------
 const music = { theme: null, next: 'forest', step: 0, at: 0, motif: [], bar: 0 };
 export const currentTheme = () => music.theme;
@@ -736,10 +760,10 @@ function makeMotif(theme) {
   return out;
 }
 
-// Called by audio.js when the next eighth note is due. Returns the seconds until the one after.
-export function playMusicStep(audio, when, x, y, intense) {
+// Called by audio.js when the next eighth note is due, with the theme the music follows (musicTheme()). Returns the seconds
+// until the one after.
+export function playMusicStep(audio, when, want, intense) {
   ensureEcho(audio);
-  const want = themeAt(x, y, intense);
   // A new place (or a fight starting) changes the theme at the next bar: fights may cut in, places wait for the phrase.
   if (!music.theme || (want !== music.theme && music.step % 16 === 0 && (want === 'battle' || music.step % 64 === 0))) {
     if (want !== music.theme) {

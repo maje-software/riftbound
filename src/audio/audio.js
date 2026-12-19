@@ -1,11 +1,13 @@
-// Synthesised sounds, voice lines, mute; schedules the music (themes: audio/music.js).
+// Synthesised sounds, voice lines, mute; the sound channels and their volumes; schedules the music (themes: audio/music.js,
+// recorded songs: audio/tracks.js).
 import { player, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { dungeon, dungeonInside } from '../encounters/dungeon.js';
 import { encounterActive } from '../encounters/rules.js';
 import { weather } from '../render/weather.js';
 import { frontSettings } from '../ui/frontierPanel.js';
-import { playMusicStep } from './music.js';
+import { playMusicStep, themeAt } from './music.js';
+import { updateSongs } from './tracks.js';
 
 let natureVoiceAudio = null;
 export function playNatureVoice(i) {
@@ -15,7 +17,7 @@ export function playNatureVoice(i) {
     natureVoiceAudio = new Audio(
       globalThis.__riftArt?.['nature-voice-' + i] || (import.meta.env?.BASE_URL || './') + 'assets/nature-voice-' + i + '.mp3',
     );
-    natureVoiceAudio.volume = Math.min(0.85, frontSettings.fx);
+    natureVoiceAudio.volume = Math.min(1, frontSettings.master * frontSettings.voices * 0.7);
     natureVoiceAudio.play().catch(() => {});
   } catch (_) {}
 }
@@ -62,9 +64,9 @@ export function playBloodVoiceNow(i) {
     bloodVoiceSource = s;
   }
   s.buffer = b;
-  g.gain.value = i === 7 ? 1.05 : i === 6 ? 0.95 : 0.78;
+  g.gain.value = (i === 7 ? 1.05 : i === 6 ? 0.95 : 0.78) * 0.7;
   s.connect(g);
-  g.connect(audio.fx);
+  g.connect(audio.voice);
   s.onended = () => {
     if (bloodVoiceSource === s) bloodVoiceSource = null;
     s.disconnect();
@@ -72,7 +74,8 @@ export function playBloodVoiceNow(i) {
   };
   s.start();
 }
-// Original procedural soundtrack and short synthesized effects. No downloads or audio assets.
+// Procedural soundtrack and short synthesized effects (recorded songs: audio/tracks.js).
+const MASTER = 0.65; // the master volume at 100 %
 export let audio = null,
   audioMuted = false,
   nextMusic = 0,
@@ -84,18 +87,25 @@ export function initAudio() {
     if (!audio) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
+      // The channels, each with its own volume in Options (O): music, effects, voices, and the weather (ambience).
       const ac = new AC(),
         master = ac.createGain(),
         music = ac.createGain(),
         fx = ac.createGain(),
+        voice = ac.createGain(),
+        ambience = ac.createGain(),
         rainGain = ac.createGain();
       master.gain.value = 0;
-      music.gain.value = 0.38;
-      fx.gain.value = 0.56;
+      music.gain.value = frontSettings.music;
+      fx.gain.value = frontSettings.fx;
+      voice.gain.value = frontSettings.voices;
+      ambience.gain.value = frontSettings.ambience;
       rainGain.gain.value = 0;
       music.connect(master);
       fx.connect(master);
-      rainGain.connect(master);
+      voice.connect(master);
+      ambience.connect(master);
+      rainGain.connect(ambience);
       master.connect(ac.destination);
       const buffer = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate),
         data = buffer.getChannelData(0);
@@ -113,7 +123,7 @@ export function initAudio() {
       rain.connect(f);
       f.connect(rainGain);
       rain.start();
-      audio = { ac, master, music, fx, rainGain, buffer };
+      audio = { ac, master, music, fx, voice, ambience, rainGain, buffer };
       loadBloodVoices();
       nextMusic = ac.currentTime + 0.03;
     }
@@ -127,7 +137,7 @@ export function toggleGameAudio() {
   if (audioMuted && natureVoiceAudio) natureVoiceAudio.pause();
   if (!audioMuted) initAudio();
   audioButton.textContent = audioMuted ? '♪ AUDIO OFF · N' : '♪ AUDIO ON · N';
-  if (audio) audio.master.gain.setTargetAtTime(audioMuted ? 0 : 0.65, audio.ac.currentTime, 0.035);
+  if (audio) audio.master.gain.setTargetAtTime(audioMuted ? 0 : MASTER * frontSettings.master, audio.ac.currentTime, 0.035);
 }
 function tone(freq, end, dur, vol, type = 'sine', bus = 'fx', when = 0, attack = 0.025) {
   if (!audio || audioMuted || voices >= 40) return;
@@ -152,7 +162,7 @@ function tone(freq, end, dur, vol, type = 'sine', bus = 'fx', when = 0, attack =
   o.start(t);
   o.stop(t + dur + 0.02);
 }
-function noise(dur, vol, cutoff = 500, when = 0) {
+function noise(dur, vol, cutoff = 500, when = 0, bus = 'fx') {
   if (!audio || audioMuted || voices >= 40) return;
   const { ac } = audio,
     t = ac.currentTime + when,
@@ -168,7 +178,7 @@ function noise(dur, vol, cutoff = 500, when = 0) {
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   b.connect(f);
   f.connect(g);
-  g.connect(audio.fx);
+  g.connect(audio[bus]);
   voices++;
   b.onended = () => {
     b.disconnect();
@@ -223,10 +233,10 @@ export function playSfx(k) {
       noise(0.18, 0.22, 900);
       tone(95, 35, 0.23, 0.18, 'sine');
       break;
-    case 'thunder':
-      noise(0.3, 0.16, 2200); // the crack, then a long roll
-      noise(2.6, 0.34, 190);
-      tone(58, 28, 2.2, 0.2, 'sine', 'fx', 0.08, 0.2);
+    case 'thunder': // weather: the ambience channel
+      noise(0.3, 0.16, 2200, 0, 'ambience'); // the crack, then a long roll
+      noise(2.6, 0.34, 190, 0, 'ambience');
+      tone(58, 28, 2.2, 0.2, 'sine', 'ambience', 0.08, 0.2);
       break;
     case 'slam':
       noise(0.2, 0.16, 420);
@@ -335,23 +345,35 @@ export function playSfx(k) {
 export function updateAudio() {
   if (!audio) return;
   const { ac } = audio,
-    playing = state.started && !state.talentsPaused && !state.dead && !state.won && !document.hidden;
-  const target = playing && !audioMuted ? 0.65 : 0;
+    // Menus, conversations and the pause screen keep the sound on (the volumes can be tried out in Options, and people
+    // murmur as they talk); death, the end and a hidden window silence it. (audio exists only once a game has started.)
+    playing = !state.dead && !state.won && !document.hidden;
+  const target = playing && !audioMuted ? MASTER * frontSettings.master : 0;
   if (audio.target !== target) {
     audio.target = target;
     audio.master.gain.setTargetAtTime(target, ac.currentTime, 0.12);
   }
+  audio.music.gain.value = frontSettings.music;
+  audio.fx.gain.value = frontSettings.fx;
+  audio.voice.gain.value = frontSettings.voices;
+  audio.ambience.gain.value = frontSettings.ambience;
   if (!playing || audioMuted) {
+    updateSongs(audio, themeAt(player.x, player.y, false), true);
     nextMusic = ac.currentTime + 0.04;
     return;
   }
   // Rain is heard where it rains.
-  audio.rainGain.gain.setTargetAtTime(weather.rain * 0.119 * frontSettings.fx, ac.currentTime, 0.4);
+  audio.rainGain.gain.setTargetAtTime(weather.rain * 0.119, ac.currentTime, 0.4);
   const bloodIntense = blood.state === 'summoning' || blood.state === 'fighting',
     intense =
       bloodIntense ||
       (dungeonInside(player.x, player.y) && ['trash', 'boss'].includes(dungeon.mode)) ||
       encounterActive('blood', 'dungeon');
+  // A recorded song for this place (audio/tracks.js) replaces the generated theme while it plays.
+  if (updateSongs(audio, themeAt(player.x, player.y, intense), false)) {
+    nextMusic = ac.currentTime + 0.04;
+    return;
+  }
   // Schedule a little ahead, one eighth note at a time; the themes themselves are in audio/music.js.
   if (nextMusic < ac.currentTime - 0.25) nextMusic = ac.currentTime + 0.02;
   while (nextMusic < ac.currentTime + 0.12)

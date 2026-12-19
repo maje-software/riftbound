@@ -78,7 +78,8 @@ export const speaking = () => !!current && !!synth?.speaking;
 // One syllable of the murmur that stands in for a voice.
 // The murmur is not a computer voice, so it plays even while VOICES_ON is false: a soft babble in the speaker's
 // register, one syllable at a time, shaped like vowels (two formant filters) and falling towards the end of a sentence.
-const murmurVolume = () => (audioMuted ? 0 : (frontSettings.voices ?? 0.8));
+// The murmur and the greeting go through the voice channel (audio/audio.js), whose volume is the Voices setting.
+const murmurVolume = () => (audioMuted || !frontSettings.voices ? 0 : 1);
 const VOWELS = [
   [730, 1090], // a
   [530, 1840], // e
@@ -122,12 +123,12 @@ export function murmur(kindName, { fall = 0, ask = false, stress = false } = {})
   mixB.gain.value = 0.55;
   o.connect(a).connect(mixA).connect(g);
   o.connect(b).connect(mixB).connect(g);
-  const v = 0.3 * murmurVolume();
+  const v = 0.17 * murmurVolume();
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(v, t + 0.012);
   g.gain.setValueAtTime(v * 0.8, t + len * 0.6);
   g.gain.linearRampToValueAtTime(0, t + len);
-  g.connect(audio.fx);
+  g.connect(audio.voice);
   o.start(t);
   vib.start(t);
   o.stop(t + len + 0.02);
@@ -148,9 +149,9 @@ export function greet(kindName) {
     o.type = 'triangle';
     o.frequency.value = freq;
     g.gain.setValueAtTime(0, t + when);
-    g.gain.linearRampToValueAtTime(0.05 * murmurVolume(), t + when + 0.01);
+    g.gain.linearRampToValueAtTime(0.028 * murmurVolume(), t + when + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, t + when + 0.5);
-    o.connect(g).connect(audio.fx);
+    o.connect(g).connect(audio.voice);
     o.start(t + when);
     o.stop(t + when + 0.55);
     o.onended = () => g.disconnect();

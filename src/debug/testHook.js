@@ -76,6 +76,8 @@ import { bridges, inWater, rivers } from '../world/rivers.js';
 import { aeris, islands, windRings } from '../world/sky.js';
 import { strongholds } from '../world/strongholds.js';
 import { waypoints } from '../world/waypoints.js';
+import { songNow } from '../audio/tracks.js';
+import { audio } from '../audio/audio.js';
 
 // Visual-only data excluded from snapshots: it uses Math.random and never affects gameplay.
 const SNAPSHOT_SKIP = new Set([
@@ -192,6 +194,13 @@ export function setupTestHook() {
   });
   window.__riftboundDebug = {
     worldSeed,
+    // Sound: the recorded song playing (audio/tracks.js) and each channel's volume right now.
+    sound: () =>
+      audio && {
+        song: songNow(),
+        state: audio.ac.state,
+        ...Object.fromEntries(['master', 'music', 'fx', 'voice', 'ambience'].map((k) => [k, audio[k].gain.value])),
+      },
     revision: worldRevision(),
     dungeonDetails: () => ({
       entrance: { ...dungeonEntrance },

@@ -1,8 +1,6 @@
 // Atlas, journal, forge and settings panel (G Q F O), key bindings.
 import { weapons, arts } from '../player/armory.js';
 import { icon } from './icons.js';
-import { audio } from '../audio/audio.js';
-import { VOICES_ON } from '../audio/voices.js';
 import { clearInput, queueAction } from '../core/actions.js';
 import { NET, manualMode } from '../core/session.js';
 import { bag, gear, lootState, player, state } from '../core/state.js';
@@ -47,9 +45,11 @@ export const frontSettings = {
   quality: 'auto',
   cameraZoom: 1.18,
   cycle: true,
+  master: 1, // the sound channels (audio/audio.js)
   music: 0.38,
   fx: 0.56,
   voices: 0.8,
+  ambience: 0.56,
   mapSize: 250,
   mapZoom: 1,
   shake: true,
@@ -99,9 +99,12 @@ function optionsHtml() {
     '<label><input type="checkbox" data-setting="' + key + '" ' + (frontSettings[key] ? 'checked' : '') + '>' + name + '</label>';
   return (
     '<div class="optionsGrid"><div><h3>Sound</h3>' +
+    slider('Master', 'master', 0, 1, 0.02) +
     slider('Music', 'music', 0, 1, 0.02) +
     slider('Effects', 'fx', 0, 1, 0.02) +
-    (VOICES_ON ? slider('Voices', 'voices', 0, 1, 0.05) : '') +
+    slider('Voices', 'voices', 0, 1, 0.02) +
+    slider('Weather', 'ambience', 0, 1, 0.02) +
+    '<p class="optionsNote">Effects: combat, spells and the interface. Voices: people talking and the gods. Weather: rain and thunder. N turns all sound off and on.</p>' +
     '<h3>Interface</h3>' +
     slider('Minimap', 'mapSize', 150, 620, 10) +
     slider('Zoom', 'cameraZoom', 0.8, 1.7, 0.02) +
@@ -256,10 +259,6 @@ export function frontierFrame(elapsed) {
       frontSaveAt = 0;
       saveCampaign();
     }
-  }
-  if (audio) {
-    audio.music.gain.value = frontSettings.music;
-    audio.fx.gain.value = frontSettings.fx;
   }
   if (!frontSettings.shake) setShakeValue(0);
   frontFrameTime += elapsed;

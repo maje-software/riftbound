@@ -15,6 +15,8 @@ The player picks one of six classes (Warrior, Necromancer, Mage, Shadowstalker, 
 Decisions that are easy to undo by mistake:
 
 - **Voices are switched off** (`VOICES_ON` in `audio/voices.js`), code kept: browser voices sounded bad, something better may come later.
+- **Menus, conversations and the pause screen keep the sound on** (`updateAudio()` in `audio/audio.js`): the volumes in Options must be
+  audible while you set them, and quest givers murmur as they talk. Only death, the end screen, a hidden window and N silence it.
 - **The Ember Shards, the beacon and the Rift Warden are gone on purpose.** Old saves still load.
 - **No friendly fire.** A party always serves the same side. Up to four players, all in Europe (about 100 ms lag).
 - **Online, nothing may be lost silently.** Snapshots are deltas, numbered (`n`), and guests answer with the last one they got (`ak`):
@@ -118,11 +120,12 @@ Wished for later: better voice acting.
 | Drowned Belfry instance | `world/belfry.js`, `encounters/belfry.js`, `encounters/belfry.draw.js` |
 | **Lantern Warren** instance under Briarfall: halls, walls / its three small bosses (Pip, the twin moths, the Brass Wren) / looks | `world/warren.js` / `encounters/warren.js` / `encounters/warren.draw.js` (bounds: `WARREN_BOUNDS` in `core/constants.js`; quest `warren` in `quests/book/roads.js`) |
 | Bag, gear, talents, shop windows, tooltips | `ui/panels.js` |
-| Atlas, journal, forge, settings, key bindings | `ui/frontierPanel.js` |
+| Atlas, journal, forge, settings (the sound volumes, graphics), key bindings | `ui/frontierPanel.js` (Options: the O key, OPTIONS at the bottom left, Escape → OPTIONS) |
 | Title screen, character picker, host/join | `ui/lobby.js` |
 | Keyboard, mouse, touch | `ui/controls.js` → `core/actions.js` |
-| Sounds, voices, mute | `audio/audio.js` |
+| Sounds, voices, mute; the sound channels, each with a volume in Options: master, music, effects, voices (people and gods), weather (rain, thunder) | `audio/audio.js` |
 | Music: one theme per zone, city, layer and instance (scale, chords, instruments, drums) | `audio/music.js` |
+| Recorded songs (MP3s in `public/assets/music`) that loop in a place instead of its generated theme: the raid plays `bg_lanterns.mp3` | `audio/tracks.js` (`SONGS`: theme id → file) |
 | The name-and-health plate under the mouse (every creature) | `render/hover.js` |
 | Saving and loading | `save/campaign.js` |
 | Online: what is sent / host / guest | `net/replication.js` / `net/host.js` / `net/guest.js` |

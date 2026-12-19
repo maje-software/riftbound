@@ -4,11 +4,9 @@
 
 // Where: a theme id from themeAt() in audio/music.js (an instance's name, a region, a district) -> a file.
 const SONGS = {
-  maw: 'bg_lanterns.mp3', // the raid, The Cleansing Maw
+  maw: 'bg_deep_below.mp3', // the raid, The Cleansing Maw
 };
-// Loudness: bg_lanterns averages RMS 0.21 over its 178 s; at 0.4 it sits about as loud as the generated themes (measured
-// at the master: songs 0.021, themes 0.016-0.02, all at the default volumes).
-const LEVEL = 0.4,
+const LEVEL = 0.4, // every song's volume on the music channel
   FADE_IN = 0.8, // time constants in seconds (about three times as long to the end)
   FADE_OUT = 0.5,
   STOP_AFTER = 2.5, // seconds after leaving until a song stops; back before that, it carries on where it was

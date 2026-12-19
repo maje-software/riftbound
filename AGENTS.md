@@ -125,7 +125,7 @@ Wished for later: better voice acting.
 | Keyboard, mouse, touch | `ui/controls.js` → `core/actions.js` |
 | Sounds, voices, mute; the sound channels, each with a volume in Options: master, music, effects, voices (people and gods), weather (rain, thunder) | `audio/audio.js` |
 | Music: one theme per zone, city, layer and instance (scale, chords, instruments, drums) | `audio/music.js` |
-| Recorded songs (MP3s in `public/assets/music`) that loop in a place instead of its generated theme: the raid plays `bg_lanterns.mp3` | `audio/tracks.js` (`SONGS`: theme id → file) |
+| Recorded songs (MP3s in `public/assets/music`) that loop in a place instead of its generated theme: the raid plays `bg_deep_below.mp3` | `audio/tracks.js` (`SONGS`: theme id → file) |
 | The name-and-health plate under the mouse (every creature) | `render/hover.js` |
 | Saving and loading | `save/campaign.js` |
 | Online: what is sent / host / guest | `net/replication.js` / `net/host.js` / `net/guest.js` |

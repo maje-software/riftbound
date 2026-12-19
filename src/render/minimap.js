@@ -133,8 +133,6 @@ function sign(g, x, y, text, color, size = 15) {
   g.font = `900 ${size}px Georgia`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  // Names near the edge of the world stay readable.
-  if (text.length > 2) x = Math.max(x, g.measureText(text).width / 2 + 6);
   g.lineWidth = 4;
   g.strokeStyle = '#140d05';
   g.strokeText(text, x, y);
@@ -189,31 +187,23 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
     sheet = makeSheet();
     sheetStep = terrainStep;
   }
-  const labels = [];
-  function caption(x, y, text, color, size) {
-    g.font = '900 ' + size + 'px Georgia';
-    const half = g.measureText(text).width * 0.5 + 5;
-    x = clamp(x, half + 2, w - half - 2);
-    for (const lift of [0, -17, 17, -34, 34, -51, 51, -68, 68]) {
-      const u = y + lift;
-      if (
-        u < size ||
-        u > h - size ||
-        labels.some((q) => Math.abs(u - q.y) < (size + q.size) * 0.5 + 4 && Math.abs(x - q.x) < half + q.half)
-      )
-        continue;
-      labels.push({ x, y: u, size, half });
-      sign(g, x, u, text, color, size);
-      return;
-    }
-  }
   const named = [],
     X = (x) => w / 2 + (x - view.x) * view.scale,
     Y = (y) => h / 2 + (groundY(y) - view.y) * view.scale,
     seen = (x, y, pad = 12) => x > -pad && y > -pad && x < w + pad && y < h + pad,
     layer = layerOf(player.y),
     pocket = pocketAt(player.x, player.y),
-    blood = worldBloodAmount();
+    blood = worldBloodAmount(),
+    captions = names && !pocket && layer === 'ground' ? layCaptions(g, X, Y, view.scale) : [],
+    // Draws the names of one kind that are at least partly in view; the places' names also answer to the pointer.
+    caption = (kind) => {
+      for (const o of captions) {
+        if (o.kind !== kind) continue;
+        if (o.y !== null && o.x + o.half > 0 && o.x - o.half < w && o.y + o.size > 0 && o.y - o.size < h)
+          sign(g, o.x, o.y, o.text, o.color, o.size);
+        if (kind !== 'zone' && seen(o.ax, o.ay)) named.push({ x: o.ax, y: o.ay, name: o.text });
+      }
+    };
   g.save();
   g.fillStyle = pocket ? '#0b1520' : '#14374a';
   g.fillRect(0, 0, w, h);
@@ -297,9 +287,7 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
   }
   if (!pocket && layer === 'ground') {
     if (view.scale > 0.045) paintCities(g, X, Y, view.scale, seen);
-    if (names)
-      for (const [x, y, text, color] of regionNames())
-        put(x, y, '', (px, py) => caption(px, py, text, color, clamp(view.scale * 470, 11, 19)));
+    caption('zone');
     for (const p of waypoints)
       put(
         p.x,
@@ -318,16 +306,14 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
             sign(g, x, y, p.vendor ? '◈' : '✦', p.vendor ? '#ffd477' : '#d8ccff', 13),
           );
   }
-  for (const f of fights()) {
+  for (const f of fights())
     for (const [x, y, color, r = 3, mark] of f.marks?.() || [])
       put(x, y, '', (px, py) =>
         mark ? sign(g, px, py, mark, color, 19) : dot(g, px, py, Math.min(r + (small ? 0 : 1), 12), color),
       );
-    if (names && !pocket && layer === 'ground')
-      for (const [x, y, text, color] of f.names?.() || []) put(x, y, text, (px, py) => caption(px, py - 13, text, color, 12));
-  }
+  caption('place');
   if (!pocket && layer === 'ground') {
-    if (names) put(CITY.x, CITY.y, CITY.name, (px, py) => caption(px, py - 13, CITY.name, '#f5d492', 12));
+    caption('city');
     for (const [p, m] of questGivers()) put(p.x, p.y, p.name, (x, y) => sign(g, x, y, m, '#ffd23c', small ? 16 : 20));
   }
   // Foes and soldiers, close up only.
@@ -409,6 +395,33 @@ const regionNames = () => [
   [21200, 21400, 'THORNGLADE', '#c6f7a0'],
   [29900, 23300, 'THE CROOKED CLAW', '#ffc98a'],
 ];
+// Where the names of the atlas go, in pixels: zones, then dungeons and holds, then the city. Worked out from where each stands
+// in the world and never from the part in view, so a dragged map carries them along; only zooming can make one step up or
+// down out of another's way (y is null where none has room). Names near the edge of the world are kept inside it (and so,
+// zoomed out, on the screen).
+function layCaptions(g, X, Y, scale) {
+  const list = [
+      ...regionNames().map(([x, y, text, color]) => ['zone', x, y, text, color, clamp(scale * 470, 11, 19), 0]),
+      ...fights().flatMap((f) => (f.names?.() || []).map(([x, y, text, color]) => ['place', x, y, text, color, 12, -13])),
+      ['city', CITY.x, CITY.y, CITY.name, '#f5d492', 12, -13],
+    ],
+    [left, right, top, bottom] = [X(0), X(OVERWORLD_WIDTH), Y(0), Y(world.h)],
+    out = [];
+  for (const [kind, wx, wy, text, color, size, rise] of list) {
+    g.font = '900 ' + size + 'px Georgia';
+    const half = g.measureText(text).width * 0.5 + 5,
+      ax = X(wx),
+      ay = Y(wy),
+      x = clamp(ax, left + half + 2, right - half - 2),
+      free = (y) =>
+        y >= top + size &&
+        y <= bottom - size &&
+        !out.some((q) => q.y !== null && Math.abs(y - q.y) < (size + q.size) * 0.5 + 4 && Math.abs(x - q.x) < half + q.half),
+      y = [0, -17, 17, -34, 34, -51, 51, -68, 68].map((lift) => ay + rise + lift).find(free) ?? null;
+    out.push({ kind, text, color, size, x, y, half, ax, ay });
+  }
+  return out;
+}
 export const regionList = () => regions.map((r) => r.name);
 // Keeps a view inside the world.
 export function fitView(view, w, h) {

@@ -326,6 +326,20 @@ function weapon(g, b, v) {
       g.lineWidth = (13 - j) * Math.sin(swing * Math.PI);
       g.stroke();
     }
+    // The leading edge flares, and sparks fly off the tip of the blade.
+    const flare = Math.sin(swing * Math.PI);
+    g.globalAlpha = flare;
+    g.fillStyle = '#fffbe8';
+    g.beginPath();
+    g.ellipse(49, 0, 4, 9 * flare + 1, 0, 0, 6.283);
+    g.fill();
+    for (let k = 0; k < 4; k++) {
+      const u = 1 - swing,
+        a = (k - 1.5) * 0.35 - 0.2 * dir,
+        r = 50 + u * (18 + k * 6);
+      g.fillStyle = k % 2 ? magic : '#fff3c4';
+      g.fillRect(Math.cos(a) * r - 1, Math.sin(a) * r - 1, 2.4, 2.4);
+    }
     g.restore();
   }
   const form = v.ranger ? 'bow' : a.look?.mainhand?.weapon;

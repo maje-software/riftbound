@@ -1,0 +1,266 @@
+// How the playable classes' shots look in flight: the mage's arcane comet, the necromancer's howling soul-skull, the
+// warrior's sword wave, the shadowstalker's knives with afterimages, the ranger's arrows with wind lines, the holy star
+// and the hemomancer's blood orb. Trails follow from the velocity and the time, so a shot needs no history. Looks only.
+import { state } from '../core/state.js';
+import { CLASS_DEFS } from '../player/origins.js';
+import { ctx } from './canvas.js';
+import { glow } from './landscape.js';
+
+function poly(pts, fill, stroke, width = 1) {
+  ctx.beginPath();
+  for (const [x, y] of pts) ctx.lineTo(x, y);
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+}
+const dot = (x, y, r, c) => {
+  ctx.fillStyle = c;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, 6.283);
+  ctx.fill();
+};
+
+// The shot is drawn pointing along +x (the canvas is turned to its heading before).
+const LOOKS = {
+  // Arcane comet: a bright core in a turning ring of runes, a tail of fading orbs and sparks peeling off.
+  mage(c, t, s) {
+    for (let k = 1; k <= 7; k++) {
+      const f = k / 7;
+      glow(-k * 8, Math.sin(t * 20 + k * 1.3 + s) * 3 * f, 15 * (1 - f) + 4, c, 0.55 * (1 - f));
+    }
+    for (let k = 0; k < 4; k++) {
+      const u = (t * 3 + k / 4 + s) % 1;
+      dot(-u * 46, Math.sin(k * 2.4 + s) * 14 * u, 1.8 * (1 - u) + 0.4, '#e8fbff');
+    }
+    glow(0, 0, 26, c, 0.85);
+    ctx.save();
+    ctx.rotate(t * 7);
+    ctx.strokeStyle = c;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0, 6.283);
+    ctx.stroke();
+    for (let k = 0; k < 4; k++) {
+      ctx.rotate(Math.PI / 2);
+      poly(
+        [
+          [12, -3],
+          [16, 0],
+          [12, 3],
+          [10, 0],
+        ],
+        '#e8fbff',
+      );
+    }
+    ctx.restore();
+    dot(0, 0, 6.5, '#f4fdff');
+    dot(1.5, -1.5, 2.6, '#ffffff');
+  },
+  // Soul-skull: a green ghost face with hollow eyes, its jaw open, tendrils of soul streaming behind.
+  necromancer(c, t, s) {
+    ctx.lineCap = 'round';
+    for (let k = 0; k < 4; k++) {
+      ctx.strokeStyle = `rgba(131,233,161,${0.5 - k * 0.1})`;
+      ctx.lineWidth = 5 - k;
+      ctx.beginPath();
+      ctx.moveTo(-4, (k - 1.5) * 4);
+      for (let x = -8; x > -44; x -= 6) ctx.lineTo(x, (k - 1.5) * 4 + Math.sin(x * 0.25 + t * 14 + k + s) * (3 + -x * 0.12));
+      ctx.stroke();
+    }
+    glow(0, 0, 24, c, 0.7);
+    const jaw = 2 + Math.abs(Math.sin(t * 12 + s)) * 3;
+    poly(
+      [
+        [-8, -7],
+        [3, -9],
+        [9, -4],
+        [10, 2],
+        [4, 4 + jaw],
+        [-2, 4 + jaw],
+        [-7, 3],
+      ],
+      '#d8ffe4',
+      '#2a5a3a',
+      1.2,
+    );
+    dot(1, -3, 2.4, '#123a24');
+    dot(6, -1.5, 2, '#123a24');
+    glow(1, -3, 5, '#9affc0', 0.9);
+    glow(6, -1.5, 4, '#9affc0', 0.9);
+    ctx.strokeStyle = '#2a5a3a';
+    ctx.lineWidth = 1;
+    for (const x of [0, 3, 6]) {
+      ctx.beginPath();
+      ctx.moveTo(x, 4);
+      ctx.lineTo(x, 4 + jaw);
+      ctx.stroke();
+    }
+  },
+  // Sword wave: two crescents, the inner one bright, with speed streaks behind and a glint running along the edge.
+  warrior(c, t, s) {
+    for (let k = -2; k <= 2; k++) {
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = k % 2 ? '#fff0d8' : c;
+      ctx.fillRect(-34 - Math.abs(k) * 6, k * 7 - 1, 22, 2);
+    }
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.moveTo(-24, -20);
+    ctx.quadraticCurveTo(26, -15, 24, 0);
+    ctx.quadraticCurveTo(26, 15, -24, 20);
+    ctx.quadraticCurveTo(6, 0, -24, -20);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.moveTo(-14, -15);
+    ctx.quadraticCurveTo(24, -10, 22, 0);
+    ctx.quadraticCurveTo(24, 10, -14, 15);
+    ctx.quadraticCurveTo(10, 0, -14, -15);
+    ctx.fill();
+    ctx.strokeStyle = '#fff6ea';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-12, -14);
+    ctx.quadraticCurveTo(30, 0, -12, 14);
+    ctx.stroke();
+    const g = (t * 3 + s) % 1;
+    glow(18 - Math.abs(g - 0.5) * 20, (g - 0.5) * 26, 9, '#ffffff', 0.9);
+  },
+  // Thrown knife: spinning, with three fading afterimages and a wisp of dark smoke.
+  knife(c, t) {
+    for (let k = 3; k >= 0; k--) {
+      ctx.save();
+      ctx.translate(-k * 10, 0);
+      ctx.rotate(t * 22 - k * 0.5);
+      ctx.globalAlpha = k ? 0.18 + 0.1 * (3 - k) : 1;
+      poly(
+        [
+          [-11, 0],
+          [0, -3],
+          [13, 0],
+          [0, 3],
+        ],
+        '#eef0ff',
+        k ? null : c,
+        1.5,
+      );
+      if (!k)
+        poly(
+          [
+            [-11, 0],
+            [-6, -2],
+            [-6, 2],
+          ],
+          '#3a2a44',
+        );
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+    for (let k = 0; k < 3; k++) {
+      const u = (t * 2.4 + k / 3) % 1;
+      glow(-14 - u * 26, Math.sin(k * 3 + t * 5) * 5, 7 + u * 8, '#1a1024', 0.4 * (1 - u));
+    }
+  },
+  // Arrow: shaft, steel head with a glint, fletching, and wind lines peeling away behind it.
+  arrow(c, t, s) {
+    ctx.strokeStyle = 'rgba(235,245,255,0.45)';
+    ctx.lineWidth = 1;
+    for (let k = 0; k < 3; k++) {
+      const u = (t * 4 + k / 3 + s) % 1,
+        y = (k - 1) * 6 * (0.4 + u);
+      ctx.globalAlpha = 0.6 * (1 - u);
+      ctx.beginPath();
+      ctx.moveTo(-18 - u * 30, y);
+      ctx.lineTo(-30 - u * 40, y * 1.4);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = c;
+    ctx.fillRect(-40, -1, 26, 2);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#8a6238';
+    ctx.fillRect(-14, -1.2, 25, 2.4);
+    poly(
+      [
+        [10, -4.5],
+        [21, 0],
+        [10, 4.5],
+        [12, 0],
+      ],
+      '#e8f2ff',
+      '#3b4152',
+      1,
+    );
+    poly(
+      [
+        [-17, -6],
+        [-10, -1],
+        [-10, 1],
+        [-17, 6],
+        [-13, 0],
+      ],
+      c,
+      '#22301a',
+      0.8,
+    );
+    if (Math.sin(t * 9 + s * 10) > 0.4) glow(17, -1, 6, '#ffffff', 0.9);
+  },
+  // Judgement: a spinning star of light in a halo, with rays that flicker.
+  holy(c, t) {
+    glow(0, 0, 30, '#fff1b0', 0.7);
+    ctx.save();
+    ctx.rotate(-t * 3);
+    ctx.strokeStyle = 'rgba(255,240,170,0.6)';
+    ctx.lineWidth = 1.5;
+    for (let k = 0; k < 12; k++) {
+      ctx.rotate(Math.PI / 6);
+      ctx.beginPath();
+      ctx.moveTo(15, 0);
+      ctx.lineTo(19 + 6 * Math.abs(Math.sin(t * 8 + k)), 0);
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.rotate(t * 6);
+    const star = [];
+    for (let i = 0; i < 8; i++)
+      star.push([Math.cos((i * Math.PI) / 4) * (i % 2 ? 5 : 13), Math.sin((i * Math.PI) / 4) * (i % 2 ? 5 : 13)]);
+    poly(star, '#fffbe0', '#e0a63a', 1.4);
+  },
+  // Blood orb: a dark red sphere with a bright heart, droplets circling it and a trail of drops falling away.
+  hemomancer(c, t, s) {
+    for (let k = 1; k <= 5; k++) {
+      const u = (t * 2.5 + k / 5 + s) % 1;
+      dot(-u * 36, Math.sin(k * 2.1) * 6 + u * u * 8, 2.6 * (1 - u) + 0.6, `rgba(200,20,50,${1 - u})`);
+    }
+    glow(0, 0, 22, '#ff3559', 0.7);
+    dot(0, 0, 8, '#8a0a24');
+    dot(-1.5, -1.5, 5, '#ff4a6a');
+    dot(-3, -3, 1.8, '#ffd0d8');
+    for (let k = 0; k < 3; k++) {
+      const a = t * 9 + (k * 6.283) / 3;
+      dot(Math.cos(a) * 13, Math.sin(a) * 8, 2.4, '#ff6a81');
+    }
+  },
+};
+LOOKS.shadowstalker = LOOKS.knife;
+LOOKS.ranger = LOOKS.arrow;
+
+export function drawClassShot(p) {
+  const t = state.time,
+    s = ((Math.abs(p.vx * 7.3 + p.vy * 3.1) % 1000) / 1000) * 6.283, // a phase of its own, so shots don't move in step
+    id = p.origin || 'warrior',
+    c = p.bloodBlade ? '#ff466e' : id === 'warrior' ? '#c48aff' : CLASS_DEFS[id]?.color || '#c48aff';
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(Math.atan2(p.vy, p.vx));
+  ctx.lineJoin = 'round';
+  const look = p.knife ? 'knife' : p.arrow ? 'arrow' : p.holy ? 'holy' : LOOKS[id] ? id : 'warrior';
+  LOOKS[look](c, t, s);
+  ctx.restore();
+}

@@ -45,7 +45,7 @@ Wished for later: better voice acting.
 | What an ability does | `player/abilities/warrior.js`, `player/abilities/necromancer.js`, `player/abilities/mage.js`, `player/abilities/shadowstalker.js`, `player/abilities/hemomancer.js` (healer with two sworn companions), `player/abilities/ranger.js` (bow and wolf) |
 | Parts shared by all abilities | casting, healing, projectiles: `player/spells.js` · hitting, stun, slow, poison, aiming: `player/strike.js` |
 | Ground effects (banner, meteor, smoke…) / summoned minions | `player/zones.js` / `player/minions.js` |
-| How abilities, zones and minions look | `render/abilities.js` (the player models: `render/players.js`) |
+| How abilities, zones and minions look | `render/abilities.js` (the player models: `render/players.js`; the classes' shots in flight: `render/bolts.js`) |
 | Walking, dash, the movement of each class's 5th ability, own-player timers | `player/movement.js` |
 | Damage dealt: blade, crits, aggro, killing an enemy | `player/combat.js` |
 | Damage taken, defense | `player/damage.js` |

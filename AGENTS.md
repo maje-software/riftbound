@@ -106,7 +106,7 @@ Wished for later: better voice acting.
 | Pledging, orders from the commanders, ranks, stores, the envoy | `player/service.js` |
 | Strongholds, banners, soldiers, travellers on the roads: looks | `render/war.js` |
 | Baking a drawing into a sprite (never cut off at the edges) | `render/sprites.js` |
-| How many trees | `TREE_DENSITY` in `core/constants.js` |
+| How many trees / how close two may stand | `TREE_DENSITY` in `core/constants.js` / `TREE_GAP` in `world/map.js` |
 | Collision | `world/collision.js` |
 | Weather per biome and time of day, lightning, blizzard during a fight (`storm` in its description object) | `render/weather.js` |
 | The snow mountain | `render/mountain.js` (place and solid outline: `world/map.js`) |

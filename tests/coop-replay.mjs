@@ -106,7 +106,8 @@ const result = await page.evaluate(() => {
 
   label = 'dogmonkeys + ritual'; buff(); const {x,y}=P.sealSite;tp(x,y);D.use(1);D.interact();D.use(null);
   const circle=[{x:x+165,y},{x,y:y-165},{x:x-165,y},{x,y:y+165}];
-  step(120,both(fighterFor(S1,circle),fighterFor(S2,circle.slice().reverse())));
+  const inSeal=e=>e.kind=="dogmonkey"||e.kind=="horrorGod"||Math.hypot(e.x-x,e.y-y)<560; // stay within the seal, or the rite pauses
+  step(120,both(fighterFor(S1,circle,inSeal),fighterFor(S2,circle.slice().reverse(),inSeal)));
 
   label = 'arena'; buff(); tp(P.arena.x, P.arena.y); D.use(1); D.interact(); D.use(null);
   const inArena = e => Math.hypot(e.x - P.arena.x, e.y - P.arena.y) < P.arena.r;

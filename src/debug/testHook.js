@@ -4,7 +4,7 @@ import { belfry } from '../encounters/belfry.js';
 import { warren } from '../encounters/warren.js';
 import { halls as warrenHalls, burrowStairs, warrenGate } from '../world/warren.js';
 import { bells, stairs } from '../world/belfry.js';
-import { atSea, districtAt, edges, peaks, belfryGate } from '../world/relief.js';
+import { atSea, districtAt, edges, peaks, belfryGate, onPeak } from '../world/relief.js';
 import { spawnHazard } from '../combat/hazards.js';
 import { shapes } from '../combat/shapes.js';
 import { queueAction } from '../core/actions.js';
@@ -232,6 +232,8 @@ export function setupTestHook() {
       ).toString(16);
     },
     counts: () => ({ rocks: obstacles.length, trees: trees.length, chests: chests.length }),
+    trees: () => trees.map((t) => ({ x: t.x, y: t.y, r: t.r })),
+    onPeak: (x, y, pad = 0) => onPeak(x, y, pad),
     manual: manualMode,
     start() {
       start();

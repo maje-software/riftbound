@@ -166,6 +166,28 @@ const gateTrees = [
 // Within the curtain wall of the Ashen Keep.
 const inKeep = (x, y) =>
   structures.some((b) => b.type === 'keep' && Math.abs(x - b.x - 140) < 590 && Math.abs(y - b.y - 305) < 620);
+// Trees placed at random sometimes stood almost on one spot, their crowns piled into one: two trunks must be at least
+// TREE_GAP × (their scales added) apart (scale = 0.6 + r / 38, as render/trees.js draws them). The earlier one stays.
+// Runs before the dungeon gate's own trees are planted, which stand close together on purpose.
+const TREE_GAP = 28;
+function spaceTrees() {
+  const cell = 256,
+    grid = new Map(),
+    scale = (t) => 0.6 + t.r / 38;
+  const kept = trees.filter((t) => {
+    const cx = Math.floor(t.x / cell),
+      cy = Math.floor(t.y / cell);
+    for (let i = cx - 1; i <= cx + 1; i++)
+      for (let j = cy - 1; j <= cy + 1; j++)
+        for (const o of grid.get(i * 65536 + j) || [])
+          if (Math.hypot(o.x - t.x, o.y - t.y) < TREE_GAP * (scale(o) + scale(t))) return false;
+    const k = cx * 65536 + cy;
+    if (!grid.has(k)) grid.set(k, []);
+    grid.get(k).push(t);
+    return true;
+  });
+  trees.splice(0, trees.length, ...kept);
+}
 function setupGateGrounds() {
   const { x, y, clear } = DUNGEON_GATE;
   for (const list of [trees, obstacles])
@@ -427,6 +449,7 @@ export function setupMap() {
   for (let i = obstacles.length - 1; i >= 0; i--)
     if (Math.hypot(obstacles[i].x - startingBloodAltar.x, obstacles[i].y - startingBloodAltar.y) < 62) obstacles.splice(i, 1);
   trees.splice(0, trees.length, ...trees.filter(keepTree).filter((t) => landClear(t.x, t.y, 26, true) && !inKeep(t.x, t.y)));
+  spaceTrees();
   obstacles.splice(0, obstacles.length, ...obstacles.filter((o) => landClear(o.x, o.y, o.r + 4)));
   setupGateGrounds();
   // Hearthmere's people, and its own trader next to Vesper.

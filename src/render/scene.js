@@ -125,9 +125,11 @@ export function draw() {
   drawContinuousGround();
   lap('draw.ground');
   drawRivers();
+  lap('draw.rivers');
   drawRelief();
+  lap('draw.relief');
   details();
-  lap('draw.terrain');
+  lap('draw.details');
   drawCity();
   drawEmberwatch();
   lap('draw.towns');

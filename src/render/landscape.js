@@ -30,7 +30,8 @@ const cuts = [
 ];
 export let realmReady = false;
 const sprites = [];
-let detail;
+let detail, detailTile;
+const patterns = new WeakMap(); // context -> the ground detail pattern made for it
 function surface(w, h) {
   const c = document.createElement('canvas');
   c.width = w;
@@ -77,6 +78,7 @@ async function weave() {
       out.setTransform(a, 0, 0, b, a < 0 ? n * 2 : 0, b < 0 ? n * 2 : 0);
       out.drawImage(tile, 0, 0);
     }
+  detailTile = c;
   detail = ctx.createPattern(c, 'repeat');
 }
 export function setupLandscape() {
@@ -107,30 +109,35 @@ export function glow(x, y, r, c, alpha = 1) {
   ctx.drawImage(tile, x - r, y - r, 2 * r, 2 * r);
   ctx.globalAlpha = a;
 }
-export function shade(x, y, w, h) {
-  ctx.fillStyle = '#09101b48';
-  ctx.beginPath();
-  ctx.ellipse(x + w * 0.14, y, w, h, -0.12, 0, 6.284);
-  ctx.fill();
-  ctx.fillStyle = '#080c1570';
-  ctx.beginPath();
-  ctx.ellipse(x, y, w * 0.62, h * 0.65, 0, 0, 6.284);
-  ctx.fill();
+export function shade(x, y, w, h, g = ctx) {
+  g.fillStyle = '#09101b48';
+  g.beginPath();
+  g.ellipse(x + w * 0.14, y, w, h, -0.12, 0, 6.284);
+  g.fill();
+  g.fillStyle = '#080c1570';
+  g.beginPath();
+  g.ellipse(x, y, w * 0.62, h * 0.65, 0, 0, 6.284);
+  g.fill();
 }
-export function groundCover(x, y, w, h) {
-  if (detail) {
-    ctx.fillStyle = detail;
-    ctx.fillRect(x, y, w, h);
+// The detail veil and the rocks over the ground. g: the context to paint into (render/ground.js paints it into its cache).
+export function groundCover(x, y, w, h, g = ctx) {
+  let pattern = g === ctx ? detail : patterns.get(g);
+  if (!pattern && detailTile) patterns.set(g, (pattern = g.createPattern(detailTile, 'repeat')));
+  if (pattern) {
+    g.fillStyle = pattern;
+    g.fillRect(x, y, w, h);
   }
   if (!sprites[6] || worldBloodAmount() > 0.7) return;
   // Small details get full screen resolution, rather than the 8 world units per pixel of the biome sheet.
   for (const o of obstacles) {
     if (o.x < x - 55 || o.x > x + w + 55 || o.y < y - 55 || o.y > y + h + 65) continue;
     const r = o.r;
-    shade(o.x, o.y + 3, r * 1.12, r * 0.5);
-    stamp(ctx, 6, o.x, o.y + r * 0.5, r * 2.15, r * 1.72);
+    shade(o.x, o.y + 3, r * 1.12, r * 0.5, g);
+    stamp(g, 6, o.x, o.y + r * 0.5, r * 2.15, r * 1.72);
   }
 }
+// Changes when groundCover() would paint something different (the art arrived, the blood took the rocks): repaint caches.
+export const coverState = () => (detailTile ? 1 : 0) + (sprites[6] ? 2 : 0) + (worldBloodAmount() > 0.7 ? 4 : 0);
 const types = {
   plains: [0, 0, 3, 0, 1, 3],
   forest: [1, 1, 2, 1, 4, 0],

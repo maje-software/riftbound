@@ -1,5 +1,6 @@
 // Cached cut-paper boughs and leaf clusters, built around each tree's trunk and sunlit side.
 import { hash2 } from '../core/math.js';
+import { W, canvas } from './canvas.js';
 const cache = new Map();
 const inks = [
   ['#172727', '#234236', '#416732', '#679138', '#a5bf48', '#e2db69'],
@@ -188,9 +189,30 @@ function build(id, v) {
   }
   return c;
 }
+// Smaller copies of each tree, made once from the 410 px painting: a tree is drawn from the smallest one that still has a
+// pixel for each pixel on screen. Less for the GPU to read each frame, and no shimmer from shrinking a big image a lot.
+const SIZES = [160, 288, 410];
+function shrink(src, n) {
+  const c = document.createElement('canvas');
+  c.width = c.height = n;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(src, 0, 0, n, n);
+  return c;
+}
+function crown(id, v, px) {
+  const k = id * 10 + v;
+  let tiers = cache.get(k);
+  if (!tiers) cache.set(k, (tiers = [null, null, build(id, v)]));
+  let i = SIZES.findIndex((n) => n >= px);
+  if (i < 0) i = SIZES.length - 1;
+  // Made from the next size up, so each step shrinks by less than half (sharper than one big step).
+  for (let j = SIZES.length - 2; j >= i; j--) tiers[j] ??= shrink(tiers[j + 1], SIZES[j]);
+  return tiers[i];
+}
 export function paintCrown(g, id, seed, h) {
   const v = Math.floor(seed * 31) % 5,
-    k = id * 10 + v;
-  if (!cache.has(k)) cache.set(k, build(id, v));
-  g.drawImage(cache.get(k), -h * 0.5, -h * 0.965, h, h);
+    px = (h * canvas.width) / W; // the tree's height in screen pixels (g is the game canvas, scaled world → screen)
+  g.drawImage(crown(id, v, px), -h * 0.5, -h * 0.965, h, h);
 }

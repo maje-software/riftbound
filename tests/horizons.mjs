@@ -1,6 +1,6 @@
 // Exercise the actual pointer handlers, terrain validation, scouting and shared seal phases.
 import assert from 'node:assert/strict';
-import puppeteer from './browser.mjs';
+import puppeteer, { startCampaign } from './browser.mjs';
 const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1366, height: 768 } });
 const page = await browser.newPage(),
@@ -13,7 +13,7 @@ try {
   await page.goto(base + '?manual&seed=12345');
   await page.waitForSelector('[data-class=ranger]');
   await page.click('[data-class=ranger]');
-  await page.click('#start');
+  await startCampaign(page);
   const step = () =>
     page.evaluate(async () => {
       const D = __riftboundDebug,

@@ -1,21 +1,24 @@
-# Riftbound · Horizons
+# Riftbound · Equinox
 
-A browser action RPG for one to four players. Start solo or use Host Game to open a room for friends. Guests select a hero, enter the five-letter code and join the host’s world. The host keeps the campaign save. Guest characters can reconnect while the room stays open.
+A browser action RPG for one to four players. Start solo or use Host Game to open a room for friends. Guests enter the five-letter code, select a hero and join the host’s world. The host keeps the campaign save. Guest characters can reconnect while the room stays open.
 
 ## Play together
 
-For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `horizons-1`.
+For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `equinox-1`.
 
-For solo play, open `Riftbound-Horizons-Solo.html` in a desktop browser. The standalone file embeds the artwork, music and game code. It can run offline.
+For solo play, open `Riftbound-Equinox-Solo.html` in a desktop browser. The standalone file embeds the artwork, music and game code. It can run offline.
 
-## Horizons
+## Equinox
 
-Back up your existing campaign with **Options → Export Save** before starting another. On the title screen, choose a race and a class, turn your hero and preview a walk cycle. Continue lets you restyle a saved hero. The preview uses plain clothes to show the haircut and markings. Your actual equipment stays on the character.
+Back up your existing campaign with **Options → Export Save** before starting another. On the left, choose a race and a class. Select **Accept** to swap those choices for the appearance editor. Turn your hero, try a walk, or choose **Back** to revisit your choices. Choose **Play Solo** to enter. Continue lets you restyle a saved hero. The preview uses plain clothes to show the haircut and markings. Your actual equipment stays on the character.
+
+**The Barley Field** plays once when you start a fresh solo adventure in this browser. Choose **Prologue** on the title screen to watch it again or to see it before starting a co-op room. Use the left and right arrow keys to change scenes, Space to pause, N for sound and Esc to skip. The story picks up with Sorrel in Hearthmere.
 
 Open **M → Find a landmark** to mark a destination on your current chart. The list changes in Vesperra, the Underroads and Skyreach. For debugging, **Shift + left click** on the atlas or minimap jumps your character to the nearest clear ground on that chart. The host checks the landing, including for guests. Dragging the atlas pans it. Shift+M temporarily lifts the map fog without marking the world as explored. Debug travel is enabled for all players in this build, so use a trusted group.
 
 | Where to go | What to do |
 | --- | --- |
+| The Gloamspine | Follow the western road through Rookfall Pass or come south from Veilspire through Veilspire Cut. Both roads cross the Twilight Marches. The Nightgate guards the inner basin to the south. |
 | The Underroads | Go south from the Bone Market. Explore the five new halls, clear the bell guards, then play the melody in the Sunken Choir to earn the Canticle of Glass. |
 | Skyreach | After unlocking flight, land on the east terrace of the Sanctum. Press E and fly eight gates in 30 seconds. Earn the Kestrel Band, then try to beat your best time. Collect a star lily in three different meadows for a crown. |
 | Vesperra | Meet Trell on Bellhaven Quay. Follow the letters, hunt the False Lantern and solve the harbour bells. Take the skiff south of town to explore three decks of the Stranded Mercy. |
@@ -119,6 +122,6 @@ One local campaign is stored in the current browser profile. Back up using Optio
 
 Use Node.js 22.12 or newer with npm. For development, run `npm ci`, then start `npm run dev` and `npm run relay` in separate terminals. Open the Vite address. Run `npm test` for browser, gameplay and networking checks. The tests run their own servers. Set `CHROME_PATH` if Chrome or Chromium is in a nonstandard location.
 
-Run `npm run release` to build `dist/`, the portable server `play.cjs` and the offline `Riftbound-Horizons-Solo.html`. Keep the server beside `dist/`. Run `npm start` after building to serve the web game with the bundled relay from source.
+Run `npm run release` to build `dist/`, the portable server `play.cjs` and the offline `Riftbound-Equinox-Solo.html`. Keep the server beside `dist/`. Run `npm start` after building to serve the web game with the bundled relay from source.
 
 Work on a branch and open a pull request. On this repository a push to main starts the GitHub Pages deployment after tests pass. The solo and co-op replay fixtures were recorded again for the changed XP and loot, new residents and voluntary boss summons. See [TESTING.md](TESTING.md) and [AGENTS.md](AGENTS.md) for the simulation checks.

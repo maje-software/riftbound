@@ -10,6 +10,7 @@ import { hatch } from '../world/works.js';
 import { villages } from '../world/coast.js';
 import { port, dock, anchorage, landing, wreck, gate, shrines } from '../world/tide.js';
 import { arch, throne, watch } from '../world/umbrage.js';
+import { passes } from '../world/gloam.js';
 import { waypoints } from '../world/waypoints.js';
 
 function trails(chart) {
@@ -59,6 +60,13 @@ function trails(chart) {
       'Enter the Underroads and follow the southern tunnels from the Bone Market.',
     ],
     ['Nightgate', arch, 'Break the five guards to open the pass. Recommended level 60.'],
+    ...passes.map((p, i) => [
+      p.name,
+      p,
+      i === 0
+        ? 'Follow the western road through the Gloamspine into the Twilight Marches.'
+        : 'Approach from Veilspire and follow the road south between the peaks.',
+    ]),
     ...(watch.open ? [['Sunken Crown', throne, 'Enter the buried throne with E.']] : []),
     ['Lantern Warren', warrenGate, 'Go east to wake the wardens. Each victory opens a bridge for the whole party.'],
     ['Cinderclock Works', hatch, 'Enter the lift and power the bridge.'],

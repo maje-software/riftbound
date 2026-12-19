@@ -1,6 +1,6 @@
 // All six spellbooks and five core actions per class. Run on a fresh Vite server.
 import assert from 'node:assert/strict';
-import puppeteer from './browser.mjs';
+import puppeteer, { startCampaign } from './browser.mjs';
 const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1366, height: 768 } });
 try {
@@ -12,7 +12,7 @@ try {
     const button = '[data-class="' + id + '"]';
     await page.waitForSelector(button);
     await page.click(button);
-    await page.click('#start');
+    await startCampaign(page);
     const art = await page.evaluate(
       async ({ id, index }) => {
         const D = __riftboundDebug,

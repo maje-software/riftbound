@@ -8,7 +8,7 @@ import { DUNGEON_BOUNDS, OVERWORLD_WIDTH, RAID_BOUNDS, collisionCell, collisionG
 import { player } from '../core/state.js';
 import { inCave } from './caves.js';
 import { citySolids } from './city.js';
-import { layerOf } from './layers.js';
+import { layerOf, groundY } from './layers.js';
 import { buildingSolids, caveSolid, mountainSolids, obstacles, trees } from './map.js';
 import { inWater } from './rivers.js';
 import { strongholdSolids } from './strongholds.js';
@@ -55,7 +55,7 @@ export function onRock(x, y, r = player.r) {
 }
 export function collides(x, y, r) {
   const layer = layerOf(y);
-  if (layer !== 'ground') return layer === 'sky' ? !islandAt(x, y, r) : !inCave(x, y, r);
+  if (layer !== 'ground') return layer === 'sky' ? rimWall(x, groundY(y), r, true) || !islandAt(x, y, r) : !inCave(x, y, r);
   if (x < r || y < r || x > world.w - r || y > world.h - r) return true;
   if (x + r > OVERWORLD_WIDTH) {
     if (x > OVERWORLD_WIDTH + 4850) return tideWall(x, y, r);

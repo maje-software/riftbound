@@ -1,5 +1,6 @@
 // Hand-drawn class glyphs and portraits. Paint the actual character on an enamel disc.
 import { miniature } from './illuminations.js';
+import { bodies } from '../render/ancestry.js';
 import { paintHero } from '../render/hero.js';
 import { player } from '../core/state.js';
 const seals = {
@@ -12,7 +13,7 @@ const seals = {
 };
 const cache = new Map();
 export function medallion(el, a, id) {
-  const key = [id, a.raceId, a.bodyId, a.styleCode, a.look?.head?.name].join('.');
+  const key = [id, a.raceId, a.bodyId, a.styleCode, a.look?.head?.name, a.look?.shoulders?.name, a.look?.chest?.name].join('.');
   if (!el || el.dataset.medal === key) return;
   el.dataset.medal = key;
   const canvas = document.createElement('canvas');
@@ -25,10 +26,22 @@ export function medallion(el, a, id) {
   bg.addColorStop(1, '#101128');
   g.fillStyle = bg;
   g.fillRect(0, 0, 144, 144);
-  g.setTransform(2.72, 0, 0, 2.72, 70, 135);
+  // Centre the face within the disc. Stonekin and Sylvan stand at different heights.
+  const height = bodies[a.raceId]?.[1] || 1;
+  const zoom = a.raceId === 'stonekin' ? 2.89 : 2.95;
+  g.setTransform(zoom, 0, 0, zoom, 67, 147 + (height - 1) * 96);
+
   paintHero(
     g,
-    { classId: id, raceId: a.raceId, bodyId: a.bodyId, styleCode: a.styleCode, face: 0.98, look: a.look || {} },
+    {
+      classId: id,
+      raceId: a.raceId,
+      bodyId: a.bodyId,
+      styleCode: a.styleCode,
+      portraitStill: true,
+      face: 0.98,
+      look: a.look || {},
+    },
     1,
     0.98,
   );

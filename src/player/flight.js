@@ -41,7 +41,16 @@ function landingSpot() {
       const a = (i * 6.283) / 16 + r,
         x = player.x + Math.cos(a) * r,
         y = player.y + Math.sin(a) * r;
-      if (clampY(y, player.r) === y && !blockedInAir(x, y) && !collides(x, y, player.r)) return { x, y };
+      if (clampY(y, player.r) !== y || blockedInAir(x, y) || collides(x, y, player.r)) continue;
+      // Try only reachable landing spots. Walking the far side of a ridge is no use to a stranded glider.
+      let clear = true;
+      if (layerOf(y) !== 'deep')
+        for (let s = 48; s < r; s += 48)
+          if (rimWall(player.x + Math.cos(a) * s, groundY(player.y) + Math.sin(a) * s, player.r, true)) {
+            clear = false;
+            break;
+          }
+      if (clear) return { x, y };
     }
   return null;
 }
@@ -101,8 +110,14 @@ export function updateFlight(dt, mx, my) {
   } else player.landing = null;
   const nx = clamp(player.x + dx * speed * dt, player.r, OVERWORLD_WIDTH - player.r - 1),
     ny = clampY(player.y + dy * speed * dt, player.r);
-  if (!blockedInAir(nx, player.y)) player.x = nx;
-  if (!blockedInAir(player.x, ny)) player.y = ny;
+  // At a long landing drift's top speed a single step must not hop an entire spine.
+  const steps = Math.ceil(Math.max(Math.abs(nx - player.x), Math.abs(ny - player.y)) / 40) || 1;
+  const ux = (nx - player.x) / steps,
+    uy = (ny - player.y) / steps;
+  for (let j = 0; j < steps; j++) {
+    if (!blockedInAir(player.x + ux, player.y)) player.x += ux;
+    if (!blockedInAir(player.x, player.y + uy)) player.y += uy;
+  }
   player.walkBlend = 0;
 
   if (layer === 'ground' && player.alt >= 1)

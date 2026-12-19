@@ -1,11 +1,12 @@
 RIFTBOUND
-HORIZONS
+EQUINOX
 
-Extract the entire ZIP before playing.
+Extract the entire ZIP before playing. Open Riftbound-Equinox-Guide.html
+for pictures of the new controls, coast and mountain crossings.
 
 SOLO
 
-Open Riftbound-Horizons-Solo.html in a desktop browser. All art, audio and game code
+Open Riftbound-Equinox-Solo.html in a desktop browser. All art, audio and game code
 are inside the file. You can play without an internet connection or Node.js.
 
 CO-OP WITH UP TO FOUR PLAYERS
@@ -20,7 +21,7 @@ computer needs Node.js. Use Node.js 22.12 or newer from https://nodejs.org/.
 3. Friends on the same network open the host's LAN address from the terminal
    in their browser and enter that code under Join. A link containing localhost
    only works on the host computer. Use the LAN address on other computers.
-4. Everyone chooses a class and ancestry, then enters the Hollow. The host
+4. Choose a race and class, accept, then customise your hero. The host
    browser runs the world. Keep the tab open. Press Ctrl+C in the terminal
    when everyone is finished.
 
@@ -29,10 +30,15 @@ room traffic on TCP 8787. Use a trusted private network. For friends on separate
 networks, see DEPLOY.md for the hosted game and secure relay setup. The room
 code only works for players connected to the same relay and client revision.
 
-HORIZONS
+EQUINOX
 
 Before starting a new campaign, export your current save from Options.
-Choose your race, class and appearance, then turn your hero or try Walk.
+Choose a race and class, then press Accept. The left panel switches to
+appearance. Turn your hero or try Walk. Back keeps your choices.
+The Barley Field plays on your first new solo start in this browser. Choose
+Prologue on the title screen to replay it or watch it before co-op. Press
+Space to pause, left or right to change scenes, N for sound and Esc to skip.
+Meet Sorrel in Hearthmere to hear more about the war.
 Continue lets you restyle your existing character and keep their equipment.
 
 Press M and use Find a landmark to pin your route. For testing, Shift + left
@@ -64,8 +70,9 @@ Your explored chart stays in this browser. Old materials and marks now pay gold.
 
 Meet Mira in Hearthmere and take the ferry south of Drowned Belfry to Vesperra.
 Ask Oren about the new route from Hollowroot to Salt Cathedral. For the level
-60 Shadow Wastes, follow Tavi's lead south through the Twilight Marches and
-defeat the five Nightgate guards. The throne leads to the Sunken Crown.
+60 Shadow Wastes, take Rookfall Pass from the west or Veilspire Cut from the
+east. Follow the Twilight Marches road south to the five Nightgate guards.
+Defeat them to enter the basin. The throne leads to the Sunken Crown.
 Stay after the third captain falls.
 
 Click Dawnhold or Veilspire on the campaign card for directions to its leader.

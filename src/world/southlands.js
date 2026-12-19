@@ -10,7 +10,7 @@ import { discoveries, wildDecor, worldClear } from './discoveries.js';
 import { camps, ferries, isleProps } from './homelands.js';
 import { enemies } from './map.js';
 import { regionAt, regions } from './regions.js';
-import { isles, onIsle, onPeak } from './relief.js';
+import { addSkerries, isles, onIsle, onPeak } from './relief.js';
 import { waypoints } from './waypoints.js';
 
 // For each region: where to look (x; the isles' own outlines for Gullrest and the Claw), its beasts (cycled), how many,
@@ -209,4 +209,5 @@ export function setupSouthlands() {
       decorBuckets.get(key).push(d);
     }
   }
+  addSkerries();
 }

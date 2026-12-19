@@ -4,7 +4,8 @@ import { paintSummit } from './highlands.js';
 import { W, H, cam, ctx } from './canvas.js';
 import { SOUTHLANDS, world, OVERWORLD_WIDTH as width } from '../core/constants.js';
 import { hash2 } from '../core/math.js';
-import { SEA_REACH, atSea, peaks, coastline, districts, districtAt } from '../world/relief.js';
+import { drawShore, seaChart } from './tidewater.js';
+import { peaks, districts, districtAt } from '../world/relief.js';
 import { state, player } from '../core/state.js';
 import { frontSettings } from '../ui/frontierPanel.js';
 import { glow } from './landscape.js';
@@ -123,79 +124,6 @@ function crag(g, x, y, r, v) {
   ]);
   g.restore();
 }
-function shore(g, map) {
-  const t = state.time,
-    R = SEA_REACH + 40;
-  for (let j = 0; j < 4; j++) {
-    if (!map && [cam.y > R, cam.y + H < world.h - R, cam.x > R, cam.x + W < width - R][j]) continue;
-    const all = coastline[j];
-    if (!all?.length) continue;
-    const a = map ? 0 : Math.max(0, Math.floor((j < 2 ? cam.x : cam.y) / 55) - 5),
-      pts = map ? all : all.slice(a, a + Math.ceil((j < 2 ? W : H) / 55) + 13);
-    if (!pts.length) continue;
-    const outside = (q) => (j < 2 ? [q[0], j === 0 ? -75 : world.h + 75] : [j === 2 ? -75 : width + 75, q[1]]);
-    const base = [outside(pts[0]), ...pts, outside(pts[pts.length - 1])];
-    g.save();
-    g.lineJoin = 'round';
-    g.lineCap = 'round';
-    poly(g, '#112f43', base);
-    for (const [line, c] of map
-      ? [
-          [158, '#1a1d2a'],
-          [112, '#bfa879'],
-          [75, '#448197'],
-        ]
-      : [
-          [162, '#1b273955'],
-          [126, '#866e50'],
-          [98, '#c4a164'],
-          [63, '#e5c78a'],
-          [39, '#5eb3b1'],
-        ]) {
-      g.strokeStyle = c;
-      g.lineWidth = line;
-      g.stroke();
-    }
-    if (!map) {
-      g.clip();
-      for (const [w, c] of [
-        [380, '#1c4b61'],
-        [242, '#1a687c'],
-        [136, '#258293'],
-        [62, '#5eb3b1'],
-      ]) {
-        g.strokeStyle = c;
-        g.lineWidth = w;
-        g.stroke();
-      }
-      for (let i = 0; i < pts.length; i++) {
-        const [x, y] = pts[i];
-        g.strokeStyle = '#f8ffe2aa';
-        g.lineWidth = 2.5;
-        for (let k = 0; k < 5; k++) {
-          const n = (a + i) * 5 + k,
-            f = hash2(n, j),
-            s = (f + t * 0.13) % 1,
-            r = 200 * (1 - s) + 12,
-            u = x + (j === 2 ? -r : j === 3 ? r : k * 10),
-            v = y + (j === 0 ? -r : j === 1 ? r : k * 10);
-          g.globalAlpha = 0.9 * Math.sin(s * 3.14);
-          g.beginPath();
-          g.moveTo(u, v);
-          g.quadraticCurveTo(u + 12, v - 4, u + 29, v + 1);
-          g.stroke();
-        }
-      }
-      g.globalAlpha = 0.77;
-      g.beginPath();
-      for (const [x, y] of pts) g.lineTo(x + 6 * Math.cos(y * 0.03 + t * 2), y + 8 * Math.sin(x * 0.03 + t * 1.6));
-      g.strokeStyle = '#ddfff2';
-      g.lineWidth = 6;
-      g.stroke();
-    }
-    g.restore();
-  }
-}
 function district(g, o, map) {
   if (o.id === 'ember' && !map) return; // the starting area has its own looks (render/emberwatch.js)
   if (o.home) return; // the homelands' camps look like the regions around them (the Southern Reaches)
@@ -281,49 +209,7 @@ function district(g, o, map) {
 export function reliefAtlas(g, land) {
   for (const o of districts) district(g, o, true);
   for (const { x, y, r, seed } of peaks) crag(g, x, y, r * 1.37, seed);
-  // Close the coastline once so that the four shore strips never cross on the chart.
-  const [top, bottom, left, right] = coastline;
-  if (!top) return;
-  const pts = [...top, ...right, ...bottom.slice().reverse(), ...left.slice().reverse()].filter(([x, y]) => !atSea(x, y, -0.01));
-  g.save();
-  g.beginPath();
-  for (const [x, y] of pts) g.lineTo(x, y);
-  g.closePath();
-  g.rect(-230, -230, width + 460, world.h + 460);
-  g.fillStyle = '#133547';
-  g.fill('evenodd');
-  for (const [c, w] of [
-    ['#071b27', 144],
-    ['#caaa76', 91],
-    ['#d9d3a2', 44],
-  ]) {
-    g.strokeStyle = c;
-    g.lineWidth = w;
-    g.stroke();
-  }
-  g.clip('evenodd');
-  for (const [c, w] of [
-    ['#1c4e60', 700],
-    ['#286678', 400],
-    ['#3c8190', 196],
-    ['#8ebdba', 64],
-  ]) {
-    g.strokeStyle = c;
-    g.lineWidth = w;
-    g.stroke();
-  }
-  for (let k = 0; k < 1100; k++) {
-    const x = hash2(k, 83) * width,
-      y = hash2(k, 71) * world.h;
-    g.strokeStyle = '#abbca572';
-    g.lineWidth = 16;
-    g.beginPath();
-    g.moveTo(x, y);
-    g.quadraticCurveTo(x + 55, y + 37, x + 114, y);
-    g.quadraticCurveTo(x + 150, y + 38, x + 209, y);
-    g.stroke();
-  }
-  g.restore();
+  seaChart(g);
   drawIsleLand(g, land);
 }
 const drawPeak = (p) => paintSummit(ctx, p);
@@ -337,7 +223,7 @@ export function setupWilds() {
 }
 export function drawRelief() {
   for (const o of districts) district(ctx, o, false);
-  shore(ctx, false);
+  drawShore(ctx);
   drawIsleLand(ctx);
 }
 // Flocks fly fixed paths through the world (never with the camera): each cell of the map may hold one flock that

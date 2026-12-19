@@ -256,7 +256,7 @@ export function setupFrontierPanel() {
   applyResolution(frontSettings.quality);
   frontPanel.id = 'frontPanel';
   frontPanel.innerHTML =
-    '<section class="panel"><header><div><div class="kicker">HORIZONS</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · M</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="spells">Spells · P</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
+    '<section class="panel"><header><div><div class="kicker">EQUINOX</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · M</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="spells">Spells · P</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
   document.body.append(frontPanel);
   frontPanel.addEventListener('click', (e) => {
     const b = e.target.closest('button');

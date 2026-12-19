@@ -1,7 +1,7 @@
 // Articulated hero rig. Feet, coat, upper body, head and weapon each follow a separate motion curve.
 import { hashString } from '../rng.js';
 import { appearance } from '../player/appearance.js';
-import { unmasked, bodies } from './ancestry.js';
+import { faceArt, bodies } from './ancestry.js';
 import { bowFrame, bowString, staffSpark } from './castArt.js';
 import { CLASS_DEFS } from '../player/origins.js';
 
@@ -54,230 +54,6 @@ function brushes(g) {
     p('#0b09285c', [x - r * 0.7, y, x, y + r, x + r * 0.75, y], null);
   }
   return { p, oval, ramp, jewel };
-}
-function head(g, b, v) {
-  const { p, oval, ramp, jewel } = b,
-    { a, back, stalker, warrior, ranger, necro, mage, steel, trim, glint, cloth, light, c, turn, t, run } = v;
-  const skin = v.skin,
-    helm = dye(a, 'head', warrior ? steel : cloth),
-    { fem, race, hair } = v;
-  if (!a.look?.head) return unmasked(g, b, v);
-  // Long hair falls behind the head (a ponytail under the helm), and swings as the hero runs.
-  if (fem && !back) {
-    const sway = Math.sin(t * 3.2) * 2 - run * 5;
-    // prettier-ignore
-    p(ramp(-18, -30, 6, 34, hair, hair, ink), [-9, -34, -17, -28, -22 + sway, -14, -22 + sway * 1.4, 2, -16 + sway, 9, -11, 0, -11, 0, -7, -24]);
-    p('#ffffff22', [-12, -29, -18 + sway, -14, -17 + sway, 0, -14, -14], null);
-  }
-  if (race === 'vulpin' || race === 'tidekin') raceEars(g, b, v, skin, false);
-  // The ranger's hood carries a long feather that sways as they walk.
-  if (ranger) {
-    const sway = Math.sin(t * 3) * 1.5 - run * 3;
-    p(ramp(-20, -54, 14, 18, '#f4f0d8', '#b0402c', '#4b1f19'), [6, -40, 14, -52 + sway, 20, -60 + sway, 15, -48, 9, -38]);
-  }
-  // The plume flexes at the root and trails motion at the tip.
-  if (warrior) {
-    const tail = -36 + Math.sin(t * 5) * 2 - run * 5;
-    p(ramp(0, -55, 0, 16, '#ffab45', '#f52421', '#7a0d23'), [
-      2,
-      -39,
-      0,
-      -50,
-      -8,
-      -54,
-      -18,
-      -53,
-      -27,
-      tail - 2,
-      -20,
-      tail - 5,
-      -26,
-      tail + 6,
-      -13,
-      tail,
-      -8,
-      -44,
-      -4,
-      -39,
-    ]);
-    p('#ffbe6d', [-2, -49, -10, -52, -18, -50, -9, -51], null);
-  }
-  if (mage) {
-    p(
-      ramp(-11, -42, 15, 24, '#fff', '#c4d6ed', '#475271'),
-      [
-        -11, -13, -17, -19, -13, -20, -18, -32, -11, -33, -13, -43, -8, -40, -4, -48, 1, -44, 9, -46, 8, -43, 14, -40, 11, -34,
-        16, -23, 11, -17,
-      ],
-    );
-  } else {
-    p(ramp(-8, -45, 15, 24, glint, helm, ink), [
-      -15,
-      -17,
-      -14,
-      -34,
-      -10,
-      -41,
-      0,
-      warrior ? -45 : -48,
-      10,
-      -42,
-      15,
-      -33,
-      15,
-      -16,
-      6,
-      -12,
-      -7,
-      -12,
-    ]);
-  }
-  if (a.raceId === 'dreadborn' || (necro && !v.hemo)) {
-    for (const sign of [-1, 1]) {
-      g.save();
-      g.scale(sign, 1);
-      p(ramp(13, -47, 0, 18, '#fff8da', '#b8a273', '#422431'), [9, -33, 17, -39, 19, -49, 22, -39, 20, -32, 13, -26]);
-      g.restore();
-    }
-  }
-  if (a.raceId === 'sylvan') {
-    for (const s of [-1, 1]) p(skin, [s * 10, -29, s * 24, -37, s * 17, -25, s * 11, -22]);
-  }
-  if (back) {
-    p(ramp(-8, -42, 13, 28, glint, helm, ink), [-12, -21, -13, -34, -6, -41, 0, -43, 9, -39, 12, -32, 12, -20, 0, -14]);
-    p(trim, [-12, -25, 0, -22, 12, -25, 12, -22, 0, -19, -12, -22], null);
-    if (fem) {
-      const sway = Math.sin(t * 3.2) * 2;
-      p(ramp(-6, -22, 6, 26, hair, hair, ink), [-6, -22, 6, -22, 7 + sway, -6, 2 + sway, 4, -3 + sway, 4, -7 + sway, -6]);
-    }
-    raceCrown(g, b, v, skin);
-    return;
-  }
-  g.save();
-  g.translate(4.5 * turn, 0);
-  g.scale(1 - turn * 0.13, 1);
-  const bone = v.hemo ? '#f3d8dc' : necro ? '#e2d4ad' : skin;
-  p(
-    ramp(-4, -38, 6, 27, ink, bone, necro ? '#756049' : '#623b41'),
-    [-11, -30, -7, -37, 7, -37, 11, -31, 10, -21, 5, -15, -3, -15, -10, -21],
-  );
-  if (warrior || !mage) {
-    p(
-      ramp(-9, -41, 15, 16, glint, helm, ink),
-      [-14, -18, -14, -33, -9, -39, 0, -44, 10, -39, 14, -30, 12, -17, 8, -30, 0, -34, -9, -29, -9, -17],
-    );
-    p(trim, [-12, -29, 0, -36, 12, -30, 12, -28, 0, -33, -12, -26], null);
-  } else {
-    p(trim, [-12, -37, 0, -34, 12, -37, 11, -33, 0, -31, -12, -34], ink, 0.8);
-  }
-  if (necro || mage || stalker) jewel(0, -35, 3.5, c);
-  if (v.hemo) {
-    for (const s of [-1, 1]) {
-      p('#220e24', [s * 6, -31, s * 11, -28, s * 13, -13, s * 8, -9 + 2 * Math.sin(t * 2 + s), s * 9, -22], ink, 0.65);
-      p(trim, [s * 12, -30, s * 15, -35, s * 11, -40, 0, -45, 0, -43, s * 12, -35], ink, 0.65);
-      jewel(s * 11, -18, 1.95, c);
-    }
-    p('#8d1445', [-3, -19, 0, -19.8, 3, -19, 0, -18], null);
-  } else if (necro) {
-    p(ink, [-2, -22, 0, -25, 2, -22], null);
-    for (let i = -3; i <= 3; i += 2) ((g.fillStyle = ink), g.fillRect(i, -19, 0.9, 3));
-  } else if (stalker) {
-    p(ramp(-5, -24, 6, 12, light, cloth, ink), [-10, -24, 0, -26, 10, -24, 5, -14, -3, -12, -10, -18]);
-  } else {
-    const beard = mage ? ramp(-6, -25, 11, 18, '#fff', '#cfdae9', '#637aa2') : v.hair;
-    if (fem) {
-      p('#00000022', [-9, -21, 0, -16, 9, -21, 6, -16, 0, -14, -6, -16], null); // a softer jaw
-      p('#b5485e', [-3, -19, 0, -18.2, 3, -19, 0, -17.4], null);
-    } else if (race === 'tidekin' || race === 'vulpin' || race === 'sylvan') {
-      p('#00000030', [-3, -18.5, 3, -18.5, 2, -17.5, -2, -17.5], null);
-    } else
-      p(
-        beard,
-        [-10, -25, -4, -21, 1, -22, 7, -21, 10, -25, 9, -16, 5, -17, 3, mage ? -4 : -12, -1, mage ? -8 : -13, -6, -13, -10, -18],
-        ink,
-        0.85,
-      );
-    if (!fem && !['tidekin', 'vulpin', 'sylvan'].includes(race))
-      p(mage ? '#fff' : '#654234', [-9, -24, -1, -23, -6, -20, -10, -20], null);
-  }
-  for (const s of [-1, 1]) {
-    g.save();
-    g.scale(s, 1);
-    p(ink, [1, -27, 10, -31, 8, -25, 3, -24], null);
-    if (t % 4.7 > 0.09 || necro) {
-      p(race === 'dreadborn' && !necro ? '#ffb347' : race === 'tidekin' ? '#7ff6ff' : c, [2, -27, 8, -29, 7, -26, 3, -25], null);
-      oval(5.5, -27, 1.25, 0.95, '#fff');
-    }
-    if (fem)
-      p(ink, [2, -29, 9, -32.5, 11, -32, 9.5, -31, 3, -28], null); // lashes
-    else p(ink, [1, -31, 10, -33.5, 10.5, -32, 1.5, -29.6], null); // a heavier brow
-    g.restore();
-  }
-  if (warrior) {
-    p(ramp(-2, -41, 5, 14, '#fffbbd', gold, '#96511d'), [-3, -42, 0, -47, 3, -42, 2, -25, 0, -22, -2, -26], ink, 0.85);
-    for (const s of [-1, 1]) p(trim, [s * 10, -32, s * 16, -37, s * 13, -27, s * 10, -24], ink, 0.8);
-  }
-  if (a.raceId === 'stonekin') {
-    p('#3b3547', [-9, -29, -6, -23, -8, -21, -5, -18, -6, -22, -5, -24], null);
-    // Cracks that glow faintly, like embers under the stone.
-    g.strokeStyle = '#7fe0ff' + (Math.sin(t * 2) > 0 ? 'cc' : '88');
-    g.lineWidth = 0.9;
-    g.beginPath();
-    g.moveTo(7, -22);
-    g.lineTo(9, -19);
-    g.lineTo(8, -16);
-    g.stroke();
-  }
-  if (race === 'tidekin') for (const y of [-21, -18.5]) p('#2a6f78', [6, y, 10, y - 1, 10, y - 0.2, 6, y + 0.8], null); // gills
-  if (fem && !necro && !stalker) {
-    // Locks that frame the face and fall to the shoulders, out from under any helm or hood.
-    const sway = Math.sin(t * 3.2) * 1.2;
-    p(hair, [-13, -32, -16, -20, -15 + sway, -6, -11 + sway, -3, -10, -15, -9, -27], ink, 0.8);
-    p(hair, [13, -32, 16, -20, 15 + sway, -7, 11.5 + sway, -4, 10.5, -15, 9, -27], ink, 0.8);
-    p('#ffffff30', [-13, -28, -14, -14, -12, -14], null);
-  }
-  if (race === 'vulpin') p('#f3e6d4', [-7, -21, 0, -15, 7, -21, 4, -16, 0, -14, -4, -16], null); // a white muzzle
-  g.restore();
-  raceCrown(g, b, v, skin);
-}
-// What grows from the top of the head, drawn over the helm: fox ears, a crown of leaves, a stone crest.
-function raceCrown(g, b, v, skin) {
-  const { p } = b,
-    { race, t } = v;
-  if (race === 'vulpin')
-    for (const s of [-1, 1]) {
-      const twitch = s > 0 && t % 3.1 < 0.12 ? 2 : 0;
-      p(skin, [s * 4, -40, s * (9 + twitch), -55, s * 15, -38]);
-      p('#f3e6d4', [s * 6.5, -41, s * (9.4 + twitch), -51, s * 12.5, -40], null);
-    }
-  if (race === 'sylvan')
-    for (let i = -2; i <= 2; i++) {
-      const x = i * 5,
-        y = -44 + Math.abs(i) * 2.5;
-      g.save();
-      g.translate(x, y);
-      g.rotate(i * 0.35 + Math.sin(t * 2 + i) * 0.08);
-      p(i % 2 ? '#7fbf4f' : '#b7d86a', [0, 2, -3, -3, 0, -8, 3, -3], ink, 0.6);
-      g.restore();
-    }
-  if (race === 'stonekin')
-    for (const [x, y, r] of [
-      [-6, -45, 3],
-      [1, -47, 3.6],
-      [7, -44, 2.6],
-    ])
-      p('#8f8d99', [x - r, y + 1, x - r * 0.4, y - r, x + r * 0.6, y - r * 0.8, x + r, y + 1], ink, 0.7);
-}
-// Behind the head: the Tidekin's fan-shaped fins.
-function raceEars(g, b, v) {
-  const { p } = b,
-    { race, t } = v;
-  if (race !== 'tidekin') return;
-  for (const s of [-1, 1]) {
-    const flap = Math.sin(t * 2.4 + s) * 1.5;
-    p('#3fa4ad', [s * 10, -32, s * 22, -40 + flap, s * 25, -31, s * 22, -22 - flap, s * 11, -22]);
-    for (const y of [-35, -30, -25]) p('#bff3ef66', [s * 12, -28, s * 23, y, s * 23, y + 1.2], null);
-  }
 }
 // A tail behind the body: the Vulpin's bushy brush with a white tip, the Dreadborn's spaded whip.
 function tail(g, b, v) {
@@ -349,8 +125,9 @@ function weapon(g, b, v) {
   const form = v.ranger ? 'bow' : a.look?.mainhand?.weapon;
   if (form === 'chalice' || (v.hemo && !form)) {
     g.save();
-    g.translate(20, 7);
-    g.rotate(-0.25 + Math.sin(t * 2) * 0.09);
+    // Pivot about the stem. Let the levitating gem drift away from the face.
+    g.translate(17, 3.5);
+    g.rotate(0.31 + Math.sin(t * 2) * 0.055);
     p(
       ramp(-5, -12, 10, 9, '#ffdf9c', '#902a4a', '#341835'),
       [-7, 5, -2, 1, -2, -6, -8, -9, -11, -18, 11, -18, 8, -9, 2, -6, 2, 1, 7, 5],
@@ -386,6 +163,8 @@ function weapon(g, b, v) {
     const { grip, pull, span, tip, string, reload } = frame;
     const lacquer = a.look?.mainhand?.rarity === 'Poor' ? '#a26035' : blade;
     g.translate(grip, 0);
+    // Fit the recurved tips and full arrow on the creator's dais, anchored at the glove.
+    if (a.posedForPortrait) g.scale(0.8, 0.8);
     bowString(g, frame, c);
     for (const d of [-1, 1]) {
       g.save();
@@ -475,6 +254,37 @@ function coat(g, b, v) {
     { run, t, cloth, light, trim } = v;
   const tail = -23 - run * 16 + Math.sin(3 * t) * 3,
     hem = 13 - run * 10 + Math.sin(t * 4);
+  if (v.fem) {
+    const flutter = Math.sin(t * 3.7) * 1.52;
+    p(ramp(-15, -19, 5, 32, light, cloth, '#241434'), [
+      -13,
+      -18,
+      11,
+      -19,
+      14,
+      hem - 1,
+      10 + flutter,
+      hem + 4,
+      3,
+      hem - 4,
+      -1,
+      hem - 1,
+      -7,
+      hem - 7,
+      tail + 8,
+      hem + 4,
+      tail - 3,
+      hem + 5,
+      tail + 1,
+      hem - 3,
+      tail - 4,
+      hem - 2,
+    ]);
+    p(trim, [tail - 1, hem + 2, tail + 8, hem + 1, -6, hem - 8, tail + 8, hem + 3, tail - 2, hem + 4], null);
+    p(trim, [12, hem - 4, 10 + flutter, hem - 1, 4, hem - 6, 10 + flutter, hem + 2], null);
+    p('#fffed533', [-13, -14, -10, -16, tail + 4, hem - 2], null);
+    return;
+  }
   p(ramp(-16, -19, 9, 32, light, cloth, '#271329'), [
     -13,
     -18,
@@ -509,7 +319,19 @@ function pauldron(g, b, v, s) {
   g.translate(s * (warrior ? 16 : 14) * (v.fem ? 0.88 : 1.04), -14);
   g.scale(s * (stalker ? 0.82 : 1) * narrow, (stalker ? 0.84 : 1) * narrow);
   if (necro || stalker) p(trim, [-4, -4, 4, -15, 4, -5, 11, -9, 9, -1]);
-  const plate = dye(a, 'hands', steel);
+  const plate = dye(a, 'shoulders', steel);
+  if (v.fem) {
+    // Layered, swept-back scales sit outside the face even on the short Stonekin rig.
+    const tone = ramp(-4, -10, 3, 18, glint, plate, ink);
+    p(tone, [-4, -4, 7, -6, 16, -9, 12, 6, 4, 12, -4, 9]);
+    p(trim, [-4, 6, 7, 4, 14, -1, 12, 5, 4, 10, -3, 8], ink, 0.92);
+    p(tone, [-5, -6, 2, -10, 11, -6, 16, -10, 13, -1, 5, 5, -4, 3]);
+    p('#ffffe8c4', [-4, -6, 2, -9, 8, -7, 1, -7], null);
+    p(cloth, [-4, -3, 4, -6, 9, -3, 5, 1, 0, 1], null);
+    jewel(3, -2, 2.55, c);
+    g.restore();
+    return;
+  }
   p(ramp(-2, -10, 5, 19, glint, plate, ink), [-7, 4, -7, -5, 0, -10, 8, -7, 13, 3, 10, 7, 4, 10, -4, 9]);
   p(ramp(0, 0, 4, 12, trim, '#8c5931'), [-6, 2, 4, 5, 13, 1, 13, 5, 5, 9, -5, 6], ink, 0.8);
   p('#ffffffc9', [-6, -5, 0, -9, 8, -6, 0, -7], null);
@@ -517,6 +339,118 @@ function pauldron(g, b, v, s) {
   jewel(3, -1, 2.6, c);
   g.restore();
 }
+// The two outfits share equipment tints. One uses a short travelling coat, braces and a
+// square buckle. The other wraps across the waist with split tails, a sash and a brooch.
+function outfit(g, b, v) {
+  const { a, cloth, fem, dye: accent, steel, glint, light, trim, ranger, stalker, necro, mage, t, run } = v;
+  const { p, ramp, oval, jewel } = b;
+  const plain = a.look?.chest?.rarity === 'Poor' || !a.look?.chest;
+  const vest = plain ? '#7c5238' : dye(a, 'chest', steel);
+  const belt = plain ? '#543040' : '#291b33';
+  const edge = plain ? '#efce85' : trim;
+  const mail = ramp(-12, -12, 9, 19, plain ? '#c29865' : glint, vest, '#2a1830');
+  const lining = ramp(-5, -7, 8, 20, accent, cloth, ink);
+  const cape = ramp(-10, -14, 7, 14, light, cloth, ink);
+  const robes = mage || necro;
+  const wind = Math.sin(t * 3) * 1.35 - run * 7;
+  const hem = robes ? 15 : stalker ? 9 : ranger ? 11 : 10;
+  if (fem) {
+    // Split coat opens over the leading knee. Tail tips swing independently of the torso.
+    p(mail, [
+      -15,
+      -14,
+      -8,
+      -18,
+      10,
+      -18,
+      14,
+      -12,
+      10,
+      -6,
+      11,
+      1,
+      17 + wind,
+      hem - 2,
+      11 + wind,
+      hem + 1,
+      4,
+      5,
+      -8,
+      hem,
+      -17 + wind,
+      hem + 1,
+      -10,
+      -1,
+    ]);
+    p(
+      lining,
+      [-10, -7, 11, -10, 9, -1, 14 + wind, hem - 1, 5, hem + 1, 0, 4, -5, hem - 1, -15 + wind, hem + 3, -10, 1],
+      ink,
+      0.9,
+    );
+    p(edge, [-12 + wind, hem, -4, hem - 4, 0, 2, -3, hem, -15 + wind, hem + 3], ink, 0.5);
+    p(edge, [1, 4, 6, hem - 1, 14 + wind, hem - 3, 14 + wind, hem - 1, 5, hem + 1], ink, 0.5);
+    p(mail, [-12, -14, 10, -15, 12, -7, 9, 0, -10, 1, -13, -7], ink, 0.9);
+    p(cape, [-13, -16, 1, -11, 13, -17, 11, -11, -6, -4, -13, -9], ink, 0.84);
+    p(edge, [-12, -12, -6, -6, 11, -12, 9, -9, -6, -4, -12, -10], null);
+    p(belt, [-10, -5, 11, -1, 10, 3, -11, 0], ink, 0.9);
+    p(accent, [-12, 0, 10, -6, 11, -3, -10, 2], ink, 0.76);
+    p(cape, [-11, -2, -14, 5, -20 + wind, 11, -16 + wind, 11, -17 + wind, 15, -8, 8, -7, 0], ink, 0.84);
+    jewel(-6, -1, 2.7, edge);
+    oval(6, -1, 1, 1, edge);
+  } else {
+    p(mail, [-18, -14, -9, -19, 9, -18, 17, -14, 13, -4, 16, 7, 9, 8, 0, 6, -12, 9, -16, 5, -13, -4]);
+    p(lining, [-7, -14, 7, -13, 8, 3, robes ? 15 : 8, hem - 3, 1, hem + 2, robes ? -16 : -9, hem - 3], ink, 0.9);
+    p(accent, [-5, 4, 5, 4, 6, hem - 4, 0, hem, -6, hem - 4], null);
+    p(edge, [-6, hem - 6, 0, hem - 3, 6, hem - 6, 6, hem - 4, 0, hem, -6, hem - 4], null);
+    p(cape, [-16, -18, 2, -13, 15, -17, 13, -10, 5, -6, -10, -8], ink, 1);
+    p(belt, [-13, -16, -8, -17, 11, -1, 6, 2], ink, 1);
+    p(edge, [-11, -12, 9, 1, 5, 1], null);
+    p(belt, [-14, -3, 1, -2, 13, -4, 13, 1, 0, 3, -14, 2], ink, 1);
+    p(edge, [-3, -3, 4, -3, 4, 3, -3, 3], ink, 0.8);
+    p(ink, [-1.4, -1.3, 2.3, -1.3, 2.3, 1.3, -1.4, 1.3], null);
+    p(edge, [0, -0.4, 4, -0.4, 4, 0.5, 0, 0.5], null);
+    for (const s of [-1, 1]) oval(s * 7.8, -0.3, 1, 1, edge);
+    p(vest, [-15, -3, -8, -2, -9, 5, -15, 5], ink, 0.9);
+    p(edge, [-15, -2, -8, -1, -8, 0, -15, 0], null);
+    oval(-11.5, 0.5, 0.9, 0.9, edge);
+  }
+}
+function boots(g, b, v, face, step, phase) {
+  const { p, ramp, oval } = b,
+    { a, turn, fem, run, glint, trim } = v;
+  const leather = dye(a, 'boots', dye(a, 'legs', '#62402f'));
+  const cloth = dye(a, 'legs', '#322636');
+  const stance = (fem ? 6.55 : 9.1) - turn * 1.4;
+  for (const s of [1, -1]) {
+    const stride = step * s;
+    const dx = s * stance + turn * stride * (fem ? 10 : 8.8) + (fem ? 1 - run : 0);
+    const dy =
+      18 - Math.max(0, s * Math.cos(phase)) * run * (fem ? 8 : 6.5) + Math.sin(face) * stride * 3 - (fem && s < 0 ? 0.85 : 0);
+    const kneeX = 0.5 * (s * 7 + dx) + (fem ? 1.7 : 0.8);
+    p(cloth, [s * 6 - 5, -3, s * 6 + 6, -3, kneeX + 5, 8, dx + 4, dy - 3, dx - 5, dy - 4, kneeX - 5, 8]);
+    g.save();
+    g.translate(dx, dy);
+    g.rotate(-stride * (fem ? 0.32 : 0.23));
+    g.scale(s < 0 && turn < 0.65 ? -1 : 1, 1);
+    const boot = ramp(-6, -12, 7, 13, glint, leather, ink);
+    if (fem) {
+      p(boot, [-4.3, -13, 5, -12, 4, -6, 9, -3, 8, 0, 3, 1, -4, 1, -5, -3]);
+      p(v.dye, [-5, -14, 6, -12, 5, -9, -5, -10], ink, 0.86);
+      p('#18111d', [-4.5, -1, 9, -1, 8, 1, -5, 1], null);
+      p('#ffdf9955', [-3, -9, -1, -8, -2, -2], null);
+      oval(3, -10.5, 0.95, 0.95, trim);
+    } else {
+      p(boot, [-6, -12, 5, -11, 5, -6, 9, -5, 10, -2, 9, 1, -6, 1, -7, -2]);
+      p('#191321', [-6, -1, 10, -1.5, 9, 1, -6, 1], null);
+      p(v.dye, [-7, -11.5, 5.5, -10.5, 6, -7, -7, -8], ink, 0.85);
+      p('#ffeedb77', [1, -5, 6, -5, 8, -3, 3, -3.5], null);
+      oval(2, -9, 0.92, 0.92, trim);
+    }
+    g.restore();
+  }
+}
+
 // A quiver of fletched arrows across the ranger's back.
 function quiver(g, b, v) {
   const { p, ramp } = b;
@@ -550,7 +484,7 @@ export function paintHero(g, a, time, pose, dead = false) {
     t = time,
     phase = (a.walkCycle || 0) * 0.52,
     step = run * Math.sin(phase),
-    bob = Math.abs(step) * 3,
+    bob = Math.abs(step) * (a.bodyId === 'female' ? 2.48 : 3.18),
     swing = dead ? 0 : Math.min(1, (a.swordSwing || 0) / 0.24),
     strike = id === 'ranger' ? 0 : Math.sin(swing * Math.PI),
     c = CLASS_DEFS[id]?.color || gold;
@@ -590,7 +524,7 @@ export function paintHero(g, a, time, pose, dead = false) {
   const wristHeight = -4 - 1.4 * Math.abs(Math.sin(a.walkCycle || 0)) * run;
   const glide = casting ? Math.sin(swing * Math.PI) * 4 : 0;
   function sword() {
-    if (dead) return;
+    if (dead || a.portraitStill) return;
     g.save();
     g.translate(0, wristHeight);
     g.rotate(angle);
@@ -646,60 +580,26 @@ export function paintHero(g, a, time, pose, dead = false) {
       jewel(10, -8, 4, '#ff1b44');
       g.restore();
     }
-  if (Math.sin(pose) < -0.73) sword();
+  const behind = Math.sin(pose) < -0.73 || (back && a.posedForPortrait);
+  if (behind) sword();
   if (v.ranger && !back) quiver(g, b, v);
   if (!back) tail(g, b, v);
   if (!back) coat(g, b, v);
-  for (const s of [1, -1]) {
-    const stride = step * s,
-      dx = s * (8 - turn * 2) + turn * stride * 9,
-      dy = 18 - Math.max(0, s * Math.cos(phase)) * run * 7 + Math.sin(face) * stride * 3;
-    const leather = dye(a, 'boots', dye(a, 'legs', '#543548'));
-    p('#251f30', [s * 7 - 6, -3, s * 7 + 6, -3, dx + 5, dy - 4, dx - 5, dy - 4]);
-    g.save();
-    g.translate(dx, dy);
-    g.rotate(-stride * 0.25);
-    // Cuffed boots with a rounded toe turned out in the direction of the stride.
-    g.scale(s < 0 && turn < 0.65 ? -1 : 1, 1);
-    p(ramp(-5, -11, 10, 12, glint, leather, ink), [-5.8, -11, 5, -11, 5, -6, 8, -5, 9, -2, 8, 1, -5, 1, -6, -2]);
-    p('#16111d', [-5.5, -1, 9, -1.5, 8, 1, -5, 1], null);
-    p(ramp(-5, -11, 11, 0, leather, v.dye, leather), [-6, -11.5, 5, -10.5, 5.7, -7.7, -6, -8.5], ink, 0.7);
-    p('#fff6da5c', [2, -5.5, 6, -4.8, 7, -3.4, 4, -4], null);
-    oval(3, -9, 0.8, 0.8, trim);
-    g.restore();
-  }
-  // Female heroes are narrower in the shoulders with a waist; male heroes a little broader.
+  boots(g, b, v, face, step, phase);
+  // Body rig and head dimensions are independent. Gear never moves a hand away from its grip.
   const breadth = width * (v.stalker ? 0.91 : 1) * (v.fem ? 0.9 : 1.04);
   g.save();
   const brace = v.bow ? v.bow.pull * 0.12 - v.bow.kick * 0.24 : 0;
-  const bodyX = strike * 4 + run * 1.5 + brace * 9,
-    bodyY = -bob + 1.1 * Math.sin(t * 3.1),
-    lean = run * 0.095 + strike * 0.13 + step * 0.045 + brace;
+  const rest = (1 - run) * (1 - strike),
+    breath = Math.sin(t * (v.fem ? 2.96 : 2.52));
+  const bodyX = strike * (v.fem ? 4.7 : 3.8) + run * 1.5 + brace * 9 + (v.fem ? -1.15 * rest : 0),
+    bodyY = -bob + (v.fem ? 0.84 : 1.09) * breath,
+    lean = run * (v.fem ? 0.13 : 0.085) + strike * 0.13 + step * (v.fem ? 0.065 : 0.04) + brace + (v.fem ? -0.05 : 0.023) * rest;
   g.translate(bodyX, bodyY);
   g.rotate(lean);
   g.scale(breadth, 1);
-  // Cuirass, split tabard and a heavy belt.
-  const plate = a.look?.chest?.rarity === 'Poor' || !a.look?.chest ? '#745443' : dye(a, 'chest', steel);
-  p(
-    ramp(-8, -24, 14, 25, glint, plate, ink),
-    v.fem
-      ? [-13, -16, 0, -22, 13, -16, 9, -4, 15, 7, 0, 9, -15, 7, -9, -4]
-      : [-14, -16, 0, -23, 14, -16, 11, 0, 16, 7, 0, 9, -16, 7, -11, 0],
-  );
-  p(
-    ramp(-7, -6, 12, 19, light, v.dye, ink),
-    [-6, -7, 6, -7, v.mage || v.necro ? 15 : 6, 10, 1, v.mage || v.necro ? 16 : 13, v.mage || v.necro ? -16 : -6, 10],
-    ink,
-    0.8,
-  );
-  p(v.dye, [-4, 8, 0, 10, 4, 8, 4, 9, 0, 11.3, -4, 9], null);
-  p(trim, [-13, -12, 1, -6, 13, -12, 12, -9, 1, -3, -13, -9], null);
-  p('#432633', [-11, -2, 11, -2, 11, 3, -11, 3]);
-  jewel(1, 0, 3, trim);
-  p(ramp(-11, -23, 8, 10, light, v.cloth), [-14, -21, 14, -21, 11, -16, 0, -10, -13, -15]);
-  if (back) coat(g, b, v);
-  if (v.ranger && back) quiver(g, b, v);
-  if (back) tail(g, b, v);
+  outfit(g, b, v);
+
   for (const s of [1, -1]) {
     g.save();
     g.translate(s * 17, -10);
@@ -716,8 +616,9 @@ export function paintHero(g, a, time, pose, dead = false) {
       };
     }
     if (s < 0) {
-      const idleX = step * 5 - 1,
-        idleY = 12 + Math.sin(t * 3) * 1.3 - (casting ? strike * 18 : 0);
+      const hip = v.fem && !v.stalker && !a.look?.offhand && !(v.warrior && a.look?.shoulders) ? rest : 0;
+      const idleX = step * 5 - 1 + hip * 7,
+        idleY = 12 + breath * 1.3 - (casting ? strike * 18 : 0) - hip * 3.7;
       if (drawing) {
         // Reach for the nock, then lower the free arm in an arc after release.
         const hold = v.bow.hold;
@@ -725,27 +626,51 @@ export function paintHero(g, a, time, pose, dead = false) {
         hand.y = idleY + (hand.y - idleY) * hold - Math.sin(hold * Math.PI) * 4;
       } else hand = { x: idleX, y: idleY };
     }
-    const elbowX = hand.x * 0.46 + 4 * s;
+    const elbowX = hand.x * 0.46 + (s < 0 && v.fem && !drawing ? 4 + rest * 9 : 4) * s;
     const elbowY = hand.y * 0.44 + (drawing && s < 0 ? 2 : 5);
     g.beginPath();
     g.moveTo(0, 0);
     g.quadraticCurveTo(elbowX, elbowY, hand.x, hand.y);
     g.strokeStyle = ink;
-    g.lineWidth = 9;
+    g.lineWidth = v.fem ? 8.7 : 10.6;
     g.lineCap = 'round';
     g.stroke();
     g.strokeStyle = v.cloth;
-    g.lineWidth = 6;
+    g.lineWidth = v.fem ? 6.1 : 7.9;
     g.stroke();
-    oval(hand.x, hand.y, 6, 6, ink);
-    oval(hand.x, hand.y - 1, 5, 4.5, ramp(hand.x, hand.y - 6, 1, 9, glint, steel, ink));
+    // Wrists turn with the forearm, even while the bow string is travelling.
+    g.translate(hand.x, hand.y);
+    g.rotate(Math.atan2(elbowX - hand.x, hand.y - elbowY));
+    const glove = dye(a, 'hands', a.look?.hands ? steel : '#70442f');
+    const cuff = ramp(-5, -7, 8, 7, glint, glove, ink);
+    if (v.fem) {
+      p(cuff, [-4, -3, -6, -8, 1, -6, 5, -9, 4, -2], ink, 1);
+      p(trim, [-5, -6, 1, -4, 5, -7, 3, -4, 1, -3, -4, -4], null);
+    } else {
+      p(cuff, [-5, -2, -6, -7, 5, -7, 5, -2], ink, 1);
+      p(trim, [-6, -7, 5, -7, 5, -6, -6, -6], null);
+    }
+    g.scale(s * (v.fem ? 0.83 : 1), v.fem ? 0.85 : 1);
+    p(ramp(-4, -6, 5, 10, glint, glove, ink), [-5, -3, -2, -5, 4, -4, 5, 1, 3, 5, -3, 5, -5, 2], ink, 1.36);
+    p(glove, [-4, -3, -6, -2, -6, 1, -3, 2, -1, 0], ink, 0.86);
+    p('#fff0ba85', [-3, -3, -1, -4, 3, -3, 3, -2, 1, -2, 0, -3, -2, -2], null);
+    p('#140f2566', [0, 1, 1, 4, 0, 4, 0, 1, 3, 1, 3, 4, 2, 4], null);
     g.restore();
     if (s > 0) pauldron(g, b, v, s);
   }
+  // In rear view the coat covers the arms crossing the torso.
+  if (back) {
+    coat(g, b, v);
+    if (v.ranger) quiver(g, b, v);
+    tail(g, b, v);
+  }
   g.save();
   g.translate(2 * turn, -0.8 * Math.sin(t * 3));
-  g.rotate(-step * 0.042);
-  head(g, b, v);
+  g.rotate(-step * 0.044 + (v.fem ? 0.062 : -0.029) * rest + 0.015 * breath);
+  const skull = (1 + (width - 1) * 0.34) * (v.fem ? 0.954 : 1.02);
+  g.scale(skull / breadth, 1 + (1 - height) * 0.42);
+
+  faceArt(g, b, v, a.look?.head ? dye(a, 'head', v.warrior ? steel : v.cloth) : null);
   g.restore();
   pauldron(g, b, v, -1);
   if (!v.ranger && (a.look?.offhand || (v.warrior && a.look?.shoulders))) {
@@ -753,14 +678,27 @@ export function paintHero(g, a, time, pose, dead = false) {
     g.save();
     g.translate(-19 + step * 3, 4);
     g.rotate(-0.17 + step * 0.15);
-    p(ramp(-8, -11, 12, 21, '#fff9b7', trim, '#9d5323'), [-10, -7, 0, -11, 10, -7, 8, 5, 0, 14, -8, 6]);
-    p(ramp(-6, -8, 10, 18, light, face, ink), [-8, -5, 0, -8, 7, -5, 6, 4, 0, 10, -6, 5]);
-    jewel(0, 0, 4, trim);
+    const rim = ramp(-8, -11, 12, 21, '#fff9b7', trim, '#9d5323');
+    const edge = ramp(-6, -8, 10, 18, light, face, ink);
+    if (v.fem) {
+      p(rim, [-11, -10, -4, -8, 0, -13, 5, -8, 11, -10, 8, 4, 0, 14, -8, 4]);
+      p(edge, [-8, -7, -3, -5, 0, -9, 4, -5, 8, -7, 5, 3, 0, 10, -5, 3]);
+      p(trim, [-6, -4, 0, -1, 6, -4, 0, 5], null);
+      jewel(0, -1, 3.2, c);
+    } else {
+      p(rim, [-10, -7, 0, -11, 10, -7, 8, 5, 0, 14, -8, 6]);
+      p(edge, [-8, -5, 0, -8, 7, -5, 6, 4, 0, 10, -6, 5]);
+      jewel(0, 0, 4, trim);
+    }
     g.restore();
   } else if (v.stalker) {
-    p(silver, [-16, 0, -35, -14, -27, -3, -17, 4], c);
+    g.save();
+    g.translate(-17 + step * 4, 1 + breath);
+    g.rotate(v.fem ? 0.27 - 0.6 * strike : -0.07 + 0.4 * strike);
+    p(silver, [1, -1, -18, -15, -10, -4, 0, 3], c);
+    g.restore();
   }
   g.restore();
-  if (Math.sin(pose) >= -0.73) sword();
+  if (!behind) sword();
   g.restore();
 }

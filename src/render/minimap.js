@@ -1,11 +1,14 @@
 // The map: painting any part of the world with its signs (the small map in the corner and the atlas share this), and the
+import { atlasRelief, atlasTown, atlasRiver, atlasCrossings, atlasVoyages } from './cartography.js';
 import { chartWreck } from './vesperra.js';
 import { realmChart } from './realmChart.js';
 import { fog } from './survey.js';
 import { survey } from '../core/scout.js';
 import { west, land as islesWest, gate as vault, dock, rooms as seaRooms, shrines, sea } from '../world/tide.js';
 import { outline as outlineWest, roads as seaRoads } from '../world/coast.js';
-import { ridges } from '../world/umbrage.js';
+import { watch } from '../world/umbrage.js';
+import { passes, spineRoute } from '../world/gloam.js';
+import { chartGloam, passIcon } from './gloam.js';
 // dark edges of the screen.
 import { bells, bellDoor } from '../world/belfry.js';
 import { halls, warrenDoor } from '../world/warren.js';
@@ -42,7 +45,7 @@ const SHEET = 2400;
 function sheetLand(g) {
   g.save();
   g.setTransform(1, 0, 0, 1, 0, 0);
-  g.filter = 'brightness(1.45) saturate(0.6) contrast(0.9)';
+  g.filter = 'brightness(1.36) saturate(0.82) contrast(0.87)';
   g.drawImage(
     groundTextures[0],
     0,
@@ -56,8 +59,8 @@ function sheetLand(g) {
   );
   g.filter = 'none';
   // The snow would outshine every sign on it.
-  g.globalCompositeOperation = 'darken';
-  g.fillStyle = '#b9bccb';
+  g.globalCompositeOperation = 'multiply';
+  g.fillStyle = '#e6e6ed';
   g.fillRect(0, 0, g.canvas.width, g.canvas.height);
   g.restore();
 }
@@ -73,14 +76,8 @@ function makeSheet() {
     for (const p of points) g.lineTo(p.x ?? p[0], p.y ?? p[1]);
     g.stroke();
   };
-  for (const [color, w] of [
-    ['#12303f', 190],
-    ['#5fb4d8', 120],
-  ]) {
-    g.strokeStyle = color;
-    g.lineWidth = w;
-    for (const r of rivers) path(r.course);
-  }
+  atlasRelief(g);
+  for (const river of rivers) atlasRiver(g, river);
   for (const [color, w] of [
     ['#2a1f14aa', 110],
     ['#d9bd86', 56],
@@ -89,7 +86,8 @@ function makeSheet() {
     g.lineWidth = w;
     for (const r of roads) path(r.points);
   }
-  for (const { x, y, r, fill, line } of [
+  atlasCrossings(g);
+  for (const town of [
     { ...CITY, fill: '#c9a86a', line: '#4a3418' },
     ...strongholds.map((s) => ({
       x: s.x,
@@ -98,16 +96,11 @@ function makeSheet() {
       fill: s.side === 'sun' ? '#d88a3a' : '#6f62c0',
       line: s.side === 'sun' ? '#5a2416' : '#221e4a',
     })),
-  ]) {
-    g.fillStyle = fill;
-    g.strokeStyle = line;
-    g.lineWidth = 90;
-    g.beginPath();
-    g.arc(x, y, r, 0, 6.283);
-    g.fill();
-    g.stroke();
-  }
+  ])
+    atlasTown(g, town);
   reliefAtlas(g, sheetLand);
+  atlasVoyages(g);
+  chartGloam(g);
   return c;
 }
 
@@ -287,7 +280,7 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
         g.stroke();
       }
       g.restore();
-      chartWreck(g,X,Y,view.scale,names);
+      chartWreck(g, X, Y, view.scale, names);
       for (const h of [dock, ...islesWest, vault]) {
         const x = X(h.x),
           y = Y(h.y);
@@ -349,18 +342,6 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
       );
   }
   if (!pocket && layer === 'ground') {
-    for (const r of ridges) {
-      const a = X(r.x),
-        b = Y(r.y),
-        z = Math.max(2, (85 + r.seed * 36) * view.scale);
-      if (!seen(a, b, z)) continue;
-      g.fillStyle = r.seed > 0.5 ? '#1a1024' : '#4b3a62';
-      g.beginPath();
-      g.moveTo(a - z, b);
-      g.lineTo(a, b - z * 1.6);
-      g.lineTo(a + z, b);
-      g.fill();
-    }
     if (view.scale > 0.045) paintCities(g, X, Y, view.scale, seen);
     for (const p of waypoints)
       put(
@@ -380,13 +361,16 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
             sign(g, x, y, p.vendor ? '◈' : '✦', p.vendor ? '#ffd477' : '#d8ccff', 13),
           );
   }
+  if (!pocket && layer !== 'deep')
+    for (const q of passes) put(q.x, q.y, q.name + ' · Gloamspine crossing', (x, y) => passIcon(g, x, y, q, small ? 0.76 : 1.04));
   for (const f of fights())
     for (const [x, y, color, r = 3, mark] of f.marks?.() || [])
       put(x, y, '', (px, py) =>
         mark ? sign(g, px, py, mark, color, 19) : dot(g, px, py, Math.min(r + (small ? 0 : 1), 12), color),
       );
-  if ((!pocket || pocket==='tide') && layer === 'ground') {
-    for (const [p, m] of questGivers()) if(pocketAt(p.x,p.y)===pocket) put(p.x, p.y, p.name, (x, y) => sign(g, x, y, m, '#ffd23c', small ? 16 : 20));
+  if ((!pocket || pocket === 'tide') && layer === 'ground') {
+    for (const [p, m] of questGivers())
+      if (pocketAt(p.x, p.y) === pocket) put(p.x, p.y, p.name, (x, y) => sign(g, x, y, m, '#ffd23c', small ? 16 : 20));
   }
   // Foes and soldiers, close up only.
   if (view.scale > 0.045)
@@ -395,13 +379,13 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
         put(e.x, e.y, '', (x, y) =>
           dot(g, x, y, e.kind === 'elite' ? 3.4 : 2.2, e.friend ? (e.side === 'sun' ? '#f0a93c' : '#a695ff') : '#ff4a5c'),
         );
-  if (!pocket || pocket==='tide') {
+  if (!pocket || pocket === 'tide') {
     const drawn = [];
     for (const r of records()
       .slice()
       .sort((a, b) => Number(b.active) - Number(a.active))) {
       for (const o of r.points) {
-        if (layerOf(o.y) !== layer || pocketAt(o.x,o.y)!==pocket) continue;
+        if (layerOf(o.y) !== layer || pocketAt(o.x, o.y) !== pocket) continue;
         const px = X(o.x),
           py = Y(o.y);
         if (!seen(px, py) || drawn.some((p) => Math.hypot(px - p.x, py - p.y) < (p.id === r.num ? 14 : 9))) continue;
@@ -443,19 +427,26 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
     g.fillStyle = '#ffe5a0';
     g.fillText(survey.debug ? 'Shift + M   ·   Full reveal ON' : 'Shift + M   ·   Reveal entire map', 12, h - 10);
   }
-  if (pin.at && layerOf(pin.at.y)===layer && pocketAt(pin.at.x,pin.at.y)===pocket && (!pocket || pocket==='tide')) {
+  if (pin.at && layerOf(pin.at.y) === layer && pocketAt(pin.at.x, pin.at.y) === pocket && (!pocket || pocket === 'tide')) {
     g.strokeStyle = pin.at.task ? '#bffff0' : '#ff9cf0';
     g.lineWidth = 2;
     g.setLineDash([5, 5]);
     g.beginPath();
     g.moveTo(X(player.x), Y(player.y));
-    g.lineTo(X(pin.at.x), Y(pin.at.y));
+    if (!pocket && layer !== 'deep') {
+      const route = spineRoute(
+        { x: player.x, y: groundY(player.y) },
+        { x: pin.at.x, y: groundY(pin.at.y) },
+        layer === 'sky' || !watch.open,
+      );
+      for (const q of route) g.lineTo(X(q.x), Y(q.y));
+    } else g.lineTo(X(pin.at.x), Y(pin.at.y));
     g.stroke();
     g.setLineDash([]);
     if (!pin.at.task) dot(g, X(pin.at.x), Y(pin.at.y), 5 + Math.sin(performance.now() / 200), '#ff9cf0');
   }
   for (const s of slots)
-    if (s !== localSlot && !s.sim.dead && layerOf(s.avatar.y)===layer && pocketAt(s.avatar.x, s.avatar.y) === pocket)
+    if (s !== localSlot && !s.sim.dead && layerOf(s.avatar.y) === layer && pocketAt(s.avatar.x, s.avatar.y) === pocket)
       put(s.avatar.x, s.avatar.y, s.name, (x, y) => arrow(g, x, y, s.avatar.face || 0, s.color, 6));
   put(player.x, player.y, '', (x, y) => arrow(g, x, y, player.face || 0, '#ffffff'));
   g.restore();
@@ -468,7 +459,7 @@ const regionNames = () => [
   [3000, 7000, 'SUNLIT PLAINS', '#e6f0b0'],
   [9160, 4110, 'DROWNED HOLLOW', '#b8dfe8'],
   [5600, 1250, 'CRIMSON-FROST ABYSS', '#ff9ab0'],
-  [14600, 8400, 'TWILIGHT MARCHES', '#cdb6ff'],
+  [14000, 7380, 'TWILIGHT MARCHES', '#cdb6ff'],
   [14400, 13330, 'SHADOW WASTES · 60+', '#dab8ff'],
   [20100, 11200, 'PALE EXILE', '#ffffff'],
   [25300, 9300, 'LUMINOUS MYCELIUM', '#9affd6'],
@@ -477,7 +468,7 @@ const regionNames = () => [
   [33600, 8900, 'THE DEATHLESS MARCH', '#b4fff0'],
   [3200, 21650, 'GULLREST ISLE', '#a8fff2'],
   [8700, 20900, 'ASHFALL VALE', '#ffb08a'],
-  [15100, 21000, 'CAIRNMOOR', '#ece6d6'],
+  [14320, 19730, 'CAIRNMOOR', '#ece6d6'],
   [21200, 21400, 'THORNGLADE', '#c6f7a0'],
   [29900, 23300, 'THE CROOKED CLAW', '#ffc98a'],
 ];
@@ -489,6 +480,7 @@ function layCaptions(g, X, Y, scale) {
   const list = [
       ...regionNames().map(([x, y, text, color]) => ['zone', x, y, text, color, clamp(scale * 470, 11, 19), 0]),
       ...fights().flatMap((f) => (f.names?.() || []).map(([x, y, text, color]) => ['place', x, y, text, color, 12, -13])),
+      ...(scale > 0.05 ? passes.map((q) => ['place', q.x, q.y, q.name.toUpperCase(), '#ffe6a2', 12, -22]) : []),
       ['city', CITY.x, CITY.y, CITY.name, '#f5d492', 12, -13],
     ],
     [left, right, top, bottom] = [X(0), X(OVERWORLD_WIDTH), Y(0), Y(world.h)],
@@ -532,8 +524,9 @@ export function fitView(view, w, h) {
   return view;
 }
 export const mapCentre = () => ({ x: player.x, y: groundY(player.y) });
-export const onMap = () => ['', 'tide'].includes(pocketAt(player.x,player.y)) &&
-  (!pin.at || (pocketAt(pin.at.x,pin.at.y) === pocketAt(player.x,player.y) && layerOf(pin.at.y)===layerOf(player.y)));
+export const onMap = () =>
+  ['', 'tide'].includes(pocketAt(player.x, player.y)) &&
+  (!pin.at || (pocketAt(pin.at.x, pin.at.y) === pocketAt(player.x, player.y) && layerOf(pin.at.y) === layerOf(player.y)));
 
 // ---- The dark edges of the screen ------------------------------------------------------------------------------------------------
 let vignetteCache = null;

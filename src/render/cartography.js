@@ -1,0 +1,253 @@
+// Engraved features for the atlas, painted only when the terrain sheet is baked.
+import { hash2, terrainNoise } from '../core/math.js';
+import { world, OVERWORLD_WIDTH as width, southBorder } from '../core/constants.js';
+import { ferries } from '../world/homelands.js';
+import { bridges } from '../world/rivers.js';
+import { regionAt } from '../world/regions.js';
+import { trees } from '../world/map.js';
+const tau = Math.PI * 2;
+function poly(g, col, ...ps) {
+  g.beginPath();
+  for (const [x, y] of ps) g.lineTo(x, y);
+  g.closePath();
+  g.fillStyle = col;
+  g.fill();
+}
+function oval(g, x, y, w, h, col, stroke = 0) {
+  g.beginPath();
+  g.ellipse(x, y, w, h, 0, 0, tau);
+  if (stroke) {
+    g.lineWidth = stroke;
+    g.strokeStyle = col;
+    g.stroke();
+  } else {
+    g.fillStyle = col;
+    g.fill();
+  }
+}
+const groves = {
+  forest: ['#102934', '#245343', '#679956'],
+  pale: ['#435674', '#8298af', '#f1f4e6'],
+  glade: ['#102834', '#308052', '#b1b55f'],
+  plains: ['#354033', '#6a8f46', '#d2cd65'],
+  abyss: ['#372137', '#752946', '#cc4861'],
+  cairn: ['#352f40', '#686772', '#c5b398'],
+  spore: ['#102237', '#216c70', '#64d495'],
+};
+function grove(g, x, y, style) {
+  const palette = groves[style];
+  if (!palette) return;
+  const [dark, middle, lite] = palette;
+  g.save();
+  g.translate(x, y);
+  g.globalAlpha = 0.75;
+  for (let k = 0; k < 3; k++) {
+    const u = k === 0 ? 0 : k === 1 ? -85 : 80,
+      v = k === 0 ? -94 : 0,
+      h = 132 + hash2(x + k, y) * 132;
+    oval(g, u, v, 104, 38, '#1214228a');
+    if (style === 'spore') {
+      g.fillStyle = '#9bdbbf';
+      g.fillRect(u - 20, v - h * 0.68, 40, h * 0.66);
+      oval(g, u, v - h * 0.55, 98, 58, dark);
+      oval(g, u, v - h * 0.69, 86, 58, middle);
+      oval(g, u - 16, v - h * 0.78, 55, 33, lite);
+    } else {
+      poly(
+        g,
+        dark,
+        [u - 100, v],
+        [u - 55, v - h * 0.37],
+        [u - 72, v - h * 0.33],
+        [u, v - h],
+        [u + 81, v - h * 0.3],
+        [u + 55, v - h * 0.35],
+        [u + 96, v],
+        [u, v + 26],
+      );
+      poly(g, middle, [u - 62, v - 16], [u, v - h], [u + 36, v - 19]);
+      poly(g, lite, [u - 65, v - h * 0.32], [u, v - h], [u + 31, v - h * 0.61], [u, v - h * 0.68]);
+    }
+  }
+  g.restore();
+}
+// The same peaks, tree cover and snow as in the field, reduced to ink symbols.
+export function atlasRelief(g) {
+  g.save();
+  const cols = width / 370,
+    rows = world.h / 320;
+  for (let i = 0; i < cols; i++)
+    for (let j = 0; j < rows; j++) {
+      const x = 370 * (i + hash2(i, j)),
+        y = 320 * (j + hash2(i, j + 8)),
+        v = terrainNoise(x, y, 1180, 903);
+      if (v < 0.32 || v > 0.77) {
+        g.globalAlpha = 0.18;
+        const hue = v > 0.77 ? '#fff1b2' : '#17263e';
+        oval(g, x, y, 250, 107, hue + '48');
+        g.beginPath();
+        g.strokeStyle = hue;
+        g.lineWidth = 13;
+        g.moveTo(x - 145, y + 27);
+        g.bezierCurveTo(x - 40, y - 80, x + 40, y - 84, x + 145, y - 16);
+        g.stroke();
+      }
+    }
+  g.globalAlpha = 1;
+  const seen = new Set();
+  for (const tree of trees) {
+    const { x, y } = tree,
+      key = Math.floor(x / 450) * 100 + Math.floor(y / 450);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const biome = regionAt(x, y).id;
+    if (biome === 'pale' || hash2(x, y) < 0.75) grove(g, x, y, biome);
+  }
+  g.restore();
+}
+export function atlasRiver(g, course) {
+  const ramp = g.createLinearGradient(0, southBorder - 750, 0, southBorder + 750);
+  ramp.addColorStop(0, '#5cbcd3');
+  ramp.addColorStop(0.35, '#99deea');
+  ramp.addColorStop(0.61, '#f5b560');
+  ramp.addColorStop(1, '#dc613c');
+  g.beginPath();
+  for (let i = 0; i < course.points.length; i += 3) {
+    const p = course.points[i];
+    g.lineTo(p.x, p.y);
+  }
+  for (const [w, col] of [
+    [course.w * 3.1, '#3525396b'],
+    [course.w * 2.4, '#133550'],
+    [course.w * 1.65, course.name === 'The Rimeflow' ? ramp : '#62bfd2'],
+    [course.w * 0.44, '#e4fffa95'],
+  ]) {
+    g.strokeStyle = col;
+    g.lineWidth = w;
+    g.stroke();
+  }
+}
+export function atlasCrossings(g) {
+  for (const b of bridges) {
+    g.save();
+    g.translate(b.x, b.y);
+    g.rotate(Math.atan2(b.ay, b.ax));
+    g.fillStyle = '#392234';
+    g.fillRect(-185, -86, 370, 172);
+    g.fillStyle = '#fcdd94';
+    g.fillRect(-175, -54, 350, 108);
+    g.fillStyle = '#c99555';
+    for (let i = -2; i <= 2; i++) g.fillRect(i * 76 - 14, -53, 28, 106);
+    g.restore();
+  }
+}
+// Only at long range. Streets replace this crenellated settlement when zoomed in.
+export function atlasTown(g, { x, y, r, fill, line }) {
+  g.save();
+  g.translate(x, y);
+  g.scale(r / 1000, r / 1000);
+  oval(g, 92, 155, 960, 838, '#190f27a6');
+  oval(g, 0, 0, 930, 847, line);
+  oval(g, 0, 0, 859, 773, fill);
+  oval(g, 0, 0, 785, 716, '#f8deb6', 45);
+  for (let i = 0; i < 12; i++) {
+    const a = (i * tau) / 12,
+      u = Math.cos(a) * 844,
+      v = Math.sin(a) * 749;
+    oval(g, u, v + 15, 125, 108, line);
+    oval(g, u, v - 20, 92, 76, '#e2c28c');
+  }
+  for (const [u, v, s] of [
+    [0, 130, 1.28],
+    [-400, 330, 0.76],
+    [400, 330, 0.76],
+  ]) {
+    g.save();
+    g.translate(u, v);
+    g.scale(s, s);
+    g.fillStyle = line;
+    g.fillRect(-161, -359, 322, 419);
+    g.fillStyle = '#fff2bd';
+    g.fillRect(-116, -319, 233, 342);
+    g.fillStyle = '#ad7c61';
+    g.fillRect(54, -319, 63, 342);
+    poly(g, line, [-222, -302], [0, -704], [222, -302], [0, -250]);
+    poly(g, fill, [-152, -341], [0, -597], [147, -341], [0, -299]);
+    g.fillStyle = line;
+    g.fillRect(-34, -204, 68, 95);
+    g.restore();
+  }
+  poly(g, line, [-562, 312], [562, 312], [511, 555], [0, 677], [-511, 555]);
+  poly(g, '#f4ce89', [-512, 349], [515, 349], [473, 511], [0, 616], [-473, 511]);
+  g.restore();
+}
+function ship(g, x, y, s) {
+  g.save();
+  g.translate(x, y);
+  g.scale(s, s);
+  const ink = '#152039';
+  oval(g, 0, 109, 302, 75, '#90e7d2a1');
+  poly(g, ink, [-290, 16], [20, 84], [311, -14], [190, 134], [-121, 154]);
+  poly(g, '#b86b47', [-210, 59], [12, 111], [230, 37], [174, 99], [-107, 128]);
+  g.fillStyle = ink;
+  g.fillRect(-8, -320, 23, 411);
+  poly(g, '#ef8755', [0, -312], [-167, -312], [-117, -274], [-168, -253], [0, -253]);
+  poly(g, '#ffebc2', [-31, -236], [-185, -164], [-263, -17], [-26, 31]);
+  poly(g, '#eebb75', [30, -245], [222, -11], [35, 28]);
+  poly(g, '#fff1c8', [32, -240], [164, -49], [32, -3]);
+  g.restore();
+}
+function compass(g, x, y) {
+  g.save();
+  g.translate(x, y);
+  const gold = '#d9ae70',
+    dark = '#152639',
+    light = '#ffebbf';
+  g.globalAlpha = 0.87;
+  for (const [r, w, c] of [
+    [1130, 18, gold],
+    [950, 32, gold],
+    [896, 12, light],
+    [550, 21, gold],
+  ])
+    oval(g, 0, 0, r, r, c, w);
+  for (let i = 0; i < 48; i++) {
+    g.rotate(tau / 48);
+    g.fillStyle = i % 3 ? gold : light;
+    g.fillRect(-13, -1090, 26, i % 3 ? 55 : 101);
+  }
+  for (const i of [1, 3, 5, 7, 2, 4, 6, 0]) {
+    g.save();
+    g.rotate((i * tau) / 8);
+    const r = i % 2 ? 833 : i ? 1260 : 1440;
+    poly(g, dark, [-229, -195], [0, -r - 60], [229, -195], [0, 31]);
+    poly(g, gold, [-180, -181], [0, -r], [173, -181], [0, 0]);
+    poly(g, light, [-181, -181], [0, -r], [0, 0]);
+    if (i === 0) poly(g, '#db694b', [-118, -624], [0, -r], [112, -624], [0, -711]);
+    g.restore();
+  }
+  oval(g, 0, 0, 190, 190, dark);
+  oval(g, 0, 0, 139, 139, gold);
+  oval(g, 0, 0, 78, 78, light);
+  g.fillStyle = light;
+  g.textAlign = 'center';
+  g.font = 'bold 360px Georgia';
+  g.fillText('N', 0, -1530);
+  g.restore();
+}
+export function atlasVoyages(g) {
+  compass(g, 34930, 20630);
+  const jetty = ferries[0];
+  if (jetty) {
+    g.save();
+    g.beginPath();
+    g.moveTo(jetty.x, jetty.y);
+    g.lineTo(jetty.to.x, jetty.to.y);
+    g.strokeStyle = '#ffe2a4';
+    g.lineWidth = 45;
+    g.setLineDash([65, 104]);
+    g.stroke();
+    g.restore();
+    ship(g, jetty.x, (jetty.y + jetty.to.y) * 0.5, 1.17);
+  }
+}

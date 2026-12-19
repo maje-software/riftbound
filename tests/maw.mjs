@@ -1,12 +1,12 @@
 // The Cleansing Maw: the level gate, the choir, every phase of Seraphel, hiding behind pillars, strength by level, the reward.
 // Needs `npm run dev`.   node tests/maw.mjs [baseUrl]     (two players in the raid: tests/factions.mjs --only online)
-import puppeteer from './browser.mjs';
+import puppeteer, { startCampaign } from './browser.mjs';
 
 const base = process.argv.find(a => a.startsWith('http')) || 'http://localhost:5173/';
 const problems = [], check = (c, m) => { if (!c) problems.push(m); };
 const b = await puppeteer.launch({ headless: 'new', defaultViewport: { width: 1280, height: 800 }, protocolTimeout: 240000 });
 const p = await b.newPage(); p.on('pageerror', e => problems.push(`page error: ${e.message}`));
-await p.goto(base + '?seed=12345&manual', { waitUntil: 'load' }); await p.waitForFunction(() => !!window.__riftboundDebug?.peek, { timeout: 60000 }); await p.click('#start');
+await p.goto(base + '?seed=12345&manual', { waitUntil: 'load' }); await p.waitForFunction(() => !!window.__riftboundDebug?.peek, { timeout: 60000 }); await startCampaign(p);
 const r = await p.evaluate(() => {
   const D = window.__riftboundDebug, P = D.peek(), me = P.player, m = P.maw, dt = 1 / 60, out = {};
   const level = n => { me.level = n; me.nextXp = 1e9; me.max = me.hp = 100 + 8 * n; me.shotDamage = 28 + 4 * n; };

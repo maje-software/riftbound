@@ -1,7 +1,7 @@
 // The Lantern Warren: the burrow mouth is on land, E takes you down, each hall wakes its bosses, their warnings hurt
 // whoever stands in them and not those outside, tunnels open one by one, the reward comes once, E takes you back up,
 // and leaving resets it. Needs `npm run dev`.   node tests/warren.mjs [baseUrl]
-import puppeteer from './browser.mjs';
+import puppeteer, { startCampaign } from './browser.mjs';
 
 const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
 const problems = [],
@@ -13,7 +13,7 @@ const p = await b.newPage();
 p.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
 await p.goto(base + '?seed=12345&manual', { waitUntil: 'load' });
 await p.waitForFunction(() => !!window.__riftboundDebug, { timeout: 15000 });
-await p.click('#start');
+await startCampaign(p);
 const r = await p.evaluate(() => {
   const D = window.__riftboundDebug,
     P = D.peek(),

@@ -8,7 +8,7 @@ import { belfryGate, districtAt } from '../world/relief.js';
 import { warrenGate } from '../world/warren.js';
 import { player } from '../core/state.js';
 import { MAW_GATE, pocketAt, world } from '../core/constants.js';
-import { activeQuests, available, BOOK, rewardText, stepOf, story, thingsHere } from '../quests/journey.js';
+import { activeQuests, available, BOOK, huntTarget, rewardText, stepOf, story, thingsHere } from '../quests/journey.js';
 import { personById } from '../quests/people.js';
 import { BANNERS } from '../world/front.js';
 import { war } from '../encounters/war.js';
@@ -88,12 +88,13 @@ function locate(q, s, items) {
       if (s.type === 'slay') return e.kind === 'elite' && e.type === s.foe;
       if (s.deed === 'rare') return e.rare;
       if (s.match === 'soldier') return e.kind === 'soldier' && e.side !== progress().war?.side;
-      return e.kind !== 'soldier' && s.match && (regionAt(e.x, e.y).id === s.match || districtAt(e.x, e.y)?.id === s.match);
+      return huntTarget(s.match, e);
     })
     .sort((a, b) => distance(a) - distance(b))
     .slice(0, 10);
   if (live.length) return live;
   if (s.match === 'soldier') return BANNERS;
+  if (s.match === 'ember') return [personById('hale')].filter(Boolean);
   const at = s.at || grounds[s.match];
   return at ? [{ x: at[0], y: at[1] }] : [];
 }

@@ -331,3 +331,10 @@ Anything placed on the map must pass `landClear()` (`world/city.js`): not in wat
 | Vesperra population and voyages | `quests/book/vesperra.js`, `quests/book/crossroads.js`, `quests/cast/vesperra.js`, `quests/shipwreck.js`, `render/vesperra.js`, `render/wreckfolk.js` |
 | Sky challenges, underground bells and map layers | `world/resonance.js`, `render/aerie.js`, `render/bellworks.js`, `render/realmChart.js` |
 | Towns, roads and peaks | `render/hamlets.js`, `render/bestiary.js`, `render/caravan.js`, `render/highlands.js` |
+
+## Equinox
+
+* `ui/prologue.js` controls the six-scene film, title-screen replay, first solo play and pause. The paintings use `render/chronicle.js` and `render/kingdoms.js`. The original chamber score lives in `audio/score.js`.
+* The mainland and shared shore distance field are in `world/continent.js`. Shore art lives in `render/tidewater.js` and the atlas in `render/cartography.js`. The Gloamspine, its crossings and route guides live in `world/gloam.js` and `render/gloam.js`.
+* `render/heath.js` and `render/understory.js` provide regional variations for trees, rocks and small scenery.
+* In browser tests, accept the origin before choosing a body and starting. Saved characters open at appearance. The shared test launcher marks the story as seen. Use `skipPrologue: false` to test a new viewer.

@@ -156,11 +156,37 @@ export function paintThorns(g, v, rand) {
       }
     }
   }
-  // Snow at the foot.
-  g.fillStyle = '#e8f1fbcc';
-  g.beginPath();
-  g.ellipse(0, 2, 58, 9, 0, 0, 6.283);
-  g.fill();
+  // Windblown patches of rime between the roots.
+  for (const x of [-29, 6, 34]) {
+    const y = 2 + Math.sin(x) * 3;
+    poly(
+      g,
+      '#442436',
+      [
+        [x - 25, y],
+        [x - 16, y - 9],
+        [x + 9, y - 8],
+        [x + 23, y + 2],
+        [x + 9, y + 7],
+        [x - 13, y + 5],
+      ],
+      '#140f22',
+    );
+    poly(g, '#9a94b6', [
+      [x - 25, y],
+      [x - 16, y - 10],
+      [x + 8, y - 9],
+      [x + 19, y - 2],
+      [x + 5, y - 4],
+      [x - 6, y + 1],
+    ]);
+    poly(g, '#d4dfed', [
+      [x - 21, y - 3],
+      [x - 15, y - 10],
+      [x + 9, y - 9],
+      [x - 3, y - 7],
+    ]);
+  }
 }
 
 // Shattered Meridian: the stumps of an old colonnade, some still bearing a broken lintel, fallen drums at their feet.

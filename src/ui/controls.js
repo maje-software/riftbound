@@ -1,4 +1,5 @@
 // Keyboard, mouse and touch input.
+import { beforeAdventure } from './prologue.js';
 import { focus, survey } from '../core/scout.js';
 import { actionKey, relayPointer } from './bindings.js';
 import { saveCampaign } from '../save/campaign.js';
@@ -25,6 +26,11 @@ export const start = () => {
   if (NET.role === 'guest' && NET.myId == null) return; // not joined yet
   // A network guest may already be "started" by the host; the title screen still has to close.
   if (state.started && opening.style.display === 'none') return;
+  if (!state.started && !player.originLocked && beforeAdventure(profile, enterWorld)) return;
+  enterWorld();
+};
+function enterWorld() {
+  const opening = document.getElementById('overlay');
   if (!player.originLocked) {
     if (NET.role === 'guest')
       queueAction({ type: 'character', classId: profile.classId, raceId: profile.raceId, bodyId: profile.bodyId, styleCode: profile.styleCode });
@@ -35,7 +41,7 @@ export const start = () => {
   opening.style.display = 'none';
   opening.setAttribute('aria-hidden', 'true');
   toast(wakeLine(player.raceId));
-};
+}
 const startButton = document.getElementById('start');
 function updateAim(e) {
   input.aimX = e.clientX / zoom;
@@ -61,6 +67,11 @@ export function setupControls() {
   });
   addEventListener('keydown', (e) => {
     if (e.target && e.target.tagName === 'INPUT') return;
+    const overlay = document.getElementById('overlay');
+    if (overlay.classList.contains('watchingPrologue')) return;
+    // A host can already be playing while a guest is creating their hero. Keep native Tab and buttons working.
+    if (overlay.style.display !== 'none' && !overlay.classList.contains('paused') &&
+        (e.key === 'Tab' || (e.target.tagName === 'BUTTON' && e.key !== 'Escape'))) return;
     if (state.started && e.code === 'Space' && focus()) {
       e.preventDefault();
       survey.focus = null;
@@ -76,8 +87,12 @@ export function setupControls() {
       if (!e.repeat && (k === 'enter' || k === ' ' || k === 'escape')) {
         e.preventDefault();
         const resume = document.getElementById('resume');
+        const accept = document.getElementById('acceptOrigin'), back = document.getElementById('backOrigin');
         if (resume) resume.click();
-        else if (k !== 'escape' && !startButton.disabled) start();
+        else if (k === 'escape') {
+          if (back && !back.hidden) back.click();
+        } else if (accept && !accept.hidden) accept.click();
+        else if (!startButton.hidden && !startButton.disabled) startButton.click();
       }
       return;
     }

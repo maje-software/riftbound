@@ -1,4 +1,5 @@
 // Cached cut-paper boughs and leaf clusters, built around each tree's trunk and sunlit side.
+import { species } from './heath.js';
 import { grove } from './highlands.js';
 import { hash2 } from '../core/math.js';
 import { W, canvas } from './canvas.js';
@@ -25,6 +26,10 @@ function build(id, v) {
   const random = () => hash2(17 + v * 47, i++),
     ink = inks[id];
   g.lineJoin = 'round';
+  if (id >= 15) {
+    species(g, id, v, random);
+    return c;
+  }
   if (id >= 10) {
     grove(g, id, v, random);
     return c;

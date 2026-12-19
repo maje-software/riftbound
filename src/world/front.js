@@ -43,7 +43,17 @@ export const FRONT_ROAD = [
   [sun.hold.x + HOLD_R, sun.hold.y],
   [sun.hold.x + HOLD_R + 120, sun.hold.y - 70],
   3,
-  ...BANNERS.map((b) => [b.x, b.y]),
+  // Both armies round River Watch and share the western saddle with the dungeon road.
+  [BANNERS[0].x, BANNERS[0].y],
+  [11360, 9800],
+  [11400, 9220],
+  [11480, 8440],
+  [11810, 8050],
+  [12270, 8170],
+  [12315, 8840],
+  [12470, 9600],
+  [13000, 10390],
+  ...BANNERS.slice(1).map((b) => [b.x, b.y]),
   [moon.hold.x, moon.hold.y + HOLD_R],
   [moon.hold.x, moon.hold.y],
 ];
@@ -75,7 +85,7 @@ export const SIDE_ROADS = [
     [moon.hold.x, moon.hold.y],
     [moon.hold.x - diagonal, moon.hold.y - diagonal],
     [15600, 4500],
-    [far(7750) + 620, far(2550) + 40],
+    [15410, 4460],
   ],
 ];
 

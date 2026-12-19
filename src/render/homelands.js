@@ -1,5 +1,6 @@
 // The homelands' looks: the land of the isles (Gullrest Isle, the Crooked Claw) with their beaches, and every camp's
 // huts, fires, docks and plants, drawn in the depth-sorted pass (render/depth.js).
+import { drawSkerry } from './tidewater.js';
 import { W, H, cam, ctx } from './canvas.js';
 import { depthSource } from './depth.js';
 import { drawContinuousGround } from './ground.js';
@@ -50,8 +51,15 @@ export function drawIsleLand(g, map = null) {
     if (!map && (o.x1 + 400 < cam.x || o.x0 - 400 > cam.x + W || o.y1 + 400 < cam.y || o.y0 - 400 > cam.y + H)) continue;
     g.save();
     g.lineJoin = g.lineCap = 'round';
+    if (o.skerry) {
+      drawSkerry(g, o, !!map);
+      g.restore();
+      continue;
+    }
     if (map) {
-      strokeRuns(g, o, 140, '#caaa76');
+      strokeRuns(g, o, 436, '#1f596b');
+      strokeRuns(g, o, 262, '#3d9094');
+      strokeRuns(g, o, 140, '#c0a26b');
       g.save();
       trace(g, o.pts);
       g.clip();

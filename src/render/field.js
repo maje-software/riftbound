@@ -73,7 +73,9 @@ export function details() {
       g.save();
       g.translate(x, y);
       g.scale(0.7 + seed * 0.4, 0.7 + seed * 0.4);
-      if (id === 'reach') {
+      const pick = hash2(j - 71, i + 159);
+      if (patchColors[id] && pick < 0.5) patch(id, pick, t, seed);
+      else if (id === 'reach') {
         shade(0, 0, 26, 6);
         for (let n = -2; n <= 2; n++) {
           const x = n * 7,
@@ -194,4 +196,49 @@ export function details() {
       }
       g.restore();
     }
+}
+
+// Some of the existing low-detail sites are patches of stone, saplings or fallen leaves instead of repeated rows.
+const patchColors = {
+  forest: ['#183539', '#80a95a'],
+  plains: ['#405538', '#e6bb61'],
+  glade: ['#18352c', '#71af42'],
+  spore: ['#125061', '#65cca5'],
+  shadow: ['#261739', '#aa56a9'],
+  march: ['#272137', '#6da391'],
+  glass: ['#8f5045', '#f7bd7a'],
+  pale: ['#37556c', '#caedff'],
+  abyss: ['#533049', '#e35779'],
+  cinder: ['#402632', '#a94132'],
+  ashfall: ['#49252a', '#c95c34'],
+  cairn: ['#3e4655', '#b7959b'],
+};
+function patch(id, n, t, seed) {
+  const [dark, light] = patchColors[id];
+  if (n < 0.16) {
+    shade(0, 1, 14, 4);
+    for (let j = 0; j < 3; j++) {
+      g.save();
+      g.translate((j - 1) * 9, (j % 2) * 5);
+      g.scale(0.86 + Math.cos(j + seed) * 0.29, 0.75 + 0.32 * Math.cos(n + j));
+      p(dark, [-9, 1], [-5, -8], [3, -11], [10, -3], [7, 2], [-4, 4]);
+      p(light, [-6, -4], [-4, -7], [4, -9], [1, -5]);
+      g.restore();
+    }
+  } else if (n < 0.32) {
+    for (let k = -2; k <= 2; k++) {
+      const x = k * 10,
+        y = Math.sin(seed * 20 + k) * 5;
+      o(x, y, 6, 2, dark, k * 0.52);
+      o(x - 1, y - 1, 4, 1.5, light, k * 0.52);
+    }
+  } else {
+    shade(0, 1, 15, 4);
+    for (let j = -2; j <= 2; j++) {
+      const x = j * 7 + Math.sin(t * 1.7 + seed * 28) * 1.7,
+        y = -14 - Math.cos(j + n) * 7;
+      p(dark, [j * 2, 1], [x * 0.54 - 4, y * 0.46], [x, y], [x * 0.54 + 4, y * 0.42]);
+      p(light, [j * 2, 0], [x * 0.54 - 3, y * 0.46], [x, y]);
+    }
+  }
 }

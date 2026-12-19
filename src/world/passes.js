@@ -1,4 +1,5 @@
 // Cut passes for roads, portals and campaign sites after seeded landmarks have settled.
+import { onSpine, passes } from './gloam.js';
 import { arch, throne, ruins, depth } from './umbrage.js';
 import { port } from './tide.js';
 import { MATRIARCH_DEN, DUNGEON_GATE, MAW_GATE, OVERWORLD_WIDTH, world } from '../core/constants.js';
@@ -93,15 +94,21 @@ export function setupPasses() {
     road.points.forEach((p, i) => i % 6 === 0 && keep.push({ x: p.x ?? p[0], y: p.y ?? p[1], margin: 260 }));
   buildRelief(
     keep.filter((o) => o.y < world.h && o.x <= OVERWORLD_WIDTH && Number.isFinite(o.x)),
-    (x, y, r) => landClear(x, y, r + 70, true),
+    (x, y, r) => !onSpine(x, y, r + 325) && landClear(x, y, r + 70, true),
     addWall,
   );
   enableBorders();
   // The mountains came last: no tree may grow out of one (only its trunk was solid, so they were placed on the slopes).
   const onSlope = new Set();
-  for (let i = trees.length - 1; i >= 0; i--) if (onPeak(trees[i].x, trees[i].y, 12)) onSlope.add(trees.splice(i, 1)[0]);
+  for (let i = trees.length - 1; i >= 0; i--)
+    if (onPeak(trees[i].x, trees[i].y, 12) || onSpine(trees[i].x, trees[i].y, 50)) onSlope.add(trees.splice(i, 1)[0]);
   forgetTrees(onSlope);
   clearTreesOver(arch, 220, 545, 920);
+  // Keep both lantern posts and their pennants visible, even in a dense Moonglass grove.
+  for (const q of passes) {
+    clearTreesOver(q, 175, 205, 184);
+    for (const o of wildDecor) if (Math.abs(o.x - q.x) < 267 && o.y > q.y - 230 && o.y < q.y + 404) o.hidden = true;
+  }
   for (const h of [port, throne, ...ruins]) {
     Object.assign(h, freeSpot(h.x, h.y, 65));
     clearTreesOver(h, 200, 220, 200);
@@ -111,15 +118,28 @@ export function setupPasses() {
     waypoints.push({ id: o.id, name: o.name, ...freeSpot(at.x + 155, at.y + 85, 36) });
   }
   // Chests, lore stones and cows don't hold the coast back: whatever the sea took walks inland to dry ground.
-  for (const o of [...chests, ...discoveries, ...cows]) {
+  for (const o of [...chests, ...discoveries, ...cows, ...waypoints]) {
     if (o.y > world.h) continue;
     const dx = o.x,
       dy = o.y;
     ashore(o, o.r || 30);
+    if (onSpine(o.x, o.y, 58)) {
+      // Existing cache IDs and their guards travel together, never onto a pass, a ledge or a sealed terrace.
+      for (let i = 1; i <= 72; i++) {
+        const radius = 160 + 17 * i,
+          x = o.x + Math.cos(2.4 * i) * radius,
+          y = o.y + Math.sin(2.4 * i) * radius;
+        if (depth(x, y) < 1.13 || onSpine(x, y, 135) || !landClear(x, y, 36) || collides(x, y, 56)) continue;
+        Object.assign(o, { x, y });
+        break;
+      }
+    }
     if (depth(o.x, o.y) < 1.13 && !(o.legacyId >= 3000 && o.legacyId < 3012)) {
       for (let i = 0; i < 96; i++) {
-        const at = freeSpot(11610 - (i % 8) * 115, 12200 + ((o.y + i * 211) % 2400), 52);
-        if (landClear(at.x, at.y, 32) && !collides(at.x, at.y, 28)) {
+        const at = waypoints.includes(o)
+          ? freeSpot(13500 + (i % 8) * 125, 8840 + ((o.y + i * 211) % 1300), 52)
+          : freeSpot(11610 - (i % 8) * 115, 12200 + ((o.y + i * 211) % 2400), 52);
+        if (landClear(at.x, at.y, 32) && !onSpine(at.x, at.y, 95) && !collides(at.x, at.y, 28)) {
           Object.assign(o, at);
           break;
         }
@@ -138,7 +158,9 @@ export function setupPasses() {
       }
   }
   const blocked = (o) =>
-    atSea(o.x, o.y, 28) || peaks.some((p) => Math.abs(o.x - p.x) < p.r + 35 && Math.hypot(o.x - p.x, o.y - p.y) < p.r + 35);
+    onSpine(o.x, o.y, 36) ||
+    atSea(o.x, o.y, 28) ||
+    peaks.some((p) => Math.abs(o.x - p.x) < p.r + 35 && Math.hypot(o.x - p.x, o.y - p.y) < p.r + 35);
   for (const e of enemies)
     if (e.y < world.h && e.x < OVERWORLD_WIDTH && blocked(e)) {
       ashore(e, Math.max(30, e.r || 20));

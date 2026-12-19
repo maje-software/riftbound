@@ -1,6 +1,6 @@
 // Two real browser sessions. The host adjudicates both the consumable and the per-player arena draft.
 import assert from 'node:assert/strict';
-import puppeteer from './browser.mjs';
+import puppeteer, { startCampaign } from './browser.mjs';
 const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
 const i = process.argv.indexOf('--relay'),
   relay = i < 0 ? '' : '&relay=' + encodeURIComponent(process.argv[i + 1]);
@@ -22,7 +22,7 @@ async function enter(b, mp) {
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(base + '?mp=' + mp + '&seed=12345' + relay);
   await p.waitForSelector('#roomInfo .code');
-  await p.click('#start');
+  await startCampaign(p);
   await p.waitForFunction(() => document.querySelector('#overlay').style.display === 'none');
   return p;
 }

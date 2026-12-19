@@ -1,6 +1,6 @@
 // Combat, balancing and interface regression checks, run against Vite with the simulation clock under test control.
 import assert from 'node:assert/strict';
-import puppeteer from './browser.mjs';
+import puppeteer, { startCampaign } from './browser.mjs';
 const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
 const b = await puppeteer.launch({ headless: true, defaultViewport: { width: 1366, height: 768 } });
 try {
@@ -10,7 +10,7 @@ try {
   await p.goto(base + '?manual&seed=12345');
   await p.waitForSelector('[data-class=ranger]');
   await p.click('[data-class=ranger]');
-  await p.click('#start');
+  await startCampaign(p);
   const before = await p.evaluate(async () => {
     const D = __riftboundDebug,
       P = D.peek(),
@@ -158,8 +158,7 @@ try {
   await p.waitForSelector('#itemHoverTip .statLoss', { visible: true, timeout: 5000 });
   assert.ok(await p.$('#itemHoverTip .statGain'));
   await p.goto(base + '?manual&seed=12345&resume=1');
-  await p.waitForSelector('#start');
-  await p.click('#start');
+  await startCampaign(p, { resume: true });
   const after = await p.evaluate(() => {
     const D = __riftboundDebug;
     D.step(1 / 60, 3);

@@ -139,7 +139,12 @@ function titleVideo() {
   video.addEventListener('error', poster, { once: true });
   const sync = () => {
     if (overlay.classList.contains('noVideo')) return;
-    if (overlay.style.display === 'none' || overlay.classList.contains('paused')) video.pause();
+    if (
+      overlay.style.display === 'none' ||
+      overlay.classList.contains('paused') ||
+      overlay.classList.contains('watchingPrologue')
+    )
+      video.pause();
     // A start cut short by a pause is no failure; a refused or impossible one is.
     else if (video.paused) video.play()?.catch((e) => ['NotAllowedError', 'NotSupportedError'].includes(e.name) && poster());
   };
@@ -147,13 +152,13 @@ function titleVideo() {
   sync();
 }
 // The title menu must fit a maximized window without a scroll bar. Its spacing already follows the window's height
-// (tapestry.css); a window shorter still shrinks the whole menu (CSS zoom keeps its proportions), down to FIT_MIN, below
+// (atelier.css); a window shorter still shrinks the whole menu (CSS zoom keeps its proportions), down to FIT_MIN, below
 // which it scrolls. Narrow screens get a one-column menu made to scroll, and the pause menu reuses the card: neither shrinks.
 const FIT_MIN = 0.7;
 function fitTitle() {
   const overlay = document.getElementById('overlay'),
     card = document.getElementById('card'),
-    wide = matchMedia('(min-width: 731px)');
+    wide = matchMedia('(min-width: 841px), (min-width: 731px) and (orientation: landscape)');
   if (!overlay || !card) return;
   const fit = () => {
     card.style.zoom = '';
@@ -186,6 +191,7 @@ export function setupLobby() {
     err = document.getElementById('lobbyError');
   if (!nameEl) return;
   nameEl.value = profile.name;
+  nameEl.placeholder = 'Hero name';
   document.getElementById('sub').textContent = '';
   const sparks = document.querySelector('.sparks');
   for (let i = 0; i < 32; i++) {
@@ -218,8 +224,9 @@ export function setupLobby() {
   if (NET_PARAMS.get('mp')) {
     document.getElementById('onlineMenu').style.display = 'none';
     const back = document.createElement('button');
-    back.textContent = 'Back to title';
+    back.textContent = NET_PARAMS.get('mp') === 'new' ? 'Close room' : 'Leave room';
     back.className = 'secondary';
+    back.id = 'leaveRoom';
     back.onclick = () => (location.href = location.pathname);
     document.getElementById('start').after(back);
     return;
@@ -240,6 +247,7 @@ export function setupLobby() {
         location.search = '?resume=1';
       };
       document.getElementById('start').before(resume);
+      document.getElementById('sub').classList.add('saveWarning');
       document.getElementById('sub').textContent = 'Starting a new adventure replaces your local campaign.';
     }
     if (NET_PARAMS.has('resume') && d?.avatar) lobbyStartButton(true, 'CONTINUE ADVENTURE');
@@ -279,7 +287,12 @@ export function setupLobby() {
   };
   code.addEventListener('click', (e) => e.stopPropagation());
   code.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') join();
+    if (e.key === 'Enter' && !e.repeat && !e.isComposing) join();
+    if (e.key === 'Escape') {
+      const back = document.getElementById('backOrigin');
+      if (back && !back.hidden) back.click();
+      else code.blur();
+    }
   });
 }
 

@@ -243,6 +243,7 @@ export function hutTrade(g, hut, time) {
     line(ink, 5, -51, -39, -30, -68, 30, -68, 51, -39);
     line('#ffcf64', 2, -51, -39, -30, -68, 30, -68, 51, -39);
   }
+  roofline(g, kind, w, seed, time);
   const d = seed > 0.5 ? -1 : 1;
   line(ink, 3, 38 * d, -28, 51 * d, -27, 51 * d, -13);
   oval(51 * d, -14, 6, 8, ink);
@@ -256,4 +257,129 @@ export function hutTrade(g, hut, time) {
     }
   }
   g.restore();
+}
+
+// The rear hall has a finial, the inn an upper storey, the workshop a chimney.
+// Width distinguishes the existing lots without moving the foundations or doorway.
+function roofline(g, kind, w, seed, time) {
+  const { tile, line, block, window, ink, honey, oval, flowers } = atelier(g);
+  const [roof, lit, light, high] = {
+    leaf: ['#235345', '#50a25c', '#b8eb6d', 88],
+    stone: ['#34354e', '#666b8d', '#b3d9ea', 102],
+    lodge: ['#692d2b', '#df7131', '#ffd859', 74],
+    tent: ['#502337', '#a23332', '#f79338', 86],
+    stilt: ['#80512a', '#db9c44', '#fff199', 89],
+  }[kind];
+  const timber = '#502c2d';
+  if (w === 104) {
+    // Standard of the elder's hall. A forked silk tail follows the wind.
+    const y = -high - 32;
+    line(ink, 6, 0, y, 0, -high + 18);
+    line('#9c6238', 3, 0, y, 0, -high + 19);
+    const wave = Math.sin(time * 2.3 + seed) * 4;
+    tile(lit, [1, y + 3, 17, y + 5, 42, y + 3 + wave, 31, y + 13 + wave, 40, y + 23 + wave, 16, y + 21, 1, y + 21], ink, 2);
+    line(light, 2, 1, y + 5, 17, y + 7, 39, y + 5 + wave);
+    tile(honey, [8, y + 13, 15, y + 7, 22, y + 14, 15, y + 19], null);
+    tile(honey, [-5, y + 1, 0, y - 9, 5, y + 1, 0, y + 7]);
+    for (let i = 3; i >= 0; i--) {
+      const k = i * 5,
+        h = -high + 9 + i * 6;
+      tile(roof, [-13 - k, h, -3, -high - 4, 6, -high - 4, 14 + k, h, 0, h + 7]);
+      line(light, 1.55, -12 - k, h, 0, h + 5, 13 + k, h);
+    }
+  } else if (kind === 'tent') {
+    // The Ashfall structures are hides. Lash bone, banners and shields to their poles.
+    if (w === 128) {
+      for (const side of [-1, 1]) {
+        g.save();
+        g.scale(side, 1);
+        tile('#c48159', [4, -66, 26, -71, 43, -92, 44, -75, 32, -61, 12, -56]);
+        tile('#f3d6a3', [8, -64, 28, -69, 39, -85, 34, -71, 24, -66], null);
+        line('#733a35', 2, 16, -70, 21, -60);
+        line('#733a35', 2, 20, -71, 25, -61);
+        for (let k = 0; k < 3; k++) {
+          const x = 21 + k * 5,
+            y = -54 - k * 3;
+          line(ink, 1.5, x, y - 10, x, y + 6);
+          tile('#e7bd82', [x - 2, y + 3, x + 3, y, x + 1, y + 11]);
+        }
+        g.restore();
+      }
+      tile(ink, [-6, -75, 5, -75, 11, -64, 5, -54, 0, -51, -6, -55, -11, -64]);
+      tile('#f3dbb6', [-4, -72, 4, -72, 8, -64, 2, -55, -2, -55, -8, -64], null);
+      oval(-3, -64, 2, 3, ink);
+      oval(3, -64, 2, 3, ink);
+    } else if (w === 112) {
+      for (const d of [-1, 1]) {
+        line(ink, 5, 30 * d, -2, 39 * d, -65);
+        tile('#de9760', [33 * d, -61, 39 * d, -74, 44 * d, -59]);
+        tile(lit, [36 * d, -55, 53 * d, -57, 52 * d, -20, 43 * d, -26, 35 * d, -21]);
+        tile(honey, [39 * d, -46, 45 * d, -50, 50 * d, -46, 45 * d, -36], null);
+      }
+    } else {
+      const d = seed > 0.5 ? -1 : 1;
+      for (const x of [24, 33]) {
+        line(ink, 5, x * d, -5, (x + 9) * d, -61);
+        tile('#cfcbc8', [(x + 6) * d, -56, (x + 11) * d, -71, (x + 13) * d, -57]);
+      }
+      for (let j = 0; j < 2; j++) {
+        const x = (36 - 13 * j) * d,
+          y = -15 + j * 5;
+        oval(x, y, 13, 15, ink);
+        oval(x, y, 11, 13, j ? roof : lit);
+        for (let a = 0; a < 6.2; a += 1.05) oval(x + 8 * Math.sin(a), y + 10 * Math.cos(a), 1, 1, honey);
+        oval(x, y, 6, 6, '#9d653b');
+        oval(x - 1, y - 1, 3, 3, honey);
+      }
+    }
+  } else if (w === 128) {
+    // Small overhanging dormer.
+    const y = -47;
+    block(-21, y - 29, 41, 29, timber);
+    block(-17, y - 29, 31, 26, '#d19355', null);
+    for (const x of [-10, 6]) window(x, y - 14, 0.75);
+    tile(roof, [-30, y - 22, -4, y - 50, 29, y - 22, 23, y - 17, -3, y - 34, -25, y - 17]);
+    tile(lit, [-28, y - 24, -4, y - 48, 25, y - 23, -4, y - 39], null);
+    line(light, 2, -26, y - 23, -4, y - 46, 10, y - 36);
+    block(-23, y - 3, 46, 5, timber);
+    flowers(0, y, 1.17);
+  } else if (w === 112) {
+    const x = seed > 0.5 ? -28 : 25;
+    for (let j = 0; j < 5; j++) {
+      const u = (time * 0.33 + j * 0.2 + seed) % 1;
+      oval(
+        x + u * 21 + Math.sin(5 * u + time) * 4,
+        -high + 10 - u * 65,
+        5 + u * 12,
+        5 + u * 7,
+        'rgba(209,194,180,' + 0.32 * (1 - u) + ')',
+      );
+    }
+    block(x - 7, -high + 8, 16, 43, timber);
+    for (let j = 0; j < 6; j++) block(x - 5, -high + j * 6 + 11, 13, 5, j % 2 ? lit : roof);
+    block(x - 10, -high + 6, 21, 7, lit);
+    line(light, 2, x - 9, -high + 8, x + 7, -high + 8);
+  } else if (kind === 'leaf' || kind === 'stilt') {
+    // Laddered fronds, an extra canopy and a pair of seedpods.
+    for (let i = 0; i < 4; i++) {
+      const d = i % 2 ? -1 : 1,
+        x = (12 + i * 7) * d,
+        y = -high + i * 8 + 4;
+      tile(roof, [x - 16, y + 10, x, y - 4, x + 21, y + 8, x + 13, y + 8, x + 8, y + 13, x, y + 7, x - 6, y + 16, x - 8, y + 9]);
+      line(light, 1.8, x - 12, y + 8, x, y - 2, x + 10, y + 5);
+      oval(x + 1, y + 10, 3, 5, '#f5a84b');
+    }
+  } else {
+    // Lower log store with a different roof pitch.
+    const d = seed > 0.5 ? -1 : 1;
+    g.save();
+    g.scale(d, 1);
+    block(13, -39, 40, 33, timber);
+    for (let i = 0; i < 4; i++) block(14, -34 + i * 8, 35, 7, '#956038');
+    tile(roof, [5, -38, 14, -55, 48, -55, 57, -36, 53, -32, 8, -34]);
+    line(lit, 5, 10, -44, 51, -44);
+    line(light, 1.4, 8, -37, 54, -37);
+    window(31, -21, 0.75);
+    g.restore();
+  }
 }

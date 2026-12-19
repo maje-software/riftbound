@@ -1,5 +1,5 @@
 // Personal relay timing, buried bells and one-time exploration rewards.
-import puppeteer from './browser.mjs';
+import puppeteer, { startCampaign } from './browser.mjs';
 import assert from 'node:assert/strict';
 const base = process.argv.find((s) => s.startsWith('http')) || 'http://localhost:5173/';
 const b = await puppeteer.launch({ headless: true, defaultViewport: { width: 1440, height: 860 } });
@@ -13,7 +13,7 @@ try {
   await p.goto(base + '?manual&seed=12345');
   await p.waitForFunction(() => !!window.__riftboundDebug);
   await p.click('[data-class="ranger"]');
-  await p.click('#start');
+  await startCampaign(p);
   await p.evaluate(async () => {
     const D = __riftboundDebug,
       P = D.peek(),

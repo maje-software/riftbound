@@ -1,7 +1,7 @@
 // Network test: a host and a guest in two separate headless browsers, talking through the relay with
 // simulated lag. Needs `npm run dev` and `npm run relay`.
 //   node tests/net-test.mjs [baseUrl] [--lag 25] [--jitter 5] [--relay ws://localhost:8787]
-import puppeteer from './browser.mjs'; // finds Chrome on any OS
+import puppeteer, { startCampaign } from './browser.mjs'; // finds Chrome on any OS
 
 const base = process.argv.find(a => a.startsWith('http')) || 'http://localhost:5173/';
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : d; };
@@ -31,14 +31,14 @@ const until = async (p, fn, ms = 8000, arg) => { const t = Date.now(); while (Da
 if (only !== 'hidden') try {
   // 1. Host creates a room; guest joins with a different seed and must adopt the host's.
   const host = await open(browsers[0], `?mp=new&name=Hosty&seed=777&lag=${lag}&jitter=${jitter}${relayQ}`);
-  await host.click('#start');
+  await startCampaign(host);
   check(await until(host, () => !!window.__riftboundDebug.net().room), 'host got no room code');
   const room = (await net(host)).room;
   const guest = await open(browsers[1], `?mp=${room}&name=Guesty&seed=1&lag=${lag}&jitter=${jitter}${relayQ}`);
   check(await until(guest, () => window.__riftboundDebug.net().status === 'connected', 30000), 'guest did not connect');
   results.guestSeedAfterJoin = await guest.evaluate(() => window.__riftboundDebug.worldSeed);
   check(results.guestSeedAfterJoin === 777, `guest did not adopt the host seed (has ${results.guestSeedAfterJoin})`);
-  await guest.click('#start');
+  await startCampaign(guest);
   // Waits, as everything below, for what it checks (a slow CI machine takes seconds), never a fixed time: here until both
   // list both players, so the host has made the guest's character.
   for (const p of [host, guest]) await until(p, () => window.__riftboundDebug.net().players.length === 2, 20000);
@@ -130,7 +130,7 @@ if (only !== 'play') try {
   const plain = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new', defaultViewport: { width: 1280, height: 800 } });
   browsers.push(plain);
   const h2 = await plain.newPage(); h2.on('pageerror', e => problems.push('hidden host page error: ' + e.message));
-  await h2.goto(base + `?mp=new&name=Hidden${relayQ}`, { waitUntil: 'load' }); await h2.click('#start');
+  await h2.goto(base + `?mp=new&name=Hidden${relayQ}`, { waitUntil: 'load' }); await startCampaign(h2);
   check(await until(h2, () => !!window.__riftboundDebug.net().room), 'hidden-host test: no room');
   const room2 = (await net(h2)).room;
   const g2 = await plain.newPage(); await g2.goto(base + `?mp=${room2}&name=Front${relayQ}`, { waitUntil: 'load' });

@@ -1,7 +1,7 @@
 // Talents in a running game: one point per level, tiers open with points, what talents give (stats, health, cheaper and
 // faster abilities, upgrades, final branches), the free reset outside combat, and saving. Needs `npm run dev`.
 //   node tests/talents-play.mjs [baseUrl]
-import puppeteer from './browser.mjs';
+import puppeteer, { startCampaign } from './browser.mjs';
 
 const base = process.argv.find(a => a.startsWith('http')) || 'http://localhost:5173/';
 const problems = [], check = (c, m) => { if (!c) problems.push(m); };
@@ -11,7 +11,7 @@ p.on('pageerror', e => problems.push(`page error: ${e.message}`));
 await p.goto(base + '?seed=12345&manual', { waitUntil: 'load' });
 await p.waitForFunction(() => !!window.__riftboundDebug, { timeout: 15000 });
 await p.click('[data-class="warrior"]');
-await p.click('#start');
+await startCampaign(p);
 const r = await p.evaluate(() => {
   const D = window.__riftboundDebug, P = D.peek(), me = P.player, sk = P.slots[0].skills, dt = 1 / 60, out = {};
   const learn = (name, n = 1) => { for (let i = 0; i < n; i++) D.act({ type: 'talent', id: 'warrior.' + name }); D.step(dt); };

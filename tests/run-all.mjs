@@ -13,6 +13,10 @@ const freePort = () => new Promise(r => { const s = net.createServer().listen(0,
 const RELAY_PORT = await freePort(), relayArgs = ['--relay', `ws://localhost:${RELAY_PORT}`];
 // Slowest first, so the last suite to start is a short one.
 const suites = [
+  ['Regional scenery and clipping','tests/scenery.mjs'],
+  ['Mainland shores and offshore islands','tests/shore.mjs'],
+  ['Gloamspine passes, flight and routes','tests/gloam.mjs'],
+  ['Equinox story, first visit and replay','tests/prologue.mjs'],
   ['Horizons map jumps, seals and bosses','tests/horizons.mjs'],
   ['Sky relay and buried bells','tests/resonance.mjs'],
   ['Character creation and restyling','tests/atelier.mjs'],
@@ -97,7 +101,7 @@ function run([name, file, extra = []]) {
 // The network suites run alone, one after another, once all the others are done. Each puts two to four whole games in
 // browsers at once, and two of them side by side (six game pages) put GitHub's 4-core machine so far behind that their
 // timing checks failed.
-const alone = ([name]) => name.startsWith('network:');
+const alone = ([name, , args]) => name.startsWith('network:') || args?.includes('--relay');
 const queue = todo.filter(s => !alone(s));
 await Promise.all(Array.from({ length: jobs }, async () => { while (queue.length) await run(queue.shift()); }));
 for (const s of todo.filter(alone)) await run(s);

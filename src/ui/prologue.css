@@ -1,0 +1,202 @@
+#prologue {
+  position: fixed;
+  inset: 0;
+  max-width: none;
+  max-height: none;
+  width: 100vw;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: #090b16;
+  color: #fdf3dd;
+  isolation: isolate;
+  text-align: center;
+  cursor: auto;
+}
+#prologue::backdrop {
+  background: #090b16;
+}
+#prologue canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transition: opacity 0.33s;
+  z-index: -2;
+}
+#prologue::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 74% 75% at 50% 44%, transparent 48%, #0809196e 95%),
+    linear-gradient(#0b0f23ce 0%, transparent 19%, transparent 59%, #0a0d18db 83%, #050913 100%);
+  z-index: -1;
+}
+#prologue header,
+#prologue footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: absolute;
+  inset: 4vh 4vw auto;
+  gap: 8px;
+}
+#prologue footer {
+  inset: auto 4vw 3.5vh;
+}
+#prologue nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#prologue button {
+  margin: 0;
+  padding: 8px 13px;
+  background: #0d1320b0;
+  box-shadow: none;
+  border: 1px solid #edd8a672;
+  color: #ffe8b7;
+  cursor: pointer;
+  font:
+    700 clamp(13px, 1.18vw, 18px) Barlow,
+    sans-serif;
+  letter-spacing: 1.3px;
+  text-transform: uppercase;
+  border-radius: 3px;
+  min-width: 43px;
+  transition: background 0.15s;
+}
+#prologue button:hover,
+#prologue button:focus-visible {
+  background: #714229;
+  color: white;
+  border-color: #ffca79;
+}
+#prologue button[disabled] {
+  opacity: 0.35;
+  pointer-events: none;
+}
+#prologue header strong {
+  font:
+    700 clamp(17px, 1.9vw, 33px) Cinzel,
+    serif;
+  color: #ffe7ad;
+  letter-spacing: 3px;
+  text-shadow: 0 2px 7px #070919;
+}
+#prologue .lines {
+  position: absolute;
+  bottom: 13.2%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92%, 40em);
+  font:
+    normal clamp(18px, min(2.25vw, 3.75vh), 39px)/1.37 Georgia,
+    serif;
+  text-shadow:
+    0 2px 6px #06060f,
+    0 1px 13px #13080a;
+}
+#prologue .lines strong {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  font:
+    700 0.68em Cinzel,
+    Georgia,
+    serif;
+  color: #ffde90;
+  margin-bottom: 0.6em;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+#prologue .lines strong:before,
+#prologue .lines strong:after {
+  content: '';
+  background: linear-gradient(90deg, transparent, #ffdc86);
+  width: clamp(23px, 7vw, 96px);
+  height: 1px;
+}
+#prologue .lines strong:after {
+  transform: scaleX(-1);
+}
+#prologue .lines div {
+  text-wrap: balance;
+}
+#prologue .filmTrack {
+  display: flex;
+  gap: 5px;
+  flex: 1;
+  max-width: 45%;
+  align-items: center;
+}
+#prologue .filmTrack button {
+  position: relative;
+  background: transparent;
+  padding: 12px 0;
+  min-width: 0;
+  flex: 1;
+  border: 0;
+}
+#prologue .filmTrack button:before,
+#prologue .filmTrack button:after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% - 1.5px);
+  height: 3px;
+  background: #5e5860;
+}
+#prologue .filmTrack button:after {
+  background: #ffd682;
+  transform: scaleX(var(--progress, 0));
+  transform-origin: left;
+}
+#prologue .filmTrack button[aria-current]:before {
+  background: #a39782;
+}
+#prologue .filmTrack button:hover:before {
+  background: #fff;
+}
+@media (max-width: 620px), (max-height: 485px) {
+  #prologue header,
+  #prologue footer {
+    left: 3vw;
+    right: 3vw;
+  }
+  #prologue button {
+    padding: 6px;
+    letter-spacing: 0.5px;
+    min-width: 34px;
+  }
+  #prologue .filmTrack {
+    gap: 3px;
+    max-width: 24%;
+  }
+  #prologue .lines {
+    bottom: 17%;
+    font-size: clamp(16px, 3vh, 21px);
+  }
+  #prologue nav {
+    gap: 5px;
+  }
+  #prologue header strong {
+    font-size: 15px;
+    letter-spacing: 1.5px;
+  }
+  #prologue .lines strong {
+    margin-bottom: 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #prologue canvas {
+    transition: none;
+  }
+}

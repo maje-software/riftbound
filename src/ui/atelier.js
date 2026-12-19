@@ -65,13 +65,17 @@ const swatch = (key, title) =>
     .join('') +
   '</div></div>';
 const markup = () => `
-  <section class="loomSide lineage">
+  <div class="loomPath" aria-label="Character creation steps">
+    <span data-page="origin"><i>1</i>Origin</span>
+    <span data-page="appearance"><i>2</i>Appearance</span>
+  </div>
+  <section class="loomSide lineage" aria-label="Choose a race and class">
     <h2>Race</h2>
     <div class="loomCards" role="group" aria-label="Race">${option('race', RACE_DEFS)}</div>
     <div class="raceGifts"></div>
     <h2>Class</h2>
     <div class="loomCards" role="group" aria-label="Class">${option('class', CLASS_DEFS)}</div>
-    <div class="careerGifts"></div>
+    <div class="specialties"></div>
   </section>
   <section class="mannequin">
     <div class="loomHeadline"><div class="loomCalling"></div><strong aria-live="polite"></strong></div>
@@ -81,9 +85,13 @@ const markup = () => `
       ${button('data-walk aria-pressed="false"', 'Walk')}
       ${button('data-turn="1" aria-label="Turn right"', '↷')}
     </div>
-    <div class="where"></div>
+    <div class="heroDetails">
+      <div class="careerGifts"></div>
+      <div class="where"></div>
+    </div>
+    <button id="watchPrologue" type="button">▷ Prologue</button>
   </section>
-  <section class="loomSide tailor">
+  <section class="loomSide tailor" aria-label="Customise your appearance" hidden>
     <h2>Appearance</h2>
     <div class="silhouette" role="group" aria-label="Body">${option('body', BODY_DEFS)}</div>
     ${swatch('skin', 'Skin')}${cycle('cut', 'Hairstyle')}${swatch('hair', 'Hair')}${swatch('eye', 'Eyes')}${cycle('mark', 'Marking')}${swatch('dye', 'Tabard')}
@@ -155,6 +163,19 @@ export function setupAtelier(root, profile, save, traits) {
   overlay.classList.add('atForge');
   root.innerHTML = markup();
   const query = (s) => root.querySelector(s);
+  const start = document.getElementById('start'),
+    resume = document.getElementById('continueGame'),
+    name = document.getElementById('playerName');
+  // Move the existing Play button, keeping the lobby's network state and event handlers intact.
+  const actions = document.createElement('div');
+  actions.className = 'heroActions';
+  actions.innerHTML =
+    button('id="acceptOrigin" aria-label="Accept race and class"', 'Accept') +
+    button('id="backOrigin" class="secondary"', 'Back');
+  start.before(actions);
+  actions.append(start);
+  const accept = actions.querySelector('#acceptOrigin'),
+    back = actions.querySelector('#backOrigin');
   const stage = query('.turntable'),
     g = stage.getContext('2d');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -164,6 +185,34 @@ export function setupAtelier(root, profile, save, traits) {
     grabbed = null,
     idle = 0;
   const model = { walkBlend: 0, walkCycle: 0, look: {}, posedForPortrait: true };
+  // Keep one model and one profile while moving between panels. Hidden controls also leave the tab order.
+  function showPage(editing, focus = false) {
+    const page = editing ? 'appearance' : 'origin';
+    overlay.dataset.creation = page;
+    query('.lineage').hidden = editing;
+    query('.tailor').hidden = !editing;
+    for (const step of root.querySelectorAll('[data-page]'))
+      step.setAttribute('aria-current', step.dataset.page === page ? 'step' : 'false');
+    accept.hidden = editing;
+    back.hidden = start.hidden = !editing;
+    if (resume) resume.hidden = editing;
+    if (focus) {
+      const heading = query(editing ? '.tailor h2' : '.lineage h2');
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+      overlay.scrollTop = 0;
+    }
+  }
+  accept.onclick = () => showPage(true, true);
+  back.onclick = () => {
+    if (resumed) location.href = location.pathname;
+    else showPage(false, true);
+  };
+  name.addEventListener('keydown', (e) => {
+    if (e.repeat || e.isComposing) return;
+    if (e.key === 'Enter') (accept.hidden ? start : accept).click();
+    if (e.key === 'Escape' && !back.hidden) back.click();
+  });
   function refresh() {
     const { classId: id, raceId: race, styleCode, bodyId } = profile;
     const job = CLASS_DEFS[id],
@@ -189,20 +238,23 @@ export function setupAtelier(root, profile, save, traits) {
     query('.loomHeadline strong').textContent = ancestry.name + ' ' + job.name;
     query('.loomCalling').textContent = resumed ? 'Resuming · Level ' + resumed.level : roles[id];
     query('.raceGifts').textContent = ancestry.desc.split(' · ')[1];
-    query('.careerGifts').innerHTML =
-      traits[id] +
-      '<small>' +
-      treesOf(id)
-        .map((tree) => tree.name)
-        .join(' · ') +
-      '</small>';
+    query('.careerGifts').textContent = traits[id];
+    query('.specialties').textContent = treesOf(id)
+      .map((tree) => tree.name)
+      .join(' · ');
     query('.mannequin').style.setProperty('--tint', job.color);
     Object.assign(model, { classId: id, raceId: race, styleCode, bodyId });
   }
   function draw(ms) {
     if (!stage.isConnected || overlay.style.display === 'none' || overlay.classList.contains('paused')) return;
     requestAnimationFrame(draw);
-    if (!stage.offsetParent || document.hidden || ms - idle < (globalThis.__fastGround ? 140 : 32)) return;
+    if (
+      !stage.offsetParent ||
+      document.hidden ||
+      overlay.classList.contains('watchingPrologue') ||
+      ms - idle < (globalThis.__fastGround ? 140 : 32)
+    )
+      return;
     idle = ms;
     const t = !walking && reduced ? 1 : ms / 1000,
       accent = CLASS_DEFS[model.classId].color;
@@ -227,8 +279,10 @@ export function setupAtelier(root, profile, save, traits) {
     profile.bodyId = validBody(hero.bodyId);
     profile.styleCode = validStyle(hero.styleCode);
     for (const b of root.querySelectorAll('[data-race],[data-class]')) b.disabled = true;
-    query('.lineage h2').textContent = 'Saved hero';
-    query('.tailor h2').textContent = 'Restyle';
+    query('.loomPath').hidden = true;
+    query('.tailor h2').textContent = 'Restyle your hero';
+    back.textContent = 'Title';
+    showPage(true);
     refresh();
   });
   stage.addEventListener('pointerdown', (e) => {
@@ -243,7 +297,7 @@ export function setupAtelier(root, profile, save, traits) {
   });
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button');
-    if (!b || b.disabled) return;
+    if (!b || b.disabled || b.id === 'watchPrologue') return;
     e.stopPropagation();
     const d = b.dataset;
     if (d.turn) {
@@ -275,5 +329,6 @@ export function setupAtelier(root, profile, save, traits) {
     refresh();
   });
   refresh();
+  showPage(false);
   requestAnimationFrame(draw);
 }

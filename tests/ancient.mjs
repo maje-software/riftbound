@@ -1,7 +1,7 @@
 // The Ancient One (last phase of the Matriarch): the death scene, every attack, the reward, and the same fight online.
 // Needs `npm run dev` and `npm run relay`.
 //   node tests/ancient.mjs [baseUrl] [--relay ws://...] [--only solo|online]
-import puppeteer from './browser.mjs';
+import puppeteer, { startCampaign } from './browser.mjs';
 
 const base = process.argv.find(a => a.startsWith('http')) || 'http://localhost:5173/';
 const ri = process.argv.indexOf('--relay'), relayQ = ri >= 0 ? `&relay=${encodeURIComponent(process.argv[ri + 1])}` : '';
@@ -22,7 +22,7 @@ async function open(b, query) {
 
 async function solo() {
   const b = await launch(), p = await open(b, '?seed=12345&manual');
-  await p.click('[data-class="mage"]'); await p.click('#start');
+  await p.click('[data-class="mage"]'); await startCampaign(p);
   const r = await p.evaluate(() => {
     const D = window.__riftboundDebug, P = D.peek(), me = P.player, A = P.ancient, M = P.matriarch, dt = 1 / 60, den = D.den, out = {};
     const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), spirit = () => P.enemies.find(e => e.kind === 'ancientOne' && e.hp > 0);
@@ -110,7 +110,7 @@ async function online() {
   const room = await host.evaluate(() => window.__riftboundDebug.net().room);
   const guest = await open(b2, `?mp=${room}&name=Ben${relayQ}`);
   await guest.waitForFunction(() => window.__riftboundDebug.net().status === 'connected', { timeout: 20000 });
-  for (const p of [host, guest]) await p.click('#start');
+  for (const p of [host, guest]) await startCampaign(p);
   await wait(600);
   // Skip to the last phase: the scene is almost over.
   await host.evaluate(() => {

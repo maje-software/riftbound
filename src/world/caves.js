@@ -179,7 +179,18 @@ export function setupCaves() {
   tunnels.forEach((t, i) => {
     if (i >= JOINS.length) return;
     for (const part of [0.3, 0.65]) {
-      const [x, y] = t.line[Math.floor(t.line.length * (part + rng() * 0.12))];
+      const at = Math.floor(t.line.length * (part + rng() * 0.12));
+      // A shifted entrance can pull a tunnel through a lake. Keep both hunters together on the nearest dry segment.
+      const dry = ([x, y]) => inCave(x - 34, y - 12, 20) && inCave(x + 34, y + 12, 20);
+      let pair = t.line[at];
+      for (let step = 1; !dry(pair) && step < t.line.length; step++) {
+        const left = t.line[at - step],
+          right = t.line[at + step];
+        if (left && dry(left)) pair = left;
+        else if (right && dry(right)) pair = right;
+      }
+      if (!dry(pair)) continue;
+      const [x, y] = pair;
       for (const side of [-1, 1])
         enemies.push(
           guardMob('caveCrawler', x + side * 34, y + side * 12, Math.round(230 * (1 + x / 24000)), {

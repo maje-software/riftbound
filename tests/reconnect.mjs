@@ -4,7 +4,7 @@
 //   node tests/reconnect.mjs [baseUrl]
 import net from 'node:net';
 import { spawn } from 'node:child_process';
-import puppeteer from './browser.mjs';
+import puppeteer, { startCampaign } from './browser.mjs';
 
 const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -90,14 +90,14 @@ const until = async (p, fn, ms = 15000) => {
 
 try {
   const host = await open(0, '?mp=new&seed=777&name=Host');
-  await host.click('#start');
+  await startCampaign(host);
   check(await until(host, () => !!window.__riftboundDebug.net().room), 'host got no room');
   const room = (await info(host)).room;
   const guests = [];
   for (let i = 1; i < 4; i++) {
     const g = await open(i, `?mp=${room}&name=Guest${i}`);
     check(await until(g, () => window.__riftboundDebug.net().status === 'connected', 45000), `guest ${i} did not connect`);
-    await g.click('#start');
+    await startCampaign(g);
     guests.push(g);
   }
   // Until the host has made all three guests' characters (a slow CI machine takes seconds), not a fixed time.
@@ -190,7 +190,7 @@ try {
     await until(guests[2], () => window.__riftboundDebug.net().status === 'connected', 20000),
     'the reloaded guest could not join again',
   );
-  await guests[2].click('#start');
+  await startCampaign(guests[2]);
   await wait(1500);
   results.reloadedGuestBackAs = (await info(guests[2])).myId;
   check(

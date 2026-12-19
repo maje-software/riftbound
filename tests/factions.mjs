@@ -1,7 +1,7 @@
 // The faction cities, the stories, the gods, the shops, mounts, secrets and rare beasts: every quest is played from start to
 // finish. Needs `npm run dev` and `npm run relay`.
 //   node tests/factions.mjs [baseUrl] [--relay ws://...] [--only solo|online]
-import puppeteer from './browser.mjs';
+import puppeteer, { startCampaign } from './browser.mjs';
 
 const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
 const ri = process.argv.indexOf('--relay'),
@@ -201,7 +201,7 @@ async function open(b, query) {
 async function solo() {
   const b = await launch(),
     p = await open(b, '?seed=12345&manual');
-  await p.click('#start');
+  await startCampaign(p);
   const r = await p.evaluate(() => {
     const { D, P, dt } = T,
       me = P.player,
@@ -390,7 +390,7 @@ async function online() {
   const room = await host.evaluate(() => window.__riftboundDebug.net().room),
     guest = await open(b2, `?mp=${room}&name=Ben${relayQ}`);
   await guest.waitForFunction(() => window.__riftboundDebug.net().status === 'connected', { timeout: 40000 });
-  for (const p of [host, guest]) await p.click('#start');
+  for (const p of [host, guest]) await startCampaign(p);
   await wait(500);
   const put = (slot, x, y) =>
     host.evaluate(

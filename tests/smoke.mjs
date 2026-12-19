@@ -3,7 +3,7 @@
 //        npm run smoke [-- <url>]          default url: http://localhost:5173/
 // Env:   CHROME_PATH  path to Chrome/Edge (defaults to the standard Windows Chrome install)
 //        SHOTS_DIR    if set, screenshots are written there
-import puppeteer from './browser.mjs'; // finds Chrome on any OS
+import puppeteer, { startCampaign } from './browser.mjs'; // finds Chrome on any OS
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -15,7 +15,7 @@ if (shotsDir) fs.mkdirSync(shotsDir, { recursive: true });
 const browser = await puppeteer.launch({
   executablePath: chrome,
   headless: 'new',
-  fullGround: true, // the one test that loads the game exactly as players do
+  fullGround: true, // exercise the full terrain and title video as a returning player
   args: ['--autoplay-policy=no-user-gesture-required'],
   defaultViewport: { width: 1280, height: 800 },
 });
@@ -49,7 +49,7 @@ const check = (cond, msg) => {
 await page.goto(url, { waitUntil: 'load' });
 await wait(600);
 await shot('0-title');
-await page.click('#start');
+await startCampaign(page);
 await wait(1000);
 check((await display('overlay')) === 'none', 'title overlay hides after start');
 await page.mouse.move(900, 250);
@@ -99,7 +99,7 @@ await page.evaluateOnNewDocument(() => {
 // 3. Shop: Vesper stands at spawn + (-125, 75). Walk there, open with E, close with Escape.
 await page.goto(url, { waitUntil: 'load' });
 await wait(400);
-await page.click('#start');
+await startCampaign(page);
 await wait(900);
 await page.mouse.click(640 - 115, 400 + 70, { button: 'right' });
 await wait(1200);
@@ -114,7 +114,7 @@ check((await display('merchantPanel')) === 'none', 'shop closes with Escape');
 // 4. Only deliberate interaction at the distant altar should start the encounter.
 await page.goto(url, { waitUntil: 'load' });
 await wait(400);
-await page.click('#start');
+await startCampaign(page);
 await wait(900);
 await page.evaluate(() => {
   const d = window.__riftboundDebug,

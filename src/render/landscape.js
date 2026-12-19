@@ -1,4 +1,5 @@
 // Painted landscape atlases, ground detail and animated lights. All variation is anchored in world space.
+import { boulder } from './heath.js';
 import { paintCrown } from './pines.js';
 import { atSea, districtAt } from '../world/relief.js';
 import { ctx } from './canvas.js';
@@ -138,7 +139,10 @@ export function groundCover(x, y, w, h, g = ctx) {
     if (o.x < x - 55 || o.x > x + w + 55 || o.y < y - 55 || o.y > y + h + 65) continue;
     const r = o.r;
     shade(o.x, o.y + 3, r * 1.12, r * 0.5, g);
-    stamp(g, 6, o.x, o.y + r * 0.5, r * 2.15, r * 1.72);
+    const n = hash2(o.x, o.y),
+      reg = regionAt(o.x, o.y).id;
+    if (reg === 'forest' && n < 0.18) stamp(g, 6, o.x, o.y + r * 0.5, r * 2.15, r * 1.72);
+    else boulder(g, o.x, o.y, r, reg, n);
   }
 }
 // Changes when groundCover() would paint something different (the art arrived, the blood took the rocks): repaint caches.
@@ -178,7 +182,7 @@ export function canopy(o, scale, biome, crown) {
   const own = localCrown(area?.id, kind, id, hash2(Math.floor(y) + 31, Math.floor(x) - 28));
   paintCrown(ctx, crown ?? own, seed, h);
   ctx.restore();
-  if (seed < 0.7) {
+  if (seed < 0.36 && ['plains', 'forest', 'glade', 'isle', 'claw'].includes(kind)) {
     const d = scale * (14 + seed * 30);
     stamp(ctx, seed < 0.14 ? 8 : 7, x - w * 0.19, y + 9, d * 1.25, d);
   }
@@ -296,11 +300,11 @@ export function waystone(w, lit) {
   return true;
 }
 function localCrown(area, kind, id, n) {
-  if (area === 'salt' || kind === 'isle') return n < 0.68 ? 12 : 3;
-  if (area === 'fen' || kind === 'claw') return n < 0.4 ? 14 : 7;
-  if (kind === 'march' || kind === 'shadow' || kind === 'abyss') return n < 0.59 ? 11 : id;
-  if (kind === 'pale' || kind === 'cairn') return n < 0.34 ? 13 : 6;
-  if (kind === 'cinder' || kind === 'ashfall') return n < 0.6 ? 8 : 14;
-  if (kind === 'forest' || kind === 'glade' || kind === 'spore') return n < 0.31 ? 10 : id;
-  return n < 0.18 ? 14 : id;
+  if (area === 'salt' || kind === 'isle') return n < 0.43 ? 12 : n < 0.7 ? 15 : 3;
+  if (area === 'fen' || kind === 'claw') return n < 0.27 ? 14 : n < 0.64 ? 19 : 7;
+  if (kind === 'march' || kind === 'shadow' || kind === 'abyss') return n < 0.21 ? 11 : n < 0.57 ? 17 : id;
+  if (kind === 'pale' || kind === 'cairn') return n < 0.18 ? 13 : n < 0.51 ? 18 : 6;
+  if (kind === 'cinder' || kind === 'ashfall') return n < 0.51 ? 8 : n < 0.83 ? 19 : 14;
+  if (kind === 'forest' || kind === 'glade' || kind === 'spore') return n < 0.11 ? 10 : n < 0.39 ? 16 : id;
+  return n < 0.1 ? 14 : n < 0.49 ? 15 : id;
 }

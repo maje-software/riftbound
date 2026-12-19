@@ -1,6 +1,7 @@
 // Coast samples and mountain footprints are shared by walking, map painting, and the field renderer.
-import { OVERWORLD_WIDTH as W, SOUTHLANDS, SOUTH_BAND, world } from '../core/constants.js';
-import { hash2, terrainSmooth } from '../core/math.js';
+import { OVERWORLD_WIDTH as W, world } from '../core/constants.js';
+import { buildShore, shoal, shoreline, gullrest } from './continent.js';
+import { hash2 } from '../core/math.js';
 const H = world.h;
 export const reach = { id: 'reach', name: 'Moonglass Reach', x: 10520, y: 7410, rx: 2130, ry: 1490, color: '#baacf8' };
 // level: how strong the creatures of a district are (1 = a new hero's first fights), over the biome's own strength.
@@ -42,15 +43,6 @@ export const districts = [
 // the south-eastern sea. Each is a closed outline of [x, y] points; ground: how its land is painted (render/homelands.js).
 // atSea() treats them as dry land.
 export const isles = [];
-function outline(cx, cy, rx, ry, seed) {
-  const pts = [];
-  for (let i = 0; i < 72; i++) {
-    const a = (i / 72) * 6.283,
-      k = 1 + 0.1 * Math.sin(a * 3 + seed) + 0.07 * Math.sin(a * 7 + seed * 2) + 0.04 * Math.sin(a * 13 + seed);
-    pts.push([cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k]);
-  }
-  return pts;
-}
 // A strip along a winding spine: [x, y, half width] per joint, rounded at the tip.
 function spine(joints) {
   const left = [],
@@ -76,34 +68,77 @@ function spine(joints) {
 }
 function buildIsles() {
   isles.length = 0;
-  isles.push({ id: 'isle', ground: 'isle', pts: outline(3200, 19950, 1700, 1250, 1.7) });
+  isles.push({ id: 'isle', ground: 'isle', pts: shoreline(gullrest, 0.64).filter((_, i) => i % 2 === 0) });
   // The Crooked Claw: a long finger of autumn woods that leaves Thornglade's coast, bends twice and ends in a curled tip
   // around a lagoon.
   isles.push({
     id: 'claw',
     ground: 'claw',
-    pts: spine([
-      [24150, 20350, 560],
-      [24950, 20500, 380],
-      [25900, 21000, 330],
-      [26800, 21850, 430],
-      [27700, 22250, 560],
-      [28700, 22000, 380],
-      [29400, 21100, 330],
-      [29600, 19900, 300],
-      [30300, 18950, 360],
-      [31400, 18750, 330],
-      [32300, 19400, 300],
-      [32500, 20500, 260],
-      [31900, 21300, 230],
-      [31000, 21300, 200],
-    ]),
+    pts: shoreline(
+      spine([
+        [24150, 20350, 560],
+        [24950, 20500, 380],
+        [25900, 21180, 510],
+        [26800, 21850, 430],
+        [27700, 22250, 900],
+        [28700, 22000, 380],
+        [29400, 21100, 470],
+        [29600, 19900, 410],
+        [30300, 18950, 520],
+        [31400, 18750, 610],
+        [32800, 19200, 500],
+        [32700, 20500, 310],
+        [31900, 21800, 460],
+        [31000, 21100, 245],
+      ]),
+      0.46,
+    ).filter((_, i) => i % 3 === 0),
   });
-  for (const o of isles) {
-    o.x0 = Math.min(...o.pts.map((q) => q[0]));
-    o.x1 = Math.max(...o.pts.map((q) => q[0]));
-    o.y0 = Math.min(...o.pts.map((q) => q[1]));
-    o.y1 = Math.max(...o.pts.map((q) => q[1]));
+  for (const o of isles) indexIsle(o);
+}
+function indexIsle(o) {
+  o.x0 = Math.min(...o.pts.map((q) => q[0]));
+  o.x1 = Math.max(...o.pts.map((q) => q[0]));
+  o.y0 = Math.min(...o.pts.map((q) => q[1]));
+  o.y1 = Math.max(...o.pts.map((q) => q[1]));
+}
+// Landable by air. Add these last so mandatory quest items and walking
+// destinations are never placed on an outlying rock instead of the mainland.
+export function addSkerries() {
+  const rocks = [
+    [1440, 590, 247, 'ice'],
+    [2090, 490, 109, 'ice'],
+    [23390, 1260, 256, 'ice'],
+    [24280, 2380, 440, 'ice'],
+    [25240, 1780, 209, 'ice'],
+    [33810, 3210, 344, 'slate'],
+    [33070, 2830, 142, 'slate'],
+    [33200, 9550, 211, 'slate'],
+    [35500, 10260, 399, 'slate'],
+    [36290, 10000, 181, 'slate'],
+    [36100, 13300, 262, 'slate'],
+    [27700, 15300, 187, 'gold'],
+    [27200, 17300, 311, 'gold'],
+    [28460, 17500, 198, 'gold'],
+    [28000, 18900, 272, 'gold'],
+    [23890, 23200, 240, 'gold'],
+    [1600, 18000, 327, 'sand'],
+    [820, 17340, 186, 'sand'],
+    [1220, 22800, 611, 'sand'],
+    [2310, 23000, 227, 'sand'],
+    [2780, 23430, 112, 'sand'],
+  ];
+  for (const [id, [x, y, r, ground]] of rocks.entries()) {
+    const pts = [];
+    for (let j = 0; j < 27; j++) {
+      const a = (j * Math.PI * 2) / 27,
+        m = r * (0.96 + 0.15 * Math.cos(3 * a + id) + 0.09 * Math.sin(7 * a + id * 0.7) + 0.085 * hash2(j, id));
+      pts.push([x + Math.cos(a) * m, y + (Math.sin(a) * 0.73 + Math.cos(a) * 0.31 * Math.sin(id)) * m]);
+    }
+    if (pts.some(([px, py]) => !mainSea(px, py, -80) || onIsle(px, py, -80))) continue;
+    const rock = { id: 'skerry' + id, ground, x, y, r, pts, skerry: true };
+    indexIsle(rock);
+    isles.push(rock);
   }
 }
 // Whether (x, y) is on one of the isles, at least r inside its shore (r < 0: up to -r outside it).
@@ -311,24 +346,14 @@ const mountains = [
     [23900, 18300],
   ],
 ];
-function get(a, n) {
-  const v = Math.max(0, Math.min(a.length - 1.001, n / 55)),
-    i = Math.floor(v);
-  return a[i] + (a[i + 1] - a[i]) * (v - i);
-}
 export function atSea(x, y, r = 0) {
   if (!edges.length || x > W || y > H) return false;
   return mainSea(x, y, r) && !onIsle(x, y, r);
 }
-// The sea along the four edges alone, without the isles.
+// The ocean outside the mainland, before adding islands.
 export function mainSea(x, y, r = 0) {
   if (!edges.length || x > W || y > H) return false;
-  return (
-    (y < SEA_REACH && y - r < get(edges[0], x)) ||
-    (y > H - SEA_REACH && H - y - r < get(edges[1], x)) ||
-    (x < SEA_REACH && x - r < get(edges[2], y)) ||
-    (x > W - SEA_REACH && W - x - r < get(edges[3], y))
-  );
+  return shoal(x, y) < r;
 }
 // The outline a mountain is drawn with (render/wilds.js crag(), at PEAK_DRAWN × r around its foot), in units of that size.
 // v: the peak's seed, which moves its top. Nothing may stand inside it: onPeak() tells.
@@ -381,98 +406,13 @@ export function onPeak(x, y, pad = 0) {
   }
   return false;
 }
-// The shape of the continent, edge by edge (north, south, west, east): [where, how deep, how wide]. Deep gulfs bite into
-// the land; negative depths are capes and peninsulas that reach out to sea. The south list is the old continent's coast:
-// only the two seas of the Southern Reaches still reach it.
-const GULFS = [
-  [
-    [8550, 1040, 1140],
-    [14200, 2600, 1500], // the Frostbite Fjord, north of the Shadow Wastes
-    [17010, 1410, 1030],
-    [20400, -700, 900], // Cape Hoarfrost
-    [23760, 2900, 1700], // the Sporewater, a long northern gulf into the Mycelium
-    [28400, -650, 1100],
-    [33700, 2550, 1950],
-  ],
-  [
-    [2930, 1730, 1200],
-    [7000, -600, 1000], // the Cinder Horn
-    [12060, 2300, 1820],
-    [18300, 4300, 2100],
-    [21800, -650, 900],
-    [25740, 3300, 2100], // the Meridian Bight
-    [32500, 2260, 1170],
-  ],
-  [
-    [3660, 470, 700],
-    [12300, 1500, 1000], // Wrecker's Cove, on the Cinder coast
-    [12770, 1430, 850],
-  ],
-  [
-    [3200, 2400, 1300], // the Bone Sound
-    [4950, 940, 980],
-    [8300, -700, 1100], // the Last Cape, the March's eastern point
-    [11490, 2970, 990],
-    [14300, 1700, 900],
-  ],
-];
-// The Southern Reaches' own coast along the new south edge.
-const SOUTH_COAST = [
-  [9000, 1600, 900], // the Ashen Firth
-  [15600, 2300, 1300], // Stonewater Bay
-  [20200, -500, 800],
-  [22900, 1400, 900],
-];
-const bite = (list, t) => list.reduce((sum, [p, h, w]) => sum + h * Math.exp(-(((t - p) / w) ** 2)), 0);
-// How much of the south edge belongs to the Southern Reaches' land (1) rather than to one of its two seas (0).
-export const southLand = (x) => terrainSmooth(5000, 6800, x) * (1 - terrainSmooth(24200, 25800, x));
 export function buildRelief(keep, clear, wall) {
   peaks.length = edges.length = coastline.length = 0;
   buildIsles();
   // What stands on an isle needs no protection from the sea: the isle is dry land wherever the coast runs.
   keep = keep.filter((o) => o.coast === false || !onIsle(o.x, o.y));
   peakGrid = null;
-  for (let j = 0; j < 4; j++) {
-    const L = j < 2 ? W : H,
-      arr = [],
-      points = [];
-    for (let i = 0; i <= Math.ceil(L / 55); i++) {
-      const t = i * 55,
-        n = t + j * 7760,
-        k = j < 2 ? 1 : 0.59;
-      let a =
-        140 +
-        k *
-          (480 +
-            270 * Math.sin(n / 825) +
-            250 * Math.sin(n / 1330) +
-            130 * Math.sin(n / 350) +
-            70 * Math.cos(n / 91) +
-            hash2(i, j) * 67);
-      a += 1650 * Math.exp(-Math.min(t, L - t) / 1100);
-      if (j === 1) {
-        // The old continent's coast lies SOUTH_BAND further in; between the two seas the Southern Reaches reach the edge.
-        const land = southLand(t);
-        a = land * (a + bite(SOUTH_COAST, t)) + (1 - land) * (a + bite(GULFS[1], t) + SOUTH_BAND);
-      } else a += bite(GULFS[j], t);
-      for (const p of keep) {
-        if (p.coast === false) continue; // only the mountains keep away from it; the sea may take it (passes.js moves it)
-        const delta = Math.abs((j < 2 ? p.x : p.y) - t);
-        if (delta > 3800) continue;
-        const d = [p.y, H - p.y, p.x, W - p.x][j],
-          b = p.margin || 180,
-          // In the Southern Reaches the south coast curves away from what it spares more steeply, or a road near the
-          // Claw would hold a whole shelf of land out into the sea beside it.
-          slope = j === 1 && p.y > SOUTHLANDS ? 3 : 1.05;
-        a = Math.min(a, d - b + Math.max(0, delta - b) * slope);
-      }
-      a = Math.min(SEA_REACH - 200, Math.max(12, a));
-      arr.push(a);
-      points.push(j < 2 ? [Math.min(t, L), j ? H - a : a] : [j === 2 ? a : W - a, Math.min(t, L)]);
-    }
-    edges.push(arr);
-    coastline.push(points);
-  }
+  buildShore(keep, edges, coastline);
   for (const [idx, line] of mountains.entries())
     for (let i = 1; i < line.length; i++) {
       const [x1, y1] = line[i - 1],

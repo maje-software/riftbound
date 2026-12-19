@@ -2,7 +2,7 @@
 // The bot fights with real attacks; nothing is killed by the test except where a comment says so.
 // Needs `npm run dev` and `npm run relay`.
 //   node tests/covenant.mjs [baseUrl] [--relay ws://...] [--only classes|uniqueAbilities|worldRules|soloDungeonAndSave|onlineDungeon]
-import puppeteer from './browser.mjs';
+import puppeteer, { startCampaign } from './browser.mjs';
 
 const base = process.argv.find(a => a.startsWith('http')) || 'http://localhost:5173/';
 const ri = process.argv.indexOf('--relay'), relayQ = ri >= 0 ? `&relay=${encodeURIComponent(process.argv[ri + 1])}` : '';
@@ -26,7 +26,7 @@ async function classes() {
   const seen = {};
   for (const [cls, race] of [['warrior', 'human'], ['necromancer', 'sylvan'], ['mage', 'dreadborn'], ['shadowstalker', 'stonekin'], ['hemomancer', 'stonekin'], ['ranger', 'sylvan']]) {
     const p = await open(browsers[0], '?seed=12345&manual');
-    await pick(p, cls, race); await p.click('#start');
+    await pick(p, cls, race); await startCampaign(p);
     const r = await p.evaluate(() => {
       const D = window.__riftboundDebug, P = D.peek(), me = P.player, start = { hp: me.max, atk: me.shotDamage };
       D.step(1 / 60);
@@ -61,7 +61,7 @@ async function uniqueAbilities() {
   const out = {};
   for (const cls of ['warrior', 'necromancer', 'mage', 'shadowstalker', 'hemomancer', 'ranger']) {
     const p = await open(browsers[0], '?seed=12345&manual');
-    await pick(p, cls, 'human'); await p.click('#start');
+    await pick(p, cls, 'human'); await startCampaign(p);
     out[cls] = await p.evaluate(() => {
       const D = window.__riftboundDebug, P = D.peek(), me = P.player, dt = 1 / 60, r = {};
       me.max = me.hp = 5000; D.teleport(18790, 11085); D.step(dt, 5);
@@ -99,7 +99,7 @@ async function worldRules() {
     const p = await open(browsers[0], `?seed=${seed}&manual`);
     gates.push(await p.evaluate(() => { const D = window.__riftboundDebug, g = D.dungeonDetails().entrance; return { at: [g.x, g.y], ...D.sceneryNear(g.x, g.y, 470), guards: D.peek().enemies.filter(e => e.kind === 'covenantGuard').length }; }));
     if (seed === 12345) {
-      await pick(p, 'mage', 'human'); await p.click('#start');
+      await pick(p, 'mage', 'human'); await startCampaign(p);
       [xp, weather] = await p.evaluate(() => {
         const D = window.__riftboundDebug, P = D.peek(), me = P.player, dt = 1 / 60, total = () => { let t = me.xp; for (let l = 1; l < me.level; l++) t += Math.round(10 + 3 * l + 0.12 * l * l); return t; };
         const kills = []; me.max = me.hp = 9e5; me.shotDamage = 9999;
@@ -160,7 +160,7 @@ const dungeonRun = () => {
 
 async function soloDungeonAndSave() {
   const p = await open(browsers[0], '?seed=12345&manual');
-  await pick(p, 'mage', 'stonekin'); await p.click('#start');
+  await pick(p, 'mage', 'stonekin'); await startCampaign(p);
   // A guarded chest stays shut until its guards are dead (killed directly here: only the lock is under test).
   const chest = await p.evaluate(() => {
     const D = window.__riftboundDebug, P = D.peek(), c = P.chests.find(c => P.enemies.some(e => e.guardId === c.legacyId)), done = () => P.slots[0].progress.chests;
@@ -207,7 +207,7 @@ async function onlineDungeon() {
   const guest = await open(browsers[1], `?mp=${room}&name=Guest&lag=25${relayQ}`);
   await guest.waitForFunction(() => window.__riftboundDebug.net().status === 'connected', { timeout: 15000 });
   await pick(guest, 'necromancer', 'sylvan');
-  await host.click('#start'); await guest.click('#start'); await wait(1000);
+  await startCampaign(host); await startCampaign(guest); await wait(1000);
   const id = await guest.evaluate(() => window.__riftboundDebug.net().myId);
   const origin = await host.evaluate(id => { const a = window.__riftboundDebug.peek().slots.find(s => s.id === id).avatar; return a.classId + '/' + a.raceId; }, id);
   check(origin === 'necromancer/sylvan', `host sees the guest as ${origin}`);

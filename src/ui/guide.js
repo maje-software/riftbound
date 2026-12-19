@@ -64,11 +64,15 @@ function spentAt(id) {
 const article = (title, text, extra = '') => `<article><div><b>${title}</b><p>${text}</p></div>${extra}</article>`;
 const PAGES = {
   frostfall: [
-    'Horizons',
+    'Equinox',
     () =>
       article(
         'Start in your homeland',
         'Speak to the camp elder, or to Warden Hale in Emberwatch. Each race has its own starting camp. Open the atlas with M. Click the minimap to scout, press Space to return or Shift+M to temporarily see the land. Use Find a landmark to pin a route. Shift + left click on either map is a debug teleport.',
+      ) +
+      article(
+        'The barley field',
+        'Choose Prologue on the title screen to replay the story. Space pauses, the arrow keys change scenes, N toggles sound and Escape skips. Find Sorrel in Hearthmere to hear the case for each banner.',
       ) +
       article(
         'Vesperra and the Underroads',
@@ -76,7 +80,7 @@ const PAGES = {
       ) +
       article(
         'Shadow Wastes · Level 60 and above',
-        'Meet Tavi at Moonglass, then go south from the Twilight Marches. Kill the five watchers to open the Nightgate. Look for three stones and a buried throne. In the Sunken Crown, clear each guard line to summon the captain. Stay after the floor shatters.',
+        'Meet Tavi at Moonglass. Take Rookfall Pass from the west or Veilspire Cut from the east. Both roads lead into the Twilight Marches. Head south to the inner gate. Kill the five watchers to open the Nightgate. Look for three stones and a buried throne. In the Sunken Crown, clear each guard line to summon the captain. Stay after the floor shatters.',
       ) +
       article(
         'The Stranded Mercy',

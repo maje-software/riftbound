@@ -1,6 +1,6 @@
 // Check exploration, legacy gold, gear procs, passes and ferry on a fixed seed.
 import assert from 'node:assert/strict';
-import puppeteer from './browser.mjs';
+import puppeteer, { startCampaign } from './browser.mjs';
 const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
 const b = await puppeteer.launch({ headless: true, defaultViewport: { width: 1366, height: 768 } });
 try {
@@ -10,7 +10,7 @@ try {
   await p.goto(base + '?manual&seed=12345');
   await p.waitForSelector('[data-class=ranger]');
   await p.click('[data-class=ranger]');
-  await p.click('#start');
+  await startCampaign(p);
   const shot = async (label) => {
     if (process.env.FILM) await p.screenshot({ path: '/tmp/ng-' + label + '.jpg', quality: 88 });
   };

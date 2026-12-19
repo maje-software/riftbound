@@ -131,6 +131,16 @@ const each = (type, test) => {
     if (step?.type === type && test(step)) count(q);
   }
 };
+// The Saltwind boundary can cut through the western pack. Beasts close to Hale
+// count on either side of that border, both for quest markers and for credit.
+export function huntTarget(match, e) {
+  if (!match || e.kind === 'soldier' || !onGround(e)) return false;
+  if (match === 'ember') {
+    const hale = personById('hale');
+    if (hale && Math.hypot(e.x - hale.x, e.y - hale.y) <= 840) return true;
+  }
+  return regionAt(e.x, e.y).id === match || districtAt(e.x, e.y)?.id === match;
+}
 // The current player took part in killing e.
 export function killCounts(e) {
   if (pocketAt(e.x, e.y) === 'tide') {
@@ -142,7 +152,7 @@ export function killCounts(e) {
   // A homeland's faction thanks its hunters anywhere in its region of the Southern Reaches, not only near the camp.
   if (district || here) repForKill(district || here);
   each('kill', (s) =>
-    s.match === 'soldier' ? e.kind === 'soldier' : e.kind !== 'soldier' && (s.match === here || s.match === district),
+    s.match === 'soldier' ? e.kind === 'soldier' : huntTarget(s.match, e),
   );
   if (e.kind === 'elite') each('slay', (s) => s.foe === e.type);
 }

@@ -1,7 +1,7 @@
 // Flying, the sky, the caves and the high ledges: the layers, what can be reached how, and the same online.
 // Needs `npm run dev` and `npm run relay`.
 //   node tests/realms.mjs [baseUrl] [--relay ws://...] [--only solo|online]
-import puppeteer from './browser.mjs';
+import puppeteer, { startCampaign } from './browser.mjs';
 
 const base = process.argv.find(a => a.startsWith('http')) || 'http://localhost:5173/';
 const ri = process.argv.indexOf('--relay'), relayQ = ri >= 0 ? `&relay=${encodeURIComponent(process.argv[ri + 1])}` : '';
@@ -22,7 +22,7 @@ async function open(b, query) {
 
 async function solo(seed) {
   const b = await launch(), p = await open(b, `?seed=${seed}&manual`);
-  await p.click('[data-class="mage"]'); await p.click('#start');
+  await p.click('[data-class="mage"]'); await startCampaign(p);
   const r = await p.evaluate(() => {
     const D = window.__riftboundDebug, P = D.peek(), me = P.player, dt = 1 / 60, out = {}, { SKY, DEEP } = D, WX = D.worldDetails().width, WY = D.worldDetails().height, home = { x: D.far(1780), y: D.far(2010) };
     const prog = P.slots[0].progress, dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -97,7 +97,7 @@ async function online() {
   const room = await host.evaluate(() => window.__riftboundDebug.net().room);
   const guest = await open(b2, `?mp=${room}&name=Ben${relayQ}`);
   await guest.waitForFunction(() => window.__riftboundDebug.net().status === 'connected', { timeout: 20000 });
-  for (const p of [host, guest]) await p.click('#start');
+  for (const p of [host, guest]) await startCampaign(p);
   await wait(500);
   await host.evaluate(() => { for (const s of window.__riftboundDebug.peek().slots) { s.progress.skyborne = true; s.avatar.hp = s.avatar.max = 1e5; } });
   await wait(500);

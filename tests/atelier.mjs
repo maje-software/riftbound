@@ -1,6 +1,6 @@
 // Character screen, saved appearance, and visual profile migration on resume.
 import assert from 'node:assert/strict';
-import puppeteer from './browser.mjs';
+import puppeteer, { acceptOrigin, startCampaign } from './browser.mjs';
 import { alter, part, validStyle, styleCount } from '../src/player/appearance.js';
 
 const sample = { skin: 4, hair: 3, eye: 5, dye: 2, cut: 1, mark: 4 };
@@ -16,8 +16,10 @@ try {
   const page = await browser.newPage();
   page.on('pageerror', (error) => errors.push(error.message));
   const on = (selector) => page.$eval(selector, (element) => element.getAttribute('aria-pressed') === 'true');
+  const visible = (selector) => page.$eval(selector, (el) => el.getClientRects().length > 0);
   await page.goto(base + '?manual&seed=12345');
-  await page.waitForSelector('[data-class=ranger]');
+  await page.waitForSelector('#acceptOrigin', { visible: true });
+  assert.equal(await visible('#start'), false, 'Choose origins before entering the world');
   for (const key of ['race', 'class']) {
     const options = await page.$$eval('#originPicker [data-' + key + ']', (els, k) => els.map((e) => e.dataset[k]), key);
     assert.equal(new Set(options).size, 6);
@@ -29,6 +31,9 @@ try {
   }
   await page.click('[data-class=ranger]');
   await page.click('[data-race=vulpin]');
+  await acceptOrigin(page);
+  assert.equal(await visible('#acceptOrigin'), false, 'Only one primary action at a time');
+  assert.ok(await visible('#start'));
   await page.click('[data-body=female]');
   for (const n of ['skin', 'hair', 'eye', 'dye']) await page.click('[data-paint=' + n + '][data-tone="' + sample[n] + '"]');
   await page.click('[data-step=cut][data-dir="1"]');
@@ -37,6 +42,14 @@ try {
   await page.click('[data-walk]');
   assert.ok(await on('[data-walk]'));
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('riftbound.profile')).styleCode), code);
+  await page.click('#backOrigin');
+  await page.waitForSelector('#acceptOrigin', { visible: true });
+  assert.equal(await visible('#start'), false);
+  assert.ok(await on('[data-class=ranger]'));
+  assert.ok(await on('[data-race=vulpin]'));
+  await acceptOrigin(page);
+  assert.ok(await on('[data-body=female]'));
+  assert.ok(await on('[data-paint=skin][data-tone="4"]'));
   await page.click('#start');
   const saved = await page.evaluate(async () => {
     const { saveCampaign } = await import('/src/save/campaign.js');
@@ -45,14 +58,27 @@ try {
     return JSON.parse(localStorage.getItem('riftbound-firstlight-v1')).avatar;
   });
   assert.equal(saved.styleCode, code);
-  await page.goto(base + '?manual&resume=1');
-  await page.waitForSelector('[data-class=ranger]');
+  // Try the keyboard shortcuts with a save in place. Back must restore the Continue action.
+  await page.goto(base + '?manual&seed=12345');
+  await page.waitForSelector('#continueGame', { visible: true });
+  await page.focus('#playerName');
+  await page.keyboard.press('Enter');
+  assert.ok(await visible('#backOrigin'));
+  assert.equal(await visible('#continueGame'), false);
+  await page.keyboard.press('Escape');
+  assert.ok(await visible('#acceptOrigin'));
+  assert.ok(await visible('#continueGame'));
+  await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('#continueGame')]);
+  assert.equal(new URL(page.url()).searchParams.get('resume'), '1');
+  await page.waitForSelector('#start', { visible: true });
+  assert.equal(await visible('#acceptOrigin'), false, 'Resume skips origin selection');
   for (const selector of ['[data-class=ranger]', '[data-race=vulpin]', '[data-body=female]', '[data-paint=skin][data-tone="4"]'])
     assert.ok(await on(selector), 'Restored preview ' + selector);
   assert.ok(await page.$eval('[data-class=mage]', (b) => b.disabled), 'Resume keeps the class');
+  assert.ok(await page.$eval('[data-race=human]', (b) => b.disabled), 'Resume keeps the race');
   await page.click('[data-paint=eye][data-tone="1"]');
   code = alter(code, 'eye', 1);
-  await page.click('#start');
+  await startCampaign(page, { resume: true });
   assert.equal(await page.evaluate(() => window.__riftboundDebug.peek().player.styleCode), code);
   assert.deepEqual(errors, []);
   console.log('Character screen and appearance persistence passed');

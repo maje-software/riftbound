@@ -3,6 +3,7 @@ import { OVERWORLD_WIDTH, SKY, SOUTHLANDS, far, world } from '../core/constants.
 import { clamp } from '../core/math.js';
 import { worldSeed } from '../core/seed.js';
 import { createRng, deriveSeed } from '../rng.js';
+import { rimWall, depth } from './umbrage.js';
 import { chests } from './chests.js';
 import { enemies } from './map.js';
 import { waypoints } from './waypoints.js';
@@ -41,15 +42,15 @@ export function guardMob(kind, x, y, hp, extra) {
 
 // Runs once at startup, called by main.js.
 export function setupSky() {
-  // This course clears the Nightgate no-flight ring in all world seeds.
+  // This course clears the Veilspire peaks in all world seeds.
   const offsets = [
     [780, 0],
     [1500, -720],
     [850, -1380],
     [-460, -1380],
     [-1200, -600],
-    [-1200, 580],
-    [-530, 1170],
+    [-650, 220],
+    [-80, 815],
     [0, 0],
   ];
   for (const [dx, dy] of offsets) {
@@ -72,6 +73,23 @@ export function setupSky() {
     if (rng() < 0.12 || islands.some((q) => Math.hypot(q.x - o.x, q.y - o.y) < q.r + r + 190)) continue;
     islands.push(o);
   }
+  // Relocate, never delete, islands above a summit or the sealed basin. Stable indices keep chest IDs intact.
+  const clear = (x, y, r) => !rimWall(x, y - SKY, r, true) && depth(x, y - SKY) > 1.2;
+  for (const o of islands) {
+    if (clear(o.x, o.y, o.r + 60)) continue;
+    for (let j = 1; j < 220; j++) {
+      const x = o.x + Math.cos(j * 2.4) * (340 + 22 * j),
+        y = o.y + Math.sin(j * 2.4) * (340 + 22 * j);
+      if (
+        y < SKY + 420 ||
+        !clear(x, y, o.r + 60) ||
+        islands.some((q) => q !== o && Math.hypot(q.x - x, q.y - y) < q.r + o.r + 190)
+      )
+        continue;
+      Object.assign(o, { x, y });
+      break;
+    }
+  }
   // From each island to its nearest neighbour: three rings of wind.
   const pairs = new Set();
   islands.forEach((a, i) => {
@@ -87,6 +105,13 @@ export function setupSky() {
         from = a.r + 70,
         span = d - a.r - b.r - 140;
       if (span < 60) continue;
+      let crosses = false;
+      for (let s = 0; s < d; s += 96)
+        if (!clear(a.x + Math.cos(angle) * s, a.y + Math.sin(angle) * s, 60)) {
+          crosses = true;
+          break;
+        }
+      if (crosses) continue;
       for (let k = 0; k < 3; k++) {
         const at = from + (span * k) / 2;
         windRings.push({ id: key + '-' + k, x: a.x + Math.cos(angle) * at, y: a.y + Math.sin(angle) * at, angle });

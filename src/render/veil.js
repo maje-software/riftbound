@@ -1,10 +1,10 @@
 // Nightgate, basalt rim, and local weather.
 import { ctx as g, cam, W, H } from './canvas.js';
 import { shape as p, oval as o, line as l } from './horses.js';
-import { arch, watch, depth, ridges, throne, ruins } from '../world/umbrage.js';
+import { arch, watch, depth, throne, ruins } from '../world/umbrage.js';
 import { state, player } from '../core/state.js';
 import { regionAt } from '../world/regions.js';
-import { paintSummit } from './highlands.js';
+import { drawGloam } from './gloam.js';
 import { glow, plaque } from './landscape.js';
 const see = (h) => h.x > cam.x - 350 && h.x < cam.x + W + 350 && h.y > cam.y - 210 && h.y < cam.y + H + 430;
 export function gates() {
@@ -28,30 +28,7 @@ export function gates() {
     }
     g.restore();
   }
-  for (const h of ridges) {
-    if (!see(h)) continue;
-    // Broken ridgeline and lingering star shards. Stay inside the rim footprint near the gate.
-    const a = h.seed,
-      b = 108 + a * 146;
-    paintSummit(g, { x: h.x, y: h.y + 8, r: 88 + 20 * a, seed: a }, 'moon');
-    if (a < 0.35) continue;
-    g.save();
-    g.translate(h.x, h.y);
-    const x = 64 * (a - 0.7),
-      top = -b;
-    p('#161129', [x - 51, 43], [x - 30, top + 61], [x + 7, top], [x + 23, top + 29], [x + 47, 26], [x, 68]);
-    p('#423264', [x - 45, 32], [x - 27, top + 62], [x + 7, top + 6], [x - 3, -46], [x + 9, 18]);
-    p('#7564a4', [x - 27, top + 62], [x + 7, top + 6], [x + 16, top + 34], [x - 7, top + 70], [x - 11, top + 49]);
-    l('#8743bc', 5, [x + 2, 24], [x - 8, top * 0.41], [x + 7, top * 0.56], [x, top * 0.77]);
-    l('#f6bdff', 1.4, [x + 2, 24], [x - 8, top * 0.41], [x + 7, top * 0.56], [x, top * 0.77]);
-    if (a > 0.7) {
-      const y = top - 25 + 6 * Math.sin(t * 2 + 15 * a);
-      glow(x, y, 32, '#a24de9', 0.67);
-      p('#f5bbff', [x - 8, y], [x + 7, y - 21], [x + 12, y - 3], [x, y + 15]);
-      p('#8326ce', [x - 5, y], [x + 6, y - 16], [x, y + 10]);
-    }
-    g.restore();
-  }
+  drawGloam();
   if (see(arch)) {
     g.save();
     g.translate(arch.x, arch.y);

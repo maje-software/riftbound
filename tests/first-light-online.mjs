@@ -1,6 +1,6 @@
 // Verify guest healing, party DPS, specialisation and dungeon ownership through the relay.
 import assert from 'node:assert/strict';
-import puppeteer from './browser.mjs';
+import puppeteer, { startCampaign } from './browser.mjs';
 const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
 const i = process.argv.indexOf('--relay'),
   relay = i < 0 ? '' : '&relay=' + encodeURIComponent(process.argv[i + 1]);
@@ -23,7 +23,7 @@ async function enter(b, mp) {
   await p.goto(base + '?mp=' + mp + '&seed=12345' + relay);
   await p.waitForSelector('#roomInfo .code');
   if (mp !== 'new') await p.click('[data-class=hemomancer]');
-  await p.click('#start');
+  await startCampaign(p);
   await p.waitForFunction(() => document.querySelector('#overlay').style.display === 'none');
   return p;
 }

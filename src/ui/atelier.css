@@ -1,38 +1,113 @@
-/* A character creation screen over the title loop. The pause card and gameplay HUD are separate. */
-#overlay.atForge:not(.paused)::before {
-  background:
-    linear-gradient(#03091388 0%, #070a1224 36%, #0208167d 74%, #030816eb),
-    radial-gradient(ellipse at center, transparent 14%, #07112337 55%, #020716aa 100%);
+/* Two steps share the same left column. The film's portal is 64% of the way across its frame.
+   Keep that point near 79vw and let the film bleed off the right edge, even on a wide monitor. */
+#overlay:not(.paused) {
+  --menu-width: clamp(316px, 26vw, 500px);
+  --gutter: clamp(24px, 3.75vw, 126px);
+  --hero-left: 30.75%;
+  --hero-width: 28.75%;
+  --space: clamp(8px, 1.45vh, 18px);
+  overflow-x: hidden;
 }
-#overlay.atForge:not(.paused) #card {
-  margin: auto;
-  width: min(94vw, 1280px);
+#overlay:not(.paused):not(.noVideo) {
+  background: radial-gradient(ellipse at 74% 42%, #344966, #091529 52%, #030913 100%);
+}
+#overlay:not(.paused) #titleVideo {
+  width: 100vw;
+  height: 100vh;
+  inset: 0 auto auto 15vw;
+  object-position: 64% center;
+}
+@media (max-aspect-ratio: 17/10) {
+  #overlay:not(.paused) #titleVideo {
+    top: 50%;
+    width: 100vw;
+    height: 56.25vw;
+    transform: translateY(-50%);
+    mask-image: linear-gradient(transparent, #000 12%, #000 90%, transparent);
+  }
+}
+#overlay:not(.paused)::before {
+  background:
+    linear-gradient(90deg, #050914 0%, #061123de 24%, #061020b0 39%, #050d1c4a 53%, transparent 64%),
+    linear-gradient(0deg, #03091487, transparent 24%);
+}
+#overlay:not(.paused).noVideo::before {
+  background: linear-gradient(90deg, #050916fa, #070f1eca 25%, #040c1880 47%, #040f2022 75%);
+}
+#overlay:not(.paused) #card {
+  width: var(--menu-width);
   max-width: none;
   max-height: none;
-  padding: 2vh 0;
+  overflow: visible;
+  margin: auto auto auto var(--gutter);
+  padding: 1.9vh 0;
 }
-#overlay.atForge #card:has(#originPicker) h1 {
-  font-size: clamp(48px, 7.4vh, 92px);
+#overlay:not(.paused) #card h1 {
+  font-size: clamp(44px, 3.8vw, 73px);
+  letter-spacing: -0.055em;
+  margin: 0;
 }
-#overlay.atForge #card .subtitle {
-  margin: 0 auto clamp(9px, 2.2vh, 27px);
-  max-width: min(60vw, 420px);
-  font-size: clamp(14px, 2vh, 19px);
+#overlay:not(.paused) #card .subtitle {
+  margin: 0.18em 3% 1.3vh;
+  font-size: clamp(12px, 1.6vh, 17px);
 }
-#overlay.atForge #lobby {
-  display: grid;
-  grid-template-columns: minmax(302px, 1fr) minmax(243px, 1.23fr) minmax(302px, 1fr);
-  align-items: center;
-  column-gap: clamp(14px, 2vw, 32px);
-  row-gap: clamp(10px, 2vh, 23px);
-}
+#overlay.atForge #lobby,
 #overlay.atForge #originPicker {
   display: grid;
-  grid-column: 1/-1;
-  grid-template-columns: subgrid;
-  align-items: stretch;
-  justify-items: stretch;
-  --border-loom: #c9a96a;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space);
+}
+#overlay.atForge #lobby [hidden],
+#overlay[data-creation='origin'] .saveWarning {
+  display: none;
+}
+#originPicker .loomPath {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 4%;
+  font: 700 clamp(13px, 1.78vh, 17px)/1 var(--label);
+  color: #98aabd;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+#originPicker .loomPath::before {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, #b8965a, #62738b8c);
+}
+#originPicker .loomPath span {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+#originPicker .loomPath span:first-child {
+  order: -1;
+}
+#originPicker .loomPath i {
+  display: grid;
+  place-items: center;
+  width: 1.55em;
+  height: 1.55em;
+  font-style: normal;
+  border: 1px solid #73829691;
+  background: #0d1729;
+  border-radius: 50%;
+}
+#originPicker .loomPath [aria-current='step'] {
+  color: #ffdc9e;
+}
+#originPicker .loomPath [aria-current='step'] i {
+  color: #26140a;
+  background: linear-gradient(#ffedbd, #dba057);
+  border-color: #ffe8b3;
+  box-shadow:
+    0 0 0 2px #0e1828,
+    0 0 0 3px #e8b86a88,
+    0 0 12px #ffaf4152;
 }
 #originPicker .loomSide {
   position: relative;
@@ -48,8 +123,9 @@
     inset 0 0 66px #060c16a3,
     0 14px 40px #020713a8;
   border-radius: 5px;
-  padding: clamp(14px, 2.15vh, 26px) clamp(14px, 1.45vw, 24px);
-  gap: clamp(6px, 1.1vh, 12px);
+  padding: clamp(12px, 1.78vh, 23px) clamp(12px, 1.07vw, 24px);
+  min-height: clamp(373px, 54.5vh, 604px);
+  gap: clamp(5px, 0.73vh, 10px);
 }
 #originPicker .loomSide::before,
 #originPicker .loomSide::after {
@@ -109,8 +185,8 @@
   flex-direction: column;
   gap: 3px;
   padding: 4px 0 5px;
-  font: 700 clamp(13px, 1.68vh, 16px)/1.1 var(--label);
-  color: #d5def0;
+  font: 700 clamp(12px, 1.68vh, 17px)/1.1 var(--label);
+  color: #e2ebf7;
   letter-spacing: 0.015em;
   text-transform: none;
   background: linear-gradient(160deg, #2639507d, #07101e8c);
@@ -121,7 +197,7 @@
 }
 #originPicker .loomCards i {
   display: block;
-  width: clamp(33px, 5.5vh, 62px);
+  width: clamp(31px, 5.1vh, 62px);
   aspect-ratio: 1;
   border-radius: 5px;
   box-shadow:
@@ -137,107 +213,12 @@
   box-shadow:
     inset 0 0 0 2px #46311f,
     0 0 12px #fbb75017;
-  background: linear-gradient(#765034, #3f291a);
+  background: radial-gradient(ellipse at center top, #966134, #3c2116);
 }
 #originPicker .loomCards button[aria-pressed='true'] i {
   box-shadow:
     0 0 0 1px #fae099,
     0 2px 9px #0009;
-}
-#originPicker .raceGifts,
-#originPicker .careerGifts {
-  text-align: center;
-  font: 500 clamp(12px, 1.49vh, 14px)/1.46 system-ui;
-  color: #e1e9ef;
-  text-wrap: balance;
-}
-#originPicker .raceGifts {
-  color: #e7ca95;
-  min-height: 1.6em;
-}
-#originPicker .careerGifts {
-  min-height: 6.15em;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 6px;
-}
-#originPicker .careerGifts small {
-  font: 700 clamp(13px, 1.8vh, 16px)/1.22 var(--label);
-  color: #edc482;
-  letter-spacing: 0.02em;
-}
-#originPicker .mannequin {
-  position: relative;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  min-width: 0;
-  padding: 1vh 0 0.6vh;
-  background:
-    radial-gradient(ellipse at 50% 96%, #07101ddb, transparent 48%),
-    radial-gradient(ellipse at 50% 10%, #050b17ac, transparent 50%);
-}
-#originPicker .loomHeadline {
-  text-shadow:
-    0 1px 4px #080913,
-    0 1px 12px #080913,
-    0 1px 26px #080913;
-  position: relative;
-  z-index: 1;
-}
-#originPicker .loomHeadline strong {
-  display: block;
-  color: #fff2d5;
-  font: 700 clamp(20px, 2.05vw, 31px)/1.24 var(--title);
-  font-variant: small-caps;
-  letter-spacing: -0.02em;
-}
-#originPicker .loomCalling,
-#originPicker .where span {
-  display: block;
-  font: 700 clamp(13px, 1.75vh, 18px)/1.4 var(--label);
-  color: #ffdb97;
-  letter-spacing: 0.19em;
-  text-transform: uppercase;
-}
-#originPicker .where {
-  font: 700 clamp(16px, 2.15vh, 22px)/1.4 var(--title);
-  color: #fff1ce;
-  text-shadow: 0 2px 6px #030816;
-}
-#originPicker .turntable {
-  min-height: 0;
-  width: 100%;
-  height: 0;
-  flex: 1 0;
-  object-fit: contain;
-  margin: -1.3vh 0 -2vh;
-  cursor: grab;
-  touch-action: none;
-  filter: drop-shadow(0 4px 8px #03071698);
-}
-#originPicker .turntable:active {
-  cursor: grabbing;
-}
-#originPicker .orbit {
-  position: relative;
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-  margin-bottom: 1.5vh;
-}
-#originPicker .orbit button {
-  min-width: 36px;
-  height: 35px;
-  font: 700 22px Georgia;
-}
-#originPicker .orbit [data-walk] {
-  font: 700 14px var(--label);
-  letter-spacing: 0.11em;
-  min-width: 88px;
 }
 #originPicker .silhouette,
 #originPicker .loomActions {
@@ -320,82 +301,289 @@
   color: #f5e9d3;
   white-space: nowrap;
 }
+#originPicker .raceGifts,
+#originPicker .specialties {
+  text-align: center;
+  font: 700 clamp(13px, 1.72vh, 17px)/1.3 var(--label);
+  letter-spacing: 0.02em;
+  color: #e6c389;
+}
+#originPicker .loomCards button[aria-pressed='true'] {
+  position: relative;
+}
+#originPicker .loomCards button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  background: #ffdc8f;
+  border: 1px solid #4c2a17;
+  box-shadow: 0 0 0 1px #e4af69;
+  transform: rotate(45deg);
+  top: 6px;
+  right: 6px;
+}
+/* The preview sits between the menu and the leading edge of the rift. */
+#originPicker .mannequin {
+  position: fixed;
+  left: var(--hero-left);
+  top: 0;
+  height: 100%;
+  width: var(--hero-width);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-width: 0;
+  isolation: isolate;
+  text-shadow:
+    0 2px 4px #020815,
+    0 1px 18px #020815;
+}
+#originPicker .mannequin::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 115%;
+  height: 85%;
+  background: radial-gradient(closest-side, #0a1837d6, #0c1836ab 55%, transparent);
+  pointer-events: none;
+}
+#originPicker .loomHeadline strong {
+  display: block;
+  margin: 0.23em 0 0;
+  font: 700 clamp(21px, 2vw, 39px)/1.24 var(--title);
+  color: #fff0ce;
+  font-variant: small-caps;
+}
+#originPicker .loomCalling,
+#originPicker .where span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9em;
+  color: #ffda98;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  font: 700 clamp(12px, 1.83vh, 18px)/1.2 var(--label);
+}
+#originPicker .loomCalling::before,
+#originPicker .loomCalling::after {
+  content: '';
+  width: clamp(35px, 4vw, 72px);
+  height: 1px;
+  background: linear-gradient(to right, #fcc9850a, #f9ce87);
+}
+#originPicker .loomCalling::after {
+  transform: rotate(180deg);
+}
+#originPicker .turntable {
+  width: 100%;
+  min-height: 0;
+  height: auto;
+  max-height: 49vh;
+  object-fit: contain;
+  margin: 0 auto -0.7vh;
+  cursor: grab;
+  touch-action: none;
+  filter: drop-shadow(0 7px 10px #03061199);
+}
+#originPicker .turntable:active {
+  cursor: grabbing;
+}
+#originPicker .orbit {
+  display: flex;
+  gap: 9px;
+  justify-content: center;
+  z-index: 1;
+}
+#originPicker .orbit button {
+  min-width: 36px;
+  height: clamp(32px, 4.6vh, 46px);
+  font: 700 22px Georgia;
+}
+#originPicker .orbit [data-walk] {
+  font: 700 clamp(14px, 1.85vh, 18px) var(--label);
+  min-width: 85px;
+  letter-spacing: 0.11em;
+}
+#originPicker .heroDetails {
+  width: 90%;
+  max-width: 390px;
+}
+#originPicker .careerGifts {
+  padding-top: clamp(12px, 2vh, 23px);
+  color: #eef5ff;
+  font: 500 clamp(13px, 1.68vh, 18px)/1.47 system-ui;
+  text-wrap: balance;
+}
+#originPicker .where {
+  margin: clamp(12px, 2vh, 24px) auto 0;
+  font: 700 clamp(16px, 2.26vh, 24px)/1.45 var(--title);
+  color: #fff2d5;
+}
+#originPicker #watchPrologue {
+  margin-top: clamp(15px, 2.8vh, 35px);
+  font: 700 clamp(13px, 1.72vh, 18px) var(--label);
+  letter-spacing: 0.15em;
+  padding: 7px 15px;
+  background: linear-gradient(90deg, transparent, #09101ede, transparent);
+  border: 0;
+  border-radius: 0;
+  color: #e6c38c;
+  box-shadow: none;
+  text-shadow: 0 1px 6px #020813;
+}
+#originPicker #watchPrologue:is(:hover, :focus-visible) {
+  color: #fff2d0;
+  text-decoration: underline;
+}
 #overlay.atForge #lobby .lobby-profile {
-  grid-column: 1;
-  grid-row: 2;
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 6px 10px;
-  padding: 0;
+  grid-template-columns: minmax(110px, 1fr) auto;
+  gap: 14px;
   margin: 0;
+  align-items: center;
+}
+#overlay.atForge .lobby-profile label {
+  position: absolute;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#overlay.atForge #lobby input {
+  min-width: 0;
   width: 100%;
+  height: clamp(33px, 4.8vh, 47px);
+  padding: 6px 10px;
+  font-size: 14px;
 }
-#overlay.atForge #playerName {
-  width: 100%;
-  height: 40px;
+#overlay.atForge #colorPick {
+  gap: clamp(8px, 0.82vw, 14px);
 }
-#overlay.atForge #lobby label {
-  grid-column: 1/-1;
-  font-size: 13px;
+#overlay.atForge #colorPick .swatch {
+  width: clamp(18px, 1.45vw, 24px);
+  height: auto;
+  aspect-ratio: 1;
 }
-#overlay.atForge #lobby #start {
-  grid-row: 2;
-  grid-column: 2;
-  font-size: clamp(14px, 1.48vw, 20px);
-  padding: 6px 5px;
+#overlay.atForge .heroActions {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+#overlay.atForge #start,
+#overlay.atForge #acceptOrigin {
+  flex: auto;
+  font: 700 clamp(16px, 2.17vh, 22px) var(--title);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  padding: 5px;
+  min-height: clamp(38px, 5.45vh, 56px);
+  background: linear-gradient(#ffe59c, #edb451 47%, #d69135 50%, #efb457);
+  color: #2e190e;
+  border: 1px solid #fff2b7;
+  border-radius: 3px;
+  box-shadow:
+    0 0 0 2px #432112,
+    inset 0 0 0 2px #9b571d,
+    inset 0 0 0 3px #ffde80,
+    0 6px 20px #0507109c;
+  text-shadow: 0 1px #ffedb1;
+}
+#overlay.atForge #lobby:has(#roomInfo.show) #start,
+#overlay.atForge #lobby:has(.loomPath[hidden]) #start {
+  font-size: clamp(13px, 1.7vh, 18px);
+  letter-spacing: 0.04em;
 }
 #overlay.atForge #start::before,
 #overlay.atForge #start::after {
-  margin: 0 8px;
+  content: none;
 }
-#overlay.atForge #lobby #onlineMenu,
-#overlay.atForge #lobby #roomInfo {
-  grid-row: 2;
-  grid-column: 3;
-  gap: 6px;
+#overlay.atForge #acceptOrigin::before,
+#overlay.atForge #acceptOrigin::after {
+  content: '◆';
+  color: #8f5420;
+  font-size: 0.62em;
+  vertical-align: middle;
+  margin: 0 14px;
 }
-#overlay.atForge #lobby #onlineMenu .lobby-online {
+#overlay.atForge #onlineMenu {
+  gap: clamp(6px, 0.96vh, 14px);
+}
+#overlay.atForge #lobby .secondary {
+  padding: 5px 13px;
+  font-size: clamp(14px, 1.83vh, 18px);
+  min-height: clamp(33px, 4.8vh, 47px);
+}
+#overlay.atForge #lobby #backOrigin {
+  flex: 0 0 24%;
+}
+#overlay.atForge .lobby-or {
+  font-size: clamp(12px, 1.64vh, 16px);
+  color: #aebcd1;
+}
+#overlay.atForge .lobby-online {
   display: grid;
-  grid-template-columns: 0.73fr 1.4fr;
-  gap: 10px;
+  grid-template-columns: 1fr 1.5fr;
+  gap: 8px;
 }
-#overlay.atForge #lobby #onlineMenu .lobby-join {
+#overlay.atForge .lobby-join {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+#overlay.atForge #joinCode {
+  padding: 6px;
+  font: 700 14px var(--label);
+  letter-spacing: 0.11em;
+}
+#overlay.atForge #roomInfo.show {
   grid-template-columns: 1fr auto;
 }
-#overlay.atForge #lobby #onlineMenu .secondary,
-#overlay.atForge #lobby #joinCode {
-  min-height: 40px;
-  height: 40px;
-  padding: 4px 10px;
+#overlay.atForge #roomInfo .code {
+  font-size: clamp(22px, 3.45vh, 33px);
 }
-#overlay.atForge #lobby .offlineNote {
-  grid-column: 3;
-  grid-row: 2;
-  line-height: 1.6;
-  color: #dbe3ef;
-}
-#overlay.atForge #lobby > button.secondary {
-  grid-column: 2;
-  min-height: 36px;
-}
-#overlay.atForge #lobby #continueGame {
-  grid-column: 2;
-  grid-row: 3;
+#overlay.atForge #sub,
+#overlay.atForge .offlineNote {
+  color: #e3d0ad;
+  font-size: 13px;
+  line-height: 1.45;
 }
 #overlay.atForge #sub {
   margin-top: 8px;
 }
-@media (max-width: 1030px) and (min-width: 731px) {
-  #overlay.atForge:not(.paused) #card {
-    width: 97vw;
+body:has(#overlay.atForge:not(.paused):not([style*='none'])) #netBadge {
+  left: 45% !important;
+  transform: translateX(-50%) !important;
+  right: auto !important;
+}
+@media (min-width: 841px) and (max-width: 1150px) {
+  #overlay:not(.paused) {
+    --gutter: 2.15vw;
+    --menu-width: clamp(289px, 28vw, 320px);
+    --hero-left: max(34%, 315px);
+    --hero-width: 25%;
   }
-  #overlay.atForge #lobby {
-    grid-template-columns: minmax(244px, 1fr) minmax(189px, 1.05fr) minmax(249px, 1fr);
-    column-gap: 10px;
+  #originPicker .loomCards button {
+    font-size: 12px;
   }
-  #originPicker .loomSide {
-    padding-inline: 10px;
+  #originPicker .loomPaint button[data-paint] {
+    width: 20px;
+  }
+  #overlay.atForge #lobby .secondary {
+    padding: 5px;
+  }
+}
+@media (min-width: 731px) and (max-width: 840px) and (orientation: landscape) {
+  #overlay:not(.paused) {
+    --menu-width: 280px;
+    --gutter: 1.5vw;
+    --hero-left: 30%;
+    --hero-width: 29%;
+  }
+  #originPicker .mannequin {
+    left: calc(2vw + 280px);
+    width: calc(58vw - 280px);
   }
   #originPicker .loomCards button {
     font-size: 12px;
@@ -403,81 +591,233 @@
   #originPicker .loomPaint button[data-paint] {
     width: 19px;
   }
-  #overlay.atForge #colorPick {
-    gap: 7px;
-  }
-  #overlay.atForge #lobby #onlineMenu .secondary,
-  #overlay.atForge #lobby #joinCode {
-    font-size: 12px;
-    padding: 4px;
-  }
-  #overlay.atForge #lobby #onlineMenu .lobby-online {
-    gap: 5px;
-  }
-  #overlay.atForge #lobby .lobby-profile {
-    gap: 5px;
-  }
   #originPicker .loomHeadline strong {
     font-size: 17px;
   }
+  #originPicker .orbit {
+    gap: 4px;
+  }
+  #originPicker .orbit button {
+    min-width: 29px;
+    height: 30px;
+  }
+  #originPicker .orbit [data-walk] {
+    min-width: 60px;
+  }
+  #originPicker .where,
+  #originPicker .careerGifts {
+    font-size: 12px;
+  }
+  #originPicker .loomCalling::before,
+  #originPicker .loomCalling::after {
+    width: 14px;
+  }
+  #overlay.atForge #lobby .secondary {
+    padding: 5px;
+  }
 }
-@media (max-width: 730px) {
-  #overlay.atForge:not(.paused) #card {
-    width: min(94vw, 500px);
-    margin: auto;
+@media (max-width: 730px), (max-width: 840px) and (orientation: portrait) {
+  /* Stack the controls below a small stage. Keep the hero to the left of the portal. */
+  #overlay:not(.paused) {
+    --menu-width: min(93vw, 470px);
+    --gutter: auto;
+    --space: 10px;
   }
-  #overlay.atForge #lobby {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 14px;
+  #overlay:not(.paused) #card {
+    padding: 12px 0 20px;
   }
-  #overlay.atForge #originPicker {
-    grid-template-columns: 1fr;
-    gap: 14px;
+  #overlay:not(.paused) #card h1 {
+    font-size: clamp(33px, 9.6vw, 50px);
+  }
+  #overlay:not(.paused) #card .subtitle {
+    margin: 3px 8% 12px;
+    font-size: 12px;
+  }
+  #overlay:not(.paused) #titleVideo {
+    position: absolute;
+    top: clamp(53px, 15vw, 73px);
+    left: calc(50% + min(23vw, 118px));
+    transform: translateX(-64%);
+    width: min(110vw, 570px);
+    height: auto;
+    mask-image: linear-gradient(transparent, #000 19%, #000 78%, transparent);
+  }
+  #overlay:not(.paused)::before {
+    background: linear-gradient(to right, #040b18cf, #06101c66 42%, transparent 60%);
+  }
+  #overlay:not(.paused) #lobby {
+    gap: 12px;
   }
   #originPicker .mannequin {
+    position: relative;
+    display: grid;
+    grid-template-columns: 52% 48%;
+    align-items: center;
+    justify-items: center;
     grid-row: 1;
-  }
-  #originPicker .turntable {
-    height: 260px;
-    flex: 0 0 260px;
-  }
-  #originPicker .loomSide {
-    gap: 11px;
-  }
-  #originPicker .loomPaint button[data-paint] {
-    width: min(30px, 6vw);
-  }
-  #overlay.atForge #lobby .lobby-profile {
+    left: auto;
     width: 100%;
+    height: auto;
+    top: auto;
   }
-}
-
-@media (max-width: 730px) and (min-height: 655px) {
-  #originPicker .mannequin {
-    position: sticky;
-    z-index: 2;
-    top: 0;
-    background: linear-gradient(165deg, #142437fc, #040c1afe);
-    border-block: 1px solid #ccac7277;
-    box-shadow: 0 7px 16px #03091993;
+  #originPicker .mannequin::before {
+    width: 56%;
+    left: -4%;
+  }
+  #originPicker .loomHeadline {
+    grid-column: 1;
+    line-height: 1;
+  }
+  #originPicker .loomHeadline strong {
+    font-size: clamp(15px, 3.95vw, 20px);
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+    color: #fff0d3;
+  }
+  #originPicker .loomCalling {
+    font-size: 11px;
+    gap: 5px;
+  }
+  #originPicker .loomCalling::before,
+  #originPicker .loomCalling::after {
+    width: 12px;
   }
   #originPicker .turntable {
-    height: min(225px, 26vh);
-    flex-basis: min(225px, 26vh);
+    grid-column: 1;
+    width: 100%;
+    height: auto;
+    max-height: none;
+    margin: -4px auto 1px;
     touch-action: pan-y;
+  }
+  #originPicker .orbit {
+    grid-row: 3;
+    grid-column: 1;
+    gap: 5px;
+  }
+  #originPicker .orbit button {
+    min-width: 31px;
+    height: 32px;
+    font-size: 20px;
+  }
+  #originPicker .orbit [data-walk] {
+    min-width: 63px;
+    font-size: 13px;
+  }
+  #originPicker #watchPrologue {
+    grid-column: 2;
+    grid-row: 3;
+    font-size: 13px;
+    margin: 0;
+  }
+  #originPicker .heroDetails {
+    grid-column: 1/-1;
+    width: 100%;
+    grid-row: 4;
+  }
+  #originPicker .where {
+    font-size: 14px;
+    margin: 5px auto 0;
   }
   #originPicker .where span {
     display: inline;
-    font-size: 11px;
-    margin-right: 8px;
+    letter-spacing: 0.13em;
+    margin-right: 6px;
+    font-size: 12px;
+  }
+  #originPicker .careerGifts {
+    font-size: 12px;
+    padding-top: 8px;
+    line-height: 1.3;
+  }
+  #originPicker .loomSide {
+    min-height: 350px;
+    gap: 6px;
+    padding: 10px 12px;
+  }
+  #originPicker .loomSide h2 {
+    font-size: 16px;
+  }
+  #originPicker .loomCards button {
+    font-size: 13px;
+    padding: 3px 0;
+    gap: 2px;
+  }
+  #originPicker .loomCards i {
+    width: 33px;
+  }
+  #originPicker .specialties,
+  #originPicker .raceGifts {
+    font-size: 13px;
+  }
+  #originPicker .loomPaint button[data-paint] {
+    width: min(6vw, 31px);
+  }
+  #overlay.atForge #colorPick {
+    gap: 10px;
+  }
+  #overlay.atForge #colorPick .swatch {
+    width: 21px;
+  }
+  #overlay.atForge #lobby #joinCode {
+    font-size: 13px;
+    padding: 3px;
+  }
+  #overlay.atForge #lobby .secondary {
+    padding: 6px 10px;
+  }
+  #overlay.atForge #lobby #start {
+    font-size: 16px;
+  }
+  #overlay.atForge #lobby #playerName {
+    height: 36px;
   }
 }
-#originPicker .loomCards button:disabled {
-  cursor: default;
+@media (min-width: 350px) and (max-width: 730px), (min-width: 731px) and (max-width: 840px) and (orientation: portrait) {
+  #originPicker .lineage {
+    min-height: 0;
+  }
+  #originPicker .loomCards {
+    gap: 5px;
+  }
+  #originPicker .loomCards button {
+    min-height: 41px;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 4px;
+    padding: 3px 4px;
+    font-size: clamp(11px, 3vw, 14px);
+    letter-spacing: 0;
+  }
+  #originPicker .loomCards i {
+    width: clamp(24px, 7vw, 32px);
+  }
+  #originPicker .loomCards button[aria-pressed='true']::after {
+    display: none;
+  }
+  #originPicker .loomPaint button[data-paint]::before {
+    position: absolute;
+    content: '';
+    inset: -6px;
+  }
+  #originPicker .tailor {
+    min-height: 318px;
+    gap: 4px;
+  }
+  #originPicker .silhouette button,
+  #originPicker .loomActions button {
+    height: 36px;
+    font-size: 15px;
+  }
 }
-#originPicker .loomCards button:disabled[aria-pressed='false'] {
-  opacity: 0.42;
-  filter: grayscale(0.65);
+@media (prefers-reduced-motion: no-preference) {
+  #originPicker .loomSide:not([hidden]) {
+    animation: revealPanel 175ms ease-out both;
+  }
+  @keyframes revealPanel {
+    from {
+      opacity: 0.62;
+      transform: translateY(3px);
+    }
+  }
 }

@@ -1,6 +1,6 @@
 // Lobby test: host and guest use the title-screen lobby (name, colour, Host, Join with a typed code).
 // Needs `npm run dev` and `npm run relay`.   node tests/lobby-test.mjs [baseUrl] [--relay ws://...]
-import puppeteer from './browser.mjs'; // finds Chrome on any OS
+import puppeteer, { acceptOrigin, startCampaign } from './browser.mjs'; // finds Chrome on any OS
 
 const base = process.argv.find(a => a.startsWith('http')) || 'http://localhost:5173/';
 const ri = process.argv.indexOf('--relay'), relayQ = ri >= 0 ? `?relay=${encodeURIComponent(process.argv[ri + 1])}` : '';
@@ -16,6 +16,9 @@ const page = async b => { const p = await b.newPage(); p.on('pageerror', e => pr
 try {
   const host = await page(bs[0]);
   await host.goto(base + relayQ, { waitUntil: 'load' });
+  // Host from appearance editing and join from the origin picker. Both paths reload the lobby.
+  await host.click('[data-class=ranger]');
+  await acceptOrigin(host);
   check(await host.$eval('#start', b => b.textContent) === 'PLAY SOLO', 'main menu start button should say PLAY SOLO');
   await host.click('#playerName', { clickCount: 3 }); await host.type('#playerName', 'Casper');
   await host.click('.swatch[data-color="1"]');
@@ -23,12 +26,14 @@ try {
   await Promise.all([host.waitForNavigation({ waitUntil: 'load' }), host.click('#hostBtn')]);
   check(sound0 === await host.$eval('#soundToggle', b => b.textContent), 'typing in the name field toggled the sound (m key)');
   await host.waitForSelector('#roomInfo .code', { timeout: 8000 });
+  check(await host.$eval('[data-class=ranger]', b => b.getAttribute('aria-pressed') === 'true'), 'host lost class on navigation');
   const code = await host.$eval('#roomInfo .code', e => e.textContent);
   check(/^[A-Z]{5}$/.test(code), 'host card shows no room code');
   check(await host.$eval('#copyInvite', () => true).catch(() => false), 'host card has no invite button');
 
   const guest = await page(bs[1]);
   await guest.goto(base + relayQ, { waitUntil: 'load' });
+  await guest.click('[data-race=vulpin]');
   await guest.click('#playerName', { clickCount: 3 }); await guest.type('#playerName', 'Freja');
   await guest.click('.swatch[data-color="1"]'); // same colour as the host: must get a different one
   await guest.type('#joinCode', 'ab1'); await guest.click('#joinBtn'); await wait(150);
@@ -36,7 +41,8 @@ try {
   await guest.$eval('#joinCode', e => { e.value = ''; }); await guest.type('#joinCode', code.toLowerCase());
   await Promise.all([guest.waitForNavigation({ waitUntil: 'load' }), guest.click('#joinBtn')]);
   await guest.waitForFunction(() => window.__riftboundDebug?.net().status === 'connected', { timeout: 10000 });
-  await guest.click('#start'); await host.click('#start'); await wait(1200);
+  check(await guest.$eval('[data-race=vulpin]', b => b.getAttribute('aria-pressed') === 'true'), 'guest lost race on navigation');
+  await startCampaign(guest); await startCampaign(host); await wait(1200);
   const views = await Promise.all([host, guest].map(p => p.evaluate(() => window.__riftboundDebug.peek().slots.map(s => [s.name, s.color]))));
   const names = v => v.map(x => x[0]).sort().join(',');
   check(names(views[0]) === 'Casper,Freja' && names(views[1]) === 'Casper,Freja', `names wrong: ${JSON.stringify(views)}`);

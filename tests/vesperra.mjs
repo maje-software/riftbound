@@ -1,6 +1,6 @@
 // Walk the western coast, solve Bellhaven's chimes and board the Mercy.
 import assert from 'node:assert/strict';
-import puppeteer from './browser.mjs';
+import puppeteer, { startCampaign } from './browser.mjs';
 const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1366, height: 768 } });
 try {
@@ -11,8 +11,7 @@ try {
     if (process.env.FILM) await p.screenshot({ path: '/tmp/vesperra-' + name + '.jpg', quality: 89 });
   };
   await p.goto(base + '?seed=12345&manual');
-  await p.waitForSelector('#start');
-  await p.click('#start');
+  await startCampaign(p);
   const routes = await p.evaluate(async () => {
     const D = __riftboundDebug,
       P = D.peek();

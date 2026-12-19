@@ -14,7 +14,7 @@ import {
 } from '../core/constants.js';
 import { clamp, terrainHash } from '../core/math.js';
 import { frontArtRng, terrainSeed } from '../core/seed.js';
-import { state } from '../core/state.js';
+import { player, state } from '../core/state.js';
 import { progress } from '../player/progress.js';
 import { H, W, cam, ctx } from '../render/canvas.js';
 import { paintCinderImp, paintGlassMoth, paintSporeling } from './frontierFoes.draw.js';
@@ -24,7 +24,10 @@ import { drawSprite, finishSprite, spriteFrom, startSprite } from '../render/spr
 import { paintSouthern, southern } from '../render/southlands.js';
 import { landClear } from '../world/city.js';
 import { discovered, discoveries, wildDecor } from '../world/discoveries.js';
-import { regions } from '../world/regions.js';
+import { regions, regionAt } from '../world/regions.js';
+import { atSea } from '../world/relief.js';
+import { species } from '../render/heath.js';
+import { paintUnderstory, wooded, drift } from '../render/understory.js';
 import { waypoints } from '../world/waypoints.js';
 import { worldBloodAmount } from './blood.js';
 import { frontierEncounter, frontierHazards, frontierSites } from './frontier.js';
@@ -166,177 +169,42 @@ const frontierDecor = [];
 export const deepSprites = {};
 function makeDeepSprite(reg, v) {
   const g = startSprite();
-  const color = reg.color;
   g.lineJoin = 'round';
   g.lineCap = 'round';
   const rand = () => terrainHash(Math.floor((v + 1) * 97), ++seed, terrainSeed + reg.id.charCodeAt(0));
   let seed = 0;
-  g.fillStyle = '#07081266';
+  const id = reg.id;
+  if (paintUnderstory(g, id, v)) return finishSprite();
+  g.fillStyle = '#0708124f';
   g.beginPath();
-  g.ellipse(0, 6, 74, 19, 0, 0, 6.283);
+  g.ellipse(0, 6, wooded(id) ? 52 : 65, 14, 0, 0, 6.283);
   g.fill();
-  if (v === 4) curios(g, reg.id);
-  else if (reg.id === 'march') paintMarch(g, v, rand);
-  else if (reg.id === 'forest' || reg.id === 'plains' || reg.id === 'shadow' || reg.id === 'pale') {
-    const pale = reg.id === 'pale',
-      plains = reg.id === 'plains',
-      trunk = pale ? '#77727d' : plains ? '#5c533d' : '#151424',
-      lean = (v - 1.5) * 16,
-      tip = -(130 + rand() * 74),
-      base = 12 + rand() * 9;
-    const bark = g.createLinearGradient(-18, 0, 18, 0);
-    bark.addColorStop(0, '#100d17');
-    bark.addColorStop(0.55, trunk);
-    bark.addColorStop(1, pale ? '#b4afb9' : plains ? '#928263' : '#48404e');
-    g.strokeStyle = bark;
-    g.lineWidth = base;
-    g.beginPath();
-    g.moveTo(-7, 1);
-    g.bezierCurveTo(22, -45, -28 + lean, -100, lean, tip);
-    g.stroke();
-    for (let j = 0; j < 7 + (v % 2); j++) {
-      const side = (j + v) % 2 ? 1 : -1,
-        y = -30 - j * 18 + rand() * 13,
-        x = side * (24 + rand() * 65) + lean * 0.4,
-        ey = y - 15 - rand() * 42;
-      g.strokeStyle = trunk;
-      g.lineWidth = 8 - j * 0.65;
-      g.beginPath();
-      g.moveTo(lean * (j / 7) * 0.7, y);
-      g.bezierCurveTo(x * 0.43, y + 8, x * 0.75, ey + 8, x, ey);
-      g.stroke();
-      g.strokeStyle = pale ? '#b0a7b6aa' : color + '55';
-      g.lineWidth = 1.2;
-      g.stroke();
-      for (let k = 0; k < 2 + (j % 2); k++) {
-        const ex = x + side * (4 + rand() * 16),
-          ey2 = ey - 7 - rand() * 24;
-        g.strokeStyle = trunk;
-        g.lineWidth = 2;
-        g.beginPath();
-        g.moveTo(x * 0.7, ey + 9);
-        g.quadraticCurveTo(x, ey + 6, ex, ey2);
-        g.stroke();
-        if (!pale) {
-          const grd = g.createRadialGradient(ex, ey2, 1, ex, ey2, 22);
-          grd.addColorStop(0, color + '66');
-          grd.addColorStop(1, color + '00');
-          g.fillStyle = grd;
-          g.fillRect(ex - 22, ey2 - 22, 44, 44);
-          g.fillStyle = plains ? '#829a58' : color + '99';
-          g.beginPath();
-          g.ellipse(ex, ey2, 4 + rand() * 8, 2 + rand() * 5, rand() * 3, 0, 6.283);
-          g.fill();
-          if (!plains) {
-            g.strokeStyle = color + '66';
-            g.lineWidth = 0.9;
-            g.beginPath();
-            g.moveTo(ex, ey2);
-            g.quadraticCurveTo(ex + 6, ey2 + 12, ex - 4, ey2 + 15 + rand() * 23);
-            g.stroke();
-          }
-        }
-      }
-      if (j % 2 === 0) {
-        g.strokeStyle = pale ? '#d1ccd188' : color + '55';
-        g.lineWidth = 0.8;
-        g.beginPath();
-        g.moveTo(lean * 0.3, y + 10);
-        g.quadraticCurveTo(x * 0.5, y, x * 0.75, ey + 2);
-        g.stroke();
-      }
-    }
-    g.strokeStyle = trunk;
-    g.lineWidth = 5;
-    for (let i = -2; i <= 2; i++) {
-      g.beginPath();
-      g.moveTo(0, -5);
-      g.quadraticCurveTo(i * 12, 2, i * 24 + rand() * 10, 9);
-      g.stroke();
-    }
-    for (let i = 0; i < 15; i++) {
-      const y = -rand() * Math.abs(tip),
-        x = lean * (-y / Math.abs(tip)) + (rand() - 0.5) * 8;
-      g.strokeStyle = pale ? '#d0c9d360' : '#80687e55';
-      g.lineWidth = 0.7;
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(x - 3, y - 5 - rand() * 10);
-      g.stroke();
-    }
-  } else if (reg.id === 'spore') {
-    for (let j = 0; j < 4; j++) {
-      const x = (j - 1.5) * 34,
-        h = 45 + rand() * 112;
-      g.fillStyle = '#153940';
-      g.fillRect(x - 4, -h, 8, h);
-      const grd = g.createRadialGradient(x, -h, 2, x, -h, 32);
-      grd.addColorStop(0, '#dcfff0');
-      grd.addColorStop(0.4, color);
-      grd.addColorStop(1, '#153e43');
-      g.fillStyle = grd;
-      g.beginPath();
-      g.ellipse(x, -h, 32, 14, 0, 0, 6.283);
-      g.fill();
-      g.strokeStyle = '#8de9ce77';
-      g.lineWidth = 1.2;
-      for (let k = -2; k <= 2; k++) {
-        g.beginPath();
-        g.moveTo(x + k * 10, -h + 8);
-        g.lineTo(x + k * 9, -h + 26);
-        g.stroke();
-      }
-    }
-  } else if (reg.id === 'cinder') paintBasalt(g, v, rand);
-  else if (southern(reg.id)) paintSouthern(g, reg.id, v, rand);
-  else if (reg.id === 'abyss' && v !== 3) paintThorns(g, v, rand);
-  else if (reg.id === 'glass') paintRuin(g, v, rand);
-  else {
-    // The old crystal spikes: still one variant in five in the Abyss.
-    for (let j = 0; j < 5; j++) {
-      const x = (j - 2) * 24,
-        h = 35 + rand() * 148,
-        w = 12 + rand() * 14;
-      const grd = g.createLinearGradient(x - w, 0, x + w, -h);
-      grd.addColorStop(0, '#16111b');
-      grd.addColorStop(0.5, color + '88');
-      grd.addColorStop(1, color);
-      g.fillStyle = grd;
-      g.strokeStyle = color + '88';
-      g.lineWidth = 1.5;
-      g.beginPath();
-      g.moveTo(x - w, 0);
-      g.lineTo(x - w * 0.65, -h * 0.65);
-      g.lineTo(x + Math.sin(v + j) * 16, -h);
-      g.lineTo(x + w, -h * 0.45);
-      g.lineTo(x + w, 0);
-      g.closePath();
-      g.fill();
-      g.stroke();
-      g.strokeStyle = '#e7e1f066';
-      g.beginPath();
-      g.moveTo(x + Math.sin(v + j) * 16, -h);
-      g.lineTo(x, -h * 0.36);
-      g.lineTo(x - w, 0);
-      g.stroke();
-    }
-  }
+  if (v === 4 && curioRegions.has(id)) curios(g, id);
+  else if (id === 'march') paintMarch(g, v, rand);
+  else if (wooded(id)) species(g, { plains: 15, forest: 16, shadow: 17, pale: 18 }[id], v, rand);
+  else if (id === 'cinder') paintBasalt(g, v, rand);
+  else if (southern(id)) paintSouthern(g, id, v, rand);
+  else if (id === 'abyss') paintThorns(g, v, rand);
+  else if (id === 'glass') paintRuin(g, v, rand);
   return finishSprite();
 }
 const bloodDeepSprites = {};
+// The second crown is always the characteristic broad tree. Pair it with narrow evergreens or a different silhouette.
+const companions = { forest: [1, 2, 10], plains: [0, 3, 1], shadow: [2, 5, 11], pale: [6, 13, 6] };
 // One-time art choice at bake time. Prefer a silhouette the neighbours haven't used yet.
 // Keep the original scenery record intact for world hashes, placement, pathing and saves.
-const artVariant = new WeakMap();
+const artVariant = new WeakMap(),
+  variants = 6;
 function chooseVariant(o, column, row) {
-  const distances = Array(5).fill(decorCell ** 2);
+  const distances = Array(variants).fill(decorCell ** 2);
   for (let y = row - 1; y <= row + 1; y++)
     for (let x = column - 1; x <= column + 1; x++)
       for (const n of decorBuckets.get(x + ',' + y) || []) {
-        if (n.region !== o.region) continue;
+        if (n === o || n.hidden || n.region !== o.region || !artVariant.has(n)) continue;
         const v = artVariant.get(n) ?? n.variant;
         distances[v] = Math.min(distances[v], (n.x - o.x) ** 2 + (n.y - o.y) ** 2);
       }
-  let best = o.phase < 1.25 ? 4 : o.variant;
+  let best = Math.floor((o.phase * variants) / 6.283) % variants;
   for (let i = 0; i < distances.length; i++) if (distances[i] > distances[best]) best = i;
   artVariant.set(o, best);
 }
@@ -347,29 +215,31 @@ function* nearbyDecor() {
 }
 // One tree, bush or rock of the wild decor (world/discoveries.js), drawn in the depth-sorted pass (render/depth.js).
 function drawDecor(o) {
-  const t = state.time;
   const variant = artVariant.get(o) ?? o.variant,
-    q = variant === 4 ? Math.min(o.scale, 1.24) : o.scale,
+    q = Math.min(o.scale, variant === 0 && wooded(o.region) ? 1.44 : 1.18),
     red = worldBloodAmount();
-  if (red < 1 && !(['plains', 'forest', 'shadow', 'pale'].includes(o.region) && canopy(o, q, o.region)))
-    drawSprite(deepSprites[o.region][variant], o.x, o.y, q);
+  const img = deepSprites[o.region][variant];
+  if (atSea(o.x, o.y)) return;
+  // A moving crown, another local species, then four different low silhouettes in each wood.
+  const tree = wooded(o.region) && variant === 0;
+  if (tree && red < 1) canopy(o, q, o.region, companions[o.region][Math.floor(o.x) % 3]);
+  if (tree && !red) return;
+  ctx.save();
+  ctx.translate(o.x, o.y);
+  const behind = o.y - player.y;
+  if (behind > 10 && behind < img.footY * q && Math.abs(player.x - o.x) < img.w * 0.47 * q) ctx.globalAlpha *= 0.34;
+  const opacity = ctx.globalAlpha;
+  ctx.scale(terrainHash(o.x, o.y, terrainSeed + 25) < 0.5 ? -q : q, q);
+  if (wooded(o.region) && variant <= 1) ctx.rotate(Math.sin(state.time * 1.28 + o.phase) * 0.014);
+  if (!tree && red < 1) {
+    drawSprite(img, 0, 0, 1);
+    drift(ctx, o.region, variant, state.time, o.phase);
+  }
   if (red > 0) {
-    ctx.save();
-    ctx.globalAlpha = red;
-    drawSprite(bloodDeepSprites[o.region][variant], o.x, o.y, q);
-    ctx.restore();
+    ctx.globalAlpha = opacity * red;
+    drawSprite(bloodDeepSprites[o.region][variant], 0, 0, 1);
   }
-  if (variant === 0) {
-    ctx.fillStyle = regions.find((r) => r.id === o.region).color + 'aa';
-    ctx.beginPath();
-    for (let j = 0; j < 3; j++) {
-      const x = o.x + Math.sin(t * 0.8 + o.phase + j * 2) * 34 * q,
-        y = o.y - 55 * q - j * 19 - ((t * 12 + j * 23) % 32);
-      ctx.moveTo(x + 2, y);
-      ctx.arc(x, y, 1.8, 0, 6.283);
-    }
-    ctx.fill();
-  }
+  ctx.restore();
 }
 function drawDeepLand() {
   const t = state.time;
@@ -390,7 +260,7 @@ function drawDeepLand() {
       ctx.fillStyle = '#282333';
       ctx.fillRect(Math.cos(a) * 74 - 5, Math.sin(a) * 32 - 5, 10, 10);
     }
-    drawSprite(deepSprites[o.region][2], 0, -19, 2 / 3);
+    drawSprite(deepSprites[o.region][o.kind === 'memory' ? 4 : o.kind === 'cache' ? 2 : 3], 0, -19, 2 / 3);
     ctx.strokeStyle = o.color;
     ctx.lineWidth = 2;
     ctx.globalAlpha = found ? 0.4 : 0.8;
@@ -559,10 +429,24 @@ export function drawFrontierHazards() {
 }
 
 // Runs once at startup, called by main.js.
-const drawSiteProp = (o) => drawSprite(frontierSprites[o.id][o.variant], o.x, o.y, o.scale);
+function drawSiteProp(o) {
+  // Frontier site scatter can cross a boundary. Use the local silhouette on the far side.
+  if (!o.local) {
+    const region = regionAt(o.x, o.y).id;
+    o.local = { ...o, region, phase: o.x % 6.283, variant: 2 + (o.variant % 4) };
+  }
+  if (o.local.region !== o.id || o.variant < 3) drawDecor(o.local);
+  else drawSprite(frontierSprites[o.id][o.variant], o.x, o.y, o.scale);
+}
 export function setupFrontierDraw() {
   // The wild decor and the props around the frontier sites stand in the depth-sorted pass with every other tree.
+  // The southern props arrive after this setup. Pick in generation order, independent of camera movement.
+  let prepared = wildDecor.length;
   depthSource((add) => {
+    while (prepared < wildDecor.length) {
+      const o = wildDecor[prepared++];
+      chooseVariant(o, Math.floor(o.x / decorCell), Math.floor(o.y / decorCell));
+    }
     for (const o of nearbyDecor())
       if (!o.hidden && o.x > cam.x - 300 && o.x < cam.x + W + 300 && o.y > cam.y - 100 && o.y < cam.y + H + 520)
         add(o.y, drawDecor, o);
@@ -729,7 +613,7 @@ export function setupFrontierDraw() {
   }
   frontierDecor.sort((a, b) => a.y - b.y);
   for (const reg of regions) {
-    const length = curioRegions.has(reg.id) ? 5 : 4;
+    const length = variants;
     deepSprites[reg.id] = Array.from({ length }, (_, i) => makeDeepSprite(reg, i));
   }
   for (const reg of regions)
@@ -747,7 +631,7 @@ export function setupFrontierDraw() {
     if (Math.abs(o.x - arch.x) < 285 && o.y > arch.y - 470 && o.y < arch.y + 335) continue;
     const col = Math.floor(o.x / decorCell),
       row = Math.floor(o.y / decorCell);
-    if (curioRegions.has(o.region)) chooseVariant(o, col, row);
+    chooseVariant(o, col, row);
     const key = col + ',' + row;
     if (!decorBuckets.has(key)) decorBuckets.set(key, []);
     decorBuckets.get(key).push(o);

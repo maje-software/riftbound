@@ -9,6 +9,7 @@ import { dismount, fought } from './mounts.js';
 import { statTotals } from './progress.js';
 import { eclipseActive, applyShell } from './abilities/hemomancer.js';
 import { talentGives } from './talents.js';
+import { graceSaves } from './faith.js';
 
 // Every hit on the player goes through here: HP, invulnerability frames, feedback, death.
 // (Split authority, Phase 3/4: each player's own client runs the "did something hit me" checks that call this.)
@@ -38,7 +39,7 @@ export function hurtPlayer(dmg, inv, shake, label = null, sfx = true, shakeMode 
   else setShake(shake);
   if (label) toast(label);
   if (sfx) gameSfx('hurt');
-  if (player.hp <= 0) {
+  if (player.hp <= 0 && !graceSaves()) {
     state.dead = true;
     endScreen();
   }

@@ -22,6 +22,7 @@ import { voidEncounter } from '../encounters/null.js';
 import { encounterActive } from '../encounters/rules.js';
 import { addRelic, equipmentBases } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
+import { pleases } from '../player/faith.js';
 import { gainXp, progress } from '../player/progress.js';
 import { chests, rollRarity } from './chests.js';
 import { landClear } from './city.js';
@@ -153,6 +154,7 @@ export function discoveryInteract() {
     return true;
   }
   discovered().push(o.id);
+  pleases('discovery');
   gainXp(o.kind === 'memory' ? 8 : 5);
   if (o.kind === 'cache') {
     grantCurrency('coin', 6);

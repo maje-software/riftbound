@@ -7,7 +7,7 @@ import { frontierSites } from '../encounters/frontier.js';
 import { tonicGives } from '../items/tonics.js';
 import { discovered } from '../world/discoveries.js';
 import { regionAt, regions } from '../world/regions.js';
-import { faithGives } from './faith.js';
+import { faithGives, pleases } from './faith.js';
 import { classOf, raceOf } from './origins.js';
 import { applyTalents, talentGives } from './talents.js';
 
@@ -109,6 +109,7 @@ export function discoverRegion() {
   if (!p.visited.includes(r.id)) {
     p.visited.push(r.id);
     gainXp(3);
+    pleases('discovery');
     toast('REGION DISCOVERED · ' + r.name.toUpperCase());
     uiChanged('bag');
   }

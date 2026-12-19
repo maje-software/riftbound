@@ -9,7 +9,13 @@ import { lootState, state } from '../core/state.js';
 import { rares, rareTypes } from '../enemies/rares.js';
 import { ROSTER } from '../enemies/roster.js';
 import { VENDORS } from '../items/vendors.js';
-import { FAITHS, FAITH_RANKS, faithOf, faithRank } from '../player/faith.js';
+import { FAITHS, FAITH_RANKS, faithOf, faithRank, graceReadyIn, likesText } from '../player/faith.js';
+import { FACTIONS as STANDING, standing } from '../player/standing.js';
+import { lootItems } from '../items/loot.js';
+import { inCity } from '../world/city.js';
+import { districtAt, districts } from '../world/relief.js';
+const districtName = (id) => districts.find((o) => o.id === id)?.name || id;
+import { regionAt } from '../world/regions.js';
 import { MOUNTS, stable } from '../player/mounts.js';
 import { progress } from '../player/progress.js';
 import { rankOf, serviceOf } from '../player/service.js';
@@ -20,6 +26,7 @@ import { FACTIONS } from '../world/front.js';
 const n = (k) => lootState.counts[k] || 0;
 const CURRENCIES = [
   [
+    'coin',
     '◈',
     '#f5ce70',
     'Ashen Coins',
@@ -28,6 +35,7 @@ const CURRENCIES = [
     'Every shop. Gems, elixirs, the gambler, the Forge (F).',
   ],
   [
+    'bone',
     '♢',
     '#e3d8c6',
     'Demon Bones',
@@ -36,6 +44,7 @@ const CURRENCIES = [
     'Smiths, the Forge, gifts to the Ember, new horseshoes.',
   ],
   [
+    'hide',
     '◇',
     '#c89b68',
     'Beast Hides',
@@ -44,6 +53,7 @@ const CURRENCIES = [
     'Smiths, old histories, gifts to the Pale Mother and the Old Root.',
   ],
   [
+    'frostCrystal',
     '❄',
     '#79dfff',
     'Frostbound Crystals',
@@ -52,6 +62,7 @@ const CURRENCIES = [
     'Gems, enchanting, the best of the smiths’ work, gifts to the First Light.',
   ],
   [
+    'marks',
     '⚑',
     '#ff8a5c',
     'War Marks',
@@ -60,6 +71,7 @@ const CURRENCIES = [
     'The war stores of your own city: escorts, tonics, and the Warlord’s gear.',
   ],
   [
+    'trophy',
     '♛',
     '#ffb45c',
     'Hunter’s Trophies',
@@ -68,6 +80,7 @@ const CURRENCIES = [
     'The Guild of Trophies in either city: Wyrmtooth, Hide of Ten Beasts…',
   ],
   [
+    'graveDust',
     '☠',
     '#9fe8d8',
     'Grave Dust',
@@ -76,6 +89,7 @@ const CURRENCIES = [
     'The Trades in Dust at the gate of the March.',
   ],
   [
+    'lightMote',
     '✺',
     '#fff3b0',
     'Motes of Cleansed Light',
@@ -84,6 +98,29 @@ const CURRENCIES = [
     'The Vestments of the Unburnt, the best gear there is.',
   ],
 ];
+// Where a person stands, in words: their city, Hearthmere, their district or region.
+const placeOf = (p) =>
+  p.side
+    ? p.side === 'sun'
+      ? 'Dawnhold'
+      : 'Veilspire'
+    : inCity(p.x, p.y)
+      ? 'Hearthmere'
+      : districtAt(p.x, p.y)?.name || regionAt(p.x, p.y).name;
+const sellers = (v) =>
+  people
+    .filter((p) => p.vendor === v && !p.secret)
+    .map((p) => `${p.name}, ${placeOf(p)}`)
+    .join(' · ') || 'someone hidden';
+// Every shop that takes this currency, with how many of its wares do.
+function spentAt(id) {
+  return Object.entries(VENDORS)
+    .filter(([v]) => v !== 'cow')
+    .map(([v, d]) => [v, d, d.wares.filter((w) => w.cost && w.cost[id]).length])
+    .filter(([, , k]) => k)
+    .map(([v, d, k]) => `<li><b>${d.title}</b> (${k} ware${k > 1 ? 's' : ''}) · <small>${sellers(v)}</small></li>`)
+    .join('');
+}
 const article = (title, text, extra = '') => `<article><div><b>${title}</b><p>${text}</p></div>${extra}</article>`;
 const PAGES = {
   frostfall: [
@@ -136,7 +173,14 @@ const PAGES = {
   currencies: [
     'Currencies',
     () =>
-      `<table class="guideTable"><tr><th></th><th>Currency</th><th>You have</th><th>Where it comes from</th><th>What it is for</th></tr>${CURRENCIES.map(([i, c, name, have, from, use]) => `<tr><td style="color:${c};font-size:20px">${i}</td><td><b style="color:${c}">${name}</b></td><td class="num">${have().toLocaleString('en')}</td><td>${from}</td><td>${use}</td></tr>`).join('')}</table><p>The counting houses in Dawnhold and Veilspire change one for another.</p>`,
+      `<p>Eight currencies. Each table row says where it comes from, and below it every shop that takes it, who keeps that shop and where. Talk to a shopkeeper with ${key('e')} and choose their shop. Faction stores open better wares as your standing grows (Factions page).</p><table class="guideTable"><tr><th></th><th>Currency</th><th>You have</th><th>Where it comes from</th><th>What it is for</th></tr>${CURRENCIES.map(
+        ([id, i, c, name, have, from, use]) => {
+          const at = spentAt(id);
+          return `<tr><td style="color:${c};font-size:20px">${i}</td><td><b style="color:${c}">${name}</b></td><td class="num">${have().toLocaleString('en')}</td><td>${from}</td><td>${use}${at ? `<ul class="guideShops">${at}</ul>` : ''}</td></tr>`;
+        },
+      ).join(
+        '',
+      )}</table><p>The counting houses in Dawnhold and Veilspire change one for another. Coins are dropped by everything, so when in doubt: fight, then shop.</p>`,
   ],
   factions: [
     'Factions',
@@ -155,6 +199,16 @@ const PAGES = {
             );
           })
           .join('') +
+        '<h3>Standing with the peoples of the world</h3><p>Besides the war, seven peoples remember what you do for them: the homelands where each race begins, and Hearthmere. Their tasks raise your standing (kills in a homeland do too, a little, up to Honored), and each has a quartermaster whose better wares open at Friendly, Honored, Revered and Exalted.</p>' +
+        `<table class="guideTable"><tr><th>People</th><th>Home</th><th>Standing</th><th>Quartermaster</th></tr>${Object.entries(
+          STANDING,
+        )
+          .map(([id, f]) => {
+            const r = standing(id),
+              home = id === 'hearth' ? 'Hearthmere' : id === 'wardens' ? 'Emberwatch' : districtName(f.home);
+            return `<tr><td><b style="color:${f.color}">${f.name}</b><br><small>${f.desc}</small></td><td>${home}</td><td><b>${r.name}</b><br><small>${r.value}${r.next ? ` / ${r.next.at} for ${r.next.name}` : ''}</small></td><td><small>${sellers(id)}</small></td></tr>`;
+          })
+          .join('')}</table>` +
         '<p>Join at the commander before the keep. The whole party then serves the same side, and the other side’s soldiers and elite guards attack you on sight. The guards are far above ordinary soldiers: learn their marked attacks, and do not come alone below level 25. Leaving: Envoy Sorrel in Hearthmere, for half of your renown.</p><p><b>What to do:</b> follow the chapters of the story (the gold signs), take orders, stand at banners until they are yours. When all five are yours, the enemy’s city is under siege.</p>'
       );
     },
@@ -162,18 +216,44 @@ const PAGES = {
   faith: [
     'Gods',
     () => {
-      const f = faithOf();
+      const f = faithOf(),
+        mine = f.god && FAITHS[f.god],
+        r = mine && faithRank(f),
+        next = mine && FAITH_RANKS[r],
+        grace = mine && graceReadyIn(f),
+        stat = (o) =>
+          Object.entries(o)
+            .map(([k, v]) =>
+              `+${v}${k === 'regen' ? ' health/s' : k === 'ride' || k === 'attack' ? '%' : ''} ${{ regen: '', ride: 'mount speed', attack: 'damage' }[k] ?? k}`.trim(),
+            )
+            .join(', ');
+      const where = (id) =>
+        people
+          .filter((p) => (p.faith === id || (p.faith === 'any' && !FAITHS[id].home && !FAITHS[id].hidden)) && !p.secret)
+          .map((p) => `${p.name}, ${placeOf(p)}`)
+          .join(' · ');
       return (
-        Object.entries(FAITHS)
+        `<h3>How faith works</h3><ol class="guideSteps">
+<li><b>Follow a god.</b> Talk to a priest with ${key('e')} and choose “Tell me about the gods”. You follow one god at a time; changing costs all your devotion.</li>
+<li><b>Earn devotion.</b> Each god is pleased by its own deeds (below), by prayer (+6) and by offerings: five of the thing it loves (+15).</li>
+<li><b>Rise in rank.</b> ${FAITH_RANKS.map(([n, at]) => `${n} ${at}`).join(' · ')}. Every rank adds the god's gift again.</li>
+<li><b>Pray</b> at any of its priests every four minutes: full health for you and everyone near you, and a blessing for ten minutes.</li>
+<li><b>Grace.</b> From Devoted on, once every ten minutes your god catches a blow that would bring you down: you stand again with a third of your health.</li>
+<li><b>Chosen</b> hear the god's secret.</li></ol>` +
+        (mine
+          ? `<p style="color:${mine.color}"><b>${mine.sign} You follow ${mine.name}</b> · ${FAITH_RANKS[r - 1][0]} · ${Math.floor(f.devotion)} devotion${next ? ` (${next[0]} at ${next[1]})` : ''} · ${f.ends > state.time ? `blessed for ${Math.ceil((f.ends - state.time) / 60)} more minutes` : 'not blessed now'} · grace ${grace === null ? 'at Devoted' : grace ? `in ${Math.ceil(grace / 60)} min` : 'ready'}</p>`
+          : '<p>You follow no god yet.</p>') +
+        `<table class="guideTable"><tr><th>God</th><th>Each rank</th><th>Prayer (10 min)</th><th>Pleased by</th><th>Loves</th><th>Priests</th></tr>${Object.entries(
+          FAITHS,
+        )
           .filter(([id, g]) => !g.hidden || f.god === id)
-          .map(([id, g]) =>
-            article(
-              `<span style="color:${g.color}">${g.sign} ${g.name}${f.god === id ? ` · ${FAITH_RANKS[faithRank(f) - 1][0]}` : ''}</span>`,
-              `“${g.creed}”<br>Gives ${g.gift}.${f.god === id ? ` Devotion: ${Math.floor(f.devotion)}.` : ''}`,
-            ),
+          .map(
+            ([id, g]) =>
+              `<tr><td><b style="color:${g.color}">${g.sign} ${g.name}</b><br><small>“${g.creed}”${g.home ? ` A god of ${g.home}.` : ''}</small></td><td>${stat(g.gives)}</td><td>${stat(g.prayer)}</td><td><small>${likesText(g)}</small></td><td>${lootItems[g.loves]?.name || g.loves}</td><td><small>${where(id) || '?'}</small></td></tr>`,
           )
-          .join('') +
-        `<p>Speak with a priest to follow a god: in the temples of both cities, with the wandering preacher, or at the shrines. Ranks: ${FAITH_RANKS.map(([r, from]) => `${r} (${from})`).join(', ')}. Pray for a blessing of ten minutes, bring gifts, and do what your god likes. Changing gods costs all of your devotion. There is also one hidden god.</p>`
+          .join(
+            '',
+          )}</table><p>There is also one hidden god. It has never asked anyone to follow it, and it sounds a lot like the animals in the fields.</p>`
       );
     },
   ],

@@ -24,6 +24,7 @@ import { fightOf, fights } from '../encounters/fights.js';
 import { worldRevision } from './joinSeed.js';
 import { GUEST_ACTIONS, HAZARD_LISTS, OWN_AVATAR_SKIP, eidOf, eventVisibleTo, pruneEnc, pruneEnt } from './replication.js';
 import { DeltaEncoder, compact } from './sync.js';
+import { graceSaves } from '../player/faith.js';
 import { reduceIncoming, struck } from '../player/damage.js';
 import { endScreen } from '../player/death.js';
 import { chooseOrigin } from '../player/origins.js';
@@ -176,7 +177,7 @@ export function netHostReceive(d, from) {
       player.hp = Math.max(0, player.hp - reduceIncoming(clamp(+d.dmg || 0, 0, 20000)));
       struck();
       player.inv = Math.max(player.inv, clamp(+d.inv || 0, 0, 3));
-      if (player.hp <= 0) {
+      if (player.hp <= 0 && !graceSaves()) {
         state.dead = true;
         endScreen();
       }

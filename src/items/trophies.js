@@ -32,6 +32,7 @@ export function eliteDrops(e, data) {
     const seen = (progress().rares ??= {});
     seen[e.type] = (seen[e.type] || 0) + 1;
     didDeed('rare');
+    pleases('rare');
     grantCurrency('trophy', data.level >= 50 ? 3 : data.level >= 20 ? 2 : 1);
     dropRelic(simRng() < 0.06 ? 'Epic' : 'Rare');
   } else if (e.side) {

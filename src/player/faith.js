@@ -1,10 +1,12 @@
-// Religion: four gods and one that moos. Who you follow, devotion, prayers, offerings, and what they give in return.
+// Religion: four gods of the old world, two of the homelands, one that moos. Who you follow, devotion, prayers, offerings,
+// the grace that catches a killing blow, and what they give in return. Explained to players in the guide (H → Gods).
 import { burst, gameSfx, toast } from '../core/events.js';
 import { player, slots, state } from '../core/state.js';
 import { canPay, lootItems, pay } from '../items/loot.js';
 import { progress } from './progress.js';
 
-// gives: per rank (1 to 4), always. prayer: for ten minutes after praying. likes: deeds that please it.
+// gives: per rank (1 to 5), always. prayer: for ten minutes after praying. likes: deeds that please it (devotion each).
+// home: a god of the homelands, served only by that homeland's elder.
 export const FAITHS = {
   ember: {
     name: 'The Ember Choir',
@@ -61,6 +63,35 @@ export const FAITHS = {
     likes: { quest: 8 },
     loves: 'frostCrystal',
   },
+  hunt: {
+    name: 'The Wild Hunt',
+    sign: '⟁',
+    color: '#ffb35c',
+    of: 'the Hunt',
+    home: 'Thornglade',
+    creed: 'The Hunt runs through the woods every night, and it never catches anything it doesn’t need. Run with it.',
+    secret:
+      'The Hunt has a leader nobody has ever seen. The elders say it is a fox. The foxes say it is something that taught foxes how to be foxes.',
+    gives: { crit: 1, haste: 2 },
+    prayer: { crit: 4, haste: 5 },
+    gift: 'critical hits and quicker hands',
+    likes: { kill: 0.2, rare: 15 },
+    loves: 'hide',
+  },
+  tide: {
+    name: 'The Tide Below',
+    sign: '≈',
+    color: '#7fe6d9',
+    of: 'the Tide',
+    home: 'Gullrest Isle',
+    creed: 'The Tide takes everything in the end, and gives most of it back. Patience is a kind of armour.',
+    secret: 'There is a bell under Gullrest that rings at low tide. It isn’t the Belfry’s. It is older, and it rings for us.',
+    gives: { defense: 2 },
+    prayer: { defense: 6, regen: 0.25 },
+    gift: 'a hide like a shell, and wounds that close while you pray',
+    likes: { discovery: 5, quest: 4 },
+    loves: 'bone',
+  },
   moo: {
     name: 'The Order of the Moo',
     sign: '🐄',
@@ -81,7 +112,40 @@ export const FAITH_RANKS = [
   ['Faithful', 60],
   ['Devoted', 180],
   ['Chosen', 400],
+  ['Saint', 800],
 ];
+// What each kind of deed is, in words (for the guide and the priests).
+export const DEEDS = {
+  elite: 'slaying elite guards',
+  siege: 'sieges',
+  kill: 'every kill',
+  secret: 'finding the hidden people',
+  discovery: 'discovering places',
+  boss: 'slaying bosses',
+  quest: 'finishing tasks',
+  cow: 'befriending cows',
+  rare: 'hunting rare beasts',
+};
+export const likesText = (g) =>
+  Object.entries(g.likes)
+    .map(([d, n]) => `${DEEDS[d]} (+${n})`)
+    .join(', ');
+// Grace: from Devoted on, once every ten minutes, the god catches a blow that would bring you down.
+const GRACE_RANK = 3,
+  GRACE_EVERY = 600;
+export function graceSaves() {
+  const f = progress().faith;
+  if (!f?.god || faithRank(f) < GRACE_RANK || (f.grace ?? -1e9) > state.time - GRACE_EVERY) return false;
+  f.grace = state.time;
+  player.hp = Math.max(1, Math.round(player.max * 0.3));
+  player.inv = Math.max(player.inv || 0, 1.5);
+  toast(`${FAITHS[f.god].sign} ${FAITHS[f.god].name.toUpperCase()} CATCHES YOU`);
+  burst(player.x, player.y - 20, FAITHS[f.god].color, 46);
+  gameSfx('heal');
+  return true;
+}
+export const graceReadyIn = (f = faithOf()) =>
+  faithRank(f) < GRACE_RANK ? null : Math.max(0, Math.ceil((f.grace ?? -1e9) + GRACE_EVERY - state.time));
 const PRAYER_FOR = 600,
   PRAYER_EVERY = 240;
 export const faithOf = (p = progress()) => (p.faith ??= { god: null, devotion: 0, prayed: -9999, ends: 0 });
@@ -103,7 +167,7 @@ export function addDevotion(n) {
     gameSfx('victory');
   }
 }
-// Deeds please gods: elite, siege, kill, secret, discovery, boss, quest, cow.
+// Deeds please gods: the keys of DEEDS.
 export const pleases = (deed) => {
   const f = progress().faith,
     n = f?.god && FAITHS[f.god].likes[deed];
@@ -112,6 +176,7 @@ export const pleases = (deed) => {
 
 // ---- Talking to a priest -----------------------------------------------------------------------------------------------
 const offered = (p) => (p.faith === 'any' ? ['ember', 'mother', 'root', 'light'] : [p.faith]);
+const nextRank = (f) => FAITH_RANKS[faithRank(f)];
 export function faithTalk(p) {
   const f = faithOf(),
     gods = offered(p),
@@ -138,7 +203,7 @@ export function faithTalk(p) {
   const pages = mine
     ? [
         `${FAITHS[f.god].creed}`,
-        `(${FAITHS[f.god].name}: you are ${FAITH_RANKS[faithRank(f) - 1][0]}, with ${Math.floor(f.devotion)} devotion.)`,
+        `(${FAITHS[f.god].name}: you are ${FAITH_RANKS[faithRank(f) - 1][0]}, with ${Math.floor(f.devotion)} devotion${nextRank(f) ? `; ${nextRank(f)[0]} at ${nextRank(f)[1]}` : ''}. It is pleased by ${likesText(FAITHS[f.god])}.${faithRank(f) < GRACE_RANK ? ' When you are Devoted, it will catch you once every ten minutes when you fall.' : ''})`,
       ]
     : gods.length > 1
       ? [
@@ -147,13 +212,15 @@ export function faithTalk(p) {
         ]
       : [FAITHS[gods[0]].creed];
   if (mine && faithRank(f) >= 4) pages.push(FAITHS[f.god].secret);
+  if (!mine && gods.length === 1 && FAITHS[gods[0]].home)
+    pages.push(`(${FAITHS[gods[0]].name} gives ${FAITHS[gods[0]].gift}. It is pleased by ${likesText(FAITHS[gods[0]])}.)`);
   return [pages, options];
 }
 export function faithOp(op, id, p) {
   const f = faithOf();
   if (op === 'convert') {
     if (!offered(p).includes(id) || f.god === id) return null;
-    Object.assign(f, { god: id, devotion: 0, prayed: -9999, ends: 0 });
+    Object.assign(f, { god: id, devotion: 0, prayed: -9999, ends: 0, grace: -1e9 });
     toast(`YOU FOLLOW ${FAITHS[id].name.toUpperCase()}`);
     gameSfx('heal');
     burst(player.x, player.y - 20, FAITHS[id].color, 30);

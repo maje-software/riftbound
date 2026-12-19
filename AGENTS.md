@@ -99,7 +99,7 @@ Wished for later: better voice acting.
 | The box with the talking portrait, SPACE / voices (switched off: `VOICES_ON`; the murmur and greeting still play) | `ui/dialogue.js` / `audio/voices.js` |
 | Things in the cities that answer to E (fountain, ducks, graves…) | `quests/curios.js` |
 | Things to pick up for quests, shrines, people and riders in the world | `render/quests.js` |
-| The gods: devotion, prayers, gifts | `player/faith.js` |
+| The gods: devotion, ranks, prayers, offerings, the grace that catches a killing blow, which deeds please whom (`DEEDS`, `pleases()`) | `player/faith.js` (explained in the guide, H → Gods) |
 | Mounts: speed, who may ride when / looks | `player/mounts.js` / `render/horses.js` |
 | Shops: what each trader sells / tonics | `items/vendors.js` / `items/tonics.js` |
 | Decorations of the Deathless March | `render/marchland.js` |

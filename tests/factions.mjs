@@ -132,7 +132,10 @@ async function open(b, query) {
                 D.districtAt &&
                 P.enemies.length &&
                 [...Array(40)]
-                  .map((_, k) => [3083 + Math.cos(k) * (200 + k * 15), 3422 + Math.sin(k) * (200 + k * 15)])
+                  .map((_, k, __, c = D.districtCenter(s.match) || { x: 3083, y: 3422 }) => [
+                    c.x + Math.cos(k) * (200 + k * 15),
+                    c.y + Math.sin(k) * (200 + k * 15),
+                  ])
                   .find(
                     ([x, y]) =>
                       D.districtAt(x, y)?.id === s.match &&

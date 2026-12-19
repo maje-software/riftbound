@@ -31,7 +31,12 @@ for (const seed of [12345, 999, 4242]) {
     const S = 20, cols = Math.floor(window.__riftboundDebug.worldDetails().width / S), rows = Math.floor(window.__riftboundDebug.worldDetails().height / S), seen = new Uint8Array(cols * rows), todo = [];
     const visit = (i, j) => { if (i < 0 || j < 0 || i >= cols || j >= rows || seen[j * cols + i]) return; seen[j * cols + i] = 1; if (L.collides(i * S, j * S, 14)) return; seen[j * cols + i] = 2; todo.push([i, j]); };
     visit(Math.round(P.player.x / S), Math.round(P.player.y / S));
-    while (todo.length) { const [i, j] = todo.pop(); visit(i + 1, j); visit(i - 1, j); visit(i, j + 1); visit(i, j - 1); }
+    const flood = () => { while (todo.length) { const [i, j] = todo.pop(); visit(i + 1, j); visit(i - 1, j); visit(i, j + 1); visit(i, j - 1); } };
+    flood();
+    // The ferry is a way across too: from a jetty that was reached, walk on from the other.
+    const near = (x, y) => { for (let j = Math.ceil((y - 60) / S); j * S <= y + 60; j++) for (let i = Math.ceil((x - 60) / S); i * S <= x + 60; i++) if (seen[j * cols + i] === 2) return true; return false; };
+    for (const f of L.ferries) if (near(f.x, f.y)) { visit(Math.round(f.to.x / S), Math.round(f.to.y / S)); flood(); }
+    if (!L.ferries.length) bad.push('the ferry to Gullrest Isle is missing');
     const reached = (x, y, within) => { for (let j = Math.ceil((y - within) / S); j * S <= y + within; j++) for (let i = Math.ceil((x - within) / S); i * S <= x + within; i++) if (seen[j * cols + i] === 2) return true; return false; };
     for (const [name, o] of spots) if (!reached(o.x, o.y, 45)) bad.push(name + ' cannot be reached on foot');
     for (const road of L.roads) for (const p of road.points) if (L.collides(p.x, p.y, 14) && Math.hypot(p.x - L.CITY.x, p.y - L.CITY.y) > 80 && !P.strongholds.some(s => Math.hypot(p.x - s.x, p.y - s.y) < 300)) bad.push(`road blocked at ${Math.round(p.x)},${Math.round(p.y)}`);

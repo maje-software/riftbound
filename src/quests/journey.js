@@ -1,13 +1,14 @@
 // The quest engine: who is on which task, what counts for it, things to pick up, foes to call, rewards.
 // The tasks themselves are only data, in quests/book/. One task:
 //   { id, title, giver (a person's id), side?, chapter?, prologue?, level?, needs? [ids], intro [pages], steps, outro [pages], reward }
-//   prologue: the starting area's tasks (Emberwatch); YOUR PURPOSE shows them before the choice of a side.
+//   prologue: a starting area's tasks; YOUR PURPOSE shows them before the choice of a side, those of one's own homeland.
+//   homeland: the district id of that starting area (none: Emberwatch). opens: its talk opens the capitals' waystones.
 //   Chapters of one side follow each other by themselves.
 // Steps, done one after the other:
 //   { type: 'kill', match, count }        match: 'soldier', 'march', a region's or a district's id (any foe killed there)
 //   { type: 'gather', at, spread, count, look }      { type: 'slay', foe (enemies/roster.js), at }
 //   { type: 'talk', who, pages }          { type: 'deed', deed, count }  (see didDeed)          { type: 'boss', boss }
-// reward: { xp, coin, marks, crystal, dust, mote, trophy, devotion, mount, title, relic: [slot, name, rarity] }
+// reward: { xp, coin, marks, crystal, dust, mote, trophy, devotion, mount, title, relic: [slot, name, rarity], rep: [faction, n] }
 import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
 import { alivePlayers } from '../core/party.js';
 import { asPlayer, player } from '../core/state.js';
@@ -29,8 +30,11 @@ import { enemies } from '../world/map.js';
 import { regionAt } from '../world/regions.js';
 import { districtAt } from '../world/relief.js';
 import { EXPEDITIONS } from './book/expeditions.js';
+import { HOMELAND_TASKS } from './book/homelands.js';
+import { FACTIONS, addRep, repForKill } from '../player/standing.js';
+import { inCity } from '../world/city.js';
 
-export const BOOK = [...DAWN, ...VEIL, ...ROADS, ...EXPEDITIONS];
+export const BOOK = [...DAWN, ...VEIL, ...HOMELAND_TASKS, ...ROADS, ...EXPEDITIONS];
 const byId = new Map(BOOK.map((q) => [q.id, q]));
 export const questById = (id) => byId.get(id);
 // A player's part: done { id: 1 }, on { id: { step, have, got } } (got: which things on the ground are already taken).
@@ -126,6 +130,7 @@ const each = (type, test) => {
 export function killCounts(e) {
   const here = onGround(e) ? regionAt(e.x, e.y).id : '',
     district = onGround(e) ? districtAt(e.x, e.y)?.id : '';
+  if (district) repForKill(district);
   each('kill', (s) =>
     s.match === 'soldier' ? e.kind === 'soldier' : e.kind !== 'soldier' && (s.match === here || s.match === district),
   );
@@ -139,7 +144,7 @@ export function didDeed(deed) {
 // Talking to somebody who is part of a step: returns its pages, and counts it when they have been read.
 export const talkStep = (id) => activeQuests().find((q) => stepOf(q)?.type === 'talk' && stepOf(q).who === id);
 export function talked(q) {
-  if (q.id === 'ember3')
+  if (q.id === 'ember3' || q.opens)
     for (const id of ['city', 'hold-sun', 'hold-moon']) if (!progress().waypoints.includes(id)) progress().waypoints.push(id);
   count(q);
 }
@@ -178,6 +183,10 @@ export function finish(q) {
   }))
     if (r[key]) grantCurrency(item, r[key]);
   if (r.marks) addMarks(r.marks);
+  if (r.rep) addRep(...r.rep);
+  // The townsfolk of Hearthmere hear about everything done for anyone in their city.
+  const giver = personById(q.giver);
+  if (giver && inCity(giver.x, giver.y, 100)) addRep('hearth', 120);
   if (r.devotion) addDevotion(r.devotion);
   pleases('quest');
   if (r.title) (progress().titles ??= []).push(r.title);
@@ -211,6 +220,7 @@ export function rewardText(r) {
     r.relic && r.relic[1],
     r.mount && 'a mount',
     r.title && `the title “${r.title}”`,
+    r.rep && `${r.rep[1]} reputation with ${FACTIONS[r.rep[0]].name}`,
   ]
     .filter(Boolean)
     .join(' · ');

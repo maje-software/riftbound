@@ -56,7 +56,16 @@ function head(g, b, v) {
   const { p, oval, ramp, jewel } = b,
     { a, back, stalker, warrior, ranger, necro, mage, steel, trim, glint, cloth, light, c, turn, t, run } = v;
   const skin = raceOf(a).skin,
-    helm = dye(a, 'head', warrior ? steel : cloth);
+    helm = dye(a, 'head', warrior ? steel : cloth),
+    { fem, race, hair } = v;
+  // Long hair falls behind the head (a ponytail under the helm), and swings as the hero runs.
+  if (fem && !back) {
+    const sway = Math.sin(t * 3.2) * 2 - run * 5;
+    // prettier-ignore
+    p(ramp(-18, -30, 6, 34, hair, hair, ink), [-9, -34, -17, -28, -22 + sway, -14, -22 + sway * 1.4, 2, -16 + sway, 9, -11, 0, -11, 0, -7, -24]);
+    p('#ffffff22', [-12, -29, -18 + sway, -14, -17 + sway, 0, -14, -14], null);
+  }
+  if (race === 'vulpin' || race === 'tidekin') raceEars(g, b, v, skin, false);
   // The ranger's hood carries a long feather that sways as they walk.
   if (ranger) {
     const sway = Math.sin(t * 3) * 1.5 - run * 3;
@@ -133,6 +142,11 @@ function head(g, b, v) {
   if (back) {
     p(ramp(-8, -42, 13, 28, glint, helm, ink), [-12, -21, -13, -34, -6, -41, 0, -43, 9, -39, 12, -32, 12, -20, 0, -14]);
     p(trim, [-12, -25, 0, -22, 12, -25, 12, -22, 0, -19, -12, -22], null);
+    if (fem) {
+      const sway = Math.sin(t * 3.2) * 2;
+      p(ramp(-6, -22, 6, 26, hair, hair, ink), [-6, -22, 6, -22, 7 + sway, -6, 2 + sway, 4, -3 + sway, 4, -7 + sway, -6]);
+    }
+    raceCrown(g, b, v, skin);
     return;
   }
   g.save();
@@ -166,31 +180,134 @@ function head(g, b, v) {
   } else if (stalker) {
     p(ramp(-5, -24, 6, 12, light, cloth, ink), [-10, -24, 0, -26, 10, -24, 5, -14, -3, -12, -10, -18]);
   } else {
-    const hair = mage ? ramp(-6, -25, 11, 18, '#fff', '#cfdae9', '#637aa2') : '#32202b';
-    p(
-      hair,
-      [-10, -25, -4, -21, 1, -22, 7, -21, 10, -25, 9, -16, 5, -17, 3, mage ? -4 : -12, -1, mage ? -8 : -13, -6, -13, -10, -18],
-      ink,
-      0.85,
-    );
-    p(mage ? '#fff' : '#654234', [-9, -24, -1, -23, -6, -20, -10, -20], null);
+    const beard = mage ? ramp(-6, -25, 11, 18, '#fff', '#cfdae9', '#637aa2') : v.hair;
+    if (fem) {
+      p('#00000022', [-9, -21, 0, -16, 9, -21, 6, -16, 0, -14, -6, -16], null); // a softer jaw
+      p('#b5485e', [-3, -19, 0, -18.2, 3, -19, 0, -17.4], null);
+    } else if (race === 'tidekin' || race === 'vulpin' || race === 'sylvan') {
+      p('#00000030', [-3, -18.5, 3, -18.5, 2, -17.5, -2, -17.5], null);
+    } else
+      p(
+        beard,
+        [-10, -25, -4, -21, 1, -22, 7, -21, 10, -25, 9, -16, 5, -17, 3, mage ? -4 : -12, -1, mage ? -8 : -13, -6, -13, -10, -18],
+        ink,
+        0.85,
+      );
+    if (!fem && !['tidekin', 'vulpin', 'sylvan'].includes(race))
+      p(mage ? '#fff' : '#654234', [-9, -24, -1, -23, -6, -20, -10, -20], null);
   }
   for (const s of [-1, 1]) {
     g.save();
     g.scale(s, 1);
     p(ink, [1, -27, 10, -31, 8, -25, 3, -24], null);
     if (t % 4.7 > 0.09 || necro) {
-      p(c, [2, -27, 8, -29, 7, -26, 3, -25], null);
+      p(race === 'dreadborn' && !necro ? '#ffb347' : race === 'tidekin' ? '#7ff6ff' : c, [2, -27, 8, -29, 7, -26, 3, -25], null);
       oval(5.5, -27, 1.25, 0.95, '#fff');
     }
+    if (fem)
+      p(ink, [2, -29, 9, -32.5, 11, -32, 9.5, -31, 3, -28], null); // lashes
+    else p(ink, [1, -31, 10, -33.5, 10.5, -32, 1.5, -29.6], null); // a heavier brow
     g.restore();
   }
   if (warrior) {
     p(ramp(-2, -41, 5, 14, '#fffbbd', gold, '#96511d'), [-3, -42, 0, -47, 3, -42, 2, -25, 0, -22, -2, -26], ink, 0.85);
     for (const s of [-1, 1]) p(trim, [s * 10, -32, s * 16, -37, s * 13, -27, s * 10, -24], ink, 0.8);
   }
-  if (a.raceId === 'stonekin') p('#3b3547', [-9, -29, -6, -23, -8, -21, -5, -18, -6, -22, -5, -24], null);
+  if (a.raceId === 'stonekin') {
+    p('#3b3547', [-9, -29, -6, -23, -8, -21, -5, -18, -6, -22, -5, -24], null);
+    // Cracks that glow faintly, like embers under the stone.
+    g.strokeStyle = '#7fe0ff' + (Math.sin(t * 2) > 0 ? 'cc' : '88');
+    g.lineWidth = 0.9;
+    g.beginPath();
+    g.moveTo(7, -22);
+    g.lineTo(9, -19);
+    g.lineTo(8, -16);
+    g.stroke();
+  }
+  if (race === 'tidekin') for (const y of [-21, -18.5]) p('#2a6f78', [6, y, 10, y - 1, 10, y - 0.2, 6, y + 0.8], null); // gills
+  if (fem && !necro && !stalker) {
+    // Locks that frame the face and fall to the shoulders, out from under any helm or hood.
+    const sway = Math.sin(t * 3.2) * 1.2;
+    p(hair, [-13, -32, -16, -20, -15 + sway, -6, -11 + sway, -3, -10, -15, -9, -27], ink, 0.8);
+    p(hair, [13, -32, 16, -20, 15 + sway, -7, 11.5 + sway, -4, 10.5, -15, 9, -27], ink, 0.8);
+    p('#ffffff30', [-13, -28, -14, -14, -12, -14], null);
+  }
+  if (race === 'vulpin') p('#f3e6d4', [-7, -21, 0, -15, 7, -21, 4, -16, 0, -14, -4, -16], null); // a white muzzle
   g.restore();
+  raceCrown(g, b, v, skin);
+}
+// What grows from the top of the head, drawn over the helm: fox ears, a crown of leaves, a stone crest.
+function raceCrown(g, b, v, skin) {
+  const { p } = b,
+    { race, t } = v;
+  if (race === 'vulpin')
+    for (const s of [-1, 1]) {
+      const twitch = s > 0 && t % 3.1 < 0.12 ? 2 : 0;
+      p(skin, [s * 4, -40, s * (9 + twitch), -55, s * 15, -38]);
+      p('#f3e6d4', [s * 6.5, -41, s * (9.4 + twitch), -51, s * 12.5, -40], null);
+    }
+  if (race === 'sylvan')
+    for (let i = -2; i <= 2; i++) {
+      const x = i * 5,
+        y = -44 + Math.abs(i) * 2.5;
+      g.save();
+      g.translate(x, y);
+      g.rotate(i * 0.35 + Math.sin(t * 2 + i) * 0.08);
+      p(i % 2 ? '#7fbf4f' : '#b7d86a', [0, 2, -3, -3, 0, -8, 3, -3], ink, 0.6);
+      g.restore();
+    }
+  if (race === 'stonekin')
+    for (const [x, y, r] of [
+      [-6, -45, 3],
+      [1, -47, 3.6],
+      [7, -44, 2.6],
+    ])
+      p('#8f8d99', [x - r, y + 1, x - r * 0.4, y - r, x + r * 0.6, y - r * 0.8, x + r, y + 1], ink, 0.7);
+}
+// Behind the head: the Tidekin's fan-shaped fins.
+function raceEars(g, b, v) {
+  const { p } = b,
+    { race, t } = v;
+  if (race !== 'tidekin') return;
+  for (const s of [-1, 1]) {
+    const flap = Math.sin(t * 2.4 + s) * 1.5;
+    p('#3fa4ad', [s * 10, -32, s * 22, -40 + flap, s * 25, -31, s * 22, -22 - flap, s * 11, -22]);
+    for (const y of [-35, -30, -25]) p('#bff3ef66', [s * 12, -28, s * 23, y, s * 23, y + 1.2], null);
+  }
+}
+// A tail behind the body: the Vulpin's bushy brush with a white tip, the Dreadborn's spaded whip.
+function tail(g, b, v) {
+  const { p, ramp } = b,
+    { race, t, run } = v;
+  if (race !== 'vulpin' && race !== 'dreadborn') return;
+  const sway = Math.sin(t * 2.6) * 4 + run * 6;
+  if (race === 'vulpin') {
+    p(ramp(-30, 0, 20, 10, '#f3e6d4', '#d98a4e', '#9c4f22'), [
+      -6,
+      4,
+      -18,
+      2 + sway * 0.3,
+      -31,
+      -6 + sway,
+      -36,
+      2 + sway,
+      -27,
+      11 + sway * 0.6,
+      -14,
+      12,
+      -5,
+      9,
+    ]);
+    p('#f3e6d4', [-31, -6 + sway, -36, 2 + sway, -30, 6 + sway, -29, -1 + sway], null);
+  } else {
+    g.strokeStyle = '#a84848';
+    g.lineWidth = 2.6;
+    g.beginPath();
+    g.moveTo(-5, 6);
+    g.quadraticCurveTo(-20, 14 + sway, -28, 2 + sway);
+    g.stroke();
+    p('#7a2232', [-28, -4 + sway, -24, 2 + sway, -28, 7 + sway, -33, 2 + sway]);
+  }
 }
 function weapon(g, b, v) {
   const { p, oval, ramp, jewel } = b,
@@ -345,8 +462,9 @@ function pauldron(g, b, v, s) {
   const { p, ramp, jewel } = b,
     { a, necro, warrior, stalker, steel, glint, trim, c, cloth } = v;
   g.save();
-  g.translate(s * (warrior ? 16 : 14), -14);
-  g.scale(s * (stalker ? 0.82 : 1), stalker ? 0.84 : 1);
+  const narrow = v.fem ? 0.86 : 1.05;
+  g.translate(s * (warrior ? 16 : 14) * (v.fem ? 0.88 : 1.04), -14);
+  g.scale(s * (stalker ? 0.82 : 1) * narrow, (stalker ? 0.84 : 1) * narrow);
   if (necro || stalker) p(trim, [-4, -4, 4, -15, 4, -5, 11, -9, 9, -1]);
   const plate = dye(a, 'hands', steel);
   p(ramp(-2, -10, 5, 19, glint, plate, ink), [-7, 4, -7, -5, 0, -10, 8, -7, 13, 3, 10, 7, 4, 10, -4, 9]);
@@ -406,6 +524,12 @@ export function paintHero(g, a, time, pose, dead = false) {
     stalker: id === 'shadowstalker',
     hemo: id === 'hemomancer',
     ranger: id === 'ranger',
+    fem: a.bodyId === 'female',
+    race: a.raceId || 'human',
+    hair: (() => {
+      const tones = raceOf(a).hair || ['#32202b'];
+      return tones[hashString((a.raceId || '') + (a.bodyId || '') + id) % tones.length];
+    })(),
   };
   const b = brushes(g),
     { p, ramp, oval, jewel } = b;
@@ -473,6 +597,7 @@ export function paintHero(g, a, time, pose, dead = false) {
     }
   if (Math.sin(pose) < -0.73) sword();
   if (v.ranger && !back) quiver(g, b, v);
+  if (!back) tail(g, b, v);
   if (!back) coat(g, b, v);
   for (const s of [1, -1]) {
     const stride = step * s,
@@ -487,14 +612,20 @@ export function paintHero(g, a, time, pose, dead = false) {
     p(trim, [-6, -11, 5, -10, 6, -8, -6, -9], null);
     g.restore();
   }
-  const breadth = (a.raceId === 'stonekin' ? 1.13 : 1) * (v.stalker ? 0.91 : 1);
+  // Female heroes are narrower in the shoulders with a waist; male heroes a little broader.
+  const breadth = (a.raceId === 'stonekin' ? 1.13 : 1) * (v.stalker ? 0.91 : 1) * (v.fem ? 0.9 : 1.04);
   g.save();
   g.translate(strike * 4 + run * 1.5, -bob + 1.1 * Math.sin(t * 3.1));
   g.rotate(run * 0.095 + strike * 0.13 + step * 0.045);
   g.scale(breadth, 1);
   // Cuirass, split tabard and a heavy belt.
   const plate = dye(a, 'chest', steel);
-  p(ramp(-8, -24, 14, 25, glint, plate, ink), [-14, -16, 0, -23, 14, -16, 11, 0, 16, 7, 0, 9, -16, 7, -11, 0]);
+  p(
+    ramp(-8, -24, 14, 25, glint, plate, ink),
+    v.fem
+      ? [-13, -16, 0, -22, 13, -16, 9, -4, 15, 7, 0, 9, -15, 7, -9, -4]
+      : [-14, -16, 0, -23, 14, -16, 11, 0, 16, 7, 0, 9, -16, 7, -11, 0],
+  );
   p(
     ramp(-7, -6, 12, 19, light, v.cloth, ink),
     [-6, -7, 6, -7, v.mage || v.necro ? 15 : 6, 10, 1, v.mage || v.necro ? 16 : 13, v.mage || v.necro ? -16 : -6, 10],
@@ -507,6 +638,7 @@ export function paintHero(g, a, time, pose, dead = false) {
   p(ramp(-11, -23, 8, 10, light, v.cloth), [-14, -21, 14, -21, 11, -16, 0, -10, -13, -15]);
   if (back) coat(g, b, v);
   if (v.ranger && back) quiver(g, b, v);
+  if (back) tail(g, b, v);
   for (const s of [1, -1]) {
     g.save();
     g.translate(s * 17, -10);

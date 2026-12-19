@@ -10,6 +10,7 @@ import { openShop } from '../items/shop.js';
 import { pleases } from './faith.js';
 import { chestGuardCount, nearestChest, openChest } from '../world/chests.js';
 import { cows, traders } from '../world/map.js';
+import { ferryNear, sail } from '../world/homelands.js';
 
 export function interact() {
   if (
@@ -46,6 +47,8 @@ const nearTrader = () => traders.find((t) => Math.hypot(player.x - t.x, player.y
 export function expansionHint() {
   const trader = nearTrader();
   if (trader) return 'E · TRADE WITH ' + trader.name;
+  const ferry = ferryNear();
+  if (ferry) return 'E · TAKE THE FERRY TO ' + ferry.to.name;
   const c = nearestChest();
   if (c)
     return chestGuardCount(c)
@@ -55,6 +58,12 @@ export function expansionHint() {
   return '';
 }
 function tryExpansionInteract() {
+  const ferry = ferryNear();
+  if (ferry) {
+    sail(ferry);
+    toast('THE FERRY CROSSES THE BAY · ' + ferry.to.name);
+    return true;
+  }
   if (nearTrader()) {
     openShop();
     return true;

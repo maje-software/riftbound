@@ -7,6 +7,7 @@ import { state, player } from '../core/state.js';
 import { frontSettings } from '../ui/frontierPanel.js';
 import { glow } from './landscape.js';
 import { depthSource } from './depth.js';
+import { drawIsleLand } from './homelands.js';
 const visible = (x, y, r) => x + r > cam.x && x - r < cam.x + W && y + r > cam.y && y - r < cam.y + H;
 const poly = (g, c, pts) => {
   g.fillStyle = c;
@@ -269,6 +270,7 @@ export function reliefAtlas(g) {
     g.stroke();
   }
   g.restore();
+  drawIsleLand(g, true);
 }
 const drawPeak = (p) => crag(ctx, p.x, p.y, p.r * 1.1, p.seed, false);
 // Runs once at startup, called by main.js: mountains are drawn in the depth-sorted pass (render/depth.js), by their foot.
@@ -281,6 +283,7 @@ export function setupWilds() {
 export function drawRelief() {
   for (const o of districts) district(ctx, o, false);
   shore(ctx, false);
+  drawIsleLand(ctx);
 }
 // Flocks fly fixed paths through the world (never with the camera): each cell of the map may hold one flock that
 // crosses it in its own direction and rhythm. fn(x, y, angle, seed) gets the leader of every flock near the view.

@@ -1,4 +1,5 @@
 // The map: painting any part of the world with its signs (the small map in the corner and the atlas share this), and the dark
+import { districts } from '../world/relief.js';
 import { bells, bellDoor } from '../world/belfry.js';
 import { halls, warrenDoor } from '../world/warren.js';
 import { reliefAtlas } from './wilds.js';
@@ -402,6 +403,7 @@ const regionNames = () => [
   [29300, 11200, 'SHATTERED MERIDIAN', '#ffd59a'],
   [5600, 13700, 'CINDER SEA', '#ff9a70'],
   [33600, 8900, 'THE DEATHLESS MARCH', '#b4fff0'],
+  ...districts.filter((d) => d.home).map((d) => [d.x, d.y, d.name.toUpperCase(), d.color]),
 ];
 export const regionList = () => regions.map((r) => r.name);
 // Keeps a view inside the world.

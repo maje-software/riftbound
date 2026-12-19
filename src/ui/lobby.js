@@ -7,8 +7,9 @@ import { cooldownFactor, costFactor, pathTalent, spentTotal } from '../player/ta
 import { clamp } from '../core/math.js';
 import { NET, NET_PARAMS } from '../core/session.js';
 import { PLAYER_COLORS, localSlot, player, skills, slots } from '../core/state.js';
-import { CLASS_DEFS, RACE_DEFS, classOf, validClass, validRace } from '../player/origins.js';
+import { BODY_DEFS, CLASS_DEFS, RACE_DEFS, classOf, validBody, validClass, validRace } from '../player/origins.js';
 import { skillUI } from './hud.js';
+import { paintHero } from '../render/hero.js';
 
 const traits = {
   warrior: 'Cleave through packs, charge into battle and fight under your War Banner.',
@@ -66,17 +67,53 @@ export function setupOrigins() {
         ([id, d]) =>
           `<button type="button" class="raceChoice ${profile.raceId === id ? 'chosen' : ''}" data-race="${id}" title="${d.desc}" aria-pressed="${profile.raceId === id}">${d.name}</button>`,
       )
-      .join('')}</div><p class="originDetail">${RACE_DEFS[profile.raceId].desc}</p>`;
+      .join(
+        '',
+      )}</div><p class="originDetail">${RACE_DEFS[profile.raceId].desc}</p><div class="originLook"><canvas class="originPreview" width="200" height="200" aria-label="How your hero looks"></canvas><div><div class="originHeading">Body</div><div class="originBodies">${Object.entries(
+      BODY_DEFS,
+    )
+      .map(
+        ([id, d]) =>
+          `<button type="button" class="raceChoice ${profile.bodyId === id ? 'chosen' : ''}" data-body="${id}" aria-pressed="${profile.bodyId === id}">${d.name}</button>`,
+      )
+      .join(
+        '',
+      )}</div><p class="originDetail">Your hero turns slowly: this is exactly how you will look in the world.</p></div></div>`;
+    preview = root.querySelector('.originPreview');
   }
+  // The preview paints the same model the game uses, turning slowly, while the title screen is open.
+  let preview = null;
+  const model = { face: 0, walkBlend: 0, walkCycle: 0, look: {} };
+  function turn(now) {
+    if (preview?.isConnected && preview.offsetParent) {
+      const g = preview.getContext('2d'),
+        t = now / 1000;
+      Object.assign(model, { classId: profile.classId, raceId: profile.raceId, bodyId: profile.bodyId, face: 0.6 + t * 0.7 });
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, preview.width, preview.height);
+      g.fillStyle = '#0003';
+      g.beginPath();
+      g.ellipse(100, 166, 46, 12, 0, 0, 6.283);
+      g.fill();
+      g.setTransform(2.6, 0, 0, 2.6, 100, 140);
+      paintHero(g, model, t, model.face);
+    }
+    requestAnimationFrame(turn);
+  }
+  requestAnimationFrame(turn);
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
     e.stopPropagation();
     if (b.dataset.class) profile.classId = validClass(b.dataset.class);
     if (b.dataset.race) profile.raceId = validRace(b.dataset.race);
+    if (b.dataset.body) profile.bodyId = validBody(b.dataset.body);
     saveProfile();
     render();
-    if (e.detail === 0) root.querySelector(b.dataset.class ? '.originChoice.chosen' : '.raceChoice.chosen').focus();
+    if (e.detail === 0)
+      root
+        .querySelector(b.dataset.class ? '.originChoice.chosen' : b.dataset.body ? '[data-body].chosen' : '[data-race].chosen')
+        .focus();
   });
   render();
 }
@@ -92,7 +129,13 @@ function saveProfile() {
   try {
     localStorage.setItem(
       PROFILE_KEY,
-      JSON.stringify({ name: profile.name, color: profile.color, classId: profile.classId, raceId: profile.raceId }),
+      JSON.stringify({
+        name: profile.name,
+        color: profile.color,
+        classId: profile.classId,
+        raceId: profile.raceId,
+        bodyId: profile.bodyId,
+      }),
     );
   } catch (_) {}
 }
@@ -250,6 +293,7 @@ export function setupProfile() {
     return {
       classId: validClass(p.classId),
       raceId: validRace(p.raceId),
+      bodyId: validBody(p.bodyId),
       name: String(n ?? p.name ?? '').slice(0, 16),
       color: clamp(Number(c ?? p.color ?? 0) | 0, 0, PLAYER_COLORS.length - 1),
     };

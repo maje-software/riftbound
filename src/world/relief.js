@@ -3,14 +3,133 @@ import { OVERWORLD_WIDTH as W, world } from '../core/constants.js';
 import { hash2 } from '../core/math.js';
 const H = world.h;
 export const reach = { id: 'reach', name: 'Moonglass Reach', x: 10520, y: 7410, rx: 2130, ry: 1490, color: '#baacf8' };
+// level: how strong the creatures of a district are (1 = a new hero's first fights), over the biome's own strength.
+// home: the race whose homeland it is (world/homelands.js puts its camp, its elder and its ferry there).
 export const districts = [
   reach,
   { id: 'salt', name: 'Saltwind Strand', x: 1320, y: 4020, rx: 1230, ry: 860, color: '#68e2e6' },
   { id: 'fen', name: 'Briarfall', x: 6220, y: 5930, rx: 1550, ry: 1060, color: '#ffab46' },
+  { id: 'glade', name: 'Thornglade', x: 9300, y: 5250, rx: 1000, ry: 700, color: '#9fe07a', level: 1, home: 'sylvan' },
+  { id: 'cairn', name: 'Cairnmoor', x: 5000, y: 9550, rx: 1050, ry: 700, color: '#c9c3b4', level: 1, home: 'stonekin' },
+  { id: 'ashfall', name: 'Ashfall Vale', x: 6500, y: 15250, rx: 1150, ry: 720, color: '#ff9468', level: 1, home: 'dreadborn' },
+  {
+    id: 'isle',
+    name: 'Gullrest Isle',
+    x: 2300,
+    y: 14600,
+    rx: 1250,
+    ry: 900,
+    color: '#7fe6d9',
+    level: 1,
+    home: 'tidekin',
+    camp: [2300, 14480],
+  },
+  {
+    id: 'claw',
+    name: 'The Crooked Claw',
+    x: 8450,
+    y: 1900,
+    rx: 950,
+    ry: 1500,
+    color: '#ffb35c',
+    level: 1,
+    home: 'vulpin',
+    camp: [8080, 1850],
+  },
 ];
+// Land out in the sea: an island, and a crooked peninsula that winds out from the north coast. Each is a closed outline
+// of [x, y] points; ground: how its land is painted (render/wilds.js). atSea() treats them as dry land.
+export const isles = [];
+function outline(cx, cy, rx, ry, seed) {
+  const pts = [];
+  for (let i = 0; i < 72; i++) {
+    const a = (i / 72) * 6.283,
+      k = 1 + 0.1 * Math.sin(a * 3 + seed) + 0.07 * Math.sin(a * 7 + seed * 2) + 0.04 * Math.sin(a * 13 + seed);
+    pts.push([cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k]);
+  }
+  return pts;
+}
+// A strip along a winding spine: [x, y, half width] per joint, rounded at the tip.
+function spine(joints) {
+  const left = [],
+    right = [];
+  for (let i = 0; i < joints.length; i++) {
+    const [x, y, w] = joints[i],
+      [px, py] = joints[Math.max(0, i - 1)],
+      [nx, ny] = joints[Math.min(joints.length - 1, i + 1)],
+      a = Math.atan2(ny - py, nx - px) + Math.PI / 2,
+      wob = w * (1 + 0.12 * Math.sin(i * 2.3));
+    left.push([x + Math.cos(a) * wob, y + Math.sin(a) * wob]);
+    right.push([x - Math.cos(a) * w, y - Math.sin(a) * w]);
+  }
+  const [tx, ty, tw] = joints[joints.length - 1],
+    [bx, by] = joints[joints.length - 2],
+    a = Math.atan2(ty - by, tx - bx),
+    tip = [];
+  for (let k = 1; k < 8; k++) {
+    const u = a + Math.PI / 2 - (k / 8) * Math.PI;
+    tip.push([tx + Math.cos(u) * tw, ty + Math.sin(u) * tw]);
+  }
+  return [...left, ...tip, ...right.reverse()];
+}
+function buildIsles() {
+  isles.length = 0;
+  isles.push({ id: 'isle', ground: 'isle', pts: outline(2300, 14600, 1120, 760, 1.7) });
+  // The Crooked Claw: a long finger of autumn woods that bends twice and ends in a curled tip around a lagoon.
+  isles.push({
+    id: 'claw',
+    ground: 'claw',
+    pts: spine([
+      [8300, 3500, 420],
+      [8260, 2950, 210],
+      [7880, 2420, 190],
+      [8080, 1850, 300],
+      [8700, 1600, 180],
+      [9150, 1150, 230],
+      [8960, 640, 190],
+      [8420, 500, 160],
+      [8120, 840, 140],
+    ]),
+  });
+  for (const o of isles) {
+    o.x0 = Math.min(...o.pts.map((q) => q[0]));
+    o.x1 = Math.max(...o.pts.map((q) => q[0]));
+    o.y0 = Math.min(...o.pts.map((q) => q[1]));
+    o.y1 = Math.max(...o.pts.map((q) => q[1]));
+  }
+}
+// Whether (x, y) is on one of the isles, at least r inside its shore (r < 0: up to -r outside it).
+export function onIsle(x, y, r = 0) {
+  for (const o of isles) {
+    if (x < o.x0 - 400 || x > o.x1 + 400 || y < o.y0 - 400 || y > o.y1 + 400) continue;
+    if (!inside(o.pts, x, y)) {
+      if (r < 0 && shoreDistance(o.pts, x, y) <= -r) return o;
+      continue;
+    }
+    if (r <= 0 || shoreDistance(o.pts, x, y) >= r) return o;
+  }
+  return null;
+}
+function shoreDistance(pts, x, y) {
+  let best = Infinity;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [ax, ay] = pts[j],
+      [bx, by] = pts[i],
+      dx = bx - ax,
+      dy = by - ay,
+      u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    best = Math.min(best, Math.hypot(ax + dx * u - x, ay + dy * u - y));
+  }
+  return best;
+}
 export const belfryGate = { x: 1120, y: 3890 };
 export function districtAt(x, y) {
-  for (const o of districts)
+  for (const o of districts) {
+    if (o.camp && isles.some((i) => i.id === o.id)) {
+      // An isle's district is the isle itself, beach and shallows included.
+      if (Math.abs(x - o.x) < 2 * o.rx && Math.abs(y - o.y) < 2 * o.ry && onIsle(x, y, -90)?.id === o.id) return o;
+      continue;
+    }
     if (Math.abs(x - o.x) < 1.15 * o.rx && Math.abs(y - o.y) < 1.15 * o.ry) {
       const a = Math.atan2(y - o.y, x - o.x);
       if (o === reach) {
@@ -26,6 +145,7 @@ export function districtAt(x, y) {
       }
       if (Math.hypot((x - o.x) / o.rx, (y - o.y) / o.ry) < 1 + 0.09 * Math.sin(a * 5) + 0.06 * Math.sin(a * 8)) return o;
     }
+  }
 }
 // How far the sea may reach into the map from any edge (deep gulfs included).
 export const SEA_REACH = 6200;
@@ -151,6 +271,11 @@ function get(a, n) {
 }
 export function atSea(x, y, r = 0) {
   if (!edges.length || x > W || y > H) return false;
+  return mainSea(x, y, r) && !onIsle(x, y, r);
+}
+// The sea along the four edges alone, without the isles.
+export function mainSea(x, y, r = 0) {
+  if (!edges.length || x > W || y > H) return false;
   return (
     (y < SEA_REACH && y - r < get(edges[0], x)) ||
     (y > H - SEA_REACH && H - y - r < get(edges[1], x)) ||
@@ -211,6 +336,9 @@ export function onPeak(x, y, pad = 0) {
 }
 export function buildRelief(keep, clear, wall) {
   peaks.length = edges.length = coastline.length = 0;
+  buildIsles();
+  // What stands on an isle needs no protection from the sea: the isle is dry land wherever the coast runs.
+  keep = keep.filter((o) => o.coast === false || !onIsle(o.x, o.y));
   peakGrid = null;
   for (let j = 0; j < 4; j++) {
     const L = j < 2 ? W : H,
@@ -234,7 +362,7 @@ export function buildRelief(keep, clear, wall) {
       // Deep gulfs bite into the land; negative depths are capes and peninsulas that reach out to sea.
       for (const [p, h, w] of [
         [
-          [8550, 1040, 1140],
+          [8350, 2750, 1500], // the Claw's Gulf, around the Crooked Claw
           [14200, 2600, 1500], // the Frostbite Fjord, north of the Shadow Wastes
           [17010, 1410, 1030],
           [20400, -700, 900], // Cape Hoarfrost
@@ -243,7 +371,7 @@ export function buildRelief(keep, clear, wall) {
           [33700, 2550, 1950],
         ],
         [
-          [2930, 1730, 1200],
+          [2500, 3000, 1400], // Gullrest Bay, around Gullrest Isle
           [7000, -600, 1000], // the Cinder Horn
           [12060, 2300, 1820],
           [18300, 4300, 2100], // the Gulf of Ash, deep into the south of the Pale Exile
@@ -253,6 +381,7 @@ export function buildRelief(keep, clear, wall) {
         ],
         [
           [3660, 470, 700],
+          [14700, 3600, 1500], // Gullrest Bay, from the west
           [12300, 1500, 1000], // Wrecker's Cove, on the Cinder coast
           [12770, 1430, 850],
         ],
@@ -293,6 +422,8 @@ export function buildRelief(keep, clear, wall) {
         if (
           atSea(x, y, r + 420) || // a walkable strip of shore between the mountains and the sea
           !clear(x, y, r) ||
+          onIsle(x, y, -(r + 300)) ||
+          districts.some((d) => d.home && Math.hypot((x - d.x) / (d.rx + r), (y - d.y) / (d.ry + r)) < 0.75) ||
           keep.some((p) => Math.abs(p.x - x) < r + (p.margin || 145) && Math.abs(p.y - y) < r + (p.margin || 145))
         )
           continue;

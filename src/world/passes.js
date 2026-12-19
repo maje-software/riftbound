@@ -96,7 +96,7 @@ export function setupPasses() {
   for (let i = trees.length - 1; i >= 0; i--) if (onPeak(trees[i].x, trees[i].y, 12)) onSlope.add(trees.splice(i, 1)[0]);
   forgetTrees(onSlope);
   for (const o of districts) {
-    const at = o.id === 'salt' ? belfryGate : o;
+    const at = o.id === 'salt' ? belfryGate : o.camp ? { x: o.camp[0] - 155, y: o.camp[1] - 260 } : o;
     waypoints.push({ id: o.id, name: o.name, ...freeSpot(at.x + 155, at.y + 85, 36) });
   }
   // Chests, lore stones and cows don't hold the coast back: whatever the sea took walks inland to dry ground.

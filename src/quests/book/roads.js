@@ -18,7 +18,7 @@ export const ROADS = [
     ],
     steps: [{ type: 'kill', match: 'ember', count: 6, text: 'Drive off six beasts around Emberwatch' }],
     outro: ['Good. That’s the first night in a week I won’t have to sit up with a torch.', 'You’ll want a decent meal. Here.'],
-    reward: { xp: 8, coin: 6 },
+    reward: { xp: 8, coin: 6, rep: ['wardens', 150] },
   },
   {
     id: 'ember2',
@@ -35,7 +35,7 @@ export const ROADS = [
       { type: 'gather', at: [3700, 3420], spread: 260, count: 5, look: 'kindling', text: 'Bring five bundles of dry kindling' },
     ],
     outro: ['That will last us the week. Thank you.', 'Here, this was my husband’s. It’s better used than hanging on a nail.'],
-    reward: { xp: 12, coin: 6, relic: ['offhand', 'Hale’s Old Lantern', 'Common'] },
+    reward: { xp: 12, coin: 6, relic: ['offhand', 'Hale’s Old Lantern', 'Common'], rep: ['wardens', 150] },
   },
   {
     id: 'ember3',
@@ -62,7 +62,7 @@ export const ROADS = [
       },
     ],
     outro: ['Sorrel told you, then. I hope you choose well. Come back and tell me about it when you can.'],
-    reward: { xp: 18, coin: 12 },
+    reward: { xp: 18, coin: 12, rep: ['wardens', 250] },
   },
   {
     id: 'strand',
@@ -353,7 +353,7 @@ export const ROADS = [
       'Only a small one. It looked after a village of eleven people. I stopped there once, on my way south, and they were very good to me. Then the village burned, and it’s been roaming about looking for them ever since, killing whatever it runs into.',
       'It’s suffering, and it’s dangerous. I’m too old to do anything about it. Would you go and put an end to it?',
     ],
-    steps: [{ type: 'slay', foe: 'emberlion', at: [far(2100), far(8300)], text: 'Find Ashmane in the western Cinder Sea' }],
+    steps: [{ type: 'slay', foe: 'emberlion', at: [far(2750), far(8350)], text: 'Find Ashmane in the western Cinder Sea' }],
     outro: [
       'Guard Tobin saw it from the south gate. He says eleven little lights went up over the Cinder Sea, and then a bigger one went after them. So it found them in the end. I’m very glad to hear that.',
       'This was on the altar in the village. I’ve carried it around for years. You should have it.',

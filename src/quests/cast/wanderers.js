@@ -76,6 +76,7 @@ export const WANDERERS = [
     y: 3330,
     job: 'warden',
     voice: 'woman-low',
+    vendor: 'wardens',
     look: { style: 'braids', hat: 'cap', coat: '#7a4a2a', trim: '#f0c46a', hair: '#5a3a24' },
     after: {
       ember3: [
@@ -95,6 +96,7 @@ export const WANDERERS = [
     y: CY - 20,
     job: 'envoy',
     voice: 'man',
+    vendor: 'hearth',
     look: { coat: '#5f7f5a', trim: '#f0e0b0', hair: '#7a4a2c', beard: '#7a4a2c' },
     after: {
       dawn8: [['They’re writing to each other directly now, so I’m out of work. I’ve never been so pleased about anything.']],

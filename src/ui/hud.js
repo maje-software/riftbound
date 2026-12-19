@@ -7,7 +7,9 @@ import { belfry } from '../encounters/belfry.js';
 import { bells } from '../world/belfry.js';
 import { halls } from '../world/warren.js';
 import { warren } from '../encounters/warren.js';
-import { districtAt } from '../world/relief.js';
+import { districtAt, districts } from '../world/relief.js';
+import { RACE_DEFS } from '../player/origins.js';
+const districtName = (id) => districts.find((o) => o.id === id)?.name || id;
 import { tracking, follow } from './tracker.js';
 import { pin } from '../render/minimap.js';
 import { setupRibbon, updateRibbon, destinations, refreshKeys } from './ribbon.js';
@@ -69,14 +71,16 @@ function mainGoal() {
   const tracked = follow(pin);
   if (tracked) return [tracked.num + ' · ' + tracked.q.title, tracked.text];
   const side = progress().war?.side;
-  // The starting area first: Warden Hale's tasks at Emberwatch lead to Hearthmere and the choice of a side.
-  const first = !side && BOOK.find((q) => q.prologue && !story().done[q.id]);
+  // The starting area first: the tasks of one's own homeland (Warden Hale's at Emberwatch for humans, quests/book/homelands.js
+  // for the other races) lead to Hearthmere and the choice of a side.
+  const home = RACE_DEFS[player.raceId]?.home || 'ember';
+  const first = !side && BOOK.find((q) => q.prologue && (q.homeland || 'ember') === home && !story().done[q.id]);
   if (first) {
     const step = stepOf(first),
       giver = personById(first.giver).name;
     if (step) return [first.title, step.text + (step.count > 1 ? ` · ${story().on[first.id].have || 0}/${step.count}` : '')];
     if (ready(first)) return [first.title, `Done. Go back to ${giver}.`];
-    return [first.title, `Talk to ${giver} by the campfire at Emberwatch.`];
+    return [first.title, `Talk to ${giver} by the campfire at ${home === 'ember' ? 'Emberwatch' : districtName(home)}.`];
   }
   if (!side)
     return [

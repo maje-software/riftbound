@@ -8,12 +8,12 @@ export const ledges = []; // { x, y, r, seed }
 const PLACES = [
   [900, 3600],
   [3900, 5300],
-  [5200, 900],
+  [3700, 600], // was 5200, 900: the Claw's Gulf took that ground
   [8200, 7000],
   [10900, 900],
   [14600, 2300],
   [17000, 7300],
-  [2300, 7900],
+  [2800, 8300], // was 2300, 7900: Gullrest Bay took that ground
   [9000, 900],
   [12100, 8600],
   [15900, 700],

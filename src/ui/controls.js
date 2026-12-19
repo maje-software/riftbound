@@ -16,6 +16,7 @@ import { openPausedOptions, frontSettings, persistFrontSettings } from './fronti
 import { profile } from './lobby.js';
 import { waitingForMenu, activePanel, renderBag, renderGear, togglePanel } from './panels.js';
 import { clampY } from '../world/layers.js';
+import { wakeLine } from '../world/homelands.js';
 
 export const start = () => {
   if (!profile) return;
@@ -24,14 +25,15 @@ export const start = () => {
   // A network guest may already be "started" by the host; the title screen still has to close.
   if (state.started && opening.style.display === 'none') return;
   if (!player.originLocked) {
-    if (NET.role === 'guest') queueAction({ type: 'character', classId: profile.classId, raceId: profile.raceId });
-    else chooseOrigin(profile.classId, profile.raceId, true);
+    if (NET.role === 'guest')
+      queueAction({ type: 'character', classId: profile.classId, raceId: profile.raceId, bodyId: profile.bodyId });
+    else chooseOrigin(profile.classId, profile.raceId, true, profile.bodyId);
   }
   state.started = true;
   initAudio();
   opening.style.display = 'none';
   opening.setAttribute('aria-hidden', 'true');
-  toast('EMBERWATCH · MEET WARDEN HALE AT THE FIRE');
+  toast(wakeLine(player.raceId));
 };
 const startButton = document.getElementById('start');
 function updateAim(e) {

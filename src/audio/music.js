@@ -156,6 +156,67 @@ const THEMES = {
     density: 0.5,
     high: 12,
   },
+  // The homelands where the other races begin (world/homelands.js): gentle tunes, each in its own colour.
+  glade: {
+    key: 48,
+    mode: 'lydian',
+    prog: [0, 1, 5, 4],
+    step: 0.31,
+    lead: 'flute',
+    pad: 'mist',
+    bass: 'soft',
+    drums: '....k.......s...',
+    density: 0.48,
+    high: 24,
+  },
+  cairn: {
+    key: 38,
+    mode: 'dorian',
+    prog: [0, 6, 3, 4],
+    step: 0.34,
+    lead: 'horn',
+    pad: 'warm',
+    bass: 'soft',
+    drums: 'k.......k...s...',
+    density: 0.4,
+    high: 12,
+  },
+  ashfall: {
+    key: 40,
+    mode: 'harmonic',
+    prog: [0, 5, 4, 0],
+    step: 0.3,
+    lead: 'lute',
+    pad: 'dark',
+    bass: 'soft',
+    drums: 'k...s...k.k.s...',
+    density: 0.5,
+    high: 12,
+  },
+  isle: {
+    key: 47,
+    mode: 'mixolydian',
+    prog: [0, 4, 6, 0],
+    step: 0.28,
+    lead: 'celesta',
+    pad: 'warm',
+    bass: 'soft',
+    drums: 'k..h..s.k..h..s.',
+    density: 0.52,
+    high: 24,
+  },
+  claw: {
+    key: 44,
+    mode: 'dorian',
+    prog: [0, 3, 4, 6],
+    step: 0.29,
+    lead: 'lute',
+    pad: 'mist',
+    bass: 'soft',
+    drums: 'k.....s...k...s.',
+    density: 0.5,
+    high: 12,
+  },
   reach: {
     key: 46,
     mode: 'dorian',
@@ -647,7 +708,7 @@ export function themeAt(x, y, intense) {
   if (hold) return hold.side;
   if (inCity(x, y, 150)) return 'hearthmere';
   const district = districtAt(x, groundY(y));
-  if (district) return district.id;
+  if (district && district.id in THEMES) return district.id;
   const w = regionWeights(x, y);
   return regions[w.indexOf(Math.max(...w))].id;
 }

@@ -526,7 +526,8 @@ export function setupFrontierDraw() {
   // The wild decor and the props around the frontier sites stand in the depth-sorted pass with every other tree.
   depthSource((add) => {
     for (const o of nearbyDecor())
-      if (o.x > cam.x - 300 && o.x < cam.x + W + 300 && o.y > cam.y - 100 && o.y < cam.y + H + 520) add(o.y, drawDecor, o);
+      if (!o.hidden && o.x > cam.x - 300 && o.x < cam.x + W + 300 && o.y > cam.y - 100 && o.y < cam.y + H + 520)
+        add(o.y, drawDecor, o);
     for (const o of frontierDecor)
       if (o.x > cam.x - 220 && o.x < cam.x + W + 220 && o.y > cam.y - 40 && o.y < cam.y + H + 340) add(o.y, drawSiteProp, o);
   });

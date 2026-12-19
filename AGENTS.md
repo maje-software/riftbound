@@ -80,6 +80,8 @@ Wished for later: better voice acting.
 | Chests and guards / waypoints / lore, caches, wildlife | `world/chests.js` / `world/waypoints.js` / `world/discoveries.js` |
 | Rivers and bridges: course, width, what is water, the way across | `world/rivers.js`; how they look: `render/rivers.js` |
 | Hearthmere (the friendly city): walls, houses, people, trader; the roads | `world/city.js`; how it looks: `render/city.js` |
+| **The homelands** where the other races begin (Thornglade, Cairnmoor, Ashfall Vale, Gullrest Isle, the Crooked Claw): camps, elders' places, low-level packs, the isles' plants, the ferry, placing a new hero at home / their looks / the elders / their first tasks (`homeland:`, `opens:`) | `world/homelands.js` / `render/homelands.js` / `quests/cast/homelands.js` / `quests/book/homelands.js` (the districts, with `level`, `home` and `camp`, and the isles' outlines: `world/relief.js`) |
+| Reputation with the homeland factions and Hearthmere: ranks, earning it (quest `reward.rep`, kills in a homeland), what the quartermasters' wares need | `player/standing.js` (the wares: `QUARTERMASTERS` in `items/vendors.js`) |
 | **Emberwatch, the starting area** around the spawn: cottages, palisade, campfire, Warden Hale's place (her tasks: `quests/book/roads.js`, `prologue: true`) | `world/emberwatch.js`; how it looks: `render/emberwatch.js` |
 | The layers: ground, sky, caves (which y is where) | `world/layers.js` (offsets: `SKY`, `DEEP` in `core/constants.js`) |
 | Flying (hold space): speed, height, landing | `player/flight.js`; wings and zoom: `render/flight.js` |
@@ -267,7 +269,12 @@ the gate on land via `freeSpot()` in `world/passes.js`, and trees hidden near it
 **The coast and districts:** the sea may reach `SEA_REACH` into the map; the gulfs and capes per edge are listed in `world/relief.js`. `world/passes.js` keeps the coast back from cities, banners, roads and
 quest places (its `keep` list; `coast: false` entries only keep mountains off) and moves chests, lore stones and cows the sea took back ashore. Districts (Emberwatch, Saltwind Strand, Briarfall) are
 named ovals inside biomes (`districtAt(x, y)`, `districts` in `world/relief.js`): own name on screen, own music if `audio/music.js` has a theme with its id, and a quest `kill` step can `match` one.
-**Before a side is chosen** the purpose panel shows the first unfinished `prologue` quest (Warden Hale at Emberwatch). XP per level: `xpToNext()` in `player/progress.js`.
+**Races and homelands:** six races (`RACE_DEFS` in `player/origins.js`), each with a male and a female body (`bodyId`, drawn in `render/hero.js`) and a `home`.
+A new hero wakes there (`startAtHomeland()`, `world/homelands.js`): humans at Emberwatch, the others in their own level-1 district (Thornglade, Cairnmoor, Ashfall Vale,
+Gullrest Isle, the Crooked Claw), each with a camp, an elder and three tasks that end at Sorrel in Hearthmere. Gullrest Isle and the Crooked Claw are `isles` in
+`world/relief.js`: outlines that stay dry land wherever the sea reaches (`onIsle`); the island is reached by the ferry (E at a jetty). A district's `level` sets its
+creatures' level. Each homeland is also a faction with reputation (`player/standing.js`), and its elder keeps the faction's stores.
+**Before a side is chosen** the purpose panel shows the first unfinished `prologue` quest of the hero's own homeland (`homeland:`; none means Emberwatch, Warden Hale). XP per level: `xpToNext()` in `player/progress.js`.
 The front: Dawnhold (8700, 10750 *today*) – five banners – Veilspire (17148, 5543 *today*), radius `HOLD_R`; the plans of both cities are in `world/strongholds.js`, the road in `world/front.js`. Elite guards attack whoever belongs to the other side. Soldiers are in `enemies` with `friend: true` while the party isn't at war with their side; use `canHit(e)` (`player/combat.js`) wherever a player's attack picks a target.
 **Layers:** the sky is the same map `SKY` (20,000) further down in y, the caves `DEEP` (40,000). Use `layerOf(y)`, `groundY(y)`, `onGround(o)`; never compare a raw y with a place on the map without them. Anything far away in y never meets, so each layer needs no other special cases.
 The friendly city Hearthmere is at (1000, 5060): enemies lose interest there and wounds heal. Three rivers block walking (not shots); cross at the bridges.

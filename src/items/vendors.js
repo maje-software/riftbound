@@ -9,6 +9,7 @@ import { TONICS, giveTonic } from './tonics.js';
 import { stable, learnMount, MOUNTS } from '../player/mounts.js';
 import { gainXp, progress } from '../player/progress.js';
 import { callHelp, rankOf, serviceOf } from '../player/service.js';
+import { FACTIONS, lacksStanding } from '../player/standing.js';
 
 // A ware: { name, desc, cost: { currency: n }, give(), can?() }. The currency 'marks' is the war marks of the service record.
 const tonic = (id, cost) => ({ name: TONICS[id].name, desc: TONICS[id].desc, cost, give: () => giveTonic(id) });
@@ -92,7 +93,76 @@ function needsRank(rank, ware) {
     can: () => (order.indexOf(rankOf(serviceOf(progress()).renown).name) < order.indexOf(rank) ? `For the rank of ${rank}` : ''),
   };
 }
+// The quartermasters of the homeland factions (player/standing.js): better pieces as one's standing with them grows.
+// [faction, [Friendly, Honored, Revered, Exalted] pieces as [slot, name, stats]]
+const RANK_PRICE = [
+  ['Friendly', 'Rare', { coin: 45 }],
+  ['Honored', 'Epic', { coin: 140, hide: 6 }],
+  ['Revered', 'Epic', { coin: 220, trophy: 4 }],
+  ['Exalted', 'Legendary', { coin: 420, trophy: 10 }],
+];
+const QUARTERMASTERS = {
+  wardens: [
+    ['chest', 'Warden’s Tabard', { vitality: 24, defense: 5 }],
+    ['offhand', 'Ember-Iron Shield', { vitality: 26, defense: 9, attack: 5 }],
+    ['hands', 'Torchbearer’s Gauntlets', { attack: 22, crit: 6, haste: 4 }],
+    ['mainhand', 'Firekeeper’s Blade', { attack: 47, crit: 9, haste: 5 }],
+  ],
+  circle: [
+    ['head', 'Thornweave Hood', { vitality: 14, crit: 5 }],
+    ['legs', 'Rootbound Greaves', { vitality: 26, haste: 9, attack: 5 }],
+    ['offhand', 'Glade-Heart Charm', { vitality: 22, attack: 14, crit: 6 }],
+    ['mainhand', 'Thorn of the First Tree', { attack: 45, crit: 12 }],
+  ],
+  cairn: [
+    ['chest', 'Cairnstone Pauldrons', { vitality: 28, defense: 6 }],
+    ['hands', 'Hearthstone Bracers', { vitality: 18, attack: 14, defense: 6 }],
+    ['legs', 'Moorwalker Boots', { vitality: 34, defense: 9, haste: 5 }],
+    ['mainhand', 'The Forty-First Winter', { attack: 44, vitality: 30, defense: 8 }],
+  ],
+  kindred: [
+    ['hands', 'Ashen Wraps', { attack: 16, crit: 4 }],
+    ['head', 'Horn-Crowned Helm', { vitality: 26, attack: 9, defense: 6 }],
+    ['chest', 'Coalheart Mail', { vitality: 40, defense: 10, attack: 6 }],
+    ['offhand', 'Veshka’s Promise', { vitality: 40, attack: 26, crit: 7 }],
+  ],
+  tide: [
+    ['head', 'Gullfeather Cap', { vitality: 12, haste: 6 }],
+    ['legs', 'Saltwoven Leggings', { vitality: 22, haste: 11, defense: 4 }],
+    ['offhand', 'Beacon Lens', { vitality: 20, attack: 15, haste: 7 }],
+    ['mainhand', 'Tidecaller', { attack: 46, haste: 10, crit: 6 }],
+  ],
+  foxfire: [
+    ['hands', 'Trapper’s Gloves', { attack: 14, crit: 6 }],
+    ['chest', 'Copperleaf Cloak', { vitality: 26, crit: 7, haste: 5 }],
+    ['head', 'Fox-Ear Circlet', { vitality: 20, crit: 9, attack: 6 }],
+    ['mainhand', 'Two-Bend Knife', { attack: 48, crit: 13 }],
+  ],
+  hearth: [
+    ['chest', 'Townsman’s Coat', { vitality: 22, defense: 4, haste: 3 }],
+    ['offhand', 'Fountain Charm', { vitality: 24, attack: 10, defense: 6 }],
+    ['legs', 'Lamplighter’s Stride', { vitality: 26, haste: 10, attack: 6 }],
+    ['head', 'The Freeholder’s Crown', { vitality: 46, attack: 18, crit: 7 }],
+  ],
+};
+function quartermaster(id) {
+  const f = FACTIONS[id];
+  return {
+    title: f.name.toUpperCase(),
+    line: `${f.desc} Better pieces open as your standing with them grows (the guide, H, shows it).`,
+    ask: 'Show me the faction’s stores',
+    wares: [
+      tonic('heal', { coin: 4 }),
+      ...QUARTERMASTERS[id].map(([slot, name, stats], i) => {
+        const [rank, rarity, cost] = RANK_PRICE[i],
+          ware = relic(slot, name, rarity, stats, cost, null, `Given by ${f.name} to those they trust.`);
+        return { ...ware, desc: `${rank} · ${ware.desc}`, can: () => lacksStanding(id, rank) };
+      }),
+    ],
+  };
+}
 export const VENDORS = {
+  ...Object.fromEntries(Object.keys(QUARTERMASTERS).map((id) => [id, quartermaster(id)])),
   stores: {
     title: 'WAR STORES',
     line: 'Paid for in war marks. You earn them with orders, banners and enemy captains.',

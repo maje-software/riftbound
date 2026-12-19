@@ -33,7 +33,7 @@ function applyAction(a) {
   }
   switch (a.type) {
     case 'character':
-      chooseOrigin(a.classId, a.raceId, true);
+      chooseOrigin(a.classId, a.raceId, true, a.bodyId);
       break;
     case 'cast':
       castSlot(a.slot);

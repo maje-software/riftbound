@@ -147,7 +147,8 @@ const types = {
   abyss: [5, 2, 5, 4, 5, 5],
   spore: [4, 4, 1, 4, 2, 4],
 };
-export function canopy(o, scale, biome) {
+// crown: which crown to paint (render/pines.js), instead of the biome's choice.
+export function canopy(o, scale, biome, crown) {
   if (atSea(o.x, o.y)) return true;
   const { x, y } = o,
     seed = hash2(Math.floor(x), Math.floor(y)),
@@ -164,7 +165,8 @@ export function canopy(o, scale, biome) {
   if (seed > 0.53) ctx.scale(-1, 1);
   if (Math.abs(x - player.x) < w * 0.5 && y - player.y > 12 && y - player.y < h) ctx.globalAlpha *= 0.4;
   const area = districtAt(x, y);
-  paintCrown(ctx, area?.id === 'fen' ? 7 : kind === 'pale' ? 6 : area?.id === 'salt' ? 1 : id, seed, h);
+  const own = area?.id === 'fen' || area?.id === 'claw' ? 7 : kind === 'pale' ? 6 : area?.id === 'salt' ? 1 : id;
+  paintCrown(ctx, crown ?? own, seed, h);
   ctx.restore();
   if (seed < 0.7) {
     const d = scale * (14 + seed * 30);

@@ -3,6 +3,7 @@ import { uiChanged } from '../core/events.js';
 import { clamp } from '../core/math.js';
 import { gear, player, skills } from '../core/state.js';
 import { applyTalents } from './talents.js';
+import { startAtHomeland } from '../world/homelands.js';
 
 // ---- Origins & The Verdant Covenant (room-scoped dungeon) ----
 export const CLASS_DEFS = {
@@ -145,28 +146,77 @@ export const CLASS_DEFS = {
     cd: [0.36, 6, 9, 6, 3],
   },
 };
+// Each race has its own looks (render/hero.js: hair, ears, horns, fins, tails…) and its own homeland, where a new
+// character of that race begins (world/homelands.js). hair: the colours a head of hair may have.
 export const RACE_DEFS = {
-  human: { name: 'Human', skin: '#e3ae83', hp: 5, atk: 0, def: 0, crit: 2, desc: 'Adaptable · +5 vitality, +2 critical chance' },
-  sylvan: { name: 'Sylvan', skin: '#a4c99c', hp: 0, atk: 0, def: 0, crit: 4, desc: 'Forest-born · +4 critical chance' },
+  human: {
+    name: 'Human',
+    skin: '#e3ae83',
+    hair: ['#3a2418', '#6b4226', '#c99a4f', '#26201f'],
+    hp: 5,
+    atk: 0,
+    def: 0,
+    crit: 2,
+    home: 'ember',
+    desc: 'Adaptable · +5 vitality, +2 critical chance · begins at Emberwatch',
+  },
+  sylvan: {
+    name: 'Sylvan',
+    skin: '#a4c99c',
+    hair: ['#5f8f35', '#b7c45a', '#3f6b4c'],
+    hp: 0,
+    atk: 0,
+    def: 0,
+    crit: 4,
+    home: 'glade',
+    desc: 'Forest-born · +4 critical chance · begins in Thornglade',
+  },
   dreadborn: {
     name: 'Dreadborn',
     skin: '#d16c6c',
+    hair: ['#1b1220', '#3a1626', '#e8e1d6'],
     hp: 10,
     atk: 1,
     def: 0,
     crit: 0,
-    desc: 'Horned exile · +10 vitality, +1 attack',
+    home: 'ashfall',
+    desc: 'Horned exile · +10 vitality, +1 attack · begins in Ashfall Vale',
   },
   stonekin: {
     name: 'Stonekin',
     skin: '#a8a6b0',
+    hair: ['#5c5a66', '#7d6a55'],
     hp: 15,
     atk: 0,
     def: 5,
     crit: 0,
-    desc: 'Living stone · +15 vitality, +5 defense',
+    home: 'cairn',
+    desc: 'Living stone · +15 vitality, +5 defense · begins on Cairnmoor',
+  },
+  tidekin: {
+    name: 'Tidekin',
+    skin: '#7cc6c2',
+    hair: ['#1f6f7a', '#2c9aa0', '#e6f2ef'],
+    hp: 8,
+    atk: 0,
+    def: 2,
+    crit: 2,
+    home: 'isle',
+    desc: 'Sea-born · +8 vitality, +2 defense, +2 critical chance · begins on Gullrest Isle',
+  },
+  vulpin: {
+    name: 'Vulpin',
+    skin: '#d98a4e',
+    hair: ['#b4542a', '#e09a52', '#f3e6d4'],
+    hp: 0,
+    atk: 1,
+    def: 0,
+    crit: 3,
+    home: 'claw',
+    desc: 'Fox-folk · +1 attack, +3 critical chance · begins on the Crooked Claw',
   },
 };
+export const BODY_DEFS = { male: { name: 'Male' }, female: { name: 'Female' } };
 export function classOf(a = player) {
   return CLASS_DEFS[a.classId] || CLASS_DEFS.warrior;
 }
@@ -178,6 +228,9 @@ export function validClass(v) {
 }
 export function validRace(v) {
   return Object.hasOwn(RACE_DEFS, v) ? v : 'human';
+}
+export function validBody(v) {
+  return v === 'female' ? 'female' : 'male';
 }
 // Gives the five skills the names, costs and cooldowns of the player's class (also after loading an older save).
 export function nameSkills() {
@@ -196,10 +249,12 @@ export function refreshAppearance() {
         enchant: v.enchant || 0,
       };
 }
-export function chooseOrigin(c, r, lock = false) {
+// body: 'male' or 'female' (looks only).
+export function chooseOrigin(c, r, lock = false, body) {
   if (player.originLocked) return false;
   c = validClass(c);
   r = validRace(r);
+  player.bodyId = validBody(body ?? player.bodyId);
   const old = player.classId ? classOf() : { hp: 0, atk: 0 },
     oldRace = player.raceId ? raceOf() : { hp: 0, atk: 0 };
   player.classId = c;
@@ -212,6 +267,8 @@ export function chooseOrigin(c, r, lock = false) {
   player.shotDamage = Math.max(1, player.shotDamage + d.atk + race.atk - old.atk - oldRace.atk);
   nameSkills();
   applyTalents(); // another class: its own trees (talents of the old class are forgotten)
+  // A brand-new hero wakes in the homeland of their race (Emberwatch for humans).
+  if (lock && player.level <= 1 && !player.xp) startAtHomeland();
   if (lock) player.originLocked = true;
   if (gear.mainhand?.id === 'gear_ice_katana_001' || gear.mainhand?.id?.startsWith('gear_origin_')) {
     const name = {

@@ -1,5 +1,6 @@
 // Regular enemies: aggro, leash, steering, shooting.
 import { regionAt } from '../world/regions.js';
+import { districtAt } from '../world/relief.js';
 import { spawnHazard } from '../combat/hazards.js';
 import { burst } from '../core/events.js';
 import { enemyShots, player, state } from '../core/state.js';
@@ -30,7 +31,9 @@ export function steerMob(e, dx, dy) {
 const wildScale = { abyss: 1.6, shadow: 2, pale: 2.65, spore: 3.5, glass: 4.4, cinder: 2.5, march: 5 };
 export function updateMob(en, dt) {
   if (!en.fieldLevel && en.hp > 0 && !en.boss && !en.dungeonBoss && !en.rare && !en.guardId && !en.cacheGuard) {
-    const level = wildScale[regionAt(en.homeX ?? en.x, en.homeY ?? en.y).id] || 1;
+    const hx = en.homeX ?? en.x,
+      hy = en.homeY ?? en.y,
+      level = districtAt(hx, hy)?.level ?? (wildScale[regionAt(hx, hy).id] || 1);
     en.fieldLevel = level;
     if (level > 1 && en.max < 240) {
       const hp = Math.round(en.max * level);

@@ -4,7 +4,8 @@ import { belfry } from '../encounters/belfry.js';
 import { warren } from '../encounters/warren.js';
 import { halls as warrenHalls, burrowStairs, warrenGate } from '../world/warren.js';
 import { bells, stairs } from '../world/belfry.js';
-import { atSea, districtAt, edges, peaks, belfryGate, onPeak } from '../world/relief.js';
+import { ferries } from '../world/homelands.js';
+import { atSea, districtAt, districts, edges, peaks, belfryGate, onPeak } from '../world/relief.js';
 import { spawnHazard } from '../combat/hazards.js';
 import { shapes } from '../combat/shapes.js';
 import { queueAction } from '../core/actions.js';
@@ -79,6 +80,7 @@ import { strongholds } from '../world/strongholds.js';
 import { waypoints } from '../world/waypoints.js';
 import { songNow } from '../audio/tracks.js';
 import { audio } from '../audio/audio.js';
+import { paintHero } from '../render/hero.js';
 
 // Visual-only data excluded from snapshots: it uses Math.random and never affects gameplay.
 const SNAPSHOT_SKIP = new Set([
@@ -233,6 +235,15 @@ export function setupTestHook() {
     },
     counts: () => ({ rocks: obstacles.length, trees: trees.length, chests: chests.length }),
     trees: () => trees.map((t) => ({ x: t.x, y: t.y, r: t.r })),
+    // A hero painted alone (class, race, body, facing angle), as a data URL: for looking at the models side by side.
+    heroPicture(look, face = 0.6, time = 1) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 160;
+      const g = c.getContext('2d');
+      g.setTransform(2, 0, 0, 2, 80, 110);
+      paintHero(g, { walkBlend: 0, walkCycle: 0, look: {}, face, ...look }, time, face);
+      return c.toDataURL();
+    },
     onPeak: (x, y, pad = 0) => onPeak(x, y, pad),
     manual: manualMode,
     start() {
@@ -409,7 +420,7 @@ export function setupTestHook() {
     // Rivers, bridges, roads and the city, for tests/land.mjs.
     land: () => ({
       ...{ bridges, rivers, roads, CITY, inWater, inCity, collides, landClear, cutSprites },
-      ...{ waypoints, discoveries, npcs, traders, sites: frontierSites, trees, wildDecor },
+      ...{ waypoints, discoveries, npcs, traders, sites: frontierSites, trees, wildDecor, ferries },
     }),
     // Trees, rocks and scenery within r of a point, relative to it.
     sceneryNear(x, y, r) {
@@ -434,6 +445,11 @@ export function setupTestHook() {
     // The sea: is (x, y) water, and how deep the coast reaches in from each edge (north, south, west, east).
     atSea: (x, y) => atSea(x, y),
     districtAt: (x, y) => districtAt(x, y),
+    // A district's middle (its camp, if it has one), for tests that bring creatures into it.
+    districtCenter: (id) => {
+      const d = districts.find((o) => o.id === id);
+      return d && { x: d.camp?.[0] ?? d.x, y: d.camp?.[1] ?? d.y };
+    },
     coastDepth: (edge, at) => edges[edge]?.[Math.round(at / 55)],
     talentGives: (key) => talentGives(key),
     snapshot: simSnapshot,

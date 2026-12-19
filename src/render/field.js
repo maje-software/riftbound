@@ -6,7 +6,7 @@ import { shade, glow } from './landscape.js';
 import { shape as p, line as l, oval as o } from './horses.js';
 import { state } from '../core/state.js';
 import { hash2 } from '../core/math.js';
-import { districtAt, atSea, onPeak, onIsle } from '../world/relief.js';
+import { districtAt, atSea, mainSea, onPeak, onIsle } from '../world/relief.js';
 import { regionAt } from '../world/regions.js';
 import { inWater } from '../world/rivers.js';
 import { respawnPoint } from '../world/map.js';
@@ -65,7 +65,7 @@ export function details() {
         atSea(x, y, 12) ||
         inWater(x, y, 7) ||
         onPeak(x, y, 8) ||
-        onIsle(x, y, -30) ||
+        (mainSea(x, y, 0) && !onIsle(x, y, 60)) || // an isle's beach and shallows (its land has details like any other)
         Math.hypot(x - respawnPoint.x, y - respawnPoint.y) < 218
       )
         continue;

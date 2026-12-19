@@ -30,18 +30,35 @@ import { works, floors, switches } from '../world/works.js';
 let sheet = null,
   sheetStep;
 const SHEET = 2400;
-function makeSheet() {
-  const c = terrainCanvas(SHEET, Math.round((SHEET * world.h) / OVERWORLD_WIDTH)),
-    g = c.getContext('2d'),
-    k = SHEET / OVERWORLD_WIDTH;
+// The land as the atlas shows it: the world's ground, brighter and paler, over the whole sheet (inside the caller's clip,
+// whatever its transform). The isles' land is painted with it too (render/homelands.js), so it matches the coast it joins.
+function sheetLand(g) {
+  g.save();
+  g.setTransform(1, 0, 0, 1, 0, 0);
   g.filter = 'brightness(1.45) saturate(0.6) contrast(0.9)';
-  g.drawImage(groundTextures[0], 0, 0, OVERWORLD_WIDTH / terrainStep, groundTextures[0].height, 0, 0, c.width, c.height);
+  g.drawImage(
+    groundTextures[0],
+    0,
+    0,
+    OVERWORLD_WIDTH / terrainStep,
+    groundTextures[0].height,
+    0,
+    0,
+    g.canvas.width,
+    g.canvas.height,
+  );
   g.filter = 'none';
   // The snow would outshine every sign on it.
   g.globalCompositeOperation = 'darken';
   g.fillStyle = '#b9bccb';
-  g.fillRect(0, 0, c.width, c.height);
-  g.globalCompositeOperation = 'source-over';
+  g.fillRect(0, 0, g.canvas.width, g.canvas.height);
+  g.restore();
+}
+function makeSheet() {
+  const c = terrainCanvas(SHEET, Math.round((SHEET * world.h) / OVERWORLD_WIDTH)),
+    g = c.getContext('2d'),
+    k = SHEET / OVERWORLD_WIDTH;
+  sheetLand(g);
   g.scale(k, k);
   g.lineJoin = g.lineCap = 'round';
   const path = (points) => {
@@ -83,7 +100,7 @@ function makeSheet() {
     g.fill();
     g.stroke();
   }
-  reliefAtlas(g);
+  reliefAtlas(g, sheetLand);
   return c;
 }
 

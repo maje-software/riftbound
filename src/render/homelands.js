@@ -2,63 +2,13 @@
 // huts, fires, docks and plants, drawn in the depth-sorted pass (render/depth.js).
 import { W, H, cam, ctx } from './canvas.js';
 import { depthSource } from './depth.js';
+import { drawContinuousGround } from './ground.js';
 import { canopy, glow, shade } from './landscape.js';
 import { isles, mainSea } from '../world/relief.js';
 import { camps, ferries, isleProps } from '../world/homelands.js';
 import { hash2 } from '../core/math.js';
 import { state } from '../core/state.js';
 
-// The ground of each isle, a tile that repeats across it (anchored to the map, so it never slides).
-const GROUND = {
-  isle: { base: '#5d8a3b', blots: ['#6d9a45', '#4f7a33', '#86a85a', '#c9b47a'], dots: ['#f6f1d8', '#f39bb5', '#ffe27a'] },
-  claw: { base: '#8a6733', blots: ['#a07a3b', '#71512a', '#b3843f', '#5e6b2e'], dots: ['#e8572e', '#f2a33a', '#ffd36a'] },
-};
-const tiles = {};
-function tile(kind) {
-  if (tiles[kind]) return tiles[kind];
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d'),
-    o = GROUND[kind];
-  g.fillStyle = o.base;
-  g.fillRect(0, 0, 256, 256);
-  // Blots wrap around the edges, so the tile repeats without a seam.
-  for (let i = 0; i < 90; i++) {
-    const x = hash2(i, 3) * 256,
-      y = hash2(i, 7) * 256,
-      r = 6 + hash2(i, 11) * 22;
-    g.fillStyle = o.blots[i % o.blots.length] + (i % 4 === 3 ? '55' : '88');
-    for (const dx of [-256, 0, 256])
-      for (const dy of [-256, 0, 256]) {
-        g.beginPath();
-        g.ellipse(x + dx, y + dy, r, r * 0.6, hash2(i, 13) * 3, 0, 6.283);
-        g.fill();
-      }
-  }
-  g.lineWidth = 1.4;
-  for (let i = 0; i < 160; i++) {
-    const x = hash2(i, 17) * 256,
-      y = hash2(i, 19) * 256;
-    g.strokeStyle = o.blots[(i + 1) % 3];
-    g.beginPath();
-    g.moveTo(x, y);
-    g.lineTo(x + (hash2(i, 23) - 0.5) * 6, y - 5 - hash2(i, 29) * 5);
-    g.stroke();
-  }
-  for (let i = 0; i < 26; i++) {
-    g.fillStyle = o.dots[i % o.dots.length];
-    g.beginPath();
-    g.arc(hash2(i, 31) * 250 + 3, hash2(i, 37) * 250 + 3, 1.6 + hash2(i, 41) * 1.4, 0, 6.283);
-    g.fill();
-  }
-  return (tiles[kind] = c);
-}
-const patterns = new WeakMap(); // context -> { kind: pattern }
-function pattern(g, kind) {
-  let own = patterns.get(g);
-  if (!own) patterns.set(g, (own = {}));
-  return (own[kind] ??= g.createPattern(tile(kind), 'repeat'));
-}
 function trace(g, pts) {
   g.beginPath();
   for (const [x, y] of pts) g.lineTo(x, y);
@@ -90,9 +40,11 @@ function strokeRuns(g, o, width, color) {
     g.stroke();
   }
 }
-// Over the sea (render/wilds.js draws it first): the shallows, the land and the beach of every isle in view.
-// map: painting the atlas sheet instead of the world.
-export function drawIsleLand(g, map = false) {
+// Over the sea (render/wilds.js draws it first): the shallows, the land and the beach of every isle in view. The land is
+// the world's own ground, drawn once more inside the isle's outline: where the Claw leaves Thornglade's coast the two
+// grounds run into each other (render/terrain.js blends them) instead of meeting at the edge of a patch, and the roads on
+// the isles show. map: painting the atlas sheet instead, with land(g) painting its land inside the clip.
+export function drawIsleLand(g, map = null) {
   const t = state.time;
   for (const o of isles) {
     if (!map && (o.x1 + 400 < cam.x || o.x0 - 400 > cam.x + W || o.y1 + 400 < cam.y || o.y0 - 400 > cam.y + H)) continue;
@@ -100,9 +52,11 @@ export function drawIsleLand(g, map = false) {
     g.lineJoin = g.lineCap = 'round';
     if (map) {
       strokeRuns(g, o, 140, '#caaa76');
+      g.save();
       trace(g, o.pts);
-      g.fillStyle = GROUND[o.ground].base;
-      g.fill();
+      g.clip();
+      map(g);
+      g.restore();
       strokeRuns(g, o, 44, '#d9d3a2');
       g.restore();
       continue;
@@ -121,9 +75,11 @@ export function drawIsleLand(g, map = false) {
     g.lineDashOffset = -t * 14;
     strokeRuns(g, o, 122 + 8 * Math.sin(t * 0.9), '#e8fff6');
     g.restore();
+    g.save();
     trace(g, o.pts);
-    g.fillStyle = pattern(g, o.ground);
-    g.fill();
+    g.clip();
+    drawContinuousGround();
+    g.restore();
     for (const [w, c] of [
       [96, '#c4a164'],
       [64, '#e5c78a'],

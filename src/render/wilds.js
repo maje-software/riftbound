@@ -236,7 +236,8 @@ function district(g, o, map) {
       glow(x + Math.cos(j + state.time) * 13, y - 25 + 12 * Math.sin(state.time * 1.4 + j), 10, '#ffad32', 0.83);
   }
 }
-export function reliefAtlas(g) {
+// land(g): paints the atlas's land inside the current clip (render/minimap.js), for the isles.
+export function reliefAtlas(g, land) {
   for (const o of districts) district(g, o, true);
   for (const { x, y, r, seed } of peaks) crag(g, x, y, r * 1.37, seed, true);
   // Close the coastline once so that the four shore strips never cross on the chart.
@@ -282,7 +283,7 @@ export function reliefAtlas(g) {
     g.stroke();
   }
   g.restore();
-  drawIsleLand(g, true);
+  drawIsleLand(g, land);
 }
 const drawPeak = (p) => crag(ctx, p.x, p.y, p.r * 1.1, p.seed, false);
 // Runs once at startup, called by main.js: mountains are drawn in the depth-sorted pass (render/depth.js), by their foot.

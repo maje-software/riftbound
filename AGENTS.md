@@ -283,7 +283,9 @@ named ovals inside biomes (`districtAt(x, y)`, `districts` in `world/relief.js`)
 A new hero wakes there (`startAtHomeland()`, `world/homelands.js`): humans at Emberwatch, the others at the camp of their own region of the Southern Reaches
 (a level-1 district: the Thorn Circle, Wintercairn, Smokehollow, Gullrest Landing, Foxholt), each with an elder and three tasks that end at Sorrel in Hearthmere
 (the last one wakes Hearthmere's waystone, `attune:`, as the walk is long). Gullrest Isle and the Crooked Claw are `isles` in
-`world/relief.js`: outlines that stay dry land wherever the sea reaches (`onIsle`); the island is reached by the ferry (E at a jetty). A district's `level` sets its
+`world/relief.js`: outlines that stay dry land wherever the sea reaches (`onIsle`); their land is the world's own ground drawn again inside
+the outline over the sea (`drawIsleLand()`, `render/homelands.js`), so its colours come from `southGround()` and the Claw's
+ground runs into Thornglade's. The island is reached by the ferry (E at a jetty). A district's `level` sets its
 creatures' level (elsewhere `wildScale` in `enemies/mobs.js`). Each homeland is also a faction with reputation (`player/standing.js`; kills anywhere in its
 region count), and its elder keeps the faction's stores.
 **Before a side is chosen** the purpose panel shows the first unfinished `prologue` quest of the hero's own homeland (`homeland:`; none means Emberwatch, Warden Hale). XP per level: `xpToNext()` in `player/progress.js`.

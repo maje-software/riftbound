@@ -37,7 +37,7 @@ const notices = readdirSync('dist/art')
   .join('\n');
 html = html
   .replace(/<link rel="preload"[^>]*>/, '')
-  .replace('./assets/video/riftbound_portal_3d_loop.webm', () => data('assets/video/riftbound_portal_3d_loop.webm'))
+  .replace('./assets/video/riftbound_intro_3d_loop.webm', () => data('assets/video/riftbound_intro_3d_loop.webm'))
   .replace('./art/rift.svg', data('art/rift.svg'))
   .replace(/<link rel="stylesheet"[^>]*>/, () => '<style>/* ' + notices + ' */\n' + css + '</style>')
   .replace(

@@ -1,8 +1,11 @@
 // The HUD, derived from state about 10 times a second.
+import { landName } from '../world/landforms.js';
+import { terraces } from '../world/terraces.js';
+import { updateStatusEffects } from './effects.js';
 import { closeEnough, spaceDistance } from '../combat/altitude.js';
 import { depth } from '../world/umbrage.js';
 import { sea, coast, decks, wreck } from '../world/tide.js';
-import { statTotals } from '../player/progress.js';
+import { rawCooldown, statTotals } from '../player/progress.js';
 import { prettyKey } from './bindings.js';
 import { mastered, releaseReady } from '../player/abilities/hemomancer.js';
 
@@ -13,13 +16,13 @@ import { warren } from '../encounters/warren.js';
 import { districtAt, districts } from '../world/relief.js';
 import { RACE_DEFS } from '../player/origins.js';
 const districtName = (id) => districts.find((o) => o.id === id)?.name || id;
-import { tracking, follow } from './tracker.js';
+import { tracking, follow, campaignLead } from './tracker.js';
 import { pin } from '../render/minimap.js';
 import { setupRibbon, updateRibbon, destinations, refreshKeys } from './ribbon.js';
 import { DOWNED_DURATION, REVIVE_TIME, SOUTHLANDS, pocketAt, shadowBorder, sporeBorder, whiteBorder } from '../core/constants.js';
 import { freeFlight } from '../core/session.js';
 import { localSlot, lootState, player, skills, slots, state } from '../core/state.js';
-import { cooldownFactor, costFactor } from '../player/talents.js';
+import { costFactor } from '../player/talents.js';
 import { blood } from '../encounters/blood.js';
 import { dungeon, dungeonHint, dungeonInside, dungeonRooms } from '../encounters/dungeon.js';
 import { fights } from '../encounters/fights.js';
@@ -28,9 +31,11 @@ import { voidEncounter } from '../encounters/null.js';
 import { ritual } from '../encounters/ritual.js';
 import { expansionHint } from '../player/interact.js';
 import { progress } from '../player/progress.js';
-import { BOOK, activeQuests, ready, stepOf, story } from '../quests/journey.js';
+import { activeQuests, nearThing, ready, stepOf, story } from '../quests/journey.js';
 import { personById } from '../quests/people.js';
 import { hallAt } from '../world/caves.js';
+import { harbourGround } from '../world/harbours.js';
+import { strongholdAt } from '../world/strongholds.js';
 import { CITY, inCity } from '../world/city.js';
 import { layerOf } from '../world/layers.js';
 import { arena, cows, enemies } from '../world/map.js';
@@ -84,7 +89,7 @@ function mainGoal() {
       steep: ['Steep trail', 'Climb west. The red scree beside this trail is too steep to cross.'],
       hill: ['Sunward hill', 'Climb north to the western terrace or head south to the shore.'],
     };
-    return route[player.surfaceId] || (player.x<34070 && Math.abs(player.y-19700)<200
+    return route[player.surfaceId] || (player.x<66970 && Math.abs(player.y-39400)<200
       ? ['Skybreak Isle', 'Walk east up the ramp. Return west across the causeway to Foxholt.']
       : ['Lower road', 'Walk beneath the central arch. Take the grassy hill or the stone stairs to climb.']);
   }
@@ -92,7 +97,7 @@ function mainGoal() {
   // The starting area first: the tasks of one's own homeland (Warden Hale's at Emberwatch for humans, quests/book/homelands.js
   // for the other races) lead to Hearthmere and the choice of a side.
   const home = RACE_DEFS[player.raceId]?.home || 'ember';
-  const first = !side && BOOK.find((q) => q.prologue && (q.homeland || 'ember') === home && !story().done[q.id]);
+  const first = !side && campaignLead();
   if (first) {
     const step = stepOf(first),
       giver = personById(first.giver).name;
@@ -107,7 +112,7 @@ function mainGoal() {
         prettyKey('m') +
         ' to visit either capital. Hear Marshal Voss in Dawnhold and Duchess Ysolde in Veilspire before you pledge.',
     ];
-  const q = BOOK.find((q) => q.side === side && q.chapter && !story().done[q.id]);
+  const q = campaignLead();
   if (!q)
     return ['Seraphel is dead', 'The story is told. Commanders, rare beasts and the Cleansing Maw still have work for you.'];
   const giver = personById(q.giver).name,
@@ -116,12 +121,12 @@ function mainGoal() {
   if (ready(q)) return [q.title, `Done. Go back to ${giver}.`];
   return [
     `Chapter ${q.chapter}: ${q.title}`,
-    `Talk to ${giver} in ${side === 'sun' ? 'Dawnhold' : 'Veilspire'}.${player.level < (q.level || 1) ? ` Suggested Lv ${q.level}. Ask your commander for orders or open Q for expeditions.` : ''}`,
+    `Talk to ${giver} in ${side === 'sun' ? 'Dawnhold' : 'Veilspire'}.${player.level < (q.level || 1) ? ` Suggested Lv ${q.level}. Ask your commander for orders or open ${prettyKey('q')} for expeditions.` : ''}`,
   ];
 }
 function sayPurpose() {
   const [head, words] = mainGoal();
-  destinations();
+  destinations(player.surfaceId ? null : campaignLead());
   if (purposeTitle.textContent !== head) purposeTitle.textContent = head;
   if (purposeText.textContent !== words) purposeText.textContent = words;
 }
@@ -136,6 +141,36 @@ export const skillUI = Array.from(document.querySelectorAll('.skill-slot'), (b, 
   lastXp: '',
   flashUntil: 0,
 }));
+// The brass rail shrinks on the simulation clock, so it pauses and expires with the combo.
+const gauge = document.getElementById('classGauge');
+let lastGauge = '';
+function updateGauge() {
+  const shadow = player.classId === 'shadowstalker';
+  const visible = shadow || player.classId === 'warrior';
+  if (gauge.hidden !== !visible) gauge.hidden = !visible;
+  if (!visible) return;
+  const limit = shadow ? 5 : 2;
+  const left = (shadow ? player.edgeUntil : player.comboUntil) - state.time;
+  const count = left > 0 ? (shadow ? player.edges : player.combo) || 0 : 0;
+  const ambush = shadow && player.opener && player.stealthUntil > state.time;
+  const full = count === limit;
+  const action = ambush ? 'Nightblades ×2.5' : !full ? '' : shadow ? 'Death Mark' : '360° Smash';
+  const skill = shadow && !ambush ? 4 : 0;
+  const ready = !!action && skillUI[skill].state === 'ready';
+  const hint = ready ? action + ' · ' + prettyKey(String(skill + 1)) : action;
+  const stamp = [limit, count, hint, ready].join('/');
+  if (lastGauge !== stamp) {
+    lastGauge = stamp;
+    const label = shadow ? 'Edges' : 'Combo';
+    gauge.firstElementChild.textContent = label;
+    gauge.lastElementChild.textContent = hint;
+    gauge.classList.toggle('shadow', shadow);
+    gauge.classList.toggle('charged', ready);
+    gauge.setAttribute('aria-label', label + ' ' + count + ' / ' + limit + (hint ? ' · ' + hint : ''));
+    gauge.querySelectorAll('i').forEach((gem, i) => gem.classList.toggle('lit', i < count));
+  }
+  gauge.style.setProperty('--remaining', count ? Math.min(1, left / (shadow ? 10 : 3)).toFixed(3) : '0');
+}
 export function updateSkillHud() {
   syncClassHud();
   refreshKeys(skillUI);
@@ -176,7 +211,7 @@ export function updateSkillHud() {
       u.lastNumber = num;
     }
     const shade =
-      !releaseReady(i) && cd > 0 ? `scaleY(${Math.ceil(Math.min(1, cd / (sk.cd * cooldownFactor(i))) * 20) / 20})` : 'scaleY(0)';
+      !releaseReady(i) && cd > 0 ? `scaleY(${Math.ceil(Math.min(1, cd / rawCooldown(i, haste)) * 20) / 20})` : 'scaleY(0)';
     if (shade !== u.lastShade) {
       u.shade.style.transform = shade;
       u.lastShade = shade;
@@ -188,6 +223,7 @@ export function updateSkillHud() {
     }
     u.b.classList.toggle('active', i === state.selectedSkill);
   });
+  updateGauge();
 }
 const ritualCount = document.getElementById('ritualCount'),
   horrorBar = document.getElementById('horrorbar'),
@@ -201,16 +237,17 @@ function updateExpansionHud() {
   const inZone = player.x > shadowBorder - 100 && player.x < whiteBorder && player.y < SOUTHLANDS;
   arenaHud.style.display = inZone || arena.state !== 'idle' ? 'block' : 'none';
   if (inZone || arena.state !== 'idle') {
-    document.getElementById('shadowStatus').textContent =
-      arena.state === 'idle'
-        ? 'THE SHADOW WASTES'
-        : `WAVE ${arena.wave || 1} · ${arena.state === 'rest' ? 'PREPARE' : 'SURVIVE'}`;
-    document.getElementById('shadowInfo').textContent =
-      arena.state === 'idle'
-        ? `Find the altar · Best cleared: ${arena.best}`
-        : arena.state === 'rest'
-          ? `Next wave in ${Math.ceil(arena.wait)}s · Leave the ring to retreat`
-          : `${enemies.filter((e) => e.arenaMob && e.hp > 0).length} enemies left · Best: ${arena.best}`;
+    const resting = arena.state === 'rest', active = arena.state !== 'idle';
+    const wave = arena.wave + Number(resting);
+    document.getElementById('shadowStatus').textContent = active
+      ? 'WAVE ' + wave + ' · ' + (arena.trialName || 'Black Death').toUpperCase()
+      : 'THE SHADOW WASTES';
+    document.getElementById('shadowInfo').textContent = !active
+      ? 'Arena altar · Death Knight on wave 5 · Best ' + arena.best
+      : resting
+        ? 'Next wave in ' + Math.ceil(arena.wait) + 's · Leave to retreat'
+        : enemies.filter((e) => e.arenaMob && e.hp > 0).length + ' left · ' +
+          (wave % 5 ? 'Champion on wave ' + (wave + 5 - wave % 5) : 'Best cleared ' + arena.best);
   }
   const el = document.getElementById('walletHud');
   if (el) el.textContent = `◈ ${lootState.coins} gold`;
@@ -267,6 +304,7 @@ export function renderHud() {
   hudNextAt = now + 100;
   renderPartyFrames();
   updateRibbon();
+  updateStatusEffects();
   updateTracker();
   updateDungeonHud();
   document.getElementById('hud').style.visibility = blood.state === 'summoning' ? 'hidden' : '';
@@ -329,7 +367,9 @@ export function renderHud() {
   // Player stats, interaction hint.
   const nearbyCow = cows.find((c) => c.hp > 0 && closeEnough(player, c, 82));
   near = nearbyCow ? 'Press E to greet the cow' : '';
-  near = dungeonHint() || (dungeonInside(player.x, player.y) ? '' : frontierHint() || expansionHint() || near);
+  near = nearThing()
+    ? 'E · TAKE IT'
+    : dungeonHint() || (dungeonInside(player.x, player.y) ? '' : frontierHint() || expansionHint() || near);
   updateExpansionHud();
   updatePaleHud();
   updateFrontierHud();
@@ -351,8 +391,9 @@ export function renderHud() {
 const tracker = document.createElement('div');
 let tracked = '';
 function updateTracker() {
+  const primary=tracking.id || (!player.surfaceId && campaignLead()?.id);
   const list = activeQuests()
-      .filter((q) => !q.chapter && q.id !== tracking.id) // the main story has its own panel
+      .filter((q) => q.id !== primary)
       .slice(0, 4),
     html = list
       .map((q) => {
@@ -371,6 +412,12 @@ const ISLAND_NAMES = {
   crystal: 'Crystal garden',
   storm: 'Storm island',
 };
+const formations = new Set(terraces.map(t=>t.name));
+function localContour() {
+  if (harbourGround(player.x,player.y) || inCity(player.x,player.y) || strongholdAt(player.x,player.y) || player.surfaceId) return '';
+  const name = landName(player.x,player.y);
+  return formations.has(name) ? name : '';
+}
 function updateFrontierHud() {
   const region = pocketAt(player.x, player.y);
   if (depth(player.x, player.y) < 1) {
@@ -387,7 +434,7 @@ function updateFrontierHud() {
   }
   if (region === 'tide' || region === 'rift') {
     document.getElementById('frontRegion').textContent =
-      region === 'rift' ? 'THE SUNKEN CROWN' : 'VESPERRA · ' + (coast(player.x, player.y)?.name || 'Coast');
+      region === 'rift' ? 'THE SUNKEN CROWN' : 'VESPERRA · ' + (harbourGround(player.x,player.y)?'BELLHAVEN FORTRESS':(coast(player.x, player.y)?.name || 'Coast'));
     document.getElementById('frontEvent').textContent =
       region === 'rift' ? sea.text :
        !progress().bosses.includes('signal') ? 'M · Light three beacons and open the Pearl Vault' :
@@ -401,7 +448,7 @@ function updateFrontierHud() {
     document.getElementById('frontEvent').textContent =
       {
         first: 'Approach the brass dial to the east',
-        levers: 'Pull both levers on the east bank · E',
+        levers: 'Power the north and south dynamos · E',
         second: 'Cross the bridge to the east',
         cleared: 'Return through the central lift · E',
         battle: works.text,
@@ -457,6 +504,8 @@ function updateFrontierHud() {
   const weights = regionWeights(player.x, player.y),
     order = weights.map((w, i) => ({ w, i })).sort((a, b) => b.w - a.w);
   document.getElementById('frontRegion').textContent =
+    (harbourGround(player.x,player.y) ? 'SALTWIND CITY' : '') ||
+    strongholdAt(player.x,player.y)?.name.toUpperCase() ||
     districtAt(player.x, player.y)?.name.toUpperCase() ||
     (inCity(player.x, player.y)
       ? CITY.name + ' · SAFE'
@@ -469,7 +518,7 @@ function updateFrontierHud() {
       ? `Starfall · ${Math.ceil(f.starfall.left)}s · ${f.starfall.fragments.filter((f) => f.got).length}/3`
       : fights()
           .map((f) => f.status?.())
-          .find(Boolean) || '';
+          .find(Boolean) || localContour();
 }
 let partyEl = null;
 function renderPartyFrames() {
@@ -530,6 +579,8 @@ export function setupHud() {
   frontHud.innerHTML =
     '<b id="frontRegion"></b><small id="frontEvent"></small><nav><button data-tab="map">MAP</button><button data-tab="quests">QUESTS</button><button data-tab="forge">FORGE</button><button data-tab="guide">GUIDE</button><button data-tab="settings">OPTIONS</button></nav><small id="frontFps"></small>';
   const nav = frontHud.querySelector('nav');
+  nav.id = 'systemMenu';
+  nav.prepend(document.getElementById('soundToggle'));
   document.getElementById('bottom').append(nav);
   nav.addEventListener('click', (e) => {
     const b = e.target.closest('[data-tab]');

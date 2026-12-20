@@ -1,4 +1,5 @@
 // How Hearthmere looks: cobbles, walls, houses, fountain, people. Where everything stands: world/city.js.
+import { pavement, avenuesOf } from './wardStreets.js';
 import { building, realmReady } from './landscape.js';
 import { GRAND, drawMillSails, paintGrand } from './townhouses.js';
 import { hash2 } from '../core/math.js';
@@ -9,9 +10,9 @@ import { terrainCanvas } from './ground.js';
 import { drawLantern } from './rivers.js';
 import { CITY, WALL_HEIGHT, buildings, cityWalls, fountain, gateTowers, gates } from '../world/city.js';
 
-const SCALE = 1.5, // baked a little finer than the screen
+const SCALE = 1.12, // baked a little finer than the screen
   HALF = CITY.r + 70, // half the width of the baked picture
-  UP = CITY.r + 150;
+  UP = CITY.r + 240;
 let picture = null,
   painted = false;
 
@@ -356,18 +357,22 @@ function bakeCity() {
   g.scale(SCALE, SCALE);
   g.translate(HALF, UP);
   g.lineJoin = 'round';
+  pavement(g, 'home');
   paintGround(g);
+  avenuesOf(g, 'home', { ...CITY, buildings });
   // From north to south, so that what stands in front covers what is behind.
   const things = [
-    ...buildings.map((b, i) => [
-      b.y,
-      () =>
-        b.kind === 'stall'
-          ? paintStall(g, b)
-          : GRAND.includes(b.kind)
-            ? paintGrand(g, { ...b, x: b.x - CITY.x, y: b.y - CITY.y }, i)
-            : paintHouse(g, b, i),
-    ]),
+    ...buildings
+      .filter((b) => !b.ward)
+      .map((b, i) => [
+        b.y,
+        () =>
+          b.kind === 'stall'
+            ? paintStall(g, b)
+            : GRAND.includes(b.kind)
+              ? paintGrand(g, { ...b, x: b.x - CITY.x, y: b.y - CITY.y }, i)
+              : paintHouse(g, b, i),
+      ]),
     ...cityWalls.map((w) => [(w.y + w.y2) / 2, () => paintWall(g, w)]),
     ...gateTowers.map((t) => [t.y + 8, () => paintTower(g, t)]),
   ];

@@ -183,7 +183,167 @@ const set = {
   necromancer: [soul, tomb, giant, plague, chain + at(30, 30, 0.56, skull), gate, skull],
   hemomancer: [drop, stream, shell, bond, reservoir, eclipse, heart],
 };
+// Trade goods use the same lit enamel, outlines and race-specific trim as equipment.
+function flask(mark, style = 0) {
+  const glass = [
+    'M25 12V23C2 35 6 59 32 59C58 59 62 35 39 23V12Z',
+    'M23 12V22L10 33V50L22 59H42L54 50V33L41 22V12Z',
+    'M24 12V22L6 49L14 58H50L58 49L40 22V12Z',
+  ][style];
+  return (
+    p(glass, 'url(#steel)') +
+    p(
+      [
+        'M14 38Q21 31 34 36Q43 39 50 35C65 59 7 63 14 38Z',
+        'M14 36Q24 33 34 36T50 36V48L41 55H23L14 48Z',
+        'M22 33Q28 30 43 34L53 48L48 54H16L11 49Z',
+      ][style],
+    ) +
+    p('M23 5H41L39 14H25Z', '#a75630') +
+    p('M20 11H44V18H20Z', gold) +
+    line('M24 14H31M28 21V25L21 30') +
+    at(32, 44, 0.4, mark)
+  );
+}
+const tome = (mark) =>
+  at(
+    32,
+    32,
+    0.95,
+    p('M12 8H51V56H17Q10 56 10 49Z', '#542e38') +
+      p('M15 44H49V53H14Q9 49 15 44Z', '#ffdf9c') +
+      p('M10 15Q10 6 18 6H54V44H16Q12 44 10 49Z') +
+      line('M18 10V40M22 11H49V39H22', gold, 1.7) +
+      line('M11 16H17M11 35H17', gold, 4) +
+      p('M37 47H45V60L41 57L37 60Z', '#d91d41') +
+      at(35, 25, 0.47, mark),
+    -14,
+  );
+const die =
+  p('M13 8H51Q56 8 56 14V51Q56 56 50 56H14Q8 56 8 50V14Q8 8 13 8Z', '#ffedc4') +
+  shade('M11 47L52 12V52H12Z', '#d7a16f73') +
+  pair(orb(21, 20, 4.5, ink) + orb(21, 44, 4.5, ink)) +
+  orb(32, 32, 4.5, '#bb1a39');
+const gemKite =
+  p('M32 4L57 28L32 61L7 28Z') +
+  shade('M32 6L21 28L32 59L9 28Z', pale) +
+  shade('M32 6L43 28L32 59L55 28Z', '#27174a99') +
+  line('M10 28H54M21 28L32 18L43 28L32 46Z', '#fffbc6c9', 2);
+const gemStep =
+  p('M19 6H45L55 17V47L45 58H19L9 47V17Z') +
+  shade('M11 18L20 24V41L11 46ZM20 8L24 16H42L44 8Z', pale) +
+  shade('M42 17L53 18V46L45 55H18L26 45H40Z', '#27174a99') +
+  line('M11 17L21 23L24 16H40L45 23L53 17M20 24V41L25 47H39L44 40V23', light, 1.6);
+const gemRose =
+  p('M32 4L55 15L59 40L39 58H22L6 40L10 15Z') +
+  shade('M31 6L12 16L9 37L23 28ZM31 6L53 16L38 19Z', pale) +
+  shade('M10 40L23 34L41 39L55 22L57 39L39 56L23 56Z', '#27174a8a') +
+  line('M32 6L23 18L17 35L30 46L45 38L47 22L32 6M9 39L17 35L45 38L56 40M21 19H46L53 15M30 46V56', '#fffee3ab', 1.8);
+const goods = {
+  gemKite,
+  gemStep,
+  gemRose,
+  gemEye: at(32, 32, 1, eye) + at(32, 32, 0.51, jewel),
+  gemPear: drop + at(30, 39, 0.47, spark),
+  gemStar: gemKite + at(32, 29, 0.55, spark),
+  flask_heal: flask(cross),
+  flask_bigheal: flask(cross, 1) + at(46, 23, 0.49, spark),
+  flask_fury: flask(flames, 2),
+  flask_wisdom: flask(spark),
+  flask_swift: flask(bolt, 2),
+  flask_stone: flask(shield, 1),
+  flask_milk:
+    p('M22 11H42V23L50 31V55Q34 62 14 55V31L22 23Z', 'url(#steel)') +
+    p('M19 6H45V15H19Z', '#d03f35') +
+    p('M15 31H49V50H15Z') +
+    at(32, 40, 0.31, drop),
+  flask_apple:
+    p('M32 20Q27 9 37 4L40 8Z', '#653222') +
+    p('M32 16Q18 19 15 5Q32 4 32 16Z', '#9ed728') +
+    p('M32 21C14 7 1 24 12 45Q20 62 32 55Q47 63 55 39C61 19 47 10 32 21Z', '#df2341') +
+    shade('M13 38Q34 57 53 25Q57 33 47 49Q40 58 32 52Q21 59 13 38', '#852041') +
+    line('M16 33Q15 24 24 24', light, 4),
+  escort: pair(at(15, 26, 0.5, shield)) + at(31, 20, 0.6, flag) + at(32, 38, 0.76, shield) + at(32, 36, 0.44, spark),
+  satchel:
+    line('M20 21V12Q32 4 44 12V21', ink, 8) +
+    line('M20 21V12Q32 4 44 12V21', gold, 3) +
+    p('M7 20H57L59 54H5Z', '#894529') +
+    p('M6 19H58V35L32 44L6 35Z', '#bc7547') +
+    orb(32, 36, 14, '#af1b2c', gold) +
+    at(32, 36, 0.62, cross) +
+    pair(p('M9 20H15V52H9Z', gold)),
+  riftbook: tome(moon),
+  sunbook: tome(starburst),
+  dice: at(21, 23, 0.68, die, -24) + at(40, 38, 0.78, die, 16),
+  parcel:
+    p('M7 21L29 11L57 21V48L35 58L7 48Z', '#d08946') +
+    p('M7 21L35 30V58L7 48Z', '#8e482a') +
+    p('M7 21L29 11L57 21L35 30Z', '#ffd17f') +
+    p('M17 17L25 14L49 24V51L43 54V27Z') +
+    p('M18 25L40 14L47 17L25 27V54L18 52Z') +
+    pair(p('M32 20C0 17 17 -8 32 20Z')),
+  coffer:
+    p('M6 29Q6 14 18 13H46Q58 14 58 29L54 53H10Z', '#6f3631') +
+    p('M7 27H57V36H7Z', gold) +
+    pair(p('M12 17H18V52H12Z', gold)) +
+    line('M10 30H54', pale, 4) +
+    at(32, 36, 0.58, jewel) +
+    at(42, 14, 0.42, spark),
+  horseshoes:
+    p('M8 51Q-3 5 32 6Q66 6 56 51L43 55Q53 18 32 18Q12 18 21 55Z', 'url(#steel)') +
+    pair(orb(15, 24, 2, ink) + orb(13, 33, 2, ink) + orb(14, 43, 2, ink)) +
+    at(32, 37, 0.35, spark),
+  boar:
+    pair(p('M32 13L7 8L12 24L7 32L16 31L12 40L32 53Z', '#794332')) +
+    pair(p('M13 20L24 26L14 28Z', gold) + p('M19 50Q3 48 5 30Q12 41 27 39Z', '#fff9d9')) +
+    p('M20 37Q32 31 44 37L47 50Q32 61 17 50Z', '#dc8268') +
+    pair(orb(26, 45, 3.1, ink)) +
+    line('M32 17V31', '#b57648', 5),
+  lynx:
+    pair(
+      p('M32 16L24 17L7 3L12 25L5 41L12 40L16 50L32 56Z', '#8f96c9') +
+        p('M12 11L20 17L14 23ZM13 27L27 31L24 36L18 35Z', '#74fbf8') +
+        shade('M10 39L26 42L31 56L20 50ZM17 24L29 17L26 27Z', pale),
+    ) +
+    p('M26 40H38L32 46Z', ink) +
+    at(32, 17, 0.36, jewel),
+  cowMask:
+    pair(p('M32 14L15 15L9 3Q2 19 14 22Q-5 17 11 34L15 32L17 46L32 53Z', light) + orb(23, 30, 4, ink)) +
+    p('M17 39Q32 33 47 39L49 50Q34 64 15 50Z', '#ef9f96') +
+    pair(orb(24, 46, 2.5, ink)) +
+    p('M31 14L43 15L47 26Q44 41 34 29Z', '#373240') +
+    orb(40, 26, 1.7, light),
+  cowl: hood,
+  diadem: crown,
+  darkHeart: heart + at(32, 32, 0.48, jewel),
+  tooth: at(33, 33, 0.96, blade) + at(21, 42, 0.5, claws),
+  lamp:
+    p('M9 23L32 7L55 23L48 50L32 59L16 50Z', gold) +
+    p('M17 26H47L42 47H22Z') +
+    at(32, 37, 0.48, spark) +
+    orb(32, 10, 6, 'none', ink),
+  talons,
+  boot:
+    p('M11 9H40L36 32L58 45L57 54L12 55L14 30Z', '#85402e') +
+    p('M9 8H43L40 20L10 23Z') +
+    p('M11 50L59 48V56H13Z', 'url(#steel)') +
+    p('M14 30L37 23L38 29L13 36Z', gold) +
+    orb(21, 31, 5, 'url(#lit)', ink) +
+    line('M18 12H36'),
+  cloak:
+    p('M19 11Q32 19 46 10L59 53L45 48Q32 61 6 52Z') +
+    p('M17 12L29 8L28 28L15 44L5 46Z', 'url(#steel)') +
+    line('M41 14L52 46M34 26L31 50', gold, 2.5) +
+    at(32, 18, 0.47, leaf),
+  tidalBlade: blade + at(28, 42, 0.8, wave),
+  horns:
+    pair(p('M24 25Q7 25 7 4Q-2 20 14 31Z', gold)) +
+    p('M11 27L32 10L53 27L55 51L44 55L41 38L32 48L22 38L19 55L9 51Z', 'url(#steel)') +
+    line('M16 31L25 34M39 34L48 31', ink, 4) +
+    at(32, 22, 0.5, jewel),
+};
 const special = {
+  ...goods,
   arms: arc,
   fury: flames,
   guardian: shield + at(32, 30, 0.45, crown),

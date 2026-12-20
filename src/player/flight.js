@@ -38,12 +38,16 @@ function blockedInAir(x, y) {
 }
 // The nearest place to stand, searched in growing circles.
 function landingSpot() {
-  for (let r = 20; r < 5100; r += 22)
+  // A glider can descend over deep water far beyond the southern coast.
+  // Keep the precise near search, then widen the rings without crossing into the next layer.
+  const layer = layerOf(player.y),
+    limit = layer === 'ground' ? 24000 : 5100;
+  for (let r = 20; r < limit; r += r < 5100 ? 22 : 155)
     for (let i = 0; i < 16; i++) {
       const a = (i * 6.283) / 16 + r,
         x = player.x + Math.cos(a) * r,
         y = player.y + Math.sin(a) * r;
-      if (clampY(y, player.r) !== y || blockedInAir(x, y) || collides(x, y, player.r)) continue;
+      if (layerOf(y) !== layer || clampY(y, player.r) !== y || blockedInAir(x, y) || collides(x, y, player.r)) continue;
       // Try only reachable landing spots. Walking the far side of a ridge is no use to a stranded glider.
       let clear = true;
       if (layerOf(y) !== 'deep')

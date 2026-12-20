@@ -1,197 +1,165 @@
-// The Black Death: endless arena waves.
-import { canReach, spaceDistance } from '../combat/altitude.js';
+// The Black Death. Each five-wave act ends in a duel with the Black Court's Death Knight.
 import { awardChoice } from './boons.js';
-import { enemyShot } from '../combat/hazards.js';
 import { burst, gameSfx, shakeAtLeast, toast } from '../core/events.js';
-import { asNearest, forEachParticipant, nearestAlive, partyScale } from '../core/party.js';
+import { alivePlayers, nearestAlive } from '../core/party.js';
 import { simRng } from '../core/seed.js';
-import { asPlayer, enemyShots, player, state } from '../core/state.js';
-import { blood, bloodHurt } from './blood.js';
+import { asPlayer, player } from '../core/state.js';
 import { encounterActive } from './rules.js';
-import { addRelic, equipmentBases } from '../items/gear.js';
+import { addRelic } from '../items/gear.js';
 import { grantCurrency, spawnLoot } from '../items/loot.js';
 import { gainXp, killXp, progress } from '../player/progress.js';
 import { arena, enemies } from '../world/map.js';
+import { watchPlayers } from './predict.js';
+import { KNIGHT, arenaTypes, clearTrialMarks, formation, updateArenaMob } from './nightTrial.js';
 
-// An endless trial; no concurrent world-boss activation, no infinite entity accumulation.
-export const arenaTypes = [
-  { kind: 'Grave Hound', color: '#b5a6ff', hp: 36, speed: 142, r: 16, dmg: 9 },
-  { kind: 'Veil Weaver', color: '#92c5e0', hp: 46, speed: 92, r: 19, dmg: 11 },
-  { kind: 'Hollow Reaper', color: '#dc83e7', hp: 68, speed: 112, r: 22, dmg: 15 },
-  { kind: 'Obsidian Colossus', color: '#e5c280', hp: 130, speed: 70, r: 29, dmg: 23 },
+export { arenaTypes, updateArenaMob };
+const inRing = (p) => Math.hypot(p.x - arena.x, p.y - arena.y) <= arena.r + 50;
+const crew = () => alivePlayers().filter((s) => inRing(s.avatar));
+const prizes = [
+  {
+    name: 'Veyr’s Signet',
+    equipSlot: 'ring',
+    icon: '◌',
+    stats: { leech: 2, crit: 2 },
+    lore: 'A wedding band worn beneath a black gauntlet.',
+  },
+  {
+    name: 'Scabbard of the First Oath',
+    equipSlot: 'trinket',
+    icon: '✧',
+    stats: { haste: 3, damage: 2 },
+    lore: 'The blade still fights in the ring.',
+  },
+  {
+    name: 'Pauldrons of the Widow',
+    equipSlot: 'shoulders',
+    icon: '▲',
+    stats: { reduction: 3, vitality: 10 },
+    lore: 'A pair of bells, struck silent.',
+  },
+  {
+    name: 'Kilnheart',
+    equipSlot: 'neck',
+    icon: '◇',
+    stats: { vitality: 12, damage: 3 },
+    lore: 'A coal from beneath the Gaoler’s ribs.',
+  },
 ];
-export function startArena() {
+function prepare(wait) {
+  arena.state = 'rest';
+  arena.wait = wait;
+  arena.trialName = formation(arena.wave + 1).name;
+}
+export function startArena(cleared = 0) {
   if (encounterActive()) {
     toast('FINISH THE ACTIVE BOSS ENCOUNTER FIRST');
     return;
   }
   arena.run++;
-  arena.wave = 0;
-  arena.state = 'rest';
-  arena.wait = 1.5;
-  toast('THE BLACK DEATH · THE VEIL OPENS');
+  arena.wave = cleared === 4 ? 4 : 0;
+  prepare(1.65);
+  toast(arena.wave ? 'DUEL · SIR VEYR THE DEATH KNIGHT' : 'THE BLACK DEATH · SURVIVE FOUR WAVES TO FACE VEYR');
   gameSfx('wave');
 }
-function arenaSpawn() {
-  arena.wave++;
+
+function arenaSpawn(group) {
+  const w = ++arena.wave,
+    { squad, name } = formation(w);
   arena.state = 'fighting';
-  const w = arena.wave,
-    n = Math.min(24, 3 + w * 2),
-    scale = (1 + 0.23 * (w - 1) + 0.015 * (w - 1) ** 2) * partyScale(arena);
-  for (let i = 0; i < n; i++) {
-    const type = w % 5 === 0 && i === n - 1 ? 3 : i === 0 ? 0 : w >= 3 && i % 5 === 0 ? 2 : i % 3 === 0 ? 1 : 0,
-      a = (i * 6.283) / n + simRng() * 0.25,
-      r = 370 + simRng() * 105,
-      t = arenaTypes[type],
-      hp = Math.round(t.hp * scale);
+  arena.trialName = name;
+  // Only fighters in the ring affect a new wave. A traveller elsewhere in the world never changes the difficulty.
+  const level = Math.max(1, ...group.map((s) => s.avatar.level || 1));
+  const scale = (1 + 0.135 * (w - 1) + 0.011 * (w - 1) ** 2) * (1 + 0.088 * (level - 1)) * (1 + 0.75 * (group.length - 1));
+  const offset = simRng() * Math.PI * 2;
+  squad.forEach((type, i) => {
+    const t = arenaTypes[type],
+      champion = type === KNIGHT;
+    const angle = offset + (i * Math.PI * 2) / squad.length;
+    const distance = champion ? 282 : 355 + simRng() * 99;
+    const hp = Math.round(t.hp * scale);
     enemies.push({
       kind: 'arena' + type,
+      name: t.kind,
       arenaMob: true,
       arenaRun: arena.run,
       arenaType: type,
-      x: arena.x + Math.cos(a) * r,
-      y: arena.y + Math.sin(a) * r,
+      mark: i + 1,
+      level,
+      boss: champion,
+      x: arena.x + Math.cos(angle) * distance,
+      y: arena.y + Math.sin(angle) * distance,
       hp,
       max: hp,
       r: t.r,
       hit: 0,
       slow: 0,
-      seed: a,
-      arrival: 1.4,
-      attackIn: 1.1 + simRng(),
+      seed: angle,
+      face: angle + Math.PI,
+      arrival: champion ? 1.65 : 0.8 + 0.12 * (i % 4),
+      attackIn: champion ? 0.52 : 0.46 + 0.19 * (i % 5),
       windup: 0,
-      damage: Math.round(t.dmg * (1 + 0.085 * (w - 1))),
-      speed: t.speed * Math.min(1.65, 1 + 0.025 * (w - 1)),
-      xpReward: w + (type === 3 ? 3 : 0),
+      turn: 0,
+      recoil: 0,
+      anim: 0,
+      lunge: 0,
+      damage: Math.round(t.dmg * (1 + 0.07 * (w - 1)) * (1 + 0.041 * (level - 1))),
+      speed: t.speed * Math.min(1.38, 1 + 0.018 * (w - 1)),
+      xpReward: champion ? 9 : Math.min(6, 1 + Math.floor(w / 3)),
       ai: { state: 'combat' },
     });
-  }
-  toast('BLACK DEATH · WAVE ' + w);
-  gameSfx('wave');
-  shakeAtLeast(6);
+  });
+  for (const s of group)
+    asPlayer(s, () => {
+      toast(w % 5 === 0 ? 'SIR VEYR · DEATH KNIGHT' : 'WAVE ' + w + ' · ' + name.toUpperCase());
+      shakeAtLeast(w % 5 === 0 ? 9 : 4);
+    });
+  gameSfx(w % 5 === 0 ? 'horn' : 'wave');
 }
 export function arenaKill(e) {
+  clearTrialMarks(e);
   killXp(e, e.xpReward);
   spawnLoot(e);
-  burst(e.x, e.y, arenaTypes[e.arenaType].color, 9);
-  gameSfx('kill');
+  burst(e.x, e.y, arenaTypes[e.arenaType].color, e.boss ? 32 : 9);
+  gameSfx(e.boss ? 'spiritRise' : 'kill');
 }
 export function clearArena() {
   for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].arenaMob) enemies.splice(i, 1);
-  for (let i = enemyShots.length - 1; i >= 0; i--) if (enemyShots[i].arenaShot) enemyShots.splice(i, 1);
+  clearTrialMarks();
+}
+function reward(w) {
+  awardChoice();
+  progress().arenaBest = Math.max(progress().arenaBest, w);
+  grantCurrency('coin', Math.min(45, 3 + w * 2) + (w % 5 === 0 ? 13 : 0));
+  gainXp(Math.min(22, w * 2));
+  player.hp = Math.min(player.max, player.hp + Math.ceil(player.max * 0.12));
+  player.energy = Math.min(100, player.energy + 25);
+  if (w % 5 === 0) {
+    const tier = w % 25 === 0 ? 'Epic' : 'Rare';
+    const loot = addRelic(prizes[(w / 5 - 1) % prizes.length], tier);
+    toast('CHAMPION FALLEN · ' + loot.name.toUpperCase());
+  } else toast('WAVE ' + w + ' CLEARED · CHOOSE A BOON');
 }
 export function updateArena(dt) {
   if (arena.state === 'idle') return;
-  if (Math.hypot(player.x - arena.x, player.y - arena.y) > arena.r + 50) {
+  const group = crew();
+  if (!group.length) {
     clearArena();
     arena.state = 'idle';
     toast('ARENA ABANDONED · BEST WAVE ' + arena.best);
     return;
   }
+  watchPlayers(dt);
   if (arena.state === 'rest') {
     arena.wait -= dt;
-    if (arena.wait <= 0) arenaSpawn();
+    if (arena.wait <= 0) arenaSpawn(group);
     return;
   }
-  if (!enemies.some((e) => e.arenaMob && e.hp > 0)) {
-    arena.best = Math.max(arena.best, arena.wave);
-    arena.state = 'rest';
-    arena.wait = 5;
-    for (let i = enemyShots.length - 1; i >= 0; i--) if (enemyShots[i].arenaShot) enemyShots.splice(i, 1);
-    forEachParticipant(arena, () => {
-      awardChoice();
-      progress().arenaBest = Math.max(progress().arenaBest, arena.best);
-      grantCurrency('coin', Math.min(30, 2 + arena.wave));
-      grantCurrency(
-        arena.wave % 3 === 0 ? 'frostCrystal' : arena.wave % 2 === 0 ? 'bone' : 'hide',
-        1 + Math.floor(arena.wave / 5),
-      );
-      gainXp(arena.wave * 2);
-      player.hp = Math.min(player.max, player.hp + Math.ceil(player.max * 0.12));
-      player.energy = Math.min(100, player.energy + 25);
-      if (arena.wave % 5 === 0) {
-        const rarity = arena.wave % 30 === 0 ? 'Epic' : arena.wave % 10 === 0 ? 'Rare' : 'Common';
-        addRelic(equipmentBases[Math.floor(simRng() * equipmentBases.length)], rarity);
-      }
-    });
-    toast('WAVE ' + arena.wave + ' CLEARED · REWARDS CLAIMED');
-    gameSfx('victory');
-  }
-}
-export function updateArenaMob(e, dt) {
-  e.hit = Math.max(0, e.hit - dt);
-  e.slow = Math.max(0, e.slow - dt);
-  if (e.arrival > 0) {
-    e.arrival = Math.max(0, e.arrival - dt);
-    return;
-  }
-  const dx = player.x - e.x,
-    dy = player.y - e.y,
-    d = spaceDistance(e, player) || 1,
-    a = Math.atan2(dy, dx),
-    type = e.arenaType,
-    s = e.speed * (e.slow > 0 ? 0.48 : 1);
-  e.face = a;
-  e.attackIn -= dt;
-  if (e.windup > 0) {
-    e.windup = Math.max(0, e.windup - dt);
-    if (e.windup === 0) {
-      if (type === 1) {
-        if (enemyShots.length < 145) {
-          const dir = e.aim;
-          for (let j = -1; j <= 1; j++) {
-            const q = dir + j * 0.2;
-            enemyShots.push(
-              enemyShot(
-                {
-                  x: e.x,
-                  y: e.y,
-                  vx: Math.cos(q) * 245,
-                  vy: Math.sin(q) * 245,
-                  r: 7,
-                  life: 2.5,
-                  damage: e.damage,
-                  arenaShot: true,
-                },
-                e,
-                player,
-              ),
-            );
-          }
-        }
-      } else if (d < (type === 3 ? 112 : e.r + player.r + 20) && canReach(e, player, type === 3 ? 'area' : 'melee')) {
-        bloodHurt(e.damage, 'BLACK DEATH · ' + arenaTypes[type].kind.toUpperCase());
-      }
-      if (type === 3) {
-        burst(e.x, e.y, '#b490da', 12);
-        shakeAtLeast(8);
-      }
-      e.attackIn = type === 3 ? 2.5 : 1.25;
-    }
-    return;
-  }
-  const desired = type === 1 ? 230 : e.r + player.r + 8;
-  let move = d > desired ? 1 : type === 1 && d < 160 ? -1 : 0;
-  if (move) {
-    const angle = a + (type === 0 ? Math.sin(state.time * 4 + e.seed) * 0.16 : 0);
-    e.x += Math.cos(angle) * s * dt * move;
-    e.y += Math.sin(angle) * s * dt * move;
-  } // soft separation, bounded by wave cap
-  for (const o of enemies) {
-    if (o === e || !o.arenaMob || o.hp <= 0) continue;
-    const xx = e.x - o.x,
-      yy = e.y - o.y,
-      dd = Math.hypot(xx, yy),
-      rr = (e.r + o.r) * 0.75;
-    if (dd > 0 && dd < rr) {
-      e.x += (xx / dd) * (rr - dd) * dt * 3;
-      e.y += (yy / dd) * (rr - dd) * dt * 3;
-    }
-  }
-  if (e.attackIn <= 0 && d < (type === 1 ? 460 : type === 3 ? 108 : e.r + player.r + 16)) {
-    e.windup = type === 3 ? 0.75 : type === 1 ? 0.45 : 0.24;
-    e.aim = Math.atan2(player.y + blood.vy * 0.35 - e.y, player.x + blood.vx * 0.35 - e.x);
-  }
+  if (enemies.some((e) => e.arenaMob && e.hp > 0)) return;
+  clearArena();
+  arena.best = Math.max(arena.best, arena.wave);
+  prepare(arena.wave % 5 === 0 ? 8 : 5.5);
+  for (const s of group) asPlayer(s, () => reward(arena.wave));
+  gameSfx('victory');
 }
 
 export const arenaFight = {
@@ -205,9 +173,37 @@ export const arenaFight = {
   },
   update: (dt) => asPlayer(nearestAlive(arena), () => updateArena(dt)),
   owns: (e) => !!e.arenaMob,
-  updateMob: asNearest(updateArenaMob),
+  updateMob(e, dt) {
+    let slot,
+      best = Infinity;
+    for (const s of crew()) {
+      const d = Math.hypot(s.avatar.x - e.x, s.avatar.y - e.y);
+      if (d < best) {
+        slot = s;
+        best = d;
+      }
+    }
+    if (slot) asPlayer(slot, () => updateArenaMob(e, dt));
+  },
   kill: arenaKill,
   state: arena,
+  bar() {
+    if (arena.state !== 'fighting' || arena.wave % 5 || !inRing(player)) return null;
+    const knight = enemies.find((e) => e.arenaMob && e.boss && e.hp > 0);
+    if (!knight) return null;
+    const action =
+      knight.windup > 0
+        ? knight.move + ' · ' + knight.cue
+        : knight.enraged
+          ? 'Blood oath · faster attacks'
+          : 'Champion of the Black Death';
+    return {
+      title: 'SIR VEYR · DEATH KNIGHT',
+      status: action.toUpperCase(),
+      share: knight.hp / knight.max,
+      angry: !!knight.enraged,
+    };
+  },
   hint: () =>
     Math.hypot(player.x - arena.x, player.y - arena.y) < 90 && arena.state === 'idle' ? 'E · BEGIN THE BLACK DEATH' : '',
   start: startArena,

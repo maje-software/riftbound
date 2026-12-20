@@ -1,4 +1,5 @@
 // The Skyreach: the land far below, clouds, floating islands, wind rings, sky whales and birds.
+import { drawBanks } from './terraceArt.js';
 import { projectLandscape } from '../render/hills.js';
 import { drawGloam } from './gloam.js';
 import { firmament, airship, islandArt, navigation } from './aerie.js';
@@ -9,7 +10,7 @@ import { progress } from '../player/progress.js';
 import { drawCombat, drawParty, drawTradersAndChests } from './actors.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { drawPerson } from './people.js';
-import { setShakeValue, shake } from './effects.js';
+import { cameraImpact, shake } from './effects.js';
 import { terrainCanvas } from './ground.js';
 import { drawLantern } from './rivers.js';
 import { layerOf } from '../world/layers.js';
@@ -471,10 +472,7 @@ function drawBirds() {
 }
 export function drawSkyScene() {
   ctx.save();
-  if (shake > 0) {
-    ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
-    setShakeValue(Math.max(0, shake - 0.6));
-  }
+  if (shake > 0) cameraImpact(ctx);
   ctx.translate(-cam.x, -cam.y);
   firmament();
   cloudLayer(12, 0.52, 1.75, 0.45, 9, 40);
@@ -484,6 +482,7 @@ export function drawSkyScene() {
   drawGloam(true);
   const rings = new Set(progress().rings || []);
   for (const o of islands) drawIsland(o);
+  drawBanks(1);
   for (const q of windRings) drawRing(q, rings.has(q.id));
   for (const w of waypoints) if (layerOf(w.y) === 'sky' && inView(w.x, w.y)) drawLantern(w.x, w.y, 3);
   if (inView(aeris.x, aeris.y)) drawPerson(aeris);

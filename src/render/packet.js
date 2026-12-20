@@ -1,0 +1,274 @@
+// The Sunfin. A gilded three-masted packet with a working dock, rigging and a hull in the building stocks.
+import { ctx as g } from './canvas.js';
+import { state } from '../core/state.js';
+import { hash2 } from '../core/math.js';
+import { shape as p, line as l, oval as o } from './horses.js';
+import { plaque, glow } from './landscape.js';
+
+const ink = '#19172a',
+  dark = '#44212c',
+  oak = '#95472b',
+  teak = '#cc7039',
+  brass = '#e79f42',
+  gold = '#ffdf72',
+  rope = '#6b392b',
+  pale = '#fff2bb';
+const box = (c, x, y, w, h) => {
+  g.fillStyle = c;
+  g.fillRect(x, y, w, h);
+};
+function path(fill, d, stroke = ink, w = 2) {
+  const a = new Path2D(d);
+  if (fill) {
+    g.fillStyle = fill;
+    g.fill(a);
+  }
+  if (stroke) {
+    g.strokeStyle = stroke;
+    g.lineWidth = w;
+    g.stroke(a);
+  }
+}
+function wind(x, y, colour, k) {
+  const f = Math.sin(state.time * 2.6 + k);
+  p(
+    ink,
+    [x, y],
+    [x + 33, y - 5 * f],
+    [x + 69, y + 10 * f],
+    [x + 47, y + 8],
+    [x + 64, y + 15 + 10 * f],
+    [x + 30, y + 16 - 3 * f],
+    [x, y + 18],
+  );
+  p(
+    colour,
+    [x + 1, y + 2],
+    [x + 31, y + 2 - 5 * f],
+    [x + 57, y + 9 * f],
+    [x + 39, y + 8],
+    [x + 51, y + 12 + 10 * f],
+    [x + 30, y + 13 - 3 * f],
+    [x + 1, y + 15],
+  );
+  l(gold, 1.7, [x + 3, y + 12], [x + 30, y + 10 - 3 * f], [x + 41, y + 10 + 4 * f]);
+}
+function sail(x, y, w, h, colour, mark) {
+  g.save();
+  g.translate(x, y);
+  const s = 1 + 0.021 * Math.sin(state.time * 2.1 + x);
+  g.scale(w / 100, (s * h) / 84);
+  const cloth = 'M-49 0Q-58 39 -44 84Q2 67 55 83Q28 40 49 0Z';
+  path(colour, cloth, ink, 4);
+  path(mark ? '#a72136' : '#d19958', 'M-49 0Q-58 39 -44 84Q2 67 55 83Q40 67 43 50Q-2 75 -34 62Q-46 57 -49 0', null);
+  path(mark ? '#ff7855' : '#fff6c7', 'M-49 1Q-54 15 -51 34Q-19 5 41 14L47 3Z', null);
+  path(null, 'M-44 0Q-53 40 -41 79Q1 63 49 79Q24 40 43 0', mark ? gold : '#b46745', 2);
+  for (let i = -3; i <= 3; i++) path(null, 'M' + i * 11 + ' 1q-12 37 0 71', '#52213537', 1.5);
+  if (mark) {
+    o(-4, 36, 17, 17, dark);
+    o(-4, 36, 15, 15, gold);
+    o(-1, 32, 10, 10, '#ce2939');
+    p(pale, [-4, 7], [1, 30], [19, 35], [0, 39], [-4, 64], [-10, 39], [-32, 35], [-10, 31]);
+    p(teak, [-4, 26], [3, 35], [-4, 44], [-11, 35]);
+  }
+  l(ink, 6, [-54, -1], [54, -1]);
+  l(teak, 3, [-55, -2], [55, -2]);
+  g.restore();
+}
+function mast(x, y, s) {
+  const top = y - 245 * s;
+  for (const f of [-1, 1]) l(dark, 1.75, [x, top + 18], [x + f * 65 * s, y]);
+  l(ink, 10 * s, [x, y], [x, top]);
+  l(teak, 5 * s, [x - 1, y], [x - 1, top]);
+  for (let j = 0; j < 8; j++) l(brass, 1, [x + 16 + j * 3, y - 86 + j * 10], [x + 29 + j * 3, y - 86 + j * 10]);
+  p(ink, [x - 18, top + 35], [x + 18, top + 35], [x + 11, top + 52], [x - 11, top + 52]);
+  l(gold, 3, [x - 16, top + 37], [x + 16, top + 37]);
+  l(teak, 4, [x - 12, top + 43], [x + 12, top + 43]);
+  wind(x + 3, top, '#fa3b35', x);
+  o(x, top, 5, 5, ink);
+  o(x - 1, top - 1, 3.6, 3.6, gold);
+}
+export function packet(coastal) {
+  const t = state.time;
+  g.save();
+  g.translate(-235, -77);
+  g.scale(0.9, 0.75);
+  o(-3, 3, 278, 40, '#08172da3');
+  for (let i = 0; i < 22; i++) {
+    const a = hash2(i, 43) * 6.283 + t * 0.124;
+    const x = 238 * Math.cos(a) - 11,
+      y = 35 * Math.sin(a) + 4;
+    l('#bdfff488', 1.5, [x - 24, y + 2], [x - 5, y + Math.sin(i + t) * 2], [x + 7, y + 2]);
+  }
+  g.translate(0, 3 * Math.sin(t * 1.25));
+  g.rotate(Math.sin(t * 0.94) * 0.009);
+  // One ship serves both ports. Reverse her heading on the return sailing.
+  if (coastal) g.scale(-1, 1);
+  l(ink, 12, [-153, -48], [-286, -127]);
+  l(teak, 6, [-153, -50], [-286, -129]);
+  for (const [x, y] of [
+    [-286, -127],
+    [-257, -93],
+  ]) {
+    l(ink, 2, [x, y], [-122, -222]);
+    l(ink, 1.6, [x, y], [-2, -315]);
+  }
+  p(ink, [-261, -116], [-131, -209], [-164, -97]);
+  path('#ffdd8a', 'M-258 -119 L-132 -203 Q-165 -153 -160 -99 Q-196 -125 -258 -119');
+  path('#ec5544', 'M-250 -122L-143 -193L-160 -167L-217 -124Z', null);
+  l(ink, 2, [-229, -90], [-116, -242], [-6, -319], [119, -252], [231, -89]);
+  mast(-114, -51, 0.78);
+  mast(-5, -49, 1.09);
+  mast(125, -70, 0.74);
+  for (let n = 0; n < 2; n++) {
+    sail(-114, -202 + n * 50, 65 + n * 25, 47 + n * 10, '#ffd590', false);
+    sail(125, -212 + n * 47, 70 + n * 16, 44 + n * 9, n ? '#e74c3d' : '#fcd787', !!n);
+  }
+  sail(-5, -275, 81, 51, '#ffd68c', false);
+  sail(-5, -222, 108, 57, '#fff0b7', false);
+  sail(-5, -161, 134, 87, '#e94737', true);
+  // Raised forecastle, lower gun deck and the captain's gallery.
+  path(
+    ink,
+    'M-236 -83 L-157 -80 L-141 -64 L83 -66 L120 -87 L159 -90 L177 -123 L225 -130 L232 -35 L216 -20 L205 2 Q21 33 -163 8 Q-211 -11 -236 -83Z',
+    ink,
+    5,
+  );
+  path(
+    oak,
+    'M-231 -80 L-158 -76 L-141 -60 L86 -61 L125 -84 L163 -86 L176 -113 L222 -118 L227 -38 L212 -23 L198 0 Q20 26 -158 5 Q-205 -20 -231 -80Z',
+  );
+  path(dark, 'M-213 -45 Q-15 -2 225 -53 L199 -3 Q31 24 -157 5 Q-191 -13 -213 -45Z');
+  for (let i = 0; i < 4; i++)
+    path(
+      null,
+      'M' + (-220 + 9 * i) + ' ' + (-60 + 12 * i) + 'Q17 ' + (-28 + i * 16) + ' ' + (222 - i * 3) + ' ' + (-66 + 13 * i),
+      i === 1 ? brass : '#cc6635',
+      i === 1 ? 5 : 1.5,
+    );
+  path(null, 'M-231 -79L-161 -75L-144 -59L90 -60L126 -81L169 -85L180 -112L221 -119', gold, 4);
+  path(null, 'M-180 -8 Q0 39 213 -9', '#ffb23c', 3);
+  for (let j = -6; j <= 6; j++) {
+    const x = j * 26,
+      y = -16 - (x * x) / 1620;
+    o(x, y, 8, 8, brass);
+    o(x, y, 6.4, 6.4, ink);
+    o(x - 2, y - 1, 3, 3, '#81d4c7');
+  }
+  for (let j = 0; j < 4; j++) {
+    const x = 125 + 24 * j,
+      y = -77 - j * 6;
+    box(ink, x, y - 3, 20, 29);
+    box('#fb8a30', x + 3, y, 14, 19);
+    box(pale, x + 3, y, 14, 10);
+    l(rope, 2, [x + 10, y], [x + 10, y + 21]);
+    l(rope, 2, [x, y + 10], [x + 20, y + 10]);
+  }
+  l(ink, 5, [185, -120], [181, -157]);
+  l(teak, 2, [185, -120], [181, -157]);
+  wind(181, -156, '#257d92', 1);
+  p(ink, [156, -110], [183, -144], [213, -144], [238, -116]);
+  p('#2d8493', [162, -113], [185, -140], [210, -140], [231, -118]);
+  l(brass, 3, [161, -112], [232, -116]);
+  for (let j = -6; j < 4; j++) {
+    const x = j * 22;
+    l(dark, 4, [x, -59], [x, -75]);
+  }
+  l(ink, 5, [-133, -74], [73, -74]);
+  l(brass, 2, [-133, -76], [73, -76]);
+  path('#ffd669', 'M-208 -46L-248 -65L-239 -78L-269 -99Q-240 -119 -224 -94L-214 -107L-211 -85Q-191 -52 -171 -57L-181 -42Z');
+  o(-244, -96, 4, 3, ink);
+  for (const x of [-155, 94, 218]) {
+    l(ink, 4, [x, -67], [x, -34]);
+    box(ink, x - 7, -66, 14, 19);
+    box('#ffb935', x - 5, -64, 10, 13);
+    glow(x, -60, 23, gold, 0.46);
+  }
+  g.restore();
+  // Gangplank leading up to the near rail.
+  p(ink, [-130, -44], [-173, -126], [-114, -126], [-59, -44]);
+  for (let i = 0; i < 11; i++) {
+    const x = -169 + i * 4.65,
+      y = -126 + i * 7.58;
+    box(i % 2 ? teak : '#df9153', x, y, 51 + i, 7);
+  }
+}
+function timber(x, y, w, h, c = oak) {
+  box(ink, x - 1, y - 1, w + 2, h + 2);
+  box(c, x, y, w, h);
+  box('#f3b262', x, y, w, 2);
+}
+function bollard(x, y) {
+  box(ink, x - 8, y - 16, 16, 26);
+  box(teak, x - 6, y - 16, 7, 25);
+  o(x, y - 17, 9, 6, ink);
+  o(x, y - 18, 7, 4, brass);
+  o(x, y - 18, 4, 2.6, oak);
+  for (const n of [-11, -7]) l(pale, 2, [x - 8, y + n], [x + 8, y + n]);
+}
+export function landing(coastal) {
+  g.save();
+  const t = state.time;
+  // Quay stones and plank grain.
+  for (let u = -315; u < 160; u += 19) {
+    timber(u, -63, 17, 130 + hash2(u, 23) * 6, hash2(u, 83) > 0.46 ? '#965236' : '#b66841');
+    for (let i = 0; i < 5; i++) {
+      const x = u + 2 + hash2(u, i + 14) * 13,
+        y = -57 + hash2(i, u) * 102;
+      l('#38152164', 1.2, [x, y], [x + 1, y + 22]);
+    }
+    for (const y of [-51, 56]) o(u + 8, y, 2, 2, ink);
+  }
+  for (let j = 0; j < 4; j++) timber(-313, 67 + j * 8, 450, 7, j % 2 ? oak : '#784035');
+  for (let j = 0; j < 6; j++) {
+    const x = -288 + j * 82;
+    bollard(x, 69);
+    if (j < 5) path(null, 'M' + x + ' 59q38 23 82 0', '#ebbc70', 3);
+  }
+  for (let j = 0; j < 3; j++) {
+    const x = -289 + j * 75;
+    if (j !== 2) bollard(x, -53);
+    l(rope, 4, [x, -65], [x - 47, -113 + Math.sin(t) * 2]);
+  }
+  for (const x of [56, 108]) {
+    bollard(x, -57);
+    bollard(x, 57);
+  }
+  packet(coastal);
+  const x = 41;
+  l(ink, 9, [x, -11], [x, -101]);
+  l('#bc773b', 4, [x, -11], [x, -101]);
+  l(ink, 7, [x - 45, -85], [x + 40, -85]);
+  box(ink, x - 29, -78, 58, 42);
+  box('#166572', x - 25, -74, 50, 34);
+  p(gold, [x - 12, -67], [x + 15, -57], [x - 12, -46]);
+  glow(x, -105, 27, '#ffb633', 0.56);
+  o(x, -105, 8, 10, gold);
+  plaque(coastal ? 'FERRY · SALTWIND' : 'FERRY · VESPERRA', -49, 46, '#b7ffec');
+  g.restore();
+}
+export function buildingStocks() {
+  for (let i = -3; i <= 3; i++) {
+    const x = i * 47;
+    l(ink, 17, [x - 19, 2], [x + 19, -73]);
+    l(teak, 10, [x - 19, 2], [x + 19, -73]);
+    l(ink, 17, [x + 19, 2], [x - 19, -73]);
+    l(oak, 10, [x + 19, 2], [x - 19, -73]);
+  }
+  path(dark, 'M-189 -150 Q-30 -120 178 -147 L149 -68 Q4 -37 -134 -69Z', ink, 5);
+  for (let i = 0; i < 12; i++) {
+    const x = -181 + i * 32,
+      y = -149 + 24 * Math.sin((Math.PI * i) / 11);
+    path(null, 'M' + x + ' ' + y + ' q' + -x * 0.07 + ' -45 ' + -x * 0.115 + ' -56', ink, 14);
+    path(null, 'M' + x + ' ' + y + ' q' + -x * 0.07 + ' -45 ' + -x * 0.115 + ' -56', teak, 8);
+    l(oak, 11, [x, y], [x * 0.73, -65 + 14 * Math.sin((Math.PI * i) / 11)]);
+  }
+  for (let j = 0; j < 4; j++)
+    path(
+      null,
+      'M' + (-188 + j * 8) + ' ' + (-146 + j * 20) + 'Q-12 ' + (-100 + j * 23) + ' ' + (182 - j * 8) + ' ' + (-146 + j * 20),
+      brass,
+      5,
+    );
+  l(ink, 6, [-109, -115], [-81, -37], [156, -37]);
+}

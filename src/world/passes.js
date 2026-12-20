@@ -18,7 +18,7 @@ import { strongholds } from './strongholds.js';
 import { BANNERS, HOLD_R } from './front.js';
 import { bridges } from './rivers.js';
 import { arena, respawnPoint, cows, traders, npcs, enemies, trees } from './map.js';
-import { atSea, peaks, buildRelief, belfryGate, districts, onPeak } from './relief.js';
+import { atSea, buildRelief, belfryGate, districts, onPeak } from './relief.js';
 import { warrenGate } from './warren.js';
 import { enableBorders } from './regions.js';
 import { startingBloodAltar, sealSite } from './map.js';
@@ -27,8 +27,8 @@ import { hatch } from './works.js';
 function ashore(o, r) {
   if (!atSea(o.x, o.y, r + 40)) return;
   const cx = OVERWORLD_WIDTH / 2,
-    cy = 8300;
-  for (let i = 0; i < 200 && (atSea(o.x, o.y, r + 40) || collides(o.x, o.y, r)); i++) {
+    cy = 16600;
+  for (let i = 0; i < 400 && (atSea(o.x, o.y, r + 40) || collides(o.x, o.y, r)); i++) {
     const d = Math.hypot(cx - o.x, cy - o.y) || 1;
     o.x += ((cx - o.x) / d) * 60;
     o.y += ((cy - o.y) / d) * 60;
@@ -48,7 +48,7 @@ function clearTreesOver(g, halfW = 150, above = 140, below = 90) {
   forgetTrees(gone);
 }
 export function setupPasses() {
-  Object.assign(port, freeSpot(850, 5200, 88));
+  // The fixed pier must meet the ship on both sides of the crossing.
   Object.assign(hatch, freeSpot(hatch.x, hatch.y, 86));
   Object.assign(belfryGate, freeSpot(belfryGate.x, belfryGate.y, 80));
   Object.assign(warrenGate, freeSpot(warrenGate.x, warrenGate.y, 100));
@@ -57,13 +57,13 @@ export function setupPasses() {
   Object.assign(giver, freeSpot(respawnPoint.x + 218, respawnPoint.y + 53, 40));
   Object.assign(startingBloodAltar, freeSpot(startingBloodAltar.x, startingBloodAltar.y, 95));
   Object.assign(sealSite, freeSpot(sealSite.x, sealSite.y, 100));
-  Object.assign(personById('tavi'), freeSpot(9310, 7410, 48));
+  Object.assign(personById('tavi'), freeSpot(18620, 14820, 48));
   const keep = [
     { ...port, margin: 280 },
     { ...arch, margin: 780 },
     { ...throne, margin: 2600 },
-    { x: 10520, y: 7410, margin: 540 },
-    { x: 11830, y: 7520, margin: 390 },
+    { x: 21040, y: 14820, margin: 540 },
+    { x: 23660, y: 15040, margin: 390 },
     { ...startingBloodAltar, margin: 700 },
     { ...sealSite, margin: 750 },
     { ...warrenGate, margin: 250 },
@@ -109,7 +109,7 @@ export function setupPasses() {
     clearTreesOver(q, 175, 205, 184);
     for (const o of wildDecor) if (Math.abs(o.x - q.x) < 267 && o.y > q.y - 230 && o.y < q.y + 404) o.hidden = true;
   }
-  for (const h of [port, throne, ...ruins]) {
+  for (const h of [throne, ...ruins]) {
     Object.assign(h, freeSpot(h.x, h.y, 65));
     clearTreesOver(h, 200, 220, 200);
   }
@@ -137,8 +137,8 @@ export function setupPasses() {
     if (depth(o.x, o.y) < 1.13 && !(o.legacyId >= 3000 && o.legacyId < 3012)) {
       for (let i = 0; i < 96; i++) {
         const at = waypoints.includes(o)
-          ? freeSpot(13500 + (i % 8) * 125, 8840 + ((o.y + i * 211) % 1300), 52)
-          : freeSpot(11610 - (i % 8) * 115, 12200 + ((o.y + i * 211) % 2400), 52);
+          ? freeSpot(27000 + (i % 8) * 125, 17680 + ((o.y + i * 211) % 1300), 52)
+          : freeSpot(23220 - (i % 8) * 115, 24400 + ((o.y + i * 211) % 2400), 52);
         if (landClear(at.x, at.y, 32) && !onSpine(at.x, at.y, 95) && !collides(at.x, at.y, 28)) {
           Object.assign(o, at);
           break;
@@ -157,10 +157,7 @@ export function setupPasses() {
         Object.assign(e, pos, { homeX: pos.x, homeY: pos.y });
       }
   }
-  const blocked = (o) =>
-    onSpine(o.x, o.y, 36) ||
-    atSea(o.x, o.y, 28) ||
-    peaks.some((p) => Math.abs(o.x - p.x) < p.r + 35 && Math.hypot(o.x - p.x, o.y - p.y) < p.r + 35);
+  const blocked = (o) => onSpine(o.x, o.y, 36) || atSea(o.x, o.y, 28) || onPeak(o.x, o.y, 35);
   for (const e of enemies)
     if (e.y < world.h && e.x < OVERWORLD_WIDTH && blocked(e)) {
       ashore(e, Math.max(30, e.r || 20));
@@ -176,6 +173,5 @@ export function setupPasses() {
         }
       }
     }
-  for (const o of wildDecor)
-    if (blocked(o) || onPeak(o.x, o.y, 10) || Math.hypot(o.x - belfryGate.x, o.y - belfryGate.y) < 145) o.hidden = true;
+  for (const o of wildDecor) if (blocked(o) || Math.hypot(o.x - belfryGate.x, o.y - belfryGate.y) < 145) o.hidden = true;
 }

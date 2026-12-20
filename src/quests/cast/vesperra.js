@@ -15,6 +15,28 @@ const local = (i, dx, dy, id, name, title, coat, trim, hat, line, rest = {}) => 
 export const ISLANDERS = [
   local(
     0,
+    -660,
+    140,
+    'yara',
+    'Yara Penn',
+    'Keeper of the cable road',
+    '#285d72',
+    '#ffbb4c',
+    'cap',
+    'Blue pennants mark our cable winches. Bring a station back into service and you can ride the line straight to Bellhaven.',
+    {
+      after: {
+        pilottoll: [
+          [
+            'The winch beside me can take you back to the last place you rode from. Finish the work at each station to open its line.',
+          ],
+        ],
+        pilotgreyhook: [['I kept you the heel of the loaf. I always think it’s the best bit.']],
+      },
+    },
+  ),
+  local(
+    0,
     -288,
     -15,
     'trell',
@@ -122,8 +144,8 @@ export const ISLANDERS = [
   ),
   local(
     5,
-    520,
-    660,
+    1040,
+    1320,
     'edaTide',
     'Sailor Ellis',
     'Passenger No. 7',

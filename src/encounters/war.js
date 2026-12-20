@@ -6,7 +6,7 @@ import { alivePlayers } from '../core/party.js';
 import { worldSeed } from '../core/seed.js';
 import { asPlayer, curSlot, player, slotById, slots } from '../core/state.js';
 import { fightOf } from './fights.js';
-import { makeSoldier, nearestStep, road, updateSoldier } from '../enemies/soldiers.js';
+import { makeSoldier, nearestStep, road, updateSoldier, ROLES } from '../enemies/soldiers.js';
 import { grantCurrency } from '../items/loot.js';
 import { pleases } from '../player/faith.js';
 import { airborne } from '../player/flight.js';
@@ -24,7 +24,7 @@ const SQUADS = 4,
   SQUAD = ['knight', 'archer', 'knight', 'knight'],
   REGROUP = { knight: 15, archer: 15, captain: 70 }, // seconds until a fallen soldier is replaced
   TAKES = 9, // seconds one man needs to take a banner
-  SIEGE = 100;
+  SIEGE = 100; // the original siege allowance already includes a march from the nearest banner
 export const war = {
   pledge: null, // the party's side
   banners: [], // { owner: 'sun' | 'moon' | null, hold: -1 (moon) to 1 (sun) }
@@ -114,10 +114,14 @@ function updateSiege(dt) {
   if (!war.siege) {
     const by = ['sun', 'moon'].find((side) => bannersOf(side) === BANNERS.length);
     if (!by) return;
-    war.siege = { by, left: SIEGE };
-    plan.next = 0;
+    // The longer roads double the march after the last capture. Let the attackers
+    // spend the extra half of that journey on the road without losing time at the keep.
     const side = otherSide(by),
-      { hold, captain } = FACTIONS[side];
+      { hold, captain } = FACTIONS[side],
+      last = bannerSteps[side === 'sun' ? 0 : bannerSteps.length - 1],
+      approach = Math.abs(holdStep(side) - last) * 30;
+    war.siege = { by, left: SIEGE + Math.ceil(approach / (2 * ROLES.captain.speed * 0.9)) };
+    plan.next = 0;
     // Their captain makes a last stand at home.
     const waiting = plan.fallen.findIndex((f) => f.side === side && f.role === 'captain');
     if (waiting >= 0) plan.fallen.splice(waiting, 1);

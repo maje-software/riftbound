@@ -1,6 +1,10 @@
 // Everything that moves or can be picked up, on any layer: creatures, shots, loot, numbers, players, traders and chests.
+import { drawTarget } from './practice.js';
+import { drawScenery } from './destruction.js';
+import { supplies } from '../world/breakables.js';
+import { drawTracks, drawImpacts } from './contact.js';
 import { heightOf } from '../combat/altitude.js';
-import { surfaces, isDeck, isTrial } from '../world/elevation.js';
+import { surfaces, isDeck, isTrial, inTrialBounds } from '../world/elevation.js';
 import { skybreakObjects } from './skybreak.js';
 import { drawLocalDepth } from './depth.js';
 import { drawSworn, drawBloodMagic } from './crimson.js';
@@ -19,7 +23,7 @@ import {
   slots,
   state,
 } from '../core/state.js';
-import { shotView } from './bolts.js';
+import { drawHostileShot, shotView } from './bolts.js';
 import { project, supportAt } from '../core/projection.js';
 import { fightOf } from '../encounters/fights.js';
 import { rarityColors } from '../items/gear.js';
@@ -30,12 +34,19 @@ import { drawAbilityFx, drawAfflictions, drawMinions, drawZones } from './abilit
 import { H, W, cam, ctx } from './canvas.js';
 import { drawCow, drawCreature } from './creatures.js';
 import { encounterArt } from './encounterArt.js';
-import { drawHover } from './hover.js';
 import { drawInFlight } from './flight.js';
 import { drawClassShot, drawPlayerOverlay, drawPlayerRing, drawSamurai } from './players.js';
 import { RIDER_UP, drawMount, drawMounting } from './quests.js';
 
 export function drawCombat(inView) {
+  for (const o of supplies) {
+    if (!inView(o.x, o.y, 290)) continue;
+    ctx.save();
+    ctx.translate(0, -heightOf(o));
+    drawScenery(o);
+    ctx.restore();
+  }
+  drawTracks(inView);
   // peaceful cattle grazing across the Sunlit Plains
   for (const cow of cows)
     if (cow.hp > 0 && inView(cow.x, cow.y, 220)) {
@@ -54,7 +65,8 @@ export function drawCombat(inView) {
     ) {
       ctx.save();
       ctx.translate(0, -heightOf(en));
-      drawCreature(en);
+      if (en.practice) drawTarget(en);
+      else drawCreature(en);
       drawAfflictions(en);
       ctx.restore();
     }
@@ -67,56 +79,7 @@ export function drawCombat(inView) {
   for (const shot of enemyShots) {
     if (!inView(shot.x, shot.y, 210)) continue;
     const p = { ...shot, y: shot.y - heightOf(shot) };
-    if (p.glow) {
-      ctx.shadowBlur = 16;
-      ctx.shadowColor = p.glow;
-      ctx.fillStyle = p.glow;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r + 2, 0, 6.283);
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = '#fffef4';
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r * 0.6, 0, 6.283);
-      ctx.fill();
-      continue;
-    }
-    if (p.arenaShot) {
-      ctx.fillStyle = '#a176ed';
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, 6.283);
-      ctx.fill();
-      ctx.strokeStyle = '#d6baff';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    } else if (p.blood) {
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(Math.atan2(p.vy - (p.vz || 0), p.vx));
-      ctx.shadowBlur = 14;
-      ctx.shadowColor = '#ff3559';
-      ctx.fillStyle = '#ff6a81';
-      ctx.beginPath();
-      ctx.moveTo(p.r + 3, 0);
-      ctx.quadraticCurveTo(-1, -p.r * 1.08, -p.r * 0.84, 0);
-      ctx.quadraticCurveTo(-1, p.r * 1.08, p.r + 3, 0);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(151,0,27,.7)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(-p.r * 0.5, 0);
-      ctx.lineTo(-p.r * 1.9, 0);
-      ctx.stroke();
-      ctx.restore();
-    } else {
-      ctx.shadowBlur = 15;
-      ctx.shadowColor = p.damage > 10 ? '#d8f6ff' : '#ff527c';
-      ctx.fillStyle = p.damage > 10 ? '#e7fbff' : '#ff8198';
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.shadowBlur = 0;
-    }
+    drawHostileShot(p);
   }
   for (const a of bloodArcFx) {
     const caster = slots.find((s) => s.id === a.pid)?.avatar ?? player;
@@ -186,7 +149,8 @@ export function drawCombat(inView) {
     ctx.globalAlpha = Math.max(0, p.life / p.max);
     ctx.fillStyle = p.color;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    const r = p.r * Math.min(1, p.life * 4);
+    ctx.ellipse(p.x, p.y, r * 1.5, r * 0.53, p.spin || 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
   }
@@ -209,13 +173,14 @@ export function drawCombat(inView) {
     ctx.restore();
   }
 
+  drawImpacts(inView);
   // floating damage numbers
   for (const n of damageNumbers) {
     if (!inView(n.x, n.y, 35)) continue;
     ctx.save();
-    ctx.globalAlpha = Math.max(0, n.life / n.max);
+    ctx.globalAlpha = Math.min(1, Math.max(0, (2.7 * n.life) / n.max));
     const pop = Math.sin(Math.min(1, (n.max - n.life) * 6) * Math.PI);
-    ctx.font = '700 ' + Math.round(20 + pop * 7) + 'px Barlow, sans-serif';
+    ctx.font = (n.crit ? '900 ' : '700 ') + Math.round((n.crit ? 24 : 17) + pop * (n.crit ? 10 : 5)) + 'px Barlow, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.shadowBlur = n.flash > 0 ? 8 : 0;
@@ -228,7 +193,6 @@ export function drawCombat(inView) {
     ctx.restore();
   }
   drawAbilityFx(inView);
-  drawHover(inView);
 }
 // The player, on a mount or on foot.
 function drawRider() {
@@ -271,7 +235,7 @@ function queueCrossing(add) {
   }
 }
 export function drawCrossing() {
-  if (cam.x + W > 32600 && cam.x < 36700 && cam.y + H > 18500 && cam.y < 22100) drawLocalDepth(queueCrossing);
+  if (inTrialBounds(cam.x + W / 2, cam.y + H / 2, Math.max(W, H) / 2 + 240)) drawLocalDepth(queueCrossing);
 }
 export function drawParty(crossingDrawn = false) {
   for (const { avatar: a } of slots) {

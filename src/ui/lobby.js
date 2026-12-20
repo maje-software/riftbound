@@ -1,13 +1,15 @@
 // Title screen: name, colour, host/join, origin picker.
+import { readSlot } from '../save/archive.js';
+import { loadCampaign, heroLabel, titleSaves } from './campaigns.js';
 import { emblem } from './medallions.js';
 import { mastered } from '../player/abilities/hemomancer.js';
-import { statTotals } from '../player/progress.js';
+import { recoveryTime, statTotals } from '../player/progress.js';
 import { notes } from './spellbook.js';
 import { validStyle } from '../player/appearance.js';
-import { cooldownFactor, costFactor, pathTalent, spentTotal } from '../player/talents.js';
+import { costFactor, pathTalent, spentTotal } from '../player/talents.js';
 import { clamp } from '../core/math.js';
-import { terrainLab, campaignKey, NET, NET_PARAMS } from '../core/session.js';
-import { PLAYER_COLORS, localSlot, player, skills, slots } from '../core/state.js';
+import { terrainLab, NET, NET_PARAMS } from '../core/session.js';
+import { PLAYER_COLORS, localSlot, player, skills, slots, state } from '../core/state.js';
 import { CLASS_DEFS, classOf, validBody, validClass, validRace } from '../player/origins.js';
 import { skillUI } from './hud.js';
 import { setupAtelier } from './atelier.js';
@@ -16,17 +18,19 @@ const traits = {
   warrior: 'Cleave through packs, charge into battle and fight under your War Banner.',
   necromancer: 'Command a skeletal army, trap your enemies in bone and harvest their souls.',
   mage: 'Freeze a crowd, call down meteors and blink out of danger.',
-  shadowstalker: 'Slip into smoke, strike from behind and poison whole groups with a fan of knives.',
+  shadowstalker: 'Build Edges with knives, drain poisoned foes and spend your Edges to execute and vanish.',
   hemomancer: 'Heal your party, or Rook and Linnet when solo. Link wounds and call a Blood Eclipse.',
   ranger: 'Loose arrows from afar, rain them on packs and hunt beside your loyal wolf.',
 };
 export function syncClassHud() {
   const d = classOf();
   const haste = 1 + statTotals().haste / 100;
+  const build = [player.raceId, player.bodyId, spentTotal(), haste, mastered()].join(':');
+  const primary = player.level + ':' + (player.frenzyUntil > state.time);
   for (let i = 0; i < 5; i++) {
     const b = skillUI[i].b;
     const path = skills[i].path || 0,
-      key = player.raceId + ':' + player.bodyId + ':' + path + ':' + spentTotal() + ':' + haste + ':' + mastered();
+      key = build + ':' + path + (i === 0 ? ':' + primary : '');
     if (b.dataset.origin === player.classId && b.dataset.pathId === key) continue;
     b.dataset.pathId = key;
     b.classList.toggle('specialised', !!path);
@@ -46,7 +50,7 @@ export function syncClassHud() {
       '  •  ' +
       Math.round(skills[i].cost * costFactor(i) * (mastered() ? 5 : 10)) / 10 +
       ' Ember  •  ' +
-      Math.round((skills[i].cd * cooldownFactor(i) * 100) / haste) / 100 +
+      Math.round(recoveryTime(i, haste) * 100) / 100 +
       's' +
       (path ? ' · ' + pathTalent(i).name + ' · ' + pathTalent(i).text : '');
   }
@@ -231,32 +235,29 @@ export function setupLobby() {
     document.getElementById('start').after(back);
     return;
   }
-  lobbyStartButton(true, terrainLab ? 'TEST HIGHLANDS' : 'PLAY SOLO');
-  try {
-    const d = JSON.parse(localStorage.getItem(campaignKey));
-    if (d?.version === 1 && d.avatar && !NET_PARAMS.has('resume')) {
-      const resume = document.createElement('button');
-      resume.id = 'continueGame';
-      resume.className = 'secondary';
-      resume.textContent =
-        'Continue  ·  Lv ' +
-        d.avatar.level +
-        ' ' +
-        (d.avatar.classId === 'lightwarden' ? 'Hemomancer' : CLASS_DEFS[d.avatar.classId]?.name || 'Wanderer');
-      resume.onclick = () => {
-        location.search = '?resume=1';
-      };
-      document.getElementById('start').before(resume);
-      document.getElementById('sub').classList.add('saveWarning');
-      document.getElementById('sub').textContent = 'Starting a new adventure replaces your local campaign.';
-    }
-    if (NET_PARAMS.has('resume') && d?.avatar) lobbyStartButton(true, 'CONTINUE ADVENTURE');
-  } catch (_) {}
+  lobbyStartButton(true, terrainLab ? 'TEST WAYFINDER' : 'PLAY SOLO');
+  const d = readSlot();
+  if (d && !NET_PARAMS.has('resume')) {
+    const resume = document.createElement('button');
+    resume.id = 'continueGame';
+    resume.className = 'secondary';
+    resume.textContent = 'Continue  ·  ' + heroLabel(d);
+    resume.onclick = loadCampaign;
+    document.getElementById('start').before(resume);
+    document.getElementById('sub').textContent = 'A new campaign keeps your current save as a backup.';
+  }
+  if (NET_PARAMS.has('resume') && d) {
+    lobbyStartButton(true, 'CONTINUE ADVENTURE');
+    if (typeof d.heroName === 'string' && !NET_PARAMS.get('name')) nameEl.value = profile.name = d.heroName.slice(0, 16);
+  }
+  titleSaves();
   if (globalThis.__riftArt) {
     document.getElementById('onlineMenu').style.display = 'none';
     const note = document.createElement('small');
     note.className = 'offlineNote';
-    note.textContent = terrainLab ? 'F7 next stop  ·  F8 survey  ·  Separate save' : 'Single player  ·  Each race has its own homeland';
+    note.textContent = terrainLab
+      ? 'F6 targets  ·  F7 tour  ·  F8 survey  ·  F9 duel  ·  Separate save'
+      : 'Single player  ·  Each race has its own homeland';
     document.getElementById('start').after(note);
     return;
   }

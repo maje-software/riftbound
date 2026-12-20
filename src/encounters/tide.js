@@ -1,14 +1,16 @@
 // Vesperra and the Sunken Crown. Only the host spawns packs and advances shared causeways.
 import { clearOath, tickOath } from './oaths.js';
 import { arch, throne, ruins, watch } from '../world/umbrage.js';
-import { collides } from '../world/collision.js';
+import { tryMove } from '../world/collision.js';
+import { chasmRoute } from '../world/chasms.js';
+import { passRoute } from '../world/scarps.js';
 import { didDeed } from '../quests/journey.js';
 import { player, slots, asPlayer } from '../core/state.js';
 import { nearestAlive } from '../core/party.js';
 import { pocketAt } from '../core/constants.js';
 import { toast, burst, gameSfx, uiChanged } from '../core/events.js';
 import { enemies } from '../world/map.js';
-import { port, dock, gate, land, shrines, rooms, stairs, sea as s, tideWall } from '../world/tide.js';
+import { port, dock, gate, land, shrines, rooms, vaults, stairs, sea as s, tideWall } from '../world/tide.js';
 import { dungeonTeleport } from './dungeon.js';
 import { encounterActive, fightBusyToast } from './rules.js';
 import { dismount } from '../player/mounts.js';
@@ -40,7 +42,10 @@ function travel(h, msg) {
   toast(msg);
 }
 const beacon = () => shrines.findIndex((h) => distance(h) < 108);
+const reliquary = () =>
+  vaults.find((v) => v.stage <= s.stage && distance(v) < 110 && !progress().bosses.includes('votive' + v.stage));
 function hint() {
+  if (zone() === 'rift' && reliquary()) return 'E · RECOVER A DIVER’S VOW';
   if (distance(throne) < 135) return 'E · RAID · THE SUNKEN CROWN';
   if (ruins.some((h) => distance(h) < 95)) return 'E · LISTEN TO THE STONE';
   if (distance(port) < 119) return 'E · FERRY TO VESPERRA';
@@ -55,7 +60,33 @@ function hint() {
 }
 function start() {
   if (!hint()) return;
-  if (zone() === 'rift') return travel(throne, 'SHADOW WASTES');
+  if (zone() === 'rift') {
+    const v = reliquary();
+    if (!v) return travel(throne, 'SHADOW WASTES');
+    const log = progress().bosses;
+    log.push('votive' + v.stage);
+    burst(v.x, v.y, '#ffd892', 28);
+    gameSfx('loot');
+    const n = vaults.filter((site) => log.includes('votive' + site.stage)).length;
+    if (n === 3) {
+      addRelic(
+        {
+          name: 'Oath of the Last Diver',
+          equipSlot: 'ring',
+          icon: '◌',
+          stats: { haste: 6, leech: 4, damage: 5 },
+          lore: 'The last name on the bell was yours.',
+        },
+        'Epic',
+      );
+      uiChanged('bag');
+      return toast('THREE VOWS · OATH OF THE LAST DIVER');
+    }
+    grantCurrency('coin', 24);
+    return toast(
+      'DIVER’S VOW ' + n + '/3 · ' + ['THE BELL STILL TOLLS', 'IT CALLS FROM BELOW', 'THE FOURTH ONE ANSWERS'][v.stage],
+    );
+  }
   const idx = ruins.findIndex((h) => distance(h) < 95);
   const b = progress().bosses;
   if (idx >= 0) {
@@ -183,10 +214,10 @@ function update(dt) {
   }
   watchPlayers(dt);
   const h = rooms[s.stage];
-  if (s.mode === 'approach' && party.some((a) => distance(h, a.avatar) < 540)) {
+  if (s.mode === 'approach' && party.some((a) => distance(h, a.avatar) < h.r - 106)) {
     s.mode = 'guard';
     s.text = 'Kill the harpooners and reef guards';
-    for (let i = 0; i < 4 + s.stage; i++) spawn(h, -1, i % 2 ? 175 : -58, (Math.floor(i / 2) - 1) * 164 + 72, i % 2, 'rift');
+    for (let i = 0; i < 4 + s.stage; i++) spawn(h, -1, i % 2 ? 211 : -195, (Math.floor(i / 2) - 1) * 273 + 44, i % 2, 'rift');
   }
   if (s.mode === 'break' && (s.breakTime -= dt) <= 0) summon(3);
 }
@@ -207,15 +238,16 @@ function act(e, dt) {
   const h = z === 'rift' ? rooms[s.stage] : { x: e.hx, y: e.hy, r: 475 };
   const home = distance(p, h) > h.r + 180;
   const target = home ? h : p,
-    angle = Math.atan2(target.y - e.y, target.x - e.x);
+    next = z === 'tide' ? passRoute(e, chasmRoute(e, target)) : target,
+    angle = Math.atan2(next.y - e.y, next.x - e.x);
   e.face = angle;
-  if (!e.wind && distance(target, e) > (home ? 20 : e.role ? 246 : 78)) {
+  if (!e.wind && (next !== target || distance(target, e) > (home ? 20 : e.role ? 246 : 78))) {
     const step = dt * (boss ? 119 : 139) * (e.slow ? 0.55 : 1),
       x = e.x + step * Math.cos(angle),
       y = e.y + step * Math.sin(angle);
-    if (!collides(x, y, e.r) && distance({ x, y }, h) < h.r - 40) Object.assign(e, { x, y });
+    if (distance({ x, y }, h) < h.r - 40) tryMove(e, x, y);
   }
-  if (home || d > 950 || (e.clock -= dt) > 0) return;
+  if (home || d > 950 || (e.clock -= dt) > 0 || next !== target) return;
   const q = ahead(p, 0.37, h),
     a = Math.atan2(q.y - e.y, q.x - e.x),
     k = e.turn++ % 2;
@@ -258,25 +290,25 @@ function act(e, dt) {
   }
   if (e.index === 0) {
     s.text = 'Broadside · sidestep the spears';
-    for (const j of [-1, 0, 1]) cast('line', { a: a + j * 0.54, len: 1390, half: 44, delay: 1.18 + Math.abs(j) * 0.35 });
+    for (const j of [-1, 0, 1]) cast('line', { a: a + j * 0.54, len: 2070, half: 44, delay: 1.18 + Math.abs(j) * 0.35 });
   } else if (e.index === 1) {
     s.text = 'Follow the turning lanterns';
-    for (const j of [0, Math.PI]) cast('beam', { a: a + j, spin: k ? 1.27 : -1.27, half: 29, len: 1400, lasts: 1.7 });
+    for (const j of [0, Math.PI]) cast('beam', { a: a + j, spin: k ? 1.27 : -1.27, half: 29, len: 2050, lasts: 1.7 });
     e.wind = 2.8;
     e.clock = 3.45;
   } else if (e.index === 2) {
     s.text = k ? 'Leave the throne' : 'Shelter inside the crown';
     if (k) cast('circle', { r: 252, delay: 1.63 });
-    else cast('donut', { r0: 254, r: 1500, delay: 2.45 });
-    e.wind = 2.5;
-    e.clock = 3.4;
+    else cast('donut', { r0: 304, r: 2160, delay: 3.35 });
+    e.wind = k ? 2.5 : 3.4;
+    e.clock = k ? 3.4 : 4.2;
   } else {
     s.text = 'Slip through the breaks in the tide';
     for (let j = 0; j < (low ? 3 : 2); j++)
       cast('wave', {
         speed: 244,
         width: 36,
-        until: 1370,
+        until: 1960,
         delay: 1 + j * 1.18,
         gaps: [a + 0.34 - (j % 2) * 0.65, a + 3.14 - (j % 2) * 0.65],
         gap: 0.42,

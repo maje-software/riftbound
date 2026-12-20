@@ -55,7 +55,7 @@ function resetWorldAfterWipe() {
       enemies.splice(i, 1);
       continue;
     }
-    if (e.hp > 0) {
+    if (e.hp > 0 && !e.practice) {
       e.ai.state = 'idle';
       e.ai.returnX = null;
       e.ai.returnY = null;
@@ -72,17 +72,8 @@ function resetWorldAfterWipe() {
   if (ritual.state !== 'defeated') state.dogmonkeyWaveIn = 12;
   for (const a of [projectiles, enemyShots, frostNovaFx, stormZones, minions]) a.length = 0;
 }
-function resetPlayerAtSpawn() {
-  resetCrimson();
-  endField();
-  if (curSlot.remote) player.tp = (player.tp || 0) + 1; // tells a network guest to accept this teleport
-  state.downed = false;
-  state.downedAge = 0;
-  state.reviveProgress = 0;
-  clearControls();
-  state.dead = false;
-  state.deathSequence = false;
-  state.deathAge = 0;
+// Share the same entrance and faction rules for deaths and campaign checkpoints.
+export function returnStone() {
   const p = progress(),
     side = p.war?.side,
     from = pocketAt(player.x, player.y);
@@ -103,7 +94,20 @@ function resetPlayerAtSpawn() {
       !collides(w.x, w.y, player.r),
   );
   const distance = (w) => Math.hypot(w.x - pos.x, w.y - pos.y);
-  const home = eligible.sort((a, b) => distance(a) - distance(b))[0] || respawnPoint;
+  return eligible.sort((a, b) => distance(a) - distance(b))[0] || respawnPoint;
+}
+function resetPlayerAtSpawn() {
+  resetCrimson();
+  endField();
+  if (curSlot.remote) player.tp = (player.tp || 0) + 1; // tells a network guest to accept this teleport
+  state.downed = false;
+  state.downedAge = 0;
+  state.reviveProgress = 0;
+  clearControls();
+  state.dead = false;
+  state.deathSequence = false;
+  state.deathAge = 0;
+  const home = returnStone();
   player.x = home.x;
   player.y = home.y;
   setSupport(player);
@@ -123,6 +127,11 @@ function resetPlayerAtSpawn() {
   player.opener = false;
   player.leechUntil = 0;
   player.swordSwing = 0;
+  if (player.classId === 'shadowstalker') {
+    player.edges = player.edgeUntil = player.stealthUntil = player.smokeRush = 0;
+    player.opener = false;
+  }
+  if (player.classId === 'warrior') player.combo = player.comboUntil = 0;
   player.bladeDrill = 0;
   player.bladeTick = 0;
   player.walkBlend = 0;

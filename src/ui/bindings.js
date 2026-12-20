@@ -9,6 +9,7 @@ const actions = {
   e: 'Interact / talk',
   r: 'Potion',
   j: 'Primary attack',
+  i: 'Ignite wood',
   v: 'Specialisation',
   u: 'Ultimate',
   x: 'Legendary weapon art',
@@ -21,6 +22,7 @@ const actions = {
   c: 'Character',
   t: 'Talents',
   m: 'World map',
+  reveal: 'Debug · reveal chart',
   q: 'Quest log',
   h: 'Guide',
   f: 'Forge',
@@ -39,7 +41,9 @@ const actions = {
   k: 'Debug · immunity',
   l: 'Debug · strike',
 };
-export const defaults = Object.fromEntries(['1', '2', '3', '4', '5', ...Object.keys(actions)].map((k) => [k, k]));
+export const defaults = Object.fromEntries(
+  ['1', '2', '3', '4', '5', ...Object.keys(actions)].map((k) => [k, k === 'reveal' ? 'shift+m' : k]),
+);
 let config,
   save,
   waiting = null,

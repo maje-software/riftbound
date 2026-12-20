@@ -8,7 +8,7 @@ import { tint, plane, stroke, box, spot, pebble, grass, gem, heather, pave, star
 
 const { PI, sin, cos } = Math;
 const seen = (x, y, w, h, pad = 160) => x + w + pad > cam.x && y + h + pad > cam.y && x - pad < cam.x + W && y - pad < cam.y + H;
-const visible = () => seen(causeway.x, 18700, 3700, 3160, 300);
+const visible = () => seen(causeway.x, 38400, 3700, 3160, 300);
 const sheets = new Map();
 let rim;
 function bake(key, w, h, painter, pad = 0) {
@@ -52,15 +52,15 @@ function island(g) {
   surf(g, rim, 68, '#b8eac3');
   surf(g, rim, 34, '#92735a');
   surf(g, rim, 24, '#f9df98');
-  g.fillStyle = tint(g, 33870, 19010, 35100, 21850, '#427964', '#648857', '#487761', '#39705f', '#4f8c76');
+  g.fillStyle = tint(g, 66770, 38710, 68000, 41550, '#427964', '#648857', '#487761', '#39705f', '#4f8c76');
   g.fill(rim);
   g.clip(rim);
   surf(g, rim, 95, '#c69660');
   surf(g, rim, 66, '#e5c082');
   surf(g, rim, 23, '#fbe5a4');
   for (let i = 0; i < 160; i++) {
-    const x = 33800 + n(i, 444) * 2750,
-      y = 18700 + n(i, 94) * 3230,
+    const x = 66700 + n(i, 444) * 2750,
+      y = 38400 + n(i, 94) * 3230,
       r = n(i, 321) * 205 + 60;
     if (!seen(x, y, 0, 0, r)) continue;
     const v = g.createRadialGradient(x, y, 0, x, y, r);
@@ -72,9 +72,9 @@ function island(g) {
   g.fill(rim);
   const span = surfaces.find((s) => isDeck(s.id));
   // Weathered compass paving in the low cloister.
-  if (seen(35390, 20935, 320, 250)) {
+  if (seen(68290, 40635, 320, 250)) {
     g.save();
-    g.translate(35550, 21060);
+    g.translate(68450, 40760);
     g.scale(1, 0.78);
     g.globalAlpha *= 0.53;
     for (const [r, c] of [
@@ -94,12 +94,12 @@ function island(g) {
     g.restore();
   }
   const road = new Path2D();
-  road.moveTo(35160, 19010);
-  road.bezierCurveTo(35100, 19250, 35160, 19350, 35160, 19660);
-  road.bezierCurveTo(35160, 20070, 35210, 20520, 35160, 20850);
-  road.bezierCurveTo(35125, 21100, 34740, 21115, 34670, 20860);
-  road.moveTo(35180, 20430);
-  road.bezierCurveTo(35340, 20430, 35560, 20525, 35645, 20330);
+  road.moveTo(68060, 38710);
+  road.bezierCurveTo(68000, 38950, 68060, 39050, 68060, 39360);
+  road.bezierCurveTo(68060, 39770, 68110, 40220, 68060, 40550);
+  road.bezierCurveTo(68025, 40800, 67640, 40815, 67570, 40560);
+  road.moveTo(68080, 40130);
+  road.bezierCurveTo(68240, 40130, 68460, 40225, 68545, 40030);
   surf(g, road, 114, '#27373d33');
   surf(g, road, 101, '#508d79');
   surf(g, road, 85, '#8bab80');
@@ -109,9 +109,9 @@ function island(g) {
   g.setLineDash([]);
   // The intermittent turquoise paving identifies the low route from a distance.
   for (let j = 0; j < 40; j++) {
-    const y = 19030 + j * 46,
-      q = y < 19660 ? (y - 19010) / 650 : (y - 19660) / 1190;
-    const x = 35160 + (y < 19660 ? -180 * (1 - q) : 150 * q) * q * (1 - q);
+    const y = 38730 + j * 46,
+      q = y < 39360 ? (y - 38710) / 650 : (y - 39360) / 1190;
+    const x = 68060 + (y < 39360 ? -180 * (1 - q) : 150 * q) * q * (1 - q);
     if (!seen(x, y, 0, 0)) continue;
     gem(g, x, y, 17, 10, '#376c67');
     gem(g, x, y - 2, 15, 8, '#c9dbab');
@@ -174,7 +174,7 @@ function causewayStone(g) {
 
 export function drawSkybreak() {
   if (!visible()) return;
-  if (seen(33900, 18800, 2450, 3000, 220)) island(ctx);
+  if (seen(66800, 38500, 2450, 3000, 220)) island(ctx);
   const { x, y, w, h } = causeway;
   if (seen(x, y, w, h)) ctx.drawImage(bake(causeway, w, h, causewayStone, 16), x - 16, y - 16);
 }

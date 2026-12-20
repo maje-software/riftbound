@@ -1,6 +1,7 @@
 // How the warning shapes on the ground look: they fill up, then flash. What they do: combat/shapes.js.
 import { state } from '../core/state.js';
 import { beamAngle, shapes, waveRadius } from '../combat/shapes.js';
+import { terrainZ } from '../world/elevation.js';
 import { ctx } from './canvas.js';
 
 function outline(s, grow = 1) {
@@ -24,6 +25,16 @@ function strip(a, len, half) {
   ctx.lineTo(n * half, -c * half);
   ctx.closePath();
 }
+// Keep the outside edge fixed. The inner, pale line counts down to the hit.
+function warningEdge(s, wait) {
+  ctx.globalAlpha = 0.58 + 0.36 * wait;
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#230f28';
+  ctx.stroke();
+  ctx.lineWidth = 2.6;
+  ctx.strokeStyle = s.color;
+  ctx.stroke();
+}
 function drawArea(s, wait, at) {
   if (at < 0) {
     ctx.globalAlpha = 0.16 + 0.1 * wait;
@@ -32,9 +43,12 @@ function drawArea(s, wait, at) {
     ctx.globalAlpha = 0.26;
     outline(s, wait);
     ctx.fill('evenodd');
-    ctx.globalAlpha = 0.5 + 0.45 * wait;
-    outline(s);
+    ctx.globalAlpha = 0.31 + 0.46 * wait;
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = '#ffebcb';
     ctx.stroke();
+    outline(s);
+    warningEdge(s, wait);
     return;
   }
   ctx.globalAlpha = Math.max(0, 0.85 - at * 2.2);
@@ -68,9 +82,22 @@ function drawLine(s, wait, at) {
   ctx.globalAlpha = at >= 0 ? Math.max(0, 0.9 - at * 2) : 0.4 + 0.5 * wait;
   ctx.stroke();
   if (at >= 0) return;
+  warningEdge(s, wait);
   ctx.globalAlpha = 0.3;
   strip(s.a, s.len * wait, s.half * 0.55);
   ctx.fill();
+  ctx.rotate(s.a);
+  ctx.globalAlpha = 0.5 + 0.4 * wait;
+  ctx.strokeStyle = '#ffe8b8';
+  ctx.lineWidth = 2;
+  const h = Math.min(10, s.half * 0.54);
+  for (let x = 12 + ((wait * 110) % 55); x < s.len; x += 55) {
+    ctx.beginPath();
+    ctx.moveTo(x - h, -h);
+    ctx.lineTo(x, 0);
+    ctx.lineTo(x - h, h);
+    ctx.stroke();
+  }
 }
 function drawBeam(s, wait, at) {
   const a = beamAngle(s);
@@ -143,11 +170,11 @@ const PAINT = {
   wave: drawWave,
 };
 // `light`: on bright floors the warnings need a dark edge.
-export function drawShapes(inView, light = false) {
+export function drawShapes(inView, light = false, anchored = false) {
   for (const s of shapes) {
     if (!inView(s.x, s.y, (s.r || s.len || s.until || 100) + 60)) continue;
     ctx.save();
-    ctx.translate(s.x, s.y);
+    ctx.translate(s.x, s.y - (anchored ? terrainZ(s.x,s.y) : 0));
     ctx.lineWidth = 2.5;
     ctx.strokeStyle = ctx.fillStyle = s.color;
     if (light) {

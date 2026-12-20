@@ -1,6 +1,6 @@
 // Where the elites of the world stand: ten rare beasts that come back after a while, the guards of the two cities, and the
 import { freeSpot } from '../quests/journey.js';
-import { districtAt } from '../world/relief.js';
+import { districtAt, reach } from '../world/relief.js';
 // ranks of the Deathless March. How they fight: enemies/elites.js.
 import { MATRIARCH_DEN, far } from '../core/constants.js';
 import { gameSfx, toast } from '../core/events.js';
@@ -12,6 +12,7 @@ import { ROSTER } from './roster.js';
 import { pay } from '../items/loot.js';
 import { progress } from '../player/progress.js';
 import { createRng, deriveSeed } from '../rng.js';
+import { nearChasm } from '../world/chasms.js';
 import { landClear } from '../world/city.js';
 import { collides } from '../world/collision.js';
 import { otherSide } from '../world/front.js';
@@ -34,7 +35,7 @@ const HAUNTS = {
   ],
   twinflame: [
     [far(2600), far(800)],
-    [far(5200), far(900)],
+    [18800, 3600],
   ],
   lanternjaw: [
     [far(8300), far(4700)],
@@ -47,7 +48,7 @@ const HAUNTS = {
   ],
   oldspore: [
     [far(14000), far(5500)],
-    [far(13500), far(1600)],
+    [45300, 5800],
   ],
   prismatica: [
     [far(16400), far(5300)],
@@ -58,12 +59,12 @@ const HAUNTS = {
     [far(2900), far(8500)],
   ],
   palecollector: [
-    [33200, 2600],
-    [35900, 6400],
+    [66400, 5200],
+    [71800, 12800],
   ],
   bonewyrm: [
-    [32600, 13200],
-    [36000, 14800],
+    [65200, 26400],
+    [71500, 30250],
   ],
 };
 const FIRST = 40,
@@ -77,7 +78,7 @@ function clearSpot(x, y, r) {
       d = 22 * Math.sqrt(k),
       px = x + Math.cos(a) * d,
       py = y + Math.sin(a) * d;
-    if (!collides(px, py, r) && landClear(px, py, 30)) return { x: px, y: py };
+    if (!nearChasm(px, py, 65) && !collides(px, py, r) && landClear(px, py, 30)) return { x: px, y: py };
   }
   return { x, y };
 }
@@ -88,8 +89,23 @@ function updateRares(dt) {
     q.left -= dt;
     if (q.left > 0) continue;
     q.left = 0;
-    const [hx, hy] = HAUNTS[type][Math.floor(simRng() * HAUNTS[type].length)],
-      at = clearSpot(hx, hy, ROSTER[type].r + 6);
+    // A seeded grove can occupy the whole first haunt. A rumour must always point to dry land.
+    const haunts = HAUNTS[type],
+      start = Math.floor(simRng() * haunts.length),
+      r = ROSTER[type].r + 6;
+    let at;
+    for (let i = 0; i < haunts.length; i++) {
+      const [hx, hy] = haunts[(start + i) % haunts.length],
+        point = clearSpot(hx, hy, r);
+      if (!collides(point.x, point.y, r) && !nearChasm(point.x, point.y, 65)) {
+        at = point;
+        break;
+      }
+    }
+    if (!at) {
+      q.left = 30;
+      continue;
+    }
     Object.assign(q, at);
     enemies.push(
       makeElite(type, at.x, at.y, {
@@ -193,12 +209,12 @@ const MARCH_BACK = 75,
   ];
 function setupMarch() {
   let n = 0;
-  for (let y = 1500; y < 16000; y += 1180)
-    for (let x = 32200; x < 36600; x += 1150) {
+  for (let y = 3000; y < 32000; y += 1530)
+    for (let x = 64400; x < 73200; x += 1510) {
       const cx = x + rng() * 500,
         cy = y + rng() * 560;
       // Around the gate there is peace.
-      if (Math.hypot(cx - far(18900), cy - far(4350)) < 900) continue;
+      if (nearChasm(cx, cy, 210) || Math.hypot(cx - far(18900), cy - far(4350)) < 900) continue;
       const pack = 'march' + n;
       RANKS[n++ % RANKS.length].forEach((type, i) => {
         const at = clearSpot(cx + (i - 1) * 78, cy + (i % 2) * 70, 26),
@@ -210,6 +226,27 @@ function setupMarch() {
 }
 export function setupReach() {
   const sites = [
+    // Outer glades and both approaches to the old lantern road.
+    [-3060, -930],
+    [-2780, 1065],
+    [-1970, 625],
+    [-1800, -780],
+    [-1470, 310],
+    [-1360, 1720],
+    [-1170, -1540],
+    [-780, 1290],
+    [-260, 1800],
+    [-370, -1244],
+    [246, -1850],
+    [390, 926],
+    [810, -1092],
+    [1120, 1710],
+    [1600, -1690],
+    [1612, -480],
+    [2260, 1254],
+    [2520, -950],
+    [3110, 440],
+    [3220, -260],
     [-900, -390],
     [-735, 320],
     [-506, 647],
@@ -224,8 +261,8 @@ export function setupReach() {
     [1555, 220],
   ];
   for (const [i, [dx, dy]] of sites.entries()) {
-    const at = freeSpot(10520 + dx, 7410 + dy, 38);
-    if (collides(at.x, at.y, 25) || districtAt(at.x, at.y)?.id !== 'reach') continue;
+    const at = freeSpot(reach.x + dx, reach.y + dy, 38);
+    if (nearChasm(at.x, at.y, 70) || collides(at.x, at.y, 25) || districtAt(at.x, at.y)?.id !== 'reach') continue;
     const make = () =>
       makeElite(i % 2 ? 'glassmoth' : 'shardling', at.x, at.y, { onDeath: () => missing.push({ left: 68, make }) });
     enemies.push(make());

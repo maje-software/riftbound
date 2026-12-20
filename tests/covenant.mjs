@@ -104,7 +104,9 @@ async function worldRules() {
         const D = window.__riftboundDebug, P = D.peek(), me = P.player, dt = 1 / 60, total = () => { let t = me.xp; for (let l = 1; l < me.level; l++) t += Math.round(10 + 3 * l + 0.12 * l * l); return t; };
         const kills = []; me.max = me.hp = 9e5; me.shotDamage = 9999;
         for (const kind of ['stalker', 'boneguard', 'archer', 'prairieProwler', 'demon', 'covenantGuard']) for (const e of P.enemies.filter(e => e.kind === kind).slice(0, 3)) {
-          const before = total(); D.teleport(e.x - 60, e.y); me.energy = 100; D.aim(e.x, e.y); D.cast(0); D.step(dt, 40);
+          const before = total(); D.teleport(e.x - 60, e.y); me.energy = 100; D.aim(e.x, e.y); D.cast(0);
+          // A novice mage now recovers in 42 ticks. Check every target after a full primary cycle.
+          D.step(dt, 60);
           if (e.hp <= 0) kills.push([kind, total() - before]);
         }
         const sky = {};
@@ -127,7 +129,7 @@ async function worldRules() {
 // Runs the whole dungeon with a bot; used in the page.
 const dungeonRun = () => {
   const D = window.__riftboundDebug, P = D.peek(), me = P.player, dt = 1 / 60, info = () => D.dungeonDetails(), out = { wings: [] };
-  const gate = info().entrance, inside = () => me.x > 36951;
+  const gate = info().entrance, inside = () => me.x > 73902;
   me.level = 1; D.teleport(gate.x, gate.y); D.interact(); D.step(dt); out.enteredLow = inside(); /* no level is required */
   me.level = 25; me.xp = 0;
   me.max = me.hp = 4000; me.shotDamage = 160; // health so the bot survives; damage is that of a geared level 25-30
@@ -215,7 +217,7 @@ async function onlineDungeon() {
   // The host places both players at the portal at level 27; the guest enters first, with its own key press.
   await host.evaluate(() => { const D = window.__riftboundDebug, g = D.dungeonDetails().entrance; for (const s of D.peek().slots) Object.assign(s.avatar, { level: 27, max: 4000, hp: 4000, shotDamage: 400, x: g.x, y: g.y, tp: (s.avatar.tp || 0) + 1 }); });
   await wait(700); await guest.keyboard.press('e'); await wait(700);
-  const where = p => p.evaluate(() => window.__riftboundDebug.net().players.map(q => [q.name, q.x > 36951]));
+  const where = p => p.evaluate(() => window.__riftboundDebug.net().players.map(q => [q.name, q.x > 73902]));
   const split = Object.fromEntries(await where(host));
   check(split.Guest && !split.Host, `only the guest should be inside: ${JSON.stringify(split)}`);
   await host.keyboard.press('e'); await wait(700);
@@ -229,9 +231,19 @@ async function onlineDungeon() {
   // Warning circles: the guest's own screen decides whether it was hit. Make host and guest disagree about where
   // the guest stands (its position reports are held back while it steps 300 px aside) and drop a circle on each spot.
   await guest.evaluate(() => {
-    const send = WebSocket.prototype.send; window.__holdState = true;
-    WebSocket.prototype.send = function (d) { if (window.__holdState && String(d).includes('"k":"state"')) return; return send.call(this, d); };
-    window.__riftboundDebug.peek().slots.find(s => !s.remote).avatar.x += 300;
+    const me = window.__riftboundDebug.peek().slots.find(s => !s.remote).avatar;
+    const send = WebSocket.prototype.send, x = me.x;
+    // Pin movement only. Dropping the snapshot acknowledgements as well stalls replication after 2.5 seconds.
+    WebSocket.prototype.send = function (d) {
+      if (String(d).includes('"k":"state"')) {
+        const packet = JSON.parse(d);
+        packet.d.x = x;
+        d = JSON.stringify(packet);
+      }
+      return send.call(this, d);
+    };
+    window.__resumePositions = () => { WebSocket.prototype.send = send; };
+    me.x += 300;
   });
   const circleOn = async spot => {
     const hp = () => host.evaluate(id => window.__riftboundDebug.peek().slots.find(s => s.id === id).avatar.hp, id);
@@ -245,7 +257,7 @@ async function onlineDungeon() {
   const circles = { dodgedOnOwnScreen: await circleOn('host'), standingInItOnOwnScreen: await circleOn('guest') };
   check(circles.dodgedOnOwnScreen === 0, `the guest dodged a dungeon circle on its own screen but lost ${circles.dodgedOnOwnScreen} health`);
   check(circles.standingInItOnOwnScreen > 0, 'the guest stood in a dungeon circle on its own screen and was not hurt');
-  await guest.evaluate(() => { window.__holdState = false; });
+  await guest.evaluate(() => window.__resumePositions());
 
   // First wing: the guest starts it and fights with its own mouse; the host only stands by.
   await host.evaluate(() => { const D = window.__riftboundDebug, r = D.dungeonDetails().rooms[0]; for (const s of D.peek().slots) Object.assign(s.avatar, { x: r.x + s.id * 20, y: r.y, tp: (s.avatar.tp || 0) + 1 }); });
@@ -255,7 +267,7 @@ async function onlineDungeon() {
   check(started[0] > 0 && started[0] === started[1], `guardians on host/guest: ${started}`);
   let bossMax = 0, cleared = false;
   for (const end = Date.now() + 90000; Date.now() < end && !cleared;) {
-    const t = await guest.evaluate(() => { const D = window.__riftboundDebug, P = D.peek(), c = D.cam(), me = P.slots.find(s => !s.remote).avatar, e = P.enemies.filter(e => e.dungeonMob && e.hp > 0).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0]; return { stage: D.dungeonDetails().state.stage, boss: P.enemies.find(e => e.dungeonBoss)?.max || 0, at: e && { x: e.x - c.x, y: e.y - (e.z || 0) - c.y } }; });
+    const t = await guest.evaluate(() => { const D = window.__riftboundDebug, P = D.peek(), c = D.cam(), me = P.slots.find(s => !s.remote).avatar, e = P.enemies.filter(e => e.dungeonMob && e.hp > 0).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0]; return { stage: D.dungeonDetails().state.stage, boss: P.enemies.find(e => e.dungeonBoss)?.max || 0, at: e && D.elevationProbe.worldToScreen(e.x, e.y, e.z || 0, c, D.elevationProbe.zoom) }; });
     bossMax = Math.max(bossMax, t.boss); cleared = t.stage === 1;
     if (t.at) { const x = Math.max(5, Math.min(1275, t.at.x)), y = Math.max(5, Math.min(640, t.at.y)); await guest.mouse.move(x, y); await guest.mouse.down(); await guest.keyboard.press('3'); await wait(250); await guest.mouse.up(); if (Math.hypot(x - 640, y - 400) > 250) await guest.mouse.click(x, y, { button: 'right' }); }
     await host.evaluate(() => { for (const s of window.__riftboundDebug.peek().slots) if (s.avatar.hp > 0) s.avatar.hp = 4000; });

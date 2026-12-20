@@ -1,7 +1,9 @@
 // Each origin has its own ultimate and a common 60 second recovery. No extra cost in Ember.
+import { smashArea } from '../world/breakables.js';
+import { cue } from './cues.js';
 import { canReach, heightOf } from '../combat/altitude.js';
 import { curSlot, state, player as a } from '../core/state.js';
-import { burst, gameSfx, toast } from '../core/events.js';
+import { burst, toast } from '../core/events.js';
 import { airborne } from './flight.js';
 import { dismount } from './mounts.js';
 import { summon } from './minions.js';
@@ -54,6 +56,7 @@ export function ultimate() {
   } else {
     const foes = foesNear(a.x, a.y, 370, false).slice(0, 8);
     if (id === 'warrior') {
+      smashArea(a, 300, 5);
       a.barrier = a.max * 0.35;
       a.barrierUntil = state.time + 9;
     }
@@ -75,7 +78,7 @@ export function ultimate() {
   }
   flashFx('crest', a.x, a.y, 355, 1, { color, arms: 16 });
   burst(a.x, a.y, color, 56);
-  gameSfx(id === 'hemomancer' ? 'heal' : 'slam');
+  cue(7);
   toast(name.toUpperCase());
 }
 export function tickUltimate() {
@@ -83,6 +86,7 @@ export function tickUltimate() {
   if (!field || state.time < field.next) return;
   const { id, color, x, y, d, count } = field,
     r = id === 'mage' ? 315 - 45 * count : 220;
+  smashArea(field, r, 2, id === 'mage');
   for (const e of foesNear(x, y, r, false, field)) {
     slow(e, 1.6);
     strike(e, d * (id === 'mage' ? 2.5 : 1.35), 0);

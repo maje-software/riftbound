@@ -1,4 +1,6 @@
 // Turns simulation events into toasts, sounds, particles and panel refreshes.
+import { receiveCast } from '../render/performance.js';
+import { hitSparks, showNumber, torchTrail } from '../render/contact.js';
 import {
   bloodVoiceSource,
   playBloodScreech,
@@ -44,7 +46,10 @@ export function applyEvent(e) {
       break;
     case 'sfx':
       if (e.name === 'bloodScreech') playBloodScreech();
-      else playSfx(e.name);
+      else {
+        receiveCast(e);
+        playSfx(e.name, e);
+      }
       break;
     case 'voice':
       playBloodVoiceNow(e.i);
@@ -66,6 +71,9 @@ export function applyEvent(e) {
         setBloodVoiceSource(null);
       }
       break;
+    case 'tinder':
+      torchTrail(e);
+      break;
     case 'burst': {
       // Anchor at emission so moving particles don't pop when they drift past a cliff.
       const z = supportAt(e.x, e.y, slotById(e.pid)?.avatar);
@@ -74,8 +82,14 @@ export function applyEvent(e) {
       break;
     }
     case 'damageNumber': {
-      const z = supportAt(e.n.x, e.n.y, slotById(e.pid)?.avatar);
-      damageNumbers.push(z ? { ...e.n, ...project(e.n.x, e.n.y, z) } : e.n);
+      const n = e.n,
+        z = n.z ?? supportAt(n.x, n.y, slotById(e.pid)?.avatar);
+      if (n.weapon) {
+        playSfx('impact', { ...n, y: n.hitY, pid: e.pid });
+        hitSparks(n, z);
+      }
+      // Every client owns its own offsets. The host has already packed the unmodified event.
+      showNumber({ ...n, ...project(n.x, n.y, z) });
       break;
     }
     case 'bloodArc':

@@ -31,7 +31,8 @@ const r = await p.evaluate(() => {
   learn('fury.kindling'); out.secondBranch = sk[0].path; // Cleave already took Forked Edge
   learn('arms.sweeping-strikes', 2); // only one rank fits: 30 points at level 30, Cleave 8 % faster
   me.energy = 100; P.slots[0].sim.skillCooldowns[0] = 0; D.cast(0); D.step(dt); // the tick also counts it down a little
-  out.cooldown = +((P.slots[0].sim.skillCooldowns[0] + dt * (1 + D.stats().haste / 100)) / sk[0].cd).toFixed(2);
+  const untalented = sk[0].cd / 1.29; // Level 30 grants 29% primary speed before talents.
+  out.cooldown = +((P.slots[0].sim.skillCooldowns[0] + dt * (1 + D.stats().haste / 100)) / untalented).toFixed(2);
   out.spentBeforeLimit = spent();
   learn('guardian.toughness', 5); out.limit = spent(); // no more
   // A fight blocks the reset; out of it, every point comes back and health returns to what it was.

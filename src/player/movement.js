@@ -25,6 +25,7 @@ import { inCity } from '../world/city.js';
 import { tryMove, moveEntity, onRock } from '../world/collision.js';
 import { feelWind } from '../world/exploring.js';
 import { clampY } from '../world/layers.js';
+import { passRoute } from '../world/scarps.js';
 
 // The movement part of every class's fifth ability. A network guest runs it for its own player.
 export function abilityMove(dx, dy) {
@@ -161,13 +162,13 @@ export function updateLocalPlayer(dt) {
   let keyboardMoving = mx !== 0 || my !== 0;
   if (keyboardMoving) state.moveTarget = null;
   if (!keyboardMoving && state.moveTarget) {
-    const dx = state.moveTarget.x - player.x,
-      dy = state.moveTarget.y - player.y,
-      d = Math.hypot(dx, dy);
-    if (d < 7) state.moveTarget = null;
+    // Keep the actual click as our destination while walking around the cliff.
+    const target = state.moveTarget;
+    if (Math.hypot(target.x - player.x, target.y - player.y) < 7) state.moveTarget = null;
     else {
-      mx = dx / d;
-      my = dy / d;
+      const next = airborne() ? target : passRoute(player, target);
+      mx = next.x - player.x;
+      my = next.y - player.y;
     }
   }
   let len = Math.hypot(mx, my);
@@ -209,6 +210,7 @@ export function updateLocalPlayer(dt) {
     (player.slowFor > 0 ? player.slowTo : 1) *
     rideFactor() *
     (1 + (tonicGives('walk') + talentGives('move')) / 100) *
+    (player.smokeRush > state.time ? 1.32 : 1) *
     (player.instinctUntil > state.time ? 1.25 : 1); // the ranger's Survival Instinct
   const stepping =
     walkDt > 0 &&

@@ -56,11 +56,31 @@ export function lantern(style, t, hit, act) {
     p('#abc3edcc', [s * 18, 2], [s * 27, -8], [s * 40, y - 9], [s * 31, y + 3], [s * 34, y + 8], [s * 18, 9]);
   }
 }
-export function helmsman(style, t, hit, act) {
+export function helmsman(style, t, hit, act, motion = {}) {
   const c = hit ? '#fff' : foam;
   const y = Math.sin(t * 2) * 5;
   glow(0, -21, 67, c, 0.6);
-  g.translate(0, y);
+  const {wind=0, strike=0, lift=0} = motion;
+  g.translate(0, y-wind*6+strike*8+lift*2);
+  // Roan carries the last pieces of his ship. The rotten wheel spins faster through a wind-up.
+  g.save();g.translate(-4,-31);g.rotate(t*.5+wind*1.2);
+  for(let i=0;i<10;i++){
+    g.rotate(Math.PI/5);
+    l(ink,6,[0,-22],[0,-50]);
+    l('#be7952',3,[0,-22],[0,-50]);
+    o(0,-49,3,4,'#f6c178');
+  }
+  for(const [s,w] of [[ink,8],['#e8a864',4]]){g.beginPath();g.arc(0,0,38,0,Math.PI*2);g.strokeStyle=s;g.lineWidth=w;g.stroke()}
+  g.restore();
+  for(const side of [-1,1]){
+   p(ink,[side*7,-36],[side*30,-50],[side*46,18],[side*20,4],[side*8,10]);
+   p('#752e42',[side*8,-31],[side*28,-46],[side*40,11],[side*21,-3],[side*11,6]);
+   l('#ffc46b',3,[side*24,-43],[side*37,4]);
+  }
+  g.save();g.translate(-26,-11-wind*18);g.rotate(-.71+wind*.85-strike*1.12);
+  l(ink,8,[0,11],[0,-62]);l('#db9956',4,[0,11],[0,-62]);
+  p(ink,[-18,-53],[0,-83],[18,-53],[4,-61],[0,-46],[-6,-62]);
+  p(c,[-13,-58],[0,-78],[13,-58],[4,-65],[0,-54],[-3,-67]);glow(0,-61,30,c,.27+.54*wind);g.restore();
   for (let j = -2; j <= 2; j++) l('#77eee39f', 4, [j * 5, -4], [j * 6, 11], [j * 6 - 6 + Math.sin(t * 5 + j) * 5, 24]);
   p(ink, [-24, -39], [25, -39], [16, -13], [22, 10], [1, 1], [-22, 13], [-17, -14]);
   p('#296587', [-20, -35], [20, -35], [12, -16], [16, 5], [0, -1], [-16, 6], [-13, -13]);

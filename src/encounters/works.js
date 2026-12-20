@@ -1,4 +1,5 @@
 // The Cinderclock Works. The shearer marks lanes. The owl winds a cross and casts four barrages.
+import { sideHint, sideAction, strength } from './annexes.js';
 import { canReach } from '../combat/altitude.js';
 import { asPlayer, slots } from '../core/state.js';
 import { forEachHittable, asNearest } from '../core/party.js';
@@ -27,7 +28,7 @@ const names = ['Flint, the Brass Fox', 'Orla, Keeper of Hours'];
 const owns = (e) => e.kind === 'clockmaker';
 const active = () => enemies.find((e) => owns(e) && e.hp > 0);
 function reset() {
-  Object.assign(w, { mode: 'idle', power: 0, text: '' });
+  Object.assign(w, { recovered: 0, mode: 'idle', power: 0, text: '' });
   w.hazards.length = 0;
   for (let j = enemies.length - 1; j >= 0; j--) if (owns(enemies[j])) enemies.splice(j, 1);
 }
@@ -37,6 +38,7 @@ function lever() {
 function hint() {
   if (!inside()) return dist(hatch) < 105 ? 'E · CINDERCLOCK WORKS · OPEN AT ANY LEVEL' : '';
   if (dist(lift) < 78 || (w.mode === 'cleared' && dist(floors[1]) < 124)) return 'E · LEAVE THE WORKS';
+  if (sideHint('mine', w)) return sideHint('mine', w);
   return w.mode === 'levers' && lever() >= 0 ? 'E · POWER THE BRIDGE' : '';
 }
 function start() {
@@ -59,6 +61,7 @@ function start() {
     if (!slots.some((s) => inside(s.avatar))) reset();
     return;
   }
+  if (sideAction('mine', w, each)) return;
   const i = lever();
   if (w.mode === 'levers' && i >= 0) {
     w.power |= 1 << i;
@@ -82,7 +85,7 @@ function begin(n) {
     y: f.y,
     hp,
     max: hp,
-    r: n ? 26 : 23,
+    r: n ? 38 : 32,
     kind: 'clockmaker',
     index: n,
     face: Math.PI,
@@ -175,7 +178,7 @@ function act(e, dt) {
       const f = floors[1],
         ang = Math.atan2(y - f.y, x - f.x) + 0.48;
       const h = { x: f.x + Math.cos(ang) * 200, y: f.y + Math.sin(ang) * 200 };
-      mark(h.x, h.y, 2.2, hard ? 85 : 105, 35);
+      mark(h.x, h.y, 2.2, (hard ? 85 : 105) + 22 * strength('mine', w), 35);
       w.hazards.at(-1).safe = true;
       e.wind = 2.24;
       e.clock = 3.3;
@@ -192,7 +195,12 @@ function tick(dt) {
       forEachHittable(() => {
         const d =
           h.angle === null ? dist(h) : Math.abs((player.x - h.x) * Math.sin(h.angle) - (player.y - h.y) * Math.cos(h.angle));
-        if (inside() && player.inv <= 0 && (h.safe ? d > h.r : d < h.r + 6 && canReach(h, player, 'area')))
+        if (
+          inside() &&
+          player.inv <= 0 &&
+          (h.angle === null || Math.abs((player.x - h.x) * Math.cos(h.angle) + (player.y - h.y) * Math.sin(h.angle)) < 960) &&
+          (h.safe ? d > h.r : d < h.r + 6 && canReach(h, player, 'area'))
+        )
           hurtPlayer(h.damage, 0.5, 6, 'CLOCKWORK');
       });
     }
@@ -221,7 +229,7 @@ function kill(e) {
   });
   if (!e.index) {
     w.mode = 'levers';
-    each(() => toast('POWER BOTH LEVERS · E'));
+    each(() => toast('POWER THE NORTH AND SOUTH DYNAMOS · E'));
     return;
   }
   w.mode = 'cleared';
@@ -276,6 +284,6 @@ export const worksFight = {
   names: () => [[hatch.x + 1300, hatch.y - 65, 'CINDERCLOCK WORKS', '#ffce7b']],
   journal: () => ({
     title: 'Cinderclock Works',
-    text: 'Find the brass gate on the north side of Briarfall. Drive off Flint, power both levers on the east bank and face Orla across the bridge. The first clear awards Heart of the Works.',
+    text: 'Find the brass gate on the north side of Briarfall. Drive off Flint, power the north and south dynamos and face Orla across the bridge. The first clear awards Heart of the Works.',
   }),
 };

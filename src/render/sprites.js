@@ -2,19 +2,21 @@
 import { ctx } from './canvas.js';
 import { terrainCanvas } from './ground.js';
 
-// Everything is painted on one roomy canvas, then copied into a sprite trimmed to what was really painted.
-const WIDTH = 720,
-  HEIGHT = 640,
-  FOOT_X = 360, // where the drawing's (0, 0), the foot of a tree, is on that canvas
-  FOOT_Y = 520;
-let paper = null;
+// Reuse one scratch surface per family. Canvas readback cost grows with area, even for
+// transparent pixels. The trim and edge check below still see the full drawing.
+const papers = new Map();
+let paper, WIDTH, HEIGHT, FOOT_X, FOOT_Y;
 export let cutSprites = 0; // drawings that reached the edge of the canvas: must stay 0 (checked by the tests)
 
 // Start a drawing: paint around (0, 0) on the returned context, then call finishSprite().
-export function startSprite() {
+export function startSprite(kind = 'landmark') {
+  [WIDTH, HEIGHT, FOOT_Y] = kind === 'tree' ? [224, 304, 264] : kind === 'brush' ? [320, 360, 264] : [720, 640, 520];
+  FOOT_X = WIDTH / 2;
+  paper = papers.get(kind);
   if (!paper) {
     const c = terrainCanvas(WIDTH, HEIGHT);
     paper = c.getContext('2d', { willReadFrequently: true });
+    papers.set(kind, paper);
   }
   paper.reset();
   paper.translate(FOOT_X, FOOT_Y);

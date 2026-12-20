@@ -1,4 +1,5 @@
 // The 60 Hz simulation tick: calls every system in order.
+import { tickScenery } from '../world/breakables.js';
 import { syncSupport } from '../world/elevation.js';
 import { releaseArrow } from '../player/abilities/ranger.js';
 import { tickEnemyShots } from '../combat/hazards.js';
@@ -68,6 +69,7 @@ export function update(dt) {
   for (const cow of cows)
     if (slots.some((s) => Math.abs(s.avatar.x - cow.x) < RESTS)) asPlayer(nearestAlive(cow), () => updateCow(cow, dt));
   if (!state.started || state.won) return;
+  tickScenery();
   for (const s of alivePlayers()) asPlayer(s, () => tickPlayerTimers(dt));
   for (const f of fights()) {
     f.update?.(dt);
@@ -132,6 +134,11 @@ export function update(dt) {
     asleep = (o) => !awake.some((p) => Math.abs(p.x - o.x) < RESTS && Math.abs(p.y - o.y) < RESTS),
     someoneOutside = awake.some((p) => !pocketAt(p.x, p.y));
   for (const en of enemies) {
+    if (en.practice) {
+      en.hit = Math.max(0, en.hit - dt);
+      en.slow = Math.max(0, (en.slow || 0) - dt);
+      continue;
+    }
     if (en.hp > 0 && en.stun > 0) continue;
     if (en.hp > 0 && en.ai?.state === 'idle' && en.kind !== 'soldier' && !en.everywhere && asleep(en)) continue;
     if (!someoneOutside && !pocketAt(en.x, en.y)) continue;

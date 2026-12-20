@@ -19,6 +19,14 @@ const E = (o) => ({
   ...o,
 });
 export const ROSTER = {
+  swarm: E({name:'Amber jacket',look:'hornet',style:'ember',size:0.9,level:10,seconds:3.5,speed:190,share:0.1,xp:3,coin:2,moves:['charge','bite']}),
+  skate: E({name:'Gale ray',look:'skate',style:'glass',level:12,seconds:4.5,speed:125,share:0.12,xp:4,coin:3,moves:['lance','blink','bite']}),
+  urchin: E({name:'Clinker shell',look:'urchin',style:'bull',level:14,seconds:4.2,speed:97,share:0.12,xp:4,coin:3,moves:['nova','stomp']}),
+  squall: E({name:'Scourwind',look:'squall',style:'grave',level:15,seconds:5.5,speed:105,share:0.13,xp:6,coin:3,moves:['pools','volley','bite']}),
+  matronHornet: E({name:'Chalkstripe',look:'queen',style:'sun',size:1.48,r:33,level:10,seconds:8,speed:158,share:0.14,every:1.76,xp:11,coin:5,moves:['lance','charge','pools','cleave']}),
+  ironLimpet: E({name:'Iron limpet',look:'limpet',style:'bone',size:1.58,r:34,level:13,seconds:9.5,speed:91,share:0.15,every:1.8,xp:13,coin:5,moves:['wave','shieldrush','stomp']}),
+  glassRam: E({name:'Furnace Ram',look:'kiln',style:'ember',size:1.5,r:32,level:15,seconds:12,speed:134,share:0.17,every:1.55,xp:17,coin:7,moves:['charge','sunfall','beam','cleave']}),
+  emptySuit: E({name:'The Hollow Pilot',look:'diver',style:'moon',size:1.45,r:31,level:18,seconds:18,speed:141,share:0.18,every:1.43,xp:27,coin:14,sight:510,moves:['gravewell','shieldrush','wave','lance','cleave']}),
   scuttler: E({
     name: 'Keel scuttler',
     look: 'crabber',

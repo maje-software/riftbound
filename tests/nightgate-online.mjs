@@ -59,7 +59,7 @@ try {
         shoreAction();
       });
   });
-  for (const [i, n] of [2, 3, 1].entries()) {
+  for (const [i, n] of [4, 5, 1].entries()) {
     await guest.waitForFunction(
       async (i) => {
         const { sea } = await import('/src/world/tide.js');

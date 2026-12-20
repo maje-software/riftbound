@@ -33,7 +33,7 @@ import { didDeed } from '../quests/journey.js';
 
 export function cameraRight() {
   return player.x > OVERWORLD_WIDTH + 4850
-    ? OVERWORLD_WIDTH + 15200
+    ? OVERWORLD_WIDTH + 24600
     : pocketAt(player.x, player.y)
       ? DUNGEON_BOUNDS.right
       : OVERWORLD_WIDTH;
@@ -42,11 +42,11 @@ export function dungeonInside(x, y) {
   return pocketAt(x, y) === 'verdant';
 }
 export const dungeonEntrance = { x: DUNGEON_GATE.x, y: DUNGEON_GATE.y },
-  dungeonStart = { x: DUNGEON_BOUNDS.left + 420, y: 4650 },
+  dungeonStart = { x: DUNGEON_BOUNDS.left + 1530, y: DUNGEON_BOUNDS.bottom - 390 },
   dungeonRooms = [
     {
-      x: DUNGEON_BOUNDS.left + 700,
-      y: 3650,
+      x: DUNGEON_BOUNDS.left + 810,
+      y: 4170,
       name: 'The Rootbound Gate',
       boss: 'Thornmaw',
       title: 'Thornmaw · The Living Bulwark',
@@ -55,8 +55,8 @@ export const dungeonEntrance = { x: DUNGEON_GATE.x, y: DUNGEON_GATE.y },
       damage: 34,
     },
     {
-      x: DUNGEON_BOUNDS.left + 1820,
-      y: 3000,
+      x: DUNGEON_BOUNDS.left + 2180,
+      y: 2680,
       name: 'The Elemental Confluence',
       boss: 'Veyra',
       title: 'Veyra · Heart of the Tempest',
@@ -65,8 +65,8 @@ export const dungeonEntrance = { x: DUNGEON_GATE.x, y: DUNGEON_GATE.y },
       damage: 42,
     },
     {
-      x: DUNGEON_BOUNDS.left + 2950,
-      y: 3650,
+      x: DUNGEON_BOUNDS.right - 820,
+      y: 4170,
       name: 'The Elderheart',
       boss: 'Auralon',
       title: 'Auralon · The Antlered Warden',
@@ -75,7 +75,39 @@ export const dungeonEntrance = { x: DUNGEON_GATE.x, y: DUNGEON_GATE.y },
       damage: 48,
     },
   ];
+export const dungeonShrines = [
+  { x: DUNGEON_BOUNDS.left + 640, y: 2630, name: 'The Old Root', gift: '−30% ground damage', color: '#a3ee98' },
+  { x: DUNGEON_BOUNDS.right - 640, y: 2630, name: 'The Still Eye', gift: '−22% bolt speed', color: '#84edff' },
+  {
+    x: DUNGEON_BOUNDS.right - 1450,
+    y: DUNGEON_BOUNDS.bottom - 640,
+    name: 'The Honeycomb',
+    gift: '25% healing after each wing',
+    color: '#ffce66',
+  },
+];
+// Both the painted glades and their charts follow these same winding routes.
+function trail(u, v, detour, i) {
+  const n = Math.ceil(Math.hypot(v.x - u.x, v.y - u.y) / 32),
+    a = Math.atan2(v.y - u.y, v.x - u.x),
+    pts = [];
+  for (let j = 0; j <= n; j++) {
+    const t = j / n,
+      m = Math.sin(t * Math.PI) * Math.sin(t * 5 + i) * 158;
+    pts.push([u.x * (1 - t) + v.x * t - m * Math.sin(a), u.y * (1 - t) + v.y * t + m * Math.cos(a)]);
+  }
+  return { pts, detour };
+}
+export const dungeonTrails = dungeonRooms.flatMap((room, i) => [
+  trail(i ? dungeonRooms[i - 1] : dungeonStart, room, false, i),
+  trail(room, dungeonShrines[i], true, i + 1.2),
+]);
+const shrineAt = () =>
+  dungeon.mode === 'ready'
+    ? dungeonShrines.findIndex((q, i) => !(dungeon.seeds & (1 << i)) && Math.hypot(player.x - q.x, player.y - q.y) < 136)
+    : -1;
 export const dungeon = {
+  seeds: 0,
   active: false,
   run: 0,
   stage: 0,
@@ -112,7 +144,16 @@ export function dungeonReset() {
   for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].dungeonMob) enemies.splice(i, 1);
   for (const arr of [projectiles, enemyShots, stormZones, pickups])
     for (let i = arr.length - 1; i >= 0; i--) if (dungeonInside(arr[i].x, arr[i].y)) arr.splice(i, 1);
-  Object.assign(dungeon, { active: false, stage: 0, mode: 'idle', hazards: [], empty: 0, subtitle: '', subtitleUntil: 0 });
+  Object.assign(dungeon, {
+    active: false,
+    seeds: 0,
+    stage: 0,
+    mode: 'idle',
+    hazards: [],
+    empty: 0,
+    subtitle: '',
+    subtitleUntil: 0,
+  });
 }
 // Four Covenant Wardens stand outside the gate: two with spears in front, two archers behind them.
 export function placeGateGuards() {
@@ -174,7 +215,7 @@ export function dungeonInteract() {
     }
     dungeonTeleport(dungeonStart.x, dungeonStart.y);
     progress().waypoints.includes('verdant') || progress().waypoints.push('verdant');
-    toast('THE VERDANT COVENANT · ENTERED INSTANCE');
+    toast('FOLLOW THE IVY NORTH · FIND THREE OPTIONAL GROVE BLESSINGS');
     return true;
   }
   if (
@@ -185,6 +226,14 @@ export function dungeonInteract() {
     dungeonTeleport(wp.x, wp.y);
     toast('RETURNED TO THE HOLLOW');
     if (!dungeonParty().length) dungeonReset();
+    return true;
+  }
+  const index = shrineAt();
+  if (index >= 0) {
+    const q = dungeonShrines[index];
+    dungeon.seeds |= 1 << index;
+    dungeonBroadcast(q.name.toUpperCase() + ' · PARTY ' + q.gift.toUpperCase());
+    for (const s of dungeonParty()) asPlayer(s, () => emit({ type: 'sfx', name: 'heal' }));
     return true;
   }
   const r = dungeonRooms[dungeon.stage];
@@ -199,6 +248,8 @@ export function dungeonHint() {
   if (!dungeonInside(player.x, player.y)) return '';
   if (Math.hypot(player.x - dungeonStart.x, player.y - dungeonStart.y) < 100) return 'E · LEAVE DUNGEON';
   if (dungeon.mode === 'complete') return 'E · RETURN VIA ELDERHEART OR ENTRANCE';
+  const shrine = dungeonShrines[shrineAt()];
+  if (shrine) return 'E · ' + shrine.name.toUpperCase() + ' · ' + shrine.gift.toUpperCase();
   const r = dungeonRooms[dungeon.stage];
   return dungeon.mode === 'ready' && r && Math.hypot(player.x - r.x, player.y - r.y) < 180
     ? 'E · AWAKEN ' + r.name.toUpperCase()
@@ -258,9 +309,10 @@ function dungeonBroadcast(text, voice = -1) {
 }
 export function dungeonMark(x, y, r, damage, kind) {
   if (dungeon.hazards.length >= 30) return;
-  dungeon.hazards.push(spawnHazard({ x, y, r, damage, kind, age: 0, hit: false }));
+  dungeon.hazards.push(spawnHazard({ x, y, r, damage: dungeon.seeds & 1 ? damage * 0.7 : damage, kind, age: 0, hit: false }));
 }
 function dungeonShot(e, a, v, damage) {
+  if (dungeon.seeds & 2) v *= 0.78;
   if (enemyShots.length < 180)
     enemyShots.push(
       enemyShot(
@@ -331,7 +383,25 @@ export function updateDungeonMob(e, dt) {
       ),
       py = clamp(player.y + Math.sin(player.face) * player.walkBlend * 72, DUNGEON_BOUNDS.top + 30, DUNGEON_BOUNDS.bottom - 30);
     e.pattern = (e.pattern || 0) + 1;
-    if (e.wing === 0) {
+    if (e.wing === 0 && e.pattern % 2 === 0) {
+      // Root fork. Step across one of the gaps opening between the prongs.
+      for (const angle of [a - 0.49, a, a + 0.49])
+        for (let k = 1; k <= 4 + phase; k++) {
+          dungeonMark(e.x + Math.cos(angle) * 104 * k, e.y + Math.sin(angle) * 104 * k, 51, damage, 'root');
+        }
+    } else if (e.wing === 1 && e.pattern % 2 === 0) {
+      // The eye of Veyra's cyclone stays safe. The eye follows the last predicted position.
+      for (let k = 0; k < 10; k++) {
+        const q = (k * Math.PI) / 5;
+        dungeonMark(px + Math.cos(q) * 156, py + Math.sin(q) * 156, 56, damage, 'storm');
+      }
+    } else if (e.wing === 2 && e.pattern % 3 === 0) {
+      // Auralon binds a cross of flowers to the predicted position, rotated with every cast.
+      for (let k = -5; k <= 5; k++)
+        for (const q of [e.pattern, e.pattern + Math.PI * 0.5])
+          if (k || q === e.pattern)
+            dungeonMark(px + Math.cos(q) * k * 96, py + Math.sin(q) * k * 96, 52 + phase, damage, 'bloom');
+    } else if (e.wing === 0) {
       for (let k = 0; k < 3 + phase; k++)
         dungeonMark(px + Math.cos(k * 2.4) * k * 34, py + Math.sin(k * 2.4) * k * 34, 52 + phase * 8, damage, 'root');
     } else if (e.wing === 1) {
@@ -359,6 +429,7 @@ export function dungeonKill(e) {
   for (const s of dungeonParty())
     asPlayer(s, () => {
       if (state.dead || Math.hypot(player.x - e.x, player.y - e.y) > 1400) return;
+      if (dungeon.seeds & 4) player.hp = Math.min(player.max, player.hp + player.max * 0.25);
       gainXp(30 + e.wing * 15);
       grantCurrency('coin', 12 + e.wing * 6);
       grantCurrency('hide', 4 + e.wing);

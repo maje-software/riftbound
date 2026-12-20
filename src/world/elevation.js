@@ -1,10 +1,11 @@
 // Ground-plane support geometry. Heights are in world units, independent of the camera and of flight altitude.
+import { shelfZ, rockFace } from './scarps.js';
 import { landZ } from './landforms.js';
 
 // The old flight-only rock towers have a walkable crown inside a solid ring.
 const crowns = new Map();
 export function registerLedge(o) {
-  const top = { ...o, z: landZ(o.x, o.y) + 100 };
+  const top = { ...o, z: shelfZ(o.x, o.y, landZ(o.x, o.y)) + 100 };
   for (let i = Math.floor((o.x - o.r) / 512); i <= Math.floor((o.x + o.r) / 512); i++)
     for (let j = Math.floor((o.y - o.r) / 512); j <= Math.floor((o.y + o.r) / 512); j++) {
       const key = i + j * 256;
@@ -17,70 +18,70 @@ export function ledgeAt(x, y) {
   if (bucket) for (const o of bucket) if ((x - o.x) ** 2 + (y - o.y) ** 2 < o.r ** 2) return o;
 }
 export function terrainZ(x, y) {
-  return ledgeAt(x, y)?.z ?? landZ(x, y);
+  return ledgeAt(x, y)?.z ?? shelfZ(x, y, landZ(x, y));
 }
 export const MAX_SLOPE = 0.45,
   MAX_STEP = 12;
 const BODY_HEIGHT = 54,
   STRIDE = 5;
-export const causeway = { x: 32900, y: 19620, w: 1200, h: 160 };
+export const causeway = { x: 65800, y: 39320, w: 1200, h: 160 };
 export const shore = [
-  [33920, 19270],
-  [34050, 19200],
-  [34150, 19030],
-  [34400, 19010],
-  [34560, 18835],
-  [34810, 18885],
-  [34980, 19000],
-  [35250, 18940],
-  [35410, 18965],
-  [35550, 18835],
-  [35750, 18895],
-  [35910, 19090],
-  [36190, 19180],
-  [36255, 19350],
-  [36345, 19550],
-  [36300, 19930],
-  [36190, 20160],
-  [36220, 20330],
-  [36145, 20510],
-  [35930, 20660],
-  [35995, 20890],
-  [36110, 21020],
-  [36030, 21380],
-  [35835, 21570],
-  [35560, 21610],
-  [35430, 21520],
-  [35270, 21555],
-  [35040, 21740],
-  [34810, 21785],
-  [34530, 21625],
-  [34310, 21640],
-  [34180, 21470],
-  [34150, 21170],
-  [34200, 21010],
-  [34040, 20870],
-  [34025, 20580],
-  [34115, 20490],
-  [34150, 20315],
-  [34000, 20205],
-  [33935, 20005],
-  [33920, 19750],
-  [33900, 19510],
+  [66820, 38970],
+  [66950, 38900],
+  [67050, 38730],
+  [67300, 38710],
+  [67460, 38535],
+  [67710, 38585],
+  [67880, 38700],
+  [68150, 38640],
+  [68310, 38665],
+  [68450, 38535],
+  [68650, 38595],
+  [68810, 38790],
+  [69090, 38880],
+  [69155, 39050],
+  [69245, 39250],
+  [69200, 39630],
+  [69090, 39860],
+  [69120, 40030],
+  [69045, 40210],
+  [68830, 40360],
+  [68895, 40590],
+  [69010, 40720],
+  [68930, 41080],
+  [68735, 41270],
+  [68460, 41310],
+  [68330, 41220],
+  [68170, 41255],
+  [67940, 41440],
+  [67710, 41485],
+  [67430, 41325],
+  [67210, 41340],
+  [67080, 41170],
+  [67050, 40870],
+  [67100, 40710],
+  [66940, 40570],
+  [66925, 40280],
+  [67015, 40190],
+  [67050, 40015],
+  [66900, 39905],
+  [66835, 39705],
+  [66820, 39450],
+  [66800, 39210],
 ];
 function surface(id, kind, x, y, w, h, axis = '', steps = 0) {
   const z = 120;
   return { id, kind, x, y, w, h, z, axis, steps, slope: axis ? z / (axis === 'N' ? h : w) : 0 };
 }
 export const surfaces = [
-  surface('west', 'plateau', 34450, 19450, 450, 600),
-  surface('east', 'plateau', 35420, 19450, 450, 600),
-  surface('bridge', 'bridge', 34900, 19620, 520, 160),
-  surface('ramp', 'ramp', 34070, 19610, 380, 180, 'E'),
-  surface('hill', 'hill', 34500, 20050, 340, 850, 'N'),
-  surface('stairs', 'stairs', 35550, 20050, 190, 280, 'N', 12),
-  surface('steep', 'steep', 35870, 19610, 300, 180, 'W'),
-  surface('scree', 'scree', 35870, 19860, 150, 150, 'W'),
+  surface('west', 'plateau', 67350, 39150, 450, 600),
+  surface('east', 'plateau', 68320, 39150, 450, 600),
+  surface('bridge', 'bridge', 67800, 39320, 520, 160),
+  surface('ramp', 'ramp', 66970, 39310, 380, 180, 'E'),
+  surface('hill', 'hill', 67400, 39750, 340, 850, 'N'),
+  surface('stairs', 'stairs', 68450, 39750, 190, 280, 'N', 12),
+  surface('steep', 'steep', 68770, 39310, 300, 180, 'W'),
+  surface('scree', 'scree', 68770, 39560, 150, 150, 'W'),
 ];
 const byId = new Map(surfaces.map((s) => [s.id, s]));
 export const isDeck = (id) => id === 'bridge';
@@ -88,13 +89,13 @@ function wall(id, x, y, w, h, z, height) {
   return { id, x, y, w, h, z, height };
 }
 export const walls = [
-  wall('quay', 34850, 20500, 230, 36, 0, 82),
-  wall('battlement', 34530, 19515, 196, 28, 120, 68),
-  wall('pier', 35260, 19668, 40, 64, 0, 65),
-  wall('cloister', 35280, 20870, 340, 42, 0, 102),
-  wall('arcade', 35780, 20870, 110, 42, 0, 102),
-  wall('return', 35848, 20912, 42, 330, 0, 76),
-  wall('garden', 35280, 21200, 270, 42, 0, 76),
+  wall('quay', 67750, 40200, 230, 36, 0, 82),
+  wall('battlement', 67430, 39215, 196, 28, 120, 68),
+  wall('pier', 68160, 39368, 40, 64, 0, 65),
+  wall('cloister', 68180, 40570, 340, 42, 0, 102),
+  wall('arcade', 68680, 40570, 110, 42, 0, 102),
+  wall('return', 68748, 40612, 42, 330, 0, 76),
+  wall('garden', 68180, 40900, 270, 42, 0, 76),
 ];
 const clamp = (t, a = 0, b = 1) => Math.max(a, Math.min(b, t));
 export function contains(s, x, y, pad = 0) {
@@ -108,12 +109,12 @@ function segmentSq(x, y, ax, ay, bx, by) {
 }
 // A broad phase avoids searching the coastline elsewhere in the world. Positive margin expands the footprint.
 export function inTrialBounds(x, y, pad = 0) {
-  return x >= 32900 - pad && x <= 36350 + pad && y >= 18800 - pad && y <= 21800 + pad;
+  return x >= 65800 - pad && x <= 69250 + pad && y >= 38500 - pad && y <= 41500 + pad;
 }
 export function isTrial(x, y, pad = 0) {
   if (!inTrialBounds(x, y, pad)) return false;
   if (contains(causeway, x, y, pad)) return true;
-  if (x < 33900 - pad) return false;
+  if (x < 66800 - pad) return false;
   let inside = false;
   for (let i = 0, j = shore.length - 1; i < shore.length; j = i++) {
     const [ax, ay] = shore[j],
@@ -133,7 +134,7 @@ export function surfaceZ(s, x, y) {
 export function surfaceAt(x, y, id = '') {
   const preferred = byId.get(id);
   if (preferred && contains(preferred, x, y)) return preferred;
-  if (x < 34070 || x > 36170 || y < 19450 || y > 20900) return null;
+  if (x < 66970 || x > 69070 || y < 39150 || y > 40600) return null;
   return surfaces.find((s) => s.kind !== 'bridge' && contains(s, x, y)) || null;
 }
 function support(x, y, id) {
@@ -142,7 +143,7 @@ function support(x, y, id) {
     x,
     y,
     z: surfaceZ(s, x, y),
-    surfaceId: s?.id || (contains(causeway, x, y) && x < 33950 ? 'causeway' : isTrial(x, y) ? 'strand' : ''),
+    surfaceId: s?.id || (contains(causeway, x, y) && x < 66850 ? 'causeway' : isTrial(x, y) ? 'strand' : ''),
   };
 }
 const last = new WeakMap();
@@ -219,9 +220,10 @@ edges.sort((a, b) => Number(b.owner === 'scree') - Number(a.owner === 'scree'));
 export const solidEdges = edges;
 function obstruction(p, r) {
   const { x, y, z, surfaceId: id } = p;
+  if (rockFace(x, y, r)) return 'cliff';
   const s = byId.get(id);
   if (s && s.slope > MAX_SLOPE) return 'slope';
-  if (id && x >= 33000 && !isTrial(x, y, -r)) return 'shore';
+  if (id && x >= 65900 && !isTrial(x, y, -r)) return 'shore';
   for (const wall of walls) {
     if (z >= wall.z + wall.height || z + BODY_HEIGHT <= wall.z) continue;
     const dx = x - clamp(x, wall.x, wall.x + wall.w),
@@ -244,14 +246,14 @@ function sample(prev, x, y, r) {
   let id = prev.surfaceId;
   if ((id === 'west' || id === 'east') && contains(byId.get('bridge'), x, y)) id = 'bridge';
   const dest = support(x, y, id);
-  if (!dest.surfaceId && prev.surfaceId && x >= 33000) return 'shore';
+  if (!dest.surfaceId && prev.surfaceId && x >= 65900) return 'shore';
   const a = prev.surfaceId,
     b = dest.surfaceId;
   if (a !== b) {
     if (byId.has(a) || byId.has(b)) {
       if (!gates.some((g) => ((g.a === a && g.b === b) || (g.a === b && g.b === a)) && touches(g, x, y, STRIDE + 0.01)))
         return 'cliff';
-    } else if ((!a || !b) && x >= 33000) return 'shore';
+    } else if ((!a || !b) && x >= 65900) return 'shore';
   }
   const stop = obstruction(dest, r);
   if (stop) return stop;

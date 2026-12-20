@@ -1,4 +1,5 @@
 // Ground effects of abilities: Earthshatter, War Banner, Bone Graves, Consecration, Rain of Arrows, Meteor, Smoke Bomb.
+import { smashArea } from '../world/breakables.js';
 import { burst, gameSfx, shakeAtLeast } from '../core/events.js';
 import { alivePlayers, ownerOf } from '../core/party.js';
 import { closeEnough, canReach, groundPoint } from '../combat/altitude.js';
@@ -14,7 +15,7 @@ export function addZone(style, x, y, radius, duration, extra) {
 const ZONES = {
   // Five eruptions running away from the warrior.
   quake(z) {
-    while (!z.stopped && z.done < 5 && z.age >= 0.06 + z.done * 0.09) {
+    while (!z.stopped && (z.done + 1) * 64 <= (z.reach || 320) && z.age >= 0.06 + z.done * 0.09) {
       const n = z.done + 1,
         x = z.x + z.dx * n * 64,
         y = z.y + z.dy * n * 64,
@@ -26,6 +27,7 @@ const ZONES = {
         break;
       }
       z.done++;
+      smashArea(next, z.radius, 2);
       for (const t of foesNear(x, y, z.radius, true, next)) {
         if (z.hit.includes(eidOf(t))) continue;
         z.hit.push(eidOf(t));
@@ -53,12 +55,17 @@ const ZONES = {
   // Arrows fall all over the circle, a volley every 0.4 s.
   arrows(z) {
     if (!due(z, 0.4)) return;
+    if (!z.battered) {
+      smashArea(z, z.radius, 2);
+      z.battered = true;
+    }
     for (const t of foesNear(z.x, z.y, z.radius, true, z)) strike(t, z.damage * 0.4, 1);
   },
   meteor(z) {
     if (z.age < z.delay) return;
     if (!z.landed) {
       z.landed = true;
+      smashArea(z, z.radius, 2, true);
       z.tickIn = 1;
       for (const t of foesNear(z.x, z.y, z.radius, true, z)) {
         strike(t, z.damage, 2);

@@ -1,4 +1,5 @@
 // One depth-sorted pass for all upright scenery on the ground (trees, wild decor, mountains, Emberwatch's houses…):
+import {shelfZ} from '../world/scarps.js';
 // whatever stands lower on the screen (a larger y at its foot) is drawn over what stands behind it, whatever kind it is.
 // A source registers once, in its setup…(): depthSource((add) => { for each thing in view: add(footY, paint, thing) }).
 // paint(thing) draws it. People, creatures and players are drawn after this pass, so they are always on top.
@@ -28,7 +29,7 @@ export function drawDepth() {
   const list = items.slice(0, count).sort(byFoot);
   for (const [footY, paint, thing] of list) {
     ctx.save();
-    if (Number.isFinite(thing?.x)) ctx.translate(0, -landZ(thing.x, footY));
+    if (Number.isFinite(thing?.x)) ctx.translate(0, -shelfZ(thing.x,footY,landZ(thing.x, footY)));
     paint(thing);
     ctx.restore();
   }

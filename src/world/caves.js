@@ -1,4 +1,6 @@
 // The Underroads: cave mouths, halls, tunnels, chasms, crystal veins and what lives down there. Under the ground map (+DEEP).
+import { chasms as fractures } from './chasms.js';
+import { harbourGround } from './harbours.js';
 import { DEEP, far, world } from '../core/constants.js';
 import { clamp } from '../core/math.js';
 import { worldSeed } from '../core/seed.js';
@@ -122,7 +124,7 @@ function dig(a, b, half, rng, wild) {
 export function setupCaves() {
   const rng = createRng(deriveSeed(worldSeed, 'caves'));
   for (const [name, x, y] of MOUTHS) {
-    const spot = freeSpot(far(x), far(y), 80);
+    const spot = freeSpot(far(x), far(y), 80, (u, v, r) => !harbourGround(u, v, r));
     mouths.push({ name, ...spot });
     halls.push({ x: spot.x, y: spot.y + DEEP, r: 230, seed: rng() * 99, kind: 'entrance', name });
   }
@@ -158,7 +160,7 @@ export function setupCaves() {
     if (h.kind !== 'entrance') {
       const at = h.kind === 'lake' ? onFoot() : { x: h.x, y: h.y - 30 };
       chests.push({ ...at, rarity: vault ? 'Rare' : 'Common', opened: false, legacyId });
-      const hard = 1 + h.x / 24000;
+      const hard = 1 + h.x / 48000;
       for (let k = 0; k < (vault ? 1 : 4); k++) {
         const p = onFoot(),
           kind = vault ? 'crystalGolem' : k % 2 ? 'gloomSeer' : 'caveCrawler',
@@ -193,7 +195,7 @@ export function setupCaves() {
       const [x, y] = pair;
       for (const side of [-1, 1])
         enemies.push(
-          guardMob('caveCrawler', x + side * 34, y + side * 12, Math.round(230 * (1 + x / 24000)), {
+          guardMob('caveCrawler', x + side * 34, y + side * 12, Math.round(230 * (1 + x / 48000)), {
             damage: 19,
             respawnDelay: 70,
           }),
@@ -201,9 +203,32 @@ export function setupCaves() {
     }
   });
   digBellRoad();
+  digShafts();
+}
+// Spatial buckets only for scenery that is stationary during the placement pass.
+// Never scan the entire new forest for each candidate outside a cave.
+const placement = new WeakMap();
+function occupied(list, x, y, radius) {
+  let grid = placement.get(list);
+  if (!grid || grid.sizeAtBuild !== list.length) {
+    grid = new Map();
+    for (const a of list) {
+      const k = (a.x >> 9) + (a.y >> 9) * 512;
+      if (!grid.has(k)) grid.set(k, []);
+      grid.get(k).push(a);
+    }
+    grid.sizeAtBuild = list.length;
+    placement.set(list, grid);
+  }
+  for (let row = (y - radius) >> 9; row <= (y + radius) >> 9; row++)
+    for (let col = (x - radius) >> 9; col <= (x + radius) >> 9; col++) {
+      const bucket = grid.get(col + row * 512);
+      if (bucket?.some((a) => (a.x - x) ** 2 + (a.y - y) ** 2 < radius * radius)) return true;
+    }
+  return false;
 }
 // The nearest place to (x, y) with nothing within `pad`: no tree, water, road, landmark or enemy camp.
-export function freeSpot(x, y, pad) {
+export function freeSpot(x, y, pad, allowed = null) {
   for (let i = 0; i < 2500; i++) {
     const a = i * 2.39996,
       r = Math.sqrt(i) * 34,
@@ -211,12 +236,13 @@ export function freeSpot(x, y, pad) {
     if (
       q.y > 300 &&
       q.y < world.h - 300 &&
+      (!allowed || allowed(q.x, q.y, pad)) &&
       worldClear(q.x, q.y, 260) &&
       landClear(q.x, q.y, pad + 30) &&
       [0, 1, 2, 3, 4, 5, 6, 7].every((k) => !collides(q.x + Math.cos(k * 0.785) * pad, q.y + Math.sin(k * 0.785) * pad, 30)) &&
       // Also no tree just south of it, whose crown would hide it.
-      !trees.some((t) => Math.hypot(t.x - q.x, t.y - q.y - 70) < pad + 120) &&
-      !wildDecor.some((t) => Math.hypot(t.x - q.x, t.y - q.y) < pad + 50) &&
+      !occupied(trees, q.x, q.y + 70, pad + 120) &&
+      !occupied(wildDecor, q.x, q.y, pad + 50) &&
       !chests.some((t) => Math.hypot(t.x - q.x, t.y - q.y) < pad + 150) &&
       !enemies.some((t) => Math.hypot(t.homeX - q.x, t.homeY - q.y) < pad + 10) &&
       !mouths.some((t) => Math.hypot(t.x - q.x, t.y - q.y) < pad + 300) &&
@@ -242,7 +268,15 @@ function digBellRoad() {
     [20800, 15870, 525, 'pearl'],
     [16540, 17050, 510, 'silk'],
     [18800, 18000, 660, 'choir'],
-  ].map(([x, y, r, style], i) => ({ x, y: y + DEEP, r, style, name: lowerNames[i], seed: 16 * i + 18, kind: 'grotto' }));
+  ].map(([x, y, r, style], i) => ({
+    x: 2 * x,
+    y: 2 * y + DEEP,
+    r,
+    style,
+    name: lowerNames[i],
+    seed: 16 * i + 18,
+    kind: 'grotto',
+  }));
   halls.push(...south);
   const [hub, fire, shell, silk, organ] = south;
   const rng = createRng(deriveSeed(worldSeed, 'bell road'));
@@ -266,5 +300,37 @@ function digBellRoad() {
       const a = 2.095 * j + 0.4 * i;
       veins.push({ id: 'forge-' + i + '-' + j, x: h.x + Math.cos(a) * h.r * 0.67, y: h.y + Math.sin(a) * h.r * 0.67 });
     }
+  }
+}
+
+// The lift opens into a shelf at the bottom of the cut. Walk around the dark
+// centre to mine the crystal seam or follow the old haul road to a known hall.
+function digShafts() {
+  const rng = createRng(deriveSeed(worldSeed, 'haul roads'));
+  for (const [i, [name, x, y, destination, tint]] of [
+    ['The Rootwell', 17500, 12440, 'The Copper Steps', '#9dffca'],
+    ['The Rime Cage', 35260, 29630, 'The Ember Loom', '#96ecff'],
+    ['The Glowspindle', 54230, 18150, 'Choir of Crystals', '#f9aaff'],
+  ].entries()) {
+    const cut = fractures.find((c) => c.x === x && c.y === y);
+    const anchor = cut.south[cut.n / 2][1];
+    const m = { x, y: Math.ceil(anchor) + 65, name, tint, destination };
+    mouths.push(m);
+    const h = { x, y: m.y + DEEP, r: 470, kind: 'entrance', name, seed: 7 + i * 5 };
+    halls.push(h);
+    const link = halls.find((a) => a.name === destination);
+    dig(h, link, 105, rng, 230);
+    chasms.push({ x, y: h.y - 185, r: 114 });
+    for (const side of [-1, 1]) {
+      veins.push({ x: x + side * 213, y: h.y - 155, id: 'abyss-' + i + '-' + side });
+      enemies.push(
+        guardMob(side < 0 ? 'gloomSeer' : 'caveCrawler', x + side * 265, h.y + 88, 380 + 115 * i, {
+          damage: 16 + 3 * i,
+          respawnDelay: 90,
+          ...(side < 0 ? { range: 210, shotCd: 1.5 } : {}),
+        }),
+      );
+    }
+    chests.push({ x, y: h.y + 246, rarity: 'Common', opened: false, legacyId: 4200 + i });
   }
 }

@@ -1,10 +1,11 @@
 // Weapon arts, and what the final branch of each ability does (chosen with talents). The host owns costs and hits.
+import { cue } from './cues.js';
 import { closeEnough } from '../combat/altitude.js';
 import { orders, pieceCount } from '../items/regalia.js';
 import { summon } from './minions.js';
 import { specOf } from './talents.js';
 import { asPlayer, gear, player, slots, state } from '../core/state.js';
-import { toast, burst, gameSfx } from '../core/events.js';
+import { toast, burst } from '../core/events.js';
 import { airborne } from './flight.js';
 import { dismount } from './mounts.js';
 import { flashFx, foesNear, shoot, strike, stun, slow } from './strike.js';
@@ -75,6 +76,7 @@ export function useArt() {
   if (player.energy < 14) return toast('NEED 14 EMBER');
   if (player.mount || player.mounting > 0) dismount();
   player.artReady = state.time + cd;
+  cue(5);
   player.energy -= 14;
   player.swordSwing = 0.24;
   player.swordAim = player.face;
@@ -90,7 +92,6 @@ export function useArt() {
     }
     if (k === 'hammer') receiveHealing(Math.min(3, group.length) * 0.06 * player.max);
     burst(player.x, player.y, k === 'axe' ? '#ff9c3e' : '#71ecff', 25);
-    gameSfx('slam');
   } else {
     const shot = (off, mul, extras = {}) =>
       shoot(player.face + off, 670, { life: 1, r: 11, damage: d * mul, skill: 0, ...extras });
@@ -101,7 +102,6 @@ export function useArt() {
     if (k === 'staff') for (let i = -1; i <= 1; i++) shot(i * 0.42, 0.72, { splash: 92, homing: 4 });
     if (k === 'skull') shot(0, 1.35, { homing: 5, poison: d * 0.28, poisonFor: 4, r: 16 });
     if (k === 'sword') shot(0, 1.85, { splash: 128, r: 24, bloodBlade: true });
-    gameSfx('iceslash');
   }
   toast(name.toUpperCase());
 }
@@ -154,6 +154,11 @@ export function primaryEcho() {
 export function extraCast(i, path, from) {
   if (!path) return;
   const { x, y, z } = from;
+  if (i === 0 && path === 1 && player.classId === 'warrior') {
+    for (const t of foesNear(x, y, 120, false, from, 'melee')) strike(t, player.shotDamage * 0.44, 0);
+    flashFx('shout', x, y, 120, 0.25, { z });
+    return;
+  }
   if (i === 0 || i === 2) {
     if (path === 1)
       for (const a of [-0.32, 0.32])
@@ -165,7 +170,6 @@ export function extraCast(i, path, from) {
           homing: i === 2 ? 5 : 0,
         });
     else if (i === 0) player.energy = Math.min(100, player.energy + 2);
-    else state.skillCooldowns[i] *= 0.75;
   }
   if (i === 1) {
     for (const t of foesNear(x, y, 180, false, from))
@@ -177,11 +181,9 @@ export function extraCast(i, path, from) {
     if (path === 1) receiveHealing(player.max * 0.08);
     else player.energy = Math.min(100, player.energy + 10);
   }
-  if (i === 4) {
-    if (path === 1) {
-      for (const t of foesNear(x, y, 108, false, from)) stun(t, 1);
-      flashFx('arcane', x, y, 108, 0.35, { z });
-    } else state.skillCooldowns[i] *= 0.7;
+  if (i === 4 && path === 1) {
+    for (const t of foesNear(x, y, 108, false, from)) stun(t, 1);
+    flashFx('arcane', x, y, 108, 0.35, { z });
   }
 }
 

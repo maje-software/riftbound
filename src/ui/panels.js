@@ -4,13 +4,13 @@ import { itemArt, talentSummary, talentWindow } from './icons.js';
 import { arts, weaponType } from '../player/armory.js';
 import { clearInput, queueAction } from '../core/actions.js';
 import { bag, gear, lootState, player, state, localSlot } from '../core/state.js';
-import { rarityColors } from '../items/gear.js';
-import { canPay } from '../items/loot.js';
+import { rarityColors, equipmentBases } from '../items/gear.js';
+import './shop.css';
 import { costText, offers } from '../items/shop.js';
 import { VENDORS, canAfford } from '../items/vendors.js';
 import { classOf, raceOf } from '../player/origins.js';
 import { collection } from './armours.js';
-import { statLine, sheetTotals as statTotals } from '../player/progress.js';
+import { attackSpeedFromLevel, recoveryTime, statLine, sheetTotals as statTotals } from '../player/progress.js';
 import { frontTab } from './frontierPanel.js';
 
 export let activePanel = null;
@@ -153,6 +153,12 @@ export function renderBag() {
     .join('');
 }
 export function renderGear() {
+  document.getElementById('kitName').textContent = localSlot?.name || 'Wanderer';
+  const level = document.getElementById('kitLevel');
+  level.textContent = player.level;
+  level.setAttribute('aria-label', 'Level ' + player.level);
+  document.querySelector('#kitBag span').textContent = ' · ' + prettyKey('b');
+  document.querySelector('#closeCharacter span').textContent = ' · ' + prettyKey('c');
   const label = document.getElementById('originSummary');
   if (label) label.textContent = player.classId ? raceOf().name + ' · ' + classOf().name : 'Legacy wanderer';
 
@@ -172,31 +178,34 @@ export function renderGear() {
     const slot = el.dataset.slot,
       it = gear[slot];
     el.dataset.label = labels[slot];
-    const detail = itemTooltip(it, labels[slot]);
+    const detail = itemTooltip(it && { equipSlot: slot, ...it }, labels[slot]);
     el.classList.toggle('empty', !it);
     el.dataset.tooltip = detail;
     el.setAttribute('aria-label', detail.replace(/\n/g, ' '));
-    el.innerHTML = `<span class="item-icon">${it ? itemArt(it, slot) : '＋'}</span>`;
-    el.style.borderColor = it?.rarity ? rarityColors[it.rarity] : '';
+    el.innerHTML = `<span class="item-icon">${itemArt(it || { rarity: 'Poor' }, slot)}</span>`;
+    el.style.setProperty('--gear-rim', rarityColors[it?.rarity] || '#526278');
   });
   document.getElementById('itemHoverTip').style.display = 'none';
   const totals = statTotals();
+  totals.interval = recoveryTime(0, 1 + totals.haste / 100).toFixed(2);
   const title = {
+    interval: 'Attack interval',
     vitality: 'Health',
     attack: 'Attack',
+    defense: 'Armour',
+    strength: 'Strength',
+    agility: 'Agility',
+    intellect: 'Intellect',
+    spirit: 'Spirit',
     crit: 'Critical chance',
     haste: 'Haste',
     leech: 'Lifesteal',
     damage: 'Damage',
     healing: 'Healing power',
     reduction: 'Damage reduction',
-    defense: 'Armour',
-    strength: 'Strength',
-    agility: 'Agility',
-    intellect: 'Intellect',
-    spirit: 'Spirit',
   };
   const details = {
+    interval: `Seconds between primary attacks. A shorter interval means faster attacks. Level ${player.level} grants +${attackSpeedFromLevel()}% attack speed. Levels 2–60 each add 1%. Haste and talents stack. Minimum 0.24 s.`,
     vitality: 'Maximum health, including equipment and talents.',
     attack: 'Base damage before ability multipliers, damage bonuses and critical hits.',
     crit: 'Chance to land a critical hit. Base critical damage is 160%. Chance caps at 65%.',
@@ -212,33 +221,27 @@ export function renderGear() {
       'Mage and Necromancer • +1% damage per point and +1% haste for every 4 points. Hemomancer gains +1% damage per point.',
     spirit: '+2% healing per point. Hemomancer also gains +1% damage per point, Necromancer gains +1% lifesteal.',
   };
-  document.getElementById('characterStats').innerHTML = Object.entries(title)
-    .filter(([k]) => k in totals)
-    .map(
-      ([k, n]) =>
-        `<div class="char-stat" data-tooltip="${n} · ${details[k]}"><span>${n}</span><b>${totals[k]}${['crit', 'haste', 'damage', 'healing', 'leech', 'reduction'].includes(k) ? '%' : ''}</b></div>`,
-    )
-    .join('');
-  const set = collection();
-  if (set?.n)
-    document
-      .getElementById('characterStats')
-      .insertAdjacentHTML(
-        'beforeend',
-        '<div class="orderNote"><strong>' +
-          set.name +
-          ' · ' +
-          set.n +
-          '/4</strong> &nbsp; <span class="' +
-          (set.n >= 2 ? 'unlocked' : '') +
-          '">2 · ' +
-          set.pair +
-          '</span><br><span class="' +
-          (set.n >= 4 ? 'unlocked' : '') +
-          '">4 · ' +
-          set.full +
-          '</span></div>',
+  function section(heading, keys, unit = '') {
+    const rows = keys
+      .filter((k) => k in totals)
+      .map(
+        (k) =>
+          `<button class="char-stat" data-stat="${k}" data-tooltip="${title[k]} · ${details[k]}"><span>${title[k]}</span><b>${totals[k]}${k === 'interval' ? ' s' : unit}</b></button>`,
       );
+    return `<section><h3>${heading}</h3>${rows.join('')}</section>`;
+  }
+  document.getElementById('characterStats').innerHTML =
+    section('Attributes', ['vitality', 'attack', 'defense', 'strength', 'agility', 'intellect', 'spirit']) +
+    section('Combat', ['interval', 'crit', 'haste', 'leech', 'damage', 'healing', 'reduction'], '%');
+  const set = collection();
+  const bonus = document.getElementById('kitBonus');
+  bonus.innerHTML = set?.n
+    ? `<div class="orderNote">
+      <strong>${set.name} · ${set.n}/4</strong>
+      <span class="${set.n >= 2 ? 'unlocked' : ''}">2 pieces · ${set.pair}</span>
+      <span class="${set.n >= 4 ? 'unlocked' : ''}">4 pieces · ${set.full}</span>
+    </div>`
+    : '';
 }
 export function renderTalents() {
   document.getElementById('talentgrid').innerHTML = talentWindow();
@@ -246,29 +249,26 @@ export function renderTalents() {
 }
 export const merchantPanel = document.getElementById('merchantPanel'),
   arenaHud = document.getElementById('shadowHud');
-// A shop of items/vendors.js.
-function renderVendor(v) {
-  document.querySelector('#merchantCard .kicker').textContent = v.title;
-  document.querySelector('#merchantCard h2').textContent = v.line;
+// Keep the original index for buying. A locked ware still shows its art and full gold price.
+export function renderShop() {
+  const v = VENDORS[state.shopOpen];
+  document.querySelector('#merchantCard .kicker').textContent = v?.title || 'THE ASHEN EXCHANGE';
+  document.querySelector('#merchantCard h2').textContent = v?.line || 'Relics of the Hollow';
   document.getElementById('shopWallet').textContent = lootState.coins + ' gold';
-  document.getElementById('shopOffers').innerHTML = v.wares
+  document.getElementById('shopOffers').innerHTML = (v?.wares || offers)
     .map((w, i) => {
       const no = w.can?.() || '',
-        poor = !canAfford(w.cost);
-      return `<div class="shopOffer"><b style="color:${rarityColors[w.rarity] || '#e9d9b4'}">${w.name}</b><p>${typeof w.desc === 'function' ? w.desc() : w.desc}</p><p>${costText(w.cost)}</p><button data-buy="${i}" ${no || poor ? 'disabled' : ''}>${no ? no.toUpperCase() : poor ? 'TOO EXPENSIVE' : 'BUY'}</button></div>`;
+        poor = !canAfford(w.cost),
+        label = no ? no.toUpperCase() : poor ? (v ? 'TOO EXPENSIVE' : 'NOT ENOUGH GOLD') : 'BUY',
+        item = v ? w : { ...equipmentBases[w.base], rarity: w.rarity },
+        hue = rarityColors[w.rarity] || '#efd49b';
+      return `<div class="shopOffer" style="--quality:${hue}">
+        <span class="item-icon">${itemArt(item)}</span>
+        <div><b>${w.name}</b><p>${typeof w.desc === 'function' ? w.desc() : w.desc}</p></div>
+        <div class="shopTerms"><span>${costText(w.cost)}</span>
+        <button data-buy="${i}" ${no || poor ? 'disabled' : ''} aria-label="${label} · ${w.name}">${label}</button></div>
+      </div>`;
     })
-    .join('');
-}
-export function renderShop() {
-  if (VENDORS[state.shopOpen]) return renderVendor(VENDORS[state.shopOpen]);
-  document.querySelector('#merchantCard .kicker').textContent = 'THE ASHEN EXCHANGE';
-  document.querySelector('#merchantCard h2').textContent = 'Relics of the Hollow';
-  document.getElementById('shopWallet').textContent = lootState.coins + ' gold';
-  document.getElementById('shopOffers').innerHTML = offers
-    .map(
-      (o, i) =>
-        `<div class="shopOffer"><b style="color:${rarityColors[o.rarity] || '#cbb9ee'}">${o.name}</b><p>${o.desc}</p><p>${costText(o.cost)}</p><button data-buy="${i}" ${canPay(o.cost) ? '' : 'disabled'}>${canPay(o.cost) ? 'BUY' : 'NOT ENOUGH GOLD'}</button></div>`,
-    )
     .join('');
 }
 export function setActivePanel(v) {
@@ -289,6 +289,17 @@ export function setupPanels() {
     const el = e.target.closest?.('[data-tooltip]');
     if (el && !el.contains(e.relatedTarget)) itemHoverTip.style.display = 'none';
   });
+  const kit = document.getElementById('characterPanel');
+  function inspect(e) {
+    const target = e.target.closest('[data-tooltip]');
+    if (!target) return;
+    const box = target.getBoundingClientRect();
+    showItemTooltip(target, box.left + box.width / 2, box.bottom);
+  }
+  kit.addEventListener('focusin', inspect);
+  kit.addEventListener('click', inspect);
+  kit.addEventListener('focusout', () => (itemHoverTip.style.display = 'none'));
+  document.getElementById('kitBag').onclick = () => togglePanel('bagPanel');
   document.getElementById('bagItems').addEventListener('click', (e) => {
     const use = e.target.closest('[data-use]');
     if (use) {

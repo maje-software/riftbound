@@ -1,4 +1,6 @@
 // Region-specific mountain faces and trees. Cached, deterministic art, independent of the simulation and map generator.
+import { peaks as summits } from '../world/relief.js';
+import { ridge, ridgeCount, ridgeGlyph } from './strata.js';
 import { hash2 } from '../core/math.js';
 import { regionAt } from '../world/regions.js';
 const stone = {
@@ -174,14 +176,15 @@ function summit(kind, n) {
       const shift = (u - tip) * 0.22;
       fill((u < 0 ? lit : ink) + '41', u, v, u + 1 + random() * 5, v - 4, u + shift, v + random() * 18 + 4);
     }
-    if (kind === 'fire') {
-      const fissure = [tip, -148, tip - 4, -122, tip + 4, -101, fork - 10, -89, fork - 3, -72, -20, -53, -34, -21];
+    if (kind === 'fire' && (n % 2 === 0 || w > 79)) {
+      const end = -40 + random() * 76;
+      const fissure = [tip, -148, tip - 4, -122, tip + 4, -101, fork - 10, -89, fork - 3, -72, end + 9, -53, end, -21];
       trail(ink, 12, ...fissure);
       trail(mid, 7, ...fissure);
       trail(bright, 2, ...fissure);
       fill(mid, tip - top - 10, -151, tip + top + 6, -154, tip + top + 18, -134, tip, -127, tip - top - 11, -131);
       oval(bright, tip, -142, top + 3, 5, -0.09);
-    } else {
+    } else if (kind !== 'fire') {
       const line = kind === 'ice' ? -91 : kind === 'pine' ? -135 : -124;
       const cap = [-96, -166, 105, -168];
       for (let k = 0; k < 13; k++) {
@@ -227,7 +230,9 @@ function summit(kind, n) {
       [23, 20, 79, 104, 20, 19],
     ],
   ];
-  for (const [x, y, w, h, lean, table] of landforms[n]) peak(x, y, w, h, lean, kind === 'fire' ? Math.max(table, 19) : table);
+  if (n >= landforms.length) ridge(g, n - landforms.length, stone[kind], kind, random, brush(g));
+  else
+    for (const [x, y, w, h, lean, table] of landforms[n]) peak(x, y, w, h, lean, kind === 'fire' ? Math.max(table, 19) : table);
   function slab(x, y, r, h, moss) {
     g.save();
     g.translate(x, y);
@@ -245,16 +250,29 @@ function summit(kind, n) {
   }
   const snow = kind === 'ice',
     grove = kind === 'pine' || kind === 'spore';
-  for (let j = 0; j < 9; j++) {
-    const x = -99 + 23 * j + random() * 22,
+  const apron = 5 + (n % 5);
+  for (let j = 0; j < apron; j++) {
+    const x = -98 + (188 / (apron - 1)) * j + random() * 12,
       y = 19 + random() * 26 - x * x * 0.0024;
-    const size = 13 + random() * 19;
+    const size = 11 + random() * (n % 3 === 1 ? 13 : 20);
     slab(x, y, size, size * (0.53 + random() * 1.16), snow || (grove && random() < 0.35));
   }
   for (let j = 0; j < 5; j++) {
     const x = -100 + 44 * j + random() * 25,
       y = 57 + random() * 8 - x * x * 0.003;
-    if (grove && random() < 0.63) {
+    if (kind === 'spore' && (n + j) % 3 === 0) {
+      // Bioluminescent bracket fungi growing between wet boulders.
+      for (let k = 0; k < 3; k++) {
+        const u = x + k * 13 - 13,
+          v = y - 10 + random() * 10,
+          h = 12 + random() * 27;
+        trail(ink, 7, u + 6, v, u, v - 14, u + 1, v - h);
+        trail(mid, 4, u + 5, v, u - 1, v - 14, u + 1, v - h);
+        oval(ink, u, v - h, 13, 7);
+        oval(mid, u, v - h - 2, 12, 5);
+        oval(bright, u - 2, v - h - 4, 8, 2);
+      }
+    } else if (grove && random() < 0.51) {
       // Little stands of trees break the silhouette and give the escarpment a sense of scale.
       for (let k = 0; k < 3; k++) {
         const h = 24 + random() * 32,
@@ -269,7 +287,7 @@ function summit(kind, n) {
         }
       }
     }
-    const num = 4 + random() * 5;
+    const num = 1 + random() * (n % 2 ? 5 : 3);
     for (let k = 0; k < num; k++) {
       const r = 3 + random() * 13;
       slab(x + random() * 39 - 21, y + random() * 24 - 14, r, r * (0.42 + random() * 0.52), snow || (grove && random() < 0.68));
@@ -277,16 +295,73 @@ function summit(kind, n) {
   }
   return c;
 }
-export function paintSummit(g, p, override) {
-  const kind = override || geology[regionAt(p.x, p.y).id] || 'pine',
-    v = Math.floor(p.seed * 103) % 6,
-    k = kind + v;
-  if (!peaks.has(k)) peaks.set(k, summit(kind, v));
-  const r = p.r * 1.08;
+// Select before baking or drawing, so a different route through the world cannot change a silhouette.
+const faces = new WeakMap();
+function planSummits(sites) {
+  const total = 6 + ridgeCount;
+  for (let i = 0; i < sites.length; i++) {
+    const p = sites[i],
+      kind = geology[regionAt(p.x, p.y).id] || 'pine';
+    const near = new Set();
+    // buildRelief sorts by Y. Avoid the same shape on neighbouring summits, even across a biome border.
+    for (let j = i - 1; j >= 0 && sites[j].y > p.y - 620; j--)
+      if (Math.abs(sites[j].x - p.x) < 620) near.add(faces.get(sites[j]).v);
+    let v = Math.floor(hash2(p.x, p.y) * total);
+    for (let step = 0; step < total && near.has(v); step++) v = (v + 7) % total;
+    faces.set(p, { kind, v });
+  }
+}
+export function paintSummit(g, p, chart = false) {
+  if (!faces.has(p)) planSummits(summits);
+  const { kind, v } = faces.get(p);
+  const r = p.r * (chart ? 1.37 : 1.08);
   g.save();
   g.translate(p.x, p.y);
-  if (v > 2) g.scale(-1, 1);
-  g.drawImage(peaks.get(k), -1.45 * r, -2.11 * r, 2.9 * r, 3.23 * r);
+  if (v % 4 === 3) g.scale(-1, 1);
+  if (chart) {
+    g.scale(r / 100, r / 100);
+    const { fill, oval } = brush(g);
+    const [ink, dusk, dark, , lit, mid, bright] = stone[kind];
+    oval('#08111e66', 10, 14, 121, 64, 0.2);
+    g.lineJoin = 'round';
+    if (v >= 6) ridgeGlyph(g, v - 6, stone[kind]);
+    else {
+      const tip = (p.seed - 0.5) * 59,
+        y = -125 - p.seed * 42;
+      fill(ink, -111, 12, -75, -62, tip - 29, y + 9, tip, y, tip + 21, y + 8, 76, -67, 112, 9, 39, 63, -61, 49);
+      fill(dusk, -101, 9, -61, -62, tip, y + 10, 61, -63, 98, 4, 37, 50, -64, 41);
+      fill(lit, -96, 8, -64, -62, tip, y + 10, -19, -31, -52, 34);
+      fill(dark, tip, y + 10, 65, -63, 83, 2, 22, -16);
+      fill(
+        mid,
+        tip - 52,
+        y + 65,
+        tip - 24,
+        y + 13,
+        tip,
+        y + 5,
+        tip + 18,
+        y + 12,
+        tip + 49,
+        y + 55,
+        tip + 19,
+        y + 49,
+        tip + 11,
+        y + 81,
+        tip - 7,
+        y + 50,
+      );
+      fill(bright, tip - 52, y + 65, tip - 24, y + 13, tip, y + 5, tip - 6, y + 39, tip - 22, y + 35);
+    }
+  } else {
+    const k = kind + v;
+    if (!peaks.has(k)) {
+      // At most 36 baked sprites (the previous six-by-six budget), even after touring the world.
+      if (peaks.size >= 36) peaks.delete(peaks.keys().next().value);
+      peaks.set(k, summit(kind, v));
+    }
+    g.drawImage(peaks.get(k), -1.45 * r, -2.11 * r, 2.9 * r, 3.23 * r);
+  }
   g.restore();
 }
 

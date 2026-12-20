@@ -1,10 +1,11 @@
 // Keyboard, mouse and touch input.
+import { pointer, trackPointer, leavePointer } from '../render/pointer.js';
 import { bridges } from '../world/rivers.js';
 import { setSupport } from '../world/elevation.js';
 import { beforeAdventure } from './prologue.js';
 import { focus, survey } from '../core/scout.js';
 import { actionKey, relayPointer } from './bindings.js';
-import { saveCampaign } from '../save/campaign.js';
+import { arrival, saveCampaign } from '../save/campaign.js';
 import { quickHeal } from './ribbon.js';
 import { initAudio, toggleGameAudio } from '../audio/audio.js';
 import { clearInput, queueAction } from '../core/actions.js';
@@ -57,12 +58,16 @@ function enterWorld() {
   initAudio();
   opening.style.display = 'none';
   opening.setAttribute('aria-hidden', 'true');
-  toast(workshopStart ? 'RIVER CROSSING  ·  F7 NEXT  ·  F8 SURVEY' : wakeLine(player.raceId));
+  toast(workshopStart ? 'F6 TARGETS  ·  F7 TOUR  ·  F8 SURVEY  ·  F9 DEATH KNIGHT' : arrival ? 'WELCOME BACK  ·  ' + arrival.toUpperCase() : wakeLine(player.raceId));
 }
 const startButton = document.getElementById('start');
 function updateAim(e) {
-  input.aimX = e.clientX / zoom;
-  input.aimY = e.clientY / zoom;
+  trackPointer(e);
+  aimAt(e.clientX, e.clientY);
+}
+function aimAt(clientX, clientY) {
+  input.aimX = clientX / zoom;
+  input.aimY = clientY / zoom;
   // Keep the pointer in view coordinates for zoom and camera motion. Actions consume ground coordinates.
   const target = pickGround(input.aimX + cam.x, input.aimY + cam.y, player);
   mouseWorld.x = target.x;
@@ -70,6 +75,7 @@ function updateAim(e) {
   mouseWorld.known = true;
 }
 const dropInput = () => {
+  leavePointer();
   clearInput();
   queueAction({ type: 'moveTo', x: null });
 };
@@ -153,6 +159,7 @@ export function setupControls() {
       persistFrontSettings();
       return;
     }
+    if (!e.repeat && pointer.inside) aimAt(pointer.x, pointer.y);
     input.keys[k] = true;
     if (k === ' ' || k === 'shift') {
       if (!e.repeat) queueAction({ type: 'dash', allowSkip: k === ' ' });
@@ -163,6 +170,7 @@ export function setupControls() {
       return;
     }
     if (k === 'j') queueAction({ type: 'attack' });
+    if (k === 'i' && !e.repeat) queueAction({ type: 'torch' });
     // Debug keys (player/cheats.js): L takes 8% of the target's health, K makes you immune to damage.
     if (k === 'l') queueAction({ type: 'debugStrike', x: mouseWorld.x, y: mouseWorld.y });
     if (k === 'k' && !e.repeat) queueAction({ type: 'godMode' });
@@ -184,13 +192,14 @@ export function setupControls() {
     }
     if (k === 'escape' && state.started && !e.repeat) {
       document.getElementById('overlay').classList.add('paused');
+      leavePointer();
       clearInput();
       queueAction({ type: 'moveTo', x: null });
       if (NET.role === 'solo' && slots.length === 1) state.started = false;
       document.getElementById('overlay').removeAttribute('aria-hidden');
       document.getElementById('overlay').style.display = 'grid';
       document.getElementById('card').innerHTML =
-        `<div class="eyebrow">${state.started ? 'IN GAME' : 'PAUSED'}</div><h1>RIFT<span>BOUND</span></h1><p>${state.started ? 'Your party is still in the world.' : 'Your adventure is saved locally.'}</p><button id="resume">RESUME ADVENTURE</button><button id="pauseOptions">OPTIONS</button>${NET.role !== 'guest' ? '<button id="quickSave">SAVE CAMPAIGN</button>' : ''}` +
+        `<div class="eyebrow">${state.started ? 'IN GAME' : 'PAUSED'}</div><h1>RIFT<span>BOUND</span></h1><p>${state.started ? 'Your party is still in the world.' : 'Autosave every 15 seconds · Export in Options'}</p><button id="resume">RESUME ADVENTURE</button><button id="pauseOptions">OPTIONS</button>${NET.role !== 'guest' ? '<button id="quickSave">SAVE CAMPAIGN</button>' : ''}` +
         (NET.role !== 'solo'
           ? '<div style="margin-top:12px"><button id="leaveGame" class="secondary" type="button">LEAVE GAME</button></div>'
           : '');
@@ -278,8 +287,12 @@ export function setupControls() {
     else if (k) relayPointer(k, false);
     mouseKeys.delete(e.button);
   });
-  addEventListener('pointercancel', () => (input.holdAttack = false));
-  canvas.addEventListener('pointerleave', () => (input.holdAttack = false));
+  const exitCanvas = () => {
+    leavePointer();
+    input.holdAttack = false;
+  };
+  addEventListener('pointercancel', exitCanvas);
+  canvas.addEventListener('pointerleave', exitCanvas);
   addEventListener('blur', dropInput);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) dropInput();

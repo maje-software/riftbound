@@ -1,10 +1,13 @@
 // Casting the five abilities and their projectiles.
+import { pickedSite, scenery as sites, chop } from '../world/breakables.js';
+import { bladeHit, markTarget } from './abilities/shadowstalker.js';
+import { cue } from './cues.js';
 import { canReach, heightOf, traceShot } from '../combat/altitude.js';
-import { statTotals } from './progress.js';
+import { rawCooldown, statTotals } from './progress.js';
 import { extraCast, primaryEcho } from './armory.js';
 import { pocketAt } from '../core/constants.js';
 import { pickGround } from '../core/projection.js';
-import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
+import { burst, toast, uiChanged } from '../core/events.js';
 import { clamp, segmentHitsCircle } from '../core/math.js';
 import { curSlot, mouseWorld, player, skills, state } from '../core/state.js';
 import { blood, bloodchainStrike } from '../encounters/blood.js';
@@ -21,7 +24,7 @@ import { airborne } from './flight.js';
 import { dismount } from './mounts.js';
 import { abilityMove } from './movement.js';
 import { classOf } from './origins.js';
-import { cooldownFactor, costFactor, talentGives } from './talents.js';
+import { costFactor, talentGives } from './talents.js';
 import { aimPoint, flashFx, foesNear, poison, shotHeight, strike, stun } from './strike.js';
 import { cam } from '../render/canvas.js';
 import { cows, enemies } from '../world/map.js';
@@ -72,10 +75,29 @@ export function cast(index = 0) {
   const range = castRange(origin, i, tal),
     at = range ? aimPoint(range) : null;
   if (at && !canReach(player, at)) return toast('TERRAIN BLOCKS THE CAST');
+  const marked = origin === 'shadowstalker' && i === 4 ? markTarget(tal) : null;
+  if (origin === 'shadowstalker' && i === 4 && !marked) return toast('DEATH MARK · FIND A FOE IN SIGHT');
+  const site = i === 0 ? pickedSite() : null;
+  const scenery =
+    site && !enemies.some((e) => canHit(e) && Math.hypot(e.x - mouseWorld.x, e.y - mouseWorld.y) < (e.r || 18) + 15)
+      ? site
+      : null;
+  if (scenery) {
+    player.face = Math.atan2(scenery.y - player.y, scenery.x - player.x);
+    if (origin === 'hemomancer' && canReach(player, scenery) && Math.hypot(scenery.x - player.x, scenery.y - player.y) < 485) {
+      flashFx('fork', player.x, player.y, 500, 0.29, {
+        color: '#ff3669',
+        dx: scenery.x - player.x,
+        dy: scenery.y - player.y,
+        endZ: heightOf(scenery),
+      });
+      chop(scenery);
+    }
+  }
   state.selectedSkill = i;
-  state.skillCooldowns[i] = sk.cd * cooldownFactor(i);
+  state.skillCooldowns[i] = rawCooldown(i);
   player.energy -= cost;
-  gameSfx(classOf().sounds[i]);
+  if (i !== 0 || !['shadowstalker', 'warrior'].includes(origin)) cue(i);
   if (player.mount || player.mounting > 0) dismount();
   const dx = Math.cos(player.face),
     dy = Math.sin(player.face);
@@ -83,7 +105,6 @@ export function cast(index = 0) {
     player.swordSwing = 0.24;
     player.swordAim = player.face;
     player.swingSide *= -1;
-    if (player.frenzyUntil > state.time) state.skillCooldowns[0] *= 0.7;
   }
   const originPoint = { x: player.x, y: player.y, z: heightOf(player), surfaceId: player.surfaceId };
   kits()[origin][i]({
@@ -92,6 +113,8 @@ export function cast(index = 0) {
     tal,
     power,
     at,
+    marked,
+    scenery,
     heal: (share, extra = 0) => mend(share, extra, tal),
     // A network player moves itself (net/guest.js runs the same abilityMove).
     move: () => {
@@ -168,6 +191,14 @@ export function updateProjectile(p, dt) {
     if (Math.abs(z - heightOf(t)) > Math.min(60, Math.max(22, size))) return false;
     return canReach({ x: oldX + f * dx, y: oldY + f * dy, z, surfaceId: p.surfaceId }, t, 'shot');
   }
+  if (p.site !== undefined) {
+    const o = sites[p.site];
+    if (o?.hp && intersects(o, o.r)) {
+      chop(o, 1);
+      p.life = 0;
+      return;
+    }
+  }
   // Peaceful cows still have solid projectile hitboxes: bolts stop on impact rather than passing through.
   for (const cow of cows) {
     if (cow.hp > 0 && intersects(cow, 24)) {
@@ -182,6 +213,7 @@ export function updateProjectile(p, dt) {
       const at = { x: en.x, y: en.y, z: heightOf(en), surfaceId: en.surfaceId };
       p.life = 0;
       strike(en, p.damage, p.skill);
+      if (p.edge) bladeHit(p);
       if (p.poison) poison(en, p.poison, p.poisonFor);
       if (p.stunFor) stun(en, p.stunFor);
       if (p.splash) {

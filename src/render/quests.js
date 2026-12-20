@@ -9,23 +9,39 @@ import { MOUNTS } from '../player/mounts.js';
 import { thingsHere } from '../quests/journey.js';
 import { people } from '../quests/people.js';
 import { markOf } from '../quests/talk.js';
+import { terrainZ } from '../world/elevation.js';
 
 const inView = (x, y, pad = 90) => x + pad >= cam.x && x - pad <= cam.x + W && y + pad >= cam.y && y - pad <= cam.y + H;
 // Marks are worked out a few times a second, not for every picture.
 const marks = new Map();
 let nextLook = 0;
-export function drawPeople() {
+// The Vesperra pass draws rigid figures on the main canvas. Other encounters still supply a ground pass.
+export function drawPeople(projected = false) {
+  const direct = projected === true;
   if (state.time > nextLook || state.time < nextLook - 2) {
     nextLook = state.time + 0.4;
     marks.clear();
   }
   for (const p of people) {
-    if (!inView(p.x, p.y, 120)) continue;
+    if (!inView(p.x, p.y, direct ? 400 : 120)) continue;
     if (!marks.has(p)) marks.set(p, markOf(p));
+    if (direct) {
+      ctx.save();
+      ctx.translate(0, -terrainZ(p.x, p.y));
+    }
     if (p.faith && p.faith !== 'any') drawShrine(p);
     drawPerson(p, marks.get(p));
+    if (direct) ctx.restore();
   }
-  for (const o of thingsHere()) if (inView(o.x, o.y)) drawThing(o);
+  for (const o of thingsHere()) {
+    if (!inView(o.x, o.y, direct ? 400 : 90)) continue;
+    if (direct) {
+      ctx.save();
+      ctx.translate(0, -terrainZ(o.x, o.y));
+    }
+    drawThing(o);
+    if (direct) ctx.restore();
+  }
 }
 // Every priest keeps a small altar.
 function drawShrine(p) {
@@ -131,8 +147,11 @@ function drawThing(o) {
 }
 
 // ---- Mounts (called with the origin at the player) ----------------------------------------------------------------------------------
-export const RIDER_UP = 24;
+// drawRider reads this immediately after drawMount, before painting another party member.
+export let RIDER_UP = 24;
+const arrivals = new WeakMap();
 export function drawMount() {
+  RIDER_UP = 24;
   const m = MOUNTS[player.mount];
   if (!m) return;
   ctx.save();
@@ -148,15 +167,43 @@ export function drawMount() {
   ctx.lineCap = ctx.lineJoin = 'round';
   const s = m.look === 'saint' || m.look === 'bear' ? 1.18 : 1.05;
   ctx.scale(Math.cos(player.face) < 0 ? -s : s, s);
-  paintHorse(m.look, state.time, Math.min(1, player.walkBlend || 0), false);
+  const gait = Math.min(1, player.walkBlend || 0),
+    phase = (player.walkCycle || 0) * (m.look === 'bear' || m.look === 'cow' ? 0.38 : 0.5),
+    arrival = arrivals.get(player),
+    settle = arrival === undefined ? 1 : Math.min(1, Math.max(0, (state.time - arrival) / 0.28)),
+    hop = Math.sin(settle * Math.PI);
+  ctx.translate(-11 * (1 - settle) ** 2, -hop * 2);
+  ctx.globalAlpha *= 0.42 + 0.58 * Math.min(1, settle * 3);
+  const rise = paintHorse(m.look, state.time, gait, false, phase);
+  RIDER_UP += s * rise * 0.8 + 7 * hop - 16 * (1 - settle) ** 2;
   ctx.restore();
 }
 export function drawMounting() {
   if (!(player.mounting > 0)) return;
-  ctx.strokeStyle = '#ffe9a0';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.arc(player.x, player.y, 34, -1.57, -1.57 + (1 - player.mounting / 1.1) * 6.283);
-  ctx.stroke();
+  arrivals.set(player, state.time + player.mounting);
+  const p = Math.max(0, 1 - player.mounting / 1.1),
+    arc = p * Math.PI * 2;
+  ctx.save();
+  ctx.translate(player.x, player.y + 9);
+  ctx.lineCap = 'round';
+  for (const [color, width, k] of [
+    ['#231829bb', 6, Math.PI * 2],
+    ['#f9c565', 3.5, arc],
+    ['#fff7c1', 1.4, arc],
+  ]) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 34, 15, 0, -Math.PI / 2, k - Math.PI / 2);
+    ctx.stroke();
+  }
+  oval(Math.sin(arc) * 34, -Math.cos(arc) * 15, 3, 3, '#fff9d5');
+  for (let i = 0; i < 8; i++) {
+    const u = (p * 1.6 + i * 0.375) % 1,
+      a = i * 2.4 - arc * 0.32;
+    ctx.globalAlpha = Math.sin(u * Math.PI);
+    oval(Math.cos(a) * (33 - 12 * u), Math.sin(a) * 12 - 42 * u, 1.45, 3, '#ffde87', a * 0.08);
+  }
+  ctx.restore();
   label('WHISTLING…', player.x, player.y - 58, '#ffe9a0', 11);
 }

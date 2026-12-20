@@ -90,12 +90,30 @@ export function setupSky() {
       break;
     }
   }
+  // Break up the new long crossings with sheltered landing islands. Append them last
+  // so adding wind rests cannot renumber treasure on the original sky route.
+  const breeze = createRng(deriveSeed(worldSeed, 'wind rests'));
+  for (let j = 0; j < 22; j++)
+    for (let i = 0; i < 27; i++) {
+      const x = (i + 0.24 + breeze() * 0.52) * (OVERWORLD_WIDTH / 27);
+      const y = SKY + (j + 0.24 + breeze() * 0.52) * (world.h / 22);
+      const r = 135 + 95 * breeze();
+      if (breeze() < 0.22 || !clear(x, y, r + 64)) continue;
+      if (islands.some((o) => (o.x - x) ** 2 + (o.y - y) ** 2 < (o.r + r + 980) ** 2)) continue;
+      islands.push({ x, y, r, seed: breeze() * 99, kind: 'meadow' });
+    }
   // From each island to its nearest neighbour: three rings of wind.
   const pairs = new Set();
   islands.forEach((a, i) => {
     const near = islands.map((b, j) => [Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r, j]).filter(([, j]) => j !== i);
-    near.sort((p, q) => p[0] - q[0]);
-    for (const [, j] of near.slice(0, 2)) {
+    let first, second;
+    for (const candidate of near) {
+      if (!first || candidate[0] < first[0]) {
+        second = first;
+        first = candidate;
+      } else if (!second || candidate[0] < second[0]) second = candidate;
+    }
+    for (const [, j] of [first, second]) {
       const b = islands[j],
         key = Math.min(i, j) + '-' + Math.max(i, j);
       if (pairs.has(key)) continue;

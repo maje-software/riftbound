@@ -1,4 +1,5 @@
 // Entry point: builds the world in order, then starts the loop.
+import { setupBreakables } from './world/breakables.js';
 import { setupReach } from './enemies/rares.js';
 import { setupPasses } from './world/passes.js';
 import { setupLandscape } from './render/landscape.js';
@@ -54,6 +55,7 @@ import { setupMap } from './world/map.js';
 import { setupSky } from './world/sky.js';
 import { setupWaypoints } from './world/waypoints.js';
 
+import {setupCuttings} from './world/cuttings.js';
 // Debug channels first, so `debug.packets` also sees the first messages (joining, the seed).
 setupDebugConsole();
 setupFpsDebug();
@@ -63,7 +65,17 @@ setupExperiments();
 setupPositionDebug();
 // The order matters: later steps read what earlier steps built (and draw from the same random streams).
 setupLandscape();
+// Let the browser paint the title before the next batch of synchronous world building.
+// A hidden host must not depend on animation frames to finish joining.
+const loading = document.getElementById('realmLoad');
+async function buildStage(text, fraction) {
+  loading.querySelector('strong').textContent = text;
+  loading.querySelector('.realmBar div').style.transform = 'scaleX(' + fraction + ')';
+  if (!globalThis.__fastGround) await new Promise((resolve) => setTimeout(resolve, 20));
+}
+if (new URLSearchParams(location.search).has('mp')) loading.querySelector('strong').textContent='Connecting to the party';
 await askHostForSeed();
+await buildStage('Charting the coast', 0.12);
 setupCanvas();
 setupSeed();
 setupDungeonDraw();
@@ -80,7 +92,9 @@ setupAudio();
 setupDogmonkeys();
 
 // Baked art: terrain, trees, creatures, boss scenery.
+await buildStage('Carving the valleys', 0.28);
 setupGround();
+await buildStage('Growing the wilds', 0.52);
 setupTrees();
 setupGroundDetails();
 setupTreeCycles();
@@ -98,7 +112,9 @@ setupWaypoints();
 setupProgress();
 setupChests();
 setupDiscoveries();
+await buildStage('Raising the strongholds', 0.72);
 setupFrontierDraw();
+await buildStage('Lighting the waystones', 0.93);
 
 // Interface and saving.
 setupHud();
@@ -126,6 +142,9 @@ setupEmberwatch();
 setupHomelands();
 setupSouthlands();
 setupReach();
+setupBreakables();
+setupCuttings();
+loading.remove();
 setupLobby();
 setupOrigins();
 setupPrologue(profile);

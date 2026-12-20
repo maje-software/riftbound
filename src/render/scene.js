@@ -1,4 +1,13 @@
 // draw(): the whole frame, in order. Minimap and vignette.
+import { drawChasms } from './chasms.js';
+import { drawBanks } from './terraceArt.js';
+import { locatePointer } from './pointer.js';
+import { drawHover } from './hover.js';
+import { drawWardLandmarks } from './wardArt.js';
+import { drawHarbour } from './harbours.js';
+import {drawScarps} from './scarps.js';
+import { drawScenery } from './destruction.js';
+import { treeSites } from '../world/breakables.js';
 import { beginLandscape, projectLandscape, recoverLandscape } from './hills.js';
 import { terrainZ } from '../world/elevation.js';
 import { drawElevationDebug } from '../debug/elevation.js';
@@ -29,16 +38,16 @@ import { H, W, cam, ctx } from './canvas.js';
 import { drawDeepScene } from './caves.js';
 import { drawCity } from './city.js';
 import { drawEmberwatch } from './emberwatch.js';
-import { setShakeValue, shake } from './effects.js';
+import { cameraImpact, shake } from './effects.js';
 import { encounterArt } from './encounterArt.js';
 import { drawContinuousGround } from './ground.js';
 import { drawVignette } from './minimap.js';
 import { drawMountain } from './mountain.js';
-import { drawCaveMouths, drawLedges } from './outlands.js';
+import { drawCaveMouths, drawLifts, drawLedges } from './outlands.js';
 import { drawPerson } from './people.js';
 import { drawRivers } from './rivers.js';
 import { drawCloudVeil, drawSkyScene } from './sky.js';
-import { drawFloatingMonument, drawWeirdTree } from './trees.js';
+import { drawFloatingMonument } from './trees.js';
 import { depthSource, drawDepth } from './depth.js';
 import { drawTravellers } from './war.js';
 import { drawLightning, drawWeather } from './weather.js';
@@ -86,13 +95,16 @@ function abyssClear(i, x, y, r) {
   return ok;
 }
 export function draw() {
-  beginLandscape();
+  locatePointer();
+  // On the islands, paint only the ground as a surface. Every structure stands at a single height.
+  if (pocketAt(player.x, player.y) !== 'tide') beginLandscape();
   try {
     scene();
   } finally {
     recoverLandscape();
   }
   if (import.meta.env.DEV || import.meta.env.MODE === 'skybreak') drawElevationDebug();
+  drawHover();
 }
 function scene() {
   lap('draw.prep');
@@ -137,12 +149,10 @@ function scene() {
     ctx.fillRect(0, 0, W, H);
   }
   ctx.save();
-  if (shake > 0) {
-    ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
-    setShakeValue(Math.max(0, shake - 0.6));
-  }
+  if (shake > 0) cameraImpact(ctx);
   ctx.translate(-cam.x, -cam.y);
   drawContinuousGround();
+  drawBanks();
   lap('draw.ground');
   drawRivers();
   lap('draw.rivers');
@@ -278,6 +288,11 @@ function scene() {
   // Trees, wild decor, mountains, Emberwatch's houses: all upright scenery in one pass, ordered by where each stands.
   for (const a of art) a.above?.();
   projectLandscape();
+  drawScarps();
+  drawChasms();
+  drawLifts();
+  drawWardLandmarks();
+  drawHarbour(false);
   drawLedges();
   drawDepth();
   drawSkybreak();
@@ -332,6 +347,6 @@ function scene() {
 // Runs once at startup, called by main.js: the map's trees join the depth-sorted pass (render/depth.js).
 export function setupScene() {
   depthSource((add) => {
-    for (const t of treesInView()) add(t.y, drawWeirdTree, t);
+    for (const t of treesInView()) add(t.y, drawScenery, treeSites.get(t));
   });
 }

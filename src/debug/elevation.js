@@ -1,4 +1,5 @@
 // F8 in development. Draw after the world transform is restored so the gauge stays legible at any zoom.
+import { packTargets, toggleTargets } from './practice.js';
 import { channel, debugOn } from './console.js';
 import { player, state } from '../core/state.js';
 import { canvas, ctx as g, zoom, cam } from '../render/canvas.js';
@@ -10,6 +11,10 @@ import { landName } from '../world/landforms.js';
 import { isTrial, terrainZ, ledgeAt } from '../world/elevation.js';
 import { terrainLab, NET } from '../core/session.js';
 import { dungeonTeleport } from '../encounters/dungeon.js';
+import { arena } from '../world/map.js';
+import { startArena } from '../encounters/arena.js';
+import { encounterActive } from '../encounters/rules.js';
+import { mouths } from '../world/caves.js';
 import { bridges } from '../world/rivers.js';
 import { toast } from '../core/events.js';
 import { collides } from '../world/collision.js';
@@ -18,12 +23,33 @@ import { causeway, shore, surfaces, walls, solidEdges, surfaceZ, terrainState, M
 // The lab uses ordinary gameplay and a separate save. Keep touring out of network sessions.
 let stop = 0;
 function nextLookout() {
+  packTargets();
   const stops = [
     [bridges[1].x, bridges[1].y, 'RIVER CROSSING'],
-    [6190, 5180, 'AUTUMN FOOTHILLS'],
-    [11980, 8120, 'ROOKFALL PASS'],
-    [18400, 3820, 'PALE EXILE'],
-    [34010, 19700, 'SKYBREAK  ·  WALK EAST'],
+    [42900, 17010, 'PALE EXILE  ·  THE ICE FALLS'],
+    [11610, 24270, 'CINDER SEA  ·  LAVA VIADUCT'],
+    [50520, 19900, 'LUMINOUS MYCELIUM  ·  SPORE FALLS'],
+    ...mouths.filter((m) => m.tint).map((m) => [m.x, m.y + 22, m.name.toUpperCase() + '  ·  E TO DESCEND']),
+    [26520, 29650, 'SHADOW WASTES  ·  THE DARK SPAN'],
+    [15630, 14900, 'DROWNED HOLLOW  ·  ROPE BRIDGE'],
+    [62300, 26630, 'DEATHLESS MARCH  ·  EASTERN VIADUCT'],
+    [7630, 7594, 'HOLLOWROOT VALE  ·  WALK EAST TO CLIMB'],
+    [17892, 14628, 'THE CRYSTAL BOWL  ·  WALK EAST TO EAST TOR'],
+    [56332, 22056, 'SUNKEN WELL  ·  CLIMB SOUTHEAST'],
+    [13130, 29046, 'CALDERA  ·  CLIMB NORTHEAST'],
+    [14180, 14126, 'FOREST RANGE'],
+    [24420, 11472, 'THE GLOAMSPINE'],
+    [1700, 10400, 'SALTWIND SHIPYARD  ·  E TO SAIL'],
+    [82192, 12940, 'BELLHAVEN FORTRESS'],
+    [82821, 11448, 'BELLHAVEN  ·  THE PALM CROSSING'],
+    [96384, 9374, 'THE LAST HARBOUR  ·  THE VIOLET FALLS'],
+    [81020, 13266, 'THE MERCY  ·  TAKE THE SKIFF'],
+    [2969, 16944, 'HEARTHMERE  ·  BELLMARKET'],
+    [14378, 22980, 'DAWNHOLD  ·  PARADE GROUND'],
+    [35159, 10690, 'VEILSPIRE  ·  ASTRAL COURT'],
+    [arena.x, arena.y, 'BLACK DEATH ARENA  ·  E TO ENTER'],
+    [39800, 13520, 'PALE EXILE  ·  WALK NORTH'],
+    [66910, 39400, 'SKYBREAK  ·  WALK EAST'],
   ];
   stop = (stop + 1) % stops.length;
   const [x, y, name] = stops[stop];
@@ -59,7 +85,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'skybreak') {
   channel('elevation', 'F8 · terrain surfaces, contacts and the projected position of your feet', { temporary: true });
   const toggle = (e) => {
     if (
-      (e.code !== 'F8' && !(e.code === 'F7' && terrainLab && NET.role === 'solo' && !player.alt)) ||
+      (e.code !== 'F8' && !(['F6', 'F7', 'F9'].includes(e.code) && terrainLab && NET.role === 'solo' && !player.alt)) ||
       e.altKey ||
       e.ctrlKey ||
       e.metaKey ||
@@ -71,8 +97,15 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'skybreak') {
     e.preventDefault();
     e.stopImmediatePropagation();
     if (e.repeat) return;
-    if (e.code === 'F7') nextLookout();
-    else void globalThis.debug.elevation;
+    if (e.code === 'F6') toggleTargets();
+    else if (e.code === 'F7') nextLookout();
+    else if (e.code === 'F9') {
+      if (encounterActive()) return toast('FINISH THE ACTIVE ENCOUNTER FIRST');
+      packTargets();
+      dungeonTeleport(arena.x, arena.y);
+      state.moveTarget = null;
+      startArena(4);
+    } else void globalThis.debug.elevation;
   };
   window.addEventListener('keydown', toggle, true);
   if (import.meta.hot) import.meta.hot.dispose(() => window.removeEventListener('keydown', toggle, true));

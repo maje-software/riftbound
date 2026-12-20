@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>RIFTBOUND · Highlands</title>
+<title>RIFTBOUND · Wayfinder</title>
 <link rel="icon" href="/art/rift.svg">
 <link rel="stylesheet" href="./styles.css">
 <link rel="stylesheet" href="./tapestry.css">
@@ -20,6 +20,7 @@
    <div class="bar"><div id="energy" class="fill"></div><div class="statline"><span id="emberLabel"></span><span id="enText"></span></div></div>
    <div class="bar experience"><div id="xpbar" class="fill"></div></div><span id="xpText"></span>
   </div>
+  <ul id="effects" aria-label="Active buffs and debuffs"></ul>
  </div>
  <section id="sworn" hidden></section><div id="objectives">
  <div id="quest" class="panel"><div class="kicker">Campaign</div><h3 id="qtitle">Choose a side</h3><p id="qdesc"></p><div id="destinations"></div></div>
@@ -27,7 +28,7 @@
  </div>
  <div id="bloodbar" class="panel"><div id="bloodname">BLOOD GOD AMATHIS</div><div id="bloodphase">THE BLOOD COVENANT</div><div class="bar"><div class="fill" id="bloodfill" style="width:100%"></div></div></div>
  <div id="horrorbar" class="panel"><div id="horrorname">N'ZHALOTH · THE GOD BENEATH</div><div id="horrorphase">I · THE AWAKENING</div><div class="bar"><div id="horrorfill" class="fill" style="width:100%"></div></div></div>
- <button id="soundToggle" type="button" aria-label="Toggle game audio">♪ AUDIO ON · N</button>
+ <button id="soundToggle" type="button" aria-label="Game audio" aria-pressed="true">♪ AUDIO ON · N</button>
  <aside id="damageMeter" hidden></aside><div id="bottom">
   <div class="tips"><kbd>WASD</kbd> or right click to move<br>Hold left click to attack &nbsp; <kbd>E</kbd> interact <br><kbd>Z</kbd> mount &nbsp; <kbd>Space</kbd> dash <span id="flyHint" hidden>· hold to fly</span></div>
   <nav id="actions">
@@ -35,6 +36,7 @@
   </nav>
  </div>
  <div id="skillbar">
+ <div id="classGauge" role="img" hidden><span></span><div aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><b></b></div>
  <button class="quick" id="quickHeal" data-tip="Healing potion · Restore 30 vitality" aria-label="Drink a healing potion">
  <svg viewBox="0 0 48 48" aria-hidden="true"><defs><radialGradient id="ruby" cx=".35" cy=".23" r=".8"><stop stop-color="#ff9976"/><stop offset=".4" stop-color="#ff2139"/><stop offset=".8" stop-color="#830835"/><stop offset="1" stop-color="#ec515d"/></radialGradient></defs><path fill="#e49644" stroke="#663310" stroke-width="2" d="M17 3H31L29 14H19Z"/><path fill="#482236" stroke="#f1c9a3" stroke-width="2" d="M18 10H30V16C49 27 37 44 28 44H20C9 44-1 25 18 16Z"/><path fill="url(#ruby)" d="M11 24Q20 20 26 23T37 23C43 35 33 42 26 42H22C12 42 7 31 11 24"/><path stroke="#ffe697" stroke-width="4" d="M15 10H33"/><path stroke="white" stroke-width="3" stroke-linecap="round" d="M18 20Q13 23 13 28"/></svg>
  <em id="potionCount"></em><kbd>R</kbd></button>
@@ -56,7 +58,12 @@ if (!globalThis.__fastGround && !matchMedia('(prefers-reduced-motion: reduce)').
   document.getElementById('titleVideo').play().catch(() => {});
 </script><div class="sparks" aria-hidden="true"></div><div id="card" class="panel">
  <h1>Riftbound</h1>
- <div class="subtitle">Highlands</div>
+ <div class="subtitle">Wayfinder</div>
+ <div id="realmLoad" role="status" aria-live="polite">
+  <div aria-hidden="true" class="loadingStar">✧</div>
+  <strong>Opening the gates</strong>
+  <div class="realmBar" aria-hidden="true"><div></div></div>
+ </div>
  <div id="lobby"><section id="originPicker" aria-label="Character creation"></section>
   <div class="lobby-profile">
    <label for="playerName">Hero name</label>
@@ -77,23 +84,80 @@ if (!globalThis.__fastGround && !matchMedia('(prefers-reduced-motion: reduce)').
  <div id="sub" role="status"></div>
 </div></div>
 
-<div id="characterPanel"><div class="inventory-card character-card">
- <div class="inventory-head"><div><div class="kicker">CHARACTER</div><h2>Equipment</h2><small id="originSummary" class="muted"></small></div><button id="closeCharacter">CLOSE · C</button></div>
- <div id="gearLayout">
-  <div class="gear-column left-gear">
-   <div class="gear-slot" data-slot="head"></div>
-   <div class="gear-slot" data-slot="hands"></div>
-   <div class="gear-slot" data-slot="mainhand"></div><div class="gear-slot" data-slot="shoulders"></div><div class="gear-slot" data-slot="ring"></div>
-  </div>
-  <div class="human-silhouette"><canvas id="paperDoll" width="560" height="560" aria-label="Your equipped hero"></canvas></div>
-  <div class="gear-column right-gear">
-   <div class="gear-slot" data-slot="chest"></div>
-   <div class="gear-slot" data-slot="legs"></div>
-   <div class="gear-slot" data-slot="offhand"></div><div class="gear-slot" data-slot="neck"></div><div class="gear-slot" data-slot="trinket"></div>
-  </div>
+<div id="characterPanel"><div class="inventory-card character-card" role="dialog" aria-labelledby="kitName">
+ <div class="inventory-head">
+  <div class="kit-level" id="kitLevel"></div>
+  <div class="kit-title"><h2 id="kitName"></h2><small id="originSummary"></small></div>
+  <button id="kitBag">Bag<span> · B</span></button>
+  <button id="closeCharacter">Close<span> · C</span></button>
  </div>
- <h3 class="stats-heading">Character stats</h3><div id="characterStats"></div>
- <p class="muted">Hover over an item to inspect its description, lore and bonuses.</p>
+ <div class="kit-body">
+  <div id="gearLayout">
+   <svg class="kit-scene" viewBox="0 0 540 440" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+     <radialGradient id="kitSky" cx=".53" cy=".58" r=".66">
+      <stop stop-color="#fdd691"/><stop offset=".32" stop-color="#7dadad"/>
+      <stop offset=".68" stop-color="#294b61"/><stop offset="1" stop-color="#0d192a"/>
+     </radialGradient>
+     <linearGradient id="kitStone" x2="0" y2="1">
+      <stop stop-color="#405565"/><stop offset=".42" stop-color="#18293d"/><stop offset="1" stop-color="#070d16"/>
+     </linearGradient>
+     <path id="kitFir" d="M0 0L-8 25L-4 23L-12 39L-7 37L-16 58L-11 54L-20 76L-3 71V88H3V71L18 76L10 54L15 58L7 37L11 40L4 23L8 26Z"/>
+     <path id="kitStar" d="M0-7L1-1L5 0L1 1L0 7L-1 1L-5 0L-1-1Z"/>
+     <g id="kitPines">
+      <use href="#kitFir" transform="translate(48 117) scale(2.6)"/>
+      <use href="#kitFir" transform="translate(98 179) scale(1.75)"/>
+      <use href="#kitFir" transform="translate(117 208) scale(1.48)"/>
+      <use href="#kitFir" transform="translate(153 239) scale(.9)"/>
+      <use href="#kitFir" transform="translate(175 256) scale(.8)"/>
+     </g>
+    </defs>
+    <path fill="url(#kitSky)" d="M0 0H540V440H0Z"/>
+    <g fill="none" stroke="#ffde94" opacity=".5" transform="translate(270 184)">
+     <circle r="152" stroke-dasharray="1 5" stroke-width="6"/>
+     <circle r="158"/><circle r="146"/>
+     <path d="M0-170L11-152L0-134L-11-152ZM-169 0L-152-11L-134 0L-152 11ZM169 0L152-11L134 0L152 11Z" fill="#172e43"/>
+    </g>
+    <g fill="#ffedb5">
+     <use href="#kitStar" x="270" y="32"/><use href="#kitStar" x="119" y="88"/>
+     <use href="#kitStar" x="167" y="31"/><use href="#kitStar" x="400" y="54"/>
+     <use href="#kitStar" x="423" y="112"/><use href="#kitStar" x="327" y="79"/>
+     <circle cx="197" cy="96" r="1.6"/><circle cx="148" cy="48" r="1"/>
+     <circle cx="360" cy="31" r="1.5"/><circle cx="381" cy="117" r="1"/>
+    </g>
+    <path fill="#3e687a" d="M0 231L119 146L149 176L159 169L216 226L322 212L369 172L379 178L420 132L540 199V326H0Z"/>
+    <path fill="#95b2b4" d="M86 172L119 146L149 176L128 168L123 171L116 158ZM382 175L420 132L460 155L425 147L411 161L414 151Z"/>
+    <path fill="#234053" d="M0 154L120 217L160 209L250 285L351 253L390 218L406 217L540 126V360H0Z"/>
+    <g fill="#182f41"><use href="#kitPines" transform="translate(44 45) scale(.8)"/><use href="#kitPines" transform="translate(497 29) scale(-.85 .85)"/></g>
+    <g fill="#0b1926"><use href="#kitPines"/><use href="#kitPines" transform="translate(540 0) scale(-1 1)"/></g>
+    <path fill="url(#kitStone)" d="M0 276L159 294L254 281L361 288L540 269V440H0Z"/>
+    <g fill="none" stroke="#ddb880" opacity=".68">
+     <ellipse cx="270" cy="294" rx="163" ry="42"/>
+     <ellipse cx="270" cy="294" rx="155" ry="39" stroke-dasharray="2 6"/>
+     <ellipse cx="270" cy="294" rx="146" ry="35"/>
+    </g>
+   </svg>
+   <div class="gear-column left-gear">
+    <button class="gear-slot" data-slot="head"></button>
+    <button class="gear-slot" data-slot="neck"></button>
+    <button class="gear-slot" data-slot="shoulders"></button>
+    <button class="gear-slot" data-slot="chest"></button>
+   </div>
+   <div class="human-silhouette"><canvas id="paperDoll" width="560" height="560" aria-label="Your equipped hero"></canvas></div>
+   <div class="gear-column right-gear">
+    <button class="gear-slot" data-slot="hands"></button>
+    <button class="gear-slot" data-slot="legs"></button>
+    <button class="gear-slot" data-slot="ring"></button>
+    <button class="gear-slot" data-slot="trinket"></button>
+   </div>
+   <div class="weapon-pair">
+    <button class="gear-slot" data-slot="mainhand"></button>
+    <button class="gear-slot" data-slot="offhand"></button>
+   </div>
+  </div>
+  <div id="characterStats"></div>
+ </div>
+ <div id="kitBonus"></div>
 </div></div>
 <div id="bagPanel"><div class="inventory-card">
  <div class="inventory-head"><div><div class="kicker">INVENTORY</div><h2>Adventurer's Bag</h2></div><button id="closeBag">CLOSE · B</button></div>

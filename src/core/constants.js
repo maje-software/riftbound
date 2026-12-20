@@ -2,9 +2,9 @@
 
 export const NORTH_EXPANSION = 1200,
   ORIGINAL_WORLD_H = 3600;
-// The map was once 18,100 x 9,600. Every biome is now three times as large: far() stretches old places and distances.
-export const GROW = 1.7321;
-export const far = (v) => Math.round(v * GROW);
+// Chasms doubles both axes, preserving rounded landmarks from the previous world.
+export const GROW = 2 * 1.7321;
+export const far = (v) => 2 * Math.round(v * (GROW / 2));
 export const plainsBorder = far(1700),
   shadowBorder = far(7000),
   whiteBorder = far(10000),
@@ -12,27 +12,27 @@ export const plainsBorder = far(1700),
   glassBorder = far(15500),
   marchBorder = far(18100), // the Deathless March, for high levels, lies beyond the old edge of the world
   southBorder = far(6200);
-export const TRANSITION = 1150,
+export const TRANSITION = 2300,
   ABYSS_BORDER = far(1500);
-export const OVERWORLD_WIDTH = marchBorder + 5600;
+export const OVERWORLD_WIDTH = marchBorder + 11200;
 // The Southern Reaches: the map once ended at SOUTHLANDS. Below it lie the homelands of the other races (world/regions.js),
 // a sea in the south-west around Gullrest Isle and one in the south-east that the Crooked Claw winds out into.
 export const SOUTHLANDS = far(9600),
-  SOUTH_BAND = 7600;
+  SOUTH_BAND = 15200;
 export const world = { w: OVERWORLD_WIDTH, h: SOUTHLANDS + SOUTH_BAND };
 // Instances: places of their own beside the map, shared by everybody in the room. They never overlap the overworld.
-export const DUNGEON_BOUNDS = { left: OVERWORLD_WIDTH + 500, right: OVERWORLD_WIDTH + 4200, top: 2000, bottom: 5200 };
+export const DUNGEON_BOUNDS = { left: OVERWORLD_WIDTH + 150, right: OVERWORLD_WIDTH + 4650, top: 1900, bottom: 5900 };
 export const MAW_GATE = { x: far(16800), y: far(2260) }; // the door of the raid, outside
 export const BELFRY_BOUNDS = { left: OVERWORLD_WIDTH + 500, right: OVERWORLD_WIDTH + 4200, top: 12100, bottom: 14500 };
 export const WARREN_BOUNDS = { left: OVERWORLD_WIDTH + 500, right: OVERWORLD_WIDTH + 4200, top: 14800, bottom: 16500 };
-export const RAID_BOUNDS = { left: OVERWORLD_WIDTH + 500, right: OVERWORLD_WIDTH + 4200, top: 6400, bottom: 10400 };
+export const RAID_BOUNDS = { left: OVERWORLD_WIDTH + 150, right: OVERWORLD_WIDTH + 4550, top: 6100, bottom: 11450 };
 const inside = (b, x, y) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
 // Which instance is this? 'verdant' (the Verdant Covenant), 'maw' (the Cleansing Maw), 'belfry', 'warren' or '' (the open world).
 export const pocketAt = (x, y) =>
   x <= OVERWORLD_WIDTH
     ? ''
     : x > OVERWORLD_WIDTH + 4850
-      ? y < 10000
+      ? y < 20000
         ? 'tide'
         : 'rift'
       : y > 0 && y < 1800 && x < DUNGEON_BOUNDS.right
@@ -48,8 +48,8 @@ export const pocketAt = (x, y) =>
                 : '';
 // The sky and the caves lie over and under the same map, but far away in coordinates: sky y = ground y + SKY. So nothing
 // on one layer can ever touch something on another (world/layers.js).
-export const SKY = 30000,
-  DEEP = 60000;
+export const SKY = 60000,
+  DEEP = 120000;
 export const PLAYER_WALK_SPEED = 220;
 export const PLAYER_DASH_SPEED = 610 * 1.25,
   PLAYER_DASH_DURATION = 0.17;
@@ -80,7 +80,7 @@ export const DOWNED_DURATION = 15,
 export const PARTICIPANT_RANGE = 900;
 // World units per pixel of the baked ground (looks only). Tests set __fastGround (tests/browser.mjs): painting the
 // full texture takes seconds.
-export const terrainStep = globalThis.__fastGround ? 48 : 8;
+export const terrainStep = globalThis.__fastGround ? 80 : 16;
 export const decorBuckets = new Map(),
   decorCell = 512;
 // Fixed timestep: the simulation always advances in exact TICK steps (same on every machine);

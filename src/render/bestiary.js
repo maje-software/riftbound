@@ -133,7 +133,7 @@ export function trade(n, t, bob) {
   g.restore();
 }
 
-export function pelt(kind, t, bite) {
+export function pelt(kind, t) {
   const sway = Math.cos(t * 3);
   if (kind === 'mossStalker' || kind === 'rareStalker') {
     for (const d of [-1, 1]) {
@@ -143,7 +143,7 @@ export function pelt(kind, t, bite) {
       l(bone, 1.5, [x - 5, -26], [x - 11, -29], [x - 12, -34]);
       if (kind === 'mossStalker') p('#85d52f', [x - 5, -27], [x + 3, -26], [x + 5, -31], [x, -31]);
     }
-    for (let j = -2; j <= 2; j++) diamond(j * 5, -11 - Math.abs(j % 2) * 2, 2.9, kind === 'rareStalker' ? '#bf83ff' : '#85ed69');
+    for (let j = -2; j <= 0; j++) diamond(j * 5, -11 - Math.abs(j % 2) * 2, 2.5, kind === 'rareStalker' ? '#bf83ff' : '#85ed69');
   }
   if (kind === 'ashStalker') {
     for (let j = 0; j < 5; j++) {
@@ -170,9 +170,8 @@ export function pelt(kind, t, bite) {
     }
   }
   if (kind === 'lynxProwler') {
-    for (const x of [4, 21]) p(ink, [x - 1, -21], [x - 2, -30 + sway * 2], [x + 3, -24], [x + 2, -19]);
+    for (const x of [5, 21]) p(ink, [x - 2, -22], [x - 5, -33 + sway * 2], [x + 1, -27], [x + 2, -20]);
     for (const x of [-20, -16, -12, -10, -6, -4, 0]) o(x, -6 + Math.sin(x) * 2, 1.3, 1.05, ink);
-    for (const j of [1, 3]) l(bone, 1, [15, -5 + j], [28, -2 + j + bite]);
   }
 }
 export function battleKit(e, t, bow, undead, fiend) {

@@ -1,13 +1,24 @@
 // Paint the sloping ground and its decals together, then draw upright scenery and creatures at their feet.
 import { beginGround, finishGround, canvas, ctx, cam, W, H } from './canvas.js';
-import { landZ } from '../world/landforms.js';
+import { landZ as ground } from '../world/landforms.js';
+import { shelfZ } from '../world/scarps.js';
 import { layerOf } from '../world/layers.js';
 import { pocketAt } from '../core/constants.js';
 
+function landZ(x, y) {
+  return shelfZ(x, y, ground(x, y), true);
+}
 const tiles = new Map();
 const pitch = 9,
   size = 64,
   span = size * pitch;
+// One padded height grid serves the local normal and the longer ridge sample.
+// Matching the offsets to the texel pitch lets adjacent pixels share their work.
+const pad = 12,
+  grid = size + pad * 2,
+  heights = new Float32Array(grid * grid);
+const local = 3,
+  ridge = 11 + grid * 9;
 // A cached sunlight pass follows the actual surface normal. Cool hollows and warm crests are
 // painted under the silhouettes so hero colours stay readable on both sides of a ridge.
 function lightTile(tx, ty) {
@@ -17,30 +28,35 @@ function lightTile(tx, ty) {
   tile.width = tile.height = size + 2;
   const c = tile.getContext('2d'),
     im = c.createImageData(tile.width, tile.height);
+  for (let j = -pad, n = 0; j < size + pad; j++) {
+    const y = ty * span + (j + 0.5) * pitch;
+    for (let k = -pad; k < size + pad; k++) heights[n++] = landZ(tx * span + (k + 0.5) * pitch, y);
+  }
   for (let j = -1, i = 0; j <= size; j++)
     for (let k = -1; k <= size; k++, i += 4) {
-      const x = tx * span + (k + 0.5) * pitch,
-        y = ty * span + (j + 0.5) * pitch,
-        z = landZ(x, y);
-      const a = landZ(x - 26, y),
-        b = landZ(x + 26, y),
-        d = landZ(x, y - 26),
-        e = landZ(x, y + 26);
-      const slope = ((b - a) * 0.7 + (e - d) * 0.85) / 52;
-      const hollow = (4 * z - a - b - d - e) / 30;
-      const exposure = slope * 1.17 + hollow + (z - 57) * 0.001;
+      const n = (j + pad) * grid + k + pad,
+        z = heights[n];
+      const a = heights[n - local],
+        b = heights[n + local],
+        d = heights[n - local * grid],
+        e = heights[n + local * grid];
+      const slope = ((b - a) * 0.7 + (e - d) * 0.85) / (2 * local * pitch);
+      const hollow = (4 * z - a - b - d - e) / 32;
+      const relief = Math.max(-1, Math.min(1, (z - 66) / 68));
+      const broad = (heights[n + ridge] - heights[n - ridge]) / 256;
+      const exposure = slope * 1.03 + broad * 0.57 + hollow + relief * 0.114;
       const bright = exposure > 0;
       im.data[i] = bright ? 255 : 17;
       im.data[i + 1] = bright ? 228 : 27;
       im.data[i + 2] = bright ? 148 : 58;
-      im.data[i + 3] = Math.min(bright ? 67 : 113, Math.abs(exposure) * (bright ? 184 : 315));
+      im.data[i + 3] = Math.min(bright ? 81 : 123, Math.abs(exposure) * (bright ? 195 : 285));
     }
   c.putImageData(im, 0, 0);
   if (tiles.size >= 140) tiles.delete(tiles.keys().next().value);
   tiles.set(key, tile);
   return tile;
 }
-function illuminate(g) {
+export function illuminate(g) {
   g.save();
   const zone = layerOf(cam.y);
   g.globalAlpha = zone === 'sky' ? 0.52 : zone === 'deep' ? 0.85 : pocketAt(cam.x + W / 2, cam.y + H / 2) ? 0.76 : 1;
@@ -52,7 +68,7 @@ function illuminate(g) {
 let sheet,
   layer,
   active = false;
-const overscan = 170;
+const overscan = 235;
 export function beginLandscape() {
   if (!sheet) {
     sheet = document.createElement('canvas');
@@ -97,18 +113,43 @@ function drape(g) {
   for (let k = 0; k <= cols; k++) previous[k] = landZ(cam.x + (k * step) / sx, cam.y) * sy;
   for (let y = 0; y < h; y += step) {
     for (let k = 0; k <= cols; k++) row[k] = landZ(cam.x + (k * step) / sx, cam.y + (y + step) / sy) * sy;
-    for (let k = 0, x = 0; k < cols; k++, x += step) {
+    // Most of a meadow shares one plane. Coalesce cells only when every sampled
+    // corner (including the interior ones) fits within a pixel of the displayed
+    // surface. Keep the fine mesh on ledges, overhangs and sharply curved slopes.
+    for (let k = 0; k < cols;) {
       const a = previous[k],
-        b = previous[k + 1],
-        d = row[k],
-        e = row[k + 1];
-      if (y - Math.max(a, b) > canvas.height + 4) continue;
-      const shear = (a - b + d - e) / (2 * step),
+        d = row[k];
+      let end = k + 1;
+      if (y - Math.max(a, previous[end]) > canvas.height + 4) {
+        k++;
+        continue;
+      }
+      for (let j = end + 1; j <= Math.min(k + 10, cols); j++) {
+        const twist = (a - previous[j] - d + row[j]) * 0.25;
+        if (Math.abs(twist) > 0.65) break;
+        const rise = (previous[j] - a + row[j] - d) / (2 * (j - k));
+        let fits = true;
+        for (let u = k + 1; u < j; u++) {
+          const z = rise * (u - k) - twist;
+          if (Math.abs(previous[u] - a - z) > 0.65 || Math.abs(row[u] - d - z - 2 * twist) > 0.65) {
+            fits = false;
+            break;
+          }
+        }
+        if (!fits) break;
+        end = j;
+      }
+      const x = k * step,
+        width = (end - k) * step,
+        b = previous[end],
+        e = row[end];
+      const shear = (a - b + d - e) / (2 * width),
         scale = 1 + (a + b - d - e) / (2 * step);
       const twist = (a - b - d + e) * 0.25,
         overlap = 1 + Math.ceil(Math.abs(twist) * 1.6);
       g.setTransform(1, shear, 0, scale, x, y - a + twist);
-      g.drawImage(sheet, x, y - overlap, step, step + overlap * 2, 0, -overlap, step, step + overlap * 2);
+      g.drawImage(sheet, x, y - overlap, width, step + overlap * 2, 0, -overlap, width, step + overlap * 2);
+      k = end;
     }
     const swap = previous;
     previous = row;

@@ -25,6 +25,7 @@ import { addRelic, equipmentBases } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { pleases } from '../player/faith.js';
 import { gainXp, progress } from '../player/progress.js';
+import { nearChasm } from './chasms.js';
 import { chests, rollRarity } from './chests.js';
 import { landClear } from './city.js';
 import { collides } from './collision.js';
@@ -105,6 +106,7 @@ export const discoveries = [],
   wildDecor = [];
 export function worldClear(x, y, pad = 180) {
   return (
+    !nearChasm(x, y, 90) &&
     !collides(x, y, 30) &&
     landClear(x, y, 45, true) &&
     // Keep the foot of the mountain open, so it isn't hidden behind trees.
@@ -117,10 +119,18 @@ export function worldClear(x, y, pad = 180) {
     Math.hypot(x - arena.x, y - arena.y) > arena.r + pad &&
     Math.hypot(x - voidEncounter.x, y - voidEncounter.y) > 360 + pad &&
     !frontierSites.some((t) => Math.hypot(x - t.x, y - t.y) < 470 + pad) &&
-    !waypoints.some((t) => Math.hypot(x - t.x, y - t.y) < pad) &&
-    !discoveries.some((t) => Math.hypot(x - t.x, y - t.y) < pad) &&
-    !chests.some((t) => Math.hypot(x - t.x, y - t.y) < 80)
+    !occupied(waypoints, x, y, pad) &&
+    !occupied(discoveries, x, y, pad) &&
+    !occupied(chests, x, y, 80)
   );
+}
+// These tests also run for every piece of scenery. Most objects are many screens apart.
+function occupied(list, x, y, pad) {
+  for (const o of list) {
+    const dx = x - o.x;
+    if (Math.abs(dx) < pad && dx * dx + (y - o.y) ** 2 < pad * pad) return true;
+  }
+  return false;
 }
 // Repopulate expanded original biomes with resident enemies, not extra dogmonkey invasions.
 const wildernessTypes = [
@@ -131,8 +141,8 @@ const wildernessTypes = [
   ['boneguard', 'rareBrute', 'skeletonArcher'],
 ];
 // Creatures per biome, for its whole area.
-const WILDERNESS = 42,
-  FRONTIER_WILD = 62;
+const WILDERNESS = 105,
+  FRONTIER_WILD = 155;
 export function discovered() {
   return (progress().discoveries ??= []);
 }
@@ -238,7 +248,7 @@ export function setupDiscoveries() {
       for (let j = 0; j < 60; j++) {
         const x = b[0] + 150 + loreRng() * (b[1] - b[0] - 300),
           y = b[2] + 150 + loreRng() * (b[3] - b[2] - 300);
-        if (!worldClear(x, y, 230)) continue;
+        if (!worldClear(x, y, 230) || occupied(enemies, x, y, 250)) continue;
         enemies.push(
           newFrontMob(site, x, y, Math.round(site.hp * 0.85), {
             wild: true,
@@ -260,11 +270,7 @@ export function setupDiscoveries() {
       for (let j = 0; j < 90; j++) {
         const x = b[0] + 100 + loreRng() * (b[1] - b[0] - 200),
           y = b[2] + 100 + loreRng() * (b[3] - b[2] - 200);
-        if (
-          !worldClear(x, y, 180) ||
-          Math.hypot(x - respawnPoint.x, y - respawnPoint.y) < 650 ||
-          enemies.some((e) => Math.hypot(e.x - x, e.y - y) < 270)
-        )
+        if (!worldClear(x, y, 180) || Math.hypot(x - respawnPoint.x, y - respawnPoint.y) < 650 || occupied(enemies, x, y, 270))
           continue;
         const kind = types[i % types.length],
           ranged = kind.toLowerCase().includes('archer'),

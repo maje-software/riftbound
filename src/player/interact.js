@@ -12,6 +12,7 @@ import { pleases } from './faith.js';
 import { chestGuardCount, nearestChest, openChest } from '../world/chests.js';
 import { cows, traders } from '../world/map.js';
 import { ferryNear, sail } from '../world/homelands.js';
+import { nearThing, pickThing } from '../quests/journey.js';
 
 export function interact() {
   if (
@@ -23,6 +24,10 @@ export function interact() {
     voidEncounter.state === 'summoning'
   )
     return;
+  // Quest items can share a pickup radius with a procedural chest or discovery.
+  // Consume the active objective first. E reaches the ordinary object on the next press.
+  const objective = nearThing();
+  if (objective) return pickThing(objective);
   if (dungeonInteract() || dungeonInside(player.x, player.y) || frontierInteract() || tryExpansionInteract()) return;
   // Cows are peaceful world characters: E always works at close range and gives feedback.
   let cow = null,

@@ -1,4 +1,5 @@
 // The Underroads: rock, halls, tunnels, lakes, chasms, crystals and the light you carry.
+import { drawBanks } from './terraceArt.js';
 import { terrainZ } from '../world/elevation.js';
 import { projectLandscape } from '../render/hills.js';
 import { bellHall, deepLake } from './bellworks.js';
@@ -7,7 +8,7 @@ import { hash2 } from '../core/math.js';
 import { enemyShots, localSlot, projectiles, slots, state } from '../core/state.js';
 import { drawCombat, drawParty, drawTradersAndChests } from './actors.js';
 import { H, W, cam, ctx } from './canvas.js';
-import { setShakeValue, shake } from './effects.js';
+import { cameraImpact, shake } from './effects.js';
 import { terrainCanvas } from './ground.js';
 import { LAKE, chasms, hallAt, hallEdge, halls, tunnels, veins } from '../world/caves.js';
 import { chests } from '../world/chests.js';
@@ -150,16 +151,14 @@ export function drawDeepScene() {
   floor ??= pattern('#423753', '#725a78', '#201c3a', 9);
   lights = [];
   ctx.save();
-  if (shake > 0) {
-    ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
-    setShakeValue(Math.max(0, shake - 0.6));
-  }
+  if (shake > 0) cameraImpact(ctx);
   ctx.translate(-cam.x, -cam.y);
   ctx.fillStyle = rock;
   ctx.fillRect(cam.x - 30, cam.y - 30, W + 60, H + 60);
   openGround('#0b0a13', 30, -14);
   openGround('#2c2837', 16, -20); // the wall behind, seen from above
   openGround(floor, 0);
+  drawBanks(2);
   for (const h of halls) if (inView(h.x, h.y, h.r + 60)) drawHall(h);
   for (const c of chasms) if (inView(c.x, c.y, c.r + 60)) drawChasm(c);
   drawTunnelPlants();

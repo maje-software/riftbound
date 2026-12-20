@@ -27,6 +27,7 @@ import { enemies } from '../world/map.js';
 // ===========================================================================================================
 export const GUEST_ACTIONS = new Set([
   'character',
+  'torch',
   'cast',
   'attack',
   'dash',

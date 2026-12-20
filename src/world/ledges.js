@@ -1,9 +1,11 @@
 // High ledges: steep rock towers on the ground map. Nobody can climb them; whoever can fly lands on top, where a chest waits.
+import { harbourGround } from './harbours.js';
 import { registerLedge } from './elevation.js';
 import { far } from '../core/constants.js';
 import { freeSpot } from './caves.js';
 import { chests } from './chests.js';
 import { addWall } from './collision.js';
+import { nearPath, rockFace } from './scarps.js';
 
 export const ledges = []; // { x, y, r, seed }
 const PLACES = [
@@ -21,10 +23,13 @@ const PLACES = [
   [2000, 2900],
 ];
 
+// Reserve a walkable corridor through the pass before indexing the flight-only tower and its walls.
+const clearOfPass = (x, y, pad) => !harbourGround(x, y, pad) && !nearPath(x, y, pad) && !rockFace(x, y, pad);
+
 // Runs once at startup, called by main.js.
 export function setupLedges() {
   PLACES.forEach(([x, y], i) => {
-    const o = { ...freeSpot(far(x), far(y), 190), r: 130, seed: i * 2.7 + 1 };
+    const o = { ...freeSpot(far(x), far(y), 190, clearOfPass), r: 130, seed: i * 2.7 + 1 };
     ledges.push(o);
     registerLedge(o);
     // The rim: a closed ring of short walls.

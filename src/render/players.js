@@ -5,6 +5,7 @@ import { curSlot, localSlot, player, state } from '../core/state.js';
 import { bladePose } from '../player/combat.js';
 import { CLASS_DEFS, classOf } from '../player/origins.js';
 import { ctx } from './canvas.js';
+import { castPose } from './performance.js';
 import { paintHero } from './hero.js';
 import { glow, shade } from './landscape.js';
 
@@ -78,7 +79,7 @@ export function drawOrigin() {
     (1 - clamp((death - 0.65) / 0.35, 0, 1)) *
     (a.inv > 0 && !state.dead && Math.floor(t * 18) % 2 === 0 ? 0.62 : 1) *
     (a.stealthUntil > t ? 0.38 : 1);
-  paintHero(ctx, a, t, bladePose().angle, state.dead);
+  paintHero(ctx, a, t, bladePose().angle, state.dead, castPose(a, t));
   ctx.restore();
   if (death > 0) {
     ctx.globalAlpha = 1 - death;

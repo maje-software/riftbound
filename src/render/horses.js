@@ -61,41 +61,76 @@ const HORSES = {
   },
 };
 // t: time; gait: 0 standing to 1 galloping. Faces right; the rider sits at (0, -22).
-export function paintHorse(kind, t, gait, hit) {
-  if (['glasswing', 'boar', 'lynx'].includes(kind)) return exotic(kind, t, gait, hit);
+export function paintHorse(kind, t, gait, hit, stride) {
+  gait = Math.min(1, gait);
+  if (['glasswing', 'boar', 'lynx'].includes(kind)) {
+    exotic(kind, t, gait, hit);
+    return Math.abs(Math.sin(t * (5 + gait * 7))) * gait * 3;
+  }
   const c = HORSES[kind],
     coat = hit ? '#fff' : c.coat,
     heavy = c.bear || c.cow,
-    f = t * (8 + gait * 5),
-    bob = Math.abs(Math.sin(f * 0.5)) * 2.5 * gait;
+    // Separate stride phase from blending. Multiplying elapsed world time by a changing speed caused leg flicker.
+    f = stride ?? t * (heavy ? 9 : 13),
+    breath = Math.sin(t * 2.65) * (1 - gait),
+    bob = (0.5 - 0.5 * Math.cos(f)) * (heavy ? 2.6 : 3.8) * gait + 0.65 * breath,
+    alpha = ctx.globalAlpha;
+
   if (c.fire && gait > 0.1)
     for (let i = 0; i < 7; i++) {
       const q = (t * 2.2 + i / 7) % 1;
-      ctx.globalAlpha = (1 - q) * 0.6 * gait;
+      ctx.globalAlpha = alpha * (1 - q) * 0.6 * gait;
       oval(-16 - q * 34, 17 - q * 12 + Math.sin(i * 4) * 4, 6 * (1 - q) + 1, 5 * (1 - q) + 1, c.fire);
     }
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = alpha;
   ctx.translate(0, -bob);
-  for (const [i, [x, p]] of [
-    [-15, 0],
-    [-10, 2.4],
-    [12, 3.6],
-    [17, 1],
-  ].entries()) {
-    const s = Math.sin(f + p) * 9 * gait,
-      foot = 19 + bob - Math.max(0, Math.cos(f + p)) * 5 * gait;
-    line(i % 2 ? c.dark : coat, c.bone ? 3 : heavy ? 6.5 : 4.4, [x, 0], [x + s * 0.5, 9], [x + s, foot]);
-    if (c.fire) glowing(c.fire, 10, () => oval(x + s, foot, 4, 2.6, c.fire));
-    else oval(x + s + 1, foot, 3.4, 2, c.dark);
+  // Hind hocks fold back while the forelegs reach forward. Gather and suspension lead into the next landing.
+  for (const [x, offset, far] of [
+    [-11, 0.66, true],
+    [12, 3.35, true],
+    [-16, 0, false],
+    [17, 2.7, false],
+  ]) {
+    const a = f + offset,
+      stride = Math.sin(a) * (heavy ? 7 : 11.5) * gait,
+      lift = Math.max(0, Math.cos(a)) * gait,
+      front = x > 0,
+      foot = 19 + bob - lift * (heavy ? 5 : 8) - (far ? 2 : 0),
+      width = c.bone ? 3.3 : heavy ? 6.5 : 4.6,
+      ankle = x + stride - 1,
+      limb = [
+        [x, 0],
+        [x + stride * 0.36 + (front ? 1 : -1) * (1.4 + lift * 3), 8 - lift * 3],
+        [ankle, foot - 3],
+        [ankle + 2, foot],
+      ];
+    line('#261c2c', width + 1.7, ...limb);
+    line(far ? c.dark : coat, width, ...limb);
+    if (c.fire) glowing(c.fire, 7, () => oval(ankle + 2, foot, 4, 2.6, c.fire));
+    else {
+      oval(ankle + 2, foot, 4, 2.4, '#271d29', lift * 0.45);
+      line(c.tack, 1.4, [ankle - 1.5, foot - 4], [ankle + 1.8, foot - 5]);
+    }
   }
-  for (let i = 0; i < 5; i++)
-    oval(
-      -24 - i * 3.4,
-      -5 + i * 3 + Math.sin(t * 5 - i * 0.7) * (2 + gait * 2) - gait * i * 2,
-      4,
-      3.4,
-      i % 2 ? c.mane : c.mane + 'bb',
-    );
+  // Tail and cover hairs lag the canter.
+  ctx.save();
+  ctx.translate(-20, -6);
+  ctx.rotate(0.14 * Math.sin(4 * t) + 0.54 * gait + 0.12 * Math.sin(f - 0.6) * gait);
+  ctx.beginPath();
+  ctx.moveTo(2, -4);
+  ctx.bezierCurveTo(-13, -7, -9, 10, -22, 11);
+  ctx.quadraticCurveTo(-9, 15, -4, 6);
+  ctx.lineTo(-6, 12);
+  ctx.lineTo(3, 2);
+  ctx.closePath();
+  ctx.fillStyle = c.mane;
+  ctx.fill();
+  ctx.strokeStyle = '#261c2c';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  line(c.fire || '#fae5be88', 1.1, [0, -2], [-5, 0], [-10, 8]);
+  ctx.restore();
+  oval(0, -4, 25.4, heavy ? 15.4 : 11.9, '#261c2c');
   oval(0, -4, 24, heavy ? 14 : 10.5, coat);
   if (c.cow) {
     oval(-8, -6, 8, 7, c.dark);
@@ -107,7 +142,7 @@ export function paintHorse(kind, t, gait, hit) {
   } else oval(-2, 2, 18, 4, c.dark + '77');
   // Neck, mane, head
   const hx = c.bear ? 28 : c.cow ? 27 : 30,
-    hy = (heavy ? -14 : -27) + Math.sin(f) * 2 * gait;
+    hy = (heavy ? -14 : -27) + Math.sin(f - 0.65) * 2.6 * gait + breath * 1.45;
   shape(coat, [12, -12], [hx - 8, hy - 5], [hx + 2, hy + 3], [24, 2]);
   if (c.bone) line(c.dark, 2, [16, -8], [hx - 4, hy + 1]);
   if (!heavy)
@@ -118,8 +153,12 @@ export function paintHorse(kind, t, gait, hit) {
         oval(11 + (hx - 16) * q - 3 - gait * 4, y, 5.4, 4, i % 2 ? c.mane : c.mane + 'cc', -0.6);
       }
     });
+  oval(hx, hy, 9.4, 7.8, '#261c2c');
+  shape('#261c2c', [hx, hy - 6], [hx + 16, hy + 2], [hx + 15, hy + 9], [hx - 1, hy + 7]);
   oval(hx, hy, 8, 6.5, coat);
   shape(coat, [hx, hy - 5], [hx + 15, hy + 3], [hx + 14, hy + 8], [hx - 1, hy + 6]);
+  oval(hx + 12, hy + 4, 1.3, 1, '#251728');
+  line(c.tack, 1.8, [hx + 10, hy + 1], [hx + 8, hy + 7]);
   if (c.bone) {
     shape(c.dark, [hx + 4, hy + 4], [hx + 14, hy + 6], [hx + 5, hy + 8]);
     oval(hx + 2, hy - 1, 3, 3, '#101818');
@@ -145,7 +184,14 @@ export function paintHorse(kind, t, gait, hit) {
   // Saddle and reins
   shape(c.tack, [-9, -14], [7, -14], [9, 0], [-10, 0]);
   shape(c.dark, [-8, -17], [6, -17], [7, -13], [-9, -13]);
-  line(c.tack, 1.3, [hx + 9, hy + 5], [4, -17]);
+  const reins = [
+    [hx + 9, hy + 5],
+    [hx * 0.64, hy * 0.39 - 3 + Math.sin(f - 0.9) * gait * 2],
+    [4, -17],
+  ];
+  line('#281f2b', 2.8, ...reins);
+  line(c.tack, 1.3, ...reins);
+  line('#f5cb7d', 1.25, [-9, -6], [-9, -1], [8, -1], [8, -6]);
   if (c.halo)
     glowing('#fff0a8', 16, () => {
       ctx.strokeStyle = '#fff0a8';
@@ -154,4 +200,5 @@ export function paintHorse(kind, t, gait, hit) {
       ctx.ellipse(hx - 4, hy - 20, 11, 4, 0, 0, 6.283);
       ctx.stroke();
     });
+  return bob;
 }

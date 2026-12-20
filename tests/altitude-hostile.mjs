@@ -49,47 +49,47 @@ try {
     const advance = (n) => {
       for (let i = 0; i < n; i++) tickEnemyShots(dt);
     };
-    stand(35160, 19700, 'strand');
-    shoot(35060, 19700, 'bridge');
+    stand(68060, 39400, 'strand');
+    shoot(67960, 39400, 'bridge');
     advance(30);
     assert(player.hp === player.max, 'bridge shot struck the underpass');
-    stand(35160, 19700, 'bridge');
-    shoot(35060, 19700, 'strand');
+    stand(68060, 39400, 'bridge');
+    shoot(67960, 39400, 'strand');
     advance(30);
     assert(player.hp === player.max, 'lower arrow crossed to bridge');
-    stand(35365, 19700, 'strand');
-    shoot(35160, 19700, 'strand');
+    stand(68265, 39400, 'strand');
+    shoot(68060, 39400, 'strand');
     advance(30);
     assert(!enemyShots.length && player.hp === player.max, 'lower shot ignored pier');
-    stand(35365, 19700, 'bridge');
-    shoot(35160, 19700, 'bridge');
+    stand(68265, 39400, 'bridge');
+    shoot(68060, 39400, 'bridge');
     advance(45);
     assert(player.hp < player.max, 'upper shot hit pier below');
-    stand(34380, 19700);
-    const p = shoot(34130, 19700);
+    stand(67280, 39400);
+    const p = shoot(67030, 39400);
     advance(25);
     assert(p.vz > 0 && p.z > 25 && p.z < player.z, 'bolt did not climb');
     advance(35);
     assert(player.hp < player.max, 'climbing arrow missed');
-    stand(34130, 19700);
-    const q = shoot(34380, 19700, '', Math.PI);
+    stand(67030, 39400);
+    const q = shoot(67280, 39400, '', Math.PI);
     advance(60);
     assert(q.vz < 0 && player.hp < player.max, 'descending arrow missed');
-    stand(35000, 19700, 'strand');
+    stand(67900, 39400, 'strand');
     const upper = groundPoint(player.x, player.y, { surfaceId: 'bridge' });
     assert(!groundWave(upper, player), 'a ground wave crossed two floors at identical X/Y');
-    assert(groundWave(groundPoint(35640, 20400), groundPoint(35640, 19700)), 'waves cannot climb stairs');
+    assert(groundWave(groundPoint(68540, 40100), groundPoint(68540, 39400)), 'waves cannot climb stairs');
     shape({ ...upper, kind: 'circle', r: 220, delay: 0.2, damage: 12 });
     tickShapes(0.21);
     assert(player.hp === player.max, 'warning hit another floor');
     setSupport(player, 'bridge');
     tickShapes(dt);
     assert(player.hp < player.max, 'blocked target consumed hit memory');
-    stand(35160, 19700, 'bridge');
+    stand(68060, 39400, 'bridge');
     const e = setSupport(
       {
-        x: 35160,
-        y: 19700,
+        x: 68060,
+        y: 39400,
         r: 14,
         hp: 50,
         max: 50,
@@ -97,7 +97,7 @@ try {
         damage: 10,
         fieldLevel: 1,
         speed: 220,
-        ai: { state: 'combat', combatSpeed: 1, leashDistance: 4000, returnX: 35160, returnY: 19700 },
+        ai: { state: 'combat', combatSpeed: 1, leashDistance: 4000, returnX: 68060, returnY: 39400 },
       },
       'strand',
     );
@@ -109,8 +109,8 @@ try {
       assert(terrainState(e).valid && (player.hp === player.max || e.surfaceId === 'bridge'), 'illegal chase across floors');
     }
     assert(climbed && player.hp < player.max, 'pursuer failed to use a legal entrance ' + JSON.stringify(e));
-    stand(35160, 19700, 'strand');
-    const archer = setSupport({ ...e, range: 350, shotCd: 0, x: 35160, y: 19700 }, 'bridge');
+    stand(68060, 39400, 'strand');
+    const archer = setSupport({ ...e, range: 350, shotCd: 0, x: 68060, y: 39400 }, 'bridge');
     updateMob(archer, dt);
     assert(!enemyShots.length && archer.shotCd === 0, 'archer wasted shot into the bridge');
   });

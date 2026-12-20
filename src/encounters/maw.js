@@ -21,7 +21,8 @@ import { killXp, progress } from '../player/progress.js';
 import { didDeed } from '../quests/journey.js';
 import { moveEntity } from '../world/collision.js';
 import { enemies } from '../world/map.js';
-import { MAW_ARENA, MAW_CHOIR, MAW_START, mawDoor } from '../world/sanctuary.js';
+import { setSupport } from '../world/elevation.js';
+import { MAW_ARENA, MAW_CHOIR, MAW_START, MAW_CHAPELS, mawDoor } from '../world/sanctuary.js';
 
 // No level is required to enter (only recommended): the raid scales to the party's level.
 export const RECOMMENDED_LEVEL = 60;
@@ -33,6 +34,8 @@ const GOLD = '#ffd76a',
   SENTENCE = 75; // seconds of the last phase: then it finishes the sentence
 export const maw = {
   mode: 'idle', // idle, ready, choir, hall, waking, fight, dead
+  vigil: -1,
+  seals: 0,
   level: 1,
   scale: 1,
   phase: 0,
@@ -91,12 +94,14 @@ function travel(x, y) {
   player.dash = 0;
   player.alt = 0;
   player.mount = null;
+  setSupport(player);
   player.inv = Math.max(player.inv, 2);
   if (curSlot === localSlot) followPlayer();
 }
 function enter() {
   if (maw.mode === 'idle' && encounterActive()) return toast('FINISH THE OTHER FIGHT FIRST');
-  if (['choir', 'waking', 'fight'].includes(maw.mode)) return toast('THE DOOR IS SHUT · THERE IS SINGING BEHIND IT');
+  if (maw.vigil >= 0 || ['choir', 'waking', 'fight'].includes(maw.mode))
+    return toast('THE DOOR IS SHUT · THERE IS SINGING BEHIND IT');
   if (maw.mode === 'idle') {
     clearMaw();
     maw.mode = 'ready';
@@ -119,6 +124,8 @@ function clearMaw() {
   mawDoor.open = true;
   Object.assign(maw, {
     mode: 'idle',
+    vigil: -1,
+    seals: 0,
     phase: 0,
     age: 0,
     wake: 0,
@@ -285,6 +292,7 @@ function cantorFell(e) {
 // ---- Seraphel ---------------------------------------------------------------------------------------------------------------
 const A = MAW_ARENA;
 function raisePillars(n) {
+  n += Math.floor(MAW_CHAPELS.filter((q, i) => maw.seals & (1 << i)).length / 2);
   maw.pillars = Array.from({ length: n }, (_, i) => {
     const a = (i / n) * 6.283 + 0.785 + maw.phase * 0.4;
     return { x: A.x + Math.cos(a) * 430, y: A.y + Math.sin(a) * 430, whole: true };
@@ -363,7 +371,7 @@ const PATTERNS = {
         y: b.y,
         a: a + (i / arms) * 6.283,
         spin,
-        len: 900,
+        len: A.r + 270,
         half: 20,
         delay: 1.25,
         lasts: 4.6,
@@ -386,7 +394,7 @@ const PATTERNS = {
   halo(b, n) {
     const first = simRng() < 0.5,
       near = { x: b.x, y: b.y, r: 300 },
-      wide = { x: b.x, y: b.y, r0: 290, r: 900 };
+      wide = { x: b.x, y: b.y, r0: 290, r: A.r + 270 };
     for (let i = 0; i < 2 + (n > 2 ? 1 : 0); i++) {
       const inner = (i % 2 === 0) === first;
       put(inner ? 'circle' : 'donut', { ...(inner ? near : wide), delay: 1.35 + i * 1.15, damage: hit(1) });
@@ -404,7 +412,7 @@ const PATTERNS = {
         y: b.y,
         speed: 270 + n * 18,
         width: 42,
-        until: 900,
+        until: A.r + 270,
         gaps: [0, 2.094, 4.189].map((g) => a + g + i * step),
         gap: 0.36,
         delay: 0.9 + i * 0.78,
@@ -417,10 +425,10 @@ const PATTERNS = {
     const a = simRng() * 1.57,
       gap = 190 - n * 10;
     for (const turn of n > 1 ? [0, 1.5708] : [0])
-      for (let k = -4; k <= 4; k++) {
-        const x = A.x + Math.cos(a + turn + 1.5708) * k * gap - Math.cos(a + turn) * 900,
-          y = A.y + Math.sin(a + turn + 1.5708) * k * gap - Math.sin(a + turn) * 900;
-        put('line', { x, y, a: a + turn, len: 1800, half: 34, delay: 1.35 + (turn ? 0.95 : 0), damage: hit(0.7) });
+      for (let k = -7; k <= 7; k++) {
+        const x = A.x + Math.cos(a + turn + 1.5708) * k * gap - Math.cos(a + turn) * 1120,
+          y = A.y + Math.sin(a + turn + 1.5708) * k * gap - Math.sin(a + turn) * 1120;
+        put('line', { x, y, a: a + turn, len: 2240, half: 34, delay: 1.35 + (turn ? 0.95 : 0), damage: hit(0.7) });
       }
     return 2.8;
   },
@@ -622,17 +630,75 @@ const LIGHT_LOOT = [
 ];
 
 // ---- Every tick ---------------------------------------------------------------------------------------------------------------
+// Four optional side chapels. A vigil can only start between the main encounters.
+function chapelAt() {
+  return maw.vigil < 0 && ['ready', 'hall'].includes(maw.mode)
+    ? MAW_CHAPELS.findIndex(
+        (q, i) => (i < 2 || maw.mode === 'hall') && !(maw.seals & (1 << i)) && Math.hypot(q.x - player.x, q.y - player.y) < 148,
+      )
+    : -1;
+}
+function challenge(i) {
+  measure();
+  maw.vigil = i;
+  const q = MAW_CHAPELS[i];
+  foe('mawKnight', q.x, q.y - 160, 42, Math.round(healthFor(maw.level, 30) * maw.scale), {
+    name: q.guard,
+    variant: i,
+    cool: 1.4,
+  });
+  tell(q.guard.toUpperCase() + ' · BREAK THE SEAL', 'horn');
+}
+function updateKnight(e, dt) {
+  const party = living(),
+    q = MAW_CHAPELS[e.variant];
+  e.hit = Math.max(0, e.hit - dt);
+  e.slow = Math.max(0, e.slow - dt);
+  if (!party.length) return;
+  const p = party.reduce((a, b) => (spaceDistance(a.avatar, e) < spaceDistance(b.avatar, e) ? a : b)).avatar;
+  const d = spaceDistance(e, p),
+    a = (e.face = Math.atan2(p.y - e.y, p.x - e.x));
+  if (d > 95 && e.cool > 0.6) moveEntity(e, Math.cos(a) * 90 * dt, Math.sin(a) * 90 * dt);
+  if ((e.cool -= dt) > 0) return;
+  const at = ahead(p, 95),
+    color = q.color;
+  const mark = (kind, o) => put(kind, { x: e.x, y: e.y, delay: 1.12, damage: hit(0.46), color, ...o });
+  if (e.turn++ % 2) mark('circle', { ...at, r: 128 });
+  else if (e.variant === 0) for (let k = -1; k <= 1; k++) mark('line', { a: a + k * 0.47, len: 900, half: 45 });
+  else if (e.variant === 1)
+    for (let k = 0; k < 3; k++)
+      mark('wave', { speed: 205, width: 24, until: 960, delay: 0.95 + k * 0.72, gap: 0.55, gaps: [a + 0.37 * k, a + Math.PI] });
+  else if (e.variant === 2)
+    for (let k = 0; k < 5; k++)
+      mark('pool', { x: at.x + Math.sin(k * 2.4) * k * 75, y: at.y + Math.cos(k * 2.4) * k * 75, r: 89, lasts: 4 });
+  else for (let k = 0; k < 3; k++) mark('beam', { a: a + k * 2.094, spin: 0.69, len: 1080, half: 23, lasts: 2.4 });
+  e.cool = e.hp < e.max * 0.5 ? 2.2 : 3.1;
+}
+function sealBroken(e) {
+  maw.seals |= 1 << e.variant;
+  maw.vigil = -1;
+  clearShapes((s) => s.maw);
+  for (const s of living())
+    asPlayer(s, () => {
+      grantCurrency('coin', 28);
+      player.hp = Math.min(player.max, player.hp + player.max * 0.25);
+    });
+  const count = MAW_CHAPELS.filter((q, i) => maw.seals & (1 << i)).length;
+  tell(count + '/4 SEALS · ' + (count % 2 ? 'BREAK ONE MORE FOR AN EXTRA PILLAR' : 'AN EXTRA PILLAR WILL RISE'), 'victory');
+}
 function updateMaw() {
   if (maw.mode === 'idle') return;
   if (!mawParty().length) return clearMaw();
   const party = living();
   if (!party.length) return;
   if (
+    maw.vigil < 0 &&
     maw.mode === 'ready' &&
     party.some((s) => Math.hypot(s.avatar.x - MAW_CHOIR.x, s.avatar.y - MAW_CHOIR.y) < MAW_CHOIR.r - 150)
   )
     startChoir();
-  if (maw.mode === 'hall' && party.every((s) => Math.hypot(s.avatar.x - A.x, s.avatar.y - A.y) < A.r - 130)) wake();
+  if (maw.vigil < 0 && maw.mode === 'hall' && party.every((s) => Math.hypot(s.avatar.x - A.x, s.avatar.y - A.y) < A.r - 130))
+    wake();
 }
 // Hosts and guests alike: what the floor and the breath do to your own player.
 function mawGround(dt) {
@@ -654,7 +720,7 @@ function mawGround(dt) {
 }
 export const mawFight = {
   id: 'maw',
-  busy: () => ['choir', 'waking', 'fight'].includes(maw.mode),
+  busy: () => maw.vigil >= 0 || ['choir', 'waking', 'fight'].includes(maw.mode),
   reset() {
     if (maw.mode !== 'idle' && maw.mode !== 'dead') speak(LINES.wipe);
     clearMaw();
@@ -667,29 +733,46 @@ export const mawFight = {
   updateMob(e, dt) {
     if (e.kind === 'maw') updateSeraphel(e, dt);
     else if (e.kind === 'mawCantor') updateCantor(e, dt);
+    else if (e.kind === 'mawKnight') updateKnight(e, dt);
     else updateEcho(e, dt);
   },
   kill(e) {
     if (e.kind === 'maw') seraphelFell(e);
     else if (e.kind === 'mawCantor') cantorFell(e);
+    else if (e.kind === 'mawKnight') sealBroken(e);
     else burst(e.x, e.y, WHITE, 18);
   },
   // The doors shut behind whoever walks in.
-  cage: () => (maw.mode === 'choir' ? MAW_CHOIR : ['waking', 'fight'].includes(maw.mode) ? MAW_ARENA : null),
+  cage: () =>
+    maw.vigil >= 0
+      ? MAW_CHAPELS[maw.vigil]
+      : maw.mode === 'choir'
+        ? MAW_CHOIR
+        : ['waking', 'fight'].includes(maw.mode)
+          ? MAW_ARENA
+          : null,
   state: maw,
   everywhere: true,
   guestTick: mawGround, // the shapes themselves are ticked by enemies/elites.js
   hint() {
     if (pocketAt(player.x, player.y) !== 'maw')
       return atGate() ? `E · ENTER THE CLEANSING MAW · RAID · RECOMMENDED LEVEL ${RECOMMENDED_LEVEL}–${LEVEL_CAP}` : '';
+    const altar = MAW_CHAPELS[chapelAt()];
+    if (altar) return 'E · CHALLENGE ' + altar.guard.toUpperCase();
     if (atStart() && !mawFight.busy()) return 'E · LEAVE THE MAW';
     return atEnd() ? 'E · WALK OUT INTO THE DARK' : '';
   },
   start() {
     if (pocketAt(player.x, player.y) !== 'maw') enter();
-    else leave();
+    else if (chapelAt() >= 0) challenge(chapelAt());
+    else if ((atStart() && !mawFight.busy()) || atEnd()) leave();
   },
   bar() {
+    if (maw.vigil >= 0) {
+      const v = enemies.find((e) => e.kind === 'mawKnight' && e.hp > 0),
+        q = MAW_CHAPELS[maw.vigil];
+      if (v) return { title: q.guard.toUpperCase(), status: q.name.toUpperCase() + ' · OPTIONAL VIGIL', share: v.hp / v.max };
+    }
     if (maw.mode === 'choir') {
       const two = enemies.filter((e) => e.kind === 'mawCantor');
       if (!two.length) return null;

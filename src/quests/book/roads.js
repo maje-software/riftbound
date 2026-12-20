@@ -32,7 +32,7 @@ export const ROADS = [
       'There are bundles of kindling under the tarps by the old woodcutter’s stumps, east of the camp. Bring me five.',
     ],
     steps: [
-      { type: 'gather', at: [3700, 3420], spread: 260, count: 5, look: 'kindling', text: 'Bring five bundles of dry kindling' },
+      { type: 'gather', at: [far(1780) + 617, far(2010) - 62], spread: 260, count: 5, look: 'kindling', text: 'Bring five bundles of dry kindling' },
     ],
     outro: ['That will last us the week. Thank you.', 'Here, this was my husband’s. It’s better used than hanging on a nail.'],
     reward: { xp: 12, coin: 6, relic: ['offhand', 'Hale’s Old Lantern', 'Common'], rep: ['wardens', 150] },
@@ -76,7 +76,7 @@ export const ROADS = [
     steps: [
       {
         type: 'gather',
-        at: [1450, 4080],
+        at: [2900, 8160],
         spread: 250,
         count: 4,
         look: 'letter',
@@ -114,7 +114,7 @@ export const ROADS = [
       'You’ll find amber lights in Briarfall, southeast of camp. Five will see us through the night.',
     ],
     steps: [
-      { type: 'gather', at: [6170, 5820], spread: 580, count: 5, look: 'mote', text: 'Catch the amber lights in Briarfall' },
+      { type: 'gather', at: [12340, 11640], spread: 580, count: 5, look: 'mote', text: 'Catch the amber lights in Briarfall' },
     ],
     outro: ['See how it burns even under water? My girl used to put them in jars and keep them under her pillow.'],
     reward: { xp: 23, coin: 11, relic: ['offhand', 'Reed’s Storm Lantern', 'Rare'] },
@@ -266,10 +266,10 @@ export const ROADS = [
       'There’s one up in the north, one out at the eastern edge, one where the old standards are, and one down in the south. If we had them all, maybe she’d come back for them.',
     ],
     steps: [
-      { type: 'gather', at: [34200, 4600], count: 1, look: 'shoe', text: 'Find the shoe in the northern ranks' },
-      { type: 'gather', at: [35600, 8300], count: 1, look: 'shoe', text: 'Find the shoe at the eastern edge of the world' },
-      { type: 'gather', at: [33400, 10900], count: 1, look: 'shoe', text: 'Find the shoe among the fallen standards' },
-      { type: 'gather', at: [34900, 13600], count: 1, look: 'shoe', text: 'Find the shoe in the silent south' },
+      { type: 'gather', at: [68400, 9200], count: 1, look: 'shoe', text: 'Find the shoe in the northern ranks' },
+      { type: 'gather', at: [71200, 16600], count: 1, look: 'shoe', text: 'Find the shoe at the eastern edge of the world' },
+      { type: 'gather', at: [66800, 21800], count: 1, look: 'shoe', text: 'Find the shoe among the fallen standards' },
+      { type: 'gather', at: [69800, 27200], count: 1, look: 'shoe', text: 'Find the shoe in the silent south' },
     ],
     outro: [
       'You found all of them! Feel this, they’re still warm. They’d be cold if she’d lost them a long time ago, wouldn’t they?',
@@ -288,7 +288,7 @@ export const ROADS = [
       'It’s Vhaldrûn. He used to be ours. He flew over the castle on feast days, and once he let me sit on his nose. I don’t think he’d remember me now. Could you make it quick, so that it doesn’t hurt him?',
     ],
     steps: [
-      { type: 'slay', foe: 'bonewyrm', at: [34700, 15200], text: 'Defeat Vhaldrûn, the Wyrm Without Skin, in the far south' },
+      { type: 'slay', foe: 'bonewyrm', at: [69400, 30400], text: 'Defeat Vhaldrûn, the Wyrm Without Skin, in the far south' },
     ],
     outro: [
       'Did he put his head down at the end? He always used to do that, so that you could climb on.',
@@ -307,7 +307,7 @@ export const ROADS = [
       'He’s been doing that the whole time. I called him, but he didn’t know me. I don’t think he knows anybody any more. He’ll think that you’re an enemy, and he’s the best fighter there ever was.',
       'You’ll have to beat him, or he’ll never stop. And when he does, will you tell him that supper’s ready? That’s what I always used to shout when it was time to come in.',
     ],
-    steps: [{ type: 'slay', foe: 'palerider', at: [35500, 11900], text: 'Defeat Sir Evander at the end of the March' }],
+    steps: [{ type: 'slay', foe: 'palerider', at: [71000, 23800], text: 'Defeat Sir Evander at the end of the March' }],
     outro: [
       'He came back! He just walked up the road and said, “Sorry I’m late, Anselm. Is there any left?” And there was, because I’d saved him some.',
       'We’re going now, both of us. Sir Evander says I did really well, and I don’t have to wait any more.',

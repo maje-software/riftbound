@@ -2,12 +2,12 @@
 import { personById } from '../quests/people.js';
 import { freeSpot } from '../quests/journey.js';
 import { landClear } from './city.js';
-import { addWall, collides } from './collision.js';
-import { respawnPoint, trees, enemies } from './map.js';
+import { addWall, collides, forgetTrees } from './collision.js';
+import { respawnPoint, trees, enemies, npcs, traders } from './map.js';
 import { districts } from './relief.js';
 
 // The district: its name shows on the screen and the map, and it has its own music (audio/music.js, theme 'ember').
-export const EMBERWATCH = { id: 'ember', name: 'Emberwatch', color: '#ffc46a', x: 0, y: 0, rx: 1150, ry: 900 };
+export const EMBERWATCH = { id: 'ember', name: 'Emberwatch', color: '#ffc46a', x: 0, y: 0, rx: 2010, ry: 1580 };
 export const cottages = [],
   stakes = [],
   towers = [];
@@ -21,10 +21,13 @@ const PLAN = [
   [-450, 90, 120, 100, 2],
   [350, 210, 128, 104, 0],
 ];
-function clearTrees(x, y, r) {
-  for (let i = trees.length - 1; i >= 0; i--) if (Math.hypot(trees[i].x - x, trees[i].y - y) < r) trees.splice(i, 1);
-}
 export function setupEmberwatch() {
+  const gone = new Set();
+  function clearTrees(x, y, r) {
+    for (let i = trees.length - 1; i >= 0; i--) {
+      if (Math.hypot(trees[i].x - x, trees[i].y - y) < r) gone.add(trees.splice(i, 1)[0]);
+    }
+  }
   const { x: sx, y: sy } = respawnPoint;
   Object.assign(EMBERWATCH, { x: sx, y: sy - 60 });
   districts.push(EMBERWATCH);
@@ -52,6 +55,7 @@ export function setupEmberwatch() {
     addWall({ x: x - 4, y, x2: x + 4, y2: y, r: 13 });
   }
   for (const i of [0, stakes.length - 1]) if (stakes[i]) towers.push({ x: stakes[i].x, y: stakes[i].y + 4 });
+  forgetTrees(gone);
   // Small packs on both approaches guarantee that six targets are reachable without leaving the district.
   for (const [dx, dy] of [
     [-595, 120],
@@ -89,7 +93,51 @@ export function setupEmberwatch() {
       },
     });
   }
+  outerWatch(sx, sy);
   // Warden Hale stands by the fire.
   const hale = personById('hale');
   if (hale) Object.assign(hale, freeSpot(campfire.x + 70, campfire.y + 40, 40));
+}
+
+// Beyond the original palisade, workshops look out across the approaches. Plots
+// slide along their own row to avoid a quest NPC, existing tree line or road.
+const outer = [
+  [-1220, -360, 244, 185, 'smith'],
+  [-840, -660, 200, 170, 'lodge'],
+  [-440, -905, 319, 263, 'longhouse'],
+  [160, -850, 202, 185, 'lodge'],
+  [670, -800, 211, 192, 'smith'],
+  [1130, -545, 254, 192, 'lodge'],
+  [1250, -20, 335, 278, 'longhouse'],
+  [1010, 400, 225, 159, 'lodge'],
+  [635, 836, 278, 191, 'smith'],
+  [303, 1060, 216, 164, 'lodge'],
+  [-470, 903, 250, 199, 'smith'],
+  [-937, 490, 210, 139, 'lodge'],
+  [-1310, 189, 285, 162, 'longhouse'],
+];
+function outerWatch(sx, sy) {
+  const gone = new Set();
+  for (const [dx, dy, w, h, trade] of outer) {
+    for (const offset of [0, 122, -122, 210, -210]) {
+      const x = sx + dx + offset,
+        y = sy + dy;
+      if (!landClear(x, y, w / 2 + 32, true) || collides(x, y, 25)) continue;
+      if (
+        [...npcs, ...traders, ...enemies, ...cottages].some(
+          (p) => Math.abs(p.x - x) < (w + (p.w || 48)) / 2 + 30 && p.y > y - h - 38 && p.y - (p.h || 24) < y + 62,
+        )
+      )
+        continue;
+      const house = { x, y, w, h, trade, smoke: trade === 'smith' };
+      cottages.push(house);
+      for (let i = trees.length - 1; i >= 0; i--) {
+        const t = trees[i];
+        if (Math.abs(x - t.x) < w * 0.63 && Math.abs(y - h * 0.4 - t.y) < h * 0.89) gone.add(trees.splice(i, 1)[0]);
+      }
+      addWall({ x: x - w / 2 + 21, y: y - 26, x2: x + w / 2 - 21, y2: y - 26, r: 24 });
+      break;
+    }
+  }
+  forgetTrees(gone);
 }

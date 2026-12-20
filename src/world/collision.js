@@ -1,10 +1,13 @@
 // Solid objects grid, rock lookup, moving with collision.
+import { inChasm } from './chasms.js';
+import { harbourWall, harbourGround, harbourPier } from './harbours.js';
+import {rockFace} from './scarps.js';
 import { arch, rimWall } from './umbrage.js';
 import { tideWall } from './tide.js';
 import { belfryWall } from './belfry.js';
 import { warrenWall } from './warren.js';
 import { atSea, skybreakReady } from './relief.js';
-import { terrainZ, MAX_STEP, blockedAt, inTrialBounds, isTrial, recordStep, stepSupport } from './elevation.js';
+import { setSupport, terrainZ, MAX_STEP, blockedAt, inTrialBounds, isTrial, recordStep, stepSupport } from './elevation.js';
 import { DUNGEON_BOUNDS, OVERWORLD_WIDTH, RAID_BOUNDS, collisionCell, collisionGrid, gridKey, world } from '../core/constants.js';
 import { player } from '../core/state.js';
 import { inCave } from './caves.js';
@@ -17,6 +20,7 @@ import { raidWall } from './sanctuary.js';
 import { islandAt } from './sky.js';
 import { metalWall } from './works.js';
 
+export const felled = new WeakSet();
 function indexSolid(o, minX, minY, maxX, maxY) {
   for (let cy = Math.floor(minY / collisionCell); cy <= Math.floor(maxY / collisionCell); cy++)
     for (let cx = Math.floor(minX / collisionCell); cx <= Math.floor(maxX / collisionCell); cx++) {
@@ -54,7 +58,14 @@ export function onRock(x, y, r = player.r) {
     }
   return false;
 }
+let scarpsReady=false;
+export function openScarps(){scarpsReady=true;}
 export function collides(x, y, r, surfaceId = '') {
+  if (harbourGround(x,y,r+260)) {
+    if (harbourWall(x,y,r)) return true;
+    if (harbourPier(x,y,r)) return false;
+  }
+  if (inChasm(x, y, r) || (scarpsReady && rockFace(x, y, r)))return true;
   const layer = layerOf(y);
   if (layer !== 'ground') return layer === 'sky' ? rimWall(x, groundY(y), r, true) || !islandAt(x, y, r) : !inCave(x, y, r);
   if (x < r || y < r || x > world.w - r || y > world.h - r) return true;
@@ -76,6 +87,7 @@ export function collides(x, y, r, surfaceId = '') {
       const bucket = collisionGrid.get(gridKey(cx, cy));
       if (!bucket) continue;
       for (const o of bucket) {
+        if(o.tree&&felled.has(o.tree))continue;
         if (o.x2 !== undefined) {
           // a wall from (x, y) to (x2, y2)
           const wx = o.x2 - o.x,
@@ -171,4 +183,19 @@ export function setupCollision() {
     );
   }
   for (const b of [...buildingSolids, ...mountainSolids, caveSolid]) indexSolid(b, b.x, b.y, b.x + b.w, b.y + b.h);
+}
+
+export function clearFooting(a){
+ const r=a.r||20;
+ if (!inChasm(a.x, a.y, r) && !rockFace(a.x, a.y, r) && !harbourWall(a.x, a.y, r)) return;
+ for(let distance=22;distance<=1000;distance+=22){
+  for(const offset of [0,1,-1,2,-2,3,-3,4]){
+    const x=a.x+Math.sin(offset*Math.PI/4)*distance,y=a.y+Math.cos(offset*Math.PI/4)*distance;
+    if(collides(x,y,r+2))continue;
+    a.x=x;a.y=y;
+    if('homeX' in a)Object.assign(a,{homeX:x,homeY:y,goalX:x,goalY:y});
+    if('z' in a)setSupport(a);
+    return;
+  }
+ }
 }

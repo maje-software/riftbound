@@ -1,8 +1,9 @@
 // Saving, loading, export and import of a campaign.
+import { sceneryData, restoreScenery } from '../world/breakables.js';
 import { validStyle } from '../player/appearance.js';
 import { meltOldWallet } from '../items/loot.js';
 import { worldSeed } from '../core/seed.js';
-import { campaignKey, JOIN_ROOM, NET, NET_PARAMS, manualMode } from '../core/session.js';
+import { JOIN_ROOM, NET, NET_PARAMS, manualMode } from '../core/session.js';
 import { bag, gear, localSlot, lootState, pickups, player, skills, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { voidEncounter } from '../encounters/null.js';
@@ -10,16 +11,58 @@ import { ritual } from '../encounters/ritual.js';
 import { classOf, nameSkills, refreshAppearance } from '../player/origins.js';
 import { progress, xpToNext } from '../player/progress.js';
 import { applyTalents } from '../player/talents.js';
-import { importedCampaignPending } from '../ui/frontierPanel.js';
+import { observeSlot, protectSlot, readSlot, writeSlot } from './archive.js';
+import { returnStone } from '../player/death.js';
+import { newProgress } from '../player/progress.js';
+import { startAtHomeland, homeCamp } from '../world/homelands.js';
+import { waypoints } from '../world/waypoints.js';
+import { dock } from '../world/tide.js';
+import { pocketAt } from '../core/constants.js';
+import { atlasData, restoreAtlas } from '../render/survey.js';
 import { updateSkillHud } from '../ui/hud.js';
 import { renderBag, renderGear } from '../ui/panels.js';
 import { chestOpened, chests, markChestOpened } from '../world/chests.js';
 import { arena } from '../world/map.js';
 
+export let arrival = '';
+function checkpoint() {
+  const pocket = pocketAt(player.x, player.y);
+  if (pocket === 'tide' || pocket === 'rift') return 'bellhaven-dock';
+  return returnStone().id || 'home';
+}
+function restoreCheckpoint(key) {
+  const p = progress(),
+    side = p.war?.side;
+  // Never accept raw coordinates from a file or resume inside a live encounter.
+  const w =
+    key === 'bellhaven-dock'
+      ? { ...dock, name: 'Bellhaven' }
+      : waypoints.find(
+          (o) =>
+            o.id === key &&
+            (p.waypoints.includes(o.id) || o.id === 'hold-' + side) &&
+            (!side || !o.id.startsWith('hold-') || o.id === 'hold-' + side) &&
+            !collides(o.x, o.y, player.r),
+        );
+  if (w) {
+    player.x = w.x;
+    player.y = w.y;
+    arrival = w.name;
+  } else {
+    startAtHomeland();
+    arrival = homeCamp(player.raceId)?.name || 'Emberwatch';
+  }
+  clearFooting(player);
+}
 export function campaignData() {
   return {
     version: 1,
     seed: worldSeed,
+    geography: 2,
+    checkpoint: checkpoint(),
+    heroName: localSlot.name?.replace(/[<>]/g, ''),
+    atlas: atlasData(),
+    scenery: sceneryData(state.time),
     avatar: {
       level: player.level,
       xp: player.xp,
@@ -52,39 +95,23 @@ export function campaignData() {
   };
 }
 export function saveCampaign() {
-  if (NET.role === 'guest' || importedCampaignPending) return false;
+  if (NET.role === 'guest') return false;
   try {
-    localStorage.setItem(campaignKey, JSON.stringify(campaignData()));
-    return true;
-  } catch (_) {
+    return writeSlot(JSON.stringify(campaignData()));
+  } catch {
     return false;
   }
 }
 export function resumeSeed() {
-  try {
-    if (!new URLSearchParams(location.search).has('resume') || JOIN_ROOM) return null;
-    const d = JSON.parse(localStorage.getItem(campaignKey));
-    return Number.isInteger(d?.seed) ? d.seed : null;
-  } catch (_) {
-    return null;
-  }
+  if (!NET_PARAMS.has('resume') || JOIN_ROOM) return null;
+  return readSlot()?.seed ?? null;
 }
+import { clearFooting, collides } from '../world/collision.js';
 export function restoreSavedCampaign() {
   if (!NET_PARAMS.has('resume') || NET.role === 'guest') return;
   try {
-    const d = JSON.parse(localStorage.getItem(campaignKey));
-    if (
-      d?.version !== 1 ||
-      d.seed !== worldSeed ||
-      !d.avatar ||
-      !Array.isArray(d.bag) ||
-      d.bag.length > 10000 ||
-      !Array.isArray(d.skills) ||
-      d.skills.length !== 5 ||
-      !d.gear ||
-      !d.progress
-    )
-      return;
+    const d = readSlot();
+    if (!d || d.seed !== worldSeed) throw Error('Invalid campaign');
     for (const k of [
       'level',
       'xp',
@@ -144,7 +171,9 @@ export function restoreSavedCampaign() {
     bag.splice(0, bag.length, ...d.bag.filter((it) => it.id !== 'item_shard_001')); // Ember Shards are gone from the game
     d.skills.forEach((sk, i) => Object.assign(skills[i], sk));
     Object.assign(lootState, d.lootState);
-    localSlot.progress = d.progress;
+    localSlot.progress = { ...newProgress(), ...d.progress };
+    restoreCheckpoint(d.checkpoint);
+    if (d.geography === 2 && d.atlas) restoreAtlas(d.atlas);
     meltOldWallet(d.progress.war);
     for (const i of d.chests || []) {
       const c = chests.find((c) => c.legacyId === i);
@@ -169,17 +198,28 @@ export function restoreSavedCampaign() {
     voidEncounter.victories = d.voidWins || 0;
     state.nextLootItemId = d.nextLootItemId || 1;
     state.expansionItemId = d.expansionItemId || 0;
+    // Trees have new locations and ids. Never transfer an old fire to an unrelated grove.
+    if (d.geography === 2) restoreScenery(d.scenery, state.time);
     renderBag();
     renderGear();
     updateSkillHud();
   } catch (e) {
+    const message = 'Campaign could not load. Autosave is off to protect it. Return to the title to import or recover a save.';
+    protectSlot(message);
+    document.getElementById('sub').textContent = message;
     console.warn('Campaign restore failed', e);
   }
 }
 
 // Runs once at startup, called by main.js.
 export function setupCampaign() {
-  addEventListener('pagehide', () => {
-    if (state.started && NET.role !== 'guest' && !manualMode) saveCampaign();
+  observeSlot();
+  const flush = () => {
+    if ((state.started || document.getElementById('overlay').classList.contains('paused')) && NET.role !== 'guest' && !manualMode)
+      saveCampaign();
+  };
+  addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) flush();
   });
 }

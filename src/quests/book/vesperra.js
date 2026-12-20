@@ -1,10 +1,12 @@
 // The wreck of the mail ship Mercy and the families waiting on both shores.
+import { PILOTS } from './pilots.js';
 import { west } from '../../world/tide.js';
-const shore = (x, y) => [west + x, y];
+const shore = (x, y) => [west + 2*x, 2*y];
 const talk = (who, text, ...pages) => ({ type: 'talk', who, text, pages });
 const find = (look, x, y, count, spread, text) => ({ type: 'gather', look, at: shore(x, y), count, spread, text });
 const hunt = (foe, x, y, text) => ({ type: 'slay', foe, at: shore(x, y), text });
 export const LETTERS = [
+  ...PILOTS,
   {
     id: 'byhand',
     giver: 'nels',

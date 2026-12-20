@@ -3,7 +3,7 @@ import { closeEnough } from '../combat/altitude.js';
 import { moonGear } from '../items/reach.js';
 import { districtAt } from './relief.js';
 import {
-  DUNGEON_BOUNDS,
+  OVERWORLD_WIDTH,
   DUNGEON_GATE,
   MATRIARCH_DEN,
   SOUTHLANDS,
@@ -62,8 +62,10 @@ function migrateChest(c) {
     const [a, b, d, e] = spans[id];
     c.x = d + ((c.x - a) / (b - a)) * (e - d);
     c.y = (c.y / 6800) * SOUTHLANDS;
-  } else if (id === 'cinder') c.y = southBorder + ((c.y - 4800) / 2000) * (SOUTHLANDS - southBorder);
-  else {
+  } else if (id === 'cinder') {
+    c.x = far(c.x);
+    c.y = southBorder + ((c.y - 4800) / 2000) * (SOUTHLANDS - southBorder);
+  } else {
     c.x = far(c.x);
     c.y = far(c.y);
   }
@@ -194,7 +196,7 @@ export function initCovenantWorld() {
   // South of the gate, outside the guards' reach.
   waypoints.push({ id: 'verdant', name: 'Verdant Covenant entrance', x: DUNGEON_GATE.x, y: DUNGEON_GATE.y + 420 });
   placeGateGuards();
-  world.w = DUNGEON_BOUNDS.right + 11700;
+  world.w = OVERWORLD_WIDTH + 24600;
 }
 export function chestGuardCount(c) {
   return enemies.filter((e) => e.guardId === c.legacyId && e.hp > 0).length;
@@ -275,6 +277,7 @@ export function setupChests() {
       break;
     }
   }
+  const localId = chests.length;
   // One accessible introductory chest, with a random reward, near the starting route.
   for (let i = 0; i < 24; i++) {
     const a = i * 2.4,
@@ -285,6 +288,7 @@ export function setupChests() {
       break;
     }
   }
+  const local = chests[localId]; // Merchant-relative points are already in current map coordinates.
   for (const site of frontierSites) {
     const old = legacySites[site.id];
     for (let i = 0; i < 8; i++) {
@@ -299,5 +303,5 @@ export function setupChests() {
         chests.push({ x, y, rarity: rollRarity(frontWorldRng), opened: false });
     }
   }
-  for (const c of chests) migrateChest(c);
+  for (const c of chests) if (c !== local) migrateChest(c);
 }

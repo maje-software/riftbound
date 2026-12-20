@@ -14,6 +14,7 @@ import { FACTIONS, lacksStanding } from '../player/standing.js';
 
 // A ware: { name, desc, cost: { currency: n }, give(), can?() }. Costs are converted to gold by goldPrice().
 const tonic = (id, cost) => ({
+  tonic: id,
   get name() {
     return TONICS[id].name;
   },
@@ -24,6 +25,8 @@ const tonic = (id, cost) => ({
   give: () => giveTonic(id),
 });
 const relic = (slot, name, rarity, stats, cost, set, lore) => ({
+  equipSlot: slot,
+  set,
   name,
   desc: `${rarity} · ${Object.entries(stats)
     .map(([k, v]) => `+${v} ${k}`)
@@ -36,6 +39,7 @@ const relic = (slot, name, rarity, stats, cost, set, lore) => ({
   },
 });
 const gem = (name, slot, stat, value) => ({
+  cut: slot,
   name,
   desc: `Set into the ${{ mainhand: 'weapon', offhand: 'off-hand', head: 'helmet', chest: 'chest piece', legs: 'greaves', hands: 'gloves', neck: 'necklace', ring: 'ring', shoulders: 'shoulders', trinket: 'trinket' }[slot]} you wear: +${value} ${stat}. One gem per item`,
   cost: { frostCrystal: 5, coin: 25 },
@@ -71,10 +75,18 @@ const SMITH = [
   relic('mainhand', 'Masterwork Warblade', 'Epic', { attack: 33, crit: 6 }, { coin: 220, trophy: 9, bone: 18, frostCrystal: 5 }),
 ];
 const STORES = [
-  { name: 'Escort', desc: 'Three soldiers go with you for three minutes', cost: { marks: 4 }, can: () => '', give: callHelp },
+  {
+    art: 'escort',
+    name: 'Escort',
+    desc: 'Three soldiers go with you for three minutes',
+    cost: { marks: 4 },
+    can: () => '',
+    give: callHelp,
+  },
   tonic('fury', { marks: 3 }),
   tonic('stone', { marks: 3 }),
   {
+    art: 'satchel',
     name: 'Field medic’s satchel',
     desc: 'Three Greater Healing Draughts. Share a 12 second cooldown.',
     cost: { coin: 42 },
@@ -214,12 +226,14 @@ export const VENDORS = {
     line: 'Books that teach you something for good.',
     wares: [
       {
+        art: 'riftbook',
         name: 'A Short History of the Rift',
         desc: '+6 XP. The last page is missing',
         cost: { coin: 18 },
         give: () => gainXp(6),
       },
       {
+        art: 'sunbook',
         name: 'On the Teeth of Light',
         desc: '+16 XP. Bound in something warm',
         cost: { coin: 45, frostCrystal: 2 },
@@ -232,6 +246,7 @@ export const VENDORS = {
     line: 'Random gear for gold. Usually bad, sometimes very good.',
     wares: [
       {
+        art: 'dice',
         name: 'Double or nothing',
         desc: 'Win 20 gold, or lose 10',
         cost: { coin: 10 },
@@ -243,12 +258,14 @@ export const VENDORS = {
         },
       },
       {
+        art: 'parcel',
         name: 'A wrapped something',
         desc: '85% Common · 15% Rare',
         cost: { coin: 25 },
         give: () => gamble([85, 15]),
       },
       {
+        art: 'coffer',
         name: 'The box that hums',
         desc: '99% Rare · 1% Epic',
         cost: { coin: 70, frostCrystal: 2 },
@@ -281,6 +298,7 @@ export const VENDORS = {
     line: 'Z to get on, Z to get off. Choose your mount in the guide (H).',
     wares: [
       {
+        art: 'horseshoes',
         name: 'New Horseshoes',
         desc: 'All of your mounts run 4% faster. Five sets at most',
         cost: { coin: 40, bone: 4 },
@@ -289,6 +307,7 @@ export const VENDORS = {
       },
       tonic('swift', { coin: 22, frostCrystal: 1 }),
       {
+        tonic: 'apple',
         name: 'Orchard Apple',
         get desc() {
           return TONICS.apple.desc;
@@ -297,6 +316,7 @@ export const VENDORS = {
         give: () => giveTonic('apple'),
       },
       ...['boar', 'lynx'].map((id) => ({
+        art: id,
         name: MOUNTS[id].name,
         desc: 'Mount · +' + MOUNTS[id].speed + '% movement speed',
         cost: id === 'boar' ? { coin: 95, hide: 15 } : { coin: 140, trophy: 18 },

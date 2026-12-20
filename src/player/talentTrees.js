@@ -21,7 +21,7 @@ export const TREES = {
       [t('Honed Edge', 3, 'Cleave deals +7 damage.', tal(0, 0)), t('Weapon Mastery', 5, '+2% damage.', { dmg: 2 })],
       [
         t('Deep Wounds', 3, 'Critical hits leave a bleed for 8% of the hit over 4 s.', { bleed: 8 }),
-        t('Rolling Wave', 2, '+45 projectile speed.', tal(0, 1)),
+        t('Rolling Wave', 2, '+10 finishing swing radius.', tal(0, 1)),
       ],
       [
         t('Shattering Blows', 3, 'Earthshatter deals +8 damage.', tal(1, 1)),
@@ -30,7 +30,7 @@ export const TREES = {
       ],
       [t('Impale', 3, 'Critical hits deal +10% more.', { critDmg: 10 }), t('Ram', 2, 'Charge deals +8 damage.', tal(4, 2))],
       [
-        t('Forked Edge', 1, 'Cleave also throws two side bolts for 22% of your attack.', path(0, 1)),
+        t('Forked Edge', 1, 'Cleave also strikes all nearby enemies for 44% of your attack.', path(0, 1)),
         t('Executioner', 3, '+6% damage to stunned or slowed foes.', { stunned: 6 }),
       ],
       [
@@ -42,7 +42,7 @@ export const TREES = {
     ]),
     tree('fury', 'Fury', 'Speed, rage and lifesteal behind a war banner.', '#ff6a4d', 2, [
       [
-        t('Battle Trance', 5, '+2 haste.', { haste: 2 }),
+        t('Battle Trance', 5, '+2% haste for attacks and ability recovery.', { haste: 2 }),
         t('Bloodthirst', 3, '1% of the damage you deal heals you.', { leech: 1 }),
       ],
       [
@@ -64,7 +64,7 @@ export const TREES = {
         t('Battle Cry', 3, 'All abilities cost 4% less Ember.', { costAll: 4 }),
         t('Thirst for Blood', 2, '1% more of your damage heals you.', { leech: 1 }),
       ],
-      [t('Berserker', 1, '+12 haste and +5% walking speed.', { haste: 12, move: 5 })],
+      [t('Berserker', 1, '+12% haste and +5% walking speed.', { haste: 12, move: 5 })],
     ]),
     tree('guardian', 'Guardian', 'Armour, health and a wall the party stands behind.', '#7fb6e6', 3, [
       [t('Toughness', 5, '+3 defense.', { defense: 3 }), t('Iron Body', 5, '+2% max health.', { hp: 2 })],
@@ -120,7 +120,7 @@ export const TREES = {
         t('Long Service', 3, 'Skeletons stay +5 s longer.', tal(2, 0)),
       ],
       [t('Sharpened Bones', 3, 'Skeletons deal +4 damage.', tal(2, 1)), t('Grave Ground', 3, '+22 grave radius.', tal(1, 0))],
-      [t('Lingering Graves', 3, '+0.5 s grave duration.', tal(1, 2)), t('Necrotic Haste', 5, '+2 haste.', { haste: 2 })],
+      [t('Lingering Graves', 3, '+0.5 s grave duration.', tal(1, 2)), t('Necrotic Haste', 5, '+2% haste for attacks and ability recovery.', { haste: 2 })],
       [
         t('Third Skeleton', 1, 'Raise Dead raises one more skeleton.', tal(2, 2)),
         t('Lasting Wraith', 3, 'Grave Pact’s wraith stays +2 s longer.', tal(4, 2)),
@@ -174,7 +174,7 @@ export const TREES = {
         t('Swift Bolts', 2, '+45 projectile speed.', tal(0, 1)),
         t('Clearcasting', 3, 'All abilities cost 3% less Ember.', { costAll: 3 }),
       ],
-      [t('Arcane Power', 3, 'Arcane Bolt deals +5 more damage.', tal(0, 2)), t('Quickened Mind', 5, '+2 haste.', { haste: 2 })],
+      [t('Arcane Power', 3, 'Arcane Bolt deals +5 more damage.', tal(0, 2)), t('Quickened Mind', 5, '+2% haste for attacks and ability recovery.', { haste: 2 })],
       [t('Ward Weaving', 3, '+12 base healing and +12 shield.', tal(3, 0)), t('Presence of Mind', 3, '+2% damage.', { dmg: 2 })],
       [
         t('Forked Bolt', 1, 'Arcane Bolt also throws two side bolts.', path(0, 1)),
@@ -277,8 +277,8 @@ export const TREES = {
       ],
       [t('Shadow Dance', 1, 'Critical hits deal +25% more and +5 critical chance.', { critDmg: 25, crit: 5 })],
     ]),
-    tree('duelist', 'Duelist', 'Fast hands, blood frenzy and never standing still.', '#ffb347', 3, [
-      [t('Lightning Reflexes', 5, '+2 haste.', { haste: 2 }), t('Quick Knives', 2, '+45 projectile speed.', tal(0, 1))],
+    tree('duelist', 'Duelist', 'Fast hands, stolen health and never standing still.', '#ffb347', 3, [
+      [t('Lightning Reflexes', 5, '+2% haste for attacks and ability recovery.', { haste: 2 }), t('Quick Knives', 2, '+45 projectile speed.', tal(0, 1))],
       [t('Frenzy', 3, '+12 base healing.', tal(3, 0)), t('Bloodlust', 3, '1% of the damage you deal heals you.', { leech: 1 })],
       [
         t('Twin Knives', 3, 'Nightblades deal +5 more damage.', tal(0, 2)),
@@ -286,7 +286,7 @@ export const TREES = {
         t('Footwork', 3, '+2% walking speed.', { move: 2 }),
       ],
       [
-        t('Blood Rush', 3, 'Blood Frenzy heals 20% more.', tal(3, 2)),
+        t('Blood Rush', 3, 'Crimson Recall heals 20% more.', tal(3, 2)),
         t('Combat Potency', 3, '+5% Ember regeneration.', { regen: 5 }),
       ],
       [t('Kindling', 1, 'Nightblades give back 2 Ember.', path(0, 2)), t('Riposte', 3, '+2% damage.', { dmg: 2 })],
@@ -295,7 +295,7 @@ export const TREES = {
         t('Evasion', 3, 'Below 35% health, take 5% less damage.', { lowTaken: 5 }),
         t('Killing Spree', 2, 'All cooldowns are 4% shorter.', { cdAll: 4 }),
       ],
-      [t('Blade Flurry', 1, '+12 haste and 2% more of your damage heals you.', { haste: 12, leech: 2 })],
+      [t('Blade Flurry', 1, '+12% haste and 2% more of your damage heals you.', { haste: 12, leech: 2 })],
     ]),
   ],
   hemomancer: [
@@ -380,7 +380,7 @@ export const TREES = {
         t('Spirit Bond', 3, '1% of the damage you deal heals you.', { leech: 1 }),
         t('Sharp Fangs', 3, 'Your wolf deals +5 damage.', tal(2, 1)),
       ],
-      [t('Frenzy', 5, '+2 haste.', { haste: 2 }), t('Bestial Discipline', 3, '+5% Ember regeneration.', { regen: 5 })],
+      [t('Frenzy', 5, '+2% haste for attacks and ability recovery.', { haste: 2 }), t('Bestial Discipline', 3, '+5% Ember regeneration.', { regen: 5 })],
       [
         t('Second Wolf', 1, 'Call Wolf brings two wolves.', tal(2, 2)),
         t('Ferocity', 3, 'Your wolf deals 5% more.', { minion: 5 }),
@@ -415,7 +415,7 @@ export const TREES = {
       [
         t('Last Light', 1, 'Survival Instinct restores another 8% of your max health.', path(3, 1)),
         t('Hunter’s Wit', 2, '+5 Ember.', tal(3, 1)),
-        t('Lightning Reflexes', 3, '+2 haste.', { haste: 2 }),
+        t('Lightning Reflexes', 3, '+2% haste for attacks and ability recovery.', { haste: 2 }),
       ],
       [t('Untamed', 1, '+8% walking speed, +10% max health and 5% less damage taken.', { move: 8, hp: 10, taken: 5 })],
     ]),

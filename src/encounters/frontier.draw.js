@@ -1,4 +1,5 @@
 // Frontier and wilderness scenery, frontier enemies, weather.
+import { nearChasm } from '../world/chasms.js';
 import { arch } from '../world/umbrage.js';
 import { curios, curioRegions } from '../render/highlands.js';
 import { canopy, waystone } from '../render/landscape.js';
@@ -34,7 +35,7 @@ import { frontierEncounter, frontierHazards, frontierSites } from './frontier.js
 import { depthSource } from '../render/depth.js';
 
 function frontierSprite(id, variant) {
-  const g = startSprite();
+  const g = startSprite('brush');
   const r = () => frontArtRng();
   g.lineCap = 'round';
   g.lineJoin = 'round';
@@ -168,7 +169,7 @@ const landmarkSprites = {};
 const frontierDecor = [];
 export const deepSprites = {};
 function makeDeepSprite(reg, v) {
-  const g = startSprite();
+  const g = startSprite('brush');
   g.lineJoin = 'round';
   g.lineCap = 'round';
   const rand = () => terrainHash(Math.floor((v + 1) * 97), ++seed, terrainSeed + reg.id.charCodeAt(0));
@@ -604,10 +605,10 @@ export function setupFrontierDraw() {
         : site.id === 'spore'
           ? [sporeBorder + 100, glassBorder - 100, 100, SOUTHLANDS - 100]
           : [glassBorder + 100, world.w - 100, 100, SOUTHLANDS - 100];
-    for (let i = 0; i < 117; i++) {
+    for (let i = 0; i < 340; i++) {
       const x = range[0] + frontArtRng() * (range[1] - range[0]),
         y = range[2] + frontArtRng() * (range[3] - range[2]);
-      if (Math.hypot(x - site.x, y - site.y) < 470 || !landClear(x, y, 45, true)) continue;
+      if (Math.hypot(x - site.x, y - site.y) < 470 || nearChasm(x, y, 110) || !landClear(x, y, 45, true)) continue;
       frontierDecor.push({ x, y, id: site.id, variant: i % 5, scale: 0.7 + frontArtRng() * 0.85 });
     }
   }

@@ -12,8 +12,8 @@ for (const arm of spines)
   }
 // Temporarily seal the two marked passes. On a 20 unit flood fill, an adventurer must now be unable to exit.
 function flood(x, y, plug, air = false) {
-  const cols = 500,
-    rows = 870,
+  const cols = 1000,
+    rows = 1740,
     seen = new Uint8Array(cols * rows),
     todo = [];
   let escaped = false,
@@ -21,17 +21,17 @@ function flood(x, y, plug, air = false) {
   function visit(k) {
     if (seen[k]) return;
     seen[k] = 1;
-    const a = (k % cols) * 20 + 10000,
+    const a = (k % cols) * 20 + 20000,
       b = Math.floor(k / cols) * 20;
     if (rimWall(a, b, 14, air) || passes.some((q, i) => plug & (1 << i) && Math.hypot(a - q.x, b - q.y) < 346)) return;
-    if (a === 10000 || a === 19980 || b === 0 || b === 17380) {
+    if (a === 20000 || a === 39980 || b === 0 || b === 34780) {
       escaped = true;
       return;
     }
-    if (a === 14400 && b === 13600) throne = true;
+    if (a === 28800 && b === 27200) throne = true;
     todo.push(k);
   }
-  visit((y / 20) * cols + (x - 10000) / 20);
+  visit((y / 20) * cols + (x - 20000) / 20);
   while (todo.length && !escaped) {
     const k = todo.pop();
     visit(k - 1);
@@ -41,22 +41,22 @@ function flood(x, y, plug, air = false) {
   }
   return { escaped, throne };
 }
-assert.equal(flood(14000, 9400, 3).escaped, false, 'leak around the passes');
-for (const mask of [1, 2]) assert.equal(flood(14000, 9400, mask).escaped, true, 'sealed saddle');
-assert.equal(flood(14400, 13600, 0).escaped, false, 'entry without killing the watch');
-assert.equal(flood(14000, 9400, 3).throne, false, 'marches and sealed basin joined');
+assert.equal(flood(28000, 18800, 3).escaped, false, 'leak around the passes');
+for (const mask of [1, 2]) assert.equal(flood(28000, 18800, mask).escaped, true, 'sealed saddle');
+assert.equal(flood(28800, 27200, 0).escaped, false, 'entry without killing the watch');
+assert.equal(flood(28000, 18800, 3).throne, false, 'marches and sealed basin joined');
 sea.unsealed = true;
-assert.equal(flood(14000, 9400, 3).throne, true, 'Nightgate never opened');
-assert.equal(flood(14000, 9400, 3, true).throne, false, 'flight bypasses Nightgate');
+assert.equal(flood(28000, 18800, 3).throne, true, 'Nightgate never opened');
+assert.equal(flood(28000, 18800, 3, true).throne, false, 'flight bypasses Nightgate');
 for (const [i, start] of [
-  { x: 9400, y: 7800 },
-  { x: 16690, y: 5640 },
+  { x: 18800, y: 15600 },
+  { x: 33380, y: 11280 },
 ].entries()) {
   for (const locked of [false, true]) {
     sea.unsealed = !locked;
     let a = start,
       nearest = Infinity;
-    const path = spineRoute(start, { x: 14500, y: 14170 }, locked);
+    const path = spineRoute(start, { x: 29000, y: 28340 }, locked);
     assert.ok(path.length, 'pin route missing');
     for (const b of path) {
       for (let j = 1; j < 501; j++) {
@@ -68,7 +68,7 @@ for (const [i, start] of [
       a = b;
     }
     assert.ok(nearest < 250, 'wrong crossing');
-    assert.ok(locked ? a.y < 11560 : a.y === 14170, 'pin points past the locked gate');
+    assert.ok(locked ? a.y < 23120 : a.y === 28340, 'pin points past the locked gate');
   }
 }
 const browser = await puppeteer.launch({ headless: true });

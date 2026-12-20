@@ -1,0 +1,89 @@
+// Compare enclosed area with the old city radii, then actually walk from the squares to each new doorstep and gate.
+import assert from 'node:assert/strict';
+import puppeteer, { startCampaign } from './browser.mjs';
+const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
+const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1320, height: 760 } });
+try {
+  const page = await browser.newPage(),
+    errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(base + '?manual=1&seed=12345');
+  await startCampaign(page);
+  const result = await page.evaluate(async () => {
+    const D = window.__riftboundDebug,
+      { CITY, buildings, gates } = await import('/src/world/city.js');
+    const { outlines, bounds } = await import('/src/world/wards.js');
+    const { strongholds } = await import('/src/world/strongholds.js');
+    const { followPlayer } = await import('/src/core/camera.js');
+    const { EMBERWATCH, cottages } = await import('/src/world/emberwatch.js');
+    const { people } = await import('/src/quests/people.js');
+    const { collides } = await import('/src/world/collision.js');
+    const failures = [],
+      statistics = [];
+    for (const s of [{ ...CITY, buildings, gates, side: 'home' }, ...strongholds]) {
+      const pts = outlines[s.side];
+      const area = pts.reduce((sum, [x, y], i) => {
+        const [u, v] = pts[(i + 1) % pts.length];
+        return sum + (x * v - y * u) / 2;
+      }, 0);
+      const scale = area / (Math.PI * (s.side === 'home' ? 780 : 1100) ** 2);
+      if (scale < 3) failures.push(s.name + ' smaller than three old footprints');
+      const step = 20;
+      const { x0, x1, y0, y1 } = bounds[s.side],
+        cols = Math.ceil((x1 - x0 + 500) / step),
+        rows = Math.ceil((y1 - y0 + 500) / step);
+      const left = s.x + x0 - 250,
+        top = s.y + y0 - 250;
+      const grid = new Uint8Array(rows * cols),
+        queue = [];
+      function add(x, y) {
+        const idx = x + y * cols;
+        if (x < 0 || y < 0 || x >= cols || y >= rows || grid[idx]) return;
+        grid[idx] = 1;
+        if (collides(left + x * step, top + y * step, 14)) return;
+        grid[idx] = 2;
+        queue.push([x, y]);
+      }
+      add(Math.round((s.x - left + 80) / step), Math.round((s.y - top) / step));
+      for (let at = 0; at < queue.length; at++) {
+        const [x, y] = queue[at];
+        add(x + 1, y);
+        add(x - 1, y);
+        add(x, y + 1);
+        add(x, y - 1);
+      }
+      function reach(x, y, name, max = 40) {
+        for (let i = Math.ceil((x - left - max) / step); i * step <= x - left + max; i++)
+          for (let j = Math.ceil((y - top - max) / step); j * step <= y - top + max; j++) if (grid[j * cols + i] === 2) return;
+        failures.push(s.name + ' blocked ' + name);
+      }
+      for (const g of s.gates) {
+        reach(g.x, g.y, 'gate ' + g.a);
+        reach(g.x + Math.cos(g.a) * 95, g.y + Math.sin(g.a) * 95, 'outer gate ' + g.a);
+      }
+      for (const p of people.filter((p) => p.side === s.side)) reach(p.x, p.y, p.name, 60);
+      const added = s.buildings.filter((b) => b.ward);
+      for (const b of added) {
+        reach(b.x, b.y + 38, b.sign || b.kind);
+        if (!collides(b.x, b.y - 22, 12)) failures.push(s.name + ' missing footprint ' + b.kind);
+      }
+      // Exercise every silhouette in the final upright pass, including moving crowns.
+      for (const b of added) {
+        D.teleport(b.x, b.y + 36);
+        followPlayer();
+        D.render();
+      }
+      statistics.push([s.name, scale, added.length]);
+    }
+    if (EMBERWATCH.rx * EMBERWATCH.ry < 1150 * 900 * 3 || !cottages.some((c) => c.trade)) failures.push('missing outer village');
+    D.teleport(EMBERWATCH.x, EMBERWATCH.y);
+    followPlayer();
+    D.render();
+    return { failures, statistics, outposts: cottages.filter((c) => c.trade).length };
+  });
+  console.log(result);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(result.failures, []);
+} finally {
+  await browser.close();
+}

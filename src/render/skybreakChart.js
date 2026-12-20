@@ -1,4 +1,5 @@
 // Skybreak from above. Draw the actual surface footprints, not the displaced cliff tops seen in the field.
+import { strand } from '../world/landforms.js';
 import { causeway, shore, surfaces, walls, isTrial } from '../world/elevation.js';
 import { clamp, hash2 } from '../core/math.js';
 
@@ -6,16 +7,10 @@ const mid = causeway.y + causeway.h / 2;
 export const westLanding = { x: causeway.x + causeway.w - 90, y: mid };
 // An atlas trail only. Adding this to the global roads would re-roll trees, chests and coast protection.
 const path = [
-  [27250, 21900],
-  [27350, 22275], // Pass between the lodges, south of Foxholt's campfire.
-  [27650, 22275],
-  [28700, 22000],
-  [29400, 21100],
-  [29600, 19900],
-  [30300, 18950],
-  [31400, 18750],
-  [32400, 19200],
-  [causeway.x, mid],
+  [54500, 43800],
+  [54700, 44550], // Pass between the lodges, south of Foxholt's campfire.
+  [55300, 44550],
+  ...strand,
 ].map(([x, y]) => ({ x, y }));
 
 export function foxholtTrail(g) {
@@ -128,7 +123,7 @@ function paint(g) {
   stroke(g, '#2d8892', 221);
   stroke(g, '#7ac6ba', 120);
   stroke(g, '#f1d396', 64);
-  const pigment = g.createLinearGradient(34200, 19000, 35700, 21500);
+  const pigment = g.createLinearGradient(67100, 38700, 68600, 41200);
   pigment.addColorStop(0, '#447665');
   pigment.addColorStop(0.5, '#91ae6d');
   pigment.addColorStop(1, '#6e9663');
@@ -136,18 +131,18 @@ function paint(g) {
   g.save();
   g.clip();
   for (let i = 0; i < 86; i++) {
-    const x = 33800 + hash2(i, 1) * 2900,
-      y = 18700 + hash2(i, 3) * 3300;
+    const x = 66700 + hash2(i, 1) * 2900,
+      y = 38400 + hash2(i, 3) * 3300;
     g.beginPath();
     g.ellipse(x, y, 54 + hash2(i, 24) * 118, 18 + hash2(i, 8) * 46, -0.29, 0, Math.PI * 2);
     fill(g, i % 3 ? '#28544935' : '#f4df7f45');
   }
   const crossing = surfaces.find((o) => o.kind === 'bridge');
   const roadX = crossing.x + crossing.w / 2;
-  line(g, '#417957', 87, [roadX, 19050], [roadX, 20750]);
-  line(g, '#7fe4c2', 48, [roadX, 19050], [roadX, 20750]);
+  line(g, '#417957', 87, [roadX, 38750], [roadX, 40450]);
+  line(g, '#7fe4c2', 48, [roadX, 38750], [roadX, 40450]);
   g.setLineDash([48, 39]);
-  line(g, '#154e51', 17, [roadX, 19050], [roadX, 20750]);
+  line(g, '#154e51', 17, [roadX, 38750], [roadX, 40450]);
   g.setLineDash([]);
   g.restore();
   block(g, causeway);
@@ -163,8 +158,8 @@ function paint(g) {
 // Keep the close inset sharp at atlas zoom. Only build it once, when the island comes into view.
 let inset;
 export function skybreakChart(g, X, Y, k, width, height) {
-  const x = X(32700),
-    y = Y(18400);
+  const x = X(65600),
+    y = Y(38100);
   if (x > width || y > height || x + 4100 * k < 0 || y + 3800 * k < 0) return;
   if (!inset) {
     inset = document.createElement('canvas');
@@ -172,7 +167,7 @@ export function skybreakChart(g, X, Y, k, width, height) {
     inset.height = 1520;
     const ink = inset.getContext('2d');
     ink.scale(0.4, 0.4);
-    ink.translate(-32700, -18400);
+    ink.translate(-65600, -38100);
     paint(ink);
   }
   g.drawImage(inset, x, y, 4100 * k, 3800 * k);

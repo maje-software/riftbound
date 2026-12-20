@@ -1,9 +1,12 @@
 // How elite enemies look: knights, beasts, wraiths, golems, riders, the bone wyrm. Their data: enemies/roster.js.
 import { crabber, lantern, helmsman } from './wreckfolk.js';
+import { coastFoes, coastTall } from './coastFoes.js';
 import { moth, mirrorback, orris } from './moonglass.js';
 import { clamp } from '../core/math.js';
-import { mouseWorld, state } from '../core/state.js';
-import { colorOf } from '../enemies/elites.js';
+import { state } from '../core/state.js';
+import { drawnAim } from './pointer.js';
+import { monsterPose, paintGolem, paintDemon, paintWyrm } from './colossi.js';
+import { colorOf, MOVES } from '../enemies/elites.js';
 import { ROSTER } from '../enemies/roster.js';
 import { ctx } from './canvas.js';
 import { glowing, line, oval, paintHorse, shape } from './horses.js';
@@ -66,19 +69,27 @@ function paintWeapon(c) {
     ctx.fillRect(0, -7, 3.4, 14);
   }
 }
-function paintKnight(style, t, hit, act) {
+function paintKnight(style, t, hit, act, m = {}) {
+  const { step = 0, lift = 0, wind = 0, strike = 0, flinch = 0 } = m;
   const c = KNIGHTS[style],
-    plate = hit ? '#fff' : c.plate,
-    cape = Math.sin(t * 3) * 3,
-    arm = act ? Math.sin(t * 12) * 1.4 : -0.45 + Math.sin(t * 2) * 0.05;
-  ctx.translate(0, Math.sin(t * 2) * 0.85);
-  line('#21162b', 2.6, [-22 + cape, 12], [-6, -14], [7, -12], [0, 15], [-22 + cape, 12]);
-  shape(c.cloth, [-8, -14], [5, -14], [0, 13], [-12 + cape * 0.4, 15], [-23 + cape, 12]);
-  ctx.fillStyle = c.dark;
-  ctx.fillRect(-8, 3, 6, 12 + Math.sin(t * 8) * 1.5);
-  ctx.fillRect(2, 3, 6, 12 - Math.sin(t * 8) * 1.5);
-  shape(c.trim, [-9, 14], [-9, 9], [-2, 9], [-1, 15]);
-  shape(c.trim, [1, 15], [2, 9], [8, 9], [9, 14]);
+    plate = hit ? '#fff' : c.plate;
+  const cape = Math.sin(t * 3) * 3 - Math.abs(step) * 4;
+  const arm = -0.74 + Math.sin(t * 2) * 0.05 - wind * 0.98 + strike * 1.17 + step * 0.13;
+  const thrust = strike * 11 - wind * 4,
+    high = wind * 8 + flinch * 2;
+  shape('#21162b', [-25 + cape, 12], [-7, -14], [7, -12], [0, 16], [-15, 13]);
+  shape(c.cloth, [-8, -14], [5, -14], [0, 13], [-12 + cape * 0.4, 12], [-23 + cape, 11]);
+  shape('#22153272', [-19 + cape, 11], [-6, -10], [-10, 12]);
+  line(c.trim, 1, [-22 + cape, 11], [-14, 12], [-8, 11]);
+  for (const s of [-1, 1]) {
+    const x = s * (7 + step * 4),
+      y = 15 - Math.max(0, lift * s) * 5;
+    line('#16132a', 8, [s * 5, 3], [x, y - 2]);
+    line(c.dark, 5, [s * 5, 3], [x, y - 2]);
+    shape(plate, [x - 4, y - 6], [x + 3, y - 7], [x + 4, y - 2], [x + 6, y], [x - 3, y]);
+    line(c.trim, 1.2, [x - 3, y - 6], [x + 3, y - 7]);
+  }
+  ctx.translate(thrust * 0.24 - flinch * 2, Math.sin(t * 2) * 0.64 + Math.abs(step) - high * 0.21);
   shape('#241529', [-13, 7], [-14, -11], [0, -17], [14, -11], [13, 7], [0, 12]);
   shape(plate, [-11, 6], [-12, -10], [0, -15], [12, -10], [11, 6], [0, 10]);
   shape(c.dark, [2, 9], [4, -13], [12, -10], [11, 6]);
@@ -130,9 +141,22 @@ function paintKnight(style, t, hit, act) {
     }
   }
   ctx.save();
-  ctx.translate(11, -5);
+  const hand = 17 + thrust,
+    palm = -4 - high + strike * 4;
+  line('#1b1324', 8, [10, -10], [14, -4], [hand, palm]);
+  line(plate, 5, [10, -10], [14, -4], [hand, palm]);
+  ctx.translate(hand, palm);
   ctx.rotate(arm);
+  if (strike > 0.12) {
+    ctx.save();
+    ctx.globalAlpha = strike * 0.4;
+    shape(c.glow, [20, 0], [26, -24], [22, -39], [33, -19], [38, -4]);
+    ctx.restore();
+  }
   paintWeapon(c);
+  oval(0, 0, 4.4, 4.6, '#180e26');
+  oval(-0.5, -0.6, 3.1, 3.4, plate);
+  line(c.trim, 1, [-3, 0], [3, -1]);
   ctx.restore();
 }
 
@@ -167,40 +191,72 @@ function paintHorns(c, hx, hy, t) {
     glowing(c.glow, 18, () => oval(hx + 21, hy - 18 + Math.sin(t * 4) * 1.5, 4.5, 5, c.glow));
   }
 }
-function paintBeast(style, t, hit, act) {
+function paintBeast(style, t, hit, act, m = {}) {
   const c = BEASTS[style],
     [bx, by] = c.body,
-    fur = hit ? '#fff' : c.fur,
-    run = act === 'charge' ? 14 : 7;
-  for (const [x, s] of [
-    [-bx * 0.66, 1],
-    [-bx * 0.4, -1],
-    [bx * 0.42, -1],
-    [bx * 0.7, 1],
-  ]) {
-    const q = Math.sin(t * run) * 4 * s;
-    line(s > 0 ? c.dark : fur, 5.4, [x, 2], [x + q, 14]);
-    oval(x + q + 1, 14.5, 3.6, 2.2, c.dark);
+    fur = hit ? '#fff' : c.fur;
+  const { step = 0, lift = 0, wind = act ? 0.8 : 0, strike = 0, flinch = 0 } = m;
+  const breath = Math.sin(t * 2.8);
+  const lowered = act === 'charge' ? wind * 8 : -wind * 3;
+  for (const side of [-1, 1])
+    for (const d of [-1, 1]) {
+      const x = bx * d * 0.57 + side * 3,
+        q = d * side;
+      const paw = x + q * step * 7 + d * wind * 2,
+        y = 15 - Math.max(0, lift * q) * 6;
+      const knee = x - d * 4 + q * step * 3;
+      line('#170e20', 7, [x, -2], [knee, 7], [paw, y - 1]);
+      line(side > 0 ? fur : c.dark, 4.7, [x, -2], [knee, 7], [paw, y - 1]);
+      oval(paw + 1, y, 4.4, 2.6, '#181020');
+      oval(paw + 1, y - 1, 3.7, 1.8, c.dark);
+      shape(c.light, [paw + 2, y], [paw + 5, y - 0.7], [paw + 6, y + 1]);
+    }
+  ctx.translate(-flinch * 3 + strike * 5, breath * 0.81 + Math.abs(step) * 1.55);
+  const wag = Math.sin(t * 4) * 4;
+  line('#171022', 5, [-bx + 2, -5], [-bx - 8, -11 + wag], [-bx - 14, -5 + wag]);
+  line(fur, 3, [-bx + 2, -5], [-bx - 8, -11 + wag], [-bx - 14, -5 + wag]);
+  shape(c.light, [-bx - 14, -8 + wag], [-bx - 19, 1 + wag], [-bx - 11, -3 + wag]);
+  oval(0, -5, bx + 1.6, by + 1.6, '#181325');
+  oval(0, -5, bx, by + breath * 0.47, fur);
+  oval(-1, 0, bx * 0.89, by * 0.58, c.dark + '9b');
+  if (c.ribs)
+    for (let i = -2; i < 3; i++) {
+      const x = i * 5;
+      line(c.dark, 3.2, [x - 2, -13], [x + 1, -9], [x + 1, 0]);
+      line(c.light, 1.1, [x - 3, -13], [x, -9], [x, 0]);
+    }
+  else {
+    shape(c.light, [-bx + 3, -10], [-bx * 0.58, -by - 2], [0, -by - 4], [bx * 0.5, -by], [3, -by + 1], [-6, -by]);
+    for (let k = -1; k <= 1; k++) shape(c.dark + 'a6', [k * 8, -by - 3], [k * 8 + 4, -by - 2], [k * 8 + 6, -4]);
   }
-  line(fur, 4, [-bx, -6], [-bx - 10, -10 + Math.sin(t * 5) * 4], [-bx - 15, -3 + Math.sin(t * 5) * 6]);
-  oval(0, -5, bx, by, fur);
-  if (c.ribs) for (let i = -2; i < 4; i++) line(c.dark, 2, [i * 5 - 1, -13], [i * 5 + 2, 1]);
-  else oval(-3, -11, bx * 0.7, by * 0.36, c.light + '88');
-  oval(0, 2, bx * 0.8, by * 0.36, c.dark + '88');
+  const hx = bx + 2 + strike * 5 - wind * 2,
+    hy = -13 + breath + lowered;
   if (c.mane)
-    for (let i = 0; i < 9; i++)
-      oval(bx * 0.62 + Math.cos(i * 0.7) * 10, -11 + Math.sin(i * 0.7) * 11, 6, 6, i % 2 ? c.mane : c.dark);
-  const hx = bx + 3,
-    hy = -13 + Math.sin(t * 3);
-  oval(hx - 2, hy, 9.5, 8.5, fur);
-  shape(fur, [hx + 2, hy - 5], [hx + 16, hy + 1], [hx + 15, hy + 6], [hx, hy + 8]);
-  shape(c.dark, [hx + 4, hy + 5], [hx + 15, hy + 4], [hx + 12, hy + 8 + (act ? 4 : 0)], [hx + 2, hy + 9]);
-  for (let i = 0; i < 3; i++) shape('#fff', [hx + 6 + i * 3, hy + 4], [hx + 7.4 + i * 3, hy + 8], [hx + 8.6 + i * 3, hy + 4]);
-  shape(c.dark, [hx - 7, hy - 5], [hx - 5, hy - 15], [hx, hy - 7]);
-  glowing(c.glow, 8, () => oval(hx + 4, hy - 1.5, 1.9, 1.9, c.glow));
-  paintHorns(c, hx, hy, t);
+    for (let i = 0; i < 12; i++) {
+      const a = i * 0.52;
+      ctx.save();
+      ctx.translate(hx - 10, hy + 2);
+      ctx.rotate(a + breath * 0.04);
+      const len = 17 + (i % 2) * 5 + wind * 4;
+      shape(c.dark, [-9, -1], [-8, -14], [0, -len], [8, -9], [7, 1]);
+      shape(c.mane, [-7, -4], [-7, -13], [0, -len], [2, -8]);
+      shape(c.light, [-6, -12], [0, -len], [-1, -13]);
+      ctx.restore();
+    }
+  ctx.translate(hx, hy);
+  const gap = 3 + wind * 6 + strike * 2;
+  shape('#180f22', [-10, -7], [-1, -12], [8, -7], [18, 1], [16, 6 + gap], [6, 9], [-10, 5]);
+  shape(c.dark, [1, 3], [16, 3], [14, 5 + gap], [2, 7]);
+  shape(fur, [2, 6], [15, 5 + gap], [11, 7 + gap], [1, 9]);
+  for (let i = 0; i < 3; i++) shape('#fff', [6 + i * 3, 3], [7 + i * 3, 7], [9 + i * 3, 3]);
+  shape(fur, [-11, 4], [-10, -9], [1, -11], [8, -5], [16, 0], [15, 4], [6, 4], [0, 6]);
+  shape(c.light, [-8, -8], [1, -11], [9, -4], [3, -5], [-4, -3]);
+  shape(c.dark, [-9, -6], [-9, -17], [-2, -9]);
+  shape('#150d1c', [13, 0], [17, 0], [15, 4]);
+  shape('#190f21', [0, -6], [8, -2], [5, 1], [2, 0]);
+  glowing(c.glow, 6, () => oval(4, -2, 1.8, 1.35, c.glow, 0.19));
+  paintHorns(c, 0, 0, t);
 }
-
 const WRAITHS = {
   weaver: { robe: '#385381', dark: '#141933', glow: '#93ebff', face: '#0e1538', wings: '#647ea2' },
   reaper: { robe: '#85428e', dark: '#371a4d', glow: '#ff9ac8', face: '#f7ddeb', held: 'scythe' },
@@ -210,16 +266,26 @@ const WRAITHS = {
   moon: { robe: '#37306c', dark: '#191638', glow: '#c9b8ff', face: '#1c1836', wings: '#6a5cc4' },
   light: { robe: '#efe6cc', dark: '#b9a983', glow: '#fff3b8', face: '#fffbe8', wings: '#fff8dc', eyes: '#e0a83c' },
 };
-function paintWraith(style, t, hit, act) {
+function paintWraith(style, t, hit, act, { wind = act ? 0.75 : 0, strike = 0, flinch = 0 } = {}) {
   const c = WRAITHS[style],
-    reach = act ? -8 : 0,
+    reach = -13 * wind + strike * 9,
     beat = Math.sin(t * 6) * 4;
-  ctx.translate(0, Math.sin(t * 2.2) * 3 - 6);
+  ctx.translate(-flinch * 3 + strike * 3, Math.sin(t * 2.2) * 3 - 6 - wind * 3);
   if (c.wings)
-    for (const s of [-1, 1])
-      glowing(c.glow, 8, () =>
-        shape(c.wings, [s * 6, -12], [s * (34 + beat), -34], [s * 30, -10], [s * (26 + beat), 8], [s * 6, 2]),
-      );
+    for (const s of [-1, 1]) {
+      ctx.save();
+      ctx.scale(s, 1);
+      ctx.translate(6, -7);
+      ctx.rotate(beat * 0.04 - wind * 0.55);
+      for (let j = 0; j < 5; j++) {
+        const x = 34 - 3 * j,
+          y = -30 + j * 10;
+        shape(c.dark, [0, 2], [10, y * 0.6 - 1], [x + 2, y], [x - 5, y + 10], [0, 8]);
+        shape(c.wings, [0, 2], [10, y * 0.6], [x, y + 1], [x - 7, y + 9], [1, 7]);
+        shape(c.glow, [7, 2], [x, y + 1], [x - 12, y + 8]);
+      }
+      ctx.restore();
+    }
   const hem = (k) => Math.sin(t * (5 - k) + k) * 3;
   shape(
     hit ? '#fff' : c.robe,
@@ -235,9 +301,18 @@ function paintWraith(style, t, hit, act) {
     ],
   );
   shape(c.dark, [2, -14], [9, -14], [15, 14], [8, 18], [4, 10]);
+  for (const s of [-1, 1]) {
+    shape(c.dark, [0, -13], [s * 8, -9], [s * 14, 14], [s * 5, 7]);
+    line(c.glow, 1.1, [s * 9, -8], [s * 6, 2], [s * 12, 15]);
+    shape(c.robe, [s * 8, -9], [s * 16, -19], [s * 13, -6], [s * 6, 0]);
+  }
+  shape(c.glow, [-3, -4], [0, -9], [3, -4], [0, 0]);
   oval(0, -20, 10, 11, hit ? '#fff' : c.robe);
   oval(1.5, -19, 6.6, 8, c.face);
   glowing(c.glow, 10, () => [oval(-1, -20, 1.8, 2.4, c.eyes || c.glow), oval(4.6, -20, 1.8, 2.4, c.eyes || c.glow)]);
+  shape(c.dark, [-12, -20], [0, -39], [12, -20], [0, -27]);
+  line(c.glow, 1.3, [-11, -20], [0, -27], [11, -20]);
+  shape(c.glow, [-2, -29], [0, -34], [2, -29], [0, -25]);
   line(c.robe, 5, [-9, -9], [-16, -2 + reach]);
   line(c.robe, 5, [9, -9], [17, -4 + reach]);
   glowing(c.glow, 14, () => {
@@ -252,87 +327,13 @@ function paintWraith(style, t, hit, act) {
     } else oval(18, -4 + reach, 3.4, 3.4, c.glow);
   });
 }
-const GOLEMS = {
-  colossus: { rock: '#706078', dark: '#251d33', light: '#ffca64' },
-  spore: { rock: '#3a5a4c', dark: '#1d332c', light: '#7dffb8', caps: true },
-  glass: { rock: '#d69a5c', dark: '#8a5636', light: '#fff0c9' },
-};
-function paintGolem(style, t, hit, act) {
-  const c = GOLEMS[style],
-    rock = hit ? '#fff' : c.rock,
-    sway = Math.sin(t * 2) * 2,
-    up = act ? -12 : 0;
-  oval(-9, 10, 7, 8, c.dark);
-  oval(9, 10, 7, 8, c.dark);
-  shape(rock, [-19, -16], [-8, -27], [10, -26], [20, -14], [15, 5], [-14, 6]);
-  shape(c.dark, [4, 5], [8, -25], [20, -14], [15, 5]);
-  for (const s of [-1, 1]) {
-    oval(s * 23, -9 + up + sway * s, 8, 9, rock);
-    oval(s * 26, 5 + up * 1.6 + sway * s, 9, 9, c.dark);
-  }
-  oval(2, -29, 9, 8, rock);
-  glowing(c.light, 12, () => {
-    oval(-1, -29, 2, 2, c.light);
-    oval(6, -29, 2, 2, c.light);
-    oval(0, -10, 5 + Math.sin(t * 3), 5 + Math.sin(t * 3), c.light);
-  });
-  for (let i = 0; i < 5; i++) {
-    const x = -14 + i * 7,
-      h = 10 + ((i * 7) % 5) * 3;
-    if (c.caps) {
-      line('#cfe0c8', 3, [x, -22], [x, -24 - h]);
-      glowing(c.light, 8, () => oval(x, -25 - h, 7, 4, i % 2 ? c.light : '#4fb88a'));
-    } else
-      glowing(c.light, 8, () => shape(i % 2 ? c.light : '#ffc27c', [x - 4, -21], [x + (i - 2) * 2, -24 - h * 1.5], [x + 4, -21]));
-  }
-}
-// Half fire, half frost.
-function paintDemon(style, t, hit, act) {
-  const up = act ? -10 : 0;
-  for (const [s, wing, body, horn, eye, from, to] of [
-    [-1, '#c22b3e', '#7a1a2a', '#ff6f5a', '#ff9a7a', 1.57, 4.712],
-    [1, '#2f7fc4', '#1e4f86', '#8fe0ff', '#c8f2ff', -1.57, 1.57],
-  ]) {
-    shape(wing, [s * 5, -14], [s * 34, -34 + Math.sin(t * 4) * 4], [s * 27, -12], [s * 31, 2], [s * 8, 0]);
-    ctx.fillStyle = hit ? '#fff' : body;
-    ctx.beginPath();
-    ctx.ellipse(0, -4, 13, 17, 0, from, to);
-    ctx.fill();
-    shape(horn, [s * 5, -29], [s * 14, -42], [s * 9, -27]);
-    glowing(horn, 14, () => oval(s * 19, -3 + up, 5.5, 5.5, eye));
-  }
-  oval(0, -23, 9, 9, hit ? '#fff' : '#2c1826');
-  oval(-3, -23, 2, 2, '#ff9a7a');
-  oval(4, -23, 2, 2, '#c8f2ff');
-}
-function paintWyrm(style, t, hit, act) {
-  for (const s of [-1, 1]) {
-    const flap = Math.sin(t * 5) * 9;
-    ctx.globalAlpha = 0.5;
-    shape('#58c9b4', [-12, -6], [-34, s * 40 + flap - 8], [-58, s * 34 + flap], [-40, 0]);
-    ctx.globalAlpha = 1;
-    line('#e6e0ca', 3, [-12, -6], [-34, s * 40 + flap - 8], [-58, s * 34 + flap]);
-  }
-  for (let i = 11; i > 0; i--) {
-    const x = -i * 9,
-      y = Math.sin(t * 2.6 - i * 0.55) * (5 + i * 0.7) - 4;
-    oval(x, y, 9 - i * 0.45, 8 - i * 0.4, hit ? '#fff' : i % 2 ? '#d9d4bf' : '#b7b29c');
-    line('#efe9d2', 2.4, [x, y - 6], [x - 5, y - 18 + i * 0.6]);
-    oval(x, y, 2.4, 2.4, '#9ffbe4');
-  }
-  shape(hit ? '#fff' : '#e9e3cd', [-4, -14], [16, -15], [34, -5], [33, 1], [6, 4], [-6, 2]);
-  shape('#cfc9b2', [4, 5], [30, 4 + (act ? 8 : 2)], [26, 9 + (act ? 9 : 2)], [2, 10]);
-  for (let i = 0; i < 5; i++) shape('#fff', [12 + i * 4, 0], [14 + i * 4, 6], [16 + i * 4, 0]);
-  shape('#efe9d2', [-2, -13], [-18, -26], [4, -14]);
-  glowing('#8fffe0', 14, () => oval(10, -7, 3.2, 3.2, '#8fffe0'));
-}
-function paintRider(style, t, hit, act, fighting) {
+function paintRider(style, t, hit, act, motion) {
   ctx.save();
-  paintHorse(style, t, fighting ? 1 : 0.25, hit);
+  paintHorse(style, t, Math.hypot(motion.step, motion.lift), hit);
   ctx.restore();
   ctx.translate(-1, -24);
   ctx.scale(0.86, 0.86);
-  paintKnight(style, t, hit, act);
+  paintKnight(style, t, hit, act, { ...motion, step: 0, lift: 0 });
 }
 export function drawTrialSpirit(kind, t, hit, act) {
   if (kind === 0) paintBeast('hound', t, hit, act);
@@ -340,6 +341,7 @@ export function drawTrialSpirit(kind, t, hit, act) {
   else paintWraith(kind === 1 ? 'weaver' : 'reaper', t, hit, act);
 }
 const PAINT = {
+  ...coastFoes,
   crabber,
   lantern,
   helmsman,
@@ -350,7 +352,21 @@ const PAINT = {
   ...{ demon: paintDemon, wyrm: paintWyrm, rider: paintRider },
 };
 const WIDE = { wyrm: 40, rider: 26 },
-  TALL = { crabber: 58, lantern: 72, helmsman: 92, glassmoth: 62, orris: 64, wyrm: 34, rider: 66 };
+  TALL = {
+    ...coastTall,
+    crabber: 58,
+    lantern: 72,
+    helmsman: 92,
+    glassmoth: 62,
+    orris: 64,
+    wyrm: 69,
+    rider: 93,
+    golem: 60,
+    demon: 66,
+    beast: 60,
+    knight: 71,
+    wraith: 61,
+  };
 export function drawElite(e) {
   const d = ROSTER[e.type],
     s = d.size,
@@ -371,7 +387,10 @@ export function drawElite(e) {
   ctx.lineCap = ctx.lineJoin = 'round';
   ctx.save();
   ctx.scale(Math.cos(e.face) < 0 ? -s : s, s);
-  PAINT[d.look](d.style, t, e.hit > 0, e.act, fighting);
+  const duration = MOVES[e.act]?.wait || 0.3;
+  const left = e.act ? clamp((e.cool ?? duration) - d.every * (e.hp < e.max * 0.35 ? 0.7 : 1), 0.01, duration) : 0;
+  const motion = monsterPose(e, left, duration);
+  PAINT[d.look](d.style, t, e.hit > 0, e.act, motion);
   ctx.restore();
   const top = -(TALL[d.look] || 46) * s;
   if (e.hp < e.max || fighting) {
@@ -387,7 +406,7 @@ export function drawElite(e) {
     e.friend &&
     !fighting &&
     ['sunguard', 'moonguard'].includes(e.type) &&
-    !(mouseWorld.known && Math.hypot(mouseWorld.x - e.x, mouseWorld.y - e.y) < e.r * 1.6)
+    !(drawnAim.known && Math.hypot(drawnAim.x - e.x, drawnAim.y - e.y) < e.r * 1.6)
   ) {
     ctx.restore();
     return;

@@ -1,4 +1,5 @@
 // Waypoints and safe fast travel rules.
+import { port } from './tide.js';
 import { far, marchBorder, pocketAt } from '../core/constants.js';
 import { player, state } from '../core/state.js';
 import { frontierSites } from '../encounters/frontier.js';
@@ -29,7 +30,7 @@ export function setupWaypoints() {
   waypoints = [
     { id: 'home', name: 'Emberwatch', x: respawnPoint.x, y: respawnPoint.y },
     { id: 'city', name: 'Hearthmere', x: cityWaypoint.x, y: cityWaypoint.y },
-    { id: 'plains', name: 'Sunlit Plains', x: far(700), y: far(3000) },
+    { id: 'plains', name: 'Saltwind Quay', x: port.x + 362, y: port.y },
     { id: 'forest', name: 'Drowned Hollow', x: far(5400), y: far(3900) },
     { id: 'abyss', name: 'Crimson-Frost Abyss', x: far(3250), y: far(650) },
     { id: 'shadow', name: 'Black Death Arena', x: arena.x - 650, y: arena.y },

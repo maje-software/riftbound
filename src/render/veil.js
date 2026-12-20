@@ -4,11 +4,10 @@ import { shape as p, oval as o, line as l } from './horses.js';
 import { arch, watch, depth, throne, ruins } from '../world/umbrage.js';
 import { state, player } from '../core/state.js';
 import { regionAt } from '../world/regions.js';
-import { drawGloam } from './gloam.js';
+import { groundSpine } from './gloam.js';
 import { glow, plaque } from './landscape.js';
 const see = (h) => h.x > cam.x - 350 && h.x < cam.x + W + 350 && h.y > cam.y - 210 && h.y < cam.y + H + 430;
-export function gates() {
-  const t = state.time;
+export function nightRoad() {
   if (Math.abs(cam.x + W / 2 - arch.x) < W / 2 + 130 && Math.abs(cam.y + H / 2 - arch.y) < H / 2 + 980) {
     g.save();
     g.translate(arch.x, arch.y);
@@ -28,97 +27,103 @@ export function gates() {
     }
     g.restore();
   }
-  drawGloam();
-  if (see(arch)) {
-    g.save();
-    g.translate(arch.x, arch.y);
-    for (const d of [-1, 1]) {
-      const x = d * 176;
-      const ink = '#141322',
-        gold = '#edaf68';
-      o(x, 59, 77, 48, '#100a21ad');
-      p(ink, [x - 61, 77], [x - 49, -136], [x, -262], [x + 49, -136], [x + 61, 77], [x, 102]);
-      for (let j = 0; j < 7; j++) {
-        const y = 54 - j * 31,
-          w = 53 - j * 1.5;
-        p(j % 2 ? '#493056' : '#614369', [x - w, y], [x - w + 2, y - 29], [x, y - 10], [x, y + 20]);
-        p(j % 2 ? '#332747' : '#281e3c', [x, y + 20], [x, y - 10], [x + w - 2, y - 29], [x + w, y]);
-        l('#8c7184', 2, [x - w + 1, y - 26], [x - 1, y - 8]);
-      }
-      for (const y of [58, -34, -122]) {
-        l(ink, 15, [x - 53, y], [x, y + 20], [x + 53, y]);
-        l(gold, 3, [x - 52, y - 2], [x, y + 18], [x + 52, y - 2]);
-      }
-      p(ink, [x - 63, -116], [x - 25, -194], [x, -264], [x + 25, -194], [x + 63, -116], [x, -83]);
-      p('#77467f', [x - 56, -118], [x - 23, -191], [x, -256], [x, -90]);
-      p('#c1778b', [x - 55, -117], [x - 23, -191], [x, -256], [x - 9, -160]);
-      l(gold, 4, [x - 58, -118], [x, -90], [x + 58, -118]);
-      for (const k of [-1, 1]) {
-        const u = x + k * 45;
-        p(ink, [u - 10, -109], [u, -173], [u + 10, -109], [u, -85]);
-        l('#bb7c66', 3, [u, -153], [u, -104]);
-      }
-      for (const [size, c] of [
-        [39, ink],
-        [33, gold],
-        [29, '#462458'],
-        [20, watch.open ? '#7bfac2' : '#f098ff'],
-        [10, '#fffdd6'],
-      ]) {
-        p(c, [x, -86 - size * 1.65], [x - size, -86], [x, -86 + size * 1.65], [x + size, -86]);
-      }
-      glow(x, -86, 70, watch.open ? '#67f5b4' : '#ec67f5', 0.64 + 0.18 * Math.sin(2 * t));
-      l(ink, 9, [x, -24], [x, 39]);
-      l(gold, 2, [x, -22], [x, 39]);
+}
+export function gates(add) {
+  groundSpine(add);
+  if (see(arch)) add(arch.y, gatehouse, arch);
+  for (const h of ruins) if (see(h)) add(h.y, shrine, h);
+  if (see(throne)) add(throne.y, shrine, throne);
+}
+function gatehouse() {
+  const t = state.time;
+  g.save();
+  g.translate(arch.x, arch.y);
+  for (const d of [-1, 1]) {
+    const x = d * 176;
+    const ink = '#141322',
+      gold = '#edaf68';
+    o(x, 59, 77, 48, '#100a21ad');
+    p(ink, [x - 61, 77], [x - 49, -136], [x, -262], [x + 49, -136], [x + 61, 77], [x, 102]);
+    for (let j = 0; j < 7; j++) {
+      const y = 54 - j * 31,
+        w = 53 - j * 1.5;
+      p(j % 2 ? '#493056' : '#614369', [x - w, y], [x - w + 2, y - 29], [x, y - 10], [x, y + 20]);
+      p(j % 2 ? '#332747' : '#281e3c', [x, y + 20], [x, y - 10], [x + w - 2, y - 29], [x + w, y]);
+      l('#8c7184', 2, [x - w + 1, y - 26], [x - 1, y - 8]);
     }
-    l('#151124', 31, [-140, -106], [0, -183], [140, -106]);
-    l('#724c79', 14, [-140, -106], [0, -183], [140, -106]);
-    l('#efaa70', 4, [-140, -116], [0, -193], [140, -116]);
-    if (!watch.open) {
-      for (let j = -5; j <= 5; j++) {
-        const x = j * 24,
-          y = -169 + Math.abs(j) * 13;
-        l('#130e25', 13, [x, y], [x, 57]);
-        l('#9769c8', 4, [x - 2, y], [x - 2, 57]);
-        p('#b896d3', [x - 8, 47], [x, 73], [x + 8, 47], [x, 36]);
-      }
-      for (const y of [-60, 21]) {
-        l('#130e25', 15, [-128, y], [128, y]);
-        l('#b07369', 3, [-128, y - 4], [128, y - 4]);
-      }
+    for (const y of [58, -34, -122]) {
+      l(ink, 15, [x - 53, y], [x, y + 20], [x + 53, y]);
+      l(gold, 3, [x - 52, y - 2], [x, y + 18], [x + 52, y - 2]);
     }
-    // A slit pupil tracks the traveller. The watch closes its eye when defeated.
-    o(0, -181, 41, 34, '#151124');
-    o(0, -181, 35, 26, '#efaa70');
-    o(0, -181, 32, 23, '#482456');
-    const h = watch.open ? 1 : 13 + 3 * Math.cos(t * 2);
-    p('#ffc8ff', [-31, -181], [0, -181 - h], [31, -181], [0, -181 + h]);
-    if (!watch.open) o(10 * Math.tanh((player.x - arch.x) / 125), -181, 4, h, '#330f38');
-    plaque(watch.open ? 'NIGHTGATE · OPEN' : 'NIGHTGATE · DEFEAT THE WATCH', 0, -230, '#ffdf8c');
-    g.restore();
+    p(ink, [x - 63, -116], [x - 25, -194], [x, -264], [x + 25, -194], [x + 63, -116], [x, -83]);
+    p('#77467f', [x - 56, -118], [x - 23, -191], [x, -256], [x, -90]);
+    p('#c1778b', [x - 55, -117], [x - 23, -191], [x, -256], [x - 9, -160]);
+    l(gold, 4, [x - 58, -118], [x, -90], [x + 58, -118]);
+    for (const k of [-1, 1]) {
+      const u = x + k * 45;
+      p(ink, [u - 10, -109], [u, -173], [u + 10, -109], [u, -85]);
+      l('#bb7c66', 3, [u, -153], [u, -104]);
+    }
+    for (const [size, c] of [
+      [39, ink],
+      [33, gold],
+      [29, '#462458'],
+      [20, watch.open ? '#7bfac2' : '#f098ff'],
+      [10, '#fffdd6'],
+    ]) {
+      p(c, [x, -86 - size * 1.65], [x - size, -86], [x, -86 + size * 1.65], [x + size, -86]);
+    }
+    glow(x, -86, 70, watch.open ? '#67f5b4' : '#ec67f5', 0.64 + 0.18 * Math.sin(2 * t));
+    l(ink, 9, [x, -24], [x, 39]);
+    l(gold, 2, [x, -22], [x, 39]);
   }
-  for (const h of [...ruins, throne]) {
-    if (!see(h)) continue;
-    g.save();
-    g.translate(h.x, h.y);
-    const boss = h === throne;
-    glow(0, -21, boss ? 140 : 58, '#a750e6', 0.73);
-    if (boss) {
-      o(0, -52, 66, 90, '#0c0b21');
-      g.strokeStyle = '#f4b16b';
-      g.lineWidth = 7;
-      g.stroke();
+  l('#151124', 31, [-140, -106], [0, -183], [140, -106]);
+  l('#724c79', 14, [-140, -106], [0, -183], [140, -106]);
+  l('#efaa70', 4, [-140, -116], [0, -193], [140, -116]);
+  if (!watch.open) {
+    for (let j = -5; j <= 5; j++) {
+      const x = j * 24,
+        y = -169 + Math.abs(j) * 13;
+      l('#130e25', 13, [x, y], [x, 57]);
+      l('#9769c8', 4, [x - 2, y], [x - 2, 57]);
+      p('#b896d3', [x - 8, 47], [x, 73], [x + 8, 47], [x, 36]);
     }
-    for (let j = 0; j < (boss ? 11 : 1); j++) {
-      const a = (j * 6.28) / 11,
-        x = Math.sin(a) * 82,
-        y = -42 + Math.cos(a) * 88 + Math.sin(t * 2 + j) * 5;
-      p('#764890', [x, y - 42], [x + 19, y - 9], [x, y + 25], [x - 17, y - 10]);
-      l('#ffcdb3', 3, [x, y - 31], [x + 7, y - 11], [x, y + 9], [x - 7, y - 11], [x, y - 31]);
+    for (const y of [-60, 21]) {
+      l('#130e25', 15, [-128, y], [128, y]);
+      l('#b07369', 3, [-128, y - 4], [128, y - 4]);
     }
-    if (boss) plaque('THE SUNKEN CROWN · RAID', 0, 76, '#ffd078');
-    g.restore();
   }
+  // A slit pupil tracks the traveller. The watch closes its eye when defeated.
+  o(0, -181, 41, 34, '#151124');
+  o(0, -181, 35, 26, '#efaa70');
+  o(0, -181, 32, 23, '#482456');
+  const h = watch.open ? 1 : 13 + 3 * Math.cos(t * 2);
+  p('#ffc8ff', [-31, -181], [0, -181 - h], [31, -181], [0, -181 + h]);
+  if (!watch.open) o(10 * Math.tanh((player.x - arch.x) / 125), -181, 4, h, '#330f38');
+  plaque(watch.open ? 'NIGHTGATE · OPEN' : 'NIGHTGATE · DEFEAT THE WATCH', 0, -230, '#ffdf8c');
+  g.restore();
+}
+function shrine(h) {
+  const t = state.time;
+  g.save();
+  g.translate(h.x, h.y);
+  const boss = h === throne;
+  glow(0, -21, boss ? 140 : 58, '#a750e6', 0.73);
+  if (boss) {
+    o(0, -52, 66, 90, '#0c0b21');
+    g.strokeStyle = '#f4b16b';
+    g.lineWidth = 7;
+    g.stroke();
+  }
+  for (let j = 0; j < (boss ? 11 : 1); j++) {
+    const a = (j * 6.28) / 11,
+      x = Math.sin(a) * 82,
+      y = -42 + Math.cos(a) * 88 + Math.sin(t * 2 + j) * 5;
+    p('#764890', [x, y - 42], [x + 19, y - 9], [x, y + 25], [x - 17, y - 10]);
+    l('#ffcdb3', 3, [x, y - 31], [x + 7, y - 11], [x, y + 9], [x - 7, y - 11], [x, y - 31]);
+  }
+  if (boss) plaque('THE SUNKEN CROWN · RAID', 0, 76, '#ffd078');
+  g.restore();
 }
 export function nightAir() {
   const x = cam.x + W / 2,

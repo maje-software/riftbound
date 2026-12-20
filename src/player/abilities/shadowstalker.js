@@ -1,66 +1,119 @@
-// Shadowstalker: strikes from stealth. Three knives, Smoke Bomb (stealth), Fan of Knives (poison), Blood Frenzy, Death Mark.
+// Nightblades build Edges by landing hits. Death Mark cashes them in and prepares the next ambush.
 import { heightOf } from '../../combat/altitude.js';
-import { player, state } from '../../core/state.js';
-import { foeAtCursor, shoot, strike, stun, foesNear, flashFx } from '../strike.js';
+import { player as a, state } from '../../core/state.js';
+import { cue } from '../cues.js';
+import { foeAtCursor, shoot, strike, stun, foesNear, flashFx, poison } from '../strike.js';
 import { addZone } from '../zones.js';
 
-const OPENER = 2.5; // the first knives thrown out of the shadows
+export function edges() {
+  return a.edgeUntil > state.time ? a.edges || 0 : 0;
+}
+function build(n = 1) {
+  a.edges = Math.min(5, edges() + n);
+  a.edgeUntil = state.time + 10;
+}
+export function bladeHit(p) {
+  if (p.edge && a.classId === 'shadowstalker') build(p.edge);
+}
 function vanish(seconds) {
-  player.stealthUntil = state.time + seconds;
-  player.opener = true;
+  a.stealthUntil = state.time + seconds;
+  a.opener = true;
+}
+function open() {
+  const bonus = a.opener && a.stealthUntil > state.time;
+  a.opener = false;
+  a.stealthUntil = 0;
+  return bonus;
+}
+export function markTarget(tal) {
+  const r = 440 + tal[0] * 50;
+  return foeAtCursor(r) || foesNear(a.x, a.y, r, false, a, 'spell')[0];
 }
 export const shadowstalker = [
-  function nightblades({ tal }) {
-    const bonus = player.opener ? OPENER : 1;
-    player.opener = false;
-    player.stealthUntil = 0;
-    for (const off of [-0.15, 0, 0.15])
-      shoot(player.face + off, 640 + tal[1] * 45, {
-        life: 0.72,
+  function nightblades({ tal, scenery }) {
+    const victim = foesNear(a.x, a.y, 99, false, a, 'melee').find(
+      (t) => Math.cos(Math.atan2(t.y - a.y, t.x - a.x) - a.face) > 0.05,
+    );
+    const empowered = open(),
+      d = (a.shotDamage + tal[0] * 7 + tal[2] * 5) * (empowered ? 2.5 : 1);
+    if (victim && !scenery) {
+      const face = Math.atan2(victim.y - a.y, victim.x - a.x);
+      cue(0, { aim: face, close: true });
+      flashFx('ambush', victim.x, victim.y, 58, 0.31, { face, empowered, z: heightOf(victim) });
+      const poisoned = victim.poison?.left > 0;
+      strike(victim, d * 0.7, 0);
+      if (victim.hp > 0) strike(victim, d * (poisoned ? 0.74 : 0.52), 0);
+      build(empowered ? 3 : 2);
+      return;
+    }
+    cue(0);
+    for (const off of [-0.145, 0, 0.145])
+      shoot(a.face + off, 690 + tal[1] * 45, {
+        life: 0.71,
         r: 8,
-        damage: (player.shotDamage + tal[0] * 7 + tal[2] * 5) * 0.3 * bonus,
+        damage: d * (off === 0 ? 0.57 : 0.26),
         skill: 0,
         knife: true,
-        bloodBlade: player.bloodWeapon && off === 0,
+        ...(scenery && off === 0 ? { site: scenery.id } : {}),
+        edge: off === 0 ? (empowered ? 2 : 1) : 0,
+        bloodBlade: a.bloodWeapon && off === 0,
       });
   },
   function smokeBomb({ tal, power }) {
-    addZone('smoke', player.x, player.y, 120 + tal[0] * 25, 3.5 + tal[2] * 0.5, { damage: (6 + tal[1] * 3) * power });
-    player.inv = Math.max(player.inv, 0.5);
+    addZone('smoke', a.x, a.y, 120 + tal[0] * 25, 3.5 + tal[2] * 0.5, { damage: (6 + tal[1] * 3) * power });
+    a.inv = Math.max(a.inv, 0.65);
+    a.smokeRush = state.time + 1.75;
     vanish(3);
   },
   function fanOfKnives({ tal, power }) {
-    const bonus = player.opener ? 1.6 : 1;
-    player.opener = false;
-    player.stealthUntil = 0;
+    const bonus = open() ? 1.6 : 1;
+    // Damage at the hub stops enemies slipping through the gaps between the thrown blades.
+    const near = foesNear(a.x, a.y, 110, false, a, 'melee');
+    for (const t of near) {
+      strike(t, (10 + tal[1] * 4) * power * bonus, 2);
+      if (t.hp > 0) poison(t, (5 + tal[1] * 2) * power, 4 + tal[0]);
+    }
+    if (near.length) build(Math.min(2, near.length));
     for (let i = 0; i < 16; i++)
-      shoot(player.face + (i * Math.PI) / 8, 620, {
+      shoot(a.face + (i * Math.PI) / 8, 620, {
         life: 0.4 + tal[2] * 0.05,
         r: 9,
-        damage: (8 + tal[1] * 4) * power * bonus,
-        poison: (4 + tal[1] * 2) * power,
+        damage: (12 + tal[1] * 4) * power * bonus,
+        poison: (5 + tal[1] * 2) * power,
         poisonFor: 4 + tal[0],
         skill: 2,
         knife: true,
       });
   },
-  function bloodFrenzy({ heal }) {
-    heal(0.6);
-    player.leechUntil = state.time + 6;
-    player.frenzyUntil = state.time + 6; // Nightblades come back much faster (spells.js)
-  },
-  function deathMark({ tal, power }) {
-    const e = foeAtCursor(440 + tal[0] * 50) || foesNear(player.x, player.y, 440 + tal[0] * 50, false, player, 'spell')[0];
-    vanish(1.4 + tal[1] * 0.45);
-    if (e) {
-      flashFx('fork', player.x, player.y, 640, 0.55, {
-        dx: e.x - player.x,
-        dy: e.y - player.y,
-        endZ: heightOf(e),
-        color: '#cd76ff',
-      });
-      strike(e, (18 + tal[2] * 8) * power * (e.hp / e.max < 0.35 ? 3 : 1.2), 4);
-      stun(e, 0.5);
+  function crimsonRecall({ heal, power }) {
+    const prey = foesNear(a.x, a.y, 300, false, a).slice(0, 6);
+    const to = prey.map((t) => [t.x, t.y, heightOf(t)]);
+    let venom = 0;
+    for (const t of prey) {
+      const infected = t.poison?.left > 0;
+      if (infected) venom++;
+      strike(t, power * (infected ? 29 : 12), 3);
     }
+    flashFx('siphon', a.x, a.y, 300, 0.65, { to });
+    heal(0.65, Math.min(0.18, 0.04 * venom) * a.max);
+    a.leechUntil = a.frenzyUntil = state.time + 6;
+  },
+  function deathMark({ tal, power, marked }) {
+    // The target is validated before spending Ember or starting the cooldown.
+    const e = marked,
+      points = edges(),
+      execute = e.hp / e.max < 0.35;
+    const face = Math.atan2(e.y - a.y, e.x - a.x);
+    flashFx('reap', e.x, e.y, 115, 0.82, { face, points, execute, z: heightOf(e) });
+    flashFx('fork', a.x, a.y, 640, 0.32, { dx: e.x - a.x, dy: e.y - a.y, endZ: heightOf(e), color: '#cd76ff' });
+    a.edges = 0;
+    a.edgeUntil = 0;
+    strike(e, ((23 + tal[2] * 8) * power + points * a.shotDamage * 0.62) * (execute ? 1.85 : 1), 4);
+    if (e.hp > 0) stun(e, 0.5 + points * 0.12);
+    else {
+      state.skillCooldowns[1] = 0;
+      a.energy = Math.min(100, a.energy + 12);
+    }
+    vanish(1.4 + tal[1] * 0.45);
   },
 ];

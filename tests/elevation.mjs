@@ -13,7 +13,7 @@ try {
   await page.click('[data-class=warrior]');
   await page.click('[data-race=vulpin]');
   await startCampaign(page);
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     const D = window.__riftboundDebug,
       p = D.peek().player,
       C = D.elevationProbe;
@@ -127,16 +127,9 @@ try {
     D.act({ type: 'godMode' });
     step();
     // Walk the Crooked Claw from the actual Foxholt start on this seed. No relocation or special travel mode.
-    if (Math.hypot(p.x - 27710, p.y - 22360) > 70) fail('Foxholt spawn');
-    for (const [x, y] of [
-      [27700, 22300],
-      [29500, 21550],
-      [30150, 19700],
-      [30550, 19450],
-      [31000, 19300],
-      [32850, 19550],
-      [32850, 19650],
-    ]) {
+    if (Math.hypot(p.x - 55360, p.y - 44610) > 70) fail('Foxholt spawn');
+    const { strand } = await import('/src/world/landforms.js');
+    for (const [x, y] of strand.slice(0,-1)) {
       D.moveTo(x, y);
       step(Math.ceil(Math.hypot(x - p.x, y - p.y) / 3) + 20);
       if (Math.hypot(x - p.x, y - p.y) > 8 || p.z) fail('Foxholt trail to ' + [x, y]);
@@ -154,15 +147,15 @@ try {
     return walks.at();
   });
   await page.keyboard.up('d');
-  assert.ok(entry.x > 32950 && entry.id === 'causeway' && !entry.z, JSON.stringify(entry));
+  assert.ok(entry.x > 65850 && entry.id === 'causeway' && !entry.z, JSON.stringify(entry));
   await page.evaluate(() => {
     const { go } = walks;
-    go('a', 32865, '', 0);
-    go('d', 33600, 'causeway', 0);
-    go('s', 19700, 'causeway', 0);
+    go('a', 65765, '', 0);
+    go('d', 66500, 'causeway', 0);
+    go('s', 39400, 'causeway', 0);
   });
   await shot('causeway');
-  await page.evaluate(() => walks.go('d', 34260, 'ramp', 60));
+  await page.evaluate(() => walks.go('d', 67160, 'ramp', 60));
   await page.evaluate(() => walks.order('ramp', 'hero'));
   await shot('ramp');
   assert.equal(await page.evaluate(() => walks.paint().includes('Terrain survey')), false, 'overlay visible by default');
@@ -195,7 +188,7 @@ try {
   await page.keyboard.press('b');
   await page.evaluate(() => {
     walks.step();
-    walks.go('d', 34610, 'west', 120);
+    walks.go('d', 67510, 'west', 120);
   });
   await page.keyboard.press('F8');
   assert.equal(await page.evaluate(() => walks.paint().includes('Terrain survey')), false, 'F8 did not hide elevation');
@@ -212,18 +205,18 @@ try {
   });
   await page.evaluate(() => {
     const { go, blocked, p } = walks;
-    go('w', 19590, 'west', 120);
-    blocked('w', 'west', 19543, 'wall');
-    go('s', 19700, 'west', 120);
-    go('d', 34800, 'west', 120);
-    go('w', 19520, 'west', 120);
+    go('w', 39290, 'west', 120);
+    blocked('w', 'west', 39243, 'wall');
+    go('s', 39400, 'west', 120);
+    go('d', 67700, 'west', 120);
+    go('w', 39220, 'west', 120);
     const radius = p.r;
     p.r = radius * 2;
-    blocked('w', 'west', 19450);
+    blocked('w', 'west', 39150);
     p.r = radius;
-    blocked('w', 'west', 19450);
-    go('s', 19700, 'west', 120);
-    go('d', 35160, 'bridge', 120);
+    blocked('w', 'west', 39150);
+    go('s', 39400, 'west', 120);
+    go('d', 68060, 'bridge', 120);
   });
   await page.evaluate(() => walks.order('bridge', 'hero', 'rail'));
   await shot('bridge');
@@ -232,87 +225,87 @@ try {
   await page.keyboard.press('F8');
   await page.evaluate(() => {
     const { go, blocked, fail, place } = walks;
-    blocked('s', 'bridge', 19780, 'rail');
-    go('w', 19700, 'bridge', 120);
-    go('d', 35360, 'bridge', 120); // directly above the support pier
-    go('d', 35630, 'east', 120);
-    go('s', 20035, 'east', 120);
-    if (go('s', 20320, 'stairs', 0) < 10) fail('missing stair treads');
-    go('s', 20400, 'strand', 0);
-    if (go('w', 20070, 'stairs', 110) < 10) fail('stairs do not climb');
-    go('w', 19700, 'east', 120);
-    go('d', 36020, 'steep', 60);
-    go('d', 36200, 'strand', 0);
-    go('a', 36020, 'steep', 60);
-    go('a', 35770, 'east', 120);
-    go('s', 19935, 'east', 120);
-    blocked('d', 'east', 35870, 'slope');
-    place(36110, 19935);
-    blocked('a', 'strand', 36020, 'slope');
+    blocked('s', 'bridge', 39480, 'rail');
+    go('w', 39400, 'bridge', 120);
+    go('d', 68260, 'bridge', 120); // directly above the support pier
+    go('d', 68530, 'east', 120);
+    go('s', 39735, 'east', 120);
+    if (go('s', 40020, 'stairs', 0) < 10) fail('missing stair treads');
+    go('s', 40100, 'strand', 0);
+    if (go('w', 39770, 'stairs', 110) < 10) fail('stairs do not climb');
+    go('w', 39400, 'east', 120);
+    go('d', 68920, 'steep', 60);
+    go('d', 69100, 'strand', 0);
+    go('a', 68920, 'steep', 60);
+    go('a', 68670, 'east', 120);
+    go('s', 39635, 'east', 120);
+    blocked('d', 'east', 68770, 'slope');
+    place(69010, 39635);
+    blocked('a', 'strand', 68920, 'slope');
   });
   await shot('scree');
   await page.evaluate(() => {
     const { place, go } = walks;
-    place(34670, 20975);
-    go('w', 20475, 'hill', 60);
+    place(67570, 40675);
+    go('w', 40175, 'hill', 60);
   });
   await shot('hill');
   await page.evaluate(() => {
     const { go, place, blocked } = walks;
-    go('w', 19990, 'west', 120);
-    go('s', 20475, 'hill', 60);
-    go('s', 20975, 'strand', 0);
-    place(35160, 19210);
-    go('s', 19700, 'strand', 0);
-    blocked('d', 'strand', 35260, 'wall');
-    go('a', 35160, 'strand', 0);
+    go('w', 39690, 'west', 120);
+    go('s', 40175, 'hill', 60);
+    go('s', 40675, 'strand', 0);
+    place(68060, 38910);
+    go('s', 39400, 'strand', 0);
+    blocked('d', 'strand', 68160, 'wall');
+    go('a', 68060, 'strand', 0);
   });
   await page.evaluate(() => walks.order('hero', 'bridge', 'rail'));
   await shot('underpass');
   await page.evaluate(() => {
     const { go, blocked, place } = walks;
-    go('s', 20140, 'strand', 0);
-    go('w', 19700, 'strand', 0);
-    go('a', 34960, 'strand', 0);
-    blocked('a', 'strand', 34900);
-    place(34945, 20405);
-    blocked('s', 'strand', 20500, 'wall');
+    go('s', 39840, 'strand', 0);
+    go('w', 39400, 'strand', 0);
+    go('a', 67860, 'strand', 0);
+    blocked('a', 'strand', 67800);
+    place(67845, 40105);
+    blocked('s', 'strand', 40200, 'wall');
   });
   await page.evaluate(() => walks.order('hero', 'quay'));
   await shot('behind-wall');
   await page.evaluate(() => {
     const { p, place, go, blocked, C, D, fail } = walks;
-    go('w', 20445, 'strand', 0);
-    go('d', 35135, 'strand', 0);
-    go('s', 20580, 'strand', 0);
-    go('a', 34945, 'strand', 0);
-    const first = blocked('w', 'strand', 20536, 'wall');
+    go('w', 40145, 'strand', 0);
+    go('d', 68035, 'strand', 0);
+    go('s', 40280, 'strand', 0);
+    go('a', 67845, 'strand', 0);
+    const first = blocked('w', 'strand', 40236, 'wall');
     C.setZoom(1.45);
     C.cam.x -= 150;
     C.cam.y += 80;
     D.render();
-    const second = blocked('w', 'strand', 20536, 'wall');
+    const second = blocked('w', 'strand', 40236, 'wall');
     if (first.x !== second.x || first.y !== second.y || p.z) fail('camera changed wall contact');
   });
   await page.evaluate(() => walks.order('quay', 'hero'));
   await shot('front-wall');
   await page.evaluate(() => {
     const { p, go, D, step, fail, at, place } = walks;
-    go('s', 20595, 'strand', 0);
+    go('s', 40295, 'strand', 0);
     D.keys({ w: true });
     D.dash();
     step(14);
     D.keys({});
-    if (p.dashCd <= 0 || p.y < 20536 + p.r || p.y >= 20595 || at().collision !== 'wall') fail('dash into wall');
+    if (p.dashCd <= 0 || p.y < 40236 + p.r || p.y >= 40295 || at().collision !== 'wall') fail('dash into wall');
     step();
     if (at().motion !== 'idle' || at().collision !== 'clear') fail('motion after releasing controls');
     // The centerline misses the wall entirely. Only the side of the circular footprint clips its SE corner.
-    place(35080 + 0.9 * p.r, 20600);
+    place(67980 + 0.9 * p.r, 40300);
     D.keys({ w: true });
     step(45);
     D.keys({});
-    const dist = Math.hypot(p.x - 35080, p.y - 20536);
-    if (at().collision !== 'wall' || dist < p.r || dist > p.r + 5 || p.y >= 20536 + p.r) fail('wall corner vs footprint');
+    const dist = Math.hypot(p.x - 67980, p.y - 40236);
+    if (at().collision !== 'wall' || dist < p.r || dist > p.r + 5 || p.y >= 40236 + p.r) fail('wall corner vs footprint');
   });
   // Selecting the eastern landmark should still centre the landing on a wide desktop atlas.
   await page.keyboard.press('m');
@@ -332,7 +325,7 @@ try {
     return walks.at();
   });
   assert.equal(landing.id, 'strand');
-  assert.ok(Math.hypot(landing.x - 34010, landing.y - 19700) < 8 && landing.z === 0, JSON.stringify(landing));
+  assert.ok(Math.hypot(landing.x - 66910, landing.y - 39400) < 8 && landing.z === 0, JSON.stringify(landing));
   assert.deepEqual(errors, []);
   console.log(
     'Skybreak · coast, hills, ramp, bridge and underpass, stairs, cliffs, walls, pointer projection, zoom and F8 passed.',

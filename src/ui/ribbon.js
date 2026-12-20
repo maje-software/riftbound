@@ -7,14 +7,14 @@ import { crimson, isHemo, mastered, team, allyName, healBlock } from '../player/
 import { signature } from '../player/signatures.js';
 import { weaponArt } from '../player/armory.js';
 import { itemArt } from './icons.js';
-import { tracking, showTarget } from './tracker.js';
+import { tracking, showTarget, records, markGiver, chartTarget } from './tracker.js';
 import { blessings, trial } from '../encounters/boons.js';
 import { queueAction } from '../core/actions.js';
 import { gear, bag, localSlot, player, state } from '../core/state.js';
 import { unspent } from '../player/talents.js';
 import { classOf } from '../player/origins.js';
 import { progress, statTotals } from '../player/progress.js';
-import { BOOK, story, stepOf } from '../quests/journey.js';
+import { isActive } from '../quests/journey.js';
 import { personById } from '../quests/people.js';
 import { paintHero } from '../render/hero.js';
 import { pin, onMap } from '../render/minimap.js';
@@ -62,37 +62,54 @@ export function refreshKeys(icons) {
     document.querySelector('[data-ui="' + id + '"] kbd').textContent = prettyKey(key);
 }
 let previous = '';
-export function destinations() {
-  const side = progress().war?.side;
-  const main = side && BOOK.find((q) => q.side === side && q.chapter && !story().done[q.id]);
-  const step = main && stepOf(main);
-  const options = tracking.id
-    ? []
-    : !side
-      ? [
-          ['edda', 'Dawnhold'],
-          ['ysolde', 'Veilspire'],
-        ]
-      : main && !step
-        ? [[main.giver, personById(main.giver).name]]
-        : [];
-  const key = JSON.stringify(options);
-  if (previous === key) return;
-  previous = key;
-  el('destinations').replaceChildren(
-    ...options.map(([id, name]) => {
-      const b = document.createElement('button');
-      b.textContent = '◇  ' + name;
-      b.title = 'Mark ' + personById(id).name + ' on the atlas';
-      b.onclick = () => {
-        const { x, y } = personById(id);
-        pin.at = { x, y, name };
-        showToast(name + ' marked on the atlas');
-        b.blur();
-      };
-      return b;
-    }),
-  );
+export function destinations(lead) {
+  const box = el('destinations');
+  // Leave a deliberately selected side quest alone. Never offer the capitals during
+  // an introduction or while the HUD is explaining a local traversal challenge.
+  const options =
+    tracking.id || lead === null
+      ? []
+      : lead
+        ? [[lead.giver, isActive(lead) ? 'Track objective' : 'Find ' + personById(lead.giver).name]]
+        : !progress().war?.side
+          ? [
+              ['edda', 'Dawnhold'],
+              ['ysolde', 'Veilspire'],
+            ]
+          : [];
+  const key = JSON.stringify([lead?.id, options]);
+  if (previous !== key) {
+    previous = key;
+    box.replaceChildren(
+      ...options.map(([id, name]) => {
+        const button = document.createElement('button');
+        button.textContent = '◇  ' + name;
+        button.title = 'Mark ' + name.replace(/^Find /, '') + ' on the atlas';
+        button.dataset.giver = id;
+        button.onclick = () => {
+          if (lead && isActive(lead)) {
+            const r = records(true).find((r) => r.q === lead);
+            if (!r) return;
+            showTarget(r, pin);
+            showToast(r.target ? 'Tracking · ' + lead.title : 'Tracking · Waiting for targets');
+          } else {
+            markGiver(id, pin);
+            showToast(pin.at.name + ' marked on the atlas');
+          }
+          button.blur();
+        };
+        return button;
+      }),
+    );
+  }
+  if (lead && options.length) {
+    const target = isActive(lead) ? records().find((r) => r.q === lead)?.target : chartTarget(personById(lead.giver));
+    const button = box.firstElementChild;
+    const d = target ? Math.round(Math.hypot(player.x - target.x, player.y - target.y) / 10) : null;
+    const label =
+      '◇  ' + (target?.name?.startsWith('Ferry to') ? target.name : options[0][1]) + (d === null ? '' : ' · ' + d + ' m');
+    if (button.textContent !== label) button.textContent = label;
+  }
 }
 let draftKey = '';
 function updateBoonPanel() {

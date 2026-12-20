@@ -25,8 +25,8 @@ try {
       if (!ok) throw Error(message);
     };
     const place = (p, x, y, id = '') => setSupport(Object.assign(p, { x, y }), id);
-    const deck = (p) => place(p, 35160, 19700, 'bridge');
-    const road = (p) => place(p, 35160, 19700);
+    const deck = (p) => place(p, 68060, 39400, 'bridge');
+    const road = (p) => place(p, 68060, 39400);
     const ready = () => {
       C.state.skillCooldowns.fill(0);
       a.energy = 100;
@@ -94,24 +94,24 @@ try {
 
     // The central pier blocks a strand-level cast. The same ray above the pier is clear.
     for (const id of ['strand', 'bridge']) {
-      place(a, 35230, 19700, id);
-      place(b, 35330, 19700, id);
+      place(a, 68130, 39400, id);
+      place(b, 68230, 39400, id);
       check(!!H.healBlock(b) === (id === 'strand'), 'Pier height on ' + id);
     }
-    place(a, 34200, 19700);
-    place(b, 34360, 19700);
+    place(a, 67100, 39400);
+    place(b, 67260, 39400);
     ready();
     cast(0);
     for (let i = 0; i < 60; i++) H.tickCrimson(1 / 60);
     check(b.hp > before && !c.orbs.length, 'Orb did not heal uphill');
     // The wall is only 36 wide. Positions separated by 66 would allow a planar revive.
-    place(a, 34920, 20485);
-    place(b, 34920, 20551);
+    place(a, 67820, 40185);
+    place(b, 67820, 40251);
     guest.sim.dead = guest.sim.downed = true;
     guest.sim.reviveProgress = guest.sim.downedAge = b.hp = 0;
     C.asPlayer(guest, () => updateDowned(2.1));
     check(guest.sim.downed && !guest.sim.reviveProgress, 'Revived through a wall');
-    place(a, 34950, 20551);
+    place(a, 67850, 40251);
     C.asPlayer(guest, () => updateDowned(2.1));
     check(!guest.sim.downed && b.hp > 0, 'Same-side revive');
   });

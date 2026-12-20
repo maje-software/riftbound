@@ -64,8 +64,40 @@ function spentAt(id) {
 const article = (title, text, extra = '') => `<article><div><b>${title}</b><p>${text}</p></div>${extra}</article>`;
 const PAGES = {
   frostfall: [
-    'Highlands',
+    'Chasms',
     () =>
+      article(
+        'Crossing the fractures',
+        'Dark cuts in the atlas mark the abyss. On foot, follow a rim to the end or cross the timber span. Watch for sentries on the far bank. Your foothold matters, even when charging.',
+      ) +
+      article(
+        'Finding high ground',
+        'The smaller shelves and gravel banks are walkable. Follow their gentle side to reach a summit or descend into a hollow. The triangle on the minimap gives your height. Point at it to check the name of the ground beneath you.',
+      ) +
+      article(
+        'The old mine lifts',
+        'Choose a lift in Find a landmark on the atlas. Approach the lantern at the rim, press E to ride down and climb back by the same light. The Rootwell leads to the Copper Steps, the Rime Cage to the Ember Loom and the Glowspindle to the Choir of Crystals.',
+      ) +
+      article(
+        'Swing speed and effects',
+        'Your primary attack gets 1% faster per level after the first, up to level 60. Haste and talents stack with this. Check your character sheet for the actual time per attack. Hover over the effects beneath your portrait to read their strength and duration.',
+      ) +
+      article(
+        'A passage west',
+        'Board the Sunfin at Saltwind City’s western pier. Find Yara Penn in Bellhaven Fortress to help the pilots restore five cable stations. At each pennant camp, clear the guards and claim the flag. The skiff south of the square leads to the Stranded Mercy.',
+      ) +
+      article(
+        'The Black Death',
+        'Enter the ring and survive four waves. Sir Veyr duels you every fifth wave. Step across the gaps in his riders and keep moving when his blood oath flares. Leaving the ring with nobody inside ends the run.',
+      ) +
+      article(
+        'Reading a pass',
+        'Look for paired cairns and a line of worn stone. Walk between them to climb. The cliff faces to either side block shots and dashes. Look for the same opening between two dark lines on your map.',
+      ) +
+      article(
+        'Felling trees and breaking supplies',
+        'Target a trunk, crate, cask or urn and hold your primary attack. Axes cut deeper. Press I near wood to set it alight, or use a Meteor. Clay must be smashed. The path opens when a tree falls. Stumps regrow in three and a half minutes if the ground is clear.',
+      ) +
       article(
         'Fighting on slopes',
         'Hover over an enemy to see the distance, the difference in height and whether terrain cuts off your shot. Move onto the shoulder of a ridge to fire over it. The minimap shows ground height unless you have a pin. Steep shots use more range. To fight in melee across a drop, get within 3.2 metres of the other fighter’s height. Keep healers on your side of the crest.',
@@ -76,7 +108,7 @@ const PAGES = {
       ) +
       article(
         'Start in your homeland',
-        'Speak to the camp elder, or to Warden Hale in Emberwatch. Each race has its own starting camp. Open the atlas with M. Click the minimap to scout, press Space to return or Shift+M to temporarily see the land. Use Find a landmark to pin a route. Shift + left click on either map is a debug teleport.',
+        'Speak to the camp elder, or to Warden Hale in Emberwatch. Each race has its own starting camp. Open the atlas with ' + key('m') + '. Click the minimap to scout, press Space to return or ' + key('reveal') + ' to temporarily see the land. Use Find a landmark to pin a route. Shift + left click on either map is a debug teleport.',
       ) +
       article(
         'The barley field',
@@ -84,7 +116,7 @@ const PAGES = {
       ) +
       article(
         'Vesperra and the Underroads',
-        'Meet Mira in Hearthmere. Take the ferry south of Drowned Belfry and light three beacons. Ask Oren about the new Lower Road to Salt Cathedral through Hollowroot Descent.',
+        'Meet Mira in Hearthmere. Board the Sunfin at Saltwind City and light three beacons. Ask Oren about the new Lower Road to Salt Cathedral through Hollowroot Descent.',
       ) +
       article(
         'Shadow Wastes · Level 60 and above',
@@ -92,7 +124,7 @@ const PAGES = {
       ) +
       article(
         'The Stranded Mercy',
-        'Meet Trell at Bellhaven Quay. The skiff south of town sails to the wreck. Take it back when you finish. Recover the drowned letters and listen for the bells.',
+        'Meet Trell in Bellhaven Fortress. The skiff south of town sails to the wreck. Take it back when you finish. Recover the drowned letters and listen for the bells.',
       ) +
       article(
         'Bells and wind',
@@ -312,7 +344,7 @@ const PAGES = {
     () =>
       article(
         'The Black Death',
-        'Cross the Shadow Wastes to the arena altar. Press E to start. The waves get stronger and a colossus joins every fifth wave. Leave the ring to retreat.',
+        'Cross the Shadow Wastes to the arena altar. Press E to start. Choose a boon after each wave. Dodge the jackals sideways, leave the Widow’s mark and step through the Gaoler’s gaps. Every fifth wave brings Sir Veyr, a Death Knight. Evade his rush and backswing, then move inside his frost ring. Leave the arena to retreat.',
       ) +
       article(
         'Choose a boon',
@@ -394,7 +426,7 @@ const PAGES = {
         [keys(['m', 'q', 'f', 'h', 'o']), 'Map · journal · forge · this guide · settings'],
         [
           'Small map',
-          'Left click scouts. Space returns. Shift+M reveals the chart. Right click walks there, the wheel zooms, its upper left corner changes its size',
+          'Left click scouts. Space returns. ' + key('reveal') + ' reveals the chart. Right click walks there, the wheel zooms, its upper left corner changes its size',
         ],
         [key('n'), 'Sound on / off'],
       ]

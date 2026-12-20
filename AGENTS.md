@@ -14,7 +14,7 @@ The player picks one of six classes (Warrior, Necromancer, Mage, Shadowstalker, 
 
 Decisions that are easy to undo by mistake:
 
-- **Voices are switched off** (`VOICES_ON` in `audio/voices.js`), code kept: browser voices sounded bad, something better may come later.
+- **Quest dialogue** uses wordless oscillators and animated portrait mouths. Keep browser speech synthesis and recorded greetings out of conversations.
 - **Menus, conversations and the pause screen keep the sound on** (`updateAudio()` in `audio/audio.js`): the volumes in Options must be
   audible while you set them, and quest givers murmur as they talk. Only death, the end screen, a hidden window and N silence it.
 - **The Ember Shards, the beacon and the Rift Warden are gone on purpose.** Old saves still load.
@@ -35,7 +35,7 @@ Decisions that are easy to undo by mistake:
 - **`npm test` runs the `network:` suites alone, at the end** (`tests/run-all.mjs`): two of them side by side (six game
   pages) put GitHub's 4-core machine so far behind that their timing checks failed.
 
-Wished for later: better voice acting.
+
 
 ## Where do I change…
 
@@ -149,8 +149,17 @@ Wished for later: better voice acting.
 | Sounds, voices, mute; the sound channels, each with a volume in Options: master, music, effects, voices (people and gods), weather (rain, thunder) | `audio/audio.js` |
 | Music: one theme per zone, city, layer and instance (scale, chords, instruments, drums); how far over a border the music waits before it changes (`musicTheme()`: `SETTLE_DIST`, `SETTLE_TIME`) | `audio/music.js` |
 | Recorded songs (MP3s in `public/assets/music`) that loop in a place instead of its generated theme: the raid plays `bg_deep_below.mp3` | `audio/tracks.js` (`SONGS`: theme id → file) |
-| The name-and-health plate under the mouse (every creature) | `render/hover.js` |
+| Screen-space reticle, projection and hover cards | `render/pointer.js`, `render/hover.js` |
+| Terrain levels, inclines and eroded banks | `world/terraces.js`, `world/landforms.js`, `render/terraceArt.js`, `render/hills.js` |
+| Biome-specific summits, Gloamspine and pass art | `render/strata.js`, `render/highlands.js`, `render/gloam.js`, `render/wilds.js` |
+| Foot contact surfaces, echoes, questgiver murmurs | `world/footing.js`, `audio/steps.js`, `audio/voices.js` |
+| Attack intervals, haste and cooldown meter | `player/progress.js`, `player/spells.js`, `ui/hud.js` |
+| Buffs, debuffs, durations and stacking | `ui/effects.js` |
+| Merchant illustration and price cards | `ui/shop.css`, `ui/icons.js`, `ui/illuminations.js` |
 | Saving and loading | `save/campaign.js` |
+| Campaign regression and optional class sampler | `tests/wayfinder.mjs`, `tests/field-report.mjs` |
+| Validation, stale tab checks and recovery copy | `save/archive.js` |
+| Campaign import, rollback and title actions | `ui/campaigns.js` |
 | Online: what is sent / host / guest | `net/replication.js` / `net/host.js` / `net/guest.js` |
 | Online: connection, joining, deltas | `net/transport.js`, `net/joinSeed.js`, `net/sync.js`; server: `server/relay.js` |
 | Online: coming back after a lost connection (the key of each guest's seat) | `net/seat.js` (how it all fits: the top of `net/replication.js`) |
@@ -207,7 +216,7 @@ input → `core/actions.js` → `core/update.js` (60 ticks/s) → events → `ui
 
 Never check for a specific boss outside its own files; add a field to the description object instead.
 
-**Saves:** `save/campaign.js` writes one JSON per browser (`version: 1`). New fields on `progress` need no migration if they are created when missing (`progress().x ??= …`). If you remove something, loading an old save must still work.
+**Saves:** `save/campaign.js` writes a version 1 campaign and keeps one previous campaign per browser location. New fields on `progress` need no migration if they are created when missing (`progress().x ??= …`). If you remove something, loading an old save must still work.
 
 **Speed:** the game should hold 60 fps. Draw only what is in view (`inView`), bake what doesn't change into a sprite (`render/sprites.js`) or the map sheet, and let far-away creatures rest (`RESTS` in `core/update.js`). Things that move under the mouse must repaint on `requestAnimationFrame`, not on a timer.
 
@@ -270,11 +279,11 @@ While working, run only what you touched (these need `npm run dev`, and the ones
 
 ## World facts
 
-Frostfall adds Saltwind Strand and Briarfall, the coastline and mountain passes in `world/relief.js`. Use current coordinates here. The gate at (1120, 3890) leads to the pocket `belfry`; the Lantern Warren's burrow in east Briarfall to `warren`. Skills have two exclusive final paths. X only works with a Legendary main hand. P opens the spellbook and Y toggles party DPS. Q opens the quest log. See `FROSTFALL.md` for tuning and controls.
+Frostfall adds Saltwind Strand and Briarfall, the coastline and mountain passes in `world/relief.js`. Use current coordinates here. The gate at (2240, 7780) leads to the pocket `belfry`; the Lantern Warren's burrow in east Briarfall to `warren`. Skills have two exclusive final paths. X only works with a Legendary main hand. P opens the spellbook and Y toggles party DPS. Q opens the quest log. See `FROSTFALL.md` for tuning and controls.
 
-Map 36,951 × 24,228, spawn near `(far(1780), far(2010))`. The map was once 18,100 × 9,600; `far(v)` (`core/constants.js`) turns an old coordinate into today's, and **all numbers below are old coordinates unless marked**. Keys besides the usual ones: Z mount, H guide, M (or G) map, N sound. Biomes west to east: Sunlit Plains, Drowned Hollow (start), Shadow Wastes (x > 7000),
-Pale Exile (> 10000, the snowy winter zone with Mount Hoarfrost, NULL's altar and the Matriarch's den), Luminous Mycelium (> 12900), Shattered Meridian (> 15500), the Deathless March (x > 31351 *today*, level 55+, from there comes the Divine Deathcharger); north: Crimson-Frost Abyss (y < 1500);
-south-west: Cinder Sea (y > 6200). **The Southern Reaches** lie below the old continent (y > `SOUTHLANDS` = 16,628 *today*, `SOUTH_BAND` deep): five regions of their own, the
+Map 73,902 × 48,456, spawn near `(far(1780), far(2010))`. The map was once 18,100 × 9,600; `far(v)` (`core/constants.js`) turns an old coordinate into today's, and **all numbers below are old coordinates unless marked**. Keys besides the usual ones: Z mount, H guide, M (or G) map, N sound. Biomes west to east: Sunlit Plains, Drowned Hollow (start), Shadow Wastes (x > 7000),
+Pale Exile (> 10000, the snowy winter zone with Mount Hoarfrost, NULL's altar and the Matriarch's den), Luminous Mycelium (> 12900), Shattered Meridian (> 15500), the Deathless March (x > 62702 *today*, level 55+, from there comes the Divine Deathcharger); north: Crimson-Frost Abyss (y < 1500);
+south-west: Cinder Sea (y > 6200). **The Southern Reaches** lie below the old continent (y > `SOUTHLANDS` = 33,256 *today*, `SOUTH_BAND` deep): five regions of their own, the
 homelands, west to east Gullrest Isle (an island in the south-western sea), Ashfall Vale, Cairnmoor, Thornglade and the Crooked Claw (a hooked peninsula
 in the south-eastern sea), split at `SOUTH_SPLITS` (`world/regions.js`, `south: true`, after the nine old ones: `NORTHERN`). The Southern Road runs through
 them from Hearthmere's southern road to Foxholt, with a branch up to Dawnhold's south gate (`world/city.js`). Checks by x alone (a zone of the old continent)
@@ -350,3 +359,32 @@ Anything placed on the map must pass `landClear()` (`world/city.js`): not in wat
 * `world/landforms.js` provides a deterministic, slope-limited field on all maps. For a physical position, use `world/elevation.js` to include ledges and the selected bridge path. Flight above ground remains independent.
 * `combat/altitude.js` owns 3D distances and checks for cover on a ray. Both players and enemies must test reach from the actual caster, zone or projectile location.
 * `render/hills.js` drapes the ground pass in Canvas before upright sprites are anchored at their projected feet. The HUD and minimap stay in their own coordinate systems.
+
+## Wildfire
+
+* `player/cues.js` emits an accepted action with its weapon family. `render/performance.js` times the corresponding pose locally. `render/gesture.js` rigs the limbs and `render/classKit.js` paints each class’s clothing and weapon. Keep presentation-only state out of replicated entities.
+* `audio/foley.js` synthesises weapon, footstep and breakage voices for the existing effects bus. `render/contact.js` draws short-lived footsteps, impact accents and movement trails. `render/shadowArts.js` draws the Shadowstalker strikes, Recall and Death Mark.
+* `render/foeRig.js` controls stride, bow draw and recoil in the common creature families. `render/colossi.js` handles large creatures and their attack poses.
+* `world/breakables.js` builds the separate scenery index after the final tree pass. Only the host changes it, including fire, clearance, regrowth and saving. `render/destruction.js` paints trees and supplies through their entire lifecycle. Branch and spellbook descriptions must stay consistent with class mechanics.
+* `debug/practice.js` toggles the lab’s practice targets on F6. `render/practice.js` draws their shields and damage totals. Summoning is restricted to the solo lab.
+
+## Highcliff
+
+* `world/scarps.js` defines the rim profiles, ramp cuts, navigation and physical shelf heights. `world/cuttings.js` clears cliff footprints after the seeded placement passes. Keep the high side north, and keep the cut open.
+* `render/coastGroves.js` paints Vesperra's grouped vegetation at the foot of each stand.
+* `render/scarps.js` paints static faces and pass markers. `render/coastPaint.js` paints the low beach, tracks, trees and offshore water. Never send the entire Vesperra scene through ground deformation.
+
+## Dominion
+
+* `world/wards.js` defines the expanded cities. `render/wardStreets.js` paints their streets and `render/wardArt.js` keeps large buildings upright. `world/harbours.js` sets both quays, their seawalls and walkable piers. `render/harbours.js` assembles `render/dockyards.js` and `render/packet.js` into the cities and chart.
+* `world/pilots.js` places Vesperra outposts and winches. `quests/book/pilots.js` holds the new campaign and `quests/pilots.js` checks objectives, winch progress and cable travel. The matching scenery is in `render/pilots.js` and the patrols in `render/coastFoes.js`.
+* `world/annexes.js` defines chamber and passage geometry. `encounters/annexes.js` applies side-room effects. Reuse the same plan in `render/annexChart.js`, `render/deepHalls.js` and `render/delveArt.js`. Their boss poses live in `render/vaultKeepers.js`.
+* `encounters/covenant.draw.js` and `encounters/sanctum.draw.js` dress the expanded Covenant and Maw. `encounters/ornament.draw.js` holds architectural details. `encounters/wardens.draw.js` handles the guardians. `render/mercy.js` paints the wreck, `render/saltCourt.js` the raid vaults and `render/regents.js` the Crown bosses.
+* `encounters/nightTrial.js` owns formations, targeting and attacks for the arena, with `encounters/blackCourt.draw.js` for their models. The Death Knight is exclusive to the arena. Check host and guest movement after changing any telegraph.
+
+## Chasms
+
+* The mainland measures 73,902 × 48,456. Use OVERWORLD_WIDTH for the playable edge. The wider world.w includes instances and Vesperra. Keep combat distances and town interiors in physical units. Flight and cave layers now start at y = 60,000 and 120,000.
+* `world/chasms.js` defines surfaces, bridge decks, clearance and detours. `render/chasms.js` paints them and the atlas. New sites must keep roads, quest locations, spawn points and both bridge ends passable. The three lift anchors also serve as entrances in `world/caves.js` and `render/outlands.js`.
+* `world/copses.js` places seeded groves and small expeditions. `render/campsites.js` draws their scenery. Keep seeds stable and check both long-distance approaches and landing clearance.
+* Run tests/chasms.mjs, tests/realms.mjs, tests/terraces.mjs, tests/landforms.mjs and tests/scarps.mjs after geography changes. Re-record both replays after intentional changes to world generation.

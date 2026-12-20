@@ -1,4 +1,5 @@
 // The conversation window: a portrait that talks, the text as it is spoken, SPACE for the next part, answers at the end.
+import { chatter, hush, talkingMouth } from '../audio/voices.js';
 import { actionKey } from './bindings.js';
 // Also the lines that bosses say across the screen. What is said: quests/talk.js.
 import { questById, rewardText } from '../quests/journey.js';
@@ -6,8 +7,7 @@ import { clearInput, queueAction } from '../core/actions.js';
 import { state } from '../core/state.js';
 import { paintPortrait } from '../render/people.js';
 
-const LETTERS = 46, // per second
-  FADE = 0.26;
+const FADE = 0.26;
 let talk = null, // { who, pages, options, page, shown, left (fading out), at }
   waiting = 0, // an answer was sent: the window stays a moment for the reply
   last = 0;
@@ -39,6 +39,7 @@ export function openDialogue(e) {
     details.append(head);
     for (const s of q.steps) {
       const li = document.createElement('div');
+      li.className = 'questStep';
       li.textContent = (s.routes ? '◆  ' : '◇  ') + s.text + (s.routes ? ' · Choose a community for +175 standing' : '');
       details.append(li);
     }
@@ -58,11 +59,14 @@ export function openDialogue(e) {
 }
 function startPage() {
   const page = talk.pages[talk.page] || '…';
-  Object.assign(talk, { full: page, shown: 0, left: 0, syllable: 0, heard: 0 });
+  Object.assign(talk, { full: page, shown: 0, left: 0 });
   text.textContent = '';
   text.classList.remove('gone');
-  // Notes in brackets are for the player, not spoken.
-  text.classList.toggle('note', page.startsWith('('));
+  // Only length and punctuation shape the chatter. The full quest remains immediately readable.
+  const note = page.startsWith('(');
+  text.classList.toggle('note', note);
+  if (note) hush();
+  else chatter(talk.who, page.length, /\?\s*$/.test(page));
   choices.innerHTML = '';
   more.textContent = '';
   talk.shown = page.length;
@@ -70,8 +74,6 @@ function startPage() {
   showChoices();
 }
 const finished = () => talk.shown >= talk.full.length;
-// After a comma or a full stop the speaker takes a breath.
-const breath = (ch) => (/[,;:—–]/.test(ch) ? 0.16 : /[.!?…]/.test(ch) ? 0.3 : 0);
 const isLast = () => talk.page >= talk.pages.length - 1;
 // SPACE: first shows the whole text, then goes on.
 function next() {
@@ -116,8 +118,8 @@ function choose(i) {
 }
 function close(reply = false) {
   if (!talk) return;
+  hush();
   talk = null;
-
   queueAction({ type: 'menuPause', open: false });
   clearInput();
   waiting = reply ? 0.35 : 0;
@@ -154,7 +156,7 @@ export function dialogueFrame(now) {
     }
   } else showChoices();
   const t = now / 1000,
-    mouth = 0,
+    mouth = talkingMouth(),
     g = face.getContext('2d');
   g.clearRect(0, 0, face.width, face.height);
   paintPortrait(g, talk.who, t, mouth, face.width, face.height);

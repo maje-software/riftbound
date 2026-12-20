@@ -48,8 +48,8 @@ try {
     const { setSupport } = await import('/src/world/elevation.js');
     const { player, slots } = __riftboundDebug.peek();
     const a = slots.find((s) => s.remote).avatar;
-    setSupport(Object.assign(player, { x: 35160, y: 19700 }));
-    setSupport(Object.assign(a, { x: 34030, y: 19700 }));
+    setSupport(Object.assign(player, { x: 68060, y: 39400 }));
+    setSupport(Object.assign(a, { x: 66930, y: 39400 }));
     return (a.tp = (a.tp || 0) + 1);
   });
   await guest.waitForFunction((tp) => __riftboundDebug.peek().player.tp === tp, {}, start);
@@ -66,12 +66,12 @@ try {
     );
     return remote();
   };
-  await move(34260, 19700);
-  const climb = await arrive(34260, 19700);
+  await move(67160, 39400);
+  const climb = await arrive(67160, 39400);
   assert.equal(climb.surface, 'ramp');
-  assert.ok(Math.abs(climb.z - ((climb.x - 34070) * 120) / 380) < 0.01);
-  await move(35160, 19700);
-  const top = await arrive(35160, 19700);
+  assert.ok(Math.abs(climb.z - ((climb.x - 66970) * 120) / 380) < 0.01);
+  await move(68060, 39400);
+  const top = await arrive(68060, 39400);
   assert.equal(top.surface, 'bridge');
   assert.equal(top.z, 120);
   assert.equal(top.tp, start, 'valid movement required a correction');
@@ -101,13 +101,13 @@ try {
   const point = await guest.evaluate(async () => {
     const { cam, zoom } = await import('/src/render/canvas.js');
     const { worldToScreen } = await import('/src/core/projection.js');
-    return worldToScreen(35320, 19700, 120, cam, zoom);
+    return worldToScreen(68220, 39400, 120, cam, zoom);
   });
   await guest.mouse.move(point.x, point.y);
   await host.waitForFunction(
     () => {
       const aim = __riftboundDebug.peek().slots.find((s) => s.remote).live.aimWorld;
-      return aim && Math.hypot(aim.x - 35320, aim.y - 19700) < 3;
+      return aim && Math.hypot(aim.x - 68220, aim.y - 39400) < 3;
     },
     { timeout: 7000 },
   );
@@ -127,10 +127,10 @@ try {
   await Promise.all([stacked(guest), stacked(host)]);
   const after = await remote();
   assert.ok(after.tp > start + 1);
-  await move(35640, 19700); // Cross directly above the pier that blocks travellers below.
-  assert.equal((await arrive(35640, 19700)).surface, 'east');
-  await move(35640, 20360);
-  const foot = await arrive(35640, 20360);
+  await move(68540, 39400); // Cross directly above the pier that blocks travellers below.
+  assert.equal((await arrive(68540, 39400)).surface, 'east');
+  await move(68540, 40060);
+  const foot = await arrive(68540, 40060);
   assert.equal(foot.surface, 'strand');
   assert.equal(foot.z, 0);
   assert.equal(foot.tp, after.tp);
@@ -141,14 +141,14 @@ try {
     const { setSupport } = await import('/src/world/elevation.js');
     const D = __riftboundDebug,
       a = D.peek().player;
-    setSupport(Object.assign(a, { x: 34865, y: 19700, tp: (a.tp || 0) + 1 }));
-    D.moveTo(35160, 19700);
+    setSupport(Object.assign(a, { x: 67765, y: 39400, tp: (a.tp || 0) + 1 }));
+    D.moveTo(68060, 39400);
   });
   const hostLayer = (surface, z) =>
     guest.waitForFunction(
       (surface, z) => {
         const actor = __riftboundDebug.peek().slots.find((s) => s.id === 1).avatar;
-        return Math.abs(actor.x - 35160) < 7 && actor.surfaceId === surface && actor.z === z;
+        return Math.abs(actor.x - 68060) < 7 && actor.surfaceId === surface && actor.z === z;
       },
       { timeout: 12000 },
       surface,

@@ -1,13 +1,16 @@
 // The homelands where the other races begin: a camp with huts, a fire and an elder in each, low-level packs around it,
+import { strand } from './landforms.js';
 // the ferry between Gullrest Isle and the mainland, the isles' own trees and plants, and placing a new hero at home.
 // The districts and the isles' outlines: world/relief.js. Looks: render/homelands.js. Tasks: quests/book/homelands.js.
 import { closeEnough } from '../combat/altitude.js';
-import { hash2 } from '../core/math.js';
+import { hash2, segmentHitsCircle } from '../core/math.js';
 import { player } from '../core/state.js';
 import { RACE_DEFS } from '../player/origins.js';
 import { progress } from '../player/progress.js';
 import { freeSpot } from '../quests/journey.js';
 import { personById } from '../quests/people.js';
+import { nearChasm } from './chasms.js';
+import { nearPath, rockFace } from './scarps.js';
 import { landClear } from './city.js';
 import { addWall, collides, forgetTrees } from './collision.js';
 import { wildDecor } from './discoveries.js';
@@ -108,14 +111,14 @@ const GROWTH = {
   ],
 };
 const KEEP_CLEAR = [
-  [3300, 20850, 340], // the shells of 'isle2'
-  [29550, 20150, 230], // the acorns of 'claw2'
+  [6600, 41700, 340], // the shells of 'isle2'
+  [59100, 40300, 230], // the acorns of 'claw2'
 ];
 function plant(o) {
   const camp = camps.find((c) => c.home === o.id),
     kinds = GROWTH[o.ground],
     spots = [];
-  for (let k = 0; k < 900 && spots.length < (o.id === 'isle' ? 95 : 70); k++) {
+  for (let k = 0; k < 3600 && spots.length < (o.id === 'isle' ? 380 : 280); k++) {
     const x = o.x0 + hash2(k, 401 + o.x0) * (o.x1 - o.x0),
       y = o.y0 + hash2(k, 409 + o.y0) * (o.y1 - o.y0),
       seed = hash2(k, 419);
@@ -130,7 +133,10 @@ function plant(o) {
       let roll = seed;
       kind = kinds.find(([, w]) => (roll -= w) < 0)?.[0] || kinds[0][0];
     }
-    const tall = kind === 'palm' || kind === 'tree';
+    const tall = kind === 'palm' || kind === 'tree',
+      margin = tall ? 113 : 42;
+    if (o.ground === 'claw' && strand.some(([u,v], i) => i && segmentHitsCircle(...strand[i-1], u, v, x, y, margin))) continue;
+    if (nearChasm(x, y, margin) || nearPath(x, y, margin) || rockFace(x, y, margin)) continue;
     if (spots.some((s) => Math.hypot(s.x - x, s.y - y) < (tall && (s.kind === 'palm' || s.kind === 'tree') ? 130 : 70))) continue;
     if (collides(x, y, tall ? 20 : 10) || !landClear(x, y, tall ? 20 : 6)) continue;
     const p = { x, y, kind, seed, scale: 0.8 + hash2(k, 421) * 0.5, biome: o.ground };
@@ -150,7 +156,7 @@ function buildFerry() {
   while (onIsle(x, y - 20, 40)) y -= 20;
   const here = freeSpot(x, y, 20);
   let my = y;
-  while (atSea(x, my, 60) && my > y - 9000) my -= 20;
+  while (atSea(x, my, 60) && my > y - 18000) my -= 20;
   const there = freeSpot(x, my - 60, 24);
   if (!landClear(there.x, there.y, 10)) Object.assign(there, freeSpot(there.x + 120, there.y - 80, 24));
   const a = { ...here, name: 'GULLREST ISLE', angle: -Math.PI / 2 },

@@ -1,9 +1,12 @@
 // Fixed terrain shared by walking, aim and hill shading. Never reads the simulation's random state.
+import { terraces, terraceWeight } from './terraces.js';
+import { scarps, lip, nearbyRims } from './scarps.js';
+import { villages } from './coast.js';
 import { DEEP, SKY, OVERWORLD_WIDTH as W, SOUTHLANDS, far, world, pocketAt } from '../core/constants.js';
 import { clamp, terrainNoise as noise, terrainSmooth as smooth } from '../core/math.js';
 import { crags } from './gloam.js';
 import { rivers, bridges } from './rivers.js';
-import { land, west, decks, rooms, shore } from './tide.js';
+import { coast, inlandDistance, land, west, decks, rooms, shore, wreck } from './tide.js';
 import { FACTIONS, HOLD_R } from './front.js';
 
 // Values at lattice points are cubic B-spline controls. Every derivative along an axis is a
@@ -12,11 +15,26 @@ import { FACTIONS, HOLD_R } from './front.js';
 const cell = 80,
   rise = 22,
   apron = 2 * cell;
-const cols = Math.ceil((W + 15200) / cell) + 5,
+const cols = Math.ceil((W + 24600) / cell) + 5,
   rows = Math.ceil(world.h / cell) + 5;
 const fields = [],
   layerY = [0, SKY, DEEP];
 const blend = (a, b, t) => a + (b - a) * t;
+
+// The Foxholt route is shared with the atlas and the vegetation clearance pass.
+export const strand = [
+  [55340, 44534],
+  [57120, 43642],
+  [58920, 43040],
+  [59520, 41380],
+  [60240, 39360],
+  [61240, 38760],
+  [62400, 38700],
+  [64300, 38940],
+  [65750, 39250],
+  [65750, 39350],
+  [65800, 39400],
+];
 
 // Fold the high ranges into narrow spurs. Two rotated bands and a slow lateral drift break up
 // the grid, with coarser, flatter hills in the meadows and small, crumpled hills underground.
@@ -34,11 +52,11 @@ function worn(x, y, layer) {
   const fold = 1 - Math.abs(2 * ridge - 1);
   if (layer === 2) return 10 + 90 * smooth(0.19, 0.8, roll) + 35 * (fold - 0.5);
   const ranges =
-    smooth(9300, 13600, x) * (1 - smooth(21000, 23900, x)) + 0.75 * smooth(24800, 27400, x) * (1 - smooth(30000, 32600, x));
+    smooth(18600, 27200, x) * (1 - smooth(42000, 47800, x)) + 0.75 * smooth(49600, 54800, x) * (1 - smooth(60000, 65200, x));
   const rugged = Math.max(
-    ranges * (1 - smooth(SOUTHLANDS - 1200, SOUTHLANDS + 1500, y)),
-    1 - smooth(1200, 3500, y),
-    smooth(9800, 12100, y) * (1 - smooth(15700, 17500, y)) * (1 - smooth(10000, 12000, x)),
+    ranges * (1 - smooth(SOUTHLANDS - 2400, SOUTHLANDS + 3000, y)),
+    1 - smooth(2400, 7000, y),
+    smooth(19600, 24200, y) * (1 - smooth(31400, 35000, y)) * (1 - smooth(20000, 24000, x)),
   );
   const relief = smooth(0.16, 0.84, roll);
   return 8 + 92 * relief + 29 * (knoll - 0.5) + rugged * (43 * fold + 14 * (grit - 0.5));
@@ -55,10 +73,10 @@ function interior(x, y, z) {
     else if (y < 11100) floor = 12 + 39 * smooth(0, 640, 10050 - y) + 54 * smooth(0, 485, 8760 - y);
     else if (y < 14300) floor = 10 + 35 * smooth(1420, 2050, dx) + 46 * smooth(2510, 3200, dx);
     else floor = 84 - 56 * smooth(1490, 2100, dx) + 83 * smooth(2590, 3270, dx);
-  } else if (y > 10000) {
-    floor = 106 - 42 * smooth(rooms[0].x + 480, rooms[1].x - 460, x) - 57 * smooth(rooms[1].x + 380, rooms[2].x - 400, x);
-  } else if (y > 8160 && x > west + 6140) {
-    floor = 5 + 32 * smooth(decks[0].x + 260, decks[1].x - 260, x) + 35 * smooth(decks[1].x + 260, decks[2].x - 260, x);
+  } else if (y > 20000) {
+    floor = 106 - 42 * smooth(rooms[0].x + 948, rooms[1].x - 988, x) - 57 * smooth(rooms[1].x + 988, rooms[2].x - 1068, x);
+  } else if (wreck({ x, y })) {
+    floor = 5 + 32 * smooth(decks[0].x + 625, decks[1].x - 625, x) + 35 * smooth(decks[1].x + 625, decks[2].x - 625, x);
   } else {
     // Vesperra's headlands rise inland from each bay. Neighbouring islands can share a saddle.
     let inland = 0;
@@ -70,7 +88,11 @@ function interior(x, y, z) {
       const radius = shore(Math.atan2(b, a));
       inland = Math.max(inland, 1 - r2 / (radius * radius));
     }
-    return (z + 28 * smooth(4600, 3700, y)) * smooth(0, 0.73, inland);
+    // Wide tidal flats, wooded interior and Gullspire's higher granite benches. Buildings
+    // stand on graded pads and the rock shelves above the bays provide the sharp changes.
+    const inlandRise = smooth(0.03, 0.78, inland);
+    const height = (12 + z * 0.28 + 48 * smooth(11800, 8400, y) + 17 * smooth(west + 8600, west + 14400, x)) * inlandRise;
+    return height;
   }
   return floor + 0.12 * z;
 }
@@ -91,6 +113,27 @@ function brush(field, x, y, r, paint) {
   }
 }
 
+// Broad features go in first, before carving passes, grading towns or cutting rivers.
+// Preserve a little of the local stone texture on each bench. All of this work runs
+// once, only on the controls of the field, so walking and aim still cost four row samples.
+function tieredGround(field, layer) {
+  for (const t of terraces) {
+    if (layer !== t.layer) continue;
+    brush(field, t.x, t.y - layerY[layer], t.radius, (z, d, dx, dy) => {
+      const x = t.x + dx,
+        y = t.y + dy;
+      let w = terraceWeight(t, x, y);
+      if (!w) return z;
+      if (x > W) {
+        const land = coast(x, y);
+        if (!land) return z;
+        w *= smooth(18, 296, inlandDistance(land, x, y));
+      }
+      return blend(z, Math.min(149, t.level + clamp(z - 66, -60, 60) * 0.082), w);
+    });
+  }
+}
+
 function surfaceFeatures(field) {
   // Follow the actual mountain spine and the low country at the foot of its passes.
   for (const peak of crags) {
@@ -100,19 +143,40 @@ function surfaceFeatures(field) {
   const mountain = (x, y, r, top) =>
     brush(field, x, y, r, (z, d) => Math.min(150, Math.max(z, top * (1 - smooth(0.12 * r, r, d)) + (z - 70) * 0.2)));
   mountain(far(11500), far(2600), 1930, 145);
-  mountain(15100, 18750, 1700, 108);
-  mountain(3200, 20240, 1230, 87);
+  mountain(30200, 37500, 1700, 108);
+  mountain(6400, 40480, 1230, 87);
+  // Cut connected valleys into the old rolling hills. Their floor is low at the exposed
+  // toe and rises into a steady, shaded approach from the south, with an easy climb through the cut.
+  for (const s of scarps) {
+    const grade = s.coastal ? (s.kind === 'coast' ? 34 : 18) : s.kind === 'snow' ? 46 : s.kind === 'lava' ? 35 : 27;
+    brush(field, s.x, s.y, 1580, (z, d, dx, dy) => {
+      const u = Math.abs(dx),
+        v = s.y + dy - lip(s, s.x + dx);
+      const taper = (1 - smooth(s.span - 120, s.span + 440, u)) * (1 - smooth(300, 940, v));
+      const valley = grade + Math.min(1, Math.abs(v - 220) / 640) * 19 + smooth(225, 690, u) * 6;
+      // Transfer the rise from the steep rock lip to the underlying hill as
+      // the shelf fans out north. This keeps its back from dipping into a trench.
+      const climb = smooth(370, 984, -v);
+      const toe = Math.min(s.coastal ? z + 6 : 200, valley + z * 0.11);
+      return blend(z, blend(toe, z, climb), taper);
+    });
+  }
+  for (const [i, v] of villages.entries()) {
+    const r = i === 0 ? 995 : 280;
+    brush(field, v.x, v.y, r + 225, (z, d) => blend([17, 26, 19, 55, 35, 57][i], z, smooth(r - 60, r + 225, d)));
+  }
   // Sheltered towns and clearings. The roads inherit the surrounding grade outside the gates.
   const settle = (x, y, r, target) =>
     brush(field, x, y, r + 530, (z, d) => blend(target + 0.1 * z, z, smooth(r - 130, r + 530, d)));
-  settle(far(1000), far(5060), 780, 16);
+  brush(field, 2260, 10340, 1250, (z, d) => blend(26, z, smooth(930, 1250, d)));
+  settle(far(1000), far(5060), 1450, 16);
   settle(FACTIONS.sun.hold.x, FACTIONS.sun.hold.y, HOLD_R, 39);
   settle(FACTIONS.moon.hold.x, FACTIONS.moon.hold.y, HOLD_R, 78);
   settle(far(1780), far(2010), 320, 29);
-  settle(21300, 20260, 235, 31);
-  settle(15100, 18750, 235, 89);
-  settle(8120, 20400, 235, 48);
-  settle(3250, 19150, 235, 22);
+  settle(42600, 40520, 235, 31);
+  settle(30200, 37500, 235, 89);
+  settle(16240, 40800, 235, 48);
+  settle(6500, 38300, 235, 22);
 
   // Carve the three channels, tapering the banks into the terrain. Bridge crowns stand above water.
   for (const river of rivers) {
@@ -132,17 +196,6 @@ function surfaceFeatures(field) {
   }
 
   // The Foxholt strand is the level tidal shelf leading into Skybreak's separate multi-floor geometry.
-  const strand = [
-    [27650, 22380],
-    [28600, 21960],
-    [29460, 21520],
-    [29760, 20690],
-    [30120, 19680],
-    [30620, 19380],
-    [31200, 19350],
-    [32150, 19470],
-    [32900, 19570],
-  ];
   for (let i = 1; i < strand.length; i++) {
     const [x, y] = strand[i - 1],
       [a, b] = strand[i],
@@ -151,9 +204,9 @@ function surfaceFeatures(field) {
   }
   for (let j = 0; j < rows; j++) {
     const y = (j - 2) * cell;
-    if (y < 18480 || y > 22120) continue;
-    const lo = Math.abs(y - 19700) < 405 ? 32600 : 33600;
-    field.fill(0, j * cols + Math.ceil(lo / cell) + 2, j * cols + Math.floor(36700 / cell) + 3);
+    if (y < 38180 || y > 41820) continue;
+    const lo = Math.abs(y - 39400) < 405 ? 65500 : 66500;
+    field.fill(0, j * cols + Math.ceil(lo / cell) + 2, j * cols + Math.floor(69600 / cell) + 3);
   }
 }
 
@@ -163,10 +216,13 @@ function build(layer) {
     const y = j * cell - apron;
     for (let i = 0; i < cols; i++) {
       const x = i * cell - apron;
+      // Flight and cave maps end at the mainland. Skip unused controls beyond the apron.
+      if (layer && x > W + apron) break;
       const z = worn(x, y, layer);
       field[j * cols + i] = clamp(!layer && x > W ? interior(x, y, z) : z, 0, 150);
     }
   }
+  tieredGround(field, layer);
   if (!layer) surfaceFeatures(field);
 
   // Separable distance transform. No point can rise more than 'rise' above a neighbour.
@@ -214,12 +270,21 @@ const names = {
   rift: 'Crown descent',
 };
 export function landName(x, y) {
+  const rim = nearbyRims(x, y)?.find((s) => Math.abs(x - s.x) < s.span && Math.abs(y - lip(s, x)) < 320);
+  if (rim) return rim.name;
+  // The survey reads the last exposed contour, skipping ground replaced by
+  // a river or settlement. Keep this lookup outside the walking and aim paths.
+  const z = landZ(x, y);
+  for (let i = terraces.length - 1; i >= 0; i--) {
+    const t = terraces[i];
+    if (Math.abs(x - t.x) > t.radius || Math.abs(y - t.y) > t.radius || Math.abs(z - t.level) > 16) continue;
+    if (terraceWeight(t, x, y) > 0.65) return t.name;
+  }
   if (y >= DEEP - 1200) return 'Underroads';
   if (y >= SKY - 1200) return 'Skyreach';
   const place = pocketAt(x, y);
-  if (place === 'tide') return y > 8160 && x > west + 6140 ? 'Mercy decks' : 'Vesperra';
+  if (place === 'tide') return wreck({ x, y }) ? 'Mercy decks' : 'Vesperra';
   if (place) return names[place];
-  const z = landZ(x, y);
   if (z < 1) return 'Tidal shelf';
   if (z < 28) return 'Lowlands';
   if (z < 64) return 'Rolling hills';

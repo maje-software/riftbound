@@ -1,4 +1,5 @@
 // Host: receiving guests, building and sending snapshots.
+import { sceneryRevision, sceneryData } from '../world/breakables.js';
 import { debugOn, dlog } from '../debug/console.js';
 import { writeMagic } from '../player/abilities/hemomancer.js';
 import { queueAction } from '../core/actions.js';
@@ -347,6 +348,10 @@ function buildSnapshot(g, events) {
     nova: compact(frostNovaFx.filter(near)),
     minions: compact(minions.filter(near)),
   };
+  if (g.full || g.sceneryRev !== sceneryRevision) {
+    msg.sites = sceneryData();
+    g.sceneryRev = sceneryRevision;
+  }
   msg.ev = events.filter((e) => eventVisibleTo(e, g));
   msg.n = ++g.seq;
   if (g.full) msg.full = 1;

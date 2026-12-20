@@ -1,4 +1,5 @@
 // Regular enemies: aggro, leash, steering, shooting.
+import { emit } from '../core/events.js';
 import { canReach, spaceDistance } from '../combat/altitude.js';
 import { isTrial, setSupport, stepSupport } from '../world/elevation.js';
 import { depth } from '../world/umbrage.js';
@@ -9,6 +10,7 @@ import { burst } from '../core/events.js';
 import { enemyShots, player, state } from '../core/state.js';
 import { hurtPlayer } from '../player/damage.js';
 import { unreachable } from '../player/flight.js';
+import { harbourGround } from '../world/harbours.js';
 import { inCity } from '../world/city.js';
 import { moveEntity, tryMove } from '../world/collision.js';
 import { onGround } from '../world/layers.js';
@@ -30,18 +32,18 @@ export function steerMob(e, dx, dy) {
 // The upper bridge and lower trail overlap. Follow their actual entrances instead of walking into a cliff.
 // A small authored graph keeps searches out of the normal overworld and away from every simulation tick.
 const posts = [
-  [34010, 19700],
-  [34670, 19700],
-  [35640, 19700],
-  [36200, 19700], // ramp, west, east, steep trail
-  [35640, 20400],
-  [35160, 20400],
-  [35160, 19300],
-  [34670, 20965], // steps, south and north arch, hill
-  [35160, 20965],
-  [34010, 19320],
-  [36040, 19300],
-  [34380, 20965],
+  [66910, 39400],
+  [67570, 39400],
+  [68540, 39400],
+  [69100, 39400], // ramp, west, east, steep trail
+  [68540, 40100],
+  [68060, 40100],
+  [68060, 39000],
+  [67570, 40665], // steps, south and north arch, hill
+  [68060, 40665],
+  [66910, 39020],
+  [68940, 39000],
+  [67280, 40665],
 ].map(([x, y]) => ({ x, y, links: [] }));
 for (const [a, b] of [
   [0, 1],
@@ -169,6 +171,7 @@ export function updateMob(en, dt) {
       player.stealthUntil > state.time ||
       unreachable() ||
       inCity(player.x, player.y) ||
+      (player.x < 4000 && harbourGround(player.x, player.y) && !en.quest) ||
       Math.hypot(player.x - campfire.x, player.y - campfire.y) < 218;
   // State transitions are shared by every mob type. Behaviour-specific movement
   // is kept below, so new mob archetypes can plug into the same leash lifecycle.
@@ -218,6 +221,7 @@ export function updateMob(en, dt) {
           ax = (player.x - en.x) / run,
           ay = (player.y - en.y) / run,
           v = en.kind === 'skeletonArcher' ? 245 : 210;
+        emit({type:'sfx',name:'enemyAttack',x:en.x,y:en.y,kind:en.kind});
         enemyShots.push(
           enemyShot(
             {
@@ -245,6 +249,7 @@ export function updateMob(en, dt) {
     else steerMob(en, ((wp.x - en.x) / (pd || 1)) * en.speed * 0.72 * dt, ((wp.y - en.y) / (pd || 1)) * en.speed * 0.72 * dt);
   }
   if (ai.state === 'combat' && d < en.r + player.r + 4 && player.inv <= 0 && !en.range && canReach(en, player, 'melee')) {
+    emit({type:'sfx',name:'enemyHit',x:en.x,y:en.y,kind:en.kind});
     hurtPlayer(
       en.damage ?? (en.rare ? 22 : en.kind === 'brute' || en.kind === 'boneguard' ? 18 : 12),
       0.65,

@@ -1,5 +1,5 @@
 // How every boss and event is drawn: one line per fight, by the id used in encounters/fights.js.
-import { ship, tideMob } from '../encounters/tide.draw.js';
+import { tideMob } from '../encounters/tide.draw.js';
 import { drawBelfryGate, drawBellGuard } from '../encounters/belfry.draw.js';
 import { drawLanternling, drawWarrenGate } from '../encounters/warren.draw.js';
 import { drawAncientGround, drawAncientHazards, drawAncientMob } from '../encounters/ancient.draw.js';
@@ -22,15 +22,16 @@ const onScreen = (x, y, pad = 100) => x + pad >= cam.x && x - pad <= cam.x + W &
 let art = null; // filled on first use, because the drawing modules also import each other
 export function encounterArt() {
   return (art ??= {
-    tide: { ground: ship, mob: tideMob, reach: 200 },
-    mine: { ground: foundryGate, mob: clockmaker, reach: 135 },
-    belfry: { ground: drawBelfryGate, mob: drawBellGuard, reach: 120 },
-    warren: { ground: drawWarrenGate, mob: drawLanternling, reach: 130 },
+    tide: { mob: tideMob, reach: 200 },
+    mine: { ground: foundryGate, mob: clockmaker, reach: 230 },
+    belfry: { ground: drawBelfryGate, mob: drawBellGuard, reach: 230 },
+    warren: { ground: drawWarrenGate, mob: drawLanternling, reach: 230 },
     war: { ground: drawFront, mob: drawSoldier },
     maw: { ground: drawMawGate, mob: drawMawMob, reach: 330 },
     talk: { ground: drawPeople },
+    // The arena paving must go underneath the shared telegraphs.
+    arena: { ground: drawShadowLand, mob: drawArenaMob, above: drawShadowFog, reach: 148 },
     elites: { ground: () => drawShapes(onScreen), mob: drawElite, reach: 170 },
-    arena: { ground: drawShadowLand, mob: drawArenaMob, above: drawShadowFog },
     void: { ground: drawPaleLand, mob: drawVoidEntity, above: drawVoidHazards, screen: drawVoidScreen, reach: 380 },
     matriarch: { ground: drawMatriarchGround, mob: drawMatriarchMob, above: drawMatriarchHazards, reach: 90 },
     ancient: { ground: drawAncientGround, mob: drawAncientMob, above: drawAncientHazards, reach: 170 },

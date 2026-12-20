@@ -1,4 +1,5 @@
 // The sworn pair and blood magic: hanging droplets, braided tethers, shells, the heart and an eclipsed sun.
+import { supportAt } from '../core/projection.js';
 import { heightOf } from '../combat/altitude.js';
 import { ctx as g, cam, W, H } from './canvas.js';
 import { player as a, state, curSlot, localSlot, slots, asPlayer } from '../core/state.js';
@@ -28,9 +29,9 @@ function orb(x, y, r) {
 function thread(from, to, wide) {
   const t = state.time;
   g.save();
-  g.translate(from.x, from.y-heightOf(from) - 9);
+  g.translate(from.x, from.y - heightOf(from) - 9);
   const x = to.x - from.x,
-    y = to.y -heightOf(to)- from.y+heightOf(from),
+    y = to.y - heightOf(to) - from.y + heightOf(from),
     dist = Math.hypot(x, y);
   g.rotate(Math.atan2(y, x));
   for (let j = 0; j < 3; j++) {
@@ -45,7 +46,9 @@ function thread(from, to, wide) {
   }
   for (let i = 0; i < 4; i++) {
     const f = (i * 0.25 + t * 0.94) % 1;
-    o(dist * f, -13 * Math.sin(f * 3.14), 3, 2, pearl);
+    const by = -13 * Math.sin(f * Math.PI);
+    glow(dist * f, by, wide ? 21 : 12, scarlet, 0.72);
+    o(dist * f, by, wide ? 5 : 3, wide ? 3 : 2, pearl);
   }
   g.restore();
 }
@@ -88,7 +91,7 @@ function sworn() {
   g.save();
   if (c.eclipse > state.time) {
     const x = a.x,
-      y = a.y-a.z - 176 + Math.sin(t) * 5;
+      y = a.y - a.z - 176 + Math.sin(t) * 5;
     glow(x, y, 209, '#fb133d', 0.8);
     o(x, y, 85, 85, '#240517');
     rune(x, y, 102, t * 0.29);
@@ -107,17 +110,52 @@ function sworn() {
     ring(x, y, 74, '#ffebba', 2);
     rune(x, y, 45, -t * 0.53);
     orb(x, y, 18 + Math.sin(t * 6) * 2);
-    for (let i = 0; i < 133; i++) {
-      const x = a.x + ((i * 233) % 904) - 452,
-        q = (i * 0.019 + t * 0.96) % 1,
-        y = a.y-a.z - 360 + q * 635;
-      l('#fd16469a', 2, [x + 4, y - 21], [x, y]);
-      o(x, y, 1.7, 3.8, '#ff7969');
+    // The corona contracts before the final pulse. Droplets end on the actual slope.
+    const end = Math.max(0, 1 - (c.eclipse - t));
+    g.save();
+    g.translate(x, y);
+    g.rotate(-t * 0.22);
+    for (let i = 0; i < 12; i++) {
+      g.rotate(tau / 12);
+      const d = 114 + (i % 3 ? 9 : 32) * (1 - end) + Math.sin(t * 6 + i) * 4;
+      p(i % 3 ? '#f82c58' : '#ffad67', [93, -6], [d, 0], [93, 6], [106, 0]);
+      if (i % 3 === 0) o(d + 9, 0, 4, 4, pearl);
     }
-    ring(a.x, a.y-a.z, 430, '#ff20598a');
+    g.restore();
+    for (let i = 0; i < 70; i++) {
+      const a0 = i * 2.39996,
+        r = 421 * Math.sqrt((i + 0.5) / 70);
+      const x = a.x + Math.cos(a0) * r,
+        ty = a.y + Math.sin(a0) * r;
+      const y = ty - supportAt(x, ty, a),
+        q = (i * 0.411 + t * 1.33) % 1;
+      if (q < 0.83) {
+        const h = (1 - (q / 0.83) ** 2) * 185;
+        l('#fd164693', 2, [x + 4, y - h - 21], [x, y - h]);
+        o(x, y - h, 1.8, 3.8, '#ff9179');
+      } else {
+        const w = (q - 0.83) / 0.17;
+        g.save();
+        g.globalAlpha = 1 - w;
+        g.translate(x, y);
+        g.scale(1, 0.42);
+        ring(0, 0, w * 16 + 2, '#ff8b91', 2.7);
+        g.restore();
+      }
+    }
+    g.beginPath();
+    for (let i = 0; i < 72; i++) {
+      const x = a.x + 430 * Math.cos((i * tau) / 72),
+        y = a.y + 430 * Math.sin((i * tau) / 72);
+      g.lineTo(x, y - supportAt(x, y, a));
+    }
+    g.closePath();
+    g.strokeStyle = '#ff20598a';
+    g.lineWidth = 1.8 + 4 * end;
+    g.stroke();
   }
   if (c.bank) {
-    const b = {...c.bank,y:c.bank.y-heightOf(c.bank)},
+    const b = { ...c.bank, y: c.bank.y - heightOf(c.bank) },
       y = b.y - 42 + Math.sin(t * 3) * 6;
     shade(b.x, b.y, 30, 9);
     orb(b.x, y, 15 + (b.stored / b.cap) * 13);
@@ -128,7 +166,7 @@ function sworn() {
   if (c.stream) thread(a, c.stream.ally, true);
   for (const v of c.allies) {
     const x = v.x,
-      y = v.y-heightOf(v);
+      y = v.y - heightOf(v);
     shade(x, y + 10, 20, 8);
     if (!v.hp) {
       l('#bea9bb', 5, [x - 9, y - 8], [x + 9, y + 9]);
@@ -174,7 +212,7 @@ function bloodMagic() {
   for (const [i, p] of team().entries()) {
     if (p.hp <= 0) continue;
     g.save();
-    g.translate(0,-heightOf(p));
+    g.translate(0, -heightOf(p));
     if (curSlot === localSlot && i === c.focus) {
       g.strokeStyle = '#ffda78';
       g.lineWidth = 2;
@@ -191,7 +229,7 @@ function bloodMagic() {
     g.restore();
   }
   for (const f of c.orbs) orb(f.x, f.y - heightOf(f) - 12, 9);
-  g.translate(0,-a.z);
+  g.translate(0, -a.z);
   if (c.affinity >= 100) {
     const r = 1 + 0.09 * Math.sin(t * 6);
     g.translate(a.x, a.y - 75);

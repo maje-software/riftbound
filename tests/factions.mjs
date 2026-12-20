@@ -132,7 +132,7 @@ async function open(b, query) {
                 D.districtAt &&
                 P.enemies.length &&
                 [...Array(40)]
-                  .map((_, k, __, c = D.districtCenter(s.match) || { x: 3083, y: 3422 }) => [
+                  .map((_, k, __, c = D.districtCenter(s.match) || { x: 6166, y: 6904 }) => [
                     c.x + Math.cos(k) * (200 + k * 15),
                     c.y + Math.sin(k) * (200 + k * 15),
                   ])
@@ -453,7 +453,7 @@ async function online() {
     window.__riftboundDebug.peek().slots[1].progress.stable = { have: ['deathcharger'], use: 'deathcharger', shoes: 0 };
   });
   // Mount at the protected centre of Hearthmere, away from wandering enemies.
-  await put([1], 1732, 8765);
+  await put([1], 3464, 17530);
   await wait(6500);
   await guest.evaluate(() => window.__riftboundDebug.act({ type: 'mount' }));
   const rides = {
@@ -477,15 +477,15 @@ async function online() {
   );
   check(hit, 'the guards do not hurt the guest');
   // The raid, together.
-  await put([0, 1], 29098, 4020);
+  await put([0, 1], 58196, 7920);
   await wait(900);
   for (const p of [host, guest]) {
     await p.evaluate(() => window.__riftboundDebug.interact());
     await wait(500);
   }
-  const inside = await until(() => window.__riftboundDebug.peek().player.x > 38000, guest);
+  const inside = await until(() => window.__riftboundDebug.peek().player.x > 74951, guest);
   check(inside, 'the guest cannot enter the raid');
-  await put([0, 1], 39301, 9300);
+  await put([0, 1], 76252, 9300);
   const choir = await until(() => {
     const P = window.__riftboundDebug.peek();
     return P.maw.mode === 'choir' && P.enemies.filter((e) => e.kind === 'mawCantor').length === 2;

@@ -1,4 +1,5 @@
 // Guest: applying snapshots, own movement and hit checks, sending input.
+import { restoreScenery } from '../world/breakables.js';
 import { debugOn, dlog } from '../debug/console.js';
 import { readMagic } from '../player/abilities/hemomancer.js';
 import { tickEnemyShots } from '../combat/hazards.js';
@@ -181,6 +182,7 @@ function netGuestApply(m) {
   state.started = m.st;
   state.won = m.won;
   state.ritualRetryAt = m.rr;
+  if (m.sites) restoreScenery(m.sites);
   state.time = Math.abs(m.t - state.time) > 1 ? m.t : state.time + (m.t - state.time) * 0.2;
   // Players.
   const seen = new Set([localSlot.id]);
@@ -333,7 +335,7 @@ function guestAction(a) {
   }
   if (!GUEST_ACTIONS.has(a.type)) return;
   if (a.type === 'dash' && blood.state !== 'summoning') dash(a.allowSkip !== false);
-  if (['cast', 'attack', 'ultimate', 'signature', 'weapon'].includes(a.type)) {
+  if (['cast', 'attack', 'ultimate', 'signature', 'weapon', 'torch'].includes(a.type)) {
     a = { ...a, aim: a.aim || aimWorldNow() };
     player.face = Math.atan2(a.aim.y - player.y, a.aim.x - player.x);
     Object.assign(mouseWorld, a.aim, { known: true });

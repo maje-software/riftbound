@@ -1,4 +1,7 @@
 // The small map in its frame (drag its corner for another size, wheel to zoom, click to mark a place) and the atlas on G.
+import { personById } from '../quests/people.js';
+import { prettyKey } from './bindings.js';
+import { landName } from '../world/landforms.js';
 import { westLanding } from '../render/skybreakChart.js';
 import { mountTrails } from './itineraries.js';
 import { look, focus, chartKey, survey } from '../core/scout.js';
@@ -35,8 +38,15 @@ export function mapFrame() {
   Object.assign(view, focus() || mapCentre(), { scale: ZOOMS[frontSettings.mapZoom ?? 1] });
   fitView(view, canvas.width, canvas.height);
   paintMap(g, canvas.width, canvas.height, view, { small: true });
+  const atlasButton=frame.querySelector('[data-atlas]');
+  const tip='Atlas '+prettyKey('m')+' · '+prettyKey('reveal')+' reveal · Space return';
+  if (atlasButton.title!==tip) atlasButton.title=tip;
   const far = frame.querySelector('.pinned');
-  if (pin.at && !pin.at.task && Math.hypot(pin.at.x - player.x, pin.at.y - player.y) < 70) pin.at = null;
+  // At an intermediate ferry the giver is still on the other shore.
+  if (pin.at && !pin.at.task) {
+    const goal = (pin.at.giver && personById(pin.at.giver)) || pin.at;
+    if (Math.hypot(goal.x - player.x, goal.y - player.y) < 70) pin.at = null;
+  }
   const pinned = pin.at && onMap();
   far.textContent = pinned
     ? `◎ ${Math.round(Math.hypot(pin.at.x - player.x, pin.at.y - player.y) / 10)} m`
@@ -44,7 +54,7 @@ export function mapFrame() {
       ? ''
       : `▲ ${((player.z || 0) / 10).toFixed(1)} m`;
   far.style.color = pinned ? '' : '#ffe4ac';
-  far.title = pinned ? 'Distance to pin' : 'Ground elevation at your feet';
+  far.title = pinned ? 'Distance to pin' : landName(player.x, player.y) + ' · Ground elevation at your feet';
 }
 const zoomBy = (n) => {
   frontSettings.mapZoom = clamp((frontSettings.mapZoom ?? 1) + n, 0, ZOOMS.length - 1);

@@ -1,14 +1,16 @@
 // Hearthmere, the friendly city: walls, houses, people, the roads around it, and what must stay clear of all that.
+import { port } from './tide.js';
+import { curtain, insideWard, wardPlots } from './wards.js';
 import { MAW_GATE, far } from '../core/constants.js';
 import { WANDERERS } from '../quests/cast/wanderers.js';
 import { FRONT_ROAD, SIDE_ROADS, frontClear } from './front.js';
 import { bridgeEnds, bridges, inWater, smoothLine } from './rivers.js';
 
-export const CITY = { name: 'HEARTHMERE', x: far(1000), y: far(5060), r: 780 };
+export const CITY = { name: 'HEARTHMERE', x: far(1000), y: far(5060), r: 1420 };
 const { x: CX, y: CY, r: CR } = CITY;
 // Inside the walls: enemies lose interest, and wounds heal.
 export function inCity(x, y, pad = 0) {
-  return Math.hypot(x - CX, y - CY) < CR + 30 + pad;
+  return insideWard('home', x - CX, y - CY, 30 + pad);
 }
 
 // Houses and market stalls: x, y is the middle of the front edge; everything drawn is solid.
@@ -61,26 +63,10 @@ RING.forEach((kind, i) => {
 });
 export const fountain = { x: CX, y: CY, r: 50 };
 
-// The round wall with a gate in each direction. Each piece runs from (x, y) to (x2, y2).
-export const GATE_WIDTH = 82, // half the opening
+export const GATE_WIDTH = 100,
   WALL_HEIGHT = 44;
-export const gates = [0, 1, 2, 3].map((k) => {
-  const a = (k * Math.PI) / 2;
-  return { x: CX + Math.round(Math.cos(a)) * CR, y: CY + Math.round(Math.sin(a)) * CR, a };
-});
-export const cityWalls = [];
-export const gateTowers = [];
-for (let k = 0; k < 4; k++) {
-  const gap = Math.asin(GATE_WIDTH / CR) + 0.03,
-    from = (k * Math.PI) / 2 + gap,
-    to = ((k + 1) * Math.PI) / 2 - gap,
-    point = (i) => {
-      const a = from + ((to - from) * i) / 10;
-      return { x: CX + Math.cos(a) * CR, y: CY + Math.sin(a) * CR };
-    };
-  for (let i = 0; i < 10; i++) cityWalls.push({ ...point(i), x2: point(i + 1).x, y2: point(i + 1).y, r: 13 });
-  gateTowers.push(point(0), point(10));
-}
+export const { gates, walls: cityWalls, towers: gateTowers } = curtain('home', CX, CY);
+buildings.push(...wardPlots('home', CX, CY));
 // What you bump into. The walls and towers are as deep as they are drawn high.
 export const citySolids = [
   ...buildings.map((b) => ({ x: b.x - b.w / 2, y: b.y - b.h + 8, w: b.w, h: b.h - 4 })),
@@ -93,10 +79,10 @@ export const cityTrader = { x: CX + 165, y: CY + 194, name: 'MARLO' };
 export const cityWaypoint = { x: CX - 64, y: CY + 122 };
 const person = ([x, y, name, role, line, color, guard]) => ({ x: CX + x, y: CY + y, name, role, line, color, guard });
 export const citizens = [
-  [-62, -CR - 28, 'Guard Linn', 'Gate Guard', 'Nothing with claws gets past these gates. Rest easy.', '#3c5f86', true],
+  [-62, -1100 - 28, 'Guard Linn', 'Gate Guard', 'Nothing with claws gets past these gates. Rest easy.', '#3c5f86', true],
   [CR + 55, 62, 'Guard Yrsa', 'Gate Guard', 'The east road leads over the bridge to the Verdant Covenant.', '#3c5f86', true],
-  [62, CR + 40, 'Guard Tobin', 'Gate Guard', 'South lies the Cinder Sea. The river itself burns down there.', '#3c5f86', true],
-  [-CR - 55, 62, 'Guard Maren', 'Gate Guard', 'Only cows out west. Good cows, though.', '#3c5f86', true],
+  [62, 1550 + 40, 'Guard Tobin', 'Gate Guard', 'South lies the Cinder Sea. The river itself burns down there.', '#3c5f86', true],
+  [-1360 - 55, 62, 'Guard Maren', 'Gate Guard', 'Only cows out west. Good cows, though.', '#3c5f86', true],
   [95, -75, 'Mayor Odalys', 'Mayor', 'Welcome to Hearthmere! Stay within our walls and your wounds will mend.', '#8a3f55'],
   [-96, 92, 'Fenna', 'Baker', 'Fresh bread at dawn, gossip all day long.', '#b98a4a'],
   [300, 176, 'Jorun', 'Fishmonger', 'Never swim in the rivers, friend. The bridges are there for a reason.', '#4c8577'],
@@ -114,29 +100,41 @@ export const citizens = [
 
 // Roads: lines through points; a number is a bridge to walk over (index in `bridges`).
 const at = (...places) => places.map((p) => (Array.isArray(p) ? p.map(far) : p)); // places on the old, smaller map
-const ring = (a) => [CX + Math.cos(a) * (CR + 150), CY + Math.sin(a) * (CR + 150)];
 export const roads = [
   // Start clearing, over the Hearthwater to the north gate, the square and the south gate, down to the Cinder Sea.
   [
     ...at([1770, 2030], [1660, 2500], [1500, 3050], [1260, 3600], [1040, 3950], 5),
-    [CX, CY - CR],
-    [CX, CY - 150],
-    [CX, CY + 150],
-    [CX, CY + CR],
+    [CX, CY - 1100],
+    [CX, CY - 242],
+    [CX - 74, CY - 62],
+    [CX - 84, CY + 48],
+    [CX, CY + 234],
+    [CX, CY + 1550],
     ...at([1120, 6250], [1700, 6900], [2600, 7350], [3720, 7640]),
   ],
   // West gate, the square, the east gate, the Ashen Keep, the dungeon entrance and the Shadow Wastes.
   [
-    [CX - CR - 150, CY],
-    [CX - 150, CY],
-    [CX + 150, CY],
+    [CX - 1480, CY],
+    [CX - 222, CY],
+    [CX - 48, CY + 92],
+    [CX + 58, CY + 87],
+    [CX + 242, CY],
     [CX + CR, CY],
     ...at([2000, 5010], [2330, 4800], 6, [2800, 4080], [3600, 3850]),
     [far(4440) + 5, far(3095) + 585],
     ...at([4780, 4100], [4880, 4700], [5200, 5010], [5650, 5010], 2, [6850, 4600], [7130, 3700], [7420, 3430]),
   ],
   // Around the city, outside the walls.
-  [0, 0.4, 0.8, 1.2, Math.PI / 2, 1.94, 2.34, 2.74, Math.PI].map(ring),
+  [
+    [1535, 0],
+    [1540, 700],
+    [1020, 1340],
+    [705, 1610],
+    [0, 1730],
+    [-775, 1710],
+    [-1510, 1090],
+    [-1510, 0],
+  ].map(([x, y]) => [CX + x, CY + y]),
   // Emberfall to the Black Death Arena.
   at([3880, 1810], [4500, 2200], [5400, 2420], 1, [6750, 2520], [7080, 2560]),
   // Past the furnace into the southern Wastes; from the Pale Exile to the Lantern Cathedral.
@@ -147,58 +145,74 @@ export const roads = [
   // The Southern Road (today's coordinates): from the end of Hearthmere's southern road down into Ashfall Vale, then east past
   // every camp of the Southern Reaches, over the Rimeflow and the Pale Run, and out along the Crooked Claw to Foxholt.
   [
-    [6443, 13233],
-    [6520, 14000],
-    [6480, 14700],
-    [6650, 15700],
-    [7050, 16700],
-    [7650, 17950],
-    [8500, 18700],
-    [9400, 19050],
+    [12886, 26466],
+    [13040, 28000],
+    [12960, 29400],
+    [13300, 31400],
+    [14100, 33400],
+    [15300, 35900],
+    [17000, 37400],
+    [18800, 38100],
     13,
-    [11200, 19700],
-    [12600, 19750],
-    [13800, 19400],
-    [14650, 18950],
-    [15700, 19150],
-    [16800, 19450],
-    [17700, 19550],
-    [18300, 19600],
-    [19400, 19150],
-    [20650, 18800],
-    [21500, 19350],
+    [22400, 39400],
+    [25200, 39500],
+    [27600, 38800],
+    [29300, 37900],
+    [31400, 38300],
+    [33600, 38900],
+    [35400, 39100],
+    [36600, 39200],
+    [38800, 38300],
+    [41300, 37600],
+    [43000, 38700],
     14,
-    [23300, 20450],
-    [24150, 20400],
-    [24950, 20500],
-    [25900, 21000],
-    [26750, 21650],
-    [27250, 21900],
+    [46600, 40900],
+    [48300, 40800],
+    [49900, 41000],
+    [51800, 42000],
+    [53500, 43300],
+    [54500, 43800],
   ],
   // Dawnhold's south gate down to the Southern Road.
   [
-    [7990, 12130],
-    [8600, 12900],
-    [8250, 14300],
-    [7800, 15900],
-    [7650, 17950],
+    [15980, 23160],
+    [15980, 24150],
+    [15980, 26240],
+    [15980, 26700],
+    [16500, 28600],
+    [15600, 31800],
+    [15300, 35900],
   ],
   // Down from Hearthmere's southern road to the ferry over the sound to Gullrest Isle.
   [
-    [1940, 10826],
-    [2150, 11500],
-    [2300, 12250],
-    [2650, 13100],
-    [3250, 13850],
-    [3260, 14700],
+    [far(1120), far(6250)],
+    [4300, 23000],
+    [4600, 24500],
+    [5300, 26200],
+    [6500, 27700],
+    [6520, 29400],
+    [5900, 30740],
+    [6110, 31660],
+    [6500, 32610],
   ],
   // South off the eastern road, through the Luminous Mycelium into the Shattered Meridian.
   [
-    [26674, 6062],
-    [26450, 7800],
-    [26800, 9600],
-    [27900, 11100],
-    [29300, 11800],
+    [53348, 12124],
+    [52900, 15600],
+    [53600, 19200],
+    [55800, 22200],
+    [58600, 23600],
+  ],
+  // Port road: through the customs gate to the fork above Hearthwater.
+  [
+    [port.x + 172, port.y],
+    [port.x + 825, port.y],
+    [port.x + 1280, port.y],
+    [port.x + 1386, port.y + 128],
+    [port.x + 1575, port.y + 357],
+    [3960, 10880],
+    [4680, 10410],
+    [far(1500), far(3050)],
   ],
   // The war front, and how to get there.
   FRONT_ROAD,
@@ -211,11 +225,13 @@ export const roads = [
       continue;
     }
     const [px, py] = through[through.length - 1];
-    // Straight over the bridge: out on land, the near end, the far end, out on land.
+    // Long roads need a straight approach. Without the extra point on each bank,
+    // a bend several fields away can pull the local spline off the edge of a narrow bridge.
     const near = (a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py),
-      [a, d] = bridgeEnds(bridges[stop], 75).sort(near),
-      [b, c] = bridgeEnds(bridges[stop], -20).sort(near);
-    for (const e of [a, b, c, d]) through.push([e.x, e.y]);
+      [a, f] = bridgeEnds(bridges[stop], 366).sort(near),
+      [b, e] = bridgeEnds(bridges[stop], 108).sort(near),
+      [c, d] = bridgeEnds(bridges[stop], -20).sort(near);
+    for (const p of [a, b, c, d, e, f]) through.push([p.x, p.y]);
   }
   return { w: 42, points: smoothLine(through) };
 });
@@ -230,20 +246,33 @@ export const roadLanterns = roads
   )
   .filter((p) => Math.hypot(p.x - CX, p.y - CY) < 2000 && !inCity(p.x, p.y, 70) && !inWater(p.x, p.y, 20));
 
+// Most candidates in a forest are far away from any road. Index the samples once and
+// check only nearby ones, also for large clearance radii used by new mountain ranges.
+const roadCells = new Map();
+const roadReach = Math.max(...roads.map((r) => r.w));
+for (const { points, w } of roads)
+  for (const { x, y } of points) {
+    const key = (x >> 8) + 1024 * (y >> 8);
+    if (!roadCells.has(key)) roadCells.set(key, []);
+    roadCells.get(key).push({ x, y, w });
+  }
+export function onRoad(x, y, pad = 0) {
+  const r = roadReach + pad;
+  for (let j = (y - r) >> 8; j <= (y + r) >> 8; j++)
+    for (let i = (x - r) >> 8; i <= (x + r) >> 8; i++) {
+      const near = roadCells.get(i + 1024 * j);
+      if (near) for (const p of near) if ((x - p.x) ** 2 + (y - p.y) ** 2 < (p.w + pad) ** 2) return true;
+    }
+  return false;
+}
+
 // Is a place free of rivers, bridges, roads and the city? Trees and chests ask this; `tall` things also keep away
 // just south of the city and the bridges, where they would stand in front of them.
 export function landClear(x, y, pad = 30, tall = false) {
-  if (Math.hypot(x - CX, y - CY - (tall && y > CY ? 190 : 0)) < CR + 60 + pad) return false;
+  if (insideWard('home', x - CX, y - CY - (tall && y > CY ? 190 : 0), 60 + pad)) return false;
   if (inWater(x, y, Math.min(64, pad)) || !frontClear(x, y, pad)) return false;
   for (const b of bridges) if (Math.hypot(x - b.x, y - b.y - (tall && y > b.y ? 90 : 0)) < b.long + pad) return false;
   if (Math.hypot(x - MAW_GATE.x, y - MAW_GATE.y) < 260 + pad) return false;
   for (const p of WANDERERS) if (Math.hypot(x - p.x, y - p.y - (tall ? 60 : 0)) < (tall ? 130 : 56) + pad) return false;
-  for (const road of roads)
-    for (const p of road.points) {
-      const dx = x - p.x,
-        dy = y - p.y,
-        rr = road.w + pad;
-      if (dx * dx + dy * dy < rr * rr) return false;
-    }
-  return true;
+  return !onRoad(x, y, pad);
 }

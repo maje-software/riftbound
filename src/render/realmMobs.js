@@ -1,4 +1,6 @@
 // Creatures of the sky and the caves: gale wraith, ram sentinel, cave crawler, gloom seer, crystal golem.
+import { monsterPose, paintGolem } from './colossi.js';
+import { shape as plate, line } from './horses.js';
 import { noteColors } from '../world/caves.js';
 import { clamp } from '../core/math.js';
 import { player, state } from '../core/state.js';
@@ -99,9 +101,8 @@ const PAINT = {
     }
   },
   // A sky ram: thick fleece in layered curls, hooves, a dark face and great golden spiral horns.
-  ramSentinel(t, e) {
-    const step = Math.sin(t * 7),
-      charge = e.ai?.state === 'combat' ? 1 : 0;
+  ramSentinel(t, e, { step, lift, flinch }) {
+    const charge = e.ai?.state === 'combat' ? Math.min(1, Math.hypot(step, lift) + 0.35) : 0;
     oval(0, 22, 28, 8, '#1d315544');
     for (const [x, k, far] of [
       [-15, 1, 1],
@@ -109,7 +110,9 @@ const PAINT = {
       [-8, -1, 0],
       [16, 1, 0],
     ]) {
-      const sw = step * k * 4;
+      const sw = step * k * 6;
+      ctx.save();
+      ctx.translate(0, -Math.max(0, lift * k) * 5);
       poly(
         far ? '#3a3846' : '#4c4a58',
         [
@@ -130,13 +133,32 @@ const PAINT = {
         ],
         1,
       );
+      ctx.restore();
     }
+    ctx.translate(-flinch * 3, Math.sin(t * 3) * 0.84 + Math.abs(step) * 1.7);
     oval(0, -4, 26, 15, flash(e, '#dfe6f6'), 0, 2);
     for (let i = 0; i < 11; i++) {
       const x = -20 + (i % 6) * 8,
         y = -12 + Math.floor(i / 6) * 10;
       oval(x, y, 6.5, 5.5, flash(e, i % 2 ? '#f4f7ff' : '#d3dcf0'), 0, 0.9);
     }
+    // A storm harness with a sunstone clasp, paired swept-back flight vanes and an engraved ram's helm.
+    const navy = '#23234b',
+      trim = '#ffd984',
+      stone = '#67fbff';
+    plate(navy, [-11, -21], [7, -21], [12, -8], [4, 9], [-9, 8], [-15, -8]);
+    plate('#39588a', [-9, -19], [5, -19], [9, -8], [3, 7], [-6, 6], [-13, -7]);
+    line(trim, 1.5, [-12, -14], [-13, -8], [-6, 5], [3, 7], [8, -3]);
+    for (let i = 0; i < 3; i++) {
+      const x = -34 + i * 5,
+        y = -30 + i * 8 + Math.sin(4 * t + i) * 2;
+      plate(navy, [-4, -5], [x + 6, y + 12], [x, y], [-8, -14]);
+      plate('#a3f4ff', [-7, -7], [x + 7, y + 9], [x + 2, y + 3], [-9, -12]);
+      line(trim, 1, [x + 4, y + 4], [-6, -9]);
+    }
+    plate(trim, [-11, -6], [-3, -14], [5, -6], [-3, 3]);
+    plate('#276890', [-8, -6], [-3, -11], [2, -6], [-3, 0]);
+    plate(stone, [-6, -6], [-3, -10], [0, -6], [-3, -2]);
     ctx.save();
     ctx.translate(23, -12 + charge * 4);
     ctx.rotate(charge * 0.4);
@@ -152,6 +174,9 @@ const PAINT = {
       ],
       1.6,
     );
+    plate(navy, [-6, -9], [4, -14], [12, -8], [16, 2], [11, 3], [7, -4], [3, -5]);
+    plate(trim, [1, -10], [4, -13], [11, -7], [14, 1], [8, -6]);
+    plate(stone, [6, -10], [11, -17], [10, -9]);
     oval(5, -2, 2, 2.3, '#ffd75e');
     oval(5.5, -2, 0.9, 1.4, '#1c120c');
     poly(
@@ -183,12 +208,12 @@ const PAINT = {
     ctx.restore();
   },
   // A cave crawler: a beetle-backed centipede, eight jointed legs, glowing spots along a plated shell, pincers.
-  caveCrawler(t, e) {
+  caveCrawler(t, e, motion) {
     oval(0, 12, 26, 8, '#0007');
     ctx.lineCap = 'round';
     for (const s of [-1, 1])
       for (let i = 0; i < 4; i++) {
-        const lift = Math.sin(t * 12 + i * 1.7 + s) * 4,
+        const lift = Math.sin(t * 12 + i * 1.7 + s) * (1 + Math.hypot(motion.lift, motion.step) * 4),
           x = -14 + i * 9;
         for (const [c, w] of [
           [ink, 5],
@@ -278,112 +303,13 @@ const PAINT = {
     }
   },
   // A crystal golem: boulder plates over a glowing core, heavy fists, crystals growing from its back.
-  crystalGolem(t, e) {
-    const swing = Math.sin(t * 3) * 5,
-      glow = 62 + Math.sin(t * 2) * 8;
-    oval(0, 34, 40, 12, '#0008');
-    for (const s of [-1, 1])
-      poly(
-        '#3f3a4c',
-        [
-          [s * 8, 14],
-          [s * 22, 14],
-          [s * 22, 34],
-          [s * 6, 34],
-        ],
-        1.8,
-      );
-    for (const s of [-1, 1]) {
-      poly(
-        '#5a526a',
-        [
-          [s * 22, -12],
-          [s * 42, -2 + swing * s],
-          [s * 40, 16 + swing * s],
-          [s * 26, 8],
-        ],
-        1.8,
-      );
-      poly(
-        flash(e, '#6b627d'),
-        [
-          [s * 30, 12 + swing * s],
-          [s * 48, 14 + swing * s],
-          [s * 46, 32 + swing * s],
-          [s * 30, 30 + swing * s],
-        ],
-        1.8,
-      );
-      poly(
-        `hsl(195 85% ${glow}%)`,
-        [
-          [s * 36, 14 + swing * s],
-          [s * 42, 6 + swing * s],
-          [s * 44, 16 + swing * s],
-        ],
-        1,
-      );
-    }
-    poly(
-      flash(e, grad(0, -30, 0, 30, '#7a7090', '#564d66', '#3a3448')),
-      [
-        [-28, -16],
-        [-14, -30],
-        [14, -30],
-        [28, -16],
-        [30, 10],
-        [18, 24],
-        [-18, 24],
-        [-30, 10],
-      ],
-      2,
-    );
-    // A heart of light shows through a crack in the chest.
-    poly(
-      `hsl(190 90% ${glow + 10}%)`,
-      [
-        [-4, -4],
-        [2, -10],
-        [6, 0],
-        [1, 8],
-        [-5, 4],
-      ],
-      1.2,
-    );
-    ctx.strokeStyle = '#2a2436';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(-20, -8);
-    ctx.lineTo(-10, 2);
-    ctx.moveTo(18, -12);
-    ctx.lineTo(10, 6);
-    ctx.stroke();
-    for (const [x, y, h, hue] of [
-      [-18, -22, 26, 190],
-      [-2, -28, 36, 205],
-      [14, -24, 24, 180],
-      [24, -14, 14, 210],
-    ]) {
-      poly(
-        `hsl(${hue} 80% ${glow}%)`,
-        [
-          [x - 7, y + 4],
-          [x + x * 0.2, y - h],
-          [x + 7, y + 4],
-        ],
-        1.4,
-      );
-      poly(
-        '#ffffffaa',
-        [
-          [x - 2, y],
-          [x + x * 0.2, y - h + 6],
-          [x, y],
-        ],
-        0,
-      );
-    }
-    for (const s of [-1, 1]) oval(s * 8, -16, 3.4, 2.4, '#ffe27a', 0, 1);
+  crystalGolem(t, e, motion) {
+    oval(0, 31, 45, 11, '#0006');
+    ctx.save();
+    ctx.translate(0, 6);
+    ctx.scale(1.44, 1.46);
+    paintGolem('crystal', t, e.hit > 0, '', motion);
+    ctx.restore();
   },
 };
 // Returns false when this creature is not one of them.
@@ -402,7 +328,12 @@ export function drawRealmMob(e) {
     ctx.stroke();
   }
   const t = state.time + (e.homeX || 0);
-  paint(t, e);
+  const cast = e.ai?.state === 'combat' && e.range && e.shotCd <= 0.49 ? e.shotCd : 0;
+  const motion = monsterPose(e, cast, 0.49);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  if (e.kind !== 'crystalGolem' && e.kind !== 'ramSentinel')
+    ctx.translate(motion.strike * 5 - motion.flinch * 3, -motion.wind * 5);
+  paint(t, e, motion);
   if (e.kind === 'caveCrawler') {
     for (const s of [-1, 1]) {
       const gap = 5 + Math.sin(t * 7) * 2;
@@ -422,9 +353,10 @@ export function drawRealmMob(e) {
     const cold = e.kind === 'galeWraith',
       color = cold ? '#69f4ff' : '#ec79ff';
     for (let i = 0; i < 4; i++) {
-      const ang = t * 1.6 + i * 1.571,
-        x = Math.cos(ang) * 22,
-        y = -9 + 17 * Math.sin(ang);
+      const ang = t * 1.6 + i * 1.571 + motion.wind * 1.9,
+        radius = 1 - motion.wind * 0.69 + motion.strike * 0.34,
+        x = Math.cos(ang) * 22 * radius + motion.wind * 14,
+        y = -9 + 17 * radius * Math.sin(ang);
       oval(x, y, 6, 6, color + '38');
       poly(
         color,
@@ -436,32 +368,6 @@ export function drawRealmMob(e) {
         ],
         0.8,
       );
-    }
-  } else if (e.kind === 'crystalGolem' || e.kind === 'ramSentinel') {
-    const light = e.kind === 'crystalGolem' ? '#64edff' : '#ffcb69',
-      v = Math.sin(t * 3) * 2;
-    for (const s of [-1, 1]) {
-      poly(
-        '#554550',
-        [
-          [s * 8, -11],
-          [s * 16, -24 - v],
-          [s * 21, -12],
-          [s * 15, -6],
-        ],
-        1.35,
-      );
-      poly(
-        light,
-        [
-          [s * 11, -11],
-          [s * 16, -22 - v],
-          [s * 18, -12],
-          [s * 15, -9],
-        ],
-        0.65,
-      );
-      oval(s * 15, -14, 1, 3, '#fff');
     }
   }
   if (e.bellNote != null) {
@@ -500,9 +406,10 @@ export function drawRealmMob(e) {
   }
   ctx.restore();
   ctx.fillStyle = '#12101bcc';
-  ctx.fillRect(-e.r, -e.r - 26, e.r * 2, 4);
+  const top = e.kind === 'crystalGolem' ? -77 : -e.r - 33;
+  ctx.fillRect(-e.r, top, e.r * 2, 4);
   ctx.fillStyle = '#ff7f8f';
-  ctx.fillRect(-e.r, -e.r - 26, e.r * 2 * clamp(e.hp / e.max, 0, 1), 4);
+  ctx.fillRect(-e.r, top, e.r * 2 * clamp(e.hp / e.max, 0, 1), 4);
   ctx.restore();
   return true;
 }

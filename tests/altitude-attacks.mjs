@@ -66,9 +66,9 @@ try {
     }
 
     // Two overlapping target circles. Only one is standing on the attacker's floor.
-    setup('warrior', 35120, 19700, 'bridge');
-    const under = mock(35157, 19688, 'strand'),
-      on = mock(35157, 19688, 'bridge');
+    setup('warrior', 68020, 39400, 'bridge');
+    const under = mock(68057, 39388, 'strand'),
+      on = mock(68057, 39388, 'bridge');
     p.face = 0.48;
     updateBladeContact(dt);
     check(hurt(on) && !hurt(under), 'contact damage crossed floors');
@@ -82,7 +82,7 @@ try {
     check(hurt(on) && !hurt(under), 'legendary slam crossed floors');
     on.hp = on.max;
     cast(2);
-    stand(35120, 19700, 'strand');
+    stand(68020, 39400, 'strand');
     p.bannerUntil = 0;
     updateZones(dt);
     check(hurt(on) && !hurt(under) && !p.bannerUntil, 'banner followed its caster off the deck');
@@ -91,15 +91,15 @@ try {
       ['bridge', 'strand'],
       ['strand', 'bridge'],
     ]) {
-      setup('mage', 35060, 19700, from);
-      const hidden = mock(35190, 19700, other),
-        victim = mock(35190, 19700, from);
+      setup('mage', 67960, 39400, from);
+      const hidden = mock(68090, 39400, other),
+        victim = mock(68090, 39400, from);
       shootAt(victim);
       check(hurt(victim) && !hurt(hidden), 'bolt or splash leaked from ' + from);
       victim.hp = victim.max;
       cast(2);
       ultimate();
-      stand(35060, 19700, other);
+      stand(67960, 39400, other);
       updateZones(0.9);
       check(hurt(victim) && !hurt(hidden), 'meteor changed level');
       victim.hp = victim.max;
@@ -109,8 +109,8 @@ try {
 
     // A pier obstructs shots below, but not the same shot flying over it.
     for (const floor of ['strand', 'bridge']) {
-      setup('mage', 35190, 19700, floor);
-      const target = mock(35350, 19700, floor);
+      setup('mage', 68090, 39400, floor);
+      const target = mock(68250, 39400, floor);
       shootAt(target);
       check(hurt(target) === (floor === 'bridge'), 'pier height ignored');
       if (floor === 'strand') {
@@ -121,17 +121,17 @@ try {
         check(p.energy === before && state.skillCooldowns[2] === 0, 'blocked cast spent Ember or cooldown');
       }
     }
-    setup('warrior', 35220, 19700, 'strand');
-    const protectedTarget = mock(35330, 19700, 'strand');
+    setup('warrior', 68120, 39400, 'strand');
+    const protectedTarget = mock(68230, 39400, 'strand');
     aim(protectedTarget);
     cast(1);
     updateZones(0.65);
     cast(4);
-    check(!hurt(protectedTarget) && p.x < 35260, 'quake or charge passed through pier');
+    check(!hurt(protectedTarget) && p.x < 68160, 'quake or charge passed through pier');
 
-    setup('necromancer', 35060, 19700, 'bridge');
-    const wrong = mock(35120, 19700, 'strand'),
-      right = mock(35200, 19700, 'bridge');
+    setup('necromancer', 67960, 39400, 'bridge');
+    const wrong = mock(68020, 39400, 'strand'),
+      right = mock(68100, 39400, 'bridge');
     shootAt(right);
     check(hurt(right) && !hurt(wrong), 'homing bolt selected a lower target');
     right.hp = right.max;
@@ -142,11 +142,11 @@ try {
 
     // Check both rising and falling rays with enough height change to miss a planar shot.
     for (const [x, tx] of [
-      [34110, 34390],
-      [34390, 34110],
+      [67010, 67290],
+      [67290, 67010],
     ]) {
-      setup('mage', x, 19700);
-      const target = mock(tx, 19700);
+      setup('mage', x, 39400);
+      const target = mock(tx, 39400);
       shootAt(target);
       check(hurt(target), 'missed on ramp ' + x);
       const end = aimPoint(180);

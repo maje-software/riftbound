@@ -15,6 +15,7 @@ import { bells, secrets } from '../world/coast.js';
 import { enemies } from '../world/map.js';
 import { anchorage, decks, landing, sea, west, wreck } from '../world/tide.js';
 import { didDeed } from './journey.js';
+import { deployPatrols, pilotAction, pilotHint } from './pilots.js';
 
 const near = (o, range) => closeEnough(player, o, range);
 const log = () => progress().bosses;
@@ -29,6 +30,8 @@ export const tune = [2, 0, 1];
 const bellsHeard = () => log().includes('threebells');
 export function shoreHint() {
   if (pocketAt(player.x, player.y) !== 'tide') return '';
+  const line = pilotHint();
+  if (line) return line;
   if (near(anchorage, 105)) return 'E · THE STRANDED MERCY · DUNGEON';
   if (near(landing, 92) || (sea.crossing === 'clear' && near(decks[2], 110))) return 'E · RETURN TO BELLHAVEN';
   const bell = bells.find((o) => near(o, 76));
@@ -38,6 +41,7 @@ export function shoreHint() {
   return '';
 }
 export function shoreAction() {
+  if (pilotHint()) return pilotAction();
   if (near(anchorage, 105)) {
     if (encounterActive('talk')) return fightBusyToast();
     if (sea.crossing === 'clear') return toast('WAIT FOR YOUR PARTY TO DISEMBARK');
@@ -46,7 +50,7 @@ export function shoreAction() {
     return;
   }
   if (wreck(player)) {
-    dungeonTeleport(anchorage.x, anchorage.y - 84);
+    dungeonTeleport(anchorage.x + 74, anchorage.y + 24);
     toast('BELLHAVEN QUAY');
     return;
   }
@@ -106,7 +110,7 @@ export function resetWreck() {
 }
 function wave(h, types) {
   for (const [i, type] of types.entries()) {
-    const e = makeElite(type, h.x + 74 + (i % 2) * 95, h.y + 116 * (i - (types.length - 1) / 2), {
+    const e = makeElite(type, h.x + 112 + (i % 2) * 166, h.y + 153 * (i - (types.length - 1) / 2), {
       quest: 'wrecker',
       mercy: true,
     });
@@ -114,7 +118,11 @@ function wave(h, types) {
   }
   sea.crossing = 'battle';
 }
-const packs = [['scuttler', 'scuttler'], ['wakeflame', 'scuttler', 'wakeflame'], ['captainRoan']];
+const packs = [
+  ['scuttler','scuttler','wakeflame','scuttler'],
+  ['wakeflame','scuttler','wakeflame','scuttler','wakeflame'],
+  ['captainRoan']
+];
 const wilds = [
   ['scuttler', 2300, 6820],
   ['scuttler', 2220, 5610],
@@ -124,13 +132,36 @@ const wilds = [
   ['wakeflame', 5610, 6610],
   ['wakeflame', 5810, 6390],
   ['wakeflame', 7150, 5400],
+  // Strays on the outer beaches, away from the waystations and landing.
+  ['scuttler', 1454, 7500],
+  ['skate', 954, 5535],
+  ['scuttler', 504, 6875],
+  ['swarm', 4269, 5675],
+  ['scuttler', 3114, 7215],
+  ['swarm', 2134, 5030],
+  ['scuttler', 3169, 4810],
+  ['skate', 5499, 8350],
+  ['scuttler', 5999, 7365],
+  ['swarm', 4709, 6325],
+  ['skate', 4669, 8870],
+  ['scuttler', 3374, 7915],
+  ['skate', 3984, 3775],
+  ['squall', 4459, 5100],
+  ['urchin', 7614, 6615],
+  ['wakeflame', 5269, 5755],
+  ['urchin', 5849, 5025],
+  ['wakeflame', 6769, 5010],
+  ['squall', 8684, 4835],
+  ['skate', 8139, 6220],
+  ['wakeflame', 8929, 5450],
 ];
 let ashore = false;
 export function updateWreck() {
   const alive = alivePlayers();
   const coast = alive.some((s) => pocketAt(s.avatar.x, s.avatar.y) === 'tide');
   if (coast && !ashore) {
-    for (const [kind, x, y] of wilds) enemies.push(makeElite(kind, x + west, y, { coaster: true, quest: 'coast' }));
+    for (const [kind, x, y] of wilds) enemies.push(makeElite(kind, west + x * 2, y * 2, { coaster: true, quest: 'coast' }));
+    deployPatrols();
     ashore = true;
   }
   if (!coast && ashore) {
@@ -146,7 +177,7 @@ export function updateWreck() {
   const h = decks[sea.deck];
   if (sea.crossing === 'clear') return;
   if (sea.crossing === 'idle' || sea.crossing === 'cross') {
-    if (group.some((s) => spaceDistance(h, s.avatar) < 366)) wave(h, packs[sea.deck]);
+    if (group.some((s) => spaceDistance(h, s.avatar) < h.rx - 106)) wave(h, packs[sea.deck]);
     return;
   }
   if (boarders().length) return;

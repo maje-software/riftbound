@@ -171,7 +171,7 @@ export function stamp(g, id, x, y, w, h) {
   g.drawImage(sprites[id], x - w / 2, y - h, w, h);
   return true;
 }
-// A soft round light: one 96 × 96 tile per colour ('#rrggbb'), painted once and kept. Every colour must stay cached: a
+// A soft round light: one 96 × 96 tile per CSS colour, painted once and kept. Every colour must stay cached: a
 // tile made per call is a new canvas and a new GPU texture, and with hundreds of glows a frame (the Mycelium's mushrooms,
 // Ashfall's embers) that once dropped the game to 20 fps. The cap only stops colours made on the fly from piling up.
 const halos = new Map(),
@@ -182,10 +182,14 @@ export function glow(x, y, r, c, alpha = 1) {
     tile = surface(96, 96);
     const g = tile.getContext('2d'),
       gr = g.createRadialGradient(48, 48, 0, 48, 48, 48);
-    gr.addColorStop(0, c);
-    gr.addColorStop(0.34, c + '72');
-    gr.addColorStop(1, c + '00');
+    // Apply falloff as a mask. Appending alpha bytes breaks shorthand hit flashes (#fff) and translucent colours.
+    gr.addColorStop(0, '#ffffff');
+    gr.addColorStop(0.34, '#ffffff72');
+    gr.addColorStop(1, '#ffffff00');
     g.fillStyle = gr;
+    g.fillRect(0, 0, 96, 96);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = c;
     g.fillRect(0, 0, 96, 96);
     if (halos.size >= HALOS) halos.delete(halos.keys().next().value);
     halos.set(c, tile);

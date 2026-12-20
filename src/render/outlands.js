@@ -18,6 +18,7 @@ const oval = (x, y, rx, ry, color) => {
 export function drawCaveMouths() {
   for (const m of mouths) {
     if (!inView(m.x, m.y, 190)) continue;
+    if (m.tint) continue;
     oval(m.x, m.y + 14, 104, 50, '#00000055');
     for (let i = 0; i < 11; i++) {
       const a = Math.PI + (i * Math.PI) / 10,
@@ -202,5 +203,64 @@ export function drawLedges() {
     if (!inView(o.x, top + 60, 300)) continue;
     if (!crowns.has(o)) crowns.set(o, paintCrown(o));
     ctx.drawImage(crowns.get(o), o.x - 225, top - 205);
+  }
+}
+
+// A timber headframe hanging over the near rim. The cable, lamp and glimmer
+// identify usable descents even at the widest camera setting.
+export function drawLifts() {
+  for (const m of mouths) {
+    if (!m.tint || !inView(m.x, m.y, 320)) continue;
+    const g = ctx,
+      t = state.time;
+    g.save();
+    g.translate(m.x, m.y - terrainZ(m.x, m.y));
+    const beam = (x, y, u, v, w, wood) => {
+      g.lineCap = 'round';
+      for (const [d, c] of [
+        [w + 4, '#1d1622'],
+        [w, wood],
+        [w * 0.22, '#fed996aa'],
+      ]) {
+        g.lineWidth = d;
+        g.strokeStyle = c;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(u, v);
+        g.stroke();
+      }
+    };
+    oval(0, 7, 85, 27, '#13101880');
+    for (const s of [-1, 1]) {
+      beam(s * 49, -116, s * 49, -280, 3, '#b89168');
+      beam(s * 58, -126, s * 45, -12, 13, '#835137');
+      beam(s * 72, 5, s * 50, -88, 11, '#a66c44');
+    }
+    for (let i = 0; i < 8; i++) beam(-48 - i, -80 + i * 12, 48 + i, -80 + i * 12, 10, i % 2 ? '#7a492e' : '#936044');
+    beam(-73, -127, 73, -127, 14, '#a06c45');
+    for (const s of [-1, 1]) {
+      for (let y = -116; y < -19; y += 40) beam(52 * s - 6, y, 52 * s + 6, y, 7, '#59666d');
+      oval(49 * s, -127, 13, 13, '#251b23');
+      oval(49 * s, -127, 10, 10, '#b78b46');
+      oval(49 * s, -127, 6, 6, '#493534');
+    }
+    for (let i = 0; i < 7; i++) beam(-24 + i * 8, -136, -24 + i * 8, -119, 6, '#a89168');
+    const x = 64 + Math.sin(t * 1.9) * 4;
+    beam(65, -125, x, -90, 2, '#82705e');
+    const light = g.createRadialGradient(x, -86, 2, x, -86, 58 + 5 * Math.sin(t * 4));
+    light.addColorStop(0, m.tint + 'cc');
+    light.addColorStop(1, m.tint + '00');
+    oval(x, -86, 65, 65, light);
+    oval(x, -86, 9, 13, '#382933');
+    oval(x, -86, 6, 9, m.tint);
+    g.textAlign = 'center';
+    g.font = 'bold 15px Georgia';
+    g.lineWidth = 4;
+    g.strokeStyle = '#130f20';
+    g.fillStyle = '#ffe1a6';
+    const label = m.name.toUpperCase() + '  ·  LIFT';
+    g.strokeText(label, 0, -158);
+    g.fillText(label, 0, -158);
+    g.restore();
   }
 }

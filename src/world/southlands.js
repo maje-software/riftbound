@@ -4,10 +4,15 @@
 import { SOUTHLANDS, decorBuckets, decorCell, world } from '../core/constants.js';
 import { worldSeed } from '../core/seed.js';
 import { BOOK } from '../quests/journey.js';
+import { people } from '../quests/people.js';
 import { createRng, deriveSeed } from '../rng.js';
+import { chasms } from './chasms.js';
 import { chests, rollRarity } from './chests.js';
+import { collides } from './collision.js';
 import { discoveries, wildDecor, worldClear } from './discoveries.js';
+import { harbourGround } from './harbours.js';
 import { camps, ferries, isleProps } from './homelands.js';
+import { nearPath, rockFace } from './scarps.js';
 import { enemies } from './map.js';
 import { regionAt, regions } from './regions.js';
 import { addSkerries, isles, onIsle, onPeak, openSkybreak } from './relief.js';
@@ -17,11 +22,11 @@ import { waypoints } from './waypoints.js';
 // chests, scenery, its three lore stones (a memory, a cache and a sanctuary) and its three outposts.
 const REACHES = {
   isle: {
-    x: [1200, 5400],
+    x: [2400, 10800],
     beasts: ['duneProwler'],
-    count: 14,
+    count: 35,
     chests: 4,
-    decor: 70,
+    decor: 280,
     lore: [
       [
         'The Drowned Bell',
@@ -36,11 +41,11 @@ const REACHES = {
     outposts: ['Saltpans', 'Gannet Point', 'Wreck Cove'],
   },
   ashfall: {
-    x: [5300, 11800],
+    x: [10600, 23600],
     beasts: ['ashStalker', 'ashStalker', 'demon'],
-    count: 40,
+    count: 100,
     chests: 6,
-    decor: 520,
+    decor: 2080,
     lore: [
       [
         'The Unburned Door',
@@ -55,11 +60,11 @@ const REACHES = {
     outposts: ['Cinder Steps', 'The Smoking Ford', 'Blackthorn Rise'],
   },
   cairn: {
-    x: [11800, 18200],
+    x: [23600, 36400],
     beasts: ['moorStalker', 'brute', 'moorStalker', 'archer'],
-    count: 40,
+    count: 100,
     chests: 6,
-    decor: 520,
+    decor: 2080,
     lore: [
       ['The Winter Stones', 'Forty-one stones in a ring, one for every winter the Stonekin outlasted. There is room for more.'],
       [
@@ -74,11 +79,11 @@ const REACHES = {
     outposts: ['Heather Gate', 'The Long Barrow', 'Peat Cutters’ Rest'],
   },
   glade: {
-    x: [18200, 25200],
+    x: [36400, 50400],
     beasts: ['mossStalker', 'archer', 'mossStalker'],
-    count: 40,
+    count: 100,
     chests: 6,
-    decor: 460,
+    decor: 1840,
     lore: [
       [
         'The First Thorn',
@@ -96,11 +101,11 @@ const REACHES = {
     outposts: ['Mossway', 'The Old Root', 'Bramblewatch'],
   },
   claw: {
-    x: [24800, 33200],
+    x: [49600, 66400],
     beasts: ['lynxProwler', 'lynxProwler', 'mossStalker'],
-    count: 18,
+    count: 45,
     chests: 4,
-    decor: 90,
+    decor: 360,
     lore: [
       [
         'The Sleeping Fox',
@@ -211,4 +216,77 @@ export function setupSouthlands() {
   }
   addSkerries();
   openSkybreak();
+  provisionCrossings(tasks);
+}
+
+// Try to fit one guarded supply cache beside a crossing in each mainland region.
+// This pass runs after the shore, camps and mountain walls have settled. IDs are per region,
+// so a seed with no open ground in one region can never shift the others' saved rewards.
+const sentries = [
+  'prairieProwler',
+  'stalker',
+  'demon',
+  'boneguard',
+  'rareBrute',
+  'stalker',
+  'skeletonArcher',
+  'brute',
+  'boneguard',
+];
+function provisionCrossings(tasks) {
+  for (const [i, reg] of regions.entries()) {
+    const span = chasms.find((c) => !c.coastal && c.zone === reg.id && c.bridge);
+    if (!span) continue;
+    const rng = createRng(deriveSeed(worldSeed, 'supply-' + reg.id)),
+      legacyId = 5000 + i,
+      kind = sentries[i] ?? REACHES[reg.id].beasts[0],
+      hp = reg.south ? 48 : (60 + i * 25) * (reg.id === 'march' ? 6 : 1);
+    for (let j = 0; j < 24; j++) {
+      const bank = rng() < 0.5 ? -1 : 1,
+        side = rng() < 0.5 ? -1 : 1,
+        x = span.x + side * (338 + rng() * 170),
+        y = (bank < 0 ? span.bridge.top : span.bridge.bottom) + bank * (142 + rng() * 124);
+      if (
+        regionAt(x, y).id !== reg.id ||
+        harbourGround(x, y, 260) ||
+        nearPath(x, y, 152) ||
+        rockFace(x, y, 142) ||
+        onPeak(x, y, 142) ||
+        collides(x, y, 134) ||
+        !worldClear(x, y, 370) ||
+        tasks.some(([tx, ty, r]) => Math.hypot(tx - x, ty - y) < r + 280) ||
+        people.some((p) => Math.hypot(p.x - x, p.y - y) < 540) ||
+        camps.some((p) => Math.hypot(p.x - x, p.y - y) < 960) ||
+        chests.some((p) => Math.hypot(p.x - x, p.y - y) < 330) ||
+        enemies.some((e) => Math.abs(e.x - x) < 248 && Math.hypot(e.x - x, e.y - y) < 248)
+      )
+        continue;
+      chests.push({ x, y, legacyId, opened: false, rarity: rollRarity(rng) });
+      // Sentries defend the supplies, leaving a clear line straight across the deck.
+      for (const dir of [-1, 1]) {
+        const sx = x + side * (dir < 0 ? 48 : -52),
+          sy = y + dir * 86;
+        enemies.push({
+          kind,
+          x: sx,
+          y: sy,
+          homeX: sx,
+          homeY: sy,
+          r: 17,
+          hp,
+          max: hp,
+          speed: 78 + (reg.south ? 0 : i * 4),
+          hit: 0,
+          slow: 0,
+          range: kind === 'skeletonArcher' ? 260 : undefined,
+          shotCd: 1.6,
+          guardId: legacyId,
+          respawn: 0,
+          respawnDelay: 90,
+          ai: { state: 'idle', aggroRadius: 208, leashDistance: 420, combatSpeed: 1.2, returnSpeed: 1.55 },
+        });
+      }
+      break;
+    }
+  }
 }

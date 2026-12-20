@@ -318,7 +318,7 @@ function confluence(a, b, i, t) {
     const point = (p, j) => {
       const phase = j * 0.235 - t * 1.18;
       const offset = p.w * (side * 0.32 * Math.sin(phase) + 0.085 * Math.cos(phase * 2.8));
-      const fade = Math.max(0, Math.min(1, (p.y - 9570) / 380, (12130 - p.y) / 390));
+      const fade = Math.max(0, Math.min(1, (p.y - 19140) / 380, (24260 - p.y) / 390));
       const width = fade * (14 + 6 * Math.sin(phase * 0.72 + side * 0.9));
       return { x: p.x - p.dy * offset, y: p.y + p.dx * offset, dx: -p.dy * width, dy: p.dx * width };
     };
@@ -353,7 +353,7 @@ function drawFlow() {
         x = a.x + (b.x - a.x) * life * 2.2 - a.dy * a.w * lane,
         y = a.y + (b.y - a.y) * life * 2.2 + a.dx * a.w * lane,
         long = 9 + hash2(i, 53) * 13;
-      if (a.x < 12400 && a.y > 9570 && a.y < 12130) {
+      if (a.x < 24800 && a.y > 19140 && a.y < 24260) {
         ctx.save();
         confluence(a, b, i, t);
         if (i % 3 === 0) {

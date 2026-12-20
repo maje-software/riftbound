@@ -1,22 +1,24 @@
 // The plate under the mouse: name and health of whatever creature you point at (every enemy, boss, cow and beast alike).
+import { pickedSite } from '../world/breakables.js';
+import { prettyKey } from '../ui/bindings.js';
 import { heightOf, canReach, spaceDistance } from '../combat/altitude.js';
-import { mouseWorld, player } from '../core/state.js';
+import { player } from '../core/state.js';
 import { clamp } from '../core/math.js';
 import { isHeavy } from '../player/strike.js';
 import { cows, enemies } from '../world/map.js';
-import { supportAt } from '../core/projection.js';
-import { ctx } from './canvas.js';
+import { pointer, drawnAim, drawReticle } from './pointer.js';
+import { canvas, ctx } from './canvas.js';
 import { creatureName } from './wildlings.js';
 
 // Nearest living creature whose body is under the mouse (a little generous, so small ones are easy to point at).
-export function hovered(inView) {
-  if (!mouseWorld.known) return null;
+export function hovered() {
+  if (!drawnAim.known) return null;
   let best = null,
     bestD = Infinity;
   const consider = (e) => {
-    if (!(e.hp > 0) || !inView(e.x, e.y, 60)) return;
+    if (!(e.hp > 0) || Math.abs(drawnAim.x - e.x) > (e.r || 18) * 1.5 + 10) return;
     const r = e.r || 18,
-      d = Math.hypot(mouseWorld.x - e.x, mouseWorld.y - (e.y - r * 0.4));
+      d = Math.hypot(drawnAim.x - e.x, drawnAim.planeY - (e.y - heightOf(e) - r * 0.4));
     if (d < r * 1.5 + 10 && d < bestD) [best, bestD] = [e, d];
   };
   for (const e of enemies) consider(e);
@@ -24,16 +26,33 @@ export function hovered(inView) {
   return best;
 }
 
-export function drawHover(inView) {
-  const e = hovered(inView);
-  if (!e) return;
+// A single final pass for every zone, outside ground warping, camera shake and the vignette.
+export function drawHover() {
+  if (!drawnAim.known) return;
+  const e = hovered();
+  ctx.save();
+  ctx.setTransform(canvas.width / innerWidth, 0, 0, canvas.height / innerHeight, 0, 0);
+  if (e) drawPlate(e);
+  else drawSiteLabel();
+  drawReticle(e);
+  ctx.restore();
+}
+function anchor(w, h) {
+  const right = pointer.x + 18;
+  const below = pointer.y + 14;
+  return [
+    Math.round(Math.max(5, right + w + 6 > innerWidth ? pointer.x - w - 18 : right)),
+    Math.round(Math.max(5, below + h + 6 > innerHeight ? pointer.y - h - 14 : below)),
+  ];
+}
+function drawPlate(e) {
   const boss = isHeavy(e),
     friend = e.friend || cows.includes(e),
-    name = cows.includes(e) ? 'Cow' : creatureName(e),
+    name = e.practice ? 'Practice knight' : cows.includes(e) ? 'Cow' : creatureName(e),
     tag = boss ? 'Boss' : e.rare ? 'Rare' : e.elite ? 'Elite' : '',
     hp = Math.max(0, Math.ceil(e.hp)),
     max = Math.max(1, Math.round(e.max || e.hp)),
-    text = hp.toLocaleString('en') + ' / ' + max.toLocaleString('en');
+    text = e.practice ? Math.round(e.received) + ' damage dealt' : hp.toLocaleString('en') + ' / ' + max.toLocaleString('en');
   ctx.save();
   ctx.font = '700 13px Barlow, sans-serif';
   const dz = (heightOf(e) - heightOf(player)) / 10;
@@ -47,8 +66,7 @@ export function drawHover(inView) {
       ctx.measureText(terrain).width + 16,
       ctx.measureText(name).width + (tag ? ctx.measureText(tag).width + 16 : 0) + 20,
     ),
-    x = mouseWorld.x + 18,
-    y = mouseWorld.y - supportAt(mouseWorld.x, mouseWorld.y, e) + 14;
+    [x, y] = anchor(w, 57);
   ctx.fillStyle = 'rgba(12,10,18,.86)';
   ctx.strokeStyle = boss ? '#d9a441' : friend ? '#6fae7d' : '#a8574f';
   ctx.lineWidth = 1.2;
@@ -79,5 +97,43 @@ export function drawHover(inView) {
   ctx.fillStyle = blocked ? '#ffaf83' : '#badeda';
   ctx.font = '600 12px Barlow, sans-serif';
   ctx.fillText(terrain, x + w / 2, y + 38);
+  ctx.restore();
+}
+
+function drawSiteLabel() {
+  const o = pickedSite(drawnAim);
+  if (!o) return;
+  const name = { tree: 'Tree', crate: 'Supply crate', urn: 'Clay urn', cask: 'Oak cask' }[o.kind];
+  const distance = spaceDistance(o, player);
+  const verb = o.burn
+    ? 'Burning'
+    : !canReach(player, o)
+      ? 'Behind cover'
+      : o.kind === 'urn'
+        ? 'Attack to smash'
+        : distance <= 185
+          ? 'Attack  ·  ' + prettyKey('i') + ' ignite'
+          : 'Attack  ·  Move closer to ignite';
+  ctx.save();
+  ctx.font = 'bold 12px Barlow, sans-serif';
+  ctx.textAlign = 'center';
+  const w = Math.max(115, Math.ceil(ctx.measureText(verb).width) + 22);
+  const [x, y] = anchor(w, 43);
+  ctx.translate(x + w / 2, y + 26);
+  ctx.fillStyle = '#110f18e6';
+  ctx.strokeStyle = o.burn ? '#ff8b47' : '#bd9461';
+  ctx.beginPath();
+  ctx.roundRect(-w / 2, -26, w, 43, 5);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = o.burn ? '#ffae5c' : '#ffdf9e';
+  ctx.fillText(name, 0, -11);
+  ctx.fillStyle = '#fff6db';
+  ctx.fillText(verb, 0, 5);
+  for (let k = 0; k < o.max; k++) {
+    const s = (w - 18) / o.max;
+    ctx.fillStyle = k < o.hp ? '#ffba5c' : '#59463a';
+    ctx.fillRect(9 - w / 2 + k * s, 10, s - 2, 3);
+  }
   ctx.restore();
 }

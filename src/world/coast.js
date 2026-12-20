@@ -1,26 +1,46 @@
 // Vesperra chart and terrain share this coastline.
-import { land, shore, dock, gate } from './tide.js';
+import { terrainSmooth as smooth } from '../core/math.js';
+import { outposts, townPaths } from './pilots.js';
+import { scarps } from './scarps.js';
+import { land, shore, dock, gate, anchorage, inlandDistance } from './tide.js';
 export function outline(g, h) {
   g.beginPath();
-  for (let j = 0; j < 144; j++) {
-    const a = (j * Math.PI) / 72,
-      r = shore(a);
-    g.lineTo(h.x + Math.cos(a) * r * h.rx, h.y + Math.sin(a) * r * h.ry);
+  for (let j = 0; j < 288; j++) {
+    const a = (j * Math.PI) / 144,
+      dx = Math.cos(a) * h.rx,
+      dy = Math.sin(a) * h.ry;
+    let r = shore(a);
+    if (h === land[0] && dx < 0 && Math.abs(dy) < 1400) {
+      // Trace the inlet from the same signed distance that excludes land and paints the beach.
+      let lo = 0,
+        hi = r;
+      for (let i = 0; i < 10; i++) {
+        const mid = (lo + hi) / 2;
+        if (inlandDistance(h, h.x + mid * dx, h.y + mid * dy) > 0) lo = mid;
+        else hi = mid;
+      }
+      r = lo;
+    }
+    g.lineTo(h.x + dx * r, h.y + dy * r);
   }
   g.closePath();
 }
 const [a, b, c, d, e] = land;
+const gull = scarps.find((s) => s.name === 'Gullspire Bluffs');
+const glass = scarps.find((s) => s.name === 'Redglass Shelf');
 export const roads = [
   [dock, a],
   [a, b],
-  [b, d],
+  [b, gull],
+  [gull, d],
   [b, c],
-  [c, e],
+  [c, glass],
+  [glass, e],
   [e, gate],
 ];
 
 // The settlements stand just outside the beacons' guard patrols.
-const site = (i, dx, dy, name) => ({ x: land[i].x + dx, y: land[i].y + dy, name });
+const site = (i, dx, dy, name) => ({ x: land[i].x + dx * (i ? 2 : 1), y: land[i].y + dy * (i ? 2 : 1), name });
 export const villages = [
   site(0, -70, -40, 'Bellhaven Quay'),
   site(1, -730, -280, 'Honeywell Mill'),
@@ -37,7 +57,39 @@ export const secrets = [
   site(4, 1030, -130, 'Wine bottle'),
 ];
 export const townGround = (x, y) =>
-  villages.some((h, i) => Math.abs(h.x - x) < (i === 0 ? 510 : 308) && Math.abs(h.y - y) < 286) ||
+  villages.some((h, i) => Math.abs(h.x - x) < (i === 0 ? 510 : 421) && Math.abs(h.y - y) < 286) ||
   [...bells, ...secrets].some((h) => Math.hypot(x - h.x, y - h.y) < 104) ||
   Math.hypot(x - dock.x, y - dock.y) < 180 ||
-  Math.hypot(x - dock.x - 560, y - 6920) < 160;
+  Math.hypot(x - anchorage.x, y - anchorage.y) < 160;
+
+// One path for the painter and for contact sounds, before projecting each point onto the slopes.
+const routes = roads.concat(
+  villages.map((h, i) => [h, land[i]]),
+  townPaths.map(([i, k]) => [villages[k], outposts[i]]),
+);
+let paths;
+export function coastTrails() {
+  return (paths ??= routes.map(([a, b], n) => {
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      len = Math.hypot(dx, dy),
+      steps = Math.ceil(len / 24);
+    return Array.from({ length: steps + 1 }, (_, i) => {
+      const t = i / steps;
+      const wiggle = Math.sin(Math.PI * t) * Math.sin(6 * t + n) * Math.min(52, len * 0.075);
+      let x = a.x + dx * t - (dy / len) * wiggle,
+        y = a.y + dy * t + (dx / len) * wiggle;
+      // Turn into each cut before climbing. The stone treads on both approaches follow this centreline.
+      const pass = a.pass ? a : b.pass ? b : null;
+      if (pass) {
+        const u = a.pass ? t : 1 - t,
+          slope = Math.sign((a.pass ? b : a).y - pass.y);
+        const bend = smooth(0, 0.58, u),
+          run = len * 0.73 * u;
+        x += (pass.x + Math.sin((slope * run) / 80 + pass.seed) * 12 - x) * (1 - bend);
+        y += (pass.y + slope * run - y) * (1 - bend);
+      }
+      return { x, y, nx: -dy / len, ny: dx / len };
+    });
+  }));
+}

@@ -2,6 +2,8 @@
 import { progress } from '../player/progress.js';
 import { frontSettings } from '../ui/frontierPanel.js';
 // Draws the current player with paint(), lifted to its height.
+import { pocketAt } from '../core/constants.js';
+import { wreck } from '../world/tide.js';
 import { hash2 } from '../core/math.js';
 import { input, player, state } from '../core/state.js';
 import { ctx, setZoom, zoom } from './canvas.js';
@@ -85,7 +87,9 @@ export function updateZoom(dt) {
   const alt = player.alt || 0,
     layer = layerOf(player.y),
     base = Math.max(0.8, Math.min(1.7, Number(frontSettings.cameraZoom) || 1)),
-    want = state.dead ? 1 : base * (layer === 'sky' ? 0.72 : layer === 'deep' ? 1 - alt * 0.2 : 1 - alt * 0.3),
+    area = pocketAt(player.x,player.y),
+    stance = area === 'maw' || area === 'verdant' ? .77 : area && (area!=='tide' || wreck(player)) ? .83 : 1,
+    want = state.dead ? 1 : base * stance * (layer === 'sky' ? 0.72 : layer === 'deep' ? 1 - alt * 0.2 : 1 - alt * 0.3),
     // Always toward the target: a step with dt < 0 would push the zoom away, through zero, and a zoom near zero shows
     // so much of the world that drawing it takes minutes (core/loop.js keeps dt from going below zero too).
     now = Math.abs(want - zoom) < 0.002 ? want : zoom + (want - zoom) * (1 - Math.exp(-Math.max(0, dt) * 5));

@@ -1,0 +1,131 @@
+// Campaign rollback, chart portability, travel, first-quest guidance and reveal-key regression.
+import assert from 'node:assert/strict';
+import puppeteer, { startCampaign } from './browser.mjs';
+const base = process.argv.find((s) => s.startsWith('http')) || 'http://localhost:5173/';
+const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1280, height: 720 } });
+try {
+  const p = await browser.newPage(),
+    errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  p.on('dialog', (d) => d.accept());
+  const title = async (seed) => {
+    await p.goto(base + '?manual&seed=' + seed);
+    await p.waitForSelector('[data-class=ranger]');
+  };
+  const key = 'riftbound-firstlight-v1';
+  const saved = () => p.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
+  const tick = () =>
+    p.evaluate(async () => {
+      const d = __riftboundDebug;
+      d.step(1 / 60, 3);
+      const { mapFrame } = await import('/src/ui/mapFrame.js');
+      mapFrame();
+      mapFrame();
+    });
+  const write = async () =>
+    assert.equal(await p.evaluate(async () => (await import('/src/save/campaign.js')).saveCampaign()), true);
+  const reveal = async () => {
+    await p.keyboard.down('Shift');
+    await p.keyboard.press('m');
+    await p.keyboard.up('Shift');
+    await tick();
+    return p.evaluate(async () => [(await import('/src/core/scout.js')).survey.debug, __riftboundDebug.peek().player.dashCd]);
+  };
+  await title(321031);
+  await p.click('[data-race=vulpin]');
+  await p.click('[data-class=ranger]');
+  await startCampaign(p);
+  await tick();
+  assert.deepEqual(await reveal(), [true, 0]);
+  assert.deepEqual(await reveal(), [false, 0]);
+  await write();
+  const one = await saved();
+  assert.ok(one.atlas.ground.length > 10 && one.atlas.ground.length < 100);
+  assert.equal(one.checkpoint, 'claw');
+  await p.evaluate((key) => {
+    const d = JSON.parse(localStorage.getItem(key));
+    for (const k of Object.keys(localStorage)) if (k.startsWith('rift.survey.')) localStorage.removeItem(k);
+    // A build before checkpoints. The hero must still return to Foxholt.
+    delete d.checkpoint;
+    localStorage.setItem(key, JSON.stringify(d));
+  }, key);
+  await p.goto(base + '?manual&resume=1');
+  await startCampaign(p, { resume: true });
+  const restored = await p.evaluate(async () => {
+    const a = __riftboundDebug.peek().player,
+      c = (await import('/src/world/homelands.js')).homeCamp(a.raceId);
+    return [a.raceId, Math.round(Math.hypot(a.x - c.x, a.y - c.y)), (await import('/src/render/survey.js')).atlasData().ground];
+  });
+  assert.equal(restored[0], 'vulpin');
+  assert.ok(restored[1] < 300);
+  assert.deepEqual(restored[2], one.atlas.ground);
+  await title(12345);
+  await p.click('[data-race=human]');
+  await p.click('[data-class=warrior]');
+  await startCampaign(p);
+  await tick();
+  assert.match(await p.$eval('#destinations', (el) => el.textContent), /Warden Hale/);
+  await p.click('#destinations button');
+  assert.equal(await p.evaluate(async () => (await import('/src/render/minimap.js')).pin.at.giver), 'hale');
+  await p.keyboard.press('q');
+  await p.waitForSelector('[data-book="ember1"].selected');
+  await p.keyboard.press('Escape');
+  await p.evaluate(async () => {
+    const q = await import('/src/quests/journey.js'),
+      t = await import('/src/ui/tracker.js');
+    if (!q.accept(t.campaignLead())) throw Error('Missing starting task');
+    t.records(true);
+  });
+  await new Promise((done) => setTimeout(done, 130));
+  await tick();
+  assert.equal(await p.$eval('#tracker', (el) => el.childElementCount), 0, 'Duplicate starter objective');
+  await p.click('#destinations button');
+  assert.equal(await p.evaluate(async () => (await import('/src/ui/tracker.js')).tracking.id), 'ember1');
+  await write();
+  await write();
+  const two = await saved();
+  assert.equal(two.seed, 12345);
+  const corrupt = await p.evaluate(async (key) => {
+    const { writeSlot, readSlot } = await import('/src/save/archive.js');
+    const d = readSlot(),
+      before = localStorage.getItem(key);
+    const cases = [
+      { bag: [null] },
+      { skills: [null, null, null, null, null] },
+      { gear: { head: { stats: 'wrong' } } },
+      { progress: { ...d.progress, visited: 'bad' } },
+      { progress: { ...d.progress, story: { on: { q: null }, done: {} } } },
+      { avatar: { ...d.avatar, xp: 'bad' } },
+    ];
+    const bad = cases.some((obj) => writeSlot(JSON.stringify({ ...d, ...obj }), true));
+    return [bad, localStorage.getItem(key) === before, readSlot(true)?.seed];
+  }, key);
+  assert.deepEqual(corrupt, [false, true, 321031]);
+  await p.keyboard.press('o');
+  await p.waitForSelector('[data-import]');
+  await p.evaluate(() => {
+    const inp = document.querySelector('[data-import]'),
+      dt = new DataTransfer();
+    dt.items.add(new File(['{"version":1}'], 'broken.json', { type: 'application/json' }));
+    inp.files = dt.files;
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await p.waitForFunction(() => document.querySelector('#saveStatus').textContent.includes('unchanged'));
+  assert.deepEqual(await saved(), two);
+  await title(18350);
+  await p.waitForSelector('#recoverSave');
+  await Promise.all([p.waitForNavigation({ waitUntil: 'load' }), p.click('#recoverSave')]);
+  await startCampaign(p, { resume: true });
+  assert.equal((await saved()).seed, one.seed);
+  assert.equal(await p.evaluate((key) => JSON.parse(localStorage.getItem(key + '.previous')).seed, key), two.seed);
+  const race = await p.evaluate(async (key) => {
+    const { saveCampaign } = await import('/src/save/campaign.js');
+    localStorage.setItem(key, localStorage.getItem(key + '.previous'));
+    return [saveCampaign(), JSON.parse(localStorage.getItem(key)).seed];
+  }, key);
+  assert.deepEqual(race, [false, two.seed]);
+  assert.deepEqual(errors, []);
+  console.log('Campaign integrity, rollback, stale tab, atlas, lead and Shift+M passed.');
+} finally {
+  await browser.close();
+}

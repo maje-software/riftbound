@@ -1,0 +1,113 @@
+/* Market inventory. Keep both the illustration and the price visible for locked offers. */
+#merchantCard {
+  width: min(788px, 100%);
+}
+#merchantCard .inventory-head {
+  align-items: flex-start;
+  gap: 18px;
+}
+#merchantCard .inventory-head h2 {
+  font-size: 18px;
+  line-height: 1.3;
+}
+#closeShop {
+  flex: none;
+}
+#shopWallet {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 700 16px var(--label);
+  color: #ffda84;
+}
+#shopWallet::before,
+.shopTerms > span::before {
+  display: inline-block;
+  content: '';
+  width: 11px;
+  height: 11px;
+  border: 1px solid #ffed9f;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 25%, #fff9bd, #f8c344 28%, #b46012 70%);
+  box-shadow:
+    inset 0 0 0 1px #9d5c18,
+    0 1px 2px #070309;
+}
+#shopOffers .shopOffer {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  align-items: start;
+  gap: 10px 13px;
+  padding: 13px;
+  background: linear-gradient(107deg, #1d3041, #101821 82%);
+  border: 1px solid #6b5739;
+  border-radius: 4px;
+  box-shadow:
+    inset 0 0 0 2px #0b111c,
+    0 2px 4px #0004;
+}
+#shopOffers .relicIcon {
+  width: 50px;
+  height: 50px;
+  margin: 1px;
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 1px #0d1016,
+    0 0 0 2px var(--quality),
+    0 4px 7px #050913;
+}
+#shopOffers b {
+  color: var(--quality);
+  font: 700 16px/1.14 var(--title);
+}
+#shopOffers p {
+  line-height: 1.33;
+  margin: 4px 0 0;
+}
+.shopTerms {
+  grid-column: 1/-1;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  border-top: 1px solid #d8c4912f;
+  padding-top: 8px;
+}
+.shopTerms > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  color: #ffdc86;
+  font: 700 15px var(--label);
+}
+#shopOffers button {
+  margin: 0;
+  min-width: 94px;
+  width: auto;
+  padding: 6px 12px;
+  font: 700 12px/1.15 var(--label);
+}
+#shopOffers button:disabled {
+  color: #c1c7ce;
+  border-color: #536070;
+  opacity: 1;
+  background: #111a24;
+  box-shadow: none;
+  cursor: default;
+}
+@media (max-width: 480px) {
+  #merchantCard .inventory-head {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  #shopOffers .shopOffer {
+    padding: 10px;
+    gap: 10px;
+  }
+  .shopTerms {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+}

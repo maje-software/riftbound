@@ -27,20 +27,20 @@ try {
     return Object.entries({
       camp: p,
       river: bridges[1],
-      foothills: { x: 6190, y: 5180 },
-      highpass: { x: 11980, y: 8120 },
-      winter: { x: 18400, y: 3820 },
+      foothills: { x: 12380, y: 10360 },
+      highpass: { x: 23960, y: 16240 },
+      winter: { x: 36800, y: 7640 },
       Vesperra: dock,
       raid: rooms[0],
       foundry: floors[0],
-      verdant: { x: 38151, y: 4650 },
+      verdant: { x: 75102, y: 4650 },
       maw: MAW_START,
       belfry: bells[0],
       warren: warrenHalls[0],
       underground: halls[0],
       sky: islands[0],
       crown: ledges[0],
-      island: { x: 34260, y: 19700 },
+      island: { x: 67160, y: 39400 },
     }).map(([name, p]) => [name, p.x, p.y]);
   });
   for (const [name, x, y] of stops) {

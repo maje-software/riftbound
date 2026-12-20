@@ -1,9 +1,10 @@
 // Dawnhold and Veilspire: the plan of the two faction cities (walls, streets, buildings, curiosities) and what is solid.
 // How they look: render/strongholds.js. Who lives there: quests/people.js. Who guards them: enemies/guards.js.
-import { FACTIONS, HOLD_R } from './front.js';
+import { curtain, insideWard, wardPlots } from './wards.js';
+import { FACTIONS } from './front.js';
 
-// Everything is written down once, for Dawnhold, relative to the middle of the plaza. Veilspire is its mirror image with its
-// own buildings on the same plots. [kind, x, front edge y, width, height, sign]
+// Only the old square mirrors Dawnhold. The districts beyond use separate ground plans.
+// [kind, x, front edge y, width, height, sign]
 const PLOTS = [
   ['keep', -70, -400, 400, 360],
   ['temple', -560, -330, 250, 270],
@@ -73,32 +74,21 @@ const SIGHTS = [
   ['tree', -400, -560, 12],
   ['tree', 520, 590, 12],
 ];
-const GATE_ANGLES = [0, Math.PI / 2, Math.PI, -Math.PI / 4];
 export const GATE_HALF = 92,
   WALL_UP = 74;
 
 export const strongholds = ['sun', 'moon'].map((side) => {
   const { x, y, name } = FACTIONS[side].hold,
     m = side === 'sun' ? 1 : -1,
-    angles = GATE_ANGLES.map((a) => (m === 1 ? a : Math.PI - a)).map((a) => Math.atan2(Math.sin(a), Math.cos(a))),
-    order = [...angles].sort((a, b) => a - b),
-    gap = Math.asin(GATE_HALF / HOLD_R) + 0.018,
-    walls = [],
-    towers = [];
-  order.forEach((a, k) => {
-    const from = a + gap,
-      to = (k === order.length - 1 ? order[0] + Math.PI * 2 : order[k + 1]) - gap,
-      n = Math.max(4, Math.round((to - from) / 0.1)),
-      point = (i) => ({
-        x: x + Math.cos(from + ((to - from) * i) / n) * HOLD_R,
-        y: y + Math.sin(from + ((to - from) * i) / n) * HOLD_R,
-      });
-    for (let i = 0; i < n; i++) walls.push({ ...point(i), x2: point(i + 1).x, y2: point(i + 1).y, r: 16 });
-    towers.push({ ...point(0), gate: true }, { ...point(n), gate: true });
-    for (let i = 5; i < n - 3; i += 5) towers.push(point(i));
-  });
+    { walls, towers, gates } = curtain(side, x, y);
   const buildings = PLOTS.map(([kind, bx, by, w, h, sign]) => ({ kind, x: x + bx * m, y: y + by, w, h, sign })),
     sights = SIGHTS.map(([kind, sx, sy, r]) => ({ kind, x: x + sx * m, y: y + sy, r }));
+  if (side === 'moon') {
+    // The western bastion fits into a narrow notch in the Gloamspine.
+    for (let i = buildings.length - 1; i >= 0; i--) if (buildings[i].x < x - 835) buildings.splice(i, 1);
+    for (let i = sights.length - 1; i >= 0; i--) if (sights[i].x < x - 850) sights.splice(i, 1);
+  }
+  buildings.push(...wardPlots(side, x, y));
   return {
     side,
     name,
@@ -109,13 +99,13 @@ export const strongholds = ['sun', 'moon'].map((side) => {
     towers,
     buildings,
     sights,
-    gates: angles.map((a) => ({ a, x: x + Math.cos(a) * HOLD_R, y: y + Math.sin(a) * HOLD_R })),
+    gates,
     // A place given as in PLOTS, on the map.
     at: (px, py) => ({ x: x + px * m, y: y + py }),
   };
 });
 export const strongholdOf = (side) => strongholds[side === 'sun' ? 0 : 1];
-export const strongholdAt = (x, y, pad = 0) => strongholds.find((s) => Math.hypot(x - s.x, y - s.y) < HOLD_R + pad);
+export const strongholdAt = (x, y, pad = 0) => strongholds.find((s) => insideWard(s.side, x - s.x, y - s.y, pad));
 // What you bump into. Buildings are as deep as they are drawn high, so nobody stands behind a roof.
 export const strongholdSolids = strongholds.flatMap((s) => [
   ...s.buildings.map((b) => ({ x: b.x - b.w / 2, y: b.y - b.h + 8, w: b.w, h: b.h - 4 })),

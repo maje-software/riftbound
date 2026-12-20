@@ -1,7 +1,9 @@
 // Coast samples and mountain footprints are shared by walking, map painting, and the field renderer.
+import { nearChasm } from './chasms.js';
 import { OVERWORLD_WIDTH as W, world } from '../core/constants.js';
 import { buildShore, shoal, shoreline, gullrest } from './continent.js';
 import { hash2 } from '../core/math.js';
+import { nearPath, rockFace } from './scarps.js';
 import { isTrial } from './elevation.js';
 
 // Activate after seed placement so no ordinary quest, enemy or chest is ever placed on a raised surface.
@@ -12,40 +14,40 @@ export function openSkybreak() {
   skybreakReady = true;
 }
 const H = world.h;
-export const reach = { id: 'reach', name: 'Moonglass Reach', x: 10520, y: 7410, rx: 2130, ry: 1490, color: '#baacf8' };
+export const reach = { id: 'reach', name: 'Moonglass Reach', x: 21040, y: 14820, rx: 4260, ry: 2980, color: '#baacf8' };
 // level: how strong the creatures of a district are (1 = a new hero's first fights), over the biome's own strength.
 // home: the race whose homeland it is (world/homelands.js puts its camp, its elder and its ferry there).
 export const districts = [
   reach,
-  { id: 'salt', name: 'Saltwind Strand', x: 1320, y: 4020, rx: 1230, ry: 860, color: '#68e2e6' },
-  { id: 'fen', name: 'Briarfall', x: 6220, y: 5930, rx: 1550, ry: 1060, color: '#ffab46' },
+  { id: 'salt', name: 'Saltwind Strand', x: 2640, y: 8040, rx: 2460, ry: 1720, color: '#68e2e6' },
+  { id: 'fen', name: 'Briarfall', x: 12440, y: 11860, rx: 3100, ry: 2120, color: '#ffab46' },
   // The homelands' camps (world/homelands.js), each the heart of its own region of the Southern Reaches (world/regions.js).
-  { id: 'glade', name: 'The Thorn Circle', x: 21300, y: 20260, rx: 1450, ry: 1050, color: '#9fe07a', level: 1, home: 'sylvan' },
-  { id: 'cairn', name: 'Wintercairn', x: 15100, y: 18750, rx: 1450, ry: 1050, color: '#c9c3b4', level: 1, home: 'stonekin' },
-  { id: 'ashfall', name: 'Smokehollow', x: 8120, y: 20400, rx: 1400, ry: 1050, color: '#ff9468', level: 1, home: 'dreadborn' },
+  { id: 'glade', name: 'The Thorn Circle', x: 42600, y: 40520, rx: 2900, ry: 2100, color: '#9fe07a', level: 1, home: 'sylvan' },
+  { id: 'cairn', name: 'Wintercairn', x: 30200, y: 37500, rx: 2900, ry: 2100, color: '#c9c3b4', level: 1, home: 'stonekin' },
+  { id: 'ashfall', name: 'Smokehollow', x: 16240, y: 40800, rx: 2800, ry: 2100, color: '#ff9468', level: 1, home: 'dreadborn' },
   {
     id: 'isle',
     name: 'Gullrest Landing',
-    x: 3200,
-    y: 19700,
-    rx: 2300,
-    ry: 1700,
+    x: 6400,
+    y: 39400,
+    rx: 4600,
+    ry: 3400,
     color: '#7fe6d9',
     level: 1,
     home: 'tidekin',
-    camp: [3250, 19150],
+    camp: [6500, 38300],
   },
   {
     id: 'claw',
     name: 'Foxholt',
-    x: 27700,
-    y: 22200,
-    rx: 1500,
-    ry: 900,
+    x: 55400,
+    y: 44400,
+    rx: 3000,
+    ry: 1800,
     color: '#ffb35c',
     level: 1,
     home: 'vulpin',
-    camp: [27650, 22250],
+    camp: [55300, 44500],
   },
 ];
 // Land out in the sea: Gullrest Isle in the south-west, and the Crooked Claw, a peninsula that winds out of Thornglade into
@@ -85,20 +87,20 @@ function buildIsles() {
     ground: 'claw',
     pts: shoreline(
       spine([
-        [24150, 20350, 560],
-        [24950, 20500, 380],
-        [25900, 21180, 510],
-        [26800, 21850, 430],
-        [27700, 22250, 900],
-        [28700, 22000, 380],
-        [29400, 21100, 470],
-        [29600, 19900, 410],
-        [30300, 18950, 520],
-        [31400, 18750, 610],
-        [32800, 19200, 500],
-        [32700, 20500, 310],
-        [31900, 21800, 460],
-        [31000, 21100, 245],
+        [48300, 40700, 1120],
+        [49900, 41000, 760],
+        [51800, 42360, 1020],
+        [53600, 43700, 860],
+        [55400, 44500, 1800],
+        [57400, 44000, 760],
+        [58800, 42200, 940],
+        [59200, 39800, 820],
+        [60600, 37900, 1040],
+        [62800, 37500, 1220],
+        [65600, 38400, 1000],
+        [65400, 41000, 620],
+        [63800, 43600, 920],
+        [62000, 42200, 490],
       ]),
       0.46,
     ).filter((_, i) => i % 3 === 0),
@@ -115,27 +117,27 @@ function indexIsle(o) {
 // destinations are never placed on an outlying rock instead of the mainland.
 export function addSkerries() {
   const rocks = [
-    [1440, 590, 247, 'ice'],
-    [2090, 490, 109, 'ice'],
-    [23390, 1260, 256, 'ice'],
-    [24280, 2380, 440, 'ice'],
-    [25240, 1780, 209, 'ice'],
-    [33810, 3210, 344, 'slate'],
-    [33070, 2830, 142, 'slate'],
-    [33200, 9550, 211, 'slate'],
-    [35500, 10260, 399, 'slate'],
-    [36290, 10000, 181, 'slate'],
-    [36100, 13300, 262, 'slate'],
-    [27700, 15300, 187, 'gold'],
-    [27200, 17300, 311, 'gold'],
-    [28460, 17500, 198, 'gold'],
-    [28000, 18900, 272, 'gold'],
-    [23890, 23200, 240, 'gold'],
-    [1600, 18000, 327, 'sand'],
-    [820, 17340, 186, 'sand'],
-    [1220, 22800, 611, 'sand'],
-    [2310, 23000, 227, 'sand'],
-    [2780, 23430, 112, 'sand'],
+    [2880, 1180, 494, 'ice'],
+    [4180, 980, 218, 'ice'],
+    [46780, 2520, 512, 'ice'],
+    [48560, 4760, 880, 'ice'],
+    [50480, 3560, 418, 'ice'],
+    [67620, 6420, 688, 'slate'],
+    [66140, 5660, 284, 'slate'],
+    [66400, 19100, 422, 'slate'],
+    [71000, 20520, 798, 'slate'],
+    [72580, 20000, 362, 'slate'],
+    [72200, 26600, 524, 'slate'],
+    [55400, 30600, 374, 'gold'],
+    [54400, 34600, 622, 'gold'],
+    [56920, 35000, 396, 'gold'],
+    [56000, 37800, 544, 'gold'],
+    [47780, 46400, 480, 'gold'],
+    [3200, 36000, 654, 'sand'],
+    [1640, 34680, 372, 'sand'],
+    [2440, 45600, 1222, 'sand'],
+    [4620, 46000, 454, 'sand'],
+    [5560, 46860, 224, 'sand'],
   ];
   for (const [id, [x, y, r, ground]] of rocks.entries()) {
     const pts = [];
@@ -174,7 +176,7 @@ function shoreDistance(pts, x, y) {
   }
   return best;
 }
-export const belfryGate = { x: 1120, y: 3890 };
+export const belfryGate = { x: 2240, y: 7780 };
 export function districtAt(x, y) {
   if (skybreakReady && isTrial(x, y)) return skybreak;
   for (const o of districts) {
@@ -202,158 +204,301 @@ export function districtAt(x, y) {
 }
 // How far the sea may reach into the map from any edge (deep gulfs included; the south-western and south-eastern seas reach
 // all the way up to the old continent's coast).
-export const SEA_REACH = 13600;
+export const SEA_REACH = 27200;
 export const peaks = [],
   coastline = [],
   edges = [];
 const mountains = [
   [
-    [1950, 1600],
-    [3300, 1960],
-    [4700, 1800],
-    [5840, 2380],
-    [7900, 2200],
-    [9400, 2700],
+    [3900, 3200],
+    [6600, 3920],
+    [9400, 3600],
+    [11680, 4760],
+    [15800, 4400],
+    [18800, 5400],
   ],
   [
-    [1740, 6110],
-    [3000, 5800],
-    [3610, 5100],
-    [4380, 4920],
-    [4550, 4350],
+    [3480, 12220],
+    [6000, 11600],
+    [7220, 10200],
+    [8760, 9840],
+    [9100, 8700],
   ],
   [
-    [4480, 7300],
-    [5400, 6720],
-    [7300, 6990],
-    [7820, 6020],
-    [9000, 5370],
+    [8960, 14600],
+    [10800, 13440],
+    [14600, 13980],
+    [15640, 12040],
+    [18000, 10740],
   ],
   [
-    [8810, 1380],
-    [10100, 1980],
-    [10050, 3880],
-    [9600, 5080],
+    [17620, 2760],
+    [20200, 3960],
+    [20100, 7760],
+    [19200, 10160],
   ],
   [
-    [1380, 12980],
-    [2920, 11500],
-    [4420, 10990],
-    [5300, 10590],
-    [7140, 10900],
+    [2760, 25960],
+    [5840, 23000],
+    [8840, 21980],
+    [10600, 21180],
+    [14280, 21800],
   ],
   [
-    [3950, 14330],
-    [6640, 14700],
-    [8020, 15100],
-    [9410, 14320],
+    [7900, 28660],
+    [13280, 29400],
+    [16040, 30200],
+    [18820, 28640],
   ],
   [
-    [12190, 990],
-    [14950, 1620],
-    [15420, 3010],
-    [17690, 3430],
-    [18320, 4960],
+    [24380, 1980],
+    [29900, 3240],
+    [30840, 6020],
+    [35380, 6860],
+    [36640, 9920],
   ],
   [
-    [12440, 5900],
-    [13800, 6220],
-    [14700, 7420],
-    [14100, 8750],
+    [24880, 11800],
+    [27600, 12440],
+    [29400, 14840],
+    [28200, 17500],
   ],
   [
-    [16400, 9200],
-    [17260, 10340],
-    [17860, 11860],
-    [19610, 12720],
-    [21050, 12900],
+    [32800, 18400],
+    [34520, 20680],
+    [35720, 23720],
+    [39220, 25440],
+    [42100, 25800],
   ],
   [
-    [12790, 11960],
-    [13340, 13700],
-    [15600, 14300],
-    [16820, 14990],
+    [25580, 23920],
+    [26680, 27400],
+    [31200, 28600],
+    [33640, 29980],
   ],
   [
-    [17950, 6400],
-    [18210, 7300],
-    [17400, 8590],
+    [35900, 12800],
+    [36420, 14600],
+    [34800, 17180],
   ],
   [
-    [19860, 3100],
-    [21040, 3810],
-    [21460, 6450],
-    [20200, 6860],
+    [39720, 6200],
+    [42080, 7620],
+    [42920, 12900],
+    [40400, 13720],
   ],
   [
-    [24420, 1850],
-    [25420, 4450],
-    [27520, 5230],
-    [27970, 7130],
+    [48840, 3700],
+    [50840, 8900],
+    [55040, 10460],
+    [55940, 14260],
   ],
   [
-    [24100, 8990],
-    [25830, 8590],
-    [27060, 9910],
-    [26850, 11560],
-    [24720, 13420],
-    [24240, 14980],
+    [48200, 17980],
+    [51660, 17180],
+    [54120, 19820],
+    [53700, 23120],
+    [49440, 26840],
+    [48480, 29960],
   ],
   [
-    [29560, 2180],
-    [31050, 3560],
-    [32800, 4210],
-    [33380, 6090],
+    [59120, 4360],
+    [62100, 7120],
+    [65600, 8420],
+    [66760, 12180],
   ],
   [
-    [30620, 8290],
-    [29930, 10430],
-    [31520, 11700],
-    [32240, 13840],
+    [61240, 16580],
+    [59860, 20860],
+    [63040, 23400],
+    [64480, 27680],
   ],
   [
-    [33220, 9460],
-    [34110, 9250],
-    [35140, 8060],
-    [35600, 7390],
+    [66440, 18920],
+    [68220, 18500],
+    [70280, 16120],
+    [71200, 14780],
   ],
   // The Southern Reaches: the Smoking Teeth over Ashfall Vale, the tors of Cairnmoor, the Greywall between the moor and
   // Thornglade (the Southern Road goes through its gap), and the Hollow Hills in Thornglade's north-east.
   [
-    [6900, 21800],
-    [7800, 22350],
-    [8800, 21950],
+    [13800, 43600],
+    [15600, 44700],
+    [17600, 43900],
   ],
   [
-    [7300, 17400],
-    [8300, 17050],
-    [9300, 17350],
+    [14600, 34800],
+    [16600, 34100],
+    [18600, 34700],
   ],
   [
-    [12700, 17900],
-    [13500, 17450],
-    [14300, 17750],
+    [25400, 35800],
+    [27000, 34900],
+    [28600, 35500],
   ],
   [
-    [16300, 21300],
-    [17000, 20650],
-    [17600, 21350],
+    [32600, 42600],
+    [34000, 41300],
+    [35200, 42700],
   ],
   [
-    [12400, 22000],
-    [13300, 22550],
+    [24800, 44000],
+    [26600, 45100],
   ],
   [
-    [18350, 17100],
-    [18050, 18500],
+    [36700, 34200],
+    [36100, 37000],
   ],
   [
-    [18100, 20700],
-    [18450, 22200],
+    [36200, 41400],
+    [36900, 44400],
   ],
   [
-    [23100, 17500],
-    [23900, 18300],
+    [46200, 35000],
+    [47800, 36600],
+  ],
+  // Shorter spur ranges leave broad saddles between the old watershed and the plains.
+  [
+    [5380, 9600],
+    [5720, 10400],
+    [6500, 10980],
+  ],
+  [
+    [9830, 14370],
+    [10760, 15190],
+    [12280, 15450],
+  ],
+  [
+    [14100, 8700],
+    [16050, 10200],
+    [17250, 10600],
+  ],
+  [
+    [12800, 19940],
+    [14540, 19400],
+    [15240, 18100],
+  ],
+  [
+    [18220, 24850],
+    [17330, 25900],
+    [17740, 27150],
+  ],
+  [
+    [22470, 28600],
+    [21730, 29940],
+    [19810, 31020],
+  ],
+  // The western ice cap and the escarpment around the mycelium basin.
+  [
+    [37670, 5530],
+    [36310, 6590],
+    [35680, 8280],
+  ],
+  [
+    [37800, 15850],
+    [39000, 14560],
+    [40250, 12810],
+  ],
+  [
+    [42030, 19450],
+    [41930, 21900],
+    [42500, 22710],
+  ],
+  [
+    [38800, 31030],
+    [37140, 29380],
+    [37000, 27800],
+  ],
+  [
+    [47100, 9590],
+    [47740, 10300],
+    [48440, 11970],
+  ],
+  [
+    [50200, 13560],
+    [50300, 14500],
+    [51500, 15100],
+  ],
+  [
+    [49020, 21700],
+    [47410, 23170],
+    [46680, 25250],
+  ],
+  [
+    [51240, 26980],
+    [51910, 27900],
+    [51170, 29520],
+  ],
+  // Faults and crumbling spires of the east and south.
+  [
+    [55630, 7820],
+    [56620, 6340],
+    [58420, 5500],
+  ],
+  [
+    [58190, 15320],
+    [57440, 16210],
+    [55450, 16350],
+  ],
+  [
+    [57500, 20140],
+    [57910, 21890],
+    [59630, 23220],
+  ],
+  [
+    [68550, 12450],
+    [68200, 13400],
+    [67600, 14020],
+  ],
+  [
+    [70600, 24100],
+    [68640, 22440],
+    [67210, 22420],
+  ],
+  [
+    [65460, 25680],
+    [66960, 25400],
+    [67960, 26420],
+  ],
+  [
+    [13310, 39820],
+    [14620, 39170],
+    [14790, 38100],
+  ],
+  [
+    [18350, 37610],
+    [18470, 39890],
+    [20400, 41900],
+  ],
+  [
+    [14250, 46350],
+    [15510, 45810],
+    [16740, 45980],
+  ],
+  [
+    [24800, 39510],
+    [25240, 40650],
+    [26430, 41300],
+  ],
+  [
+    [34420, 45950],
+    [33330, 44560],
+    [32370, 44300],
+  ],
+  [
+    [38800, 37500],
+    [39910, 35960],
+    [41700, 35430],
+  ],
+  [
+    [38960, 42900],
+    [40640, 44100],
+    [41110, 45810],
+  ],
+  [
+    [43620, 44370],
+    [45240, 42840],
+    [47640, 42080],
   ],
 ];
 export function atSea(x, y, r = 0) {
@@ -408,12 +553,16 @@ export function onPeak(x, y, pad = 0) {
         }
     }
   }
-  const near = peakGrid.get(Math.floor(x / PEAK_CELL) * 4096 + Math.floor(y / PEAK_CELL));
-  if (!near) return false;
-  for (const p of near) {
-    const R = p.r * PEAK_DRAWN + pad;
-    if (inside(p.drawn, (x - p.x) / R, (y - p.y) / R)) return true;
-  }
+  const reach = Math.max(0, pad * 1.7);
+  for (let i = Math.floor((x - reach) / PEAK_CELL); i <= Math.floor((x + reach) / PEAK_CELL); i++)
+    for (let j = Math.floor((y - reach) / PEAK_CELL); j <= Math.floor((y + reach) / PEAK_CELL); j++) {
+      const near = peakGrid.get(i * 4096 + j);
+      if (!near) continue;
+      for (const p of near) {
+        const R = p.r * PEAK_DRAWN + pad;
+        if (inside(p.drawn, (x - p.x) / R, (y - p.y) / R)) return true;
+      }
+    }
   return false;
 }
 export function buildRelief(keep, clear, wall) {
@@ -437,6 +586,9 @@ export function buildRelief(keep, clear, wall) {
         if (
           atSea(x, y, r + 420) || // a walkable strip of shore between the mountains and the sea
           !clear(x, y, r) ||
+          nearChasm(x, y, r + 113) ||
+          nearPath(x, y, r + 65) ||
+          rockFace(x, y, r + 150) ||
           onIsle(x, y, -(r + 300)) ||
           districts.some((d) => d.home && Math.hypot((x - d.x) / (d.rx + r), (y - d.y) / (d.ry + r)) < 0.75) ||
           keep.some((p) => Math.abs(p.x - x) < r + (p.margin || 145) && Math.abs(p.y - y) < r + (p.margin || 145))

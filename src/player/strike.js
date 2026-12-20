@@ -1,4 +1,5 @@
 // Building blocks for abilities: who is nearby, hitting, stunning, slowing, poisoning, pushing, shooting.
+import { scenery } from '../world/breakables.js';
 import { spawnHazard } from '../combat/hazards.js';
 import { pocketAt } from '../core/constants.js';
 import { canReach, groundPoint, heightOf, spaceDistance, traceShot } from '../combat/altitude.js';
@@ -45,7 +46,7 @@ export function stun(t, seconds) {
   else t.stun = Math.max(t.stun || 0, seconds);
 }
 export function push(t, fromX, fromY, distance) {
-  if (isHeavy(t) || t.hp <= 0) return;
+  if (t.practice || isHeavy(t) || t.hp <= 0) return;
   const d = Math.hypot(t.x - fromX, t.y - fromY) || 1;
   moveEntity(t, ((t.x - fromX) / d) * distance, ((t.y - fromY) / d) * distance);
 }
@@ -119,6 +120,10 @@ export function shotHeight(p) {
   return z + rise * Math.min(1, Math.max(0, ((life - p.life) * Math.hypot(p.vx, p.vy)) / run));
 }
 export function shoot(angle, speed, extra, cursor = mouseWorld) {
+  if (extra.site !== undefined) {
+    const site = scenery[extra.site];
+    if (site) cursor = { x: site.x, y: site.y, known: true };
+  }
   const reach = 18,
     dx = Math.cos(angle),
     dy = Math.sin(angle),

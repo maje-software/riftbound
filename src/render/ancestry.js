@@ -156,7 +156,8 @@ function gaze(g, b, v, s) {
   const mask = path(g, white, cream, ink, 1.05);
   g.save();
   g.clip(mask);
-  const x = s * turn * 0.72 - 0.2;
+  const x = s * turn * (0.72 + 0.78 * v.rig.focus) - 0.2;
+  g.translate(0, 0.82 * v.rig.focus * Math.sin(v.rig.face));
   oval(x, 0, 3, 4, ink);
   oval(x, 0.3, 2.61, 3.45, eye);
   oval(x, -0.7, race === 'vulpin' || race === 'dreadborn' ? 1.24 : 1.78, 2.76, ink);
@@ -261,7 +262,7 @@ function expression(g, b, v) {
 function locks(g, b, v) {
   const { p, oval, ramp, jewel } = b,
     { fem, t, run, hair, dye, cut } = v;
-  const drift = Math.sin(t * 3) * 1.6 - run * 5;
+  const drift = Math.sin(t * 3) * 1.6 - v.rig.wind * 5 + run * 1.45 * Math.sin(v.rig.phase - 0.54);
   const shade = ramp(-9, -18, 4, 37, hair, hair, ink);
   if (cut === 0 && fem) {
     g.save();
@@ -426,7 +427,7 @@ function helmet(g, b, v, helm) {
   const { p, oval, ramp, jewel } = b,
     { mage, ranger, warrior, hemo, necro, stalker, c, trim, light, glint, cloth, back, fem, race, t, run } = v;
   const metal = ramp(-11, -22, 13, 25, glint, helm, ink),
-    sway = Math.sin(t * 3) * 1.6 - run * 4;
+    sway = Math.sin(t * 3) * 1.6 - v.rig.wind * 4 + run * 1.9 * Math.sin(v.rig.phase - 0.85);
   if (warrior) {
     p(
       ramp(-2, -28, 2, 15, '#ffd457', '#f13722', '#6d0b24'),

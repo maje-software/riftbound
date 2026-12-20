@@ -1,12 +1,10 @@
 // Arena enemies, Shadow Wastes scenery and fog.
-import { titan } from '../render/regalia.js';
-import { drawTrialSpirit } from '../render/elites.js';
-import { motes, plaque, glow, shade } from '../render/landscape.js';
+export { drawArenaMob } from './blackCourt.draw.js';
+import { motes, plaque, glow } from '../render/landscape.js';
 import { shape } from '../render/horses.js';
 import { SOUTHLANDS, TRANSITION, shadowBorder, whiteBorder } from '../core/constants.js';
-import { clamp } from '../core/math.js';
+import { shapes } from '../combat/shapes.js';
 import { state } from '../core/state.js';
-import { arenaTypes } from './arena.js';
 import { worldBloodAmount } from './blood.js';
 import { H, W, cam, ctx } from '../render/canvas.js';
 import { terrainCanvas } from '../render/ground.js';
@@ -21,10 +19,10 @@ function mosaic() {
     g = c.getContext('2d');
   g.translate(n, n);
   const fill = g.createRadialGradient(0, 0, 20, 0, 0, n);
-  fill.addColorStop(0, '#644875');
-  fill.addColorStop(0.36, '#352344');
+  fill.addColorStop(0, '#40354e');
+  fill.addColorStop(0.36, '#222239');
   fill.addColorStop(0.83, '#1c1830');
-  fill.addColorStop(1, '#462b50');
+  fill.addColorStop(1, '#382b41');
   g.fillStyle = fill;
   g.beginPath();
   g.arc(0, 0, n - 15, 0, 6.284);
@@ -84,54 +82,223 @@ function mosaic() {
       g.stroke();
     }
   }
+  seal(g);
   return c;
 }
-function runeFloor() {
-  const r = arena.r,
-    t = state.time,
-    busy = arena.state !== 'idle';
-  floorPlate ??= mosaic();
-  ctx.drawImage(floorPlate, -r - 15, -r - 15);
-  ctx.save();
-  ctx.rotate(0.065 * t);
-  for (let i = 0; i < 16; i++) {
-    ctx.rotate(Math.PI / 8);
-    ctx.globalAlpha = (busy ? 0.75 : 0.34) + 0.19 * Math.sin(t * 2 + i);
-    ctx.strokeStyle = '#d593ff';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(-11, -61);
-    ctx.lineTo(0, -94);
-    ctx.lineTo(11, -61);
-    ctx.lineTo(0, -30);
-    ctx.closePath();
-    ctx.stroke();
-    ctx.fillStyle = '#ffdfa0';
-    ctx.fillRect(-2, -75, 4, 9);
+// Carve a winged executioner's sword across the centre stones. Empty stone between the
+// feathers lets the shifting hazard outlines read even through the frost and blood phases.
+function seal(g) {
+  g.save();
+  g.lineJoin = 'round';
+  function piece(color, ...v) {
+    g.beginPath();
+    for (let j = 0; j < v.length; j += 2) g.lineTo(v[j], v[j + 1]);
+    g.closePath();
+    g.fillStyle = color;
+    g.fill();
+    g.lineWidth = 3;
+    g.strokeStyle = '#0c101f';
+    g.stroke();
   }
-  ctx.restore();
-  for (let i = 0; i < 12; i++) {
-    const a = (i * Math.PI) / 6,
-      x = Math.cos(a) * (r - 8),
-      y = Math.sin(a) * (r - 8);
-    glow(x, y, 72, '#c462ff', busy ? 0.66 : 0.25);
-    ctx.save();
-    ctx.translate(x, y);
-    shape('#130e24', [-24, 0], [-13, -13], [12, -13], [24, 0], [8, 11], [-12, 11]);
-    const bob = Math.sin(t * 2 + i * 0.45) * 4;
-    ctx.translate(0, -22 + bob);
-    shape('#7737c7', [-11, 0], [0, -28], [11, 0], [0, 17]);
-    shape('#ffdeff', [-11, 0], [0, -28], [0, -3]);
-    shape('#cb84ff', [0, -28], [11, 0], [0, -3]);
-    shape('#9c78ff', [-11, 0], [0, -3], [0, 17]);
-    motes(0, -3, '#ecbbff', 3, 13);
-    ctx.restore();
+  for (const s of [-1, 1]) {
+    g.save();
+    g.scale(s, 1);
+    for (let i = 0; i < 7; i++) {
+      const x = 250 - i * 16,
+        y = -119 + i * 40;
+      piece(
+        i % 2 ? '#393650' : '#444060',
+        23,
+        -78 + i * 26,
+        x * 0.68,
+        y + 12,
+        x,
+        y - 47 + i * 3,
+        x - 37,
+        y + 7,
+        53,
+        -57 + i * 26,
+      );
+      piece('#766274', x * 0.64, y + 12, x - 12, y - 31 + i * 3, x - 40, y + 1);
+    }
+    piece('#675772', 7, -63, 39, -113, 66, -104, 91, -52, 44, -68, 35, -28);
+    piece('#92755b', 24, -62, 51, -98, 63, -95, 39, -61, 41, -47);
+    g.restore();
   }
-  if (!busy) {
-    plaque('BLACK DEATH ARENA   ·   E to begin', 0, -125, '#f5daff');
-  }
+  piece('#625a73', -18, -92, 18, -92, 18, 139, 0, 211, -18, 139);
+  piece('#2e2842', -12, -71, 0, -59, 0, 184, -12, 132);
+  piece('#8c7184', -11, -79, 0, -179, 11, -79);
+  piece('#b28c5c', -19, -163, 0, -194, 19, -163, 0, -138);
+  piece('#997859', -89, -115, -27, -98, 0, -119, 27, -98, 89, -115, 58, -76, 20, -74, 0, -38, -20, -74, -58, -76);
+  piece('#171729', -22, -85, -9, -99, 9, -99, 22, -85, 16, -72, 8, -70, 7, -57, -7, -57, -8, -70, -16, -72);
+  for (let i = 0; i < 4; i++) piece('#857283', 0, -30 + i * 37, 9, -15 + i * 37, 0, i * 37, -9, -15 + i * 37);
+  g.restore();
 }
 
+const watchfires = [];
+function gallery() {
+  const n = arena.r + 290,
+    c = terrainCanvas(n * 2, n + 2);
+  const g = c.getContext('2d');
+  g.translate(n, n);
+  const rand = (i) => {
+    const a = Math.sin(i * 382.33) * 5282.51;
+    return a - Math.floor(a);
+  };
+  function p(color, ...v) {
+    g.beginPath();
+    for (let i = 0; i < v.length; i += 2) g.lineTo(v[i], v[i + 1]);
+    g.closePath();
+    g.fillStyle = color;
+    g.fill();
+    g.strokeStyle = '#0c0b18';
+    g.lineWidth = 2;
+    g.stroke();
+  }
+  function post(x, y, h) {
+    g.save();
+    g.translate(x, y);
+    p('#26213a', -26, -h, -22, 1, 4, 10, 27, 1, 24, -h);
+    for (let j = 0; j < h - 10; j += 18) {
+      p('#39354e', -21, -j, -20, -j - 16, 4, -j - 9, 4, 7 - j);
+      p('#1b172d', 4, 7 - j, 4, -j - 9, 23, -j - 16, 22, -j);
+    }
+    p('#796680', -28, -h + 3, -23, -h - 9, 8, -h - 13, 27, -h - 4, 28, -h + 2, 4, -h + 10);
+    p('#51384c', -19, -h - 19, 21, -h - 19, 14, -h - 3, -11, -h - 3);
+    p('#c69b6f', -19, -h - 21, 21, -h - 21, 20, -h - 15, -19, -h - 15);
+    g.restore();
+    watchfires.push([x, y - h - 20]);
+  }
+  for (let i = 0; i <= 48; i++) {
+    const a = Math.PI + ((i + 0.5) / 49) * Math.PI;
+    const x = Math.cos(a) * 625,
+      y = Math.sin(a) * 625;
+    if (Math.abs(x) < 104) continue;
+    const h = 55 + rand(i) * 45;
+    p('#171629', x - 34, y + 10, x - 28, y - h, x - 15, y - h - 8, x + 19, y - h + 4, x + 28, y + 15);
+    p('#423957', x - 21, y - h + 7, x - 21, y - 22, x - 2, y - 32, x - 2, y - h + 2);
+    p('#695373', x - 22, y - h + 8, x - 23, y - h + 2, x + 6, y - h - 4, x + 27, y - h + 5, x + 2, y - h + 7);
+    for (let j = 0; j < 4; j++) {
+      const u = x + rand(i * 7 + j) * 50 - 25,
+        v = y - 21 + rand(i + j) * 25;
+      g.fillStyle = '#0c0e1d';
+      g.beginPath();
+      g.ellipse(u, v, 7, 12, 0, 0, 6.29);
+      g.fill();
+      g.fillStyle = j % 2 ? '#74bfcc' : '#c67b9b';
+      g.fillRect(u - 3, v - 5, 2.2, 1.7);
+      g.fillRect(u + 1, v - 5, 2.2, 1.7);
+    }
+  }
+  for (let i = 0; i < 40; i++) {
+    const a = Math.PI + (i * Math.PI) / 40,
+      b = a + Math.PI / 40;
+    const x = Math.cos(a) * 554,
+      y = Math.sin(a) * 554,
+      u = Math.cos(b) * 554,
+      v = Math.sin(b) * 554;
+    if (Math.abs(x + u) < 131) continue;
+    p('#1c1d30', x, y, u, v, u, v - 36, x, y - 36);
+    p('#5e5266', x, y - 36, u, v - 36, u, v - 28, x, y - 28);
+    p('#443a58', x, y - 22, u, v - 22, u, v - 7, x, y - 7);
+    if (i % 3 === 0) p('#9a444e', x, y - 28, u, v - 28, (u + x) / 2, (v + y) / 2 + 8);
+  }
+  // The northern gate is a portcullis set in an open, traversable arch.
+  for (const side of [-1, 1]) {
+    for (const i of [1, 5, 9, 13]) {
+      const a = (i * Math.PI) / 34;
+      post(Math.round(561 * Math.cos(a)) * side, -Math.round(561 * Math.sin(a)), i % 3 === 1 ? 106 : 76);
+    }
+    post(98 * side, -549, 142);
+    g.save();
+    g.scale(side, 1);
+    p('#3b3450', 61, -549, 61, -643, 0, -682, 0, -719, 112, -676, 110, -559);
+    p('#967459', 55, -622, 0, -677, 0, -690, 65, -637, 65, -549, 55, -549);
+    for (let i = 0; i < 4; i++) {
+      const u = 7 + 14 * i,
+        v = -677 + 15 * i;
+      p('#463e58', u, v, u + 9, v + 10, u + 6, v + 42);
+    }
+    g.restore();
+  }
+  p('#1b1726', 0, -732, 29, -700, 0, -658, -29, -700);
+  p('#d29e64', 0, -724, 18, -699, 0, -679, -18, -699);
+  p('#553552', 0, -709, 10, -700, 0, -691, -10, -700);
+  return c;
+}
+let stands;
+function runeFloor() {
+  const t = state.time,
+    busy = arena.state !== 'idle',
+    w = arena.wave + (arena.state === 'rest' ? 1 : 0),
+    trial = (Math.max(1, w) - 1) % 5;
+  const color = busy ? ['#74ffce', '#ffc26d', '#d799ff', '#ff6653', '#72faff'][trial] : '#bca2ff';
+  floorPlate ??= mosaic();
+  stands ??= gallery();
+  ctx.drawImage(floorPlate, -arena.r - 15, -arena.r - 15);
+  ctx.drawImage(stands, -arena.r - 290, -arena.r - 290);
+  for (let i = 0; i < watchfires.length; i++) {
+    const [x, y] = watchfires[i],
+      f = Math.sin(t * 7 + i) * 5,
+      b = busy ? 9 : 0;
+    glow(x, y - 8, 54 + b, color, 0.66 + 0.19 * Math.sin(i + t * 4));
+    shape(
+      color,
+      [-13 + x, y],
+      [x - 10, y - 21],
+      [x - 5 + f, y - 14],
+      [x + f * 1.6, y - 36 - b],
+      [x + 7, y - 12],
+      [x + 14, y - 18],
+      [x + 10, y],
+    );
+    shape('#fff3df', [x - 8, y], [x + f, y - 19 - b], [x + 8, y]);
+    motes(x, y - 12, color, 3, 17);
+  }
+  // Inlaid tally stones and eye slits brighten as the five champions' seals light up.
+  for (let i = 0; i < 5; i++) {
+    const a = (i - 2) * 0.21,
+      x = Math.sin(a) * 276,
+      y = -Math.cos(a) * 276;
+    shape('#0b0e20', [x - 13, y], [x, y - 20], [x + 13, y], [x, y + 20]);
+    shape(busy && i <= trial ? color : '#62506a', [x - 8, y], [x, y - 14], [x + 8, y], [x, y + 14]);
+    if (busy && i === trial) glow(x, y, 31, color, 0.6 + 0.22 * Math.sin(t * 4));
+  }
+  for (const s of [-1, 1]) {
+    shape(color, [s * 16, -86], [s * 5, -81], [s * 6, -76], [s * 12, -78]);
+    glow(s * 9, -81, 14, color, 0.58);
+  }
+  if (busy) {
+    // Show the safe gaps while the shockwave is still charging.
+    for (const h of shapes) {
+      if (h.kind !== 'wave' || !h.court || h.age >= h.delay) continue;
+      const radius = (h.from || 0) + 55 + 18 * (h.age / h.delay);
+      for (const angle of h.gaps) {
+        ctx.save();
+        ctx.translate(h.x - arena.x, h.y - arena.y);
+        ctx.rotate(angle);
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, -h.gap, h.gap);
+        ctx.strokeStyle = '#78ffcd';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        shape('#bbffe4', [radius + 5, -9], [radius + 18, 0], [radius + 5, 9]);
+        ctx.restore();
+      }
+    }
+    ctx.save();
+    ctx.globalAlpha = 0.4 + 0.16 * Math.sin(t * 2);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 4;
+    for (let i = 0; i < 5; i++) {
+      const a = t * 0.17 + (i * Math.PI * 2) / 5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 513, a, a + 1.13);
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else plaque('THE BLACK DEATH   ·   E TO BEGIN', 0, -228, '#f5daff');
+}
 let arenaFog;
 let shadowDecor;
 export function drawShadowLand() {
@@ -159,7 +326,7 @@ export function drawShadowLand() {
     ctx.stroke();
     ctx.restore();
   }
-  if (Math.abs(arena.x - cam.x - W / 2) < W / 2 + arena.r + 70 && Math.abs(arena.y - cam.y - H / 2) < H / 2 + arena.r + 70) {
+  if (Math.abs(arena.x - cam.x - W / 2) < W / 2 + arena.r + 292 && Math.abs(arena.y - cam.y - H / 2) < H / 2 + arena.r + 292) {
     ctx.translate(arena.x, arena.y);
     runeFloor();
   }
@@ -178,74 +345,6 @@ export function drawShadowFog() {
   }
   ctx.restore();
 }
-export function drawArenaMob(e) {
-  const t = arenaTypes[e.arenaType],
-    r = e.r,
-    b = Math.sin(state.time * 3 + e.seed) * 3;
-  const kind = e.arenaType,
-    attack = e.windup > 0,
-    arrival = clamp((e.arrival || 0) / 1.4, 0, 1);
-  const time = state.time + (e.seed || 0);
-  ctx.save();
-  ctx.translate(e.x, e.y);
-  ctx.lineJoin = ctx.lineCap = 'round';
-  shade(0, 7, r * 1.2, r * 0.56);
-  if (attack) {
-    const phase = 1 - e.windup / [0.24, 0.45, 0.24, 0.75][kind];
-    ctx.save();
-    ctx.rotate(e.aim || 0);
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = '#ffb18a';
-    ctx.fillStyle = '#ff715637';
-    if (kind === 1) {
-      for (let j = -1; j <= 1; j++) {
-        ctx.save();
-        ctx.rotate(0.2 * j);
-        ctx.fillRect(8, -7, 250, 14);
-        ctx.beginPath();
-        ctx.moveTo(15, 0);
-        ctx.lineTo(260 * phase, 0);
-        ctx.stroke();
-        ctx.restore();
-      }
-    } else {
-      const reach = kind === 3 ? 112 : r + 36;
-      ctx.beginPath();
-      ctx.arc(0, 0, reach, 0, 6.284);
-      ctx.fill();
-      ctx.stroke();
-      ctx.strokeStyle = '#fff8c2';
-      ctx.lineWidth = 3.6;
-      ctx.beginPath();
-      ctx.arc(0, 0, reach, -Math.PI / 2, phase * 6.284 - Math.PI / 2);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-  if (arrival) {
-    ctx.strokeStyle = t.color;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(0, 5, r + arrival * 21, r * 0.6 + arrival * 14, 0, 0, 6.284);
-    ctx.stroke();
-    glow(0, 0, r * 2, t.color, 0.7);
-    motes(0, 2, t.color, 6, r);
-    ctx.globalAlpha = 1 - arrival * 0.8;
-  }
-  ctx.translate(0, -6 + b - arrival * 46);
-  const scale = [0.88, 0.93, 1.09, 1.45][kind] * (1 - arrival * 0.42);
-  ctx.scale(Math.cos(e.face || 0) < 0 ? -scale : scale, scale);
-  if (attack) ctx.rotate(-e.windup * 0.32);
-  if (kind === 3) titan(attack);
-  drawTrialSpirit(kind, time, e.hit > 0, attack);
-  ctx.restore();
-  const y = e.y - [36, 63, 65, 68][kind] - arrival * 31;
-  ctx.fillStyle = '#100a19';
-  ctx.fillRect(e.x - r - 1, y - 1, r * 2 + 2, 6);
-  ctx.fillStyle = t.color;
-  ctx.fillRect(e.x - r, y, r * 2 * clamp(e.hp / e.max, 0, 1), 4);
-}
-
 // Runs once at startup, called by main.js.
 export function setupArenaDraw() {
   // Cached fog and terrain adornments; combat art is deliberately inexpensive.

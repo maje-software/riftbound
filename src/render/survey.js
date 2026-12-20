@@ -10,20 +10,39 @@ const allVisible = () => true;
 let mask;
 const margin = 48,
   units = 5,
-  span = 256;
-function shade(cells) {
+  span = 384,
+  stride = 512;
+// Old charts were packed into a grid 256 columns wide. Expand each visited cell into
+// four so exploring a larger world does not mean forgetting the roads already travelled.
+function explored(id, zone) {
+  const current = localStorage.getItem(id);
+  if (current) return new Set(JSON.parse(current));
+  const old = JSON.parse(localStorage.getItem(id.replace('survey.3.', 'survey.2.')) || '[]');
+  const cells = new Set();
+  for (const k of old) {
+    const j = Math.round((k - 96) / 256),
+      i = k - j * 256;
+    const col = 2 * i - (zone === 'tide' ? Math.round(5600 / cell) : 0);
+    const base = col + j * 2 * stride;
+    for (const offset of [0, 1, stride, stride + 1]) cells.add(base + offset);
+  }
+  return cells;
+}
+function shade(cells, reset = true) {
   if (!mask) {
     mask = document.createElement('canvas');
     mask.width = mask.height = units * span;
   }
   const ink = mask.getContext('2d');
-  ink.globalCompositeOperation = 'source-over';
-  ink.fillStyle = '#101e2c';
-  ink.fillRect(0, 0, mask.width, mask.height);
+  if (reset) {
+    ink.globalCompositeOperation = 'source-over';
+    ink.fillStyle = '#101e2c';
+    ink.fillRect(0, 0, mask.width, mask.height);
+  }
   ink.globalCompositeOperation = 'destination-out';
   for (const k of cells) {
-    const j = Math.round((k - 96) / 256),
-      i = k - j * 256;
+    const j = Math.floor((k + margin) / stride),
+      i = k - j * stride;
     const x = (i + margin + 0.5) * units,
       y = (j + margin + 0.5) * units;
     const mist = ink.createRadialGradient(x, y, units * 0.32, x, y, units * 1.32);
@@ -34,38 +53,73 @@ function shade(cells) {
   }
 }
 
+const layers = ['ground', 'sky', 'deep', 'tide'];
+const charts = new Map();
+const chartId = (z) => 'rift.survey.3.' + worldSeed + '.' + player.raceId + '.' + player.classId + '.' + z;
+function readCells(z) {
+  const id = chartId(z);
+  if (!charts.has(id)) {
+    let cells;
+    try {
+      cells = explored(id, z);
+    } catch {
+      cells = new Set();
+    }
+    charts.set(id, cells);
+  }
+  return charts.get(id);
+}
+// The portable campaign is a snapshot of walked cells. Debug reveal is never persisted.
+export function atlasData() {
+  return Object.fromEntries(layers.map((z) => [z, [...readCells(z)]]));
+}
+function persist(id, cells) {
+  try {
+    localStorage.setItem(id, JSON.stringify([...cells]));
+  } catch {}
+}
+export function restoreAtlas(data) {
+  for (const z of layers) {
+    if (!Array.isArray(data[z])) continue;
+    const cells = new Set(data[z].filter((k) => Number.isSafeInteger(k) && k >= -25000 && k <= 172000));
+    charts.set(chartId(z), cells);
+    persist(chartId(z), cells);
+  }
+  key = '';
+}
 let key = '',
-  charted = new Set(),
   last = '';
 export function fog(g, w, h, view, named) {
   const z = chartKey();
-  if (!['ground', 'deep', 'sky', 'tide'].includes(z)) return allVisible;
-  const id = 'rift.survey.2.' + worldSeed + '.' + player.raceId + '.' + player.classId + '.' + z;
-  if (key !== id) {
+  if (!layers.includes(z)) return allVisible;
+  const id = chartId(z),
+    charted = readCells(z);
+  const refresh = key !== id || !mask;
+  if (refresh) {
     key = id;
-    mask = null;
     last = '';
-    charted = new Set();
-    try {
-      charted = new Set(JSON.parse(localStorage.getItem(key) || '[]'));
-    } catch {}
   }
   const cx = Math.floor(player.x / cell),
     cy = Math.floor(groundY(player.y) / cell),
-    here = cx + cy * 256;
+    here = cx + cy * stride;
   if (last !== here) {
     last = here;
-    const old = charted.size;
-    for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) if (i * i + j * j <= 17) charted.add(here + i + j * 256);
-    if (old !== charted.size) {
-      shade(charted);
-      try {
-        localStorage.setItem(key, JSON.stringify([...charted]));
-      } catch {}
+    const fresh = [];
+    for (let i = -4; i <= 4; i++)
+      for (let j = -4; j <= 4; j++) {
+        const k = here + i + j * stride;
+        if (i * i + j * j <= 17 && !charted.has(k)) {
+          charted.add(k);
+          fresh.push(k);
+        }
+      }
+    if (fresh.length) {
+      if (!refresh) shade(fresh, false);
+      persist(key, charted);
     }
   }
+  if (refresh) shade(charted);
   if (survey.debug) return allVisible;
-  if (!mask) shade(charted);
   const size = cell * view.scale,
     start = view.x / cell - w / (2 * size),
     top = view.y / cell - h / (2 * size);
@@ -73,7 +127,7 @@ export function fog(g, w, h, view, named) {
   g.imageSmoothingEnabled = true;
   g.drawImage(mask, -(start + margin) * size, -(top + margin) * size, span * size, span * size);
   g.restore();
-  const known = (x, y) => charted.has(Math.floor(start + x / size) + 256 * Math.floor(top + y / size));
+  const known = (x, y) => charted.has(Math.floor(start + x / size) + stride * Math.floor(top + y / size));
   for (let i = named.length - 1; i >= 0; i--) if (!known(named[i].x, named[i].y)) named.splice(i, 1);
   return known;
 }

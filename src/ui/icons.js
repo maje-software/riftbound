@@ -15,10 +15,76 @@ export const icon = (n, hue = 0) =>
   '%' +
   (hue ? ';filter:hue-rotate(' + hue + 'deg)' : '') +
   '"></i>';
+// Use the same miniature after purchase. The gem cut follows the socket it fits.
+const bottles = {
+  heal: '#eb2850',
+  bigheal: '#c51653',
+  fury: '#f26e23',
+  stone: '#778fa2',
+  swift: '#12b7be',
+  wisdom: '#a24ef4',
+  apple: '#bb2140',
+  milk: '#5595c7',
+};
+const cuts = {
+  mainhand: ['gemRose', '#ed1846'],
+  offhand: ['gemStar', '#60bad6'],
+  head: ['gemEye', '#fb921b'],
+  chest: ['gemKite', '#2f65f0'],
+  legs: ['gemStep', '#0caf6e'],
+  hands: ['gemStep', '#bd1846'],
+  neck: ['gemPear', '#fb7174'],
+  ring: ['gemKite', '#d4232e'],
+  shoulders: ['gemEye', '#6876ae'],
+  trinket: ['gemRose', '#0cc5df'],
+};
+const trade = {
+  escort: '#467ec1',
+  satchel: '#c63639',
+  riftbook: '#6158cb',
+  sunbook: '#ce6332',
+  dice: '#345e4d',
+  parcel: '#89143c',
+  coffer: '#8251d6',
+  horseshoes: '#517797',
+  boar: '#af6536',
+  lynx: '#56659d',
+};
+const named = {
+  'Suspicious Cow Mask': 'cowMask',
+  'Cairnstone Pauldrons': 'shoulders',
+  'Moorwalker Boots': 'boot',
+  'Boots That Never Stopped': 'boot',
+  'Copperleaf Cloak': 'cloak',
+  'Mantle of the Unburnt': 'cloak',
+  'Fountain Charm': 'neck',
+  'Fox-Ear Circlet': 'diadem',
+  'Two-Bend Knife': 'knives',
+  Tidecaller: 'tidalBlade',
+  'Horn-Crowned Helm': 'horns',
+  'Thornweave Hood': 'cowl',
+  'Oathkeeper’s Signet': 'ring',
+  'The Freeholder’s Crown': 'diadem',
+  'Crown of Goldhorn': 'diadem',
+  'Crown of the Unburnt': 'diadem',
+  'Lantern of the Standard-Bearer': 'lamp',
+  'Obsidian Heart': 'darkHeart',
+  'Glade-Heart Charm': 'neck',
+  'Beacon Lens': 'gemEye',
+  Wyrmtooth: 'tooth',
+  'Seraphel’s Last Tooth': 'tooth',
+  'The Unfinished Sentence': 'riftbook',
+  'Lanternjaw Claws': 'talons',
+};
 export function itemArt(it, slot = it.equipSlot) {
+  if (it.tonic && Object.hasOwn(bottles, it.tonic)) return crest('flask_' + it.tonic, bottles[it.tonic]);
+  if (it.cut && Object.hasOwn(cuts, it.cut)) return crest(...cuts[it.cut]);
+  if (it.art && Object.hasOwn(trade, it.art)) return crest(it.art, trade[it.art]);
   if (slot) {
+    // Generated relics have a rarity prefix. Fixed patterns retain their short name.
+    const name = it.name?.replace(/^(Rare|Epic|Legendary) /, '');
     return crest(
-      slot === 'mainhand' ? weaponType(it) : slot,
+      Object.hasOwn(named, name) ? named[name] : slot === 'mainhand' ? weaponType(it) : slot,
       { Poor: '#89827a', Common: '#72b563', Rare: '#368aed', Epic: '#b662fe', Legendary: '#ff9828' }[it.rarity] || '#86aea3',
       it.order || (it.set ? 'faction' : null),
     );

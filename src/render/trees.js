@@ -1,4 +1,5 @@
 // Trees, monuments and their cached sprites.
+import { setupCampsites } from './campsites.js';
 import { canopy } from './landscape.js';
 import { terrainHash } from '../core/math.js';
 import { terrainSeed } from '../core/seed.js';
@@ -19,7 +20,7 @@ const treePalettes = [
   ['#393026', '#675139', '#ae9360'],
 ];
 function makeTreeSprite(shape, palette) {
-  const g = startSprite(),
+  const g = startSprite('tree'),
     cols = treePalettes[palette];
   let seed = shape * 19319 + 82411;
   const rng = () => {
@@ -158,7 +159,7 @@ export function drawWeirdTree(t) {
     idx = Math.floor(phase * treeCycleSteps) % frames.length;
   const corruption = worldBloodAmount(),
     x = t.x + Math.sin(state.time * 0.75 + t.huePhase) * 1.4;
-  if (corruption < 1 && !canopy(t, t.scale)) drawSprite(frames[idx], x, t.y, q);
+  if (corruption < 1 && !canopy(t, t.scale, undefined, t.crown)) drawSprite(frames[idx], x, t.y, q);
   if (corruption > 0) {
     ctx.save();
     ctx.globalAlpha = corruption;
@@ -443,6 +444,7 @@ export function setupTrees() {
 
 // Runs once at startup, called by main.js.
 export function setupTreeCycles() {
+  setupCampsites();
   treeCycles = treeSprites;
   monumentSprites = {
     skull: [makeMonument('skull', 0), makeMonument('skull', 1)],

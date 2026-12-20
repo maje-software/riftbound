@@ -23,7 +23,57 @@ function poly(g, pts, fill, edge = ink, width = 1.6) {
 // A cottage of wattle and timber under a thick thatched roof, its foot at (0, 0).
 function bakeCottage(c, i) {
   const g = startSprite();
-  paintHome(g, c.w, c.h, i, [2, 4, 0, 1, 3, 2][i % 6]);
+  const { w, h, trade } = c;
+  if (!trade) paintHome(g, w, h, i, [2, 4, 0, 1, 3, 2][i % 6]);
+  else if (trade === 'longhouse') {
+    paintHome(g, w, h * 0.84, i, 4);
+    for (const m of [-1, 1]) {
+      g.save();
+      g.translate(m * w * 0.336, 4);
+      paintHome(g, w * 0.31, h * 0.62, i + 3, 0);
+      g.restore();
+    }
+    g.save();
+    g.translate(0, -h * 0.42);
+    paintHome(g, w * 0.32, h * 0.55, i + 1, 1);
+    g.restore();
+    g.fillStyle = '#51251e';
+    g.fillRect(-23, -h * 0.54, 46, h * 0.34);
+    poly(
+      g,
+      [
+        [-19, -h * 0.51],
+        [19, -h * 0.51],
+        [19, -h * 0.26],
+        [0, -h * 0.21],
+        [-19, -h * 0.26],
+      ],
+      '#a93821',
+    );
+    poly(
+      g,
+      [
+        [0, -h * 0.29],
+        [-12, -h * 0.36],
+        [4, -h * 0.48],
+        [4, -h * 0.4],
+        [11, -h * 0.4],
+      ],
+      '#ffe492',
+    );
+  } else if (trade === 'smith') {
+    g.fillStyle = '#362132';
+    g.fillRect(w * 0.15, -h, 31, h * 0.69);
+    g.fillStyle = '#b77144';
+    g.fillRect(w * 0.15 + 3, -h + 3, 19, h * 0.55);
+    paintHome(g, w, h * 0.72, i, 5);
+    g.fillStyle = '#2c1e2c';
+    g.fillRect(-w * 0.45, -h * 0.31, w * 0.376, h * 0.31);
+    for (let k = 0; k < 8; k++) {
+      g.fillStyle = k % 2 ? '#fb7b1c' : '#ffcf43';
+      g.fillRect(-w * 0.43 + k * w * 0.043, -h * 0.19 + (k % 3) * 3, w * 0.03, h * 0.14);
+    }
+  } else paintHome(g, w, h, i, (i + 3) % 6);
   return finishSprite();
 }
 function bakeStake(h) {
@@ -170,7 +220,7 @@ function drawSmoke(c, i) {
 // Drawn with the ground layer, like Hearthmere: the yard, the cottages, the palisade, the fire.
 export function drawEmberwatch() {
   if (!cottages.length && !stakes.length) return;
-  if (!seen(EMBERWATCH.x, EMBERWATCH.y, 1100)) return;
+  if (!seen(EMBERWATCH.x, EMBERWATCH.y, 1760)) return;
   if (!art) bake();
   if (seen(campfire.x, campfire.y, 280)) drawYard();
 }
@@ -185,8 +235,8 @@ export function setupEmberwatchLooks() {
     stake = (o) => drawSprite(art.stakes[o.i % 3], o.x, o.y),
     tower = (o) => drawSprite(art.tower, o.x, o.y);
   depthSource((add) => {
-    if (!art || !seen(EMBERWATCH.x, EMBERWATCH.y, 1100)) return;
-    cottages.forEach((c, i) => seen(c.x, c.y, 200) && add(c.y, cottage, ((c.i = i), c)));
+    if (!art || !seen(EMBERWATCH.x, EMBERWATCH.y, 1760)) return;
+    cottages.forEach((c, i) => seen(c.x, c.y, 340) && add(c.y, cottage, ((c.i = i), c)));
     stakes.forEach((o, i) => seen(o.x, o.y, 60) && add(o.y, stake, ((o.i = i), o)));
     for (const o of towers) if (seen(o.x, o.y, 140)) add(o.y, tower, o);
     if (seen(campfire.x, campfire.y, 200)) add(campfire.y, drawFire);

@@ -48,6 +48,12 @@ function remember(o) {
   p.x = o.x;
   p.y = o.y;
   p.surfaceId = o.surfaceId;
+  if (o.walkCycle !== undefined) {
+    p.walkCycle = o.walkCycle;
+    p.walkBlend = o.walkBlend;
+    p.swordSwing = o.swordSwing;
+    p.tp = o.tp;
+  }
 }
 function rememberPositions() {
   eachMoving(remember);
@@ -59,13 +65,29 @@ let drawFailed = false;
 // Draw with every moving thing placed between its previous and current tick position (alpha 0..1),
 // then put the real simulation positions back. Big jumps (teleport, respawn) are not smoothed.
 function drawInterpolated(alpha) {
-  const moved = [];
+  const moved = [],
+    poses = [];
   eachMoving((o, grounded) => {
     const p = prevPos.get(o);
     if (!p) return;
     const dx = o.x - p.x,
       dy = o.y - p.y;
-    if (dx * dx + dy * dy > 200 * 200 || (!dx && !dy)) return;
+    if (dx * dx + dy * dy > 200 * 200) return;
+    // Keep feet in phase with the interpolated root. Never smooth across teleports or a new attack.
+    if (
+      p.tp === o.tp &&
+      Number.isFinite(p.walkCycle) &&
+      Number.isFinite(o.walkBlend) &&
+      Number.isFinite(p.walkBlend) &&
+      Number.isFinite(o.swordSwing) &&
+      Math.abs(o.walkCycle - p.walkCycle) < 4
+    ) {
+      poses.push(o, o.walkCycle, o.walkBlend, o.swordSwing);
+      o.walkCycle = p.walkCycle + (o.walkCycle - p.walkCycle) * alpha;
+      o.walkBlend = p.walkBlend + (o.walkBlend - p.walkBlend) * alpha;
+      if (p.swordSwing > o.swordSwing) o.swordSwing = p.swordSwing + (o.swordSwing - p.swordSwing) * alpha;
+    }
+    if (!dx && !dy) return;
     moved.push(o, o.x, o.y, o.z, o.surfaceId);
     o.x = p.x + dx * alpha;
     o.y = p.y + dy * alpha;
@@ -83,6 +105,11 @@ function drawInterpolated(alpha) {
     draw();
     drawFailed = false;
   } finally {
+    for (let i = 0; i < poses.length; i += 4) {
+      poses[i].walkCycle = poses[i + 1];
+      poses[i].walkBlend = poses[i + 2];
+      poses[i].swordSwing = poses[i + 3];
+    }
     for (let i = 0; i < moved.length; i += 5) {
       moved[i].x = moved[i + 1];
       moved[i].y = moved[i + 2];

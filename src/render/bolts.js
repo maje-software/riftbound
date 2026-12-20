@@ -1,6 +1,7 @@
 // How the playable classes' shots look in flight: the mage's arcane comet, the necromancer's howling soul-skull, the
 // warrior's sword wave, the shadowstalker's knives with afterimages, the ranger's arrows with wind lines, the holy star
 // and the hemomancer's blood orb. Trails follow from the velocity and the time, so a shot needs no history. Looks only.
+import { moonKnife } from './shadowArts.js';
 import { state } from '../core/state.js';
 import { shotHeight } from '../player/strike.js';
 import { CLASS_DEFS } from '../player/origins.js';
@@ -143,38 +144,21 @@ const LOOKS = {
     glow(18 - Math.abs(g - 0.5) * 20, (g - 0.5) * 26, 9, '#ffffff', 0.9);
   },
   // Thrown knife: spinning, with three fading afterimages and a wisp of dark smoke.
-  knife(c, t) {
-    for (let k = 3; k >= 0; k--) {
+  knife(c, t, s) {
+    const spin = t * 22 + s;
+    glow(0, 0, 26, '#8b47fc', 0.65);
+    for (let k = 2; k >= 0; k--) {
       ctx.save();
-      ctx.translate(-k * 10, 0);
-      ctx.rotate(t * 22 - k * 0.5);
-      ctx.globalAlpha = k ? 0.18 + 0.1 * (3 - k) : 1;
-      poly(
-        [
-          [-11, 0],
-          [0, -3],
-          [13, 0],
-          [0, 3],
-        ],
-        '#eef0ff',
-        k ? null : c,
-        1.5,
-      );
-      if (!k)
-        poly(
-          [
-            [-11, 0],
-            [-6, -2],
-            [-6, 2],
-          ],
-          '#3a2a44',
-        );
+      ctx.translate(-k * 11, 0);
+      ctx.rotate(spin - k * 0.55);
+      ctx.globalAlpha = k ? 0.41 / k : 1;
+      ctx.beginPath();
+      ctx.arc(0, 0, 16, -2.52, -0.38);
+      ctx.strokeStyle = k ? '#763acd' : '#ebc4ff';
+      ctx.lineWidth = 1.7;
+      ctx.stroke();
+      moonKnife(1 - 0.1 * k);
       ctx.restore();
-    }
-    ctx.globalAlpha = 1;
-    for (let k = 0; k < 3; k++) {
-      const u = (t * 2.4 + k / 3) % 1;
-      glow(-14 - u * 26, Math.sin(k * 3 + t * 5) * 5, 7 + u * 8, '#1a1024', 0.4 * (1 - u));
     }
   },
   // Arrow: shaft, steel head with a glint, fletching, and wind lines peeling away behind it.
@@ -332,6 +316,80 @@ export function drawClassShot(p, at = shotView(p)) {
     ctx.stroke();
     glow(0, 0, 13, '#ade375', 0.52);
   }
+  // Draw the taper in projected velocity space. Stop short for slow shots.
+  if (look !== 'ranger' && look !== 'arrow') {
+    const length = Math.min(74, 0.12 * Math.hypot(p.vx, p.vy - (at.vz || 0)));
+    const tail = ctx.createLinearGradient(-length, 0, 0, 0);
+    tail.addColorStop(0, 'transparent');
+    tail.addColorStop(1, c);
+    ctx.globalAlpha = 0.67;
+    ctx.beginPath();
+    const wave = Math.sin(t * 18 + s) * 7;
+    ctx.moveTo(-length, wave);
+    ctx.quadraticCurveTo(-length * 0.48, -wave - 4, 1, -9);
+    ctx.lineTo(1, 9);
+    ctx.quadraticCurveTo(-length * 0.48, -wave + 4, -length, wave);
+    ctx.fillStyle = tail;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
   LOOKS[look](c, t, s);
+  ctx.restore();
+}
+
+// The solid head marks the collision centre. Dark edging keeps the shot legible
+// against both snow and fire. No shadowBlur passes in crowded bullet waves.
+export function drawHostileShot(p) {
+  const c = p.glow || (p.arenaShot ? '#b17dff' : p.blood ? '#fc204b' : p.damage > 10 ? '#8ddfff' : '#ff657a');
+  const r = p.r,
+    t = state.time;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(Math.atan2(p.vy - (p.vz || 0), p.vx));
+  const length = Math.min(6 * r, Math.hypot(p.vx, p.vy - (p.vz || 0)) * 0.1);
+  ctx.globalAlpha = 0.6;
+  poly(
+    [
+      [-length, 0],
+      [-length * 0.45, -0.37 * r],
+      [-length * 0.68, -r],
+      [0, -r * 0.72],
+      [0, r * 0.72],
+      [-length * 0.82, r],
+      [-length * 0.48, 0.28 * r],
+    ],
+    c,
+  );
+  ctx.globalAlpha = 1;
+  dot(0, 0, r + 1.5, '#32112e');
+  dot(0, 0, r, c);
+  if (p.arenaShot) {
+    ctx.rotate(t * 5);
+    for (let i = 0; i < 4; i++) {
+      ctx.rotate(Math.PI / 2);
+      poly(
+        [
+          [r * 0.51, -r * 0.44],
+          [r * 1.53, 0],
+          [r * 0.47, r * 0.38],
+        ],
+        '#f3d7ff',
+      );
+    }
+  } else if (p.blood) {
+    dot(0, 1, r * 0.71, '#8b0f35');
+    dot(r * 0.27, -r * 0.29, r * 0.32, '#ffe5da');
+  } else {
+    poly(
+      [
+        [-r * 0.91, 0],
+        [0, -r * 0.67],
+        [r * 1.26, 0],
+        [0, r * 0.67],
+      ],
+      '#fffdf2',
+    );
+    dot(0, 0, r * 0.4, '#ffffff');
+  }
   ctx.restore();
 }

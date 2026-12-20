@@ -10,7 +10,7 @@ import { MAX_SLOPE, MAX_STEP, causeway, shore, isTrial } from '../src/world/elev
 let count = 0,
   peak = 0;
 for (const layer of [0, SKY, DEEP]) {
-  const right = layer ? W : W + 15200;
+  const right = layer ? W : W + 24600;
   for (let y = layer; y < layer + world.h; y += 53) {
     for (let x = 0; x < right; x += 47) {
       const z = landZ(x, y);
@@ -29,23 +29,24 @@ assert.ok(peak > 0.25, 'terrain should include steep, climbable grades');
 
 // Each region has measurable relief. The relatively level villages should still be easy to traverse.
 const districts = [
-  [1732, 8764],
-  [3083, 3482],
-  [5311, 1320],
-  [14400, 13600],
-  [19840, 8920],
-  [24410, 8450],
-  [28900, 5800],
-  [7410, 12500],
-  [33400, 9900],
-  [3250, 19150],
-  [8120, 20400],
-  [15100, 18750],
-  [21300, 20260],
-  [27700, 22300],
+  // Include the approaches beyond the expanded town and harbour terraces.
+  [3464, 17528, 1550],
+  [6166, 6964],
+  [10622, 2640],
+  [28800, 27200],
+  [39680, 17840],
+  [48820, 16900],
+  [57800, 11600],
+  [14820, 25000],
+  [66800, 19800],
+  [6500, 38300],
+  [16240, 40800],
+  [30200, 37500],
+  [42600, 40520],
+  [55400, 44600],
   [far(10550), far(4550) + SKY, 280],
   [far(4800), far(4200) + DEEP, 360],
-  ...land.map((o) => [o.x, o.y, 700]),
+  ...land.map((o, i) => [o.x, o.y, i === 0 ? 1220 : 700]),
 ];
 for (const [x, y, r = 790] of districts) {
   let lo = Infinity,
@@ -71,7 +72,7 @@ for (const [x, y] of shore) assert.equal(landZ(x, y), 0);
 for (let x = causeway.x; x <= causeway.x + causeway.w; x += 20) {
   for (const y of [causeway.y, causeway.y + causeway.h]) assert.equal(landZ(x, y), 0);
 }
-for (let x = 33900; x < 36360; x += 31) for (let y = 18800; y < 21800; y += 31) if (isTrial(x, y)) assert.equal(landZ(x, y), 0);
+for (let x = 66800; x < 69260; x += 31) for (let y = 38500; y < 41500; y += 31) if (isTrial(x, y)) assert.equal(landZ(x, y), 0);
 
 // Progress through each instance's actual room centres, including the Warren's dip and the Crown's descent.
 const inRoom = (dx, y) => landZ(W + dx, y);

@@ -5,7 +5,7 @@ import { ROSTER } from '../enemies/roster.js';
 import { attributes } from '../items/attributes.js';
 import { clearControls } from '../core/actions.js';
 import { addDamageNumber, burst, toast, uiChanged } from '../core/events.js';
-import { baseStats, curSlot, gear, player, state } from '../core/state.js';
+import { baseStats, curSlot, gear, player, skills, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { frontierSites } from '../encounters/frontier.js';
 import { tonicGives } from '../items/tonics.js';
@@ -13,7 +13,7 @@ import { discovered } from '../world/discoveries.js';
 import { regionAt, regions } from '../world/regions.js';
 import { faithGives, pleases } from './faith.js';
 import { classOf, raceOf } from './origins.js';
-import { applyTalents, talentGives } from './talents.js';
+import { applyTalents, cooldownFactor, talentGives } from './talents.js';
 
 export const UNBURNT = 'Vestments of the Unburnt';
 export const setPieces = (name, items = gear) => Object.values(items).filter((i) => i?.set === name).length;
@@ -52,6 +52,23 @@ export function statTotals(swap = null) {
   total.attack = Math.max(1, player.shotDamage + change('attack'));
   for (const k of ['crit', 'haste']) total[k] = Math.min(65, Math.max(0, total[k]));
   return attributes(total, player.classId);
+}
+// The first attack remains immediate. Only the recovery between primary attacks
+// benefits from levels. Haste counts down the raw timer in movement.js, once.
+export const attackSpeedFromLevel = () => Math.min(59, Math.max(0, (player.level || 1) - 1));
+export function rawCooldown(i, haste) {
+  const base = skills[i].cd * cooldownFactor(i);
+  // Final branches use the same recovery for the cast, tooltip and HUD.
+  if (skills[i].path === 2 && i === 2) return base * 0.75;
+  if (skills[i].path === 2 && i === 4) return base * 0.7;
+  if (i !== 0) return base;
+  const frenzy = player.frenzyUntil > state.time ? 0.7 : 1;
+  const interval = (base * frenzy) / (1 + attackSpeedFromLevel() / 100);
+  // Preserve the impact and recovery of the weapon pose even on a full haste build.
+  return Math.max(interval, 0.24 * (haste ?? 1 + statTotals().haste / 100));
+}
+export function recoveryTime(i, haste = 1 + statTotals().haste / 100) {
+  return rawCooldown(i, haste) / haste;
 }
 // These modifiers multiply equipment damage. Use the same calculation for combat and the comparison sheet.
 export function combatPower(worn = gear) {

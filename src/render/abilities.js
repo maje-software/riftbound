@@ -1,8 +1,10 @@
 // Looks of class abilities: ground zones, minions, flashes, and the marks of stun and poison.
+import { shadeArts } from './shadowArts.js';
 import { contact, fallingStone, ultimateMark } from './castArt.js';
 import { hash2 } from '../core/math.js';
-import { project, supportHeight } from '../core/projection.js';
+import { project, supportAt, supportHeight } from '../core/projection.js';
 import { frostNovaFx, minions, state, stormZones } from '../core/state.js';
+import { glow } from './landscape.js';
 import { ctx } from './canvas.js';
 import { originPoly } from './players.js';
 import { drawCompanionWolf } from './wildlings.js';
@@ -14,47 +16,127 @@ function circle(x, y, r, stroke, width = 2, flat = 1) {
   ctx.ellipse(x, y, r, r * flat, 0, 0, 6.283);
   ctx.stroke();
 }
+// Only floor-bound elements conform to the slope. The tips of flames, blades
+// and arrows move freely above their impact points.
+const tau = Math.PI * 2;
+function floorY(z, x, y) {
+  const delta = (z.z || 0) - supportAt(z.x + x, z.y + y, z);
+  // Keep an effect on the caster's level when its outline crosses a sheer drop.
+  return y + (Math.abs(delta) > 12 + 0.46 * Math.hypot(x, y) ? 0 : delta);
+}
+function perimeter(z, r, color, fill, width = 2, marks = true) {
+  ctx.save();
+  ctx.beginPath();
+  for (let i = 0; i < 48; i++) {
+    const a = (tau * i) / 48,
+      x = Math.cos(a) * r;
+    ctx.lineTo(x, floorY(z, x, Math.sin(a) * r));
+  }
+  ctx.closePath();
+  if (fill) {
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.stroke();
+  if (marks)
+    for (let i = 0; i < 8; i++) {
+      const a = (tau * i) / 8 + z.age * 0.28,
+        x = Math.cos(a) * r,
+        y = floorY(z, x, Math.sin(a) * r);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(a);
+      originPoly(
+        [
+          [-8, 0],
+          [0, -4],
+          [6, 0],
+          [0, 4],
+        ],
+        '#24182d',
+        color,
+        1.6,
+      );
+      ctx.fillStyle = '#fff8d8';
+      ctx.fillRect(-1.5, -1.5, 3, 3);
+      ctx.restore();
+    }
+  ctx.restore();
+}
+function spire(x, y, h, skew, ice = false) {
+  const dark = ice ? '#3455a6' : '#301b28',
+    middle = ice ? '#55c6f5' : '#a94324',
+    rim = ice ? '#d8ffff' : '#ffbe5c';
+  const half = Math.min(11, h * 0.44),
+    tip = [x + skew, y - h],
+    foot = [x + half, y + 3];
+  originPoly([[x - half, y + 3], [x - half * 0.7, y - h * 0.62], tip, [x + half * 0.9, y - h * 0.51], foot], dark, rim, 1.5);
+  originPoly([[x - half, y + 2], [x - half * 0.7, y - h * 0.62], tip, [x + 2, y - 5]], middle, null);
+  originPoly([[x - half * 0.7, y - h * 0.62], tip, [x + 2, y - h * 0.4]], rim, null);
+}
+function slam(f, k) {
+  const r = f.radius * (1 - (1 - k) ** 5),
+    surge = Math.sin(k * Math.PI);
+  glow(0, 0, r * 1.24, '#ff952a', 0.8 * (1 - k));
+  perimeter(f, r, '#ff6720', '#ff952a29', 17 * (1 - k) + 1, false);
+  perimeter(f, r, '#fff7c2', null, 6 * (1 - k) + 1, false);
+  for (let i = 0; i < 13; i++) {
+    const a = (tau * i) / 13 + (f.face || 0),
+      dx = Math.cos(a),
+      dy = Math.sin(a);
+    const px = dx * r * 0.79,
+      py = floorY(f, px, dy * r * 0.79);
+    ctx.beginPath();
+    for (let j = 1; j <= 5; j++) {
+      const offset = j % 2 === 0 ? Math.sin(i + j * 6) * 12 : 0,
+        x = (j * px) / 5 - dy * offset;
+      ctx.lineTo(x, floorY(f, x, (j * dy * r * 0.79) / 5 + dx * offset));
+    }
+    ctx.strokeStyle = '#47182d';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.strokeStyle = '#ffd679';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    spire(px, py, (18 + hash2(i, 4) * 38) * surge, dx * surge * 14);
+  }
+}
 const ZONE_ART = {
   quake(z) {
     for (let n = 1; n <= z.done; n++) {
       const x = z.dx * n * 64,
-        y = z.dy * n * 64,
+        y = floorY(z, x, z.dy * n * 64),
         age = Math.max(0, z.age - 0.06 - (n - 1) * 0.09),
         rise = Math.min(1, age * 9) * Math.max(0, 1 - age * 1.1);
-      ctx.fillStyle = '#2a1b1399';
+      ctx.globalAlpha = Math.min(1, rise * 3, (z.duration - z.age) * 6);
+      glow(x, y, z.radius, '#ff661b', 0.67);
       ctx.beginPath();
-      ctx.ellipse(x, y, z.radius * 0.8, z.radius * 0.4, 0, 0, 6.283);
+      for (let k = 0; k < 12; k++) {
+        const h = z.radius * (0.47 + 0.43 * hash2(n, k)),
+          a = (k * tau) / 12;
+        ctx.lineTo(x + Math.cos(a) * h, y + Math.sin(a) * h * 0.48);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#3c161ecc';
       ctx.fill();
-      for (let k = 0; k < 5; k++) {
-        const px = x + (k - 2) * z.radius * 0.34,
-          h = (26 + hash2(n, k) * 34) * rise;
-        originPoly(
-          [
-            [px - 9, y + 6],
-            [px + (hash2(k, n) - 0.5) * 12, y - h],
-            [px + 9, y + 6],
-          ],
-          k % 2 ? '#a9794c' : '#7d5638',
-          '#f0c388',
-          1,
-        );
+      ctx.strokeStyle = '#d46631';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      for (let k = 0; k < 6; k++) {
+        const px = x + (k - 2.5) * z.radius * 0.27,
+          h = (24 + hash2(n, k) * 39) * rise;
+        spire(px, y + (hash2(k, n) * 24 - 12) * rise, h, (hash2(k, n) - 0.5) * 21 * rise);
       }
     }
   },
   banner(z) {
     const t = state.time,
       fade = Math.min(1, (z.duration - z.age) * 2);
-    ctx.globalAlpha = fade * 0.14;
-    ctx.fillStyle = '#ff9c4a';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, z.radius, z.radius, 0, 0, 6.283);
-    ctx.fill();
     ctx.globalAlpha = fade;
-    ctx.setLineDash([16, 10]);
-    ctx.lineDashOffset = -t * 20;
-    circle(0, 0, z.radius, '#ffbe7a', 2.5);
-    ctx.setLineDash([]);
-    circle(0, 0, z.radius * ((t * 0.7) % 1), '#ffbe7a66', 2);
+    perimeter(z, z.radius, '#ffbe7a', '#ff9c4a22', 2.5);
+    perimeter(z, z.radius * ((t * 0.7) % 1), '#ffbe7a66', null, 2, false);
     ctx.fillStyle = '#4d3524';
     ctx.fillRect(-3, -92, 6, 98);
     const wave = (k) => Math.sin(t * 4 + k) * 4;
@@ -70,38 +152,107 @@ const ZONE_ART = {
       '#ffd28c',
       2,
     );
-    ctx.fillStyle = '#ffd98f';
-    ctx.font = 'bold 22px Georgia';
-    ctx.textAlign = 'center';
-    ctx.fillText('⚔', 22, -60 + wave(1) * 0.5);
+    originPoly(
+      [
+        [-6, -92],
+        [0, -109],
+        [6, -92],
+        [0, -85],
+      ],
+      '#ffc360',
+      '#603323',
+      2,
+    );
+    ctx.translate(21, -65 + wave(1) * 0.5);
+    originPoly(
+      [
+        [-14, -11],
+        [-5, -6],
+        [0, -15],
+        [5, -6],
+        [14, -11],
+        [8, 4],
+        [0, 13],
+        [-8, 4],
+      ],
+      '#ffc65d',
+      '#71201f',
+      2,
+    );
+    originPoly(
+      [
+        [-6, -4],
+        [0, 1],
+        [6, -4],
+        [0, 8],
+      ],
+      '#9c2930',
+      null,
+    );
   },
   graves(z) {
     const up = Math.min(1, z.age * 4) * Math.min(1, (z.duration - z.age) * 3);
-    ctx.fillStyle = '#0d1f1877';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, z.radius, z.radius * 0.8, 0, 0, 6.283);
-    ctx.fill();
-    circle(0, 0, z.radius, '#83e9a188', 2, 0.8);
+    ctx.globalAlpha = up;
+    perimeter(z, z.radius, '#83e9a1ad', '#0d1f1877');
     for (let i = 0; i < 11; i++) {
       const a = i * 2.39996,
         r = z.radius * Math.sqrt((i + 0.5) / 11),
         x = Math.cos(a) * r,
-        y = Math.sin(a) * r * 0.8,
+        y = floorY(z, x, Math.sin(a) * r),
         sway = Math.sin(state.time * 6 + i) * 4;
-      ctx.strokeStyle = '#dfe8cf';
-      ctx.lineCap = 'round';
-      ctx.lineWidth = 4;
+      glow(x, y - 12, 32, '#2bfb9b', 0.5);
+      circle(x, y, 13, '#69feac9a', 1.5, 0.38);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(i % 2 ? 1 : -1, up * (0.72 + 0.42 * hash2(4, i)));
+      ctx.rotate(sway * 0.052);
+      ctx.lineJoin = ctx.lineCap = 'round';
+      const bone = '#ebedd3',
+        ink = '#12342d';
+      originPoly(
+        [
+          [-5, 1],
+          [-2, -16],
+          [-5, -19],
+          [4, -18],
+          [2, -15],
+          [4, 1],
+        ],
+        bone,
+        ink,
+        1.8,
+      );
+      originPoly(
+        [
+          [-3, -17],
+          [-7, -25],
+          [-5, -29],
+          [7, -28],
+          [5, -18],
+        ],
+        '#c3d9bb',
+        ink,
+        1.5,
+      );
       ctx.beginPath();
-      ctx.moveTo(x, y + 4);
-      ctx.lineTo(x + sway, y - 22 * up);
+      ctx.moveTo(-5, -21);
+      ctx.lineTo(-11, -26);
+      ctx.lineTo(-10, -31);
+      for (let j = 0; j < 4; j++) {
+        const x = j * 4 - 5;
+        const y = -35 + Math.abs(j - 1) * 2 + sway * 0.4;
+        ctx.moveTo(x, -25);
+        ctx.lineTo(x * 1.47, y);
+        ctx.lineTo(x * 1.37 + 2, y - 4);
+        ctx.lineTo(x * 1.37 + 4, y - 2 + sway * 0.46);
+      }
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = ink;
       ctx.stroke();
       ctx.lineWidth = 2;
-      for (let f = -1; f <= 1; f++) {
-        ctx.beginPath();
-        ctx.moveTo(x + sway, y - 22 * up);
-        ctx.lineTo(x + sway + f * 5, y - 32 * up);
-        ctx.stroke();
-      }
+      ctx.strokeStyle = bone;
+      ctx.stroke();
+      ctx.restore();
     }
   },
   // Hallowed ground: a golden ring with runes that turn, light rising from the ground.
@@ -143,13 +294,8 @@ const ZONE_ART = {
   arrows(z) {
     const t = z.age,
       fade = Math.min(1, (z.duration - z.age) * 3);
-    ctx.globalAlpha = fade * 0.15;
-    ctx.fillStyle = '#c7e86b';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, z.radius, z.radius * 0.8, 0, 0, 6.283);
-    ctx.fill();
     ctx.globalAlpha = fade;
-    circle(0, 0, z.radius, '#d8f29a99', 2, 0.8);
+    perimeter(z, z.radius, '#d8f29acc', '#a0e04c20');
     ctx.lineCap = 'round';
     for (let i = 0; i < 28; i++) {
       const flightTime = t * 2.2 - hash2(i, 1);
@@ -158,12 +304,22 @@ const ZONE_ART = {
         a = hash2(i, Math.floor(flightTime)) * 6.283,
         r = Math.sqrt(hash2(i, 5)) * z.radius * 0.92,
         x = Math.cos(a) * r,
-        y = Math.sin(a) * r * 0.8;
+        y = floorY(z, x, Math.sin(a) * r);
       if (cycle < 0.35) {
         // falling
         const h = (1 - (cycle / 0.35) ** 1.55) * 160;
         const px = x - h * 0.25,
           py = y - h;
+        originPoly(
+          [
+            [px - 2, py],
+            [px - 17, py - 74],
+            [px + 2, py],
+          ],
+          '#cbff828c',
+          null,
+        );
+        glow(px, py, 14, '#d6ff6d', 0.65);
         ctx.strokeStyle = '#252232';
         ctx.lineWidth = 4;
         ctx.beginPath();
@@ -229,7 +385,7 @@ const ZONE_ART = {
       ctx.beginPath();
       ctx.arc(0, 0, z.radius * k, 0, 6.283);
       ctx.fill();
-      circle(0, 0, z.radius, '#ffb066', 3);
+      perimeter(z, z.radius, '#ffb066', null, 3);
       const x = -260 * (1 - k * k),
         y = -560 * (1 - k * k);
       fallingStone(ctx, x, y, k, z.radius);
@@ -237,12 +393,10 @@ const ZONE_ART = {
     }
     const heat = Math.min(1, z.duration - z.age);
     ctx.globalAlpha = heat;
-    ctx.fillStyle = '#2a0f0c99';
-    ctx.beginPath();
-    ctx.arc(0, 0, z.radius * 0.75, 0, 6.283);
-    ctx.fill();
-    const blast = (z.age - z.delay) * 3.2;
+    perimeter(z, z.radius * 0.75, '#ff7543ad', '#2a0f0c99', 2, false);
+    const blast = Math.max(0, (z.age - z.delay) * 3.2);
     if (blast < 1) {
+      perimeter(z, z.radius * Math.sqrt(blast), '#fff6b4', null, 11 * (1 - blast) + 1, false);
       for (let j = 0; j < 15; j++) {
         const a = j * 2.4;
         const x = Math.cos(a) * z.radius * blast,
@@ -270,29 +424,57 @@ const ZONE_ART = {
         r = z.radius * 0.7 * Math.sqrt((i + 0.5) / 16),
         f = 0.5 + 0.5 * Math.sin(state.time * 9 + i * 1.7),
         x = Math.cos(a) * r,
-        y = Math.sin(a) * r;
-      ctx.globalAlpha = heat * 0.9;
-      originPoly(
-        [
-          [x - 7, y + 4],
-          [x + Math.sin(state.time * 7 + i) * 4, y - 12 - f * 16],
-          [x + 7, y + 4],
-        ],
-        i % 3 ? '#ff8a3c' : '#ffd166',
-        null,
-      );
+        y = floorY(z, x, Math.sin(a) * r);
+      ctx.globalAlpha = heat;
+      const dx = Math.sin(state.time * 7 + i) * 8,
+        h = 15 + f * 23;
+      glow(x, y - 6, 22, '#ff620b', 0.66);
+      for (const scale of [1, 0.53]) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+        ctx.beginPath();
+        ctx.moveTo(-8, 0);
+        ctx.bezierCurveTo(-14, -12, dx + 4, -18, dx, -h);
+        ctx.quadraticCurveTo(9, -16, 9, 0);
+        ctx.quadraticCurveTo(1, 8, -8, 0);
+        ctx.fillStyle = scale === 1 ? '#f7612c' : '#ffe680';
+        ctx.fill();
+        ctx.restore();
+      }
     }
   },
   smoke(z) {
     const fade = Math.min(1, z.age * 4) * Math.min(1, (z.duration - z.age) * 1.5);
-    for (let i = 0; i < 16; i++) {
-      const a = i * 2.39996 + state.time * 0.25,
-        r = z.radius * 0.8 * Math.sqrt((i + 0.5) / 16);
-      ctx.globalAlpha = fade * 0.34;
-      ctx.fillStyle = i % 3 ? '#4b3d66' : '#7b659d';
+    ctx.globalAlpha = fade;
+    perimeter(z, z.radius, '#c181ffb9', '#1d0a398c');
+    for (let i = 0; i < 15; i++) {
+      const t = (z.age * 0.61 + i * 0.37) % 1,
+        a = i * 2.4 + z.age * 0.39,
+        r = z.radius * (0.27 + 0.62 * hash2(i, 2));
+      const x = Math.cos(a) * r,
+        y = floorY(z, x, Math.sin(a) * r);
+      ctx.save();
+      ctx.translate(x, y - 42 * t);
+      ctx.globalAlpha = fade * Math.sin(t * Math.PI);
+      const drift = Math.sin(t * 5 + i) * 20;
       ctx.beginPath();
-      ctx.arc(Math.cos(a) * r, Math.sin(a) * r * 0.85, 34 + Math.sin(state.time * 1.5 + i) * 8, 0, 6.283);
+      ctx.moveTo(-31, 0);
+      ctx.bezierCurveTo(12 + drift, 0, 2, -28, drift + 25, -32);
+      ctx.bezierCurveTo(drift, -22, 34, 15, -31, 0);
+      ctx.fillStyle = i % 3 ? '#45216a9c' : '#9a5cc6a2';
       ctx.fill();
+      glow(drift + 20, -26, 13, '#cf66ff', 0.68);
+      originPoly(
+        [
+          [drift + 22, -30],
+          [drift + 20, -24],
+          [drift + 18, -26],
+        ],
+        '#ffe8ff',
+        null,
+      );
+      ctx.restore();
     }
   },
 };
@@ -313,6 +495,19 @@ export function drawMinions(visible) {
     const at = z ? project(m.x, m.y, z) : m;
     if (!visible(at.x, at.y, 40)) continue;
     if (m.kind === 'wolf') {
+      if (m.hunt > 0) {
+        ctx.save();
+        ctx.translate(at.x, at.y + 6);
+        const pulse = 0.5 + 0.5 * Math.sin(state.time * 10);
+        ctx.globalAlpha = Math.min(0.9, m.hunt);
+        circle(0, 0, 22 + pulse * 3, '#cbff74', 1.6, 0.45);
+        ctx.scale(Math.cos(m.face) < 0 ? -1 : 1, 1);
+        for (let i = 0; i < 3; i++) {
+          ctx.fillStyle = ['#eeffbf', '#b6ff77', '#7bd948'][i];
+          ctx.fillRect(-27 - i * 4 + 6 * pulse, -6 - i * 5, 12 - i * 2, 1.6);
+        }
+        ctx.restore();
+      }
       drawCompanionWolf(z ? { ...m, ...at } : m, Math.cos(m.face) < 0 ? -1 : 1);
       continue;
     }
@@ -404,14 +599,31 @@ export function drawAbilityFx(visible) {
       r = f.radius;
     ctx.save();
     ctx.translate(at.x, at.y);
+    if (shadeArts[f.style]) {
+      shadeArts[f.style](f, k);
+      ctx.restore();
+      continue;
+    }
     ctx.globalAlpha = 1 - k;
     if (f.style === 'fork') {
       const dy = f.z || f.endZ ? project(f.x + f.dx, f.y + f.dy, f.endZ).y - at.y : f.dy;
       ctx.lineJoin = 'round';
+      const shadow = f.color === '#cd76ff' || f.color === '#cd8bff';
+      if (shadow) {
+        const x = f.dx,
+          y = dy;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(x * 0.5 - y * 0.14, y * 0.5 + x * 0.14, x, y);
+        ctx.quadraticCurveTo(x * 0.5 - y * 0.06, y * 0.5 + x * 0.06, 0, 0);
+        ctx.fillStyle = '#7827c8ad';
+        ctx.fill();
+        glow(x, y, 34, '#ab57fe', 0.8);
+      }
       ctx.beginPath();
       ctx.moveTo(0, 0);
       for (let i = 1; i < 11; i++) {
-        const z = Math.sin(i * 37 + k * 12) * 10;
+        const z = shadow ? 0 : Math.sin(i * 37 + k * 12) * 10;
         ctx.lineTo((f.dx * i) / 11 + z, (dy * i) / 11 - z);
       }
       ctx.lineTo(f.dx, dy);
@@ -447,6 +659,8 @@ export function drawAbilityFx(visible) {
         ctx.lineWidth = 1.5;
         ctx.stroke();
       }
+    } else if (f.style === 'cleave' && f.finisher) {
+      slam(f, k);
     } else if (f.style === 'cleave') {
       ctx.rotate(f.face);
       const from = -1.2 * f.side,
@@ -455,7 +669,11 @@ export function drawAbilityFx(visible) {
       ctx.arc(0, 0, r, from, to, f.side < 0);
       ctx.arc(0, 0, r * 0.5, to, from, f.side > 0);
       ctx.closePath();
-      ctx.fillStyle = '#ffce9b55';
+      const heat = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, r);
+      heat.addColorStop(0, '#e93f1200');
+      heat.addColorStop(0.74, '#ff723499');
+      heat.addColorStop(1, '#ffe4a9');
+      ctx.fillStyle = heat;
       ctx.fill();
       ctx.strokeStyle = '#fff0d8';
       ctx.lineWidth = 4;
@@ -465,6 +683,7 @@ export function drawAbilityFx(visible) {
       const reach = r * 0.94,
         x = Math.cos(to) * reach,
         y = Math.sin(to) * reach;
+      glow(x, y, 29, '#ffd363', 0.84);
       for (let j = 0; j < 7; j++) {
         const a = to + (j - 3) * 0.23,
           d = k * (14 + j * 2.3);
@@ -476,15 +695,36 @@ export function drawAbilityFx(visible) {
         ctx.stroke();
       }
     } else if (f.style === 'charge') {
-      ctx.rotate(f.face);
+      const dx = r * Math.cos(f.face),
+        dy = floorY(f, dx, r * Math.sin(f.face));
+      ctx.rotate(Math.atan2(dy, dx));
+      const run = Math.hypot(dx, dy);
       for (let i = -2; i <= 2; i++) {
-        ctx.fillStyle = i % 2 ? '#ffb36b88' : '#fff0d899';
-        ctx.fillRect(r * k * 0.6, i * 9 - 2, r * (1 - k * 0.6), 3);
+        const back = run * (k * 0.62 + 0.062 * Math.abs(i));
+        originPoly(
+          [
+            [back, i * 14],
+            [run, i * 6 - 4],
+            [run, i * 6 + 4],
+          ],
+          i % 2 ? '#ff8a31bc' : '#ffeec1ac',
+          null,
+        );
+      }
+      ctx.translate(run, 0);
+      for (const d of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(-34, d * (26 + k * 44));
+        ctx.quadraticCurveTo(36, d * 18, 12, 0);
+        ctx.strokeStyle = '#fff4ce';
+        ctx.lineWidth = 4 * (1 - k) + 1;
+        ctx.stroke();
       }
     } else if (f.style === 'harvest') {
       ctx.strokeStyle = '#7dffb4';
       ctx.lineWidth = 4 * (1 - k) + 1;
-      for (const [x, y] of f.to) {
+      for (const [x, ty, tz] of f.to) {
+        const y = ty + (f.z || 0) - (tz ?? supportAt(x, ty, f));
         ctx.beginPath();
         ctx.moveTo(x - f.x, y - f.y);
         ctx.quadraticCurveTo((x - f.x) * 0.5 + 24, (y - f.y) * 0.5 - 40, 0, -12);
@@ -492,6 +732,7 @@ export function drawAbilityFx(visible) {
         const px = (1 - k) * (x - f.x + 48 * k),
           py = (1 - k) * (y - f.y - 80 * k) - 12 * k * k;
         ctx.beginPath();
+        glow(px, py, 19, '#78ffa7', 0.85);
         ctx.arc(px, py, 5, 0, 6.284);
         ctx.fillStyle = '#f0ffe9';
         ctx.fill();
@@ -499,30 +740,73 @@ export function drawAbilityFx(visible) {
       circle(0, 0, r * (1 - k), '#83e9a1', 2);
     } else if (f.style === 'frost') {
       const reach = r * (0.25 + 0.75 * Math.sqrt(k));
-      ctx.fillStyle = '#bdefff30';
-      ctx.beginPath();
-      ctx.arc(0, 0, reach, 0, 6.283);
-      ctx.fill();
-      circle(0, 0, reach, '#d9f7ff', 4);
-      for (let i = 0; i < 16; i++) {
-        const a = (i * Math.PI) / 8,
-          x = Math.cos(a) * reach * 0.82,
-          y = Math.sin(a) * reach * 0.82,
-          s = 8 + 12 * (1 - k);
-        originPoly(
-          [
-            [x - 5, y + 4],
-            [x, y - s],
-            [x + 5, y + 4],
-          ],
-          i % 2 ? '#8ce8ff' : '#f0fdff',
-          null,
-        );
+      perimeter(f, reach, '#d9f7ff', '#8cccff37', 4, false);
+      for (let j = 0; j < 22; j++) {
+        const a = (tau * j) / 22,
+          x = Math.cos(a) * reach * 0.85,
+          y = floorY(f, x, Math.sin(a) * reach * 0.85);
+        const lift = Math.sin(Math.PI * Math.sqrt(k));
+        spire(x, y, (18 + hash2(j, 3) * 44) * lift, Math.cos(a) * lift * 22, true);
       }
     } else {
       const color = f.holy ? '#fff0a8' : { arcane: '#8fdcff', raise: '#83e9a1', shout: '#ffd08a' }[f.style] || '#ffffff';
       circle(0, 0, r * (0.3 + 0.7 * k), color, 5 * (1 - k) + 1);
       circle(0, 0, r * k * 0.7, color + '88', 2);
+      if (['raise', 'arcane', 'shout'].includes(f.style)) {
+        const arcane = f.style === 'arcane',
+          shout = f.style === 'shout';
+        const reach = r * (0.3 + 0.7 * k);
+        for (let i = 0; i < 10; i++) {
+          const angle = (tau * i) / 10 + (arcane ? k * 2 : 0);
+          const x = Math.cos(angle) * reach,
+            y = Math.sin(angle) * reach;
+          ctx.save();
+          ctx.translate(x, y);
+          if (arcane) {
+            ctx.rotate(angle + k * 4);
+            glow(0, 0, 25, '#84e2ff', 0.7);
+            originPoly(
+              [
+                [-10, 0],
+                [0, -6],
+                [10, 0],
+                [0, 6],
+              ],
+              '#7073f2',
+              '#e2ffff',
+              2,
+            );
+          } else if (shout) {
+            ctx.rotate(angle);
+            originPoly(
+              [
+                [-12, -8],
+                [4, 0],
+                [-12, 8],
+                [-4, 0],
+              ],
+              '#ffbe50',
+              '#ffe4a8',
+              1,
+            );
+          } else {
+            const h = k * 72;
+            glow(0, -h, 21, '#45ffba', 0.84);
+            originPoly(
+              [
+                [-6, -h],
+                [0, -h - 12],
+                [6, -h],
+                [0, 6],
+              ],
+              '#87ffb69c',
+              '#dcfff2',
+              1,
+            );
+          }
+          ctx.restore();
+        }
+      }
       if (f.holy) {
         // Holy Light: a pillar of light and rays falling on the caster.
         ctx.globalAlpha = (1 - k) * 0.55;

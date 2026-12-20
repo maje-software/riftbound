@@ -1,4 +1,5 @@
 // Canvas world projection. The game already applies zoom and camera translation to the world drawing context.
+import { nearbyRims } from '../world/scarps.js';
 import { contains, surfaces, surfaceAt, surfaceZ, isDeck, inTrialBounds, terrainZ, ledgeAt } from '../world/elevation.js';
 export const project = (x, y, z = 0) => ({ x, y: y - z });
 export function worldToScreen(x, y, z = 0, cam = { x: 0, y: 0 }, zoom = 1) {
@@ -13,11 +14,22 @@ export function supportHeight(a) {
 // The input here has already been converted from CSS pixels to the camera's world plane.
 // In overlapping regions the lower path remains selectable from below, even through the deck.
 export function pickGround(x, y, a) {
-  if (!inTrialBounds(x, y, 150) || x < 34050) {
+  if (!inTrialBounds(x, y, 150) || x < 66950) {
     // A fixed point inverts v = y - ground(x,y). Grades stay below .45.
     // A tower is discontinuous. Prefer its level roof when aiming from the roof.
     const crown = a && ledgeAt(a.x, a.y);
     if (crown && ledgeAt(x, y + crown.z) === crown) return { x, y: y + crown.z };
+    // A scarp has a steep but monotone front. Bisection stays stable even when a fixed point would oscillate.
+    if (nearbyRims(x, y) && !crown) {
+      let low = y,
+        high = y + 280;
+      for (let i = 0; i < 18; i++) {
+        const mid = (low + high) / 2;
+        if (mid - terrainZ(x, mid) < y) low = mid;
+        else high = mid;
+      }
+      return { x, y: (low + high) / 2 };
+    }
     let v = y;
     for (let i = 0; i < 10; i++) {
       const next = y + terrainZ(x, v);

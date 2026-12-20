@@ -1,7 +1,9 @@
 // An active skill for each leading talent tree. All share one cooldown, even after changing specialisation.
+import { smashArea } from '../world/breakables.js';
+import { cue } from './cues.js';
 import { canReach, heightOf, spaceDistance } from '../combat/altitude.js';
 import { player as a, state } from '../core/state.js';
-import { toast, burst, gameSfx } from '../core/events.js';
+import { toast, burst } from '../core/events.js';
 import { specOf, spentIn, talentGives } from './talents.js';
 import { aimPoint, foesNear, flashFx, strike, slow, stun, poison, push } from './strike.js';
 import { dismount } from './mounts.js';
@@ -13,7 +15,7 @@ import { voidEncounter } from '../encounters/null.js';
 
 export const arts = {
   arms: ['Sundering Arc', 'Cleave nearby enemies. Double damage below 35% health.', 6, 180],
-  fury: ['Battle Trance', 'Strike nearby enemies and shorten basic attack cooldowns for 7s.', 5, 160],
+  fury: ['Battle Trance', 'Strike nearby enemies. Cleave recovers in 30% less time for 7s.', 5, 160],
   guardian: ['Iron Bastion', 'Stun nearby enemies and take 22% less damage for 6s.', 1, 158],
   death: ['Soul Harvest', 'Rot enemies under the cursor for 5s and recover up to 25 Ember.', 11, 150, true],
   legion: ['Grave Call', 'Raise two wraiths for 7s and slow foes at your cursor.', 19, 110, true],
@@ -61,6 +63,7 @@ export function unleash() {
     { x, y } = centre,
     power = a.shotDamage;
   if (target && !canReach(a, centre)) return toast('TERRAIN BLOCKS THE CAST');
+  if (id === 'fire') smashArea(centre, r, 2, true);
   let group = foesNear(x, y, r, false, centre);
   if (id === 'marksmanship' || id === 'arcane') group = group.filter((t) => canReach(a, t));
   if (id === 'marksmanship' && !group.length) return toast('AIM NEAR A FOE');
@@ -147,6 +150,6 @@ export function unleash() {
   }
   flashFx('crest', x, y, r, 0.71, { color, arms: id === 'fire' ? 12 : id === 'frost' ? 6 : id === 'holy' ? 4 : 8 });
   burst(x, y, color, 21);
-  gameSfx(target ? 'iceSpike' : 'slam');
+  cue(6);
   toast(name.toUpperCase());
 }

@@ -57,7 +57,7 @@
   color: #bbceda;
 }
 .forgeBook .threads .unlocked,
-#characterStats .unlocked {
+#kitBonus .unlocked {
   color: #a8e4a3;
 }
 .forgeBook .oldEmber {
@@ -99,7 +99,11 @@
   opacity: 0.8;
   filter: saturate(0.45);
 }
-#characterStats .orderNote {
+#kitBonus .orderNote {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  margin-top: 10px;
   grid-column: 1/-1;
   text-align: left;
   border-top: 1px solid #9c876554;
@@ -107,20 +111,8 @@
   color: #c6d2de;
   font: 13px/1.4 Georgia;
 }
-#characterStats .orderNote strong {
+#kitBonus .orderNote strong {
   color: #ffdf9d;
-}
-#characterPanel .gear-slot:after {
-  top: unset;
-  bottom: 1px;
-  background: #091421da;
-  padding: 1px 4px;
-  border-radius: 2px;
-  font: 11px Georgia;
-  z-index: 1;
-}
-#characterPanel .gear-slot.empty:after {
-  background: transparent;
 }
 @media (max-width: 650px) {
   #frontPanel .forgeItem button {
@@ -129,14 +121,6 @@
     padding: 7px 3px;
   }
 }
-#characterPanel .gear-slot:after,
-#characterPanel .gear-slot.empty:after {
-  font-size: 10px;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-  max-width: 72px;
-  line-height: 14px;
-}
 #frontPanel .forgeItem .relicIcon {
   position: relative;
 }
@@ -144,4 +128,368 @@
   width: 310px;
   max-width: min(310px, calc(100vw - 24px));
   line-height: 1.42;
+}
+
+/* The equipment chamber. Keep the hand pair under the figure even on tall, narrow windows. */
+#characterPanel {
+  --chamber: clamp(302px, 62vh, 448px);
+  --socket: clamp(42px, 8.6vh, 64px);
+  --gutter: 15px;
+  padding: 9px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+#characterPanel .character-card.inventory-card {
+  width: min(100%, 832px);
+  max-height: 100%;
+  padding: 0 var(--gutter) var(--gutter);
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #967044 #0c1421;
+  background: radial-gradient(ellipse at top, #2a3948, #131e2c 62%, #0c121e);
+}
+#characterPanel .inventory-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 3px;
+  margin: 0;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: linear-gradient(110deg, #162232, #283847 50%, #162232);
+}
+.kit-title {
+  min-width: 0;
+}
+#kitName {
+  margin: 0;
+  color: #ffe2a0;
+  text-shadow: 0 2px 3px #000;
+  font: 700 23px/1.15 var(--title);
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+#originSummary {
+  font: 700 14px var(--label);
+  letter-spacing: 0.06em;
+  color: #c3d8e7;
+  text-transform: uppercase;
+}
+.kit-level {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 43px;
+  height: 43px;
+  border-radius: 50%;
+  color: #fff0b6;
+  font: 700 21px var(--title);
+  background: radial-gradient(circle at top, #42718a, #0c1d2c 85%);
+  border: 2px solid #e6bd77;
+  box-shadow:
+    inset 0 0 0 2px #111825,
+    0 0 0 2px #0c131c,
+    0 0 0 3px #a47c46;
+}
+#characterPanel :is(#closeCharacter, #kitBag) {
+  font: 700 14px var(--label);
+  padding: 8px 16px;
+  white-space: nowrap;
+}
+#kitBag {
+  margin-left: auto;
+}
+.kit-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 31%;
+  gap: var(--gutter);
+}
+#gearLayout {
+  height: var(--chamber);
+  position: relative;
+  display: grid;
+  grid-template-columns: 18% minmax(0, 1fr) 18%;
+  grid-template-rows: 78% 22%;
+  border: 1px solid #a58458;
+  box-shadow: 0 0 0 3px #07101d;
+  border-radius: 3px;
+  isolation: isolate;
+}
+.kit-scene,
+#gearLayout:before {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  z-index: -1;
+}
+#gearLayout:before {
+  content: '';
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, #050914ca, transparent 26% 74%, #050914ca);
+  box-shadow:
+    inset 0 0 0 3px #08131e,
+    inset 0 0 0 4px #debd8055,
+    inset 0 0 22px #000;
+}
+.human-silhouette {
+  position: absolute;
+  inset: 2% 12% 21%;
+  pointer-events: none;
+}
+#paperDoll {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 6px #070d1dcc);
+}
+.gear-column,
+.weapon-pair {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+}
+.gear-column {
+  grid-row: 1/3;
+  flex-direction: column;
+}
+.right-gear {
+  grid-column: 3;
+}
+.weapon-pair {
+  grid-area: 2/2;
+  align-self: end;
+  justify-content: center;
+  gap: clamp(15px, 3vw, 38px);
+  padding-bottom: 9px;
+}
+.gear-slot {
+  display: grid;
+  flex: none;
+  place-items: center;
+  position: relative;
+  width: var(--socket);
+  height: var(--socket);
+  margin-bottom: 18px;
+  padding: 3px;
+  border: 2px solid var(--gear-rim);
+  background: linear-gradient(155deg, #354257, #0d1722 76%);
+  box-shadow:
+    0 0 0 2px #0d121b,
+    inset 0 0 0 1px #070e19,
+    0 2px 14px -4px var(--gear-rim);
+  cursor: help;
+  transition: box-shadow 0.15s;
+}
+.gear-slot:is(:hover, :focus-visible) {
+  box-shadow: 0 0 12px #efbd68;
+}
+.gear-slot .item-icon,
+.gear-slot .relicIcon {
+  width: 100%;
+  height: 100%;
+  box-shadow: none;
+}
+.gear-slot.empty .item-icon {
+  filter: grayscale(1);
+  opacity: 0.42;
+  mix-blend-mode: luminosity;
+}
+.gear-slot:after {
+  content: attr(data-label);
+  position: absolute;
+  top: calc(100% + 4px);
+  font: 700 13px/15px var(--label);
+  color: #ffe4a9;
+  white-space: nowrap;
+  letter-spacing: 0.025em;
+  text-shadow:
+    0 1px 3px #000,
+    0 1px 3px #000;
+}
+.gear-slot.empty:after {
+  color: #c3d2de;
+}
+#characterStats {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  background: #0c1723c9;
+  border: 1px solid #6b593f;
+}
+#characterStats section {
+  flex: auto;
+  display: flex;
+  flex-direction: column;
+}
+#characterStats h3 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font: 700 16px/1.5 var(--title);
+  color: #ffda95;
+  margin: 0;
+}
+#characterStats h3:before,
+#characterStats h3:after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, transparent, #cb9c54);
+}
+#characterStats h3:after {
+  transform: rotate(180deg);
+}
+.char-stat {
+  flex: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 1px 8px;
+  font:
+    14px/1.25 Georgia,
+    serif;
+  letter-spacing: normal;
+  text-transform: none;
+  color: #d4dfec;
+  cursor: help;
+  text-align: left;
+}
+.char-stat:nth-child(even) {
+  background: #9ec6db0c;
+}
+.char-stat:is(:hover, :focus-visible) {
+  background: #7a61343d;
+}
+.char-stat b {
+  font: 700 17px/1 var(--label);
+  color: #ffe6ab;
+  margin-left: auto;
+}
+.char-stat[data-stat='vitality'] b {
+  color: #a6ed98;
+}
+.char-stat[data-stat='attack'] b {
+  color: #ffb079;
+}
+.char-stat[data-stat='defense'] b {
+  color: #97d4ff;
+}
+@media (max-width: 830px), (max-height: 590px) {
+  #characterPanel {
+    --gutter: 9px;
+    --socket: min(8.2vw, clamp(41px, 8.7vh, 58px));
+  }
+  #characterPanel .inventory-head {
+    padding: 7px 3px;
+  }
+  #characterStats {
+    gap: 2px;
+    padding: 5px;
+  }
+  .char-stat {
+    padding: 1px 4px;
+    font-size: 13px;
+  }
+  .char-stat b {
+    font-size: 15px;
+  }
+}
+@media (max-width: 670px) {
+  #characterPanel {
+    --chamber: clamp(279px, 44vh, 385px);
+    --socket: min(12.5vw, clamp(39px, 6.2vh, 55px));
+    padding: 6px;
+  }
+  .kit-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #characterStats {
+    display: grid;
+    grid-template-columns: 1fr 1.1fr;
+    gap: 6px;
+  }
+  #characterStats section {
+    justify-content: start;
+  }
+  #characterStats h3 {
+    font-size: 14px;
+  }
+  .char-stat {
+    flex: none;
+    padding: 2px;
+    min-height: 23px;
+    font-size: 12px;
+    gap: 2px;
+  }
+  .char-stat b {
+    font-size: 14px;
+  }
+  .gear-slot:after {
+    font-size: 11px;
+  }
+  .human-silhouette {
+    inset: 3% 14% 24%;
+  }
+  #characterPanel .inventory-head {
+    gap: 9px;
+  }
+  #kitName {
+    font-size: 18px;
+  }
+  .kit-level {
+    width: 34px;
+    height: 34px;
+    font-size: 18px;
+  }
+  #originSummary {
+    font-size: 12px;
+  }
+  #characterPanel :is(#closeCharacter, #kitBag) {
+    font-size: 13px;
+    padding: 8px;
+  }
+}
+@media (max-height: 444px) and (min-width: 671px) {
+  #characterPanel {
+    --chamber: 278px;
+    --socket: 41px;
+    padding: 4px;
+  }
+  #characterPanel .inventory-head {
+    padding: 4px;
+  }
+  #kitName {
+    font-size: 17px;
+  }
+  #characterStats h3 {
+    font-size: 13px;
+  }
+  .char-stat {
+    font-size: 12px;
+  }
+  #characterPanel :is(#closeCharacter, #kitBag) {
+    padding: 6px 10px;
+  }
+  .gear-slot:after {
+    font-size: 11px;
+  }
+  .human-silhouette {
+    inset: 3% 14% 24%;
+  }
+}
+@media (max-width: 440px) {
+  #kitBag span,
+  #closeCharacter span {
+    display: none;
+  }
 }

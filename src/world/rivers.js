@@ -1,4 +1,6 @@
 // Rivers and bridges: their course, what is water, and the way across. Same on every map. Drawn by render/rivers.js.
+import { chasmRoute } from './chasms.js';
+import { passRoute } from './scarps.js';
 import { far } from '../core/constants.js';
 
 const SPACING = 30; // distance between two points of a river or road
@@ -142,6 +144,21 @@ for (const river of rivers) {
   for (const at of river.bridges) span(river, at);
 }
 for (const river of rivers) for (const at of river.later || []) span(river, at);
+// Footbridges on the long stretches between highways. Append them so the road spans retain their IDs.
+for (const [river, x, y] of [
+  [0, 6470, 3850],
+  [0, 5940, 9060],
+  [0, 5850, 10420],
+  [0, 5840, 12540],
+  [1, 1730, 4210],
+  [1, 3130, 4710],
+  [1, 4630, 5270],
+  [2, 12900, 2350],
+  [2, 12700, 4370],
+  [2, 12620, 6520],
+  [2, 12650, 9570],
+])
+  span(rivers[river], [far(x), far(y)]);
 // The two ends of a bridge, `beyond` further out on land.
 export function bridgeEnds(b, beyond = 0) {
   return [-1, 1].map((s) => ({ x: b.x + b.ax * s * (b.long + beyond), y: b.y + b.ay * s * (b.long + beyond) }));
@@ -188,10 +205,11 @@ function waterBetween(a, b) {
 }
 // Where to walk to reach `to`: straight there, or over the best bridge when a river is in the way.
 export function wayTo(from, to) {
-  if (!waterBetween(from, to)) return to;
+  // A fracture can cut the approach to a bridge as well as the direct path.
+  if (!waterBetween(from, to)) return passRoute(from, chasmRoute(from, to));
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y),
     detour = (b) => dist(from, b) + dist(b, to),
     best = bridges.reduce((a, b) => (detour(b) < detour(a) ? b : a)),
     [near, far] = bridgeEnds(best, 20).sort((a, b) => dist(b, to) - dist(a, to));
-  return waterBetween(from, far) ? near : far;
+  return passRoute(from, chasmRoute(from, waterBetween(from, far) ? near : far));
 }

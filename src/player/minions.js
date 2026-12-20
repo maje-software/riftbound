@@ -60,6 +60,7 @@ export function updateMinions(dt) {
     asPlayer(slot, () => {
       const kind = KINDS[m.kind],
         home = m.id * 2.39996;
+      if (m.hunt > 0) m.hunt = Math.max(0, m.hunt - dt);
       m.hitIn = Math.max(0, m.hitIn - dt);
       m.swing = Math.max(0, m.swing - dt);
       if (spaceDistance(m, player) > 900) placeNear(m, player.x, player.y, Math.cos(home) * 45, Math.sin(home) * 45);
@@ -71,12 +72,12 @@ export function updateMinions(dt) {
         d = goal === t ? spaceDistance(m, t) : planar,
         stop = goal === t ? (t.r || 18) + m.r + 6 : 10;
       if (d > stop + 0.5) {
-        const step = Math.min(planar, d - stop, kind.speed * dt);
+        const step = Math.min(planar, d - stop, kind.speed * dt * (m.hunt > 0 ? 1.5 : 1));
         moveEntity(m, ((gx - m.x) / planar) * step, ((gy - m.y) / planar) * step);
         m.walk += step * 0.12;
         m.face = Math.atan2(gy - m.y, gx - m.x);
       } else if (goal === t && t && m.hitIn <= 0 && canReach(m, t, 'melee')) {
-        m.hitIn = kind.every;
+        m.hitIn = kind.every / (m.hunt > 0 ? 1.5 : 1);
         m.swing = 0.22;
         strike(t, m.damage * (1 + talentGives('minion', slotById(m.pid)?.avatar || player) / 100), 2);
       }

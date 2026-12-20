@@ -1,8 +1,9 @@
 // Animated surf, scree, gulls, and two small wilderness regions. The atlas uses simplified peak silhouettes.
 import { roadLife } from './caravan.js';
+import { gates, nightRoad } from './veil.js';
 import { paintSummit } from './highlands.js';
 import { W, H, cam, ctx } from './canvas.js';
-import { SOUTHLANDS, world, OVERWORLD_WIDTH as width } from '../core/constants.js';
+import { world, OVERWORLD_WIDTH as width } from '../core/constants.js';
 import { hash2 } from '../core/math.js';
 import { drawShore, seaChart } from './tidewater.js';
 import { peaks, districts, districtAt } from '../world/relief.js';
@@ -12,118 +13,6 @@ import { glow } from './landscape.js';
 import { depthSource } from './depth.js';
 import { drawIsleLand } from './homelands.js';
 const visible = (x, y, r) => x + r > cam.x && x - r < cam.x + W && y + r > cam.y && y - r < cam.y + H;
-const poly = (g, c, pts) => {
-  g.fillStyle = c;
-  g.beginPath();
-  for (const p of pts) g.lineTo(...p);
-  g.closePath();
-  g.fill();
-};
-function crag(g, x, y, r, v) {
-  g.save();
-  g.translate(x, y);
-  const bias = Math.sin(x * 0.133 + y * 0.511);
-  g.scale(r * (bias < -0.45 ? -1 : 1) * (0.97 + 0.12 * bias), r * (1 + 0.35 * bias));
-  if (bias > 0.42) {
-    for (const sign of [-1, 1]) {
-      const X = sign * 0.57,
-        tip = -1.6 + sign * bias * 0.58;
-      poly(g, '#252839', [
-        [X - 0.64, 0.16],
-        [X + 0.12, tip],
-        [X + 0.68, 0.16],
-      ]);
-      poly(g, '#737488', [
-        [X - 0.63, 0.14],
-        [X + 0.12, tip],
-        [X - 0.09, -0.2],
-      ]);
-    }
-  }
-  // Ashfall Vale's peaks smoulder: a glowing ember crown instead of snow. No snow anywhere in the Southern Reaches.
-  const ashen = y > SOUTHLANDS && x > 5000 && x < 12000,
-    snowy = y < SOUTHLANDS && ((x > 17300 && x < 22650) || y < 2850 || v > 0.68);
-  const apex = (v - 0.5) * 0.53,
-    top = -1.26 - v * 0.31;
-  g.fillStyle = '#08111e66';
-  g.beginPath();
-  g.ellipse(0.28, 0.14, 1.22, 0.88, 0.28, 0, 6.283);
-  g.fill();
-  poly(g, '#252839', [
-    [-1.19, 0.33],
-    [-0.74, -0.76],
-    [apex, top - 0.04],
-    [0.61, -0.98],
-    [1.21, 0.46],
-    [0.37, 0.99],
-    [-0.48, 0.9],
-  ]);
-  poly(g, '#45495a', [
-    [-1.09, 0.34],
-    [-0.72, -0.72],
-    [apex, top],
-    [0.58, -0.93],
-    [1.15, 0.45],
-    [0.47, 0.74],
-    [0.35, 0.91],
-    [-0.44, 0.81],
-  ]);
-  poly(g, '#707375', [
-    [apex, top],
-    [-0.05, -0.25],
-    [-0.42, 0.24],
-    [-0.48, 0.73],
-    [-1.07, 0.35],
-    [-0.68, -0.7],
-  ]);
-  poly(g, '#a9987b', [
-    [apex, top],
-    [-0.29, -0.49],
-    [-0.61, -0.24],
-    [-0.76, 0.33],
-    [-1.05, 0.33],
-    [-0.66, -0.68],
-  ]);
-  poly(g, '#313442', [
-    [apex, top],
-    [0.42, -0.47],
-    [0.7, -0.19],
-    [1.16, 0.43],
-    [0.63, 0.18],
-    [0.39, 0.8],
-    [0.19, 0.42],
-  ]);
-  if (snowy)
-    poly(g, '#c1d6e0', [
-      [apex, top],
-      [-0.66, -0.7],
-      [-0.45, -0.79],
-      [-0.38, -0.52],
-      [-0.13, -0.78],
-      [0.03, -0.53],
-      [0.19, -0.83],
-      [0.53, -0.7],
-      [0.6, -0.89],
-    ]);
-  if (ashen)
-    poly(g, '#5a2a20', [
-      [apex, top],
-      [-0.66, -0.7],
-      [-0.45, -0.79],
-      [-0.13, -0.78],
-      [0.19, -0.83],
-      [0.6, -0.89],
-    ]);
-  poly(g, snowy ? '#fffbeb' : ashen ? '#ff7a36' : '#cab695', [
-    [apex, top],
-    [-0.64, -0.71],
-    [-0.41, -0.94],
-    [-0.36, -0.73],
-    [-0.14, -1.01],
-    [0.04, -0.87],
-  ]);
-  g.restore();
-}
 function district(g, o, map) {
   if (o.id === 'ember' && !map) return; // the starting area has its own looks (render/emberwatch.js)
   if (o.home) return; // the homelands' camps look like the regions around them (the Southern Reaches)
@@ -208,7 +97,7 @@ function district(g, o, map) {
 // land(g): paints the atlas's land inside the current clip (render/minimap.js), for the isles.
 export function reliefAtlas(g, land) {
   for (const o of districts) district(g, o, true);
-  for (const { x, y, r, seed } of peaks) crag(g, x, y, r * 1.37, seed);
+  for (const p of peaks) paintSummit(g, p, true);
   seaChart(g);
   drawIsleLand(g, land);
 }
@@ -216,15 +105,17 @@ const drawPeak = (p) => paintSummit(ctx, p);
 // Runs once at startup, called by main.js: mountains are drawn in the depth-sorted pass (render/depth.js), by their foot.
 // Nothing stands inside one (world/passes.js), so whatever is drawn after a mountain really stands in front of it.
 export function setupWilds() {
+  depthSource(gates);
   depthSource(roadLife);
   depthSource((add) => {
-    for (const p of peaks) if (visible(p.x, p.y, p.r * 2)) add(p.y, drawPeak, p);
+    for (const p of peaks) if (visible(p.x, p.y, p.r * 2.3 + 225)) add(p.y, drawPeak, p);
   });
 }
 export function drawRelief() {
   for (const o of districts) district(ctx, o, false);
   drawShore(ctx);
   drawIsleLand(ctx);
+  nightRoad();
 }
 // Flocks fly fixed paths through the world (never with the camera): each cell of the map may hold one flock that
 // crosses it in its own direction and rhythm. fn(x, y, angle, seed) gets the leader of every flock near the view.

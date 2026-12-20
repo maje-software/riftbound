@@ -1,4 +1,5 @@
 // Queue of player actions (cast, dash, buy...) and the switch that applies them.
+import { torch } from '../world/breakables.js';
 import { syncSupport } from '../world/elevation.js';
 import { mapJump } from '../player/mapJump.js';
 import { useArt } from '../player/armory.js';
@@ -51,6 +52,9 @@ function applyAction(a) {
       break;
     case 'dash':
       dash(a.allowSkip !== false);
+      break;
+    case 'torch':
+      torch();
       break;
     case 'interact':
       interact();

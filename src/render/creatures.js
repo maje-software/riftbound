@@ -6,7 +6,8 @@ import { fightOf } from '../encounters/fights.js';
 import { drawGateGuard } from '../encounters/gate.draw.js';
 import { ctx } from './canvas.js';
 import { encounterArt } from './encounterArt.js';
-import { terrainCanvas } from './ground.js';
+import { piece, motion, ink, ivory } from './foeRig.js';
+import { line, oval } from './horses.js';
 import { drawRealmMob } from './realmMobs.js';
 import { shadowSprite } from './trees.js';
 
@@ -35,16 +36,14 @@ function cowOval(x, y, rx, ry, fill, rot = 0, width = 1.6) {
   }
 }
 export function drawCow(cow) {
-  const t = state.time + cow.phase,
-    moving = cow.lastX !== undefined && Math.hypot(cow.x - cow.lastX, cow.y - cow.lastY) > 0.05;
-  cow.lastX = cow.x;
-  cow.lastY = cow.y;
-  cow.gait = (cow.gait || 0) + ((moving ? 1 : 0) - (cow.gait || 0)) * 0.12;
-  const gait = cow.gait,
-    stride = (cow.walkPhase || 0) * 7,
+  const pose = motion(cow, Math.cos(cow.facing || 0)),
+    t = pose.tide,
+    gait = pose.walk,
+    stride = pose.phase,
+    kick = Math.max(0, ((cow.kickCd || 0) - 1.28) / 0.22),
     dir = Math.cos(cow.facing || 0) < 0 ? -1 : 1,
     graze = (1 - gait) * (cow.ai?.state === 'neutral' ? Math.max(0, Math.sin(t * 0.4)) : 0),
-    rear = cow.windup > 0 ? Math.sin(Math.min(1, 1 - cow.windup / 0.45) * Math.PI * 0.5) : 0,
+    rear = cow.windup > 0 ? Math.sin(Math.min(1, 1 - cow.windup / 0.45) * Math.PI * 0.5) : kick * kick,
     flash = cow.hit > 0,
     hide = flash ? '#fffbea' : '#f3ecdc',
     spot = flash ? '#c9b9a6' : '#3f342c',
@@ -62,7 +61,7 @@ export function drawCow(cow) {
   ctx.translate(0, -bob);
   // Legs: far pair first, darker; hooves; each leg bends at the knee as it swings.
   const leg = (x, phase, far) => {
-    const swing = Math.sin(stride + phase) * 5 * gait,
+    const swing = Math.sin(stride + phase) * 5 * gait + (x > 0 ? 12 * kick : 0),
       lift = Math.max(0, Math.cos(stride + phase)) * 3 * gait;
     const c = far ? shade : hide;
     cowPath(
@@ -223,7 +222,7 @@ export function drawCow(cow) {
   }
   ctx.restore();
   // A bell on a red collar, swinging as it walks.
-  const ring = Math.sin(stride * 0.5) * 3 * gait + Math.sin(t * 1.3) * 0.8;
+  const ring = Math.sin(stride) * 3 * gait + Math.sin(t * 1.3) * 0.8;
   ctx.strokeStyle = '#a3322a';
   ctx.lineWidth = 2.4;
   ctx.beginPath();
@@ -264,28 +263,83 @@ export function drawCow(cow) {
   ctx.fillStyle = cow.ai?.state === 'combat' ? '#e44c55' : '#8cc66b';
   ctx.fillRect(cow.x - barW / 2, barY, barW * clamp(cow.hp / cow.max, 0, 1), 3);
 }
-let dogmonkeySprites;
+
+// A swooping bat-hound. The near wing folds over the shoulder while the far one stretches over the tail.
+let sail, rib;
 function drawDogmonkey(e) {
-  const bob = 4 + Math.sin(state.time * 10 + e.phase) * 3,
-    frame = Math.floor((state.time * 18 + e.phase) * 1) % 8;
-  ctx.drawImage(shadowSprite, e.x - 25, e.y - 9, 50, 24);
+  const a = motion(e, Math.cos(e.face)),
+    t = a.tide,
+    flap = Math.sin(t * 10),
+    call = Math.min(1, (e.arrival || 0) / 2);
+  const draw = e.windup > 0 ? Math.max(0, 1 - e.windup / 0.32) : 0,
+    dive = Math.max(0, ((e.attackIn || 0) - 1.02) / 0.23);
+  ctx.drawImage(shadowSprite, e.x - 24, e.y - 5, 48, 22);
   if (e.arrival > 0 || e.windup > 0) {
     ctx.strokeStyle = e.arrival > 0 ? '#c74e80' : '#ff435f';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(e.x, e.y, 24 + (e.arrival > 0 ? e.arrival * 12 : 0), 0, Math.PI * 2);
+    ctx.arc(e.x, e.y, 24 + 24 * call, 0, Math.PI * 2);
     ctx.stroke();
   }
   ctx.save();
-  ctx.translate(e.x, e.y - bob);
-  ctx.rotate(e.face);
-  ctx.globalAlpha = e.arrival > 0 ? 1 - e.arrival * 0.6 : e.hit > 0 ? 0.65 : 1;
-  ctx.drawImage(dogmonkeySprites[frame], -54, -48);
+  ctx.translate(e.x, e.y - 8 - 2 * flap - call * 10);
+  ctx.scale(a.facing, 1);
+  ctx.translate(6 * dive - 5 * draw - 4 * a.hit, -4 * draw + 5 * dive);
+  ctx.lineJoin = ctx.lineCap = 'round';
+  ctx.globalAlpha *= 1 - call * 0.85;
+  ctx.rotate(0.19 * dive - 0.2 * draw - 0.15 * a.hit);
+  const wing = (near) => {
+    ctx.save();
+    ctx.translate(near ? -3 : 3, -4);
+    ctx.scale(near ? 0.91 : -0.8, near ? 0.94 : 0.84);
+    ctx.rotate(0.56 * flap + 0.15 * Math.cos(10 * t) + (near ? 0 : 0.22) + 0.29 * draw - 0.63 * dive);
+    ctx.fillStyle = near ? '#b43256' : '#792749';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.8;
+    ctx.fill(sail);
+    ctx.stroke(sail);
+    ctx.fillStyle = near ? '#ff8567' : '#f45557';
+    ctx.fill(rib);
+    ctx.restore();
+  };
+  wing(false);
+  ctx.save();
+  ctx.translate(-10, 0);
+  ctx.rotate(0.17 * Math.sin(5 * t));
+  piece('M1 4C-22 19 -33 -5 -20 -7C-10 -10 -10 2 -18 0C-13 -4 -23 -6 -22 0Q-19 9 0 0Z', '#a0647b', 1.3);
   ctx.restore();
-  ctx.fillStyle = '#251821';
-  ctx.fillRect(e.x - 20, e.y - 33, 40, 4);
+  for (const side of [-1, 1]) {
+    const x = 3 * side + 6 * dive,
+      y = side * 2 * Math.sin(t * 8);
+    line(ink, 5.8, [-8 + x, -1], [-11 + x, 8 + y], [-5 + x, 11 + y]);
+    line('#875177', 3, [-8 + x, -1], [-11 + x, 8 + y], [-5 + x, 11 + y]);
+    line(ink, 6, [3, -1], [3 + x, 7], [11 + x, 9 + y]);
+    line('#bb626d', 3, [3, -1], [3 + x, 7], [11 + x, 9 + y]);
+    line(ivory, 1.8, [11 + x, 9 + y], [16 + x, 7 + y]);
+  }
+  piece('M-14 2Q-13 -11 -1 -9L9 -11L7 6Q-5 9 -14 2Z', '#542d50');
+  wing(true);
+  ctx.translate(10 + 3 * dive, -4);
+  ctx.rotate(0.14 * a.breath);
+  piece('M-6 0L-10 -16L1 -10L10 -14L11 -3L18 1L14 8L6 9L-1 6L-6 8L-5 3L-12 3Z', a.hit > 0.1 ? ivory : '#613550');
+  piece('M-8 -13L-1 -9L-5 -5ZM1 -9L9 -12L9 -9Z', '#ff7758', 0);
+  piece('M-7 -3L9 -4L10 -1L13 4L3 6Z', ink, 0);
+  oval(3, -1, 3, 1.5, '#ff3153', 0.33);
+  oval(4, -1, 1, 1, ivory);
+  ctx.save();
+  ctx.translate(6, 4);
+  ctx.rotate(0.65 * draw + 0.17 * dive);
+  piece('M-4 0L10 0L8 5L2 6Z', '#fd6754', 1.1);
+  ctx.restore();
+  piece('M-3 2Q6 1 12 -1L18 2L15 5L8 5L7 10L4 5Z', '#e89a84', 1.2);
+  piece('M12 -1L18 0L17 4L14 3Z', ink, 0);
+  piece('M4 4L8 4L7 10Z', ivory, 0.7);
+  ctx.restore();
+  ctx.fillStyle = ink;
+  const barY = e.y - 56 - call * 10;
+  ctx.fillRect(e.x - 20, barY, 40, 5);
   ctx.fillStyle = '#ff5279';
-  ctx.fillRect(e.x - 20, e.y - 33, 40 * clamp(e.hp / e.max, 0, 1), 4);
+  ctx.fillRect(e.x - 19, barY + 1, 38 * clamp(e.hp / e.max, 0, 1), 3);
 }
 export function drawCreature(e) {
   const art = encounterArt()[fightOf(e)?.id];
@@ -306,113 +360,8 @@ export function drawCreature(e) {
 }
 
 // Runs once at startup, called by main.js.
+
 export function setupCreatures() {
-  dogmonkeySprites = Array.from({ length: 8 }, (_, frame) => {
-    const c = terrainCanvas(112, 100),
-      g = c.getContext('2d');
-    g.translate(54, 48);
-    g.lineJoin = 'round';
-    g.lineCap = 'round';
-    const flap = Math.sin((frame * Math.PI) / 4),
-      tip = 29 + flap * 13;
-    // bat wings, blood-red membranes, clawed tips
-    for (const sign of [-1, 1]) {
-      g.save();
-      g.scale(1, sign);
-      g.fillStyle = '#3b182b';
-      g.strokeStyle = '#130e20';
-      g.lineWidth = 2;
-      g.beginPath();
-      g.moveTo(-7, 4);
-      g.quadraticCurveTo(-24, 17, -32, tip);
-      g.lineTo(-13, tip - 7);
-      g.quadraticCurveTo(-9, tip - 17, 0, tip - 5);
-      g.quadraticCurveTo(0, 16, 9, 8);
-      g.closePath();
-      g.fill();
-      g.stroke();
-      g.strokeStyle = '#a04358';
-      g.lineWidth = 1.3;
-      g.beginPath();
-      g.moveTo(-8, 5);
-      g.lineTo(-32, tip);
-      g.moveTo(-8, 5);
-      g.lineTo(-13, tip - 7);
-      g.moveTo(-8, 5);
-      g.lineTo(0, tip - 5);
-      g.stroke();
-      g.restore();
-    }
-    // long curled monkey tail, wiry limbs and fur
-    g.strokeStyle = '#211723';
-    g.lineWidth = 5;
-    g.beginPath();
-    g.moveTo(-14, 0);
-    g.bezierCurveTo(-45, 11, -44, -27, -26, -24);
-    g.quadraticCurveTo(-16, -23, -22, -14);
-    g.stroke();
-    g.strokeStyle = '#8b5266';
-    g.lineWidth = 1;
-    g.stroke();
-    for (const sign of [-1, 1]) {
-      g.strokeStyle = '#59404b';
-      g.lineWidth = 5;
-      g.beginPath();
-      g.moveTo(-11, sign * 6);
-      g.lineTo(-19, sign * 16);
-      g.lineTo(-10, sign * 20);
-      g.moveTo(8, sign * 7);
-      g.lineTo(18, sign * 15);
-      g.lineTo(24, sign * 13);
-      g.stroke();
-      g.strokeStyle = '#c2adac';
-      g.lineWidth = 1.3;
-      for (let n = 0; n < 3; n++) {
-        g.beginPath();
-        g.moveTo(23, sign * (12 + n * 2));
-        g.lineTo(27, sign * (12 + n * 2));
-        g.stroke();
-      }
-    }
-    g.fillStyle = '#302735';
-    g.beginPath();
-    g.ellipse(-3, 0, 20, 12, 0, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = '#6b4857';
-    g.beginPath();
-    g.ellipse(-2, -3, 13, 6, 0, 0, Math.PI * 2);
-    g.fill();
-    // dog head, pointed ears, monkey cheek ruff and glowing red eyes
-    g.fillStyle = '#291c2b';
-    g.beginPath();
-    g.moveTo(8, -8);
-    g.lineTo(3, -20);
-    g.lineTo(19, -12);
-    g.lineTo(25, -8);
-    g.lineTo(35, -4);
-    g.lineTo(36, 5);
-    g.lineTo(20, 10);
-    g.lineTo(5, 15);
-    g.lineTo(9, 7);
-    g.closePath();
-    g.fill();
-    g.fillStyle = '#8b6570';
-    g.beginPath();
-    g.ellipse(26, 0, 12, 7, 0, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = '#110d17';
-    g.fillRect(33, -3, 5, 6);
-    g.fillStyle = '#ff365d';
-    g.beginPath();
-    g.arc(18, -6, 3, 0, Math.PI * 2);
-    g.arc(18, 6, 3, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = '#fff0d8';
-    g.beginPath();
-    g.moveTo(25, 5);
-    g.lineTo(28, 11);
-    g.lineTo(31, 5);
-    g.fill();
-    return c;
-  });
+  sail = new Path2D('M0 1L-9 -17Q-15 -23 -31 -17Q-17 -17 -25 -4Q-15 -10 -14 2Q-10 -6 0 1Z');
+  rib = new Path2D('M-2 0L-10 -16Q-14 -20 -25 -18L-15 -17L-21 -10L-12 -15L-14 -4L-9 -13Z');
 }

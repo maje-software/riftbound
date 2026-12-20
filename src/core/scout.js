@@ -12,8 +12,8 @@ export function look(at) {
     off = z === 'tide' ? west : 0;
   const stop = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
   survey.focus = {
-    x: stop(at.x, off, off + (off ? 9550 : OVERWORLD_WIDTH)),
-    y: stop(at.y, off ? 3100 : 0, off ? 9300 : world.h),
+    x: stop(at.x, off, off + (off ? 19100 : OVERWORLD_WIDTH)),
+    y: stop(at.y, off ? 6200 : 0, off ? 19200 : world.h),
     z,
     tp: player.tp,
   };

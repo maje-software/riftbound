@@ -5,7 +5,6 @@ import {
   MATRIARCH_DEN,
   NORTH_EXPANSION,
   ORIGINAL_WORLD_H,
-  SOUTHLANDS,
   WEST_EXPANSION,
   far,
   keepTree,
@@ -13,11 +12,14 @@ import {
   southBorder,
   world,
 } from '../core/constants.js';
-import { rockRng, treeRng, worldSeed } from '../core/seed.js';
+import { rockRng, treeRng } from '../core/seed.js';
 import { player } from '../core/state.js';
-import { createRng, deriveSeed } from '../rng.js';
+import { sowWilds } from './copses.js';
+import { nearChasm } from './chasms.js';
+import { rockFace, nearPath } from './scarps.js';
+import { harbourGround } from './harbours.js';
+import { arch, ruins, throne } from './umbrage.js';
 import { citizens, cityTrader, landClear } from './city.js';
-import { regionAt } from './regions.js';
 
 export const enemies = [
   { x: 730, y: 550, hp: 42, max: 42, r: 15, speed: 70, kind: 'stalker', hit: 0 },
@@ -129,7 +131,7 @@ const demonSpawns = [
 ];
 export let respawnPoint;
 export let startingBloodAltar;
-export const sealSite = { x: 9350, y: 6470 };
+export const sealSite = { x: 18700, y: 12940 };
 export let merchant;
 export let traders;
 export const arena = { x: far(7750), y: far(2550), r: 535, state: 'idle', wave: 0, best: 0, wait: 0, run: 0 };
@@ -173,7 +175,7 @@ const inKeep = (x, y) =>
 // Trees placed at random sometimes stood almost on one spot, their crowns piled into one: two trunks must be at least
 // TREE_GAP × (their scales added) apart (scale = 0.6 + r / 38, as render/trees.js draws them). The earlier one stays.
 // Runs before the dungeon gate's own trees are planted, which stand close together on purpose.
-const TREE_GAP = 28;
+const TREE_GAP = 37;
 function spaceTrees() {
   const cell = 256,
     grid = new Map(),
@@ -200,7 +202,7 @@ function setupGateGrounds() {
   for (const [dx, dy, r] of gateStones) rock(x + dx, y + dy, r);
 }
 
-// The old map, stretched to three times its area: distances grow, but whatever is built as one piece stays in one piece.
+// Place the original settlements on today's map: distances grow, but whatever is built as one piece stays in one piece.
 function stretchMap() {
   const keep = { x: 4440, y: 3095 },
     town = { x: 3950, y: 1810 },
@@ -224,43 +226,38 @@ function stretchMap() {
   for (const b of structures) move(b, ['wall', 'keep', 'gate'].includes(b.type) ? keep : town);
   for (const n of npcs) move(n, keep);
   for (const o of [player, ...enemies, ...obstacles, ...cows, ...trees]) move(o, { x: o.x, y: o.y });
-  // Two more herds' worth of cows for the wider plains.
+  // More herds of cows for the wider plains.
   for (const c of [...cows])
-    for (const k of [1, 2]) {
+    for (const k of [1, 2, 3, 4]) {
       const x = 200 + ((c.x * 1.9 + k * 913) % (plainsBorder - 300)),
         y = ABYSS_BORDER + 400 + ((c.y * 2.3 + k * 1777) % (southBorder - ABYSS_BORDER - 900));
-      if (!landClear(x, y, 40)) continue;
+      if (!landClear(x, y, 40) || nearChasm(x, y, 180)) continue;
       cows.push({ ...c, ai: { ...c.ai }, x, y, homeX: x, homeY: y, goalX: x, goalY: y, phase: c.phase + k });
     }
 }
 
-// The woods of the Southern Reaches: Thornglade's old forest in stands with glades between them, copses on Cairnmoor, and
-// burned trees standing alone in the ash of Ashfall Vale. The isles grow their own (world/homelands.js); whatever the sea
-// takes is cleared there too.
-const SOUTH_WOODS = [
-  // [region, from x, to x, stands, trees per stand, stand radius, lone trees]
-  ['glade', 18100, 25200, 64, 13, 430, 150],
-  ['cairn', 11700, 18300, 16, 6, 260, 30],
-  ['ashfall', 5600, 11900, 8, 5, 300, 110],
+// Keep a generous apron around encounters and homes. The same clearings apply to
+// trunks, loose stones and camp equipment. Roads and landmarks are checked separately.
+const clearings = [
+  { ...DUNGEON_GATE, r: DUNGEON_GATE.clear },
+  { ...MATRIARCH_DEN, r: MATRIARCH_DEN.r + 270 },
+  { ...arena, r: arena.r + 200 },
+  { ...arch, r: 680 },
+  { ...throne, r: 1200 },
+  ...ruins.map((p) => ({ ...p, r: 300 })),
+  { ...sealSite, r: 560 },
+  { x: far(11400), y: far(3540), r: 690 },
+  ...[
+    [14150, 3200],
+    [16800, 5350],
+    [4250, 7600],
+  ].map(([x, y]) => ({ x: far(x), y: far(y), r: 720 })),
 ];
-function plantSouthernWoods() {
-  const rng = createRng(deriveSeed(worldSeed, 'southwoods')),
-    top = SOUTHLANDS + 250,
-    grow = (id, x, y) => {
-      if (y > top && y < world.h - 300 && regionAt(x, y).id === id) trees.push({ x, y, r: 15 + rng() * 13 });
-    };
-  for (const [id, x0, x1, stands, per, radius, lone] of SOUTH_WOODS) {
-    for (let i = 0; i < stands; i++) {
-      const cx = x0 + rng() * (x1 - x0),
-        cy = top + rng() * (world.h - top);
-      for (let k = 0; k < per; k++) {
-        const a = rng() * 6.283,
-          d = radius * Math.sqrt(rng());
-        grow(id, cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.8);
-      }
-    }
-    for (let i = 0; i < lone; i++) grow(id, x0 + rng() * (x1 - x0), top + rng() * (world.h - top));
-  }
+export function wildGround(x, y, pad) {
+  if (nearChasm(x, y, pad) || rockFace(x, y, pad) || nearPath(x, y, pad) || harbourGround(x, y, pad)) return false;
+  if (Math.abs(x - mountain.x) < mountain.w * 0.54 + pad && y > mountain.y - mountain.h - pad && y < mountain.y + pad + 250)
+    return false;
+  return !clearings.some((p) => Math.abs(x - p.x) < p.r + pad && Math.hypot(x - p.x, y - p.y) < p.r + pad);
 }
 // Runs once at startup, called by main.js.
 export function setupMap() {
@@ -333,7 +330,9 @@ export function setupMap() {
     ...cows,
     ...trees,
   ]) {
-    if (obj && Number.isFinite(obj.x)) obj.x += WEST_EXPANSION;
+    if (!obj) continue;
+    for (const key of ['x', 'homeX', 'goalX']) if (Number.isFinite(obj[key])) obj[key] += WEST_EXPANSION;
+    for (const point of obj.patrol || []) point.x += WEST_EXPANSION;
   }
   player.x += 0; // original spawn is now safely inside the expanded map
   // New plains wildlife and creatures occupy the added land, not the former starting area.
@@ -470,7 +469,7 @@ export function setupMap() {
   stretchMap();
   // Both god sites lie outside the Emberwatch district.
   respawnPoint = { x: player.x, y: player.y };
-  startingBloodAltar = { x: 7840, y: 3790 };
+  startingBloodAltar = { x: 15680, y: 7580 };
   merchant = { x: player.x - 125, y: player.y + 75 };
   for (let i = trees.length - 1; i >= 0; i--)
     if (Math.hypot(trees[i].x - merchant.x, trees[i].y - merchant.y) < 110) trees.splice(i, 1);
@@ -480,10 +479,28 @@ export function setupMap() {
     if (Math.hypot(trees[i].x - startingBloodAltar.x, trees[i].y - startingBloodAltar.y) < 155) trees.splice(i, 1);
   for (let i = obstacles.length - 1; i >= 0; i--)
     if (Math.hypot(obstacles[i].x - startingBloodAltar.x, obstacles[i].y - startingBloodAltar.y) < 62) obstacles.splice(i, 1);
-  plantSouthernWoods();
-  trees.splice(0, trees.length, ...trees.filter(keepTree).filter((t) => landClear(t.x, t.y, 26, true) && !inKeep(t.x, t.y)));
+  clearings.push({ ...respawnPoint, r: 560 }, { ...startingBloodAltar, r: 430 });
+  sowWilds(trees, rock);
+  const residents = [...enemies, ...cows];
+  trees.splice(
+    0,
+    trees.length,
+    ...trees
+      .filter(keepTree)
+      .filter(
+        (t) =>
+          wildGround(t.x, t.y, 111) &&
+          landClear(t.x, t.y, 32, true) &&
+          !inKeep(t.x, t.y) &&
+          !residents.some((a) => Math.abs(t.x - a.x) < 70 && Math.abs(t.y - a.y) < 80),
+      ),
+  );
   spaceTrees();
-  obstacles.splice(0, obstacles.length, ...obstacles.filter((o) => landClear(o.x, o.y, o.r + 4)));
+  obstacles.splice(
+    0,
+    obstacles.length,
+    ...obstacles.filter((o) => wildGround(o.x, o.y, o.r + 22) && landClear(o.x, o.y, o.r + 4)),
+  );
   setupGateGrounds();
   // Hearthmere's people, and its own trader next to Vesper.
   npcs.push(...citizens);

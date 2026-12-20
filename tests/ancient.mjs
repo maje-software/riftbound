@@ -110,12 +110,16 @@ async function online() {
   const room = await host.evaluate(() => window.__riftboundDebug.net().room);
   const guest = await open(b2, `?mp=${room}&name=Ben${relayQ}`);
   await guest.waitForFunction(() => window.__riftboundDebug.net().status === 'connected', { timeout: 20000 });
+  await host.click('[data-class="warrior"]');
   for (const p of [host, guest]) await startCampaign(p);
   await wait(600);
   // Skip to the last phase: the scene is almost over.
   await host.evaluate(() => {
     const D = window.__riftboundDebug, P = D.peek();
     for (const s of P.slots) { s.avatar.max = s.avatar.hp = 1e6; const den = window.__riftboundDebug.den; s.avatar.x = den.x + s.id * 40; s.avatar.y = den.y + 300; s.avatar.tp = (s.avatar.tp || 0) + 1; }
+    // Damage scales with max health. A stationary host must survive long enough to test the guest's hazards.
+    P.player.barrier = P.player.max * 6;
+    P.player.barrierUntil = 300;
     P.matriarch.state = 'fallen';
     Object.assign(P.ancient, { state: 'farewell', t: 9.5, body: { x: window.__riftboundDebug.den.x, y: window.__riftboundDebug.den.y, face: 1 }, cubs: [{ x: window.__riftboundDebug.den.x + 50, y: window.__riftboundDebug.den.y + 50, face: 0, gift: 'frost', ghost: true }] });
   });
@@ -130,12 +134,33 @@ async function online() {
   }
   check(view.state === 'fighting' && view.mobs === 1 && view.bar === 'THE ANCIENT ONE', `guest view: ${JSON.stringify(view)}`);
   check(seen.kinds.size >= 3 && seen.hits > 0 && seen.slowed, `guest saw ${[...seen.kinds]}, hit ${seen.hits} times, slowed by chains ${seen.slowed}`);
-  // Both learn to fly.
-  await host.evaluate(() => { const D = window.__riftboundDebug, P = D.peek(), e = P.enemies.find(e => e.ancientMob); e.hp = 1; P.player.shotDamage = 999; window.__shoot = setInterval(() => { D.aim(e.x, e.y); P.player.energy = 100; D.cast(0); }, 120); });
+  // Finish in melee. The Warrior's third Cleave no longer fires a wave across the arena.
+  const finish = await host.evaluate(() => {
+    const D = window.__riftboundDebug, P = D.peek(), e = P.enemies.find(e => e.ancientMob);
+    const distance = Math.hypot(P.player.x - e.x, P.player.y - e.y);
+    e.hp = 1;
+    P.player.shotDamage = 999;
+    P.player.energy = 100;
+    D.teleport(e.x, e.y + 90);
+    // Allow the camera to follow the new position before feeding a screen-space aim.
+    let swings = 0;
+    const timer = setInterval(() => {
+      if (e.hp <= 0 || swings++ >= 16) return clearInterval(timer);
+      D.aim(e.x, e.y);
+      D.cast(0);
+    }, 120);
+    return { distance, classId: P.player.classId };
+  });
+  check(finish.classId === 'warrior', 'expected a Warrior host');
   const learned = await guest.waitForFunction(() => window.__riftboundDebug.peek().slots.find(s => s.id === window.__riftboundDebug.net().myId).progress.skyborne, { timeout: 12000 }).then(() => true, () => false);
+  const victory = await host.evaluate(() => {
+    const P = window.__riftboundDebug.peek();
+    return P.ancient.state === 'quiet' && P.slots.every(s => s.progress.skyborne);
+  });
+  check(victory, 'melee kill did not award flight to both participants on the host');
   check(learned, 'the guest did not learn to fly');
   await b1.close(); await b2.close();
-  return { room, attacksSeenByGuest: [...seen.kinds], guestHits: seen.hits, learned };
+  return { room, finish, attacksSeenByGuest: [...seen.kinds], guestHits: seen.hits, learned };
 }
 
 for (const [name, fn] of Object.entries({ solo, online })) if (!only || only === name) console.log(name, JSON.stringify(await fn()));

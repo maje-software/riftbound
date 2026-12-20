@@ -11,7 +11,7 @@ import { H, W, cam, canvas, ctx } from './canvas.js';
 import { paintRivers, paintRoadMask } from './rivers.js';
 import { shadowSprite } from './trees.js';
 import { obstacles, plainsPlants, trees } from '../world/map.js';
-export let terrainStep = Math.max(24, targetStep);
+export let terrainStep = Math.max(48, targetStep);
 let bloodStep = terrainStep;
 
 export function terrainCanvas(w, h) {
@@ -21,7 +21,7 @@ export function terrainCanvas(w, h) {
   return c;
 }
 function roadMask(terrainStep) {
-  const tw = Math.ceil(world.w / terrainStep),
+  const tw = Math.ceil(OVERWORLD_WIDTH / terrainStep),
     th = Math.ceil(world.h / terrainStep),
     mask = terrainCanvas(tw, th),
     mc = mask.getContext('2d');
@@ -54,7 +54,7 @@ function roadMask(terrainStep) {
   for (let n = 0; n < 3; n++)
     for (let k = 0; k < 6; k++) {
       mc.globalAlpha = 0.16;
-      mc.lineWidth = ((n === 0 ? 105 : 78) - k * 9) / 1.3;
+      mc.lineWidth = ((n === 0 ? 105 : 78) - k * 9) / 2.6;
       route(n);
     }
   mc.restore();

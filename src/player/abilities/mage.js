@@ -4,13 +4,14 @@ import { flashFx, foesNear, shoot, slow, strike, stun } from '../strike.js';
 import { addZone } from '../zones.js';
 
 export const mage = [
-  function arcaneBolt({ tal }) {
+  function arcaneBolt({ tal, scenery }) {
     shoot(player.face, 560 + tal[1] * 45, {
       life: 1.3,
       r: 10,
       splash: 62,
       damage: player.shotDamage + tal[0] * 7 + tal[2] * 5,
       skill: 0,
+      ...(scenery ? { site: scenery.id, homing: 0 } : {}),
       bloodBlade: player.bloodWeapon,
     });
   },

@@ -1,7 +1,7 @@
-// Synthesised sounds, voice lines, mute; the sound channels and their volumes; schedules the music (themes: audio/music.js,
+// Sound channels, synthesized cues, mute and music scheduling.
 import { prettyKey } from '../ui/bindings.js';
-// recorded songs: audio/tracks.js).
-import { player, state } from '../core/state.js';
+import { playFoley, prepareFoley } from './foley.js';
+import { player, state, localSlot } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { dungeon, dungeonInside } from '../encounters/dungeon.js';
 import { encounterActive } from '../encounters/rules.js';
@@ -80,7 +80,6 @@ const MASTER = 0.65; // the master volume at 100 %
 export let audio = null,
   audioMuted = false,
   nextMusic = 0,
-  lastHitSound = -10,
   voices = 0;
 const audioButton = document.getElementById('soundToggle');
 export function initAudio() {
@@ -125,6 +124,7 @@ export function initAudio() {
       f.connect(rainGain);
       rain.start();
       audio = { ac, master, music, fx, voice, ambience, rainGain, buffer };
+      prepareFoley(audio, (localSlot?.avatar || player).classId);
       loadBloodVoices();
       nextMusic = ac.currentTime + 0.03;
     }
@@ -135,13 +135,14 @@ export function initAudio() {
 }
 export function toggleGameAudio() {
   audioMuted = !audioMuted;
+  audioButton.setAttribute('aria-pressed', String(!audioMuted));
   if (audioMuted && natureVoiceAudio) natureVoiceAudio.pause();
   if (!audioMuted) initAudio();
   audioButton.textContent = (audioMuted ? '♪ AUDIO OFF · ' : '♪ AUDIO ON · ') + prettyKey('n');
   if (audio) audio.master.gain.setTargetAtTime(audioMuted ? 0 : MASTER * frontSettings.master, audio.ac.currentTime, 0.035);
 }
 function tone(freq, end, dur, vol, type = 'sine', bus = 'fx', when = 0, attack = 0.025) {
-  if (!audio || audioMuted || voices >= 40) return;
+  if (!audio || audioMuted || voices + (audio.foley?.active || 0) >= 40) return;
   const { ac } = audio,
     t = ac.currentTime + when,
     o = ac.createOscillator(),
@@ -164,7 +165,7 @@ function tone(freq, end, dur, vol, type = 'sine', bus = 'fx', when = 0, attack =
   o.stop(t + dur + 0.02);
 }
 function noise(dur, vol, cutoff = 500, when = 0, bus = 'fx') {
-  if (!audio || audioMuted || voices >= 40) return;
+  if (!audio || audioMuted || voices + (audio.foley?.active || 0) >= 40) return;
   const { ac } = audio,
     t = ac.currentTime + when,
     b = ac.createBufferSource(),
@@ -190,8 +191,10 @@ function noise(dur, vol, cutoff = 500, when = 0, bus = 'fx') {
   b.start(t);
   b.stop(t + dur + 0.01);
 }
-export function playSfx(k) {
+export function playSfx(k, e = {}) {
   if (!audio || audioMuted) return;
+  const remote = e.pid != null && e.pid !== localSlot?.id;
+  if (playFoley(audio, k, e, localSlot?.avatar || player, 40 - voices, remote)) return;
   switch (k) {
     case 'bell0':
     case 'bell1':
@@ -202,67 +205,10 @@ export function playSfx(k) {
       tone(3.52 * pitch, 3.49 * pitch, 0.27, 0.024, 'triangle');
       break;
     }
-    case 'icegrind':
-      noise(0.19, 0.045, 1500);
-      tone(86, 112, 0.17, 0.035, 'sawtooth');
-      tone(173, 135, 0.15, 0.022, 'triangle');
-      break;
-    case 'iceslash':
-      noise(0.16, 0.14, 2900);
-      tone(820, 180, 0.19, 0.095, 'triangle');
-      break;
-    case 'hit':
-      if (state.time - lastHitSound < 0.09) return;
-      lastHitSound = state.time;
-      tone(165, 65, 0.12, 0.13, 'triangle');
-      break;
-    case 'ember':
-      tone(280, 80, 0.23, 0.17, 'sawtooth');
-      break;
-    case 'frost':
-      noise(0.35, 0.18, 3400);
-      tone(960, 290, 0.48, 0.11, 'triangle');
-      break;
-    case 'storm':
-      noise(0.65, 0.25, 850);
-      tone(90, 32, 0.7, 0.2, 'sine');
-      break;
-    case 'heal':
-    case 'loot':
-      for (let i = 0; i < 3; i++) tone(330 * 2 ** (i / 4), 330 * 2 ** (i / 4), 0.28, 0.1, 'sine', 'fx', i * 0.065);
-      break;
-    case 'dash':
-    case 'void':
-      noise(0.25, 0.13, 1700);
-      tone(180, 55, 0.3, 0.12, 'triangle');
-      break;
-    case 'kill':
-      tone(220, 52, 0.35, 0.14, 'triangle');
-      break;
-    case 'hurt':
-      noise(0.18, 0.22, 900);
-      tone(95, 35, 0.23, 0.18, 'sine');
-      break;
     case 'thunder': // weather: the ambience channel
       noise(0.3, 0.16, 2200, 0, 'ambience'); // the crack, then a long roll
       noise(2.6, 0.34, 190, 0, 'ambience');
       tone(58, 28, 2.2, 0.2, 'sine', 'ambience', 0.08, 0.2);
-      break;
-    case 'slam':
-      noise(0.2, 0.16, 420);
-      tone(120, 42, 0.22, 0.15, 'triangle');
-      break;
-    case 'meteor':
-      noise(0.9, 0.34, 380);
-      tone(95, 26, 0.9, 0.26, 'sine');
-      break;
-    case 'raise':
-      noise(0.6, 0.1, 700);
-      tone(70, 190, 0.7, 0.14, 'sawtooth', 'fx', 0, 0.25);
-      break;
-    case 'wave':
-      tone(110, 85, 0.55, 0.12, 'triangle');
-      tone(155, 110, 0.7, 0.08, 'sawtooth');
       break;
     case 'summon':
       noise(3.5, 0.24, 200);
@@ -271,16 +217,6 @@ export function playSfx(k) {
       break;
     case 'summonRise':
       tone(90, 310, 1.6, 0.15, 'triangle', 'fx', 0, 0.3);
-      break;
-    case 'roar':
-      noise(1.6, 0.3, 450);
-      tone(75, 31, 1.6, 0.23, 'sawtooth', 'fx', 0, 0.1);
-      tone(110, 40, 1.35, 0.14, 'triangle');
-      break;
-    case 'bearRoar':
-      noise(1.3, 0.34, 620);
-      tone(120, 44, 1.2, 0.24, 'sawtooth', 'fx', 0, 0.06);
-      tone(84, 36, 1.4, 0.2, 'square', 'fx', 0.05, 0.1);
       break;
     case 'bearMourn': // a long, falling wail over a deep roar
       noise(2.6, 0.3, 480);
@@ -309,28 +245,9 @@ export function playSfx(k) {
         tone(146 * [1, 1.5, 2, 2.4, 3][i], 148 * [1, 1.5, 2, 2.4, 3][i], 2.6, 0.07, 'sine', 'fx', i * 0.3, 0.6);
       noise(2.8, 0.1, 2600);
       break;
-    case 'spiritRoar':
-      noise(1.5, 0.24, 1500);
-      tone(190, 62, 1.5, 0.2, 'sawtooth', 'fx', 0, 0.06);
-      tone(380, 128, 1.7, 0.1, 'sine', 'fx', 0.04, 0.1);
-      break;
-    case 'chain':
-      for (let i = 0; i < 5; i++) tone(1500 - i * 130, 900 - i * 60, 0.12, 0.06, 'square', 'fx', i * 0.06);
-      noise(0.4, 0.12, 3800);
-      break;
     case 'timeStops':
       tone(520, 130, 2.2, 0.12, 'sine', 'fx', 0, 0.1);
       for (let i = 0; i < 8; i++) tone(1200, 1200, 0.05, 0.05, 'square', 'fx', i * 0.5);
-      break;
-    case 'deepFreeze':
-      noise(1, 0.34, 5200);
-      tone(1800, 200, 0.9, 0.12, 'triangle');
-      tone(70, 28, 1, 0.22, 'sine');
-      break;
-    case 'iceSpike':
-      noise(0.28, 0.2, 4200);
-      tone(1250, 340, 0.3, 0.1, 'triangle');
-      tone(140, 50, 0.3, 0.14, 'sine');
       break;
     case 'iceSlide':
       noise(1.4, 0.1, 5200);
@@ -341,10 +258,6 @@ export function playSfx(k) {
       break;
     case 'warning':
       tone(420, 200, 0.7, 0.1, 'triangle');
-      break;
-    case 'impact':
-      noise(0.55, 0.23, 260);
-      tone(76, 28, 0.55, 0.19, 'sine');
       break;
     case 'victory':
       for (let i = 0; i < 4; i++)

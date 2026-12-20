@@ -1,21 +1,19 @@
 // How the Cleansing Maw looks: its gate in the Shattered Meridian, the white halls, the cantors, the echoes, and Seraphel.
 import { heightOf } from '../combat/altitude.js';
 import { projectLandscape } from '../render/hills.js';
-import { orrery } from '../render/regalia.js';
-import { MAW_GATE, RAID_BOUNDS, pocketAt } from '../core/constants.js';
-import { hash2 } from '../core/math.js';
+import { sanctuaryFloor, sanctuarySpires } from './sanctum.draw.js';
+import { ink, tau, place, pair, shape as p, plate, trace, rim, lens, light } from './ornament.draw.js';
+import { MAW_GATE, pocketAt } from '../core/constants.js';
 import { player, slots, state } from '../core/state.js';
 import { hiddenBehind, maw } from './maw.js';
 import { drawCombat, drawParty } from '../render/actors.js';
 import { H, W, cam, ctx } from '../render/canvas.js';
-import { setShakeValue, shake } from '../render/effects.js';
-import { terrainCanvas } from '../render/ground.js';
+import { cameraImpact, shake } from '../render/effects.js';
 import { glowing, line, oval, shape } from '../render/horses.js';
 import { drawShapes } from '../render/shapes.js';
 import { label } from '../render/war.js';
-import { MAW_ARENA, MAW_CHOIR, MAW_HALLS, MAW_START, mawDoor, raidWall } from '../world/sanctuary.js';
+import { MAW_ARENA, mawDoor, MAW_CHAPELS } from '../world/sanctuary.js';
 
-const X = MAW_ARENA.x;
 // ---- The gate, outside ---------------------------------------------------------------------------------------------------------
 export function drawMawGate() {
   const { x, y } = MAW_GATE;
@@ -89,54 +87,11 @@ export function drawMawGate() {
   }
   ctx.globalAlpha = 1;
   label('THE CLEANSING MAW', 0, 62, '#fff0b0', 20);
-  label('RAID · LEVEL 40 TO 75', 0, 82, '#e8d7a8', 11);
+  label('RAID · SCALES WITH YOU', 0, 82, '#e8d7a8', 11);
   ctx.restore();
 }
 
 // ---- The inside ---------------------------------------------------------------------------------------------------------------------
-let floor = null;
-const STEP = 3.2;
-function bakeFloor() {
-  const b = RAID_BOUNDS,
-    c = terrainCanvas((b.right - b.left) / STEP, (b.bottom - b.top) / STEP),
-    g = c.getContext('2d'),
-    img = g.createImageData(c.width, c.height),
-    d = img.data,
-    open = mawDoor.open;
-  mawDoor.open = true;
-  for (let py = 0; py < c.height; py++)
-    for (let px = 0; px < c.width; px++) {
-      const x = b.left + px * STEP,
-        y = b.top + py * STEP,
-        i = (py * c.width + px) * 4;
-      let r, gr, bl;
-      if (raidWall(x, y, 0)) {
-        // Cloud and light, darker far away.
-        const n = Math.sin(x * 0.006 + Math.sin(y * 0.004) * 2) * Math.cos(y * 0.007) * 14 + hash2(px >> 1, py >> 1) * 8,
-          edge = raidWall(x, y, -26) ? 0 : 46;
-        [r, gr, bl] = [92 + n + edge, 74 + n + edge * 0.9, 66 + n + edge * 0.6];
-      } else {
-        // Marble, with veins and a pattern of rings.
-        const rx = x - X,
-          ry = y - (y > 8300 ? MAW_CHOIR.y : MAW_ARENA.y),
-          rr = Math.hypot(rx, ry),
-          a = Math.atan2(ry, rx),
-          tile = (Math.floor(rr / 74) + Math.floor(((a + 3.1416) / 6.2832) * 24)) % 2,
-          vein = Math.abs(Math.sin(x * 0.011 + Math.sin(y * 0.013) * 2.6 + hash2(px >> 4, py >> 4) * 0.5)) < 0.04 ? -20 : 0,
-          ring = rr % 222 < 7 ? -44 : 0,
-          base = 206 + tile * 13 + vein + hash2(px, py) * 6,
-          shade = raidWall(x, y, 30) ? -42 : 0;
-        [r, gr, bl] = [base + 14 + shade + ring * 0.3, base + 2 + shade + ring * 0.6, base - 28 + shade + ring];
-      }
-      d[i] = r;
-      d[i + 1] = gr;
-      d[i + 2] = bl;
-      d[i + 3] = 255;
-    }
-  g.putImageData(img, 0, 0);
-  mawDoor.open = open;
-  return c;
-}
 const inView = (x, y, pad = 90) => x + pad >= cam.x && x - pad <= cam.x + W && y + pad >= cam.y && y - pad <= cam.y + H;
 function drawColumn(x, y, whole = true, up = 190) {
   oval(x + 8, y + 8, 50, 24, '#4a382066');
@@ -157,46 +112,34 @@ function drawColumn(x, y, whole = true, up = 190) {
   for (let i = -2; i < 3; i++) line('#a8936a66', 2, [x + i * 12, y - up], [x + i * 12, y - 10]);
   oval(x, y - up, 42, 18, '#fff6de');
   oval(x, y - up - 10, 48, 20, '#f6ebcb');
+  place(x, y);
+  for (const h of [-11, -23, -up + 18, -up + 32]) {
+    rim('#89542a', 4, 0, h, 34, 11, 0, 0, Math.PI);
+    rim('#fff6c5', 2, 0, h - 3, 34, 11, 0, 0, Math.PI);
+  }
+  plate('#3a4458', -15, -up + 53, 0, -up + 42, 15, -up + 53, 16, -42, 0, -21, -16, -42);
+  trace('#f2d586', 3, 0, -up + 50, 0, -34);
+  lens(0, -up * 0.53, 10, 24, '#60cbf7');
+  for (const side of [-1, 1]) plate('#967340', side * 37, -up - 3, side * 48, -up - 37, side * 29, -up - 28, side * 19, -up - 10);
+  lens(0, -up - 40, 15, 32, '#a3ebff');
+  light(0, -up - 38, 58, '#8ce7ff', 0.43);
+  ctx.restore();
 }
 export function drawMawScene() {
-  floor ??= bakeFloor();
   const t = state.time;
   ctx.fillStyle = '#5c4a42';
   ctx.fillRect(0, 0, W, H);
   ctx.save();
-  if (shake > 0) {
-    ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
-    setShakeValue(Math.max(0, shake - 0.6));
-  }
+  if (shake > 0) cameraImpact(ctx);
   ctx.translate(-cam.x, -cam.y);
-  ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(
-    floor,
-    RAID_BOUNDS.left,
-    RAID_BOUNDS.top,
-    RAID_BOUNDS.right - RAID_BOUNDS.left,
-    RAID_BOUNDS.bottom - RAID_BOUNDS.top,
-  );
-  // Windows of light along the halls.
-  for (const [l, top, r, bottom] of MAW_HALLS)
-    for (let y = top + 120; y < bottom; y += 230)
-      for (const s of [l + 24, r - 24])
-        if (inView(X + s, y, 200) && Math.abs(y - MAW_CHOIR.y) > MAW_CHOIR.r && Math.abs(y - MAW_ARENA.y) > MAW_ARENA.r)
-          drawColumn(X + s, y, true, 150);
-  if (inView(MAW_START.x, MAW_START.y, 160)) {
-    const g = ctx.createRadialGradient(MAW_START.x, MAW_START.y, 6, MAW_START.x, MAW_START.y, 110);
-    g.addColorStop(0, '#26405acc');
-    g.addColorStop(1, '#26405a00');
-    ctx.fillStyle = g;
-    ctx.fillRect(MAW_START.x - 110, MAW_START.y - 110, 220, 220);
-    label('THE WAY OUT', MAW_START.x, MAW_START.y + 54, '#dff2ff', 13);
-  }
+  sanctuaryFloor(maw);
   drawArenaFloor(t);
   drawShapes(inView, true);
   // Pillars behind the players first; those in front of them are drawn later.
   const pillars = maw.pillars || [],
     me = player.y;
   projectLandscape();
+  sanctuarySpires(maw);
   for (const p of pillars) if (p.y < me) drawColumn(p.x, p.y - heightOf(p), p.whole);
   drawCombat(inView);
   drawParty();
@@ -207,7 +150,7 @@ export function drawMawScene() {
       ctx.globalAlpha = 1;
     }
   drawBrand();
-  if (maw.swallow > 0 && maw.boss && !player.hp <= 0) {
+  if (maw.swallow > 0 && maw.boss && player.hp > 0) {
     const safe = hiddenBehind(player.x, player.y);
     label(safe ? 'SAFE' : 'HIDE!', player.x, player.y - heightOf(player) - 62, safe ? '#a4ffbc' : '#ff8a80', 20);
   }
@@ -285,48 +228,16 @@ export function drawMawMob(e) {
     bar(e, -40, 40, '#c98a2c');
     return;
   }
-  // A cantor: a robe with six arms of light and no face.
-  const c = e.low ? ['#f7d2d4', '#c9808c', '#ff9aa8'] : ['#fff1c9', '#cfa75a', '#ffd76a'];
-  if (e.asleep > 0) ctx.globalAlpha = 0.35;
-  oval(0, 34, 44, 15, '#6a4a2066');
-  ctx.translate(0, Math.sin(t * 2) * 6 - 14);
-  for (let i = 0; i < 6; i++) {
-    const s = i % 2 ? 1 : -1,
-      up = -0.9 + Math.floor(i / 2) * 0.62 + Math.sin(t * 2.4 + i) * 0.16;
-    glowing(c[2], 14, () =>
-      shape(
-        c[0],
-        [s * 12, -18],
-        [s * (64 + i * 3) * Math.cos(up), -18 + 70 * Math.sin(up)],
-        [s * 46 * Math.cos(up + 0.4), -14 + 52 * Math.sin(up + 0.4)],
-        [s * 10, 4],
-      ),
-    );
+  if (e.kind === 'mawKnight') {
+    sealKeeper(e, t);
+    ctx.restore();
+    bar(e, -169, 110, MAW_CHAPELS[e.variant].color);
+    return;
   }
-  shape(
-    e.hit > 0 ? '#fff' : c[0],
-    [-18, -34],
-    [18, -34],
-    [30, 36],
-    [12, 26],
-    [0, 42 + Math.sin(t * 4) * 4],
-    [-12, 26],
-    [-30, 36],
-  );
-  shape(c[1], [4, -34], [18, -34], [30, 36], [12, 26]);
-  oval(0, -50, 17, 20, '#fffdf4');
-  // Only a mouth, singing.
-  oval(0, -44, 6, 5 + Math.abs(Math.sin(t * 5)) * 7, '#7a2030');
-  glowing(c[2], 20, () => {
-    ctx.strokeStyle = c[2];
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.ellipse(0, -82, 28, 8, 0, 0, 6.283);
-    ctx.stroke();
-  });
+  cantor(e, t);
   ctx.restore();
-  label(e.asleep > 0 ? `SILENT · ${Math.ceil(e.asleep)}` : e.name.toUpperCase(), e.x, e.y - 122, '#ffe9b0', 12);
-  if (!(e.asleep > 0)) bar(e, -116, 92, c[1]);
+  label(e.asleep > 0 ? `SILENT · ${Math.ceil(e.asleep)}` : e.name.toUpperCase(), e.x, e.y - 164, '#ffe9b0', 12);
+  if (!(e.asleep > 0)) bar(e, -156, 92, e.low ? '#ff94c5' : '#ffce6a');
 }
 function bar(e, up, w, color) {
   ctx.fillStyle = '#3a2410cc';
@@ -334,134 +245,233 @@ function bar(e, up, w, color) {
   ctx.fillStyle = color;
   ctx.fillRect(e.x - w / 2 + 1, e.y + up + 1, (w - 2) * Math.max(0, e.hp / e.max), 4);
 }
-// Wheels of eyes, wings of lances, a kind face; and from the second phase on, what is under the face.
-function drawSeraphel(e) {
-  const t = state.time,
-    n = maw.phase || 1,
-    waking = maw.mode === 'waking',
-    rise = waking ? Math.min(1, 1 - maw.wake / 8.5) : 1,
-    open = maw.swallow > 0 ? 1 : n >= 3 ? 0.55 + 0.15 * Math.sin(t * 6) : n === 2 ? 0.16 : 0;
-  ctx.save();
-  ctx.translate(e.x, e.y);
-  oval(0, 74, 120 * rise, 34 * rise, '#6a421866');
-  ctx.globalAlpha = rise;
-  const glow = ctx.createRadialGradient(0, -40, 30, 0, -40, 330);
-  glow.addColorStop(0, '#fffdf0ee');
-  glow.addColorStop(0.35, n >= 3 ? '#ff9a6a77' : '#ffe28a88');
-  glow.addColorStop(1, '#ffe28a00');
-  ctx.fillStyle = glow;
-  ctx.fillRect(-330, -370, 660, 660);
-  ctx.translate(0, -40 + Math.sin(t * 1.4) * 8);
-  orrery(n, open);
-  // Wings: three pairs.
-  for (let k = 0; k < 3; k++)
-    for (const s of [-1, 1]) {
-      const beat = Math.sin(t * 1.8 + k) * 0.12,
-        base = -0.85 + k * 0.72 + beat;
-      for (let i = 0; i < 7; i++) {
-        const a = base + i * 0.085,
-          len = (210 - k * 26 - i * 12) * rise;
-        ctx.globalAlpha = rise * (0.9 - i * 0.07);
-        shape(
-          i % 2 ? '#fff8e2' : n >= 3 ? '#ffd2b0' : '#ffe9b4',
-          [s * 34, -10 + k * 14],
-          [s * Math.cos(a) * len, Math.sin(a) * len - 12],
-          [s * Math.cos(a + 0.07) * (len - 26), Math.sin(a + 0.07) * (len - 26)],
-        );
-      }
+
+const bronze = '#995037',
+  gold = '#ffbd53',
+  bone = '#fff4bb',
+  rose = '#ff7ca8',
+  water = '#a5ffff';
+function sealKeeper(e, t) {
+  const v = e.variant,
+    q = MAW_CHAPELS[v],
+    c = q.color;
+  const cast = Math.max(0, 1 - e.cool / 0.86),
+    heave = Math.sin(t * 2.7) * 3;
+  oval(0, 9, 56, 17, '#120d2377');
+  place(0, -46 + heave);
+  pair((s) => {
+    const l = Math.cos(t * 4.3 + s * 1.5) * 4;
+    plate('#212345', 8, -3, 41, -34, 76, 40 + l, 39, 27, 29, 51, 7, 22);
+    trace(c, 3, 43, -20, 62, 28, 36, 10);
+    plate('#39445a', 2, 17, 24, 11, 23, 37 + l, 29, 46 + l, 9, 46 + l);
+    lens(17, 27 + l, 5, 7, gold);
+    plate('#575597', 16, -31, 44, -55, 62, -19, 38, -3, 13, -8);
+    trace(c, 3, 22, -30, 42, -51, 57, -22);
+    place(43, -8, s * 0.16 - cast * 0.48);
+    trace(ink, 17, 0, -4, 9, 15, 31, 2);
+    trace(bronze, 10, 0, -4, 9, 15, 31, 2);
+    if (v === 0 || v === 2) {
+      plate('#e6d9bd', 27, -1, 18, -46, 30, -79, 46, -40, 35, 3);
+      p(c, 31, -3, 29, -61, 40, -40);
+      trace(gold, 5, 16, -3, 48, -3);
+    } else {
+      trace('#342438', 9, 32, 23, 32, -59);
+      rim(gold, 4, 32, -63, v === 3 ? 21 : 14, 19);
+      lens(32, -63, 8, 18, c);
+      light(32, -63, 42, c, 0.54);
     }
-  ctx.globalAlpha = rise;
-  // Wheels within wheels, full of eyes.
-  for (const [r, tilt, v] of [
-    [124, 0.36, 0.5],
-    [104, 0.8, -0.7],
-  ]) {
-    ctx.save();
-    ctx.rotate(Math.sin(t * 0.4 + r) * 0.4);
-    ctx.strokeStyle = '#e8b84a';
-    ctx.lineWidth = 11;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, r, r * tilt, 0, 0, 6.283);
-    ctx.stroke();
-    ctx.strokeStyle = '#fff3c4';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    for (let i = 0; i < 10; i++) {
-      const a = t * v + i * 0.628,
-        ex = Math.cos(a) * r,
-        ey = Math.sin(a) * r * tilt,
-        shut = Math.sin(t * 1.3 + i * 4) > 0.94;
-      oval(ex, ey, 9, shut ? 1.4 : 6.4, '#fffdf4');
-      if (!shut) {
-        oval(ex, ey, 3.6, 4.4, n >= 3 ? '#c8202c' : '#4a86b8');
-        oval(ex, ey, 1.6, 2, '#101018');
+    ctx.restore();
+  });
+  plate(e.hit > 0 ? '#fff' : '#243353', -34, -27, 33, -27, 26, 12, 0, 30, -24, 12);
+  trace(gold, 4, -28, -7, 0, 20, 27, -6);
+  lens(0, 0, 12, 16, c);
+  plate('#475274', -22, -49, -16, -74, 19, -74, 25, -49, 13, -29, 0, -20, -17, -32);
+  plate(ink, -20, -54, 21, -54, 9, -43, 0, -32, -9, -43);
+  pair(() => {
+    trace(c, 3, 4, -45, 14, -50);
+    if (v === 0) plate(gold, 11, -60, 18, -81, 27, -93, 24, -58);
+    if (v === 1) plate(c, 11, -60, 43, -85, 34, -57, 24, -48);
+    if (v === 2) trace(gold, 6, 13, -61, 31, -81, 25, -102);
+    if (v === 3) rim(gold, 4, 0, -68, 36, 36);
+  });
+  lens(0, -63, 6, 11, c);
+  light(0, -32, 87, c, cast * 0.68);
+  ctx.restore();
+}
+function cantor(e, t) {
+  const mute = e.asleep > 0,
+    c = e.low ? rose : gold,
+    glow = e.low ? '#ffbed6' : bone;
+  const beat = Math.sin(t * (e.low ? 2.5 : 3.3)),
+    side = e.low ? -1 : 1;
+  if (mute) ctx.globalAlpha = 0.44;
+  oval(0, 8, 48, 15, '#190d26a5');
+  place(0, -62 + beat * 5 + (mute ? 45 : 0), mute ? 1.34 : 0);
+  rim('#553045', 9, 0, -28, 64, 63);
+  rim(c, 3, 0, -28, 66, 65);
+  pair((s) => {
+    if (e.low) {
+      // Vesper plays a double bass fan of serrated reeds.
+      for (let j = 0; j < 4; j++) {
+        place(11, 11, 0.32 + j * 0.27 + 0.07 * beat);
+        const h = 102 - j * 8;
+        plate('#682744', 0, 0, -16, -h + 28, -13, -h, 3, -h - 11, 11, -h + 7, 10, -31);
+        trace(c, 4, -8, -h + 9, -5, -27);
+        lens(2, -h + 4, 6, 11, glow);
+        ctx.restore();
       }
+    } else {
+      // Aurel's strings run to a pair of articulated lyres.
+      place(9, -36, -0.27 + beat * 0.12);
+      for (let i = 0; i < 5; i++) {
+        const x = 26 + i * 11;
+        trace('#ffc35f', 2, x, -39 - i * 5, x, 34 - i * 2);
+      }
+      trace(ink, 12, 13, -30, 87, -66, 85, -5, 67, 27, 14, 43);
+      trace(gold, 6, 13, -30, 87, -66, 85, -5, 67, 27, 14, 43);
+      lens(87, -65, 10, 14, bone);
+      ctx.restore();
+    }
+    plate(e.low ? '#7f2552' : '#8c4d30', 0, -30, 23, -44, 40, 3, 47 + beat * 4, 61, 14, 40, 0, 73);
+    trace(c, 4, 10, -9, 30, 28, 35, 45, 21, 38);
+    const v = (e.still > 0 ? -52 : -20) + s * beat * 11;
+    trace(ink, 15, 18, -28, 42, 0, 70, v);
+    trace(glow, 8, 18, -28, 42, 0, 70, v);
+    lens(69, v, 10, 13, c);
+  });
+  plate(e.hit > 0 ? '#fff' : glow, -22, -25, 21, -25, 17, 15, 1, 53, -19, 14);
+  lens(0, 3, 12, 23, c);
+  plate('#413250', -23, -49, -20, -68, 0, -82, 20, -68, 23, -49, 0, -18);
+  pair(() => plate(c, 0, -63, 12, -71, 34, -80, 21, -49, 2, -42));
+  oval(0, -42, 7, 7 + 4 * beat, ink);
+  rim(glow, 2, 0, -42, 7, 7 + 4 * beat);
+  if (e.still > 0) rim(c, 3, 0, -42, 7 + (1 - e.still) * 71);
+  lens(0, -68, 6, 13, bone);
+  ctx.restore();
+}
+function seraphWing(k, time, open, scale) {
+  const angle = k * 0.85 - 1.1 + Math.sin(time * 1.86 + k * 0.8) * 0.15 - open * 0.22;
+  place(42, -17 + k * 11, angle, scale, scale);
+  const edge = ['#d99945', '#d3894a', '#ba6048'][k];
+  for (let i = 7; i >= 0; i--) {
+    const reach = 246 - k * 38 - i * 13;
+    place(12, 0, i * 0.095 + 0.025 * Math.sin(time * 3 + i));
+    plate('#623548', 13, -21, reach * 0.72, -28, reach + 14, -5, reach - 41, 14, 49, 21, 5, 12);
+    p(i % 2 ? bone : '#ffdd91', 25, -14, reach * 0.67, -24, reach + 8, -5, reach - 39, 7, 33, 14);
+    p(open > 0.46 ? '#f1724a' : edge, reach * 0.46, 0, reach * 0.88, -6, reach - 43, 5);
+    trace('#fff9d0', 3, reach * 0.4, -12, reach * 0.65, -16, reach - 9, -6);
+    ctx.restore();
+  }
+  plate('#493149', 5, -32, 72, -62, 138, -32, 69, -23, 98, 17, 68, 13, 77, 48, 8, 32);
+  trace(edge, 7, 13, -30, 73, -53, 117, -34, 55, -28);
+  lens(53, -7, 21, 29, open > 0.4 ? rose : gold);
+  ctx.restore();
+}
+function eyeWheel(t, n, open) {
+  const color = n >= 3 ? '#ff743f' : gold;
+  for (let k = 0; k < 2; k++) {
+    const r = k ? 124 : 147;
+    place(0, -27, Math.sin(t * 0.39 + k * 1.88) * 0.41);
+    rim('#422237', 12, 0, 0, r, r * 0.79);
+    rim(color, 7, 0, 0, r, r * 0.79);
+    rim(bone, 2, 0, 0, r + 2, r * 0.79 + 2);
+    for (let i = 0; i < 9; i++) {
+      const a = t * (k ? 0.49 : -0.33) + (i * tau) / 9;
+      place(r * Math.cos(a), r * 0.79 * Math.sin(a), a + 1.57);
+      const blink = Math.sin(1.9 * t + 3 * i + k) > 0.92 && open < 0.65;
+      plate(bronze, -21, 0, 0, -16, 19, -2, 0, 16);
+      oval(0, 0, 15, blink ? 1 : 10, '#fffedb');
+      if (!blink) {
+        oval(0, 0, 8, 9, n >= 3 ? '#cf183b' : '#158a9b');
+        oval(0, 0, 3, 7, ink);
+        oval(-3, -3, 2, 2, 'white');
+      }
+      ctx.restore();
     }
     ctx.restore();
   }
-  // The body: a robe that ends in light.
-  shape(
-    e.hit > 0 ? '#fff' : '#fff9ea',
-    [-40, -56],
-    [40, -56],
-    [58, 84],
-    [30, 62],
-    [12, 100 + Math.sin(t * 3) * 8],
-    [-12, 70],
-    [-32, 96],
-    [-58, 78],
-  );
-  shape('#e8cf98', [10, -56], [40, -56], [58, 84], [30, 62]);
-  line('#e0a83c', 4, [-40, -56], [0, -20], [40, -56]);
-  // Its face.
-  oval(0, -88, 33, 39, '#fffdf6');
-  if (open < 0.5) {
-    for (const s of [-1, 1]) {
-      line('#b08a4a', 3, [s * 7, -92], [s * 13, -95], [s * 20, -91]);
-      glowing('#ffd76a', 8, () => oval(s * 13, -82, 2, 5 + Math.sin(t * 2) * 2, '#ffd76a'));
-    }
-    line('#c07a5a', 3, [-11, -70], [0, -65], [11, -70]);
-  }
-  if (open > 0.05) {
-    // The face folds open, and all of it is mouth.
-    const w = 12 + open * 40,
-      h = 10 + open * 66;
-    oval(0, -66 + open * 10, w + 6, h + 6, '#f0a890');
-    oval(0, -66 + open * 10, w, h, '#8c1f2c');
-    oval(0, -60 + open * 10, w * 0.62, h * 0.62, '#33060f');
-    for (let i = 0; i < 11; i++) {
-      const a = (i / 11) * 6.283 + t * 0.2,
-        c = Math.cos(a),
-        s = Math.sin(a);
-      shape(
-        '#fffef0',
-        [c * w - s * 5, -66 + open * 10 + s * h + c * 5],
-        [c * w + s * 5, -66 + open * 10 + s * h - c * 5],
-        [c * w * 0.62, -66 + open * 10 + s * h * 0.62],
-      );
-    }
-  }
-  glowing('#ffe9a0', 26, () => {
-    ctx.strokeStyle = n >= 3 ? '#ff8a5a' : '#ffe08a';
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.ellipse(0, -142, 48, 13, 0, 0, 6.283);
-    ctx.stroke();
+}
+function drawSeraphel(e) {
+  const t = state.time,
+    n = maw.phase || 1;
+  const rise = Math.max(0.02, maw.mode === 'waking' ? Math.min(1, 1 - maw.wake / 8.5) : 1);
+  const open = maw.swallow > 0 ? 1 : n >= 3 ? 0.72 + 0.18 * Math.sin(t * 6) : n === 2 ? 0.27 : 0;
+  const color = n >= 3 ? '#fb6739' : gold;
+  place(e.x, e.y);
+  oval(0, 34, 128 * rise, 36 * rise, '#161026b8');
+  ctx.globalAlpha = rise;
+  place(0, -47 + Math.sin(t * 1.7) * 8, 0, 0.94 * rise);
+  light(0, -30, 320, color, 0.46);
+  pair(() => {
+    for (let k = 2; k >= 0; k--) seraphWing(k, t, open, 1);
   });
+  eyeWheel(t, n, open);
+  pair((s) => {
+    const sway = Math.sin(t * 2.4 + s) * 5;
+    // Segmented, gilt robes and hands draw inward as the boss inhales.
+    plate('#ac6031', 0, -20, 40, -57, 69, 11, 92 + sway, 72, 53, 61, 31, 107, 0, 60);
+    p('#f1d29a', 0, -11, 30, -39, 62, 22, 58, 49, 29, 87, 8, 45);
+    trace(bone, 6, 30, -2, 62, 46, 74, 55);
+    trace(ink, 24, 42, -24, 87, 13, 126 - open * 35, -38 + sway);
+    trace('#ffd582', 16, 42, -24, 87, 13, 126 - open * 35, -38 + sway);
+    place(126 - open * 35, -44 + sway, open * 0.71 - 0.21);
+    for (let j = 0; j < 4; j++) trace(bone, 5, -12 + j * 7, 3, -21 + j * 12, -20, -23 + j * 14, -32 - Math.cos(j * 3) * 4);
+    lens(0, 1, 16, 18, color);
+    ctx.restore();
+  });
+  plate('#462847', -47, -56, 46, -56, 48, 2, 17, 58, 0, 99, -20, 49, -42, 4);
+  lens(0, 34, 18, 29, color);
+  pair(() => {
+    plate('#d7803d', 0, 25, 27, -9, 70, -35, 56, 10, 14, 45);
+    trace(bone, 4, 4, 24, 33, -7, 59, -25);
+  });
+  if (open > 0.04) {
+    place(0, -48 + open * 11, 0, 0.65 + open * 0.45, 0.42 + open * 0.7);
+    oval(0, 0, 52, 76, '#a82a45');
+    oval(0, 0, 41, 63, '#400a2d');
+    for (let i = 0; i < 23; i++) {
+      const a = (tau * i) / 23 + t * 0.25,
+        x = Math.cos(a) * 48,
+        y = Math.sin(a) * 67;
+      plate(bone, x + Math.sin(a) * 6, y - Math.cos(a) * 7, x - Math.sin(a) * 6, y + Math.cos(a) * 7, x * 0.62, y * 0.61);
+    }
+    lens(0, 0, 13, 23, rose);
+    ctx.restore();
+  }
+  pair(() => {
+    place(open * 49, -67, open * 0.17);
+    plate(e.hit > 0 ? '#fff' : bone, 0, -58, 30, -43, 43, -11, 32, 14, 14, 36, 0, 41);
+    p('#c38950', 19, -39, 35, -16, 28, 11, 15, 29, 25, 4);
+    plate('#dc923a', 0, -44, 14, -69, 25, -52, 61, -73, 53, -43, 23, -16, 8, -23);
+    trace('#7b3b26', 4, 5, -3, 16, 1, 28, -8);
+    trace(gold, 3, 13, 3, 18, 11, 12, 19);
+    if (open < 0.3) trace('#924333', 2, 0, 24, 12, 19);
+    ctx.restore();
+  });
+  lens(0, -119, 14, 19, color);
+  rim('#693741', 11, 0, -151, 69, 16);
+  rim(bone, 6, 0, -151, 69, 16);
+  for (let i = 0; i < 7; i++) {
+    place(0, -153, (i - 3) * 0.32);
+    lens(0, -30, 6, 18 + 7 * Math.cos(i * 3), color);
+    ctx.restore();
+  }
   ctx.restore();
-  // What it draws in.
-  if (maw.swallow > 0)
-    for (let i = 0; i < 40; i++) {
-      const k = (t * 0.9 + i / 40) % 1,
-        a = i * 2.4;
-      ctx.globalAlpha = k;
+  ctx.restore();
+  if (maw.swallow > 0) {
+    ctx.save();
+    for (let j = 0; j < 37; j++) {
+      const u = (t * 0.88 + j / 37) % 1,
+        a = j * 2.4;
+      ctx.globalAlpha = u;
       line(
-        '#fff6d0',
+        bone,
         3,
-        [e.x + Math.cos(a) * 560 * (1 - k), e.y - 80 + Math.sin(a) * 560 * (1 - k)],
-        [e.x + Math.cos(a) * 560 * (1 - k * 0.94 - 0.06), e.y - 80 + Math.sin(a) * 560 * (1 - k * 0.94 - 0.06)],
+        [e.x + Math.cos(a) * 570 * (1 - u), e.y - 80 + Math.sin(a) * 570 * (1 - u)],
+        [e.x + Math.cos(a) * 570 * (0.92 - u), e.y - 80 + Math.sin(a) * 570 * (0.92 - u)],
       );
     }
-  ctx.globalAlpha = 1;
+    ctx.restore();
+  }
 }
 export const insideMaw = () => pocketAt(player.x, player.y) === 'maw';

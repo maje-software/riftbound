@@ -1,4 +1,5 @@
 // The Lantern Warren under Briarfall: three small bosses with big tricks. Tallow the candle imp hops and sets fires, the twin
+import { sideHint, sideAction, strength } from './annexes.js';
 // moths Lumen and Dusksilk pair a cone with a ring (kill one and the other hurries), and the Brass Kestrel dives, sends out a
 // ring of gears with one gap, and at half health sweeps a turning beam.
 import { shape, clearShapes } from '../combat/shapes.js';
@@ -29,15 +30,15 @@ const each = (fn) => {
 };
 // Who fights in each hall: [name, size, base health, speed].
 const ROSTER = [
-  [['Tallow Wickthief', 17, 520, 150]],
+  [['Tallow Wickthief', 25, 520, 150]],
   [
-    ['Lumen', 16, 300, 120],
-    ['Dusksilk', 16, 300, 120],
+    ['Lumen', 24, 300, 120],
+    ['Dusksilk', 24, 300, 120],
   ],
-  [['The Brass Kestrel', 19, 1500, 135]],
+  [['The Brass Kestrel', 33, 1500, 135]],
 ];
 const reset = () => {
-  Object.assign(warren, { mode: 'idle', stage: 0 });
+  Object.assign(warren, { recovered: 0, mode: 'idle', stage: 0 });
   clearShapes((s) => s.warren);
   for (let j = enemies.length - 1; j >= 0; j--) if (unit(enemies[j])) enemies.splice(j, 1);
 };
@@ -54,8 +55,9 @@ function interact() {
     if (player.mount || player.mounting > 0) dismount();
     player.alt = 0;
     dungeonTeleport(burrowStairs.x, burrowStairs.y);
-    toast('THE LANTERN WARREN · HEAD EAST');
-  } else if (near(burrowStairs, 92) || (warren.mode === 'cleared' && near(halls[2], 225))) {
+    toast('HEAD EAST · RESCUE MOTHS IN THE SIDE TUNNELS');
+  } else if (sideAction('warren', warren, each)) return;
+  else if (near(burrowStairs, 92) || (warren.mode === 'cleared' && near(halls[2], 225))) {
     dungeonTeleport(warrenGate.x, warrenGate.y + 50);
     if (!party().length) reset();
   }
@@ -252,8 +254,8 @@ function act(e, dt) {
         speed: 300,
         width: 34,
         until: hall.r * 1.9,
-        gaps: [gap],
-        gap: 0.36,
+        gaps: strength('warren', warren) === 3 ? [gap, gap + Math.PI] : [gap],
+        gap: 0.32 + strength('warren', warren) * 0.065,
         delay: 0.9,
         damage: hurt(22),
         color: '#e0b25a',
@@ -350,6 +352,7 @@ export const warrenFight = {
   kill,
   hint() {
     if (!inside(player)) return near(warrenGate, 100) ? 'E · ENTER THE LANTERN WARREN · SCALES WITH PARTY' : '';
+    if (sideHint('warren', warren)) return sideHint('warren', warren);
     return near(burrowStairs, 92) || (warren.mode === 'cleared' && near(halls[2], 225)) ? 'E · CLIMB BACK TO BRIARFALL' : '';
   },
   start: interact,

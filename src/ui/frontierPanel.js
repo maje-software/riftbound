@@ -1,17 +1,19 @@
 // Atlas, journal, forge and settings panel (G Q F O), key bindings.
+import { saveProblem } from '../save/archive.js';
+import { showToast as notifySave } from './hud.js';
+import { loadCampaign, importFile } from './campaigns.js';
 import { survey } from '../core/scout.js';
 import { forgeView, setShelf } from './armours.js';
 import { spellbook } from './spellbook.js';
 import { clearInput, queueAction } from '../core/actions.js';
-import { campaignKey, NET, manualMode } from '../core/session.js';
+import { NET, manualMode } from '../core/session.js';
 import { player, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { fights } from '../encounters/fights.js';
 import { frontierEncounter, frontierSites } from '../encounters/frontier.js';
 import { frontQuests, milestoneXP, progress } from '../player/progress.js';
-import { chartTarget, browseQuest, taskBook, records, showTarget } from './tracker.js';
+import { markGiver, browseQuest, taskBook, records, showTarget } from './tracker.js';
 import { pin } from '../render/minimap.js';
-import { personById } from '../quests/people.js';
 import { renderQuality, applyResolution } from '../render/canvas.js';
 import { setShakeValue } from '../render/effects.js';
 import { campaignData, saveCampaign } from '../save/campaign.js';
@@ -33,7 +35,7 @@ export function frontierHint() {
   return '';
 }
 // ---- Frontier client UI (host validates every mutation) ----
-export let importedCampaignPending = false;
+let warned = false;
 export let frontTab = null,
   frontSaveAt = 0,
   frontFrameTime = 0,
@@ -96,9 +98,9 @@ function optionsHtml() {
     slider('Master', 'master', 0, 1, 0.02) +
     slider('Music', 'music', 0, 1, 0.02) +
     slider('Effects', 'fx', 0, 1, 0.02) +
-    slider('Boss voices', 'voices', 0, 1, 0.02) +
+    slider('Voices', 'voices', 0, 1, 0.02) +
     slider('Weather', 'ambience', 0, 1, 0.02) +
-    '<p class="optionsNote">Effects: combat, spells and the interface. Voices affect boss scenes. Quest dialogue is silent. Weather: rain and thunder. N turns all sound off and on.</p>' +
+    '<p class="optionsNote">Effects include footsteps, combat and menus. Voices control questgiver chatter and boss scenes. Weather controls rain and thunder. N toggles all sound.</p>' +
     '<h3>Interface</h3>' +
     slider('Minimap', 'mapSize', 150, 620, 10) +
     slider('Zoom', 'cameraZoom', 0.8, 1.7, 0.02) +
@@ -215,14 +217,18 @@ export function renderFrontPanel() {
     el.innerHTML =
       optionsHtml() +
       bindingList(classOf().names, safeText) +
-      `<button data-resetbind="1">RESET KEYS</button><hr><p>Your adventure saves locally in this browser. Export a copy before switching files or machines.</p>${NET.role !== 'guest' ? '<button data-save="1">SAVE CAMPAIGN</button> <button data-resume="1">RELOAD SAVED CAMPAIGN</button> <button data-export="1">EXPORT SAVE</button> <label>IMPORT SAVE <input type="file" accept=".json,application/json" data-import="1"></label>' : ''}<p id="saveStatus"></p>`;
+      `<button data-resetbind="1">RESET KEYS</button><hr><p>Autosave every 15 seconds in this browser. Continue at a nearby attuned waystone or Bellhaven docks. Export to move your hero and explored map to another file. Recover the previous campaign from the title.</p>${NET.role !== 'guest' ? '<button data-save="1">SAVE CAMPAIGN</button> <button data-resume="1">RELOAD SAVED CAMPAIGN</button> <button data-export="1">EXPORT SAVE</button> <label>IMPORT SAVE <input type="file" accept=".json,application/json" data-import="1"></label>' : ''}<p id="saveStatus"></p>`;
 }
 export function frontierFrame(elapsed) {
   if (state.started && NET.role !== 'guest' && !manualMode) {
     frontSaveAt += Math.min(elapsed, 250);
     if (frontSaveAt >= 15000) {
       frontSaveAt = 0;
-      saveCampaign();
+      if (saveCampaign()) warned = false;
+      else if (!warned) {
+        warned = true;
+        notifySave(saveProblem || 'Autosave failed. Export a copy in Options.');
+      }
     }
   }
   if (!frontSettings.shake) setShakeValue(0);
@@ -243,7 +249,13 @@ export function setupFrontierPanel() {
   try {
     Object.assign(frontSettings, JSON.parse(localStorage.getItem('riftbound-firstlight-settings') || '{}'));
   } catch (_) {}
-  frontSettings.bindings = { ...defaultBindings, ...frontSettings.bindings };
+  // Keep a custom Shift+M from an older profile. A new key must not steal a spell.
+  const legacy = frontSettings.bindings;
+  if (legacy && !legacy.reveal && Object.values(legacy).includes('shift+m')) {
+    legacy.reveal = ['ctrl+shift+m','alt+shift+m','ctrl+alt+m'].find(k => !Object.values(legacy).includes(k)) || '';
+  }
+  frontSettings.bindings = { ...defaultBindings, ...legacy };
+  for (const [id,key] of Object.entries(defaultBindings)) if (typeof frontSettings.bindings[id] !== 'string') frontSettings.bindings[id]=key;
   initBindings(frontSettings, () => {
     clearInput();
     persistFrontSettings();
@@ -256,7 +268,7 @@ export function setupFrontierPanel() {
   applyResolution(frontSettings.quality);
   frontPanel.id = 'frontPanel';
   frontPanel.innerHTML =
-    '<section class="panel"><header><div><div class="kicker">HIGHLANDS</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · M</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="spells">Spells · P</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
+    '<section class="panel"><header><div><div class="kicker">WAYFINDER</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · M</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="spells">Spells · P</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
   document.body.append(frontPanel);
   frontPanel.addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -273,9 +285,7 @@ export function setupFrontierPanel() {
       return;
     }
     if (b.dataset.lead) {
-      const { x, y, name } = chartTarget(personById(b.dataset.lead));
-      showTarget(null, pin);
-      pin.at = { x, y, name };
+      markGiver(b.dataset.lead,pin);
       focusAtlas(pin.at);
       openFrontPanel('map');
       return;
@@ -321,7 +331,7 @@ export function setupFrontierPanel() {
     }
     if (b.dataset.save) {
       const ok = saveCampaign();
-      document.getElementById('saveStatus').textContent = ok ? 'Saved locally' : 'Storage unavailable';
+      document.getElementById('saveStatus').textContent = ok ? 'Saved locally' : saveProblem || 'Could not save';
     }
     if (b.dataset.export) {
       const a = document.createElement('a');
@@ -330,12 +340,7 @@ export function setupFrontierPanel() {
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }
-    if (b.dataset.resume) {
-      const q = new URLSearchParams(location.search);
-      q.set('resume', '1');
-      q.delete('seed');
-      location.search = q.toString();
-    }
+    if (b.dataset.resume && !loadCampaign()) document.getElementById('saveStatus').textContent='No valid local save yet.';
   });
   frontPanel.addEventListener('input', (e) => {
     const k = e.target.dataset.setting;
@@ -351,47 +356,19 @@ export function setupFrontierPanel() {
     } catch (_) {}
   });
   frontPanel.addEventListener('change', async (e) => {
-    if (e.target.dataset.import && NET.role !== 'guest') {
-      const el = document.getElementById('saveStatus');
-      try {
-        const file = e.target.files[0];
-        if (!file || file.size > 2000000) throw Error('Invalid file size');
-        const d = JSON.parse(await file.text());
-        if (
-          d.version !== 1 ||
-          !Number.isInteger(d.seed) ||
-          !d.avatar ||
-          !Number.isFinite(d.avatar.level) ||
-          !Number.isFinite(d.avatar.max) ||
-          !Array.isArray(d.bag) ||
-          d.bag.length > 10000 ||
-          !Array.isArray(d.skills) ||
-          d.skills.length !== 5 ||
-          !d.gear ||
-          !d.progress ||
-          !Array.isArray(d.progress.waypoints) ||
-          !Array.isArray(d.progress.bosses)
-        )
-          throw Error('Invalid campaign');
-        localStorage.setItem(campaignKey, JSON.stringify(d));
-        importedCampaignPending = true;
-        el.textContent = 'Imported. Choose Reload Saved Campaign to resume it.';
-      } catch (err) {
-        el.textContent = 'Import failed: ' + err.message;
-      }
-    }
+    if (e.target.dataset.import) await importFile(e.target, document.getElementById('saveStatus'));
   });
   addEventListener(
     'keydown',
     (e) => {
-      if (state.started && e.code === 'KeyM' && e.shiftKey && e.target.tagName !== 'INPUT') {
+      const k = e.key === 'Escape' && (frontTab || pausedOptions || activePanel) ? 'escape' : actionKey(e);
+      if (state.started && k === 'reveal' && e.target.tagName !== 'INPUT') {
         e.preventDefault();
         e.stopImmediatePropagation();
         if (!e.repeat) survey.debug = !survey.debug;
         return;
       }
-      const k = e.key === 'Escape' && (frontTab || pausedOptions || activePanel) ? 'escape' : actionKey(e),
-        tab = { g: 'map', m: 'map', q: 'quests', f: 'forge', o: 'settings', h: 'guide', p: 'spells' }[k];
+      const tab = { g: 'map', m: 'map', q: 'quests', f: 'forge', o: 'settings', h: 'guide', p: 'spells' }[k];
       if (k === 'y' && !e.repeat && state.started && !frontTab && !pausedOptions && e.target.tagName !== 'INPUT') {
         frontSettings.meter = !frontSettings.meter;
         persistFrontSettings();

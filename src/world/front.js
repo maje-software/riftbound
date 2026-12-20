@@ -1,4 +1,5 @@
 // The war front: the two factions, their strongholds, the five banners between them. Places and names only.
+import { insideWard } from './wards.js';
 import { far } from '../core/constants.js';
 
 export const FACTIONS = {
@@ -9,7 +10,7 @@ export const FACTIONS = {
     color: '#f0a93c',
     dark: '#8f3420',
     cloth: '#b8432a',
-    hold: { name: 'DAWNHOLD', x: 7990, y: 11030 },
+    hold: { name: 'DAWNHOLD', x: 15980, y: 22060 },
     captain: 'Lionguard Theron',
     cause: 'THE RIFT TOOK OUR HOMES. WE WILL BURN THE HOLLOW CLEAN WITH THE EMBER.',
   },
@@ -20,13 +21,13 @@ export const FACTIONS = {
     color: '#a695ff',
     dark: '#2a2858',
     cloth: '#4b419c',
-    hold: { name: 'VEILSPIRE', x: 16690, y: 5640 },
+    hold: { name: 'VEILSPIRE', x: 33380, y: 11280 },
     captain: 'Nightwarden Sael',
     cause: 'OUR DEAD LIVE ON BEHIND THE RIFT. WHOEVER SEALS IT KILLS THEM TWICE.',
   },
 };
 export const otherSide = (side) => (side === 'sun' ? 'moon' : 'sun');
-export const HOLD_R = 1100; // the cities' walls
+export const HOLD_R = 1950; // approximate radius for soil grading and cartography
 // From Dawnhold to Veilspire.
 export const BANNERS = [
   { name: 'RIVER WATCH', x: 6600, y: 6080 },
@@ -40,28 +41,30 @@ export const BANNER_R = 165;
 const { sun, moon } = FACTIONS;
 export const FRONT_ROAD = [
   [sun.hold.x, sun.hold.y],
-  [sun.hold.x + HOLD_R, sun.hold.y],
-  [sun.hold.x + HOLD_R + 120, sun.hold.y - 70],
+  [sun.hold.x + 1740, sun.hold.y],
+  [sun.hold.x + 1850, sun.hold.y - 70],
   3,
   // Both armies round River Watch and share the western saddle with the dungeon road.
   [BANNERS[0].x, BANNERS[0].y],
-  [11360, 9800],
-  [11400, 9220],
-  [11480, 8440],
-  [11810, 8050],
-  [12270, 8170],
-  [12315, 8840],
-  [12470, 9600],
-  [13000, 10390],
+  [22720, 19600],
+  [22800, 18440],
+  [22960, 16880],
+  [23620, 16100],
+  [24540, 16340],
+  [24630, 17680],
+  [24940, 19200],
+  [26000, 20780],
   ...BANNERS.slice(1).map((b) => [b.x, b.y]),
-  [moon.hold.x, moon.hold.y + HOLD_R],
+  [moon.hold.x, moon.hold.y + 1610],
   [moon.hold.x, moon.hold.y],
 ];
-const diagonal = HOLD_R * Math.SQRT1_2;
+const diagonal = 1100;
 export const SIDE_ROADS = [
   // Dawnhold: north to the dungeon road, west to Hearthmere's southern road.
   [
     [sun.hold.x, sun.hold.y],
+    [sun.hold.x + 46, sun.hold.y - 153],
+    [sun.hold.x + 241, sun.hold.y - 322],
     [sun.hold.x + diagonal, sun.hold.y - diagonal],
     [sun.hold.x + diagonal + 40, sun.hold.y - diagonal - 230],
     8,
@@ -69,29 +72,34 @@ export const SIDE_ROADS = [
   ],
   [
     [sun.hold.x, sun.hold.y],
-    [sun.hold.x - HOLD_R, sun.hold.y],
-    [6300, 10880],
-    [4300, 11100],
+    [sun.hold.x - 2250, sun.hold.y],
+    [11000, 22060],
+    [8600, 22200],
     [far(1120) + 40, far(6250) + 60],
   ],
   // Veilspire: east to the Pale Exile, north-west to the Black Death Arena.
   [
     [moon.hold.x, moon.hold.y],
-    [moon.hold.x + HOLD_R, moon.hold.y],
-    [far(10700), far(3420)],
-    [far(11200), far(3560)],
+    [moon.hold.x + 3020, moon.hold.y],
+    [39800, 11280],
+    [40100, 11320],
   ],
   [
     [moon.hold.x, moon.hold.y],
-    [moon.hold.x - diagonal, moon.hold.y - diagonal],
-    [15600, 4500],
-    [15410, 4460],
+    [moon.hold.x - 46, moon.hold.y - 153],
+    [moon.hold.x - 241, moon.hold.y - 322],
+    [moon.hold.x - 1150, moon.hold.y - 1150],
+    [30820, 8920],
   ],
 ];
 
 // Nothing grows or stands in the strongholds and around the banners.
 export function frontClear(x, y, pad = 0) {
-  for (const { hold } of [sun, moon]) if (Math.hypot(x - hold.x, y - hold.y) < HOLD_R + 40 + pad) return false;
+  if (
+    insideWard('sun', x - sun.hold.x, y - sun.hold.y, pad + 40) ||
+    insideWard('moon', x - moon.hold.x, y - moon.hold.y, pad + 40)
+  )
+    return false;
   for (const b of BANNERS) if (Math.hypot(x - b.x, y - b.y) < BANNER_R + pad) return false;
   return true;
 }

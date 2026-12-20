@@ -1,4 +1,5 @@
 // The Drowned Belfry. A shared courtyard, twin wardens, then the keeper's alternating peals.
+import { sideHint, sideAction, strength } from './annexes.js';
 import { canReach } from '../combat/altitude.js';
 import { simRng } from '../core/seed.js';
 import { spawnHazard } from '../combat/hazards.js';
@@ -8,7 +9,7 @@ import { asPlayer, player, slots } from '../core/state.js';
 import { forEachHittable, nearestAlive } from '../core/party.js';
 import { enemies } from '../world/map.js';
 import { belfryGate } from '../world/relief.js';
-import { bellDoor, bells, stairs } from '../world/belfry.js';
+import { bellDoor, bells, stairs, belfry } from '../world/belfry.js';
 import { moveEntity } from '../world/collision.js';
 import { encounterActive, fightBusyToast } from './rules.js';
 import { dungeonTeleport } from './dungeon.js';
@@ -20,7 +21,7 @@ import { gainXp, progress } from '../player/progress.js';
 import { dismount } from '../player/mounts.js';
 import { didDeed } from '../quests/journey.js';
 
-export const belfry = { mode: 'idle', stage: 0, run: 0, hazards: [], level: 1, scale: 1 };
+export { belfry };
 const inside = (p) => pocketAt(p.x, p.y) === 'belfry';
 const party = () => slots.filter((s) => inside(s.avatar) && !s.sim.dead);
 const near = (o, d, p = player) => Math.hypot(p.x - o.x, p.y - o.y) < d;
@@ -31,7 +32,7 @@ const each = (fn) => {
 };
 const say = (msg) => each(() => toast(msg));
 const reset = () => {
-  Object.assign(belfry, { mode: 'idle', stage: 0 });
+  Object.assign(belfry, { recovered: 0, mode: 'idle', stage: 0 });
   bellDoor.open = 0;
   belfry.hazards.length = 0;
   for (let j = enemies.length - 1; j >= 0; j--) if (unit(enemies[j])) enemies.splice(j, 1);
@@ -49,8 +50,9 @@ function interact() {
     if (player.mount || player.mounting > 0) dismount();
     player.alt = 0;
     dungeonTeleport(stairs.x, stairs.y);
-    toast('THE DROWNED BELFRY · HEAD EAST');
-  } else if (near(stairs, 92) || (belfry.mode === 'cleared' && near(bells[2], 225))) {
+    toast('EAST TO THE NAVE · RING SIDE CHOIRS TO WEAKEN PEALS');
+  } else if (sideAction('belfry', belfry, each)) return;
+  else if (near(stairs, 92) || (belfry.mode === 'cleared' && near(bells[2], 225))) {
     dungeonTeleport(belfryGate.x, belfryGate.y + 42);
     if (!party().length) reset();
   }
@@ -74,7 +76,7 @@ function awaken(group) {
       role: i,
       boss: i > 0,
       seed: k,
-      r: [22, 34, 54][i],
+      r: [23, 34, 54][i],
       max: hp,
       hp,
       ai: { state: 'combat' },
@@ -91,7 +93,17 @@ function awaken(group) {
   });
 }
 function warn(x, y, r, inner, wait, base) {
-  belfry.hazards.push(spawnHazard({ x, y, r, inner, wait, age: 0, damage: base * (1 + 0.057 * (belfry.level - 1)) }));
+  belfry.hazards.push(
+    spawnHazard({
+      x,
+      y,
+      r,
+      inner,
+      wait,
+      age: 0,
+      damage: base * (1 - 0.08 * strength('belfry', belfry)) * (1 + 0.057 * (belfry.level - 1)),
+    }),
+  );
 }
 function act(e, dt) {
   if (!party().length) return;
@@ -121,7 +133,7 @@ function act(e, dt) {
     const hard = e.hp < e.max * 0.48;
     if (e.casts % 3 === 1) {
       warn(e.x, e.y, 185, 0, 1.25, 34);
-      warn(e.x, e.y, 525, 160, 2.52, 37);
+      warn(e.x, e.y, 760, 160, 2.52, 37);
       e.wind = 2.65;
       e.attackIn = hard ? 3.06 : 3.7;
       say('DOUBLE PEAL · OUT, THEN IN');
@@ -217,6 +229,7 @@ export const belfryFight = {
   guestTick: tick,
   hint() {
     if (!inside(player)) return near(belfryGate, 100) ? 'E · ENTER THE DROWNED BELFRY · SCALES WITH PARTY' : '';
+    if (sideHint('belfry', belfry)) return sideHint('belfry', belfry);
     return near(stairs, 92) || (belfry.mode === 'cleared' && near(bells[2], 225)) ? 'E · RETURN TO SALTWIND STRAND' : '';
   },
   start: interact,

@@ -1,4 +1,5 @@
 // Visual-only timing curves and class silhouettes for attacks, impacts and ultimates.
+import { moonKnife } from './shadowArts.js';
 import { ultimates } from '../player/ultimates.js';
 const tau = Math.PI * 2;
 const ice = '#edffff';
@@ -197,11 +198,27 @@ export function ultimateMark(g, f, u, rad) {
     }
   } else if (shade) {
     for (let j = 0; j < 6; j++) {
-      const a = (tau * j) / 6 + u * 1.1;
+      const a = (tau * j) / 6 + u * 2.2;
       const x = rad * 0.57 * Math.cos(a),
         y = rad * 0.57 * Math.sin(a);
-      fleck(g, x, y, rad * 0.52, key, a + 0.35);
-      fleck(g, x, y, rad * 0.46, '#ffedf9', a + 0.35);
+      g.save();
+      g.rotate(a);
+      const r = rad * 0.78;
+      g.beginPath();
+      g.arc(0, 0, r, -0.92, 0);
+      g.arc(0, 0, r * 0.87, 0, -0.61, true);
+      g.fillStyle = '#933bffbd';
+      g.fill();
+      g.beginPath();
+      g.arc(0, 0, r, -0.69, 0);
+      g.strokeStyle = '#ffedff';
+      g.lineWidth = 1.8;
+      g.stroke();
+      g.translate(r, 0);
+      g.rotate(1.85);
+      moonKnife(1.26);
+      g.restore();
+      glimmer(g, x, y, 7, key);
     }
   } else {
     for (let j = 0; j < 9; j++) {

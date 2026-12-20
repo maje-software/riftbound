@@ -89,6 +89,7 @@ const result = await page.evaluate(rounds => {
   label = 'take hits' + R; D.hold(false); D.moveTo(null);
   let quiet = null;
   for (let x = 300; x < 6500; x += 200) for (let y = 300; y < D.worldDetails().height - 300; y += 200) {
+    if (D.collides(x, y, 25)) continue;
     const room = Math.min(...P.enemies.filter(e => e.hp > 0).map(e => Math.hypot(e.x - x, e.y - y)));
     if (!quiet || room > quiet.room) quiet = { x, y, room };
   }
@@ -104,7 +105,11 @@ const result = await page.evaluate(rounds => {
   step(110, fighter([{x:x+165,y},{x,y:y-165},{x:x-165,y},{x,y:y+165}],e=>Math.hypot(e.x-x,e.y-y)<345));
 
   label = 'arena' + R; buff(); D.teleport(P.arena.x, P.arena.y); D.interact();
-  step(60, fighter(null, e => Math.hypot(e.x - P.arena.x, e.y - P.arena.y) < P.arena.r));
+  const arenaFight = fighter([P.arena], e => e.arenaMob);
+  step(75, i => {
+    arenaFight(i);
+    if (i % 10 === 0 && Math.hypot(P.player.x - P.arena.x, P.player.y - P.arena.y) > P.arena.r * .62) D.moveTo(P.arena.x, P.arena.y);
+  });
   D.teleport(P.arena.x + P.arena.r + 200, P.arena.y); step(1);
 
   label = 'null' + R; buff(); const v = P.voidEncounter; D.teleport(v.x + 170, v.y); D.hold(false);

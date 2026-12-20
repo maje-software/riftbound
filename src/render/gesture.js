@@ -1,0 +1,273 @@
+// Pose tracks for the six hero rigs. Local +x faces the target. All clocks are in simulation seconds.
+import { bowFrame } from './castArt.js';
+
+const tracks = {
+  warrior: ['cleave', 'crush', 'rally', 'brace', 'rush', 'cleave', 'rally', 'crush'],
+  ranger: ['nock', 'salvo', 'whistle', 'brace', 'nock', 'salvo', 'salvo', 'salvo'],
+  shadowstalker: ['throw', 'veil', 'scatter', 'recall', 'cross', 'scatter', 'recall', 'cross'],
+  mage: ['bolt', 'wave', 'crush', 'brace', 'rush', 'wave', 'invoke', 'invoke'],
+  necromancer: ['bolt', 'wave', 'invoke', 'recall', 'rally', 'invoke', 'recall', 'invoke'],
+  hemomancer: ['bolt', 'stream', 'brace', 'wave', 'rally', 'invoke', 'wave', 'invoke'],
+};
+const legend = {
+  sword: 'cleave',
+  hammer: 'crush',
+  axe: 'cleave',
+  staff: 'wave',
+  skull: 'invoke',
+  bow: 'nock',
+  knives: 'scatter',
+  chalice: 'wave',
+};
+const mix = (a, b, k) => a + (b - a) * k;
+function ease(t, from, to) {
+  const f = Math.min(1, Math.max(0, (t - from) / (to - from)));
+  return f * f * (3 - 2 * f);
+}
+function angleBetween(a, b, k) {
+  return a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+}
+const gait = new WeakMap();
+// Strafe independently from aim. Sample actual displacement (including remote interpolation).
+// Repeated draws at the same tick use the same stride, teleports never impart momentum.
+function stride(a, t, face) {
+  const last = gait.get(a);
+  if (last?.time === t) return last;
+  const dt = last ? t - last.time : 0;
+  const v = { x: a.x, y: a.y, time: t, dx: Math.cos(face), dy: Math.sin(face) };
+  if (dt > 0 && dt < 0.24) {
+    const dx = a.x - last.x,
+      dy = a.y - last.y,
+      d = Math.hypot(dx, dy);
+    if (d < 130) {
+      const k = d < 0.03 ? 0 : 1 - Math.exp(-dt * 24);
+      v.dx = mix(last.dx, dx / (d || 1), k);
+      v.dy = mix(last.dy, dy / (d || 1), k);
+    }
+  }
+  gait.set(a, v);
+  return v;
+}
+export function gesture(a, t, pose, dead, cue) {
+  const id = a.classId || 'warrior',
+    ranger = id === 'ranger',
+    rogue = id === 'shadowstalker',
+    warrior = id === 'warrior',
+    portrait = a.posedForPortrait || a.portraitStill,
+    swordAge = Math.max(0, 0.24 - (a.swordSwing || 0)),
+    shotAge = t - (a.bowAt ?? -10);
+  if (!cue && !portrait) {
+    if (ranger && shotAge >= 0 && shotAge < 0.35) cue = { age: shotAge, slot: 0, aim: a.bowAim };
+    else if (!ranger && swordAge < 0.24) cue = { age: swordAge, slot: 0, aim: a.swordAim, close: true };
+  }
+  if (dead) cue = null;
+  const age = cue?.age ?? 2,
+    slot = cue?.slot,
+    ult = slot === 7,
+    move =
+      slot === 5 && legend[cue.weapon] ? legend[cue.weapon] : rogue && slot === 0 && cue?.close ? 'cross' : tracks[id]?.[slot],
+    duration = ult ? 0.91 : cue?.finisher ? 0.47 : slot === 0 ? 0.34 : move === 'stream' ? 0.92 : 0.56,
+    focus = 1 - ease(age, duration * 0.63, duration),
+    face = angleBetween(a.face || 0, cue?.aim ?? a.face ?? 0, focus),
+    dir = Math.cos(face) < 0 ? -1 : 1,
+    local = Math.atan2(Math.sin(face), Math.abs(Math.cos(face))),
+    speed = dead ? 0 : Math.min(1, a.walkBlend || 0),
+    run = a.mount || a.alt > 0 ? 0 : speed,
+    // The saddle follows the horse's spine (paintHorse in horses.js).
+    saddle = a.mount ? Math.abs(Math.sin(t * (8 + 5 * speed) * 0.5)) * 2.5 * speed : 0,
+    phase = (a.walkCycle || 0) * 0.52,
+    step = run * Math.cos(phase),
+    drift = run ? stride(a, t, face) : null,
+    dx = dir * (drift?.dx ?? 0),
+    dy = drift?.dy ?? 0,
+    breath = Math.sin(t * (a.bodyId === 'female' ? 2.96 : 2.52));
+  // At each contact the mass settles over the support foot, then rises into passing.
+  const settle = Math.cos(2 * phase - 0.74) * run,
+    bob = run * 0.94 - settle * 1.66,
+    rest = (1 - run) * (1 - focus),
+    cast = age / (ult ? 1.63 : 1),
+    gather = ease(cast, 0, 0.09) * (1 - ease(cast, 0.09, 0.17)),
+    drive = ease(cast, 0.083, 0.16) * (1 - ease(cast, 0.2, 0.45)),
+    thrust = ease(cast, 0, 0.053) * (1 - ease(cast, 0.074, 0.26)),
+    rebound = ease(cast, 0.08, 0.15) * (1 - ease(cast, 0.15, 0.31));
+  const rig = {
+    face,
+    dir,
+    run,
+    phase,
+    step,
+    dx,
+    dy,
+    rest,
+    breath,
+    wind: speed + focus * 0.24 + (a.alt > 0 ? 0.32 : 0),
+    saddle,
+    focus,
+    swing: Math.max(0, 1 - age / (slot === 0 ? 0.24 : duration)),
+    lean: (a.mount ? speed * 0.12 : 0) + run * dx * (rogue ? 0.24 : warrior ? 0.14 : 0.17) + step * 0.052,
+    x: run * dx * 1.8,
+    y: -bob - saddle + breath * 0.85,
+    reach: 0,
+    lift: 0,
+    spread: 0,
+    freeX: step * 7,
+    freeY: -3 * run,
+    second: 0,
+    angle: dir === 1 ? pose : Math.PI - pose,
+    flash: 0,
+    chop: cue?.finisher || move === 'crush',
+    drawing: false,
+    hide: 0,
+  };
+  if (!warrior && !portrait) {
+    const idle = ranger ? 0 : rogue ? -0.21 : id === 'hemomancer' ? 0.04 : -0.49;
+    rig.angle = local * (ranger ? 1 : 0.76) + idle + 0.025 * breath + step * 0.11;
+  }
+  if (rogue && !portrait) {
+    rig.y += 2.7;
+    rig.lean += 0.11;
+    rig.spread = 1.9;
+  }
+  if (ranger) rig.bow = bowFrame(10);
+  if (!focus || !move) return rig;
+  // Anticipation, impulse and overshoot are separate channels. The wrists follow
+  // the weapon track; the pelvis and the second hand can lead or lag that motion.
+  let target = rig.angle,
+    weight = 0,
+    sink = 0;
+  switch (move) {
+    case 'cleave': {
+      if (cue.finisher) {
+        // Third swing: load the back foot, hammer downward and hold the landing.
+        const chop = ease(cast, 0.058, 0.172),
+          hold = 1 - ease(cast, 0.23, 0.47);
+        target = local - 1.14 - 0.29 * gather + chop * 2.16;
+        weight = 1.71 * chop * hold - gather * 0.94;
+        sink = 5 * chop * hold - 3.3 * gather;
+        rig.spread = 3.7 * hold;
+        rig.freeX = -11 * chop * hold;
+        rig.freeY = -17 * gather;
+        rig.lift = -6 * gather;
+        rig.reach = 7 * chop * hold;
+        rig.flash = Math.sin(Math.PI * ease(cast, 0.04, 0.222));
+        break;
+      }
+      const side = (a.swingSide || 1) * dir;
+      const arc = 2 * ease(cast, 0.026, 0.214) - 1;
+      target = local + side * arc * 1.08;
+      weight = drive * 1.22 - 0.63 * gather;
+      sink = drive * 3;
+      rig.spread = 3 * drive;
+      rig.freeX = -10 * weight;
+      rig.freeY = -11 * gather;
+      rig.flash = Math.sin(Math.PI * ease(cast, 0.025, 0.23));
+      break;
+    }
+    case 'cross':
+    case 'scatter':
+    case 'throw': {
+      const cross = move === 'cross',
+        cut = ease(cast, 0.018, 0.143),
+        second = ease(cast, 0.081, 0.222),
+        release = cross ? cut : thrust;
+      weight = 1.35 * release - 0.36 * (1 - cut);
+      sink = 3 * release + 2 * second;
+      target = cross ? local + mix(-1.18, 0.87, cut) : local - 0.68 + thrust * 0.96;
+      rig.reach = release * 8;
+      rig.spread += release * 4;
+      rig.freeX = cross ? 33 * second : move === 'scatter' ? -14 * release : -9 * release;
+      rig.freeY = cross ? 3 - 21 * second : -9 * release;
+      rig.second = cross ? second : 0;
+      rig.flash = cross ? Math.sin(Math.PI * cut) : 0;
+      if (move === 'throw') rig.hide = ease(cast, 0.02, 0.056) * (1 - ease(cast, 0.135, 0.244));
+      break;
+    }
+    case 'nock':
+    case 'salvo': {
+      const high = move === 'salvo',
+        draw = slot === 0 ? age : cast - (high ? 0.09 : 0.016);
+      rig.bow = bowFrame(draw);
+      rig.drawing = draw >= 0 && draw < 0.3;
+      const { pull, kick } = rig.bow;
+      target = high ? mix(local, -1.13, ease(cast, 0, 0.123)) : local;
+      target -= kick * 0.31;
+      rig.lift = -2.4 * pull - (high ? 11 * ease(cast, 0, 0.123) : 0);
+      rig.spread = 3.3 * pull;
+      weight = -0.78 * pull + 0.72 * kick;
+      sink = pull * 1.75;
+      break;
+    }
+    case 'crush': {
+      target = -0.5 - 0.91 * gather + 1.05 * drive;
+      weight = 1.42 * drive - 0.82 * gather;
+      sink = 6.2 * drive - 2.8 * gather;
+      rig.spread = 4 * drive;
+      rig.reach = 7 * drive;
+      rig.lift = -10 * gather;
+      rig.freeX = -9 * drive;
+      rig.freeY = -19 * gather;
+      rig.flash = warrior ? Math.sin(Math.PI * ease(cast, 0.085, 0.207)) : 0;
+      break;
+    }
+    case 'whistle':
+    case 'brace':
+    case 'veil': {
+      const fold = ease(cast, 0, 0.074) * (1 - ease(cast, 0.22, 0.42));
+      weight = -0.38 * fold;
+      sink = (move === 'veil' ? 6.8 : 3.8) * fold;
+      target = mix(target, ranger ? 0.36 : -0.9, fold);
+      rig.freeX = 14 * fold;
+      rig.freeY = -(move === 'whistle' ? 23 : 13) * fold;
+      rig.spread = 2.8 * fold;
+      break;
+    }
+    case 'rush':
+      weight = 1.5 * thrust;
+      sink = thrust * 4.1;
+      rig.freeX = -10 * thrust;
+      rig.reach = 9 * thrust;
+      target = local + 0.15;
+      break;
+    case 'rally':
+    case 'invoke':
+    case 'recall': {
+      const pull = move === 'recall',
+        spread = move === 'invoke';
+      const raise = pull ? thrust : ease(cast, 0.033, 0.133) * (1 - ease(cast, 0.3, 0.56));
+      weight = (pull ? 0.7 : -0.61) * raise + 0.26 * gather;
+      sink = 3.8 * gather - (ult ? 7 : 3) * raise;
+      target = mix(target, pull ? local : spread ? -0.81 : -1.27, raise);
+      rig.reach = (pull ? 12 : 7) * raise;
+      rig.lift = -(ult ? 16 : 9) * raise;
+      rig.freeX = (pull ? 11 : -11) * raise;
+      rig.freeY = -(spread ? 32 : 20) * raise;
+      rig.spread = 3 * raise;
+      break;
+    }
+    case 'stream':
+    case 'bolt':
+    case 'wave': {
+      const channel = move === 'stream',
+        force = channel ? 0.8 + 0.17 * Math.sin(age * 21) : thrust;
+      weight = force - rebound * 0.65;
+      sink = 1.2 * force + 2 * rebound;
+      target = local + (id === 'hemomancer' ? 0 : 0.23) - 0.37 * rebound;
+      rig.reach = force * 10 - 2 * rebound;
+      rig.freeX = move === 'wave' ? 19 * force : -9 * force;
+      rig.freeY = -(channel ? 18 : 11) * force;
+      rig.spread = force * 2.8;
+      break;
+    }
+  }
+  rig.x += 3.5 * weight * focus;
+  rig.y += sink * focus;
+  rig.lean += 0.21 * weight * focus;
+  rig.angle = angleBetween(rig.angle, target, focus);
+  rig.spread = mix(rogue ? 1.9 : 0, rig.spread, focus);
+  rig.freeX = mix(step * 7, rig.freeX, focus);
+  rig.freeY = mix(-3 * run, rig.freeY, focus);
+  rig.second *= focus;
+  rig.reach *= focus;
+  rig.lift *= focus;
+  return rig;
+}

@@ -29,9 +29,34 @@ async function solo(seed) {
     const put = (x, y) => { D.keys({}); D.teleport(x, y); me.alt = 0; me.holdFly = 0; me.dash = 0; D.step(dt); };
     // Everything that must be reachable, and from where. A grid fill over each layer, on foot.
     const walkable = (from, box, cell = 24) => {
-      const seen = new Set(), key = (i, j) => i + ',' + j, todo = [[Math.round(from.x / cell), Math.round(from.y / cell)]];
-      while (todo.length) { const [i, j] = todo.pop(), k = key(i, j); if (seen.has(k)) continue; const x = i * cell, y = j * cell; if (x < box[0] || x > box[2] || y < box[1] || y > box[3] || D.collides(x, y, 16)) continue; seen.add(k); todo.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]); }
-      return q => { for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) if (seen.has(key(Math.round(q.x / cell) + a, Math.round(q.y / cell) + c))) return true; return false; };
+      // Enqueue each grid cell once. The new mainland alone has four million cells.
+      const width = Math.floor(box[2] / cell) + 1;
+      const offset = Math.ceil(box[1] / cell);
+      const seen = new Uint8Array(width * (Math.floor(box[3] / cell) - offset + 1));
+      const todo = new Uint32Array(seen.length);
+      let count = 0;
+      const index = (x,y) => Math.round(x/cell) + (Math.round(y/cell) - offset) * width;
+      const visit = k => {
+        if (k < 0 || k >= seen.length || seen[k]) return;
+        seen[k] = 1;
+        const x = (k % width) * cell, y = (Math.floor(k/width) + offset) * cell;
+        if (D.collides(x, y, 16)) return;
+        seen[k] = 2;
+        todo[count++] = k;
+      };
+      visit(index(from.x, from.y));
+      while (count) {
+        const k = todo[--count], i = k % width;
+        if (i > 0) visit(k-1);
+        if (i+1 < width) visit(k+1);
+        visit(k-width);
+        visit(k+width);
+      }
+      return q => {
+        const k = index(q.x,q.y);
+        for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) if (seen[k + a + c*width]===2) return true;
+        return false;
+      };
     };
     const m0 = P.mouths[0], cave = walkable({ x: m0.x, y: m0.y + DEEP + 40 }, [0, DEEP, WX, DEEP + WY]), land = walkable(home, [0, 0, WX, WY], 30);
     out.mouths = P.mouths.length; out.mouthsOnFoot = P.mouths.filter(m => land({ x: m.x, y: m.y + 60 })).length;
@@ -39,7 +64,7 @@ async function solo(seed) {
     out.vaultsOnFoot = P.halls.filter(h => h.kind === 'vault' && cave(h)).length;
     out.ledgesOnFoot = P.ledges.filter(o => land(o)).length; out.ledgeTops = P.ledges.filter(o => !D.collides(o.x, o.y + 20, 18)).length;
     out.onSpot = [...P.ledges.map(o => [o, 170]), ...P.mouths.map(o => [o, 100])].filter(([o, r]) => P.chests.some(c => Math.hypot(c.x - o.x, c.y - o.y) < r && c.legacyId < 3000)).length;
-    out.lostMobs = P.enemies.filter(e => e.y > 25000 && D.collides(e.homeX, e.homeY, 12)).length;
+    out.lostMobs = P.enemies.filter(e => e.y > SKY - 1000 && D.collides(e.homeX, e.homeY, 12)).length;
     out.chests = P.chests.filter(c => c.legacyId >= 1000).length; out.badChests = P.chests.filter(c => c.legacyId >= 1000 && [0, 1, 2, 3].every(k => D.collides(c.x + Math.cos(k * 1.57) * 34, c.y + Math.sin(k * 1.57) * 34, 14))).length;
 
     // Without the Ancient One's gift, space is only a dash.
@@ -55,7 +80,7 @@ async function solo(seed) {
     const free = { x: 0, y: 0 }; for (let i = 0; i < 4000; i++) { const x = 500 + (i * 137) % (WX - 1100), y = SKY + 500 + (i * 911) % (WY - 1100); if (P.islands.every(o => Math.hypot(o.x - x, o.y - y) > o.r * 1.1 + 60)) { free.x = x; free.y = y; break; } }
     put(free.x, free.y); out.fell = false; D.step(dt, 200); out.fell = me.y < WY && me.alt === 0 && !D.collides(me.x, me.y, me.r);
     // Standing on an island, its edge holds you; from one to the next only by air.
-    const isle = P.islands[0]; put(isle.x, isle.y + 60); D.keys({ a: true }); D.step(dt, 400); out.onIsle = me.y > 25000 && me.alt === 0 && dist(me, isle) < isle.r * 1.1; D.keys({});
+    const isle = P.islands[0]; put(isle.x, isle.y + 60); D.keys({ a: true }); D.step(dt, 400); out.onIsle = me.y > SKY - 1000 && me.alt === 0 && dist(me, isle) < isle.r * 1.1; D.keys({});
     out.islands = P.islands.length; out.isleKinds = new Set(P.islands.map(o => o.kind)).size;
     // A wind ring counts once and pushes.
     const q = P.windRings[0]; D.teleport(q.x, q.y); me.alt = 0.9; D.keys({ ' ': true }); D.step(dt, 3); out.ring = prog.rings.length === 1 && me.boost > 0; D.keys({});
@@ -77,7 +102,7 @@ async function solo(seed) {
   });
   await b.close();
   const at = `seed ${seed}: `;
-  check(r.mouths === 7 && r.mouthsOnFoot === 7, at + `cave mouths ${r.mouths}, reachable on foot ${r.mouthsOnFoot}`);
+  check(r.mouths === 10 && r.mouthsOnFoot === 10, at + `cave mouths ${r.mouths}, reachable on foot ${r.mouthsOnFoot}`);
   check(!r.halls.length, at + `halls that can't be reached on foot: ${r.halls}`);
   check(r.vaultsOnFoot === 0 && r.ledgesOnFoot === 0, at + `without flying: ${r.vaultsOnFoot} vaults and ${r.ledgesOnFoot} ledges reachable`);
   check(r.ledgeTops === 12, at + `only ${r.ledgeTops} ledges have room on top`);
@@ -104,10 +129,10 @@ async function online() {
   // The guest flies up; the host sees it rise through the clouds and stay there.
   await guest.evaluate(() => { const keys = { ' ': true, d: true }; window.__fly = setInterval(() => window.__riftboundDebug.keys(keys), 50); });
   let rose = 0, up = null;
-  for (let i = 0; i < 60; i++) { await wait(100); const v = await host.evaluate(() => { const g = window.__riftboundDebug.peek().slots[1].avatar; return { y: g.y, alt: g.alt || 0 }; }); rose = Math.max(rose, v.y < 16000 ? v.alt : 0); if (v.y > 25000) { up = v; break; } }
+  for (let i = 0; i < 60; i++) { await wait(100); const v = await host.evaluate(() => { const g = window.__riftboundDebug.peek().slots[1].avatar; return { y: g.y, alt: g.alt || 0 }; }); rose = Math.max(rose, v.y < 48456 ? v.alt : 0); if (v.y > 59000) { up = v; break; } }
   check(up && rose > 0.5, `host view of the guest: rose to ${rose}, in the sky ${JSON.stringify(up)}`);
   await wait(600);
-  const both = await guest.evaluate(() => window.__riftboundDebug.peek().player.y); check(both > 25000, `the guest was pulled back to y ${both}`);
+  const both = await guest.evaluate(() => window.__riftboundDebug.peek().player.y); check(both > 59000, `the guest was pulled back to y ${both}`);
   // Landing on the Sanctum and talking to Aeris: the E key is carried out by the host.
   await guest.evaluate(() => { clearInterval(window.__fly); window.__riftboundDebug.keys({}); });
   await host.evaluate(() => { const P = window.__riftboundDebug.peek(), g = P.slots[1].avatar; g.x = P.aeris.x; g.y = P.aeris.y + 40; g.tp = (g.tp || 0) + 1; });
@@ -118,7 +143,7 @@ async function online() {
   await host.evaluate(() => { const P = window.__riftboundDebug.peek(), g = P.slots[1].avatar; g.x = P.mouths[0].x; g.y = P.mouths[0].y + 70; g.tp++; });
   await wait(900); await guest.evaluate(() => window.__riftboundDebug.interact()); await wait(900);
   const deep = [await guest.evaluate(() => window.__riftboundDebug.peek().player.y), await host.evaluate(() => window.__riftboundDebug.peek().slots[1].avatar.y)];
-  check(deep.every(y => y > 39000), `the guest's cave: y ${deep}`);
+  check(deep.every(y => y > 119000), `the guest's cave: y ${deep}`);
   await b1.close(); await b2.close();
   return { rose, met, deep };
 }

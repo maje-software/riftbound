@@ -112,7 +112,7 @@ const result = await page.evaluate(() => {
 
   label = 'arena'; buff(); tp(P.arena.x, P.arena.y); D.use(1); D.interact(); D.use(null);
   const inArena = e => Math.hypot(e.x - P.arena.x, e.y - P.arena.y) < P.arena.r;
-  step(50, both(fighterFor(S1, null, inArena), fighterFor(S2, null, inArena)));
+  step(75, both(fighterFor(S1, null, inArena), fighterFor(S2, null, inArena)));
   tp(P.arena.x + P.arena.r + 200, P.arena.y); step(1);
 
   label = 'null'; buff(); tp(v.x + 170, v.y);

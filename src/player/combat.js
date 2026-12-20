@@ -1,5 +1,6 @@
 // Damage dealt: blade contact, spell damage, crits, aggro, killing an enemy.
-import { canReach, closeEnough } from '../combat/altitude.js';
+import { wielded } from './cues.js';
+import { heightOf, canReach, closeEnough } from '../combat/altitude.js';
 import { gear } from '../core/state.js';
 import { trialStrike } from '../encounters/boons.js';
 import { BLADE_HIT_INTERVAL } from '../core/constants.js';
@@ -17,7 +18,7 @@ import { faithGives, pleases } from './faith.js';
 import { airborne } from './flight.js';
 import { fought } from './mounts.js';
 import { classOf } from './origins.js';
-import { combatPower, killXp, statTotals } from './progress.js';
+import { combatPower, killXp, recoveryTime, statTotals } from './progress.js';
 import { talentGives } from './talents.js';
 import { killCounts } from '../quests/journey.js';
 import { cows, enemies } from '../world/map.js';
@@ -70,6 +71,7 @@ export function updateBladeContact(dt) {
   player.bladeDrill = Math.max(0, player.bladeDrill - dt);
   if (
     player.bladeTick > 0 ||
+    (player.classId === 'shadowstalker' && player.stealthUntil > state.time) ||
     airborne() ||
     state.dead ||
     state.won ||
@@ -99,10 +101,11 @@ export function updateBladeContact(dt) {
     player.bladeTick = 0.055;
     return;
   }
-  player.bladeTick = BLADE_HIT_INTERVAL;
+  // Contact cannot outrun a novice's actual swings. Retain the passive damage
+  // ceiling so a high-haste build doesn't also double its free contact hits.
+  player.bladeTick = Math.max(BLADE_HIT_INTERVAL, recoveryTime(0));
   player.bladeDrill = 0.23;
   const damage = bladeContactDamage(hits.length) * classOf().melee;
-  gameSfx('icegrind');
   for (const e of hits) {
     if (e.hp <= 0) continue;
     if (cows.includes(e)) damageCow(e, damage, 0);
@@ -141,11 +144,11 @@ export function dealSpellDamage(target, amount, skillIndex) {
   amount = criticalDamage(amount, bonuses) * (target.takes || 1);
   const crit = lastCrit;
   if (target.arenaMob) amount = trialStrike(target, amount);
-  const dealt = Math.max(0, Math.min(amount, target.hp));
+  const dealt = Math.max(0, target.practice ? amount : Math.min(amount, target.hp));
   if (dealt <= 0) return 0;
-  gameSfx('hit');
   aggroMobOnDamage(target);
-  target.hp -= dealt;
+  if (target.practice) target.received += dealt;
+  else target.hp -= dealt;
   if (player.hp > 0 && bonuses.leech > 0) receiveHealing((dealt * bonuses.leech) / 100);
   if (gear.ring?.effect === 'gyre' && player.hp > 0) {
     player.gyreHits = ((player.gyreHits || 0) + 1) % 5;
@@ -201,6 +204,14 @@ export function dealSpellDamage(target, amount, skillIndex) {
   addDamageNumber({
     x: target.x,
     y: target.y - (target.r || 18) - 5,
+    z: heightOf(target),
+    hitY: target.y,
+    crit,
+    weapon: wielded(),
+    classId: player.classId,
+    angle: Math.atan2(target.y - player.y, target.x - player.x),
+    fallen: target.hp <= 0,
+    kind: target.kind,
     text: String(Math.round(dealt)),
     life: 0.62,
     max: 0.62,

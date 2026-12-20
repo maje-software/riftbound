@@ -1,4 +1,6 @@
 // How Dawnhold and Veilspire look: golden sandstone and red roofs, night-blue stone and needle spires. The plan: world/strongholds.js.
+import { pavement, avenuesOf } from './wardStreets.js';
+import { bounds } from '../world/wards.js';
 import { GRAND, drawMillSails, paintGrand } from './townhouses.js';
 import { building, realmReady } from './landscape.js';
 // Everything that stands still is painted once into a picture, a piece per frame while you come closer.
@@ -12,9 +14,7 @@ import { state } from '../core/state.js';
 import { FACTIONS, HOLD_R } from '../world/front.js';
 import { GATE_HALF, WALL_UP, strongholds } from '../world/strongholds.js';
 
-const SCALE = 1.25,
-  HALF = HOLD_R + 90,
-  UP = HOLD_R + 210,
+const SCALE = 1.05,
   TILE = 24;
 const STYLE = {
   sun: {
@@ -626,26 +626,40 @@ function paintWallTower(g, s, st, t) {
 const pictures = new Map(); // stronghold -> { canvas, jobs }
 function startPicture(s) {
   const st = STYLE[s.side],
-    c = terrainCanvas(HALF * 2 * SCALE, (UP + HALF) * SCALE),
+    { x0, x1, y0, y1 } = bounds[s.side],
+    w = x1 - x0 + 200,
+    h = y1 - y0 + 324,
+    c = terrainCanvas(Math.ceil(w * SCALE), Math.ceil(h * SCALE)),
     g = c.getContext('2d');
   g.scale(SCALE, SCALE);
-  g.translate(HALF, UP);
+  g.translate(100 - x0, 224 - y0);
   g.lineJoin = 'round';
-  const jobs = [() => paintBase(g, s, st)];
+  const jobs = [
+    () => {
+      pavement(g, s.side);
+      paintBase(g, s, st);
+    },
+  ];
   for (let y = -HOLD_R - 48; y < HOLD_R + 48; y += 24 * 12) jobs.push(() => paintGround(g, s, st, y, y + 24 * 12));
-  jobs.push(() => paintEmblem(g, s, st));
+  jobs.push(
+    () => avenuesOf(g, s.side, s),
+    () => paintEmblem(g, s, st),
+  );
   for (const o of s.sights) if (o.r === 0 || o.kind === 'pond') jobs.push(() => paintSight(g, s, st, o));
   // From north to south, so that what stands in front covers what is behind.
   const things = [
-    ...s.buildings.map((b, n) => [b.y, () => paintBuilding(g, s, st, b, n)]),
+    ...s.buildings.filter((b) => !b.ward).map((b, n) => [b.y, () => paintBuilding(g, s, st, b, n)]),
     ...s.walls.map((w) => [(w.y + w.y2) / 2 + 8, () => paintWall(g, s, st, w)]),
     ...s.towers.map((t) => [t.y + 12, () => paintWallTower(g, s, st, t)]),
     ...s.sights.filter((o) => o.r && o.kind !== 'pond').map((o) => [o.y, () => paintSight(g, s, st, o)]),
   ].sort((a, b) => a[0] - b[0]);
   for (let i = 0; i < things.length; i += 8) jobs.push(() => things.slice(i, i + 8).forEach(([, paint]) => paint()));
-  return { canvas: c, jobs };
+  return { canvas: c, jobs, w, h, x: s.x + x0 - 100, y: s.y + y0 - 224 };
 }
-const away = (s) => Math.max(Math.abs(s.x - cam.x - W / 2) - W / 2 - HALF, Math.abs(s.y - cam.y - H / 2) - H / 2 - UP);
+const away = (s) => {
+  const { x0, x1, y0, y1 } = bounds[s.side];
+  return Math.max(s.x + x0 - cam.x - W - 100, cam.x - s.x - x1 - 100, s.y + y0 - cam.y - H - 224, cam.y - s.y - y1 - 100);
+};
 export function drawStrongholds(inView) {
   for (const s of strongholds) {
     const far = away(s);
@@ -658,7 +672,7 @@ export function drawStrongholds(inView) {
     if (!p || p.ready !== realmReady) pictures.set(s, (p = { ...startPicture(s), ready: realmReady }));
     for (let n = far < 60 ? p.jobs.length : 1; n > 0 && p.jobs.length; n--) p.jobs.shift()();
     if (far > 60) continue;
-    ctx.drawImage(p.canvas, s.x - HALF, s.y - UP, HALF * 2, UP + HALF);
+    ctx.drawImage(p.canvas, p.x, p.y, p.w, p.h);
     drawAlive(s, inView);
   }
 }
@@ -760,7 +774,7 @@ function drawAlive(s, inView) {
       ctx.globalAlpha = 1;
     }
   }
-  label(s.name, s.x, s.y - HOLD_R - 150, f.color, 30);
+  label(s.name, s.x, s.y + bounds[s.side].y0 - 150, f.color, 30);
   for (const g of s.gates)
     if (inView(g.x, g.y, GATE_HALF + 90)) label(s.name, g.x, g.y - (Math.abs(Math.sin(g.a)) > 0.9 ? 130 : 170), st.light, 13);
 }

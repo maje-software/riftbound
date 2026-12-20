@@ -7,13 +7,14 @@ import { addZone } from '../zones.js';
 
 const minionDamage = (tal, power) => (6 + tal[1] * 4) * power;
 export const necromancer = [
-  function soulbolt({ tal }) {
+  function soulbolt({ tal, scenery }) {
     shoot(player.face, 400 + tal[1] * 45, {
       life: 1.7,
       r: 10,
       homing: 3.4,
       damage: player.shotDamage + tal[0] * 7 + tal[2] * 5,
       skill: 0,
+      ...(scenery ? { site: scenery.id, homing: 0 } : {}),
       bloodBlade: player.bloodWeapon,
     });
   },

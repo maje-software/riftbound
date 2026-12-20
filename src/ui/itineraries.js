@@ -60,6 +60,9 @@ function trails(chart) {
       mouths.find((m) => m.name === 'Hollowroot Descent') || mouths[0],
       'Enter the Underroads and follow the southern tunnels from the Bone Market.',
     ],
+    ...mouths
+      .filter((m) => m.tint)
+      .map((m) => [m.name + ' lift', m, 'Press E under the light to descend. The old haul road leads to ' + m.destination + '.']),
     ['Nightgate', arch, 'Break the five guards to open the pass. Recommended level 60.'],
     ...passes.map((p, i) => [
       p.name,

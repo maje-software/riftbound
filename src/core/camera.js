@@ -1,6 +1,6 @@
 // Where the camera stands for a player, and moving it there.
 import { focus } from './scout.js';
-import { world } from './constants.js';
+import { world, pocketAt } from './constants.js';
 import { clamp } from './math.js';
 import { player } from './state.js';
 import { cameraRight } from '../encounters/dungeon.js';
@@ -12,9 +12,12 @@ export function cameraFor(p) {
   // The top-down camera follows physical ground coordinates. Only on very short viewports,
   // leave enough headroom to see a rider on a ledge. The scout camera has no altitude.
   const headroom = p.z ? Math.max(0, p.z + 88 - H / 2) : 0;
+  // Leave room for the bosses' silhouettes and overhead warnings without changing the map scout's centre.
+  const realm = p===player && pocketAt(p.x,p.y);
+  const framing=realm&&realm!=='tide'?Math.min(H*.15,(p.z||0)+86):0;
   return {
     x: clamp(p.x - W / 2, 0, Math.max(0, cameraRight() - W)),
-    y: clamp(p.y - H / 2 - headroom, top, top + Math.max(0, world.h - H)),
+    y: clamp(p.y - H / 2 - Math.max(headroom,framing), top, top + Math.max(0, world.h - H)),
   };
 }
 export function followPlayer() {

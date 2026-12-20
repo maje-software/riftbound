@@ -1,22 +1,48 @@
-# Riftbound · Highlands
+# Riftbound · Wayfinder
 
 A browser action RPG for one to four players. Start solo or use Host Game to open a room for friends. Guests enter the five-letter code, select a hero and join the host’s world. The host keeps the campaign save. Guest characters can reconnect while the room stays open.
 
 ## Play together
 
-For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `highlands-1`.
+For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `chasms-1`.
 
-For solo play, open `Riftbound-Highlands-Solo.html` in a desktop browser. The standalone file embeds the artwork, music and game code. It can run offline.
+For solo play, open `Riftbound-Wayfinder-Solo.html` in a desktop browser. The standalone file embeds the artwork, music and game code. It can run offline.
 
-## Try the new terrain
+## Wayfinder
+
+Read [WAYFINDER.md](WAYFINDER.md) for the fixes, playtest notes and balance probe. The current client revision is `wayfinder-1`. All party members need the same build. Use the campaign button at the top right to locate your first quest giver, then track the objective after accepting the quest.
+
+## Chasms
+
+Both continents are twice as wide and twice as tall. Read [CHASMS.md](CHASMS.md) for the Lab tour, three lift locations and transfer notes. The atlas can mark an entrance for you. On foot, cross a fracture at a timber bridge or a stone viaduct, or follow the rim around the end.
+
+## Terraces
+
+Look for broken stone banks below the plateaus. The F7 tour includes four climbs around basins and broad shelves. Check your attack interval with **C**, inspect the status icons beneath your portrait and compare the sound of grass, cobbles, wood and cavern stone. See [TERRACES.md](TERRACES.md) for the full tour and timing table.
+
+## Dominion
+
+Board the Sunfin at Saltwind City. Meet Yara Penn in Bellhaven Fortress for the five-part cable road campaign. Visit the seven expanded dungeons and raids, or step into the Black Death arena to face Sir Veyr every fifth wave. See [DOMINION.md](DOMINION.md) for routes, optional rooms and rewards.
+
+## Combat and equipment
+
+Choose **Warrior** for the melee trial. Hold left mouse to make two directional swings and a third, circular smash. Close with Charge and use Second Wind to stagger the group. As a **Shadowstalker**, open from smoke at close range, poison groups with Fan of Knives, then spend five Edges on Death Mark. **P** shows exact costs, effects and timings.
+
+Aim at crates, urns, barrels or tree trunks to strike them. Press **I** by wood to light it. A felled tree opens a temporary shortcut. See [WILDFIRE.md](WILDFIRE.md) for controls, test scenarios and multiplayer details.
+
+## Highcliff
+
+Look for broken lines on the map. Twenty-two cuts interrupt the new cliffs, with a pair of cairns marking each climb. Approach from the south to see the rock face. The ferry at Saltwind leads to Vesperra. See [HIGHCLIFF.md](HIGHCLIFF.md) for the tour, combat checks and bridge changes.
+
+## Terrain tour
 
 The mainland, outlying islands, dungeons, sky islands and Underroads now have sloping terrain. Check the elevation beside the triangle on the minimap. Hover over creatures for range, relative height and a warning when terrain blocks line of sight. A shoulder of land that shelters you from arrows can also cut off your healer.
 
-For a quick tour, open **Riftbound-Highlands-Lab.html**, choose a hero, **Accept** and **Test Highlands**. Use **F7** to cycle through five locations and **F8** for the elevation grid and collision inspector. The Lab starts at a river crossing and saves separately. Build it with `npm run release:lab`. The regular release starts in your homeland.
+For a quick tour, open **Riftbound-Wayfinder-Lab.html**, choose a hero, **Accept** and **Test Wayfinder**. Press **F6** to place or clear training targets at your feet. Use **F7** to visit ravines, working lifts, slopes, cities and Skybreak. Press **F9** to start a Lab duel with the Death Knight. Use **F8** for the elevation grid and collision inspector. The Lab starts at a river crossing and saves separately. Build it with `npm run release:lab`. The regular release starts in your homeland.
 
 **Skybreak Isle** still has two paths over the same ground. Cross the causeway from Foxholt or use **M → Find a landmark → Skybreak Isle**. Walk east over the bridge, descend the south stairs, turn west and follow the green trail north under the arch.
 
-See [HIGHLANDS.md](HIGHLANDS.md) for the combat rules, test routes and limitations.
+See [HIGHLANDS.md](HIGHLANDS.md) for the elevation rules, test routes and limitations.
 
 ## Starting a campaign
 
@@ -78,6 +104,7 @@ Open the quest log and select an objective. The atlas shows numbered targets. Zo
 | Y | Toggle the party damage meter |
 | X | Attack granted by a Legendary main hand |
 | Tab | Cycle the Hemomancer’s healing target |
+| I | Ignite wood |
 | E or Enter | Talk, gather, attune or interact |
 | Space | Return to hero while scouting, otherwise dash or hold to fly once unlocked |
 | Shift + left click on either map | Debug teleport within your current chart |
@@ -126,12 +153,12 @@ The Violet Seal and Blood Altar require deliberate interaction. The Armored Matr
 
 ## Saves
 
-One local campaign is stored in the current browser profile. Back up using Options → Export Save before changing files, clearing browser data or starting a new character. To bring a compatible version 1 campaign from the previous game, export it there, open First Light, press O after starting, choose Import Save, then Reload Saved Campaign. The original file keeps its own save. Old Lightwardens become Hemomancers and receive their points back. The new XP curve retains your level and proportion of progress. Controls and graphics settings are stored separately. A save restores progression and gear. A running fight and temporary combat effects are not checkpoints.
+The solo player or host has one active local campaign and one previous campaign per browser location. Back up using Options → Export Save before switching builds or clearing browser data. Choose Import Save on the new title screen, or under Options. Importing opens the restored hero. Recover swaps in the previous campaign. Old Lightwardens become Hemomancers and receive their points back. The XP curve retains your level and proportion of progress. Controls and graphics settings stay local. Saves carry explored charts and restore a nearby attuned waystone or Bellhaven docks. Older saves without checkpoints use the hero’s homeland. Combat and temporary effects reset.
 
 ## Building and testing
 
 Use Node.js 22.12 or newer with npm. For development, run `npm ci`, then start `npm run dev` and `npm run relay` in separate terminals. Open the Vite address. Run `npm test` for browser, gameplay and networking checks. The tests run their own servers. Set `CHROME_PATH` if Chrome or Chromium is in a nonstandard location.
 
-Run `npm run release` to build `dist/`, the portable server `play.cjs` and the offline `Riftbound-Highlands-Solo.html`. Keep the server beside `dist/`. Run `npm start` after building to serve the web game with the bundled relay from source.
+Run `npm run release` to build `dist/`, the portable server `play.cjs` and the offline `Riftbound-Wayfinder-Solo.html`. Keep the server beside `dist/`. Run `npm start` after building to serve the web game with the bundled relay from source.
 
 Work on a branch and open a pull request. On this repository a push to main starts the GitHub Pages deployment after tests pass. The solo and co-op replay fixtures were recorded again for the changed XP and loot, new residents and voluntary boss summons. See [TESTING.md](TESTING.md) and [AGENTS.md](AGENTS.md) for the simulation checks.

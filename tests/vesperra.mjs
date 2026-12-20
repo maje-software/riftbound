@@ -42,9 +42,28 @@ try {
           else set.push({ x: s.at[0], y: s.at[1], name: q.id });
         }
     use(port);
-    const cols = 480,
-      rows = 324,
-      tile = (x, y) => Math.round((x - west) / 20) + cols * Math.round((y - 3000) / 20),
+    // The island lanes wind through real rock cuts. Test the path between sites,
+    // not just the walkability of the towns at their ends.
+    if (Math.hypot(P.player.x - dock.x, P.player.y - dock.y) > 10) throw Error('Ferry missed Bellhaven');
+    for (const path of C.coastTrails())
+      for (const h of path) {
+        if (D.collides(h.x, h.y, 16)) throw Error('Trail blocked at ' + (h.x - west) + ', ' + h.y);
+      }
+    const { chasms } = await import('/src/world/chasms.js');
+    const cuts = chasms.filter((c) => c.coastal);
+    const bridges = cuts.filter((c) => c.bridge);
+    if (cuts.length < 17 || bridges.length < 4) throw Error('Missing island chasms');
+    for (const { x, y, bridge } of bridges) {
+      if (!D.collides(x + 120, y, 16)) throw Error('Missing cliff at ' + x);
+      for (let v = bridge.top; v <= bridge.bottom; v += 6) if (D.collides(x, v, 16)) throw Error('Blocked span at ' + x);
+      set.push({ x, y, name: 'Bridge' });
+    }
+    const wild = P.enemies.filter((e) => e.coaster && !e.route);
+    if (wild.length < 29) throw Error('Missing outer beach patrols');
+    for (const e of wild) set.push({ x: e.homeX, y: e.homeY, name: e.type });
+    const cols = 960,
+      rows = 648,
+      tile = (x, y) => Math.round((x - west) / 20) + cols * Math.round((y - 6000) / 20),
       seen = new Uint8Array(cols * rows),
       q = [tile(dock.x, dock.y)];
     while (q.length) {
@@ -53,13 +72,13 @@ try {
         y = Math.floor(k / cols);
       if (x < 0 || y < 0 || x >= cols || y >= rows || seen[k]) continue;
       seen[k] = 1;
-      if (D.collides(west + x * 20, 3000 + y * 20, 16)) continue;
+      if (D.collides(west + x * 20, 6000 + y * 20, 16)) continue;
       seen[k] = 2;
       q.push(k + 1, k - 1, k + cols, k - cols);
     }
     const bad = set.filter((h) => D.collides(h.x, h.y, 16) || seen[tile(h.x, h.y)] !== 2).map((v) => [v.name, v.x - west, v.y]);
     at(villages[0]);
-    return { bad, n: set.length };
+    return { bad, n: set.length, bridges: bridges.length, chasms: cuts.length };
   });
   console.log(routes);
   await picture('quay');
@@ -80,7 +99,7 @@ try {
   console.log(codes);
   await picture('first');
   assert.deepEqual(codes, { fail: false, got: true, count: 1, boarded: true });
-  for (const [j, n] of [2, 3, 1].entries()) {
+  for (const [j, n] of [4, 5, 1].entries()) {
     const check = await p.evaluate(async (j) => {
       const { D, P, at, T } = window.isles;
       const h = T.decks[j];
@@ -88,7 +107,7 @@ try {
       D.step(1 / 60, 92);
       D.render();
       const foe = P.enemies.filter((e) => e.mercy && e.hp > 0);
-      return [foe.length, T.sea.deck, T.sea.crossing, j === 2 || D.collides(h.x + 490, h.y, 16)];
+      return [foe.length, T.sea.deck, T.sea.crossing, j === 2 || D.collides(h.x + h.rx + 74, h.y, 16)];
     }, j);
     await picture('deck' + j);
     console.log(check);

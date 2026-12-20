@@ -18,19 +18,19 @@ import { groundY } from './layers.js';
 
 // One world-anchored boundary function drives terrain, ambience and region discovery.
 export function regionWarp(x, y) {
-  const d = Math.min(1, Math.max(0.21, (x - 3400) / 6100));
-  return d * (1210 * Math.sin(y / 1640 + x / 4200) + 540 * Math.sin(y / 770 - x / 2100) + 210 * Math.sin(y / 290 + x / 1600));
+  const d = Math.min(1, Math.max(0.21, (x - 6800) / 12200));
+  return d * (2420 * Math.sin(y / 3280 + x / 8400) + 1080 * Math.sin(y / 1540 - x / 4200) + 420 * Math.sin(y / 580 + x / 3200));
 }
 // How wide the soft borders are, shared with the ground painter (render/ground.js).
-export const SOUTH_BLEND = 900,
-  NORTH_BLEND = 700,
+export const SOUTH_BLEND = 1800,
+  NORTH_BLEND = 1400,
   FOREST_FROM = far(950),
   FOREST_TO = far(2300);
 // The Southern Reaches, below SOUTHLANDS: Gullrest Isle's sea | Ashfall Vale | Cairnmoor | Thornglade | the Crooked Claw's sea.
 // SOUTH_SPLITS are the borders between them (west to east); their own, gentler warp keeps the two seas' borders off the land.
-export const SOUTH_SPLITS = [5300, 11800, 18200, 25000],
-  SOUTH_EDGE_BLEND = 700,
-  SOUTH_SPLIT_BLEND = 900;
+export const SOUTH_SPLITS = [10600, 23600, 36400, 50000],
+  SOUTH_EDGE_BLEND = 1400,
+  SOUTH_SPLIT_BLEND = 1800;
 export const southWarp = (x, y) => 0.4 * regionWarp(x, y);
 export function regionWeights(x, y) {
   y = groundY(y); // the sky and the caves belong to the land below or above them
@@ -86,7 +86,7 @@ export const regions = [
 export const NORTHERN = 9;
 // The March is for seasoned heroes: its creatures are far stronger than anywhere else.
 export const MARCH_LEVEL = 45;
-export const crossWarp = (x) => 440 * Math.sin(x / 1220) + 240 * Math.sin(x / 490);
+export const crossWarp = (x) => 880 * Math.sin(x / 2440) + 480 * Math.sin(x / 980);
 let bordersLive = false;
 export function enableBorders() {
   bordersLive = true;

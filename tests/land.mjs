@@ -16,10 +16,10 @@ async function open(seed) {
 // ---- The map: nothing in water, everything reachable, no sprite cut off ----
 for (const seed of [12345, 999, 4242]) {
   const page = await open(seed);
-  const r = await page.evaluate(() => {
+  const r = await page.evaluate(async () => {
     const D = __riftboundDebug, L = D.land(), P = D.peek(), bad = [];
     const spots = [
-      ...L.waypoints.filter(o => o.y < D.worldDetails().height).map(o => ['waypoint ' + o.name, o]), ...L.discoveries.map(o => ['discovery ' + o.id, o]), ...P.chests.filter(o => o.legacyId < 1000 || o.legacyId >= 4000 || o.legacyId === undefined).map((o, i) => ['chest ' + i, o]), // the others need wings or a cave: tests/realms.mjs (4000 on: the Southern Reaches')
+      ...L.waypoints.filter(o => o.y < D.worldDetails().height).map(o => ['waypoint ' + o.name, o]), ...L.discoveries.map(o => ['discovery ' + o.id, o]), ...P.chests.filter(o => o.legacyId < 1000 || (o.legacyId >= 4000 && o.y < D.worldDetails().height) || o.legacyId === undefined).map((o, i) => ['chest ' + (o.legacyId ?? i) + ' at ' + [o.x,o.y], o]), // Flying and underground chest access is covered by tests/realms.mjs.
       ...L.npcs.map(o => [o.name, o]), ...L.traders.map(o => ['trader ' + o.name, o]), ...L.sites.map(o => [o.name, o]),
       ['altar', P.startingBloodAltar], ['arena', P.arena], ['NULL', P.voidEncounter], ['Matriarch', window.__riftboundDebug.den], ['dungeon gate', window.__riftboundDebug.dungeonDetails().entrance], ['player', P.player],
     ];
@@ -40,7 +40,29 @@ for (const seed of [12345, 999, 4242]) {
     for (const f of L.ferries) if (near(f.x, f.y)) { visit(Math.round(f.to.x / S), Math.round(f.to.y / S)); flood(); }
     if (!L.ferries.length) bad.push('the ferry to Gullrest Isle is missing');
     const reached = (x, y, within) => { for (let j = Math.ceil((y - within) / S); j * S <= y + within; j++) for (let i = Math.ceil((x - within) / S); i * S <= x + within; i++) if (seen[j * cols + i] === 2) return true; return false; };
-    for (const [name, o] of spots) if (!reached(o.x, o.y, 45)) bad.push(name + ' cannot be reached on foot');
+    // The new Shadow Wastes cache beyond Nightgate must become reachable only
+    // after the watch falls. Re-open the tested frontier without seeding a new path.
+    const { sea } = await import('/src/world/tide.js');
+    const { arch, depth, throne } = await import('/src/world/umbrage.js');
+    const sealed = [];
+    for (const [name, o] of spots) {
+      if (depth(o.x, o.y) < 1) {
+        sealed.push([name, o]);
+        if (reached(o.x, o.y, 45)) bad.push(name + ' bypassed Nightgate');
+      } else if (!reached(o.x, o.y, 45)) bad.push(name + ' cannot be reached on foot');
+    }
+    sea.unsealed = true;
+    for (let y = arch.y - 420; y <= arch.y + 420; y += S) {
+      const i = Math.round(arch.x / S), j = Math.round(y / S);
+      if (seen[j * cols + i] !== 1 || seen[(j - 1) * cols + i] !== 2) continue;
+      seen[j * cols + i] = 0;
+      visit(i, j);
+      break;
+    }
+    flood();
+    for (const [name, o] of [...sealed, ['Sunken Crown', throne]])
+      if (!reached(o.x, o.y, 45)) bad.push(name + ' blocked after Nightgate opened');
+    sea.unsealed = false;
     for (const road of L.roads) for (const p of road.points) if (L.collides(p.x, p.y, 14) && Math.hypot(p.x - L.CITY.x, p.y - L.CITY.y) > 80 && !P.strongholds.some(s => Math.hypot(p.x - s.x, p.y - s.y) < 300)) bad.push(`road blocked at ${Math.round(p.x)},${Math.round(p.y)}`);
     for (const b of L.bridges) if (!reached(b.x, b.y, 25)) bad.push(`bridge at ${Math.round(b.x)},${Math.round(b.y)} cannot be reached`);
     D.render();
@@ -64,7 +86,7 @@ const r = await page.evaluate(async () => {
   const walk = (x, y, dx, dy, dash) => { D.teleport(x, y); D.moveTo(x + dx, y + dy); let wet = false; for (let i = 0; i < 150; i++) { if (dash && i % 40 === 5) D.dash(); D.step(dt); wet ||= L.inWater(me.x, me.y, me.r - 1); } return { wet, gone: Math.hypot(me.x - x, me.y - y) }; };
   out.crossed = []; tough();
   for (const river of L.rivers) for (let i = 12; i < river.points.length - 12; i += 9) {
-    const p = river.points[i]; if (p.x < 200 || p.y < 200 || p.y > 16400 || L.bridges.some(b => Math.hypot(b.x - p.x, b.y - p.y) < 260)) continue;
+    const p = river.points[i]; if (p.x < 200 || p.y < 200 || p.y > 32800 || L.bridges.some(b => Math.hypot(b.x - p.x, b.y - p.y) < 260)) continue;
     for (const s of [-1, 1]) { const x = p.x - p.dy * s * (p.w + 40), y = p.y + p.dx * s * (p.w + 40); if (L.collides(x, y, me.r)) continue; const w = walk(x, y, p.dy * s * 2 * (p.w + 40), -p.dx * s * 2 * (p.w + 40), i % 2); if (w.wet) out.crossed.push([river.name, Math.round(p.x), Math.round(p.y)]); }
   }
   out.bridges = L.bridges.map(b => walk(b.x - b.ax * (b.long + 25), b.y - b.ay * (b.long + 25), b.ax * 2 * (b.long + 25), b.ay * 2 * (b.long + 25))).map((w, i) => w.gone > L.bridges[i].long * 2 && !w.wet);

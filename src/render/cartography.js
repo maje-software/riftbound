@@ -142,21 +142,25 @@ export function atlasCrossings(g) {
   }
 }
 // Only at long range. Streets replace this crenellated settlement when zoomed in.
-export function atlasTown(g, { x, y, r, fill, line }) {
+export function atlasTown(g, {x,y,r,fill,line,outline}) {
   g.save();
   g.translate(x, y);
-  g.scale(r / 1000, r / 1000);
-  oval(g, 92, 155, 960, 838, '#190f27a6');
-  oval(g, 0, 0, 930, 847, line);
-  oval(g, 0, 0, 859, 773, fill);
-  oval(g, 0, 0, 785, 716, '#f8deb6', 45);
-  for (let i = 0; i < 12; i++) {
-    const a = (i * tau) / 12,
-      u = Math.cos(a) * 844,
-      v = Math.sin(a) * 749;
-    oval(g, u, v + 15, 125, 108, line);
-    oval(g, u, v - 20, 92, 76, '#e2c28c');
+  g.beginPath();
+  for (const p of outline) g.lineTo(...p);
+  g.closePath();
+  g.lineWidth = 74;
+  g.strokeStyle = line;
+  g.stroke();
+  g.fillStyle = fill;
+  g.fill();
+  g.lineWidth = 18;
+  g.strokeStyle = '#f8deb6';
+  g.stroke();
+  for (const [u,v] of outline) {
+    oval(g,u,v,64,57,line);
+    oval(g,u,v-15,47,45,'#e2c28c');
   }
+  g.scale(r / 1000, r / 1000);
   for (const [u, v, s] of [
     [0, 130, 1.28],
     [-400, 330, 0.76],
@@ -238,8 +242,8 @@ function compass(g, x, y) {
 export function atlasVoyages(g) {
   // Keep the compass in open water, below Skybreak.
   g.save();
-  g.translate(35000, 23140);
-  g.scale(0.61, 0.61);
+  g.translate(70000, 46280);
+  g.scale(1.22, 1.22);
   compass(g, 0, 0);
   g.restore();
   const jetty = ferries[0];

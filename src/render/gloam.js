@@ -1,4 +1,5 @@
 // The Gloamspine: angular basalt, pools of ultraviolet light and two lantern roads, painted from the collision traces.
+import { ridge, ridgeGlyph, ridgeCount } from './strata.js';
 import { spines, passes, crags } from '../world/gloam.js';
 import { arch } from '../world/umbrage.js';
 import { ctx, cam, W, H } from './canvas.js';
@@ -28,7 +29,7 @@ function lake(g, c, x, y, w, h) {
   g.fillStyle = c;
   g.fill();
 }
-// Eighteen baked silhouettes. Keep the top edge well inside the sprite even on the longest spear.
+// Eighteen painted spires and nine eroded rock forms. Keep the top edge well inside the sprite even on the longest spear.
 function tile(n) {
   const canvas = document.createElement('canvas');
   canvas.width = 396;
@@ -182,25 +183,35 @@ function tile(n) {
     g.restore();
   }
   const tall = 190 + rand() * 109;
-  switch (n % 5) {
-    case 0:
-      stone(-33, 2, 86, tall, 5, -12, true);
-      stone(62, 8, 63, 176, 25, 12, false);
-      break;
-    case 1:
-      stone(46, -21, 68, 220, 22, 10, false);
-      stone(-30, -4, 89, 174, 50, 6, true);
-      break;
-    case 2:
-      stone(-42, -17, 68, 148, 31, -17, false);
-      stone(18, 0, 76, tall, 17, -8, true);
-      break;
-    case 3:
-      stone(5, -4, 108, tall * 0.74, 47, -14, false);
-      break;
-    default:
-      for (const j of [-1, 1, 0]) stone(j * 60, -6, 52, 200 + (j ? rand() * 54 : 99), 10, j * 22, !j);
-  }
+  if (n >= 18) {
+    g.save();
+    g.scale(1.05, 1.46);
+    ridge(g, n - 18, [ink, dark, mid, lit, light, fire, '#ffe1ff'], 'gloam', rand, {
+      fill: p,
+      trail: l,
+      oval: (c, x, y, w, h) => lake(g, c, x, y, w, h),
+    });
+    g.restore();
+  } else
+    switch (n % 5) {
+      case 0:
+        stone(-33, 2, 86, tall, 5, -12, true);
+        stone(62, 8, 63, 176, 25, 12, false);
+        break;
+      case 1:
+        stone(46, -21, 68, 220, 22, 10, false);
+        stone(-30, -4, 89, 174, 50, 6, true);
+        break;
+      case 2:
+        stone(-42, -17, 68, 148, 31, -17, false);
+        stone(18, 0, 76, tall, 17, -8, true);
+        break;
+      case 3:
+        stone(5, -4, 108, tall * 0.74, 47, -14, false);
+        break;
+      default:
+        for (const j of [-1, 1, 0]) stone(j * 60, -6, 52, 200 + (j ? rand() * 54 : 99), 10, j * 22, !j);
+    }
   for (let k = 0; k < 8; k++) {
     const x = k * 30 - 105,
       y = 61 - 0.0033 * x * x + rand() * 8;
@@ -243,14 +254,15 @@ function tile(n) {
 }
 // Bodies, map glyphs and flight warnings share the same footprint.
 function vista(x, y) {
-  return x > cam.x - 290 && x < cam.x + W + 290 && y > cam.y - 220 && y < cam.y + H + 600;
+  return x > cam.x - 290 && x < cam.x + W + 290 && y > cam.y - 220 && y < cam.y + H + 730;
 }
+const variant = (p) => Math.floor(p.seed * (18 + ridgeCount));
 function peak(g, p, y, t, air) {
-  const n = Math.floor(p.seed * 177) % 18,
+  const n = variant(p),
     s = p.r / 116;
   tiles[n] ??= tile(n);
   g.drawImage(tiles[n], p.x - 168 * s, y - 371 * s, 336 * s, 508 * s);
-  if (p.seed < 0.65) return;
+  if (Math.sin(p.x * 0.867 + p.y * 0.3) < 0.81) return;
   const u = p.x - 51 * s,
     v = y - (236 + 70 * p.seed) * s + 6 * Math.sin(t * 1.83 + p.x);
   const c = air ? '#80eeff' : '#c965f4';
@@ -301,9 +313,17 @@ function markers(g, q, t) {
   }
   plaque(q.name.toUpperCase(), q.x, q.y - 118, gold);
 }
+const rock = (p) => peak(ctx, p, p.y, state.time, false);
+const pennants = (q) => markers(ctx, q, state.time);
+// Ground scenery stands square on its local elevation. Only the sky version uses the storm layer.
+export function groundSpine(add) {
+  if (cam.x + W < 21600 || cam.x > 38200 || cam.y + H < 1500 || cam.y > 34000) return;
+  for (const p of crags) if (vista(p.x, p.y)) add(p.y, rock, p);
+  for (const q of passes) if (vista(q.x, q.y)) add(q.y, pennants, q);
+}
 export function drawGloam(air = false) {
   const z = air ? SKY : 0;
-  if (cam.x + W < 10800 || cam.x > 19100 || cam.y + H < z + 750 || cam.y > z + 17000) return;
+  if (cam.x + W < 21600 || cam.x > 38200 || cam.y + H < z + 1500 || cam.y > z + 34000) return;
   const t = state.time;
   ctx.save();
   ctx.lineJoin = 'round';
@@ -372,6 +392,14 @@ export function chartGloam(g) {
     const x = q.x,
       y = q.y + 112,
       r = q.r * 1.49;
+    if (variant(q) >= 18) {
+      g.save();
+      g.translate(x, y);
+      g.scale(r / 100, r / 73);
+      ridgeGlyph(g, variant(q) - 18, [ink, '#251839', '#38295a', '#756688', '#9781b9', '#cc84ed', '#eedbff']);
+      g.restore();
+      continue;
+    }
     const tip = x + Math.cos(q.x) * r * 0.43,
       top = y - (q.inner ? 1.4 : 1.32 + 0.9 * q.seed) * r;
     const shelf = Math.sin(x * 0.03) > 0.2 ? 60 : 14;

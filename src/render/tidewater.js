@@ -70,7 +70,7 @@ export function seaChart(g) {
     [166, '#6ac0b8'],
     [74, '#d6f3d4'],
   ]);
-  for (let i = 0; i < 1850; i++) {
+  for (let i = 0; i < 3700; i++) {
     const x = hash2(i, 511) * width,
       y = hash2(i, 16) * height,
       k = 68 + hash2(i, 203) * 77;
@@ -123,8 +123,8 @@ function beach(g, rim, near) {
       if (seed < 0.19) {
         g.translate(0, 20 + 28 * v);
         g.scale(0.65 + v, 0.65 + v);
-        if (y < 3000 || seed < 0.12) {
-          const frozen = y < 3000;
+        if (y < 6000 || seed < 0.12) {
+          const frozen = y < 6000;
           shape(g, '#25213b91', [-12, -1], [-3, -12], [15, -10], [18, 4], [4, 11], [-12, 7]);
           shape(g, frozen ? '#98b6e3' : '#695362', [-13, 0], [-6, -11], [11, -9], [14, 1], [3, 7], [-9, 5]);
           shape(g, frozen ? '#f1ffff' : '#ad8a74', [-12, -1], [-4, -11], [9, -8], [4, 0]);

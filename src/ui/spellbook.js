@@ -2,8 +2,8 @@
 import { crest } from './medallions.js';
 import { gear, player, skills } from '../core/state.js';
 import { classOf } from '../player/origins.js';
-import { cooldownFactor, costFactor, myTrees, pathTalent } from '../player/talents.js';
-import { statTotals } from '../player/progress.js';
+import { costFactor, myTrees, pathTalent } from '../player/talents.js';
+import { attackSpeedFromLevel, recoveryTime, statTotals } from '../player/progress.js';
 import { arts, signature } from '../player/signatures.js';
 import { ultimates } from '../player/ultimates.js';
 import { weaponArt } from '../player/armory.js';
@@ -13,11 +13,11 @@ import { prettyKey } from './bindings.js';
 
 export const notes = {
   warrior: [
-    'Sweep the arc in front of you. Every third swing sends a cutting wave beyond melee range for 80% of the swing damage.',
-    'Split the ground in a line 380 units long. Enemies caught along the fault take damage and are stunned for 0.9s.',
-    'Plant a banner at your feet for 8s. Allies near it deal 20% more damage. Planting a second banner replaces the first.',
-    'Heal yourself, recovering an extra 15% of missing health. Push nearby foes back and take 22% less damage for 5s.',
-    'Rush forward. Enemies along the path take damage, are pushed away and are stunned for 0.8s.',
+    'Swing in front of you. Chain three attacks within 3s of each other for a full circle smash at 174% damage. A connecting finisher staggers foes and restores 6 Ember.',
+    'Slam the ground twice in front of you, stunning enemies for 0.9s. Each enemy can be hit once. Charge in first.',
+    'Plant your banner for 8s. Allies in its circle deal 20% more damage. Enemies take a hit each second.',
+    'Heal, recover 15% of your missing health and stagger enemies within reach. Take 22% less damage for 5s.',
+    'Rush through a group, pushing enemies and stunning them for 0.8s. Turn and cleave before they recover.',
   ],
   mage: [
     'Fire a straight bolt that explodes in a 62-unit radius on impact. Aim at the front of a tight group.',
@@ -34,16 +34,16 @@ export const notes = {
     'Send a wraith to the cursor for 6s, strike the surrounding area and slow enemies for 3s.',
   ],
   shadowstalker: [
-    'Throw three knives in a narrow spread. All three can hit close targets. A stealth opener deals 2.5 times damage.',
-    'Drop smoke at your feet, evade for 0.5s and vanish for 3s. Prepare a stronger Nightblades or Fan of Knives.',
-    'Throw sixteen blades in every direction and poison victims for 4s. Opening from stealth adds 60% impact damage.',
-    'Heal yourself, steal life with attacks and reduce the Nightblades cooldown by 30% for 6s.',
-    'Strike the enemy near the cursor, briefly stun it and vanish. The hit is strongest against targets below 35% health.',
+    'Twin cuts in melee build 2 Edges and hit harder against poisoned foes. At range, throw three knives. Land the centre knife for 1 Edge. A stealth opener deals 2.5× damage and adds 1 extra Edge. Edges last 10s.',
+    'Evade for 0.65s, vanish for 3s and run 32% faster for 1.75s. The smoke slows and damages pursuers. Your next Nightblades or Fan of Knives breaks stealth.',
+    'Poison a circle with sixteen knives. A point-blank slash builds up to 2 Edges. From stealth, deal 60% more direct damage.',
+    'Recall blades from up to six nearby foes. Poisoned foes take extra damage and each restores 4% maximum health, up to 18%. Heal and gain lifesteal and 30% shorter Nightblades recovery for 6s.',
+    'Strike a foe in sight and vanish. Spend up to five Edges for +62% attack damage each. Deal 85% more below 35% health. Killing the target resets Smoke Bomb and returns 12 Ember.',
   ],
   ranger: [
     'Draw the bow and release a single arrow along your aim for 105% of attack damage. Lead moving targets. Firing directs your wolf.',
     'Rain arrows on a circle up to 560 units away for 3s. Use Barbed Volley to hold enemies inside it.',
-    'Call a wolf to fight for 40s. Your arrows guide its attacks. The pack grows with Beast Mastery talents.',
+    'Call a wolf for 40s. Your arrows guide its attacks. Recast to refresh your pack and grant it 50% faster movement and attacks for 4s.',
     'Heal yourself and move 25% faster for 4s. Use the speed to open a shooting lane.',
     'Pin enemies in a circle up to 530 units away. The volley stuns for 1.4s and slows for 4s.',
   ],
@@ -89,7 +89,9 @@ export function spellbook() {
       : cl.desc) +
     ' Hold ' +
     key('mouse0') +
-    ' to repeat your first ability. Costs and recovery reflect your current build. Descriptions use base values. Heavy enemies resist stuns and pushes.</p><section>' +
+    ' to repeat your first ability. Levels 2–60 each add 1% primary attack speed (now +' +
+    attackSpeedFromLevel() +
+    '%). Haste and talents stack with this bonus. Minimum interval 0.24s. Costs and recovery reflect your build. Heavy enemies resist stuns and pushes.</p><section>' +
     skills
       .map((sk, i) => {
         const p = pathTalent(i),
@@ -102,7 +104,7 @@ export function spellbook() {
             ? 'Free release'
             : num(sk.cost * costFactor(i) * (mastered() ? 0.5 : 1)) +
                 ' Ember · ' +
-                num((sk.cd * cooldownFactor(i)) / haste) +
+                num(recoveryTime(i, haste)) +
                 's',
           notes[id][i],
           p && p.name + ' · ' + p.text,

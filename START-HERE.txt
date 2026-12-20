@@ -1,14 +1,28 @@
 RIFTBOUND
-HIGHLANDS
+WAYFINDER
 
-Extract the entire ZIP before playing. Read HIGHLANDS.md for the tour,
-combat rules, test coverage and technical notes.
+Extract the entire ZIP before playing. WAYFINDER.md covers the QA update.
+Read CHASMS.md for the tour,
+crossings and technical notes. WILDFIRE.md covers the earlier combat update.
 
-TRY THE NEW TERRAIN
+COMBAT
 
-Open Riftbound-Highlands-Lab.html. Choose a race and class, click Accept,
-then Test Highlands. This offline build saves separately. Press F7 in the
-field to cycle through five locations. Use F8 to see the elevation grid,
+Choose Warrior and hold left mouse for three swings. The last one hits all
+around you. As Shadowstalker, vanish, attack up close and spend five Edges
+with Death Mark. Press P for your spellbook and C for equipment. Aim at a
+trunk and strike it or press I to light it. Step through after it falls.
+
+TERRAIN TOUR
+
+Open Riftbound-Wayfinder-Lab.html. Choose a race and class, click Accept,
+then Test Wayfinder. This offline build saves separately. Press F6 to place or
+clear practice targets. Press F7 in the field to cycle from the river through
+three bridges, three abyss lifts, the shadowlands, hills and cities.
+At F7 stops 4 to 6, press E beside the lamp to descend into the Underroads.
+Press E by the light below to return. See CHASMS.md for all 26 stops. Press E at the Saltwind ship to board the Sunfin.
+Press F9 outside an encounter to duel Sir Veyr in the Lab. In the campaign,
+he appears every fifth wave in the Black Death arena.
+Use F8 to see the elevation grid,
 your position, the ground beneath you and the result of each step.
 
 The regular game starts in your homeland. Hover over a creature to see
@@ -17,7 +31,7 @@ minimap gives your height in metres when no map pin is active.
 
 SOLO
 
-Open Riftbound-Highlands-Solo.html in a desktop browser. All art, audio and game code
+Open Riftbound-Wayfinder-Solo.html in a desktop browser. All art, audio and game code
 are inside the file. You can play without an internet connection or Node.js.
 
 CO-OP WITH UP TO FOUR PLAYERS
@@ -101,9 +115,17 @@ SAVES
 
 The local campaign belongs to the solo player or host. Guests can reconnect
 while the room is active. Saves are tied to a browser profile and location.
-Opening a file and opening a hosted game may use separate storage. To move
-a character between them, use O, Export Save in the old game. In the new
-game choose O, Import Save, then Reload Saved Campaign.
+The game saves about every 15 seconds during play. It also tries to save
+when you hide or leave the page. You can save from the Escape menu.
 
-Export your current character before starting another game in the same browser
-location. A new solo or hosted game can replace your previous autosave.
+When moving between builds, open Options in the old game and choose Export
+Save. On the new title screen, use Import save. You can also import from
+Options in the game. Accepting the import reloads the character screen.
+A new campaign or import keeps one previous local character. Use Recover
+on the title to swap it back. An export is still the safest way to keep
+multiple heroes or play on another device.
+
+Continue brings you to a nearby attuned waystone. On Vesperra you return
+to Bellhaven docks. Older heroes without a checkpoint return to their
+homeland. A fight in progress resets. Only chart cells saved in an export
+travel to a new browser. Shift+M never adds cells to your explored map.

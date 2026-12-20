@@ -196,6 +196,8 @@ export function setupAtelier(root, profile, save, traits) {
     accept.hidden = editing;
     back.hidden = start.hidden = !editing;
     if (resume) resume.hidden = editing;
+    const saves=document.querySelector('.titleSaves');
+    if (saves) saves.hidden=editing;
     if (focus) {
       const heading = query(editing ? '.tailor h2' : '.lineage h2');
       heading.tabIndex = -1;

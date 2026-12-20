@@ -44,7 +44,7 @@ export let player = {
   bladeDrill: 0,
 };
 export let skills = [
-  { name: 'Ember', label: 'Ember Slash', xp: 0, level: 1, next: 8, points: 0, talents: [0, 0, 0], cost: 6.5, cd: 0.34 },
+  { name: 'Ember', label: 'Ember Slash', xp: 0, level: 1, next: 8, points: 0, talents: [0, 0, 0], cost: 6.5, cd: 0.84 },
   { name: 'Frost', label: 'Frost Nova', xp: 0, level: 1, next: 8, points: 0, talents: [0, 0, 0], cost: 10, cd: 1.8 },
   { name: 'Storm', label: 'Storm Chain', xp: 0, level: 1, next: 8, points: 0, talents: [0, 0, 0], cost: 11, cd: 6.5 },
   { name: 'Life', label: 'Verdant Mend', xp: 0, level: 1, next: 8, points: 0, talents: [0, 0, 0], cost: 12.5, cd: 5.5 },

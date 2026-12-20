@@ -66,7 +66,7 @@ export const EXPEDITIONS = [
     steps: [
       {
         type: 'gather',
-        at: [10100, 7350],
+        at: [20200, 14700],
         spread: 440,
         count: 4,
         look: 'mote',
@@ -85,7 +85,7 @@ export const EXPEDITIONS = [
     intro: [
       'I need both hands to mend this. Would you walk the road and keep the creatures away? The moths fold their wings just before they fire.',
     ],
-    steps: [{ type: 'kill', match: 'reach', count: 5, at: [10720, 7310], text: 'Defeat five enemies in Moonglass Reach' }],
+    steps: [{ type: 'kill', match: 'reach', count: 5, at: [21440, 14620], text: 'Defeat five enemies in Moonglass Reach' }],
     outro: ['That buys us a little time. I can see the old observatory now. There’s a light moving in the tower.'],
     reward: { xp: 48, coin: 23, relic: ['offhand', 'Tavi’s Polished Lens', 'Rare'] },
   },
@@ -99,7 +99,7 @@ export const EXPEDITIONS = [
       'Our old watchman wound the great lens every night for forty years. When he died we left the key in the lock.',
       'Follow the road east. Stop the watchman. If he calls you by name, keep walking.',
     ],
-    steps: [{ type: 'slay', foe: 'lenskeeper', at: [11830, 7520], text: 'Defeat Orris at the eastern observatory' }],
+    steps: [{ type: 'slay', foe: 'lenskeeper', at: [23660, 15040], text: 'Defeat Orris at the eastern observatory' }],
     outro: [
       'There. One moon. I can find my way home with that.',
       'Take the glasswing. She knows the road better than either of us. And show the smith this lens. There are six patterns etched around the rim.',

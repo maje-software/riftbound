@@ -87,7 +87,7 @@ function applyAction(a) {
       if (!state.dead && !state.won) equipRelic(a.index);
       break;
     case 'buy':
-      buyOffer(a.index);
+      buyOffer(a.index, a.quote);
       break;
     case 'focus':
       focusAlly(a.index);

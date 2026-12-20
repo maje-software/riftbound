@@ -6,6 +6,7 @@ import { ctx, W, H, cam, stillCanvas, stillContext } from './canvas.js';
 import { materials, line, oval, shape, box, gem, sign } from './masonry.js';
 import { seal } from './heraldry.js';
 import { provincialBuilding, workday } from './provincialArt.js';
+import { cargoAt, deliveries, festival } from './fair.js';
 import { drawPerson } from './people.js';
 import { addLamp } from './sunlight.js';
 
@@ -154,11 +155,13 @@ export function provinceGround() {
 
 // Render the masonry only on first approach. A small set of sprites is shared by all villages on either side.
 const fronts = new Map();
-function paint(b, p, m) {
+function paint(b, p, m, cargo) {
   const key = [
     p.side,
     b.type,
     b.w,
+    cargo?.grain,
+    cargo?.sea,
     b.type === 'gardenPlot'
       ? p.trade
       : b.type === 'wall' || b.type === 'tower' || b.type === 'rampart' || b.type === 'bastion'
@@ -175,6 +178,7 @@ function paint(b, p, m) {
     g.scale(1.5, 1.5);
     g.translate(w / 2, h);
     provincialBuilding(g, m, b, p.trade);
+    if (cargo) deliveries(g, m, b, cargo);
     fronts.set(key, tile);
   }
   ctx.drawImage(tile, -w / 2, -h, w, h + 32);
@@ -203,11 +207,12 @@ export function provinceObjects(enqueue) {
   for (const p of provinces)
     if (seen(p.x, p.y, p.r + 260)) {
       const m = materials[p.side];
+      const goods = cargoAt(p.side);
       turnpike(p, m, enqueue);
       for (const b of p.buildings) {
         if (!seen(b.x, b.y, 260)) continue;
         const y = b.y - terrainZ(b.x, b.y);
-        if (publicDoor(b) || b.type === 'forge') addLamp(b.x, b.y);
+        if (publicDoor(b) || b.type === 'forge' || (b.type === 'stall' && goods.grain && goods.sea)) addLamp(b.x, b.y);
         // A corner tower faces the road over its adjoining curtains, even where the return wall runs south.
         const sortY = b.type === 'tower' || b.type === 'bastion' ? y + 10 : b.type === 'rampart' && b.y < p.y ? y - b.d : y;
         enqueue(sortY, () => {
@@ -221,7 +226,9 @@ export function provinceObjects(enqueue) {
               ctx.globalAlpha *= 1 - 0.62 * fade;
             }
           }
-          paint(b, p, m);
+          const market = publicDoor(b) || b.type === 'stall' || b.type === 'supply';
+          paint(b, p, m, market && (goods.grain || goods.sea) ? goods : null);
+          if (market && goods.grain && goods.sea && b.type !== 'supply') festival(ctx, m, b, state.time);
           workday(ctx, m, b, state.time);
           ctx.restore();
         });

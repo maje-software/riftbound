@@ -6,6 +6,7 @@ import { ctx as g } from './canvas.js';
 import { motion, boots, longbow } from './foeRig.js';
 import { at, art, box, circle, dusk, fade, line, lords, pearl, plate, sat, seal, shine, tau, view } from './battlePaint.js';
 import { battleLand } from './bellwake.js';
+import { convoyCarts } from './convoy.js';
 import { invasion } from './landing.js';
 import { bastion, battery, command, landingMarker, refuge, sluice } from './artillery.js';
 
@@ -156,6 +157,7 @@ export function disputeObjects(id, enqueue) {
         }),
       );
   };
+  if (ds.convoy) convoyCarts(field, ds.convoy, place);
   for (const side of ['sun', 'moon']) {
     const { x, y } = field.exits[side];
     place(x, y, () => {

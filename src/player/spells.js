@@ -148,7 +148,7 @@ function mend(share, extra, tal) {
       (1 + statTotals().healing / 100),
     restored = Math.min(heal, Math.max(0, player.max - player.hp));
   player.hp += restored;
-  player.emberRegenBuff = 8;
+  player.emberRegenBuff = Math.max(player.emberRegenBuff, 8);
   player.energy = Math.min(100, player.energy + tal[1] * 5);
   burst(player.x, player.y, '#8bffbd', 22);
   toast(`${classOf().labels[3].toUpperCase()} · +${Math.round(restored)} HP`);

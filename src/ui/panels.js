@@ -7,7 +7,9 @@ import { clearInput, queueAction } from '../core/actions.js';
 import { bag, gear, lootState, player, state, localSlot, slots } from '../core/state.js';
 import { rarityColors, equipmentBases } from '../items/gear.js';
 import './shop.css';
-import { costText, offers } from '../items/shop.js';
+import { goldPrice } from '../items/loot.js';
+import { offers, shopDiscount, shopPrice } from '../items/shop.js';
+import { routeClock, routeSeconds, routes } from '../world/prosperity.js';
 import { VENDORS, canAfford } from '../items/vendors.js';
 import { classOf, raceOf } from '../player/origins.js';
 import { collection } from './armours.js';
@@ -311,24 +313,53 @@ export function renderTalentStatus() {
 }
 export const merchantPanel = document.getElementById('merchantPanel'),
   arenaHud = document.getElementById('shadowHud');
-// Keep the original index for buying. A locked ware still shows its art and full gold price.
+// Co-op continues while a player shops. Update clocks without replacing focused
+// buttons. Only a change in prices or funds requires the shelves to be rebuilt.
+let listedDiscount, listedCoins;
+function updateSupplies() {
+  const label = document.getElementById('shopSupply');
+  if (!label) return;
+  const text = Object.entries(routes)
+    .filter(([id]) => routeSeconds(id, state.shopSide))
+    .map(([id, route]) => route.name + ' ' + routeClock(id, state.shopSide))
+    .join(' · ');
+  if (label.textContent !== text) label.textContent = text;
+}
+export function refreshShop() {
+  if (!state.shopOpen) return;
+  if (shopDiscount() !== listedDiscount || listedCoins !== lootState.coins) renderShop();
+  else if (listedDiscount) updateSupplies();
+}
+
+// Keep the original index for buying. Locked wares still show their art and price.
 export function renderShop() {
   const v = VENDORS[state.shopOpen];
+  listedDiscount = shopDiscount();
+  listedCoins = lootState.coins;
   document.querySelector('#merchantCard .kicker').textContent = v?.title || 'THE ASHEN EXCHANGE';
   document.querySelector('#merchantCard h2').textContent = v?.line || 'Relics of the Hollow';
-  document.getElementById('shopWallet').textContent = lootState.coins + ' gold';
+  const wallet = document.getElementById('shopWallet');
+  wallet.textContent = listedCoins + ' gold';
+  if (listedDiscount) {
+    wallet.insertAdjacentHTML('beforeend',
+      `<span class="shopDeal" title="Savings rounded to the nearest gold">${listedDiscount}% OFF</span><span id="shopSupply"></span>`);
+    updateSupplies();
+  }
   document.getElementById('shopOffers').innerHTML = (v?.wares || offers)
     .map((w, i) => {
       const no = w.can?.() || '',
-        poor = !canAfford(w.cost),
+        price = shopPrice(w.cost),
+        poor = !canAfford({ coin: price }),
+        original = goldPrice(w.cost),
+        was = price < original ? `<s>${original} gold</s>` : '',
         label = no ? no.toUpperCase() : poor ? (v ? 'TOO EXPENSIVE' : 'NOT ENOUGH GOLD') : 'BUY',
         item = v ? w : { ...equipmentBases[w.base], rarity: w.rarity },
         hue = rarityColors[w.rarity] || '#efd49b';
       return `<div class="shopOffer" style="--quality:${hue}">
         <span class="item-icon">${itemArt(item)}</span>
         <div><b>${w.name}</b><p>${typeof w.desc === 'function' ? w.desc() : w.desc}</p></div>
-        <div class="shopTerms"><span>${costText(w.cost)}</span>
-        <button data-buy="${i}" ${no || poor ? 'disabled' : ''} aria-label="${label} · ${w.name}">${label}</button></div>
+        <div class="shopTerms"><span>${was}${price} gold</span>
+        <button data-buy="${i}" data-price="${price}" ${no || poor ? 'disabled' : ''} aria-label="${label} · ${w.name} · ${price} gold">${label}</button></div>
       </div>`;
     })
     .join('');
@@ -392,7 +423,7 @@ export function setupPanels() {
     }
     const b = e.target.closest('[data-buy]');
     if (!b || !state.shopOpen) return;
-    queueAction({ type: 'buy', index: Number(b.dataset.buy) });
+    queueAction({ type: 'buy', index: Number(b.dataset.buy), quote: Number(b.dataset.price) });
   });
   document.getElementById('bagSearch').addEventListener('input', renderBag);
   document.getElementById('bagFilter').addEventListener('change', (e) => {

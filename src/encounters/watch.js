@@ -6,12 +6,41 @@ import { steerMob } from '../enemies/mobs.js';
 import { collides } from '../world/collision.js';
 import { setSupport } from '../world/elevation.js';
 import { provinces } from '../world/provinces.js';
+import { prosperityLevel } from '../world/prosperity.js';
 import { enemies } from '../world/map.js';
 
 export const watch = { volleys: [] };
 const clocks = new Map(),
   target = new WeakMap();
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+// The two relief archers walk opposite sides of the open lane from the gate to the highway.
+// Both machines know the clock and the route count. Only the host calls defend() on their behalf.
+export function roadPatrol(p) {
+  const level = prosperityLevel(p.side);
+  if (!level) return [];
+  const dx = Math.sign(p.spur.x - p.x),
+    dy = Math.sign(p.spur.y - p.y),
+    length = distance(p, p.spur),
+    outer = length - 14,
+    inner = p.r - 55,
+    phase = state.time * 0.58 + p.x * 0.12;
+  const patrol = [];
+  for (let i = 0; i < level; i++) {
+    const sign = i ? 1 : -1,
+      along = inner + (outer - inner) * (0.5 + sign * Math.sin(phase) * 0.5),
+      cross = 17 * sign,
+      outward = sign * Math.cos(phase) > 0 ? 1 : -1;
+    patrol.push({
+      id: p.id + '-patrol-' + i,
+      side: p.side,
+      x: p.x + dx * along - dy * cross,
+      y: p.y + dy * along + dx * cross,
+      face: Math.atan2(outward * dy, outward * dx),
+    });
+  }
+  return patrol;
+}
+
 function raid(p) {
   const g = p.guards[0],
     dx = Math.sign(p.spur.x - p.x),
@@ -127,6 +156,7 @@ function update() {
       }
     }
     for (const g of p.guards) defend(p, g);
+    for (const g of roadPatrol(p)) defend(p, g);
   }
 }
 export const watchFight = {

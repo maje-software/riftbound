@@ -156,6 +156,7 @@ function resetPlayerAtSpawn() {
   state.rockHop = 0;
   state.talentsPaused = false;
   state.shopOpen = false;
+  state.shopSide = null;
   player.alt = 0;
   if (curSlot === localSlot) followPlayer();
   emit({ type: 'respawn' });

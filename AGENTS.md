@@ -277,7 +277,7 @@ See README.md for multiplayer, standalone and test instructions. The standalone 
 ```
 npm run dev        # http://localhost:5173  (?seed=12345 fixed map · ?coop=2 bot ally · ?fly=1 fly at once, local only · ?mp=new host · ?lag=50)
 npm run relay      # needed for online play on your machine
-npm test           # everything (108 suites, with the 20 network suites running last, one at a time on machines with fewer than 12 threads); starts its own servers on free ports (npm test -- dungeon: only matching suites)
+npm test           # everything (112 suites, with the 21 network suites running last, one at a time on machines with fewer than 12 threads); starts its own servers on free ports (npm test -- dungeon: only matching suites)
 ```
 
 **Seeing it:** `node tests/look.mjs out.png edda --keys e` saves a picture at a person (or at `x y`); look at it after every change to looks.
@@ -487,6 +487,8 @@ Anything placed on the map must pass `landClear()` (`world/city.js`): not in wat
 
 Keep the sun and moon IDs stable for existing heroes. The political border follows the Gloamspine. The five-banner campaign runs independently from the two shared war fronts. Recheck guest transitions with the relay after changing arrival positions.
 
+Shipment deadlines live on the two dispute states. Refer to `world/prosperity.js` for route rules, read current state when drawing and store remaining seconds in the host campaign. Guests replace whole dispute objects when snapshots arrive. Only the host may award stock. Recheck `tests/prosperity.mjs`, `tests/reinforcements.mjs`, `tests/markets.mjs`, `tests/markets-online.mjs` and `tests/disputes-online.mjs` after changing service or pricing rules.
+
 | System | Source |
 |---|---|
 | Stories along the new roads | `quests/book/provinces.js` |
@@ -498,5 +500,7 @@ Keep the sun and moon IDs stable for existing heroes. The political border follo
 | Interior and front depth sorting | `render/civicScene.js`, `render/palace.js` |
 | Architectural materials, fittings and staff | `render/palaceCraft.js`, `render/palaceStone.js`, `render/palaceLife.js`, `render/palaceRetinue.js`, `render/palaceTreasures.js` |
 | Political map and room charts | `render/provinceChart.js`, `render/stateCharts.js` |
+| Trade routes, campaign stock and state pricing | `world/prosperity.js`, `items/shop.js` |
+| Supply reports and market decorations | `ui/dispatches.js`, `ui/dispatches.css`, `render/fair.js` |
 | Front physics, pressure and unit orders | `world/disputes.js`, `encounters/disputes.js`, `enemies/companies.js` |
-| Fortifications, floodgates, combat and ships | `render/artillery.js`, `render/battlePaint.js`, `render/bellwake.js`, `render/disputes.js`, `render/landing.js` |
+| Fortifications, floodgates, combat and ships | `render/artillery.js`, `render/battlePaint.js`, `render/convoy.js`, `render/bellwake.js`, `render/disputes.js`, `render/landing.js` |

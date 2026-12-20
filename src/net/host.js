@@ -82,7 +82,7 @@ function welcomeBack(slot, from, key) {
     emit({ type: 'toast', text: `${slot.name.toUpperCase()} IS BACK`, pid: 0 });
   }
   slot.actions.length = 0;
-  Object.assign(slot.sim, { talentsPaused: false, shopOpen: false }); // windows of a page that may have been reloaded
+  Object.assign(slot.sim, { talentsPaused: false, shopOpen: false, shopSide: null }); // windows of a page that may have been reloaded
   slot.avatar.tp = (slot.avatar.tp || 0) + 1; // go to where the host has you
   seat(slot, from, key);
 }
@@ -338,6 +338,7 @@ function buildSnapshot(g, events) {
       skillCooldowns: g.sim.skillCooldowns,
       talentsPaused: g.sim.talentsPaused,
       shopOpen: g.sim.shopOpen,
+      shopSide: g.sim.shopSide,
       trial: g.sim.trial || null,
     }),
     progress: compact(g.progress),

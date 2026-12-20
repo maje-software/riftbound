@@ -48,7 +48,7 @@ import { regionAt, regionWeights, regions } from '../world/regions.js';
 import { islandAt, windRings } from '../world/sky.js';
 import { frontierHint, openFrontPanel } from './frontierPanel.js';
 import { syncClassHud } from './lobby.js';
-import { arenaHud } from './panels.js';
+import { arenaHud, refreshShop } from './panels.js';
 import { works } from '../world/works.js';
 
 function updateDungeonHud() {
@@ -86,6 +86,12 @@ function mainGoal() {
     'Follow the carpet north to '+(audience==='sun'?'Queen Edda Voss':'Princess Ysolde')+'. Ask about the war before you swear.'];
   if(disputes[realm]){
     if(!progress().war?.side)return ['Neutral passage','Scout either front. Return at a landing and swear your oath in the palace to take command.'];
+    const ds = disputeState[realm], side = progress().war.side;
+    if (ds.escortUntil) return ['Guard the convoy', 'Keep someone on foot at the standard for ' + Math.max(0, Math.ceil(ds.escortUntil - state.time)) + 's.'];
+    if (ds.owner === side && routeSeconds(realm, side) <= 120)
+      return ['Protect a shipment', 'Rally at the ' + (realm === 'isle' ? 'Storm Bell' : 'Regulator') + ' and guard the post for 10s to supply the capital.'];
+    if (routeSeconds(realm, side)) return [routes[realm].cargo + ' · ' + routeClock(realm, side),
+      'Capital shops offer ' + marketDiscount(side) + '% off. Return at either landing or keep fighting.'];
     return realm==='isle'?['Fleet orders','Fire your battery north of the landing, then rally the marines at the Storm Bell.']:
      ['River orders','Use your sluice to drain a bridge. Call an escort from the exposed seal, then hold the Regulator.'];
   }
@@ -316,6 +322,7 @@ export function renderHud() {
   const now = performance.now();
   if (now < hudNextAt) return;
   hudNextAt = now + 100;
+  refreshShop();
   renderRecap();
   warnOfDanger();
   renderPartyFrames();
@@ -437,7 +444,8 @@ function localContour() {
 let lastZone = '', arrivalFade;
 import { courtSide, courtName, stateAt } from '../world/states.js';
 import { provinceAt } from '../world/provinces.js';
-import { disputes } from '../world/disputes.js';
+import { disputes, disputeState } from '../world/disputes.js';
+import { marketDiscount, routeClock, routeSeconds, routes } from '../world/prosperity.js';
 import { palaces } from '../world/palaces.js';
 import { FACTIONS } from '../world/front.js';
 function announceZone(title, detail = '', live = false) {

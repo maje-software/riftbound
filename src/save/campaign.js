@@ -1,4 +1,5 @@
 // Saving, loading, export and import of a campaign.
+import { restoreRoutes, saveRoutes } from '../world/prosperity.js';
 import { readDay, writeDay } from '../world/day.js';
 import { sceneryData, restoreScenery } from '../world/breakables.js';
 import { validStyle } from '../player/appearance.js';
@@ -24,6 +25,7 @@ export let arrival = '';
 export function campaignData() {
   return {
     sun: writeDay(),
+    supplies: saveRoutes(),
     atlas: atlasData(),
     scenery: sceneryData(state.time),
     ...heroData(),
@@ -139,6 +141,7 @@ export function restoreSavedCampaign() {
     state.expansionItemId = d.expansionItemId || 0;
     // Trees have new locations and ids. Never transfer an old fire to an unrelated grove.
     readDay(d.sun);
+    restoreRoutes(d.supplies);
     if (d.geography === 2) restoreScenery(d.scenery, state.time);
     renderBag();
     renderGear();

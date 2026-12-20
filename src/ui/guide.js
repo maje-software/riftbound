@@ -21,6 +21,7 @@ import { progress } from '../player/progress.js';
 import { rankOf, serviceOf } from '../player/service.js';
 import { BOOK, story } from '../quests/journey.js';
 import { people, secrets } from '../quests/people.js';
+import { dispatchBoard } from './dispatches.js';
 import { FACTIONS } from '../world/front.js';
 // A homeland: its region of the Southern Reaches, and the camp where its people live.
 const homeName = (id) => `${regions.find((r) => r.id === id)?.name || id} · ${districtName(id)}`;
@@ -233,6 +234,9 @@ const PAGES = {
       const w = serviceOf(progress()),
         s = story();
       return (
+        `<div id="dispatchBoard">${dispatchBoard(w.side)}</div>
+        <p>Help capture the Storm Bell or the Regulator to send supplies home for <b>12 minutes</b>. Already yours? With two minutes or less in stock, press <b>${key('e')}</b> at the standard and keep a guard on foot there for 10 seconds.</p>
+        <p>Deliveries survive a lost battle. Win a siege near the enemy stronghold to renew active supplies. Both deliveries together give <b>15% off</b> at capital merchants and a hot meal at village inns for 60 seconds of faster Ember recovery. Gaming stakes stay the same.</p>` +
         ['sun', 'moon']
           .map((side) => {
             const f = FACTIONS[side],
@@ -254,7 +258,7 @@ const PAGES = {
             return `<tr><td><b style="color:${f.color}">${f.name}</b><br><small>${f.desc}</small></td><td>${home}</td><td><b>${r.name}</b><br><small>${r.value}${r.next ? ` / ${r.next.at} for ${r.next.name}` : ''}</small></td><td><small>${sellers(id)}</small></td></tr>`;
           })
           .join('')}</table>` +
-        '<h3>The two courts</h3><p>North of the main square, enter Stagheart Palace in Highcrown or the Palace of Tides in Lumenfall. Follow the central aisle to the throne. Ask the ruler what they fight for, then swear fealty. The whole party then serves the same side, and the other side’s soldiers and elite guards attack you on sight. The guards are far above ordinary soldiers: learn their marked attacks, and do not come alone below level 25. Leaving: Envoy Sorrel in Hearthmere, for half of your renown.</p><p><b>What to do:</b> follow the chapters of the story (the gold signs), take orders, stand at banners until they are yours. When all five are yours, the enemy’s city is under siege.</p><h3>The disputed territories</h3><p>Visit the barracks for Bellwake Isle. Command your battery and hold the Storm Bell. At the armoury join the expedition to the Glass Weir, where sluices flood the side bridges. Escort seals on the dry crossing summon a flanking column. Either landing returns you to your departure city. You can scout both fronts before pledging.</p><h3>On the road</h3><p>Innkeepers and temples restore health. Royal Post riders carry travellers to the capital. The watch houses and archives report who holds the two fronts. Frontier sentries engage raiders at the gates.</p>'
+        '<h3>The two courts</h3><p>North of the main square, enter Stagheart Palace in Highcrown or the Palace of Tides in Lumenfall. Follow the central aisle to the throne. Ask the ruler what they fight for, then swear fealty. The whole party then serves the same side, and the other side’s soldiers and elite guards attack you on sight. The guards are far above ordinary soldiers: learn their marked attacks, and do not come alone below level 25. Leaving: Envoy Sorrel in Hearthmere, for half of your renown.</p><p><b>What to do:</b> follow the chapters of the story (the gold signs), take orders, stand at banners until they are yours. When all five are yours, the enemy’s city is under siege.</p><h3>The disputed territories</h3><p>Visit the barracks for Bellwake Isle. Command your battery and hold the Storm Bell. At the armoury join the expedition to the Glass Weir, where sluices flood the side bridges. Escort seals on the dry crossing summon a flanking column. Either landing returns you to your departure city. You can scout both fronts before pledging.</p><h3>On the road</h3><p>Innkeepers and temples restore health. Royal Post riders carry travellers to the capital. Royal Posts, watch houses and archives carry dispatches about both fronts and shipments. Frontier sentries engage raiders at the gates.</p>'
       );
     },
   ],

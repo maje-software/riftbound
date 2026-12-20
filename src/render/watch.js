@@ -1,16 +1,44 @@
 // Defenders, incoming blows and villagers ducking into cover, anchored to the same height as their streets.
 import { state, player } from '../core/state.js';
 import { markOf } from '../quests/talk.js';
-import { watch } from '../encounters/watch.js';
+import { roadPatrol, watch } from '../encounters/watch.js';
 import { terrainZ } from '../world/elevation.js';
 import { provinces } from '../world/provinces.js';
 import { ctx } from './canvas.js';
 import { paintProvincial } from './provinces.js';
+import { disputeSoldier } from './disputes.js';
+
+// The same longbow companies that fought on the fronts now move along the roads.
+// Keep the pose object across frames for distance-based footfalls. Target height is relative to the shooter's ground.
+const archers = new Map();
+function drawPatrol(n, recent, now) {
+  let actor = archers.get(n.id);
+  if (!actor) {
+    actor = { role: 'archer', side: n.side, friend: true, hp: 1, max: 1 };
+    archers.set(n.id, actor);
+  }
+  const z = terrainZ(n.x, n.y),
+    last = recent.findLast((v) => v.guard === n.id && now - v.at < 0.65);
+  actor.x = n.x;
+  actor.y = n.y;
+  actor.face = last ? Math.atan2(last.y - n.y, last.x - n.x) : n.face;
+  actor.swing = last ? Math.max(0, 0.34 - (now - last.at)) : 0;
+  if (actor.swing) {
+    actor.tx = last.x;
+    actor.ty = last.y - terrainZ(last.x, last.y) + z;
+  }
+  ctx.save();
+  ctx.translate(0, -z);
+  disputeSoldier(actor);
+  ctx.restore();
+}
+
 export function drawWatch(inView) {
   const now = state.time;
   for (const p of provinces) {
-    if (!inView(p.x, p.y, p.r + 180)) continue;
+    if (!inView(p.x, p.y, p.r + 295)) continue;
     const recent = watch.volleys.filter((v) => v.post === p.id && now - v.at < 1.6);
+    for (const n of roadPatrol(p)) if (inView(n.x, n.y, 170)) drawPatrol(n, recent, now);
     for (const n of [...p.citizens, ...p.guards]) {
       const g = n.role === 'guard';
       const last = g ? recent.findLast((v) => v.guard === n.id) : recent.at(-1);

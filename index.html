@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>RIFTBOUND · Sovereigns 1.1</title>
+<title>RIFTBOUND · Sovereigns 1.2</title>
 <link rel="icon" href="/art/rift.svg">
 <link rel="stylesheet" href="./styles.css">
 <link rel="stylesheet" href="./tapestry.css">
@@ -50,7 +50,7 @@
  <em id="dashCount"></em><kbd>Shift</kbd></button>
 </div><div id="bearing" hidden><span>➤</span><b></b><button aria-label="Clear map pin">×</button></div><div id="hint" class="panel">Press E to interact</div><div id="toast" class="panel"></div>
 </div>
-<div id="merchantPanel"><div id="merchantCard" class="panel"><div class="inventory-head"><div><div class="kicker">THE ASHEN EXCHANGE</div><h2>Vesper, the relic trader</h2></div><button id="closeShop">CLOSE · ESC</button></div><div id="shopWallet"></div><div id="shopOffers"></div><p class="muted" style="font-size:11px">Buy equipment and supplies. Click new gear in your bag to equip it. Trading pauses combat.</p></div></div>
+<div id="merchantPanel"><div id="merchantCard" class="panel"><div class="inventory-head"><div><div class="kicker">THE ASHEN EXCHANGE</div><h2>Vesper, the relic trader</h2></div><button id="closeShop">CLOSE · ESC</button></div><div id="shopWallet"></div><div id="shopOffers"></div><p class="muted" style="font-size:11px">Buy equipment and supplies. Click new gear in your bag to equip it. Trading pauses solo play. In co-op, the world keeps moving.</p></div></div>
 <div id="overlay"><video id="titleVideo" src="/assets/video/riftbound_intro_3d_loop.webm" muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true" tabindex="-1"></video><script>
 // No autoplay on purpose: the title video starts here, at once, except on test pages (__fastGround, tests/browser.mjs) and
 // for players who asked for less motion, which then never load it. src/ui/lobby.js pauses it in play and shows the poster.
@@ -58,7 +58,7 @@ if (!globalThis.__fastGround && !matchMedia('(prefers-reduced-motion: reduce)').
   document.getElementById('titleVideo').play().catch(() => {});
 </script><div class="sparks" aria-hidden="true"></div><div id="card" class="panel">
  <h1>Riftbound</h1>
- <div class="subtitle">Sovereigns 1.1</div>
+ <div class="subtitle">Sovereigns 1.2</div>
  <div id="realmLoad" role="status" aria-live="polite">
   <div aria-hidden="true" class="loadingStar">✧</div>
   <strong>Opening the gates</strong>

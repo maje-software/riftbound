@@ -15,6 +15,7 @@ import { currentOrder, didService, serviceJournal, serviceOf } from '../player/s
 import { didDeed, killCounts } from '../quests/journey.js';
 import { createRng, deriveSeed } from '../rng.js';
 import { BANNERS, BANNER_R, FACTIONS, frontClear, otherSide } from '../world/front.js';
+import { routes, routeSeconds, secureRoute } from '../world/prosperity.js';
 import { onGround } from '../world/layers.js';
 import { enemies } from '../world/map.js';
 import { strongholds } from '../world/strongholds.js';
@@ -146,7 +147,19 @@ function updateSiege(dt) {
 function winWar(by) {
   war.wins[by]++;
   const at = FACTIONS[otherSide(by)].hold;
-  herald(`${FACTIONS[by].name.toUpperCase()} HAS TAKEN ${at.name}`, at, 'victory');
+  // A victory at the gates buys time for existing shipments. NPC-only sieges cannot renew them.
+  let renewed = false;
+  if (
+    by === war.pledge &&
+    alivePlayers().some(({ avatar: a }) => onGround(a) && !airborne(a) && Math.hypot(a.x - at.x, a.y - at.y) < 1100)
+  ) {
+    for (const id of Object.keys(routes)) {
+      if (!routeSeconds(id, by)) continue;
+      secureRoute(id, by);
+      renewed = true;
+    }
+  }
+  herald(`${FACTIONS[by].short} TOOK ${at.name}` + (renewed ? ' · SUPPLIES RENEWED' : ''), at, 'victory');
   if (by === war.pledge)
     for (const s of slots)
       if (!s.sim.dead)

@@ -6,6 +6,7 @@ import { burst, emit, gameSfx, toast } from '../core/events.js';
 import { curSlot, localSlot, player } from '../core/state.js';
 import { setSupport } from '../world/elevation.js';
 import { disputes, disputeState } from '../world/disputes.js';
+import { marketDiscount, prosperityLevel, prosperityNames, routeClock, routeSeconds, routes } from '../world/prosperity.js';
 import { FACTIONS } from '../world/front.js';
 import { palaces } from '../world/palaces.js';
 import { provinceAt } from '../world/provinces.js';
@@ -83,6 +84,19 @@ function report(id) {
     disputes[id].name + ' · ' + (front.owner ? FACTIONS[front.owner].short + ' holds the centre.' : 'The centre is contested.')
   );
 }
+function dispatches(side) {
+  const level = prosperityLevel(side);
+  const lines = Object.keys(routes).map(
+    (id) =>
+      report(id) + ' ' + (routeSeconds(id, side) ? routes[id].cargo + ' for ' + routeClock(id, side) + '.' : 'No shipment.'),
+  );
+  const prices = level
+    ? marketDiscount(side) +
+      '% off at the capital. ' +
+      (level === 1 ? 'One road archer per settlement.' : 'Two road archers per settlement. Inns serve a hot meal.')
+    : 'Help take either post or guard a convoy at a friendly one to supply our markets.';
+  return lines.join(' ') + ' ' + prosperityNames[level] + ' · ' + prices;
+}
 const reply = (label, action) => ({ op: 'civic', id: action, label, tone: 'quest' });
 function show(o, text, options = []) {
   const side = o.side,
@@ -145,22 +159,38 @@ export function civicInteract() {
       order +
         ' ' +
         report(o.zone) +
-        (progress().war?.side ? '' : ' You may scout as a neutral. Swear an oath in the palace to fight.'),
+        ' ' +
+        (progress().war?.side
+          ? routeSeconds(o.zone, side) > 120
+            ? routes[o.zone].cargo + ' in stock for ' + routeClock(o.zone, side) + '.'
+            : 'Take the post or rally at our flag and guard it for 10 seconds. The shipment cuts city prices by ' +
+              routes[o.zone].discount +
+              '% for 12 minutes.'
+          : 'You may scout as a neutral. Swear an oath in the palace to fight.'),
       [reply(o.zone === 'isle' ? 'Sail with the fleet' : 'Ride to the weir', 'deploy')],
     );
   } else if (kind === 'temple' || kind === 'inn') {
+    const supper = kind === 'inn' && prosperityLevel(side) === 2;
     show(
       o,
       kind === 'inn'
-        ? 'Come in off the road. There’s hot bread for anyone who hangs up their sword.'
+        ? supper
+          ? 'Grain from the weir, salt fish from Bellwake. First time in weeks I’ve had both. Sit down while it’s hot.'
+          : 'Come in off the road. There’s hot bread for anyone who hangs up their sword.'
         : sun
           ? 'The last lamp belongs to the next traveller. Leave it burning.'
           : 'Cup your hands below the spout. The spring still runs clear this far above the weir.',
-      [reply('Rest and recover all health', 'rest')],
+      [
+        reply(
+          supper ? 'Rest and eat · Full health and 20% faster Ember recovery for 60s' : 'Rest and recover all health',
+          'rest',
+        ),
+      ],
     );
   } else if (kind === 'post') {
     show(o, 'The post carries a passenger in the spare saddle. We ride straight through to ' + resident.hold.name + '.', [
       reply('Ride to the capital', 'ride'),
+      reply('Read the dispatches', 'reports'),
     ]);
   } else if (kind === 'library') {
     show(
@@ -185,7 +215,7 @@ export function civicInteract() {
 export function civicAnswer(a) {
   const o = civicHere();
   if (!o || 'civic-' + o.id !== a.npc || (unwelcome(o) && o.kind !== 'inn')) return;
-  if (a.id === 'reports' && ['library', 'watch'].includes(o.kind)) return show(o, report('isle') + ' ' + report('weir'));
+  if (a.id === 'reports' && ['library', 'watch', 'post'].includes(o.kind)) return show(o, dispatches(o.side));
   if (!safeTravel()) return toast('FINISH THE FIGHT FIRST');
   if (o.zone && a.id === 'deploy' && crossings.includes(o)) {
     progress().arrival = o.side;
@@ -197,6 +227,10 @@ export function civicAnswer(a) {
     player.hp = player.max;
     burst(player.x, player.y, '#fbe999', 12);
     gameSfx('courtHarp');
-    toast('RESTED · HEALTH RESTORED');
+    if (o.kind === 'inn' && prosperityLevel(o.side) === 2) {
+      player.energy = 100;
+      player.emberRegenBuff = Math.max(player.emberRegenBuff, 60);
+      toast('HOT SUPPER · FULL HEALTH · EMBER RECOVERY +20% FOR 60s');
+    } else toast('RESTED · HEALTH RESTORED');
   }
 }

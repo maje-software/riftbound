@@ -4,9 +4,23 @@ A browser action RPG for one to four players. Start solo or use Host Game to ope
 
 ## Play together
 
-For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `sovereigns-2`.
+For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `sovereigns-3`.
 
-For solo play, open the `Riftbound-Sovereigns-1.1.html` download in a desktop browser. Local builds call this file `Riftbound-Living-World-Solo.html`. The standalone file embeds the artwork, music and game code. It can run offline.
+For solo play, open the `Riftbound-Sovereigns-1.2.html` download in a desktop browser. Local builds call this file `Riftbound-Living-World-Solo.html`. The standalone file embeds the artwork, music and game code. It can run offline.
+
+## Sovereigns 1.2 · Supply routes
+
+Pledge at either court, then use the barracks or armoury in your capital. Help capture the centre of a disputed territory to send a shipment home. Stay on foot at the post or help operate its equipment shortly before the victory. You must still be on that front when it changes hands. If your army already controls the post and you have two minutes of supplies or less, rally there with **E**. Keep at least one hero on foot in the circle for ten seconds while the carts cross.
+
+| Shipment | Effect on the winning state for 12 minutes of play |
+|---|---|
+| Bellwake Isle | Sea freight cuts prices by 10% in your capital. One archer patrols the approach to each settlement. |
+| The Glass Weir | Mill grain cuts capital prices by 5% and sends one archer to each settlement. |
+| Both at once | The discounts add up to 15%. Two archers guard each road, markets hang lanterns and village inns serve supper. Rest to fill health and Ember and recover Ember 20% faster for one minute. |
+
+Open **H → States & standing** to check control, time remaining and prices. Watch houses, Royal Posts and archives have local reports. Losing a front leaves its last delivery intact. Repeating a victory refreshes that shipment. Win a siege near the enemy stronghold to refresh both active routes. NPC armies can capture posts independently, but their unaided victories never grant shipments.
+
+Stock belongs to the host’s campaign. Hosts and guests share its benefits. Leaving the game freezes the timers until the next session. Capital shop prices round savings to the nearest gold. The host rejects a purchase if the displayed price has changed. Neutral traders, gambling stakes, story progression and travel retain their usual rules.
 
 ## Sovereigns 1.1
 

@@ -250,7 +250,7 @@ const OPS = {
   leave: (p) => p.job === 'envoy' && envoyOp(),
   news: (p) => p.job === 'tavern' && show(p, rareNews(), menu(p)),
   faith: (p) => p.faith && show(p, ...faithTalk(p)),
-  shop: (p) => p.vendor && openShop(p.vendor),
+  shop: (p) => p.vendor && openShop(p.vendor, p.side),
 };
 for (const op of ['convert', 'pray', 'offer'])
   OPS[op] = (p, q, id) => {

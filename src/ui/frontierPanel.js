@@ -23,6 +23,7 @@ import { setShakeValue } from '../render/effects.js';
 import { campaignData, saveCampaign } from '../save/campaign.js';
 import { discovered, discoveries, discoveryNear } from '../world/discoveries.js';
 import { waypoints } from '../world/waypoints.js';
+import { refreshDispatches } from './dispatches.js';
 import { guideHtml, setGuidePage } from './guide.js';
 import { focusAtlas, mountAtlas } from './mapFrame.js';
 import { waitingForMenu, activePanel, togglePanel } from './panels.js';
@@ -279,6 +280,7 @@ export function frontierFrame(elapsed) {
   frontFrameTime += elapsed;
   frontFrames++;
   if (frontFrameTime >= 900) {
+    if (frontTab === 'guide') refreshDispatches(progress().war?.side);
     document.getElementById('frontFps').textContent = frontSettings.fps
       ? Math.round((frontFrames * 1000) / frontFrameTime) + ' FPS · ' + Math.round(renderQuality * 100) + '% render'
       : '';

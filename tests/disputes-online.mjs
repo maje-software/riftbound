@@ -33,7 +33,10 @@ async function enter(browser, mp) {
     const { setSupport } = await import('/src/world/elevation.js');
     const { player, state, slots } = await import('/src/core/state.js');
     const { enemies } = await import('/src/world/map.js');
+    const { marketDiscount, routeSeconds } = await import('/src/world/prosperity.js');
     window.front = {
+      marketDiscount,
+      routeSeconds,
       zones: disputes,
       ds: disputeState,
       war,
@@ -103,6 +106,14 @@ try {
   await send('isle', 0);
   await guest.keyboard.press('e');
   await guest.waitForFunction(() => front.ds.isle.planted === 'moon');
+  // Only the guest is on Bellwake. Close out the contested point before joining them.
+  await host.evaluate(() => {
+    Object.assign(front.ds.isle, { owner: null, meter: -0.999 });
+  });
+  for (const client of [host, guest]) {
+    await client.waitForFunction(() => front.marketDiscount('moon') === 10);
+    assert.equal(await client.evaluate(() => front.marketDiscount('sun') === 0 && front.routeSeconds('isle','moon') > 700), true);
+  }
   await host.evaluate(() => {
     front.place(front.player, front.zones.isle);
     Object.assign(front.ds.weir, { flow: 0, flowUntil: front.state.time + 60 });
@@ -128,7 +139,7 @@ try {
   await guest.waitForFunction(() => front.player.x < front.zones.weir.x - 4000);
   await host.waitForFunction(() => front.units().every((e) => e.y < front.zones.weir.y - 2200));
   assert.deepEqual(errors, []);
-  console.log('Remote cannon, rally, sluice, escort, flood and return passed.');
+  console.log('Remote cannon, rally, shared delivery, sluice, escort, flood and return passed.');
 } finally {
   await guestBrowser.close();
   await hostBrowser.close();

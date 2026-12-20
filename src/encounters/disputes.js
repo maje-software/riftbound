@@ -1,7 +1,7 @@
 // Bellwake's artillery and the Glass Weir's floodgates. Both front lines run on the host, even when no player is there.
 import { burst, gameSfx, toast } from '../core/events.js';
 import { alivePlayers, forEachHittable } from '../core/party.js';
-import { asPlayer, player, slots, state } from '../core/state.js';
+import { asPlayer, lootState, player, slots, state } from '../core/state.js';
 import { battleCue, fronts, moveCompany, muster, sealCompany, sign } from '../enemies/companies.js';
 import { grantCurrency } from '../items/loot.js';
 import { receiveHealing } from '../player/abilities/hemomancer.js';
@@ -13,6 +13,7 @@ import { didDeed } from '../quests/journey.js';
 import { bridgeOpen, disputeAt, disputeSolid, disputes, disputeState, highTide } from '../world/disputes.js';
 import { setSupport } from '../world/elevation.js';
 import { FACTIONS } from '../world/front.js';
+import { routeSeconds, routes, secureRoute, supplyDuration } from '../world/prosperity.js';
 import { war } from './war.js';
 
 const here = () => disputeAt(player.x, player.y);
@@ -22,6 +23,34 @@ const faction = () => slots[0]?.progress.war?.side;
 const assistance = new WeakMap();
 const frontList = [fronts.isle, fronts.weir];
 const captureRadius = 175;
+const escortSeconds = 10;
+const guarding = (s, id) => !airborne(s.avatar) && distance(s.avatar, disputes[id]) <= captureRadius;
+
+function delivery(id, side, rewarded = new Map()) {
+  secureRoute(id, side);
+  if (rewarded.size) disputeState[id].convoy = { side, at: state.time, defence: false };
+  const notice = routes[id].name.toUpperCase() + ' · ' + routes[id].discount + '% OFF FOR ' + supplyDuration / 60 + ' MIN';
+  for (const s of slots)
+    asPlayer(s, () => {
+      gameSfx('horn');
+      toast(notice + (rewarded.has(s) ? ' · +' + rewarded.get(s) + ' GOLD' : ''));
+    });
+}
+
+// A party arriving after its army has taken the post can protect a shipment instead.
+// No extra gold or capture credit for defending. One guard must stay until the convoy clears.
+function escort(front) {
+  const ds = disputeState[front.id];
+  if (!ds.escortUntil) return;
+  if (!ds.owner || ds.owner !== faction() || ds.planted !== ds.owner || !front.visitors.some((s) => guarding(s, front.id))) {
+    ds.escortUntil = 0;
+    ds.convoy = null;
+    for (const s of front.visitors) asPlayer(s, () => toast('CONVOY WITHDREW · RALLY AGAIN AT THE STANDARD'));
+  } else if (state.time >= ds.escortUntil) {
+    ds.escortUntil = 0;
+    delivery(front.id, ds.owner);
+  }
+}
 
 function slain(e) {
   if (e.friend) return;
@@ -34,7 +63,7 @@ function slain(e) {
 }
 
 function contribute(id) {
-  assistance.set(player, { id, until: state.time + 23 });
+  assistance.set(player, { id, side: faction(), until: state.time + 23 });
 }
 
 function capture(front, push, seconds) {
@@ -43,19 +72,25 @@ function capture(front, push, seconds) {
   if (ds.owner && sign(ds.owner) * ds.meter <= 0) ds.owner = null;
   if (ds.owner || Math.abs(ds.meter) < 1) return;
   ds.owner = ds.meter === 1 ? 'sun' : 'moon';
+  const rewarded = new Map();
   for (const s of front.visitors)
     asPlayer(s, () => {
       const credit = assistance.get(player);
-      const helped = credit?.id === front.id && credit.until > state.time;
-      const paid = ds.owner === faction() && (helped || (!airborne() && distance(player, disputes[front.id]) <= captureRadius));
-      if (paid) {
+      const helped = credit?.id === front.id && credit.side === ds.owner && credit.until > state.time;
+      if (ds.owner === faction() && (helped || guarding(s, front.id))) {
+        const before = lootState.coins;
         didService('banner');
         didDeed('banner');
         grantCurrency('coin', 8);
+        rewarded.set(s, lootState.coins - before);
         assistance.delete(player);
       }
+    });
+  if (rewarded.size) return delivery(front.id, ds.owner, rewarded);
+  for (const s of front.visitors)
+    asPlayer(s, () => {
       gameSfx('horn');
-      toast(FACTIONS[ds.owner].short + ' TOOK ' + disputes[front.id].sites[0].name.toUpperCase() + (paid ? ' · +8 GOLD' : ''));
+      toast(FACTIONS[ds.owner].short + ' TOOK ' + disputes[front.id].sites[0].name.toUpperCase());
     });
 }
 
@@ -64,7 +99,7 @@ function capture(front, push, seconds) {
 function contest(front, advantage, seconds) {
   const f = disputes[front.id],
     ds = disputeState[front.id];
-  const players = faction() ? front.visitors.filter((s) => !airborne(s.avatar) && distance(s.avatar, f) <= captureRadius) : [];
+  const players = faction() ? front.visitors.filter((s) => guarding(s, front.id)) : [];
   let push = 0;
   for (const e of front.troops)
     if (e.hp > 0 && distance(e, f) <= captureRadius) push += sign(e.side) * (e.role === 'captain' ? 2 : 1);
@@ -173,7 +208,9 @@ function updateDisputes(dt) {
     const advantage = (isle ? highTide(state.time) : ds.flow === 0) ? 'sun' : 'moon';
     const visitors = alive.filter((s) => disputeAt(s.avatar.x, s.avatar.y) === id);
     if (own.planted && own.plantUntil <= state.time) own.planted = null;
+    if (!visitors.length || (own.convoy && state.time - own.convoy.at > 11)) own.convoy = null;
     if (!visitors.length) {
+      own.escortUntil = 0;
       if (front.visitors.length) {
         muster(front, [], advantage);
         own.rounds.length = 0;
@@ -190,6 +227,7 @@ function updateDisputes(dt) {
       for (const e of front.troops) washAshore(e);
     }
     contest(front, advantage, dt);
+    escort(front);
   }
 }
 
@@ -203,18 +241,29 @@ function action(i, id, side) {
   const ds = disputeState[id],
     isle = id === 'isle';
   if (!side) return { message: 'Pledge to a ruler to fight here' };
-  if (i === 0)
+  if (i === 0) {
+    const defend = ds.owner === side && routeSeconds(id, side) <= 120;
+    if (ds.escortUntil) return { message: 'Guard the convoy · Stay here for ' + wait(ds.escortUntil) + 's' };
     return {
-      label: isle ? 'Ring the Storm Bell · Rally marines' : 'Prime the Regulator · Rally guards',
+      label: defend
+        ? 'Rally and guard a convoy · ' + escortSeconds + 's'
+        : isle
+          ? 'Ring the Storm Bell · Rally marines'
+          : 'Prime the Regulator · Rally guards',
       delay: wait(ds.plantUntil),
       perform() {
         ds.planted = side;
         ds.plantUntil = state.time + 12;
         contribute(id);
         gameSfx('horn');
-        toast('HOLD THE STANDARD · REINFORCED FOR 12s');
+        if (defend) {
+          ds.escortUntil = state.time + escortSeconds;
+          ds.convoy = { side, at: ds.escortUntil, defence: true };
+        }
+        toast(defend ? 'GUARD THE CONVOY · STAY BY THE STANDARD' : 'HOLD THE STANDARD · REINFORCED FOR 12s');
       },
     };
+  }
   if (i >= 5) {
     const n = i - 5;
     if (!bridgeOpen(n * 2)) return { message: 'Seal submerged' };

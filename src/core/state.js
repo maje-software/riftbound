@@ -115,6 +115,7 @@ state.deathSequence = false;
 state.ritualRetryAt = 0;
 // BLACK DEATH EXPANSION — bounded waves, permanent chest rewards and a real currency sink.
 state.shopOpen = false;
+state.shopSide = null;
 state.expansionItemId = 0;
 // ---- Players (Phase 3) ----------------------------------------------------------------------------------
 // Every player has a slot. Game code always runs "as" one player: the bindings player / skills / gear / bag /
@@ -133,6 +134,7 @@ const PER_PLAYER_STATE = [
   'deathSequence',
   'talentsPaused',
   'shopOpen',
+  'shopSide',
   'selectedSkill',
   'skillCooldowns',
   'moveTarget',

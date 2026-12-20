@@ -14,11 +14,31 @@
   flex: none;
 }
 #shopWallet {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 8px;
   font: 700 16px var(--label);
   color: #ffda84;
+}
+#shopWallet .shopDeal {
+  margin-left: auto;
+  padding: 2px 8px;
+  background: #123a33;
+  border: 1px solid #508578;
+  border-radius: 3px;
+  color: #a0f8cb;
+  font-size: 14px;
+  line-height: 1.35;
+}
+#shopSupply {
+  font-size: 14px;
+  color: #bfdcd7;
+  font-variant-numeric: tabular-nums;
+}
+.shopTerms s {
+  font: 500 13px var(--label);
+  color: #b4bdc7;
 }
 #shopWallet::before,
 .shopTerms > span::before {
@@ -69,6 +89,7 @@
   grid-column: 1/-1;
   display: flex;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   align-items: center;
   border-top: 1px solid #d8c4912f;
@@ -107,7 +128,6 @@
     gap: 10px;
   }
   .shopTerms {
-    flex-wrap: wrap;
     gap: 5px;
   }
 }

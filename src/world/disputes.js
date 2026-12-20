@@ -202,6 +202,9 @@ export function disputeAt(x, y) {
   return Math.abs(y - 37200) <= 2430 ? 'isle' : Math.abs(y - 43600) <= 2430 ? 'weir' : '';
 }
 const initial = () => ({
+  supplies: { sun: 0, moon: 0 },
+  escortUntil: 0,
+  convoy: null,
   meter: 0,
   owner: null,
   guns: [0, 0],

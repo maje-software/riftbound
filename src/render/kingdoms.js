@@ -1,4 +1,4 @@
-// Veilspire's rain, Dawnward banners, and the road in the final sequence of the opening film.
+// Lumenfall's rain, Valedorn banners, and the road in the final sequence of the opening film.
 const { sin, cos, PI } = Math;
 const n = (i) => {
   const k = sin(i * 99.27) * 3858.18;

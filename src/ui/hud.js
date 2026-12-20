@@ -81,6 +81,14 @@ export function showToast(t) {
 const purposeTitle = document.getElementById('qtitle'),
   purposeText = document.getElementById('qdesc');
 function mainGoal() {
+  const realm=pocketAt(player.x, player.y), audience=courtSide(realm);
+  if (audience&&!progress().war?.side) return ['A royal audience',
+    'Follow the carpet north to '+(audience==='sun'?'Queen Edda Voss':'Princess Ysolde')+'. Ask about the war before you swear.'];
+  if(disputes[realm]){
+    if(!progress().war?.side)return ['Neutral passage','Scout either front. Return at a landing and swear your oath in the palace to take command.'];
+    return realm==='isle'?['Fleet orders','Fire your battery north of the landing, then rally the marines at the Storm Bell.']:
+     ['River orders','Use your sluice to drain a bridge. Call an escort from the exposed seal, then hold the Regulator.'];
+  }
   const tracked = follow(pin);
   if (tracked) return [tracked.num + ' · ' + tracked.q.title, tracked.text];
   if (player.surfaceId) {
@@ -115,7 +123,7 @@ function mainGoal() {
       'Choose a side',
       'Press ' +
         prettyKey('m') +
-        ' to visit either capital. Hear Marshal Voss in Dawnhold and Duchess Ysolde in Veilspire before you pledge.',
+        ' to visit Highcrown or Lumenfall. Enter the palace north of the square and ask the ruler about the war.',
     ];
   const q = campaignLead();
   if (!q)
@@ -126,12 +134,13 @@ function mainGoal() {
   if (ready(q)) return [q.title, `Done. Go back to ${giver}.`];
   return [
     `Chapter ${q.chapter}: ${q.title}`,
-    `Talk to ${giver} in ${side === 'sun' ? 'Dawnhold' : 'Veilspire'}.${player.level < (q.level || 1) ? ` Suggested Lv ${q.level}. Ask your commander for orders or open ${prettyKey('q')} for expeditions.` : ''}`,
+    `Talk to ${giver} in ${side === 'sun' ? 'Highcrown' : 'Lumenfall'}.${player.level < (q.level || 1) ? ` Suggested Lv ${q.level}. Ask your commander for orders or open ${prettyKey('q')} for expeditions.` : ''}`,
   ];
 }
 function sayPurpose() {
   const [head, words] = mainGoal();
-  destinations(player.surfaceId ? null : campaignLead());
+  const place=pocketAt(player.x,player.y);
+  destinations(player.surfaceId||disputes[place]||(courtSide(place)&&!progress().war?.side) ? null : campaignLead());
   if (purposeTitle.textContent !== head) purposeTitle.textContent = head;
   if (purposeText.textContent !== words) purposeText.textContent = words;
 }
@@ -426,6 +435,11 @@ function localContour() {
   return formations.has(name) ? name : '';
 }
 let lastZone = '', arrivalFade;
+import { courtSide, courtName, stateAt } from '../world/states.js';
+import { provinceAt } from '../world/provinces.js';
+import { disputes } from '../world/disputes.js';
+import { palaces } from '../world/palaces.js';
+import { FACTIONS } from '../world/front.js';
 function announceZone(title, detail = '', live = false) {
   const arrival = document.getElementById('frontArrival'),
     region = document.getElementById('frontRegion'),
@@ -452,6 +466,13 @@ function announceZone(title, detail = '', live = false) {
 }
 function updateFrontierHud() {
   const region = pocketAt(player.x, player.y);
+  const court=courtSide(region);
+  if(court){
+    const d=o=>Math.hypot(o.x-player.x,o.y-player.y);
+    const room=palaces[court].rooms.reduce((a,b)=>d(a)<d(b)?a:b);
+    return announceZone(courtName[court].toUpperCase()+' · '+room.name.toUpperCase(), 'Audience to the north · Palace doors to the south');
+  }
+  if(disputes[region])return announceZone(disputes[region].name.toUpperCase(),fights().find(f=>f.id==='disputes')?.status?.()||'Return at either landing',true);
   if (depth(player.x, player.y) < 1)
     return announceZone('SHADOW WASTES · 60+', 'Find three whispering stones and the buried throne');
   if (region === 'aerie') {
@@ -517,6 +538,8 @@ function updateFrontierHud() {
       `${ISLAND_NAMES[place?.kind] || 'Open sky'} · ${(progress().rings || []).length}/${windRings.length} wind rings`);
   }
   if (layer !== 'ground') return announceZone('THE UNDERROADS', hallAt(player.x, player.y)?.name || 'Between the halls');
+  const settlement=provinceAt(player.x,player.y);
+  if(settlement)return announceZone(settlement.name.toUpperCase(), FACTIONS[settlement.side].name+' · '+settlement.service.name);
   const r = regionAt(player.x, player.y),
     f = frontierEncounter;
   const weights = regionWeights(player.x, player.y),
@@ -535,7 +558,8 @@ function updateFrontierHud() {
     : f.starfall
       ? `Starfall · ${Math.ceil(f.starfall.left)}s · ${f.starfall.fragments.filter((f) => f.got).length}/3`
       : fights().map((f) => f.status?.()).find(Boolean);
-  announceZone(title, live || localContour(), !!live);
+  const realm=FACTIONS[stateAt(player.x,player.y)];
+  announceZone(title, live || [realm?.name,localContour()].filter(Boolean).join(' · '), !!live);
 }
 let partyEl = null;
 function renderPartyFrames() {

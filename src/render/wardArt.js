@@ -5,6 +5,8 @@ import { strongholds } from '../world/strongholds.js';
 import { terrainZ } from '../world/elevation.js';
 import { hash2 } from '../core/math.js';
 import { state } from '../core/state.js';
+import { materials, dome as cupola, sign } from './masonry.js';
+import { seal } from './heraldry.js';
 import { glow } from './landscape.js';
 
 const colors = {
@@ -23,32 +25,32 @@ const colors = {
     '#f18334',
   ],
   sun: [
-    '#2c1726',
-    '#693127',
-    '#99482f',
-    '#de8249',
-    '#ffe298',
-    '#581d31',
-    '#a82426',
-    '#ea4d29',
-    '#ffa037',
-    '#ffc032',
-    '#fff8a1',
+    '#372331',
+    '#775743',
+    '#9b7555',
+    '#cfaa75',
+    '#f8d897',
+    '#461732',
+    '#a41f30',
+    '#b03731',
+    '#db6340',
+    '#efae4b',
+    '#fff1bd',
     '#fc540e',
   ],
   moon: [
-    '#150f2d',
-    '#302046',
-    '#54477b',
-    '#8e83b2',
-    '#d5cbff',
-    '#22204e',
-    '#363e8b',
-    '#495ec6',
-    '#9f9eff',
-    '#f1bc73',
-    '#c2ffff',
-    '#409cea',
+    '#111935',
+    '#2b4160',
+    '#506987',
+    '#829eb5',
+    '#bbd9df',
+    '#182343',
+    '#125369',
+    '#187895',
+    '#43b3b6',
+    '#84d7d3',
+    '#e9ffff',
+    '#71fafa',
   ],
 };
 const images = new Map();
@@ -243,13 +245,15 @@ function painter(g, b) {
     const apex = t * (moon ? 0.43 : 0.33);
     facade(x, y, a * 0.76, t - apex, Math.max(1, Math.round((t - apex) / 72)));
     ledge(x, y - t + apex + 16, a * 0.86);
-    if (spire) roof(x, y - t + apex, a, apex, true);
+    if (moon && (!spire || a > 52)) cupola(g, materials.moon, x, y - t + apex - 5, a * 0.5, apex - 8, id % 3 !== 0);
+    else if (spire) roof(x, y - t + apex, a, apex, true);
     else dome(x, y - t + apex, a, apex);
   }
   function banner(x, y, a, t) {
     shape(tileL, ink, x - a / 2, y, x + a / 2, y, x + a / 2, y + t, x, y + t + a * 0.47, x - a / 2, y + t);
     lineTo(gold, 2, x - a * 0.4, y, x - a * 0.4, y + t - 3, x, y + t + a * 0.31, x + a * 0.4, y + t - 3, x + a * 0.4, y);
-    star(x, y + t * 0.55, a * 0.35, gold, sun ? 10 : 4);
+    if (sun || moon) seal(g, side, x, y + t * 0.5, a * 0.85);
+    else star(x, y + t * 0.55, a * 0.35, gold, 4);
   }
   function wings(wide, t, spire) {
     for (const d of [-1, 1]) {
@@ -343,8 +347,8 @@ function painter(g, b) {
       }
     } else if (kind === 'spire' || kind === 'crown') {
       ridge();
-      wings(0.198, h * (moon ? 0.71 : 0.78), moon);
-      tower(0, -3, w * 0.303, h * 0.94, moon);
+      wings(0.198, h * (moon ? 0.71 : 0.78), sun);
+      tower(0, -3, w * 0.303, h * 0.94, sun);
       banner(0, -h * 0.56, w * 0.085, h * 0.24);
       door(0, 0, w * 0.105, h * 0.19);
       if (!moon) star(0, -h * 0.69, w * 0.083, gold, 12);
@@ -498,7 +502,8 @@ export function drawWardLandmarks() {
       ctx.translate(b.x, b.y - terrainZ(b.x, b.y));
       ctx.drawImage(image(b), -b.w / 2 - 25, -b.h - 20, b.w + 50, b.h + 48);
       move(b);
-      if (b.sign) {
+      if (b.sign && b.ward !== 'home') sign(ctx, materials[b.ward], 0, -47, b.sign);
+      else if (b.sign) {
         ctx.textAlign = 'center';
         ctx.font = 'bold 13px Georgia';
         const width = ctx.measureText(b.sign).width + 27;

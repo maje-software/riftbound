@@ -1,4 +1,5 @@
 // The E key: what is nearby, its hint text, and what happens.
+import { civicInteract,civicHint } from './civic.js';
 import { closeEnough, spaceDistance } from '../combat/altitude.js';
 import { burst, toast } from '../core/events.js';
 import { player, state } from '../core/state.js';
@@ -28,7 +29,7 @@ export function interact() {
   // Consume the active objective first. E reaches the ordinary object on the next press.
   const objective = nearThing();
   if (objective) return pickThing(objective);
-  if (dungeonInteract() || dungeonInside(player.x, player.y) || frontierInteract() || tryExpansionInteract()) return;
+  if (civicInteract() || dungeonInteract() || dungeonInside(player.x, player.y) || frontierInteract() || tryExpansionInteract()) return;
   // Cows are peaceful world characters: E always works at close range and gives feedback.
   let cow = null,
     cowDist = Infinity;
@@ -51,6 +52,7 @@ export function interact() {
 }
 const nearTrader = () => traders.find((t) => closeEnough(player, t, 78));
 export function expansionHint() {
+  const civic=civicHint(); if(civic)return civic;
   const trader = nearTrader();
   if (trader) return 'E · TRADE WITH ' + trader.name;
   const ferry = ferryNear();

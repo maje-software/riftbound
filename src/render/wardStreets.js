@@ -1,5 +1,6 @@
 // The outer wards follow the city walls rather than a circular stain on the map.
 import { outlines } from '../world/wards.js';
+import { materials, line, gem, oval, wash } from './masonry.js';
 import { hash2 } from '../core/math.js';
 
 const avenues = {
@@ -34,6 +35,29 @@ const avenues = {
     ],
   ],
   sun: [
+    [
+      [1100, -1100],
+      [583, -585],
+      [368, -365],
+      [0, 0],
+    ],
+    [
+      [-565, -323],
+      [-564, -268],
+      [-304, -263],
+      [-193, -192],
+    ],
+    [
+      [-190, -882],
+      [-334, -764],
+      [-334, -263],
+    ],
+    [
+      [-731, 553],
+      [-642, 547],
+      [-604, 400],
+      [-604, 6],
+    ],
     [
       [-2190, 0],
       [1690, 0],
@@ -73,6 +97,37 @@ const avenues = {
     ],
   ],
   moon: [
+    [
+      [-1150, -1150],
+      [-879, -865],
+      [-295, -298],
+      [0, 0],
+    ],
+    [
+      [565, -323],
+      [564, -268],
+      [304, -263],
+      [193, -192],
+    ],
+    [
+      [190, -882],
+      [334, -764],
+      [334, -263],
+    ],
+    [
+      [731, 553],
+      [642, 547],
+      [604, 400],
+      [604, 6],
+    ],
+    [
+      [0, 927],
+      [0, 1630],
+    ],
+    [
+      [-1100, 0],
+      [0, 0],
+    ],
     [
       [0, 0],
       [2970, 0],
@@ -116,8 +171,8 @@ const avenues = {
 };
 const colors = {
   home: ['#695e49', '#a08866', '#d8c99b', '#536041', '#8baa64'],
-  sun: ['#8b5d3d', '#ad8558', '#f8d593', '#8c874e', '#e6be5d'],
-  moon: ['#342e60', '#595482', '#aeb2e3', '#2c4861', '#9375cf'],
+  sun: ['#79513e', '#ae8a63', '#f8d593', '#74823e', '#cfb358'],
+  moon: ['#243e60', '#668698', '#b5dada', '#336377', '#63caca'],
 };
 export function pavement(g, side) {
   g.save();
@@ -162,13 +217,15 @@ export function avenuesOf(g, side, plan) {
       for (let j = 0; j < n; j++) {
         const w = Math.hypot(dx, dy) / n;
         for (let k = 0; k < 3; k++) {
-          g.fillStyle = hash2(i * 655 + j, k) > 0.47 ? gold + '55' : edge + '68';
+          g.fillStyle =
+            hash2(i * 655 + j, k) > 0.47 ? gold + (side === 'home' ? '55' : '28') : edge + (side === 'home' ? '68' : '48');
           g.fillRect(w * j + ((k % 2) * w) / 2, -27 + k * 18, w - 1, 16);
         }
       }
       g.restore();
     }
   }
+  if (side !== 'home') parterres(g, materials[side]);
   // Planted terraces break up the open hardscape and mark paths to entrances.
   for (const b of plan.buildings) {
     if (!b.ward) continue;
@@ -234,4 +291,62 @@ export function avenuesOf(g, side, plan) {
     }
   }
   g.restore();
+}
+
+// The east's shallow lotus pools follow the canals. In the west, golden boxwood knots and climbing roses.
+function parterres(g, m) {
+  for (const q of [-1, 1]) {
+    const x = (q * 185 - 70) * (m.sun ? 1 : -1),
+      y = -322;
+    g.save();
+    g.translate(x, y);
+    const path = m.sun
+      ? [
+          [-35, -56],
+          [35, -56],
+          [35, 35],
+          [0, 62],
+          [-35, 35],
+        ]
+      : [
+          [-35, -30],
+          [0, -68],
+          [35, -30],
+          [35, 30],
+          [0, 68],
+          [-35, 30],
+        ];
+    g.beginPath();
+    for (const p of path) g.lineTo(...p);
+    g.closePath();
+    g.fillStyle = m.sun ? '#40542e' : wash(g, -31, -48, 31, 42, m.deep, m.tile, m.metal);
+    g.fill();
+    for (const [w, c] of [
+      [13, m.joint],
+      [9, m.light],
+      [4, m.shade],
+    ]) {
+      g.lineWidth = w;
+      g.strokeStyle = c;
+      g.stroke();
+    }
+    if (m.sun) {
+      for (const d of [-1, 1]) line(g, '#94a946', 6, -23, -d * 29, 23, d * 29);
+    }
+    for (let j = 0; j < 31; j++) {
+      const u = hash2(j, x) * 44 - 22,
+        v = hash2(j, 20) * 64 - 32;
+      if (m.sun) {
+        oval(g, u, v, 6, 5, '#779038');
+        oval(g, u - 1, v - 2, 4, 2, '#b4b855');
+        if (j % 3 === 1) oval(g, u, v - 3, 3, 3, j % 2 ? '#fffbaa' : '#d23e3e');
+      } else if (j % 3) {
+        line(g, m.white + '7a', 1.4, u - 4, v, u + 5, v);
+      } else {
+        oval(g, u, v, 6, 4, '#5bbaa3', m.cloth);
+        if (j % 2) gem(g, u, v - 3, 4, '#ffd9ed');
+      }
+    }
+    g.restore();
+  }
 }

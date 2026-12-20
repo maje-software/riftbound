@@ -87,6 +87,11 @@ function readCells(z) {
   }
   return charts.get(id);
 }
+// Only visited mainland charters are eligible for the atlas directory. Temporary reveal never
+// grants a permanent shortcut to an unexplored settlement.
+export function visitedMainland({ x, y }) {
+  return readCells('ground').has(Math.floor(x / cell) + stride * Math.floor(y / cell));
+}
 // The portable campaign is a snapshot of walked cells. Debug reveal is never persisted.
 export function atlasData() {
   return Object.fromEntries(layers.map((z) => [z, [...readCells(z)]]));

@@ -357,26 +357,6 @@ export function drawGloam(air = false) {
   } else for (const p of passes) if (vista(p.x, p.y)) markers(ctx, p, t);
   ctx.restore();
 }
-// A continuous inked spine lies under the teeth, with lit western facets. Bake once at terrain-sheet resolution.
-export function chartGloam(g) {
-  g.save();
-  g.lineCap = g.lineJoin = 'round';
-  g.beginPath();
-  for (const arm of spines) {
-    g.moveTo(arm[0].x, arm[0].y);
-    for (const p of arm) g.lineTo(p.x, p.y);
-  }
-  for (const [w, c] of [
-    [660, '#1913294a'],
-    [385, '#291c40a8'],
-    [223, '#514166b3'],
-  ]) {
-    g.lineWidth = w;
-    g.strokeStyle = c;
-    g.stroke();
-  }
-  g.restore();
-}
 export function passIcon(g, x, y, q, k) {
   g.save();
   g.translate(x, y);

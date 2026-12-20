@@ -1,9 +1,9 @@
-// Dawnhold and Veilspire: the plan of the two faction cities (walls, streets, buildings, curiosities) and what is solid.
+// Highcrown and Lumenfall: the plan of the two faction cities (walls, streets, buildings, curiosities) and what is solid.
 // How they look: render/strongholds.js. Who lives there: quests/people.js. Who guards them: enemies/guards.js.
 import { curtain, insideWard, wardPlots } from './wards.js';
 import { FACTIONS } from './front.js';
 
-// Only the old square mirrors Dawnhold. The districts beyond use separate ground plans.
+// Only the old square mirrors Highcrown. The districts beyond use separate ground plans.
 // [kind, x, front edge y, width, height, sign]
 const PLOTS = [
   ['keep', -70, -400, 400, 360],

@@ -26,7 +26,7 @@ try {
       const out = {};
       for (const [key, x, y] of [
         ['Emberwatch', 5996, 6814],
-        ['Dawnhold', 15980, 22050],
+        ['Highcrown', 15980, 22050],
         ['Shadow coast', 37301, 1942],
         ['Sunbell', 3840, 13300],
         ['Battle', 6100, 7200],

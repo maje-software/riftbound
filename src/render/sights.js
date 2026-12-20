@@ -1,69 +1,40 @@
 // The sights of the two faction cities: fountains, statues, gardens, graves, the pond, the paddock and other curiosities.
 import { FACTIONS } from '../world/front.js';
+import { materials, line, gem, pier, wash } from './masonry.js';
+import { herald, seal } from './heraldry.js';
+import { hash2 } from '../core/math.js';
 import { box, oval, poly } from './strongholds.js';
 
 // ---- Curiosities ----------------------------------------------------------------------------------------------------------------
 export function paintSight(g, s, st, o) {
   g.save();
   g.translate(o.x - s.x, o.y - s.y);
-  const c = FACTIONS[s.side];
+  const c = FACTIONS[s.side],
+    m = materials[s.side];
   switch (o.kind) {
     case 'statue':
-      oval(g, 4, 8, 44, 18, '#0005');
-      box(g, -34, -26, 68, 34, st.stone);
-      box(g, -38, -32, 76, 9, st.light);
-      box(g, -20, -20, 40, 14, '#b08a3c');
-      // A figure with a raised sword, or with a bowed head.
-      poly(g, st.light, [
-        [-18, -32],
-        [-13, -92],
-        [13, -92],
-        [19, -32],
-      ]);
-      poly(g, st.dark, [
-        [4, -32],
-        [5, -92],
-        [13, -92],
-        [19, -32],
-      ]);
-      oval(g, s.side === 'sun' ? 0 : 4, -103, 11, 12, st.light);
-      if (s.side === 'sun') {
-        poly(g, st.light, [
-          [10, -86],
-          [30, -126],
-          [35, -123],
-          [17, -80],
-        ]);
-        poly(g, '#f6dc94', [
-          [29, -124],
-          [33, -186],
-          [38, -124],
-        ]);
-      } else {
-        poly(g, '#e6deff', [
-          [-9, -110],
-          [-14, -126],
-          [-4, -116],
-          [4, -128],
-          [8, -116],
-          [18, -124],
-          [14, -108],
-        ]);
-        poly(g, st.wall, [
-          [-16, -80],
-          [-6, -62],
-          [10, -64],
-          [17, -82],
-        ]);
-      }
+      monument(g, m);
       break;
     case 'fountain':
-      oval(g, 0, 8, 58, 40, '#0005');
-      oval(g, 0, 4, 54, 38, st.dark);
-      oval(g, 0, -2, 54, 38, st.light);
-      oval(g, 0, -2, 45, 31, st.water);
-      box(g, -8, -44, 16, 42, st.stone);
-      oval(g, 0, -44, 22, 9, st.light);
+      for (const [y, r, d, col] of [
+        [6, 57, 41, '#120c2057'],
+        [1, 56, 40, m.joint],
+        [-3, 54, 39, m.light],
+        [-5, 50, 35, m.metal],
+        [-5, 48, 33, m.ink],
+        [-4, 46, 31, st.water],
+      ]) {
+        oval(g, 0, y, r, d, col);
+      }
+      for (let i = 0; i < 13; i++) {
+        const a = i * 2.4;
+        oval(g, Math.cos(a) * 36, -6 + Math.sin(a) * 24, 5, 1, m.white + '77');
+      }
+      pier(g, m, 0, -6, 14, 42);
+      oval(g, 0, -44, 24, 9, m.joint);
+      oval(g, 0, -48, 24, 9, m.white);
+      oval(g, 0, -48, 19, 6, st.water);
+      gem(g, 0, -56, 7, m.metal, m.ink);
       break;
     case 'well':
       oval(g, 3, 6, 28, 14, '#0005');
@@ -74,7 +45,7 @@ export function paintSight(g, s, st, o) {
       box(g, 19, -52, 5, 50, st.beam);
       poly(
         g,
-        st.roofs[0][0],
+        m.tile,
         [
           [-34, -48],
           [0, -74],
@@ -120,20 +91,32 @@ export function paintSight(g, s, st, o) {
       }
       break;
     case 'garden':
-      oval(g, 0, 0, 132, 92, st.grass);
-      for (let i = 0; i < 90; i++) {
+      oval(g, 0, 4, 127, 89, m.joint);
+      oval(g, 0, 1, 127, 89, m.light);
+      oval(g, 0, 0, 122, 85, m.sun ? '#556330' : '#235971');
+      for (let i = 0; i < 260; i++) {
         const a = i * 2.4,
-          r = Math.sqrt(i / 90);
-        oval(
-          g,
-          Math.cos(a) * 120 * r,
-          Math.sin(a) * 82 * r,
-          5,
-          4,
-          i % 3 ? st.leaf[i % 2] : ['#e8556a', '#ffd76a', '#f4ecff', '#b98aff'][i % 4],
-        );
+          d = Math.sqrt(i / 260),
+          x = Math.cos(a) * 118 * d,
+          y = Math.sin(a) * 80 * d;
+        if (m.sun) oval(g, x, y, 6, 4, i % 3 ? st.leaf[i % 2] : '#9aa753');
+        else line(g, m.metal + '70', 1, x - 3, y, x + 3, y);
+        if (i % 6 === 0) {
+          oval(g, x, y, 7, 5, m.sun ? '#44602d' : '#50aa8e');
+          for (let j = -1; j <= 1; j++)
+            oval(
+              g,
+              x + j * 2,
+              y - 3 + (j ? 2 : 0),
+              2,
+              3,
+              m.sun ? ['#ffe59a', '#ffaf50', '#ed4d36'][(i % 5) % 3] : ['#eda3ee', '#ffd5ff', '#d485d4'][j + 1],
+            );
+        }
       }
-      oval(g, 0, 0, 20, 14, st.light);
+      oval(g, 0, 1, 37, 25, m.light);
+      oval(g, 0, 0, 34, 22, m.deep);
+      seal(g, s.side, 0, 0, 40);
       break;
     case 'paddock':
       oval(g, 0, 0, 96, 60, st.grass);
@@ -185,12 +168,79 @@ export function paintSight(g, s, st, o) {
       }
       break;
     case 'tree':
-      oval(g, 4, 4, 30, 11, '#0005');
-      box(g, -5, -40, 10, 42, st.beam);
-      for (let i = 0; i < 9; i++) oval(g, Math.cos(i * 2.4) * 20, -62 + Math.sin(i * 2.4) * 18, 18, 16, st.leaf[i % 2]);
+      gardenTree(g, m, o.x);
       break;
   }
   g.restore();
 }
 
-// ---- The picture ------------------------------------------------------------------------------------------------------------------
+function monument(g, m) {
+  oval(g, 0, 4, 44, 16, '#100c204e');
+  for (const [w, y, h, c] of [
+    [80, -2, 9, m.joint],
+    [79, -6, 6, m.light],
+    [64, -30, 24, m.shade],
+    [54, -29, 20, m.stone],
+    [76, -35, 9, m.joint],
+    [76, -35, 4, m.light],
+  ]) {
+    box(g, -w * 0.5, y, w, h, c);
+  }
+  box(g, -20, -24, 40, 13, m.joint);
+  for (const x of [-11, 0, 11]) gem(g, x, -18, 3, m.metal);
+  if (m.sun) {
+    // The founder's bronze hart, poised above the pool.
+    const bronze = wash(g, 0, -105, 0, -35, m.light, m.metal, m.joint);
+    herald(
+      g,
+      'M-36 -84L-24 -79Q-3 -72 10 -79L18 -102L29 -106L41 -94L38 -89L28 -91L22 -63L31 -69L45 -51L41 -48L28 -59L16 -51L5 -62L-13 -62L-25 -51L-21 -35L-28 -35L-35 -55L-29 -65Z',
+      bronze,
+      m.ink,
+      2,
+    );
+    herald(g, 'M-16 -68L-4 -60L-12 -53L-8 -36L-14 -36L-20 -55Z M14 -63L24 -50L39 -41L37 -37L18 -45L4 -60Z', m.shade, m.ink);
+    herald(g, 'M12 -81L21 -98L17 -74L1 -71L-19 -77Z M28 -95L35 -91L31 -96Z', m.light);
+    for (const x of [0, 9]) {
+      line(g, m.metal, 4, 19 + x, -99, 7 + x, -110, 3 + x, -129, 7 + x, -139);
+      line(g, m.metal, 3, 6 + x, -116, -1 + x, -120, -6 + x, -133);
+      line(g, m.metal, 3, 11 + x, -108, 14 + x, -121);
+    }
+    oval(g, 28, -99, 1.7, 1.7, m.ink);
+  } else {
+    // A silver lunar armillary, with two rings turned edge-on around the great moth.
+    pier(g, m, 0, -34, 19, 50);
+    oval(g, 0, -92, 40, 40, m.metal);
+    oval(g, 0, -92, 35, 35, m.deep);
+    seal(g, m.side, 0, -92, 64);
+    for (const q of [-1, 1]) {
+      g.beginPath();
+      g.ellipse(0, -92, 56, 24, q * 0.66, 0, Math.PI * 2);
+      g.lineWidth = 2;
+      g.strokeStyle = m.light;
+      g.stroke();
+      gem(g, q * 44, -127, 6, m.white, m.cloth);
+    }
+    gem(g, 0, -139, 6, m.metal, m.ink);
+  }
+}
+
+function gardenTree(g, m, seed) {
+  oval(g, 4, 4, 30, 11, '#150e2560');
+  for (const q of [-1, 1]) {
+    line(g, m.ink, 9, 0, 0, 0, -35, 21 * q, -53);
+    line(g, m.joint, 5, -1, 0, -1, -35, 21 * q, -53);
+  }
+  const colors = m.sun ? ['#3b5328', '#637632', '#93a43c', '#c8c451'] : ['#18495c', '#216378', '#358fa1', '#68bfbb'];
+  for (let i = 0; i < 22; i++) {
+    const a = i * 2.4,
+      r = 1 - i / 22,
+      x = Math.cos(a) * 27 * r,
+      y = -59 + Math.sin(a) * 21 * r - i * 1.12,
+      d = 9 + hash2(seed, i) * 12;
+    oval(g, x, y, d, d * 0.84, colors[0]);
+    oval(g, x, y - 4, d - 1, d * 0.75, colors[1]);
+    oval(g, x - 2, y - 8, d * 0.8, d * 0.58, colors[2]);
+    oval(g, x - 4, y - 12, d * 0.57, d * 0.3, colors[3]);
+    if (i % 3 === 0) for (let j = -1; j <= 1; j++) oval(g, x + 5 * j, y + j * 3, 2.5, 2.2, m.sun ? '#ff9449' : '#dfcaff');
+  }
+}

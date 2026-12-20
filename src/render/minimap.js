@@ -2,14 +2,17 @@
 import { aeris, launchPad } from '../world/sky.js';
 import { halls } from '../world/caves.js';
 import { denAt } from '../world/aerie.js';
-import { inkRanges } from './reliefInk.js';
+import { drawProvinceMarks, provincialBorders, provinceMarks } from './provinceChart.js';
+import { tint, drawStatePlan, statePlan } from './stateCharts.js';
+import { inkRanges, printRanges } from './reliefInk.js';
 import { surfaceKey, westernLand } from './worldChart.js';
 import { NET } from '../core/session.js';
 import { prettyKey } from '../ui/bindings.js';
 import { chartChasms } from './chasms.js';
 import { landZ as bed } from '../world/landforms.js';
 import { scarps, lip, shelfZ } from '../world/scarps.js';
-import { atlasRelief, atlasTown, atlasRiver, atlasCrossings, atlasVoyages } from './cartography.js';
+import { provinces } from '../world/provinces.js';
+import { atlasRelief, atlasHamlet, atlasTown, atlasRiver, atlasCrossings, atlasVoyages } from './cartography.js';
 import { skybreakChart, foxholtTrail, landingTrail } from './skybreakChart.js';
 import { chartHarbours } from './harbours.js';
 import { chartWreck } from './vesperra.js';
@@ -20,7 +23,7 @@ import { west, land as islesWest, gate as vault, dock, rooms as seaRooms, sea } 
 
 import { watch } from '../world/umbrage.js';
 import { passes, spineRoute } from '../world/gloam.js';
-import { chartGloam, passIcon } from './gloam.js';
+import { passIcon } from './gloam.js';
 import { drawAnnexChart } from './annexChart.js';
 import { outlines } from '../world/wards.js';
 import { reliefAtlas } from './wilds.js';
@@ -33,7 +36,7 @@ import { fights } from '../encounters/fights.js';
 import { progress } from '../player/progress.js';
 import { people } from '../quests/people.js';
 import { markOf } from '../quests/talk.js';
-import { CITY, buildings, cityWalls, roads } from '../world/city.js';
+import { CITY, buildings, cityWalls, roads, gates, gateTowers } from '../world/city.js';
 import { groundY, layerOf, layerTop } from '../world/layers.js';
 import { enemies, traders } from '../world/map.js';
 import { regions } from '../world/regions.js';
@@ -142,6 +145,8 @@ function makeSheet() {
     g.stroke();
   };
   atlasRelief(g);
+  provincialBorders(g);
+  printRanges(g);
   chartChasms(g);
   for (const river of rivers) atlasRiver(g, river);
   for (const [color, w] of [
@@ -153,58 +158,38 @@ function makeSheet() {
     for (const r of roads) path(r.points);
   }
 
-  for (const town of [
-    { ...CITY, side: 'home', fill: '#c9a86a', line: '#4a3418' },
-    ...strongholds.map((s) => ({
-      x: s.x,
-      y: s.y,
-      side: s.side,
-      r: 1100,
-      fill: s.side === 'sun' ? '#d88a3a' : '#6f62c0',
-      line: s.side === 'sun' ? '#5a2416' : '#221e4a',
-    })),
-  ])
-    atlasTown(g, { ...town, outline: outlines[town.side] });
+  for (const town of cities()) atlasTown(g, town, outlines[town.side]);
   reliefAtlas(g, sheetLand);
   atlasCrossings(g);
   atlasVoyages(g);
   foxholtTrail(g);
-  chartGloam(g);
   chartHarbours(g, false);
   printCliffs(g, false);
   return c;
 }
 
-// Streets and houses of the three cities, when one looks closely.
-const ROOFS = { keep: '#e8d2a0', temple: '#f2dfa4', stall: '#e0b060' };
+// Redraw the same plan in vector detail when a traveller zooms into a city.
+function cities() {
+  return [...strongholds, { ...CITY, buildings, walls: cityWalls, gates, towers: gateTowers, side: 'home' }];
+}
 function paintCities(g, X, Y, k, seen) {
-  for (const s of [...strongholds, { ...CITY, buildings, walls: cityWalls, side: 'home' }]) {
+  for (const p of provinces) {
+    if (!seen(X(p.x), Y(p.y), p.r * k)) continue;
+    g.save();
+    g.translate(X(p.x), Y(p.y));
+    g.scale(k, k);
+    g.translate(-p.x, -p.y);
+    atlasHamlet(g, p);
+    g.restore();
+  }
+  for (const s of cities()) {
     if (!seen(X(s.x), Y(s.y), 3200 * k)) continue;
-    const [floor, wall, house] = {
-      sun: ['#cbb084', '#7a4a26', '#b4472f'],
-      moon: ['#6c6f9e', '#25254a', '#8a7ae0'],
-      home: ['#b9a886', '#5a4c3a', '#b06a3c'],
-    }[s.side];
-    g.fillStyle = floor;
-    g.beginPath();
-    for (const [u, v] of outlines[s.side]) g.lineTo(X(s.x + u), Y(s.y + v));
-    g.closePath();
-    g.fill();
-    g.strokeStyle = wall;
-    g.lineWidth = Math.max(3, 34 * k);
-    g.beginPath();
-    for (const w of s.walls) {
-      g.moveTo(X(w.x), Y(w.y));
-      g.lineTo(X(w.x2), Y(w.y2));
-    }
-    g.stroke();
-    g.strokeStyle = '#0008';
-    g.lineWidth = 1;
-    for (const b of s.buildings) {
-      g.fillStyle = ROOFS[b.kind] || house;
-      g.fillRect(X(b.x - b.w / 2), Y(b.y) - b.h * 0.75 * k, b.w * k, b.h * 0.75 * k);
-      g.strokeRect(X(b.x - b.w / 2), Y(b.y) - b.h * 0.75 * k, b.w * k, b.h * 0.75 * k);
-    }
+    g.save();
+    g.translate(X(s.x), Y(s.y));
+    g.scale(k, k);
+    g.translate(-s.x, -s.y);
+    atlasTown(g, s, outlines[s.side]);
+    g.restore();
   }
 }
 
@@ -253,8 +238,25 @@ function campSign(g, x, y, fort, small) {
   g.fillStyle = fort ? '#ff9775' : '#f3bc73';
   g.beginPath();
   const shape = fort
-    ? [[-7, -6], [-4, -6], [-4, -3], [-1.5, -3], [-1.5, -6], [1.5, -6], [1.5, -3], [4, -3], [4, -6], [7, -6], [6, 6], [-6, 6]]
-    : [[0, -6], [8, 5], [-8, 5]];
+    ? [
+        [-7, -6],
+        [-4, -6],
+        [-4, -3],
+        [-1.5, -3],
+        [-1.5, -6],
+        [1.5, -6],
+        [1.5, -3],
+        [4, -3],
+        [4, -6],
+        [7, -6],
+        [6, 6],
+        [-6, 6],
+      ]
+    : [
+        [0, -6],
+        [8, 5],
+        [-8, 5],
+      ];
   for (const [u, v] of shape) g.lineTo(u, v);
   g.closePath();
   g.fill();
@@ -319,15 +321,17 @@ export function paintMap(g, w, h, view, { names = false, small = false, surface 
     seen = (x, y, pad = 12) => x > -pad && y > -pad && x < w + pad && y < h + pad,
     layer = layerOf(player.y),
     pocket = surface ? (surface === 'ground' ? '' : 'tide') : pocketAt(player.x, player.y),
+    plan = statePlan(pocket),
     local = here === chart,
-    captions = names && !pocket && layer === 'ground' ? layCaptions(g, X, Y, view.scale) : [],
+    charters = chart === 'ground' ? provinceMarks(view.scale, small) : [],
+    captions = names && !pocket && layer === 'ground' ? layCaptions(g, X, Y, view.scale, charters) : [],
     // Draws the names of one kind that are at least partly in view; the places' names also answer to the pointer.
     caption = (kind) => {
       for (const o of captions) {
         if (o.kind !== kind || !known(o.ax, o.ay)) continue;
         if (o.y !== null && o.x + o.half > 0 && o.x - o.half < w && o.y + o.size > 0 && o.y - o.size < h)
           sign(g, o.x, o.y, o.text, o.color, o.size);
-        if (kind !== 'zone' && seen(o.ax, o.ay)) named.push({ x: o.ax, y: o.ay, name: o.text });
+        if (kind !== 'zone' && kind !== 'charter' && seen(o.ax, o.ay)) named.push({ x: o.ax, y: o.ay, name: o.text });
       }
     };
   g.save();
@@ -374,6 +378,7 @@ export function paintMap(g, w, h, view, { names = false, small = false, surface 
     }
   }
   const realmNames = !pocket && layer !== 'ground' ? realmChart(g, w, h, X, Y, view.scale, layer, names) : null;
+  let planSigns;
   if (pocket) {
     const markSite = (site, c, labelled = true) => {
       const x = X(site.x),
@@ -393,7 +398,8 @@ export function paintMap(g, w, h, view, { names = false, small = false, surface 
     };
     // A simple plan of the halls inside.
     g.fillStyle = pocket === 'maw' ? '#d9c79a' : '#2f5b41';
-    if (pocket === 'tide') {
+    if (plan) planSigns = drawStatePlan(g, plan, X, Y, view.scale, put, names, small, sign);
+    else if (pocket === 'tide') {
       westernLand(g, X, Y, view.scale, printCliffs);
       if (view.scale > 0.024) chartWreck(g, X, Y, view.scale, names);
       for (const station of [lineHouse, ...outposts]) if (view.scale > 0.032) markSite(station, '#fca34e', view.scale > 0.15);
@@ -553,18 +559,17 @@ export function paintMap(g, w, h, view, { names = false, small = false, surface 
           ? sign(g, px, py, mark, color, view.scale < 0.02 ? 14 : 19)
           : dot(g, px, py, Math.min(r + (small ? 0 : 1), view.scale < 0.016 ? 3 : 12), color),
       );
-  if ((!pocket || pocket === 'tide') && layer === 'ground') {
-    for (const [p, m] of questGivers())
-      put(p.x, p.y, p.name, (x, y) => sign(g, x, y, m, '#ffd23c', small ? 16 : 20));
+  if ((!pocket || pocket === 'tide' || plan) && layer === 'ground') {
+    for (const [p, m] of questGivers()) put(p.x, p.y, p.name, (x, y) => sign(g, x, y, m, '#ffd23c', small ? 16 : 20));
   }
   // Foes and soldiers, close up only.
   if (view.scale > 0.045)
     for (const e of enemies)
       if (e.hp > 0 && Math.abs(e.x - player.x) < 1500 && Math.abs(e.y - player.y) < 1200)
         put(e.x, e.y, '', (x, y) =>
-          dot(g, x, y, e.kind === 'elite' ? 3.4 : 2.2, e.friend ? (e.side === 'sun' ? '#f0a93c' : '#a695ff') : '#ff4a5c'),
+          dot(g, x, y, e.kind === 'elite' ? 3.4 : 2.2, e.friend ? (e.side === 'sun' ? '#ffcc73' : '#95ede9') : '#ff4a5c'),
         );
-  if (!pocket || pocket === 'tide') {
+  if (!pocket || pocket === 'tide' || plan) {
     const drawn = [];
     for (const r of records()
       .slice()
@@ -610,10 +615,13 @@ export function paintMap(g, w, h, view, { names = false, small = false, surface 
       if (names) named.push({ x, y: top, name: o.fort ? 'Enemy stronghold' : 'Enemy camp', camp: o });
     }
   realmNames?.(known);
+  planSigns?.();
+  drawProvinceMarks(g, charters, put, (x, y) => known(X(x), Y(y)));
   caption('zone');
   caption('place');
   caption('city');
-  if (names && !surface) {
+  caption('charter');
+  if (names && !surface && !plan) {
     const message =
       NET.role !== 'solo' && !NET.testing
         ? 'Room testing is off'
@@ -640,7 +648,7 @@ export function paintMap(g, w, h, view, { names = false, small = false, surface 
     g.restore();
   }
   if (!local && targetHere) dot(g, X(pin.at.x), Y(pin.at.y), 6, '#ff9cf0');
-  if (local && targetHere && (!pocket || pocket === 'tide')) {
+  if (local && targetHere && (!pocket || pocket === 'tide' || plan)) {
     g.strokeStyle = pin.at.task ? '#bffff0' : '#ff9cf0';
     g.lineWidth = 2;
     g.setLineDash([5, 5]);
@@ -694,9 +702,29 @@ const regionNames = () => [
 // in the world and never from the part in view, so a dragged map carries them along; only zooming can make one step up or
 // down out of another's way (y is null where none has room). Names near the edge of the world are kept inside it (and so,
 // zoomed out, on the screen).
-function layCaptions(g, X, Y, scale) {
+function layCaptions(g, X, Y, scale, charters) {
   const list = [
-      ...regionNames().map(([x, y, text, color]) => ['zone', x, y, text, color, clamp(scale * 470, 11, 19), 0]),
+      ...charters
+        .filter((m) => m.caption)
+        .map(({ at, caption, size, shift }) => [
+          'charter',
+          at.x,
+          at.y,
+          caption,
+          tint[at.side],
+          size > 10 ? 13 : 12,
+          shift,
+          at.zone ? (at.side === 'sun' ? -1 : 1) : 0,
+        ]),
+      ...(scale < 0.021
+        ? [
+            ['zone', 13800, 17600, 'VALEDORN', tint.sun, 15, 0],
+            ['zone', 52600, 12000, 'CAELUNE', tint.moon, 15, 0],
+          ]
+        : []),
+      ...regionNames()
+        .filter(([x, y]) => scale > 0.014 || x > 21000 || y > 24000 || y < 5300)
+        .map(([x, y, text, color]) => ['zone', x, y, text, color, clamp(scale * 470, 11, 19), 0]),
       ['zone', 68020, 39025, 'SKYBREAK ISLE', '#fff1af', clamp(scale * 435, 11, 18), scale > 0.065 ? -12 : -23],
       ...(scale > 0.09
         ? [
@@ -714,23 +742,26 @@ function layCaptions(g, X, Y, scale) {
             ['place', 68920, 39400, 'STEEP SLOPE', '#ffda9c', 11, -32],
           ]
         : []),
-      ...fights().flatMap((f) =>
-        (f.names?.() || [])
-          .filter(([x, y]) => chartAt(x, y) === 'ground')
-          .map(([x, y, text, color]) => ['place', x, y, text, color, 12, -13]),
-      ),
+      ...fights()
+        .filter((f) => f.id !== 'war')
+        .flatMap((f) =>
+          (f.names?.() || [])
+            .filter(([x, y]) => chartAt(x, y) === 'ground')
+            .map(([x, y, text, color]) => ['place', x, y, text, color, 12, -13]),
+        ),
       ...(scale > 0.05 ? passes.map((q) => ['place', q.x, q.y, q.name.toUpperCase(), '#ffe6a2', 12, -22]) : []),
       ['city', CITY.x, CITY.y, CITY.name, '#f5d492', 12, -13],
     ],
     [left, right, top, bottom] = [X(0), X(OVERWORLD_WIDTH), Y(0), Y(world.h)],
     out = [];
-  for (const [kind, wx, wy, text, color, size, rise] of list) {
+  for (const [kind, wx, wy, text, color, size, rise, side = 0] of list) {
     g.font = '900 ' + size + 'px Georgia';
     const half = g.measureText(text).width * 0.5 + 5,
       ax = X(wx),
       ay = Y(wy),
-      x = clamp(ax, left + half + 2, right - half - 2),
+      x = clamp(ax + side * (half + 13), left + half + 2, right - half - 2),
       free = (y) =>
+        !charters.some((m) => Math.abs(X(m.at.x) - x) < half + m.size && Math.abs(Y(m.at.y) - y) < size * 0.5 + m.size + 1) &&
         y >= top + size &&
         y <= bottom - size &&
         !out.some((q) => q.y !== null && Math.abs(y - q.y) < (size + q.size) * 0.5 + 4 && Math.abs(x - q.x) < half + q.half),
@@ -755,8 +786,9 @@ export function fitView(view, w, h) {
     }
     return view;
   }
-  if (area === 'verdant' || area === 'maw') {
-    const b = area === 'verdant' ? DUNGEON_BOUNDS : RAID_BOUNDS;
+  const plan = statePlan(area);
+  if (plan || area === 'verdant' || area === 'maw') {
+    const b = plan?.bounds || (area === 'verdant' ? DUNGEON_BOUNDS : RAID_BOUNDS);
     const min = Math.min(w / (b.right - b.left), h / (b.bottom - b.top)) * 0.94;
     view.scale = clamp(view.scale, min, 0.46);
     const hw = w / 2 / view.scale,
@@ -786,7 +818,7 @@ export function fitView(view, w, h) {
 }
 export const mapCentre = () => ({ x: player.x, y: groundY(player.y) });
 export const onMap = () =>
-  ['', 'tide'].includes(pocketAt(player.x, player.y)) &&
+  (['', 'tide'].includes(pocketAt(player.x, player.y)) || !!statePlan(chartKey())) &&
   (!pin.at || onSheet(pin.at.x, pin.at.y, chartKey()));
 
 // ---- The dark edges of the screen ------------------------------------------------------------------------------------------------

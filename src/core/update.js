@@ -38,6 +38,7 @@ import { toast } from './events.js';
 import { tickCrimson } from '../player/abilities/hemomancer.js';
 import { tickUltimate } from '../player/ultimates.js';
 const RESTS = 2200;
+import { keepPeace } from '../world/refuges.js';
 export function update(dt) {
   for (const s of slots) syncSupport(s.avatar);
   if (NET.role === 'guest') {
@@ -150,9 +151,13 @@ export function update(dt) {
     if (en.hp > 0 && en.stun > 0) continue;
     if (en.hp > 0 && en.ai?.state === 'idle' && en.kind !== 'soldier' && !en.everywhere && asleep(en)) continue;
     if (!someoneOutside && !pocketAt(en.x, en.y)) continue;
+    const x=en.x,y=en.y;
     const fight = fightOf(en);
     if (fight) {
-      if (en.hp > 0 && !everyoneDown()) fight.updateMob(en, dt);
+      if (en.hp > 0 && !everyoneDown()) {
+        fight.updateMob(en, dt);
+        if(en.kind==='elite'||en.kind==='brine')keepPeace(en,x,y);
+      }
       continue;
     }
     if (en.kind === 'dogmonkey') {
@@ -161,6 +166,7 @@ export function update(dt) {
       continue;
     }
     asPlayer(nearestAlive(en), () => updateMob(en, dt));
+    keepPeace(en,x,y);
   }
   // Enemy bullets hit whichever living player they touch first.
   tickEnemyShots(dt);

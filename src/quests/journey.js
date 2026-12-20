@@ -41,7 +41,8 @@ import { HOMELAND_TASKS } from './book/homelands.js';
 import { FACTIONS, addRep, repForKill } from '../player/standing.js';
 import { inCity } from '../world/city.js';
 
-export const BOOK = [...DAWN, ...VEIL, ...HOMELAND_TASKS, ...ROADS, ...EXPEDITIONS, ...LETTERS, ...CROSSROADS];
+import { CIVIL_TASKS } from './book/provinces.js';
+export const BOOK = [...DAWN, ...VEIL, ...HOMELAND_TASKS, ...ROADS, ...EXPEDITIONS, ...LETTERS, ...CROSSROADS,...CIVIL_TASKS];
 const byId = new Map(BOOK.map((q) => [q.id, q]));
 export const questById = (id) => byId.get(id);
 // A player's part: done { id: 1 }, on { id: { step, have, got } } (got: which things on the ground are already taken).
@@ -302,15 +303,20 @@ export function updateJourneys() {
     });
 }
 // Where to go next: [x, y, quest] for the map.
+import { palaceDoor } from '../world/states.js';
+function destination(id){
+ const p=personById(id);
+ return p.job==='commander'&&pocketAt(player.x,player.y)!==pocketAt(p.x,p.y)?palaceDoor(p.side):p;
+}
 export function questPlaces() {
   const list = [];
   for (const q of activeQuests()) {
     const step = stepOf(q);
     if (!step) {
-      const p = personById(q.giver);
+      const p = destination(q.giver);
       list.push([p.x, p.y, q, true]);
     } else if (step.who) {
-      const p = personById(step.who);
+      const p = destination(step.who);
       list.push([p.x, p.y, q, true]);
     } else if (step.at) list.push([step.at[0], step.at[1], q, false]);
   }

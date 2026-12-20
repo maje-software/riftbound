@@ -1,4 +1,5 @@
 // Cut passes for roads, portals and campaign sites after seeded landmarks have settled.
+import { provinces } from './provinces.js';
 import { onSpine, passes } from './gloam.js';
 import { arch, throne, ruins, depth } from './umbrage.js';
 import { port } from './tide.js';
@@ -88,6 +89,7 @@ export function setupPasses() {
   keep.push(...[...chests, ...discoveries, ...cows].map((o) => ({ x: o.x, y: o.y, margin: o.margin, coast: false })));
   for (const q of BOOK) for (const s of q.steps) if (s.at) keep.push({ x: s.at[0], y: s.at[1], margin: (s.spread || 0) + 205 });
   // The cities, the banners of the war and every road stay on dry land, however deep a gulf reaches.
+  keep.push(...provinces.map(({ x, y, r }) => ({ x, y, margin: r + 120 })));
   keep.push({ ...CITY, margin: CITY.r + 450 }, ...strongholds.map((s) => ({ x: s.x, y: s.y, margin: HOLD_R + 350 })));
   keep.push(...BANNERS.map((b) => ({ ...b, margin: 450 })));
   for (const road of roads)

@@ -237,6 +237,30 @@ export function playSfx(k, e = {}) {
     case 'ui':
       tone(520, 660, 0.09, 0.05, 'triangle');
       break;
+    case 'palaceDoor':
+      if (remote) break;
+      noise(.38,.12,940);
+      tone(139,86,.41,.055,'triangle');
+      noise(.5,.11,323,.22);
+      tone(71,51,.73,.088,'sine','fx',.24,.009);
+      tone(1175,1175,1.6,.018,'sine','fx',.34,.01);
+      break;
+    case 'courtHarp':
+    case 'courtGlass':
+    case 'oathSun':
+    case 'oathMoon': {
+      if (remote) break;
+      const vow=k.startsWith('oath'), east=k==='courtGlass'||k==='oathMoon';
+      const notes=east?[261.63,392,493.88,587.33,739.99,783.99]:[196,293.66,392,493.88,587.33,783.99];
+      for(const [i,f] of notes.entries()){
+        const at=i*(vow?.162:.096);
+        tone(f,f,1.7,.046,east?'sine':'triangle','fx',at,.011);
+        tone(f*2.002,f*2.002,.84,.009,'sine','fx',at+.067,.013);
+        if(vow&&i%2===0)tone(f*.498,f*.5,2,.051,'triangle','fx',at,.18);
+      }
+      if(vow)noise(1.6,.043,east?2400:1200);
+      break;
+    }
     case 'horn': // two long notes from far away
       tone(147, 150, 0.7, 0.15, 'sawtooth', 'fx', 0, 0.08);
       tone(220, 222, 1.3, 0.14, 'sawtooth', 'fx', 0.55, 0.1);

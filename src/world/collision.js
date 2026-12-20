@@ -1,4 +1,8 @@
 // Solid objects grid, rock lookup, moving with collision.
+import { palaceSolid } from './palaces.js';
+import { disputeSolid } from './disputes.js';
+import { provinceSolid } from './provinces.js';
+import { pocketAt } from '../core/constants.js';
 import { aerieWall } from './aerie.js';
 import {spanAt,upper,crossStep,riseAt} from './spans.js';
 import { inChasm } from './chasms.js';
@@ -73,6 +77,11 @@ export function collides(x, y, r, surfaceId = '', overGap = false) {
   if (x < r || y < r || x > world.w - r || y > world.h - r) return true;
   if (x + r > OVERWORLD_WIDTH) {
     if (x > OVERWORLD_WIDTH + 4850) return tideWall(x, y, r);
+    if (y>24500) {
+      const realm=pocketAt(x,y);
+      if(realm==='highcourt'||realm==='mooncourt')return palaceSolid(realm==='highcourt'?'sun':'moon',x,y,r);
+      return realm==='isle'||realm==='weir'? disputeSolid(realm,x,y,r):true;
+    }
     if (y > 17200) return aerieWall(x, y, r);
     if (y > 14650) return warrenWall(x, y, r);
     if (y < 1800) return metalWall(x, y, r);
@@ -82,7 +91,7 @@ export function collides(x, y, r, surfaceId = '', overGap = false) {
     return x - r < b.left || x + r > b.right || y - r < b.top || y + r > b.bottom;
   }
   if (skybreakReady && isTrial(x, y) && blockedAt(x, y, r, surfaceId)) return true;
-  if (rimWall(x, y, r)) return true;
+  if (provinceSolid(x,y,r) || rimWall(x, y, r)) return true;
   if (Math.abs(x - arch.x) < 95 - r && y > arch.y - 560 && y < arch.y + 910) return false;
   if (atSea(x, y, r) || inWater(x, y, r)) return true;
   for (let cy = Math.floor((y - r) / collisionCell); cy <= Math.floor((y + r) / collisionCell); cy++)

@@ -137,7 +137,7 @@ export function rareNews() {
   ];
 }
 
-// ---- The guards of Dawnhold and Veilspire -----------------------------------------------------------------------------------
+// ---- The guards of Highcrown and Lumenfall -----------------------------------------------------------------------------------
 const GUARD_BACK = 90;
 const missing = []; // { left, make }
 function setupGuards() {
@@ -154,23 +154,23 @@ function setupGuards() {
           });
         enemies.push(make());
       };
-    // Two at each gate, just inside.
+    // Set the two gate guards back from the towers, including the angled western approach to Lumenfall.
     s.gates.forEach((g, i) => {
       for (const q of [-1, 1]) {
         const nx = Math.cos(g.a),
           ny = Math.sin(g.a);
-        post(kind, g.x - nx * 60 - ny * 118 * q, g.y - ny * 60 + nx * 118 * q + (Math.abs(ny) > 0.9 ? 0 : 20), {
+        post(kind, g.x - nx * 120 - ny * 110 * q, g.y - ny * 120 + nx * 110 * q + (Math.abs(ny) > 0.9 ? 0 : 20), {
           pack: s.side + 'gate' + i,
         });
       }
     });
-    // The marshal and their four before the keep.
+    // The marshal and their guard flank the palace and temple approaches.
     const keep = s.at(0, 0);
-    post(s.side === 'sun' ? 'sunmarshal' : 'moonmarshal', keep.x - 70 * s.m, keep.y - 290, { pack: s.side + 'keep' });
+    post(s.side === 'sun' ? 'sunmarshal' : 'moonmarshal', keep.x + 162 * s.m, keep.y - 305, { pack: s.side + 'keep' });
     for (const [x, y] of [
       [-200, -300],
       [60, -300],
-      [-560, -230],
+      [-697, -274],
     ]) {
       const at = s.at(x, y);
       post(kind, at.x, at.y, { pack: s.side + 'keep' });
@@ -178,8 +178,8 @@ function setupGuards() {
     // Patrols along the streets.
     const around = (...points) => points.map(([x, y]) => [s.at(x, y).x, s.at(x, y).y]);
     const routes = [
-      around([0, 40], [880, 40], [880, 60], [0, 60]),
-      around([-40, 60], [-880, 20], [-880, 40], [0, 80]),
+      around([152, 40], [880, 40], [880, 60], [152, 60]),
+      around([-152, 60], [-880, 20], [-880, 40], [-152, 80]),
       around([30, 100], [30, 900], [0, 900], [0, 100]),
     ];
     for (const route of routes)

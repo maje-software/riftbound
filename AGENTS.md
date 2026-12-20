@@ -1,6 +1,6 @@
 # RIFTBOUND: guide for AI agents
 
-Browser action RPG (canvas 2D, no framework), First Light online edition. Plain ES modules, bundled by Vite.
+Browser action RPG (canvas 2D, no framework), Sovereigns online edition. Plain ES modules, bundled by Vite.
 
 **How to use this file:** find your task in "Where do I change…", open only those files, follow the rules, run the tests.
 Every file in `src/` starts with a one-line comment saying what it is for. Don't read the whole codebase.
@@ -8,9 +8,9 @@ Writing quests or dialogue: read `STORY.md` first. Keep this file up to date as 
 
 ## What the game is now
 
-The player picks one of six classes (Warrior, Necromancer, Mage, Shadowstalker, Hemomancer, Ranger) and a race, explores, and joins one of two warring cities. **The main goal is the faction storyline**
+The player picks one of six classes (Warrior, Necromancer, Mage, Shadowstalker, Hemomancer, Ranger) and a race, explores, and can pledge at the court of Valedorn or Caelune. **The main goal is the faction storyline**
 (eight chapters per side, ending in the raid on Seraphel); the panel "YOUR PURPOSE" always shows its next step (`mainGoal()` in
-`ui/hud.js`). Around it: the war for five banners, four dungeons, optional bosses, rare beasts, gods, mounts, shops, sky and caves.
+`ui/hud.js`). The world includes the war for five banners, two disputed territories, four dungeons, optional bosses, rare beasts, gods, mounts, shops, sky and caves.
 
 Decisions that are easy to undo by mistake:
 
@@ -269,14 +269,14 @@ The automatic quality steps down only after two slow measurements in a row, neve
 
 ## First Light verification
 
-See README.md for the current solo build and tests. Network development notes and older test suites below describe the upstream project. The solo client ignores room parameters. Use E at the separate altar or seal to opt in to the Amathis and N’Zhaloth encounters.
+See README.md for multiplayer, standalone and test instructions. The standalone client ignores room parameters. Use E at the separate altar or seal to opt in to the Amathis and N’Zhaloth encounters.
 
 ## Original multiplayer development commands
 
 ```
 npm run dev        # http://localhost:5173  (?seed=12345 fixed map · ?coop=2 bot ally · ?fly=1 fly at once, local only · ?mp=new host · ?lag=50)
 npm run relay      # needed for online play on your machine
-npm test           # everything (102 suites, with the 19 network suites running last, one at a time on machines with fewer than 12 threads); starts its own servers on free ports (npm test -- dungeon: only matching suites)
+npm test           # everything (107 suites, with the 20 network suites running last, one at a time on machines with fewer than 12 threads); starts its own servers on free ports (npm test -- dungeon: only matching suites)
 ```
 
 **Seeing it:** `node tests/look.mjs out.png edda --keys e` saves a picture at a person (or at `x y`); look at it after every change to looks.
@@ -473,3 +473,21 @@ Anything placed on the map must pass `landClear()` (`world/city.js`): not in wat
 - `render/coffers.js` draws the five regional chest designs. `world/chests.js` resolves workmanship and rarity after placement. Keep the once-per-hero claim in the campaign save.
 - Use `chartAt` in `core/scout.js` to check map layers before projecting coordinates or accepting a click. The joined chart is for the surface only. The arrival card in `ui/hud.js` fades separately from live encounter instructions.
 - Run `npm test -- Frontier` for the camp, cache, animated chest, layered map, arrival and bird checks.
+
+## Sovereigns
+
+Keep the sun and moon IDs stable for existing heroes. The political border follows the Gloamspine. The five-banner campaign runs independently from the two shared war fronts. Recheck guest transitions with the relay after changing arrival positions.
+
+| System | Source |
+|---|---|
+| Stories along the new roads | `quests/book/provinces.js` |
+| Government, residences and military routes | `world/states.js`, `world/palaces.js`, `player/civic.js` |
+| Town sites, civilian rolls and refuge boundaries | `world/provinces.js`, `world/provincialLife.js`, `world/refuges.js` |
+| Frontier defence, sentries and skirmishers | `encounters/watch.js`, `render/watch.js` |
+| Gable roofs, workshops and streets | `render/provinces.js`, `render/provincialArt.js` |
+| Capitals, state colours and formal dress | `render/battlements.js`, `render/heraldry.js`, `render/masonry.js`, `render/royalRegalia.js`, `render/statehouses.js` |
+| Interior and front depth sorting | `render/civicScene.js`, `render/palace.js` |
+| Architectural materials, fittings and staff | `render/palaceCraft.js`, `render/palaceStone.js`, `render/palaceLife.js`, `render/palaceRetinue.js`, `render/palaceTreasures.js` |
+| Political map and room charts | `render/provinceChart.js`, `render/stateCharts.js` |
+| Front physics, pressure and unit orders | `world/disputes.js`, `encounters/disputes.js`, `enemies/companies.js` |
+| Fortifications, floodgates, combat and ships | `render/artillery.js`, `render/battlePaint.js`, `render/bellwake.js`, `render/disputes.js`, `render/landing.js` |

@@ -1,4 +1,5 @@
 // How elite enemies look: knights, beasts, wraiths, golems, riders, the bone wyrm. Their data: enemies/roster.js.
+import { herald, seal } from './heraldry.js';
 import { drawMorrow } from './morrow.js';
 import { crabber, lantern, helmsman } from './wreckfolk.js';
 import { coastFoes, coastTall } from './coastFoes.js';
@@ -15,18 +16,39 @@ import { glowing, line, oval, paintHorse, shape } from './horses.js';
 // plate: armour, dark: its shadow side, trim: edges, cloth: cape, glow: eyes and weapon
 const K = (plate, dark, trim, cloth, glow, crest, weapon, more) => ({ plate, dark, trim, cloth, glow, crest, weapon, ...more });
 const KNIGHTS = {
-  sun: K('#d9a441', '#8c5a20', '#ffe9ad', '#a8321f', '#ffcf5a', 'plume', 'spear', { shield: true }),
-  sunlord: K('#f3c65c', '#a06a22', '#fff5cf', '#c93a20', '#fff0a8', 'halo', 'sword', { shield: true }),
-  moon: K('#3d3a6b', '#1d1b3c', '#b9adff', '#2a2458', '#c5b8ff', 'horns', 'glaive'),
-  moonlord: K('#514c8e', '#25224c', '#ded6ff', '#5b3fa8', '#e6deff', 'crescent', 'glaive'),
+  sun: K('#d7a55c', '#804836', '#ffe5a6', '#ae2535', '#ffce69', 'hart', 'spear', { shield: true }),
+  sunlord: K('#edbc5a', '#954a30', '#ffefcc', '#9f1a35', '#fff1a8', 'hartlord', 'sword', { shield: true }),
+  moon: K('#437091', '#112949', '#bde8ec', '#136c83', '#9bf2ff', 'moth', 'glaive'),
+  moonlord: K('#679eaf', '#1e3b61', '#f2feff', '#0b445f', '#b9ffff', 'mothlord', 'glaive'),
   ember: K('#4a2c28', '#241417', '#ff9a4c', '#6a1d14', '#ff7a3c', 'crown', 'axe'),
   grave: K('#4f5f63', '#253036', '#a9c9c4', '#26363a', '#8fffe0', 'horns', 'sword', { bone: true }),
   light: K('#e9e2cf', '#a89b80', '#fffbe6', '#f7f0d8', '#fff3b8', 'halo', 'sword', { hollow: true }),
   saint: K('#e6efe8', '#7e9590', '#ffe9a6', '#f0e9d2', '#aafff0', 'halo', 'lance', { bone: true }),
 };
 function paintCrest(c, t) {
-  if (c.crest === 'plume')
-    for (let i = 0; i < 5; i++) oval(-2 - i * 3, -31 + i * 1.8 + Math.sin(t * 4 - i) * 1.2, 4.6 - i * 0.4, 3.4, c.cloth);
+  if (c.crest === 'hart' || c.crest === 'hartlord') {
+    for (const q of [-1, 1]) {
+      ctx.save();
+      ctx.scale(q, 1);
+      herald(ctx, 'M3 -24L8 -30L7 -38L10 -35L11 -30L14 -33L14 -41L16 -36L19 -39L17 -31L8 -23L5 -20Z', c.trim, '#3f2430', 1.2);
+      ctx.restore();
+    }
+    herald(ctx, 'M-5 -26L0 -32L5 -26L0 -22Z', c.cloth, '#271724');
+    oval(0, -27, 1.5, 1.5, c.trim);
+    if (c.crest === 'hartlord') for (let i = -1; i <= 1; i++) line(c.trim, 2, [i * 3, -31], [i * 5, -39 + Math.abs(i) * 3]);
+  }
+  if (c.crest === 'moth' || c.crest === 'mothlord') {
+    for (const q of [-1, 1]) {
+      ctx.save();
+      ctx.scale(q, 1);
+      herald(ctx, 'M5 -21Q8 -33 19 -35Q19 -25 12 -23Q18 -23 14 -16L11 -12L10 -20L7 -16Z', c.trim, '#131431', 1.25);
+      herald(ctx, 'M9 -23L17 -32L15 -27Z M11 -22L14 -21L13 -18Z', c.cloth);
+      oval(13, -27, 1.45, 1.1, c.dark);
+      ctx.restore();
+    }
+    herald(ctx, 'M-4 -28L0 -34L5 -28L0 -23Z', c.glow, c.dark);
+    if (c.crest === 'mothlord') herald(ctx, 'M-8 -41Q0 -29 8 -41Q9 -22 -8 -41Z', c.trim, c.dark);
+  }
   if (c.crest === 'halo')
     glowing(c.glow, 14, () => {
       ctx.strokeStyle = c.glow;
@@ -43,14 +65,6 @@ function paintCrest(c, t) {
     shape(c.trim, [-6, -25], [-15, -36], [-13, -27], [-7, -21]);
     shape(c.trim, [6, -25], [15, -36], [13, -27], [7, -21]);
   }
-  if (c.crest === 'crescent')
-    glowing(c.glow, 12, () => {
-      ctx.strokeStyle = c.glow;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(0, -36, 9, 0.35, 2.8);
-      ctx.stroke();
-    });
   if (c.crest === 'crown') shape(c.trim, [-8, -26], [-9, -35], [-4, -30], [0, -37], [4, -30], [9, -35], [8, -26]);
 }
 function paintWeapon(c) {
@@ -59,7 +73,9 @@ function paintWeapon(c) {
     glowing(c.glow, 8, () => shape(c.trim, [32, -4.5], [50, 0], [32, 4.5], [35, 0]));
   } else if (c.weapon === 'glaive') {
     line('#2a2430', 3, [-18, 0], [26, 0]);
-    glowing(c.glow, 9, () => shape(c.trim, [22, -2], [34, -15], [46, -12], [40, -2], [26, 4]));
+    herald(ctx, 'M21 -2C38 -24 45 -9 53 -21Q48 -3 35 -1L26 6Z', c.trim, '#152541', 1.5);
+    herald(ctx, 'M26 -2Q35 -11 45 -12Q35 -7 28 1Z', c.cloth);
+    oval(28, -2, 2.1, 2.1, c.glow);
     shape(c.trim, [-18, -2], [-27, -8], [-24, 4]);
   } else if (c.weapon === 'axe') {
     line('#3c2a22', 3.4, [-8, 0], [28, 0]);
@@ -134,12 +150,10 @@ function paintKnight(style, t, hit, act, m = {}) {
     shape(c.dark, [-20, -12], [-7, -15], [-6, 4], [-13, 13], [-20, 4]);
     shape(plate, [-18.5, -10], [-8.5, -12.5], [-7.5, 3], [-13, 10], [-18.5, 3]);
     shape(c.cloth, [-17, -9], [-10, -11], [-9, 3], [-13, 8], [-17, 3]);
-    glowing(c.glow, 6, () => oval(-13, -2, 3.4, 3.4, c.glow));
-    for (let i = 0; i < 8; i++) {
-      const x = Math.cos(i * 0.785),
-        y = Math.sin(i * 0.785);
-      line(c.trim, 1, [-13 + x * 4.4, -2 + y * 4.4], [-13 + x * 7, -2 + y * 8]);
-    }
+    seal(ctx, 'sun', -13, -2, 14, c.trim);
+  } else if (c.crest === 'moth' || c.crest === 'mothlord') {
+    herald(ctx, 'M-16 -10Q-27 -7 -21 1L-17 11L-14 2L-10 8L-7 -6Z', c.cloth, c.trim, 1.4);
+    seal(ctx, 'moon', -15, -3, 12);
   }
   ctx.save();
   const hand = 17 + thrust,
@@ -395,7 +409,7 @@ export function drawElite(e) {
   const motion = monsterPose(e, left, duration);
   PAINT[d.look](d.style, t, e.hit > 0, e.act, motion);
   ctx.restore();
-  const top = -(TALL[d.look] || 46) * s;
+  const top = -(e.side && d.look === 'knight' ? 47 : TALL[d.look] || 46) * s;
   if (e.hp < e.max || fighting) {
     ctx.fillStyle = '#0c0a12dd';
     ctx.fillRect(-30, top, 60, 6);

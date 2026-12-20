@@ -8,13 +8,13 @@ export const survey = { debug: false, focus: null };
 // Skyreach, the Underroads and the mainland overlap after projection.
 export const chartAt = (x, y) => pocketAt(x, y) || layerOf(y);
 export const chartKey = () => chartAt(player.x, player.y);
-export function look(at) {
+export function look(at, bounds) {
   const z = chartKey(),
     off = z === 'tide' ? west : 0;
   const stop = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
   survey.focus = {
-    x: stop(at.x, off, off + (off ? 19100 : OVERWORLD_WIDTH)),
-    y: stop(at.y, off ? 6200 : 0, off ? 19200 : world.h),
+    x: stop(at.x, bounds?.left ?? off, bounds?.right ?? off + (off ? 19100 : OVERWORLD_WIDTH)),
+    y: stop(at.y, bounds?.top ?? (off ? 6200 : 0), bounds?.bottom ?? (off ? 19200 : world.h)),
     z,
     tp: player.tp,
   };

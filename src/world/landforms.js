@@ -1,6 +1,7 @@
 // Fixed terrain shared by walking, aim and hill shading. Never reads the simulation's random state.
 import { terraces, terraceWeight } from './terraces.js';
 import { scarps, lip, nearbyRims } from './scarps.js';
+import { provinces } from './provinces.js';
 import { villages } from './coast.js';
 import { DEEP, SKY, OVERWORLD_WIDTH as W, SOUTHLANDS, far, world, pocketAt } from '../core/constants.js';
 import { clamp, terrainNoise as noise, terrainSmooth as smooth } from '../core/math.js';
@@ -170,6 +171,10 @@ function surfaceFeatures(field) {
   const settle = (x, y, r, target) =>
     brush(field, x, y, r + 530, (z, d) => blend(target + 0.1 * z, z, smooth(r - 130, r + 530, d)));
   brush(field, 2260, 10340, 1250, (z, d) => blend(26, z, smooth(930, 1250, d)));
+  // Small settlements level their own streets. A capital's broad apron would cut through neighbouring plateaus.
+  for (const p of provinces) {
+    brush(field, p.x, p.y, p.r + 175, (z, d) => blend(p.grade + 0.1 * z, z, smooth(p.r - 50, p.r + 175, d)));
+  }
   settle(far(1000), far(5060), 1450, 16);
   settle(FACTIONS.sun.hold.x, FACTIONS.sun.hold.y, HOLD_R, 39);
   settle(FACTIONS.moon.hold.x, FACTIONS.moon.hold.y, HOLD_R, 78);
@@ -250,6 +255,8 @@ function row(f, i, u) {
 
 // Single-valued base terrain. The deck and slopes of Skybreak are resolved separately by elevation.js.
 export function landZ(x, y) {
+  // These are level interior floors and hand-built water levels, outside the mainland height field.
+  if(x>W&&x<=W+4850&&y>24500&&y<world.h)return 0;
   const layer = y < SKY - 1200 ? 0 : y < DEEP - 1200 ? 1 : 2;
   const f = (fields[layer] ??= build(layer));
   const u = clamp(x / cell, 0, cols - 5),

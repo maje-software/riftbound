@@ -62,7 +62,7 @@ async function solo() {
   check(r.armies[0] === 21 && r.armies[1] === 21 && !r.standing, `armies of ${r.armies}, ${r.standing} stand inside something`);
   check(r.fell >= 3 && r.fresh >= 3, `in 90 s at most ${r.fell} fallen at once, ${r.fresh} new soldiers`);
   check(r.escort === 3 && r.follows >= 2 && r.gold === 40, `escort ${r.escort}, ${r.follows} follow, ${r.gold} gold left`);
-  check(r.gear.join() === 'Emberbound Grips,Lionhelm of Dawnhold', `gear of rank: ${r.gear}`);
+  check(r.gear.join() === 'Emberbound Grips,Staghelm of Highcrown', `gear of rank: ${r.gear}`);
   check(r.slain === 5 && r.hurt > 0, `slain ${r.slain} for the order, hurt by ${r.hurt}`);
   for (const k of ['neutral', 'asked', 'pledged', 'flags', 'order', 'xp', 'paid', 'banner', 'siege', 'cap', 'won', 'left', 'peace']) check(r[k], `${k} failed`);
   return r;

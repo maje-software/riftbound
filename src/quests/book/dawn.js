@@ -1,4 +1,4 @@
-// The storyline of the Dawnward Legion, told in eight chapters. How a quest is written down: see quests/journey.js.
+// The storyline of the Kingdom of Valedorn, told in eight chapters. How a quest is written down: see quests/journey.js.
 import { far } from '../../core/constants.js';
 
 export const DAWN = [
@@ -10,11 +10,11 @@ export const DAWN = [
     giver: 'edda',
     level: 5,
     intro: [
-      'Good, another sword. I’m Marshal Voss. I shout a lot, so don’t take it personally.',
-      'Here’s the short version. Nine years ago the Rift opened in a field next to my farm. It swallowed the farm, two villages and both my sons. The Ember is the only thing we’ve found that pushes it back, and I mean to keep pushing until it’s shut.',
-      'The Veilborn want it left open, because they think their dead are living on the other side. Their soldiers are holding the road to the first banner. Go and clear them off. Six should be enough to open it up.',
+      'Good, another sword. I’m Queen Voss. I shout a lot, so don’t take it personally.',
+      'Here’s the short version. Nine years ago the Rift opened in our barley fields. It swallowed the summer house, two villages and both my sons. The Ember is the only thing we’ve found that pushes it back, and I mean to keep pushing until it’s shut.',
+      'The Caelune want it left open, because they think their dead are living on the other side. Their soldiers are holding the road to the first banner. Go and clear them off. Six should be enough to open it up.',
     ],
-    steps: [{ type: 'kill', match: 'soldier', count: 6, text: 'Defeat Veilborn soldiers on the front road' }],
+    steps: [{ type: 'kill', match: 'soldier', count: 6, text: 'Defeat Caelune soldiers on the front road' }],
     outro: [
       'The scouts say the road’s open. Nice work. You’re in one piece, too, which I can’t say for everyone I send out there.',
       'Take these gloves. They were my eldest’s. They’ve been sitting in a chest for nine years, and they’re no use to anybody in there.',
@@ -52,7 +52,7 @@ export const DAWN = [
     giver: 'corvin',
     level: 12,
     intro: [
-      'Ah, you’re the one the Marshal sent! Come in, and mind the stack on the left, it’s in alphabetical order. She showed me Varn’s letter. I’m afraid he may have been on to something.',
+      'Ah, you’re the one the Queen sent! Come in, and mind the stack on the left, it’s in alphabetical order. She showed me Varn’s letter. I’m afraid he may have been on to something.',
       'You see, an ordinary fire leaves ash. The Ember doesn’t leave anything at all. And people who live near it for long enough start to forget things. There’s a portrait on my desk of a young man with my nose, and I couldn’t tell you who he is.',
       'I’d like to compare it with something older. The Cinder Sea burned in the very first year of the Rift. Bring me four cinders from there. The burned dead still walk around in that place, so you’ll have to fight some of them too.',
     ],
@@ -70,7 +70,7 @@ export const DAWN = [
     outro: [
       'Wonderful, thank you. Now, look through the lens here. Do you see those ridges? I thought it was a flaw in the glass, so I checked all four. They’re bite marks.',
       'Something has been feeding on the Ember since the beginning, and it takes a little from everyone who sits near the fire. I think that’s where our memories have been going.',
-      'I’ll write this up for the Marshal. She won’t like it. Here, take this lens, I have a better one.',
+      'I’ll write this up for the Queen. She won’t like it. Here, take this lens, I have a better one.',
     ],
     reward: { xp: 130, coin: 80, marks: 10, crystal: 6, relic: ['head', 'Corvin’s Second-Best Lens', 'Rare'] },
   },
@@ -87,7 +87,7 @@ export const DAWN = [
     ],
     steps: [
       { type: 'deed', deed: 'banner', count: 1, text: 'Take a banner on the front' },
-      { type: 'kill', match: 'soldier', count: 12, text: 'Drive the Veilborn from the road' },
+      { type: 'kill', match: 'soldier', count: 12, text: 'Drive the Caelune from the road' },
     ],
     outro: [
       'I saw the flag go up from the keep. They’ve been singing in the barracks ever since. Good. It’s been a bad month.',
@@ -131,8 +131,8 @@ export const DAWN = [
     level: 25,
     intro: [
       'I’ve kept the fires low for a week. Everyone’s cold and angry with me, but this morning old Brannic remembered his wife’s name. So Corvin was right.',
-      'That makes me wonder who’s been answering the letters they send from Veilspire. Duchess Ysolde thinks she’s writing to her husband. We were friends once, she and I. She’s vain and she’s stubborn, but she isn’t stupid, and she’d want to know about this.',
-      'I can’t just send a rider to Veilspire, but Envoy Sorrel in Hearthmere can. Tell him it’s about the barley field, and he’ll know that I’m serious.',
+      'That makes me wonder who’s been answering the letters they send from Lumenfall. Princess Ysolde thinks she’s writing to her husband. We were friends once, she and I. She’s vain and she’s stubborn, but she isn’t stupid, and she’d want to know about this.',
+      'I can’t just send a rider to Lumenfall, but Envoy Sorrel in Hearthmere can. Tell him it’s about the barley field, and he’ll know that I’m serious.',
     ],
     steps: [
       {
@@ -142,7 +142,7 @@ export const DAWN = [
         pages: [
           'The barley field? She really said that? Sit down for a moment, I need to think.',
           'That’s where the Rift opened. Edda and Ysolde were both standing there. Edda’s boys were further down the field, and so was Ysolde’s husband. The two of them dragged each other out of there, and each of them still thinks she could have saved her family if the other one had let go. They haven’t spoken since.',
-          'I’ll get a letter to Veilspire. But Ysolde will want proof, and so would I. Go and see Ivo on the Broken Field. He buries the dead of both armies. Ask him what he’s noticed.',
+          'I’ll get a letter to Lumenfall. But Ysolde will want proof, and so would I. Go and see Ivo on the Broken Field. He buries the dead of both armies. Ask him what he’s noticed.',
         ],
       },
       {
@@ -194,7 +194,7 @@ export const DAWN = [
     outro: [
       'May I hold one? Good heavens, it’s humming. I know this song. My brother used to sing it when he cooked, and he was dreadful at both.',
       'Emmerich! The young man in the portrait is my brother Emmerich. I’d forgotten I had one. Give me a moment, please.',
-      'Right. I’ve also found the creature’s name, in one of the oldest books we saved. It’s called Seraphel. Put this armour on and go and see the Marshal. She’s been waiting for you.',
+      'Right. I’ve also found the creature’s name, in one of the oldest books we saved. It’s called Seraphel. Put this armour on and go and see the Queen. She’s been waiting for you.',
     ],
     reward: { xp: 360, coin: 220, marks: 20, mote: 3, relic: ['chest', 'Plate of the Unforgotten', 'Epic'] },
   },
@@ -206,7 +206,7 @@ export const DAWN = [
     giver: 'edda',
     level: 45,
     intro: [
-      'This is it. The whole Legion is marching to that door, and the Court is marching next to us. Ysolde picked the password. It’s “barley”. She thinks she’s very funny.',
+      'This is it. The entire Crown Guard is marching to that door, and the Court is marching next to us. Ysolde picked the password. It’s “barley”. She thinks she’s very funny.',
       'We’ll hold the field outside, so that nothing gets in behind you. You’re going through the door. Don’t go alone if you can help it.',
       'Corvin says it’ll talk to you. It’ll be kind, and it’ll use the voices of people you’ve lost. My boys may well be in there. Don’t stop to listen, not even to them. Find Seraphel and kill it.',
     ],

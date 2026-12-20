@@ -1,10 +1,10 @@
-// The people of Veilspire, city of the Veilborn Court. Places are relative to the plaza, mirrored (world/strongholds.js).
-const night = { coat: '#4b419c', trim: '#c9b8ff' };
+// The people of Lumenfall, city of the Principality of Caelune. Places are relative to the plaza, mirrored (world/strongholds.js).
+const night = { coat: '#125369', trim: '#bcf1ef' };
 export const VEILSPIRE = [
   {
     id: 'ysolde',
-    name: 'Duchess Ysolde',
-    title: 'Regent of the Court',
+    name: 'Princess Ysolde',
+    title: 'Sovereign of Caelune',
     x: -20,
     y: -352,
     job: 'commander',
@@ -34,7 +34,7 @@ export const VEILSPIRE = [
     id: 'moth',
     name: 'Moth',
     title: 'Keeper of Stores',
-    x: -720,
+    x: -680,
     y: -52,
     job: 'stores',
     vendor: 'stores',
@@ -49,7 +49,7 @@ export const VEILSPIRE = [
     id: 'nocturne',
     name: 'Mother Nocturne',
     title: 'Hands of the Pale Mother',
-    x: -560,
+    x: -475,
     y: -296,
     faith: 'mother',
     voice: 'woman-old',
@@ -58,7 +58,7 @@ export const VEILSPIRE = [
     lines: [
       [
         'Hello, dear. The Pale Mother keeps a place for all of our dead, you know. I lay the table for them every evening.',
-        'It’s been very quiet lately. I’m sure it’s nothing. Don’t mention it to the Duchess, she has enough to worry about.',
+        'It’s been very quiet lately. I’m sure it’s nothing. Don’t mention it to the Princess, she has enough to worry about.',
       ],
     ],
   },
@@ -66,7 +66,7 @@ export const VEILSPIRE = [
     id: 'noname',
     name: 'The Librarian',
     title: 'Keeper of the books',
-    x: -440,
+    x: -352,
     y: -48,
     vendor: 'books',
     voice: 'man-low',
@@ -259,13 +259,13 @@ export const VEILSPIRE = [
     after: {
       veil4: [
         [
-          'The Duchess came down here herself last night. She said that I was right, and she’d have me out by Friday. She didn’t say which Friday.',
+          'The Princess came down here herself last night. She said that I was right, and she’d have me out by Friday. She didn’t say which Friday.',
         ],
       ],
     },
     lines: [
       [
-        'I told the Duchess that somebody was forging her letters. She put me in here to think about what I’d said. I’ve thought about it, and I still say they’re forged.',
+        'I told the Princess that somebody was forging her letters. She put me in here to think about what I’d said. I’ve thought about it, and I still say they’re forged.',
       ],
     ],
   },
@@ -273,8 +273,8 @@ export const VEILSPIRE = [
     id: 'ravenna',
     name: 'Ravenna',
     title: 'Reaver, off duty',
-    x: 1010,
-    y: 70,
+    x: 894,
+    y: 136,
     voice: 'woman-low',
     guard: true,
     look: { ...night, hair: '#0c0a18', hat: 'helm', hatColor: '#8a7ad0' },

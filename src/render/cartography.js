@@ -72,7 +72,7 @@ function grove(g, x, y, style) {
   }
   g.restore();
 }
-// The same peaks, tree cover and snow as in the field, reduced to ink symbols.
+// Grove clusters and wind streaks underneath the shaded relief.
 export function atlasRelief(g) {
   g.save();
   const cols = width / 370,
@@ -143,48 +143,93 @@ export function atlasCrossings(g) {
     g.restore();
   }
 }
-// Only at long range. Streets replace this crenellated settlement when zoomed in.
-export function atlasTown(g, {x,y,r,fill,line,outline}) {
+// Keep the city's street plan at every zoom. The long-range print lies under the travel symbols.
+// Near the gates use the same towers, curtains and building footprints that block movement on the ground.
+const palettes = {
+  sun: ['#856448', '#67212c', '#a63136', '#fbbd79', '#f6ca84'],
+  moon: ['#476980', '#15314b', '#126078', '#67c4cd', '#d1ece5'],
+  home: ['#80745c', '#4c4038', '#a2593c', '#db9458', '#ffdda0'],
+};
+function roofPlan(g, b, [, ink, roof, light, trim]) {
+  const h = b.h ?? b.d,
+    x = b.x - b.w / 2,
+    y = b.y - h,
+    w = b.w;
+  const wall = ['wall', 'bastion', 'tower', 'rampart', 'fence'].includes(b.type);
+  const grass = b.type === 'gardenPlot';
+  g.fillStyle = '#111b2463';
+  g.fillRect(x + 10, y + 14, w, h);
+  g.fillStyle = ink;
+  g.fillRect(x, y, w, h);
+  g.fillStyle = grass ? '#83a562' : wall || b.kind === 'keep' ? trim : roof;
+  g.fillRect(x + 6, y + 6, w - 12, h - 12);
+  if (wall || grass) return;
+  poly(
+    g,
+    b.kind === 'keep' ? '#fff4c5' : light,
+    [x + 7, y + 7],
+    [x + w - 7, y + 7],
+    [x + w * 0.76, y + h * 0.49],
+    [x + w * 0.24, y + h * 0.49],
+    [x + 7, y + h - 7],
+  );
+  poly(g, '#121d353b', [x + w - 7, y + 7], [x + w - 7, y + h - 7], [x + w * 0.76, y + h * 0.52]);
+}
+export function atlasHamlet(g, p) {
+  for (const b of p.buildings) roofPlan(g, b, palettes[p.side]);
+}
+export function atlasTown(g, s, outline) {
+  const [earth, ink, roof, , trim] = palettes[s.side];
   g.save();
-  g.translate(x, y);
+  g.lineCap = g.lineJoin = 'round';
   g.beginPath();
-  for (const p of outline) g.lineTo(...p);
+  for (const [u, v] of outline) g.lineTo(s.x + u, s.y + v);
   g.closePath();
-  g.lineWidth = 74;
-  g.strokeStyle = line;
-  g.stroke();
-  g.fillStyle = fill;
+  g.fillStyle = earth;
   g.fill();
-  g.lineWidth = 18;
-  g.strokeStyle = '#f8deb6';
+  g.strokeStyle = ink;
+  g.lineWidth = 29;
   g.stroke();
-  for (const [u,v] of outline) {
-    oval(g,u,v,64,57,line);
-    oval(g,u,v-15,47,45,'#e2c28c');
+  g.save();
+  g.clip();
+  g.lineWidth = 250;
+  g.strokeStyle = '#15233442';
+  g.stroke();
+  g.strokeStyle = trim + '49';
+  g.lineWidth = 48;
+  g.stroke();
+  g.beginPath();
+  for (const p of s.gates) {
+    g.moveTo(p.x, p.y);
+    g.lineTo(s.x, s.y);
   }
-  g.scale(r / 1000, r / 1000);
-  for (const [u, v, s] of [
-    [0, 130, 1.28],
-    [-400, 330, 0.76],
-    [400, 330, 0.76],
+  g.strokeStyle = trim + '65';
+  g.lineWidth = 121;
+  g.stroke();
+  oval(g, s.x, s.y, 343, 310, trim + '49');
+  oval(g, s.x, s.y, 234, 210, '#1426394f');
+  oval(g, s.x, s.y, 215, 194, trim + '62');
+  for (const b of s.buildings) roofPlan(g, b, palettes[s.side]);
+  g.restore();
+  g.beginPath();
+  for (const w of s.walls) {
+    g.moveTo(w.x, w.y);
+    g.lineTo(w.x2, w.y2);
+  }
+  for (const [width, c] of [
+    [73, ink],
+    [39, trim],
   ]) {
-    g.save();
-    g.translate(u, v);
-    g.scale(s, s);
-    g.fillStyle = line;
-    g.fillRect(-161, -359, 322, 419);
-    g.fillStyle = '#fff2bd';
-    g.fillRect(-116, -319, 233, 342);
-    g.fillStyle = '#ad7c61';
-    g.fillRect(54, -319, 63, 342);
-    poly(g, line, [-222, -302], [0, -704], [222, -302], [0, -250]);
-    poly(g, fill, [-152, -341], [0, -597], [147, -341], [0, -299]);
-    g.fillStyle = line;
-    g.fillRect(-34, -204, 68, 95);
-    g.restore();
+    g.lineWidth = width;
+    g.strokeStyle = c;
+    g.stroke();
   }
-  poly(g, line, [-562, 312], [562, 312], [511, 555], [0, 677], [-511, 555]);
-  poly(g, '#f4ce89', [-512, 349], [515, 349], [473, 511], [0, 616], [-473, 511]);
+  for (const t of s.towers) {
+    const r = t.gate ? 66 : 55;
+    oval(g, t.x, t.y, r, r, ink);
+    oval(g, t.x, t.y - 6, r * 0.73, r * 0.73, trim);
+    oval(g, t.x, t.y - 6, r * 0.44, r * 0.44, t.gate ? roof : earth);
+  }
   g.restore();
 }
 export function ship(g, x, y, s) {

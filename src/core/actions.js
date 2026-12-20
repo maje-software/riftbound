@@ -39,7 +39,9 @@ export function applyActions() {
   }
 }
 function changesLocation(a) {
-  return a.type === 'interact' || a.type === 'mapJump' || (a.type === 'frontAction' && a.op === 'travel');
+  return a.type === 'interact' || a.type === 'mapJump' ||
+    (a.type==='talk'&&a.op==='civic'&&(a.id==='ride'||a.id==='deploy')) ||
+    (a.type === 'frontAction' && a.op === 'travel');
 }
 function applyAction(a) {
   if (player.fallT && changesLocation(a)) return toast('CANNOT TRAVEL WHILE FALLING');

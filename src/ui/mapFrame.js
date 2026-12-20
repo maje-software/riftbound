@@ -1,5 +1,6 @@
 // The local minimap, scouting gestures, and atlas navigation across both continents.
 import { surfaceKey, projectCoast, unprojectCoast, fitSurface, worldChart } from '../render/worldChart.js';
+import { statePlan } from '../render/stateCharts.js';
 import { west } from '../world/tide.js';
 import { dial, phase, cycleLength } from '../world/day.js';
 import { stillContext } from '../render/canvas.js';
@@ -52,7 +53,9 @@ export function mapFrame() {
     'Atlas ' +
     prettyKey('m') +
     (NET.role === 'solo' || NET.testing ? ' · ' + prettyKey('reveal') + ' reveal' : '') +
-    ' · ' + prettyKey(' ') + ' return';
+    ' · ' +
+    prettyKey(' ') +
+    ' return';
   if (atlasButton.title !== tip) atlasButton.title = tip;
   const clock = frame.querySelector('.dial');
   const time = dial();
@@ -140,9 +143,10 @@ export function mountAtlas(el, travel) {
   c.height = Math.round(Math.min(c.width * (world.h / OVERWORLD_WIDTH), Math.max(330, innerHeight - 370)));
   atlas.shown = [];
   atlas.shores = surfaceKey(chartKey());
+  const plan = statePlan(chartKey());
   const fit = atlas.shores ? fitSurface : fitView;
   if (!atlas.scale || (atlas.chart && atlas.chart !== chartKey()))
-    Object.assign(atlas, mapCentre(), { scale: atlas.shores || chartKey() === 'aerie' ? 0 : 0.113 });
+    Object.assign(atlas, mapCentre(), { scale: atlas.shores || plan || chartKey() === 'aerie' ? 0 : 0.113 });
   if (atlas.chart !== chartKey()) delete atlas.previous;
   atlas.chart = chartKey();
   atlas.zoom = null;
@@ -276,7 +280,10 @@ export function mountAtlas(el, travel) {
       .filter((s) => Math.hypot(s.x - x, s.y - y) < 13)
       .sort(
         (a, b) =>
-          !!b.ferry - !!a.ferry || !!b.waypoint - !!a.waypoint || Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y),
+          !!b.ferry - !!a.ferry ||
+          !!b.waypoint - !!a.waypoint ||
+          !!b.task - !!a.task ||
+          Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y),
       )[0];
   };
   c.onwheel = (e) => {
@@ -324,7 +331,7 @@ export function mountAtlas(el, travel) {
     }
     const s = under(e);
     tip.style.display = e.shiftKey || s ? 'block' : 'none';
-    c.style.cursor = e.shiftKey ? 'crosshair' : s?.waypoint || s?.task || s?.ferry || s?.camp ? 'pointer' : 'grab';
+    c.style.cursor = e.shiftKey ? 'crosshair' : s?.waypoint || s?.task || s?.ferry || s?.camp || s?.landmark ? 'pointer' : 'grab';
     if (s || e.shiftKey) {
       const r = el.getBoundingClientRect();
       const to = placeAt(e, c, atlas);
@@ -350,9 +357,9 @@ export function mountAtlas(el, travel) {
       showTarget(null, pin);
       pin.at = s.ferry;
       moved = true;
-    } else if (s?.camp) {
+    } else if (s?.camp || s?.landmark) {
       showTarget(null, pin);
-      const { x, y } = s.camp;
+      const { x, y } = s.camp || s.landmark;
       pin.at = pin.at?.x === x && pin.at?.y === y ? null : { x, y, name: s.name };
       moved = true;
     } else if (s?.task)
@@ -361,9 +368,12 @@ export function mountAtlas(el, travel) {
         pin,
       );
     else if (s?.waypoint) travel(s.waypoint);
+    else if (plan && !onAtlas(placeAt(e, c, atlas))) return;
     else if (!atlas.shores || validAtlasPoint(placeAt(e, c, atlas)))
       pin.at =
-        pin.at && onAtlas(pin.at) && Math.hypot(pin.at.x - placeAt(e, c, atlas).x, groundY(pin.at.y) - placeAt(e, c, atlas).y) < 400
+        pin.at &&
+        onAtlas(pin.at) &&
+        Math.hypot(pin.at.x - placeAt(e, c, atlas).x, groundY(pin.at.y) - placeAt(e, c, atlas).y) < 400
           ? null
           : { ...placeAt(e, c, atlas), y: placeAt(e, c, atlas).y + layerTop(player.y) };
   };
@@ -401,10 +411,11 @@ export function setupMapFrame() {
       e.stopPropagation();
       return jumpTo(at);
     }
-    if (!['ground', 'sky', 'deep', 'tide'].includes(chartKey())) return;
+    const plan = statePlan(chartKey());
+    if (!plan && !['ground', 'sky', 'deep', 'tide'].includes(chartKey())) return;
     if (e.button === 2) queueAction({ type: 'moveTo', x: at.x, y: at.y + layerTop(player.y) });
     else if (e.button === 0) {
-      look(at);
+      look(at, plan?.bounds);
       e.preventDefault();
       e.stopPropagation();
     }

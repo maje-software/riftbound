@@ -15,8 +15,8 @@ const RANKS = [
   { name: 'Warlord', from: 150, slot: 'mainhand', rarity: 'Legendary', stats: { attack: 24, crit: 9 } },
 ];
 const GEAR = {
-  sun: { Veteran: 'Emberbound Grips', Champion: 'Lionhelm of Dawnhold', Warlord: 'Daybreaker' },
-  moon: { Veteran: 'Moth-Silk Grips', Champion: 'Veil of Veilspire', Warlord: 'Last Moon' },
+  sun: { Veteran: 'Emberbound Grips', Champion: 'Staghelm of Highcrown', Warlord: 'Daybreaker' },
+  moon: { Veteran: 'Moth-Silk Grips', Champion: 'Veil of Lumenfall', Warlord: 'Last Moon' },
 };
 // Orders follow each other; after the last they start again at LOOP, a little bigger each time.
 const ORDERS = [
@@ -120,21 +120,21 @@ export function joinText(side) {
     ? [
         'You want to know what we’re doing here? Fair enough. Nine years ago the Rift opened and swallowed everything between here and the river. Most people in this city lost somebody that day. I lost both my sons.',
         'The Ember is the only thing that pushes it back. So we keep the fires burning, we hold the front, and we close the Rift a little at a time.',
-        'The Veilborn Court wants it kept open. They get letters from the other side, and they believe their dead are writing them. I don’t hate them for it, but I can’t let them win.',
-        'If you join us, their soldiers will attack you on sight and you won’t be welcome in Veilspire. So think it over first.',
+        'The Principality of Caelune wants it kept open. They get letters from the other side, and they believe their dead are writing them. I don’t hate them for it, but I can’t let them win.',
+        'If you join us, their soldiers will attack you on sight and you won’t be welcome in Lumenfall. So think it over first.',
       ]
     : [
         'Do sit down. I suppose you’ve heard that we’re all mad here, and that we talk to the dead? Well, we do talk to them, and they answer.',
         'Everybody in this city lost somebody when the Rift opened. Then the letters started coming. I have a whole drawer full of them from my husband. Our people are on the other side, and they can hear us.',
-        'Marshal Voss wants to burn the Rift shut with that Ember of hers. I’m sure she means well. But she’d be cutting thousands of families off from each other, and I won’t let her.',
-        'If you join us, the Legion will treat you as an enemy and Dawnhold will be closed to you. So please don’t say yes just to be polite.',
+        'Queen Voss wants to burn the Rift shut with that Ember of hers. I’m sure she means well. But she’d be cutting thousands of families off from each other, and I won’t let her.',
+        'If you join us, the Crown will treat you as an enemy and Highcrown will be closed to you. So please don’t say yes just to be polite.',
       ];
 }
 // The whole party serves the same side.
 export function pledge(side) {
   for (const s of slots) Object.assign(serviceOf(s.progress), { side, ask: null, step: 0, have: 0, active: false });
   toast(`PLEDGED TO ${FACTIONS[side].name.toUpperCase()} · ${FACTIONS[otherSide(side)].short} SOLDIERS ARE NOW YOUR ENEMIES`);
-  gameSfx('horn');
+  gameSfx(side==='sun'?'oathSun':'oathMoon');
 }
 export function envoyOp() {
   for (const s of slots) {
@@ -210,7 +210,7 @@ export function serviceJournal() {
   if (!w?.side)
     return {
       title: 'The war for the Rift',
-      text: 'Two armies fight over the road between Dawnhold and Veilspire. Walk into either city and speak with its commander before the keep; Envoy Sorrel in Hearthmere knows both.',
+      text: 'Two armies fight over the road between Highcrown and Lumenfall. Walk into either city and speak with its ruler inside the palace; Envoy Sorrel in Hearthmere knows both.',
     };
   const order = currentOrder(),
     next = RANKS.find((r) => r.from > w.renown);

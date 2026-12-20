@@ -1,4 +1,5 @@
 // Regular enemies: aggro, leash, steering, shooting.
+import { refugeAt } from '../world/refuges.js';
 import { isNight } from '../world/day.js';
 import { pocketAt } from '../core/constants.js';
 import { emit } from '../core/events.js';
@@ -172,6 +173,7 @@ export function updateMob(en, dt) {
     unseen =
       player.stealthUntil > state.time ||
       unreachable() ||
+      (!en.quest && refugeAt(player.x,player.y)) ||
       inCity(player.x, player.y) ||
       (player.x < 4000 && harbourGround(player.x, player.y) && !en.quest) ||
       Math.hypot(player.x - campfire.x, player.y - campfire.y) < 218;

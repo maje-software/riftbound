@@ -56,6 +56,8 @@ function island(x, y) {
 function surface(a, layer, place) {
   const { x, y, surfaceId: id } = a;
   if (layer !== 'ground') return 'stone';
+  if(place==='isle')return 'sand';
+  if(place==='weir'||place==='mooncourt'||place==='highcourt')return 'stone';
   if (id?.startsWith('arch'))return 'cobble';
   if (id === 'bridge' || harbourPier(x, y)) return 'wood';
   const crossing = onRopeBridge(x, y);
@@ -82,5 +84,5 @@ function surface(a, layer, place) {
 export function footing(a) {
   const layer = layerOf(a.y),
     place = pocketAt(a.x, a.y);
-  return { ground: surface(a, layer, place), cave: layer === 'deep' || ['aerie', 'mine', 'warren', 'belfry', 'rift'].includes(place) };
+  return { ground: surface(a, layer, place), cave: layer === 'deep' || ['aerie', 'mine', 'warren', 'belfry', 'rift','highcourt','mooncourt'].includes(place) };
 }

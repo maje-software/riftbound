@@ -1,4 +1,5 @@
 // Hearthmere, the friendly city: walls, houses, people, the roads around it, and what must stay clear of all that.
+import { provinces, provinceAt } from './provinces.js';
 import { port } from './tide.js';
 import { curtain, insideWard, wardPlots } from './wards.js';
 import { MAW_GATE, far } from '../core/constants.js';
@@ -173,7 +174,7 @@ export const roads = [
     [53500, 43300],
     [54500, 43800],
   ],
-  // Dawnhold's south gate down to the Southern Road.
+  // Highcrown's south gate down to the Southern Road.
   [
     [15980, 23160],
     [15980, 24150],
@@ -236,6 +237,10 @@ export const roads = [
   return { w: 42, points: smoothLine(through) };
 });
 export const frontRoad = roads[roads.length - 1 - SIDE_ROADS.length];
+// Append the turnoffs after resolving the campaign road. They share paving, footfalls and the road index.
+for (const { x, y, spur } of provinces) {
+  roads.push({ w: 26, points: smoothLine([[spur.x, spur.y], [x, y]]) });
+}
 // Lanterns along the roads near the city, on alternating sides.
 export const roadLanterns = roads
   .slice(0, 3)
@@ -269,6 +274,7 @@ export function onRoad(x, y, pad = 0) {
 // Is a place free of rivers, bridges, roads and the city? Trees and chests ask this; `tall` things also keep away
 // just south of the city and the bridges, where they would stand in front of them.
 export function landClear(x, y, pad = 30, tall = false) {
+  if (provinceAt(x, y, pad + (tall ? 80 : 16))) return false;
   if (insideWard('home', x - CX, y - CY - (tall && y > CY ? 190 : 0), 60 + pad)) return false;
   if (inWater(x, y, Math.min(64, pad)) || !frontClear(x, y, pad)) return false;
   for (const b of bridges) if (Math.hypot(x - b.x, y - b.y - (tall && y > b.y ? 90 : 0)) < b.long + pad) return false;

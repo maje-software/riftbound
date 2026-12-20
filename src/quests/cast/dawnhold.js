@@ -1,11 +1,11 @@
-// The people of Dawnhold, city of the Dawnward Legion. Places are relative to the middle of the plaza (world/strongholds.js).
+// The people of Highcrown, city of the Kingdom of Valedorn. Places are relative to the middle of the plaza (world/strongholds.js).
 // lines: what they say when there is nothing else to talk about, one set per visit. after: other lines once a task is done (the last one counts). job, vendor, faith: what they offer.
-const gold = { coat: '#b8432a', trim: '#ffd27a' };
+const gold = { coat: '#ad2738', trim: '#ffd27a' };
 export const DAWNHOLD = [
   {
     id: 'edda',
-    name: 'Marshal Edda Voss',
-    title: 'Commander of the Legion',
+    name: 'Queen Edda Voss',
+    title: 'Queen of Valedorn',
     x: -20,
     y: -352,
     job: 'commander',
@@ -17,6 +17,7 @@ export const DAWNHOLD = [
       style: 'braids',
       face: 'scar',
       plate: true,
+      hat:'crown',
       hatColor: '#d9a441',
       eyes: '#4d6f8a',
     },
@@ -48,7 +49,7 @@ export const DAWNHOLD = [
     id: 'brannic',
     name: 'Old Brannic',
     title: 'Quartermaster',
-    x: -720,
+    x: -680,
     y: -52,
     job: 'stores',
     vendor: 'stores',
@@ -63,7 +64,7 @@ export const DAWNHOLD = [
     id: 'ilka',
     name: 'Sister Ilka',
     title: 'Voice of the Ember Choir',
-    x: -560,
+    x: -475,
     y: -296,
     faith: 'ember',
     voice: 'woman',
@@ -82,7 +83,7 @@ export const DAWNHOLD = [
     id: 'corvin',
     name: 'Archivist Corvin',
     title: 'Keeper of the Burned Library',
-    x: -440,
+    x: -352,
     y: -48,
     vendor: 'books',
     voice: 'man-old',
@@ -115,7 +116,7 @@ export const DAWNHOLD = [
     lines: [
       ['If something’s broken, leave it on the bench. If you want something new, the prices are on the board. I don’t haggle.'],
       [
-        'I made the Marshal’s wedding ring, years ago. She still wears it on a chain under her armour. You didn’t hear that from me.',
+        'I made the Queen’s wedding ring, years ago. She still wears it on a chain under her armour. You didn’t hear that from me.',
       ],
     ],
   },
@@ -284,8 +285,8 @@ export const DAWNHOLD = [
     id: 'sera',
     name: 'Sera of the Wall',
     title: 'Praetorian, off duty',
-    x: 1010,
-    y: 70,
+    x: 894,
+    y: 136,
     voice: 'woman-low',
     guard: true,
     look: { ...gold, hair: '#2c1c14', hat: 'helm', hatColor: '#f0c65c', skin: '#a8744e' },

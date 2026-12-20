@@ -1,0 +1,267 @@
+// Private charts for royal residences and the two disputed crossings. These draw from the live room
+// plans and bridge state, so a closed sluice can never be mistaken for a passable span on the map.
+import { palaces } from '../world/palaces.js';
+import { bridgeOpen, disputes, disputeState } from '../world/disputes.js';
+import { FACTIONS } from '../world/front.js';
+import { seal, herald } from './heraldry.js';
+
+const plans = { highcourt: palaces.sun, mooncourt: palaces.moon, ...disputes };
+export const statePlan = (id) => plans[id];
+export const tint = { sun: '#ffdb88', moon: '#aef2ef', free: '#fff0bc' };
+export const cloth = { sun: '#992e38', moon: '#116077', free: '#714056' };
+
+// Engraved signs share a narrow outline to keep their shape against snow, torchlight and water.
+const emblems = {
+  town: 'M-7 6V-3L-4 -6L-2 -3V-6L0 -9L2 -6V-3L4 -6L7 -3V6H2V1Q0 -2 -2 1V6Z',
+  village: 'M-7 0L0 -6L7 0H5V5H1V1H-1V5H-5V0Z',
+  outpost: 'M-4 7V-7L6 -4L-2 0V7Z',
+  exit: 'M-6 -6H6V2H3V-3H-3V2H-6Z M-1 -1H1V3H5L0 8L-5 3H-1Z',
+  battle: 'M-3 6L-7 2L-5 1L-4 2L4 -6L7 -7L6 -4L-2 4L-1 5L-2 7Z M3 6L7 2L5 1L4 2L-4 -6L-7 -7L-6 -4L2 4L1 5L2 7Z',
+  court: 'M-7 -4L-3 0L0 -6L3 0L7 -4L5 5H-5Z',
+  lore: 'M0 -7L2 -2L6 0L2 2L0 7L-2 2L-6 0L-2 -2Z',
+  aid: 'M-2 -6H2V-2H6V2H2V6H-2V2H-6V-2H-2Z',
+  site: 'M0 -7L7 0L0 7L-7 0Z M0 -3L-3 0L0 3L3 0Z',
+};
+export function stateMark(g, x, y, side, kind, size) {
+  g.save();
+  g.translate(x, y);
+  g.scale(size / 10, size / 10);
+  g.lineJoin = 'round';
+  g.beginPath();
+  g.arc(0, 0, 9.5, 0, Math.PI * 2);
+  g.fillStyle = cloth[side];
+  g.fill();
+  g.strokeStyle = '#101725';
+  g.lineWidth = 3.8;
+  g.stroke();
+  g.strokeStyle = tint[side];
+  g.lineWidth = 1.25;
+  g.stroke();
+  if (kind === 'seal') seal(g, side, 0, 0, 16, tint[side]);
+  else herald(g, emblems[kind], tint[side]);
+  g.restore();
+}
+
+// Furniture is drawn at the footprint used by palaceSolid, so the gold line down the central aisle stays clear.
+function floorPlan(g, p) {
+  const { bounds: b, side, x, y, props, width: w, height: h } = p,
+    sun = side === 'sun';
+  g.save();
+  g.translate(x, y);
+  const rect = (u, v, r, s, fill, edge, line = 4) => {
+    if (fill) {
+      g.fillStyle = fill;
+      g.fillRect(u - r, v - s, r * 2, s * 2);
+    }
+    if (edge) {
+      g.strokeStyle = edge;
+      g.lineWidth = line;
+      g.strokeRect(u - r, v - s, r * 2, s * 2);
+    }
+  };
+  rect(0, 0, w, h, sun ? '#624047' : '#27425c', tint[side], 12);
+  rect(0, 0, w - 28, h - 28, sun ? '#836350' : '#345c71', '#111724', 9);
+  for (let i = -4; i <= 4; i++)
+    for (let j = -2; j <= 2; j++) if ((i + j) % 2 === 0) rect(i * 225, j * 238, 111, 118, '#fff8d309');
+  for (const d of [-1, 1])
+    for (const e of [-1, 1]) {
+      rect(d * 751, (e * h) / 2, 300, h / 2 - 70, sun ? '#a0805b' : '#446f84', tint[side], 5);
+      rect(d * 751, (e * h) / 2, 282, h / 2 - 88, null, '#161d2f86');
+    }
+  rect(0, 44, 118, h - 45, cloth[side], tint[side], 5);
+  for (const d of [-1, 1]) rect(d * 102, 44, 2, h - 47, tint[side]);
+  seal(g, side, 0, 0, 175, tint[side]);
+  for (const o of props) {
+    const water = o.kind === 'rill' || o.kind === 'fountain';
+    const round = water || ['column', 'spire', 'orange', 'lotus', 'orrery'].includes(o.kind);
+    const u = o.x - x,
+      v = o.y - y,
+      color = water ? '#31a1a9' : sun ? '#41272b' : '#152942';
+    if (round && o.kind !== 'rill') {
+      g.fillStyle = color;
+      g.strokeStyle = tint[side];
+      g.lineWidth = 4;
+      g.beginPath();
+      g.ellipse(u, v, o.w, o.d, 0, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+    } else rect(u, v, o.w, o.d, color, '#f0d595ba', 3);
+  }
+  rect(0, b.bottom - y, 108, 14, '#101927');
+  g.restore();
+}
+function frontPlan(g, p) {
+  g.save();
+  g.lineJoin = 'round';
+  for (const bank of p.banks) {
+    g.beginPath();
+    for (const [x, y] of bank) g.lineTo(x, y);
+    g.closePath();
+    for (const [w, col] of [
+      [265, '#164259'],
+      [157, '#1c6271'],
+      [92, '#479293'],
+      [33, '#f7d9a4'],
+    ]) {
+      g.lineWidth = w;
+      g.strokeStyle = col;
+      g.stroke();
+    }
+    const light = g.createLinearGradient(p.x - 1560, p.y - 1740, p.x + 1430, p.y + 1520);
+    light.addColorStop(0, '#ba9660');
+    light.addColorStop(0.42, p.id === 'isle' ? '#697d56' : '#798695');
+    light.addColorStop(1, '#305967');
+    g.fillStyle = light;
+    g.fill();
+    g.save();
+    g.clip();
+    g.lineWidth = 120;
+    g.strokeStyle = '#ffd8883d';
+    g.stroke();
+    g.lineWidth = 29;
+    g.strokeStyle = '#17273b40';
+    g.stroke();
+    // Old supply tracks connect the batteries and infirmaries. Clip them at the flood channel.
+    g.beginPath();
+    for (const side of ['sun', 'moon']) {
+      const d = side === 'sun' ? -1 : 1;
+      g.moveTo(p.exits[side].x, p.y);
+      g.bezierCurveTo(p.x + 920 * d, p.y - 52, p.x + 476 * d, p.y + 71, p.x, p.y);
+      g.moveTo(p.x + 980 * d, p.y - 280);
+      g.lineTo(p.x + 1030 * d, p.y + 20);
+      g.quadraticCurveTo(p.x + 946 * d, p.y + 668, p.x + 710 * d, p.y + 840);
+      if (p.id === 'weir') {
+        for (const dir of [-1, 1]) {
+          g.moveTo(p.x + 876 * d, p.y + dir * 15);
+          g.quadraticCurveTo(p.x + 921 * d, p.y + dir * 712, p.x + 372 * d, p.y + dir * 820);
+        }
+      }
+    }
+    g.lineWidth = 49;
+    g.strokeStyle = '#f7d99961';
+    g.stroke();
+    for (const d of [-1, 1]) {
+      const side = d === -1 ? 'sun' : 'moon';
+      g.fillStyle = cloth[side] + 'c0';
+      g.strokeStyle = tint[side];
+      g.lineWidth = 8;
+      g.beginPath();
+      g.arc(p.exits[side].x, p.y, 265, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+    }
+    g.restore();
+  }
+  for (const b of p.bridges) {
+    const open = bridgeOpen(b.index);
+    g.fillStyle = open ? '#a98763' : '#0f445d';
+    g.fillRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h);
+    g.strokeStyle = open ? '#ffe49f' : '#5bacbe';
+    g.lineWidth = 18;
+    g.beginPath();
+    for (const d of [-1, 1]) {
+      g.moveTo(b.x - b.w / 2, b.y + (d * b.h) / 2);
+      g.lineTo(b.x + b.w / 2, b.y + (d * b.h) / 2);
+    }
+    g.stroke();
+    if (!open) {
+      g.strokeStyle = '#ff9570';
+      g.lineWidth = 32;
+      g.beginPath();
+      for (const d of [-1, 1]) {
+        g.moveTo(b.x - 77, b.y + d * 77);
+        g.lineTo(b.x + 77, b.y - d * 77);
+      }
+      g.stroke();
+    }
+  }
+  for (const o of p.obstacles) {
+    g.fillStyle = '#203342';
+    g.beginPath();
+    g.arc(o.x, o.y, o.r, 0, Math.PI * 2);
+    g.fill();
+    g.lineWidth = 8;
+    g.strokeStyle = '#f0cb8e';
+    g.stroke();
+  }
+  g.restore();
+}
+
+export function drawStatePlan(g, p, X, Y, k, put, names, small, sign) {
+  const extent = (p.bounds.right - p.bounds.left) * k,
+    size = small ? 6 : extent < 420 ? 8 : 10;
+  g.save();
+  g.translate(X(p.x), Y(p.y));
+  g.scale(k, k);
+  g.translate(-p.x, -p.y);
+  if (p.side) floorPlan(g, p);
+  else frontPlan(g, p);
+  g.restore();
+  // Keep signs readable above the troop dots. Player and party arrows remain on top.
+  return () => {
+    function mark(at, label, side, kind, dy = 0) {
+      put(
+        at.x,
+        at.y,
+        label,
+        (x, y) => {
+          stateMark(g, x, y, side, kind, size);
+          if (names && dy) sign(g, x, y + dy, label, tint[side], extent < 440 ? 10 : 12);
+        },
+        { landmark: at },
+      );
+    }
+    if (p.side) {
+      const side = p.side;
+      if (names && extent > 430)
+        for (const r of p.rooms) sign(g, X(r.x), Y(r.y) - 33, r.name, tint[side], extent < 620 ? 11 : 13);
+      mark(p.throne, 'Audience', side, 'court', 18);
+      mark(p.exit, 'Return to ' + FACTIONS[side].hold.name, 'free', 'exit', -21);
+      for (const f of p.features) mark(f, f.name, 'free', 'lore', extent > 570 ? 19 : 0);
+    } else {
+      const { owner, meter } = disputeState[p.id];
+      for (const side of ['sun', 'moon']) mark(p.exits[side], FACTIONS[side].short, side, 'exit', 21);
+      for (const [i, o] of p.sites.entries()) {
+        if (i >= 5) {
+          if (bridgeOpen((i - 5) * 2)) mark(o, o.name, 'free', 'lore');
+          continue;
+        }
+        const side = i ? (i % 2 ? 'sun' : 'moon') : owner || 'free';
+        mark(o, o.name, side, i > 2 ? 'aid' : i === 0 ? 'battle' : 'site', i < 3 ? -21 : extent > 265 ? 21 : 0);
+      }
+      if (names) {
+        for (const b of p.bridges)
+          if (b.index !== 1)
+            sign(
+              g,
+              X(b.x),
+              Y(b.y) + (b.index === 0 ? -26 : 46),
+              bridgeOpen(b.index) ? 'Escort Seal' : 'Flooded',
+              bridgeOpen(b.index) ? '#ffdc96' : '#ffb295',
+              11,
+            );
+        // Match the west/east positions of the two landing parties. A positive meter belongs to the west.
+        const x = X(p.x),
+          y = Y(p.y - 2090),
+          r = Math.min(106, extent * 0.31);
+        const side = meter > 0 ? 'sun' : meter < 0 ? 'moon' : 'free';
+        stateMark(g, x - r - 13, y, 'sun', 'seal', 10);
+        stateMark(g, x + r + 13, y, 'moon', 'seal', 10);
+        g.fillStyle = '#3a4a55';
+        g.fillRect(x - r, y - 2, r * 2, 4);
+        g.fillStyle = tint[side];
+        g.fillRect(x, y - 2, -meter * r, 4);
+        g.fillStyle = tint.free;
+        g.fillRect(x - 1, y - 4, 2, 8);
+        sign(
+          g,
+          x,
+          y - 12,
+          owner ? FACTIONS[owner].short + ' holds' : Math.round(Math.abs(meter) * 100) + '% · Contested',
+          tint[side],
+          11,
+        );
+      }
+    }
+  };
+}

@@ -13,6 +13,7 @@ import { war } from '../encounters/war.js';
 import { roads } from '../world/city.js';
 import { BANNERS, BANNER_R, FACTIONS } from '../world/front.js';
 import { H, W, cam, ctx } from './canvas.js';
+import { seal } from './heraldry.js';
 import { drawStrongholds } from './strongholds.js';
 
 const inView = (x, y, pad = 80) => x + pad >= cam.x && x - pad <= cam.x + W && y + pad >= cam.y && y - pad <= cam.y + H;
@@ -40,22 +41,35 @@ export function label(text, x, y, color, size = 14) {
 }
 // Cloth that waves, hanging from (x, y) to the right, with the side's sign.
 export function flag(x, y, w, h, f, seed = 0) {
-  const wave = (k) => Math.sin(state.time * 3.4 + seed - k * 4) * 5 * k;
-  ctx.fillStyle = f ? f.cloth : '#8d8d94';
+  const side = f === FACTIONS.sun ? 'sun' : 'moon',
+    wave = (k) => Math.sin(state.time * 3.4 + seed - k * 4) * Math.min(6, h * 0.17) * k,
+    trim = f?.color || '#c9c9cf';
+  ctx.save();
+  ctx.translate(x, y);
   ctx.beginPath();
-  ctx.moveTo(x, y);
-  for (let k = 0; k <= 1; k += 0.2) ctx.lineTo(x + w * k, y + wave(k));
-  for (let k = 1; k >= 0; k -= 0.2) ctx.lineTo(x + w * k * (k === 1 ? 0.82 : 1), y + h + wave(k));
+  ctx.moveTo(0, 0);
+  for (let k = 1; k <= 10; k++) ctx.lineTo(w * k * 0.1, wave(k * 0.1));
+  if (f && side === 'sun') ctx.lineTo(w * 0.79, h * 0.5 + wave(0.79));
+  else ctx.lineTo(w * 0.95, h * 0.6 + wave(0.95));
+  for (let k = 10; k >= 0; k--) ctx.lineTo(w * k * 0.1, h + wave(k * 0.1));
   ctx.closePath();
+  ctx.fillStyle = f?.cloth || '#8d8d94';
   ctx.fill();
-  ctx.strokeStyle = f ? f.color : '#c9c9cf';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = trim;
+  ctx.lineWidth = 1.8;
   ctx.stroke();
-  if (!f) return;
-  ctx.fillStyle = f.color;
-  ctx.font = `${Math.round(h * 0.72)}px system-ui`;
-  ctx.textAlign = 'center';
-  ctx.fillText(f.sign, x + w * 0.46, y + h * 0.76 + wave(0.45));
+  ctx.clip();
+  for (const [k, c] of [
+    [0.09, trim],
+    [0.22, '#ffffff27'],
+    [0.56, '#0e132f40'],
+  ]) {
+    const start = k + Math.cos(state.time * 3.4 + seed + k * 4) * 0.041;
+    ctx.fillStyle = c;
+    ctx.fillRect(start * w, -8, w * (k === 0.09 ? 0.026 : 0.1), h + 16);
+  }
+  if (f) seal(ctx, side, w * 0.46, h * 0.5 + wave(0.46), h * 0.89);
+  ctx.restore();
 }
 export function brazier(x, y, color) {
   oval(x, y + 4, 12, 5, '#0006');
@@ -120,7 +134,7 @@ export function drawSoldier(e) {
     swing = 1 - (e.swing || 0) / 0.28,
     dawn = e.side === 'sun',
     highlight = dawn ? '#ffe79a' : '#c1f4ff',
-    plate = dawn ? '#91747a' : '#6373a4',
+    plate = dawn ? '#c4844b' : '#4f869f',
     shine = dawn ? '#fff2c9' : '#def9ff',
     release = archer ? Math.max(0, 1 - swing * 2) : 0;
   // Shots aimed at players have their own projectile. Only battles between soldiers need a drawn arrow.
@@ -189,6 +203,15 @@ export function drawSoldier(e) {
     piece('M-8 -4L1 -5L2 -9L4 -5L10 -5L10 -2L2 -1L-7 -2Z', f.color, 1);
     line(highlight, 1.1, [-2, 0.2], [1, 1]);
     line(highlight, 1.1, [5, 1], [8, 0.4]);
+    if (!captain) {
+      piece(
+        dawn
+          ? 'M-6 -2L-13 -7L-14 -13L-11 -9L-9 -15L-9 -8L-5 -5Z M7 -5L10 -9L11 -15L12 -9L15 -13L13 -6L8 -2Z'
+          : 'M-7 1Q-17 -2 -15 -12L-7 -8L-3 -4L-10 -6L-4 -1Z M8 -1Q16 -3 16 -12L10 -9L5 -4L11 -6L7 -2Z',
+        highlight,
+        1,
+      );
+    }
     if (captain) {
       piece(
         dawn ? 'M-9 -4L-11 -13L-2 -8L2 -15L6 -9L11 -13L9 -4Z' : 'M-10 -4Q-17 -13 -11 -19Q-12 -10 0 -8Q10 -10 11 -16L10 -4Z',
@@ -210,8 +233,7 @@ export function drawSoldier(e) {
     ctx.rotate(-0.1 + 0.28 * a.wind + 0.19 * a.sway + 0.28 * a.hit);
     piece(dawn ? 'M-9 -6L0 -10L9 -6L7 6L0 11L-8 6Z' : 'M-8 -9L0 -6L8 -9Q10 3 0 12Q-9 3 -8 -9Z', f.color);
     piece('M-6 -5L0 -6L6 -5L5 4L0 8L-5 4Z', f.dark, 0.8);
-    if (dawn) piece('M0 -6L2 -2L6 0L2 2L0 6L-2 2L-6 0L-2 -2Z', highlight, 0);
-    else piece('M3 -4Q-4 0 4 3Q-3 7 -4 0Q-4 -5 3 -4Z', highlight, 0);
+    seal(ctx, e.side, 0, 0, 13, shine);
     ctx.restore();
   }
   ctx.restore();

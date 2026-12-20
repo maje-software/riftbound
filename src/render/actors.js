@@ -238,7 +238,8 @@ function queueCrossing(add) {
 export function drawCrossing() {
   if (inTrialBounds(cam.x + W / 2, cam.y + H / 2, Math.max(W, H) / 2 + 240)) drawLocalDepth(queueCrossing);
 }
-export function drawParty(crossingDrawn = false) {
+export function drawParty(crossingDrawn = false, member = null) {
+  if(member)return crossingMember(member);
   for (const { avatar: a } of slots) {
     const t = state.time,
       hull = a.hullUntil > t,

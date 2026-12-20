@@ -17,6 +17,13 @@ try {
     const { followPlayer } = await import('/src/core/camera.js');
     const { EMBERWATCH, cottages } = await import('/src/world/emberwatch.js');
     const { people } = await import('/src/quests/people.js');
+    const { personHere } = await import('/src/quests/talk.js');
+    const { civicHere, civicHint } = await import('/src/player/civic.js');
+    const { interact } = await import('/src/player/interact.js');
+    const { offices, courtSide } = await import('/src/world/states.js');
+    const { palaces } = await import('/src/world/palaces.js');
+    const { pocketAt } = await import('/src/core/constants.js');
+    const { player } = D.peek();
     const { collides } = await import('/src/world/collision.js');
     const failures = [],
       statistics = [];
@@ -52,16 +59,60 @@ try {
         add(x, y + 1);
         add(x, y - 1);
       }
-      function reach(x, y, name, max = 40) {
-        for (let i = Math.ceil((x - left - max) / step); i * step <= x - left + max; i++)
-          for (let j = Math.ceil((y - top - max) / step); j * step <= y - top + max; j++) if (grid[j * cols + i] === 2) return;
+      function reach(x, y, name, max = 40, check) {
+        for (let i = Math.ceil((x - left - max) / step); i * step <= x - left + max; i++) {
+          for (let j = Math.ceil((y - top - max) / step); j * step <= y - top + max; j++) {
+            const u = left + i * step,
+              v = top + j * step;
+            if (grid[j * cols + i] === 2 && Math.hypot(u - x, v - y) <= max && (!check || check(u, v))) return;
+          }
+        }
         failures.push(s.name + ' blocked ' + name);
       }
       for (const g of s.gates) {
         reach(g.x, g.y, 'gate ' + g.a);
         reach(g.x + Math.cos(g.a) * 95, g.y + Math.sin(g.a) * 95, 'outer gate ' + g.a);
       }
-      for (const p of people.filter((p) => p.side === s.side)) reach(p.x, p.y, p.name, 60);
+      for (const p of people.filter((p) => p.side === s.side)) {
+        if (p.job === 'commander') {
+          if (courtSide(pocketAt(p.x, p.y)) !== s.side) failures.push(s.name + ' misplaced ' + p.name);
+          continue;
+        }
+        // A nearby shop counter must leave at least one spot where E can still reach the visitor.
+        reach(p.x, p.y, p.name, 60, (x, y) => {
+          D.teleport(x, y);
+          return !civicHere() && personHere()?.id === p.id;
+        });
+      }
+      for (const e of D.peek().enemies.filter((e) => e.side === s.side && e.home === s.side)) {
+        reach(e.x, e.y, e.type + ' post', 50);
+        if (collides(e.x, e.y, e.r)) failures.push(s.name + ' obstructed ' + e.pack);
+      }
+      const doors = offices.filter((o) => o.side === s.side);
+      if (s.side !== 'home' && doors.length !== 5) failures.push(s.name + ' missing civic doors');
+      for (const d of doors) {
+        const palace = d.kind === 'palace',
+          r = palace ? 94 : 72;
+        reach(d.x, d.y, d.name, 28);
+        if (collides(d.x, d.y, 14)) failures.push(s.name + ' blocked threshold ' + d.name);
+        D.teleport(d.x, d.y + r + 1);
+        if (civicHere()?.id === d.id) failures.push(d.name + ' responds too far away');
+        D.teleport(d.x, d.y + r - 1);
+        if (civicHere()?.id !== d.id || !civicHint().includes(d.name.toUpperCase())) failures.push(d.name + ' missing door hint');
+        D.teleport(d.x, d.y);
+        followPlayer();
+        D.render();
+        if (!palace) continue;
+        interact();
+        const hall = palaces[s.side];
+        if (courtSide(pocketAt(player.x, player.y)) !== s.side || collides(player.x, player.y, 14))
+          failures.push(d.name + ' entrance');
+        D.render();
+        D.teleport(hall.exit.x, hall.exit.y);
+        interact();
+        if (Math.hypot(player.x - d.x, player.y - d.y) >= r || collides(player.x, player.y, 14))
+          failures.push(d.name + ' street return');
+      }
       const added = s.buildings.filter((b) => b.ward);
       for (const b of added) {
         reach(b.x, b.y + 38, b.sign || b.kind);

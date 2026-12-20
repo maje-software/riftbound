@@ -108,7 +108,23 @@ const result = await page.evaluate(() => {
   label = 'dogmonkeys + ritual'; buff(); const {x,y}=P.sealSite;tp(x,y);D.use(1);D.interact();D.use(null);
   const circle=[{x:x+165,y},{x,y:y-165},{x:x-165,y},{x,y:y+165}];
   const inSeal=e=>e.kind=="dogmonkey"||e.kind=="horrorGod"||Math.hypot(e.x-x,e.y-y)<560; // stay within the seal, or the rite pauses
-  step(120,both(fighterFor(S1,circle,inSeal),fighterFor(S2,circle.slice().reverse(),inSeal)));
+  const hunt = both(fighterFor(S1,circle,inSeal),fighterFor(S2,circle.slice().reverse(),inSeal));
+  step(120, i => {
+    // Two simultaneous chases can take both heroes beyond the boundary. Walk back and resume via E,
+    // just as the journal instructs. Keep the ten kills and the full boss defeat as required checks.
+    if (i > 0 && P.ritual.state === 'hunting' && !P.ritual.awake) {
+      for (const s of [S1, S2]) {
+        if (s.sim.dead || s.sim.downed) continue;
+        D.use(s.id);
+        D.hold(false);
+        if (Math.hypot(s.avatar.x - x, s.avatar.y - y) < 76) {
+          D.interact();
+          break;
+        }
+        D.moveTo(x,y);
+      }
+    } else hunt(i);
+  });
 
   label = 'arena'; buff(); tp(P.arena.x, P.arena.y); D.use(1); D.interact(); D.use(null);
   const inArena = e => Math.hypot(e.x - P.arena.x, e.y - P.arena.y) < P.arena.r;

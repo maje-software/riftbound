@@ -1,0 +1,303 @@
+// Bellwake's artillery and the Glass Weir's floodgates. Both front lines run on the host, even when no player is there.
+import { burst, gameSfx, toast } from '../core/events.js';
+import { alivePlayers, forEachHittable } from '../core/party.js';
+import { asPlayer, player, slots, state } from '../core/state.js';
+import { battleCue, fronts, moveCompany, muster, sealCompany, sign } from '../enemies/companies.js';
+import { grantCurrency } from '../items/loot.js';
+import { receiveHealing } from '../player/abilities/hemomancer.js';
+import { hurtPlayer } from '../player/damage.js';
+import { airborne } from '../player/flight.js';
+import { killXp } from '../player/progress.js';
+import { didService } from '../player/service.js';
+import { didDeed } from '../quests/journey.js';
+import { bridgeOpen, disputeAt, disputeSolid, disputes, disputeState, highTide } from '../world/disputes.js';
+import { setSupport } from '../world/elevation.js';
+import { FACTIONS } from '../world/front.js';
+import { war } from './war.js';
+
+const here = () => disputeAt(player.x, player.y);
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const wait = (at) => Math.max(0, Math.ceil(at - state.time));
+const faction = () => slots[0]?.progress.war?.side;
+const assistance = new WeakMap();
+const frontList = [fronts.isle, fronts.weir];
+const captureRadius = 175;
+
+function slain(e) {
+  if (e.friend) return;
+  const captain = e.role === 'captain';
+  killXp(e, captain ? 16 : 4);
+  grantCurrency('coin', captain ? 4 : 1);
+  didService(captain ? 'captain' : 'kill');
+  burst(e.x, e.y, FACTIONS[e.side].color, 10);
+  gameSfx('kill');
+}
+
+function contribute(id) {
+  assistance.set(player, { id, until: state.time + 23 });
+}
+
+function capture(front, push, seconds) {
+  const ds = disputeState[front.id];
+  ds.meter = Math.max(-1, Math.min(1, ds.meter + push * seconds));
+  if (ds.owner && sign(ds.owner) * ds.meter <= 0) ds.owner = null;
+  if (ds.owner || Math.abs(ds.meter) < 1) return;
+  ds.owner = ds.meter === 1 ? 'sun' : 'moon';
+  for (const s of front.visitors)
+    asPlayer(s, () => {
+      const credit = assistance.get(player);
+      const helped = credit?.id === front.id && credit.until > state.time;
+      const paid = ds.owner === faction() && (helped || (!airborne() && distance(player, disputes[front.id]) <= captureRadius));
+      if (paid) {
+        didService('banner');
+        didDeed('banner');
+        grantCurrency('coin', 8);
+        assistance.delete(player);
+      }
+      gameSfx('horn');
+      toast(FACTIONS[ds.owner].short + ' TOOK ' + disputes[front.id].sites[0].name.toUpperCase() + (paid ? ' · +8 GOLD' : ''));
+    });
+}
+
+// Hold the post with troops or a player, with command actions accelerating the capture.
+// Off-screen the tide and the dry channel determine which supply column gets through.
+function contest(front, advantage, seconds) {
+  const f = disputes[front.id],
+    ds = disputeState[front.id];
+  const players = faction() ? front.visitors.filter((s) => !airborne(s.avatar) && distance(s.avatar, f) <= captureRadius) : [];
+  let push = 0;
+  for (const e of front.troops)
+    if (e.hp > 0 && distance(e, f) <= captureRadius) push += sign(e.side) * (e.role === 'captain' ? 2 : 1);
+  if (players.length) push += sign(faction()) * (2 + players.length);
+  if (ds.planted) push += sign(ds.planted) * 3;
+  capture(front, Math.max(-5, Math.min(5, push + sign(advantage) * 0.4)) / 29, seconds);
+}
+
+// A broadside has a visible flight and impact window. A commandeered battery fires two shells.
+function broadside(side, manual = false) {
+  const front = fronts.isle;
+  const targets = front.troops.filter((e) => e.side !== side && e.hp > 0);
+  if (!manual && faction() && side !== faction())
+    for (const s of front.visitors) if (distance(s.avatar, disputes.isle) < 370 && !airborne(s.avatar)) targets.push(s.avatar);
+  targets.sort((a, b) => distance(disputes.isle, a) - distance(disputes.isle, b));
+  for (let i = 0; i < (manual ? 2 : 1); i++) {
+    const target = targets[Math.min(i * 2, targets.length - 1)] || disputes.isle;
+    disputeState.isle.rounds.push({
+      x: Math.round(target.x),
+      y: Math.round(target.y),
+      side,
+      at: state.time + 1.9 + i * 0.82,
+      r: manual ? 174 : 144,
+      from: side === 'sun' ? 1 : 2,
+      manual,
+    });
+  }
+}
+
+// Only the authority for a given player tests their position. A guest may get repeated copies of a round.
+let impactTime = -1;
+function checkArtillery() {
+  for (const q of disputeState.isle.rounds) {
+    if (q.at > state.time || q.at <= impactTime) continue;
+    forEachHittable(() => {
+      if (war.pledge && war.pledge !== q.side && player.inv <= 0 && distance(player, q) < q.r)
+        hurtPlayer(Math.ceil(player.max * 0.23), 0.66, 7, 'Broadside');
+    });
+  }
+  impactTime = state.time;
+}
+
+function fireBatteries(front, advantage) {
+  const ds = disputeState.isle;
+  if (!front.volley || front.volley <= state.time) {
+    const side = (front.barrage = (front.barrage || 0) + 1);
+    broadside(side % 3 === 0 ? advantage : side % 2 === 0 ? 'sun' : 'moon');
+    front.volley = state.time + 5.6;
+  }
+  for (const q of ds.rounds) {
+    if (q.hit || q.at > state.time) continue;
+    q.hit = true;
+    for (const e of front.troops) {
+      if (e.side === q.side || e.hp <= 0 || distance(e, q) > q.r) continue;
+      e.hp = Math.max(0, e.hp - e.max * (q.manual ? 0.62 : 0.32));
+      e.hit = 0.16;
+      burst(e.x, e.y, '#ffb364', 6);
+    }
+    battleCue(front, q, 'slam');
+  }
+  checkArtillery();
+  for (let i = ds.rounds.length - 1; i >= 0; i--) if (state.time > ds.rounds[i].at + 0.65) ds.rounds.splice(i, 1);
+}
+
+function reverseFlow() {
+  const ds = disputeState.weir;
+  ds.flow = 2 - ds.flow;
+  ds.flowUntil = state.time + 36;
+  for (const s of fronts.weir.visitors)
+    asPlayer(s, () => {
+      gameSfx('wave');
+      toast((ds.flow === 0 ? 'NORTH' : 'SOUTH') + ' SPAN DRAINED · ACTIVATE ITS ESCORT SEAL');
+    });
+}
+
+// The raised bridge is always safe. A flood carries stragglers back to dry land.
+// Checking returning visitors too avoids stranding a player who saved on a span.
+function washAshore(o, avatar = false) {
+  const f = disputes.weir;
+  const bridge = f.bridges[2 - disputeState.weir.flow];
+  if (
+    Math.abs(o.y - bridge.y) > bridge.h / 2 + 5 ||
+    Math.abs(o.x - f.x) > bridge.w / 2 + 5 ||
+    !disputeSolid('weir', o.x, o.y, o.r)
+  )
+    return;
+  if (avatar && airborne(o)) return;
+  o.x = f.x + Math.sign(o.x - f.x || 1) * 462;
+  setSupport(o);
+  if (avatar) {
+    state.moveTarget = null;
+    o.tp = (o.tp || 0) + 1;
+    toast('THE CURRENT SWEPT YOU ASHORE');
+  }
+}
+
+function updateDisputes(dt) {
+  const ds = disputeState.weir;
+  if (!ds.flowUntil) ds.flowUntil = state.time + 36;
+  if (ds.flowUntil <= state.time) reverseFlow();
+  const alive = alivePlayers();
+  for (const front of frontList) {
+    const id = front.id,
+      isle = id === 'isle',
+      own = disputeState[id];
+    const advantage = (isle ? highTide(state.time) : ds.flow === 0) ? 'sun' : 'moon';
+    const visitors = alive.filter((s) => disputeAt(s.avatar.x, s.avatar.y) === id);
+    if (own.planted && own.plantUntil <= state.time) own.planted = null;
+    if (!visitors.length) {
+      if (front.visitors.length) {
+        muster(front, [], advantage);
+        own.rounds.length = 0;
+      }
+      // Once per second, resolve the opposing troop columns without creating remote enemies.
+      if (Math.floor(state.time) !== Math.floor(state.time - dt))
+        capture(front, sign(advantage) * 0.064 + (own.planted ? sign(own.planted) * 0.07 : 0), 1);
+      continue;
+    }
+    muster(front, visitors, advantage);
+    if (isle) fireBatteries(front, advantage);
+    else {
+      for (const s of visitors) asPlayer(s, () => washAshore(player, true));
+      for (const e of front.troops) washAshore(e);
+    }
+    contest(front, advantage, dt);
+  }
+}
+
+function atSite() {
+  const field = disputes[here()];
+  if (!field || airborne()) return -1;
+  return field.sites.findIndex((p) => distance(player, p) < 96);
+}
+
+function action(i, id, side) {
+  const ds = disputeState[id],
+    isle = id === 'isle';
+  if (!side) return { message: 'Pledge to a ruler to fight here' };
+  if (i === 0)
+    return {
+      label: isle ? 'Ring the Storm Bell · Rally marines' : 'Prime the Regulator · Rally guards',
+      delay: wait(ds.plantUntil),
+      perform() {
+        ds.planted = side;
+        ds.plantUntil = state.time + 12;
+        contribute(id);
+        gameSfx('horn');
+        toast('HOLD THE STANDARD · REINFORCED FOR 12s');
+      },
+    };
+  if (i >= 5) {
+    const n = i - 5;
+    if (!bridgeOpen(n * 2)) return { message: 'Seal submerged' };
+    return {
+      label: 'Summon a flanking captain and two guards',
+      delay: wait(ds.seals[n]),
+      perform() {
+        sealCompany(side, n * 2);
+        ds.seals[n] = state.time + 44;
+        contribute(id);
+        gameSfx('horn');
+        toast('ESCORT DEPLOYED · FOLLOW THEM TO THE REGULATOR');
+      },
+    };
+  }
+  const index = (i - 1) % 2;
+  const from = index === 0 ? 'sun' : 'moon';
+  if (from !== side) return { message: FACTIONS[from].short + ' personnel only' };
+  if (i >= 3)
+    return {
+      label: 'Bind wounds · Restore 50% health',
+      delay: wait(player.aidReadyAt || 0),
+      perform() {
+        if (player.hp >= player.max) return toast('ALREADY AT FULL HEALTH');
+        receiveHealing(player.max * 0.5);
+        player.aidReadyAt = state.time + 24;
+        gameSfx('heal');
+      },
+    };
+  return {
+    label: isle
+      ? 'Fire a double broadside at the enemy'
+      : 'Divert current · Drain the ' + (ds.flow === 0 ? 'south' : 'north') + ' span',
+    delay: wait(ds.guns[index]),
+    perform() {
+      ds.guns[index] = state.time + (ds.owner === side ? 10 : 18);
+      if (isle) {
+        broadside(side, true);
+        gameSfx('slam');
+        toast('BATTERY FIRED · PRESS THE ATTACK');
+      } else reverseFlow();
+      contribute(id);
+    },
+  };
+}
+
+function hint() {
+  const i = atSite();
+  if (i < 0) return '';
+  const a = action(i, here(), war.pledge);
+  return a.message || 'E · ' + a.label + (a.delay ? ' · ' + a.delay + 's' : '');
+}
+function start() {
+  const i = atSite();
+  if (i < 0) return;
+  const a = action(i, here(), faction());
+  if (a.message || a.delay) return toast(a.message || 'READY IN ' + a.delay + 's');
+  a.perform();
+}
+function status() {
+  const id = here();
+  if (!id) return '';
+  const ds = disputeState[id],
+    side = ds.meter >= 0 ? 'sun' : 'moon';
+  const holding = ds.owner ? FACTIONS[ds.owner].short : 'CONTESTED';
+  const progress = ds.meter === 0 ? '' : FACTIONS[side].sign + ' ' + Math.round(Math.abs(ds.meter) * 100) + '%';
+  const score = holding + (progress ? ' ' + progress : '');
+  if (!war.pledge) return score + ' · Observer · Pledge at court to fight';
+  const clock = (ds.flow === 0 ? 'North' : 'South') + ' seal dry · ' + wait(ds.flowUntil) + 's';
+  return score + ' · ' + (id === 'isle' ? 'Hold the Storm Bell' : 'Hold Regulator · ' + clock);
+}
+
+export const disputeFight = {
+  id: 'disputes',
+  busy: () => false,
+  reset() {},
+  state: disputeState,
+  owns: (e) => e.kind === 'company',
+  update: updateDisputes,
+  updateMob: moveCompany,
+  kill: slain,
+  hint,
+  start,
+  status,
+  guestTick: checkArtillery,
+};

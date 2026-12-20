@@ -1,4 +1,5 @@
 // Going down, revive, respawn, team wipe, resetting the world.
+import { crossings, palaceDoor } from '../world/states.js';
 import { denAt } from '../world/aerie.js';
 import { closeEnough } from '../combat/altitude.js';
 import { setSupport } from '../world/elevation.js';
@@ -79,6 +80,9 @@ export function returnStone() {
     side = p.war?.side,
     from = pocketAt(player.x, player.y);
   const gate = {
+    highcourt:palaceDoor('sun'), mooncourt:palaceDoor('moon'),
+    isle:crossings.find(c=>c.side===(side||p.arrival||'sun')&&c.zone==='isle'),
+    weir:crossings.find(c=>c.side===(side||p.arrival||'sun')&&c.zone==='weir'),
     tide: port,
     rift: port,
     verdant: DUNGEON_GATE,

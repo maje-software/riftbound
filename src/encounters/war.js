@@ -220,7 +220,7 @@ export function setupWar() {
   }
   strongholds.forEach((s) => {
     const at = s.at(60, 150);
-    waypoints.push({ id: 'hold-' + s.side, name: s.side === 'sun' ? 'Dawnhold' : 'Veilspire', x: at.x, y: at.y });
+    waypoints.push({ id: 'hold-' + s.side, name: s.side === 'sun' ? 'Highcrown' : 'Lumenfall', x: at.x, y: at.y });
   });
   resetBanners();
   for (const side of ['sun', 'moon']) {

@@ -1,5 +1,6 @@
 // Conversations: who stands next to you, what they say, what you can answer. Shown by ui/dialogue.js; the choices come back
 // here as the action { type: 'talk', npc, op, id } and are checked again, because online they come from another machine.
+import { civicAnswer } from '../player/civic.js';
 import { closeEnough, spaceDistance } from '../combat/altitude.js';
 import { shoreHint, shoreAction, resetWreck, updateWreck, mercyBar } from './shipwreck.js';
 import { sea } from '../world/tide.js';
@@ -92,7 +93,7 @@ function menu(p) {
     if (!progress().war?.side)
       options.push({
         op: 'cause',
-        label: `What is ${p.side === 'sun' ? 'the Legion' : 'the Court'} fighting for?`,
+        label: `What is ${p.side === 'sun' ? 'the Crown' : 'the Court'} fighting for?`,
         tone: 'quest',
       });
     else options.push({ op: 'orders', label: 'Do you have orders for me?' });
@@ -129,9 +130,9 @@ function speakTo(p) {
     return show(p, [
       p.job === 'commander'
         ? p.side === 'sun'
-          ? 'You’ve got some nerve, walking in here in Veilborn colours. Guards!'
-          : 'A Legion soldier, in my own hall? How very bold of you. Guards!'
-        : `I don’t deal with the ${p.side === 'sun' ? 'Court' : 'Legion'}. You’d better leave before the guards see you.`,
+          ? 'You’ve got some nerve, walking in here in Caelune colours. Guards!'
+          : 'A soldier of Valedorn, in my own hall? How very bold of you. Guards!'
+        : `I don’t deal with the ${p.side === 'sun' ? 'Caelunian court' : 'Valedorn crown'}. You’d better leave before the guards see you.`,
     ]);
   const q = talkStep(p.id);
   if (q && stepOf(q).routes) {
@@ -204,7 +205,7 @@ const OPS = {
       show(p, joinText(p.side), [
         {
           op: 'pledge',
-          label: `Join ${FACTIONS[p.side].name}`,
+          label: `Swear fealty to ${FACTIONS[p.side].name.replace('The ', 'the ')}`,
           tone: 'quest',
           note: 'The other side becomes your enemy: its soldiers and the elite guards of its city will attack on sight. In a party, everybody joins.',
         },
@@ -259,6 +260,7 @@ for (const op of ['convert', 'pray', 'offer'])
   };
 export function chooseInTalk(a) {
   if (!state.started || state.dead) return;
+  if(a.op==="civic")return civicAnswer(a);
   const p = personHere();
   if (!p || p.id !== a.npc || hostile(p)) return;
   if (Object.hasOwn(OPS, a.op)) OPS[a.op](p, questById(a.id), a.id);

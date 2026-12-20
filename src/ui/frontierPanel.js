@@ -4,6 +4,8 @@ import { saveProblem } from '../save/archive.js';
 import { showToast as notifySave } from './hud.js';
 import { loadCampaign, importFile } from './campaigns.js';
 import { chartKey, survey } from '../core/scout.js';
+import { statePlan } from '../render/stateCharts.js';
+import { courtName } from '../world/states.js';
 import { surfaceKey } from '../render/worldChart.js';
 import { forgeView, setShelf } from './armours.js';
 import { spellbook } from './spellbook.js';
@@ -177,9 +179,18 @@ export function renderFrontPanel() {
   for (const b of frontPanel.querySelectorAll('button[data-tab]')) b.classList.toggle('active', b.dataset.tab === frontTab);
   const el = document.getElementById('frontContent'),
     p = progress(),
-    chart = frontTab === 'map' ? chartKey() : '';
+    chart = frontTab === 'map' ? chartKey() : '',
+    plan = statePlan(chart);
   document.getElementById('frontTitle').textContent = {
-    map: chart === 'sky' ? 'Skyreach' : chart === 'deep' ? 'Underroads' : 'World Atlas',
+    map: plan
+      ? plan.side
+        ? courtName[plan.side]
+        : plan.name
+      : chart === 'sky'
+        ? 'Skyreach'
+        : chart === 'deep'
+          ? 'Underroads'
+          : 'World Atlas',
     quests: 'Quest Log',
     forge: 'The Ashen Forge',
     settings: 'Options',
@@ -189,18 +200,24 @@ export function renderFrontPanel() {
   const btn = (op, id, label, disabled = false) =>
     `<button data-op="${op}" data-id="${safeText(id)}" ${disabled ? 'disabled' : ''}>${safeText(label)}</button>`;
   if (frontTab === 'map') {
-    const legend = surfaceKey(chart)
-        ? '<span style="color:#8dffe0">◆</span> Waypoints allow safe travel after attunement. <span style="color:#ffd23c">! ?</span> Quests · <span style="color:#ffd477">◈</span> Shops · <span style="color:#d8ccff">✦</span> Priests · <span style="color:#ff9a3c">●</span> Rare beasts. Zoom in to see discovered camps and strongholds.'
-        : chart === 'sky'
-          ? '◆ Sanctum waypoint · ✦ Aeris · ⚑ Sky Relay. Follow the floating islands to find star lilies.'
-          : chart === 'deep'
-            ? 'Follow the tunnels between halls. Up arrows mark lifts back to the surface.'
-            : 'Explore this area to find passages and exits.',
+    const legend = plan?.side
+        ? 'Follow the carpet to the crown for a royal audience. Stars mark exhibits. The arrow leads back to the city.'
+        : plan
+          ? 'Crossed swords mark the objective. Crosses mark infirmaries and arrows lead back to the capitals.' +
+            (chart === 'weir' ? ' Only dry bridges can be crossed.' : '')
+          : surfaceKey(chart)
+            ? '<b style="color:#ffdb88">● Valedorn</b> · <b style="color:#aef2ef">● Caelune</b> · Zoom into either capital for the palace and the two war routes. ' +
+              '<span style="color:#8dffe0">◆</span> Attuned waypoints allow safe travel. <span style="color:#ffd23c">! ?</span> Quests · <span style="color:#ffd477">◈</span> Shops · <span style="color:#d8ccff">✦</span> Priests · <span style="color:#ff9a3c">●</span> Rare beasts.'
+            : chart === 'sky'
+              ? '◆ Sanctum waypoint · ✦ Aeris · ⚑ Sky Relay. Follow the floating islands to find star lilies.'
+              : chart === 'deep'
+                ? 'Follow the tunnels between halls. Up arrows mark lifts back to the surface.'
+                : 'Explore this area to find passages and exits.',
       tasks = records(true).filter((r) => r.target && onAtlas(r.target));
     el.innerHTML =
       '<div id="atlas"><canvas></canvas><div class="mapTip"></div><button class="mapReset">Full map</button></div>' +
       '<p><b>Wheel</b> zooms. Drag or hover at an edge to pan. ' +
-      (surfaceKey(chart) || chart === 'sky' || chart === 'deep' ? 'Click to pin. ' : '') +
+      (plan || surfaceKey(chart) || chart === 'sky' || chart === 'deep' ? 'Click to pin. ' : '') +
       legend +
       (tasks.length ? ' Click a numbered objective to track it.' : '') +
       '</p><div class="atlasLog">' +
@@ -295,7 +312,7 @@ export function setupFrontierPanel() {
   applyResolution(frontSettings.quality);
   frontPanel.id = 'frontPanel';
   frontPanel.innerHTML =
-    '<section class="panel"><header><div><div class="kicker">EMBERFALL</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · M</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="spells">Spells · P</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
+    '<section class="panel"><header><div><div class="kicker">SOVEREIGNS</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · M</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="spells">Spells · P</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
   document.body.append(frontPanel);
   frontPanel.addEventListener('click', (e) => {
     const b = e.target.closest('button');

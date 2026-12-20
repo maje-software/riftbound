@@ -15,7 +15,7 @@ import { camps } from './homelands.js';
 import { respawnPoint, startingBloodAltar } from './map.js';
 import { outposts as stations } from './pilots.js';
 import { regionAt } from './regions.js';
-import { onPeak } from './relief.js';
+import { onPeak, onIsle } from './relief.js';
 import { nearPath } from './scarps.js';
 import { coast, land, gate, dock } from './tide.js';
 import { waypoints } from './waypoints.js';
@@ -62,6 +62,8 @@ function clearYard(x, y, west) {
       x >= OVERWORLD_WIDTH - 225 ||
       y < 225 ||
       y > world.h - 225 ||
+      // Outlying skerries are accessible only with wings. Every garrison needs a foot route.
+      onIsle(x, y)?.skerry ||
       !worldClear(x, y, 480) ||
       !landClear(x, y, 180) ||
       inCity(x, y, 500) ||

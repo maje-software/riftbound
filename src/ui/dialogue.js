@@ -1,4 +1,5 @@
 // The conversation window: a portrait that talks, the text as it is spoken, SPACE for the next part, answers at the end.
+import { seal } from '../render/heraldry.js';
 import { chatter, hush, talkingMouth } from '../audio/voices.js';
 import { actionKey } from './bindings.js';
 // Also the lines that bosses say across the screen. What is said: quests/talk.js.
@@ -65,7 +66,7 @@ function startPage() {
   // Only length and punctuation shape the chatter. The full quest remains immediately readable.
   const note = page.startsWith('(');
   text.classList.toggle('note', note);
-  if (note) hush();
+  if (note || talk.who.inscription) hush();
   else chatter(talk.who, page.length, /\?\s*$/.test(page));
   choices.innerHTML = '';
   more.textContent = '';
@@ -142,6 +143,24 @@ export function showSpeech(e) {
 }
 
 // Every frame, whether the game is paused or not.
+// A treasury label is read in silence. The side's stamped brass or silver seal replaces the speaker.
+function paintTablet(g,side,t){
+  const west=side==='sun',ink=west?'#e5b66c':'#b3e3e9';
+  g.save();
+  g.translate(face.width/2,face.height/2);
+  const field=g.createRadialGradient(-23,-39,3,0,0,101);
+  field.addColorStop(0,west?'#a83237':'#1e707f');
+  field.addColorStop(1,west?'#46121b':'#10223d');
+  g.fillStyle=field; g.strokeStyle=ink;
+  g.beginPath();g.arc(0,0,97,0,Math.PI*2);g.fill();g.stroke();
+  for(let i=0;i<48;i++){
+    g.rotate(Math.PI/24);g.lineWidth=i%4?1.5:3;
+    g.beginPath();g.moveTo(0,93);g.lineTo(0,i%4?89:81);g.stroke();
+  }
+  g.shadowColor=ink;g.shadowBlur=2+1.5*Math.cos(2*t);
+  seal(g,side,0,0,130,ink);
+  g.restore();
+}
 export function dialogueFrame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
@@ -159,7 +178,8 @@ export function dialogueFrame(now) {
     mouth = talkingMouth(),
     g = face.getContext('2d');
   g.clearRect(0, 0, face.width, face.height);
-  paintPortrait(g, talk.who, t, mouth, face.width, face.height);
+  if(talk.who.inscription)paintTablet(g,talk.who.inscription,t);
+  else paintPortrait(g, talk.who, t, mouth, face.width, face.height);
 }
 
 // Runs once at startup, called by main.js.

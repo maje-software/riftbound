@@ -40,7 +40,16 @@ export function campaignLead() {
     (q) => (side ? q.side === side && q.chapter : q.prologue && (q.homeland || 'ember') === home) && !story().done[q.id],
   );
 }
+import { palaceDoor, courtSide, courtName } from '../world/states.js';
+import { palaces } from '../world/palaces.js';
+import { disputes } from '../world/disputes.js';
 export function chartTarget(o) {
+  const zoneId=pocketAt(player.x,player.y),court=courtSide(zoneId);
+  if(o&&pocketAt(o.x,o.y)!==zoneId){
+    if(court)return {...palaces[court].exit,name:'Palace doors'};
+    if(disputes[zoneId])return {...disputes[zoneId].exits[progress().arrival||progress().war?.side||'sun'], name:'Return to the capital'};
+    if(o.job==='commander')o=palaceDoor(o.side);
+  }
   if (!o || layerOf(o.y) !== layerOf(player.y)) return o;
   const away = pocketAt(o.x, o.y) === 'tide',
     here = pocketAt(player.x, player.y) === 'tide';
@@ -169,6 +178,8 @@ export function browseQuest(id) {
   selected = id;
 }
 function zone(o) {
+  const court=courtSide(pocketAt(o.x,o.y));
+  if(court)return courtName[court];
   if (wreck(o)) return 'The Stranded Mercy';
   if (pocketAt(o.x, o.y) === 'tide') return coast(o.x, o.y)?.name || 'Vesperra';
   if (layerOf(o.y) === 'deep') return 'Underroads';

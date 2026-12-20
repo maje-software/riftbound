@@ -42,7 +42,7 @@ export function guardMob(kind, x, y, hp, extra) {
 
 // Runs once at startup, called by main.js.
 export function setupSky() {
-  // This course clears the Veilspire peaks in all world seeds.
+  // This course clears the Lumenfall peaks in all world seeds.
   const offsets = [
     [780, 0],
     [1500, -720],

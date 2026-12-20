@@ -1,5 +1,9 @@
 // Atlas signposts point to entrances and local trails. Picking one never explores a cell or attunes a waypoint.
 import { DUNGEON_GATE, MAW_GATE, MATRIARCH_DEN } from '../core/constants.js';
+import { visitedMainland } from '../render/survey.js';
+import { offices } from '../world/states.js';
+import { provinces } from '../world/provinces.js';
+import { FACTIONS } from '../world/front.js';
 import { chartAt } from '../core/scout.js';
 import { player } from '../core/state.js';
 import { progress } from '../player/progress.js';
@@ -75,7 +79,7 @@ function trails(chart) {
       p,
       i === 0
         ? 'Follow the western road through the Gloamspine into the Twilight Marches.'
-        : 'Approach from Veilspire and follow the road south between the peaks.',
+        : 'Approach from Lumenfall and follow the road south between the peaks.',
     ]),
     ...(watch.open ? [['Sunken Crown', throne, 'Enter the buried throne with E.']] : []),
     [
@@ -89,7 +93,25 @@ function trails(chart) {
     ['Verdant Covenant', DUNGEON_GATE, 'Three wings lie beyond the arch.'],
     ['Armored Matriarch', MATRIARCH_DEN, 'Clear the den, then defeat the Ancient One to earn flight.'],
     ['Cleansing Maw', MAW_GATE, 'Gather at the gate to begin the raid.'],
-    ...dens.map(({name,gate,index}) => [name, gate, index===2 ? 'A dragon sleeps beyond the gate. Enter with E.' : 'Approach the cavern and enter with E.']),
+    ...dens.map(({ name, gate, index }) => [
+      name,
+      gate,
+      index === 2 ? 'A dragon sleeps beyond the gate. Enter with E.' : 'Approach the cavern and enter with E.',
+    ]),
+    ...offices
+      .filter(visitedMainland)
+      .map((o) => [
+        FACTIONS[o.side].hold.name + ' · ' + o.name,
+        o,
+        o.zone
+          ? 'Enter the ' + o.kind + ' to reach the contested front.'
+          : o.kind === 'palace'
+            ? 'Follow the carpet to the ruler.'
+            : 'Visit the ' + o.kind + '.',
+      ]),
+    ...provinces
+      .filter(visitedMainland)
+      .map((p) => [p.name + ' · ' + p.service.name, p.service, FACTIONS[p.side].short + ' · ' + p.kind]),
     ...waypoints
       .filter((w) => progress().waypoints.includes(w.id))
       .map((w) => [w.name, w, 'Attuned. Click the diamond to travel when safe.']),

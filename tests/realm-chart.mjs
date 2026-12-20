@@ -36,7 +36,7 @@ try {
     const seen = [];
     const fill = ctx.fill.bind(ctx);
     ctx.fill = (...args) => {
-      if (ctx.fillStyle.startsWith('#ab2c')) seen.push(ctx.fillStyle);
+      if (typeof ctx.fillStyle === 'string' && ctx.fillStyle.startsWith('#ab2c')) seen.push(ctx.fillStyle);
       fill(...args);
     };
     function chart(x, y, small = false, scale = 0.1) {
@@ -85,6 +85,57 @@ try {
       'discovered fort not marked',
     );
     check(JSON.stringify(atlasData().ground) === JSON.stringify(before), 'changed the other chart');
+    const { offices, palaceDoor } = await import('/src/world/states.js');
+    const { provinces } = await import('/src/world/provinces.js');
+    const { palaces } = await import('/src/world/palaces.js');
+    const { disputes, disputeState } = await import('/src/world/disputes.js');
+    const { visitedMainland } = await import('/src/render/survey.js');
+    D.teleport(x, y);
+    const town = provinces.find((p) => p.kind === 'town');
+    const nearTown = () => chart(town.x, town.y, false, 0.07).some((s) => s.landmark === town);
+    check(!nearTown() && !visitedMainland(town), 'settlement spoiler in fog');
+    survey.debug = true;
+    check(nearTown() && !visitedMainland(town), 'debug reveal persisted a settlement');
+    survey.debug = false;
+    D.teleport(town.x, town.y);
+    check(nearTown() && visitedMainland(town), 'visited settlement missing');
+    for (const side of ['sun', 'moon']) {
+      const door = palaceDoor(side);
+      check(!chart(door.x, door.y).some((s) => s.landmark === door), 'palace spoiler');
+      D.teleport(door.x, door.y);
+      const city = chart(door.x, door.y);
+      check(
+        offices
+          .filter((o) => o.side === side && (o.zone || o.kind === 'palace'))
+          .every((o) => city.some((s) => s.landmark === o)),
+        'missing capital route',
+      );
+    }
+    const mainland = JSON.stringify(atlasData());
+    for (const [id, plan] of Object.entries({ highcourt: palaces.sun, mooncourt: palaces.moon, ...disputes })) {
+      D.teleport(plan.x, plan.y);
+      pin.at = plan.exit || plan.exits.sun;
+      check(chartKey() === id && onMap() && !onAtlas(town), 'local chart pin isolation');
+      for (const small of [true, false]) {
+        const signs = chart(plan.x, plan.y, small, 0.08);
+        check(
+          signs.some((s) => s.landmark === pin.at),
+          'local exit missing',
+        );
+        check(
+          signs.every((s) => !s.waypoint && (!s.landmark || onAtlas(s.landmark))),
+          'landmark outside pocket',
+        );
+      }
+    }
+    for (const flow of [0, 2]) {
+      disputeState.weir.flow = flow;
+      const weir = disputes.weir;
+      const marks = chart(weir.x, weir.y);
+      for (const i of [0, 2])
+        check(marks.some((s) => s.landmark === weir.sites[5 + i / 2]) === (i === flow), 'wrong dry bridge marked');
+    }
+    check(mainland === JSON.stringify(atlasData()), 'palace or war chart wrote mainland fog');
     outposts.splice(outposts.indexOf(camp), 2);
     fights().splice(fights().indexOf(fixture), 1);
     pin.at = null;
@@ -124,7 +175,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    'Atlas and minimap layer isolation, local waypoints, cave rooms, campsite fog and live map changes passed.',
+    'Atlas and minimap layer isolation, local waypoints, cave rooms, campsite fog, royal charts and live map changes passed.',
   );
 } finally {
   await browser.close();

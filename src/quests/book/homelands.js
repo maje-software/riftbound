@@ -3,8 +3,8 @@
 // The last task attunes Hearthmere. Speaking to Sorrel opens the two capitals, as Hale's last task does.
 const SORREL = [
   'Another one from the edges of the map. Good, the cities could use people who didn’t grow up hating each other.',
-  'Dawnhold wants to close the Rift and burn it shut. Veilspire wants it kept open, because their dead write back to them. Both are sure the other is mad.',
-  'I’ve opened both capital waystones for you. Press M and choose Dawnhold or Veilspire. Hear both commanders out before you pledge.',
+  'Highcrown wants to close the Rift and burn it shut. Lumenfall wants it kept open, because their dead write back to them. Both are sure the other is mad.',
+  'I’ve opened both capital waystones for you. Press M and choose Highcrown or Lumenfall. Hear both rulers out before you pledge.',
 ];
 const WAYSTONE =
   'The waystone by our fire knows Hearthmere’s now. Press M and choose it if you’d rather not walk. Walk if you can, though: the Reaches are worth seeing once.';

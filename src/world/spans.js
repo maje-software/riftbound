@@ -6,10 +6,10 @@ const sites = [
   ['The Old Kiln', 12999, 29811, 'basalt', 119],
   ['Briar Vault', 15008, 35431, 'ruin', 103],
   ['Moon Door', 32835, 17800, 'ruin', 118],
-  ['Veilspire Aqueduct', 31206, 9250, 'citadel', 108],
+  ['Lumenfall Aqueduct', 31206, 9250, 'citadel', 108],
   ['The Cloven Thorn', 53650, 19310, 'root', 105],
   ['Gate of the Last Light', 55604, 22021, 'abbey', 112],
-  ['Coppergate', 15980, 21990, 'citadel', 90],
+  ['Coppergate', 15200, 19350, 'citadel', 90],
   ['Dawn Market', 3464, 16302, 'abbey', 92],
 ];
 export const spans = [];

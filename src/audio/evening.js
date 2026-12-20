@@ -1,4 +1,6 @@
 // Real-time changes in the score's timbre, plus occasional calls from wildlife on the existing ambience bus.
+import { palaces } from '../world/palaces.js';
+import { courtSide } from '../world/states.js';
 import { hour, sunlight } from '../world/day.js';
 import { layerOf } from '../world/layers.js';
 import { pocketAt } from '../core/constants.js';
@@ -32,7 +34,23 @@ export function evening(audio, player, tone, noise, intense) {
   garden.moon = dark;
   // This path is shared by recorded and live tracks. No playhead jumps when the light changes.
   garden.colour.gain.setTargetAtTime(-5.1 * dark, now, 1.5);
-  garden.wet.gain.setTargetAtTime(0.113 * dark, now, 1.5);
+  const side=courtSide(pocket);
+  garden.wet.gain.setTargetAtTime(side ? .146 : .113 * dark, now, 1.5);
+  if(side&&now>=(garden.courtAt||0)){
+    const hall=palaces[side],warm=side==='sun';
+    const feature=hall.features.find(o=>Math.hypot(player.x-o.x,player.y-o.y)<320);
+    garden.courtAt=now+2.5+Math.random()*1.1;
+    // Water chimes and logs settling echo down the two galleries, louder in the side rooms.
+    noise(3.6,warm?.019:.025,warm?360:1050,0,'ambience');
+    for(let j=0;j<3;j++){
+      const delay=Math.random()*2.7;
+      if(warm)noise(.07,(feature?.016:.009),900+Math.random()*860,delay,'ambience');
+      else{
+        const hz=[523,659,784][j];
+        tone(hz,hz*1.015,.77,feature?.014:.006,'sine','ambience',delay,.009);
+      }
+    }
+  }
   if (!outdoors || pocket || layer !== 'ground' || now < garden.callAt) return;
   const region = regionAt(player.x, player.y).id;
   const bright = 1 - dark;

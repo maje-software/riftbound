@@ -254,6 +254,22 @@ const THEMES = {
     density: 0.66,
     high: 24,
   },
+  highcourt: {
+    key: 38, mode:'major', prog:[0,5,3,4],step:.355,
+    lead:'lute',pad:'warm',bass:'soft',drums:'................',density:.41,high:24,
+  },
+  mooncourt: {
+    key: 41,mode:'lydian',prog:[0,1,4,2],step:.395,
+    lead:'harp',pad:'ice',bass:'drone',drums:'................',density:.49,high:24,
+  },
+  bellwake: {
+    key: 38,mode:'dorian',prog:[0,3,0,6],step:.206,
+    lead:'horn',pad:'warm',bass:'war',drums:'k..hs.k.k.h.s.ks',density:.48,high:12,
+  },
+  weir: {
+    key: 35,mode:'harmonic',prog:[0,5,3,4],step:.228,
+    lead:'flute',pad:'ice',bass:'war',drums:'k..h.k..s.hk..s.',density:.52,high:24,
+  },
   sun: {
     key: 36,
     mode: 'mixolydian',
@@ -699,6 +715,7 @@ function ensureEcho(audio) {
 // ---- Where you are: which theme ---------------------------------------------------------------------------------------------
 export function themeAt(x, y, intense) {
   const pocket = pocketAt(x, y);
+  if (pocket === 'isle') return 'bellwake';
   if (pocket === 'tide') return 'salt';
   if (pocket === 'rift') return 'maw';
   if (pocket === 'aerie') return intense ? 'battle' : 'deep';
@@ -765,10 +782,13 @@ function makeMotif(theme) {
 
 // Called by audio.js when the next eighth note is due, with the theme the music follows (musicTheme()). Returns the seconds
 // until the one after.
+const civicMusic = new Set(['highcourt','mooncourt','bellwake','weir']);
 export function playMusicStep(audio, when, want, intense) {
   ensureEcho(audio);
   // A new place (or a fight starting) changes the theme at the next bar: fights may cut in, places wait for the phrase.
-  if (!music.theme || (want !== music.theme && music.step % 16 === 0 && (want === 'battle' || music.step % 64 === 0))) {
+  // Crossing a palace threshold or disembarking is an abrupt change of acoustic space.
+  const passage = civicMusic.has(want) || civicMusic.has(music.theme);
+  if (!music.theme || (want !== music.theme && (passage || (music.step % 16 === 0 && (want === 'battle' || music.step % 64 === 0))))) {
     if (want !== music.theme) {
       music.theme = want;
       music.step = 0;

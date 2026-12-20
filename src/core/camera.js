@@ -1,4 +1,6 @@
 // Where the camera stands for a player, and moving it there.
+import { palaces } from '../world/palaces.js';
+import { courtSide } from '../world/states.js';
 import { keepWeight } from '../world/citadel.js';
 import {liftOf} from '../world/air.js';
 import {upper} from '../world/spans.js';
@@ -18,6 +20,11 @@ export function cameraFor(p) {
   const headroom = Math.max(0, (p.z||0) + lift + 103 - H / 2, .56 * lift, upper(p.surfaceId) ? (p.z||0)*.58 : 0);
   // Leave room for the bosses' silhouettes and overhead warnings without changing the map scout's centre.
   const realm = p===player && pocketAt(p.x,p.y);
+  const hall=palaces[courtSide(pocketAt(p.x,p.y))];
+  if(hall){
+    const rx=Math.max(0,hall.width+322-W/2),ry=Math.max(0,hall.height+398-H/2);
+    return {x:clamp(p.x,hall.x-rx,hall.x+rx)-W/2,y:clamp(p.y-70,hall.y-ry,hall.y+ry)-H/2};
+  }
   const framing=realm&&realm!=='tide'?Math.min(H*.15,(p.z||0)+86):0;
   // Raise the view smoothly on the Maw plateau so the spires and labels clear the HUD at the door.
   const approach = p === player && Math.abs(p.x - MAW_GATE.x) < 900

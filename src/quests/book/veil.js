@@ -1,4 +1,4 @@
-// The storyline of the Veilborn Court, told in eight chapters. How a quest is written down: see quests/journey.js.
+// The storyline of the Principality of Caelune, told in eight chapters. How a quest is written down: see quests/journey.js.
 import { far } from '../../core/constants.js';
 
 export const VEIL = [
@@ -10,11 +10,11 @@ export const VEIL = [
     giver: 'ysolde',
     level: 5,
     intro: [
-      'Welcome to Veilspire. I’m Ysolde. I run this court, and I’m told that you’re good in a fight. I do hope so, because we’re running short of people who are.',
+      'Welcome to Lumenfall. I’m Ysolde. I run this court, and I’m told that you’re good in a fight. I do hope so, because we’re running short of people who are.',
       'I lost my husband when the Rift opened nine years ago. A month later, he wrote to me. I know how that sounds. But thousands of us have had letters from the other side since then, from our own families.',
-      'The Dawnward Legion wants to close the Rift and cut them off for good, and I won’t have it. Their soldiers are all over the front road. Go and get rid of six of them, so that Marshal Voss knows we’re still here.',
+      'The Kingdom of Valedorn wants to close the Rift and cut them off for good, and I won’t have it. Their soldiers are all over the front road. Go and get rid of six of them, so that Queen Voss knows we’re still here.',
     ],
-    steps: [{ type: 'kill', match: 'soldier', count: 6, text: 'Defeat Dawnward soldiers on the front road' }],
+    steps: [{ type: 'kill', match: 'soldier', count: 6, text: 'Defeat Valedorn soldiers on the front road' }],
     outro: [
       'Well done. I’ve had their names looked up, and we’ll light a candle for each of them tonight. They had families too.',
       'These gloves are for you. Moth made them. You won’t get a sensible word out of Moth, but nobody in the city is better with a needle.',
@@ -66,7 +66,7 @@ export const VEIL = [
     outro: [
       'Let me lay them side by side. This one’s from the baker’s son. This one’s from an old general, and this is from a little girl who was four. Now look at the letter G. It’s the same in all of them.',
       'One person wrote all of these. None of it came from our families. I’ve read these letters out loud to widows, for nine years, and I told them it was real.',
-      'I’ll have to tell the Duchess. You can have my lantern. I won’t be going up to those stones again.',
+      'I’ll have to tell the Princess. You can have my lantern. I won’t be going up to those stones again.',
     ],
     reward: { xp: 130, coin: 80, marks: 10, crystal: 6, relic: ['offhand', 'Lantern of the Last Letter', 'Rare'] },
   },
@@ -79,12 +79,12 @@ export const VEIL = [
     level: 16,
     intro: [
       'Ossian came to see me about the letters. I told him that he was tired and sent him home. Then I got out every letter my husband has written me and checked the G. Ossian is right.',
-      'If I announce this now, the whole city loses its families for a second time, and the Legion will march in while we’re grieving. I need a few weeks to find out who’s really writing to us.',
+      'If I announce this now, the whole city loses its families for a second time, and the Crown will march in while we’re grieving. I need a few weeks to find out who’s really writing to us.',
       'So I’d like a victory, please, to keep everyone’s mind off me. Take one of the banners on the front road and drive back a dozen of their soldiers while you’re there.',
     ],
     steps: [
       { type: 'deed', deed: 'banner', count: 1, text: 'Take a banner on the front' },
-      { type: 'kill', match: 'soldier', count: 12, text: 'Drive the Legion from the road' },
+      { type: 'kill', match: 'soldier', count: 12, text: 'Drive the Crown from the road' },
     ],
     outro: [
       'They’re celebrating down in the plaza. Go and join them if you like. You’ve earned it.',
@@ -108,7 +108,7 @@ export const VEIL = [
     steps: [{ type: 'slay', foe: 'hollowjudge', at: [far(12300), far(5400)], text: 'Break the Hollow Judge at the crossroads' }],
     outro: [
       'They’re coming in. I can hear the chairs. Oh, there are so many of them, and they’re so tired, poor things. I’ll be up all night.',
-      'You see what this means, don’t you? Our dead were never on the other side of the Rift. They’ve been stuck on that road the whole time. Somebody will have to tell the Duchess, and gently.',
+      'You see what this means, don’t you? Our dead were never on the other side of the Rift. They’ve been stuck on that road the whole time. Somebody will have to tell the Princess, and gently.',
       'One of them was a rider. He won’t be needing his horse any more, and he’d like you to have her. She’s in the stables. He says she likes to be scratched behind the left ear.',
     ],
     reward: { xp: 240, coin: 140, marks: 16, mount: 'veil' },
@@ -133,7 +133,7 @@ export const VEIL = [
         pages: [
           'Two chairs. Well, well. I never thought I’d hear that from her.',
           'At Ysolde’s wedding there were two chairs next to hers at the top table. One was for her husband and the other was for Edda. Her mother had to sit with the cousins. That’s how close those two were, before the Rift opened. They dragged each other out of that field, and neither of them has forgiven the other for it.',
-          'I’ll write to Dawnhold. But Edda will want proof before she trusts anybody. Go and see Ivo on the Broken Field. He buries the dead of both armies. Ask him what he’s noticed.',
+          'I’ll write to Highcrown. But Edda will want proof before she trusts anybody. Go and see Ivo on the Broken Field. He buries the dead of both armies. Ask him what he’s noticed.',
         ],
       },
       {
@@ -149,7 +149,7 @@ export const VEIL = [
     ],
     outro: [
       'So it ate our dead, and then it wrote to us in their names, so that we’d keep on fighting to protect it. I sent it love letters. I put perfume on them.',
-      'And it’s been feeding on the Legion through that fire they’re so proud of. Edda must be furious.',
+      'And it’s been feeding on the Crown through that fire they’re so proud of. Edda must be furious.',
       'She’s written to me already, as it happens. The spelling is terrible and half of it is crossed out, so I knew straight away that it was really her. Get some rest. We’re going to need you.',
     ],
     reward: { xp: 260, coin: 160, marks: 12, crystal: 10 },
@@ -178,7 +178,7 @@ export const VEIL = [
     outro: [
       'Let me listen. This one is reading out a recipe. These two are having an argument about a fence. And this is a little boy, laughing. They were all real people. I’m going to find out who every one of them was and write it down.',
       'I have the creature’s name as well. It was in my oldest book, on a page that somebody had tried to cut out. It’s called Seraphel.',
-      'The Duchess is waiting for you. She’s wearing armour over her ball gown. I did advise against it.',
+      'The Princess is waiting for you. She’s wearing armour over her ball gown. I did advise against it.',
     ],
     reward: { xp: 360, coin: 220, marks: 20, mote: 3, relic: ['chest', 'Gown of the Last Dance', 'Epic'] },
   },
@@ -190,7 +190,7 @@ export const VEIL = [
     giver: 'ysolde',
     level: 45,
     intro: [
-      'Edda is outside with the entire Legion. I suggested “barley” as the password and she very nearly smiled, so I’d say the peace talks are going well.',
+      'Edda is outside with the entire Crown Guard. I suggested “barley” as the password and she very nearly smiled, so I’d say the peace talks are going well.',
       'Our armies will hold the field and keep everything off your back. You’re going through the door. Take some friends with you, if you can.',
       'It’ll talk to you, and it’ll sound like somebody you love. I fell for that for nine years, so please listen to me. It knows nothing about them. It’s guessing. Find Seraphel and kill it.',
     ],

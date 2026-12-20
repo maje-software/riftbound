@@ -35,6 +35,8 @@ export const pocketAt = (x, y) =>
       ? y < 20000
         ? 'tide'
         : 'rift'
+      : y>24500 && y<world.h
+        ? y<29400?'highcourt':y<34200?'mooncourt':y<40400?'isle':'weir'
       : y > 0 && y < 1800 && x < DUNGEON_BOUNDS.right
         ? 'mine'
         : inside(DUNGEON_BOUNDS, x, y)

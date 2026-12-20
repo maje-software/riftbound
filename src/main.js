@@ -149,6 +149,8 @@ setupBreakables();
 setupCuttings();
 setupDens();
 setupOutposts();
+import { setupRefuges } from './world/refuges.js';
+setupRefuges();
 finishChests();
 loading.remove();
 setupLobby();

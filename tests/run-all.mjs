@@ -14,6 +14,10 @@ const freePort = () => new Promise(r => { const s = net.createServer().listen(0,
 const RELAY_PORT = await freePort(), relayArgs = ['--relay', `ws://localhost:${RELAY_PORT}`];
 // Slowest first, so the last suite to start is a short one.
 const suites = [
+  ["Sovereigns court audiences and defence","tests/sovereigns.mjs"],
+  ["Sovereigns war fronts online", "tests/disputes-online.mjs", relayArgs],
+  ["Sovereigns battles, defence and reinforcements", "tests/disputes.mjs"],
+  ["Sovereigns trade roads and settlements", "tests/provinces.mjs"],
   ['Frontier co-op garrisons and chest claims', 'tests/outposts-online.mjs', relayArgs],
   ['Frontier enemy camps, AoE and personal caches', 'tests/outposts.mjs'],
   ['Frontier coffer tiers and equipment', 'tests/coffers.mjs'],

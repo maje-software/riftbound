@@ -42,8 +42,8 @@ const CURRENCIES = [
 const placeOf = (p) =>
   p.side
     ? p.side === 'sun'
-      ? 'Dawnhold'
-      : 'Veilspire'
+      ? 'Highcrown'
+      : 'Lumenfall'
     : inCity(p.x, p.y)
       ? 'Hearthmere'
       : districtAt(p.x, p.y)?.name || regionAt(p.x, p.y).name;
@@ -152,7 +152,7 @@ const PAGES = {
       ) +
       article(
         'Shadow Wastes · Level 60 and above',
-        'Meet Tavi at Moonglass. Take Rookfall Pass from the west or Veilspire Cut from the east. Both roads lead into the Twilight Marches. Head south to the inner gate. Kill the five watchers to open the Nightgate. Look for three stones and a buried throne. In the Sunken Crown, clear each guard line to summon the captain. Stay after the floor shatters.',
+        'Meet Tavi at Moonglass. Take Rookfall Pass from the west or Lumenfall Cut from the east. Both roads lead into the Twilight Marches. Head south to the inner gate. Kill the five watchers to open the Nightgate. Look for three stones and a buried throne. In the Sunken Crown, clear each guard line to summon the captain. Stay after the floor shatters.',
       ) +
       article(
         'The Stranded Mercy',
@@ -228,7 +228,7 @@ const PAGES = {
       ),
   ],
   factions: [
-    'Factions',
+    'States & standing',
     () => {
       const w = serviceOf(progress()),
         s = story();
@@ -240,7 +240,7 @@ const PAGES = {
               done = book.filter((q) => s.done[q.id]).length;
             return article(
               `<span style="color:${f.color}">${f.sign} ${f.name}${w.side === side ? ' · YOURS' : ''}</span>`,
-              `${side === 'sun' ? 'They carry the Ember and mean to burn the Rift shut. City: Dawnhold, south of the Hollow.' : 'Their dead answer them from the far side of the Rift, and they will not let it be closed. City: Veilspire, where the Wastes turn white.'}<br>Story: ${done} of ${book.length} chapters.${w.side === side ? ` Rank: ${rankOf(w.renown).name}, ${w.renown} renown.` : ''}`,
+              `${side === 'sun' ? 'They carry the Ember and mean to burn the Rift shut. City: Highcrown, south of the Hollow.' : 'Their dead answer them from the far side of the Rift, and they will not let it be closed. City: Lumenfall, where the Wastes turn white.'}<br>Story: ${done} of ${book.length} chapters.${w.side === side ? ` Rank: ${rankOf(w.renown).name}, ${w.renown} renown.` : ''}`,
             );
           })
           .join('') +
@@ -254,7 +254,7 @@ const PAGES = {
             return `<tr><td><b style="color:${f.color}">${f.name}</b><br><small>${f.desc}</small></td><td>${home}</td><td><b>${r.name}</b><br><small>${r.value}${r.next ? ` / ${r.next.at} for ${r.next.name}` : ''}</small></td><td><small>${sellers(id)}</small></td></tr>`;
           })
           .join('')}</table>` +
-        '<p>Join at the commander before the keep. The whole party then serves the same side, and the other side’s soldiers and elite guards attack you on sight. The guards are far above ordinary soldiers: learn their marked attacks, and do not come alone below level 25. Leaving: Envoy Sorrel in Hearthmere, for half of your renown.</p><p><b>What to do:</b> follow the chapters of the story (the gold signs), take orders, stand at banners until they are yours. When all five are yours, the enemy’s city is under siege.</p>'
+        '<h3>The two courts</h3><p>North of the main square, enter Stagheart Palace in Highcrown or the Palace of Tides in Lumenfall. Follow the central aisle to the throne. Ask the ruler what they fight for, then swear fealty. The whole party then serves the same side, and the other side’s soldiers and elite guards attack you on sight. The guards are far above ordinary soldiers: learn their marked attacks, and do not come alone below level 25. Leaving: Envoy Sorrel in Hearthmere, for half of your renown.</p><p><b>What to do:</b> follow the chapters of the story (the gold signs), take orders, stand at banners until they are yours. When all five are yours, the enemy’s city is under siege.</p><h3>The disputed territories</h3><p>Visit the barracks for Bellwake Isle. Command your battery and hold the Storm Bell. At the armoury join the expedition to the Glass Weir, where sluices flood the side bridges. Escort seals on the dry crossing summon a flanking column. Either landing returns you to your departure city. You can scout both fronts before pledging.</p><h3>On the road</h3><p>Innkeepers and temples restore health. Royal Post riders carry travellers to the capital. The watch houses and archives report who holds the two fronts. Frontier sentries engage raiders at the gates.</p>'
       );
     },
   ],
@@ -328,7 +328,7 @@ const PAGES = {
       const where = (v) => {
         const at = people
           .filter((p) => p.vendor === v && !p.secret)
-          .map((p) => `${p.name}${p.side ? ` (${p.side === 'sun' ? 'Dawnhold' : 'Veilspire'})` : ''}`);
+          .map((p) => `${p.name}${p.side ? ` (${p.side === 'sun' ? 'Highcrown' : 'Lumenfall'})` : ''}`);
         return at.length ? at.join(', ') : '???';
       };
       return (
@@ -491,7 +491,7 @@ const PAGES = {
     },
   ],
 };
-let page = 'emberfall';
+let page = 'factions';
 export const setGuidePage = (p) => PAGES[p] && (page = p);
 export const guideHtml = () =>
   state.started || page

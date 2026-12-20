@@ -1,4 +1,7 @@
 // draw(): the whole frame, in order. Minimap and vignette.
+import { drawWatch } from './watch.js';
+import { provinceGround,provinceObjects } from './provinces.js';
+import { civicScene, drawCivicScene } from './civicScene.js';
 import { drawAerie } from '../encounters/wyrm.draw.js';
 import { townLife } from './townsfolk.js';
 import { drawSpans } from './spans.js';
@@ -105,7 +108,8 @@ function abyssClear(i, x, y, r) {
 export function draw() {
   locatePointer();
   // On the islands, paint only the ground as a surface. Every structure stands at a single height.
-  if (pocketAt(player.x, player.y) !== 'tide') beginLandscape();
+  const realm=pocketAt(player.x,player.y);
+  if (realm!=='tide' && !civicScene(realm)) beginLandscape();
   try {
     scene();
   } finally {
@@ -116,6 +120,12 @@ export function draw() {
 }
 function scene() {
   lap('draw.prep');
+  const realm=pocketAt(player.x,player.y);
+  if(civicScene(realm)){
+    drawCivicScene(realm);
+    drawVignette();
+    return;
+  }
   if (['tide', 'rift'].includes(pocketAt(player.x, player.y))) {
     tideScene();
     drawVignette();
@@ -174,6 +184,7 @@ function scene() {
   drawTidalSpans();
   lap('draw.relief');
   details();
+  provinceGround();
   lap('draw.details');
   drawCity();
   drawEmberwatch();
@@ -316,6 +327,7 @@ function scene() {
   lightLandscape();
   townLife();
   drawPeople(true);
+  drawWatch(inView);
   drawTradersAndChests(inView);
   drawRoadStop(inView);
   // The people of the Keep and of Hearthmere
@@ -367,6 +379,7 @@ function scene() {
 
 // Runs once at startup, called by main.js: the map's trees join the depth-sorted pass (render/depth.js).
 export function setupScene() {
+  depthSource(provinceObjects);
   depthSource((add) => {
     for (const t of treesInView()) add(t.y, drawScenery, treeSites.get(t));
   });

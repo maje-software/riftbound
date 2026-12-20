@@ -266,7 +266,7 @@ function waters(g, X, Y, k, w, h, named) {
     g.restore();
     word(-19300, 30840 - 16 / k, 'Vesperra', '#f2cd86', clamp(k * 1900, 14, 22));
     word(-19300, 30840 + 11 / k, 'Western Isles', '#92c6c5', 11);
-    if (!survey.debug) word(23600, 21800, 'The mainland', '#bda97d', clamp(k * 1650, 14, 21));
+    if (!survey.debug && !named.some((s) => s.landmark)) word(23600, 21800, 'The mainland', '#bda97d', clamp(k * 1650, 14, 21));
     if (k < 0.016 && w > 700) word(-14670, 4910, 'Saltwind Passage', '#81b8c9', 11);
   }
   passage(g, X, Y, k, named);

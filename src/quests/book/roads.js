@@ -56,8 +56,8 @@ export const ROADS = [
         text: 'Find Envoy Sorrel at the fountain in Hearthmere',
         pages: [
           'Hale sent you? Then you already know more than most. Sit down, this takes a minute.',
-          'Dawnhold wants to close the Rift and burn it shut. Veilspire wants it kept open, because their dead write back to them. Both are sure the other is mad.',
-          'I’ve opened both capital waystones for you. Press M and choose Dawnhold or Veilspire. Hear both commanders out before you pledge. The survey patrol takes work here in town, too.',
+          'Highcrown wants to close the Rift and burn it shut. Lumenfall wants it kept open, because their dead write back to them. Both are sure the other is mad.',
+          'I’ve opened both capital waystones for you. Press M and choose Highcrown or Lumenfall. Hear both rulers out before you pledge. The survey patrol takes work here in town, too.',
         ],
       },
     ],
@@ -382,7 +382,7 @@ export const ROADS = [
     ],
     outro: [
       'So he’s all right? Good. I do worry about him out there. Here, for your trouble.',
-      'If you’re thinking of joining one of the armies, go and talk to both of them first. That’s Marshal Voss in Dawnhold and Duchess Ysolde in Veilspire. I’ve known them for years, and I still couldn’t tell you which of them is right.',
+      'If you’re thinking of joining one of the armies, go and talk to both of them first. That’s Queen Voss in Highcrown and Princess Ysolde in Lumenfall. I’ve known them for years, and I still couldn’t tell you which of them is right.',
     ],
     reward: { xp: 45, coin: 30 },
   },

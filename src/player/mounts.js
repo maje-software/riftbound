@@ -16,8 +16,8 @@ export const MOUNTS = {
   boar: { name: 'Briarback Tusker', look: 'boar', speed: 56, from: 'Farrier Dunstan · 110 gold' },
   lynx: { name: 'Nightglass Lynx', look: 'lynx', speed: 76, from: 'Farrier Dunstan · 770 gold' },
   courser: { name: 'Hearthmere Courser', look: 'courser', speed: 45, from: 'Farrier Dunstan in Hearthmere' },
-  ember: { name: 'Cinder, the Ember Mare', look: 'ember', speed: 65, from: 'the story of the Dawnward Legion, chapter 5' },
-  veil: { name: 'Left Ear, the Veil Hart', look: 'veil', speed: 65, from: 'the story of the Veilborn Court, chapter 5' },
+  ember: { name: 'Cinder, the Ember Mare', look: 'ember', speed: 65, from: 'the story of the Kingdom of Valedorn, chapter 5' },
+  veil: { name: 'Left Ear, the Veil Hart', look: 'veil', speed: 65, from: 'the story of the Principality of Caelune, chapter 5' },
   bear: { name: 'The Third Cub', look: 'bear', speed: 60, from: 'somebody who counts cubs, in the snow' },
   cow: { name: 'Commander Buttercup', look: 'cow', speed: 50, from: 'nobody. There is nothing to see in the plains. Moo' },
   deathcharger: {

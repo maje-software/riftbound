@@ -1,12 +1,27 @@
-# Riftbound · Emberfall
+# Riftbound · Sovereigns
 
 A browser action RPG for one to four players. Start solo or use Host Game to open a room for friends. Guests enter the five-letter code, select a hero and join the host’s world. The host keeps the campaign save. Guest characters can reconnect to their live seats. To continue in a later room, use the same browsers, site address and host. The guest can also export a solo copy in Options.
 
 ## Play together
 
-For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `living-world-1`.
+For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `sovereigns-1`.
 
-For solo play, open the `Riftbound-Heraldry.html` download in a desktop browser. Local builds call this file `Riftbound-Living-World-Solo.html`. The standalone file embeds the artwork, music and game code. It can run offline.
+For solo play, open the `Riftbound-Sovereigns.html` download in a desktop browser. Local builds call this file `Riftbound-Living-World-Solo.html`. The standalone file embeds the artwork, music and game code. It can run offline.
+
+## Sovereigns · The two states
+
+The Gloamspine separates Valedorn in the west from Caelune in the east. Hearthmere and the southern homelands are independent. After the introductory meeting with Sorrel, open **M** and travel to either capital. The old sun and moon oaths still count.
+
+| Where | What to do |
+|---|---|
+| Highcrown | Enter Stagheart Palace north of the square with **E**. Follow the crimson carpet to Queen Edda Voss. |
+| Lumenfall | Enter the Palace of Tides north of the square. Cross the water galleries to Princess Ysolde. |
+| Audience | Ask about the war, then confirm your oath. The whole party joins. The southern doors lead outside. Envoy Sorrel in Hearthmere can release you at the cost of half your renown. |
+| Barracks | Join the fleet for Bellwake Isle. Fire the shore battery, push to the Storm Bell and rally reinforcements. |
+| Armoury | Ride to the Glass Weir. Use the sluice, follow the dry bridge to its seal and lead a flanking column to the Regulator. |
+| Civilian roads | Rest at an inn or temple, read dispatches at watch houses and archives, or ride the Royal Post from a town to its capital. For work, visit Pella in Bellfoundry and Mari at Opal Court, or speak to your capital archivist after pledging. |
+
+The barracks and armoury lie west of Highcrown square and east of Lumenfall square. Visitors can watch either battle while neutral. Both landings take you back to the city you departed from. These battles affect their own local defences. Control of the five road banners still decides capital sieges.
 
 ## Emberfall · 2.5D
 
@@ -71,7 +86,7 @@ Open **M → Find a landmark** to mark a destination on your current chart. The 
 
 | Where to go | What to do |
 | --- | --- |
-| The Gloamspine | Follow the western road through Rookfall Pass or come south from Veilspire through Veilspire Cut. Both roads cross the Twilight Marches. The Nightgate guards the inner basin to the south. |
+| The Gloamspine | Follow the western road through Rookfall Pass or come south from Lumenfall through Lumenfall Cut. Both roads cross the Twilight Marches. The Nightgate guards the inner basin to the south. |
 | The Underroads | Go south from the Bone Market. Explore the five new halls, clear the bell guards, then play the melody in the Sunken Choir to earn the Canticle of Glass. |
 | Skyreach | After unlocking flight, land on the east terrace of the Sanctum. Press E and fly eight gates in 30 seconds. Earn the Kestrel Band, then try to beat your best time. Collect a star lily in three different meadows for a crown. |
 | Vesperra | Meet Trell on Bellhaven Quay. Follow the letters, hunt the False Lantern and solve the harbour bells. Take the skiff south of town to explore three decks of the Stranded Mercy. |

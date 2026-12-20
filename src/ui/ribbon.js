@@ -75,8 +75,8 @@ export function destinations(lead) {
         ? [[lead.giver, isActive(lead) ? 'Track objective' : 'Find ' + personById(lead.giver).name]]
         : !progress().war?.side
           ? [
-              ['edda', 'Dawnhold'],
-              ['ysolde', 'Veilspire'],
+              ['edda', 'Highcrown'],
+              ['ysolde', 'Lumenfall'],
             ]
           : [];
   const key = JSON.stringify([lead?.id, options]);

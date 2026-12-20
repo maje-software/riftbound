@@ -11,6 +11,7 @@ try {
   await page.click('[data-class=warrior]');
   await startCampaign(page);
   const result = await page.evaluate(async () => {
+    const { onIsle } = await import('/src/world/relief.js');
     const { outposts } = await import('/src/world/outposts.js');
     const { enemies } = await import('/src/world/map.js');
     const { chests, chestOpened, chestGuardCount } = await import('/src/world/chests.js');
@@ -32,6 +33,7 @@ try {
       check(ratio > 0.18 && ratio < 0.32, 'unexpected chest density ' + ratio);
     }
     for (const s of outposts) {
+      check(!onIsle(s.x, s.y)?.skerry, 'outpost requires flight ' + s.id);
       check((s.west || !onRoad(s.x, s.y, 120)) && !collides(s.x, s.y, 26), 'bad yard ' + s.id);
       for (let i = 0; i < s.count; i++) {
         const a = s.theta + (2 * Math.PI * i) / s.count,

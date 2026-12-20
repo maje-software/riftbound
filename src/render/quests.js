@@ -23,6 +23,7 @@ export function drawPeople(projected = false) {
     marks.clear();
   }
   for (const p of people) {
+    if(p.provinceId)continue; // drawn among the sentries by render/watch.js
     if (!inView(p.x, p.y, direct ? 400 : 120)) continue;
     if (!marks.has(p)) marks.set(p, markOf(p));
     if (direct) {

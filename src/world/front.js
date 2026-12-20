@@ -4,31 +4,31 @@ import { far } from '../core/constants.js';
 
 export const FACTIONS = {
   sun: {
-    name: 'The Dawnward Legion',
-    short: 'DAWNWARD',
+    name: 'The Kingdom of Valedorn',
+    short: 'VALEDORN',
     sign: '☀',
     color: '#f0a93c',
-    dark: '#8f3420',
-    cloth: '#b8432a',
-    hold: { name: 'DAWNHOLD', x: 15980, y: 22060 },
-    captain: 'Lionguard Theron',
+    dark: '#6a1628',
+    cloth: '#ad2738',
+    hold: { name: 'HIGHCROWN', x: 15980, y: 22060 },
+    captain: 'Hartguard Theron',
     cause: 'THE RIFT TOOK OUR HOMES. WE WILL BURN THE HOLLOW CLEAN WITH THE EMBER.',
   },
   moon: {
-    name: 'The Veilborn Court',
-    short: 'VEILBORN',
+    name: 'The Principality of Caelune',
+    short: 'CAELUNE',
     sign: '☾',
-    color: '#a695ff',
-    dark: '#2a2858',
-    cloth: '#4b419c',
-    hold: { name: 'VEILSPIRE', x: 33380, y: 11280 },
+    color: '#76e1e3',
+    dark: '#122343',
+    cloth: '#12637a',
+    hold: { name: 'LUMENFALL', x: 33380, y: 11280 },
     captain: 'Nightwarden Sael',
     cause: 'OUR DEAD LIVE ON BEHIND THE RIFT. WHOEVER SEALS IT KILLS THEM TWICE.',
   },
 };
 export const otherSide = (side) => (side === 'sun' ? 'moon' : 'sun');
 export const HOLD_R = 1950; // approximate radius for soil grading and cartography
-// From Dawnhold to Veilspire.
+// From Highcrown to Lumenfall.
 export const BANNERS = [
   { name: 'RIVER WATCH', x: 6600, y: 6080 },
   { name: 'CROW’S REST', x: 7700, y: 6280 },
@@ -60,7 +60,7 @@ export const FRONT_ROAD = [
 ];
 const diagonal = 1100;
 export const SIDE_ROADS = [
-  // Dawnhold: north to the dungeon road, west to Hearthmere's southern road.
+  // Highcrown: north to the dungeon road, west to Hearthmere's southern road.
   [
     [sun.hold.x, sun.hold.y],
     [sun.hold.x + 46, sun.hold.y - 153],
@@ -77,7 +77,7 @@ export const SIDE_ROADS = [
     [8600, 22200],
     [far(1120) + 40, far(6250) + 60],
   ],
-  // Veilspire: east to the Pale Exile, north-west to the Black Death Arena.
+  // Lumenfall: east to the Pale Exile, north-west to the Black Death Arena.
   [
     [moon.hold.x, moon.hold.y],
     [moon.hold.x + 3020, moon.hold.y],

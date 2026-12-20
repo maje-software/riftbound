@@ -1,7 +1,7 @@
 // The two long arms of the Gloamspine. One set of foot positions drives map relief, scenery, walking and flying.
 export const passes = [
   { name: 'Rookfall Pass', x: 23620, y: 16100, a: -0.43 },
-  { name: 'Veilspire Cut', x: 33150, y: 16760, a: -1.36 },
+  { name: 'Lumenfall Cut', x: 33150, y: 16760, a: -1.36 },
 ];
 export const basin = { x: 28800, y: 27000 },
   rx = 4260,
@@ -14,7 +14,7 @@ function basinPoint(a) {
   const r = border(a);
   return [basin.x + rx * r * Math.cos(a), basin.y + ry * r * Math.sin(a)];
 }
-// The west branch hugs the road to the arena, then turns back under Veilspire's western wall.
+// The west branch hugs the road to the arena, then turns back under Lumenfall's western wall.
 // A short saddle north of the Arena links the cape to the inland chain.
 const north = [
   [23465, 15770],

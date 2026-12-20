@@ -1,13 +1,13 @@
 // Joining a room: ask the host for its world seed BEFORE the game builds the map, so the guest generates
 // the same world straight away (no wrong map, no reload). Shows progress on the title screen.
-import { seatKey, setVisitorKey } from './seat.js';
+import { reserveSeat, setVisitorKey } from './seat.js';
 import { connectRelay } from './transport.js';
 
 export function worldRevision() {
   return 'living-world-1';
 }
 
-export function fetchHostSeed(room, params) {
+export async function fetchHostSeed(room, params) {
   const btn = document.getElementById('start'),
     sub = document.getElementById('sub');
   const say = (text, detail) => {
@@ -19,6 +19,7 @@ export function fetchHostSeed(room, params) {
     if (sub && detail) sub.textContent = detail;
   };
   say(`JOINING ROOM ${room}…`, 'CONNECTING TO THE HOST');
+  const key = await reserveSeat(room);
   return new Promise((resolve) => {
     let done = false;
     const fail = (why) => {
@@ -33,7 +34,7 @@ export function fetchHostSeed(room, params) {
     const conn = connectRelay({
       relay: params.get('relay'),
       room,
-      key: seatKey(room),
+      key,
       name: (params.get('name') || 'Guest').slice(0, 16),
       onWelcome: () => conn.send({ k: 'join' }, 'host'),
       onMessage: (d) => {

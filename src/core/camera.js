@@ -2,8 +2,8 @@
 import {liftOf} from '../world/air.js';
 import {upper} from '../world/spans.js';
 import { focus } from './scout.js';
-import { world, pocketAt } from './constants.js';
-import { clamp } from './math.js';
+import { world, pocketAt, MAW_GATE } from './constants.js';
+import { clamp, terrainSmooth } from './math.js';
 import { player } from './state.js';
 import { cameraRight } from '../encounters/dungeon.js';
 import { H, W, cam } from '../render/canvas.js';
@@ -18,9 +18,14 @@ export function cameraFor(p) {
   // Leave room for the bosses' silhouettes and overhead warnings without changing the map scout's centre.
   const realm = p===player && pocketAt(p.x,p.y);
   const framing=realm&&realm!=='tide'?Math.min(H*.15,(p.z||0)+86):0;
+  // Raise the view smoothly on the Maw plateau so the spires and labels clear the HUD at the door.
+  const approach = p === player && Math.abs(p.x - MAW_GATE.x) < 900
+    ? 1 - terrainSmooth(240, 900, Math.hypot(p.x - MAW_GATE.x, p.y - MAW_GATE.y))
+    : 0;
+  const gate = approach * Math.min(H * 0.34, (p.z || 0) + H * 0.054);
   return {
     x: clamp(p.x - W / 2, 0, Math.max(0, cameraRight() - W)),
-    y: clamp(p.y - H / 2 - Math.max(headroom,framing), top, top + Math.max(0, world.h - H)),
+    y: clamp(p.y - H / 2 - Math.max(headroom, framing, gate), top, top + Math.max(0, world.h - H)),
   };
 }
 export function followPlayer() {

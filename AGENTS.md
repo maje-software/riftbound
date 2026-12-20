@@ -86,7 +86,7 @@ Decisions that are easy to undo by mistake:
 | Verdant Covenant dungeon | `encounters/dungeon.js` + `encounters/dungeon.draw.js` |
 | The dungeon's entrance: arch, vines, guards' looks | `encounters/gate.draw.js` (place: `DUNGEON_GATE` in `core/constants.js`; its trees and stones: `world/map.js`; guards: `encounters/dungeon.js`) |
 | How hard all bosses hit, how fast their shots fly | `BOSS_DAMAGE`, `BOSS_SHOT_SPEED` in `core/constants.js` |
-| The raid: The Cleansing Maw, Seraphel | `encounters/maw.js` + `encounters/maw.draw.js` (its halls: `world/sanctuary.js`; door: `MAW_GATE` in `core/constants.js`) |
+| The raid: The Cleansing Maw, Seraphel | `encounters/maw.js` + `encounters/maw.draw.js` (its halls: `world/sanctuary.js`; door: `MAW_GATE` in `core/constants.js`). The exterior uses `choir-nave.webp`, `maw-plaza.webp` and the flanking `east-*.webp` plates in public/assets. Keep the portal upright in the scenery pass and the paving on the terrain. |
 | Warning shapes that then strike (circle, cone, line, wave, pool…) | `combat/shapes.js`: `shape({…})`; looks: `render/shapes.js` |
 | Frontier expeditions, Starfall | `encounters/frontier.js` + `encounters/frontier.draw.js` (the creatures' looks: `encounters/frontierFoes.draw.js`) |
 | The list of all bosses and events, what each can define | `encounters/fights.js`; how they are drawn: `render/encounterArt.js` |

@@ -66,7 +66,7 @@ Updating the relay later: run `fly deploy --ha=false` again after changing `serv
 
 4. **Turn on Pages:** **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 
-5. **Deploy:** **Actions** tab → "Deploy game to GitHub Pages" → **Run workflow** (later, every push to `main` deploys automatically).
+5. **Deploy:** **Actions** tab → "Deploy game to GitHub Pages" → **Run workflow** (later, every push to `main` builds and deploys automatically). Tests run separately on pull requests or under **Actions → Tests → Run workflow**.
    After a minute the game is at `https://YOUR-NAME.github.io/riftbound/`.
 
 ---

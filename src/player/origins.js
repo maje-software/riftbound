@@ -147,7 +147,7 @@ export const CLASS_DEFS = {
     cd: [0.76, 6, 9, 6, 3],
   },
 };
-// Each race has its own looks (render/hero.js: hair, ears, horns, fins, tails…) and its own homeland, where a new
+// Each race has its own looks (render/hero.js: hair, ears, horns, fins…) and its own homeland, where a new
 // character of that race begins (world/homelands.js). hair: the colours a head of hair may have.
 export const RACE_DEFS = {
   human: {
@@ -205,24 +205,13 @@ export const RACE_DEFS = {
     home: 'isle',
     desc: 'Sea-born · +8 vitality, +2 defense, +2 critical chance · begins on Gullrest Isle',
   },
-  vulpin: {
-    name: 'Vulpin',
-    skin: '#d98a4e',
-    hair: ['#b4542a', '#e09a52', '#f3e6d4'],
-    hp: 0,
-    atk: 1,
-    def: 0,
-    crit: 3,
-    home: 'claw',
-    desc: 'Fox-folk · +1 attack, +3 critical chance · begins on the Crooked Claw',
-  },
 };
 export const BODY_DEFS = { male: { name: 'Male' }, female: { name: 'Female' } };
 export function classOf(a = player) {
   return CLASS_DEFS[a.classId] || CLASS_DEFS.warrior;
 }
 export function raceOf(a = player) {
-  return RACE_DEFS[a.raceId] || RACE_DEFS.human;
+  return RACE_DEFS[validRace(a.raceId)];
 }
 export function validClass(v) {
   return Object.hasOwn(CLASS_DEFS, v) ? v : 'warrior';
@@ -238,17 +227,25 @@ export function nameSkills() {
   const d = classOf();
   skills.forEach((s, i) => Object.assign(s, { name: d.names[i], label: d.labels[i], cost: d.cost[i], cd: d.cd[i] }));
 }
-export function refreshAppearance() {
-  player.look = {};
-  for (const [k, v] of Object.entries(gear))
+// Keep the saved-hero preview and the public avatar identical without exposing inventory or stats.
+export function equippedLook(worn) {
+  const look = {};
+  for (const [k, v] of Object.entries(worn))
     if (v)
-      player.look[k] = {
+      look[k] = {
         ...(v.weapon ? { weapon: v.weapon } : {}),
+        ...(v.material ? { material: v.material } : {}),
+        ...(v.gem ? { gem: v.gem } : {}),
+        ...(v.awakened ? { awakened: true } : {}),
         id: v.id,
         name: v.name,
         rarity: v.rarity || 'Common',
         enchant: v.enchant || 0,
       };
+  return look;
+}
+export function refreshAppearance() {
+  player.look = equippedLook(gear);
 }
 // body: 'male' or 'female' (looks only).
 export function chooseOrigin(c, r, lock = false, body, styleCode) {

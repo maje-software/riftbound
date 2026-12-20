@@ -169,8 +169,15 @@
 }
 #originPicker .loomCards {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: clamp(5px, 0.73vh, 9px);
+}
+#originPicker .loomCards button {
+  grid-column: span 2;
+}
+/* Centre the last two lineages beneath the first three. */
+#originPicker .loomCards [data-race]:nth-child(4):nth-last-child(2) {
+  grid-column: 2 / span 2;
 }
 #originPicker button {
   padding: 0;
@@ -821,4 +828,16 @@ body:has(#overlay.atForge:not(.paused):not([style*='none'])) #netBadge {
     }
   }
 }
-#visitorRoster{display:block;box-sizing:border-box;width:100%;margin:0 0 8px;padding:8px;color:#f8db9d;background:#191d27;border:1px solid #947247;font: bold 14px Georgia,serif}
+#visitorRoster {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 8px;
+  color: #f8db9d;
+  background: #191d27;
+  border: 1px solid #947247;
+  font:
+    bold 14px Georgia,
+    serif;
+}

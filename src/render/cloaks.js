@@ -174,6 +174,7 @@ export function cloak(g, b, v) {
     g.translate(drift * 0.5, -0.25 + (end - 13) * 0.32);
     g.transform(1, 0, drift / 38, 1, 0, 0);
     badge(g, b, motif, metal, t);
+    if (v.kit?.cloak?.socket) b.jewel(0, -8, 2.65, v.kit.cloak.gem);
     g.restore();
   }
   g.restore();

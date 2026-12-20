@@ -1,7 +1,6 @@
-// The first tasks of the homelands where the other races begin, the five regions of the Southern Reaches (Thornglade,
-// Cairnmoor, Ashfall Vale, Gullrest Isle, the Crooked Claw). homeland: YOUR PURPOSE shows them to a new hero of that race
-// before Warden Hale's. Anybody may do them. attune: the last one wakes Hearthmere's waystone, the long walk being optional;
-// opens: talking to Sorrel at the end opens the two capitals' waystones, as Hale's last task does. See quests/journey.js.
+// The five Southern Reaches quest chains are open to everyone. A hero's home district sets the suggested chain.
+// Foxholt is neutral, but returning heroes from the Crooked Claw still see Old Russet's tasks first.
+// The last task attunes Hearthmere. Speaking to Sorrel opens the two capitals, as Hale's last task does.
 const SORREL = [
   'Another one from the edges of the map. Good, the cities could use people who didn’t grow up hating each other.',
   'Dawnhold wants to close the Rift and burn it shut. Veilspire wants it kept open, because their dead write back to them. Both are sure the other is mad.',
@@ -205,7 +204,7 @@ export const HOMELAND_TASKS = [
     ['Back across the water already? Sit by the beacon a while.'],
     'tide',
   ),
-  // ---- The Crooked Claw (Vulpin) -----------------------------------------------------------------------------------------------
+  // ---- The Crooked Claw (Foxholt) -----------------------------------------------------------------------------------------------
   {
     id: 'claw1',
     title: 'Trouble in the Traplines',
@@ -214,7 +213,7 @@ export const HOMELAND_TASKS = [
     prologue: true,
     level: 1,
     intro: [
-      'There you are. You were asleep in a pile of leaves, which is the proper way to arrive, I always say.',
+      'You made it round both bends of the Claw. That puts you one up on the last courier.',
       'Something keeps raiding my traplines before I get to them. I’d like my rabbits back, or at least I’d like the raiders gone.',
       'Six of them, anywhere on the Claw. Mind the edges, the sea comes right up.',
     ],
@@ -235,7 +234,7 @@ export const HOMELAND_TASKS = [
       'Five of them, please. Don’t tell the buyers where they come from.',
     ],
     steps: [{ type: 'gather', at: [59100, 40300], spread: 150, count: 5, look: 'acorn', text: 'Gather five copper acorns' }],
-    outro: ['Lovely. Shiny. Expensive.', 'Take my spare hood. The ears fit through the holes.'],
+    outro: ['Lovely. Shiny. Expensive.', 'Take my spare hood. The holes are for ventilation.'],
     reward: { xp: 12, coin: 6, rep: ['foxfire', 150], relic: ['head', 'Russet’s Spare Hood', 'Common'] },
   },
   road(

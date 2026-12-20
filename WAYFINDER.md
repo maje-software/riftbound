@@ -33,7 +33,7 @@ Scores reflect my judgement after the fixes. Each row has equal weight. The cont
 
 ## Bugs fixed and checks
 
-- **Character return.** A Vulpin Ranger born at Foxholt loaded at Emberwatch. Continue now uses a nearby attuned waystone following the existing faction and dungeon entrance rules. Vesperra uses Bellhaven docks. Old heroes without a checkpoint fall back to their own homeland. Live fights and projectiles reset.
+- **Character return.** A Ranger from Foxholt loaded at Emberwatch. Continue now uses a nearby attuned waystone following the existing faction and dungeon entrance rules. Vesperra uses Bellhaven docks. Old heroes without a checkpoint fall back to their own homeland. Heroes from Foxholt keep that camp after the switch to Human. Live fights and projectiles reset.
 - **Broken imports.** A save with a null inventory entry replaced a working campaign. The importer now checks item, skill, progress and avatar data before writing. It asks before replacing an active slot. A stale browser tab refuses to overwrite a different save. A failed restore disables autosaving for that session.
 - **Closing while paused.** Escape suspended the flag used by the final save. Paused sessions now save on hide or exit. Reloading a saved hero protects that snapshot from the outgoing page.
 - **Fog of war.** Older exports omitted chart data. New saves carry discovered cells on all four charts. A new grid cell only updates fresh areas of the fog texture. Debug reveal stays temporary. An older export cannot reconstruct exploration that was never recorded in it.

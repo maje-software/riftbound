@@ -244,7 +244,7 @@ const PAGES = {
             );
           })
           .join('') +
-        '<h3>Standing with the peoples of the world</h3><p>Besides the war, seven peoples remember what you do for them: the homelands where each race begins, and Hearthmere. Their tasks raise your standing (kills in a homeland do too, a little, up to Honored), and each has a quartermaster whose better wares open at Friendly, Honored, Revered and Exalted.</p>' +
+        '<h3>Standing with the peoples of the world</h3><p>Seven factions remember what you do for them, including the five starting camps, the Foxholt Lodge and Hearthmere. Their tasks raise your standing (kills in a homeland do too, a little, up to Honored), and each has a quartermaster whose better wares open at Friendly, Honored, Revered and Exalted.</p>' +
         `<table class="guideTable"><tr><th>People</th><th>Home</th><th>Standing</th><th>Quartermaster</th></tr>${Object.entries(
           STANDING,
         )

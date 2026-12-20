@@ -155,7 +155,9 @@ Decisions that are easy to undo by mistake:
 | The snow mountain | `render/mountain.js` (place and solid outline: `world/map.js`) |
 | Painted scenery, ground textures and props | `render/landscape.js` |
 | Ground pigments and background texture generation | `render/terrain.js` / `render/terrain.worker.js` |
-| Animated hero rigs, armour and class weapons | `render/hero.js` |
+| Animated hero rigs and equipment | `render/hero.js`, `render/wardrobe.js`, `render/limbs.js` |
+| Equipment materials and weapon profiles | `render/livery.js`, `render/heldWeapons.js`, `render/classKit.js`, `render/castArt.js` |
+| The equipment preview and matching HUD portraits | `ui/ribbon.js`, `ui/medallions.js`. Keep portraits, `ui/atelier.js` and field actors on the same public `equippedLook` snapshot from `player/origins.js`. Never use the local bag to dress a guest. |
 | Grounded foot contacts, inertia, banking, recoil and the two-bone reach solver | `render/kinematics.js`, `render/gesture.js` |
 | Six Matriarch wing silhouettes, flight strokes and cosmetic trim | `render/pinions.js`, `render/players.js`. The Graphics option is viewer-local. Remote heroes send only three appearance bits. |
 | Animated wolves, brutes, archers, undead and fiends | `render/wildlings.js` |
@@ -318,7 +320,7 @@ While working, run only what you touched (these need `npm run dev`, and the ones
 | Interface | `npm run smoke` |
 
 - **Golden replay:** a bot plays a fixed scenario and the state must match a recording. If it fails after a refactor, you broke something. Only if the gameplay change is *intended*, re-record with `-- --record` on both replay commands and say so in the commit.
-- Pushing to `main` publishes the game if all tests pass on GitHub. Don't push unless asked.
+- Pushing to `main` builds and publishes the game directly. Pull-request and manual tests run separately. Don't push unless asked.
 
 ## World facts
 
@@ -339,13 +341,14 @@ the gate on land via `freeSpot()` in `world/passes.js`, and trees hidden near it
 **The coast and districts:** the sea may reach `SEA_REACH` into the map; the gulfs and capes per edge are listed in `world/relief.js`. `world/passes.js` keeps the coast back from cities, banners, roads and
 quest places (its `keep` list; `coast: false` entries only keep mountains off) and moves chests, lore stones and cows the sea took back ashore. Districts (Emberwatch, Saltwind Strand, Briarfall) are
 named ovals inside biomes (`districtAt(x, y)`, `districts` in `world/relief.js`): own name on screen, own music if `audio/music.js` has a theme with its id, and a quest `kill` step can `match` one.
-**Races and homelands:** six races (`RACE_DEFS` in `player/origins.js`), each with a male and a female body (`bodyId`, drawn in `render/hero.js`) and a `home`.
+**Races and homelands:** five races (`RACE_DEFS` in `player/origins.js`), each with a male and a female body (`bodyId`, drawn in `render/hero.js`) and a `home`.
 A new hero wakes there (`startAtHomeland()`, `world/homelands.js`): humans at Emberwatch, the others at the camp of their own region of the Southern Reaches
-(a level-1 district: the Thorn Circle, Wintercairn, Smokehollow, Gullrest Landing, Foxholt), each with an elder and three tasks that end at Sorrel in Hearthmere
+(a level-1 district: the Thorn Circle, Wintercairn, Smokehollow and Gullrest Landing), each with an elder and three tasks that end at Sorrel in Hearthmere
 (the last one wakes Hearthmere's waystone, `attune:`, as the walk is long). Gullrest Isle and the Crooked Claw are `isles` in
 `world/relief.js`: outlines that stay dry land wherever the sea reaches (`onIsle`); their land is the world's own ground drawn again inside
 the outline over the sea (`drawIsleLand()`, `render/homelands.js`), so its colours come from `southGround()` and the Claw's
-ground runs into Thornglade's. The island is reached by the ferry (E at a jetty). A district's `level` sets its
+ground runs into Thornglade's. The island is reached by the ferry (E at a jetty). Foxholt is a neutral settlement.
+The campaign decoder maps retired Vulpin heroes to Human, replaces race bonuses once and keeps `homeDistrict` for the original route and pre-atlas exploration. A district's `level` sets its
 creatures' level (elsewhere `wildScale` in `enemies/mobs.js`). Each homeland is also a faction with reputation (`player/standing.js`; kills anywhere in its
 region count), and its elder keeps the faction's stores.
 **Before a side is chosen** the purpose panel shows the first unfinished `prologue` quest of the hero's own homeland (`homeland:`; none means Emberwatch, Warden Hale). XP per level: `xpToNext()` in `player/progress.js`.
@@ -454,9 +457,14 @@ Anything placed on the map must pass `landClear()` (`world/city.js`): not in wat
 - `world/aerie.js` owns cave geometry. `encounters/wyrm.js` coordinates the trials and the dragon. `encounters/wyrm.draw.js`, `render/furnace.js` and `render/bellCaves.js` display the encounter, the arena and the caves.
 - `render/worldChart.js` joins the two shores with a separate coordinate transform per chart. `render/reliefInk.js` draws ridge relief. `render/voyage.js` runs the travelling player's local crossing after the authoritative transfer.
 - `ui/armillary.js` reads campaign time and routes screen-edge pointers into the scouting camera. `render/drift.js` keeps the weather on stable planes while the viewport changes.
-- Keep the host and guests on the same world revision (`emberfall-3`). Underroads shafts and open chasms share the landing check in `player/precipice.js`. Do not allow queued travel during a fall. Test with `tests/underpit.mjs` and `tests/fall-travel.mjs`.
+- Keep the host and guests on the same world revision (`emberfall-4`). Underroads shafts and open chasms share the landing check in `player/precipice.js`. Do not allow queued travel during a fall. Test with `tests/underpit.mjs` and `tests/fall-travel.mjs`.
 - Use `onBellFloor` for combat, encounter scaling and rewards. A hero must be entirely inside the painted ring. With the development server running, use `node tests/vaelrath-play.mjs http://localhost:5173/ --matrix` to run geared level-60 heroes of all six classes and a stationary control. The regular suite runs the Ranger case.
 - A moving Shift press starts a dash immediately. Stationary Shift can still modify the atlas controls. In solo play only the out-of-combat refund countdown advances in the paused talent panel. See `tests/vault-leap.mjs` and `tests/wardrobe.mjs`.
+
+### Heraldry
+
+- Run `npm test -- heraldry` after changing an outfit or silhouette. It checks the five races in both bodies across all six classes, front and rear, in starter clothes and class sets. It also exercises all eleven slots and checks for stale finishes after a gem or weapon change.
+- Keep the terrain contact points and weapon grip in sync with the pose. Use `tests/living-rig.mjs` for stride, flight and skill checks. The leg slot controls the greaves and boots.
 
 ### Frontier camps and world layers
 

@@ -12,7 +12,7 @@ try {
     await p.goto(base + '?manual=1&seed=12345');
     await p.waitForSelector('[data-class=ranger]', { timeout: 60000 });
     await p.click('[data-class=ranger]');
-    await p.click('[data-race=vulpin]');
+    await p.click('[data-race=sylvan]');
     await startCampaign(p);
     const result = await p.evaluate(async () => {
       const D = window.__riftboundDebug;

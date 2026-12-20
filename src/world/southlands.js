@@ -112,7 +112,7 @@ const REACHES = {
         'A ridge of rock curled up like a fox asleep. Old Russet’s father said a giant lay down here. He said a lot of things.',
       ],
       ['Russet’s Stash', 'Under a flat stone: a tin box, a map that leads back to the tin box, and somebody’s savings.'],
-      ['The Lantern Tree', 'An oak hung with paper lanterns. The Foxfire Kin light one for every cub born on the Claw.'],
+      ['The Lantern Tree', 'An oak hung with paper lanterns. The Foxholt Lodge lights one for every traveller lost at sea.'],
     ],
     outposts: ['First Bend', 'Second Bend', 'Clawtip'],
   },

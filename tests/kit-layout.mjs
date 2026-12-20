@@ -10,7 +10,7 @@ try {
   await page.goto(base + '?manual=1&seed=12345');
   await page.waitForSelector('[data-class=ranger]');
   await page.click('[data-class=ranger]');
-  await page.click('[data-race=vulpin]');
+  await page.click('[data-race=sylvan]');
   await startCampaign(page);
   await page.evaluate(() => {
     window.__riftboundDebug.step(1 / 60, 3);

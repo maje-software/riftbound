@@ -131,7 +131,7 @@ const QUARTERMASTERS = {
     ['mainhand', 'Thorn of the First Tree', { attack: 45, crit: 12 }],
   ],
   cairn: [
-    ['chest', 'Cairnstone Pauldrons', { vitality: 28, defense: 6 }],
+    ['shoulders', 'Cairnstone Pauldrons', { vitality: 28, defense: 6 }],
     ['hands', 'Hearthstone Bracers', { vitality: 18, attack: 14, defense: 6 }],
     ['legs', 'Moorwalker Boots', { vitality: 34, defense: 9, haste: 5 }],
     ['mainhand', 'The Forty-First Winter', { attack: 44, vitality: 30, defense: 8 }],

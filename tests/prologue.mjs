@@ -49,7 +49,7 @@ try {
     localStorage.setItem('riftbound.prologue.seen.v2', '1');
   });
   await p.click('[data-class=ranger]');
-  await p.click('[data-race=vulpin]');
+  await p.click('[data-race=sylvan]');
   await film('step1');
   await p.click('#watchPrologue');
   await playing();
@@ -117,7 +117,7 @@ try {
     let a = __riftboundDebug.peek().player;
     return [a.raceId, a.classId, a.bodyId, localStorage.getItem('riftbound.prologue.seen.v3')];
   });
-  assert.deepEqual(after, ['vulpin', 'ranger', 'female', '1']);
+  assert.deepEqual(after, ['sylvan', 'ranger', 'female', '1']);
   await p.goto(base + '?seed=12345');
   await startCampaign(p);
   await p.waitForFunction(() => document.querySelector('#overlay').style.display === 'none', { timeout: 6000 });

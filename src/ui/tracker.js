@@ -1,6 +1,5 @@
 // Personal log and map targets. Follow live enemies locally and use hunting grounds beyond replication range.
-import { RACE_DEFS } from '../player/origins.js';
-import { ferries } from '../world/homelands.js';
+import { campaignHome, ferries } from '../world/homelands.js';
 import { onIsle } from '../world/relief.js';
 import { bells } from '../world/coast.js';
 import { pilotMark } from '../world/pilots.js';
@@ -36,7 +35,7 @@ const grounds = { march: [68960, 15040], cinder: [9860, 26600], pale: [38240, 14
 // The HUD, journal and starter pin agree on which campaign chapter matters here.
 export function campaignLead() {
   const side = progress().war?.side,
-    home = RACE_DEFS[player.raceId]?.home || 'ember';
+    home = campaignHome();
   return BOOK.find(
     (q) => (side ? q.side === side && q.chapter : q.prologue && (q.homeland || 'ember') === home) && !story().done[q.id],
   );

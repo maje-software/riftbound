@@ -14,8 +14,11 @@ const seals = {
 };
 const cache = new Map();
 export function medallion(el, a, id) {
-  const key = [id, a.raceId, a.bodyId, a.styleCode, a.look?.head?.name, a.look?.shoulders?.name, a.look?.cloak?.name, a.look?.chest?.name].join('.');
-  if (!el || el.dataset.medal === key) return;
+  if (!el) return;
+  // The same named item can change finish on upgrade. The compact render look carries rarity,
+  // weapon form and enchantment too. Never use bag stats or live pose in the portrait key.
+  const key = JSON.stringify([id, a.raceId, a.bodyId, a.styleCode, a.look]);
+  if (el.dataset.medal === key) return;
   el.dataset.medal = key;
   const canvas = stillCanvas(144, 144);
   const g = canvas.getContext('2d'),
@@ -52,9 +55,8 @@ export function emblem(i, id = player.classId, gearColor, badge) {
     key = [id, i, c, badge, player.raceId, player.bodyId].join('.');
   if (cache.has(key)) return cache.get(key);
   const trim =
-    { human: '#efc680', sylvan: '#72edb0', dreadborn: '#ff7454', stonekin: '#c2d0ed', tidekin: '#6ffaff', vulpin: '#ffb45e' }[
-      player.raceId
-    ] || '#ffc96f';
+    { human: '#efc680', sylvan: '#72edb0', dreadborn: '#ff7454', stonekin: '#c2d0ed', tidekin: '#6ffaff' }[player.raceId] ||
+    '#ffc96f';
   const svg = miniature(i, id, c, trim, player.bodyId, badge);
   const url = 'url(data:image/svg+xml,' + encodeURIComponent(svg).replaceAll('(', '%28').replaceAll(')', '%29') + ')';
   cache.set(key, url);

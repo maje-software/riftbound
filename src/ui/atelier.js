@@ -5,6 +5,7 @@ import { CLASS_DEFS, RACE_DEFS, BODY_DEFS, validClass, validRace, validBody } fr
 import { part, alter, styleCount, swatches, validStyle } from '../player/appearance.js';
 import { treesOf } from '../player/talentTrees.js';
 import { paintHero } from '../render/hero.js';
+import { bodies } from '../render/ancestry.js';
 import { emblem, medallion } from './medallions.js';
 const hues = {
   skin: ['Sunlit', 'Ivory', 'Dusk', 'Ember', 'Smoke', 'Midnight'],
@@ -25,7 +26,6 @@ const roots = {
   sylvan: 'Thornglade',
   stonekin: 'Cairnmoor',
   dreadborn: 'Ashfall Vale',
-  vulpin: 'The Crooked Claw',
   tidekin: 'Gullrest Isle',
 };
 const button = (attrs, content) => '<button type="button" ' + attrs + '>' + content + '</button>';
@@ -197,8 +197,8 @@ export function setupAtelier(root, profile, save, traits) {
     accept.hidden = editing;
     back.hidden = start.hidden = !editing;
     if (resume) resume.hidden = editing;
-    const saves=document.querySelector('.titleSaves');
-    if (saves) saves.hidden=editing;
+    const saves = document.querySelector('.titleSaves');
+    if (saves) saves.hidden = editing;
     if (focus) {
       const heading = query(editing ? '.tailor h2' : '.lineage h2');
       heading.tabIndex = -1;
@@ -269,7 +269,12 @@ export function setupAtelier(root, profile, save, traits) {
     model.walkBlend = walking ? 0.88 : 0;
     // Leave clearance for a staff or a backswing on both sides of the dais.
     const left = Math.cos(facing) < 0;
-    const scale = 3.72;
+    // The dais sits 285 units below the canvas top. Keep tall horns and saved helms
+    // in frame through a stride, while preserving the stockier silhouettes.
+    const stature = bodies[model.raceId]?.[1] || 1;
+    const clearance = model.look?.head || model.raceId === 'dreadborn' ? 86 : 78;
+    const wideGrip = model.raceId === 'stonekin' && model.classId === 'shadowstalker';
+    const scale = Math.min(wideGrip ? 3.05 : 3.43, 272 / (clearance * stature));
     const angle = model.classId === 'ranger' ? 0.4 : -0.05;
     g.translate(left ? 10 : -10, 108 - scale * 18);
     g.scale(scale, scale);
@@ -277,7 +282,9 @@ export function setupAtelier(root, profile, save, traits) {
   }
   root.addEventListener('campaignRestored', ({ detail: hero }) => {
     resumed = hero;
-    model.look = hero.look || gear;
+    // Restored campaigns have an equipped render look. Never dress a returning guest
+    // in the local hero's equipment when the host sent only a profile.
+    model.look = hero.visitor ? hero.look || {} : hero.look && Object.keys(hero.look).length ? hero.look : gear;
     profile.classId = validClass(hero.classId);
     profile.raceId = validRace(hero.raceId);
     profile.bodyId = validBody(hero.bodyId);

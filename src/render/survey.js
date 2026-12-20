@@ -2,6 +2,7 @@
 import { worldSeed } from '../core/seed.js';
 import { stillCanvas } from './canvas.js';
 import { player } from '../core/state.js';
+import { progress } from '../player/progress.js';
 import { groundY } from '../world/layers.js';
 import { chartKey, survey } from '../core/scout.js';
 import { mistCoast } from './worldChart.js';
@@ -68,7 +69,11 @@ function shade(frame, cells, zone, reset = true) {
 
 const layers = ['ground', 'sky', 'deep', 'tide'];
 const charts = new Map();
-const chartId = (z) => 'rift.survey.3.' + worldSeed + '.' + player.raceId + '.' + player.classId + '.' + z;
+function chartId(z) {
+  // Keep local charts of migrated heroes separate from humans of the same class and seed.
+  const origin = progress().homeDistrict === 'claw' ? 'vulpin' : player.raceId;
+  return 'rift.survey.3.' + worldSeed + '.' + origin + '.' + player.classId + '.' + z;
+}
 function readCells(z) {
   const id = chartId(z);
   if (!charts.has(id)) {

@@ -5,7 +5,6 @@ const tones = {
   dreadborn: ['#cf585f', '#e6856b', '#ad3146', '#833666', '#936797', '#665591'],
   stonekin: ['#a49cad', '#cec3ad', '#9a7156', '#6f7f8f', '#8f7992', '#565266'],
   tidekin: ['#58c7b6', '#86e6df', '#3aafc3', '#5495ce', '#8683d3', '#437382'],
-  vulpin: ['#e4783d', '#ffa948', '#e8d5ad', '#a04c31', '#837c8b', '#554958'],
 };
 const crests = {
   human: '#663424',
@@ -13,7 +12,6 @@ const crests = {
   dreadborn: '#3d1838',
   stonekin: '#605563',
   tidekin: '#07556f',
-  vulpin: '#aa471c',
 };
 export const trims = ['#b48752', '#e04937', '#589b4a', '#39acb1', '#6557be', '#d65083'];
 export const coiffures = ['Wind-swept', 'Long plait', 'Topknot', 'Ridge', 'Page cut'];

@@ -34,7 +34,7 @@ try {
 
   const guest = await page(bs[1]);
   await guest.goto(base + relayQ, { waitUntil: 'load' });
-  await guest.click('[data-race=vulpin]');
+  await guest.click('[data-race=sylvan]');
   await guest.click('#playerName', { clickCount: 3 }); await guest.type('#playerName', 'Freja');
   await guest.click('.swatch[data-color="1"]'); // same colour as the host: must get a different one
   await guest.type('#joinCode', 'ab1'); await guest.click('#joinBtn'); await wait(150);
@@ -42,7 +42,7 @@ try {
   await guest.$eval('#joinCode', e => { e.value = ''; }); await guest.type('#joinCode', code.toLowerCase());
   await Promise.all([guest.waitForNavigation({ waitUntil: 'load' }), guest.click('#joinBtn')]);
   await guest.waitForFunction(() => window.__riftboundDebug?.net().status === 'connected', { timeout: 10000 });
-  check(await guest.$eval('[data-race=vulpin]', b => b.getAttribute('aria-pressed') === 'true'), 'guest lost race on navigation');
+  check(await guest.$eval('[data-race=sylvan]', b => b.getAttribute('aria-pressed') === 'true'), 'guest lost race on navigation');
   await startCampaign(guest); await startCampaign(host); await wait(1200);
   for (const p of [host, guest]) check(!(await p.$('#prologue[open]')), 'a cinematic blocked multiplayer');
   const views = await Promise.all([host, guest].map(p => p.evaluate(() => window.__riftboundDebug.peek().slots.map(s => [s.name, s.color]))));

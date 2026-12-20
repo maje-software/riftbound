@@ -4,11 +4,10 @@ const ink = '#171125',
   gold = '#ffdf87';
 export const bodies = {
   human: [1, 1],
-  sylvan: [0.91, 1.075],
-  dreadborn: [1.07, 1.05],
-  stonekin: [1.2, 0.86],
-  tidekin: [0.95, 1.025],
-  vulpin: [0.91, 0.93],
+  sylvan: [0.89, 1.09],
+  dreadborn: [1.095, 1.06],
+  stonekin: [1.22, 0.85],
+  tidekin: [0.94, 1.035],
 };
 // The art below uses only static paths. Cache their curves once, even with four heroes on screen.
 const outlines = new Map();
@@ -48,10 +47,6 @@ const profiles = {
     'M-14 -3Q-12 -14 0 -14Q13 -14 14 -3L13 4 9 10Q2 15 -6 12L-13 6Z',
     'M-13 -3Q-11 -14 0 -14Q12 -14 13 -3Q14 8 1 13Q-12 11 -13 -3Z',
   ],
-  vulpin: [
-    'M-14 -5L-7 -13 9 -12 14 -6 13 1 18 4 12 6 15 9 5 12 0 14 -8 12 -16 8 -12 6 -18 4 -13 0Z',
-    'M-13 -4Q-9 -15 4 -13Q12 -13 13 -3L13 1 16 4 11 5 13 8 1 13 -8 10 -14 7 -11 5 -16 4 -12 0Z',
-  ],
 };
 function ears(g, b, v) {
   const { p, oval, ramp, jewel } = b,
@@ -59,8 +54,7 @@ function ears(g, b, v) {
   for (const s of [-1, 1]) {
     g.save();
     g.scale(s, 1);
-    const flick = Math.sin(t * 2.7 + s) * 0.9,
-      tip = fem ? -19 : -9;
+    const flick = Math.sin(t * 2.7 + s) * 0.9;
     if (race === 'human') {
       oval(12, 1, 3.8, 4.7, ink);
       oval(12, 1, 2.8, 3.6, skin);
@@ -72,51 +66,21 @@ function ears(g, b, v) {
       }
     } else if (race === 'sylvan') {
       g.rotate(fem ? -0.18 : 0.07);
-      p(ramp(11, 2, 13, -10, skin, skin, '#fcdd93'), [8, -4, 17, -6, 28, -14 + flick, 23, -3, 18, 2, 10, 5]);
+      g.rotate(flick * 0.032);
+      path(g, 'M8 -4Q18 -5 29 -15Q22 2 11 5Z', ramp(11, 2, 13, -10, skin, skin, '#fcdd93'));
       p('#632a4694', [11, 0, 16, -3, 25, -11 + flick, 19, -1, 11, 3], null);
       p(gold, [18, -6, 20, -7, 21, -1, 19, 1], ink, 0.65);
+      oval(19, 1.9, 1.1, 2.35, gold);
       jewel(19, 2, 1.75, eye);
       if (fem) jewel(19 + flick, 6, 1.35, gold);
     } else if (race === 'dreadborn') {
       p(ramp(11, -4, 9, 4, skin, '#802342'), fem ? [9, -3, 20, -8, 18, 0, 10, 4] : [10, -4, 22, -4, 17, 3, 10, 5]);
       jewel(16, 2, 1.85, gold);
-    } else if (race === 'vulpin') {
-      const x = (fem ? 16 : 21) + flick + (s === 1 && (t + 0.4) % 3.7 < 0.13 ? 2 : 0),
-        y = fem ? -26 : -21;
-      p(ramp(10, -6, 3, -16, skin, skin, ink), [4, -8, 9, -16, x, y, x - 0.5, -10, 14, 0, 10, -4]);
-      p(cream, [8, -8, x - 1.4, y + 5, x - 2.5, -9, 13, -3, 12, -7, 11, -4], null);
-      p('#c4675a', [12, -8, x - 2, y + 7, x - 3, -9], null);
-      if (fem) jewel(14, -8, 1.35, gold);
-      else p(ink, [x, -15, x - 4, -11, x, -12], null);
     } else if (race === 'tidekin') {
-      p(ramp(10, 2, 16, -12, hair, skin, eye), [
-        8,
-        -5,
-        18,
-        -8,
-        25,
-        tip + flick,
-        23,
-        -6,
-        28,
-        -3,
-        22,
-        0,
-        24,
-        7 + flick,
-        16,
-        5,
-        16,
-        9,
-        10,
-        4,
-      ]);
-      for (const [x, y] of [
-        [22, tip + 4],
-        [26, -3],
-        [21, 4],
-      ])
-        p('#e7fffd98', [11, 0, x, y + flick, 13, 2], null);
+      g.rotate(flick * 0.052 - (fem ? 0.14 : 0));
+      path(g, 'M9 -3Q19 -6 25 -14Q22 -4 29 -1Q22 -1 24 9Q16 5 12 8Z', ramp(11, -3, 13, 10, hair, skin, eye));
+      path(g, 'M12 1Q21 -4 24 -12Q21 -4 19 -2L27 -1L19 1L23 8Q17 2 12 3Z', '#ffffff86', null);
+      path(g, 'M14 0L22 -5L18 -1L25 -1L18 1L21 5Z', '#17285060', null);
       oval(19, -3, 1, 1, cream);
       oval(17, -4, 0.65, 0.65, cream);
       jewel(15, 5, 1.8, gold);
@@ -129,52 +93,70 @@ function ears(g, b, v) {
     g.restore();
   }
 }
+// The lid aperture, iris and brows are independent so a gaze can track without
+// sliding outside the face. Each ancestry retains its profile during blinks.
+const eyeShapes = {
+  human: ['M-4 -1Q-1 -3 4 -2Q4 3 .5 3Q-3 3 -4 -1Z', 'M-4 1Q-4 -3 3.8 -3Q5 2.7 .4 3.5Q-3 3.6 -4 1Z'],
+  sylvan: ['M-4 0Q-2 -2 4.7 -3Q3.5 2 .5 2.5Q-3 3 -4 0Z', 'M-4 .7Q-3 -2 5 -4Q4 2.6 .3 3Q-3 3 -4 .7Z'],
+  dreadborn: ['M-4 -.6L4.5 -3.2L3.6 .7L1 2.5Q-2 3 -4 -.6Z', 'M-4 0Q-2 -2 4.6 -4Q4 3 -.1 3Q-3 3 -4 0Z'],
+  stonekin: ['M-4 -.65L4 -1.5L3.5 1L1 2.5L-2 2Z', 'M-4 0Q-2 -3 4 -2.7Q4 3 .5 3.1Q-3 3 -4 0Z'],
+  tidekin: ['M-4 -.5Q-1 -3.8 4 -2.2Q5 3 0 3.3Q-3.8 3 -4 -.5Z', 'M-4 0Q-2 -4 4 -3.5Q5.1 3.5 .4 3.9Q-3.6 3.7 -4 0Z'],
+};
 function gaze(g, b, v, s) {
-  const { fem, eye, turn, hair, t, race } = v,
-    { p, oval } = b;
-  const wide = race === 'vulpin' || race === 'tidekin',
-    solid = race === 'stonekin',
-    slant = race === 'sylvan' || race === 'dreadborn';
-  // Offset live blinks by hairstyle. Keep the still frame used for reduced motion
-  // in the creator clear of a blink, including after changing a marking or turning.
+  const { fem, eye, turn, hair, t, race, rig } = v,
+    { p, oval, ramp } = b;
+  const solid = race === 'stonekin',
+    born = race === 'dreadborn',
+    sea = race === 'tidekin',
+    elf = race === 'sylvan';
   const phase = v.a.posedForPortrait ? 0 : turn * 0.18 + v.cut * 0.37 + v.mark * 0.69;
   const tick = (t + phase) % 4.66;
   const blink =
-    v.rig.hit > 0.32 ? 0.09 : v.swing > 0 || v.a.portraitStill ? 1 : 1 - Math.max(0, 1 - Math.abs(tick - 3.61) / 0.084);
+    rig.hit > 0.32 ? 0.09 : v.swing > 0 || v.a.portraitStill ? 1 : 1 - Math.max(0, 1 - Math.abs(tick - 3.61) / 0.087);
   g.save();
-  g.translate(5.48 + (solid ? 0.48 : 0), 0.12);
-  if (slant) g.rotate(-0.12);
-  if (race === 'tidekin') g.scale(1, 1.06);
-  if (race === 'vulpin') g.rotate(-0.095);
-  if (solid && !fem) g.scale(1.05, 0.9);
-  g.scale((wide ? 1.05 : 1) * (1 - s * turn * 0.058), solid ? 1.08 : 1);
+  g.translate(solid ? 6.08 : sea ? 5.73 : 5.45, 0.48);
+  g.scale((sea ? 1.06 : 1) * (1 - s * turn * 0.075), 1);
+  const shape = (eyeShapes[race] || eyeShapes.human)[+fem];
   g.save();
-  g.translate(0, (1 - blink) * 0.6);
-  g.scale(1, Math.max(0.09, blink));
-  const white = fem
-    ? 'M-4 1C-4 -2 -2 -4.2 3.9 -3.7Q5 3.5 .5 4Q-3.2 4.2 -4 1Z'
-    : 'M-4.2 -.8Q-.3 -3.2 4 -2.6L4 -.2Q3.8 3.6 .1 3.6Q-3.5 3.6 -4.2 -.8Z';
-  const mask = path(g, white, cream, ink, 1.05);
+  g.translate(0, (1 - blink) * 0.7);
+  g.scale(1, Math.max(0.08, blink) * (1 - 0.09 * rig.focus));
+  const mask = path(g, shape, born ? '#402036' : sea ? '#d3fff4' : cream, ink, 1.04);
   g.save();
   g.clip(mask);
-  const x = s * (turn * (0.72 + 0.78 * v.rig.focus) + v.rig.look * 1.6) - 0.2;
-  g.translate(0, 0.82 * v.rig.focus * Math.sin(v.rig.face));
-  oval(x, 0, 3, 4, ink);
-  oval(x, 0.3, 2.61, 3.45, eye);
-  oval(x, -0.7, race === 'vulpin' || race === 'dreadborn' ? 1.24 : 1.78, 2.76, ink);
-  oval(x - 0.75, -1.25, fem ? 1.12 : 0.93, 1, '#fff');
-  oval(x + 1, 1.65, 0.57, 0.48, '#fffac9');
+  const x = s * (turn * (0.7 + 0.77 * rig.focus) + rig.look * 1.45) - 0.18;
+  g.translate(x, 0.74 * rig.focus * Math.sin(rig.face));
+  const w = solid && !fem ? 2.35 : sea ? 3.12 : 2.85;
+  oval(0, 0, w, 3.88, born ? eye : ink);
+  oval(0, 0.26, w - 0.45, 3.25, ramp(0, -2, 0, 5.6, ink, eye, eye, '#fffbc7'));
+  if (solid) p(ink, [0, -2.7, 1.53, 0, 0, 2.21, -1.55, 0], null);
+  else oval(0, -0.52, born ? 0.79 : elf ? 1.11 : sea ? 1.76 : 1.43, 2.27, ink);
+  path(g, 'M-6 -5L6 -5L6 -1Q0 -2 -6 .8Z', '#1e092d4a', null);
+  oval(-s * 0.96, -0.92, fem ? 0.93 : 0.74, 0.81, '#fffbea');
+  oval(s * 0.81, 1.57, 0.49, 0.41, '#fff9d3');
   g.restore();
-  if (fem) {
-    path(g, 'M-4.3 1Q-4 -4.8 2.4 -4.6L5.6 -5 4.2 -3.4 6.2 -3.6 4 -1.3Q4 -3.6 2.4 -3.1Q-3.3 -3.1 -4.3 1Z', ink, null);
-  } else path(g, 'M-4.3 -.4Q.1 -3 4.3 -2.1L5.2 -3.2Q1.3 -4 -4.4 -1.8Z', ink, null);
+  path(
+    g,
+    fem
+      ? 'M-4 1Q-3.3 -4 4 -4L5.8 -5L4.5 -3L6 -3L4 -1.3Q2 -3.5 -4 1Z'
+      : solid
+        ? 'M-4 -2L5 -2L4 -.9L-4 -.3Z'
+        : 'M-4 -.6Q-2 -2 4 -3L5 -3.7L4 -2Q-1 -1.9 -4 .2Z',
+    ink,
+    null,
+  );
   g.restore();
-  const arch = (s < 0 ? 1 : 0) * (v.swing ? 0 : 0.75) + Math.sin(t * 2 + s) * 0.15;
-  g.translate(0, v.swing * 0.89 - arch - (fem ? 0 : 0.35));
-  if (fem) path(g, 'M-4.9 -3.5Q-1.6 -7.5 2.2 -6.7L4.6 -5.8Q-.6 -6.5 -4 -3.2Z', ink, null);
+  const lift = (s < 0 ? 1 : 0) * (v.swing ? 0 : 0.55) + Math.sin(t * 2 + s) * 0.15;
+  g.translate(0, v.swing * 0.81 - lift);
+  if (fem) path(g, born ? 'M-4 -2Q-1 -6 5 -7L0 -5L-4 -1Z' : 'M-4 -3.2Q-1 -7 4 -5Q0 -5 -4 -2.5Z', ink, null);
   else {
-    p(hair, [-4.26, -2.15, -4.75, -4.2, 0.6, -6.1, 4.4, -5.8, 5.55, -4.4, 1, -4.1], ink, 0.74);
-    p('#fff4bd70', [-3.7, -4.4, 1.4, -5.7, 3.5, -5, -0.8, -5], null);
+    path(
+      g,
+      solid ? 'M-5 -1L-5 -4L1 -5L6 -4L4 -2Z' : 'M-4 -1.6L-4.6 -3.7Q1 -6 5 -5L3 -4L5 -3.4Q1 -4 -4 -1.6Z',
+      hair,
+      ink,
+      0.73,
+    );
+    p('#fff2bc76', [-3.7, -3.5, 1, -4.7, 3, -4.5, -2.7, -3], null);
   }
   g.restore();
 }
@@ -182,7 +164,6 @@ function expression(g, b, v) {
   const { p, oval, ramp, jewel } = b,
     { fem, turn, race, eye, mark, hair } = v;
   const stone = race === 'stonekin',
-    fox = race === 'vulpin',
     born = race === 'dreadborn';
   g.save();
   g.translate(turn * 1.32, 0.2);
@@ -193,27 +174,35 @@ function expression(g, b, v) {
     path(g, 'M-10 6L-9 9L-6 10L-5 9Z', '#fff7e855', null);
   }
   if (stone && !fem) {
-    path(g, 'M-15 1L-9 5L-4 6L0 5L6 6L14 1L13 13L7 12L1 19L-4 15L-11 16Z', ramp(-11, 4, 4, 15, hair, hair, ink), ink, 0.95);
+    path(
+      g,
+      'M-15 1L-8 5L-4 6L0 5L7 6L14 1L15 9L12 14L9 12L7 17L4 16L0 20L-5 16L-9 17L-10 13L-13 14L-15 8Z',
+      ramp(-11, 4, 4, 15, hair, hair, ink),
+      ink,
+      0.95,
+    );
+    for (const side of [-1, 1]) {
+      g.save();
+      g.scale(side, 1);
+      path(g, 'M5 7L10 7L14 3L12 9L10 8L8 14Z', '#2413229a', null);
+      path(g, 'M6 11L11 9L11 11L8 13Z', gold, ink, 0.64);
+      g.restore();
+    }
     p('#fff2de58', [-13, 5, -6, 9, -10, 9, -9, 13], null);
     p('#00000045', [4, 10, 8, 8, 6, 12, 1, 16], null);
-    jewel(1, 13.8, 2.55, gold);
+    jewel(0, 14.4, 2.45, gold);
   }
   for (const s of [-1, 1]) {
     g.save();
     g.scale(s, 1);
-    if (fox) {
-      path(g, 'M0 7L4 3L12 .5L10 4L15 4.6L9 6L11 8L4 11L0 12Z', cream, null);
-      p('#b140217a', [2, -1, 6, -5, 12, -5, 8, 3, 3, 5], null);
-    } else {
-      p('#51143527', [1, 1, 7, -2, 11, 1, 8, 5, 4, 4], null);
-      p('#fff9c54d', [4, 3, 11, 1, 10, 3, 7, 4], null);
-    }
+    p('#51143527', [1, 1, 7, -2, 11, 1, 8, 5, 4, 4], null);
+    p('#fff9c54d', [4, 3, 11, 1, 10, 3, 7, 4], null);
     if (stone) {
       p('#31194086', [9, 0, 14, -2, 11, 2, 13, 4, 8, 6, 10, 3], null);
       p(eye, [10, -1, 13, -2, 10, 2, 12, 4, 9, 3], null);
     }
     if (born) p('#7e204599', [1, -2, 12, -7, 10, 0, 5, 4], null);
-    if (fem && !fox) oval(8.5, 4.1, 2.85, 1.25, '#eb51646b');
+    if (fem) oval(8.5, 4.1, 2.85, 1.25, '#eb51646b');
     if (mark === 1) p('#b01d37', [2, -1, 3, -3, 12, 1, 11.5, 5.2, 7, 3, 6, 7, 5, 2], null);
     if (mark === 2 || race === 'sylvan') {
       const c = mark === 2 ? cream : '#542933aa';
@@ -226,36 +215,40 @@ function expression(g, b, v) {
     g.restore();
   }
   if (mark === 3) jewel(0, -4, 2.1, eye);
-  if (fox) {
-    oval(0, 7, 6.2, 4, cream);
-    path(g, 'M-3.8 4.8Q-.3 3.2 3.7 4.8L1 7H-1Z', ink, ink, 0.68);
-    p('#fff9', [-2.2, 4.8, 1.2, 4.6, -1.5, 5.6], null);
-    path(g, 'M0 6Q1 8 4 7Q2 9 0 7.8Q-1.7 9 -4 7Q-1 8 0 6Z', ink, null);
+  if (!fem) {
+    const w = stone ? 4 : 2.7;
+    p('#5a163775', [-1, -0.4, 1, 1.8, w, 3.8, 1, 5.25, -w, 4.3], null);
+    p('#ffe7a9aa', [-1, 1.6, 1.1, 1.7, 2.4, 3.7, -1.4, 3], null);
+    p('#3b172d94', [-1.7, 4, 0.3, 4.65, 2.6, 3.95, 0.3, 5.4], null);
   } else {
-    if (!fem) {
-      const w = stone ? 4 : 2.7;
-      p('#5a163775', [-1, -0.4, 1, 1.8, w, 3.8, 1, 5.25, -w, 4.3], null);
-      p('#ffe7a9aa', [-1, 1.6, 1.1, 1.7, 2.4, 3.7, -1.4, 3], null);
-      p('#3b172d94', [-1.7, 4, 0.3, 4.65, 2.6, 3.95, 0.3, 5.4], null);
-    } else {
-      p('#5b193a80', [-0.45, 1.9, 1.55, 3.5, -1.1, 4.3], null);
-      p('#ffe1b0ad', [-0.2, 1.9, 1, 2.9, -1.3, 2.8], null);
-    }
-    if (v.swing > 0.4) {
-      path(g, 'M-3.2 6Q-.5 5.7 3.8 6L2 8L-2 8Z', ink, null);
-      p(cream, [-2, 6.6, 2, 6.6, 1.3, 7.2, -1.5, 7.2], null);
-    } else if (race === 'sylvan') {
-      path(g, 'M-3 6.1Q.3 7.9 4.4 5.7Q2.8 8.7 -.6 7.8Z', ink, null);
-      p('#ffecbeaa', [-1, 8.4, 2, 8.3, 0.5, 9], null);
-    } else if (fem) {
-      path(g, 'M-3.7 6.6Q-.5 7.7 4.4 5.6Q1.1 10 -3.7 6.6Z', '#72223b', ink, 0.45);
-      p('#ffd3a8bb', [-1.1, 8, 2, 7.5, 0.9, 8.33], null);
-    } else {
-      path(g, 'M-4 6Q1 7.3 5.2 5.6Q4.3 9.6 -.5 9Q-3.5 8.6 -4 6Z', ink, null);
-      path(g, 'M-3 6.8Q.2 7.5 4 6.55Q1 8.4 -2 7.8Z', cream, null);
-    }
-    if (born) p(cream, [1.3, 6.9, 3.8, 6.4, 2.5, 9.6], ink, 0.36);
+    p('#5b193a80', [-0.45, 1.9, 1.55, 3.5, -1.1, 4.3], null);
+    p('#ffe1b0ad', [-0.2, 1.9, 1, 2.9, -1.3, 2.8], null);
   }
+  if (v.swing > 0.4) {
+    path(g, 'M-3.2 6Q-.5 5.7 3.8 6L2 9L-2 9Z', ink, null);
+    p(cream, [-2, 6.6, 2, 6.6, 1.3, 7.4, -1.5, 7.4], null);
+  } else if (stone && !fem) {
+    path(g, 'M-9 9Q-6 5 0 6Q6 5 9 9L5 8L3 10L0 8L-4 10L-5 8Z', ramp(0, 5, 0, 5, cream, hair, hair), ink, 0.75);
+  } else if (born) {
+    path(g, 'M-5 6Q-1 8 5 5Q3 10 -1 9Z', ink, null);
+    if (!fem) p(cream, [-4, 6.6, -2.2, 7.3, -2.8, 9], ink, 0.32);
+  } else if (race === 'sylvan') {
+    path(g, 'M-3 6.1Q.3 7.9 4.4 5.7Q2.8 8.7 -.6 7.8Z', ink, null);
+    p('#ffecbeaa', [-1, 8.4, 2, 8.3, 0.5, 9], null);
+  } else if (fem) {
+    path(g, 'M-3.7 6.6Q-.5 7.7 4.4 5.6Q1.1 10 -3.7 6.6Z', race === 'tidekin' ? '#2b4765' : '#8d334a', ink, 0.45);
+    p('#ffd3a8bb', [-1.1, 8, 2, 7.5, 0.9, 8.33], null);
+  } else {
+    path(
+      g,
+      shortBeard ? 'M-4 6Q.1 7.5 5.4 5.5Q2 9 -2 8Z' : 'M-4 6Q1 7.3 5.2 5.6Q4.3 9.6 -.5 9Q-3.5 8.6 -4 6Z',
+      ink,
+      null,
+    );
+    path(g, 'M-3 6.8Q.2 7.5 4 6.55Q1 8.3 -2 7.8Z', cream, null);
+  }
+  if (born) p(cream, [1.3, 6.9, 3.8, 6.4, 2.5, 9.6], ink, 0.36);
+  if (race === 'human' && fem) oval(-5, 5.77, 0.4, 0.42, '#712937');
   g.restore();
 }
 // Each cut has its own rear silhouette as well as a distinct fringe. The swing at the free end
@@ -265,9 +258,53 @@ function locks(g, b, v) {
     { fem, t, run, hair, dye, cut } = v;
   const drift = Math.sin(t * 3) * 1.6 - v.rig.wind * 5 + 4 * v.rig.trailing + run * 1.45 * Math.sin(v.rig.phase - 0.54);
   const shade = ramp(-9, -18, 4, 37, hair, hair, ink);
-  if (cut === 0 && fem) {
+  if (cut === 0 && v.race !== 'human') {
+    // Wind-swept hair follows the local silhouette. Break the symmetry in
+    // motion while keeping the visible length above the player's hands.
+    for (const s of [-1, 1]) {
+      g.save();
+      g.scale(s, 1);
+      g.rotate(-s * drift * 0.022);
+      if (v.race === 'sylvan') {
+        path(
+          g,
+          fem
+            ? 'M6 -12Q18 -14 15 2Q13 15 23 17Q14 19 12 10Q18 22 9 26Q11 15 5 7Z'
+            : 'M5 -12Q14 -12 14 -1L18 11L14 8L13 14L8 7Z',
+          shade,
+        );
+        path(g, fem ? 'M14 -5Q11 10 17 14Q11 12 10 4Z' : 'M11 -4L15 7L12 6Z', '#fff6c766', null);
+      } else if (v.race === 'dreadborn') {
+        path(g, fem ? 'M5 -11Q16 -8 15 4L20 16L16 13L16 21L8 14Z' : 'M4 -11L14 -7L16 2L20 5L15 6L17 13L8 9Z', shade);
+        if (fem) {
+          p(dye, [13, 7, 17, 6, 18, 10, 13, 11], ink, 0.83);
+          p(gold, [15, 7, 17, 7, 16, 9], null);
+        }
+      } else if (v.race === 'stonekin') {
+        if (fem) {
+          oval(12, 5, 6.5, 8.7, ink);
+          oval(12, 5, 5.7, 7.9, shade);
+          path(g, 'M11 12L17 9L20 16L14 21L10 16Z', shade);
+          p(gold, [11, 11, 16, 9, 18, 12, 12, 14], ink, 0.8);
+          jewel(15, 16, 2, v.eye);
+        } else path(g, 'M8 -12L14 -10L18 4L13 1L12 5L8 1Z', shade);
+      } else if (v.race === 'tidekin') {
+        path(
+          g,
+          fem
+            ? 'M6 -7Q18 -7 17 8Q14 21 24 16Q21 25 12 20Q8 16 10 12Q8 18 5 22Z'
+            : 'M5 -6L13 -4Q13 7 17 10L13 8L14 13L9 10Z',
+          shade,
+        );
+        if (fem) path(g, 'M13 1Q12 21 20 19Q11 23 11 12Z', '#97f8f883', null);
+      }
+      g.restore();
+    }
+  }
+  if (cut === 0 && fem && v.race === 'human') {
     g.save();
-    g.translate(-9, -9);
+    g.translate(-8, -9);
+    g.scale(0.91, 0.94);
     g.rotate(0.08 - drift * 0.037);
     path(g, 'M4 -5C-11 -13 -18 0 -14 11Q-10 24 -18 23Q-12 30 -7 21Q-6 31 -14 34C2 32 -4 10 1 9L3 20Q8 13 4 -5Z', shade);
     path(g, 'M-10 3Q-9 -4 -2 -5Q-13 1 -10 13L-13 8L-11 -1Z', '#fff1b840', null);
@@ -276,7 +313,7 @@ function locks(g, b, v) {
     jewel(-5, 0.5, 2, gold);
     g.restore();
   }
-  if (cut === 1 || cut === 4 || (fem && cut === 0)) {
+  if (cut === 1 || cut === 4 || (fem && cut === 0 && v.race === 'human')) {
     for (const s of [-1, 1]) {
       g.save();
       g.scale(s, 1);
@@ -285,12 +322,17 @@ function locks(g, b, v) {
       p(shade, [6, -11, 13, -8, 15, 4, 17, ends - 2, 12, ends - 4, 10, ends, 6, 8]);
       p('#fff0bf38', [11, 1, 13, -2, 15, ends - 4, 12, ends - 7], null);
       if (cut === 1 && (fem || s < 0)) {
-        const length = fem ? 6 : 5;
+        const length = fem ? 5 : 4;
         for (let i = 0; i < length; i++) {
           const x = 13 + i * 0.8,
             y = 6 + 4 * i;
-          p(hair, [x - 4, y - 4, x + 4.5, y - 2, x + 2.5, y + 5, x - 4, y + 2], ink, 0.85);
-          p('#fff2ba66', [x - 3, y - 2, x + 2, y, x - 2, y], null);
+          g.save();
+          g.translate(x, y);
+          g.scale(i % 2 ? -1 : 1, 1);
+          path(g, 'M-3 -3Q2 -4 4 -2Q6 1 1 5Q-5 3 -3 -3Z', hair, ink, 0.86);
+          path(g, 'M-2 -2Q2 -1 2 3L-2 1Z', '#31132c70', null);
+          path(g, 'M-2 -2Q2 -3 3 1L1 -1Z', '#fff2ba8c', null);
+          g.restore();
         }
         jewel(13 + length * 0.8, 5 + length * 4, 2.6, gold);
       }
@@ -339,19 +381,44 @@ const haircuts = [
     'M-13 0L-15 -7Q-12 -16 -1 -15Q12 -16 14 -7L13 2L10 -6L6 -10L2 -7L-4 -10L-11 -6Z',
     'M-13 6Q-17 -6 -11 -12Q0 -17 10 -13Q17 -8 12 8L10 -6L3 -10Q0 -7 -7 -7L-3 -11L-10 -8Z',
   ],
-  ['M-11 -8L-8 -13L-2 -16L6 -14L11 -8L6 -9L1 -4L-5 -10Z', 'M-11 -7L-8 -14L-1 -17L6 -14L12 -8Q6 -10 1 -9Q0 -4 -6 -4L-3 -9Z'],
+  [
+    'M-11 -8L-8 -13L-2 -16L6 -14L11 -8L6 -9L1 -4L-5 -10Z',
+    'M-11 -7L-8 -14L-1 -17L6 -14L12 -8Q6 -10 1 -9Q0 -4 -6 -4L-3 -9Z',
+  ],
   [
     'M-14 9L-17 -4L-12 -14L-1 -17L12 -13L15 -7L14 8L10 4L10 -5L7 -5L5 -9L4 -5L-2 -6L-5 -10L-5 -6L-10 -5L-11 7Z',
     'M-15 12C-21 -5 -13 -17 -2 -17Q15 -19 15 -3L13 12L10 8L10 -5L6 -4L6 -9L2 -4L-1 -5L-1 -9L-4 -5L-10 -4L-11 9Z',
   ],
 ];
+const windSwept = {
+  sylvan: [
+    'M-12 2Q-18 -7 -15 -13L-12 -11Q-12 -16 -18 -20Q-4 -19 1 -15Q5 -20 13 -18Q17 -11 12 1L9 -8Q3 -9 2 -13Q0 -7 -6 -5L-4 -10L-9 -7Z',
+    'M-12 8Q-18 -9 -10 -14Q1 -22 11 -15Q16 -9 12 6L9 -6Q5 -8 3 -13Q-1 -7 -10 -5L-9 4Z',
+  ],
+  dreadborn: [
+    'M-13 1L-15 -8L-10 -10L-10 -19L-5 -15L4 -23L4 -17L12 -17L15 -6L12 2L9 -7L4 -10L0 -5L-6 -10L-10 -7Z',
+    'M-12 9L-14 -10L-7 -17L3 -19L10 -16L14 -10L12 8L10 -5L5 -9L0 -6L4 -12Q0 -9 -9 -6Z',
+  ],
+  stonekin: [
+    'M-15 1L-14 -11L-9 -15L-6 -19L-1 -16L5 -18L13 -13L15 -2L10 -7L2 -8L-3 -6L-7 -8L-10 -7Z',
+    'M-14 8Q-18 -12 -9 -14Q-7 -20 2 -18Q11 -19 13 -11L14 6L10 -6L7 -6L4 -12L1 -7L-2 -11L-7 -5L-10 -4Z',
+  ],
+  tidekin: [
+    'M-12 2L-14 -10Q-8 -22 7 -22L2 -18Q14 -21 16 -11L11 -13L13 3L9 -6Q8 -11 3 -11Q0 -6 -7 -6L-4 -10L-10 -6Z',
+    'M-13 8Q-17 -11 -9 -14Q-7 -20 4 -18Q10 -17 10 -21Q12 -17 8 -16Q18 -12 12 6L9 -5Q2 -5 0 -11Q-3 -6 -10 -5L-10 2Z',
+  ],
+};
 function fringe(g, b, v) {
   const { p, ramp, jewel } = b,
     { cut, hair, t, fem, back } = v;
-  const gloss = ramp(-12, -22, 8, 22, '#ffeda7', hair, hair, ink);
+  const gloss = ramp(-8, -22, 11, back ? 37 : 26, '#ffe2ac', hair, hair, ink);
   g.save();
   g.translate(0, 0.24 * Math.sin(3 * t));
   if (back) {
+    if (cut === 0) {
+      const style = (windSwept[v.race] || haircuts[0])[+fem];
+      path(g, style, gloss);
+    }
     path(
       g,
       fem
@@ -360,13 +427,45 @@ function fringe(g, b, v) {
       gloss,
     );
     path(g, 'M-12 -7Q-4 -16 8 -10Q-3 -13 -4 -9L-5 -11Z', '#ffe3ac55', null);
+    path(
+      g,
+      'M-13 -4Q-8 1 -5 0L-8 -5L-2 -2L-6 -8Q-2 -1 9 -6Q3 -1 0 -2L4 1L8 -1Q5 5 0 7L0 3L-5 7L-4 3L-10 2Z',
+      '#190e334d',
+      null,
+    );
+    path(g, 'M-11 -6L-9 -3L-6 -2L-10 -1Z M-4 -7Q1 -5 6 -8L1 -5Z M7 -6L12 -8L10 -4L9 -5L7 -3Z', '#fff2cf59', null);
+    path(g, 'M-11 3L-6 6L-6 10Z M-4 4L1 7L5 4L0 10Z M6 7L12 2L8 9Z', '#ecd9ac35', null);
     path(g, 'M-12 -1Q-6 10 0 8L4 3L5 10L11 6L7 12L1 10L-4 12Z', '#15062755', null);
     if (cut === 1 || cut === 2 || (fem && cut === 0)) {
       p(v.dye, [-13, -4, -1, 0, 13, -4, 12, -1, 0, 3, -12, -1], ink, 0.78);
       jewel(0, 2, 2.4, gold);
     }
   } else {
-    path(g, haircuts[cut][+fem], gloss, ink, 1.23);
+    const styles = (cut === 0 && windSwept[v.race]) || haircuts[cut];
+    const fringe = path(g, styles[+fem], gloss, ink, 1.23);
+    g.save();
+    g.clip(fringe);
+    path(
+      g,
+      cut === 3
+        ? 'M-9 -13L1 -15L-2 -8L10 -13L2 -3L-11 2Z'
+        : fem
+          ? 'M-16 -8Q-12 -12 -2 -12Q-7 -8 -11 -7Q1 -9 5 -15Q8 -10 17 -7L15 11L-13 8Z'
+          : 'M-19 -11L-12 -6L5 -14L1 -10L15 -12L17 10L-12 12Z',
+      '#1d11315d',
+      null,
+    );
+    path(
+      g,
+      cut === 4
+        ? 'M-11 -12Q0 -17 9 -11L5 -12L3 -10L-5 -12Z'
+        : fem
+          ? 'M-9 -8Q-3 -11 1 -14Q-3 -9 -9 -8Z'
+          : 'M-16 -12L-7 -14L-10 -12L2 -16L-11 -10Z',
+      '#fff5c858',
+      null,
+    );
+    g.restore();
     if (cut === 3) p('#fff5c856', [-6, -11, -1, -15, 4, -12, -1, -13], null);
     else {
       path(
@@ -377,103 +476,249 @@ function fringe(g, b, v) {
       );
       path(g, 'M6 -13L10 -12L13 -9L10 -10L11 -8Z', '#fff6ce40', null);
     }
-    if (fem && (cut === 0 || cut === 4)) {
+    if (fem && (cut === 0 || cut === 4) && v.race === 'human') {
       p(gold, [-14, -5, -13, -10, -9, -9, -11, -6, -9, -3], ink, 0.7);
       jewel(-11.9, -6, 1.62, v.eye);
     }
   }
   g.restore();
 }
-function crown(g, b, v) {
-  const { p, ramp, jewel } = b,
+// These outlines stay visible above or beside headgear in both views.
+function crown(g, b, v, helm) {
+  const { p, ramp, jewel, oval } = b,
     { fem, race, skin, eye, t } = v;
-  if (race === 'human' || race === 'vulpin') return;
   for (const s of [-1, 1]) {
     g.save();
     g.scale(s, 1);
     if (race === 'dreadborn') {
+      // Tall barbed horns or a heavy spiral with a broken ivory tip.
+      const horn = ramp(10, -4, 9, -16, '#48203e', '#87374a', '#cb673f', '#ffe6ad');
       path(
         g,
-        fem ? 'M8 -10C18 -14 13 -19 16 -26L20 -20Q25 -8 12 -4Z' : 'M8 -10L12 -15L20 -14L25 -21L24 -11L19 -5L12 -3Z',
-        ramp(10, -4, 6, -16, '#723446', '#c76a38', '#fff5ba'),
-      );
-      p('#fff3bf99', fem ? [10, -10, 16, -14, 17, -20, 18, -14, 14, -10] : [10, -10, 13, -14, 20, -13, 14, -11], null);
-      p(gold, fem ? [14, -13, 20, -11, 19, -9, 13, -11] : [14, -14, 17, -14, 17, -5, 15, -5], ink, 0.82);
-    } else if (race === 'stonekin') {
-      p(
-        ramp(0, -17, 4, 12, '#fff0ce', skin, ink),
-        fem ? [7, -9, 14, -19, 17, -10, 12, -4] : [4, -10, 11, -16, 18, -10, 12, -4],
+        fem
+          ? 'M10 -8Q18 -15 14 -23L21 -31Q18 -23 22 -18Q24 -9 14 -4Z'
+          : 'M10 -7Q16 -23 24 -17C33 -9 24 -2 20 -7Q27 -9 22 -12Q19 -13 17 -3Z',
+        horn,
         ink,
-        1,
+        1.23,
       );
-      p('#ffffff66', fem ? [14, -17, 13, -6, 9, -9] : [11, -15, 12, -6, 7, -10], null);
-      jewel(12, -8, 1.8, eye);
-    } else {
-      const sea = race === 'tidekin',
-        c = sea ? '#53d8cd' : '#94ce58';
-      g.rotate(Math.sin(t * 2.44 + s) * 0.047);
-      if (fem) {
-        p(c, [8, -9, 9, -16, 13, -21, 14, -11, 10, -8], ink, 0.83);
-        p('#fffee1a6', [10, -10, 12, -18, 12, -11], null);
-      }
-      p(c, [8, -9, 12, -14, 18, -15, 14, -10, 9, -8], ink, 0.83);
-      p(gold, [9, -9, 16, -13, 12, -9], null);
-      if (sea) jewel(11, -9, 1.56, cream);
+      path(g, fem ? 'M16 -23L20 -29Q18 -22 20 -20L17 -18Z' : 'M23 -16Q30 -11 23 -7Q27 -13 21 -14Z', cream, null);
+      path(g, fem ? 'M12 -8L18 -15L17 -11L15 -8Z' : 'M12 -7Q15 -16 21 -16L16 -11L17 -12L16 -9Z', '#ffe49590', null);
+      p(gold, fem ? [14, -13, 21, -15, 21, -12, 14, -10] : [14, -14, 16, -16, 20, -11, 18, -8], ink, 0.64);
+      if (fem) jewel(15, -8, 1.63, eye);
+    } else if (race === 'stonekin') {
+      // Split geodes grow low and broad on the bearded profile.
+      p(
+        ramp(10, -19, 0, 19, cream, skin, ink),
+        fem ? [8, -8, 15, -21, 18, -10, 16, -4, 11, -4] : [8, -8, 12, -15, 20, -12, 17, -4, 12, -4],
+      );
+      p('#ffffff88', fem ? [9, -8, 15, -19, 14, -8] : [10, -9, 12, -14, 18, -12, 14, -10], null);
+      p('#1c182c92', [12, -5, 14, -10, 17, -9, 16, -5], null);
+      jewel(14, -7, 1.48, eye);
+      if (fem) path(g, 'M15 4L19 6L18 13L15 10Z', ramp(16, 4, 0, 10, cream, skin, eye), ink, 0.78);
+    } else if (race === 'sylvan') {
+      g.rotate(Math.sin(t * 2.44 + s) * 0.045);
+      const leaf = ramp(9, -7, 6, -14, '#2a5a3e', '#78b454', '#f4e891');
+      path(g, fem ? 'M10 -8Q6 -18 14 -24Q13 -15 10 -8Z' : 'M9 -8L15 -16L23 -15Q17 -9 9 -8Z', leaf, ink, 0.93);
+      path(g, fem ? 'M10 -8Q12 -16 20 -16Q17 -9 10 -8Z' : 'M10 -8Q15 -11 18 -9L13 -7Z', leaf, ink, 0.76);
+      p('#fffaad', [10, -8, 17, -14, 14, -10], null);
+      if (fem) jewel(11, -9, 1.75, gold);
+    } else if (race === 'tidekin') {
+      g.rotate(Math.sin(t * 3.4 + s) * 0.047);
+      path(
+        g,
+        fem ? 'M10 -6Q11 -19 20 -22L16 -14L21 -15L15 -8Z' : 'M10 -7L16 -17L22 -13L17 -12L19 -9Z',
+        ramp(10, -6, 9, -13, skin, '#3979a5', eye),
+        ink,
+        0.95,
+      );
+      p('#dcfffbaf', [12, -8, 16, -15, 15, -11, 18, -12], null);
+      oval(13, -8, 1.64, 1.65, ink);
+      oval(13, -8, 1.08, 1.11, cream);
+    } else if (fem && helm) {
+      jewel(15 + Math.sin(t * 3) * 0.4, 7, 1.83, eye);
     }
     g.restore();
   }
 }
-// Open visors retain the player's expression, eye colour, marks and ancestry as equipment changes.
+// The silhouette follows training. The material, facings and inlay follow
+// the item, so changing an equipped piece is visible from either direction.
 function helmet(g, b, v, helm) {
-  const { p, oval, ramp, jewel } = b,
-    { mage, ranger, warrior, hemo, necro, stalker, c, trim, light, glint, cloth, back, fem, race, t, run } = v;
-  const metal = ramp(-11, -22, 13, 25, glint, helm, ink),
-    sway = Math.sin(t * 3) * 1.6 - v.rig.wind * 4 + run * 1.9 * Math.sin(v.rig.phase - 0.85);
+  const { p, oval, ramp, jewel } = b;
+  const { mage, ranger, warrior, hemo, necro, stalker, fem, back, t, race, run } = v;
+  const item = v.kit?.head;
+  const rank = item?.rank ?? 2,
+    variant = item?.variant ?? 0;
+  const base = item?.base || helm,
+    shade = item?.shade || ink,
+    light = item?.light || v.glint,
+    rim = item?.rim || v.trim,
+    gem = item?.gem || v.c;
+  const plate = item ? item.material === 'plate' : warrior;
+  const soft = item?.material === 'hide' || item?.material === 'leather';
+  const sway = Math.sin(t * 3) * 0.8 - v.rig.wind * 2 + run * 1.6 * Math.sin(v.rig.phase - 0.85);
+  const rich = rank >= 3,
+    ornate = rank >= 4,
+    relic = rank === 5;
+  const band = rank < 2 ? light : rim;
+  const steel = plate
+    ? ramp(-10, -20, 14, 23, cream, light, base, base, shade)
+    : ramp(-9, -21, 12, 25, light, base, base, shade);
+  const trim = ramp(-10, -16, 14, 15, cream, band, band, shade);
+  const edge = rank ? band : base;
+  const visor = back ? 'M-15 -7L-9 -12L10 -12L15 -7L15 7L9 13L-2 14L-13 10Z' : null;
+  if (visor) path(g, visor, ramp(-8, -11, 10, 25, base, shade, ink));
   if (warrior) {
-    p(
-      ramp(-2, -28, 2, 15, '#ffd457', '#f13722', '#6d0b24'),
-      fem
-        ? [-4, -15, -8, -22, -16, -20, -20 + sway, -7, -24 + sway, 5, -27 + sway, -13, -19, -25, -8, -26, 0, -22, 3, -15]
-        : [2, -17, -3, -25, -13, -27, -20, -25, -27 + sway, -12, -20 + sway, -15, -23 + sway, -8, -13, -10, -7, -20, -1, -16],
-    );
-    p('#ffdb8c99', [-3, -22, -12, -25, -18, -22, -10, -23], null);
-  } else if (ranger) {
-    p(ramp(0, -30, 3, 18, cream, '#e34a22', '#641c36'), [5, -14, 13, -25, 21 + sway, -29, 17, -23, 20, -23, 9, -13]);
-    if (fem) p(cream, [4, -11, 6, -21, 10 + sway, -27, 11, -21, 8, -14], ink, 0.7);
-  }
-  if (back) {
-    path(g, 'M-15 5L-16 -7L-11 -15L1 -20L12 -15L16 -6L15 7L1 14L-12 10Z', metal);
-    p(trim, [-14, 0, 0, 5, 15, -1, 14, 2, 0, 8, -13, 3], ink, 0.7);
-    jewel(0, 5, fem ? 2.8 : 3.6, c);
-    return;
-  }
-  const hood = fem
-    ? 'M-15 12L-17 -2Q-16 -15 0 -22Q18 -16 16 3L14 14L10 7L11 -5L1 -11L-11 -5L-10 8Z'
-    : 'M-14 8L-16 -7L-12 -15L0 -21L12 -15L16 -7L14 8L11 3L11 -5L0 -11L-11 -5L-11 3Z';
-  path(g, hood, metal);
-  p(trim, [-12, -6, 0, -14, 12, -6, 12, -4, 0, -10, -12, -4], ink, 0.85);
-  p('#ffffff9c', [-13, -9, -10, -14, -2, -18, -9, -12], null);
-  if (warrior) {
-    p(ramp(-2, -22, 5, 14, '#fffcc4', gold, '#ac6b2e'), [-4, -17, 0, -23, 4, -17, 1, -8, 0, -5, -2, -9], ink, 0.8);
-  } else if (necro && !hemo) {
-    path(g, 'M-5 -14Q-6 -20 0 -20Q6 -20 5 -14L3 -12L2 -9H-2L-3 -12Z', cream, ink, 0.79);
-    oval(-2.3, -14.4, 1.4, 1.9, ink);
-    oval(2.3, -14.4, 1.4, 1.9, ink);
-  } else {
-    if (mage) p(cream, [-10, -11, -12, -21, -5, -18, 0, -25, 5, -18, 12, -21, 10, -11, 0, -15], ink, 0.9);
-    jewel(0, -14, 3.5, c);
-  }
-  if (stalker) path(g, 'M-12 4L0 2L12 4L8 12L1 15L-8 12Z', ramp(-8, 3, 3, 12, light, cloth, ink), ink, 0.96);
-  for (const s of [-1, 1]) {
-    g.save();
-    g.scale(s, 1);
-    if (warrior) p(trim, fem ? [10, -4, 17, -10, 14, 0, 10, 7] : [10, -5, 17, -8, 15, 1, 11, 4], ink, 0.84);
-    if (hemo || fem) {
-      p(trim, [12, -5, 16, -8, 13, 3], ink, 0.72);
-      jewel(13 + sway * 0.17, 5, 1.9, c);
+    if (rank > 0) {
+      g.save();
+      g.translate(0, -17);
+      g.rotate(0.08 * sway);
+      const plume = rank < 2 ? base : rank < 4 ? v.dye : gem;
+      const silk = ramp(-7, -10, 4, 20, cream, plume, plume, ink);
+      if (rich) {
+        path(
+          g,
+          fem
+            ? 'M3 1C0 -16 -26 -17 -24 -2Q-22 6 -27 12Q-17 8 -17 2Q-17 6 -14 8Q-16 -11 -3 3Z'
+            : 'M4 0Q4 -9 -10 -12L-7 -9Q-19 -14 -27 -5L-21 -6L-27 0L-16 -1L-18 2Q-7 -5 -2 3Z',
+          silk,
+        );
+        path(g, 'M0 -4Q-7 -13 -20 -7Q-11 -9 -6 -5L-10 -8Z', '#fff1c085', null);
+        if (relic) path(g, 'M-1 -5Q-8 -14 -16 -12L-12 -15L-24 -11Q-9 -21 1 -7Z', trim, ink, 0.76);
+      } else path(g, 'M-3 1Q-6 -8 -14 -7L-11 -9L-19 -8Q-9 -14 3 0Z', silk);
+      g.restore();
     }
-    if (necro && !hemo && race !== 'dreadborn' && race !== 'vulpin')
-      p(ramp(8, -5, 6, -18, '#6f502f', '#ffe3ac', cream), [10, -8, 17, -14, 19, -23, 22, -13, 18, -8, 13, -6]);
+    path(
+      g,
+      back
+        ? 'M-16 7L-16 -6Q-15 -19 0 -20Q16 -19 16 -5L16 8L0 12Z'
+        : fem
+          ? 'M-15 7L-16 -6Q-15 -19 0 -20Q16 -19 16 -5L15 7L12 4L11 -5L1 -9L-11 -6L-11 3Z'
+          : 'M-16 7L-16 -7Q-14 -20 1 -20Q16 -18 16 -5L16 7L10 5L11 -5L0 -9L-11 -5L-10 5Z',
+      steel,
+    );
+    path(g, 'M-14 -9Q-10 -19 3 -18Q-7 -17 -9 -12L-8 -15Z', '#fffbe897', null);
+    path(g, 'M5 -17Q15 -14 14 -7L8 -11L11 -11Z', '#10133057', null);
+    if (rank > 0) path(g, 'M-4 -19L0 -22L4 -19L2 -10L-2 -10Z', trim, ink, 0.88);
+    path(g, 'M-15 -8L-2 -13L0 -11L3 -13L15 -8L13 -5L0 -9L-14 -5Z', trim, ink, 0.83);
+    if (!back) {
+      for (const s of [-1, 1]) {
+        g.save();
+        g.scale(s, 1);
+        path(g, fem ? 'M11 -5L16 -6L16 0L10 9L12 0Z' : 'M11 -5L16 -5L16 4L9 10L10 5L12 2Z', steel, ink, 0.93);
+        p(edge, [14, -4, 15, 0, 11, 6], null);
+        if (ornate) path(g, 'M12 -6L17 -15L18 -9L21 -12L18 -5L13 -3Z', trim, ink, 0.93);
+        g.restore();
+      }
+      path(g, variant === 1 ? 'M-4 -12L0 -16L4 -12L1 -7L0 -2L-2 -8Z' : 'M-4 -12L0 -16L4 -12L0 -6Z', trim, ink, 0.81);
+    }
+  } else if (ranger) {
+    // Folded leather bycocket. Its longer brim turns up on one side.
+    path(g, 'M-16 -4Q-10 -18 -2 -19Q8 -22 19 -19L15 -17L22 -15Q14 -13 15 -4L-2 -10Z', steel);
+    if (rank > 0) {
+      g.save();
+      g.rotate(0.044 * sway);
+      const feather = ramp(8, -10, 13, -20, shade, rank < 3 ? v.dye : gem, cream);
+      path(
+        g,
+        rich
+          ? 'M5 -12Q8 -23 17 -23L15 -25Q21 -25 26 -31Q24 -20 19 -19L22 -20Q19 -15 5 -12Z'
+          : 'M6 -13Q12 -23 21 -24Q19 -16 6 -13Z',
+        feather,
+        ink,
+        0.9,
+      );
+      p(cream, [5, -12, 15, -20, 20, -22, 10, -15], null);
+      if (ornate) path(g, 'M6 -12Q5 -23 9 -25L9 -22L13 -30L14 -22L10 -17Z', trim, ink, 0.86);
+      g.restore();
+    }
+    path(g, 'M-12 -11Q-1 -16 14 -14L15 -9L-12 -6Z', rank ? trim : shade, ink, 0.8);
+    path(g, 'M-20 -6Q-11 -12 0 -12Q16 -6 19 -11L16 -3Q7 -4 1 -8Q-10 -4 -20 -6Z', steel);
+    path(g, 'M-18 -6L-2 -11L6 -9L0 -9Z', edge, null);
+    if (rank >= 2) jewel(7, -12, rich ? 2.54 : 1.83, gem);
+  } else if (mage) {
+    // An intentionally off-centre, floppy cap opens to a wide brim.
+    path(
+      g,
+      rich ? 'M-15 -9Q-6 -19 -2 -28L9 -32L20 -24L9 -25Q10 -17 16 -10Z' : 'M-15 -8Q-6 -27 10 -23L18 -18Q10 -18 15 -10Z',
+      steel,
+    );
+    if (rich) {
+      path(g, 'M-1 -25L9 -31L17 -26L7 -28L4 -22Z', '#fff9c45b', null);
+      oval(19, -23, 1.8, 2, ink);
+      jewel(19 + sway, -20, 1.88, gem);
+    }
+    path(g, 'M-11 -14Q-4 -18 11 -16L14 -10L-13 -8Z', trim, ink, 0.91);
+    path(g, 'M-23 -8Q-7 -14 3 -12Q16 -8 22 -10Q19 -2 10 -5L1 -8Q-16 -2 -23 -8Z', steel);
+    path(g, 'M-21 -8Q-8 -13 7 -10L-3 -10Z', edge, null);
+    if (ornate) path(g, 'M-8 -14L-13 -21L-6 -18L0 -23L7 -17L11 -20L8 -13Z', trim, ink, 0.95);
+  } else if (hemo) {
+    // Bloodward coronet. A cut garnet hangs above the wearer's brow.
+    path(g, 'M-14 7L-17 -4Q-15 -18 -2 -18Q13 -19 16 -7L15 8L10 3L11 -6L3 -10Q-3 -7 -11 -5L-11 4Z', steel);
+    for (const s of [-1, 1]) {
+      g.save();
+      g.scale(s, 1);
+      path(g, rich ? 'M-1 -10Q5 -21 13 -24L9 -16L17 -19Q12 -10 1 -8Z' : 'M-1 -10Q6 -16 15 -14L10 -8Z', trim, ink, 0.92);
+      path(g, 'M3 -10Q6 -15 12 -16L8 -12Z', base, null);
+      if (rich) jewel(15 + sway * 0.4, 4, fem ? 2.1 : 1.6, gem);
+      g.restore();
+    }
+    path(g, ornate ? 'M-5 -13L0 -26L5 -13L0 -7Z' : 'M-5 -13L0 -18L5 -13L0 -7Z', trim, ink, 0.91);
+    path(g, 'M0 -18Q-6 -10 0 -9Q6 -10 0 -18Z', rank < 2 ? base : gem, ink, 0.75);
+    oval(-0.75, -12, 0.68, 1.08, cream);
+  } else {
+    // Wraith and shadow hoods share a cowl, but differ in profile and closure.
+    const hood = necro
+      ? 'M-16 10L-17 -6Q-15 -20 1 -25Q18 -18 17 -4L16 10L11 4L11 -5L0 -10L-11 -5L-11 5Z'
+      : fem
+        ? 'M-15 10Q-22 -17 -2 -20L11 -17Q19 -10 15 10L11 3L11 -5L0 -9L-12 -5L-10 5Z'
+        : 'M-16 7L-17 -6Q-14 -23 6 -20Q16 -17 17 -4L15 9L10 3L11 -5L0 -9L-11 -6L-11 4Z';
+    path(g, hood, steel);
+    path(g, 'M-14 -6Q-10 -17 0 -18L-5 -15L-5 -12L-9 -12Z', '#ffebce61', null);
+    path(g, 'M11 -12L14 -9L14 2L12 -6L5 -13Z', '#190d304d', null);
+    if (rank) path(g, 'M-13 -6L0 -13L13 -6L11 -5L0 -10L-11 -5Z', trim, ink, 0.62);
+    if (necro && rank) {
+      if (rich && race !== 'dreadborn')
+        for (const s of [-1, 1]) {
+          g.save();
+          g.scale(s, 1);
+          path(g, 'M9 -11Q17 -13 18 -24Q24 -11 11 -7Z', ramp(12, -8, 6, -14, shade, rim, cream), ink, 0.84);
+          p(ink, [15, -13, 19, -14, 17, -12], null);
+          g.restore();
+        }
+      path(g, 'M-5 -14Q-6 -20 0 -20Q6 -20 5 -14L3 -12L2 -9H-2L-3 -12Z', cream, ink, 0.85);
+      oval(-2, -14.5, 1.54, 1.77, ink);
+      oval(2, -14.5, 1.54, 1.77, ink);
+      if (ornate) for (const x of [-2, 2]) oval(x, -14.5, 0.81, 0.9, gem);
+      p(ink, [0, -13, 1, -11, -1, -11], null);
+    }
+    if (stalker && !back) {
+      path(g, 'M-13 3L-5 5L0 2L6 5L13 3L10 10L2 15L-7 13Z', ramp(-5, 3, 5, 12, base, shade, ink), ink, 0.95);
+      path(g, 'M-11 5L0 3L9 6L1 5L-4 8L-1 5Z', light, null);
+      path(g, 'M-7 9L1 7L8 10L2 9L-3 12Z', '#72498473', null);
+      if (ornate) p(rim, [-5, 8, 0, 11, 6, 8, 1, 13], null);
+    }
+  }
+  if (ornate && stalker) {
+    path(g, 'M-14 -8L-9 -15L-4 -13L0 -18L4 -13L9 -15L14 -8L5 -11L0 -8L-5 -11Z', trim, ink, 0.79);
+  }
+  if (ornate && necro && !hemo) {
+    path(g, 'M-8 -14L-10 -21L-5 -17L-3 -21L0 -25L3 -21L5 -17L10 -21L8 -14L4 -16L0 -20L-4 -16Z', trim, ink, 0.77);
+  }
+  if (soft && rank >= 1)
+    for (let i = 0; i < 3; i++) p(edge, [-10 + 2 * i, -10 - i, -10.5 + 2 * i, -9 - i, -11 + 2 * i, -11 - i], null);
+  if (back) {
+    path(g, plate ? 'M-14 1L0 5L14 1L15 6L0 10L-14 6Z' : 'M-15 -3Q0 6 15 -3L13 2L1 7L-13 3Z', trim, ink, 0.83);
+    path(g, 'M-11 -3L-3 0L-6 -4L3 -1L11 -3L3 1Z', '#ffe8bf52', null);
+    if (rank > 1) jewel(0, plate ? 7 : 4, rich ? 2.92 : 2.22, gem);
+  }
+  if (rank >= 2 && !ranger && !hemo && !necro) jewel(0, -13, rich ? 2.82 : 2.06, gem);
+  if (relic) {
+    const y = warrior ? -20 : mage ? -23 : -21;
+    g.save();
+    g.translate(0, y);
+    path(g, 'M0 -9L2 -3L6 0L2 2L0 6L-2 2L-6 0L-2 -3Z', trim, ink, 0.86);
+    jewel(0, 0, 2.2, gem);
     g.restore();
   }
 }
@@ -481,16 +726,39 @@ export function faceArt(g, b, v, helm) {
   const { fem, race, skin, hair, back } = v;
   g.save();
   g.translate(0, fem ? -27.1 : -26.5);
-  locks(g, b, v);
+  if (v.cut !== 3 || !helm) locks(g, b, v);
   ears(g, b, v);
   const profile = (profiles[race] || profiles.human)[+fem];
   path(g, profile, back ? hair : skin, ink, 1.65);
   if (!back) {
     path(g, profile, b.ramp(-6, -9, 9, 21, '#fff3c764', '#ffc06b0d', '#53163051'), null);
+    g.save();
+    g.clip(outlines.get(profile));
+    path(g, 'M-16 -8Q-9 -20 14 -13L13 -2Q10 -8 5 -6L2 -8Q-3 -4 -10 -4L-13 3Z', '#38153453', null);
+    path(g, 'M-14 0Q-10 10 1 12Q10 10 12 3L15 0L11 14L-3 17L-13 10Z', '#4514334a', null);
+    path(g, 'M-10 2L-6 4L-8 7L-11 4Z', '#fff5c436', null);
+    g.restore();
     expression(g, b, v);
   }
   if (helm) helmet(g, b, v, helm);
   else fringe(g, b, v);
-  crown(g, b, v);
+  crown(g, b, v, helm);
+  // The clasp sits on the nape. A braided cord hangs below an enclosed helmet
+  // without changing the selected haircut or concealing the race silhouette.
+  if (helm && back) {
+    const k=v.kit.head;
+    g.save();
+    g.translate(0,9);
+    if(fem){
+      g.rotate(.14*Math.sin(v.t*2.4)+.21*v.rig.step);
+      path(g,'M-4 -3Q-4 3 2 5L-3 14L3 12L0 22L7 18L6 9L5 4L4 -2Z',b.ramp(-4,0,9,0,k.shade,v.dye,k.rim,v.dye,k.shade),ink,1);
+      b.p(k.rim,[-1,4,5,2,6,5,1,7],ink,.6);
+      b.jewel(1,0,2.3,k.gem);
+    }else{
+      path(g,'M-9 -1L0 2L9 -1L7 3L0 6L-7 3Z',k.rim,ink,.84);
+      b.p(k.shade,[-5,1,0,3,5,1,0,5],null);
+    }
+    g.restore();
+  }
   g.restore();
 }

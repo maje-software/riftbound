@@ -89,5 +89,5 @@ side; the elders send their young to Sorrel so that they hear both cities before
   for every winter they outlasted, forty-one so far. They speak little and mean all of it.
 - **Thornglade** (Sylvan, Elder Thessaly at the Thorn Circle): old thorn-trees and fireflies. The trees are said to know a
   Sylvan’s step. They take from the top of a plant, never from the root.
-- **The Crooked Claw** (Vulpin, Old Russet at Foxholt): a long hooked peninsula of autumn woods in the south-eastern sea.
-  Trappers and storytellers; Russet’s father said a giant fox lay down there and never got up.
+- **The Crooked Claw** (neutral, Old Russet at Foxholt): a long hooked peninsula of autumn woods in the south-eastern sea.
+  The trappers and storytellers of the Foxholt Lodge welcome travellers. Russet’s father said a giant fox lay down there and never got up.

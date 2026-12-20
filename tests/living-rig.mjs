@@ -166,8 +166,8 @@ try {
     ctx.restore();
     return { poses, actors: actors.size, wings: wings.size, mounts: mounts.size };
   });
-  assert.equal(result.actors, 72);
-  assert.equal(result.wings, 6);
+  assert.equal(result.actors, 60);
+  assert.equal(result.wings, 5);
   assert.ok(result.mounts >= 10);
   assert.deepEqual(errors, []);
   console.log('Distinct bodies, grounded and airborne wings, all cast tracks, recoil, roosts and mount gaits', result);

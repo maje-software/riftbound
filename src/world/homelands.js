@@ -201,14 +201,17 @@ export function setupHomelands() {
   for (const o of isles) plant(o);
 }
 
-// The camp a new hero of this race begins at (null: Emberwatch, the humans' home).
+// Retired origins keep their quest route and respawn camp. New humans still start in Emberwatch.
+export function campaignHome() {
+  return progress().homeDistrict === 'claw' ? 'claw' : RACE_DEFS[player.raceId]?.home || 'ember';
+}
 export function homeCamp(raceId) {
-  const home = RACE_DEFS[raceId]?.home;
+  const home = raceId == null ? campaignHome() : RACE_DEFS[raceId]?.home;
   return camps.find((c) => c.home === home) || null;
 }
 // A new hero wakes in their own homeland, with its waystone already attuned (death brings them back there).
 export function startAtHomeland() {
-  const c = homeCamp(player.raceId);
+  const c = homeCamp();
   if (!c) return;
   Object.assign(player, freeSpot(c.x + 60, c.y + 110, player.r || 14));
   player.tp = (player.tp || 0) + 1;

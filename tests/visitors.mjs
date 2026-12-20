@@ -41,7 +41,7 @@ try {
     console.log('Joined', code, 'seed', seed);
   };
   await join(12345);
-  await g.click('[data-race=vulpin]');
+  await g.click('[data-race=human]');
   await g.click('[data-class=ranger]');
   await startCampaign(g);
   await g.waitForFunction(() => st.player.originLocked);
@@ -57,11 +57,18 @@ try {
   const first = await h.evaluate(async () => {
     const { slots, asPlayer } = await import('/src/core/state.js');
     const { gainXp } = await import('/src/player/progress.js');
-    const { grantPattern } = await import('/src/items/gear.js');
+    const { grantPattern, equipRelic, removeCloak } = await import('/src/items/gear.js');
+    const { masterworks } = await import('/src/items/reach.js');
+    const { VENDORS } = await import('/src/items/vendors.js');
     const { saveVisitor } = await import('/src/save/visitors.js');
     const s = slots[1];
     asPlayer(s, () => {
       gainXp(s.avatar.nextXp - s.avatar.xp + 8);
+      const bow = masterworks.find((it) => it.weapon === 'bow');
+      grantPattern({ ...bow, awakened: true, enchant: 2 }, 'Legendary');
+      equipRelic(s.bag.length - 1);
+      VENDORS.gems.wares.find((w) => w.cut === 'mainhand').give();
+      removeCloak();
       grantPattern({ equipSlot: 'ring', name: 'Guest ring', icon: '◌', stats: { haste: 3 } }, 'Common');
       s.lootState.coins = 217;
       s.progress.roadWins = 4;
@@ -71,8 +78,15 @@ try {
     return [s.visitorState, s.avatar.classId, s.avatar.raceId, s.avatar.level, slots[0].avatar.level];
   });
   console.log(first);
-  assert.deepEqual(first, ['saved', 'ranger', 'vulpin', 2, 1]);
+  assert.deepEqual(first, ['saved', 'ranger', 'human', 2, 1]);
   await g.waitForFunction(() => session.visitorState === 'saved' && st.bag.some((o) => o.name === 'Guest ring'));
+  const equipped = await g.evaluate(() => st.player.look);
+  assert.equal(equipped.mainhand.gem, 'Blood Ruby');
+  assert.equal(equipped.mainhand.enchant, 2);
+  assert.equal(equipped.mainhand.awakened, true);
+  assert.equal(equipped.cloak, undefined);
+  assert.equal(equipped.ring, undefined);
+  assert.equal(equipped.mainhand.stats, undefined);
   const copy = await g.evaluate(async () => {
     const { decodeCampaign } = await import('/src/save/archive.js'),
       { campaignData } = await import('/src/save/campaign.js');
@@ -94,16 +108,37 @@ try {
   await g.close();
   await h.bringToFront();
   await h.waitForFunction(() => __riftboundDebug.peek().slots.length === 1, { polling: 100 });
+  // Make this host record an earlier hero. Only the host may migrate a returning guest.
+  await h.evaluate(() => {
+    const key = Object.keys(localStorage).find((key) => key.startsWith('riftbound.visitor.v1.'));
+    const d = JSON.parse(localStorage.getItem(key));
+    d.avatar.raceId = 'vulpin';
+    d.avatar.max = 163;
+    d.avatar.shotDamage = 32;
+    d.progress.waypoints.push('claw');
+    d.progress.visited.push('claw'); // A Foxholt native has already earned the region discovery XP.
+    d.checkpoint = 'claw';
+    localStorage.setItem(key, JSON.stringify(d));
+  });
   await h.goto('about:blank');
   g = observe(await visitors.newPage());
   await join(9642);
   await g.waitForSelector('#visitorRoster', { visible: true });
+  assert.match(await g.$eval('#visitorRoster', (s) => s.options[1].textContent), /Human/);
   await shot(g, 'title');
   const id = await g.$eval('#visitorRoster', (s) => s.options[1].value);
+  await g.evaluate(() => {
+    document.getElementById('originPicker').addEventListener('campaignRestored', (e) => {
+      window.visitorPreview = e.detail.look;
+    }, { once: true });
+  });
   await g.select('#visitorRoster', id);
+  assert.deepEqual(await g.evaluate(() => window.visitorPreview), equipped, 'Guest preview matches equipped items');
   await startCampaign(g, { resume: true });
   await g.waitForFunction(() => st.player.originLocked && st.player.level === 2);
   await g.waitForFunction(() => st.bag.some((o) => o.name === 'Guest ring'));
+  assert.deepEqual(await g.evaluate(() => st.player.look), equipped, 'Returning guest kept the previewed appearance');
+  assert.deepEqual(await h.evaluate(() => __riftboundDebug.peek().slots[1].avatar.look), equipped);
   const back = await g.evaluate(() => [
     st.player.level,
     st.player.xp,
@@ -114,7 +149,11 @@ try {
     st.player.hp === st.player.max,
     !!st.localSlot.recap,
   ]);
-  assert.deepEqual(back, [2, 8, 'ranger', 'vulpin', 217, 4, true, false]);
+  assert.deepEqual(back, [2, 8, 'ranger', 'human', 217, 4, true, false]);
+  const migration = await g.evaluate(() => [
+    st.player.max, st.player.shotDamage, st.localSlot.progress.homeDistrict, st.localSlot.progress.waypoints.includes('claw'),
+  ]);
+  assert.deepEqual(migration, [168, 31, 'claw', true]);
   await h.keyboard.press('o');
   await h.waitForSelector('[data-room-testing]', { visible: true });
   await h.click('[data-room-testing]');

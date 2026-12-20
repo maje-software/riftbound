@@ -21,60 +21,134 @@ function shine(g, x, y, size, angle) {
   shape(g, 'M-1 0Q0 0 0 -1.4Q0 0 1 0Q0 0 0 1.4Q0 0 -1 0', '#fffcec', null);
   g.restore();
 }
-// A hooked cutting edge, forward and reverse grip. The section near the hand
-// deliberately stays dark so the silhouette survives bright ground spells.
-export function fang(g, b, v, magic) {
-  const { p, ramp, jewel } = b;
-  const edge = ramp(10, -10, 3, 13, '#ffffff', '#cdd9ff', magic, '#41275d');
-  p('#482144', [-8, -2, 6, -3, 9, 1, -8, 2]);
-  jewel(-7, 0, 2.8, '#e8c1ff');
-  shape(g, 'M4 -4Q22 -2 35 -16Q31 0 16 4L19 1L7 6Z', edge);
-  shape(g, 'M8 0Q25 -3 33 -13Q28 -2 17 2L19 0L10 4Z', '#f1f4ff', null);
-  p('#441876', [8, -2, 23, -5, 15, -1, 17, -3, 8, 1], null);
-  p(v.trim, [1, -8, 10, -4, 8, 0, 12, 4, 5, 8, 4, 2, 2, -2], ink, 0.84);
-  jewel(6, -1, 3.1, magic);
-  shine(g, 28, -7, 1.8 + v.rig.flash * 4, -0.6);
+// Some old saves and the creation preview have no main-hand descriptor.
+// They get the same plain tools as a new character, without changing the saved item.
+export function weaponFinish(v) {
+  const item = v.a.look?.mainhand;
+  if (v.kit?.weapon) return v.kit.weapon;
+  const rank =
+    !item || item.id?.startsWith('gear_origin_')
+      ? 0
+      : ({ Poor: 0, Common: 1, Uncommon: 2, Rare: 3, Epic: 4, Legendary: 5 }[item.rarity] ?? 1);
+  return { rank, variant: 0, shade: ink, base: v.steel, light: v.glint, rim: rank ? v.trim : '#a88b6f', gem: v.c };
 }
-export function focusStaff(g, b, v, magic) {
+
+// The forward and reverse grips share a profile and sit against opposite palms.
+export function fang(g, b, v, magic, w = weaponFinish(v)) {
+  const { p, ramp, jewel, oval } = b;
+  const { rank, variant, rim, shade, base, light } = w;
+  const gem = v.a.bloodWeapon ? '#ff3652' : w.gem || magic;
+  p('#482837', [-9, -2, 6, -3, 9, 1, -9, 2]);
+  if (!rank) {
+    // A riveted handle and a keen but chipped kitchen edge.
+    p('#9a7550', [-10, -3, 6, -3, 7, 3, -10, 3], ink, 1);
+    for (const x of [-7, 3]) oval(x, 0, 1, 1, '#f2e4bd');
+    shape(g, 'M5 -4L35 -15Q29 -4 20 0L18 -1L17 2L8 6Z', ramp(11, -10, 4, 12, '#ecdfc4', '#8d8a91', '#c7c2c0'));
+    shape(g, 'M8 2L16 -1L17 1L9 5ZM20 -2Q29 -6 34 -14Q29 -4 20 -1Z', '#fff9e6', null);
+  } else {
+    const edge = ramp(10, -10, 3, 13, '#ffffff', light, base, shade);
+    const guard = ramp(5, -8, 3, 16, '#fffbd9', rim, shade, rim);
+    const profile = [
+      'M4 -4Q22 -2 35 -16Q31 0 16 4L19 1L7 6Z',
+      'M4 -3L17 -6L15 -9Q29 -8 35 -16Q30 -2 20 1L12 5L7 6Z',
+      'M4 -4Q15 -3 24 -11L22 -7L35 -16Q30 -2 19 2L20 -1L7 6Z',
+    ];
+    shape(g, profile[variant], edge);
+    shape(g, 'M8 1Q24 -2 34 -14Q28 -2 19 1L21 -2L9 5Z', '#f1f4ff', null);
+    p(shade, [8, -2, 23, -5, 15, -1, 17, -3, 8, 1], null);
+    if (rank >= 3) {
+      p(gem, [7, -2, 20, -4, 18, -3, 28, -7, 15, -1, 16, -3, 8, 1], null);
+      jewel(-7, 0, 2.7, gem);
+    }
+    if (rank >= 4) {
+      shape(g, 'M2 -4L7 -11L9 -6L18 -12L13 -4L6 0Z', guard, ink, 1);
+      if (rank === 5) p(gem, [15, 5, 24, 1, 31, -4, 27, 2, 20, 6], ink, 0.9);
+    }
+    p(guard, [1, -8, 10, -4, 8, 0, 12, 4, 5, 8, 4, 2, 2, -2], ink, 0.84);
+    if (rank >= 2) jewel(6, -1, 3.1, gem);
+  }
+  shine(g, 28, -7, (rank ? 1.8 : 0) + v.rig.flash * 4, -0.6);
+}
+
+export function focusStaff(g, b, v, magic, w = weaponFinish(v), necro = v.necro) {
   const { ramp, oval, p, jewel } = b;
-  const { necro, trim, rig, t } = v;
-  const metal = ramp(32, -20, 6, 20, '#fffbda', trim, '#a45942', '#49243f');
-  p(ramp(15, -5, 2, 9, '#f1b66c', '#70403b', ink), [-8, 3, 32, -9, 33, -4, -7, 7]);
-  p(trim, [-5, 3, 34, -8, 34, -7, -5, 5], null);
-  for (const i of [0, 1, 2]) p(metal, [18 + 3 * i, -5 - i, 20 + 3 * i, -6 - i, 22 + 3 * i, 1 - i, 20 + 3 * i, 2 - i], ink, 0.55);
-  jewel(-7, 5, 3.4, magic);
+  const { rig, t } = v;
+  const { base, shade, light, rim, gem, rank, variant } = w;
+  const metal = ramp(0, -15, 4, 25, '#fffada', rim, base, shade, rim);
+  const haft = rank ? ramp(15, -5, 2, 9, light, base, shade) : ramp(15, -5, 2, 9, '#f1b66c', '#70403b', ink);
+  p(haft, [-8, 3, 32, -9, 33, -4, -7, 7]);
+  p(rank ? rim : '#b38d64', [-5, 3, 34, -8, 34, -7, -5, 5], null);
+  for (const i of [0, 1, 2]) {
+    p(rank ? rim : '#b89877', [18 + 3 * i, -5 - i, 20 + 3 * i, -6 - i, 22 + 3 * i, 1 - i, 20 + 3 * i, 2 - i], ink, 0.55);
+  }
+  if (rank >= 2) jewel(-7, 5, 3.4, gem || magic);
   g.translate(39, -8);
+  if (!rank) {
+    if (necro) {
+      shape(
+        g,
+        'M-12 -3Q-15 -13 2 -13L-6 -9L-6 -6L8 -11L3 -5L-3 0L2 4L10 0Q4 10 -7 6L-14 1Z',
+        ramp(-10, -10, 5, 15, '#b9835f', '#754432', '#382030'),
+      );
+      shape(g, 'M-11 0Q-11 -7 -3 -10L-8 -4L-8 1L0 6Z', '#da9c6d', null);
+      oval(0, -1, 4.3, 4.6, ink);
+      oval(0.4, -1, 2.7, 3, '#8fe5a2');
+    } else {
+      shape(g, 'M-12 -5L1 -9L8 -5L8 2L1 5L-11 4Z', ramp(-4, -9, 2, 14, '#ffffe2', '#cdc5ae', '#777080'));
+      p('#514450', [-11, -6, -7, -7, -5, 5, -9, 5], ink, 0.8);
+      p('#fffbde', [-7, -5, 1, -8, 7, -5, -2, -4], null);
+      jewel(1, -2, 3.8, '#58cbe1');
+    }
+    shine(g, 1, -3, 1.2 + 3 * rig.focus, t);
+    return;
+  }
   if (necro) {
     for (const s of [1, -1]) {
       g.save();
       g.scale(1, s);
       shape(g, 'M-10 0Q-17 -6 -10 -15L-9 -11L6 -17Q-5 -7 -4 1Z', metal);
+      if (rank >= 3) p(gem, [-10, -7, -7, -10, 0, -13, -7, -7], null);
       g.restore();
     }
     g.rotate(0.29 - rig.angle);
+    if (rank >= 4) {
+      for (const s of [-1, 1]) {
+        g.save();
+        g.scale(s, 1);
+        shape(g, 'M3 -7Q16 -7 11 -19Q21 -6 7 1Z', metal);
+        p(rim, [9, -5, 13, -9, 13, -13, 14, -9], null);
+        g.restore();
+      }
+    }
     shape(g, 'M-8 -3Q-7 -11 1 -10Q10 -9 9 -1L8 4L5 5L4 9L-4 9L-5 5L-9 3Z', ramp(1, -7, -5, 19, '#fffbbd', '#e8e1bd', '#7c5985'));
+    p('#9b796a', [-3, -9, -1, -6, -3, -5, -1, -2, -1, -5, 0, -6], null);
     for (const s of [1, -1]) {
       g.save();
       g.scale(s, 1);
       p(ink, [1, 0, 7, -4, 6, 2, 2, 3], null);
       oval(4, 0, 1.4, 1.55, '#65ff92');
-      p(ink, [s * 0.4, 9, 1.8, 5, 2, 9], null);
+      p(ink, [0.4, 9, 1.8, 5, 2, 9], null);
+      const wisp = 11 + (1 + s) * 2 + 2 * Math.sin(t * 5 + s) + rig.focus * 6;
+      p(rank === 5 ? gem : '#5effa8', [3, -11, 6, -wisp - 6, 8, -wisp, 6, -10], null);
       g.restore();
     }
     p(ink, [0, 2, 1.6, 5, -1.6, 5], null);
-    for (const s of [-1, 1]) {
-      const w = 11 + (1 + s) * 2 + 2 * Math.sin(t * 5 + s) + rig.focus * 6;
-      p('#5effa8', [s * 3, -11, s * 6, -w - 8, s * 9, -w, s * 7, -10], null);
-    }
+    if (rank >= 2) jewel(0, -7, 2 + variant * 0.39, gem);
+    if (rank === 5) p(rim, [-6, -8, -9, -14, -3, -12, 0, -18, 4, -12, 8, -14, 6, -9, 0, -11], ink, 1);
   } else {
     shape(g, 'M-14 -4Q-7 -21 9 -14Q-7 -13 -8 -2Q-5 10 10 9Q-6 18 -14 1Z', metal);
     p('#fffbd4', [-13, -4, -6, -12, 6, -14, -6, -10], null);
     p(ink, [-10, -1, 0, -8, 9, -2, 2, 7], null);
+    if (rank >= 4) {
+      shape(g, 'M6 -11Q22 -4 9 11Q16 -4 6 -11Z', metal, ink, 1);
+      if (rank === 5) jewel(16, -1, 3.3, gem);
+    }
     g.rotate(t * 0.9);
-    jewel(0, -1, 6.3 + 0.52 * Math.sin(t * 5), '#3cdafa');
-    for (let j = 0; j < 3; j++) {
-      g.rotate((Math.PI * 2) / 3);
-      jewel(0, 12 + 3 * rig.focus, 2.6, j === 1 ? magic : '#aedcff');
+    jewel(0, -1, 6.3 + 0.52 * Math.sin(t * 5), rank >= 2 ? gem : '#3cdafa');
+    const count = 2 + variant;
+    for (let j = 0; j < count; j++) {
+      g.rotate((Math.PI * 2) / count);
+      jewel(0, 12 + 3 * rig.focus, rank >= 3 ? 2.9 : 2, j % 2 ? gem : '#aedcff');
     }
     shine(g, 2, -4, 3 + 4 * rig.focus, t);
   }
@@ -142,47 +216,6 @@ export function bladeTrail(g, v, magic) {
   shine(g, radius, -1, 8 * rig.flash, 0.2);
   g.restore();
 }
-// The starting clothes share rough leather, but each class binds its sash
-// differently. The player's chosen dye stays visible under a new armour tint.
-export function insignia(g, b, v) {
-  const { p, ramp, jewel, oval } = b;
-  const { dye, uniform, light, trim, rig, t, stalker, ranger, warrior, hemo, mage } = v;
-  const edge = ramp(-12, -12, 16, 14, light, uniform, ink);
-  const brass = ramp(-1, -9, 2, 13, '#fffbce', trim, '#824437');
-  const fly = 2 * Math.sin(t * 3.6) + rig.step * 3 - rig.focus * 3;
-  const tip = 13 + fly;
-  if (stalker || ranger) {
-    p(edge, [-17, -16, -10, -18, 1, -14, 14, -18, 13, -11, -6, -6, -13, -9]);
-    p(light, [-16, -14, 0, -11, 11, -15, 0, -9, -10, -10], null);
-    if (stalker) {
-      p(uniform, [-15, 0, -8, -2, -14, 8, -23 + fly, 12, -20 + fly, 6, -24 + fly, 5], ink, 1);
-      p(dye, [-13, -2, 13, 1, 8, 4, -9, 2], ink, 0.78);
-      jewel(-8, 0, 2.2, trim);
-    } else {
-      p('#533121', [-13, -10, -10, -12, 9, 1, 4, 2], ink, 0.9);
-      p(brass, [-12, -6, -8, -2, -3, -8, -7, -11], ink, 0.78);
-      p(uniform, [-9, -6, -8, -4, -5, -7, -7, -8], null);
-    }
-  } else if (warrior) {
-    p(edge, [-11, -2, -4, 0, -5, 8, -11 + fly, 12, -16 + fly, 8], ink, 0.95);
-    p(trim, [-13 + fly, 6, -11 + fly, 9, -6, 6, -11 + fly, 11], null);
-    p(edge, [-16, -15, -10, -18, -2, -11, 4, -8, -5, -5, -15, -10], ink, 1);
-    oval(-10, -10, 3.5, 3.5, ink);
-    oval(-10, -10, 2.7, 2.7, brass);
-    oval(-10, -10, 1.4, 1.4, dye);
-  } else {
-    p(edge, [-12, 0, -3, 1, -5, 8, fly - 13, 13, fly - 16, 10], ink, 1);
-    p(edge, [2, 1, 10, -1, tip, 10, 6 + fly, 14, 3, 7], ink, 1);
-    p(trim, [7, 6, tip, 10, 6 + fly, 13, 4, 8, 6 + fly, 11, tip - 2, 10], null);
-    p(edge, [-14, -16, -7, -17, 0, -12, 12, -18, 14, -10, 0, -2, -14, -10], ink, 1.1);
-    p(dye, [-12, -11, 1, -7, 11, -12, 3, -4], null);
-    if (mage || hemo) jewel(0, -6, 3.3, hemo ? '#ff3653' : '#62fcff');
-    else {
-      shape(g, 'M-4 -6Q-4 -12 0 -11Q5 -11 4 -6L2 -5L2 -3H-2L-2 -5Z', '#ffefca', ink, 0.83);
-      for (const s of [-1, 1]) oval(1.6 * s, -7, 1, 1.36, ink);
-    }
-  }
-}
 // A jointed, three-feather fan, with the outer blades settling after the inner pair.
 export function bloodMantle(g, b, v) {
   const { p, ramp, jewel } = b,
@@ -216,9 +249,13 @@ export function fingers(g, b, v, colour) {
   g.save();
   g.translate(v.bow ? v.bow.grip : 15, 0);
   g.scale(v.fem ? 0.87 : 1, v.fem ? 0.87 : 1);
-  const hide = ramp(-1, -4, 2, 7, '#e7c18c', colour, ink);
+  const glove = v.kit?.hands;
+  const hide = ramp(-1, -4, 2, 7, glove?.light || '#e7c18c', glove?.base || colour, glove?.shade || ink);
   p(hide, [-4, -3, -1, -4, 2, -3, 3, 2, 0, 4, -4, 3], ink, 0.9);
   p('#160d316e', [-3, 1, 2, 0, 2, 1, -3, 2], null);
+  p(hide, [1, -3, 3, -4, 4, -2, 3, 1, 1, 0], ink, 0.72);
+  if (glove?.rank >= 2) p(glove.rim, [-4, -2, -3, -3, -2, 3, -3, 3], null);
+  if (glove?.rank >= 4) b.oval(-2, 0, 1, 1, glove.gem);
   p('#ffe8c997', [-3, -2, -1, -3, 1, -2, 0, -1], null);
   g.restore();
 }

@@ -76,6 +76,14 @@ export function decodeCampaign(raw) {
         Object.values(p.story.on).some((s) => !record(s) || !Number.isSafeInteger(s.step) || s.step < 0)))
   )
     return null;
+  // Solo saves and records kept by hosts pass here before the roster, map and HUD read them.
+  // Max health and attack include the old racial bonuses. Swap just those once, without rerolling the hero.
+  if (a.raceId === 'vulpin') {
+    a.raceId = 'human';
+    a.max += 5;
+    a.shotDamage = Math.max(1, a.shotDamage - 1);
+    p.homeDistrict = 'claw';
+  }
   // Early campaigns treated capes as chest pieces. Move the actual item, including its
   // gem and enchantment. Saved health and attack already include the equipped bonuses.
   const oldCape = (it) => ['Copperleaf Cloak', 'Mantle of the Unburnt', 'Amathis’s Crimson Mantle'].includes(it?.name);

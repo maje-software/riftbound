@@ -22,7 +22,9 @@ try {
   assert.equal(await visible('#start'), false, 'Choose origins before entering the world');
   for (const key of ['race', 'class']) {
     const options = await page.$$eval('#originPicker [data-' + key + ']', (els, k) => els.map((e) => e.dataset[k]), key);
-    assert.equal(new Set(options).size, 6);
+    if (key === 'race')
+      assert.deepEqual(options.sort(), ['dreadborn', 'human', 'stonekin', 'sylvan', 'tidekin']);
+    else assert.equal(new Set(options).size, 6);
     for (const id of options) {
       const selector = '[data-' + key + '=' + id + ']';
       await page.click(selector);
@@ -30,7 +32,7 @@ try {
     }
   }
   await page.click('[data-class=ranger]');
-  await page.click('[data-race=vulpin]');
+  await page.click('[data-race=sylvan]');
   await acceptOrigin(page);
   assert.equal(await visible('#acceptOrigin'), false, 'Only one primary action at a time');
   assert.ok(await visible('#start'));
@@ -46,18 +48,28 @@ try {
   await page.waitForSelector('#acceptOrigin', { visible: true });
   assert.equal(await visible('#start'), false);
   assert.ok(await on('[data-class=ranger]'));
-  assert.ok(await on('[data-race=vulpin]'));
+  assert.ok(await on('[data-race=sylvan]'));
   await acceptOrigin(page);
   assert.ok(await on('[data-body=female]'));
   assert.ok(await on('[data-paint=skin][data-tone="4"]'));
   await page.click('#start');
   const saved = await page.evaluate(async () => {
     const { saveCampaign } = await import('/src/save/campaign.js');
+    const { player, bag } = await import('/src/core/state.js');
+    const { grantPattern, equipRelic } = await import('/src/items/gear.js');
+    const { pattern } = await import('/src/items/regalia.js');
+    const { VENDORS } = await import('/src/items/vendors.js');
+    const hood = pattern(player.classId, 'head');
+    grantPattern(hood, hood.rarity);
+    equipRelic(bag.length - 1);
+    VENDORS.gems.wares.find((w) => w.cut === 'head').give();
     if (!saveCampaign()) throw Error('Saving failed');
     localStorage.removeItem('riftbound.profile');
-    return JSON.parse(localStorage.getItem('riftbound-firstlight-v1')).avatar;
+    return { styleCode: JSON.parse(localStorage.getItem('riftbound-firstlight-v1')).avatar.styleCode, look: player.look };
   });
   assert.equal(saved.styleCode, code);
+  assert.equal(saved.look.head.material, 'Scale');
+  assert.equal(saved.look.head.gem, 'Topaz Eye');
   // Try the keyboard shortcuts with a save in place. Back must restore the Continue action.
   await page.goto(base + '?manual&seed=12345');
   await page.waitForSelector('#continueGame', { visible: true });
@@ -71,14 +83,16 @@ try {
   await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('#continueGame')]);
   assert.equal(new URL(page.url()).searchParams.get('resume'), '1');
   await page.waitForSelector('#start', { visible: true });
+  assert.deepEqual(await page.evaluate(() => __riftboundDebug.peek().player.look), saved.look, 'Saved preview kept the gear');
   assert.equal(await visible('#acceptOrigin'), false, 'Resume skips origin selection');
-  for (const selector of ['[data-class=ranger]', '[data-race=vulpin]', '[data-body=female]', '[data-paint=skin][data-tone="4"]'])
+  for (const selector of ['[data-class=ranger]', '[data-race=sylvan]', '[data-body=female]', '[data-paint=skin][data-tone="4"]'])
     assert.ok(await on(selector), 'Restored preview ' + selector);
   assert.ok(await page.$eval('[data-class=mage]', (b) => b.disabled), 'Resume keeps the class');
   assert.ok(await page.$eval('[data-race=human]', (b) => b.disabled), 'Resume keeps the race');
   await page.click('[data-paint=eye][data-tone="1"]');
   code = alter(code, 'eye', 1);
   await startCampaign(page, { resume: true });
+  assert.deepEqual(await page.evaluate(() => __riftboundDebug.peek().player.look), saved.look, 'Restyling kept the gear');
   assert.equal(await page.evaluate(() => window.__riftboundDebug.peek().player.styleCode), code);
   assert.deepEqual(errors, []);
   console.log('Character screen and appearance persistence passed');

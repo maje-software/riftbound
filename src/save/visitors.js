@@ -1,10 +1,10 @@
 // Each host browser owns guest records. No inventory, stats or checkpoint is ever imported from a network peer.
 import { NET } from '../core/session.js';
-import { asPlayer, player, slots, state } from '../core/state.js';
+import { asPlayer, newPlayerTemplate, player, slots, state } from '../core/state.js';
 import { toast, uiChanged } from '../core/events.js';
 import { worldSeed } from '../core/seed.js';
 import { newKey } from '../net/seat.js';
-import { nameSkills, refreshAppearance, validBody, chooseOrigin } from '../player/origins.js';
+import { nameSkills, equippedLook, refreshAppearance, validBody, chooseOrigin } from '../player/origins.js';
 import { validStyle } from '../player/appearance.js';
 import { applyTalents } from '../player/talents.js';
 import { newProgress } from '../player/progress.js';
@@ -33,7 +33,9 @@ export function guestRoster(s) {
       const d = record(s, id);
       if (!d || active(s, id)) continue;
       const { level, classId, raceId, bodyId, styleCode } = d.avatar;
-      heroes.push({ id, level, classId, raceId, bodyId, styleCode, name: d.heroName, at: d.at });
+      // Old saves can lack newer slots. Match the fresh slot used on entry, preserving explicit nulls.
+      const look = equippedLook({ ...newPlayerTemplate.gear, ...d.gear });
+      heroes.push({ id, level, classId, raceId, bodyId, styleCode, look, name: d.heroName, at: d.at });
     }
     return heroes.sort((a, b) => b.at - a.at);
   } catch {

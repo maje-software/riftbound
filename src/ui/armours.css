@@ -237,39 +237,52 @@
 }
 .human-silhouette {
   position: absolute;
-  inset: 2% 12% 21%;
-  pointer-events: none;
-}
-#turnHero {
-  position: absolute;
-  inset: 0 15% 3%;
+  inset: 0 17% 22%;
   display: grid;
-  place-items: end center;
-  pointer-events: auto;
-  cursor: pointer;
-  background: transparent;
-  padding: 0;
-  border: 0;
-  box-shadow: none;
-}
-#turnHero span {
-  color: #f1d89b;
-  background: #081224da;
-  border: 1px solid #bea16672;
-  border-radius: 8px;
-  padding: 0 6px;
-  font-size: clamp(10px, 1.4vh, 12px);
-  line-height: 1.25;
-}
-#turnHero:hover span {
-  border-color: #f6cb74;
-  color: white;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  pointer-events: none;
 }
 #paperDoll {
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  filter: drop-shadow(0 8px 6px #070d1dcc);
+  min-height: 0;
+  min-width: 0;
+  filter: drop-shadow(0 6px 5px #070d1dcc);
+  pointer-events: auto;
+  cursor: pointer;
+}
+#paperDoll.armour-detail {
+  mask-image: linear-gradient(black 91%, transparent);
+}
+.kit-views {
+  display: flex;
+  gap: 5px;
+  pointer-events: auto;
+  margin-bottom: 3px;
+}
+#characterPanel .kit-views button {
+  padding: 4px 9px;
+  min-width: 66px;
+  min-height: 28px;
+  border-radius: 3px;
+  border: 1px solid #ad8d59;
+  color: #ffe4a9;
+  background: linear-gradient(#20364a, #091625);
+  box-shadow:
+    0 1px 3px #071322,
+    inset 0 0 0 2px #081421;
+  font: 700 13px/1.1 var(--label);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+#characterPanel .kit-views button[aria-pressed='true'] {
+  background: linear-gradient(#79482a, #3c261e);
+  border-color: #f3b969;
+}
+#characterPanel .kit-views button:is(:hover, :focus-visible) {
+  border-color: #ffe6a5;
+  color: white;
 }
 .gear-column,
 .weapon-pair {
@@ -469,7 +482,7 @@
     font-size: 11px;
   }
   .human-silhouette {
-    inset: 3% 14% 24%;
+    inset: 0 17% 25%;
   }
   #characterPanel .inventory-head {
     gap: 9px;
@@ -515,7 +528,7 @@
     font-size: 11px;
   }
   .human-silhouette {
-    inset: 3% 14% 24%;
+    inset: 0 17% 25%;
   }
 }
 @media (max-width: 440px) {

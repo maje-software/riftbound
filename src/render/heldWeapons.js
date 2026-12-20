@@ -1,0 +1,168 @@
+// Class weapons and their item finishes, painted in the animated grip's local frame.
+import { bladeTrail, fang, focusStaff, weaponFinish } from './classKit.js';
+import { heldBow, staffSpark } from './castArt.js';
+
+const ink = '#100e1b';
+const silver = '#e4f5ff';
+
+function sword(g, b, v, w) {
+  const { p, ramp, oval, jewel } = b;
+  const { rank, variant, rim, base, light, shade, gem } = w;
+  const grip = ramp(11, -5, 2, 8, '#bb7650', '#673323', '#351f2a');
+  p(grip, [4, 0, 23, -7, 24, -1, 6, 5]);
+  p(rim, [4, -1, 8, -1, 10, 4, 6, 6, 3, 4], ink, 1);
+  // The old billhook is chipped and stained, but its hook ends on the same strike arc.
+  if (!rank) {
+    p(
+      ramp(36, -14, 2, 12, '#6b3c31', '#964e33', '#ad9080', '#716162'),
+      [20, -8, 42, -14, 51, -14, 54, -10, 51, -4, 48, -7, 41, -6, 39, -8, 38, -5, 21, 1],
+    );
+    p('#e3d6be', [22, -2, 38, -6, 38, -5, 22, 0], null);
+    p('#eddcbd', [42, -7, 49, -9, 52, -11, 51, -5, 48, -7, 42, -6], null);
+    p('#753d2d', [27, -8, 34, -9, 31, -7, 35, -7, 26, -4], null);
+    p('#836553', [17, -10, 21, -11, 25, 3, 21, 4]);
+    oval(21, -4, 1.3, 1.3, '#edd4a6');
+    return;
+  }
+  // A raised central ridge and polished bevel distinguish the metal from its coloured fuller.
+  const steel = ramp(31, -10, 10, 8, light, silver, base, shade);
+  const hilt = ramp(19, -14, 4, 18, silver, rim, shade, rim);
+  const upper = variant === 1 ? [34, -15, 34, -12] : variant === 2 ? [44, -14, 47, -17] : [38, -13];
+  p(steel, [20, -9, ...upper, 54, -14, 45, -4, 23, 2]);
+  p(shade, [22, -4, 53, -14, 44, -5, 24, 1], null);
+  p(silver, [22, -8, ...upper, 53, -14, 37, -11, 24, -6], null);
+  p(light, [25, -1, 44, -7, 53, -13, 45, -5, 24, 1], null);
+  p(base, [25, -4, 46, -11, 33, -5, 31, -6, 28, -3], null);
+  if (rank >= 3) {
+    p(gem, [24, -5, 37, -9, 36, -7, 49, -12, 34, -5, 34, -7, 26, -3], null);
+    p(hilt, [19, -8, 16, -16, 23, -12, 29, -13, 26, -8, 21, -6], ink, 1);
+    p(hilt, [21, -1, 29, 0, 33, 4, 27, 3, 24, 8], ink, 1);
+  }
+  p(hilt, [16, -11, 23, -13, 22, -9, 27, -5, 25, 1, 29, 6, 22, 4, 18, -4], ink, 1);
+  if (rank >= 2) jewel(22, -4, rank === 5 ? 4 : 3, gem);
+  else oval(21, -4, 1.8, 1.8, shade);
+  if (rank >= 4) {
+    for (let i = 0; i < 3; i++) {
+      const f = (v.t * 1.5 + i / 3) % 1;
+      oval(27 + i * 8 + f * 2, -8 - i * 2 - f * 10, 1.5 * (1 - f), 1.5 * (1 - f), gem);
+    }
+    if (rank === 5) {
+      p(rim, [27, -10, 31, -17, 32, -12, 42, -16, 37, -11], ink, 0.84);
+      jewel(32, -13, 2, gem);
+    }
+  }
+}
+
+function polearm(g, b, w, hammer) {
+  const { p, ramp, jewel, oval } = b;
+  const { variant, rank, base, rim, shade, light, gem } = w;
+  p(ramp(-8, -3, 0, 6, '#ffbf79', '#904729', '#412236'), [-9, -3, 44, -5, 46, 1, -9, 3]);
+  p(rim, [-9, -5, -5, -4, -4, 4, -9, 5, -13, 0], ink, 1);
+  for (let x = -4; x <= 20; x += 4) p('#512538', [x, -2, x + 2, -2, x + 4, 2, x + 2, 2], null);
+  p(rim, [20, -5, 25, -5, 27, 3, 22, 4], ink, 1);
+  const forged = ramp(27, 0, 19, 8, shade, base, light, shade);
+  const edge = ramp(26, 9, 23, 8, light, silver, '#7b86a1', silver);
+  for (const d of [-1, 1]) {
+    g.save();
+    g.scale(1, d);
+    if (hammer) {
+      // Bell of the Drowned. A flared skirt over a recessed belfry.
+      p(forged, [27, -1, 47, -1, 46, 7, 50, 13, 49, 17, 25, 17, 24, 13, 28, 6]);
+      p(shade, [30, 2, 44, 2, 46, 12, 28, 12], ink, 0.75);
+      p(rim, [28, 4, 31, 6, 31, 10, 44, 10, 43, 5, 46, 3, 48, 12, 26, 12], null);
+      p(edge, [24, 12, 50, 12, 51, 15, 48, 18, 26, 18, 23, 15], ink, 1.1);
+      p(silver, [25, 13, 49, 13, 44, 15, 26, 14], null);
+      if (rank >= 3) p(gem, [32, 2, 42, 2, 37, 10], ink, 0.7);
+      if (rank >= 4) p(rim, [25, 10, 20, 5, 25, 6, 24, 1, 29, 4, 29, 9], ink, 1);
+    } else {
+      const heel = variant === 1 ? 20 : 23;
+      p(forged, [27, -1, 42, -2, 53, 12, 42, 18, heel, 21, 30, 12, 29, 7]);
+      p(shade, [29, 2, 39, 3, 49, 11, 29, 18, 34, 11], null);
+      p(edge, [heel, 21, 35, 14, 44, 10, 46, 11, 48, 8, 53, 12, 45, 18, 35, 21], ink, 0.9);
+      p('#ffffec', [24, 20, 39, 13, 35, 17], null);
+      if (rank >= 2) p(rim, [29, 2, 38, 3, 45, 8, 35, 11, 38, 8, 31, 7], ink, 0.7);
+      if (rank >= 3) p(gem, [32, 3, 42, 8, 38, 8, 36, 11], null);
+      if (rank >= 4) p(rim, [31, 4, 23, 7, 27, 9, 25, 15, 32, 10, 36, 7], ink, 1);
+    }
+    g.restore();
+  }
+  if (rank === 5) p(rim, [43, -5, 51, -5, 48, -2, 56, 0, 48, 2, 51, 5, 43, 5]);
+  p(rim, [28, 0, 32, -4, 37, -7, 43, -4, 47, 0, 38, 6, 33, 4], ink, 1);
+  if (rank >= 2) jewel(37, 0, 4.2, gem);
+  else oval(37, 0, 3, 3, shade);
+}
+
+function chalice(g, b, v, w) {
+  const { p, ramp, oval, jewel } = b;
+  const { rank, rim, shade, base, variant, gem, light } = w;
+  // The stem stays fixed in the hand while the suspended drop moves with the cast.
+  g.translate(17, 3.5);
+  g.rotate(-v.rig.angle * 0.66 + 0.31 + v.rig.focus * 0.5 + Math.sin(v.t * 2) * 0.055);
+  const metal = rank
+    ? ramp(-11, -11, 20, 0, shade, base, light, base, shade)
+    : ramp(-11, -11, 20, 0, '#565263', '#e2ded5', '#867774', '#494552');
+  const lip = rank ? rim : '#c4bab0';
+  if (rank >= 2) {
+    for (const s of [-1, 1]) {
+      g.save();
+      g.scale(s, 1);
+      p(lip, [8, -16, 15, -19, 13, -10, 6, -6, 9, -10, 12, -15, 8, -13], ink, 1);
+      if (rank >= 4) p(lip, [11, -15, 16, -26, 10, -21, 9, -24, 6, -14], ink, 1);
+      g.restore();
+    }
+  }
+  p(metal, [-7, 5, -2, 1, -2, -6, -8, -9, -11, -18, 11, -18, 8, -9, 2, -6, 2, 1, 7, 5]);
+  p(lip, [-11, -17, 11, -17, 9, -14, -9, -14], ink, 0.7);
+  oval(0, -18, 11.7, 3.1, ink);
+  oval(0, -18, 10.5, 2.4, lip);
+  oval(0, -17.6, 9.3, 1.6, '#c41544');
+  if (rank) {
+    p(rim, [-8, -14, 0, -10, 8, -14, 5, -9, 0, -7, -5, -9], ink, 0.65);
+    jewel(0, -11, 2.4 + 0.28 * variant, gem);
+  } else p('#413a4b', [-7, -13, -4, -12, -5, -10], null);
+  staffSpark(g, v, 0, -27);
+  const y = -27 + Math.sin(v.t * 3) * 2;
+  if (rank === 5) {
+    for (const s of [-1, 1]) {
+      const phase = v.t * 3 + s * 1.57;
+      jewel(10 * Math.sin(phase), y + Math.cos(phase) * 3, 1.8, gem);
+    }
+  }
+  g.translate(0, y);
+  const r = rank ? 5.2 : 3.6;
+  p(
+    ramp(-r, -r, r, r * 2, '#ffb095', '#ff1049', '#7d063c'),
+    [0, -r * 1.6, r, 0, r * 0.75, r, 0, r * 1.45, -r * 0.75, r, -r, 0],
+    ink,
+    1,
+  );
+  oval(-1, 0, 1, 2, '#fff5df');
+}
+
+export function weapon(g, b, v) {
+  const { a, mage, necro, stalker, ranger, hemo } = v;
+  const w = weaponFinish(v);
+  const magic = a.bloodWeapon ? '#ff3652' : v.blade || v.c;
+  if (!ranger && !mage && !necro) bladeTrail(g, v, magic);
+  const item = a.look?.mainhand;
+  // The shared creation dummy still has a Work Knife. The six real origin
+  // weapons and the dummy all take their class silhouette from the rig.
+  const starter = !item || item.id === 'gear_ice_katana_001' || item.id?.startsWith('gear_origin_');
+  const family = ranger ? 'bow' : stalker ? 'knives' : hemo ? 'chalice' : necro ? 'skull' : mage ? 'staff' : 'sword';
+  const equipped = starter ? family : item.weapon || family;
+  const form = v.rig.drawing || v.rig.cast === 'nock' || v.rig.cast === 'salvo' ? 'bow' : equipped;
+  if (stalker) g.globalAlpha *= 1 - v.rig.hide;
+  // A cross-class item still meets the rig's original palm. An idle ranger
+  // carries the grip farther forward than a warrior holding the same sword.
+  if (form !== 'bow' && v.bow) g.translate(v.bow.grip - 15, 0);
+  if (form === 'chalice') chalice(g, b, v, w);
+  else if (form === 'axe' || form === 'hammer') polearm(g, b, w, form === 'hammer');
+  else if (form === 'bow') heldBow(g, b, v, w);
+  else if (form === 'knives') {
+    g.translate(15, 0);
+    fang(g, b, v, magic, w);
+  } else if (form === 'staff' || form === 'skull') {
+    staffSpark(g, v, 39, -8);
+    focusStaff(g, b, v, magic, w, form === 'skull');
+  } else sword(g, b, v, w);
+}

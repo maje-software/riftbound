@@ -1,8 +1,15 @@
 RIFTBOUND
-FRONTIER CAMPS
+HERALDRY
 
 Extract the entire ZIP before playing. Use the same build for every player.
 For local games, start Play-Riftbound.cmd or run node play.cjs. Details below.
+
+Press C to see the equipment you are wearing. Choose Inspect to see
+your helmet, chest and shoulders, then Back to turn your hero around.
+The leg slot includes boots. Former Vulpin heroes continue as Humans
+and keep their equipment, quest progress and original route from Foxholt.
+
+FRONTIER CAMPS
 
 Look for tents and forts just off the roads. A single hit can draw the whole
 pack. Watch the flank for a bowman. When the last defender falls, the flag
@@ -52,7 +59,7 @@ minimap gives your height in metres when no map pin is active.
 SOLO
 
 Choose Solo in the game served by the included launcher. If you have the separate
-Riftbound-Invasion.html download, you can open it directly in a desktop browser
+Riftbound-Heraldry.html download, you can open it directly in a desktop browser
 without an internet connection or Node.js.
 
 CO-OP WITH UP TO FOUR PLAYERS

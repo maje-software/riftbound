@@ -30,19 +30,32 @@ for (const seed of [12345, 999, 4242]) {
     for (const c of P.cows) if (L.inWater(c.x, c.y, 10) || L.inCity(c.x, c.y)) bad.push(`cow at ${Math.round(c.x)},${Math.round(c.y)} starts in water or in the city`);
     for (const [name, list] of [['tree', L.trees], ['scenery', L.wildDecor], ['chest', P.chests]]) for (const o of list) if (!L.landClear(o.x, o.y, 20)) bad.push(`${name} at ${Math.round(o.x)},${Math.round(o.y)} is in water, on a road or in the city`);
     // Walk the whole map from the start, like a player (radius 14) would.
-    const S = 20, cols = Math.floor(window.__riftboundDebug.worldDetails().width / S), rows = Math.floor(window.__riftboundDebug.worldDetails().height / S), seen = new Uint8Array(cols * rows), todo = [];
+    // worldDetails().width only covers the mainland. A Vesperra coordinate
+    // would index a different mainland tile one row down in that grid.
+    const { world } = await import('/src/core/constants.js');
+    const { sea, port, dock } = await import('/src/world/tide.js');
+    const S = 20, cols = Math.ceil(world.w / S), rows = Math.ceil(world.h / S), seen = new Uint8Array(cols * rows), todo = [];
     const visit = (i, j) => { if (i < 0 || j < 0 || i >= cols || j >= rows || seen[j * cols + i]) return; seen[j * cols + i] = 1; if (L.collides(i * S, j * S, 14)) return; seen[j * cols + i] = 2; todo.push([i, j]); };
     visit(Math.round(P.player.x / S), Math.round(P.player.y / S));
     const flood = () => { while (todo.length) { const [i, j] = todo.pop(); visit(i + 1, j); visit(i - 1, j); visit(i, j + 1); visit(i, j - 1); } };
     flood();
     // The ferry is a way across too: from a jetty that was reached, walk on from the other.
-    const near = (x, y) => { for (let j = Math.ceil((y - 60) / S); j * S <= y + 60; j++) for (let i = Math.ceil((x - 60) / S); i * S <= x + 60; i++) if (seen[j * cols + i] === 2) return true; return false; };
-    for (const f of L.ferries) if (near(f.x, f.y)) { visit(Math.round(f.to.x / S), Math.round(f.to.y / S)); flood(); }
+    const reached = (x, y, within) => {
+      const x0 = Math.max(0, Math.ceil((x - within) / S)), y0 = Math.max(0, Math.ceil((y - within) / S));
+      for (let j = y0; j < rows && j * S <= y + within; j++)
+        for (let i = x0; i < cols && i * S <= x + within; i++)
+          if (seen[j * cols + i] === 2) return true;
+      return false;
+    };
+    for (const f of [...L.ferries, { ...port, to: dock }]) {
+      if (!reached(f.x, f.y, 60)) continue;
+      visit(Math.round(f.to.x / S), Math.round(f.to.y / S));
+      flood();
+    }
     if (!L.ferries.length) bad.push('the ferry to Gullrest Isle is missing');
-    const reached = (x, y, within) => { for (let j = Math.ceil((y - within) / S); j * S <= y + within; j++) for (let i = Math.ceil((x - within) / S); i * S <= x + within; i++) if (seen[j * cols + i] === 2) return true; return false; };
+    if (!reached(port.x, port.y, 60) || !reached(dock.x, dock.y, 60)) bad.push('Vesperra ferry unreachable');
     // The new Shadow Wastes cache beyond Nightgate must become reachable only
     // after the watch falls. Re-open the tested frontier without seeding a new path.
-    const { sea } = await import('/src/world/tide.js');
     const { arch, depth, throne } = await import('/src/world/umbrage.js');
     const sealed = [];
     for (const [name, o] of spots) {

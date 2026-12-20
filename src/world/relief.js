@@ -17,7 +17,7 @@ export function openSkybreak() {
 const H = world.h;
 export const reach = { id: 'reach', name: 'Moonglass Reach', x: 21040, y: 14820, rx: 4260, ry: 2980, color: '#baacf8' };
 // level: how strong the creatures of a district are (1 = a new hero's first fights), over the biome's own strength.
-// home: the race whose homeland it is (world/homelands.js puts its camp, its elder and its ferry there).
+// home: a starting race or a neutral settlement. Both get a camp and elder in world/homelands.js.
 export const districts = [
   reach,
   { id: 'salt', name: 'Saltwind Strand', x: 2640, y: 8040, rx: 2460, ry: 1720, color: '#68e2e6' },
@@ -47,7 +47,7 @@ export const districts = [
     ry: 1800,
     color: '#ffb35c',
     level: 1,
-    home: 'vulpin',
+    home: 'neutral',
     camp: [55300, 44500],
   },
 ];

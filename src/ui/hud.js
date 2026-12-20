@@ -19,7 +19,7 @@ import { bells } from '../world/belfry.js';
 import { halls } from '../world/warren.js';
 import { warren } from '../encounters/warren.js';
 import { districtAt, districts } from '../world/relief.js';
-import { RACE_DEFS } from '../player/origins.js';
+import { campaignHome } from '../world/homelands.js';
 const districtName = (id) => districts.find((o) => o.id === id)?.name || id;
 import { tracking, follow, campaignLead } from './tracker.js';
 import { pin } from '../render/minimap.js';
@@ -101,7 +101,7 @@ function mainGoal() {
   const side = progress().war?.side;
   // The starting area first: the tasks of one's own homeland (Warden Hale's at Emberwatch for humans, quests/book/homelands.js
   // for the other races) lead to Hearthmere and the choice of a side.
-  const home = RACE_DEFS[player.raceId]?.home || 'ember';
+  const home = campaignHome();
   const first = !side && campaignLead();
   if (first) {
     const step = stepOf(first),

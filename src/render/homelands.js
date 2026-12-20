@@ -204,7 +204,7 @@ const HUT = {
       ctx.stroke();
     }
   },
-  // Vulpin: a log lodge under an orange shingle roof, a lantern by the door.
+  // Foxholt: a log lodge under an orange shingle roof, a lantern by the door.
   lodge(w, s) {
     const h = w * 0.6;
     poly('#6e4424', [-w * 0.45, 0, -w * 0.45, -h * 0.6, w * 0.45, -h * 0.6, w * 0.45, 0]);

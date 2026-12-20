@@ -1,5 +1,5 @@
 // Takes a picture of the running game, for checking looks by eye (not a test). Needs `npm run dev`.
-//   node tests/look.mjs out.png [x y | personId] [--keys g,e] [--js "D.step(1/60, 60)"] [--size 1600x900] [--class ranger] [--race vulpin] [--body female]
+//   node tests/look.mjs out.png [x y | personId] [--keys g,e] [--js "D.step(1/60, 60)"] [--size 1600x900] [--class ranger] [--race sylvan] [--body female]
 // x y: a place on today's map · personId: somebody from quests/cast · keys: pressed one after the other afterwards
 // js: runs in the page before the keys, with D = window.__riftboundDebug and P = D.peek()
 import puppeteer, { acceptOrigin } from './browser.mjs';

@@ -245,7 +245,7 @@ export function drawPerson(n, mark = '') {
     }
     drawSmallHat(l, bob);
     // The southern elders carry their homeland's silhouette even at map scale.
-    if (n.id === 'thessaly' || n.id === 'russet' || n.id === 'veshka' || n.id === 'maren')
+    if (n.id === 'thessaly' || n.id === 'veshka' || n.id === 'maren')
       for (const d of [-1, 1]) {
         ctx.save();
         ctx.scale(d, 1);
@@ -253,11 +253,6 @@ export function drawPerson(n, mark = '') {
         if (n.id === 'thessaly') {
           poly(ctx, '#edcca1', [5, -17], [17, -23], [9, -14], [6, -14]);
           oval(ctx, 9, -16, 1, 2, '#fcba58');
-        }
-        if (n.id === 'russet') {
-          poly(ctx, '#442233', [2, -19], [12, -31], [11, -17]);
-          poly(ctx, '#e2954b', [4, -20], [11, -28], [9, -18]);
-          poly(ctx, '#ffe7b9', [7, -20], [10, -25], [9, -19]);
         }
         if (n.id === 'veshka') {
           poly(ctx, '#e2914e', [5, -20], [12, -22], [13, -31], [7, -26], [3, -24]);

@@ -66,6 +66,86 @@ export function bowString(g, b, c) {
   glimmer(g, 11, 0, 12 * b.burst, '#ffffaa');
   g.restore();
 }
+// The tips share their exact nocking coordinates with bowFrame. The two
+// laminates bend around a tapered riser, keeping the outside edge off the chest.
+export function heldBow(g, b, v, w) {
+  const { p, ramp, jewel, oval } = b;
+  const frame = v.bow || bowFrame(1);
+  const { grip, pull, span, tip, string, reload } = frame;
+  const { base, shade, rim, light, gem, rank, variant } = w;
+  const ink = '#170f21';
+  const horn = rank ? rim : '#d6b583';
+  const wood = rank
+    ? ramp(-9, 0, 15, 2, shade, base, light, base)
+    : ramp(-9, 0, 15, 2, '#69382b', '#aa6336', '#e5ad66', '#83462e');
+  g.translate(v.bow ? grip : 15, 0);
+  if (v.a.posedForPortrait) g.scale(0.8, 0.8);
+  bowString(g, frame, v.c);
+  for (const d of [-1, 1]) {
+    g.save();
+    g.scale(1, d);
+    // The inner and outer arcs meet at the same horn nock even at full draw.
+    const bend = 1.8 * pull;
+    g.beginPath();
+    g.moveTo(-3, 2);
+    g.bezierCurveTo(-2 - bend, 16, tip + 3, span - 8, tip, span);
+    g.lineTo(tip + 3.5, span);
+    g.bezierCurveTo(tip + 6, span - 7, 6 - bend, 18, 4, 1);
+    g.closePath();
+    g.fillStyle = wood;
+    g.strokeStyle = ink;
+    g.lineWidth = 1.5;
+    g.fill();
+    g.stroke();
+    filament(g, horn, 1, 0, 6, 0.6 - bend, 14, tip + 2, span - 0.6);
+    if (rank) {
+      // The rail is cut away behind the feathers, leaving the face and forward arm readable.
+      p(horn, [-3, 4, 5, 3, 4 - bend, 10, -1 - bend, 14], ink, 0.8);
+      p(light, [0, 11, 6, 6, 4, 11, 8, 10, 0, 17], ink, 0.9);
+      if (rank >= 2) jewel(2, 8, 2.2, gem);
+      if (rank >= 3) {
+        const sweep = 3 + variant;
+        p(horn, [0, 15, sweep, 14, 1, 19, 2, 19, tip + 6, span - 5], ink, 0.7);
+      }
+      if (rank >= 4) {
+        p(base, [4, 9, 9, 6, 8, 11, 12, 10, 7, 16, 1, 17], ink, 1);
+        p(gem, [3, 15, 9, 11, 6, 15], null);
+      }
+    } else {
+      // Sinew lashings on the bent starter bow.
+      p('#563729', [-3, 6, 4, 6, 3, 9, -4, 9], ink, 0.68);
+      p('#c8945b', [-3, 7, 3, 6, -1, 8], null);
+    }
+    p(horn, [tip, span, tip + 1, span - 4, tip + 5, span - 5, tip + 4, span + 3, tip + 1, span + 5], ink, 1);
+    if (rank >= 3) {
+      p(light, [tip + 2, span - 1, tip + 8, span - 7, tip + 5, span + 1, tip + 4, span + 4], ink, 0.7);
+      if (rank === 5) jewel(tip + 4, span - 1, 2.5, gem);
+    }
+    g.beginPath();
+    g.moveTo(tip, span);
+    g.lineTo(string, 0);
+    g.strokeStyle = '#30251d';
+    g.lineWidth = 2.5;
+    g.stroke();
+    g.strokeStyle = '#fff8c9';
+    g.lineWidth = 1.1;
+    g.stroke();
+    g.restore();
+  }
+  oval(0, 0, 4, 5, '#352825');
+  if (reload > 0) {
+    g.globalAlpha *= reload;
+    g.translate(string, -14 * (1 - reload));
+    g.rotate(-0.25 * (1 - reload));
+    p('#e4b46b', [-2, -1, 41, -1, 41, 1, -2, 1], ink, 0.85);
+    p('#f4fffd', [36, -4, 47, 0, 36, 4, 38, 0], ink, 0.9);
+    p(rank ? base : '#646877', [38, 0, 45, 0, 37, 3], null);
+    for (const s of [-1, 1]) {
+      p(rank ? light : '#e9dfba', [0, 0, -5, 5 * s, 4, 4 * s, 9, 0], ink, 0.68);
+      p(rank >= 3 ? gem : '#845541', [-1, 2 * s, 5, s, 2, 3 * s], null);
+    }
+  }
+}
 // A spell leaves a short rotating seal. Its centre remains attached to the
 // staff head, so aiming up or across the body never detaches the effect.
 export function staffSpark(g, v, x, y) {

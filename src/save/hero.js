@@ -36,7 +36,7 @@ export function restoreCheckpoint(key) {
   } else {
     startAtHomeland();
     clearFooting(player);
-    return homeCamp(player.raceId)?.name || 'Emberwatch';
+    return homeCamp()?.name || 'Emberwatch';
   }
 }
 export function heroData() {

@@ -46,7 +46,7 @@ try {
         const face = index % 2 === 0 ? 0 : Math.PI;
         const look = {
           classId: id,
-          raceId: ['vulpin', 'stonekin', 'human', 'dreadborn', 'tidekin', 'sylvan'][index],
+          raceId: ['sylvan', 'stonekin', 'human', 'dreadborn', 'tidekin', 'sylvan'][index],
           bodyId: index % 2 === 0 ? 'male' : 'female',
           bowAt: 0,
           bowAim: face,

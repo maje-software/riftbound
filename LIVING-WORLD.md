@@ -30,7 +30,7 @@ Open the Lab HTML in a desktop browser, choose a race and class, accept the sele
 
 The hero uses an articulated 2D rig. A shared stride drives foot placement, knees, hips, spine, shoulders, head and weapon grips. The pose follows movement and facing separately. Starting, stopping, strafing and turning blend into attacks. Short limbs and long limbs reach different targets, and body proportions, race and weapon affect the pose. Ranged attacks draw and release the bowstring. Cloaks, hair, ears, tails, shields and two-handed weapons follow the body.
 
-The same drawing code serves campaign, character previews and remote party members. Flight has separate shoulder, torso and wing movement. The six silhouettes are feathered gold for Humans, leaf fans for Sylvan, ember membranes for Dreadborn, articulated plates for Stonekin, fins and coral for Tidekin, and foxfire for Vulpin. The party sees earned wing details. Movement and damage remain independent of the local visibility toggle.
+The same drawing code serves campaign, character previews and remote party members. Flight has separate shoulder, torso and wing movement. The five silhouettes are feathered gold for Humans, leaf fans for Sylvan, ember membranes for Dreadborn, articulated plates for Stonekin, and fins and coral for Tidekin. The party sees earned wing details. Movement and damage remain independent of the local visibility toggle.
 
 ### Follow-up animation pass
 
@@ -71,14 +71,14 @@ This is still a stylised Canvas game. The shadows use projected silhouettes and 
 
 Across development, 65 local and 18 network suites passed, including the corrected terrain test. The first run found a bridge whose extended middle dipped below its banks. The support terrain was corrected and the test passed again. Follow-up runs of 15 suites after the crossing changes and nine after the shore and landing fixes also passed. These are overlapping regression runs.
 
-- The hero pose checks cover 72 race, body and class combinations, all six wing silhouettes, the visibility option, mount gaits, recoil and cast tracks.
+- The hero pose checks cover 60 race, body and class combinations, all five wing silhouettes, the visibility option, mount gaits, recoil and cast tracks.
 - The traversal checks exercise the upper and lower routes, cover, six ferry landings, active planks, burns and impacts, the rescue window, death recap and respawn. Additional checks cover terrain, landmarks, entrances, campaign and co-op replay, minimap jumps, save recovery, quest progression and boss fights.
 - Online coverage includes flight and cave changes, the same arch from a guest and host perspective, guest falls and revival, synchronised time, returning guests and a four-player stress case with adverse network conditions.
-- Visual checks used real rendered frames, a time-lapse and a six-race wing lineup. The companion comparison viewer contains ten matched screenshot pairs with a draggable divider. The showcase uses the game’s First Light music and a controlled camera. The footage shows selected scenes, not a continuous playthrough.
+- The original visual checks used rendered frames, a time-lapse and the wing lineup from that build. The companion comparison viewer contains ten matched screenshot pairs with a draggable divider. The showcase uses the game’s First Light music and a controlled camera. The footage shows selected scenes, not a continuous playthrough.
 
 ### Frame costs
 
-Chromium in a headless Linux session, 1280 × 720, full ground detail, fixed seed 12345, Vulpin Ranger. Each figure is the mean of two run medians in milliseconds. Each run warms up for six frames and samples 24 fixed steps with a render and a one-pixel Canvas readback. The encounter places 40 enemies around the player. Lower is better.
+These historical measurements used Chromium in a headless Linux session, 1280 × 720, full ground detail, fixed seed 12345 and a Ranger from Foxholt. Each figure is the mean of two run medians in milliseconds. Each run warms up for six frames and samples 24 fixed steps with a render and a one-pixel Canvas readback. The encounter places 40 enemies around the player. Lower is better.
 
 | Scene | Crossroads | Living World |
 | --- | ---: | ---: |

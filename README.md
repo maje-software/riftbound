@@ -6,7 +6,7 @@ A browser action RPG for one to four players. Start solo or use Host Game to ope
 
 For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `living-world-1`.
 
-For solo play, open the `Riftbound-Invasion.html` download in a desktop browser. Local builds call this file `Riftbound-Living-World-Solo.html`. The standalone file embeds the artwork, music and game code. It can run offline.
+For solo play, open the `Riftbound-Heraldry.html` download in a desktop browser. Local builds call this file `Riftbound-Living-World-Solo.html`. The standalone file embeds the artwork, music and game code. It can run offline.
 
 ## Emberfall · 2.5D
 
@@ -27,7 +27,7 @@ Use the same client version for the host and every guest. The packaged standalon
 
 ## Crossroads
 
-Read [CROSSROADS.md](CROSSROADS.md) for the combat changes, roadside encounters, guest saves and class benchmarks. [WAYFINDER.md](WAYFINDER.md) covers the previous campaign fixes. The current client revision is `emberfall-3`. All party members need the same build. Use the campaign button at the top right to locate your first quest giver, then track the objective after accepting the quest.
+Read [CROSSROADS.md](CROSSROADS.md) for the combat changes, roadside encounters, guest saves and class benchmarks. [WAYFINDER.md](WAYFINDER.md) covers the previous campaign fixes. The current client revision is `emberfall-4`. All party members need the same build. Use the campaign button at the top right to locate your first quest giver, then track the objective after accepting the quest.
 
 ## Chasms
 
@@ -80,7 +80,9 @@ Open **M → Find a landmark** to mark a destination on your current chart. The 
 
 ## Beyond the Nightgate
 
-Start in your race’s homeland. Humans begin by the Emberwatch fire. Other characters can speak to their own camp elder. New heroes wear patched linen and frayed breeches and carry a worn weapon. Each level gives one point, including level one.
+Humans start at Emberwatch, Sylvan in Thornglade, Stonekin on Cairnmoor, Dreadborn in Ashfall Vale and Tidekin on Gullrest Isle. Meet your camp elder by the fire. New heroes wear patched linen and frayed breeches and carry a worn weapon. Each level gives one point, including level one.
+
+Foxholt on the Crooked Claw is open to all five races. Old Russet still offers his trapline quests there. Older Vulpin heroes continue as Humans in solo and co-op. They keep their original quest route, waystones, map, equipment and progress. Human bonuses replace their former racial bonuses.
 
 * At Hearthmere, meet Mira and take the Saltwind ferry south of the Drowned Belfry. Light three beacons in Vesperra and open the vault northeast of Redglass Reach.
 * Meet Oren, enter Hollowroot Descent and follow the eastern tunnels from the Copper Steps to Salt Cathedral. Two chasm vaults lie off this route.
@@ -89,6 +91,8 @@ Start in your race’s homeland. Humans begin by the Emberwatch fire. Other char
 * At the Lantern Warren, each bridge opens for everyone once the host records the encounter’s completion.
 
 ## Equipment and the atlas
+
+Press **C** and choose **Back** to see the reverse of your armour, including the cloak. **Inspect** frames your helmet, chest and shoulders without the weapon or wings in the way. Press **Full view** to see the rest of your gear. The leg slot includes boots. Your appearance carries over to the saved character, portrait and co-op party.
 
 Click the damage meter above the right-hand minimap for a breakdown of your own damage. Use Escape to reopen your latest death recap. Left click to inspect another place, click again to keep moving the view, or press Space to return. Right click orders movement. Discovered map cells are local to your browser, world seed, race, class and layer. Shift+M temporarily shows all terrain. Scouting and the reveal switch do not write exploration. Exporting a save includes the explored chart for that campaign.
 
@@ -179,4 +183,4 @@ Use Node.js 22.12 or newer with npm. For development, run `npm ci`, then start `
 
 Run `npm run release` to build `dist/`, the portable server `play.cjs` and the offline `Riftbound-Living-World-Solo.html`. Keep the server beside `dist/`. Run `npm start` after building to serve the web game with the bundled relay from source.
 
-Work on a branch and open a pull request. On this repository a push to main starts the GitHub Pages deployment after tests pass. The solo and co-op replay fixtures were recorded again for the changed XP and loot, new residents and voluntary boss summons. See [TESTING.md](TESTING.md) and [AGENTS.md](AGENTS.md) for the simulation checks.
+Work on a branch and open a pull request. A push to `main` builds and deploys to GitHub Pages immediately. Pull requests run tests separately. You can also run **Actions → Tests → Run workflow**. The solo and co-op replay fixtures were recorded again for the changed XP and loot, new residents and voluntary boss summons. See [TESTING.md](TESTING.md) and [AGENTS.md](AGENTS.md) for the simulation checks.

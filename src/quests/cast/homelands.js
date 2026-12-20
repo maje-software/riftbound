@@ -1,5 +1,4 @@
-// The elders of the homelands where the other races begin, in the Southern Reaches (world/homelands.js puts them at their
-// camps). Each one gives that homeland's first tasks (quests/book/homelands.js) and keeps its faction's stores (items/vendors.js).
+// The Southern Reaches elders offer their camp quests and keep faction stores, including neutral Foxholt.
 export const HOMELANDERS = [
   {
     id: 'thessaly',
@@ -64,14 +63,14 @@ export const HOMELANDERS = [
   {
     id: 'russet',
     name: 'Old Russet',
-    title: 'Trapper and teller of the Foxfire Kin',
+    title: 'Foxholt trapper and storyteller',
     x: 55370,
     y: 44440,
     home: 'claw',
     job: 'warden',
     voice: 'man',
     vendor: 'foxfire',
-    look: { style: 'wild', hat: 'cap', coat: '#7a4a22', trim: '#f3e6d4', hair: '#b4542a', beard: '#f3e6d4', skin: '#d98a4e' },
+    look: { style: 'wild', hat: 'cap', coat: '#7a4a22', trim: '#f3e6d4', hair: '#a05b35', beard: '#f3e6d4', skin: '#c0845f' },
     after: { claw3: [['Did Sorrel tell you about the barley field? No? Then I won’t either. Come back when you’ve heard it.']] },
     lines: [
       [

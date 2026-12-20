@@ -13,7 +13,6 @@ const profiles = {
   sylvan: [0.87, -0.041, -0.53, 2.17, 0.89],
   dreadborn: [1.04, 0.075, 1.08, 2.44, 1.42],
   tidekin: [0.74, -0.025, -0.2, 2.11, 1.65],
-  vulpin: [1.31, 0.07, 0.21, 3.38, 1.13],
   stonekin: [0.72, 0.056, 1.48, 2.29, 1.93],
 };
 export function movement(a, t, face, aiming, portrait) {
@@ -101,7 +100,9 @@ export function balance(a, t, r, m, dead, portrait) {
   r.look = look;
   r.yaw = portrait ? 0 : Math.abs(Math.cos(r.face));
   r.wind += flight * 0.54 + r.trailing * 0.32 + falling * 0.35;
-  r.stance = stance + (a.classId === 'warrior' ? 1.7 : a.classId === 'mage' ? -0.47 : 0);
+  // A planted, square guard or a turned, offset stance. The lead foot switches
+  // naturally with facing and both feet return to the stride when running.
+  r.stance = stance + (fem ? -0.4 : 0.35) * r.rest + (a.classId === 'warrior' ? 1.7 : a.classId === 'mage' ? -0.47 : 0);
   r.hip = shift * weight * (fem ? 1.09 : 0.87);
   const recoil = r.hit * light;
   const ready = a.classId === 'necromancer' ? 0.076 : a.classId === 'mage' ? -0.04 : a.classId === 'hemomancer' ? -0.02 : 0;
@@ -182,17 +183,21 @@ export function legChain(v, s) {
   const stride = run * (planted ? heel : -15 * Math.cos(Math.PI * u));
   const stance = (a.mount ? 13.5 : fem ? 6.55 : 9.1) + r.stance - turn * 1.4 + r.spread - run * 4 * Math.abs(r.dx);
   const tuck =
-    r.spring * (6.2 + 3.4 * s) + 7.4 * r.tuck +
-    r.flight * (4 + Math.sin(v.t * 2.9) * 1.2 + s * 2) + r.fall * (5 + s * Math.cos(v.t * 12) * 5) + (a.mount ? 3.5 : 0);
+    r.spring * (6.2 + 3.4 * s) +
+    7.4 * r.tuck +
+    r.flight * (4 + Math.sin(v.t * 2.9) * 1.2 + s * 2) +
+    r.fall * (5 + s * Math.cos(v.t * 12) * 5) +
+    (a.mount ? 3.5 : 0);
   const dx =
     s * stance +
     (stride + 10 * r.dash * s) * r.dx +
     (fem ? 1 - run : 0) -
     tuck * 0.78 * r.flight +
-    r.spring * (6 * s - 5) + r.tuck * 8 +
+    r.spring * (6 * s - 5) +
+    r.tuck * 8 +
     s * r.fall * (7 + 2 * Math.sin(11 * v.t)) +
     r.stagger * 3;
-  const forward = stride * r.dy * 0.57 + s * 2.3 * run * Math.abs(r.dx);
+  const forward = stride * r.dy * 0.57 + s * 2.3 * run * Math.abs(r.dx) + (fem && !a.mount ? s * 1.4 * r.rest : 0);
   let grade = 0;
   if (!a.alt && !a.mount && !r.fall && !r.spring && Number.isFinite(a.x + a.y + a.z)) {
     const z = supportHeight({ x: a.x + dx * r.dir, y: a.y + forward, surfaceId: a.surfaceId });

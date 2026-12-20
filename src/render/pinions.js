@@ -1,4 +1,4 @@
-// Six articulated wing rewards. Origin is the moving shoulder girdle, all outlines are shared static paths.
+// Five articulated wing rewards. Origin is the moving shoulder girdle, all outlines are shared static paths.
 const shapes = new Map();
 const ink = '#140f29';
 function part(g, path, fill, outline = ink, width = 1.6) {
@@ -174,35 +174,12 @@ function lagoon(g, s) {
   part(g, 'M4 2L17 -9 15 -23 M17 -9 L31 -17 35 -22', null, '#ffe9ad', 1.8);
   relic(g, 20, -8, 5, '#e3fffe', '#f8b98d');
 }
-// Three tapering foxfire plumes curve around independently orbiting wisps.
-function spirit(g, s) {
-  for (let i = 2; i >= 0; i--) {
-    g.save();
-    g.translate(7, -2 + i * 2);
-    g.rotate(-0.35 + i * 0.49 + s.fold * 0.42 + 0.14 * Math.sin(s.time - i * 0.79));
-    g.scale(1 - 0.115 * i, 0.87 + 0.15 * Math.cos(s.time - i * 0.65));
-    part(
-      g,
-      'M0 0Q18 -23 41 -20L40 -24Q54 -15 67 -19Q77 -22 79 -31 Q84 -13 62 -5L69 -4Q53 11 36 4 L40 9 Q27 10 6 7Z',
-      i === 1 ? '#bd2952' : '#ef5334',
-      '#57143a',
-      2,
-    );
-    part(g, 'M5 1 Q27 -18 43 -14 Q58 -8 71 -15 Q63 -6 48 -6 L53 -4 38 -2 42 0 23 0Z', '#ffac31', null);
-    part(g, 'M9 3 Q28 -12 42 -9 Q23 -7 20 0 Q37 -5 53 1Q39 1 32 5Z M54 -16Q73 -16 79 -28Q73 -11 53 -9Z', '#fff6ba', null);
-    g.restore();
-  }
-  part(g, 'M0 -1L8 -13 22 -19 17 -10 26 -9 15 0 22 5 9 10Z', '#6e1b45');
-  part(g, 'M0 1 Q16 -7 21 -16 L14 -5 22 -8 11 3 17 5 9 6Z', '#ffbd4b', null);
-  relic(g, 14, -4, 3.8, '#e83333');
-}
 const designs = {
   human: [celestial, 7.5, '#ffeb9d'],
   sylvan: [woodland, 9, '#beff65'],
   dreadborn: [infernal, 6.9, '#ff7530'],
   stonekin: [foundry, 5.85, '#57f9ff'],
   tidekin: [lagoon, 6.6, '#90ffff'],
-  vulpin: [spirit, 8.2, '#fff19a'],
 };
 function sparks(g, race, col, s) {
   for (let i = 0; i < 4; i++) {
@@ -214,9 +191,9 @@ function sparks(g, race, col, s) {
       6 - 10 * Math.sin(i * 3.7 + s.time * 0.46) + (race === 'tidekin' || race === 'dreadborn' ? -38 : 36) * f,
     );
     if (race === 'tidekin') ring(g, 0, 0, 2 + f * 2, col, 1.1);
-    else if (race === 'dreadborn' || race === 'vulpin') {
+    else if (race === 'dreadborn') {
       g.rotate(Math.sin(s.time + i) * 0.52);
-      part(g, 'M0 4 Q-5 2 -1 -3 L1 -9 Q1 -6 3 -4 Q7 2 0 4Z', race === 'vulpin' ? '#fd3b34' : '#ff751e', null);
+      part(g, 'M0 4 Q-5 2 -1 -3 L1 -9 Q1 -6 3 -4 Q7 2 0 4Z', '#ff751e', null);
       bead(g, 0, 0, 1.9, '#ffff92');
     } else {
       g.rotate(i + s.time * 0.71);

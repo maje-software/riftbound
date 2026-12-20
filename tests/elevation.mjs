@@ -11,7 +11,7 @@ try {
   await page.goto(base + '?manual=1&seed=12345');
   await page.waitForSelector('[data-class=warrior]');
   await page.click('[data-class=warrior]');
-  await page.click('[data-race=vulpin]');
+  await page.click('[data-race=human]');
   await startCampaign(page);
   await page.evaluate(async () => {
     const D = window.__riftboundDebug,
@@ -126,8 +126,8 @@ try {
     window.walks = { D, p, C, step, at, place, go, blocked, order, paint, point, fail };
     D.act({ type: 'godMode' });
     step();
-    // Walk the Crooked Claw from the actual Foxholt start on this seed. No relocation or special travel mode.
-    if (Math.hypot(p.x - 55360, p.y - 44610) > 70) fail('Foxholt spawn');
+    // Foxholt is now a neutral camp. Start the walk beside its fire and cross the entire trail on foot.
+    place(55360, 44610);
     const { strand } = await import('/src/world/landforms.js');
     for (const [x, y] of strand.slice(0,-1)) {
       D.moveTo(x, y);

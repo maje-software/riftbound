@@ -17,6 +17,7 @@ import { classOf } from '../player/origins.js';
 import { progress, statTotals } from '../player/progress.js';
 import { isActive } from '../quests/journey.js';
 import { personById } from '../quests/people.js';
+import { bodies } from '../render/ancestry.js';
 import { paintHero } from '../render/hero.js';
 import { pin, onMap } from '../render/minimap.js';
 import { frontSettings, frontTab } from './frontierPanel.js';
@@ -200,7 +201,9 @@ export function updateRibbon() {
   b.hidden = !artInfo;
   if (artInfo) {
     const [art, desc, , cd] = artInfo;
-    if (b.dataset.name !== art || b.dataset.stamp !== stamp) {
+    const itemKey = gear.mainhand.id + '/' + gear.mainhand.name;
+    if (b.dataset.name !== art || b.dataset.stamp !== stamp || b.dataset.itemKey !== itemKey) {
+      b.dataset.itemKey = itemKey;
       b.dataset.stamp = stamp;
       b.dataset.name = art;
       b.innerHTML = itemArt(gear.mainhand, 'mainhand') + '<em id="artCount"></em><kbd>' + prettyKey('x') + '</kbd>';
@@ -226,36 +229,102 @@ export function updateRibbon() {
     bearing.querySelector('b').textContent = (pin.at.name || 'Map pin') + '   ·   ' + Math.round(Math.hypot(dx, dy) / 10) + ' m';
   }
 }
-let dollFrame, dollBack = false;
-function doll() {
-  if (activePanel !== 'characterPanel') return;
+function setupPaperDoll() {
   const canvas = el('paperDoll'),
-    g = canvas.getContext('2d');
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  g.clearRect(0, 0, canvas.width, canvas.height);
-  const award = frontSettings.wings ? wingSigil(progress()) : 0;
-  const scale = award & 1 ? 4.7 : 5.5;
-  g.translate(dollBack ? 265 : award & 1 ? 263 : 231, 365);
-  g.scale(scale, scale);
-  const t = performance.now() / 1000;
-  paintHero(
-    g,
-    { ...player, face: dollBack ? -Math.PI / 2 : 0.49, walkCycle: 0, walkBlend: 0, swordSwing: 0, posedForPortrait: true, mount: null, fallT: 0, jumpT: 0, flipAt: 0, landT: 0, alt: 0, dash: 0 },
-    t,
-    dollBack ? -0.83 : (isHemo() ? 0.26 : -0.54) + 0.045 * Math.sin(t * 3),
-    false, null, award,
-  );
-  dollFrame = requestAnimationFrame(doll);
+    g = canvas.getContext('2d'),
+    turn = el('turnHero'),
+    inspect = document.createElement('button'),
+    controls = document.createElement('div'),
+    reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  let frame,
+    back = false,
+    close = false,
+    turnAt = -Infinity,
+    from = 0,
+    angle = 0;
+  controls.className = 'kit-views';
+  inspect.id = 'inspectHero';
+  inspect.type = 'button';
+  turn.before(controls);
+  controls.append(turn, inspect);
+  function label() {
+    turn.textContent = back ? '↻ Front' : '↻ Back';
+    turn.setAttribute('aria-pressed', String(back));
+    turn.setAttribute('aria-label', back ? 'Show front of hero' : 'Show back of hero');
+    inspect.textContent = close ? '− Full view' : '+ Inspect';
+    inspect.setAttribute('aria-pressed', String(close));
+    inspect.title = close ? 'Show full equipment' : 'Inspect armour without wings or main weapon';
+    canvas.classList.toggle('armour-detail', close);
+    canvas.setAttribute('aria-label', (close ? 'Armour detail' : 'Equipped hero') + (back ? ', rear view' : ', front view'));
+  }
+  turn.onclick = () => {
+    from = angle;
+    turnAt = performance.now();
+    back = !back;
+    label();
+  };
+  canvas.onclick = () => turn.click();
+  inspect.onclick = () => {
+    close = !close;
+    label();
+  };
+  label();
+  // Match the available stage, including tall phones. The two controls occupy their own row below the feet.
+  new ResizeObserver(([entry]) => {
+    const { width, height } = entry.contentRect;
+    if (!width || !height) return;
+    canvas.width = Math.round(width * 2);
+    canvas.height = Math.round(height * 2);
+  }).observe(canvas);
+  function draw(ms) {
+    if (activePanel !== 'characterPanel') return;
+    frame = requestAnimationFrame(draw);
+    const { width, height } = canvas;
+    const { classId, raceId, bodyId, styleCode, look, bloodWeapon } = player;
+    const t = reduce.matches ? 1 : ms / 1000,
+      award = !close && frontSettings.wings ? wingSigil(progress()) : 0,
+      wings = award & 1,
+      ranger = classId === 'ranger',
+      stature = bodies[raceId]?.[1] || 1;
+    // Centre the rig at its feet (local y = 18), leaving room for tall crests, bows and the wingspan.
+    const stalker = classId === 'shadowstalker';
+    const w = close ? 82 : wings ? 127 : stalker ? 115 : 108;
+    const h = close ? 69 : 94;
+    const scale = Math.min(width / w, height / (h * stature));
+    const u = reduce.matches ? 1 : Math.max(0, Math.min(1, (ms - turnAt) / 240));
+    angle = from + (Number(back) - from) * u * u * (3 - 2 * u);
+    // The off-hand dagger extends left, while a drawn bow and axe extend right.
+    const offset = close || wings ? 0 : stalker ? -8 : (ranger ? 6 : 3) * (1 - angle);
+    const center = width * 0.5 - offset * scale;
+    const foot = height * 0.5 + scale * (close ? 53 : 40) * stature;
+    g.resetTransform();
+    g.clearRect(0, 0, width, height);
+    g.translate(center, foot - 18 * scale);
+    g.scale(scale, scale);
+    // Use the same equipped look as the world, without copying mount, hit, dash or spell state.
+    const hero = {
+      classId,
+      raceId,
+      bodyId,
+      styleCode,
+      look,
+      bloodWeapon,
+      face: (0.5 - angle) * Math.PI,
+      posedForPortrait: true,
+      portraitStill: close,
+      walkCycle: 0,
+      walkBlend: 0,
+    };
+    const aim = ranger ? -0.08 : classId === 'hemomancer' ? 0.26 : -0.52;
+    paintHero(g, hero, t, aim * (1 - angle) - 0.83 * angle + 0.035 * Math.sin(t * 3), false, null, award);
+  }
+  new MutationObserver(() => {
+    cancelAnimationFrame(frame);
+    if (activePanel === 'characterPanel') frame = requestAnimationFrame(draw);
+  }).observe(el('characterPanel'), { attributes: true, attributeFilter: ['style'] });
 }
 export function setupRibbon() {
-  el('turnHero').onclick = (e) => {
-    dollBack = !dollBack;
-    e.currentTarget.setAttribute('aria-pressed', String(dollBack));
-  };
-  new MutationObserver(() => {
-    cancelAnimationFrame(dollFrame);
-    if (activePanel === 'characterPanel') dollFrame = requestAnimationFrame(doll);
-  }).observe(el('characterPanel'), { attributes: true, attributeFilter: ['style'] });
+  setupPaperDoll();
   el('bearing').lastElementChild.onclick = () => {
     showTarget(null, pin);
     pin.at = null;

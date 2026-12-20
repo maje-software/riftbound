@@ -105,7 +105,7 @@ export function descentCue(audio, name, actor, pid, remote) {
       gain = ac.createGain();
     gain.gain.value = remote ? 0.26 : 1;
     source.buffer = buffer;
-    if (key === tenor) source.playbackRate.value = actor?.raceId === 'stonekin' ? 0.88 : actor?.raceId === 'vulpin' ? 1.07 : 1;
+    if (key === tenor) source.playbackRate.value = actor?.raceId === 'stonekin' ? 0.88 : 1;
     source.connect(gain);
     gain.connect(key === tenor ? voice : fx);
     source.onended = () => {

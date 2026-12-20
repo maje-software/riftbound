@@ -35,6 +35,7 @@ const suites = [
   ['Living World day and night', 'tests/day.mjs'],
   ['Living World passages and hazards','tests/living-world.mjs'],
   ['Living World hero motion and wings', 'tests/living-rig.mjs'],
+  ['Heraldry armour and body silhouettes', 'tests/heraldry.mjs'],
   ['Crossroads roadside events and combat', 'tests/crossroads.mjs'],
   ['Wayfinder saves and quest directions', 'tests/wayfinder.mjs'],
   ['Terraces swing timers and progression', 'tests/cadence.mjs'],

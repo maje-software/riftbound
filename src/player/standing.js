@@ -35,10 +35,10 @@ export const FACTIONS = {
     desc: 'Tidekin ferry-folk of Gullrest Isle. They light the beacons and pull drowned sailors out of the bay.',
   },
   foxfire: {
-    name: 'The Foxfire Kin',
+    name: 'The Foxholt Lodge',
     home: 'claw',
     color: '#ffb35c',
-    desc: 'Vulpin trappers and storytellers of the Crooked Claw, who trade in rumours as much as in furs.',
+    desc: 'Trappers and storytellers of the Crooked Claw. A good rumour buys as much as a winter pelt.',
   },
   hearth: {
     name: 'Free Folk of Hearthmere',

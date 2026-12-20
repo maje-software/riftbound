@@ -32,7 +32,7 @@ try {
     return p.evaluate(async () => [(await import('/src/core/scout.js')).survey.debug, __riftboundDebug.peek().player.dashCd]);
   };
   await title(321031);
-  await p.click('[data-race=vulpin]');
+  await p.click('[data-race=sylvan]');
   await p.click('[data-class=ranger]');
   await startCampaign(p);
   await tick();
@@ -41,11 +41,11 @@ try {
   await write();
   const one = await saved();
   assert.ok(one.atlas.ground.length > 10 && one.atlas.ground.length < 100);
-  assert.equal(one.checkpoint, 'claw');
+  assert.equal(one.checkpoint, 'glade');
   await p.evaluate((key) => {
     const d = JSON.parse(localStorage.getItem(key));
     for (const k of Object.keys(localStorage)) if (k.startsWith('rift.survey.')) localStorage.removeItem(k);
-    // A build before checkpoints. The hero must still return to Foxholt.
+    // A build before checkpoints. The hero must still return to the Thorn Circle.
     delete d.checkpoint;
     localStorage.setItem(key, JSON.stringify(d));
   }, key);
@@ -56,9 +56,47 @@ try {
       c = (await import('/src/world/homelands.js')).homeCamp(a.raceId);
     return [a.raceId, Math.round(Math.hypot(a.x - c.x, a.y - c.y)), (await import('/src/render/survey.js')).atlasData().ground];
   });
-  assert.equal(restored[0], 'vulpin');
+  assert.equal(restored[0], 'sylvan');
   assert.ok(restored[1] < 300);
   assert.deepEqual(restored[2], one.atlas.ground);
+  // A retired origin from before checkpoints: preserve its local chart, quest, appearance and equipment.
+  const legacy = await p.evaluate((key) => {
+    const d = JSON.parse(localStorage.getItem(key));
+    d.avatar.raceId = 'vulpin';
+    d.avatar.styleCode = 77;
+    d.avatar.max = 174;
+    d.avatar.shotDamage = 27;
+    d.progress.waypoints = ['home', 'claw', 'city'];
+    d.progress.story = { done: { claw1: true }, on: { claw2: { step: 0, have: 3 } } };
+    delete d.atlas;
+    localStorage.setItem('rift.survey.3.' + d.seed + '.vulpin.ranger.ground', '[442,771]');
+    localStorage.setItem(key, JSON.stringify(d));
+    return d;
+  }, key);
+  await p.goto(base + '?manual&resume=1');
+  await startCampaign(p, { resume: true });
+  const returned = await p.evaluate(async () => {
+    const { player: a } = __riftboundDebug.peek();
+    const { campaignLead } = await import('/src/ui/tracker.js');
+    const { validRace } = await import('/src/player/origins.js');
+    return [validRace('vulpin'), Math.hypot(a.x - 55300, a.y - 44500) < 300, campaignLead()?.id];
+  });
+  assert.deepEqual(returned, ['human', true, 'claw2']);
+  await write();
+  const converted = await saved();
+  assert.equal(converted.avatar.raceId, 'human');
+  assert.equal(converted.avatar.classId, 'ranger');
+  assert.equal(converted.avatar.max, 179);
+  assert.equal(converted.avatar.shotDamage, 26);
+  assert.equal(converted.avatar.styleCode, legacy.avatar.styleCode);
+  assert.equal(converted.progress.homeDistrict, 'claw');
+  assert.deepEqual(converted.progress.waypoints, legacy.progress.waypoints);
+  assert.equal(converted.progress.story.on.claw2.have, 3);
+  assert.deepEqual(converted.gear, legacy.gear);
+  assert.deepEqual(converted.bag, legacy.bag);
+  assert.ok([442, 771].every((n) => converted.atlas.ground.includes(n)));
+  const again = await p.evaluate(async () => (await import('/src/save/archive.js')).readSlot().avatar);
+  assert.deepEqual(again, converted.avatar, 'Reading a migrated save must not apply racial bonuses twice');
   await title(12345);
   await p.click('[data-race=human]');
   await p.click('[data-class=warrior]');

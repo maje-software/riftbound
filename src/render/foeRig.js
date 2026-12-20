@@ -23,19 +23,37 @@ export function piece(d, fill, weight = 1.55, edge = ink) {
 }
 export function motion(e, look, target) {
   const now = state.time,
-    dxSeed = e.seed ?? e.phase ?? (e.homeX ?? e.x) * 0.317 + e.y * 0.07;
+    dxSeed = Number.isFinite(e.seed) ? e.seed : Number.isFinite(e.phase) ? e.phase : (e.homeX ?? e.x) * 0.317 + e.y * 0.07;
   let p = poses.get(e);
   if (!p) {
-    p = { x: e.x, y: e.y, t: now, phase: dxSeed, seed: dxSeed, walk: 0, facing: look < 0 ? -1 : 1 };
+    p = {
+      x: e.x,
+      y: e.y,
+      t: now,
+      phase: dxSeed,
+      seed: dxSeed,
+      walk: 0,
+      sleep: e.roost ? 1 : 0,
+      pitch: 0,
+      slip: 0,
+      facing: look < 0 ? -1 : 1,
+    };
     poses.set(e, p);
   }
   const dt = now - p.t,
     dx = e.x - p.x,
     dy = e.y - p.y,
     step = Math.hypot(dx, dy);
-  if (dt > 0.22 || dt < 0 || step > 60) p.walk = 0;
-  else {
-    if (step > 0.02) p.phase += step * 0.158;
+  if (dt > 0.22 || dt < 0 || step > 60) {
+    p.walk = 0;
+    p.sleep = e.roost ? 1 : 0;
+    p.pitch = p.slip = 0;
+  } else {
+    if (step > 0.02) p.phase += step * (e.kind === 'brute' ? 0.117 : 0.158);
+    const k = 1 - Math.exp(-Math.max(0, dt) * 14);
+    p.sleep += ((e.roost ? 1 : 0) - p.sleep) * (1 - Math.exp(-Math.max(0, dt) * (e.roost ? 4.4 : 12)));
+    if (step > 0.02) p.pitch += (dy / step - p.pitch) * k;
+    p.slip += (step > 0.02 ? (dx / step) * p.facing - p.slip : 0) * k;
     p.walk += (sat(step / (Math.max(0.005, dt) * 42)) - p.walk) * (1 - Math.exp(-Math.max(0, dt) * 18));
   }
   // Interpolated frames sometimes repeat the last position. Keep a patrol's direction between ticks.
@@ -45,13 +63,16 @@ export function motion(e, look, target) {
   p.y = e.y;
   p.t = now;
   p.tide = now + p.seed;
-  p.breath = Math.sin(p.tide * 3.1);
+  p.breath = Math.sin(p.tide * 3.1) * (1 - p.sleep) + Math.sin(p.tide * 1.86) * p.sleep;
   p.bob = p.breath * 0.72 + (1 - Math.cos(p.phase * 2)) * 1.1 * p.walk;
+  p.stagger = sat((e.stun || 0) / 0.15);
+  p.sway = Math.sin(p.phase - 0.61) * p.walk;
+  p.turn = p.sway * 0.055 + p.walk * p.slip * 0.115 + p.stagger * (0.18 + 0.04 * Math.sin(now * 24));
   p.hit = sat((e.hit || 0) / 0.16);
   // Ordinary creatures deal contact damage. Use the victim's real invulnerability timer as their recovery.
   const reach = (e.r || 16) + (target?.r || 14);
   const d = target ? Math.hypot(e.x - target.x, e.y - target.y) : Infinity;
-  const contact = target && e.ai?.state === 'combat' && d < reach + 15 && !(e.stun > 0);
+  const contact = target && (!e.ai || e.ai.state === 'combat') && d < reach + 15 && !e.roost && !(e.stun > 0);
   const oldWind = p.wind || 0;
   p.wind = contact ? sat(1 - (d - reach - 4) / 11) * sat(1 - (target.inv || 0) / 0.28) : 0;
   p.strike = contact && d < reach + 7 && target.inv <= 0.66 ? sat(((target.inv || 0) - 0.4) / 0.25) : 0;
@@ -72,7 +93,7 @@ export function boots(a, plate, trim) {
     const step = side * Math.sin(a.phase) * a.walk,
       lift = Math.max(0, side * Math.cos(a.phase)) * a.walk;
     const x = side * (5 + 2 * a.wind) + step * 5,
-      y = 11 - 5 * lift;
+      y = 11 - 5 * lift + step * (a.pitch || 0) * 3;
     const points = [
       [side * 4, -3 - a.bob],
       [side * 4 + 2 + step * 3, 3 - 4 * lift],
@@ -82,7 +103,7 @@ export function boots(a, plate, trim) {
     line(side < 0 ? '#42334a' : '#815345', 4.6, ...points);
     g.save();
     g.translate(x, y);
-    g.rotate(-step * 0.28);
+    g.rotate(-step * 0.32 * lift);
     piece('M-3 -7L3 -8L3 -4Q8 -3 6 0L-3 0Z', side < 0 ? '#35273d' : plate, 1.25);
     line(trim, 1.4, [-2, -6], [2, -7]);
     g.restore();
@@ -127,7 +148,7 @@ export function weapon(a, accent, axe) {
   const swing = a.strike,
     wind = a.wind;
   const x = 13 + 4 * swing - wind * 3,
-    y = -5 - wind * 7 + swing * 3;
+    y = -5 - wind * 7 + swing * 3 + (a.sway || 0) * 1.9;
   line(ink, 8, [5, -12], [10, -5], [x, y]);
   line('#926351', 4, [5, -12], [10, -5], [x, y]);
   g.save();

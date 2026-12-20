@@ -1,4 +1,5 @@
 // The homelands where the other races begin: a camp with huts, a fire and an elder in each, low-level packs around it,
+import {channelX} from './sound.js';
 import { strand } from './landforms.js';
 // the ferry between Gullrest Isle and the mainland, the isles' own trees and plants, and placing a new hero at home.
 // The districts and the isles' outlines: world/relief.js. Looks: render/homelands.js. Tasks: quests/book/homelands.js.
@@ -164,6 +165,19 @@ function buildFerry() {
   a.to = b;
   b.to = a;
   ferries.push(a, b);
+  // Meet the actual waterline on both sides of each gulf. Stay clear of fragile rock and the open narrows.
+  for(const [latitude,westName,eastName] of [[20200,'RIME WHARF','LANTERN BEACH'],[30200,'PEARL STAIRS','THE MOTH QUAY']]){
+    for(let n=0;n<34;n++){
+      const y=latitude+Math.round(n/2)*(n%2?-30:30);
+      const pair=[-1,1].map(side=>{
+        let x=channelX(y);
+        while(atSea(x,y,52)&&Math.abs(x-44300)<4900)x+=side*16;
+        return {x,y,name:side<0?westName:eastName,angle:side<0?0:Math.PI};
+      });
+      if(pair.some(p=>collides(p.x,p.y,40)||nearChasm(p.x,p.y,150)||onIsle(p.x,p.y)))continue;
+      pair[0].to=pair[1];pair[1].to=pair[0];ferries.push(...pair);break;
+    }
+  }
 }
 
 // Runs once at startup, called by main.js (after world/passes.js has shaped the coast).

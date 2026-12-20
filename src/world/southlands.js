@@ -135,6 +135,7 @@ export function setupSouthlands() {
       fits = (q, pad, camp = 650) =>
         regionAt(q.x, q.y).id === id &&
         (!isle || onIsle(q.x, q.y, 60)) &&
+        (isle || q.y < 44500 || Math.abs(q.x-20400)>1350) &&
         !onPeak(q.x, q.y, 20) &&
         !camps.some((c) => Math.hypot(q.x - c.x, q.y - c.y) < camp) &&
         !ferries.some((f) => Math.hypot(q.x - f.x, q.y - f.y) < 240) &&

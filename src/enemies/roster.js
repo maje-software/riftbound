@@ -19,6 +19,14 @@ const E = (o) => ({
   ...o,
 });
 export const ROSTER = {
+  nightglass: E({ name: 'Nightglass, the Candle Eater', look: 'morrow', style: 'moon', seconds: 20, share: 0.17,
+    size: 1.28, r: 31, every: 1.82, sight: 215, leash: 770, speed: 134, moves: ['blink','pools','crescents','nova'] }),
+  glim: E({ name: 'Lantern thief', look: 'morrow', style: 'spore', seconds: 3.4, share: 0.11, size: 0.67,
+    sight: 560, leash: 730, speed: 148, moves: ['lance','blink','bite'] }),
+  cinderHound: E({ name:'Soot hound',look:'beast',style:'bonehound',seconds:2.2,share:0.095,every:1.9,sight:560,leash:720,speed:128,moves:['charge','bite'] }),
+  bellThief: E({ name:'Bell thief',look:'wraith',style:'grave',seconds:2.9,share:0.1,every:2.35,sight:590,leash:730,speed:95,moves:['lance','gravewell','cleave'] }),
+  hushKnight: E({ name:'The Quiet Guard',look:'knight',style:'moon',seconds:7.5,share:0.16,size:1.26,r:26,every:2.1,sight:620,leash:760,moves:['shieldrush','cleave','wave'] }),
+  tollkeeper: E({ name:'The Tollkeeper',look:'rider',style:'grave',seconds:20,share:0.19,size:1.33,r:31,every:1.85,sight:215,leash:780,speed:149,moves:['charge','crescents','gravewell','cleave'] }),
   swarm: E({name:'Amber jacket',look:'hornet',style:'ember',size:0.9,level:10,seconds:3.5,speed:190,share:0.1,xp:3,coin:2,moves:['charge','bite']}),
   skate: E({name:'Gale ray',look:'skate',style:'glass',level:12,seconds:4.5,speed:125,share:0.12,xp:4,coin:3,moves:['lance','blink','bite']}),
   urchin: E({name:'Clinker shell',look:'urchin',style:'bull',level:14,seconds:4.2,speed:97,share:0.12,xp:4,coin:3,moves:['nova','stomp']}),

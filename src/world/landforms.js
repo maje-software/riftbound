@@ -188,9 +188,13 @@ function surfaceFeatures(field) {
   }
   for (const b of bridges) {
     const bed = 22 * (1 - b.y / world.h);
-    brush(field, b.x, b.y, 270, (z, d, dx, dy) => {
+    brush(field, b.x, b.y, Math.max(270,b.long+290), (z, d, dx, dy) => {
       const run = Math.abs(dx * b.ax + dy * b.ay),
         side = Math.abs(dy * b.ax - dx * b.ay);
+      if(b.long>250){
+        const deck=bed+13+36*(1-smooth(0,b.long,run));
+        return blend(deck,z,Math.max(smooth(58,186,side),smooth(b.long-8,b.long+260,run)));
+      }
       return Math.max(z, (bed + 12) * (1 - smooth(0, b.long + 85, run)) * (1 - smooth(40, 150, side)));
     });
   }

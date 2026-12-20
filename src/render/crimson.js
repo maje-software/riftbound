@@ -7,6 +7,7 @@ import { crimson, team, isHemo } from '../player/abilities/hemomancer.js';
 import { shape as p, oval as o, line as l } from './horses.js';
 import { glow, shade } from './landscape.js';
 import { paintHero } from './hero.js';
+const escorts = new WeakMap();
 const tau = Math.PI * 2,
   scarlet = '#ff184e',
   pearl = '#ffd2af',
@@ -176,21 +177,36 @@ function sworn() {
     g.save();
     g.translate(x, y);
     g.scale(0.78, 0.78);
-    paintHero(
-      g,
-      {
+    // Keep a presentation avatar for each ally. It shares the player's stride,
+    // recoils and contact solver without writing animation state into a network snapshot.
+    let actor = escorts.get(v);
+    if (!actor) {
+      actor = {
         classId: v.role ? 'ranger' : 'warrior',
-        raceId: 'human',
-        face: v.face || 0,
-        walkBlend: 0.45,
-        walkCycle: v.stride,
-        swordSwing: v.swing,
-        bowAim: v.face || 0,
-        bowAt: v.role && v.swing ? t - (0.3 - v.swing) : -10,
-      },
-      t,
-      v.face || 0,
-    );
+        raceId: v.role ? 'sylvan' : 'human',
+        bodyId: v.role ? 'female' : 'male',
+        walkBlend: 0,
+        walkCycle: 0,
+        x: v.x,
+        y: v.y,
+        at: t,
+        face: 0,
+      };
+      escorts.set(v, actor);
+    }
+    const dt = t - actor.at,
+      dx = v.x - actor.x,
+      dy = v.y - actor.y,
+      d = Math.hypot(dx, dy);
+    if (dt > 0 && dt < 0.4 && d < 120) {
+      actor.walkBlend += (Math.min(1, d / (dt * 194)) - actor.walkBlend) * (1 - Math.exp(-dt * 14));
+      actor.walkCycle += d * 0.14;
+      if (d > 0.05) actor.face = Math.atan2(dy, dx);
+    }
+    if (v.swing > 0) actor.face = v.face || 0;
+    Object.assign(actor, { x: v.x, y: v.y, z: heightOf(v), surfaceId: v.surfaceId, hp: v.hp, at: t });
+    const cue = v.swing > 0 ? { age: 0.3 - v.swing, slot: 0, aim: v.face || 0 } : null;
+    paintHero(g, actor, t, actor.face - 0.47, false, cue);
     g.restore();
     if (v.warn > 0) ring(x, y, 16 + 12 * v.warn, '#ff733f', 2.5);
     g.fillStyle = '#170d19';

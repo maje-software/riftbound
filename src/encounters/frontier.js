@@ -1,4 +1,5 @@
 // Expeditions at the three frontier sites, and Starfall.
+import { grantPattern } from '../items/gear.js';
 import { canReach, spaceDistance } from '../combat/altitude.js';
 import { isTrial } from '../world/elevation.js';
 import { enemyShot, hitOnce, spawnHazard } from '../combat/hazards.js';
@@ -102,7 +103,12 @@ export function frontierInteract() {
   const w = waypoints.find((w) => Math.hypot(w.x - player.x, w.y - player.y) < 58 && !progress().waypoints.includes(w.id));
   if (w) {
     progress().waypoints.push(w.id);
-    toast('WAYPOINT ATTUNED · ' + w.name);
+    if (!progress().roadCharm) {
+      progress().roadCharm = true;
+      grantPattern({ name:'Waystone Compass', icon:'✥', equipSlot:'trinket', stats:{haste:2,vitality:4},
+        lore:'Its needle points to the first fire you remember.' }, 'Common');
+      toast('ATTUNED · ' + w.name + ' · WAYSTONE COMPASS IN YOUR BAG');
+    } else toast('WAYPOINT ATTUNED · ' + w.name);
     return true;
   }
   const site = frontierSites.find((s) => Math.hypot(s.x - player.x, s.y - player.y) < 85);

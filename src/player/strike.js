@@ -30,10 +30,10 @@ export function foesNear(x, y, r, withCows = true, source = player, mode = 'area
   return list.sort((a, b) => a[0] - b[0]).map((q) => q[1]);
 }
 // Damage any target as the current player (crits, numbers, aggro, mastery XP and kills included).
-export function strike(t, amount, skill) {
+export function strike(t, amount, skill, source = skill) {
   if (cows.includes(t)) damageCow(t, amount, skill);
   else {
-    dealSpellDamage(t, amount, skill);
+    dealSpellDamage(t, amount, skill, source);
     if (t.hp <= 0) defeatEnemy(t);
   }
 }
@@ -76,7 +76,7 @@ export function updateAfflictions(dt) {
     p.tick -= dt;
     if (p.tick <= 0) {
       p.tick += 1;
-      asPlayer(ownerOf(p), () => strike(t, p.dps * (1 + talentGives('poison') / 100), 2));
+      asPlayer(ownerOf(p), () => strike(t, p.dps * (1 + talentGives('poison') / 100), 2, 'dot'));
     }
     if (p.left <= 0) t.poison = null;
   }

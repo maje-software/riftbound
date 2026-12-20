@@ -35,14 +35,18 @@ export const shadowstalker = [
       (t) => Math.cos(Math.atan2(t.y - a.y, t.x - a.x) - a.face) > 0.05,
     );
     const empowered = open(),
-      d = (a.shotDamage + tal[0] * 7 + tal[2] * 5) * (empowered ? 2.5 : 1);
+      ambush = empowered && !(a.ambushRest > state.time);
+    if (ambush) a.ambushRest = state.time + 9;
+    // Active twin cuts replace incidental blade contact on this swing.
+    a.bladeTick = Math.max(a.bladeTick || 0, state.skillCooldowns[0] + 0.05);
+    const d = (a.shotDamage + tal[0] * 7 + tal[2] * 5) * (ambush ? 2.5 : empowered ? 1.2 : 1);
     if (victim && !scenery) {
       const face = Math.atan2(victim.y - a.y, victim.x - a.x);
       cue(0, { aim: face, close: true });
       flashFx('ambush', victim.x, victim.y, 58, 0.31, { face, empowered, z: heightOf(victim) });
       const poisoned = victim.poison?.left > 0;
-      strike(victim, d * 0.7, 0);
-      if (victim.hp > 0) strike(victim, d * (poisoned ? 0.74 : 0.52), 0);
+      strike(victim, d * (ambush ? 0.5 : 0.46), 0);
+      if (victim.hp > 0) strike(victim, d * (poisoned ? 0.365 : 0.3), 0);
       build(empowered ? 3 : 2);
       return;
     }
@@ -51,7 +55,7 @@ export const shadowstalker = [
       shoot(a.face + off, 690 + tal[1] * 45, {
         life: 0.71,
         r: 8,
-        damage: d * (off === 0 ? 0.57 : 0.26),
+        damage: d * (off === 0 ? 0.51 : 0.22),
         skill: 0,
         knife: true,
         ...(scenery && off === 0 ? { site: scenery.id } : {}),
@@ -96,7 +100,8 @@ export const shadowstalker = [
     }
     flashFx('siphon', a.x, a.y, 300, 0.65, { to });
     heal(0.65, Math.min(0.18, 0.04 * venom) * a.max);
-    a.leechUntil = a.frenzyUntil = state.time + 6;
+    a.leechUntil = state.time + 6;
+    if (venom) a.frenzyUntil = state.time + 2;
   },
   function deathMark({ tal, power, marked }) {
     // The target is validated before spending Ember or starting the cooldown.
@@ -108,7 +113,7 @@ export const shadowstalker = [
     flashFx('fork', a.x, a.y, 640, 0.32, { dx: e.x - a.x, dy: e.y - a.y, endZ: heightOf(e), color: '#cd76ff' });
     a.edges = 0;
     a.edgeUntil = 0;
-    strike(e, ((23 + tal[2] * 8) * power + points * a.shotDamage * 0.62) * (execute ? 1.85 : 1), 4);
+    strike(e, ((23 + tal[2] * 8) * power + points * a.shotDamage * 0.36) * (execute ? 1.85 : 1), 4);
     if (e.hp > 0) stun(e, 0.5 + points * 0.12);
     else {
       state.skillCooldowns[1] = 0;

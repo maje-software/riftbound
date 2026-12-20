@@ -13,13 +13,13 @@ import { graceSaves } from './faith.js';
 
 // Every hit on the player goes through here: HP, invulnerability frames, feedback, death.
 // (Split authority, Phase 3/4: each player's own client runs the "did something hit me" checks that call this.)
-export function hurtPlayer(dmg, inv, shake, label = null, sfx = true, shakeMode = 'set') {
+export function hurtPlayer(dmg, inv, shake, label = null, sfx = true, shakeMode = 'set', fatalFall = false) {
   if (unreachable()) return; // high above it all (player/flight.js)
-  if (player.godMode) return; // debug key K (player/cheats.js)
+  if (player.godMode && !fatalFall) return; // debug key K (player/cheats.js)
   // Network guest: my own client decided I was hit; tell the host (it owns my HP) and show the feedback now.
   if (NET.role === 'guest' && curSlot === localSlot) {
     player.inv = inv;
-    NET.conn.send({ k: 'hit', dmg, inv }, 'host');
+    NET.conn.send({ k: 'hit', dmg, inv, label }, 'host');
     const m = emitMuted;
     setEmitMuted(false);
     try {
@@ -32,21 +32,13 @@ export function hurtPlayer(dmg, inv, shake, label = null, sfx = true, shakeMode 
     }
     return;
   }
-  player.hp = Math.max(0, player.hp - reduceIncoming(dmg));
-  if (gear.shoulders?.effect === 'hull' && player.hp > 0 && player.hp < player.max / 2 && !(player.hullNext > state.time)) {
-    player.hullNext = state.time + 35;
-    player.hullUntil = state.time + 1.3;
-    player.shell = (player.shellEnd > state.time ? player.shell || 0 : 0) + Math.round(0.14 * player.max);
-    player.shellEnd = Math.max(player.shellEnd || 0, state.time + 6);
-    gameSfx('iceSpike');
-  }
-  struck();
+  takeBlow(dmg, label, fatalFall);
   player.inv = inv;
   if (shakeMode === 'atLeast') shakeAtLeast(shake);
   else setShake(shake);
   if (label) toast(label);
   if (sfx) gameSfx('hurt');
-  if (player.hp <= 0 && !graceSaves()) {
+  if (player.hp <= 0 && (fatalFall || !graceSaves())) {
     state.dead = true;
     endScreen();
   }
@@ -71,4 +63,31 @@ export function reduceIncoming(d) {
     d -= absorbed;
   }
   return applyShell(player, d);
+}
+
+// Shared by local collisions and remote hit reports. Only the host settles HP and records the result.
+export function takeBlow(raw, label, fatalFall = false) {
+  if (!(raw > 0) || !Number.isFinite(raw) || player.hp <= 0) return;
+  const before = player.hp;
+  const parry = !fatalFall && player.classId === 'warrior' && player.parryUntil > state.time;
+  if (parry) {
+    player.parryUntil = 0;
+    player.riposteUntil = state.time + 4;
+    gameSfx('iceSpike');
+    toast('PARRIED · CLEAVE TO RIPOSTE');
+  }
+  const damage = fatalFall ? before : reduceIncoming(raw * (parry ? 0.35 : 1));
+  const hits = (curSlot.lastHits ??= []);
+  const name = typeof label === 'string' && label.trim() ? label.trim().slice(0, 56) : 'Unseen strike';
+  hits.push({ name, at: state.time, loss: Math.min(before, damage), blocked: Math.max(0, raw - damage) });
+  if (hits.length > 3) hits.shift();
+  player.hp = Math.max(0, player.hp - damage);
+  if (gear.shoulders?.effect === 'hull' && player.hp > 0 && player.hp < player.max / 2 && !(player.hullNext > state.time)) {
+    player.hullNext = state.time + 35;
+    player.hullUntil = state.time + 1.3;
+    player.shell = (player.shellEnd > state.time ? player.shell || 0 : 0) + Math.round(0.14 * player.max);
+    player.shellEnd = Math.max(player.shellEnd || 0, state.time + 6);
+    gameSfx('iceSpike');
+  }
+  struck();
 }

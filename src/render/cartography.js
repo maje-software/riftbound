@@ -1,4 +1,5 @@
 // Engraved features for the atlas, painted only when the terrain sheet is baked.
+import {spans} from '../world/spans.js';
 import { hash2, terrainNoise } from '../core/math.js';
 import { world, OVERWORLD_WIDTH as width, southBorder } from '../core/constants.js';
 import { ferries } from '../world/homelands.js';
@@ -132,6 +133,7 @@ export function atlasCrossings(g) {
     g.save();
     g.translate(b.x, b.y);
     g.rotate(Math.atan2(b.ay, b.ax));
+    if (b.long>200)g.scale(b.long/175,1.15);
     g.fillStyle = '#392234';
     g.fillRect(-185, -86, 370, 172);
     g.fillStyle = '#fcdd94';
@@ -246,8 +248,8 @@ export function atlasVoyages(g) {
   g.scale(1.22, 1.22);
   compass(g, 0, 0);
   g.restore();
-  const jetty = ferries[0];
-  if (jetty) {
+  for (let i=0;i<ferries.length;i+=2) {
+    const jetty=ferries[i];
     g.save();
     g.beginPath();
     g.moveTo(jetty.x, jetty.y);
@@ -257,6 +259,13 @@ export function atlasVoyages(g) {
     g.setLineDash([65, 104]);
     g.stroke();
     g.restore();
-    ship(g, jetty.x, (jetty.y + jetty.to.y) * 0.5, 1.17);
+    ship(g, (jetty.x+jetty.to.x)*.5, (jetty.y + jetty.to.y) * 0.5, i?0.78:1.17);
+  }
+  for(const s of spans){
+    g.save();g.translate(s.cx,s.cy);
+    g.fillStyle='#302239';g.fillRect(-s.len,-56,s.w,112);
+    g.fillStyle='#ead7ac';g.fillRect(-s.len,-26,s.w,52);
+    for(const x of [-s.half,s.half])g.fillRect(x-27,-102,54,204);
+    g.restore();
   }
 }

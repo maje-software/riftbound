@@ -1,4 +1,12 @@
 // Host: receiving guests, building and sending snapshots.
+import { wingSigil } from '../player/appearance.js';
+import {onRopeBridge} from '../world/chasms.js';
+import {fragileGap} from '../world/faults.js';
+import {upper} from '../world/spans.js';
+import {inChasm} from '../world/chasms.js';
+import { writeDay } from '../world/day.js';
+import { hostHall } from './seat.js';
+import { enterVisitor, flushVisitors, guestRoster, saveVisitor } from '../save/visitors.js';
 import { sceneryRevision, sceneryData } from '../world/breakables.js';
 import { debugOn, dlog } from '../debug/console.js';
 import { writeMagic } from '../player/abilities/hemomancer.js';
@@ -26,7 +34,7 @@ import { worldRevision } from './joinSeed.js';
 import { GUEST_ACTIONS, HAZARD_LISTS, OWN_AVATAR_SKIP, eidOf, eventVisibleTo, pruneEnc, pruneEnt } from './replication.js';
 import { DeltaEncoder, compact } from './sync.js';
 import { graceSaves } from '../player/faith.js';
-import { reduceIncoming, struck } from '../player/damage.js';
+import { takeBlow } from '../player/damage.js';
 import { endScreen } from '../player/death.js';
 import { chooseOrigin } from '../player/origins.js';
 import { freeColor } from '../ui/lobby.js';
@@ -60,7 +68,7 @@ function seat(slot, from, key) {
   Object.assign(slot.live, { holdAttack: false, aimWorld: null });
   resync(slot);
   NET.peers.set(from, slot);
-  NET.conn.send({ k: 'welcome', id: slot.id }, from);
+  NET.conn.send({ k: 'welcome', id: slot.id, heroes: slot.avatar.originLocked ? [] : guestRoster(slot) }, from);
 }
 // Somebody whom we know, with a new connection.
 function welcomeBack(slot, from, key) {
@@ -82,8 +90,10 @@ function welcomeBack(slot, from, key) {
 // A surface ID is a consistency check only. Never adopt an elevation sent by a guest.
 function validSupport(a, d, mayFly) {
   if (layerOf(d.y) === 'sky' && isTrial(d.x, groundY(d.y), a.r)) return false;
+  if ((d.al || d.fl) && (!mayFly || pocketAt(d.x,d.y))) return false;
   // A continuous hillside has a single floor. Skybreak alone allows stacked surfaces.
-  if (!isTrial(a.x, a.y, 2) && !isTrial(d.x, d.y, 2)) {
+  if (!isTrial(a.x, a.y, 2) && !isTrial(d.x, d.y, 2) &&
+      !(upper(a.surfaceId)||upper(d.sid)) ) {
     if (d.sid) return false;
     // Walking up a tower is impossible even if its crown is within blink range.
     if (ledgeAt(a.x, a.y) !== ledgeAt(d.x, d.y)) return mayFly && (a.alt > 0 || d.al > 0 || !!d.fl);
@@ -110,7 +120,7 @@ export function netHostReceive(d, from) {
   if (!d || typeof d !== 'object') return;
   const s = NET.peers.get(from);
   if (d.k === 'join') {
-    NET.conn.send({ k: 'seed', seed: worldSeed, revision: worldRevision() }, from);
+    NET.conn.send({ k: 'seed', hall: hostHall(), seed: worldSeed, revision: worldRevision() }, from);
     return;
   }
   if (d.k === 'hello') {
@@ -119,7 +129,7 @@ export function netHostReceive(d, from) {
       return;
     }
     if (d.seed !== worldSeed) {
-      NET.conn.send({ k: 'seed', seed: worldSeed, revision: worldRevision() }, from);
+      NET.conn.send({ k: 'seed', hall: hostHall(), seed: worldSeed, revision: worldRevision() }, from);
       return;
     }
     if (s) return;
@@ -134,6 +144,7 @@ export function netHostReceive(d, from) {
     asPlayer(slot, () => chooseOrigin(d.classId, d.raceId, false, d.bodyId, d.styleCode));
     slot.color = PLAYER_COLORS[freeColor(d.color, slot)];
     slot.avatar.tp = 0;
+    if (typeof d.visitor === 'string' && /^[0-9a-f]{24}$/.test(d.visitor)) slot.visitor = d.visitor;
     seat(slot, from, key);
     emit({ type: 'toast', text: `${slot.name.toUpperCase()} JOINED THE HOLLOW`, pid: 0 });
     return;
@@ -192,6 +203,8 @@ export function netHostReceive(d, from) {
       setSupport(a, d.sid);
       a.alt = clamp(+d.al || 0, 0, 1);
       a.flying = !!d.fl;
+      a.fallT = d.ft && (inChasm(a.x,a.y) || (onRopeBridge(a.x,a.y) && (a.fallT || fragileGap(a.x,a.y,state.time) || fragileGap(a.x,a.y,state.time-.5)))) ? clamp(+d.ft||0,0,1.15) : 0;
+      a.bank = clamp(+d.bank||0,-1,1);
       a.face = +d.face || 0;
       a.walkCycle = +d.wc || 0;
       a.walkBlend = +d.wb || 0;
@@ -203,6 +216,10 @@ export function netHostReceive(d, from) {
     if (performance.now() - s.resyncAt > 800) resync(s);
   } else if (d.k === 'act' && d.a && GUEST_ACTIONS.has(d.a.type)) {
     const a = { ...d.a };
+    if (a.type === 'character' && s.visitor) {
+      enterVisitor(s, a);
+      return;
+    }
     if (a.aim && Number.isFinite(a.aim.x) && Number.isFinite(a.aim.y)) s.live.aimWorld = { x: a.aim.x, y: a.aim.y };
     queueAction(a, s);
   } else if (d.k === 'profile') {
@@ -211,11 +228,11 @@ export function netHostReceive(d, from) {
   } else if (d.k === 'hit') {
     // The guest decided it was hit by a bullet/telegraph; the host owns the HP number.
     asPlayer(s, () => {
-      if (state.dead || player.godMode) return; // godMode: debug key K
-      player.hp = Math.max(0, player.hp - reduceIncoming(clamp(+d.dmg || 0, 0, 20000)));
-      struck();
+      const fall = d.label === 'Fell into the abyss' && player.fallT >= 0.7;
+      if (state.dead || (player.godMode && !fall)) return; // godMode: debug key K
+      takeBlow(clamp(+d.dmg || 0, 0, 20000), d.label, fall);
       player.inv = Math.max(player.inv, clamp(+d.inv || 0, 0, 3));
-      if (player.hp <= 0 && !graceSaves()) {
+      if (player.hp <= 0 && (fall || !graceSaves())) {
         state.dead = true;
         endScreen();
       }
@@ -231,6 +248,7 @@ export function netHostReturned(peers) {
 export function netHostPeerLeft(peer) {
   const s = NET.peers.get(peer);
   if (!s) return;
+  saveVisitor(s);
   NET.peers.delete(peer);
   slots.splice(slots.indexOf(s), 1);
   if (s.key) NET.away.set(s.key, s);
@@ -240,7 +258,7 @@ function buildSnapshot(g, events) {
   const enc = g.enc,
     ga = g.avatar,
     near = (o) => Math.abs(o.x - ga.x) < 1500 && Math.abs(o.y - ga.y) < 1100;
-  const msg = { k: 'snap', t: +state.time.toFixed(3), st: state.started, won: state.won, rr: state.ritualRetryAt };
+  const msg = { k: 'snap', sun: writeDay(), t: +state.time.toFixed(3), st: state.started, won: state.won, rr: state.ritualRetryAt };
   msg.pl = slots.map((s) => {
     const own = s === g,
       p = { id: s.id },
@@ -256,6 +274,8 @@ function buildSnapshot(g, events) {
       av.x = s.avatar.x;
       av.y = s.avatar.y;
     }
+    // A remote viewer needs only three cosmetic flags, never the owner's quest log.
+    if (!own) av.wingSigil = wingSigil(s.progress);
     if (s.avatar.classId === 'hemomancer') {
       const magic = enc.diff('blood' + s.id, compact(writeMagic(s)));
       if (magic) p.magic = magic;
@@ -278,6 +298,12 @@ function buildSnapshot(g, events) {
   });
   // The guest's own private data: inventory and skills only when they changed (ui events), the rest by diff.
   const mine = {
+    nextLoot: state.nextLootItemId || 1,
+    nextGear: state.expansionItemId || 0,
+    testing: !!NET.testing,
+    visitorState: g.visitorState || null,
+    recap: g.recap || null,
+    breakdown: compact(g.breakdown || {}),
     sim: compact({
       selectedSkill: g.sim.selectedSkill,
       skillCooldowns: g.sim.skillCooldowns,
@@ -359,6 +385,7 @@ function buildSnapshot(g, events) {
   return msg;
 }
 export function netHostSend(dt) {
+  flushVisitors(dt);
   NET.sendAcc += dt;
   if (NET.sendAcc < 1 / NET.SEND_HZ) return;
   NET.sendAcc = 0;

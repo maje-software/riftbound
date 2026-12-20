@@ -49,7 +49,7 @@ for (const seed of [12345, 999, 4242]) {
       if (depth(o.x, o.y) < 1) {
         sealed.push([name, o]);
         if (reached(o.x, o.y, 45)) bad.push(name + ' bypassed Nightgate');
-      } else if (!reached(o.x, o.y, 45)) bad.push(name + ' cannot be reached on foot');
+      } else if (!reached(o.x, o.y, 45)) bad.push(name + ' cannot be reached on foot at '+[o.x,o.y]);
     }
     sea.unsealed = true;
     for (let y = arch.y - 420; y <= arch.y + 420; y += S) {
@@ -83,7 +83,7 @@ const r = await page.evaluate(async () => {
   P.enemies.length = 0;
   const tough = () => { me.max = me.hp = 1e5; };
   // Walk at the middle of every river from both banks, away from bridges: never wet, never across.
-  const walk = (x, y, dx, dy, dash) => { D.teleport(x, y); D.moveTo(x + dx, y + dy); let wet = false; for (let i = 0; i < 150; i++) { if (dash && i % 40 === 5) D.dash(); D.step(dt); wet ||= L.inWater(me.x, me.y, me.r - 1); } return { wet, gone: Math.hypot(me.x - x, me.y - y) }; };
+  const walk = (x, y, dx, dy, dash) => { D.teleport(x, y); D.moveTo(x + dx, y + dy); let wet = false; for (let i = 0; i < Math.max(150, Math.ceil(Math.hypot(dx, dy)/2.6)); i++) { if (dash && i % 40 === 5) D.dash(); D.step(dt); wet ||= L.inWater(me.x, me.y, me.r - 1); } return { wet, gone: Math.hypot(me.x - x, me.y - y) }; };
   out.crossed = []; tough();
   for (const river of L.rivers) for (let i = 12; i < river.points.length - 12; i += 9) {
     const p = river.points[i]; if (p.x < 200 || p.y < 200 || p.y > 32800 || L.bridges.some(b => Math.hypot(b.x - p.x, b.y - p.y) < 260)) continue;

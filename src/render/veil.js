@@ -3,7 +3,6 @@ import { ctx as g, cam, W, H } from './canvas.js';
 import { shape as p, oval as o, line as l } from './horses.js';
 import { arch, watch, depth, throne, ruins } from '../world/umbrage.js';
 import { state, player } from '../core/state.js';
-import { regionAt } from '../world/regions.js';
 import { groundSpine } from './gloam.js';
 import { glow, plaque } from './landscape.js';
 const see = (h) => h.x > cam.x - 350 && h.x < cam.x + W + 350 && h.y > cam.y - 210 && h.y < cam.y + H + 430;
@@ -125,47 +124,18 @@ function shrine(h) {
   if (boss) plaque('THE SUNKEN CROWN · RAID', 0, 76, '#ffd078');
   g.restore();
 }
+// The depth-dependent darkening happens under combat in sunlight.js. This pass adds ash in the basin.
 export function nightAir() {
-  const x = cam.x + W / 2,
-    y = cam.y + H / 2,
-    d = depth(x, y),
-    id = regionAt(x, y).id,
-    t = state.time;
-  if (d < 1.22) {
-    const v = g.createRadialGradient(
-      player.x - cam.x,
-      player.y - cam.y,
-      42,
-      player.x - cam.x,
-      player.y - cam.y,
-      Math.max(350, W * 0.53),
-    );
-    v.addColorStop(0, '#23174112');
-    v.addColorStop(0.7, '#200c5266');
-    v.addColorStop(1, '#09081aae');
-    g.fillStyle = v;
-    g.fillRect(0, 0, W, H);
+  const d = depth(cam.x + W / 2, cam.y + H / 2),
+    strength = Math.min(1, (1.24 - d) * 4);
+  if (strength <= 0) return;
+  const t = state.time;
+  g.save();
+  for (let i = 0; i < 42; i++) {
+    const x = ((((i * 714 + 23 * t - cam.x) % (W + 34)) + W + 34) % (W + 34)) - 17;
+    const y = ((((i * 539 - t * (21 + (i % 13)) - cam.y) % (H + 40)) + H + 40) % (H + 40)) - 20;
+    g.globalAlpha = strength * (0.31 + 0.22 * Math.sin(t * 2 + i));
+    o(x, y, 1.1, 1 + (i % 3), '#efabff', i + t);
   }
-  const c =
-    d < 1.24
-      ? '#eea6ff'
-      : {
-          pale: '#e8f7ff',
-          cinder: '#ffae45',
-          spore: '#8dffdc',
-          abyss: '#7ee9ff',
-          ashfall: '#ffd54b',
-          glade: '#bcff5d',
-          glass: '#ffa9cc',
-        }[id];
-  if (!c) return;
-  const snow = id === 'pale',
-    n = snow ? 102 : 39;
-  for (let j = 0; j < n; j++) {
-    const u = (j * 1361 + t * 18 + 45 * Math.sin(j + t * 0.84) + W) % W,
-      v = (((j * 639 + (snow ? 1 : -1) * t * (25 + (j % 54))) % H) + H) % H;
-    g.globalAlpha = 0.46 + 0.32 * Math.sin(j + t * 2);
-    o(u, v, 1 + (j % 3), snow ? 2 : 1 + (j % 4), c, j + t);
-  }
-  g.globalAlpha = 1;
+  g.restore();
 }

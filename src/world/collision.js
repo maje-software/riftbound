@@ -1,4 +1,5 @@
 // Solid objects grid, rock lookup, moving with collision.
+import {spanAt,upper,crossStep,riseAt} from './spans.js';
 import { inChasm } from './chasms.js';
 import { harbourWall, harbourGround, harbourPier } from './harbours.js';
 import {rockFace} from './scarps.js';
@@ -123,18 +124,27 @@ export function tryMove(e, x, y) {
     const length = Math.hypot(x - e.x, y - e.y);
     if (!Number.isFinite(length) || length > 10000) return 'distance';
     const n = Math.max(1, Math.ceil(length / 11));
-    let z = terrainZ(e.x, e.y);
+    let id=e.surfaceId || '',z=upper(id)?e.z:terrainZ(e.x,e.y),px=e.x,py=e.y;
     for (let i = 1; i <= n; i++) {
       const u = e.x + ((x - e.x) * i) / n,
         v = e.y + ((y - e.y) * i) / n;
-      if (collides(u, v, e.r || 12)) return 'obstacle';
-      const next = terrainZ(u, v);
+      const span=spanAt(u,v,16);
+      if(span || upper(id)){
+        id=crossStep(span,id,px,py,u,v,e.r||12);
+        if(id===null)return 'bridge rail';
+      }
+      if (!upper(id) && collides(u, v, e.r || 12)) return 'obstacle';
+      const next = terrainZ(u, v)+(upper(id)?riseAt(span,u):0);
+      px=u;py=v;
       if (Math.abs(next - z) > MAX_STEP) return 'step';
       z = next;
     }
     // Custom encounters also move their own actors directly. If they have no stored
     // support, keep sampling live terrain after a push rather than freezing the push height.
-    if (e.z !== undefined || e.surfaceId !== undefined) e.z = z;
+    if (e.z !== undefined || e.surfaceId !== undefined || upper(id)){
+      e.z = z;
+      if(upper(id)||upper(e.surfaceId))e.surfaceId=id;
+    }
   }
   e.x = x;
   e.y = y;
@@ -154,7 +164,7 @@ export function moveEntity(e, dx, dy) {
   }
   const { x, y } = e;
   const avatar = e.surfaceId !== undefined;
-  const z = avatar ? terrainZ(x, y) : 0;
+  const z = avatar ? (e.z ?? terrainZ(x, y)) : 0;
   const blockedX = dx && tryMove(e, x + dx, y);
   const blockedY = dy && tryMove(e, e.x, y + dy);
   if (avatar) recordStep(e, z, e.x !== x || e.y !== y, blockedX || blockedY, e.surfaceId);

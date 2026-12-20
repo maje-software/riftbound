@@ -1,4 +1,8 @@
 // Keyboard, mouse and touch input.
+import {progress} from '../player/progress.js';
+import {FLIGHT} from '../player/flight.js';
+import {freeFlight} from '../core/session.js';
+import { addRecapButton } from './recap.js';
 import { pointer, trackPointer, leavePointer } from '../render/pointer.js';
 import { bridges } from '../world/rivers.js';
 import { setSupport } from '../world/elevation.js';
@@ -39,6 +43,7 @@ function enterWorld() {
     if (NET.role === 'guest')
       queueAction({
         type: 'character',
+        hero: NET.returnHero,
         classId: profile.classId,
         raceId: profile.raceId,
         bodyId: profile.bodyId,
@@ -58,7 +63,7 @@ function enterWorld() {
   initAudio();
   opening.style.display = 'none';
   opening.setAttribute('aria-hidden', 'true');
-  toast(workshopStart ? 'F6 TARGETS  ·  F7 TOUR  ·  F8 SURVEY  ·  F9 DEATH KNIGHT' : arrival ? 'WELCOME BACK  ·  ' + arrival.toUpperCase() : wakeLine(player.raceId));
+  toast(NET.returnHero ? 'REJOINING WITH YOUR SAVED HERO' : workshopStart ? 'F6 TARGETS  ·  F7 TOUR  ·  F8 SURVEY  ·  F9 DUEL  ·  F10 WINGS' : arrival ? 'WELCOME BACK  ·  ' + arrival.toUpperCase() : wakeLine(player.raceId));
 }
 const startButton = document.getElementById('start');
 function updateAim(e) {
@@ -101,12 +106,12 @@ export function setupControls() {
       (e.key === 'Tab' || (e.target.tagName === 'BUTTON' && e.key !== 'Escape'))
     )
       return;
-    if (state.started && e.code === 'Space' && focus()) {
+    let k = actionKey(e);
+    if (state.started && k === ' ' && focus()) {
       e.preventDefault();
       survey.focus = null;
       return;
     }
-    let k = actionKey(e);
     if (k === 'unbound') return;
     if (state.started && ['tab', ' ', 'arrowup', 'arrowdown', 'arrowright', 'arrowleft', 'enter'].includes(e.key.toLowerCase()))
       e.preventDefault();
@@ -162,7 +167,8 @@ export function setupControls() {
     if (!e.repeat && pointer.inside) aimAt(pointer.x, pointer.y);
     input.keys[k] = true;
     if (k === ' ' || k === 'shift') {
-      if (!e.repeat) queueAction({ type: 'dash', allowSkip: k === ' ' });
+      if (!e.repeat && (k !== ' ' || blood.state === 'summoning' || !(freeFlight || progress().skyborne)))
+        queueAction({ type: 'dash', allowSkip: k === ' ' });
     }
     if (k >= '1' && k <= '5') {
       e.preventDefault();
@@ -204,6 +210,7 @@ export function setupControls() {
           ? '<div style="margin-top:12px"><button id="leaveGame" class="secondary" type="button">LEAVE GAME</button></div>'
           : '');
       document.getElementById('pauseOptions').onclick = openPausedOptions;
+      addRecapButton();
       const save = document.getElementById('quickSave');
       if (save)
         save.onclick = () => {
@@ -226,6 +233,8 @@ export function setupControls() {
   });
   addEventListener('keyup', (e) => {
     const k = actionKey(e);
+    if(k===' ' && input.keys[k] && !player.alt && !player.fallT && (player.holdFly||0)<FLIGHT.holdFor &&
+      (freeFlight || progress().skyborne) && state.started && blood.state!=='summoning')queueAction({type:'dash'});
     input.keys[k] = false;
     if (k === 'mouse0') input.holdAttack = false;
   });

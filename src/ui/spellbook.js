@@ -13,11 +13,11 @@ import { prettyKey } from './bindings.js';
 
 export const notes = {
   warrior: [
-    'Swing in front of you. Chain three attacks within 3s of each other for a full circle smash at 174% damage. A connecting finisher staggers foes and restores 6 Ember.',
+    'Swing in front of you. Chain three attacks within 3s of each other for a full circle smash at 174% damage. Secondary targets take 66%. A connecting finisher staggers foes and restores 6 Ember.',
     'Slam the ground twice in front of you, stunning enemies for 0.9s. Each enemy can be hit once. Charge in first.',
     'Plant your banner for 8s. Allies in its circle deal 20% more damage. Enemies take a hit each second.',
-    'Heal, recover 15% of your missing health and stagger enemies within reach. Take 22% less damage for 5s.',
-    'Rush through a group, pushing enemies and stunning them for 0.8s. Turn and cleave before they recover.',
+    'Heal, recover 15% of your missing health and stagger enemies within reach. Take 22% less damage for 5s. Parry the first hit in 2s for another 65% reduction. Land Cleave within 4s for a 292% circular Riposte.',
+    'Charge towards your target or through open ground. A hit stuns for 0.8s and readies a circular Cleave for 3s.',
   ],
   mage: [
     'Fire a straight bolt that explodes in a 62-unit radius on impact. Aim at the front of a tight group.',
@@ -34,11 +34,11 @@ export const notes = {
     'Send a wraith to the cursor for 6s, strike the surrounding area and slow enemies for 3s.',
   ],
   shadowstalker: [
-    'Twin cuts in melee build 2 Edges and hit harder against poisoned foes. At range, throw three knives. Land the centre knife for 1 Edge. A stealth opener deals 2.5× damage and adds 1 extra Edge. Edges last 10s.',
+    'Twin cuts in melee build 2 Edges and hit harder against poisoned foes. At range, throw three knives. Land the centre knife for 1 Edge. A stealth opener adds 1 Edge and deals 2.5× damage, or 1.2× if you already ambushed in the last 9s. Edges last 10s.',
     'Evade for 0.65s, vanish for 3s and run 32% faster for 1.75s. The smoke slows and damages pursuers. Your next Nightblades or Fan of Knives breaks stealth.',
     'Poison a circle with sixteen knives. A point-blank slash builds up to 2 Edges. From stealth, deal 60% more direct damage.',
-    'Recall blades from up to six nearby foes. Poisoned foes take extra damage and each restores 4% maximum health, up to 18%. Heal and gain lifesteal and 30% shorter Nightblades recovery for 6s.',
-    'Strike a foe in sight and vanish. Spend up to five Edges for +62% attack damage each. Deal 85% more below 35% health. Killing the target resets Smoke Bomb and returns 12 Ember.',
+    'Recall blades from up to six nearby foes. Poisoned foes take extra damage and each restores 4% maximum health, up to 18%. Gain lifesteal for 6s. Drain poison for 2s of 30% shorter Nightblades recovery.',
+    'Strike a foe in sight and vanish. Spend up to five Edges for +36% attack damage each. Deal 85% more below 35% health. Killing the target resets Smoke Bomb and returns 12 Ember.',
   ],
   ranger: [
     'Draw the bow and release a single arrow along your aim for 105% of attack damage. Lead moving targets. Firing directs your wolf.',
@@ -133,6 +133,6 @@ export function spellbook() {
       .join('') +
     '</section><p>Damage meter · ' +
     key('y') +
-    ' &nbsp; Each fight closes after seven seconds without a hit. The party shares one clock. Only health actually removed counts.</p></div>'
+    ' &nbsp; Click the meter to inspect your skills, companions and periodic damage. Each fight closes after seven seconds without a hit. The party shares one clock. Only health actually removed counts.</p></div>'
   );
 }

@@ -167,3 +167,4 @@ button.secondary:hover{border-color:var(--cyan)}
 .originRaces{grid-template-columns:repeat(3,minmax(0,1fr))}.originLook{display:flex;gap:12px;align-items:center;margin-top:10px}.originPreview{width:120px;height:120px;flex:none;border:1px solid #3c5264;border-radius:10px;background:radial-gradient(circle at 50% 60%,#1f3340,#0a141e)}.originLook>div{flex:1;min-width:0}.originBodies{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .guideShops{margin:6px 0 0;padding-left:16px;font-size:11px;color:#cfd8e2}.guideShops li{margin:2px 0}.guideShops small{color:#9fb0c2}
 .guideSteps{margin:4px 0 12px;padding-left:20px;font-size:12px;line-height:1.5;color:#dfe6ee}.guideSteps li{margin:3px 0}
+#mapFrame .dial{position:absolute;bottom:4px;right:5px;padding:2px 5px;font:bold 11px/1 system-ui;font-variant-numeric:tabular-nums;color:#fae3b6;border-radius:3px;background:#081323ce;pointer-events:none}

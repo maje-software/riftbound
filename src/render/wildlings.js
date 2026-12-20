@@ -61,16 +61,16 @@ function beast(e, a) {
     draw = a.wind,
     flash = a.hit > 0.68,
     sway = Math.sin(t * 3.8);
-  const hip = -a.bob + draw * 2 - bite * 2,
-    head = 4 * bite - 2 * draw - 4 * a.hit;
+  const hip = -a.bob + draw * 2 - bite * 2 + a.sleep * 6 + a.stagger * 3,
+    head = 4 * bite - 2 * draw - 4 * a.hit - 3 * a.sleep;
   // Diagonal pairs alternate. Hind hocks fold backwards, front wrists tip forward as the foot leaves the ground.
   function leg(front, side) {
-    const phase = a.phase + (front === side ? 0 : Math.PI),
+    const phase = a.phase + (front === side ? 0 : Math.PI) + (front < 0 ? 0.19 : 0) * a.walk,
       stride = Math.sin(phase) * a.walk,
       lift = Math.max(0, Math.cos(phase)) * a.walk;
     const x = front * 10 + side * 2,
-      toe = x + stride * 7 + (front > 0 ? bite * 5 : -bite * 3),
-      y = 11 - 5 * lift + (side < 0 ? -2 : 0);
+      toe = x + stride * (7 - 4 * Math.abs(a.pitch)) + (front > 0 ? bite * 5 : -bite * 3) + a.sleep * (front > 0 ? 6 : 8),
+      y = 11 - 5 * lift + (side < 0 ? -2 : 0) + a.pitch * stride * 3;
     const points = [
       [x, -3 + hip],
       [x - front * 3 + stride * 3, 3 + hip - lift * 3],
@@ -88,7 +88,7 @@ function beast(e, a) {
   ctx.translate(0, hip);
   ctx.save();
   ctx.translate(-11, -5);
-  ctx.rotate(0.17 * sway + 0.25 * draw - 0.15 * bite);
+  ctx.rotate(0.17 * sway + 0.25 * draw - 0.15 * bite - 0.54 * a.sleep - 0.14 * a.sway + (pet ? 0.25 * Math.sin(t * 12) : 0));
   if (cat) {
     if (lynx) {
       piece('M2 -2L-8 -5Q-18 -3 -10 3L-1 5Z', fur);
@@ -113,7 +113,8 @@ function beast(e, a) {
   leg(-1, 1);
   leg(1, 1);
   ctx.save();
-  ctx.translate(head, hip + a.breath - 2.5 * draw + bite * 3);
+  ctx.translate(head, hip + a.breath - 2.5 * draw + bite * 3 + a.sleep * 4 + a.sway * 1.8);
+  ctx.rotate(0.27 * a.sleep + 0.14 * a.stagger - 0.22 * a.hit + 0.08 * Math.sin(t * 1.5) * (1 - a.walk));
   if (pet) {
     line('#ba4333', 4, [4, -12], [2, -3], [9, 2]);
     oval(8, 3, 3, 3, bronze);
@@ -142,7 +143,8 @@ function beast(e, a) {
   piece('M8 -2L15 -6L21 -8L28 -6L26 -3L22 -3L19 2L18 -2L12 1Z', bone, 1);
   piece('M22 -9L30 -8L27 -4L23 -5Z', ink, 0);
   piece('M7 -14L19 -11L16 -7Q12 -7 7 -14Z', ink, 0);
-  if (t % 4.1 > 0.13 || draw) oval(14.5, -10.5, 2.7, 1.25, pet ? '#a6f5ff' : '#ffcb4c', 0.25);
+  if (a.sleep > 0.31) line(light, 1.5, [11, -11], [14, -9], [17, -10]);
+  else if (t % 4.1 > 0.13 || draw) oval(14.5, -10.5, 2.7, 1.25, pet ? '#a6f5ff' : '#ffcb4c', 0.25);
   if (cat) {
     piece('M7 -1Q6 3 3 5L9 4L7 7L15 4L19 -3Z', light, 0.9);
     piece('M17 -3L21 -3L19 5Z', bone, 1);
@@ -158,7 +160,7 @@ function marauder(e, a) {
     fiend = e.kind?.startsWith('demon'),
     bow = e.range || /archer/i.test(e.kind);
   const t = a.tide,
-    attack = e.ai?.state === 'combat' && !e.stun;
+    attack = (e.ai ? e.ai.state === 'combat' : e.shotCd > 0) && !e.stun;
   const draw = bow && attack ? Math.max(0, 1 - (e.shotCd ?? 1) / 0.57) : 0,
     kick = bow && attack ? Math.max(0, 1 - ((e.kind === 'skeletonArcher' ? 2.15 : 1.75) - (e.shotCd || 0)) / 0.18) : 0;
   if (bow) {
@@ -180,8 +182,11 @@ function marauder(e, a) {
       ctx.restore();
     }
   boots(a, undead ? '#64748b' : '#59343a', bronze);
-  ctx.translate(4 * a.strike - 2 * a.wind - 4 * a.hit - kick * 3, -a.bob - 2 * a.hit + 1.5 * a.wind);
-  ctx.rotate(-0.14 * a.hit - 0.075 * a.wind + 0.16 * a.strike);
+  ctx.translate(
+    4 * a.strike - 2 * a.wind - 4 * a.hit - kick * 3 + a.sway * 0.93,
+    -a.bob - 2 * a.hit + 1.5 * a.wind + 3.4 * a.stagger,
+  );
+  ctx.rotate(-0.14 * a.hit - 0.075 * a.wind + 0.16 * a.strike + a.turn);
   if (!bow && !undead) ctx.scale(1.1, 1);
   piece('M-14 -12Q-7 -23 9 -15L10 -4L13 4L4 2L-5 6L-11 2Z', cloth);
   piece('M-10 -12L7 -9L-1 1L-12 2Z', '#21142b80', 0);
@@ -199,7 +204,7 @@ function marauder(e, a) {
   if (!bow) weapon(a, undead ? eye : bronze, !undead);
   ctx.save();
   ctx.translate(1 + 2 * a.strike, -21 + a.breath * 0.6);
-  ctx.rotate(-0.18 * a.wind + 0.16 * a.strike);
+  ctx.rotate(-0.18 * a.wind + 0.16 * a.strike - 0.42 * a.turn - 0.1 * a.hit + 0.07 * Math.sin(t * 1.8) * (1 - a.walk));
   if (!undead && !fiend) piece('M-4 0L-19 -7Q-16 4 -6 4Z', skin);
   if (fiend || e.rare) piece('M-4 -3L-15 -15L-12 -3L-6 1Z M6 -3L14 -15L12 -3L7 1Z', bronze);
   if (undead) {
@@ -218,8 +223,9 @@ function marauder(e, a) {
       piece('M-11 -5Q-9 -13 0 -13L7 -9L-2 -10Z', '#bde685', 0);
     }
   }
-  oval(-1, 0.9, 1.9, 1, eye, 0.15);
-  oval(7.4, 0.2, 1.5, 1, eye, -0.32);
+  const blink = !undead && (Math.cos(t * 1.66) > 0.997 || a.hit > 0.6);
+  oval(-1, 0.9, 1.9, blink ? 0.16 : 1, eye, 0.15);
+  oval(7.4, 0.2, 1.5, blink ? 0.16 : 1, eye, -0.32);
   battleKit(e, t, bow, undead, fiend);
   ctx.restore();
   if (bow) longbow(a, draw, kick, fiend || undead ? eye : bone, fiend ? '#6643a5' : bronze);
@@ -249,10 +255,32 @@ export function drawWildling(e) {
   ctx.save();
   ctx.translate(e.x, e.y);
   ctx.scale(s * a.facing, s);
+  ctx.translate(0, a.sleep * 2.55);
+  ctx.scale(1 + 0.085 * a.sleep, 1 - 0.23 * a.sleep);
   ctx.lineJoin = ctx.lineCap = 'round';
   if (animal) beast(e, a);
   else marauder(e, a);
   ctx.restore();
+  if (a.sleep > 0.04) {
+    ctx.save();
+    ctx.lineJoin = 'round';
+    for (let i = 0; i < 2; i++) {
+      const phase = (a.tide * 0.55 + i * 0.5) % 1;
+      const tx = e.x + a.facing * (r + 8 + 5 * Math.sin(phase * 3));
+      const ty = e.y - 17 - phase * 16;
+      const w = 3 + 1.5 * phase;
+      ctx.globalAlpha = a.sleep * Math.sin(phase * Math.PI);
+      const points = [
+        [tx - w, ty - w],
+        [tx + w, ty - w],
+        [tx - w, ty + w],
+        [tx + w, ty + w],
+      ];
+      line(ink, 3.8, ...points);
+      line('#f6fcff', 1.85, ...points);
+    }
+    ctx.restore();
+  }
   const y = e.y - r * (animal ? 2.72 : 2.8),
     bar = e.rare ? '#ecad44' : '#e44c55';
   ctx.fillStyle = '#190e1c';

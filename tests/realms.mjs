@@ -76,7 +76,9 @@ async function solo(seed) {
     D.keys({}); D.step(dt, 120); out.landed = me.alt === 0 && me.y < WY && !D.collides(me.x, me.y, me.r);
     me.energy = 100; D.cast(0); D.step(dt); out.attackAgain = P.projectiles.length > shots;
     // Through the clouds, and falling back where there is no island.
-    put(home.x, home.y); D.keys({ ' ': true, d: true }); for (let i = 0; i < 400 && me.y < WY; i++) D.step(dt); out.sky = me.y > WY; D.render();
+    put(home.x, home.y); D.keys({ ' ': true }); D.step(dt, 365);
+    out.staysLow = me.y < WY && me.alt > 0.6 && me.alt < 1;
+    put(home.x, home.y); D.keys({ '6': true, d: true }); for (let i = 0; i < 400 && me.y < WY; i++) D.step(dt); out.sky = me.y > WY; D.render();
     const free = { x: 0, y: 0 }; for (let i = 0; i < 4000; i++) { const x = 500 + (i * 137) % (WX - 1100), y = SKY + 500 + (i * 911) % (WY - 1100); if (P.islands.every(o => Math.hypot(o.x - x, o.y - y) > o.r * 1.1 + 60)) { free.x = x; free.y = y; break; } }
     put(free.x, free.y); out.fell = false; D.step(dt, 200); out.fell = me.y < WY && me.alt === 0 && !D.collides(me.x, me.y, me.r);
     // Standing on an island, its edge holds you; from one to the next only by air.
@@ -109,7 +111,7 @@ async function solo(seed) {
   check(!r.lostMobs && !r.badChests && r.chests >= 20, at + `${r.lostMobs} creatures and ${r.badChests} of ${r.chests} chests stand where nobody can`);
   check(!r.onSpot, at + `${r.onSpot} ledges or cave mouths stand on a chest`);
   check(r.islands >= 20 && r.isleKinds === 5, at + `${r.islands} islands of ${r.isleKinds} kinds`);
-  for (const k of ['locked', 'noAttack', 'landed', 'attackAgain', 'sky', 'fell', 'onIsle', 'ring', 'aeris', 'down', 'up', 'chasmWalk', 'chasmFly', 'rock', 'rockLand', 'ledge']) check(r[k], at + `${k} failed`);
+  for (const k of ['locked','staysLow', 'noAttack', 'landed', 'attackAgain', 'sky', 'fell', 'onIsle', 'ring', 'aeris', 'down', 'up', 'chasmWalk', 'chasmFly', 'rock', 'rockLand', 'ledge']) check(r[k], at + `${k} failed`);
   check(r.alt > 0.3 && r.flown > 300, at + `flying: height ${r.alt}, distance ${r.flown}`);
   check(r.mined === 1, at + `mined ${r.mined} times from one vein`);
   return r;
@@ -127,7 +129,7 @@ async function online() {
   await host.evaluate(() => { for (const s of window.__riftboundDebug.peek().slots) { s.progress.skyborne = true; s.avatar.hp = s.avatar.max = 1e5; } });
   await wait(500);
   // The guest flies up; the host sees it rise through the clouds and stay there.
-  await guest.evaluate(() => { const keys = { ' ': true, d: true }; window.__fly = setInterval(() => window.__riftboundDebug.keys(keys), 50); });
+  await guest.evaluate(() => { const keys = { '6': true, d: true }; window.__fly = setInterval(() => window.__riftboundDebug.keys(keys), 50); });
   let rose = 0, up = null;
   for (let i = 0; i < 60; i++) { await wait(100); const v = await host.evaluate(() => { const g = window.__riftboundDebug.peek().slots[1].avatar; return { y: g.y, alt: g.alt || 0 }; }); rose = Math.max(rose, v.y < 48456 ? v.alt : 0); if (v.y > 59000) { up = v; break; } }
   check(up && rose > 0.5, `host view of the guest: rose to ${rose}, in the sky ${JSON.stringify(up)}`);
@@ -144,6 +146,29 @@ async function online() {
   await wait(900); await guest.evaluate(() => window.__riftboundDebug.interact()); await wait(900);
   const deep = [await guest.evaluate(() => window.__riftboundDebug.peek().player.y), await host.evaluate(() => window.__riftboundDebug.peek().slots[1].avatar.y)];
   check(deep.every(y => y > 119000), `the guest's cave: y ${deep}`);
+  // A guest crosses the same arch by both routes. Host derives elevation from the accepted path.
+  const moveGuest=async(x,y)=>{
+    await host.evaluate(([x,y])=>{const a=__riftboundDebug.peek().slots[1].avatar;Object.assign(a,{x,y,tp:(a.tp||0)+1,alt:0,fallT:0,surfaceId:''})},[x,y]);
+    await guest.waitForFunction(([x,y])=>{const a=__riftboundDebug.peek().player;return Math.abs(a.x-x)<5&&Math.abs(a.y-y)<5},{timeout:8000},[x,y]);
+  };
+  const arch=await host.evaluate(async()=> (await import('/src/world/spans.js')).spans[0]);
+  const {cx:x,cy:y,len}=arch;
+  const walkToCentre=async()=>{
+    await guest.evaluate(([x,y])=>__riftboundDebug.moveTo(x,y),[x,y]);
+    await host.waitForFunction(([x,y])=>{const a=__riftboundDebug.peek().slots[1].avatar;return Math.hypot(a.x-x,a.y-y)<11},{timeout:11000},[x,y]);
+    return host.evaluate(()=>{const a=__riftboundDebug.peek().slots[1].avatar;return [a.z,a.surfaceId]})
+  };
+  await moveGuest(x-len-28,y);
+  const hi=await walkToCentre();
+  await moveGuest(x,y+127);
+  const lo=await walkToCentre();
+  check(hi[1]===arch.id&&!lo[1]&&hi[0]-lo[0]>85,'host sees both road levels '+JSON.stringify({hi,lo}));
+  await moveGuest(15235,5462);
+  await guest.evaluate(()=>__riftboundDebug.keys({s:true}));
+  await host.waitForFunction(()=>__riftboundDebug.peek().slots[1].avatar.fallT>0,{timeout:9000});
+  await guest.evaluate(()=>__riftboundDebug.keys({}));
+  await host.waitForFunction(()=>__riftboundDebug.peek().slots[1].recap?.hits?.at(-1)?.name==='Fell into the abyss',{timeout:8000});
+  await guest.waitForFunction(()=>{const p=__riftboundDebug.peek().player;return p.hp>0&&!p.fallT&&Math.hypot(p.x-15235,p.y-5483)>350},{timeout:13000});
   await b1.close(); await b2.close();
   return { rose, met, deep };
 }

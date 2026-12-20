@@ -41,6 +41,10 @@ Decisions that are easy to undo by mistake:
 
 | Task | File(s) in `src/` |
 |---|---|
+| Shore sounds and wave sets | `audio/surf.js` |
+| Low flight, wing rescue, chasm death, fragile crossings and natural hazards | `world/air.js`, `world/faults.js`, `player/precipice.js`, `player/flight.js`, `render/flight.js`, `render/chasms.js` |
+| Pale Run sea channel, coastal water and ruins | `world/sound.js`, `world/continent.js`, `render/littoral.js`, `render/tidewater.js` |
+| Overworld arches, vaults, deck collision and line of sight | `world/spans.js`, `render/spans.js`, `world/elevation.js`, `world/collision.js`, `combat/altitude.js` |
 | A class or race (stats, ability and talent names, costs, cooldowns) | `player/origins.js` |
 | Spellbook and party damage | `ui/spellbook.js`, `ui/meter.js` |
 | Moonglass Reach drops and models | `items/reach.js`, `render/moonglass.js` |
@@ -48,6 +52,8 @@ Decisions that are easy to undo by mistake:
 | Ultimates and leading-tree skills | `player/ultimates.js`, `player/signatures.js` |
 | Cinderclock Works | `world/works.js`, `encounters/works.js`, `encounters/works.draw.js` |
 | Hearthmere contracts | `quests/book/expeditions.js` |
+| The saved day clock, night hunts, patrols and score | `world/day.js`, `render/morrow.js`, `render/townsfolk.js`, `audio/evening.js` |
+| Sun and moon shadows, terrain exposures, lighting and weather | `render/sunlight.js`, `render/hills.js`, `render/weather.js`, `render/ambience.js` |
 | Zone details and boss animation | `render/field.js`, `render/regalia.js` |
 | Keyboard and mouse bindings | `ui/bindings.js` |
 | What an ability does | `player/abilities/warrior.js`, `player/abilities/necromancer.js`, `player/abilities/mage.js`, `player/abilities/shadowstalker.js`, `player/abilities/hemomancer.js` (healer with two sworn companions), `player/abilities/ranger.js` (bow and wolf) |
@@ -126,6 +132,8 @@ Decisions that are easy to undo by mistake:
 | Painted scenery, ground textures and props | `render/landscape.js` |
 | Ground pigments and background texture generation | `render/terrain.js` / `render/terrain.worker.js` |
 | Animated hero rigs, armour and class weapons | `render/hero.js` |
+| Grounded foot contacts, inertia, banking, recoil and the two-bone reach solver | `render/kinematics.js`, `render/gesture.js` |
+| Six Matriarch wing silhouettes, flight strokes and cosmetic trim | `render/pinions.js`, `render/players.js`. The Graphics option is viewer-local. Remote heroes send only three appearance bits. |
 | Animated wolves, brutes, archers, undead and fiends | `render/wildlings.js` |
 | Personal boons for each Black Death arena run | `encounters/boons.js` |
 | Bear encounter roster, scaling and gap prediction | `encounters/den.js` |
@@ -157,6 +165,9 @@ Decisions that are easy to undo by mistake:
 | Buffs, debuffs, durations and stacking | `ui/effects.js` |
 | Merchant illustration and price cards | `ui/shop.css`, `ui/icons.js`, `ui/illuminations.js` |
 | Saving and loading | `save/campaign.js` |
+| Combat ledger, co-op guest heroes, checkpoint format | `ui/recap.js`, `ui/visitors.js`, `save/hero.js`, `save/visitors.js` |
+| Travelling merchants, the alarm bell and the Tollkeeper | `encounters/roadwatch.js`, `encounters/roadwatch.draw.js` |
+| Road rewards, hosted returns and party controls | `tests/crossroads.mjs`, `tests/visitors.mjs` |
 | Campaign regression and optional class sampler | `tests/wayfinder.mjs`, `tests/field-report.mjs` |
 | Validation, stale tab checks and recovery copy | `save/archive.js` |
 | Campaign import, rollback and title actions | `ui/campaigns.js` |
@@ -388,3 +399,17 @@ Anything placed on the map must pass `landClear()` (`world/city.js`): not in wat
 * `world/chasms.js` defines surfaces, bridge decks, clearance and detours. `render/chasms.js` paints them and the atlas. New sites must keep roads, quest locations, spawn points and both bridge ends passable. The three lift anchors also serve as entrances in `world/caves.js` and `render/outlands.js`.
 * `world/copses.js` places seeded groves and small expeditions. `render/campsites.js` draws their scenery. Keep seeds stable and check both long-distance approaches and landing clearance.
 * Run tests/chasms.mjs, tests/realms.mjs, tests/terraces.mjs, tests/landforms.mjs and tests/scarps.mjs after geography changes. Re-record both replays after intentional changes to world generation.
+
+
+### Crossroads
+
+- `encounters/roadwatch.js` rotates the bell and mounted hunt near a party member on the surface. Stops need a clear path and a free interaction radius around questgivers and vendors. Keep the hunt optional and out of the shared boss lock.
+- The room seat is for reconnects. A separate per-host return key identifies the guest roster in host storage. Only the host can restore hero data. Do not introduce guest-supplied levels or inventory. Room testing starts off.
+- To recheck combat after a balance change use `node tests/field-report.mjs --matrix` against a dev server. The sampler uses unspent talent points. Record changes in solo and co-op replays only after confirming encounter outcomes.
+
+
+### Living World daylight
+
+* `world/day.js` keeps the campaign hour and duration. Solo and host advance only during live ticks. Save files and snapshots share a compact, range-checked pair. Use `hour()`, `sunlight()`, `isNight()` for local time. Changing a client's night contrast never changes encounter conditions.
+* In a dev or Lab build use **Options → Lab time** for a sunset or midnight preview. Options → Day length changes the host clock. Tests for campaign time and sleeping wildlife live in tests/day.mjs, with guest sync covered by tests/visitors.mjs.
+* Keep the moonlight pass before combat and markers. Draw terrain shadows from visible, depth-sorted sites. A new light source must be culled and share the frame budget. Place town extras away from interaction points.

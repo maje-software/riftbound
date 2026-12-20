@@ -1,4 +1,5 @@
 // Vesperra. Saltwater washes, sandbars and graded paths sit beneath independent upright silhouettes.
+import {islandWater} from './littoral.js';
 import { drawChasms } from './chasms.js';
 import { nearChasm } from '../world/chasms.js';
 import { drawBanks } from './terraceArt.js';
@@ -320,6 +321,7 @@ function scatter() {
 export function drawCoast() {
   paths ??= buildTrails();
   seabed();
+  islandWater(g,state.time);
   drawBanks(0, true);
   trails();
   illuminate(g);

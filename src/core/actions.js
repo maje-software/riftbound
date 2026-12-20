@@ -1,10 +1,11 @@
 // Queue of player actions (cast, dash, buy...) and the switch that applies them.
+import { NET } from './session.js';
 import { torch } from '../world/breakables.js';
 import { syncSupport } from '../world/elevation.js';
 import { mapJump } from '../player/mapJump.js';
 import { useArt } from '../player/armory.js';
 import { chooseBoon } from '../encounters/boons.js';
-import { emit } from './events.js';
+import { emit, toast } from './events.js';
 import { mouseWorld, bag, curSlot, localSlot, player, state } from './state.js';
 import { frontAction } from '../items/forge.js';
 import { equipRelic, usePotion } from '../items/gear.js';
@@ -35,6 +36,8 @@ export function applyActions() {
   }
 }
 function applyAction(a) {
+  if (NET.role !== 'solo' && !NET.testing &&
+      (a.type === 'mapJump' || a.type === 'godMode' || a.type === 'debugStrike')) return toast('ROOM TESTING IS OFF');
   if (curSlot.remote && a.aim && Number.isFinite(a.aim.x) && Number.isFinite(a.aim.y)) {
     Object.assign(mouseWorld, { x: a.aim.x, y: a.aim.y, known: true });
     player.face = Math.atan2(a.aim.y - player.y, a.aim.x - player.x);

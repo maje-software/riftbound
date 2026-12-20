@@ -15,7 +15,7 @@ const inView = (x, y, pad = 90) => x + pad >= cam.x && x - pad <= cam.x + W && y
 // Marks are worked out a few times a second, not for every picture.
 const marks = new Map();
 let nextLook = 0;
-// The Vesperra pass draws rigid figures on the main canvas. Other encounters still supply a ground pass.
+// The direct pass puts actors and quest markers above projection and the night tint.
 export function drawPeople(projected = false) {
   const direct = projected === true;
   if (state.time > nextLook || state.time < nextLook - 2) {

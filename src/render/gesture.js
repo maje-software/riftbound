@@ -1,5 +1,6 @@
 // Pose tracks for the six hero rigs. Local +x faces the target. All clocks are in simulation seconds.
 import { bowFrame } from './castArt.js';
+import { movement, balance } from './kinematics.js';
 
 const tracks = {
   warrior: ['cleave', 'crush', 'rally', 'brace', 'rush', 'cleave', 'rally', 'crush'],
@@ -27,27 +28,6 @@ function ease(t, from, to) {
 function angleBetween(a, b, k) {
   return a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 }
-const gait = new WeakMap();
-// Strafe independently from aim. Sample actual displacement (including remote interpolation).
-// Repeated draws at the same tick use the same stride, teleports never impart momentum.
-function stride(a, t, face) {
-  const last = gait.get(a);
-  if (last?.time === t) return last;
-  const dt = last ? t - last.time : 0;
-  const v = { x: a.x, y: a.y, time: t, dx: Math.cos(face), dy: Math.sin(face) };
-  if (dt > 0 && dt < 0.24) {
-    const dx = a.x - last.x,
-      dy = a.y - last.y,
-      d = Math.hypot(dx, dy);
-    if (d < 130) {
-      const k = d < 0.03 ? 0 : 1 - Math.exp(-dt * 24);
-      v.dx = mix(last.dx, dx / (d || 1), k);
-      v.dy = mix(last.dy, dy / (d || 1), k);
-    }
-  }
-  gait.set(a, v);
-  return v;
-}
 export function gesture(a, t, pose, dead, cue) {
   const id = a.classId || 'warrior',
     ranger = id === 'ranger',
@@ -68,18 +48,18 @@ export function gesture(a, t, pose, dead, cue) {
       slot === 5 && legend[cue.weapon] ? legend[cue.weapon] : rogue && slot === 0 && cue?.close ? 'cross' : tracks[id]?.[slot],
     duration = ult ? 0.91 : cue?.finisher ? 0.47 : slot === 0 ? 0.34 : move === 'stream' ? 0.92 : 0.56,
     focus = 1 - ease(age, duration * 0.63, duration),
-    face = angleBetween(a.face || 0, cue?.aim ?? a.face ?? 0, focus),
-    dir = Math.cos(face) < 0 ? -1 : 1,
+    targetFace = angleBetween(a.face || 0, cue?.aim ?? a.face ?? 0, focus),
+    drift = movement(a, t, targetFace, focus > 0.02, portrait),
+    { face, dir } = drift,
     local = Math.atan2(Math.sin(face), Math.abs(Math.cos(face))),
     speed = dead ? 0 : Math.min(1, a.walkBlend || 0),
-    run = a.mount || a.alt > 0 ? 0 : speed,
-    // The saddle follows the horse's spine (paintHorse in horses.js).
-    saddle = a.mount ? Math.abs(Math.sin(t * (8 + 5 * speed) * 0.5)) * 2.5 * speed : 0,
+    run = a.mount || a.fallT ? 0 : speed * (1 - ease(a.alt || 0, 0, 0.3)) * (1 - drift.dash),
+    // RIDER_UP already follows the actual spine. Only the upper body counters the canter.
+    saddle = a.mount ? -Math.sin((a.walkCycle || 0) * 0.5 - 0.56) * 0.61 * speed : 0,
     phase = (a.walkCycle || 0) * 0.52,
     step = run * Math.cos(phase),
-    drift = run ? stride(a, t, face) : null,
-    dx = dir * (drift?.dx ?? 0),
-    dy = drift?.dy ?? 0,
+    dx = dir * drift.dx,
+    dy = drift.dy,
     breath = Math.sin(t * (a.bodyId === 'female' ? 2.96 : 2.52));
   // At each contact the mass settles over the support foot, then rises into passing.
   const settle = Math.cos(2 * phase - 0.74) * run,
@@ -115,6 +95,10 @@ export function gesture(a, t, pose, dead, cue) {
     second: 0,
     angle: dir === 1 ? pose : Math.PI - pose,
     flash: 0,
+    twoHanded: warrior && ['hammer', 'axe'].includes(a.look?.mainhand?.weapon) && !a.look?.offhand,
+    classId: id,
+    cast: move,
+    offFlash: 0,
     chop: cue?.finisher || move === 'crush',
     drawing: false,
     hide: 0,
@@ -129,7 +113,7 @@ export function gesture(a, t, pose, dead, cue) {
     rig.spread = 1.9;
   }
   if (ranger) rig.bow = bowFrame(10);
-  if (!focus || !move) return rig;
+  if (!focus || !move) return balance(a, t, rig, drift, dead, portrait);
   // Anticipation, impulse and overshoot are separate channels. The wrists follow
   // the weapon track; the pelvis and the second hand can lead or lag that motion.
   let target = rig.angle,
@@ -137,6 +121,19 @@ export function gesture(a, t, pose, dead, cue) {
     sink = 0;
   switch (move) {
     case 'cleave': {
+      if (rig.twoHanded && !cue.finisher) {
+        // Both hands load the haft over the shoulder, followed by a short stop at impact.
+        const cut = ease(cast, 0.042, 0.156);
+        const checked = 1 - ease(cast, 0.18, 0.32);
+        target = local - 0.96 - 0.31 * gather + 1.51 * cut;
+        weight = 1.5 * cut * checked - 0.73 * gather;
+        sink = 5 * cut * checked - 2.7 * gather;
+        rig.reach = 6 * cut * checked;
+        rig.spread = 3.9 * gather + 2 * cut;
+        rig.lift = -6 * gather;
+        rig.flash = Math.sin(Math.PI * ease(cast, 0.047, 0.198));
+        break;
+      }
       if (cue.finisher) {
         // Third swing: load the back foot, hammer downward and hold the landing.
         const chop = ease(cast, 0.058, 0.172),
@@ -178,6 +175,7 @@ export function gesture(a, t, pose, dead, cue) {
       rig.freeX = cross ? 33 * second : move === 'scatter' ? -14 * release : -9 * release;
       rig.freeY = cross ? 3 - 21 * second : -9 * release;
       rig.second = cross ? second : 0;
+      rig.offFlash = cross ? Math.sin(Math.PI * second) : 0;
       rig.flash = cross ? Math.sin(Math.PI * cut) : 0;
       if (move === 'throw') rig.hide = ease(cast, 0.02, 0.056) * (1 - ease(cast, 0.135, 0.244));
       break;
@@ -256,18 +254,37 @@ export function gesture(a, t, pose, dead, cue) {
       rig.freeX = move === 'wave' ? 19 * force : -9 * force;
       rig.freeY = -(channel ? 18 : 11) * force;
       rig.spread = force * 2.8;
+      // Siphon with the chalice raised, rake downward with necromancy, fan out a mage's free hand.
+      if (id === 'hemomancer') {
+        rig.lift = -7 * force;
+        rig.freeX += 18 * force;
+        rig.freeY -= 5 * force;
+        target -= 0.22 * force;
+      } else if (id === 'necromancer') {
+        target += 0.6 * rebound - 0.66 * force;
+        rig.freeX -= 3 * force;
+        rig.freeY -= 12 * force;
+      } else if (id === 'mage') {
+        rig.lift = -4 * force;
+        rig.freeY -= 9 * force;
+        rig.freeX -= 6 * rebound;
+      }
       break;
     }
   }
   rig.x += 3.5 * weight * focus;
   rig.y += sink * focus;
   rig.lean += 0.21 * weight * focus;
-  rig.angle = angleBetween(rig.angle, target, focus);
+  const pullIn = ease(age, 0, rogue || warrior ? 0.043 : 0.033);
+  // Bring the first frame in from the resting grip, then keep the live aim
+  // through the contact beat and blend the recovery back onto locomotion.
+  const restAngle = warrior ? (dir > 0 ? face - 0.48 : Math.PI - face + 0.48) : rig.angle;
+  rig.angle = angleBetween(restAngle, target, focus * pullIn);
   rig.spread = mix(rogue ? 1.9 : 0, rig.spread, focus);
   rig.freeX = mix(step * 7, rig.freeX, focus);
   rig.freeY = mix(-3 * run, rig.freeY, focus);
   rig.second *= focus;
   rig.reach *= focus;
   rig.lift *= focus;
-  return rig;
+  return balance(a, t, rig, drift, dead, portrait);
 }

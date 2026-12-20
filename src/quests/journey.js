@@ -1,4 +1,5 @@
 // The quest engine: who is on which task, what counts for it, things to pick up, foes to call, rewards.
+import { grantPattern } from '../items/gear.js';
 import { closeEnough } from '../combat/altitude.js';
 import { pocketAt } from '../core/constants.js';
 import { CROSSROADS } from './book/crossroads.js';
@@ -191,6 +192,11 @@ export function finish(q) {
   delete story().on[q.id];
   story().done[q.id] = 1;
   const r = { ...q.reward, xp: effectiveXP(q.reward) };
+  const tool = r.firstWeapon && !progress().firstWeapon ? firstWeapon() : null;
+  if (tool) {
+    grantPattern(tool, 'Common');
+    progress().firstWeapon = true;
+  }
   if (r.relic) {
     const [slot, name, rarity] = r.relic,
       icon = { ring: '◌', trinket: '◆', neck: '◇', head: '♜', chest: '⬟', hands: '✊', legs: '♟', offhand: '◆', mainhand: '⚔' }[
@@ -222,6 +228,7 @@ export function finish(q) {
   const gold = rewardGold(r);
   toast(`${q.title.toUpperCase()} COMPLETE · +${r.xp} XP${gold ? ` · +${gold} GOLD` : ''}`);
   gainXp(r.xp);
+  if (tool) toast('NEW WEAPON · ' + tool.name.toUpperCase() + ' · EQUIP FROM YOUR BAG');
   gameSfx('victory');
   burst(player.x, player.y, '#ffe08a', 40);
   uiChanged('bag');
@@ -248,11 +255,24 @@ const rewardGold = (r) =>
     trophy: r.trophy || 0,
     frostCrystal: r.crystal || 0,
   });
+const tools = {
+  warrior: ['Watchman’s Hew', 'axe', '⚒', {vitality:5}],
+  shadowstalker: ['Saltsteel Twins', 'knives', '✧', {crit:2}],
+  ranger: ['Hazel Longbow', 'bow', '➶', {haste:2}],
+  necromancer: ['Ossuary Bell', 'skull', '☠', {spirit:2}],
+  mage: ['Hearthglass Rod', 'staff', '✦', {haste:2}],
+  hemomancer: ['Copper Grail', 'chalice', '♦', {healing:4}],
+};
+function firstWeapon() {
+  const [name,weapon,icon,bonus]=tools[player.classId] || tools.warrior;
+  return {name,weapon,icon,equipSlot:'mainhand',stats:{attack:4,...bonus},lore:'The first weapon you earned. Six notches are cut into the grip.'};
+}
 export function rewardText(r) {
   const n = (v, word) => v && `${v} ${word}`;
   return [
     n(effectiveXP(r), 'XP'),
     n(rewardGold(r), 'gold'),
+    r.firstWeapon && !progress().firstWeapon && firstWeapon().name,
     r.relic && r.relic[1],
     r.mount && 'a mount',
     r.title && `the title “${r.title}”`,

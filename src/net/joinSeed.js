@@ -1,10 +1,10 @@
 // Joining a room: ask the host for its world seed BEFORE the game builds the map, so the guest generates
 // the same world straight away (no wrong map, no reload). Shows progress on the title screen.
-import { seatKey } from './seat.js';
+import { seatKey, setVisitorKey } from './seat.js';
 import { connectRelay } from './transport.js';
 
 export function worldRevision() {
-  return 'wayfinder-1';
+  return 'living-world-1';
 }
 
 export function fetchHostSeed(room, params) {
@@ -42,6 +42,7 @@ export function fetchHostSeed(room, params) {
             fail('This room uses a different game version. Both players need the same updated build.');
             return;
           }
+          setVisitorKey(d.hall);
           done = true;
           conn.close();
           resolve(d.seed >>> 0);

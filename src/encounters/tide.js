@@ -260,6 +260,7 @@ function act(e, dt) {
       damage: (boss ? 17 : 6) * (1 + 0.052 * (e.level - 1)),
       share: boss ? 0.09 : 0.024,
       tide: z,
+      label: (boss ? titles[e.index] || 'Reef lord' : 'Saltwind raider') + ' · ' + kind,
       color: boss ? '#ff9664' : '#ffdc90',
       ...data,
     });

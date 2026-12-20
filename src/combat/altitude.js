@@ -1,4 +1,6 @@
 // Shared host and client rules for reach, terrain cover, the Skybreak span and projectile travel.
+import {spanAt,upper,riseAt} from '../world/spans.js';
+import {liftOf} from '../world/air.js';
 import { pocketAt } from '../core/constants.js';
 import { layerOf } from '../world/layers.js';
 import { onSpine } from '../world/gloam.js';
@@ -7,13 +9,13 @@ import { contains, inTrialBounds, surfaceAt, surfaceZ, surfaces, walls, terrainZ
 const deck = surfaces.find((s) => s.kind === 'bridge');
 const EYE = 26;
 export function heightOf(a) {
-  if (Number.isFinite(a.z)) return a.z;
+  if (Number.isFinite(a.z)) return a.z + liftOf(a);
   return surfaceZ(surfaceAt(a.x, a.y, a.surfaceId), a.x, a.y);
 }
 export function groundPoint(x, y, from) {
   // Picking a point under an arch from below must always choose the lower path.
   const onTop = from && (from.surfaceId === 'bridge' || (inTrialBounds(from.x, from.y) && heightOf(from) >= deck.z - 1));
-  const s = surfaceAt(x, y, onTop ? 'bridge' : '');
+  const s = surfaceAt(x, y, upper(from?.surfaceId)?from.surfaceId:onTop ? 'bridge' : '');
   const id = s?.id || (contains(deck, x, y) ? 'strand' : '');
   return { x, y, z: surfaceZ(s, x, y), surfaceId: id };
 }
@@ -21,7 +23,14 @@ export function spaceDistance(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y, heightOf(a) - heightOf(b));
 }
 function obstructed(x, y, ray) {
-  if (!inTrialBounds(x, y)) return terrainZ(x, y) > ray || onSpine(x, y, 0);
+  if (!inTrialBounds(x, y)){
+    const z=terrainZ(x,y);
+    if (z>ray || onSpine(x,y,0))return true;
+    const span=spanAt(x,y);
+    if(!span)return false;
+    const top=z+riseAt(span,x);
+    return ray>top-17 && ray<top+1;
+  }
   // The arch is a slab. A ray below the soffit can pass through its opening.
   if (contains(deck, x, y) && ray > deck.z - 18 && ray < deck.z + 1) return true;
   for (const wall of walls) if (ray >= wall.z && ray < wall.z + wall.height && contains(wall, x, y)) return true;

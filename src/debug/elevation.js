@@ -1,4 +1,7 @@
 // F8 in development. Draw after the world transform is restored so the gauge stays legible at any zoom.
+import {spans} from '../world/spans.js';
+import {ferries} from '../world/homelands.js';
+import {progress} from '../player/progress.js';
 import { packTargets, toggleTargets } from './practice.js';
 import { channel, debugOn } from './console.js';
 import { player, state } from '../core/state.js';
@@ -21,8 +24,8 @@ import { collides } from '../world/collision.js';
 import { causeway, shore, surfaces, walls, solidEdges, surfaceZ, terrainState, MAX_SLOPE } from '../world/elevation.js';
 
 // The lab uses ordinary gameplay and a separate save. Keep touring out of network sessions.
-let stop = 0;
-function nextLookout() {
+let stop = 0, excursion = 0;
+function nextLookout(living=false) {
   packTargets();
   const stops = [
     [bridges[1].x, bridges[1].y, 'RIVER CROSSING'],
@@ -51,8 +54,22 @@ function nextLookout() {
     [39800, 13520, 'PALE EXILE  ·  WALK NORTH'],
     [66910, 39400, 'SKYBREAK  ·  WALK EAST'],
   ];
-  stop = (stop + 1) % stops.length;
-  const [x, y, name] = stops[stop];
+  const tour=[
+    [spans[0].cx-spans[0].len-32,spans[0].cy,'SUNBELL · WALK EAST UP THE RAMP'],
+    [spans[0].cx,spans[0].cy+135,'SUNBELL · WALK NORTH UNDERNEATH'],
+    [15020,5700,'WING PREVIEW · HOLD SPACE TO FLY'],
+    ...ferries.slice(2,3).map(f=>[f.x,f.y,'THE NARROWS · E TO SAIL']),
+    [37301,1942,'THE GHOST FLEET'],
+    [40606,561,'THE ICEBERGS'],
+    [52236,934,'LANTERN JELLIES'],
+    [2628,28258,'GLASSFIRE BEACH'],
+    [62069,20050,'THE DROWNED ARMY'],
+    [3440,16302,'DAWN MARKET'],
+    ...spans.filter(s=>s.cave).map(s=>[s.cx,s.cy,'BENEATH '+s.name.toUpperCase()])
+  ];
+  if(!living)stop = (stop + 1) % stops.length;
+  if(living)progress().skyborne=true;
+  const [x, y, name] = living?tour[excursion++%tour.length]:stops[stop];
   for (let r = 0; r <= 320; r += 32) {
     for (let i = 0; i < 16; i++) {
       const angle = (i * Math.PI) / 8,
@@ -61,7 +78,8 @@ function nextLookout() {
       if (collides(u, v, player.r)) continue;
       dungeonTeleport(u, v);
       state.moveTarget = null;
-      toast(name + '  ·  F7 NEXT  ·  F8 SURVEY');
+      player.fallT=player.edgeT=player.dash=0;
+      toast(name + (living?'  ·  F10 NEXT':'  ·  F7 NEXT  ·  F8 SURVEY'));
       return;
     }
   }
@@ -85,7 +103,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'skybreak') {
   channel('elevation', 'F8 · terrain surfaces, contacts and the projected position of your feet', { temporary: true });
   const toggle = (e) => {
     if (
-      (e.code !== 'F8' && !(['F6', 'F7', 'F9'].includes(e.code) && terrainLab && NET.role === 'solo' && !player.alt)) ||
+      (e.code !== 'F8' && !(['F6', 'F7', 'F9','F10'].includes(e.code) && terrainLab && NET.role === 'solo' && !player.alt)) ||
       e.altKey ||
       e.ctrlKey ||
       e.metaKey ||
@@ -99,6 +117,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'skybreak') {
     if (e.repeat) return;
     if (e.code === 'F6') toggleTargets();
     else if (e.code === 'F7') nextLookout();
+    else if (e.code === 'F10') nextLookout(true);
     else if (e.code === 'F9') {
       if (encounterActive()) return toast('FINISH THE ACTIVE ENCOUNTER FIRST');
       packTargets();

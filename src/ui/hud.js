@@ -1,4 +1,8 @@
 // The HUD, derived from state about 10 times a second.
+import {prettyKey as flightKey} from './bindings.js';
+import { incomingShape } from '../combat/shapes.js';
+import { playSfx as alertSound } from '../audio/audio.js';
+import { renderRecap } from './recap.js';
 import { landName } from '../world/landforms.js';
 import { terraces } from '../world/terraces.js';
 import { updateStatusEffects } from './effects.js';
@@ -302,6 +306,8 @@ export function renderHud() {
   const now = performance.now();
   if (now < hudNextAt) return;
   hudNextAt = now + 100;
+  renderRecap();
+  warnOfDanger();
   renderPartyFrames();
   updateRibbon();
   updateStatusEffects();
@@ -488,7 +494,12 @@ function updateFrontierHud() {
         .find(Boolean) || 'Raid · Scales with you';
     return;
   }
-  document.getElementById('flyHint').hidden = !progress().skyborne && !freeFlight;
+  const hint=document.getElementById('flyHint');
+  if (progress().skyborne || freeFlight) {
+    const help=' · Hold '+flightKey(' ')+' to fly · Hold '+flightKey('6')+' to ascend';
+    if(hint.textContent!==help)hint.textContent=help;
+  }
+  hint.hidden = !progress().skyborne && !freeFlight;
   const layer = layerOf(player.y);
   if (layer !== 'ground') {
     const sky = layer === 'sky',
@@ -587,4 +598,17 @@ export function setupHud() {
     if (b) openFrontPanel(b.dataset.tab);
   });
   document.getElementById('hud').append(frontHud);
+}
+
+// Play once for each incoming pattern. Simultaneous overlapping fields share one sting.
+const sounded = new WeakSet();
+let lastSting=-1;
+function warnOfDanger(){
+  if (!state.started || state.dead) return;
+  const warning=incomingShape();
+  if(!warning || sounded.has(warning.shape)) return;
+  sounded.add(warning.shape);
+  if(state.time-lastSting<0.95) return;
+  lastSting=state.time;
+  alertSound('warning');
 }

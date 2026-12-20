@@ -1,4 +1,5 @@
 // The Skyreach: the land far below, clouds, floating islands, wind rings, sky whales and birds.
+import { lightsForView, lightLandscape } from './sunlight.js';
 import { drawBanks } from './terraceArt.js';
 import { projectLandscape } from '../render/hills.js';
 import { drawGloam } from './gloam.js';
@@ -474,6 +475,7 @@ export function drawSkyScene() {
   ctx.save();
   if (shake > 0) cameraImpact(ctx);
   ctx.translate(-cam.x, -cam.y);
+  lightsForView(true);
   firmament();
   cloudLayer(12, 0.52, 1.75, 0.45, 9, 40);
   airship();
@@ -487,6 +489,7 @@ export function drawSkyScene() {
   for (const w of waypoints) if (layerOf(w.y) === 'sky' && inView(w.x, w.y)) drawLantern(w.x, w.y, 3);
   if (inView(aeris.x, aeris.y)) drawPerson(aeris);
   projectLandscape();
+  lightLandscape(true);
   drawTradersAndChests(inView);
   drawCombat(inView);
   drawParty();
@@ -495,11 +498,6 @@ export function drawSkyScene() {
   cloudLayer(5, 1.25, 2, 0.13, 30, 80);
   navigation();
   ctx.restore();
-  const glow = ctx.createRadialGradient(W * 0.12, -40, 20, W * 0.12, -40, W * 0.75);
-  glow.addColorStop(0, '#fff3c045');
-  glow.addColorStop(1, '#fff3c000');
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, W, H);
   drawCloudVeil();
 }
 
@@ -509,7 +507,7 @@ let veil = 0,
 // White-out while passing through the clouds, on the ground side and on the sky side.
 export function drawCloudVeil() {
   const layer = layerOf(player.y),
-    high = layer === 'ground' ? clamp(((player.alt || 0) - 0.62) / 0.38, 0, 1) : 0;
+    high = player.climbing && layer === 'ground' ? clamp(((player.alt || 0) - 0.62) / 0.38, 0, 1) : 0;
   if (layer !== lastLayer && (layer === 'sky' || lastLayer === 'sky')) veil = 1;
   lastLayer = layer;
   veil = Math.max(high, veil - 0.028);

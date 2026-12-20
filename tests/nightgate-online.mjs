@@ -32,6 +32,12 @@ try {
   const guest = await enter(guestBrowser, await host.$eval('#roomInfo .code', (e) => e.textContent));
   await host.waitForFunction(() => __riftboundDebug.peek().slots.some((s) => s.remote && s.avatar.classId === 'hemomancer'));
   await guest.waitForSelector('#sworn [data-ally="1"]', { visible: true });
+  // Real rooms start with map jumps off. Exercise the same opt-in available to a host.
+  await host.keyboard.press('o');
+  await host.waitForSelector('[data-room-testing]', {visible: true});
+  await host.click('[data-room-testing]');
+  await guest.waitForFunction(async () => (await import('/src/core/session.js')).NET.testing);
+  await host.keyboard.press('Escape');
   const from = await guest.evaluate(() => __riftboundDebug.peek().player.x);
   const hit = await guest.$eval('#mapFrame canvas', (c) => {
     const r = c.getBoundingClientRect();

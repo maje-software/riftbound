@@ -373,7 +373,7 @@ function follower(p, dt) {
     p.cd = i ? 0.92 : 0.76;
     p.swing = 0.3;
     if (i) flashFx('fork', p.x, p.y, 630, 0.24, { dx: prey.x - p.x, dy: prey.y - p.y, color: '#ffcd7a' });
-    strike(prey, a.shotDamage * (i ? 0.77 : 0.64) * (1 + perk('swornDmg') / 100), 0);
+    strike(prey, a.shotDamage * (i ? 0.77 : 0.64) * (1 + perk('swornDmg') / 100), 0, 'pet');
   }
   if (prey.hp <= 0 || prey.stun > 0 || !closeEnough(prey, p, i ? 440 : 135, i ? 'shot' : 'melee')) {
     p.warn = 0;

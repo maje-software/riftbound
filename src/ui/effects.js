@@ -76,6 +76,9 @@ function collect() {
       false,
       Math.ceil(a.shell),
     );
+  effect('Parry', 'First hit deals 65% less and readies Riposte.', 'guardian', a.parryUntil - now, '#fed28e');
+  effect('Riposte', 'Land Cleave for a 292% circular counter.', 'fury', a.riposteUntil - now, '#ffce46');
+  effect('Ambush recovery', 'Repeated stealth openers deal 120% until ready.', 'subtlety', a.ambushRest - now, '#b093ee');
   effect('Guard', 'Take 22% less damage.', 'guardian', a.guardUntil - now, '#68b4f7');
   if (a.bannerUntil > now)
     effect('War Banner', 'Deal 20% more damage and take 20% less while under the banner.', 'warrior/2', Infinity);

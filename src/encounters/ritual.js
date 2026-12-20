@@ -157,7 +157,7 @@ export function updateHorror(e, dt) {
     }
   }
   if (spaceDistance(e, player) < e.r + player.r && player.inv <= 0 && canReach(e, player, 'melee')) {
-    hurtPlayer(16 * BOSS_DAMAGE, 0.75, 12);
+    hurtPlayer(16 * BOSS_DAMAGE, 0.75, 12, 'Abyssal Horror');
   }
 }
 export function finishHorror(e) {

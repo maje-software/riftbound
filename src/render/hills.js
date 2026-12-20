@@ -1,4 +1,5 @@
 // Paint the sloping ground and its decals together, then draw upright scenery and creatures at their feet.
+import { sunlight, hour } from '../world/day.js';
 import { beginGround, finishGround, canvas, ctx, cam, W, H } from './canvas.js';
 import { landZ as ground } from '../world/landforms.js';
 import { shelfZ } from '../world/scarps.js';
@@ -25,9 +26,19 @@ function lightTile(tx, ty) {
   const key = tx + 512 * ty;
   if (tiles.has(key)) return tiles.get(key);
   const tile = document.createElement('canvas');
+  const west = document.createElement('canvas');
   tile.width = tile.height = size + 2;
+  west.width = west.height = tile.width;
   const c = tile.getContext('2d'),
-    im = c.createImageData(tile.width, tile.height);
+    im = c.createImageData(tile.width, tile.height),
+    second = c.createImageData(tile.width, tile.height);
+  function pixel(out, i, exposure) {
+    const bright = exposure > 0;
+    out[i] = bright ? 255 : 17;
+    out[i + 1] = bright ? 228 : 27;
+    out[i + 2] = bright ? 148 : 58;
+    out[i + 3] = Math.min(bright ? 81 : 117, Math.abs(exposure) * (bright ? 195 : 278));
+  }
   for (let j = -pad, n = 0; j < size + pad; j++) {
     const y = ty * span + (j + 0.5) * pitch;
     for (let k = -pad; k < size + pad; k++) heights[n++] = landZ(tx * span + (k + 0.5) * pitch, y);
@@ -44,25 +55,40 @@ function lightTile(tx, ty) {
       const hollow = (4 * z - a - b - d - e) / 32;
       const relief = Math.max(-1, Math.min(1, (z - 66) / 68));
       const broad = (heights[n + ridge] - heights[n - ridge]) / 256;
-      const exposure = slope * 1.03 + broad * 0.57 + hollow + relief * 0.114;
-      const bright = exposure > 0;
-      im.data[i] = bright ? 255 : 17;
-      im.data[i + 1] = bright ? 228 : 27;
-      im.data[i + 2] = bright ? 148 : 58;
-      im.data[i + 3] = Math.min(bright ? 81 : 123, Math.abs(exposure) * (bright ? 195 : 285));
+      const ao = hollow + relief * 0.114;
+      const broadWest = (heights[n + ridge - 22] - heights[n - ridge + 22]) / 256;
+      const evening = ((-b + a) * 0.7 + (e - d) * 0.85) / (2 * local * pitch);
+      pixel(im.data, i, slope * 1.03 + broad * 0.57 + ao);
+      pixel(second.data, i, evening * 1.03 + broadWest * 0.57 + ao);
     }
   c.putImageData(im, 0, 0);
   if (tiles.size >= 140) tiles.delete(tiles.keys().next().value);
-  tiles.set(key, tile);
-  return tile;
+  west.getContext('2d').putImageData(second, 0, 0);
+  const pair = [tile, west];
+  tiles.set(key, pair);
+  return pair;
 }
 export function illuminate(g) {
   g.save();
   const zone = layerOf(cam.y);
-  g.globalAlpha = zone === 'sky' ? 0.52 : zone === 'deep' ? 0.85 : pocketAt(cam.x + W / 2, cam.y + H / 2) ? 0.76 : 1;
+  const underground =
+    zone === 'deep' || (pocketAt(cam.x + W / 2, cam.y + H / 2) && pocketAt(cam.x + W / 2, cam.y + H / 2) !== 'tide');
+  const daylight = sunlight(),
+    k = underground ? 0.79 : zone === 'sky' ? 0.58 : 0.66 + 0.34 * daylight;
+  const direction = Math.sin(((hour() - 12.55) * Math.PI) / 12) * (2 * daylight - 1);
+  const mix = underground ? 0 : Math.max(0, Math.min(1, 0.5 + direction * 0.93));
   for (let iy = Math.floor(cam.y / span); iy <= (cam.y + H) / span; iy++)
-    for (let ix = Math.floor(cam.x / span); ix <= (cam.x + W) / span; ix++)
-      g.drawImage(lightTile(ix, iy), 1, 1, size, size, ix * span, iy * span, span, span);
+    for (let ix = Math.floor(cam.x / span); ix <= (cam.x + W) / span; ix++) {
+      const [dawn, dusk] = lightTile(ix, iy);
+      if (mix < 0.99) {
+        g.globalAlpha = k * (1 - mix);
+        g.drawImage(dawn, 1, 1, size, size, ix * span, iy * span, span, span);
+      }
+      if (mix > 0.01) {
+        g.globalAlpha = k * mix;
+        g.drawImage(dusk, 1, 1, size, size, ix * span, iy * span, span, span);
+      }
+    }
   g.restore();
 }
 let sheet,

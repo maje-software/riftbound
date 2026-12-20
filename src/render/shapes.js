@@ -1,5 +1,6 @@
 // How the warning shapes on the ground look: they fill up, then flash. What they do: combat/shapes.js.
-import { state } from '../core/state.js';
+import { incomingShape } from '../combat/shapes.js';
+import { player, state } from '../core/state.js';
 import { beamAngle, shapes, waveRadius } from '../combat/shapes.js';
 import { terrainZ } from '../world/elevation.js';
 import { ctx } from './canvas.js';
@@ -184,4 +185,31 @@ export function drawShapes(inView, light = false, anchored = false) {
     PAINT[s.kind](s, Math.min(1, s.age / s.delay), s.age - s.delay);
     ctx.restore();
   }
+}
+
+// High-contrast countdown over party spell effects. Leave the actual safe areas visible.
+export function drawDanger() {
+  if (!shapes.length) return;
+  const warning = incomingShape();
+  if(!warning) return;
+  const {left,shape:s} = warning;
+  ctx.save();
+  ctx.translate(player.x,player.y-(player.z||0));
+  ctx.lineJoin='round';
+  const r=24+left*13;
+  for(const [colour,width] of [['#180f18',7],['#ff6435',4],['#fff1c3',1.6]]){
+    ctx.lineWidth=width;ctx.strokeStyle=colour;
+    for(let i=0;i<4;i++){
+      const start=Math.PI*i/2;
+      ctx.beginPath();
+      ctx.ellipse(0,3,r,r*.68,0,start+.12,start+1.45);
+      ctx.stroke();
+    }
+  }
+  const message=({donut:'RING',beam:'BEAM',pool:'POOL',wave:'WAVE',line:'LINE',cone:'CONE',circle:'BLAST'}[s.kind]||'MOVE')+'  '+Math.max(.1,left).toFixed(1)+'s';
+  ctx.font='bold 13px Georgia';ctx.textAlign='center';
+  ctx.fillStyle='#2e0c19f0';ctx.fillRect(-52,-99,104,23);
+  ctx.strokeStyle='#ff9254';ctx.lineWidth=1.5;ctx.strokeRect(-52,-99,104,23);
+  ctx.fillStyle='#fff2cf';ctx.fillText(message,0,-83);
+  ctx.restore();
 }

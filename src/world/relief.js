@@ -1,4 +1,5 @@
 // Coast samples and mountain footprints are shared by walking, map painting, and the field renderer.
+import {onBridge} from './rivers.js';
 import { nearChasm } from './chasms.js';
 import { OVERWORLD_WIDTH as W, world } from '../core/constants.js';
 import { buildShore, shoal, shoreline, gullrest } from './continent.js';
@@ -119,7 +120,7 @@ export function addSkerries() {
   const rocks = [
     [2880, 1180, 494, 'ice'],
     [4180, 980, 218, 'ice'],
-    [46780, 2520, 512, 'ice'],
+    [48600, 1060, 505, 'ice'],
     [48560, 4760, 880, 'ice'],
     [50480, 3560, 418, 'ice'],
     [67620, 6420, 688, 'slate'],
@@ -138,6 +139,10 @@ export function addSkerries() {
     [2440, 45600, 1222, 'sand'],
     [4620, 46000, 454, 'sand'],
     [5560, 46860, 224, 'sand'],
+    [43660,5370,410,'ice'],[42960,5890,255,'ice'],[45080,4850,315,'ice'],[45900,5300,215,'slate'],
+    [43260,13350,261,'ice'],[45490,16600,282,'slate'],[43060,21100,328,'ice'],
+    [43660,28580,515,'slate'],[45210,30650,396,'gold'],[45770,30580,188,'gold'],
+    [43030,35700,305,'sand'],[44790,36520,540,'sand'],[45350,36100,187,'sand'],[44200,47900,281,'gold'],
   ];
   for (const [id, [x, y, r, ground]] of rocks.entries()) {
     const pts = [];
@@ -503,7 +508,7 @@ const mountains = [
 ];
 export function atSea(x, y, r = 0) {
   if (!edges.length || x > W || y > H) return false;
-  return mainSea(x, y, r) && !onIsle(x, y, r) && !(skybreakReady && isTrial(x, y, -r));
+  return mainSea(x, y, r) && !(x>40000 && x<48000 && onBridge(x,y,r)) && !onIsle(x, y, r) && !(skybreakReady && isTrial(x, y, -r));
 }
 // The ocean outside the mainland, before adding islands.
 export function mainSea(x, y, r = 0) {

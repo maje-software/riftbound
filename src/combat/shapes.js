@@ -80,7 +80,29 @@ export function tickShapes(dt) {
         return;
       if (s.kind !== 'beam' && s.kind !== 'pool' && !hitOnce(s)) return;
       if (s.pierce && player.inv > 0.3) return;
-      hurtPlayer(s.damage + s.share * player.max, s.kind === 'pool' ? 0.45 : 0.6, s.shake ?? 9, s.label || null);
+      hurtPlayer(s.damage + s.share * player.max, s.kind === 'pool' ? 0.45 : 0.6, s.shake ?? 9, s.label || s.kind || 'Ground impact');
     });
   }
+}
+
+// Use the exact raid footprint, including floor, beam and gap rules, for a personal warning.
+export function incomingShape() {
+  if (player.hp<=0 || player.alt>0.5) return null;
+  let warning=null;
+  for(const s of shapes){
+    if (!(s.maw || s.tide === 'rift' || s.warren) || (!s.damage && !s.share)) continue;
+    let left=s.delay-s.age;
+    if(s.kind==='wave') {
+      if(!s.speed) continue;
+      const r=Math.hypot(player.x-s.x,player.y-s.y);
+      if(r>(s.until||0) || r<(s.from||0)) continue;
+      left+=(r-(s.from||0))/s.speed;
+    }
+    if(left<0 || left>0.85 || (warning&&warning.left<=left)) continue;
+    const atImpact=s.kind==='wave'?{...s,age:s.age+left}:s;
+    if(!touches(atImpact,player.x,player.y,player.r)) continue;
+    if(s.kind==='wave' ? !groundWave(s,player) : !canReach(s,player,s.kind==='beam'||s.kind==='line'?'spell':'area')) continue;
+    warning={shape:s,left};
+  }
+  return warning;
 }

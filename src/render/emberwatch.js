@@ -239,6 +239,6 @@ export function setupEmberwatchLooks() {
     cottages.forEach((c, i) => seen(c.x, c.y, 340) && add(c.y, cottage, ((c.i = i), c)));
     stakes.forEach((o, i) => seen(o.x, o.y, 60) && add(o.y, stake, ((o.i = i), o)));
     for (const o of towers) if (seen(o.x, o.y, 140)) add(o.y, tower, o);
-    if (seen(campfire.x, campfire.y, 200)) add(campfire.y, drawFire);
+    if (seen(campfire.x, campfire.y, 200)) add(campfire.y, drawFire, campfire);
   });
 }

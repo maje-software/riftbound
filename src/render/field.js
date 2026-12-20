@@ -1,4 +1,6 @@
 // Emberwatch standards and regional field details (burnt grass in Ashfall, heather on Cairnmoor, ferns in Thornglade...).
+import { addLamp } from './sunlight.js';
+import { sunlight } from '../world/day.js';
 // All decoration is anchored to the map.
 import { observatory } from './moonglass.js';
 import { ctx as g, W, H, cam } from './canvas.js';
@@ -39,11 +41,17 @@ function brazier(x, y, t) {
   post(x, y, 29);
   p(wood, [x - 12, y - 35], [x + 12, y - 35], [x + 6, y - 22], [x - 6, y - 22]);
   l(rim, 3, [x - 12, y - 33], [x + 12, y - 33]);
-  glow(x, y - 39, 62, '#ff9420', 0.61);
+  const power = 1 - sunlight();
+  if (power < 0.02) return;
+  addLamp(x, y);
+  g.save();
+  g.globalAlpha = power;
+  glow(x, y - 39, 62, '#ff9420', 0.61 * power);
   for (let i = 0; i < 7; i++) {
     const a = (i * 0.3 + t * 1.5) % 1;
     o(x + Math.sin(i + t * 5) * a * 8, y - 36 - a * 22, 7 * (1 - a), 10 * (1 - a), i % 2 ? '#ff8723' : '#fffabe');
   }
+  g.restore();
 }
 export function details() {
   const t = state.time;

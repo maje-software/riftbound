@@ -177,6 +177,24 @@ function quartermaster(id) {
   };
 }
 export const VENDORS = {
+  tinker: {
+    travelling: true,
+    title: 'ADA’S MENDING CART', line: 'A pair of gloves, a little luck and a dry place to sleep. That’s all you need on this road.',
+    wares: [
+      relic('hands','Ropeworker’s Grips','Common',{haste:2,attack:2},{coin:8}),
+      relic('neck','Copper Thimble','Common',{vitality:6,healing:3},{coin:12}),
+      tonic('stone',{coin:6}),
+    ],
+  },
+  nightcart: {
+    travelling: true,
+    title: 'BRAM’S NIGHT MARKET', line: 'I buy from travellers who’ve decided to walk home in the daylight.',
+    wares: [
+      relic('offhand','Lamplighter’s Buckler','Common',{reduction:2,vitality:4},{coin:14}),
+      relic('trinket','Seven Wick Lantern','Rare',{crit:3,haste:2},{coin:38}),
+      tonic('swift',{coin:7}),
+    ],
+  },
   ...Object.fromEntries(Object.keys(QUARTERMASTERS).map((id) => [id, quartermaster(id)])),
   stores: {
     title: 'WAR STORES',

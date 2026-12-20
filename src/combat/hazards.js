@@ -47,6 +47,7 @@ export function groundWave(origin, target) {
 // Host chooses the pitch once. Spread attacks sample along each ray at the target's distance.
 // Vectors are normalised in 3D so an uphill bolt travels the same total distance as a flat one.
 export function enemyShot(h, source, target) {
+  h.label ||= source.name || source.type || source.kind;
   h.z = heightOf(source);
   if (source.surfaceId) h.surfaceId = source.surfaceId;
   const speed = Math.hypot(h.vx, h.vy);
@@ -88,7 +89,7 @@ export function tickEnemyShots(dt) {
       asPlayer(s, () => {
         if (player.inv <= 0 && contact(p, ox, oy, oz)) {
           p.life = 0;
-          hurtPlayer((p.damage || 14) + (p.share || 0) * player.max, 0.6, 7, null, false);
+          hurtPlayer((p.damage || 14) + (p.share || 0) * player.max, 0.6, 7, p.label || (p.blood ? 'Crimson bolt' : p.horror ? 'Horror' : 'Hostile bolt'), false);
         }
       });
     }

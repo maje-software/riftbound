@@ -1,4 +1,5 @@
 // Shelf colours, cartographic engraving, sand and surf for the folded mainland coast.
+import { maritime, oceanColour } from './littoral.js';
 import { world, OVERWORLD_WIDTH as width } from '../core/constants.js';
 import { state } from '../core/state.js';
 import { hash2 } from '../core/math.js';
@@ -28,7 +29,7 @@ function prepare() {
         const k = i + j,
           v = hash2(k, 34),
           a = Math.atan2(shoal(x, y + 25) - shoal(x, y - 25), shoal(x + 25, y) - shoal(x - 25, y));
-        return { x, y, angle: a - Math.PI / 2, v, seed: hash2(k, 36) };
+        return { scene: k % 23 === 9, x, y, angle: a - Math.PI / 2, v, seed: hash2(k, 36) };
       });
       chunks.push({ pts, shore, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) });
     }
@@ -86,7 +87,7 @@ export function seaChart(g) {
 }
 // One ribbon follows the physical coast. Its palette shifts from frozen gravel
 // through pale sand and black volcanic shingle to the warm southern shoals.
-function beach(g, rim, near) {
+function beach(g, rim, near, left, top, right, bottom) {
   const hue = (north, mid, ash, south) => {
     const fill = g.createLinearGradient(0, 0, 0, height);
     fill.addColorStop(0, north);
@@ -108,7 +109,7 @@ function beach(g, rim, near) {
   ]);
   for (const { shore } of near)
     for (const { x, y, angle, v, seed } of shore) {
-      if (x < cam.x - 110 || x > cam.x + W + 110 || y < cam.y - 110 || y > cam.y + H + 110) continue;
+      if (x < left - 110 || x > right + 110 || y < top - 110 || y > bottom + 110) continue;
       g.save();
       g.translate(x, y);
       g.rotate(angle);
@@ -156,7 +157,7 @@ function breakers(g, near, t) {
       for (let j = 0; j < 2; j++) {
         const phase = (t * 0.23 + j * 0.5 + x * 0.00097 + y * 0.00082 + seed * 0.1) % 1;
         const y0 = -182 * (1 - phase) - 7;
-        g.globalAlpha = 0.7 * Math.sin(phase * Math.PI) ** 1.7;
+        g.globalAlpha = 0.36 * Math.sin(phase * Math.PI) ** 1.7;
         g.beginPath();
         g.moveTo(-19, y0 - 3);
         g.quadraticCurveTo(1, y0 + 9, 24, y0 - 3);
@@ -173,11 +174,64 @@ function breakers(g, near, t) {
       g.restore();
     }
 }
+// Keep only one padded patch of the static seabed and beach. The surf, fog and ships
+// still use the live clock. A slow pan or a fractional change of zoom can reuse this patch.
+let shelf;
+function shoreBase(target) {
+  const density = Math.min(2, Math.max(1, Math.ceil(target.getTransform().a * 2) / 2));
+  if (
+    !shelf ||
+    shelf.loop !== current ||
+    cam.x < shelf.x ||
+    cam.y < shelf.y ||
+    cam.x + W > shelf.x + shelf.w ||
+    cam.y + H > shelf.y + shelf.h ||
+    density > shelf.density
+  ) {
+    const x = Math.floor(cam.x) - 256,
+      y = Math.floor(cam.y) - 256,
+      w = Math.ceil(W) + 514,
+      h = Math.ceil(H) + 514;
+    const scale = Math.min(density, Math.sqrt(3800000 / (w * h)));
+    const bitmap = shelf?.bitmap || document.createElement('canvas');
+    bitmap.width = Math.ceil(w * scale);
+    bitmap.height = Math.ceil(h * scale);
+    const g = bitmap.getContext('2d');
+    g.scale(bitmap.width / w, bitmap.height / h);
+    g.translate(-x, -y);
+    g.lineCap = g.lineJoin = 'round';
+    g.fillStyle = '#112e48';
+    const rim = new Path2D();
+    const near = chunks.filter((q) => q.x1 > x - 360 && q.x0 < x + w + 360 && q.y1 > y - 360 && q.y0 < y + h + 360);
+    for (const { pts } of near) {
+      rim.moveTo(...pts[0]);
+      for (const p of pts) rim.lineTo(...p);
+    }
+    g.fill(water, 'evenodd');
+    beach(g, rim, near, x, y, x + w, y + h);
+    oceanColour(g, x, y, w, h);
+    g.clip(water, 'evenodd');
+    g.globalAlpha = 0.19;
+    bands(g, rim, [
+      [670, '#193b54'],
+      [526, '#164863'],
+      [404, '#1c576e'],
+      [285, '#21667b'],
+      [178, '#237e8c'],
+      [104, '#43adae'],
+      [50, '#85d7be'],
+    ]);
+    shelf = { bitmap, x, y, w, h, density, loop: current };
+  }
+  target.drawImage(shelf.bitmap, shelf.x, shelf.y, shelf.w, shelf.h);
+}
 export function drawShore(g) {
   if (!coastline.length) return;
   const t = state.time;
   prepare();
-  const near = chunks.filter((q) => q.x1 > cam.x - 460 && q.x0 < cam.x + W + 460 && q.y1 > cam.y - 460 && q.y0 < cam.y + H + 460);
+  const near = chunks.filter(
+    (q) => q.x1 > cam.x - 460 && q.x0 < cam.x + W + 460 && q.y1 > cam.y - 460 && q.y0 < cam.y + H + 460,
+  );
   if (!near.length && shoal(cam.x + W * 0.5, cam.y + H * 0.5) > 0) return;
   g.save();
   g.lineCap = g.lineJoin = 'round';
@@ -188,28 +242,23 @@ export function drawShore(g) {
       rim.moveTo(...pts[0]);
       for (const p of pts) rim.lineTo(...p);
     }
-    g.fill(water, 'evenodd');
-    beach(g, rim, near);
+    shoreBase(g);
     g.clip(water, 'evenodd');
-    bands(g, rim, [
-      [670, '#193b54'],
-      [526, '#164863'],
-      [404, '#1c576e'],
-      [285, '#21667b'],
-      [178, '#237e8c'],
-      [104, '#43adae'],
-      [50, '#85d7be'],
-    ]);
-  } else g.fillRect(cam.x - 30, cam.y - 30, W + 60, H + 60);
+  } else {
+    g.fillRect(cam.x - 30, cam.y - 30, W + 60, H + 60);
+    oceanColour(g);
+  }
   for (let j = Math.floor(cam.y / 68) - 2; j <= (cam.y + H) / 68 + 1; j++)
     for (let i = Math.floor(cam.x / 128) - 2; i <= (cam.x + W) / 128 + 1; i++) {
       const v = hash2(i, j),
         x = i * 128 + v * 99 + Math.sin(v * 12 + t * 0.8) * 18,
         y = j * 68 + hash2(i, j + 67) * 67;
+      const dx = 9 + v * 41,
+        h = 1.8 + 3 * v;
       g.beginPath();
-      g.moveTo(x - 31, y);
-      g.quadraticCurveTo(x - 15, y + 6, x, y);
-      g.quadraticCurveTo(x + 15, y + 7, x + 33, y);
+      g.moveTo(x - dx, y + 1);
+      g.bezierCurveTo(x - dx * 0.6, y + h, x - dx * 0.18, y + h, x, y);
+      g.quadraticCurveTo(x + dx * 0.5, y - h * 0.42, x + dx, y + 1);
       g.strokeStyle = '#81cfe6';
       g.lineWidth = 2.7;
       g.globalAlpha = 0.14 + 0.13 * Math.sin(t * 1.7 + v * 26);
@@ -219,9 +268,9 @@ export function drawShore(g) {
   g.globalAlpha = 1;
   for (let j = 0; j < 3; j++) {
     const phase = (t * 0.19 + j / 3) % 1;
-    g.lineWidth = 12;
+    g.lineWidth = 4;
     g.strokeStyle = '#deffff';
-    g.globalAlpha = Math.sin(Math.PI * phase) * 0.62;
+    g.globalAlpha = Math.sin(Math.PI * phase) * 0.29;
     g.setLineDash([57, 6, 35, 6, 12, 6, 19, 4]);
     g.lineDashOffset = t * 13;
     g.stroke(rim);
@@ -230,6 +279,8 @@ export function drawShore(g) {
     g.lineWidth = 26 + phase * 95;
     g.stroke(rim);
   }
+  g.globalAlpha = 1;
+  maritime(g, near, t);
   g.restore();
 }
 const stacks = {

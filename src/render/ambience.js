@@ -11,7 +11,7 @@ import { glow } from './landscape.js';
 import { daylight } from './weather.js';
 import { pocketAt } from '../core/constants.js';
 import { onGround } from '../world/layers.js';
-import { regionAt } from '../world/regions.js';
+import { regionAt, regionWeights } from '../world/regions.js';
 import { atSea } from '../world/relief.js';
 
 const CELL = 760;
@@ -385,43 +385,53 @@ function gull(bx, by, t, seed) {
   ctx.globalAlpha = 1;
 }
 
-// ---- The Pale Exile at night: aurora curtains across the top of the screen (drawn without the camera transform), made of
-// thin rays whose brightness runs along the curtain. The Crimson-Frost Abyss has a red one.
-const curtains = new Map();
-function curtain(c) {
-  let g = curtains.get(c);
-  if (!g) {
-    g = ctx.createLinearGradient(0, 0, 0, 170);
-    g.addColorStop(0, c + '00');
-    g.addColorStop(0.25, c + 'cc');
-    g.addColorStop(0.6, c + '55');
-    g.addColorStop(1, c + '00');
-    curtains.set(c, g);
-  }
-  return g;
-}
+// Long rippling curtains fade both vertically and horizontally. Their knots follow the wind over the world.
 export function drawAurora() {
   if (pocketAt(player.x, player.y) || !onGround(player)) return;
-  const id = regionAt(player.x, player.y).id,
-    night = 1 - daylight();
-  if ((id !== 'pale' && id !== 'abyss') || night < 0.2) return;
+  const dark = 1 - daylight();
+  if (dark <= 0.15) return;
+  const weights = regionWeights(cam.x + 0.5 * W, cam.y + 0.5 * H);
+  if (weights[4] + weights[2] < 0.03) return;
   const t = state.time,
-    strength = Math.min(1, (night - 0.2) / 0.5) * 0.42,
-    colors = id === 'abyss' ? ['#ff4a6a', '#c04aff'] : ['#6fffc8', '#8ab8ff'];
+    strength = Math.min(1, (dark - 0.15) / 0.78) * (weights[4] + weights[2]);
+  const colors = weights[4] > weights[2] ? ['#68fabd', '#9c88ff'] : ['#ee478b', '#e887ff'];
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
+  const n = Math.ceil(W / 18);
   for (let band = 0; band < 2; band++) {
-    ctx.fillStyle = curtain(colors[band]);
-    const top = H * (0.06 + band * 0.1);
-    for (let x = 0; x < W; x += 8) {
-      const wx = x + cam.x * 0.05,
-        dy = top + Math.sin(wx * 0.004 + t * 0.12 + band * 2) * 46 + Math.sin(wx * 0.013 - t * 0.25 + band) * 14,
-        ray = 0.5 + 0.25 * Math.sin(wx * 0.07 + t * 0.9 + band) + 0.25 * Math.sin(wx * 0.021 - t * 0.4);
-      ctx.globalAlpha = strength * ray * ray;
-      ctx.translate(0, dy);
-      ctx.fillRect(x, 0, 9, 150 + 40 * ray);
-      ctx.translate(0, -dy);
+    const knots = [];
+    for (let i = -1; i <= n + 1; i++) {
+      const x = i * 18,
+        wx = x + cam.x * 0.2;
+      const y =
+        H * (0.17 + 0.09 * band) +
+        57 * Math.sin(wx * 0.006 + t * 0.19 + band * 3 + cam.y * 0.0009) +
+        15 * Math.sin(wx * 0.018 - t * 0.28);
+      const glow = 90 + 25 * Math.sin(wx * 0.021 + t * 0.69) + 15 * Math.sin(wx * 0.047 + t);
+      knots.push([x, y, glow]);
     }
+    ctx.fillStyle = colors[band];
+    for (let i = -12; i < 6; i++) {
+      ctx.globalAlpha = strength * 0.198 * Math.exp(-Math.abs(i) * 0.29);
+      ctx.beginPath();
+      for (const [u, v, width] of knots) ctx.lineTo(u, v + i * width * 0.117);
+      for (let j = knots.length - 1; j >= 0; j--) {
+        const [u, v, width] = knots[j];
+        ctx.lineTo(u, v + (i + 1) * width * 0.117 + 0.65);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  // Stars visible on clear winter nights. Light falls off towards the horizon.
+  ctx.fillStyle = '#b1eaff';
+  for (let i = 0; i < 80; i++) {
+    const x = (W + ((hash2(i, 41) * W - cam.x * 0.083) % W)) % W;
+    const y = hash2(i, 71) * H * 0.42;
+    const r = i % 9 === 0 ? 1.8 : 0.95;
+    ctx.globalAlpha = strength * Math.max(0, 1 - y / (H * 0.42)) * (0.68 + 0.26 * Math.sin(i + t));
+    ctx.fillRect(x - r, y - 0.6, r * 2, 1.2);
+    ctx.fillRect(x - 0.6, y - r, 1.2, r * 2);
   }
   ctx.restore();
 }

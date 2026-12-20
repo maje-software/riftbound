@@ -1,4 +1,5 @@
 // Character portrait, quick actions, world directions, cooldown feedback and equipment preview.
+import { wingSigil } from '../player/appearance.js';
 import { medallion, crest } from './medallions.js';
 import { refreshMeter } from './meter.js';
 import { prettyKey } from './bindings.js';
@@ -232,14 +233,17 @@ function doll() {
     g = canvas.getContext('2d');
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, canvas.width, canvas.height);
-  g.translate(231, 365);
-  g.scale(5.5, 5.5);
+  const award = frontSettings.wings ? wingSigil(progress()) : 0;
+  const scale = award & 1 ? 4.7 : 5.5;
+  g.translate(award & 1 ? 263 : 231, 365);
+  g.scale(scale, scale);
   const t = performance.now() / 1000;
   paintHero(
     g,
-    { ...player, face: 0.49, walkCycle: 0, walkBlend: 0, swordSwing: 0 },
+    { ...player, face: 0.49, walkCycle: 0, walkBlend: 0, swordSwing: 0, posedForPortrait: true, mount: null, fallT: 0, alt: 0, dash: 0 },
     t,
     (isHemo() ? 0.26 : -0.54) + 0.045 * Math.sin(t * 3),
+    false, null, award,
   );
   dollFrame = requestAnimationFrame(doll);
 }

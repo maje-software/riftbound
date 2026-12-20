@@ -42,3 +42,22 @@ export function seatKey(room) {
   addEventListener('pagehide', () => mark(true));
   return key;
 }
+
+// The host identifier is public. Give each host a separate return key independent of room codes and live seats.
+let hall;
+function persistent(name) {
+  try {
+    const key = localStorage.getItem(name);
+    if (/^[a-f0-9]{24}$/.test(key)) return key;
+    const next = newKey();
+    localStorage.setItem(name, next);
+    return next;
+  } catch { return null; }
+}
+export function hostHall() {
+  return hall ||= persistent('riftbound.hall');
+}
+export let visitorKey;
+export function setVisitorKey(host) {
+  visitorKey = typeof host === 'string' && /^[a-f0-9]{24}$/.test(host) ? persistent('riftbound.guest.' + host) : null;
+}

@@ -40,7 +40,7 @@ export const HOMELAND_TASKS = [
     ],
     steps: [{ type: 'kill', match: 'glade', count: 6, text: 'Drive off six beasts in Thornglade' }],
     outro: ['The bark is already closing over the bites. Thank you.'],
-    reward: { xp: 8, coin: 6, rep: ['circle', 150] },
+    reward: { firstWeapon: true, xp: 8, coin: 6, rep: ['circle', 150] },
   },
   {
     id: 'glade2',
@@ -85,7 +85,7 @@ export const HOMELAND_TASKS = [
     ],
     steps: [{ type: 'kill', match: 'cairn', count: 6, text: 'Drive off six beasts on Cairnmoor' }],
     outro: ['The goats will sleep tonight. So will I.'],
-    reward: { xp: 8, coin: 6, rep: ['cairn', 150] },
+    reward: { firstWeapon: true, xp: 8, coin: 6, rep: ['cairn', 150] },
   },
   {
     id: 'cairn2',
@@ -130,7 +130,7 @@ export const HOMELAND_TASKS = [
     ],
     steps: [{ type: 'kill', match: 'ashfall', count: 6, text: 'Drive off six beasts in Ashfall Vale' }],
     outro: ['Good. The children can go back to being slow.'],
-    reward: { xp: 8, coin: 6, rep: ['kindred', 150] },
+    reward: { firstWeapon: true, xp: 8, coin: 6, rep: ['kindred', 150] },
   },
   {
     id: 'ash2',
@@ -175,7 +175,7 @@ export const HOMELAND_TASKS = [
     ],
     steps: [{ type: 'kill', match: 'isle', count: 6, text: 'Drive off six beasts on Gullrest Isle' }],
     outro: ['That’s the nets safe for a week. Thank you.'],
-    reward: { xp: 8, coin: 6, rep: ['tide', 150] },
+    reward: { firstWeapon: true, xp: 8, coin: 6, rep: ['tide', 150] },
   },
   {
     id: 'isle2',
@@ -220,7 +220,7 @@ export const HOMELAND_TASKS = [
     ],
     steps: [{ type: 'kill', match: 'claw', count: 6, text: 'Drive off six beasts on the Crooked Claw' }],
     outro: ['Wonderful. Now I only have to worry about the weather, my knees and my sister.'],
-    reward: { xp: 8, coin: 6, rep: ['foxfire', 150] },
+    reward: { firstWeapon: true, xp: 8, coin: 6, rep: ['foxfire', 150] },
   },
   {
     id: 'claw2',

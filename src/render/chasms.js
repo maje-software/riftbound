@@ -1,7 +1,8 @@
 // Projected fracture walls, abyss lights and timber crossings. Only nearby chasms are baked and cached.
+import {fault} from '../world/faults.js';
 import { chasms } from '../world/chasms.js';
 import { terrainZ } from '../world/elevation.js';
-import { terrainHash } from '../core/math.js';
+import { hash2, terrainHash } from '../core/math.js';
 import { state } from '../core/state.js';
 import { ctx, cam, W, H } from './canvas.js';
 import { box, gem, plane, spot, stroke, tint } from './travertine.js';
@@ -366,6 +367,7 @@ export function drawChasms() {
     }
     ctx.drawImage(art.tile, art.left, art.top);
     shimmer(ctx, art, state.time);
+    warning(ctx,fault(c,state.time));
   }
 }
 export function chartChasms(g, coastal = false) {
@@ -384,6 +386,58 @@ export function chartChasms(g, coastal = false) {
       const { x, top, bottom } = c.bridge;
       stroke(g, 119, night, x, top, x, bottom);
       stroke(g, 70, '#d8ac6f', x, top, x, bottom);
+    }
+  }
+  g.restore();
+}
+
+// A visible fracture builds for two beats before each impact. The flash and the hurt area share the same floor.
+function warning(g,f){
+  if(!f)return;
+  const {x,y,age:a,kind,active,r}=f;
+  const time=state.time;
+  g.save();g.translate(x,y-terrainZ(x,y));
+  if(kind==='planks'){
+    for(const s of [-1,1]){
+      stroke(g,5,'#341a22',s*55,68,s*55,15);
+      plane(g,'#bc3527',s*55,15,s*55-10,32,s*55+10,32);
+      stroke(g,2,'#ffed93',s*55,20,s*55,28);
+    }
+    for(let j=0;j<6;j++){
+      const v=j*16-46;
+      if(active){
+        box(g,-64,v,128,17,'#0a0917');
+        const shrink=Math.max(0,1-(a-4)*2.8+j*.065);
+        if(shrink>0)stroke(g,7*shrink,'#b68352',-52*shrink,v+28*(1-shrink),54*shrink,v+20*(1-shrink));
+      }else{
+        const k=hash2(j,x)*72-36;
+        stroke(g,4,'#251819',k,v,k+9,v+8,k+3,v+13);
+        if(f.warning)stroke(g,3+Math.sin(time*17),'#ff6240',-55,v,55,v);
+      }
+    }
+    if(f.warning || active){
+      g.textAlign='center';g.font='bold 14px Georgia';g.lineWidth=4;g.strokeStyle='#1b0d18';
+      const msg=active?'BROKEN CROSSING':'GIVING WAY · '+Math.ceil(4-a);
+      g.strokeText(msg,0,-72);g.fillStyle='#ffdb76';g.fillText(msg,0,-72);
+    }
+  }else{
+    const colour={lava:'#ff6930',curse:'#dd69ff',stone:'#ffbf60'}[kind];
+    for(let j=0;j<7;j++){
+      const d=j*2.4;
+      stroke(g,5,'#27132c',0,0,19*Math.cos(d),24*Math.sin(d),42*Math.cos(d+.35),49*Math.sin(d+.35));
+      stroke(g,2,colour,0,0,19*Math.cos(d),24*Math.sin(d),42*Math.cos(d+.35),49*Math.sin(d+.35));
+    }
+    if(f.warning||active){
+      g.lineWidth=3;g.strokeStyle=colour;g.fillStyle=colour+'50';g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.stroke();g.fill();
+      g.beginPath();g.arc(0,0,r*Math.min(1,a/2),0,Math.PI*2);g.stroke();
+      if(kind==='stone'){
+        const dy=-290*(1-Math.min(1,a*a/4));
+        gem(g,0,dy-21,28,29,'#382c3f');gem(g,-7,dy-29,15,18,'#ac9492');
+      }
+      if(active)for(let j=0;j<24;j++){
+        const t=(a*2+hash2(j,12))%1;
+        gem(g,Math.sin(j*24)*t*60,Math.cos(j*24)*t*52-88*Math.sin(t*3.14),4,11,colour);
+      }
     }
   }
   g.restore();

@@ -1,4 +1,5 @@
 // Weather of the biome you are in: sun, rain with thunder, snow, and drifting particles. Looks and sound only.
+import { hour, sunlight } from '../world/day.js';
 // What each biome's weather is made of (0..1). Ids: world/regions.js.
 import { playSfx } from '../audio/audio.js';
 import { pocketAt } from '../core/constants.js';
@@ -29,29 +30,31 @@ const BIOME_WEATHER = {
   claw: { sun: 0.8, dust: 0.15 },
 };
 // The weather right now; it eases towards the biome's weather as you walk.
-export const weather = { sun: 0, rain: 0, snow: 0, blizzard: 0, thunder: 0, embers: 0, spores: 0, dust: 0 };
-// Eight-minute solar cycle. Weather never changes combat, visibility checks or world generation.
-export function daylight() {
-  return frontSettings.cycle ? 0.5 + 0.5 * Math.cos(((state.time - 62) * Math.PI) / 240) : 1;
-}
-function weatherTarget(kind) {
-  if (pocketAt(player.x, player.y)) return 0;
-  // A boss fight can whip the snow of its zone into a blizzard.
-  if (kind === 'blizzard') return fights().some((f) => f.storm && f.busy()) ? weatherTarget('snow') : 0;
-  if (!onGround(player)) return 0; // above the clouds, or under the rock
-  const weights = regionWeights(player.x, player.y);
-  const shower = 0.55 + 0.45 * Math.sin(state.time * 0.058 + 0.4);
-  const strength =
-    kind === 'sun'
-      ? daylight()
-      : kind === 'thunder'
-        ? shower
-        : kind === 'rain'
-          ? 0.36 + 0.64 * shower
-          : kind === 'spores'
-            ? 1 - 0.4 * daylight()
-            : 1;
-  return strength * regions.reduce((sum, r, i) => sum + weights[i] * (BIOME_WEATHER[r.id][kind] || 0), 0);
+export const weather = { sun: 0, mist: 0, rain: 0, snow: 0, blizzard: 0, thunder: 0, embers: 0, spores: 0, dust: 0 };
+export const daylight = sunlight;
+// The sky cools after dusk. Morning fog burns off, the Hollow's rain deepens at night, and the Pale Exile sometimes clears.
+function targetWeather() {
+  if (pocketAt(player.x, player.y) || !onGround(player)) return {};
+  const w = regionWeights(player.x, player.y),
+    out = {};
+  for (const key of Object.keys(weather)) out[key] = 0;
+  for (let i = 0; i < w.length; i++)
+    if (w[i]) {
+      const climate = BIOME_WEATHER[regions[i].id];
+      for (const key in climate) out[key] += climate[key] * w[i];
+    }
+  const d = daylight(),
+    h = hour(),
+    shower = 0.5 + 0.5 * Math.sin(state.time * 0.032 + 0.4);
+  out.sun *= d;
+  out.blizzard = fights().some((f) => f.storm && f.busy()) ? out.snow : 0;
+  out.snow *= 0.48 + 0.28 * d + 0.24 * shower;
+  out.thunder *= shower * shower * (1 - 0.11 * d);
+  out.rain *= (0.33 + 0.67 * shower) * (1 - 0.12 * d);
+  out.spores *= 1 - 0.53 * d;
+  out.dust *= 0.56 + 0.44 * d;
+  out.mist = Math.max(0, 1 - Math.abs(h - 5.9) / 2.75) ** 1.2 * (1 - 0.83 * out.embers);
+  return out;
 }
 let flash = 0, // current lightning brightness
   nextBolt = 4,
@@ -59,7 +62,9 @@ let flash = 0, // current lightning brightness
   boltSeed = 1;
 export function updateWeather(dt) {
   if (state.talentsPaused) return;
-  for (const kind in weather) weather[kind] += (weatherTarget(kind) - weather[kind]) * (1 - Math.exp(-dt * 1.1));
+  const target = targetWeather(),
+    damping = 1 - Math.exp(-dt * 1.1);
+  for (const k in weather) weather[k] += ((target[k] || 0) - weather[k]) * damping;
   flash = Math.max(0, flash - dt * 1.5);
   if (!state.started || state.dead) return;
   if (thunderIn > 0 && (thunderIn -= dt) <= 0) playSfx('thunder');
@@ -76,26 +81,14 @@ export function updateWeather(dt) {
 function wrap(i, step, drift, size, camera) {
   return ((((i * step + drift - camera) % size) + size) % size) - 30;
 }
-let sunlight = null,
-  cloud = null,
+let cloud = null,
   powder = null;
-function makeSunlight() {
-  const c = terrainCanvas(320, 200),
-    g = c.getContext('2d'),
-    glow = g.createRadialGradient(40, -10, 5, 40, -10, 330);
-  glow.addColorStop(0, '#ffe9a8');
-  glow.addColorStop(0.35, '#ffcf7688');
-  glow.addColorStop(1, '#ffb45a00');
-  g.fillStyle = glow;
-  g.fillRect(0, 0, 320, 200);
-  return c;
-}
 function makeCloud() {
   const c = terrainCanvas(256, 160),
     g = c.getContext('2d');
   for (let i = 0; i < 14; i++) {
-    const x = 60 + hash2(i, 3) * 136,
-      y = 50 + hash2(i, 7) * 60,
+    const x = 65 + hash2(i, 3) * 125,
+      y = 54 + hash2(i, 7) * 52,
       r = 26 + hash2(i, 11) * 24,
       puff = g.createRadialGradient(x, y, 2, x, y, r);
     puff.addColorStop(0, '#0a1a2855');
@@ -116,30 +109,18 @@ function makePowder() {
   g.fillRect(0, 0, 100, 100);
   return c;
 }
-function drawSun(amount) {
-  const t = state.time;
-  sunlight ??= makeSunlight();
+// Move texture banks through world space. A single wrap and a transparent 32 px border keep the edges invisible.
+function movingBanks(amount, mist) {
+  if (amount <= 0.015) return;
   cloud ??= makeCloud();
-  // Soft shadows of passing clouds, then warm light and slow sunbeams from the upper left.
-  ctx.globalAlpha = amount * 0.8;
-  for (let i = 0; i < 3; i++)
-    ctx.drawImage(cloud, wrap(i, 900, t * 16, W + 1500, cam.x) - 700, wrap(i, 620, t * 5, H + 900, cam.y) - 400, 900, 520);
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = amount * 0.28;
-  ctx.drawImage(sunlight, 0, 0, W, H);
-  ctx.fillStyle = '#ffe2a0';
-  for (let i = 0; i < 4; i++) {
-    const x = W * (0.02 + i * 0.2) + Math.sin(t * 0.11 + i * 2) * 40,
-      w = 46 + i * 16;
-    ctx.globalAlpha = amount * (0.035 + 0.018 * Math.sin(t * 0.5 + i * 1.7));
-    ctx.beginPath();
-    ctx.moveTo(x, -20);
-    ctx.lineTo(x + w, -20);
-    ctx.lineTo(x + w + H * 0.75, H + 20);
-    ctx.lineTo(x + H * 0.55, H + 20);
-    ctx.fill();
+  powder ??= makePowder();
+  const t = state.time;
+  ctx.globalAlpha = amount * (mist ? 0.39 : 0.36);
+  for (let i = 0; i < (mist ? 7 : 3); i++) {
+    const x = wrap(i, 773, t * (mist ? 13 : -14), W + 1360, cam.x) - 597;
+    const y = wrap(i, 401, t * 4 + Math.sin(t * 0.27 + i) * 31, H + 650, cam.y) - 280;
+    ctx.drawImage(mist ? powder : cloud, x, y, mist ? 993 : 831, mist ? 178 : 491);
   }
-  ctx.globalCompositeOperation = 'source-over';
 }
 function drawRain(amount, color) {
   const t = state.time;
@@ -257,18 +238,8 @@ export function drawWeather() {
   const red = worldBloodAmount() > 0.5,
     w = weather;
   ctx.save();
-  const day = daylight();
-  if (day < 0.99 && !red) {
-    ctx.fillStyle = 'rgba(12,19,76,' + 0.36 * (1 - day) + ')';
-    ctx.fillRect(0, 0, W, H);
-    const dusk = 1 - Math.abs(day - 0.5) * 2;
-    ctx.globalAlpha = 0.21 * dusk * dusk;
-    sunlight ??= makeSunlight();
-    ctx.drawImage(sunlight, 0, 0, W, H);
-    ctx.globalAlpha = 1;
-    if (day < 0.38) drawDrift((0.38 - day) * 2.2, '#ffed96', 44, 6, -9, 1.6, true);
-  }
-  if (w.sun > 0.02 && !red) drawSun(w.sun);
+  movingBanks(w.mist, true);
+  if (!red) movingBanks(w.sun, false);
   if (w.rain > 0.02) drawRain(w.rain, red ? '#e34962' : '#b9d8ee');
   if (w.snow > 0.02) drawSnow(w.snow, red ? '#ff9aa9' : '#ffffff');
   if (w.blizzard > 0.02) drawBlizzard(w.blizzard, red ? '#ff9aa9' : '#ffffff');
@@ -282,7 +253,7 @@ export function drawLightning() {
   // A strike flickers: bright, dark, bright again, fading out.
   const strength = flash > 0.82 ? 1 : flash > 0.72 ? 0.25 : flash / 0.72;
   ctx.save();
-  ctx.globalAlpha = strength * 0.42;
+  ctx.globalAlpha = strength * 0.19;
   ctx.fillStyle = '#dfeaff';
   ctx.fillRect(0, 0, W, H);
   if (flash > 0.45) {

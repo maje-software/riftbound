@@ -1,16 +1,20 @@
-# Riftbound · Wayfinder
+# Riftbound · Living World
 
-A browser action RPG for one to four players. Start solo or use Host Game to open a room for friends. Guests enter the five-letter code, select a hero and join the host’s world. The host keeps the campaign save. Guest characters can reconnect while the room stays open.
+A browser action RPG for one to four players. Start solo or use Host Game to open a room for friends. Guests enter the five-letter code, select a hero and join the host’s world. The host keeps the campaign save. Guest characters can reconnect to their live seats. To continue in a later room, use the same browsers, site address and host. The guest can also export a solo copy in Options.
 
 ## Play together
 
-For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `chasms-1`.
+For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `living-world-1`.
 
-For solo play, open `Riftbound-Wayfinder-Solo.html` in a desktop browser. The standalone file embeds the artwork, music and game code. It can run offline.
+For solo play, open `Riftbound-Living-World-Solo.html` in a desktop browser. The standalone file embeds the artwork, music and game code. It can run offline.
 
-## Wayfinder
+## Living World
 
-Read [WAYFINDER.md](WAYFINDER.md) for the fixes, playtest notes and balance probe. The current client revision is `wayfinder-1`. All party members need the same build. Use the campaign button at the top right to locate your first quest giver, then track the objective after accepting the quest.
+[Living World release notes and test results](LIVING-WORLD.md) cover flight, the day cycle, the two shores of the Narrows and the new Lab tour. The first Lab stop on **F10** gives you wings in a separate save. Walk east onto Sunbell Arcade. Press **F10** again to try the road underneath. Off the bridge, hold **Space** for local flight or **6** to climb into Skyreach.
+
+## Crossroads
+
+Read [CROSSROADS.md](CROSSROADS.md) for the combat changes, roadside encounters, guest saves and class benchmarks. [WAYFINDER.md](WAYFINDER.md) covers the previous campaign fixes. The current client revision is `living-world-1`. All party members need the same build. Use the campaign button at the top right to locate your first quest giver, then track the objective after accepting the quest.
 
 ## Chasms
 
@@ -38,7 +42,7 @@ Look for broken lines on the map. Twenty-two cuts interrupt the new cliffs, with
 
 The mainland, outlying islands, dungeons, sky islands and Underroads now have sloping terrain. Check the elevation beside the triangle on the minimap. Hover over creatures for range, relative height and a warning when terrain blocks line of sight. A shoulder of land that shelters you from arrows can also cut off your healer.
 
-For a quick tour, open **Riftbound-Wayfinder-Lab.html**, choose a hero, **Accept** and **Test Wayfinder**. Press **F6** to place or clear training targets at your feet. Use **F7** to visit ravines, working lifts, slopes, cities and Skybreak. Press **F9** to start a Lab duel with the Death Knight. Use **F8** for the elevation grid and collision inspector. The Lab starts at a river crossing and saves separately. Build it with `npm run release:lab`. The regular release starts in your homeland.
+For a quick tour, open **Riftbound-Living-World-Lab.html**, choose a hero, **Accept** and **Test Living World**. Press **F6** to place or clear training targets at your feet. Use **F7** to visit ravines, working lifts, slopes, cities and Skybreak. Press **F9** to start a Lab duel with the Death Knight. Use **F8** for the elevation grid and collision inspector. The Lab starts at a river crossing and saves separately. Build it with `npm run release:lab`. The regular release starts in your homeland.
 
 **Skybreak Isle** still has two paths over the same ground. Cross the causeway from Foxholt or use **M → Find a landmark → Skybreak Isle**. Walk east over the bridge, descend the south stairs, turn west and follow the green trail north under the arch.
 
@@ -50,7 +54,7 @@ Back up your existing campaign with **Options → Export Save** before starting 
 
 **The Barley Field** plays once when you start a fresh solo adventure in this browser. Choose **Prologue** on the title screen to watch it again or to see it before starting a co-op room. Use the left and right arrow keys to change scenes, Space to pause, N for sound and Esc to skip. The story picks up with Sorrel in Hearthmere.
 
-Open **M → Find a landmark** to mark a destination on your current chart. The list changes in Vesperra, the Underroads and Skyreach. For debugging, **Shift + left click** on the atlas or minimap jumps your character to the nearest clear ground on that chart. The host checks the landing, including for guests. Dragging the atlas pans it. Shift+M temporarily lifts the map fog without marking the world as explored. Debug travel is enabled for all players in this build, so use a trusted group.
+Open **M → Find a landmark** to mark a destination on your current chart. The list changes in Vesperra, the Underroads and Skyreach. For debugging, **Shift + left click** on the atlas or minimap jumps your character to the nearest clear ground on that chart. The host checks the landing, including for guests. Dragging the atlas pans it. Shift+M temporarily lifts the map fog without marking the world as explored. In shared rooms, debug commands start disabled. The host can enable Room testing in Options. Use a trusted group.
 
 | Where to go | What to do |
 | --- | --- |
@@ -73,7 +77,7 @@ Start in your race’s homeland. Humans begin by the Emberwatch fire. Other char
 
 ## Equipment and the atlas
 
-The right-hand minimap holds the damage meter above it. Left click to inspect another place, click again to keep moving the view, or press Space to return. Right click orders movement. Discovered map cells are local to your browser, world seed, race, class and layer. Shift+M temporarily shows all terrain. Scouting and the reveal switch do not write exploration. Exporting a character does not export this local chart.
+Click the damage meter above the right-hand minimap for a breakdown of your own damage. Use Escape to reopen your latest death recap. Left click to inspect another place, click again to keep moving the view, or press Space to return. Right click orders movement. Discovered map cells are local to your browser, world seed, race, class and layer. Shift+M temporarily shows all terrain. Scouting and the reveal switch do not write exploration. Exporting a save includes the explored chart for that campaign.
 
 The shoulder, neck, ring and trinket slots are empty at the start. Hover gear in your bag to compare the changes to your totals. Main hands, chest pieces, shoulder pieces and necklaces from relic drops attune to their finder. Strength is for warriors, agility for rangers and shadowstalkers, intellect for mages and necromancers, and spirit for hemomancers. Each primary point adds 1% damage. Spirit adds 2% healing per point. The healer can also use intellect for damage and the necromancer gets lifesteal from spirit. Haste increases the rate of attacks and cooldown recovery.
 
@@ -159,6 +163,6 @@ The solo player or host has one active local campaign and one previous campaign 
 
 Use Node.js 22.12 or newer with npm. For development, run `npm ci`, then start `npm run dev` and `npm run relay` in separate terminals. Open the Vite address. Run `npm test` for browser, gameplay and networking checks. The tests run their own servers. Set `CHROME_PATH` if Chrome or Chromium is in a nonstandard location.
 
-Run `npm run release` to build `dist/`, the portable server `play.cjs` and the offline `Riftbound-Wayfinder-Solo.html`. Keep the server beside `dist/`. Run `npm start` after building to serve the web game with the bundled relay from source.
+Run `npm run release` to build `dist/`, the portable server `play.cjs` and the offline `Riftbound-Living-World-Solo.html`. Keep the server beside `dist/`. Run `npm start` after building to serve the web game with the bundled relay from source.
 
 Work on a branch and open a pull request. On this repository a push to main starts the GitHub Pages deployment after tests pass. The solo and co-op replay fixtures were recorded again for the changed XP and loot, new residents and voluntary boss summons. See [TESTING.md](TESTING.md) and [AGENTS.md](AGENTS.md) for the simulation checks.

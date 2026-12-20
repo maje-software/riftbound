@@ -56,6 +56,7 @@ function island(x, y) {
 function surface(a, layer, place) {
   const { x, y, surfaceId: id } = a;
   if (layer !== 'ground') return 'stone';
+  if (id?.startsWith('arch'))return 'cobble';
   if (id === 'bridge' || harbourPier(x, y)) return 'wood';
   const crossing = onRopeBridge(x, y);
   if (crossing) return crossing;

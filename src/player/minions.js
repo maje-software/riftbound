@@ -79,7 +79,7 @@ export function updateMinions(dt) {
       } else if (goal === t && t && m.hitIn <= 0 && canReach(m, t, 'melee')) {
         m.hitIn = kind.every / (m.hunt > 0 ? 1.5 : 1);
         m.swing = 0.22;
-        strike(t, m.damage * (1 + talentGives('minion', slotById(m.pid)?.avatar || player) / 100), 2);
+        strike(t, m.damage * (1 + talentGives('minion', slotById(m.pid)?.avatar || player) / 100), 2, 'pet');
       }
     });
   }

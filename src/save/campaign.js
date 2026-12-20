@@ -1,4 +1,5 @@
 // Saving, loading, export and import of a campaign.
+import { readDay, writeDay } from '../world/day.js';
 import { sceneryData, restoreScenery } from '../world/breakables.js';
 import { validStyle } from '../player/appearance.js';
 import { meltOldWallet } from '../items/loot.js';
@@ -9,89 +10,28 @@ import { blood } from '../encounters/blood.js';
 import { voidEncounter } from '../encounters/null.js';
 import { ritual } from '../encounters/ritual.js';
 import { classOf, nameSkills, refreshAppearance } from '../player/origins.js';
-import { progress, xpToNext } from '../player/progress.js';
+import { newProgress, progress, xpToNext } from '../player/progress.js';
 import { applyTalents } from '../player/talents.js';
 import { observeSlot, protectSlot, readSlot, writeSlot } from './archive.js';
-import { returnStone } from '../player/death.js';
-import { newProgress } from '../player/progress.js';
-import { startAtHomeland, homeCamp } from '../world/homelands.js';
-import { waypoints } from '../world/waypoints.js';
-import { dock } from '../world/tide.js';
-import { pocketAt } from '../core/constants.js';
 import { atlasData, restoreAtlas } from '../render/survey.js';
 import { updateSkillHud } from '../ui/hud.js';
 import { renderBag, renderGear } from '../ui/panels.js';
-import { chestOpened, chests, markChestOpened } from '../world/chests.js';
+import { chests, markChestOpened } from '../world/chests.js';
 import { arena } from '../world/map.js';
 
+import { heroData, restoreCheckpoint } from './hero.js';
 export let arrival = '';
-function checkpoint() {
-  const pocket = pocketAt(player.x, player.y);
-  if (pocket === 'tide' || pocket === 'rift') return 'bellhaven-dock';
-  return returnStone().id || 'home';
-}
-function restoreCheckpoint(key) {
-  const p = progress(),
-    side = p.war?.side;
-  // Never accept raw coordinates from a file or resume inside a live encounter.
-  const w =
-    key === 'bellhaven-dock'
-      ? { ...dock, name: 'Bellhaven' }
-      : waypoints.find(
-          (o) =>
-            o.id === key &&
-            (p.waypoints.includes(o.id) || o.id === 'hold-' + side) &&
-            (!side || !o.id.startsWith('hold-') || o.id === 'hold-' + side) &&
-            !collides(o.x, o.y, player.r),
-        );
-  if (w) {
-    player.x = w.x;
-    player.y = w.y;
-    arrival = w.name;
-  } else {
-    startAtHomeland();
-    arrival = homeCamp(player.raceId)?.name || 'Emberwatch';
-  }
-  clearFooting(player);
-}
 export function campaignData() {
   return {
-    version: 1,
-    seed: worldSeed,
-    geography: 2,
-    checkpoint: checkpoint(),
-    heroName: localSlot.name?.replace(/[<>]/g, ''),
+    sun: writeDay(),
     atlas: atlasData(),
     scenery: sceneryData(state.time),
-    avatar: {
-      level: player.level,
-      xp: player.xp,
-      nextXp: player.nextXp,
-      max: player.max,
-      shotDamage: player.shotDamage,
-      bloodWeapon: player.bloodWeapon,
-      classId: player.classId,
-      raceId: player.raceId,
-      bodyId: player.bodyId,
-      styleCode: player.styleCode,
-      originLocked: player.originLocked,
-      talentRanks: player.talentRanks || {},
-      talentHp: player.talentHp || 0,
-    },
-    gear,
-    bag,
-    skills,
-    lootState,
-    progress: progress(),
-    chestLayout: 'covenant',
-    chests: chests.filter((c) => chestOpened(c)).map((c) => c.legacyId),
+    ...heroData(),
     blood: blood.state === 'defeated',
     horror: ritual.state === 'defeated',
     ritualKills: ritual.kills,
     arenaBest: arena.best,
     voidWins: voidEncounter.victories,
-    nextLootItemId: state.nextLootItemId,
-    expansionItemId: state.expansionItemId,
   };
 }
 export function saveCampaign() {
@@ -106,7 +46,6 @@ export function resumeSeed() {
   if (!NET_PARAMS.has('resume') || JOIN_ROOM) return null;
   return readSlot()?.seed ?? null;
 }
-import { clearFooting, collides } from '../world/collision.js';
 export function restoreSavedCampaign() {
   if (!NET_PARAMS.has('resume') || NET.role === 'guest') return;
   try {
@@ -172,7 +111,7 @@ export function restoreSavedCampaign() {
     d.skills.forEach((sk, i) => Object.assign(skills[i], sk));
     Object.assign(lootState, d.lootState);
     localSlot.progress = { ...newProgress(), ...d.progress };
-    restoreCheckpoint(d.checkpoint);
+    arrival = restoreCheckpoint(d.checkpoint);
     if (d.geography === 2 && d.atlas) restoreAtlas(d.atlas);
     meltOldWallet(d.progress.war);
     for (const i of d.chests || []) {
@@ -199,6 +138,7 @@ export function restoreSavedCampaign() {
     state.nextLootItemId = d.nextLootItemId || 1;
     state.expansionItemId = d.expansionItemId || 0;
     // Trees have new locations and ids. Never transfer an old fire to an unrelated grove.
+    readDay(d.sun);
     if (d.geography === 2) restoreScenery(d.scenery, state.time);
     renderBag();
     renderGear();

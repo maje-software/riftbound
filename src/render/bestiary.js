@@ -122,14 +122,79 @@ const byName = {
   brannic: 'shield',
 };
 const byRole = { Baker: 'bread', Storyteller: 'scroll', Mayor: 'scroll', Innkeeper: 'bell', Fishmonger: 'satchel' };
-export function trade(n, t, bob) {
-  const job = n.guard ? 'shield' : byName[n.id] || byProfession[n.vendor] || byRole[n.role];
-  if (!job) return;
+// Equipment, forearm and hand share an action track. A nearby player interrupts
+// the task so the quest giver can turn and acknowledge them without sliding away.
+export function occupation(n) {
+  return n.guard ? 'shield' : byName[n.id] || byProfession[n.vendor] || byRole[n.role];
+}
+const ease = (u) => {
+  u = Math.min(1, Math.max(0, u));
+  return u * u * (3 - 2 * u);
+};
+export function trade(n, t, bob, colors, visitor, night) {
+  const job = occupation(n);
+  const arm = n.guard ? -1 : 1;
+  const cycle = (t * 0.58 + n.x * 0.017) % 1;
+  let x = 13,
+    y = bob - 1,
+    angle = 0.11 + 0.14 * Math.sin(t * 2 + n.x);
+  const work = !(visitor > 0.25 || night);
+  if (job === 'hammer' && work) {
+    const lift = ease(cycle / 0.52);
+    const down = ease((cycle - 0.52) / 0.14);
+    const swing = down * (1 - ease((cycle - 0.81) / 0.19));
+    const load = lift * (1 - down);
+    // The head of the hammer lands at the glowing tip of the billet.
+    angle = 0.54 - 0.34 * load + 1.16 * swing;
+    x = 15 + 3 * swing;
+    y = -4 - 6 * load + 3 * swing;
+    o(37, 14, 15, 4, '#13132666');
+    edged('#4e495b', [24, 2], [48, 2], [44, 6], [39, 7], [39, 10], [44, 13], [29, 13], [33, 10], [33, 7], [28, 6]);
+    p('#c5c6d1', [26, 3], [45, 3], [42, 5], [30, 5]);
+    l(ink, 3.5, [27, 1], [43, 1]);
+    l('#ff823c', 2.4, [27, 1], [44, 1]);
+    l('#fffaba', 1, [35, 1], [42, 1]);
+    const spark = (cycle - 0.64) / 0.22;
+    if (spark > 0 && spark < 1)
+      for (let i = 0; i < 5; i++) {
+        const x = 37 + (i - 2) * spark * 8;
+        const y = 2 - (17 + (i % 3) * 5) * Math.sin(spark * 2.3);
+        l(i % 2 ? '#ffbb54' : '#fff5cd', 1.4, [x, y], [x + i - 2, y - 3]);
+      }
+  } else if (job === 'potion' && work) {
+    const stir = t * 3 + n.y * 0.26;
+    x = 14 + 2.8 * Math.sin(stir);
+    y += -6 + 3 * Math.cos(stir);
+    angle += 0.23 * Math.sin(stir);
+  } else if (job === 'scroll' && work) {
+    x = 13 + Math.sin(t * 4.81);
+    y += -4.1 + Math.sin(t * 1.4);
+    angle += 0.06 * Math.sin(t * 6.4);
+  } else if (job === 'bell' && !night) {
+    angle += Math.sin(t * 9.4) * 0.39;
+    y -= 2 + Math.sin(t * 9.4) * 0.92;
+  } else if (!job && !n.guard && !n.ghost) {
+    const greeting = visitor * (0.52 + 0.48 * Math.sin(t * 4.12 + n.y));
+    x += 2 * visitor + 4 * greeting;
+    y -= visitor * 11 + 6 * greeting;
+  }
+  const wrist = [x, y],
+    elbow = [Math.max(13, x * 0.75 + 5), Math.max(-5, y * 0.6 + 1)],
+    shoulder = [9, -9 + bob];
   g.save();
-  g.translate(n.guard ? -13 : 14, -1 + bob);
+  g.scale(arm, 1);
   g.lineCap = g.lineJoin = 'round';
-  g.rotate(0.11 + 0.14 * Math.sin(t * 2 + n.x));
-  tools[job](t);
+  l(ink, 6.9, shoulder, elbow, wrist);
+  l(colors.coat, 4.6, shoulder, elbow, wrist);
+  l(colors.trim, 2, [elbow[0] - 1.5, elbow[1]], [elbow[0] + 1.5, elbow[1]]);
+  g.translate(...wrist);
+  g.rotate(angle);
+  if (job) tools[job](t);
+  if (!['shield', 'bread', 'potion', 'satchel'].includes(job)) {
+    o(0, 0, 3.5, 3.5, ink);
+    o(0, 0, 2.55, 2.55, colors.skin);
+    o(-1, -1, 0.8, 0.8, bone);
+  }
   g.restore();
 }
 

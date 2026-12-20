@@ -791,8 +791,14 @@ export function playMusicStep(audio, when, want, intense) {
     const variation = bar >= 2 && s >= 8 ? [0, 1, -1, 2][(bar + s) % 4] : 0;
     note(audio, hz(degree(theme, chord + m.d + variation) + theme.high), when, theme.step * m.hold, 0.07, LEADS[theme.lead]);
   }
+  // In outdoor night arrangements a descending celesta answers each phrase, while the drums draw back.
+  const moon = intense ? 0 : audio.garden?.moon || 0;
+  if (moon > 0.04 && (s === 3 || s === 10 || s === 13)) {
+    const answer = degree(theme, chord + (s === 3 ? 6 : s === 10 ? 4 : 2));
+    note(audio, hz(answer+12), when, theme.step*2.8, moon*0.038, LEADS.celesta);
+  }
   const hit = theme.drums[s];
-  if (hit && hit !== '.') drum(audio, hit, when, intense ? 0.26 : 0.18);
+  if (hit && hit !== '.') drum(audio, hit, when, intense ? 0.26 : 0.18 * (1-0.52*moon));
   music.step++;
-  return theme.step;
+  return theme.step * (1 + 0.095 * moon);
 }

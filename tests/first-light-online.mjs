@@ -32,6 +32,13 @@ try {
   const guest = await enter(guestBrowser, await host.$eval('#roomInfo .code', (e) => e.textContent));
   await host.waitForFunction(() => __riftboundDebug.peek().slots.some((s) => s.remote && s.avatar.classId === 'hemomancer'));
   await guest.waitForSelector('#sworn [data-ally="1"]', { visible: true });
+  // Grounded teammates see the reward and both trims. They never inherit flight.
+  await host.evaluate(() => {
+    const owner = __riftboundDebug.peek().slots.find((s) => !s.remote);
+    Object.assign(owner.progress, { skyborne: true, relayBest: 17, choir: true });
+  });
+  await guest.waitForFunction(() => __riftboundDebug.peek().slots.some((s) => s.avatar.wingSigil === 7));
+  assert.equal(await guest.evaluate(async () => !!(await import('/src/core/state.js')).localSlot.progress.skyborne), false);
   await host.evaluate(() => {
     const P = __riftboundDebug.peek();
     for (const s of P.slots) {

@@ -1,4 +1,5 @@
 // The Ancient One: the Matriarch's death scene and the last phase, a spectral polar bear fought at a distance.
+import {ledgeRisk} from '../player/precipice.js';
 import { canReach, spaceDistance } from '../combat/altitude.js';
 import { adjustDen, openDen, denFactor, firstSide, gapLine } from './den.js';
 export const RIME_HALF = 0.24;
@@ -185,7 +186,10 @@ export function tickAncientHazards(dt) {
 }
 // Pushed in small steps, so nobody ends up behind a wall.
 function moveEntityBy(dx, dy, distance) {
-  for (let i = 0; i < 10; i++) moveEntity(player, (dx * distance) / 10, (dy * distance) / 10);
+  for (let i = 0; i < 10; i++) {
+    if(ledgeRisk(0,dx,dy,true))break;
+    moveEntity(player, (dx * distance) / 10, (dy * distance) / 10);
+  }
 }
 // Returns true when the chain is gone. Everyone sees it; only its own player is slowed and hurt by it.
 function tickChain(h, t, starts) {
@@ -257,7 +261,7 @@ function ancientKill(e) {
     const first = !progress().skyborne;
     progress().skyborne = true;
     burst(player.x, player.y, '#7fd0ff', 40);
-    toast(first ? 'BREATH OF THE ANCIENT ONE · HOLD SPACE TO FLY' : 'THE ANCIENT ONE RESTS');
+    toast(first ? 'BREATH OF THE ANCIENT ONE · WINGS UNLOCKED · SEE FLIGHT CONTROLS' : 'THE ANCIENT ONE RESTS');
   });
   burst(e.x, e.y, '#8fd8ff', 60);
   shakeAtLeast(26);

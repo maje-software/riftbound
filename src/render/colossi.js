@@ -28,11 +28,14 @@ export function monsterPose(e, warning = 0, duration = 1) {
   if (a.armed && !warning) a.released = now;
   a.armed = !!warning;
   const progress = clamp(1 - warning / duration, 0, 1);
+  const release = clamp((now - a.released) / 0.33, 0, 1);
+  const stop = release < 0.19 ? release / 0.19 : 1 - (release - 0.19) / 0.81;
+  const follow = 1 - Math.min(1, release * 5.26);
   return {
     step: Math.sin(a.phase) * a.speed,
     lift: Math.cos(a.phase) * a.speed,
-    wind: warning ? 0.22 + 0.78 * Math.sin(progress * Math.PI * 0.5) : 0,
-    strike: Math.max(0, 1 - (now - a.released) / 0.29) ** 2,
+    wind: warning ? 0.22 + 0.78 * Math.sin(progress * Math.PI * 0.5) : follow * follow,
+    strike: stop * stop * (3 - 2 * stop),
     flinch: clamp((e.hit || 0) * 7, 0, 1),
   };
 }
@@ -79,14 +82,21 @@ export function paintGolem(style, t, hit, act, motion = {}) {
     face = hit ? pearl : rock;
   const { step = 0, lift = 0, wind = act ? 0.8 : 0, strike = 0, flinch = 0 } = motion;
   const bob = Math.sin(t * 2.6) * 1.1 + Math.abs(step) * 1.8 + strike * 3 - wind * 2;
+  const mass = step * 2.6 - flinch * 2.8;
   for (const s of [-1, 1]) {
     const foot = s * 9 + step * s * 4,
       high = Math.max(0, lift * s) * 5;
-    l(dark, 10, [s * 8, 1], [foot, 13 - high]);
+    const hip = [s * 8 + mass, 1 + bob],
+      knee = [s * 10 + mass * 0.4 + step * 3, 6 - high * 0.6],
+      ankle = [foot, 13 - high];
+    l(ink, 11, hip, knee, ankle);
+    l(dark, 8, hip, knee, ankle);
+    at(...knee, -0.18 * s, 0.61, 0.44, () => slab(dark, rock, lit));
     at(foot, 12 - high, 0, 0.8, 0.58, () => slab(dark, rock, lit));
     l(gem, 1.4, [foot - 5, 12 - high], [foot - 1, 14 - high], [foot + 5, 13 - high]);
   }
-  g.translate(step * 1.6 - flinch * 2, bob);
+  g.translate(mass, bob);
+  g.rotate(step * 0.079 - 0.09 * flinch);
   for (const s of [-1, 1]) {
     const shoulder = s * (19 + wind * 3),
       elbow = s * (27 + strike * 6),
@@ -96,6 +106,7 @@ export function paintGolem(style, t, hit, act, motion = {}) {
       hy = 5 + step * s * 5 - wind * 38 + strike * 7;
     l(ink, 11, [shoulder, sy], [elbow, ey], [hand, hy]);
     l(gem, 4, [shoulder, sy], [elbow, ey], [hand, hy]);
+    at(elbow, ey, -s * (0.25 + 0.45 * wind), 0.77, 0.73, () => slab(dark, face, lit));
     at(shoulder, sy, -s * 0.27, 1.1, 1.04, () => {
       slab(dark, face, lit);
       at(s * 5, -5, s * 0.6, 1, 1, () => (moss ? cap(7, 6, shine) : crystal(13, 4, gem, shine)));
@@ -157,10 +168,11 @@ export function paintDemon(_, t, hit, act, { wind, strike, step, flinch }) {
         } else at(x, y, 0.76 + k * 0.09, 1, 1, () => crystal(29 - k * 3, 3.5, spark, light));
       }
     });
-    const foot = s * 9 + s * step * 4;
-    l(ink, 9, [s * 4, -3], [s * 9, 5], [foot, 13]);
-    l(plate, 5, [s * 4, -3], [s * 9, 5], [foot, 13]);
-    p(light, [foot - 4, 15], [foot + 2, 10], [foot + 6, 15]);
+    const foot = s * 9 + s * step * 5;
+    const ankle = 13 + up - Math.max(0, s * step) * 5;
+    l(ink, 9, [s * 4, -3], [s * 9 + step * 3, 5], [foot, ankle]);
+    l(plate, 5, [s * 4, -3], [s * 9 + step * 3, 5], [foot, ankle]);
+    p(light, [foot - 4, ankle + 2], [foot + 2, ankle - 3], [foot + 6, ankle + 2]);
     p(ink, [0, -20], [s * 16, -14], [s * 10, 1], [s * 5, 8], [0, 6]);
     p(hit ? pearl : plate, [0, -19], [s * 14, -14], [s * 9, -1], [s * 4, 6], [0, 4]);
     p(dark, [0, -5], [s * 14, -14], [s * 7, 1], [0, 5]);
@@ -213,7 +225,7 @@ export function paintWyrm(_, t, hit, act, { wind, strike, flinch }) {
     });
   for (let i = 11; i >= 0; i--) {
     const x = -i * 9,
-      y = Math.sin(t * 2.6 - i * 0.55) * (4 + i * 0.64) - 4,
+      y = Math.sin(t * 2.6 - i * 0.55) * (4 + i * 0.64) - 4 + Math.sin(i * 0.45) * (6 * wind - 8 * strike),
       k = 1 - i * 0.057;
     at(x, y, 0.27 * Math.cos(t * 2.6 - i * 0.55), k, k, () => {
       p(ink, [-11, -6], [-15, -25], [2, -13], [8, -8], [10, 7], [0, 13], [-10, 7]);

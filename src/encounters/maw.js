@@ -155,7 +155,10 @@ const foe = (kind, x, y, r, hp, extra) => {
 };
 
 // ---- What it throws -------------------------------------------------------------------------------------------------------
-const put = (kind, o) => shape({ kind, maw: true, color: GOLD, damage: hit(0.8), label: null, ...o });
+const put = (kind, o) => shape({
+  kind, maw: true, color: GOLD, damage: hit(0.8),
+  label: maw.boss?.act ? 'Seraphel · ' + maw.boss.act : 'Cleansing Maw · ' + kind, ...o,
+});
 const bolt = (x, y, a, v, o = {}) =>
   enemyShots.length < 260 &&
   enemyShots.push(

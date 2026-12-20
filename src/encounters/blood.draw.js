@@ -470,10 +470,10 @@ export function drawBloodScreen() {
       ctx.fillStyle = `rgba(136,0,23,${red * (0.12 + blood.phase * 0.023)})`;
       ctx.fillRect(0, 0, W, H);
     }
-    const m = fight || after ? moonRed : moonPale;
-    if (m.complete && m.naturalWidth) {
-      ctx.globalAlpha = fight || after ? 0.95 : 0.72;
-      ctx.drawImage(m, cx - r, cy - r, r * 2, r * 2);
+    // A red seal belongs to the active encounter. The ordinary moon is part of the sky and the minimap clock.
+    if ((fight || after) && moonRed.complete && moonRed.naturalWidth) {
+      ctx.globalAlpha = 0.95;
+      ctx.drawImage(moonRed, cx - r, cy - r, r * 2, r * 2);
       ctx.globalAlpha = 1;
     }
     if (fight && blood.transform > 0) {

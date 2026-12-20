@@ -1,4 +1,7 @@
 // Copper sails, tidal forests, and a crown built over a living sea.
+import { townLife } from '../render/townsfolk.js';
+import { drawPeople } from '../render/quests.js';
+import { lightsForView, lightLandscape } from '../render/sunlight.js';
 import { monsterPose } from '../render/colossi.js';
 import { projectLandscape } from '../render/hills.js';
 import {drawVesperra} from '../render/vesperra.js';
@@ -117,9 +120,13 @@ export function tideScene() {
   g.translate(-cam.x, -cam.y);
   if (raidHere) { raid(); drawOath(); }
   else {
+    lightsForView(true);
     if (wreck(player)) wreckSea();
     else world();
     drawVesperra();
+    lightLandscape(true);
+    if (!wreck(player)) townLife();
+    if (!wreck(player)) drawPeople(true);
   }
   drawShapes(vis, false, !raidHere);
   projectLandscape();

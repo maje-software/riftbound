@@ -30,14 +30,14 @@ export const ranger = [
         r: 8,
         arrow: true,
         ...(scenery ? { site: scenery.id } : {}),
-        damage: (player.shotDamage + tal[0] * 7 + tal[2] * 5) * 1.05,
+        damage: (player.shotDamage + tal[0] * 7 + tal[2] * 5) * 1.16,
         skill: 0,
         bloodBlade: player.bloodWeapon,
       },
     };
   },
   function rainOfArrows({ tal, power, at }) {
-    addZone('arrows', at.x, at.y, 120 + tal[0] * 20, 3 + tal[2] * 0.6, { damage: (10 + tal[1] * 5) * power });
+    addZone('arrows', at.x, at.y, 120 + tal[0] * 20, 3 + tal[2] * 0.6, { damage: (14 + tal[1] * 5) * power });
   },
   function callWolf({ tal, power }) {
     // Refresh the permanent pack in place. Short-lived wolves from Storm of Talons keep their own timers.

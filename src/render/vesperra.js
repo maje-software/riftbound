@@ -3,7 +3,6 @@ import { ctx as g, W, H, cam } from './canvas.js';
 import { oval as o, line as l, shape as p } from './horses.js';
 import { glow, shade, plaque } from './landscape.js';
 import { deckPaint } from './mercy.js';
-import { drawPeople } from './quests.js';
 import { state, player } from '../core/state.js';
 import { progress } from '../player/progress.js';
 import { villages, bells, secrets } from '../world/coast.js';
@@ -504,7 +503,6 @@ export function drawVesperra() {
     const flap = 4 + Math.sin(state.time * 4 + i) * 7;
     l('#eeeabd88', 2, [x - 12, y - flap], [x - 3, y - 4], [x, y], [x + 6, y - 5], [x + 13, y - flap]);
   }
-  if (!wreck(player)) drawPeople(true);
   g.restore();
 }
 export function chartWreck(c, X, Y, scale, names) {

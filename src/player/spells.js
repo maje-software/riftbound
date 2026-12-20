@@ -71,12 +71,18 @@ export function cast(index = 0) {
   if (!player.originLocked && curSlot.remote) player.originLocked = true;
   if (isHemo() && !prepareBlood(i)) return;
   const cost = sk.cost * costFactor(i) * (mastered() ? 0.5 : 1);
-  if (state.skillCooldowns[i] > 0 || player.energy < cost) return;
+  function blocked(reason, notify = true) {
+    if (i !== 0 || notify) curSlot.blockedCast = { at: state.time, reason: sk.name + ' · ' + reason };
+    if (notify) toast(reason);
+  }
+  if (state.skillCooldowns[i] > 0) return blocked('Recovering', false);
+  if (player.energy < cost) return blocked('Low Ember', false);
   const range = castRange(origin, i, tal),
     at = range ? aimPoint(range) : null;
-  if (at && !canReach(player, at)) return toast('TERRAIN BLOCKS THE CAST');
+  if (at && !canReach(player, at)) return blocked('TERRAIN BLOCKS THE CAST');
   const marked = origin === 'shadowstalker' && i === 4 ? markTarget(tal) : null;
-  if (origin === 'shadowstalker' && i === 4 && !marked) return toast('DEATH MARK · FIND A FOE IN SIGHT');
+  if (origin === 'shadowstalker' && i === 4 && !marked) return blocked('DEATH MARK · FIND A FOE IN SIGHT');
+  if (i && curSlot.blockedCast?.reason.startsWith(sk.name + ' · ')) curSlot.blockedCast = null;
   const site = i === 0 ? pickedSite() : null;
   const scenery =
     site && !enemies.some((e) => canHit(e) && Math.hypot(e.x - mouseWorld.x, e.y - mouseWorld.y) < (e.r || 18) + 15)

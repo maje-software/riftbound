@@ -139,7 +139,8 @@ function gaze(g, b, v, s) {
   // in the creator clear of a blink, including after changing a marking or turning.
   const phase = v.a.posedForPortrait ? 0 : turn * 0.18 + v.cut * 0.37 + v.mark * 0.69;
   const tick = (t + phase) % 4.66;
-  const blink = v.swing > 0 || v.a.portraitStill ? 1 : 1 - Math.max(0, 1 - Math.abs(tick - 3.61) / 0.084);
+  const blink =
+    v.rig.hit > 0.32 ? 0.09 : v.swing > 0 || v.a.portraitStill ? 1 : 1 - Math.max(0, 1 - Math.abs(tick - 3.61) / 0.084);
   g.save();
   g.translate(5.48 + (solid ? 0.48 : 0), 0.12);
   if (slant) g.rotate(-0.12);
@@ -156,7 +157,7 @@ function gaze(g, b, v, s) {
   const mask = path(g, white, cream, ink, 1.05);
   g.save();
   g.clip(mask);
-  const x = s * turn * (0.72 + 0.78 * v.rig.focus) - 0.2;
+  const x = s * (turn * (0.72 + 0.78 * v.rig.focus) + v.rig.look * 1.6) - 0.2;
   g.translate(0, 0.82 * v.rig.focus * Math.sin(v.rig.face));
   oval(x, 0, 3, 4, ink);
   oval(x, 0.3, 2.61, 3.45, eye);
@@ -262,7 +263,7 @@ function expression(g, b, v) {
 function locks(g, b, v) {
   const { p, oval, ramp, jewel } = b,
     { fem, t, run, hair, dye, cut } = v;
-  const drift = Math.sin(t * 3) * 1.6 - v.rig.wind * 5 + run * 1.45 * Math.sin(v.rig.phase - 0.54);
+  const drift = Math.sin(t * 3) * 1.6 - v.rig.wind * 5 + 4 * v.rig.trailing + run * 1.45 * Math.sin(v.rig.phase - 0.54);
   const shade = ramp(-9, -18, 4, 37, hair, hair, ink);
   if (cut === 0 && fem) {
     g.save();

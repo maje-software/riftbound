@@ -1,4 +1,8 @@
-// Breath of the Ancient One: hold space to fly. Climbing through the clouds, gliding down, landing.
+// Wing flight stays on the current layer. A separate sustained climb crosses the cloud deck.
+import { riskyDeck } from '../world/faults.js';
+import {spanAt} from '../world/spans.js';
+import {onPeak} from '../world/relief.js';
+import {dismount} from './mounts.js';
 import { isTrial } from '../world/elevation.js';
 import { rimWall } from '../world/umbrage.js';
 import { OVERWORLD_WIDTH, SKY, pocketAt } from '../core/constants.js';
@@ -24,13 +28,14 @@ export const FLIGHT = {
   duringFight: 0.28, // ...and boss fights don't let you get there
   caveRoof: 0.5,
 };
-export const airborne = (p = player) => (p.alt || 0) > 0;
+export const airborne = (p = player) => (p.alt || 0) > 0 || p.fallT > 0;
 const outOfReach = (p) => (p.alt || 0) > FLIGHT.aboveReach && layerOf(p.y) === 'ground' && !encounterActive();
 export const unreachable = () => outOfReach(player);
 const canFly = () => (!!progress().skyborne || freeFlight) && !pocketAt(player.x, player.y) && blood.state !== 'summoning';
 
 // Walls, water, trees and islands only matter on foot; a cave's rock matters always.
 function blockedInAir(x, y) {
+  if(layerOf(y)==='ground' && onPeak(x,y, -12))return true;
   if (layerOf(y) !== 'deep' && isTrial(x, groundY(y), player.r)) return true;
   if ((layerOf(y) !== 'deep' && rimWall(x, groundY(y), player.r, true)) || pocketAt(x, y) || x > OVERWORLD_WIDTH - player.r)
     return true;
@@ -47,7 +52,7 @@ function landingSpot() {
       const a = (i * 6.283) / 16 + r,
         x = player.x + Math.cos(a) * r,
         y = player.y + Math.sin(a) * r;
-      if (layerOf(y) !== layer || clampY(y, player.r) !== y || blockedInAir(x, y) || collides(x, y, player.r)) continue;
+      if (layerOf(y) !== layer || clampY(y, player.r) !== y || blockedInAir(x, y) || spanAt(x,y) || riskyDeck(x,y,state.time) || collides(x, y, player.r)) continue;
       // Try only reachable landing spots. Walking the far side of a ridge is no use to a stranded glider.
       let clear = true;
       if (layerOf(y) !== 'deep')
@@ -64,7 +69,11 @@ function landingSpot() {
   return null;
 }
 function changeLayer(top, alt, text) {
+  burst(player.x,player.y,'#c5edff',24);
   player.y = top + groundY(player.y);
+  player.cloudAt=state.time;
+  player.climbing=false;
+  burst(player.x,player.y,'#e0f6ff',18);
   player.alt = alt;
   state.moveTarget = null;
   gameSfx(top === SKY ? 'spiritRise' : 'dash');
@@ -73,41 +82,49 @@ function changeLayer(top, alt, text) {
 // Part of the own player's tick (a network guest runs it for itself). mx, my: the direction of the movement keys.
 // Returns true while flying: then it has moved the player, and walking is skipped.
 export function updateFlight(dt, mx, my) {
-  const held = !!state.input.keys[' '],
+  const ascend = !!state.input.keys['6'],
+    held = !!state.input.keys[' '] || ascend,
     was = player.alt || 0;
   player.holdFly = held ? (player.holdFly || 0) + dt : 0;
   player.boost = Math.max(0, (player.boost || 0) - dt);
   // A walking trial. Don't let a glider skip the ramp, or launch while standing below the bridge.
-  const grounded = held && isTrial(player.x, player.y, player.r);
+  const grounded = held && (isTrial(player.x,player.y,player.r)||(!was&&!!spanAt(player.x,player.y)));
   if (grounded && player.holdFly >= FLIGHT.holdFor && player.holdFly - dt < FLIGHT.holdFor && canFly())
-    toast('SKYBREAK ISLE · CROSS ON FOOT');
+    toast('CROSS ON FOOT · TAKE OFF BEYOND THE ARCH');
   const up = held && !grounded && canFly() && (was > 0 || (player.holdFly > FLIGHT.holdFor && !(player.slowFor > 0)));
   player.flying = up;
+  player.climbing=!!(up && ascend && layerOf(player.y)==='ground' && !encounterActive());
   const layer = layerOf(player.y);
   if (!up && !was) {
     if (layer !== 'sky' || !collides(player.x, player.y, player.r)) return false;
     changeLayer(0, 0.97); // nothing under your feet
     return true;
   }
-  const roof = layer === 'deep' ? FLIGHT.caveRoof : layer === 'ground' && encounterActive() ? FLIGHT.duringFight : 1;
+  const roof = layer === 'deep' ? FLIGHT.caveRoof : layer === 'ground' && encounterActive() ? FLIGHT.duringFight : layer==='ground' && !ascend ? 0.74 : 1;
   if (!was) {
+    if(player.mount || player.mounting)dismount();
+    player.airVX=player.airVY=player.bank=0;
     gameSfx('wind');
     player.dash = 0;
   }
   player.alt =
-    up && was < roof ? Math.min(roof, was + dt / FLIGHT.climb) : up && was <= roof ? was : Math.max(0, was - dt / FLIGHT.sink);
+    up && was < roof ? Math.min(roof, was + dt / (ascend ? FLIGHT.climb : 1.35)) : up && was <= roof ? was : Math.max(0, was - dt / FLIGHT.sink);
 
-  // Flying always moves forward; gliding down only where you steer.
+  // Ease into turns and bank into the change in heading. Letting go brakes towards a hover.
   const steering = mx || my,
     initialSpeed =
       (up ? FLIGHT.speed : FLIGHT.glide) * (player.boost > 0 ? FLIGHT.boost : 1) * (player.slowFor > 0 ? player.slowTo : 1);
   let speed = initialSpeed;
-  let dx = steering ? mx : up ? Math.cos(player.face) : 0,
-    dy = steering ? my : up ? Math.sin(player.face) : 0;
-  if (player.alt <= 0.06 && !up && (layer !== 'sky' || player.landing) && collides(player.x, player.y, player.r)) {
+  const vx=player.airVX||0,vy=player.airVY||0,
+    ease=1-Math.exp(-dt*(steering?8:11));
+  player.bank=(player.bank||0)+(clamp((vx*my-vy*mx)*2+mx*0.22,-1,1)-(player.bank||0))*ease;
+  let dx=player.airVX=vx+(mx-vx)*ease,
+      dy=player.airVY=vy+(my-vy)*ease;
+  if (!up && !player.alt) dx=dy=0;
+  if (player.alt <= 0.06 && !up && (layer !== 'sky' || player.landing) && (spanAt(player.x,player.y)||riskyDeck(player.x,player.y,state.time)||collides(player.x, player.y, player.r))) {
     // Nowhere to stand here: drift to the nearest spot.
     player.alt = 0.06;
-    player.landing ??= landingSpot();
+    if (!player.landing || riskyDeck(player.landing.x,player.landing.y,state.time)) player.landing = landingSpot();
     if (player.landing) {
       const d = Math.hypot(player.landing.x - player.x, player.landing.y - player.y) || 1;
       speed = Math.min(2050, Math.max(speed, d * 4.8));
@@ -133,7 +150,7 @@ export function updateFlight(dt, mx, my) {
   }
   player.walkBlend = 0;
 
-  if (layer === 'ground' && player.alt >= 1)
+  if (layer === 'ground' && ascend && up && player.alt >= 1)
     changeLayer(SKY, 0.5, visitedSky() ? '' : 'ABOVE THE CLOUDS · LAND ON AN ISLAND, OR LET GO TO FALL');
   else if (layer === 'sky' && !player.alt && collides(player.x, player.y, player.r)) changeLayer(0, 0.97);
   else if (

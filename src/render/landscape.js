@@ -1,4 +1,5 @@
 // Painted landscape atlases, ground detail and animated lights. All variation is anchored in world space.
+import { weather } from './weather.js';
 import { boulder } from './heath.js';
 import { paintCrown } from './pines.js';
 import { atSea, districtAt } from '../world/relief.js';
@@ -274,26 +275,40 @@ function rootedShade(x, y, w, seed) {
   ctx.drawImage(tile, x - w * 0.52, y - w * 0.346, w * 1.28, w * 0.64);
 }
 
-// crown: which crown to paint (render/pines.js), instead of the biome's choice.
-export function canopy(o, scale, biome, crown) {
-  if (atSea(o.x, o.y)) return true;
-  const { x, y } = o,
-    seed = hash2(Math.floor(x), Math.floor(y)),
-    t = state.time,
-    kind = biome || regionAt(x, y).id;
+// Cache the tree species and silhouette identity together. The shadow and the crown share the same model and wind.
+const treeInfo = new WeakMap();
+export function canopyInfo(o, biome) {
+  const old = treeInfo.get(o);
+  if (old && old.biome === biome) return old;
+  const { x, y } = o;
+  const seed = hash2(Math.floor(x), Math.floor(y));
+  const kind = biome || regionAt(x, y).id;
   const id = (types[kind] || types.forest)[Math.floor(seed * 6) % 6];
+  const area = districtAt(x, y);
+  const variant = localCrown(area?.id, kind, id, hash2(Math.floor(y) + 31, Math.floor(x) - 28));
+  const info = { seed, kind, id, variant, biome };
+  treeInfo.set(o, info);
+  return info;
+}
+export function canopyWind(x, y, t) {
+  const gust = weather.rain + weather.blizzard * 1.6 + weather.dust * 0.6;
+  const wind = Math.sin(t * 1.4 + x * 0.02 + y * 0.003) + 0.5 * Math.sin(t * 2.45 + x * 0.01);
+  return wind * (0.013 + 0.011 * gust) - 0.014 * gust;
+}
+export function canopy(o, scale, biome, crown) {
+  const { x, y } = o;
+  if (atSea(x, y)) return true;
+  const { seed, kind, id, variant } = canopyInfo(o, biome);
+  const t = state.time;
   const h = (132 + seed * 58) * scale,
     w = h * (id <= 2 ? 0.64 + seed * 0.13 : 1);
-  const wind = Math.sin(t * 1.4 + x * 0.02 + y * 0.003) + 0.5 * Math.sin(t * 2.45 + x * 0.01);
   rootedShade(x, y, w, seed);
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(wind * 0.016);
+  ctx.rotate(canopyWind(x, y, t));
   if (seed > 0.53) ctx.scale(-1, 1);
   if (Math.abs(x - player.x) < w * 0.5 && y - player.y > 12 && y - player.y < h) ctx.globalAlpha *= 0.4;
-  const area = districtAt(x, y);
-  const own = localCrown(area?.id, kind, id, hash2(Math.floor(y) + 31, Math.floor(x) - 28));
-  paintCrown(ctx, crown ?? own, seed, h);
+  paintCrown(ctx, crown ?? variant, seed, h);
   ctx.restore();
   if (seed < 0.36 && ['plains', 'forest', 'glade', 'isle', 'claw'].includes(kind)) {
     const d = scale * (14 + seed * 30);

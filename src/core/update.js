@@ -1,4 +1,5 @@
 // The 60 Hz simulation tick: calls every system in order.
+import { tickDay } from '../world/day.js';
 import { tickScenery } from '../world/breakables.js';
 import { syncSupport } from '../world/elevation.js';
 import { releaseArrow } from '../player/abilities/ranger.js';
@@ -69,6 +70,7 @@ export function update(dt) {
   for (const cow of cows)
     if (slots.some((s) => Math.abs(s.avatar.x - cow.x) < RESTS)) asPlayer(nearestAlive(cow), () => updateCow(cow, dt));
   if (!state.started || state.won) return;
+  tickDay(dt);
   tickScenery();
   for (const s of alivePlayers()) asPlayer(s, () => tickPlayerTimers(dt));
   for (const f of fights()) {

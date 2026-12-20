@@ -1,8 +1,10 @@
 // Player models, teammate overlays, rings.
+import { wingSigil } from '../player/appearance.js';
 import { DEATH_DURATION, DOWNED_DURATION, REVIVE_RANGE, REVIVE_TIME } from '../core/constants.js';
 import { clamp } from '../core/math.js';
 import { curSlot, localSlot, player, state } from '../core/state.js';
 import { bladePose } from '../player/combat.js';
+import { frontSettings } from '../ui/frontierPanel.js';
 import { CLASS_DEFS, classOf } from '../player/origins.js';
 import { ctx } from './canvas.js';
 import { castPose } from './performance.js';
@@ -29,7 +31,7 @@ export function drawOrigin() {
   const fall = clamp((death - 0.08) / 0.35, 0, 1);
   ctx.save();
   ctx.translate(a.x, a.y);
-  if (!a.alt && !a.mount) {
+  if (!a.alt && !a.mount && !a.fallT) {
     shade(0, 14, 28, 10);
     if (!death && curSlot === localSlot) {
       ctx.beginPath();
@@ -75,11 +77,13 @@ export function drawOrigin() {
   ctx.save();
   ctx.translate(0, -state.rockHop + fall * 8);
   ctx.rotate(fall * 1.45);
-  ctx.globalAlpha =
+  ctx.globalAlpha *=
     (1 - clamp((death - 0.65) / 0.35, 0, 1)) *
-    (a.inv > 0 && !state.dead && Math.floor(t * 18) % 2 === 0 ? 0.62 : 1) *
+    (a.inv > 0 && !state.dead ? 0.92 + 0.08 * Math.sin(t * 12) : 1) *
     (a.stealthUntil > t ? 0.38 : 1);
-  paintHero(ctx, a, t, bladePose().angle, state.dead, castPose(a, t));
+  const sigil = a.wingSigil ?? wingSigil(curSlot.progress);
+  const wings = frontSettings.wings ? sigil | (a.alt > 0 ? 1 : 0) : 0;
+  paintHero(ctx, a, t, bladePose().angle, state.dead, castPose(a, t), wings, frontSettings.quality === 'low');
   ctx.restore();
   if (death > 0) {
     ctx.globalAlpha = 1 - death;

@@ -73,7 +73,7 @@ export function ultimate() {
       if (id === 'warrior') stun(e, 3);
       if (id === 'shadowstalker') poison(e, d * 0.46, 6);
       flashFx('fork', a.x, a.y, 450, 0.65, { color, dx: e.x - a.x, dy: e.y - a.y, endZ: heightOf(e) });
-      strike(e, d * (id === 'warrior' ? 4.8 : id === 'necromancer' ? 2.3 : 4), 0);
+      strike(e, d * (id === 'warrior' ? 4.8 : id === 'necromancer' ? 2.3 : 4), 0, 'ult');
     }
   }
   flashFx('crest', a.x, a.y, 355, 1, { color, arms: 16 });
@@ -89,7 +89,7 @@ export function tickUltimate() {
   smashArea(field, r, 2, id === 'mage');
   for (const e of foesNear(x, y, r, false, field)) {
     slow(e, 1.6);
-    strike(e, d * (id === 'mage' ? 2.5 : 1.35), 0);
+    strike(e, d * (id === 'mage' ? 2.5 : 1.35), 0, 'ult');
   }
   flashFx('crest', x, y, r, 0.75, { arms: 12, color, z: field.z });
   burst(x, y, color, 26);

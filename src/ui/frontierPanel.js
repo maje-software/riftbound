@@ -1,4 +1,5 @@
 // Atlas, journal, forge and settings panel (G Q F O), key bindings.
+import { cycleLength, cycleLengths, phase, setCycle, setHour } from '../world/day.js';
 import { saveProblem } from '../save/archive.js';
 import { showToast as notifySave } from './hud.js';
 import { loadCampaign, importFile } from './campaigns.js';
@@ -7,7 +8,7 @@ import { forgeView, setShelf } from './armours.js';
 import { spellbook } from './spellbook.js';
 import { clearInput, queueAction } from '../core/actions.js';
 import { NET, manualMode } from '../core/session.js';
-import { player, state } from '../core/state.js';
+import { player, slots, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { fights } from '../encounters/fights.js';
 import { frontierEncounter, frontierSites } from '../encounters/frontier.js';
@@ -55,6 +56,7 @@ export const frontSettings = {
   mapZoom: 1,
   shake: true,
   scenery: true,
+  wings: true,
   flashes: true,
   fps: false,
   meter: true,
@@ -100,7 +102,7 @@ function optionsHtml() {
     slider('Effects', 'fx', 0, 1, 0.02) +
     slider('Voices', 'voices', 0, 1, 0.02) +
     slider('Weather', 'ambience', 0, 1, 0.02) +
-    '<p class="optionsNote">Effects include footsteps, combat and menus. Voices control questgiver chatter and boss scenes. Weather controls rain and thunder. N toggles all sound.</p>' +
+    '<p class="optionsNote">Effects include footsteps, combat and menus. Voices control questgiver chatter and boss scenes. Weather controls rain, thunder and wildlife. N toggles all sound.</p>' +
     '<h3>Interface</h3>' +
     slider('Minimap', 'mapSize', 150, 620, 10) +
     slider('Zoom', 'cameraZoom', 0.8, 1.7, 0.02) +
@@ -109,12 +111,22 @@ function optionsHtml() {
       .map((q) => '<option ' + (q === frontSettings.quality ? 'selected' : '') + '>' + q + '</option>')
       .join('') +
     '</select></label>' +
-    toggle('cycle', 'Day and night') +
+    toggle('cycle', 'Full night contrast') +
+    (NET.role === 'guest'
+      ? '<p class="optionsNote">World clock · ' + cycleLength() + ' min per day, set by the host</p>'
+      : '<label>Day length<select data-day>' +
+        cycleLengths.map(n => '<option value="' + n + '"' + (cycleLength() === n ? ' selected' : '') + '>' + n + ' min</option>').join('') +
+        '</select></label>' + (import.meta.env.MODE === 'skybreak' || import.meta.env.DEV
+          ? '<label>Lab time<select data-hour><option value="">Jump to…</option>' +
+            [0, 5.5, 6.5, 9, 12, 15, 17.5, 18.9, 20, 22].map(h => '<option value="' + h + '">' + phase(h) + '</option>').join('') +
+            '</select></label>' : '')) +
     toggle('shake', 'Screen shake') +
     toggle('flashes', 'Lightning flashes') +
     toggle('meter', 'Party damage meter') +
+    (NET.role === 'host' ? '<label><input type="checkbox" data-room-testing ' + (NET.testing ? 'checked' : '') + '>Room testing · reveal, teleport, invincibility and debug hits for everyone</label>' : '') +
     toggle('fps', 'Frame rate') +
     toggle('scenery', 'Ambient wildlife') +
+    toggle('wings', 'Show Matriarch wings') +
     '</div></div>'
   );
 }
@@ -217,7 +229,7 @@ export function renderFrontPanel() {
     el.innerHTML =
       optionsHtml() +
       bindingList(classOf().names, safeText) +
-      `<button data-resetbind="1">RESET KEYS</button><hr><p>Autosave every 15 seconds in this browser. Continue at a nearby attuned waystone or Bellhaven docks. Export to move your hero and explored map to another file. Recover the previous campaign from the title.</p>${NET.role !== 'guest' ? '<button data-save="1">SAVE CAMPAIGN</button> <button data-resume="1">RELOAD SAVED CAMPAIGN</button> <button data-export="1">EXPORT SAVE</button> <label>IMPORT SAVE <input type="file" accept=".json,application/json" data-import="1"></label>' : ''}<p id="saveStatus"></p>`;
+      `<button data-resetbind="1">RESET KEYS</button><hr><p>${NET.role === 'guest' ? (NET.visitorState === 'saved' ? 'Your host saves this hero separately. Rejoin the same host using these browsers, or export to play solo.' : 'Guest save unavailable or pending. Export a copy to keep this hero for solo play.') : 'Autosave every 15 seconds in this browser. Continue at a nearby attuned waystone or Bellhaven docks. Export to move your hero and explored map to another file. Recover the previous campaign from the title.'}</p>${NET.role !== 'guest' ? '<button data-save="1">SAVE CAMPAIGN</button> <button data-resume="1">RELOAD SAVED CAMPAIGN</button> <button data-export="1">EXPORT SAVE</button> <label>IMPORT SAVE <input type="file" accept=".json,application/json" data-import="1"></label>' : '<button data-export="1">EXPORT SOLO COPY</button>'}<p id="saveStatus"></p>`;
 }
 export function frontierFrame(elapsed) {
   if (state.started && NET.role !== 'guest' && !manualMode) {
@@ -268,7 +280,7 @@ export function setupFrontierPanel() {
   applyResolution(frontSettings.quality);
   frontPanel.id = 'frontPanel';
   frontPanel.innerHTML =
-    '<section class="panel"><header><div><div class="kicker">WAYFINDER</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · M</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="spells">Spells · P</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
+    '<section class="panel"><header><div><div class="kicker">LIVING WORLD</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · M</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="spells">Spells · P</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
   document.body.append(frontPanel);
   frontPanel.addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -343,6 +355,19 @@ export function setupFrontierPanel() {
     if (b.dataset.resume && !loadCampaign()) document.getElementById('saveStatus').textContent='No valid local save yet.';
   });
   frontPanel.addEventListener('input', (e) => {
+    if (e.target.hasAttribute('data-room-testing') && NET.role === 'host') {
+      NET.testing = e.target.checked;
+      if (!NET.testing) {
+        survey.debug = false;
+        for (const s of [...slots,...NET.away.values()]) s.avatar.godMode = false;
+      }
+      return;
+    }
+    if (NET.role !== 'guest') {
+      if (e.target.matches('[data-day]')) return setCycle(Number(e.target.value));
+      if ((import.meta.env.MODE === 'skybreak' || import.meta.env.DEV) && e.target.matches('[data-hour]') && e.target.value !== '')
+        return setHour(Number(e.target.value));
+    }
     const k = e.target.dataset.setting;
     if (!k) return;
     frontSettings[k] =
@@ -365,6 +390,7 @@ export function setupFrontierPanel() {
       if (state.started && k === 'reveal' && e.target.tagName !== 'INPUT') {
         e.preventDefault();
         e.stopImmediatePropagation();
+        if (NET.role !== 'solo' && !NET.testing) return notifySave('ROOM TESTING IS OFF');
         if (!e.repeat) survey.debug = !survey.debug;
         return;
       }

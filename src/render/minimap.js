@@ -1,4 +1,5 @@
 // The map: painting any part of the world with its signs (the small map in the corner and the atlas share this), and the
+import { NET } from '../core/session.js';
 import { prettyKey } from '../ui/bindings.js';
 import { chartChasms } from './chasms.js';
 import { landZ as bed } from '../world/landforms.js';
@@ -144,7 +145,7 @@ function makeSheet() {
     g.lineWidth = w;
     for (const r of roads) path(r.points);
   }
-  atlasCrossings(g);
+
   for (const town of [
     { ...CITY, side:'home', fill: '#c9a86a', line: '#4a3418' },
     ...strongholds.map((s) => ({
@@ -157,6 +158,7 @@ function makeSheet() {
   ])
     atlasTown(g, {...town,outline:outlines[town.side]});
   reliefAtlas(g, sheetLand);
+  atlasCrossings(g);
   atlasVoyages(g);
   foxholtTrail(g);
   chartGloam(g);
@@ -518,7 +520,7 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
   caption('place');
   caption('city');
   if (names) {
-    const message = prettyKey('reveal') + (survey.debug ? '   ·   Full reveal ON' : '   ·   Reveal entire map');
+    const message = NET.role !== 'solo' && !NET.testing ? 'Room testing is off' : prettyKey('reveal') + (survey.debug ? '   ·   Full reveal ON' : '   ·   Reveal entire map');
     g.font = 'bold 12px Georgia';
     g.fillStyle = '#09131fde';
     g.fillRect(6, h - 25, Math.ceil(g.measureText(message).width) + 15, 21);

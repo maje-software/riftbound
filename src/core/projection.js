@@ -1,4 +1,5 @@
 // Canvas world projection. The game already applies zoom and camera translation to the world drawing context.
+import {spanAt,upper,riseAt} from '../world/spans.js';
 import { nearbyRims } from '../world/scarps.js';
 import { contains, surfaces, surfaceAt, surfaceZ, isDeck, inTrialBounds, terrainZ, ledgeAt } from '../world/elevation.js';
 export const project = (x, y, z = 0) => ({ x, y: y - z });
@@ -8,12 +9,20 @@ export function worldToScreen(x, y, z = 0, cam = { x: 0, y: 0 }, zoom = 1) {
 }
 // Sample after XY interpolation, without ever writing the projected position to simulation state.
 export function supportHeight(a) {
-  if (!inTrialBounds(a.x, a.y)) return terrainZ(a.x, a.y);
+  if (!upper(a.surfaceId) && !inTrialBounds(a.x, a.y)) return terrainZ(a.x, a.y);
   return surfaceZ(surfaceAt(a.x, a.y, a.surfaceId), a.x, a.y);
 }
 // The input here has already been converted from CSS pixels to the camera's world plane.
 // In overlapping regions the lower path remains selectable from below, even through the deck.
 export function pickGround(x, y, a) {
+  if (upper(a?.surfaceId)){
+    const span=spanAt(a.x,a.y);
+    if(span && Math.abs(x-span.cx)<=span.len){
+      let v=y+riseAt(span,x);
+      for(let i=0;i<10;i++)v=y+terrainZ(x,v)+riseAt(span,x);
+      if(spanAt(x,v)===span)return {x,y:v};
+    }
+  }
   if (!inTrialBounds(x, y, 150) || x < 66950) {
     // A fixed point inverts v = y - ground(x,y). Grades stay below .45.
     // A tower is discontinuous. Prefer its level roof when aiming from the roof.
@@ -59,5 +68,5 @@ export function pickGround(x, y, a) {
 }
 // Anchor an effect or destination on the same level picked by the caster's cursor.
 export function supportAt(x, y, a) {
-  return surfaceZ(surfaceAt(x, y, a?.z > 0 ? 'bridge' : ''), x, y);
+  return surfaceZ(surfaceAt(x, y, upper(a?.surfaceId)?a.surfaceId:a?.z > 0 ? 'bridge' : ''), x, y);
 }

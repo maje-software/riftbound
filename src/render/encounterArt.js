@@ -1,4 +1,5 @@
 // How every boss and event is drawn: one line per fight, by the id used in encounters/fights.js.
+import { drawRoadFoe } from '../encounters/roadwatch.draw.js';
 import { tideMob } from '../encounters/tide.draw.js';
 import { drawBelfryGate, drawBellGuard } from '../encounters/belfry.draw.js';
 import { drawLanternling, drawWarrenGate } from '../encounters/warren.draw.js';
@@ -12,7 +13,6 @@ import { drawPaleLand, drawVoidEntity, drawVoidHazards, drawVoidScreen } from '.
 import { drawHorror, drawRitualGround, drawRitualScreen } from '../encounters/ritual.draw.js';
 import { H, W, cam } from './canvas.js';
 import { drawElite } from './elites.js';
-import { drawPeople } from './quests.js';
 import { drawShapes } from './shapes.js';
 import { drawFront, drawSoldier } from './war.js';
 import { clockmaker, foundryGate } from '../encounters/works.draw.js';
@@ -28,9 +28,9 @@ export function encounterArt() {
     warren: { ground: drawWarrenGate, mob: drawLanternling, reach: 230 },
     war: { ground: drawFront, mob: drawSoldier },
     maw: { ground: drawMawGate, mob: drawMawMob, reach: 330 },
-    talk: { ground: drawPeople },
     // The arena paving must go underneath the shared telegraphs.
     arena: { ground: drawShadowLand, mob: drawArenaMob, above: drawShadowFog, reach: 148 },
+    roadwatch: { mob: drawRoadFoe, reach: 198 },
     elites: { ground: () => drawShapes(onScreen), mob: drawElite, reach: 170 },
     void: { ground: drawPaleLand, mob: drawVoidEntity, above: drawVoidHazards, screen: drawVoidScreen, reach: 380 },
     matriarch: { ground: drawMatriarchGround, mob: drawMatriarchMob, above: drawMatriarchHazards, reach: 90 },

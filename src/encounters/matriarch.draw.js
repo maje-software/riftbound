@@ -352,7 +352,10 @@ export function drawBear(e, scale, look) {
     asleep = e.act === 'sleep' || e.act === 'slumber',
     fur = e.hit > 0 ? '#ffffff' : look.fur,
     { shade } = look,
-    gait = asleep ? 0 : Math.sin(e.anim * 3.2);
+    moving = ['walk', 'charge', 'lunge'].includes(e.act),
+    gait = moving ? Math.sin(e.anim * 1.62) : 0,
+    heave = moving ? Math.cos(e.anim * 1.62) : 0,
+    recoil = clamp((e.hit || 0) / 0.16, 0, 1);
   let rear = 0,
     open = 0,
     paw = 0;
@@ -389,10 +392,17 @@ export function drawBear(e, scale, look) {
   ctx.scale(s, s);
   // Legs: hind, then front. In a slam the front paws reach forward; a swipe sweeps the right one across.
   for (const side of [-1, 1]) {
-    oval(ctx, -52 + gait * side * 9, side * 41, 25, 19, LINE);
-    oval(ctx, -52 + gait * side * 9, side * 41, 22, 16, shade);
+    const foot = -52 + gait * side * 12;
+    const rise = Math.max(0, heave * side);
     ctx.save();
-    ctx.translate(34, side * 36);
+    ctx.translate(foot, side * (41 - rise * 6));
+    ctx.rotate(0.18 * side * rise);
+    oval(ctx, 0, 0, 25, 19, LINE);
+    oval(ctx, 0, 0, 22, 16, shade);
+    for (let i = -1; i <= 1; i++) oval(ctx, 14, i * 8, 7, 4, fur);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(34 + 2 * rear, side * (36 - 6 * Math.max(0, -heave * side)));
     if (side === 1 && e.act === 'swipe') ctx.rotate(1 - paw * 2.3);
     const reach = 18 + rear * 22 - gait * side * 9 + (side === 1 ? Math.sin(paw * 3.14) * 34 : 0);
     ctx.lineCap = 'round';
@@ -405,7 +415,7 @@ export function drawBear(e, scale, look) {
       ctx.lineWidth = width;
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.lineTo(reach, side * 4);
+      ctx.quadraticCurveTo(reach * 0.46, side * (10 + heave * 4 + rear * 7), reach, side * 4);
       ctx.stroke();
     }
     oval(ctx, reach + 5, side * 4, 17, 15, fur);
@@ -419,6 +429,10 @@ export function drawBear(e, scale, look) {
     }
     ctx.restore();
   }
+  const breath = Math.sin(state.time * (asleep ? 1.7 : 2.7) + scale);
+  ctx.translate(-5 * recoil + rear * 3, heave * 2.8);
+  ctx.rotate(-gait * 0.054 + 0.07 * recoil);
+  ctx.scale(1 + 0.012 * breath, 1 + 0.022 * breath);
   oval(ctx, -84, 0, 14, 13, LINE);
   oval(ctx, -84, 0, 11, 10, fur);
   oval(ctx, -34, 0, 55, 48, LINE);
@@ -523,7 +537,9 @@ function drawHead(e, fury, open, asleep, look, fur) {
   const { armored, shade, line: LINE } = look,
     big = armored || look.glow ? 1 : 1.3; // cubs have a large head
   ctx.save();
-  ctx.translate(62 + open * 7, 0);
+  const stride = ['walk', 'charge', 'lunge'].includes(e.act) ? Math.sin(e.anim * 1.62 - 0.7) : 0;
+  ctx.translate(62 + open * 7 - 4 * stride, -2.5 * stride);
+  ctx.rotate(0.081 * stride + 0.045 * Math.sin(state.time * 2.6 + e.x * 0.01) * (asleep ? 0.2 : 1));
   ctx.scale(big, big);
   for (const side of [-1, 1]) {
     oval(ctx, -13, side * 24, 13, 13, LINE);

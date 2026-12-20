@@ -70,7 +70,7 @@ const ENT_SKIP = new Set([
   'returnPatrolIndex',
 ]);
 // Owned by the player's own machine: the host only passes them on to the others.
-const FLIGHT_FIELDS = ['alt', 'flying', 'holdFly', 'boost', 'landing', 'slowFor', 'slowTo', 'caged'];
+const FLIGHT_FIELDS = ['alt', 'flying', 'holdFly', 'fallT', 'edgeT', 'bank', 'airVX', 'airVY', 'boost', 'landing', 'slowFor', 'slowTo', 'caged'];
 export const OWN_AVATAR_SKIP = new Set([
   'inv',
   'dash',

@@ -99,7 +99,7 @@ function attack(e, m, foe) {
           foe,
         ),
       );
-    } else if (foe.inv <= 0) asPlayer(m.slot, () => hurtPlayer(e.damage, 0.65, 6, 'YOU WERE HIT', false));
+    } else if (foe.inv <= 0) asPlayer(m.slot, () => hurtPlayer(e.damage, 0.65, 6, e.name || 'Guard strike', false));
     return;
   }
   foe.hp -= e.damage * AMONG_THEMSELVES;

@@ -25,6 +25,7 @@ export const NET = {
   snapAt: 0,
   snapN: 0,
   joined: false,
+  testing: false,
   // Host: players who lost their connection, by their key. They get their character back.
   away: new Map(),
   held: [],

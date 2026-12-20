@@ -1,4 +1,11 @@
 // draw(): the whole frame, in order. Minimap and vignette.
+import { townLife } from './townsfolk.js';
+import { drawSpans } from './spans.js';
+import { drawPeople } from './quests.js';
+import { lightsForView, lightLandscape } from './sunlight.js';
+import {drawTidalSpans} from './rivers.js';
+import { drawDanger } from './shapes.js';
+import { drawRoadStop } from '../encounters/roadwatch.draw.js';
 import { drawChasms } from './chasms.js';
 import { drawBanks } from './terraceArt.js';
 import { locatePointer } from './pointer.js';
@@ -151,12 +158,14 @@ function scene() {
   ctx.save();
   if (shake > 0) cameraImpact(ctx);
   ctx.translate(-cam.x, -cam.y);
+  lightsForView();
   drawContinuousGround();
   drawBanks();
   lap('draw.ground');
   drawRivers();
   lap('draw.rivers');
   drawRelief();
+  drawTidalSpans();
   lap('draw.relief');
   details();
   lap('draw.details');
@@ -297,7 +306,12 @@ function scene() {
   drawDepth();
   drawSkybreak();
   lap('draw.depth');
+  drawSpans();
+  lightLandscape();
+  townLife();
+  drawPeople(true);
   drawTradersAndChests(inView);
+  drawRoadStop(inView);
   // The people of the Keep and of Hearthmere
   for (const n of npcs)
     if (inView(n.x, n.y, 200)) {
@@ -328,6 +342,7 @@ function scene() {
   wildlife();
   lap('draw.wildlife');
   if (!debugOn.noweather) drawAmbience();
+  drawDanger();
   lap('draw.ambience');
   ctx.restore();
   if (!debugOn.noweather) {

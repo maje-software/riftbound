@@ -1,4 +1,6 @@
-// Articulated hero rig. Feet, coat, upper body, head and weapon each follow a separate motion curve.
+// One articulated hero, from the ground contacts and hips up to the spine, hands, head and wing roots.
+import { legChain, elbow } from './kinematics.js';
+import { pinions } from './pinions.js';
 import { gesture } from './gesture.js';
 import { fang, focusStaff, bladeTrail, streamers, insignia, fingers, bloodMantle } from './classKit.js';
 import { hashString } from '../rng.js';
@@ -20,7 +22,7 @@ const styles = {
 };
 function dye(a, slot, fallback) {
   const item = a.look?.[slot];
-  if (!item || item.id?.startsWith('gear_')) return fallback;
+  if ((!item?.name && !item?.id) || item.id?.startsWith('gear_')) return fallback;
   const h = hashString(item.name || item.id) % 360;
   const hue = { Legendary: 40, Epic: 275, Rare: 198 }[item.rarity] ?? h;
   return 'hsl(' + ((hue + (h % 19)) % 360) + ' 62% ' + (item.enchant ? 60 : 42) + '%)';
@@ -123,20 +125,31 @@ function weapon(g, b, v) {
     return;
   }
   if (form === 'axe' || form === 'hammer') {
-    p('#895332', [-8, -2, 44, -6, 46, 1, -8, 3]);
+    p(ramp(-9, -4, 3, 8, '#ffb869', '#97472d', '#412236'), [-9, -3, 44, -6, 46, 1, -9, 3]);
+    p(trim, [-9, -5, -4, -4, -3, 4, -9, 5, -13, 0], ink, 1);
+    for (let x = -3; x <= 20; x += 4) p('#512538', [x, -2, x + 2, -2, x + 4, 2, x + 2, 2], null);
     p(trim, [1, -1, 42, -5, 42, -3, 1, 1], null);
     for (const d of [-1, 1]) {
       g.save();
       g.scale(1, d);
       p(
-        form === 'axe' ? '#c65320' : '#3088a2',
+        ramp(32, 0, 13, 16, '#29263b', form === 'axe' ? '#b84a29' : '#367394', v.glint),
         form === 'axe' ? [25, -1, 40, -2, 53, 12, 40, 19, 23, 21, 30, 11] : [28, 0, 48, 0, 50, 15, 43, 18, 25, 15],
       );
+      if (form === 'hammer') {
+        p(trim, [28, 1, 32, 4, 34, 11, 40, 11, 44, 4, 47, 0, 47, 13, 26, 13], ink, 0.82);
+        p('#ffffe5', [27, 12, 46, 12, 45, 13, 27, 13], null);
+        p('#182340', [31, 2, 38, 4, 44, 2, 39, 10, 36, 10], null);
+        p(magic, [34, 2, 41, 2, 38, 8], null);
+      } else {
+        p(trim, [27, 1, 37, 4, 45, 5, 39, 9, 30, 8], ink, 0.65);
+        p('#e5f5ff', [45, 6, 49, 12, 36, 15], null);
+      }
       p(silver, form === 'axe' ? [23, 21, 39, 15, 53, 12, 45, 18] : [25, 12, 50, 13, 50, 16, 40, 18, 25, 16], ink, 0.7);
       g.restore();
     }
-    oval(37, 0, 5, 5, trim);
-    oval(37, 0, 3, 3, magic);
+    p(trim, [29, 0, 33, -4, 38, -7, 42, -4, 47, 0, 39, 6, 34, 4], ink, 1);
+    jewel(38, 0, 4.25, magic);
     return;
   }
   if (form === 'bow') {
@@ -225,7 +238,7 @@ function coat(g, b, v) {
   const wave = Math.sin(3 * t - 0.7) + run * Math.sin(2 * v.rig.phase - 0.31),
     wind = v.rig.wind + v.rig.focus * 0.28,
     tail = -23 - wind * 14 + wave * 2.6,
-    hem = 13 - wind * 10 + Math.sin(t * 4) + 1.4 * wave;
+    hem = 13 - wind * 10 + Math.sin(t * 4) + 1.4 * wave + v.rig.trailing * 6;
   if (v.fem) {
     const flutter = Math.sin(t * 3.7) * 1.52;
     p(ramp(-15, -19, 5, 32, light, cloth, '#241434'), [
@@ -393,27 +406,27 @@ function boots(g, b, v) {
     { a, turn, fem, run, glint, trim, rig } = v;
   const leather = dye(a, 'boots', dye(a, 'legs', '#62402f'));
   const cloth = dye(a, 'legs', '#322636');
-  const stance = (a.mount ? 13.5 : fem ? 6.55 : 9.1) - turn * 1.4 + rig.spread - run * 4 * Math.abs(rig.dx);
-  const stride = Math.PI / (2 * 0.14 * 0.52);
-  const u = (rig.phase % Math.PI) / Math.PI;
-  // One stationary foot bears the weight as the other leg folds under the body.
-  // At 0.14 rad per world unit, the contact stroke travels about 21 units.
   for (const s of rig.dy * rig.step > 0 ? [-1, 1] : [1, -1]) {
-    const support = s * Math.sin(rig.phase),
-      lift = Math.max(0, -support) * run,
-      slide = run * stride * (s === (Math.floor(rig.phase / Math.PI) % 2 ? -1 : 1) ? 1 - 2 * u : -Math.cos(Math.PI * u)),
-      tuck = a.alt > 0 ? 4 + Math.sin(v.t * 2.9) * 1.2 + s * 2 : a.mount ? 3.5 + rig.saddle : 0,
-      dx = s * stance + slide * rig.dx + rig.x * 0.18 + (fem ? 1 - run : 0) - (a.alt > 0 ? tuck * 0.81 : 0),
-      dy = 18 - tuck - lift * 7.7 + slide * rig.dy * 0.54 + s * 2.3 * run * Math.abs(rig.dx) - (fem && s < 0 ? 0.85 : 0),
-      kneeX = 0.5 * (s * 7 + dx + rig.x) + 1.2 + lift * rig.dx * 6,
-      kneeY = 8 + rig.y * 0.24 - lift * 6 - tuck * 0.66,
-      hip = s * 6 + rig.x;
-    if (!a.alt && !a.mount && !a.portraitStill) oval(dx + 1, 18 + slide * rig.dy * 0.54, 8 - lift * 3, 1.9, '#0e0b2350');
-    p(cloth, [hip - 5, rig.y - 3, hip + 5, rig.y - 3, kneeX + 5, kneeY, dx + 4, dy - 3, dx - 5, dy - 4, kneeX - 5, kneeY]);
+    const { hip, kneeX, kneeY, dx, dy, ground, swing, roll } = legChain(v, s);
+    if (!a.alt && !a.mount && !a.portraitStill && !a.fallT) oval(dx + 1, ground, 8 - swing * 3, 1.9, '#0e0b2350');
+    // Rounded joints keep the folded shin and the turning boot connected even at full speed.
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(hip, rig.y - 1);
+    g.lineTo(kneeX, kneeY);
+    g.lineTo(dx, dy - 4);
+    g.strokeStyle = ink;
+    g.lineWidth = fem ? 10.8 : 12.3;
+    g.stroke();
+    g.strokeStyle = cloth;
+    g.lineWidth = fem ? 8.5 : 9.6;
+    g.stroke();
+    oval(kneeX, kneeY, 4, 3.1, '#a77c574a');
+    p('#baa88893', [kneeX - 2, kneeY - 2, kneeX + 3, kneeY - 2, kneeX + 1, kneeY], null);
     p('#fff8ce4d', [hip + 1, rig.y, kneeX + 5, kneeY, kneeX, kneeY + 1], null);
     g.save();
     g.translate(dx, dy);
-    g.rotate(lift * (0.44 - 0.32 * s * rig.step) * rig.dx + (a.alt > 0 ? 0.38 : 0));
+    g.rotate(roll);
     g.scale(s < 0 && turn < 0.65 ? -1 : 1, 1);
     const boot = ramp(-6, -12, 7, 13, glint, leather, ink);
     if (fem) {
@@ -446,7 +459,7 @@ function quiver(g, b, v) {
   g.restore();
 }
 // The preview and the game use exactly the same model, including equipped colours and race features.
-export function paintHero(g, a, time, pose, dead = false, cue = null) {
+export function paintHero(g, a, time, pose, dead = false, cue = null, award = 0, low = false) {
   const id = a.classId || 'warrior',
     [base, light, steel, glint, trim] = styles[id] || styles.warrior;
   const rig = gesture(a, time, pose, dead, cue);
@@ -491,11 +504,14 @@ export function paintHero(g, a, time, pose, dead = false, cue = null) {
   const [width, height] = bodies[v.race] || bodies.human;
   g.translate(0, 18 * (1 - height));
   g.scale(dir, height);
+  v.height = height;
+  v.breadth = width * (v.stalker ? 0.91 : 1) * (v.fem ? 0.9 : 1.04);
+  if (award & 1 && !dead) pinions(g, v, award, low);
   const wristHeight =
       -4 - rig.saddle - 1.4 * run * Math.abs(Math.sin(a.walkCycle || 0)) + rig.lift + breath * 0.55 * (1 - strike),
     glide = rig.reach;
   function sword() {
-    if (dead || a.portraitStill) return;
+    if (dead || a.portraitStill || a.fallT) return;
     g.save();
     g.translate(0, wristHeight);
     g.rotate(angle);
@@ -508,7 +524,7 @@ export function paintHero(g, a, time, pose, dead = false, cue = null) {
     g.restore();
   }
   if (!dead) {
-    if (v.warrior && a.look?.shoulders)
+    if (v.warrior && a.look?.shoulders && !(award & 1))
       for (const s of [-1, 1]) {
         g.save();
         g.scale(s, 1);
@@ -537,7 +553,7 @@ export function paintHero(g, a, time, pose, dead = false, cue = null) {
       }
     if (v.stalker || v.ranger) streamers(g, b, v);
   }
-  if (v.hemo) bloodMantle(g, b, v);
+  if (v.hemo && !(award & 1)) bloodMantle(g, b, v);
   const behind = Math.sin(angle) < -0.73 || (back && a.posedForPortrait);
   if (behind) sword();
   if (!back) {
@@ -550,7 +566,7 @@ export function paintHero(g, a, time, pose, dead = false, cue = null) {
     g.restore();
   }
   boots(g, b, v);
-  const breadth = width * (v.stalker ? 0.91 : 1) * (v.fem ? 0.9 : 1.04);
+  const breadth = v.breadth;
   g.save();
   const bodyX = rig.x + (v.fem ? -1.15 * rest : 0),
     bodyY = rig.y,
@@ -559,25 +575,29 @@ export function paintHero(g, a, time, pose, dead = false, cue = null) {
   g.translate(bodyX, bodyY);
   g.rotate(lean);
   g.scale(breadth, 1);
+  // Connect the neck and shoulder line before overlapping collars, pauldrons and the head.
+  p(v.skin, [-6, -23, 7, -23, 9, -12, -8, -12]);
   outfit(g, b, v);
   insignia(g, b, v);
 
+  const gripping = rig.twoHanded && !dead && !a.fallT;
   for (const s of [1, -1]) {
     g.save();
-    g.translate(s * 17, -10);
+    const shoulder = s * (16 - rig.yaw * (drawing || gripping ? 5 : 2.6)) + rig.hip * 0.27;
+    g.translate(shoulder, -10);
     // Inverse torso transform keeps both hands on the moving weapon even
     // for a short, broad hero strafing through a full draw.
     let hand;
-    if (s > 0 || drawing) {
-      const reach = v.bow ? (s > 0 ? v.bow.grip : v.bow.hand) : glide + 15,
+    if (s > 0 || drawing || gripping) {
+      const reach = v.bow ? (s > 0 ? v.bow.grip : v.bow.hand) : glide + (s > 0 ? 15 : -1),
         x = reach * Math.cos(angle) - bodyX,
         y = wristHeight + reach * Math.sin(angle) - bodyY;
       hand = {
-        x: (x * Math.cos(lean) + y * Math.sin(lean)) / breadth - s * 17,
+        x: (x * Math.cos(lean) + y * Math.sin(lean)) / breadth - shoulder,
         y: y * Math.cos(lean) - x * Math.sin(lean) + 10,
       };
     }
-    if (s < 0) {
+    if (s < 0 && !gripping) {
       const hip = v.fem && !v.stalker && !a.look?.offhand && !(v.warrior && a.look?.shoulders) ? rest : 0;
       const idleX = rig.freeX - 1 + hip * 7,
         idleY = 12 + breath * 1.3 + rig.freeY - hip * 3.7;
@@ -588,10 +608,8 @@ export function paintHero(g, a, time, pose, dead = false, cue = null) {
         hand.y = idleY + (hand.y - idleY) * hold - Math.sin(hold * Math.PI) * 4;
       } else hand = { x: idleX, y: idleY };
     }
-    if (s < 0) guard = { x: hand.x - 17, y: hand.y - 10 };
-    const flex = Math.sqrt(Math.max(0, 13 ** 2 - (hand.x * hand.x + hand.y * hand.y) / 4)),
-      elbowX = hand.x * 0.48 + s * flex * (drawing && s < 0 ? 0.24 : 0.64),
-      elbowY = hand.y * 0.48 + flex * (drawing && s < 0 ? 0.24 : 0.51);
+    if (s < 0) guard = { x: hand.x + shoulder, y: hand.y - 10 };
+    const { elbowX, elbowY } = elbow(hand, s, drawing, gripping);
     g.beginPath();
     g.moveTo(0, 0);
     g.lineTo(elbowX, elbowY);
@@ -636,8 +654,17 @@ export function paintHero(g, a, time, pose, dead = false, cue = null) {
     tail(g, b, v);
   }
   g.save();
-  g.translate(2 * turn, -0.8 * Math.sin(t * 3));
-  g.rotate(-step * 0.044 - 0.47 * lean + 0.09 * strike * Math.sin(face) + (v.fem ? 0.062 : -0.029) * rest + 0.015 * breath);
+  g.translate(2 * turn + 0.94 * rig.look, -0.38 * breath + 1.45 * rig.hit);
+  g.rotate(
+    -step * 0.044 -
+      0.47 * lean +
+      0.09 * strike * Math.sin(face) +
+      (v.fem ? 0.062 : -0.029) * rest +
+      0.015 * breath +
+      0.092 * rig.look -
+      0.13 * rig.hit +
+      0.08 * rig.trailing,
+  );
   const skull = (1 + (width - 1) * 0.34) * (v.fem ? 0.954 : 1.02);
   g.scale(skull / breadth, 1 + (1 - height) * 0.42);
 
@@ -653,7 +680,7 @@ export function paintHero(g, a, time, pose, dead = false, cue = null) {
     p(silver, [-5, 6, 4, 4, 7, 4, 5, 6, -4, 7], null);
     jewel(-1, -1, 3.1, c);
     g.restore();
-  } else if (v.warrior && (a.look?.offhand || a.look?.shoulders)) {
+  } else if (v.warrior && !gripping && (a.look?.offhand || a.look?.shoulders)) {
     const face = dye(a, 'offhand', v.cloth);
     g.save();
     g.translate(guard.x, guard.y);
@@ -671,11 +698,24 @@ export function paintHero(g, a, time, pose, dead = false, cue = null) {
       jewel(0, 0, 4, trim);
     }
     g.restore();
-  } else if (v.stalker) {
+  } else if (v.stalker && !a.fallT && !dead) {
     g.save();
     g.translate(guard.x, guard.y);
     g.rotate(2.98 - 4.51 * rig.second + step * 0.18 - lean);
     g.scale(0.81, -0.8);
+    if (rig.offFlash > 0.02) {
+      g.save();
+      g.globalAlpha *= rig.offFlash;
+      g.lineWidth = 5;
+      g.beginPath();
+      g.arc(0, 0, 33, -1.86, -0.27);
+      g.strokeStyle = '#cf90ff';
+      g.stroke();
+      g.lineWidth = 1.8;
+      g.strokeStyle = '#fff1ff';
+      g.stroke();
+      g.restore();
+    }
     fang(g, b, v, dye(a, 'offhand', c));
     g.restore();
   }

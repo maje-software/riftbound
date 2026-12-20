@@ -1,4 +1,8 @@
 // Guest: applying snapshots, own movement and hit checks, sending input.
+import {upper} from '../world/spans.js';
+import { readDay } from '../world/day.js';
+import { survey } from '../core/scout.js';
+import { offerVisitors } from '../ui/visitors.js';
 import { restoreScenery } from '../world/breakables.js';
 import { debugOn, dlog } from '../debug/console.js';
 import { readMagic } from '../player/abilities/hemomancer.js';
@@ -29,7 +33,7 @@ import {
 import { blood } from '../encounters/blood.js';
 import { fights } from '../encounters/fights.js';
 import { worldRevision } from './joinSeed.js';
-import { seatKey } from './seat.js';
+import { seatKey, visitorKey } from './seat.js';
 import { GUEST_ACTIONS, HAZARD_LISTS, netBadge } from './replication.js';
 import { Interp } from './sync.js';
 import { abilityMove, dash, tickPlayerTimers, updateLocalPlayer } from '../player/movement.js';
@@ -47,6 +51,7 @@ const introduce = () =>
     {
       k: 'hello',
       key: seatKey(NET.room),
+      visitor: visitorKey,
       name: localSlot.name,
       color: profile.color,
       classId: profile.classId,
@@ -103,6 +108,7 @@ export function netGuestReceive(d) {
   if (d.k === 'welcome') {
     Object.assign(NET, { joined: true, snapN: 0, snapAt: performance.now() });
     NET.myId = d.id;
+    offerVisitors(d.heroes);
     localSlot.id = d.id;
     NET.status = 'connected';
     netBadge();
@@ -115,7 +121,7 @@ export function netGuestReceive(d) {
       b.textContent = 'ENTER THE HOLLOW';
     }
     const sub = document.getElementById('sub');
-    if (sub) sub.textContent = 'CONNECTED · RIGHT CLICK MOVE · 1–5 CAST · HOLD LEFT CLICK ATTACK · SPACE DASH';
+    if (sub) sub.textContent = 'CONNECTED · RIGHT CLICK MOVE · 1–5 CAST · HOLD LEFT CLICK ATTACK · SPACE RETURN';
     return;
   }
   if (d.k === 'version') {
@@ -183,6 +189,7 @@ function netGuestApply(m) {
   state.won = m.won;
   state.ritualRetryAt = m.rr;
   if (m.sites) restoreScenery(m.sites);
+  readDay(m.sun);
   state.time = Math.abs(m.t - state.time) > 1 ? m.t : state.time + (m.t - state.time) * 0.2;
   // Players.
   const seen = new Set([localSlot.id]);
@@ -213,7 +220,8 @@ function netGuestApply(m) {
         if (first || jumped) {
           s.avatar.x = s.hostX ?? s.avatar.x;
           s.avatar.y = s.hostY ?? s.avatar.y;
-          s.avatar.alt = 0;
+          s.avatar.alt = s.avatar.fallT = s.avatar.holdFly = s.avatar.airVX = s.avatar.airVY = 0;
+          s.avatar.landing = null;
           setSupport(s.avatar, s.hostSurface);
           via.length = 0;
           state.moveTarget = null;
@@ -232,6 +240,15 @@ function netGuestApply(m) {
   if (m.me) {
     const me = localSlot,
       d = m.me;
+    if ('nextLoot' in d) state.nextLootItemId = d.nextLoot;
+    if ('nextGear' in d) state.expansionItemId = d.nextGear;
+    if ('testing' in d) {
+      NET.testing = !!d.testing;
+      if (!NET.testing) survey.debug = false;
+    }
+    if ('visitorState' in d) NET.visitorState = d.visitorState;
+    if ('recap' in d) me.recap = d.recap;
+    if (d.breakdown) me.breakdown = d.breakdown;
     if (d.sim) Object.assign(me.sim, d.sim);
     if (d.progress) me.progress = d.progress;
     if (d.skills) d.skills.forEach((k, i) => Object.assign(me.skills[i], k));
@@ -373,7 +390,7 @@ export function guestUpdate(dt) {
   if (!state.dead) {
     tickPlayerTimers(dt);
     updateLocalPlayer(dt);
-    if (isTrial(player.x, player.y, 2)) {
+    if (isTrial(player.x, player.y, 2)||upper(player.surfaceId)) {
       const last = via.at(-1);
       if (!last || last[0] !== player.x || last[1] !== player.y) via.push([player.x, player.y]);
     }
@@ -413,6 +430,8 @@ export function netGuestSend(dt) {
       ak: NET.snapN,
       al: +(a.alt || 0).toFixed(2),
       fl: !!a.flying,
+      ft: a.fallT ? +a.fallT.toFixed(3) : undefined,
+      bank: a.alt ? +(a.bank||0).toFixed(2) : undefined,
       hold: !!input.holdAttack,
       aim: { x: Math.round(aim.x), y: Math.round(aim.y) },
     },

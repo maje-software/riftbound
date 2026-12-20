@@ -81,12 +81,13 @@ export function orris(_, t, hit, act) {
   shape(brass, [-10, -23], [-12, -35], [-5, -30], [0, -42], [6, -30], [13, -35], [10, -23]);
   gem(0, 5, 6, light);
 }
-export function exotic(kind, t, gait, hit) {
+export function exotic(kind, t, gait, hit, stride) {
   const lynx = kind === 'lynx',
     boar = kind === 'boar',
     color = hit ? sky : boar ? '#aa5232' : lynx ? '#6463a7' : '#407e8d';
-  const f = t * (5 + gait * 7);
-  g.translate(0, -Math.abs(Math.sin(f)) * gait * 3);
+  const f = stride ?? t * 10;
+  const bob = (1 - Math.cos(f)) * (boar ? 1.25 : 1.82) * gait + Math.sin(t * 2.3) * (1 - gait) * 0.69;
+  g.translate(0, -bob);
   if (!boar) line(night, 6, [-15, 1], [-28, -4], [-36, -16 + Math.sin(t * 4) * 6], [-46, -11 + Math.sin(t * 4) * 8]);
   if (kind === 'glasswing') {
     g.save();
@@ -97,18 +98,23 @@ export function exotic(kind, t, gait, hit) {
   }
   for (let i = 0; i < 4; i++) {
     const x = [-19, 11, -12, 17][i],
-      a = f + i * 2.6,
-      dx = Math.cos(a) * gait * (boar ? 6 : 12),
-      foot = 20 - Math.max(0, Math.sin(a)) * 8 * gait;
-    line(night, 7, [x, 0], [x + dx * 0.4 - 3, 10], [x + dx, foot]);
-    line(i < 2 ? night : color, 4, [x, 0], [x + dx * 0.4 - 3, 10], [x + dx, foot]);
+      a = f + [0.81, 3.46, 0, 2.57][i],
+      dx = Math.sin(a) * gait * (boar ? 6 : 12),
+      up = Math.max(0, Math.cos(a)) * gait,
+      foot = 20 + bob - up * (boar ? 6 : 10) - (i < 2 ? 2 : 0);
+    const knee = [x + 0.4 * dx + Math.sign(x) * (1.7 + 3.1 * up), 9 - 3 * up];
+    const paw = [x + dx, foot];
+    line(night, 7, [x, 0], knee, paw);
+    line(i < 2 ? night : color, 4, [x, 0], knee, paw);
     oval(x + dx + 1, foot, 4, 2, brass);
   }
   oval(0, 0, 29, boar ? 17 : 13, night);
   oval(0, -1, 27, boar ? 15 : 11, color);
   if (boar) for (let i = -4; i <= 4; i++) shape('#592c38', [i * 5, -8], [i * 5 - 9, -19 - Math.cos(i) * 4], [i * 5 + 5, -9]);
   if (lynx) for (let i = -3; i <= 3; i++) oval(i * 6, 3, 2, 3, '#27224e', 0.5);
-  g.translate(22, -7 + Math.cos(t * 3) * 1.5);
+  g.save();
+  g.translate(22, -7 + Math.cos(t * 3) * 1.5 + Math.sin(f - 0.5) * 2 * gait);
+  g.rotate(-0.09 * Math.sin(f) * gait);
   for (const d of [-1, 1]) shape(night, [d * 11, 2], [d * 14, -19], [0, -6]);
   oval(1, 0, 14, 12, night);
   oval(2, 0, 12, 10, color);
@@ -116,10 +122,11 @@ export function exotic(kind, t, gait, hit) {
   if (boar) shape(sky, [5, 6], [17, 8], [23, -7], [15, 2]);
   oval(6, -4, 4, 2, boar ? brass : teal);
   gem(-4, -5, 4, brass);
-  g.translate(-22, 6);
+  g.restore();
   line(night, 6, [-11, -9], [-9, 10], [5, 11], [11, -10]);
   line(brass, 2, [-11, -9], [-9, 10], [5, 11], [11, -10]);
   gem(0, 9, 4, teal);
+  return bob;
 }
 export function observatory(t) {
   if (cam.x > 12500 || cam.x + W < 8900 || cam.y > 8050 || cam.y + H < 6610) return;

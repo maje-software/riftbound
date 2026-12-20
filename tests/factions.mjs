@@ -233,7 +233,8 @@ async function solo() {
       return false;
     };
     out.closed = P.people.filter((p) => !reach(p)).map((p) => p.id);
-    out.shops = Object.keys(P.VENDORS).filter((v) => !P.people.some((p) => p.vendor === v));
+    // Travelling stalls have a live world encounter instead of a permanent NPC. Exercise both in crossroads.mjs.
+    out.shops = Object.keys(P.VENDORS).filter((v) => !P.VENDORS[v].travelling && !P.people.some((p) => p.vendor === v));
     // Both stories and everything on the roads.
     const all = P.quests.BOOK,
       run = (list) => list.filter((q) => T.quest(q)).length;

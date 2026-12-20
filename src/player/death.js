@@ -96,7 +96,13 @@ export function returnStone() {
   const distance = (w) => Math.hypot(w.x - pos.x, w.y - pos.y);
   return eligible.sort((a, b) => distance(a) - distance(b))[0] || respawnPoint;
 }
+function clearFall() {
+  curSlot.lastHits = [];
+  curSlot.blockedCast = null;
+  player.parryUntil = player.riposteUntil = player.ambushRest = 0;
+}
 function resetPlayerAtSpawn() {
+  clearFall();
   resetCrimson();
   endField();
   if (curSlot.remote) player.tp = (player.tp || 0) + 1; // tells a network guest to accept this teleport
@@ -112,6 +118,8 @@ function resetPlayerAtSpawn() {
   player.y = home.y;
   setSupport(player);
   player.flying = false;
+  player.fallT = player.edgeT = player.holdFly = player.airVX = player.airVY = player.bank = 0;
+  player.landing = null;
   player.holdFly = 0;
   player.hp = player.max;
   player.energy = 100;
@@ -156,6 +164,7 @@ export function updateDowned(dt) {
     state.deathSequence = false;
     state.deathAge = 0;
     state.reviveProgress = 0;
+    clearFall();
     player.hp = Math.round(player.max * 0.3);
     player.inv = 2;
     toast('REVIVED');
@@ -166,6 +175,12 @@ export function updateDowned(dt) {
 }
 export function endScreen() {
   if (state.deathSequence) return;
+  curSlot.recap = {
+    at: state.time,
+    hits: (curSlot.lastHits || []).map(h => ({ ...h })),
+    home: returnStone().name || 'Emberwatch',
+    cast: state.time - curSlot.blockedCast?.at < 6 ? curSlot.blockedCast.reason : null,
+  };
   state.deathSequence = true;
   state.dead = true;
   player.hp = 0;
@@ -174,7 +189,7 @@ export function endScreen() {
   state.deathAge = 0;
   setShake(10);
   // Co-op: while a teammate is alive you are only down and can be revived.
-  if (alivePlayers().length > 0) {
+  if (!player.fallT && alivePlayers().length > 0) {
     state.downed = true;
     state.downedAge = 0;
     state.reviveProgress = 0;

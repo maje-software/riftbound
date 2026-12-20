@@ -207,7 +207,7 @@ export function setupAtelier(root, profile, save, traits) {
   }
   accept.onclick = () => showPage(true, true);
   back.onclick = () => {
-    if (resumed) location.href = location.pathname;
+    if (resumed) location.href = resumed.visitor ? location.href : location.pathname;
     else showPage(false, true);
   };
   name.addEventListener('keydown', (e) => {

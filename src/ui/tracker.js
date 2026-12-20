@@ -46,7 +46,7 @@ export function chartTarget(o) {
     here = pocketAt(player.x, player.y) === 'tide';
   if (wreck(player) && !wreck(o)) return { ...landing, name: 'Skiff to Bellhaven' };
   if (here && !away) return { ...dock, name: 'Ferry to Saltwind' };
-  if (!here && !pocketAt(player.x, player.y) && layerOf(player.y) === 'ground' && ferries.length === 2) {
+  if (!here && !pocketAt(player.x, player.y) && layerOf(player.y) === 'ground' && ferries.length >= 2) {
     const island = (a) => onIsle(a.x, a.y)?.id === 'isle';
     if (island(player) && !island(o)) return { x: ferries[0].x, y: ferries[0].y, name: 'Ferry to the mainland' };
     if (!island(player) && island(o)) return { x: ferries[1].x, y: ferries[1].y, name: 'Ferry to Gullrest' };

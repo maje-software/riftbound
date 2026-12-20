@@ -1,0 +1,197 @@
+// Display-only inertia, anatomical posture and leg chains, sampled independently for each on-screen actor.
+import { supportHeight } from '../core/projection.js';
+const memory = new WeakMap();
+const sat = (x) => Math.max(0, Math.min(1, x));
+const clip = (x, r) => Math.max(-r, Math.min(r, x));
+const smooth = (t) => sat(t) ** 2 * (3 - 2 * sat(t));
+const mix = (x, y, f) => x + (y - x) * f;
+const arc = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// Stride buoyancy, pitch, stance width, breathing rate, side-to-side weight transfer.
+const profiles = {
+  human: [1, 0, 0, 2.59, 1.25],
+  sylvan: [0.87, -0.041, -0.53, 2.17, 0.89],
+  dreadborn: [1.04, 0.075, 1.08, 2.44, 1.42],
+  tidekin: [0.74, -0.025, -0.2, 2.11, 1.65],
+  vulpin: [1.31, 0.07, 0.21, 3.38, 1.13],
+  stonekin: [0.72, 0.056, 1.48, 2.29, 1.93],
+};
+export function movement(a, t, face, aiming, portrait) {
+  const last = memory.get(a);
+  if (last?.time === t && last.tp === a.tp && !portrait) return last;
+  const dt = last ? t - last.time : 0;
+  const x = a.x - last?.x,
+    y = a.y - last?.y,
+    d = Math.hypot(x, y);
+  const linked = !portrait && dt > 0 && dt < 0.24 && a.tp === last.tp && d < 135;
+  const smoothTime = (rate) => 1 - Math.exp(-dt * rate);
+  const velocity = linked && d > 0.015;
+  const targetX = velocity ? x / d : Math.cos(face),
+    targetY = velocity ? y / d : Math.sin(face);
+  const dx = linked ? mix(last.dx, targetX, velocity ? smoothTime(23) : 0) : targetX,
+    dy = linked ? mix(last.dy, targetY, velocity ? smoothTime(23) : 0) : targetY;
+  // A planted foot keeps its world-space direction while the head tracks the cursor.
+  const turn = linked ? clip(arc(face - last.face), 1) : 0;
+  const head = linked && !aiming ? last.face + arc(face - last.face) * smoothTime(23) : face;
+  const nose = Math.cos(head);
+  const dir = linked && Math.abs(nose) < 0.09 && !aiming ? last.dir : nose < 0 ? -1 : 1;
+  const loss = linked ? Math.max(0, last.hp - a.hp) : 0;
+  const hitAt = loss ? t : linked ? last.hitAt : -10;
+  const hitAge = t - hitAt;
+  const hit = hitAge >= 0.192 ? 0 : Math.sin(Math.PI * smooth((hitAge + 0.028) / 0.22)) * (1 - 0.7 * sat(hitAge / 0.19));
+  const speed = a.walkBlend || 0;
+  const bank = linked ? mix(last.bank, clip(0.3 * (dx * 0.5 + turn * speed), 0.34), smoothTime(7)) : dx * 0.09;
+  const glide = linked ? mix(last.glide, !a.flying || (speed > 0.55 && Math.abs(turn) < 0.12) ? 1 : 0, smoothTime(4)) : 0;
+  const dash = linked ? mix(last.dash, a.dash > 0 ? 1 : 0, smoothTime(a.dash > 0 ? 55 : 24)) : a.dash > 0 ? 1 : 0;
+  const shove = linked && hitAge < 0.17 && !a.dash ? sat((d / dt - 330) / 260) : 0;
+  const stagger = linked ? Math.max(shove, last.stagger * Math.exp(-dt * 14)) : 0;
+  const push = linked ? clip(((speed - last.speed) * 0.075) / dt, 0.82) : 0;
+  const inertia = linked ? mix(last.inertia, push, smoothTime(13)) : 0;
+  const trailing = linked ? mix(last.trailing, clip(-inertia + turn + last.hit * 0.67, 0.94), smoothTime(10)) : 0;
+  const m = {
+    x: a.x,
+    y: a.y,
+    time: t,
+    tp: a.tp,
+    face: head,
+    dir,
+    dx,
+    dy,
+    hp: a.hp,
+    hitAt,
+    hit,
+    glide,
+    bank,
+    speed,
+    inertia,
+    trailing,
+    dash,
+    stagger,
+  };
+  if (!portrait) memory.set(a, m);
+  return m;
+}
+
+export function balance(a, t, r, m, dead, portrait) {
+  const [bounce, pitch, stance, tempo, weight] = profiles[a.raceId] || profiles.human;
+  const fem = a.bodyId === 'female';
+  const light = fem ? 0.93 : 1;
+  const breathe = Math.sin(t * tempo * (fem ? 1.07 : 1));
+  const flight = smooth((a.alt || 0) / 0.62);
+  const falling = smooth((a.fallT || 0) / 0.17);
+  const speed = r.run;
+  const cycle = r.phase;
+  const shift = Math.sin(cycle - 0.35) * speed;
+  const look = portrait || dead ? 0 : Math.sin(t * 1.32 + 0.9) * Math.sin(t * 0.74) ** 6 * r.rest;
+  // Movement of the hips leads the turn, shoulder and cloak by several frames.
+  r.breath = breathe;
+  r.flight = flight;
+  r.glide = m.glide;
+  r.fall = falling;
+  r.bank = m.bank * flight * r.dir;
+  r.hit = dead ? 0 : m.hit;
+  r.trailing = m.trailing * r.dir;
+  r.look = look;
+  r.yaw = portrait ? 0 : Math.abs(Math.cos(r.face));
+  r.wind += flight * 0.54 + r.trailing * 0.32 + falling * 0.35;
+  r.stance = stance + (a.classId === 'warrior' ? 1.7 : a.classId === 'mage' ? -0.47 : 0);
+  r.hip = shift * weight * (fem ? 1.09 : 0.87);
+  const recoil = r.hit * light;
+  const ready = a.classId === 'necromancer' ? 0.076 : a.classId === 'mage' ? -0.04 : a.classId === 'hemomancer' ? -0.02 : 0;
+  r.x += r.hip * 0.72 + m.inertia * r.dx * 2.15 - recoil * 6 + look * 1.5;
+  r.y +=
+    (1 - bounce) * speed * (0.9 - 1.62 * Math.cos(2 * cycle - 0.74)) +
+    recoil * 4.5 -
+    flight * Math.sin(t * 7.4) * 1.8 +
+    falling * 2;
+  r.lean +=
+    pitch * light +
+    ready +
+    shift * 0.049 +
+    m.inertia * 0.127 * r.dx -
+    recoil * 0.26 +
+    0.17 * flight * r.dx +
+    r.bank * 0.56 -
+    0.16 * falling;
+  // A dash plants a lead foot and sweeps the trailing leg back, instead of
+  // cycling three full running strides during the 170 ms impulse.
+  r.dash = dead || portrait || falling ? 0 : m.dash;
+  r.stagger = dead || portrait || falling ? 0 : m.stagger;
+  r.lean += r.dash * (0.36 * r.dx + 0.051) - r.stagger * 0.27;
+  r.wind += r.dash * 0.87;
+  r.x += r.dash * 4 * r.dx - r.stagger * 4;
+  r.y += r.dash * 4 - r.stagger * 3.6;
+  r.freeX -= r.dash * 7 * r.dx;
+  r.freeY -= flight * 3 + recoil * 4 + r.stagger * 6;
+  if (falling) {
+    r.freeX = mix(r.freeX, -17 + Math.sin(t * 16) * 3, falling);
+    r.freeY = mix(r.freeY, -22 + Math.cos(t * 17) * 6, falling);
+    r.lift = mix(r.lift, -17 + Math.sin(t * 19) * 4, falling);
+    r.reach = mix(r.reach, 14, falling);
+    r.angle = mix(r.angle, -0.31 + 0.25 * Math.sin(t * 9), falling);
+  }
+  if (dead) {
+    r.x = 0;
+    r.y = 4;
+    r.lean = 0.24;
+    r.freeX = 6;
+    r.freeY = -3;
+    r.angle = 0.8;
+    r.look = 0;
+  }
+  return r;
+}
+// Contact distance is tied to the simulation's walk cycle, also used for the footfall audio.
+const contact = Math.PI / (2 * 0.14 * 0.52);
+export function legChain(v, s) {
+  const { a, rig: r, fem, turn } = v;
+  const run = r.run,
+    phase = r.phase;
+  const swing = Math.max(0, -s * Math.sin(phase)) * run;
+  const u = (phase % Math.PI) / Math.PI;
+  const planted = s === (Math.floor(phase / Math.PI) % 2 ? -1 : 1);
+  // The planted boot sweeps back at the world's exact speed. Toe-off shortens the
+  // stride at the extremes, where a straight contact stroke would hyperextend a knee.
+  const sweep = contact * (1 - 2 * u);
+  const heel = Math.sign(sweep) * Math.min(Math.abs(sweep), 11 + 4 * Math.tanh((Math.abs(sweep) - 11) / 4));
+  const stride = run * (planted ? heel : -15 * Math.cos(Math.PI * u));
+  const stance = (a.mount ? 13.5 : fem ? 6.55 : 9.1) + r.stance - turn * 1.4 + r.spread - run * 4 * Math.abs(r.dx);
+  const tuck =
+    r.flight * (4 + Math.sin(v.t * 2.9) * 1.2 + s * 2) + r.fall * (5 + s * Math.cos(v.t * 12) * 5) + (a.mount ? 3.5 : 0);
+  const dx =
+    s * stance +
+    (stride + 10 * r.dash * s) * r.dx +
+    (fem ? 1 - run : 0) -
+    tuck * 0.78 * r.flight +
+    s * r.fall * 6 +
+    r.stagger * 3;
+  const forward = stride * r.dy * 0.57 + s * 2.3 * run * Math.abs(r.dx);
+  let grade = 0;
+  if (!a.alt && !a.mount && !r.fall && Number.isFinite(a.x + a.y + a.z)) {
+    const z = supportHeight({ x: a.x + dx * r.dir, y: a.y + forward, surfaceId: a.surfaceId });
+    // Boots must never snap down onto the floor below a bridge or into a chasm at a ledge.
+    if (Math.abs(a.z - z) < 11) grade = clip((a.z - z) / v.height, 5.5);
+  }
+  const ground = 18 + forward + grade;
+  const dy =
+    ground - tuck - swing * (fem ? 7.3 : 8.2) - (fem && s < 0 ? 0.85 : 0) - r.dash * (4 - 3 * s) - r.stagger * (4 + 2 * s);
+  const hip = s * 6 * v.breadth + r.x + 0.33 * r.hip;
+  const thigh = dy - r.y - 4;
+  const bend = Math.sqrt(Math.max(0, 11.2 ** 2 - (thigh * thigh + (dx - hip) ** 2) * 0.25));
+  const kneeX = (hip + dx) * 0.5 + bend * (0.18 + 0.31 * turn + 0.47 * swing) + 1.8 * swing * r.dx;
+  const kneeY = r.y + 0.49 * thigh - 1.9 * swing + bend * (hip - dx) * 0.025;
+  const roll = swing * (0.51 - 0.3 * s * r.step) * r.dx + 0.35 * r.flight + 0.48 * r.fall * s + clip(grade * 0.032 * s, 0.15);
+  return { hip, kneeX, kneeY, dx, dy, ground, swing, roll };
+}
+// Project a two-segment chain into screen space. Flexion is foreshortened toward the camera.
+export function elbow(hand, side, drawing, grip) {
+  const { x, y } = hand;
+  const span = Math.hypot(x, y);
+  const flex = Math.sqrt(Math.max(0, 13.5 ** 2 - span ** 2 * 0.25));
+  const palm = side < 0 && (drawing || grip);
+  const away = Math.max(span, 5);
+  const k = palm ? 0.38 : 0.8;
+  return {
+    elbowX: x * 0.5 + side * k * flex * (0.56 + (0.44 * y) / away),
+    elbowY: y * 0.5 + k * flex * (0.53 - (0.46 * side * x) / away),
+  };
+}

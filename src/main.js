@@ -1,4 +1,5 @@
 // Entry point: builds the world in order, then starts the loop.
+import { setupVisitors } from './save/visitors.js';
 import { setupBreakables } from './world/breakables.js';
 import { setupReach } from './enemies/rares.js';
 import { setupPasses } from './world/passes.js';
@@ -150,6 +151,7 @@ setupOrigins();
 setupPrologue(profile);
 applyProfile();
 for (const s of slots) if (s.bot) s.color = PLAYER_COLORS[freeColor(s.id - 1, s)];
+setupVisitors();
 netStart();
 
 // Go.

@@ -9,7 +9,7 @@ export const mage = [
       life: 1.3,
       r: 10,
       splash: 62,
-      damage: player.shotDamage + tal[0] * 7 + tal[2] * 5,
+      damage: (player.shotDamage + tal[0] * 7 + tal[2] * 5) * 1.24,
       skill: 0,
       ...(scenery ? { site: scenery.id, homing: 0 } : {}),
       bloodBlade: player.bloodWeapon,
@@ -27,7 +27,7 @@ export const mage = [
   function meteor({ tal, power, at }) {
     addZone('meteor', at.x, at.y, 150 + tal[2] * 18, 4 + tal[0], {
       delay: 0.85,
-      damage: (48 + tal[1] * 15) * power,
+      damage: (64 + tal[1] * 15) * power,
       burn: (9 + tal[1] * 3) * power,
     });
   },

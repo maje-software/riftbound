@@ -1,4 +1,5 @@
 // The list of all bosses and events. The rest of the game only knows them through this list.
+import { roadFight } from './roadwatch.js';
 import { tideFight } from './tide.js';
 import { belfryFight } from './belfry.js';
 import { warrenFight } from './warren.js';
@@ -46,6 +47,7 @@ export function fights() {
     warrenFight,
     mawFight,
     talkFight,
+    roadFight,
     bloodFight,
     ritualFight,
     arenaFight,

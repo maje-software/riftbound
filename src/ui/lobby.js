@@ -235,7 +235,7 @@ export function setupLobby() {
     document.getElementById('start').after(back);
     return;
   }
-  lobbyStartButton(true, terrainLab ? 'TEST WAYFINDER' : 'PLAY SOLO');
+  lobbyStartButton(true, terrainLab ? 'TEST LIVING WORLD' : 'PLAY SOLO');
   const d = readSlot();
   if (d && !NET_PARAMS.has('resume')) {
     const resume = document.createElement('button');
@@ -256,7 +256,7 @@ export function setupLobby() {
     const note = document.createElement('small');
     note.className = 'offlineNote';
     note.textContent = terrainLab
-      ? 'F6 targets  ·  F7 tour  ·  F8 survey  ·  F9 duel  ·  Separate save'
+      ? 'F6 targets  ·  F7 tour  ·  F8 survey  ·  F9 duel  ·  F10 wings  ·  Separate save'
       : 'Single player  ·  Each race has its own homeland';
     document.getElementById('start').after(note);
     return;

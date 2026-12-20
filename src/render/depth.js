@@ -1,5 +1,7 @@
 // One depth-sorted pass for all upright scenery on the ground (trees, wild decor, mountains, Emberwatch's houses…):
-import {shelfZ} from '../world/scarps.js';
+import { canopyLife } from './townsfolk.js';
+import { shadowPass } from './sunlight.js';
+import { shelfZ } from '../world/scarps.js';
 // whatever stands lower on the screen (a larger y at its foot) is drawn over what stands behind it, whatever kind it is.
 // A source registers once, in its setup…(): depthSource((add) => { for each thing in view: add(footY, paint, thing) }).
 // paint(thing) draws it. People, creatures and players are drawn after this pass, so they are always on top.
@@ -27,12 +29,19 @@ export function drawDepth() {
   count = 0;
   for (const fn of sources) fn(add);
   const list = items.slice(0, count).sort(byFoot);
-  for (const [footY, paint, thing] of list) {
+  for (const item of list) {
+    const x = item[2]?.x,
+      y = item[0];
+    item[4] = Number.isFinite(x) ? shelfZ(x, y, landZ(x, y)) : 0;
+  }
+  shadowPass(list);
+  for (const [, paint, thing, , z] of list) {
     ctx.save();
-    if (Number.isFinite(thing?.x)) ctx.translate(0, -shelfZ(thing.x,footY,landZ(thing.x, footY)));
+    if (z) ctx.translate(0, -z);
     paint(thing);
     ctx.restore();
   }
+  canopyLife(list);
   for (let i = 0; i < count; i++) items[i][2] = null; // don't hold on to things that were removed
 }
 

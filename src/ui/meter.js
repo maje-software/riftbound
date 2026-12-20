@@ -1,12 +1,33 @@
 // Party damage including pets and periodic effects, measured between first and last successful hits.
 import { localSlot, slots, state } from '../core/state.js';
 import { prettyKey } from './bindings.js';
-let lastKey = '';
+let lastKey = '',
+  details = false;
+const labels = { pet: 'Companions', dot: 'Poison & bleed', ult: 'Ultimate', counter: 'Riposte', other: 'Other' };
+function toggle(event) {
+  event.stopPropagation();
+  details = !details;
+  lastKey = '';
+}
 export function refreshMeter(settings) {
   const box = document.getElementById('damageMeter');
   const roster = slots.filter((s) => s.avatar.combatTotal > 0);
   box.hidden = !settings.meter || !state.started;
   if (box.hidden) return;
+  if (!box.onclick) {
+    box.title = 'Click for your damage by ability';
+    box.setAttribute('role', 'button');
+    box.tabIndex = 0;
+    box.onclick = toggle;
+    box.onpointerdown = (e) => e.stopPropagation();
+    box.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        toggle(e);
+      }
+    };
+  }
+  box.setAttribute('aria-expanded', String(details && roster.length > 0));
   if (!roster.length) {
     if (lastKey !== 'idle') {
       lastKey = 'idle';
@@ -24,7 +45,8 @@ export function refreshMeter(settings) {
   if (key === lastKey) return;
   lastKey = key;
   const title = document.createElement('header');
-  title.textContent = (finished ? 'Last fight' : 'Damage') + '  ·  ' + seconds.toFixed(1) + 's  ·  ' + prettyKey('y');
+  title.textContent =
+    (details ? '▾ ' : '▸ ') + (finished ? 'Last fight' : 'Damage') + '  ·  ' + seconds.toFixed(1) + 's  ·  ' + prettyKey('y');
   box.replaceChildren(title);
   for (const s of team) {
     const row = document.createElement('div'),
@@ -35,6 +57,21 @@ export function refreshMeter(settings) {
     amount.textContent = Math.round(total) + '  ·  ' + (total / seconds).toFixed(1) + ' DPS';
     row.style.setProperty('--share', (100 * total) / team[0].avatar.combatTotal + '%');
     row.classList.toggle('mine', s === localSlot);
+    row.append(name, amount);
+    box.append(row);
+  }
+  if (!details || !team.includes(localSlot)) return;
+  const entries = Object.entries(localSlot.breakdown || {}).sort((a, b) => b[1] - a[1]);
+  for (const [id, dmg] of entries) {
+    const row = document.createElement('div'),
+      name = document.createElement('span'),
+      amount = document.createElement('b');
+    row.className = 'skillDamage';
+    const share = Math.round((dmg * 100) / localSlot.avatar.combatTotal);
+    row.style.setProperty('--share', share + '%');
+    name.textContent = labels[id] || localSlot.skills[id]?.name || 'Other';
+    amount.textContent = Math.round(dmg) + ' · ' + share + '%';
+    row.title = name.textContent + ' · ' + (dmg / seconds).toFixed(1) + ' DPS';
     row.append(name, amount);
     box.append(row);
   }

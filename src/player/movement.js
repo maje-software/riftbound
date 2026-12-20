@@ -1,4 +1,6 @@
 // Own player: timers, walking, dash, Riftstep, held attack.
+import { riskyDeck } from '../world/faults.js';
+import {falling,ledgeRisk} from './precipice.js';
 import { pickGround } from '../core/projection.js';
 import { syncSupport, recordStep, terrainZ } from '../world/elevation.js';
 import { clearControls } from '../core/actions.js';
@@ -47,8 +49,18 @@ export function abilityMove(dx, dy) {
       }
     }
   }
-  const distance = base * ({ shadowstalker: 1.3, mage: 1.15, necromancer: 1, ranger: 1.2 }[player.classId] ?? 1.55),
-    startX = player.x,
+  let distance = base * ({ shadowstalker: 1.3, mage: 1.15, necromancer: 1, ranger: 1.2 }[player.classId] ?? 1.55);
+  // Stop a targeted charge in weapon range. A free charge still crosses open terrain.
+  if (player.classId === 'warrior') {
+    const foe = foeAtCursor(distance + 45);
+    if (foe) {
+      const x = foe.x - player.x, y = foe.y - player.y;
+      const along = x * dx + y * dy;
+      if (along > 0 && Math.abs(x * dy - y * dx) < (foe.r || 18) + 24)
+        distance = Math.min(distance, Math.max(0, along - (foe.r || 18) - 22));
+    }
+  }
+  const startX = player.x,
     startY = player.y;
   for (let n = 1; n <= 10; n++) {
     const x = clamp(startX + (dx * distance * n) / 10, player.r, world.w - player.r),
@@ -65,7 +77,7 @@ export function dash(allowSkip = true) {
     }
     return;
   }
-  if (player.dashCd > 0 || player.energy < 12 || player.alt > 0) return;
+  if (player.fallT || player.dashCd > 0 || player.energy < 12 || player.alt > 0) return;
   player.energy -= 12;
   gameSfx('dash');
   player.dash = PLAYER_DASH_DURATION;
@@ -156,6 +168,7 @@ function stayCaged() {
 }
 export function updateLocalPlayer(dt) {
   if (state.talentsPaused || state.shopOpen) return;
+  if (falling(dt)) return;
   let mx =
       (state.input.keys.d || state.input.keys.arrowright ? 1 : 0) - (state.input.keys.a || state.input.keys.arrowleft ? 1 : 0),
     my = (state.input.keys.s || state.input.keys.arrowdown ? 1 : 0) - (state.input.keys.w || state.input.keys.arrowup ? 1 : 0);
@@ -200,6 +213,7 @@ export function updateLocalPlayer(dt) {
     }
     const dx = player.dashX ?? Math.cos(player.face),
       dy = player.dashY ?? Math.sin(player.face);
+    if(ledgeRisk(dt,dx,dy,true))return;
     moveEntity(player, dx * PLAYER_DASH_SPEED * dashDt, dy * PLAYER_DASH_SPEED * dashDt);
     player.dash = Math.max(0, player.dash - dashDt);
   }
@@ -231,7 +245,11 @@ export function updateLocalPlayer(dt) {
       speed *= (1 - 0.32 * grade) / Math.sqrt(1 + grade * grade);
     }
     const step = speed * walkDt;
-    if (step > 0) moveEntity(player, mx * step, my * step);
+    // Refuse to route a click onto missing planks. Let someone already on them run off.
+    if (state.moveTarget && !keyboardMoving &&
+        riskyDeck(player.x + mx * step, player.y + my * step, state.time) &&
+        !riskyDeck(player.x, player.y, state.time)) state.moveTarget = null;
+    else if (step > 0) moveEntity(player, mx * step, my * step);
     if (state.moveTarget && player.surfaceId && player.x === bloodPX && player.y === bloodPY) state.moveTarget = null;
     if (state.moveTarget && !keyboardMoving) {
       // Stop the click-to-move command if an obstacle blocks progress.
@@ -239,6 +257,7 @@ export function updateLocalPlayer(dt) {
       if (remaining < 7) state.moveTarget = null;
     }
   }
+  if(ledgeRisk(dt,keyboardMoving?mx:0,keyboardMoving?my:0))return;
   stayCaged();
   syncSupport(player);
   const walked = Math.hypot(player.x - bloodPX, player.y - bloodPY);

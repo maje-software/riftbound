@@ -111,6 +111,10 @@ const PAGES = {
         'Speak to the camp elder, or to Warden Hale in Emberwatch. Each race has its own starting camp. Open the atlas with ' + key('m') + '. Click the minimap to scout, press Space to return or ' + key('reveal') + ' to temporarily see the land. Use Find a landmark to pin a route. Shift + left click on either map is a debug teleport.',
       ) +
       article(
+        'After sunset',
+        'Read the time on the minimap. From 19:30 until 06:00, some prowlers and stalkers sleep until you approach or hurt them. Look for Bram’s night market, the lantern thieves at the alarm bell and Nightglass on a moonlit hunt. The host sets the length of a day in Options. A day normally lasts one hour.',
+      ) +
+      article(
         'The barley field',
         'Choose Prologue on the title screen to replay the story. Space pauses, the arrow keys change scenes, N toggles sound and Escape skips. Find Sorrel in Hearthmere to hear the case for each banner.',
       ) +
@@ -416,7 +420,8 @@ const PAGES = {
         [keys(['1', '2', '3', '4', '5']), 'Abilities'],
         [keys(['v', 'u', 'tab']), 'Specialisation · Ultimate · Cycle healing target'],
         [key('x'), 'Use a Legendary weapon attack'],
-        [key(' '), 'Dash. Hold to fly once unlocked. Advance dialogue.'],
+        [key(' '), 'Tap to dash or return the camera. Hold for low flight with wings. Release to land. Spread wings quickly to recover from a fall.'],
+        [key('6'), 'Hold to climb through the cloud deck into Skyreach. Keep flying or release above an island to land.'],
         [key('e'), 'Talk, take, open, enter'],
         [key('z'), 'Mount'],
         [key('r'), 'Use a healing potion. Restores up to 30 vitality.'],

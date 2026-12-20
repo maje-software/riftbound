@@ -1,11 +1,33 @@
 RIFTBOUND
-WAYFINDER
+LIVING WORLD
 
-Extract the entire ZIP before playing. WAYFINDER.md covers the QA update.
+Extract the entire ZIP before playing. Read LIVING-WORLD.md for this update.
+The Ancient One awards wings. Hold Space to fly and release to glide down.
+Tap Space for a dash or to return the scouting camera to your hero. Hold 6
+to climb into Skyreach. Options lets you change both bindings.
+
+Enter Sunbell Arcade from the west to cross it. Follow the lane from the
+south to walk beneath it. Watch your footing on flashing planks. Hold Space
+as soon as you slip with wings to recover before the darkness takes you.
+
+CROSSROADS.md covers the earlier campaign and combat changes.
 Read CHASMS.md for the tour,
 crossings and technical notes. WILDFIRE.md covers the earlier combat update.
 
+ON THE ROAD
+
+Finish your first homeland quest for a class weapon. Equip it from your bag.
+Look for a striped cart and an alarm bell on the road. E trades at the cart
+or starts three defence waves at the bell. When a skull appears instead,
+track the Tollkeeper. Your first victory earns a ring. Attune a new
+waystone in person to earn a compass for your trinket slot.
+
 COMBAT
+
+Click the damage meter to see which skills dealt your damage. Press Escape
+to reopen the last death recap. On Warrior, use Second Wind just before a
+hit and land Cleave within four seconds to counter. A successful Charge
+also readies a circular finisher.
 
 Choose Warrior and hold left mouse for three swings. The last one hits all
 around you. As Shadowstalker, vanish, attack up close and spend five Edges
@@ -14,8 +36,11 @@ trunk and strike it or press I to light it. Step through after it falls.
 
 TERRAIN TOUR
 
-Open Riftbound-Wayfinder-Lab.html. Choose a race and class, click Accept,
-then Test Wayfinder. This offline build saves separately. Press F6 to place or
+Press F10 in the Lab to unlock preview wings and cycle through 15 new
+locations. In Options use Lab time to preview dawn, sunset or night.
+
+Open Riftbound-Living-World-Lab.html. Choose a race and class, click Accept,
+then Test Living World. This offline build saves separately. Press F6 to place or
 clear practice targets. Press F7 in the field to cycle from the river through
 three bridges, three abyss lifts, the shadowlands, hills and cities.
 At F7 stops 4 to 6, press E beside the lamp to descend into the Underroads.
@@ -31,7 +56,7 @@ minimap gives your height in metres when no map pin is active.
 
 SOLO
 
-Open Riftbound-Wayfinder-Solo.html in a desktop browser. All art, audio and game code
+Open Riftbound-Living-World-Solo.html in a desktop browser. All art, audio and game code
 are inside the file. You can play without an internet connection or Node.js.
 
 CO-OP WITH UP TO FOUR PLAYERS
@@ -68,7 +93,8 @@ Continue lets you restyle your existing character and keep their equipment.
 
 Press M and use Find a landmark to pin your route. For testing, Shift + left
 click on either map jumps your character to clear ground on that chart.
-Guests can jump too. Use this build with people you trust.
+These shortcuts and K and L start disabled in hosted games. The host
+can enable Room testing in Options for everyone. Use a trusted group.
 
 Try the bells south of the Bone Market, the skiff south of Bellhaven,
 or the eight-gate race on the east terrace of the Skyreach Sanctum.
@@ -114,7 +140,10 @@ To help a fallen teammate, stand close to them for two seconds.
 SAVES
 
 The local campaign belongs to the solo player or host. Guests can reconnect
-while the room is active. Saves are tied to a browser profile and location.
+while the room is active. In a later room, choose a returning hero at the
+top of the race panel. Both players need the same host, browser profiles
+and site addresses. The host stores guest heroes separately. As a guest,
+use Options and Export Solo Copy to keep an independent backup.
 The game saves about every 15 seconds during play. It also tries to save
 when you hide or leave the page. You can save from the Escape menu.
 

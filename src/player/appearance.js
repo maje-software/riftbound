@@ -50,3 +50,8 @@ export function appearance(a) {
     mark: part(style, 'mark'),
   };
 }
+
+// Authoritative achievement flags for the Matriarch's gift and its two cosmetic trims.
+export function wingSigil(p) {
+  return (p.skyborne ? 1 : 0) | (p.relayBest ? 2 : 0) | (p.choir ? 4 : 0);
+}

@@ -64,8 +64,7 @@ const HORSES = {
 export function paintHorse(kind, t, gait, hit, stride) {
   gait = Math.min(1, gait);
   if (['glasswing', 'boar', 'lynx'].includes(kind)) {
-    exotic(kind, t, gait, hit);
-    return Math.abs(Math.sin(t * (5 + gait * 7))) * gait * 3;
+    return exotic(kind, t, gait, hit, stride);
   }
   const c = HORSES[kind],
     coat = hit ? '#fff' : c.coat,
@@ -164,7 +163,9 @@ export function paintHorse(kind, t, gait, hit, stride) {
     oval(hx + 2, hy - 1, 3, 3, '#101818');
   }
   shape(c.bear ? c.dark : coat, [hx - 6, hy - 4], [hx - 5, hy - 14], [hx - 1, hy - 5]);
-  glowing(c.fire || '#0000', c.fire ? 8 : 0, () => oval(hx + 2.4, hy - 1, 1.7, 1.7, c.eye));
+  const lid = !c.bone && !gait && Math.cos(t * 1.59 + hx) > 0.996;
+  if (lid) line('#201927', 1.4, [hx, hy - 1], [hx + 4, hy - 1]);
+  else glowing(c.fire || '#0000', c.fire ? 8 : 0, () => oval(hx + 2.4, hy - 1, 1.7, 1.7, c.eye));
   if (c.cow) line('#e8dcc0', 2.6, [hx - 2, hy - 6], [hx + 4, hy - 14]);
   if (c.antlers)
     glowing(c.antlers, 9, () => {

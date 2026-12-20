@@ -1,4 +1,6 @@
 // Where the camera stands for a player, and moving it there.
+import {liftOf} from '../world/air.js';
+import {upper} from '../world/spans.js';
 import { focus } from './scout.js';
 import { world, pocketAt } from './constants.js';
 import { clamp } from './math.js';
@@ -11,7 +13,8 @@ export function cameraFor(p) {
   const top = layerTop(p.y);
   // The top-down camera follows physical ground coordinates. Only on very short viewports,
   // leave enough headroom to see a rider on a ledge. The scout camera has no altitude.
-  const headroom = p.z ? Math.max(0, p.z + 88 - H / 2) : 0;
+  const lift=liftOf(p);
+  const headroom = Math.max(0, (p.z||0) + lift + 103 - H / 2, .56 * lift, upper(p.surfaceId) ? (p.z||0)*.58 : 0);
   // Leave room for the bosses' silhouettes and overhead warnings without changing the map scout's centre.
   const realm = p===player && pocketAt(p.x,p.y);
   const framing=realm&&realm!=='tide'?Math.min(H*.15,(p.z||0)+86):0;

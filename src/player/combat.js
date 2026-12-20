@@ -127,7 +127,7 @@ function aggroMobOnDamage(target) {
     ai.returnPatrolIndex = target.patrolIndex ?? target.homePatrolIndex ?? 0;
   }
 }
-export function dealSpellDamage(target, amount, skillIndex) {
+export function dealSpellDamage(target, amount, skillIndex, source = skillIndex) {
   if (target.buried || target.friend) return 0;
   // Talents: more against held foes (stunned, slowed or frozen).
   if (target.stun > 0 || target.slow > 0) amount *= 1 + talentGives('stunned') / 100;
@@ -184,10 +184,14 @@ export function dealSpellDamage(target, amount, skillIndex) {
   const start = latest && state.time - latest.combatLast <= 7 ? latest.combatStart : state.time;
   if (player.combatStart !== start) {
     player.combatTotal = 0;
+    curSlot.breakdown = {};
     player.combatStart = start;
   }
   player.combatLast = state.time;
   player.combatTotal += dealt;
+  const log = (curSlot.breakdown ??= {});
+  const key = source ?? 'other';
+  log[key] = (log[key] || 0) + dealt;
   target.hit = 0.16;
   fought();
   const thirst = faithGives('leech');

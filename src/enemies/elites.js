@@ -69,7 +69,7 @@ const blow = (e, o) =>
     share: ROSTER[e.type].share,
     color: colorOf(e),
     owner: e.eid ?? 0,
-    label: null,
+    label: ROSTER[e.type].name + ' · ' + (e.act || o.kind),
     ...o,
   });
 const bolt = (e, a, v, o = {}) =>
@@ -78,7 +78,7 @@ const bolt = (e, a, v, o = {}) =>
     enemyShot(
       {
         ...{ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 2.4, r: 8, damage: 10 },
-        ...{ share: ROSTER[e.type].share * 0.6, glow: colorOf(e), ...o },
+        ...{ label: ROSTER[e.type].name, share: ROSTER[e.type].share * 0.6, glow: colorOf(e), ...o },
       },
       e,
       mindOf(e).slot?.avatar,
@@ -413,7 +413,7 @@ export function updateElite(e, dt) {
   if (goal !== foe || at.d > e.r + 34) walk(e, goal.x, goal.y, d.speed, dt);
   else e.face = at.a;
   if (m.slot && at.d < e.r + foe.r + 6 && canReach(e, foe, 'melee'))
-    asPlayer(m.slot, () => player.inv <= 0 && hurtPlayer(d.share * 0.5 * player.max, 0.65, 7, null));
+    asPlayer(m.slot, () => player.inv <= 0 && hurtPlayer(d.share * 0.5 * player.max, 0.65, 7, d.name));
 }
 export function killElite(e) {
   const d = ROSTER[e.type];

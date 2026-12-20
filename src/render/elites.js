@@ -1,4 +1,5 @@
 // How elite enemies look: knights, beasts, wraiths, golems, riders, the bone wyrm. Their data: enemies/roster.js.
+import { drawMorrow } from './morrow.js';
 import { crabber, lantern, helmsman } from './wreckfolk.js';
 import { coastFoes, coastTall } from './coastFoes.js';
 import { moth, mirrorback, orris } from './moonglass.js';
@@ -341,6 +342,7 @@ export function drawTrialSpirit(kind, t, hit, act) {
   else paintWraith(kind === 1 ? 'weaver' : 'reaper', t, hit, act);
 }
 const PAINT = {
+  morrow: drawMorrow,
   ...coastFoes,
   crabber,
   lantern,
@@ -354,6 +356,7 @@ const PAINT = {
 const WIDE = { wyrm: 40, rider: 26 },
   TALL = {
     ...coastTall,
+    morrow: 88,
     crabber: 58,
     lantern: 72,
     helmsman: 92,

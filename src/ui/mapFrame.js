@@ -1,4 +1,7 @@
 // The small map in its frame (drag its corner for another size, wheel to zoom, click to mark a place) and the atlas on G.
+import { dial, phase, cycleLength } from '../world/day.js';
+import { NET } from '../core/session.js';
+import { showToast } from './hud.js';
 import { personById } from '../quests/people.js';
 import { prettyKey } from './bindings.js';
 import { landName } from '../world/landforms.js';
@@ -39,8 +42,14 @@ export function mapFrame() {
   fitView(view, canvas.width, canvas.height);
   paintMap(g, canvas.width, canvas.height, view, { small: true });
   const atlasButton=frame.querySelector('[data-atlas]');
-  const tip='Atlas '+prettyKey('m')+' · '+prettyKey('reveal')+' reveal · Space return';
+  const tip='Atlas '+prettyKey('m')+(NET.role === 'solo' || NET.testing ? ' · '+prettyKey('reveal')+' reveal' : '')+' · Space return';
   if (atlasButton.title!==tip) atlasButton.title=tip;
+  const clock = frame.querySelector('.dial');
+  const time = dial();
+  if (clock.textContent !== time) {
+    clock.textContent = time;
+    clock.title = phase() + ' · ' + cycleLength() + ' min per day';
+  }
   const far = frame.querySelector('.pinned');
   // At an intermediate ferry the giver is still on the other shore.
   if (pin.at && !pin.at.task) {
@@ -69,6 +78,7 @@ const placeAt = (e, el, v) => {
 };
 
 function jumpTo(at) {
+  if (NET.role !== 'solo' && !NET.testing) return showToast('ROOM TESTING IS OFF');
   closeFrontPanel();
   survey.focus = null;
   queueAction({ type: 'mapJump', chart: chartKey(), x: at.x, y: at.y });
@@ -181,7 +191,7 @@ export function mountAtlas(el, travel) {
       const r = el.getBoundingClientRect();
       const to = placeAt(e, c, atlas);
       tip.textContent = e.shiftKey
-        ? 'Jump · ' + Math.round(to.x) + ' / ' + Math.round(to.y)
+        ? NET.role !== 'solo' && !NET.testing ? 'Room testing is off' : 'Jump · ' + Math.round(to.x) + ' / ' + Math.round(to.y)
         : s.name + (s.waypoint ? ' · click to travel' : '');
       tip.style.left = Math.max(0, Math.min(e.clientX - r.left + 14, r.width - tip.offsetWidth - 9)) + 'px';
       tip.style.top = Math.max(0, Math.min(e.clientY - r.top + 12, r.height - tip.offsetHeight - 9)) + 'px';
@@ -213,7 +223,7 @@ export function mountAtlas(el, travel) {
 export function setupMapFrame() {
   frame.id = 'mapFrame';
   frame.innerHTML =
-    '<canvas></canvas><i class="grip" title="Drag for another size"></i><div class="mapButtons"><button data-z="-1" title="Closer">＋</button><button data-z="1" title="Further away">－</button><button data-atlas="1" title="Atlas M · Shift+M reveal · Space return">◱</button></div><span class="pinned"></span>';
+    '<canvas></canvas><i class="grip" title="Drag for another size"></i><div class="mapButtons"><button data-z="-1" title="Closer">＋</button><button data-z="1" title="Further away">－</button><button data-atlas="1" title="Atlas M · Shift+M reveal · Space return">◱</button></div><span class="pinned"></span><time class="dial"></time>';
   document.getElementById('hud').append(frame);
   frame.append(document.getElementById('damageMeter'));
   canvas = frame.querySelector('canvas');

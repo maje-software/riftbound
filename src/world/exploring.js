@@ -1,4 +1,5 @@
 // What you do on the other layers: going in and out of caves, mining, wind rings, talking to Aeris. (Written as an entry
+import {upper} from './spans.js';
 // of encounters/fights.js, so hints, the E key, minimap and online sync work by themselves.)
 import { clearControls } from '../core/actions.js';
 import { followPlayer } from '../core/camera.js';
@@ -21,7 +22,7 @@ const REGROWS = 240;
 export const exploring = { mined: {} }; // vein id -> seconds until it has grown back
 const near = (o, r, y = player.y) => Math.hypot(o.x - player.x, o.y - y) < r;
 const mouthHere = () =>
-  layerOf(player.y) === 'sky' || airborne()
+  layerOf(player.y) === 'sky' || airborne() || upper(player.surfaceId)
     ? null
     : mouths.find((m) => near(m, layerOf(player.y) === 'deep' ? 70 : 85, groundY(player.y)));
 const veinHere = () => veins.find((v) => near(v, 62) && !exploring.mined[v.id]);

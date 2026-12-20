@@ -1,4 +1,6 @@
 // How rivers, bridges and road lanterns look. Their course: world/rivers.js and world/city.js (roads).
+import { addLamp } from './sunlight.js';
+import { sunlight } from '../world/day.js';
 import { shadowBorder } from '../core/constants.js';
 import { hash2 } from '../core/math.js';
 import { state } from '../core/state.js';
@@ -429,7 +431,9 @@ function drawBridge(b) {
   ctx.restore();
 }
 export function drawLantern(x, y, seed = 0) {
-  const glow = 0.8 + 0.12 * Math.sin(state.time * 5 + seed) + 0.08 * Math.sin(state.time * 13 + seed * 3);
+  const power = 1 - sunlight();
+  if (power > 0.05) addLamp(x,y);
+  const glow = power * (0.8 + 0.12 * Math.sin(state.time * 5 + seed) + 0.08 * Math.sin(state.time * 13 + seed * 3));
   ctx.save();
   ctx.translate(x, y);
   ctx.fillStyle = '#0006';
@@ -446,8 +450,12 @@ export function drawLantern(x, y, seed = 0) {
   ctx.fillStyle = light;
   ctx.fillRect(-62, -118, 124, 124);
   ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#7f7962';
+  ctx.fillRect(-4.5, -63, 9, 13);
+  ctx.globalAlpha = power;
   ctx.fillStyle = '#ffdc8f';
   ctx.fillRect(-4.5, -63, 9, 13);
+  ctx.globalAlpha = 1;
   ctx.strokeStyle = '#2b231f';
   ctx.lineWidth = 2;
   ctx.strokeRect(-5, -63, 10, 13);
@@ -456,7 +464,31 @@ export function drawLantern(x, y, seed = 0) {
 export function drawRivers() {
   ctx.save();
   drawFlow();
-  for (const b of bridges) if (visible(b.x, b.y, 200)) drawBridge(b);
+  for (const b of bridges) if (b.x<40000 && visible(b.x, b.y, 200)) drawBridge(b);
   roadLanterns.forEach((l, i) => visible(l.x, l.y, 120) && drawLantern(l.x, l.y, i));
   ctx.restore();
+}
+
+// The sound covers the old riverbed. Lay the causeways back over the water, including the long-span stone piers.
+export function drawTidalSpans(){
+  for(const b of bridges){
+    if(b.x<40000||!visible(b.x,b.y,b.long+140))continue;
+    if(b.long>250){
+      ctx.save();ctx.translate(b.x,b.y);
+      ctx.transform(b.ax,b.ay,-b.ay,b.ax,0,0);
+      for(let i=-2;i<=2;i++){
+        const x=b.long*i/2.65;
+        ctx.fillStyle='#14213688';ctx.fillRect(x-30,-b.wide-38,66,b.wide*2+96);
+        for(const s of [-1,1]){
+          const y=s*(b.wide+10);
+          ctx.fillStyle='#282b40';ctx.fillRect(x-22,y-24,44,56);
+          ctx.fillStyle='#706e83';ctx.fillRect(x-18,y-23,36,44);
+          ctx.fillStyle='#e3d7b6';ctx.fillRect(x-21,y-22,42,9);
+          ctx.fillStyle='#b3faff';ctx.fillRect(x-4,y-7,8,15);
+        }
+      }
+      ctx.restore();
+    }
+    drawBridge(b);
+  }
 }

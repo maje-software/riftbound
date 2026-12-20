@@ -159,6 +159,8 @@ for (const [river, x, y] of [
   [2, 12650, 9570],
 ])
   span(rivers[river], [far(x), far(y)]);
+// Three long arcades take the coast road across the tidal channel.
+for(const [i,long] of [[9,378],[12,456],[25,365]])Object.assign(bridges[i],{long,wide:74});
 // The two ends of a bridge, `beyond` further out on land.
 export function bridgeEnds(b, beyond = 0) {
   return [-1, 1].map((s) => ({ x: b.x + b.ax * s * (b.long + beyond), y: b.y + b.ay * s * (b.long + beyond) }));

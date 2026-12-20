@@ -1,4 +1,6 @@
 // Regular enemies: aggro, leash, steering, shooting.
+import { isNight } from '../world/day.js';
+import { pocketAt } from '../core/constants.js';
 import { emit } from '../core/events.js';
 import { canReach, spaceDistance } from '../combat/altitude.js';
 import { isTrial, setSupport, stepSupport } from '../world/elevation.js';
@@ -175,6 +177,13 @@ export function updateMob(en, dt) {
       Math.hypot(player.x - campfire.x, player.y - campfire.y) < 218;
   // State transitions are shared by every mob type. Behaviour-specific movement
   // is kept below, so new mob archetypes can plug into the same leash lifecycle.
+  // Only ordinary predators roost. A nearby stranger or any damage wakes them for the rest of this encounter.
+  if (en.roost || (isNight() && (en.kind === 'prairieProwler' || en.kind === 'stalker'))) {
+    en.roost = !!(isNight() && d > 92 && ai.state === 'idle' && en.hp === en.max && en.hit <= 0 &&
+      !en.guardId && !en.cacheGuard && !en.quest && !en.rare && !en.patrol && en.homeX !== undefined &&
+      onGround(en) && !pocketAt(en.x, en.y));
+    if (en.roost) return;
+  }
   if (ai.state === 'idle' && d < ai.aggroRadius && !unseen) {
     ai.state = 'combat';
     ai.returnX = en.x;
@@ -254,7 +263,7 @@ export function updateMob(en, dt) {
       en.damage ?? (en.rare ? 22 : en.kind === 'brute' || en.kind === 'boneguard' ? 18 : 12),
       0.65,
       8,
-      'YOU WERE HIT',
+      en.name || (en.kind || 'Melee strike').replace(/([a-z])([A-Z])/g, '$1 $2').toUpperCase(),
       false,
     );
   }

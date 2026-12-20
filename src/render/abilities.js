@@ -661,6 +661,18 @@ export function drawAbilityFx(visible) {
       }
     } else if (f.style === 'cleave' && f.finisher) {
       slam(f, k);
+      if (f.riposte) {
+        ctx.save();
+        ctx.rotate(f.face - k * 0.44);
+        ctx.globalAlpha *= 1 - k;
+        for (let i=0; i<4; i++) {
+          ctx.rotate(Math.PI/2);
+          const span = f.radius * (0.78 + 0.38*k);
+          originPoly([[0,0],[span*0.53,-10],[span,0],[span*0.53,10]],'#ffeaa4','#fffadb',2);
+          originPoly([[0,0],[span*0.53,10],[span,0]],'#ff9d27',null);
+        }
+        ctx.restore();
+      }
     } else if (f.style === 'cleave') {
       ctx.rotate(f.face);
       const from = -1.2 * f.side,

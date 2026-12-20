@@ -1,4 +1,5 @@
 // The sea of clouds, its floating ports and navigational instruments for the Sky Relay.
+import { hour, sunlight } from '../world/day.js';
 import { H, W, cam, ctx as g } from './canvas.js';
 import { state, player } from '../core/state.js';
 import { SKY } from '../core/constants.js';
@@ -46,17 +47,31 @@ export function firmament() {
   v.addColorStop(1, '#ebb59d');
   g.fillStyle = v;
   g.fillRect(-60, -60, W + 120, H + 120);
+  const night = 1 - sunlight(),
+    h = hour(),
+    twilight = Math.sin(Math.PI * night);
+  g.globalAlpha = 0.32 * twilight;
+  g.fillStyle = '#e1786e';
+  g.fillRect(-60, -60, W + 120, H + 120);
+  g.globalAlpha = 0.58 * night;
+  g.fillStyle = '#100e37';
+  g.fillRect(-60, -60, W + 120, H + 120);
+  g.globalAlpha = 0.18 + 0.82 * night;
   for (let i = 0; i < 95; i++) {
     const x = (hash2(i, 30) * W - 0.11 * cam.x + W * 300) % W,
       y = (hash2(i, 29) * H - 0.08 * cam.y + H * 300) % H;
     star(x, y, (2 + 5 * (i % 11 === 0)) * (0.9 + Math.sin(i + t * 2) * 0.22), '#fffbcab3');
   }
-  const x = W * 0.23 - cam.x * 0.004 + 60,
-    y = H * 0.2 - (cam.y - SKY) * 0.002,
+  g.globalAlpha = 1;
+  const x = W * (0.32 + 0.14 * Math.sin(((h - 6) * Math.PI) / 12)) - cam.x * 0.0011 + 60,
+    y = H * (0.23 + 0.08 * twilight) - (cam.y - SKY) * 0.0017,
     s = H * 0.132;
   glow(x, y, s * 2.4, '#ffbd98', 0.7);
   o(x, y, s, s, '#fdda9b');
-  o(x + s * 0.28, y - s * 0.2, s * 0.95, s * 0.95, '#7463ac');
+  g.globalAlpha = night;
+  o(x, y, s, s, '#d6f1ff');
+  o(x + s * 0.28, y - s * 0.2, s * 0.95, s * 0.95, '#2e335e');
+  g.globalAlpha = 1;
   ring(x, y, s * 1.7, s * 0.21, '#fdf1b796', 3, -0.33);
   ring(x, y, s * 1.58, s * 0.18, '#fdf1b785', 1, -0.33);
   for (let i = 0; i < 6; i++) {

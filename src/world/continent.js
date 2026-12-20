@@ -1,4 +1,5 @@
 // Charted headlands in world coordinates. A closed spline lets the coast double back
+import {cutSound} from './sound.js';
 // on itself, with fjords behind spits and narrow straits between neighbouring capes.
 import { OVERWORLD_WIDTH as width, world } from '../core/constants.js';
 import { hash2, terrainNoise } from '../core/math.js';
@@ -12,6 +13,10 @@ const mainland = [
   [940, 4880],
   [440, 3220],
   [2520, 2200],
+  [4620, 2100],
+  [6270, 1980],
+  [4930, 1780],
+  [5440, 1040],
   [6860, 2320],
   [8420, 760],
   [11240, 840],
@@ -44,11 +49,13 @@ const mainland = [
   [39720, 460],
   [41900, 640],
   [44480, 1720],
-  [44980, 3600],
-  [46080, 4100],
-  [45540, 7800],
-  [47060, 10340],
-  [46760, 6520],
+  [46210, 1360],
+  [47800, 2900],
+  [46750, 3350],
+  [47900, 5160],
+  [46840, 6770],
+  [47130, 7930],
+  [48000, 6150],
   [49280, 7600],
   [51220, 6660],
   [52360, 4220],
@@ -61,6 +68,9 @@ const mainland = [
   [56360, 2060],
   // The far eastern shelf: a hooked cape and an indented sound.
   [58200, 2080],
+  [58690, 3350],
+  [59760, 2360],
+  [59720, 1160],
   [60400, 220],
   [63100, 820],
   [64680, 2560],
@@ -425,6 +435,7 @@ export function buildShore(keep, edges, loops) {
   const path = shoreline(mainland);
   distances(path);
   protect(keep, path);
+  cutSound(depth,cols,rows,step,keep);
   // The road and the pier protect nearby dry land. Reopen the tapered shipping channel
   // after that pass, up to the outer end of the fixed waterfront.
   for (let j = Math.floor(9720 / step); j <= Math.ceil(10960 / step); j++) {

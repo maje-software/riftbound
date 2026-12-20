@@ -18,7 +18,7 @@ export const ROADS = [
     ],
     steps: [{ type: 'kill', match: 'ember', count: 6, text: 'Drive off six beasts around Emberwatch' }],
     outro: ['Good. That’s the first night in a week I won’t have to sit up with a torch.', 'You’ll want a decent meal. Here.'],
-    reward: { xp: 8, coin: 6, rep: ['wardens', 150] },
+    reward: { firstWeapon: true, xp: 8, coin: 6, rep: ['wardens', 150] },
   },
   {
     id: 'ember2',

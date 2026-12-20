@@ -1,4 +1,5 @@
 // Ground-plane support geometry. Heights are in world units, independent of the camera and of flight altitude.
+import {spanAt,upper,riseAt} from './spans.js';
 import { shelfZ, rockFace } from './scarps.js';
 import { landZ } from './landforms.js';
 
@@ -84,7 +85,7 @@ export const surfaces = [
   surface('scree', 'scree', 68770, 39560, 150, 150, 'W'),
 ];
 const byId = new Map(surfaces.map((s) => [s.id, s]));
-export const isDeck = (id) => id === 'bridge';
+export const isDeck = (id) => id === 'bridge'||upper(id);
 function wall(id, x, y, w, h, z, height) {
   return { id, x, y, w, h, z, height };
 }
@@ -126,12 +127,17 @@ export function isTrial(x, y, pad = 0) {
 }
 export function surfaceZ(s, x, y) {
   if (!s) return terrainZ(x, y);
+  if(s.kind==='viaduct')return terrainZ(x,y)+riseAt(s,x);
   if (!s.axis) return s.z;
   const t = clamp(s.axis === 'N' ? 1 - (y - s.y) / s.h : s.axis === 'E' ? (x - s.x) / s.w : 1 - (x - s.x) / s.w);
   return s.z * (s.steps ? Math.round(t * s.steps) / s.steps : t);
 }
 // Bridge deck and strand are distinct even when their X/Y positions coincide.
 export function surfaceAt(x, y, id = '') {
+  if(upper(id)){
+    const span=spanAt(x,y);
+    if(span?.id===id)return span;
+  }
   const preferred = byId.get(id);
   if (preferred && contains(preferred, x, y)) return preferred;
   if (x < 66970 || x > 69070 || y < 39150 || y > 40600) return null;

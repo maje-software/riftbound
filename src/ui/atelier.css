@@ -821,3 +821,4 @@ body:has(#overlay.atForge:not(.paused):not([style*='none'])) #netBadge {
     }
   }
 }
+#visitorRoster{display:block;box-sizing:border-box;width:100%;margin:0 0 8px;padding:8px;color:#f8db9d;background:#191d27;border:1px solid #947247;font: bold 14px Georgia,serif}

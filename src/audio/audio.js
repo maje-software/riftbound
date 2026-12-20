@@ -1,4 +1,6 @@
 // Sound channels, synthesized cues, mute and music scheduling.
+import {breakers} from './surf.js';
+import { garden, evening } from './evening.js';
 import { prettyKey } from '../ui/bindings.js';
 import { playFoley, prepareFoley } from './foley.js';
 import { player, state, localSlot } from '../core/state.js';
@@ -101,7 +103,7 @@ export function initAudio() {
       voice.gain.value = frontSettings.voices;
       ambience.gain.value = frontSettings.ambience;
       rainGain.gain.value = 0;
-      music.connect(master);
+      const acoustics = garden(ac, music, master);
       fx.connect(master);
       voice.connect(master);
       ambience.connect(master);
@@ -123,7 +125,7 @@ export function initAudio() {
       rain.connect(f);
       f.connect(rainGain);
       rain.start();
-      audio = { ac, master, music, fx, voice, ambience, rainGain, buffer };
+      audio = { ac, master, music, fx, voice, ambience, rainGain, buffer, garden: acoustics };
       prepareFoley(audio, (localSlot?.avatar || player).classId);
       loadBloodVoices();
       nextMusic = ac.currentTime + 0.03;
@@ -196,6 +198,11 @@ export function playSfx(k, e = {}) {
   const remote = e.pid != null && e.pid !== localSlot?.id;
   if (playFoley(audio, k, e, localSlot?.avatar || player, 40 - voices, remote)) return;
   switch (k) {
+    case 'abyssFall':
+      noise(1.06, 0.16, 670);
+      tone(445, 48, 1.08, 0.082, 'sine');
+      tone(171, 32, 0.87, 0.092, 'triangle', 'fx', 0.16);
+      break;
     case 'bell0':
     case 'bell1':
     case 'bell2': {
@@ -294,6 +301,8 @@ export function updateAudio() {
       encounterActive('blood', 'dungeon');
   // The place's music, once it is yours (musicTheme(): a short way over a border it waits). A recorded song for it
   // (audio/tracks.js) replaces the generated theme while it plays.
+  evening(audio, player, tone, noise, intense);
+  breakers(audio,player,tone,noise);
   const theme = musicTheme(player.x, player.y, intense, ac.currentTime);
   if (updateSongs(audio, theme, false)) {
     nextMusic = ac.currentTime + 0.04;

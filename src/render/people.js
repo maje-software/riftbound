@@ -1,6 +1,7 @@
 // How the people look: the little figure on the map and the big talking portrait in a conversation. Who they are: quests/cast/.
 import { trade } from './bestiary.js';
-import { state } from '../core/state.js';
+import { state, player } from '../core/state.js';
+import { isNight } from '../world/day.js';
 import { ctx } from './canvas.js';
 
 // look: { skin, hair, style, coat, trim, beard, hat, face, aura }
@@ -32,7 +33,11 @@ const poly = (g, color, ...points) => {
 export function drawPerson(n, mark = '') {
   const l = lookOf(n),
     t = state.time,
-    bob = Math.sin(t * 2 + n.x) * 1.2,
+    night = isNight(),
+    near = Math.max(0, 1 - Math.hypot(n.x - player.x, n.y - player.y) / 153),
+    visitor = near * near * (3 - 2 * near),
+    watch = (player.x < n.x ? -1 : 1) * visitor,
+    bob = Math.sin(t * (night ? 1.73 : 2.2) + n.x) * 1.02 + 0.82 * visitor * Math.sin(t * 3),
     size = n.small ? 0.94 : n.tall ? 1.57 : n.id ? 1.31 : 1.14;
   ctx.save();
   ctx.translate(n.x, n.y);
@@ -84,6 +89,7 @@ export function drawPerson(n, mark = '') {
     for (const s of [-1, 1]) {
       oval(ctx, s * 5, 10, 5, 4, '#201626');
       oval(ctx, s * 5, 9, 4, 2.5, '#695047');
+      if (s === (n.guard ? -1 : 1)) continue;
       const lift = bob * (s + 1) - 1.5;
       oval(ctx, s * 10, -3 + lift, 4, 7, '#211b2d', s * 0.27);
       oval(ctx, s * 10, -4 + lift, 3.5, 6, l.coat, s * 0.27);
@@ -137,6 +143,10 @@ export function drawPerson(n, mark = '') {
     }
     poly(ctx, '#43232c', [0, -7 + bob], [4, -4 + bob], [0, 0 + bob], [-4, -4 + bob]);
     poly(ctx, n.id === 'hale' ? '#ffc15b' : '#67cdda', [0, -6 + bob], [2, -4 + bob], [0, -2 + bob], [-2, -4 + bob]);
+    ctx.save();
+    ctx.translate(1.6 * watch, -14 + bob);
+    ctx.rotate(0.093 * watch + 0.04 * Math.sin(0.92 * t + n.y));
+    ctx.translate(0, 14 - bob);
     oval(ctx, 0, -16 + bob, 8, 8, '#1d1522');
     oval(ctx, 0, -16 + bob, 7, 7, l.face === 'skull' ? '#e4ddc8' : l.skin);
     if (l.face === 'skull' || l.face === 'mask') {
@@ -144,8 +154,8 @@ export function drawPerson(n, mark = '') {
       oval(ctx, 2.6, -16 + bob, 1.8, 2.2, '#15181c');
     } else {
       for (const s of [-1, 1]) {
-        oval(ctx, 2.75 * s, -15.6 + bob, 1.15, Math.sin(t * 2 + n.y) > 0.99 ? 0.25 : 1.55, '#251928');
-        oval(ctx, s * 2.75 - 0.35, -16.2 + bob, 0.44, 0.46, '#fff5dd');
+        oval(ctx, 2.75 * s + 0.65 * watch, -15.6 + bob, 1.15, Math.sin(t * 2 + n.y) > 0.99 ? 0.25 : 1.55, '#251928');
+        oval(ctx, s * 2.75 - 0.35 + 0.65 * watch, -16.2 + bob, 0.44, 0.46, '#fff5dd');
         oval(ctx, s * 4.5, -13.8 + bob, 1.35, 0.65, '#ec715359');
         oval(ctx, s * 3, -18 + bob, 2, 0.6, l.hair, s * 0.18);
       }
@@ -192,7 +202,8 @@ export function drawPerson(n, mark = '') {
         }
         ctx.restore();
       }
-    trade(n, t, bob);
+    ctx.restore();
+    trade(n, t, bob, l, visitor, night);
   }
   ctx.globalAlpha = 1;
   ctx.textAlign = 'center';

@@ -3,7 +3,6 @@ import { drawTravellers } from './war.js';
 import { roadLife } from './caravan.js';
 import { gates, nightRoad } from './veil.js';
 import { paintSummit } from './highlands.js';
-import { prepareRanges } from './ridgeArt.js';
 import { groundRanges } from './ranges.js';
 import { W, H, cam, ctx } from './canvas.js';
 import { world, OVERWORLD_WIDTH as width } from '../core/constants.js';
@@ -107,7 +106,6 @@ const drawPeak = (p) => paintSummit(ctx, p);
 // Runs once at startup, called by main.js: mountains are drawn in the depth-sorted pass (render/depth.js), by their foot.
 // Each painted formation shares the elevation and draw order of its foot.
 export function setupWilds() {
-  prepareRanges();
   depthSource(gates);
   depthSource(roadLife);
   depthSource(drawTravellers);

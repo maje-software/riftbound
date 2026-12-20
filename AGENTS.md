@@ -194,7 +194,7 @@ Decisions that are easy to undo by mistake:
 | Recorded songs (MP3s in `public/assets/music`) that loop in a place instead of its generated theme: the raid plays `bg_deep_below.mp3` | `audio/tracks.js` (`SONGS`: theme id → file) |
 | Screen-space reticle, projection and hover cards | `render/pointer.js`, `render/hover.js` |
 | Terrain levels, inclines and eroded banks | `world/terraces.js`, `world/landforms.js`, `render/terraceArt.js`, `render/hills.js` |
-| Mountain faces, shadows, Gloamspine and passes | `render/ridgePlan.js`, `render/ridgeArt.js`, `render/ranges.js`, `render/gloam.js`, `render/wilds.js`, `render/sunlight.js`. See `tests/ranges.mjs`. Keep `world/relief.js` peak runs in trail order and the atlas feet sorted. Missing sheets use `render/highlands.js` and `render/strata.js`. |
+| Mountain faces, shadows, Gloamspine and passes | `render/ridgePlan.js`, `render/ridgeArt.js`, `render/ranges.js`, `render/gloam.js`, `render/wilds.js`, `render/sunlight.js`. See `tests/ranges.mjs`. Keep `world/relief.js` peak runs in trail order and the atlas feet sorted. Warm only nearby faces during play. Missing sheets use `render/highlands.js` and `render/strata.js`. `render/ground.js` defers terrain refinement to field entry and the corrupted texture to the Blood God summon. |
 | Foot contact surfaces, echoes, questgiver murmurs | `world/footing.js`, `audio/steps.js`, `audio/voices.js` |
 | Attack intervals, haste and cooldown meter | `player/progress.js`, `player/spells.js`, `ui/hud.js` |
 | Buffs, debuffs, durations and stacking | `ui/effects.js` |

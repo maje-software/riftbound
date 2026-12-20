@@ -8,10 +8,24 @@ const errors = [];
 try {
   const page = await browser.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
+  const requests = [];
+  page.on('request', (r) => {
+    if (r.url().includes('/assets/ridge-')) requests.push(r.url());
+  });
   await page.goto(base + '?manual=1&seed=12345');
   await page.waitForSelector('[data-class=ranger]');
+  assert.deepEqual(requests, [], 'the origin screen should not load mountain sheets');
   await page.click('[data-class=ranger]');
   await startCampaign(page);
+  const firstRidge = page.waitForResponse((r) => r.url().endsWith('/ridge-basalt.webp') && r.ok());
+  await page.evaluate(() => {
+    const D = window.__riftboundDebug;
+    D.teleport(26979, 23869);
+    D.step(1 / 60, 12);
+    D.render();
+  });
+  await firstRidge;
+  assert.ok(!requests.some((url) => url.endsWith('/ridge-glacier.webp')), 'western walls fetched the distant glacier');
   const info = await page.evaluate(async () => {
     const { peakRuns, peaks } = await import('/src/world/relief.js');
     const { spines, passes, crags } = await import('/src/world/gloam.js');

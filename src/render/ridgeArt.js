@@ -155,20 +155,38 @@ function bake(image, face, x = 0, y = 0, w = image.naturalWidth, h = image.natur
   plates.set(face, { plate, w, h, mask });
 }
 
-let loading;
-async function prepare(name, cuts) {
-  const img = new Image(),
-    key = 'ridge-' + name;
+// Request only the rock types near the camera. The title and world builder
+// never need any of these textures. Strips from one sheet share the decoder.
+const sources = new Map(),
+  pending = new Map();
+for (const [name, cuts] of Object.entries(sheets)) {
+  const sheet = { key: 'ridge-' + name };
+  for (const cut of cuts) sources.set(cut[0], { sheet, cut });
+}
+async function decode(key) {
+  const img = new Image();
   img.decoding = 'async';
-  img.fetchPriority = 'low';
   img.src = globalThis.__riftArt?.[key] || './assets/' + key + '.webp';
   await img.decode();
-  for (const cut of cuts) bake(img, ...cut);
+  return img;
 }
-// No request or decoder failure can stall joining a session. Each missing
-// sheet keeps the original per-foot art for its own formations.
+async function prepare({ sheet, cut }) {
+  const image = await (sheet.loading ??= decode(sheet.key));
+  bake(image, ...cut);
+}
+export function warmFace(face) {
+  if (!pending.has(face)) {
+    const job = prepare(sources.get(face));
+    pending.set(face, job);
+    // A slow or unavailable sheet leaves this formation on the per-foot art.
+    job.catch(() => {});
+  }
+  return pending.get(face);
+}
+
+// Art checks and screenshot capture can explicitly wait for the entire set.
 export function prepareRanges() {
-  return (loading ??= Promise.allSettled(Object.entries(sheets).map(([name, cuts]) => prepare(name, cuts))));
+  return Promise.allSettled(Array.from(sources.keys(), warmFace));
 }
 export function hasFace(face) {
   return plates.has(face);

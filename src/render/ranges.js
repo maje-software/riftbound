@@ -1,7 +1,7 @@
 // Depth submission and view culling for painted mountain chains on the ground and above the clouds.
 import { ctx, cam, W, H } from './canvas.js';
 import { planRanges } from './ridgePlan.js';
-import { hasFace, paintFace } from './ridgeArt.js';
+import { hasFace, paintFace, warmFace } from './ridgeArt.js';
 
 const plans = new WeakMap();
 function ranges(runs) {
@@ -17,11 +17,16 @@ function visible(p, offset) {
   const dx = p.w * 0.5 + 92;
   // Leave room for a long sunrise shadow beyond an off-screen summit.
   const extent = offset ? dx : dx + p.h * 1.2;
-  if (p.x + extent < cam.x || p.x - extent > cam.x + W) return false;
+  const margin = 880;
+  if (p.x + extent < cam.x - margin || p.x - extent > cam.x + W + margin) return false;
   const tilt = Math.abs(p.slope) * dx;
   const y = p.y + p.toe + offset;
   // Include the highest possible terrain lift as well as the painted crest.
-  return y + tilt + 235 + p.h * 0.4 >= cam.y && y - p.h - tilt - 420 < cam.y + H;
+  const bottom = y + tilt + 235 + p.h * 0.4,
+    top = y - p.h - tilt - 420;
+  if (bottom < cam.y - margin || top >= cam.y + H + margin) return false;
+  if (!hasFace(p.face)) warmFace(p.face);
+  return p.x + extent >= cam.x && p.x - extent <= cam.x + W && bottom >= cam.y && top < cam.y + H;
 }
 function paint(p) {
   paintFace(ctx, p.face, p.x, p.y + p.toe, p.w, p.h, p.flip, p.slope);

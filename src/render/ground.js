@@ -104,6 +104,15 @@ export function drawContinuousGround() {
     h = Math.min(world.h, cam.y + H + 24) - y;
   if (w <= 0 || h <= 0) return;
   const corruption = worldBloodAmount();
+  // Let world generation finish before allocating the full continental map.
+  // A second, corrupted texture is needed only for the Blood God encounter.
+  if (refineWorld) {
+    refineWorld = false;
+    setTimeout(() => refine(false), 0);
+  } else if (refineBlood && terrainStep === targetStep && (blood.state === 'summoning' || corruption > 0)) {
+    refineBlood = false;
+    setTimeout(() => refine(true), 0);
+  }
   if (corruption === 0) {
     const s = canvas.width / W;
     if (
@@ -240,25 +249,25 @@ function bloodSource() {
     pixels: c.getContext('2d').getImageData(0, 0, width, height).data,
   };
 }
-function refine() {
+let refineWorld = false,
+  refineBlood = false;
+function refine(corrupt) {
   // Keep the preview in constrained browsers without blob workers, including offline file viewers.
   let worker;
   try {
     worker = new TerrainWorker();
-    const mask = roadMask(targetStep);
+    const mask = corrupt ? bloodSource() : roadMask(targetStep);
     worker.onerror = () => worker.terminate();
     worker.onmessage = ({ data }) => {
+      worker.terminate();
       if (data.blood) {
         bloodWorldTexture = texture(data);
         bloodStep = data.step;
-        worker.terminate();
         return;
       }
       groundTextures[0] = texture(data);
       terrainStep = data.step;
       bakeGroundDetails();
-      const red = bloodSource();
-      worker.postMessage(red, [red.pixels.buffer]);
     };
     worker.postMessage(mask, [mask.pixels.buffer]);
   } catch {
@@ -275,5 +284,5 @@ export function setupGroundDetails() {
   const red = bloodSource();
   paintCorruption(red);
   bloodWorldTexture = texture(red);
-  if (terrainStep !== targetStep && typeof Worker !== 'undefined') setTimeout(refine, 0);
+  refineWorld = refineBlood = terrainStep !== targetStep && typeof Worker !== 'undefined';
 }

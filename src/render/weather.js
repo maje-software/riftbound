@@ -179,10 +179,10 @@ function drawSnow(amount, color) {
 function drawBlizzard(amount, color) {
   const t = state.time;
   powder ??= makePowder();
-  ctx.globalAlpha = amount * 0.13;
+  ctx.globalAlpha = amount * 0.065;
   ctx.fillStyle = '#5f7ba6';
   ctx.fillRect(0, 0, W, H);
-  ctx.globalAlpha = amount * 0.7;
+  ctx.globalAlpha = amount * 0.29;
   for (let i = 0; i < 5; i++)
     ctx.drawImage(
       powder,
@@ -192,24 +192,27 @@ function drawBlizzard(amount, color) {
       300,
     );
   ctx.lineCap = 'round';
-  // Far and near flakes as short streaks: a blue edge first, then the white flake on it.
+  // Lighter, short wind-swept flakes. Vary the drift and taper the front layer near the fight.
   for (const [count, wind, fall, width, length] of [
-    [340, 440, 200, 2, 0.022],
-    [150, 680, 300, 3.6, 0.028],
+    [255, 346, 174, 1.06, 0.011],
+    [110, 487, 260, 1.78, 0.017],
   ]) {
     ctx.beginPath();
     for (let i = 0; i < count * amount; i++) {
       const speed = 1 + (i % 5) * 0.08,
         x = wrap(i, 197, -t * wind * speed, W + 80, cam.x),
         y = wrap(i, 139 + (i % 7) * 11, t * fall * speed + Math.sin(t * 1.3 + i) * 18, H + 80, cam.y);
+      const shift = Math.sin(i * 2.7 + t * 2.7) * 0.54;
+      const taper = width > 1.4 ? Math.min(1, 0.18 + 5 * ((x / W - 0.5) ** 2 + (y / H - 0.5) ** 2)) : 1;
+      const tail = length * (0.86 + shift * 0.56) * taper;
       ctx.moveTo(x, y);
-      ctx.lineTo(x + wind * length, y - fall * length);
+      ctx.lineTo(x + wind * tail, y - fall * tail - shift * 2.1);
     }
-    ctx.globalAlpha = amount * 0.55;
+    ctx.globalAlpha = amount * 0.25;
     ctx.strokeStyle = '#7d90b3';
     ctx.lineWidth = width + 1.2;
     ctx.stroke();
-    ctx.globalAlpha = amount * 0.95;
+    ctx.globalAlpha = amount * (width > 1.4 ? 0.71 : 0.58);
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
     ctx.stroke();

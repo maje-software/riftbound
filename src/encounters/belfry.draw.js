@@ -1,4 +1,5 @@
 // A tidal chapel of brass and slate. The wardens swing their bells before each peal.
+import { vaultDoor } from '../render/vaultDoors.js';
 import { drawDelve } from '../render/delveArt.js';
 import { projectLandscape } from '../render/hills.js';
 import { cam, ctx as g, W, H } from '../render/canvas.js';
@@ -50,6 +51,10 @@ function bell(x, y, s, a) {
   g.restore();
 }
 function gate(x, y) {
+  if (vaultDoor(g, 'belfry', x, y, state.time)) {
+    bell(x, y - 97, 1.38, 0.25 * Math.sin(state.time * 2.4));
+    return;
+  }
   g.save();
   g.translate(x, y);
   g.scale(1, 0.39);

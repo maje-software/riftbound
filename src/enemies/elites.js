@@ -46,7 +46,7 @@ export function makeElite(type, x, y, extra = {}) {
     hp = healthFor(d.level, d.seconds);
   return {
     ...{ kind: 'elite', type, x, y, homeX: x, homeY: y, hp, max: hp, r: d.r, speed: d.speed },
-    ...{ hit: 0, slow: 0, face: 0, act: '', cool: 1, seed: simRng() * 6.28, turn: 0, ready: false },
+    ...{ hit: 0, slow: 0, face: 0, act: '', cool: 1, seed: extra.seed ?? simRng() * 6.28, turn: 0, ready: false },
     ai: { state: 'idle' },
     wild: !extra.quest, // stays when the party is wiped out
     ...extra,

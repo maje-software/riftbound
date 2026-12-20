@@ -1,5 +1,9 @@
 // Summon follow, melee and release poses, driven by the same walk and strike records on host and guest.
 import { ctx as g } from './canvas.js';
+import { burialFrames } from './burialFrames.js';
+import { drawRelic } from './relic.js';
+import { trialEnabled } from '../ui/modelTrial.js';
+import { minions } from '../core/state.js';
 import { boots, motion, piece, ink, ivory, gold } from './foeRig.js';
 import { oval, line } from './horses.js';
 import { drawCompanionWolf } from './wildlings.js';
@@ -158,6 +162,100 @@ function wraith(a) {
   }
 }
 
+// The Unburied adds five skeletons to the existing army. Keep their crowns on
+// the presentation side, including when the comparison key is toggled mid-fight.
+const champions = new WeakSet();
+export function markUnburied(pid) {
+  let n = 0;
+  for (let i = minions.length - 1; i >= 0 && n < 5; i--) {
+    const m = minions[i];
+    if (m.pid !== pid || m.kind !== 'skeleton') continue;
+    champions.add(m);
+    n++;
+  }
+}
+
+// Three compact sheets built from this rig's original poses. Foot position, facing, contact and fades are live.
+const sheets = [];
+let preparing;
+export function prepareSummons() {
+  return (preparing ??= Promise.all(
+    ['skeleton', 'champion', 'wraith'].map(async (name, i) => {
+      try {
+        const image = new Image();
+        image.src = globalThis.__riftArt?.['east-' + name] || './assets/east-' + name + '.webp';
+        await image.decode();
+        // Let the browser evict the decoded copy between encounters.
+        sheets[i] = image;
+        return true;
+      } catch {
+        // The live mesh still renders the pose if its WebP is unavailable.
+        return false;
+      }
+    }),
+  ));
+}
+function paintMinion(m, a, champion, ghost, size, attack) {
+  const idx = ghost ? 2 : champion ? 1 : 0;
+  if (!preparing) prepareSummons();
+  const sheet = sheets[idx];
+  if (!sheet) return false;
+  const cycle = (angle, steps) => ((Math.round((angle * steps) / (Math.PI * 2)) % steps) + steps) % steps;
+  const col = cycle(m.face || 0, 16);
+  const pose =
+    attack >= 0
+      ? 16 + Math.min(11, Math.round((attack * 12) / 0.65))
+      : a.walk > 0.18
+        ? 4 + cycle((m.walk || 0) * 0.58, 12)
+        : cycle(a.tide * 2.48, 4);
+  const [l, t, w, h, left, top] = burialFrames[idx][col * 28 + pose];
+  const k = size / 1.5,
+    hover = ghost ? 1.25 * Math.sin(a.tide * 2.7) : 0;
+  g.drawImage(sheet, l, t, w, h, -left * k, 9 - top * k - hover, w * k, h * k);
+  return true;
+}
+// One reusable pose surface per visible summon. Stagger the samples so a pack
+// of nine summons never needs nine full skinning passes per display frame.
+// Movement in world space and contact shadows still update every frame.
+const summonFrames = new WeakMap();
+function revenant(m, a, ghost) {
+  const champion = champions.has(m);
+  const size = champion ? 0.76 : ghost ? 0.69 : 0.62;
+  const swing = Math.max(0, Math.min(1, (m.swing || 0) / 0.22));
+  // Contact is immediate. Use the existing windup on subsequent attacks.
+  const attack = swing > 0 ? 0.27 + 0.38 * (1 - swing) : a.wind ? 0.27 * a.wind : -1;
+  if (paintMinion(m, a, champion, ghost, size, attack)) return;
+  let frame = summonFrames.get(a);
+  if (!frame) {
+    const tile = document.createElement('canvas');
+    tile.width = 228;
+    tile.height = 192;
+    frame = { tile, pen: tile.getContext('2d') };
+    frame.pen.setTransform(1.5, 0, 0, 1.5, 114, 156);
+    summonFrames.set(a, frame);
+  }
+  const hz = attack >= 0 ? 36 : a.walk > 0.1 ? 24 : 9;
+  const beat = Math.floor(a.tide * hz);
+  const contact = swing > 0;
+  if (frame.beat !== beat || frame.contact !== contact || frame.champion !== champion) {
+    frame.beat = beat;
+    frame.contact = contact;
+    frame.champion = champion;
+    frame.pen.clearRect(-76, -104, 152, 128);
+    drawRelic(frame.pen, 'revenant', {
+      time: a.tide,
+      face: m.face,
+      phase: (m.walk || 0) * 0.58,
+      run: a.walk,
+      attack,
+      champion,
+      wraith: ghost,
+      detail: 2,
+    });
+  }
+  g.drawImage(frame.tile, -76 * size, 9 - 104 * size, 152 * size, 128 * size);
+}
+
 export function drawSummon(m, at) {
   const a = petPose(m);
   if (m.kind === 'wolf') return drawCompanionWolf(m, at, a);
@@ -166,6 +264,11 @@ export function drawSummon(m, at) {
   g.translate(at.x, at.y);
   const ghost = m.kind === 'wraith';
   oval(0, 9, ghost ? 14 + Math.sin(a.tide * 4) : 13, 5, '#06091677');
+  if (trialEnabled && (ghost || m.kind === 'skeleton')) {
+    revenant(m, a, ghost);
+    g.restore();
+    return;
+  }
   g.scale(a.facing, 1);
   g.lineJoin = g.lineCap = 'round';
   if (ghost) wraith(a);

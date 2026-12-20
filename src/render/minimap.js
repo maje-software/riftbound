@@ -1,5 +1,6 @@
 // The map: painting any part of the world with its signs (the small map in the corner and the atlas share this), and the
 import { NET } from '../core/session.js';
+import { worldSeed } from '../core/seed.js';
 import { prettyKey } from '../ui/bindings.js';
 import { chartChasms } from './chasms.js';
 import { landZ as bed } from '../world/landforms.js';
@@ -9,6 +10,7 @@ import { skybreakChart, foxholtTrail, landingTrail } from './skybreakChart.js';
 import { chartHarbours } from './harbours.js';
 import { chartWreck } from './vesperra.js';
 import { realmChart } from './realmChart.js';
+import { eastChart } from './easternCourt.js';
 import { fog } from './survey.js';
 import { survey } from '../core/scout.js';
 import { west, land as islesWest, gate as vault, dock, rooms as seaRooms, shrines, sea } from '../world/tide.js';
@@ -49,9 +51,65 @@ import { dungeonShrines, dungeonRooms, dungeonTrails, dungeonStart, dungeon } fr
 let sheet = null,
   sheetStep;
 const SHEET = 2400;
+// This fixed-seed trial has a preprinted sheet. Decode while the world loads and reuse it through
+// terrain refinement. Only terrain and static ink are baked. All markers, discovery and pins stay live.
+let easternSheet,
+  loadingEast = false;
+if (globalThis.__eastTest) {
+  const image = new Image();
+  image.decoding = 'async';
+  loadingEast = true;
+  image.src = globalThis.__riftArt?.['east-atlas'] || './assets/east-atlas.webp';
+  image
+    .decode()
+    .then(() => {
+      if (image.naturalWidth === SHEET && image.naturalHeight === Math.round((SHEET * world.h) / OVERWORLD_WIDTH))
+        easternSheet = image;
+    })
+    .catch(() => {
+      // Missing or unsupported WebP. Use the normal chart printer.
+    })
+    .finally(() => {
+      loadingEast = false;
+    });
+}
+
+// Geography is fixed, but ground colour, tree cover, pins and exploration depend on this particular save.
+let engraving;
+export async function prepareAtlas() {
+  if (globalThis.__eastTest) return;
+  async function plate(id) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = globalThis.__riftArt?.[id] || './assets/' + id + '.webp';
+    await img.decode();
+    return img;
+  }
+  try {
+    const [ink, slopes] = await Promise.all([plate('realm-ink'), plate('realm-slopes')]);
+    if (ink.naturalWidth === SHEET && ink.naturalHeight === Math.round((SHEET * world.h) / OVERWORLD_WIDTH)) {
+      engraving = ink;
+      hillshade = slopes;
+    }
+  } catch {
+    // Rebuild with the same drawing functions if a browser cannot load the plates.
+  }
+}
+function mapSheet() {
+  if (globalThis.__eastTest && worldSeed === 12345) {
+    if (easternSheet) return easternSheet;
+    if (loadingEast) return groundTextures[0];
+  }
+  if (!sheet || sheetStep !== terrainStep) {
+    sheet = makeSheet();
+    sheetStep = terrainStep;
+  }
+  return sheet;
+}
+
 // The land as the atlas shows it: the world's ground, brighter and paler, over the whole sheet (inside the caller's clip,
 // whatever its transform). The isles' land is painted with it too (render/homelands.js), so it matches the coast it joins.
-const landZ = (x,y) => shelfZ(x,y,bed(x,y));
+const landZ = (x, y) => shelfZ(x, y, bed(x, y));
 let hillshade;
 // A small relief print below the roads. Sample the same heights that determine combat cover.
 // Reuse the print when the atlas clips in individual islands, before fog and labels.
@@ -66,8 +124,8 @@ function printRelief() {
     for (let i = 0; i < w; i++, p += 4) {
       const x = i * stride,
         y = j * stride;
-      const z = landZ(x,y);
-      const slope = landZ(x + stride, y + stride) - z + (z - 68) * .09;
+      const z = landZ(x, y);
+      const slope = landZ(x + stride, y + stride) - z + (z - 68) * 0.09;
       const bright = slope > 0;
       im.data[p] = bright ? 254 : 10;
       im.data[p + 1] = bright ? 232 : 19;
@@ -102,19 +160,22 @@ function sheetLand(g) {
   g.restore();
 }
 // Broken ink lines show the steep sides, leaving the actual openings blank.
-function printCliffs(g,coastal) {
+function printCliffs(g, coastal) {
   g.save();
-  g.lineJoin='round';
+  g.lineJoin = 'round';
   for (const s of scarps) {
-    if(s.coastal!==coastal)continue;
-    for(const side of [-1,1]) {
-      for(const [offset,col,w] of [[12,'#16162caa',53],[-13,'#ffebb696',23]]){
+    if (s.coastal !== coastal) continue;
+    for (const side of [-1, 1]) {
+      for (const [offset, col, w] of [
+        [12, '#16162caa', 53],
+        [-13, '#ffebb696', 23],
+      ]) {
         g.beginPath();
-        g.strokeStyle=col;
-        g.lineWidth=w;
-        for(let u=s.pass+44;u<s.span-30;u+=32){
-          const x=s.x+side*u;
-          g.lineTo(x,lip(s,x)+offset);
+        g.strokeStyle = col;
+        g.lineWidth = w;
+        for (let u = s.pass + 44; u < s.span - 30; u += 32) {
+          const x = s.x + side * u;
+          g.lineTo(x, lip(s, x) + offset);
         }
         g.stroke();
       }
@@ -124,9 +185,15 @@ function printCliffs(g,coastal) {
 }
 function makeSheet() {
   const c = terrainCanvas(SHEET, Math.round((SHEET * world.h) / OVERWORLD_WIDTH)),
+    g = c.getContext('2d');
+  sheetLand(g);
+  g.drawImage((engraving ??= printInk()), 0, 0);
+  return c;
+}
+function printInk() {
+  const c = terrainCanvas(SHEET, Math.round((SHEET * world.h) / OVERWORLD_WIDTH)),
     g = c.getContext('2d'),
     k = SHEET / OVERWORLD_WIDTH;
-  sheetLand(g);
   g.scale(k, k);
   g.lineJoin = g.lineCap = 'round';
   const path = (points) => {
@@ -147,23 +214,30 @@ function makeSheet() {
   }
 
   for (const town of [
-    { ...CITY, side:'home', fill: '#c9a86a', line: '#4a3418' },
+    { ...CITY, side: 'home', fill: '#c9a86a', line: '#4a3418' },
     ...strongholds.map((s) => ({
       x: s.x,
       y: s.y,
-      side:s.side, r: 1100,
+      side: s.side,
+      r: 1100,
       fill: s.side === 'sun' ? '#d88a3a' : '#6f62c0',
       line: s.side === 'sun' ? '#5a2416' : '#221e4a',
     })),
   ])
-    atlasTown(g, {...town,outline:outlines[town.side]});
-  reliefAtlas(g, sheetLand);
+    atlasTown(g, { ...town, outline: outlines[town.side] });
+  // Leave a clean window in the ocean layer for each island's seed-specific terrain.
+  reliefAtlas(g, (pen) => {
+    pen.save();
+    pen.resetTransform();
+    pen.clearRect(0, 0, c.width, c.height);
+    pen.restore();
+  });
   atlasCrossings(g);
   atlasVoyages(g);
   foxholtTrail(g);
   chartGloam(g);
   chartHarbours(g, false);
-  printCliffs(g,false);
+  printCliffs(g, false);
   return c;
 }
 
@@ -179,7 +253,7 @@ function paintCities(g, X, Y, k, seen) {
     }[s.side];
     g.fillStyle = floor;
     g.beginPath();
-    for (const [u,v] of outlines[s.side]) g.lineTo(X(s.x+u),Y(s.y+v));
+    for (const [u, v] of outlines[s.side]) g.lineTo(X(s.x + u), Y(s.y + v));
     g.closePath();
     g.fill();
     g.strokeStyle = wall;
@@ -264,10 +338,6 @@ function questGivers() {
 // Paints the part of the world around (view.x, view.y), view.scale pixels per unit of the world, w × h pixels big.
 // Returns the signs with a name, for pointing at them: [{ x, y, name, waypoint }].
 export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
-  if (!sheet || sheetStep !== terrainStep) {
-    sheet = makeSheet();
-    sheetStep = terrainStep;
-  }
   const named = [],
     X = (x) => w / 2 + (x - view.x) * view.scale,
     Y = (y) => h / 2 + (groundY(y) - view.y) * view.scale,
@@ -296,17 +366,18 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
     if (name) named.push({ x: px, y: py, name, ...extra });
   };
   if (!pocket) {
-    const k = SHEET / OVERWORLD_WIDTH;
+    const map = mapSheet();
+    const k = map.width / OVERWORLD_WIDTH;
     g.globalAlpha = layer === 'ground' ? 1 : 0.22;
     g.imageSmoothingEnabled = true;
     // Only the part in view: enlarging the whole sheet every frame is what made the atlas stutter.
     const left = Math.max(0, Math.floor((view.x - w / 2 / view.scale) * k) - 1),
       top = Math.max(0, Math.floor((view.y - h / 2 / view.scale) * k) - 1),
-      wide = Math.min(sheet.width - left, Math.ceil((w / view.scale) * k) + 3),
-      high = Math.min(sheet.height - top, Math.ceil((h / view.scale) * k) + 3);
+      wide = Math.min(map.width - left, Math.ceil((w / view.scale) * k) + 3),
+      high = Math.min(map.height - top, Math.ceil((h / view.scale) * k) + 3);
     if (wide > 0 && high > 0)
       g.drawImage(
-        sheet,
+        map,
         left,
         top,
         wide,
@@ -325,18 +396,19 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
   }
   const realmNames = !pocket && layer !== 'ground' ? realmChart(g, w, h, X, Y, view.scale, layer, names) : null;
   if (pocket) {
-    const markSite = (site, c, labelled=true) => {
-      const x=X(site.x), y=Y(site.y);
-      diamond(g,x,y,small?3:5,c);
+    const markSite = (site, c, labelled = true) => {
+      const x = X(site.x),
+        y = Y(site.y);
+      diamond(g, x, y, small ? 3 : 5, c);
       if (names && labelled && !small) {
         g.save();
-        g.font='bold 12px Georgia';
-        g.textAlign='center';
-        g.strokeStyle='#121021';
-        g.lineWidth=3;
-        g.strokeText(site.name,x,y+19);
-        g.fillStyle='#ffecb5';
-        g.fillText(site.name,x,y+19);
+        g.font = 'bold 12px Georgia';
+        g.textAlign = 'center';
+        g.strokeStyle = '#121021';
+        g.lineWidth = 3;
+        g.strokeText(site.name, x, y + 19);
+        g.fillStyle = '#ffecb5';
+        g.fillText(site.name, x, y + 19);
         g.restore();
       }
     };
@@ -351,7 +423,7 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
         g.fillStyle = h.color;
         g.fill();
       }
-      printCliffs(g,true);
+      printCliffs(g, true);
       chartChasms(g, true);
       g.strokeStyle = '#efca8f';
       g.lineWidth = 25;
@@ -364,7 +436,7 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
       chartHarbours(g, true);
       g.restore();
       chartWreck(g, X, Y, view.scale, names);
-      for(const station of [lineHouse,...outposts])markSite(station,'#fca34e',view.scale>.15);
+      for (const station of [lineHouse, ...outposts]) markSite(station, '#fca34e', view.scale > 0.15);
       for (const h of [dock, ...islesWest, vault]) {
         const x = X(h.x),
           y = Y(h.y);
@@ -380,15 +452,18 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
       // Only cleared spans are walkable. Paint them behind the hall circles as in the world.
       g.fillStyle = '#bc925e';
       for (let i = 1; i < seaRooms.length && i <= sea.stage; i++) {
-        const a = seaRooms[i - 1], b = seaRooms[i];
+        const a = seaRooms[i - 1],
+          b = seaRooms[i];
         g.fillRect(X(a.x), Y(a.y - 116), X(b.x) - X(a.x), 232 * view.scale);
       }
-      for(const v of vaults) {
-        const a=seaRooms[v.stage];
-        g.fillStyle=v.stage<=sea.stage?'#865878':'#242136';
-        g.fillRect(X(v.x-95),Y(Math.min(v.y,a.y)),190*view.scale,Math.abs(v.y-a.y)*view.scale);
-        g.beginPath();g.arc(X(v.x),Y(v.y),v.r*view.scale,0,Math.PI*2);g.fill();
-        markSite(v,progress().bosses.includes('votive'+v.stage)?'#79e2ce':'#ffbd60');
+      for (const v of vaults) {
+        const a = seaRooms[v.stage];
+        g.fillStyle = v.stage <= sea.stage ? '#865878' : '#242136';
+        g.fillRect(X(v.x - 95), Y(Math.min(v.y, a.y)), 190 * view.scale, Math.abs(v.y - a.y) * view.scale);
+        g.beginPath();
+        g.arc(X(v.x), Y(v.y), v.r * view.scale, 0, Math.PI * 2);
+        g.fill();
+        markSite(v, progress().bosses.includes('votive' + v.stage) ? '#79e2ce' : '#ffbd60');
       }
       for (let i = 0; i < seaRooms.length; i++) {
         const a = seaRooms[i];
@@ -397,8 +472,8 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
         g.arc(X(a.x), Y(a.y), a.r * view.scale, 0, 6.29);
         g.fill();
       }
-    } else if (['mine','belfry','warren'].includes(pocket)) {
-      drawAnnexChart(g,pocket,X,Y,view.scale,names);
+    } else if (['mine', 'belfry', 'warren'].includes(pocket)) {
+      drawAnnexChart(g, pocket, X, Y, view.scale, names);
     } else if (pocket === 'maw') {
       for (const [l, t, r, b] of MAW_HALLS) g.fillRect(X(MAW_ARENA.x + l), Y(t), (r - l) * view.scale, (b - t) * view.scale);
       for (const room of [MAW_CHOIR, MAW_ARENA, ...MAW_CHAPELS]) {
@@ -416,7 +491,12 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
       markSite({ ...MAW_ARENA, name: 'Seraphel' }, '#e76988');
     } else if (pocket === 'verdant') {
       const bounds = DUNGEON_BOUNDS;
-      g.fillRect(X(bounds.left), Y(bounds.top), (bounds.right - bounds.left) * view.scale, (bounds.bottom - bounds.top) * view.scale);
+      g.fillRect(
+        X(bounds.left),
+        Y(bounds.top),
+        (bounds.right - bounds.left) * view.scale,
+        (bounds.bottom - bounds.top) * view.scale,
+      );
       g.save();
       g.lineJoin = g.lineCap = 'round';
       for (const [i, trail] of dungeonTrails.entries()) {
@@ -442,6 +522,7 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
     }
   }
   if (!pocket && layer === 'ground') {
+    eastChart(g, view.scale, put, small);
     if (view.scale > 0.045) paintCities(g, X, Y, view.scale, seen);
     for (const p of waypoints)
       put(
@@ -520,7 +601,10 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
   caption('place');
   caption('city');
   if (names) {
-    const message = NET.role !== 'solo' && !NET.testing ? 'Room testing is off' : prettyKey('reveal') + (survey.debug ? '   ·   Full reveal ON' : '   ·   Reveal entire map');
+    const message =
+      NET.role !== 'solo' && !NET.testing
+        ? 'Room testing is off'
+        : prettyKey('reveal') + (survey.debug ? '   ·   Full reveal ON' : '   ·   Reveal entire map');
     g.font = 'bold 12px Georgia';
     g.fillStyle = '#09131fde';
     g.fillRect(6, h - 25, Math.ceil(g.measureText(message).width) + 15, 21);
@@ -631,7 +715,8 @@ export function fitView(view, w, h) {
     const b = area === 'verdant' ? DUNGEON_BOUNDS : RAID_BOUNDS;
     const min = Math.min(w / (b.right - b.left), h / (b.bottom - b.top)) * 0.94;
     view.scale = clamp(view.scale, min, 0.46);
-    const hw = w / 2 / view.scale, hh = h / 2 / view.scale;
+    const hw = w / 2 / view.scale,
+      hh = h / 2 / view.scale;
     view.x = hw * 2 >= b.right - b.left ? (b.right + b.left) / 2 : clamp(view.x, b.left + hw, b.right - hw);
     view.y = hh * 2 >= b.bottom - b.top ? (b.bottom + b.top) / 2 : clamp(view.y, b.top + hh, b.bottom - hh);
     return view;

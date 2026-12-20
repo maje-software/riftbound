@@ -69,6 +69,7 @@ export function profileName() {
   return profile.name.trim() || (NET.role === 'host' ? 'Host' : NET.role === 'guest' ? 'Guest' : 'Wanderer');
 }
 function saveProfile() {
+  if (globalThis.__eastTest) return;
   try {
     localStorage.setItem(
       PROFILE_KEY,
@@ -250,7 +251,7 @@ export function setupLobby() {
     lobbyStartButton(true, 'CONTINUE ADVENTURE');
     if (typeof d.heroName === 'string' && !NET_PARAMS.get('name')) nameEl.value = profile.name = d.heroName.slice(0, 16);
   }
-  titleSaves();
+  if (!globalThis.__eastTest) titleSaves();
   if (globalThis.__riftArt) {
     document.getElementById('onlineMenu').style.display = 'none';
     const note = document.createElement('small');
@@ -302,12 +303,13 @@ export function setupProfile() {
   profile = (() => {
     let p = {};
     try {
-      p = JSON.parse(localStorage.getItem(PROFILE_KEY)) || {};
+      if (!globalThis.__eastTest) p = JSON.parse(localStorage.getItem(PROFILE_KEY)) || {};
     } catch (_) {}
     const n = NET_PARAMS.get('name'),
       c = NET_PARAMS.get('color');
     return {
-      classId: validClass(p.classId),
+      // Feature the Necromancer on first launch of the standalone solo preview only.
+      classId: !p.classId && globalThis.__riftArt && !terrainLab && !NET_PARAMS.has('mp') ? 'necromancer' : validClass(p.classId),
       raceId: validRace(p.raceId),
       bodyId: validBody(p.bodyId),
       styleCode: validStyle(p.styleCode),

@@ -1,4 +1,5 @@
 // How Dawnhold and Veilspire look: golden sandstone and red roofs, night-blue stone and needle spires. The plan: world/strongholds.js.
+import { dwelling } from './masonry.js';
 import { pavement, avenuesOf } from './wardStreets.js';
 import { bounds } from '../world/wards.js';
 import { GRAND, drawMillSails, paintGrand } from './townhouses.js';
@@ -529,7 +530,7 @@ function paintBuilding(g, s, st, b, n) {
   g.save();
   g.translate(b.x - s.x, b.y - s.y);
   const paint = PAINTERS[b.kind] || paintGreatHouse;
-  if (building(g, b, s.side, n)) paintSign(g, b, st, b.h * 0.57);
+  if (((b.kind==='house' || b.kind==='tavern') && dwelling(g,b.w,b.h,n,s.side==='moon'?[0,1,0,3][n%4]:[4,2,5,4][n%4])) || building(g, b, s.side, n)) paintSign(g, b, st, b.h * 0.57);
   else if (b.kind === 'stall') paint(g, b, st, n);
   else paint(g, b, st, s.side, n);
   g.restore();

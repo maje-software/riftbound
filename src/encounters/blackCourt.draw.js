@@ -1,4 +1,5 @@
 // Six independently posed fighters for the Black Court. Each rig uses its own stance, silhouette and cast animation.
+import { drawSovereign } from '../render/sovereigns.js';
 import { ctx as g } from '../render/canvas.js';
 import { glow, shade } from '../render/landscape.js';
 import { state } from '../core/state.js';
@@ -347,24 +348,39 @@ export function drawArenaMob(e) {
   g.translate(0, arrival * 13);
   g.scale(side * (1 - arrival * 0.35), 1 - arrival * 0.43);
   g.globalAlpha *= 1 - arrival * 0.65;
-  rigs[type]({
-    cycle: Math.sin(t * 11),
-    walk,
-    lean,
-    blow,
+  const key = ['rivenHound', 'brassWidow', 'court_reaper', 'court_gaoler', 'court_arbalist', 'court_knight'][type];
+  const swing = Math.sin(t * 10);
+  const raised = drawSovereign(g, e, key, {
     t,
-    light,
-    shade: e.hit > 0 ? '#fffdeb' : steel,
-    move: e.move,
-    enraged: e.enraged,
+    step: swing * walk,
+    lift: Math.cos(t * 10) * walk,
+    wind: lean,
+    strike: blow,
+    action: e.move,
+    rage: e.enraged ? 1 : 0,
+    scale: [0.89, 0.92, 0.79, 0.97, 0.75, 0.96][type],
+    face: type === 0 ? 0 : -0.21,
+    ground: 0.32,
   });
+  if (!raised)
+    rigs[type]({
+      cycle: Math.sin(t * 11),
+      walk,
+      lean,
+      blow,
+      t,
+      light,
+      shade: e.hit > 0 ? '#fffdeb' : steel,
+      move: e.move,
+      enraged: e.enraged,
+    });
   if (e.hit > 0) {
     glow(1, -25, 34, '#ffdfa4', 0.54);
     l('#fff9e2', 2, -10, -36, 8, -18);
   }
   g.restore();
   const width = champion ? 76 : e.r * 2.2,
-    y = -[50, 63, 76, 88, 67, 83][type];
+    y = -(raised ? [58, 67, 82, 99, 73, 97] : [50, 63, 76, 88, 67, 83])[type];
   g.fillStyle = ink;
   g.fillRect(-width / 2 - 2, y - 2, width + 4, 8);
   g.fillStyle = light;

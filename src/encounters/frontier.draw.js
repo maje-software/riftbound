@@ -28,6 +28,7 @@ import { discovered, discoveries, wildDecor } from '../world/discoveries.js';
 import { regions, regionAt } from '../world/regions.js';
 import { atSea } from '../world/relief.js';
 import { species } from '../render/heath.js';
+import { smallPlant } from '../render/silva.js';
 import { paintUnderstory, wooded, drift } from '../render/understory.js';
 import { waypoints } from '../world/waypoints.js';
 import { worldBloodAmount } from './blood.js';
@@ -215,7 +216,9 @@ function* nearbyDecor() {
       yield* decorBuckets.get(x + ',' + y) || [];
 }
 // One tree, bush or rock of the wild decor (world/discoveries.js), drawn in the depth-sorted pass (render/depth.js).
+import {easternDecor,easternWaystone} from '../render/easternCourt.js';
 function drawDecor(o) {
+  if(easternDecor(o))return;
   const variant = artVariant.get(o) ?? o.variant,
     q = Math.min(o.scale, variant === 0 && wooded(o.region) ? 1.44 : 1.18),
     red = worldBloodAmount();
@@ -233,7 +236,7 @@ function drawDecor(o) {
   ctx.scale(terrainHash(o.x, o.y, terrainSeed + 25) < 0.5 ? -q : q, q);
   if (wooded(o.region) && variant <= 1) ctx.rotate(Math.sin(state.time * 1.28 + o.phase) * 0.014);
   if (!tree && red < 1) {
-    drawSprite(img, 0, 0, 1);
+    if (!smallPlant(ctx, o.region, variant, o.phase, state.time)) drawSprite(img, 0, 0, 1);
     drift(ctx, o.region, variant, state.time, o.phase);
   }
   if (red > 0) {
@@ -308,7 +311,7 @@ export function drawFrontierLand() {
     if (Math.abs(w.x - cam.x - W / 2) > W / 2 + 80 || Math.abs(w.y - cam.y - H / 2) > H / 2 + 100) continue;
     ctx.save();
     ctx.translate(w.x, w.y);
-    if (waystone(w, progress().waypoints.includes(w.id))) {
+    if (easternWaystone(w,progress().waypoints.includes(w.id))||waystone(w, progress().waypoints.includes(w.id))) {
       ctx.restore();
       continue;
     }
@@ -337,6 +340,11 @@ export function drawFrontierLand() {
     if (Math.abs(site.x - cam.x - W / 2) > W / 2 + 450 || Math.abs(site.y - cam.y - H / 2) > H / 2 + 450) continue;
     ctx.save();
     ctx.translate(site.x, site.y);
+    if(site.id==='glass'){
+      ctx.save();ctx.scale(1,.7);ctx.strokeStyle='#e2be7c92';ctx.lineWidth=2;
+      for(let i=0;i<10;i++){ctx.rotate(.62831853);ctx.beginPath();ctx.arc(0,0,99,.02,.55);ctx.stroke();}
+      ctx.restore();ctx.restore();continue;
+    }
     drawSprite(landmarkSprites[site.id], 0, -165 + Math.sin(state.time * 0.7) * 5);
     ctx.strokeStyle = site.color + '55';
     ctx.lineWidth = 4;
@@ -400,6 +408,7 @@ export function drawFrontierHazards() {
 
 // Runs once at startup, called by main.js.
 function drawSiteProp(o) {
+  if(o.id==='glass')return;
   // Frontier site scatter can cross a boundary. Use the local silhouette on the far side.
   if (!o.local) {
     const region = regionAt(o.x, o.y).id;

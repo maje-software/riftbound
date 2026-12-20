@@ -1,4 +1,5 @@
 // The snow mountain of the Pale Exile. Its place and solid outline: world/map.js (mountain).
+import { hoarfrost } from './silva.js';
 import { hash2 } from '../core/math.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { terrainCanvas } from './ground.js';
@@ -104,8 +105,10 @@ function makeMountain() {
 export function drawMountain() {
   const { x, y, w, h, name } = mountain;
   if (x + w / 2 < cam.x || x - w / 2 > cam.x + W || y + 120 < cam.y || y - h > cam.y + H) return;
-  sprite ??= makeMountain();
-  ctx.drawImage(sprite, x - w / 2, y - h, w, h + 90);
+  if (!hoarfrost(ctx, x, y, w, h)) {
+    sprite ??= makeMountain();
+    ctx.drawImage(sprite, x - w / 2, y - h, w, h + 90);
+  }
   ctx.save();
   ctx.textAlign = 'center';
   ctx.font = 'bold 20px Georgia';

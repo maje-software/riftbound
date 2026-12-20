@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>
+    Riftbound • The Black Altar
+  </title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #060e1d;
+      color: #ffefcc;
+      display: grid;
+      place-content: center;
+      width: 100%;
+      min-height: 100dvh;
+      overflow: hidden;
+    }
+    main {
+      width: min(100vw, 177.77dvh);
+      position: relative;
+      aspect-ratio: 16/9;
+    }
+    canvas {
+      width: 100%;
+      display: block;
+      touch-action: none;
+    }
+    nav {
+      position: absolute;
+      bottom: 3%;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      gap: 1.2%;
+      padding: 0 3%;
+    }
+    button {
+      cursor: pointer;
+      background: #091420c9;
+      border: 1px solid #8c7554;
+      padding: 0.5em 1em;
+      border-radius: 0.15em;
+      color: #ffe4ae;
+      box-shadow: inset 0 0 0 2px #08111d;
+      white-space: nowrap;
+      font:
+        clamp(10px, min(1.59vw, 2.83vh), 32px) Body,
+        serif;
+      letter-spacing: 0.04em;
+      touch-action: none;
+    }
+    button:hover,
+    button:focus-visible,
+    button.down {
+      color: white;
+      border-color: #ffd47d;
+      background: #523021;
+    }
+    button:first-child {
+      background: #6f3022;
+    }
+    button.k {
+      min-width: 5.5%;
+    }
+    button[hidden] {
+      display: none;
+    }
+    @media (max-width: 700px) {
+      button {
+        padding: 0.55em 0.65em;
+      }
+    }
+
+    body.altar {
+      background: #070b0c;
+    }
+    .altar nav {
+      bottom: 3.2%;
+      gap: 0.86%;
+    }
+    .altar nav button {
+      font-size: min(1.42vw, 2.52vh);
+      border-color: #705d45;
+      background: #0a1114de;
+      box-shadow: none;
+      padding: 0.32em 1.18em;
+      color: #f4e8cc;
+    }
+    .altar nav button:hover,
+    .altar nav button:focus-visible {
+      border-color: #ccaf81;
+      background: #283a36;
+    }
+    .altar .spell {
+      position: absolute;
+      top: 81.5%;
+      height: 7.7%;
+      width: 10.64%;
+      opacity: 0;
+    }
+    .altar .spell:focus-visible {
+      opacity: 1;
+      background: transparent;
+      outline: 2px solid #ffd48a;
+    }
+    body:not(.altar) nav {
+      gap: 0.7%;
+    }
+    body:not(.altar) nav button {
+      padding: 0.46em 0.73em;
+    }
+  </style>
+  <main>
+    <canvas
+      id="stage"
+      width="1280"
+      height="720"
+      aria-label="The Moon Hunt. Duel Starfang, the three-tailed wolf. A and D move, J attacks, K defends, Tab changes class."
+    ></canvas>
+    <nav></nav>
+  </main>
+  <script type="module" src="./altar.js"></script>
+</html>

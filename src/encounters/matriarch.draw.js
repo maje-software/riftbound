@@ -1,4 +1,6 @@
 // The Armored Matriarch: drawing of the den, the bears (seen from above) and every attack.
+import { drawSovereign } from '../render/sovereigns.js';
+import { carveDen, denGleam, iceTooth, powder } from '../render/winterSites.js';
 import { rimeplate } from '../render/regalia.js';
 import { MATRIARCH_DEN } from '../core/constants.js';
 import { clamp, hash2 } from '../core/math.js';
@@ -26,7 +28,7 @@ export const oval = (g, x, y, rx, ry, color, rot = 0) => {
 
 // ---- The den ---------------------------------------------------------------------------------------------
 let floor = null;
-const FLOOR_SCALE = 0.5;
+const FLOOR_SCALE = 1.05;
 // Baked once: a frozen pond with cracks and claw marks, ringed by ice shards, with the cave to the north.
 function makeFloor() {
   const size = den.r * 2 + 260,
@@ -34,94 +36,22 @@ function makeFloor() {
     g = c.getContext('2d');
   g.scale(FLOOR_SCALE, FLOOR_SCALE);
   g.translate(size / 2, size / 2 + 120);
-  const ice = g.createRadialGradient(0, 0, 60, 0, 0, den.r);
-  ice.addColorStop(0, '#dff1fbdd');
-  ice.addColorStop(0.75, '#a9cde2cc');
-  ice.addColorStop(1, '#8fb6d000');
-  g.fillStyle = ice;
-  g.beginPath();
-  g.arc(0, 0, den.r, 0, 6.283);
-  g.fill();
-  g.lineCap = 'round';
-  for (let i = 0; i < 26; i++) {
-    let a = hash2(i, 61) * 6.283,
-      r = 60 + hash2(i, 62) * (den.r - 160);
-    g.strokeStyle = i % 2 ? '#ffffffaa' : '#6f9dbb88';
-    g.lineWidth = 2 + hash2(i, 63) * 2;
-    g.beginPath();
-    g.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-    for (let k = 0; k < 4; k++) {
-      a += (hash2(i, 64 + k) - 0.5) * 0.4;
-      r += (hash2(i, 70 + k) - 0.35) * 70;
-      g.lineTo(Math.cos(a) * Math.min(r, den.r - 40), Math.sin(a) * Math.min(r, den.r - 40));
-    }
-    g.stroke();
-  }
-  g.strokeStyle = '#5a86a499';
-  g.lineWidth = 5;
-  for (let i = 0; i < 7; i++) {
-    g.save();
-    g.rotate(i * 0.9 + 0.3);
-    g.translate(230 + hash2(i, 80) * 250, 0);
-    for (let k = -1; k <= 2; k++) {
-      g.beginPath();
-      g.moveTo(-34, k * 13);
-      g.quadraticCurveTo(0, k * 13 - 10, 38, k * 13 + 4);
-      g.stroke();
-    }
-    g.restore();
-  }
-  for (let i = 0; i < 60; i++) {
-    const a = (i * 6.283) / 60 + hash2(i, 90) * 0.05,
-      r = den.r + 8 + hash2(i, 91) * 34,
-      h = 26 + hash2(i, 92) * 42,
-      x = Math.cos(a) * r,
-      y = Math.sin(a) * r;
-    oval(g, x + 8, y + 4, 22, 8, '#4d6d8444');
-    g.fillStyle = ['#cfe9f7', '#a7cfe6', '#8dbbd8'][i % 3];
-    g.strokeStyle = '#f5fcff';
-    g.lineWidth = 2;
-    g.beginPath();
-    g.moveTo(x - 13, y + 4);
-    g.lineTo(x - 3 + hash2(i, 93) * 8, y - h);
-    g.lineTo(x + 13, y + 4);
-    g.closePath();
-    g.fill();
-    g.stroke();
-  }
-  // The cave: snow-covered boulders around a dark mouth.
-  g.translate(0, -den.r - 10);
-  for (const [x, y, rx, ry, color] of [
-    [0, -22, 190, 108, '#586778'],
-    [-120, 8, 84, 62, '#667788'],
-    [122, 10, 80, 60, '#4f5e6f'],
-    [0, -82, 150, 50, '#f2f9ff'],
-    [-126, -34, 66, 24, '#eaf4fb'],
-    [124, -30, 60, 22, '#eaf4fb'],
-    [0, 22, 88, 66, '#0c121b'],
-  ])
-    oval(g, x, y, rx, ry, color);
-  g.fillStyle = '#dff2ff';
-  for (let i = 0; i < 9; i++) {
-    const x = -68 + i * 17;
-    g.beginPath();
-    g.moveTo(x - 7, -34 + Math.abs(i - 4) * 6);
-    g.lineTo(x + 7, -34 + Math.abs(i - 4) * 6);
-    g.lineTo(x, -8 + Math.abs(i - 4) * 5 + hash2(i, 95) * 14);
-    g.closePath();
-    g.fill();
-  }
+  carveDen(g, den.r);
   return c;
 }
 export function drawMatriarchGround() {
-  if (!inSight(den.x, den.y, den.r + 240)) return;
+  if (!inSight(den.x, den.y, den.r + 262)) return;
   floor ??= makeFloor();
   const size = den.r * 2 + 260;
   ctx.drawImage(floor, den.x - size / 2, den.y - size / 2 - 120, size, size + 120);
+  denGleam(ctx, den.x, den.y, den.r, state.time, ancientFight.cage());
   ctx.save();
   ctx.textAlign = 'center';
   ctx.font = 'bold 18px Georgia';
-  ctx.fillStyle = '#33506a';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#152947ce';
+  ctx.strokeText('THE FROZEN DEN', den.x, den.y - den.r + 96);
+  ctx.fillStyle = '#e4f9ff';
   ctx.fillText('THE FROZEN DEN', den.x, den.y - den.r + 96);
   ctx.restore();
   drawIceWall(false);
@@ -129,11 +59,16 @@ export function drawMatriarchGround() {
   drawWarnings();
 }
 // The ice wall around the arena during both phases. south: the half in front of everyone.
-let wallUp = 0;
+let wallUp = 0,
+  wallTime = 0;
 function drawIceWall(south) {
-  if (!inSight(den.x, den.y, den.r + 240)) return;
+  if (!inSight(den.x, den.y, den.r + 262)) return;
   const closed = matriarchFight.cage() || ancientFight.cage();
-  if (!south) wallUp = clamp(wallUp + (closed ? 0.03 : -0.03), 0, 1);
+  if (!south) {
+    const delta = state.time - wallTime;
+    wallTime = state.time;
+    wallUp = delta < 0 ? 0 : clamp(wallUp + (closed ? 1.9 : -1.9) * delta, 0, 1);
+  }
   if (!wallUp) return;
   const n = 84;
   for (let k = 0; k < n / 2; k++) {
@@ -143,28 +78,10 @@ function drawIceWall(south) {
       x = den.x + Math.cos(a) * (den.r + 14),
       y = den.y + Math.sin(a) * (den.r + 14);
     if (!inSight(x, y, 130)) continue;
-    const h = (78 + hash2(i, 31) * 46) * clamp(wallUp * 1.6 - hash2(i, 32) * 0.6, 0, 1),
+    const h = (71 + hash2(i, 31) * 47) * clamp(wallUp * 1.6 - hash2(i, 32) * 0.6, 0, 1),
       w = 29;
-    ctx.globalAlpha = south ? 0.8 : 1;
-    ctx.fillStyle = ['#8fc4e6', '#a9d6f0', '#7ab3da'][i % 3];
-    ctx.strokeStyle = '#2f6fa4';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(x - w, y + 10);
-    ctx.lineTo(x - w * 0.8, y - h * 0.8);
-    ctx.lineTo(x - w * 0.1, y - h);
-    ctx.lineTo(x + w * 0.75, y - h * 0.72);
-    ctx.lineTo(x + w, y + 10);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#e9f8ffcc';
-    ctx.beginPath();
-    ctx.moveTo(x - w * 0.8, y - h * 0.8);
-    ctx.lineTo(x - w * 0.1, y - h);
-    ctx.lineTo(x - w * 0.3, y + 4);
-    ctx.lineTo(x - w * 0.75, y + 6);
-    ctx.fill();
+    ctx.globalAlpha = south ? 0.57 : 1;
+    iceTooth(ctx, x, y, w, h, i);
   }
   ctx.globalAlpha = 1;
 }
@@ -210,10 +127,12 @@ export function drawMatriarchMob(e) {
         r = 12 + ((i * 7 + state.time * 60) % 26);
       oval(ctx, e.x + Math.cos(a) * r, e.y + Math.sin(a) * r * 0.7, 5, 4, '#ffffffdd');
     }
-  ctx.fillStyle = '#1c2632bb';
-  ctx.fillRect(e.x - 20, e.y - 38, 40, 4);
+  ctx.fillStyle = '#10182f';
+  ctx.fillRect(e.x - 21, e.y - 64, 42, 6);
   ctx.fillStyle = e.scared ? '#ffd27a' : look.bar;
-  ctx.fillRect(e.x - 20, e.y - 38, (40 * e.hp) / e.max, 4);
+  ctx.fillRect(e.x - 20, e.y - 63, (40 * e.hp) / e.max, 4);
+  ctx.fillStyle = '#ffeab3aa';
+  ctx.fillRect(e.x - 20, e.y - 63, (40 * e.hp) / e.max, 1);
 }
 // Asleep behind a dome of ice, healing.
 function drawSlumber(e) {
@@ -387,7 +306,72 @@ export function drawBear(e, scale, look) {
           : 0;
   ctx.save();
   ctx.translate(e.x, e.y);
-  if (!look.glow) oval(ctx, 8, 14 + rear * 16, 96 * scale, 58 * scale, '#2b425555', e.face);
+  if (!look.glow) oval(ctx, 3, 7 + rear * 8, 79 * scale, 45 * scale, '#10243a69', e.face || 0);
+  const model = armored
+    ? 'rimeMother'
+    : look.glow
+      ? scale > 0.63
+        ? 'rimeAncient'
+        : 'rimeGhost'
+      : look.icy
+        ? 'rimeFrost'
+        : 'rimeFury';
+  const age = e.actT || 0,
+    duration = e.actFor || 0;
+  const slamTime = age - (e.slamWait || 0);
+  const impact =
+    e.act === 'shoulder' ? age - duration + 0.4 : e.act === 'slam' && slamTime >= 0 ? slamTime % (e.slamEvery || 1) : -1;
+  const swipeT = e.act === 'swipe' ? age - duration + 0.28 : -1;
+  const stretching =
+    e.act === 'roar' ||
+    e.act === 'chargeWind' ||
+    e.act === 'spikes' ||
+    e.act === 'freeze' ||
+    e.act === 'call' ||
+    e.act === 'chain';
+  const wind = stretching ? clamp(age / Math.max(0.21, duration * 0.75), 0, 1) : e.act === 'swipe' ? Math.sin(paw * Math.PI) : 0;
+  const sleep = asleep ? (e.act === 'slumber' ? Math.min(1, age * 2.6) : 1) : e.act === 'wake' ? 1 - clamp(age / 0.54, 0, 1) : 0;
+  const head = look.mad && !asleep ? Math.max(open, 0.44) : open;
+  const ursa = drawSovereign(ctx, e, model, {
+    // A sleeper, a mourner and the spirit are generated from snapshots rather than permanent actors.
+    owner: e.poseKey || model,
+    scale: scale * 1.97,
+    action: e.act,
+    face: (e.face || 0) - Math.PI / 2 + tremble + lean * 0.36,
+    elev: 0.56,
+    ground: look.glow ? 0 : 0.24,
+    rage: fury,
+    flinch: recoil,
+    sleep,
+    step: gait,
+    lift: heave,
+    wind,
+    strike: impact < 0 ? 0 : clamp(1 - impact * 3.6, 0, 1),
+    rear,
+    lean,
+    howl: head,
+    sweep: paw,
+    y: scale * 16,
+    key: look.glow ? 1.35 : 1.12,
+    detail: scale < 0.6 ? 2 : undefined,
+  });
+  if (ursa) {
+    if (impact >= 0) powder(ctx, Math.cos(e.face) * 49, Math.sin(e.face) * 27, impact);
+    if (swipeT > -0.09 && swipeT < 0.19) {
+      const w = clamp((swipeT + 0.09) / 0.28, 0, 1);
+      ctx.rotate(e.face);
+      ctx.globalAlpha *= Math.sin(w * Math.PI) * 0.9;
+      for (let i = 0; i < 3; i++) {
+        ctx.lineWidth = 4 - i;
+        ctx.strokeStyle = i === 1 ? '#b9efff' : '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, 109 + i * 8, -0.88 + Math.max(0, w - 0.44) * 2, Math.min(0.94, -0.86 + w * 2.63));
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+    return;
+  }
   ctx.rotate(e.face + tremble + lean);
   ctx.scale(s, s);
   // Legs: hind, then front. In a slam the front paws reach forward; a swipe sweeps the right one across.

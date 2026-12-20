@@ -15,6 +15,7 @@ const margin = 48,
 // Old charts were packed into a grid 256 columns wide. Expand each visited cell into
 // four so exploring a larger world does not mean forgetting the roads already travelled.
 function explored(id, zone) {
+  if (globalThis.__eastTest) return new Set();
   const current = localStorage.getItem(id);
   if (current) return new Set(JSON.parse(current));
   const old = JSON.parse(localStorage.getItem(id.replace('survey.3.', 'survey.2.')) || '[]');
@@ -74,6 +75,7 @@ export function atlasData() {
   return Object.fromEntries(layers.map((z) => [z, [...readCells(z)]]));
 }
 function persist(id, cells) {
+  if (globalThis.__eastTest) return;
   try {
     localStorage.setItem(id, JSON.stringify([...cells]));
   } catch {}

@@ -1,6 +1,6 @@
-// How the playable classes' shots look in flight: the mage's arcane comet, the necromancer's howling soul-skull, the
-// warrior's sword wave, the shadowstalker's knives with afterimages, the ranger's arrows with wind lines, the holy star
-// and the hemomancer's blood orb. Trails follow from the velocity and the time, so a shot needs no history. Looks only.
+// Animated projectile profiles. Heading, launch age and slope come from the simulation's actual shots.
+import { comet, flight } from './spellwork.js';
+import { trialEnabled } from '../ui/modelTrial.js';
 import { moonKnife } from './shadowArts.js';
 import { state } from '../core/state.js';
 import { shotHeight } from '../player/strike.js';
@@ -9,68 +9,124 @@ import { project } from '../core/projection.js';
 import { ctx } from './canvas.js';
 import { glow } from './landscape.js';
 
-function poly(pts, fill, stroke, width = 1) {
-  ctx.beginPath();
-  for (const [x, y] of pts) ctx.lineTo(x, y);
-  ctx.closePath();
-  ctx.fillStyle = fill;
-  ctx.fill();
+function poly(pts, fill, stroke, width = 1, g = ctx) {
+  g.beginPath();
+  for (const [x, y] of pts) g.lineTo(x, y);
+  g.closePath();
+  g.fillStyle = fill;
+  g.fill();
   if (stroke) {
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = width;
-    ctx.stroke();
+    g.strokeStyle = stroke;
+    g.lineWidth = width;
+    g.stroke();
   }
 }
-const dot = (x, y, r, c) => {
-  ctx.fillStyle = c;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, 6.283);
-  ctx.fill();
+const dot = (x, y, r, c, g = ctx) => {
+  g.fillStyle = c;
+  g.beginPath();
+  g.arc(x, y, r, 0, 6.283);
+  g.fill();
 };
+
+// Twin strands twist behind a carved shard. Their separation falls to zero at
+// the socket, so the silhouette holds together as the bolt turns toward prey.
+export function soulbolt(g, t, seed, blood, reach) {
+  const jade = blood ? '#d8425c' : '#329b83';
+  const light = blood ? '#ffd1bc' : '#acf5d5';
+  const wave = t * 17 + seed;
+  g.lineCap = 'round';
+  for (const side of [-1, 1]) {
+    const tail = g.createLinearGradient(-reach, 0, 0, 0);
+    tail.addColorStop(0, 'transparent');
+    tail.addColorStop(0.56, jade + 'ab');
+    tail.addColorStop(1, light);
+    g.strokeStyle = tail;
+    g.lineWidth = side < 0 ? 2.4 : 1.5;
+    g.beginPath();
+    for (let i = 0; i <= 14; i++) {
+      const f = i / 14;
+      g.lineTo(-reach * f, side * Math.sin(wave + 6.4 * f) * f * 6.5);
+    }
+    g.stroke();
+    for (let i = 0; i < 3; i++) {
+      const f = (t * 1.83 + seed + i / 3 + side * 0.12 + 1) % 1;
+      dot(-f * reach, side * f * (8 + Math.sin(wave - f * 3) * 3), 1.5 * (1 - f), light, g);
+    }
+  }
+  const aura = g.createRadialGradient(0, 0, 1, 0, 0, 19);
+  aura.addColorStop(0, jade + 'aa');
+  aura.addColorStop(1, jade + '00');
+  g.fillStyle = aura;
+  g.fillRect(-19, -19, 38, 38);
+  poly(
+    [
+      [-9, -1],
+      [-5, -6],
+      [2, -6],
+      [10, 0],
+      [2, 6],
+      [-5, 6],
+    ],
+    '#97774d',
+    '#132927',
+    1.3,
+    g,
+  );
+  poly(
+    [
+      [-9, 0],
+      [-5, -5],
+      [2, -5],
+      [10, 0],
+      [0, -1],
+    ],
+    '#efdbb4',
+    null,
+    1,
+    g,
+  );
+  poly(
+    [
+      [-6, 0],
+      [0, -4],
+      [7, 0],
+      [0, 4],
+    ],
+    '#133b37',
+    '#d1b67f',
+    1,
+    g,
+  );
+  poly(
+    [
+      [-4, 0],
+      [0, -2.7],
+      [6, 0],
+      [0, 2.7],
+    ],
+    jade,
+    null,
+    1,
+    g,
+  );
+  poly(
+    [
+      [-2, 0],
+      [0, -2],
+      [5, 0],
+      [0, 0.6],
+    ],
+    light,
+    null,
+    1,
+    g,
+  );
+}
 
 // The shot is drawn pointing along +x (the canvas is turned to its heading before).
 const LOOKS = {
-  // Arcane comet: a bright core in a turning ring of runes, a tail of fading orbs and sparks peeling off.
-  mage(c, t, s) {
-    for (let k = 1; k <= 7; k++) {
-      const f = k / 7;
-      glow(-k * 8, Math.sin(t * 20 + k * 1.3 + s) * 3 * f, 15 * (1 - f) + 4, c, 0.55 * (1 - f));
-    }
-    for (let k = 0; k < 4; k++) {
-      const u = (t * 3 + k / 4 + s) % 1;
-      dot(-u * 46, Math.sin(k * 2.4 + s) * 14 * u, 1.8 * (1 - u) + 0.4, '#e8fbff');
-    }
-    // Interlaced tails follow the actual projectile heading.
-    for (const n of [-1, 1]) {
-      ctx.beginPath();
-      for (let i = 0; i < 12; i++) ctx.lineTo(-i * 5, Math.sin(t * 28 + s + i * 0.67) * n * (10 - i * 0.8));
-      ctx.strokeStyle = n < 0 ? '#c586ff' : '#beffff';
-      ctx.lineWidth = 1.7;
-      ctx.stroke();
-    }
-    glow(0, 0, 26, c, 0.85);
-    ctx.save();
-    ctx.rotate(t * 7);
-    ctx.strokeStyle = c;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(0, 0, 12, 0, 6.283);
-    ctx.stroke();
-    for (let k = 0; k < 4; k++) {
-      ctx.rotate(Math.PI / 2);
-      poly(
-        [
-          [12, -3],
-          [16, 0],
-          [12, 3],
-          [10, 0],
-        ],
-        '#e8fbff',
-      );
-    }
-    ctx.restore();
-    dot(0, 0, 6.5, '#f4fdff');
-    dot(1.5, -1.5, 2.6, '#ffffff');
+  mage(c, t, s, reach) {
+    comet(ctx, t, s, reach, c === '#ff466e');
   },
   // Soul-skull: a green ghost face with hollow eyes, its jaw open, tendrils of soul streaming behind.
   necromancer(c, t, s) {
@@ -143,107 +199,28 @@ const LOOKS = {
     const g = (t * 3 + s) % 1;
     glow(18 - Math.abs(g - 0.5) * 20, (g - 0.5) * 26, 9, '#ffffff', 0.9);
   },
-  // Thrown knife: spinning, with three fading afterimages and a wisp of dark smoke.
-  knife(c, t, s) {
-    const spin = t * 22 + s;
-    glow(0, 0, 26, '#8b47fc', 0.65);
-    for (let k = 2; k >= 0; k--) {
-      ctx.save();
-      ctx.translate(-k * 11, 0);
-      ctx.rotate(spin - k * 0.55);
-      ctx.globalAlpha = k ? 0.41 / k : 1;
+  // A single steel edge and two diminishing streaks, even during a sixteen-blade fan.
+  knife(c, t, s, reach) {
+    const phase = t * 19 + s;
+    for (const j of [-1, 1]) {
+      const off = j * Math.sin(phase) * 9;
+      ctx.fillStyle = j < 0 ? '#45266e9c' : c + '9a';
       ctx.beginPath();
-      ctx.arc(0, 0, 16, -2.52, -0.38);
-      ctx.strokeStyle = k ? '#763acd' : '#ebc4ff';
-      ctx.lineWidth = 1.7;
-      ctx.stroke();
-      moonKnife(1 - 0.1 * k);
-      ctx.restore();
+      ctx.moveTo(-reach, off);
+      ctx.quadraticCurveTo(-reach * 0.56, -off + j * 8, -2, j * 3);
+      ctx.quadraticCurveTo(-reach * 0.5, -off, -reach, off);
+      ctx.fill();
     }
+    ctx.rotate(phase);
+    ctx.beginPath();
+    ctx.arc(0, 0, 15.7, -2.42, -0.38);
+    ctx.strokeStyle = '#f0ccffc2';
+    ctx.lineWidth = 1.45;
+    ctx.stroke();
+    moonKnife(1.02, c === '#ff466e');
   },
-  // Arrow: shaft, steel head with a glint, fletching, and wind lines peeling away behind it.
-  arrow(c, t, s) {
-    // A compressed bow wave behind the arrowhead and feathered gradient tail.
-    const tail = ctx.createLinearGradient(-74, 0, 13, 0);
-    tail.addColorStop(0, '#b4fb9600');
-    tail.addColorStop(1, c);
-    ctx.globalAlpha = 0.74;
-    poly(
-      [
-        [-79, -1],
-        [8, -4],
-        [14, 0],
-        [8, 4],
-      ],
-      tail,
-    );
-    for (const d of [-1, 1]) {
-      const bend = d * (7 + 2 * Math.sin(t * 24 + s));
-      ctx.beginPath();
-      ctx.moveTo(-35, bend);
-      ctx.quadraticCurveTo(2, bend * 1.66, 18, 0);
-      ctx.strokeStyle = '#dcffc8';
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = 'rgba(235,245,255,0.45)';
-    ctx.lineWidth = 1;
-    for (let k = 0; k < 3; k++) {
-      const u = (t * 4 + k / 3 + s) % 1,
-        y = (k - 1) * 6 * (0.4 + u);
-      ctx.globalAlpha = 0.6 * (1 - u);
-      ctx.beginPath();
-      ctx.moveTo(-18 - u * 30, y);
-      ctx.lineTo(-30 - u * 40, y * 1.4);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 0.35;
-    ctx.fillStyle = c;
-    ctx.fillRect(-40, -1, 26, 2);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = '#191d28';
-    ctx.fillRect(-14, -2, 26, 4);
-    ctx.fillStyle = '#f2be6b';
-    ctx.fillRect(-14, -1.2, 25, 2.4);
-    poly(
-      [
-        [10, -4.5],
-        [21, 0],
-        [10, 4.5],
-        [12, 0],
-      ],
-      '#e8f2ff',
-      '#3b4152',
-      1,
-    );
-    poly(
-      [
-        [-17, -6],
-        [-10, -1],
-        [-10, 1],
-        [-17, 6],
-        [-13, 0],
-      ],
-      c,
-      '#22301a',
-      0.8,
-    );
-    const sparkle = (1 + Math.sin(t * 27 + s * 10)) * 0.5;
-    glow(16, -1, 6, '#ffffff', 0.35 + 0.56 * sparkle);
-    poly(
-      [
-        [16, -8 * sparkle],
-        [17, -1],
-        [22, 0],
-        [17, 1],
-        [16, 8 * sparkle],
-        [15, 1],
-        [10, 0],
-        [15, -1],
-      ],
-      '#ffffff',
-    );
+  arrow(c, t, s, reach) {
+    flight(ctx, c, t, s, reach);
   },
   // Judgement: a spinning star of light in a halo, with rays that flicker.
   holy(c, t) {
@@ -301,9 +278,39 @@ export function drawClassShot(p, at = shotView(p)) {
   const t = state.time,
     s = ((Math.abs(p.vx * 7.3 + p.vy * 3.1) % 1000) / 1000) * 6.283, // a phase of its own, so shots don't move in step
     id = p.origin || 'warrior',
-    c = p.bloodBlade ? '#ff466e' : id === 'warrior' ? '#c48aff' : CLASS_DEFS[id]?.color || '#c48aff';
+    c = p.bloodBlade
+      ? '#ff466e'
+      : id === 'warrior'
+        ? '#c48aff'
+        : trialEnabled && id === 'ranger' && p.arrow
+          ? '#71d9ac'
+          : CLASS_DEFS[id]?.color || '#c48aff';
   ctx.save();
-  ctx.translate(at.x, at.y);
+  if (trialEnabled && id === 'necromancer' && p.skill === 0 && !p.knife && !p.arrow && !p.holy) {
+    // Homing resets slope.life each time it steers, so use the original spawn
+    // clock to ease from the raised palm to chest height exactly once.
+    const speed = Math.hypot(p.vx, p.vy) || 1;
+    const age = Math.max(0, t - (p.born ?? t - 1));
+    const distance = age * speed;
+    const lift = Math.max(0, 1 - distance / 165);
+    ctx.translate(at.x, at.y - 11 - (28 + (11 * p.vy) / speed) * lift * lift);
+    ctx.rotate(Math.atan2(p.vy - (at.vz || 0), p.vx));
+    soulbolt(ctx, t, s, p.bloodBlade, Math.min(55, 10 + distance));
+    ctx.restore();
+    return;
+  }
+  // A throw begins at the lifted hand and settles towards chest height. The
+  // original spawn timestamp survives homing changes and co-op resimulation.
+  const speed = Math.hypot(p.vx, p.vy) || 1;
+  const travelled = speed * Math.max(0, t - (p.born ?? t - 1));
+  // Lift the first stretch to the Ranger's cheek. The simulation launches 18px ahead
+  // and the drawn broadhead adds 17px, so the tip lines up with the nocked mesh.
+  const rangerShot = p.arrow && id === 'ranger';
+  const high = rangerShot ? 30 : p.arrow ? 17 : p.knife ? 12 : id === 'mage' ? 28 : 0;
+  if (trialEnabled && high) {
+    const muzzle = Math.max(0, 1 - travelled / (rangerShot ? 240 : 175));
+    ctx.translate(at.x, at.y - 11 - (high + ((rangerShot ? 3 : 12) * p.vy) / speed) * muzzle * muzzle);
+  } else ctx.translate(at.x, at.y);
   ctx.rotate(Math.atan2(p.vy - (at.vz || 0), p.vx));
   ctx.lineJoin = 'round';
   const look = p.knife ? 'knife' : p.arrow ? 'arrow' : p.holy ? 'holy' : LOOKS[id] ? id : 'warrior';
@@ -314,10 +321,10 @@ export function drawClassShot(p, at = shotView(p)) {
     ctx.moveTo(0, 0);
     ctx.quadraticCurveTo(-14, Math.sin(t * 29 + s) * 7, -39, 0);
     ctx.stroke();
-    glow(0, 0, 13, '#ade375', 0.52);
+    dot(-9, 0, 2.2, '#c2f881');
   }
   // Draw the taper in projected velocity space. Stop short for slow shots.
-  if (look !== 'ranger' && look !== 'arrow') {
+  if (look === 'warrior' || look === 'holy' || look === 'hemomancer' || look === 'necromancer') {
     const length = Math.min(74, 0.12 * Math.hypot(p.vx, p.vy - (at.vz || 0)));
     const tail = ctx.createLinearGradient(-length, 0, 0, 0);
     tail.addColorStop(0, 'transparent');
@@ -333,7 +340,7 @@ export function drawClassShot(p, at = shotView(p)) {
     ctx.fill();
     ctx.globalAlpha = 1;
   }
-  LOOKS[look](c, t, s);
+  LOOKS[look](c, t, s, Math.min(73, travelled + 13));
   ctx.restore();
 }
 

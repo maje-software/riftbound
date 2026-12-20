@@ -1,4 +1,6 @@
 // Region-specific mountain faces and trees. Cached, deterministic art, independent of the simulation and map generator.
+import { relief } from './silva.js';
+import { easternSummit } from './easternCourt.js';
 import { peaks as summits } from '../world/relief.js';
 import { ridge, ridgeCount, ridgeGlyph } from './strata.js';
 import { hash2 } from '../core/math.js';
@@ -315,6 +317,7 @@ export function paintSummit(g, p, chart = false) {
   if (!faces.has(p)) planSummits(summits);
   const { kind, v } = faces.get(p);
   const r = p.r * (chart ? 1.37 : 1.08);
+  if (!chart && ((v % 3 === 1 && easternSummit(p, v, kind, r)) || relief(g, kind, v, p, r))) return;
   g.save();
   g.translate(p.x, p.y);
   if (v % 4 === 3) g.scale(-1, 1);

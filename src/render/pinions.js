@@ -1,4 +1,6 @@
 // Six articulated wing rewards. Origin is the moving shoulder girdle, all outlines are shared static paths.
+import { feather } from './outriders.js';
+import { trialEnabled } from '../ui/modelTrial.js';
 const shapes = new Map();
 const ink = '#140f29';
 function part(g, path, fill, outline = ink, width = 1.6) {
@@ -249,9 +251,17 @@ export function pinions(g, v, award, low = false) {
     g.translate(rig.x + side * 7, -12 + rig.y);
     g.scale(side, 1);
     // The downstroke sweeps inward. Gliding damps the stroke without changing phase.
-    g.rotate(0.21 * open * beat + 0.042 * fold * Math.sin(t * 2.8) + 0.22 * fold + side * rig.bank);
-    g.scale(0.47 + 0.53 * open - 0.1 * lag, 0.58 + 0.4 * open);
-    paint(g, s);
+    if (trialEnabled) {
+      g.rotate(0.27 * open * beat + 0.056 * fold * Math.sin(t * 2.86) + 0.84 * fold + side * rig.bank);
+      g.scale(0.37 + 0.63 * open - 0.076 * lag, 0.36 + 0.64 * open + 0.055 * lag);
+      // Individual vanes flex behind the wrist on the downstroke and tuck close on foot.
+      g.transform(1, 0.1 * lag, 0.05 * lag, 1, 0, 0);
+      feather(g, race, time);
+    } else {
+      g.rotate(0.21 * open * beat + 0.042 * fold * Math.sin(t * 2.8) + 0.22 * fold + side * rig.bank);
+      g.scale(0.47 + 0.53 * open - 0.1 * lag, 0.58 + 0.4 * open);
+      paint(g, s);
+    }
     if (award & 2) part(g, 'M3 -6L14 -2 9 0 13 4 2 7Z', '#ffdc60');
     if (award & 4) relic(g, 9, 0, 3, '#b96ae9', '#ffefdc');
     if (open > 0.2 && !low) sparks(g, race, col, s);

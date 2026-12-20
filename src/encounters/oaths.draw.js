@@ -1,4 +1,5 @@
 // Inlaid tidal halls, captain silhouettes and high-contrast previews of the co-op seals.
+import { stoneSpan } from '../render/thalassa.js';
 import { ctx as g, cam, W, H } from '../render/canvas.js';
 import { glow, plaque } from '../render/landscape.js';
 import { line as l, shape as p, oval as o } from '../render/horses.js';
@@ -45,7 +46,7 @@ export function causeways() {
       left = a.x + a.r - 32,
       right = b.x - b.r + 32,
       span = right - left;
-    if (right < cam.x || left > cam.x + W || a.y + 164 < cam.y || a.y - 122 > cam.y + H) continue;
+    if (right < cam.x || left > cam.x + W || a.y + 164 < cam.y || a.y - 208 > cam.y + H) continue;
     const edge = motifs[i][2],
       tile = span / 10;
     g.save();
@@ -65,35 +66,37 @@ export function causeways() {
       p('#604356', [x - 8, 115], [x + 8, 115], [x + 5, 141], [x, 149], [x - 5, 141]);
       p('#c68d59', [x, 125], [x + 3, 132], [x, 138], [x - 3, 132]);
     }
-    // Bevels and thin brass inlays follow the long axis. Keep the central lane clear of combat-like glows.
-    for (let j = 0; j < 10; j++) {
-      const x = tile * j;
-      g.fillStyle = j % 2 ? '#45445a' : '#494961';
-      g.fillRect(x + 1, -113, tile - 2, 226);
-      l('#797486', 2, [x + 3, -112], [x + 3, 111]);
-      l('#292338', 3, [x + tile - 3, -112], [x + tile - 3, 111]);
+    if (!stoneSpan(span, edge)) {
+      // Bevels and thin brass inlays follow the long axis. Keep the central lane clear of combat-like glows.
+      for (let j = 0; j < 10; j++) {
+        const x = tile * j;
+        g.fillStyle = j % 2 ? '#45445a' : '#494961';
+        g.fillRect(x + 1, -113, tile - 2, 226);
+        l('#797486', 2, [x + 3, -112], [x + 3, 111]);
+        l('#292338', 3, [x + tile - 3, -112], [x + tile - 3, 111]);
+        for (const d of [-1, 1]) {
+          p('#2c3148', [x + 6, 89 * d], [x + tile / 2, 67 * d], [x + tile - 6, 89 * d]);
+          l('#a1775c', 2, [x + 6, 89 * d], [x + tile / 2, 67 * d], [x + tile - 6, 89 * d]);
+        }
+      }
       for (const d of [-1, 1]) {
-        p('#2c3148', [x + 6, 89 * d], [x + tile / 2, 67 * d], [x + tile - 6, 89 * d]);
-        l('#a1775c', 2, [x + 6, 89 * d], [x + tile / 2, 67 * d], [x + tile - 6, 89 * d]);
+        g.save();
+        g.scale(1, d);
+        strip(92, 24, '#111b32');
+        strip(94, 3, bronze);
+        strip(108, 7, '#96604a');
+        strip(109, 2, ivory);
+        for (let j = 1; j < 10; j++) {
+          const x = j * tile;
+          l(edge + '73', 1.5, [x - 22, 102], [x + 22, 102]);
+          p(black, [x - 17, 103], [x, 88], [x + 17, 103], [x, 117]);
+          p('#cf9964', [x - 12, 103], [x, 92], [x + 12, 103], [x, 114]);
+          p(black, [x - 9, 103], [x, 96], [x + 9, 103], [x, 110]);
+          o(x, 103, 4, 4, edge);
+          if (j % 2) glow(x, 103, 20, edge, 0.4 + 0.13 * Math.sin(state.time * 2 - j));
+        }
+        g.restore();
       }
-    }
-    for (const d of [-1, 1]) {
-      g.save();
-      g.scale(1, d);
-      strip(92, 24, '#111b32');
-      strip(94, 3, bronze);
-      strip(108, 7, '#96604a');
-      strip(109, 2, ivory);
-      for (let j = 1; j < 10; j++) {
-        const x = j * tile;
-        l(edge + '73', 1.5, [x - 22, 102], [x + 22, 102]);
-        p(black, [x - 17, 103], [x, 88], [x + 17, 103], [x, 117]);
-        p('#cf9964', [x - 12, 103], [x, 92], [x + 12, 103], [x, 114]);
-        p(black, [x - 9, 103], [x, 96], [x + 9, 103], [x, 110]);
-        o(x, 103, 4, 4, edge);
-        if (j % 2) glow(x, 103, 20, edge, 0.4 + 0.13 * Math.sin(state.time * 2 - j));
-      }
-      g.restore();
     }
     // Contact shadows land on the deck, never on the mosaics painted afterwards.
     const shadow = g.createLinearGradient(0, 0, span, 0);
@@ -114,7 +117,7 @@ export function mosaic(i, h) {
   const [a, b, c] = motifs[i];
   g.save();
   g.translate(h.x, h.y);
-  g.scale(h.r/650,h.r/650);
+  g.scale(h.r / 650, h.r / 650);
   const grad = g.createRadialGradient(0, 0, 42, 0, 0, 650);
   grad.addColorStop(0, a);
   grad.addColorStop(0.9, b);

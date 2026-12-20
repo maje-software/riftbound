@@ -1,4 +1,6 @@
 // The Ancient One: drawing of the Matriarch's death scene, the spirit bear and its attacks.
+import { trialEnabled } from '../ui/modelTrial.js';
+import { crownMist } from '../render/winterSites.js';
 import { spectral } from '../render/regalia.js';
 import { RIME_HALF, rimeRadius } from './ancient.js';
 import { MATRIARCH_DEN } from '../core/constants.js';
@@ -71,7 +73,7 @@ function drawMourner(c, age) {
   ctx.globalAlpha = fade * (c.ghost ? 0.6 : 1);
   const sob = c.crying ? Math.abs(Math.sin(state.time * 5 + (c.gift === 'fury' ? 1 : 0))) : 0;
   drawBear(
-    { ...c, y: c.y - sob * 4, act: 'walk', actT: 0, anim: c.crying ? 0 : state.time * 6 },
+    { ...c, poseKey: 'mourner.' + c.gift, y: c.y - sob * 4, act: 'walk', actT: 0, anim: c.crying ? 0 : state.time * 6 },
     0.4,
     c.ghost ? LOOKS.spirit : { ...LOOKS[c.gift], mad: false },
   );
@@ -107,7 +109,7 @@ function drawSpiritBear(e, scale, alpha) {
   const t = state.time,
     float = Math.sin(t * 2) * 5 - 8;
   halo(e.x, e.y, 200 * scale, '#2f8dff', 0.55 * alpha);
-  spectral(e, scale, alpha);
+  if (!trialEnabled) spectral(e, scale, alpha);
   // Wisps trail behind it.
   ctx.save();
   ctx.lineCap = 'round';
@@ -125,9 +127,14 @@ function drawSpiritBear(e, scale, alpha) {
   }
   ctx.globalAlpha = alpha * 0.9;
   ctx.shadowColor = '#4fb0ff';
-  ctx.shadowBlur = 18;
+  ctx.shadowBlur = trialEnabled ? 0 : 18;
   drawBear({ ...e, y: e.y + float, anim: t * 0.8 }, scale, LOOKS.spirit);
   ctx.shadowBlur = 0;
+  if (trialEnabled) {
+    ctx.restore();
+    crownMist(ctx, e.x, e.y + float, t, scale, alpha);
+    return;
+  }
   // Old runes burn along its back.
   ctx.translate(e.x, e.y + float);
   ctx.rotate(e.face);
@@ -286,7 +293,11 @@ export function drawAncientHazards() {
         for (const back of [0.06, 0.03, 0]) {
           const p = runAlong(h, Math.max(0, t - back));
           ctx.globalAlpha = 0.85 - back * 9;
-          drawBear({ x: p.x, y: p.y, face: h.angle, act: 'walk', actT: 0, anim: state.time * 9 }, 0.5, LOOKS.spirit);
+          drawBear(
+            { poseKey: 'phantom.' + h.gift, x: p.x, y: p.y, face: h.angle, act: 'walk', actT: 0, anim: state.time * 9 },
+            0.5,
+            LOOKS.spirit,
+          );
         }
       }
     } else if (t >= 0 && h.kind === 'howl') {

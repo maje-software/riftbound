@@ -7,159 +7,8 @@ import { state } from '../core/state.js';
 import { worldBloodAmount } from '../encounters/blood.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { roadLanterns, roads } from '../world/city.js';
-import { regionWeights } from '../world/regions.js';
+import { rgb, between } from './riverbed.js';
 import { bridges, rivers, inWater } from '../world/rivers.js';
-
-// Per region (order of world/regions.js): bank, shallow water, deep water, glint.
-const WATER = [
-  [
-    [92, 80, 54],
-    [86, 146, 148],
-    [44, 101, 124],
-    [214, 240, 236],
-  ], // plains
-  [
-    [25, 31, 40],
-    [48, 92, 112],
-    [23, 56, 80],
-    [160, 214, 228],
-  ], // forest
-  [
-    [38, 24, 42],
-    [92, 92, 158],
-    [47, 40, 98],
-    [186, 196, 255],
-  ], // abyss
-  [
-    [22, 16, 36],
-    [74, 50, 122],
-    [34, 22, 70],
-    [190, 160, 250],
-  ], // shadow
-  [
-    [158, 172, 196],
-    [150, 200, 226],
-    [88, 146, 190],
-    [250, 254, 255],
-  ], // pale
-  [
-    [14, 48, 48],
-    [52, 164, 142],
-    [20, 92, 92],
-    [190, 255, 226],
-  ], // spore
-  [
-    [104, 76, 62],
-    [196, 150, 116],
-    [116, 84, 96],
-    [255, 232, 196],
-  ], // glass
-  [
-    [30, 17, 21],
-    [206, 66, 26],
-    [255, 142, 48],
-    [255, 226, 150],
-  ], // cinder: lava
-  [
-    [40, 48, 54],
-    [86, 148, 140],
-    [38, 74, 78],
-    [190, 255, 236],
-  ], // march
-  [
-    [180, 160, 112],
-    [72, 170, 168],
-    [30, 110, 132],
-    [228, 255, 246],
-  ], // isle: clear sea-green water over sand
-  [
-    [34, 22, 22],
-    [210, 72, 28],
-    [255, 140, 44],
-    [255, 222, 140],
-  ], // ashfall: the Rimeflow still runs as lava
-  [
-    [70, 60, 46],
-    [92, 112, 96],
-    [44, 58, 54],
-    [200, 216, 198],
-  ], // cairn: peaty moor water
-  [
-    [30, 40, 24],
-    [52, 112, 84],
-    [22, 66, 50],
-    [180, 236, 196],
-  ], // glade: dark forest water
-  [
-    [92, 60, 34],
-    [96, 140, 120],
-    [48, 84, 80],
-    [255, 226, 170],
-  ], // claw
-];
-function waterColors(x, y) {
-  const weights = regionWeights(x, y),
-    sum = weights.reduce((a, b) => a + b) || 1;
-  return [0, 1, 2, 3].map((part) =>
-    [0, 1, 2].map((c) => Math.round(weights.reduce((v, w, i) => v + w * WATER[i][part][c], 0) / sum)),
-  );
-}
-const rgb = (c, light = 1) => `rgb(${c.map((v) => Math.min(255, Math.round(v * light))).join(',')})`;
-const between = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-
-// The road network as soft strokes on the ground's road mask (red marks it as paved: see createGround()).
-export function paintRoadMask(g) {
-  g.save();
-  g.lineCap = g.lineJoin = 'round';
-  g.strokeStyle = '#f00';
-  g.globalAlpha = 0.19;
-  for (const road of roads)
-    for (let k = 0; k < 6; k++) {
-      g.lineWidth = road.w * 2 - k * 8;
-      g.beginPath();
-      road.points.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
-      g.stroke();
-    }
-  g.restore();
-}
-// The rivers and the stones along the roads, painted once into the ground.
-export function paintRivers(g) {
-  g.save();
-  g.lineCap = 'round';
-  for (const road of roads)
-    road.points.forEach((p, i) => {
-      for (const side of [-1, 1]) {
-        if (hash2(i, side + 7) < 0.35) continue;
-        const out = side * (road.w - 4 + hash2(i, side + 3) * 12);
-        g.fillStyle = hash2(i, side) < 0.5 ? '#8a7f70aa' : '#5c554daa';
-        g.beginPath();
-        g.ellipse(p.x - p.dy * out, p.y + p.dx * out, 5 + hash2(i, side + 1) * 6, 4 + hash2(i, side + 2) * 4, i, 0, 6.283);
-        g.fill();
-      }
-    });
-  for (const river of rivers) for (const p of river.points) p.colors = waterColors(p.x, p.y);
-  // Wide to narrow: wet bank, shallows, deep water.
-  const layers = [
-    [(p, i) => p.w + 15 + hash2(i, 21) * 12, ([bank]) => rgb(bank, 0.8)],
-    [(p, i) => p.w + 5 + hash2(i, 22) * 7, ([bank]) => rgb(bank, 1.2)],
-    [(p) => p.w, ([, shallow]) => rgb(shallow)],
-    [(p, i) => p.w * 0.84 + hash2(i, 23) * 5, ([, shallow, deep]) => rgb(between(shallow, deep, 0.4))],
-    [(p, i) => p.w * 0.64 + hash2(i, 24) * 7, ([, shallow, deep]) => rgb(between(shallow, deep, 0.75))],
-    [(p, i) => p.w * 0.4 + hash2(i, 25) * 7, ([, , deep]) => rgb(deep)],
-  ];
-  // Layer by layer over ALL rivers, so a side river flows into the other without a bank in between.
-  for (const [width, color] of layers)
-    for (const { points } of rivers)
-      for (let i = 1; i < points.length; i++) {
-        g.strokeStyle = color(points[i].colors);
-        g.lineWidth = 2 * width(points[i], i);
-        g.beginPath();
-        g.moveTo(points[i - 1].x, points[i - 1].y);
-        g.lineTo(points[i].x, points[i].y);
-        g.stroke();
-      }
-  g.restore();
-}
 
 // Fine marks follow the actual road and river tangents. Draw once per ground-cache rebuild, above the low-res terrain.
 function ripple(g, x, y, dx, dy, width, bend, color, opacity) {
@@ -340,6 +189,11 @@ function confluence(a, b, i, t) {
 }
 
 // Glints that drift downstream.
+const foam = new WeakMap();
+function crestColor(a) {
+  if (!foam.has(a)) foam.set(a, rgb(a.colors[3]));
+  return foam.get(a);
+}
 function drawFlow() {
   const t = state.time,
     blood = worldBloodAmount();
@@ -367,12 +221,31 @@ function drawFlow() {
         }
         ctx.restore();
       }
-      ctx.globalAlpha = Math.sin(life * Math.PI) * 0.5;
-      ctx.strokeStyle = blood > 0.5 ? '#ff7d92' : rgb(a.colors[3]);
-      ctx.beginPath();
-      ctx.moveTo(x - a.dx * long, y - a.dy * long);
-      ctx.quadraticCurveTo(x - a.dy * 4, y + a.dx * 4, x + a.dx * long, y + a.dy * long);
-      ctx.stroke();
+      // A cool eddy separates into two tapered crests. The hot side carries slower
+      // expanding pockets of gas instead of the same white square-ended stroke.
+      const k = Math.sin(life * Math.PI),
+        hot = a.colors[2][0] > 140 && a.colors[2][0] > 1.25 * a.colors[2][1];
+      const wash = blood > 0.5 ? '#ff7d92' : crestColor(a);
+      const bend = 0.21 * Math.sin(t * 2 + i),
+        dx = a.dx * long,
+        dy = a.dy * long;
+      ripple(ctx, x, y, dx, dy, hot ? 7 : 4.2, bend, wash, k * (hot ? 0.45 : 0.28));
+      ripple(ctx, x - a.dy * 2, y + a.dx * 2, dx * 0.72, dy * 0.72, 1.8, bend, wash, k * 0.67);
+      if (hot && i % 2 === 0) {
+        const pulse = (life * 2) % 1;
+        ctx.strokeStyle = wash;
+        ctx.lineWidth = 1.35;
+        ctx.globalAlpha = k * 0.56 * Math.sin(pulse * Math.PI);
+        ctx.beginPath();
+        ctx.ellipse(x + 4, y - 4, 2 + pulse * 7, 1 + pulse * 4.1, -0.11, 0, 6.283);
+        ctx.stroke();
+        ctx.fillStyle = '#ffe099';
+        ctx.beginPath();
+        ctx.arc(x + 3 * Math.sin(t * 4 + i), y - pulse * 26, 1.8 - pulse, 0, 6.283);
+        ctx.fill();
+      } else if (i % 3 === 1) {
+        ripple(ctx, x + a.dy * 4, y - a.dx * 4, dx * 0.81, dy * 0.81, 2, -bend, wash, k * 0.34);
+      }
     }
   ctx.globalAlpha = 1;
 }
@@ -432,7 +305,7 @@ function drawBridge(b) {
 }
 export function drawLantern(x, y, seed = 0) {
   const power = 1 - sunlight();
-  if (power > 0.05) addLamp(x,y);
+  if (power > 0.05) addLamp(x, y);
   const glow = power * (0.8 + 0.12 * Math.sin(state.time * 5 + seed) + 0.08 * Math.sin(state.time * 13 + seed * 3));
   ctx.save();
   ctx.translate(x, y);
@@ -464,27 +337,33 @@ export function drawLantern(x, y, seed = 0) {
 export function drawRivers() {
   ctx.save();
   drawFlow();
-  for (const b of bridges) if (b.x<40000 && visible(b.x, b.y, 200)) drawBridge(b);
+  for (const b of bridges) if (b.x < 40000 && visible(b.x, b.y, 200)) drawBridge(b);
   roadLanterns.forEach((l, i) => visible(l.x, l.y, 120) && drawLantern(l.x, l.y, i));
   ctx.restore();
 }
 
 // The sound covers the old riverbed. Lay the causeways back over the water, including the long-span stone piers.
-export function drawTidalSpans(){
-  for(const b of bridges){
-    if(b.x<40000||!visible(b.x,b.y,b.long+140))continue;
-    if(b.long>250){
-      ctx.save();ctx.translate(b.x,b.y);
-      ctx.transform(b.ax,b.ay,-b.ay,b.ax,0,0);
-      for(let i=-2;i<=2;i++){
-        const x=b.long*i/2.65;
-        ctx.fillStyle='#14213688';ctx.fillRect(x-30,-b.wide-38,66,b.wide*2+96);
-        for(const s of [-1,1]){
-          const y=s*(b.wide+10);
-          ctx.fillStyle='#282b40';ctx.fillRect(x-22,y-24,44,56);
-          ctx.fillStyle='#706e83';ctx.fillRect(x-18,y-23,36,44);
-          ctx.fillStyle='#e3d7b6';ctx.fillRect(x-21,y-22,42,9);
-          ctx.fillStyle='#b3faff';ctx.fillRect(x-4,y-7,8,15);
+export function drawTidalSpans() {
+  for (const b of bridges) {
+    if (b.x < 40000 || !visible(b.x, b.y, b.long + 140)) continue;
+    if (b.long > 250) {
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.transform(b.ax, b.ay, -b.ay, b.ax, 0, 0);
+      for (let i = -2; i <= 2; i++) {
+        const x = (b.long * i) / 2.65;
+        ctx.fillStyle = '#14213688';
+        ctx.fillRect(x - 30, -b.wide - 38, 66, b.wide * 2 + 96);
+        for (const s of [-1, 1]) {
+          const y = s * (b.wide + 10);
+          ctx.fillStyle = '#282b40';
+          ctx.fillRect(x - 22, y - 24, 44, 56);
+          ctx.fillStyle = '#706e83';
+          ctx.fillRect(x - 18, y - 23, 36, 44);
+          ctx.fillStyle = '#e3d7b6';
+          ctx.fillRect(x - 21, y - 22, 42, 9);
+          ctx.fillStyle = '#b3faff';
+          ctx.fillRect(x - 4, y - 7, 8, 15);
         }
       }
       ctx.restore();

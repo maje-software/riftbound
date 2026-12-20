@@ -1,4 +1,8 @@
 // Player models, teammate overlays, rings.
+import { trialHero } from '../ui/modelTrial.js';
+import { drawCampaignHero } from './cantor.js';
+import { pinions } from './pinions.js';
+import { gesture } from './gesture.js';
 import { wingSigil } from '../player/appearance.js';
 import { DEATH_DURATION, DOWNED_DURATION, REVIVE_RANGE, REVIVE_TIME } from '../core/constants.js';
 import { clamp } from '../core/math.js';
@@ -22,6 +26,71 @@ export function originPoly(pts, fill, stroke = '#130e1a', width = 1.3) {
     ctx.lineWidth = width;
     ctx.stroke();
   }
+}
+
+// The casting cue describes an accepted cast. Match weapons to the live contact time,
+// keep channels alive past the cue, and remap only the Altar's longer ritual clips.
+function articulated(a, t, angle, cue, down, wings) {
+  const necro = a.classId === 'necromancer',
+    warrior = a.classId === 'warrior',
+    ranger = a.classId === 'ranger';
+  const blood = a.classId === 'hemomancer' && curSlot.crimson;
+  const channel = blood?.stream?.end;
+  if (!cue && channel > t) cue = { slot: 1, age: Math.max(0, 3 - channel + t) };
+  if (cue?.slot === 1 && blood && !(channel > t) && cue.age > 0.18) cue = null;
+  const rig = gesture(a, t, angle, state.dead, cue);
+  let age = cue?.age ?? Infinity,
+    slot = cue?.slot ?? 0;
+  if (warrior && !cue && a.bladeDrill > 0) age = 0.23 - a.bladeDrill;
+  const shotAge = t - a.bowAt;
+  if (ranger && slot === 0 && shotAge >= 0 && shotAge < 0.57 && (!cue || Math.abs(shotAge - age) < 0.15)) age = shotAge;
+  let until = slot === 7 ? 1 : blood && slot === 1 ? 3 : 0.72;
+  if (necro) {
+    slot = [0, 1, 2, 3, 4, 2, 3, 5][slot] ?? 0;
+    const release = slot ? 0.46 : 0.3,
+      windup = slot ? 0.13 : 0.075;
+    age = age < windup ? release * (age / windup) : release + age - windup;
+    until = slot ? 0.99 : 0.76;
+  }
+  if (wings & 1 && !state.dead) {
+    ctx.save();
+    ctx.translate(0, -19);
+    pinions(ctx, { race: a.raceId, rig, t }, wings, frontSettings.quality === 'low');
+    ctx.restore();
+  }
+  const airborne = a.alt > 0 || a.fallT;
+  ctx.translate(0, 15 - rig.saddle + (airborne ? rig.y : 0));
+  const guard = warrior ? (a.parryUntil > t ? 1 : rig.cast === 'brace' ? rig.focus : 0) : a.guardUntil > t ? 1 : 0;
+  drawCampaignHero(
+    ctx,
+    a,
+    {
+      time: t,
+      face: rig.face,
+      phase: rig.phase,
+      run: rig.run,
+      hit: rig.hit,
+      down,
+      slot,
+      cast: rig.cast,
+      attack: !state.dead && age >= 0 && age < until ? age : -1,
+      guard,
+      heavy: !!cue?.finisher || rig.cast === 'crush',
+      side: a.swingSide || 1,
+      ground: airborne || a.mount ? 0 : 0.42,
+      riding: !!a.mount,
+      dash: rig.dash,
+      flight: rig.flight,
+      fall: rig.fall,
+      trailing: rig.trailing,
+      look: rig.look,
+      bloodEnergy: blood?.affinity || 0,
+      // Velocity relative to aim, so strafing and backing away put the support foot on the right side.
+      travelX: Math.cos(rig.face) * rig.dx * rig.dir + Math.sin(rig.face) * rig.dy,
+      travelY: Math.cos(rig.face) * rig.dy - Math.sin(rig.face) * rig.dx * rig.dir,
+    },
+    curSlot === localSlot,
+  );
 }
 export function drawOrigin() {
   const a = player,
@@ -74,16 +143,20 @@ export function drawOrigin() {
     ctx.ellipse(0, 8, 22 + Math.sin(t * 5) * 2, 9, 0, 0, 6.283);
     ctx.stroke();
   }
+  const sigil = a.wingSigil ?? wingSigil(curSlot.progress);
+  const wings = frontSettings.wings ? sigil | (a.alt > 0 ? 1 : 0) : 0;
+  const trial = trialHero(a.classId);
   ctx.save();
-  ctx.translate(0, -state.rockHop + fall * 8);
-  ctx.rotate(fall * 1.45);
+  ctx.translate(0, -state.rockHop + (trial ? 0 : fall * 8));
+  if (!trial) ctx.rotate(fall * 1.45);
   ctx.globalAlpha *=
     (1 - clamp((death - 0.65) / 0.35, 0, 1)) *
     (a.inv > 0 && !state.dead ? 0.92 + 0.08 * Math.sin(t * 12) : 1) *
     (a.stealthUntil > t ? 0.38 : 1);
-  const sigil = a.wingSigil ?? wingSigil(curSlot.progress);
-  const wings = frontSettings.wings ? sigil | (a.alt > 0 ? 1 : 0) : 0;
-  paintHero(ctx, a, t, bladePose().angle, state.dead, castPose(a, t), wings, frontSettings.quality === 'low');
+  const cast = castPose(a, t),
+    angle = bladePose().angle;
+  if (trial) articulated(a, t, angle, cast, fall, wings);
+  else paintHero(ctx, a, t, angle, state.dead, cast, wings, frontSettings.quality === 'low');
   ctx.restore();
   if (death > 0) {
     ctx.globalAlpha = 1 - death;

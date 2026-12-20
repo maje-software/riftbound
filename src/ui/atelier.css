@@ -403,7 +403,7 @@
   height: clamp(32px, 4.6vh, 46px);
   font: 700 22px Georgia;
 }
-#originPicker .orbit [data-walk] {
+#originPicker .orbit :is([data-walk],[data-strike]) {
   font: 700 clamp(14px, 1.85vh, 18px) var(--label);
   min-width: 85px;
   letter-spacing: 0.11em;
@@ -412,8 +412,34 @@
   width: 90%;
   max-width: 390px;
 }
+#originPicker #trialModels {
+  margin: clamp(6px, 1.3vh, 14px) auto 4px;
+  padding: 6px 12px;
+  color: #ffe2a7;
+  font: 700 clamp(14px, 1.85vh, 18px)/1.2 var(--label);
+  letter-spacing: .06em;
+  background: linear-gradient(#2e3d53, #101b2e);
+  border: 1px solid #c29852;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 2px #071025;
+}
+#originPicker #trialModels[aria-pressed='true'] {
+  color: #a4ffe9;
+  border-color: #72dbcb;
+  background: linear-gradient(#234950, #0b2632);
+}
+#originPicker #trialModels:is(:hover, :focus-visible) {
+  color: #fff;
+  border-color: #ffefb9;
+  box-shadow: 0 0 14px #efa85244;
+}
+#originPicker #trialNote {
+  color: #c4d6e5;
+  font: 500 clamp(12px, 1.55vh, 15px)/1.3 var(--label);
+  text-wrap: balance;
+}
 #originPicker .careerGifts {
-  padding-top: clamp(12px, 2vh, 23px);
+  padding-top: clamp(8px, 1.4vh, 17px);
   color: #eef5ff;
   font: 500 clamp(13px, 1.68vh, 18px)/1.47 system-ui;
   text-wrap: balance;
@@ -601,7 +627,7 @@ body:has(#overlay.atForge:not(.paused):not([style*='none'])) #netBadge {
     min-width: 29px;
     height: 30px;
   }
-  #originPicker .orbit [data-walk] {
+  #originPicker .orbit :is([data-walk],[data-strike]) {
     min-width: 60px;
   }
   #originPicker .where,
@@ -700,7 +726,7 @@ body:has(#overlay.atForge:not(.paused):not([style*='none'])) #netBadge {
     height: 32px;
     font-size: 20px;
   }
-  #originPicker .orbit [data-walk] {
+  #originPicker .orbit :is([data-walk],[data-strike]) {
     min-width: 63px;
     font-size: 13px;
   }
@@ -822,3 +848,14 @@ body:has(#overlay.atForge:not(.paused):not([style*='none'])) #netBadge {
   }
 }
 #visitorRoster{display:block;box-sizing:border-box;width:100%;margin:0 0 8px;padding:8px;color:#f8db9d;background:#191d27;border:1px solid #947247;font: bold 14px Georgia,serif}
+
+#originPicker .orbit [data-strike] {
+  background: linear-gradient(#954121,#542017);
+  color:#ffedbb;
+  border-color:#dfac5e;
+}
+#originPicker .orbit [data-strike]:hover { background:#a34525 }
+@media (max-width: 940px) {
+  #originPicker .orbit:has([data-strike]:not([hidden])) { gap:3px }
+  #originPicker .orbit :is([data-walk],[data-strike]) { min-width:0; font-size:12px; letter-spacing:0; padding:0 4px }
+}

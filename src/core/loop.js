@@ -40,7 +40,8 @@ function eachMoving(fn) {
     b = cam.y + H + MARGIN;
   for (const s of slots) fn(s.avatar, true);
   for (const list of [enemies, cows, projectiles, enemyShots, pickups])
-    for (const o of list) if (o.x > l && o.x < r && o.y > t && o.y < b) fn(o, list !== projectiles && list !== enemyShots);
+    for (const o of list)
+      if (o.x > l && o.x < r && o.y > t && o.y < b) fn(o, list !== projectiles && list !== enemyShots);
 }
 function remember(o) {
   let p = prevPos.get(o);
@@ -182,7 +183,7 @@ function frame(ts, background) {
   if (
     !debugOn.noworld &&
     document.getElementById('overlay').style.display === 'none' &&
-    (frontTab !== 'map' || frames++ % 10 === 0)
+    ((frontTab !== 'map' && !state.talentsPaused) || frames++ % 8 === 0)
   )
     drawInterpolated(tickAcc / TICK);
   lap('draw.rest');
@@ -192,6 +193,8 @@ function frame(ts, background) {
   // Resizing clears the canvas, so it is repainted at once (no black frame), and quality only climbs back after a long,
   // clearly fast stretch: going up and down again and again is what made the screen flicker.
   if (state.started && !state.talentsPaused && !state.dead && !state.won && !document.hidden) {
+    // Exclude loading, returning to the tab and very long travel frames from continuous quality selection.
+    if (elapsed > 200) return frameEnd(elapsed, ticks);
     qualityTime += elapsed;
     qualityFrames++;
     qualityCooldown = Math.max(0, qualityCooldown - elapsed);
@@ -199,8 +202,11 @@ function frame(ts, background) {
       const ms = qualityTime / qualityFrames,
         auto = frontSettings.quality === 'auto' && qualityCooldown === 0;
       let next = renderQuality;
-      if (auto && ms > 20.5 && renderQuality > 0.6) next = Math.max(0.6, renderQuality - 0.1);
-      else if (auto && ms < 17.4 && renderQuality < qualityCeiling) next = Math.min(qualityCeiling, renderQuality + 0.1);
+      const floor = 0.8;
+      if (auto && ms > 23 && renderQuality > floor)
+        next = Math.max(floor, renderQuality - (ms > 35 ? 0.2 : 0.1));
+      else if (auto && ms < 17.4 && renderQuality < qualityCeiling)
+        next = Math.min(qualityCeiling, renderQuality + 0.1);
       if (next !== renderQuality) {
         const up = next > renderQuality;
         // Climbing back made it slow again: stay at the level that held.
@@ -231,7 +237,9 @@ export function setupLoop() {
     scenery: depthCount(), // upright things sorted into the depth pass (render/depth.js)
   }));
   if (NET_PARAMS.get('mp') && typeof Worker !== 'undefined') {
-    const ticker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'], { type: 'text/javascript' })));
+    const ticker = new Worker(
+      URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'], { type: 'text/javascript' })),
+    );
     ticker.onmessage = () => {
       const now = performance.now();
       if (now - lastRafAt > 120) loop(now, true);

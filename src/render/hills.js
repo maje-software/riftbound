@@ -77,8 +77,43 @@ export function illuminate(g) {
     k = underground ? 0.79 : zone === 'sky' ? 0.58 : 0.66 + 0.34 * daylight;
   const direction = Math.sin(((hour() - 12.55) * Math.PI) / 12) * (2 * daylight - 1);
   const mix = underground ? 0 : Math.max(0, Math.min(1, 0.5 + direction * 0.93));
-  for (let iy = Math.floor(cam.y / span); iy <= (cam.y + H) / span; iy++)
-    for (let ix = Math.floor(cam.x / span); ix <= (cam.x + W) / span; ix++) {
+  const matrix = g.getTransform(), sx = matrix.a, sy = matrix.d;
+  // The slope gradients vary across nine world units. Cache the expanded, blended
+  // sun map at device resolution and scroll it by whole pixels. Rebuild before
+  // either sunlight coefficient can change an opacity by one byte.
+  const steady = sx === lastSx && sy === lastSy;
+  lastSx = sx;
+  lastSy = sy;
+  if (steady && !matrix.b && !matrix.c && sx > 0 && sy > 0 && canvas.width * canvas.height < 3500000) {
+    const x = Math.round(-matrix.e), y = Math.round(-matrix.f);
+    const w = Math.ceil(W * sx), h = Math.ceil(H * sy);
+    const dawn = mix < 0.99 ? k * (1 - mix) : 0, dusk = mix > 0.01 ? k * mix : 0;
+    if (!light || light.sx !== sx || light.sy !== sy || x < light.x || y < light.y ||
+        x + w > light.x + light.c.width || y + h > light.y + light.c.height ||
+        Math.abs(light.dawn - dawn) + Math.abs(light.dusk - dusk) > 1 / 120) {
+      const c = light?.c ?? document.createElement('canvas');
+      const margin = 128;
+      const left = x - margin, top = y - margin;
+      if (c.width !== w + 2 * margin || c.height !== h + 2 * margin) {
+        c.width = w + 2 * margin;
+        c.height = h + 2 * margin;
+      }
+      const l = c.getContext('2d');
+      l.resetTransform();
+      l.clearRect(0, 0, c.width, c.height);
+      l.setTransform(sx, 0, 0, sy, -left, -top);
+      lights(l, left / sx, top / sy, c.width / sx, c.height / sy, k, mix);
+      light = { c, x: left, y: top, sx, sy, dawn, dusk };
+    }
+    g.resetTransform();
+    g.drawImage(light.c, light.x - x, light.y - y);
+  } else lights(g, cam.x, cam.y, W, H, k, mix);
+  g.restore();
+}
+let light, lastSx, lastSy;
+function lights(g, x, y, w, h, k, mix) {
+  for (let iy = Math.floor(y / span); iy <= (y + h) / span; iy++)
+    for (let ix = Math.floor(x / span); ix <= (x + w) / span; ix++) {
       const [dawn, dusk] = lightTile(ix, iy);
       if (mix < 0.99) {
         g.globalAlpha = k * (1 - mix);
@@ -89,7 +124,6 @@ export function illuminate(g) {
         g.drawImage(dusk, 1, 1, size, size, ix * span, iy * span, span, span);
       }
     }
-  g.restore();
 }
 let sheet,
   layer,

@@ -6,7 +6,11 @@ const read = (p) => readFileSync(p, 'utf8');
 const lab = process.argv.includes('--lab');
 const folder = lab ? 'dist-lab/' : 'dist/';
 if (!lab) {
-  const server = await rolldown({ input: 'server/play.js', platform: 'node', external: ['bufferutil', 'utf-8-validate'] });
+  const server = await rolldown({
+    input: 'server/play.js',
+    platform: 'node',
+    external: ['bufferutil', 'utf-8-validate'],
+  });
   await server.write({
     file: 'play.cjs',
     format: 'cjs',
@@ -27,9 +31,14 @@ function data(name) {
 }
 const art = {};
 for (const f of ['grove.webp', 'meadow.webp', 'realm.webp']) art[parse(f).name] = data('art/' + f);
-for (const f of readdirSync(folder + 'assets')) if (mime[extname(f)]) art[parse(f).name] = data('assets/' + f);
+for (const f of readdirSync(folder + 'assets'))
+  if (mime[extname(f)] && (process.argv.includes('--east') || !/^east-(atlas|terrain|corruption)\.webp$/.test(f)))
+    art[parse(f).name] = data('assets/' + f);
 for (const f of readdirSync(folder + 'assets/music')) if (f.endsWith('.mp3')) art['music-' + f] = data('assets/music/' + f);
 let html = read(folder + 'index.html');
+// The field trial boots straight into the world. Skip the hidden title movie and its autoplay script.
+if (process.argv.includes('--east'))
+  html = html.replace(/<video id="titleVideo"[^>]*><\/video>\s*<script>[\s\S]*?<\/script>/, '');
 const js = read(folder + html.match(/src="\.\/(assets\/[^"]+\.js)"/)[1]);
 const css = read(folder + html.match(/href="\.\/(assets\/[^"]+\.css)"/)[1]).replace(
   /url\(\.\.\/(art\/[^)]+)\)/g,
@@ -47,12 +56,18 @@ html = html
   .replace(
     /<script type="module"[^>]*><\/script>/,
     () =>
-      '<script>globalThis.__riftArt=' +
+      '<script>' +
+      (process.argv.includes('--east') ? 'globalThis.__eastTest=true;' : '') +
+      'globalThis.__riftArt=' +
       JSON.stringify(art) +
       '</script>\n<script type="module">\n' +
       js.replace(/<\/script/gi, '<\\/script') +
       '\n</script>',
   );
-const filename = lab ? 'Riftbound-Living-World-Lab.html' : 'Riftbound-Living-World-Solo.html';
+const filename = process.argv.includes('--east')
+  ? 'Riftbound-Eastern-Marches-Optimised.html'
+  : lab
+    ? 'Riftbound-Living-World-Lab.html'
+    : 'Riftbound-Ascendant.html';
 writeFileSync(filename, html);
 console.log('Created ' + filename);

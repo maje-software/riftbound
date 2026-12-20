@@ -1,4 +1,5 @@
 // Keyboard, mouse and touch input.
+import { toggleTrial } from './modelTrial.js';
 import {progress} from '../player/progress.js';
 import {FLIGHT} from '../player/flight.js';
 import {freeFlight} from '../core/session.js';
@@ -99,6 +100,12 @@ export function setupControls() {
     if (e.target && e.target.tagName === 'INPUT') return;
     const overlay = document.getElementById('overlay');
     if (overlay.classList.contains('watchingPrologue')) return;
+    if (overlay.style.display !== 'none' && !overlay.classList.contains('paused') &&
+        e.key === 'F8' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault();
+      if (!e.repeat) document.getElementById('trialModels')?.click();
+      return;
+    }
     // A host can already be playing while a guest is creating their hero. Keep native Tab and buttons working.
     if (
       overlay.style.display !== 'none' &&
@@ -129,6 +136,11 @@ export function setupControls() {
         } else if (accept && !accept.hidden) accept.click();
         else if (!startButton.hidden && !startButton.disabled) startButton.click();
       }
+      return;
+    }
+    if (k === 'models' && state.started && NET.role === 'solo') {
+      e.preventDefault();
+      if (!e.repeat) toast(toggleTrial() ? '3D MODELS & SOUNDS' : 'CLASSIC MODELS & SOUNDS');
       return;
     }
     if (k === 'n' && !e.repeat) {
@@ -205,7 +217,7 @@ export function setupControls() {
       document.getElementById('overlay').removeAttribute('aria-hidden');
       document.getElementById('overlay').style.display = 'grid';
       document.getElementById('card').innerHTML =
-        `<div class="eyebrow">${state.started ? 'IN GAME' : 'PAUSED'}</div><h1>RIFT<span>BOUND</span></h1><p>${state.started ? 'Your party is still in the world.' : 'Autosave every 15 seconds · Export in Options'}</p><button id="resume">RESUME ADVENTURE</button><button id="pauseOptions">OPTIONS</button>${NET.role !== 'guest' ? '<button id="quickSave">SAVE CAMPAIGN</button>' : ''}` +
+        `<div class="eyebrow">${state.started ? 'IN GAME' : 'PAUSED'}</div><h1>RIFT<span>BOUND</span></h1><p>${globalThis.__eastTest ? 'Eastern playtest · Reload to start over' : state.started ? 'Your party is still in the world.' : 'Autosave every 15 seconds · Export in Options'}</p><button id="resume">RESUME ADVENTURE</button><button id="pauseOptions">OPTIONS</button>${!globalThis.__eastTest && NET.role !== 'guest' ? '<button id="quickSave">SAVE CAMPAIGN</button>' : ''}` +
         (NET.role !== 'solo'
           ? '<div style="margin-top:12px"><button id="leaveGame" class="secondary" type="button">LEAVE GAME</button></div>'
           : '');

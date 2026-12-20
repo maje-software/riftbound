@@ -1,12 +1,51 @@
-# Riftbound · Living World
+# Riftbound · Ascendant
 
-A browser action RPG for one to four players. Start solo or use Host Game to open a room for friends. Guests enter the five-letter code, select a hero and join the host’s world. The host keeps the campaign save. Guest characters can reconnect to their live seats. To continue in a later room, use the same browsers, site address and host. The guest can also export a solo copy in Options.
+The complete campaign for one to four players. Based on main at 2a03f7c. This is a full source release with the game art, sounds, music and server. The game starts at level one with normal campaign rules, the two-step character creator, the prologue and seeded terrain.
 
-## Play together
+## Play
 
-For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `living-world-1`.
+For solo play, download **Riftbound-Ascendant.html** and open it in a desktop browser. Keep the file at the same path for local saves. If the browser treats a renamed file as a separate save location, choose **Options → Export save** in your old campaign and **Import save** on the new title screen. The separate level 50 Eastern Marches test does not create a campaign save.
 
-For solo play, open `Riftbound-Living-World-Solo.html` in a desktop browser. The standalone file embeds the artwork, music and game code. It can run offline.
+On the title screen, drag the character to rotate it. Try **Walk** or **Attack**. Use **F8** in the packaged game or **Shift + F8** on the development server to compare character models and sound sets. Landscape improvements stay active. Change the shortcut in Options. Auto graphics adapts between 80 and 100 percent render scale. High prioritises resolution and Low reduces the pixel count further.
+
+## Build or host
+
+From this directory with Node.js 24 and npm, run `npm ci` once. The local development command is `npm run dev`. For a release, run the following commands.
+
+```sh
+npm run release
+node play.cjs
+```
+
+The first command generates the standalone HTML, dist directory and server. The second serves the compiled client and room relay for LAN play. Use the address printed by the server and choose **Host game**. Friends open that address and enter the five-letter code. Every party member needs client revision `realms-1`. For a separate public deployment, see DEPLOY.md. No connected service is required for the solo game.
+
+## Ascendant
+
+Choose **Ranger** and select **Attack** on the title screen. Turn the model to watch a shot from the side. The string bends towards the drawing hand, the stave flexes and the arrow clears the fingers at release. Try a different ancestry and body to see how the outfit fits.
+
+In a campaign press **H → Bestiary**. Pick from 47 entries, drag to turn, then try **Move**, **Attack** or **Pause**. The catalogue includes late bosses and secret forms. This viewer leaves your inventory and encounters alone. In a multiplayer session keep watching for danger while browsing.
+
+The Cleansing Maw has a vaulted choir and an articulated Seraphel. The Sunken Crown has individual inlaid halls and a broken seal for Nhal. The den, blood altar, Black Court and four smaller dungeons use the same lit character system with their own architecture, movement and attack cues. Hazards, hit timing and progression still follow the campaign rules. Older 2D art remains available through the Models setting.
+
+Use **Options → Widen view for tall bosses** to adjust the automatic camera zoom near the Matriarch, the blood altar and Seraphel. The camera eases back as you approach on short screens.
+
+For an offline check after building, run `node tests/avatar-gallery.mjs Riftbound-Ascendant.html`. With the development server running, try `node tests/vault-motion.mjs` and `node tests/outriders.mjs` as well. To render the full illustrated roster with Chromium, run `node scripts/bestiary.mjs`. Set CHROME_PATH to your browser if needed.
+
+## Realms campaign features
+
+* Six class rigs use shaded materials, race features, body variants and class equipment. Travel, melee, drawn bows, spell releases, summoning, mounting, flight and falling use the campaign's animation and combat state.
+* The same lighting and movement systems now support residents, travellers, summons and the campaign bestiary. Children and unusual non-human speakers keep their dedicated artwork. Some older encounter illustrations, props and equipment variations still use the existing drawing system.
+* Biome art extends across the mainland and Vesperra. New stonework, buildings, cave formations, trees and ridges carry through to the roads, underground, sky and instance entrances. The eastern landmarks and patrols share the normal campaign.
+* Workers build local terrain and pose frames when available. Live characters, combat warnings and damage effects remain independent of the static scenery cache. The world atlas preserves the seed and fog of war. Only the optional `node scripts/release.mjs --east` target after a Vite build starts the isolated, fixed-seed test.
+
+## Verification and art
+
+Run `npm run test:structure` for the source structure checks. After a release build, `node tests/sworn-layers.mjs Riftbound-Ascendant.html` opens the offline game and checks both Hemomancer companions across six scenes. With the development server running, run `node tests/realms-art.mjs`, `node tests/residents-motion.mjs`, `node tests/procession.mjs`, `node tests/first-light.mjs` or `node tests/world-determinism.mjs`. Pass the development URL with a trailing slash if you use a different port. Set CHROME_PATH if Chromium is installed outside the usual locations. See TESTING.md for the wider campaign tests.
+
+All shipped art is in public. Regeneration is optional. The Blender generators in scripts/woods, scripts/masonry, scripts/eastKit and scripts/eastWood use ImageMagick for packing. After building eastern props with `bash scripts/eastKit/build.sh` and `blender -b -t 4 -P scripts/eastWood/wilds.py -- 22`, use `node kit.mjs` from the project root. For coast changes use `node scripts/bake-charts.mjs`.
+
+## Earlier campaign notes
+
 
 ## Living World
 
@@ -14,7 +53,7 @@ For solo play, open `Riftbound-Living-World-Solo.html` in a desktop browser. The
 
 ## Crossroads
 
-Read [CROSSROADS.md](CROSSROADS.md) for the combat changes, roadside encounters, guest saves and class benchmarks. [WAYFINDER.md](WAYFINDER.md) covers the previous campaign fixes. The current client revision is `living-world-1`. All party members need the same build. Use the campaign button at the top right to locate your first quest giver, then track the objective after accepting the quest.
+Read [CROSSROADS.md](CROSSROADS.md) for the combat changes, roadside encounters, guest saves and class benchmarks. [WAYFINDER.md](WAYFINDER.md) covers the previous campaign fixes. The current client revision is `realms-1`. All party members need the same build. Use the campaign button at the top right to locate your first quest giver, then track the objective after accepting the quest.
 
 ## Chasms
 
@@ -163,6 +202,6 @@ The solo player or host has one active local campaign and one previous campaign 
 
 Use Node.js 22.12 or newer with npm. For development, run `npm ci`, then start `npm run dev` and `npm run relay` in separate terminals. Open the Vite address. Run `npm test` for browser, gameplay and networking checks. The tests run their own servers. Set `CHROME_PATH` if Chrome or Chromium is in a nonstandard location.
 
-Run `npm run release` to build `dist/`, the portable server `play.cjs` and the offline `Riftbound-Living-World-Solo.html`. Keep the server beside `dist/`. Run `npm start` after building to serve the web game with the bundled relay from source.
+Run `npm run release` to build `dist/`, the portable server `play.cjs` and the offline `Riftbound-Ascendant.html`. Keep the server beside `dist/`. Run `npm start` after building to serve the web game with the bundled relay from source.
 
 Work on a branch and open a pull request. On this repository a push to main starts the GitHub Pages deployment after tests pass. The solo and co-op replay fixtures were recorded again for the changed XP and loot, new residents and voluntary boss summons. See [TESTING.md](TESTING.md) and [AGENTS.md](AGENTS.md) for the simulation checks.

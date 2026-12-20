@@ -1,4 +1,6 @@
 // Inlaid cathedral stone, a burrow woven from glowing silk, and brass pressure plates over molten slag.
+import { plant } from './silva.js';
+import { structure } from './masonry.js';
 import { ctx as g, cam, W, H } from './canvas.js';
 import { line as l, shape as p, oval as o } from './horses.js';
 import { glow, plaque } from './landscape.js';
@@ -15,6 +17,155 @@ const tau = Math.PI * 2,
     mine: ['#1e1a29', '#774436', '#ce7736', '#ffb85e'],
   };
 const tiles = new Map();
+// A seamless relief impression shared by all the floors. The marks follow world space and never swim under the mouse.
+let relief;
+function patina() {
+  if (relief) return relief;
+  relief = document.createElement('canvas');
+  const size = (relief.width = relief.height = 256);
+  const pen = relief.getContext('2d'),
+    pixels = pen.createImageData(size, size),
+    data = pixels.data;
+  const height = new Float32Array(size * size);
+  let seed = 44533;
+  for (let grid = 4; grid <= 128; grid *= 2) {
+    const field = new Float32Array(grid * grid);
+    for (let i = 0; i < field.length; i++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      field[i] = seed / 4294967296 - 0.5;
+    }
+    for (let y = 0; y < size; y++) {
+      const vy = (y * grid) / size,
+        y0 = Math.floor(vy),
+        d = vy - y0,
+        ya = y0 * grid,
+        yb = ((y0 + 1) % grid) * grid;
+      const fade = d * d * (3 - 2 * d);
+      for (let x = 0; x < size; x++) {
+        const vx = (x * grid) / size,
+          x0 = Math.floor(vx),
+          x1 = (x0 + 1) % grid,
+          f = vx - x0,
+          k = f * f * (3 - 2 * f);
+        height[y * size + x] +=
+          ((field[ya + x0] * (1 - k) + field[ya + x1] * k) * (1 - fade) +
+            (field[yb + x0] * (1 - k) + field[yb + x1] * k) * fade) *
+          Math.pow(grid, -0.24);
+      }
+    }
+  }
+  for (let i = 0; i < height.length; i++) {
+    const slope = height[i] - height[(i + size + 1) % height.length];
+    const value = 129 + 73 * height[i] + slope * 84;
+    data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = value;
+    data[i * 4 + 3] = 255;
+  }
+  pen.putImageData(pixels, 0, 0);
+  return relief;
+}
+function etch(c, key, r, i, side) {
+  const sea = key === 'belfry',
+    mine = key === 'mine',
+    amethyst = key === 'warren' && i === 1;
+  const metal = c.createLinearGradient(-84, -102, 82, 99);
+  const colours = sea
+    ? ['#345369', '#9bcebf', '#517174', '#b1e6ca', '#51867a']
+    : ['#874922', '#fed077', '#68412f', '#f2bd63', '#9a4b28'];
+  colours.forEach((v, i) => metal.addColorStop(i / 4, v));
+  const light = sea ? '#63c2bd' : mine ? '#ff8d45' : amethyst ? '#ba87f7' : '#fcbc60';
+  c.save();
+  c.beginPath();
+  c.arc(0, 0, r - 2, 0, tau);
+  c.clip();
+  const wash = c.createRadialGradient(-r * 0.24, -r * 0.25, 0, 0, 0, r);
+  wash.addColorStop(0, sea ? '#c4e8e61d' : amethyst ? '#edc7ff22' : '#ffddb71e');
+  wash.addColorStop(0.46, '#05062103');
+  wash.addColorStop(0.85, '#06021632');
+  wash.addColorStop(0.97, '#02051674');
+  wash.addColorStop(1, '#1724365f');
+  c.fillStyle = wash;
+  c.fillRect(-r, -r, r * 2, r * 2);
+  const trace = (rad, col, w, begin = 0, stop = tau) => {
+    c.strokeStyle = col;
+    c.lineWidth = w;
+    c.beginPath();
+    c.arc(0, 0, rad, begin, stop);
+    c.stroke();
+  };
+  // The central crest is set into a bevelled brass or nacre compass.
+  if (!side) {
+    trace(120, '#120d22aa', 13);
+    trace(121, metal, 4.2);
+    trace(112, metal, 1.5);
+    trace(101, '#090c1db0', 5);
+    trace(101, '#ffffff4c', 2, 3.43, 5.5);
+    const teeth = mine ? 60 : sea ? 48 : 36;
+    for (let j = 0; j < teeth; j++) {
+      const a = (j * tau) / teeth;
+      const large = j % 4 === 0;
+      trace(116, large ? light : metal, large ? 4 : 2.6, a, a + (tau / teeth) * (large ? 0.62 : 0.31));
+      if (!large) continue;
+      c.save();
+      c.rotate(a);
+      c.fillStyle = metal;
+      c.beginPath();
+      c.moveTo(0, -116);
+      c.lineTo(-4, -124);
+      c.lineTo(0, -137);
+      c.lineTo(4, -124);
+      c.fill();
+      c.fillStyle = '#090e21';
+      c.beginPath();
+      c.arc(0, -124, 2, 0, tau);
+      c.fill();
+      c.restore();
+    }
+  }
+  const count = mine ? 30 : sea ? 16 : 24;
+  for (let j = 0; j < count; j++) {
+    const k = (j * tau) / count;
+    const a = k + 0.027,
+      b = k + tau / count - 0.027;
+    for (const d of [r * 0.79, r * 0.82]) {
+      trace(d + 2, '#0a071c70', 2.2, a, b);
+      trace(d, light + '61', 1.7, a, b);
+    }
+    if (!side && mine) {
+      for (const f of [0.38, 0.63, 0.8]) {
+        const x = r * f * Math.cos(k),
+          y = r * f * Math.sin(k);
+        for (const [dx, dy, r, c0] of [
+          [1, 2, 4, '#100b19a5'],
+          [0, 0, 3.3, metal],
+          [-1, -1, 1.4, '#ffe8cc97'],
+        ]) {
+          c.fillStyle = c0;
+          c.beginPath();
+          c.arc(x + dx, y + dy, r, 0, tau);
+          c.fill();
+        }
+      }
+    }
+  }
+  // Warm and cool bounced light with a different falloff for each material.
+  for (let j = 0; j < 7; j++) {
+    const a = (tau * (j + 0.18 * i)) / 7;
+    const px = Math.cos(a) * r * 0.84,
+      py = Math.sin(a) * r * 0.84;
+    const pool = c.createRadialGradient(px, py, 0, px, py, r * 0.37);
+    pool.addColorStop(0, light + (mine ? '51' : '34'));
+    pool.addColorStop(0.43, light + '14');
+    pool.addColorStop(1, light + '00');
+    c.fillStyle = pool;
+    c.fillRect(px - r * 0.4, py - r * 0.4, r * 0.8, r * 0.8);
+  }
+  c.globalCompositeOperation = 'overlay';
+  c.globalAlpha = mine ? 0.45 : sea ? 0.55 : 0.49;
+  c.fillStyle = c.createPattern(patina(), 'repeat');
+  c.fillRect(-r, -r, r * 2, r * 2);
+  c.restore();
+}
+
 function pave(key, room) {
   const { r, i, k } = room,
     side = !!room.use;
@@ -330,6 +481,7 @@ function pave(key, room) {
     disc(0, 0, 19, trim, ink, 2);
     disc(0, 0, 12, '#73c3b3', ink);
   }
+  etch(c, key, r, i, side);
   if (tiles.size >= 14) tiles.delete(tiles.keys().next().value);
   tiles.set(room, tile);
   return tile;
@@ -357,11 +509,30 @@ function bridge(key, link, stage) {
   g.fillStyle = ink;
   g.fillRect(start, -r - 9, end - start, 2 * r + 18);
   const spacing = key === 'belfry' ? 44 : 28;
+  const beam = g.createLinearGradient(0, -r, 0, r);
+  for (const [v, col] of [
+    [0, ink],
+    [0.18, dark],
+    [0.41, base],
+    [0.48, base],
+    [0.83, dark],
+    [1, ink],
+  ])
+    beam.addColorStop(v, col);
   for (let u = start, j = 0; u < end; u += spacing, j++) {
-    g.fillStyle = j % 2 ? base : dark;
+    g.fillStyle = beam;
     g.fillRect(u, -r, spacing - 2, r * 2);
-    g.fillStyle = '#ffffff21';
-    g.fillRect(u, -r, 3, r * 2);
+    g.fillStyle = j % 3 ? '#ffffff34' : '#ffffff46';
+    g.fillRect(u, -r, 2, r * 2);
+    if (key === 'warren')
+      for (let v = 0; v < 4; v++) {
+        const k = rand(j, v);
+        l('#2410224d', 1, [u + 4 + k * 17, -r + 7], [u + 7 + k * 14, k * r], [u + 4 + k * 18, r - 3]);
+      }
+    for (const y of [-r + 9, r - 9]) {
+      o(u + 6, y, 3, 3, ink);
+      o(u + 5.6, y - 0.7, 2.2, 2.2, trim);
+    }
     if (key === 'mine' && j % 2 === 0) l('#f7ce6699', 7, [u - 31, -18], [u, -1], [u - 31, 18]);
     if (key === 'belfry') p('#7eafa149', [u, -16], [u + 21, 0], [u, 16], [u - 21, 0]);
   }
@@ -486,6 +657,16 @@ function borderDetail(key, h) {
     g.translate(u, v);
     const f = rand(n, i + 9);
     if (key === 'belfry') {
+      if (f < 0.48 && structure(g, 'crystal', 0, 3, 87 + f * 75, 130 + f * 77, n % 2 === 0)) {
+        glow(-7, -80, 78, '#66e3ed', 0.18 + 0.06 * Math.cos(t * 2 + n));
+        g.restore();
+        continue;
+      }
+      if (f > 0.84 && structure(g, 'tooth', 0, 0, 103 + f * 11, 121 + 23 * f, n % 2 === 0)) {
+        plant(g, 'kelp', -15, 5, 67, 70);
+        g.restore();
+        continue;
+      }
       o(3, 3, 52, 19, '#03142772');
       p(ink, [-30, 4], [-23, -42], [0, -62], [25, -41], [32, 4], [0, 13]);
       p('#3c626d', [-28, 3], [-18, -42], [0, -54], [2, 11]);
@@ -503,7 +684,12 @@ function borderDetail(key, h) {
         }
       }
     } else if (key === 'warren') {
-      for (let j = 0; j < 8; j++) {
+      if (i > 0 || f < 0.54) {
+        const shroom = i === 2 ? 'inkcap' : i === 1 ? 'violet' : 'kelp';
+        plant(g, shroom, 18, -12, 62 + f * 69);
+        plant(g, n % 2 ? 'violet' : 'inkcap', -12, 0, 39 + 22 * f);
+      }
+      for (let j = 0; j < (i === 0 ? 8 : 3); j++) {
         const k = rand(n, j),
           m = rand(j + i, n),
           a = 28 - m * 69,
@@ -526,6 +712,7 @@ function borderDetail(key, h) {
         glow(a, z, 37, c, 0.45);
       }
     } else {
+      if (f < 0.42) plant(g, 'kiln', dx * 44, dy * 43, 161 + 92 * f);
       g.rotate(a);
       p('#151522', [-106, -36], [22, -31], [26, 28], [-99, 34]);
       for (let j = 0; j < 6; j++) {

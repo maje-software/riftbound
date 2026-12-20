@@ -1,4 +1,16 @@
 // Looks of class abilities: ground zones, minions, flashes, and the marks of stun and poison.
+import { ultimates } from '../player/ultimates.js';
+import {
+  gravehand,
+  wildfire,
+  cleave,
+  descent,
+  rainArrow,
+  shard as spire,
+  tether,
+  brambles,
+  banner as warFlag,
+} from './spellwork.js';
 import { shadeArts } from './shadowArts.js';
 import { contact, fallingStone, ultimateMark } from './castArt.js';
 import { hash2 } from '../core/math.js';
@@ -24,14 +36,26 @@ function floorY(z, x, y) {
   // Keep an effect on the caster's level when its outline crosses a sheer drop.
   return y + (Math.abs(delta) > 12 + 0.46 * Math.hypot(x, y) ? 0 : delta);
 }
+// The ground beneath a persistent field is static. Keep only its latest outline
+// and release the samples as soon as the corresponding network effect expires.
+const soil = new WeakMap();
 function perimeter(z, r, color, fill, width = 2, marks = true) {
+  let cache = soil.get(z);
+  if (!cache || cache.r !== r || cache.x !== z.x || cache.y !== z.y || cache.z !== z.z || cache.surfaceId !== z.surfaceId) {
+    const points = cache?.points ?? new Float32Array(96);
+    for (let i = 0; i < 48; i++) {
+      const a = (tau * i) / 48;
+      const x = Math.cos(a) * r;
+      points[i * 2] = x;
+      points[i * 2 + 1] = floorY(z, x, Math.sin(a) * r);
+    }
+    cache = { r, x: z.x, y: z.y, z: z.z, surfaceId: z.surfaceId, points };
+    soil.set(z, cache);
+  }
+  const pts = cache.points;
   ctx.save();
   ctx.beginPath();
-  for (let i = 0; i < 48; i++) {
-    const a = (tau * i) / 48,
-      x = Math.cos(a) * r;
-    ctx.lineTo(x, floorY(z, x, Math.sin(a) * r));
-  }
+  for (let i = 0; i < 96; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
   ctx.closePath();
   if (fill) {
     ctx.fillStyle = fill;
@@ -42,9 +66,13 @@ function perimeter(z, r, color, fill, width = 2, marks = true) {
   ctx.stroke();
   if (marks)
     for (let i = 0; i < 8; i++) {
-      const a = (tau * i) / 8 + z.age * 0.28,
-        x = Math.cos(a) * r,
-        y = floorY(z, x, Math.sin(a) * r);
+      const a = (tau * i) / 8 + z.age * 0.28;
+      const f = (a / tau) * 48;
+      const j = 2 * (Math.floor(f) % 48),
+        k = (j + 2) % 96,
+        u = f - Math.floor(f);
+      const x = pts[j] + (pts[k] - pts[j]) * u;
+      const y = pts[j + 1] + (pts[k + 1] - pts[j + 1]) * u;
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(a);
@@ -65,42 +93,32 @@ function perimeter(z, r, color, fill, width = 2, marks = true) {
     }
   ctx.restore();
 }
-function spire(x, y, h, skew, ice = false) {
-  const dark = ice ? '#3455a6' : '#301b28',
-    middle = ice ? '#55c6f5' : '#a94324',
-    rim = ice ? '#d8ffff' : '#ffbe5c';
-  const half = Math.min(11, h * 0.44),
-    tip = [x + skew, y - h],
-    foot = [x + half, y + 3];
-  originPoly([[x - half, y + 3], [x - half * 0.7, y - h * 0.62], tip, [x + half * 0.9, y - h * 0.51], foot], dark, rim, 1.5);
-  originPoly([[x - half, y + 2], [x - half * 0.7, y - h * 0.62], tip, [x + 2, y - 5]], middle, null);
-  originPoly([[x - half * 0.7, y - h * 0.62], tip, [x + 2, y - h * 0.4]], rim, null);
-}
 function slam(f, k) {
   const r = f.radius * (1 - (1 - k) ** 5),
     surge = Math.sin(k * Math.PI);
-  glow(0, 0, r * 1.24, '#ff952a', 0.8 * (1 - k));
-  perimeter(f, r, '#ff6720', '#ff952a29', 17 * (1 - k) + 1, false);
-  perimeter(f, r, '#fff7c2', null, 6 * (1 - k) + 1, false);
+  glow(0, 0, r * 1.12, '#ff952a', 0.32 * (1 - k));
+  perimeter(f, r, '#e6752baf', '#ff952a1e', 10 * (1 - k) + 1, false);
+  perimeter(f, r, '#ffe294', null, 3 * (1 - k) + 1, false);
   for (let i = 0; i < 13; i++) {
-    const a = (tau * i) / 13 + (f.face || 0),
+    const a = (tau * i) / 13 + (f.face || 0) + 0.13 * Math.sin(i * 3.4),
       dx = Math.cos(a),
       dy = Math.sin(a);
-    const px = dx * r * 0.79,
-      py = floorY(f, px, dy * r * 0.79);
+    const reach = r * (0.64 + 0.24 * hash2(i, 3));
+    const px = dx * reach,
+      py = floorY(f, px, dy * reach);
     ctx.beginPath();
     for (let j = 1; j <= 5; j++) {
-      const offset = j % 2 === 0 ? Math.sin(i + j * 6) * 12 : 0,
+      const offset = j === 5 ? 0 : hash2(i, j) * 19 - 9,
         x = (j * px) / 5 - dy * offset;
-      ctx.lineTo(x, floorY(f, x, (j * dy * r * 0.79) / 5 + dx * offset));
+      ctx.lineTo(x, floorY(f, x, (j * dy * reach) / 5 + dx * offset));
     }
     ctx.strokeStyle = '#47182d';
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 3.8;
     ctx.stroke();
-    ctx.strokeStyle = '#ffd679';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#ffbc69';
+    ctx.lineWidth = 1.4;
     ctx.stroke();
-    spire(px, py, (18 + hash2(i, 4) * 38) * surge, dx * surge * 14);
+    spire(ctx, px, py, (18 + hash2(i, 4) * 38) * surge, dx * surge * 14);
   }
 }
 const ZONE_ART = {
@@ -127,7 +145,7 @@ const ZONE_ART = {
       for (let k = 0; k < 6; k++) {
         const px = x + (k - 2.5) * z.radius * 0.27,
           h = (24 + hash2(n, k) * 39) * rise;
-        spire(px, y + (hash2(k, n) * 24 - 12) * rise, h, (hash2(k, n) - 0.5) * 21 * rise);
+        spire(ctx, px, y + (hash2(k, n) * 24 - 12) * rise, h, (hash2(k, n) - 0.5) * 21 * rise);
       }
     }
   },
@@ -135,60 +153,8 @@ const ZONE_ART = {
     const t = state.time,
       fade = Math.min(1, (z.duration - z.age) * 2);
     ctx.globalAlpha = fade;
-    perimeter(z, z.radius, '#ffbe7a', '#ff9c4a22', 2.5);
-    perimeter(z, z.radius * ((t * 0.7) % 1), '#ffbe7a66', null, 2, false);
-    ctx.fillStyle = '#4d3524';
-    ctx.fillRect(-3, -92, 6, 98);
-    const wave = (k) => Math.sin(t * 4 + k) * 4;
-    originPoly(
-      [
-        [3, -90],
-        [48, -84 + wave(0)],
-        [38, -66 + wave(1)],
-        [50, -48 + wave(2)],
-        [3, -44],
-      ],
-      '#b1282f',
-      '#ffd28c',
-      2,
-    );
-    originPoly(
-      [
-        [-6, -92],
-        [0, -109],
-        [6, -92],
-        [0, -85],
-      ],
-      '#ffc360',
-      '#603323',
-      2,
-    );
-    ctx.translate(21, -65 + wave(1) * 0.5);
-    originPoly(
-      [
-        [-14, -11],
-        [-5, -6],
-        [0, -15],
-        [5, -6],
-        [14, -11],
-        [8, 4],
-        [0, 13],
-        [-8, 4],
-      ],
-      '#ffc65d',
-      '#71201f',
-      2,
-    );
-    originPoly(
-      [
-        [-6, -4],
-        [0, 1],
-        [6, -4],
-        [0, 8],
-      ],
-      '#9c2930',
-      null,
-    );
+    perimeter(z, z.radius, '#ecb771', '#ff9c4a18', 1.85);
+    warFlag(ctx, z, t);
   },
   graves(z) {
     const up = Math.min(1, z.age * 4) * Math.min(1, (z.duration - z.age) * 3);
@@ -200,58 +166,17 @@ const ZONE_ART = {
         x = Math.cos(a) * r,
         y = floorY(z, x, Math.sin(a) * r),
         sway = Math.sin(state.time * 6 + i) * 4;
-      glow(x, y - 12, 32, '#2bfb9b', 0.5);
+      glow(x, y - 12, 28, '#2bfb9b', 0.26);
       circle(x, y, 13, '#69feac9a', 1.5, 0.38);
       ctx.save();
       ctx.translate(x, y);
-      ctx.scale(i % 2 ? 1 : -1, up * (0.72 + 0.42 * hash2(4, i)));
+      // The wrist breaks the surface first. Finger joints curl independently as each hand grabs.
+      const emerge = Math.min(1, Math.max(0, (z.age - 0.17 * hash2(i, 12)) * 5));
+      const grip = Math.pow(Math.max(0, Math.sin(state.time * 5.2 + i * 1.53)), 2);
+      ctx.scale(i % 2 ? 1 : -1, (1 - (1 - emerge) ** 3) * Math.min(1, (z.duration - z.age) * 3) * (0.72 + 0.42 * hash2(4, i)));
+      ctx.translate(0, 2 * grip);
       ctx.rotate(sway * 0.052);
-      ctx.lineJoin = ctx.lineCap = 'round';
-      const bone = '#ebedd3',
-        ink = '#12342d';
-      originPoly(
-        [
-          [-5, 1],
-          [-2, -16],
-          [-5, -19],
-          [4, -18],
-          [2, -15],
-          [4, 1],
-        ],
-        bone,
-        ink,
-        1.8,
-      );
-      originPoly(
-        [
-          [-3, -17],
-          [-7, -25],
-          [-5, -29],
-          [7, -28],
-          [5, -18],
-        ],
-        '#c3d9bb',
-        ink,
-        1.5,
-      );
-      ctx.beginPath();
-      ctx.moveTo(-5, -21);
-      ctx.lineTo(-11, -26);
-      ctx.lineTo(-10, -31);
-      for (let j = 0; j < 4; j++) {
-        const x = j * 4 - 5;
-        const y = -35 + Math.abs(j - 1) * 2 + sway * 0.4;
-        ctx.moveTo(x, -25);
-        ctx.lineTo(x * 1.47, y);
-        ctx.lineTo(x * 1.37 + 2, y - 4);
-        ctx.lineTo(x * 1.37 + 4, y - 2 + sway * 0.46);
-      }
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = ink;
-      ctx.stroke();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = bone;
-      ctx.stroke();
+      gravehand(ctx, state.time, i);
       ctx.restore();
     }
   },
@@ -295,9 +220,9 @@ const ZONE_ART = {
     const t = z.age,
       fade = Math.min(1, (z.duration - z.age) * 3);
     ctx.globalAlpha = fade;
-    perimeter(z, z.radius, '#d8f29acc', '#a0e04c20');
+    perimeter(z, z.radius, '#cbf6dfbf', '#6bcae01a', 1.7);
     ctx.lineCap = 'round';
-    for (let i = 0; i < 28; i++) {
+    for (let i = 0; i < 19; i++) {
       const flightTime = t * 2.2 - hash2(i, 1);
       if (flightTime < 0) continue;
       const cycle = flightTime % 1,
@@ -305,77 +230,7 @@ const ZONE_ART = {
         r = Math.sqrt(hash2(i, 5)) * z.radius * 0.92,
         x = Math.cos(a) * r,
         y = floorY(z, x, Math.sin(a) * r);
-      if (cycle < 0.35) {
-        // falling
-        const h = (1 - (cycle / 0.35) ** 1.55) * 160;
-        const px = x - h * 0.25,
-          py = y - h;
-        originPoly(
-          [
-            [px - 2, py],
-            [px - 17, py - 74],
-            [px + 2, py],
-          ],
-          '#cbff828c',
-          null,
-        );
-        glow(px, py, 14, '#d6ff6d', 0.65);
-        ctx.strokeStyle = '#252232';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(px, py);
-        ctx.lineTo(px - 7, py - 30);
-        ctx.stroke();
-        originPoly(
-          [
-            [px + 2, py + 3],
-            [px - 7, py - 5],
-            [px + 2, py - 7],
-          ],
-          '#fffbe3',
-          '#292525',
-          1,
-        );
-        ctx.strokeStyle = '#fff8e0';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(x - h * 0.25 - 7, y - h - 30);
-        ctx.lineTo(x - h * 0.25, y - h);
-        ctx.stroke();
-      } else {
-        const settle = Math.max(0, 1 - (cycle - 0.35) * 4);
-        if (settle) circle(x, y, 13 * (1 - settle) + 2, '#eff9bd', 2 * settle, 0.45);
-        // stuck in the ground
-        ctx.strokeStyle = '#3a2614';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x - 7, y - 22);
-        ctx.stroke();
-        ctx.strokeStyle = '#c08a4c';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        originPoly(
-          [
-            [x - 6, y - 19],
-            [x - 13, y - 28],
-            [x - 4, y - 25],
-          ],
-          '#e04a30',
-          '#3a1410',
-          1,
-        );
-        originPoly(
-          [
-            [x - 6, y - 19],
-            [x - 2, y - 30],
-            [x - 9, y - 24],
-          ],
-          '#f0e6c8',
-          '#3a1410',
-          1,
-        );
-      }
+      rainArrow(ctx, x, y, cycle, i);
     }
   },
   meteor(z) {
@@ -393,7 +248,7 @@ const ZONE_ART = {
     }
     const heat = Math.min(1, z.duration - z.age);
     ctx.globalAlpha = heat;
-    perimeter(z, z.radius * 0.75, '#ff7543ad', '#2a0f0c99', 2, false);
+    perimeter(z, z.radius * 0.75, '#ef744b97', '#2a0f0c66', 1.4, false);
     const blast = Math.max(0, (z.age - z.delay) * 3.2);
     if (blast < 1) {
       perimeter(z, z.radius * Math.sqrt(blast), '#fff6b4', null, 11 * (1 - blast) + 1, false);
@@ -426,22 +281,8 @@ const ZONE_ART = {
         x = Math.cos(a) * r,
         y = floorY(z, x, Math.sin(a) * r);
       ctx.globalAlpha = heat;
-      const dx = Math.sin(state.time * 7 + i) * 8,
-        h = 15 + f * 23;
-      glow(x, y - 6, 22, '#ff620b', 0.66);
-      for (const scale of [1, 0.53]) {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.scale(scale, scale);
-        ctx.beginPath();
-        ctx.moveTo(-8, 0);
-        ctx.bezierCurveTo(-14, -12, dx + 4, -18, dx, -h);
-        ctx.quadraticCurveTo(9, -16, 9, 0);
-        ctx.quadraticCurveTo(1, 8, -8, 0);
-        ctx.fillStyle = scale === 1 ? '#f7612c' : '#ffe680';
-        ctx.fill();
-        ctx.restore();
-      }
+      glow(x, y - 6, 26, '#f65813', 0.28 + 0.14 * f);
+      wildfire(ctx, x, y, state.time, i, heat);
     }
   },
   smoke(z) {
@@ -481,7 +322,9 @@ const ZONE_ART = {
 export function drawZones(visible) {
   for (const zone of stormZones) {
     const at = zone.z ? project(zone.x, zone.y, zone.z) : zone;
-    if (!visible(at.x, at.y, (zone.reach || zone.radius) + 60)) continue;
+    // Include airborne parts even when the impact point lies below the screen.
+    const lift = zone.style === 'arrows' ? 220 : zone.style === 'meteor' && !zone.landed ? 660 : 0;
+    if (!visible(at.x, at.y - lift / 2, (zone.reach || zone.radius) + 60 + lift / 2)) continue;
     ctx.save();
     ctx.translate(at.x, at.y);
     ZONE_ART[zone.style]?.(zone);
@@ -528,35 +371,48 @@ export function drawAbilityFx(visible) {
     if (f.style === 'fork') {
       const dy = f.z || f.endZ ? project(f.x + f.dx, f.y + f.dy, f.endZ).y - at.y : f.dy;
       ctx.lineJoin = 'round';
-      const shadow = f.color === '#cd76ff' || f.color === '#cd8bff';
-      if (shadow) {
-        const x = f.dx,
-          y = dy;
+      const key = f.color;
+      if (key === ultimates.ranger[3] || key === ultimates.mage[3]) {
+        descent(ctx, f.dx, dy, k, key === ultimates.ranger[3]);
+      } else if (key === ultimates.necromancer[3]) {
+        ctx.translate(0, -15);
+        tether(ctx, f.dx, dy, k, '#56d79e', '#eaffdb', true, -0.17);
+      } else if (key === ultimates.warrior[3]) {
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        ctx.quadraticCurveTo(x * 0.5 - y * 0.14, y * 0.5 + x * 0.14, x, y);
-        ctx.quadraticCurveTo(x * 0.5 - y * 0.06, y * 0.5 + x * 0.06, 0, 0);
-        ctx.fillStyle = '#7827c8ad';
-        ctx.fill();
-        glow(x, y, 34, '#ab57fe', 0.8);
+        for (let n = 1; n < 10; n++) {
+          const split = (hash2(n, Math.floor(f.dx)) - 0.5) * 21;
+          ctx.lineTo((f.dx * n) / 10 + split, (dy * n) / 10 - split);
+        }
+        ctx.lineTo(f.dx, dy);
+        ctx.strokeStyle = '#311522';
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        ctx.strokeStyle = '#ffd47a';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      } else {
+        const blood = key === '#fc295b' || key === '#ff3669';
+        const shadow = key === '#cd76ff' || key === ultimates.shadowstalker[3];
+        ctx.translate(0, -20);
+        tether(
+          ctx,
+          f.dx,
+          dy + 8,
+          k,
+          shadow ? '#955bd4' : key,
+          blood ? '#ffbd98' : '#e9fbff',
+          false,
+          shadow ? 0.135 : blood ? -0.09 : 0.028,
+        );
       }
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      for (let i = 1; i < 11; i++) {
-        const z = shadow ? 0 : Math.sin(i * 37 + k * 12) * 10;
-        ctx.lineTo((f.dx * i) / 11 + z, (dy * i) / 11 - z);
-      }
-      ctx.lineTo(f.dx, dy);
-      ctx.strokeStyle = f.color;
-      ctx.lineWidth = 7 * (1 - k);
-      ctx.stroke();
-      ctx.lineWidth = 1.7;
-      ctx.strokeStyle = '#fff';
-      ctx.stroke();
     } else if (f.style === 'crest') {
       const rad = r * (1 - Math.pow(1 - k, 4));
-      const unique = (f.arms === 16 || f.arms === 12) && ultimateMark(ctx, f, k, rad);
-      circle(0, 0, rad, f.color, 4);
+      const briar = f.color === '#dde98a' && f.arms === 13;
+      if (briar) brambles(ctx, f, k, floorY);
+      const unique = briar || ((f.arms === 16 || f.arms === 12) && ultimateMark(ctx, f, k, rad));
+      if (unique) perimeter(f, rad, f.color, null, 1.2 + 1.5 * (1 - k), false);
+      else circle(0, 0, rad, f.color, 3);
       // Multiple volleys can overlap. One clean perimeter keeps each one legible.
       if (unique) {
         ctx.restore();
@@ -585,47 +441,34 @@ export function drawAbilityFx(visible) {
         ctx.save();
         ctx.rotate(f.face - k * 0.44);
         ctx.globalAlpha *= 1 - k;
-        for (let i=0; i<4; i++) {
-          ctx.rotate(Math.PI/2);
-          const span = f.radius * (0.78 + 0.38*k);
-          originPoly([[0,0],[span*0.53,-10],[span,0],[span*0.53,10]],'#ffeaa4','#fffadb',2);
-          originPoly([[0,0],[span*0.53,10],[span,0]],'#ff9d27',null);
+        for (let i = 0; i < 4; i++) {
+          ctx.rotate(Math.PI / 2);
+          const span = f.radius * (0.78 + 0.38 * k);
+          originPoly(
+            [
+              [0, 0],
+              [span * 0.53, -10],
+              [span, 0],
+              [span * 0.53, 10],
+            ],
+            '#ffeaa4',
+            '#fffadb',
+            2,
+          );
+          originPoly(
+            [
+              [0, 0],
+              [span * 0.53, 10],
+              [span, 0],
+            ],
+            '#ff9d27',
+            null,
+          );
         }
         ctx.restore();
       }
     } else if (f.style === 'cleave') {
-      ctx.rotate(f.face);
-      const from = -1.2 * f.side,
-        to = from + 2.4 * f.side * Math.min(1, k * 1.8);
-      ctx.beginPath();
-      ctx.arc(0, 0, r, from, to, f.side < 0);
-      ctx.arc(0, 0, r * 0.5, to, from, f.side > 0);
-      ctx.closePath();
-      const heat = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, r);
-      heat.addColorStop(0, '#e93f1200');
-      heat.addColorStop(0.74, '#ff723499');
-      heat.addColorStop(1, '#ffe4a9');
-      ctx.fillStyle = heat;
-      ctx.fill();
-      ctx.strokeStyle = '#fff0d8';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(0, 0, r * 0.94, from, to, f.side < 0);
-      ctx.stroke();
-      const reach = r * 0.94,
-        x = Math.cos(to) * reach,
-        y = Math.sin(to) * reach;
-      glow(x, y, 29, '#ffd363', 0.84);
-      for (let j = 0; j < 7; j++) {
-        const a = to + (j - 3) * 0.23,
-          d = k * (14 + j * 2.3);
-        ctx.beginPath();
-        ctx.moveTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
-        ctx.lineTo(x + Math.cos(a) * (d + 12), y + Math.sin(a) * (d + 12));
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = j % 2 ? '#ffd36f' : '#fff1bc';
-        ctx.stroke();
-      }
+      cleave(ctx, f, k);
     } else if (f.style === 'charge') {
       const dx = r * Math.cos(f.face),
         dy = floorY(f, dx, r * Math.sin(f.face));
@@ -653,22 +496,14 @@ export function drawAbilityFx(visible) {
         ctx.stroke();
       }
     } else if (f.style === 'harvest') {
-      ctx.strokeStyle = '#7dffb4';
-      ctx.lineWidth = 4 * (1 - k) + 1;
+      ctx.save();
+      ctx.translate(0, -19);
       for (const [x, ty, tz] of f.to) {
         const y = ty + (f.z || 0) - (tz ?? supportAt(x, ty, f));
-        ctx.beginPath();
-        ctx.moveTo(x - f.x, y - f.y);
-        ctx.quadraticCurveTo((x - f.x) * 0.5 + 24, (y - f.y) * 0.5 - 40, 0, -12);
-        ctx.stroke();
-        const px = (1 - k) * (x - f.x + 48 * k),
-          py = (1 - k) * (y - f.y - 80 * k) - 12 * k * k;
-        ctx.beginPath();
-        glow(px, py, 19, '#78ffa7', 0.85);
-        ctx.arc(px, py, 5, 0, 6.284);
-        ctx.fillStyle = '#f0ffe9';
-        ctx.fill();
+        const side = x < f.x ? 1 : -1;
+        tether(ctx, x - f.x, y - f.y + 9, k, '#59d5ae', '#e8ffcf', true, side * 0.21);
       }
+      ctx.restore();
       circle(0, 0, r * (1 - k), '#83e9a1', 2);
     } else if (f.style === 'frost') {
       const reach = r * (0.25 + 0.75 * Math.sqrt(k));
@@ -678,7 +513,7 @@ export function drawAbilityFx(visible) {
           x = Math.cos(a) * reach * 0.85,
           y = floorY(f, x, Math.sin(a) * reach * 0.85);
         const lift = Math.sin(Math.PI * Math.sqrt(k));
-        spire(x, y, (18 + hash2(j, 3) * 44) * lift, Math.cos(a) * lift * 22, true);
+        spire(ctx, x, y, (18 + hash2(j, 3) * 44) * lift, Math.cos(a) * lift * 22, true);
       }
     } else {
       const color = f.holy ? '#fff0a8' : { arcane: '#8fdcff', raise: '#83e9a1', shout: '#ffd08a' }[f.style] || '#ffffff';

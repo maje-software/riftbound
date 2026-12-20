@@ -1,4 +1,12 @@
 // Entry point: builds the world in order, then starts the loop.
+import { setupMasonry } from './render/masonry.js';
+import { mountEastTravel } from './ui/eastTravel.js';
+import { startEastTest } from './ui/eastStart.js';
+import { prepareAtlas } from './render/minimap.js';
+import { setupMarch } from './world/eastRoad.js';
+import { prepareSummons } from './render/retinue.js';
+import { setupCourt } from './render/easternCourt.js';
+import { setupSilva } from './render/silva.js';
 import { setupVisitors } from './save/visitors.js';
 import { setupBreakables } from './world/breakables.js';
 import { setupReach } from './enemies/rares.js';
@@ -56,7 +64,7 @@ import { setupMap } from './world/map.js';
 import { setupSky } from './world/sky.js';
 import { setupWaypoints } from './world/waypoints.js';
 
-import {setupCuttings} from './world/cuttings.js';
+import { setupCuttings } from './world/cuttings.js';
 // Debug channels first, so `debug.packets` also sees the first messages (joining, the seed).
 setupDebugConsole();
 setupFpsDebug();
@@ -74,11 +82,14 @@ async function buildStage(text, fraction) {
   loading.querySelector('.realmBar div').style.transform = 'scaleX(' + fraction + ')';
   if (!globalThis.__fastGround) await new Promise((resolve) => setTimeout(resolve, 20));
 }
-if (new URLSearchParams(location.search).has('mp')) loading.querySelector('strong').textContent='Connecting to the party';
+if (new URLSearchParams(location.search).has('mp')) loading.querySelector('strong').textContent = 'Connecting to the party';
 await askHostForSeed();
 await buildStage('Charting the coast', 0.12);
 setupCanvas();
 setupSeed();
+// Decode the shared scenery and summon sheets while building the world.
+if (globalThis.__eastTest) prepareSummons();
+const courtReady = Promise.all([setupMasonry(), setupSilva(), setupCourt(), prepareAtlas()]);
 setupDungeonDraw();
 setupPanels();
 
@@ -94,7 +105,8 @@ setupDogmonkeys();
 
 // Baked art: terrain, trees, creatures, boss scenery.
 await buildStage('Carving the valleys', 0.28);
-setupGround();
+await setupGround();
+await courtReady;
 await buildStage('Growing the wilds', 0.52);
 setupTrees();
 setupGroundDetails();
@@ -145,6 +157,7 @@ setupSouthlands();
 setupReach();
 setupBreakables();
 setupCuttings();
+setupMarch();
 loading.remove();
 setupLobby();
 setupOrigins();
@@ -156,5 +169,8 @@ netStart();
 
 // Go.
 setupLoop();
-restoreSavedCampaign();
+if (globalThis.__eastTest) {
+  startEastTest();
+  mountEastTravel();
+} else restoreSavedCampaign();
 requestAnimationFrame(loop);

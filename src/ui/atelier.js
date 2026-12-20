@@ -1,5 +1,12 @@
 // Live character creation. The preview and ancestry portraits use the same rigs as the adventure.
 import './atelier.css';
+import { audio, audioMuted, initAudio, playSfx, updateAudio } from '../audio/audio.js';
+import { playDuel } from '../audio/duelSounds.js';
+import { prepareSummons } from '../render/retinue.js';
+import { drawCampaignHero } from '../render/cantor.js';
+import { soulbolt } from '../render/bolts.js';
+import { trialEnabled, trialHero, toggleTrial } from './modelTrial.js';
+import { prettyKey } from './bindings.js';
 import { CLASS_DEFS, RACE_DEFS, BODY_DEFS, validClass, validRace, validBody } from '../player/origins.js';
 import { part, alter, styleCount, swatches, validStyle } from '../player/appearance.js';
 import { treesOf } from '../player/talentTrees.js';
@@ -83,9 +90,12 @@ const markup = () => `
     <div class="orbit">
       ${button('data-turn="-1" aria-label="Turn left"', '↶')}
       ${button('data-walk aria-pressed="false"', 'Walk')}
+      ${button('data-strike hidden', 'Attack')}
       ${button('data-turn="1" aria-label="Turn right"', '↷')}
     </div>
     <div class="heroDetails">
+      <button id="trialModels" type="button" aria-describedby="trialNote"></button>
+      <div id="trialNote"></div>
       <div class="careerGifts"></div>
       <div class="where"></div>
     </div>
@@ -179,16 +189,35 @@ export function setupAtelier(root, profile, save, traits) {
   const stage = query('.turntable'),
     g = stage.getContext('2d');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let facing = 1.15,
+  let facing = 0.94,
+    strikeAt = -Infinity,
+    soulboltPending = false,
     resumed = null,
     walking = false,
     grabbed = null,
     idle = 0;
   const model = { walkBlend: 0, walkCycle: 0, look: {}, posedForPortrait: true };
+  function trialLabel() {
+    strikeAt = -Infinity;
+    soulboltPending = false;
+    query('[data-strike]').hidden = !trialHero(profile.classId);
+    query('.loomCalling').textContent = resumed ? 'Resuming · Level ' + resumed.level : roles[profile.classId];
+    const control = query('#trialModels');
+    const key = prettyKey('models');
+    control.setAttribute('aria-pressed', String(trialEnabled));
+    control.textContent = (trialEnabled ? 'Show classic' : 'Show 3D') + (key ? '  ·  ' + key : '');
+    query('#trialNote').textContent = !trialEnabled
+      ? 'Classic models and sounds are active.'
+      : overlay.dataset.creation === 'appearance'
+        ? 'Drag to inspect your hero from every angle.'
+        : 'Drag to turn your hero. Try a walk or an attack.';
+  }
   // Keep one model and one profile while moving between panels. Hidden controls also leave the tab order.
   function showPage(editing, focus = false) {
     const page = editing ? 'appearance' : 'origin';
     overlay.dataset.creation = page;
+    if (editing && profile.classId === 'necromancer') prepareSummons();
+    trialLabel();
     query('.lineage').hidden = editing;
     query('.tailor').hidden = !editing;
     for (const step of root.querySelectorAll('[data-page]'))
@@ -196,8 +225,8 @@ export function setupAtelier(root, profile, save, traits) {
     accept.hidden = editing;
     back.hidden = start.hidden = !editing;
     if (resume) resume.hidden = editing;
-    const saves=document.querySelector('.titleSaves');
-    if (saves) saves.hidden=editing;
+    const saves = document.querySelector('.titleSaves');
+    if (saves) saves.hidden = editing;
     if (focus) {
       const heading = query(editing ? '.tailor h2' : '.lineage h2');
       heading.tabIndex = -1;
@@ -246,7 +275,10 @@ export function setupAtelier(root, profile, save, traits) {
       .join(' · ');
     query('.mannequin').style.setProperty('--tint', job.color);
     Object.assign(model, { classId: id, raceId: race, styleCode, bodyId });
+    trialLabel();
   }
+  let stride = 0,
+    motion = 0;
   function draw(ms) {
     if (!stage.isConnected || overlay.style.display === 'none' || overlay.classList.contains('paused')) return;
     requestAnimationFrame(draw);
@@ -257,15 +289,61 @@ export function setupAtelier(root, profile, save, traits) {
       ms - idle < (globalThis.__fastGround ? 140 : 32)
     )
       return;
+    const dt = Math.min(0.08, (ms - idle) / 1000);
     idle = ms;
-    const t = !walking && reduced ? 1 : ms / 1000,
+    motion += (Number(walking) - motion) * (1 - Math.exp(-dt * 13));
+    stride += dt * 19 * Math.sqrt(motion);
+    const t = !walking && reduced && ms - strikeAt > 900 ? 1 : ms / 1000,
       accent = CLASS_DEFS[model.classId].color;
     g.setTransform(2, 0, 0, 2, 420, 354);
     g.clearRect(-210, -177, 420, 354);
     pedestal(g, t, accent);
     model.face = facing;
-    model.walkCycle = walking ? t * 19 : 0;
-    model.walkBlend = walking ? 0.88 : 0;
+    model.walkCycle = stride;
+    model.walkBlend = motion * 0.88;
+    if (trialHero(model.classId)) {
+      const elapsed = (ms - strikeAt) / 1000;
+      const striking = elapsed >= 0 && elapsed < 0.9;
+      const archer = model.classId === 'ranger';
+      const attack = !striking ? -1 : archer ? (elapsed < 0.3 ? elapsed * 0.4 : elapsed - 0.18) : elapsed;
+      g.translate(0, 108);
+      const size = 3.43 - (striking ? 0.55 * Math.min(1, elapsed * 12, (0.9 - elapsed) * 5) : 0);
+      g.scale(size, size);
+      const cast = { warrior: 'cleave', ranger: 'nock', shadowstalker: 'throw' }[model.classId] || 'bolt';
+      const { palm } = drawCampaignHero(g, model, {
+        time: t,
+        face: facing,
+        phase: stride * 0.52,
+        run: model.walkBlend,
+        attack,
+        guard: 0,
+        hit: 0,
+        down: 0,
+        slot: 0,
+        cast,
+        elev: 0.22,
+        ground: 0,
+      });
+      if (model.classId === 'necromancer') {
+        // Cast from the projected palm, even when the player turns the model.
+        if (palm && attack > 0.09 && attack < 0.57) {
+          const distance = Math.max(0, attack - 0.3) * 133;
+          const strength = Math.min(1, (attack - 0.09) * 5, (0.57 - attack) * 7);
+          g.save();
+          g.translate(palm[0] + Math.cos(facing) * distance, palm[1] + Math.sin(facing) * distance * 0.27 - 6);
+          g.rotate(Math.atan2(0.27 * Math.sin(facing), Math.cos(facing)));
+          g.scale(0.7 * strength, 0.7 * strength);
+          g.globalAlpha *= strength;
+          soulbolt(g, t + attack, 1, false, 4 + distance);
+          g.restore();
+        }
+        if (soulboltPending && elapsed >= 0.3) {
+          soulboltPending = false;
+          if (striking) playSfx('cast', { classId: model.classId, slot: 0, weapon: 'skull' });
+        }
+      }
+      return;
+    }
     // Leave clearance for a staff or a backswing on both sides of the dais.
     const left = Math.cos(facing) < 0;
     const scale = 3.72;
@@ -301,7 +379,35 @@ export function setupAtelier(root, profile, save, traits) {
     const b = e.target.closest('button');
     if (!b || b.disabled || b.id === 'watchPrologue') return;
     e.stopPropagation();
+    if (b.id === 'trialModels') {
+      toggleTrial();
+      trialLabel();
+      return;
+    }
     const d = b.dataset;
+    if (d.strike !== undefined && trialHero(model.classId)) {
+      if (performance.now() - strikeAt < 560) return;
+      initAudio();
+      strikeAt = performance.now();
+      if (audio && !audioMuted) {
+        updateAudio();
+        const { ac, fx } = audio;
+        const now = ac.currentTime;
+        if (model.classId === 'ranger') {
+          playDuel(ac, fx, 'draw', now, 0.82, 0.7);
+          playDuel(ac, fx, 'loose', now + 0.3);
+          playDuel(ac, fx, 'fly', now + 0.33, 0.67);
+        } else if (model.classId === 'necromancer') soulboltPending = true;
+        else if (model.classId === 'warrior') playDuel(ac, fx, 'swing', now + 0.08);
+        else
+          playSfx('cast', {
+            classId: model.classId,
+            slot: 0,
+            weapon: { mage: 'staff', hemomancer: 'chalice', shadowstalker: 'knives' }[model.classId],
+          });
+      }
+      return;
+    }
     if (d.turn) {
       facing += (Number(d.turn) * Math.PI) / 4;
       return;

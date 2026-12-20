@@ -1,7 +1,9 @@
 // The Choir of the Unfinished hangs between evening and night. Glasswork, clocks and four votive chapels mark the walkable floor.
+import { cathedral, builtChoir, callChoir, inlaidFloor, marble } from '../render/choir.js';
+import { structure } from '../render/masonry.js';
 import { ctx as g, cam, W, H } from '../render/canvas.js';
 import { hash2 } from '../core/math.js';
-import { state } from '../core/state.js';
+import { state, player } from '../core/state.js';
 import { terrainZ } from '../world/elevation.js';
 import { oval } from '../render/horses.js';
 import { label } from '../render/war.js';
@@ -21,11 +23,12 @@ const base = '#141933',
   white = '#fff6b7',
   turquoise = '#8bdffc';
 const X = door.x;
-function skyline(t) {
+function skyline(t, phase) {
+  const ending = phase >= 3;
   const fog = g.createLinearGradient(0, cam.y, 0, cam.y + H);
-  fog.addColorStop(0, '#141734');
-  fog.addColorStop(0.56, '#554077');
-  fog.addColorStop(1, '#ac5776');
+  fog.addColorStop(0, ending ? '#210e27' : '#101429');
+  fog.addColorStop(0.56, ending ? '#642741' : '#473449');
+  fog.addColorStop(1, ending ? '#ad4939' : '#b0736a');
   g.fillStyle = fog;
   g.fillRect(cam.x - 55, cam.y - 55, W + 110, H + 370);
   const ox = cam.x * 0.7,
@@ -33,14 +36,73 @@ function skyline(t) {
   // A lunar transit beyond the far transept. Sails of coloured light drift behind the towers.
   const moonX = X + (cam.x + W / 2 - X) * 0.68 - 492,
     moonY = cam.y + H * 0.4 + (door.y - cam.y) * 0.08;
-  const r = 107 + Math.sin(t * 0.21) * 3;
-  light(moonX, moonY, 329, '#b2b7ff', 0.56);
-  oval(moonX, moonY, r, r, '#ffd6a9');
-  oval(moonX + 32, moonY - 9, r * 0.93, r * 0.93, '#434474');
-  for (let j = 0; j < 3; j++) rim('#fee3ac55', 2, moonX, moonY, r + 31 + j * 22);
-  for (let i = 0; i < 6; i++) {
-    const x = cam.x + Math.sin(i * 13.8 + t * 0.04) * W * 0.72 + W * 0.5;
-    shape('#d399ff15', x - 130, cam.y - 74, x + 90, cam.y - 74, x + 331, cam.y + H + 301, x + 233, cam.y + H + 301);
+  const r = 106;
+  light(moonX, moonY, 372, ending ? '#fc6442' : '#d9978f', 0.52);
+  const corona = g.createRadialGradient(moonX - 40, moonY - 48, 1, moonX, moonY, r);
+  corona.addColorStop(0, ending ? '#ffaf74' : '#fffadb');
+  corona.addColorStop(0.7, ending ? '#db5038' : '#fcd29e');
+  corona.addColorStop(1, ending ? '#b94b2c' : '#e0977a');
+  oval(moonX, moonY, r, r, corona);
+  // A slow occultation. Keep the edge of the shadow contained within the disc.
+  g.save();
+  g.beginPath();
+  g.arc(moonX, moonY, r, 0, tau);
+  g.clip();
+  const crescent = ending ? 7 : 38 + Math.sin(t * 0.07) * 6;
+  const shade = g.createRadialGradient(moonX + crescent, moonY - 10, 37, moonX + crescent, moonY - 10, r);
+  shade.addColorStop(0, ending ? '#210d20' : '#332138');
+  shade.addColorStop(0.92, ending ? '#69232d' : '#49324b');
+  shade.addColorStop(1, ending ? '#932c30' : '#755063');
+  oval(moonX + crescent, moonY - 10, r * 0.946, r * 0.946, shade);
+  g.restore();
+  for (let i = 0; i < 3; i++) rim('#fee3ac44', i === 1 ? 1 : 1.71, moonX, moonY, r + 31 + i * 22);
+  // The ruined cathedral city is below the walking surface.
+  for (let pass = 0; pass < 2; pass++) {
+    const n = pass ? 241 : 119;
+    for (let j = -2; j < W / n + 3; j++) {
+      const u = (cam.x * (pass ? 0.34 : 0.16)) / n;
+      const i = Math.floor(u) + j;
+      const a = hash2(i, 84 + pass),
+        w = n * (0.79 + 0.5 * hash2(i, 46 + pass));
+      const x = cam.x + (i - u) * n;
+      const h = cam.y + H * (0.36 + 0.28 * pass) - a * 182 + 73 * Math.sin(cam.y * 0.002 + 2 * i);
+      g.save();
+      g.globalAlpha = pass ? 0.68 : 0.48;
+      const dark = pass ? '#1b142c' : '#402137';
+      const base = Math.max(110, H + cam.y - h + 300);
+      const veil = g.createLinearGradient(0, h, 0, h + base);
+      veil.addColorStop(0, dark);
+      veil.addColorStop(1, '#100e2500');
+      g.fillStyle = veil;
+      g.fillRect(x - w * 0.49, h, w * 0.98, base);
+      for (let side = -1; side <= 1; side++) {
+        const k = x + side * w * 0.31,
+          z = h - (side ? 32 : 87) - 51 * hash2(i, side + 12);
+        shape(
+          dark,
+          k - w * 0.134,
+          h + 4,
+          k - w * 0.134,
+          z,
+          k - 0.032 * w,
+          z - 42,
+          k,
+          z - 80,
+          k + 0.032 * w,
+          z - 42,
+          k + w * 0.134,
+          z,
+          k + w * 0.134,
+          h + 4,
+        );
+        trace('#d69076', 1.43, k - w * 0.124, z, k - w * 0.035, z - 42, k, z - 76);
+        for (let f = 0; f < 3; f++) {
+          g.fillStyle = hash2(f + i, side) > 0.46 ? '#d9b684' : '#7b5460';
+          g.fillRect(k - 2, z + 7 + 12 * f, 3.3, 7.3);
+        }
+      }
+      g.restore();
+    }
   }
   // Far stained spires slide more slowly than the paving above them.
   for (let i = Math.floor((cam.x - ox) / 182) - 2; i <= (cam.x + W - ox) / 182 + 1; i++) {
@@ -49,6 +111,18 @@ function skyline(t) {
         w = 43 + n * 39,
         x = ox + i * 182 + n * 88,
         y = oy + j * 710 + n * 462;
+      if (builtChoir('meteor')) {
+        g.save();
+        if (n < 0.49) {
+          g.restore();
+          continue;
+        }
+        g.globalAlpha = 0.145 + 0.12 * n;
+        const width = 98 + n * 88;
+        cathedral(g, 'meteor', x, y, width * 0.71, 253 + n * 181);
+        g.restore();
+        continue;
+      }
       place(x, y, 0, 0.6 + n * 0.6);
       g.globalAlpha = 0.45;
       const peak = -205 - n * 100;
@@ -90,21 +164,41 @@ function bridge([left, top, right, bottom]) {
   const w = Math.min(dx, dy),
     h = Math.max(dx, dy);
   place(X + (left + right) / 2, (top + bottom) / 2, dx > dy ? Math.PI / 2 : 0);
-  g.fillStyle = base;
+  const paving = marble(g);
+  g.fillStyle = paving;
+  g.fillRect(-w / 2, -h / 2, w, h);
+  const edge = g.createLinearGradient(-w / 2, 0, w / 2, 0);
+  edge.addColorStop(0, '#080820a3');
+  edge.addColorStop(0.18, '#fcdfa622');
+  edge.addColorStop(0.8, '#1c1e3115');
+  edge.addColorStop(1, '#0b071cc9');
+  g.fillStyle = edge;
   g.fillRect(-w / 2, -h / 2, w, h);
   for (let j = 0; j < Math.ceil(h / 69); j++) {
     const y = -h / 2 + j * 69;
     if (y + 69 > h / 2) continue;
     for (let i = 0; i < 4; i++) {
       const u = -w / 2 + 5 + (i * (w - 10)) / 4;
-      g.fillStyle = (i + j) % 2 ? '#46516c' : '#4c5871';
+      g.fillStyle = (i + j) % 2 ? '#c0957e16' : '#190d1726';
       g.fillRect(u, y, (w - 10) / 4 - 2, 67);
-      trace('#85909970', 2, u, y + 2, u + w / 4 - 5, y + 2);
+      trace('#eee2bd66', 1.5, u, y + 2, u + w / 4 - 5, y + 2);
+      trace('#10091799', 2, u, y + 68, u, y, u + w / 4 - 4, y);
     }
   }
   g.fillStyle = '#561f45';
   g.fillRect(-w * 0.19, -h / 2, w * 0.38, h);
-  g.fillStyle = '#842b4a';
+  const runner = g.createLinearGradient(-w * 0.16, 0, w * 0.16, 0);
+  for (const [x, c] of [
+    [0, '#381421'],
+    [0.1, '#883644'],
+    [0.26, '#802d3b'],
+    [0.48, '#9b384a'],
+    [0.71, '#852f39'],
+    [0.93, '#773447'],
+    [1, '#401b2f'],
+  ])
+    runner.addColorStop(x, c);
+  g.fillStyle = runner;
   g.fillRect(-w * 0.16, -h / 2, w * 0.32, h);
   pair(() => {
     trace(trim, 10, w / 2 - 6, -h / 2, w / 2 - 6, h / 2);
@@ -113,6 +207,13 @@ function bridge([left, top, right, bottom]) {
   for (let j = 90 - h / 2; j < h / 2 - 35; j += 133) {
     trace('#cf804e', 3, 0, j - 28, 21, j, 0, j + 28, -21, j, 0, j - 28);
     lens(0, j, 6, 11, gold);
+    for (const s of [-1, 1]) {
+      trace('#b8734e99', 1.41, s * 22, j, s * w * 0.143, j - 18, s * w * 0.13, j - 33);
+      trace('#b8734e80', 1.41, s * 22, j, s * w * 0.143, j + 18, s * w * 0.13, j + 33);
+      const x = s * w * 0.341;
+      trace('#f8c06c7d', 2, x, j - 46, x + 19, j, x, j + 46, x - 19, j, x, j - 46);
+      lens(x, j, 5, 12, '#816947');
+    }
   }
   g.restore();
 }
@@ -120,6 +221,7 @@ function frame(r, color, shade) {
   // A dentilled bronze rim, raised above the sea of clouds.
   oval(0, 39, r + 13, r + 10, '#060823a0');
   oval(0, 19, r, r, base);
+  if (inlaidFloor(g, r, r === arena.r ? gold : color, shade)) return;
   oval(0, 0, r, r, ink);
   for (let j = 0; j < 54; j++) {
     place(0, 0, (j * tau) / 54);
@@ -154,6 +256,8 @@ function frame(r, color, shade) {
 }
 function dial(t, color, cracked) {
   frame(arena.r, color, '#737485');
+  g.save();
+  if (builtChoir('agate')) g.globalAlpha *= 0.34;
   for (let j = 0; j < 24; j++) {
     const a = (tau * j) / 24;
     place(0, 0, a);
@@ -177,6 +281,15 @@ function dial(t, color, cracked) {
     }
     g.restore();
   }
+  g.restore();
+  if (cracked) {
+    const glow = g.createRadialGradient(0, 0, 10, 0, 0, arena.r);
+    glow.addColorStop(0, '#73182210');
+    glow.addColorStop(0.31, '#852b3715');
+    glow.addColorStop(0.7, '#a8312561');
+    glow.addColorStop(1, '#ab331425');
+    oval(0, 0, arena.r, arena.r, glow);
+  }
   if (cracked)
     for (let j = 0; j < 15; j++) {
       place(0, 0, (tau * j) / 15);
@@ -188,6 +301,20 @@ function dial(t, color, cracked) {
 }
 function organ(t) {
   frame(choir.r, gold, '#60486c');
+  if (builtChoir('agate')) {
+    g.save();
+    g.globalAlpha *= 0.28;
+    const u = state.time * 1.26;
+    for (let i = 0; i < 24; i++) {
+      const a = (i * tau) / 24;
+      place(0, 0, a);
+      const d = 495 + 44 * Math.sin(u + 3 * a);
+      trace(i % 3 ? '#ffd99b' : '#fc83a7', 3, 0, -d + 31, 0, -d);
+      g.restore();
+    }
+    g.restore();
+    return;
+  }
   // Double fan of organ pipes cast into the two halves of the choir.
   for (const s of [-1, 1]) {
     place(0, 0, s > 0 ? Math.PI : 0);
@@ -213,6 +340,8 @@ function seal(q, i, done) {
   const c = done ? '#85ecab' : q.color;
   frame(q.r, c, ['#84434e', '#335e7f', '#70466e', '#876a46'][i]);
   const rays = [3, 8, 5, 12][i];
+  g.save();
+  if (builtChoir('agate')) g.globalAlpha *= 0.38;
   for (let j = 0; j < rays; j++) {
     place(0, 0, (j * tau) / rays);
     if (i === 0) {
@@ -224,10 +353,34 @@ function seal(q, i, done) {
     g.restore();
   }
   for (const r of [65, 110, 318, 389]) rim(c + '80', 3, 0, 0, r);
+  g.restore();
+  // Each sanctuary has an attendant element, drifting clear of the fight.
+  for (let k = 0; k < 37; k++) {
+    const q = (0.123 * state.time + hash2(k, i)) % 1;
+    const a = tau * hash2(81 * k, 9 + i) + 0.22 * q;
+    place(Math.cos(a) * (q * 33 + 403), Math.sin(a) * 397 + (q - 0.5) * (i === 1 ? 203 : -112));
+    g.globalAlpha *= 0.76 * Math.sin(Math.PI * q);
+    if (i === 1) trace(c, 1.4, 0, 0, 3, -19);
+    else if (i === 2) {
+      g.rotate(q * 5.33);
+      oval(0, 0, 2.52, 6, c);
+    } else lens(0, 0, 1.9, 3.72, c);
+    g.restore();
+  }
 }
 export function sanctuaryFloor(maw) {
   const t = state.time;
-  skyline(t);
+  callChoir();
+  skyline(t, maw.phase);
+  // Sunset glances off suspended dust. A loose ribbon of ash points up the nave.
+  for (let j = 0; j < 26; j++) {
+    const a = j * 2.4 + t * 0.08;
+    const x = cam.x + W * (0.5 + 0.42 * Math.cos(a)),
+      y = cam.y + 0.5 * H + Math.sin(j * 3.2 + a) * H * 0.53;
+    place(x, y, Math.sin(a) * 0.35, 1, 0.24);
+    light(0, 0, 136, maw.phase >= 3 ? '#f38941' : '#bcb3ff', 0.095);
+    g.restore();
+  }
   // Immense chains hang beneath the two bridges. The outer links vanish into the fog.
   for (const y of [8600, 10570])
     if (visible(X, y, W + 190)) {
@@ -247,6 +400,29 @@ export function sanctuaryFloor(maw) {
       }
     }
   for (const h of halls) bridge(h);
+  for (const y of [8600, 10570]) {
+    if (!visible(X, y, 384)) continue;
+    place(X, y);
+    const r = y === 8600 ? 94 : 109;
+    oval(0, 0, r, r, '#16192c');
+    oval(0, 0, r - 6, r - 6, marble(g));
+    oval(0, 0, r - 8, r - 8, '#31143199');
+    for (const [v, w, c] of [
+      [1, 3, trim],
+      [0.91, 2, gold],
+      [0.69, 2, trim],
+      [0.17, 2, gold],
+    ])
+      rim(c, w, 0, 0, r * v);
+    for (let i = 0; i < 16; i++) {
+      place(0, 0, (tau * i) / 16);
+      const v = r * (i % 4 ? 0.59 : 0.82);
+      shape('#c183515d', 0, -v, -11, -r * 0.35, 0, -r * 0.14);
+      shape('#f3bf7e82', 0, -v, 11, -r * 0.35, 0, -r * 0.14);
+      g.restore();
+    }
+    g.restore();
+  }
   if (visible(X, choir.y, 1120)) {
     place(X, choir.y);
     organ(t);
@@ -288,6 +464,10 @@ function windowGlass(x, y, r, c, n) {
   g.restore();
 }
 function lancet(h, c, n) {
+  if (cathedral(g, 'meteor', 0, 0, (h + 147) * 0.41, h + 147)) {
+    light(0, -0.4 * (h + 147), 101, c, 0.23 + 0.07 * Math.sin(state.time * 1.63 + n));
+    return;
+  }
   plate(base, -56, 0, -56, -h, -30, -h - 55, 0, -h - 104, 32, -h - 55, 56, -h, 56, 0, 0, 14);
   shape('#435272', -50, -8, -50, -h, -8, -h - 71, -19, -h + 3, -19, -7);
   trace(gold, 3, -49, -h + 9, -16, -h - 54, 0, -h - 98, 16, -h - 54, 49, -h + 9);
@@ -303,6 +483,34 @@ function lancet(h, c, n) {
 }
 function gateway(x, y) {
   place(x, y - terrainZ(x, y));
+  if (builtChoir('nave')) {
+    const gate = g.createLinearGradient(0, 18, 0, -275);
+    gate.addColorStop(0, '#29193300');
+    gate.addColorStop(0.17, '#9f4147');
+    gate.addColorStop(0.74, '#3b1848');
+    gate.addColorStop(1, '#0c112900');
+    oval(0, -129, 97, 146, gate);
+    for (let j = 0; j < 31; j++) {
+      const a = state.time * 0.41 + j * 2.4;
+      const k = (j / 31 + state.time * 0.195) % 1;
+      const r = 1 - k;
+      rim('#fcc68c6b', 1.08, 0, -114, 95 * r, 99 * r, 0, a, a + 1.41);
+      oval(Math.cos(a) * 99 * r, -114 + Math.sin(a) * 99 * r, 1.4, 1.4, '#ffdfac');
+    }
+    cathedral(g, 'nave', 0, 0, 522);
+    light(0, -284, 137, '#ffc976', 0.26 + 0.075 * Math.sin(state.time * 2));
+    for (const s of [-1, 1]) light(s * 138, 0, 66, '#ff9e65', 0.32 + 0.068 * Math.sin(state.time * 5 + s));
+    label('THE CLEANSING MAW', 0, -173, white, 18);
+    label('RETURN', 0, 52, '#cefefa', 13);
+    g.restore();
+    return;
+  }
+  if (structure(g, 'solgate', 0, 0, 625, 462)) {
+    label('THE CLEANSING MAW', 0, -172, white, 18);
+    label('RETURN', 0, 52, '#cdfffe', 13);
+    g.restore();
+    return;
+  }
   pair(() => {
     plate('#2d3359', 119, -74, 119, -214, 66, -282, 0, -315, 0, -387, 160, -301, 238, -133, 204, -57);
     trace(trim, 12, 109, -107, 109, -218, 60, -277, 0, -313);
@@ -324,18 +532,31 @@ function altar(q, i, done, closed) {
   place(q.x, q.y - terrainZ(q.x, q.y));
   const c = done ? '#8df4ba' : closed ? '#989097' : q.color;
   oval(0, 0, 89, 30, '#10143193');
-  for (let j = 0; j < 3; j++) {
-    const w = 87 - 13 * j,
-      y = -j * 12;
-    plate(slate, -w, y, 0, y + 12, w, y, w, y - 14, 0, y - 26, -w, y - 14);
-    trace(trim, 3, -w, y - 12, 0, y, w, y - 12);
+  if (!cathedral(g, 'reliquary', 0, 0, 192))
+    for (let j = 0; j < 3; j++) {
+      const w = 87 - 13 * j,
+        y = -j * 12;
+      plate(slate, -w, y, 0, y + 12, w, y, w, y - 14, 0, y - 26, -w, y - 14);
+      trace(trim, 3, -w, y - 12, 0, y, w, y - 12);
+    }
+  if (builtChoir('reliquary')) {
+    for (const s of [-1, 1]) light(s * 63, -23, 47, c, 0.19);
   }
-  place(0, -101 + Math.sin(state.time * 2) * 6);
+  place(0, -111 + Math.sin(state.time * 2) * 6);
   if (i === 0) {
     for (let k = -1; k <= 1; k++) trace('#d39960', 3, k * 47, 19, k * 22, -61);
     plate(trim, -54, 7, 53, 7, 22, 47, -22, 47);
     oval(0, -2, 43, 17, c);
-    for (let j = 0; j < 4; j++) lens(-31 + j * 19, -13 - Math.sin(state.time * 5 + j) * 7, 9, 27, white);
+    for (let j = 0; j < 19; j++) {
+      const k = (state.time * 0.85 + j / 19) % 1;
+      const x = Math.sin(j * 2.4 + 1.08 * k) * (42 - 25 * k);
+      const d = Math.sin(k * Math.PI);
+      place(x, -5 - k * 48, 0.45 * Math.sin(state.time * 2 + j));
+      g.globalAlpha *= d;
+      light(0, 0, 29, c, 0.88);
+      oval(0, 0, 5 * d, 13 * d, k < 0.42 ? white : c);
+      g.restore();
+    }
   } else if (i === 1) {
     oval(0, 23, 59, 26, trim);
     oval(0, 20, 53, 22, c);
@@ -356,6 +577,34 @@ function altar(q, i, done, closed) {
 }
 export function sanctuarySpires(maw) {
   if (visible(X, door.y, 562)) gateway(X, door.y);
+  for (const side of [-1, 1]) {
+    // The two pipe galleries take the colours of the cantor who owns them.
+    for (let j = 0; j < 3; j++) {
+      const x = X + side * (278 + 232 * j),
+        y = choir.y - 815 + 102 * j;
+      if (!visible(x, y, 421)) continue;
+      place(x, y - terrainZ(x, y));
+      if (cathedral(g, 'pipes', 0, 0, 280 + j * 24, 276 + j * 56, side > 0)) {
+        light(0, -103, 178, side > 0 ? '#ff5485' : '#ffcc70', 0.18 + 0.085 * Math.sin(state.time * 2 + j));
+      }
+      g.restore();
+    }
+    for (const h of [10570, 8600]) {
+      const broad = h === 10570,
+        w = broad ? 131 : 110;
+      for (const d of [-1, 1])
+        for (let k = 0; k < 3; k++) {
+          const x = X + side * ((broad ? 350 : 249) + k * 241),
+            y = h + d * (w - 9);
+          if (!visible(x, y, 174)) continue;
+          place(x, y - terrainZ(x, y));
+          oval(0, 0, 22, 10, '#10111d97');
+          if (Math.abs(player.x - x) < 30 && player.y < y && player.y > y - 98) g.globalAlpha = 0.49;
+          if (cathedral(g, 'standard', 0, 0, 58)) light(0, -64, 65, '#ffb44c', 0.254 + 0.05 * Math.sin(4 * state.time + k));
+          g.restore();
+        }
+    }
+  }
   for (let i = 0; i < 12; i++) {
     const a = (tau * i) / 12 + 0.25,
       r = i % 2 ? 944 : 985;
@@ -401,6 +650,6 @@ export function sanctuarySpires(maw) {
       const q = chapels[j + (s === 1 ? 1 : 0)];
       label((s < 0 ? '‹ ' : '') + q.name + (s === 1 ? ' ›' : ''), X + s * 255, v - 9, q.color, 14);
     }
-    label(j === 0 ? '↑   THE CHOIR' : '↑   SERAPHEL', X, v - 14, white, 14);
+    label(j === 0 ? '↑   THE CHOIR' : '↑   SERAPHEL', X, v - 109, white, 14);
   }
 }

@@ -20,6 +20,7 @@ import { setShakeValue } from '../render/effects.js';
 import { campaignData, saveCampaign } from '../save/campaign.js';
 import { discovered, discoveries, discoveryNear } from '../world/discoveries.js';
 import { waypoints } from '../world/waypoints.js';
+import {openBestiary} from './specimens.js';
 import { guideHtml, setGuidePage } from './guide.js';
 import { focusAtlas, mountAtlas } from './mapFrame.js';
 import { waitingForMenu, activePanel, togglePanel } from './panels.js';
@@ -46,6 +47,7 @@ import { classOf } from '../player/origins.js';
 export const frontSettings = {
   quality: 'auto',
   cameraZoom: 1.18,
+  raidView: true,
   cycle: true,
   master: 1, // the sound channels (audio/audio.js)
   music: 0.38,
@@ -58,13 +60,13 @@ export const frontSettings = {
   scenery: true,
   wings: true,
   flashes: true,
-  fps: false,
+  fps: true,
   meter: true,
   bindings: { ...defaultBindings },
 };
 export function persistFrontSettings() {
   try {
-    localStorage.setItem('riftbound-firstlight-settings', JSON.stringify(frontSettings));
+    if (!globalThis.__eastTest) localStorage.setItem('riftbound-firstlight-settings', JSON.stringify(frontSettings));
   } catch (_) {}
 }
 const frontPanel = document.createElement('div');
@@ -106,6 +108,7 @@ function optionsHtml() {
     '<h3>Interface</h3>' +
     slider('Minimap', 'mapSize', 150, 620, 10) +
     slider('Zoom', 'cameraZoom', 0.8, 1.7, 0.02) +
+    toggle('raidView', 'Widen view for tall bosses') +
     '</div><div><h3>Graphics</h3><label>Quality <select data-setting="quality">' +
     ['auto', 'low', 'high']
       .map((q) => '<option ' + (q === frontSettings.quality ? 'selected' : '') + '>' + q + '</option>')
@@ -194,7 +197,7 @@ export function renderFrontPanel() {
   if (frontTab === 'map')
     mountAtlas(document.getElementById('atlas'), (id) => queueAction({ type: 'frontAction', op: 'travel', id }));
   if (frontTab === 'spells') el.innerHTML = spellbook();
-  if (frontTab === 'guide') el.innerHTML = guideHtml();
+  if (frontTab === 'guide') {el.innerHTML = guideHtml();openBestiary(el);}
   if (frontTab === 'quests')
     el.innerHTML =
       taskBook(safeText) +
@@ -229,10 +232,13 @@ export function renderFrontPanel() {
     el.innerHTML =
       optionsHtml() +
       bindingList(classOf().names, safeText) +
-      `<button data-resetbind="1">RESET KEYS</button><hr><p>${NET.role === 'guest' ? (NET.visitorState === 'saved' ? 'Your host saves this hero separately. Rejoin the same host using these browsers, or export to play solo.' : 'Guest save unavailable or pending. Export a copy to keep this hero for solo play.') : 'Autosave every 15 seconds in this browser. Continue at a nearby attuned waystone or Bellhaven docks. Export to move your hero and explored map to another file. Recover the previous campaign from the title.'}</p>${NET.role !== 'guest' ? '<button data-save="1">SAVE CAMPAIGN</button> <button data-resume="1">RELOAD SAVED CAMPAIGN</button> <button data-export="1">EXPORT SAVE</button> <label>IMPORT SAVE <input type="file" accept=".json,application/json" data-import="1"></label>' : '<button data-export="1">EXPORT SOLO COPY</button>'}<p id="saveStatus"></p>`;
+      '<button data-resetbind="1">RESET KEYS</button><hr>' +
+      (globalThis.__eastTest
+        ? '<p>This playtest resets on reload. Your campaign is untouched.</p>'
+        : `<p>${NET.role === 'guest' ? (NET.visitorState === 'saved' ? 'Your host saves this hero separately. Rejoin the same host using these browsers, or export to play solo.' : 'Guest save unavailable or pending. Export a copy to keep this hero for solo play.') : 'Autosave every 15 seconds in this browser. Continue at a nearby attuned waystone or Bellhaven docks. Export to move your hero and explored map to another file. Recover the previous campaign from the title.'}</p>${NET.role !== 'guest' ? '<button data-save="1">SAVE CAMPAIGN</button> <button data-resume="1">RELOAD SAVED CAMPAIGN</button> <button data-export="1">EXPORT SAVE</button> <label>IMPORT SAVE <input type="file" accept=".json,application/json" data-import="1"></label>' : '<button data-export="1">EXPORT SOLO COPY</button>'}<p id="saveStatus"></p>`);
 }
 export function frontierFrame(elapsed) {
-  if (state.started && NET.role !== 'guest' && !manualMode) {
+  if (!globalThis.__eastTest && state.started && NET.role !== 'guest' && !manualMode) {
     frontSaveAt += Math.min(elapsed, 250);
     if (frontSaveAt >= 15000) {
       frontSaveAt = 0;
@@ -259,12 +265,15 @@ export function frontierFrame(elapsed) {
 export function setupFrontierPanel() {
   document.getElementById('openBook').onclick = () => openFrontPanel('spells');
   try {
-    Object.assign(frontSettings, JSON.parse(localStorage.getItem('riftbound-firstlight-settings') || '{}'));
+    if (!globalThis.__eastTest) Object.assign(frontSettings, JSON.parse(localStorage.getItem('riftbound-firstlight-settings') || '{}'));
   } catch (_) {}
   // Keep a custom Shift+M from an older profile. A new key must not steal a spell.
   const legacy = frontSettings.bindings;
   if (legacy && !legacy.reveal && Object.values(legacy).includes('shift+m')) {
     legacy.reveal = ['ctrl+shift+m','alt+shift+m','ctrl+alt+m'].find(k => !Object.values(legacy).includes(k)) || '';
+  }
+  if (legacy && !legacy.models && Object.values(legacy).includes(defaultBindings.models)) {
+    legacy.models = ['shift+f8', 'alt+f8', 'ctrl+f8'].find(k => !Object.values(legacy).includes(k)) || '';
   }
   frontSettings.bindings = { ...defaultBindings, ...legacy };
   for (const [id,key] of Object.entries(defaultBindings)) if (typeof frontSettings.bindings[id] !== 'string') frontSettings.bindings[id]=key;
@@ -280,7 +289,7 @@ export function setupFrontierPanel() {
   applyResolution(frontSettings.quality);
   frontPanel.id = 'frontPanel';
   frontPanel.innerHTML =
-    '<section class="panel"><header><div><div class="kicker">LIVING WORLD</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · M</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="spells">Spells · P</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
+    '<section class="panel"><header><div><div class="kicker">ASCENDANT</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · M</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="spells">Spells · P</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
   document.body.append(frontPanel);
   frontPanel.addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -377,7 +386,7 @@ export function setupFrontierPanel() {
       applyResolution(frontSettings.quality);
     }
     try {
-      localStorage.setItem('riftbound-firstlight-settings', JSON.stringify(frontSettings));
+      if (!globalThis.__eastTest) localStorage.setItem('riftbound-firstlight-settings', JSON.stringify(frontSettings));
     } catch (_) {}
   });
   frontPanel.addEventListener('change', async (e) => {

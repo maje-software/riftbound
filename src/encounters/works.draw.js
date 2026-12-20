@@ -1,4 +1,5 @@
 // Clockwork platforms, articulated fox and owl rigs, timing indicators and the brass lift.
+import { vaultDoor } from '../render/vaultDoors.js';
 import { drawDelve } from '../render/delveArt.js';
 import { projectLandscape } from '../render/hills.js';
 import { ctx as g, cam, W, H } from '../render/canvas.js';
@@ -40,6 +41,7 @@ function gear(r, a, c, count = 16) {
   g.restore();
 }
 function portal(x, y) {
+  if (vaultDoor(g, 'mine', x, y, state.time)) return;
   g.save();
   g.translate(x, y);
   shade(0, 8, 66, 24);

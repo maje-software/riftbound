@@ -1,4 +1,6 @@
 // Expedition encounters. The feet and hit warnings stay in world space while the upper body anticipates and releases.
+import { drawSovereign } from '../render/sovereigns.js';
+import { paintSeraph } from '../render/procession.js';
 import { state } from '../core/state.js';
 import { ctx as g } from '../render/canvas.js';
 import { piece, ink, ivory } from '../render/foeRig.js';
@@ -205,10 +207,22 @@ export function paintExpeditionFoe(e, color) {
   if (left) warning(e.site, left, aim, color);
   g.globalAlpha *= e.arrival > 0 ? 0.25 + 0.75 * ease(1 - e.arrival / 1.6) : 1 - m.flinch * 0.23;
   oval(0, 2, r * 1.2, r * 0.47, '#08071080');
-  g.scale(r / 16, r / 16);
-  if (e.site === 'glass') moth(t, m, aim);
-  else if (e.site === 'spore') spore(t, m, x);
-  else imp(t, m, x);
+  const lit =
+    e.site === 'glass'
+      ? paintSeraph(g, e, t, m, aim)
+      : drawSovereign(g, e, e.site === 'spore' ? 'sporekin' : 'cinderFiend', {
+          ...m,
+          t,
+          scale: r / 20.9,
+          face: aim - Math.PI / 2,
+          ground: 0.28,
+        });
+  if (!lit) {
+    g.scale(r / 16, r / 16);
+    if (e.site === 'glass') moth(t, m, aim);
+    else if (e.site === 'spore') spore(t, m, x);
+    else imp(t, m, x);
+  }
   g.restore();
   const top = e.y - r * 3.35 - 7;
   g.fillStyle = ink;

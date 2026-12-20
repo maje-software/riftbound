@@ -1,4 +1,5 @@
 // How elite enemies look: knights, beasts, wraiths, golems, riders, the bone wyrm. Their data: enemies/roster.js.
+import { paintEliteHost } from './procession.js';
 import { drawMorrow } from './morrow.js';
 import { crabber, lantern, helmsman } from './wreckfolk.js';
 import { coastFoes, coastTall } from './coastFoes.js';
@@ -389,13 +390,17 @@ export function drawElite(e) {
   ctx.globalAlpha = 1;
   ctx.lineCap = ctx.lineJoin = 'round';
   ctx.save();
-  ctx.scale(Math.cos(e.face) < 0 ? -s : s, s);
+
   const duration = MOVES[e.act]?.wait || 0.3;
   const left = e.act ? clamp((e.cool ?? duration) - d.every * (e.hp < e.max * 0.35 ? 0.7 : 1), 0.01, duration) : 0;
   const motion = monsterPose(e, left, duration);
-  PAINT[d.look](d.style, t, e.hit > 0, e.act, motion);
+  const hostHeight=paintEliteHost(ctx,e,t,motion,s);
+  if (!hostHeight) {
+    ctx.scale(Math.cos(e.face) < 0 ? -s : s, s);
+    PAINT[d.look](d.style, t, e.hit > 0, e.act, motion);
+  }
   ctx.restore();
-  const top = -(TALL[d.look] || 46) * s;
+  const top = -(hostHeight || (TALL[d.look] || 46) * s);
   if (e.hp < e.max || fighting) {
     ctx.fillStyle = '#0c0a12dd';
     ctx.fillRect(-30, top, 60, 6);

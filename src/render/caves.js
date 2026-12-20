@@ -1,4 +1,6 @@
 // The Underroads: rock, halls, tunnels, lakes, chasms, crystals and the light you carry.
+import { structure } from './masonry.js';
+import { plant as floraStamp } from './silva.js';
 import { drawBanks } from './terraceArt.js';
 import { terrainZ } from '../world/elevation.js';
 import { projectLandscape } from '../render/hills.js';
@@ -80,6 +82,7 @@ function openGround(color, more, dy = 0) {
 export function drawMushroom(x, y, size, hue, i) {
   const glow = 0.6 + 0.4 * Math.sin(state.time * 1.6 + i);
   oval(x, y + 2, 9 * size, 3.5 * size, '#0007');
+  if (floraStamp(ctx, hue < 100 ? 'inkcap' : hue < 226 ? 'kelp' : 'violet', x, y, size * (40 + glow * 0.9))) return;
   ctx.fillStyle = '#d8d2c0';
   ctx.fillRect(x - 2.5 * size, y - 15 * size, 5 * size, 17 * size);
   ctx.fillStyle = `hsl(${hue} 75% ${48 + glow * 16}%)`;
@@ -94,6 +97,9 @@ export function drawMushroom(x, y, size, hue, i) {
   }
 }
 function drawCrystals(x, y, size, hue, dull = false) {
+  if (dull && structure(ctx, 'tooth', x, y, 26 * size, 16 * size)) return;
+  if (!dull && hue === 190 && structure(ctx, 'crystal', x, y, 0, 56 * size)) return;
+  if (!dull && floraStamp(ctx, hue < 100 ? 'gem5' : 'gem3', x, y, 57 * size)) return;
   for (const [dx, k, tone] of [
     [-11, 0.62, 48],
     [11, 0.7, 58],
@@ -133,7 +139,7 @@ function drawDarkness() {
   g.globalCompositeOperation = 'destination-out';
   for (const [lx, ly, lr] of lights) {
     const x = (lx - cam.x) * q,
-      y = (ly - terrainZ(lx,ly) - cam.y) * q,
+      y = (ly - terrainZ(lx, ly) - cam.y) * q,
       r = lr * q,
       hole = g.createRadialGradient(x, y, r * 0.15, x, y, r);
     hole.addColorStop(0, 'rgba(0,0,0,1)');
@@ -234,6 +240,11 @@ function drawDaylight(h) {
   g.addColorStop(1, '#fff2c400');
   ctx.fillStyle = g;
   ctx.fillRect(h.x - 135, h.y - 135, 270, 270);
+  // A broken lintel catches reflected daylight. Keep the player and the tunnel exit readable.
+  if (structure(ctx, 'archway', h.x, h.y - 32, 182)) {
+    lights.push([h.x, h.y, 330]);
+    return;
+  }
   ctx.fillStyle = '#fff6d422';
   ctx.beginPath();
   ctx.moveTo(h.x - 30, h.y - 420);

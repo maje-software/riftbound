@@ -281,6 +281,6 @@ function paint(o) {
 export function setupCampsites() {
   depthSource((add) => {
     for (const p of campsites)
-      if (p.x > cam.x - 155 && p.x < cam.x + W + 155 && p.y > cam.y - 93 && p.y < cam.y + H + 425) add(p.y, paint, p);
+      if (!(p.x>50500&&p.y<33700)&&p.x > cam.x - 155 && p.x < cam.x + W + 155 && p.y > cam.y - 93 && p.y < cam.y + H + 425) add(p.y, paint, p);
   });
 }

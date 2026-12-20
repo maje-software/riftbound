@@ -1,4 +1,6 @@
 // Everything that moves or can be picked up, on any layer: creatures, shots, loot, numbers, players, traders and chests.
+import { structure } from './masonry.js';
+import { drawFallenHost } from './procession.js';
 import { drawTarget } from './practice.js';
 import { drawScenery } from './destruction.js';
 import { supplies } from '../world/breakables.js';
@@ -57,6 +59,7 @@ export function drawCombat(inView) {
       ctx.restore();
     }
   // enemies
+  drawFallenHost(ctx, state.time);
   // First the widest possible test (the largest reach is NULL's, 380), then the exact one for its fight.
   for (const en of enemies)
     if (
@@ -238,8 +241,9 @@ function queueCrossing(add) {
 export function drawCrossing() {
   if (inTrialBounds(cam.x + W / 2, cam.y + H / 2, Math.max(W, H) / 2 + 240)) drawLocalDepth(queueCrossing);
 }
-export function drawParty(crossingDrawn = false) {
+export function drawParty(crossingDrawn = false, inside = null) {
   for (const { avatar: a } of slots) {
+    if (inside && !inside(a.x, a.y)) continue;
     const t = state.time,
       hull = a.hullUntil > t,
       coral = a.coralUntil > t,
@@ -293,7 +297,7 @@ export function drawParty(crossingDrawn = false) {
     ctx.restore();
   }
   drawSworn();
-  const drawn = (s) => crossingDrawn && isTrial(s.avatar.x, s.avatar.y);
+  const drawn = (s) => (crossingDrawn && isTrial(s.avatar.x, s.avatar.y)) || (inside && !inside(s.avatar.x, s.avatar.y));
   for (const s of slots) if (s !== localSlot && !drawn(s)) crossingMember(s);
   if (!drawn(localSlot)) crossingMember(localSlot);
   drawBloodMagic();
@@ -325,20 +329,22 @@ export function drawTradersAndChests(inView) {
     ctx.beginPath();
     ctx.ellipse(0, 10, 20, 8, 0, 0, 6.283);
     ctx.fill();
-    ctx.fillStyle = chestOpened(c) ? '#231a24' : '#342137';
-    ctx.fillRect(-15, -3, 30, 16);
-    ctx.strokeStyle = chestOpened(c) ? '#5c4c5b' : col;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(-15, -3, 30, 16);
-    ctx.fillStyle = chestOpened(c) ? '#201722' : '#534062';
-    ctx.beginPath();
-    ctx.moveTo(-15, -3);
-    ctx.lineTo(-12, chestOpened(c) ? -17 : -12);
-    ctx.lineTo(12, chestOpened(c) ? -17 : -12);
-    ctx.lineTo(15, -3);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    if (!structure(ctx, chestOpened(c) ? 'unsealed' : 'lockbox', 0, 9, 45)) {
+      ctx.fillStyle = chestOpened(c) ? '#231a24' : '#342137';
+      ctx.fillRect(-15, -3, 30, 16);
+      ctx.strokeStyle = chestOpened(c) ? '#5c4c5b' : col;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-15, -3, 30, 16);
+      ctx.fillStyle = chestOpened(c) ? '#201722' : '#534062';
+      ctx.beginPath();
+      ctx.moveTo(-15, -3);
+      ctx.lineTo(-12, chestOpened(c) ? -17 : -12);
+      ctx.lineTo(12, chestOpened(c) ? -17 : -12);
+      ctx.lineTo(15, -3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
     if (!chestOpened(c)) {
       const guards = chestGuardCount(c);
       if (guards) {

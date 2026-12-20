@@ -1,4 +1,7 @@
 // Silhouette and motion for the small overworld enemies, independent of their hit circles and AI.
+import { paintEasternGuard, paintFieldActor } from './procession.js';
+import { trialEnabled } from '../ui/modelTrial.js';
+import { drawFighter } from './forgeArt.js';
 import { pelt as showPelt, battleKit } from './bestiary.js';
 import { nearestAlive } from '../core/party.js';
 import { ctx } from './canvas.js';
@@ -6,6 +9,9 @@ import { shade, glow } from './landscape.js';
 import { line, oval, shape } from './horses.js';
 
 import { boots, longbow, motion, piece, weapon, ink, ivory as bone, gold as bronze } from './foeRig.js';
+// The original Starfang has an explicit rare respawn. Wild packs generate additional
+// rareStalkers with their own respawnDelay but no rareRespawn identity.
+export const isStarfang = (e) => e.kind === 'rareStalker' && e.rareRespawn > 0;
 const names = {
   stalker: 'Gloam wolf',
   rareStalker: 'Starfang',
@@ -27,6 +33,7 @@ const names = {
 // A creature's name for people to read: its own name, a known kind, or the kind written out ("bellGuard" -> "Bell guard").
 export function creatureName(e) {
   if (e.name) return e.name;
+  if (e.kind === 'rareStalker' && !isStarfang(e)) return 'Gloam alpha';
   if (names[e.kind]) return names[e.kind];
   const words = String(e.kind || 'Creature')
     .replace(/([a-z])([A-Z])/g, '$1 $2')
@@ -235,6 +242,10 @@ export function drawCompanionWolf(m, at, a) {
   ctx.globalAlpha *= Math.max(0, Math.min(1, m.life * 1.2));
   shade(at.x, at.y + 9, 21, 7.5);
   ctx.translate(at.x + a.facing * 3 * a.strike, at.y);
+  if (paintFieldActor(ctx, a, 'companion', a, m.face, 1, 9)) {
+    ctx.restore();
+    return;
+  }
   ctx.scale(a.facing * 0.9, 0.9);
   ctx.lineJoin = ctx.lineCap = 'round';
   beast({ kind: 'companion' }, a);
@@ -247,15 +258,51 @@ export function drawWildling(e) {
   const a = motion(e, (target.x - e.x) / (Math.hypot(target.x - e.x, target.y - e.y) || 1), target);
   const animal = /stalker|prowler/i.test(e.kind);
   shade(e.x, e.y + r * 0.56, r * 1.32, r * 0.47);
-  if (e.rare) glow(e.x, e.y - r * 0.4, r * 2.5, '#ffac32', 0.5 + 0.16 * Math.sin(a.tide * 4));
+  const guardian = trialEnabled && isStarfang(e);
+  if (e.rare && !guardian) glow(e.x, e.y - r * 0.4, r * 2.5, '#ffac32', 0.5 + 0.16 * Math.sin(a.tide * 4));
   ctx.save();
   ctx.translate(e.x, e.y);
-  ctx.scale(s * a.facing, s);
-  ctx.translate(0, a.sleep * 2.55);
-  ctx.scale(1 + 0.085 * a.sleep, 1 - 0.23 * a.sleep);
-  ctx.lineJoin = ctx.lineCap = 'round';
-  if (animal) beast(e, a);
-  else marauder(e, a);
+  const eastHeight = guardian ? 0 : paintEasternGuard(ctx, e, a, target);
+  const wolf =
+    guardian &&
+    !paintFieldActor(
+      ctx,
+      e,
+      'starfang',
+      a,
+      e.ai?.state === 'combat'
+        ? Math.atan2(target.y - e.y, target.x - e.x)
+        : Math.atan2(a.pitch, a.facing * Math.sqrt(Math.max(0, 1 - a.pitch ** 2))),
+      s,
+      11 * s,
+    );
+  if (wolf) {
+    // Follow the chase in combat and the patrol tangent on return.
+    const face =
+      e.ai?.state === 'combat'
+        ? Math.atan2(target.y - e.y, target.x - e.x)
+        : Math.atan2(a.pitch, a.facing * Math.sqrt(Math.max(0, 1 - a.pitch ** 2)));
+    ctx.translate(0, 11 * s);
+    const size = s * 0.84;
+    ctx.scale(size, size);
+    drawFighter(ctx, 'wolf', {
+      time: a.tide,
+      face,
+      phase: a.phase,
+      run: a.walk,
+      wind: a.wind,
+      snap: a.strike,
+      hit: a.hit,
+      down: a.sleep,
+    });
+  } else if (!eastHeight && !guardian) {
+    ctx.scale(s * a.facing, s);
+    ctx.translate(0, a.sleep * 2.55);
+    ctx.scale(1 + 0.085 * a.sleep, 1 - 0.23 * a.sleep);
+    ctx.lineJoin = ctx.lineCap = 'round';
+    if (animal) beast(e, a);
+    else marauder(e, a);
+  }
   ctx.restore();
   if (a.sleep > 0.04) {
     ctx.save();
@@ -277,7 +324,7 @@ export function drawWildling(e) {
     }
     ctx.restore();
   }
-  const y = e.y - r * (animal ? 2.72 : 2.8),
+  const y = e.y - (eastHeight || r * (guardian ? 4.34 : animal ? 2.72 : 2.8)),
     bar = e.rare ? '#ecad44' : '#e44c55';
   ctx.fillStyle = '#190e1c';
   ctx.fillRect(e.x - r - 1, y - 1, 2 * r + 2, 5);

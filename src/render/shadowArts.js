@@ -24,7 +24,7 @@ function glint(x, y, s, color, angle = 0) {
   g.save();
   g.translate(x, y);
   g.rotate(angle);
-  glow(0, 0, s * 1.4, color, 0.65);
+  if (s > 5) glow(0, 0, s * 1.4, color, 0.32);
   for (let i = 0; i < 2; i++) {
     poly(i ? moon : color, [
       -s,
@@ -54,18 +54,21 @@ export function moonKnife(scale = 1, hot = false) {
   g.save();
   g.scale(scale, scale);
   g.lineJoin = 'round';
-  const edge = hot ? '#ff6298' : '#a985fc';
+  const edge = hot ? '#d93863' : '#836bb1';
   poly(ink, [-13, -1.6, -3, -2, 0, -6, 2, -4, 7, -3, 17, -7, 11, 1, 1, 4, -2, 6, -4, 2, -13, 2], edge, 1);
   poly(edge, [-1, -2, 9, -2, 16, -6, 10, 0, 2, 3]);
   poly(moon, [1, 2, 9, -1, 17, -7, 11, 1, 3, 4]);
   poly('#ffdd99', [-4, -4, -1, -5, -2, 1, -0.5, 5, -3, 3]);
-  glint(-11, 0, 3.6, edge);
+  poly('#72627d', [1, -1, 8, -1, 14, -5, 10, 0, 4, 1]);
+  poly('#e7c189', [-14, 0, -11, -3, -8, 0, -11, 3]);
+  poly(edge, [-12, 0, -11, -1.4, -9, 0, -11, 1.4]);
+  poly('#bea366', [-8, -1.4, -7, -1.4, -8, 1.4, -9, 1.4]);
   g.restore();
 }
 // A curved, tapered, two-tone slash. The bright edge travels with the cut.
 function slice(a, r, u, bend, hot) {
   if (u < 0 || u >= 1) return;
-  const c = hot ? '#ff447f' : '#ac59ff',
+  const c = hot ? '#e84165' : '#956aba',
     reach = r * (0.82 + 0.2 * unit(u * 3));
   g.save();
   g.rotate(a);
@@ -96,7 +99,8 @@ export function ambush(f, u) {
   const r = Math.max(28, Math.min(f.radius, 64)) * (f.empowered ? 1.3 : 1);
   g.save();
   g.rotate((f.face || 0) * 0.15);
-  glow(0, -5, r * 1.5, '#7a23ec', 0.8 * (1 - u));
+  g.translate(0, -11);
+  glow(0, -5, r * 1.14, '#7a23ec', 0.36 * (1 - u));
   slice(0.85, r, u, -0.22 * r, false);
   slice(2.32, r, (u - 0.14) / 0.86, 0.22 * r, false);
   if (f.empowered) {
@@ -122,14 +126,36 @@ function shade(x, y, flip, t, hot) {
   cape.addColorStop(0, ink);
   cape.addColorStop(0.52, '#45246ce7');
   cape.addColorStop(1, '#38136700');
-  poly(cape, [-7, -8, -36, 5, -22, 4, -55, 24, -24, 20, -29, 28, -9, 19, 11, 12, 8, -6]);
+  // The leading shoulder pulls a folded cloak behind it. The two tails
+  // separate during the plunge, then fold around the target.
+  for (let i = 0; i < 3; i++) {
+    const reach = 32 + i * 11 + t * (14 - i * 2);
+    const sway = Math.sin(t * 5.1 + i) * 5;
+    g.beginPath();
+    g.moveTo(-5, -8 + i * 4);
+    g.bezierCurveTo(-18, -6, -reach * 0.64, 11 + sway, -reach, i * 10 + sway);
+    g.quadraticCurveTo(-22, 18 + i * 9, 9, 12);
+    g.closePath();
+    g.fillStyle = cape;
+    g.fill();
+    g.beginPath();
+    g.moveTo(-7, 3 + i * 2);
+    g.quadraticCurveTo(-19, 16 + i * 5, -reach, i * 10 + sway);
+    g.strokeStyle = i === 2 ? '#936d9b9c' : '#43294cba';
+    g.lineWidth = 1.25;
+    g.stroke();
+  }
   poly('#211038', [-15, 3, -12, -14, -2, -22, 14, -11, 11, 1, 3, 7, -7, 6], color, 1.6);
   poly('#613185', [-12, -10, -3, -19, 11, -11, 1, -13, -9, -7]);
   poly('#0d0918', [-8, -6, 3, -10, 12, -6, 9, 2, 3, 5, -6, 1]);
   poly('#ffedff', [-4, -5, 3, -2, 1, 0]);
   poly('#ffedff', [6, -2, 11, -5, 9, -1]);
   poly(color, [-11, 0, 3, 4, 12, 0, 7, 8, -8, 7, -18, 14, -26, 13]);
-  g.translate(12 + 11 * t, 6 - 6 * t);
+  const arm = 12 + 11 * t,
+    wrist = 6 - 6 * t;
+  poly('#2c203a', [-7, 0, 7, 4, arm, wrist - 2, arm, wrist + 5, 6, 12, -5, 9], '#9780a2', 0.95);
+  poly('#ccaf7b', [arm - 4, wrist - 4, arm, wrist - 4, arm, wrist + 6, arm - 3, wrist + 6]);
+  g.translate(arm, wrist);
   g.rotate(0.95 - 1.8 * t);
   moonKnife(1.14, hot);
   g.restore();

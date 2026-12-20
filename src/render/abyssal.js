@@ -1,4 +1,5 @@
 // N’Zhaloth. Spined tendrils coil for a ground seal. A radial posture announces a volley.
+import { drawSovereign } from '../render/sovereigns.js';
 import { state } from '../core/state.js';
 import { ctx as g } from './canvas.js';
 import { piece } from './foeRig.js';
@@ -195,54 +196,68 @@ export function abyssal(e, marks) {
       r = 94 + 19 * Math.sin(i * 31) + 17 * slam;
     line(c[4], 2, [u * 72, v * 24], [u * r, v * r * 0.3], [u * (r + 15) + 7, v * (r + 15) * 0.37]);
   }
-  for (const s of [-1, 1]) {
-    arm(q, s, 0, c);
-    arm(q, s, 1, c);
-  }
-  const headY = -66 + 5 * Math.sin(t * 1.9) - 17 * seal + 14 * nova + 15 * cast - 12 * wave + 6 * slam - 6 * hit;
-  // Flexible mantle connecting the head to the pit at full extension.
-  for (const side of [-1, 1]) {
-    const u = side * 33;
-    line(ink, 26, [u, 2], [u * 0.89, headY * 0.49], [u * 0.72, headY]);
-    line(c[1], 20, [u, 2], [u * 0.89, headY * 0.49], [u * 0.72, headY]);
-    line(c[2], 5, [u, 0], [u * 0.91, headY * 0.5], [u * 0.7, headY]);
-  }
-  g.save();
-  g.translate(look[0] * 6, headY);
-  g.rotate(0.08 * look[0] + 0.08 * hit);
-  crest(q, c);
-  const skin = g.createRadialGradient(-14, -30, 2, 0, -3, 74);
-  skin.addColorStop(0, hit > 0.65 ? '#ffe0db' : c[3]);
-  skin.addColorStop(0.49, c[2]);
-  skin.addColorStop(0.86, c[1]);
-  skin.addColorStop(1, c[0]);
-  piece('M-55 17Q-80 -39 -38 -54Q-17 -48 0 -68Q21 -48 38 -54Q84 -34 54 22L42 47L17 59L0 57L-27 54L-51 41Z', skin, 4, ink);
-  for (const s of [-1, 1]) {
+  const mid = -66 + 5 * Math.sin(t * 1.9) - 17 * seal + 14 * nova + 15 * cast - 12 * wave + 6 * slam - 6 * hit;
+  if (
+    !drawSovereign(g, e, 'abyssal', {
+      ...q,
+      scale: 1.43,
+      follow: look[0],
+      wind: Math.max(seal, nova),
+      strike: Math.max(wave, cast),
+      elev: 0.23,
+      ground: 0.27,
+    })
+  ) {
+    for (const s of [-1, 1]) {
+      arm(q, s, 0, c);
+      arm(q, s, 1, c);
+    }
+    const headY = -66 + 5 * Math.sin(t * 1.9) - 17 * seal + 14 * nova + 15 * cast - 12 * wave + 6 * slam - 6 * hit;
+    // Flexible mantle connecting the head to the pit at full extension.
+    for (const side of [-1, 1]) {
+      const u = side * 33;
+      line(ink, 26, [u, 2], [u * 0.89, headY * 0.49], [u * 0.72, headY]);
+      line(c[1], 20, [u, 2], [u * 0.89, headY * 0.49], [u * 0.72, headY]);
+      line(c[2], 5, [u, 0], [u * 0.91, headY * 0.5], [u * 0.7, headY]);
+    }
     g.save();
-    g.scale(s, 1);
-    piece('M3 -38Q33 -35 50 -55L53 -38L24 -20L14 -11Z', c[0], 1.8, ink);
-    piece('M14 -34L37 -37L50 -50L43 -35L22 -26Z', c[3], 0);
-    for (let j = 0; j < 3; j++) line(c[0], 3, [44, -8 + j * 12], [57, -22 + j * 12], [59, -33 + j * 12]);
+    g.translate(look[0] * 6, headY);
+    g.rotate(0.08 * look[0] + 0.08 * hit);
+    crest(q, c);
+    const skin = g.createRadialGradient(-14, -30, 2, 0, -3, 74);
+    skin.addColorStop(0, hit > 0.65 ? '#ffe0db' : c[3]);
+    skin.addColorStop(0.49, c[2]);
+    skin.addColorStop(0.86, c[1]);
+    skin.addColorStop(1, c[0]);
+    piece('M-55 17Q-80 -39 -38 -54Q-17 -48 0 -68Q21 -48 38 -54Q84 -34 54 22L42 47L17 59L0 57L-27 54L-51 41Z', skin, 4, ink);
+    for (const s of [-1, 1]) {
+      g.save();
+      g.scale(s, 1);
+      piece('M3 -38Q33 -35 50 -55L53 -38L24 -20L14 -11Z', c[0], 1.8, ink);
+      piece('M14 -34L37 -37L50 -50L43 -35L22 -26Z', c[3], 0);
+      for (let j = 0; j < 3; j++) line(c[0], 3, [44, -8 + j * 12], [57, -22 + j * 12], [59, -33 + j * 12]);
+      g.restore();
+    }
+    const eyes = [
+      [0, -5, 19],
+      [-33, -21, 9],
+      [33, -21, 9],
+      [-40, 4, 7],
+      [40, 4, 7],
+      [-13, -39, 6],
+      [13, -39, 6],
+      [-28, 16, 5],
+      [28, 16, 5],
+    ];
+    for (let i = 0; i < 3 + phase * 2; i++) eye(...eyes[i], i, q, c);
+    mouth(q, c);
     g.restore();
+    for (const s of [-1, 1]) {
+      arm(q, s, 2, c);
+      arm(q, s, 3, c);
+    }
   }
-  const eyes = [
-    [0, -5, 19],
-    [-33, -21, 9],
-    [33, -21, 9],
-    [-40, 4, 7],
-    [40, 4, 7],
-    [-13, -39, 6],
-    [13, -39, 6],
-    [-28, 16, 5],
-    [28, 16, 5],
-  ];
-  for (let i = 0; i < 3 + phase * 2; i++) eye(...eyes[i], i, q, c);
-  mouth(q, c);
-  g.restore();
-  for (const s of [-1, 1]) {
-    arm(q, s, 2, c);
-    arm(q, s, 3, c);
-  }
+  const headY = mid;
   if (seal + wave > 0.04)
     for (let i = 0; i < 16; i++) {
       const u = (t * 1.5 + i * 0.381) % 1,

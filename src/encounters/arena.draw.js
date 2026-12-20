@@ -1,4 +1,5 @@
 // Arena enemies, Shadow Wastes scenery and fog.
+import { basrelief, tourney, warmOnyx } from '../render/onyx.js';
 export { drawArenaMob } from './blackCourt.draw.js';
 import { motes, plaque, glow } from '../render/landscape.js';
 import { shape } from '../render/horses.js';
@@ -233,29 +234,31 @@ function runeFloor() {
     w = arena.wave + (arena.state === 'rest' ? 1 : 0),
     trial = (Math.max(1, w) - 1) % 5;
   const color = busy ? ['#74ffce', '#ffc26d', '#d799ff', '#ff6653', '#72faff'][trial] : '#bca2ff';
-  floorPlate ??= mosaic();
-  stands ??= gallery();
-  ctx.drawImage(floorPlate, -arena.r - 15, -arena.r - 15);
-  ctx.drawImage(stands, -arena.r - 290, -arena.r - 290);
-  for (let i = 0; i < watchfires.length; i++) {
-    const [x, y] = watchfires[i],
-      f = Math.sin(t * 7 + i) * 5,
-      b = busy ? 9 : 0;
-    glow(x, y - 8, 54 + b, color, 0.66 + 0.19 * Math.sin(i + t * 4));
-    shape(
-      color,
-      [-13 + x, y],
-      [x - 10, y - 21],
-      [x - 5 + f, y - 14],
-      [x + f * 1.6, y - 36 - b],
-      [x + 7, y - 12],
-      [x + 14, y - 18],
-      [x + 10, y],
-    );
-    shape('#fff3df', [x - 8, y], [x + f, y - 19 - b], [x + 8, y]);
-    motes(x, y - 12, color, 3, 17);
+  if (!tourney(ctx, arena.r, t, busy, color, trial)) {
+    floorPlate ??= mosaic();
+    stands ??= gallery();
+    ctx.drawImage(floorPlate, -arena.r - 15, -arena.r - 15);
+    ctx.drawImage(stands, -arena.r - 290, -arena.r - 290);
+    for (let i = 0; i < watchfires.length; i++) {
+      const [x, y] = watchfires[i],
+        f = Math.sin(t * 7 + i) * 5,
+        b = busy ? 9 : 0;
+      glow(x, y - 8, 54 + b, color, 0.66 + 0.19 * Math.sin(i + t * 4));
+      shape(
+        color,
+        [-13 + x, y],
+        [x - 10, y - 21],
+        [x - 5 + f, y - 14],
+        [x + f * 1.6, y - 36 - b],
+        [x + 7, y - 12],
+        [x + 14, y - 18],
+        [x + 10, y],
+      );
+      shape('#fff3df', [x - 8, y], [x + f, y - 19 - b], [x + 8, y]);
+      motes(x, y - 12, color, 3, 17);
+    }
+    // Inlaid tally stones and eye slits brighten as the five champions' seals light up.
   }
-  // Inlaid tally stones and eye slits brighten as the five champions' seals light up.
   for (let i = 0; i < 5; i++) {
     const a = (i - 2) * 0.21,
       x = Math.sin(a) * 276,
@@ -308,6 +311,10 @@ export function drawShadowLand() {
     if (o.x < cam.x - 100 || o.x > cam.x + W + 100 || o.y < cam.y - 130 || o.y > cam.y + H + 100) continue;
     ctx.save();
     ctx.translate(o.x, o.y);
+    if (basrelief(ctx, o.a % 3 > 1 ? 'pillar' : 'pylon', 0, 7, o.size * 1.61, o.a % 2 > 1)) {
+      ctx.restore();
+      continue;
+    }
     ctx.fillStyle = '#090614';
     ctx.beginPath();
     ctx.ellipse(0, 8, o.size * 1.3, o.size * 0.45, 0, 0, 6.283);
@@ -347,6 +354,7 @@ export function drawShadowFog() {
 }
 // Runs once at startup, called by main.js.
 export function setupArenaDraw() {
+  warmOnyx();
   // Cached fog and terrain adornments; combat art is deliberately inexpensive.
   arenaFog = terrainCanvas(256, 128);
   {

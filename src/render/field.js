@@ -1,4 +1,5 @@
 // Emberwatch standards and regional field details (burnt grass in Ashfall, heather on Cairnmoor, ferns in Thornglade...).
+import { lowCover } from './silva.js';
 import { addLamp } from './sunlight.js';
 import { sunlight } from '../world/day.js';
 // All decoration is anchored to the map.
@@ -79,11 +80,16 @@ export function details() {
       )
         continue;
       const id = districtAt(x, y)?.id || regionAt(x, y).id;
+      if (id === 'glass' || id === 'march') continue;
       g.save();
       g.translate(x, y);
       const scale = 0.59 + hash2(i + 19, j) * 0.62;
       g.scale(scale * (seed < 0.61 ? -1 : 1), scale);
       const pick = hash2(j - 71, i + 159);
+      if (lowCover(g, id, pick, t, seed)) {
+        g.restore();
+        continue;
+      }
       if (patchColors[id] && pick < 0.5) patch(id, pick, t, seed);
       else if (id === 'reach') {
         shade(0, 0, 26, 6);

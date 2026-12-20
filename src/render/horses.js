@@ -1,4 +1,5 @@
 // Drawing the things one can ride: horses of flesh, fire, moonlight and bone, a bear, a cow. Used for mounts and for riders.
+import { canter } from './outriders.js';
 import { exotic } from './moonglass.js';
 import { ctx } from './canvas.js';
 
@@ -61,8 +62,10 @@ const HORSES = {
   },
 };
 // t: time; gait: 0 standing to 1 galloping. Faces right; the rider sits at (0, -22).
-export function paintHorse(kind, t, gait, hit, stride) {
+export function paintHorse(kind, t, gait, hit, stride, heading = 0) {
   gait = Math.min(1, gait);
+  const rise = canter(ctx, kind, t, gait, hit, stride, heading);
+  if (rise !== null) return rise;
   if (['glasswing', 'boar', 'lynx'].includes(kind)) {
     return exotic(kind, t, gait, hit, stride);
   }

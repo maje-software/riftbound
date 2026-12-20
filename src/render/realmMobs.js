@@ -1,4 +1,5 @@
 // Creatures of the sky and the caves: gale wraith, ram sentinel, cave crawler, gloom seer, crystal golem.
+import { paintRealm } from './procession.js';
 import { monsterPose, paintGolem } from './colossi.js';
 import { shape as plate, line } from './horses.js';
 import { noteColors } from '../world/caves.js';
@@ -323,7 +324,7 @@ export function drawRealmMob(e) {
   ctx.save();
   ctx.translate(e.x, e.y);
   ctx.save();
-  if (gaze(e)[0] < 0) ctx.scale(-1, 1);
+  const [dx, dy] = gaze(e);
   if (e.rare) {
     ctx.strokeStyle = '#ffd36d';
     ctx.lineWidth = 2.5;
@@ -335,9 +336,11 @@ export function drawRealmMob(e) {
   const cast = e.ai?.state === 'combat' && e.range && e.shotCd <= 0.49 ? Math.max(0.001, countdown(e, 'shotCd')) : 0;
   const motion = monsterPose(e, cast, 0.49);
   ctx.lineCap = ctx.lineJoin = 'round';
-  if (e.kind !== 'crystalGolem' && e.kind !== 'ramSentinel')
+  const lit = paintRealm(ctx, e, Math.atan2(dy, dx), t, motion);
+  if (dx < 0) ctx.scale(-1, 1);
+  if (!lit && e.kind !== 'crystalGolem' && e.kind !== 'ramSentinel')
     ctx.translate(motion.strike * 5 - motion.flinch * 3, -motion.wind * 5);
-  paint(t, e, motion);
+  if (!lit) paint(t, e, motion);
   if (e.kind === 'galeWraith' || e.kind === 'gloomSeer') {
     const cold = e.kind === 'galeWraith',
       color = cold ? '#69f4ff' : '#ec79ff';
@@ -395,7 +398,7 @@ export function drawRealmMob(e) {
   }
   ctx.restore();
   ctx.fillStyle = '#12101bcc';
-  const top = e.kind === 'crystalGolem' ? -77 : -e.r - 33;
+  const top = lit ? -lit : e.kind === 'crystalGolem' ? -77 : -e.r - 33;
   ctx.fillRect(-e.r, top, e.r * 2, 4);
   ctx.fillStyle = '#ff7f8f';
   ctx.fillRect(-e.r, top, e.r * 2 * clamp(e.hp / e.max, 0, 1), 4);

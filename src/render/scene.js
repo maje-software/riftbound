@@ -1,9 +1,10 @@
 // draw(): the whole frame, in order. Minimap and vignette.
+import { encounterActive } from '../encounters/rules.js';
 import { townLife } from './townsfolk.js';
 import { drawSpans } from './spans.js';
 import { drawPeople } from './quests.js';
-import { lightsForView, lightLandscape } from './sunlight.js';
-import {drawTidalSpans} from './rivers.js';
+import { lightsForView, lightLandscape, lightBudget, lightActors } from './sunlight.js';
+import { drawTidalSpans } from './rivers.js';
 import { drawDanger } from './shapes.js';
 import { drawRoadStop } from '../encounters/roadwatch.draw.js';
 import { drawChasms } from './chasms.js';
@@ -12,7 +13,7 @@ import { locatePointer } from './pointer.js';
 import { drawHover } from './hover.js';
 import { drawWardLandmarks } from './wardArt.js';
 import { drawHarbour } from './harbours.js';
-import {drawScarps} from './scarps.js';
+import { drawScarps } from './scarps.js';
 import { drawScenery } from './destruction.js';
 import { treeSites } from '../world/breakables.js';
 import { beginLandscape, projectLandscape, recoverLandscape } from './hills.js';
@@ -31,7 +32,8 @@ import { drawRelief, wildlife } from './wilds.js';
 import { atSea, belfryGate } from '../world/relief.js';
 import { ABYSS_BORDER, NORTH_EXPANSION, OVERWORLD_WIDTH, far, pocketAt, world } from '../core/constants.js';
 import { terrainSmooth } from '../core/math.js';
-import { player } from '../core/state.js';
+import { player, state } from '../core/state.js';
+import { frontierEncounter } from '../encounters/frontier.js';
 import { blood, worldBloodAmount } from '../encounters/blood.js';
 import { drawDungeonScene } from '../encounters/dungeon.draw.js';
 import { dungeonEntrance, dungeonInside } from '../encounters/dungeon.js';
@@ -41,7 +43,7 @@ import { landClear } from '../world/city.js';
 import { layerOf } from '../world/layers.js';
 import { npcs, structures, trees } from '../world/map.js';
 import { drawCombat, drawCrossing, drawParty, drawTradersAndChests } from './actors.js';
-import { H, W, cam, ctx } from './canvas.js';
+import { H, W, cam, ctx, canvas } from './canvas.js';
 import { drawDeepScene } from './caves.js';
 import { drawCity } from './city.js';
 import { drawEmberwatch } from './emberwatch.js';
@@ -100,10 +102,58 @@ function abyssClear(i, x, y, r) {
   if (ok === undefined) abyssSpots.set(i, (ok = landClear(x, y, r)));
   return ok;
 }
+// A stationary camera may reuse the painted ground and architecture for a few animation ticks.
+// No entities, projectiles, targeting rings, HUD or combat warnings are baked into this surface.
+let backdrop, background, reuse, take, lastGround, still, storedBounds;
+function stillScene() {
+  const enabled =
+    cam.x >= 0 &&
+    cam.x + W < OVERWORLD_WIDTH + 1 &&
+    cam.y >= 0 &&
+    !encounterActive() &&
+    !shake &&
+    !pocketAt(player.x, player.y) &&
+    layerOf(player.y) === 'ground' &&
+    !frontierEncounter.active &&
+    !frontierEncounter.starfall &&
+    !worldBloodAmount();
+  if (!enabled) {
+    take = still = lastGround = null;
+    return false;
+  }
+  const match =
+    still &&
+    still.x === cam.x &&
+    still.y === cam.y &&
+    still.w === canvas.width &&
+    still.h === canvas.height &&
+    still.W === W &&
+    still.H === H &&
+    player.x === still.px &&
+    player.y === still.py;
+  if (!match) {
+    still = { x: cam.x, y: cam.y, w: canvas.width, h: canvas.height, W, H, px: player.x, py: player.y };
+    take = lastGround = null;
+    return false;
+  }
+  take = true;
+  return lastGround !== null && state.time >= lastGround && state.time - lastGround < 0.084;
+}
+function storeScenery() {
+  if (!backdrop) {
+    backdrop = document.createElement('canvas');
+    background = backdrop.getContext('2d', { alpha: false });
+  }
+  if (backdrop.width !== canvas.width) backdrop.width = canvas.width;
+  if (backdrop.height !== canvas.height) backdrop.height = canvas.height;
+  background.drawImage(canvas, 0, 0);
+  lastGround = state.time;
+}
 export function draw() {
   locatePointer();
   // On the islands, paint only the ground as a surface. Every structure stands at a single height.
-  if (pocketAt(player.x, player.y) !== 'tide') beginLandscape();
+  reuse = stillScene();
+  if (!reuse && pocketAt(player.x, player.y) !== 'tide') beginLandscape();
   try {
     scene();
   } finally {
@@ -114,6 +164,17 @@ export function draw() {
 }
 function scene() {
   lap('draw.prep');
+  if (reuse) {
+    ctx.save();
+    ctx.resetTransform();
+    ctx.drawImage(backdrop, 0, 0);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(-cam.x, -cam.y);
+    lightBudget();
+    lightActors();
+    return drawForeground(Object.values(encounterArt()), storedBounds);
+  }
   if (['tide', 'rift'].includes(pocketAt(player.x, player.y))) {
     tideScene();
     drawVignette();
@@ -305,7 +366,15 @@ function scene() {
   drawSkybreak();
   lap('draw.depth');
   drawSpans();
-  lightLandscape();
+  if (take) {
+    lightLandscape(false, true);
+    storedBounds = inView;
+    storeScenery();
+    lightActors();
+  } else lightLandscape();
+  drawForeground(art, inView);
+}
+function drawForeground(art, inView) {
   townLife();
   drawPeople(true);
   drawTradersAndChests(inView);
@@ -340,6 +409,7 @@ function scene() {
   wildlife();
   lap('draw.wildlife');
   if (!debugOn.noweather) drawAmbience();
+  eastAir();
   drawDanger();
   lap('draw.ambience');
   ctx.restore();
@@ -358,6 +428,7 @@ function scene() {
 }
 
 // Runs once at startup, called by main.js: the map's trees join the depth-sorted pass (render/depth.js).
+import { eastAir } from './easternCourt.js';
 export function setupScene() {
   depthSource((add) => {
     for (const t of treesInView()) add(t.y, drawScenery, treeSites.get(t));

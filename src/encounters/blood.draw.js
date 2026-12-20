@@ -1,4 +1,7 @@
 // Blood God Amathis: drawing, cinematic, moons.
+import { drawSovereign } from '../render/sovereigns.js';
+import { trialEnabled } from '../ui/modelTrial.js';
+import { bloodApse, votives } from '../render/winterSites.js';
 import { reapers } from '../render/regalia.js';
 import { seal } from '../render/landscape.js';
 import { clamp, hash2 } from '../core/math.js';
@@ -111,6 +114,8 @@ export function drawBloodMechanics() {
 }
 export function drawBloodGround() {
   const a = blood.altar;
+  if (a && Math.abs(a.x - cam.x - W / 2) < W / 2 + 424 && Math.abs(a.y - cam.y - H / 2) < H / 2 + 424)
+    bloodApse(ctx, a, state.time, worldBloodAmount());
   if (a && Math.abs(a.x - cam.x - W / 2) < W / 2 + 100 && Math.abs(a.y - cam.y - H / 2) < H / 2 + 100) {
     ctx.save();
     ctx.translate(a.x, a.y);
@@ -198,8 +203,6 @@ export function drawBloodGround() {
     ctx.restore();
   }
 }
-let moonSprite = null,
-  paleMoonSprite = null;
 let trueBloodSprite = null;
 function getTrueBloodSprite() {
   if (trueBloodSprite) return trueBloodSprite;
@@ -351,10 +354,60 @@ function drawTrueBlood(e) {
   ctx.fill();
   ctx.restore();
 }
+// A shared pair of wing cycles lets a full mirror pack keep its own movement and spawn fades.
+function drawGod(e, mir, transformed) {
+  if (!trialEnabled) return false;
+  const phase = blood.phase || 1,
+    t = state.time,
+    a = (mir ? e.attackIn : blood.attackIn) ?? 1;
+  const ray = !mir && blood.beam;
+  const charge = ray && ray.age < 1.35 ? clamp(ray.age / 1.35, 0, 1) : 0;
+  const cycle = mir ? 3.6 - phase * 0.28 + (e.seed || 0) * 0.12 : [0, 2.8, 2.4, 2.05, 1.65][phase];
+  const wind = Math.max(charge, clamp(1 - a / 0.69, 0, 1)),
+    strike = clamp(1 - (cycle - a) / 0.41, 0, 1);
+  const unfold = transformed ? 1 - clamp((blood.transform || 0) / 3, 0, 1) : 0;
+  const size = mir ? 1.03 : transformed ? 1.66 + 0.5 * unfold : 1.53 + phase * 0.067;
+  const side = mir ? (e.orbitSlot || 0) % 2 : 0;
+  const bob = Math.sin(t * 2.4 + (e.seed || 0)) * size * 2.8;
+  const key = mir ? 'bloodMirror' : transformed ? 'redApotheosis' : 'amathis';
+  ctx.save();
+  ctx.translate(e.x, e.y);
+  if (transformed) ctx.drawImage(shadowSprite, -125, -43, 250, 90);
+  if (mir) ctx.globalAlpha *= e.grace > 0 ? 0.28 + 0.48 * (1 - e.grace / 2) : 0.86;
+  if (!mir) votives(ctx, 0, -54 * size - bob, t, size, wind, phase);
+  // Mirrors share pose work. Their per-entity charge sparks and hit flashes still track their own timers.
+  const painted = drawSovereign(ctx, e, key, {
+    owner: mir ? 'reflected.' + side : key,
+    detail: mir ? 2 : undefined,
+    t: t + side * 1.36,
+    action: mir ? 'reflection' : ray ? 'ray' : 'volley',
+    rayAngle: ray ? ray.angle : undefined,
+    focus: ray ? clamp(Math.min(ray.age, 6.35 - ray.age) * 3, 0, 1) : 0,
+    scale: size,
+    phase,
+    unfold,
+    face: mir ? (side ? -0.23 : 0.23) : 0.115 * Math.sin(t * 1.3),
+    elev: transformed ? 0.1 : 0.21,
+    wind: mir ? 0 : wind,
+    strike: mir ? 0 : strike,
+    flinch: mir ? 0 : clamp((e.hit || 0) * 8, 0, 1),
+    y: 2 - bob,
+    key: 1.54,
+  });
+  if (mir && (wind > 0.12 || e.hit > 0)) {
+    ctx.globalAlpha *= e.hit > 0 ? 0.88 : 0.38 + wind * 0.48;
+    ctx.fillStyle = e.hit > 0 ? '#fff4ee' : '#ff5d62';
+    ctx.beginPath();
+    ctx.arc(0, -24 - bob, 3 + wind * 2, 0, 6.283);
+    ctx.fill();
+  }
+  ctx.restore();
+  return painted;
+}
 export function drawBloodEntity(e) {
-  if (e.kind === 'amathis') reapers(e);
+  if (!trialEnabled && e.kind === 'amathis') reapers(e);
   if (e.kind === 'amathis' && blood.phase === 4) {
-    drawTrueBlood(e);
+    if (!drawGod(e, false, true)) drawTrueBlood(e);
     return;
   }
   const mir = e.kind === 'bloodMirror',
@@ -364,19 +417,24 @@ export function drawBloodEntity(e) {
   ctx.translate(e.x, e.y);
   ctx.fillStyle = '#050007a0';
   ctx.beginPath();
-  ctx.ellipse(0, 6, 65 * q, 24 * q, 0, 0, 6.29);
+  ctx.ellipse(0, 6, (trialEnabled && mir ? 44 : 65) * q, (trialEnabled && mir ? 16 : 24) * q, 0, 0, 6.29);
   ctx.fill();
-  ctx.translate(0, -50 * q - bob);
-  ctx.scale(q, q);
-  ctx.globalAlpha = e.hit > 0 ? 0.7 : mir ? (e.grace > 0 ? 0.28 + 0.48 * (1 - e.grace / 2) : 0.76) : 1;
-  ctx.strokeStyle = mir ? '#b62a5d' : '#ff4b67';
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.ellipse(0, -35, 110, 104, 0, state.time * 0.8 + e.seed, state.time * 0.8 + e.seed + 4.7);
-  ctx.stroke();
-  ctx.scale(0.82, 0.82);
-  paintAmathis(state.time + e.seed, { pale: mir, rage: e.windup > 0 || blood.beam ? 1 : 0 });
   ctx.restore();
+  if (!drawGod(e, mir, false)) {
+    ctx.save();
+    ctx.translate(e.x, e.y);
+    ctx.translate(0, -50 * q - bob);
+    ctx.scale(q, q);
+    ctx.globalAlpha = e.hit > 0 ? 0.7 : mir ? (e.grace > 0 ? 0.28 + 0.48 * (1 - e.grace / 2) : 0.76) : 1;
+    ctx.strokeStyle = mir ? '#b62a5d' : '#ff4b67';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(0, -35, 110, 104, 0, state.time * 0.8 + e.seed, state.time * 0.8 + e.seed + 4.7);
+    ctx.stroke();
+    ctx.scale(0.82, 0.82);
+    paintAmathis(state.time + e.seed, { pale: mir, rage: e.windup > 0 || blood.beam ? 1 : 0 });
+    ctx.restore();
+  }
   if (mir) {
     if (e.grace > 0) {
       ctx.save();
@@ -387,17 +445,17 @@ export function drawBloodEntity(e) {
       ctx.stroke();
       ctx.restore();
     }
-    ctx.fillStyle = '#200814';
-    ctx.fillRect(e.x - 24, e.y - 110, 48, 4);
-    ctx.fillStyle = '#c63a62';
-    ctx.fillRect(e.x - 24, e.y - 110, (48 * e.hp) / e.max, 4);
+    const top = e.y - (trialEnabled ? 71 : 110);
+    ctx.fillStyle = '#170717';
+    ctx.fillRect(e.x - 21, top - 1, 42, 6);
+    ctx.fillStyle = '#f34d67';
+    ctx.fillRect(e.x - 20, top, (40 * e.hp) / e.max, 4);
+    ctx.fillStyle = '#ffd1b7';
+    ctx.fillRect(e.x - 20, top, (40 * e.hp) / e.max, 1);
   }
 }
 const moonPale = new Image(),
   moonRed = new Image();
-function getBloodMoon() {
-  return moonRed;
-}
 export function drawBloodScreen() {
   const s = blood.state;
   ctx.save();
@@ -446,6 +504,29 @@ export function drawBloodScreen() {
         }
         ctx.stroke();
       }
+    }
+    if (trialEnabled && a > 3.12) {
+      // A distant silhouette crosses the moon and unfurls its wings on the descent.
+      const arc = clamp((a - 3.12) / 3.08, 0, 1);
+      const emerge = 1 - (1 - arc) ** 2;
+      const scale = Math.min(r / 91, W / 203) * (0.13 + 0.83 * emerge + 0.2 * arc ** 8);
+      ctx.save();
+      ctx.translate(cx, cy + scale * (48 + Math.sin(a * 3.3) * 3) - r * 0.48 * (1 - emerge));
+      ctx.globalAlpha = clamp(arc * 4, 0, 1);
+      votives(ctx, 0, -54 * scale, a, scale, arc, 1);
+      drawSovereign(ctx, null, 'amathis', {
+        owner: 'overMoon',
+        action: 'summon',
+        t: a,
+        scale,
+        face: -0.59 * (1 - emerge),
+        elev: 0.05,
+        wind: clamp(arc * 2, 0, 1),
+        strike: arc ** 12,
+        key: 0.45 + 0.83 * emerge,
+        phase: 1,
+      });
+      ctx.restore();
     }
     ctx.fillStyle = '#07040de8';
     ctx.fillRect(0, H * 0.81, W, H * 0.19);

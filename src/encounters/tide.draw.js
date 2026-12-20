@@ -1,17 +1,20 @@
 // Copper sails, tidal forests, and a crown built over a living sea.
+import { drawSovereign } from '../render/sovereigns.js';
+import { floorOfTides, unseal, tideLantern, rising } from '../render/thalassa.js';
+import { shapes, beamAngle } from '../combat/shapes.js';
 import { townLife } from '../render/townsfolk.js';
 import { drawPeople } from '../render/quests.js';
 import { lightsForView, lightLandscape } from '../render/sunlight.js';
 import { monsterPose } from '../render/colossi.js';
 import { projectLandscape } from '../render/hills.js';
-import {drawVesperra} from '../render/vesperra.js';
-import {breakwater,gyre,regent} from '../render/regents.js';
+import { drawVesperra } from '../render/vesperra.js';
+import { breakwater, gyre, regent } from '../render/regents.js';
 import { cathedral, outerCourt, inlay } from '../render/saltCourt.js';
 import { drawLineHouse } from '../render/pilots.js';
 import { wreckSea } from '../render/mercy.js';
 import { drawHarbour } from '../render/harbours.js';
-import {drawCoast} from '../render/coastPaint.js';
-import {deepWater,causeways,mosaic,embellish,drawOath} from './oaths.draw.js';
+import { drawCoast } from '../render/coastPaint.js';
+import { deepWater, causeways, mosaic, embellish, drawOath } from './oaths.draw.js';
 import { ctx as g, cam, W, H } from '../render/canvas.js';
 import { oval as o, shape as p, line as l } from '../render/horses.js';
 import { drawParty, drawCombat } from '../render/actors.js';
@@ -21,7 +24,7 @@ import { player, state } from '../core/state.js';
 import { progress } from '../player/progress.js';
 import { pocketAt } from '../core/constants.js';
 import { wreck, west, gate, rooms, shrines, sea, stairs } from '../world/tide.js';
-import {terrainZ} from '../world/elevation.js';
+import { terrainZ } from '../world/elevation.js';
 const ink = '#13192c',
   aqua = '#80ffe6',
   gold = '#ffcc76',
@@ -38,6 +41,10 @@ function beacon(h, lit, label) {
   if (!vis(h.x, h.y, 170)) return;
   const { x, y } = h;
   shade(x, y, 52, 16);
+  if (tideLantern(x, y, 165, lit)) {
+    if (label) plaque(label, x, y + 35, lit ? aqua : '#ff994c');
+    return;
+  }
   for (let j = 0; j < 4; j++) {
     const w = 40 - j * 5;
     g.fillStyle = j % 2 ? '#374259' : '#243046';
@@ -51,7 +58,7 @@ function beacon(h, lit, label) {
 }
 function stand(h, draw) {
   g.save();
-  g.translate(0,-terrainZ(h.x,h.y));
+  g.translate(0, -terrainZ(h.x, h.y));
   draw();
   g.restore();
 }
@@ -75,51 +82,28 @@ function raid() {
   for (const [i, h] of rooms.entries()) {
     const { x, y } = h;
     if (!vis(x, y, h.r + 260)) continue;
-    mosaic(i,h);
-    inlay(i,h);
-    for(let j=0;j<32;j++) {
-      const a=j*tau/32,u=Math.cos(a),v=Math.sin(a);
-      const x1=x+u*(h.r-52),y1=y+v*(h.r-52);
-      if(j%4===0)glow(x1,y1,39,aqua,.37);
-      o(x1,y1,7,7,j%4?gold:aqua);
+    if (!floorOfTides(i, h)) {
+      mosaic(i, h);
+      inlay(i, h);
     }
-    if (i === 2 && (sea.mode === 'break' || sea.mode === 'clear' || (sea.mode === 'battle' && sea.breakTime < 0))) {
-      const t = sea.mode === 'break' ? 1 - sea.breakTime / 3.8 : 1;
-      for (let j = 0; j < 19; j++) {
-        const a = (j * tau) / 19;
-        g.save();
-        g.translate(x, y);
-        g.rotate(a);
-        const path = [
-          [0, 0],
-          [171 * t, 21],
-          [280 * t, -18],
-          [(h.r - 225 + (j % 4) * 68) * t, 18],
-        ];
-        l('#070718', 16, ...path);
-        l('#fd669e', 3, ...path);
-        const z = sea.mode === 'break' ? Math.sin(t * Math.PI) * 110 : 0;
-        p('#8973a1', [260, 4 - z], [215, -34 - z], [214, 33 - z]);
-        g.restore();
-      }
-      glow(x, y, 180 * t, '#dd1961', 0.86);
-      o(x, y, 104 * t, 78 * t, '#110d24');
-      if (sea.mode === 'clear') plaque('E · SHADOW WASTES', x, y + 40, aqua);
-    }
-    if (i < 2 && sea.stage === i) plaque('SEALED', x + h.r-86, y, gold);
+    if (i === 2) unseal(h);
+    if (i < 2 && sea.stage === i) plaque('SEALED', x + h.r - 86, y, gold);
   }
+  if (vis(stairs.x, stairs.y, 194)) for (const sign of [-1, 1]) tideLantern(stairs.x + sign * 71, stairs.y - 29, 112);
   plaque('E · EXIT', stairs.x, stairs.y + 42, gold);
   ring(stairs.x, stairs.y, 40, aqua);
 }
 export function tideScene() {
-  const raidHere = pocketAt(player.x,player.y) === 'rift';
+  const raidHere = pocketAt(player.x, player.y) === 'rift';
   g.fillStyle = raidHere ? '#110f24' : '#194860';
   g.fillRect(0, 0, W, H);
   if (raidHere) deepWater();
   g.save();
   g.translate(-cam.x, -cam.y);
-  if (raidHere) { raid(); drawOath(); }
-  else {
+  if (raidHere) {
+    raid();
+    drawOath();
+  } else {
     lightsForView(true);
     if (wreck(player)) wreckSea();
     else world();
@@ -249,6 +233,115 @@ function tideRaiment(i, t, c, m) {
   g.restore();
 }
 
+const captains = ['varric', 'gyreSister', 'coralRegent', 'nhal'];
+const infantry = ['reefGuard', 'reefHarpooner', 'veilWisp'];
+const castKeys = [
+  [1, 0.52, 0.18],
+  [0.21, 0.96, 1],
+  [1, 0.42, 0.22],
+  [1, 0.16, 0.38],
+];
+function armoured(e, i, t, c) {
+  const boss = i >= 0,
+    kind = boss ? captains[i] : infantry[e.role || 0],
+    wastes = e.x < west;
+  const charge =
+    boss &&
+    shapes.find(
+      (h) =>
+        h.tide === 'rift' &&
+        (i === 0
+          ? h.kind === 'line'
+          : i === 1
+            ? h.kind === 'beam'
+            : i === 2
+              ? h.kind === 'donut' || (h.kind === 'circle' && h.r === 252)
+              : h.kind === 'wave') &&
+        h.age <= h.delay + (h.lasts || 0),
+    );
+  const duration = i === 1 ? 2.8 : i === 2 ? (e.turn % 2 === 1 ? 3.4 : 2.5) : 0.84;
+  // Staggered spears and the two rotating beams retain their actual server-facing directions.
+  const warning = charge ? Math.max(0, charge.delay - charge.age) : e.wind;
+  const motion = monsterPose(e, warning, charge?.delay || duration);
+  const action = charge?.kind === 'beam' ? Number(charge.spin < 0) : Number(e.turn % 2 === 0);
+  const active = i === 1 && charge && charge.age >= charge.delay;
+  const wind = active ? 0.67 : motion.wind;
+  const power = 0.25 + wind + motion.strike * 0.73;
+  const scale = boss ? [1.43, 1.46, 1.61, 1.69][i] : e.role === 2 ? 0.78 : 0.91;
+  const visit = !boss && wastes ? 1 : 0;
+  const light = castKeys[i] || [0.42, 0.84, 1];
+  const yaw = -0.42 * Math.cos(e.face || 0) + 0.08 * sin(t * 2 + e.x * 0.01);
+  const turn = i === 3 ? 0.4 : i === 2 ? 0.68 : 1;
+  // Nhal pushes through the throne in the final beat of its shattering animation.
+  const rise = i === 3 ? rising(t) : 1;
+  const posed = drawSovereign(g, e, kind, {
+    ...motion,
+    wind,
+    t,
+    scale: scale * (1 - 0.54 * (1 - rise) ** 3),
+    y: rise === 1 ? 0 : -27 * sin(Math.PI * rise),
+    action,
+    phase: visit,
+    rage: e.hp < e.max * 0.35 ? 1 : 0,
+    ground: boss ? 0.32 : 0.26,
+    face: yaw * turn,
+    light: [0, -62, 49, power * 5, ...light],
+  });
+  if (!posed) return false;
+  if (rise < 1) {
+    g.save();
+    g.globalAlpha = sin(Math.PI * rise);
+    for (let k = 0; k < 40; k++) {
+      const a = k * 2.39,
+        r = rise * (71 + ((k * 41) % 96));
+      const u = r * Math.cos(a),
+        v = r * sin(a) * 0.43 - sin(Math.PI * rise) * (11 + ((k * 17) % 71));
+      o(u, v, 1.6, 3 + (k % 5), '#ffe6cc', a * 0.28);
+    }
+    g.restore();
+  }
+  if (!boss && wastes) plaque(['Shadow Guard', 'Ash Cantor', 'Veil Wisp'][e.role], 0, -97, '#edcbff');
+  if (boss) {
+    if (i === 1) {
+      const angle = charge ? beamAngle(charge) : t * 0.59;
+      for (const sign of [-1, 1]) {
+        const x = sign * 109 * Math.cos(angle),
+          y = sign * 76 * Math.sin(angle) - 44;
+        glow(x, y, 29, '#42dcd4', 0.26 + 0.26 * wind);
+        g.save();
+        g.translate(x, y);
+        g.rotate(0.37 * sin(t * 2 + sign));
+        p('#b28a57', [-7, -7], [0, -21], [7, -7], [7, 5], [0, 15], [-7, 5]);
+        p('#11344a', [-5, -6], [0, -13], [5, -6], [5, 5], [0, 12], [-5, 5]);
+        o(0, 0, 3.8, 7, '#bafff6');
+        g.restore();
+      }
+    }
+    if (sea.oath === 'exposed') {
+      g.save();
+      g.scale(1, 0.47);
+      ring(0, 0, 88 + 3 * sin(t * 5), aqua, 3);
+      g.restore();
+      glow(0, -63, 130, aqua, 0.16);
+    }
+    if (wind > 0.03 || motion.strike > 0.05) {
+      const energy = wind * 0.66 + motion.strike;
+      g.save();
+      g.globalAlpha = Math.min(1, energy);
+      for (let j = 0; j < 11; j++) {
+        const a = t * 1.8 + j * 2.39,
+          q = (t * 1.26 + j * 0.38) % 1;
+        const x = (94 - 70 * q) * Math.cos(a),
+          y = -6 - 77 * q + 19 * sin(a);
+        glow(x, y, 10, c, 0.36);
+        o(x, y, 1.7, 2.1, c);
+      }
+      g.restore();
+    }
+  } else if (e.wind > 0) glow(0, -31, 36, c, 0.2 + 0.16 * wind);
+  return true;
+}
+const { sin } = Math;
 export function tideMob(e) {
   const i = e.index,
     t = state.time,
@@ -256,67 +349,69 @@ export function tideMob(e) {
   g.save();
   g.translate(e.x, e.y);
   shade(0, 0, e.r * 1.28, 12);
-  g.scale(i < 0 ? 0.64 : i === 3 ? 1.45 : 1.13, i < 0 ? 0.64 : i === 3 ? 1.45 : 1.13);
-  g.translate(0, -39 + 5 * Math.sin(t * 3 + e.y * 0.01));
-  if (e.x < west && i < 0) {
-    p('#32184c', [-39, 36], [0, -75], [39, 36]);
-    for (const d of [-1, 1]) p('#b47bff', [d * 12, -49], [d * 36, -85], [d * 22, -22]);
-    plaque(['Shadow Guard', 'Ash Cantor', 'Veil Wisp'][e.role], 0, -108, '#edcbff');
-  }
-  const motion = monsterPose(e, e.wind, 0.84);
-  if (i >= 0) {
-    if (i === 1) {
-      g.save();
-      g.rotate(t);
-      for (let k = 0; k < 6; k++) {
-        g.rotate(tau / 6);
-        p(aqua, [0, -92], [-11, -63], [11, -65]);
-      }
-      g.restore();
-      ring(0, 0, 74, aqua);
+  if (!armoured(e, i, t, c)) {
+    g.scale(i < 0 ? 0.64 : i === 3 ? 1.45 : 1.13, i < 0 ? 0.64 : i === 3 ? 1.45 : 1.13);
+    g.translate(0, -39 + 5 * Math.sin(t * 3 + e.y * 0.01));
+    if (e.x < west && i < 0) {
+      p('#32184c', [-39, 36], [0, -75], [39, 36]);
+      for (const d of [-1, 1]) p('#b47bff', [d * 12, -49], [d * 36, -85], [d * 22, -22]);
+      plaque(['Shadow Guard', 'Ash Cantor', 'Veil Wisp'][e.role], 0, -108, '#edcbff');
     }
-    if(i===0)breakwater(t,motion);
-    else if(i===1)gyre(t,motion);
-    else if(i===2)regent(t,motion);
-    else tideRaiment(i,t,c,motion);
-  } else if (e.role) {
-    if (e.role === 2) {
-      for (const d of [-1, 1]) {
-        const f = 20 * Math.sin(5 * t);
-        p('#59307b', [d * 7, -25], [d * 72, -48 + f], [d * 52, -3 + f * 0.4], [d * 21, 4]);
-        p('#e598ff', [d * 8, -27], [d * 72, -48 + f], [d * 36, -28]);
+    const motion = monsterPose(e, e.wind, 0.84);
+    if (i >= 0) {
+      if (i === 1) {
+        g.save();
+        g.rotate(t);
+        for (let k = 0; k < 6; k++) {
+          g.rotate(tau / 6);
+          p(aqua, [0, -92], [-11, -63], [11, -65]);
+        }
+        g.restore();
+        ring(0, 0, 74, aqua);
       }
-      for (let k = 0; k < 3; k++) o(9 * Math.sin(4 * t + k), 7 + k * 12, 10 - k * 2, 12 - k * 2, '#b765ee');
-      o(0, -18, 29, 29, ink);
-      o(0, -18, 20, 13, '#ffa7db');
-      o(0, -18, 7, 13, '#1a0d22');
-      glow(0, -19, 57, '#9f59fa', 0.48);
+      if (i === 0) breakwater(t, motion);
+      else if (i === 1) gyre(t, motion);
+      else if (i === 2) regent(t, motion);
+      else tideRaiment(i, t, c, motion);
+    } else if (e.role) {
+      if (e.role === 2) {
+        for (const d of [-1, 1]) {
+          const f = 20 * Math.sin(5 * t);
+          p('#59307b', [d * 7, -25], [d * 72, -48 + f], [d * 52, -3 + f * 0.4], [d * 21, 4]);
+          p('#e598ff', [d * 8, -27], [d * 72, -48 + f], [d * 36, -28]);
+        }
+        for (let k = 0; k < 3; k++) o(9 * Math.sin(4 * t + k), 7 + k * 12, 10 - k * 2, 12 - k * 2, '#b765ee');
+        o(0, -18, 29, 29, ink);
+        o(0, -18, 20, 13, '#ffa7db');
+        o(0, -18, 7, 13, '#1a0d22');
+        glow(0, -19, 57, '#9f59fa', 0.48);
+      } else {
+        p('#321f49', [-40, 44], [0, -57], [39, 44], [0, 30]);
+        for (const d of [-1, 1]) {
+          const x = d * 31,
+            y = -8 - 12 * Math.sin(t * 4);
+          l('#683d6f', 16, [d * 5, -19], [x, y]);
+          o(x, y - 7, 9, 9, aqua);
+          l(gold, 3, [0, -18], [d * 27, 30]);
+        }
+        o(0, -36, 25, 24, ink);
+        p('#875995', [-34, -28], [0, -80], [34, -28], [0, -49]);
+        l(aqua, 5, [-12, -32], [12, -32]);
+        p('#914c40', [-25, -7], [0, 1], [25, -7], [25, 13], [0, 22], [-25, 13]);
+        l(gold, 3, [-25, -8], [0, -1], [25, -8]);
+      }
     } else {
-      p('#321f49', [-40, 44], [0, -57], [39, 44], [0, 30]);
-      for (const d of [-1, 1]) {
-        const x = d * 31,
-          y = -8 - 12 * Math.sin(t * 4);
-        l('#683d6f', 16, [d * 5, -19], [x, y]);
-        o(x, y - 7, 9, 9, aqua);
-        l(gold, 3, [0, -18], [d * 27, 30]);
+      tideRaiment(-1, t, c, motion);
+    }
+    if (i >= 0) {
+      embellish(i, t, c, motion.wind * 22 - motion.strike * 10);
+      if (sea.oath === 'exposed') {
+        ring(0, -12, 88 + 3 * Math.sin(t * 5), aqua, 3);
+        glow(0, -15, 115, aqua, 0.25);
       }
-      o(0, -36, 25, 24, ink);
-      p('#875995', [-34, -28], [0, -80], [34, -28], [0, -49]);
-      l(aqua, 5, [-12, -32], [12, -32]);
-      p('#914c40', [-25, -7], [0, 1], [25, -7], [25, 13], [0, 22], [-25, 13]);
-      l(gold, 3, [-25, -8], [0, -1], [25, -8]);
     }
-  } else {
-    tideRaiment(-1, t, c, motion);
+    if (e.wind > 0) glow(0, -16, 56, c, 0.64);
   }
-  if (i >= 0) {
-    embellish(i, t, c, motion.wind * 22 - motion.strike * 10);
-    if (sea.oath === 'exposed') {
-      ring(0, -12, 88 + 3 * Math.sin(t * 5), aqua, 3);
-      glow(0, -15, 115, aqua, 0.25);
-    }
-  }
-  if (e.wind > 0) glow(0, -16, 56, c, 0.64);
   g.restore();
   l(ink, 7, [e.x - 28, e.y + 18], [e.x + 28, e.y + 18]);
   l(c, 4, [e.x - 28, e.y + 18], [e.x - 28 + (56 * e.hp) / e.max, e.y + 18]);

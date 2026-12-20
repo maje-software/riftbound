@@ -1,5 +1,9 @@
 // NULL and the Pale Exile: drawing.
-import { singularity } from '../render/singularity.js';
+import { basrelief } from '../render/onyx.js';
+import { nullPose, singularity } from '../render/singularity.js';
+import { drawRelic } from '../render/relic.js';
+import { shade } from '../render/landscape.js';
+import { trialEnabled } from '../ui/modelTrial.js';
 import { MATRIARCH_DEN, SOUTHLANDS, TRANSITION, sporeBorder, whiteBorder } from '../core/constants.js';
 import { state } from '../core/state.js';
 import { voidEncounter, voidFight, voidRingGap, voidRingRadius } from './null.js';
@@ -9,7 +13,19 @@ import { landClear } from '../world/city.js';
 
 let voidHoleSprite;
 export function drawVoidEntity(e) {
-  singularity(e, voidEncounter);
+  if (!trialEnabled) return singularity(e, voidEncounter);
+  const q = nullPose(e, voidEncounter);
+  // Keep the full contact shadow centred on the combat disc. The floating core
+  // sits a little above it while both hands track the actual hazard countdowns.
+  const radius = e.r || 81;
+  const scale = radius / 62;
+  ctx.save();
+  ctx.translate(e.x, e.y);
+  shade(0, 0, radius, radius * 0.31);
+  ctx.translate(0, 47 * scale - 30);
+  ctx.scale(scale, scale);
+  drawRelic(ctx, 'null', { ...q, time: q.t, face: 2.05, down: e.hp <= 0 ? 1 : 0 });
+  ctx.restore();
 }
 let paleDecor;
 export function drawPaleLand() {
@@ -40,6 +56,11 @@ export function drawPaleLand() {
   }
   if (Math.abs(v.x - cam.x - W / 2) < W / 2 + 300 && Math.abs(v.y - cam.y - H / 2) < H / 2 + 300) {
     ctx.translate(v.x, v.y);
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      basrelief(ctx, i % 2 ? 'pylon' : 'pillar', Math.sin(a) * 263, Math.cos(a) * 263, i % 2 ? 39 : 54, i % 3 !== 1);
+    }
+    basrelief(ctx, 'orrery', 0, -216, 163);
     ctx.fillStyle = '#39344235';
     ctx.beginPath();
     ctx.arc(0, 0, 240, 0, 6.283);

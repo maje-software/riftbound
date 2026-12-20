@@ -84,6 +84,7 @@ let expected,
   changing = false;
 export let saveProblem = '';
 export function observeSlot() {
+  if (globalThis.__eastTest) return;
   try {
     expected = localStorage.getItem(campaignKey);
   } catch {
@@ -91,6 +92,7 @@ export function observeSlot() {
   }
 }
 export function readSlot(previous = false) {
+  if (globalThis.__eastTest) return null;
   try {
     return decodeCampaign(localStorage.getItem(previous ? backupKey : campaignKey));
   } catch {
@@ -102,7 +104,7 @@ export function protectSlot(reason) {
   saveProblem = reason;
 }
 export function writeSlot(raw, replace = false) {
-  if (NET.role === 'guest' || changing) return false;
+  if (globalThis.__eastTest || NET.role === 'guest' || changing) return false;
   let previous,
     rotating = false;
   try {

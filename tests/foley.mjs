@@ -17,8 +17,47 @@ try {
     function check(condition, msg) {
       if (!condition) throw new Error(msg);
     }
-    playSfx('draw', { classId: 'ranger' });
-    check(audio.foley?.clips.has('draw'), 'Cue never reached the game mixer');
+    // The new bank plays decoded stereo samples via the mixer. Only classic cues create a synth cache entry.
+    const model = await import('/src/ui/modelTrial.js');
+    check(model.trialEnabled, 'Expected 3D preview on first launch');
+    const sources = [],
+      makeSource = audio.ac.createBufferSource.bind(audio.ac);
+    audio.ac.createBufferSource = () => {
+      const source = makeSource();
+      sources.push(source);
+      return source;
+    };
+    try {
+      playSfx('draw', { classId: 'ranger' });
+      check(
+        audio.foley?.last.has('draw') &&
+          sources.some(
+            (s) =>
+              s.buffer?.sampleRate === 32000 &&
+              s.buffer.numberOfChannels === 2 &&
+              metrics(s.buffer.getChannelData(0)).rms > 0.001,
+          ),
+        '3D bow sample never reached the game mixer',
+      );
+    } finally {
+      audio.ac.createBufferSource = makeSource;
+    }
+    const sampleAc = new OfflineAudioContext(2, 24000, 24000);
+    const sampleBus = { ac: sampleAc, fx: sampleAc.createGain() };
+    sampleBus.fx.connect(sampleAc.destination);
+    for (const [name, event] of [
+      ['draw', { classId: 'ranger' }],
+      ['swing', { classId: 'warrior', weapon: 'sword' }],
+      ['enemyHit', { kind: 'stalker' }],
+    ]) {
+      check(playFoley(sampleBus, name, event), 'Missing cue ' + name);
+    }
+    check(sampleBus.foley.active === 3 && !sampleBus.foley.clips.size, 'Incorrect 3D sound route');
+    check(metrics((await sampleAc.startRendering()).getChannelData(0)).rms > 0.001, 'Silent 3D combat sample');
+    model.toggleTrial();
+    const classic = { ac: audio.ac, fx: audio.ac.createGain() };
+    playFoley(classic, 'draw', { classId: 'ranger' });
+    check(classic.foley?.clips.has('draw'), 'Classic draw missing after switching back');
     toggleGameAudio();
     const before = audio.foley.clips.size;
     playSfx('ultimate', { classId: 'mage' });
@@ -75,7 +114,8 @@ try {
       instrument('chop', { kind });
       instrument(kind === 'tree' ? 'fell' : 'shatter', { kind });
     }
-    for (const name of ['ignite', 'crackle', 'heal', 'bearRoar', 'iceSpike', 'icegrind', 'deepFreeze', 'chain']) instrument(name);
+    for (const name of ['ignite', 'crackle', 'heal', 'bearRoar', 'iceSpike', 'icegrind', 'deepFreeze', 'chain'])
+      instrument(name);
 
     // Compare actual mixer levels after normalisation, including the delayed cave tail.
     const { footing } = await import('/src/world/footing.js');
@@ -192,7 +232,8 @@ try {
       'meteor',
       'hurt',
     ];
-    for (let i = 0; i < 1000; i++) playFoley(bus, burst[i % burst.length], { x: 450, classId: 'warrior', slot: 2 }, { x: 150 });
+    for (let i = 0; i < 1000; i++)
+      playFoley(bus, burst[i % burst.length], { x: 450, classId: 'warrior', slot: 2 }, { x: 150 });
     const count = bus.foley.active;
     check(count >= 10 && count <= 16, 'Unexpected burst voice count ' + count);
     const output = await ac.startRendering();

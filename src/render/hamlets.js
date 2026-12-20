@@ -1,4 +1,5 @@
 // Hand-painted market cottages with stepped slate roofs, thatch, tavern signs and flower boxes.
+import { dwelling } from './masonry.js';
 // All coordinates are relative to a building’s front step, including the live lights.
 function atelier(g) {
   const ink = '#21192c',
@@ -84,6 +85,7 @@ const slates = [
   ['#282337', '#423859', '#696088', '#888ab8', '#bac1e3'],
 ];
 export function cottage(g, w, h, i, roof = 0) {
+  if (dwelling(g,w,h,i,roof)) return;
   g.save();
   g.scale(w / 128, h / 108);
   g.lineCap = g.lineJoin = 'round';

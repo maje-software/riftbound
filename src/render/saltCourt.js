@@ -1,4 +1,6 @@
 // The drowned palace seen through the Crown, with three optional galleries projected from the raid floor.
+import { tideVeil } from './thalassa.js';
+import { structure } from './masonry.js';
 import { ctx as g, cam, W, H } from './canvas.js';
 import { glow, plaque } from './landscape.js';
 import { line as l, shape as p, oval as o } from './horses.js';
@@ -75,7 +77,9 @@ export function cathedral() {
         g.arc(x + step / 2, y + 152, step / 2, Math.PI, 2 * Math.PI);
         g.stroke();
       }
-      pillar(x, y, size, t, i);
+      if (j && i % 2 === 0) {
+        if (!structure(g, 'watch', x, y + 236 * size, 204 * size, 530 * size, i % 4 === 0)) pillar(x, y, size, t, i);
+      } else pillar(x, y, size, t, i);
     }
   }
   g.globalAlpha = 1;
@@ -84,11 +88,7 @@ export function cathedral() {
   mist.addColorStop(0.54, '#003f583d');
   mist.addColorStop(1, '#090d24ca');
   rect(cam.x, cam.y, W, H, mist);
-  for (let i = -2; i < 7; i++) {
-    const x = cam.x + i * 310 + 58 * Math.sin(i + t * 0.26),
-      y = cam.y;
-    p('#6cfdf816', [x, y], [x + 50, y], [x + 431, y + H], [x + 194, y + H]);
-  }
+  tideVeil();
   g.restore();
 }
 function reliquary(v, a) {

@@ -1,4 +1,5 @@
 // The dungeon entrance: overgrown plaza, stone arch with hanging vines, braziers, portal, and the guards.
+import { drawSovereign } from '../render/sovereigns.js';
 import { DUNGEON_GATE } from '../core/constants.js';
 import { nearestAlive } from '../core/party.js';
 import { ink, ivory, piece, motion, longbow, boots } from '../render/foeRig.js';
@@ -304,73 +305,87 @@ export function drawGateGuard(e) {
   oval(0, 9, 22, 7, '#09151988');
   ctx.save();
   ctx.scale(a.facing, 1);
-  ctx.save();
-  ctx.translate(-4, -23);
-  ctx.rotate(0.13 + 0.13 * Math.cos(t * 2.8) + a.walk * 0.4);
-  piece('M-10 -6L7 -5L14 31L6 29L2 35L-6 30L-18 37Z', '#32482f');
-  piece('M-9 1L-3 33L-14 32Z', '#6b943f', 0);
-  ctx.restore();
-  ctx.save();
-  ctx.translate(0, -6);
-  ctx.scale(1.17, 1.42);
-  boots(a, '#836445', brass);
-  ctx.restore();
-  ctx.translate(0, -9 - a.bob);
-  ctx.rotate(lean + a.turn * 0.44 - a.hit * 0.17);
-  piece('M-10 0L-14 -22L0 -27L14 -22L9 1L0 6Z', a.hit > 0.7 ? ivory : '#704338', 2.2);
-  for (const s of [-1, 1]) {
+  if (
+    !drawSovereign(ctx, e, archer ? 'court_archer' : 'court_watch', {
+      t: state.time,
+      scale: 0.83,
+      y: 9,
+      step: a.walk,
+      lift: 0.5 * Math.sin(t * 7) * a.walk,
+      wind: archer ? draw : a.wind,
+      strike: archer ? release : a.strike,
+      face: -0.38,
+      ground: 0.24,
+    })
+  ) {
     ctx.save();
-    ctx.scale(s, 1);
-    piece('M-1 -22L12 -26L20 -14L9 -15L4 -7L0 -6Z', '#699052');
-    piece('M0 -22L14 -28L20 -17L13 -22L0 -17Z', brass, 1);
-    line(brass, 2, [0, 0], [8, -6]);
+    ctx.translate(-4, -23);
+    ctx.rotate(0.13 + 0.13 * Math.cos(t * 2.8) + a.walk * 0.4);
+    piece('M-10 -6L7 -5L14 31L6 29L2 35L-6 30L-18 37Z', '#32482f');
+    piece('M-9 1L-3 33L-14 32Z', '#6b943f', 0);
     ctx.restore();
-  }
-  oval(0, -12, 4.5, 5, ink);
-  oval(0, -13, 3, 3.6, leaf);
-  ctx.save();
-  ctx.translate(1, -33);
-  ctx.rotate(0.5 * a.hit - 0.4 * lean + 0.075 * Math.sin(t * 2) + (0.15 * (target.y - e.y)) / range);
-  for (const s of [-1, 1]) {
     ctx.save();
-    ctx.scale(s, 1);
-    ctx.rotate(0.04 * Math.sin(3 * t + s));
-    piece('M3 -6L13 -14L13 -24L17 -19L14 -30L21 -22L20 -15L26 -20L22 -10L7 -3Z', '#d6b280', 1.6);
-    piece('M16 -22Q11 -32 21 -37Q24 -26 16 -22Z', leaf, 1);
+    ctx.translate(0, -6);
+    ctx.scale(1.17, 1.42);
+    boots(a, '#836445', brass);
     ctx.restore();
-  }
-  piece('M-11 -8L-2 -15L11 -9L13 6L3 12L-10 5Z', '#966339', 2.1);
-  piece('M-10 -4L1 -1L12 -5L8 6L1 10L-7 5Z', ink, 0.4);
-  line(leaf, 2.5, [-6, 0], [-2, 1]);
-  line(leaf, 2.5, [6, 1], [10, -1]);
-  piece('M-10 -8L4 -13L11 -8L5 -8L3 7L0 -6Z', brass, 1.1);
-  ctx.restore();
-  if (archer) {
-    ctx.save();
-    ctx.translate(0, -4);
-    ctx.scale(1.22, 1.22);
-    ctx.rotate(-lean + (active ? Math.atan2(target.y - e.y, Math.abs(target.x - e.x)) * 0.49 * draw : 0.3));
-    longbow(a, draw, release, leaf, brass);
-    ctx.restore();
-  } else {
-    const u = 13 + 14 * a.strike - 6 * a.wind,
-      v = -8 + a.bob;
-    const theta = 0.14 + 0.09 * Math.sin(t * 2) + 0.65 * a.wind + 1.44 * a.strike;
-    ctx.save();
-    ctx.translate(u, v);
-    ctx.rotate(theta);
-    line(ink, 5, [0, 22], [0, -46]);
-    line('#ad7540', 2.5, [0, 22], [0, -46]);
-    piece('M-7 -44L0 -65L6 -44L0 -38Z', '#c0dfce', 1.8);
-    piece('M-6 -45L0 -62L0 -42Z', ivory, 0);
-    line(brass, 3, [-5, -39], [5, -39]);
-    ctx.restore();
+    ctx.translate(0, -9 - a.bob);
+    ctx.rotate(lean + a.turn * 0.44 - a.hit * 0.17);
+    piece('M-10 0L-14 -22L0 -27L14 -22L9 1L0 6Z', a.hit > 0.7 ? ivory : '#704338', 2.2);
     for (const s of [-1, 1]) {
-      const palm = [u + s * 9 * Math.sin(theta), v - s * 9 * Math.cos(theta)];
-      const pts = [[s * 9, -18], [s * 13 + 6 * a.strike, -4 + s * 2], palm];
-      line(ink, 9, ...pts);
-      line(s > 0 ? '#ae7646' : '#734635', 5, ...pts);
-      oval(...palm, 3, 3, brass);
+      ctx.save();
+      ctx.scale(s, 1);
+      piece('M-1 -22L12 -26L20 -14L9 -15L4 -7L0 -6Z', '#699052');
+      piece('M0 -22L14 -28L20 -17L13 -22L0 -17Z', brass, 1);
+      line(brass, 2, [0, 0], [8, -6]);
+      ctx.restore();
+    }
+    oval(0, -12, 4.5, 5, ink);
+    oval(0, -13, 3, 3.6, leaf);
+    ctx.save();
+    ctx.translate(1, -33);
+    ctx.rotate(0.5 * a.hit - 0.4 * lean + 0.075 * Math.sin(t * 2) + (0.15 * (target.y - e.y)) / range);
+    for (const s of [-1, 1]) {
+      ctx.save();
+      ctx.scale(s, 1);
+      ctx.rotate(0.04 * Math.sin(3 * t + s));
+      piece('M3 -6L13 -14L13 -24L17 -19L14 -30L21 -22L20 -15L26 -20L22 -10L7 -3Z', '#d6b280', 1.6);
+      piece('M16 -22Q11 -32 21 -37Q24 -26 16 -22Z', leaf, 1);
+      ctx.restore();
+    }
+    piece('M-11 -8L-2 -15L11 -9L13 6L3 12L-10 5Z', '#966339', 2.1);
+    piece('M-10 -4L1 -1L12 -5L8 6L1 10L-7 5Z', ink, 0.4);
+    line(leaf, 2.5, [-6, 0], [-2, 1]);
+    line(leaf, 2.5, [6, 1], [10, -1]);
+    piece('M-10 -8L4 -13L11 -8L5 -8L3 7L0 -6Z', brass, 1.1);
+    ctx.restore();
+    if (archer) {
+      ctx.save();
+      ctx.translate(0, -4);
+      ctx.scale(1.22, 1.22);
+      ctx.rotate(-lean + (active ? Math.atan2(target.y - e.y, Math.abs(target.x - e.x)) * 0.49 * draw : 0.3));
+      longbow(a, draw, release, leaf, brass);
+      ctx.restore();
+    } else {
+      const u = 13 + 14 * a.strike - 6 * a.wind,
+        v = -8 + a.bob;
+      const theta = 0.14 + 0.09 * Math.sin(t * 2) + 0.65 * a.wind + 1.44 * a.strike;
+      ctx.save();
+      ctx.translate(u, v);
+      ctx.rotate(theta);
+      line(ink, 5, [0, 22], [0, -46]);
+      line('#ad7540', 2.5, [0, 22], [0, -46]);
+      piece('M-7 -44L0 -65L6 -44L0 -38Z', '#c0dfce', 1.8);
+      piece('M-6 -45L0 -62L0 -42Z', ivory, 0);
+      line(brass, 3, [-5, -39], [5, -39]);
+      ctx.restore();
+      for (const s of [-1, 1]) {
+        const palm = [u + s * 9 * Math.sin(theta), v - s * 9 * Math.cos(theta)];
+        const pts = [[s * 9, -18], [s * 13 + 6 * a.strike, -4 + s * 2], palm];
+        line(ink, 9, ...pts);
+        line(s > 0 ? '#ae7646' : '#734635', 5, ...pts);
+        oval(...palm, 3, 3, brass);
+      }
     }
   }
   ctx.restore();

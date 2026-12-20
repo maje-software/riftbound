@@ -51,6 +51,9 @@ let day = 1,
 const treeFlames = [],
   places = [];
 const lamps = [];
+export function lightBudget() {
+  bloomsLeft = low ? 26 : 92;
+}
 export function lightsForView(coast = false) {
   const x = cam.x + W * 0.5,
     y = cam.y + H * 0.5;
@@ -123,8 +126,8 @@ function mask(kind) {
   });
 }
 function canopyShadow(tree, y) {
-  const { seed, variant } = canopyInfo(tree);
-  const id = tree.crown ?? variant;
+  const { seed, variant, variety } = canopyInfo(tree);
+  const id = variety ?? tree.crown ?? variant;
   const image = sprite(
     'tree' + id + '_' + (Math.floor(seed * 31) % 5),
     (c) => {
@@ -169,12 +172,33 @@ function spotTexture(colour) {
     96,
   );
 }
+// Accumulate soft additive light in a small transparent buffer. The field, models, HUD,
+// interaction cues and attack markers are always drawn directly at game resolution.
+let radiance, lights;
+function beginLights() {
+  if (!radiance) {
+    radiance = document.createElement('canvas');
+    lights = radiance.getContext('2d');
+  }
+  const width = Math.max(1, Math.ceil(W / 4)),
+    height = Math.max(1, Math.ceil(H / 4));
+  if (width !== radiance.width || height !== radiance.height) {
+    radiance.width = width;
+    radiance.height = height;
+  }
+  lights.setTransform(1, 0, 0, 1, 0, 0);
+  lights.clearRect(0, 0, width, height);
+  lights.globalCompositeOperation = 'lighter';
+  lights.setTransform(width / W, 0, 0, height / H, (-cam.x * width) / W, (-cam.y * height) / H);
+}
+let pooling = false;
 let bloomsLeft = 0;
 export function pool(x, y, rx, ry, c, opacity) {
   if (opacity < 0.012 || bloomsLeft <= 0 || x + rx < cam.x || x - rx > cam.x + W || y + ry < cam.y || y - ry > cam.y + H) return;
   bloomsLeft--;
-  g.globalAlpha = Math.min(1, opacity);
-  g.drawImage(spotTexture(c), x - rx, y - ry, rx * 2, ry * 2);
+  const brush = pooling ? lights : g;
+  brush.globalAlpha = Math.min(1, opacity);
+  brush.drawImage(spotTexture(c), x - rx, y - ry, rx * 2, ry * 2);
 }
 function cast(x, y, w, h, kind, amount = 1) {
   g.save();
@@ -286,6 +310,8 @@ function localSources(coast) {
       pool(p.x, v - 32, 81, 72, '#6eecff', 0.2 * bloom);
       pool(p.x, v, 120, 54, '#7afaff', 0.18 * bloom);
     }
+}
+function projectileLights() {
   let count = 0;
   for (const p of projectiles) {
     if (count >= (low ? 6 : 16)) break;
@@ -299,7 +325,21 @@ function body(p, amount = 1) {
   const r = Math.max(10, Math.min(50, p.r || 16));
   cast(p.x, p.y - heightOf(p) + 9, r * 2, r * 3.4, 'body', amount);
 }
-export function lightLandscape(coast = false) {
+function bodyShadows() {
+  if (!low) {
+    for (const en of enemies) if (en.hp > 0 && Math.abs(en.x - cam.x - W / 2) < W / 2 + 100) body(en, 0.81);
+    for (const p of npcs) body(p, 0.88);
+  }
+  for (const s of slots) body(s.avatar, 1.22);
+}
+export function lightActors() {
+  g.save();
+  bodyShadows();
+  g.globalCompositeOperation = 'lighter';
+  projectileLights();
+  g.restore();
+}
+export function lightLandscape(coast = false, separate = false) {
   const red = worldBloodAmount();
   g.save();
   // Smoothly graded ambient tint, using multiply before the self-luminous pass. The terrain remains visible at midnight.
@@ -316,12 +356,10 @@ export function lightLandscape(coast = false) {
   shade((0.13 * basin + 0.46 * night) * (1 - 0.6 * red), rgb(3));
   g.globalCompositeOperation = 'source-over';
   shade((0.12 * night + 0.09 * basin) * (1 - red), rgb(3));
-  if (!low) {
-    for (const en of enemies) if (en.hp > 0 && Math.abs(en.x - cam.x - W / 2) < W / 2 + 100) body(en, 0.81);
-    for (const p of npcs) body(p, 0.88);
-  }
-  for (const s of slots) body(s.avatar, 1.22);
+  if (!separate) bodyShadows();
   g.globalCompositeOperation = 'lighter';
+  beginLights();
+  pooling = true;
   // Distant roofs and ridges recede into cold, shallow banks of high air.
   if (!low && !coast) {
     const shift = (cam.x * 0.11 + state.time * 2) % 519;
@@ -337,9 +375,15 @@ export function lightLandscape(coast = false) {
     }
   }
   localSources(coast);
+  if (!separate) projectileLights();
   // Cool reflected light remains around feet even in the Shadow Wastes.
   if (night > 0.1 || basin > 0)
     for (const { avatar: a } of slots)
       if (!a.fallT && a.hp > 0 && visible(a, 220)) pool(a.x, a.y - heightOf(a), 220, 155, '#749eea', 0.16 * night + 0.11 * basin);
+  if (pooling) {
+    pooling = false;
+    g.globalAlpha = 1;
+    g.drawImage(radiance, cam.x, cam.y, W, H);
+  }
   g.restore();
 }

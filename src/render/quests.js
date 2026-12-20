@@ -1,9 +1,11 @@
 // The people on the map with the signs over their heads, things to pick up for a task, the mounts under the players.
+import { prepareTack } from './outriders.js';
+import { trialEnabled } from '../ui/modelTrial.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { line, oval, paintHorse, shape } from './horses.js';
 import { drawPerson } from './people.js';
 import { label } from './war.js';
-import { player, state } from '../core/state.js';
+import { curSlot, player, state } from '../core/state.js';
 import { FAITHS } from '../player/faith.js';
 import { MOUNTS } from '../player/mounts.js';
 import { thingsHere } from '../quests/journey.js';
@@ -156,7 +158,7 @@ export function drawMount() {
   if (!m) return;
   ctx.save();
   ctx.translate(player.x, player.y);
-  oval(0, 19, 30, 8, '#0007');
+  if (!trialEnabled) oval(0, 19, 30, 8, '#0007');
   if (m.look === 'saint') {
     const g = ctx.createRadialGradient(0, -8, 6, 0, -8, 92);
     g.addColorStop(0, '#fff0a866');
@@ -165,7 +167,8 @@ export function drawMount() {
     ctx.fillRect(-92, -100, 184, 184);
   }
   ctx.lineCap = ctx.lineJoin = 'round';
-  const s = m.look === 'saint' || m.look === 'bear' ? 1.18 : 1.05;
+  const large = m.look === 'saint' || m.look === 'bear';
+  const s = trialEnabled ? (large ? 1.26 : 1.18) : large ? 1.18 : 1.05;
   ctx.scale(Math.cos(player.face) < 0 ? -s : s, s);
   const gait = Math.min(1, player.walkBlend || 0),
     phase = (player.walkCycle || 0) * (m.look === 'bear' || m.look === 'cow' ? 0.38 : 0.5),
@@ -174,12 +177,18 @@ export function drawMount() {
     hop = Math.sin(settle * Math.PI);
   ctx.translate(-11 * (1 - settle) ** 2, -hop * 2);
   ctx.globalAlpha *= 0.42 + 0.58 * Math.min(1, settle * 3);
-  const rise = paintHorse(m.look, state.time, gait, false, phase);
-  RIDER_UP += s * rise * 0.8 + 7 * hop - 16 * (1 - settle) ** 2;
+  const rise = paintHorse(m.look, state.time, gait, false, phase, Math.sin(player.face) * gait);
+  if (trialEnabled) {
+    // The lit model's origin is at its boot soles. Pitch over the saddle, tucking legs around the blanket.
+    const robe = player.classId === 'necromancer' ? 4 : 0;
+    RIDER_UP = (large ? 14 : 12) + robe + s * rise + 8 * hop - 11 * (1 - settle) ** 2;
+  } else RIDER_UP += s * rise * 0.8 + 7 * hop - 16 * (1 - settle) ** 2;
   ctx.restore();
 }
 export function drawMounting() {
   if (!(player.mounting > 0)) return;
+  const look = MOUNTS[curSlot?.progress?.stable?.use]?.look;
+  if (look) prepareTack(look);
   arrivals.set(player, state.time + player.mounting);
   const p = Math.max(0, 1 - player.mounting / 1.1),
     arc = p * Math.PI * 2;

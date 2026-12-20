@@ -1,29 +1,29 @@
 // The Verdant Covenant: scene, enemies, portal.
+import { vaultDoor } from '../render/vaultDoors.js';
 import { heightOf } from '../combat/altitude.js';
 import { projectLandscape } from '../render/hills.js';
 import { clamp } from '../core/math.js';
-import {
-  asPlayer,
-  damageNumbers,
-  enemyShots,
-  localSlot,
-  particles,
-  pickups,
-  player,
-  projectiles,
-  slots,
-  state,
-} from '../core/state.js';
+import { damageNumbers, enemyShots, localSlot, particles, pickups, player, projectiles, state } from '../core/state.js';
 import { dungeon, dungeonInside, dungeonRooms, dungeonStart } from './dungeon.js';
 import { lootItems } from '../items/loot.js';
 import { drawAbilityFx, drawAfflictions, drawMinions, drawZones } from '../render/abilities.js';
 import { H, W, cam, ctx } from '../render/canvas.js';
-import { drawClassShot, drawOrigin, drawPlayerOverlay, originPoly } from '../render/players.js';
+import { drawParty } from '../render/actors.js';
+import { drawClassShot, originPoly } from '../render/players.js';
 import { enemies } from '../world/map.js';
 import { groveFloor, groveLandmarks, setGroves } from './covenant.draw.js';
 import { drawNatureMob } from './wardens.draw.js';
 
 export function drawPortal(x, y, exit = false) {
+  if (vaultDoor(ctx, 'verdant', x, y, state.time)) {
+    ctx.save();
+    ctx.font = 'bold 11px Georgia';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#c6efba';
+    ctx.fillText(exit ? 'RETURN PORTAL' : 'THE VERDANT COVENANT', x, y + 40);
+    ctx.restore();
+    return;
+  }
   ctx.save();
   ctx.translate(x, y);
   ctx.fillStyle = '#061d14';
@@ -97,15 +97,8 @@ export function drawDungeonScene() {
       drawAfflictions(e);
       ctx.restore();
     }
-  for (const s of slots)
-    if (dungeonInside(s.avatar.x, s.avatar.y))
-      asPlayer(s, () => {
-        ctx.save();
-        ctx.translate(0, -heightOf(s.avatar));
-        drawOrigin();
-        drawPlayerOverlay(s);
-        ctx.restore();
-      });
+  // Use the same animation layers as outdoor combat, including both sworn companions and Blood Eclipse.
+  drawParty(false, dungeonInside);
   drawZones(dungeonInside);
   drawMinions(dungeonInside);
   drawAbilityFx(dungeonInside);

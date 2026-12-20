@@ -1,4 +1,5 @@
 // The war: strongholds, banners, soldiers; and the travellers on the roads.
+import { paintFieldActor } from './procession.js';
 import { motion, piece, boots, longbow, weapon, ink, ivory } from './foeRig.js';
 import { traveller } from './wayfarers.js';
 import { atSea } from '../world/relief.js';
@@ -150,77 +151,90 @@ export function drawSoldier(e) {
   ctx.beginPath();
   ctx.ellipse(0, 11 * size, 17 * size, 7 * size, 0, 0, 6.283);
   ctx.stroke();
-  ctx.scale(a.facing * size, size);
-  ctx.lineJoin = ctx.lineCap = 'round';
-  boots(a, plate, f.color);
-  ctx.translate(3 * a.strike - 2 * a.wind - 3 * a.hit + a.sway, -a.bob - 2 * a.hit + 2.2 * a.stagger);
-  ctx.rotate(-0.15 * a.hit + 0.12 * a.strike - 0.08 * a.wind + a.turn);
-  if (captain) {
-    ctx.save();
-    ctx.translate(-3, -13);
-    ctx.rotate(0.16 * Math.sin(a.tide * 3.6) + a.walk * 0.22 + 0.16 * a.sway + 0.22 * a.strike);
-    piece('M-5 1Q-9 14 -22 21L-13 20L-14 25L3 19L5 4Z', f.cloth);
-    piece('M-5 3L-17 19L-10 17L-2 8L-8 21L2 17Z', f.dark, 0);
-    line(highlight, 1.2, [-12, 22], [2, 17]);
-    ctx.restore();
-  }
-  piece('M-10 -13L9 -13L8 -3L11 4L2 8L-9 5Z', f.cloth);
-  piece('M-10 -12L0 -14L10 -12L6 -2L0 1L-8 -3Z', archer ? f.dark : plate);
-  piece('M-8 -11L-1 -11L2 -3L-5 -5Z', archer ? f.cloth : shine, 0);
-  line(ink, 3.3, [-8, -1], [8, -1]);
-  piece('M-2 -2L3 -3L4 1L-1 2Z', f.color, 0.9);
-  if (!archer) weapon(a, f.color, false);
-  ctx.save();
-  ctx.translate(1, -18 + 0.55 * a.breath);
-  ctx.rotate(0.13 * a.strike - 0.6 * a.turn + 0.055 * Math.sin(a.tide * 1.58) * (1 - a.walk));
-  if (archer) {
-    piece('M-10 7Q-13 -8 0 -13Q12 -8 10 7L3 11Z', f.cloth);
-    piece('M-9 -2L-6 -7L0 -12L7 -7L0 -9Z', f.color, 0);
-    piece('M-5 -1L1 -6L8 -2L7 4L2 8L-4 4Z', ink, 1.1);
-    piece('M-6 2L8 3L4 9L-6 6Z', f.dark, 0);
-    line(shine, 1.35, [-2, -1], [1, 0]);
-    line(shine, 1.35, [4, 0], [6, -1]);
-  } else {
-    ctx.save();
-    ctx.translate(-2, -9);
-    ctx.rotate(0.1 * a.breath + 0.16 * a.walk - 0.26 * a.sway + 0.18 * a.hit);
-    piece(dawn ? 'M0 3Q-3 -6 -17 -3Q-8 -13 4 -4L4 3Z' : 'M1 3L-15 -10L-10 -3L-16 -4Q-10 3 1 4Z', f.cloth);
-    piece('M-11 -6L-5 -7L2 -3L0 -2Z', f.color, 0);
-    ctx.restore();
-    piece('M-9 0Q-11 -12 1 -11Q11 -11 10 1L7 8L1 10L-7 6Z', captain ? f.color : plate);
-    piece('M-7 -4Q-4 -11 3 -10L-1 -7Z M-7 0L-3 1L-4 6L-7 4Z', shine, 0);
-    piece('M-5 -2L3 0L10 -2L8 2L4 3L3 8L1 3L-4 2Z', ink, 0);
-    piece('M-8 -4L1 -5L2 -9L4 -5L10 -5L10 -2L2 -1L-7 -2Z', f.color, 1);
-    line(highlight, 1.1, [-2, 0.2], [1, 1]);
-    line(highlight, 1.1, [5, 1], [8, 0.4]);
+  const lit = paintFieldActor(
+    ctx,
+    e,
+    e.side + e.role,
+    a,
+    e.face,
+    size,
+    11 * size,
+    archer ? (e.cool > 0 ? Math.max(0, 1 - e.cool / 0.58) : 0) : a.wind,
+    archer ? release : a.strike,
+  );
+  if (!lit) {
+    ctx.scale(a.facing * size, size);
+    ctx.lineJoin = ctx.lineCap = 'round';
+    boots(a, plate, f.color);
+    ctx.translate(3 * a.strike - 2 * a.wind - 3 * a.hit + a.sway, -a.bob - 2 * a.hit + 2.2 * a.stagger);
+    ctx.rotate(-0.15 * a.hit + 0.12 * a.strike - 0.08 * a.wind + a.turn);
     if (captain) {
-      piece(
-        dawn ? 'M-9 -4L-11 -13L-2 -8L2 -15L6 -9L11 -13L9 -4Z' : 'M-10 -4Q-17 -13 -11 -19Q-12 -10 0 -8Q10 -10 11 -16L10 -4Z',
-        highlight,
-      );
-      piece('M-2 -6L1 -10L5 -6L1 -2Z', f.cloth, 1);
+      ctx.save();
+      ctx.translate(-3, -13);
+      ctx.rotate(0.16 * Math.sin(a.tide * 3.6) + a.walk * 0.22 + 0.16 * a.sway + 0.22 * a.strike);
+      piece('M-5 1Q-9 14 -22 21L-13 20L-14 25L3 19L5 4Z', f.cloth);
+      piece('M-5 3L-17 19L-10 17L-2 8L-8 21L2 17Z', f.dark, 0);
+      line(highlight, 1.2, [-12, 22], [2, 17]);
+      ctx.restore();
+    }
+    piece('M-10 -13L9 -13L8 -3L11 4L2 8L-9 5Z', f.cloth);
+    piece('M-10 -12L0 -14L10 -12L6 -2L0 1L-8 -3Z', archer ? f.dark : plate);
+    piece('M-8 -11L-1 -11L2 -3L-5 -5Z', archer ? f.cloth : shine, 0);
+    line(ink, 3.3, [-8, -1], [8, -1]);
+    piece('M-2 -2L3 -3L4 1L-1 2Z', f.color, 0.9);
+    if (!archer) weapon(a, f.color, false);
+    ctx.save();
+    ctx.translate(1, -18 + 0.55 * a.breath);
+    ctx.rotate(0.13 * a.strike - 0.6 * a.turn + 0.055 * Math.sin(a.tide * 1.58) * (1 - a.walk));
+    if (archer) {
+      piece('M-10 7Q-13 -8 0 -13Q12 -8 10 7L3 11Z', f.cloth);
+      piece('M-9 -2L-6 -7L0 -12L7 -7L0 -9Z', f.color, 0);
+      piece('M-5 -1L1 -6L8 -2L7 4L2 8L-4 4Z', ink, 1.1);
+      piece('M-6 2L8 3L4 9L-6 6Z', f.dark, 0);
+      line(shine, 1.35, [-2, -1], [1, 0]);
+      line(shine, 1.35, [4, 0], [6, -1]);
+    } else {
+      ctx.save();
+      ctx.translate(-2, -9);
+      ctx.rotate(0.1 * a.breath + 0.16 * a.walk - 0.26 * a.sway + 0.18 * a.hit);
+      piece(dawn ? 'M0 3Q-3 -6 -17 -3Q-8 -13 4 -4L4 3Z' : 'M1 3L-15 -10L-10 -3L-16 -4Q-10 3 1 4Z', f.cloth);
+      piece('M-11 -6L-5 -7L2 -3L0 -2Z', f.color, 0);
+      ctx.restore();
+      piece('M-9 0Q-11 -12 1 -11Q11 -11 10 1L7 8L1 10L-7 6Z', captain ? f.color : plate);
+      piece('M-7 -4Q-4 -11 3 -10L-1 -7Z M-7 0L-3 1L-4 6L-7 4Z', shine, 0);
+      piece('M-5 -2L3 0L10 -2L8 2L4 3L3 8L1 3L-4 2Z', ink, 0);
+      piece('M-8 -4L1 -5L2 -9L4 -5L10 -5L10 -2L2 -1L-7 -2Z', f.color, 1);
+      line(highlight, 1.1, [-2, 0.2], [1, 1]);
+      line(highlight, 1.1, [5, 1], [8, 0.4]);
+      if (captain) {
+        piece(
+          dawn ? 'M-9 -4L-11 -13L-2 -8L2 -15L6 -9L11 -13L9 -4Z' : 'M-10 -4Q-17 -13 -11 -19Q-12 -10 0 -8Q10 -10 11 -16L10 -4Z',
+          highlight,
+        );
+        piece('M-2 -6L1 -10L5 -6L1 -2Z', f.cloth, 1);
+      }
+    }
+    ctx.restore();
+    piece('M-16 -8Q-16 -15 -8 -15L-4 -9L-11 -5Z', e.hit > 0.08 ? ivory : plate);
+    piece('M-15 -9Q-13 -15 -8 -14L-10 -12Z', shine, 0);
+    if (archer) longbow(a, e.cool > 0 ? Math.max(0, 1 - e.cool / 0.58) : 0, release, highlight, f.color);
+    else {
+      ctx.save();
+      const grip = [-10 + 3 * a.wind - 3 * a.strike - 1.7 * a.sway, -2 + 0.8 * a.breath - 4 * a.hit + 1.4 * a.sway];
+      line(ink, 7, [-8, -11], [-12, -7], grip);
+      line(plate, 4, [-8, -11], [-12, -7], grip);
+      ctx.translate(...grip);
+      ctx.rotate(-0.1 + 0.28 * a.wind + 0.19 * a.sway + 0.28 * a.hit);
+      piece(dawn ? 'M-9 -6L0 -10L9 -6L7 6L0 11L-8 6Z' : 'M-8 -9L0 -6L8 -9Q10 3 0 12Q-9 3 -8 -9Z', f.color);
+      piece('M-6 -5L0 -6L6 -5L5 4L0 8L-5 4Z', f.dark, 0.8);
+      if (dawn) piece('M0 -6L2 -2L6 0L2 2L0 6L-2 2L-6 0L-2 -2Z', highlight, 0);
+      else piece('M3 -4Q-4 0 4 3Q-3 7 -4 0Q-4 -5 3 -4Z', highlight, 0);
+      ctx.restore();
     }
   }
   ctx.restore();
-  piece('M-16 -8Q-16 -15 -8 -15L-4 -9L-11 -5Z', e.hit > 0.08 ? ivory : plate);
-  piece('M-15 -9Q-13 -15 -8 -14L-10 -12Z', shine, 0);
-  if (archer) longbow(a, e.cool > 0 ? Math.max(0, 1 - e.cool / 0.58) : 0, release, highlight, f.color);
-  else {
-    ctx.save();
-    const grip = [-10 + 3 * a.wind - 3 * a.strike - 1.7 * a.sway, -2 + 0.8 * a.breath - 4 * a.hit + 1.4 * a.sway];
-    line(ink, 7, [-8, -11], [-12, -7], grip);
-    line(plate, 4, [-8, -11], [-12, -7], grip);
-    ctx.translate(...grip);
-    ctx.rotate(-0.1 + 0.28 * a.wind + 0.19 * a.sway + 0.28 * a.hit);
-    piece(dawn ? 'M-9 -6L0 -10L9 -6L7 6L0 11L-8 6Z' : 'M-8 -9L0 -6L8 -9Q10 3 0 12Q-9 3 -8 -9Z', f.color);
-    piece('M-6 -5L0 -6L6 -5L5 4L0 8L-5 4Z', f.dark, 0.8);
-    if (dawn) piece('M0 -6L2 -2L6 0L2 2L0 6L-2 2L-6 0L-2 -2Z', highlight, 0);
-    else piece('M3 -4Q-4 0 4 3Q-3 7 -4 0Q-4 -5 3 -4Z', highlight, 0);
-    ctx.restore();
-  }
-  ctx.restore();
   const w = e.r * 2,
-    top = e.y - 43 * size;
+    top = e.y - (lit ? (captain ? 51 : 47) : 43) * size;
   if (e.hp < e.max || captain) {
     ctx.fillStyle = '#12101bcc';
     ctx.fillRect(e.x - e.r, top, w, 4);

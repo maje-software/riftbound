@@ -101,10 +101,10 @@ export function contact(g, e) {
   g.save();
   g.translate(e.x, e.y - r * 0.28);
   g.globalAlpha *= 1 - u * u;
-  for (let k = 0; k < 6; k++) {
-    const a = (k * tau) / 6 + (e.hx || e.x) * 0.123,
-      dist = r * (0.4 + u) + 4;
-    fleck(g, Math.cos(a) * dist, Math.sin(a) * dist, 3 + 6 * (1 - u), k % 2 ? ice : '#ffd174', a);
+  for (let k = 0; k < 5; k++) {
+    const a = k * 2.4 + (e.hx || e.x) * 0.123;
+    const dist = (r + 9) * (0.85 + 0.28 * Math.sin(4 * k + e.y)) * (1 - (1 - u) ** 2) + 5;
+    fleck(g, Math.cos(a) * dist, Math.sin(a) * dist + u * u * 9, 2 + 5 * (1 - u), k % 2 ? ice : '#ffd174', a + u * 0.22);
   }
   if (u < 0.55) glimmer(g, 0, 0, 14 * (1 - u), '#ffdf91');
   g.restore();
@@ -120,30 +120,65 @@ export function fallingStone(g, x, y, k, r) {
     g.arc(0, 0, r * 0.92, a, a + 0.4);
     g.stroke();
   }
+  // The plume points along the descent vector. Thin, bright cores lag less than
+  // the broad red wake. Rock facets rotate independently of the moving fire.
   g.translate(x, y);
-  for (let i = -2; i <= 2; i++) {
-    const off = i * 8,
-      dy = -170 + Math.abs(i) * 28 + 14 * Math.sin(k * 33 + i);
-    filament(g, i % 2 ? '#fd7329ad' : '#ffc145b8', 14, off, 0, off - 28, -65, off + dy * 0.42, dy);
-    glimmer(g, off + dy * 0.43, dy, 5, '#ffea9b');
+  g.rotate(-Math.atan2(260, 560));
+  const tail = 92 + 77 * k;
+  for (let j = 0; j < 7; j++) {
+    const u = (j - 3) / 3;
+    const at = u * 20;
+    const root = at * 1.24;
+    const drift = Math.sin(j * 2.3 + k * 17) * 11;
+    const h = (tail + Math.sin(j * 2 + k * 14) * 16) * (1 - u * u * 0.53);
+    const c = j % 2 ? '#f27629a4' : '#aa3518ac';
+    g.beginPath();
+    g.moveTo(at - 7, 11);
+    g.bezierCurveTo(at - 17, -32, root + drift + 10, -h * 0.76, root + drift, -h);
+    g.quadraticCurveTo(root + drift - 6, -h * 0.48, at + 14, 7);
+    g.fillStyle = c;
+    g.fill();
+    fleck(g, root + drift, -h - 9, (1 + Math.sin(k * 31 - j)) * 3.2, '#ffcf79', 1.58);
   }
-  g.rotate(k * 5);
-  g.fillStyle = '#762c29';
-  g.strokeStyle = '#ffbf63';
-  g.lineWidth = 3;
-  g.beginPath();
+  for (let j = -1; j <= 1; j++) {
+    const h = 56 + Math.sin(k * 27 + j * 1.87) * 14;
+    g.beginPath();
+    g.moveTo(-17 + j * 9, 1);
+    g.quadraticCurveTo(j * 25, -34, j * 15, -h);
+    g.quadraticCurveTo(j * 12, -26, 17 + j * 9, 4);
+    g.fillStyle = '#ffce79b8';
+    g.fill();
+  }
+  g.rotate(k * 4.75);
+  const corners = [];
   for (let i = 0; i < 9; i++) {
     const a = (i * tau) / 9,
-      d = i % 2 ? 26 : 21;
-    g.lineTo(d * Math.cos(a), d * Math.sin(a));
+      d = 24 + Math.sin(i * 2.4) * 3.3;
+    corners.push([d * Math.cos(a), d * Math.sin(a)]);
   }
+  const core = [5, 3];
+  const facets = ['#653125', '#8b3925', '#4e2923', '#3f2427', '#72372c', '#563029', '#902f21', '#2b2027', '#553029'];
+  g.beginPath();
+  for (const q of corners) g.lineTo(...q);
   g.closePath();
+  g.fillStyle = '#ec6128';
   g.fill();
+  g.strokeStyle = '#ffb258';
+  g.lineWidth = 3;
   g.stroke();
-  for (let j = 0; j < 4; j++) {
-    g.rotate(1.61);
-    filament(g, '#fa6630', 4, -12, 19, -8, 10, 1, 6);
-    fleck(g, -13, 5, 9, '#e4472b', 0.4);
+  for (let i = 0; i < 9; i++) {
+    const [x, y] = corners[i],
+      [x1, y1] = corners[(i + 1) % 9];
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x1, y1);
+    g.lineTo(x1 * 0.46 + 1.75, y1 * 0.62);
+    g.lineTo(core[0] + Math.sin(i) * 1.8, core[1]);
+    g.lineTo(x * 0.52 + 1, y * 0.54);
+    g.closePath();
+    g.fillStyle = facets[i];
+    g.fill();
+    if (i % 3 === 1) filament(g, '#ffad55', 1.25, x, y, x * 0.51, y * 0.51, core[0], core[1]);
   }
   g.restore();
 }
@@ -159,7 +194,7 @@ export function ultimateMark(g, f, u, rad) {
     blood = key === ultimates.hemomancer[3];
   if (!(spikes || wings || icy || fangs || shade || blood)) return false;
   g.save();
-  g.globalAlpha *= 0.83;
+  g.globalAlpha *= 0.75;
   if (spikes) {
     for (let i = 0; i < 12; i++) {
       g.rotate(tau / 12);
@@ -175,7 +210,10 @@ export function ultimateMark(g, f, u, rad) {
       g.strokeStyle = '#ffcd72';
       g.lineWidth = 2.5;
       g.stroke();
-      fleck(g, rad * 0.68, -17 * Math.sin(u * Math.PI), 10, key, 0.65 * i);
+      const v = Math.sin(u * Math.PI);
+      const lift = (8 + 16 * Math.cos(2.4 * i)) * v;
+      fleck(g, rad * 0.68, lift, 10, key, 0.65 * i + u);
+      fleck(g, rad * 0.56, lift * 1.64, 5, '#ffe09d', 0.65 * i + u * 3);
     }
   } else if (wings) {
     for (let j = 0; j < 8; j++) {
@@ -193,7 +231,7 @@ export function ultimateMark(g, f, u, rad) {
       g.beginPath();
       g.ellipse(0, 0, rad * 0.69, rad * 0.22, 0, 0, tau);
       g.stroke();
-      const a = u * 9;
+      const a = u * 9 + j * 1.47;
       glimmer(g, Math.cos(a) * rad * 0.69, Math.sin(a) * rad * 0.22, 14, ice);
     }
   } else if (shade) {
@@ -207,7 +245,7 @@ export function ultimateMark(g, f, u, rad) {
       g.beginPath();
       g.arc(0, 0, r, -0.92, 0);
       g.arc(0, 0, r * 0.87, 0, -0.61, true);
-      g.fillStyle = '#933bffbd';
+      g.fillStyle = '#72469aab';
       g.fill();
       g.beginPath();
       g.arc(0, 0, r, -0.69, 0);

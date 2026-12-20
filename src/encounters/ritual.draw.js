@@ -1,4 +1,5 @@
 // N'Zhaloth: drawing.
+import { basrelief } from '../render/onyx.js';
 import { abyssal } from '../render/abyssal.js';
 import { clamp } from '../core/math.js';
 import { state } from '../core/state.js';
@@ -11,6 +12,11 @@ export function drawRitualGround() {
   if (ritual.state === 'hunting' && Math.hypot(player.x - sealSite.x, player.y - sealSite.y) < 1800) {
     ctx.save();
     ctx.translate(sealSite.x, sealSite.y);
+    basrelief(ctx, 'censer', 0, 12, 145);
+    for (let i = 0; i < 7; i++) {
+      const a = (i * 6.283) / 7;
+      basrelief(ctx, 'pillar', Math.sin(a) * 141, Math.cos(a) * 135, 23 + (i % 3) * 13);
+    }
     if (ritual.awake) {
       ctx.beginPath();
       ctx.arc(0, 0, 620, 0, Math.PI * 2);

@@ -1,4 +1,6 @@
 // Instrument recipes for weapon contacts, casting, footsteps and breaking scenery. One cached PCM source per cue.
+import { trialEnabled } from '../ui/modelTrial.js';
+import { playDuel } from './duelSounds.js';
 import { stepKey, makeStep, stepLevel, caveReturn } from './steps.js';
 const rate = 24000;
 const tau = Math.PI * 2;
@@ -805,6 +807,23 @@ export function prepareFoley(audio, classId) {
   requestIdleCallback(prepare);
 }
 
+// Use the original spatial bus, voice budget, terrain effects and cooldowns in both modes.
+function comparisonSound(name, e) {
+  if (!trialEnabled) return;
+  if (e.kind === 'stalker' && name === 'enemyHit') return 'bite';
+  if (e.kind === 'stalker' && e.fallen && name === 'impact') return 'down';
+  if (e.parry) return 'parry';
+  if (e.classId === 'ranger') {
+    if (name === 'draw') return 'draw';
+    if (name === 'release') return 'loose';
+    if (name === 'impact' && e.weapon === 'bow') return 'pierce';
+  }
+  if (e.classId === 'warrior' && e.weapon === 'sword') {
+    if (name === 'swing') return e.finisher ? 'heavy' : 'swing';
+    if (name === 'impact') return 'clang';
+  }
+}
+
 // True includes intentionally culled sounds. A false return leaves music, UI and scripted cues to audio.js.
 export function playFoley(audio, name, e = {}, listener = {}, available = 40, remote = false) {
   const key = cue(name, e);
@@ -821,13 +840,16 @@ export function playFoley(audio, name, e = {}, listener = {}, available = 40, re
   const budget = name === 'footstep' || name === 'crackle' || dist > 600 ? 8 : interval[name] ? 12 : remote ? 14 : 16;
   if (mix.active >= Math.min(available, budget) || now - (mix.last.get(channel) ?? -1) < (interval[name] || 0.025)) return true;
   mix.last.set(channel, now);
-  const buffer = clip(ac, mix, key);
-  const src = ac.createBufferSource(),
+  const sampleName = comparisonSound(name, e);
+  const src = sampleName ? ac.createGain() : ac.createBufferSource(),
     gain = ac.createGain();
-  src.buffer = buffer;
   const step = name === 'footstep';
   const tune = step ? (e.side < 0 ? 0.977 : 1.023) : e.finisher ? 0.91 : 1;
-  src.playbackRate.value = tune + (Math.random() - 0.5) * (step ? 0.09 : 0.117);
+  const rate = tune + (Math.random() - 0.5) * (step ? 0.09 : 0.117);
+  if (!sampleName) {
+    src.buffer = clip(ac, mix, key);
+    src.playbackRate.value = rate;
+  }
   const level = step ? stepLevel(e) : e.crit || e.finisher ? 0.93 : volume[name] || 0.79;
   const distanceGain = 1 - Math.max(0, dist - 90) / 960;
   gain.gain.value = level * distanceGain * distanceGain * (0.92 + Math.random() * 0.14);
@@ -844,12 +866,18 @@ export function playFoley(audio, name, e = {}, listener = {}, available = 40, re
   }
   node.connect(gain).connect(mix.input);
   if (step && e.cave) gain.connect((mix.cave ??= caveReturn(ac, mix.input)));
+  const source = sampleName ? playDuel(ac, src, sampleName, now, 1, rate) : src;
+  if (!source) {
+    src.disconnect();
+    gain.disconnect();
+    return true;
+  }
   mix.active++;
-  src.onended = () => {
+  source.addEventListener('ended', () => {
     src.disconnect();
     gain.disconnect();
     mix.active--;
-  };
-  src.start();
+  }, { once: true });
+  if (!sampleName) src.start();
   return true;
 }

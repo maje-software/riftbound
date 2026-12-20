@@ -1,4 +1,5 @@
 // How the people look: the little figure on the map and the big talking portrait in a conversation. Who they are: quests/cast/.
+import { easternKeeper, drawKeeper } from './easternKeepers.js';
 import { trade, occupation } from './bestiary.js';
 import { state, player } from '../core/state.js';
 import { isNight } from '../world/day.js';
@@ -137,7 +138,9 @@ export function drawPerson(n, mark = '') {
   }
   if (n.ghost) ctx.globalAlpha = 0.6 + 0.15 * Math.sin(t * 2);
   oval(ctx, 0, 11, 13, 5, '#0006');
-  if (l.face === 'cow') {
+  const eastern = easternKeeper(n,l);
+  if (eastern) drawKeeper(ctx, n, t, visitor, watch);
+  else if (l.face === 'cow') {
     drawCowFolk(l, bob, t, watch);
   } else {
     const wind = Math.sin(n.y + t * 2.5) * 3;
@@ -279,10 +282,11 @@ export function drawPerson(n, mark = '') {
   ctx.lineWidth = 3;
   ctx.strokeStyle = '#0d0f14bb';
   ctx.fillStyle = n.vendor ? '#f5ce70' : '#f0e2c0';
-  ctx.strokeText(n.name, 0, -36);
-  ctx.fillText(n.name, 0, -36);
+  const label = eastern ? -53 : -36;
+  ctx.strokeText(n.name, 0, label);
+  ctx.fillText(n.name, 0, label);
   if (mark) {
-    const y = -54 + Math.sin(t * 3) * 3;
+    const y = label - 18 + Math.sin(t * 3) * 3;
     ctx.font = 'bold 26px Georgia';
     ctx.lineWidth = 5;
     ctx.strokeStyle = '#2a1a06';
@@ -410,7 +414,8 @@ export function paintPortrait(g, p, t, mouth, w, h) {
   g.translate(w / 2, h * 0.56);
   g.scale(s, s);
   g.lineJoin = g.lineCap = 'round';
-  if (l.face === 'cow') paintCow(g, t, mouth, nod, blink, l);
+  if (easternKeeper(p,l)) drawKeeper(g, p, t, 1, 0, true, mouth);
+  else if (l.face === 'cow') paintCow(g, t, mouth, nod, blink, l);
   else {
     if (l.style === 'long' || l.style === 'wild') {
       oval(g, 0, 8 + nod, l.style === 'wild' ? 58 : 50, 66, l.hair);

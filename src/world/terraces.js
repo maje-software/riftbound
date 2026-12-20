@@ -118,7 +118,7 @@ bench('Wisp Heights', 51020, 30480, 1823, 2671, 117, -21, -28);
 
 // Inland salt pans, sandstone tables and the chalk peninsulas.
 bench('Shard Table', 56900, 9760, 2974, 2503, 109, 14, 166);
-bench('Sun Lens', 57200, 9060, 1747, 857, 148, -42, 130, 267);
+bench('Sun Lens', 57200, 9060, 2220, 857, 148, -42, 130, 267);
 bench('Salt Mirrors', 55700, 16440, 3024, 1525, 14, -21, 117, 423);
 bench('Ochre Rise', 56660, 21980, 2923, 2688, 97, 7, 188);
 bench('The Split Mesa', 58240, 22840, 1140, 1080, 147, -17, 112, 275);
@@ -173,7 +173,8 @@ bench('Sleepy Moss', 46520, 16330, 901, 778, 134, -15, 42);
 bench('Pore Lake', 52150, 13780, 707, 980, 12, -8, 168);
 bench('Orange Bracket', 48750, 32020, 677, 943, 144, 23, 28);
 bench('Mirror Falls', 56000, 11710, 483, 876, 22, -21, 32);
-bench('Sundown Perch', 58100, 17860, 886, 540, 137, 8, -154);
+// In the standalone trial, keep the Mirror court level and its encircling ledge just to the north.
+bench('Sundown Perch', 58100, 17400, 886, 540, 137, 8, -154);
 bench('Salt Chalice', 57450, 29310, 687, 543, 125, 20, 74);
 bench('The Graven Peak', 63520, 13290, 663, 1050, 135, -25, 40);
 bench('Dusty Shoulder', 67600, 26340, 613, 993, 141, -36, 176);

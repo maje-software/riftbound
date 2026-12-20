@@ -47,7 +47,7 @@ export function resumeSeed() {
   return readSlot()?.seed ?? null;
 }
 export function restoreSavedCampaign() {
-  if (!NET_PARAMS.has('resume') || NET.role === 'guest') return;
+  if (globalThis.__eastTest || !NET_PARAMS.has('resume') || NET.role === 'guest') return;
   try {
     const d = readSlot();
     if (!d || d.seed !== worldSeed) throw Error('Invalid campaign');
@@ -153,6 +153,7 @@ export function restoreSavedCampaign() {
 
 // Runs once at startup, called by main.js.
 export function setupCampaign() {
+  if (globalThis.__eastTest) return;
   observeSlot();
   const flush = () => {
     if ((state.started || document.getElementById('overlay').classList.contains('paused')) && NET.role !== 'guest' && !manualMode)

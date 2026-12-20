@@ -41,6 +41,17 @@ Decisions that are easy to undo by mistake:
 
 | Task | File(s) in `src/` |
 |---|---|
+| Campaign heroes, worker pose dispatch and race features | `render/campaignPose.js`, `render/lineage.js` |
+| Mage, Shadowstalker, Hemomancer models and motion | `render/adepts.js`, `render/adeptArms.js`, `render/adeptCraft.js`, `render/adeptVisage.js` |
+| Residents, wildlife, realm creatures and armies | `render/packBeasts.js`, `render/warbands.js`, `render/nightBrood.js` |
+| Combat tracks and lit ability effects | `render/spellwork.js` |
+| Seeded terrain rendering and river plates | `render/riverbed.js`, `render/traverse.js` |
+| Landscape species, biome props and architectural sprites | `render/silva.js`, `render/silvaAssets.js`, `render/masonry.js`, `render/masonryData.js` |
+| Lit models and classic comparison toggle | `render/carve.js`, `render/forgedHeroes.js`, `render/lunarRanger.js`, `render/gloamWolf.js`, `render/foxFire.js`, `render/woodWolf.js`, `render/forgeArt.js`, `audio/duelSounds.js`, `ui/modelTrial.js` |
+| Eastern provinces and optional solo playtest travel | `ui/eastStart.js`, `ui/eastTravel.js`, `world/eastRoad.js`, `render/eastAssets.js`, `render/eastGround.js`, `render/easternCourt.js` |
+| Campaign pose renderer and prepared summon animations | `render/cantor.js`, `render/cantor.worker.js`, `render/cantorFrame.js`, `render/burialFrames.js`, `render/procession.worker.js` |
+| Eastern characters and animated enemies | `render/easternArms.js`, `render/easternKeepers.js`, `render/procession.js` |
+| Black Altar models and materials | `render/graveCaller.js`, `render/graveCraft.js`, `render/nullSovereign.js`, `render/ossuary.js`, `render/relic.js`, `render/reliquary.js`, `render/vespers.js`, `audio/deathAudio.js` |
 | Shore sounds and wave sets | `audio/surf.js` |
 | Low flight, wing rescue, chasm death, fragile crossings and natural hazards | `world/air.js`, `world/faults.js`, `player/precipice.js`, `player/flight.js`, `render/flight.js`, `render/chasms.js` |
 | Pale Run sea channel, coastal water and ruins | `world/sound.js`, `world/continent.js`, `render/littoral.js`, `render/tidewater.js` |
@@ -171,7 +182,7 @@ Decisions that are easy to undo by mistake:
 | Combat ledger, co-op guest heroes, checkpoint format | `ui/recap.js`, `ui/visitors.js`, `save/hero.js`, `save/visitors.js` |
 | Travelling merchants, the alarm bell and the Tollkeeper | `encounters/roadwatch.js`, `encounters/roadwatch.draw.js` |
 | Road rewards, hosted returns and party controls | `tests/crossroads.mjs`, `tests/visitors.mjs` |
-| Campaign regression and optional class sampler | `tests/wayfinder.mjs`, `tests/field-report.mjs` |
+| Campaign regression and optional class sampler | `tests/wayfinder.mjs`, `tests/field-report.mjs`, `tests/starfang.mjs` |
 | Validation, stale tab checks and recovery copy | `save/archive.js` |
 | Campaign import, rollback and title actions | `ui/campaigns.js` |
 | Online: what is sent / host / guest | `net/replication.js` / `net/host.js` / `net/guest.js` |
@@ -416,3 +427,20 @@ Anything placed on the map must pass `landClear()` (`world/city.js`): not in wat
 * `world/day.js` keeps the campaign hour and duration. Solo and host advance only during live ticks. Save files and snapshots share a compact, range-checked pair. Use `hour()`, `sunlight()`, `isNight()` for local time. Changing a client's night contrast never changes encounter conditions.
 * In a dev or Lab build use **Options → Lab time** for a sunset or midnight preview. Options → Day length changes the host clock. Tests for campaign time and sleeping wildlife live in tests/day.mjs, with guest sync covered by tests/visitors.mjs.
 * Keep the moonlight pass before combat and markers. Draw terrain shadows from visible, depth-sorted sites. A new light source must be culled and share the frame budget. Place town extras away from interaction points.
+
+
+## Realms
+The campaign uses lit models by default. Switch between model and sound sets using the Models binding.
+Run `npm run release` to make Riftbound-Ascendant.html. The `--east` option on scripts/release.mjs is for a separate
+level 50 playtest. Do not set its flag in the campaign. Keep saved routes, the fog mask and seeded geometry live.
+The art sheets are checked in. Regenerate the static relief and ink after changes to coastlines with
+`node scripts/bake-charts.mjs`. See scripts/woods and scripts/masonry for the Blender sources.
+Never cache a boss warning or a player in the still landscape. Keep the actor frames separate.
+
+
+## Ascendant
+
+* The animated roster lives in `render/sovereignMesh.js`. `render/sovereigns.js` shares poses with `render/sovereigns.worker.js`. Keep identity stable across frames and leave actual danger areas on the simulation clock. `ui/specimens.js` provides the turntable in the Guide. Check it with tests/avatar-gallery.mjs.
+* The Ranger's clothing is in `render/greenwood.js` and bow in `render/yew.js`. Preserve the hand contact and world shot timing. `render/steedRigs.js` and `render/wingRigs.js` are baked by scripts/bake-outriders.mjs. `render/outriders.js` draws them using `render/outriderFrames.js`.
+* `render/mawRigs.js` and `render/choir.js` use the chancel art in `render/choirData.js`. `render/crownRigs.js` and `render/thalassa.js` handle the drowned palace. `render/winterRigs.js` and `render/winterSites.js` cover the ice and blood encounters.
+* `render/vaultRigs.js`, `render/groveRigs.js`, `render/vaultDoors.js` and `render/vaultCraft.js` cover the smaller dungeons. `render/courtRigs.js` and `render/knell.js` cover the court, field and outer gods. `render/onyx.js` loads stonework indexed by `render/onyxData.js`. Bake static art using scripts/choir, scripts/crown and scripts/sable.

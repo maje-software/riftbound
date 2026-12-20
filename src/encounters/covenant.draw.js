@@ -1,4 +1,6 @@
 // The orchard under the roots. The three sacred groves, walking trails and branch shrines have separate silhouettes.
+import { structure } from '../render/masonry.js';
+import { plant as floraStamp } from '../render/silva.js';
 import { ctx as g, beginGround, finishGround } from '../render/canvas.js';
 import { terrainCanvas } from '../render/ground.js';
 import { DUNGEON_BOUNDS as b } from '../core/constants.js';
@@ -245,7 +247,22 @@ function plant(n, zone) {
       g.translate(image.width / 2, image.height - 30);
       g.lineCap = g.lineJoin = 'round';
       oval(0, 3, 68, 23, '#090e2099');
-      paint(key + hash2(key, 196), zone);
+      const species = [
+        ['oak', 'hornbeam', 'willow'],
+        ['beech', 'yew', 'pear'],
+        ['redgum', 'lich', 'aspen'],
+      ][zone];
+      const tree = large
+        ? species[variant % 3]
+        : paint === crystal
+          ? 'gem1'
+          : paint === lanternBloom
+            ? ['briar1', 'briar3', 'briar6'][zone]
+            : '';
+      const painted = tree
+        ? floraStamp(g, tree, 0, 0, large ? 277 + variant * 13 : 97 + variant * 4, large ? 245 + variant * 10 : 106)
+        : variant % 3 === 1 && structure(g, 'archway', 0, 0, 130);
+      if (!painted) paint(key + hash2(key, 196), zone);
     } finally {
       finishGround();
     }
@@ -366,6 +383,19 @@ export function groveFloor() {
 }
 function bower(x, y) {
   place(x, y - terrainZ(x, y));
+  if (structure(g, 'archway', 0, 0, 393, 309)) {
+    for (const side of [-1, 1]) {
+      floraStamp(g, 'briar1', side * 131, -42, 107);
+      floraStamp(g, 'briar0', side * 68, -222, 52);
+      const u = side * 73 + Math.sin(state.time * 1.6 + side) * 4;
+      trace('#514026', 3, side * 73, -220, u, -136);
+      lens(u, -136, 7, 14, gold);
+      light(u, -136, 55, gold, 0.55);
+    }
+    label('THE VERDANT COVENANT', 0, -196, '#fff2c0', 16);
+    g.restore();
+    return;
+  }
   pair((s) => {
     trace(ink, 55, 129, 0, 145, -122, 102, -222, 14, -272);
     trace('#603835', 48, 129, 0, 145, -122, 102, -222, 14, -272);

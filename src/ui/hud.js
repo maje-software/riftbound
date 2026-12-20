@@ -82,6 +82,14 @@ const purposeTitle = document.getElementById('qtitle'),
 function mainGoal() {
   const tracked = follow(pin);
   if (tracked) return [tracked.num + ' · ' + tracked.q.title, tracked.text];
+  if (globalThis.__eastTest) {
+    const move = ['w', 'a', 's', 'd'].map(prettyKey).join('');
+    const skills = ['1', '2', '3', '4', '5'].map(prettyKey).join(' ');
+    return [
+      regionAt(player.x, player.y).name,
+      `Move with ${move} · Cast with ${skills === '1 2 3 4 5' ? '1–5' : skills} · ${prettyKey('u')} raises the Unburied`,
+    ];
+  }
   if (player.surfaceId) {
     const route = {
       causeway: ['Skybreak Isle', 'Cross east on foot. Follow the turquoise arrows up the ramp.'],
@@ -130,7 +138,7 @@ function mainGoal() {
 }
 function sayPurpose() {
   const [head, words] = mainGoal();
-  destinations(player.surfaceId ? null : campaignLead());
+  destinations(globalThis.__eastTest || player.surfaceId ? null : campaignLead());
   if (purposeTitle.textContent !== head) purposeTitle.textContent = head;
   if (purposeText.textContent !== words) purposeText.textContent = words;
 }

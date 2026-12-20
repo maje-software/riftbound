@@ -1,5 +1,6 @@
 // Road pilgrims, dispatch runners, pack-mule trains and the traders at both kinds of wagon.
 import { ctx as g } from './canvas.js';
+import { canter } from './outriders.js';
 import { line, oval, shape } from './horses.js';
 import { boots, piece, ink, gold, ivory } from './foeRig.js';
 import { player, state } from '../core/state.js';
@@ -24,6 +25,16 @@ function mule(t, f, c) {
   g.save();
   g.translate(-61, 0);
   oval(0, 11, 26, 5, '#11092366');
+  g.save();
+  const scale = 0.722;
+  g.translate(0, 11 - scale * 18.4);
+  g.scale(scale, scale);
+  const rise = canter(g, 'mule', t, 0.78, false, f);
+  g.restore();
+  if (rise !== null) {
+    g.restore();
+    return [-61 + scale * 36, -14.9 - scale * (rise + 1.3 * Math.sin(f - 0.88))];
+  }
   const bob = 0.95 * Math.cos(f * 2);
   function leg(x, j, far) {
     const step = Math.sin(f + j),

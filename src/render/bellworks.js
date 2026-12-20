@@ -1,4 +1,6 @@
 // Underground landmarks and the playable carillon. All motion is derived from game time.
+import { structure } from './masonry.js';
+import { plant as floraStamp } from './silva.js';
 import { state, player } from '../core/state.js';
 import { prettyKey } from '../ui/bindings.js';
 import { progress } from '../player/progress.js';
@@ -239,6 +241,8 @@ export function bellHall(h, lights) {
       star(x * 0.93 + 18 * Math.sin(dy * 6), y * 0.93 - dy * 60, 3 + v * 6, c);
       continue;
     }
+    if (v < 0.26 && floraStamp(g, h.kind === 'vault' ? 'gem5' : 'gem3', x, y, 54 + v * 151)) continue;
+    if (structure(g, 'tooth', x, y, 36 + v * 50, 52 + v * 66, i % 2)) continue;
     p('#141327', [x - 28, y + 5], [x - 13, y - 16], [x + 6, y - 52 - v * 51], [x + 33, y + 4], [x + 6, y + 12]);
     p(c + '80', [x - 23, y], [x + 5, y - 47 - v * 47], [x + 1, y - 5], [x + 10, y + 6]);
     p('#352844', [x + 5, y - 43 - v * 47], [x + 27, y + 1], [x + 9, y + 6]);

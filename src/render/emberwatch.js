@@ -1,4 +1,5 @@
 // How Emberwatch looks: thatched cottages, the palisade and its watchtowers, the campfire, smoke and lantern light.
+import { structure } from './masonry.js';
 import { cottage as paintHome } from './hamlets.js';
 import { state } from '../core/state.js';
 import { EMBERWATCH, campfire, cottages, stakes, towers } from '../world/emberwatch.js';
@@ -233,7 +234,9 @@ export function setupEmberwatchLooks() {
       if (c.smoke) drawSmoke(c, c.i);
     },
     stake = (o) => drawSprite(art.stakes[o.i % 3], o.x, o.y),
-    tower = (o) => drawSprite(art.tower, o.x, o.y);
+    tower = (o) => {
+       if(!structure(ctx,'watch',o.x,o.y,84))drawSprite(art.tower,o.x,o.y);
+     };
   depthSource((add) => {
     if (!art || !seen(EMBERWATCH.x, EMBERWATCH.y, 1760)) return;
     cottages.forEach((c, i) => seen(c.x, c.y, 340) && add(c.y, cottage, ((c.i = i), c)));

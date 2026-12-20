@@ -18,7 +18,7 @@ export let loreRng;
 // Runs once at startup, called by main.js.
 export function setupSeed() {
   // Deterministic world: the same seed builds the same map on every machine (see src/rng.js).
-  worldSeed = HOST_SEED ?? resumeSeed() ?? seedFromUrl();
+  worldSeed = (globalThis.__eastTest ? 12345 : null) ?? HOST_SEED ?? resumeSeed() ?? seedFromUrl();
   rockRng = createRng(deriveSeed(worldSeed, 'rocks'));
   treeRng = createRng(deriveSeed(worldSeed, 'trees'));
   chestRng = createRng(deriveSeed(worldSeed, 'chests'));

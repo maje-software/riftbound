@@ -1,12 +1,13 @@
 // Painted landscape atlases, ground detail and animated lights. All variation is anchored in world space.
+import { structure } from './masonry.js';
 import { weather } from './weather.js';
 import { boulder } from './heath.js';
 import { paintCrown } from './pines.js';
 import { atSea, districtAt } from '../world/relief.js';
 import { ctx } from './canvas.js';
 import { player, state } from '../core/state.js';
-import { hash2, terrainNoise, terrainHash } from '../core/math.js';
-import { inWater } from '../world/rivers.js';
+import { hash2 } from '../core/math.js';
+import { speciesId, spread, outcrop, stoneState, plant } from './silva.js';
 import { embankments } from './rivers.js';
 import { regionAt } from '../world/regions.js';
 import { obstacles } from '../world/map.js';
@@ -55,113 +56,6 @@ async function atlas(name, first) {
     sprites[i] = c;
   }
   if (name === 'realm') realmReady = true;
-}
-// Small transparent washes with broken edges. Each biome has its own shadows, highlights and accents.
-const pigments = {
-  plains: ['#234520', '#d2e974', '#fff2a0'],
-  forest: ['#092b35', '#76b988', '#b2efff'],
-  glade: ['#1d2719', '#a9ce5a', '#d1e99b'],
-  isle: ['#385a2b', '#e2ef83', '#fffacd'],
-  cairn: ['#2d2933', '#c9be84', '#f5a4e2'],
-  claw: ['#5e291b', '#f9ba4c', '#ffe17e'],
-  spore: ['#011f2c', '#57cba9', '#79fff3'],
-  shadow: ['#09051d', '#665386', '#c288ff'],
-  march: ['#0e1921', '#8ca99a', '#bbfff5'],
-  glass: ['#522f47', '#f4b76a', '#fff5cb'],
-  pale: ['#688fb9', '#ffffff', '#ffffff'],
-  abyss: ['#130827', '#815677', '#fa918f'],
-  ashfall: ['#1d1825', '#aea398', '#ffb05c'],
-  cinder: ['#180e1a', '#bb5239', '#ff9841'],
-};
-const patches = new Map();
-function brushPatch(kind, variant) {
-  const key = kind + variant;
-  if (patches.has(key)) return patches.get(key);
-  const tile = surface(156, 108),
-    g = tile.getContext('2d');
-  patches.set(key, tile);
-  const [shade, light, bloom] = pigments[kind] || pigments.plains;
-  let i = 1;
-  const next = () => terrainHash(++i, variant, 1867);
-  const snow = kind === 'pale',
-    rock = ['glass', 'ashfall', 'abyss', 'cinder', 'march', 'shadow'].includes(kind);
-  const lean = next() - 0.38;
-  g.translate(78, 54);
-  // Baking opacity into the brush lets the cache copy it at native size, even in software rendering.
-  g.globalAlpha = (snow ? 0.53 : 0.73) * (0.83 + 0.34 * next());
-  function slash(x, y, w, h, k, color) {
-    g.fillStyle = color;
-    g.beginPath();
-    g.moveTo(x - w, y);
-    g.quadraticCurveTo(x - w, y - h * 0.64, x + k, y - h);
-    g.quadraticCurveTo(x + 1, y - h * 0.4, x + w, y);
-    g.fill();
-  }
-  // Wind drifts, fault lines and grassy hummocks all cast their shadow on the lower edge.
-  for (let j = 0; j < 6; j++) {
-    const x = (next() - 0.5) * 70,
-      y = (next() - 0.5) * 45,
-      w = 10 + next() * 26,
-      h = w * (snow ? 0.22 : 0.38);
-    const shadow = next() < 0.54;
-    g.fillStyle = shadow ? shade + '1f' : light + '19';
-    g.beginPath();
-    g.ellipse(x, y, w, h, -0.42 + next() * 0.6, 0, 6.284);
-    g.fill();
-    if (snow) {
-      slash(x, y - 2, w, h, -w * 0.66, light + '54');
-      slash(x + w * 0.3, y - 1, w * 0.65, h * 0.54, -w * 0.1, light + '72');
-    } else if (rock) {
-      g.fillStyle = shade + '65';
-      g.beginPath();
-      g.moveTo(x - w, y);
-      g.lineTo(x, y + h * 0.44);
-      g.lineTo(x + w, y - h * 0.47);
-      g.lineTo(x, y + h * 0.68);
-      g.fill();
-      slash(x, y + h * 0.33, w * 0.84, h * 0.2, -w * 0.95, light + '36');
-    }
-  }
-  for (let j = 0; j < 71; j++) {
-    const x = (next() + next() - 1) * 65,
-      y = (next() + next() - 1) * 41,
-      h = (3 + next() * 10) * (j < 23 ? 1 : 0.6),
-      tint = next() > 0.53 ? light : shade;
-    if (snow || rock || j > 51) {
-      const w = h * (snow ? 1.45 : 0.68);
-      slash(x, y, w, h * 0.37, -w * 0.76, tint + '60');
-      if (j < 8) slash(x - 1, y - h * 0.12, w * 0.8, h * 0.31, -w * 0.65, light + '73');
-    } else {
-      slash(x + 2, y + 1, h * 0.73, h * 0.3, h * 0.83, shade + '63');
-      for (let n = -1; n <= 1; n++) {
-        const len = h * (0.67 + next() * 0.6);
-        slash(x + n * h * 0.1, y, h * 0.21, len, (n * 0.62 + lean) * len, tint + (n === 0 ? 'a5' : '6d'));
-      }
-      slash(x - 1, y - 1, h * 0.1, h * 0.81, h * (lean - 0.43), light + '8c');
-    }
-    if (variant === 2 && j % 4 === 0) {
-      slash(x, y, h * 0.25, h * 0.48, -h * 0.13, bloom + 'ed');
-      slash(x + 3, y + 1, h * 0.17, h * 0.31, h * 0.16, bloom + 'ca');
-    }
-  }
-  return tile;
-}
-// Scatter only when rebuilding the ground cache. World-space sampling keeps patches fixed under scrolling and zoom.
-function groundBrush(g, x, y, w, h) {
-  g.save();
-  const pitch = 88;
-  g.imageSmoothingEnabled = false;
-  for (let j = Math.floor((y - 90) / pitch); j * pitch < y + h + 90; j++)
-    for (let i = Math.floor((x - 120) / pitch); i * pitch < x + w + 120; i++) {
-      const u = (i + terrainHash(i, j, 225)) * pitch,
-        v = (j + terrainHash(i, j, 714)) * pitch;
-      const density = terrainNoise(u + v * 0.63, v, 160, 1488);
-      if (terrainHash(i, j, 36) > 0.59 + density * 0.78 || inWater(u, v, 45)) continue;
-      const style = regionAt(u, v).id;
-      const tile = brushPatch(style, Math.floor(terrainHash(i, j, 158) * 9));
-      g.drawImage(tile, Math.round(u) - 78, Math.round(v) - 54);
-    }
-  g.restore();
 }
 export function setupLandscape() {
   // Let asset decoding overlap the initial map bake. The vector scenery is also an offline fallback.
@@ -213,7 +107,6 @@ export function shade(x, y, w, h, g = ctx) {
 // The detail veil and the rocks over the ground. g: the context to paint into (render/ground.js paints it into its cache).
 export function groundCover(x, y, w, h, g = ctx) {
   if (g !== ctx) {
-    groundBrush(g, x, y, w, h);
     embankments(g, x, y, w, h);
   }
   if (!sprites[6] || worldBloodAmount() > 0.7) return;
@@ -224,26 +117,13 @@ export function groundCover(x, y, w, h, g = ctx) {
     shade(o.x, o.y + 3, r * 1.12, r * 0.5, g);
     const n = hash2(o.x, o.y),
       reg = regionAt(o.x, o.y).id;
+    if (outcrop(g, o.x, o.y, r, reg, n)) continue;
     if (reg === 'forest' && n < 0.18) stamp(g, 6, o.x, o.y + r * 0.5, r * 2.15, r * 1.72);
     else boulder(g, o.x, o.y, r, reg, n);
   }
 }
 // Changes when groundCover() would paint something different (the art arrived, the blood took the rocks): repaint caches.
-export const coverState = () => (sprites[6] ? 2 : 0) + (worldBloodAmount() > 0.7 ? 4 : 0);
-const types = {
-  plains: [0, 0, 3, 0, 1, 3],
-  forest: [1, 1, 2, 1, 4, 0],
-  shadow: [2, 4, 5, 5, 4, 2],
-  pale: [2, 2, 1, 2, 5, 1],
-  march: [5, 5, 4, 5, 2, 5],
-  abyss: [5, 2, 5, 4, 5, 5],
-  spore: [4, 4, 1, 4, 2, 4],
-  isle: [3, 1, 3, 0, 1, 3],
-  ashfall: [8, 8, 5, 8, 8, 8],
-  cairn: [2, 0, 2, 3, 0, 2],
-  glade: [9, 9, 1, 9, 0, 9],
-  claw: [7, 7, 7, 3, 7, 7],
-};
+export const coverState = () => stoneState() + (sprites[6] ? 2 : 0) + (worldBloodAmount() > 0.7 ? 4 : 0);
 // Painted shade under foliage, with a soft contact core and scattered flecks below the outer leaves.
 const treeShades = [];
 function rootedShade(x, y, w, seed) {
@@ -282,11 +162,11 @@ export function canopyInfo(o, biome) {
   if (old && old.biome === biome) return old;
   const { x, y } = o;
   const seed = hash2(Math.floor(x), Math.floor(y));
-  const kind = biome || regionAt(x, y).id;
-  const id = (types[kind] || types.forest)[Math.floor(seed * 6) % 6];
-  const area = districtAt(x, y);
-  const variant = localCrown(area?.id, kind, id, hash2(Math.floor(y) + 31, Math.floor(x) - 28));
-  const info = { seed, kind, id, variant, biome };
+  const kind = o.biome || biome || regionAt(x, y).id;
+  const area = districtAt(x, y)?.id;
+  const roll = hash2(Math.floor(y) + 31, Math.floor(x) - 28);
+  const variety = speciesId(kind, area, o.crown, roll);
+  const info = { seed, kind, area, variety, roll, biome };
   treeInfo.set(o, info);
   return info;
 }
@@ -295,33 +175,70 @@ export function canopyWind(x, y, t) {
   const wind = Math.sin(t * 1.4 + x * 0.02 + y * 0.003) + 0.5 * Math.sin(t * 2.45 + x * 0.01);
   return wind * (0.013 + 0.011 * gust) - 0.014 * gust;
 }
-export function canopy(o, scale, biome, crown) {
+// Sway pivots around a rooted trunk. Airborne litter follows wind across the foot of the tree.
+const litter = {
+  plains: '#f5d97c',
+  glade: '#bdd484',
+  forest: '#91baa6',
+  isle: '#fadb8d',
+  claw: '#eb8b51',
+  shadow: '#c39fde',
+  ashfall: '#ff8c45',
+  cinder: '#ff7e37',
+  pale: '#f0fcff',
+  abyss: '#ff7192',
+  cairn: '#c1daeb',
+  spore: '#9cfcd7',
+};
+export function canopy(o, scale, biome, crown, corruption = 0) {
   const { x, y } = o;
   if (atSea(x, y)) return true;
-  const { seed, kind, id, variant } = canopyInfo(o, biome);
-  const t = state.time;
+  const info = canopyInfo(o, biome),
+    { seed, kind, roll, area } = info;
+  const variety = crown === undefined || crown === o.crown ? info.variety : speciesId(kind, area, crown, roll);
+  const t = state.time,
+    sway = canopyWind(x, y, t);
   const h = (132 + seed * 58) * scale,
-    w = h * (id <= 2 ? 0.64 + seed * 0.13 : 1);
-  rootedShade(x, y, w, seed);
+    w = spread(variety, h);
+  rootedShade(x, y, w * 0.91, seed);
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(canopyWind(x, y, t));
+  ctx.transform(1, 0, -sway, 1, 0, 0);
   if (seed > 0.53) ctx.scale(-1, 1);
-  if (Math.abs(x - player.x) < w * 0.5 && y - player.y > 12 && y - player.y < h) ctx.globalAlpha *= 0.4;
-  paintCrown(ctx, crown ?? variant, seed, h);
+  const dx = Math.abs(player.x - x),
+    dy = y - player.y;
+  if (dx < w * 0.58 && dy > 0 && dy < h) {
+    const coverage = Math.min(1, dy / 14, (h - dy) / 21, (w * 0.58 - dx) / 22);
+    ctx.globalAlpha *= 1 - 0.67 * coverage;
+  }
+  if (corruption < 1) {
+    const opacity = ctx.globalAlpha;
+    ctx.globalAlpha *= 1 - corruption;
+    paintCrown(ctx, variety, seed, h);
+    ctx.globalAlpha = opacity;
+  }
+  if (corruption > 0) {
+    ctx.globalAlpha *= corruption;
+    const scar = speciesId('abyss', null, roll < 0.62 ? 17 : 5, 0.4);
+    paintCrown(ctx, scar, seed, h);
+  }
   ctx.restore();
-  if (seed < 0.36 && ['plains', 'forest', 'glade', 'isle', 'claw'].includes(kind)) {
-    const d = scale * (14 + seed * 30);
-    stamp(ctx, seed < 0.14 ? 8 : 7, x - w * 0.19, y + 9, d * 1.25, d);
+  if (seed < 0.22 && (kind === 'forest' || kind === 'plains' || kind === 'glade')) {
+    const d = scale * (21 + seed * 40);
+    plant(ctx, kind === 'plains' ? 'briar0' : 'marsh0', x - w * 0.15, y + 6, d);
   }
-  if (id === 4 || seed < 0.26) {
-    const k = (t * 0.21 + seed * 13) % 1,
-      px = x + Math.cos(t * 1.8 + y) * w * 0.35,
-      py = y - 8 - k * h * 0.64;
-    glow(px, py, 10, id === 4 ? '#6efbff' : '#fff46b', 0.64 * Math.sin(k * 3.14));
-    ctx.fillStyle = '#fff7aa';
-    ctx.fillRect(px, py, 2, 2);
-  }
+  const color = litter[kind];
+  if (!color || (seed > 0.39 && kind !== 'spore')) return true;
+  const rises = kind === 'spore' || kind === 'shadow' || kind === 'ashfall' || kind === 'cinder';
+  const k = (t * (0.19 + 0.083 * roll) + seed * 13) % 1;
+  const px = x + w * (0.29 * Math.cos(6.28 * k + x) + sway * 2 + 0.21 * (k - 0.5));
+  const py = y - 8 - (rises ? k : 1 - k) * h * 0.73;
+  const alpha = ctx.globalAlpha;
+  ctx.globalAlpha *= 0.84 * Math.sin(k * Math.PI);
+  if (rises) glow(px, py, 8, color, 0.44);
+  ctx.fillStyle = color;
+  ctx.fillRect(px, py, rises ? 1.9 : 1.7 + 1.6 * Math.sin(k * 20), rises ? 1.9 : 1.46);
+  ctx.globalAlpha = alpha;
   return true;
 }
 export function building(g, b, side, n) {
@@ -384,7 +301,7 @@ export function wagon(n) {
   if (!sprites[9]) return false;
   const t = state.time;
   shade(0, 6, 53, 16);
-  stamp(ctx, 9, -10, 6, 102, 94);
+  if (!structure(ctx, 'cart', -10, 6, 117, 91)) stamp(ctx, 9, -10, 6, 102, 94);
   for (const x of [-54, 31]) glow(x, -34, 20 + 3 * Math.sin(t * 5), '#ffaf32', 0.64);
   plaque(n.name + '  ·  TRADER', -6, -96);
   return true;
@@ -405,7 +322,7 @@ export function waystone(w, lit) {
   if (!sprites[11]) return false;
   const y = -34 + Math.sin(state.time * 2.4) * 4;
   shade(0, 12, 48, 18);
-  stamp(ctx, 11, 0, 30, 102, 74);
+  if (!structure(ctx, 'beacon', 0, 2, 95, 71)) stamp(ctx, 11, 0, 30, 102, 74);
   if (lit) {
     glow(0, 0, 48, '#40ffdd', 0.4);
     motes(0, 4, '#3affdf', 9, 31);
@@ -426,13 +343,4 @@ export function waystone(w, lit) {
   }
   plaque(w.name, 0, 43, lit ? '#a6ffec' : '#fff3de');
   return true;
-}
-function localCrown(area, kind, id, n) {
-  if (area === 'salt' || kind === 'isle') return n < 0.43 ? 12 : n < 0.7 ? 15 : 3;
-  if (area === 'fen' || kind === 'claw') return n < 0.27 ? 14 : n < 0.64 ? 19 : 7;
-  if (kind === 'march' || kind === 'shadow' || kind === 'abyss') return n < 0.21 ? 11 : n < 0.57 ? 17 : id;
-  if (kind === 'pale' || kind === 'cairn') return n < 0.18 ? 13 : n < 0.51 ? 18 : 6;
-  if (kind === 'cinder' || kind === 'ashfall') return n < 0.51 ? 8 : n < 0.83 ? 19 : 14;
-  if (kind === 'forest' || kind === 'glade' || kind === 'spore') return n < 0.11 ? 10 : n < 0.39 ? 16 : id;
-  return n < 0.1 ? 14 : n < 0.49 ? 15 : id;
 }

@@ -679,3 +679,20 @@ header+.tier:before{display:none}
 #deathRecap span{text-transform:capitalize;overflow-wrap:anywhere}
 #deathRecap b{color:#88dbcd;text-align:right}
 #deathRecap footer{margin-top:8px}
+
+/* Animated encounter plates in the Traveller's Guide */
+#frontPanel .vigilBook{display:grid;grid-template-columns:minmax(300px,1.85fr) minmax(229px,1fr);align-items:stretch;gap:1px;background:linear-gradient(90deg,#060d16,#152736);border:1px solid #846844;box-shadow:inset 0 0 1px 2px #03070c;overflow:hidden;color:#fff4df;}
+#frontPanel .vigilStage{display:grid;align-items:center;position:relative;min-height:258px;background:radial-gradient(ellipse at 50% 50%,#172633,#080e19);border-right:1px solid #715e456e}
+#frontPanel .vigilStage canvas{display:block;touch-action:none;cursor:grab;width:100%;height:auto;position:relative;}
+#frontPanel .vigilStage canvas:active{cursor:grabbing}
+#frontPanel .vigilStage>span,#frontPanel .vigilCount,#frontPanel .vigilHall{font-weight:bold;text-transform:uppercase;letter-spacing:1.7px;font-size:11px;color:var(--trim);pointer-events:none}
+#frontPanel .vigilStage>span{position:absolute;bottom:13px;right:12px;opacity:.7;font-size:10px}
+#frontPanel .vigilCount{position:absolute;left:15px;top:12px}
+#frontPanel .vigilIndex{display:flex;justify-content:center;gap:10px;padding:clamp(12px,2vw,30px);flex-direction:column;min-width:0;}
+#frontPanel .vigilIndex h3{padding:0;margin:0 0 6px;text-align:left;color:#f1d8a0;font:600 clamp(18px,2vw,26px)/1.15 Cinzel,Georgia,serif;}
+#frontPanel .vigilIndex select{max-width:100%;min-width:0;display:block;width:100%;padding:8px;background:#081422;color:#ffedca;border:1px solid #846844;font-size:14px;}
+#frontPanel .vigilButtons{display:flex;gap:6px;}
+#frontPanel .vigilButtons button{min-width:0;flex:1;padding:8px 2px;}
+#frontPanel .vigilButtons [aria-pressed=true]{background:linear-gradient(#896331,#382416);border-color:#ebc986;color:white;}
+#frontPanel .vigilDivider{margin:6px 0;height:1px;background:linear-gradient(to right,transparent,var(--trim),transparent);}
+@media(max-width:720px){#frontPanel .vigilBook{grid-template-columns:1fr}#frontPanel .vigilStage{min-height:100px}#frontPanel .vigilStage canvas{max-height:260px;object-fit:contain}}

@@ -1,171 +1,17 @@
 // Trees, monuments and their cached sprites.
 import { setupCampsites } from './campsites.js';
 import { canopy } from './landscape.js';
-import { terrainHash } from '../core/math.js';
-import { terrainSeed } from '../core/seed.js';
+import { easternTree } from './easternCourt.js';
 import { state } from '../core/state.js';
 import { worldBloodAmount } from '../encounters/blood.js';
 import { ctx } from './canvas.js';
 import { terrainCanvas } from './ground.js';
-import { drawSprite, finishSprite, startSprite } from './sprites.js';
 import { structures, trees } from '../world/map.js';
 
-// Strange trees: cached hand-shaped procedural silhouettes, roots, bark, hanging tendrils.
-const treePalettes = [
-  ['#202e38', '#364b59', '#648698'],
-  ['#2d203b', '#573450', '#a16c9b'],
-  ['#34232c', '#633541', '#b66b70'],
-  ['#172e2e', '#27594e', '#5d9b88'],
-  ['#202940', '#3d4d79', '#768ac4'],
-  ['#393026', '#675139', '#ae9360'],
-];
-function makeTreeSprite(shape, palette) {
-  const g = startSprite('tree'),
-    cols = treePalettes[palette];
-  let seed = shape * 19319 + 82411;
-  const rng = () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) | 0;
-    return (seed >>> 0) / 4294967296;
-  };
-  const height = 134 + rng() * 55,
-    lean = (rng() - 0.5) * 48,
-    spread = 28 + rng() * 21,
-    form = shape % 4;
-  g.lineJoin = 'round';
-  g.lineCap = 'round';
-  const branch = (x, y, x2, y2, w) => {
-    const bx = (x + x2) / 2 + (rng() - 0.5) * 17,
-      by = (y + y2) / 2;
-    g.lineWidth = w;
-    g.strokeStyle = '#10141c';
-    g.beginPath();
-    g.moveTo(x, y);
-    g.quadraticCurveTo(bx, by, x2, y2);
-    g.stroke();
-    g.lineWidth = Math.max(1, w * 0.23);
-    g.strokeStyle = cols[1];
-    g.beginPath();
-    g.moveTo(x - w * 0.17, y);
-    g.quadraticCurveTo(bx - w * 0.16, by, x2, y2);
-    g.stroke();
-  };
-  // exposed roots and tall sinuous trunks
-  for (let k = 0; k < 6; k++) {
-    const a = k * 1.05 + rng() * 0.45;
-    branch(0, 0, Math.cos(a) * (13 + rng() * 14), Math.sin(a) * (6 + rng() * 8), 3 + rng() * 3);
-  }
-  const bark = g.createLinearGradient(-13, 0, 14, 0);
-  bark.addColorStop(0, '#0b1119');
-  bark.addColorStop(0.43, cols[1]);
-  bark.addColorStop(0.6, '#26303a');
-  bark.addColorStop(1, '#0b1016');
-  g.fillStyle = bark;
-  g.beginPath();
-  g.moveTo(-13, 6);
-  g.bezierCurveTo(-6, -height * 0.23, lean * 0.27 - 14, -height * 0.56, lean - 3, -height);
-  g.bezierCurveTo(lean + 7, -height * 0.55, lean * 0.27 + 8, -height * 0.22, 12, 6);
-  g.closePath();
-  g.fill();
-  const tips = [];
-  for (let k = 0; k < 7; k++) {
-    const z = 0.28 + k * 0.093,
-      side = k % 2 ? 1 : -1,
-      bx = lean * z,
-      by = -height * z,
-      ex = bx + side * (spread * (0.72 + rng() * 0.35)) * (1 - z * 0.24),
-      ey = by - 18 - rng() * 24;
-    branch(bx, by, ex, ey, 6 - z * 3);
-    const tx = ex + side * (5 + rng() * 13),
-      ty = ey - 15 - rng() * 15;
-    branch(ex, ey, tx, ty, 2.6);
-    branch(ex, ey, ex - side * 12, ey - 19, 1.5);
-    tips.push([tx, ty, 17 + rng() * 12]);
-  }
-  tips.push([lean, -height, 24 + rng() * 8]);
-  // Jagged, asymmetric canopy clumps, not circular lollipop trees.
-  for (let k = 0; k < tips.length; k++) {
-    const [x, y, r] = tips[k];
-    if (form === 1 && k % 3 !== 0) continue;
-    const rr = r * (form === 2 ? 0.77 : 1);
-    const outline = [];
-    for (let j = 0; j < 23; j++) {
-      const angle = (j * Math.PI * 2) / 23,
-        rad = rr * (0.58 + rng() * 0.53);
-      outline.push([x + Math.cos(angle) * rad, y + Math.sin(angle) * rad * (form === 3 ? 1.05 : 0.66)]);
-    }
-    const grad = g.createLinearGradient(x, y - rr, x, y + rr);
-    grad.addColorStop(0, cols[1]);
-    grad.addColorStop(0.4, cols[0]);
-    grad.addColorStop(1, '#0c121b');
-    g.fillStyle = grad;
-    g.beginPath();
-    outline.forEach(([xx, yy], j) => (j ? g.lineTo(xx, yy) : g.moveTo(xx, yy)));
-    g.closePath();
-    g.fill();
-    for (let q = 0; q < 24; q++) {
-      const a = rng() * 6.283,
-        l = rng() * rr * 0.72,
-        xx = x + Math.cos(a) * l,
-        yy = y + Math.sin(a) * l * 0.55;
-      g.strokeStyle = q % 4 === 0 ? cols[2] : cols[1];
-      g.globalAlpha = q % 4 === 0 ? 0.4 : 0.5;
-      g.lineWidth = 1 + rng();
-      g.beginPath();
-      g.moveTo(xx, yy);
-      g.lineTo(xx + (rng() - 0.5) * 9, yy - 3 - rng() * 5);
-      g.stroke();
-    }
-    g.globalAlpha = 1;
-    // Hanging moss and spectral threads.
-    for (let j = 0; j < 4; j++) {
-      const xx = x + (rng() - 0.5) * rr * 1.4,
-        yy = y + rr * 0.28,
-        drop = 8 + rng() * 23;
-      g.strokeStyle = j % 2 ? cols[0] : cols[1];
-      g.lineWidth = 0.8 + rng();
-      g.beginPath();
-      g.moveTo(xx, yy);
-      g.quadraticCurveTo(xx + 5, yy + drop * 0.6, xx - 3, yy + drop);
-      g.stroke();
-    }
-  }
-  // luminous bark fissures and sparse eerie nodes
-  for (let k = 0; k < 5; k++) {
-    const y = -height * (0.12 + rng() * 0.65),
-      x = lean * (-y / height) * 0.72 + (rng() - 0.5) * 5;
-    g.strokeStyle = cols[2];
-    g.globalAlpha = 0.6;
-    g.lineWidth = 1.3;
-    g.beginPath();
-    g.moveTo(x, y + 6);
-    g.lineTo(x - 2, y);
-    g.lineTo(x + 1, y - 5);
-    g.stroke();
-  }
-  g.globalAlpha = 1;
-  return finishSprite();
-}
-let treeSprites;
-let bloodTreeSprites;
 export let shadowSprite;
-// A precomposited color-cycle atlas: one sprite draw per visible tree, not two.
-// Each shape has its own palette sequence, while each tree keeps independent phase and speed.
-const treeCycleSteps = 1;
-let treeCycles;
 export function drawWeirdTree(t) {
-  const q = t.scale * 1.22,
-    phase = t.huePhase + state.time * t.hueSpeed,
-    frames = treeCycles[t.style],
-    idx = Math.floor(phase * treeCycleSteps) % frames.length;
-  const corruption = worldBloodAmount(),
-    x = t.x + Math.sin(state.time * 0.75 + t.huePhase) * 1.4;
-  if (corruption < 1 && !canopy(t, t.scale, undefined, t.crown)) drawSprite(frames[idx], x, t.y, q);
-  if (corruption > 0) {
-    ctx.save();
-    ctx.globalAlpha = corruption;
-    drawSprite(bloodTreeSprites[t.style], x, t.y, q);
-    ctx.restore();
-  }
+  if (easternTree(t)) return;
+  canopy(t, t.scale, undefined, t.crown, worldBloodAmount());
 }
 // Floating necropolis: detailed sprites with independent hovering motion.
 function makeMonument(kind, variant) {
@@ -415,20 +261,9 @@ export function drawFloatingMonument(b) {
 
 // Runs once at startup, called by main.js.
 export function setupTrees() {
-  treeSprites = Array.from({ length: 12 }, (_, i) => treePalettes.map((_, j) => makeTreeSprite(i, j)));
-  treePalettes.push(['#280912', '#75112b', '#e64b62']);
-  bloodTreeSprites = Array.from({ length: 12 }, (_, i) => makeTreeSprite(i, 6));
-  for (const t of trees) {
-    const n = terrainHash(Math.floor(t.x), Math.floor(t.y), terrainSeed);
-    t.style = Math.floor(n * 12);
-    t.scale = 0.6 + t.r / 38;
-    t.lean = (terrainHash(Math.floor(t.y), Math.floor(t.x), terrainSeed + 17) - 0.5) * 0.12;
-    t.huePhase = n * 47;
-    t.hueSpeed = 0.12 + terrainHash(Math.floor(t.x), Math.floor(t.y), terrainSeed + 22) * 0.13;
-    t.colorOrder = Array.from({ length: 6 }, (_, i) => i).sort(
-      (a, b) => terrainHash(a, Math.floor(t.x), terrainSeed) - terrainHash(b, Math.floor(t.x), terrainSeed),
-    );
-  }
+  // Keep the same collision radius and visual height without 84 unused sprite bakes
+  // and a six-colour sort per tree. Species and style are resolved lazily on first sight.
+  for (const t of trees) t.scale = 0.6 + t.r / 38;
   trees.sort((a, b) => a.y - b.y);
   shadowSprite = terrainCanvas(128, 128);
   {
@@ -445,7 +280,6 @@ export function setupTrees() {
 // Runs once at startup, called by main.js.
 export function setupTreeCycles() {
   setupCampsites();
-  treeCycles = treeSprites;
   monumentSprites = {
     skull: [makeMonument('skull', 0), makeMonument('skull', 1)],
     ziggurat: [makeMonument('ziggurat', 0), makeMonument('ziggurat', 1)],

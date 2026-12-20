@@ -1,5 +1,6 @@
 // Vesperra. Saltwater washes, sandbars and graded paths sit beneath independent upright silhouettes.
-import {islandWater} from './littoral.js';
+import { islandWater } from './littoral.js';
+import { course, underbrush } from './traverse.js';
 import { drawChasms } from './chasms.js';
 import { nearChasm } from '../world/chasms.js';
 import { drawBanks } from './terraceArt.js';
@@ -11,6 +12,7 @@ import { townGround, roads, coastTrails } from '../world/coast.js';
 import { terrainZ } from '../world/elevation.js';
 import { rockFace, nearPath } from '../world/scarps.js';
 import { drawGrove } from './coastGroves.js';
+import { plant, outcrop } from './silva.js';
 import { drawScarps } from './scarps.js';
 import { drawPilots } from './pilots.js';
 import { harbourGround } from '../world/harbours.js';
@@ -22,12 +24,12 @@ const tiles = new Map(),
   pitch = 3,
   size = span / pitch;
 const soil = [
-  [69, 118, 97],
-  [167, 117, 60],
-  [44, 99, 93],
-  [76, 98, 117],
-  [144, 73, 79],
-  [81, 65, 95],
+  [78, 115, 86],
+  [159, 120, 69],
+  [48, 93, 85],
+  [78, 95, 108],
+  [139, 78, 77],
+  [78, 67, 94],
 ];
 
 // A small bleed keeps the tiles continuous at fractional zoom. Blend neighbouring watersheds
@@ -84,10 +86,10 @@ function paint(tx, ty) {
         b = 113 * (1 - f) + (b / weight) * f;
         const wet = 1 - smooth(0, 20, d);
         t =
-          chip * 17 +
+          chip * 8 +
           Math.max(0, noise(x, y, 45, 271) - 0.61) * 32 +
           (noise(x * 1.3, y, 8, 388) - 0.5) * 10 +
-          detail * 22 +
+          detail * 17 +
           broad * 40 +
           (noise(x, y, 61, 63) - 0.5) * 27 -
           wet * 47 +
@@ -134,104 +136,83 @@ function buildTrails() {
   );
 }
 const onTrack = (x, y) => trailCells.get(keyAt(x, y))?.some((p) => Math.abs(p.x - x) < 49 && Math.abs(p.y - y) < 49);
-function visible(x, y, r) {
-  return x + r >= cam.x && x - r <= cam.x + W && y + r >= cam.y && y - r <= cam.y + H;
+// Cache roads after projecting them onto the same vertical profile as the actor.
+// A gutter on each strip prevents sampling transparent edges when the camera moves.
+const trailsByTile = new Map();
+const islandType = ['isle', 'plains', 'forest', 'pale', 'claw', 'shadow'];
+const seen = (p, x, y) => p.x > x - 112 && p.x < x + span + 112 && p.z > y - 112 && p.z < y + span + 112;
+function strip(x, y) {
+  let tile, g;
+  for (const [id, path] of paths.entries()) {
+    if (!path.some((p) => seen(p, x, y))) continue;
+    if (!tile) {
+      tile = document.createElement('canvas');
+      tile.width = tile.height = span + 4;
+      g = tile.getContext('2d');
+      g.translate(2 - x, 2 - y);
+      g.lineCap = g.lineJoin = 'round';
+    }
+    drawTrail(g, path, id, x, y);
+  }
+  return tile || false;
 }
 function trails() {
+  for (let j = Math.floor(cam.y / span); j <= (cam.y + H) / span; j++)
+    for (let i = Math.floor(cam.x / span); i <= (cam.x + W) / span; i++) {
+      const key = j * 1024 + i;
+      if (!trailsByTile.has(key)) {
+        if (trailsByTile.size >= 44) trailsByTile.delete(trailsByTile.keys().next().value);
+        trailsByTile.set(key, strip(i * span, j * span));
+      }
+      const tile = trailsByTile.get(key);
+      if (tile) g.drawImage(tile, 2, 2, span, span, i * span, j * span, span, span);
+    }
+}
+function drawTrail(g, path, id, ox, oy) {
   g.save();
   g.lineCap = g.lineJoin = 'round';
-  for (const [id, path] of paths.entries()) {
-    if (!path.some((p) => visible(p.x, p.z, 80))) continue;
-    const scale = id < roads.length ? 1 : 0.62;
-    for (const [w, col, offset] of [
-      [86, '#3423371c', 0],
-      [72, '#62453176', 0],
-      [60, '#c9915587', 0],
-      [46, '#d9ab6a72', 0],
-      [5, '#74513442', -13],
-      [5, '#74513442', 13],
-    ]) {
-      g.beginPath();
-      g.strokeStyle = col;
-      g.lineWidth = w * scale;
-      for (const p of path) g.lineTo(p.x + p.nx * offset * scale, p.z + p.ny * offset * scale);
-      g.stroke();
+
+  const scale = id < roads.length ? 1 : 0.62;
+  for (const [w, col, offset] of [
+    [86, '#3423371c', 0],
+    [72, '#62453176', 0],
+    [60, '#c9915587', 0],
+    [46, '#d9ab6a72', 0],
+    [5, '#74513442', -13],
+    [5, '#74513442', 13],
+  ]) {
+    g.beginPath();
+    g.strokeStyle = col;
+    g.lineWidth = w * scale;
+    for (const p of path) g.lineTo(p.x + p.nx * offset * scale, p.z + p.ny * offset * scale);
+    g.stroke();
+  }
+  for (const [i, p] of path.entries()) {
+    if (!seen(p, ox, oy)) continue;
+    const q = path[i + 1];
+    if (q && id < roads.length) {
+      const biome = islandType[land.indexOf(coast(p.x, p.y))] || 'isle';
+      course(g, { x: p.x, y: p.z }, { x: q.x, y: q.z }, biome, i, id, 878, 37);
     }
-    for (const [i, p] of path.entries()) {
-      if (!visible(p.x, p.z, 80)) continue;
-      for (let j = 0; j < 8; j++) {
-        const side = (hash2(i + j * 777, id) - 0.5) * 86 * scale,
-          along = (hash2(id + i, j) - 0.5) * 25;
-        const x = p.x + side * p.nx + along * p.ny,
-          y = p.z + side * p.ny - along * p.nx;
-        g.fillStyle = j % 2 ? '#43273642' : '#fee39278';
-        g.beginPath();
-        g.ellipse(x, y, 1 + hash2(j, i) * 4, 1.6, 0.3 * side, 0, Math.PI * 2);
-        g.fill();
-      }
+    for (let j = 0; j < (id < roads.length ? 3 : 8); j++) {
+      const side = (hash2(i + j * 777, id) - 0.5) * 86 * scale,
+        along = (hash2(id + i, j) - 0.5) * 25;
+      const x = p.x + side * p.nx + along * p.ny,
+        y = p.z + side * p.ny - along * p.nx;
+      g.fillStyle = j % 2 ? '#43273642' : '#fee39278';
+      g.beginPath();
+      g.ellipse(x, y, 1 + hash2(j, i) * 4, 1.6, 0.3 * side, 0, Math.PI * 2);
+      g.fill();
     }
   }
   g.restore();
 }
-const groundCover = new Map();
 function undergrowth(k, x, y, i, j) {
-  const v = Math.floor(grain(i, j, 376) * 15),
-    id = k * 15 + v;
-  let sprite = groundCover.get(id);
-  if (!sprite) {
-    sprite = document.createElement('canvas');
-    sprite.width = 182;
-    sprite.height = 128;
-    const c = sprite.getContext('2d'),
-      next = (() => {
-        let n = 0;
-        return () => grain(id, n++, 770);
-      })();
-    c.translate(90, 85);
-    const hue = vegetation[k];
-    for (let q = 0; q < 28; q++) {
-      const a = next() * 6.283,
-        r = Math.sqrt(next()),
-        d = 48 * r * Math.cos(a),
-        f = 27 * r * Math.sin(a);
-      c.fillStyle = q % 3 === 0 ? hue + '28' : '#14112b22';
-      c.beginPath();
-      c.ellipse(d, f, 6 + next() * 18, 1 + next() * 4, a * 0.04, 0, 6.283);
-      c.fill();
-      if (q % 4 === 0) {
-        c.fillStyle = q % 8 ? '#322234b3' : '#edce8b91';
-        c.beginPath();
-        c.ellipse(d - 3, f - 4, 3 + next() * 5, 1 + next() * 2, -0.3, 0, 6.283);
-        c.fill();
-      }
-      if (q < 19) continue;
-      for (let n = -1; n <= 1; n++) {
-        const dx = 10 * n + next() * 6,
-          h = 6 + next() * 19;
-        c.fillStyle = '#150f2b8c';
-        c.beginPath();
-        c.moveTo(d - 3, f + 2);
-        c.lineTo(d + dx, f - h);
-        c.lineTo(d + 4, f);
-        c.fill();
-        c.fillStyle = hue + 'd2';
-        c.beginPath();
-        c.moveTo(d - 1, f - 4);
-        c.lineTo(d + dx, f - h);
-        c.lineTo(d + 3, f - 1);
-        c.fill();
-        if (v % 4 === 2 && n % 2) {
-          c.fillStyle = n === 1 ? '#f8daa5' : '#f7886c';
-          c.beginPath();
-          c.ellipse(d + dx, f - h, 3, 2.2, -0.16, 0, 6.283);
-          c.fill();
-        }
-      }
-    }
-    groundCover.set(id, sprite);
-  }
-  const ratio = 0.53 + grain(i, j, 844) * 0.49;
-  g.drawImage(sprite, x - 90 * ratio, y - 85 * ratio, 182 * ratio, 128 * ratio);
+  const type = islandType[k],
+    variant = Math.floor(grain(i, j, 376) * 19);
+  const width = grain(i, j, 844) * 0.71 + 0.69;
+  underbrush(g, type, x, y, variant, width);
+  if (grain(i, j, 122) < 0.41) underbrush(g, type, x + 17, y + 6, (variant + 5) % 19, width * 0.76);
 }
 const vegetation = ['#9cce6c', '#ffd277', '#86ca99', '#a3beca', '#ff9064', '#cc85ee'];
 // Leave a few paces of clean beach on either side of an old wreck.
@@ -241,6 +222,42 @@ function isolated(i, j, seed) {
       if ((u !== i || v !== j) && grain(u, v, 24) < seed) return false;
     }
   return true;
+}
+// Exposure changes from the sheltered quay to the high salt ridge. Keep the wrecks
+// along the tideline and bend the living crowns around the foot of their trunks.
+const groves = [
+  ['coast', 'coconut', 'fan', 'willow', 'linden', 'oak'],
+  ['aspen', 'beech', 'pear', 'hornbeam', 'redgum', 'linden'],
+  ['spruce', 'fir', 'yew', 'cedar', 'willow', 'hornbeam'],
+  ['cedar', 'spruce', 'fir', 'yew', 'blight', 'rime'],
+  ['bloodFir', 'scarlet', 'redgum', 'blight', 'smoulder', 'aspen'],
+  ['mourner', 'phantom', 'wraith', 'lich', 'violet', 'inkcap'],
+];
+const islandShrub = [1, 4, 0, 7, 5, 2];
+function saltGrove(k, n, x, y) {
+  const size = 96 + grain(x, y, 170) * 75;
+  const drift = Math.sin(x * 0.013 + state.time * 1.83) + 0.58 * Math.cos(y * 0.012 + state.time * 2.45);
+  const rock = n > 0.82 && n < 0.93,
+    small = n >= 0.93;
+  g.save();
+  g.translate(x, y);
+  const spread = size * (rock ? 0.25 : small ? 0.2 : 0.4);
+  g.beginPath();
+  g.ellipse(0.21 * spread, 2, spread, 0.24 * spread, -0.09, 0, Math.PI * 2);
+  g.fillStyle = '#1a162b42';
+  g.fill();
+  g.beginPath();
+  g.ellipse(0, 2, spread * 0.46, spread * 0.17, 0, 0, Math.PI * 2);
+  g.fillStyle = '#11132170';
+  g.fill();
+  g.transform(grain(x, y, 231) < 0.5 ? -1 : 1, 0, rock ? 0 : 0.015 * drift, 1, 0, 0);
+  const kind = small ? 'briar' + islandShrub[k] : groves[k][Math.floor((n * 6) / 0.82) % 6];
+  const result = rock
+    ? outcrop(g, 0, 0, spread * 0.88, islandType[k], (n * 8) % 1)
+    : plant(g, kind, 0, 0, size * (small ? 0.34 : 1));
+  if (result && grain(x, y, 84) > 0.6) plant(g, 'briar' + islandShrub[k], -spread * 0.36, 5, 15 + 23 * n);
+  g.restore();
+  if (!result) drawGrove(k, n, x, y);
 }
 function scatter() {
   const grid = 63;
@@ -288,7 +305,7 @@ function scatter() {
       ) {
         const woodland = cluster > 0.62;
         const variety = grain(i, j, 146);
-        drawGrove(k, woodland && variety < 0.72 ? variety * 0.32 : variety, x, z);
+        saltGrove(k, woodland && variety < 0.72 ? variety * 0.32 : variety, x, z);
         const xx = x + 61,
           yy = y + 19;
         if (
@@ -300,7 +317,7 @@ function scatter() {
           !rockFace(xx, yy, 68) &&
           !townGround(xx, yy)
         ) {
-          drawGrove(k, grain(i, j, 896), xx, yy - terrainZ(xx, yy));
+          saltGrove(k, grain(i, j, 896), xx, yy - terrainZ(xx, yy));
         }
         continue;
       }
@@ -321,7 +338,7 @@ function scatter() {
 export function drawCoast() {
   paths ??= buildTrails();
   seabed();
-  islandWater(g,state.time);
+  islandWater(g, state.time);
   drawBanks(0, true);
   trails();
   illuminate(g);

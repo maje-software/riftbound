@@ -1,4 +1,5 @@
 // Cached cut-paper boughs and leaf clusters, built around each tree's trunk and sunlit side.
+import { drawSpecies, paintedSpecies } from './silva.js';
 import { species } from './heath.js';
 import { grove } from './highlands.js';
 import { hash2 } from '../core/math.js';
@@ -200,6 +201,8 @@ function crown(id, v, px) {
   return tiers[i];
 }
 export function paintCrown(g, id, seed, h) {
+  if (id >= 20 && drawSpecies(g, id, h)) return;
+  id = paintedSpecies(id) ?? 0;
   const v = Math.floor(seed * 31) % 5,
     px = (h * canvas.width) / W; // the tree's height in screen pixels (g is the game canvas, scaled world → screen)
   g.drawImage(crown(id, v, px), -h * 0.5, -h * 0.965, h, h);

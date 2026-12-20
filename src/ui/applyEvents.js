@@ -1,4 +1,5 @@
 // Turns simulation events into toasts, sounds, particles and panel refreshes.
+import { markUnburied } from '../render/retinue.js';
 import { receiveCast } from '../render/performance.js';
 import { hitSparks, showNumber, torchTrail } from '../render/contact.js';
 import {
@@ -47,6 +48,7 @@ export function applyEvent(e) {
     case 'sfx':
       if (e.name === 'bloodScreech') playBloodScreech();
       else {
+        if (e.classId === 'necromancer' && e.slot === 7) markUnburied(e.pid);
         receiveCast(e);
         playSfx(e.name, e);
       }

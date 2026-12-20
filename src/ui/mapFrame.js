@@ -21,6 +21,9 @@ import { fitView, mapCentre, onMap, paintMap, pin } from '../render/minimap.js';
 const frame = document.createElement('div');
 let canvas,
   g,
+  atlasButton,
+  clock,
+  far,
   beat = 0;
 const view = { x: 0, y: 0, scale: 0.05 };
 const width = () => clamp(frontSettings.mapSize || 250, 150, Math.min(620, innerWidth * 0.6));
@@ -35,35 +38,38 @@ function size() {
 // Steps of the zoom, from close by to the whole world.
 const ZOOMS = [0.16, 0.1, 0.06, 0.035, 0.02, 0];
 export function mapFrame() {
-  frame.style.display = state.started && blood.state !== 'summoning' && !state.dead ? 'block' : 'none';
-  if (frame.style.display === 'none' || beat++ % 2) return; // 30 times a second is plenty
+  const visible = state.started && blood.state !== 'summoning' && !state.dead;
+  const display = visible ? 'block' : 'none';
+  if (frame.style.display !== display) frame.style.display = display;
+  if (!visible || beat++ % 2) return; // 30 times a second is plenty
   size();
   Object.assign(view, focus() || mapCentre(), { scale: ZOOMS[frontSettings.mapZoom ?? 1] });
   fitView(view, canvas.width, canvas.height);
   paintMap(g, canvas.width, canvas.height, view, { small: true });
-  const atlasButton=frame.querySelector('[data-atlas]');
   const tip='Atlas '+prettyKey('m')+(NET.role === 'solo' || NET.testing ? ' · '+prettyKey('reveal')+' reveal' : '')+' · Space return';
   if (atlasButton.title!==tip) atlasButton.title=tip;
-  const clock = frame.querySelector('.dial');
   const time = dial();
   if (clock.textContent !== time) {
     clock.textContent = time;
     clock.title = phase() + ' · ' + cycleLength() + ' min per day';
   }
-  const far = frame.querySelector('.pinned');
   // At an intermediate ferry the giver is still on the other shore.
   if (pin.at && !pin.at.task) {
     const goal = (pin.at.giver && personById(pin.at.giver)) || pin.at;
     if (Math.hypot(goal.x - player.x, goal.y - player.y) < 70) pin.at = null;
   }
   const pinned = pin.at && onMap();
-  far.textContent = pinned
+  const label = pinned
     ? `◎ ${Math.round(Math.hypot(pin.at.x - player.x, pin.at.y - player.y) / 10)} m`
     : focus()
       ? ''
       : `▲ ${((player.z || 0) / 10).toFixed(1)} m`;
-  far.style.color = pinned ? '' : '#ffe4ac';
-  far.title = pinned ? 'Distance to pin' : landName(player.x, player.y) + ' · Ground elevation at your feet';
+  const title = pinned ? 'Distance to pin' : landName(player.x, player.y) + ' · Ground elevation at your feet';
+  if (far.textContent !== label) far.textContent = label;
+  if (far.title !== title) {
+    far.style.color = pinned ? '' : '#ffe4ac';
+    far.title = title;
+  }
 }
 const zoomBy = (n) => {
   frontSettings.mapZoom = clamp((frontSettings.mapZoom ?? 1) + n, 0, ZOOMS.length - 1);
@@ -105,6 +111,11 @@ export function mountAtlas(el, travel) {
   c.height = Math.round(Math.min(c.width * (world.h / OVERWORLD_WIDTH), Math.max(330, innerHeight - 370)));
   if (!atlas.scale || (atlas.chart && atlas.chart !== chartKey())) Object.assign(atlas, mapCentre(), { scale: 0.113 });
   if (atlas.chart !== chartKey()) delete atlas.previous;
+  if (globalThis.__eastTest && !atlas.chart && chartKey() === 'ground' && player.x > 48000) {
+    // Start at the eastern coast, preserving pan, zoom, the fog toggle and Full Map thereafter.
+    atlas.previous = { ...mapCentre(), scale: 0.113 };
+    Object.assign(atlas, { x: 63100, y: 16300, scale: c.height / 30300 });
+  }
   atlas.chart = chartKey();
   atlas.zoom = null;
   // Every frame while it moves, otherwise a few times a second (the pin and the people on it are alive).
@@ -227,6 +238,9 @@ export function setupMapFrame() {
   document.getElementById('hud').append(frame);
   frame.append(document.getElementById('damageMeter'));
   canvas = frame.querySelector('canvas');
+  atlasButton = frame.querySelector('[data-atlas]');
+  clock = frame.querySelector('.dial');
+  far = frame.querySelector('.pinned');
   g = canvas.getContext('2d');
   frame.addEventListener('click', (e) => {
     const b = e.target.closest('button');

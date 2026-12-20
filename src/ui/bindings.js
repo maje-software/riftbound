@@ -24,6 +24,7 @@ const actions = {
   t: 'Talents',
   m: 'World map',
   reveal: 'Debug · reveal chart',
+  models: 'Compare combat models and sounds',
   q: 'Quest log',
   h: 'Guide',
   f: 'Forge',
@@ -43,7 +44,11 @@ const actions = {
   l: 'Debug · strike',
 };
 export const defaults = Object.fromEntries(
-  ['1', '2', '3', '4', '5', ...Object.keys(actions)].map((k) => [k, k === 'reveal' ? 'shift+m' : k]),
+  ['1', '2', '3', '4', '5', ...Object.keys(actions)].map((k) => {
+    // Dev builds and the elevation workshop reserve F8 for the terrain survey.
+    if (k === 'models') return [k, import.meta.env?.DEV || import.meta.env?.MODE === 'skybreak' ? 'shift+f8' : 'f8'];
+    return [k, k === 'reveal' ? 'shift+m' : k];
+  }),
 );
 let config,
   save,

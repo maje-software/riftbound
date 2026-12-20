@@ -1,4 +1,5 @@
 // The Lantern Warren: a burrow of roots and hanging lanterns, its mouth in Briarfall, and its three small bosses.
+import { vaultDoor } from '../render/vaultDoors.js';
 import { drawDelve } from '../render/delveArt.js';
 import { projectLandscape } from '../render/hills.js';
 import { cam, ctx as g, W, H } from '../render/canvas.js';
@@ -51,6 +52,7 @@ function lantern(x, y, s, seed) {
 }
 // The burrow mouth on the surface: a mound with a round door of roots and two lanterns.
 function mouth(x, y) {
+  if (vaultDoor(g, 'warren', x, y, state.time)) return;
   g.save();
   g.translate(x, y);
   g.fillStyle = '#00000040';

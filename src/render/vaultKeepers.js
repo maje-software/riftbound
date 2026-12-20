@@ -3,6 +3,7 @@ import { ctx as g } from './canvas.js';
 import { oval as o, line as l, shape as p } from './horses.js';
 import { glow } from './landscape.js';
 import { state } from '../core/state.js';
+import { drawSovereign } from './sovereigns.js';
 import { vaultPose } from './vaultMotion.js';
 import {
   tau,
@@ -622,6 +623,74 @@ function orren(e, t, { age, load, strike, rebound, count, hurt, run, face, turn,
 }
 const burrow = [tallow, moth, kestrel],
   deepSea = [diver, herald, orren];
+const sculpture = new Map([
+  [tallow, ['wickthief', 1.39, 0.21]],
+  [moth, ['silkwing', 1.59, 0]],
+  [kestrel, ['brassKestrel', 1.76, 0.22]],
+  [fox, ['brassFox', 1.29, 0.28]],
+  [owl, ['clockOwl', 1.92, 0]],
+  [diver, ['brassDiver', 1.37, 0.17]],
+  [herald, ['splitChime', 1.53, 0]],
+  [orren, ['tideKeeper', 1.98, 0]],
+]);
+// Keep fast i-frame, vault and recoil cues on the main clock, even between mesh deliveries.
+function consecrated(e, paint, pose) {
+  const [id, scale, yaw] = sculpture.get(paint);
+  const { t, face, step, run, load, strike, hurt, motor, drive, turn, rebound } = pose;
+  const dark = paint === moth ? e.twin === 1 : paint === herald ? !e.seed : paint === diver ? !!(e.seed % 2) : false;
+  const seaborne = paint === diver || paint === herald || paint === orren;
+  const rage = e.hp < e.max * 0.48;
+  const hue =
+    paint === moth && dark ? '#f995ff' : paint === orren && rage ? '#ff7357' : paint === owl || seaborne ? '#69e9e0' : '#ffbe53';
+  const cast = pose.air + load;
+  const bob = paint === moth || paint === owl || paint === herald || paint === kestrel;
+  g.save();
+  g.translate((strike * 3 - load * 2) * (yaw ? 1 : face), Math.sin(t * 3.41) * (bob ? 2.8 : 1.1) + strike * 3.7 - rebound * 1.6);
+  g.rotate(
+    0.022 * Math.sin(t * 2.9 + 1.8) + 0.028 * run * Math.sin(step) + 0.053 * strike * (pose.accent || face) - load * 0.029,
+  );
+  const ok = drawSovereign(g, e, id, {
+    ...pose,
+    scale,
+    face: -yaw - 0.088 * Math.sin(t * 1.83) + load * 0.105 - 0.15 * strike,
+    elev: 0.276,
+    step: Math.sin(step) * run,
+    lift: Math.cos(step) * run,
+    wind: load,
+    flinch: hurt,
+    action: turn,
+    phase: dark ? 1 : 0,
+    dark: dark ? 1 : 0,
+    rage: rage ? 1 : 0,
+    ground: bob ? 0.21 : 0.37,
+    key: 1.17,
+  });
+  g.restore();
+  if (!ok) return false;
+  const z = paint === diver ? 74 : paint === tallow ? 77 : paint === fox ? 54 : paint === orren ? 118 : 97;
+  // Escaping dust, soot, motes and rising bubbles have no hit areas.
+  const intensity = 0.5 + 0.25 * Math.sin(4 * t) + 0.23 * drive;
+  g.save();
+  for (let j = 0; j < (paint === diver ? 3 : 8); j++) {
+    const v = (t * (0.45 + 0.09 * (j % 3)) + j * 0.381) % 1;
+    const x = (j % 2 ? 1 : -1) * (e.r * 0.65 + v * (e.r * 0.8 + 18 * cast) + 4 * Math.sin(j + 6 * v));
+    const y = -z * 0.35 - v * z * (paint === orren ? 1.28 : 1.1);
+    g.globalAlpha = Math.max(0, 0.38 + intensity * 0.42) * Math.sin(v * Math.PI);
+    if (seaborne) {
+      g.strokeStyle = hue;
+      g.lineWidth = 0.9;
+      g.beginPath();
+      g.arc(x, y, 1.2 + 2.6 * v, 0, tau);
+      g.stroke();
+    } else o(x, y, 1 + drive, 2.5, hue);
+  }
+  g.restore();
+  if (drive > 0.01) {
+    glow(0, -z, 38 + 24 * load, hue, Math.min(0.35, drive * 0.26));
+    if (strike > 0.02) ripple(0, 0, e.r * 0.78, strike, hue);
+  }
+  return true;
+}
 function rig(e, paint, top, scale = 1) {
   const pose = vaultPose(e, state.time);
   const { t, face, air, strike, drive, hurt } = pose;
@@ -636,7 +705,7 @@ function rig(e, paint, top, scale = 1) {
   g.scale(flip ? -scale : scale, scale);
   g.translate(-5 * hurt, -lift);
   g.rotate(-0.105 * hurt);
-  paint(e, t, pose);
+  if (!consecrated(e, paint, pose)) paint(e, t, pose);
   g.restore();
   if (e.hit > 0) glow(0, -top * 0.42 - lift, e.r * 1.8, '#fff', 0.5);
   top += lift;

@@ -1,4 +1,6 @@
 // The Skyreach: the land far below, clouds, floating islands, wind rings, sky whales and birds.
+import { plant as floraStamp } from './silva.js';
+import { structure } from './masonry.js';
 import { lightsForView, lightLandscape } from './sunlight.js';
 import { drawBanks } from './terraceArt.js';
 import { projectLandscape } from '../render/hills.js';
@@ -239,6 +241,14 @@ function bakeIsland(o) {
     if (o.kind === 'sanctum' && (t.y < -40 || Math.hypot(t.x - 210, t.y) < 83)) continue;
     const tall = 34 + hash2(t.i, o.seed + 9) * 34;
     dot(t.x + 4, t.y + 4, 18, 7, '#16243a44');
+    if (o.kind === 'crystal' && structure(g, 'crystal', t.x, t.y, 0, tall * 1.28, t.i % 2)) continue;
+    if (o.kind === 'storm' && floraStamp(g, 'gem3', t.x, t.y, tall * 1.53)) continue;
+    if (o.kind === 'ruin' && t.i % 4 === 1 && structure(g, 'archway', t.x, t.y, tall * 1.82)) continue;
+    if (
+      (o.kind === 'meadow' || (o.kind === 'sanctum' && !(t.i % 2))) &&
+      floraStamp(g, ['pear', 'aspen', 'linden', 'mourner', 'willow'][t.i % 5], t.x, t.y, tall * 1.69)
+    )
+      continue;
     if (o.kind === 'crystal' || o.kind === 'storm') {
       for (const [dx, k] of [
         [-9, 0.6],

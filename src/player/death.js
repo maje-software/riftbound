@@ -86,6 +86,7 @@ export function returnStone() {
     mine: hatch,
     maw: MAW_GATE,
   }[from];
+  if (globalThis.__eastTest && !from && player.eastCamp && !collides(player.eastCamp.x, player.eastCamp.y, player.r)) return player.eastCamp;
   const pos = gate || { x: player.x, y: groundY(player.y) };
   const eligible = waypoints.filter(
     (w) =>

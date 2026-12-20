@@ -1,4 +1,6 @@
 // The homelands' looks: the land of the isles (Gullrest Isle, the Crooked Claw) with their beaches, and every camp's
+import { structure } from './masonry.js';
+import { plant as floraStamp } from './silva.js';
 // huts, fires, docks and plants, drawn in the depth-sorted pass (render/depth.js).
 import { drawSkerry } from './tidewater.js';
 import { W, H, cam, ctx } from './canvas.js';
@@ -228,8 +230,14 @@ function drawHut(o) {
   ctx.save();
   ctx.translate(o.x, o.y);
   ctx.lineJoin = 'round';
-  HUT[o.kind](o.w, o.seed);
-  hutTrade(ctx, o, state.time);
+  const name = { leaf: 'bough', stone: 'guild', lodge: 'inn' }[o.kind];
+  if (!name || !structure(ctx, name, 0, 0, o.w * 1.12, o.w * (o.kind === 'stone' ? 1.23 : 1.04), o.seed > 0.5)) {
+    HUT[o.kind](o.w, o.seed);
+    hutTrade(ctx, o, state.time);
+  } else {
+    const bud = o.kind === 'leaf' ? 'briar1' : o.kind === 'stone' ? 'briar3' : 'briar4';
+    floraStamp(ctx, bud, o.w * 0.43, 0, 24);
+  }
   ctx.restore();
 }
 function drawFire(o) {

@@ -4,6 +4,7 @@ import { oval } from '../render/horses.js';
 import { label } from '../render/war.js';
 import { state } from '../core/state.js';
 import { ink, tau, place, pair, shape, plate, trace, rim, lens, light } from './ornament.draw.js';
+import { drawSovereign } from '../render/sovereigns.js';
 import { monsterPose } from '../render/colossi.js';
 import { countdown } from '../render/choreography.js';
 import { nearestAlive } from '../core/party.js';
@@ -252,8 +253,33 @@ export function drawNatureMob(e) {
   g.globalAlpha *= 0.42 + arrival * 0.58;
   g.translate(bias * (m.strike * 9 - m.wind * 4 - m.flinch * 3), -(1 - arrival) * 53 + 4 * m.strike - 2 * Math.abs(m.step));
   g.rotate(bias * (0.07 * m.strike - 0.04 * m.wind) + 0.025 * m.step - 0.045 * m.flinch);
-  if (e.dungeonBoss) [thorn, tempest, hart][e.wing](e, t, m.wind, e.hit > 0 ? '#fff' : null, m);
-  else guardian(e, t, c, m);
+  const id = e.dungeonBoss ? ['thornmaw', 'veyra', 'auralon'][e.wing] : ['sapwarden', 'stormseed', 'amberpod'][e.variant || 0];
+  const scale = e.dungeonBoss ? [1.98, 2.09, 2.48][e.wing] : 1;
+  const art = drawSovereign(g, e, id, {
+    ...m,
+    t,
+    scale,
+    phase: e.phase || 1,
+    key: 1.23,
+    face: -bias * 0.23 + Math.sin(t * 2) * 0.045,
+    elev: e.dungeonBoss ? 0.285 : 0.34,
+    ground: e.dungeonBoss ? 0.29 : 0.22,
+  });
+  if (!art) {
+    if (e.dungeonBoss) [thorn, tempest, hart][e.wing](e, t, m.wind, e.hit > 0 ? '#fff' : null, m);
+    else guardian(e, t, c, m);
+  } else if (e.dungeonBoss) {
+    const z = [90, 122, 115][e.wing];
+    for (let i = 0; i < 9; i++) {
+      const a = t + (tau * i) / 9,
+        rad = e.r + 6 + 18 * m.wind,
+        d = Math.sin(1.4 * t + i);
+      g.globalAlpha = arrival * (0.4 + 0.4 * d);
+      oval(rad * Math.cos(a), -z - 41 * d, 2, 3, c);
+    }
+    g.globalAlpha = arrival;
+    if (m.wind > 0.12) light(0, -z, 53, c, m.wind * 0.28);
+  }
   g.restore();
   const y = e.y - (e.dungeonBoss ? [225, 232, 303][e.wing] : 69);
   if (e.dungeonBoss) label(room.boss.toUpperCase(), e.x, y - 7, pale, 13);

@@ -62,7 +62,9 @@ function spentAt(id) {
     .join('');
 }
 const article = (title, text, extra = '') => `<article><div><b>${title}</b><p>${text}</p></div>${extra}</article>`;
+import { bestiary } from './specimens.js';
 const PAGES = {
+  specimens: ['Bestiary',bestiary],
   frostfall: [
     'Chasms',
     () =>

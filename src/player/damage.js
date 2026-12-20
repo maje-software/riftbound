@@ -1,6 +1,6 @@
 // Damage taken: hurtPlayer (the only way to hurt a player) and damage reduction.
 import { trialDefense } from '../encounters/boons.js';
-import { emitMuted, gameSfx, setEmitMuted, setShake, shakeAtLeast, toast } from '../core/events.js';
+import { emit, emitMuted, gameSfx, setEmitMuted, setShake, shakeAtLeast, toast } from '../core/events.js';
 import { NET } from '../core/session.js';
 import { gear, curSlot, localSlot, player, state } from '../core/state.js';
 import { endScreen } from './death.js';
@@ -73,7 +73,7 @@ export function takeBlow(raw, label, fatalFall = false) {
   if (parry) {
     player.parryUntil = 0;
     player.riposteUntil = state.time + 4;
-    gameSfx('iceSpike');
+    emit({ type: 'sfx', name: 'iceSpike', parry: true });
     toast('PARRIED · CLEAVE TO RIPOSTE');
   }
   const damage = fatalFall ? before : reduceIncoming(raw * (parry ? 0.35 : 1));

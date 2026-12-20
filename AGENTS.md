@@ -38,8 +38,9 @@ Decisions that are easy to undo by mistake:
   (`updateZoom()` in `render/flight.js`). Online, a late frame can carry an earlier time than the worker timer's last one:
   a negative step swung the zoom through zero, and a zoom near zero froze the page (it drew most of the map). Slow
   machines got this all the time, GitHub's included.
-- **`npm test` runs the `network:` suites alone, at the end** (`tests/run-all.mjs`): two of them side by side (six game
-  pages) put GitHub's 4-core machine so far behind that their timing checks failed.
+- **`npm test` runs the network suites at the end, one at a time on a machine with fewer than 12 threads**
+  (`tests/run-all.mjs`; two at a time on a larger one, `TEST_NET_JOBS` sets the number): two of them side by side (six
+  game pages) put GitHub's 4-core machine so far behind that their timing checks failed.
 - **Firefox paints with the graphics card only on conditions, and the game keeps each of them** (the top of the second
   half of `render/canvas.js`; every one was read in Firefox's source and measured). Breaking one costs nothing in Chrome
   and a third to a half of the frames in Firefox:
@@ -273,7 +274,7 @@ See README.md for the current solo build and tests. Network development notes an
 ```
 npm run dev        # http://localhost:5173  (?seed=12345 fixed map · ?coop=2 bot ally · ?fly=1 fly at once, local only · ?mp=new host · ?lag=50)
 npm run relay      # needed for online play on your machine
-npm test           # everything (43 suites, about 5 minutes, the network ones alone at the end); starts its own servers on free ports (npm test -- dungeon: only matching suites)
+npm test           # everything (87 suites, about 14 minutes when the network ones run one at a time, as they do at the end on a machine with fewer than 12 threads); starts its own servers on free ports (npm test -- dungeon: only matching suites)
 ```
 
 **Seeing it:** `node tests/look.mjs out.png edda --keys e` saves a picture at a person (or at `x y`); look at it after every change to looks.

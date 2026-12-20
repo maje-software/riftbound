@@ -1,7 +1,8 @@
-// npm test: starts its own dev server and relay, runs the suites side by side (the network ones alone, at the end), then
-// shuts everything down.
+// npm test: starts its own dev server and relay, runs the suites side by side (the network ones at the end, one or two at
+// a time), then shuts everything down.
 //   npm test -- replay        only suites whose name contains "replay"
 //   TEST_JOBS=1 npm test      one at a time (default: half the CPU threads, at most 4; more only slows them down)
+//   TEST_NET_JOBS=1 npm test  the network suites one at a time (default: two on a machine with 12 threads or more)
 import { createServer } from 'vite';
 import { spawn } from 'node:child_process';
 import net from 'node:net';
@@ -138,13 +139,18 @@ function run([name, file, extra = []]) {
     });
   });
 }
-// The network suites run alone, one after another, once all the others are done. Each puts two to four whole games in
-// browsers at once, and two of them side by side (six game pages) put GitHub's 4-core machine so far behind that their
-// timing checks failed.
-const alone = ([name, , args]) => name.startsWith('network:') || args?.includes('--relay');
-const queue = todo.filter(s => !alone(s));
-await Promise.all(Array.from({ length: jobs }, async () => { while (queue.length) await run(queue.shift()); }));
-for (const s of todo.filter(alone)) await run(s);
+// The network suites run once all the others are done. Each puts two to four whole games in browsers at once, and two of
+// them side by side (six game pages) put GitHub's 4-core machine so far behind that their timing checks failed: there,
+// and on any machine with fewer than 12 threads, they run one after another. A larger machine runs two at a time: they
+// are 18 of the 87 suites, and one after another they took 8.7 minutes of a 13.8 minute run.
+const online = ([name, , args]) => name.startsWith('network:') || args?.includes('--relay');
+const netJobs = Math.max(1, Number(process.env.TEST_NET_JOBS) || (os.cpus().length >= 12 ? 2 : 1));
+const pool = (list, width) => {
+  const queue = [...list];
+  return Promise.all(Array.from({ length: width }, async () => { while (queue.length) await run(queue.shift()); }));
+};
+await pool(todo.filter(s => !online(s)), jobs);
+await pool(todo.filter(online), netJobs);
 
 await server.close();
 const relayLost = relayGone;

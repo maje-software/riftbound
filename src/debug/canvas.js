@@ -1,7 +1,9 @@
 // debug.canvas: canvas 2D work per frame, the part of the frame cost that debug.fps cannot time (the GPU draws after our code
 // returns). Counts draw calls per canvas, and the costly kinds: drawn with shadowBlur, with a filter, getImageData/putImageData,
-// and the pixels copied by drawImage. While it is on, the canvas methods are wrapped (a little slower); off puts them back.
+// the pixels copied by drawImage, and the strokes that Firefox paints with the processor (render/canvas.js says which).
+// While it is on, the canvas methods are wrapped (a little slower); off puts them back.
 import { channel, dlog, dwarn } from './console.js';
+import { stills } from '../render/canvas.js';
 
 const DRAWS = ['fill', 'stroke', 'fillRect', 'strokeRect', 'fillText', 'strokeText', 'drawImage', 'putImageData', 'getImageData'];
 let originals = null,
@@ -10,7 +12,7 @@ let originals = null,
   raf = 0,
   timer = 0;
 
-const fresh = () => Object.create(null); // canvas name -> { calls, shadow, filter, pixels, readback, byKind }
+const fresh = () => Object.create(null); // canvas name -> { calls, shadow, filter, soft, pixels, readback, byKind }
 function nameOf(canvas) {
   if (!canvas) return '?';
   if (canvas.id) return '#' + canvas.id;
@@ -23,11 +25,19 @@ function wrap() {
     const orig = (originals[m] = P[m]);
     P[m] = function (...a) {
       const key = nameOf(this.canvas);
-      const s = (stats[key] ??= { calls: 0, shadow: 0, filter: 0, pixels: 0, readback: 0, byKind: Object.create(null) });
+      const s = (stats[key] ??= { calls: 0, shadow: 0, filter: 0, soft: 0, pixels: 0, readback: 0, byKind: Object.create(null) });
       s.calls++;
       s.byKind[m] = (s.byKind[m] || 0) + 1;
       if (this.shadowBlur > 0 && this.shadowColor !== 'rgba(0, 0, 0, 0)') s.shadow++;
       if (this.filter && this.filter !== 'none') s.filter++;
+      if (m === 'stroke' || m === 'strokeRect') {
+        // Dashed, with a gradient or a pattern, or under a transform that is wider than it is tall: not the card's work.
+        const t = this.getTransform(),
+          sx = Math.hypot(t.a, t.b),
+          sy = Math.hypot(t.c, t.d);
+        if (typeof this.strokeStyle !== 'string' || this.getLineDash().length || Math.abs(sx - sy) > 1e-5 * Math.max(sx, sy))
+          s.soft++;
+      }
       if (m === 'drawImage') {
         const img = a[0],
           w = a.length >= 5 ? a[a.length === 9 ? 7 : 3] : img?.width || 0,
@@ -69,6 +79,7 @@ function report() {
       `${k}: ${per(s.calls)} draws/frame (${kinds})` +
       (s.shadow ? ` · ${per(s.shadow)} with shadowBlur` : '') +
       (s.filter ? ` · ${per(s.filter)} with filter` : '') +
+      (s.soft ? ` · ${per(s.soft)} strokes Firefox paints with the processor` : '') +
       (s.pixels ? ` · drawImage ${(s.pixels / frames / 1e6).toFixed(2)} Mpx/frame` : '') +
       (s.readback ? ` · ${per(s.readback)} get/putImageData` : '') +
       (s.sources
@@ -82,6 +93,10 @@ function report() {
     );
   });
   const heavy = rows.some(([, s]) => s.shadow / frames > 20 || s.filter / frames > 5 || s.readback / frames >= 1);
+  // Firefox only (see render/canvas.js): many draws a frame straight from a still canvas mean one that never stops changing.
+  if (stills.raw || stills.copies)
+    lines.push(`still canvases: ${per(stills.raw)} draws/frame not from a copy, ${stills.copies} copies made`);
+  stills.raw = stills.copies = 0;
   (heavy ? dwarn : dlog)('canvas', `${frames} frames\n   ` + lines.join('\n   '));
   stats = fresh();
   frames = 0;

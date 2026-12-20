@@ -1,5 +1,6 @@
 // Region-specific mountain faces and trees. Cached, deterministic art, independent of the simulation and map generator.
 import { peaks as summits } from '../world/relief.js';
+import { stillCanvas } from './canvas.js';
 import { ridge, ridgeCount, ridgeGlyph } from './strata.js';
 import { hash2 } from '../core/math.js';
 import { regionAt } from '../world/regions.js';
@@ -49,9 +50,7 @@ function brush(g) {
   };
 }
 function summit(kind, n) {
-  const c = document.createElement('canvas');
-  c.width = 424;
-  c.height = 472;
+  const c = stillCanvas(424, 472);
   const g = c.getContext('2d');
   g.translate(212, 308);
   g.scale(1.46, 1.46);

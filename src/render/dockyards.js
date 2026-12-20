@@ -1,5 +1,5 @@
 // Painted façades. Copper awnings and timber frames on the old shore, lapis vaults and carved limestone on the new.
-import { ctx as display } from './canvas.js';
+import { ctx as display, stillCanvas } from './canvas.js';
 import { hash2 as h } from '../core/math.js';
 import { state } from '../core/state.js';
 import { glow } from './landscape.js';
@@ -416,9 +416,7 @@ function sprite(b) {
   const w = Math.ceil(b.w + 110),
     H = b.kind === 'highkeep' ? 470 : 385;
   const dx = b.kind === 'crane' || b.kind === 'derrick' ? 258 : w / 2;
-  const c = document.createElement('canvas');
-  c.width = Math.ceil(dx * 2.5);
-  c.height = Math.ceil((H + 30) * 1.25);
+  const c = stillCanvas(Math.ceil(dx * 2.5), Math.ceil((H + 30) * 1.25));
   g = c.getContext('2d');
   g.scale(1.25, 1.25);
   g.translate(dx, H);

@@ -1,5 +1,6 @@
 // Regional broadleaf, sapling, deadwood and rocky silhouettes for the tree and terrain caches.
 import { brush } from './understory.js';
+import { stillCanvas } from './canvas.js';
 const ink = '#191527';
 const leaves = [
   ['#242d2a', '#455323', '#8c9a36', '#c8c752', '#ffed8a'],
@@ -185,9 +186,7 @@ const forms = [
 ];
 const rockCache = new Map();
 function cluster(f, index) {
-  const c = document.createElement('canvas');
-  c.width = 240;
-  c.height = 200;
+  const c = stillCanvas(240, 200);
   const g = c.getContext('2d');
   g.translate(120, 114);
   g.scale(2, 2);

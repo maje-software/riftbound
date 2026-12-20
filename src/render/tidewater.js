@@ -5,7 +5,8 @@ import { state } from '../core/state.js';
 import { hash2 } from '../core/math.js';
 import { coastline } from '../world/relief.js';
 import { shoal } from '../world/continent.js';
-import { cam, W, H } from './canvas.js';
+import { cam, W, H, liveCanvas } from './canvas.js';
+import { dashes } from './dashes.js';
 
 const height = world.h,
   tau = Math.PI * 2;
@@ -176,7 +177,9 @@ function breakers(g, near, t) {
 }
 // Keep only one padded patch of the static seabed and beach. The surf, fog and ships
 // still use the live clock. A slow pan or a fractional change of zoom can reuse this patch.
-let shelf;
+// Walking on, the next patch takes over what the last one already shows and paints only the new strips along its edges:
+// painting all of it again every few steps along a coast was a long frame each time (in Firefox a tenth of a second).
+let shelf, spare;
 function shoreBase(target) {
   const density = Math.min(2, Math.max(1, Math.ceil(target.getTransform().a * 2) / 2));
   if (
@@ -188,42 +191,80 @@ function shoreBase(target) {
     cam.y + H > shelf.y + shelf.h ||
     density > shelf.density
   ) {
-    const x = Math.floor(cam.x) - 256,
-      y = Math.floor(cam.y) - 256,
-      w = Math.ceil(W) + 514,
+    const w = Math.ceil(W) + 514,
       h = Math.ceil(H) + 514;
+    // One scale for both directions (see setZoom() in render/canvas.js): the patch shows a little more than w by h.
     const scale = Math.min(density, Math.sqrt(3800000 / (w * h)));
-    const bitmap = shelf?.bitmap || document.createElement('canvas');
-    bitmap.width = Math.ceil(w * scale);
-    bitmap.height = Math.ceil(h * scale);
-    const g = bitmap.getContext('2d');
-    g.scale(bitmap.width / w, bitmap.height / h);
-    g.translate(-x, -y);
-    g.lineCap = g.lineJoin = 'round';
-    g.fillStyle = '#112e48';
-    const rim = new Path2D();
-    const near = chunks.filter((q) => q.x1 > x - 360 && q.x0 < x + w + 360 && q.y1 > y - 360 && q.y0 < y + h + 360);
-    for (const { pts } of near) {
-      rim.moveTo(...pts[0]);
-      for (const p of pts) rim.lineTo(...p);
+    const pw = Math.ceil(w * scale),
+      ph = Math.ceil(h * scale);
+    let x = Math.floor(cam.x) - 256,
+      y = Math.floor(cam.y) - 256;
+    // The last patch, if it has the same size and scale: moved by whole pixels, what it shows stays exactly as it is.
+    const old = shelf?.loop === current && shelf.scale === scale && shelf.bitmap.width === pw && shelf.bitmap.height === ph;
+    const dx = old ? Math.round((x - shelf.x) * scale) : pw,
+      dy = old ? Math.round((y - shelf.y) * scale) : ph;
+    if (!dx && !dy) shelf.density = density;
+    else {
+      const bitmap = spare || liveCanvas(1, 1),
+        g = bitmap.getContext('2d');
+      if (bitmap.width !== pw || bitmap.height !== ph) {
+        bitmap.width = pw;
+        bitmap.height = ph;
+      } else {
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.clearRect(0, 0, pw, ph);
+      }
+      if (Math.abs(dx) < pw && Math.abs(dy) < ph) {
+        x = shelf.x + dx / scale;
+        y = shelf.y + dy / scale;
+        g.drawImage(shelf.bitmap, -dx, -dy);
+        // The new columns at full height, then the new rows beside them.
+        const left = dx < 0 ? -dx : 0,
+          right = dx > 0 ? pw - dx : pw;
+        if (dx) paintShelf(g, x, y, scale, dx > 0 ? right : 0, 0, Math.abs(dx), ph);
+        if (dy) paintShelf(g, x, y, scale, left, dy > 0 ? ph - dy : 0, right - left, Math.abs(dy));
+      } else paintShelf(g, x, y, scale, 0, 0, pw, ph);
+      spare = shelf?.bitmap;
+      shelf = { bitmap, x, y, w: pw / scale, h: ph / scale, scale, density, loop: current };
     }
-    g.fill(water, 'evenodd');
-    beach(g, rim, near, x, y, x + w, y + h);
-    oceanColour(g, x, y, w, h);
-    g.clip(water, 'evenodd');
-    g.globalAlpha = 0.19;
-    bands(g, rim, [
-      [670, '#193b54'],
-      [526, '#164863'],
-      [404, '#1c576e'],
-      [285, '#21667b'],
-      [178, '#237e8c'],
-      [104, '#43adae'],
-      [50, '#85d7be'],
-    ]);
-    shelf = { bitmap, x, y, w, h, density, loop: current };
   }
   target.drawImage(shelf.bitmap, shelf.x, shelf.y, shelf.w, shelf.h);
+}
+// Paints the pixels px, py, pw, ph of a patch whose corner is at x, y in the world, at s pixels a unit.
+function paintShelf(g, x, y, s, px, py, pw, ph) {
+  const left = x + px / s,
+    top = y + py / s,
+    right = left + pw / s,
+    bottom = top + ph / s;
+  g.save();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.beginPath();
+  g.rect(px, py, pw, ph);
+  g.clip();
+  g.setTransform(s, 0, 0, s, -x * s, -y * s);
+  g.lineCap = g.lineJoin = 'round';
+  g.fillStyle = '#112e48';
+  const rim = new Path2D();
+  const near = chunks.filter((q) => q.x1 > left - 360 && q.x0 < right + 360 && q.y1 > top - 360 && q.y0 < bottom + 360);
+  for (const { pts } of near) {
+    rim.moveTo(...pts[0]);
+    for (const p of pts) rim.lineTo(...p);
+  }
+  g.fill(water, 'evenodd');
+  beach(g, rim, near, left, top, right, bottom);
+  oceanColour(g, left, top, right - left, bottom - top);
+  g.clip(water, 'evenodd');
+  g.globalAlpha = 0.19;
+  bands(g, rim, [
+    [670, '#193b54'],
+    [526, '#164863'],
+    [404, '#1c576e'],
+    [285, '#21667b'],
+    [178, '#237e8c'],
+    [104, '#43adae'],
+    [50, '#85d7be'],
+  ]);
+  g.restore();
 }
 export function drawShore(g) {
   if (!coastline.length) return;
@@ -266,15 +307,15 @@ export function drawShore(g) {
     }
   breakers(g, near, t);
   g.globalAlpha = 1;
+  // The broken line of foam that runs along the shore, as a path of its own (no setLineDash: render/dashes.js).
+  const foam = new Path2D();
+  for (const { pts } of near) dashes(pts, [57, 6, 35, 6, 12, 6, 19, 4], t * 13, foam);
   for (let j = 0; j < 3; j++) {
     const phase = (t * 0.19 + j / 3) % 1;
     g.lineWidth = 4;
     g.strokeStyle = '#deffff';
     g.globalAlpha = Math.sin(Math.PI * phase) * 0.29;
-    g.setLineDash([57, 6, 35, 6, 12, 6, 19, 4]);
-    g.lineDashOffset = t * 13;
-    g.stroke(rim);
-    g.setLineDash([]);
+    g.stroke(foam);
     g.strokeStyle = '#e4fffc41';
     g.lineWidth = 26 + phase * 95;
     g.stroke(rim);
@@ -329,12 +370,10 @@ export function drawSkerry(g, o, map) {
     [207, '#328791'],
     [122, '#94d6bd'],
   ]);
-  if (!map) {
-    g.setLineDash([14, 8, 4, 12]);
-    g.lineDashOffset = -state.time * 11;
-    bands(g, land, [[129 + 13 * Math.sin(state.time * 1.3 + o.y), '#dcfff796']]);
-    g.setLineDash([]);
-  }
+  if (!map)
+    bands(g, dashes([...o.pts, o.pts[0]], [14, 8, 4, 12], -state.time * 11), [
+      [129 + 13 * Math.sin(state.time * 1.3 + o.y), '#dcfff796'],
+    ]);
   g.translate(0, 26);
   g.fillStyle = shadow;
   g.fill(land);

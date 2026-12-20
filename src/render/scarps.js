@@ -1,5 +1,5 @@
 // Paint the cut stone between the two physical lips. Both feet and the rim follow world elevations.
-import { cam, ctx as g, W, H } from './canvas.js';
+import { cam, ctx as g, W, H, stillCanvas } from './canvas.js';
 import { hash2 as hash } from '../core/math.js';
 import { scarps, lip } from '../world/scarps.js';
 import { terrainZ } from '../world/elevation.js';
@@ -196,10 +196,8 @@ function strip(s) {
     top = Math.floor(s.y - 495),
     w = s.span * 2 + 160,
     h = 820;
-  const tile = document.createElement('canvas');
   const scale = 1.12;
-  tile.width = Math.ceil(w * scale);
-  tile.height = Math.ceil(h * scale);
+  const tile = stillCanvas(Math.ceil(w * scale), Math.ceil(h * scale));
   const ctx = tile.getContext('2d');
   ctx.scale(scale, scale);
   ctx.translate(-left, -top);

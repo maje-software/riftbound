@@ -1,5 +1,6 @@
 // Skybreak from above. Draw the actual surface footprints, not the displaced cliff tops seen in the field.
 import { strand } from '../world/landforms.js';
+import { stillCanvas } from './canvas.js';
 import { causeway, shore, surfaces, walls, isTrial } from '../world/elevation.js';
 import { clamp, hash2 } from '../core/math.js';
 
@@ -162,9 +163,7 @@ export function skybreakChart(g, X, Y, k, width, height) {
     y = Y(38100);
   if (x > width || y > height || x + 4100 * k < 0 || y + 3800 * k < 0) return;
   if (!inset) {
-    inset = document.createElement('canvas');
-    inset.width = 1640;
-    inset.height = 1520;
+    inset = stillCanvas(1640, 1520);
     const ink = inset.getContext('2d');
     ink.scale(0.4, 0.4);
     ink.translate(-65600, -38100);

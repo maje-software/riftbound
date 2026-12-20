@@ -1,5 +1,6 @@
 // Skybreak Isle's tileable ground cover, cut stone and hand-drawn details. These never consume the simulation RNG.
 import { hash2 as n } from '../core/math.js';
+import { stillCanvas } from './canvas.js';
 
 export function tint(g, x, y, u, v, ...colors) {
   const gradient = g.createLinearGradient(x, y, u, v);
@@ -77,11 +78,9 @@ export function grass(g, x, y, s, seed) {
 let cover;
 export function heather(g) {
   if (cover) return cover;
-  const sheet = document.createElement('canvas');
   const w = 640,
     h = 512;
-  sheet.width = w;
-  sheet.height = h;
+  const sheet = stillCanvas(w, h);
   const c = sheet.getContext('2d');
   for (let i = 0; i < 1700; i++) {
     const a = n(i, 1) * w,

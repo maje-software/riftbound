@@ -1,5 +1,5 @@
 // Breakable stores, fire spreading through a canopy, flying splinters and regrowth. All motion is derived from world time.
-import { ctx as g } from './canvas.js';
+import { ctx as g, stillCanvas } from './canvas.js';
 import { drawWeirdTree } from './trees.js';
 import { glow, shade } from './landscape.js';
 import { line as l, oval as o, shape as p } from './horses.js';
@@ -25,9 +25,7 @@ const art = new Map();
 function prop(kind, variant) {
   const key = kind + variant;
   if (art.has(key)) return art.get(key);
-  const tile = document.createElement('canvas');
-  tile.width = 192;
-  tile.height = 240;
+  const tile = stillCanvas(192, 240);
   const a = tile.getContext('2d');
   a.scale(3, 3);
   a.translate(32, 64);

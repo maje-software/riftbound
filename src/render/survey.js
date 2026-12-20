@@ -1,5 +1,6 @@
 // Only walking changes the chart. Panning does not count.
 import { worldSeed } from '../core/seed.js';
+import { stillCanvas } from './canvas.js';
 import { player } from '../core/state.js';
 import { groundY } from '../world/layers.js';
 import { chartKey, survey } from '../core/scout.js';
@@ -30,8 +31,7 @@ function explored(id, zone) {
 }
 function shade(cells, reset = true) {
   if (!mask) {
-    mask = document.createElement('canvas');
-    mask.width = mask.height = units * span;
+    mask = stillCanvas(units * span, units * span);
   }
   const ink = mask.getContext('2d');
   if (reset) {

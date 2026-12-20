@@ -3,20 +3,40 @@ import { project } from '../core/projection.js';
 import { hash2 as n } from '../core/math.js';
 import { localSlot, state } from '../core/state.js';
 import { shore, causeway, surfaces, walls, isDeck } from '../world/elevation.js';
-import { cam, W, H, ctx } from './canvas.js';
+import { cam, W, H, ctx, stillCanvas } from './canvas.js';
+import { curve, dashes } from './dashes.js';
 import { tint, plane, stroke, box, spot, pebble, grass, gem, heather, pave, star, chevron, bluff } from './travertine.js';
 
 const { PI, sin, cos } = Math;
 const seen = (x, y, w, h, pad = 160) => x + w + pad > cam.x && y + h + pad > cam.y && x - pad < cam.x + W && y - pad < cam.y + H;
 const visible = () => seen(causeway.x, 38400, 3700, 3160, 300);
 const sheets = new Map();
-let rim;
+let rim, marks;
+// The low road: the way down from the causeway, and its branch to the east.
+const ROAD = [
+  [
+    [68060, 38710],
+    [68000, 38950],
+    [68060, 39050],
+    [68060, 39360],
+    [68060, 39770],
+    [68110, 40220],
+    [68060, 40550],
+    [68025, 40800],
+    [67640, 40815],
+    [67570, 40560],
+  ],
+  [
+    [68080, 40130],
+    [68240, 40130],
+    [68460, 40225],
+    [68545, 40030],
+  ],
+];
 function bake(key, w, h, painter, pad = 0) {
   let canvas = sheets.get(key);
   if (!canvas) {
-    canvas = document.createElement('canvas');
-    canvas.width = Math.ceil(w + pad * 2);
-    canvas.height = Math.ceil(h + pad * 2);
+    canvas = stillCanvas(Math.ceil(w + pad * 2), Math.ceil(h + pad * 2));
     const g = canvas.getContext('2d');
     g.translate(pad, pad);
     g.lineJoin = g.lineCap = 'round';
@@ -45,9 +65,7 @@ function island(g) {
   surf(g, rim, 124, '#51b2ae');
   g.save();
   g.globalAlpha = 0.7 + 0.22 * sin(state.time * 1.48);
-  g.setLineDash([24, 7, 3, 10]);
-  g.lineDashOffset = -state.time * 13;
-  surf(g, rim, 93 + 12 * sin(state.time * 1.5), '#eaffde');
+  surf(g, dashes([...shore, shore[0]], [24, 7, 3, 10], -state.time * 13), 93 + 12 * sin(state.time * 1.5), '#eaffde');
   g.restore();
   surf(g, rim, 68, '#b8eac3');
   surf(g, rim, 34, '#92735a');
@@ -94,19 +112,24 @@ function island(g) {
     g.restore();
   }
   const road = new Path2D();
-  road.moveTo(68060, 38710);
-  road.bezierCurveTo(68000, 38950, 68060, 39050, 68060, 39360);
-  road.bezierCurveTo(68060, 39770, 68110, 40220, 68060, 40550);
-  road.bezierCurveTo(68025, 40800, 67640, 40815, 67570, 40560);
-  road.moveTo(68080, 40130);
-  road.bezierCurveTo(68240, 40130, 68460, 40225, 68545, 40030);
+  for (const way of ROAD) {
+    road.moveTo(...way[0]);
+    for (let i = 1; i < way.length; i += 3) road.bezierCurveTo(...way[i], ...way[i + 1], ...way[i + 2]);
+  }
   surf(g, road, 114, '#27373d33');
   surf(g, road, 101, '#508d79');
   surf(g, road, 85, '#8bab80');
   g.lineCap = 'round';
-  g.setLineDash([19, 14, 10, 18]);
-  surf(g, road, 39, '#efeaca3b');
-  g.setLineDash([]);
+  // Its broken centre line (no setLineDash: render/dashes.js).
+  if (!marks) {
+    marks = new Path2D();
+    for (const way of ROAD) {
+      const points = [way[0]];
+      for (let i = 1; i < way.length; i += 3) points.push(...curve(way[i - 1], way[i], way[i + 1], way[i + 2], 32).slice(1));
+      dashes(points, [19, 14, 10, 18], 0, marks);
+    }
+  }
+  surf(g, marks, 39, '#efeaca3b');
   // The intermittent turquoise paving identifies the low route from a distance.
   for (let j = 0; j < 40; j++) {
     const y = 38730 + j * 46,

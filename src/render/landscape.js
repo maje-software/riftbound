@@ -3,7 +3,7 @@ import { weather } from './weather.js';
 import { boulder } from './heath.js';
 import { paintCrown } from './pines.js';
 import { atSea, districtAt } from '../world/relief.js';
-import { ctx } from './canvas.js';
+import { ctx, stillCanvas } from './canvas.js';
 import { player, state } from '../core/state.js';
 import { hash2, terrainNoise, terrainHash } from '../core/math.js';
 import { inWater } from '../world/rivers.js';
@@ -34,12 +34,7 @@ const cuts = [
 ];
 export let realmReady = false;
 const sprites = [];
-function surface(w, h) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return c;
-}
+const surface = stillCanvas;
 async function load(name) {
   const img = new Image();
   img.src = globalThis.__riftArt?.[name] || './art/' + name + '.webp';

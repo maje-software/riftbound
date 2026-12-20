@@ -1,5 +1,6 @@
 // The small map in its frame (drag its corner for another size, wheel to zoom, click to mark a place) and the atlas on G.
 import { dial, phase, cycleLength } from '../world/day.js';
+import { stillContext } from '../render/canvas.js';
 import { NET } from '../core/session.js';
 import { showToast } from './hud.js';
 import { personById } from '../quests/people.js';
@@ -99,7 +100,7 @@ export function mountAtlas(el, travel) {
     };
   const c = el.querySelector('canvas'),
     tip = el.querySelector('.mapTip'),
-    gg = c.getContext('2d');
+    gg = stillContext(c);
   // As tall as the map's own shape asks, as long as the window has the room.
   c.width = Math.round(c.clientWidth || 840);
   c.height = Math.round(Math.min(c.width * (world.h / OVERWORLD_WIDTH), Math.max(330, innerHeight - 370)));
@@ -227,7 +228,7 @@ export function setupMapFrame() {
   document.getElementById('hud').append(frame);
   frame.append(document.getElementById('damageMeter'));
   canvas = frame.querySelector('canvas');
-  g = canvas.getContext('2d');
+  g = stillContext(canvas);
   frame.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (b?.dataset.z) zoomBy(Number(b.dataset.z));

@@ -3,7 +3,7 @@ import {islandWater} from './littoral.js';
 import { drawChasms } from './chasms.js';
 import { nearChasm } from '../world/chasms.js';
 import { drawBanks } from './terraceArt.js';
-import { ctx as g, cam, W, H } from './canvas.js';
+import { ctx as g, cam, W, H, stillCanvas } from './canvas.js';
 import { hash2, terrainNoise as noise, terrainHash as grain, terrainSmooth as smooth } from '../core/math.js';
 import { state } from '../core/state.js';
 import { land, gate, inlandDistance, coast } from '../world/tide.js';
@@ -33,8 +33,7 @@ const soil = [
 // A small bleed keeps the tiles continuous at fractional zoom. Blend neighbouring watersheds
 // inland, but trace the actual walkable shoreline for the surf and sand.
 function paint(tx, ty) {
-  const tile = document.createElement('canvas');
-  tile.width = tile.height = size + 2;
+  const tile = stillCanvas(size + 2, size + 2);
   const c = tile.getContext('2d'),
     im = c.createImageData(size + 2, size + 2);
   const lobes = land.filter(
@@ -179,9 +178,7 @@ function undergrowth(k, x, y, i, j) {
     id = k * 15 + v;
   let sprite = groundCover.get(id);
   if (!sprite) {
-    sprite = document.createElement('canvas');
-    sprite.width = 182;
-    sprite.height = 128;
+    sprite = stillCanvas(182, 128);
     const c = sprite.getContext('2d'),
       next = (() => {
         let n = 0;

@@ -13,6 +13,9 @@ for (const f of files) {
   if (!guide.includes('`' + f + '`')) problems.push(`${f}: not listed in AGENTS.md`);
   if (!text.startsWith('//')) problems.push(`${f}: should start with a one-line comment saying what it is for`);
   if (lines > MAX_LINES) problems.push(`${f}: ${lines} lines (max ${MAX_LINES}): split it`);
+  // In Firefox a canvas of one's own takes one of the 200 places on the graphics card (see render/canvas.js).
+  if (f !== 'render/canvas.js' && /createElement\(\s*['"`]canvas['"`]|new OffscreenCanvas/.test(text.replace(/^\s*\/\/.*$/gm, '')))
+    problems.push(`${f}: makes its own canvas (use stillCanvas() or liveCanvas() from render/canvas.js)`);
   if (!LOGIC.test(f) || f.endsWith('.draw.js') || f === 'core/loop.js') continue; // the loop connects logic and display
   const code = text.replace(/^\s*\/\/.*$/gm, '');
   const page = code.match(/\b(document|localStorage|ctx)\b/);

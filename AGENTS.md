@@ -34,6 +34,20 @@ Decisions that are easy to undo by mistake:
   machines got this all the time, GitHub's included.
 - **`npm test` runs the `network:` suites alone, at the end** (`tests/run-all.mjs`): two of them side by side (six game
   pages) put GitHub's 4-core machine so far behind that their timing checks failed.
+- **Firefox paints with the graphics card only on conditions, and the game keeps each of them** (the top of the second
+  half of `render/canvas.js`; every one was read in Firefox's source and measured). Breaking one costs nothing in Chrome
+  and a third to a half of the frames in Firefox:
+  - only 200 canvases get a place on the card, first come, first served: **every canvas comes from `stillCanvas()` or
+    `liveCanvas()`**, never from `document.createElement('canvas')` (`tests/structure.mjs` refuses it). The sprites took all
+    places before, and the screen was painted by the processor (28 fps where it is now 60);
+  - a canvas that meets mostly new shapes in 30 % of its frames loses its place for good: live canvases are given frames
+    that cost nothing (`vouch()`), 400 when new and four after each frame painted;
+  - **one scale for both directions** (`setZoom()`: `canvas.width / W`, also for the landscape sheet and the shore patch).
+    A canvas is a whole number of pixels wide and high, so its width and height rarely scale alike, and under such a
+    transform no stroke is drawn by the card (a crowd ran at 40 fps instead of 57 at any quality below full);
+  - **no `setLineDash`, and no gradient or pattern as `strokeStyle`, in what is drawn each frame**: use `render/dashes.js`,
+    or fill the shape (`ribbon()` in `render/caves.js`). Such a stroke, when it is large, sends the rest of that frame to
+    the processor (the coast ran at 40 fps, the caves at 45). Maps and baked sprites may use them: they are still canvases.
 
 
 
@@ -143,6 +157,9 @@ Decisions that are easy to undo by mistake:
 | Action bar, player frames and campaign pins | `ui/ribbon.js` |
 | How it looks: ground / trees / players / creatures / particles | `render/ground.js` / `render/trees.js` / `render/players.js` / `render/creatures.js` / `render/effects.js` |
 | Frame draw order | `render/scene.js` (canvas and zoom: `render/canvas.js`, where the camera stands: `core/camera.js`) |
+| Where every other canvas comes from: still ones (sprites, textures, masks: `stillCanvas`), ones painted each frame (`liveCanvas`), the maps on the page (`stillContext`); what keeps Firefox on the graphics card | `render/canvas.js` |
+| Dashed lines in what is drawn each frame (`dashes`, `dashedRing`, `curve`) | `render/dashes.js` |
+| Automatic picture quality (Options → Quality: auto): when it lowers the resolution, when it gives that up | the block on `renderQuality` in `frame()`, `core/loop.js` |
 | **Upright scenery in front of or behind each other** (trees, wild decor, mountains, Emberwatch's houses): one pass sorted by foot y; a new kind of upright thing registers with `depthSource()` in its `setup…()` instead of drawing in a pass of its own | `render/depth.js` |
 | Drawing everything that moves, loot, chests, players (any layer) | `render/actors.js` |
 | Minimap and atlas: painting / size, zoom, pins | `render/minimap.js` / `ui/mapFrame.js` |
@@ -188,7 +205,9 @@ Decisions that are easy to undo by mistake:
 (remembered over reloads), `debug.off()` stops all. `debug.fps` logs each second the frame rate and the milliseconds per part of the frame;
 the parts are `lap('name')` calls (`core/loop.js`, `render/scene.js`): add a lap after any work you want to see measured.
 The GPU draws after our code returns, so slow frames with little "our work" need `debug.canvas`: draw calls per frame per canvas,
-and how many use shadowBlur or a filter (both costly), image pixels copied and pixel reads.
+and how many use shadowBlur or a filter (both costly), image pixels copied and pixel reads; also the strokes that Firefox
+paints with the processor (dashed, with a gradient or pattern, or under an uneven scale) and, in Firefox, still canvases drawn
+without a copy on the card.
 `debug.fps` also shows "page render": the browser's own style, layout and paint of the HTML interface after our frame.
 To find a cost by elimination, the experiment switches leave one part out (not remembered over a reload).
 **Adding a channel:** `channel('name', 'what it shows')` in a `setup…()`, then `if (debugOn.name) dlog('name', …)` where it happens
@@ -233,6 +252,9 @@ Never check for a specific boss outside its own files; add a field to the descri
 **Saves:** `save/campaign.js` writes a version 1 campaign and keeps one previous campaign per browser location. New fields on `progress` need no migration if they are created when missing (`progress().x ??= …`). If you remove something, loading an old save must still work.
 
 **Speed:** the game should hold 60 fps. Draw only what is in view (`inView`), bake what doesn't change into a sprite (`render/sprites.js`) or the map sheet, and let far-away creatures rest (`RESTS` in `core/update.js`). Things that move under the mouse must repaint on `requestAnimationFrame`, not on a timer.
+A picture that is kept and follows the camera should take over what it already shows and paint only the new strips (`shoreBase()` in `render/tidewater.js`: painting the whole shore patch again every few steps was a long frame each time).
+In Firefox every stroke and fill is a draw of its own on the graphics card, so thousands of small ones a frame (a crowd, the Lantern Warren's lamps) cost frames there and not in Chrome: put what has one colour and width in one path.
+The automatic quality steps down only after two slow measurements in a row, never in the first seconds of play, and goes back up when the coarsest picture is not a fifth faster: then pixels are not what is slow.
 
 **Style:** Prettier with `.prettierrc.json` (130 wide, single quotes), files under 900 lines, dialogue with ’ and “ ”.
 

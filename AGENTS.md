@@ -274,7 +274,7 @@ See README.md for the current solo build and tests. Network development notes an
 ```
 npm run dev        # http://localhost:5173  (?seed=12345 fixed map · ?coop=2 bot ally · ?fly=1 fly at once, local only · ?mp=new host · ?lag=50)
 npm run relay      # needed for online play on your machine
-npm test           # everything (97 suites, with the 18 network suites running last, one at a time on machines with fewer than 12 threads); starts its own servers on free ports (npm test -- dungeon: only matching suites)
+npm test           # everything (102 suites, with the 19 network suites running last, one at a time on machines with fewer than 12 threads); starts its own servers on free ports (npm test -- dungeon: only matching suites)
 ```
 
 **Seeing it:** `node tests/look.mjs out.png edda --keys e` saves a picture at a person (or at `x y`); look at it after every change to looks.
@@ -454,6 +454,14 @@ Anything placed on the map must pass `landClear()` (`world/city.js`): not in wat
 - `world/aerie.js` owns cave geometry. `encounters/wyrm.js` coordinates the trials and the dragon. `encounters/wyrm.draw.js`, `render/furnace.js` and `render/bellCaves.js` display the encounter, the arena and the caves.
 - `render/worldChart.js` joins the two shores with a separate coordinate transform per chart. `render/reliefInk.js` draws ridge relief. `render/voyage.js` runs the travelling player's local crossing after the authoritative transfer.
 - `ui/armillary.js` reads campaign time and routes screen-edge pointers into the scouting camera. `render/drift.js` keeps the weather on stable planes while the viewport changes.
-- Keep the host and guests on the same world revision (`emberfall-2`). Underroads shafts and open chasms share the landing check in `player/precipice.js`. Do not allow queued travel during a fall. Test with `tests/underpit.mjs` and `tests/fall-travel.mjs`.
+- Keep the host and guests on the same world revision (`emberfall-3`). Underroads shafts and open chasms share the landing check in `player/precipice.js`. Do not allow queued travel during a fall. Test with `tests/underpit.mjs` and `tests/fall-travel.mjs`.
 - Use `onBellFloor` for combat, encounter scaling and rewards. A hero must be entirely inside the painted ring. With the development server running, use `node tests/vaelrath-play.mjs http://localhost:5173/ --matrix` to run geared level-60 heroes of all six classes and a stationary control. The regular suite runs the Ranger case.
 - A moving Shift press starts a dash immediately. Stationary Shift can still modify the atlas controls. In solo play only the out-of-combat refund countdown advances in the paused talent panel. See `tests/vault-leap.mjs` and `tests/wardrobe.mjs`.
+
+### Frontier camps and world layers
+
+- `world/outposts.js` places enemy camps after fixed landmarks and the other chests. Each site has distinct placement and reward seeds. Preserve the existing ID ranges and chest order so legacy saves and guest snapshots resolve correctly.
+- `enemies/garrisons.js` brings guards into the simulation near any party member and keeps their health and respawn time while away. The host simulates them. Cleared flags and fires are drawn by `render/outposts.js` and `render/stockade.js`. Place the yard before the actors on both continents.
+- `render/coffers.js` draws the five regional chest designs. `world/chests.js` resolves workmanship and rarity after placement. Keep the once-per-hero claim in the campaign save.
+- Use `chartAt` in `core/scout.js` to check map layers before projecting coordinates or accepting a click. The joined chart is for the surface only. The arrival card in `ui/hud.js` fades separately from live encounter instructions.
+- Run `npm test -- Frontier` for the camp, cache, animated chest, layered map, arrival and bird checks.

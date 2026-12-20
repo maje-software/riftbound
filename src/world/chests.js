@@ -1,6 +1,9 @@
 // Treasure chests: placement, guards, opening once per player, save migration.
 import { closeEnough } from '../combat/altitude.js';
 import { moonGear } from '../items/reach.js';
+import { layerOf } from './layers.js';
+import { depth } from './umbrage.js';
+import { createRng, deriveSeed } from '../rng.js';
 import { districtAt } from './relief.js';
 import {
   OVERWORLD_WIDTH,
@@ -16,7 +19,7 @@ import {
   whiteBorder,
   world,
 } from '../core/constants.js';
-import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
+import { burst, gameSfx, toast } from '../core/events.js';
 import { clamp, hash2 } from '../core/math.js';
 import { chestRng, frontWorldRng, simRng, worldSeed } from '../core/seed.js';
 import { curSlot, player } from '../core/state.js';
@@ -199,6 +202,7 @@ export function initCovenantWorld() {
   world.w = OVERWORLD_WIDTH + 24600;
 }
 export function chestGuardCount(c) {
+  if (c.outpost && !c.awake) return c.defenders;
   return enemies.filter((e) => e.guardId === c.legacyId && e.hp > 0).length;
 }
 const chestRarities = [
@@ -216,34 +220,73 @@ export function rollRarity(rng = simRng) {
   }
   return 'Epic';
 }
+// The location sets the craftsmanship and the strength of the contents, even for a returning high-level hero.
+const craft = [
+  { name: 'Oak Chest', power: 0.52, gold: 2, moon: 0 },
+  { name: 'Ironbound Chest', power: 0.76, gold: 4, moon: 0.1 },
+  { name: 'Garrison Coffer', power: 1, gold: 7, moon: 0.27 },
+  { name: 'Starfall Vault', power: 1.22, gold: 11, moon: 0.38 },
+  { name: 'Crown Reliquary', power: 1.48, gold: 16, moon: 0.48 },
+];
+const lands = { abyss: 1, shadow: 1, pale: 2, cinder: 2, spore: 3, glass: 3, march: 4 };
+export function chestTier(c) {
+  if (c.tier != null) return c.tier;
+  const layer = layerOf(c.y);
+  // Storm islands and golem vaults are initially seeded Rare, before the regional bonus below.
+  if (layer !== 'ground') return c.rarity === 'Common' ? 2 : 3;
+  if (c.x > OVERWORLD_WIDTH) return 2; // Vesperra has its own difficulty, independent of the Deathless March.
+  if (depth(c.x, c.y) < 1) return 4;
+  if (districtAt(c.x, c.y)?.id === 'reach') return 2;
+  return lands[regionAt(c.x, c.y).id] ?? 0;
+}
+// Run after placement, including coastline corrections and camps. Never advance map or combat streams.
+export function finishChests() {
+  for (const c of chests) {
+    if (c.tier != null) continue;
+    const t = (c.tier = chestTier(c));
+    const chance = createRng(deriveSeed(worldSeed, 'coffer-' + c.legacyId))();
+    if (t < 2 && c.rarity === 'Epic') c.rarity = 'Rare';
+    if (t === 0 && chance > 0.25) c.rarity = 'Common';
+    if (t >= 2 && c.rarity === 'Common' && chance < [0, 0, 0.06, 0.16, 0.33][t]) c.rarity = 'Rare';
+  }
+}
+export function chestName(c) {
+  return (c.rarity === 'Common' ? '' : c.rarity + ' ') + craft[chestTier(c)].name;
+}
 export function openChest(c) {
   if (chestOpened(c)) return;
   const guards = chestGuardCount(c);
   if (guards) {
-    toast('CHEST SEALED · DEFEAT ' + guards + ' GUARDIANS');
+    toast('CHEST SEALED · DEFEAT ' + guards + (guards === 1 ? ' GUARDIAN' : ' GUARDIANS'));
     return;
   }
   markChestOpened(c);
   progress().chests++;
-  uiChanged('bag');
-  const tier = ['Common', 'Rare', 'Epic', 'Legendary'].indexOf(c.rarity);
-  grantCurrency('coin', 2 + tier * 3);
-  grantCurrency(['hide', 'bone', 'frostCrystal'][Math.floor(simRng() * 3)], 1 + tier);
-  let reward;
-  if (simRng() < 0.25) {
-    // A pouch instead of a relic (talent points come only from levels).
-    const coins = 6 + tier * 6;
-    grantCurrency('coin', coins);
-    grantCurrency('frostCrystal', 1 + tier);
-    reward = `a pouch of ${coins + 2 + tier * 3} coins and crystals`;
-  } else {
-    const pool = districtAt(c.x, c.y)?.id === 'reach' || simRng() < 0.27 ? moonGear : equipmentBases;
-    const it = addRelic(pool[Math.floor(simRng() * pool.length)], c.rarity);
-    reward = it.name;
+  const t = chestTier(c),
+    grade = craft[t],
+    rarity = c.rarity,
+    value = ['Common', 'Rare', 'Epic'].indexOf(rarity),
+    gold = grade.gold + Math.floor(simRng() * (grade.gold / 2 + 1)) + 3 * value;
+  // A rare or epic seal always holds equipment. A common chest can hold a double purse instead.
+  const purse = rarity === 'Common' && simRng() < 0.25 - 0.04 * t;
+  const coins = purse ? 2 * gold + 3 : gold;
+  grantCurrency('coin', coins);
+  let reward = '+' + coins + ' GOLD';
+  if (!purse) {
+    const pool = districtAt(c.x, c.y)?.id === 'reach' || simRng() < grade.moon ? moonGear : equipmentBases,
+      base = pool[Math.floor(simRng() * pool.length)],
+      // Moonwright patterns have much larger base stats. The Reach always uses these patterns,
+      // so bring them within the regional budget rather than outclassing later zones.
+      factor = grade.power * (pool === moonGear ? 0.68 : 1),
+      stats = Object.fromEntries(Object.entries(base.stats).map(([k, v]) => [k, v * factor])),
+      it = addRelic({ ...base, stats, lore: 'Recovered from the ' + grade.name + '.' }, rarity);
+    // Class affinity is applied by addRelic. Higher workmanship also improves small, round-number trinket stats.
+    if (it.primary) it.stats[it.primary] += Math.max(0, t - 1);
+    reward += ' · ' + it.name;
   }
   gameSfx('loot');
-  burst(c.x, c.y, rarityColors[c.rarity], 20);
-  toast(c.rarity.toUpperCase() + ' CHEST · ' + reward);
+  burst(c.x, c.y, rarityColors[rarity], 14 + t * 4);
+  toast(grade.name.toUpperCase() + ' · ' + reward);
 }
 // Chests open once per player.
 export function chestOpened(c) {

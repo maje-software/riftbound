@@ -1,5 +1,6 @@
 // Atlas signposts point to entrances and local trails. Picking one never explores a cell or attunes a waypoint.
 import { DUNGEON_GATE, MAW_GATE, MATRIARCH_DEN } from '../core/constants.js';
+import { chartAt } from '../core/scout.js';
 import { player } from '../core/state.js';
 import { progress } from '../player/progress.js';
 import { citadel, wards } from '../world/citadel.js';
@@ -95,7 +96,9 @@ function trails(chart) {
   ];
 }
 export function mountTrails(el, chart, choose) {
-  const data = trails(chart).filter(([, h]) => h && Number.isFinite(h.x) && Number.isFinite(h.y));
+  const data = trails(chart).filter(
+    ([, h]) => h && Number.isFinite(h.x) && Number.isFinite(h.y) && chartAt(h.x, h.y) === chart,
+  );
   if (!data.length) return;
   const bar = document.createElement('div'),
     dropdown = document.createElement('select'),

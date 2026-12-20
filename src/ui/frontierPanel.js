@@ -3,7 +3,8 @@ import { cycleLength, cycleLengths, phase, setCycle, setHour } from '../world/da
 import { saveProblem } from '../save/archive.js';
 import { showToast as notifySave } from './hud.js';
 import { loadCampaign, importFile } from './campaigns.js';
-import { survey } from '../core/scout.js';
+import { chartKey, survey } from '../core/scout.js';
+import { surfaceKey } from '../render/worldChart.js';
 import { forgeView, setShelf } from './armours.js';
 import { spellbook } from './spellbook.js';
 import { clearInput, queueAction } from '../core/actions.js';
@@ -14,7 +15,7 @@ import { fights } from '../encounters/fights.js';
 import { frontierEncounter, frontierSites } from '../encounters/frontier.js';
 import { frontQuests, milestoneXP, progress } from '../player/progress.js';
 import { markGiver, browseQuest, taskBook, records, showTarget } from './tracker.js';
-import { pin } from '../render/minimap.js';
+import { onAtlas, pin } from '../render/minimap.js';
 import { renderQuality, applyResolution } from '../render/canvas.js';
 import { setShakeValue } from '../render/effects.js';
 import { campaignData, saveCampaign } from '../save/campaign.js';
@@ -175,9 +176,10 @@ export function renderFrontPanel() {
   if (!frontTab) return;
   for (const b of frontPanel.querySelectorAll('button[data-tab]')) b.classList.toggle('active', b.dataset.tab === frontTab);
   const el = document.getElementById('frontContent'),
-    p = progress();
+    p = progress(),
+    chart = frontTab === 'map' ? chartKey() : '';
   document.getElementById('frontTitle').textContent = {
-    map: 'World Atlas',
+    map: chart === 'sky' ? 'Skyreach' : chart === 'deep' ? 'Underroads' : 'World Atlas',
     quests: 'Quest Log',
     forge: 'The Ashen Forge',
     settings: 'Options',
@@ -186,19 +188,26 @@ export function renderFrontPanel() {
   }[frontTab];
   const btn = (op, id, label, disabled = false) =>
     `<button data-op="${op}" data-id="${safeText(id)}" ${disabled ? 'disabled' : ''}>${safeText(label)}</button>`;
-  if (frontTab === 'map')
+  if (frontTab === 'map') {
+    const legend = surfaceKey(chart)
+        ? '<span style="color:#8dffe0">◆</span> Waypoints allow safe travel after attunement. <span style="color:#ffd23c">! ?</span> Quests · <span style="color:#ffd477">◈</span> Shops · <span style="color:#d8ccff">✦</span> Priests · <span style="color:#ff9a3c">●</span> Rare beasts. Zoom in to see discovered camps and strongholds.'
+        : chart === 'sky'
+          ? '◆ Sanctum waypoint · ✦ Aeris · ⚑ Sky Relay. Follow the floating islands to find star lilies.'
+          : chart === 'deep'
+            ? 'Follow the tunnels between halls. Up arrows mark lifts back to the surface.'
+            : 'Explore this area to find passages and exits.',
+      tasks = records(true).filter((r) => r.target && onAtlas(r.target));
     el.innerHTML =
-      '<div id="atlas"><canvas></canvas><div class="mapTip"></div><button class="mapReset" title="Zoom out to the continent">Full map</button></div>' +
-      `<p><b>Wheel</b> zooms. Drag or hover at an edge to pan. Click to pin. <span style="color:#8dffe0">◆</span> a waypoint: click to travel when you are safe (attune them with E first) · <span style="color:#ffd23c">! ?</span> quests · numbered markers show your objectives. Click one to track it · <span style="color:#ffd477">◈</span> shops and <span style="color:#d8ccff">✦</span> priests when you zoom in · <span style="color:#ff9a3c">●</span> rare beasts you have heard of.</p>`;
-  if (frontTab === 'map')
-    el.innerHTML +=
-      '<div class="atlasLog">' +
-      records(true)
-        .map((r) => '<button data-locate="' + r.q.id + '">' + r.num + ' · ' + safeText(r.q.title) + '</button>')
-        .join('') +
+      '<div id="atlas"><canvas></canvas><div class="mapTip"></div><button class="mapReset">Full map</button></div>' +
+      '<p><b>Wheel</b> zooms. Drag or hover at an edge to pan. ' +
+      (surfaceKey(chart) || chart === 'sky' || chart === 'deep' ? 'Click to pin. ' : '') +
+      legend +
+      (tasks.length ? ' Click a numbered objective to track it.' : '') +
+      '</p><div class="atlasLog">' +
+      tasks.map((r) => '<button data-locate="' + r.q.id + '">' + r.num + ' · ' + safeText(r.q.title) + '</button>').join('') +
       '</div>';
-  if (frontTab === 'map')
     mountAtlas(document.getElementById('atlas'), (id) => queueAction({ type: 'frontAction', op: 'travel', id }));
+  }
   if (frontTab === 'spells') el.innerHTML = spellbook();
   if (frontTab === 'guide') el.innerHTML = guideHtml();
   if (frontTab === 'quests')

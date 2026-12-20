@@ -6,21 +6,21 @@
   "simSeconds": 388,
   "bloodState": "defeated",
   "ritual": "defeated",
-  "arenaBestWave": 2,
+  "arenaBestWave": 1,
   "nullState": "dormant",
   "nullVictories": 0,
   "player1": {
    "level": 2,
    "bag": 3,
    "acquired": 2,
-   "coins": 98,
+   "coins": 87,
    "skillLevels": "1/1/1/1/1"
   },
   "player2": {
    "level": 2,
-   "bag": 4,
-   "acquired": 3,
-   "coins": 98,
+   "bag": 3,
+   "acquired": 2,
+   "coins": 107,
    "skillLevels": "1/1/1/1/1"
   }
  },
@@ -28,387 +28,387 @@
   {
    "label": "spawn area",
    "t": 5,
-   "hash": "2ad84af6cfa80b39"
+   "hash": "e36e66f67290e258"
   },
   {
    "label": "spawn area",
    "t": 10,
-   "hash": "fbf5e88a67e634f4"
+   "hash": "eb11d8b3d2ad8b2a"
   },
   {
    "label": "spawn area",
    "t": 15,
-   "hash": "c3dacbf1eec7cb5f"
+   "hash": "7025d8c2f850c0be"
   },
   {
    "label": "spawn area",
    "t": 20,
-   "hash": "1de1ade970e8fa8d"
+   "hash": "f9586bd4c546c22e"
   },
   {
    "label": "spawn area",
    "t": 25,
-   "hash": "cf1d9c301d4e1837"
+   "hash": "e26f45c5a4c67655"
   },
   {
    "label": "spawn area",
    "t": 30,
-   "hash": "8ab82b2cdb23294e"
+   "hash": "02d5d3c915af1637"
   },
   {
    "label": "spawn area",
    "t": 35,
-   "hash": "b5b116d2eb85bd7d"
+   "hash": "e70bbb7c7c4feaac"
   },
   {
    "label": "spawn area",
    "t": 40,
-   "hash": "0df97e449353ac20"
+   "hash": "74b0cd8e038f7f4e"
   },
   {
    "label": "spawn area",
    "t": 45,
-   "hash": "c1e2f34a403eca5f"
+   "hash": "e7876c59933a77a3"
   },
   {
    "label": "blood god",
    "t": 50,
-   "hash": "b0197e0614ec6ab6"
+   "hash": "4f90d81285600deb"
   },
   {
    "label": "blood god",
    "t": 55,
-   "hash": "6f930a86836189b5"
+   "hash": "debff5bdc4ccbb4a"
   },
   {
    "label": "blood god",
    "t": 60,
-   "hash": "51879ffc605870f8"
+   "hash": "d4fc18aaa7a22248"
   },
   {
    "label": "blood god",
    "t": 65,
-   "hash": "783ef16be54e24af"
+   "hash": "d64196278b2f2404"
   },
   {
    "label": "blood god",
    "t": 70,
-   "hash": "094387342d211591"
+   "hash": "d0c852ad452508e3"
   },
   {
    "label": "blood god",
    "t": 75,
-   "hash": "8a30578604d359ed"
+   "hash": "67049f514a235c15"
   },
   {
    "label": "blood god",
    "t": 80,
-   "hash": "6c27e81d687cd33d"
+   "hash": "96f827f872e4a468"
   },
   {
    "label": "blood god",
    "t": 85,
-   "hash": "1d7e559ab17f68b1"
+   "hash": "315574517f15e82e"
   },
   {
    "label": "blood god",
    "t": 90,
-   "hash": "8064fb886df63284"
+   "hash": "d451a96560b38064"
   },
   {
    "label": "blood god",
    "t": 95,
-   "hash": "6b5e3672b3d6bcc6"
+   "hash": "90d33d2a8464b227"
   },
   {
    "label": "blood god",
    "t": 100,
-   "hash": "3e620b0b4676c05e"
+   "hash": "c2d89252ab8e05d4"
   },
   {
    "label": "blood god",
    "t": 105,
-   "hash": "0e7187fb3f83d668"
+   "hash": "1f729a932aac6601"
   },
   {
    "label": "blood god",
    "t": 110,
-   "hash": "e20a469bed694676"
+   "hash": "2d5d20d9e619370a"
   },
   {
    "label": "blood god",
    "t": 115,
-   "hash": "6c8f5b95c6763a09"
+   "hash": "478ea5aff2ff2df7"
   },
   {
    "label": "blood god",
    "t": 120,
-   "hash": "abbbb96f5384bd3e"
+   "hash": "dfa894e7a39cf9a3"
   },
   {
    "label": "blood god",
    "t": 125,
-   "hash": "b4551e7716668cda"
+   "hash": "0f84f2d282f7743e"
   },
   {
    "label": "blood god",
    "t": 130,
-   "hash": "8f093ef483eaf02a"
+   "hash": "15782581a6a481b6"
   },
   {
    "label": "blood god",
    "t": 135,
-   "hash": "8a2affa22fadba42"
+   "hash": "a6b062a86c8f027e"
   },
   {
    "label": "blood god",
    "t": 140,
-   "hash": "527f038c1188bf87"
+   "hash": "131df228aea63fb7"
   },
   {
    "label": "dogmonkeys + ritual",
    "t": 145,
-   "hash": "1d3bffd08e9c4ea1"
+   "hash": "1028bdb6735c5ba3"
   },
   {
    "label": "dogmonkeys + ritual",
    "t": 150,
-   "hash": "89c8958202e3c605"
+   "hash": "2e8d27c829854b13"
   },
   {
    "label": "dogmonkeys + ritual",
    "t": 155,
-   "hash": "3b06090788b7709d"
+   "hash": "82a865c49591d465"
   },
   {
    "label": "dogmonkeys + ritual",
    "t": 160,
-   "hash": "1ddd1bf8bff8c5b5"
+   "hash": "227e0456655dc126"
   },
   {
    "label": "dogmonkeys + ritual",
    "t": 165,
-   "hash": "43cc083c2c94ad9e"
+   "hash": "c61f80b2fb2fff34"
   },
   {
    "label": "dogmonkeys + ritual",
    "t": 170,
-   "hash": "9b09b5315cffc2c5"
+   "hash": "53a9f208d970993f"
   },
   {
    "label": "dogmonkeys + ritual",
    "t": 175,
-   "hash": "1dd3e7678f2a7360"
+   "hash": "b9733ff8173f9da8"
   },
   {
    "label": "dogmonkeys + ritual",
    "t": 180,
-   "hash": "22c74b96e43ae4f2"
+   "hash": "e2664dc200f566b0"
   },
   {
    "label": "dogmonkeys + ritual",
    "t": 185,
-   "hash": "a1f15e70856b7060"
+   "hash": "48b16853c2f5a774"
   },
   {
    "label": "dogmonkeys + ritual",
    "t": 190,
-   "hash": "5970193911bf3999"
+   "hash": "a548bf6d143094fb"
   },
   {
    "label": "dogmonkeys + ritual",
    "t": 195,
-   "hash": "46b74378f03cb6af"
+   "hash": "f054134319adb9a7"
   },
   {
    "label": "dogmonkeys + ritual",
    "t": 200,
-   "hash": "1cf5f6e3c20450ff"
+   "hash": "a61a1811137734c2"
   },
   {
    "label": "dogmonkeys + ritual",
    "t": 205,
-   "hash": "261bdfe646187272"
+   "hash": "723860a603c0839b"
   },
   {
    "label": "dogmonkeys + ritual",
    "t": 210,
-   "hash": "790687c380f1de39"
+   "hash": "fbccbad4bc0d6a54"
   },
   {
    "label": "dogmonkeys + ritual",
    "t": 215,
-   "hash": "aae31c22e06b0cda"
+   "hash": "f47917fa2fe7d3e7"
   },
   {
    "label": "dogmonkeys + ritual",
    "t": 220,
-   "hash": "23dc970e221b31b8"
+   "hash": "01bfd3d96d3057a8"
   },
   {
    "label": "dogmonkeys + ritual",
    "t": 225,
-   "hash": "af5018e43cde0d3b"
+   "hash": "ea1f8a45b874eac5"
   },
   {
    "label": "dogmonkeys + ritual",
    "t": 230,
-   "hash": "97cb9f17d4500bbb"
+   "hash": "5f2b6471b4df4a9e"
   },
   {
    "label": "dogmonkeys + ritual",
    "t": 235,
-   "hash": "1adaf7b52d01e699"
+   "hash": "07c7c781df19860e"
   },
   {
    "label": "dogmonkeys + ritual",
    "t": 240,
-   "hash": "2ff2267b77472b20"
+   "hash": "a3fd6b4faf9feffb"
   },
   {
    "label": "dogmonkeys + ritual",
    "t": 245,
-   "hash": "261136d03d2a6f75"
+   "hash": "bd4226840b986644"
   },
   {
    "label": "dogmonkeys + ritual",
    "t": 250,
-   "hash": "7ce2c546ec583e0f"
+   "hash": "d90f8b09abebd2b6"
   },
   {
    "label": "dogmonkeys + ritual",
    "t": 255,
-   "hash": "c41cfdd41eeb2a22"
+   "hash": "3143f20cda6a822b"
   },
   {
    "label": "dogmonkeys + ritual",
    "t": 260,
-   "hash": "10ba40b2dff5bf0e"
+   "hash": "1ec5ff869f4aac32"
   },
   {
    "label": "arena",
    "t": 265,
-   "hash": "3d9e182a6f93cc36"
+   "hash": "42abdda2e16ad801"
   },
   {
    "label": "arena",
    "t": 270,
-   "hash": "cbbbb2e0b35b9517"
+   "hash": "d613436e903efdd2"
   },
   {
    "label": "arena",
    "t": 275,
-   "hash": "2e128c688be5fffd"
+   "hash": "4a70c505dc2b6c5c"
   },
   {
    "label": "arena",
    "t": 280,
-   "hash": "cda4b037ef0f47e2"
+   "hash": "55fa93b8a482de8a"
   },
   {
    "label": "arena",
    "t": 285,
-   "hash": "894a2f2bd19f319a"
+   "hash": "0bcfa4c5557384aa"
   },
   {
    "label": "arena",
    "t": 290,
-   "hash": "67000f370cc233a1"
+   "hash": "5cba0e03943acc42"
   },
   {
    "label": "arena",
    "t": 295,
-   "hash": "ab8fcb7bde3ce707"
+   "hash": "c13c27fee5fd94c6"
   },
   {
    "label": "arena",
    "t": 300,
-   "hash": "9dfb48d46005856b"
+   "hash": "e479c8cde1941ed1"
   },
   {
    "label": "arena",
    "t": 305,
-   "hash": "8abfa13b8511a769"
+   "hash": "ad6b41f13aafdbf2"
   },
   {
    "label": "arena",
    "t": 310,
-   "hash": "9517ba683007a9c5"
+   "hash": "563941ae221e42fc"
   },
   {
    "label": "arena",
    "t": 315,
-   "hash": "0a54113dd40010a9"
+   "hash": "29e4793e207beee6"
   },
   {
    "label": "arena",
    "t": 320,
-   "hash": "dca6491e35f1ab4a"
+   "hash": "02ce70b3243078b3"
   },
   {
    "label": "arena",
    "t": 325,
-   "hash": "a574ac66dfec2ff1"
+   "hash": "829117d0876753b1"
   },
   {
    "label": "arena",
    "t": 330,
-   "hash": "d326a9c6be02086f"
+   "hash": "1364ea4edf4a2721"
   },
   {
    "label": "arena",
    "t": 335,
-   "hash": "b6396332b109bc49"
+   "hash": "1b004239b005e3aa"
   },
   {
    "label": "null",
    "t": 340,
-   "hash": "a561130f36858e00"
+   "hash": "941bf81ce244bfa0"
   },
   {
    "label": "null",
    "t": 345,
-   "hash": "f6e8d5d13d615ff9"
+   "hash": "173b667d03fb15db"
   },
   {
    "label": "null",
    "t": 350,
-   "hash": "2b2f743f8055737a"
+   "hash": "b0071f5ba432dfcb"
   },
   {
    "label": "null",
    "t": 355,
-   "hash": "459c9cdb6391393a"
+   "hash": "e8fafb737dd7ea73"
   },
   {
    "label": "null",
    "t": 360,
-   "hash": "a233b8d297925f1c"
+   "hash": "6a31f6b14296e269"
   },
   {
    "label": "null",
    "t": 365,
-   "hash": "a3bc7d2f07ef31d7"
+   "hash": "30f7e72cc0ee6f35"
   },
   {
    "label": "null",
    "t": 370,
-   "hash": "8ba4f56e720d2c15"
+   "hash": "190ca9fc5f0f9620"
   },
   {
    "label": "null",
    "t": 375,
-   "hash": "e42104476b0ada06"
+   "hash": "685e466c9d025c56"
   },
   {
    "label": "null",
    "t": 380,
-   "hash": "d3b46df7f289fac6"
+   "hash": "aec290d8b7dba86c"
   },
   {
    "label": "null",
    "t": 385,
-   "hash": "3c0dec91738019bf"
+   "hash": "01d14f362688eed5"
   }
  ]
 }

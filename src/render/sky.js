@@ -450,8 +450,9 @@ function drawBirds() {
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 2.6;
   ctx.lineCap = 'round';
-  forEachFlock(2200, 0.5, (lx, ly, a, seed) => {
+  forEachFlock(2200, 0.5, (lx, ly, a, seed, p) => {
     ctx.save();
+    ctx.globalAlpha *= Math.min(1, p * 8, (1 - p) * 8);
     ctx.translate(lx, ly);
     ctx.rotate(a);
     for (let i = 0; i < 7; i++) {

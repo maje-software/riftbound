@@ -1,5 +1,6 @@
 // Vesperra's ports, signal bells, airborne wildlife and the three decks of the Mercy.
 import { ctx as g, W, H, cam } from './canvas.js';
+import { field } from './drift.js';
 import { oval as o, line as l, shape as p } from './horses.js';
 import { glow, shade, plaque } from './landscape.js';
 import { deckPaint } from './mercy.js';
@@ -497,11 +498,18 @@ export function drawVesperra() {
   decks.forEach(gangway);
   decks.forEach(deckPaint);
   for (const h of [anchorage, landing]) if (visible(h)) berth(h, h === landing);
+  // This pass is already in world coordinates. The gulls move on a fixed near plane,
+  // so crossing a screen edge or changing zoom cannot reshuffle the flock.
   for (let i = 0; i < 8; i++) {
-    const x = cam.x + ((i * 641 + state.time * 39) % W),
-      y = cam.y + ((i * 433) % H) + Math.sin(state.time + i) * 25;
-    const flap = 4 + Math.sin(state.time * 4 + i) * 7;
-    l('#eeeabd88', 2, [x - 12, y - flap], [x - 3, y - 4], [x, y], [x + 6, y - 5], [x + 13, y - flap]);
+    const t = state.time,
+      x = i * 641 + t * (33 + (i % 4) * 4),
+      y = i * 433 + Math.sin(t + i) * 25,
+      flap = 4 + Math.sin(t * 4 + i) * 7;
+    field(x, y, 1.06, 1580, 940, 18, 15, (u, v) => {
+      const a = u + cam.x,
+        b = v + cam.y;
+      l('#eeeabd88', 2, [a - 12, b - flap], [a - 3, b - 4], [a, b], [a + 6, b - 5], [a + 13, b - flap]);
+    });
   }
   g.restore();
 }

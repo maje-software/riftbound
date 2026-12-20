@@ -6,6 +6,7 @@ import { drawPeople } from './quests.js';
 import { lightsForView, lightLandscape } from './sunlight.js';
 import {drawTidalSpans} from './rivers.js';
 import { drawDanger } from './shapes.js';
+import { drawOutposts } from './outposts.js';
 import { drawRoadStop } from '../encounters/roadwatch.draw.js';
 import { drawChasms } from './chasms.js';
 import { drawBanks } from './terraceArt.js';
@@ -311,6 +312,7 @@ function scene() {
   drawSkybreak();
   lap('draw.depth');
   drawSpans();
+  drawOutposts(inView);
   lightLandscape();
   townLife();
   drawPeople(true);

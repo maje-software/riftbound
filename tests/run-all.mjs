@@ -14,6 +14,11 @@ const freePort = () => new Promise(r => { const s = net.createServer().listen(0,
 const RELAY_PORT = await freePort(), relayArgs = ['--relay', `ws://localhost:${RELAY_PORT}`];
 // Slowest first, so the last suite to start is a short one.
 const suites = [
+  ['Frontier co-op garrisons and chest claims', 'tests/outposts-online.mjs', relayArgs],
+  ['Frontier enemy camps, AoE and personal caches', 'tests/outposts.mjs'],
+  ['Frontier coffer tiers and equipment', 'tests/coffers.mjs'],
+  ['Frontier charts by realm','tests/realm-chart.mjs'],
+  ['Frontier zone banner and birds','tests/sky-motion.mjs'],
   ['Emberfall caves and dragon', 'tests/wyrm.mjs'],
   ['Emberfall geared dragon playthrough', 'tests/vaelrath-play.mjs'],
   ['Emberfall clock, scouting and ferry', 'tests/horizon.mjs'],
@@ -130,7 +135,7 @@ for (const t = Date.now(); !(await answers());) {
   }
   await new Promise(r => setTimeout(r, 100));
 }
-const server = await createServer({ server: { port: 5199 }, logLevel: 'error' });
+const server = await createServer({ server: { port: 5199, hmr: false, watch: null }, logLevel: 'error' });
 await server.listen();
 const url = server.resolvedUrls.local[0];
 

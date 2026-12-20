@@ -16,6 +16,7 @@ import { ritual, nearSeal } from '../encounters/ritual.js';
 import { encounterActive } from '../encounters/rules.js';
 import { updateCow } from '../enemies/cows.js';
 import { dogmonkeyConfig, spawnDogmonkeyWave, updateDogmonkey } from '../enemies/dogmonkeys.js';
+import { updateGarrisons } from '../enemies/garrisons.js';
 import { updateMob } from '../enemies/mobs.js';
 import { attractLoot } from '../items/loot.js';
 import { guestUpdate } from '../net/guest.js';
@@ -43,6 +44,7 @@ export function update(dt) {
     guestUpdate(dt);
     return;
   }
+  updateGarrisons();
   for (const s of slots)
     asPlayer(s, () => {
       state.input = { keys: { ...s.live.keys }, holdAttack: s.live.holdAttack, aimX: s.live.aimX, aimY: s.live.aimY };

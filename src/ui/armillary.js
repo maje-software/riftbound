@@ -127,7 +127,7 @@ function globe(g, at) {
 }
 let dial, note, readout, last;
 function attach() {
-  const host = document.querySelector('#frontHud');
+  const host = document.querySelector('#frontArrival');
   if (!host) return;
   dial = document.createElement('div');
   dial.className = 'ephemeris';
@@ -176,7 +176,7 @@ export function horizonFrame(dt) {
   if (!dial) return;
   const time = hour(),
     minute = Math.floor(time * 60);
-  if (minute !== last) {
+  if (!dial.parentElement.hidden && minute !== last) {
     last = minute;
     const label = time >= 4.7 && time < 6.4 ? 'Sunrise' : phase();
     const value = String(Math.floor(time)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0');

@@ -90,7 +90,7 @@ export function realmChart(g, w, h, X, Y, s, layer, names) {
             ruin: 'Ruins',
           }[q.kind],
         q.style ? '#ffda9a' : '#fff0da',
-        -15,
+        q.kind === 'sanctum' ? -Math.max(18, 120 * s + 15) : -15,
       );
   }
   if (deep) {

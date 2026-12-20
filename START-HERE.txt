@@ -1,9 +1,20 @@
 RIFTBOUND
-LIVING WORLD
+FRONTIER CAMPS
 
-Extract the entire ZIP before playing. Read LIVING-WORLD.md for this update.
+Extract the entire ZIP before playing. Use the same build for every player.
+For local games, start Play-Riftbound.cmd or run node play.cjs. Details below.
+
+Look for tents and forts just off the roads. A single hit can draw the whole
+pack. Watch the flank for a bowman. When the last defender falls, the flag
+comes down and the fire dies. Roughly one in four sites has a chest in its
+yard. Everyone can claim it once. Defenders return after about 100 seconds.
+
+Open the atlas with M to find explored camps. The Underroads and Skyreach
+have their own charts. When you enter a zone, the name and time stay up for
+five seconds before fading. Combat orders stay up until the fight changes.
+
 The Ancient One awards wings. Hold Space to fly and release to glide down.
-Tap Space for a dash or to return the scouting camera to your hero. Hold 6
+Tap Space to jump or double-tap to dash. Space also ends scouting. Hold 6
 to climb into Skyreach. Options lets you change both bindings.
 
 Enter Sunbell Arcade from the west to cross it. Follow the lane from the
@@ -34,30 +45,15 @@ around you. As Shadowstalker, vanish, attack up close and spend five Edges
 with Death Mark. Press P for your spellbook and C for equipment. Aim at a
 trunk and strike it or press I to light it. Step through after it falls.
 
-TERRAIN TOUR
-
-Press F10 in the Lab to unlock preview wings and cycle through 15 new
-locations. In Options use Lab time to preview dawn, sunset or night.
-
-Open Riftbound-Living-World-Lab.html. Choose a race and class, click Accept,
-then Test Living World. This offline build saves separately. Press F6 to place or
-clear practice targets. Press F7 in the field to cycle from the river through
-three bridges, three abyss lifts, the shadowlands, hills and cities.
-At F7 stops 4 to 6, press E beside the lamp to descend into the Underroads.
-Press E by the light below to return. See CHASMS.md for all 26 stops. Press E at the Saltwind ship to board the Sunfin.
-Press F9 outside an encounter to duel Sir Veyr in the Lab. In the campaign,
-he appears every fifth wave in the Black Death arena.
-Use F8 to see the elevation grid,
-your position, the ground beneath you and the result of each step.
-
 The regular game starts in your homeland. Hover over a creature to see
 its distance and height or a warning about cover. The triangle on the
 minimap gives your height in metres when no map pin is active.
 
 SOLO
 
-Open Riftbound-Living-World-Solo.html in a desktop browser. All art, audio and game code
-are inside the file. You can play without an internet connection or Node.js.
+Choose Solo in the game served by the included launcher. If you have the separate
+Riftbound-Frontier.html download, you can open it directly in a desktop browser
+without an internet connection or Node.js.
 
 CO-OP WITH UP TO FOUR PLAYERS
 

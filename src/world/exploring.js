@@ -15,7 +15,7 @@ import { didService } from '../player/service.js';
 import { halls, mouths, veins } from './caves.js';
 import { groundY, layerOf, onGround } from './layers.js';
 import { signalHint, playSignal, trackSignals } from './resonance.js';
-import { aeris, islands, windRings } from './sky.js';
+import { aeris, windRings } from './sky.js';
 import { didDeed } from '../quests/journey.js';
 
 const REGROWS = 240;
@@ -117,8 +117,10 @@ export const exploringFight = {
   },
   marks() {
     const here = layerOf(player.y);
-    if (here === 'sky') return islands.map((o) => [o.x, o.y, o.kind === 'sanctum' ? '#ffe9a8' : '#dff2ff', o.r / 110]);
-    if (here === 'deep') return halls.map((h) => [h.x, h.y, h.kind === 'vault' ? '#ffd36d' : '#7fd0c0', h.r / 110]);
+    // The realm charts already draw every island and hall. Keep only special
+    // destinations so redundant dots don't obscure the contours at low zoom.
+    if (here === 'sky') return [];
+    if (here === 'deep') return halls.filter((h) => h.kind === 'vault').map((h) => [h.x, h.y, '#ffd36d', 3]);
     return mouths.map((m) => [m.x, m.y, '#caa27a', 2]);
   },
 };

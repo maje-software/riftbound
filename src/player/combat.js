@@ -12,6 +12,7 @@ import { asPlayer, curSlot, player, skills, slots, state } from '../core/state.j
 import { blood } from '../encounters/blood.js';
 import { fightOf } from '../encounters/fights.js';
 import { recordMonkeyKill, ritual } from '../encounters/ritual.js';
+import { rally } from '../enemies/garrisons.js';
 import { damageCow } from '../enemies/cows.js';
 import { spawnLoot } from '../items/loot.js';
 import { faithGives, pleases } from './faith.js';
@@ -122,6 +123,7 @@ export function updateBladeContact(dt) {
   }
 }
 function aggroMobOnDamage(target) {
+  if (target?.outpost) rally(target.outpost);
   // Being hit overrides idle or return behaviour: the attacker becomes the mob's target.
   if (!target || !target.ai || target.hp <= 0) return;
   const ai = target.ai;

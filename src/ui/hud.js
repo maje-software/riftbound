@@ -425,103 +425,103 @@ function localContour() {
   const name = landName(player.x,player.y);
   return formations.has(name) ? name : '';
 }
+let lastZone = '', arrivalFade;
+function announceZone(title, detail = '', live = false) {
+  const arrival = document.getElementById('frontArrival'),
+    region = document.getElementById('frontRegion'),
+    event = document.getElementById('frontEvent');
+  if (region.textContent !== title) region.textContent = title;
+  if (event.textContent !== detail) event.textContent = detail;
+  // A wave timer, raid instruction or war order must outlast the arrival card.
+  if (live && event.parentNode !== frontHud) frontHud.insertBefore(event, document.getElementById('frontFps'));
+  else if (!live && event.parentNode !== arrival) region.after(event);
+
+  // Border labels may include a neighbouring biome. Only the dominant zone changes the timer.
+  const zone = title.split(' / ', 1)[0];
+  if (lastZone === zone || document.getElementById('seaPassage')) return;
+  lastZone = zone;
+  arrivalFade?.cancel();
+  arrival.hidden = false;
+  arrivalFade = arrival.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 5000, duration: 600, easing: 'ease-out', fill: 'forwards' });
+  arrivalFade.onfinish = ({ target }) => {
+    if (target !== arrivalFade) return;
+    arrival.hidden = true;
+    target.cancel();
+    arrivalFade = null;
+  };
+}
 function updateFrontierHud() {
   const region = pocketAt(player.x, player.y);
-  if (depth(player.x, player.y) < 1) {
-    document.getElementById('frontRegion').textContent = 'SHADOW WASTES · 60+';
-    document.getElementById('frontEvent').textContent = 'Find three whispering stones and the buried throne';
-    return;
-  }
+  if (depth(player.x, player.y) < 1)
+    return announceZone('SHADOW WASTES · 60+', 'Find three whispering stones and the buried throne');
   if (region === 'aerie') {
     const room = denAt(player.x, player.y);
-    document.getElementById('frontRegion').textContent = room?.name.toUpperCase() || 'THE DEEP VENTS';
-    document.getElementById('frontEvent').textContent = aerie.text;
-    return;
+    return announceZone(room?.name.toUpperCase() || 'THE DEEP VENTS', aerie.text, true);
   }
   if (region === 'tide' && wreck(player)) {
-    document.getElementById('frontRegion').textContent = 'THE STRANDED MERCY';
     const order = sea.crossing === 'clear' ? 'E at the compass to return' :
       sea.crossing === 'cross' ? 'Cross the gangplank east' : sea.deck === 2 ? 'Free Captain Roan' : 'Clear the deck';
-    document.getElementById('frontEvent').textContent = decks[sea.deck].name + ' · ' + order;
-    return;
+    return announceZone('THE STRANDED MERCY', decks[sea.deck].name + ' · ' + order, true);
   }
-  if (region === 'tide' || region === 'rift') {
-    document.getElementById('frontRegion').textContent =
-      region === 'rift' ? 'THE SUNKEN CROWN' : 'VESPERRA · ' + (harbourGround(player.x,player.y)?'BELLHAVEN FORTRESS':(coast(player.x, player.y)?.name || 'Coast'));
-    document.getElementById('frontEvent').textContent =
-      region === 'rift' ? sea.text :
-       !progress().bosses.includes('signal') ? 'M · Light three beacons and open the Pearl Vault' :
-       !progress().bosses.includes('pearlVault') ? 'Open the Pearl Vault in the Last Harbour' :
-       !progress().bosses.includes('mercy') ? 'A skiff south of Bellhaven leads to the wreck' :
-       'Vesperra · ' + progress().bosses.filter(k=>String(k).startsWith('drift')).length + '/4 lost letters';
-    return;
+  if (region === 'rift') return announceZone('THE SUNKEN CROWN', sea.text, true);
+  if (region === 'tide') {
+    const name = harbourGround(player.x, player.y) ? 'BELLHAVEN FORTRESS' : coast(player.x, player.y)?.name || 'Coast';
+    const order =
+      !progress().bosses.includes('signal') ? 'M · Light three beacons and open the Pearl Vault' :
+      !progress().bosses.includes('pearlVault') ? 'Open the Pearl Vault in the Last Harbour' :
+      !progress().bosses.includes('mercy') ? 'A skiff south of Bellhaven leads to the wreck' :
+      'Vesperra · ' + progress().bosses.filter(k => String(k).startsWith('drift')).length + '/4 lost letters';
+    return announceZone('VESPERRA · ' + name, order);
   }
-  if (pocketAt(player.x, player.y) === 'mine') {
-    document.getElementById('frontRegion').textContent = 'CINDERCLOCK WORKS';
-    document.getElementById('frontEvent').textContent =
-      {
-        first: 'Approach the brass dial to the east',
-        levers: 'Power the north and south dynamos · E',
-        second: 'Cross the bridge to the east',
-        cleared: 'Return through the central lift · E',
-        battle: works.text,
-      }[works.mode] || '';
-    return;
+  if (region === 'mine') {
+    const order = {
+      first: 'Approach the brass dial to the east',
+      levers: 'Power the north and south dynamos · E',
+      second: 'Cross the bridge to the east',
+      cleared: 'Return through the central lift · E',
+      battle: works.text,
+    }[works.mode];
+    return announceZone('CINDERCLOCK WORKS', order, true);
   }
-  if (pocketAt(player.x, player.y) === 'belfry') {
-    document.getElementById('frontRegion').textContent = 'THE DROWNED BELFRY';
-    document.getElementById('frontEvent').textContent =
-      belfry.mode === 'cleared'
-        ? 'Return through the last bell'
-        : belfry.mode === 'ready'
-          ? 'Head east · ' + bells[belfry.stage].name
-          : 'Keep clear of the red rings';
-    return;
+  if (region === 'belfry') {
+    const order = belfry.mode === 'cleared'
+      ? 'Return through the last bell'
+      : belfry.mode === 'ready'
+        ? 'Head east · ' + bells[belfry.stage].name
+        : 'Keep clear of the red rings';
+    return announceZone('THE DROWNED BELFRY', order, true);
   }
-  if (pocketAt(player.x, player.y) === 'warren') {
-    document.getElementById('frontRegion').textContent = 'THE LANTERN WARREN';
-    document.getElementById('frontEvent').textContent =
-      warren.mode === 'cleared'
-        ? 'Climb out from the last hall'
-        : warren.mode === 'ready'
-          ? 'Head east · ' + halls[warren.stage].name
-          : 'Read the warnings on the ground';
-    return;
+  if (region === 'warren') {
+    const order = warren.mode === 'cleared'
+      ? 'Climb out from the last hall'
+      : warren.mode === 'ready'
+        ? 'Head east · ' + halls[warren.stage].name
+        : 'Read the warnings on the ground';
+    return announceZone('THE LANTERN WARREN', order, true);
   }
-  if (dungeonInside(player.x, player.y)) {
-    document.getElementById('frontRegion').textContent = 'THE VERDANT COVENANT';
-    document.getElementById('frontEvent').textContent = 'Dungeon · Scales with you';
-    return;
+  if (dungeonInside(player.x, player.y)) return announceZone('THE VERDANT COVENANT', 'Dungeon · Scales with you');
+  if (region === 'maw') {
+    const order = fights().map((f) => f.status?.()).find(Boolean);
+    return announceZone('THE CLEANSING MAW', order || 'Raid · Scales with you', !!order);
   }
-  if (pocketAt(player.x, player.y) === 'maw') {
-    document.getElementById('frontRegion').textContent = 'THE CLEANSING MAW';
-    document.getElementById('frontEvent').textContent =
-      fights()
-        .map((f) => f.status?.())
-        .find(Boolean) || 'Raid · Scales with you';
-    return;
-  }
-  const hint=document.getElementById('flyHint');
+  const hint = document.getElementById('flyHint');
   if (progress().skyborne || freeFlight) {
-    const help=' · Hold '+flightKey(' ')+' to fly · Hold '+flightKey('6')+' to ascend';
-    if(hint.textContent!==help)hint.textContent=help;
+    const help = ' · Hold ' + flightKey(' ') + ' to fly · Hold ' + flightKey('6') + ' to ascend';
+    if (hint.textContent !== help) hint.textContent = help;
   }
   hint.hidden = !progress().skyborne && !freeFlight;
   const layer = layerOf(player.y);
-  if (layer !== 'ground') {
-    const sky = layer === 'sky',
-      place = sky ? islandAt(player.x, player.y) : hallAt(player.x, player.y);
-    document.getElementById('frontRegion').textContent = sky ? 'THE SKYREACH' : 'THE UNDERROADS';
-    document.getElementById('frontEvent').textContent = sky
-      ? `${ISLAND_NAMES[place?.kind] || 'Open sky'} · ${(progress().rings || []).length}/${windRings.length} wind rings`
-      : place?.name || 'Between the halls';
-    return;
+  if (layer === 'sky') {
+    const place = islandAt(player.x, player.y);
+    return announceZone('THE SKYREACH',
+      `${ISLAND_NAMES[place?.kind] || 'Open sky'} · ${(progress().rings || []).length}/${windRings.length} wind rings`);
   }
+  if (layer !== 'ground') return announceZone('THE UNDERROADS', hallAt(player.x, player.y)?.name || 'Between the halls');
   const r = regionAt(player.x, player.y),
     f = frontierEncounter;
   const weights = regionWeights(player.x, player.y),
     order = weights.map((w, i) => ({ w, i })).sort((a, b) => b.w - a.w);
-  document.getElementById('frontRegion').textContent =
+  const title =
     (harbourGround(player.x,player.y) ? 'SALTWIND CITY' : '') ||
     strongholdAt(player.x,player.y)?.name.toUpperCase() ||
     districtAt(player.x, player.y)?.name.toUpperCase() ||
@@ -530,13 +530,12 @@ function updateFrontierHud() {
       : order[1].w > 0.22
         ? regions[order[0].i].name.toUpperCase() + ' / ' + regions[order[1].i].name.toUpperCase()
         : r.name.toUpperCase());
-  document.getElementById('frontEvent').textContent = f.active
+  const live = f.active
     ? `${frontierSites.find((s) => s.id === f.site)?.title} · Wave ${f.wave}/3`
     : f.starfall
       ? `Starfall · ${Math.ceil(f.starfall.left)}s · ${f.starfall.fragments.filter((f) => f.got).length}/3`
-      : fights()
-          .map((f) => f.status?.())
-          .find(Boolean) || localContour();
+      : fights().map((f) => f.status?.()).find(Boolean);
+  announceZone(title, live || localContour(), !!live);
 }
 let partyEl = null;
 function renderPartyFrames() {
@@ -595,7 +594,7 @@ export function setupHud() {
   frontHud.id = 'frontHud';
   frontHud.className = 'panel';
   frontHud.innerHTML =
-    '<b id="frontRegion"></b><small id="frontEvent"></small><nav><button data-tab="map">MAP</button><button data-tab="quests">QUESTS</button><button data-tab="forge">FORGE</button><button data-tab="guide">GUIDE</button><button data-tab="settings">OPTIONS</button></nav><small id="frontFps"></small>';
+    '<div id="frontArrival" hidden><b id="frontRegion"></b><small id="frontEvent"></small></div><nav><button data-tab="map">MAP</button><button data-tab="quests">QUESTS</button><button data-tab="forge">FORGE</button><button data-tab="guide">GUIDE</button><button data-tab="settings">OPTIONS</button></nav><small id="frontFps"></small>';
   const nav = frontHud.querySelector('nav');
   nav.id = 'systemMenu';
   nav.prepend(document.getElementById('soundToggle'));

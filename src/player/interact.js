@@ -9,7 +9,7 @@ import { frontierInteract } from '../encounters/frontier.js';
 import { voidEncounter } from '../encounters/null.js';
 import { openShop } from '../items/shop.js';
 import { pleases } from './faith.js';
-import { chestGuardCount, nearestChest, openChest } from '../world/chests.js';
+import { chestGuardCount, chestName, nearestChest, openChest } from '../world/chests.js';
 import { cows, traders } from '../world/map.js';
 import { ferryNear, sail } from '../world/homelands.js';
 import { nearThing, pickThing } from '../quests/journey.js';
@@ -56,10 +56,11 @@ export function expansionHint() {
   const ferry = ferryNear();
   if (ferry) return 'E · TAKE THE FERRY TO ' + ferry.to.name;
   const c = nearestChest();
-  if (c)
-    return chestGuardCount(c)
-      ? 'SEALED · ' + chestGuardCount(c) + ' GUARDIANS REMAIN'
-      : 'E · OPEN ' + c.rarity.toUpperCase() + ' CHEST';
+  if (c) {
+    const guards = chestGuardCount(c),
+      name = chestName(c).toUpperCase();
+    return guards ? name + ' · ' + guards + (guards === 1 ? ' GUARD REMAINS' : ' GUARDS REMAIN') : 'E · OPEN ' + name;
+  }
   for (const f of fights()) if (f.hint?.()) return f.hint();
   return '';
 }

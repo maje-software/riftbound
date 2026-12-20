@@ -50,8 +50,10 @@ export function drawAmbience() {
   if (pocketAt(player.x, player.y) || !onGround(player)) return;
   const t = state.time;
   ctx.save();
-  for (let i = Math.floor((cam.x - 200) / CELL); i <= (cam.x + W + 200) / CELL; i++)
-    for (let j = Math.floor((cam.y - 200) / CELL); j <= (cam.y + H + 300) / CELL; j++) {
+  // A Gullrest gull can pass 280 units beyond its cell and its shadow follows 120 below it.
+  // Cull by the whole orbit so the bird never pops as a cell leaves the viewport.
+  for (let i = Math.floor((cam.x - 320) / CELL); i <= (cam.x + W + 320) / CELL; i++)
+    for (let j = Math.floor((cam.y - 240) / CELL); j <= (cam.y + H + 300) / CELL; j++) {
       const id = cellKind(i, j);
       if (!id) continue;
       const kind = KINDS[id];
@@ -365,7 +367,7 @@ function gull(bx, by, t, seed) {
     r = 120 + seed * 160,
     x = bx + Math.cos(a) * r,
     y = by + Math.sin(a) * r * 0.6 - 90;
-  if (x < cam.x - 60 || x > cam.x + W + 60 || y < cam.y - 60 || y > cam.y + H + 160) return;
+  if (x < cam.x - 60 || x > cam.x + W + 60 || y < cam.y - 136 || y > cam.y + H + 24) return;
   const flap = Math.sin(t * 7 + seed * 30) * 4,
     dir = seed < 0.5 ? 1 : -1;
   ctx.globalAlpha = 0.18 * day;

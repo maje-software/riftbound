@@ -4,9 +4,10 @@ import { player } from './state.js';
 import { layerOf } from '../world/layers.js';
 import { west } from '../world/tide.js';
 export const survey = { debug: false, focus: null };
-export function chartKey() {
-  return pocketAt(player.x, player.y) || layerOf(player.y);
-}
+// Keep absolute coordinates until a marker has been assigned to a chart.
+// Skyreach, the Underroads and the mainland overlap after projection.
+export const chartAt = (x, y) => pocketAt(x, y) || layerOf(y);
+export const chartKey = () => chartAt(player.x, player.y);
 export function look(at) {
   const z = chartKey(),
     off = z === 'tide' ? west : 0;

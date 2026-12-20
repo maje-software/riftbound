@@ -15,7 +15,8 @@ import {drawCoast} from '../render/coastPaint.js';
 import {deepWater,causeways,mosaic,embellish,drawOath} from './oaths.draw.js';
 import { ctx as g, cam, W, H } from '../render/canvas.js';
 import { oval as o, shape as p, line as l } from '../render/horses.js';
-import { drawParty, drawCombat } from '../render/actors.js';
+import { drawOutposts } from '../render/outposts.js';
+import { drawParty, drawCombat, drawTradersAndChests } from '../render/actors.js';
 import { drawShapes } from '../render/shapes.js';
 import { glow, plaque, shade } from '../render/landscape.js';
 import { player, state } from '../core/state.js';
@@ -125,9 +126,13 @@ export function tideScene() {
     if (wreck(player)) wreckSea();
     else world();
     drawVesperra();
+    if (!wreck(player)) drawOutposts(vis);
     lightLandscape(true);
     if (!wreck(player)) townLife();
-    if (!wreck(player)) drawPeople(true);
+    if (!wreck(player)) {
+      drawPeople(true);
+      drawTradersAndChests(vis);
+    }
   }
   drawShapes(vis, false, !raidHere);
   projectLandscape();

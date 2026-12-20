@@ -228,14 +228,14 @@ export function canopyLife(list) {
   if (!frontSettings.scenery || !list.length) return;
   const t = state.time,
     bat = sunlight() < 0.31;
-  let count = 0;
   g.save();
   for (const [, , o, , z] of list) {
-    if (!o?.tree || o.hp <= 0 || o.id % 5 !== 0) continue;
+    // Select by tree, not order in the culled depth list. Zooming out must not
+    // replace a visible bird with one attached to a newly visible tree.
+    if (!o?.tree || o.hp <= 0 || o.id % 9 !== 0) continue;
     const x = o.x,
       y = o.y - z - 74 * o.tree.scale;
-    if (!seen(x, y, 190)) continue;
-    if (++count > 5) break;
+    if (!seen(x, y, 256)) continue;
     let flee = 0,
       dir = Math.sin(o.id) * 0.67;
     for (const s of slots) {

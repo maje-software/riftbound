@@ -135,7 +135,10 @@ background:var(--slate);border:1px solid #ab8652;box-shadow:var(--rim);border-ra
 #ritualhud{padding:9px 15px;color:#d5d5de;font-size:12px}
 #ritualhud b{display:block;margin:0 0 3px;color:#ffacbc}
 #tracker>div{border:none;background:#0a1220db;padding:9px 13px;border-left:2px solid #e9bc6f;margin:0 0 5px}
-#hud #frontHud{left:50%;right:auto;top:0;transform:translateX(-50%);background:linear-gradient(90deg,transparent,#080f1cde 23%,#080f1cde 77%,transparent);border:none;text-align:center;box-shadow:none;pointer-events:none;padding:11px 26px 13px;width:min(460px,38vw);min-height:0}
+#hud #frontHud{left:50%;right:auto;top:0;transform:translateX(-50%);background:none;border:none;text-align:center;box-shadow:none;pointer-events:none;padding:0;width:min(460px,38vw);min-height:0}
+#frontArrival{position:relative;padding:10px 38px 11px 82px;background:linear-gradient(90deg,transparent,#080f1cde 23%,#080f1cde 77%,transparent)}
+#frontArrival[hidden]{display:none}
+#hud #frontHud>small:not(:empty){display:table;max-width:100%;margin:3px auto 0;padding:5px 12px;background:#080f1cd9;border-radius:3px;color:#ffe4af}
 #frontHud #frontRegion{font:700 clamp(13px,1.08vw,17px) var(--title);letter-spacing:.055em;color:#ffe4af;text-shadow:0 1px 3px #000}
 #frontRegion::after{content:"";height:1px;width:78%;background:linear-gradient(90deg,transparent,#e8b456,transparent);display:block;margin:4px auto 0}
 #frontHud small:not(:empty){margin:3px 0 0;text-shadow:0 1px 2px #000}
@@ -682,11 +685,11 @@ header+.tier:before{display:none}
 
 /* The horizon travels with the zone heading. Keep the minimap's numeric clock in boss fights. */
 #frontHud .ephemeris{display:flex;justify-content:center;align-items:center;gap:7px;margin:0 auto -4px;height:22px;font:700 13px/1 var(--label);letter-spacing:.075em;color:#ffe1a5;pointer-events:none;text-transform:uppercase;text-shadow:0 1px 3px #000}
-.ephemeris canvas{position:absolute;top:4px;left:calc(50% - min(15vw,173px));width:60px;height:60px;filter:drop-shadow(0 2px 2px #000b)}
-#frontHud:has(.ephemeris) #frontRegion{display:inline-block;max-width:calc(100% - 94px)}
+.ephemeris canvas{position:absolute;top:50%;transform:translateY(-50%);left:16px;width:60px;height:60px;filter:drop-shadow(0 2px 2px #000b)}
+#frontHud:has(.ephemeris) #frontRegion{display:inline-block;max-width:100%}
 #hud #scoutReturn{position:fixed;bottom:clamp(154px,21vh,205px);left:50%;transform:translateX(-50%);pointer-events:auto;width:auto;padding:8px 14px;font-size:13px;color:#ffdfa2;z-index:4}
 #scoutReturn[hidden]{display:none}
-@media(max-width:1150px){.ephemeris canvas{width:48px;height:48px;left:-4px;top:10px}#frontHud:has(.ephemeris) #frontRegion{max-width:calc(100% - 34px)}}
+@media(max-width:1150px){#frontArrival{padding:8px 15px 10px 56px}.ephemeris canvas{width:48px;height:48px;left:4px}}
 
 /* Both shores of the atlas share this navigation strip. */
 #atlas .chartShores{position:absolute;display:flex;gap:4px;bottom:7px;right:8px}

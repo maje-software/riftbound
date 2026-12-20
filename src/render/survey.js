@@ -46,7 +46,7 @@ function shade(frame, cells, zone, reset = true) {
     // Paint the sea background under the contours in mask coordinates.
     ink.save();
     ink.resetTransform();
-    ink.fillStyle = '#102c41';
+    ink.fillStyle = zone === 'deep' ? '#100c1d' : zone === 'sky' ? '#15273d' : '#102c41';
     ink.fillRect(0, 0, mask.width, mask.height);
     ink.restore();
     mistCoast(ink, zone, coastline, isles, shore);

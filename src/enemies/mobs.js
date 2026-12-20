@@ -180,7 +180,7 @@ export function updateMob(en, dt) {
   // Only ordinary predators roost. A nearby stranger or any damage wakes them for the rest of this encounter.
   if (en.roost || (isNight() && (en.kind === 'prairieProwler' || en.kind === 'stalker'))) {
     en.roost = !!(isNight() && d > 92 && ai.state === 'idle' && en.hp === en.max && en.hit <= 0 &&
-      !en.guardId && !en.cacheGuard && !en.quest && !en.rare && !en.patrol && en.homeX !== undefined &&
+      !en.outpost && !en.guardId && !en.cacheGuard && !en.quest && !en.rare && !en.patrol && en.homeX !== undefined &&
       onGround(en) && !pocketAt(en.x, en.y));
     if (en.roost) return;
   }

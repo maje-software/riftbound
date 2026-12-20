@@ -10,8 +10,9 @@ For solo play, open `Riftbound-Living-World-Solo.html` in a desktop browser. The
 
 ## Emberfall · 2.5D
 
-Press **H** for the field guide. The brass dial follows the campaign clock. Move the pointer to a screen edge to scout, or press **M** for both shores. The atlas preserves fog independently on each continent. Adjust scrolling in **Options**. At Saltwind or Bellhaven, board the Sunfin to see the crossing.
+Press **H** for the field guide. The zone and clock appear for five seconds on arrival, then fade out. Active fight instructions stay on screen. Move the pointer to a screen edge to scout, or press **M** for both shores. The atlas preserves fog independently on each continent. In Skyreach and the Underroads, both maps show only the current realm. Adjust scrolling in **Options**. At Saltwind or Bellhaven, board the Sunfin to see the crossing.
 
+* **Enemy camps** — Look for tents and forts on explored ground. Five to eight defenders fight together. Hit the pack with area attacks, then look for a chest in the yard. About one in four camps has one. Each hero can claim it once after the defenders fall. More dangerous regions have finer chests and stronger gear.
 * **Underroads** — Ride the Rootwell lift and head south from the Copper Steps. In Blackwake Hold, claim the three guarded brands and return to the gate for a Blackwake Shroud. Each party member can claim a cloak.
 * **Bell caves** — Look for triangular cave signs near the Drowned Hollow and Pale Exile waystones. Gloamglass Hollow and Mirrorfrost Vault teach mechanics that will help in the Kiln of Kings, near the Crimson-Frost Abyss waystone. Cross the red ring completely to join the fight. The entrance stairs are outside the arena. Vaelrath gains armour at higher levels, with lighter scales against a party of healers. Defeating Vaelrath for the first time awards the Wyrmheart Mantle.
 * **Warrior** — Press **5** to charge the closest reachable enemy. An invalid target costs no energy. Use **C → Turn** to inspect a cloak. Right-click its slot to remove it.
@@ -26,7 +27,7 @@ Use the same client version for the host and every guest. The packaged standalon
 
 ## Crossroads
 
-Read [CROSSROADS.md](CROSSROADS.md) for the combat changes, roadside encounters, guest saves and class benchmarks. [WAYFINDER.md](WAYFINDER.md) covers the previous campaign fixes. The current client revision is `living-world-1`. All party members need the same build. Use the campaign button at the top right to locate your first quest giver, then track the objective after accepting the quest.
+Read [CROSSROADS.md](CROSSROADS.md) for the combat changes, roadside encounters, guest saves and class benchmarks. [WAYFINDER.md](WAYFINDER.md) covers the previous campaign fixes. The current client revision is `emberfall-3`. All party members need the same build. Use the campaign button at the top right to locate your first quest giver, then track the objective after accepting the quest.
 
 ## Chasms
 

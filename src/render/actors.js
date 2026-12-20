@@ -26,7 +26,7 @@ import {
 import { drawHostileShot, shotView } from './bolts.js';
 import { project, supportAt } from '../core/projection.js';
 import { fightOf } from '../encounters/fights.js';
-import { rarityColors } from '../items/gear.js';
+import { drawCoffer } from './coffers.js';
 import { lootItems } from '../items/loot.js';
 import { chestGuardCount, chestOpened, chests } from '../world/chests.js';
 import { cows, enemies, traders } from '../world/map.js';
@@ -317,47 +317,13 @@ export function drawTradersAndChests(inView) {
     ctx.restore();
   }
   for (const c of chests) {
-    if (!inView(c.x, c.y, 42)) continue;
+    if (!inView(c.x, c.y, 400)) continue;
+    const y = c.y - heightOf(c);
+    if (!inView(c.x, y, 80)) continue;
     ctx.save();
-    ctx.translate(c.x, c.y - heightOf(c));
-    const col = rarityColors[c.rarity];
-    ctx.fillStyle = '#0b0810';
-    ctx.beginPath();
-    ctx.ellipse(0, 10, 20, 8, 0, 0, 6.283);
-    ctx.fill();
-    ctx.fillStyle = chestOpened(c) ? '#231a24' : '#342137';
-    ctx.fillRect(-15, -3, 30, 16);
-    ctx.strokeStyle = chestOpened(c) ? '#5c4c5b' : col;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(-15, -3, 30, 16);
-    ctx.fillStyle = chestOpened(c) ? '#201722' : '#534062';
-    ctx.beginPath();
-    ctx.moveTo(-15, -3);
-    ctx.lineTo(-12, chestOpened(c) ? -17 : -12);
-    ctx.lineTo(12, chestOpened(c) ? -17 : -12);
-    ctx.lineTo(15, -3);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    if (!chestOpened(c)) {
-      const guards = chestGuardCount(c);
-      if (guards) {
-        ctx.font = 'bold 10px system-ui';
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#e6c696';
-        ctx.fillText('SEALED · ' + guards, 0, -30);
-      }
-      ctx.fillStyle = col;
-      ctx.fillRect(-3, -4, 6, 7);
-      ctx.globalAlpha = 0.55 + 0.3 * Math.sin(state.time * 2 + c.x);
-      ctx.beginPath();
-      ctx.moveTo(0, -22);
-      ctx.lineTo(4, -17);
-      ctx.lineTo(0, -12);
-      ctx.lineTo(-4, -17);
-      ctx.closePath();
-      ctx.fill();
-    }
+    ctx.translate(c.x, y);
+    const opened = chestOpened(c);
+    drawCoffer(ctx, c, opened, opened ? 0 : chestGuardCount(c), state.time);
     ctx.restore();
   }
 }

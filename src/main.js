@@ -47,7 +47,7 @@ import { setupPrologue } from './ui/prologue.js';
 import { setupMapFrame } from './ui/mapFrame.js';
 import { setupPanels } from './ui/panels.js';
 import { setupCaves } from './world/caves.js';
-import { initCovenantWorld, setupChests } from './world/chests.js';
+import { finishChests, initCovenantWorld, setupChests } from './world/chests.js';
 import { setupCollision } from './world/collision.js';
 import { setupDiscoveries } from './world/discoveries.js';
 import { setupLedges } from './world/ledges.js';
@@ -58,6 +58,7 @@ import { setupWaypoints } from './world/waypoints.js';
 
 import {setupCuttings} from './world/cuttings.js';
 import { setupDens } from './encounters/wyrm.js';
+import { setupOutposts } from './world/outposts.js';
 // Debug channels first, so `debug.packets` also sees the first messages (joining, the seed).
 setupDebugConsole();
 setupFpsDebug();
@@ -147,6 +148,8 @@ setupReach();
 setupBreakables();
 setupCuttings();
 setupDens();
+setupOutposts();
+finishChests();
 loading.remove();
 setupLobby();
 setupOrigins();

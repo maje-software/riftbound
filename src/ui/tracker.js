@@ -10,6 +10,7 @@ import { halls as lower } from '../world/caves.js';
 import { icon, itemArt } from './icons.js';
 import { belfryGate, districtAt } from '../world/relief.js';
 import { warrenGate } from '../world/warren.js';
+import { chartKey } from '../core/scout.js';
 import { player } from '../core/state.js';
 import { MAW_GATE, pocketAt, world } from '../core/constants.js';
 import { activeQuests, available, BOOK, huntTarget, rewardText, stepOf, story, thingsHere } from '../quests/journey.js';
@@ -41,7 +42,7 @@ export function campaignLead() {
   );
 }
 export function chartTarget(o) {
-  if (!o) return o;
+  if (!o || layerOf(o.y) !== layerOf(player.y)) return o;
   const away = pocketAt(o.x, o.y) === 'tide',
     here = pocketAt(player.x, player.y) === 'tide';
   if (wreck(player) && !wreck(o)) return { ...landing, name: 'Skiff to Bellhaven' };
@@ -118,7 +119,9 @@ function locate(q, s, items) {
   return at ? [{ x: at[0], y: at[1] }] : [];
 }
 export function records(force = false) {
-  if (!force && performance.now() < tracking.next) return tracking.records;
+  const chart = chartKey();
+  if (!force && tracking.chart === chart && performance.now() < tracking.next) return tracking.records;
+  tracking.chart = chart;
   tracking.next = performance.now() + 200;
   const items = thingsHere();
   tracking.records = activeQuests().map((q, i) => {

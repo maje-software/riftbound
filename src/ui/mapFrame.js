@@ -12,14 +12,14 @@ import { westLanding } from '../render/skybreakChart.js';
 import { mountTrails } from './itineraries.js';
 import { look, focus, chartKey, survey } from '../core/scout.js';
 import { chartTarget, records, showTarget } from './tracker.js';
-import { closeFrontPanel, frontSettings, openFrontPanel, persistFrontSettings } from './frontierPanel.js';
+import { closeFrontPanel, frontSettings, openFrontPanel, persistFrontSettings, renderFrontPanel } from './frontierPanel.js';
 import { queueAction } from '../core/actions.js';
 import { OVERWORLD_WIDTH, world } from '../core/constants.js';
 import { groundY, layerTop } from '../world/layers.js';
 import { clamp } from '../core/math.js';
 import { player, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
-import { fitView, mapCentre, onMap, paintMap, pin } from '../render/minimap.js';
+import { fitView, mapCentre, onAtlas, onMap, paintMap, pin } from '../render/minimap.js';
 
 const frame = document.createElement('div');
 let canvas,
@@ -39,7 +39,10 @@ function size() {
 const ZOOMS = [0.16, 0.1, 0.06, 0.035, 0.02, 0];
 export function mapFrame() {
   frame.style.display = state.started && blood.state !== 'summoning' && !state.dead ? 'block' : 'none';
-  if (frame.style.display === 'none' || beat++ % 2) return; // 30 times a second is plenty
+  if (frame.style.display === 'none') return;
+  const chart = chartKey();
+  if (view.chart === chart && beat++ % 2) return;
+  view.chart = chart; // redraw immediately on a layer change, even while the rest of the HUD is throttled
   size();
   Object.assign(view, focus() || mapCentre(), { scale: ZOOMS[frontSettings.mapZoom ?? 1] });
   fitView(view, canvas.width, canvas.height);
@@ -63,7 +66,7 @@ export function mapFrame() {
     const goal = (pin.at.giver && personById(pin.at.giver)) || pin.at;
     if (Math.hypot(goal.x - player.x, goal.y - player.y) < 70) pin.at = null;
   }
-  const cross = pin.at && surfaceKey(chartKey()) && !onMap() && layerTop(pin.at.y) === 0;
+  const cross = pin.at && surfaceKey(chart) && !onMap() && onAtlas(pin.at);
   const target = cross ? chartTarget(pin.at) : pin.at;
   const pinned = target && (cross || onMap());
   far.textContent = pinned
@@ -111,8 +114,15 @@ function jumpTo(at) {
 // ---- The atlas: the same map, large. Drag to move, wheel to zoom, click a diamond to travel --------------------------------
 const atlas = { x: 0, y: 0, scale: 0, shown: [], zoom: null }; // zoom: where the wheel is taking us { scale, px, py }
 export function focusAtlas(p) {
+  if (!onAtlas(p)) {
+    showToast('OBJECTIVE ON ANOTHER MAP');
+    p = player;
+  }
   const chart = chartKey(),
     shores = surfaceKey(chart);
+  // A previous reveal remembers the old projection. An explicit quest or
+  // landmark focus must never restore its coordinates on a different chart.
+  if (!survey.debug || atlas.chart !== chart) delete atlas.previous;
   const at = shores ? projectCoast(p) : { x: p.x, y: groundY(p.y) };
   Object.assign(atlas, at, { scale: 0.15, zoom: null, chart, shores });
 }
@@ -128,6 +138,7 @@ export function mountAtlas(el, travel) {
   // As tall as the map's own shape asks, as long as the window has the room.
   c.width = Math.round(c.clientWidth || 840);
   c.height = Math.round(Math.min(c.width * (world.h / OVERWORLD_WIDTH), Math.max(330, innerHeight - 370)));
+  atlas.shown = [];
   atlas.shores = surfaceKey(chartKey());
   const fit = atlas.shores ? fitSurface : fitView;
   if (!atlas.scale || (atlas.chart && atlas.chart !== chartKey()))
@@ -213,6 +224,9 @@ export function mountAtlas(el, travel) {
   };
   const paint = (now) => {
     if (!c.isConnected || !c.getClientRects().length) return;
+    // Online play continues with the map open. Replace the projection and its
+    // controls in one pass when a transfer arrives from the host.
+    if (atlas.chart !== chartKey()) return renderFrontPanel();
     requestAnimationFrame(paint);
     if (survey.debug && !atlas.previous) {
       atlas.previous = { x: atlas.x, y: atlas.y, scale: atlas.scale };
@@ -310,7 +324,7 @@ export function mountAtlas(el, travel) {
     }
     const s = under(e);
     tip.style.display = e.shiftKey || s ? 'block' : 'none';
-    c.style.cursor = e.shiftKey ? 'crosshair' : s?.waypoint || s?.task || s?.ferry ? 'pointer' : 'grab';
+    c.style.cursor = e.shiftKey ? 'crosshair' : s?.waypoint || s?.task || s?.ferry || s?.camp ? 'pointer' : 'grab';
     if (s || e.shiftKey) {
       const r = el.getBoundingClientRect();
       const to = placeAt(e, c, atlas);
@@ -329,12 +343,17 @@ export function mountAtlas(el, travel) {
   c.onpointerup = (e) => {
     const d = drag;
     drag = null;
-    if (!d || d.moved || e.button !== 0) return;
+    if (!d || d.moved || e.button !== 0 || atlas.chart !== chartKey()) return;
     if (d.jump && atlas.scale > 0) return jumpTo(placeAt(e, c, atlas));
     const s = under(e);
     if (s?.ferry) {
       showTarget(null, pin);
       pin.at = s.ferry;
+      moved = true;
+    } else if (s?.camp) {
+      showTarget(null, pin);
+      const { x, y } = s.camp;
+      pin.at = pin.at?.x === x && pin.at?.y === y ? null : { x, y, name: s.name };
       moved = true;
     } else if (s?.task)
       showTarget(
@@ -344,7 +363,7 @@ export function mountAtlas(el, travel) {
     else if (s?.waypoint) travel(s.waypoint);
     else if (!atlas.shores || validAtlasPoint(placeAt(e, c, atlas)))
       pin.at =
-        pin.at && Math.hypot(pin.at.x - placeAt(e, c, atlas).x, groundY(pin.at.y) - placeAt(e, c, atlas).y) < 400
+        pin.at && onAtlas(pin.at) && Math.hypot(pin.at.x - placeAt(e, c, atlas).x, groundY(pin.at.y) - placeAt(e, c, atlas).y) < 400
           ? null
           : { ...placeAt(e, c, atlas), y: placeAt(e, c, atlas).y + layerTop(player.y) };
   };
@@ -375,6 +394,7 @@ export function setupMapFrame() {
   frame.addEventListener('contextmenu', (e) => e.preventDefault());
   // Left click scouts; right click walks there, as on the field.
   canvas.addEventListener('pointerdown', (e) => {
+    if (view.chart !== chartKey()) return;
     const at = placeAt(e, canvas, view);
     if (e.shiftKey && e.button === 0) {
       e.preventDefault();

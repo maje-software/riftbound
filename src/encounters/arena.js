@@ -186,7 +186,9 @@ export const arenaFight = {
     if (slot) asPlayer(slot, () => updateArenaMob(e, dt));
   },
   kill: arenaKill,
-  state: arena,
+  get state() {
+    return arena;
+  },
   bar() {
     if (arena.state !== 'fighting' || arena.wave % 5 || !inRing(player)) return null;
     const knight = enemies.find((e) => e.arenaMob && e.boss && e.hp > 0);

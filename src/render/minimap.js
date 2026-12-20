@@ -1,4 +1,7 @@
-// The map: painting any part of the world with its signs (the small map in the corner and the atlas share this), and the
+// Shared local and atlas charts, markers and the vignette along the edges of the screen.
+import { denAt } from '../world/aerie.js';
+import { inkRanges } from './reliefInk.js';
+import { westernLand } from './worldChart.js';
 import { NET } from '../core/session.js';
 import { prettyKey } from '../ui/bindings.js';
 import { chartChasms } from './chasms.js';
@@ -11,17 +14,15 @@ import { chartWreck } from './vesperra.js';
 import { realmChart } from './realmChart.js';
 import { fog } from './survey.js';
 import { survey } from '../core/scout.js';
-import { west, land as islesWest, gate as vault, dock, rooms as seaRooms, shrines, sea } from '../world/tide.js';
-import { outline as outlineWest, roads as seaRoads } from '../world/coast.js';
+import { west, land as islesWest, gate as vault, dock, rooms as seaRooms, sea } from '../world/tide.js';
+
 import { watch } from '../world/umbrage.js';
 import { passes, spineRoute } from '../world/gloam.js';
 import { chartGloam, passIcon } from './gloam.js';
-// dark edges of the screen.
 import { drawAnnexChart } from './annexChart.js';
 import { outlines } from '../world/wards.js';
 import { reliefAtlas } from './wilds.js';
-import { records } from '../ui/tracker.js';
-// edges of the screen. The frame around the small map, its size and zoom: ui/mapFrame.js.
+import { records, chartTarget } from '../ui/tracker.js';
 import { DUNGEON_BOUNDS, RAID_BOUNDS, OVERWORLD_WIDTH, pocketAt, world } from '../core/constants.js';
 import { clamp } from '../core/math.js';
 import { localSlot, player, slots, state } from '../core/state.js';
@@ -51,7 +52,7 @@ let sheet = null,
 const SHEET = 2400;
 // The land as the atlas shows it: the world's ground, brighter and paler, over the whole sheet (inside the caller's clip,
 // whatever its transform). The isles' land is painted with it too (render/homelands.js), so it matches the coast it joins.
-const landZ = (x,y) => shelfZ(x,y,bed(x,y));
+const landZ = (x, y) => shelfZ(x, y, bed(x, y));
 let hillshade;
 // A small relief print below the roads. Sample the same heights that determine combat cover.
 // Reuse the print when the atlas clips in individual islands, before fog and labels.
@@ -66,8 +67,8 @@ function printRelief() {
     for (let i = 0; i < w; i++, p += 4) {
       const x = i * stride,
         y = j * stride;
-      const z = landZ(x,y);
-      const slope = landZ(x + stride, y + stride) - z + (z - 68) * .09;
+      const z = landZ(x, y);
+      const slope = landZ(x + stride, y + stride) - z + (z - 68) * 0.09;
       const bright = slope > 0;
       im.data[p] = bright ? 254 : 10;
       im.data[p + 1] = bright ? 232 : 19;
@@ -80,7 +81,7 @@ function printRelief() {
 function sheetLand(g) {
   g.save();
   g.setTransform(1, 0, 0, 1, 0, 0);
-  g.filter = 'brightness(1.36) saturate(0.82) contrast(0.87)';
+  g.filter = 'brightness(1.45) saturate(0.78) contrast(0.84) blur(1.85px)';
   g.drawImage(
     groundTextures[0],
     0,
@@ -102,19 +103,22 @@ function sheetLand(g) {
   g.restore();
 }
 // Broken ink lines show the steep sides, leaving the actual openings blank.
-function printCliffs(g,coastal) {
+function printCliffs(g, coastal) {
   g.save();
-  g.lineJoin='round';
+  g.lineJoin = 'round';
   for (const s of scarps) {
-    if(s.coastal!==coastal)continue;
-    for(const side of [-1,1]) {
-      for(const [offset,col,w] of [[12,'#16162caa',53],[-13,'#ffebb696',23]]){
+    if (s.coastal !== coastal) continue;
+    for (const side of [-1, 1]) {
+      for (const [offset, col, w] of [
+        [12, '#16162caa', 53],
+        [-13, '#ffebb696', 23],
+      ]) {
         g.beginPath();
-        g.strokeStyle=col;
-        g.lineWidth=w;
-        for(let u=s.pass+44;u<s.span-30;u+=32){
-          const x=s.x+side*u;
-          g.lineTo(x,lip(s,x)+offset);
+        g.strokeStyle = col;
+        g.lineWidth = w;
+        for (let u = s.pass + 44; u < s.span - 30; u += 32) {
+          const x = s.x + side * u;
+          g.lineTo(x, lip(s, x) + offset);
         }
         g.stroke();
       }
@@ -147,23 +151,24 @@ function makeSheet() {
   }
 
   for (const town of [
-    { ...CITY, side:'home', fill: '#c9a86a', line: '#4a3418' },
+    { ...CITY, side: 'home', fill: '#c9a86a', line: '#4a3418' },
     ...strongholds.map((s) => ({
       x: s.x,
       y: s.y,
-      side:s.side, r: 1100,
+      side: s.side,
+      r: 1100,
       fill: s.side === 'sun' ? '#d88a3a' : '#6f62c0',
       line: s.side === 'sun' ? '#5a2416' : '#221e4a',
     })),
   ])
-    atlasTown(g, {...town,outline:outlines[town.side]});
+    atlasTown(g, { ...town, outline: outlines[town.side] });
   reliefAtlas(g, sheetLand);
   atlasCrossings(g);
   atlasVoyages(g);
   foxholtTrail(g);
   chartGloam(g);
   chartHarbours(g, false);
-  printCliffs(g,false);
+  printCliffs(g, false);
   return c;
 }
 
@@ -179,7 +184,7 @@ function paintCities(g, X, Y, k, seen) {
     }[s.side];
     g.fillStyle = floor;
     g.beginPath();
-    for (const [u,v] of outlines[s.side]) g.lineTo(X(s.x+u),Y(s.y+v));
+    for (const [u, v] of outlines[s.side]) g.lineTo(X(s.x + u), Y(s.y + v));
     g.closePath();
     g.fill();
     g.strokeStyle = wall;
@@ -214,8 +219,9 @@ function sign(g, x, y, text, color, size = 15) {
   g.font = `900 ${size}px Georgia`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.lineWidth = 4;
-  g.strokeStyle = '#140d05';
+  g.lineJoin = 'round';
+  g.lineWidth = text.length > 1 ? 3 : 4;
+  g.strokeStyle = '#15111cf5';
   g.strokeText(text, x, y);
   g.fillStyle = color;
   g.fillText(text, x, y);
@@ -263,7 +269,7 @@ function questGivers() {
 
 // Paints the part of the world around (view.x, view.y), view.scale pixels per unit of the world, w × h pixels big.
 // Returns the signs with a name, for pointing at them: [{ x, y, name, waypoint }].
-export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
+export function paintMap(g, w, h, view, { names = false, small = false, surface = null } = {}) {
   if (!sheet || sheetStep !== terrainStep) {
     sheet = makeSheet();
     sheetStep = terrainStep;
@@ -273,7 +279,8 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
     Y = (y) => h / 2 + (groundY(y) - view.y) * view.scale,
     seen = (x, y, pad = 12) => x > -pad && y > -pad && x < w + pad && y < h + pad,
     layer = layerOf(player.y),
-    pocket = pocketAt(player.x, player.y),
+    pocket = surface ? (surface === 'ground' ? '' : 'tide') : pocketAt(player.x, player.y),
+    local = pocketAt(player.x, player.y) === pocket,
     blood = worldBloodAmount(),
     captions = names && !pocket && layer === 'ground' ? layCaptions(g, X, Y, view.scale) : [],
     // Draws the names of one kind that are at least partly in view; the places' names also answer to the pointer.
@@ -286,7 +293,7 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
       }
     };
   g.save();
-  g.fillStyle = pocket ? '#0b1520' : '#14374a';
+  g.fillStyle = pocket && pocket !== 'tide' ? '#0b1520' : '#102c41';
   g.fillRect(0, 0, w, h);
   const put = (x, y, name, draw, extra) => {
     const px = X(x),
@@ -317,6 +324,7 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
         (high / k) * view.scale,
       );
     g.globalAlpha = 1;
+    if (layer === 'ground') inkRanges(g, X, Y, view.scale, w, h);
     if (layer === 'ground') skybreakChart(g, X, Y, view.scale, w, h);
     if (blood > 0) {
       g.fillStyle = `rgba(120,0,24,${blood * 0.4})`;
@@ -325,70 +333,88 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
   }
   const realmNames = !pocket && layer !== 'ground' ? realmChart(g, w, h, X, Y, view.scale, layer, names) : null;
   if (pocket) {
-    const markSite = (site, c, labelled=true) => {
-      const x=X(site.x), y=Y(site.y);
-      diamond(g,x,y,small?3:5,c);
+    const markSite = (site, c, labelled = true) => {
+      const x = X(site.x),
+        y = Y(site.y);
+      diamond(g, x, y, small ? 3 : 5, c);
       if (names && labelled && !small) {
         g.save();
-        g.font='bold 12px Georgia';
-        g.textAlign='center';
-        g.strokeStyle='#121021';
-        g.lineWidth=3;
-        g.strokeText(site.name,x,y+19);
-        g.fillStyle='#ffecb5';
-        g.fillText(site.name,x,y+19);
+        g.font = 'bold 12px Georgia';
+        g.textAlign = 'center';
+        g.strokeStyle = '#121021';
+        g.lineWidth = 3;
+        g.strokeText(site.name, x, y + 19);
+        g.fillStyle = '#ffecb5';
+        g.fillText(site.name, x, y + 19);
         g.restore();
       }
     };
     // A simple plan of the halls inside.
     g.fillStyle = pocket === 'maw' ? '#d9c79a' : '#2f5b41';
     if (pocket === 'tide') {
-      g.save();
-      g.translate(X(0), Y(0));
-      g.scale(view.scale, view.scale);
-      for (const h of islesWest) {
-        outlineWest(g, h);
-        g.fillStyle = h.color;
-        g.fill();
-      }
-      printCliffs(g,true);
-      chartChasms(g, true);
-      g.strokeStyle = '#efca8f';
-      g.lineWidth = 25;
-      for (const [a, b] of seaRoads) {
-        g.beginPath();
-        g.moveTo(a.x, a.y);
-        g.lineTo(b.x, b.y);
-        g.stroke();
-      }
-      chartHarbours(g, true);
-      g.restore();
-      chartWreck(g, X, Y, view.scale, names);
-      for(const station of [lineHouse,...outposts])markSite(station,'#fca34e',view.scale>.15);
+      westernLand(g, X, Y, view.scale, printCliffs);
+      if (view.scale > 0.024) chartWreck(g, X, Y, view.scale, names);
+      for (const station of [lineHouse, ...outposts]) if (view.scale > 0.032) markSite(station, '#fca34e', view.scale > 0.15);
       for (const h of [dock, ...islesWest, vault]) {
-        const x = X(h.x),
-          y = Y(h.y);
-        diamond(g, x, y, 5, '#ffe594');
-        if (names) {
-          g.font = 'bold 13px Georgia';
-          g.fillStyle = '#fff6ce';
-          g.textAlign = 'center';
-          g.fillText(h.name || (h === dock ? 'Ferry' : 'Pearl Vault'), x, y - 9);
+        if (h === dock && surface) continue;
+        const label = h.name || (h === dock ? 'Ferry' : 'Pearl Vault');
+        put(h.x, h.y, label, (x, y) => {
+          diamond(g, x, y, view.scale < 0.02 ? 3 : 5, '#ffe594');
+          if (names && (view.scale > 0.027 || h === islesWest[0] || h === vault))
+            sign(g, x, y + (h === islesWest[5] ? 16 : -15), label, '#fff6ce', view.scale < 0.02 ? 11 : 13);
+        });
+      }
+    } else if (pocket === 'aerie') {
+      const den = denAt(player.x, player.y);
+      if (den) {
+        const k = view.scale;
+        g.save();
+        g.translate(X(den.x), Y(den.y));
+        g.scale(k, k);
+        g.strokeStyle = den.colour;
+        g.lineWidth = 6;
+        const glow = g.createRadialGradient(0, 0, 0, 0, 0, den.r);
+        glow.addColorStop(0, den.colour + '40');
+        glow.addColorStop(0.82, '#1c1b2e');
+        glow.addColorStop(1, den.colour + '86');
+        g.fillStyle = glow;
+        g.beginPath();
+        g.arc(0, 0, den.r, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        g.fillStyle = '#403344';
+        g.fillRect(-75, den.r - 50, 150, 172);
+        g.beginPath();
+        g.arc(0, den.r + 120, 90, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        g.strokeStyle = den.colour + '61';
+        g.lineWidth = 2;
+        for (const r of [0.43, 0.86]) {
+          g.beginPath();
+          g.arc(0, 0, den.r * r, 0, Math.PI * 2);
+          g.stroke();
         }
+        g.restore();
+        markSite({ ...den.start, name: 'Exit' }, '#8effd5');
+        if (names) sign(g, X(den.x), Y(den.y - den.r * 0.72), den.name, den.colour, 14);
       }
     } else if (pocket === 'rift') {
       // Only cleared spans are walkable. Paint them behind the hall circles as in the world.
       g.fillStyle = '#bc925e';
       for (let i = 1; i < seaRooms.length && i <= sea.stage; i++) {
-        const a = seaRooms[i - 1], b = seaRooms[i];
+        const a = seaRooms[i - 1],
+          b = seaRooms[i];
         g.fillRect(X(a.x), Y(a.y - 116), X(b.x) - X(a.x), 232 * view.scale);
       }
-      for(const v of vaults) {
-        const a=seaRooms[v.stage];
-        g.fillStyle=v.stage<=sea.stage?'#865878':'#242136';
-        g.fillRect(X(v.x-95),Y(Math.min(v.y,a.y)),190*view.scale,Math.abs(v.y-a.y)*view.scale);
-        g.beginPath();g.arc(X(v.x),Y(v.y),v.r*view.scale,0,Math.PI*2);g.fill();
-        markSite(v,progress().bosses.includes('votive'+v.stage)?'#79e2ce':'#ffbd60');
+      for (const v of vaults) {
+        const a = seaRooms[v.stage];
+        g.fillStyle = v.stage <= sea.stage ? '#865878' : '#242136';
+        g.fillRect(X(v.x - 95), Y(Math.min(v.y, a.y)), 190 * view.scale, Math.abs(v.y - a.y) * view.scale);
+        g.beginPath();
+        g.arc(X(v.x), Y(v.y), v.r * view.scale, 0, Math.PI * 2);
+        g.fill();
+        markSite(v, progress().bosses.includes('votive' + v.stage) ? '#79e2ce' : '#ffbd60');
       }
       for (let i = 0; i < seaRooms.length; i++) {
         const a = seaRooms[i];
@@ -397,8 +423,8 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
         g.arc(X(a.x), Y(a.y), a.r * view.scale, 0, 6.29);
         g.fill();
       }
-    } else if (['mine','belfry','warren'].includes(pocket)) {
-      drawAnnexChart(g,pocket,X,Y,view.scale,names);
+    } else if (['mine', 'belfry', 'warren'].includes(pocket)) {
+      drawAnnexChart(g, pocket, X, Y, view.scale, names);
     } else if (pocket === 'maw') {
       for (const [l, t, r, b] of MAW_HALLS) g.fillRect(X(MAW_ARENA.x + l), Y(t), (r - l) * view.scale, (b - t) * view.scale);
       for (const room of [MAW_CHOIR, MAW_ARENA, ...MAW_CHAPELS]) {
@@ -416,7 +442,12 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
       markSite({ ...MAW_ARENA, name: 'Seraphel' }, '#e76988');
     } else if (pocket === 'verdant') {
       const bounds = DUNGEON_BOUNDS;
-      g.fillRect(X(bounds.left), Y(bounds.top), (bounds.right - bounds.left) * view.scale, (bounds.bottom - bounds.top) * view.scale);
+      g.fillRect(
+        X(bounds.left),
+        Y(bounds.top),
+        (bounds.right - bounds.left) * view.scale,
+        (bounds.bottom - bounds.top) * view.scale,
+      );
       g.save();
       g.lineJoin = g.lineCap = 'round';
       for (const [i, trail] of dungeonTrails.entries()) {
@@ -448,7 +479,8 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
         p.x,
         p.y,
         p.name,
-        (x, y) => diamond(g, x, y, small ? 4 : 6, progress().waypoints.includes(p.id) ? '#8dffe0' : '#8a93a0'),
+        (x, y) =>
+          diamond(g, x, y, small || view.scale < 0.017 ? 3.8 : 6, progress().waypoints.includes(p.id) ? '#8dffe0' : '#8a93a0'),
         { waypoint: p.id },
       );
     if (view.scale > 0.05)
@@ -465,9 +497,12 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
     for (const q of passes) put(q.x, q.y, q.name + ' · Gloamspine crossing', (x, y) => passIcon(g, x, y, q, small ? 0.76 : 1.04));
   for (const f of fights())
     for (const [x, y, color, r = 3, mark] of f.marks?.() || [])
-      put(x, y, '', (px, py) =>
-        mark ? sign(g, px, py, mark, color, 19) : dot(g, px, py, Math.min(r + (small ? 0 : 1), 12), color),
-      );
+      if (pocketAt(x, y) === pocket)
+        put(x, y, '', (px, py) =>
+          mark
+            ? sign(g, px, py, mark, color, view.scale < 0.02 ? 14 : 19)
+            : dot(g, px, py, Math.min(r + (small ? 0 : 1), view.scale < 0.016 ? 3 : 12), color),
+        );
   if ((!pocket || pocket === 'tide') && layer === 'ground') {
     for (const [p, m] of questGivers())
       if (pocketAt(p.x, p.y) === pocket) put(p.x, p.y, p.name, (x, y) => sign(g, x, y, m, '#ffd23c', small ? 16 : 20));
@@ -509,18 +544,21 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
     }
   }
   // What the screen shows.
-  if (!names || view.scale > 0.03) {
+  if (local && (!names || view.scale > 0.03)) {
     g.strokeStyle = '#ffffff88';
     g.lineWidth = 1.2;
     g.strokeRect(X(cam.x), Y(cam.y), W * view.scale, H * view.scale);
   }
-  const known = fog(g, w, h, view, named);
+  const known = fog(g, w, h, view, named, surface || undefined);
   realmNames?.(known);
   caption('zone');
   caption('place');
   caption('city');
-  if (names) {
-    const message = NET.role !== 'solo' && !NET.testing ? 'Room testing is off' : prettyKey('reveal') + (survey.debug ? '   ·   Full reveal ON' : '   ·   Reveal entire map');
+  if (names && !surface) {
+    const message =
+      NET.role !== 'solo' && !NET.testing
+        ? 'Room testing is off'
+        : prettyKey('reveal') + (survey.debug ? '   ·   Full reveal ON' : '   ·   Reveal entire map');
     g.font = 'bold 12px Georgia';
     g.fillStyle = '#09131fde';
     g.fillRect(6, h - 25, Math.ceil(g.measureText(message).width) + 15, 21);
@@ -528,7 +566,35 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
     g.fillStyle = '#ffe5a0';
     g.fillText(message, 12, h - 10);
   }
-  if (pin.at && layerOf(pin.at.y) === layer && pocketAt(pin.at.x, pin.at.y) === pocket && (!pocket || pocket === 'tide')) {
+  const transit =
+    local &&
+    pin.at &&
+    layerOf(pin.at.y) === layer &&
+    layer === 'ground' &&
+    ['', 'tide'].includes(pocket) &&
+    ['', 'tide'].includes(pocketAt(pin.at.x, pin.at.y)) &&
+    pocketAt(pin.at.x, pin.at.y) !== pocket;
+  if (transit) {
+    const landing = chartTarget(pin.at);
+    g.save();
+    g.strokeStyle = '#ffd578';
+    g.setLineDash([5, 5]);
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(X(player.x), Y(player.y));
+    g.lineTo(X(landing.x), Y(landing.y));
+    g.stroke();
+    g.restore();
+  }
+  if (!local && pin.at && layerOf(pin.at.y) === layer && pocketAt(pin.at.x, pin.at.y) === pocket)
+    dot(g, X(pin.at.x), Y(pin.at.y), 6, '#ff9cf0');
+  if (
+    local &&
+    pin.at &&
+    layerOf(pin.at.y) === layer &&
+    pocketAt(pin.at.x, pin.at.y) === pocket &&
+    (!pocket || pocket === 'tide')
+  ) {
     g.strokeStyle = pin.at.task ? '#bffff0' : '#ff9cf0';
     g.lineWidth = 2;
     g.setLineDash([5, 5]);
@@ -554,7 +620,7 @@ export function paintMap(g, w, h, view, { names = false, small = false } = {}) {
   for (const s of slots)
     if (s !== localSlot && !s.sim.dead && layerOf(s.avatar.y) === layer && pocketAt(s.avatar.x, s.avatar.y) === pocket)
       put(s.avatar.x, s.avatar.y, s.name, (x, y) => arrow(g, x, y, s.avatar.face || 0, s.color, 6));
-  put(player.x, player.y, '', (x, y) => arrow(g, x, y, player.face || 0, '#ffffff'));
+  if (local) put(player.x, player.y, '', (x, y) => arrow(g, x, y, player.face || 0, '#ffffff'));
   g.restore();
   return named;
 }
@@ -602,7 +668,11 @@ function layCaptions(g, X, Y, scale) {
             ['place', 68920, 39400, 'STEEP SLOPE', '#ffda9c', 11, -32],
           ]
         : []),
-      ...fights().flatMap((f) => (f.names?.() || []).map(([x, y, text, color]) => ['place', x, y, text, color, 12, -13])),
+      ...fights().flatMap((f) =>
+        (f.names?.() || [])
+          .filter(([x, y]) => !pocketAt(x, y))
+          .map(([x, y, text, color]) => ['place', x, y, text, color, 12, -13]),
+      ),
       ...(scale > 0.05 ? passes.map((q) => ['place', q.x, q.y, q.name.toUpperCase(), '#ffe6a2', 12, -22]) : []),
       ['city', CITY.x, CITY.y, CITY.name, '#f5d492', 12, -13],
     ],
@@ -627,11 +697,24 @@ export const regionList = () => regions.map((r) => r.name);
 // Keeps a view inside the world.
 export function fitView(view, w, h) {
   const area = pocketAt(player.x, player.y);
+  if (area === 'aerie') {
+    const d = denAt(player.x, player.y);
+    if (d) {
+      const min = Math.min(w / (2 * d.r + 72), h / (2 * d.r + 300));
+      view.scale = clamp(view.scale, min, 0.8);
+      const dx = Math.max(0, d.r + 36 - w / (2 * view.scale)),
+        dy = Math.max(0, d.r + 150 - h / (2 * view.scale));
+      view.x = clamp(view.x, d.x - dx, d.x + dx);
+      view.y = clamp(view.y, d.y + 105 - dy, d.y + 105 + dy);
+    }
+    return view;
+  }
   if (area === 'verdant' || area === 'maw') {
     const b = area === 'verdant' ? DUNGEON_BOUNDS : RAID_BOUNDS;
     const min = Math.min(w / (b.right - b.left), h / (b.bottom - b.top)) * 0.94;
     view.scale = clamp(view.scale, min, 0.46);
-    const hw = w / 2 / view.scale, hh = h / 2 / view.scale;
+    const hw = w / 2 / view.scale,
+      hh = h / 2 / view.scale;
     view.x = hw * 2 >= b.right - b.left ? (b.right + b.left) / 2 : clamp(view.x, b.left + hw, b.right - hw);
     view.y = hh * 2 >= b.bottom - b.top ? (b.bottom + b.top) / 2 : clamp(view.y, b.top + hh, b.bottom - hh);
     return view;

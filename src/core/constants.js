@@ -45,7 +45,9 @@ export const pocketAt = (x, y) =>
               ? 'belfry'
               : inside(WARREN_BOUNDS, x, y)
                 ? 'warren'
-                : '';
+                : y > 17200 && y < 24000 && x > OVERWORLD_WIDTH + 410 && x < OVERWORLD_WIDTH + 4260
+                  ? 'aerie'
+                  : '';
 // The sky and the caves lie over and under the same map, but far away in coordinates: sky y = ground y + SKY. So nothing
 // on one layer can ever touch something on another (world/layers.js).
 export const SKY = 60000,

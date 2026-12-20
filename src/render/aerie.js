@@ -1,4 +1,5 @@
 // The sea of clouds, its floating ports and navigational instruments for the Sky Relay.
+import { field } from './drift.js';
 import { hour, sunlight } from '../world/day.js';
 import { H, W, cam, ctx as g } from './canvas.js';
 import { state, player } from '../core/state.js';
@@ -58,9 +59,9 @@ export function firmament() {
   g.fillRect(-60, -60, W + 120, H + 120);
   g.globalAlpha = 0.18 + 0.82 * night;
   for (let i = 0; i < 95; i++) {
-    const x = (hash2(i, 30) * W - 0.11 * cam.x + W * 300) % W,
-      y = (hash2(i, 29) * H - 0.08 * cam.y + H * 300) % H;
-    star(x, y, (2 + 5 * (i % 11 === 0)) * (0.9 + Math.sin(i + t * 2) * 0.22), '#fffbcab3');
+    field(hash2(i, 30) * 1580, hash2(i, 29) * 910, 0.095, 1580, 910, 9, 9, (x, y) => {
+      star(x, y, (2 + 5 * (i % 11 === 0)) * (0.9 + Math.sin(i + t * 2) * 0.22), '#fffbcab3');
+    });
   }
   g.globalAlpha = 1;
   const x = W * (0.32 + 0.14 * Math.sin(((h - 6) * Math.PI) / 12)) - cam.x * 0.0011 + 60,
@@ -90,29 +91,27 @@ export function firmament() {
     g.stroke();
   }
   for (let i = 0; i < 11; i++) {
-    const w = W + 520,
-      h = H + 540,
-      k = 0.26 + i / 26;
-    const a = ((hash2(i, 50) * w - cam.x * k + 90 * w) % w) - 260,
-      b = ((hash2(i, 51) * h - cam.y * k + 120 * h) % h) - 220;
-    g.save();
-    g.translate(a, b + Math.sin(t * 0.56 + i) * 7);
-    g.scale(k, k);
-    p('#20215f5e', [-146, -5], [108, -8], [40, 152], [2, 127], [-39, 196]);
-    o(-13, -9, 137, 42, '#8ac2ec55');
-    for (const m of [-1, 0, 1]) {
-      const dy = m ? -68 : -136;
-      p('#3546798a', [m * 61 - 22, 0], [m * 61 - 16, dy], [m * 61, dy - 60], [m * 61 + 26, dy + 6], [m * 61 + 26, 0]);
-      l('#edc4fc66', 6, [m * 61 - 17, -20], [m * 61 - 17, dy], [m * 61, dy - 60]);
-    }
-    g.restore();
+    const k = 0.26 + i / 26;
+    field(hash2(i, 50) * 2120, hash2(i, 51) * 1400, k, 2120, 1400, 171, 216, (a, b) => {
+      g.save();
+      g.translate(a, b + Math.sin(t * 0.56 + i) * 7);
+      g.scale(k, k);
+      p('#20215f5e', [-146, -5], [108, -8], [40, 152], [2, 127], [-39, 196]);
+      o(-13, -9, 137, 42, '#8ac2ec55');
+      for (const m of [-1, 0, 1]) {
+        const dy = m ? -68 : -136;
+        p('#3546798a', [m * 61 - 22, 0], [m * 61 - 16, dy], [m * 61, dy - 60], [m * 61 + 26, dy + 6], [m * 61 + 26, 0]);
+        l('#edc4fc66', 6, [m * 61 - 17, -20], [m * 61 - 17, dy], [m * 61, dy - 60]);
+      }
+      g.restore();
+    });
   }
   g.restore();
 }
 export function airship() {
   const t = state.time,
-    span = W + 1080;
-  const x = ((t * 34 - 0.4 * cam.x + span * 70) % span) - 470,
+    span = 3300;
+  const x = ((t * 34 - 0.4 * (cam.x + W / 2) + span * 70) % span) - span / 2 + W / 2,
     y = H * 0.66 + Math.sin(t * 0.22 - cam.y * 0.0015) * H * 0.22;
   g.save();
   g.translate(x + cam.x, y + cam.y + 7 * Math.sin(t * 1.05));

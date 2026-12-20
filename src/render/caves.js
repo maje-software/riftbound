@@ -1,4 +1,5 @@
 // The Underroads: rock, halls, tunnels, lakes, chasms, crystals and the light you carry.
+import { blackwakeFloor, blackwakeSkyline } from './blackwake.js';
 import { drawBanks } from './terraceArt.js';
 import { terrainZ } from '../world/elevation.js';
 import { projectLandscape } from '../render/hills.js';
@@ -181,6 +182,7 @@ export function drawDeepScene() {
   openGround('#0b0a13', 30, -14);
   openGround('#2c2837', 16, -20); // the wall behind, seen from above
   openGround(floor, 0);
+  blackwakeFloor(lights);
   drawBanks(2);
   for (const h of halls) if (inView(h.x, h.y, h.r + 60)) drawHall(h);
   for (const c of chasms) if (inView(c.x, c.y, c.r + 60)) drawChasm(c);
@@ -197,6 +199,7 @@ export function drawDeepScene() {
       if (!empty) lights.push([v.x, v.y - 12, 120]);
     }
   projectLandscape();
+  blackwakeSkyline(lights);
   drawTradersAndChests(inView);
   for (const c of chests) if (inView(c.x, c.y)) lights.push([c.x, c.y, 130]);
   drawCombat(inView);

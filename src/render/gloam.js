@@ -1,5 +1,5 @@
 // The Gloamspine: angular basalt, pools of ultraviolet light and two lantern roads, painted from the collision traces.
-import { ridge, ridgeGlyph, ridgeCount } from './strata.js';
+import { ridge, ridgeCount } from './strata.js';
 import { spines, passes, crags } from '../world/gloam.js';
 import { arch } from '../world/umbrage.js';
 import { ctx, cam, W, H, stillCanvas } from './canvas.js';
@@ -367,97 +367,13 @@ export function chartGloam(g) {
     for (const p of arm) g.lineTo(p.x, p.y);
   }
   for (const [w, c] of [
-    [480, '#21143666'],
-    [336, '#140e28'],
-    [280, '#312345'],
-    [185, '#785887'],
+    [660, '#1913294a'],
+    [385, '#291c40a8'],
+    [223, '#514166b3'],
   ]) {
     g.lineWidth = w;
     g.strokeStyle = c;
     g.stroke();
-  }
-  const chosen = new Set();
-  for (const arm of spines) {
-    let last;
-    for (const q of arm) {
-      if (last && Math.hypot(q.x - last.x, q.y - last.y) < 188) continue;
-      chosen.add(q);
-      last = q;
-    }
-  }
-  for (const q of crags) {
-    if (!chosen.has(q)) continue;
-    const x = q.x,
-      y = q.y + 112,
-      r = q.r * 1.49;
-    if (variant(q) >= 18) {
-      g.save();
-      g.translate(x, y);
-      g.scale(r / 100, r / 73);
-      ridgeGlyph(g, variant(q) - 18, [ink, '#251839', '#38295a', '#756688', '#9781b9', '#cc84ed', '#eedbff']);
-      g.restore();
-      continue;
-    }
-    const tip = x + Math.cos(q.x) * r * 0.43,
-      top = y - (q.inner ? 1.4 : 1.32 + 0.9 * q.seed) * r;
-    const shelf = Math.sin(x * 0.03) > 0.2 ? 60 : 14;
-    const shade = q.seed < 0.38 ? '#241e40' : '#38295a';
-    shape(
-      g,
-      ink,
-      x - r,
-      y - 12,
-      x - r * 0.68,
-      y - 141,
-      tip - 72,
-      top + 36,
-      tip,
-      top - 37,
-      tip + shelf,
-      top - 42,
-      x + r,
-      y - 10,
-      x,
-      y + 35,
-    );
-    shape(g, shade, x - r + 19, y - 23, tip - 49, top + 43, tip, top - 16, tip + shelf, top - 22, x + r - 21, y - 18, x, y + 14);
-    shape(
-      g,
-      q.seed > 0.45 ? '#9477ac' : '#76698b',
-      x - r + 19,
-      y - 23,
-      tip - 49,
-      top + 43,
-      tip,
-      top - 16,
-      x - 8,
-      y - 74,
-      x - r * 0.52,
-      y - 40,
-    );
-    shape(
-      g,
-      q.inner ? '#e5a3fd' : '#eedbff',
-      tip - 74,
-      top + 102,
-      tip,
-      top - 19,
-      tip + shelf,
-      top - 22,
-      tip + shelf + 14,
-      top + 35,
-      tip + 6,
-      top + 13,
-      tip - 17,
-      top + 112,
-      tip - 35,
-      top + 69,
-    );
-    shape(g, '#65528b', tip + 29, top + 78, x + r - 25, y - 29, x + 52, y - 92);
-    if (q.seed < 0.54) {
-      shape(g, ink, x - 110, y - 3, x - 68, y - 130, x - 20, y - 166, x + 30, y - 30);
-      shape(g, '#a08ebe', x - 110, y - 12, x - 68, y - 119, x - 29, y - 143, x - 74, y - 43);
-    } else line(g, '#664a73', 17, x - 58, y - 79, x - 22, y - 144, x - 10, y - 132, x + 7, y - 171);
   }
   g.restore();
 }

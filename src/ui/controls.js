@@ -1,7 +1,4 @@
 // Keyboard, mouse and touch input.
-import {progress} from '../player/progress.js';
-import {FLIGHT} from '../player/flight.js';
-import {freeFlight} from '../core/session.js';
 import { addRecapButton } from './recap.js';
 import { pointer, trackPointer, leavePointer } from '../render/pointer.js';
 import { bridges } from '../world/rivers.js';
@@ -95,6 +92,21 @@ export function setupControls() {
   document.getElementById('overlay').addEventListener('click', (e) => {
     if (e.target === startButton || startButton.contains(e.target)) start();
   });
+  let jumpAt = -Infinity,
+    jumpTime = -Infinity;
+  function travel(k, stamp) {
+    if (k === 'shift' || blood.state === 'summoning') {
+      jumpAt = -Infinity;
+      queueAction({ type: 'dash', allowSkip: k === ' ' });
+    } else if (stamp >= jumpAt && stamp - jumpAt <= 300 && state.time - jumpTime <= 0.32) {
+      jumpAt = -Infinity;
+      queueAction({ type: 'dash', allowSkip: false });
+    } else {
+      jumpAt = stamp;
+      jumpTime = state.time;
+      queueAction({ type: 'jump' });
+    }
+  }
   addEventListener('keydown', (e) => {
     if (e.target && e.target.tagName === 'INPUT') return;
     const overlay = document.getElementById('overlay');
@@ -109,6 +121,7 @@ export function setupControls() {
     let k = actionKey(e);
     if (state.started && k === ' ' && focus()) {
       e.preventDefault();
+      jumpAt = -Infinity;
       survey.focus = null;
       return;
     }
@@ -166,10 +179,7 @@ export function setupControls() {
     }
     if (!e.repeat && pointer.inside) aimAt(pointer.x, pointer.y);
     input.keys[k] = true;
-    if (k === ' ' || k === 'shift') {
-      if (!e.repeat && (k !== ' ' || blood.state === 'summoning' || !(freeFlight || progress().skyborne)))
-        queueAction({ type: 'dash', allowSkip: k === ' ' });
-    }
+    if ((k === ' ' || k === 'shift') && !e.repeat) travel(k, e.timeStamp);
     if (k >= '1' && k <= '5') {
       e.preventDefault();
       if (!e.repeat) queueAction({ type: 'cast', slot: Number(k) - 1 });
@@ -233,8 +243,6 @@ export function setupControls() {
   });
   addEventListener('keyup', (e) => {
     const k = actionKey(e);
-    if(k===' ' && input.keys[k] && !player.alt && !player.fallT && (player.holdFly||0)<FLIGHT.holdFor &&
-      (freeFlight || progress().skyborne) && state.started && blood.state!=='summoning')queueAction({type:'dash'});
     input.keys[k] = false;
     if (k === 'mouse0') input.holdAttack = false;
   });
@@ -256,6 +264,12 @@ export function setupControls() {
   });
   renderGear();
   renderBag();
+  document.getElementById('talents').addEventListener('contextmenu', (e) => {
+    const node = e.target.closest('[data-learn]');
+    if (!node) return;
+    e.preventDefault();
+    if (node.classList.contains('lit')) queueAction({ type: 'refundTalent', id: node.dataset.learn });
+  });
   document.getElementById('talents').addEventListener('click', (e) => {
     if (e.target.id === 'talents') queueAction({ type: 'closeTalents' });
     if (e.target.closest('#resetTalents')) {
@@ -271,7 +285,7 @@ export function setupControls() {
       e.preventDefault();
       input.keys[k] = true;
       if (k === 'j') queueAction({ type: 'attack' });
-      if (k === ' ') queueAction({ type: 'dash' });
+      if (k === ' ' || k === 'shift') travel(k, e.timeStamp);
     });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => (input.keys[k] = false)));
   });

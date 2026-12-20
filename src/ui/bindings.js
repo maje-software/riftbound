@@ -4,7 +4,7 @@ const actions = {
   a: 'Move left',
   s: 'Move down',
   d: 'Move right',
-  ' ': 'Dash / hold for low flight',
+  ' ': 'Jump / double-tap to dash / hold to fly',
   '6': 'Hold to ascend to Skyreach',
   z: 'Mount',
   e: 'Interact / talk',
@@ -34,7 +34,7 @@ const actions = {
   mouse2: 'Move to cursor',
   g: 'Map shortcut',
   enter: 'Interact shortcut',
-  shift: 'Dash shortcut',
+  shift: 'Dash',
   arrowup: 'Up shortcut',
   arrowleft: 'Left shortcut',
   arrowdown: 'Down shortcut',
@@ -166,6 +166,13 @@ export function initBindings(settings, persist) {
       const k = normal(e),
         prefix = k === 'control' ? 'ctrl' : k;
       if (!mods.includes(k)) {
+        // Shift followed by movement is also a dash. Explicit chords (including Shift+M) always win.
+        const b = config.bindings;
+        if (delayed.get('shift') === 'shift' && !Object.values(b).includes(chord(e)) &&
+            ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].some((id) => b[id] === k)) {
+          relayPointer('shift', true);
+          relayPointer('shift', false);
+        }
         delayed.clear();
         return;
       }

@@ -28,7 +28,7 @@ const relic = (slot, name, rarity, stats, cost, set, lore) => ({
   equipSlot: slot,
   set,
   name,
-  desc: `${rarity} · ${Object.entries(stats)
+  desc: `${rarity} · ${slot === 'cloak' ? 'Cloak · ' : ''}${Object.entries(stats)
     .map(([k, v]) => `+${v} ${k}`)
     .join(', ')}`,
   rarity,
@@ -41,7 +41,7 @@ const relic = (slot, name, rarity, stats, cost, set, lore) => ({
 const gem = (name, slot, stat, value) => ({
   cut: slot,
   name,
-  desc: `Set into the ${{ mainhand: 'weapon', offhand: 'off-hand', head: 'helmet', chest: 'chest piece', legs: 'greaves', hands: 'gloves', neck: 'necklace', ring: 'ring', shoulders: 'shoulders', trinket: 'trinket' }[slot]} you wear: +${value} ${stat}. One gem per item`,
+  desc: `Set into the ${{ mainhand: 'weapon', offhand: 'off-hand', head: 'helmet', chest: 'chest piece', legs: 'greaves', hands: 'gloves', neck: 'necklace', ring: 'ring', shoulders: 'shoulders', trinket: 'trinket', cloak: 'cloak' }[slot]} you wear: +${value} ${stat}. One gem per item`,
   cost: { frostCrystal: 5, coin: 25 },
   can: () => (!gear[slot] ? 'You wear nothing there' : gear[slot].gem ? 'It already holds a gem' : ''),
   give() {
@@ -73,6 +73,7 @@ const SMITH = [
   relic('head', 'Siege Helm', 'Epic', { vitality: 24, defense: 8, attack: 6 }, { coin: 150, trophy: 6, bone: 12, hide: 6 }),
   relic('legs', 'Long-Road Greaves', 'Epic', { vitality: 24, haste: 8, attack: 6 }, { coin: 150, trophy: 6, hide: 14 }),
   relic('mainhand', 'Masterwork Warblade', 'Epic', { attack: 33, crit: 6 }, { coin: 220, trophy: 9, bone: 18, frostCrystal: 5 }),
+  relic('cloak', 'Stormwatch Cloak', 'Common', { vitality: 4, defense: 1 }, { coin: 9 }, null, 'Rain beads and rolls off the blue wool.'),
 ];
 const STORES = [
   {
@@ -149,7 +150,7 @@ const QUARTERMASTERS = {
   ],
   foxfire: [
     ['hands', 'Trapper’s Gloves', { attack: 14, crit: 6 }],
-    ['chest', 'Copperleaf Cloak', { vitality: 26, crit: 7, haste: 5 }],
+    ['cloak', 'Copperleaf Cloak', { vitality: 26, crit: 7, haste: 5 }],
     ['head', 'Fox-Ear Circlet', { vitality: 20, crit: 9, attack: 6 }],
     ['mainhand', 'Two-Bend Knife', { attack: 48, crit: 13 }],
   ],
@@ -237,6 +238,7 @@ export const VENDORS = {
       gem('Scarlet Thorn', 'ring', 'leech', 2),
       gem('Slate Eye', 'shoulders', 'reduction', 2),
       gem('Tideglass', 'trinket', 'damage', 3),
+      gem('Twilight Opal', 'cloak', 'haste', 4),
     ],
   },
   books: {
@@ -362,7 +364,7 @@ export const VENDORS = {
     ask: 'Show me the Vestments of the Unburnt',
     wares: [
       maw('head', 'Crown of the Unburnt', { vitality: 60, attack: 24, crit: 8 }, { lightMote: 36 }),
-      maw('chest', 'Mantle of the Unburnt', { vitality: 92, attack: 14, defense: 18 }, { lightMote: 48 }),
+      maw('cloak', 'Mantle of the Unburnt', { vitality: 92, attack: 14, defense: 18 }, { lightMote: 48 }),
       maw('hands', 'Hands of the Unburnt', { attack: 42, haste: 12 }, { lightMote: 36 }),
       maw('legs', 'Stride of the Unburnt', { vitality: 60, attack: 18, haste: 16 }, { lightMote: 36 }),
       maw('offhand', 'The Unfinished Sentence', { vitality: 50, attack: 32, defense: 12 }, { lightMote: 42 }),

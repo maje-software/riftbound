@@ -47,15 +47,15 @@ export function refreshKeys(icons) {
   if (!tips.dataset.keys) {
     tips.dataset.keys = '1';
     tips.innerHTML =
-      '<kbd></kbd> or <kbd></kbd> to move<br>Hold <kbd></kbd> to attack &nbsp; <kbd></kbd> interact<br><kbd></kbd> mount &nbsp; <kbd></kbd> dash ';
+      '<kbd></kbd> or <kbd></kbd> to move<br>Hold <kbd></kbd> to attack &nbsp; <kbd></kbd> interact<br><kbd></kbd> mount &nbsp; <kbd></kbd> jump &nbsp; <kbd></kbd> dash ';
     tips.append(fly);
   }
   el('openBook').querySelector('kbd').textContent = prettyKey('p');
-  const names = [['w', 'a', 's', 'd'].map(prettyKey).join(' '), ...['mouse2', 'mouse0', 'e', 'z', ' '].map(prettyKey)];
+  const names = [['w', 'a', 's', 'd'].map(prettyKey).join(' '), ...['mouse2', 'mouse0', 'e', 'z', ' ', 'shift'].map(prettyKey)];
   tips.querySelectorAll('kbd').forEach((k, i) => (k.textContent = names[i]));
   el('soundToggle').textContent = el('soundToggle').textContent.split(' · ')[0] + ' · ' + prettyKey('n');
   icons.forEach(({ b }, i) => (b.querySelector('kbd').textContent = keys[i]));
-  for (const [id, key] of Object.entries({ quickHeal: 'r', quickDash: ' ', weaponArt: 'x', signature: 'v', ultimate: 'u' })) {
+  for (const [id, key] of Object.entries({ quickHeal: 'r', quickDash: 'shift', weaponArt: 'x', signature: 'v', ultimate: 'u' })) {
     const k = el(id).querySelector('kbd');
     if (k) k.textContent = prettyKey(key);
   }
@@ -226,7 +226,7 @@ export function updateRibbon() {
     bearing.querySelector('b').textContent = (pin.at.name || 'Map pin') + '   ·   ' + Math.round(Math.hypot(dx, dy) / 10) + ' m';
   }
 }
-let dollFrame;
+let dollFrame, dollBack = false;
 function doll() {
   if (activePanel !== 'characterPanel') return;
   const canvas = el('paperDoll'),
@@ -235,19 +235,23 @@ function doll() {
   g.clearRect(0, 0, canvas.width, canvas.height);
   const award = frontSettings.wings ? wingSigil(progress()) : 0;
   const scale = award & 1 ? 4.7 : 5.5;
-  g.translate(award & 1 ? 263 : 231, 365);
+  g.translate(dollBack ? 265 : award & 1 ? 263 : 231, 365);
   g.scale(scale, scale);
   const t = performance.now() / 1000;
   paintHero(
     g,
-    { ...player, face: 0.49, walkCycle: 0, walkBlend: 0, swordSwing: 0, posedForPortrait: true, mount: null, fallT: 0, alt: 0, dash: 0 },
+    { ...player, face: dollBack ? -Math.PI / 2 : 0.49, walkCycle: 0, walkBlend: 0, swordSwing: 0, posedForPortrait: true, mount: null, fallT: 0, jumpT: 0, flipAt: 0, landT: 0, alt: 0, dash: 0 },
     t,
-    (isHemo() ? 0.26 : -0.54) + 0.045 * Math.sin(t * 3),
+    dollBack ? -0.83 : (isHemo() ? 0.26 : -0.54) + 0.045 * Math.sin(t * 3),
     false, null, award,
   );
   dollFrame = requestAnimationFrame(doll);
 }
 export function setupRibbon() {
+  el('turnHero').onclick = (e) => {
+    dollBack = !dollBack;
+    e.currentTarget.setAttribute('aria-pressed', String(dollBack));
+  };
   new MutationObserver(() => {
     cancelAnimationFrame(dollFrame);
     if (activePanel === 'characterPanel') dollFrame = requestAnimationFrame(doll);

@@ -1,0 +1,112 @@
+// Game keys, jump movement, folded wings over holes, and synthesised audio envelopes.
+import assert from 'node:assert/strict';
+import puppeteer, { startCampaign } from './browser.mjs';
+
+const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
+const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1200, height: 760 } });
+try {
+  const p = await browser.newPage(), errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.goto(base + '?manual=1&seed=12345');
+  await startCampaign(p);
+  const energy = await p.evaluate(async () => {
+    const D = window.__riftboundDebug,
+      { state, player: a } = await import('/src/core/state.js'),
+      { heightOf } = await import('/src/combat/altitude.js'),
+      { chasms, inChasm } = await import('/src/world/chasms.js'),
+      { progress } = await import('/src/player/progress.js');
+    D.peek().enemies.length = 0;
+    window.tick = (n) => {
+      D.step(1 / 60, n);
+      D.render();
+      return {
+        jump: a.jumpT || 0, lift: heightOf(a) - a.z, alt: a.alt || 0, fall: a.fallT || 0, flip: a.flipAt || 0,
+        dash: a.dash || 0, energy: a.energy, dead: state.dead, hp: a.hp, gap: !!inChasm(a.x, a.y),
+      };
+    };
+    window.cross = () => {
+      const b = chasms.find((v) => v.x === 15630);
+      state.time += (((26.1 - (b.seed % 29) - state.time) % 29) + 29) % 29;
+      D.teleport(b.x, b.y - 58);
+      D.keys({ s: true });
+      D.act({ type: 'jump' });
+      const over = tick(17), far = tick(19);
+      D.keys({});
+      return { over, far, across: a.y - b.y };
+    };
+    window.wings = () => { progress().skyborne = true; };
+    window.aboveHole = () => {
+      const c = chasms.find((v) => v.pit && !v.bridge);
+      D.teleport(c.x, c.y);
+    };
+    return tick(2).energy;
+  });
+  const step = (n) => p.evaluate((n) => tick(n), n);
+  await p.keyboard.press('Space');
+  const apex = await step(17);
+  assert(apex.jump && apex.lift > 40 && !apex.dash && apex.energy >= energy, JSON.stringify(apex));
+  assert.equal((await step(39)).lift, 0);
+  await p.keyboard.press('Shift');
+  const dash = await step(2);
+  assert(dash.dash && !dash.jump && dash.energy < energy, JSON.stringify(dash));
+  await step(60);
+  await p.keyboard.down('Shift');
+  await p.keyboard.down('d');
+  const combo = await step(1);
+  await p.keyboard.up('d');
+  await p.keyboard.up('Shift');
+  assert(combo.dash, JSON.stringify(combo));
+  await step(60);
+  await p.evaluate(() => {
+    for (let i = 0; i < 2; i++)
+      for (const type of ['keydown', 'keyup'])
+        document.body.dispatchEvent(new KeyboardEvent(type, { key: ' ', code: 'Space', bubbles: true }));
+  });
+  const flip = await step(7);
+  assert(flip.flip && flip.dash && flip.lift > 0, JSON.stringify(flip));
+  await step(10);
+  assert.equal((await step(48)).flip, 0);
+  const cross = await p.evaluate(() => window.cross());
+  assert(cross.over.lift > 40 && !cross.far.fall && cross.across > 47, JSON.stringify(cross));
+  await step(16);
+  await p.evaluate(() => window.wings());
+  await p.keyboard.down('Space');
+  const rising = await step(14), gliding = await step(47);
+  assert(rising.lift > 35 && !rising.alt && gliding.alt > 0.6 && !gliding.jump, JSON.stringify({ rising, gliding }));
+  await p.evaluate(() => window.aboveHole());
+  await p.keyboard.up('Space');
+  const descent = await step(69);
+  assert(descent.fall && descent.gap && !descent.dead && !descent.alt, JSON.stringify(descent));
+  await p.keyboard.down('Space');
+  const tumble = await step(31);
+  assert(tumble.lift < descent.lift && !tumble.dead && !tumble.alt, JSON.stringify(tumble));
+  await p.keyboard.up('Space');
+  assert((await step(51)).dead);
+  const reset = await step(460);
+  assert(reset.hp > 0 && !reset.dead && !reset.gap && !reset.fall && !reset.jump, JSON.stringify(reset));
+
+  await p.evaluate(async () => {
+    const { frontSettings } = await import('/src/ui/frontierPanel.js');
+    frontSettings.bindings[' '] = ',';
+    frontSettings.bindings.shift = '.';
+  });
+  await p.keyboard.press('Space');
+  assert.equal((await step(2)).jump, 0);
+  await p.keyboard.press(',');
+  assert((await step(6)).jump);
+  await p.keyboard.press('.');
+  assert((await step(2)).flip);
+  const checks = await p.evaluate(async () => {
+    const { descentPCM } = await import('/src/audio/descent.js');
+    const rms = (a) => Math.sqrt(a.reduce((sum, v) => sum + v * v, 0) / a.length);
+    return ['alto', 'tenor', 'wind', 'abyssFloor'].map((key) => {
+      const a = descentPCM(key);
+      return a.every(Number.isFinite) && rms(a.subarray(0, a.length / 2)) > 2 * rms(a.slice(-1200));
+    });
+  });
+  assert(checks.every(Boolean), JSON.stringify(checks));
+  assert.deepEqual(errors, []);
+  console.log('Jump, Shift, double tap, plank crossing, flight, fatal landing, respawn and sound envelopes passed.');
+} finally {
+  await browser.close();
+}

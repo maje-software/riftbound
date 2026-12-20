@@ -1,0 +1,180 @@
+// Independently equipped cloaks. The same dyed fabrics identify the item on the hero and in the bag.
+const dye = {
+  road: ['#9c7152', '#5d4243', '#281c2c', '#d2ad83'],
+  storm: ['#4b91bd', '#244977', '#152340', '#c7e7fb'],
+  leaf: ['#9bb95a', '#286655', '#122435', '#f9b965'],
+  crimson: ['#ea4561', '#9a183a', '#251426', '#ffb68a'],
+  tower: ['#8664b2', '#392b62', '#171124', '#f5c976'],
+  halo: ['#fff1b5', '#bf8654', '#48263b', '#fff2ce'],
+  wyrm: ['#f76634', '#8f1827', '#220f21', '#ffcb68'],
+  star: ['#6fcbf5', '#3d5d9e', '#241644', '#ffeead'],
+};
+const { abs, sin, min, max } = Math;
+export function cloakMotif(it) {
+  const name = it?.name || '';
+  if (/Wyrm|Drakescale/.test(name)) return 'wyrm';
+  if (name.includes('Blackwake')) return 'tower';
+  if (name.includes('Unburnt')) return 'halo';
+  if (name.includes('Copperleaf')) return 'leaf';
+  if (name.includes('Crimson')) return 'crimson';
+  if (name.includes('Stormwatch')) return 'storm';
+  if (name.includes('Starweave')) return 'star';
+  return 'road';
+}
+export const cloakTint = (motif) => dye[motif][0];
+const signs = [-1, 1];
+// Let cloth spill behind the movement vector. While running due north the fold
+// lines keep a fixed centre, with a wave travelling vertically down the weave.
+export function cloakShape(v) {
+  const { rig, t, turn, back, a } = v;
+  const speed = min(1, a.walkBlend || 0);
+  const lateral = abs(rig.dx) < 0.04 ? 0 : rig.dx;
+  // Looking sideways with the mouse must not make a northbound cloak sway.
+  const north = lateral === 0 && rig.dy < -0.9 && speed > 0.12;
+  const bias = north ? 0 : turn * (1 - speed) + lateral * speed;
+  const wind = max(0, rig.wind + rig.focus * 0.19);
+  const wave = sin(t * 3.9) + speed * sin(rig.phase * 2 - 0.5);
+  const weight = min(1, abs(bias) * 2);
+  const drift = -bias * (6 + wind * 16) + weight * (wave * 1.8 + rig.trailing * 3);
+  const hem = (back ? 15 : 13) - abs(bias) * wind * 8 + wave * 1.16 - rig.dy * speed * 3;
+  const wid = (back ? 19 : 22) - abs(bias) * 2;
+  return { weight, drift, hem, wid };
+}
+function badge(g, brush, motif, metal, t) {
+  const { p, jewel } = brush;
+  const shade = '#17132c';
+  if (motif === 'wyrm') {
+    // A gold dragon skull, forked horns, ember eyes and intermittent sparks.
+    for (const s of signs) {
+      g.save();
+      g.scale(s, 1);
+      p(metal, [1, -2, 4, -5, 9, -9, 7, -3, 5, -1, 9, 0, 5, 4, 2, 8, 0, 7, 1, 3], shade, 0.86);
+      p(shade, [2, 1, 6, 0, 3, 4], null);
+      p('#ff872b', [2.2, 1.6, 5, 0.6, 3.1, 2.8], null);
+      g.restore();
+    }
+    jewel(0, -3, 2.22, '#ff682c');
+    for (let i = 0; i < 6; i++) {
+      const u = (t * 0.6 + 0.167 * i) % 1;
+      const x = (i & 1 ? 1 : -1) * (8 + 0.52 * i);
+      brush.oval(x, 17 - 14 * u, 0.72, 0.4 + 2 * sin(Math.PI * u), i % 3 ? '#ff8f38' : '#ffe5a3');
+    }
+  } else if (motif === 'tower') {
+    p(metal, [-8, -4, -3, 0, 0, -10, 3, 0, 8, -4, 6, 4, 0, 9, -6, 4], shade, 0.92);
+    p(shade, [-4, 3, 0, -2, 4, 3, 0, 8], null);
+    jewel(0, 3, 2.2, '#c7a6ff');
+  } else if (motif === 'star') {
+    p(metal, [0, -9, 2, -2, 8, 0, 2, 2, 0, 8, -2, 2, -8, 0, -2, -2], shade, 0.8);
+    jewel(0, 0, 1.9, '#b4ffff');
+  } else if (motif === 'leaf') {
+    p(metal, [0, 8, -6, 0, -5, -6, 0, -9, 6, -5, 6, 0], shade, 0.9);
+    p('#336343', [-1, 3, 0, -8, 1, 2, 5, -2, 0, 6, -4, -1], null);
+  } else if (motif === 'halo' || motif === 'crimson') {
+    for (const s of signs) {
+      g.save();
+      g.scale(s, 1);
+      p(metal, [1, 2, 4, -1, 10, -6, 8, 0, 5, 4, 2, 5], shade, 0.8);
+      g.restore();
+    }
+    jewel(0, 0, 4, motif === 'crimson' ? '#fa1a48' : '#ffe68d');
+  } else if (motif === 'storm') {
+    p(metal, [-1, -8, 5, -8, 1, -1, 5, -1, -5, 9, -2, 2, -5, 2], shade, 0.9);
+  }
+}
+export function cloak(g, b, v) {
+  const it = v.a.look?.cloak;
+  if (!it) return;
+  const motif = cloakMotif(it);
+  const [lit, cloth, dark, metal] = dye[motif];
+  const { p, ramp } = b;
+  const { rig, t } = v;
+  const { weight, drift, wid, hem } = cloakShape(v);
+  const rough = motif === 'road',
+    royal = motif === 'wyrm' || motif === 'tower' || motif === 'halo';
+  const end = hem + (royal ? 4 : rough ? -2 : 0);
+  const split = rough ? 3.4 : 1.4;
+  const lower = (s) => end + s * weight * (1.3 * sin(t * 5.8) - 3);
+  const left = lower(-1),
+    right = lower(1),
+    lo = drift - wid,
+    hi = drift + wid;
+  g.save();
+  g.translate(rig.x * weight, rig.y);
+  g.rotate(rig.lean * weight * 0.58);
+  g.scale(v.breadth, 1);
+  const weave = ramp(-16, -16, 29, 38, lit, cloth, dark);
+  p(weave, [
+    -14,
+    -17,
+    0,
+    -19,
+    14,
+    -17,
+    16 + drift * 0.2,
+    -8,
+    hi,
+    right - 2,
+    hi - 6,
+    right + 1,
+    hi - 9,
+    right - split,
+    drift,
+    end + 3,
+    lo + 10,
+    left - split,
+    lo + 7,
+    left + 2,
+    lo,
+    left - 2,
+    -16 + drift * 0.2,
+    -9,
+  ]);
+  for (const s of signs) {
+    const edge = drift + s * wid,
+      h = lower(s);
+    p(dark, [s * 10, -14, edge, h - 2, edge - s * 5, h - 1, edge - s * 8, h - 6], null);
+    p(lit, [s * 8, -12, edge - s * 9, h - 5, edge - s * 12, h - 2], null);
+    p('#ffffff24', [s * 13, -14, edge - s * 5, h - 7, edge - s * 4, h - 4], null);
+    p('#1f102b62', [s * 3, -9, drift + s * 2, end, drift + s * 6, end - 2], null);
+    if (!rough) {
+      p(
+        metal,
+        [
+          s * 14,
+          -14,
+          edge,
+          h - 3,
+          edge - s * 6,
+          h,
+          edge - s * 9,
+          h - 3,
+          drift,
+          end + 2,
+          drift,
+          end,
+          edge - s * 9,
+          h - 5,
+          edge - s * 6,
+          h - 2,
+          edge - s * 2,
+          h - 4,
+        ],
+        null,
+      );
+    }
+  }
+  if (rough) {
+    p('#ad8963', [lo + 5, left - 8, lo + 11, left - 9, lo + 10, left - 3, lo + 6, left - 2], dark, 0.55);
+    p('#ffdc99', [lo + 6, left - 8, lo + 8, left - 9, lo + 7, left - 7], null);
+  }
+  if (v.back) {
+    p(ramp(-12, -16, 22, 8, lit, cloth, dark), [-15, -17, -3, -14, 15, -17, 11, -10, 0, -6, -12, -10], dark, 0.8);
+    p(metal, [-12, -12, 0, -8, 12, -12, 10, -10, 0, -6, -10, -10], null);
+    g.save();
+    g.translate(drift * 0.5, -0.25 + (end - 13) * 0.32);
+    g.transform(1, 0, drift / 38, 1, 0, 0);
+    badge(g, b, motif, metal, t);
+    g.restore();
+  }
+  g.restore();
+}

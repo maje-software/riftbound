@@ -77,7 +77,7 @@ export function stepFX() {
       prev = feet.get(a);
     const f = { x: a.x, y: a.y, phase, at: prev?.at ?? 0, tp: a.tp };
     feet.set(a, f);
-    if (!prev || s.sim.dead || a.alt > 0 || f.tp !== prev.tp) continue;
+    if (!prev || s.sim.dead || a.jumpT || a.fallT || a.alt > 0 || f.tp !== prev.tp) continue;
     const dx = a.x - prev.x,
       dy = a.y - prev.y,
       d = Math.hypot(dx, dy);

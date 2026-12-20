@@ -61,9 +61,11 @@ try {
     D.keys({ ' ': true });
     tick(65);
     check(!player.fallT && player.alt > 0.4 && player.hp > 0, 'rescue');
+    D.keys({ ' ': true, w: true });
+    tick(22); // Return to shore before letting go. Releasing over a chasm no longer auto-rescues.
     D.keys({});
     tick(200);
-    check(!player.alt && !collides(player.x, player.y, player.r), 'dry landing');
+    check(!player.alt && !player.fallT && !state.dead && !collides(player.x, player.y, player.r), 'dry landing');
     progress().skyborne = false;
     D.teleport(x, y - 32);
     D.keys({ s: true });
@@ -88,8 +90,8 @@ try {
     tick(19);
     check(player.fallT > 0, 'deliberate walk onto missing planks');
     progress().skyborne = true;
-    D.keys({ ' ': true });
-    tick(8);
+    D.keys({ ' ': true, w: true });
+    tick(18);
     D.keys({});
     tick(72);
     check(!player.alt && !player.fallT && Math.abs(player.y - b.y) >= 47, 'rescue lands off missing planks');

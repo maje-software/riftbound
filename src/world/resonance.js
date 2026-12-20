@@ -1,4 +1,5 @@
 // Personal exploration challenges. Only the host runs the clock, checks pickups and awards gear.
+import { brandHint, watchBrands, takeBrand } from './brands.js';
 import { state, player } from '../core/state.js';
 import { gameSfx, toast, burst } from '../core/events.js';
 import { progress } from '../player/progress.js';
@@ -22,6 +23,8 @@ const words = () =>
     .toUpperCase();
 export function signalHint() {
   if (layerOf(player.y) === 'deep') {
+    const signal = brandHint();
+    if (signal) return signal;
     const b = touched();
     if (b) return 'E · ' + (b.play ? 'PLAY ' : 'WAKE ') + pitches[b.note].toUpperCase() + ' BELL';
   } else if (layerOf(player.y) === 'sky') {
@@ -80,6 +83,7 @@ function bell(b) {
   toast('SUNKEN CHOIR · CANTICLE OF GLASS · +60 GOLD');
 }
 export function playSignal() {
+  if (brandHint()) return takeBrand();
   const b = touched();
   if (b) return bell(b);
   if (onPad()) {
@@ -115,6 +119,7 @@ export function playSignal() {
 const awake = new Set();
 export function trackSignals() {
   if (layerOf(player.y) === 'deep') {
+    watchBrands();
     for (const b of belfries) {
       if (b.play || awake.has(b.note) || !near(b, 690) || progress().resonators?.includes(b.note)) continue;
       awake.add(b.note);

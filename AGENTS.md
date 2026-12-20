@@ -444,3 +444,12 @@ Anything placed on the map must pass `landClear()` (`world/city.js`): not in wat
 * `world/day.js` keeps the campaign hour and duration. Solo and host advance only during live ticks. Save files and snapshots share a compact, range-checked pair. Use `hour()`, `sunlight()`, `isNight()` for local time. Changing a client's night contrast never changes encounter conditions.
 * In a dev or Lab build use **Options → Lab time** for a sunset or midnight preview. Options → Day length changes the host clock. Tests for campaign time and sleeping wildlife live in tests/day.mjs, with guest sync covered by tests/visitors.mjs.
 * Keep the moonlight pass before combat and markers. Draw terrain shadows from visible, depth-sorted sites. A new light source must be culled and share the frame budget. Place town extras away from interaction points.
+
+### Emberfall
+
+- `player/jump.js` handles takeoff and landing and `audio/descent.js` builds the cached fall sounds. The moving client detects unsupported landings. The host validates the fall and resolves fatal damage.
+- `player/onslaught.js` selects a reachable hostile and advances the Warrior. `render/firebrand.js`, `render/afterglow.js` and `render/omens.js` draw Charge, class casts and encounter effects. `render/cloaks.js` draws equipped cloth on the hero rig.
+- `world/citadel.js` defines the open Underroads basin. `world/brands.js` tracks individual shrine progress. `render/blackwake.js` and `render/ironwork.js` paint its floor and fortress.
+- `world/aerie.js` owns cave geometry. `encounters/wyrm.js` coordinates the trials and the dragon. `encounters/wyrm.draw.js`, `render/furnace.js` and `render/bellCaves.js` display the encounter, the arena and the caves.
+- `render/worldChart.js` joins the two shores with a separate coordinate transform per chart. `render/reliefInk.js` draws ridge relief. `render/voyage.js` runs the travelling player's local crossing after the authoritative transfer.
+- `ui/armillary.js` reads campaign time and routes screen-edge pointers into the scouting camera. `render/drift.js` keeps the weather on stable planes while the viewport changes.

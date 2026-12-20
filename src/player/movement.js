@@ -1,5 +1,6 @@
 // Own player: timers, walking, dash, Riftstep, held attack.
 import { riskyDeck } from '../world/faults.js';
+import { advanceJump } from './jump.js';
 import {falling,ledgeRisk} from './precipice.js';
 import { pickGround } from '../core/projection.js';
 import { syncSupport, recordStep, terrainZ } from '../world/elevation.js';
@@ -21,6 +22,7 @@ import { rideFactor, tickMount } from './mounts.js';
 import { classOf } from './origins.js';
 import { legendaryRegen, statTotals } from './progress.js';
 import { cast } from './spells.js';
+import { charging, nearestCharge, startCharge, advanceCharge } from './onslaught.js';
 import { foeAtCursor } from './strike.js';
 import { talentGives } from './talents.js';
 import { inCity } from '../world/city.js';
@@ -34,6 +36,10 @@ export function abilityMove(dx, dy) {
   if (airborne()) return;
   const tal = skills[4].talents,
     base = 145 + tal[0] * 35;
+  if (player.classId === 'warrior') {
+    startCharge(nearestCharge(tal), tal, Math.max(1, Math.pow(player.shotDamage / 35, 0.65)));
+    return;
+  }
   player.inv = Math.max(player.inv, 0.35 + tal[1] * 0.15);
   if (player.classId === 'shadowstalker') {
     // Shadowstep: appear behind the foe at the cursor, facing it.
@@ -49,17 +55,7 @@ export function abilityMove(dx, dy) {
       }
     }
   }
-  let distance = base * ({ shadowstalker: 1.3, mage: 1.15, necromancer: 1, ranger: 1.2 }[player.classId] ?? 1.55);
-  // Stop a targeted charge in weapon range. A free charge still crosses open terrain.
-  if (player.classId === 'warrior') {
-    const foe = foeAtCursor(distance + 45);
-    if (foe) {
-      const x = foe.x - player.x, y = foe.y - player.y;
-      const along = x * dx + y * dy;
-      if (along > 0 && Math.abs(x * dy - y * dx) < (foe.r || 18) + 24)
-        distance = Math.min(distance, Math.max(0, along - (foe.r || 18) - 22));
-    }
-  }
+  const distance = base * ({ shadowstalker: 1.3, mage: 1.15, necromancer: 1, ranger: 1.2 }[player.classId] ?? 1.55);
   const startX = player.x,
     startY = player.y;
   for (let n = 1; n <= 10; n++) {
@@ -69,6 +65,7 @@ export function abilityMove(dx, dy) {
   }
 }
 export function dash(allowSkip = true) {
+  if (charging()) return;
   if (state.talentsPaused || !state.started || state.dead || state.won || voidEncounter.state === 'summoning') return;
   if (blood.state === 'summoning') {
     if (allowSkip) {
@@ -80,6 +77,7 @@ export function dash(allowSkip = true) {
   if (player.fallT || player.dashCd > 0 || player.energy < 12 || player.alt > 0) return;
   player.energy -= 12;
   gameSfx('dash');
+  if (player.jumpT && player.jumpT <= 0.31 && !player.mount) player.flipAt = player.jumpT;
   player.dash = PLAYER_DASH_DURATION;
   player.dashCd = 0.75;
   player.inv = 0.24;
@@ -138,6 +136,7 @@ export function tickPlayerTimers(dt) {
   const mending = faithGives('regen');
   if (mending && player.hp > 0 && player.hp < player.max) receiveHealing((player.max * mending * dt) / 100);
   if (NET.role !== 'guest') tickMount(dt);
+  if (curSlot.remote && NET.role === 'host') advanceCharge(dt, stayCaged);
   const haste = 1 + Math.min(0.65, statTotals().haste / 100);
   state.skillCooldowns = state.skillCooldowns.map((v) => Math.max(0, v - dt * haste));
   // Absolute timers already lose dt as the world clock advances.
@@ -168,7 +167,9 @@ function stayCaged() {
 }
 export function updateLocalPlayer(dt) {
   if (state.talentsPaused || state.shopOpen) return;
+  advanceJump(dt);
   if (falling(dt)) return;
+  if (advanceCharge(dt, stayCaged)) return;
   let mx =
       (state.input.keys.d || state.input.keys.arrowright ? 1 : 0) - (state.input.keys.a || state.input.keys.arrowleft ? 1 : 0),
     my = (state.input.keys.s || state.input.keys.arrowdown ? 1 : 0) - (state.input.keys.w || state.input.keys.arrowup ? 1 : 0);
@@ -227,6 +228,7 @@ export function updateLocalPlayer(dt) {
     (player.smokeRush > state.time ? 1.32 : 1) *
     (player.instinctUntil > state.time ? 1.25 : 1); // the ranger's Survival Instinct
   const stepping =
+    !player.jumpT &&
     walkDt > 0 &&
     len > 0 &&
     (onRock(player.x, player.y) || onRock(player.x + mx * speed * walkDt, player.y + my * speed * walkDt));

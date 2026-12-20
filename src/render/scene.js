@@ -1,4 +1,5 @@
 // draw(): the whole frame, in order. Minimap and vignette.
+import { drawAerie } from '../encounters/wyrm.draw.js';
 import { townLife } from './townsfolk.js';
 import { drawSpans } from './spans.js';
 import { drawPeople } from './quests.js';
@@ -116,6 +117,11 @@ function scene() {
   lap('draw.prep');
   if (['tide', 'rift'].includes(pocketAt(player.x, player.y))) {
     tideScene();
+    drawVignette();
+    return;
+  }
+  if (pocketAt(player.x, player.y) === 'aerie') {
+    drawAerie();
     drawVignette();
     return;
   }

@@ -1,10 +1,11 @@
 // Inventory art, and the talent window: three spec trees whose ability talents show that ability's picture.
+import { cloakMotif, cloakTint } from '../render/cloaks.js';
 import { crest } from './medallions.js';
 import { prettyKey } from './bindings.js';
 import { arts as sigArts } from '../player/signatures.js';
 import { weaponType } from '../player/armory.js';
 import { player } from '../core/state.js';
-import { TIER_POINTS, blockedBy, myTrees, rankOf, specOf, spentIn, spentTotal, unspent } from '../player/talents.js';
+import { TIER_POINTS, blockedBy, refundBlock, myTrees, rankOf, specOf, spentIn, spentTotal, unspent } from '../player/talents.js';
 import { classOf } from '../player/origins.js';
 // hue tints the picture; a filter is costly to paint, so only pictures that need one get it.
 export const icon = (n, hue = 0) =>
@@ -37,6 +38,7 @@ const cuts = {
   ring: ['gemKite', '#d4232e'],
   shoulders: ['gemEye', '#6876ae'],
   trinket: ['gemRose', '#0cc5df'],
+  cloak: ['gemPear', '#a58efe'],
 };
 const trade = {
   escort: '#467ec1',
@@ -80,6 +82,10 @@ export function itemArt(it, slot = it.equipSlot) {
   if (it.tonic && Object.hasOwn(bottles, it.tonic)) return crest('flask_' + it.tonic, bottles[it.tonic]);
   if (it.cut && Object.hasOwn(cuts, it.cut)) return crest(...cuts[it.cut]);
   if (it.art && Object.hasOwn(trade, it.art)) return crest(it.art, trade[it.art]);
+  if (slot === 'cloak') {
+    const motif = cloakMotif(it);
+    return crest(['tower', 'wyrm', 'halo', 'star'].includes(motif) ? 'cloak_' + motif : 'cloak', cloakTint(motif));
+  }
   if (slot) {
     // Generated relics have a rarity prefix. Fixed patterns retain their short name.
     const name = it.name?.replace(/^(Rare|Epic|Legendary) /, '');
@@ -155,7 +161,8 @@ export function talentWindow() {
                     tip =
                       `${x.name}\nRank ${r} / ${x.ranks}${x.gives.path ? ' · final branch' : ''}\n\n${rankText(x, r)}` +
                       (x.ranks > 1 ? `\n(${r ? 'Total for ' + r + ' ranks' : 'First rank'})` : '') +
-                      (why && !full ? `\n\n${why}.` : full ? '' : '\n\nClick to learn.');
+                      (why && !full ? `\n\n${why}.` : full ? '' : '\n\nClick to learn.') +
+                      (r ? `\n\n${refundBlock(x) || 'Right-click to refund one rank outside combat'}.` : '');
                   return `<button class="node ${r ? 'lit' : ''} ${full ? 'full' : ''} ${x.gives.path ? 'final' : ''} ${t === 6 ? 'capstone' : ''}" data-learn="${esc(x.id)}" data-tooltip="${esc(tip)}" ${why ? 'aria-disabled="true"' : ''}>${nodeIcon(x)}<em>${r}/${x.ranks}</em><span>${esc(x.name)}</span></button>`;
                 })
                 .join('') +
@@ -174,6 +181,6 @@ export function talentSummary() {
     (spec ? `${spec.name} ${classOf().name}` : classOf().name) +
     ' · ' +
     (free ? `${free} point${free > 1 ? 's' : ''} to spend` : 'No points left') +
-    ` · ${spentTotal()} spent · ${prettyKey('v')} uses your leading tree · ties favour the leftmost tree · new tier every ${TIER_POINTS} points in a tree`
+    ` · ${spentTotal()} spent · ${prettyKey('v')} uses your leading tree · ${TIER_POINTS} points per tier · Right-click to refund a rank outside combat`
   );
 }

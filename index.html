@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>RIFTBOUND · Living World</title>
+<title>RIFTBOUND · Emberfall</title>
 <link rel="icon" href="/art/rift.svg">
 <link rel="stylesheet" href="./styles.css">
 <link rel="stylesheet" href="./tapestry.css">
@@ -30,7 +30,7 @@
  <div id="horrorbar" class="panel"><div id="horrorname">N'ZHALOTH · THE GOD BENEATH</div><div id="horrorphase">I · THE AWAKENING</div><div class="bar"><div id="horrorfill" class="fill" style="width:100%"></div></div></div>
  <button id="soundToggle" type="button" aria-label="Game audio" aria-pressed="true">♪ AUDIO ON · N</button>
  <aside id="damageMeter" hidden></aside><div id="bottom">
-  <div class="tips"><kbd>WASD</kbd> or right click to move<br>Hold left click to attack &nbsp; <kbd>E</kbd> interact <br><kbd>Z</kbd> mount &nbsp; <kbd>Space</kbd> dash <span id="flyHint" hidden>· hold to fly</span></div>
+  <div class="tips"><kbd>WASD</kbd> or right click to move<br>Hold left click to attack &nbsp; <kbd>E</kbd> interact <br><kbd>Z</kbd> mount &nbsp; <kbd>Space</kbd> jump &nbsp; <kbd>Shift</kbd> dash <span id="flyHint" hidden>· hold to fly</span></div>
   <nav id="actions">
    <button id="openBook">Spells <kbd>P</kbd></button><button data-ui="characterPanel">Hero <kbd>C</kbd></button><button data-ui="bagPanel">Bag <kbd>B</kbd></button><button data-ui="talents">Talents <kbd>T</kbd><span id="unspent"></span></button>
   </nav>
@@ -47,7 +47,7 @@
 <button class="skill-slot" data-skill="4"><span class="skill-art"><span class="cooldown-shade"></span><span class="cooldown-number"></span></span><kbd></kbd><b></b><span></span><small id="skillxp4"></small></button>
 <button class="quick" id="ultimate" data-tip="Ultimate"></button><button class="quick" id="signature" data-tip="Talent skill"></button><button class="quick" id="weaponArt" hidden data-tip="Weapon art"></button><button class="quick" id="quickDash" aria-label="Dash" data-tip="Dash · 12 Ember · 0.75s">
  <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#439dcc" d="M2 14L16 22L0 30L9 22ZM14 6L34 22L5 41L20 22Z"/><path fill="#e5fbff" d="M22 4L46 22L11 45L33 22Z"/></svg>
- <em id="dashCount"></em><kbd>Space</kbd></button>
+ <em id="dashCount"></em><kbd>Shift</kbd></button>
 </div><div id="bearing" hidden><span>➤</span><b></b><button aria-label="Clear map pin">×</button></div><div id="hint" class="panel">Press E to interact</div><div id="toast" class="panel"></div>
 </div>
 <div id="merchantPanel"><div id="merchantCard" class="panel"><div class="inventory-head"><div><div class="kicker">THE ASHEN EXCHANGE</div><h2>Vesper, the relic trader</h2></div><button id="closeShop">CLOSE · ESC</button></div><div id="shopWallet"></div><div id="shopOffers"></div><p class="muted" style="font-size:11px">Buy equipment and supplies. Click new gear in your bag to equip it. Trading pauses combat.</p></div></div>
@@ -58,7 +58,7 @@ if (!globalThis.__fastGround && !matchMedia('(prefers-reduced-motion: reduce)').
   document.getElementById('titleVideo').play().catch(() => {});
 </script><div class="sparks" aria-hidden="true"></div><div id="card" class="panel">
  <h1>Riftbound</h1>
- <div class="subtitle">Living World</div>
+ <div class="subtitle">Emberfall</div>
  <div id="realmLoad" role="status" aria-live="polite">
   <div aria-hidden="true" class="loadingStar">✧</div>
   <strong>Opening the gates</strong>
@@ -141,9 +141,12 @@ if (!globalThis.__fastGround && !matchMedia('(prefers-reduced-motion: reduce)').
     <button class="gear-slot" data-slot="head"></button>
     <button class="gear-slot" data-slot="neck"></button>
     <button class="gear-slot" data-slot="shoulders"></button>
+    <button class="gear-slot" data-slot="cloak"></button>
     <button class="gear-slot" data-slot="chest"></button>
    </div>
-   <div class="human-silhouette"><canvas id="paperDoll" width="560" height="560" aria-label="Your equipped hero"></canvas></div>
+   <div class="human-silhouette"><canvas id="paperDoll" width="560" height="560" aria-label="Your equipped hero"></canvas>
+    <button type="button" id="turnHero" aria-label="Show back of hero" aria-pressed="false"><span>↻ Turn</span></button>
+   </div>
    <div class="gear-column right-gear">
     <button class="gear-slot" data-slot="hands"></button>
     <button class="gear-slot" data-slot="legs"></button>
@@ -171,7 +174,7 @@ if (!globalThis.__fastGround && !matchMedia('(prefers-reduced-motion: reduce)').
 </div></div>
 <div id="mobile">
  <div class="pad"><button data-key="w">▲</button><button data-key="a">◀</button><button data-key="s">▼</button><button data-key="d">▶</button></div>
- <div class="actionpad"><button data-key="j">ATTACK</button><button id="interactMobile">E</button><button data-key=" ">DASH</button></div>
+ <div class="actionpad"><button data-key="j">ATTACK</button><button id="interactMobile">E</button><button data-key=" ">JUMP</button><button data-key="shift">DASH</button></div>
 </div>
 <script type="module" src="./src/main.js"></script>
 </body>

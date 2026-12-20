@@ -98,11 +98,11 @@ export function atlasRelief(g) {
   const seen = new Set();
   for (const tree of trees) {
     const { x, y } = tree,
-      key = Math.floor(x / 450) * 100 + Math.floor(y / 450);
+      key = Math.floor(x / 675) * 1000 + Math.floor(y / 675);
     if (seen.has(key)) continue;
     seen.add(key);
     const biome = regionAt(x, y).id;
-    if (biome === 'pale' || hash2(x, y) < 0.75) grove(g, x, y, biome);
+    if (hash2(x, y) < (biome === 'pale' ? .25 : .58)) grove(g, x, y, biome);
   }
   g.restore();
 }
@@ -187,7 +187,7 @@ export function atlasTown(g, {x,y,r,fill,line,outline}) {
   poly(g, '#f4ce89', [-512, 349], [515, 349], [473, 511], [0, 616], [-473, 511]);
   g.restore();
 }
-function ship(g, x, y, s) {
+export function ship(g, x, y, s) {
   g.save();
   g.translate(x, y);
   g.scale(s, s);

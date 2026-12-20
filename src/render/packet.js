@@ -29,8 +29,8 @@ function path(fill, d, stroke = ink, w = 2) {
     g.stroke(a);
   }
 }
-function wind(x, y, colour, k) {
-  const f = Math.sin(state.time * 2.6 + k);
+function wind(x, y, colour, k, t=state.time) {
+  const f = Math.sin(t * 2.6 + k);
   p(
     ink,
     [x, y],
@@ -53,10 +53,10 @@ function wind(x, y, colour, k) {
   );
   l(gold, 1.7, [x + 3, y + 12], [x + 30, y + 10 - 3 * f], [x + 41, y + 10 + 4 * f]);
 }
-function sail(x, y, w, h, colour, mark) {
+function sail(x, y, w, h, colour, mark,t) {
   g.save();
   g.translate(x, y);
-  const s = 1 + 0.021 * Math.sin(state.time * 2.1 + x);
+  const s = 1 + 0.021 * Math.sin(t * 2.1 + x);
   g.scale(w / 100, (s * h) / 84);
   const cloth = 'M-49 0Q-58 39 -44 84Q2 67 55 83Q28 40 49 0Z';
   path(colour, cloth, ink, 4);
@@ -75,7 +75,7 @@ function sail(x, y, w, h, colour, mark) {
   l(teak, 3, [-55, -2], [55, -2]);
   g.restore();
 }
-function mast(x, y, s) {
+function mast(x, y, s,t) {
   const top = y - 245 * s;
   for (const f of [-1, 1]) l(dark, 1.75, [x, top + 18], [x + f * 65 * s, y]);
   l(ink, 10 * s, [x, y], [x, top]);
@@ -84,13 +84,13 @@ function mast(x, y, s) {
   p(ink, [x - 18, top + 35], [x + 18, top + 35], [x + 11, top + 52], [x - 11, top + 52]);
   l(gold, 3, [x - 16, top + 37], [x + 16, top + 37]);
   l(teak, 4, [x - 12, top + 43], [x + 12, top + 43]);
-  wind(x + 3, top, '#fa3b35', x);
+  wind(x + 3, top, '#fa3b35', x,t);
   o(x, top, 5, 5, ink);
   o(x - 1, top - 1, 3.6, 3.6, gold);
 }
-export function packet(coastal) {
-  const t = state.time;
+export function packet(coastal,sailing=false,t=state.time) {
   g.save();
+  if(!sailing){
   g.translate(-235, -77);
   g.scale(0.9, 0.75);
   o(-3, 3, 278, 40, '#08172da3');
@@ -99,6 +99,7 @@ export function packet(coastal) {
     const x = 238 * Math.cos(a) - 11,
       y = 35 * Math.sin(a) + 4;
     l('#bdfff488', 1.5, [x - 24, y + 2], [x - 5, y + Math.sin(i + t) * 2], [x + 7, y + 2]);
+  }
   }
   g.translate(0, 3 * Math.sin(t * 1.25));
   g.rotate(Math.sin(t * 0.94) * 0.009);
@@ -117,16 +118,16 @@ export function packet(coastal) {
   path('#ffdd8a', 'M-258 -119 L-132 -203 Q-165 -153 -160 -99 Q-196 -125 -258 -119');
   path('#ec5544', 'M-250 -122L-143 -193L-160 -167L-217 -124Z', null);
   l(ink, 2, [-229, -90], [-116, -242], [-6, -319], [119, -252], [231, -89]);
-  mast(-114, -51, 0.78);
-  mast(-5, -49, 1.09);
-  mast(125, -70, 0.74);
+  mast(-114, -51, 0.78,t);
+  mast(-5, -49, 1.09,t);
+  mast(125, -70, 0.74,t);
   for (let n = 0; n < 2; n++) {
-    sail(-114, -202 + n * 50, 65 + n * 25, 47 + n * 10, '#ffd590', false);
-    sail(125, -212 + n * 47, 70 + n * 16, 44 + n * 9, n ? '#e74c3d' : '#fcd787', !!n);
+    sail(-114, -202 + n * 50, 65 + n * 25, 47 + n * 10, '#ffd590', false,t);
+    sail(125, -212 + n * 47, 70 + n * 16, 44 + n * 9, n ? '#e74c3d' : '#fcd787', !!n,t);
   }
-  sail(-5, -275, 81, 51, '#ffd68c', false);
-  sail(-5, -222, 108, 57, '#fff0b7', false);
-  sail(-5, -161, 134, 87, '#e94737', true);
+  sail(-5, -275, 81, 51, '#ffd68c', false,t);
+  sail(-5, -222, 108, 57, '#fff0b7', false,t);
+  sail(-5, -161, 134, 87, '#e94737', true,t);
   // Raised forecastle, lower gun deck and the captain's gallery.
   path(
     ink,
@@ -166,7 +167,7 @@ export function packet(coastal) {
   }
   l(ink, 5, [185, -120], [181, -157]);
   l(teak, 2, [185, -120], [181, -157]);
-  wind(181, -156, '#257d92', 1);
+  wind(181, -156, '#257d92', 1,t);
   p(ink, [156, -110], [183, -144], [213, -144], [238, -116]);
   p('#2d8493', [162, -113], [185, -140], [210, -140], [231, -118]);
   l(brass, 3, [161, -112], [232, -116]);
@@ -185,6 +186,7 @@ export function packet(coastal) {
     glow(x, -60, 23, gold, 0.46);
   }
   g.restore();
+  if(sailing)return;
   // Gangplank leading up to the near rail.
   p(ink, [-130, -44], [-173, -126], [-114, -126], [-59, -44]);
   for (let i = 0; i < 11; i++) {

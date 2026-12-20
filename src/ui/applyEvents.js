@@ -1,4 +1,5 @@
 // Turns simulation events into toasts, sounds, particles and panel refreshes.
+import { castOff } from '../render/voyage.js';
 import { receiveCast } from '../render/performance.js';
 import { hitSparks, showNumber, torchTrail } from '../render/contact.js';
 import {
@@ -33,7 +34,7 @@ export function flushEvents() {
   simEvents.length = 0;
 }
 // Screen shake, panels and death/respawn screens only apply to the local player's own events.
-export const LOCAL_ONLY_EVENTS = new Set(['shake', 'ui', 'death', 'respawn', 'voiceStop', 'dialogue']);
+export const LOCAL_ONLY_EVENTS = new Set(['passage','shake', 'ui', 'death', 'respawn', 'voiceStop', 'dialogue']);
 export function applyEvent(e) {
   if (e.type === 'clearInput') {
     clearInput(slotById(e.pid) || localSlot);
@@ -41,6 +42,9 @@ export function applyEvent(e) {
   }
   if (!eventVisibleTo(e, localSlot)) return;
   switch (e.type) {
+    case 'passage':
+      castOff(e.east);
+      break;
     case 'toast':
       showToast(e.text);
       break;

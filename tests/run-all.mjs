@@ -13,6 +13,13 @@ const freePort = () => new Promise(r => { const s = net.createServer().listen(0,
 const RELAY_PORT = await freePort(), relayArgs = ['--relay', `ws://localhost:${RELAY_PORT}`];
 // Slowest first, so the last suite to start is a short one.
 const suites = [
+  ['Emberfall caves and dragon', 'tests/wyrm.mjs'],
+  ['Emberfall clock, scouting and ferry', 'tests/horizon.mjs'],
+  ['Emberfall cloaks and talent refunds', 'tests/wardrobe.mjs'],
+  ['Emberfall Warrior charge and effects', 'tests/onslaught.mjs'],
+  ['Emberfall jump and descent', 'tests/vault-leap.mjs'],
+  ['Emberfall world chart and fog', 'tests/atlas.mjs'],
+  ['Emberfall fortress, roads and brands', 'tests/blackwake.mjs'],
   ['Dungeon casts and recovery', 'tests/vault-motion.mjs'],
   ['Residents, travellers and companions', 'tests/residents-motion.mjs'],
   ['Raid and field attack animation', 'tests/field-motion.mjs'],

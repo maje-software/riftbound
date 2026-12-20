@@ -1,4 +1,5 @@
 // Nightgate, basalt rim, and local weather.
+import { flake } from './drift.js';
 import { ctx as g, cam, W, H } from './canvas.js';
 import { shape as p, oval as o, line as l } from './horses.js';
 import { arch, watch, depth, throne, ruins } from '../world/umbrage.js';
@@ -132,10 +133,8 @@ export function nightAir() {
   const t = state.time;
   g.save();
   for (let i = 0; i < 42; i++) {
-    const x = ((((i * 714 + 23 * t - cam.x) % (W + 34)) + W + 34) % (W + 34)) - 17;
-    const y = ((((i * 539 - t * (21 + (i % 13)) - cam.y) % (H + 40)) + H + 40) % (H + 40)) - 20;
     g.globalAlpha = strength * (0.31 + 0.22 * Math.sin(t * 2 + i));
-    o(x, y, 1.1, 1 + (i % 3), '#efabff', i + t);
+    flake(i, 714, 539, 23 * t, -t * (21 + (i % 13)), (x, y) => o(x, y, 1.1, 1 + (i % 3), '#efabff', i + t));
   }
   g.restore();
 }

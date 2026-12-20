@@ -19,6 +19,7 @@ import { flushEvents } from '../ui/applyEvents.js';
 import { dialogueFrame } from '../ui/dialogue.js';
 import { frontSettings, frontierFrame, frontTab } from '../ui/frontierPanel.js';
 import { renderHud, updateSkillHud } from '../ui/hud.js';
+import { horizonFrame } from '../ui/armillary.js';
 import { mapFrame } from '../ui/mapFrame.js';
 import { cows, enemies } from '../world/map.js';
 
@@ -169,6 +170,7 @@ function frame(ts, background) {
   if (background) return frameEnd(elapsed, ticks);
   updateEffects(dt);
   updateZoom(dt);
+  horizonFrame(dt);
   lap('effects');
   renderHud();
   lap('hud');

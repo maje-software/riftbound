@@ -1,5 +1,6 @@
 // Live character creation. The preview and ancestry portraits use the same rigs as the adventure.
 import './atelier.css';
+import { gear } from '../core/state.js';
 import { CLASS_DEFS, RACE_DEFS, BODY_DEFS, validClass, validRace, validBody } from '../player/origins.js';
 import { part, alter, styleCount, swatches, validStyle } from '../player/appearance.js';
 import { treesOf } from '../player/talentTrees.js';
@@ -184,7 +185,7 @@ export function setupAtelier(root, profile, save, traits) {
     walking = false,
     grabbed = null,
     idle = 0;
-  const model = { walkBlend: 0, walkCycle: 0, look: {}, posedForPortrait: true };
+  const model = { walkBlend: 0, walkCycle: 0, look: { cloak: gear.cloak }, posedForPortrait: true };
   // Keep one model and one profile while moving between panels. Hidden controls also leave the tab order.
   function showPage(editing, focus = false) {
     const page = editing ? 'appearance' : 'origin';
@@ -276,6 +277,7 @@ export function setupAtelier(root, profile, save, traits) {
   }
   root.addEventListener('campaignRestored', ({ detail: hero }) => {
     resumed = hero;
+    model.look = hero.look || gear;
     profile.classId = validClass(hero.classId);
     profile.raceId = validRace(hero.raceId);
     profile.bodyId = validBody(hero.bodyId);

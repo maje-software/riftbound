@@ -82,5 +82,5 @@ function surface(a, layer, place) {
 export function footing(a) {
   const layer = layerOf(a.y),
     place = pocketAt(a.x, a.y);
-  return { ground: surface(a, layer, place), cave: layer === 'deep' || ['mine', 'warren', 'belfry', 'rift'].includes(place) };
+  return { ground: surface(a, layer, place), cave: layer === 'deep' || ['aerie', 'mine', 'warren', 'belfry', 'rift'].includes(place) };
 }

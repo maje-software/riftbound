@@ -1,4 +1,6 @@
-// The small map in its frame (drag its corner for another size, wheel to zoom, click to mark a place) and the atlas on G.
+// The local minimap, scouting gestures, and atlas navigation across both continents.
+import { surfaceKey, projectCoast, unprojectCoast, fitSurface, worldChart } from '../render/worldChart.js';
+import { west } from '../world/tide.js';
 import { dial, phase, cycleLength } from '../world/day.js';
 import { stillContext } from '../render/canvas.js';
 import { NET } from '../core/session.js';
@@ -9,7 +11,7 @@ import { landName } from '../world/landforms.js';
 import { westLanding } from '../render/skybreakChart.js';
 import { mountTrails } from './itineraries.js';
 import { look, focus, chartKey, survey } from '../core/scout.js';
-import { records, showTarget } from './tracker.js';
+import { chartTarget, records, showTarget } from './tracker.js';
 import { closeFrontPanel, frontSettings, openFrontPanel, persistFrontSettings } from './frontierPanel.js';
 import { queueAction } from '../core/actions.js';
 import { OVERWORLD_WIDTH, world } from '../core/constants.js';
@@ -42,9 +44,13 @@ export function mapFrame() {
   Object.assign(view, focus() || mapCentre(), { scale: ZOOMS[frontSettings.mapZoom ?? 1] });
   fitView(view, canvas.width, canvas.height);
   paintMap(g, canvas.width, canvas.height, view, { small: true });
-  const atlasButton=frame.querySelector('[data-atlas]');
-  const tip='Atlas '+prettyKey('m')+(NET.role === 'solo' || NET.testing ? ' · '+prettyKey('reveal')+' reveal' : '')+' · Space return';
-  if (atlasButton.title!==tip) atlasButton.title=tip;
+  const atlasButton = frame.querySelector('[data-atlas]');
+  const tip =
+    'Atlas ' +
+    prettyKey('m') +
+    (NET.role === 'solo' || NET.testing ? ' · ' + prettyKey('reveal') + ' reveal' : '') +
+    ' · Space return';
+  if (atlasButton.title !== tip) atlasButton.title = tip;
   const clock = frame.querySelector('.dial');
   const time = dial();
   if (clock.textContent !== time) {
@@ -57,14 +63,20 @@ export function mapFrame() {
     const goal = (pin.at.giver && personById(pin.at.giver)) || pin.at;
     if (Math.hypot(goal.x - player.x, goal.y - player.y) < 70) pin.at = null;
   }
-  const pinned = pin.at && onMap();
+  const cross = pin.at && surfaceKey(chartKey()) && !onMap() && layerTop(pin.at.y) === 0;
+  const target = cross ? chartTarget(pin.at) : pin.at;
+  const pinned = target && (cross || onMap());
   far.textContent = pinned
-    ? `◎ ${Math.round(Math.hypot(pin.at.x - player.x, pin.at.y - player.y) / 10)} m`
+    ? `◎ ${Math.round(Math.hypot(target.x - player.x, target.y - player.y) / 10)} m`
     : focus()
       ? ''
       : `▲ ${((player.z || 0) / 10).toFixed(1)} m`;
   far.style.color = pinned ? '' : '#ffe4ac';
-  far.title = pinned ? 'Distance to pin' : landName(player.x, player.y) + ' · Ground elevation at your feet';
+  far.title = pinned
+    ? cross
+      ? target.name
+      : 'Distance to pin'
+    : landName(player.x, player.y) + ' · Ground elevation at your feet';
 }
 const zoomBy = (n) => {
   frontSettings.mapZoom = clamp((frontSettings.mapZoom ?? 1) + n, 0, ZOOMS.length - 1);
@@ -72,13 +84,22 @@ const zoomBy = (n) => {
 };
 const placeAt = (e, el, v) => {
   const r = el.getBoundingClientRect();
-  return {
+  const at = {
     x: v.x + ((e.clientX - r.left) * (el.width / r.width) - el.width / 2) / v.scale,
     y: v.y + ((e.clientY - r.top) * (el.height / r.height) - el.height / 2) / v.scale,
   };
+  return v.shores ? unprojectCoast(at) : at;
 };
 
+function validAtlasPoint(at) {
+  return (
+    at.x >= 0 &&
+    at.y >= 0 &&
+    ((at.x < OVERWORLD_WIDTH && at.y <= world.h) || (at.x >= west && at.x <= west + 19100 && at.y < 20000))
+  );
+}
 function jumpTo(at) {
+  if (surfaceKey(chartKey()) && !validAtlasPoint(at)) return showToast('NO SAFE LANDING IN OPEN WATER');
   if (NET.role !== 'solo' && !NET.testing) return showToast('ROOM TESTING IS OFF');
   closeFrontPanel();
   survey.focus = null;
@@ -90,7 +111,10 @@ function jumpTo(at) {
 // ---- The atlas: the same map, large. Drag to move, wheel to zoom, click a diamond to travel --------------------------------
 const atlas = { x: 0, y: 0, scale: 0, shown: [], zoom: null }; // zoom: where the wheel is taking us { scale, px, py }
 export function focusAtlas(p) {
-  Object.assign(atlas, { x: p.x, y: groundY(p.y), scale: 0.15, zoom: null, chart: chartKey() });
+  const chart = chartKey(),
+    shores = surfaceKey(chart);
+  const at = shores ? projectCoast(p) : { x: p.x, y: groundY(p.y) };
+  Object.assign(atlas, at, { scale: 0.15, zoom: null, chart, shores });
 }
 export function mountAtlas(el, travel) {
   if (el.querySelector('.mapReset'))
@@ -104,15 +128,91 @@ export function mountAtlas(el, travel) {
   // As tall as the map's own shape asks, as long as the window has the room.
   c.width = Math.round(c.clientWidth || 840);
   c.height = Math.round(Math.min(c.width * (world.h / OVERWORLD_WIDTH), Math.max(330, innerHeight - 370)));
-  if (!atlas.scale || (atlas.chart && atlas.chart !== chartKey())) Object.assign(atlas, mapCentre(), { scale: 0.113 });
+  atlas.shores = surfaceKey(chartKey());
+  const fit = atlas.shores ? fitSurface : fitView;
+  if (!atlas.scale || (atlas.chart && atlas.chart !== chartKey()))
+    Object.assign(atlas, mapCentre(), { scale: atlas.shores || chartKey() === 'aerie' ? 0 : 0.113 });
   if (atlas.chart !== chartKey()) delete atlas.previous;
   atlas.chart = chartKey();
   atlas.zoom = null;
   // Every frame while it moves, otherwise a few times a second (the pin and the people on it are alive).
   let moved = true,
-    paintedAt = 0;
+    paintedAt = 0,
+    lastTime = 0,
+    edge = null,
+    drag = null;
+  const reset = el.querySelector('.mapReset');
+  reset.title = atlas.shores ? 'Show both continents' : 'Show full map';
+  if (atlas.shores) {
+    const nav = document.createElement('div');
+    nav.className = 'chartShores';
+    const add = (title, action) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = title;
+      b.onclick = () => {
+        edge = null;
+        tip.style.display = 'none';
+        action();
+        moved = true;
+        b.blur();
+      };
+      nav.appendChild(b);
+    };
+    add('Here', () => focusAtlas(player));
+    add('Vesperra', () =>
+      Object.assign(atlas, projectCoast({ x: west + 9300, y: 12800 }), {
+        scale: Math.min(c.width / 23100, c.height / 16100),
+        zoom: null,
+      }),
+    );
+    add('Mainland', () =>
+      Object.assign(atlas, {
+        x: OVERWORLD_WIDTH * 0.5,
+        y: world.h * 0.5,
+        scale: Math.min(c.width / OVERWORLD_WIDTH, c.height / world.h) * 0.96,
+        zoom: null,
+      }),
+    );
+    reset.before(nav);
+    nav.append(reset);
+  }
+  let notice;
+  if (atlas.shores) {
+    notice = document.createElement('div');
+    notice.className = 'chartNotice';
+    el.append(notice);
+    const flip = () => {
+      const label =
+        NET.role !== 'solo' && !NET.testing
+          ? 'Room testing is off'
+          : prettyKey('reveal') + (survey.debug ? ' · Full reveal on' : ' · Reveal map');
+      if (notice.textContent !== label) notice.textContent = label;
+    };
+    flip();
+    notice.sync = flip;
+  }
+  const pan = (now) => {
+    const elapsed = Math.min(0.042, (now - lastTime) / 1000);
+    lastTime = now;
+    if (
+      !edge ||
+      drag ||
+      atlas.zoom ||
+      !document.hasFocus() ||
+      document.hidden ||
+      now < edge.start ||
+      frontSettings.edgeScroll === false
+    )
+      return;
+    const distance = (elapsed * Math.min(c.width * 0.64, 610) * (frontSettings.panSpeed || 760)) / 760 / atlas.scale;
+    atlas.x += edge.x * distance;
+    atlas.y += edge.y * distance;
+    moved = true;
+    tip.style.display = 'none';
+  };
   const paint = (now) => {
-    if (!c.isConnected) return;
+    if (!c.isConnected || !c.getClientRects().length) return;
     requestAnimationFrame(paint);
     if (survey.debug && !atlas.previous) {
       atlas.previous = { x: atlas.x, y: atlas.y, scale: atlas.scale };
@@ -123,12 +223,16 @@ export function mountAtlas(el, travel) {
       delete atlas.previous;
       moved = true;
     }
+    pan(now);
     if (!moved && !atlas.zoom && now - paintedAt < 120) return;
     moved = false;
     paintedAt = now;
     if (atlas.zoom) glide();
-    fitView(atlas, c.width, c.height);
-    atlas.shown = paintMap(gg, c.width, c.height, atlas, { names: true });
+    fit(atlas, c.width, c.height);
+    notice?.sync();
+    atlas.shown = atlas.shores
+      ? worldChart(gg, c.width, c.height, atlas, paintMap)
+      : paintMap(gg, c.width, c.height, atlas, { names: true });
   };
   // One step towards the zoom that the wheel asked for; the place under the pointer stays where it is.
   const glide = () => {
@@ -141,7 +245,6 @@ export function mountAtlas(el, travel) {
     if (near) atlas.zoom = null;
   };
   requestAnimationFrame(paint);
-  let drag = null;
   mountTrails(el, chartKey(), (target) => {
     showTarget(null, pin);
     pin.at = target;
@@ -155,24 +258,44 @@ export function mountAtlas(el, travel) {
     const r = c.getBoundingClientRect(),
       x = (e.clientX - r.left) * (c.width / r.width),
       y = (e.clientY - r.top) * (c.height / r.height);
-    return atlas.shown.filter((s) => Math.hypot(s.x - x, s.y - y) < 13).sort((a, b) => !!b.waypoint - !!a.waypoint)[0];
+    return atlas.shown
+      .filter((s) => Math.hypot(s.x - x, s.y - y) < 13)
+      .sort(
+        (a, b) =>
+          !!b.ferry - !!a.ferry || !!b.waypoint - !!a.waypoint || Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y),
+      )[0];
   };
   c.onwheel = (e) => {
     e.preventDefault();
+    edge = null;
+    tip.style.display = 'none';
     const r = c.getBoundingClientRect(),
       wanted = { x: atlas.x, y: atlas.y, scale: (atlas.zoom?.scale ?? atlas.scale) * (e.deltaY < 0 ? 1.25 : 0.8) };
     atlas.zoom = {
-      scale: fitView(wanted, c.width, c.height).scale,
+      scale: fit(wanted, c.width, c.height).scale,
       px: (e.clientX - r.left) * (c.width / r.width) - c.width / 2,
       py: (e.clientY - r.top) * (c.height / r.height) - c.height / 2,
     };
   };
   c.onpointerdown = (e) => {
     if (e.button !== 0) return;
+    edge = null;
+    atlas.zoom = null;
     drag = { x: e.clientX, y: e.clientY, moved: false, jump: e.shiftKey };
     c.setPointerCapture(e.pointerId);
   };
+  c.onpointerleave = () => {
+    edge = null;
+    tip.style.display = 'none';
+  };
   c.onpointermove = (e) => {
+    if (!drag && e.pointerType === 'mouse' && !e.shiftKey) {
+      const r = c.getBoundingClientRect();
+      const speed = (v, l) => (v < 24 ? -(((24 - v) / 24) ** 2) : v > l - 24 ? ((v - l + 24) / 24) ** 2 : 0);
+      const x = speed(e.clientX - r.left, r.width),
+        y = speed(e.clientY - r.top, r.height);
+      edge = x || y ? { x, y, start: edge?.start ?? performance.now() + 180 } : null;
+    } else edge = null;
     if (drag) {
       const dx = e.clientX - drag.x,
         dy = e.clientY - drag.y;
@@ -187,12 +310,14 @@ export function mountAtlas(el, travel) {
     }
     const s = under(e);
     tip.style.display = e.shiftKey || s ? 'block' : 'none';
-    c.style.cursor = e.shiftKey ? 'crosshair' : s?.waypoint || s?.task ? 'pointer' : 'grab';
+    c.style.cursor = e.shiftKey ? 'crosshair' : s?.waypoint || s?.task || s?.ferry ? 'pointer' : 'grab';
     if (s || e.shiftKey) {
       const r = el.getBoundingClientRect();
       const to = placeAt(e, c, atlas);
       tip.textContent = e.shiftKey
-        ? NET.role !== 'solo' && !NET.testing ? 'Room testing is off' : 'Jump · ' + Math.round(to.x) + ' / ' + Math.round(to.y)
+        ? NET.role !== 'solo' && !NET.testing
+          ? 'Room testing is off'
+          : 'Jump · ' + Math.round(to.x) + ' / ' + Math.round(to.y)
         : s.name + (s.waypoint ? ' · click to travel' : '');
       tip.style.left = Math.max(0, Math.min(e.clientX - r.left + 14, r.width - tip.offsetWidth - 9)) + 'px';
       tip.style.top = Math.max(0, Math.min(e.clientY - r.top + 12, r.height - tip.offsetHeight - 9)) + 'px';
@@ -207,13 +332,17 @@ export function mountAtlas(el, travel) {
     if (!d || d.moved || e.button !== 0) return;
     if (d.jump && atlas.scale > 0) return jumpTo(placeAt(e, c, atlas));
     const s = under(e);
-    if (s?.task)
+    if (s?.ferry) {
+      showTarget(null, pin);
+      pin.at = s.ferry;
+      moved = true;
+    } else if (s?.task)
       showTarget(
         records().find((r) => r.q.id === s.task),
         pin,
       );
     else if (s?.waypoint) travel(s.waypoint);
-    else
+    else if (!atlas.shores || validAtlasPoint(placeAt(e, c, atlas)))
       pin.at =
         pin.at && Math.hypot(pin.at.x - placeAt(e, c, atlas).x, groundY(pin.at.y) - placeAt(e, c, atlas).y) < 400
           ? null

@@ -46,6 +46,9 @@ import { classOf } from '../player/origins.js';
 export const frontSettings = {
   quality: 'auto',
   cameraZoom: 1.18,
+  edgeScroll:true,
+  panSpeed:760,
+  crossings:true,
   cycle: true,
   master: 1, // the sound channels (audio/audio.js)
   music: 0.38,
@@ -106,6 +109,9 @@ function optionsHtml() {
     '<h3>Interface</h3>' +
     slider('Minimap', 'mapSize', 150, 620, 10) +
     slider('Zoom', 'cameraZoom', 0.8, 1.7, 0.02) +
+    toggle('edgeScroll','Pan at screen edges') +
+    toggle('crossings','Ferry animation') +
+    slider('Pan speed','panSpeed',300,1600,20) +
     '</div><div><h3>Graphics</h3><label>Quality <select data-setting="quality">' +
     ['auto', 'low', 'high']
       .map((q) => '<option ' + (q === frontSettings.quality ? 'selected' : '') + '>' + q + '</option>')
@@ -130,7 +136,7 @@ function optionsHtml() {
     '</div></div>'
   );
 }
-const formatValue = (k, v) => (k === 'mapSize' ? v + ' px' : Math.round(v * 100) + '%');
+const formatValue = (k, v) => (k === 'mapSize' ? v + ' px' : k === 'panSpeed' ? v + ' px/s' : Math.round(v * 100) + '%');
 export function openFrontPanel(tab) {
   if (
     !state.started ||
@@ -183,7 +189,7 @@ export function renderFrontPanel() {
   if (frontTab === 'map')
     el.innerHTML =
       '<div id="atlas"><canvas></canvas><div class="mapTip"></div><button class="mapReset" title="Zoom out to the continent">Full map</button></div>' +
-      `<p><b>Wheel</b> zooms, drag pans, click to pin. <span style="color:#8dffe0">◆</span> a waypoint: click to travel when you are safe (attune them with E first) · <span style="color:#ffd23c">! ?</span> quests · numbered markers show your objectives. Click one to track it · <span style="color:#ffd477">◈</span> shops and <span style="color:#d8ccff">✦</span> priests when you zoom in · <span style="color:#ff9a3c">●</span> rare beasts you have heard of.</p>`;
+      `<p><b>Wheel</b> zooms. Drag or hover at an edge to pan. Click to pin. <span style="color:#8dffe0">◆</span> a waypoint: click to travel when you are safe (attune them with E first) · <span style="color:#ffd23c">! ?</span> quests · numbered markers show your objectives. Click one to track it · <span style="color:#ffd477">◈</span> shops and <span style="color:#d8ccff">✦</span> priests when you zoom in · <span style="color:#ff9a3c">●</span> rare beasts you have heard of.</p>`;
   if (frontTab === 'map')
     el.innerHTML +=
       '<div class="atlasLog">' +
@@ -280,7 +286,7 @@ export function setupFrontierPanel() {
   applyResolution(frontSettings.quality);
   frontPanel.id = 'frontPanel';
   frontPanel.innerHTML =
-    '<section class="panel"><header><div><div class="kicker">LIVING WORLD</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · M</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="spells">Spells · P</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
+    '<section class="panel"><header><div><div class="kicker">EMBERFALL</div><h2 id="frontTitle"></h2></div><button data-close="1">CLOSE · ESC</button></header><nav><button data-tab="map">Atlas · M</button><button data-tab="quests">Quests · Q</button><button data-tab="forge">Forge · F</button><button data-tab="spells">Spells · P</button><button data-tab="guide">Guide · H</button><button data-tab="settings">Options · O</button></nav><div id="frontContent"></div></section>';
   document.body.append(frontPanel);
   frontPanel.addEventListener('click', (e) => {
     const b = e.target.closest('button');

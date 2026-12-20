@@ -8,14 +8,15 @@ import { chooseBoon } from '../encounters/boons.js';
 import { emit, toast } from './events.js';
 import { mouseWorld, bag, curSlot, localSlot, player, state } from './state.js';
 import { frontAction } from '../items/forge.js';
-import { equipRelic, usePotion } from '../items/gear.js';
+import { equipRelic, removeCloak, usePotion } from '../items/gear.js';
 import { buyOffer, closeShop } from '../items/shop.js';
 import { interact } from '../player/interact.js';
 import { chooseMount, toggleMount } from '../player/mounts.js';
 import { dash } from '../player/movement.js';
+import { jump } from '../player/jump.js';
 import { chooseOrigin } from '../player/origins.js';
 import { closeTalents, openTalents } from '../player/progress.js';
-import { learnTalent, resetTalents } from '../player/talents.js';
+import { learnTalent, refundTalent, resetTalents } from '../player/talents.js';
 import { debugStrike, toggleGodMode } from '../player/cheats.js';
 import { cast, castSlot } from '../player/spells.js';
 import { ultimate } from '../player/ultimates.js';
@@ -53,6 +54,9 @@ function applyAction(a) {
       if (a.aim) player.face = Math.atan2(a.aim.y - player.y, a.aim.x - player.x);
       cast();
       break;
+    case 'jump':
+      jump();
+      break;
     case 'dash':
       dash(a.allowSkip !== false);
       break;
@@ -64,6 +68,9 @@ function applyAction(a) {
       break;
     case 'moveTo':
       state.moveTarget = a.x == null ? null : { x: a.x, y: a.y };
+      break;
+    case 'removeCloak':
+      removeCloak();
       break;
     case 'equip':
       if (!state.dead && !state.won) equipRelic(a.index);
@@ -94,6 +101,9 @@ function applyAction(a) {
       break;
     case 'godMode':
       toggleGodMode();
+      break;
+    case 'refundTalent':
+      refundTalent(a.id);
       break;
     case 'resetTalents':
       resetTalents();

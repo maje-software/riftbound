@@ -1,5 +1,6 @@
 // Display-only inertia, anatomical posture and leg chains, sampled independently for each on-screen actor.
 import { supportHeight } from '../core/projection.js';
+import { JUMP_TIME } from '../world/air.js';
 const memory = new WeakMap();
 const sat = (x) => Math.max(0, Math.min(1, x));
 const clip = (x, r) => Math.max(-r, Math.min(r, x));
@@ -122,10 +123,28 @@ export function balance(a, t, r, m, dead, portrait) {
   r.y += r.dash * 4 - r.stagger * 3.6;
   r.freeX -= r.dash * 7 * r.dx;
   r.freeY -= flight * 3 + recoil * 4 + r.stagger * 6;
+  // Load the legs asymmetrically, pull both knees in for a tuck, then reach for the next foothold.
+  const q = portrait || dead ? 0 : sat((a.jumpT || 0) / JUMP_TIME);
+  r.spring = q ? Math.sin(Math.PI * q) : 0;
+  r.tuck = a.flipAt && q ? Math.sin(Math.PI * sat((a.jumpT - a.flipAt) / (JUMP_TIME - a.flipAt))) : 0;
+  const impact = dead || portrait ? 0 : Math.sin(Math.PI * sat((a.landT || 0) / 0.19));
+  if (r.spring || impact) {
+    const open = r.spring * (1 - r.tuck);
+    r.run *= 1 - smooth(q / 0.18);
+    r.y += impact * 6.2 - r.spring * 2.7;
+    r.wind += r.spring * 0.33;
+    r.lean += impact * 0.27 + r.tuck * 0.47 + r.spring * (q - 0.54) * 0.52;
+    r.freeX -= open * 12 - r.tuck * 11;
+    r.freeY -= open * (10 + q * 7) - r.tuck * 9;
+    r.lift -= 8 * open - 4 * r.tuck;
+    r.look += (0.49 - q) * r.spring;
+    r.angle -= open * 0.48;
+  }
   if (falling) {
     r.freeX = mix(r.freeX, -17 + Math.sin(t * 16) * 3, falling);
     r.freeY = mix(r.freeY, -22 + Math.cos(t * 17) * 6, falling);
     r.lift = mix(r.lift, -17 + Math.sin(t * 19) * 4, falling);
+    r.lean += falling * (0.11 + Math.sin(t * 10) * 0.15);
     r.reach = mix(r.reach, 14, falling);
     r.angle = mix(r.angle, -0.31 + 0.25 * Math.sin(t * 9), falling);
   }
@@ -156,17 +175,19 @@ export function legChain(v, s) {
   const stride = run * (planted ? heel : -15 * Math.cos(Math.PI * u));
   const stance = (a.mount ? 13.5 : fem ? 6.55 : 9.1) + r.stance - turn * 1.4 + r.spread - run * 4 * Math.abs(r.dx);
   const tuck =
+    r.spring * (6.2 + 3.4 * s) + 7.4 * r.tuck +
     r.flight * (4 + Math.sin(v.t * 2.9) * 1.2 + s * 2) + r.fall * (5 + s * Math.cos(v.t * 12) * 5) + (a.mount ? 3.5 : 0);
   const dx =
     s * stance +
     (stride + 10 * r.dash * s) * r.dx +
     (fem ? 1 - run : 0) -
     tuck * 0.78 * r.flight +
-    s * r.fall * 6 +
+    r.spring * (6 * s - 5) + r.tuck * 8 +
+    s * r.fall * (7 + 2 * Math.sin(11 * v.t)) +
     r.stagger * 3;
   const forward = stride * r.dy * 0.57 + s * 2.3 * run * Math.abs(r.dx);
   let grade = 0;
-  if (!a.alt && !a.mount && !r.fall && Number.isFinite(a.x + a.y + a.z)) {
+  if (!a.alt && !a.mount && !r.fall && !r.spring && Number.isFinite(a.x + a.y + a.z)) {
     const z = supportHeight({ x: a.x + dx * r.dir, y: a.y + forward, surfaceId: a.surfaceId });
     // Boots must never snap down onto the floor below a bridge or into a chasm at a ledge.
     if (Math.abs(a.z - z) < 11) grade = clip((a.z - z) / v.height, 5.5);

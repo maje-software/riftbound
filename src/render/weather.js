@@ -3,11 +3,12 @@ import { hour, sunlight } from '../world/day.js';
 // What each biome's weather is made of (0..1). Ids: world/regions.js.
 import { playSfx } from '../audio/audio.js';
 import { pocketAt } from '../core/constants.js';
+import { field, flake } from './drift.js';
 import { hash2 } from '../core/math.js';
 import { player, state } from '../core/state.js';
 import { worldBloodAmount } from '../encounters/blood.js';
 import { fights } from '../encounters/fights.js';
-import { H, W, cam, ctx } from './canvas.js';
+import { H, W, ctx } from './canvas.js';
 import { terrainCanvas } from './ground.js';
 import { frontSettings } from '../ui/frontierPanel.js';
 import { onGround } from '../world/layers.js';
@@ -77,10 +78,6 @@ export function updateWeather(dt) {
     thunderIn = 0.15 + Math.random() * 0.7; // light first, then the sound
   }
 }
-// Position of particle i on one axis: moves with time, stays put in the world, wraps around the screen.
-function wrap(i, step, drift, size, camera) {
-  return ((((i * step + drift - camera) % size) + size) % size) - 30;
-}
 let cloud = null,
   powder = null;
 function makeCloud() {
@@ -116,10 +113,11 @@ function movingBanks(amount, mist) {
   powder ??= makePowder();
   const t = state.time;
   ctx.globalAlpha = amount * (mist ? 0.39 : 0.36);
+  const w = mist ? 993 : 831,
+    h = mist ? 178 : 491;
+  const paint = (x, y) => ctx.drawImage(mist ? powder : cloud, x - w / 2, y - h / 2, w, h);
   for (let i = 0; i < (mist ? 7 : 3); i++) {
-    const x = wrap(i, 773, t * (mist ? 13 : -14), W + 1360, cam.x) - 597;
-    const y = wrap(i, 401, t * 4 + Math.sin(t * 0.27 + i) * 31, H + 650, cam.y) - 280;
-    ctx.drawImage(mist ? powder : cloud, x, y, mist ? 993 : 831, mist ? 178 : 491);
+    field(i * 773 + t * (mist ? 13 : -14), i * 401 + t * 4 + Math.sin(t * 0.27 + i) * 31, 0.94, 2680, 1460, w / 2, h / 2, paint);
   }
 }
 function drawRain(amount, color) {
@@ -136,12 +134,11 @@ function drawRain(amount, color) {
     ctx.globalAlpha = alpha * Math.min(1, amount * 1.4);
     ctx.lineWidth = width;
     ctx.beginPath();
-    for (let i = 0; i < count * amount; i++) {
-      const x = wrap(i, 167, -t * fall * 0.3, W + 60, cam.x),
-        y = wrap(i, 113 + (i % 7) * 9, t * fall, H + 60, cam.y);
+    const streak = (x, y) => {
       ctx.moveTo(x, y);
       ctx.lineTo(x - length * 0.3, y + length);
-    }
+    };
+    for (let i = 0; i < count * amount; i++) flake(i, 167, 113 + (i % 7) * 9, -t * fall * 0.3, t * fall, streak);
     ctx.stroke();
   }
   // Splashes on the ground.
@@ -150,11 +147,11 @@ function drawRain(amount, color) {
   ctx.beginPath();
   for (let i = 0; i < 34 * amount; i++) {
     const life = (t * 1.9 + i * 0.37) % 1,
-      beat = Math.floor(t * 1.9 + i * 0.37),
-      x = wrap(i, 211, beat * 37, W + 60, cam.x),
-      y = wrap(i, 149, beat * 53, H + 60, cam.y);
-    ctx.moveTo(x + 2 + life * 6, y);
-    ctx.ellipse(x, y, 2 + life * 6, 1 + life * 2.4, 0, 0, 6.283);
+      beat = Math.floor(t * 1.9 + i * 0.37);
+    flake(i, 211, 149, beat * 37, beat * 53, (x, y) => {
+      ctx.moveTo(x + 2 + life * 6, y);
+      ctx.ellipse(x, y, 2 + life * 6, 1 + life * 2.4, 0, 0, 6.283);
+    });
   }
   ctx.stroke();
 }
@@ -165,14 +162,14 @@ function drawSnow(amount, color) {
   ctx.lineWidth = 0.7;
   for (let i = 0; i < 95 * amount; i++) {
     const near = i % 3 === 0,
-      r = near ? 3 : 1.7,
-      x = wrap(i, 173, Math.sin(t * 0.7 + i) * 24 - t * 12, W + 60, cam.x),
-      y = wrap(i, 131, t * (near ? 46 : 30), H + 60, cam.y);
+      r = near ? 3 : 1.7;
     ctx.globalAlpha = near ? 0.9 : 0.7;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, 6.283);
-    ctx.fill();
-    ctx.stroke(); // a thin blue rim keeps flakes visible on white ground
+    flake(i, 173, 131, Math.sin(t * 0.7 + i) * 24 - t * 12, t * (near ? 46 : 30), (x, y) => {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, 6.283);
+      ctx.fill();
+      ctx.stroke();
+    });
   }
 }
 // Added on top of the falling snow: driving flakes in a hard wind and gusts of powder. Thin enough to keep attacks visible.
@@ -184,12 +181,8 @@ function drawBlizzard(amount, color) {
   ctx.fillRect(0, 0, W, H);
   ctx.globalAlpha = amount * 0.7;
   for (let i = 0; i < 5; i++)
-    ctx.drawImage(
-      powder,
-      wrap(i, 730, -t * (330 + i * 45), W + 1100, cam.x) - 900,
-      wrap(i, 410, t * 70, H + 500, cam.y) - 300,
-      950,
-      300,
+    field(i * 730 - t * (330 + i * 45), i * 410 + t * 70, 1, 2500, 1320, 475, 150, (x, y) =>
+      ctx.drawImage(powder, x - 475, y - 150, 950, 300),
     );
   ctx.lineCap = 'round';
   // Far and near flakes as short streaks: a blue edge first, then the white flake on it.
@@ -198,12 +191,13 @@ function drawBlizzard(amount, color) {
     [150, 680, 300, 3.6, 0.028],
   ]) {
     ctx.beginPath();
-    for (let i = 0; i < count * amount; i++) {
-      const speed = 1 + (i % 5) * 0.08,
-        x = wrap(i, 197, -t * wind * speed, W + 80, cam.x),
-        y = wrap(i, 139 + (i % 7) * 11, t * fall * speed + Math.sin(t * 1.3 + i) * 18, H + 80, cam.y);
+    const streak = (x, y) => {
       ctx.moveTo(x, y);
       ctx.lineTo(x + wind * length, y - fall * length);
+    };
+    for (let i = 0; i < count * amount; i++) {
+      const speed = 1 + (i % 5) * 0.08;
+      flake(i, 197, 139 + (i % 7) * 11, -t * wind * speed, t * fall * speed + Math.sin(t * 1.3 + i) * 18, streak);
     }
     ctx.globalAlpha = amount * 0.55;
     ctx.strokeStyle = '#7d90b3';
@@ -222,15 +216,12 @@ function drawDrift(amount, color, count, vx, vy, size, glow) {
     const alpha = (glow ? 0.35 + 0.35 * Math.sin(t * 2 + i) : 0.4) * Math.min(1, amount * 1.5);
     if (alpha < 0.03) continue;
     ctx.globalAlpha = alpha;
-    ctx.beginPath();
-    ctx.arc(
-      wrap(i, 167, t * vx * (0.6 + (i % 5) * 0.2) + Math.sin(t + i) * 14, W + 60, cam.x),
-      wrap(i, 113, t * vy * (0.6 + (i % 4) * 0.25), H + 60, cam.y),
-      i % 5 === 0 ? size * 1.8 : size,
-      0,
-      6.283,
-    );
-    ctx.fill();
+    const u = t * (0.6 + (i % 5) * 0.2);
+    flake(i, 167, 113, u * vx + Math.sin(t + i) * 14, t * vy * (0.6 + (i % 4) * 0.25), (x, y) => {
+      ctx.beginPath();
+      ctx.arc(x, y, i % 5 === 0 ? size * 1.8 : size, 0, 6.283);
+      ctx.fill();
+    });
   }
 }
 // Drawn over the world and under the interface, in screen coordinates.

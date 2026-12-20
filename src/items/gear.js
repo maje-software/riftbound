@@ -24,6 +24,7 @@ export const equipmentBases = [
   { equipSlot: 'legs', name: 'Gravewalker Greaves', icon: '♟', stats: { vitality: 8, attack: 3 } },
   { equipSlot: 'offhand', name: 'Obsidian Heart', icon: '◆', stats: { vitality: 10, attack: 4 } },
   { equipSlot: 'mainhand', name: 'Voidforged Hellfrost', icon: '⚔', stats: { vitality: 3, attack: 12 } },
+  { equipSlot: 'cloak', name: 'Starweave Cloak', icon: '◈', stats: { vitality: 5, haste: 2 } },
 ];
 function makeRelic(base, rarity) {
   const mult = { Common: 1, Rare: 1.5, Epic: 2.1, Legendary: 3 }[rarity];
@@ -66,22 +67,37 @@ export function equipRelic(i) {
   if (it.order && it.order !== player.classId) return toast('WRONG ARMOUR CLASS');
   if (it.bound && it.bound !== player.classId) return toast('REQUIRES ' + it.bound.toUpperCase());
   const old = gear[it.equipSlot];
-  const da = (it.stats?.attack || 0) - (old?.stats?.attack || 0),
-    dv = (it.stats?.vitality || 0) - (old?.stats?.vitality || 0);
+  replaceGear(it.equipSlot, it);
+  if (old) bag.splice(i, 1, { ...old, equipSlot: it.equipSlot, rarity: old.rarity || 'Common' });
+  else bag.splice(i, 1);
+  notifyKit('EQUIPPED · ' + it.name);
+}
+// The empty slot stays empty on the host, joining guests and restored campaigns.
+export function removeCloak() {
+  const it = gear.cloak;
+  if (!it || state.dead || state.downed || state.won) return;
+  replaceGear('cloak', null);
+  bag.push({ ...it, equipSlot: 'cloak' });
+  notifyKit('IN YOUR BAG · ' + it.name);
+}
+function replaceGear(slot, it) {
+  const old = gear[slot];
+  const da = (it?.stats?.attack || 0) - (old?.stats?.attack || 0),
+    dv = (it?.stats?.vitality || 0) - (old?.stats?.vitality || 0);
   player.shotDamage = Math.max(1, player.shotDamage + da);
   player.max = Math.max(1, player.max + dv);
   player.hp = clamp(player.hp, 0, player.max);
-  gear[it.equipSlot] = it;
-  if (it.equipSlot === 'mainhand' && player.awakeCasts) player.awakeCasts = 0;
+  gear[slot] = it;
+  if (slot === 'mainhand' && player.awakeCasts) player.awakeCasts = 0;
   applyTalents(); // health talents count a share of the new max health
   refreshAppearance();
-  if (old) bag.splice(i, 1, { ...old, equipSlot: it.equipSlot, rarity: old.rarity || 'Common' });
-  else bag.splice(i, 1);
+}
+function notifyKit(message) {
   uiChanged('hideTooltip');
   uiChanged('gear');
   uiChanged('bag');
   gameSfx('loot');
-  toast('EQUIPPED · ' + it.name);
+  toast(message);
 }
 const namedRelics = {
   horror: {
@@ -92,7 +108,7 @@ const namedRelics = {
     rarity: 'Rare',
   },
   blood: {
-    equipSlot: 'chest',
+    equipSlot: 'cloak',
     name: 'Amathis’s Crimson Mantle',
     icon: '⬟',
     stats: { vitality: 18, attack: 8, defense: 7 },

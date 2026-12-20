@@ -353,6 +353,12 @@ function shimmer(g, art, t) {
     glow(g, x, y, 38 + 4 * Math.sin(t * 7 + x), 39 + 3 * Math.cos(t * 8 + y), color);
 }
 const cache = new Map();
+// The falling silhouette goes behind the actual foreground lip, including slopes on a tilted plateau.
+export function chasmOutline(x, y) {
+  for (const [c, art] of cache) {
+    if (Math.abs(c.x - x) <= c.rx && Math.abs(c.y - y) <= c.ry + 50) return art.path;
+  }
+}
 export function drawChasms() {
   for (const c of chasms) {
     if (c.x + c.rx + 100 < cam.x || c.x - c.rx - 100 > cam.x + W || c.y + c.ry + 205 < cam.y || c.y - c.ry - 500 > cam.y + H)

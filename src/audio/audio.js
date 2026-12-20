@@ -3,7 +3,8 @@ import {breakers} from './surf.js';
 import { garden, evening } from './evening.js';
 import { prettyKey } from '../ui/bindings.js';
 import { playFoley, prepareFoley } from './foley.js';
-import { player, state, localSlot } from '../core/state.js';
+import { player, state, localSlot, slotById } from '../core/state.js';
+import { descentCue } from './descent.js';
 import { blood } from '../encounters/blood.js';
 import { dungeon, dungeonInside } from '../encounters/dungeon.js';
 import { encounterActive } from '../encounters/rules.js';
@@ -198,10 +199,12 @@ export function playSfx(k, e = {}) {
   const remote = e.pid != null && e.pid !== localSlot?.id;
   if (playFoley(audio, k, e, localSlot?.avatar || player, 40 - voices, remote)) return;
   switch (k) {
+    case 'springOff':
+    case 'touchdown':
+    case 'abyssFloor':
+    case 'abyssCatch':
     case 'abyssFall':
-      noise(1.06, 0.16, 670);
-      tone(445, 48, 1.08, 0.082, 'sine');
-      tone(171, 32, 0.87, 0.092, 'triangle', 'fx', 0.16);
+      descentCue(audio, k, slotById(e.pid)?.avatar || player, e.pid, remote);
       break;
     case 'bell0':
     case 'bell1':

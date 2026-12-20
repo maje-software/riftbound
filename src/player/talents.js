@@ -61,6 +61,34 @@ export function learnTalent(id) {
   uiChanged('talents');
   uiChanged('skills');
 }
+// A later tier cannot pay for its own prerequisites. Count only ranks in earlier tiers
+// and check every occupied tier, including the one above an untouched intermediate row.
+export function refundBlock(x, a = player) {
+  const tr = myTrees(a).find((tree) => tree.id === x.tree);
+  if (!tr || !rankOf(x.id, a)) return 'Not learned';
+  let below = 0;
+  for (const [tier, row] of tr.tiers.entries()) {
+    const used = row.reduce((n, node) => n + rankOf(node.id, a) - Number(node.id === x.id), 0);
+    const need = tier * TIER_POINTS;
+    if (used && below < need) return `Tier ${tier + 1} needs ${need} points in earlier tiers. Refund a higher tier first`;
+    below += used;
+  }
+  return '';
+}
+export function refundTalent(id) {
+  if (typeof id !== 'string' || state.dead || state.downed || state.won) return;
+  const x = myTrees().flatMap((tr) => tr.talents).find((node) => node.id === id);
+  if (!x || !rankOf(x.id)) return;
+  if (state.time - (player.foughtAt ?? -99) < 6 || encounterActive()) return toast('LEAVE COMBAT TO REFUND TALENTS');
+  const why = refundBlock(x);
+  if (why) return toast(why);
+  const ranks = ranksOf();
+  if (--ranks[id] === 0) delete ranks[id];
+  applyTalents();
+  toast(`${x.name.toUpperCase()} ${rankOf(id)} / ${x.ranks} · 1 POINT RETURNED`);
+  uiChanged('talents');
+  uiChanged('skills');
+}
 // A free reset, but not in the middle of a fight.
 export function resetTalents() {
   if (state.dead) return;

@@ -63,6 +63,34 @@ function spentAt(id) {
 }
 const article = (title, text, extra = '') => `<article><div><b>${title}</b><p>${text}</p></div>${extra}</article>`;
 const PAGES = {
+  emberfall: [
+    'Emberfall',
+    () =>
+      article(
+        'The three brands of Blackwake',
+        'Ride the Rootwell lift to the Copper Steps and head south. The three shrines outside Blackwake Hold are guarded. Claim each brand and bring them back to the gate for your own Blackwake Shroud.',
+      ) +
+      article(
+        'Two bells before the fire',
+        'Look for triangles on the atlas near the Drowned Hollow and Pale Exile waystones. The bells of Gloamglass Hollow and Mirrorfrost Vault teach you how to survive the dragon’s attacks. You can enter the Kiln without them.',
+      ) +
+      article(
+        'Vaelrath, the Last Furnace',
+        'Travel to the Crimson-Frost Abyss waystone and look northeast for the Kiln of Kings. Watch the floor as well as the dragon. Your first victory earns the Wyrmheart Mantle.',
+      ) +
+      article(
+        'Crossing the sea',
+        `Open the atlas with ${key('m')} to see both shores, then board the Sunfin at Saltwind or Bellhaven. Move your pointer to the screen edge to scout. Press ${key(' ')} to return to your hero.`,
+      ) +
+      article(
+        'Jumping and flight',
+        `Tap ${key(' ')} to jump. Tap twice for a flipping dash, or press ${key('shift')} while moving. With wings, hold ${key(' ')} to stay aloft. If you let go above a pit, make for the nearest bank before you drop.`,
+      ) +
+      article(
+        'Heroes and equipment',
+        `Warriors can press ${key('5')} to rush the nearest reachable enemy. Open ${key('c')} and select Turn to inspect your cloak. Right-click the slot to take it off. Right-click a talent in ${key('t')} to refund one rank outside combat.`,
+      ),
+  ],
   frostfall: [
     'Chasms',
     () =>
@@ -139,6 +167,10 @@ const PAGES = {
         'Varric puts down gold rings. Hold them together until they light up. The Sister numbers her bells in order. Touch each one. For the Regent, leave the centre and spread out. Breaking a seal exposes the boss for 4.5 seconds. If time runs out, move away from the pools.',
       ) +
       article(
+        'Cloaks · ' + key('c'),
+        'Select Turn to inspect the back of your hero. Click the cloak slot to browse your bag or right-click it to take off your cloak. Smiths sell a blue Stormwatch Cloak.',
+      ) +
+      article(
         'Class gear',
         'Warriors favour strength. Agility suits rangers and shadowstalkers. Mages and necromancers use intellect. Hemomancers favour spirit. Each point of the primary stat adds 1% damage. Spirit adds 2% healing. Haste and crit cap at 65%, lifesteal at 25% and equipment reduction at 75%.',
       ) +
@@ -162,7 +194,7 @@ const PAGES = {
       ) +
       article(
         'Talents · ' + key('t'),
-        'You start with one point and earn one per level. Your class has three trees, one for each spec. A tree opens a new row for every 5 points you put in it, and its last talent needs 30. Talents improve your abilities, give each ability one of two final branches, or make you tougher, faster and deadlier. The tree with the most points determines your specialisation ability. Ties favour the leftmost tree. Reset out of combat for free.',
+        'You start with one point and earn one per level. Your class has three trees, one for each spec. A tree opens a new row for every 5 points you put in it, and its last talent needs 30. Talents improve your abilities, give each ability one of two final branches, or make you tougher, faster and deadlier. The tree with the most points determines your specialisation ability. Ties favour the leftmost tree. Outside combat, right-click a talent to refund one rank or reset all three trees for free. Keep enough points in earlier rows to unlock your remaining talents.',
       ) +
       article(
         'Hearthmere expeditions',
@@ -420,7 +452,8 @@ const PAGES = {
         [keys(['1', '2', '3', '4', '5']), 'Abilities'],
         [keys(['v', 'u', 'tab']), 'Specialisation · Ultimate · Cycle healing target'],
         [key('x'), 'Use a Legendary weapon attack'],
-        [key(' '), 'Tap to dash or return the camera. Hold for low flight with wings. Release to land. Spread wings quickly to recover from a fall.'],
+        [key(' '), 'Jump or return the scouting camera. Double-tap to dash with a flip. With wings, hold to fly or catch a fall at a ledge. Land on solid ground. Letting go above a chasm can be fatal.'],
+        [key('shift'), 'Dash in your movement direction. Dash early in a jump to turn a backflip.'],
         [key('6'), 'Hold to climb through the cloud deck into Skyreach. Keep flying or release above an island to land.'],
         [key('e'), 'Talk, take, open, enter'],
         [key('z'), 'Mount'],
@@ -458,7 +491,7 @@ const PAGES = {
     },
   ],
 };
-let page = 'frostfall';
+let page = 'emberfall';
 export const setGuidePage = (p) => PAGES[p] && (page = p);
 export const guideHtml = () =>
   state.started || page

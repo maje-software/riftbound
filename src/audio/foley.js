@@ -22,6 +22,7 @@ const aliases = {
   raise: 'raise',
   wave: 'banner',
   dash: 'dash',
+  ram: 'ram',
   void: 'blink',
   slam: 'quake',
   hurt: 'hurt',
@@ -35,6 +36,9 @@ const aliases = {
   icegrind: 'grind',
   chain: 'chain',
   roar: 'roar',
+  wyrmRoar: 'wyrmRoar',
+  wyrmFire: 'wyrmFire',
+  wyrmDeath: 'wyrmDeath',
   bearRoar: 'bear',
   spiritRoar: 'spirit',
 };
@@ -540,9 +544,23 @@ function sample(ac, key) {
       debris(0.029, 8, 0.82, 0.49, 0.27);
       break;
     case 'rush':
-      swoosh(0, 0.61, 1, 0.31);
-      ring(0.09, 453, 0.34, 0.48);
-      wood(0.12, 0.76, 0.59);
+      // Boots plant, the brass shield growls, then a slipstream rises behind the rim.
+      thud(0, 0.94, 0.51);
+      ring(0.012, 367, 0.21, 0.41);
+      air(0.026, 0.34, 155, 1460, 1.34, 0.1, 1.56);
+      mode(0.026, 0.25, 93, 196, 0.28, 0.068, 3.6);
+      swoosh(0.077, 0.89, 0.67, 0.27);
+      sparks(0.065, 0.19, 0.3, 8);
+      break;
+    case 'ram':
+      // Fire and bronze arrive on the actual impact tick even for a point-blank rush.
+      thud(0, 0.79, 1.15);
+      air(0.002, 0.12, 4600, 303, 0.86, 0.001, 0.98);
+      mode(0.009, 0.45, 127, 38, 0.66, 0.003, 5.8);
+      ring(0.011, 244, 0.57, 0.77);
+      ring(0.022, 688, 0.34, 0.28);
+      debris(0.024, 7, 1.31, 0.34, 0.24);
+      sparks(0.04, 0.27, 0.38, 13);
       break;
     case 'rain':
       string(0);
@@ -672,6 +690,24 @@ function sample(ac, key) {
       air(0, 0.19, 1790, 381, 1.32, 0.039);
       debris(0.036, 4, 1.4, 0.43, 0.114, true);
       break;
+    case 'wyrmRoar':
+      // A pair of staggered throats against pitched stone reflections.
+      thud(0, 0.57, 0.6);
+      roar(0.04, 0.62, 1.08, 1.52);
+      roar(0.19, 1.23, 0.48, 1.28);
+      ring(0.29, 179, 1.43, 0.37);
+      break;
+    case 'wyrmFire':
+      air(0, 0.71, 139, 1920, 1.89, 0.05, 1.27);
+      roar(0.036, 0.75, 0.82, 0.48);
+      sparks(0.08, 0.68, 0.87);
+      break;
+    case 'wyrmDeath':
+      roar(0, 0.73, 1.07, 1.05);
+      mode(0.16, 1.31, 169, 43, 0.63, 0.12, 1.4);
+      debris(0.61, 16, 0.64, 0.65, 0.49, true);
+      thud(1.01, 0.54, 1);
+      break;
     case 'roar':
     case 'bear':
     case 'spirit':
@@ -791,7 +827,7 @@ export function prepareFoley(audio, classId) {
     'enemyAttack.beast',
   ];
   if (weapon === 'bow') keys.unshift('draw');
-  if (weapon === 'sword') keys.push('finish.sword');
+  if (weapon === 'sword') keys.push('finish.sword', 'ram');
   for (let slot = 1; slot <= 7; slot++) keys.push(cue('cast', { classId, slot }));
   let attempts = 80;
   function prepare(deadline) {

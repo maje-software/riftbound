@@ -239,3 +239,9 @@ function goodFrame() {
   else knocking = false;
 }
 if (GECKO) tend(canvas, display);
+
+// Use a private target for a synchronous sprite pass, restoring the world context even if a draw fails.
+export function onSurface(g,draw) {
+  const original = ctx;
+  try {ctx=g;draw()} finally {ctx=original}
+}

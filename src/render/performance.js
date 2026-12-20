@@ -6,7 +6,16 @@ export function receiveCast(e) {
   if (!Number.isInteger(e.slot) || e.name === 'release') return;
   const a = slotById(e.pid)?.avatar;
   if (!a) return;
-  acts.set(a, { at: state.time, slot: e.slot, aim: e.aim, weapon: e.weapon, finisher: e.finisher, close: e.close, tp: a.tp });
+  acts.set(a, {
+    at: state.time,
+    slot: e.slot,
+    aim: e.aim,
+    impact: e.impact,
+    weapon: e.weapon,
+    finisher: e.finisher,
+    close: e.close,
+    tp: a.tp,
+  });
 }
 export function castPose(actor, t) {
   const p = acts.get(actor);

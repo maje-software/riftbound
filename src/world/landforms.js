@@ -68,6 +68,7 @@ function interior(x, y, z) {
   const dx = x - W;
   let floor;
   if (dx < 4850) {
+    if (y > 17200 && y < 24000 && dx > 450 && dx < 4290) return 28;
     if (y < 1800) floor = 12 + 78 * smooth(1750, 2540, dx);
     else if (y < 5900) floor = 12 + 46 * smooth(1480, 2030, dx) + 47 * smooth(2620, 3160, dx);
     else if (y < 11100) floor = 12 + 39 * smooth(0, 640, 10050 - y) + 54 * smooth(0, 485, 8760 - y);
@@ -268,6 +269,7 @@ export function landZ(x, y) {
 const names = {
   verdant: 'Root stair',
   belfry: 'Bell walk',
+  aerie: 'Basalt chamber',
   mine: 'Foundry ramp',
   maw: 'Choir ascent',
   warren: 'Burrow',

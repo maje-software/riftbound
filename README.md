@@ -1,4 +1,4 @@
-# Riftbound · Living World
+# Riftbound · Emberfall
 
 A browser action RPG for one to four players. Start solo or use Host Game to open a room for friends. Guests enter the five-letter code, select a hero and join the host’s world. The host keeps the campaign save. Guest characters can reconnect to their live seats. To continue in a later room, use the same browsers, site address and host. The guest can also export a solo copy in Options.
 
@@ -7,6 +7,17 @@ A browser action RPG for one to four players. Start solo or use Host Game to ope
 For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `living-world-1`.
 
 For solo play, open `Riftbound-Living-World-Solo.html` in a desktop browser. The standalone file embeds the artwork, music and game code. It can run offline.
+
+## Emberfall · 2.5D
+
+Press **H** for the field guide. The brass dial follows the campaign clock. Move the pointer to a screen edge to scout, or press **M** for both shores. The atlas preserves fog independently on each continent. Adjust scrolling in **Options**. At Saltwind or Bellhaven, board the Sunfin to see the crossing.
+
+* **Underroads** — Ride the Rootwell lift and head south from the Copper Steps. In Blackwake Hold, claim the three guarded brands and return to the gate for a Blackwake Shroud. Each party member can claim a cloak.
+* **Bell caves** — Look for triangular cave signs near the Drowned Hollow and Pale Exile waystones. Gloamglass Hollow and Mirrorfrost Vault teach mechanics that will help in the Kiln of Kings, near the Crimson-Frost Abyss waystone. Defeating Vaelrath for the first time awards the Wyrmheart Mantle.
+* **Warrior** — Press **5** to charge the closest reachable enemy. An invalid target costs no energy. Use **C → Turn** to inspect a cloak. Right-click its slot to remove it. In **T**, right-click a learned talent to return one rank outside combat. Ranks needed to keep other talents unlocked cannot be removed.
+* **Flight** — Tap Space to jump or double-tap it to flip into a dash. With wings, keep Space down to fly low. Release over solid ground. A landing in the abyss kills your character. Hold **6** for Skyreach.
+
+Use the same client version for the host and every guest. The packaged standalone game is for solo play.
 
 ## Living World
 
@@ -110,7 +121,8 @@ Open the quest log and select an objective. The atlas shows numbered targets. Zo
 | Tab | Cycle the Hemomancer’s healing target |
 | I | Ignite wood |
 | E or Enter | Talk, gather, attune or interact |
-| Space | Return to hero while scouting, otherwise dash or hold to fly once unlocked |
+| Space | Return to hero while scouting, otherwise jump, double-tap to dash or hold for wing flight |
+| Shift | Dash, or turn a jump into a flip |
 | Shift + left click on either map | Debug teleport within your current chart |
 | Shift+M | Toggle full map reveal |
 | Z and R | Mount and potion |

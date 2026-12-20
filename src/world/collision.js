@@ -1,4 +1,5 @@
 // Solid objects grid, rock lookup, moving with collision.
+import { aerieWall } from './aerie.js';
 import {spanAt,upper,crossStep,riseAt} from './spans.js';
 import { inChasm } from './chasms.js';
 import { harbourWall, harbourGround, harbourPier } from './harbours.js';
@@ -61,17 +62,18 @@ export function onRock(x, y, r = player.r) {
 }
 let scarpsReady=false;
 export function openScarps(){scarpsReady=true;}
-export function collides(x, y, r, surfaceId = '') {
+export function collides(x, y, r, surfaceId = '', overGap = false) {
   if (harbourGround(x,y,r+260)) {
     if (harbourWall(x,y,r)) return true;
     if (harbourPier(x,y,r)) return false;
   }
-  if (inChasm(x, y, r) || (scarpsReady && rockFace(x, y, r)))return true;
+  if ((!overGap && inChasm(x, y, r)) || (scarpsReady && rockFace(x, y, r)))return true;
   const layer = layerOf(y);
   if (layer !== 'ground') return layer === 'sky' ? rimWall(x, groundY(y), r, true) || !islandAt(x, y, r) : !inCave(x, y, r);
   if (x < r || y < r || x > world.w - r || y > world.h - r) return true;
   if (x + r > OVERWORLD_WIDTH) {
     if (x > OVERWORLD_WIDTH + 4850) return tideWall(x, y, r);
+    if (y > 17200) return aerieWall(x, y, r);
     if (y > 14650) return warrenWall(x, y, r);
     if (y < 1800) return metalWall(x, y, r);
     if (y > 11500) return belfryWall(x, y, r);
@@ -133,7 +135,7 @@ export function tryMove(e, x, y) {
         id=crossStep(span,id,px,py,u,v,e.r||12);
         if(id===null)return 'bridge rail';
       }
-      if (!upper(id) && collides(u, v, e.r || 12)) return 'obstacle';
+      if (!upper(id) && collides(u, v, e.r || 12, '', e.jumpT > 0)) return 'obstacle';
       const next = terrainZ(u, v)+(upper(id)?riseAt(span,u):0);
       px=u;py=v;
       if (Math.abs(next - z) > MAX_STEP) return 'step';

@@ -1,4 +1,5 @@
 // Going down, revive, respawn, team wipe, resetting the world.
+import { denAt } from '../world/aerie.js';
 import { closeEnough } from '../combat/altitude.js';
 import { setSupport } from '../world/elevation.js';
 import { port } from '../world/tide.js';
@@ -84,6 +85,7 @@ export function returnStone() {
     belfry: belfryGate,
     warren: warrenGate,
     mine: hatch,
+    aerie: denAt(player.x, player.y)?.gate,
     maw: MAW_GATE,
   }[from];
   const pos = gate || { x: player.x, y: groundY(player.y) };
@@ -118,6 +120,8 @@ function resetPlayerAtSpawn() {
   player.y = home.y;
   setSupport(player);
   player.flying = false;
+  player.jumpT = player.flipAt = player.landT = 0;
+  player.fallLocked = false;
   player.fallT = player.edgeT = player.holdFly = player.airVX = player.airVY = player.bank = 0;
   player.landing = null;
   player.holdFly = 0;
@@ -184,6 +188,7 @@ export function endScreen() {
   state.deathSequence = true;
   state.dead = true;
   player.hp = 0;
+  player.jumpT = player.flipAt = player.landT = 0;
   player.dash = 0;
   clearControls();
   state.deathAge = 0;

@@ -1,4 +1,5 @@
 // How every boss and event is drawn: one line per fight, by the id used in encounters/fights.js.
+import { dragon, drawDens } from '../encounters/wyrm.draw.js';
 import { drawRoadFoe } from '../encounters/roadwatch.draw.js';
 import { tideMob } from '../encounters/tide.draw.js';
 import { drawBelfryGate, drawBellGuard } from '../encounters/belfry.draw.js';
@@ -23,6 +24,7 @@ let art = null; // filled on first use, because the drawing modules also import 
 export function encounterArt() {
   return (art ??= {
     tide: { mob: tideMob, reach: 200 },
+    wyrm: { ground: drawDens, mob: dragon, reach: 390 },
     mine: { ground: foundryGate, mob: clockmaker, reach: 230 },
     belfry: { ground: drawBelfryGate, mob: drawBellGuard, reach: 230 },
     warren: { ground: drawWarrenGate, mob: drawLanternling, reach: 230 },

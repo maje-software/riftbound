@@ -344,6 +344,10 @@ const goods = {
 };
 const special = {
   ...goods,
+  cloak_tower: goods.cloak + p('M20 29L28 33L32 21L36 33L46 29L42 43L32 48L22 43Z',gold) + orb(32,38,4,'#ccaaff',ink),
+  cloak_wyrm: goods.cloak + p('M15 18L32 29L49 18L43 35L48 37L32 50L16 37L21 35Z',gold) + p('M23 32L31 35L26 39M41 32L33 35L38 39',ink),
+  cloak_star: goods.cloak + at(32,36,.53,spark),
+  cloak_halo: goods.cloak + orb(32,35,9,'none',light,4),
   arms: arc,
   fury: flames,
   guardian: shield + at(32, 30, 0.45, crown),

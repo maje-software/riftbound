@@ -128,15 +128,25 @@ function drape(g) {
     h = sheet.height,
     sx = w / W,
     sy = sx;
-  const step = Math.max(32, Math.round(Math.max(1, sx) * 44)),
-    cols = Math.ceil(w / step);
+  // Sample a fixed lattice in map units. Screen-relative cells slide over a slope
+  // as the camera pans, making textures and the crest of the cliff undulate.
+  const cell = 34;
+  const col = Math.floor(cam.x / cell),
+    north = Math.floor(cam.y / cell) * cell;
+  const left = (col * cell - cam.x) * sx,
+    stepX = cell * sx,
+    stepY = cell * sy;
+  const cols = Math.ceil((w - left) / stepX);
   if (row.length <= cols) {
     previous = new Float32Array(cols + 1);
     row = new Float32Array(cols + 1);
   }
-  for (let k = 0; k <= cols; k++) previous[k] = landZ(cam.x + (k * step) / sx, cam.y) * sy;
-  for (let y = 0; y < h; y += step) {
-    for (let k = 0; k <= cols; k++) row[k] = landZ(cam.x + (k * step) / sx, cam.y + (y + step) / sy) * sy;
+  for (let k = 0; k <= cols; k++) previous[k] = landZ((col + k) * cell, north) * sy;
+  for (let j0 = 0; ; j0++) {
+    const worldY = north + j0 * cell,
+      y = (worldY - cam.y) * sy;
+    if (y >= h) break;
+    for (let k = 0; k <= cols; k++) row[k] = landZ((col + k) * cell, worldY + cell) * sy;
     // Most of a meadow shares one plane. Coalesce cells only when every sampled
     // corner (including the interior ones) fits within a pixel of the displayed
     // surface. Keep the fine mesh on ledges, overhangs and sharply curved slopes.
@@ -148,14 +158,14 @@ function drape(g) {
         k++;
         continue;
       }
-      for (let j = end + 1; j <= Math.min(k + 10, cols); j++) {
+      for (let j = end + 1; j <= Math.min(k + 12 - ((((k + col) % 12) + 12) % 12), cols); j++) {
         const twist = (a - previous[j] - d + row[j]) * 0.25;
-        if (Math.abs(twist) > 0.65) break;
+        if (Math.abs(twist) > 0.36 * sy) break;
         const rise = (previous[j] - a + row[j] - d) / (2 * (j - k));
         let fits = true;
         for (let u = k + 1; u < j; u++) {
           const z = rise * (u - k) - twist;
-          if (Math.abs(previous[u] - a - z) > 0.65 || Math.abs(row[u] - d - z - 2 * twist) > 0.65) {
+          if (Math.abs(previous[u] - a - z) > 0.36 * sy || Math.abs(row[u] - d - z - 2 * twist) > 0.36 * sy) {
             fits = false;
             break;
           }
@@ -163,16 +173,16 @@ function drape(g) {
         if (!fits) break;
         end = j;
       }
-      const x = k * step,
-        width = (end - k) * step,
+      const x = Math.round(left + k * stepX),
+        width = Math.round(left + end * stepX) - x,
         b = previous[end],
         e = row[end];
-      const shear = (a - b + d - e) / (2 * width),
-        scale = 1 + (a + b - d - e) / (2 * step);
+      const shear = (a - b + d - e) / (2 * (end - k) * stepX),
+        scale = 1 + (a + b - d - e) / (2 * stepY);
       const twist = (a - b - d + e) * 0.25,
         overlap = 1 + Math.ceil(Math.abs(twist) * 1.6);
-      g.setTransform(1, shear, 0, scale, x, y - a + twist);
-      g.drawImage(sheet, x, y - overlap, width, step + overlap * 2, 0, -overlap, width, step + overlap * 2);
+      g.setTransform(1, shear, 0, scale, x, y - a + twist + shear * (x - left - k * stepX));
+      g.drawImage(sheet, x, y - overlap, width, stepY + overlap * 2, 0, -overlap, width, stepY + overlap * 2);
       k = end;
     }
     const swap = previous;

@@ -22,6 +22,7 @@ import { ranger } from './abilities/ranger.js';
 import { canHit } from './combat.js';
 import { airborne } from './flight.js';
 import { dismount } from './mounts.js';
+import { charging, nearestCharge } from './onslaught.js';
 import { abilityMove } from './movement.js';
 import { classOf } from './origins.js';
 import { costFactor, talentGives } from './talents.js';
@@ -60,6 +61,7 @@ export function cast(index = 0) {
     state.won ||
     blood.state === 'summoning' ||
     voidEncounter.state === 'summoning' ||
+    charging() ||
     airborne() // both hands full of wind
   )
     return;
@@ -72,6 +74,8 @@ export function cast(index = 0) {
   if (isHemo() && !prepareBlood(i)) return;
   const cost = sk.cost * costFactor(i) * (mastered() ? 0.5 : 1);
   function blocked(reason, notify = true) {
+    // Cancel a guest's predicted rush if the host saw the target move out of reach, or refused the cost.
+    if (curSlot.remote && origin === 'warrior' && i === 4) player.tp = (player.tp || 0) + 1;
     if (i !== 0 || notify) curSlot.blockedCast = { at: state.time, reason: sk.name + ' · ' + reason };
     if (notify) toast(reason);
   }
@@ -80,6 +84,8 @@ export function cast(index = 0) {
   const range = castRange(origin, i, tal),
     at = range ? aimPoint(range) : null;
   if (at && !canReach(player, at)) return blocked('TERRAIN BLOCKS THE CAST');
+  const rush = origin === 'warrior' && i === 4 ? nearestCharge(tal) : null;
+  if (origin === 'warrior' && i === 4 && !rush) return blocked('CHARGE · FIND A FOE WITH A CLEAR PATH');
   const marked = origin === 'shadowstalker' && i === 4 ? markTarget(tal) : null;
   if (origin === 'shadowstalker' && i === 4 && !marked) return blocked('DEATH MARK · FIND A FOE IN SIGHT');
   if (i && curSlot.blockedCast?.reason.startsWith(sk.name + ' · ')) curSlot.blockedCast = null;
@@ -103,7 +109,7 @@ export function cast(index = 0) {
   state.selectedSkill = i;
   state.skillCooldowns[i] = rawCooldown(i);
   player.energy -= cost;
-  if (i !== 0 || !['shadowstalker', 'warrior'].includes(origin)) cue(i);
+  if (!rush && (i !== 0 || !['shadowstalker', 'warrior'].includes(origin))) cue(i);
   if (player.mount || player.mounting > 0) dismount();
   const dx = Math.cos(player.face),
     dy = Math.sin(player.face);
@@ -120,6 +126,7 @@ export function cast(index = 0) {
     power,
     at,
     marked,
+    rush,
     scenery,
     heal: (share, extra = 0) => mend(share, extra, tal),
     // A network player moves itself (net/guest.js runs the same abilityMove).

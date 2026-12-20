@@ -45,7 +45,13 @@ export function gesture(a, t, pose, dead, cue) {
     slot = cue?.slot,
     ult = slot === 7,
     move =
-      slot === 5 && legend[cue.weapon] ? legend[cue.weapon] : rogue && slot === 0 && cue?.close ? 'cross' : tracks[id]?.[slot],
+      warrior && cue?.impact
+        ? 'shoulder'
+        : slot === 5 && legend[cue.weapon]
+          ? legend[cue.weapon]
+          : rogue && slot === 0 && cue?.close
+            ? 'cross'
+            : tracks[id]?.[slot],
     duration = ult ? 0.91 : cue?.finisher ? 0.47 : slot === 0 ? 0.34 : move === 'stream' ? 0.92 : 0.56,
     focus = 1 - ease(age, duration * 0.63, duration),
     targetFace = angleBetween(a.face || 0, cue?.aim ?? a.face ?? 0, focus),
@@ -175,6 +181,14 @@ export function gesture(a, t, pose, dead, cue) {
       rig.freeX = cross ? 33 * second : move === 'scatter' ? -14 * release : -9 * release;
       rig.freeY = cross ? 3 - 21 * second : -9 * release;
       rig.second = cross ? second : 0;
+      if (move === 'scatter') {
+        const vault = Math.sin(Math.PI * ease(cast, 0.04, 0.29));
+        sink -= 11 * vault;
+        rig.reach += 7 * vault;
+        rig.freeX -= 7 * vault;
+        rig.spread += 4 * vault;
+        rig.lean -= 0.39 * vault;
+      }
       rig.offFlash = cross ? Math.sin(Math.PI * second) : 0;
       rig.flash = cross ? Math.sin(Math.PI * cut) : 0;
       if (move === 'throw') rig.hide = ease(cast, 0.02, 0.056) * (1 - ease(cast, 0.135, 0.244));
@@ -192,7 +206,11 @@ export function gesture(a, t, pose, dead, cue) {
       rig.lift = -2.4 * pull - (high ? 11 * ease(cast, 0, 0.123) : 0);
       rig.spread = 3.3 * pull;
       weight = -0.78 * pull + 0.72 * kick;
-      sink = pull * 1.75;
+      const release = Math.sin(Math.PI * ease(draw, 0.12, 0.24));
+      sink = pull * 2.1 - release * 1.42;
+      rig.lean -= 0.063 * pull;
+      rig.reach += 3.2 * release;
+      rig.wind += release * 0.6;
       break;
     }
     case 'crush': {
@@ -219,7 +237,34 @@ export function gesture(a, t, pose, dead, cue) {
       rig.spread = 2.8 * fold;
       break;
     }
+    case 'shoulder': {
+      const strike = ease(age, 0, 0.097),
+        recoil = ease(age, 0.096, 0.19),
+        retire = ease(age, 0.17, 0.39);
+      weight = (1.47 + 0.42 * strike - 2 * recoil) * (1 - retire);
+      sink = 6 * (1 - retire) - 5 * Math.sin(strike * Math.PI);
+      rig.freeX = 18 * (1 - recoil);
+      rig.freeY = -6 * (1 - retire);
+      rig.reach = 6 + 8 * strike - 11 * recoil;
+      rig.lift = -20 * strike * (1 - retire);
+      rig.spread = 6.3 * (1 - retire);
+      rig.flash = Math.sin(Math.PI * ease(age, 0.01, 0.21));
+      target = local + 0.67 - 2.03 * strike + recoil * 0.53;
+      break;
+    }
     case 'rush':
+      if (warrior) {
+        const brace = ease(age, 0, 0.05) * (1 - ease(age, 0.35, 0.49));
+        weight = 1.43 * brace;
+        sink = 6.5 * brace;
+        rig.freeX = 21 * brace;
+        rig.freeY = -5 * brace;
+        rig.spread = 3.8 * brace;
+        rig.reach = -7 * brace;
+        rig.wind += 0.83 * brace;
+        target = local + 0.67 * brace;
+        break;
+      }
       weight = 1.5 * thrust;
       sink = thrust * 4.1;
       rig.freeX = -10 * thrust;
@@ -240,6 +285,12 @@ export function gesture(a, t, pose, dead, cue) {
       rig.freeX = (pull ? 11 : -11) * raise;
       rig.freeY = -(spread ? 32 : 20) * raise;
       rig.spread = 3 * raise;
+      if (spread) {
+        const lift = Math.sin(Math.PI * ease(cast, 0.031, 0.443));
+        sink -= (ult ? 12 : 5) * lift;
+        rig.wind += 0.75 * lift;
+        rig.lean -= 0.08 * lift;
+      }
       break;
     }
     case 'stream':
@@ -256,7 +307,8 @@ export function gesture(a, t, pose, dead, cue) {
       rig.spread = force * 2.8;
       // Siphon with the chalice raised, rake downward with necromancy, fan out a mage's free hand.
       if (id === 'hemomancer') {
-        rig.lift = -7 * force;
+        rig.lift = -7 * force - (channel ? 3 * Math.sin(15 * age) : 0);
+        if (channel) rig.lean += 0.08 * Math.sin(9 * age);
         rig.freeX += 18 * force;
         rig.freeY -= 5 * force;
         target -= 0.22 * force;
@@ -275,7 +327,7 @@ export function gesture(a, t, pose, dead, cue) {
   rig.x += 3.5 * weight * focus;
   rig.y += sink * focus;
   rig.lean += 0.21 * weight * focus;
-  const pullIn = ease(age, 0, rogue || warrior ? 0.043 : 0.033);
+  const pullIn = move === 'shoulder' ? 1 : ease(age, 0, rogue || warrior ? 0.043 : 0.033);
   // Bring the first frame in from the resting grip, then keep the live aim
   // through the contact beat and blend the recovery back onto locomotion.
   const restAngle = warrior ? (dir > 0 ? face - 0.48 : Math.PI - face + 0.48) : rig.angle;

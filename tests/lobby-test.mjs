@@ -6,6 +6,7 @@ const base = process.argv.find(a => a.startsWith('http')) || 'http://localhost:5
 const ri = process.argv.indexOf('--relay'), relayQ = ri >= 0 ? `?relay=${encodeURIComponent(process.argv[ri + 1])}` : '';
 const launch = () => puppeteer.launch({
   executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  skipPrologue: false, // First-time multiplayer hosts and guests go straight to the world.
   headless: 'new', defaultViewport: { width: 1280, height: 800 },
   args: ['--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'],
 });
@@ -43,6 +44,7 @@ try {
   await guest.waitForFunction(() => window.__riftboundDebug?.net().status === 'connected', { timeout: 10000 });
   check(await guest.$eval('[data-race=vulpin]', b => b.getAttribute('aria-pressed') === 'true'), 'guest lost race on navigation');
   await startCampaign(guest); await startCampaign(host); await wait(1200);
+  for (const p of [host, guest]) check(!(await p.$('#prologue[open]')), 'a cinematic blocked multiplayer');
   const views = await Promise.all([host, guest].map(p => p.evaluate(() => window.__riftboundDebug.peek().slots.map(s => [s.name, s.color]))));
   const names = v => v.map(x => x[0]).sort().join(',');
   check(names(views[0]) === 'Casper,Freja' && names(views[1]) === 'Casper,Freja', `names wrong: ${JSON.stringify(views)}`);

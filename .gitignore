@@ -38,3 +38,7 @@ tests/golden/replay.full*.json
 
 /Riftbound-Living-World-Solo.html
 /Riftbound-Living-World-Lab.html
+
+# Reassembled by Vite from checked-in film parts.
+/public/assets/video/rift.webm
+/public/assets/video/rift.webm.*.tmp

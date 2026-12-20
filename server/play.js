@@ -35,14 +35,33 @@ const server = createServer((req, res) => {
     res.end();
     return;
   }
-  res.writeHead(200, {
+  let data = item.data, status = 200;
+  if (item.type === 'video/webm') {
+    // Browsers jump to WebM cue points before the entire movie has arrived.
+    res.setHeader('Accept-Ranges', 'bytes');
+    const range = req.method === 'GET' && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (range && (range[1] || range[2])) {
+      const total = data.length;
+      const start = range[1] ? Number(range[1]) : Math.max(0, total - Number(range[2]));
+      const end = range[1] && range[2] ? Math.min(total - 1, Number(range[2])) : total - 1;
+      if (start > end) {
+        res.writeHead(416, { 'Content-Range': 'bytes */' + total });
+        res.end();
+        return;
+      }
+      res.setHeader('Content-Range', 'bytes ' + start + '-' + end + '/' + total);
+      data = data.subarray(start, end + 1);
+      status = 206;
+    }
+  }
+  res.writeHead(status, {
     'Content-Type': item.type,
-    'Content-Length': item.data.length,
+    'Content-Length': data.length,
     'Cache-Control': 'no-cache',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
   });
-  res.end(req.method === 'GET' ? item.data : undefined);
+  res.end(req.method === 'GET' ? data : undefined);
 });
 server.listen(port, '0.0.0.0', () => {
   console.log('\nRIFTBOUND  /  EMBERFALL\n');

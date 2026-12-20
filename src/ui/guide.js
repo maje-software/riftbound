@@ -143,8 +143,8 @@ const PAGES = {
         'Read the time on the minimap. From 19:30 until 06:00, some prowlers and stalkers sleep until you approach or hurt them. Look for Bram’s night market, the lantern thieves at the alarm bell and Nightglass on a moonlit hunt. The host sets the length of a day in Options. A day normally lasts one hour.',
       ) +
       article(
-        'The barley field',
-        'Choose Prologue on the title screen to replay the story. Space pauses, the arrow keys change scenes, N toggles sound and Escape skips. Find Sorrel in Hearthmere to hear the case for each banner.',
+        'The Rift',
+        'Choose Prologue on the title screen to replay the 52-second invasion. Space pauses, the arrow keys change chapters, C toggles sound captions, N toggles sound and Escape skips. Find Sorrel in Hearthmere to hear the case for each banner.',
       ) +
       article(
         'Vesperra and the Underroads',

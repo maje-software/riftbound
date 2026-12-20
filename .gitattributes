@@ -4,3 +4,4 @@
 *.webp binary
 *.png binary
 *.webm binary
+scripts/rift-film/media/*.part binary

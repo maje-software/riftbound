@@ -1,3 +1,4 @@
+/* Keep the original aspect ratio. Gradients belong to the controls and disappear with them. */
 #prologue {
   position: fixed;
   inset: 0;
@@ -9,32 +10,22 @@
   padding: 0;
   border: 0;
   overflow: hidden;
-  background: #090b16;
   color: #fdf3dd;
   isolation: isolate;
   text-align: center;
   cursor: auto;
+  background: #000;
+  --frame: clamp(14px, 3vw, 50px);
 }
 #prologue::backdrop {
-  background: #090b16;
+  background: black;
 }
-#prologue canvas {
+#prologue video {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  pointer-events: none;
-  transition: opacity 0.33s;
-  z-index: -2;
-}
-#prologue::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 74% 75% at 50% 44%, transparent 48%, #0809196e 95%),
-    linear-gradient(#0b0f23ce 0%, transparent 19%, transparent 59%, #0a0d18db 83%, #050913 100%);
+  object-fit: contain;
   z-index: -1;
 }
 #prologue header,
@@ -43,33 +34,46 @@
   align-items: center;
   justify-content: space-between;
   position: absolute;
-  inset: 4vh 4vw auto;
-  gap: 8px;
+  inset: 0 0 auto;
+  gap: 10px;
+  padding: max(14px, env(safe-area-inset-top), 2.7vh) var(--frame) 5vh;
+  background: linear-gradient(#03060add, transparent);
+  transition: opacity 0.28s;
 }
 #prologue footer {
-  inset: auto 4vw 3.5vh;
+  inset: auto 0 0;
+  padding: 4vh var(--frame) max(14px, env(safe-area-inset-bottom), 2.7vh);
+  background: linear-gradient(transparent, #03060aec);
 }
 #prologue nav {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 #prologue button {
   margin: 0;
-  padding: 8px 13px;
-  background: #0d1320b0;
+  padding: 8px 12px;
+  background: #080e18bc;
   box-shadow: none;
-  border: 1px solid #edd8a672;
+  border: 1px solid #edd8a65c;
   color: #ffe8b7;
   cursor: pointer;
   font:
-    700 clamp(13px, 1.18vw, 18px) Barlow,
+    700 clamp(14px, 1.05vw, 18px) Barlow,
     sans-serif;
-  letter-spacing: 1.3px;
+  line-height: 1.1;
+  letter-spacing: 1.2px;
+  white-space: nowrap;
   text-transform: uppercase;
   border-radius: 3px;
-  min-width: 43px;
-  transition: background 0.15s;
+  min-width: 40px;
+}
+#prologue button[data-cmd='previous'] {
+  font-family: sans-serif;
+}
+#prologue button[data-cmd='captions'][aria-pressed='true'] {
+  color: #1f1a19;
+  background: #eed39b;
 }
 #prologue button:hover,
 #prologue button:focus-visible {
@@ -83,63 +87,61 @@
 }
 #prologue header strong {
   font:
-    700 clamp(17px, 1.9vw, 33px) Cinzel,
+    700 clamp(16px, 1.6vw, 29px) Cinzel,
+    Georgia,
     serif;
   color: #ffe7ad;
   letter-spacing: 3px;
   text-shadow: 0 2px 7px #070919;
 }
+#prologue .filmMessage,
 #prologue .lines {
   position: absolute;
-  bottom: 13.2%;
   left: 50%;
   transform: translateX(-50%);
-  width: min(92%, 40em);
+  padding: 0.22em 0.64em;
+  border-radius: 4px;
+  width: max-content;
+  max-width: min(92%, 38em);
   font:
-    normal clamp(18px, min(2.25vw, 3.75vh), 39px)/1.37 Georgia,
-    serif;
-  text-shadow:
-    0 2px 6px #06060f,
-    0 1px 13px #13080a;
-}
-#prologue .lines strong {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 18px;
-  font:
-    700 0.68em Cinzel,
-    Georgia,
-    serif;
-  color: #ffde90;
-  margin-bottom: 0.6em;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-}
-#prologue .lines strong:before,
-#prologue .lines strong:after {
-  content: '';
-  background: linear-gradient(90deg, transparent, #ffdc86);
-  width: clamp(23px, 7vw, 96px);
-  height: 1px;
-}
-#prologue .lines strong:after {
-  transform: scaleX(-1);
-}
-#prologue .lines div {
+    600 clamp(17px, min(2.05vw, 3.45vh), 40px)/1.26 'Segoe UI',
+    Arial,
+    sans-serif;
+  text-shadow: 0 1px 3px #000;
   text-wrap: balance;
+  color: #fff;
+  background: #030508ad;
+  pointer-events: none;
+}
+#prologue .lines {
+  bottom: max(11%, calc(50dvh - 28.125vw + 14px), 62px);
+  white-space: pre-line;
+}
+#prologue .filmMessage {
+  top: 46%;
+  font-weight: 400;
+  font-size: clamp(16px, 1.3vw, 22px);
+}
+#prologue time {
+  color: #fdf1d7;
+  text-shadow: 0 1px 5px #050813;
+  font:
+    600 clamp(13px, 1.1vw, 18px) Barlow,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 #prologue .filmTrack {
   display: flex;
   gap: 5px;
   flex: 1;
-  max-width: 45%;
   align-items: center;
+  margin: 0 0.6vw;
 }
 #prologue .filmTrack button {
   position: relative;
   background: transparent;
-  padding: 12px 0;
+  padding: 17px 0;
   min-width: 0;
   flex: 1;
   border: 0;
@@ -150,9 +152,10 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(50% - 1.5px);
-  height: 3px;
-  background: #5e5860;
+  top: calc(50% - 2px);
+  height: 4px;
+  background: #817e79;
+  box-shadow: 0 1px 3px #0909179e;
 }
 #prologue .filmTrack button:after {
   background: #ffd682;
@@ -160,43 +163,70 @@
   transform-origin: left;
 }
 #prologue .filmTrack button[aria-current]:before {
-  background: #a39782;
+  background: #ab9875;
 }
-#prologue .filmTrack button:hover:before {
+#prologue .filmTrack button:hover:before,
+#prologue .filmTrack button:focus-visible::before {
   background: #fff;
 }
-@media (max-width: 620px), (max-height: 485px) {
-  #prologue header,
-  #prologue footer {
-    left: 3vw;
-    right: 3vw;
-  }
+#prologue.idle {
+  cursor: none;
+}
+#prologue.idle header,
+#prologue.idle footer {
+  pointer-events: none;
+  opacity: 0;
+}
+#prologue.unavailable footer,
+#prologue.unavailable [data-cmd='mute'],
+#prologue.unavailable [data-cmd='captions'] {
+  display: none;
+}
+@media (max-width: 650px), (max-height: 465px) {
   #prologue button {
-    padding: 6px;
-    letter-spacing: 0.5px;
-    min-width: 34px;
+    padding: 8px;
+    letter-spacing: 0.4px;
+    min-width: 33px;
   }
   #prologue .filmTrack {
     gap: 3px;
-    max-width: 24%;
   }
-  #prologue .lines {
-    bottom: 17%;
-    font-size: clamp(16px, 3vh, 21px);
-  }
-  #prologue nav {
+  #prologue nav,
+  #prologue footer {
     gap: 5px;
   }
-  #prologue header strong {
-    font-size: 15px;
-    letter-spacing: 1.5px;
+  #prologue time {
+    display: none;
   }
-  #prologue .lines strong {
-    margin-bottom: 4px;
+  #prologue .lines {
+    bottom: max(54px, calc(50dvh - 28.125vw - 4em));
+    font-size: 16px;
+  }
+  #prologue header strong {
+    font-size: 14px;
+    letter-spacing: 1px;
+  }
+}
+@media (max-width: 460px) {
+  #prologue header strong {
+    display: none;
+  }
+  #prologue header {
+    justify-content: flex-end;
+  }
+  #prologue .filmTrack {
+    position: absolute;
+    bottom: 50px;
+    left: 12px;
+    right: 12px;
+  }
+  #prologue .lines {
+    bottom: max(89px, calc(50dvh - 28.125vw - 4em));
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #prologue canvas {
+  #prologue header,
+  #prologue footer {
     transition: none;
   }
 }

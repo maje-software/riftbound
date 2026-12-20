@@ -6,7 +6,7 @@ A browser action RPG for one to four players. Start solo or use Host Game to ope
 
 For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `living-world-1`.
 
-For solo play, open `Riftbound-Living-World-Solo.html` in a desktop browser. The standalone file embeds the artwork, music and game code. It can run offline.
+For solo play, open the `Riftbound-Invasion.html` download in a desktop browser. Local builds call this file `Riftbound-Living-World-Solo.html`. The standalone file embeds the artwork, music and game code. It can run offline.
 
 ## Emberfall · 2.5D
 
@@ -65,7 +65,7 @@ See [HIGHLANDS.md](HIGHLANDS.md) for the elevation rules, test routes and limita
 
 Back up your existing campaign with **Options → Export Save** before starting another. On the left, choose a race and a class. Select **Accept** to swap those choices for the appearance editor. Turn your hero, try a walk, or choose **Back** to revisit your choices. Choose **Play Solo** to enter. Continue lets you restyle a saved hero. The preview uses plain clothes to show the haircut and markings. Your actual equipment stays on the character.
 
-**The Barley Field** plays once when you start a fresh solo adventure in this browser. Choose **Prologue** on the title screen to watch it again or to see it before starting a co-op room. Use the left and right arrow keys to change scenes, Space to pause, N for sound and Esc to skip. The story picks up with Sorrel in Hearthmere.
+The new 52-second cut of **The Rift** follows the invasion from the first break in the bridge to the siege of the city. This film has no dialogue. It plays once when you start a fresh solo adventure in this browser, even if you saw the earlier cut. Choose **Prologue** on the title screen to watch it again or to see it before starting a co-op room. Use the left and right arrow keys to change chapters, Space to pause, C to turn on sound captions, N for sound and Esc to skip. The story picks up with Sorrel in Hearthmere.
 
 Open **M → Find a landmark** to mark a destination on your current chart. The list changes in Vesperra, the Underroads and Skyreach. For debugging, **Shift + left click** on the atlas or minimap jumps your character to the nearest clear ground on that chart. The host checks the landing, including for guests. Dragging the atlas pans it. Shift+M temporarily lifts the map fog without marking the world as explored. In shared rooms, debug commands start disabled. The host can enable Room testing in Options. Use a trusted group.
 

@@ -52,7 +52,7 @@ minimap gives your height in metres when no map pin is active.
 SOLO
 
 Choose Solo in the game served by the included launcher. If you have the separate
-Riftbound-Frontier.html download, you can open it directly in a desktop browser
+Riftbound-Invasion.html download, you can open it directly in a desktop browser
 without an internet connection or Node.js.
 
 CO-OP WITH UP TO FOUR PLAYERS
@@ -81,9 +81,11 @@ YOUR CAMPAIGN
 Before starting a new campaign, export your current save from Options.
 Choose a race and class, then press Accept. The left panel switches to
 appearance. Turn your hero or try Walk. Back keeps your choices.
-The Barley Field plays on your first new solo start in this browser. Choose
-Prologue on the title screen to replay it or watch it before co-op. Press
-Space to pause, left or right to change scenes, N for sound and Esc to skip.
+The new 52-second cut of The Rift plays once when you start a fresh solo
+campaign, even if you saw the previous cut. Choose Prologue on the title
+screen to replay it or watch it before co-op. Press Space to pause, left
+or right to change chapters, N for sound and Esc to skip. Press C to turn
+on descriptions of the sounds.
 Meet Sorrel in Hearthmere to hear more about the war.
 Continue lets you restyle your existing character and keep their equipment.
 

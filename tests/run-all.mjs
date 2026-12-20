@@ -70,7 +70,7 @@ const suites = [
   ['Regional scenery and clipping','tests/scenery.mjs'],
   ['Mainland shores and offshore islands','tests/shore.mjs'],
   ['Gloamspine passes, flight and routes','tests/gloam.mjs'],
-  ['Equinox story, first visit and replay','tests/prologue.mjs'],
+  ['The Rift prologue, first visit and replay','tests/prologue.mjs'],
   ['Horizons map jumps, seals and bosses','tests/horizons.mjs'],
   ['Sky relay and buried bells','tests/resonance.mjs'],
   ['Character creation and restyling','tests/atelier.mjs'],

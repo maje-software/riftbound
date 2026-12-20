@@ -25,7 +25,8 @@ const mime = {
 function data(name) {
   return 'data:' + mime[extname(name)] + ';base64,' + readFileSync(folder + name).toString('base64');
 }
-const art = {};
+// The opening film stays out of the menu's loading path and becomes a Blob only on first play.
+const art = { riftFilm: readFileSync(folder + 'assets/video/rift.webm').toString('base64') };
 for (const f of ['grove.webp', 'meadow.webp', 'realm.webp']) art[parse(f).name] = data('art/' + f);
 for (const f of readdirSync(folder + 'assets')) if (mime[extname(f)]) art[parse(f).name] = data('assets/' + f);
 for (const f of readdirSync(folder + 'assets/music')) if (f.endsWith('.mp3')) art['music-' + f] = data('assets/music/' + f);

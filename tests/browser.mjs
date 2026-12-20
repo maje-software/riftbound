@@ -28,6 +28,8 @@ function preparePages(opener, options) {
       if (!fullGround) globalThis.__fastGround = true;
       if (skipPrologue && window === window.top && location.origin !== 'null') {
         localStorage.setItem('riftbound.prologue.seen.v1', '1');
+        localStorage.setItem('riftbound.prologue.seen.v2', '1');
+        localStorage.setItem('riftbound.prologue.seen.v3', '1');
       }
     }, options);
     return page;

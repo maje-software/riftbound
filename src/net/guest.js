@@ -263,11 +263,10 @@ function netGuestApply(m) {
       me.bag.push(...d.bag);
     }
     if (d.loot) Object.assign(me.lootState, d.loot);
-    if (d.chests)
-      for (const c of chests) {
-        c.openedBy?.delete(me.id);
-      }
-    if (d.chests) for (const i of d.chests) (chests[i].openedBy ??= new Set()).add(me.id);
+    if (d.chests) {
+      const opened = new Set(d.chests);
+      for (const c of chests) c.opened = opened.has(c.legacyId);
+    }
   }
   // Enemies and cows.
   const applyEnts = (list, ids, arr, prefix) => {

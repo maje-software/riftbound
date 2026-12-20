@@ -2,14 +2,12 @@
 import { NET } from '../core/session.js';
 import { asPlayer, newPlayerTemplate, player, slots, state } from '../core/state.js';
 import { toast, uiChanged } from '../core/events.js';
-import { worldSeed } from '../core/seed.js';
 import { newKey } from '../net/seat.js';
 import { nameSkills, equippedLook, refreshAppearance, validBody, chooseOrigin } from '../player/origins.js';
 import { validStyle } from '../player/appearance.js';
 import { applyTalents } from '../player/talents.js';
 import { newProgress } from '../player/progress.js';
 import { setSupport } from '../world/elevation.js';
-import { chests, markChestOpened } from '../world/chests.js';
 import { decodeCampaign } from './archive.js';
 import { heroData, restoreCheckpoint } from './hero.js';
 
@@ -91,10 +89,8 @@ export function enterVisitor(s, action) {
       refreshAppearance();
       state.nextLootItemId = Math.max(state.nextLootItemId || 1, d.nextLootItemId || 1);
       state.expansionItemId = Math.max(state.expansionItemId || 0, d.expansionItemId || 0);
-      if (d.seed === worldSeed) {
-        const opened = new Set(d.chests);
-        for (const c of chests) if (opened.has(c.legacyId)) markChestOpened(c);
-      }
+      // Never import chest locks from a guest's old campaign, even on a matching seed.
+      // The host restores the world's opened chest IDs when loading its own save.
       const where = restoreCheckpoint(d.checkpoint);
       player.hp = player.max;
       player.energy = 100;

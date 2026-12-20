@@ -1,4 +1,4 @@
-// Seeded camp distribution, live AoE and group aggro, personal caches, distant sleep and respawns.
+// Seeded camp distribution, live AoE and group aggro, shared caches, distant sleep and respawns.
 import assert from 'node:assert/strict';
 import puppeteer, { startCampaign } from './browser.mjs';
 const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
@@ -73,12 +73,13 @@ try {
     d.interact();
     step();
     check(chestOpened(c) && !chestGuardCount(c), 'locked after clearing');
-    asPlayer(slots[1], () => check(!chestOpened(c), 'loot stolen from co-op partner'));
+    asPlayer(slots[1], () => check(chestOpened(c), 'partner should see an open chest'));
+    const count = slots[1].progress.chests;
     d.use(helper);
     d.interact();
     step();
     d.use(null);
-    asPlayer(slots[1], () => check(chestOpened(c), 'partner could not claim'));
+    check(slots[1].progress.chests === count, 'partner reclaimed an empty chest');
     const west = forts.find((s) => s.west && s.chest);
     move(west, 340);
     check(guards(fort).length === fort.count && guards(west).length === west.count, 'split party streaming');
@@ -102,7 +103,7 @@ try {
     move(west, 320);
     state.time += 105;
     move(fort);
-    check(guards(fort).every((e) => e.hp > 0) && chestOpened(c), 'respawn or personal lock lost');
+    check(guards(fort).every((e) => e.hp > 0) && chestOpened(c), 'respawn or shared lock lost');
     check(enemies.filter((e) => e.outpost).length < 160, 'active packs growing');
     return {
       sites: outposts.length,

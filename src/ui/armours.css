@@ -537,3 +537,88 @@
     display: none;
   }
 }
+
+/* In the bag, the two value columns always refer to the same equipment slot. */
+#itemHoverTip.comparison {
+  width: 333px;
+  max-width: calc(100vw - 24px);
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: normal;
+  color: var(--ink);
+  background: linear-gradient(155deg, #253448, #101b28 45%, #0a111c);
+}
+.comparison .compareItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 700 12px/1.4 var(--label);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--muted);
+}
+.compareItem strong {
+  display: block;
+  font: 700 16px/1.25 var(--title);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.compareItem .relicIcon {
+  width: 36px;
+  height: 36px;
+}
+.compareWorn {
+  color: #f6d699;
+  padding: 7px 0 4px;
+  font: 700 14px/1.2 var(--label);
+}
+.comparison table {
+  width: 100%;
+  border-spacing: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.comparison th {
+  font: 700 12px/1.6 var(--label);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #b5c6d7;
+  border-top: 1px solid #9879478c;
+}
+.comparison td,
+.comparison th {
+  padding: 1px 3px;
+  width: 19%;
+}
+.comparison tr > :first-child {
+  text-align: left;
+  width: 43%;
+}
+.comparison tr:nth-child(even) {
+  background: #8eabc50e;
+}
+.comparison td:nth-child(2) {
+  color: #bbc7d2;
+}
+.comparison td:last-child {
+  font-weight: bold;
+}
+.comparison .compareNotes:not(:empty) {
+  margin-top: 5px;
+  border-top: 1px solid #9879478c;
+  padding-top: 5px;
+  color: #afc0d2;
+  font-size: 12px;
+  white-space: pre-line;
+}
+@media (max-height: 510px), (max-width: 380px) {
+  #itemHoverTip.comparison {
+    font-size: 11px;
+    line-height: 1.25;
+    padding: 8px 10px;
+  }
+  .comparison .compareNotes:not(:empty) {
+    font-size: 11px;
+  }
+}

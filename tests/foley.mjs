@@ -61,6 +61,29 @@ try {
     }
     instrument('swing', { weapon: 'sword', finisher: true });
     instrument('draw');
+    const volley = { ac, fx: ac.createGain() };
+    playFoley(volley, 'draw', { classId: 'ranger' });
+    const bowRack = volley.foley;
+    const draw = bowRack.clips.get('draw');
+    check(draw.duration <= 0.12, 'draw continues after the arrow leaves');
+    const releases = [];
+    for (let i = 0; i < 4; i++) {
+      bowRack.last.clear(); // schedule four attacks on the frozen offline clock
+      playFoley(volley, 'release', { classId: 'ranger' });
+      releases.push(bowRack.clips.size);
+    }
+    check(releases.join() === '2,3,4,4', 'bow release variations must reuse their three buffers');
+    const variants = new Set();
+    for (const [key, clip] of bowRack.clips) {
+      if (key === 'draw') continue;
+      const pcm = clip.getChannelData(0);
+      const start = metrics(pcm.subarray(0, 0.041 * clip.sampleRate));
+      const tail = metrics(pcm.subarray(0.15 * clip.sampleRate));
+      check(clip.duration < 0.24 && start.rms > tail.rms * 4, 'undamped bowstring ' + key);
+      check(metrics(pcm).peak < 0.92, 'clipped release ' + key);
+      variants.add(start.signature);
+    }
+    check(variants.size === 3, 'identical release variations');
     for (const classId of ['warrior', 'ranger', 'shadowstalker', 'mage', 'necromancer', 'hemomancer']) {
       for (const slot of [1, 2, 3, 4, 6, 7]) instrument(slot === 7 ? 'ultimate' : 'cast', { slot, classId });
     }

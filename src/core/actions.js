@@ -25,9 +25,12 @@ import { unleash } from '../player/signatures.js';
 import { chooseInTalk } from '../quests/talk.js';
 
 // queueAction() adds to a player's own queue (default: the local player); applyActions() runs the current player's.
+let interactionSerial = 0;
 export function queueAction(a, slot = localSlot) {
   // A guest can start falling between movement packets. Reject the input locally as well as at execution.
   if (NET.role === 'guest' && slot.avatar.fallT && changesLocation(a)) return toast('CANNOT TRAVEL WHILE FALLING');
+  // Host receipt order, never a client-supplied priority or timestamp.
+  if (NET.role === 'host' && a.type === 'interact') a = { type: 'interact', receipt: ++interactionSerial };
   slot.actions.push(a);
 }
 export function applyActions() {
@@ -72,7 +75,7 @@ function applyAction(a) {
       torch();
       break;
     case 'interact':
-      interact();
+      interact(a.receipt);
       break;
     case 'moveTo':
       state.moveTarget = a.x == null ? null : { x: a.x, y: a.y };

@@ -4,7 +4,7 @@ import { reserveSeat, setVisitorKey } from './seat.js';
 import { connectRelay } from './transport.js';
 
 export function worldRevision() {
-  return 'sovereigns-1';
+  return 'sovereigns-2';
 }
 
 export async function fetchHostSeed(room, params) {

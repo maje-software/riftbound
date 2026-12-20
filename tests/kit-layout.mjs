@@ -72,7 +72,9 @@ try {
       assert.ok(slot.top >= card.top && slot.bottom <= card.bottom, 'All slots visible at ' + width);
     }
     const { head, neck, shoulders, cloak, chest, hands, legs, ring, trinket, mainhand, offhand } = slots;
-    assert.ok(head.x < doll.x + doll.width / 2 && head.y < neck.y && neck.y < shoulders.y && shoulders.y < cloak.y && cloak.y < chest.y);
+    assert.ok(
+      head.x < doll.x + doll.width / 2 && head.y < neck.y && neck.y < shoulders.y && shoulders.y < cloak.y && cloak.y < chest.y,
+    );
     assert.ok(hands.x > doll.x + doll.width / 2 && hands.y < legs.y && legs.y < ring.y && ring.y < trinket.y);
     assert.ok(mainhand.y > doll.y + doll.height * 0.8 && mainhand.y === offhand.y);
     assert.ok(mainhand.right < offhand.left);
@@ -80,8 +82,80 @@ try {
   }
   await page.click('#kitBag');
   await page.waitForSelector('#bagPanel', { visible: true, timeout: 3000 });
+  await page.setViewport({ width: 1280, height: 720 });
+  await page.evaluate(async () => {
+    const { gear, bag } = await import('/src/core/state.js');
+    const { renderBag } = await import('/src/ui/panels.js');
+    const ring = { equipSlot: 'ring', rarity: 'Rare', name: 'Rime Band', stats: { crit: 5, haste: 3 } };
+    gear.ring = ring;
+    gear.trinket = { equipSlot: 'trinket', name: 'High Star', stats: { crit: 65 } };
+    gear.neck = null;
+    bag.splice(
+      0,
+      bag.length,
+      { ...ring, name: 'Twin Ring' },
+      { equipSlot: 'neck', name: 'Heart Pendant', rarity: 'Common', stats: { attack: 5 } },
+      {
+        ...ring,
+        name: 'Cinder Loop',
+        rarity: 'Epic',
+        stats: { haste: 9, agility: 4 },
+        lore: 'Still warm from the smith’s fire.',
+      },
+      { name: 'Moss Tea', description: 'A cooling drink.' },
+    );
+    renderBag();
+  });
+  const inspect = async (selector) => {
+    await page.hover(selector);
+    await page.waitForSelector('#itemHoverTip', { visible: true, timeout: 3000 });
+    return page.$eval('#itemHoverTip', (e) => ({
+      text: e.textContent,
+      rows: Array.from(e.querySelectorAll('tr[data-stat]'), (r) => [
+        r.dataset.stat,
+        r.className,
+        ...Array.from(r.cells, (c) => c.textContent),
+      ]),
+      fits: e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight,
+      clear: e.getBoundingClientRect().right <= document.querySelector('#bagPanel .inventory-card').getBoundingClientRect().left,
+    }));
+  };
+  const swap = await inspect('[data-equip="2"]');
+  assert.match(swap.text, /Equipped · Rime Band/);
+  assert.ok(swap.fits && swap.clear);
+  assert.deepEqual(
+    swap.rows.find((r) => r[0] === 'haste'),
+    ['haste', 'statGain', 'Haste', '3%', '9%', '+6%'],
+  );
+  assert.deepEqual(
+    swap.rows.filter((r) => r[0] === 'crit'),
+    [
+      ['crit', 'statLoss', 'Critical chance', '5%', '0%', '-5%'],
+      ['crit', '', 'Critical chance', '65%', '65%', '—'],
+    ],
+  );
+  assert.ok(swap.rows.some((r) => r[0] === 'interval' && r[1] === 'statGain' && r[5].startsWith('-')));
+  await shot('compare');
+  assert.match((await inspect('[data-equip="0"]')).text, /No stat change/);
+  const fill = await inspect('[data-equip="1"]');
+  assert.match(fill.text, /Empty neck slot/);
+  assert.deepEqual(fill.rows[0], ['attack', 'statGain', 'Attack', '0', '5', '+5']);
+  const tea = await inspect('[aria-label="Moss Tea"]');
+  assert.match(tea.text, /A cooling drink/);
+  assert.equal(tea.rows.length, 0);
+  await page.click('[data-equip="2"]');
+  await page.evaluate(() => {
+    __riftboundDebug.step(1 / 60, 3);
+    __riftboundDebug.render();
+  });
+  const reverse = await inspect('[data-equip="2"]');
+  assert.match(reverse.text, /Equipped · Cinder Loop/);
+  assert.deepEqual(
+    reverse.rows.find((r) => r[0] === 'haste'),
+    ['haste', 'statLoss', 'Haste', '9%', '3%', '-6%'],
+  );
   assert.deepEqual(faults, []);
-  console.log('Equipment layout, set details, tooltips and bag navigation passed.');
+  console.log('Equipment layout, set details, tooltips, bag navigation and slot comparisons passed.');
 } finally {
   await b.close();
 }

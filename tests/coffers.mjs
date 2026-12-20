@@ -1,4 +1,4 @@
-// Regional chest craftsmanship, stats, shared guard seals, personal loot, and the moving lid.
+// Regional chest craftsmanship, stats, shared guard seals, exclusive loot, and the moving lid.
 import assert from 'node:assert/strict';
 import puppeteer, { startCampaign } from './browser.mjs';
 
@@ -67,11 +67,32 @@ try {
     check(heroData().chests.includes(locked.legacyId), 'progress ID did not persist');
     const other = addPlayer('Mira');
     asPlayer(other, () => {
-      check(!chestOpened(locked), 'one party member looted for everybody');
+      Object.assign(player, { x: locked.x, y: locked.y });
+      const wallet = lootState.coins,
+        items = bag.length;
+      check(chestOpened(locked), 'second player sees a closed chest');
       openChest(locked);
-      check(chestOpened(locked), 'second player could not loot');
+      check(lootState.coins === wallet && bag.length === items, 'second player received duplicate loot');
     });
     check(lootState.coins === received, 'loot in wrong wallet');
+
+    // A regular crown and a pile have different footprints. No loot values come from the sprite.
+    const { drawGold } = await import('/src/render/gold.js');
+    const { pickupGold } = await import('/src/items/loot.js');
+    const money = stillCanvas(80, 80).getContext('2d', { willReadFrequently: true });
+    const footprint = (type) => {
+      const amount = pickupGold({ type });
+      money.clearRect(0, 0, 80, 80);
+      drawGold(money, 40, 40, 0, amount);
+      const pixels = money.getImageData(0, 0, 80, 80).data;
+      let n = 0;
+      for (let i = 0; i < pixels.length; i += 4)
+        if (pixels[i] > 180 && pixels[i + 1] > 110 && pixels[i + 2] < 170 && pixels[i + 3] > 180) n++;
+      return n;
+    };
+    const single = footprint('coin');
+    check(single > 90 && footprint('frostCrystal') > single * 1.4, 'missing coin or large drop artwork');
+    check(pickupGold({ type: 'potion', gold: 1 }) === 0 && pickupGold({ type: 'frostCrystal' }) === 4, 'wrong pickup type');
 
     // Show all five models, the moving lids, and the hollow, already-looted pose. The sprite must stay inside its bounds.
     const sheet = stillCanvas(240, 200),
@@ -113,7 +134,7 @@ try {
       for (let i = 0; i < 80; i++) {
         const gold = lootState.coins,
           old = bag.length;
-        openChest({ x: c.x, y: c.y, tier, rarity: 'Rare', legacyId: next++ });
+        openChest({ x: player.x, y: player.y, tier, rarity: 'Rare', legacyId: next++ });
         check(bag.length === old + 1, 'rare seal did not give equipment');
         const it = bag.pop();
         check(

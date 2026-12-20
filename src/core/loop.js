@@ -3,13 +3,14 @@ import { supportHeight } from './projection.js';
 import { updateAudio } from '../audio/audio.js';
 import { followPlayer } from './camera.js';
 import { MAX_TICKS_PER_FRAME, TICK } from './constants.js';
-import { NET_PARAMS, manualMode } from './session.js';
+import { NET, NET_PARAMS, manualMode } from './session.js';
 import { enemyShots, pickups, projectiles, slots, state } from './state.js';
 import { update } from './update.js';
 import { driveBots } from '../debug/bots.js';
 import { debugOn } from '../debug/console.js';
 import { frameEnd, frameStart, lap, setFpsExtra } from '../debug/fps.js';
 import { netFrame } from '../net/replication.js';
+import { guestMotionAt } from '../net/sync.js';
 import { H, W, cam, renderQuality, resize, setRenderQuality } from '../render/canvas.js';
 import { updateEffects } from '../render/effects.js';
 import { updateZoom } from '../render/flight.js';
@@ -43,7 +44,7 @@ function eachMoving(fn) {
     r = cam.x + W + MARGIN,
     t = cam.y - MARGIN,
     b = cam.y + H + MARGIN;
-  for (const s of slots) fn(s.avatar, true);
+  for (const s of slots) fn(s.avatar, true, s);
   for (const list of [enemies, cows, projectiles, enemyShots, pickups])
     for (const o of list) if (o.x > l && o.x < r && o.y > t && o.y < b) fn(o, list !== projectiles && list !== enemyShots);
 }
@@ -69,11 +70,25 @@ function rememberPositions() {
 let drawFailed = false;
 // Draw with every moving thing placed between its previous and current tick position (alpha 0..1),
 // then put the real simulation positions back. Big jumps (teleport, respawn) are not smoothed.
-function drawInterpolated(alpha) {
+export function drawInterpolated(alpha) {
   const moved = [],
-    poses = [];
-  eachMoving((o, grounded) => {
+    poses = [],
+    guests = [];
+  const now = NET.role === 'host' ? performance.now() : null;
+  eachMoving((o, grounded, slot) => {
     const p = prevPos.get(o);
+    if (now !== null && slot?.remote) {
+      if (slot.sim.dead || o.fallT || (p && p.tp !== o.tp)) return;
+      const view = guestMotionAt(o, now);
+      if (view) {
+        const { x, y, z, walkCycle, walkBlend, alt, jumpT, swordSwing } = o;
+        guests.push(o, { x, y, z, walkCycle, walkBlend, alt, jumpT, swordSwing });
+        Object.assign(o, view);
+        if (x !== view.x || y !== view.y) o.z = supportHeight(o);
+        if (p && p.tp === o.tp && p.swordSwing > swordSwing) o.swordSwing = p.swordSwing + (swordSwing - p.swordSwing) * alpha;
+        return;
+      }
+    }
     if (!p) return;
     const dx = o.x - p.x,
       dy = o.y - p.y;
@@ -110,6 +125,7 @@ function drawInterpolated(alpha) {
     draw();
     drawFailed = false;
   } finally {
+    for (let i = 0; i < guests.length; i += 2) Object.assign(guests[i], guests[i + 1]);
     for (let i = 0; i < poses.length; i += 4) {
       poses[i].walkCycle = poses[i + 1];
       poses[i].walkBlend = poses[i + 2];

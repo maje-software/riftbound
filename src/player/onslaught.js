@@ -3,6 +3,8 @@ import { canReach, spaceDistance } from '../combat/altitude.js';
 import { emit, shakeAtLeast } from '../core/events.js';
 import { NET } from '../core/session.js';
 import { curSlot, player, state, frostNovaFx } from '../core/state.js';
+import { JUMP_TIME } from '../world/air.js';
+import { inChasm } from '../world/chasms.js';
 import { tryMove } from '../world/collision.js';
 import { riskyDeck } from '../world/faults.js';
 import { canHit } from './combat.js';
@@ -34,10 +36,18 @@ export function charging(a = player) {
 // A shot may pass over a low object that will stop a body. Test a copy with the same radius,
 // step limit and bridge support before consuming Ember. Never select livestock or friendly guards.
 function land(a, x, y) {
-  return !riskyDeck(x, y, state.time) && !tryMove(a, x, y);
+  if (riskyDeck(x, y, state.time)) return false;
+  if (!a.jumpT) return !tryMove(a, x, y);
+  // Free jumps can cross gaps. A guided charge must follow the same safe path as its grounded scout,
+  // even if a moving target veers off the road after takeoff.
+  const feet = { x: a.x, y: a.y, r: a.r, z: a.z, surfaceId: a.surfaceId };
+  if (tryMove(feet, x, y)) return false;
+  Object.assign(a, feet);
+  return true;
 }
 export function nearestCharge(tal) {
-  if (player.jumpT || player.fallT || player.alt || charging()) return null;
+  if (player.fallT || player.alt || charging()) return null;
+  if (player.jumpT && (inChasm(player.x, player.y, player.r) || riskyDeck(player.x, player.y, state.time))) return null;
   const max = chargeRange(tal);
   for (const target of foesNear(player.x, player.y, max, false, player, 'spell')) {
     const dx = target.x - player.x,
@@ -71,6 +81,14 @@ export function startCharge(route, tal, power) {
   const { x, y, z, tp } = player;
   const { face, target, run, max } = route;
   const duration = preparation + Math.max(0.065, run / 1175);
+  // Mirror the rising half of the parabola at the same height and drive the descent to shield contact.
+  // A late cast never extends airtime. Only an accepted order takes control of the jump.
+  const jump = player.jumpT || 0;
+  const descendFrom = jump ? Math.max(jump, JUMP_TIME - jump) : 0;
+  if (jump) {
+    player.jumpT = descendFrom;
+    player.flipAt = 0;
+  }
   player.dash = 0;
   player.face = face;
   player.inv = Math.max(player.inv, duration + 0.13 + tal[1] * 0.15, 0.35 + tal[1] * 0.15);
@@ -85,6 +103,8 @@ export function startCharge(route, tal, power) {
     at: state.time,
     tp,
     elapsed: 0,
+    descendFrom,
+    landAfter: Math.min(duration, JUMP_TIME - jump),
     speed: run / (duration - preparation),
     target,
     left: max,
@@ -98,6 +118,10 @@ export function startCharge(route, tal, power) {
 
 function stop(q, hit) {
   live.delete(player);
+  if (hit && player.jumpT) {
+    player.jumpT = 0;
+    player.landT = 0.19;
+  }
   if (q.predicted) return;
   // A guest predicts movement, then accepts the host's final support once. Late input cannot
   // move it back through a wall or a boss which has stepped in front of the charge.
@@ -130,6 +154,12 @@ export function advanceCharge(dt, confine) {
   }
   const prior = q.elapsed;
   q.elapsed += dt;
+  if (q.descendFrom && player.jumpT) {
+    if (q.elapsed >= q.landAfter) {
+      player.jumpT = 0;
+      player.landT = 0.19;
+    } else player.jumpT = q.descendFrom + (JUMP_TIME - q.descendFrom) * (q.elapsed / q.landAfter);
+  }
   if (q.elapsed <= preparation) return true;
   const d = Math.hypot(target.x - player.x, target.y - player.y);
   if (d > 0) player.face = Math.atan2(target.y - player.y, target.x - player.x);

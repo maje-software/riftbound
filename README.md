@@ -4,9 +4,18 @@ A browser action RPG for one to four players. Start solo or use Host Game to ope
 
 ## Play together
 
-For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `sovereigns-1`.
+For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `sovereigns-2`.
 
-For solo play, open the `Riftbound-Sovereigns.html` download in a desktop browser. Local builds call this file `Riftbound-Living-World-Solo.html`. The standalone file embeds the artwork, music and game code. It can run offline.
+For solo play, open the `Riftbound-Sovereigns-1.1.html` download in a desktop browser. Local builds call this file `Riftbound-Living-World-Solo.html`. The standalone file embeds the artwork, music and game code. It can run offline.
+
+## Sovereigns 1.1
+
+* **Warrior** starts at 25 attack. War Banner has a 20-second base cooldown before haste and talents. Press Charge during a jump to descend into a reachable enemy. The path still needs clear ground or a safe bridge.
+* **Ranger** has a quieter draw, three bow releases and a separate arrow impact that plays on a hit.
+* **Bag** shows the worn item, the candidate and the signed change in each stat. Green means an improvement. The character section shows differences caused by stat caps, class bonuses and sets.
+* **Co-op** gives each chest to the first eligible player whose request reaches the host. The opened lid is saved in the host’s campaign. Enemy drops and quest discoveries retain their own rules.
+* **Movement** between guest updates looks smoother to the host. Combat uses the accepted positions.
+* **City paving** blends into the roads beyond the gates. Gold on the ground has an embossed crown, with a stack for larger drops.
 
 ## Sovereigns · The two states
 
@@ -27,7 +36,7 @@ The barracks and armoury lie west of Highcrown square and east of Lumenfall squa
 
 Press **H** for the field guide. The zone and clock appear for five seconds on arrival, then fade out. Active fight instructions stay on screen. Move the pointer to a screen edge to scout, or press **M** for both shores. The atlas preserves fog independently on each continent. In Skyreach and the Underroads, both maps show only the current realm. Adjust scrolling in **Options**. At Saltwind or Bellhaven, board the Sunfin to see the crossing.
 
-* **Enemy camps** — Look for tents and forts on explored ground. Five to eight defenders fight together. Hit the pack with area attacks, then look for a chest in the yard. About one in four camps has one. Each hero can claim it once after the defenders fall. More dangerous regions have finer chests and stronger gear.
+* **Enemy camps** — Look for tents and forts on explored ground. Five to eight defenders fight together. Hit the pack with area attacks, then look for a chest in the yard. About one in four camps has one. Once the defenders fall, the first player to open the chest gets its contents. The chest stays open for everyone in that host’s campaign. More dangerous regions have finer chests and stronger gear.
 * **Underroads** — Ride the Rootwell lift and head south from the Copper Steps. In Blackwake Hold, claim the three guarded brands and return to the gate for a Blackwake Shroud. Each party member can claim a cloak.
 * **Bell caves** — Look for triangular cave signs near the Drowned Hollow and Pale Exile waystones. Gloamglass Hollow and Mirrorfrost Vault teach mechanics that will help in the Kiln of Kings, near the Crimson-Frost Abyss waystone. Cross the red ring completely to join the fight. The entrance stairs are outside the arena. Vaelrath gains armour at higher levels, with lighter scales against a party of healers. Defeating Vaelrath for the first time awards the Wyrmheart Mantle.
 * **Warrior** — Press **5** to charge the closest reachable enemy. An invalid target costs no energy. Use **C → Turn** to inspect a cloak. Right-click its slot to remove it.

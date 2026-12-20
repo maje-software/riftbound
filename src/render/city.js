@@ -1,5 +1,5 @@
 // How Hearthmere looks: cobbles, walls, houses, fountain, people. Where everything stands: world/city.js.
-import { pavement, avenuesOf } from './wardStreets.js';
+import { pavement, avenuesOf, streetBounds } from './wardStreets.js';
 import { building, realmReady } from './landscape.js';
 import { GRAND, drawMillSails, paintGrand } from './townhouses.js';
 import { hash2 } from '../core/math.js';
@@ -10,9 +10,8 @@ import { terrainCanvas } from './ground.js';
 import { drawLantern } from './rivers.js';
 import { CITY, WALL_HEIGHT, buildings, cityWalls, fountain, gateTowers, gates } from '../world/city.js';
 
-const SCALE = 1.12, // baked a little finer than the screen
-  HALF = CITY.r + 70, // half the width of the baked picture
-  UP = CITY.r + 240;
+const SCALE = 1.12,
+  frame = streetBounds('home');
 let picture = null,
   painted = false;
 
@@ -352,10 +351,10 @@ function paintTower(g, t) {
   );
 }
 function bakeCity() {
-  const c = terrainCanvas(HALF * 2 * SCALE, (UP + HALF) * SCALE),
+  const c = terrainCanvas(Math.ceil(frame.w * SCALE), Math.ceil(frame.h * SCALE)),
     g = c.getContext('2d');
   g.scale(SCALE, SCALE);
-  g.translate(HALF, UP);
+  g.translate(-frame.x, -frame.y);
   g.lineJoin = 'round';
   pavement(g, 'home');
   paintGround(g);
@@ -435,12 +434,14 @@ const LANTERNS = [
   [64, 420],
 ];
 export function drawCity() {
-  if (Math.abs(CITY.x - cam.x - W / 2) > W / 2 + HALF + 60 || Math.abs(CITY.y - cam.y - H / 2) > H / 2 + UP + 60) return;
+  const left = CITY.x + frame.x,
+    top = CITY.y + frame.y;
+  if (left > cam.x + W || left + frame.w < cam.x || top > cam.y + H || top + frame.h < cam.y) return;
   if (!picture || painted !== realmReady) {
     picture = bakeCity();
     painted = realmReady;
   }
-  ctx.drawImage(picture, CITY.x - HALF, CITY.y - UP, HALF * 2, UP + HALF);
+  ctx.drawImage(picture, left, top, frame.w, frame.h);
   const blood = worldBloodAmount(),
     t = state.time;
   if (blood > 0) {

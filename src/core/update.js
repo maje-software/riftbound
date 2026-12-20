@@ -5,6 +5,7 @@ import { tickScenery } from '../world/breakables.js';
 import { syncSupport } from '../world/elevation.js';
 import { releaseArrow } from '../player/abilities/ranger.js';
 import { tickEnemyShots } from '../combat/hazards.js';
+import { settleChestClaims } from '../world/chests.js';
 import { applyActions } from './actions.js';
 import { followPlayer } from './camera.js';
 import { DEATH_DURATION, pocketAt, whiteBorder } from './constants.js';
@@ -52,6 +53,7 @@ export function update(dt) {
       if (s.live.aimWorld) state.input.aimWorld = { ...s.live.aimWorld };
       applyActions();
     });
+  settleChestClaims();
   // Players who died: run their death sequence. While EVERYONE is down the world is frozen (as in solo).
   const allDown = everyoneDown();
   if (allDown) state.time += dt;

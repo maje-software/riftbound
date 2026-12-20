@@ -33,13 +33,13 @@ import {
 import { fightOf, fights } from '../encounters/fights.js';
 import { worldRevision } from './joinSeed.js';
 import { GUEST_ACTIONS, HAZARD_LISTS, OWN_AVATAR_SKIP, eidOf, eventVisibleTo, pruneEnc, pruneEnt } from './replication.js';
-import { DeltaEncoder, compact } from './sync.js';
+import { DeltaEncoder, compact, recordGuestMotion } from './sync.js';
 import { graceSaves } from '../player/faith.js';
 import { takeBlow } from '../player/damage.js';
 import { endScreen } from '../player/death.js';
 import { chooseOrigin } from '../player/origins.js';
 import { freeColor } from '../ui/lobby.js';
-import { chests } from '../world/chests.js';
+import { chestOpened, chests } from '../world/chests.js';
 import { tryMove } from '../world/collision.js';
 import { isTrial, ledgeAt, setSupport } from '../world/elevation.js';
 import { clampY, groundY, layerOf } from '../world/layers.js';
@@ -236,6 +236,7 @@ export function netHostReceive(d, from) {
       a.walkCycle = +d.wc || 0;
       a.walkBlend = +d.wb || 0;
       s.sim.rockHop = +d.rh || 0;
+      recordGuestMotion(a, now, 1000 / NET.SEND_HZ);
     }
     s.live.holdAttack = !s.sim.talentsPaused && !s.sim.shopOpen && !!d.hold;
     s.live.aimWorld = d.aim && Number.isFinite(d.aim.x) && Number.isFinite(d.aim.y) ? { x: d.aim.x, y: d.aim.y } : null;
@@ -340,7 +341,8 @@ function buildSnapshot(g, events) {
       trial: g.sim.trial || null,
     }),
     progress: compact(g.progress),
-    chests: chests.map((c, i) => (c.openedBy && c.openedBy.has(g.id) ? i : -1)).filter((i) => i >= 0),
+    // The same world claims go to every guest, including late joins and full resyncs.
+    chests: chests.filter(chestOpened).map((c) => c.legacyId),
   };
   if (g.privDirty) {
     g.privDirty = false;
@@ -396,7 +398,12 @@ function buildSnapshot(g, events) {
     }
   msg.pk = pickups
     .filter((p) => p.pid === g.id && near(p))
-    .map((p) => compact({ x: p.x, y: p.y, z: p.z, surfaceId: p.surfaceId || undefined, type: p.type, bob: p.bob, life: p.life }));
+    .map((p) =>
+      compact({
+        x: p.x, y: p.y, z: p.z, surfaceId: p.surfaceId || undefined,
+        type: p.type, gold: p.gold > 1 ? p.gold : undefined, bob: p.bob, life: p.life,
+      }),
+    );
   msg.fx = {
     storm: compact(stormZones.filter(near)),
     nova: compact(frostNovaFx.filter(near)),

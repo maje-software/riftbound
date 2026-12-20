@@ -77,3 +77,90 @@ export class Interp {
     this.buf = [[t, x, y, surface]];
   }
 }
+
+// Unlike a tick-driven actor, a guest on the host moves between ticks when a packet arrives.
+// Keep the display history outside the replicated object. The network always sees the accepted pose.
+const guestMotion = new WeakMap();
+const poseOf = ({ x, y, walkCycle, walkBlend, jumpT, alt }) => ({ x, y, walkCycle, walkBlend, jumpT, alt });
+export function recordGuestMotion(a, now, interval) {
+  const prev = guestMotion.get(a);
+  const gap = prev && now - prev.at;
+  const distance = prev && Math.hypot(a.x - prev.x, a.y - prev.y);
+  if (
+    !prev ||
+    gap > 180 ||
+    gap < 0 ||
+    distance > 96 ||
+    prev.tp !== a.tp ||
+    prev.surface !== a.surfaceId ||
+    a.fallT ||
+    a.hp <= 0
+  ) {
+    guestMotion.set(a, {
+      ...poseOf(a),
+      tp: a.tp,
+      surface: a.surfaceId,
+      at: now,
+      drawn: now,
+      period: interval,
+      shown: poseOf(a),
+      dx: 0,
+      dy: 0,
+      stride: 0,
+      distance: 0,
+    });
+    return;
+  }
+  // Average the normal packet spacing without letting a burst or stall dominate.
+  const period = 0.8 * prev.period + 0.2 * Math.max(interval, Math.min(85, gap));
+  const stride = a.walkCycle - prev.walkCycle;
+  if (stride < 0 || stride > 10) prev.shown.walkCycle = a.walkCycle;
+  Object.assign(prev, {
+    at: now,
+    period,
+    distance,
+    dx: a.x - prev.x,
+    dy: a.y - prev.y,
+    stride: stride > 0 && stride < 10 ? stride : 0,
+    ...poseOf(a),
+  });
+}
+
+export function guestMotionAt(a, now) {
+  const p = guestMotion.get(a);
+  // Host-driven movement (knockback, charge), changing support and respawning take precedence immediately.
+  if (
+    !p ||
+    p.tp !== a.tp ||
+    a.x !== p.x ||
+    a.y !== p.y ||
+    p.surface !== a.surfaceId ||
+    a.jumpT !== p.jumpT ||
+    a.alt !== p.alt ||
+    a.fallT ||
+    a.hp <= 0 ||
+    now - p.at > 180 ||
+    now - p.drawn > 180
+  ) {
+    guestMotion.delete(a);
+    return null;
+  }
+  const elapsed = Math.max(0, now - p.drawn);
+  p.drawn += elapsed;
+  const mix = 1 - Math.exp(-elapsed / (0.85 * p.period));
+  // Lead the easing target by at most 35ms and 8 world units. Clamp the drawn step at the
+  // accepted destination so a stopped guest can never slide through a wall or spring back.
+  const lead = Math.min(Math.max(0, now - p.at) / p.period, 35 / p.period, 8 / (p.distance || 1));
+  const step = (from, to, delta = 0) => {
+    const next = from + (to + delta * lead - from) * mix;
+    return Math.max(Math.min(from, to), Math.min(Math.max(from, to), next));
+  };
+  const shown = p.shown;
+  shown.x = step(shown.x, p.x, p.dx);
+  shown.y = step(shown.y, p.y, p.dy);
+  shown.walkCycle = step(shown.walkCycle, p.walkCycle, p.stride);
+  shown.walkBlend = step(shown.walkBlend, p.walkBlend);
+  shown.jumpT = p.jumpT ? step(shown.jumpT, p.jumpT) : 0;
+  shown.alt = p.alt ? step(shown.alt, p.alt) : 0;
+  return shown;
+}

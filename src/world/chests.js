@@ -1,4 +1,4 @@
-// Treasure chests: placement, guards, opening once per player, save migration.
+// Treasure chests: placement, guards, opening once per world, save migration.
 import { closeEnough } from '../combat/altitude.js';
 import { moonGear } from '../items/reach.js';
 import { layerOf } from './layers.js';
@@ -22,7 +22,8 @@ import {
 import { burst, gameSfx, toast } from '../core/events.js';
 import { clamp, hash2 } from '../core/math.js';
 import { chestRng, frontWorldRng, simRng, worldSeed } from '../core/seed.js';
-import { curSlot, player } from '../core/state.js';
+import { asPlayer, curSlot, player } from '../core/state.js';
+import { NET } from '../core/session.js';
 import { placeGateGuards } from '../encounters/dungeon.js';
 import { frontierSites } from '../encounters/frontier.js';
 import { addRelic, equipmentBases, rarityColors } from '../items/gear.js';
@@ -253,13 +254,30 @@ export function finishChests() {
 export function chestName(c) {
   return (c.rarity === 'Common' ? '' : c.rarity + ' ') + craft[chestTier(c)].name;
 }
-export function openChest(c) {
-  if (chestOpened(c)) return;
+// Slots run in seat order. Settle only the earliest valid request per chest after all
+// slots have acted, so the host has no priority over a guest in the same simulation tick.
+const pending = new Map();
+export function openChest(c, receipt) {
+  if (NET.role === 'guest' || chestOpened(c) || !closeEnough(player, c, 62)) return;
   const guards = chestGuardCount(c);
   if (guards) {
     toast('CHEST SEALED · DEFEAT ' + guards + (guards === 1 ? ' GUARDIAN' : ' GUARDIANS'));
     return;
   }
+  if (NET.role === 'host') {
+    if (!Number.isSafeInteger(receipt) || !player.originLocked) return;
+    const prior = pending.get(c);
+    if (!prior || receipt < prior.receipt) pending.set(c, { receipt, slot: curSlot });
+    return;
+  }
+  awardChest(c);
+}
+export function settleChestClaims() {
+  if (!pending.size) return;
+  for (const [c, claim] of pending) asPlayer(claim.slot, () => awardChest(c));
+  pending.clear();
+}
+function awardChest(c) {
   markChestOpened(c);
   progress().chests++;
   const t = chestTier(c),
@@ -288,12 +306,11 @@ export function openChest(c) {
   burst(c.x, c.y, rarityColors[rarity], 14 + t * 4);
   toast(grade.name.toUpperCase() + ' · ' + reward);
 }
-// Chests open once per player.
+// The lid belongs to the host's world. Rewards and progress belong to its opener.
 export function chestOpened(c) {
-  return !!c.openedBy && c.openedBy.has(curSlot.id);
+  return !!c.opened;
 }
 export function markChestOpened(c) {
-  (c.openedBy ??= new Set()).add(curSlot.id);
   c.opened = true;
 }
 export function nearestChest() {

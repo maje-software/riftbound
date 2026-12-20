@@ -351,6 +351,28 @@ function compass(c, x, y, r) {
   }
   c.restore();
 }
+function wearLane(c, [x, y], [u, v], radius) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(Math.atan2(y - v, x - u));
+  const fade = c.createRadialGradient(0, 0, radius, 0, 0, radius * 2.4);
+  fade.addColorStop(0, '#000');
+  fade.addColorStop(0.5, '#0008');
+  fade.addColorStop(1, '#0000');
+  c.globalCompositeOperation = 'destination-out';
+  c.fillStyle = fade;
+  c.fillRect(-radius * 2.4, -radius * 2.4, radius * 4.8, radius * 4.8);
+  c.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < 112; i++) {
+    const t = h(i, x),
+      d = (h(i, y) - 0.5) * radius * (1.1 - t * 0.48);
+    const s = h(x + y, i) * 5 + 2;
+    c.globalAlpha = 0.62 * (1 - t);
+    c.fillStyle = i % 2 ? '#f5dfac' : '#45312c';
+    c.fillRect((t * 2.2 - 1.74) * radius, d, s, s * 0.48);
+  }
+  c.restore();
+}
 function pavement(harbour, coastal) {
   const tile = stillCanvas(coastal ? 1996 : 2128, 1664);
   const c = tile.getContext('2d');
@@ -409,6 +431,12 @@ function pavement(harbour, coastal) {
   } else {
     compass(c, 808, 23, 132);
     compass(c, 368, 1, 92);
+  }
+  // Fade the last course where a city street becomes a trail. Leave piers and indoor plazas intact.
+  for (const [i, lane] of lanes[+coastal].entries()) {
+    const [x, y] = lane.at(-1);
+    if (i === 0 || y >= 690) wearLane(c, [x, y], lane.at(-2), i === 0 ? 88 : 53);
+    if (lane[0][1] < -700) wearLane(c, lane[0], lane[1], 66);
   }
   return { tile, left };
 }

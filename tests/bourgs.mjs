@@ -14,6 +14,8 @@ try {
       { CITY, buildings, gates } = await import('/src/world/city.js');
     const { outlines, bounds } = await import('/src/world/wards.js');
     const { strongholds } = await import('/src/world/strongholds.js');
+    const { pavement, avenuesOf, streetBounds } = await import('/src/render/wardStreets.js');
+    const { stillCanvas } = await import('/src/render/canvas.js');
     const { followPlayer } = await import('/src/core/camera.js');
     const { EMBERWATCH, cottages } = await import('/src/world/emberwatch.js');
     const { people } = await import('/src/quests/people.js');
@@ -69,7 +71,30 @@ try {
         }
         failures.push(s.name + ' blocked ' + name);
       }
+      // Read the baked ground before the towers obscure it. The city must extend through
+      // the gate and the verge must already be translucent where the old clip used to cut.
+      const frame = streetBounds(s.side);
+      const tile = stillCanvas(Math.ceil(frame.w / 4), Math.ceil(frame.h / 4));
+      const ink = tile.getContext('2d');
+      ink.scale(0.25, 0.25);
+      ink.translate(-frame.x, -frame.y);
+      pavement(ink, s.side);
+      avenuesOf(ink, s.side, s);
+      const data = ink.getImageData(0, 0, tile.width, tile.height).data;
       for (const g of s.gates) {
+        const u = Math.cos(g.a),
+          v = Math.sin(g.a);
+        const alpha = (forward, across) => {
+          const x = Math.floor((g.x - s.x - frame.x + u * forward - v * across) / 4);
+          const y = Math.floor((g.y - s.y - frame.y + v * forward + u * across) / 4);
+          if (x < 0 || y < 0 || x >= tile.width || y >= tile.height) throw Error(s.name + ' clipped gate ' + g.a);
+          return data[(y * tile.width + x) * 4 + 3];
+        };
+        if (alpha(35, 0) < 120 || alpha(235, 0) > 10) failures.push(s.name + ' broken approach ' + g.a);
+        for (const across of [-106, 106]) {
+          const verge = alpha(-5, across);
+          if (verge < 5 || verge > 186) failures.push(s.name + ' abrupt verge ' + g.a);
+        }
         reach(g.x, g.y, 'gate ' + g.a);
         reach(g.x + Math.cos(g.a) * 95, g.y + Math.sin(g.a) * 95, 'outer gate ' + g.a);
       }

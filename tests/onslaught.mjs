@@ -19,13 +19,19 @@ try {
   await page.goto(site + '?manual&seed=4882');
   await page.waitForSelector('[data-class=warrior]');
   await page.click('[data-class=warrior]');
+  await page.click('[data-race=human]');
   await startCampaign(page);
   await page.evaluate(async () => {
     const D = __riftboundDebug;
-    const { player: a, state, frostNovaFx } = await import('/src/core/state.js');
+    const { player: a, state, skills, frostNovaFx } = await import('/src/core/state.js');
     const { setSupport } = await import('/src/world/elevation.js');
     const { enemies, cows } = await import('/src/world/map.js');
     const { charging } = await import('/src/player/onslaught.js');
+    const { jump } = await import('/src/player/jump.js');
+    const { jumpHeight } = await import('/src/world/air.js');
+    const { rawCooldown, recoveryTime } = await import('/src/player/progress.js');
+    const { heroData } = await import('/src/save/hero.js');
+    const { decodeCampaign } = await import('/src/save/archive.js');
     const { castPose } = await import('/src/render/performance.js');
     const { cast } = await import('/src/player/spells.js');
     const { frontSettings } = await import('/src/ui/frontierPanel.js');
@@ -34,6 +40,21 @@ try {
     const check = (condition, message) => {
       if (!condition) throw new Error(message);
     };
+    // Older solo and hosted characters retain gear, level and racial contributions through repeat saves.
+    check(a.shotDamage === 25, 'level-one human Warrior attack');
+    const current = heroData();
+    const decode = (d) => decodeCampaign(JSON.stringify(d));
+    check(decode(current)?.avatar.shotDamage === 25, 'new character lost attack on load');
+    delete current.warriorBase;
+    current.avatar.shotDamage = 73;
+    const migrated = decode(current);
+    check(migrated.avatar.shotDamage === 68 && decode(migrated).avatar.shotDamage === 68, 'legacy Warrior attack');
+    check(decode({ ...current, avatar: { ...current.avatar, classId: 'mage' } }).avatar.shotDamage === 73, 'Mage attack');
+    check(rawCooldown(2) === 20, 'War Banner base cooldown');
+    const previous = skills[2].path;
+    skills[2].path = 2;
+    check(rawCooldown(2) === 15 && recoveryTime(2, 1.25) === 12, 'Quick Muster and haste');
+    skills[2].path = previous;
     // Exercise the small inside arc on subframes between 60 Hz updates.
     const { ramStrike } = await import('/src/render/firebrand.js');
     const pen = document.createElement('canvas').getContext('2d');
@@ -83,6 +104,12 @@ try {
     add(108, 'strand');
     cast(4);
     check(!charging() && a.energy === 100 && !state.skillCooldowns[4], 'rejected pier cast must be free');
+    jump();
+    step(15);
+    const midair = a.jumpT;
+    cast(4);
+    check(midair && a.jumpT === midair && !charging() && a.energy === 100 && !state.skillCooldowns[4], 'jump bypassed pier');
+    step(36);
     enemies.length = 0;
     D.teleport(68030, 39400);
     setSupport(a, 'bridge');
@@ -118,6 +145,40 @@ try {
       step(10);
       return { distance: near.x - a.x, hit: near.received };
     };
+    window.chargeFromJump = () => {
+      // The first swing can be cast on the way up, at full height or just before touchdown.
+      for (const frames of [5, 17, 32]) {
+        enemies.length = 0;
+        D.teleport(68030, 39400);
+        setSupport(a, 'bridge');
+        const victim = add(231, 'bridge');
+        const lower = add(90, 'strand');
+        a.energy = 100;
+        state.skillCooldowns[4] = 0;
+        jump();
+        step(frames);
+        const lift = jumpHeight(a);
+        cast(4);
+        check(lift > 0 && charging() && a.jumpT && Math.abs(jumpHeight(a) - lift) < 0.001, 'height discontinuity');
+        check(state.skillCooldowns[4] > 0 && a.energy === 100 - skills[4].cost, 'charge cost');
+        step(4);
+        check(charging() && !victim.received && jumpHeight(a) < lift, 'charge should descend towards contact');
+        step(13);
+        check(!charging() && !a.jumpT && a.surfaceId === 'bridge' && a.z === 120 && a.x === 68224, 'airborne endpoint');
+        check(victim.received && !lower.received && a.combo === 2, 'airborne contact on the correct floor');
+        step(12);
+      }
+      state.skillCooldowns[4] = 0;
+      a.energy = 100;
+      for (const condition of ['alt', 'fallT']) {
+        a[condition] = 0.2;
+        cast(4);
+        check(!charging() && !state.skillCooldowns[4] && a.energy === 100, 'charge during ' + condition);
+        a[condition] = 0;
+      }
+      cast(2);
+      check(state.skillCooldowns[2] === 20, 'War Banner cast did not use the new cooldown');
+    };
     window.chargePhoto = () => canvas.toDataURL('image/jpeg', 0.95).split(',')[1];
   });
   let shot = 0;
@@ -145,8 +206,9 @@ try {
   const close = await page.evaluate(() => checkClose());
   assert.equal(close.distance, 37);
   assert.ok(close.hit > done.hit);
+  await page.evaluate(() => chargeFromJump());
   assert.deepEqual(errors, []);
-  console.log('Charge passed the pier, layers, allegiance, steering, contact and follow-up checks.');
+  console.log('Warrior attack, save migration, banner cooldown and grounded and jumping Charge checks passed.');
 } finally {
   await browser.close();
 }

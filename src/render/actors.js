@@ -27,7 +27,8 @@ import { drawHostileShot, shotView } from './bolts.js';
 import { project, supportAt } from '../core/projection.js';
 import { fightOf } from '../encounters/fights.js';
 import { drawCoffer } from './coffers.js';
-import { lootItems } from '../items/loot.js';
+import { lootItems, pickupGold } from '../items/loot.js';
+import { drawGold } from './gold.js';
 import { chestGuardCount, chestOpened, chests } from '../world/chests.js';
 import { cows, enemies, traders } from '../world/map.js';
 import { drawAbilityFx, drawAfflictions, drawMinions, drawZones } from './abilities.js';
@@ -120,7 +121,12 @@ export function drawCombat(inView) {
   for (const item of pickups) {
     if (item.pid !== undefined && item.pid !== localSlot.id) continue;
     if (!inView(item.x, item.y, 200)) continue;
-    const data = lootItems[item.type] || lootItems.xp;
+    const amount = pickupGold(item);
+    if (amount) {
+      drawGold(ctx, item.x, item.y - heightOf(item), item.bob || 0, amount);
+      continue;
+    }
+    const data = lootItems[item.type] || lootItems.ember;
     ctx.save();
     ctx.translate(item.x, item.y - heightOf(item) + Math.sin(state.time * 5 + (item.bob || 0)) * 2);
     const rr = item.type === 'bloodChainWeapon' ? 10 : 6 + Math.sin(state.time * 8 + (item.bob || 0)) * 1.2;

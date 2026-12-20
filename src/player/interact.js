@@ -15,7 +15,7 @@ import { cows, traders } from '../world/map.js';
 import { ferryNear, sail } from '../world/homelands.js';
 import { nearThing, pickThing } from '../quests/journey.js';
 
-export function interact() {
+export function interact(receipt) {
   if (
     state.talentsPaused ||
     !state.started ||
@@ -29,7 +29,7 @@ export function interact() {
   // Consume the active objective first. E reaches the ordinary object on the next press.
   const objective = nearThing();
   if (objective) return pickThing(objective);
-  if (civicInteract() || dungeonInteract() || dungeonInside(player.x, player.y) || frontierInteract() || tryExpansionInteract()) return;
+  if (civicInteract() || dungeonInteract() || dungeonInside(player.x, player.y) || frontierInteract() || tryExpansionInteract(receipt)) return;
   // Cows are peaceful world characters: E always works at close range and gives feedback.
   let cow = null,
     cowDist = Infinity;
@@ -66,7 +66,7 @@ export function expansionHint() {
   for (const f of fights()) if (f.hint?.()) return f.hint();
   return '';
 }
-function tryExpansionInteract() {
+function tryExpansionInteract(receipt) {
   const ferry = ferryNear();
   if (ferry) {
     sail(ferry);
@@ -79,7 +79,7 @@ function tryExpansionInteract() {
   }
   const c = nearestChest();
   if (c) {
-    openChest(c);
+    openChest(c, receipt);
     return true;
   }
   const f = fights().find((f) => f.hint?.());

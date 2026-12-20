@@ -1,5 +1,6 @@
 // The outer wards follow the city walls rather than a circular stain on the map.
-import { outlines } from '../world/wards.js';
+import { roads } from '../world/city.js';
+import { outlines, bounds, gatesAt } from '../world/wards.js';
 import { materials, line, gem, oval, wash } from './masonry.js';
 import { hash2 } from '../core/math.js';
 
@@ -67,7 +68,7 @@ const avenues = {
       [0, 2125],
     ],
     [
-      [-1860, -28],
+      [-1860, 0],
       [-1650, -382],
       [-1038, -421],
       [-986, -946],
@@ -93,7 +94,7 @@ const avenues = {
       [698, 1480],
       [1045, 1500],
       [1150, 860],
-      [1150, 147],
+      [1150, 0],
     ],
   ],
   moon: [
@@ -133,7 +134,7 @@ const avenues = {
       [2970, 0],
     ],
     [
-      [-913, -1038],
+      [-1045, -1038],
       [-232, -1030],
       [499, -882],
       [1162, -1070],
@@ -145,13 +146,13 @@ const avenues = {
     [
       [1130, 0],
       [1121, -556],
-      [1200, -913],
+      [1200, -1072],
     ],
     [
       [2350, 0],
       [2143, -356],
       [1479, -540],
-      [1014, -550],
+      [1121, -550],
     ],
     [
       [-755, 0],
@@ -192,19 +193,24 @@ export function avenuesOf(g, side, plan) {
   const [edge, ash, gold, leaf, tips] = colors[side];
   g.lineJoin = 'round';
   g.lineCap = 'round';
+  // Edge every street together so an adjoining road never leaves a round kerb
+  // across a junction. Then lay the individual courses on the unified paving.
+  g.beginPath();
   for (const road of avenues[side]) {
-    g.beginPath();
-    for (const p of road) g.lineTo(...p);
-    for (const [width, fill] of [
-      [80, '#180d2934'],
-      [74, edge],
-      [65, gold],
-      [59, ash],
-    ]) {
-      g.lineWidth = width;
-      g.strokeStyle = fill;
-      g.stroke();
-    }
+    g.moveTo(...road[0]);
+    for (let i = 1; i < road.length; i++) g.lineTo(...road[i]);
+  }
+  for (const [width, fill] of [
+    [80, '#180d2934'],
+    [74, edge],
+    [65, gold],
+    [59, ash],
+  ]) {
+    g.lineWidth = width;
+    g.strokeStyle = fill;
+    g.stroke();
+  }
+  for (const road of avenues[side]) {
     for (let i = 1; i < road.length; i++) {
       const a = road[i - 1],
         b = road[i],
@@ -290,6 +296,151 @@ export function avenuesOf(g, side, plan) {
       }
     }
   }
+  g.restore();
+  for (const [x, y] of gatesAt(side)) threshold(g, side, plan, x, y);
+}
+
+// Allow room for the towers above the wall and the apron of broken stones outside each gate.
+// Reuse the same extents when drawing and culling, even if an outer district moves.
+export function streetBounds(side) {
+  const b = bounds[side],
+    gates = gatesAt(side);
+  const x = Math.min(b.x0 - 100, ...gates.map(([x]) => x - 268));
+  const y = Math.min(b.y0 - 224, ...gates.map(([, y]) => y - 268));
+  return {
+    x,
+    y,
+    w: Math.max(b.x1 + 100, ...gates.map(([x]) => x + 268)) - x,
+    h: Math.max(b.y1 + 100, ...gates.map(([, y]) => y + 268)) - y,
+  };
+}
+
+// At the outer end, align the worn stones to the actual spline, including bends just outside a gate.
+// A postern without a road (west of Lumenfall) has only a short footpath.
+function laneEnd(plan, x, y, dx, dy) {
+  const gx = plan.x + x,
+    gy = plan.y + y;
+  let route,
+    index,
+    nearest = 40 * 40;
+  for (const { points } of roads) {
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i],
+        d = (p.x - gx) ** 2 + (p.y - gy) ** 2;
+      if (d >= nearest) continue;
+      nearest = d;
+      route = points;
+      index = i;
+    }
+  }
+  if (!route) return [dx * 152, dy * 152];
+  const p = route[index],
+    step = p.dx * dx + p.dy * dy > 0 ? 1 : -1;
+  // Measure along the path, including a partial final segment so the length doesn't
+  // depend on the map's sample spacing or on which way the road was authored.
+  let u = 0,
+    v = 0,
+    left = 192;
+  while (route[index + step] && left > 0) {
+    index += step;
+    const q = route[index],
+      ax = q.x - gx - u,
+      ay = q.y - gy - v;
+    const len = Math.hypot(ax, ay);
+    const t = len > left ? left / len : 1;
+    u += ax * t;
+    v += ay * t;
+    left -= len;
+  }
+  if (u * dx + v * dy < 36) return [dx * 152, dy * 152];
+  return [u, v];
+}
+
+function threshold(g, side, plan, x, y) {
+  const home = side === 'home',
+    [edge, ash, gold] = colors[side];
+  const distance = Math.hypot(x, y),
+    dx = x / distance,
+    dy = y / distance;
+  const [u, v] = laneEnd(plan, x, y, dx, dy);
+  const seed = x + y * 213;
+  g.save();
+  g.translate(x, y);
+  // Remove the straight cut across the gate before drawing the walls and towers. Terrain, rain
+  // and shadows underneath remain visible between the last flags, regardless of biome.
+  g.save();
+  g.rotate(Math.atan2(y, x));
+  g.scale(1, 1.42);
+  const fade = g.createRadialGradient(60, 0, 0, 60, 0, 225);
+  fade.addColorStop(0, '#000');
+  fade.addColorStop(0.63, '#000');
+  fade.addColorStop(0.84, '#0006');
+  fade.addColorStop(1, '#0000');
+  g.globalCompositeOperation = 'destination-out';
+  g.fillStyle = fade;
+  g.fillRect(-165, -225, 450, 450);
+  g.restore();
+
+  const dust = (x, y, r, c) => {
+    const d = g.createRadialGradient(x, y, 0, x, y, r);
+    d.addColorStop(0, c);
+    d.addColorStop(1, c.slice(0, 7) + '00');
+    g.fillStyle = d;
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+  dust(-30 * dx, -30 * dy, 189, ash + 'bf');
+  // Fade out in the direction of travel. The middle track wears fastest.
+  const count = Math.max(1, Math.round(Math.hypot(u, v) / 16));
+  for (const base of [true, false])
+    for (let i = -10; i <= count; i++) {
+      const t = Math.max(0, i / count);
+      const forward = i * 16 * (1 - t),
+        px = dx * forward + u * t * t,
+        py = dy * forward + v * t * t;
+      const nx = dx * (1 - 2 * t) + (2 * t * u) / (16 * count),
+        ny = dy * (1 - 2 * t) + (2 * t * v) / (16 * count);
+      g.save();
+      g.translate(px, py);
+      g.rotate(Math.atan2(ny, nx));
+      g.globalAlpha = (1 - t * t) * Math.min(1, (i + 10) / 3);
+      if (base) {
+        dust(0, 0, 89 - 30 * t, edge + '67');
+        dust(0, 0, 72 - 23 * t, ash + '72');
+        g.restore();
+        continue;
+      }
+      for (let j = -2; j <= 2; j++) {
+        const n = hash2(seed + i, j + 94),
+          a = hash2(i - 42, seed + j);
+        const wear = Math.max(0, (t - (home ? 0 : 0.26)) * (home ? 1 : 1.35));
+        if (n < wear * (0.92 + 0.2 * (j === 0))) continue;
+        const w = 15 - 6 * wear,
+          h = 17 - 8 * wear;
+        const sx = -w * 0.5 + (a - 0.5) * 8 * wear,
+          sy = (j - 0.5) * 18 + (n - 0.5) * 9 * wear;
+        g.fillStyle = '#1f1c2780';
+        g.beginPath();
+        g.roundRect(sx - 1, sy, w + 2, h + 1, 3);
+        g.fill();
+        g.fillStyle = home ? (a < 0.5 ? '#847969' : '#958c7b') : ash;
+        g.beginPath();
+        g.roundRect(sx, sy, w, h - 1, 3);
+        g.fill();
+        g.fillStyle = (a > 0.5 ? gold : edge) + '42';
+        g.fill();
+        g.fillStyle = gold + '77';
+        g.fillRect(sx + 2, sy + 1, w - 4, 1);
+      }
+      for (let j = 0; j < 17; j++) {
+        const n = hash2(i + seed, 30 + j),
+          off = (hash2(j + 47, i + seed) - 0.5) * 2;
+        const b = off * (74 - 32 * t) + Math.sign(off) * 12;
+        const r = 1 + 3.5 * hash2(j + 27, i - seed);
+        oval(g, n * 22 - 11, b + 1, r * 1.2, r * 0.7, '#17121948');
+        oval(g, n * 22 - 11, b, r, r * 0.54, n < 0.5 ? gold + '8c' : ash + 'cb');
+      }
+      g.restore();
+    }
   g.restore();
 }
 

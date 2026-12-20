@@ -1,4 +1,5 @@
 // Instrument recipes for weapon contacts, casting, footsteps and breaking scenery. One cached PCM source per cue.
+import { bowDraw, bowRelease, bowImpact } from './bow.js';
 import { stepKey, makeStep, stepLevel, caveReturn } from './steps.js';
 const rate = 24000;
 const tau = Math.PI * 2;
@@ -184,21 +185,8 @@ function sample(ac, key) {
     air(t + l * 0.06, l * 0.78, 3570 * p, 610 * p, 0.48 * g, l * 0.24);
     air(t + l * 0.11, l * 0.72, 465 * p, 130 * p, 1.45 * g, l * 0.19, 2.4);
   }
-  // A lossy delay line models a bowstring. Each circuit sheds more treble than bass.
-  function string(t, p = 1, g = 1) {
-    const line = new Float32Array(Math.round(rate / (211 * p))),
-      start = Math.round(rate * t);
-    for (let j = 0; j < line.length; j++) line[j] = random() * 2 - 1;
-    const n = Math.round(rate * 0.32);
-    for (let i = 0; i < n; i++) {
-      const j = i % line.length;
-      const v = (line[j] = 0.478 * (line[j] + line[(j + 1) % line.length]));
-      out[start + i] += g * v * Math.min(1, i / 22, (n - i) / 200);
-    }
-    end = Math.max(end, start + n);
-    mode(t, 0.19, 327 * p, 196 * p, 0.31 * g);
-    mode(t, 0.18, 671 * p, 406 * p, 0.12 * g);
-    wood(t + 0.003, 1.45 * p, 0.47 * g);
+  function looseArrow(t, p = 1, g = 1) {
+    bowRelease({ air, mode, random }, t, p, g);
   }
   // Dry splinters, bouncing crockery and gravel all use uneven clusters of impacts.
   function debris(t, n, p, g, span, glass = false) {
@@ -290,8 +278,7 @@ function sample(ac, key) {
         ring(t + 0.084, 217, 0.47, 0.52 * g);
         break;
       case 'bow':
-        string(t, 1, g);
-        swoosh(t + 0.008, 1.64, 0.57 * g, 0.21);
+        looseArrow(t, 1, g);
         break;
       case 'knives':
         swoosh(t, 1.88, 0.74 * g, 0.14);
@@ -312,12 +299,10 @@ function sample(ac, key) {
   }
   function hit(t, w) {
     const heavy = w === 'axe' || w === 'hammer';
-    thud(t, heavy ? 0.74 : w === 'knives' ? 1.68 : 1, 1);
+    if (w !== 'bow') thud(t, heavy ? 0.74 : w === 'knives' ? 1.68 : 1, 1);
     switch (w) {
       case 'bow':
-        wood(t, 1.18, 0.88);
-        air(t + 0.008, 0.12, 1500, 260, 0.85);
-        mode(t, 0.18, 481, 334, 0.22);
+        bowImpact({ air, mode }, t);
         break;
       case 'axe':
         wood(t, 0.68, 0.83);
@@ -390,7 +375,7 @@ function sample(ac, key) {
       air(0.14, 0.92, 1760, 146, 1.2, 0.077);
     }
     if (w === 'bow') {
-      for (let j = 0; j < 4; j++) string(0.04 + j * 0.043, 0.81 + 0.123 * j, 0.62);
+      for (let j = 0; j < 4; j++) looseArrow(0.04 + j * 0.043, 0.81 + 0.123 * j, 0.62);
       air(0.055, 0.58, 2700, 380, 1, 0.146);
     }
     if (w === 'knives') {
@@ -436,7 +421,7 @@ function sample(ac, key) {
           debris(t + 0.033, 7, 0.87, 0.52, 0.34);
           break;
         case 'flight':
-          string(t, 0.96 + j * 0.1);
+          looseArrow(t, 0.96 + j * 0.1);
           swoosh(t + 0.04, 1, 0.84, 0.37);
           sparks(t + 0.078, 0.36);
           break;
@@ -483,9 +468,7 @@ function sample(ac, key) {
       sparks(0.01, 0.578, 0.77, 12);
       break;
     case 'draw':
-      air(0, 0.137, 604, 1830, 0.73, 0.07, 1.7);
-      air(0.02, 0.09, 1850, 3260, 0.42, 0.04);
-      for (let i = 0; i < 5; i++) wood(0.016 + i * 0.019, 0.67 + i * 0.069, 0.21 + i * 0.036);
+      bowDraw(air);
       break;
     case 'swing':
       swing(0, type);
@@ -563,7 +546,7 @@ function sample(ac, key) {
       sparks(0.04, 0.27, 0.38, 13);
       break;
     case 'rain':
-      string(0);
+      looseArrow(0);
       swoosh(0.08, 1, 0.72, 0.52);
       debris(0.26, 11, 1.04, 0.64, 0.52);
       break;
@@ -767,7 +750,7 @@ function rack(ac, fx) {
 }
 
 const volume = {
-  draw: 0.43,
+  draw: 0.181,
   chop: 0.64,
   shatter: 0.71,
   crackle: 0.34,
@@ -826,7 +809,7 @@ export function prepareFoley(audio, classId) {
     'shatter.crate',
     'enemyAttack.beast',
   ];
-  if (weapon === 'bow') keys.unshift('draw');
+  if (weapon === 'bow') keys.unshift('draw', 'swing.bow.1', 'swing.bow.2');
   if (weapon === 'sword') keys.push('finish.sword', 'ram');
   for (let slot = 1; slot <= 7; slot++) keys.push(cue('cast', { classId, slot }));
   let attempts = 80;
@@ -857,13 +840,18 @@ export function playFoley(audio, name, e = {}, listener = {}, available = 40, re
   const budget = name === 'footstep' || name === 'crackle' || dist > 600 ? 8 : interval[name] ? 12 : remote ? 14 : 16;
   if (mix.active >= Math.min(available, budget) || now - (mix.last.get(channel) ?? -1) < (interval[name] || 0.025)) return true;
   mix.last.set(channel, now);
-  const buffer = clip(ac, mix, key);
+  // Cycle through three separately baked attacks. A new noise excitation per *clip*
+  // keeps the release varied without allocating a new buffer on each shot.
+  const bow = key === 'swing.bow';
+  const take = bow ? mix.nextBow || 0 : 0;
+  if (bow) mix.nextBow = (take + 1) % 3;
+  const buffer = clip(ac, mix, take ? key + '.' + take : key);
   const src = ac.createBufferSource(),
     gain = ac.createGain();
   src.buffer = buffer;
   const step = name === 'footstep';
   const tune = step ? (e.side < 0 ? 0.977 : 1.023) : e.finisher ? 0.91 : 1;
-  src.playbackRate.value = tune + (Math.random() - 0.5) * (step ? 0.09 : 0.117);
+  src.playbackRate.value = tune + (Math.random() - 0.5) * (step ? 0.09 : bow ? 0.047 : 0.117);
   const level = step ? stepLevel(e) : e.crit || e.finisher ? 0.93 : volume[name] || 0.79;
   const distanceGain = 1 - Math.max(0, dist - 90) / 960;
   gain.gain.value = level * distanceGain * distanceGain * (0.92 + Math.random() * 0.14);

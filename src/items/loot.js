@@ -188,8 +188,8 @@ export function collectLoot(item) {
   const data = lootItems[item.type] || lootItems.ember;
   // Every collected drop is recorded as an individual bag item as well as
   // applying its gameplay effect. The bag has no hidden fixed-size cap.
-  if (data.kind === 'material' || data.kind === 'coin') {
-    const amount = item.gold || goldPrice({ [item.type]: 1 });
+  const amount = pickupGold(item);
+  if (amount) {
     grantCurrency('coin', amount);
     toast('+' + amount + ' GOLD');
     burst(item.x, item.y, '#ffdf8c', 9);
@@ -213,6 +213,11 @@ export function collectLoot(item) {
 }
 // Convert all older reward and recipe keys at one shared gold rate.
 const value = { coin: 1, bone: 1, hide: 1, frostCrystal: 4, lightMote: 12, graveDust: 6, trophy: 35, marks: 8 };
+// The pickup renderer and the host wallet must agree, including legacy boss materials.
+export function pickupGold(item) {
+  const kind = lootItems[item.type]?.kind;
+  return kind === 'coin' || kind === 'material' ? item.gold || value[item.type] || 1 : 0;
+}
 export function goldPrice(cost = {}) {
   return Object.entries(cost).reduce((s, [k, v]) => s + (value[k] ?? 1) * v, 0);
 }

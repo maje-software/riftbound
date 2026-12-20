@@ -37,7 +37,7 @@ function settle(x, y, r) {
 
 export function advanceJump(dt) {
   if (player.landT) player.landT = Math.max(0, player.landT - dt);
-  if (!player.jumpT) return;
+  if (!player.jumpT || charging()) return; // A midair Charge owns the descent on both the host and the casting client.
   player.jumpT += dt;
   if (player.jumpT < JUMP_TIME) return;
   player.jumpT = player.flipAt = 0;

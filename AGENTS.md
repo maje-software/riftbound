@@ -170,7 +170,7 @@ Decisions that are easy to undo by mistake:
 | Dashed lines in what is drawn each frame (`dashes`, `dashedRing`, `curve`) | `render/dashes.js` |
 | Automatic picture quality (Options → Quality: auto): when it lowers the resolution, when it gives that up | the block on `renderQuality` in `frame()`, `core/loop.js` |
 | **Upright scenery in front of or behind each other** (trees, wild decor, mountains, Emberwatch's houses): one pass sorted by foot y; a new kind of upright thing registers with `depthSource()` in its `setup…()` instead of drawing in a pass of its own | `render/depth.js` |
-| Drawing everything that moves, loot, chests, players (any layer) | `render/actors.js` |
+| Drawing everything that moves, loot, chests, players (any layer) | `render/actors.js`, `render/gold.js` |
 | Minimap and atlas: painting / size, zoom, pins | `render/minimap.js` / `ui/mapFrame.js` |
 | The guide (H): currencies, factions, gods, mounts, secrets | `ui/guide.js` |
 | HUD: bars, hints, party frames | `ui/hud.js` |
@@ -183,6 +183,7 @@ Decisions that are easy to undo by mistake:
 | Atlas, journal, forge, settings (the sound volumes, graphics), key bindings | `ui/frontierPanel.js` (Options: the O key, OPTIONS at the bottom left, Escape → OPTIONS) |
 | Title screen, character picker, host/join; the looping video behind it (`public/assets/video`; the painted poster `art/hollow.webp` where it can't play) and shrinking the menu to fit a short window instead of scrolling | `ui/lobby.js` (looks: `tapestry.css`) |
 | Keyboard, mouse, touch | `ui/controls.js` → `core/actions.js` |
+| Bow draw, release and arrow impact | `audio/bow.js` |
 | Sounds, voices, mute; the sound channels, each with a volume in Options: master, music, effects, voices (people and gods), weather (rain, thunder) | `audio/audio.js` |
 | Music: one theme per zone, city, layer and instance (scale, chords, instruments, drums); how far over a border the music waits before it changes (`musicTheme()`: `SETTLE_DIST`, `SETTLE_TIME`) | `audio/music.js` |
 | Recorded songs (MP3s in `public/assets/music`) that loop in a place instead of its generated theme: the raid plays `bg_deep_below.mp3` | `audio/tracks.js` (`SONGS`: theme id → file) |
@@ -276,7 +277,7 @@ See README.md for multiplayer, standalone and test instructions. The standalone 
 ```
 npm run dev        # http://localhost:5173  (?seed=12345 fixed map · ?coop=2 bot ally · ?fly=1 fly at once, local only · ?mp=new host · ?lag=50)
 npm run relay      # needed for online play on your machine
-npm test           # everything (107 suites, with the 20 network suites running last, one at a time on machines with fewer than 12 threads); starts its own servers on free ports (npm test -- dungeon: only matching suites)
+npm test           # everything (108 suites, with the 20 network suites running last, one at a time on machines with fewer than 12 threads); starts its own servers on free ports (npm test -- dungeon: only matching suites)
 ```
 
 **Seeing it:** `node tests/look.mjs out.png edda --keys e` saves a picture at a person (or at `x y`); look at it after every change to looks.
@@ -470,9 +471,17 @@ Anything placed on the map must pass `landClear()` (`world/city.js`): not in wat
 
 - `world/outposts.js` places enemy camps after fixed landmarks and the other chests. Each site has distinct placement and reward seeds. Preserve the existing ID ranges and chest order so legacy saves and guest snapshots resolve correctly.
 - `enemies/garrisons.js` brings guards into the simulation near any party member and keeps their health and respawn time while away. The host simulates them. Cleared flags and fires are drawn by `render/outposts.js` and `render/stockade.js`. Place the yard before the actors on both continents.
-- `render/coffers.js` draws the five regional chest designs. `world/chests.js` resolves workmanship and rarity after placement. Keep the once-per-hero claim in the campaign save.
+- `render/coffers.js` draws the five regional chest designs. `world/chests.js` resolves workmanship and rarity after placement. Chest claims belong to the host world. Award the loot only to the first valid opener in host receipt order. Keep quest discoveries separate.
 - Use `chartAt` in `core/scout.js` to check map layers before projecting coordinates or accepting a click. The joined chart is for the surface only. The arrival card in `ui/hud.js` fades separately from live encounter instructions.
 - Run `npm test -- Frontier` for the camp, cache, animated chest, layered map, arrival and bird checks.
+
+## Sovereigns 1.1
+
+- `net/sync.js` tracks the displayed guest pose separately. In `core/loop.js`, restore every interpolated field after drawing. Verify with `tests/host-motion.mjs`.
+- `world/chests.js` settles the earliest valid host receipt after the player action pass. Only that hero receives the contents. Keep the shared lid state when a guest rejoins.
+- Keep the Warrior's one-time base attack migration in `save/archive.js` paired with the version flag in `save/hero.js`. Charge owns the jump descent while active.
+- The bag compares raw bonuses with the same equipped slot and separately reports effects of caps, conversions and set bonuses. See `tests/kit-layout.mjs`.
+- Weapon cues share the audio effects bus. Verify short draws, distinct cached bow releases and soft impacts with `tests/foley.mjs`.
 
 ## Sovereigns
 

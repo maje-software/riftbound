@@ -16,9 +16,9 @@ export const notes = {
   warrior: [
     'Swing in front of you. Chain three attacks within 3s of each other for a full circle smash at 174% damage. Secondary targets take 66%. A connecting finisher staggers foes and restores 6 Ember.',
     'Slam the ground twice in front of you, stunning enemies for 0.9s. Each enemy can be hit once. Charge in first.',
-    'Plant your banner for 8s. Allies in its circle deal 20% more damage. Enemies take a hit each second.',
+    'Plant your banner for 8s. You and allies inside deal 20% more damage and take 20% less. Enemies take a hit each second.',
     'Heal, recover 15% of your missing health and stagger enemies within reach. Take 22% less damage for 5s. Parry the first hit in 2s for another 65% reduction. Land Cleave within 4s for a 292% circular Riposte.',
-    'Rush the nearest reachable enemy. Stop in melee range, stun for 0.8s and ready a circular Cleave for 3s. Keep your Ember if the route is blocked.',
+    'Rush the nearest reachable enemy, even mid-jump. Land in melee range, stun for 0.8s and ready a circular Cleave for 3s. Blocked routes cost no Ember.',
   ],
   mage: [
     'Fire a straight bolt that explodes in a 62-unit radius on impact. Aim at the front of a tight group.',

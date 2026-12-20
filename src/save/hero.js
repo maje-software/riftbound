@@ -44,6 +44,7 @@ export function heroData() {
     version: 1,
     seed: worldSeed,
     geography: 2,
+    warriorBase: player.classId === 'warrior' ? 2 : undefined,
     checkpoint: checkpoint(),
     heroName: curSlot.name?.replace(/[<>]/g, ''),
     nextLootItemId: state.nextLootItemId,

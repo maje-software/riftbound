@@ -1,5 +1,5 @@
 // Highcrown and Lumenfall. Static architecture, streets and inlays share a cached ground layer.
-import { pavement, avenuesOf } from './wardStreets.js';
+import { pavement, avenuesOf, streetBounds } from './wardStreets.js';
 import { bounds } from '../world/wards.js';
 import { drawMillSails, paintGrand } from './townhouses.js';
 import { paintGate, paintWall, paintWallTower, towerPeak } from './battlements.js';
@@ -17,6 +17,7 @@ import { state } from '../core/state.js';
 import { FACTIONS, HOLD_R } from '../world/front.js';
 import { strongholds } from '../world/strongholds.js';
 
+const frames = { sun: streetBounds('sun'), moon: streetBounds('moon') };
 const SCALE = 1.05,
   TILE = 24;
 
@@ -232,13 +233,11 @@ function paintBuilding(g, s, st, b, n) {
 const pictures = new Map(); // stronghold -> { canvas, jobs }
 function startPicture(s) {
   const st = STYLE[s.side],
-    { x0, x1, y0, y1 } = bounds[s.side],
-    w = x1 - x0 + 200,
-    h = y1 - y0 + 324,
+    { x, y, w, h } = frames[s.side],
     c = terrainCanvas(Math.ceil(w * SCALE), Math.ceil(h * SCALE)),
     g = c.getContext('2d');
   g.scale(SCALE, SCALE);
-  g.translate(100 - x0, 224 - y0);
+  g.translate(-x, -y);
   g.lineJoin = 'round';
   const jobs = [
     () => {
@@ -262,11 +261,11 @@ function startPicture(s) {
     ...s.sights.filter((o) => o.r && o.kind !== 'pond').map((o) => [o.y, () => paintSight(g, s, st, o)]),
   ].sort((a, b) => a[0] - b[0]);
   for (let i = 0; i < things.length; i += 8) jobs.push(() => things.slice(i, i + 8).forEach(([, paint]) => paint()));
-  return { canvas: c, jobs, w, h, x: s.x + x0 - 100, y: s.y + y0 - 224 };
+  return { canvas: c, jobs, w, h, x: s.x + x, y: s.y + y };
 }
 const away = (s) => {
-  const { x0, x1, y0, y1 } = bounds[s.side];
-  return Math.max(s.x + x0 - cam.x - W - 100, cam.x - s.x - x1 - 100, s.y + y0 - cam.y - H - 224, cam.y - s.y - y1 - 100);
+  const { x, y, w, h } = frames[s.side];
+  return Math.max(s.x + x - cam.x - W, cam.x - s.x - x - w, s.y + y - cam.y - H, cam.y - s.y - y - h);
 };
 export function drawStrongholds(inView) {
   for (const s of strongholds) {

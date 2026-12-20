@@ -77,6 +77,11 @@ export function decodeCampaign(raw) {
   )
     return null;
   // Solo saves and records kept by hosts pass here before the roster, map and HUD read them.
+  // Previously Warriors had +5 class attack baked into shotDamage. Keep all weapon, race and level bonuses.
+  if (a.classId === 'warrior' && d.warriorBase == null) {
+    a.shotDamage = Math.max(1, a.shotDamage - 5);
+    d.warriorBase = 2;
+  }
   // Max health and attack include the old racial bonuses. Swap just those once, without rerolling the hero.
   if (a.raceId === 'vulpin') {
     a.raceId = 'human';

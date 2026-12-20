@@ -1,5 +1,6 @@
 // Mainland and island fractures. Movement, approaches, the atlas and both banks use the same irregular outline.
 import { clamp, terrainHash, segmentHitsCircle } from '../core/math.js';
+import { crownBounds, tideWall } from './tide.js';
 import { DEEP, OVERWORLD_WIDTH } from '../core/constants.js';
 
 // x, y, horizontal and vertical reach, suspension crossing. Sites are surveyed away from the roads, towns and caves.
@@ -329,6 +330,7 @@ export function nearChasm(x, y, r = 0) {
 }
 export function inChasm(x, y, r = 0) {
   if (y >= DEEP) return !!cavePitAt(x, y, r * 0.5);
+  if (x > OVERWORLD_WIDTH && crownBounds(x, y)) return tideWall(x, y, r);
   const found = r > 512 ? chasms : grid.get(key(x, y));
   if (found)
     for (const c of found) {

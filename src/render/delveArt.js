@@ -5,6 +5,8 @@ import { glow, plaque } from './landscape.js';
 import { hash2 as rand } from '../core/math.js';
 import { state } from '../core/state.js';
 import { openTo, activated, rooms, wings, passages } from '../world/annexes.js';
+import { depthsBeyond } from './underhall.js';
+import { turnstones } from './turnstones.js';
 import { depths, inView, monument } from './deepHalls.js';
 const tau = Math.PI * 2,
   ink = '#151526',
@@ -577,6 +579,7 @@ export function drawDelve(key, run) {
   g.translate(-cam.x, -cam.y);
   g.lineJoin = 'round';
   depths(key);
+  depthsBeyond(key, rooms[key]);
   const all = [...rooms[key], ...wings[key]];
   for (const h of all) {
     if (!inView(h.x, h.y, h.r + 184)) continue;
@@ -587,6 +590,8 @@ export function drawDelve(key, run) {
   }
   for (const link of passages[key]) bridge(key, link, stage);
   for (const h of all) floor(key, h, stage);
+  const last = rooms[key].at(-1);
+  turnstones(key, last, last.r - 65, run.tiled);
   for (const h of rooms[key]) {
     borderDetail(key, h);
     monument(key, h);

@@ -32,7 +32,10 @@ export const pocketAt = (x, y) =>
   x <= OVERWORLD_WIDTH
     ? ''
     : x > OVERWORLD_WIDTH + 4850
-      ? y < 20000
+      ? x >= OVERWORLD_WIDTH + 5400 && x <= OVERWORLD_WIDTH + 9600 && y >= 24400 && y <= 31700 ? 'archive'
+      : x >= OVERWORLD_WIDTH + 5400 && x <= OVERWORLD_WIDTH + 9600 && y >= 32000 && y <= 36000 ? 'beacon'
+      : x >= OVERWORLD_WIDTH + 5400 && x <= OVERWORLD_WIDTH + 9600 && y >= 37000 && y <= 41000 ? 'briar'
+      : y < 20000
         ? 'tide'
         : 'rift'
       : y>24500 && y<world.h

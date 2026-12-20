@@ -1,12 +1,21 @@
-# Riftbound · Sovereigns
+# Riftbound · The Hollow Archive
 
 A browser action RPG for one to four players. Start solo or use Host Game to open a room for friends. Guests enter the five-letter code, select a hero and join the host’s world. The host keeps the campaign save. Guest characters can reconnect to their live seats. To continue in a later room, use the same browsers, site address and host. The guest can also export a solo copy in Options.
 
 ## Play together
 
-For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `sovereigns-3`.
+For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `hollow-archive-1`.
 
-For solo play, open the `Riftbound-Sovereigns-1.2.html` download in a desktop browser. Local builds call this file `Riftbound-Living-World-Solo.html`. The standalone file embeds the artwork, music and game code. It can run offline.
+For solo play, open the `Riftbound-Hollow-Archive.html` download in a desktop browser. Local builds call this file `Riftbound-Living-World-Solo.html`. The standalone file embeds the artwork, music and game code. It can run offline.
+
+## The Hollow Archive
+
+- Take Widow’s Well into the Underroads and follow the road to Salt Cathedral. Enter the northern hourglass arch, read the books in both side galleries and gather at the central lectern before summoning **Orryx, the Last Witness**. The books stay open for retries.
+- All three chapters share 210 seconds. Jump the amber rings, slip between the blades, and move behind an obelisk when the eye opens. The mint shadow marks real cover. Enter numbered wards in order. The first clear awards **The Thirteenth Hour** and the title **Keeper of the Last Hour**. Every thirteenth hit with the trinket equipped grants a shield worth 10% of your maximum health and restores 1.3 seconds of signature cooldown, once per 13 seconds.
+- Turn both lighthouse lenses at **Gullwatch Lantern** east of Saltwind Quay to confront Captain Nerez. Take the eastern moonseed to the north of **Dewthorn Grotto** near Thorn Circle to fight the Hart of Thorns. The western spring grants protection.
+- The Sunken Crown locks during combat. The Sister opens twelve tidegates in pairs. Ring the bells to interrupt the summons and jump her rings. Land on the bridge or the platforms to survive.
+- Six dungeons and raids have animated scenery and floors that change as bosses fight. Vaelrath banks and folds his wings into a dive. Watch the landing mark.
+- Sunlit Plains rabbits shelter underground at night. Watch for the Lantern Widow, Hart of the Wild Hunt and Ash Strix after sunset. Running Rangers and Shadowstalkers somersault when jumping. Coin collection reaches 30% farther and each character gets a melody on the first pickup.
 
 ## Sovereigns 1.2 · Supply routes
 

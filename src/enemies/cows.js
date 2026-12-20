@@ -31,6 +31,12 @@ export function damageCow(cow, amount, skillIndex = 0) {
     addDamageNumber({ x: cow.x, y: cow.y - 31, text: String(Math.round(dealt)), life: 0.62, max: 0.62, vy: -42, flash: 0.12 });
   }
   burst(cow.x, cow.y - 8, '#f1dfbd', 5);
+  if (cow.hp <= 0 && cow.kind === 'rabbit') {
+    // The warren owns its respawn timer. No cattle loot, milk or heal for a rabbit.
+    if (!cow.rewarded) killXp(cow, 1);
+    cow.rewarded = true;
+    return;
+  }
   if (cow.hp <= 0) {
     cow.hp = 0;
     if (!cow.rewarded) {
@@ -48,6 +54,7 @@ export function damageCow(cow, amount, skillIndex = 0) {
   }
 }
 export function updateCow(cow, dt) {
+  if (cow.kind === 'rabbit') return; // tickBurrows manages neutral rabbits as groups.
   cow.hit = Math.max(0, (cow.hit || 0) - dt);
   cow.interactPulse = Math.max(0, (cow.interactPulse || 0) - dt);
   if (cow.hp <= 0) {

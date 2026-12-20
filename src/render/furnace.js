@@ -12,7 +12,7 @@ const ink = '#100e1a',
   horn = '#f3ce8c',
   gold = '#bf673d';
 const palettes = [
-  ['#662436', '#963033', '#ea6536', '#ffb341', '#fff4a6', '#661735', '#cc3832'],
+  ['#582035', '#a73835', '#de6b3f', '#ffb341', '#fff4a6', '#6e2338', '#bb4733'],
   ['#752134', '#a8232a', '#ee471c', '#ff9b3e', '#fff99a', '#8c1432', '#ea4a2c'],
   ['#4e1f63', '#8c1c55', '#ed354d', '#ffc35f', '#fffab9', '#641363', '#d51e5f'],
 ];
@@ -98,98 +98,172 @@ function scale(x, y, r, h, a, c, b, edge = ink) {
   );
   g.restore();
 }
-function pinion(s, p, t, open, beat, bend, root, over) {
+const clamp = (v) => min(1, max(0, v));
+function smooth(a, b, t) {
+  const k = clamp((t - a) / (b - a));
+  return k * k * (3 - k * 2);
+}
+// Follow the cast itself rather than a free-running flap. The simulation holds the plunge at the origin
+// for its first 18%, and the claw strike coincides with the crater tell expiring.
+export function skyfallPose(e, crater) {
+  // Guests advance the warning locally between position snapshots. Follow that clock through impact
+  // so the wings neither stutter at the send rate nor land ahead of the actual hit on a slow link.
+  const age = crater ? crater.age / crater.wait : e.wind > 0 ? 1 - e.wind / e.pace : 1 + (0.56 - (e.recoil || 0)) / e.pace;
+  const arc = clamp((age - 0.18) / 0.82);
+  const spring = smooth(0.11, 0.24, age) - smooth(0.24, 0.42, age);
+  const brace = smooth(0.72, 0.96, age) - smooth(0.98, 1.09, age);
+  const landing = smooth(0.974, 1.056, age) - smooth(1.056, 1.25, age);
+  const crouch = smooth(0, 0.15, age) - smooth(0.15, 0.26, age);
+  const tuck = smooth(0.28, 0.51, age) - smooth(0.71, 0.925, age);
+  const rise = arc * (1 - arc) * 4;
+  // Two accelerating power strokes, a glide, a steep bank, then a fast braking flare.
+  const stroke = (t) =>
+    smooth(0, 0.16, t) * 0.88 -
+    smooth(0.16, 0.32, t) * 1.68 +
+    smooth(0.32, 0.475, t) * 1.44 -
+    smooth(0.475, 0.58, t) * 1.02 +
+    smooth(0.58, 0.74, t) * 1.2 -
+    smooth(0.74, 0.885, t) * 1.34 +
+    smooth(0.885, 0.995, t) * 1.42 -
+    smooth(0.995, 1.115, t) * 1.29 +
+    smooth(1.115, 1.31, t) * 0.39;
+  const beat = stroke(age);
+  return {
+    age,
+    rise,
+    tuck,
+    spring,
+    brace,
+    landing,
+    crouch,
+    beat,
+    lift: rise * (153 + 8 * sin(arc * tau - 0.9)),
+    spread:
+      0.21 * rise - 0.2 * crouch - 0.29 * landing + 0.19 * brace - 0.24 * (smooth(0.63, 0.74, age) - smooth(0.74, 0.855, age)),
+    flex: stroke(age - 0.063) - beat,
+    bank: sin(arc * tau) * rise * 0.19,
+    pitch: 16 * spring + rise * 16 - brace * 18,
+  };
+}
+function pinion(s, p, t, open, beat, bend, root, over, sky) {
   g.save();
   g.translate(...root);
-  g.scale(s * (0.57 + 0.43 * open), 0.47 + 0.53 * open);
-  const [, blood, flame, fire, tip, low, high] = p;
-  const wrist = [96 + 12 * open, -81 - 62 * beat + 13 * bend],
-    elbow = [52, -12 - 20 * beat];
+  g.scale(s * (0.31 + 0.69 * open), 0.4 + 0.6 * open);
+  const [wine, blood, flame, fire, tip, low, high] = p;
+  const lag = sky?.flex || 0;
+  const turn = sky?.bank || 0;
+  g.rotate(-0.235 * beat + turn * s * 0.3);
+  const wrist = [97 + 14 * open - 21 * beat, -73 - 46 * beat + 10 * bend],
+    elbow = [51 - 7 * beat, -13 - 25 * beat + 9 * bend];
   const ends = [
-    [247 - 20 * beat, -93 - 83 * beat],
-    [235, -12 - 75 * beat],
-    [198, 37 - 49 * beat],
-    [145, 64 - 29 * beat],
-    [90, 79 - 18 * beat],
-    [43, 54],
-    [14, 28],
+    [249, -99],
+    [245, -23],
+    [211, 24],
+    [160, 61],
+    [105, 74],
+    [51, 59],
+    [5, 31],
   ];
-  const seams = ends.map(([x, y], i) => [x + 8 * sin(t * 3 + i * 0.76), y + 13 * sin(t * 4 - i * 0.81) + 18 * bend]);
-  const mid = (u, v, k = 0.5) => [u[0] * (1 - k) + v[0] * k, u[1] * (1 - k) + v[1] * k];
-  const vein = (u, v, k, a) => {
-    const q = mid(u, v, k);
-    return [q[0] + a, q[1] - a];
+  // Each spar has different inertia. The trailing edge bows first, then the outer finger whips over.
+  const seams = ends.map(([x, y], i) => {
+    const length = (6 - i) / 6,
+      flex = Math.sin(i * 0.47);
+    return [
+      x - (beat * 22 + lag * 19) * length + 5 * sin(t * 2.9 + i * 0.85),
+      y - 58 * beat * length - lag * (89 * length - 5 * flex) + 8 * sin(t * 4.3 - i * 0.89) + bend * 14 * flex,
+    ];
+  });
+  const mid = (a, b, k = 0.5) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+  const spar = (a) => {
+    const q = mid(wrist, a, 0.57);
+    return [q[0] + 12, q[1] - 14 + lag * 6];
   };
   for (let i = seams.length - 2; i >= 0; i--) {
     const a = seams[i],
       b = seams[i + 1],
-      inner = mid(wrist, mid(a, b), 0.56);
-    const gutter = mid(wrist, mid(a, b), 0.71 - 0.08 * sin(t * 2 + i));
-    const l = vein(wrist, a, 0.55, 15),
-      r = vein(wrist, b, 0.55, 12);
-    const v = mid(a, gutter, 0.43);
-    const tint = dye(wrist, mid(a, b), ink, low, high, flame, low);
+      left = spar(a),
+      right = spar(b);
+    const recess = mid(wrist, mid(a, b), 0.78 - 0.05 * cos(i * 1.2 + t * 2.4));
+    const tear = mid(recess, b, 0.2);
     path(
-      tint,
+      dye(wrist, mid(a, b), ink, low, high, over ? flame : blood, wine),
       ink,
-      2.4,
+      2.2,
       wrist,
-      [...l, ...a],
-      [...v, ...gutter],
-      mid(gutter, b, 0.26),
-      mid(gutter, b, 0.23).map((x, i) => x + (i ? -7 : 3)),
-      [...mid(gutter, b, 0.78), ...b],
-      [...r, ...wrist],
+      [...left, ...a],
+      [...mid(recess, a, 0.21), ...recess],
+      tear,
+      [tear[0] + 1, tear[1] - 6],
+      [...mid(recess, b, 0.64), ...b],
+      [...right, ...wrist],
     );
-    path(null, flame + 'ab', 1.4, mid(a, wrist, 0.06), [...inner, ...mid(b, wrist, 0.09)]);
-    path(null, fire + '7f', 1.15, mid(a, wrist, 0.095), [...mid(gutter, wrist, 0.7), ...mid(a, wrist, 0.85)]);
-    for (let k = 1; k <= 4; k++) {
-      const u = mid(a, b, k / 5),
-        q = mid(wrist, u, 0.69 - 0.05 * sin(k));
-      path(null, '#300c3169', 1.7, mid(wrist, q, 0.18), [...mid(inner, q, 0.3), ...q]);
+    // Creases fan out of the knuckle. Pigment is strongest where the web is thin.
+    const seam = mid(a, wrist, 0.07);
+    path(
+      dye(wrist, a, '#210c2944', low + '66', flame + '9c'),
+      null,
+      0,
+      wrist,
+      [...left, ...seam],
+      [...mid(seam, recess, 0.42), ...recess],
+      [...mid(wrist, recess, 0.38), ...wrist],
+    );
+    path(null, fire + '8e', 1.2, seam, [...mid(wrist, recess, 0.57), ...mid(wrist, b, 0.94)]);
+    for (let j = 1; j < 5; j++) {
+      const q = mid(wrist, mid(a, b, j * 0.18), 0.59 + 0.08 * sin(j * 3.54 + i));
+      path(null, j % 2 ? '#270d2261' : fire + '47', 1.3, mid(wrist, q, 0.24), [...mid(left, q, 0.6), ...q]);
     }
-    path(null, ink, 6, wrist, [...l, ...a]);
-    path(null, blood, 3.4, wrist, [...l, ...a]);
-    path(null, fire, 1.1, [wrist[0] + 2, wrist[1] - 1], [l[0] + 2, l[1] - 1, ...a]);
-    spur(...mid(a, l, 0.14), a[0] + 5, a[1] + 9, 2.8, 3);
+    path(null, ink, 7.4, wrist, [...left, ...a]);
+    path(null, dye(wrist, a, steel, wine, blood, gold), 4.2, wrist, [...left, ...a]);
+    path(null, fire, 1.05, [wrist[0] + 2, wrist[1] - 1], [left[0] + 2, left[1] - 1, ...a]);
+    spur(...mid(a, left, 0.11), a[0] + 6, a[1] + 7, 3.8, 3);
   }
-  const ridge = seams[0];
+  const ridge = seams[0],
+    ridgeBow = spar(ridge);
+  for (const [a, b, m, r] of [
+    [[0, 11], elbow, mid([0, 11], elbow), 28],
+    [elbow, wrist, [elbow[0] + 11, wrist[1] + 13], 22],
+    [wrist, ridge, ridgeBow, 14],
+  ]) {
+    path(null, ink, r + 5, a, [...m, ...b]);
+    path(null, dye(a, b, steel, wine, dark), r, a, [...m, ...b]);
+    path(null, gold, 2.8, [a[0], a[1] - r * 0.3], [m[0], m[1] - r * 0.3, b[0], b[1] - r * 0.25]);
+  }
+  // The metacarpal narrows into a hooked spar tip.
   path(
-    dye([48, 6], wrist, ink, blood, dark),
+    dye([ridge[0] - 24, ridge[1]], [ridge[0] + 29, ridge[1] + 16], wine, steel, gold, horn),
     ink,
-    3,
-    [4, 14],
-    elbow,
-    [54, -44 - 26 * beat, wrist[0] - 14, wrist[1] - 1],
-    [...wrist, ridge[0], ridge[1] - 13],
-    ridge,
-    [181, ridge[1] + 5, wrist[0] + 12, wrist[1] + 19],
-    [78, -38 - 42 * beat, 61, 9],
-    [13, 35],
+    1.9,
+    [ridge[0] - 29, ridge[1] - 5],
+    [ridge[0] + 7, ridge[1] - 20, ridge[0] + 24, ridge[1] + 11],
+    [ridge[0] + 11, ridge[1] + 5, ridge[0] - 7, ridge[1] + 9],
   );
-  path(null, gold, 3, [7, 15], elbow, [64, -79 - 37 * beat, wrist[0] - 5, wrist[1] + 2], [165, wrist[1] - 15, ...ridge]);
+  path(null, horn, 1.9, [ridge[0] - 21, ridge[1] - 4], [ridge[0] + 1, ridge[1] - 13, ridge[0] + 21, ridge[1] + 8]);
   for (let i = 0; i < 5; i++) {
-    const [x, y] = mid(wrist, ridge, i / 6 + 0.08);
-    spur(x, y - 7, x + 18, y - 28 + i * 2, 6 - i * 0.68, 5, i % 2 ? gold : horn);
+    const k = i / 6 + 0.09;
+    const [x, y] = mid(mid(wrist, ridgeBow, k), mid(ridgeBow, ridge, k), k);
+    spur(x, y - 5, x + 17, y - 24 + i * 2, 6 - i * 0.65, 6, i % 2 ? gold : horn);
   }
-  spur(wrist[0] - 9, wrist[1] + 7, wrist[0] + 10, wrist[1] - 42, 12, 11);
-  spur(wrist[0], wrist[1] + 1, wrist[0] + 35, wrist[1] - 27, 7, 4);
-  scale(...wrist, 15, 24, -0.32, dark, gold);
-  scale(wrist[0] + 1, wrist[1] + 4, 7, 11, -0.32, fire, tip);
-  for (let i = 0; i < 4; i++) {
-    const a = mid(elbow, wrist, 0.17 + i * 0.19);
-    scale(...a, 12, 19, 0.39, i % 2 ? dark : steel, gold);
+  for (let i = 0; i < 5; i++) {
+    const k = 0.02 + i * 0.17;
+    const a = mid(mid(elbow, [elbow[0] + 11, wrist[1] + 13], k), mid([elbow[0] + 11, wrist[1] + 13], wrist, k), k);
+    scale(...a, 13, 17, 0.23, steel, i % 2 ? gold : silver);
   }
-  if (over) coal(wrist[0], wrist[1], 30, flame, 0.5);
+  spur(wrist[0] - 7, wrist[1] + 4, wrist[0] + 9, wrist[1] - 42, 11, 9);
+  spur(...wrist, wrist[0] + 31, wrist[1] - 27, 8, 5);
+  scale(...wrist, 17, 21, -0.32, steel, gold);
+  scale(wrist[0], wrist[1] + 3, 8, 12, -0.32, low, fire);
+  if (over) coal(...wrist, 23, flame, 0.45);
   g.restore();
 }
-function tail(p, t, h, u, a, curl) {
+
+function tail(p, t, h, u, a, curl, rise, v) {
   const nodes = [];
   for (let j = 0; j <= 24; j++) {
     const k = j / 24,
       angle = a + 2.5 * k + sin(t * 3 - k * 4) * 0.51;
     const x = k * (164 + 45 * sin(t * 2.1 - k)) * sin(angle) + u * 6;
-    const y = -h * (1 - k) + k * 110 * cos(angle) - 23 * k * k * (1 + sin(t * 3 - k * 6));
+    const y = -h * (1 - k) + k * 110 * cos(angle) - 23 * k * k * (1 + sin(t * 3 - k * 6)) + rise * k * (44 - 37 * v);
     nodes.push([x * (1 - 0.22 * curl), y]);
   }
   const last = nodes.at(-1);
@@ -241,213 +315,324 @@ function limb(p, s, front, root, foot, claw, bend) {
     spur(x, y - 5, x + s * 4 + i * 4, y + 11 + claw * 0.26, 5, s * 3);
   }
 }
-// Skull features stay in perspective as the neck curls towards the aim point.
-function skull(p, t, u, v, open, hot, nod) {
+// Horn roots, cheeks and snout all pivot around the same upper cervical joint.
+function skull(p, t, u, v, open, hot, nod, sleep) {
   const [wine, blood, flame, fire, tip] = p;
   g.save();
-  g.rotate(-u * 0.29 + nod);
+  g.rotate(-u * 0.24 + nod);
+  const jaw = clamp(open) * 28,
+    nose = u * 27;
   for (const s of pair) {
     g.save();
     g.scale(s, 1);
-    const outer = s * u < 0;
+    const spread = 1 - 0.16 * u * s;
+    g.scale(spread, 1);
     for (let j = 0; j < 4; j++) {
-      const y = -19 + j * 11,
-        dx = (outer ? 58 : 49) - j * 2;
+      const x = 65 - j * 3,
+        y = -10 + j * 12;
       path(
-        dye([17, y + 12], [dx, y - 19], dark, wine, flame),
+        dye([20, y + 12], [x, y - 15], dark, wine, flame),
         ink,
-        2.2,
-        [15, y],
-        [dx, y - 33 + j * 6],
-        [dx - 7, y - 9 + j * 4, 24, y + 16],
+        2,
+        [19, y],
+        [x, y - 32 + j * 5],
+        [x - 6, y - 8 + j * 3, 19, y + 17],
       );
-      path(null, gold, 1, [25, y + 9], [dx - 3, y - 24 + j * 6]);
+      path(steel, null, 0, [25, y - 2], [x - 3, y - 29 + j * 5], [45, y + 1], [27, y + 12]);
+      path(null, fire, 1.4, [22, y + 8], [36, y + 2, x - 4, y - 28 + j * 5]);
     }
+    // Swept horns with a copper collar at the root.
     path(
-      dye([24, 0], [60, -68], dark, gold, horn, '#fff4bd'),
+      dye([16, -12], [61, -90], dark, '#9e5e39', horn, '#fff6dc'),
       ink,
       2.8,
-      [9, -18],
-      [18, -47, 45, -39, 54, -86],
-      [67, -44, 37, -36, 31, -3],
+      [12, -21],
+      [12, -55, 57, -46, 61, -95],
+      [74, -55, 38, -42, 36, -7],
     );
     path(
-      dye([32, -20], [61, -66], ink, '#793941', gold),
+      dye([41, -28], [66, -88], ink, '#b77a54', horn),
       null,
       0,
-      [24, -13],
-      [29, -43, 48, -45, 54, -84],
-      [55, -45, 42, -48, 31, -9],
+      [28, -14],
+      [25, -39, 62, -53, 61, -93],
+      [69, -52, 36, -42, 35, -11],
     );
-    for (let j = 0; j < 3; j++)
-      path(null, dark, 1.85, [18 + j * 6, -24 - j * 7], [23 + j * 7, -15 - j * 8, 35 + j * 5, -16 - j * 9]);
-    spur(33, -8, 66, -36, 7, 4, gold);
+    path('#ffefd0', null, 0, [16, -28], [18, -48, 47, -49, 56, -75], [50, -51, 25, -48, 22, -30]);
+    for (let j = 0; j < 4; j++) {
+      const y = -22 - j * 9,
+        x = 14 + j * 6;
+      path(null, j < 2 ? ink : dark + 'b8', 2, [x, y], [x + 7, y + 6, x + 20, y + 6 - j * 2]);
+    }
+    scale(26, -22, 16, 21, -0.51, dark, gold);
+    spur(35, -6, 70, -31, 7, 4);
     g.restore();
   }
-  const jaw = open * 24;
-  const muzzleX = u * 19;
+  // Lower jaw and uneven fangs are foreshortened as the mouth opens.
   path(
-    dye([0, 22], [0, 63 + jaw], wine, ink, flame),
+    dye([0, 7], [0, 55 + jaw], wine, ink, wine, flame),
     ink,
     3,
-    [-27, 5],
-    [-22 + muzzleX, 37 + jaw],
-    [muzzleX, 51 + jaw],
-    [muzzleX + 24, 37 + jaw],
-    [27, 5],
-  );
-  for (const s of pair) {
-    spur(muzzleX + s * 19, 31 + jaw, muzzleX + s * 20, 8 + jaw, 4.9, 1);
-    spur(muzzleX + s * 12, 35 + jaw, muzzleX + s * 13, 21 + jaw, 3.8, -2);
-  }
-  path(
-    wine,
-    ink,
-    1.7,
-    [muzzleX - 23, 33 + jaw],
-    [muzzleX, 41 + jaw],
-    [muzzleX + 23, 33 + jaw],
-    [muzzleX + 17, 45 + jaw],
-    [muzzleX, 50 + jaw],
-    [muzzleX - 16, 45 + jaw],
+    [-30, 4],
+    [nose - 23, 35 + jaw],
+    [nose + 1, 49 + jaw],
+    [nose + 22, 35 + jaw],
+    [31, 2],
   );
   if (hot > 0) {
-    coal(muzzleX, 31 + jaw * 0.36, 38, flame, hot);
-    coal(muzzleX, 31 + jaw * 0.36, 19, fire, hot);
+    coal(nose, 29 + jaw * 0.39, 25 + hot * 8, flame, hot);
+    coal(nose, 31 + jaw * 0.32, 11 + hot * 8, fire, hot);
+    for (let j = 0; j < 4; j++) {
+      const k = (t * 3 + j * 0.32) % 1;
+      oval(nose - 10 + j * 6 + sin(k * 7) * 2, 38 + jaw - k * 17, 1.7, 2 + k * 3, tip, null);
+    }
+  }
+  for (const s of pair) {
+    for (let j = 0; j < 3; j++) {
+      const x = nose + s * (18 - j * 6),
+        y = 31 + jaw + j * 3;
+      spur(x, y, x - 2 * s, y - 16 + j * 4, 3.6 - j * 0.35, s * 1.3);
+    }
   }
   path(
-    dye([-36, 0], [35, 0], dark, blood, wine, dark),
+    dye([0, 29 + jaw], [0, 51 + jaw], blood, wine, steel),
     ink,
-    3,
-    [-34, -12],
-    [-19, -34],
-    [15, -37],
-    [35, -16],
-    [24, 11],
-    [muzzleX + 15, 25],
-    [muzzleX - 15, 25],
-    [-24, 10],
+    2,
+    [nose - 23, 30 + jaw],
+    [nose, 40 + jaw],
+    [nose + 23, 30 + jaw],
+    [nose + 15, 43 + jaw],
+    [nose + 4, 48 + jaw],
+    [nose, 55 + jaw],
+    [nose - 4, 48 + jaw],
+    [nose - 15, 43 + jaw],
+  );
+  path(null, flame, 1.8, [nose - 15, 37 + jaw], [nose, 45 + jaw], [nose + 15, 37 + jaw]);
+  // Cheek plates taper into the nasal bridge.
+  path(
+    dye([-35, 0], [35, 0], dark, blood, wine, dark),
+    ink,
+    2.6,
+    [-36, -12],
+    [-16, -33],
+    [17, -34],
+    [36, -13],
+    [28, 10],
+    [nose + 17, 25],
+    [nose - 17, 25],
+    [-26, 11],
   );
   for (const s of pair) {
     g.save();
     g.scale(s, 1);
-    const eye = 11 + u * s * 5;
-    path(ink, ink, 2, [eye - 7, -3], [eye + 17, -11], [eye + 12, 2], [eye + 3, 5]);
-    path(tip, null, 0, [eye - 4, -3], [eye + 13, -8], [eye + 7, 0], [eye + 1, 1]);
-    path(null, ink, 1.6, [eye + 4, -5], [eye + 3, 0]);
-    path(dye([0, -21], [38, -22], fire, flame, blood), ink, 1.3, [2, -14], [22, -27], [43, -27], [25, -13], [6, -5]);
-    path(steel, ink, 1.6, [19, 5], [42, -7], [28, 15], [15, 20]);
-    path(blood, null, 0, [18, 4], [35, -3], [25, 8]);
-    spur(14, 12, 28, 30, 5, -2);
-    if (hot > 0.1) coal(eye + 4, -3, 15, fire, 0.9 * hot);
+    const eye = 12 + u * s * 5;
+    path(ink, ink, 1.8, [eye - 7, -3], [eye + 19, -13], [eye + 12, 3], [eye + 2, 6]);
+    if (!sleep) {
+      if (hot > 0.5) coal(eye + 5, -3, 18, flame, hot * 0.62);
+      path(fire, null, 0, [eye - 6, -3], [eye + 15, -10], [eye + 9, 0], [eye + 1, 2]);
+      path(tip, null, 0, [eye - 5, -3], [eye + 10, -7], [eye + 4, 0]);
+      path(ink, null, 0, [eye + 3, -7], [eye + 5, -4], [eye + 3, 1], [eye + 2, -4]);
+    }
+    path(dye([0, -30], [27, -9], silver, steel, wine), ink, 1.7, [3, -18], [21, -29], [47, -32], [31, -15], [5, -4]);
+    path(dye([8, -20], [42, -29], gold, fire, horn), null, 0, [3, -18], [26, -28], [45, -31], [24, -24], [13, -14], [5, -10]);
+    path(dye([25, -11], [32, 18], silver, steel, ink), ink, 1.9, [21, 5], [44, -10], [39, 4], [26, 20], [20, 16]);
+    path(gold, null, 0, [23, 6], [41, -7], [35, 1], [24, 11]);
+    spur(25, 15, 45, 23, 5, -2, gold);
     g.restore();
   }
-  for (let i = 0; i < 3; i++) scale(u * (3 + i), -29 + 10 * i, 15 - i * 3, 13, 0, i === 2 ? gold : dark, i === 2 ? tip : fire);
-  spur(0, -31, -4, -60, 8, 1, gold);
-  // The nose and four upper fangs cross the lower jaw.
-  g.translate(muzzleX, 0);
-  for (const s of pair)
-    for (let i = 0; i < 2; i++) spur((14 - i * 7) * s, 27, (15 - i * 8) * s, 40 - 6 * i + open * 5, 3.9, s * 2);
-  path(
-    dye([-19, 6], [12, 34], blood, flame, wine),
-    ink,
-    2,
-    [-20, 18],
-    [-14, 7],
-    [-5, 9],
-    [0, 2],
-    [6, 9],
-    [16, 7],
-    [21, 18],
-    [20, 29],
-    [0, 34],
-    [-19, 28],
-  );
-  for (const s of pair) {
-    oval(10 * s, 18, 4.9, 6.4, ink, null, 0, s * -0.6);
-    oval(11 * s, 19, 1.76, 3.2, fire, null);
+  spur(0, -27, -u * 5, -71, 12, 3, gold);
+  scale(0, -29, 13, 21, 0, steel, silver);
+  scale(0, -24, 8, 14, 0, flame, tip);
+  for (let j = 0; j < 4; j++) {
+    const q = j / 3;
+    scale(nose * 0.7 * q, -5 + 7 * q * 3, 8 + 4 * q, 12, -u * 0.12, blood, j === 3 ? fire : gold);
   }
-  path(null, horn, 1.35, [-17, 14], [-9, 9], [-5, 10]);
+  for (const s of pair) {
+    const x = nose + 15 * s;
+    spur(x, 24, x + 5 * s, 47 + open * 5, 4, -3 * s);
+    spur(x - 7 * s, 28, x - 6 * s, 37 + open * 4, 2.6, 2 * s);
+  }
+  g.translate(nose, 0);
+  g.scale(0.91, 1.03 + 0.08 * v);
+  path(
+    dye([-15, 9], [13, 34], steel, wine, dark, wine),
+    ink,
+    2.1,
+    [-20, 24],
+    [-16, 11],
+    [-6, 8],
+    [0, 5],
+    [8, 10],
+    [15, 10],
+    [21, 20],
+    [18, 30],
+    [1, 35],
+    [-18, 30],
+  );
+  path(dye([0, 6], [0, 31], flame, gold, wine), null, 0, [-16, 12], [0, 7], [15, 11], [6, 19], [0, 32], [-7, 22]);
+  path(steel, ink, 1, [-7, 14], [0, 6], [7, 14], [0, 27]);
+  path(dye([0, 9], [0, 25], horn, gold, blood), null, 0, [-6, 14], [0, 7], [1, 25]);
+  for (const s of pair) {
+    path(ink, dark, 1, [s * 8, 24], [s * 16, 13], [s * 17, 21], [s * 9, 27]);
+    oval(12 * s, 22, 1.2, 3.7, fire, null, 0, s * 0.69);
+    path(null, horn, 1.35, [s * 17, 15], [s * 14, 11], [s * 5, 14]);
+  }
+  path(null, flame, 1.3, [-14, 29], [0, 33], [14, 29]);
   g.restore();
 }
+
+// Two ground-bound pressure trails mark the force of the first downstroke, then the impact.
+function pressure(sky, p) {
+  const hit = sky.age >= 1,
+    age = hit ? (sky.age - 1) / 0.34 : (sky.age - 0.18) / 0.325;
+  if (age <= 0 || age >= 1) return;
+  g.save();
+  g.globalAlpha *= sin(PI * age) ** 0.63;
+  const radius = 44 + (hit ? 162 : 96) * age,
+    rise = 4 * age * (1 - age);
+  for (let i = 0; i < 29; i++) {
+    const a = 2.39996 * i,
+      r = radius * (0.76 + 0.22 * sin(i * 6.27 + 0.5 * i));
+    const x = cos(a) * r,
+      y = sin(a) * r * 0.44;
+    oval(x, y, 4 + age * 8, 1 + age * 4, '#b16f5549', null);
+    const z = rise * (15 + (hit ? 41 : 18) * abs(sin(i * 0.81)));
+    const k = 1.5 + 3.6 * abs(sin(12 * i));
+    spur(x, y - z, x + cos(a) * k * 2, y - z - k * 1.6, k * 0.6, 0, i % 4 ? p[2] : steel);
+  }
+  g.restore();
+}
+
 export function vaelrath(e, dead = 0, sleep = false) {
   const t = state.time;
   const phase = max(0, aerie.phase - 1),
     p = palettes[phase] || palettes[0];
   const wf = e.wind > 0 ? 1 - e.wind / e.pace : 0,
-    release = (e.recoil || 0) / 0.56;
-  const plunge = e.cast === 'plunge' ? sin(wf * PI) ** 2 : 0;
-  const stretch = e.cast === 'sanctum' ? wf : 0;
+    release = clamp((e.recoil || 0) / 0.56);
+  const crater = e.cast === 'plunge' && aerie.marks.find((h) => h.type === 'plunge');
+  const sky = e.cast === 'plunge' && (crater || e.wind > 0 || e.recoil > 0) ? skyfallPose(e, crater) : null;
+  const { rise = 0, lift = 0, tuck = 0, spring = 0, crouch = 0, brace = 0, bank = 0, pitch = 0, landing = 0 } = sky || {};
+  const action = sky ? 0 : wf;
+  const stretch = e.cast === 'sanctum' ? action : 0;
   const inhaling = e.cast === 'breath' && aerie.marks.find((h) => h.type === 'fan' && h.age < h.wait);
   const breath = e.cast === 'breath' ? max(wf, release, inhaling ? 1 - min(1, (inhaling.wait - inhaling.age) / 0.5) : 0) : 0;
   const shout = e.cast === 'wake' ? sin(wf * PI) : 0;
-  const coil = e.cast === 'tail' ? wf : 0;
-  const hit = min(1, (e.hit || 0) * 9);
+  const coil = e.cast === 'tail' ? action : 0;
+  const hit = clamp((e.hit || 0) * 9);
   const u = cos(e.face),
     v = sin(e.face);
-  const fold = sleep ? 0.16 : dead ? 1 - 0.93 * dead : 1 + 0.04 * sin(t * 2);
-  const flap = 0.43 + 0.31 * sin(t * 3.72) + 0.38 * sin(t * 12) * plunge + shout * 0.49 + stretch * 0.41;
-  const h = 74 + 6 * sin(t * 3) + 14 * wf + 17 * stretch + 18 * shout - 21 * release - 48 * dead - 33 * Number(sleep);
+  const fold = sleep ? 0.14 : dead ? 1 - 0.93 * dead : 0.91 + 0.045 * sin(t * 2) + (sky?.spread || 0);
+  const flap = 0.32 + 0.2 * sin(t * 3.72) * (1 - rise) + (sky?.beat || 0) + shout * 0.49 + stretch * 0.41;
+  const h =
+    76 +
+    5 * sin(t * 3) +
+    14 * action +
+    17 * stretch +
+    18 * shout -
+    (sky ? 0 : 15 * release) -
+    48 * dead -
+    33 * Number(sleep) -
+    29 * crouch -
+    32 * landing +
+    pitch;
   const move = abs(sin(t * 7)) * (e.clock < 0.55 ? 1 : 0.1);
-  const air = plunge * 164;
   g.save();
   g.translate(e.x, e.y);
   g.lineJoin = g.lineCap = 'round';
-  oval(0, 7, 112 - 42 * plunge, 32, '#09051182', null);
-  oval(0, 9, 74 - 26 * plunge, 21, '#0f041582', null);
-  g.translate(0, -air);
-  if (dead) g.globalAlpha *= min(1, 2 - 2 * dead);
-  const hot = min(1, 0.14 + phase * 0.16 + stretch + shout + breath + hit * 0.41);
-  if (hot > 0.4) coal(0, -h, 143, p[2], hot * 0.36);
+  g.save();
+  g.globalAlpha *= 1 - 0.45 * rise;
+  oval(0, 7, 111 - 42 * rise, 33, '#09051186', null);
+  oval(0, 9, 74 - 26 * rise, 21, '#0f04157d', null);
+  if (sky) {
+    for (const s of pair) {
+      g.save();
+      g.scale(s, 1);
+      path('#160c1645', null, 0, [22, 5], [101, -36 * fold], [201 * fold, -22], [166 * fold, 16], [73, 29]);
+      g.restore();
+    }
+    pressure(sky, p);
+  }
+  g.restore();
+  g.translate(0, -lift);
+  g.rotate(bank - u * spring * 0.12 + u * brace * 0.06);
+  if (dead) g.globalAlpha *= clamp(2 - 2 * dead);
+  const hot = clamp(0.11 + phase * 0.13 + stretch + shout + breath + hit * 0.56 + landing + 0.22 * tuck);
+  if (hot > 0.42) coal(0, -h, 132, p[2], hot * 0.24);
   const sweep = e.cast === 'tail' && release ? tau * (1 - release) : 0;
-  tail(p, t, h * 0.8, -u, PI - u * 1.61 - 1.01 + sweep + coil * 0.6, sleep);
+  tail(p, t, h * 0.8, -u, PI - u * 1.61 - 1.01 + sweep + coil * 0.6 + bank * 1.8, sleep, rise, v);
   for (const s of pair)
-    limb(p, s, false, [s * 26 - 14 * u, -h + 10], [s * 53 - 34 * u, 1 - v * 18], air * 0.12 + move * (s === 1 ? 4 : 1), 0.16);
+    limb(
+      p,
+      s,
+      false,
+      [s * 26 - 14 * u, -h + 10],
+      [s * (51 + 10 * crouch + 8 * landing - 16 * tuck) - 36 * u, 1 - v * 18],
+      28 * tuck + move * (s === 1 ? 4 : 1) + 11 * spring,
+      0.17 + 0.58 * crouch,
+    );
   for (const s of pair)
-    pinion(s, p, t, fold, flap + u * s * 0.12, coil * 0.85 + release + s * u * 0.33, [s * 19, -h - 17], phase > 0);
-  oval(0, -h + 5, 59, 60, dye([-56, -h + 15], [22, -h - 32], ink, p[0], p[1], steel), ink, 3);
-  for (let i = 0; i < 6; i++) {
-    const shape = i < 3 ? i : 6 - i;
-    scale(u * 7, -h + 33 - i * 14, 26 + shape * 6, 24, -u * 0.23, i % 2 ? dark : '#352139', i % 2 ? p[2] : gold);
+    pinion(
+      s,
+      p,
+      t,
+      fold,
+      flap + u * s * 0.11,
+      coil * 0.85 + (sky ? 0 : release) + s * u * 0.28,
+      [s * 19, -h - 17],
+      phase > 0,
+      sky,
+    );
+  // Lit breast scales between two ridges of quenched iron.
+  oval(0, -h + 7, 62, 60, dye([-56, -h + 15], [22, -h - 32], ink, p[0], p[1], steel), ink, 3);
+  for (let i = 0; i < 7; i++) {
+    const w = 22 + 16 * sin((i * PI) / 6);
+    const y = -h + 41 - i * 14;
+    scale(u * 7, y, w, 22, -u * 0.23, dye([-w, y], [w, y], ink, steel, ink), i % 2 ? p[2] : gold);
+    path(null, p[3], 1, [u * 7 - w * 0.88, y], [u * 7, y + 20], [u * 7 + w * 0.88, y]);
   }
   for (const s of pair) {
-    const q = [s * 41 + u * 3, -h + 6];
+    const shoulder = [s * 42 + u * 5, -h + 6];
     const step = s * sin(t * 7);
     limb(
       p,
       s,
       true,
-      q,
-      [s * 71 + u * 32, 11 + max(0, v * 26) + s * 8 * u],
-      17 * move * max(0, step) + air * 0.24 + shout * 25 + wf * 5,
-      shout + 0.3 * coil,
+      shoulder,
+      [s * (70 - 19 * tuck + 11 * brace + 17 * landing) + u * (30 + 12 * brace), 11 + max(0, v * 25) + s * 7 * u + 12 * brace],
+      17 * move * max(0, step) + 46 * tuck + 16 * spring + shout * 25 + action * 5,
+      shout + 0.3 * coil + 0.61 * tuck + 0.42 * landing,
     );
     for (let j = 0; j < 3; j++) {
-      const x = s * (49 - j * 9),
-        y = -h - 7 - j * 11;
+      const x = s * (54 - j * 9),
+        y = -h - 6 - j * 11;
       spur(x, y, x + s * 29, y - 42 + j * 4, 9, s * 8, p[3]);
-      scale(x, y, 15, 23, -s * 0.34, dark, gold);
+      scale(x, y, 17, 23, -s * 0.34, dye([x - 8, y - 8], [x + 8, y + 12], steel, dark, ink), j === 1 ? silver : gold);
     }
   }
   const lunge = e.cast === 'breath' ? release * 26 : 0;
-  const hx = u * (53 + lunge) + 6 * sin(t * 2.3),
-    hy = -h + v * (23 + lunge) - 11 - 28 * (shout + stretch) - 18 * breath + hit * 6;
+  const hx = u * (51 + lunge + 9 * brace) + 5 * sin(t * 2.3);
+  const hy = -h + v * (17 + lunge) + 19 - 20 * (shout + stretch) - 9 * breath + hit * 5 + 17 * brace - 9 * spring;
   for (let i = 0; i < 5; i++) {
     const k = i * 0.2,
       x = hx * k,
-      y = -h + (hy + h) * k - sin(k * PI) * 32;
-    oval(x, y, 25 - k * 3, 24 - k * 4, p[0], ink);
+      y = -h + (hy + h) * k - sin(k * PI) * 26;
+    oval(x, y, 26 - k * 3, 23 - k * 4, p[0], ink);
     scale(x, y + 4, 24 - k * 4, 22, 0, dark, gold);
   }
+  g.save();
+  g.translate(hx, hy);
+  g.rotate(0.15 * brace - 0.15 * spring + 0.07 * bank);
   skull(
     p,
     t,
     u,
     v,
-    sleep ? 0 : max(0.05 + 0.05 * sin(t * 4), hit * 0.33, shout, breath, stretch, release),
+    sleep ? 0 : max(0.05 + 0.05 * sin(t * 4), hit * 0.33, shout, breath, stretch, release, brace * 0.8),
     hot,
     dead * 0.78 + hit * 0.12,
+    sleep,
   );
+  g.restore();
   if (hot > 0.23 && !sleep) {
     for (let i = 0; i < 14; i++) {
       const a = (t * 0.8 + i * 0.311) % 1;
@@ -457,8 +642,8 @@ export function vaelrath(e, dead = 0, sleep = false) {
   if (phase === 2 && !dead) {
     for (let i = 0; i < 13; i++) {
       const x = sin(i * 32.57) * 60,
-        y = -h - 88 + cos(i * 16) * 21;
-      const height = 32 + sin(t * 9 + i * 0.53) * 12;
+        y = -h - 64 + cos(i * 16) * 21;
+      const height = 31 + sin(t * 9 + i * 0.53) * 12;
       path(
         dye([x, y], [x, y - height], p[4], p[2] + '77', p[1] + '00'),
         null,

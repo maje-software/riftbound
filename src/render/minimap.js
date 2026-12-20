@@ -49,7 +49,7 @@ import { groundTextures, terrainCanvas, terrainStep } from './ground.js';
 import { weather } from './weather.js';
 import { outposts, lineHouse } from '../world/pilots.js';
 import { outposts as camps } from '../world/outposts.js';
-import { vaults } from '../world/tide.js';
+import { gyreGates, gyrePair, vaults } from '../world/tide.js';
 import { dungeonShrines, dungeonRooms, dungeonTrails, dungeonStart, dungeon } from '../encounters/dungeon.js';
 
 // ---- The sheet: terrain, rivers, roads and walls, painted once -------------------------------------------------------------
@@ -471,6 +471,19 @@ export function paintMap(g, w, h, view, { names = false, small = false, surface 
         g.arc(X(a.x), Y(a.y), a.r * view.scale, 0, 6.29);
         g.fill();
       }
+      if (sea.stage === 1 && sea.mode === 'battle') {
+        const active = sea.oath ? 0 : gyrePair() & ~sea.gyreMask;
+        g.save();
+        for (const gate of gyreGates) {
+          const waking = active & (1 << gate.i);
+          g.strokeStyle = waking ? '#ffc4fb' : '#78ece8';
+          g.lineWidth = waking ? 1.8 : 1;
+          g.beginPath();
+          g.arc(X(gate.x), Y(gate.y), waking ? 2.8 : 1.65, 0, 2 * Math.PI);
+          g.stroke();
+        }
+        g.restore();
+      }
     } else if (['mine', 'belfry', 'warren'].includes(pocket)) {
       drawAnnexChart(g, pocket, X, Y, view.scale, names);
     } else if (pocket === 'maw') {
@@ -553,8 +566,8 @@ export function paintMap(g, w, h, view, { names = false, small = false, surface 
   if (chart === 'ground')
     for (const q of passes) put(q.x, q.y, q.name + ' · Gloamspine crossing', (x, y) => passIcon(g, x, y, q, small ? 0.76 : 1.04));
   for (const f of fights())
-    for (const [x, y, color, r = 3, mark] of f.marks?.() || [])
-      put(x, y, '', (px, py) =>
+    for (const [x, y, color, r = 3, mark, label = ''] of f.marks?.() || [])
+      put(x, y, label, (px, py) =>
         mark
           ? sign(g, px, py, mark, color, view.scale < 0.02 ? 14 : 19)
           : dot(g, px, py, Math.min(r + (small ? 0 : 1), view.scale < 0.016 ? 3 : 12), color),

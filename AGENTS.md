@@ -67,6 +67,11 @@ Decisions that are easy to undo by mistake:
 | Pale Run sea channel, coastal water and ruins | `world/sound.js`, `world/continent.js`, `render/littoral.js`, `render/tidewater.js` |
 | Overworld arches, vaults, deck collision and line of sight | `world/spans.js`, `render/spans.js`, `world/elevation.js`, `world/collision.js`, `combat/altitude.js` |
 | A class or race (stats, ability and talent names, costs, cooldowns) | `player/origins.js` |
+| Hollow Archive geometry, chapters, adjudication and art | `world/archive.js`, `encounters/archive.js`, `encounters/archive.draw.js`, `render/witness.js`, `render/archiveHall.js`, `render/archiveCraft.js`, `render/archiveVault.js` |
+| Gullwatch Lantern and Dewthorn Grotto | `world/wayhouses.js`, `encounters/refuges.js`, `encounters/refuges.draw.js`, `render/wayhouseArt.js`, `render/waykeepers.js` |
+| Burrows and night creatures | `world/burrows.js`, `render/hares.js`, `encounters/nocturne.js`, `encounters/nocturne.draw.js` |
+| Sunken Crown portals, raid backdrops and moving floors | `render/gyre.js`, `render/watchers.js`, `render/turnstones.js`, `render/underhall.js` |
+| First gold pickup | `items/loot.js`, `audio/firstCoin.js`, `render/gold.js` |
 | Spellbook and party damage | `ui/spellbook.js`, `ui/meter.js` |
 | Moonglass Reach drops and models | `items/reach.js`, `render/moonglass.js` |
 | Hemomancy effects and companions | `render/crimson.js` |
@@ -119,7 +124,7 @@ Decisions that are easy to undo by mistake:
 | Rivers and bridges: course, width, what is water, the way across | `world/rivers.js`; how they look: `render/rivers.js` |
 | Hearthmere (the friendly city): walls, houses, people, trader; the roads | `world/city.js`; how it looks: `render/city.js` (the grander buildings, also used in the two faction cities: `render/townhouses.js`) |
 | **The homelands** where the other races begin (Thornglade, Cairnmoor, Ashfall Vale, Gullrest Isle, the Crooked Claw): camps, elders' places, low-level packs, the isles' plants, the ferry, placing a new hero at home / their looks / the elders / their first tasks (`homeland:`, `attune:`, `opens:`) | `world/homelands.js` / `render/homelands.js` / `quests/cast/homelands.js` / `quests/book/homelands.js` (the camps' districts, with `level`, `home` and `camp`, and the isles' outlines: `world/relief.js`) |
-| **The Southern Reaches** (the five homelands as regions of their own, south of the old continent): each region's beasts, outposts, lore stones, chests and scenery / the scenery's looks / their woods / their ground colours / their beasts' pelts | `world/southlands.js` / `render/southlands.js` (baked in `encounters/frontier.draw.js`) / `SOUTH_WOODS` in `world/map.js` / `southGround()` in `render/terrain.js` / `PELTS` in `render/wildlings.js` (the regions: `SOUTH_SPLITS` in `world/regions.js`; the coast between the two seas: `southLand()` in `world/relief.js`) |
+| **The Southern Reaches** (the five homelands as regions of their own, south of the old continent): each region's beasts, outposts, lore stones, chests and scenery / the scenery's looks / their woods / their ground colours / their beasts' pelts | `world/southlands.js` / `render/southlands.js` (baked in `encounters/frontier.draw.js`) / `SOUTH_WOODS` in `world/map.js` / `southGround()` in `render/terrain.js` / `coats` in `render/wildFur.js` and the dispatch in `render/wildlings.js` (the regions: `SOUTH_SPLITS` in `world/regions.js`; the coast between the two seas: `southLand()` in `world/relief.js`) |
 | Reputation with the homeland factions and Hearthmere: ranks, earning it (quest `reward.rep`, kills in a homeland), what the quartermasters' wares need | `player/standing.js` (the wares: `QUARTERMASTERS` in `items/vendors.js`) |
 | **Emberwatch, the starting area** around the spawn: cottages, palisade, campfire, Warden Hale's place (her tasks: `quests/book/roads.js`, `prologue: true`) | `world/emberwatch.js`; how it looks: `render/emberwatch.js` |
 | The layers: ground, sky, caves (which y is where) | `world/layers.js` (offsets: `SKY`, `DEEP` in `core/constants.js`) |
@@ -277,7 +282,7 @@ See README.md for multiplayer, standalone and test instructions. The standalone 
 ```
 npm run dev        # http://localhost:5173  (?seed=12345 fixed map · ?coop=2 bot ally · ?fly=1 fly at once, local only · ?mp=new host · ?lag=50)
 npm run relay      # needed for online play on your machine
-npm test           # everything (112 suites, with the 21 network suites running last, one at a time on machines with fewer than 12 threads); starts its own servers on free ports (npm test -- dungeon: only matching suites)
+npm test           # everything (122 suites, with the 23 network suites running last, one at a time on machines with fewer than 12 threads); starts its own servers on free ports (npm test -- dungeon: only matching suites)
 ```
 
 **Seeing it:** `node tests/look.mjs out.png edda --keys e` saves a picture at a person (or at `x y`); look at it after every change to looks.
@@ -458,7 +463,7 @@ Anything placed on the map must pass `landClear()` (`world/city.js`): not in wat
 - `world/aerie.js` owns cave geometry. `encounters/wyrm.js` coordinates the trials and the dragon. `encounters/wyrm.draw.js`, `render/furnace.js` and `render/bellCaves.js` display the encounter, the arena and the caves.
 - `render/worldChart.js` joins the two shores with a separate coordinate transform per chart. `render/reliefInk.js` draws ridge relief. `render/voyage.js` runs the travelling player's local crossing after the authoritative transfer.
 - `ui/armillary.js` reads campaign time and routes screen-edge pointers into the scouting camera. `render/drift.js` keeps the weather on stable planes while the viewport changes.
-- Keep the host and guests on the same world revision (`emberfall-4`). Underroads shafts and open chasms share the landing check in `player/precipice.js`. Do not allow queued travel during a fall. Test with `tests/underpit.mjs` and `tests/fall-travel.mjs`.
+- Keep the host and guests on the same world revision (see `worldRevision()` in `net/joinSeed.js`). Underroads shafts and open chasms share the landing check in `player/precipice.js`. Do not allow queued travel during a fall. Test with `tests/underpit.mjs` and `tests/fall-travel.mjs`.
 - Use `onBellFloor` for combat, encounter scaling and rewards. A hero must be entirely inside the painted ring. With the development server running, use `node tests/vaelrath-play.mjs http://localhost:5173/ --matrix` to run geared level-60 heroes of all six classes and a stationary control. The regular suite runs the Ranger case.
 - A moving Shift press starts a dash immediately. Stationary Shift can still modify the atlas controls. In solo play only the out-of-combat refund countdown advances in the paused talent panel. See `tests/vault-leap.mjs` and `tests/wardrobe.mjs`.
 
@@ -504,3 +509,9 @@ Shipment deadlines live on the two dispute states. Refer to `world/prosperity.js
 | Supply reports and market decorations | `ui/dispatches.js`, `ui/dispatches.css`, `render/fair.js` |
 | Front physics, pressure and unit orders | `world/disputes.js`, `encounters/disputes.js`, `enemies/companies.js` |
 | Fortifications, floodgates, combat and ships | `render/artillery.js`, `render/battlePaint.js`, `render/convoy.js`, `render/bellwake.js`, `render/disputes.js`, `render/landing.js` |
+
+## The Hollow Archive
+
+* The two outdoor side trips and the Archive live east of the main map in separate pockets. Keep their floors at zero and keep their marker layers distinct. Archive walls, telegraphs and line of sight share the polygon and four pillar footprints.
+* The host starts chapters, records the opening party and awards the first-clear trinket. Each client resolves shared warnings locally. Check both the visible warning and the damage test when changing an attack.
+* Run `npm test -- Hollow` for the ten targeted suites. With a development server running, `node tests/archive-play.mjs --matrix` tests all six level 60 builds plus a stationary control. It uses manual time and normal combat inputs after the pull.

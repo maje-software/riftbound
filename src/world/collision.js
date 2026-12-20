@@ -1,4 +1,6 @@
 // Solid objects grid, rock lookup, moving with collision.
+import { archiveWall } from './archive.js';
+import { wayhouses, wayhouseWall } from './wayhouses.js';
 import { palaceSolid } from './palaces.js';
 import { disputeSolid } from './disputes.js';
 import { provinceSolid } from './provinces.js';
@@ -9,7 +11,7 @@ import { inChasm } from './chasms.js';
 import { harbourWall, harbourGround, harbourPier } from './harbours.js';
 import {rockFace} from './scarps.js';
 import { arch, rimWall } from './umbrage.js';
-import { tideWall } from './tide.js';
+import { crownBounds, tideWall } from './tide.js';
 import { belfryWall } from './belfry.js';
 import { warrenWall } from './warren.js';
 import { atSea, skybreakReady } from './relief.js';
@@ -67,6 +69,11 @@ export function onRock(x, y, r = player.r) {
 let scarpsReady=false;
 export function openScarps(){scarpsReady=true;}
 export function collides(x, y, r, surfaceId = '', overGap = false) {
+  if (x > OVERWORLD_WIDTH + 4850 && pocketAt(x,y) === 'archive') return archiveWall(x,y,r);
+  if (x > OVERWORLD_WIDTH + 4850 && y >= 32000) {
+    const site = wayhouses[pocketAt(x,y)];
+    if (site) return wayhouseWall(site,x,y,r);
+  }
   if (harbourGround(x,y,r+260)) {
     if (harbourWall(x,y,r)) return true;
     if (harbourPier(x,y,r)) return false;
@@ -76,7 +83,7 @@ export function collides(x, y, r, surfaceId = '', overGap = false) {
   if (layer !== 'ground') return layer === 'sky' ? rimWall(x, groundY(y), r, true) || !islandAt(x, y, r) : !inCave(x, y, r, false, overGap);
   if (x < r || y < r || x > world.w - r || y > world.h - r) return true;
   if (x + r > OVERWORLD_WIDTH) {
-    if (x > OVERWORLD_WIDTH + 4850) return tideWall(x, y, r);
+    if (x > OVERWORLD_WIDTH + 4850) return overGap && crownBounds(x, y) ? false : tideWall(x, y, r);
     if (y>24500) {
       const realm=pocketAt(x,y);
       if(realm==='highcourt'||realm==='mooncourt')return palaceSolid(realm==='highcourt'?'sun':'moon',x,y,r);

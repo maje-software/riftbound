@@ -1,5 +1,7 @@
 // The Choir of the Unfinished hangs between evening and night. Glasswork, clocks and four votive chapels mark the walkable floor.
 import { ctx as g, cam, W, H } from '../render/canvas.js';
+import { heavens } from '../render/watchers.js';
+import { turnstones } from '../render/turnstones.js';
 import { hash2 } from '../core/math.js';
 import { state } from '../core/state.js';
 import { terrainZ } from '../world/elevation.js';
@@ -228,6 +230,7 @@ function seal(q, i, done) {
 export function sanctuaryFloor(maw) {
   const t = state.time;
   skyline(t);
+  heavens(X, maw.phase);
   // Immense chains hang beneath the two bridges. The outer links vanish into the fog.
   for (const y of [8600, 10570])
     if (visible(X, y, W + 190)) {
@@ -257,6 +260,7 @@ export function sanctuaryFloor(maw) {
     dial(t, maw.phase >= 3 ? '#ff7054' : gold, maw.phase >= 3);
     g.restore();
   }
+  turnstones('maw', arena, arena.r - 70, maw.tiled);
   chapels.forEach((q, i) => {
     if (!visible(q.x, q.y, 812)) return;
     place(q.x, q.y);

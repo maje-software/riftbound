@@ -1,5 +1,7 @@
 // Going down, revive, respawn, team wipe, resetting the world.
 import { crossings, palaceDoor } from '../world/states.js';
+import { archiveDoor, inArchive } from '../world/archive.js';
+import { wayhouses } from '../world/wayhouses.js';
 import { denAt } from '../world/aerie.js';
 import { closeEnough } from '../combat/altitude.js';
 import { setSupport } from '../world/elevation.js';
@@ -86,6 +88,8 @@ export function returnStone() {
     tide: port,
     rift: port,
     verdant: DUNGEON_GATE,
+    beacon: wayhouses.beacon.gate,
+    briar: wayhouses.briar.gate,
     belfry: belfryGate,
     warren: warrenGate,
     mine: hatch,
@@ -119,7 +123,7 @@ function resetPlayerAtSpawn() {
   state.dead = false;
   state.deathSequence = false;
   state.deathAge = 0;
-  const home = returnStone();
+  const home = inArchive(player) ? { ...archiveDoor, y: archiveDoor.y + 74 } : returnStone();
   player.x = home.x;
   player.y = home.y;
   setSupport(player);
@@ -187,7 +191,7 @@ export function endScreen() {
   curSlot.recap = {
     at: state.time,
     hits: (curSlot.lastHits || []).map(h => ({ ...h })),
-    home: returnStone().name || 'Emberwatch',
+    home: inArchive(player) ? 'Salt Cathedral' : returnStone().name || 'Emberwatch',
     cast: state.time - curSlot.blockedCast?.at < 6 ? curSlot.blockedCast.reason : null,
   };
   state.deathSequence = true;

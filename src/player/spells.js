@@ -214,7 +214,7 @@ export function updateProjectile(p, dt) {
   }
   // Peaceful cows still have solid projectile hitboxes: bolts stop on impact rather than passing through.
   for (const cow of cows) {
-    if (cow.hp > 0 && intersects(cow, 24)) {
+    if (cow.hp > 0 && intersects(cow, cow.kind === 'rabbit' ? cow.r : 24)) {
       damageCow(cow, p.damage, p.skill);
       p.life = 0;
       break;

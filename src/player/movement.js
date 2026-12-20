@@ -17,7 +17,8 @@ import { voidEncounter } from '../encounters/null.js';
 import { encounterActive } from '../encounters/rules.js';
 import { tonicGives } from '../items/tonics.js';
 import { faithGives } from './faith.js';
-import { airborne, updateFlight } from './flight.js';
+import { canFlip } from '../world/air.js';
+import { airborne, canFly, updateFlight } from './flight.js';
 import { rideFactor, tickMount } from './mounts.js';
 import { classOf } from './origins.js';
 import { legendaryRegen, statTotals } from './progress.js';
@@ -77,7 +78,7 @@ export function dash(allowSkip = true) {
   if (player.fallT || player.dashCd > 0 || player.energy < 12 || player.alt > 0) return;
   player.energy -= 12;
   gameSfx('dash');
-  if (player.jumpT && player.jumpT <= 0.31 && !player.mount) player.flipAt = player.jumpT;
+
   player.dash = PLAYER_DASH_DURATION;
   player.dashCd = 0.75;
   player.inv = 0.24;
@@ -93,6 +94,10 @@ export function dash(allowSkip = true) {
     dy = Math.sin(player.face);
   }
   const length = Math.hypot(dx, dy) || 1;
+  if (canFlip(player) && !player.flipAt && player.jumpT && player.jumpT <= 0.31) {
+    player.flipAt = player.jumpT;
+    player.flipDir = dx < 0 ? -1 : 1;
+  }
   player.dashX = dx / length;
   player.dashY = dy / length;
 }
@@ -263,6 +268,12 @@ export function updateLocalPlayer(dt) {
   stayCaged();
   syncSupport(player);
   const walked = Math.hypot(player.x - bloodPX, player.y - bloodPY);
+  // Lock the somersault to travel at takeoff. An archer may aim the opposite way midair.
+  const gliding = (state.input.keys[' '] || state.input.keys['6']) && canFly();
+  if (canFlip(player) && player.jumpT && player.jumpT < 0.25 && !player.flipAt && walked > 0 && !gliding) {
+    player.flipAt = player.jumpT;
+    player.flipDir = player.x < bloodPX ? -1 : 1;
+  }
   player.walkCycle += walked * 0.14;
   player.walkBlend += (Math.min(1, walked / Math.max(0.001, dt) / PLAYER_WALK_SPEED) - player.walkBlend) * Math.min(1, dt * 14);
   afterMove(dt, bloodPX, bloodPY);

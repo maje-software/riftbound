@@ -30,7 +30,22 @@ export function interact(receipt) {
   const objective = nearThing();
   if (objective) return pickThing(objective);
   if (civicInteract() || dungeonInteract() || dungeonInside(player.x, player.y) || frontierInteract() || tryExpansionInteract(receipt)) return;
-  // Cows are peaceful world characters: E always works at close range and gives feedback.
+  const animal = nearbyGrazer();
+  if (!animal) return;
+  if (animal.kind === 'rabbit') {
+    if (animal.ai.state === 'combat') return;
+    animal.interactPulse = 1.2;
+    animal.facing = Math.atan2(player.y - animal.y, player.x - animal.x);
+    toast('THE RABBIT SNIFFS YOUR HAND');
+    return;
+  }
+  animal.interactPulse = 0.7;
+  pleases('cow');
+  animal.roamTimer = 0;
+  toast('MOO! · THE COW NUDGES YOUR HAND');
+  burst(animal.x, animal.y - 12, '#f4e5c7', 5);
+}
+export function nearbyGrazer() {
   let cow = null,
     cowDist = Infinity;
   for (const c of cows) {
@@ -41,14 +56,7 @@ export function interact(receipt) {
       cowDist = d;
     }
   }
-  if (cow) {
-    cow.interactPulse = 0.7;
-    pleases('cow');
-    cow.roamTimer = 0;
-    toast('MOO! · THE COW NUDGES YOUR HAND');
-    burst(cow.x, cow.y - 12, '#f4e5c7', 5);
-    return;
-  }
+  return cow;
 }
 const nearTrader = () => traders.find((t) => closeEnough(player, t, 78));
 export function expansionHint() {

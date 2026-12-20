@@ -124,6 +124,7 @@ function clearMaw() {
   mawDoor.open = true;
   Object.assign(maw, {
     mode: 'idle',
+    tiled: null,
     vigil: -1,
     seals: 0,
     phase: 0,
@@ -326,7 +327,9 @@ function changePhase(n) {
       gameSfx('impact');
     });
   speak(LINES['phase' + n]);
-  put('wave', { x: A.x, y: A.y, speed: 380, width: 50, until: A.r, gaps: [0.4, 2.5, 4.6], gap: 0.5, delay: 1.6 });
+  const wave = { x: A.x, y: A.y, speed: 380, width: 50, until: A.r, gaps: [0.4, 2.5, 4.6], gap: 0.5, delay: 1.6 };
+  maw.tiled = { ...wave, at: state.time + wave.delay, phase: n - 1 };
+  put('wave', wave);
   if (n === 2) echoesIn = 5;
   if (n === 4) maw.sentence = SENTENCE;
 }

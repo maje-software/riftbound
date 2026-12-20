@@ -5,7 +5,7 @@ import { sideHint, sideAction, strength } from './annexes.js';
 import { shape, clearShapes } from '../combat/shapes.js';
 import { BOSS_DAMAGE, pocketAt } from '../core/constants.js';
 import { gameSfx, toast, uiChanged, burst } from '../core/events.js';
-import { asPlayer, player, slots } from '../core/state.js';
+import { asPlayer, player, slots, state } from '../core/state.js';
 import { nearestAlive } from '../core/party.js';
 import { simRng } from '../core/seed.js';
 import { enemies } from '../world/map.js';
@@ -38,7 +38,7 @@ const ROSTER = [
   [['The Brass Kestrel', 33, 1500, 135]],
 ];
 const reset = () => {
-  Object.assign(warren, { recovered: 0, mode: 'idle', stage: 0 });
+  Object.assign(warren, { recovered: 0, tiled: null, mode: 'idle', stage: 0 });
   clearShapes((s) => s.warren);
   for (let j = enemies.length - 1; j >= 0; j--) if (unit(enemies[j])) enemies.splice(j, 1);
 };
@@ -249,16 +249,15 @@ function act(e, dt) {
     } else if (turn === 2) {
       // A ring of gears runs outwards; one gap to stand in.
       const gap = simRng() * 6.283;
+      const wave = {
+        x: e.x, y: e.y, speed: 300, width: 34, until: hall.r * 1.9,
+        gaps: strength('warren', warren) === 3 ? [gap, gap + Math.PI] : [gap],
+        gap: 0.32 + strength('warren', warren) * 0.065, delay: 0.9,
+      };
+      warren.tiled = { ...wave, at: state.time + wave.delay, phase: (warren.tiled?.phase || 0) + 1 };
       mark({
         kind: 'wave',
-        x: e.x,
-        y: e.y,
-        speed: 300,
-        width: 34,
-        until: hall.r * 1.9,
-        gaps: strength('warren', warren) === 3 ? [gap, gap + Math.PI] : [gap],
-        gap: 0.32 + strength('warren', warren) * 0.065,
-        delay: 0.9,
+        ...wave,
         damage: hurt(22),
         color: '#e0b25a',
         label: 'GEARSTORM',

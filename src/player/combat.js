@@ -165,6 +165,17 @@ export function dealSpellDamage(target, amount, skillIndex, source = skillIndex)
       burst(player.x, player.y, '#8adcf8', 10);
     }
   }
+  if (gear.trinket?.effect === 'hourglass' && player.hp > 0 && !target.practice) {
+    player.hourHits = ((player.hourHits || 0) + 1) % 13;
+    if (!player.hourHits && !(player.hourReady > state.time)) {
+      player.hourReady = state.time + 13;
+      if (player.sigReady > state.time) player.sigReady = Math.max(state.time, player.sigReady - 1.3);
+      player.barrier = Math.max(player.barrierUntil > state.time ? player.barrier || 0 : 0, player.max * 0.1);
+      player.barrierUntil = Math.max(player.barrierUntil || 0, state.time + 3);
+      gameSfx('bell2');
+      burst(player.x, player.y - 22, '#ffda89', 13);
+    }
+  }
   if (gear.trinket?.effect === 'coral' && player.hp > 0) {
     player.coralHits = ((player.coralHits || 0) + 1) % 10;
     if (!player.coralHits) {

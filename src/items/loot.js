@@ -138,9 +138,10 @@ export function spawnLoot(mob) {
 }
 // The host attracts loot only along a reachable path on the owner's level.
 export function attractLoot(item, dt) {
-  if (player.alt > 0 || !closeEnough(player, item, 115)) return;
+  const reach = pickupGold(item) ? 1.3 : 1;
+  if (player.alt > 0 || !closeEnough(player, item, 115 * reach)) return;
   const d = spaceDistance(player, item);
-  if (d < 22) {
+  if (d < 22 * reach) {
     item.life = 0;
     collectLoot(item);
     return;
@@ -184,15 +185,17 @@ function addLootToBag(data, lootType, refresh = true) {
   if (refresh) uiChanged('bag');
 }
 export function collectLoot(item) {
-  gameSfx('loot');
   const data = lootItems[item.type] || lootItems.ember;
   // Every collected drop is recorded as an individual bag item as well as
   // applying its gameplay effect. The bag has no hidden fixed-size cap.
   const amount = pickupGold(item);
+  const first = amount && !curSlot.progress.firstCoin;
+  gameSfx(first ? 'firstCoin' : 'loot');
   if (amount) {
+    curSlot.progress.firstCoin = true;
     grantCurrency('coin', amount);
     toast('+' + amount + ' GOLD');
-    burst(item.x, item.y, '#ffdf8c', 9);
+    burst(item.x, item.y, '#c9eaff', 9);
     return;
   }
   addLootToBag(data, item.type);

@@ -12,6 +12,7 @@ import { sceneryRevision, sceneryData } from '../world/breakables.js';
 import { debugOn, dlog } from '../debug/console.js';
 import { writeMagic } from '../player/abilities/hemomancer.js';
 import { queueAction } from '../core/actions.js';
+import { canFlip } from '../world/air.js';
 import { OVERWORLD_WIDTH, pocketAt, world } from '../core/constants.js';
 import { emit } from '../core/events.js';
 import { clamp } from '../core/math.js';
@@ -228,7 +229,8 @@ export function netHostReceive(d, from) {
         return;
       }
       a.jumpT = a.alt || a.fallT ? 0 : clamp(+d.jt || 0, 0, JUMP_TIME);
-      a.flipAt = a.jumpT ? clamp(+d.jf || 0, 0, Math.min(a.jumpT, 0.31)) : 0;
+      a.flipDir = d.jdir === -1 ? -1 : 1;
+      a.flipAt = canFlip(a) && a.jumpT ? clamp(+d.jf || 0, 0, Math.min(a.jumpT, 0.31)) : 0;
       a.landT = clamp(+d.jl || 0, 0, 0.19);
       if (a.dash) a.dash = clamp(+d.ds || 0, 0, a.dash);
       a.bank = clamp(+d.bank||0,-1,1);

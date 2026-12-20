@@ -34,7 +34,7 @@ export const FLIGHT = {
 export const airborne = (p = player) => (p.alt || 0) > 0 || p.fallT > 0;
 const outOfReach = (p) => (p.alt || 0) > FLIGHT.aboveReach && layerOf(p.y) === 'ground' && !encounterActive();
 export const unreachable = () => outOfReach(player);
-const canFly = () => (!!progress().skyborne || freeFlight) && !pocketAt(player.x, player.y) && blood.state !== 'summoning';
+export const canFly = () => (!!progress().skyborne || freeFlight) && !pocketAt(player.x, player.y) && blood.state !== 'summoning';
 
 // Walls, water, trees and islands only matter on foot; a cave's rock matters always.
 function blockedInAir(x, y) {

@@ -9,6 +9,11 @@ export const ink = '#1a1427',
 const silhouettes = new Map(),
   poses = new WeakMap();
 const sat = (v) => Math.max(0, Math.min(1, v));
+export function gradient(x, y, dx, dy, ...colours) {
+  const grad = g.createLinearGradient(x, y, x + dx, y + dy);
+  for (let i = 0; i < colours.length; i++) grad.addColorStop(i / (colours.length - 1), colours[i]);
+  return grad;
+}
 export function piece(d, fill, weight = 1.55, edge = ink) {
   // Static artwork only. All moving joints use the context transform, never animated path strings.
   let p = silhouettes.get(d);
@@ -163,11 +168,19 @@ export function weapon(a, accent, axe) {
   line(ink, 5, [0, 7], [0, -18]);
   line('#b87741', 2.6, [0, 7], [0, -18]);
   if (axe) {
-    piece('M-5 -21L1 -24L4 -20Q10 -19 13 -24Q20 -15 12 -8L8 -13L-5 -13Z', '#8189a0');
-    piece('M12 -21Q17 -16 12 -10L10 -13Q13 -16 12 -21Z', ivory, 0);
-    line(accent, 2, [0, -21], [0, -15]);
+    piece(
+      'M-7 -22L2 -24Q9 -18 14 -25Q22 -14 11 -7Q12 -14 3 -13L-6 -14L-4 -17Z',
+      gradient(5, -23, 5, 16, '#f7d6b1', '#64769c', '#353146', '#a1b2b5'),
+    );
+    piece('M13 -23Q18 -15 12 -9Q15 -16 11 -21Z M-5 -21L0 -23L0 -20Z', ivory, 0);
+    piece('M-2 -23L2 -24L4 -13L-2 -13Z', gradient(-3, -18, 7, 0, '#a3572e', accent, '#723e29'), 0.91);
+    line(ink, 1, [0, -5], [2, -6]);
+    line(ink, 1, [0, -10], [2, -11]);
+    oval(0.6, -18, 1.22, 1.22, '#68302e');
+    oval(0.2, -18.5, 0.56, 0.56, ivory);
   } else {
-    piece('M-3 -7L-3 -21L0 -29L3 -21L3 -6Z', '#9ab9de');
+    piece('M-3 -7L-3 -21L0 -29L3 -21L3 -6Z', gradient(-3, -22, 3, 15, '#dffaea', '#6178a5', '#283251'));
+    line(accent, 0.85, [-1, -20], [-1, -13]);
     piece('M0 -26L2 -20L2 -6L0 -6Z', '#f5ffff', 0);
     piece('M-7 -8L0 -6L7 -8L5 -3L-5 -3Z', accent, 1.2);
   }

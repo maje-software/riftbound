@@ -43,7 +43,8 @@ export function slip(x, y, fromFlight = false) {
 }
 // Click routing and a brush with the rim never kill a player. A dash, forced shove or sustained walk can go over.
 export function ledgeRisk(dt, mx, my, forced = false) {
-  if (player.jumpT || player.alt || player.fallT || !inChasm(player.x, player.y, player.r + 14) || (!mx && !my)) {
+  // The Crown's rails catch walkers and ordinary dashes. Jumping clears them until the landing check.
+  if (player.jumpT || player.alt || player.fallT || pocketAt(player.x, player.y) === 'rift' || !inChasm(player.x, player.y, player.r + 14) || (!mx && !my)) {
     player.edgeT = 0;
     return false;
   }

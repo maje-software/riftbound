@@ -1,4 +1,5 @@
 // The HUD, derived from state about 10 times a second.
+import { wayhouses } from '../world/wayhouses.js';
 import { aerie, denAt } from '../world/aerie.js';
 import {prettyKey as flightKey} from './bindings.js';
 import { incomingShape } from '../combat/shapes.js';
@@ -7,7 +8,7 @@ import { renderRecap } from './recap.js';
 import { landName } from '../world/landforms.js';
 import { terraces } from '../world/terraces.js';
 import { updateStatusEffects } from './effects.js';
-import { closeEnough, spaceDistance } from '../combat/altitude.js';
+import { spaceDistance } from '../combat/altitude.js';
 import { depth } from '../world/umbrage.js';
 import { sea, coast, decks, wreck } from '../world/tide.js';
 import { rawCooldown, statTotals } from '../player/progress.js';
@@ -43,7 +44,8 @@ import { harbourGround } from '../world/harbours.js';
 import { strongholdAt } from '../world/strongholds.js';
 import { CITY, inCity } from '../world/city.js';
 import { layerOf } from '../world/layers.js';
-import { arena, cows, enemies } from '../world/map.js';
+import { nearbyGrazer } from '../player/interact.js';
+import { arena, enemies } from '../world/map.js';
 import { regionAt, regionWeights, regions } from '../world/regions.js';
 import { islandAt, windRings } from '../world/sky.js';
 import { frontierHint, openFrontPanel } from './frontierPanel.js';
@@ -84,6 +86,8 @@ function mainGoal() {
   const realm=pocketAt(player.x, player.y), audience=courtSide(realm);
   if (audience&&!progress().war?.side) return ['A royal audience',
     'Follow the carpet north to '+(audience==='sun'?'Queen Edda Voss':'Princess Ysolde')+'. Ask about the war before you swear.'];
+  if (realm==='archive') return ['The Hollow Archive',fights().find(f=>f.id==='archive').status()||'Find the two volumes'];
+  if (wayhouses[realm]) return [wayhouses[realm].name, fights().find(f => f.id === 'refuges').status() || wayhouses[realm].legend];
   if(disputes[realm]){
     if(!progress().war?.side)return ['Neutral passage','Scout either front. Return at a landing and swear your oath in the palace to take command.'];
     const ds = disputeState[realm], side = progress().war.side;
@@ -388,8 +392,8 @@ export function renderHud() {
   }
   if (!state.started || state.dead || state.won || state.talentsPaused) return;
   // Player stats, interaction hint.
-  const nearbyCow = cows.find((c) => c.hp > 0 && closeEnough(player, c, 82));
-  near = nearbyCow ? 'Press E to greet the cow' : '';
+  const animal = nearbyGrazer();
+  near = animal ? 'Press ' + prettyKey('e') + ' to greet the ' + (animal.kind === 'rabbit' ? 'rabbit' : 'cow') : '';
   near = nearThing()
     ? 'E · TAKE IT'
     : dungeonHint() || (dungeonInside(player.x, player.y) ? '' : frontierHint() || expansionHint() || near);
@@ -480,6 +484,8 @@ function updateFrontierHud() {
     const room=palaces[court].rooms.reduce((a,b)=>d(a)<d(b)?a:b);
     return announceZone(courtName[court].toUpperCase()+' · '+room.name.toUpperCase(), 'Audience to the north · Palace doors to the south');
   }
+  if(region==='archive')return announceZone('THE HOLLOW ARCHIVE','Mythic · The Last Witness');
+  if(wayhouses[region])return announceZone(wayhouses[region].name.toUpperCase(),'M · View the chamber map');
   if(disputes[region])return announceZone(disputes[region].name.toUpperCase(),fights().find(f=>f.id==='disputes')?.status?.()||'Return at either landing',true);
   if (depth(player.x, player.y) < 1)
     return announceZone('SHADOW WASTES · 60+', 'Find three whispering stones and the buried throne');

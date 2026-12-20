@@ -1,4 +1,4 @@
-// Minted crowns on the ground. Bake the milled edge, raised rim and die once at high zoom.
+// Blue and white coins on the ground. Bake the milled edge, raised rim and die once at high zoom.
 import { stillCanvas, stillContext } from './canvas.js';
 
 let coin;
@@ -26,57 +26,52 @@ function mint() {
     2.6,
     10.2,
     gold(10, 0, [
-      [0, '#743007'],
-      [0.24, '#e99313'],
-      [0.43, '#ffce3d'],
-      [0.72, '#ad4d00'],
-      [1, '#6e2c0c'],
+      [0, '#0a3681'],
+      [0.4, '#addaff'],
+      [0.72, '#2059b2'],
+      [1, '#021946'],
     ]),
-    '#3d1e11',
+    '#081534',
   );
   for (let i = -6; i <= 6; i++) {
     const a = i * 0.236;
-    g.fillStyle = '#8c4104';
+    g.fillStyle = '#19468c';
     g.fillRect(9.65 * Math.sin(a) - 0.33, 6.93 * Math.cos(a), 0.72, 2.4);
   }
   disc(
     0,
     10.2,
     gold(7, 6, [
-      [0, '#fffbd5'],
-      [0.33, '#ffda39'],
-      [0.53, '#ffb411'],
-      [0.76, '#fff297'],
-      [1, '#f2a010'],
+      [0, '#79abff'],
+      [0.44, '#0038b8'],
+      [0.79, '#3c79d2'],
+      [1, '#032f86'],
     ]),
-    '#623109',
+    '#092a57',
   );
-  disc(0, 7.9, '#b06008');
   disc(
-    0.68,
-    7.12,
+    0,
+    8.8,
     gold(3, 6, [
-      [0, '#da7706'],
-      [0.56, '#ffc019'],
-      [1, '#ffed80'],
+      [0, '#a5c4e3'],
+      [0.48, '#fff'],
+      [1, '#cee6ff'],
     ]),
   );
-  // The three points remain legible even at normal play scale.
-  g.beginPath();
-  g.moveTo(-4.8, -2.1);
-  g.lineTo(-2.1, -0.6);
-  g.lineTo(0, -3.6);
-  g.lineTo(2.1, -0.6);
-  g.lineTo(4.8, -2.1);
-  g.lineTo(3.45, 2.65);
-  g.lineTo(-3.45, 2.65);
-  g.closePath();
-  g.strokeStyle = '#914006';
-  g.lineWidth = 1.55;
-  g.lineJoin = 'round';
-  g.stroke();
-  g.fillStyle = '#fff7a3';
-  g.fill();
+  g.save();
+  g.scale(1, 0.82);
+  g.strokeStyle = '#0038b8';
+  g.lineWidth = 1.35;
+  g.lineJoin = 'miter';
+  for (const sign of [1, -1]) {
+    g.beginPath();
+    g.moveTo(0, -sign * 6.1);
+    g.lineTo(5.28, sign * 3.05);
+    g.lineTo(-5.28, sign * 3.05);
+    g.closePath();
+    g.stroke();
+  }
+  g.restore();
   g.beginPath();
   g.ellipse(0, 0, 9.54, 6.94, 0, 3.63, 4.76);
   g.lineWidth = 1.48;

@@ -78,7 +78,7 @@ function springBody(paint) {
   const h = liftOf(player), air = min(1, h / 41);
   const f = flipAt ? min(1, max(0, (jumpT - flipAt) / (JUMP_TIME - flipAt))) : 0;
   const turn = f * f * (3 - 2 * f);
-  const sign = (player.dashX || cos(player.face)) < 0 ? 1 : -1;
+  const sign = player.flipDir === -1 ? -1 : 1;
   ctx.save();
   if (!inChasm(x, y)) {
     ctx.fillStyle = '#080415';

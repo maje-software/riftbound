@@ -8,6 +8,7 @@ try {
   const p = await browser.newPage(), errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(base + '?manual=1&seed=12345');
+  await p.click('[data-class=ranger]');
   await startCampaign(p);
   const energy = await p.evaluate(async () => {
     const D = window.__riftboundDebug,

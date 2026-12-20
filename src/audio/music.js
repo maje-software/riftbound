@@ -1,6 +1,7 @@
 // Music that changes zone by zone: each biome, city, layer and instance has its own theme (scale, chords, instruments,
 // drums, tempo). The theme of the place you stand in leads once you are well inside it (musicTheme()); a new place takes
 // over at the end of a musical phrase.
+import { archive } from '../world/archive.js';
 import { pocketAt } from '../core/constants.js';
 import { inCity } from '../world/city.js';
 import { layerOf, groundY } from '../world/layers.js';
@@ -378,6 +379,14 @@ const THEMES = {
     density: 0.5,
     high: 12,
   },
+  archive: {
+    key: 38, mode: 'harmonic', prog: [0, 5, 3, 4], step: 0.36,
+    lead: 'celesta', pad: 'ice', bass: 'drone', drums: 'k...............', density: 0.28, high: 24,
+  },
+  witness: {
+    key: 38, mode: 'harmonic', prog: [0, 1, 5, 4], step: 0.225,
+    lead: 'choir', pad: 'dark', bass: 'war', drums: 'k..sk.s.k.k.s.ks', density: 0.52, high: 12,
+  },
   battle: {
     key: 40,
     mode: 'harmonic',
@@ -715,9 +724,12 @@ function ensureEcho(audio) {
 // ---- Where you are: which theme ---------------------------------------------------------------------------------------------
 export function themeAt(x, y, intense) {
   const pocket = pocketAt(x, y);
+  if (pocket === 'beacon') return intense ? 'battle' : 'bellwake';
+  if (pocket === 'briar') return intense ? 'battle' : 'verdant';
   if (pocket === 'isle') return 'bellwake';
   if (pocket === 'tide') return 'salt';
   if (pocket === 'rift') return 'maw';
+  if (pocket === 'archive') return archive.mode === 'fight' || archive.mode === 'turn' ? 'witness' : 'archive';
   if (pocket === 'aerie') return intense ? 'battle' : 'deep';
   if (pocket === 'mine') return pocket;
   if (pocket) return pocket in THEMES ? pocket : 'verdant';
@@ -748,7 +760,7 @@ export function musicTheme(x, y, intense, now) {
     jumped = Math.hypot(x - follow.x, y - follow.y) > JUMP;
   follow.x = x;
   follow.y = y;
-  if (!follow.theme || jumped || intense !== follow.intense) Object.assign(follow, { theme: here, intense, next: null });
+  if (!follow.theme || jumped || intense !== follow.intense || here === 'archive' || here === 'witness') Object.assign(follow, { theme: here, intense, next: null });
   else if (here === follow.theme) follow.next = null;
   else if (here !== follow.next) Object.assign(follow, { next: here, nx: x, ny: y, since: now });
   else if (Math.hypot(x - follow.nx, y - follow.ny) > SETTLE_DIST || now - follow.since > SETTLE_TIME)
@@ -782,12 +794,12 @@ function makeMotif(theme) {
 
 // Called by audio.js when the next eighth note is due, with the theme the music follows (musicTheme()). Returns the seconds
 // until the one after.
-const civicMusic = new Set(['highcourt','mooncourt','bellwake','weir']);
+const immediateThemes = new Set(['highcourt', 'mooncourt', 'bellwake', 'weir', 'archive', 'witness']);
 export function playMusicStep(audio, when, want, intense) {
   ensureEcho(audio);
   // A new place (or a fight starting) changes the theme at the next bar: fights may cut in, places wait for the phrase.
   // Crossing a palace threshold or disembarking is an abrupt change of acoustic space.
-  const passage = civicMusic.has(want) || civicMusic.has(music.theme);
+  const passage = immediateThemes.has(want) || immediateThemes.has(music.theme);
   if (!music.theme || (want !== music.theme && (passage || (music.step % 16 === 0 && (want === 'battle' || music.step % 64 === 0))))) {
     if (want !== music.theme) {
       music.theme = want;
@@ -817,6 +829,14 @@ export function playMusicStep(audio, when, want, intense) {
   if (moon > 0.04 && (s === 3 || s === 10 || s === 13)) {
     const answer = degree(theme, chord + (s === 3 ? 6 : s === 10 ? 4 : 2));
     note(audio, hz(answer+12), when, theme.step*2.8, moon*0.038, LEADS.celesta);
+  }
+  // The water clock answers the choir. The same descending bells tick twice as fast in the last chapter.
+  if (music.theme === 'archive' || music.theme === 'witness') {
+    const interval = music.theme === 'archive' ? 8 : archive.phase === 3 ? 2 : 4;
+    if (s % interval === 0) {
+      const step = [7, 4, 2, 0][((16 * bar + s) / interval) % 4];
+      note(audio, hz(degree(theme, chord + step) + 24), when, theme.step * 3, 0.038, LEADS.bell);
+    }
   }
   const hit = theme.drums[s];
   if (hit && hit !== '.') drum(audio, hit, when, intense ? 0.26 : 0.18 * (1-0.52*moon));

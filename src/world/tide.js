@@ -12,7 +12,20 @@ export const land = [
 ].map(([name, x, y, rx, ry, color]) => ({ name, x: west + 2 * x, y: 2 * (y + 3000), rx: 2 * rx, ry: 2 * ry, color }));
 export const dock = { x: land[0].x - 870, y: land[0].y + 60 },
   gate = { x: west + 16180, y: 10320 };
-export const sea = { deck: 0, crossing: 'idle', unsealed: false, mode: 'idle', stage: 0, breakTime: 0, text: '', level: 1 };
+export const sea = {
+  deck: 0,
+  crossing: 'idle',
+  unsealed: false,
+  mode: 'idle',
+  stage: 0,
+  breakTime: 0,
+  text: '',
+  level: 1,
+  crownWaveAt: null,
+  gyreAt: 0,
+  gyreWave: 0,
+  gyreMask: 0,
+};
 export const arena = { x: west + 9200, y: 24400, r: 1000 };
 export const rooms = [960, 1000, 1080].map((r, i) => ({ ...arena, r, x: arena.x + 2920 * (i - 1) }));
 export const vaults = ['The First Bell', 'The Counterweight', 'The Broken Oath'].map((name, i) => ({
@@ -22,6 +35,18 @@ export const vaults = ['The First Bell', 'The Counterweight', 'The Broken Oath']
   r: 272,
   stage: i,
 }));
+// Only an unbroken deck or its connector supports a landing. Do not treat unrelated pockets as open water.
+export const crownBounds = (x, y) => Math.abs(x - arena.x) < 4750 && Math.abs(y - arena.y) < 2250;
+export const crownSealed = () => sea.mode === 'battle' || sea.mode === 'break';
+// The Gyre raises twelve tidegates. Pairs on opposite shores wake in an alternating spiral.
+export const gyreGates = Array.from({ length: 12 }, (_, i) => {
+  const a = ((i + 0.5) * Math.PI) / 6;
+  return { x: arena.x + Math.cos(a) * 774, y: arena.y + Math.sin(a) * 774, a, i };
+});
+export const gyrePair = () => {
+  const index = (sea.gyreWave * 5) % 6;
+  return (1 << index) | (1 << (index + 6));
+};
 export const stairs = { x: rooms[0].x - 460, y: arena.y };
 export const shrines = [land[1], land[3], land[2]];
 export const shore = (a) => 0.96 + 0.045 * Math.sin(5 * a) + 0.04 * Math.sin(9 * a) + 0.028 * Math.cos(13 * a);

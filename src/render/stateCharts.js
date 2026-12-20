@@ -1,11 +1,15 @@
 // Private charts for royal residences and the two disputed crossings. These draw from the live room
 // plans and bridge state, so a closed sluice can never be mistaken for a passable span on the map.
+import { archive,archiveHall, archiveExit, archiveSeals } from '../world/archive.js';
+import { wayhouses } from '../world/wayhouses.js';
+import { excursion } from '../encounters/refuges.js';
 import { palaces } from '../world/palaces.js';
 import { bridgeOpen, disputes, disputeState } from '../world/disputes.js';
 import { FACTIONS } from '../world/front.js';
 import { seal, herald } from './heraldry.js';
 
-const plans = { highcourt: palaces.sun, mooncourt: palaces.moon, ...disputes };
+const archivePlan={...archiveHall,id:'archive',name:'The Hollow Archive',legend:'Read the west and east volumes, then summon Orryx at the book. The south gate leads to Salt Cathedral.',bounds:{left:archiveHall.x-1350,right:archiveHall.x+1350,top:archiveHall.y-1050,bottom:archiveHall.y+1860}};
+const plans = { archive:archivePlan, ...wayhouses, highcourt: palaces.sun, mooncourt: palaces.moon, ...disputes };
 export const statePlan = (id) => plans[id];
 export const tint = { sun: '#ffdb88', moon: '#aef2ef', free: '#fff0bc' };
 export const cloth = { sun: '#992e38', moon: '#116077', free: '#714056' };
@@ -194,7 +198,20 @@ export function drawStatePlan(g, p, X, Y, k, put, names, small, sign) {
   g.translate(X(p.x), Y(p.y));
   g.scale(k, k);
   g.translate(-p.x, -p.y);
-  if (p.side) floorPlan(g, p);
+  if (p.id==='archive'){
+    g.translate(p.x,p.y);g.beginPath();
+    for(const [x,y] of p.outline)g.lineTo(x,y);
+    g.closePath();g.fillStyle='#40365b';g.fill();g.lineWidth=14;g.strokeStyle='#ead099';g.stroke();
+    for(const [x,y] of p.pillars){g.beginPath();g.arc(x,y,62,0,2*Math.PI);g.fillStyle='#101422';g.fill();g.stroke();}
+  } else if (wayhouses[p.id]) {
+    g.beginPath();
+    for (const b of p.floor) g.roundRect(b.x-b.rx,b.y-b.ry,b.rx*2,b.ry*2,b.r);
+    g.strokeStyle = p.colour;
+    g.lineWidth = 12;
+    g.stroke();
+    g.fillStyle = p.tower ? '#305366' : '#34554e';
+    g.fill();
+  } else if (p.side) floorPlan(g, p);
   else frontPlan(g, p);
   g.restore();
   // Keep signs readable above the troop dots. Player and party arrows remain on top.
@@ -211,7 +228,15 @@ export function drawStatePlan(g, p, X, Y, k, put, names, small, sign) {
         { landmark: at },
       );
     }
-    if (p.side) {
+    if(p.id==='archive'){
+      mark(archiveExit,'Salt Cathedral','free','exit',20);
+      mark(archiveHall,'The Last Witness','free','battle',-19);
+      archiveSeals.forEach((at,i)=>mark(at,(i?'Last Hour':'First Hour')+(archive.seals&(1<<i)?' ✓':''),'free','lore',18));
+    }else if (wayhouses[p.id]) {
+      mark(p.exit,p.exit.name,'free','exit',20);
+      mark(p.arena,excursion.stage==='clear'?'Return':p.boss,'free',excursion.stage==='clear'?'exit':'battle',-22);
+      for (const [i,d] of p.devices.entries()) mark(d,d.name+(excursion.lit&(1<<i)?' ✓':''),'free','lore',19);
+    } else if (p.side) {
       const side = p.side;
       if (names && extent > 430)
         for (const r of p.rooms) sign(g, X(r.x), Y(r.y) - 33, r.name, tint[side], extent < 620 ? 11 : 13);

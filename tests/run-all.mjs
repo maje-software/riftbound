@@ -14,6 +14,16 @@ const freePort = () => new Promise(r => { const s = net.createServer().listen(0,
 const RELAY_PORT = await freePort(), relayArgs = ['--relay', `ws://localhost:${RELAY_PORT}`];
 // Slowest first, so the last suite to start is a short one.
 const suites = [
+  ['Hollow Archive chapters and cover', 'tests/archive.mjs'],
+  ['Hollow Archive two-player encounter', 'tests/archive-online.mjs', relayArgs],
+  ['Hollow Archive level 60 ranger', 'tests/archive-play.mjs'],
+  ['Hollow Archive Crown tidegates', 'tests/gyre.mjs'],
+  ['Hollow Archive Crown online', 'tests/gyre-online.mjs', relayArgs],
+  ['Hollow Archive class jumps and coin pickup', 'tests/first-steps.mjs'],
+  ['Hollow Archive dens and night hunters', 'tests/nocturne.mjs'],
+  ['Hollow Archive lighthouse and grotto', 'tests/refuges.mjs'],
+  ['Hollow Archive Skyfall and enemy models', 'tests/skyfall.mjs'],
+  ['Hollow Archive living dungeon floors', 'tests/underhall.mjs'],
   ['Host view of guest movement', 'tests/host-motion.mjs'],
   ["Sovereigns court audiences and defence","tests/sovereigns.mjs"],
   ["Sovereigns war fronts online", "tests/disputes-online.mjs", relayArgs],

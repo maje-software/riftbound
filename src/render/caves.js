@@ -7,6 +7,7 @@ import { bellHall, deepLake } from './bellworks.js';
 import { glow } from './landscape.js';
 import { hash2 } from '../core/math.js';
 import { enemyShots, localSlot, projectiles, slots, state } from '../core/state.js';
+import { drawArchiveDoor } from '../encounters/archive.draw.js';
 import { drawCombat, drawParty, drawTradersAndChests } from './actors.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { cameraImpact, shake } from './effects.js';
@@ -200,6 +201,7 @@ export function drawDeepScene() {
     }
   projectLandscape();
   blackwakeSkyline(lights);
+  drawArchiveDoor();
   drawTradersAndChests(inView);
   for (const c of chests) if (inView(c.x, c.y)) lights.push([c.x, c.y, 130]);
   drawCombat(inView);

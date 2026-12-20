@@ -58,11 +58,11 @@ export function drawCombat(inView) {
       ctx.restore();
     }
   // enemies
-  // First the widest possible test (the largest reach is NULL's, 380), then the exact one for its fight.
+  // First the widest possible test (including airborne bosses), then the exact one for its fight.
   for (const en of enemies)
     if (
       en.hp > 0 &&
-      inView(en.x, en.y, (en.r || 24) + 400) &&
+      inView(en.x, en.y, (en.r || 24) + (en.kind === 'hearthwyrm' || en.kind === 'orryx' ? 540 : 400)) &&
       inView(en.x, en.y - heightOf(en), (en.r || 24) + (encounterArt()[fightOf(en)?.id]?.reach || 92))
     ) {
       ctx.save();
@@ -251,11 +251,12 @@ export function drawParty(crossingDrawn = false, member = null) {
       hull = a.hullUntil > t,
       coral = a.coralUntil > t,
       pearl = a.pearlUntil > t;
-    if (!hull && !coral && !pearl && !(a.gyreUntil > t)) continue;
+    const hour = a.hourReady - 12 > t;
+    if (!hull && !coral && !pearl && !hour && !(a.gyreUntil > t)) continue;
     // A guest can briefly receive a proc before its local clock reaches the host tick.
     const f = Math.min(
       1,
-      hull ? (a.hullUntil - t) / 1.3 : coral ? a.coralUntil - t : pearl ? (a.pearlUntil - t) / 0.92 : (a.gyreUntil - t) / 0.78,
+      hour ? a.hourReady - 12 - t : hull ? (a.hullUntil - t) / 1.3 : coral ? a.coralUntil - t : pearl ? (a.pearlUntil - t) / 0.92 : (a.gyreUntil - t) / 0.78,
     );
     ctx.save();
     ctx.translate(a.x, a.y - (a.z || 0) - 12);
@@ -269,7 +270,22 @@ export function drawParty(crossingDrawn = false, member = null) {
       ctx.ellipse(0, 0, 320 * (1 - f), 250 * (1 - f), 0, 0, Math.PI * 2);
       ctx.stroke();
     }
-    if (pearl) {
+    if (hour) {
+      const progress = 1 - f;
+      ctx.globalAlpha = Math.sin(Math.PI * progress);
+      ctx.translate(0, -24);
+      ctx.rotate(-Math.PI * 2 * progress);
+      ctx.strokeStyle = ctx.shadowColor = '#ffde88';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 42, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#fff3c8';
+      for (let j = 0; j < 13; j++) {
+        ctx.rotate(Math.PI * 2 / 13);
+        ctx.fillRect(-1, -42, 2, j ? 6 : 17);
+      }
+    } else if (pearl) {
       ctx.fillStyle = '#171024';
       ctx.beginPath();
       ctx.arc(0, -73, 26, 0, 6.29);

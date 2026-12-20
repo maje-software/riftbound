@@ -1,7 +1,10 @@
 // draw(): the whole frame, in order. Minimap and vignette.
 import { drawWatch } from './watch.js';
 import { provinceGround,provinceObjects } from './provinces.js';
+import { drawArchiveScene } from '../encounters/archive.draw.js';
 import { civicScene, drawCivicScene } from './civicScene.js';
+import { wayhouses } from '../world/wayhouses.js';
+import { drawRefuge, outsideWayhouses } from '../encounters/refuges.draw.js';
 import { drawAerie } from '../encounters/wyrm.draw.js';
 import { townLife } from './townsfolk.js';
 import { drawSpans } from './spans.js';
@@ -74,6 +77,7 @@ function treesInView() {
   if (!treeGrid) {
     treeGrid = new Map();
     trees.forEach((t, i) => {
+      if (Math.hypot(t.x-wayhouses.briar.gate.x,t.y-wayhouses.briar.gate.y) < 118) return;
       if (Math.hypot(t.x - hatch.x, t.y - hatch.y) < 146) return;
       if (atSea(t.x, t.y) || Math.hypot(t.x - belfryGate.x, t.y - belfryGate.y) <= 98) return;
       if (Math.hypot(t.x - warrenGate.x, t.y - warrenGate.y) <= 140) return;
@@ -109,7 +113,7 @@ export function draw() {
   locatePointer();
   // On the islands, paint only the ground as a surface. Every structure stands at a single height.
   const realm=pocketAt(player.x,player.y);
-  if (realm!=='tide' && !civicScene(realm)) beginLandscape();
+  if (realm!=='tide' && realm!=='archive' && !civicScene(realm) && !wayhouses[realm]) beginLandscape();
   try {
     scene();
   } finally {
@@ -121,6 +125,11 @@ export function draw() {
 function scene() {
   lap('draw.prep');
   const realm=pocketAt(player.x,player.y);
+  if (realm === 'archive') {
+    drawArchiveScene();
+    drawVignette();
+    return;
+  }
   if(civicScene(realm)){
     drawCivicScene(realm);
     drawVignette();
@@ -128,6 +137,11 @@ function scene() {
   }
   if (['tide', 'rift'].includes(pocketAt(player.x, player.y))) {
     tideScene();
+    drawVignette();
+    return;
+  }
+  if (wayhouses[realm]) {
+    drawRefuge(wayhouses[realm]);
     drawVignette();
     return;
   }
@@ -320,6 +334,7 @@ function scene() {
   drawHarbour(false);
   drawLedges();
   drawDepth();
+  outsideWayhouses();
   drawSkybreak();
   lap('draw.depth');
   drawSpans();

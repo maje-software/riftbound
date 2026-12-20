@@ -255,6 +255,10 @@ function row(f, i, u) {
 
 // Single-valued base terrain. The deck and slopes of Skybreak are resolved separately by elevation.js.
 export function landZ(x, y) {
+  if (x > W + 4850 && y >= 24400 && y <= 41000) {
+    const room = pocketAt(x,y);
+    if (room === 'beacon' || room === 'briar' || room === 'archive') return 0;
+  }
   // These are level interior floors and hand-built water levels, outside the mainland height field.
   if(x>W&&x<=W+4850&&y>24500&&y<world.h)return 0;
   const layer = y < SKY - 1200 ? 0 : y < DEEP - 1200 ? 1 : 2;
@@ -280,6 +284,9 @@ const names = {
   mine: 'Foundry ramp',
   maw: 'Choir ascent',
   warren: 'Burrow',
+  archive: 'The Hollow Archive',
+  beacon: 'Gullwatch Lantern',
+  briar: 'Dewthorn Grotto',
   rift: 'Crown descent',
 };
 export function landName(x, y) {

@@ -28,7 +28,7 @@ const names = ['Flint, the Brass Fox', 'Orla, Keeper of Hours'];
 const owns = (e) => e.kind === 'clockmaker';
 const active = () => enemies.find((e) => owns(e) && e.hp > 0);
 function reset() {
-  Object.assign(w, { recovered: 0, mode: 'idle', power: 0, text: '' });
+  Object.assign(w, { recovered: 0, tiled: null, mode: 'idle', power: 0, text: '' });
   w.hazards.length = 0;
   for (let j = enemies.length - 1; j >= 0; j--) if (owns(enemies[j])) enemies.splice(j, 1);
 }
@@ -79,6 +79,7 @@ function begin(n) {
   const f = floors[n],
     hp = Math.round((n ? 1220 : 730) * (1 + Math.min(74, w.level - 1) * 0.122) * (1 + 0.65 * (group.length - 1)));
   w.mode = 'battle';
+  if (n) w.tiled = { at: state.time, speed: 230, phase: 1 };
   w.text = n ? 'Watch the hands' : 'Watch the claws';
   enemies.push({
     x: f.x + 85,

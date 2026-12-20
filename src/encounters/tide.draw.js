@@ -1,4 +1,7 @@
 // Copper sails, tidal forests, and a crown built over a living sea.
+import { trenches } from '../render/watchers.js';
+import { turnstones } from '../render/turnstones.js';
+import { drawHerald, drawTidegates } from '../render/gyre.js';
 import { saltBurst } from '../render/omens.js';
 import { townLife } from '../render/townsfolk.js';
 import { drawPeople } from '../render/quests.js';
@@ -22,7 +25,7 @@ import { glow, plaque, shade } from '../render/landscape.js';
 import { player, state } from '../core/state.js';
 import { progress } from '../player/progress.js';
 import { pocketAt } from '../core/constants.js';
-import { wreck, west, gate, rooms, shrines, sea, stairs } from '../world/tide.js';
+import { wreck, west, gate, rooms, shrines, sea, stairs, crownSealed } from '../world/tide.js';
 import {terrainZ} from '../world/elevation.js';
 const ink = '#13192c',
   aqua = '#80ffe6',
@@ -72,6 +75,7 @@ function world() {
 function raid() {
   // Both decks must sit underneath both ends, including the hall the party has just cleared.
   cathedral();
+  trenches(rooms);
   outerCourt();
   causeways();
   for (const [i, h] of rooms.entries()) {
@@ -79,6 +83,14 @@ function raid() {
     if (!vis(x, y, h.r + 260)) continue;
     mosaic(i,h);
     inlay(i,h);
+    if (i < sea.stage || (sea.crownWaveAt != null && i === sea.stage)) {
+      const cracked = i === 2 && (sea.mode === 'clear' || sea.breakTime < 0);
+      turnstones('rift', h, h.r - 95, {
+        at: i < sea.stage ? -15 : sea.crownWaveAt,
+        speed: 328,
+        phase: cracked ? 2 : 1,
+      });
+    }
     for(let j=0;j<32;j++) {
       const a=j*tau/32,u=Math.cos(a),v=Math.sin(a);
       const x1=x+u*(h.r-52),y1=y+v*(h.r-52);
@@ -110,8 +122,16 @@ function raid() {
     }
     if (i < 2 && sea.stage === i) plaque('SEALED', x + h.r-86, y, gold);
   }
-  plaque('E · EXIT', stairs.x, stairs.y + 42, gold);
-  ring(stairs.x, stairs.y, 40, aqua);
+  drawTidegates(vis);
+  const sealed = crownSealed();
+  plaque(sealed ? 'SEALED · BOSS ACTIVE' : 'E · EXIT', stairs.x, stairs.y + 42, sealed ? '#ff927f' : gold);
+  ring(stairs.x, stairs.y, 40, sealed ? '#e46d73' : aqua);
+  if (sealed) {
+    for (const d of [-1, 1]) {
+      l(ink, 8, [stairs.x - 28, stairs.y + 28*d], [stairs.x + 28, stairs.y - 28*d]);
+      l('#f39b88', 3, [stairs.x - 28, stairs.y + 28*d], [stairs.x + 28, stairs.y - 28*d]);
+    }
+  }
 }
 export function tideScene() {
   const raidHere = pocketAt(player.x,player.y) === 'rift';
@@ -256,6 +276,7 @@ function tideRaiment(i, t, c, m) {
 }
 
 export function tideMob(e) {
+  if (e.gyreGate !== undefined) return drawHerald(e);
   const i = e.index,
     t = state.time,
     c = [gold, aqua, '#ff7754', '#ff629e'][i] || (e.role ? aqua : gold);

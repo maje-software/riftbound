@@ -85,7 +85,7 @@ const PAGES = {
       ) +
       article(
         'Jumping and flight',
-        `Tap ${key(' ')} to jump. Tap twice for a flipping dash, or press ${key('shift')} while moving. With wings, hold ${key(' ')} to stay aloft. If you let go above a pit, make for the nearest bank before you drop.`,
+        `Tap ${key(' ')} to jump. Rangers and Shadowstalkers flip forward on a running jump. Tap twice to dash, or press ${key('shift')} while moving. With wings, hold ${key(' ')} to stay aloft. If you let go above a pit, make for the nearest bank before you drop.`,
       ) +
       article(
         'Heroes and equipment',
@@ -164,8 +164,20 @@ const PAGES = {
         'Below the Bone Market, seek the Bellfoundry. Wake the three bells and play their melody in the Sunken Choir. Above the clouds, land on the east terrace of the Sanctum to fly the eight gates. Collect a star lily from each of three different meadows.',
       ) +
       article(
+        'The Hollow Archive · Mythic',
+        'Descend through Widow’s Well. In Salt Cathedral, pass beneath the arch with an hourglass. Read both books in the side galleries and gather at the lectern. Jump amber rings, step clear of crimson and stand in the mint shadow behind a pillar before the eye opens. Enter each numbered ward in order. All three chapters share 210 seconds.',
+      ) +
+      article(
+        'Gullwatch Lantern and Dewthorn Grotto',
+        'Visit the lighthouse east of Saltwind Quay. Turn both lenses to call Captain Nerez. North of Thorn Circle, take the moonseed from the eastern gallery and seek the spring in the west before challenging the Hart of Thorns.',
+      ) +
+      article(
         'The Sunken Crown',
         'Varric puts down gold rings. Hold them together until they light up. The Sister numbers her bells in order. Touch each one. For the Regent, leave the centre and spread out. Breaking a seal exposes the boss for 4.5 seconds. If time runs out, move away from the pools.',
+      ) +
+      article(
+        'The twelve tidegates',
+        'The Crown seals its stairs during boss fights. Jump the Sister’s red circles, but land on stone. A missed landing means a fatal plunge. Watch for two pink gates on opposite sides of the hall. Each releases a Drowned Herald. Dodge its hooked blade and ring the bells to pause the summons.',
       ) +
       article(
         'Cloaks · ' + key('c'),
@@ -456,8 +468,8 @@ const PAGES = {
         [keys(['1', '2', '3', '4', '5']), 'Abilities'],
         [keys(['v', 'u', 'tab']), 'Specialisation · Ultimate · Cycle healing target'],
         [key('x'), 'Use a Legendary weapon attack'],
-        [key(' '), 'Jump or return the scouting camera. Double-tap to dash with a flip. With wings, hold to fly or catch a fall at a ledge. Land on solid ground. Letting go above a chasm can be fatal.'],
-        [key('shift'), 'Dash in your movement direction. Dash early in a jump to turn a backflip.'],
+        [key(' '), 'Jump or return the scouting camera. Double-tap to dash. With wings, hold to fly or catch a fall at a ledge. Land on solid ground. Letting go above a chasm can be fatal.'],
+        [key('shift'), 'Dash in your movement direction. Rangers and Shadowstalkers can turn an early jump into a frontflip.'],
         [key('6'), 'Hold to climb through the cloud deck into Skyreach. Keep flying or release above an island to land.'],
         [key('e'), 'Talk, take, open, enter'],
         [key('z'), 'Mount'],

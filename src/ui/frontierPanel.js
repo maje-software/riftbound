@@ -201,7 +201,7 @@ export function renderFrontPanel() {
   const btn = (op, id, label, disabled = false) =>
     `<button data-op="${op}" data-id="${safeText(id)}" ${disabled ? 'disabled' : ''}>${safeText(label)}</button>`;
   if (frontTab === 'map') {
-    const legend = plan?.side
+    const legend = plan?.legend || (plan?.side
         ? 'Follow the carpet to the crown for a royal audience. Stars mark exhibits. The arrow leads back to the city.'
         : plan
           ? 'Crossed swords mark the objective. Crosses mark infirmaries and arrows lead back to the capitals.' +
@@ -213,7 +213,7 @@ export function renderFrontPanel() {
               ? '◆ Sanctum waypoint · ✦ Aeris · ⚑ Sky Relay. Follow the floating islands to find star lilies.'
               : chart === 'deep'
                 ? 'Follow the tunnels between halls. Up arrows mark lifts back to the surface.'
-                : 'Explore this area to find passages and exits.',
+                : 'Explore this area to find passages and exits.'),
       tasks = records(true).filter((r) => r.target && onAtlas(r.target));
     el.innerHTML =
       '<div id="atlas"><canvas></canvas><div class="mapTip"></div><button class="mapReset">Full map</button></div>' +

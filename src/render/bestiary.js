@@ -1,4 +1,5 @@
 // Costume pieces and profession tools. Coordinates follow each character's moving joints.
+import { gradient, piece } from './foeRig.js';
 import { ctx as g } from './canvas.js';
 import { line as l, shape as p, oval as o } from './horses.js';
 const ink = '#201427',
@@ -228,77 +229,82 @@ export function trade(n, t, bob, colors, visitor, night) {
   g.restore();
 }
 
-export function pelt(kind, t) {
-  const sway = Math.cos(t * 3);
-  if (kind === 'mossStalker' || kind === 'rareStalker') {
-    for (const d of [-1, 1]) {
-      const x = d * 6 + 9;
-      l(ink, 4, [x, -16], [x - 6, -24], [x - 2, -31], [x + 2, -35]);
-      l(kind === 'rareStalker' ? '#f6a3ff' : '#c1e680', 2.4, [x, -16], [x - 6, -24], [x - 2, -31], [x + 2, -35]);
-      l(bone, 1.5, [x - 5, -26], [x - 11, -29], [x - 12, -34]);
-      if (kind === 'mossStalker') p('#85d52f', [x - 5, -27], [x + 3, -26], [x + 5, -31], [x, -31]);
-    }
-    for (let j = -2; j <= 0; j++) diamond(j * 5, -11 - Math.abs(j % 2) * 2, 2.5, kind === 'rareStalker' ? '#bf83ff' : '#85ed69');
-  }
-  if (kind === 'ashStalker') {
-    for (let j = 0; j < 5; j++) {
-      const u = j * 5 - 10,
-        v = Math.sin(t * 7 + j) * 5;
-      edged('#e04c26', [u - 4, -9], [u - 8, -19 + v], [u - 1, -15], [u + 2, -23 - v], [u + 4, -8]);
-      p('#ffd541', [u, -9], [u - 2, -13 + v * 0.5], [u + 3, -17 - v * 0.4], [u + 3, -10]);
-    }
-    l('#f99832', 2, [6, -19], [12, -7], [8, -4], [11, 0]);
-  }
-  if (kind === 'moorStalker') {
-    for (let j = 0; j < 3; j++) {
-      const x = 4 - j * 6;
-      edged('#5c7197', [x - 10, -13], [x, -16], [x + 4, -9], [x, -3], [x - 5, -1]);
-      p('#c1f5f4', [x - 9, -13], [x, -15], [x + 2, -11], [x, -12]);
-    }
-    diamond(6, -9, 3, '#9affff');
-  }
-  if (kind === 'duneProwler') {
-    for (const d of [0, 1]) {
-      const x = d * 13 + 6;
-      edged('#dc9f50', [x - 3, -15], [x - 7, -31 + sway * 2], [x + 3, -26], [x + 4, -15]);
-      p('#f9bb9b', [x, -16], [x - 4, -27], [x + 1, -24]);
-    }
-  }
-  if (kind === 'lynxProwler') {
-    for (const x of [5, 21]) p(ink, [x - 2, -22], [x - 5, -33 + sway * 2], [x + 1, -27], [x + 2, -20]);
-    for (const x of [-20, -16, -12, -10, -6, -4, 0]) o(x, -6 + Math.sin(x) * 2, 1.3, 1.05, ink);
-  }
-}
-export function battleKit(e, t, bow, undead, fiend) {
+// Headgear is socketed above the eyes. Let plumes and hood tips trail changes of direction.
+export function battleKit(e, a, bow, undead, fiend) {
+  const wave = Math.sin(a.tide * 4.3) * 0.095 - a.turn - a.strike * 0.2;
   if (undead) {
     if (!bow) {
-      edged('#546b85', [-14, -2], [-10, -10], [0, -14], [9, -9], [11, -3], [4, -5], [-4, -4]);
-      l(gold, 1.4, [-11, -5], [0, -10], [9, -6]);
-      p('#88fffb', [-14, -1], [-24, -4 + Math.sin(t * 2) * 3], [-17, -8], [-19, -14], [-10, -7]);
-      diamond(0, -9, 2.5, '#8af6e8');
+      g.save();
+      g.translate(-6, -11);
+      g.rotate(wave);
+      piece(
+        'M2 2Q-6 -5 -13 -5L-10 -2Q-19 -3 -19 3L-24 6Q-16 8 -12 4L-14 7Q-7 7 -3 3Z',
+        gradient(-16, -3, 4, 10, '#95ffeb', '#379fbd', '#214063'),
+        1,
+      );
+      piece('M-2 0Q-10 -3 -17 2L-11 -2Q-7 -3 -2 0Z', '#a0ffeb', 0);
+      g.restore();
+      piece(
+        'M-13 2L-11 -10L1 -15L9 -10L11 -3L6 -4L3 -2L-6 -4L-7 3L-11 7L-12 1Z',
+        gradient(-8, -13, 12, 13, '#a4e0e4', '#425e83', '#1d2646'),
+        1.25,
+      );
+      piece('M-11 -8L-2 -13L2 -13L-3 -8Z M-11 -5L-7 -7L-11 3Z', '#c1eff3', 0);
+      piece('M-12 -5L1 -10L10 -6L9 -4L1 -7L-11 -3Z', gold, 0.7);
+      diamond(2, -8, 2.5, '#76fff4');
     } else {
-      edged('#245566', [-13, 1], [-14, -8], [-8, -13], [6, -10], [12, -4], [2, -6], [-6, -4]);
-      l('#60bdb4', 2, [-12, -4], [-10, -9], [0, -10], [5, -8]);
+      piece('M-13 4L-16 -8L-7 -15L6 -11L12 -4L2 -6L-6 -4L-7 5Z', gradient(-11, -14, 5, 18, '#54aaa4', '#245566', '#142038'), 1.1);
+      piece('M-13 -6L-7 -13L4 -10L-6 -10L-11 -4ZM-12 1L-10 -5L-7 -5L-11 -2Z', '#95ecdb', 0);
+      l('#45aeaf', 1, [-8, 2], [-7, -5], [1, -8], [10, -5]);
     }
   } else if (e.kind === 'cityPatrol') {
     edged('#2e4e75', [-13, 1], [-11, -7], [0, -13], [9, -6], [11, 0], [5, -3], [-6, -3]);
     l(gold, 1.7, [-12, -2], [0, -8], [11, -2]);
     diamond(0, -8, 3, gold);
   } else if (e.kind === 'rareBrute' || e.kind === 'brute') {
-    edged(e.rare ? '#ab562c' : '#6e4054', [-14, -3], [-10, -9], [-3, -11], [7, -10], [10, -6], [-4, -6], [-9, -2]);
-    for (const x of [1, 9]) edged('#ffecb9', [x - 3, 8], [x, 3], [x + 2, 8]);
-    if (e.rare) {
-      edged('#474059', [-7, 6], [0, 8], [11, 6], [9, 11], [1, 12], [-5, 10]);
-      l(gold, 1.5, [-2, 9], [8, 9]);
+    // Broken iron forehead guard, hooked lower canines and a battered brass jaw plate.
+    piece(
+      'M-11 1L-14 -5L-10 -11L-3 -13L7 -11L11 -7L6 -6L5 -7L5 -5L-4 -5L-9 -1Z',
+      gradient(-8, -13, 2, 12, e.rare ? '#ffc34f' : '#ab7067', e.rare ? '#a84a22' : '#693d49', '#311e32'),
+      1.25,
+    );
+    piece('M-12 -6L-9 -10L-3 -12L-5 -8L-9 -8Z M0 -12L6 -10L8 -9L1 -9Z', '#ea9c68', 0);
+    l('#592037', 1.2, [1, -4], [-1, 1], [-2, 4]);
+    for (const x of [-8, -3, 4, 8]) o(x, -8, 0.64, 0.64, gold);
+    piece('M-4 5Q3 8 12 4L10 10L2 12L-4 9Z', gradient(3, 4, 0, 8, '#795041', '#3a273d', '#171526'), 1.15);
+    for (const x of [0, 10]) {
+      g.save();
+      g.translate(x, 8);
+      g.scale(x === 0 ? 1 : -0.83, 1);
+      piece('M-2 0L-3 -7Q-1 -3 2 0L1 1Z', bone, 0.84);
+      g.restore();
     }
+    l(gold, 0.9, [1, 10], [8, 9]);
+    if (e.rare) diamond(4, 9, 2, '#ff5146');
   } else if (fiend) {
-    for (const x of [-2, 10]) {
-      const a = x === -2 ? -1 : 1;
-      p('#ffcb53', [x, -5], [x + 11 * a, -14], [x + 6 * a, -5], [x + 2 * a, -1]);
+    const flame = bow ? '#88ebff' : '#ff9940';
+    // Curl the horns away from the brow and keep a clear silhouette around the face.
+    for (const s of [-1, 1]) {
+      g.save();
+      g.translate(1, -2);
+      g.scale(s, s > 0 ? 0.88 : 1);
+      piece(
+        'M3 -2Q12 -6 11 -18Q18 -12 15 -7L17 -9Q15 -1 7 2Z',
+        gradient(10, -17, 4, 17, '#fff1be', flame, '#702c46', '#281730'),
+        1.24,
+      );
+      piece('M12 -16Q15 -6 8 -3Q14 -5 12 -16Z', bone, 0);
+      l('#351a3c', 0.96, [9, -6], [13, -4]);
+      g.restore();
     }
-    diamond(2, -6, 2.4, bow ? '#9efbff' : '#ff682b');
+    piece('M-9 -4L-7 -10L-1 -7L2 -14L5 -7L10 -10L10 -5L4 -1L2 -2Z', gradient(-2, -10, 2, 8, flame, '#542750', '#341730'), 1.1);
+    diamond(2, -6, 2.3, bow ? '#9efbff' : '#ff571f');
   } else if (bow) {
-    edged('#b44f2b', [-8, -6], [-20, -16], [-9, -15], [-4, -8]);
-    l(gold, 1, [-8, -8], [-16, -14]);
+    g.save();
+    g.translate(-7, -7);
+    g.rotate(wave);
+    piece('M0 1L-8 -1L-6 -2L-14 -4L-11 -5L-16 -11Q-6 -10 0 -3Z', gradient(-12, -10, 5, 11, '#ffdd65', '#da5228', '#812a32'), 1.1);
+    l(gold, 0.69, [0, -1], [-10, -7]);
+    g.restore();
   }
 }

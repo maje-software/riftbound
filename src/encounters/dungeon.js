@@ -146,6 +146,7 @@ export function dungeonReset() {
     for (let i = arr.length - 1; i >= 0; i--) if (dungeonInside(arr[i].x, arr[i].y)) arr.splice(i, 1);
   Object.assign(dungeon, {
     active: false,
+    tiled: null,
     seeds: 0,
     stage: 0,
     mode: 'idle',
@@ -367,6 +368,7 @@ export function updateDungeonMob(e, dt) {
     const phase = e.hp / e.max < 0.35 ? 3 : e.hp / e.max < 0.7 ? 2 : 1;
     if (phase !== e.phase) {
       e.phase = phase;
+      if (e.wing === 2) dungeon.tiled = { at: state.time, speed: 186, phase: (dungeon.tiled?.phase || 0) + 1 };
       dungeonBroadcast(r.boss.toUpperCase() + ' · NATURE AWAKENS', e.wing === 2 ? phase - 1 : -1);
       if (e.wing === 2) {
         for (let k = 0; k < phase; k++) {

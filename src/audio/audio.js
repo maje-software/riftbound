@@ -194,11 +194,25 @@ function noise(dur, vol, cutoff = 500, when = 0, bus = 'fx') {
   b.start(t);
   b.stop(t + dur + 0.01);
 }
+import { firstCoin } from './firstCoin.js';
 export function playSfx(k, e = {}) {
   if (!audio || audioMuted) return;
   const remote = e.pid != null && e.pid !== localSlot?.id;
   if (playFoley(audio, k, e, localSlot?.avatar || player, 40 - voices, remote)) return;
   switch (k) {
+    case 'archiveDoor':
+      tone(55,37,2.8,.16,'sine'); tone(220,110,2.6,.075,'triangle'); tone(330,325,2.35,.044,'sine','fx',.32);
+      noise(.87,.1,590); break;
+    case 'archiveEye':
+      for(let j=0;j<4;j++) tone(98*Math.pow(1.5,j),123*Math.pow(1.5,j),3.35,.046,'triangle','fx',j*.27,.63);
+      tone(42,74,4.26,.15,'sine','fx',0,1.2);break;
+    case 'archiveBreak':
+      noise(.86,.19,1040); tone(149,36,1.8,.17);
+      for(let j=0;j<5;j++) tone(982-j*120,864-j*120,1.4,.042,'sine','fx',j*.088);
+      break;
+    case 'firstCoin':
+      if (!remote) firstCoin(audio);
+      break;
     case 'springOff':
     case 'touchdown':
     case 'abyssFloor':

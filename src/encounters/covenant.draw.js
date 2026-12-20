@@ -1,5 +1,7 @@
 // The orchard under the roots. The three sacred groves, walking trails and branch shrines have separate silhouettes.
 import { ctx as g, beginGround, finishGround } from '../render/canvas.js';
+import { elderCanopy, keeperClearing } from '../render/underhall.js';
+import { turnstones } from '../render/turnstones.js';
 import { terrainCanvas } from '../render/ground.js';
 import { DUNGEON_BOUNDS as b } from '../core/constants.js';
 import { hash2, terrainNoise, terrainHash } from '../core/math.js';
@@ -39,6 +41,7 @@ export function setGroves() {
         (d < 1 || seed < 0.35 || tracks.some((o) => o.pts.some(([u, v]) => Math.abs(x - u) < 128 && Math.abs(y - v) < 118)))
       )
         continue;
+      if (keeperClearing(rooms, x, y)) continue;
       const zone = biome(x, y);
       trees.push({ x, y, n: hash2(i + 8, j + 8) * 3339, zone, scale: edge ? 1.4 + seed * 0.6 : 0.65 + hash2(i + 55, j) * 0.72 });
     }
@@ -349,7 +352,9 @@ export function groveFloor() {
   g.strokeStyle = '#254641';
   g.lineWidth = 30;
   g.strokeRect(b.left, b.top, b.right - b.left, b.bottom - b.top);
+  elderCanopy(rooms);
   for (let i = 0; i < 3; i++) if (visible(rooms[i].x, rooms[i].y, 755)) mosaic(i, state.time);
+  turnstones('grove', rooms[2], 367, dungeon.tiled);
   // A glimmer along the main route points toward the current wing.
   const t = state.time;
   if (dungeon.mode === 'ready') {

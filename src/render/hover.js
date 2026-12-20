@@ -49,7 +49,7 @@ function anchor(w, h) {
 function drawPlate(e) {
   const boss = isHeavy(e),
     friend = e.friend || cows.includes(e),
-    name = e.practice ? 'Practice knight' : cows.includes(e) ? 'Cow' : creatureName(e),
+    name = e.practice ? 'Practice knight' : cows.includes(e) ? e.name || 'Cow' : creatureName(e),
     tag = boss ? 'Boss' : e.rare ? 'Rare' : e.elite ? 'Elite' : '',
     hp = Math.max(0, Math.ceil(e.hp)),
     max = Math.max(1, Math.round(e.max || e.hp)),

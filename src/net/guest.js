@@ -434,6 +434,7 @@ export function netGuestSend(dt) {
       al: +(a.alt || 0).toFixed(2),
       fl: !!a.flying,
       jt: a.jumpT ? +a.jumpT.toFixed(3) : undefined,
+      jdir: a.flipAt ? a.flipDir : undefined,
       jf: a.flipAt ? +a.flipAt.toFixed(3) : undefined,
       jl: a.landT ? +a.landT.toFixed(3) : undefined,
       ds: a.dash > 0 ? +a.dash.toFixed(3) : undefined,

@@ -1,4 +1,5 @@
 // Cows, dogmonkeys and regular enemies.
+import { drawRabbit } from './hares.js';
 import { drawWildling } from './wildlings.js';
 import { clamp } from '../core/math.js';
 import { state } from '../core/state.js';
@@ -36,6 +37,7 @@ function cowOval(x, y, rx, ry, fill, rot = 0, width = 1.6) {
   }
 }
 export function drawCow(cow) {
+  if (cow.kind === 'rabbit') return drawRabbit(cow);
   const pose = motion(cow, Math.cos(cow.facing || 0)),
     t = pose.tide,
     gait = pose.walk,

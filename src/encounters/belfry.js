@@ -5,7 +5,7 @@ import { simRng } from '../core/seed.js';
 import { spawnHazard } from '../combat/hazards.js';
 import { pocketAt } from '../core/constants.js';
 import { gameSfx, toast, uiChanged, burst } from '../core/events.js';
-import { asPlayer, player, slots } from '../core/state.js';
+import { asPlayer, player, slots, state } from '../core/state.js';
 import { forEachHittable, nearestAlive } from '../core/party.js';
 import { enemies } from '../world/map.js';
 import { belfryGate } from '../world/relief.js';
@@ -32,7 +32,7 @@ const each = (fn) => {
 };
 const say = (msg) => each(() => toast(msg));
 const reset = () => {
-  Object.assign(belfry, { recovered: 0, mode: 'idle', stage: 0 });
+  Object.assign(belfry, { recovered: 0, tiled: null, mode: 'idle', stage: 0 });
   bellDoor.open = 0;
   belfry.hazards.length = 0;
   for (let j = enemies.length - 1; j >= 0; j--) if (unit(enemies[j])) enemies.splice(j, 1);
@@ -132,6 +132,7 @@ function act(e, dt) {
   } else {
     const hard = e.hp < e.max * 0.48;
     if (e.casts % 3 === 1) {
+      belfry.tiled = { at: state.time + 1.25, x: e.x, y: e.y, speed: 460, phase: (belfry.tiled?.phase || 0) + 1 };
       warn(e.x, e.y, 185, 0, 1.25, 34);
       warn(e.x, e.y, 760, 160, 2.52, 37);
       e.wind = 2.65;

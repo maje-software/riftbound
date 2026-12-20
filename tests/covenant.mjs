@@ -255,7 +255,7 @@ async function onlineDungeon() {
   check(started[0] > 0 && started[0] === started[1], `guardians on host/guest: ${started}`);
   let bossMax = 0, cleared = false;
   for (const end = Date.now() + 90000; Date.now() < end && !cleared;) {
-    const t = await guest.evaluate(() => { const D = window.__riftboundDebug, P = D.peek(), c = D.cam(), me = P.slots.find(s => !s.remote).avatar, e = P.enemies.filter(e => e.dungeonMob && e.hp > 0).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0]; return { stage: D.dungeonDetails().state.stage, boss: P.enemies.find(e => e.dungeonBoss)?.max || 0, at: e && { x: e.x - c.x, y: e.y - c.y } }; });
+    const t = await guest.evaluate(() => { const D = window.__riftboundDebug, P = D.peek(), c = D.cam(), me = P.slots.find(s => !s.remote).avatar, e = P.enemies.filter(e => e.dungeonMob && e.hp > 0).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0]; return { stage: D.dungeonDetails().state.stage, boss: P.enemies.find(e => e.dungeonBoss)?.max || 0, at: e && { x: e.x - c.x, y: e.y - (e.z || 0) - c.y } }; });
     bossMax = Math.max(bossMax, t.boss); cleared = t.stage === 1;
     if (t.at) { const x = Math.max(5, Math.min(1275, t.at.x)), y = Math.max(5, Math.min(640, t.at.y)); await guest.mouse.move(x, y); await guest.mouse.down(); await guest.keyboard.press('3'); await wait(250); await guest.mouse.up(); if (Math.hypot(x - 640, y - 400) > 250) await guest.mouse.click(x, y, { button: 'right' }); }
     await host.evaluate(() => { for (const s of window.__riftboundDebug.peek().slots) if (s.avatar.hp > 0) s.avatar.hp = 4000; });

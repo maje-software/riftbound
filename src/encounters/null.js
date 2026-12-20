@@ -1,5 +1,6 @@
 // NULL: summoning circle, black holes, rings, evolution.
-import { alreadyHit, hitOnce, spawnHazard } from '../combat/hazards.js';
+import { canReach } from '../combat/altitude.js';
+import { groundWave, alreadyHit, hitOnce, spawnHazard } from '../combat/hazards.js';
 import { clearControls } from '../core/actions.js';
 import { BOSS_DAMAGE, BOSS_SHOT_SPEED, SOUTHLANDS, far, sporeBorder, whiteBorder, world } from '../core/constants.js';
 import { burst, gameSfx, setShake, shakeAtLeast, toast } from '../core/events.js';
@@ -31,6 +32,7 @@ export function tickVoidHoles(dt, phase) {
       const dx = h.x - player.x,
         dy = h.y - player.y,
         d = Math.hypot(dx, dy) || 0.01;
+      if (d < h.r * 2.25 + player.r && !canReach(h, player, 'area')) return;
       if (h.age >= 1.5 && h.age < 6.8) {
         const reach = h.r * 2.25;
         if (d < reach) {
@@ -60,7 +62,8 @@ export function tickVoidRings(dt, phase) {
         !alreadyHit(q) &&
         Math.abs(d - r) < 23 + player.r &&
         Math.cos(a - gap) < Math.cos(0.49) &&
-        Math.cos(a - gap - Math.PI) < Math.cos(0.49)
+        Math.cos(a - gap - Math.PI) < Math.cos(0.49) &&
+        groundWave(q, player)
       ) {
         hitOnce(q);
         q.hit = true;

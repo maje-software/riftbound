@@ -77,7 +77,7 @@ if (only !== 'hidden') try {
     const hp0 = await host.evaluate(eid => { const e = window.__riftboundDebug.peek().enemies.find(e => e.eid === eid); return e && e.hp; }, target.eid);
     const xp0 = await host.evaluate(id => window.__riftboundDebug.peek().slots.find(s => s.id === id).skills[0].xp + window.__riftboundDebug.peek().slots.find(s => s.id === id).skills[0].level * 1000, gid);
     for (let i = 0; i < 6; i++) {
-      const sp = await guest.evaluate(eid => { const D = window.__riftboundDebug, e = D.peek().enemies.find(e => e.eid === eid), c = D.cam(); return e && { x: e.x - c.x, y: e.y - c.y }; }, target.eid);
+      const sp = await guest.evaluate(eid => { const D = window.__riftboundDebug, e = D.peek().enemies.find(e => e.eid === eid), c = D.cam(); return e && { x: e.x - c.x, y: e.y - (e.z || 0) - c.y }; }, target.eid);
       if (!sp) break;
       await guest.mouse.move(sp.x, sp.y); await guest.keyboard.press('1'); await wait(450);
     }

@@ -53,6 +53,6 @@ html = html
       js.replace(/<\/script/gi, '<\\/script') +
       '\n</script>',
   );
-const filename = lab ? 'Riftbound-Skybreak-Lab.html' : 'Riftbound-Skybreak-Solo.html';
+const filename = lab ? 'Riftbound-Highlands-Lab.html' : 'Riftbound-Highlands-Solo.html';
 writeFileSync(filename, html);
 console.log('Created ' + filename);

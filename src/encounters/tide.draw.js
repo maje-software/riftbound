@@ -1,4 +1,5 @@
 // Copper sails, tidal forests, and a crown built over a living sea.
+import { projectLandscape } from '../render/hills.js';
 import {drawVesperra} from '../render/vesperra.js';
 import {townGround} from '../world/coast.js';
 import {deepWater,mosaic,embellish,drawOath} from './oaths.draw.js';
@@ -269,6 +270,7 @@ export function tideScene() {
   if (raidHere) { raid(); drawOath(); }
   else {world();drawVesperra();}
   drawShapes(vis);
+  projectLandscape();
   drawCombat(vis);
   drawParty();
   g.restore();

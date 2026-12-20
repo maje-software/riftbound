@@ -1,12 +1,14 @@
 // Soldiers of the two factions: marching along the front road, finding somebody to fight, fighting, escorting a player.
-import { spawnHazard } from '../combat/hazards.js';
+import { canReach, spaceDistance } from '../combat/altitude.js';
+import { enemyShot } from '../combat/hazards.js';
 import { burst } from '../core/events.js';
 import { alivePlayers } from '../core/party.js';
 import { simRng } from '../core/seed.js';
 import { asPlayer, enemyShots, localSlot, slotById, state } from '../core/state.js';
 import { fightOf } from '../encounters/fights.js';
 import { orderFor, soldierFell } from '../encounters/war.js';
-import { steerMob } from './mobs.js';
+import { setSupport } from '../world/elevation.js';
+import { approach, steerMob } from './mobs.js';
 import { defeatEnemy } from '../player/combat.js';
 import { hurtPlayer } from '../player/damage.js';
 import { unreachable } from '../player/flight.js';
@@ -58,7 +60,7 @@ function findFoe(e, m) {
   let best = SEES;
   m.target = m.slot = null;
   const near = (o, bonus = 0) => {
-    const d = Math.hypot(o.x - e.x, o.y - e.y) - bonus;
+    const d = spaceDistance(e, o) - bonus;
     if (d >= best || wayTo(e, o) !== o) return false; // not across a river
     best = d;
     return true;
@@ -88,10 +90,14 @@ function attack(e, m, foe) {
     if (e.role === 'archer') {
       const d = Math.hypot(foe.x - e.x, foe.y - e.y) || 1;
       enemyShots.push(
-        spawnHazard({
-          ...{ x: e.x, y: e.y - 8, vx: ((foe.x - e.x) / d) * 270, vy: ((foe.y - e.y) / d) * 270 },
-          ...{ life: 1.6, r: 6, damage: e.damage },
-        }),
+        enemyShot(
+          {
+            ...{ x: e.x, y: e.y, vx: ((foe.x - e.x) / d) * 270, vy: ((foe.y - e.y) / d) * 270 },
+            ...{ life: 1.6, r: 6, damage: e.damage },
+          },
+          e,
+          foe,
+        ),
       );
     } else if (foe.inv <= 0) asPlayer(m.slot, () => hurtPlayer(e.damage, 0.65, 6, 'YOU WERE HIT', false));
     return;
@@ -131,6 +137,7 @@ function march(e, m, goal, dt) {
   if (m.still > 2.5) {
     e.x = p.x;
     e.y = p.y;
+    setSupport(e);
     m.still = 0;
   }
 }
@@ -159,14 +166,17 @@ export function updateSoldier(e, dt) {
     gone = !foe || (m.slot ? m.slot.sim.dead || e.friend : foe.hp <= 0);
   e.ai.state = m.slot && !gone ? 'combat' : 'idle';
   if (!gone) {
-    const d = Math.hypot(foe.x - e.x, foe.y - e.y),
+    const d = spaceDistance(e, foe),
       anchor = leader ? leader.avatar : road[m.at];
     if (Math.hypot(anchor.x - e.x, anchor.y - e.y) < STRAYS) {
       const reach = role.reach + (e.role === 'archer' ? 0 : e.r + (foe.r || 17));
-      if (d > reach * 0.9) walk(e, foe.x, foe.y, e.speed, dt);
-      else if (e.role === 'archer' && d < 110) walk(e, e.x * 2 - foe.x, e.y * 2 - foe.y, e.speed * 0.6, dt);
+      const inReach = d <= reach && canReach(e, foe, e.role === 'archer' ? 'shot' : 'melee');
+      if (d > reach * 0.9 || !inReach) {
+        const goal = approach(e, foe);
+        walk(e, goal.x, goal.y, e.speed, dt);
+      } else if (e.role === 'archer' && d < 110) walk(e, e.x * 2 - foe.x, e.y * 2 - foe.y, e.speed * 0.6, dt);
       e.face = Math.atan2(foe.y - e.y, foe.x - e.x);
-      if (d <= reach && e.cool <= 0) attack(e, m, foe);
+      if (inReach && e.cool <= 0) attack(e, m, foe);
       return;
     }
     m.target = m.slot = null;

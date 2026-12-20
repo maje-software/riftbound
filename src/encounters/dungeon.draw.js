@@ -1,4 +1,6 @@
 // The Verdant Covenant: scene, enemies, portal.
+import { heightOf } from '../combat/altitude.js';
+import { projectLandscape } from '../render/hills.js';
 import { grove } from '../render/regalia.js';
 import { DUNGEON_BOUNDS } from '../core/constants.js';
 import { clamp, hash2, terrainHash } from '../core/math.js';
@@ -447,16 +449,23 @@ export function drawDungeonScene() {
         );
       }
   }
+  projectLandscape();
   for (const e of enemies)
     if (e.dungeonMob && e.hp > 0 && Math.abs(e.x - player.x) < W + 300 && Math.abs(e.y - player.y) < H + 300) {
+      ctx.save();
+      ctx.translate(0, -heightOf(e));
       drawNatureMob(e);
       drawAfflictions(e);
+      ctx.restore();
     }
   for (const s of slots)
     if (dungeonInside(s.avatar.x, s.avatar.y))
       asPlayer(s, () => {
+        ctx.save();
+        ctx.translate(0,-heightOf(s.avatar));
         drawOrigin();
         drawPlayerOverlay(s);
+        ctx.restore();
       });
   drawZones(dungeonInside);
   drawMinions(dungeonInside);
@@ -466,14 +475,14 @@ export function drawDungeonScene() {
     if (dungeonInside(p.x, p.y)) {
       ctx.fillStyle = p.natureShot ? '#b1e6a1' : '#d7c9e8';
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, 6.283);
+      ctx.arc(p.x, p.y-heightOf(p), p.r, 0, 6.283);
       ctx.fill();
     }
   for (const it of pickups)
     if (dungeonInside(it.x, it.y) && it.pid === localSlot.id) {
       ctx.fillStyle = lootItems[it.type]?.color || '#e3cb88';
       ctx.beginPath();
-      ctx.arc(it.x, it.y, 6, 0, 6.283);
+      ctx.arc(it.x, it.y-heightOf(it), 6, 0, 6.283);
       ctx.fill();
     }
   for (const p of particles) {

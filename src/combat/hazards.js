@@ -1,6 +1,8 @@
 // spawnHazard (everything that can hit a player), hit-once memory, enemy bullets.
+import { canReach, groundPoint, heightOf, traceShot } from './altitude.js';
+import { MAX_STEP } from '../world/elevation.js';
 import { pocketAt } from '../core/constants.js';
-import { segmentHitsCircle } from '../core/math.js';
+import { clamp, segmentHitsCircle } from '../core/math.js';
 import { hittablePlayers } from '../core/party.js';
 import { asPlayer, curSlot, enemyShots, player, state } from '../core/state.js';
 import { hurtPlayer } from '../player/damage.js';
@@ -21,25 +23,70 @@ import { hurtPlayer } from '../player/damage.js';
 // Per-player in multiplayer: 'hit' flags meaning "already hit the player" (rings, eclipse).
 let nextHazardId = 1;
 export function spawnHazard(h) {
+  // Persistent telegraphs stay on the floor they were cast on. Player shots set their own launch height.
+  if (h.z == null && h.vx == null && Number.isFinite(h.x) && Number.isFinite(h.y)) Object.assign(h, groundPoint(h.x, h.y, h));
   h.hid = nextHazardId++;
   h.born = state.time;
   return h;
 }
+// A shockwave follows the floor up and down a hill. Check its path only once the moving
+// front reaches a potential victim. Each sample can cross one tread but never a ledge or bridge slab.
+export function groundWave(origin, target) {
+  const dx = target.x - origin.x,
+    dy = target.y - origin.y;
+  const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 20));
+  if (!Number.isFinite(n) || n > 2048) return false;
+  let prev = origin;
+  for (let i = 1; i <= n; i++) {
+    const point = i === n ? target : groundPoint(origin.x + (dx * i) / n, origin.y + (dy * i) / n, prev);
+    if (Math.abs(heightOf(point) - heightOf(prev)) > MAX_STEP || !canReach(prev, point, 'area')) return false;
+    prev = point;
+  }
+  return true;
+}
+// Host chooses the pitch once. Spread attacks sample along each ray at the target's distance.
+// Vectors are normalised in 3D so an uphill bolt travels the same total distance as a flat one.
+export function enemyShot(h, source, target) {
+  h.z = heightOf(source);
+  if (source.surfaceId) h.surfaceId = source.surfaceId;
+  const speed = Math.hypot(h.vx, h.vy);
+  if (speed) {
+    const range = target ? Math.hypot(target.x - h.x, target.y - h.y) : 360;
+    const run = clamp(range, 12, speed * h.life);
+    const dest = groundPoint(h.x + (h.vx / speed) * run, h.y + (h.vy / speed) * run, source);
+    const rise = dest.z - h.z;
+    const gain = 1 / Math.hypot(run, rise);
+    h.vz = speed * rise * gain;
+    h.vx *= run * gain;
+    h.vy *= run * gain;
+  }
+  return spawnHazard(h);
+}
+// Compare heights at the closest approach, including shots that cross the target between ticks.
+function contact(p, ox, oy, oz) {
+  if (!segmentHitsCircle(ox, oy, p.x, p.y, player.x, player.y, player.r + p.r)) return false;
+  const dx = p.x - ox,
+    dy = p.y - oy;
+  const t = clamp(((player.x - ox) * dx + (player.y - oy) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+  return Math.abs(oz + (p.z - oz) * t - heightOf(player)) <= 26 + p.r;
+}
 export function tickEnemyShots(dt) {
   for (const p of enemyShots) {
     const ox = p.x,
-      oy = p.y;
+      oy = p.y,
+      oz = p.z ?? heightOf(p);
     p.x += p.vx * dt;
     p.y += p.vy * dt;
+    p.z = oz + (p.vz || 0) * dt;
     p.life -= dt;
-    if (pocketAt(ox, oy) !== pocketAt(p.x, p.y)) {
+    if (pocketAt(ox, oy) !== pocketAt(p.x, p.y) || traceShot(p, ox, oy, oz)) {
       p.life = 0;
       continue;
     }
     for (const s of hittablePlayers()) {
       if (p.life <= 0) break;
       asPlayer(s, () => {
-        if (segmentHitsCircle(ox, oy, p.x, p.y, player.x, player.y, player.r + p.r) && player.inv <= 0) {
+        if (player.inv <= 0 && contact(p, ox, oy, oz)) {
           p.life = 0;
           hurtPlayer((p.damage || 14) + (p.share || 0) * player.max, 0.6, 7, null, false);
         }

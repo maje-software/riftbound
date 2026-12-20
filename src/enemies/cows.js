@@ -1,4 +1,5 @@
 // Cows: wandering and grazing, fighting back with a telegraphed kick, being hit, stunned and slowed like any creature.
+import { canReach, spaceDistance } from '../combat/altitude.js';
 import { world } from '../core/constants.js';
 import { addDamageNumber, burst, toast } from '../core/events.js';
 import { clamp } from '../core/math.js';
@@ -8,6 +9,7 @@ import { spawnLoot } from '../items/loot.js';
 import { criticalDamage } from '../player/combat.js';
 import { hurtPlayer } from '../player/damage.js';
 import { killXp } from '../player/progress.js';
+import { setSupport } from '../world/elevation.js';
 import { collides, moveEntity } from '../world/collision.js';
 
 export function damageCow(cow, amount, skillIndex = 0) {
@@ -56,6 +58,7 @@ export function updateCow(cow, dt) {
         cow.rewarded = false;
         cow.x = cow.homeX;
         cow.y = cow.homeY;
+        setSupport(cow);
         cow.ai.state = 'neutral';
         cow.ai.returnX = null;
         cow.ai.returnY = null;
@@ -70,7 +73,7 @@ export function updateCow(cow, dt) {
     cow.windup = 0;
     return;
   }
-  const d = Math.hypot(player.x - cow.x, player.y - cow.y),
+  const d = spaceDistance(cow, player),
     ai = cow.ai,
     pace = cow.slow > 0 ? 0.5 : 1;
   if (cow.slow > 0) cow.slow = Math.max(0, cow.slow - dt);
@@ -99,9 +102,10 @@ export function updateCow(cow, dt) {
       if (cow.windup <= 0) {
         cow.windup = 0;
         cow.kickCd = 1.5;
-        if (d < reach + 8 && player.inv <= 0) hurtPlayer(9, 0.55, 7, 'THE COW KICKS BACK', false);
+        if (d < reach + 8 && player.inv <= 0 && canReach(cow, player, 'melee'))
+          hurtPlayer(9, 0.55, 7, 'THE COW KICKS BACK', false);
       }
-    } else if (d > reach) {
+    } else if (d > reach || !canReach(cow, player, 'melee')) {
       moveEntity(
         cow,
         ((player.x - cow.x) / (d || 1)) * cow.speed * ai.combatSpeed * pace * dt,

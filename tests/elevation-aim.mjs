@@ -1,4 +1,4 @@
-// Compare pointer, right-click and spell coordinates on both bridge levels, slopes and the original flat world.
+// Compare pointer, right-click and spell coordinates on both bridge levels, slopes and the mainland hills.
 import assert from 'node:assert/strict';
 import puppeteer, { startCampaign } from './browser.mjs';
 
@@ -15,7 +15,7 @@ try {
   await page.evaluate(async () => {
     const D = window.__riftboundDebug;
     const { cam, canvas, setZoom } = await import('/src/render/canvas.js');
-    const { setSupport } = await import('/src/world/elevation.js');
+    const { setSupport, terrainZ } = await import('/src/world/elevation.js');
     const { worldToScreen } = await import('/src/core/projection.js');
     const { shotView } = await import('/src/render/bolts.js');
     const { drawCombat } = await import('/src/render/actors.js');
@@ -32,7 +32,7 @@ try {
       [34600, 20600, 'hill', 34700, 20475, 60],
       [34700, 20475, 'hill', 34600, 20600, (120 * 300) / 850],
       [35600, 20190, 'stairs', 35650, 20190, 60],
-      [player.x, player.y, '', player.x + 100, player.y, 0],
+      [player.x, player.y, '', player.x + 100, player.y, terrainZ(player.x + 100, player.y)],
     ];
     for (const [x, y, id, tx, ty, tz] of cases) {
       D.teleport(x, y);

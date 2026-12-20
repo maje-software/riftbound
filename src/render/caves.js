@@ -1,4 +1,6 @@
 // The Underroads: rock, halls, tunnels, lakes, chasms, crystals and the light you carry.
+import { terrainZ } from '../world/elevation.js';
+import { projectLandscape } from '../render/hills.js';
 import { bellHall, deepLake } from './bellworks.js';
 import { glow } from './landscape.js';
 import { hash2 } from '../core/math.js';
@@ -130,7 +132,7 @@ function drawDarkness() {
   g.globalCompositeOperation = 'destination-out';
   for (const [lx, ly, lr] of lights) {
     const x = (lx - cam.x) * q,
-      y = (ly - cam.y) * q,
+      y = (ly - terrainZ(lx,ly) - cam.y) * q,
       r = lr * q,
       hole = g.createRadialGradient(x, y, r * 0.15, x, y, r);
     hole.addColorStop(0, 'rgba(0,0,0,1)');
@@ -172,6 +174,7 @@ export function drawDeepScene() {
       }
       if (!empty) lights.push([v.x, v.y - 12, 120]);
     }
+  projectLandscape();
   drawTradersAndChests(inView);
   for (const c of chests) if (inView(c.x, c.y)) lights.push([c.x, c.y, 130]);
   drawCombat(inView);

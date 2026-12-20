@@ -1,4 +1,5 @@
 // Possessed Dogmonkey waves.
+import { canReach, spaceDistance } from '../combat/altitude.js';
 import { PLAYER_WALK_SPEED, world } from '../core/constants.js';
 import { burst, gameSfx, toast } from '../core/events.js';
 import { clamp } from '../core/math.js';
@@ -8,9 +9,11 @@ import { ritual } from '../encounters/ritual.js';
 import { hurtPlayer } from '../player/damage.js';
 import { inCity } from '../world/city.js';
 import { enemies } from '../world/map.js';
-import { inWater, wayTo } from '../world/rivers.js';
+import { inWater } from '../world/rivers.js';
 import { strongholdAt } from '../world/strongholds.js';
-import { collides } from '../world/collision.js';
+import { isTrial } from '../world/elevation.js';
+import { approach } from './mobs.js';
+import { collides, moveEntity } from '../world/collision.js';
 
 export const dogmonkeyConfig = {
   firstWave: 12,
@@ -81,13 +84,13 @@ export function updateDogmonkey(e, dt) {
   }
   const dx = player.x - e.x,
     dy = player.y - e.y,
-    d = Math.hypot(dx, dy);
+    d = spaceDistance(e, player);
   e.face = Math.atan2(dy, dx);
   if (e.windup > 0) {
     e.windup = Math.max(0, e.windup - dt);
     if (e.windup === 0) {
       e.attackIn = 1.25;
-      if (d < e.r + player.r + 12 && player.inv <= 0) {
+      if (d < e.r + player.r + 12 && player.inv <= 0 && canReach(e, player, 'melee')) {
         hurtPlayer(dogmonkeyConfig.damage, 0.55, 5, 'DOGMONKEY BITE');
       }
     }
@@ -96,14 +99,15 @@ export function updateDogmonkey(e, dt) {
   if (d > e.r + player.r + 2) {
     const step = Math.min(d - (e.r + player.r + 2), e.speed * (e.slow > 0 ? 0.42 : 1) * dt);
     // They leap over trees and rocks, but need the bridges and stay out of Hearthmere.
-    const goal = wayTo(e, player),
+    const goal = approach(e, player),
       gd = Math.hypot(goal.x - e.x, goal.y - e.y) || 1,
       x = clamp(e.x + ((goal.x - e.x) / gd) * step, e.r, world.w - e.r),
       y = clamp(e.y + ((goal.y - e.y) / gd) * step, e.r, world.h - e.r),
       free = (x, y) => !inWater(x, y) && !inCity(x, y);
+    if (isTrial(x, y) || isTrial(e.x, e.y)) return moveEntity(e, x - e.x, y - e.y);
     if (free(x, e.y) || !free(e.x, e.y)) e.x = x;
     if (free(e.x, y) || !free(e.x, e.y)) e.y = y;
-  } else if (e.attackIn <= 0) e.windup = 0.32;
+  } else if (e.attackIn <= 0 && canReach(e, player, 'melee')) e.windup = 0.32;
 }
 
 // Runs once at startup, called by main.js.

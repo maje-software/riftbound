@@ -1,6 +1,7 @@
 // The Armored Matriarch: a mother bear and her two cubs in the Pale Exile. Attacks, cub behaviour, rewards.
+import { canReach, spaceDistance } from '../combat/altitude.js';
 import { adjustDen, openDen, denSize, firstSide, gapLine } from './den.js';
-import { hitOnce, spawnHazard } from '../combat/hazards.js';
+import { groundWave, hitOnce, spawnHazard } from '../combat/hazards.js';
 import { BOSS_DAMAGE, MATRIARCH_DEN } from '../core/constants.js';
 import { burst, gameSfx, shakeAtLeast, toast } from '../core/events.js';
 import { clamp } from '../core/math.js';
@@ -135,7 +136,9 @@ export function startMatriarch() {
 export const waveRadius = (h) => 50 + (h.age - h.wait) * WAVE_SPEED;
 const angleOff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 function hit(h, label) {
-  if (state.dead || player.inv > 0 || !hitOnce(h)) return;
+  if (state.dead || player.inv > 0) return;
+  const reaches = h.kind === 'wave' ? groundWave(h, player) : canReach(h, player, h.kind === 'swipe' ? 'melee' : 'area');
+  if (!reaches || !hitOnce(h)) return;
   hurtPlayer(h.dmg * Math.max(1, player.max / 150), 0.65, 12, label, true, 'atLeast');
 }
 export function tickMatriarchHazards(dt) {
@@ -283,7 +286,7 @@ function bump(e, damage, label) {
   for (const s of alivePlayers())
     asPlayer(s, () => {
       if (e.ai.hits.includes(s.id) || player.inv > 0) return;
-      if (Math.hypot(player.x - e.x, player.y - e.y) > e.r + player.r + 4) return;
+      if (spaceDistance(e, player) > e.r + player.r + 4 || !canReach(e, player, 'melee')) return;
       e.ai.hits.push(s.id);
       hurtPlayer(damage * BOSS_DAMAGE * dealsNow() * Math.max(1, player.max / 150), 0.65, 10, label);
     });

@@ -4,7 +4,7 @@ import { tideWall } from './tide.js';
 import { belfryWall } from './belfry.js';
 import { warrenWall } from './warren.js';
 import { atSea, skybreakReady } from './relief.js';
-import { blockedAt, inTrialBounds, isTrial, recordStep, stepSupport } from './elevation.js';
+import { terrainZ, MAX_STEP, blockedAt, inTrialBounds, isTrial, recordStep, stepSupport } from './elevation.js';
 import { DUNGEON_BOUNDS, OVERWORLD_WIDTH, RAID_BOUNDS, collisionCell, collisionGrid, gridKey, world } from '../core/constants.js';
 import { player } from '../core/state.js';
 import { inCave } from './caves.js';
@@ -106,7 +106,24 @@ export function tryMove(e, x, y) {
     if (collides(x, y, e.r || 12, next.surfaceId)) return 'obstacle';
     e.z = next.z;
     e.surfaceId = next.surfaceId;
-  } else if (collides(x, y, e.r || 12)) return 'obstacle';
+  } else {
+    // Long displacement (Shadowstep, knockback) must not tunnel through a tower rim or thin wall.
+    const length = Math.hypot(x - e.x, y - e.y);
+    if (!Number.isFinite(length) || length > 10000) return 'distance';
+    const n = Math.max(1, Math.ceil(length / 11));
+    let z = terrainZ(e.x, e.y);
+    for (let i = 1; i <= n; i++) {
+      const u = e.x + ((x - e.x) * i) / n,
+        v = e.y + ((y - e.y) * i) / n;
+      if (collides(u, v, e.r || 12)) return 'obstacle';
+      const next = terrainZ(u, v);
+      if (Math.abs(next - z) > MAX_STEP) return 'step';
+      z = next;
+    }
+    // Custom encounters also move their own actors directly. If they have no stored
+    // support, keep sampling live terrain after a push rather than freezing the push height.
+    if (e.z !== undefined || e.surfaceId !== undefined) e.z = z;
+  }
   e.x = x;
   e.y = y;
   return '';
@@ -123,8 +140,12 @@ export function moveEntity(e, dx, dy) {
     recordStep(e, z, x !== e.x || y !== e.y, blockedX || blockedY, surfaceId);
     return;
   }
-  if (!collides(e.x + dx, e.y, e.r || 12)) e.x += dx;
-  if (!collides(e.x, e.y + dy, e.r || 12)) e.y += dy;
+  const { x, y } = e;
+  const avatar = e.surfaceId !== undefined;
+  const z = avatar ? terrainZ(x, y) : 0;
+  const blockedX = dx && tryMove(e, x + dx, y);
+  const blockedY = dy && tryMove(e, e.x, y + dy);
+  if (avatar) recordStep(e, z, e.x !== x || e.y !== y, blockedX || blockedY, e.surfaceId);
 }
 
 // Runs once at startup, called by main.js.

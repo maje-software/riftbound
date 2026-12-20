@@ -2,6 +2,7 @@
 // warrior's sword wave, the shadowstalker's knives with afterimages, the ranger's arrows with wind lines, the holy star
 // and the hemomancer's blood orb. Trails follow from the velocity and the time, so a shot needs no history. Looks only.
 import { state } from '../core/state.js';
+import { shotHeight } from '../player/strike.js';
 import { CLASS_DEFS } from '../player/origins.js';
 import { project } from '../core/projection.js';
 import { ctx } from './canvas.js';
@@ -300,20 +301,16 @@ const LOOKS = {
 LOOKS.shadowstalker = LOOKS.knife;
 LOOKS.ranger = LOOKS.arrow;
 
-// Only the visual ray climbs or descends. Aim at the cursor's surface, then
-// continue on that level. Project once so culling and drawing agree.
+// Project the collision trajectory once so culling and drawing agree.
 export function shotView(p) {
   if (!p.z && !p.slope) return p;
-  let z = p.z || 0,
-    vz = 0;
+  let vz = 0;
   if (p.slope) {
     const { rise, run, life } = p.slope;
     const speed = Math.hypot(p.vx, p.vy);
-    const fraction = Math.max(0, ((life - p.life) * speed) / run);
-    z += rise * Math.min(1, fraction);
-    if (fraction < 1) vz = (speed * rise) / run;
+    if ((life - p.life) * speed < run) vz = (speed * rise) / run;
   }
-  return { ...project(p.x, p.y, z), vz };
+  return { ...project(p.x, p.y, shotHeight(p)), vz };
 }
 
 export function drawClassShot(p, at = shotView(p)) {

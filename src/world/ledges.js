@@ -1,4 +1,5 @@
 // High ledges: steep rock towers on the ground map. Nobody can climb them; whoever can fly lands on top, where a chest waits.
+import { registerLedge } from './elevation.js';
 import { far } from '../core/constants.js';
 import { freeSpot } from './caves.js';
 import { chests } from './chests.js';
@@ -25,6 +26,7 @@ export function setupLedges() {
   PLACES.forEach(([x, y], i) => {
     const o = { ...freeSpot(far(x), far(y), 190), r: 130, seed: i * 2.7 + 1 };
     ledges.push(o);
+    registerLedge(o);
     // The rim: a closed ring of short walls.
     const at = (k) => [o.x + Math.cos((k * 6.283) / 18) * o.r, o.y + Math.sin((k * 6.283) / 18) * o.r];
     for (let k = 0; k < 18; k++) {

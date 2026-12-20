@@ -1,4 +1,5 @@
 // The Lantern Warren: a burrow of roots and hanging lanterns, its mouth in Briarfall, and its three small bosses.
+import { projectLandscape } from '../render/hills.js';
 import { cam, ctx as g, W, H } from '../render/canvas.js';
 import { glow, plaque } from '../render/landscape.js';
 import { drawCombat, drawParty } from '../render/actors.js';
@@ -176,6 +177,7 @@ export function drawWarren() {
   }
   if (warren.mode === 'cleared') plaque('E · CLIMB BACK TO BRIARFALL', halls[2].x, halls[2].y + 60, '#ffe6a4');
   drawShapes(visible);
+  projectLandscape();
   drawCombat(visible);
   drawParty();
   g.restore();

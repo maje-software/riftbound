@@ -1,6 +1,6 @@
 // Own player: timers, walking, dash, Riftstep, held attack.
 import { pickGround } from '../core/projection.js';
-import { isTrial, recordStep, setSupport } from '../world/elevation.js';
+import { syncSupport, recordStep, terrainZ } from '../world/elevation.js';
 import { clearControls } from '../core/actions.js';
 import { cameraFor } from '../core/camera.js';
 import { PLAYER_DASH_DURATION, PLAYER_DASH_SPEED, PLAYER_WALK_SPEED, world } from '../core/constants.js';
@@ -176,14 +176,14 @@ export function updateLocalPlayer(dt) {
     my /= len;
     player.face = Math.atan2(my, mx);
   }
-  // Warps and respawns can bypass movement. Refresh only on actual atlas transitions.
-  if (!!player.surfaceId !== isTrial(player.x, player.y)) setSupport(player);
-  if (player.surfaceId && !len && !(player.dash > 0)) recordStep(player, player.z, false, '');
+  syncSupport(player);
+  if (!len && !(player.dash > 0)) recordStep(player, player.z, false, '');
   const bloodPX = player.x,
     bloodPY = player.y;
   feelWind();
   if (updateFlight(dt, mx, my)) {
     stayCaged();
+    syncSupport(player);
     afterMove(dt, bloodPX, bloodPY);
     return;
   }
@@ -223,6 +223,11 @@ export function updateLocalPlayer(dt) {
     state.rockHopPhase = 0;
   }
   if (len) {
+    if (!player.surfaceId) {
+      // Walking spends some of its stride climbing. Descents give a small boost.
+      const grade = clamp((terrainZ(player.x + mx * 12, player.y + my * 12) - player.z) / 12, -0.4, 0.4);
+      speed *= (1 - 0.32 * grade) / Math.sqrt(1 + grade * grade);
+    }
     const step = speed * walkDt;
     if (step > 0) moveEntity(player, mx * step, my * step);
     if (state.moveTarget && player.surfaceId && player.x === bloodPX && player.y === bloodPY) state.moveTarget = null;
@@ -233,6 +238,7 @@ export function updateLocalPlayer(dt) {
     }
   }
   stayCaged();
+  syncSupport(player);
   const walked = Math.hypot(player.x - bloodPX, player.y - bloodPY);
   player.walkCycle += walked * 0.14;
   player.walkBlend += (Math.min(1, walked / Math.max(0.001, dt) / PLAYER_WALK_SPEED) - player.walkBlend) * Math.min(1, dt * 14);

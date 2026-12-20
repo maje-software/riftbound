@@ -31,7 +31,7 @@ import { chooseOrigin } from '../player/origins.js';
 import { freeColor } from '../ui/lobby.js';
 import { chests } from '../world/chests.js';
 import { tryMove } from '../world/collision.js';
-import { isTrial } from '../world/elevation.js';
+import { isTrial, ledgeAt, setSupport } from '../world/elevation.js';
 import { clampY, groundY, layerOf } from '../world/layers.js';
 import { cows, enemies } from '../world/map.js';
 
@@ -79,9 +79,15 @@ function welcomeBack(slot, from, key) {
 // A guest can round a corner in the ticks between two network updates. Replay the
 // short path, using the last accepted support, before committing ANY of the move.
 // A surface ID is a consistency check only. Never adopt an elevation sent by a guest.
-function validSupport(a, d) {
+function validSupport(a, d, mayFly) {
   if (layerOf(d.y) === 'sky' && isTrial(d.x, groundY(d.y), a.r)) return false;
-  if (!isTrial(a.x, a.y, 2) && !isTrial(d.x, d.y, 2)) return true;
+  // A continuous hillside has a single floor. Skybreak alone allows stacked surfaces.
+  if (!isTrial(a.x, a.y, 2) && !isTrial(d.x, d.y, 2)) {
+    if (d.sid) return false;
+    // Walking up a tower is impossible even if its crown is within blink range.
+    if (ledgeAt(a.x, a.y) !== ledgeAt(d.x, d.y)) return mayFly && (a.alt > 0 || d.al > 0 || !!d.fl);
+    return true;
+  }
   if (d.al || d.fl || (d.via && (!Array.isArray(d.via) || d.via.length > 12))) return false;
   const probe = { x: a.x, y: a.y, r: a.r, z: a.z, surfaceId: a.surfaceId };
   let travel = 0;
@@ -97,8 +103,6 @@ function validSupport(a, d) {
   }
   if (d.via) for (const p of d.via) if (!Array.isArray(p) || !advance(p[0], p[1])) return false;
   if (!advance(d.x, d.y) || (d.sid || '') !== (probe.surfaceId || '')) return false;
-  a.surfaceId = probe.surfaceId;
-  a.z = probe.z;
   return true;
 }
 export function netHostReceive(d, from) {
@@ -173,12 +177,18 @@ export function netHostReceive(d, from) {
       Number.isFinite(d.x) &&
       Number.isFinite(d.y)
     ) {
-      if (pocketAt(d.x, d.y) !== pocketAt(a.x, a.y) || (d.x > OVERWORLD_WIDTH && !pocketAt(d.x, d.y)) || !validSupport(a, d)) {
+      if (
+        pocketAt(d.x, d.y) !== pocketAt(a.x, a.y) ||
+        (d.x > OVERWORLD_WIDTH && !pocketAt(d.x, d.y)) ||
+        !validSupport(a, d, s.progress.skyborne || freeFlight)
+      ) {
         a.tp = (a.tp || 0) + 1;
         return;
       }
       a.x = clamp(d.x, a.r, world.w - a.r);
       a.y = clampY(d.y, a.r);
+      // Height follows the accepted, clamped coordinates. Never trust a claimed Z.
+      setSupport(a, d.sid);
       a.alt = clamp(+d.al || 0, 0, 1);
       a.flying = !!d.fl;
       a.face = +d.face || 0;
@@ -187,12 +197,12 @@ export function netHostReceive(d, from) {
       s.sim.rockHop = +d.rh || 0;
     }
     s.live.holdAttack = !s.sim.talentsPaused && !s.sim.shopOpen && !!d.hold;
-    s.live.aimWorld = d.aim && Number.isFinite(d.aim.x) ? { x: d.aim.x, y: d.aim.y } : null;
+    s.live.aimWorld = d.aim && Number.isFinite(d.aim.x) && Number.isFinite(d.aim.y) ? { x: d.aim.x, y: d.aim.y } : null;
   } else if (d.k === 'resync') {
     if (performance.now() - s.resyncAt > 800) resync(s);
   } else if (d.k === 'act' && d.a && GUEST_ACTIONS.has(d.a.type)) {
     const a = { ...d.a };
-    if (a.aim && Number.isFinite(a.aim.x)) s.live.aimWorld = { x: a.aim.x, y: a.aim.y };
+    if (a.aim && Number.isFinite(a.aim.x) && Number.isFinite(a.aim.y)) s.live.aimWorld = { x: a.aim.x, y: a.aim.y };
     queueAction(a, s);
   } else if (d.k === 'profile') {
     s.name = String(d.name || s.name).slice(0, 16);
@@ -235,7 +245,9 @@ function buildSnapshot(g, events) {
       p = { id: s.id },
       av = {};
     for (const k in s.avatar) {
-      if (own && OWN_AVATAR_SKIP.has(k)) continue;
+      // Both clients sample the same surface. Sending its height every tick would
+      // also cause the interpolated pose to briefly use the next snapshot's Z.
+      if (k === 'z' || (own && OWN_AVATAR_SKIP.has(k))) continue;
       av[k] = compact(s.avatar[k]);
     }
     // Compact coordinates can round a foot onto the next stair or across a deck boundary.
@@ -329,7 +341,7 @@ function buildSnapshot(g, events) {
     }
   msg.pk = pickups
     .filter((p) => p.pid === g.id && near(p))
-    .map((p) => compact({ x: p.x, y: p.y, type: p.type, bob: p.bob, life: p.life }));
+    .map((p) => compact({ x: p.x, y: p.y, z: p.z, surfaceId: p.surfaceId || undefined, type: p.type, bob: p.bob, life: p.life }));
   msg.fx = {
     storm: compact(stormZones.filter(near)),
     nova: compact(frostNovaFx.filter(near)),

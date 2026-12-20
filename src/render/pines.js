@@ -51,7 +51,7 @@ function build(id, v) {
   for (const d of [1, -1])
     for (let j = 0; j < 3; j++) {
       const w = d * (14 + random() * 19),
-        y = random() * 9 - 2;
+        y = random() * 7 - 2;
       poly('#5b3926', [-6, -26, w * 0.44, -10, w, y, w * 0.51, y - 1, -5, 0], trunk);
       poly('#98633a', [-1, -20, w * 0.49, -8, w * 0.77, y - 2, w * 0.49, -4], null);
     }
@@ -107,97 +107,73 @@ function build(id, v) {
     };
     for (const [x, y, r] of lumps) clump(x, y, r, x > 24 ? 1 : 2);
   } else {
-    const n = 4 + (v % 2);
-    for (let j = 0; j < n; j++) {
-      const y = -27 - (111 * j) / (n - 1),
-        s = 1 - (j / n) * 0.48,
-        x = (lean * j) / n;
+    // Build a crown from individual fans of needles. The lower limbs droop under their own weight,
+    // while a much narrower leader bends with the prevailing wind. Keep the anchored trunk visible.
+    const tiers = [5, 6, 5, 6, 5][v],
+      wind = [-4, 6, 14, -11, 4][v],
+      width = [1, 0.78, 0.9, 1.06, 0.94][v];
+    const root = [-40, -31, -29, -52, -33][v],
+      tip = lean + wind;
+    const snowy = id === 6;
+    function bough(x, y, w, h, tone, snow) {
       g.save();
       g.translate(x, y);
-      g.scale(s, s);
-      const ht = j === n - 1 ? 85 : 70;
-      poly(
-        ink[1],
-        [
-          0,
-          -ht,
-          27,
-          -28,
-          52,
-          -9,
-          40,
-          -7,
-          53,
-          5,
-          31,
-          1,
-          38,
-          10,
-          7,
-          3,
-          -6,
-          16,
-          -16,
-          4,
-          -40,
-          12,
-          -33,
-          1,
-          -55,
-          5,
-          -45,
-          -9,
-          -56,
-          -11,
-          -25,
-          -38,
-        ],
-        ink[0],
-        2.5,
-      );
-      for (let k = 0; k < 12; k++) {
-        const d = k % 2 === 0 ? -1 : 1,
-          u = (k % 6) / 6;
-        const ax = d * (4 + u * 9),
-          ay = -ht * 0.65 + (k < 6 ? 4 : -7) - random() * 9;
-        const bx = d * (43 - 6 * Math.floor(k / 2) + random() * 8),
-          by = k * 2 + random() * 6 - 12;
-        const shade = d === 1 ? 1 : 2;
-        poly(
-          ink[shade],
-          [ax, ay, bx * 0.74, by - 17, bx, by, bx * 0.65, by - 5, bx * 0.73, by + 2, bx * 0.28, by - 7, 0, ay + 8],
-          ink[0],
-          0.8,
-        );
-        poly(ink[shade + 1], [ax, ay, bx * 0.74, by - 17, bx, by - 3, bx * 0.58, by - 14, bx * 0.62, by - 7, ax, ay + 11]);
-        poly(ink[shade + 2], [ax, ay, bx * 0.74, by - 17, bx * 0.81, by - 11, bx * 0.45, by - 22, ax, ay + 3]);
+      g.scale(w / 50, h / 43);
+      // Scalloped silhouette and a dark underside where the next limb tucks beneath this one.
+      g.beginPath();
+      g.moveTo(-5, 0);
+      g.quadraticCurveTo(10, 2, 22, 17);
+      g.quadraticCurveTo(37, 37, 52, 33);
+      g.lineTo(43, 41);
+      g.lineTo(31, 39);
+      g.lineTo(36, 45);
+      g.lineTo(19, 41);
+      g.lineTo(22, 47);
+      g.quadraticCurveTo(-8, 40, -5, 0);
+      g.closePath();
+      g.fillStyle = ink[1];
+      g.strokeStyle = ink[0];
+      g.lineWidth = 2;
+      g.fill();
+      g.stroke();
+      poly(ink[tone], [-3, 2, 14, 11, 30, 27, 48, 35, 40, 38, 21, 33, 25, 39, 10, 35, 0, 25]);
+      poly(ink[tone + 1], [-3, 2, 10, 8, 22, 19, 31, 29, 46, 34, 28, 32, 18, 27, 21, 33, 6, 21]);
+      poly(ink[tone + 2], [-2, 2, 11, 9, 25, 24, 35, 31, 23, 27, 15, 19, 15, 23, 5, 13]);
+      for (let j = 0; j < 4; j++) {
+        const a = 7 + j * 6,
+          b = 13 + j * 5 + random() * 3;
+        poly(ink[tone + 2], [a, b, a + 8, b + 6, a + 6, b + 8, a + 9, b + 13, a + 3, b + 9]);
       }
-      poly(ink[3], [
-        0,
-        -ht,
-        7,
-        -ht + 23,
-        25,
-        -ht + 43,
-        9,
-        -ht + 34,
-        12,
-        -ht + 45,
-        -1,
-        -ht + 37,
-        -22,
-        -ht + 48,
-        -13,
-        -ht + 27,
-        -29,
-        -ht + 40,
-        -7,
-        -ht + 15,
-      ]);
-      poly(ink[4], [0, -ht, -4, -ht + 24, -21, -ht + 36, -12, -ht + 24, -26, -ht + 37, -5, -ht + 12]);
-      poly(ink[5], [0, -ht, -4, -ht + 16, -14, -ht + 24, -5, -ht + 10]);
+      if (snow) {
+        poly(ink[4], [-3, 0, 11, 6, 29, 25, 49, 35, 35, 35, 31, 39, 18, 30, 17, 36, 3, 25]);
+        poly(ink[5], [-3, 0, 11, 6, 29, 25, 48, 35, 29, 31, 18, 22, 17, 27, 6, 19]);
+      }
       g.restore();
     }
+    for (let j = 0; j < tiers; j++) {
+      const s = j / (tiers - 1),
+        x = s * lean + wind * s * s;
+      const y = root + (-145 - root) * s;
+      const w = (62 - s * 35) * width * (0.93 + random() * 0.16),
+        h = 45 - random() * 7;
+      for (const d of [1, -1]) {
+        const span = d * w * (1 + (d * wind) / 100) * (0.84 + random() * 0.27);
+        bough(x, y - h * 0.91 + random() * 9, span, h, d === 1 ? 1 : 2, snowy);
+        bough(
+          x,
+          y - h * 0.76 + random() * 6,
+          span * (0.48 + random() * 0.14),
+          h * 1.03,
+          d === 1 ? 1 : 2,
+          snowy && random() > 0.25,
+        );
+      }
+      bough(x - 3, y - h * 0.52, (j % 2 ? -1 : 1) * (15 + random() * 9), h * 0.82, 2, snowy);
+    }
+    bough(tip, -182, -21 + random() * 6, 30, 3, snowy);
+    bough(tip, -180, 19 + random() * 3, 26, 2, snowy);
+    poly(ink[3], [tip, -189, tip + 3, -177, tip + 10, -168, tip - 1, -175, tip - 12, -164, tip - 5, -177], ink[1], 1.2);
+    poly(ink[5], [tip, -189, tip, -178, tip - 10, -168, tip - 4, -179]);
   }
   return c;
 }

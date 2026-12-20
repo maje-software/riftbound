@@ -13,6 +13,12 @@ const freePort = () => new Promise(r => { const s = net.createServer().listen(0,
 const RELAY_PORT = await freePort(), relayArgs = ['--relay', `ws://localhost:${RELAY_PORT}`];
 // Slowest first, so the last suite to start is a short one.
 const suites = [
+  ['Highlands projection across sixteen locations', 'tests/highlands.mjs'],
+  ['Highlands terrain fields', 'tests/landforms.mjs'],
+  ['Highlands attacks, abilities and summons', 'tests/altitude-attacks.mjs'],
+  ['Highlands hostile projectiles and pursuit', 'tests/altitude-hostile.mjs'],
+  ['Highlands healing, revives and loot', 'tests/altitude-support.mjs'],
+  ['Highlands combat and movement online', 'tests/altitude-online.mjs', relayArgs],
   ['Skybreak surface geometry, footprint and projection', 'tests/surfaces.mjs'],
   ['Skybreak walking, elevation, occlusion and debug display', 'tests/elevation.mjs'],
   ['Skybreak aiming and elevated spells', 'tests/elevation-aim.mjs'],

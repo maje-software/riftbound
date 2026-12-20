@@ -1,6 +1,6 @@
 // Mage: area magic from a distance. Arcane Bolt (splash), Deep Freeze, Meteor, Arcane Ward (shield), Blink.
 import { player, state } from '../../core/state.js';
-import { aimPoint, flashFx, foesNear, shoot, slow, strike, stun } from '../strike.js';
+import { flashFx, foesNear, shoot, slow, strike, stun } from '../strike.js';
 import { addZone } from '../zones.js';
 
 export const mage = [
@@ -23,8 +23,7 @@ export const mage = [
     }
     flashFx('frost', player.x, player.y, radius, 0.55);
   },
-  function meteor({ tal, power }) {
-    const at = aimPoint(620);
+  function meteor({ tal, power, at }) {
     addZone('meteor', at.x, at.y, 150 + tal[2] * 18, 4 + tal[0], {
       delay: 0.85,
       damage: (48 + tal[1] * 15) * power,

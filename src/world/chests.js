@@ -1,4 +1,5 @@
 // Treasure chests: placement, guards, opening once per player, save migration.
+import { closeEnough } from '../combat/altitude.js';
 import { moonGear } from '../items/reach.js';
 import { districtAt } from './relief.js';
 import {
@@ -251,7 +252,7 @@ export function markChestOpened(c) {
   c.opened = true;
 }
 export function nearestChest() {
-  return chests.find((c) => !chestOpened(c) && Math.hypot(player.x - c.x, player.y - c.y) < 62);
+  return chests.find((c) => !chestOpened(c) && closeEnough(player, c, 62));
 }
 // deterministic additional guardians and chests, built identically by every peer
 const legacySites = { spore: { x: 11920, y: 2250 }, glass: { x: 13850, y: 3700 }, cinder: { x: 4250, y: 5750 } };

@@ -1,8 +1,7 @@
 // Looks of class abilities: ground zones, minions, flashes, and the marks of stun and poison.
 import { contact, fallingStone, ultimateMark } from './castArt.js';
 import { hash2 } from '../core/math.js';
-import { ownerOf } from '../core/party.js';
-import { project, supportAt } from '../core/projection.js';
+import { project, supportHeight } from '../core/projection.js';
 import { frostNovaFx, minions, state, stormZones } from '../core/state.js';
 import { ctx } from './canvas.js';
 import { originPoly } from './players.js';
@@ -310,7 +309,7 @@ export function drawZones(visible) {
 // ---- Minions ----
 export function drawMinions(visible) {
   for (const m of minions) {
-    const z = supportAt(m.x, m.y, ownerOf(m).avatar);
+    const z = supportHeight(m);
     const at = z ? project(m.x, m.y, z) : m;
     if (!visible(at.x, at.y, 40)) continue;
     if (m.kind === 'wolf') {

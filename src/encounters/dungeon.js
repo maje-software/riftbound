@@ -1,6 +1,7 @@
 // The Verdant Covenant dungeon: portal, wings, bosses, rewards, warning circles.
+import { canReach, spaceDistance } from '../combat/altitude.js';
 import { setSupport } from '../world/elevation.js';
-import { spawnHazard } from '../combat/hazards.js';
+import { enemyShot, spawnHazard } from '../combat/hazards.js';
 import { clearControls } from '../core/actions.js';
 import { followPlayer } from '../core/camera.js';
 import { BOSS_DAMAGE, BOSS_SHOT_SPEED, DUNGEON_BOUNDS, DUNGEON_GATE, OVERWORLD_WIDTH, pocketAt } from '../core/constants.js';
@@ -262,17 +263,21 @@ export function dungeonMark(x, y, r, damage, kind) {
 function dungeonShot(e, a, v, damage) {
   if (enemyShots.length < 180)
     enemyShots.push(
-      spawnHazard({
-        x: e.x,
-        y: e.y,
-        vx: Math.cos(a) * v,
-        vy: Math.sin(a) * v,
-        life: 2.4,
-        r: 9,
-        damage,
-        natureShot: true,
-        wing: e.wing,
-      }),
+      enemyShot(
+        {
+          x: e.x,
+          y: e.y,
+          vx: Math.cos(a) * v,
+          vy: Math.sin(a) * v,
+          life: 2.4,
+          r: 9,
+          damage,
+          natureShot: true,
+          wing: e.wing,
+        },
+        e,
+        player,
+      ),
     );
 }
 export function updateDungeonMob(e, dt) {
@@ -280,16 +285,14 @@ export function updateDungeonMob(e, dt) {
   if (!party.length || e.hp <= 0) return;
   // Warriors draw attention, shadowstalkers in stealth avoid it.
   const threat = (s) =>
-    Math.hypot(s.avatar.x - e.x, s.avatar.y - e.y) *
-    (s.avatar.classId === 'warrior' ? 0.78 : 1) *
-    (s.avatar.stealthUntil > state.time ? 2.5 : 1);
+    spaceDistance(e, s.avatar) * (s.avatar.classId === 'warrior' ? 0.78 : 1) * (s.avatar.stealthUntil > state.time ? 2.5 : 1);
   const s = party.reduce((a, b) => (threat(a) < threat(b) ? a : b));
   asPlayer(s, () => {
     const r = dungeonRooms[e.wing],
       damage = r.damage * BOSS_DAMAGE,
       dx = player.x - e.x,
       dy = player.y - e.y,
-      dd = Math.hypot(dx, dy) || 1,
+      dd = spaceDistance(e, player) || 1,
       a = Math.atan2(dy, dx),
       ranged = !e.dungeonBoss && e.variant === 1;
     e.hit = Math.max(0, e.hit - dt);
@@ -299,7 +302,7 @@ export function updateDungeonMob(e, dt) {
     const speed = e.speed * (e.slow > 0 ? 0.55 : 1),
       target = ranged ? 240 : e.dungeonBoss ? 100 : 38;
     if (dd > target) moveEntity(e, (dx / dd) * speed * dt, (dy / dd) * speed * dt);
-    if (dd < e.r + player.r + 8 && player.inv <= 0)
+    if (dd < e.r + player.r + 8 && player.inv <= 0 && canReach(e, player, 'melee'))
       hurtPlayer(e.dungeonBoss ? damage : 18 + e.wing * 4, 0.65, 8, 'VERDANT ASSAULT');
     e.attackIn -= dt;
     if (e.attackIn > 0) return;
@@ -420,7 +423,7 @@ export function tickDungeonHazards(dt) {
     if (h.age >= 1.15 && !h.hit) {
       h.hit = true;
       forEachHittable(() => {
-        if (player.inv <= 0 && Math.hypot(player.x - h.x, player.y - h.y) < h.r + player.r)
+        if (player.inv <= 0 && Math.hypot(player.x - h.x, player.y - h.y) < h.r + player.r && canReach(h, player, 'area'))
           hurtPlayer(h.damage, 0.7, 12, 'NATURE · ' + h.kind.toUpperCase());
       });
     }

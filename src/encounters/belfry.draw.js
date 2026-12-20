@@ -1,4 +1,5 @@
 // A tidal chapel of brass and slate. The wardens swing their bells before each peal.
+import { projectLandscape } from '../render/hills.js';
 import { censer } from '../render/regalia.js';
 import { cam, ctx as g, W, H } from '../render/canvas.js';
 import { glow, plaque } from '../render/landscape.js';
@@ -234,6 +235,7 @@ export function drawBelfry() {
     if (!h.hit) ring(h.x, h.y, h.inner + ((h.r - h.inner) * h.age) / h.wait, '#ffe091bb', 3);
     g.restore();
   }
+  projectLandscape();
   drawCombat(visible);
   drawParty();
   g.restore();

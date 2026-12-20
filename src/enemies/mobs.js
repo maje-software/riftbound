@@ -1,14 +1,16 @@
 // Regular enemies: aggro, leash, steering, shooting.
+import { canReach, spaceDistance } from '../combat/altitude.js';
+import { isTrial, setSupport, stepSupport } from '../world/elevation.js';
 import { depth } from '../world/umbrage.js';
 import { regionAt } from '../world/regions.js';
 import { districtAt } from '../world/relief.js';
-import { spawnHazard } from '../combat/hazards.js';
+import { enemyShot } from '../combat/hazards.js';
 import { burst } from '../core/events.js';
 import { enemyShots, player, state } from '../core/state.js';
 import { hurtPlayer } from '../player/damage.js';
 import { unreachable } from '../player/flight.js';
 import { inCity } from '../world/city.js';
-import { collides, moveEntity } from '../world/collision.js';
+import { moveEntity, tryMove } from '../world/collision.js';
 import { onGround } from '../world/layers.js';
 import { wayTo } from '../world/rivers.js';
 import { campfire } from '../world/emberwatch.js';
@@ -22,12 +24,84 @@ export function steerMob(e, dx, dy) {
   for (const a of [sign * 0.85, -sign * 0.85, sign * 1.55, -sign * 1.55]) {
     const nx = dx * Math.cos(a) - dy * Math.sin(a),
       ny = dx * Math.sin(a) + dy * Math.cos(a);
-    if (!collides(x + nx, y + ny, e.r || 12)) {
-      e.x = x + nx;
-      e.y = y + ny;
-      return;
-    }
+    if (!tryMove(e, x + nx, y + ny)) return;
   }
+}
+// The upper bridge and lower trail overlap. Follow their actual entrances instead of walking into a cliff.
+// A small authored graph keeps searches out of the normal overworld and away from every simulation tick.
+const posts = [
+  [34010, 19700],
+  [34670, 19700],
+  [35640, 19700],
+  [36200, 19700], // ramp, west, east, steep trail
+  [35640, 20400],
+  [35160, 20400],
+  [35160, 19300],
+  [34670, 20965], // steps, south and north arch, hill
+  [35160, 20965],
+  [34010, 19320],
+  [36040, 19300],
+  [34380, 20965],
+].map(([x, y]) => ({ x, y, links: [] }));
+for (const [a, b] of [
+  [0, 1],
+  [1, 2],
+  [2, 3],
+  [2, 4],
+  [4, 5],
+  [5, 6],
+  [1, 7],
+  [5, 8],
+  [7, 8],
+  [0, 9],
+  [9, 6],
+  [6, 10],
+  [10, 3],
+  [7, 11],
+]) {
+  posts[a].links.push(posts[b]);
+  posts[b].links.push(posts[a]);
+}
+const detours = new WeakMap();
+function trialRoute(actor, target) {
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const reaches = (a, b) => {
+    const dest = stepSupport(a, b.x, b.y);
+    return dest.ok && (dest.surfaceId === 'bridge') === (b.surfaceId === 'bridge');
+  };
+  if (reaches(actor, target)) return [];
+  // Search outward from the reachable posts in distance order. Include the final leg to the target.
+  const goal = { ...target, r: actor.r },
+    queue = [],
+    seen = new Set();
+  for (const post of posts) if (reaches(actor, post)) queue.push({ at: post, length: dist(actor, post), path: [post] });
+  while (queue.length) {
+    queue.sort((a, b) => b.length - a.length);
+    const { at, length, path } = queue.pop();
+    if (seen.has(at)) continue;
+    if (at === goal) return path;
+    seen.add(at);
+    if (reaches(goal, at)) queue.push({ at: goal, length: length + dist(at, goal), path });
+    for (const next of at.links)
+      if (!seen.has(next)) queue.push({ at: next, length: length + dist(at, next), path: [...path, next] });
+  }
+  return [];
+}
+export function approach(e, target) {
+  if (!isTrial(e.x, e.y) || !isTrial(target.x, target.y)) return onGround(e) ? wayTo(e, target) : target;
+  let path = detours.get(e);
+  if (!path || path.id !== target.surfaceId || Math.hypot(target.x - path.x, target.y - path.y) > 70 || path.until < state.time) {
+    path = { x: target.x, y: target.y, id: target.surfaceId, until: state.time + 3, points: trialRoute(e, target) };
+    detours.set(e, path);
+  }
+  const steps = path.points;
+  while (steps.length && Math.hypot(steps[0].x - e.x, steps[0].y - e.y) < 10) steps.shift();
+  return steps[0] || target;
+}
+function chase(e, target, step) {
+  const goal = approach(e, target),
+    gd = Math.hypot(goal.x - e.x, goal.y - e.y) || 1;
+  steerMob(e, ((goal.x - e.x) / gd) * step, ((goal.y - e.y) / gd) * step);
 }
 // Outside a district's own level (world/relief.js). The Southern Reaches are the homelands: gentle, a little tougher away
 // from the camps.
@@ -75,6 +149,7 @@ export function updateMob(en, dt) {
         en.hp = en.max;
         en.x = en.homeX;
         en.y = en.homeY;
+        setSupport(en);
         en.rewarded = false;
         en.shotCd = en.range ? (en.kind === 'skeletonArcher' ? 1.9 : 1.6) : 0;
         en.ai.state = 'idle';
@@ -88,7 +163,7 @@ export function updateMob(en, dt) {
   }
   en.hit = Math.max(0, en.hit - dt);
   en.slow = Math.max(0, (en.slow || 0) - dt);
-  const d = Math.hypot(player.x - en.x, player.y - en.y),
+  const d = spaceDistance(en, player),
     ai = en.ai,
     unseen =
       player.stealthUntil > state.time ||
@@ -129,32 +204,39 @@ export function updateMob(en, dt) {
     const combatSpeed = en.speed * ai.combatSpeed * (en.slow > 0 ? 0.42 : 1);
     if (en.range) {
       en.shotCd = Math.max(0, (en.shotCd || 0) - dt);
-      if (d < en.range * 0.72) {
+      // A blocked archer must close the distance instead of retreating from an unreachable target.
+      if (d >= en.range + 90 || !canReach(en, player, 'shot')) {
+        chase(en, player, combatSpeed * dt);
+        return;
+      }
+      if (d > en.range * 1.08) chase(en, player, combatSpeed * dt);
+      else if (d < en.range * 0.72) {
         steerMob(en, ((en.x - player.x) / (d || 1)) * combatSpeed * dt, ((en.y - player.y) / (d || 1)) * combatSpeed * dt);
-      } else if (d > en.range * 1.08) {
-        steerMob(en, ((player.x - en.x) / (d || 1)) * combatSpeed * dt, ((player.y - en.y) / (d || 1)) * combatSpeed * dt);
       }
       if (d < en.range + 90 && en.shotCd <= 0) {
-        const ax = (player.x - en.x) / (d || 1),
-          ay = (player.y - en.y) / (d || 1),
+        const run = Math.hypot(player.x - en.x, player.y - en.y) || 1,
+          ax = (player.x - en.x) / run,
+          ay = (player.y - en.y) / run,
           v = en.kind === 'skeletonArcher' ? 245 : 210;
         enemyShots.push(
-          spawnHazard({
-            x: en.x,
-            y: en.y,
-            vx: ax * v,
-            vy: ay * v,
-            life: 2.4,
-            r: en.rare ? 7 : 6,
-            damage: en.damage ?? (en.kind === 'skeletonArcher' ? 12 : en.kind === 'demonArcher' ? 15 : 9),
-          }),
+          enemyShot(
+            {
+              x: en.x,
+              y: en.y,
+              vx: ax * v,
+              vy: ay * v,
+              life: 2.4,
+              r: en.rare ? 7 : 6,
+              damage: en.damage ?? (en.kind === 'skeletonArcher' ? 12 : en.kind === 'demonArcher' ? 15 : 9),
+            },
+            en,
+            player,
+          ),
         );
         en.shotCd = en.kind === 'skeletonArcher' ? 2.15 : 1.75;
       }
     } else {
-      const goal = onGround(en) ? wayTo(en, player) : player,
-        gd = Math.hypot(goal.x - en.x, goal.y - en.y) || 1;
-      steerMob(en, ((goal.x - en.x) / gd) * combatSpeed * dt, ((goal.y - en.y) / gd) * combatSpeed * dt);
+      chase(en, player, combatSpeed * dt);
     }
   } else if (en.patrol) {
     const wp = en.patrol[en.patrolIndex],
@@ -162,7 +244,7 @@ export function updateMob(en, dt) {
     if (pd < 12) en.patrolIndex = (en.patrolIndex + 1) % en.patrol.length;
     else steerMob(en, ((wp.x - en.x) / (pd || 1)) * en.speed * 0.72 * dt, ((wp.y - en.y) / (pd || 1)) * en.speed * 0.72 * dt);
   }
-  if (ai.state === 'combat' && d < en.r + player.r + 4 && player.inv <= 0 && !en.range) {
+  if (ai.state === 'combat' && d < en.r + player.r + 4 && player.inv <= 0 && !en.range && canReach(en, player, 'melee')) {
     hurtPlayer(
       en.damage ?? (en.rare ? 22 : en.kind === 'brute' || en.kind === 'boneguard' ? 18 : 12),
       0.65,

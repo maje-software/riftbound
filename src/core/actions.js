@@ -1,4 +1,5 @@
 // Queue of player actions (cast, dash, buy...) and the switch that applies them.
+import { syncSupport } from '../world/elevation.js';
 import { mapJump } from '../player/mapJump.js';
 import { useArt } from '../player/armory.js';
 import { chooseBoon } from '../encounters/boons.js';
@@ -25,7 +26,12 @@ export function queueAction(a, slot = localSlot) {
   slot.actions.push(a);
 }
 export function applyActions() {
-  for (const a of curSlot.actions.splice(0)) applyAction(a);
+  for (const a of curSlot.actions.splice(0)) {
+    const { x, y } = player;
+    applyAction(a);
+    // Taking a ferry and firing in one tick must launch from the arrival shore.
+    if (x !== player.x || y !== player.y) syncSupport(player);
+  }
 }
 function applyAction(a) {
   if (curSlot.remote && a.aim && Number.isFinite(a.aim.x) && Number.isFinite(a.aim.y)) {

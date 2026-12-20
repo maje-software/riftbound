@@ -1,4 +1,5 @@
 // Casting the five abilities and their projectiles.
+import { canReach, heightOf, traceShot } from '../combat/altitude.js';
 import { statTotals } from './progress.js';
 import { extraCast, primaryEcho } from './armory.js';
 import { pocketAt } from '../core/constants.js';
@@ -21,7 +22,7 @@ import { dismount } from './mounts.js';
 import { abilityMove } from './movement.js';
 import { classOf } from './origins.js';
 import { cooldownFactor, costFactor, talentGives } from './talents.js';
-import { flashFx, foesNear, poison, strike, stun } from './strike.js';
+import { aimPoint, flashFx, foesNear, poison, shotHeight, strike, stun } from './strike.js';
 import { cam } from '../render/canvas.js';
 import { cows, enemies } from '../world/map.js';
 
@@ -39,6 +40,14 @@ export function castSlot(index) {
   }
   cast(index);
   uiChanged('skills');
+}
+// Only ground-targeted casts need a clear line to the cursor before spending Ember.
+// Projectiles launched toward a wall collide with it in flight.
+function castRange(origin, i, tal) {
+  if (origin === 'mage' && i === 2) return 620;
+  if (origin === 'ranger') return i === 1 ? 560 : i === 4 ? 530 : 0;
+  if (origin === 'necromancer') return i === 1 ? 430 : i === 4 ? 470 + tal[0] * 40 : 0;
+  return 0;
 }
 export function cast(index = 0) {
   if (
@@ -60,6 +69,9 @@ export function cast(index = 0) {
   if (isHemo() && !prepareBlood(i)) return;
   const cost = sk.cost * costFactor(i) * (mastered() ? 0.5 : 1);
   if (state.skillCooldowns[i] > 0 || player.energy < cost) return;
+  const range = castRange(origin, i, tal),
+    at = range ? aimPoint(range) : null;
+  if (at && !canReach(player, at)) return toast('TERRAIN BLOCKS THE CAST');
   state.selectedSkill = i;
   state.skillCooldowns[i] = sk.cd * cooldownFactor(i);
   player.energy -= cost;
@@ -73,13 +85,13 @@ export function cast(index = 0) {
     player.swingSide *= -1;
     if (player.frenzyUntil > state.time) state.skillCooldowns[0] *= 0.7;
   }
-  const oldX = player.x,
-    oldY = player.y;
+  const originPoint = { x: player.x, y: player.y, z: heightOf(player), surfaceId: player.surfaceId };
   kits()[origin][i]({
     dx,
     dy,
     tal,
     power,
+    at,
     heal: (share, extra = 0) => mend(share, extra, tal),
     // A network player moves itself (net/guest.js runs the same abilityMove).
     move: () => {
@@ -87,7 +99,7 @@ export function cast(index = 0) {
       else player.inv = Math.max(player.inv, 0.35 + tal[1] * 0.15);
     },
   });
-  extraCast(i, sk.path, oldX, oldY);
+  extraCast(i, sk.path, originPoint);
   if (i === 0) primaryEcho();
   uiChanged('skills');
 }
@@ -106,9 +118,10 @@ function mend(share, extra, tal) {
   toast(`${classOf().labels[3].toUpperCase()} · +${Math.round(restored)} HP`);
 }
 // Homing bolts turn towards the nearest foe. Guests run this too, so they see the same path.
-export function steerProjectile(p, dt) {
+function steerProjectile(p, dt, z) {
   if (!p.homing) return;
-  const t = foesNear(p.x, p.y, 260, false)[0];
+  const from = { x: p.x, y: p.y, z, surfaceId: p.surfaceId };
+  const t = foesNear(p.x, p.y, 260, false, from, 'shot')[0];
   if (!t) return;
   const speed = Math.hypot(p.vx, p.vy),
     now = Math.atan2(p.vy, p.vx),
@@ -116,37 +129,64 @@ export function steerProjectile(p, dt) {
     turn = clamp(Math.atan2(Math.sin(off), Math.cos(off)), -p.homing * dt, p.homing * dt);
   p.vx = Math.cos(now + turn) * speed;
   p.vy = Math.sin(now + turn) * speed;
+  const rise = heightOf(t) - z,
+    run = Math.max(1, Math.hypot(t.x - p.x, t.y - p.y));
+  p.z = z;
+  p.slope = rise ? { rise, run, life: p.life } : null;
 }
-export function updateProjectile(p, dt) {
+// Host and guests trace identical flight segments, including the vertical component of a homing turn.
+export function advanceProjectile(p, dt) {
   const oldX = p.x,
-    oldY = p.y;
-  steerProjectile(p, dt);
+    oldY = p.y,
+    z = shotHeight(p);
+  p.z ??= z;
+  steerProjectile(p, dt, z);
   p.x += p.vx * dt;
   p.y += p.vy * dt;
   p.life -= dt;
+  const to = { x: p.x, y: p.y, z: shotHeight(p), r: p.r, surfaceId: p.surfaceId };
+  if (p.life <= 0 || pocketAt(oldX, oldY) !== pocketAt(p.x, p.y) || traceShot(to, oldX, oldY, z)) {
+    p.life = 0;
+    return false;
+  }
+  return true;
+}
+export function updateProjectile(p, dt) {
+  const oldX = p.x,
+    oldY = p.y,
+    oldZ = shotHeight(p);
+  if (!advanceProjectile(p, dt)) return;
+  function intersects(t, r) {
+    const size = r + (p.r || 0);
+    if (!segmentHitsCircle(oldX, oldY, p.x, p.y, t.x, t.y, size)) return false;
+    // Check height at the closest point on the swept segment. A wide creature below the bridge
+    // cannot absorb a shot travelling overhead, nor can a hitbox poke through a wall.
+    const dx = p.x - oldX,
+      dy = p.y - oldY;
+    const f = clamp(((t.x - oldX) * dx + (t.y - oldY) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+    const z = oldZ + (shotHeight(p) - oldZ) * f;
+    if (Math.abs(z - heightOf(t)) > Math.min(60, Math.max(22, size))) return false;
+    return canReach({ x: oldX + f * dx, y: oldY + f * dy, z, surfaceId: p.surfaceId }, t, 'shot');
+  }
   // Peaceful cows still have solid projectile hitboxes: bolts stop on impact rather than passing through.
   for (const cow of cows) {
-    if (cow.hp > 0 && segmentHitsCircle(oldX, oldY, p.x, p.y, cow.x, cow.y, 24 + (p.r || 0))) {
+    if (cow.hp > 0 && intersects(cow, 24)) {
       damageCow(cow, p.damage, p.skill);
       p.life = 0;
       break;
     }
   }
   if (p.life <= 0) return;
-  if (pocketAt(oldX, oldY) !== pocketAt(p.x, p.y)) {
-    p.life = 0;
-    return;
-  }
   for (const en of enemies)
-    if (canHit(en) && segmentHitsCircle(oldX, oldY, p.x, p.y, en.x, en.y, (en.r || 24) + p.r)) {
-      const at = { x: en.x, y: en.y };
+    if (canHit(en) && intersects(en, en.r || 24)) {
+      const at = { x: en.x, y: en.y, z: heightOf(en), surfaceId: en.surfaceId };
       p.life = 0;
       strike(en, p.damage, p.skill);
       if (p.poison) poison(en, p.poison, p.poisonFor);
       if (p.stunFor) stun(en, p.stunFor);
       if (p.splash) {
-        for (const t of foesNear(at.x, at.y, p.splash)) if (t !== en) strike(t, p.damage * 0.5, p.skill);
-        flashFx('arcane', at.x, at.y, p.splash, 0.28);
+        for (const t of foesNear(at.x, at.y, p.splash, true, at)) if (t !== en) strike(t, p.damage * 0.5, p.skill);
+        flashFx('arcane', at.x, at.y, p.splash, 0.28, { z: at.z });
       }
       if (p.skill === 0) {
         curSlot.minionFocus = en;

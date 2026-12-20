@@ -1,4 +1,5 @@
 // The Drowned Belfry. A shared courtyard, twin wardens, then the keeper's alternating peals.
+import { canReach } from '../combat/altitude.js';
 import { simRng } from '../core/seed.js';
 import { spawnHazard } from '../combat/hazards.js';
 import { pocketAt } from '../core/constants.js';
@@ -146,7 +147,13 @@ function tick(dt) {
       h.hit = true;
       forEachHittable(() => {
         const d = Math.hypot(player.x - h.x, player.y - h.y);
-        if (inside(player) && player.inv <= 0 && d < h.r + player.r * 0.5 && (!h.inner || d > h.inner - player.r * 0.5))
+        if (
+          inside(player) &&
+          player.inv <= 0 &&
+          d < h.r + player.r * 0.5 &&
+          (!h.inner || d > h.inner - player.r * 0.5) &&
+          canReach(h, player, 'area')
+        )
           hurtPlayer(h.damage, 0.65, 8, 'THE BELL TOLLS');
       });
     }

@@ -1,4 +1,6 @@
 // draw(): the whole frame, in order. Minimap and vignette.
+import { beginLandscape, projectLandscape, recoverLandscape } from './hills.js';
+import { terrainZ } from '../world/elevation.js';
 import { drawElevationDebug } from '../debug/elevation.js';
 import { drawSkybreak } from './skybreak.js';
 import { nightAir } from './veil.js';
@@ -70,7 +72,7 @@ function treesInView() {
           t.x + 175 * t.scale >= cam.x - 10 &&
           t.x - 175 * t.scale <= cam.x + W + 10 &&
           t.y + 30 * t.scale >= cam.y - 10 &&
-          t.y - 335 * t.scale <= cam.y + H + 10
+          t.y - 335 * t.scale <= cam.y + H + 170
         )
           found.push(it);
       }
@@ -84,6 +86,15 @@ function abyssClear(i, x, y, r) {
   return ok;
 }
 export function draw() {
+  beginLandscape();
+  try {
+    scene();
+  } finally {
+    recoverLandscape();
+  }
+  if (import.meta.env.DEV || import.meta.env.MODE === 'skybreak') drawElevationDebug();
+}
+function scene() {
   lap('draw.prep');
   if (['tide', 'rift'].includes(pocketAt(player.x, player.y))) {
     tideScene();
@@ -149,7 +160,7 @@ export function draw() {
   drawMountain();
   drawTravellers();
   drawCaveMouths();
-  drawLedges();
+
   lap('draw.landmarks');
   // NEW NORTHERN BIOME: the Crimson-Frost Abyss, a scorched red-and-blue demon realm.
   const hellTop = Math.max(0, cam.y - 40),
@@ -265,12 +276,21 @@ export function draw() {
   }
   lap('draw.abyss+structures');
   // Trees, wild decor, mountains, Emberwatch's houses: all upright scenery in one pass, ordered by where each stands.
+  for (const a of art) a.above?.();
+  projectLandscape();
+  drawLedges();
   drawDepth();
   drawSkybreak();
   lap('draw.depth');
   drawTradersAndChests(inView);
   // The people of the Keep and of Hearthmere
-  for (const n of npcs) if (inView(n.x, n.y, 55)) drawPerson(n);
+  for (const n of npcs)
+    if (inView(n.x, n.y, 200)) {
+      ctx.save();
+      ctx.translate(0, -terrainZ(n.x, n.y));
+      drawPerson(n);
+      ctx.restore();
+    }
   lap('draw.people');
   drawCrossing();
   drawCombat(inView);
@@ -287,7 +307,7 @@ export function draw() {
     }
     ctx.restore();
   }
-  for (const a of art) a.above?.();
+
   drawParty(true);
   lap('draw.party');
   wildlife();
@@ -305,7 +325,7 @@ export function draw() {
   nightAir();
   for (const a of art) a.screen?.();
   drawVignette();
-  if (import.meta.env.DEV || import.meta.env.MODE === 'skybreak') drawElevationDebug();
+
   lap('draw.overlay');
 }
 

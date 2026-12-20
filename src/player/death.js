@@ -1,4 +1,5 @@
 // Going down, revive, respawn, team wipe, resetting the world.
+import { closeEnough } from '../combat/altitude.js';
 import { setSupport } from '../world/elevation.js';
 import { port } from '../world/tide.js';
 import { clearControls } from '../core/actions.js';
@@ -138,7 +139,7 @@ function resetPlayerAtSpawn() {
 }
 export function updateDowned(dt) {
   state.downedAge += dt;
-  const helper = alivePlayers().some((s) => Math.hypot(s.avatar.x - player.x, s.avatar.y - player.y) < REVIVE_RANGE);
+  const helper = alivePlayers().some((s) => !s.avatar.alt && closeEnough(s.avatar, player, REVIVE_RANGE));
   state.reviveProgress = helper ? state.reviveProgress + dt : Math.max(0, state.reviveProgress - dt);
   if (state.reviveProgress >= REVIVE_TIME) {
     state.dead = false;

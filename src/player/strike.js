@@ -1,7 +1,7 @@
 // Building blocks for abilities: who is nearby, hitting, stunning, slowing, poisoning, pushing, shooting.
 import { spawnHazard } from '../combat/hazards.js';
 import { pocketAt } from '../core/constants.js';
-import { supportAt } from '../core/projection.js';
+import { canReach, groundPoint, heightOf, spaceDistance, traceShot } from '../combat/altitude.js';
 import { ownerOf } from '../core/party.js';
 import { asPlayer, curSlot, frostNovaFx, mouseWorld, player, projectiles } from '../core/state.js';
 import { isBlood } from '../encounters/blood.js';
@@ -14,11 +14,15 @@ import { cows, enemies } from '../world/map.js';
 // Bosses (marked `boss: true` where they are made) and anything big can't be stunned or pushed.
 export const isHeavy = (t) => t.boss || isBlood(t) || t.dungeonBoss || (t.r || 0) >= 40;
 // Everything that can be hit within r of a point, nearest first.
-export function foesNear(x, y, r, withCows = true) {
+export function foesNear(x, y, r, withCows = true, source = player, mode = 'area') {
+  // A persistent field or a companion can be on a different floor from its owner.
+  const centre = source.x === x && source.y === y ? source : groundPoint(x, y, source);
   const list = [];
   const add = (t) => {
-    const d = Math.hypot(t.x - x, t.y - y) - (t.r || 18) * 0.5;
-    if (d < r) list.push([d, t]);
+    const size = (t.r || 18) * 0.5;
+    if (Math.abs(t.x - x) >= r + size || Math.abs(t.y - y) >= r + size) return;
+    const d = spaceDistance(centre, t) - size;
+    if (d < r && canReach(centre, t, mode)) list.push([d, t]);
   };
   for (const e of enemies) if (canHit(e)) add(e);
   if (withCows) for (const c of cows) if (c.hp > 0) add(c);
@@ -78,47 +82,81 @@ export function updateAfflictions(dt) {
 }
 // Where the player aims, at most `range` away and never across the dungeon border.
 export function aimPoint(range) {
-  let x = mouseWorld.known ? mouseWorld.x : player.x + Math.cos(player.face) * range,
+  const x = mouseWorld.known ? mouseWorld.x : player.x + Math.cos(player.face) * range,
     y = mouseWorld.known ? mouseWorld.y : player.y + Math.sin(player.face) * range;
-  const d = Math.hypot(x - player.x, y - player.y) || 1,
-    k = Math.min(1, range / d);
-  x = player.x + (x - player.x) * k;
-  y = player.y + (y - player.y) * k;
-  return pocketAt(x, y) === pocketAt(player.x, player.y) ? { x, y } : { x: player.x, y: player.y };
+  const dx = x - player.x,
+    dy = y - player.y;
+  let k = Math.min(1, range / (Math.hypot(dx, dy) || 1));
+  const at = (t) => groundPoint(player.x + dx * t, player.y + dy * t, player);
+  let target = at(k);
+  if (pocketAt(target.x, target.y) !== pocketAt(player.x, player.y)) return at(0);
+  // A high or low cursor costs reach. Re-sample the supporting ground when shortening the cast.
+  if (spaceDistance(player, target) > range + 0.001) {
+    let lo = 0;
+    for (let j = 0; j < 11; j++) {
+      const mid = (lo + k) / 2;
+      if (spaceDistance(player, at(mid)) > range) k = mid;
+      else lo = mid;
+    }
+    target = at(lo);
+  }
+  return target;
 }
 // The foe closest to the cursor that is within range of the player (Shadowstep; guests run it too).
 export function foeAtCursor(range) {
   if (!mouseWorld.known) return null;
-  return foesNear(mouseWorld.x, mouseWorld.y, 170, false).find((t) => Math.hypot(t.x - player.x, t.y - player.y) < range) || null;
+  return (
+    foesNear(mouseWorld.x, mouseWorld.y, 170, false, player, 'spell').find(
+      (t) => spaceDistance(player, t) < range && canReach(player, t),
+    ) || null
+  );
 }
-export function shoot(angle, speed, extra) {
-  const reach = 18;
+// Combat and rendering use the same vertical ray. Past the aimed point the bolt travels level.
+export function shotHeight(p) {
+  const z = p.z ?? heightOf(p);
+  if (!p.slope) return z;
+  const { rise, run, life } = p.slope;
+  return z + rise * Math.min(1, Math.max(0, ((life - p.life) * Math.hypot(p.vx, p.vy)) / run));
+}
+export function shoot(angle, speed, extra, cursor = mouseWorld) {
+  const reach = 18,
+    dx = Math.cos(angle),
+    dy = Math.sin(angle),
+    z = heightOf(player);
   const shot = spawnHazard({
     pid: curSlot.id,
-    x: player.x + Math.cos(angle) * reach,
-    y: player.y + Math.sin(angle) * reach,
-    vx: Math.cos(angle) * speed,
-    vy: Math.sin(angle) * speed,
+    x: player.x + dx * reach,
+    y: player.y + dy * reach,
+    vx: dx * speed,
+    vy: dy * speed,
+    z,
+    surfaceId: player.surfaceId || '',
     origin: player.classId || 'warrior',
     ...extra,
   });
-  // Keep launch and aim heights after the caster moves. The renderer alone uses
-  // them. Host and guests already share the shot's lifetime and XY trajectory.
-  if (player.z > 0) shot.z = player.z;
-  if (player.surfaceId && mouseWorld.known) {
-    const rise = supportAt(mouseWorld.x, mouseWorld.y, player) - (shot.z || 0);
-    const distance = Math.hypot(mouseWorld.x - player.x, mouseWorld.y - player.y);
-    if (rise && distance > reach + 1) shot.slope = { rise, run: distance - reach, life: shot.life };
+  // The first eighteen units of a shot must also clear railings, walls and cliff faces.
+  if (traceShot(shot, player.x, player.y, z)) return;
+  const reachXY = reach + shot.life * speed;
+  const distance = cursor.known ? Math.min(reachXY, Math.hypot(cursor.x - player.x, cursor.y - player.y)) : reachXY;
+  if (distance > reach + 1) {
+    // Fan shots each aim along their own ray. Do not use the centre arrow's target height for every knife.
+    const target = groundPoint(player.x + dx * distance, player.y + dy * distance, player),
+      rise = target.z - z,
+      run = distance - reach;
+    if (rise) {
+      shot.life *= run / Math.hypot(run, rise);
+      shot.slope = { rise, run, life: shot.life };
+    }
   }
   projectiles.push(shot);
 }
 // Short-lived visual (rings, arcs, beams), drawn by render/abilities.js.
 export function flashFx(style, x, y, radius, duration, extra) {
   const fx = { style, x, y, radius, duration, age: 0, ...extra };
-  const z = supportAt(x, y, player);
+  const z = extra?.z ?? groundPoint(x, y, player).z;
   if (z) fx.z = z;
   if (style === 'fork') {
-    const end = supportAt(x + fx.dx, y + fx.dy, player);
+    const end = extra?.endZ ?? groundPoint(x + fx.dx, y + fx.dy, player).z;
     if (end) fx.endZ = end;
   }
   frostNovaFx.push(fx);

@@ -1,5 +1,6 @@
 // Blood God Amathis: altar, phases, mirrors, beam, eclipse, rewards.
-import { spawnHazard } from '../combat/hazards.js';
+import { canReach, spaceDistance } from '../combat/altitude.js';
+import { groundWave, enemyShot, spawnHazard } from '../combat/hazards.js';
 import { BOSS_DAMAGE, BOSS_SHOT_SPEED, world } from '../core/constants.js';
 import {
   addDamageNumber,
@@ -118,7 +119,11 @@ function bloodVolley(e, n, speed, damage, aim = 0, spread = Math.PI * 2) {
   for (let i = 0; i < n; i++) {
     const a = aim + (n === 1 ? 0 : (i / (spread === Math.PI * 2 ? n : Math.max(1, n - 1)) - 0.5) * spread);
     enemyShots.push(
-      spawnHazard({ x: e.x, y: e.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life: 2.7, r: 7, damage, blood: true }),
+      enemyShot(
+        { x: e.x, y: e.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life: 2.7, r: 7, damage, blood: true },
+        e,
+        player,
+      ),
     );
   }
 }
@@ -130,7 +135,7 @@ export function bloodPredict(t) {
 export function bloodchainStrike(origin, target, damage, skillIndex = 0) {
   if (!player.bloodWeapon || !target) return;
   const taken = new Set([target]);
-  let from = { x: target.x, y: target.y },
+  let from = target,
     dmg = damage * 0.72,
     current = null;
   for (let hop = 0; hop < 4; hop++) {
@@ -138,8 +143,8 @@ export function bloodchainStrike(origin, target, damage, skillIndex = 0) {
       bestD = 235;
     for (const c of enemies) {
       if (c.hp <= 0 || taken.has(c)) continue;
-      const dd = Math.hypot(c.x - from.x, c.y - from.y);
-      if (dd < bestD) {
+      const dd = spaceDistance(c, from);
+      if (dd < bestD && canReach(from, c)) {
         bestD = dd;
         best = c;
       }
@@ -152,7 +157,7 @@ export function bloodchainStrike(origin, target, damage, skillIndex = 0) {
     current.hit = 0.16;
     if (current.hp <= 0) defeatEnemy(current);
     burst(current.x, current.y, '#ff4767', 5);
-    from = { x: current.x, y: current.y };
+    from = current;
     dmg *= 0.76;
   }
 }
@@ -363,7 +368,7 @@ export function updateBloodEntity(e, dt) {
     e.x = clamp(e.x + (dx / d) * speed * dt, 35, world.w - 35);
     e.y = clamp(e.y + (dy / d) * speed * dt, 35, world.h - 35);
   }
-  if (e.grace <= 0 && d < e.r + player.r + 9)
+  if (e.grace <= 0 && spaceDistance(e, player) < e.r + player.r + 9 && canReach(e, player, 'melee'))
     bloodHurt((mirror ? 13 + ph * 2 : 30 + ph * 4) * BOSS_DAMAGE, 'AMATHIS · BLOOD DRAIN');
   if (mirror && e.grace <= 0) {
     e.attackIn -= dt;
@@ -438,7 +443,8 @@ export function tickBloodMarks(dt) {
     if (m.left <= 0 && !m.hit) {
       m.hit = true;
       forEachHittable(() => {
-        if (Math.hypot(player.x - m.x, player.y - m.y) < m.r + player.r) bloodHurt(m.damage, 'BLOOD RUPTURE');
+        if (Math.hypot(player.x - m.x, player.y - m.y) < m.r + player.r && canReach(m, player, 'area'))
+          bloodHurt(m.damage, 'BLOOD RUPTURE');
       });
     }
     if (m.left < -0.28) blood.marks.splice(i, 1);
@@ -447,7 +453,7 @@ export function tickBloodMarks(dt) {
 export function beamHitCheck(b) {
   forEachHittable(() => {
     for (const l of beamSegments(b))
-      if (segmentHitsCircle(...l, player.x, player.y, player.r + 13)) {
+      if (segmentHitsCircle(...l, player.x, player.y, player.r + 13) && canReach(blood.entity, player, 'spell')) {
         bloodHurt((23 + blood.phase * 4) * BOSS_DAMAGE, 'AMATHIS · FRACTURED RAY');
         break;
       }
@@ -472,7 +478,8 @@ export function tickEclipse(dt) {
           if (
             Math.abs(d - r) < 23 + player.r &&
             Math.cos(ang - a) < Math.cos(0.55) &&
-            Math.cos(ang - a - Math.PI) < Math.cos(0.55)
+            Math.cos(ang - a - Math.PI) < Math.cos(0.55) &&
+            groundWave(q, player)
           )
             bloodHurt((36 + blood.phase * 3) * BOSS_DAMAGE, 'BLOOD ECLIPSE');
         }

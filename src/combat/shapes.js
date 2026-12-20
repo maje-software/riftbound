@@ -1,6 +1,7 @@
 // Warning shapes on the ground that hit a moment later: circles, rings, cones, lines, sweeping beams, waves. Used by elite
 // enemies (enemies/elites.js) and the Cleansing Maw (encounters/maw.js). Drawn by render/shapes.js.
-import { hitOnce, spawnHazard } from './hazards.js';
+import { canReach } from './altitude.js';
+import { groundWave, hitOnce, spawnHazard } from './hazards.js';
 import { forEachHittable } from '../core/party.js';
 import { player } from '../core/state.js';
 import { hurtPlayer } from '../player/damage.js';
@@ -70,6 +71,13 @@ export function tickShapes(dt) {
     if (at < 0 || (!lasting && at > FLASH) || (lasting && at > shapeLife(s) - s.delay - 0.3) || (!s.damage && !s.share)) continue;
     forEachHittable(() => {
       if ((player.inv > 0 && !s.pierce) || !touches(s, player.x, player.y, player.r)) return;
+      // Keep the painted XY footprint intact. Test the supporting floor and cover before spending a hit.
+      if (
+        s.kind === 'wave'
+          ? !groundWave(s, player)
+          : !canReach(s, player, s.kind === 'beam' || s.kind === 'line' ? 'spell' : 'area')
+      )
+        return;
       if (s.kind !== 'beam' && s.kind !== 'pool' && !hitOnce(s)) return;
       if (s.pierce && player.inv > 0.3) return;
       hurtPlayer(s.damage + s.share * player.max, s.kind === 'pool' ? 0.45 : 0.6, s.shake ?? 9, s.label || null);

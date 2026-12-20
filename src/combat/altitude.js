@@ -1,0 +1,58 @@
+// Shared host and client rules for reach, terrain cover, the Skybreak span and projectile travel.
+import { pocketAt } from '../core/constants.js';
+import { layerOf } from '../world/layers.js';
+import { onSpine } from '../world/gloam.js';
+import { contains, inTrialBounds, surfaceAt, surfaceZ, surfaces, walls, terrainZ } from '../world/elevation.js';
+
+const deck = surfaces.find((s) => s.kind === 'bridge');
+const EYE = 26;
+export function heightOf(a) {
+  if (Number.isFinite(a.z)) return a.z;
+  return surfaceZ(surfaceAt(a.x, a.y, a.surfaceId), a.x, a.y);
+}
+export function groundPoint(x, y, from) {
+  // Picking a point under an arch from below must always choose the lower path.
+  const onTop = from && (from.surfaceId === 'bridge' || (inTrialBounds(from.x, from.y) && heightOf(from) >= deck.z - 1));
+  const s = surfaceAt(x, y, onTop ? 'bridge' : '');
+  const id = s?.id || (contains(deck, x, y) ? 'strand' : '');
+  return { x, y, z: surfaceZ(s, x, y), surfaceId: id };
+}
+export function spaceDistance(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y, heightOf(a) - heightOf(b));
+}
+function obstructed(x, y, ray) {
+  if (!inTrialBounds(x, y)) return terrainZ(x, y) > ray || onSpine(x, y, 0);
+  // The arch is a slab. A ray below the soffit can pass through its opening.
+  if (contains(deck, x, y) && ray > deck.z - 18 && ray < deck.z + 1) return true;
+  for (const wall of walls) if (ray >= wall.z && ray < wall.z + wall.height && contains(wall, x, y)) return true;
+  return surfaceZ(surfaceAt(x, y), x, y) > ray;
+}
+function covered(x, y, z, tx, ty, tz, clearance) {
+  const dx = tx - x,
+    dy = ty - y,
+    dz = tz - z;
+  // Steep shots need samples in Z even at a fixed X/Y. Include the end point on every tick.
+  const n = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz)) / 9);
+  if (!Number.isFinite(n) || n > 2048) return true;
+  for (let i = 1; i <= n; i++) {
+    const t = i / n;
+    if (obstructed(x + dx * t, y + dy * t, z + clearance + dz * t)) return true;
+  }
+  return false;
+}
+export function canReach(a, b, mode = 'spell') {
+  if (layerOf(a.y) !== layerOf(b.y) || pocketAt(a.x, a.y) !== pocketAt(b.x, b.y)) return false;
+  const za = heightOf(a),
+    zb = heightOf(b);
+  if (!Number.isFinite(za + zb)) return false;
+  // A short weapon can strike up stairs. A ground effect can cross rolling ground, but cannot jump a cliff.
+  if (mode === 'melee' && Math.abs(za - zb) > 32) return false;
+  const clearance = mode === 'area' ? 15 : mode === 'melee' ? 19 : EYE;
+  return !covered(a.x, a.y, za, b.x, b.y, zb, clearance);
+}
+export function closeEnough(a, b, range, mode = 'melee') {
+  return Math.abs(a.x - b.x) < range && Math.abs(a.y - b.y) < range && spaceDistance(a, b) < range && canReach(a, b, mode);
+}
+export function traceShot(p, fromX, fromY, fromZ) {
+  return covered(fromX, fromY, fromZ, p.x, p.y, p.z, EYE);
+}

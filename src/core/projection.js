@@ -1,5 +1,5 @@
 // Canvas world projection. The game already applies zoom and camera translation to the world drawing context.
-import { contains, surfaces, surfaceAt, surfaceZ, isDeck, inTrialBounds } from '../world/elevation.js';
+import { contains, surfaces, surfaceAt, surfaceZ, isDeck, inTrialBounds, terrainZ, ledgeAt } from '../world/elevation.js';
 export const project = (x, y, z = 0) => ({ x, y: y - z });
 export function worldToScreen(x, y, z = 0, cam = { x: 0, y: 0 }, zoom = 1) {
   const p = project(x, y, z);
@@ -7,13 +7,25 @@ export function worldToScreen(x, y, z = 0, cam = { x: 0, y: 0 }, zoom = 1) {
 }
 // Sample after XY interpolation, without ever writing the projected position to simulation state.
 export function supportHeight(a) {
-  if (!inTrialBounds(a.x, a.y)) return 0;
+  if (!inTrialBounds(a.x, a.y)) return terrainZ(a.x, a.y);
   return surfaceZ(surfaceAt(a.x, a.y, a.surfaceId), a.x, a.y);
 }
 // The input here has already been converted from CSS pixels to the camera's world plane.
 // In overlapping regions the lower path remains selectable from below, even through the deck.
 export function pickGround(x, y, a) {
-  if (!inTrialBounds(x, y, 150)) return { x, y };
+  if (!inTrialBounds(x, y, 150) || x < 34050) {
+    // A fixed point inverts v = y - ground(x,y). Grades stay below .45.
+    // A tower is discontinuous. Prefer its level roof when aiming from the roof.
+    const crown = a && ledgeAt(a.x, a.y);
+    if (crown && ledgeAt(x, y + crown.z) === crown) return { x, y: y + crown.z };
+    let v = y;
+    for (let i = 0; i < 10; i++) {
+      const next = y + terrainZ(x, v);
+      if (Math.abs(next - v) < 0.002) return { x, y: next };
+      v = next;
+    }
+    return { x, y: v };
+  }
   for (const s of surfaces) {
     if (x < s.x || x > s.x + s.w || y < s.y - s.z || y > s.y + s.h) continue;
     if (isDeck(s.id) && !(a?.z > 0)) continue;

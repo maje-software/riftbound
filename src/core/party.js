@@ -1,4 +1,5 @@
 // Which player does this concern: nearest/alive/hittable players, fight participants, party scaling.
+import { spaceDistance } from '../combat/altitude.js';
 import { PARTICIPANT_RANGE, pocketAt } from './constants.js';
 import { simRng } from './seed.js';
 import { asPlayer, localSlot, slotById, slots } from './state.js';
@@ -28,7 +29,7 @@ export function nearestAlive(o) {
   let best = a[0],
     bd = Infinity;
   for (const s of a) {
-    const d = Math.hypot(s.avatar.x - o.x, s.avatar.y - o.y);
+    const d = spaceDistance(s.avatar, o);
     if (d < bd) {
       bd = d;
       best = s;
@@ -44,7 +45,7 @@ export function pickAlive(filter = () => true) {
 function participants(center) {
   const a = alivePlayers();
   if (!center || a.length <= 1) return a;
-  return a.filter((s) => Math.hypot(s.avatar.x - center.x, s.avatar.y - center.y) < PARTICIPANT_RANGE);
+  return a.filter((s) => spaceDistance(s.avatar, center) < PARTICIPANT_RANGE);
 }
 // Co-op scaling for boss and arena health: x1 solo, x1.75 for two players, x2.5 for three...
 export function partyScale(center) {

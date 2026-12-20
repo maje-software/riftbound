@@ -6,7 +6,7 @@ import { worldBloodAmount } from '../encounters/blood.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { roadLanterns, roads } from '../world/city.js';
 import { regionWeights } from '../world/regions.js';
-import { bridges, rivers } from '../world/rivers.js';
+import { bridges, rivers, inWater } from '../world/rivers.js';
 
 // Per region (order of world/regions.js): bank, shallow water, deep water, glint.
 const WATER = [
@@ -159,7 +159,184 @@ export function paintRivers(g) {
   g.restore();
 }
 
+// Fine marks follow the actual road and river tangents. Draw once per ground-cache rebuild, above the low-res terrain.
+function ripple(g, x, y, dx, dy, width, bend, color, opacity) {
+  g.globalAlpha = opacity;
+  g.fillStyle = color;
+  g.beginPath();
+  g.moveTo(x - dx, y - dy);
+  g.quadraticCurveTo(x - dy * bend, y + dx * bend, x + dx, y + dy);
+  const curve = bend + width / (Math.hypot(dx, dy) || 1);
+  g.quadraticCurveTo(x - dy * curve, y + dx * curve, x - dx, y - dy);
+  g.fill();
+}
+function pebble(g, x, y, r, shadow, face, rim) {
+  g.fillStyle = '#050d205a';
+  g.beginPath();
+  g.ellipse(x + r * 0.25, y + r * 0.3, r * 1.2, r * 0.55, -0.16, 0, 6.29);
+  g.fill();
+  g.fillStyle = shadow;
+  g.beginPath();
+  g.moveTo(x - r, y);
+  g.lineTo(x - r * 0.42, y - r * 0.64);
+  g.lineTo(x + r * 0.5, y - r * 0.56);
+  g.lineTo(x + r, y);
+  g.lineTo(x + r * 0.22, y + r * 0.52);
+  g.lineTo(x - r * 0.8, y + r * 0.38);
+  g.fill();
+  ripple(g, x, y - r * 0.3, r * 0.9, -r * 0.15, r * 0.96, -0.65, face, 1);
+  ripple(g, x - r * 0.32, y - r * 0.4, r * 0.54, -r * 0.2, r * 0.42, -0.42, rim, 1);
+}
+function towpath(g, p, w, seed, alpha = 1) {
+  const { x, y, dx, dy } = p;
+  let k = 0;
+  const rand = () => hash2(seed, ++k);
+  g.save();
+  g.translate(x, y);
+  g.transform(dx, dy, -dy, dx, 0, 0);
+  for (const side of [-1, 1]) {
+    const u = side * (w * 0.39 + 4 * Math.sin(seed * 0.28) + rand() * 3);
+    ripple(g, 0, u, 34, rand() * 3, 20, 0, '#efd297', 0.21 * alpha);
+    ripple(g, 0, u - 6, 20 + rand() * 10, rand() * 2, 6, 0.1, '#482f21', 0.3 * alpha);
+    for (let i = 0; i < 5; i++) {
+      const a = rand() * 30 - 15,
+        b = side * w * (rand() * 0.86 + 0.22);
+      ripple(g, a, b, 2 + rand() * 6, rand() * 2 - 1, 1 + rand() * 5, 0.28, rand() < 0.6 ? '#f9e6ba' : '#251414', 0.47 * alpha);
+      if (i === 1 && rand() < 0.48) {
+        g.globalAlpha = alpha;
+        pebble(g, a, side * w * (0.7 + rand() * 0.4), 2 + rand() * 5, '#483835', '#b1987d', '#f3dca3');
+      }
+    }
+  }
+  g.restore();
+}
+function waterside(g, p, seed, side) {
+  let i = 0;
+  const { dx, dy, w } = p,
+    rand = () => hash2(seed + side * 1453, ++i);
+  const [bank, shallow, deep, glint] = p.colors;
+  const hot = deep[0] > deep[1] * 1.25,
+    ice = bank[2] > 155;
+  const shore = w - 2 + Math.sin(seed * 0.58) * 4;
+  const x = p.x - dy * side * shore,
+    y = p.y + dx * side * shore;
+  // Tint the shallows and leave streaks inside the channel, even where a tributary meets the river.
+  const crest = rgb(glint),
+    trough = rgb(deep);
+  for (let j = 0; j < 7; j++) {
+    const lane = side * w * rand(),
+      len = rand() * 22 + 7;
+    const a = p.x - dy * lane,
+      b = p.y + dx * lane;
+    ripple(g, a, b, len * dx, len * dy, rand() * 7 + 1, 0.26, rand() < 0.52 ? crest : trough, 0.07 + rand() * 0.18);
+  }
+  if (inWater(x - dy * side * 12, y + dx * side * 12)) return;
+  g.save();
+  g.translate(x, y);
+  g.transform(dx, dy, -dy * side, dx * side, 0, 0);
+  const foam = rgb(between(shallow, glint, 0.52));
+  ripple(g, 0, -14, 42, -3, 33, rand() * 0.3, foam, 0.39);
+  ripple(g, 0, -6, 24, 0, 7 + rand() * 4, rand() * 0.45, crest, 0.46);
+  ripple(g, 0, 12, 35, rand() * 6, 16, -0.4, rgb(bank, 1.36), 0.65);
+  for (let j = 0; j < 6; j++) {
+    const a = rand() * 35 - 16,
+      b = -rand() * 14;
+    ripple(g, a, b, rand() * 6 + 1, 1, rand() * 5, 0.04, crest, 0.72);
+  }
+  g.restore();
+  const light = rgb(between(bank, glint, 0.49)),
+    dark = rgb(bank, 0.71),
+    mid = rgb(between(bank, glint, 0.24));
+  const cluster = rand();
+  if (cluster < 0.47) {
+    const count = 1 + Math.floor(rand() * 4);
+    for (let k = 0; k < count; k++) {
+      const along = rand() * 27 - 11,
+        across = (rand() * 26 - 8) * side,
+        r = (4 + rand() * 10) / (1 + k * 0.53);
+      g.globalAlpha = 1;
+      pebble(g, x + dx * along - dy * across, y + dy * along + dx * across, r, dark, mid, light);
+    }
+  } else if (cluster < 0.78 && !hot && !ice) {
+    // Rushes grow out of the silt, straight up irrespective of river direction.
+    const a = x - dy * side * 13,
+      b = y + dx * side * 13;
+    for (let k = 0; k < 11; k++) {
+      const dx = rand() * 20 - 9,
+        h = 9 + rand() * 19;
+      g.fillStyle = ['#173f36', '#407747', '#9aaa54'][k % 3];
+      g.globalAlpha = 0.84;
+      g.beginPath();
+      g.moveTo(a + dx - 2, b);
+      g.quadraticCurveTo(a + dx, b - h * 0.68, a + dx * 2, b - h);
+      g.lineTo(a + dx + 2, b);
+      g.fill();
+    }
+  }
+}
+export function embankments(g, x, y, w, h) {
+  const nearby = (p, pad = 190) => p.x > x - pad && p.x < x + w + pad && p.y > y - pad && p.y < y + h + pad;
+  g.save();
+  for (const road of roads)
+    for (const [i, p] of road.points.entries()) if (nearby(p) && !inWater(p.x, p.y, 24)) towpath(g, p, road.w, i);
+  // Worn, tapering approaches make crossings readable in wild country far from the road network.
+  for (const b of bridges)
+    if (nearby(b, b.long + 205))
+      for (const side of [-1, 1]) {
+        const dx = b.ax * side,
+          dy = b.ay * side;
+        for (let j = 0; j < 6; j++) {
+          const dist = b.long + 27 * j - 8,
+            a = b.x + dist * dx,
+            v = b.y + dist * dy;
+          if (inWater(a, v)) break;
+          g.save();
+          g.translate(a, v);
+          g.transform(dx, dy, -dy, dx, 0, 0);
+          for (let i = 0; i < 4; i++) {
+            const half = 47 - i * 6 + Math.cos(i * 2 + j) * 5;
+            ripple(g, 0, -half, 59, Math.sin(j) * 7, 4 * half, 0, '#b79768', 0.093 - j * 0.015);
+          }
+          g.restore();
+          towpath(g, { x: a, y: v, dx, dy }, 38, j, 1 - j * 0.16);
+        }
+      }
+  for (const { points } of rivers)
+    for (const [i, p] of points.entries())
+      if (nearby(p) && p.colors) {
+        waterside(g, p, i, 1);
+        waterside(g, p, i, -1);
+      }
+  g.restore();
+}
+
 const visible = (x, y, pad) => x > cam.x - pad && x < cam.x + W + pad && y > cam.y - pad && y < cam.y + H + pad;
+// Two ribbons of meltwater and molten rock braid through the mixing zone.
+// Endpoints are shared between consecutive samples, keeping the flow continuous on bends.
+function confluence(a, b, i, t) {
+  for (const side of [-1, 1]) {
+    const point = (p, j) => {
+      const phase = j * 0.235 - t * 1.18;
+      const offset = p.w * (side * 0.32 * Math.sin(phase) + 0.085 * Math.cos(phase * 2.8));
+      const fade = Math.max(0, Math.min(1, (p.y - 9570) / 380, (12130 - p.y) / 390));
+      const width = fade * (14 + 6 * Math.sin(phase * 0.72 + side * 0.9));
+      return { x: p.x - p.dy * offset, y: p.y + p.dx * offset, dx: -p.dy * width, dy: p.dx * width };
+    };
+    const u = point(a, i),
+      v = point(b, i + 1);
+    for (const band of [1.35, 0.71, 0.24]) {
+      ctx.fillStyle = side === 1 ? (band === 0.24 ? '#fff5b4' : '#ff682d') : band === 0.24 ? '#d2ffff' : '#38ccea';
+      ctx.globalAlpha = band > 1 ? 0.21 : band > 0.4 ? 0.48 : 0.74;
+      ctx.beginPath();
+      ctx.moveTo(u.x - u.dx * band, u.y - u.dy * band);
+      ctx.lineTo(u.x + u.dx * band, u.y + u.dy * band);
+      ctx.lineTo(v.x + v.dx * band, v.y + v.dy * band);
+      ctx.lineTo(v.x - v.dx * band, v.y - v.dy * band);
+      ctx.fill();
+    }
+  }
+}
+
 // Glints that drift downstream.
 function drawFlow() {
   const t = state.time,
@@ -178,17 +355,7 @@ function drawFlow() {
         long = 9 + hash2(i, 53) * 13;
       if (a.x < 12400 && a.y > 9570 && a.y < 12130) {
         ctx.save();
-        ctx.globalAlpha = 0.64;
-        ctx.lineWidth = 3.8;
-        for (const sign of [1, -1]) {
-          ctx.strokeStyle = sign === 1 ? '#ff984f' : '#66deef';
-          ctx.beginPath();
-          for (let j = 0; j < 16; j++) {
-            const swirl = sign * a.w * 0.28 * Math.sin(i * 0.19 + t + j * 0.26);
-            ctx.lineTo(a.x + j * a.dx * 9 - a.dy * swirl, a.y + j * a.dy * 9 + a.dx * swirl);
-          }
-          ctx.stroke();
-        }
+        confluence(a, b, i, t);
         if (i % 3 === 0) {
           ctx.globalAlpha = 0.19 * (1 - life);
           ctx.fillStyle = '#eee2c7';
@@ -233,7 +400,16 @@ function drawBridge(b) {
     ctx.fillRect(x + 1, -wide + uneven, 2, wide * 2);
     if (stone) {
       ctx.fillStyle = beam;
-      for (let y = -wide + 28 - (i % 2) * 14; y < wide; y += 28) ctx.fillRect(x, y, step, 2);
+      for (let y = -wide + 28 - (i % 2) * 14; y < wide; y += 28) ctx.fillRect(x, y, Math.min(step, long - x), 2);
+    } else if (x + step < long) {
+      ctx.fillStyle = '#401f1666';
+      ctx.fillRect(x + 6, -wide + 9 + hash2(i, 65) * 32, 1, 25 + hash2(i, 66) * 32);
+      for (const y of [-wide + 11, wide - 14]) {
+        ctx.fillStyle = beam;
+        ctx.fillRect(x + 4, y, 4, 4);
+        ctx.fillStyle = '#e6c992';
+        ctx.fillRect(x + 4, y, 2, 1);
+      }
     }
   }
   for (const side of [-1, 1]) {

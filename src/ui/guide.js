@@ -64,8 +64,12 @@ function spentAt(id) {
 const article = (title, text, extra = '') => `<article><div><b>${title}</b><p>${text}</p></div>${extra}</article>`;
 const PAGES = {
   frostfall: [
-    'Skybreak',
+    'Highlands',
     () =>
+      article(
+        'Fighting on slopes',
+        'Hover over an enemy to see the distance, the difference in height and whether terrain cuts off your shot. Move onto the shoulder of a ridge to fire over it. The minimap shows ground height unless you have a pin. Steep shots use more range. To fight in melee across a drop, get within 3.2 metres of the other fighter’s height. Keep healers on your side of the crest.',
+      ) +
       article(
         'Skybreak Isle',
         'Cross the causeway east of Foxholt or find Skybreak Isle in the atlas. Walk east up the turquoise ramp, across the bridge and down the south stairs. Follow the green track north under the arch. The red scree is too steep. The gentler western hill is a second way up.',

@@ -1,6 +1,7 @@
 // Expeditions at the three frontier sites, and Starfall.
+import { canReach, spaceDistance } from '../combat/altitude.js';
 import { isTrial } from '../world/elevation.js';
-import { hitOnce, spawnHazard } from '../combat/hazards.js';
+import { enemyShot, hitOnce, spawnHazard } from '../combat/hazards.js';
 import { far, pocketAt, world } from '../core/constants.js';
 import { burst, gameSfx, toast } from '../core/events.js';
 import { clamp } from '../core/math.js';
@@ -176,7 +177,7 @@ export function updateFrontierMob(e, dt) {
   const s = frontierSites.find((s) => s.id === e.site),
     dx = player.x - e.x,
     dy = player.y - e.y,
-    d = Math.hypot(dx, dy) || 1,
+    d = spaceDistance(e, player) || 1,
     a = Math.atan2(dy, dx),
     ranged = e.site === 'glass';
   if (e.wild && d > 500) {
@@ -201,31 +202,37 @@ export function updateFrontierMob(e, dt) {
           const t = e.aim + j * 0.22;
           if (enemyShots.length < 150)
             enemyShots.push(
-              spawnHazard({
-                x: e.x,
-                y: e.y,
-                vx: Math.cos(t) * 280,
-                vy: Math.sin(t) * 280,
-                life: 2.2,
-                r: 8,
-                damage: e.damage,
-                frontierShot: true,
-              }),
+              enemyShot(
+                {
+                  x: e.x,
+                  y: e.y,
+                  vx: Math.cos(t) * 280,
+                  vy: Math.sin(t) * 280,
+                  life: 2.2,
+                  r: 8,
+                  damage: e.damage,
+                  frontierShot: true,
+                },
+                e,
+                player,
+              ),
             );
         }
-      } else if (d < (e.site === 'cinder' ? 110 : 68) && player.inv <= 0) hurtPlayer(e.damage, 0.64, 8, s.mob);
+      } else if (d < (e.site === 'cinder' ? 110 : 68) && player.inv <= 0 && canReach(e, player, 'melee'))
+        hurtPlayer(e.damage, 0.64, 8, s.mob);
       e.attackIn = 1.6;
       burst(e.x, e.y, s.color, 8);
     }
     return;
   }
-  const desired = ranged ? 240 : 48,
-    step = e.speed * dt * (e.slow > 0 ? 0.48 : 1) * (d < desired && ranged ? -0.65 : 1);
-  if (d > desired || (ranged && d < 175)) {
+  const firingLane = ranged && (d > 520 || canReach(e, player, 'shot')),
+    desired = firingLane ? 240 : 48,
+    step = e.speed * dt * (e.slow > 0 ? 0.48 : 1) * (d < desired && firingLane ? -0.65 : 1);
+  if (d > desired || (firingLane && d < 175)) {
     const ang = a + Math.sin(state.time * 2 + e.seed) * 0.23;
     moveEntity(e, Math.cos(ang) * step, Math.sin(ang) * step);
   }
-  if (e.attackIn <= 0 && d < (ranged ? 520 : e.site === 'cinder' ? 104 : 65)) {
+  if (e.attackIn <= 0 && (!ranged || firingLane) && d < (ranged ? 520 : e.site === 'cinder' ? 104 : 65)) {
     e.windup = 0.65;
     e.aim = a;
   }
@@ -236,7 +243,12 @@ export function tickFrontierHazards(dt) {
     h.age += dt;
     if (h.age >= 1.1 && h.age < 1.6) {
       forEachHittable(() => {
-        if (player.inv <= 0 && Math.hypot(player.x - h.x, player.y - h.y) < h.r + player.r && hitOnce(h))
+        if (
+          player.inv <= 0 &&
+          Math.hypot(player.x - h.x, player.y - h.y) < h.r + player.r &&
+          canReach(h, player, 'area') &&
+          hitOnce(h)
+        )
           hurtPlayer(h.damage, 0.65, 10, 'FRONTIER RUPTURE');
       });
       h.hit = true;

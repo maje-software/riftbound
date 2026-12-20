@@ -1,6 +1,7 @@
 // The Black Death: endless arena waves.
+import { canReach, spaceDistance } from '../combat/altitude.js';
 import { awardChoice } from './boons.js';
-import { spawnHazard } from '../combat/hazards.js';
+import { enemyShot } from '../combat/hazards.js';
 import { burst, gameSfx, shakeAtLeast, toast } from '../core/events.js';
 import { asNearest, forEachParticipant, nearestAlive, partyScale } from '../core/party.js';
 import { simRng } from '../core/seed.js';
@@ -126,7 +127,7 @@ export function updateArenaMob(e, dt) {
   }
   const dx = player.x - e.x,
     dy = player.y - e.y,
-    d = Math.hypot(dx, dy) || 1,
+    d = spaceDistance(e, player) || 1,
     a = Math.atan2(dy, dx),
     type = e.arenaType,
     s = e.speed * (e.slow > 0 ? 0.48 : 1);
@@ -141,20 +142,24 @@ export function updateArenaMob(e, dt) {
           for (let j = -1; j <= 1; j++) {
             const q = dir + j * 0.2;
             enemyShots.push(
-              spawnHazard({
-                x: e.x,
-                y: e.y,
-                vx: Math.cos(q) * 245,
-                vy: Math.sin(q) * 245,
-                r: 7,
-                life: 2.5,
-                damage: e.damage,
-                arenaShot: true,
-              }),
+              enemyShot(
+                {
+                  x: e.x,
+                  y: e.y,
+                  vx: Math.cos(q) * 245,
+                  vy: Math.sin(q) * 245,
+                  r: 7,
+                  life: 2.5,
+                  damage: e.damage,
+                  arenaShot: true,
+                },
+                e,
+                player,
+              ),
             );
           }
         }
-      } else if (d < (type === 3 ? 112 : e.r + player.r + 20)) {
+      } else if (d < (type === 3 ? 112 : e.r + player.r + 20) && canReach(e, player, type === 3 ? 'area' : 'melee')) {
         bloodHurt(e.damage, 'BLACK DEATH · ' + arenaTypes[type].kind.toUpperCase());
       }
       if (type === 3) {

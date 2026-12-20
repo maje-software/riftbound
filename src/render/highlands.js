@@ -1,4 +1,5 @@
 // Region-specific mountain faces and trees. Cached, deterministic art, independent of the simulation and map generator.
+import { hash2 } from '../core/math.js';
 import { regionAt } from '../world/regions.js';
 const stone = {
   pine: ['#192634', '#28384a', '#475261', '#777971', '#b2a47b', '#5c8a55', '#a9c564'],
@@ -55,255 +56,224 @@ function summit(kind, n) {
   const [ink, dusk, dark, face, lit, mid, bright] = stone[kind],
     { fill, trail, oval } = brush(g);
   let i = 0;
-  const random = () => 0.5 + 0.5 * Math.sin((n + 2) * 289.3 + ++i * 738.21);
+  const random = () => hash2(192 + n, ++i);
   g.lineJoin = 'round';
-  oval('#060c2380', 12, 19, 124, 65, 0.13);
-  function peak(x, y, w, h, type) {
+  // An uneven apron joins overlapping summits, with shaded scree collecting on the lee side.
+  oval('#060c2344', 9, 21, 123, 63, 0.13);
+  oval('#060c2360', 3, 14, 109, 59, 0.03);
+  const gradient = (a, b, y1, y2) => {
+    const ramp = g.createLinearGradient(0, y1, 14, y2);
+    ramp.addColorStop(0, a);
+    ramp.addColorStop(1, b);
+    return ramp;
+  };
+  function peak(x, y, w, h, lean, table) {
     g.save();
     g.translate(x, y);
     g.scale(w / 100, h / 150);
-    const tip = -16 + random() * 32,
-      flat = type === 'flat' ? 32 : type === 'tooth' ? 4 : 12;
-    const slope = -75 - random() * 23,
-      toe = 12 + random() * 13;
-    fill(
-      ink,
-      -114,
-      -15,
-      -87,
-      slope + 34,
-      -72,
-      slope + 32,
-      -62,
-      slope + 6,
-      tip - flat,
-      -150,
-      tip + flat,
-      -153,
-      59,
-      slope - 5,
-      69,
-      slope + 14,
-      77,
-      slope + 14,
-      108,
-      -7,
-      76,
-      12,
-      15,
-      toe,
+    // Asymmetric shoulders, stepped scarps and a summit which may be a blade, a broken crag or a plateau.
+    const tip = lean,
+      top = table,
+      ledge = -(57 + random() * 37),
+      lip = -(58 + random() * 39);
+    const shoulder = tip + top + (92 - tip - top) * 0.56;
+    const crest = [
+      -104,
+      -5,
+      -89,
+      ledge * 0.58,
+      -77,
+      ledge * 0.64,
       -65,
-      15,
-    );
-    fill(
-      dark,
-      -107,
-      -16,
-      -85,
-      slope + 40,
-      -69,
-      slope + 37,
-      -59,
-      slope + 9,
-      tip - flat + 2,
-      -146,
-      tip + flat - 2,
-      -148,
-      55,
-      slope - 3,
-      66,
-      slope + 18,
+      ledge,
+      tip - top - (65 + tip - top) * 0.5,
+      ledge - 9,
+      tip - top,
+      -145,
+      tip + top,
+      -150,
+      shoulder,
+      lip,
+      shoulder + 16,
+      lip + 7,
+      85,
+      lip * 0.42,
+      104,
+      -9,
       74,
-      slope + 18,
-      102,
-      -11,
-      74,
-      7,
-      15,
-      toe - 5,
-      -64,
-      10,
-    );
-    fill(
-      dusk,
-      tip,
-      -146,
-      tip + flat - 1,
-      -146,
-      55,
-      slope - 3,
-      63,
-      slope + 18,
-      72,
-      slope + 19,
-      99,
-      -13,
-      60,
-      -27,
-      84,
-      2,
-      34,
-      -16,
+      12,
+      17,
+      19,
+      -42,
       16,
-      13,
-      14,
-      -52,
-      1,
-      -74,
+      -77,
+      11,
+    ];
+    fill(gradient(face, dark, -140, -4), ...crest);
+    g.strokeStyle = ink;
+    g.lineWidth = 5;
+    g.stroke();
+    g.clip();
+    const fork = tip * 0.36 + random() * 24 - 9;
+    fill(
+      gradient(dark, dusk, -140, -10),
+      tip + 3,
+      -154,
+      121,
+      -154,
+      116,
+      27,
+      fork - 18,
+      24,
+      fork + 2,
+      -35,
+      fork - 6,
+      -71,
+      tip + 9,
+      -109,
     );
     fill(
-      face,
-      -100,
-      -23,
+      gradient(lit, face, -148, -63),
+      -89,
+      -29,
+      -85,
+      -170,
+      tip + top,
+      -160,
+      tip - 13,
+      -123,
+      -19,
       -84,
-      slope + 40,
-      -68,
-      slope + 37,
-      -56,
-      slope + 10,
-      tip - flat + 3,
-      -145,
-      tip + flat - 3,
-      -147,
-      tip + 1,
-      -126,
-      5,
-      -79,
-      -10,
-      -87,
-      -30,
-      3,
-      -49,
-      -14,
-      -58,
-      -1,
-      -67,
-      -37,
+      -25,
+      -90,
+      -55,
+      -44,
+      -55,
+      -65,
     );
-    fill(
-      lit,
-      tip - flat + 3,
-      -145,
-      tip + flat - 3,
-      -147,
-      tip - 9,
-      -129,
-      -23,
-      -101,
-      -26,
-      -111,
-      -49,
-      -63,
-      -46,
-      -87,
-      -59,
-      -70,
-      -56,
-      slope + 10,
-    );
-    fill(dark, tip + 4, -121, 20, -92, 24, -76, 40, -66, 58, -21, 34, -59, 26, -54, 10, -85);
-    for (let j = 0; j < 10; j++) {
-      const u = -92 + j * 19,
-        v = -13 + random() * 14,
-        l = (24 + random() * 50) * (1 - Math.abs(u) * 0.0055),
-        x = u * 0.78;
-      fill(u < 0 ? dark : dusk, u - 17, v - 8, x - 4, v - l + 6, x + 4, v - l, u + 13, v, u - 2, v + 9);
-      fill(u < 0 ? lit : face, u - 17, v - 7, x - 4, v - l + 6, x + 4, v - l, u - 8, v - 14);
-      fill(u < 0 ? face : dark, u - 7, v - 12, x + 4, v - l, u - 2, v + 4);
+    // Split the planes into exposed buttresses. Vary the amount of bare rock between cuts.
+    for (const d of [-1, 1]) {
+      for (let j = 0; j < 3; j++) {
+        const u = fork + d * (25 + j * 28 + random() * 14),
+          v = -86 + 19 * j + random() * 17;
+        const crestX = u * 0.61 + tip * 0.48,
+          b = u - d * (10 + random() * 12);
+        fill(d === 1 ? ink + '8b' : dark, crestX, v - 26, u, v + 11, u + d * 17, -6, b, 12, b - d * 12, -17);
+        fill(d === 1 ? face + 'b5' : lit + 'aa', crestX, v - 26, b, -24, b - d * 12, -17, crestX + d * 2, v + 3);
+        fill(d === 1 ? dark : face, b, -24, b + 8, -38, u + 3, -1, u - 14, 5);
+        if (random() < 0.61) continue;
+        const shelfY = v + 7 + random() * 27;
+        fill(dusk + 'ab', crestX - 12, shelfY, crestX + 10, shelfY - 5, crestX + 18, shelfY, crestX - 7, shelfY + 4);
+        fill(lit + '74', crestX - 12, shelfY, crestX + 7, shelfY - 6, crestX + 15, shelfY - 4, crestX + 1, shelfY - 1);
+      }
+    }
+    // Talus striations on each side of the central spine.
+    for (let k = 0; k < 36; k++) {
+      const u = random() * 167 - 80,
+        v = -17 - random() * 113;
+      const shift = (u - tip) * 0.22;
+      fill((u < 0 ? lit : ink) + '41', u, v, u + 1 + random() * 5, v - 4, u + shift, v + random() * 18 + 4);
     }
     if (kind === 'fire') {
-      fill('#591c28', tip - flat - 6, -132, tip - flat, -150, tip + flat, -153, tip + flat + 8, -136);
-      oval(mid, tip, -146, flat - 1, 5);
-      oval(bright, tip, -148, flat * 0.8, 2);
-      trail(mid, 5, tip - 3, -144, -5, -102, -20, -89, -24, -58, -42, -42, -44, -28);
-      trail(bright, 1.6, tip - 2, -144, -5, -102, -20, -89, -24, -58, -42, -42);
+      const fissure = [tip, -148, tip - 4, -122, tip + 4, -101, fork - 10, -89, fork - 3, -72, -20, -53, -34, -21];
+      trail(ink, 12, ...fissure);
+      trail(mid, 7, ...fissure);
+      trail(bright, 2, ...fissure);
+      fill(mid, tip - top - 10, -151, tip + top + 6, -154, tip + top + 18, -134, tip, -127, tip - top - 11, -131);
+      oval(bright, tip, -142, top + 3, 5, -0.09);
     } else {
-      const low = kind === 'ice' ? -69 : -102;
-      fill(
-        mid,
-        tip - flat,
-        -150,
-        tip + flat,
-        -153,
-        55,
-        slope - 5,
-        31,
-        -105,
-        29,
-        low,
-        10,
-        -102,
-        0,
-        low - 11,
-        -17,
-        -113,
-        -27,
-        low - 2,
-        -41,
-        -97,
-        -62,
-        slope + 5,
-      );
-      fill(
-        bright,
-        tip - flat + 2,
-        -148,
-        tip + flat - 1,
-        -150,
-        2,
-        -112,
-        -8,
-        -120,
-        -17,
-        -116,
-        -30,
-        low - 12,
-        -41,
-        -101,
-        -56,
-        slope,
-      );
-      if (kind === 'ice')
-        for (let j = 0; j < 6; j++) {
-          const u = random() * 116 - 58,
-            v = -33 - random() * 30;
-          fill(mid, u - 13, v + 6, u, v - 3, u + 8, v - 2, u + 17, v + 6, u + 1, v + 2, u - 7, v + 10);
-          fill(bright, u - 12, v + 5, u, v - 3, u + 8, v - 2, u + 2, v + 1);
-        }
+      const line = kind === 'ice' ? -91 : kind === 'pine' ? -135 : -124;
+      const cap = [-96, -166, 105, -168];
+      for (let k = 0; k < 13; k++) {
+        const u = tip + 78 - 13 * k,
+          v = line + Math.abs(u - tip) * 0.18 + random() * 14;
+        cap.push(u, v, u - 5, v + (k % 3 === 0 ? 20 : 7) * random());
+      }
+      fill(mid, ...cap);
+      g.save();
+      g.clip();
+      fill(bright, tip - 96, -181, tip + top, -160, tip - 5, -129, tip + 4, -111, tip - 23, -57, -118, -35);
+      for (let j = 0; j < 10; j++) {
+        const u = tip - 43 + random() * 96,
+          v = -144 + random() * 32;
+        fill(ink + '36', u, v, u + random() * 12, v + 9, u + (u - tip) * 0.4, v + 24);
+      }
+      g.restore();
     }
     g.restore();
   }
-  const type = kind === 'fire' ? 'flat' : ['flat', 'tooth', 'round'][n % 3];
-  if (n % 3 === 0) {
-    peak(42, -8, 66, 133, 'tooth');
-    peak(-29, 12, 79, 159, type);
-  } else if (n % 3 === 1) {
-    peak(-45, -8, 56, 119, 'round');
-    peak(14, 1, 89, 174, type);
-  } else peak(-1, -8, 101, 139, type);
-  for (let j = 0; j < 3; j++) peak((j - 1) * 64, 31 + (j === 1 ? 20 : 0), 38 + random() * 11, 42 + random() * 35, 'round');
-  for (let j = 0; j < 25; j++) {
-    const a = 0.3 + j * 0.102,
-      x = 112 * Math.cos(a),
-      y = 78 * Math.sin(a) + random() * 6,
-      r = 4 + random() * 12;
-    oval('#090b1e55', x, y, r * 1.2, r * 0.42);
-    fill(ink, x - r, y, x - r * 0.5, y - r * 0.8, x + r * 0.2, y - r, x + r, y, x, y + r * 0.25);
-    fill(face, x - r * 0.7, y - 1, x - r * 0.5, y - r * 0.7, x + r * 0.2, y - r * 0.8, x + 1, y - 2);
-    if (kind === 'ice' || kind === 'pine')
-      fill(
-        bright,
-        x - r * 0.65,
-        y - r * 0.45,
-        x - r * 0.45,
-        y - r * 0.87,
-        x + r * 0.19,
-        y - r,
-        x + r * 0.52,
-        y - r * 0.5,
-        x,
-        y - r * 0.61,
-      );
+  // Low shelves are separate from the summit, so a wide cliff can give way to a narrow pinnacle.
+  const landforms = [
+    [
+      [-43, 0, 64, 116, -20, 11],
+      [29, 10, 83, 180, 4, 7],
+    ],
+    [
+      [39, -8, 74, 137, 9, 11],
+      [-35, 7, 77, 125, -8, 28],
+    ],
+    [[5, -10, 102, 148, -23, 17]],
+    [
+      [-40, -3, 63, 122, -13, 14],
+      [18, 10, 84, 188, 25, 6],
+      [-37, 18, 67, 91, 8, 9],
+    ],
+    [
+      [-12, -4, 91, 162, 7, 26],
+      [49, 12, 60, 95, 2, 18],
+    ],
+    [
+      [-15, -8, 100, 111, -10, 26],
+      [23, 20, 79, 104, 20, 19],
+    ],
+  ];
+  for (const [x, y, w, h, lean, table] of landforms[n]) peak(x, y, w, h, lean, kind === 'fire' ? Math.max(table, 19) : table);
+  function slab(x, y, r, h, moss) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(random() * 0.52 - 0.26);
+    g.scale(r * (random() < 0.38 ? -1 : 1), h);
+    const tilt = random() * 0.37 - 0.18;
+    oval('#090b1e5a', 0.08, 0.15, 1.14, 0.44);
+    fill(ink, -1, 0, -0.76, -0.72, -0.15, -1.12, 0.55, -0.89, 1, -0.08, 0.38, 0.28, -0.63, 0.23);
+    fill(dusk, -0.93, -0.03, -0.65, -0.74, 0.5, -0.8, 0.91, -0.08, 0.38, 0.22, -0.57, 0.16);
+    fill(dark, -0.93, -0.03, -0.65, -0.74, 0.24, -0.65, tilt + 0.05, 0.08, -0.58, 0.16);
+    fill(face, -0.93, -0.03, -0.71, -0.71, -0.08, -1, 0.09, -0.74, -0.52, -0.49, -0.6, -0.17);
+    fill(moss ? mid : face, -0.76, -0.68, -0.18, -1.08, 0.56, -0.88, 0.71, -0.5, 0.17, -0.55, -0.03, -0.43);
+    fill(moss ? bright : lit, -0.76, -0.68, -0.18, -1.08, 0.48, -0.89, -0.06, -0.8, -0.28, -0.63);
+    g.restore();
+  }
+  const snow = kind === 'ice',
+    grove = kind === 'pine' || kind === 'spore';
+  for (let j = 0; j < 9; j++) {
+    const x = -99 + 23 * j + random() * 22,
+      y = 19 + random() * 26 - x * x * 0.0024;
+    const size = 13 + random() * 19;
+    slab(x, y, size, size * (0.53 + random() * 1.16), snow || (grove && random() < 0.35));
+  }
+  for (let j = 0; j < 5; j++) {
+    const x = -100 + 44 * j + random() * 25,
+      y = 57 + random() * 8 - x * x * 0.003;
+    if (grove && random() < 0.63) {
+      // Little stands of trees break the silhouette and give the escarpment a sense of scale.
+      for (let k = 0; k < 3; k++) {
+        const h = 24 + random() * 32,
+          u = x + k * 10 - 10,
+          v = y - random() * 14;
+        for (let s = 0; s < 3; s++) {
+          const a = v - h * s * 0.23,
+            r = (1 - 0.16 * s) * h * 0.28;
+          fill(ink, u - r, a, u, a - h * 0.56, u + r, a, u + 2, a - 2, u, a + 2);
+          fill('#1a4940', u - r * 0.85, a - 1, u, a - h * 0.52, u + r * 0.66, a - 5, u, a - 8);
+          fill('#58904c', u - r * 0.85, a - 1, u, a - h * 0.52, u - r * 0.28, a - 7);
+        }
+      }
+    }
+    const num = 4 + random() * 5;
+    for (let k = 0; k < num; k++) {
+      const r = 3 + random() * 13;
+      slab(x + random() * 39 - 21, y + random() * 24 - 14, r, r * (0.42 + random() * 0.52), snow || (grove && random() < 0.68));
+    }
   }
   return c;
 }

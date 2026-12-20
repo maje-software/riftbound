@@ -1,4 +1,5 @@
 // The Skyreach: the land far below, clouds, floating islands, wind rings, sky whales and birds.
+import { projectLandscape } from '../render/hills.js';
 import { drawGloam } from './gloam.js';
 import { firmament, airship, islandArt, navigation } from './aerie.js';
 import { OVERWORLD_WIDTH, SKY } from '../core/constants.js';
@@ -484,9 +485,10 @@ export function drawSkyScene() {
   const rings = new Set(progress().rings || []);
   for (const o of islands) drawIsland(o);
   for (const q of windRings) drawRing(q, rings.has(q.id));
-  drawTradersAndChests(inView);
   for (const w of waypoints) if (layerOf(w.y) === 'sky' && inView(w.x, w.y)) drawLantern(w.x, w.y, 3);
   if (inView(aeris.x, aeris.y)) drawPerson(aeris);
+  projectLandscape();
+  drawTradersAndChests(inView);
   drawCombat(inView);
   drawParty();
   drawBirds();

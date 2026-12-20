@@ -1,20 +1,22 @@
-# Riftbound · Skybreak
+# Riftbound · Highlands
 
 A browser action RPG for one to four players. Start solo or use Host Game to open a room for friends. Guests enter the five-letter code, select a hero and join the host’s world. The host keeps the campaign save. Guest characters can reconnect while the room stays open.
 
 ## Play together
 
-For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `skybreak-1`.
+For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `highlands-1`.
 
-For solo play, open `Riftbound-Skybreak-Solo.html` in a desktop browser. The standalone file embeds the artwork, music and game code. It can run offline.
+For solo play, open `Riftbound-Highlands-Solo.html` in a desktop browser. The standalone file embeds the artwork, music and game code. It can run offline.
 
 ## Try the new terrain
 
-**Skybreak Isle** sits off the eastern tip of the Crooked Claw. Cross the causeway from Foxholt or use **M → Find a landmark → Skybreak Isle** to locate the west landing. Walk east over the bridge, descend the stairs to the south, then turn west and follow the green trail north under the arch.
+The mainland, outlying islands, dungeons, sky islands and Underroads now have sloping terrain. Check the elevation beside the triangle on the minimap. Hover over creatures for range, relative height and a warning when terrain blocks line of sight. A shoulder of land that shelters you from arrows can also cut off your healer.
 
-For a quick test, open **Riftbound-Skybreak-Lab.html**, choose a hero, **Accept** and **Test Skybreak**. Press **F8** in the field to inspect the physical footprint, elevation and collision results. The Lab starts by the ramp and has its own save slot. Build it separately with `npm run release:lab`. The standard release starts in your homeland and has no terrain inspector.
+For a quick tour, open **Riftbound-Highlands-Lab.html**, choose a hero, **Accept** and **Test Highlands**. Use **F7** to cycle through five locations and **F8** for the elevation grid and collision inspector. The Lab starts at a river crossing and saves separately. Build it with `npm run release:lab`. The regular release starts in your homeland.
 
-See [SKYBREAK.md](SKYBREAK.md) for the full test route, geometry, network behaviour, files changed and limitations.
+**Skybreak Isle** still has two paths over the same ground. Cross the causeway from Foxholt or use **M → Find a landmark → Skybreak Isle**. Walk east over the bridge, descend the south stairs, turn west and follow the green trail north under the arch.
+
+See [HIGHLANDS.md](HIGHLANDS.md) for the combat rules, test routes and limitations.
 
 ## Starting a campaign
 
@@ -130,6 +132,6 @@ One local campaign is stored in the current browser profile. Back up using Optio
 
 Use Node.js 22.12 or newer with npm. For development, run `npm ci`, then start `npm run dev` and `npm run relay` in separate terminals. Open the Vite address. Run `npm test` for browser, gameplay and networking checks. The tests run their own servers. Set `CHROME_PATH` if Chrome or Chromium is in a nonstandard location.
 
-Run `npm run release` to build `dist/`, the portable server `play.cjs` and the offline `Riftbound-Skybreak-Solo.html`. Keep the server beside `dist/`. Run `npm start` after building to serve the web game with the bundled relay from source.
+Run `npm run release` to build `dist/`, the portable server `play.cjs` and the offline `Riftbound-Highlands-Solo.html`. Keep the server beside `dist/`. Run `npm start` after building to serve the web game with the bundled relay from source.
 
 Work on a branch and open a pull request. On this repository a push to main starts the GitHub Pages deployment after tests pass. The solo and co-op replay fixtures were recorded again for the changed XP and loot, new residents and voluntary boss summons. See [TESTING.md](TESTING.md) and [AGENTS.md](AGENTS.md) for the simulation checks.

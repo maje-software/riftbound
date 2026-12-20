@@ -1,4 +1,5 @@
 // Vesperra's interactive landmarks and the shared skiff expedition. The host owns the deck gates.
+import { closeEnough, spaceDistance } from '../combat/altitude.js';
 import { pocketAt } from '../core/constants.js';
 import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
 import { alivePlayers } from '../core/party.js';
@@ -15,7 +16,7 @@ import { enemies } from '../world/map.js';
 import { anchorage, decks, landing, sea, west, wreck } from '../world/tide.js';
 import { didDeed } from './journey.js';
 
-const dist = (a, b = player) => Math.hypot(a.x - b.x, a.y - b.y);
+const near = (o, range) => closeEnough(player, o, range);
 const log = () => progress().bosses;
 const note = (id) => {
   if (log().includes(id)) return false;
@@ -28,16 +29,16 @@ export const tune = [2, 0, 1];
 const bellsHeard = () => log().includes('threebells');
 export function shoreHint() {
   if (pocketAt(player.x, player.y) !== 'tide') return '';
-  if (dist(anchorage) < 105) return 'E · THE STRANDED MERCY · DUNGEON';
-  if (dist(landing) < 92 || (sea.crossing === 'clear' && dist(decks[2]) < 110)) return 'E · RETURN TO BELLHAVEN';
-  const bell = bells.find((o) => dist(o) < 76);
+  if (near(anchorage, 105)) return 'E · THE STRANDED MERCY · DUNGEON';
+  if (near(landing, 92) || (sea.crossing === 'clear' && near(decks[2], 110))) return 'E · RETURN TO BELLHAVEN';
+  const bell = bells.find((o) => near(o, 76));
   if (bell) return 'E · RING THE ' + bell.name.toUpperCase() + ' BELL';
-  const stash = secrets.findIndex((o) => dist(o) < 82);
+  const stash = secrets.findIndex((o) => near(o, 82));
   if (stash >= 0 && !log().includes('drift' + stash)) return 'E · SEARCH THE ' + secrets[stash].name.toUpperCase();
   return '';
 }
 export function shoreAction() {
-  if (dist(anchorage) < 105) {
+  if (near(anchorage, 105)) {
     if (encounterActive('talk')) return fightBusyToast();
     if (sea.crossing === 'clear') return toast('WAIT FOR YOUR PARTY TO DISEMBARK');
     dungeonTeleport(landing.x + 70, landing.y);
@@ -49,7 +50,7 @@ export function shoreAction() {
     toast('BELLHAVEN QUAY');
     return;
   }
-  const n = bells.findIndex((o) => dist(o) < 76);
+  const n = bells.findIndex((o) => near(o, 76));
   if (n >= 0) {
     const b = bells[n];
     const p = progress();
@@ -66,7 +67,7 @@ export function shoreAction() {
     }
     return toast(ok ? b.name.toUpperCase() + ' · ' + p.chime + '/3' : 'TRY SEN’S SONG · GULL, WAVE, KEEL');
   }
-  const i = secrets.findIndex((o) => dist(o) < 82);
+  const i = secrets.findIndex((o) => near(o, 82));
   if (i < 0 || !note('drift' + i)) return;
   grantCurrency('coin', 9);
   gameSfx('loot');
@@ -145,7 +146,7 @@ export function updateWreck() {
   const h = decks[sea.deck];
   if (sea.crossing === 'clear') return;
   if (sea.crossing === 'idle' || sea.crossing === 'cross') {
-    if (group.some((s) => dist(h, s.avatar) < 366)) wave(h, packs[sea.deck]);
+    if (group.some((s) => spaceDistance(h, s.avatar) < 366)) wave(h, packs[sea.deck]);
     return;
   }
   if (boarders().length) return;

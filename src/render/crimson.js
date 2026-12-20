@@ -1,4 +1,5 @@
 // The sworn pair and blood magic: hanging droplets, braided tethers, shells, the heart and an eclipsed sun.
+import { heightOf } from '../combat/altitude.js';
 import { ctx as g, cam, W, H } from './canvas.js';
 import { player as a, state, curSlot, localSlot, slots, asPlayer } from '../core/state.js';
 import { crimson, team, isHemo } from '../player/abilities/hemomancer.js';
@@ -27,9 +28,9 @@ function orb(x, y, r) {
 function thread(from, to, wide) {
   const t = state.time;
   g.save();
-  g.translate(from.x, from.y - 9);
+  g.translate(from.x, from.y-heightOf(from) - 9);
   const x = to.x - from.x,
-    y = to.y - from.y,
+    y = to.y -heightOf(to)- from.y+heightOf(from),
     dist = Math.hypot(x, y);
   g.rotate(Math.atan2(y, x));
   for (let j = 0; j < 3; j++) {
@@ -87,7 +88,7 @@ function sworn() {
   g.save();
   if (c.eclipse > state.time) {
     const x = a.x,
-      y = a.y - 176 + Math.sin(t) * 5;
+      y = a.y-a.z - 176 + Math.sin(t) * 5;
     glow(x, y, 209, '#fb133d', 0.8);
     o(x, y, 85, 85, '#240517');
     rune(x, y, 102, t * 0.29);
@@ -109,14 +110,14 @@ function sworn() {
     for (let i = 0; i < 133; i++) {
       const x = a.x + ((i * 233) % 904) - 452,
         q = (i * 0.019 + t * 0.96) % 1,
-        y = a.y - 360 + q * 635;
+        y = a.y-a.z - 360 + q * 635;
       l('#fd16469a', 2, [x + 4, y - 21], [x, y]);
       o(x, y, 1.7, 3.8, '#ff7969');
     }
-    ring(a.x, a.y, 430, '#ff20598a');
+    ring(a.x, a.y-a.z, 430, '#ff20598a');
   }
   if (c.bank) {
-    const b = c.bank,
+    const b = {...c.bank,y:c.bank.y-heightOf(c.bank)},
       y = b.y - 42 + Math.sin(t * 3) * 6;
     shade(b.x, b.y, 30, 9);
     orb(b.x, y, 15 + (b.stored / b.cap) * 13);
@@ -127,7 +128,7 @@ function sworn() {
   if (c.stream) thread(a, c.stream.ally, true);
   for (const v of c.allies) {
     const x = v.x,
-      y = v.y;
+      y = v.y-heightOf(v);
     shade(x, y + 10, 20, 8);
     if (!v.hp) {
       l('#bea9bb', 5, [x - 9, y - 8], [x + 9, y + 9]);
@@ -172,6 +173,8 @@ function bloodMagic() {
   g.save();
   for (const [i, p] of team().entries()) {
     if (p.hp <= 0) continue;
+    g.save();
+    g.translate(0,-heightOf(p));
     if (curSlot === localSlot && i === c.focus) {
       g.strokeStyle = '#ffda78';
       g.lineWidth = 2;
@@ -185,8 +188,10 @@ function bloodMagic() {
     }
     if (p.memory > t)
       for (let j = 0; j < 4; j++) o(p.x - 18 + 12 * j, p.y - 45 * ((t * 0.56 + j * 0.3) % 1), 1.6, 2.8, '#f792a3');
+    g.restore();
   }
-  for (const f of c.orbs) orb(f.x, f.y - 12, 9);
+  for (const f of c.orbs) orb(f.x, f.y - heightOf(f) - 12, 9);
+  g.translate(0,-a.z);
   if (c.affinity >= 100) {
     const r = 1 + 0.09 * Math.sin(t * 6);
     g.translate(a.x, a.y - 75);

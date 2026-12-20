@@ -6,9 +6,41 @@ import { activePanel } from '../ui/panels.js';
 import { frontTab } from '../ui/frontierPanel.js';
 import { talking } from '../ui/dialogue.js';
 import { worldToScreen, supportHeight, supportAt } from '../core/projection.js';
+import { landName } from '../world/landforms.js';
+import { isTrial, terrainZ, ledgeAt } from '../world/elevation.js';
+import { terrainLab, NET } from '../core/session.js';
+import { dungeonTeleport } from '../encounters/dungeon.js';
+import { bridges } from '../world/rivers.js';
+import { toast } from '../core/events.js';
 import { collides } from '../world/collision.js';
 import { causeway, shore, surfaces, walls, solidEdges, surfaceZ, terrainState, MAX_SLOPE } from '../world/elevation.js';
 
+// The lab uses ordinary gameplay and a separate save. Keep touring out of network sessions.
+let stop = 0;
+function nextLookout() {
+  const stops = [
+    [bridges[1].x, bridges[1].y, 'RIVER CROSSING'],
+    [6190, 5180, 'AUTUMN FOOTHILLS'],
+    [11980, 8120, 'ROOKFALL PASS'],
+    [18400, 3820, 'PALE EXILE'],
+    [34010, 19700, 'SKYBREAK  ·  WALK EAST'],
+  ];
+  stop = (stop + 1) % stops.length;
+  const [x, y, name] = stops[stop];
+  for (let r = 0; r <= 320; r += 32) {
+    for (let i = 0; i < 16; i++) {
+      const angle = (i * Math.PI) / 8,
+        u = x + r * Math.cos(angle),
+        v = y + r * Math.sin(angle);
+      if (collides(u, v, player.r)) continue;
+      dungeonTeleport(u, v);
+      state.moveTarget = null;
+      toast(name + '  ·  F7 NEXT  ·  F8 SURVEY');
+      return;
+    }
+  }
+  toast('NO CLEAR LANDING  ·  F7 NEXT');
+}
 function playing() {
   return (
     state.started &&
@@ -27,7 +59,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'skybreak') {
   channel('elevation', 'F8 · terrain surfaces, contacts and the projected position of your feet', { temporary: true });
   const toggle = (e) => {
     if (
-      e.code !== 'F8' ||
+      (e.code !== 'F8' && !(e.code === 'F7' && terrainLab && NET.role === 'solo' && !player.alt)) ||
       e.altKey ||
       e.ctrlKey ||
       e.metaKey ||
@@ -38,7 +70,9 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'skybreak') {
       return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    if (!e.repeat) void globalThis.debug.elevation;
+    if (e.repeat) return;
+    if (e.code === 'F7') nextLookout();
+    else void globalThis.debug.elevation;
   };
   window.addEventListener('keydown', toggle, true);
   if (import.meta.hot) import.meta.hot.dispose(() => window.removeEventListener('keydown', toggle, true));
@@ -102,6 +136,29 @@ function label(o, text, z, color) {
   const clearY = foot.y - 65 * zoom - 18;
   const near = Math.abs(foot.x - at.x) < 110 && at.y > clearY && at.y < foot.y + 26;
   tag(at.x, near ? clearY : at.y, text, color);
+}
+function slopes() {
+  const stride = zoom < 0.78 ? 160 : 100;
+  const left = Math.floor(cam.x / stride) * stride,
+    top = Math.floor(cam.y / stride) * stride;
+  const right = cam.x + innerWidth / zoom + stride,
+    bottom = cam.y + innerHeight / zoom + 200;
+  // Project shared nodes at their physical height. Red segments cross a steep drop.
+  for (let y = top; y < bottom; y += stride)
+    for (let x = left; x < right; x += stride) {
+      if (isTrial(x, y)) continue;
+      const z = terrainZ(x, y),
+        p = screen(x, y, z);
+      for (const [u, v] of [
+        [x + stride, y],
+        [x, y + stride],
+      ]) {
+        const h = terrainZ(u, v);
+        edge(p, screen(u, v, h), Math.abs(z - h) > stride * MAX_SLOPE ? coral : aqua + '6b', 1.1);
+      }
+      if (x % (stride * 4) === 0 && y % (stride * 3) === 0 && Math.hypot(x - player.x, y - player.y) > 135)
+        tag(p.x, p.y, fmt(z), aqua);
+    }
 }
 function wireframe() {
   polygon(
@@ -265,6 +322,7 @@ export function drawElevationDebug() {
     g.setTransform(canvas.width / innerWidth, 0, 0, canvas.height / innerHeight, 0, 0);
     g.globalAlpha = 1;
     g.lineJoin = 'round';
+    if (!isTrial(player.x, player.y)) slopes();
     wireframe();
     const z = player.z ?? 0;
     const ground = supportHeight(player);
@@ -272,9 +330,9 @@ export function drawElevationDebug() {
     anchors(screen(player.x, player.y), foot);
     const { motion, collision, transition, valid } = terrainState(player);
     const walkable = valid && !collides(player.x, player.y, player.r, player.surfaceId);
-    const moving = player.surfaceId ? motion : player.walkBlend > 0.1 ? 'walking' : 'idle';
-    const contact = player.surfaceId ? collision : walkable ? 'clear' : 'obstacle';
-    gauge(player.surfaceId || 'overworld', z, ground, player.dash > 0 ? 'dashing' : moving, transition, contact, walkable, foot);
+    const contact = !walkable && collision === 'clear' ? 'obstacle' : collision;
+    const place = player.surfaceId || (ledgeAt(player.x, player.y) ? 'Rock crown' : landName(player.x, player.y));
+    gauge(place, z, ground, player.dash > 0 ? 'dashing' : motion, transition, contact, walkable, foot);
   } finally {
     g.restore();
   }

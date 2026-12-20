@@ -1,4 +1,24 @@
 // Ground-plane support geometry. Heights are in world units, independent of the camera and of flight altitude.
+import { landZ } from './landforms.js';
+
+// The old flight-only rock towers have a walkable crown inside a solid ring.
+const crowns = new Map();
+export function registerLedge(o) {
+  const top = { ...o, z: landZ(o.x, o.y) + 100 };
+  for (let i = Math.floor((o.x - o.r) / 512); i <= Math.floor((o.x + o.r) / 512); i++)
+    for (let j = Math.floor((o.y - o.r) / 512); j <= Math.floor((o.y + o.r) / 512); j++) {
+      const key = i + j * 256;
+      if (!crowns.has(key)) crowns.set(key, []);
+      crowns.get(key).push(top);
+    }
+}
+export function ledgeAt(x, y) {
+  const bucket = crowns.get(Math.floor(x / 512) + Math.floor(y / 512) * 256);
+  if (bucket) for (const o of bucket) if ((x - o.x) ** 2 + (y - o.y) ** 2 < o.r ** 2) return o;
+}
+export function terrainZ(x, y) {
+  return ledgeAt(x, y)?.z ?? landZ(x, y);
+}
 export const MAX_SLOPE = 0.45,
   MAX_STEP = 12;
 const BODY_HEIGHT = 54,
@@ -104,7 +124,7 @@ export function isTrial(x, y, pad = 0) {
   return inside;
 }
 export function surfaceZ(s, x, y) {
-  if (!s) return 0;
+  if (!s) return terrainZ(x, y);
   if (!s.axis) return s.z;
   const t = clamp(s.axis === 'N' ? 1 - (y - s.y) / s.h : s.axis === 'E' ? (x - s.x) / s.w : 1 - (x - s.x) / s.w);
   return s.z * (s.steps ? Math.round(t * s.steps) / s.steps : t);
@@ -126,6 +146,13 @@ function support(x, y, id) {
   };
 }
 const last = new WeakMap();
+export function syncSupport(a) {
+  if (a.surfaceId || isTrial(a.x, a.y)) {
+    const p = support(a.x, a.y, a.surfaceId);
+    a.surfaceId = p.surfaceId;
+    a.z = p.z;
+  } else a.z = terrainZ(a.x, a.y);
+}
 export function setSupport(a, id = '') {
   const pos = support(a.x, a.y, id);
   a.surfaceId = pos.surfaceId;
@@ -217,7 +244,7 @@ function sample(prev, x, y, r) {
   let id = prev.surfaceId;
   if ((id === 'west' || id === 'east') && contains(byId.get('bridge'), x, y)) id = 'bridge';
   const dest = support(x, y, id);
-  if (!dest.surfaceId && x >= 33000) return 'shore';
+  if (!dest.surfaceId && prev.surfaceId && x >= 33000) return 'shore';
   const a = prev.surfaceId,
     b = dest.surfaceId;
   if (a !== b) {

@@ -1,3 +1,5 @@
+> Historical notes for the original island prototype. For the current world and controls, see [HIGHLANDS.md](HIGHLANDS.md).
+
 # Riftbound · Skybreak Isle
 
 ## Try the crossing

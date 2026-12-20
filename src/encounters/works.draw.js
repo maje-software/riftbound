@@ -1,4 +1,5 @@
 // Clockwork platforms, articulated fox and owl rigs, timing indicators and the brass lift.
+import { projectLandscape } from '../render/hills.js';
 import { ctx as g, cam, W, H } from '../render/canvas.js';
 import { oval as o, shape as p, line as l } from '../render/horses.js';
 import { drawParty, drawCombat } from '../render/actors.js';
@@ -251,6 +252,7 @@ export function worksScene() {
     }
     g.restore();
   }
+  projectLandscape();
   drawCombat(vis);
   drawParty();
   g.restore();

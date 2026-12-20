@@ -56,6 +56,7 @@ export const GUEST_ACTIONS = new Set([
 ]);
 export const HAZARD_LISTS = () => [['S', enemyShots], ['P', projectiles], ...fights().flatMap((f) => f.hazards?.() || [])];
 const ENT_SKIP = new Set([
+  'z', // re-sampled on the guest at the interpolated position, unlike a flying shot's absolute Z
   'ai',
   'patrol',
   'homeX',

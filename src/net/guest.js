@@ -32,12 +32,12 @@ import { seatKey } from './seat.js';
 import { GUEST_ACTIONS, HAZARD_LISTS, netBadge } from './replication.js';
 import { Interp } from './sync.js';
 import { abilityMove, dash, tickPlayerTimers, updateLocalPlayer } from '../player/movement.js';
-import { steerProjectile } from '../player/spells.js';
+import { advanceProjectile } from '../player/spells.js';
 import { cam } from '../render/canvas.js';
 import { applyEvent } from '../ui/applyEvents.js';
 import { applyProfile, lobbyStartButton, profile, showRoomInfo } from '../ui/lobby.js';
 import { chests } from '../world/chests.js';
-import { isDeck, isTrial, setSupport } from '../world/elevation.js';
+import { isDeck, isTrial, setSupport, syncSupport } from '../world/elevation.js';
 import { cows, enemies } from '../world/map.js';
 
 // ---- Guest side ----
@@ -160,10 +160,21 @@ function guestInterp(o, key) {
   return i;
 }
 // Changing layers (or any other big jump) is shown at once instead of sliding across the map.
-function moveShown(interp, now, x, y, jumped) {
+function moveShown(interp, now, x, y, jumped, surface) {
   const last = interp.buf.at(-1);
-  if (jumped || (last && Math.hypot(x - last[1], y - last[2]) > 900)) interp.reset(now, x, y);
-  else interp.push(now, x, y);
+  if (jumped || (last && Math.hypot(x - last[1], y - last[2]) > 900)) interp.reset(now, x, y, surface);
+  else interp.push(now, x, y, surface);
+}
+// Interpolate on the ground plane and sample the ground beneath the displayed
+// feet. Interpolating Z itself cuts through hill crests and through stair treads.
+function showOnGround(actor, point) {
+  if (!point) return;
+  const id = isDeck(point.from) ? point.from : point.surfaceId;
+  if (actor.x === point.x && actor.y === point.y && actor.surfaceId === id && actor.z !== undefined) return;
+  actor.x = point.x;
+  actor.y = point.y;
+  actor.surfaceId = id;
+  syncSupport(actor);
 }
 function netGuestApply(m) {
   const now = performance.now();
@@ -190,13 +201,14 @@ function netGuestApply(m) {
     if (p.a) {
       // Deltas may omit either axis or support, even during a correction. Retain the
       // last authoritative values separately from prediction and interpolation.
+      const first = s.hostX === undefined;
       if (p.a.x !== undefined) s.hostX = p.a.x;
       if (p.a.y !== undefined) s.hostY = p.a.y;
       if (p.a.surfaceId !== undefined) s.hostSurface = p.a.surfaceId;
       const jumped = p.a.tp !== undefined && p.a.tp !== (s.avatar.tp || 0);
       for (const k in p.a) if (k !== 'x' && k !== 'y' && k !== 'z' && k !== 'surfaceId') s.avatar[k] = p.a[k];
       if (s === localSlot) {
-        if (jumped) {
+        if (first || jumped) {
           s.avatar.x = s.hostX ?? s.avatar.x;
           s.avatar.y = s.hostY ?? s.avatar.y;
           s.avatar.alt = 0;
@@ -205,8 +217,9 @@ function netGuestApply(m) {
           state.moveTarget = null;
         }
       } else if (jumped || p.a.x !== undefined || p.a.y !== undefined || p.a.surfaceId !== undefined) {
-        moveShown(guestInterp(s, 'p' + s.id), now, s.hostX ?? s.avatar.x, s.hostY ?? s.avatar.y, jumped);
-        if (jumped || m.full) s.avatar.surfaceId = s.hostSurface;
+        const i = guestInterp(s, 'p' + s.id);
+        moveShown(i, now, s.hostX ?? s.avatar.x, s.hostY ?? s.avatar.y, jumped, s.hostSurface);
+        if (jumped || m.full) showOnGround(s.avatar, i.sample(now));
       }
     }
   }
@@ -244,15 +257,14 @@ function netGuestApply(m) {
         o = { eid: d.id };
         NET.ents.set(d.id, o);
       }
-      for (const k in d) if (k !== 'id' && k !== 'x' && k !== 'y') o[k] = d[k];
-      if (d.x !== undefined || d.y !== undefined) {
-        const x = d.x ?? o.x,
-          y = d.y ?? o.y;
-        if (fresh) {
-          o.x = x;
-          o.y = y;
-          guestInterp(o, prefix + d.id).reset(now, x, y);
-        } else guestInterp(o, prefix + d.id).push(now, x, y);
+      for (const k in d) if (k !== 'id' && k !== 'x' && k !== 'y' && k !== 'surfaceId') o[k] = d[k];
+      if (d.x !== undefined || d.y !== undefined || d.surfaceId !== undefined) {
+        const i = guestInterp(o, prefix + d.id),
+          last = i.buf.at(-1);
+        // A delta's missing axis belongs to the last received position. The
+        // current on-screen actor may still be a few steps behind it.
+        moveShown(i, now, d.x ?? last?.[1], d.y ?? last?.[2], fresh, d.surfaceId ?? last?.[3]);
+        if (fresh) showOnGround(o, i.sample(now));
       }
     }
     arr.length = 0;
@@ -284,14 +296,19 @@ function netGuestApply(m) {
     for (const arr of Object.values(lists)) for (let i = arr.length - 1; i >= 0; i--) if (gone.has(arr[i].hid)) arr.splice(i, 1);
   }
   pickups.length = 0;
-  for (const p of m.pk) pickups.push({ ...p, pid: localSlot.id });
+  for (const p of m.pk) {
+    p.surfaceId ??= '';
+    if (p.z == null) syncSupport(p);
+    p.pid = localSlot.id;
+    pickups.push(p);
+  }
   stormZones.length = 0;
   stormZones.push(...m.fx.storm);
   frostNovaFx.length = 0;
   frostNovaFx.push(...m.fx.nova);
   minions.length = 0;
   for (const q of m.fx.minions) {
-    guestInterp(q, 'm' + q.id).push(now, q.x, q.y);
+    moveShown(guestInterp(q, 'm' + q.id), now, q.x, q.y, false, q.surfaceId);
     minions.push(q);
   }
   for (const e of m.ev) applyEvent(e);
@@ -299,28 +316,11 @@ function netGuestApply(m) {
 // Smooth display of everything the host moves: render NET.INTERP_MS in the past.
 function netInterpolate() {
   const t = performance.now() - NET.INTERP_MS;
-  for (const o of [...enemies, ...cows]) {
-    const i = NET.interps.get('e' + o.eid);
-    const p = i && i.sample(t);
-    if (p) {
-      o.x = p.x;
-      o.y = p.y;
-    }
+  for (const list of [enemies, cows]) {
+    for (const o of list) showOnGround(o, NET.interps.get('e' + o.eid)?.sample(t));
   }
-  for (const s of slots)
-    if (s !== localSlot) {
-      const i = NET.interps.get('p' + s.id);
-      const p = i && i.sample(t);
-      if (p) {
-        s.avatar.x = p.x;
-        s.avatar.y = p.y;
-        // Re-sample the actual slope at the displayed feet. As a walker leaves the
-        // deck their 100 ms delayed model must stay on it until it reaches the bank.
-        if (s.avatar.z || s.avatar.surfaceId || s.hostSurface || isTrial(p.x, p.y))
-          setSupport(s.avatar, isDeck(s.avatar.surfaceId) ? 'bridge' : s.hostSurface);
-      }
-    }
-  for (const q of minions) Object.assign(q, NET.interps.get('m' + q.id)?.sample(t));
+  for (const s of slots) if (s !== localSlot) showOnGround(s.avatar, NET.interps.get('p' + s.id)?.sample(t));
+  for (const q of minions) showOnGround(q, NET.interps.get('m' + q.id)?.sample(t));
 }
 function aimWorldNow() {
   return pickGround(input.aimX + cam.x, input.aimY + cam.y, player);
@@ -364,12 +364,7 @@ export function guestUpdate(dt) {
   });
   state.time += dt;
   netInterpolate();
-  for (const p of projectiles) {
-    steerProjectile(p, dt);
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
-    p.life -= dt;
-  }
+  for (const p of projectiles) advanceProjectile(p, dt);
   for (let i = projectiles.length - 1; i >= 0; i--) if (projectiles[i].life <= 0) projectiles.splice(i, 1);
   for (const it of pickups) it.bob = (it.bob || 0) + dt * 5;
   if (!state.started || state.won) return;

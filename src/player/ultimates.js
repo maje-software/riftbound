@@ -1,4 +1,5 @@
 // Each origin has its own ultimate and a common 60 second recovery. No extra cost in Ember.
+import { canReach, heightOf } from '../combat/altitude.js';
 import { curSlot, state, player as a } from '../core/state.js';
 import { burst, gameSfx, toast } from '../core/events.js';
 import { airborne } from './flight.js';
@@ -40,13 +41,14 @@ export function ultimate() {
     return;
   const id = a.classId || 'warrior',
     [name, , , color] = ultimates[id],
-    d = a.shotDamage;
+    d = a.shotDamage,
+    spot = id === 'mage' || id === 'ranger' ? aimPoint(540) : null;
+  if (spot && !canReach(a, spot)) return toast('TERRAIN BLOCKS THE CAST');
   a.ultReady = state.time + 60;
   a.foughtAt = state.time;
   dismount();
   if (id === 'hemomancer') startEclipse();
-  else if (id === 'mage' || id === 'ranger') {
-    const spot = aimPoint(540);
+  else if (spot) {
     curSlot.ultimateField = { ...spot, id, color, d, count: id === 'mage' ? 3 : 5, next: state.time };
     if (id === 'ranger') summon('wolf', 1, 12, d * 0.38, 4);
   } else {
@@ -67,7 +69,7 @@ export function ultimate() {
     for (const e of foes) {
       if (id === 'warrior') stun(e, 3);
       if (id === 'shadowstalker') poison(e, d * 0.46, 6);
-      flashFx('fork', a.x, a.y, 450, 0.65, { color, dx: e.x - a.x, dy: e.y - a.y });
+      flashFx('fork', a.x, a.y, 450, 0.65, { color, dx: e.x - a.x, dy: e.y - a.y, endZ: heightOf(e) });
       strike(e, d * (id === 'warrior' ? 4.8 : id === 'necromancer' ? 2.3 : 4), 0);
     }
   }
@@ -81,14 +83,20 @@ export function tickUltimate() {
   if (!field || state.time < field.next) return;
   const { id, color, x, y, d, count } = field,
     r = id === 'mage' ? 315 - 45 * count : 220;
-  for (const e of foesNear(x, y, r, false)) {
+  for (const e of foesNear(x, y, r, false, field)) {
     slow(e, 1.6);
     strike(e, d * (id === 'mage' ? 2.5 : 1.35), 0);
   }
-  flashFx('crest', x, y, r, 0.75, { arms: 12, color });
+  flashFx('crest', x, y, r, 0.75, { arms: 12, color, z: field.z });
   burst(x, y, color, 26);
   for (let i = -2; i <= 2; i++)
-    flashFx('fork', x + i * 65, y - 330, 510, 0.37, { color, dx: id === 'mage' ? -i * 65 : -75, dy: 330 });
+    flashFx('fork', x + i * 65, y - 330, 510, 0.37, {
+      color,
+      z: field.z,
+      endZ: field.z,
+      dx: id === 'mage' ? -i * 65 : -75,
+      dy: 330,
+    });
   field.next += 0.66;
   if (--field.count <= 0) endField();
 }

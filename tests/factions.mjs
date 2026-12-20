@@ -182,7 +182,18 @@ async function open(b, query) {
         const P = D.peek();
         e.keep = 1;
         for (let i = 0; i < 240 && e.hp > 0; i++) {
-          D.teleport(e.x - e.r - 34, e.y);
+          // The western approach to the glassmoth is inside the Gloamspine.
+          // Attack from a clear side using ordinary casts, without bypassing terrain cover.
+          const reach = e.r + 34;
+          let x = e.x - reach,
+            y = e.y;
+          for (let j = 0; j < 16 && D.collides(x, y, P.player.r); j++) {
+            const angle = (Math.PI * j) / 8;
+            x = e.x + Math.cos(angle) * reach;
+            y = e.y + Math.sin(angle) * reach;
+          }
+          if (D.collides(x, y, P.player.r)) return false;
+          D.teleport(x, y);
           P.player.hp = P.player.max;
           P.player.energy = 100;
           P.player.inv = 5;

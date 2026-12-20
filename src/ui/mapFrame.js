@@ -37,7 +37,14 @@ export function mapFrame() {
   paintMap(g, canvas.width, canvas.height, view, { small: true });
   const far = frame.querySelector('.pinned');
   if (pin.at && !pin.at.task && Math.hypot(pin.at.x - player.x, pin.at.y - player.y) < 70) pin.at = null;
-  far.textContent = pin.at && onMap() ? `◎ ${Math.round(Math.hypot(pin.at.x - player.x, pin.at.y - player.y) / 10)} m` : '';
+  const pinned = pin.at && onMap();
+  far.textContent = pinned
+    ? `◎ ${Math.round(Math.hypot(pin.at.x - player.x, pin.at.y - player.y) / 10)} m`
+    : focus()
+      ? ''
+      : `▲ ${((player.z || 0) / 10).toFixed(1)} m`;
+  far.style.color = pinned ? '' : '#ffe4ac';
+  far.title = pinned ? 'Distance to pin' : 'Ground elevation at your feet';
 }
 const zoomBy = (n) => {
   frontSettings.mapZoom = clamp((frontSettings.mapZoom ?? 1) + n, 0, ZOOMS.length - 1);

@@ -1,4 +1,5 @@
 // Keyboard, mouse and touch input.
+import { bridges } from '../world/rivers.js';
 import { setSupport } from '../world/elevation.js';
 import { beforeAdventure } from './prologue.js';
 import { focus, survey } from '../core/scout.js';
@@ -46,16 +47,17 @@ function enterWorld() {
   }
   const workshopStart = terrainLab && !state.started && NET.role === 'solo';
   if (workshopStart) {
-    player.x = 34010;
-    player.y = 19700;
+    player.x = bridges[1].x;
+    player.y = bridges[1].y;
     setSupport(player);
     state.moveTarget = null;
   }
+  if (!workshopStart) setSupport(player, player.surfaceId);
   state.started = true;
   initAudio();
   opening.style.display = 'none';
   opening.setAttribute('aria-hidden', 'true');
-  toast(workshopStart ? 'SKYBREAK  ·  WALK EAST TO ASCEND  ·  F8 SURVEY' : wakeLine(player.raceId));
+  toast(workshopStart ? 'RIVER CROSSING  ·  F7 NEXT  ·  F8 SURVEY' : wakeLine(player.raceId));
 }
 const startButton = document.getElementById('start');
 function updateAim(e) {

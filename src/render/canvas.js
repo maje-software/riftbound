@@ -1,7 +1,20 @@
 // Canvas, context, viewport size, camera.
 
-export const canvas = document.getElementById('game'),
-  ctx = canvas.getContext('2d', { alpha: false });
+export const canvas = document.getElementById('game');
+const display = canvas.getContext('2d', { alpha: false });
+export let ctx = display;
+// Paint the landscape with extra southern overscan. The overlay and actors stay at native resolution.
+let originalHeight;
+export function beginGround(target, extra) {
+  originalHeight = H;
+  H += extra;
+  ctx = target;
+}
+export function finishGround() {
+  if (ctx === display) return;
+  ctx = display;
+  H = originalHeight;
+}
 export let W = innerWidth,
   H = innerHeight,
   DPR = 1,

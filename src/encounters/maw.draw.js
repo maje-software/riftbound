@@ -1,4 +1,6 @@
 // How the Cleansing Maw looks: its gate in the Shattered Meridian, the white halls, the cantors, the echoes, and Seraphel.
+import { heightOf } from '../combat/altitude.js';
+import { projectLandscape } from '../render/hills.js';
 import { orrery } from '../render/regalia.js';
 import { MAW_GATE, RAID_BOUNDS, pocketAt } from '../core/constants.js';
 import { hash2 } from '../core/math.js';
@@ -194,19 +196,20 @@ export function drawMawScene() {
   // Pillars behind the players first; those in front of them are drawn later.
   const pillars = maw.pillars || [],
     me = player.y;
-  for (const p of pillars) if (p.y < me) drawColumn(p.x, p.y, p.whole);
+  projectLandscape();
+  for (const p of pillars) if (p.y < me) drawColumn(p.x, p.y - heightOf(p), p.whole);
   drawCombat(inView);
   drawParty();
   for (const p of pillars)
     if (p.y >= me) {
       ctx.globalAlpha = Math.abs(p.x - player.x) < 60 && p.y - me < 190 ? 0.45 : 1;
-      drawColumn(p.x, p.y, p.whole);
+      drawColumn(p.x, p.y - heightOf(p), p.whole);
       ctx.globalAlpha = 1;
     }
   drawBrand();
   if (maw.swallow > 0 && maw.boss && !player.hp <= 0) {
     const safe = hiddenBehind(player.x, player.y);
-    label(safe ? 'SAFE' : 'HIDE!', player.x, player.y - 62, safe ? '#a4ffbc' : '#ff8a80', 20);
+    label(safe ? 'SAFE' : 'HIDE!', player.x, player.y - heightOf(player) - 62, safe ? '#a4ffbc' : '#ff8a80', 20);
   }
   ctx.restore();
   // The breath: the whole picture leans towards white.
@@ -247,7 +250,8 @@ function drawArenaFloor(t) {
 function drawBrand() {
   const s = maw.brand && slots.find((q) => q.id === maw.brand.id);
   if (!s || s.sim.dead) return;
-  const { x, y } = s.avatar,
+  const x = s.avatar.x,
+    y = s.avatar.y - heightOf(s.avatar),
     k = Math.max(0, maw.brand.left / 4);
   ctx.strokeStyle = '#e0304a';
   ctx.lineWidth = 5;

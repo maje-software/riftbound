@@ -1,4 +1,5 @@
 // The Cinderclock Works. The shearer marks lanes. The owl winds a cross and casts four barrages.
+import { canReach } from '../combat/altitude.js';
 import { asPlayer, slots } from '../core/state.js';
 import { forEachHittable, asNearest } from '../core/party.js';
 import { ahead, watchPlayers } from './predict.js';
@@ -191,7 +192,8 @@ function tick(dt) {
       forEachHittable(() => {
         const d =
           h.angle === null ? dist(h) : Math.abs((player.x - h.x) * Math.sin(h.angle) - (player.y - h.y) * Math.cos(h.angle));
-        if (inside() && player.inv <= 0 && (h.safe ? d > h.r : d < h.r + 6)) hurtPlayer(h.damage, 0.5, 6, 'CLOCKWORK');
+        if (inside() && player.inv <= 0 && (h.safe ? d > h.r : d < h.r + 6 && canReach(h, player, 'area')))
+          hurtPlayer(h.damage, 0.5, 6, 'CLOCKWORK');
       });
     }
     if (h.age > h.wait + 0.31) w.hazards.splice(j, 1);

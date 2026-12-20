@@ -1,4 +1,5 @@
 // The quest engine: who is on which task, what counts for it, things to pick up, foes to call, rewards.
+import { closeEnough } from '../combat/altitude.js';
 import { pocketAt } from '../core/constants.js';
 import { CROSSROADS } from './book/crossroads.js';
 import { LETTERS } from './book/vesperra.js';
@@ -99,7 +100,7 @@ export function thingsHere() {
   }
   return list;
 }
-export const nearThing = () => onGround(player) && thingsHere().find((o) => Math.hypot(o.x - player.x, o.y - player.y) < 62);
+export const nearThing = () => onGround(player) && thingsHere().find((o) => closeEnough(player, o, 62));
 export function pickThing(o) {
   const at = story().on[o.q.id];
   (at.got ??= []).push(o.i);

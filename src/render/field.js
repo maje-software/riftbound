@@ -8,7 +8,7 @@ import { state } from '../core/state.js';
 import { hash2 } from '../core/math.js';
 import { districtAt, atSea, mainSea, onPeak, onIsle } from '../world/relief.js';
 import { regionAt } from '../world/regions.js';
-import { inWater } from '../world/rivers.js';
+import { inWater, onBridge } from '../world/rivers.js';
 import { respawnPoint } from '../world/map.js';
 const wood = '#452433',
   rim = '#f4c678';
@@ -59,11 +59,12 @@ export function details() {
     for (let j = Math.floor(cam.y / 168) - 1; j <= (cam.y + H) / 168; j++) {
       const seed = hash2(i, j),
         x = (i + hash2(j, i)) * 168,
-        y = (j + seed) * 168;
+        y = (j + hash2(i + 569, j - 231)) * 168;
       if (
         seed < 0.37 ||
         atSea(x, y, 12) ||
         inWater(x, y, 7) ||
+        onBridge(x, y, -9) ||
         onPeak(x, y, 8) ||
         (mainSea(x, y, 0) && !onIsle(x, y, 60)) || // an isle's beach and shallows (its land has details like any other)
         Math.hypot(x - respawnPoint.x, y - respawnPoint.y) < 218
@@ -72,7 +73,8 @@ export function details() {
       const id = districtAt(x, y)?.id || regionAt(x, y).id;
       g.save();
       g.translate(x, y);
-      g.scale(0.7 + seed * 0.4, 0.7 + seed * 0.4);
+      const scale = 0.59 + hash2(i + 19, j) * 0.62;
+      g.scale(scale * (seed < 0.61 ? -1 : 1), scale);
       const pick = hash2(j - 71, i + 159);
       if (patchColors[id] && pick < 0.5) patch(id, pick, t, seed);
       else if (id === 'reach') {
@@ -97,7 +99,7 @@ export function details() {
           const u = (t * 0.5 + k / 3 + seed) % 1;
           o(Math.sin(t + k * 2) * 5 * u, -12 - u * 34, 4 + u * 7, 3 + u * 5, `rgba(70,60,64,${0.5 * (1 - u)})`);
         }
-      } else if (id === 'pale' && seed < 0.97) {
+      } else if (id === 'pale' && seed < 0.84) {
         // A snow-laden juniper with icicles.
         shade(0, 0, 18, 5);
         for (let k = 0; k < 3; k++) o((k - 1) * 9, -8 - (k % 2) * 4, 10, 8, '#2f4a46');
@@ -175,23 +177,35 @@ export function details() {
           }
       } else if (id === 'claw') {
         // A drift of fallen leaves.
-        for (let k = 0; k < 6; k++) o((k - 2.5) * 5, (k % 2) * 3, 4, 2, ['#c4421c', '#e8742a', '#f2a33a'][k % 3], k * 0.9);
+        for (let k = 0; k < 6; k++)
+          o((k - 2.5) * 5, hash2(i, k + j) * 13 - 6, 4, 2, ['#c4421c', '#e8742a', '#f2a33a'][k % 3], k * 0.9);
       } else if (id === 'spore' || id === 'forest') {
-        for (let k = 0; k < 3; k++) {
-          const h = 6 + hash2(i, j + k) * 15;
-          const c = id === 'spore' ? '#82fff7' : '#f5884b';
-          l('#debf93', 3, [k * 10, 0], [k * 10, -h]);
-          o(k * 10, -h, h * 0.61, h * 0.3, '#39223f');
-          o(k * 10, -h - 3, h * 0.52, h * 0.26, c);
-          o(k * 10 - 1, -h - 4, 2, 2, '#ffefcb');
-          if (id === 'spore') glow(k * 10, -h - 4, h * 1.2, c, 0.5);
+        const cap = id === 'spore' ? (pick < 0.75 ? '#82fff7' : '#cd89f6') : pick < 0.8 ? '#f5884b' : '#ffcf78';
+        const count = 1 + Math.floor(hash2(i + 1, j - 1) * 4);
+        for (let k = 0; k < count; k++) {
+          const h = 7 + hash2(i - 27, j + k) * 15,
+            dx = (k - count * 0.5) * 10,
+            dy = hash2(k + j, i) * 9,
+            lean = Math.sin(k * 3 + i) * 3;
+          o(dx, dy + 1, 8, 3, '#0c102347');
+          l('#debf93', 3, [dx, dy], [dx + lean, dy - h]);
+          const u = dx + lean,
+            v = dy - h;
+          o(u, v, h * 0.61, h * 0.3, '#39223f');
+          o(u, v - 3, h * 0.55, h * 0.3, cap);
+          o(u - 1, v - 4, 2, 2, '#ffefcb');
+          if (id === 'spore') glow(u, v - 4, h * 1.2, cap, 0.5);
         }
       } else {
-        for (let h = 0; h < 6; h++) {
-          const dx = h * 4,
-            v = Math.sin(t + dx) * 3;
-          l('#758342', 2, [dx, 4], [dx + v, -8]);
-          o(dx + v, -9, 3, 2, h % 2 ? '#ffcc56' : '#fff0e6');
+        const blossoms = 2 + Math.floor(seed * 5);
+        for (let h = 0; h < blossoms; h++) {
+          const dx = (h - blossoms * 0.5) * 6,
+            dy = hash2(i + h, j) * 8,
+            top = dy - 8 - hash2(j + h, i) * 14;
+          const v = Math.sin(t + dx * 0.03 + x) * 2 + Math.sin(h) * 4;
+          l('#547737', 2, [dx, dy], [dx + v, top]);
+          o(dx + v, top, 3.5, 2, h % 2 ? '#ffcc56' : pick < 0.78 ? '#fff0e6' : '#f2a0ca', v * 0.09);
+          o(dx + v, top - 1, 1.5, 1.5, '#fff5bb');
         }
       }
       g.restore();

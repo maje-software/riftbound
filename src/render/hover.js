@@ -1,8 +1,10 @@
 // The plate under the mouse: name and health of whatever creature you point at (every enemy, boss, cow and beast alike).
-import { mouseWorld } from '../core/state.js';
+import { heightOf, canReach, spaceDistance } from '../combat/altitude.js';
+import { mouseWorld, player } from '../core/state.js';
 import { clamp } from '../core/math.js';
 import { isHeavy } from '../player/strike.js';
 import { cows, enemies } from '../world/map.js';
+import { supportAt } from '../core/projection.js';
 import { ctx } from './canvas.js';
 import { creatureName } from './wildlings.js';
 
@@ -34,14 +36,24 @@ export function drawHover(inView) {
     text = hp.toLocaleString('en') + ' / ' + max.toLocaleString('en');
   ctx.save();
   ctx.font = '700 13px Barlow, sans-serif';
-  const w = Math.max(118, ctx.measureText(name).width + (tag ? ctx.measureText(tag).width + 16 : 0) + 20),
+  const dz = (heightOf(e) - heightOf(player)) / 10;
+  const blocked = !canReach(player, e);
+  const difference = Math.abs(dz) < 0.25 ? 'level' : Math.abs(dz).toFixed(1) + (dz > 0 ? ' m above' : ' m below');
+  const terrain = blocked
+    ? 'Terrain blocks line of sight'
+    : (spaceDistance(player, e) / 10).toFixed(1) + ' m away  ·  ' + difference;
+  const w = Math.max(
+      126,
+      ctx.measureText(terrain).width + 16,
+      ctx.measureText(name).width + (tag ? ctx.measureText(tag).width + 16 : 0) + 20,
+    ),
     x = mouseWorld.x + 18,
-    y = mouseWorld.y + 14;
+    y = mouseWorld.y - supportAt(mouseWorld.x, mouseWorld.y, e) + 14;
   ctx.fillStyle = 'rgba(12,10,18,.86)';
   ctx.strokeStyle = boss ? '#d9a441' : friend ? '#6fae7d' : '#a8574f';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.roundRect(x, y, w, 40, 5);
+  ctx.roundRect(x, y, w, 57, 5);
   ctx.fill();
   ctx.stroke();
   ctx.textBaseline = 'top';
@@ -64,5 +76,8 @@ export function drawHover(inView) {
   ctx.strokeText(text, x + w / 2, y + 23.5);
   ctx.fillStyle = '#fff';
   ctx.fillText(text, x + w / 2, y + 23.5);
+  ctx.fillStyle = blocked ? '#ffaf83' : '#badeda';
+  ctx.font = '600 12px Barlow, sans-serif';
+  ctx.fillText(terrain, x + w / 2, y + 38);
   ctx.restore();
 }

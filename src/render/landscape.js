@@ -4,7 +4,9 @@ import { paintCrown } from './pines.js';
 import { atSea, districtAt } from '../world/relief.js';
 import { ctx } from './canvas.js';
 import { player, state } from '../core/state.js';
-import { hash2 } from '../core/math.js';
+import { hash2, terrainNoise, terrainHash } from '../core/math.js';
+import { inWater } from '../world/rivers.js';
+import { embankments } from './rivers.js';
 import { regionAt } from '../world/regions.js';
 import { obstacles } from '../world/map.js';
 import { worldBloodAmount } from '../encounters/blood.js';
@@ -31,8 +33,6 @@ const cuts = [
 ];
 export let realmReady = false;
 const sprites = [];
-let detail, detailTile;
-const patterns = new WeakMap(); // context -> the ground detail pattern made for it
 function surface(w, h) {
   const c = document.createElement('canvas');
   c.width = w;
@@ -55,36 +55,116 @@ async function atlas(name, first) {
   }
   if (name === 'realm') realmReady = true;
 }
-async function weave() {
-  const source = await load('meadow'),
-    n = 640,
-    tile = surface(n, n),
+// Small transparent washes with broken edges. Each biome has its own shadows, highlights and accents.
+const pigments = {
+  plains: ['#234520', '#d2e974', '#fff2a0'],
+  forest: ['#092b35', '#76b988', '#b2efff'],
+  glade: ['#1d2719', '#a9ce5a', '#d1e99b'],
+  isle: ['#385a2b', '#e2ef83', '#fffacd'],
+  cairn: ['#2d2933', '#c9be84', '#f5a4e2'],
+  claw: ['#5e291b', '#f9ba4c', '#ffe17e'],
+  spore: ['#011f2c', '#57cba9', '#79fff3'],
+  shadow: ['#09051d', '#665386', '#c288ff'],
+  march: ['#0e1921', '#8ca99a', '#bbfff5'],
+  glass: ['#522f47', '#f4b76a', '#fff5cb'],
+  pale: ['#688fb9', '#ffffff', '#ffffff'],
+  abyss: ['#130827', '#815677', '#fa918f'],
+  ashfall: ['#1d1825', '#aea398', '#ffb05c'],
+  cinder: ['#180e1a', '#bb5239', '#ff9841'],
+};
+const patches = new Map();
+function brushPatch(kind, variant) {
+  const key = kind + variant;
+  if (patches.has(key)) return patches.get(key);
+  const tile = surface(156, 108),
     g = tile.getContext('2d');
-  g.drawImage(source, 0, 0, n, n);
-  // Encode highlights and shadows as a translucent veil so the map's rivers, trails and biome colours survive.
-  const pixels = g.getImageData(0, 0, n, n),
-    d = pixels.data;
-  for (let i = 0; i < d.length; i += 4) {
-    const v = d[i] * 0.32 + d[i + 1] * 0.58 + d[i + 2] * 0.1 - 92;
-    d[i] = v > 0 ? 220 : 9;
-    d[i + 1] = v > 0 ? 222 : 16;
-    d[i + 2] = v > 0 ? 150 : 29;
-    d[i + 3] = Math.min(135, Math.abs(v) * (v > 0 ? 1.92 : 3));
+  patches.set(key, tile);
+  const [shade, light, bloom] = pigments[kind] || pigments.plains;
+  let i = 1;
+  const next = () => terrainHash(++i, variant, 1867);
+  const snow = kind === 'pale',
+    rock = ['glass', 'ashfall', 'abyss', 'cinder', 'march', 'shadow'].includes(kind);
+  const lean = next() - 0.38;
+  g.translate(78, 54);
+  // Baking opacity into the brush lets the cache copy it at native size, even in software rendering.
+  g.globalAlpha = (snow ? 0.53 : 0.73) * (0.83 + 0.34 * next());
+  function slash(x, y, w, h, k, color) {
+    g.fillStyle = color;
+    g.beginPath();
+    g.moveTo(x - w, y);
+    g.quadraticCurveTo(x - w, y - h * 0.64, x + k, y - h);
+    g.quadraticCurveTo(x + 1, y - h * 0.4, x + w, y);
+    g.fill();
   }
-  g.putImageData(pixels, 0, 0);
-  const c = surface(n * 2, n * 2),
-    out = c.getContext('2d');
-  for (const a of [1, -1])
-    for (const b of [1, -1]) {
-      out.setTransform(a, 0, 0, b, a < 0 ? n * 2 : 0, b < 0 ? n * 2 : 0);
-      out.drawImage(tile, 0, 0);
+  // Wind drifts, fault lines and grassy hummocks all cast their shadow on the lower edge.
+  for (let j = 0; j < 6; j++) {
+    const x = (next() - 0.5) * 70,
+      y = (next() - 0.5) * 45,
+      w = 10 + next() * 26,
+      h = w * (snow ? 0.22 : 0.38);
+    const shadow = next() < 0.54;
+    g.fillStyle = shadow ? shade + '1f' : light + '19';
+    g.beginPath();
+    g.ellipse(x, y, w, h, -0.42 + next() * 0.6, 0, 6.284);
+    g.fill();
+    if (snow) {
+      slash(x, y - 2, w, h, -w * 0.66, light + '54');
+      slash(x + w * 0.3, y - 1, w * 0.65, h * 0.54, -w * 0.1, light + '72');
+    } else if (rock) {
+      g.fillStyle = shade + '65';
+      g.beginPath();
+      g.moveTo(x - w, y);
+      g.lineTo(x, y + h * 0.44);
+      g.lineTo(x + w, y - h * 0.47);
+      g.lineTo(x, y + h * 0.68);
+      g.fill();
+      slash(x, y + h * 0.33, w * 0.84, h * 0.2, -w * 0.95, light + '36');
     }
-  detailTile = c;
-  detail = ctx.createPattern(c, 'repeat');
+  }
+  for (let j = 0; j < 71; j++) {
+    const x = (next() + next() - 1) * 65,
+      y = (next() + next() - 1) * 41,
+      h = (3 + next() * 10) * (j < 23 ? 1 : 0.6),
+      tint = next() > 0.53 ? light : shade;
+    if (snow || rock || j > 51) {
+      const w = h * (snow ? 1.45 : 0.68);
+      slash(x, y, w, h * 0.37, -w * 0.76, tint + '60');
+      if (j < 8) slash(x - 1, y - h * 0.12, w * 0.8, h * 0.31, -w * 0.65, light + '73');
+    } else {
+      slash(x + 2, y + 1, h * 0.73, h * 0.3, h * 0.83, shade + '63');
+      for (let n = -1; n <= 1; n++) {
+        const len = h * (0.67 + next() * 0.6);
+        slash(x + n * h * 0.1, y, h * 0.21, len, (n * 0.62 + lean) * len, tint + (n === 0 ? 'a5' : '6d'));
+      }
+      slash(x - 1, y - 1, h * 0.1, h * 0.81, h * (lean - 0.43), light + '8c');
+    }
+    if (variant === 2 && j % 4 === 0) {
+      slash(x, y, h * 0.25, h * 0.48, -h * 0.13, bloom + 'ed');
+      slash(x + 3, y + 1, h * 0.17, h * 0.31, h * 0.16, bloom + 'ca');
+    }
+  }
+  return tile;
+}
+// Scatter only when rebuilding the ground cache. World-space sampling keeps patches fixed under scrolling and zoom.
+function groundBrush(g, x, y, w, h) {
+  g.save();
+  const pitch = 88;
+  g.imageSmoothingEnabled = false;
+  for (let j = Math.floor((y - 90) / pitch); j * pitch < y + h + 90; j++)
+    for (let i = Math.floor((x - 120) / pitch); i * pitch < x + w + 120; i++) {
+      const u = (i + terrainHash(i, j, 225)) * pitch,
+        v = (j + terrainHash(i, j, 714)) * pitch;
+      const density = terrainNoise(u + v * 0.63, v, 160, 1488);
+      if (terrainHash(i, j, 36) > 0.59 + density * 0.78 || inWater(u, v, 45)) continue;
+      const style = regionAt(u, v).id;
+      const tile = brushPatch(style, Math.floor(terrainHash(i, j, 158) * 9));
+      g.drawImage(tile, Math.round(u) - 78, Math.round(v) - 54);
+    }
+  g.restore();
 }
 export function setupLandscape() {
   // Let asset decoding overlap the initial map bake. The vector scenery is also an offline fallback.
-  return Promise.allSettled([atlas('grove', 0), atlas('realm', 9), weave()]);
+  return Promise.allSettled([atlas('grove', 0), atlas('realm', 9)]);
 }
 export function stamp(g, id, x, y, w, h) {
   if (!sprites[id]) return false;
@@ -127,11 +207,9 @@ export function shade(x, y, w, h, g = ctx) {
 }
 // The detail veil and the rocks over the ground. g: the context to paint into (render/ground.js paints it into its cache).
 export function groundCover(x, y, w, h, g = ctx) {
-  let pattern = g === ctx ? detail : patterns.get(g);
-  if (!pattern && detailTile) patterns.set(g, (pattern = g.createPattern(detailTile, 'repeat')));
-  if (pattern) {
-    g.fillStyle = pattern;
-    g.fillRect(x, y, w, h);
+  if (g !== ctx) {
+    groundBrush(g, x, y, w, h);
+    embankments(g, x, y, w, h);
   }
   if (!sprites[6] || worldBloodAmount() > 0.7) return;
   // Small details get full screen resolution, rather than the 8 world units per pixel of the biome sheet.
@@ -146,7 +224,7 @@ export function groundCover(x, y, w, h, g = ctx) {
   }
 }
 // Changes when groundCover() would paint something different (the art arrived, the blood took the rocks): repaint caches.
-export const coverState = () => (detailTile ? 1 : 0) + (sprites[6] ? 2 : 0) + (worldBloodAmount() > 0.7 ? 4 : 0);
+export const coverState = () => (sprites[6] ? 2 : 0) + (worldBloodAmount() > 0.7 ? 4 : 0);
 const types = {
   plains: [0, 0, 3, 0, 1, 3],
   forest: [1, 1, 2, 1, 4, 0],
@@ -161,6 +239,37 @@ const types = {
   glade: [9, 9, 1, 9, 0, 9],
   claw: [7, 7, 7, 3, 7, 7],
 };
+// Painted shade under foliage, with a soft contact core and scattered flecks below the outer leaves.
+const treeShades = [];
+function rootedShade(x, y, w, seed) {
+  const v = Math.floor(seed * 27) % 4;
+  let tile = treeShades[v];
+  if (!tile) {
+    tile = treeShades[v] = surface(192, 96);
+    const g = tile.getContext('2d');
+    g.translate(78, 52);
+    g.scale(1, 0.51);
+    const pool = g.createRadialGradient(0, 0, 0, 0, 0, 76);
+    pool.addColorStop(0, '#03071696');
+    pool.addColorStop(0.29, '#090c1a65');
+    pool.addColorStop(1, '#07132100');
+    g.fillStyle = pool;
+    g.fillRect(-76, -76, 152, 152);
+    for (let j = 0; j < 76; j++) {
+      const a = hash2(j, 3 + v) * 6.283,
+        r = Math.sqrt(hash2(j, 5 + v)),
+        s = 3 + (1 - r) * 25;
+      const u = 70 * r * Math.cos(a) + 24,
+        offset = 54 * r * Math.sin(a) - 5;
+      g.fillStyle = '#0e13271a';
+      g.beginPath();
+      g.ellipse(u, offset, s, s * 0.68, a, 0, 6.284);
+      g.fill();
+    }
+  }
+  ctx.drawImage(tile, x - w * 0.52, y - w * 0.346, w * 1.28, w * 0.64);
+}
+
 // crown: which crown to paint (render/pines.js), instead of the biome's choice.
 export function canopy(o, scale, biome, crown) {
   if (atSea(o.x, o.y)) return true;
@@ -172,7 +281,7 @@ export function canopy(o, scale, biome, crown) {
   const h = (132 + seed * 58) * scale,
     w = h * (id <= 2 ? 0.64 + seed * 0.13 : 1);
   const wind = Math.sin(t * 1.4 + x * 0.02 + y * 0.003) + 0.5 * Math.sin(t * 2.45 + x * 0.01);
-  shade(x, y, w * 0.53, w * 0.16);
+  rootedShade(x, y, w, seed);
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(wind * 0.016);

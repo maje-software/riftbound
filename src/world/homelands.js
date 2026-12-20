@@ -1,6 +1,7 @@
 // The homelands where the other races begin: a camp with huts, a fire and an elder in each, low-level packs around it,
 // the ferry between Gullrest Isle and the mainland, the isles' own trees and plants, and placing a new hero at home.
 // The districts and the isles' outlines: world/relief.js. Looks: render/homelands.js. Tasks: quests/book/homelands.js.
+import { closeEnough } from '../combat/altitude.js';
 import { hash2 } from '../core/math.js';
 import { player } from '../core/state.js';
 import { RACE_DEFS } from '../player/origins.js';
@@ -202,7 +203,7 @@ export function wakeLine(raceId) {
     : 'EMBERWATCH · MEET WARDEN HALE AT THE FIRE';
 }
 // The ferry within reach of the current player, if any.
-export const ferryNear = () => ferries.find((f) => Math.hypot(player.x - f.x, player.y - f.y) < 90);
+export const ferryNear = () => ferries.find((f) => closeEnough(player, f, 90));
 export function sail(f) {
   Object.assign(player, freeSpot(f.to.x, f.to.y, player.r || 14));
   player.tp = (player.tp || 0) + 1;

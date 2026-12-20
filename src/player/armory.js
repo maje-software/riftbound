@@ -1,4 +1,5 @@
 // Weapon arts, and what the final branch of each ability does (chosen with talents). The host owns costs and hits.
+import { closeEnough } from '../combat/altitude.js';
 import { orders, pieceCount } from '../items/regalia.js';
 import { summon } from './minions.js';
 import { specOf } from './talents.js';
@@ -142,7 +143,7 @@ export function primaryEcho() {
   else if (w === 'chalice') {
     const caster = player;
     for (const slot of slots)
-      if (!slot.sim.dead && slot.avatar.hp > 0 && Math.hypot(slot.avatar.x - caster.x, slot.avatar.y - caster.y) <= 330)
+      if (!slot.sim.dead && slot.avatar.hp > 0 && closeEnough(caster, slot.avatar, 330, 'heal'))
         asPlayer(slot, () => {
           receiveHealing(player.max * 0.06);
           burst(player.x, player.y, '#ff4770', 12);
@@ -150,8 +151,9 @@ export function primaryEcho() {
   }
 }
 // What an ability's final branch does (path 1 or 2, chosen by a talent in player/talentTrees.js).
-export function extraCast(i, path, x, y) {
+export function extraCast(i, path, from) {
   if (!path) return;
+  const { x, y, z } = from;
   if (i === 0 || i === 2) {
     if (path === 1)
       for (const a of [-0.32, 0.32])
@@ -166,7 +168,7 @@ export function extraCast(i, path, x, y) {
     else state.skillCooldowns[i] *= 0.75;
   }
   if (i === 1) {
-    for (const t of foesNear(x, y, 180, false))
+    for (const t of foesNear(x, y, 180, false, from))
       if (path === 1) slow(t, 2);
       else strike(t, player.shotDamage * 0.45, 1);
     flashFx('arcane', x, y, 180, 0.29);
@@ -177,8 +179,8 @@ export function extraCast(i, path, x, y) {
   }
   if (i === 4) {
     if (path === 1) {
-      for (const t of foesNear(x, y, 108, false)) stun(t, 1);
-      flashFx('arcane', x, y, 108, 0.35);
+      for (const t of foesNear(x, y, 108, false, from)) stun(t, 1);
+      flashFx('arcane', x, y, 108, 0.35, { z });
     } else state.skillCooldowns[i] *= 0.7;
   }
 }

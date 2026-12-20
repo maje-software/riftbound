@@ -231,7 +231,7 @@ export function setupLobby() {
     document.getElementById('start').after(back);
     return;
   }
-  lobbyStartButton(true, terrainLab ? 'TEST SKYBREAK' : 'PLAY SOLO');
+  lobbyStartButton(true, terrainLab ? 'TEST HIGHLANDS' : 'PLAY SOLO');
   try {
     const d = JSON.parse(localStorage.getItem(campaignKey));
     if (d?.version === 1 && d.avatar && !NET_PARAMS.has('resume')) {
@@ -256,7 +256,7 @@ export function setupLobby() {
     document.getElementById('onlineMenu').style.display = 'none';
     const note = document.createElement('small');
     note.className = 'offlineNote';
-    note.textContent = terrainLab ? 'Terrain workshop  ·  F8 to survey  ·  Separate save' : 'Single player  ·  Each race has its own homeland';
+    note.textContent = terrainLab ? 'F7 next stop  ·  F8 survey  ·  Separate save' : 'Single player  ·  Each race has its own homeland';
     document.getElementById('start').after(note);
     return;
   }

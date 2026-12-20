@@ -1,5 +1,6 @@
 // Conversations: who stands next to you, what they say, what you can answer. Shown by ui/dialogue.js; the choices come back
 // here as the action { type: 'talk', npc, op, id } and are checked again, because online they come from another machine.
+import { closeEnough, spaceDistance } from '../combat/altitude.js';
 import { shoreHint, shoreAction, resetWreck, updateWreck, mercyBar } from './shipwreck.js';
 import { sea } from '../world/tide.js';
 import { emit, gameSfx, toast } from '../core/events.js';
@@ -44,14 +45,13 @@ export function personHere() {
   let best = null,
     far = REACH;
   for (const p of people) {
-    const d = Math.hypot(p.x - player.x, p.y - player.y);
-    if (d < far) {
-      far = d;
+    if (closeEnough(player, p, far)) {
+      far = spaceDistance(player, p);
       best = p;
     }
   }
   if (best) return best;
-  const n = npcs.find((n) => Math.hypot(n.x - player.x, n.y - player.y) < 66);
+  const n = npcs.find((n) => closeEnough(player, n, 66));
   return n ? townPerson(n) : null;
 }
 const hostile = (p) => p.side && progress().war?.side && progress().war.side !== p.side;
@@ -266,7 +266,7 @@ export function chooseInTalk(a) {
 
 // When a person and something curious are both in reach, the nearer one answers.
 function nearest() {
-  const from = (o) => Math.hypot(o.x - player.x, o.y - player.y),
+  const from = (o) => spaceDistance(player, o),
     p = personHere(),
     c = curioHere();
   return p && c ? (from(c) < from(p) ? { c } : { p }) : { p, c };

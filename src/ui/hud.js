@@ -1,4 +1,5 @@
 // The HUD, derived from state about 10 times a second.
+import { closeEnough, spaceDistance } from '../combat/altitude.js';
 import { depth } from '../world/umbrage.js';
 import { sea, coast, decks, wreck } from '../world/tide.js';
 import { statTotals } from '../player/progress.js';
@@ -326,7 +327,7 @@ export function renderHud() {
   }
   if (!state.started || state.dead || state.won || state.talentsPaused) return;
   // Player stats, interaction hint.
-  const nearbyCow = cows.find((c) => c.hp > 0 && Math.hypot(player.x - c.x, player.y - c.y) < 82);
+  const nearbyCow = cows.find((c) => c.hp > 0 && closeEnough(player, c, 82));
   near = nearbyCow ? 'Press E to greet the cow' : '';
   near = dungeonHint() || (dungeonInside(player.x, player.y) ? '' : frontierHint() || expansionHint() || near);
   updateExpansionHud();
@@ -501,7 +502,7 @@ function renderPartyFrames() {
           : s.sim.dead
             ? 'Fallen'
             : Math.ceil(a.hp) + ' / ' + a.max + ' · Lv ' + a.level;
-        return `<div class="partyMember" style="margin-top:6px"><div style="display:flex;justify-content:space-between"><b style="color:${s.color}">${s.name.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])}</b><span>${status}</span></div><div class="bar" style="margin:3px 0 0;height:5px"><div class="fill" style="width:${hp * 100}%;background:${s.sim.downed ? '#a33' : s.color}"></div></div><small>${direction}  ${Math.round(Math.hypot(a.x - player.x, a.y - player.y) / 10)} m${s.sim.downed ? ' · Stand nearby to revive' : ''}</small></div>`;
+        return `<div class="partyMember" style="margin-top:6px"><div style="display:flex;justify-content:space-between"><b style="color:${s.color}">${s.name.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])}</b><span>${status}</span></div><div class="bar" style="margin:3px 0 0;height:5px"><div class="fill" style="width:${hp * 100}%;background:${s.sim.downed ? '#a33' : s.color}"></div></div><small>${direction}  ${Math.round(spaceDistance(a, player) / 10)} m${s.sim.downed ? ' · Stand nearby to revive' : ''}</small></div>`;
       })
       .join('');
   if (partyEl.dataset.last !== html) {

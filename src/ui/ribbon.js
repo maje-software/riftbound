@@ -3,7 +3,7 @@ import { medallion, crest } from './medallions.js';
 import { refreshMeter } from './meter.js';
 import { prettyKey } from './bindings.js';
 import { ultimates } from '../player/ultimates.js';
-import { crimson, isHemo, mastered, team, allyName } from '../player/abilities/hemomancer.js';
+import { crimson, isHemo, mastered, team, allyName, healBlock } from '../player/abilities/hemomancer.js';
 import { signature } from '../player/signatures.js';
 import { weaponArt } from '../player/armory.js';
 import { itemArt } from './icons.js';
@@ -285,8 +285,9 @@ function updateCrimsonPanel() {
     if (!ally) return;
     btn.querySelector('b').textContent = allyName(ally).slice(0, 16);
     btn.title = allyName(ally);
-    if (Math.hypot(player.x - ally.x, player.y - ally.y) > 560) {
-      span.textContent = 'Out of range';
+    const blocked = healBlock(ally);
+    if (blocked) {
+      span.textContent = blocked;
       btn.style.setProperty('--life', '0%');
       return;
     }

@@ -1,4 +1,5 @@
 // Everything that moves or can be picked up, on any layer: creatures, shots, loot, numbers, players, traders and chests.
+import { heightOf } from '../combat/altitude.js';
 import { surfaces, isDeck, isTrial } from '../world/elevation.js';
 import { skybreakObjects } from './skybreak.js';
 import { drawLocalDepth } from './depth.js';
@@ -36,17 +37,26 @@ import { RIDER_UP, drawMount, drawMounting } from './quests.js';
 
 export function drawCombat(inView) {
   // peaceful cattle grazing across the Sunlit Plains
-  for (const cow of cows) if (cow.hp > 0 && inView(cow.x, cow.y, 45)) drawCow(cow);
+  for (const cow of cows)
+    if (cow.hp > 0 && inView(cow.x, cow.y, 220)) {
+      ctx.save();
+      ctx.translate(0, -heightOf(cow));
+      drawCow(cow);
+      ctx.restore();
+    }
   // enemies
   // First the widest possible test (the largest reach is NULL's, 380), then the exact one for its fight.
   for (const en of enemies)
     if (
       en.hp > 0 &&
       inView(en.x, en.y, (en.r || 24) + 400) &&
-      inView(en.x, en.y, (en.r || 24) + (encounterArt()[fightOf(en)?.id]?.reach || 35))
+      inView(en.x, en.y - heightOf(en), (en.r || 24) + (encounterArt()[fightOf(en)?.id]?.reach || 35))
     ) {
+      ctx.save();
+      ctx.translate(0, -heightOf(en));
       drawCreature(en);
       drawAfflictions(en);
+      ctx.restore();
     }
   drawZones(inView);
   drawMinions(inView);
@@ -54,8 +64,9 @@ export function drawCombat(inView) {
     const at = shotView(p);
     if (inView(at.x, at.y, 40)) drawClassShot(p, at);
   }
-  for (const p of enemyShots) {
-    if (!inView(p.x, p.y, 24)) continue;
+  for (const shot of enemyShots) {
+    if (!inView(shot.x, shot.y, 210)) continue;
+    const p = { ...shot, y: shot.y - heightOf(shot) };
     if (p.glow) {
       ctx.shadowBlur = 16;
       ctx.shadowColor = p.glow;
@@ -81,7 +92,7 @@ export function drawCombat(inView) {
     } else if (p.blood) {
       ctx.save();
       ctx.translate(p.x, p.y);
-      ctx.rotate(Math.atan2(p.vy, p.vx));
+      ctx.rotate(Math.atan2(p.vy - (p.vz || 0), p.vx));
       ctx.shadowBlur = 14;
       ctx.shadowColor = '#ff3559';
       ctx.fillStyle = '#ff6a81';
@@ -107,7 +118,9 @@ export function drawCombat(inView) {
       ctx.shadowBlur = 0;
     }
   }
-  for (const arc of bloodArcFx) {
+  for (const a of bloodArcFx) {
+    const caster = slots.find((s) => s.id === a.pid)?.avatar ?? player;
+    const arc = { ...a, y1: a.y1 - supportAt(a.x1, a.y1, caster), y2: a.y2 - supportAt(a.x2, a.y2, caster) };
     if (
       Math.max(arc.x1, arc.x2) < cam.x - 40 ||
       Math.min(arc.x1, arc.x2) > cam.x + W + 40 ||
@@ -142,10 +155,10 @@ export function drawCombat(inView) {
   // glowing rewards, combat particles, and click destination marker
   for (const item of pickups) {
     if (item.pid !== undefined && item.pid !== localSlot.id) continue;
-    if (!inView(item.x, item.y, 26)) continue;
+    if (!inView(item.x, item.y, 200)) continue;
     const data = lootItems[item.type] || lootItems.xp;
     ctx.save();
-    ctx.translate(item.x, item.y + Math.sin(state.time * 5 + (item.bob || 0)) * 2);
+    ctx.translate(item.x, item.y - heightOf(item) + Math.sin(state.time * 5 + (item.bob || 0)) * 2);
     const rr = item.type === 'bloodChainWeapon' ? 10 : 6 + Math.sin(state.time * 8 + (item.bob || 0)) * 1.2;
     ctx.shadowBlur = item.type === 'bloodChainWeapon' ? 26 : 18;
     ctx.shadowColor = data.color;
@@ -232,7 +245,6 @@ function paintMember(s) {
     drawInFlight(drawRider);
     if (s === localSlot) {
       drawMounting();
-      drawBloodMagic();
     }
     if (s !== localSlot || state.downed) drawPlayerOverlay(s);
   });
@@ -317,15 +329,15 @@ export function drawParty(crossingDrawn = false) {
   }
   drawSworn();
   const drawn = (s) => crossingDrawn && isTrial(s.avatar.x, s.avatar.y);
-  if (slots.length > 1) for (const s of slots) if (!drawn(s) && (!s.sim.dead || s.sim.downed)) drawPlayerRing(s);
-  for (const s of slots) if (s !== localSlot && !drawn(s)) paintMember(s);
-  if (!drawn(localSlot)) paintMember(localSlot);
+  for (const s of slots) if (s !== localSlot && !drawn(s)) crossingMember(s);
+  if (!drawn(localSlot)) crossingMember(localSlot);
+  drawBloodMagic();
 }
 export function drawTradersAndChests(inView) {
   for (const trader of traders) {
     if (!inView(trader.x, trader.y, 100)) continue;
     ctx.save();
-    ctx.translate(trader.x, trader.y);
+    ctx.translate(trader.x, trader.y - heightOf(trader));
     if (wagon(trader)) {
       ctx.restore();
       continue;
@@ -362,7 +374,7 @@ export function drawTradersAndChests(inView) {
   for (const c of chests) {
     if (!inView(c.x, c.y, 42)) continue;
     ctx.save();
-    ctx.translate(c.x, c.y);
+    ctx.translate(c.x, c.y - heightOf(c));
     const col = rarityColors[c.rarity];
     ctx.fillStyle = '#0b0810';
     ctx.beginPath();

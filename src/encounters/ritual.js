@@ -1,5 +1,6 @@
 // N'Zhaloth, the God Beneath: kill counter, summon, phases, rewards.
-import { spawnHazard } from '../combat/hazards.js';
+import { canReach, spaceDistance } from '../combat/altitude.js';
+import { enemyShot, spawnHazard } from '../combat/hazards.js';
 import { BOSS_DAMAGE, BOSS_SHOT_SPEED, whiteBorder, world } from '../core/constants.js';
 import { burst, gameSfx, setShake, shakeAtLeast, toast } from '../core/events.js';
 import { clamp } from '../core/math.js';
@@ -136,22 +137,26 @@ export function updateHorror(e, dt) {
       for (let i = 0; i < n; i++) {
         const ang = a + (i * Math.PI * 2) / n;
         enemyShots.push(
-          spawnHazard({
-            x: e.x,
-            y: e.y,
-            vx: Math.cos(ang) * (150 + phase * 23) * BOSS_SHOT_SPEED,
-            vy: Math.sin(ang) * (150 + phase * 23) * BOSS_SHOT_SPEED,
-            life: 3.4,
-            r: 8,
-            damage: (10 + phase * 2) * BOSS_DAMAGE,
-            horror: true,
-          }),
+          enemyShot(
+            {
+              x: e.x,
+              y: e.y,
+              vx: Math.cos(ang) * (150 + phase * 23) * BOSS_SHOT_SPEED,
+              vy: Math.sin(ang) * (150 + phase * 23) * BOSS_SHOT_SPEED,
+              life: 3.4,
+              r: 8,
+              damage: (10 + phase * 2) * BOSS_DAMAGE,
+              horror: true,
+            },
+            e,
+            player,
+          ),
         );
       }
       gameSfx('void');
     }
   }
-  if (d < e.r + player.r && player.inv <= 0) {
+  if (spaceDistance(e, player) < e.r + player.r && player.inv <= 0 && canReach(e, player, 'melee')) {
     hurtPlayer(16 * BOSS_DAMAGE, 0.75, 12);
   }
 }
@@ -200,7 +205,7 @@ export function tickRitualMarks(dt) {
         m.hit = true;
         gameSfx('impact');
         forEachHittable(() => {
-          if (Math.hypot(player.x - m.x, player.y - m.y) < m.r + player.r && player.inv <= 0) {
+          if (Math.hypot(player.x - m.x, player.y - m.y) < m.r + player.r && player.inv <= 0 && canReach(m, player, 'area')) {
             hurtPlayer(m.damage, 0.7, 13, 'ABYSSAL RUPTURE');
           }
         });

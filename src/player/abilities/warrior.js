@@ -1,4 +1,5 @@
 // Warrior: fights up close. Cleave (with a wave every third swing), Earthshatter, War Banner, Second Wind, Charge.
+import { groundPoint, canReach } from '../../combat/altitude.js';
 import { burst } from '../../core/events.js';
 import { segmentHitsCircle } from '../../core/math.js';
 import { curSlot, player, state, stormZones } from '../../core/state.js';
@@ -8,7 +9,7 @@ import { addZone } from '../zones.js';
 export const warrior = [
   function cleave({ tal }) {
     const damage = (player.shotDamage + tal[0] * 7 + tal[2] * 5) * 0.72;
-    for (const t of foesNear(player.x, player.y, 118)) {
+    for (const t of foesNear(player.x, player.y, 118, true, player, 'melee')) {
       const off = Math.atan2(t.y - player.y, t.x - player.x) - player.face;
       if (Math.cos(off) > 0.35) strike(t, damage, 0);
     }
@@ -47,16 +48,20 @@ export const warrior = [
     flashFx('shout', player.x, player.y, 110, 0.4);
   },
   function charge({ dx, dy, tal, power, move }) {
-    const x = player.x,
-      y = player.y,
-      reach = (145 + tal[0] * 35) * 1.55;
+    const { x, y, z, surfaceId } = player,
+      from = { x, y, z, surfaceId };
     move();
-    for (const t of foesNear(x + (dx * reach) / 2, y + (dy * reach) / 2, reach / 2 + 60))
-      if (segmentHitsCircle(x, y, x + dx * reach, y + dy * reach, t.x, t.y, (t.r || 18) + 34)) {
+    // Guests move on their own client. Both cases still test the entire impact line for cover.
+    const reach = curSlot.remote ? (145 + tal[0] * 35) * 1.55 : Math.hypot(player.x - x, player.y - y);
+    for (const t of foesNear(x, y, reach + 60, true, from)) {
+      const along = Math.max(0, Math.min(reach, (t.x - x) * dx + (t.y - y) * dy));
+      const contact = groundPoint(x + dx * along, y + dy * along, from);
+      if (segmentHitsCircle(x, y, x + dx * reach, y + dy * reach, t.x, t.y, (t.r || 18) + 34) && canReach(contact, t, 'melee')) {
         strike(t, (20 + tal[2] * 8) * power, 4);
         stun(t, 0.8);
         push(t, x, y, 55);
       }
-    flashFx('charge', x, y, reach, 0.35, { face: Math.atan2(dy, dx) });
+    }
+    flashFx('charge', x, y, reach, 0.35, { z, face: Math.atan2(dy, dx) });
   },
 ];

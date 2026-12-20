@@ -1,4 +1,5 @@
 // The E key: what is nearby, its hint text, and what happens.
+import { closeEnough, spaceDistance } from '../combat/altitude.js';
 import { burst, toast } from '../core/events.js';
 import { player, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
@@ -27,14 +28,14 @@ export function interact() {
   let cow = null,
     cowDist = Infinity;
   for (const c of cows) {
-    if (c.hp <= 0) continue;
-    const d = Math.hypot(player.x - c.x, player.y - c.y);
+    if (c.hp <= 0 || !closeEnough(player, c, 82)) continue;
+    const d = spaceDistance(player, c);
     if (d < cowDist) {
       cow = c;
       cowDist = d;
     }
   }
-  if (cow && cowDist < 82) {
+  if (cow) {
     cow.interactPulse = 0.7;
     pleases('cow');
     cow.roamTimer = 0;
@@ -43,7 +44,7 @@ export function interact() {
     return;
   }
 }
-const nearTrader = () => traders.find((t) => Math.hypot(player.x - t.x, player.y - t.y) < 78);
+const nearTrader = () => traders.find((t) => closeEnough(player, t, 78));
 export function expansionHint() {
   const trader = nearTrader();
   if (trader) return 'E · TRADE WITH ' + trader.name;

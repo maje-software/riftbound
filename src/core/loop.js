@@ -38,9 +38,9 @@ function eachMoving(fn) {
     r = cam.x + W + MARGIN,
     t = cam.y - MARGIN,
     b = cam.y + H + MARGIN;
-  for (const s of slots) fn(s.avatar);
+  for (const s of slots) fn(s.avatar, true);
   for (const list of [enemies, cows, projectiles, enemyShots, pickups])
-    for (const o of list) if (o.x > l && o.x < r && o.y > t && o.y < b) fn(o);
+    for (const o of list) if (o.x > l && o.x < r && o.y > t && o.y < b) fn(o, list !== projectiles && list !== enemyShots);
 }
 function remember(o) {
   let p = prevPos.get(o);
@@ -60,7 +60,7 @@ let drawFailed = false;
 // then put the real simulation positions back. Big jumps (teleport, respawn) are not smoothed.
 function drawInterpolated(alpha) {
   const moved = [];
-  eachMoving((o) => {
+  eachMoving((o, grounded) => {
     const p = prevPos.get(o);
     if (!p) return;
     const dx = o.x - p.x,
@@ -69,7 +69,7 @@ function drawInterpolated(alpha) {
     moved.push(o, o.x, o.y, o.z, o.surfaceId);
     o.x = p.x + dx * alpha;
     o.y = p.y + dy * alpha;
-    if (o.surfaceId || p.surfaceId) {
+    if (grounded && (o.z !== undefined || o.surfaceId !== undefined || p.surfaceId !== undefined)) {
       if (p.surfaceId === 'bridge') o.surfaceId = 'bridge';
       o.z = supportHeight(o);
     }
@@ -86,8 +86,8 @@ function drawInterpolated(alpha) {
     for (let i = 0; i < moved.length; i += 5) {
       moved[i].x = moved[i + 1];
       moved[i].y = moved[i + 2];
-      if (moved[i].surfaceId || moved[i + 4]) {
-        moved[i].z = moved[i + 3];
+      if (moved[i].z !== moved[i + 3]) moved[i].z = moved[i + 3];
+      if (moved[i].surfaceId !== undefined || moved[i + 4] !== undefined) {
         moved[i].surfaceId = moved[i + 4];
       }
     }

@@ -36,4 +36,4 @@ export const freeFlight = !!import.meta.env?.DEV && new URLSearchParams(location
 
 // Offline terrain workshop, compiled explicitly. Campaign storage stays isolated from the normal game.
 export const terrainLab = import.meta.env?.MODE === 'skybreak';
-export const campaignKey = terrainLab ? 'riftbound-skybreak-lab-v1' : 'riftbound-firstlight-v1';
+export const campaignKey = terrainLab ? 'riftbound-highlands-lab-v1' : 'riftbound-firstlight-v1';

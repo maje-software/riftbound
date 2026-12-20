@@ -1,8 +1,9 @@
 // The Ancient One: the Matriarch's death scene and the last phase, a spectral polar bear fought at a distance.
+import { canReach, spaceDistance } from '../combat/altitude.js';
 import { adjustDen, openDen, denFactor, firstSide, gapLine } from './den.js';
 export const RIME_HALF = 0.24;
 export const rimeRadius = (h) => 54 + (h.age - h.wait) * 275;
-import { hitOnce, spawnHazard } from '../combat/hazards.js';
+import { groundWave, hitOnce, spawnHazard } from '../combat/hazards.js';
 import { BOSS_DAMAGE, MATRIARCH_DEN, PLAYER_WALK_SPEED } from '../core/constants.js';
 import { burst, gameSfx, shakeAtLeast, toast } from '../core/events.js';
 import { alivePlayers, forEachHittable, forEachParticipant, nearestAlive } from '../core/party.js';
@@ -108,7 +109,14 @@ function awaken(retry = false) {
 //   shard: flies along `angle` · freeze: whole arena except the circles in `safe` · howl: circle around the spirit
 //   phantom: a cub's spirit runs from (x, y) along `angle` for `len` · chain: holds player `pid` until they are far enough away
 function hit(h, label, inv = 0.65) {
-  if (state.dead || !hitOnce(h)) return false;
+  // Frozen Time deliberately fills the entire den apart from its marked safe gaps.
+  if (state.dead) return false;
+  const reaches =
+    h.kind === 'freeze' ||
+    (h.kind === 'rime' || h.kind === 'phantom'
+      ? groundWave(h, player)
+      : canReach(h, player, h.kind === 'shard' ? 'shot' : 'area'));
+  if (!reaches || !hitOnce(h)) return false;
   hurtPlayer(h.dmg * Math.max(1, player.max / 150), inv, 12, label, true, 'atLeast');
   return true;
 }
@@ -183,10 +191,10 @@ function moveEntityBy(dx, dy, distance) {
 function tickChain(h, t, starts) {
   const s = slotById(h.pid);
   if (!s || s.sim.dead) return true;
-  const d = Math.hypot(s.avatar.x - h.x, s.avatar.y - h.y);
-  if (starts) h.holds = d < CHAIN.catches;
+  const d = spaceDistance(s.avatar, h);
+  if (starts) h.holds = d < CHAIN.catches && canReach(h, s.avatar);
   if (!h.holds) return t > 0.5;
-  if (d > CHAIN.breaks) {
+  if (d > CHAIN.breaks || !canReach(h, s.avatar)) {
     burst(s.avatar.x, s.avatar.y, '#9fe4ff', 14);
     gameSfx('iceSpike');
     return true;

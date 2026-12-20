@@ -1,4 +1,5 @@
 // Damage dealt: blade contact, spell damage, crits, aggro, killing an enemy.
+import { canReach, closeEnough } from '../combat/altitude.js';
 import { gear } from '../core/state.js';
 import { trialStrike } from '../encounters/boons.js';
 import { BLADE_HIT_INTERVAL } from '../core/constants.js';
@@ -90,7 +91,7 @@ export function updateBladeContact(dt) {
   const hits = [];
   function check(e) {
     if (!canHit(e) || Math.abs(e.x - x) > 150 || Math.abs(e.y - y) > 150) return;
-    if (segmentHitsCircle(ax, ay, bx, by, e.x, e.y, (e.r || 25) + 5)) hits.push(e);
+    if (segmentHitsCircle(ax, ay, bx, by, e.x, e.y, (e.r || 25) + 5) && canReach(player, e, 'melee')) hits.push(e);
   }
   for (const e of enemies) check(e);
   for (const cow of cows) check(cow);
@@ -160,7 +161,7 @@ export function dealSpellDamage(target, amount, skillIndex) {
       const origin = player;
       origin.coralUntil = state.time + 1;
       for (const slot of slots)
-        if (slot.avatar.hp > 0 && Math.hypot(slot.avatar.x - origin.x, slot.avatar.y - origin.y) < 320)
+        if (slot.avatar.hp > 0 && closeEnough(origin, slot.avatar, 320, 'heal'))
           asPlayer(slot, () => {
             receiveHealing(player.max * 0.05);
             burst(player.x, player.y, '#ff9679', 13);

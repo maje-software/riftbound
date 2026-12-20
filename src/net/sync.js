@@ -48,25 +48,32 @@ export class Interp {
   constructor() {
     this.buf = [];
   }
-  push(t, x, y) {
-    this.buf.push([t, x, y]);
+  push(t, x, y, surface = '') {
+    this.buf.push([t, x, y, surface]);
     if (this.buf.length > 10) this.buf.shift();
   }
   sample(t) {
     const b = this.buf;
     if (!b.length) return null;
-    if (t <= b[0][0]) return { x: b[0][1], y: b[0][2] };
+    if (t <= b[0][0]) return { x: b[0][1], y: b[0][2], surfaceId: b[0][3] };
     for (let i = b.length - 1; i > 0; i--) {
       if (b[i - 1][0] <= t) {
-        if (t >= b[i][0]) return { x: b[i][1], y: b[i][2] }; // no newer data yet: hold the last position
+        if (t >= b[i][0]) return { x: b[i][1], y: b[i][2], surfaceId: b[i][3] }; // no newer data yet: hold the last position
         const f = (t - b[i - 1][0]) / (b[i][0] - b[i - 1][0] || 1);
-        return { x: b[i - 1][1] + (b[i][1] - b[i - 1][1]) * f, y: b[i - 1][2] + (b[i][2] - b[i - 1][2]) * f };
+        // Keep both supports during a crossing so the caller can resolve which
+        // one physically contains the interpolated point, even after a third update.
+        return {
+          x: b[i - 1][1] + (b[i][1] - b[i - 1][1]) * f,
+          y: b[i - 1][2] + (b[i][2] - b[i - 1][2]) * f,
+          from: b[i - 1][3],
+          surfaceId: b[i][3],
+        };
       }
     }
-    return { x: b[b.length - 1][1], y: b[b.length - 1][2] };
+    return { x: b.at(-1)[1], y: b.at(-1)[2], surfaceId: b.at(-1)[3] };
   }
   // A large jump (teleport/respawn) should not be smoothed.
-  reset(t, x, y) {
-    this.buf = [[t, x, y]];
+  reset(t, x, y, surface = '') {
+    this.buf = [[t, x, y, surface]];
   }
 }

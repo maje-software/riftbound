@@ -1,6 +1,7 @@
 // The Cleansing Maw: the raid. Two cantors in the choir, then Seraphel, the Mercy That Devours. Everything grows with the
 // level of the strongest in the party, up to level 75. The rooms: world/sanctuary.js. The look: encounters/maw.draw.js.
-import { spawnHazard } from '../combat/hazards.js';
+import { canReach, spaceDistance } from '../combat/altitude.js';
+import { enemyShot } from '../combat/hazards.js';
 import { shape, clearShapes } from '../combat/shapes.js';
 import { clearControls } from '../core/actions.js';
 import { followPlayer } from '../core/camera.js';
@@ -151,18 +152,21 @@ const put = (kind, o) => shape({ kind, maw: true, color: GOLD, damage: hit(0.8),
 const bolt = (x, y, a, v, o = {}) =>
   enemyShots.length < 260 &&
   enemyShots.push(
-    spawnHazard({
-      x,
-      y,
-      vx: Math.cos(a) * v,
-      vy: Math.sin(a) * v,
-      life: 5,
-      r: 10,
-      damage: hit(0.5),
-      glow: WHITE,
-      maw: true,
-      ...o,
-    }),
+    enemyShot(
+      {
+        x,
+        y,
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v,
+        life: 5,
+        r: 10,
+        damage: hit(0.5),
+        glow: WHITE,
+        maw: true,
+        ...o,
+      },
+      { x, y },
+    ),
   );
 const random = (list) => list[Math.floor(simRng() * list.length)];
 const ahead = (p, k = 70) => ({
@@ -198,9 +202,7 @@ function updateCantor(e, dt) {
     }
     return;
   }
-  const p = party.reduce((a, b) =>
-      Math.hypot(a.avatar.x - e.x, a.avatar.y - e.y) < Math.hypot(b.avatar.x - e.x, b.avatar.y - e.y) ? a : b,
-    ).avatar,
+  const p = party.reduce((a, b) => (spaceDistance(a.avatar, e) < spaceDistance(b.avatar, e) ? a : b)).avatar,
     a = Math.atan2(p.y - e.y, p.x - e.x),
     // They circle the hall, opposite each other.
     round = state.time * 0.16 + (e.low ? 3.14 : 0),
@@ -484,9 +486,7 @@ function updateSeraphel(b, dt) {
   // It drifts towards the nearest of you, slowly, with open arms.
   if (b.rooted > 0) b.rooted -= dt;
   else if (!maw.swallow) {
-    const p = party.reduce((q, s) =>
-        Math.hypot(q.avatar.x - b.x, q.avatar.y - b.y) < Math.hypot(s.avatar.x - b.x, s.avatar.y - b.y) ? q : s,
-      ).avatar,
+    const p = party.reduce((q, s) => (spaceDistance(q.avatar, b) < spaceDistance(s.avatar, b) ? q : s)).avatar,
       d = Math.hypot(p.x - b.x, p.y - b.y) || 1,
       v = 46 + n * 12;
     if (d > 120) {
@@ -647,8 +647,9 @@ function mawGround(dt) {
         pull = (70 + 75 * (1 - maw.swallow / maw.breath)) * dt;
       if (d > b.r + 20) moveEntity(player, ((b.x - player.x) / d) * pull, ((b.y - player.y) / d) * pull);
     }
-    const near = Math.hypot(player.x - b.x, player.y - b.y);
-    if (near < b.r + player.r && player.inv <= 0) hurtPlayer(hit(0.9), 0.6, 12, 'TOO CLOSE TO THE LIGHT');
+    const near = spaceDistance(player, b);
+    if (near < b.r + player.r && player.inv <= 0 && canReach(b, player, 'melee'))
+      hurtPlayer(hit(0.9), 0.6, 12, 'TOO CLOSE TO THE LIGHT');
   });
 }
 export const mawFight = {

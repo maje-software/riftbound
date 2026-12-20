@@ -1,4 +1,5 @@
 // The map: painting any part of the world with its signs (the small map in the corner and the atlas share this), and the
+import { landZ } from '../world/landforms.js';
 import { atlasRelief, atlasTown, atlasRiver, atlasCrossings, atlasVoyages } from './cartography.js';
 import { skybreakChart, foxholtTrail, landingTrail } from './skybreakChart.js';
 import { chartWreck } from './vesperra.js';
@@ -43,6 +44,30 @@ let sheet = null,
 const SHEET = 2400;
 // The land as the atlas shows it: the world's ground, brighter and paler, over the whole sheet (inside the caller's clip,
 // whatever its transform). The isles' land is painted with it too (render/homelands.js), so it matches the coast it joins.
+let hillshade;
+// A small relief print below the roads. Sample the same heights that determine combat cover.
+// Reuse the print when the atlas clips in individual islands, before fog and labels.
+function printRelief() {
+  const w = 560,
+    h = Math.ceil((w * world.h) / OVERWORLD_WIDTH);
+  const tile = terrainCanvas(w, h),
+    c = tile.getContext('2d'),
+    im = c.createImageData(w, h);
+  const stride = OVERWORLD_WIDTH / w;
+  for (let j = 0, p = 0; j < h; j++)
+    for (let i = 0; i < w; i++, p += 4) {
+      const x = i * stride,
+        y = j * stride;
+      const slope = landZ(x + stride, y + stride) - landZ(x, y);
+      const bright = slope > 0;
+      im.data[p] = bright ? 254 : 10;
+      im.data[p + 1] = bright ? 232 : 19;
+      im.data[p + 2] = bright ? 170 : 47;
+      im.data[p + 3] = Math.min(bright ? 51 : 92, Math.abs(slope) * (bright ? 2.45 : 4.4));
+    }
+  c.putImageData(im, 0, 0);
+  return tile;
+}
 function sheetLand(g) {
   g.save();
   g.setTransform(1, 0, 0, 1, 0, 0);
@@ -63,6 +88,8 @@ function sheetLand(g) {
   g.globalCompositeOperation = 'multiply';
   g.fillStyle = '#e6e6ed';
   g.fillRect(0, 0, g.canvas.width, g.canvas.height);
+  g.globalCompositeOperation = 'source-over';
+  g.drawImage((hillshade ??= printRelief()), 0, 0, g.canvas.width, g.canvas.height);
   g.restore();
 }
 function makeSheet() {

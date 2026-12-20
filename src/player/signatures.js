@@ -1,4 +1,5 @@
 // An active skill for each leading talent tree. All share one cooldown, even after changing specialisation.
+import { canReach, heightOf, spaceDistance } from '../combat/altitude.js';
 import { player as a, state } from '../core/state.js';
 import { toast, burst, gameSfx } from '../core/events.js';
 import { specOf, spentIn, talentGives } from './talents.js';
@@ -23,9 +24,9 @@ export const arts = {
   assassination: ['Widow’s Kiss', 'Poison a group at the cursor for 6s. Poisoned enemies take a heavier strike.', 8, 145, true],
   subtlety: ['Vanish', 'Stun nearby foes, enter stealth for 4s and prepare an opener.', 18, 174],
   duelist: ['Riposte', 'Cut down nearby foes, dodge for 1s and refresh dash.', 5, 156],
-  pulse: ['Heart Song', 'Heal your entire party for 12% of maximum health.', 12, 200],
-  aegis: ['Ruby Mantle', 'Shield everyone for 20% of maximum health.', 4, 207],
-  covenant: ['Full Heart', 'Fill Blood Energy and grant 6s of Blood Memory.', 8, 170],
+  pulse: ['Heart Song', 'Heal allies in sight within 570 for 12% of maximum health.', 12, 200],
+  aegis: ['Ruby Mantle', 'Shield allies in sight within 570 for 20% of maximum health.', 4, 207],
+  covenant: ['Full Heart', 'Fill Blood Energy and grant 6s of Blood Memory to allies in sight within 570.', 8, 170],
   marksmanship: ['Heartseeker', 'Hit the enemy closest to your cursor for four times attack damage.', 9, 125, true],
   beastmastery: ['Wild Hunt', 'Call a pair of spirit wolves for 10s and slow their prey.', 23, 180, true],
   survival: ['Briar Burst', 'Stun nearby enemies, shove them away and refresh dash.', 20, 177],
@@ -56,9 +57,12 @@ export function unleash() {
       art: [name, , , r, target],
       cd,
     } = skill,
-    { x, y } = target ? aimPoint(530) : a,
-    group = foesNear(x, y, r, false),
+    centre = target ? aimPoint(530) : a,
+    { x, y } = centre,
     power = a.shotDamage;
+  if (target && !canReach(a, centre)) return toast('TERRAIN BLOCKS THE CAST');
+  let group = foesNear(x, y, r, false, centre);
+  if (id === 'marksmanship' || id === 'arcane') group = group.filter((t) => canReach(a, t));
   if (id === 'marksmanship' && !group.length) return toast('AIM NEAR A FOE');
   if (a.mount || a.mounting > 0) dismount();
   a.energy -= 18;
@@ -118,7 +122,7 @@ export function unleash() {
         slow(e, 5);
         break;
       case 'fire':
-        m = Math.hypot(e.x - x, e.y - y) < r * 0.45 ? 3.5 : 1.75;
+        m = spaceDistance(centre, e) < r * 0.45 ? 3.5 : 1.75;
         break;
       case 'arcane':
         m = 1.9;
@@ -139,7 +143,7 @@ export function unleash() {
         break;
     }
     strike(e, power * m, 0);
-    flashFx('fork', a.x, a.y, 775, 0.32, { color, dx: e.x - a.x, dy: e.y - a.y });
+    flashFx('fork', a.x, a.y, 775, 0.32, { color, dx: e.x - a.x, dy: e.y - a.y, endZ: heightOf(e) });
   }
   flashFx('crest', x, y, r, 0.71, { color, arms: id === 'fire' ? 12 : id === 'frost' ? 6 : id === 'holy' ? 4 : 8 });
   burst(x, y, color, 21);

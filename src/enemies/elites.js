@@ -1,6 +1,7 @@
 // Elite enemies: one brain for everything in enemies/roster.js. They warn with a shape on the ground (combat/shapes.js),
 // then strike hard. Also: their rewards, and how the guards of a city fight soldiers.
-import { spawnHazard } from '../combat/hazards.js';
+import { canReach, groundPoint, spaceDistance } from '../combat/altitude.js';
+import { enemyShot } from '../combat/hazards.js';
 import { shape, clearShapes, shapes, tickShapes } from '../combat/shapes.js';
 import { pocketAt } from '../core/constants.js';
 import { burst, gameSfx, toast } from '../core/events.js';
@@ -9,7 +10,7 @@ import { alivePlayers, forEachParticipant, partyScale } from '../core/party.js';
 import { simRng } from '../core/seed.js';
 import { asPlayer, enemyShots, player, state } from '../core/state.js';
 import { soldierFell } from '../encounters/war.js';
-import { steerMob } from './mobs.js';
+import { approach, steerMob } from './mobs.js';
 import { ROSTER } from './roster.js';
 import { grantCurrency } from '../items/loot.js';
 import { eliteDrops } from '../items/trophies.js';
@@ -17,10 +18,10 @@ import { hurtPlayer } from '../player/damage.js';
 import { unreachable } from '../player/flight.js';
 import { killXp } from '../player/progress.js';
 import { inCity } from '../world/city.js';
-import { collides } from '../world/collision.js';
+import { setSupport } from '../world/elevation.js';
+import { tryMove } from '../world/collision.js';
 import { layerOf } from '../world/layers.js';
 import { enemies } from '../world/map.js';
-import { wayTo } from '../world/rivers.js';
 
 export const LEVEL_CAP = 75;
 // Health for a foe that should last `seconds` against one player of this level (and longer for a party).
@@ -63,14 +64,25 @@ const mindOf = (e) => {
 // reach: from how close. wait: seconds of warning during which it stands still. go(e, at): puts the shapes down; a
 // returned function runs when the blow falls.
 const blow = (e, o) =>
-  shape({ x: e.x, y: e.y, share: ROSTER[e.type].share, color: colorOf(e), owner: e.eid ?? 0, label: null, ...o });
+  shape({
+    ...groundPoint(o.x ?? e.x, o.y ?? e.y, e),
+    share: ROSTER[e.type].share,
+    color: colorOf(e),
+    owner: e.eid ?? 0,
+    label: null,
+    ...o,
+  });
 const bolt = (e, a, v, o = {}) =>
   enemyShots.length < 220 &&
   enemyShots.push(
-    spawnHazard({
-      ...{ x: e.x, y: e.y - 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 2.4, r: 8, damage: 10 },
-      ...{ share: ROSTER[e.type].share * 0.6, glow: colorOf(e), ...o },
-    }),
+    enemyShot(
+      {
+        ...{ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 2.4, r: 8, damage: 10 },
+        ...{ share: ROSTER[e.type].share * 0.6, glow: colorOf(e), ...o },
+      },
+      e,
+      mindOf(e).slot?.avatar,
+    ),
   );
 // Runs forward along its own warning line.
 function rush(e, a, len, seconds) {
@@ -120,10 +132,10 @@ export const MOVES = {
         y = t.y + Math.sin(a) * 70;
       blow(e, { kind: 'circle', x, y, r: 118, delay: 0.85 });
       return () => {
-        if (collides(x, y, e.r)) return;
-        burst(e.x, e.y, colorOf(e), 14);
-        e.x = x;
-        e.y = y;
+        const oldX = e.x,
+          oldY = e.y;
+        if (tryMove(e, x, y)) return;
+        burst(oldX, oldY, colorOf(e), 14);
         burst(x, y, colorOf(e), 14);
         gameSfx('void');
       };
@@ -154,7 +166,7 @@ export const MOVES = {
     wait: 0.5,
     go(e) {
       for (const s of alivePlayers())
-        if (Math.hypot(s.avatar.x - e.x, s.avatar.y - e.y) < 800)
+        if (spaceDistance(e, s.avatar) < 800 && canReach(e, s.avatar))
           for (let i = 0; i < 3; i++)
             blow(e, {
               ...{ kind: 'circle', r: 74, delay: 0.95 + i * 0.4 },
@@ -244,7 +256,7 @@ const reachable = (s, e) => {
 };
 function findFoe(e, m) {
   const d = ROSTER[e.type],
-    far = (o) => Math.hypot(o.x - e.x, o.y - e.y),
+    far = (o) => spaceDistance(e, o),
     sight = m.slot ? d.leash : d.sight * (e.hit > 0 ? 3 : 1);
   m.slot = m.foe = null;
   let best = sight;
@@ -312,14 +324,11 @@ function keepApart(e, dt) {
       dy = e.y - o.y,
       near = (e.r + o.r) * 1.15;
     if (Math.abs(dx) > near || Math.abs(dy) > near) continue;
-    const d = Math.hypot(dx, dy);
-    if (d >= near) continue;
+    const d = spaceDistance(e, o);
+    if (d >= near || !canReach(e, o, 'melee')) continue;
     const a = d > 1 ? Math.atan2(dy, dx) : e.seed,
       push = Math.min(near - d, 150 * dt);
-    if (!collides(e.x + Math.cos(a) * push, e.y + Math.sin(a) * push, e.r)) {
-      e.x += Math.cos(a) * push;
-      e.y += Math.sin(a) * push;
-    }
+    tryMove(e, e.x + Math.cos(a) * push, e.y + Math.sin(a) * push);
   }
 }
 export function updateElite(e, dt) {
@@ -339,11 +348,7 @@ export function updateElite(e, dt) {
     q.left -= dt;
     const dx = Math.cos(q.a) * q.speed * dt,
       dy = Math.sin(q.a) * q.speed * dt;
-    if (!collides(e.x + dx, e.y + dy, e.r)) {
-      e.x += dx;
-      e.y += dy;
-    }
-    if (q.left <= 0) m.dash = null;
+    if (tryMove(e, e.x + dx, e.y + dy) || q.left <= 0) m.dash = null;
     return;
   }
   if (m.left > 0) {
@@ -378,14 +383,14 @@ export function updateElite(e, dt) {
     return;
   }
   keepApart(e, dt);
-  const at = { x: foe.x, y: foe.y, d: Math.hypot(foe.x - e.x, foe.y - e.y), a: Math.atan2(foe.y - e.y, foe.x - e.x) };
+  const at = { x: foe.x, y: foe.y, d: spaceDistance(e, foe), a: Math.atan2(foe.y - e.y, foe.x - e.x) };
   if (foe === m.foe) {
-    if (at.d > e.r + 40) walk(e, foe.x, foe.y, d.speed, dt);
+    if (at.d > e.r + 40 || !canReach(e, foe, 'melee')) walk(e, foe.x, foe.y, d.speed, dt);
     else if (e.cool <= 0) strikeSoldier(e, foe);
     return;
   }
   engage(e, m);
-  if (e.cool <= 0) {
+  if (e.cool <= 0 && canReach(e, foe)) {
     for (let k = 0; k < d.moves.length; k++) {
       const name = d.moves[(e.turn + k) % d.moves.length],
         move = MOVES[name];
@@ -404,10 +409,10 @@ export function updateElite(e, dt) {
       return;
     }
   }
-  const goal = layerOf(e.y) === 'ground' && !pocketAt(e.x, e.y) ? wayTo(e, foe) : foe;
+  const goal = layerOf(e.y) === 'ground' && !pocketAt(e.x, e.y) ? approach(e, foe) : foe;
   if (goal !== foe || at.d > e.r + 34) walk(e, goal.x, goal.y, d.speed, dt);
   else e.face = at.a;
-  if (at.d < e.r + player.r + 6 && m.slot)
+  if (m.slot && at.d < e.r + foe.r + 6 && canReach(e, foe, 'melee'))
     asPlayer(m.slot, () => player.inv <= 0 && hurtPlayer(d.share * 0.5 * player.max, 0.65, 7, null));
 }
 export function killElite(e) {
@@ -433,6 +438,7 @@ export const eliteFight = {
       if (e.kind === 'elite' && e.hp > 0) {
         e.x = e.homeX;
         e.y = e.homeY;
+        setSupport(e);
         e.hp = e.max;
         e.ai.state = 'idle';
         e.ready = false;

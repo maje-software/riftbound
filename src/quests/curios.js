@@ -1,4 +1,5 @@
 // Curiosities: things in the faction cities that answer to E. Wishing fountains, odd gravestones, a statue that moves.
+import { closeEnough } from '../combat/altitude.js';
 import { burst, gameSfx, toast } from '../core/events.js';
 import { simRng } from '../core/seed.js';
 import { player } from '../core/state.js';
@@ -39,7 +40,7 @@ const KINDS = {
 export const curios = strongholds.flatMap((s) =>
   s.sights.filter((o) => KINDS[o.kind]).map((o) => ({ ...o, side: s.side, hint: KINDS[o.kind].hint, reach: KINDS[o.kind].r })),
 );
-export const curioHere = () => onGround(player) && curios.find((o) => Math.hypot(o.x - player.x, o.y - player.y) < o.reach);
+export const curioHere = () => onGround(player) && curios.find((o) => closeEnough(player, o, o.reach));
 
 const ACTS = {
   fountain(o, n) {

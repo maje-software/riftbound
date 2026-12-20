@@ -2,6 +2,8 @@
 // whatever stands lower on the screen (a larger y at its foot) is drawn over what stands behind it, whatever kind it is.
 // A source registers once, in its setup…(): depthSource((add) => { for each thing in view: add(footY, paint, thing) }).
 // paint(thing) draws it. People, creatures and players are drawn after this pass, so they are always on top.
+import { ctx } from './canvas.js';
+import { landZ } from '../world/landforms.js';
 const sources = [];
 const items = []; // [footY, paint, thing, order] reused every frame
 let count = 0;
@@ -24,7 +26,12 @@ export function drawDepth() {
   count = 0;
   for (const fn of sources) fn(add);
   const list = items.slice(0, count).sort(byFoot);
-  for (const [, paint, thing] of list) paint(thing);
+  for (const [footY, paint, thing] of list) {
+    ctx.save();
+    if (Number.isFinite(thing?.x)) ctx.translate(0, -landZ(thing.x, footY));
+    paint(thing);
+    ctx.restore();
+  }
   for (let i = 0; i < count; i++) items[i][2] = null; // don't hold on to things that were removed
 }
 

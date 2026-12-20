@@ -344,3 +344,9 @@ Anything placed on the map must pass `landClear()` (`world/city.js`): not in wat
 * Physical X/Y remain on the ground plane. `world/elevation.js` defines the island polygon, height functions, permitted joins, collision samples and walls. The deck has its own support ID above a walkable strand. A surface ID is essential to distinguish two players at the same X/Y. Never infer it from the highest Z. `core/projection.js` projects feet and resolves pointer coordinates. Keep flight altitude independent.
 * `world/relief.js` enables the island after normal map generation. `render/skybreak.js` and `render/travertine.js` draw it, `render/skybreakChart.js` draws the chart, and `render/actors.js` puts characters in the local depth pass.
 * F8 in Vite development builds shows surface, wall and actor diagnostics in `debug/elevation.js`. Find the island on the atlas or take the east causeway from the Crooked Claw at Y 19700.
+
+## Highlands
+
+* `world/landforms.js` provides a deterministic, slope-limited field on all maps. For a physical position, use `world/elevation.js` to include ledges and the selected bridge path. Flight above ground remains independent.
+* `combat/altitude.js` owns 3D distances and checks for cover on a ray. Both players and enemies must test reach from the actual caster, zone or projectile location.
+* `render/hills.js` drapes the ground pass in Canvas before upright sprites are anchored at their projected feet. The HUD and minimap stay in their own coordinate systems.

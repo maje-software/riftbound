@@ -1,23 +1,23 @@
 RIFTBOUND
-SKYBREAK
+HIGHLANDS
 
-Extract the entire ZIP before playing. Read SKYBREAK.md for the walking
-route, test results and technical notes.
+Extract the entire ZIP before playing. Read HIGHLANDS.md for the tour,
+combat rules, test coverage and technical notes.
 
 TRY THE NEW TERRAIN
 
-Open Riftbound-Skybreak-Lab.html. Choose a race and class, click Accept,
-then Test Skybreak. Press F8 to see the ground height, your current surface
-and collision outlines. Walk east up the turquoise ramp, cross the bridge
-and take the stairs south. Head west to the green track and follow it north
-under the same bridge. This offline test uses a separate campaign save.
+Open Riftbound-Highlands-Lab.html. Choose a race and class, click Accept,
+then Test Highlands. This offline build saves separately. Press F7 in the
+field to cycle through five locations. Use F8 to see the elevation grid,
+your position, the ground beneath you and the result of each step.
 
-In the regular game, open M and find Skybreak Isle. Follow the trail from
-Foxholt on foot. The test overlay is only in the Lab and development builds.
+The regular game starts in your homeland. Hover over a creature to see
+its distance and height or a warning about cover. The triangle on the
+minimap gives your height in metres when no map pin is active.
 
 SOLO
 
-Open Riftbound-Skybreak-Solo.html in a desktop browser. All art, audio and game code
+Open Riftbound-Highlands-Solo.html in a desktop browser. All art, audio and game code
 are inside the file. You can play without an internet connection or Node.js.
 
 CO-OP WITH UP TO FOUR PLAYERS

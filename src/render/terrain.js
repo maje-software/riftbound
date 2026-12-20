@@ -78,10 +78,11 @@ export function paintTerrain({ width: tw, height: th, step: terrainStep, seed: t
       g = g * (1 - taint) + (8 + 9 * mix + darkVein * 5) * taint;
       bl = bl * (1 - taint) + (23 + 25 * mix + darkVein * 47) * taint;
       const pale = terrainSmooth(whiteBorder - TRANSITION, whiteBorder + TRANSITION, xx),
-        ash = 197 + 43 * mix + 12 * f - 31 * darkVein;
-      r = r * (1 - pale) + (ash + 6) * pale;
-      g = g * (1 - pale) + (ash + 5) * pale;
-      bl = bl * (1 - pale) + (ash + 12) * pale;
+        ash = 178 + 61 * mix + 13 * f - 27 * darkVein,
+        rime = terrainSmooth(0.32, 0.65, 0.5 * m + 0.3 * n + 0.2 * f);
+      r = r * (1 - pale) + (ash - 12 + 23 * rime) * pale;
+      g = g * (1 - pale) + (ash + 7 + 6 * rime) * pale;
+      bl = bl * (1 - pale) + (ash + 26 - 7 * rime) * pale;
       const sp = terrainSmooth(sporeBorder - TRANSITION, sporeBorder + TRANSITION, xx),
         gl = terrainSmooth(glassBorder - TRANSITION, glassBorder + TRANSITION, xx),
         ci =
@@ -131,6 +132,12 @@ export function paintTerrain({ width: tw, height: th, step: terrainStep, seed: t
       r += 7 * (shelf - 0.5) - stream * 9 + north * gl * strata * 9;
       g += 12 * (shelf - 0.5) - stream * 6 + north * sp * stream * 16;
       bl += 14 * (shelf - 0.5) + stream * 13 + north * gl * strata * 7;
+      // Warm gold on dry swards, cool jade in wet hollows. Reuse the ground noises in this map-wide loop.
+      const meadow = north * (1 - taint) * (1 - abyss) * (1 - ci) * (1 - road),
+        sward = meadow * (terrainSmooth(0.41, 0.66, m * 0.47 + f * 0.32 + warp * 0.21) - 0.45);
+      r += 26 * sward - 10 * wet * meadow;
+      g += 17 * sward + 4 * meadow;
+      bl -= 13 * sward - 5 * wet * meadow;
       r = r * (1 - paved) + (0.25 * r + 84 + 22 * mix + 16 * d) * paved;
       g = g * (1 - paved) + (0.25 * g + 72 + 19 * mix + 14 * d) * paved;
       bl = bl * (1 - paved) + (0.25 * bl + 56 + 16 * mix + 12 * d) * paved;

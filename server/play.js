@@ -45,7 +45,7 @@ const server = createServer((req, res) => {
   res.end(req.method === 'GET' ? item.data : undefined);
 });
 server.listen(port, '0.0.0.0', () => {
-  console.log('\nRIFTBOUND  /  SKYBREAK\n');
+  console.log('\nRIFTBOUND  /  HIGHLANDS\n');
   console.log('On this computer, open http://localhost:' + port + '/');
   console.log('For other players on this network, use the address of this computer on your shared Wi-Fi or Ethernet.');
   try {

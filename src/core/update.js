@@ -1,4 +1,5 @@
 // The 60 Hz simulation tick: calls every system in order.
+import { syncSupport } from '../world/elevation.js';
 import { releaseArrow } from '../player/abilities/ranger.js';
 import { tickEnemyShots } from '../combat/hazards.js';
 import { applyActions } from './actions.js';
@@ -13,7 +14,7 @@ import { encounterActive } from '../encounters/rules.js';
 import { updateCow } from '../enemies/cows.js';
 import { dogmonkeyConfig, spawnDogmonkeyWave, updateDogmonkey } from '../enemies/dogmonkeys.js';
 import { updateMob } from '../enemies/mobs.js';
-import { collectLoot } from '../items/loot.js';
+import { attractLoot } from '../items/loot.js';
 import { guestUpdate } from '../net/guest.js';
 import { updateBladeContact } from '../player/combat.js';
 import { respawnPlayer, updateDowned } from '../player/death.js';
@@ -34,6 +35,7 @@ import { tickCrimson } from '../player/abilities/hemomancer.js';
 import { tickUltimate } from '../player/ultimates.js';
 const RESTS = 2200;
 export function update(dt) {
+  for (const s of slots) syncSupport(s.avatar);
   if (NET.role === 'guest') {
     guestUpdate(dt);
     return;
@@ -158,15 +160,7 @@ export function update(dt) {
     asPlayer(owner, () => {
       if (item.type !== 'bloodChainWeapon') item.life -= dt;
       item.bob = (item.bob || 0) + dt * 5;
-      let d = Math.hypot(player.x - item.x, player.y - item.y);
-      if (d < 115) {
-        item.x += ((player.x - item.x) / (d || 1)) * 150 * dt;
-        item.y += ((player.y - item.y) / (d || 1)) * 150 * dt;
-      }
-      if (d < 22) {
-        item.life = 0;
-        collectLoot(item);
-      }
+      attractLoot(item, dt);
     });
   }
   for (let i = pickups.length - 1; i >= 0; i--) if (pickups[i].life <= 0) pickups.splice(i, 1);

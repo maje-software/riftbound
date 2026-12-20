@@ -1,4 +1,6 @@
 // How the Cleansing Maw looks: its gate in the Shattered Meridian, the white halls, the cantors, the echoes, and Seraphel.
+import { depthSource } from '../render/depth.js';
+import { sunlight } from '../world/day.js';
 import { heightOf } from '../combat/altitude.js';
 import { projectLandscape } from '../render/hills.js';
 import { sanctuaryFloor, sanctuarySpires } from './sanctum.draw.js';
@@ -15,7 +17,160 @@ import { label } from '../render/war.js';
 import { MAW_ARENA, mawDoor, MAW_CHAPELS } from '../world/sanctuary.js';
 
 // ---- The gate, outside ---------------------------------------------------------------------------------------------------------
+// Ascendant's exterior is a handful of flat scenery plates. Project the plaza with the terrain;
+// let the normal depth pass place each standing object at its own elevation. No collision changes.
+const gateArt = new Map();
+let approaching = false;
+const entrance = [
+  // Plate, offset from the interaction point, signed width, normalised foot anchor.
+  ['east-arcade', 265, -60, 252, 0.49845, 0.90506],
+  ['east-arcade', -265, -60, -252, 0.49845, 0.90506],
+  ['choir-nave', 0, 0, 260 * 1.43, 0.5, 0.88979],
+  ['east-sunShard', -275, 19, 85, 0.513166, 0.765622],
+  ['east-sunShard', 265, 24, -91, 0.513166, 0.765622],
+  ['east-reliquary', -192, 58, 98, 0.524627, 0.770363],
+  ['east-reliquary', 192, 58, -98, 0.524627, 0.770363],
+].map(([key, dx, dy, size, ax, ay]) => ({
+  key,
+  x: MAW_GATE.x + dx,
+  y: MAW_GATE.y + dy,
+  w: Math.abs(size),
+  flip: size < 0,
+  ax,
+  ay,
+}));
+function nearEntrance(pad) {
+  return MAW_GATE.x > cam.x - pad && MAW_GATE.x < cam.x + W + pad && MAW_GATE.y > cam.y - pad && MAW_GATE.y < cam.y + H + pad;
+}
+function prepareGate() {
+  approaching = true;
+  for (const key of new Set(['maw-plaza', ...entrance.map((o) => o.key)])) {
+    const img = new Image();
+    img.onload = () => {
+      if (key === 'maw-plaza') {
+        gateArt.set(key, { img });
+        return;
+      }
+      const shade = document.createElement('canvas');
+      shade.width = 196;
+      shade.height = 208;
+      const g = shade.getContext('2d');
+      g.drawImage(img, 0, 0, 196, 208);
+      g.globalCompositeOperation = 'source-in';
+      g.fillStyle = '#030916';
+      g.fillRect(0, 0, 196, 208);
+      gateArt.set(key, { img, shade });
+    };
+    img.src = globalThis.__riftArt?.[key] || './assets/' + key + '.webp';
+  }
+  depthSource((add) => {
+    if (!nearEntrance(620) || !gateArt.has('choir-nave')) return;
+    for (const o of entrance) if (gateArt.has(o.key)) add(o.y, paintEntrance, o);
+  });
+}
+// Reuse light and shadow stamps each frame. Only their positions, size and intensity change.
+const stamps = new Map();
+function stain(x, y, rx, ry, colour, power) {
+  let c = stamps.get(colour);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = c.height = 96;
+    const g = c.getContext('2d');
+    const halo = g.createRadialGradient(48, 48, 0, 48, 48, 48);
+    halo.addColorStop(0, colour);
+    halo.addColorStop(0.4, colour + '93');
+    halo.addColorStop(1, colour + '00');
+    g.fillStyle = halo;
+    g.fillRect(0, 0, 96, 96);
+    stamps.set(colour, c);
+  }
+  const alpha = ctx.globalAlpha;
+  ctx.globalAlpha *= power;
+  ctx.drawImage(c, x - rx, y - ry, rx * 2, ry * 2);
+  ctx.globalAlpha = alpha;
+}
+function paintEntrance({ key, x, y, w, flip, ax, ay }) {
+  const { img, shade } = gateArt.get(key),
+    h = (w * img.height) / img.width;
+  const main = key === 'choir-nave',
+    t = state.time;
+  ctx.save();
+  ctx.translate(x, y);
+  if (flip) ctx.scale(-1, 1);
+  if (main) {
+    for (const d of [-1, 1]) stain(d * 84.5, 0, 52.78, 24.7, '#01040a', 0.78);
+  } else {
+    stain(w * 0.032, 1, w * 0.58, Math.min(w * 0.24, 43), '#040814', 0.6);
+    stain(0, 0, w * 0.35, Math.min(w * 0.105, 23), '#000609', 0.75);
+  }
+  ctx.save();
+  ctx.globalAlpha *= 0.13 + 0.18 * sunlight();
+  ctx.transform(1, 0, flip ? 0.51 : -0.51, -0.23, 0, 1);
+  ctx.drawImage(shade, -ax * w, -ay * h, w, h);
+  ctx.restore();
+  if (main) portal(260 * 1.27, t);
+  if (player.y < y - 8 && player.y > y - h * ay - 4 && Math.abs(player.x - x) < w * 0.445) ctx.globalAlpha *= main ? 0.53 : 0.45;
+  ctx.drawImage(img, -ax * w, -ay * h, w, h);
+  if (main) {
+    stain(0, -260 * 0.749, 260 * 0.32, 260 * 0.33, '#ffb376', 0.18 + 0.06 * Math.sin(2 * t));
+    for (const d of [-1, 1]) stain(d * 260 * 0.376, -4, 260 * 0.15, 260 * 0.112, '#ff8f4b', 0.22 + 0.04 * Math.cos(6 * t + d));
+    label('THE CLEANSING MAW', 0, -260 * 0.58, '#fff0b0', 18);
+    label('RAID · SCALES WITH YOU', 0, -260 * 0.51, '#e8d7a8', 11);
+  }
+  ctx.restore();
+}
+function portal(w, t) {
+  const g = ctx;
+  g.save();
+  g.scale(w / 290, w / 290);
+  g.translate(0, -64);
+  const light = g.createRadialGradient(0, 0, 1, 0, 0, 94);
+  for (const [i, c] of [
+    [0, '#08040e'],
+    [0.43, '#20112c'],
+    [0.66, '#883b38'],
+    [0.78, '#ec9949'],
+    [0.91, '#482038'],
+    [1, '#181527'],
+  ])
+    light.addColorStop(i, c);
+  g.fillStyle = light;
+  g.beginPath();
+  g.moveTo(-60, 59);
+  g.lineTo(-60, -13);
+  g.quadraticCurveTo(-60, -69, 0, -91);
+  g.quadraticCurveTo(60, -69, 60, -13);
+  g.lineTo(60, 59);
+  g.quadraticCurveTo(0, 77, -60, 59);
+  g.fill();
+  g.clip();
+  for (let i = 0; i < 29; i++) {
+    const a = t * 0.34 + i * 2.4,
+      r = 16 + ((i * 1.63 + t * 11) % 62);
+    g.beginPath();
+    g.ellipse(0, 1, r * 0.81, r, a, a, a + 1.2 + (i % 5) * 0.48);
+    g.strokeStyle = i % 3 ? '#f6b67069' : '#cc70599d';
+    g.lineWidth = 1.2;
+    g.stroke();
+  }
+  for (let j = 0; j < 54; j++) {
+    const k = (j / 54 + t * 0.19) % 1,
+      theta = j * 2.4 + t * 0.56;
+    g.globalAlpha = Math.sin(Math.PI * k);
+    g.fillStyle = '#ffdf92';
+    g.fillRect((1 - k) * 70 * Math.cos(theta), (1 - k) * 89 * Math.sin(theta), 1.8, 1.8);
+  }
+  g.restore();
+}
 export function drawMawGate() {
+  if (!nearEntrance(1600)) return;
+  if (!approaching) prepareGate();
+  if (gateArt.has('choir-nave')) {
+    const plaza = gateArt.get('maw-plaza');
+    if (plaza && nearEntrance(720)) ctx.drawImage(plaza.img, MAW_GATE.x - 536, MAW_GATE.y - 260, 1072, 780);
+    return;
+  }
+  // A cold or failed asset load leaves the original entrance visible and usable.
   const { x, y } = MAW_GATE;
   if (Math.abs(x - cam.x - W / 2) > W / 2 + 320 || Math.abs(y - cam.y - H / 2) > H / 2 + 420) return;
   const t = state.time,

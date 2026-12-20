@@ -1,6 +1,7 @@
 // The Gloamspine: angular basalt, pools of ultraviolet light and two lantern roads, painted from the collision traces.
 import { ridge, ridgeCount } from './strata.js';
-import { spines, passes, crags } from '../world/gloam.js';
+import { spines, passes } from '../world/gloam.js';
+import { groundRanges, cloudRanges } from './ranges.js';
 import { arch } from '../world/umbrage.js';
 import { ctx, cam, W, H, stillCanvas } from './canvas.js';
 import { SKY } from '../core/constants.js';
@@ -316,7 +317,7 @@ const pennants = (q) => markers(ctx, q, state.time);
 // Ground scenery stands square on its local elevation. Only the sky version uses the storm layer.
 export function groundSpine(add) {
   if (cam.x + W < 21600 || cam.x > 38200 || cam.y + H < 1500 || cam.y > 34000) return;
-  for (const p of crags) if (vista(p.x, p.y)) add(p.y, rock, p);
+  groundRanges(add, spines, rock);
   for (const q of passes) if (vista(q.x, q.y)) add(q.y, pennants, q);
 }
 export function drawGloam(air = false) {
@@ -325,10 +326,7 @@ export function drawGloam(air = false) {
   const t = state.time;
   ctx.save();
   ctx.lineJoin = 'round';
-  for (const h of crags) {
-    const y = h.y + z;
-    if (vista(h.x, y)) peak(ctx, h, y, t, air);
-  }
+  cloudRanges(spines, z, (p) => peak(ctx, p, p.y + z, t, air));
   if (air) {
     // A moving band of stormlight remains visible on the other side of a cloud transition.
     for (const arm of spines)

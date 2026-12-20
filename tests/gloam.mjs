@@ -10,6 +10,19 @@ for (const arm of spines)
       b = arm[i];
     assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r, 'unintended opening in the range');
   }
+// Walk across the former blind trail in cross-sections. Even the smallest
+// creatures must see a continuous wall, with open ground at the approach.
+const [, outer, westLip] = spines;
+const westWall = outer.filter((p) => p.x < 26500 && p.y > 23700 && p.y < 26300);
+for (let y = 23910; y <= 26100; y += 8) {
+  const intersects = (p) => Math.abs(p.y - y) < p.r,
+    left = Math.max(...westWall.filter(intersects).map((p) => p.x)),
+    right = Math.min(...westLip.filter(intersects).map((p) => p.x));
+  assert.ok(Number.isFinite(left) && Number.isFinite(right), `missing west wall at ${y}`);
+  for (let x = left; x < right; x += 4)
+    assert.ok(onSpine(x, y, 0), `open seam southwest of Nightgate at ${x},${y}`);
+}
+assert.ok(!onSpine(25898, 23678, 60), 'west saddle closed off the approach');
 // Temporarily seal the two marked passes. On a 20 unit flood fill, an adventurer must now be unable to exit.
 function flood(x, y, plug, air = false) {
   const cols = 1000,

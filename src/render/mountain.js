@@ -3,6 +3,7 @@ import { hash2 } from '../core/math.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { terrainCanvas } from './ground.js';
 import { mountain } from '../world/map.js';
+import { hasFace, paintFace } from './ridgeArt.js';
 
 const SCALE = 0.5; // baked at half size
 let sprite = null;
@@ -104,8 +105,14 @@ function makeMountain() {
 export function drawMountain() {
   const { x, y, w, h, name } = mountain;
   if (x + w / 2 < cam.x || x - w / 2 > cam.x + W || y + 120 < cam.y || y - h > cam.y + H) return;
-  sprite ??= makeMountain();
-  ctx.drawImage(sprite, x - w / 2, y - h, w, h + 90);
+  if (hasFace('horn')) {
+    ctx.save();
+    paintFace(ctx, 'horn', x, y + 54, w, h + 64);
+    ctx.restore();
+  } else {
+    sprite ??= makeMountain();
+    ctx.drawImage(sprite, x - w / 2, y - h, w, h + 90);
+  }
   ctx.save();
   ctx.textAlign = 'center';
   ctx.font = 'bold 20px Georgia';

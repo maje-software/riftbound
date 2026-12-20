@@ -1,5 +1,6 @@
 // Grounded sun and moon shadows, bounced light, region colours and local lamps. Painted beneath all combat markings.
 import { canopyInfo, canopyWind } from './landscape.js';
+import { ridgeShadow } from './ridgeArt.js';
 import { paintCrown } from './pines.js';
 import { harbours } from '../world/harbours.js';
 import { ctx as g, cam, W, H, renderQuality, zoom, stillCanvas } from './canvas.js';
@@ -204,6 +205,11 @@ export function shadowPass(list) {
       }
     } else if (site.kind === 'bivouac' || site.kind === 'furnace' || site.kind === 'astrolabe') {
       places.push({ x, y: v, site });
+    } else if (site.feet) {
+      g.save();
+      g.globalAlpha = shadow;
+      ridgeShadow(g, site, z, dx, dy);
+      g.restore();
     } else if ((site.drawn || site.inner !== undefined) && site.r > 20) cast(x, v, site.r * 2.16, site.r * 2.7, 'peak', 1.24);
   }
   for (const houses of [cottages, buildings, ...strongholds.map((s) => s.buildings)]) {

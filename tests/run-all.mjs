@@ -77,6 +77,7 @@ const suites = [
   ['Wildfire sound bank','tests/foley.mjs'],
   ['Wildfire solo destruction', 'tests/kindling.mjs'],
   ['Wildfire shared destruction','tests/kindling-online.mjs',relayArgs],
+  ['Highlands painted mountain ranges', 'tests/ranges.mjs'],
   ['Highlands projection across sixteen locations', 'tests/highlands.mjs'],
   ['Highlands terrain fields', 'tests/landforms.mjs'],
   ['Highlands attacks, abilities and summons', 'tests/altitude-attacks.mjs'],

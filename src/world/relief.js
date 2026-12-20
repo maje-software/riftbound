@@ -210,6 +210,8 @@ export function districtAt(x, y) {
 // How far the sea may reach into the map from any edge (deep gulfs included; the south-western and south-eastern seas reach
 // all the way up to the old continent's coast).
 export const SEA_REACH = 27200;
+// Also keep neighbours in trail order for the field renderer. The atlas uses the original sorted feet.
+export const peakRuns = [];
 export const peaks = [],
   coastline = [],
   edges = [];
@@ -515,7 +517,7 @@ export function mainSea(x, y, r = 0) {
   if (!edges.length || x > W || y > H) return false;
   return shoal(x, y) < r;
 }
-// The outline a mountain is drawn with (render/wilds.js crag(), at PEAK_DRAWN × r around its foot), in units of that size.
+// Clearance around each mountain foot. This stays independent of decorative ridges and snow caps.
 // v: the peak's seed, which moves its top. Nothing may stand inside it: onPeak() tells.
 export const PEAK_DRAWN = 1.1;
 export function peakOutline(v) {
@@ -572,13 +574,14 @@ export function onPeak(x, y, pad = 0) {
 }
 export function buildRelief(keep, clear, wall) {
   skybreakReady = false;
-  peaks.length = edges.length = coastline.length = 0;
+  peakRuns.length = peaks.length = edges.length = coastline.length = 0;
   buildIsles();
   // What stands on an isle needs no protection from the sea: the isle is dry land wherever the coast runs.
   keep = keep.filter((o) => o.coast === false || !onIsle(o.x, o.y));
   peakGrid = null;
   buildShore(keep, edges, coastline);
-  for (const [idx, line] of mountains.entries())
+  for (const [idx, line] of mountains.entries()) {
+    let run;
     for (let i = 1; i < line.length; i++) {
       const [x1, y1] = line[i - 1],
         [x2, y2] = line[i],
@@ -597,11 +600,21 @@ export function buildRelief(keep, clear, wall) {
           onIsle(x, y, -(r + 300)) ||
           districts.some((d) => d.home && Math.hypot((x - d.x) / (d.rx + r), (y - d.y) / (d.ry + r)) < 0.75) ||
           keep.some((p) => Math.abs(p.x - x) < r + (p.margin || 145) && Math.abs(p.y - y) < r + (p.margin || 145))
-        )
+        ) {
+          run = undefined; // A road, river, or gate cut through the range here.
           continue;
-        peaks.push({ x, y, r, seed });
+        }
+        const foot = { x, y, r, seed },
+          last = run?.at(-1);
+        if (!last || Math.hypot(x - last.x, y - last.y) > r + last.r) {
+          run = [];
+          peakRuns.push(run);
+        }
+        run.push(foot);
+        peaks.push(foot);
         wall({ x: x - 2, y, x2: x + 2, y2: y, r });
       }
     }
+  }
   peaks.sort((a, b) => a.y - b.y);
 }

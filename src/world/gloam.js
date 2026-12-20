@@ -106,7 +106,28 @@ function trace(anchors, phase, inner = false) {
   points.push({ x, y, seed: phase, r: inner ? 94 : 113, inner });
   return points;
 }
-export const spines = [trace(north, 0.31), trace(south, 0.68), trace(lip[0], 0.55, true), trace(lip[1], 0.85, true)];
+
+// Southwest of Nightgate, join the two walls at the mouth of the old blind trail.
+// Run the saddle down its length so there are no trapped pockets behind it.
+const westSaddle = [
+  [25464, 23912],
+  [25790, 23935],
+  [25608, 24002],
+  [25168, 24456],
+  [25026, 24650],
+  [24903, 24952],
+  [24742, 25156],
+  [24718, 25292],
+  [24500, 25840],
+  [24528, 26072],
+];
+export const spines = [
+  trace(north, 0.31),
+  trace(south, 0.68),
+  trace(lip[0], 0.55, true),
+  trace(lip[1], 0.85, true),
+  trace(westSaddle, 0.43, true).map((p) => ({ ...p, r: 136 })),
+];
 export const crags = spines.flat().sort((a, b) => a.y - b.y);
 const cells = new Map(),
   size = 480;

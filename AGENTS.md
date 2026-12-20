@@ -194,7 +194,7 @@ Decisions that are easy to undo by mistake:
 | Recorded songs (MP3s in `public/assets/music`) that loop in a place instead of its generated theme: the raid plays `bg_deep_below.mp3` | `audio/tracks.js` (`SONGS`: theme id → file) |
 | Screen-space reticle, projection and hover cards | `render/pointer.js`, `render/hover.js` |
 | Terrain levels, inclines and eroded banks | `world/terraces.js`, `world/landforms.js`, `render/terraceArt.js`, `render/hills.js` |
-| Biome-specific summits, Gloamspine and pass art | `render/strata.js`, `render/highlands.js`, `render/gloam.js`, `render/wilds.js` |
+| Mountain faces, shadows, Gloamspine and passes | `render/ridgePlan.js`, `render/ridgeArt.js`, `render/ranges.js`, `render/gloam.js`, `render/wilds.js`, `render/sunlight.js`. See `tests/ranges.mjs`. Keep `world/relief.js` peak runs in trail order and the atlas feet sorted. Missing sheets use `render/highlands.js` and `render/strata.js`. |
 | Foot contact surfaces, echoes, questgiver murmurs | `world/footing.js`, `audio/steps.js`, `audio/voices.js` |
 | Attack intervals, haste and cooldown meter | `player/progress.js`, `player/spells.js`, `ui/hud.js` |
 | Buffs, debuffs, durations and stacking | `ui/effects.js` |
@@ -396,6 +396,7 @@ Anything placed on the map must pass `landClear()` (`world/city.js`): not in wat
 ## Equinox
 
 * `ui/prologue.js` plays The Rift on the first new solo campaign or from Prologue on the title screen. Keep the chapter and caption times in `ui/riftFilm.js` in sync with `public/assets/video/rift.webm`. Test both the server and offline release with `tests/prologue.mjs`. The previous painted prologue used `render/chronicle.js`, `render/kingdoms.js` and `audio/score.js`.
+* The saddle southwest of Nightgate joins the outer Gloamspine to the west basin wall. Keep both walls and the saddle in the shared crag data so the terrain, flight and walking agree. `tests/gloam.mjs` checks the former dead end and both passes.
 * The mainland and shared shore distance field are in `world/continent.js`. Shore art lives in `render/tidewater.js` and the atlas in `render/cartography.js`. The Gloamspine, its crossings and route guides live in `world/gloam.js` and `render/gloam.js`.
 * `render/heath.js` and `render/understory.js` provide regional variations for trees, rocks and small scenery.
 * In browser tests, accept the origin before choosing a body and starting. Saved characters open at appearance. The shared test launcher marks the story as seen. Use `skipPrologue: false` to test a new viewer.

@@ -3,11 +3,13 @@ import { drawTravellers } from './war.js';
 import { roadLife } from './caravan.js';
 import { gates, nightRoad } from './veil.js';
 import { paintSummit } from './highlands.js';
+import { prepareRanges } from './ridgeArt.js';
+import { groundRanges } from './ranges.js';
 import { W, H, cam, ctx } from './canvas.js';
 import { world, OVERWORLD_WIDTH as width } from '../core/constants.js';
 import { hash2 } from '../core/math.js';
 import { drawShore, seaChart } from './tidewater.js';
-import { peaks, districts, districtAt } from '../world/relief.js';
+import { peakRuns, districts, districtAt } from '../world/relief.js';
 import { state, player } from '../core/state.js';
 import { frontSettings } from '../ui/frontierPanel.js';
 import { glow } from './landscape.js';
@@ -103,14 +105,13 @@ export function reliefAtlas(g, land) {
 }
 const drawPeak = (p) => paintSummit(ctx, p);
 // Runs once at startup, called by main.js: mountains are drawn in the depth-sorted pass (render/depth.js), by their foot.
-// Nothing stands inside one (world/passes.js), so whatever is drawn after a mountain really stands in front of it.
+// Each painted formation shares the elevation and draw order of its foot.
 export function setupWilds() {
+  prepareRanges();
   depthSource(gates);
   depthSource(roadLife);
   depthSource(drawTravellers);
-  depthSource((add) => {
-    for (const p of peaks) if (visible(p.x, p.y, p.r * 2.3 + 225)) add(p.y, drawPeak, p);
-  });
+  depthSource((add) => groundRanges(add, peakRuns, drawPeak));
 }
 export function drawRelief() {
   for (const o of districts) district(ctx, o, false);

@@ -4,7 +4,7 @@ import { reserveSeat, setVisitorKey } from './seat.js';
 import { connectRelay } from './transport.js';
 
 export function worldRevision() {
-  return 'hollow-archive-1';
+  return 'hollow-archive-2';
 }
 
 export async function fetchHostSeed(room, params) {

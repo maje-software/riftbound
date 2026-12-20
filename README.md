@@ -4,9 +4,13 @@ A browser action RPG for one to four players. Start solo or use Host Game to ope
 
 ## Play together
 
-For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `hollow-archive-1`.
+For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `hollow-archive-2`.
 
 For solo play, open the `Riftbound-Hollow-Archive.html` download in a desktop browser. Local builds call this file `Riftbound-Living-World-Solo.html`. The standalone file embeds the artwork, music and game code. It can run offline.
+
+## Mountain passes
+
+Follow the lanterns at Rookfall Pass and Lumenfall Cut. Southwest of Nightgate, the two mountain walls now meet at the entrance to the old dead end. The atlas and minimap keep their familiar symbols. In the field, the mountains change with the region, from wooded ridges to glacial falls and volcanic craters.
 
 ## The Hollow Archive
 

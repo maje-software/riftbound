@@ -3,7 +3,8 @@ import { monsterPose, paintGolem } from './colossi.js';
 import { shape as plate, line } from './horses.js';
 import { noteColors } from '../world/caves.js';
 import { clamp } from '../core/math.js';
-import { player, state } from '../core/state.js';
+import { countdown, gaze } from './choreography.js';
+import { state } from '../core/state.js';
 import { ctx } from './canvas.js';
 
 const ink = '#141020';
@@ -39,7 +40,7 @@ const flash = (e, c) => (e.hit > 0 ? '#ffffff' : c);
 // Each is painted around (0, 0), looking to the right.
 const PAINT = {
   // A hooded storm spirit: a tattered cloak streaming into wind, arms of cloud, two cold lights for eyes.
-  galeWraith(t, e) {
+  galeWraith(t, e, { wind, strike }) {
     oval(0, 26, 18, 6, '#1d315533');
     ctx.lineJoin = ctx.lineCap = 'round';
     for (let i = 0; i < 6; i++) {
@@ -85,17 +86,20 @@ const PAINT = {
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.moveTo(s * 12, -10);
-      ctx.quadraticCurveTo(s * 28, -22 + Math.sin(t * 5 + s) * 8, s * 32, 0);
+      const palmX = s * (32 - wind * 16) + wind * 11 + strike * 17,
+        palmY = -wind * 19 + Math.sin(t * 4 + s) * 3;
+      ctx.quadraticCurveTo(s * 28, -22 + Math.sin(t * 5 + s) * 8 + strike * 8, palmX, palmY);
       ctx.stroke();
       // Little sparks of lightning at the fingertips.
-      if ((t * 3 + s) % 1 < 0.2) {
+      oval(palmX, palmY, 3 + wind * 3, 3 + wind * 3, '#bbfbff');
+      if (wind > 0.6 || strike > 0 || (t * 3 + s) % 1 < 0.2) {
         ctx.strokeStyle = '#fff6a8';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(s * 32, 0);
-        ctx.lineTo(s * 36, 6);
-        ctx.lineTo(s * 33, 9);
-        ctx.lineTo(s * 38, 15);
+        ctx.moveTo(palmX, palmY);
+        ctx.lineTo(palmX + s * 4, palmY + 6);
+        ctx.lineTo(palmX + s, palmY + 9);
+        ctx.lineTo(palmX + s * 7 + strike * 10, palmY + 15);
         ctx.stroke();
       }
     }
@@ -235,7 +239,7 @@ const PAINT = {
     }
     oval(16, 0, 9, 8, flash(e, '#5a4468'), 0, 1.6);
     for (const y of [-4, 0, 4]) oval(20, y - 1, 1.8, 1.8, '#9effe4');
-    const nip = Math.sin(t * 6) * 0.3;
+    const nip = Math.sin(t * 6) * 0.15 + motion.step * 0.27 - motion.flinch * 0.22;
     for (const s of [-1, 1]) {
       ctx.save();
       ctx.translate(23, s * 4);
@@ -254,7 +258,7 @@ const PAINT = {
     }
   },
   // A gloom seer: a hooded robe hanging over nothing, one great eye where a face should be, orbiting motes.
-  gloomSeer(t, e) {
+  gloomSeer(t, e, { wind, strike }) {
     oval(0, 22, 16, 6, '#0007');
     const hover = Math.sin(t * 2) * 3;
     ctx.translate(0, hover);
@@ -292,9 +296,9 @@ const PAINT = {
       0,
     );
     oval(0, -13, 9, 10, '#0d0916', 0, 1.4);
-    const look = Math.sin(t * 0.7) * 2;
-    oval(look, -13, 6 + Math.sin(t * 3) * 0.6, 5.4, '#c58bff');
-    oval(look, -13, 2, 3.8, '#fff');
+    const look = Math.sin(t * 0.7) * 2 * (1 - wind) + wind * 3;
+    oval(look, -13, 6 + Math.sin(t * 3) * 0.6, 5.4 + wind * 2 - strike * 3, '#c58bff');
+    oval(look, -13, 2 + wind, 3.8 + wind - strike * 2, '#fff');
     for (let i = 0; i < 3; i++) {
       const a = t * 1.8 + i * 2.1;
       ctx.globalAlpha = 0.6 + 0.4 * Math.sin(a);
@@ -319,7 +323,7 @@ export function drawRealmMob(e) {
   ctx.save();
   ctx.translate(e.x, e.y);
   ctx.save();
-  if (player.x < e.x) ctx.scale(-1, 1);
+  if (gaze(e)[0] < 0) ctx.scale(-1, 1);
   if (e.rare) {
     ctx.strokeStyle = '#ffd36d';
     ctx.lineWidth = 2.5;
@@ -327,29 +331,14 @@ export function drawRealmMob(e) {
     ctx.ellipse(0, e.r, e.r * 1.3, e.r * 0.5, 0, 0, 6.283);
     ctx.stroke();
   }
-  const t = state.time + (e.homeX || 0);
-  const cast = e.ai?.state === 'combat' && e.range && e.shotCd <= 0.49 ? e.shotCd : 0;
+  const t = state.time + (e.seed ?? (e.eid || 0) * 0.79);
+  const cast = e.ai?.state === 'combat' && e.range && e.shotCd <= 0.49 ? Math.max(0.001, countdown(e, 'shotCd')) : 0;
   const motion = monsterPose(e, cast, 0.49);
   ctx.lineCap = ctx.lineJoin = 'round';
   if (e.kind !== 'crystalGolem' && e.kind !== 'ramSentinel')
     ctx.translate(motion.strike * 5 - motion.flinch * 3, -motion.wind * 5);
   paint(t, e, motion);
-  if (e.kind === 'caveCrawler') {
-    for (const s of [-1, 1]) {
-      const gap = 5 + Math.sin(t * 7) * 2;
-      poly(
-        '#f6cb98',
-        [
-          [14, -8 + s * 5],
-          [23, -8 + s * gap],
-          [26, -8],
-          [21, -8 + s * 2],
-          [14, -8 + s * 2],
-        ],
-        1,
-      );
-    }
-  } else if (e.kind === 'galeWraith' || e.kind === 'gloomSeer') {
+  if (e.kind === 'galeWraith' || e.kind === 'gloomSeer') {
     const cold = e.kind === 'galeWraith',
       color = cold ? '#69f4ff' : '#ec79ff';
     for (let i = 0; i < 4; i++) {

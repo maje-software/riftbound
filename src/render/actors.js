@@ -36,6 +36,7 @@ import { drawCow, drawCreature } from './creatures.js';
 import { encounterArt } from './encounterArt.js';
 import { drawInFlight } from './flight.js';
 import { drawClassShot, drawPlayerOverlay, drawPlayerRing, drawSamurai } from './players.js';
+import { traderAtCart } from './wayfarers.js';
 import { RIDER_UP, drawMount, drawMounting } from './quests.js';
 
 export function drawCombat(inView) {
@@ -61,7 +62,7 @@ export function drawCombat(inView) {
     if (
       en.hp > 0 &&
       inView(en.x, en.y, (en.r || 24) + 400) &&
-      inView(en.x, en.y - heightOf(en), (en.r || 24) + (encounterArt()[fightOf(en)?.id]?.reach || 35))
+      inView(en.x, en.y - heightOf(en), (en.r || 24) + (encounterArt()[fightOf(en)?.id]?.reach || 92))
     ) {
       ctx.save();
       ctx.translate(0, -heightOf(en));
@@ -299,40 +300,20 @@ export function drawParty(crossingDrawn = false) {
 }
 export function drawTradersAndChests(inView) {
   for (const trader of traders) {
-    if (!inView(trader.x, trader.y, 100)) continue;
+    if (!inView(trader.x, trader.y, 350)) continue;
     ctx.save();
     ctx.translate(trader.x, trader.y - heightOf(trader));
-    if (wagon(trader)) {
-      ctx.restore();
-      continue;
+    const ready = wagon(trader);
+    ctx.save();
+    if (ready) ctx.translate(27, 6);
+    traderAtCart(trader.x, trader.y, trader.name);
+    ctx.restore();
+    if (!ready) {
+      ctx.fillStyle = '#eacb92';
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 11px system-ui';
+      ctx.fillText(trader.name + ' · TRADER', 0, -50);
     }
-    ctx.fillStyle = '#170f18';
-    ctx.beginPath();
-    ctx.ellipse(0, 12, 30, 11, 0, 0, 6.283);
-    ctx.fill();
-    ctx.fillStyle = '#392c4a';
-    ctx.beginPath();
-    ctx.moveTo(-18, 8);
-    ctx.lineTo(-12, -25);
-    ctx.lineTo(0, -42);
-    ctx.lineTo(12, -25);
-    ctx.lineTo(18, 8);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#ba9a61';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.fillStyle = '#0c0912';
-    ctx.beginPath();
-    ctx.ellipse(0, -19, 9, 11, 0, 0, 6.283);
-    ctx.fill();
-    ctx.fillStyle = '#f4cc80';
-    ctx.fillRect(-5, -21, 3, 2);
-    ctx.fillRect(3, -21, 3, 2);
-    ctx.fillStyle = '#eacb92';
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 11px system-ui';
-    ctx.fillText(trader.name + ' · TRADER', 0, -50);
     ctx.restore();
   }
   for (const c of chests) {

@@ -32,7 +32,13 @@ The hero uses an articulated 2D rig. A shared stride drives foot placement, knee
 
 The same drawing code serves campaign, character previews and remote party members. Flight has separate shoulder, torso and wing movement. The six silhouettes are feathered gold for Humans, leaf fans for Sylvan, ember membranes for Dreadborn, articulated plates for Stonekin, fins and coral for Tidekin, and foxfire for Vulpin. The party sees earned wing details. Movement and damage remain independent of the local visibility toggle.
 
-Mount gaits, NPC gestures and selected enemy attacks have additional motion. Some bosses and creatures retain their earlier, bespoke animations. This update does not convert every monster to the hero rig.
+### Follow-up animation pass
+
+- N’Zhaloth coils its tentacles before a seal, strikes when the marks detonate and opens its jaws for the volley. NULL closes its hands around gravity wells and flashes its core as each ring expands.
+- In Lantern Warren, Drowned Belfry and Cinderclock Works, watch the windup and the follow-through. Lumen and Dusksilk each gain a second wing strike if their twin has fallen. The existing ground warnings still show where to dodge.
+- Frontier warnings now show both melee radii and the three directions of the glass moth’s volley. Covenant guardians, cave and sky creatures and the coastal elites move their limbs through attacks and recovery.
+- Traders, townspeople, road travellers, soldiers and summons use distinct movement and gestures. Travellers pass behind scenery according to their position.
+- The new animation suites exercise encounter timing, mirrored poses, multiplayer snapshots and canvas state. Run `node tests/run-all.mjs "Dungeon casts"`, `node tests/run-all.mjs "Raid and field"` and `node tests/run-all.mjs "Residents"` to check them individually.
 
 ## Cliffs, bridges and falls
 

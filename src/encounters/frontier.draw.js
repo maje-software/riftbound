@@ -18,7 +18,7 @@ import { frontArtRng, terrainSeed } from '../core/seed.js';
 import { player, state } from '../core/state.js';
 import { progress } from '../player/progress.js';
 import { H, W, cam, ctx } from '../render/canvas.js';
-import { paintCinderImp, paintGlassMoth, paintSporeling } from './frontierFoes.draw.js';
+import { paintExpeditionFoe } from './frontierFoes.draw.js';
 import { paintMarch } from '../render/marchland.js';
 import { paintBasalt, paintRuin, paintThorns } from '../render/outcrops.js';
 import { drawSprite, finishSprite, spriteFrom, startSprite } from '../render/sprites.js';
@@ -375,41 +375,10 @@ export function drawFrontierLand() {
   }
 }
 export function drawFrontierMob(e) {
-  const s = frontierSites.find((s) => s.id === e.site),
-    r = e.r,
-    bob = Math.sin(state.time * 3 + e.seed) * 5;
-  ctx.save();
-  ctx.translate(e.x, e.y);
-  ctx.fillStyle = '#08071080';
-  ctx.beginPath();
-  ctx.ellipse(0, 6, r * 1.3, r * 0.5, 0, 0, 6.283);
-  ctx.fill();
-  ctx.translate(0, -10 - bob);
-  ctx.globalAlpha = e.arrival > 0 ? 0.25 + 0.65 * (1 - e.arrival / 1.6) : e.hit > 0 ? 0.6 : 1;
-  ctx.strokeStyle = s.color;
-  ctx.lineWidth = 2;
-  const t = state.time + e.seed,
-    walk = Math.sin(t * 7),
-    k = r / 16;
-  ctx.lineJoin = ctx.lineCap = 'round';
-  ctx.scale(k, k);
-  if (e.site === 'spore') paintSporeling(t, walk, e.windup > 0);
-  else if (e.site === 'glass') paintGlassMoth(t, e.windup > 0);
-  else paintCinderImp(t, walk, e.windup > 0);
-  ctx.scale(1 / k, 1 / k);
-  if (e.windup > 0) {
-    ctx.strokeStyle = s.color;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(0, 10, e.site === 'cinder' ? 110 : r + 12, -Math.PI / 2, -Math.PI / 2 + 6.283 * (1 - e.windup / 0.65));
-    ctx.stroke();
-  }
-  ctx.restore();
-  ctx.fillStyle = '#160e1d';
-  ctx.fillRect(e.x - r, e.y - r - 28, r * 2, 4);
-  ctx.fillStyle = s.color;
-  ctx.fillRect(e.x - r, e.y - r - 28, (r * 2 * e.hp) / e.max, 4);
+  const s = frontierSites.find((s) => s.id === e.site);
+  if (s) paintExpeditionFoe(e, s.color);
 }
+
 // Warning circles of the frontier expeditions.
 export function drawFrontierHazards() {
   for (const h of frontierHazards) {

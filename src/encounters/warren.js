@@ -181,6 +181,8 @@ function act(e, dt) {
       e.attackIn = 2.2;
     }
   } else if (e.role === 1) {
+    // Remember which cast was made even if the other moth dies while the warnings are up.
+    e.doubleCast = lonely;
     if (e.twin === 0) {
       // Lumen: a cone of light at you, and when alone, a second one behind.
       mark({

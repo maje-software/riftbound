@@ -1,4 +1,5 @@
 // Animated surf, scree, gulls, and two small wilderness regions. The atlas uses simplified peak silhouettes.
+import { drawTravellers } from './war.js';
 import { roadLife } from './caravan.js';
 import { gates, nightRoad } from './veil.js';
 import { paintSummit } from './highlands.js';
@@ -107,6 +108,7 @@ const drawPeak = (p) => paintSummit(ctx, p);
 export function setupWilds() {
   depthSource(gates);
   depthSource(roadLife);
+  depthSource(drawTravellers);
   depthSource((add) => {
     for (const p of peaks) if (visible(p.x, p.y, p.r * 2.3 + 225)) add(p.y, drawPeak, p);
   });

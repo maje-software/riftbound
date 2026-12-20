@@ -48,16 +48,20 @@ function lantern(t) {
   g.restore();
 }
 function instrument(t) {
-  const f = Math.sin(t * 11);
+  const f = Math.sin(t * 11),
+    fret = 0.5 + 0.5 * Math.sin(t * 3);
+  line(ink, 6, [5, -21], [8, -15], [10 + 5 * fret, -20 - 3 * fret]);
+  line('#97562e', 3.6, [5, -21], [8, -15], [10 + 5 * fret, -20 - 3 * fret]);
   line(ink, 6, [-3, -12], [21, -27]);
   line('#b86a36', 3, [-3, -12], [20, -27]);
   oval(-3, -12, 12, 8, ink, -0.35);
   oval(-3, -12, 10, 6.5, gold, -0.35);
   oval(0, -14, 3.5, 3.2, '#5d2d25');
   line(wool, 0.8, [-7, -10], [20, -27]);
-  line('#915438', 5, [-12, -20], [-6, -13 + f * 2]);
-  oval(-6, -13 + f * 2, 3, 3, '#e5b377');
-  oval(12, -22, 3, 3, '#edba73');
+  line(ink, 7, [-8, -20], [-12, -17], [-6, -13 + f * 3]);
+  line('#915438', 4.5, [-8, -20], [-12, -17], [-6, -13 + f * 3]);
+  oval(-6, -13 + f * 3, 3, 3, '#e5b377');
+  oval(10 + 5 * fret, -20 - 3 * fret, 3, 3, '#edba73');
 }
 function splitLog(t) {
   const beat = 0.5 + 0.5 * Math.sin(t * 3.8);
@@ -66,8 +70,11 @@ function splitLog(t) {
     oval(24 + i * 6, -3 - i * 10, 8, 5, '#ba8054');
     oval(24 + i * 6, -3 - i * 10, 5, 3, '#f8cf81');
   }
+  const wrist = [8 + beat * 2, -25 + beat * 2];
+  line(ink, 7, [-6, -21], [1, -15], wrist);
+  line('#b56b38', 4.3, [-6, -21], [1, -15], wrist);
   g.save();
-  g.translate(7, -25);
+  g.translate(...wrist);
   g.rotate(-0.39 + beat ** 3 * 2.05);
   line(ink, 5, [0, 9], [0, -23]);
   line('#d8a15c', 3, [0, 9], [0, -23]);
@@ -111,9 +118,20 @@ function resident(x, y, routine, coat, face, walk, alpha = 1, size = 1) {
   oval(0, 3, 18, 5, '#140e2382');
   for (const s of [-1, 1]) {
     const dx = s * (4 + step * 5),
-      dy = Math.min(0, step * s * 2);
-    line(ink, 6, [4 * s, -10], [dx, -2 + dy]);
+      dy = -4 * walk * Math.max(0, Math.cos(f * 8) * s);
+    const leg = [
+      [4 * s, -10],
+      [4 * s + 3 + step * s * 2, -5 + dy * 0.72],
+      [dx, -2 + dy],
+    ];
+    line(ink, 7, ...leg);
+    line('#634042', 4, ...leg);
     oval(dx + 1, dy, 4.6, 2.7, '#31232b');
+  }
+  if (bard) {
+    // The seated musician keeps time with a toe.
+    line(ink, 7, [-4, -4], [4, 0], [7, 2 + Math.sin(t * 5.5)]);
+    line('#855039', 4, [-4, -4], [4, 0], [7, 2 + Math.sin(t * 5.5)]);
   }
   g.translate(0, crouch - Math.abs(step) * 1.9 + Math.sin(t * 2.8) * 0.58);
   if (guard) {
@@ -128,10 +146,14 @@ function resident(x, y, routine, coat, face, walk, alpha = 1, size = 1) {
   line('#251929', 4, [-8, -14], [9, -14]);
   line(gold, 2.6, [2, -14], [5, -14]);
   line(wool, 2, [-4, -27], [3, -23], [8, -27]);
+  g.save();
+  g.translate(1, -29);
+  g.rotate(0.075 * step + (bard ? 0.19 * Math.sin(t * 5.5) : guard ? 0.075 * Math.sin(t * 2.1) : 0.21 * Math.sin(t * 3.8)));
+  g.translate(-1, 29);
   oval(2, -34, 9, 9, ink);
   oval(3, -34, 7.4, 7.3, '#dd955e');
   oval(4, -35, 6, 5.4, '#ffbf82');
-  oval(7, -34, 1.2, 1.8, ink);
+  oval(7, -34, 1.2, Math.sin(t * 1.7) > 0.992 ? 0.24 : 1.8, ink);
   if (guard) {
     oval(1, -38, 10, 7, '#43596e');
     oval(4, -39, 6.5, 4.4, '#aec7cb');
@@ -139,6 +161,10 @@ function resident(x, y, routine, coat, face, walk, alpha = 1, size = 1) {
     line(gold, 1.7, [-8, -36], [11, -36]);
     line('#60819b', 4, [-6, -32], [-5, -28]);
     shape(coat, [1, -43], [2, -48], [-9, -50], [-15, -46]);
+    line(ink, 1.1, [6, -32], [8, -32]);
+    g.restore();
+    line(ink, 7, [-7, -24], [-10, -18], [-13, -21]);
+    line('#7e99b3', 4, [-7, -24], [-10, -18], [-13, -21]);
     line(ink, 6, [8, -22], [16, -28]);
     line('#7e99b3', 4, [8, -22], [16, -28]);
     oval(-12, -21, 3.2, 4, gold);
@@ -148,8 +174,9 @@ function resident(x, y, routine, coat, face, walk, alpha = 1, size = 1) {
     oval(-4, -35, 5, 9, '#753926');
     oval(1, -39, 10, 5, coat, 0.09);
     line(gold, 2, [-8, -37], [10, -36]);
+    if (bard) line(wool, 2, [-4, -40], [-12, -47]);
+    g.restore();
     if (bard) {
-      line(wool, 2, [-4, -40], [-12, -47]);
       instrument(t);
     } else splitLog(t);
   }

@@ -1,5 +1,5 @@
 // How the people look: the little figure on the map and the big talking portrait in a conversation. Who they are: quests/cast/.
-import { trade } from './bestiary.js';
+import { trade, occupation } from './bestiary.js';
 import { state, player } from '../core/state.js';
 import { isNight } from '../world/day.js';
 import { ctx } from './canvas.js';
@@ -8,10 +8,29 @@ import { ctx } from './canvas.js';
 //   style: short long bun braids bald wild · hat: helm hood wide crown horns halo flower cap
 //   face: glasses patch scar mask skull moth cow · aura: colour of a glow
 const BASE = { skin: '#e0bb8f', hair: '#4a3324', style: 'short', coat: '#4f6478', trim: '#e8d9b4' };
-const looks = new Map();
+// The old city cast uses roles on the street and titles in the conversation portrait.
+const localDress = {
+  Storyteller: { face: 'glasses', hair: '#c3b7a2', style: 'bun', trim: '#f3bc78' },
+  Innkeeper: { hair: '#59332b', beard: '#8e4b36', style: 'bald' },
+  Mayor: { hair: '#362131', style: 'braids', trim: '#ffce77', hat: 'cap' },
+  Child: { hair: '#df8946', style: 'braids' },
+  Baker: { hair: '#8a4c26', style: 'bun', hat: 'cap', hatColor: '#f7e4bc' },
+  Fishmonger: { hair: '#361e28', beard: '#58363c', hat: 'cap' },
+};
+const looks = new WeakMap();
 export function lookOf(p) {
   let l = looks.get(p);
-  if (!l) looks.set(p, (l = { ...BASE, ...(p.color ? { coat: p.color } : {}), ...(p.guard ? { hat: 'helm' } : {}), ...p.look }));
+  if (!l)
+    looks.set(
+      p,
+      (l = {
+        ...BASE,
+        ...localDress[p.role || p.title],
+        ...(p.color ? { coat: p.color } : {}),
+        ...(p.guard ? { hat: 'helm' } : {}),
+        ...p.look,
+      }),
+    );
   return l;
 }
 const oval = (g, x, y, rx, ry, color, rot = 0) => {
@@ -28,6 +47,71 @@ const poly = (g, color, ...points) => {
   g.fill();
 };
 
+// Keep the second hand and its burden on one wrist, even when a visitor interrupts.
+function supportHand(n, l, bob, t, visitor) {
+  const side = n.guard ? 1 : -1,
+    k = n.id;
+  const staff = ['mira', 'oren', 'tavi', 'hale', 'nels'].includes(k);
+  const story = n.role === 'Storyteller' || k === 'russet';
+  const beat = 0.5 + 0.5 * Math.sin(t * 4.3 + n.y);
+  const greeting = visitor * (0.65 + 0.35 * beat);
+  const carry = staff || n.guard;
+  const lift = carry ? 3 + 3 * greeting : story ? 3 + 6 * beat + 6 * greeting : occupation(n) ? 13 * greeting : 2 * beat;
+  const wrist = [(carry ? 15 + visitor * 1.6 : 12 + 4 * greeting) + 1.3 * beat, bob - lift];
+  const elbow = [14 + 1.3 * beat, Math.max(-6, wrist[1] * 0.43)];
+  ctx.save();
+  ctx.scale(side, 1);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  line(ctx, '#1c1421', 7, [9, bob - 9], elbow, wrist);
+  line(ctx, l.coat, 4.7, [9, bob - 9], elbow, wrist);
+  line(ctx, l.trim, 2, [elbow[0] - 1.7, elbow[1]], [elbow[0] + 1.7, elbow[1]]);
+  ctx.translate(...wrist);
+  if (carry) {
+    ctx.save();
+    ctx.rotate(0.09 * Math.sin(t * 2 + n.y) + 0.12 * visitor);
+    const h = n.guard ? -29 : -20;
+    line(ctx, '#251320', 4, [0, 12 - wrist[1]], [0, h]);
+    line(ctx, '#9e623c', 2, [0, 11 - wrist[1]], [0, h]);
+    ctx.translate(0, h);
+    if (n.guard) {
+      poly(ctx, '#291f35', [0, -13], [6, 1], [0, 5], [-6, 1]);
+      poly(ctx, '#d4f2ff', [0, -11], [4, 1], [0, 3], [-4, 1]);
+      poly(ctx, '#798fbd', [0, -11], [4, 1], [0, 3]);
+      line(ctx, '#f7c168', 2, [-2, 5], [2, 5]);
+    } else if (k === 'oren') {
+      line(ctx, '#412432', 5, [-7, 3], [0, -1], [6, 2], [9, 6]);
+      line(ctx, '#b4dbef', 3, [-7, 3], [0, -1], [6, 2], [9, 6]);
+    } else if (k === 'tavi') {
+      oval(ctx, 0, -1, 6, 6, '#563343');
+      oval(ctx, 0, -1, 4, 4, '#85edeb');
+      oval(ctx, 1, -2, 1, 1, '#fff');
+    } else if (k === 'mira' || k === 'nels') {
+      const flame = (k === 'nels' ? 4 : 3) + 0.3 * Math.sin(t * 14);
+      ctx.rotate(0.16 * Math.sin(t * 2.8));
+      line(ctx, '#ffdc94', 1.3, [-5, 1], [0, -5], [5, 1]);
+      oval(ctx, 0, 5, 10 + flame, 10 + flame, '#ffac2629');
+      poly(ctx, '#52303a', [-7, 0], [0, -3], [7, 0], [5, 10], [0, 12], [-5, 10]);
+      oval(ctx, 0, 5, flame, 4, '#ffb331');
+      oval(ctx, 0, 5, 1.7, 3, '#fff4aa');
+      line(ctx, '#ffc065', 1.4, [-5, 0], [5, 0]);
+    } else {
+      const fold = Math.sin(t * 5.8) * 2.2;
+      poly(ctx, '#a22f20', [0, 0], [16, 2 + fold], [10, 7], [16, 11 + fold], [0, 10]);
+      poly(ctx, '#fdad35', [0, 0], [16, 2 + fold], [0, 3]);
+      poly(ctx, '#ffe6a1', [3, 5], [6, 2], [9, 5], [6, 8]);
+      oval(ctx, 0, -2, 2, 3, '#ffda80');
+    }
+    ctx.restore();
+  }
+  oval(ctx, 0, 0, 3.5, 3.5, '#261727');
+  oval(ctx, 0, -0.3, 2.65, 2.55, l.skin);
+  if (story) {
+    line(ctx, '#2a1627', 3.6, [1, -1], [4, -3 - 3 * beat]);
+    line(ctx, l.skin, 1.9, [1, -1], [4, -3 - 3 * beat]);
+  } else if (!carry && greeting > 0.17) oval(ctx, -2, -2, 1.3, 2.5 * greeting, l.skin, -0.6);
+  ctx.restore();
+}
+
 // ---- On the map -----------------------------------------------------------------------------------------------------
 // mark: '!' (has a task), '?' (waits for your report), '…' (a task is going on), '' (nothing)
 export function drawPerson(n, mark = '') {
@@ -36,9 +120,11 @@ export function drawPerson(n, mark = '') {
     night = isNight(),
     near = Math.max(0, 1 - Math.hypot(n.x - player.x, n.y - player.y) / 153),
     visitor = near * near * (3 - 2 * near),
-    watch = (player.x < n.x ? -1 : 1) * visitor,
+    watch = Math.tanh((player.x - n.x) / 33) * visitor,
+    tell = n.role === 'Storyteller' || n.id === 'russet',
+    nod = Math.sin(t * 5.1 + n.x) * (0.8 * visitor + (tell ? 0.8 : 0)),
     bob = Math.sin(t * (night ? 1.73 : 2.2) + n.x) * 1.02 + 0.82 * visitor * Math.sin(t * 3),
-    size = n.small ? 0.94 : n.tall ? 1.57 : n.id ? 1.31 : 1.14;
+    size = n.small || n.role === 'Child' ? 0.94 : n.tall ? 1.57 : n.id ? 1.31 : 1.14;
   ctx.save();
   ctx.translate(n.x, n.y);
   ctx.scale(size, size);
@@ -51,31 +137,8 @@ export function drawPerson(n, mark = '') {
   }
   if (n.ghost) ctx.globalAlpha = 0.6 + 0.15 * Math.sin(t * 2);
   oval(ctx, 0, 11, 13, 5, '#0006');
-  if (['mira', 'oren', 'tavi', 'hale'].includes(n.id)) {
-    const k = n.id,
-      b = -9 + bob;
-    ctx.save();
-    ctx.translate(-14, b);
-    ctx.rotate(0.15 + 0.06 * Math.sin(t * 2));
-    line(ctx, '#331c21', 3, [0, 17], [0, -12]);
-    if (k === 'oren') {
-      line(ctx, '#b4dbef', 3, [-7, -9], [0, -13], [6, -10], [9, -6]);
-    } else if (k === 'tavi') {
-      oval(ctx, 0, -13, 6, 6, '#563343');
-      oval(ctx, 0, -13, 4, 4, '#85edeb');
-      oval(ctx, -1, -14, 1, 1, '#fff');
-    } else if (k === 'mira') {
-      line(ctx, '#ffdc94', 1, [-4, -12], [0, -17], [4, -12]);
-      poly(ctx, '#673934', [-6, -12], [6, -12], [3, -2], [-3, -2]);
-      oval(ctx, 0, -7, 3, 4, '#ffd655');
-    } else {
-      poly(ctx, '#a22f20', [0, -12], [-13, -9], [-9, -5], [-14, -2], [0, -3]);
-      oval(ctx, 0, -14, 2, 3, '#ffda80');
-    }
-    ctx.restore();
-  }
   if (l.face === 'cow') {
-    drawCowFolk(l, bob);
+    drawCowFolk(l, bob, t, watch);
   } else {
     const wind = Math.sin(n.y + t * 2.5) * 3;
     for (const side of [-1, 1]) {
@@ -89,28 +152,6 @@ export function drawPerson(n, mark = '') {
     for (const s of [-1, 1]) {
       oval(ctx, s * 5, 10, 5, 4, '#201626');
       oval(ctx, s * 5, 9, 4, 2.5, '#695047');
-      if (s === (n.guard ? -1 : 1)) continue;
-      const lift = bob * (s + 1) - 1.5;
-      oval(ctx, s * 10, -3 + lift, 4, 7, '#211b2d', s * 0.27);
-      oval(ctx, s * 10, -4 + lift, 3.5, 6, l.coat, s * 0.27);
-      oval(ctx, s * 10, -6 + lift, 4.5, 2.5, l.trim, s * 0.27);
-      oval(ctx, s * 12, 2 + lift, 3.4, 3.4, '#261727');
-      oval(ctx, s * 12, 1 + lift, 2.6, 2.6, l.skin);
-    }
-    if (n.id === 'nels') {
-      const y = bob - 2;
-      ctx.fillStyle = '#45292a';
-      ctx.fillRect(-18, -24 + bob, 2.7, 38);
-      const c = n.id === 'oren' ? '#97e9f8' : '#ffda66';
-      oval(ctx, -17, y - 23, 11, 12, c + '30');
-      poly(ctx, '#473241', [-23, y - 27], [-17, y - 32], [-11, y - 27], [-13, y - 18], [-21, y - 18]);
-      oval(ctx, -17, y - 23, 3, 4, c);
-      oval(ctx, -17, y - 24, 1.3, 2, '#fff');
-    }
-    if (n.guard) {
-      ctx.fillStyle = '#6b4c31';
-      ctx.fillRect(13, -34, 3, 46);
-      poly(ctx, '#dfe6ee', [14.5, -46], [19, -33], [10, -33]);
     }
     if (l.style === 'long' || l.style === 'wild') oval(ctx, 0, -11 + bob, 9, 11, l.hair);
     ctx.fillStyle = l.coat;
@@ -144,7 +185,7 @@ export function drawPerson(n, mark = '') {
     poly(ctx, '#43232c', [0, -7 + bob], [4, -4 + bob], [0, 0 + bob], [-4, -4 + bob]);
     poly(ctx, n.id === 'hale' ? '#ffc15b' : '#67cdda', [0, -6 + bob], [2, -4 + bob], [0, -2 + bob], [-2, -4 + bob]);
     ctx.save();
-    ctx.translate(1.6 * watch, -14 + bob);
+    ctx.translate(1.6 * watch, -14 + bob + nod);
     ctx.rotate(0.093 * watch + 0.04 * Math.sin(0.92 * t + n.y));
     ctx.translate(0, 14 - bob);
     oval(ctx, 0, -16 + bob, 8, 8, '#1d1522');
@@ -159,6 +200,24 @@ export function drawPerson(n, mark = '') {
         oval(ctx, s * 4.5, -13.8 + bob, 1.35, 0.65, '#ec715359');
         oval(ctx, s * 3, -18 + bob, 2, 0.6, l.hair, s * 0.18);
       }
+    }
+    if (!['mask', 'skull'].includes(l.face)) {
+      if (l.face === 'glasses') {
+        for (const s of [-1, 1]) {
+          ctx.strokeStyle = '#452c36';
+          ctx.lineWidth = 0.84;
+          ctx.beginPath();
+          ctx.arc(3.1 * s, -15.7 + bob, 2.53, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        line(ctx, '#452c36', 1, [-1, -16 + bob], [1, -16 + bob]);
+      }
+      if (l.face === 'patch') {
+        line(ctx, '#342332', 1.3, [0, -17 + bob], [7, -19 + bob]);
+        oval(ctx, 3, -15.5 + bob, 2.5, 2.3, '#342332');
+      }
+      const chatter = tell || visitor > 0.26 ? 0.5 + 0.5 * Math.sin(t * 15 + n.x) : 0;
+      oval(ctx, 0, -12.2 + bob, 1.62, 0.46 + chatter * 1.2, '#723639');
     }
     if (l.beard) {
       const flutter = Math.sin(t * 3 + n.x) * 1.5;
@@ -175,6 +234,14 @@ export function drawPerson(n, mark = '') {
         poly(ctx, '#ffffff39', [s * 6, -21 + bob], [s * 4, -21 + bob], [0, -23 + bob], [s * 3, -23 + bob]);
       }
       if (l.style === 'bun') oval(ctx, 0, -27 + bob, 4, 4, l.hair);
+    }
+    if (l.style === 'braids') {
+      for (const s of [-1, 1]) {
+        for (let j = 0; j < 4; j++) {
+          const sway = j * 0.56 * Math.sin(t * 3.2 + s - 0.47 * j);
+          oval(ctx, s * (7.6 + 0.4 * j) + sway, -15 + bob + 2.92 * j, 2.1, 2.5, j === 3 ? l.trim : l.hair);
+        }
+      }
     }
     drawSmallHat(l, bob);
     // The southern elders carry their homeland's silhouette even at map scale.
@@ -203,6 +270,7 @@ export function drawPerson(n, mark = '') {
         ctx.restore();
       }
     ctx.restore();
+    supportHand(n, l, bob, t, visitor);
     trade(n, t, bob, l, visitor, night);
   }
   ctx.globalAlpha = 1;
@@ -234,13 +302,22 @@ function drawSmallHat(l, bob) {
       ctx.arc(0, y, 8.4, Math.PI, 6.283);
       ctx.fill();
       ctx.fillRect(-1.4, y, 2.8, 6);
+      poly(ctx, '#e8f3ff', [-7, y - 1], [-4, y - 6], [1, y - 8], [-3, y - 2]);
+      line(ctx, '#352d46', 3, [-8, y], [0, y - 1], [8, y]);
+      line(ctx, l.trim, 1.3, [-8, y], [0, y - 1], [8, y]);
       break;
     case 'hood':
       poly(ctx, c, [-9, y + 7], [-9, y - 4], [0, y - 13], [9, y - 4], [9, y + 7], [5, y - 1], [-5, y - 1]);
       break;
     case 'wide':
-      oval(ctx, 0, y - 2, 14, 4, c);
-      poly(ctx, c, [-7, y - 3], [-4, y - 15], [4, y - 15], [7, y - 3]);
+      oval(ctx, 0, y - 2, 14.5, 4.4, '#231a30');
+      oval(ctx, 0, y - 2.6, 13.6, 3.5, c);
+      poly(ctx, '#231a30', [-8, y - 3], [-4.8, y - 15], [5, y - 15], [8, y - 3]);
+      poly(ctx, c, [-7, y - 3], [-4, y - 14], [4, y - 14], [7, y - 3]);
+      poly(ctx, '#ffffff39', [-5, y - 8], [-3.5, y - 13], [3, y - 13], [0, y - 11]);
+      line(ctx, l.trim, 2.1, [-6, y - 5], [0, y - 4], [6, y - 5]);
+      oval(ctx, -5, y - 5, 2, 2.3, '#c58035');
+      oval(ctx, -5.4, y - 5.6, 1, 1.27, '#fff7ae');
       break;
     case 'crown':
       poly(ctx, '#f2c84e', [-7, y - 4], [-8, y - 12], [-3, y - 8], [0, y - 14], [3, y - 8], [8, y - 12], [7, y - 4]);
@@ -260,20 +337,53 @@ function drawSmallHat(l, bob) {
       for (let i = 0; i < 5; i++) oval(ctx, -6 + i * 3, y - 6 - (i % 2) * 2, 2.6, 2.6, ['#f08ab0', '#ffd76a', '#fff'][i % 3]);
       break;
     case 'cap':
+      oval(ctx, 1, y - 4, 9.8, 5.8, '#291f35');
       oval(ctx, 1, y - 4, 9, 5, c);
+      line(ctx, l.trim, 1.7, [-7, y - 2.5], [0, y - 1.5], [8, y - 2.8]);
+      oval(ctx, -2, y - 6, 3, 1.2, '#ffffff50', -0.35);
       break;
   }
 }
-function drawCowFolk(l, bob) {
-  oval(ctx, 0, 0, 12, 12, '#f0eadb');
-  oval(ctx, -4, 2, 5, 5, '#51483f');
-  oval(ctx, 0, -15 + bob, 9, 8, '#f0eadb');
-  oval(ctx, 0, -11 + bob, 7, 4.5, '#e2b3ad');
-  oval(ctx, -3, -17 + bob, 1.3, 1.6, '#1c120c');
-  oval(ctx, 3, -17 + bob, 1.3, 1.6, '#1c120c');
-  poly(ctx, '#e8dcc0', [-7, -20 + bob], [-11, -27 + bob], [-4, -22 + bob]);
-  poly(ctx, '#e8dcc0', [7, -20 + bob], [11, -27 + bob], [4, -22 + bob]);
-  drawSmallHat(l, bob - 4);
+function drawCowFolk(l, bob, t, watch) {
+  const hide = '#f0eadb',
+    ink = '#2c2127';
+  const tail = -18 + Math.sin(t * 4.8) * 3;
+  line(ctx, ink, 3, [-7, -4], [tail, -2], [tail - 1, 5]);
+  line(ctx, hide, 1.5, [-7, -4], [tail, -2], [tail - 1, 5]);
+  oval(ctx, tail, 6, 2.3, 3, ink, 0.22);
+  for (const side of [-1, 1]) {
+    oval(ctx, side * 6, 8, 4.5, 5.6, ink);
+    oval(ctx, side * 6, 6, 3.2, 4, hide);
+  }
+  oval(ctx, 0, 0, 13, 11.5, ink);
+  oval(ctx, 0, 0, 11.5, 10 + 0.39 * bob, hide);
+  oval(ctx, -5, 2, 4.5, 5, '#51483f');
+  line(ctx, '#ba4325', 3, [-9, -8], [0, -6], [9, -8]);
+  oval(ctx, 0, -4, 3, 3.6, l.trim);
+  oval(ctx, 0, -5, 2.2, 2.1, '#ffc24e');
+  ctx.save();
+  ctx.translate(2.5 * watch, bob);
+  ctx.rotate(0.17 * watch + 0.08 * Math.sin(t * 2));
+  for (const s of [-1, 1]) {
+    const tilt = s * (0.14 + 0.3 * Math.sin(t * 3 + s));
+    oval(ctx, s * 10, -15, 6.7, 3, ink, tilt);
+    oval(ctx, s * 10, -15, 4.8, 1.8, '#ea9d8b', tilt);
+    poly(ctx, '#e8dcc0', [s * 7, -20], [s * 11, -27], [s * 4, -22]);
+  }
+  oval(ctx, 0, -15, 10, 9, ink);
+  oval(ctx, 0, -15, 9, 8, hide);
+  oval(ctx, -4, -16, 4.5, 5, '#674737');
+  const chew = 0.56 * Math.sin(t * 7);
+  oval(ctx, 0, -11 + chew, 7.8, 5.3, ink);
+  oval(ctx, 0, -11 + chew, 7, 4.5, '#e9a496');
+  for (const s of [-1, 1]) {
+    oval(ctx, s * 3, -11 + chew, 1, 1.1, '#8c5049');
+    oval(ctx, s * 3, -17, 2.4, 2.5, hide);
+    oval(ctx, s * 3 + watch, -17, 1.35, Math.sin(t * 2) > 0.99 ? 0.25 : 1.75, ink);
+  }
+  line(ctx, '#50933d', 1.7, [5, -10], [12, -6 + chew * 4], [17, -8 + chew * 4]);
+  drawSmallHat(l, -4);
+  ctx.restore();
 }
 
 // ---- The portrait in a conversation -----------------------------------------------------------------------------------

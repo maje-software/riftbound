@@ -1,5 +1,9 @@
 // The war: strongholds, banners, soldiers; and the travellers on the roads.
 import { motion, piece, boots, longbow, weapon, ink, ivory } from './foeRig.js';
+import { traveller } from './wayfarers.js';
+import { atSea } from '../world/relief.js';
+import { inChasm } from '../world/chasms.js';
+import { frontSettings } from '../ui/frontierPanel.js';
 import { line } from './horses.js';
 import { heightOf } from '../combat/altitude.js';
 import { clamp } from '../core/math.js';
@@ -149,12 +153,12 @@ export function drawSoldier(e) {
   ctx.scale(a.facing * size, size);
   ctx.lineJoin = ctx.lineCap = 'round';
   boots(a, plate, f.color);
-  ctx.translate(3 * a.strike - 2 * a.wind - 3 * a.hit, -a.bob - 2 * a.hit);
-  ctx.rotate(-0.15 * a.hit + 0.12 * a.strike - 0.08 * a.wind);
+  ctx.translate(3 * a.strike - 2 * a.wind - 3 * a.hit + a.sway, -a.bob - 2 * a.hit + 2.2 * a.stagger);
+  ctx.rotate(-0.15 * a.hit + 0.12 * a.strike - 0.08 * a.wind + a.turn);
   if (captain) {
     ctx.save();
     ctx.translate(-3, -13);
-    ctx.rotate(0.16 * Math.sin(a.tide * 3.6) + a.walk * 0.22);
+    ctx.rotate(0.16 * Math.sin(a.tide * 3.6) + a.walk * 0.22 + 0.16 * a.sway + 0.22 * a.strike);
     piece('M-5 1Q-9 14 -22 21L-13 20L-14 25L3 19L5 4Z', f.cloth);
     piece('M-5 3L-17 19L-10 17L-2 8L-8 21L2 17Z', f.dark, 0);
     line(highlight, 1.2, [-12, 22], [2, 17]);
@@ -168,7 +172,7 @@ export function drawSoldier(e) {
   if (!archer) weapon(a, f.color, false);
   ctx.save();
   ctx.translate(1, -18 + 0.55 * a.breath);
-  ctx.rotate(0.13 * a.strike);
+  ctx.rotate(0.13 * a.strike - 0.6 * a.turn + 0.055 * Math.sin(a.tide * 1.58) * (1 - a.walk));
   if (archer) {
     piece('M-10 7Q-13 -8 0 -13Q12 -8 10 7L3 11Z', f.cloth);
     piece('M-9 -2L-6 -7L0 -12L7 -7L0 -9Z', f.color, 0);
@@ -179,7 +183,7 @@ export function drawSoldier(e) {
   } else {
     ctx.save();
     ctx.translate(-2, -9);
-    ctx.rotate(0.1 * a.breath + 0.16 * a.walk);
+    ctx.rotate(0.1 * a.breath + 0.16 * a.walk - 0.26 * a.sway + 0.18 * a.hit);
     piece(dawn ? 'M0 3Q-3 -6 -17 -3Q-8 -13 4 -4L4 3Z' : 'M1 3L-15 -10L-10 -3L-16 -4Q-10 3 1 4Z', f.cloth);
     piece('M-11 -6L-5 -7L2 -3L0 -2Z', f.color, 0);
     ctx.restore();
@@ -203,8 +207,11 @@ export function drawSoldier(e) {
   if (archer) longbow(a, e.cool > 0 ? Math.max(0, 1 - e.cool / 0.58) : 0, release, highlight, f.color);
   else {
     ctx.save();
-    ctx.translate(-10 + 3 * a.wind, -2 + 0.5 * a.breath);
-    ctx.rotate(-0.1 + 0.28 * a.wind);
+    const grip = [-10 + 3 * a.wind - 3 * a.strike - 1.7 * a.sway, -2 + 0.8 * a.breath - 4 * a.hit + 1.4 * a.sway];
+    line(ink, 7, [-8, -11], [-12, -7], grip);
+    line(plate, 4, [-8, -11], [-12, -7], grip);
+    ctx.translate(...grip);
+    ctx.rotate(-0.1 + 0.28 * a.wind + 0.19 * a.sway + 0.28 * a.hit);
     piece(dawn ? 'M-9 -6L0 -10L9 -6L7 6L0 11L-8 6Z' : 'M-8 -9L0 -6L8 -9Q10 3 0 12Q-9 3 -8 -9Z', f.color);
     piece('M-6 -5L0 -6L6 -5L5 4L0 8L-5 4Z', f.dark, 0.8);
     if (dawn) piece('M0 -6L2 -2L6 0L2 2L0 6L-2 2L-6 0L-2 -2Z', highlight, 0);
@@ -247,7 +254,8 @@ const TRAVELLERS = [
   [10, 0.45, 54, 'pilgrim'],
   [11, 0.75, 47, 'mule'],
 ];
-export function drawTravellers() {
+export function drawTravellers(add) {
+  if (!frontSettings.scenery) return;
   for (const [i, [r, start, speed, kind]] of TRAVELLERS.entries()) {
     const line = roads[r].points,
       n = line.length - 1,
@@ -259,44 +267,9 @@ export function drawTravellers() {
       k = at % 1,
       x = p.x + (q.x - p.x) * k - p.dy * 16,
       y = p.y + (q.y - p.y) * k + p.dx * 16;
-    if (!inView(x, y, 80)) continue;
-    const dir = (back ? -p.dx : p.dx) < 0 ? -1 : 1,
-      step = Math.sin(state.time * speed * 0.16 + i);
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(dir, 1);
-    oval(0, 12, 14, 5, '#0006');
-    if (kind === 'mule') {
-      oval(-38, 13, 24, 6, '#0006');
-      ctx.fillStyle = '#5d4636';
-      for (const [lx, s] of [
-        [-52, 1],
-        [-46, -1],
-        [-30, -1],
-        [-25, 1],
-      ])
-        ctx.fillRect(lx, 2, 4, 11 + step * s * 2);
-      oval(-38, -2, 19, 10, '#7d604a');
-      oval(-17, -13, 8, 5.5, '#7d604a', 0.4);
-      ctx.fillRect(-22, -25, 3, 9);
-      oval(-38, -11, 13, 9, i % 2 ? '#a8543c' : '#4c7c74');
-      oval(-44, -18, 8, 7, '#c9a45c');
-      oval(-33, -18, 7, 6, '#8c6a42');
-    }
-    ctx.fillStyle = '#33281f';
-    ctx.fillRect(-5, 4, 4, 9 + step * 2);
-    ctx.fillRect(1, 4, 4, 9 - step * 2);
-    const coat = { mule: '#7a5a34', pilgrim: '#d9d0bd', messenger: '#3f6d8c' }[kind];
-    shape(coat, [-9, 9], [-6, -12], [6, -12], [9, 9]);
-    oval(0, -17, 6.5, 6.5, '#dcb38a');
-    shape(kind === 'mule' ? '#4b3826' : coat, [-10, -18], [0, -29], [10, -18]);
-    if (kind === 'pilgrim') {
-      ctx.fillStyle = '#6b4c31';
-      ctx.fillRect(11, -26, 3, 39);
-      oval(12.5, -27, 4, 4, '#ffe08a');
-    }
-    if (kind === 'messenger') shape('#c9a45c', [-12, -6], [-5, -8], [-4, 1], [-12, 2]);
-    ctx.restore();
+    if (!inView(x, y, 310) || atSea(x, y, 4) || inChasm(x, y, 4)) continue;
+    const dir = (back ? -p.dx : p.dx) < 0 ? -1 : 1;
+    add(y, traveller, { x, y, dir, kind, i, phase: state.time * speed * (kind === 'messenger' ? 0.108 : 0.146) + i });
   }
 }
 export function drawFront() {

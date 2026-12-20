@@ -56,7 +56,6 @@ import { drawRivers } from './rivers.js';
 import { drawCloudVeil, drawSkyScene } from './sky.js';
 import { drawFloatingMonument } from './trees.js';
 import { depthSource, drawDepth } from './depth.js';
-import { drawTravellers } from './war.js';
 import { drawLightning, drawWeather } from './weather.js';
 import { drawAmbience, drawAurora } from './ambience.js';
 import { hatch } from '../world/works.js';
@@ -177,7 +176,6 @@ function scene() {
   const art = Object.values(encounterArt());
   for (const a of art) a.ground?.();
   drawMountain();
-  drawTravellers();
   drawCaveMouths();
 
   lap('draw.landmarks');

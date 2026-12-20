@@ -139,14 +139,14 @@ export function orrery(phase, open) {
   }
   g.restore();
 }
-export function riftBlades(phase) {
+export function riftBlades(phase, charge, pulse) {
   g.save();
   g.rotate(-state.time * 0.24);
   for (let k = 0; k < 6; k++) {
     g.rotate(tau / 6);
     g.save();
-    g.translate(0, -158 - 15 * Math.sin(state.time * 2 + k));
-    g.rotate(0.35 + 0.14 * Math.sin(state.time * 3 + k));
+    g.translate(0, -158 - 14 * Math.sin(state.time * 2 + k) + 36 * charge - 20 * pulse);
+    g.rotate(0.35 + 0.14 * Math.sin(state.time * 3 + k) - charge * 0.7 + pulse * 0.44);
     p('#0b0821', [-30, 22], [-45, -20], [-26, -54], [10, -68], [63, -53], [12, -44], [-7, -20], [17, 8]);
     p('#6744bb', [-31, 11], [-41, -20], [-26, -49], [7, -63], [53, -54], [6, -49], [-15, -19], [12, 6]);
     p('#93ebff', [-40, -17], [-26, -49], [7, -63], [53, -54], [5, -56], [-21, -43]);

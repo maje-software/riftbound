@@ -13,6 +13,9 @@ const freePort = () => new Promise(r => { const s = net.createServer().listen(0,
 const RELAY_PORT = await freePort(), relayArgs = ['--relay', `ws://localhost:${RELAY_PORT}`];
 // Slowest first, so the last suite to start is a short one.
 const suites = [
+  ['Dungeon casts and recovery', 'tests/vault-motion.mjs'],
+  ['Residents, travellers and companions', 'tests/residents-motion.mjs'],
+  ['Raid and field attack animation', 'tests/field-motion.mjs'],
   ['Living World day and night', 'tests/day.mjs'],
   ['Living World passages and hazards','tests/living-world.mjs'],
   ['Living World hero motion and wings', 'tests/living-rig.mjs'],

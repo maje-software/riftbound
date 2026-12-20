@@ -4,6 +4,9 @@ import { oval } from '../render/horses.js';
 import { label } from '../render/war.js';
 import { state } from '../core/state.js';
 import { ink, tau, place, pair, shape, plate, trace, rim, lens, light } from './ornament.draw.js';
+import { monsterPose } from '../render/colossi.js';
+import { countdown } from '../render/choreography.js';
+import { nearestAlive } from '../core/party.js';
 import { dungeonRooms } from './dungeon.js';
 
 const bark = '#64372d',
@@ -11,7 +14,7 @@ const bark = '#64372d',
   warm = '#ffcf76',
   teal = '#a4ffe3',
   pale = '#fff4c1';
-function thorn(e, t, charge, flash) {
+function thorn(e, t, charge, flash, m) {
   const sap = e.phase === 3 ? '#ff875b' : '#baff73';
   // Kelp fingers move independently of the bark forelegs.
   for (let j = 0; j < 7; j++) {
@@ -24,10 +27,10 @@ function thorn(e, t, charge, flash) {
   }
   pair((s) => {
     for (let k = 0; k < 2; k++) {
-      const q = Math.sin(t * 5 + k * 3.14 + s),
+      const q = (k ? -1 : 1) * s * m.step,
         u = 67 + k * 14,
         v = -31 - k * 27;
-      place(u, v, q * 0.09);
+      place(u + q * 8, v - 11 * Math.max(0, s * (k ? -1 : 1) * m.lift), q * 0.18);
       plate('#4d2c29', -40, 8, 2, -24, 33, -11, 43, 13, 38, 30, 53, 55, 8, 47, 7, 19);
       shape('#b56939', 4, -19, 27, -10, 37, 15, 18, 9, 5, 16);
       plate('#96aa43', -21, -11, -9, -30, 22, -17, 41, 1, 4, -3);
@@ -35,7 +38,7 @@ function thorn(e, t, charge, flash) {
       for (let j = 0; j < 3; j++) plate('#daae73', 13 + j * 10, 41, 23 + j * 10, 44, 17 + j * 10, 58 + q * 3);
       g.restore();
     }
-    place(53, -56, -0.28 + charge * 0.58 + Math.sin(t * 2 + s) * 0.14);
+    place(53, -56, -0.28 - charge * 0.4 + m.strike * 0.95 + Math.sin(t * 2 + s) * 0.14);
     trace(ink, 22, 0, 0, 38, -55, 78, -54);
     trace(rust, 15, 0, 0, 38, -55, 78, -54);
     plate('#45713b', 37, -48, 45, -78, 113, -97, 90, -68, 68, -41);
@@ -46,7 +49,7 @@ function thorn(e, t, charge, flash) {
   });
   oval(0, -73, 82, 65, ink);
   oval(0, -72, 78, 61, '#5f3a28');
-  const gap = 8 + charge * 19 + Math.sin(t * 3) * 3;
+  const gap = 8 + charge * 19 - m.strike * 4 + Math.sin(t * 3) * 3;
   oval(0, -53, 62, 31 + gap, '#320e1b');
   oval(0, -41, 48, 18 + gap * 0.4, '#9e312c');
   for (const d of [-1, 1]) {
@@ -70,7 +73,7 @@ function thorn(e, t, charge, flash) {
   lens(0, -112, 17, 24, sap);
   light(0, -112, 64, sap, 0.24 + charge * 0.58);
 }
-function tempest(e, t, charge, flash) {
+function tempest(e, t, charge, flash, m) {
   const c = e.phase === 3 ? '#d1a1ff' : '#6bfcff',
     lightning = e.phase === 1 ? 3 : 5;
   place(0, -84 + Math.sin(t * 3) * 9 - charge * 11);
@@ -83,7 +86,7 @@ function tempest(e, t, charge, flash) {
   pair((s) => {
     const beat = Math.sin(t * 5 + s * 0.1);
     for (let j = 0; j < 3; j++) {
-      place(0, -7, 0.51 * j - 0.75 + beat * (0.14 + j * 0.021) - charge * 0.3);
+      place(0, -7, 0.51 * j - 0.75 + beat * (0.14 + j * 0.021) - charge * 0.3 + m.strike * (0.78 - j * 0.13));
       const h = 165 - j * 34;
       plate('#20294e', 12, -3, h * 0.46, -34, h, -23, h - 39, 9, 64, 21);
       shape('#3579ad', 24, -6, h * 0.46, -29, h - 5, -22, h - 43, 2, 68, 12);
@@ -118,7 +121,7 @@ function tempest(e, t, charge, flash) {
   }
   g.restore();
 }
-function hart(e, t, charge, flash) {
+function hart(e, t, charge, flash, m) {
   const c = ['', '#baff99', '#84eeff', '#ffac61'][e.phase] || teal;
   // The rack unfurls a little farther on each change of season.
   place(0, -91 + Math.sin(t * 2.4) * 4 - charge * 8);
@@ -131,14 +134,14 @@ function hart(e, t, charge, flash) {
     g.restore();
   }
   pair((s) => {
-    const foot = 5 * Math.cos(t * 3 + s * 1.7);
+    const foot = -13 * Math.max(0, s * m.lift) - 5 * charge + 4 * m.strike;
     plate('#422738', 4, -19, 40, -37, 59, 13, 73, 53 + foot, 38, 75, 11, 28);
     trace('#cb8340', 6, 48, 10, 59, 40 + foot, 43, 61);
     plate(bark, 12, 24, 53, 21, 36, 51 + foot, 27, 83 + foot, 7, 84 + foot, 9, 54);
     plate('#222138', 7, 75 + foot, 29, 70 + foot, 36, 94 + foot, 12, 93 + foot);
     trace(warm, 4, 11, 74 + foot, 24, 69 + foot);
     // A pair of scythe-blades sweeping outward at casting time.
-    place(45, -6, -0.18 + Math.sin(t * 3 + s) * 0.09 - charge * 0.9);
+    place(45, -6, -0.18 + Math.sin(t * 3 + s) * 0.09 - charge * 0.9 + m.strike * 0.64);
     trace(ink, 25, 0, -1, 25, 28, 51, 14);
     trace(bark, 17, 0, -1, 25, 28, 51, 14);
     plate('#417454', -28, -21, 7, -37, 45, -26, 30, -2, 3, 11, -19, 0);
@@ -153,7 +156,7 @@ function hart(e, t, charge, flash) {
   pair(() => {
     plate('#274d42', 1, -7, 42, -28, 39, 4, 3, 34);
     trace(warm, 4, 0, 29, 31, 3, 36, -19);
-    place(18, -58, charge * 0.13);
+    place(18, -58, charge * 0.13 - m.strike * 0.17);
     for (const [w, col] of [
       [14, ink],
       [10, '#c18245'],
@@ -183,13 +186,13 @@ function hart(e, t, charge, flash) {
   light(0, 19, 54, c, 0.5 + charge * 0.47);
   g.restore();
 }
-function guardian(e, t, c) {
-  const q = Math.sin(t * 5);
+function guardian(e, t, c, m) {
+  const q = m.step;
   const wash = e.hit > 0 ? '#ffffff' : c;
   if (e.variant === 1) {
-    place(0, -29 + q * 5);
+    place(0, -29 + Math.sin(t * 4) * 5 - 9 * m.wind + 5 * m.strike);
     pair(() => {
-      place(0, 0, Math.sin(t * 9) * 0.34);
+      place(0, 0, Math.sin(t * 9) * (0.34 - m.wind * 0.19) - m.wind * 0.66 + m.strike * 0.9);
       plate('#426ca1', 5, -7, 36, -29, 46, -15, 31, 2, 8, 8);
       trace(c, 3, 13, -6, 34, -20);
       plate('#345475', 3, 0, 25, 7, 28, 25, 8, 15);
@@ -197,20 +200,33 @@ function guardian(e, t, c) {
     });
     lens(0, 0, 13, 23, wash);
     oval(0, -3, 7, 4, ink);
+    light(0, -2, 24, c, m.wind * 0.9);
+    oval(0, -3, 2 + 3 * m.wind, 2, pale);
     g.restore();
   } else if (e.variant === 2) {
+    pair((s) => {
+      const foot = [8 + s * q * 5, 3 - 6 * Math.max(0, m.lift * s)];
+      trace(ink, 8, 8, -18, 13, -10, ...foot);
+      trace('#af7546', 4, 8, -18, 13, -10, ...foot);
+      lens(foot[0], foot[1], 4, 3, c);
+    });
     oval(0, -22, 16, 19, '#433040');
     for (let j = -1; j <= 1; j++) {
-      place(0, -26, j * 0.83 + Math.sin(t * 2) * 0.15);
+      place(0, -26, j * (0.83 - 0.48 * m.wind + 0.65 * m.strike) + Math.sin(t * 2) * 0.15);
       plate('#966444', -15, -3, -17, -22, 0, -34, 16, -22, 13, -3);
       lens(0, -20, 4, 9, wash);
+      light(0, -20, 18, c, m.wind * 0.8);
       g.restore();
     }
     pair(() => trace(wash, 3, 5, -14, 10, -18));
   } else {
     pair((s) => {
-      trace(ink, 11, s * q * 6 + 6, -9, 11 + q * s * 8, 4);
+      trace(ink, 11, 6, -13, 11 + q * s * 8, 4 - 8 * Math.max(0, m.lift * s));
+      place(7, -21, q * s * 0.32 - 0.72 * m.wind + 0.93 * m.strike);
+      g.translate(-7, 21);
       plate('#426033', 6, -25, 21, -38, 31, -16, 26, -2, 8, -12);
+      trace('#9aba4e', 2, 12, -24, 20, -20, 24, -10);
+      g.restore();
     });
     plate('#6d4530', -17, -31, -22, -55, -6, -39, 3, -47, 13, -38, 20, -50, 18, -23, 0, -9);
     pair(() => trace(wash, 4, 3, -24, 11, -29));
@@ -220,14 +236,24 @@ export function drawNatureMob(e) {
   const t = state.time + e.seed,
     room = dungeonRooms[e.wing],
     c = room.color;
-  const attack = Math.max(0, 1 - (e.attackIn || 0) / 0.87);
+  const hero = nearestAlive(e).avatar;
+  const distance = Math.hypot(hero.x - e.x, hero.y - e.y);
+  const left = countdown(e, 'attackIn');
+  const canCast = e.dungeonBoss || distance < (e.variant === 1 ? 550 : e.variant === 2 ? 260 : 0);
+  const m = monsterPose(e, canCast && left < 0.87 ? Math.max(0.001, left) : 0, 0.87);
+  if (!e.dungeonBoss && !e.variant && distance < e.r + hero.r + 11) {
+    m.wind = Math.max(0, 1 - hero.inv / 0.25);
+    m.strike = Math.min(1, Math.max(0, (hero.inv - 0.4) / 0.25));
+  }
+  const bias = (hero.x - e.x) / Math.max(80, distance);
   const arrival = Math.min(1, 1 - (e.arrival || 0) / 1.2);
   place(e.x, e.y);
   oval(0, 8, e.r * 1.31, e.r * 0.48, '#08131e88');
-  g.globalAlpha = 0.42 + arrival * 0.58;
-  g.translate(0, -(1 - arrival) * 53);
-  if (e.dungeonBoss) [thorn, tempest, hart][e.wing](e, t, attack, e.hit > 0 ? '#fff' : null);
-  else guardian(e, t, c);
+  g.globalAlpha *= 0.42 + arrival * 0.58;
+  g.translate(bias * (m.strike * 9 - m.wind * 4 - m.flinch * 3), -(1 - arrival) * 53 + 4 * m.strike - 2 * Math.abs(m.step));
+  g.rotate(bias * (0.07 * m.strike - 0.04 * m.wind) + 0.025 * m.step - 0.045 * m.flinch);
+  if (e.dungeonBoss) [thorn, tempest, hart][e.wing](e, t, m.wind, e.hit > 0 ? '#fff' : null, m);
+  else guardian(e, t, c, m);
   g.restore();
   const y = e.y - (e.dungeonBoss ? [225, 232, 303][e.wing] : 69);
   if (e.dungeonBoss) label(room.boss.toUpperCase(), e.x, y - 7, pale, 13);

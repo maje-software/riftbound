@@ -74,6 +74,20 @@ const tools = {
     p('#c47942', [-7, -6], [7, -6], [4, -1], [-4, -1]);
     o(0, 0, 1.75, 1.75, gold);
   },
+  fish(t) {
+    l(ink, 2, [0, -2], [0, 6]);
+    g.save();
+    g.translate(0, 3);
+    g.rotate(0.22 * Math.sin(t * 3.24));
+    edged('#d57548', [-1, 9], [-5, 15], [0, 13], [5, 15], [1, 9]);
+    o(0, 5, 5, 7.6, ink);
+    o(0, 5, 4.1, 6.5, '#51adbd');
+    o(1.8, 5, 1.8, 5, '#d2f8ed');
+    o(-1, 2, 1.6, 1.6, bone);
+    o(-1, 2, 0.91, 0.91, ink);
+    p('#ff8842', [-1, 6], [-5, 4], [-3, 8]);
+    g.restore();
+  },
   bread() {
     for (let j = -1; j <= 1; j++) {
       o(j * 4, -6, 3.5, 9, ink, j * 0.3);
@@ -110,7 +124,7 @@ const byName = {
   quill: 'scroll',
   corvin: 'scroll',
   vetch: 'potion',
-  tessaly: 'grass',
+  thessaly: 'grass',
   pip: 'scroll',
   nan: 'bread',
   sorrel: 'scroll',
@@ -121,7 +135,7 @@ const byName = {
   rook: 'satchel',
   brannic: 'shield',
 };
-const byRole = { Baker: 'bread', Storyteller: 'scroll', Mayor: 'scroll', Innkeeper: 'bell', Fishmonger: 'satchel' };
+const byRole = { Baker: 'bread', Storyteller: 'scroll', Mayor: 'scroll', Innkeeper: 'bell', Fishmonger: 'fish' };
 // Equipment, forearm and hand share an action track. A nearby player interrupts
 // the task so the quest giver can turn and acknowledge them without sliding away.
 export function occupation(n) {
@@ -138,24 +152,25 @@ export function trade(n, t, bob, colors, visitor, night) {
   let x = 13,
     y = bob - 1,
     angle = 0.11 + 0.14 * Math.sin(t * 2 + n.x);
-  const work = !(visitor > 0.25 || night);
-  if (job === 'hammer' && work) {
+  const work = night ? 0 : 1 - ease((visitor - 0.1) / 0.54);
+  const offer = visitor * (0.63 + 0.37 * Math.sin(t * 3.25 + n.x));
+  if (job === 'hammer') {
     const lift = ease(cycle / 0.52);
     const down = ease((cycle - 0.52) / 0.14);
     const swing = down * (1 - ease((cycle - 0.81) / 0.19));
     const load = lift * (1 - down);
     // The head of the hammer lands at the glowing tip of the billet.
-    angle = 0.54 - 0.34 * load + 1.16 * swing;
-    x = 15 + 3 * swing;
-    y = -4 - 6 * load + 3 * swing;
+    angle += work * (0.54 - 0.34 * load + (Math.PI / 2 - 0.54) * swing - angle);
+    x += work * (15 + 3 * swing - x);
+    y += work * (-4 - 6 * load - 5 * swing - y);
     o(37, 14, 15, 4, '#13132666');
     edged('#4e495b', [24, 2], [48, 2], [44, 6], [39, 7], [39, 10], [44, 13], [29, 13], [33, 10], [33, 7], [28, 6]);
     p('#c5c6d1', [26, 3], [45, 3], [42, 5], [30, 5]);
     l(ink, 3.5, [27, 1], [43, 1]);
-    l('#ff823c', 2.4, [27, 1], [44, 1]);
+    l(work > 0.5 ? '#ff823c' : '#8f8395', 2.4, [27, 1], [44, 1]);
     l('#fffaba', 1, [35, 1], [42, 1]);
     const spark = (cycle - 0.64) / 0.22;
-    if (spark > 0 && spark < 1)
+    if (work > 0.94 && spark > 0 && spark < 1)
       for (let i = 0; i < 5; i++) {
         const x = 37 + (i - 2) * spark * 8;
         const y = 2 - (17 + (i % 3) * 5) * Math.sin(spark * 2.3);
@@ -163,13 +178,28 @@ export function trade(n, t, bob, colors, visitor, night) {
       }
   } else if (job === 'potion' && work) {
     const stir = t * 3 + n.y * 0.26;
-    x = 14 + 2.8 * Math.sin(stir);
-    y += -6 + 3 * Math.cos(stir);
-    angle += 0.23 * Math.sin(stir);
-  } else if (job === 'scroll' && work) {
-    x = 13 + Math.sin(t * 4.81);
-    y += -4.1 + Math.sin(t * 1.4);
-    angle += 0.06 * Math.sin(t * 6.4);
+    x += work * (1 + 2.8 * Math.sin(stir));
+    y += work * (-6 + 3 * Math.cos(stir));
+    angle += work * 0.23 * Math.sin(stir);
+  } else if (job === 'scroll') {
+    x = 16 + work * Math.sin(t * 4.81) + 2 * offer;
+    y += work * (-3.1 + Math.sin(t * 1.4));
+    angle += 0.36 + work * 0.06 * Math.sin(t * 6.4) + 0.18 * offer;
+  } else if (job === 'fish') {
+    x = 16 + 2 * offer;
+    y -= 9 + 3 * offer + 1.5 * Math.sin(t * 2);
+    angle *= 0.3;
+  } else if (job === 'shield') {
+    x += 2 * offer;
+    y -= 2 + 2.3 * offer;
+    angle -= 0.24 * offer;
+  } else if (job === 'bread' || job === 'satchel' || job === 'beacon') {
+    y -= 3 * visitor + 3 * offer;
+    x += 3 * offer;
+    angle *= 0.52;
+  } else if (job === 'crossbow' || job === 'grass') {
+    y -= 2.6 * offer;
+    angle += 0.25 * offer;
   } else if (job === 'bell' && !night) {
     angle += Math.sin(t * 9.4) * 0.39;
     y -= 2 + Math.sin(t * 9.4) * 0.92;

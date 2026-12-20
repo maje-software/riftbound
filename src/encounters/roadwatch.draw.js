@@ -1,4 +1,5 @@
 // The travelling market, the alarm bell and the Tollkeeper's processional banner.
+import { traderAtCart } from '../render/wayfarers.js';
 import { state } from '../core/state.js';
 import { ctx } from '../render/canvas.js';
 import { drawElite } from '../render/elites.js';
@@ -81,6 +82,10 @@ function market(t) {
   shape('#ffe08b', [-6, -70], [-1, -61], [-6, -52], [-11, -61]);
   lantern(-49, -43, t);
   lantern(47, -43, t + 1.7);
+  ctx.save();
+  ctx.translate(35, 10);
+  traderAtCart(road.cartX, road.cartY, night ? 'bram' : 'mending');
+  ctx.restore();
   name(night ? 'Bram’s Night Market' : 'Ada’s Mending Cart', -92, '#ffde8c');
 }
 function bell(t) {

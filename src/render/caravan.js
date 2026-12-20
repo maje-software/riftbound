@@ -69,24 +69,67 @@ function cargo({ x, y, i, d, t }) {
 function escort({ x, y, i, d, t, front }) {
   shade(x, y, 31, 9);
   g.save();
-  g.translate(x, y);
+  // Feet are nineteen model units below the origin, including when the saddle moves.
+  g.translate(x, y - 19 * 0.84);
   g.scale(0.84 * d, 0.84);
   g.lineJoin = g.lineCap = 'round';
-  paintHorse(i === 3 ? 'veil' : 'courser', t, 0.85, 0);
-  g.translate(0, -28 + Math.sin(t * 9) * 2);
+  // The horse renderer leaves us in the saddle's moving frame. Use its stride as
+  // the sole phase source so the rider never bounces off it, even in a slow frame.
+  const gait = 0.72,
+    f = t * 7.5;
+  paintHorse(i === 3 ? 'veil' : 'courser', t, gait, 0, f);
   if (front) {
-    l(ink, 4, [-15, 16], [-15, -39]);
-    p(colours[i % 5], [-15, -38], [-43, -35 + Math.sin(t * 6) * 3], [-35, -29], [-44, -21], [-15, -22]);
-    o(-15, -40, 3, 3, gold);
-    panel(colours[i % 5], [-15, 9], [-10, -12], [3, -15], [11, 6]);
-    o(-1, -16, 10, 10, ink);
-    o(-1, -16, 8.2, 8.2, '#eeb474');
-    panel('#797499', [-11, -13], [-10, -23], [-3, -29], [6, -25], [10, -17], [1, -18], [-7, -11]);
-    l(gold, 2, [-7, -16], [0, -19], [10, -17]);
-    o(4, -15, 1.4, 2, ink);
-    l(ink, 6, [1, -8], [6, 1], [16, -2]);
-    l('#edbe97', 3, [2, -8], [7, 0], [16, -2]);
+    const tilt = 0.08 * Math.sin(f - 0.48);
+    const cloth = colours[i % 5];
+    const hand = [12 + 1.8 * Math.sin(f - 0.65), -24 + 1.3 * Math.cos(f)];
+    const ring = [39, -22 + Math.sin(f - 0.65) * 2.6 * gait + Math.sin(t * 2.65) * (1 - gait) * 1.45];
+    l(ink, 2.8, hand, [23, hand[1] + 4], ring);
+    l(gold, 1.3, hand, [23, hand[1] + 4], ring);
+    // Pennant cloth follows the moving pole with a short lag.
+    g.save();
+    g.translate(-13, -30);
+    g.rotate(-0.07 + 0.09 * Math.cos(f));
+    l(ink, 4, [0, 16], [0, -39]);
+    l('#b8814e', 2, [0, 16], [0, -39]);
+    const flap = Math.sin(t * 6) * 3;
+    panel(cloth, [0, -38], [-31, -35 + flap], [-20, -29], [-32, -21 + flap], [0, -22]);
+    p(gold, [-12, -35], [-7, -30], [-12, -26], [-17, -30]);
+    o(0, -40, 3, 3, gold);
+    g.restore();
+    g.save();
+    g.translate(-1, -18);
+    g.rotate(tilt);
+    panel(cloth, [-12, 0], [-9, -19], [4, -22], [9, -1]);
+    l(ink, 4, [-10, -5], [7, -6]);
+    l(gold, 2, [1, -6], [4, -6]);
+    g.translate(1, -25 + 0.7 * Math.cos(f - 0.88));
+    g.rotate(-0.6 * tilt);
+    o(-1, -1, 10, 10, ink);
+    o(-1, -1, 8.2, 8.2, '#eeb474');
+    panel('#797499', [-11, 2], [-10, -8], [-3, -14], [6, -10], [10, -2], [1, -3], [-7, 4]);
+    l(gold, 2, [-7, -1], [0, -4], [10, -2]);
+    o(4, 0, 1.4, Math.cos(t * 2) > 0.99 ? 0.3 : 2, ink);
+    g.restore();
+    for (const joints of [
+      [[-1, -33], [6, -25], hand],
+      [
+        [-7, -33],
+        [-10, -26],
+        [-13, -30],
+      ],
+    ]) {
+      l(ink, 7, ...joints);
+      l('#9996b5', 4, ...joints);
+      o(...joints[2], 3, 3.2, '#b76d44');
+    }
+    const boot = [4 + Math.sin(f - 0.83) * 1.8, -3];
+    l(ink, 9, [-3, -19], [6, -13], boot);
+    l('#995335', 5, [-3, -19], [6, -13], boot);
+    l(ink, 5, boot, [boot[0] + 5, -3]);
+    l(gold, 1.6, [boot[0] - 3, -1], [boot[0] + 4, -1]);
   } else {
+    g.translate(0, -23);
+    g.rotate(0.08 * Math.sin(f - 0.55));
     panel('#8c5834', [-18, -10], [8, -10], [8, 12], [-18, 12]);
     l(gold, 2, [-15, -8], [6, 9], [6, -8], [-15, 9]);
     o(-6, -11, 16, 6, colours[i % 5]);
@@ -103,17 +146,25 @@ function chicken({ x, y, t, d, i }) {
     down = Math.max(0, Math.sin(t * 5)) ** 3 * 6;
   const light = i % 2 ? '#ef9952' : '#fff3cb';
   o(0, 2, 13, 4, '#23151c66');
-  for (const k of [-1, 1]) l('#ffbe39', 1.9, [k * 3, -5], [k * 3 + k * step * 3, 1], [k * 3 + k * step * 3 + 2, 1]);
+  for (const k of [-1, 1]) {
+    const toe = k * (3 + step * 3),
+      lift = 1 - 2 * Math.max(0, k * Math.cos(t * 12));
+    l('#ffbe39', 1.9, [k * 3, -5], [toe, lift], [toe + 2, lift]);
+  }
   g.translate(0, Math.sin(t * 8) * 1.2);
   panel('#564056', [-6, -5], [-16, -14], [-10, -13], [-9, -17], [0, -9]);
   o(0, -7, 10, 7, ink);
   o(0, -7, 9, 6, light);
-  o(-3, -6, 5, 3, '#b16a4c', 0.3);
+  const flutter = Math.max(0, Math.sin(t * 2)) ** 6 * Math.sin(t * 18);
+  o(-3, -6 - flutter, 5, 3, '#b16a4c', 0.3 + 0.61 * flutter);
+  l(ink, 7, [4, -7], [7 + down * 0.45, -12 + down]);
+  l(light, 5, [4, -7], [7 + down * 0.45, -12 + down]);
   g.translate(7 + down * 0.45, -12 + down);
+  g.rotate(down * 0.12);
   for (let j = -1; j < 2; j++) o(j * 2, -5, 2, 3, '#e44f37');
   o(0, 0, 6, 5, ink);
   o(0, 0, 5, 4.3, light);
-  o(2, -1, 1, 1, ink);
+  o(2, -1, 1, Math.cos(t * 2) > 0.995 ? 0.2 : 1, ink);
   p('#ffb735', [4, 0], [10, 1], [4, 3]);
   g.restore();
 }

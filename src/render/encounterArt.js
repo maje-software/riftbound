@@ -35,8 +35,8 @@ export function encounterArt() {
     void: { ground: drawPaleLand, mob: drawVoidEntity, above: drawVoidHazards, screen: drawVoidScreen, reach: 380 },
     matriarch: { ground: drawMatriarchGround, mob: drawMatriarchMob, above: drawMatriarchHazards, reach: 90 },
     ancient: { ground: drawAncientGround, mob: drawAncientMob, above: drawAncientHazards, reach: 170 },
-    frontier: { ground: drawFrontierLand, mob: drawFrontierMob, above: drawFrontierHazards },
-    ritual: { ground: drawRitualGround, mob: drawHorror, screen: drawRitualScreen, reach: 170 },
+    frontier: { ground: drawFrontierLand, mob: drawFrontierMob, above: drawFrontierHazards, reach: 236 },
+    ritual: { ground: drawRitualGround, mob: drawHorror, screen: drawRitualScreen, reach: 248 },
     blood: { ground: drawBloodGround, mob: drawBloodEntity, above: drawBloodMechanics, screen: drawBloodScreen, reach: 380 },
   });
 }

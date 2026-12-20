@@ -15,16 +15,18 @@ const shot = async (page, id) => {
   if (process.env.SHOTS) await page.screenshot({ path: '/tmp/vis-' + id + '.jpg', quality: 91 });
 };
 try {
-  const h = await browser.newPage(),
-    g = await (await browser.createBrowserContext()).newPage();
-  for (const p of [h, g]) {
+  const visitors = await browser.createBrowserContext();
+  function observe(p) {
     p.setDefaultTimeout(45000);
     p.on('pageerror', (e) => {
       errors.push(e.message);
       console.log('PAGE', e.message);
     });
     p.on('dialog', (d) => d.accept());
+    return p;
   }
+  const h = observe(await browser.newPage());
+  let g = observe(await visitors.newPage());
   const join = async (seed) => {
     await h.goto(url('new', seed));
     await h.waitForSelector('#roomInfo .code');
@@ -86,9 +88,14 @@ try {
   });
   await g.waitForFunction(() => st.localSlot.recap?.hits.at(-1)?.name === 'Tollkeeper · lance');
   assert.equal(await h.evaluate(async () => Boolean((await import('/src/core/state.js')).localSlot.recap)), false);
-  await g.goto('about:blank');
-  await h.waitForFunction(() => __riftboundDebug.peek().slots.length === 1);
+  // A history navigation can leave the previous document in the browser's back/forward cache.
+  // Close the real tab so the relay sees a disconnect. Keep its profile to test a return in a fresh tab.
+  assert.equal(await h.evaluate(() => __riftboundDebug.peek().slots.length), 2);
+  await g.close();
+  await h.bringToFront();
+  await h.waitForFunction(() => __riftboundDebug.peek().slots.length === 1, { polling: 100 });
   await h.goto('about:blank');
+  g = observe(await visitors.newPage());
   await join(9642);
   await g.waitForSelector('#visitorRoster', { visible: true });
   await shot(g, 'title');

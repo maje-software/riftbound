@@ -1,5 +1,9 @@
 // The dungeon entrance: overgrown plaza, stone arch with hanging vines, braziers, portal, and the guards.
 import { DUNGEON_GATE } from '../core/constants.js';
+import { nearestAlive } from '../core/party.js';
+import { ink, ivory, piece, motion, longbow, boots } from '../render/foeRig.js';
+import { oval, line } from '../render/horses.js';
+import { countdown, ease, impact } from '../render/choreography.js';
 import { hash2 } from '../core/math.js';
 import { state } from '../core/state.js';
 import { ctx } from '../render/canvas.js';
@@ -279,136 +283,102 @@ export function drawGate(x, y) {
   ctx.restore();
 }
 // Covenant Warden: bark armour and antlers, with a spear or a bow.
+// A gate sentinel braces its foot before a two-handed spear thrust, or draws the bow on the firing clock.
 export function drawGateGuard(e) {
-  const t = state.time + e.homeX,
-    bob = Math.sin(t * 2.2) * 1.5,
-    archer = !!e.range,
-    flip = e.x < DUNGEON_GATE.x ? -1 : 1;
+  const target = nearestAlive(e).avatar,
+    range = Math.hypot(target.y - e.y, target.x - e.x) || 1;
+  const active = e.ai?.state === 'combat',
+    archer = !!e.range;
+  const a = motion(e, active ? (target.x - e.x) / range : e.x < DUNGEON_GATE.x ? -1 : 1, target);
+  const left = countdown(e, 'shotCd');
+  const bow = active && archer && range < e.range + 90;
+  const draw = bow ? ease(1 - left / 0.76) : 0;
+  const release = bow ? impact(1.75 - left, 0.34) : 0;
+  const lean = archer ? draw * 0.11 - release * 0.16 : a.wind * 0.24 - a.strike * 0.28;
+  const t = a.tide,
+    leaf = '#a9fc89',
+    brass = '#edb964';
   ctx.save();
   ctx.translate(e.x, e.y);
-  ctx.globalAlpha = e.hit > 0 ? 0.55 : 1;
-  ctx.fillStyle = '#05100aaa';
-  ctx.beginPath();
-  ctx.ellipse(0, 12, 23, 9, 0, 0, 6.283);
-  ctx.fill();
+  ctx.lineJoin = ctx.lineCap = 'round';
+  oval(0, 9, 22, 7, '#09151988');
   ctx.save();
-  ctx.scale(flip, 1);
-  ctx.translate(0, bob);
-  originPoly(
-    [
-      [-13, 12],
-      [-9, -8],
-      [9, -8],
-      [13, 12],
-      [4, 9],
-      [0, 13],
-      [-4, 9],
-    ],
-    '#2c4a2c',
-    '#12210f',
-    1.5,
-  ); // cloak
-  originPoly(
-    [
-      [-15, -10],
-      [-12, -32],
-      [0, -38],
-      [12, -32],
-      [15, -10],
-      [0, -4],
-    ],
-    '#6b4e33',
-    '#2a1c10',
-    2,
-  ); // breastplate
-  originPoly(
-    [
-      [-21, -24],
-      [-13, -36],
-      [-8, -27],
-    ],
-    '#8a6742',
-    '#2a1c10',
-    1.5,
-  );
-  originPoly(
-    [
-      [21, -24],
-      [13, -36],
-      [8, -27],
-    ],
-    '#8a6742',
-    '#2a1c10',
-    1.5,
-  );
-  ctx.fillStyle = '#7fe39a';
-  ctx.beginPath();
-  ctx.arc(0, -21, 3.5, 0, 6.283);
-  ctx.fill();
-  originPoly(
-    [
-      [-9, -38],
-      [-8, -53],
-      [0, -58],
-      [8, -53],
-      [9, -38],
-      [0, -33],
-    ],
-    '#7c5c3b',
-    '#2a1c10',
-    2,
-  ); // helm
-  ctx.fillStyle = '#b9ff9a';
-  ctx.fillRect(-6, -47, 4, 3);
-  ctx.fillRect(2, -47, 4, 3);
-  ctx.strokeStyle = '#cbb98c';
-  ctx.lineCap = 'round';
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
+  ctx.scale(a.facing, 1);
+  ctx.save();
+  ctx.translate(-4, -23);
+  ctx.rotate(0.13 + 0.13 * Math.cos(t * 2.8) + a.walk * 0.4);
+  piece('M-10 -6L7 -5L14 31L6 29L2 35L-6 30L-18 37Z', '#32482f');
+  piece('M-9 1L-3 33L-14 32Z', '#6b943f', 0);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(0, -6);
+  ctx.scale(1.17, 1.42);
+  boots(a, '#836445', brass);
+  ctx.restore();
+  ctx.translate(0, -9 - a.bob);
+  ctx.rotate(lean + a.turn * 0.44 - a.hit * 0.17);
+  piece('M-10 0L-14 -22L0 -27L14 -22L9 1L0 6Z', a.hit > 0.7 ? ivory : '#704338', 2.2);
   for (const s of [-1, 1]) {
-    ctx.moveTo(s * 6, -55);
-    ctx.quadraticCurveTo(s * 17, -60, s * 16, -75);
-    ctx.moveTo(s * 13, -62);
-    ctx.lineTo(s * 23, -68);
+    ctx.save();
+    ctx.scale(s, 1);
+    piece('M-1 -22L12 -26L20 -14L9 -15L4 -7L0 -6Z', '#699052');
+    piece('M0 -22L14 -28L20 -17L13 -22L0 -17Z', brass, 1);
+    line(brass, 2, [0, 0], [8, -6]);
+    ctx.restore();
   }
-  ctx.stroke();
+  oval(0, -12, 4.5, 5, ink);
+  oval(0, -13, 3, 3.6, leaf);
+  ctx.save();
+  ctx.translate(1, -33);
+  ctx.rotate(0.5 * a.hit - 0.4 * lean + 0.075 * Math.sin(t * 2) + (0.15 * (target.y - e.y)) / range);
+  for (const s of [-1, 1]) {
+    ctx.save();
+    ctx.scale(s, 1);
+    ctx.rotate(0.04 * Math.sin(3 * t + s));
+    piece('M3 -6L13 -14L13 -24L17 -19L14 -30L21 -22L20 -15L26 -20L22 -10L7 -3Z', '#d6b280', 1.6);
+    piece('M16 -22Q11 -32 21 -37Q24 -26 16 -22Z', leaf, 1);
+    ctx.restore();
+  }
+  piece('M-11 -8L-2 -15L11 -9L13 6L3 12L-10 5Z', '#966339', 2.1);
+  piece('M-10 -4L1 -1L12 -5L8 6L1 10L-7 5Z', ink, 0.4);
+  line(leaf, 2.5, [-6, 0], [-2, 1]);
+  line(leaf, 2.5, [6, 1], [10, -1]);
+  piece('M-10 -8L4 -13L11 -8L5 -8L3 7L0 -6Z', brass, 1.1);
+  ctx.restore();
   if (archer) {
-    ctx.lineWidth = 3.5;
-    ctx.strokeStyle = '#8a6742';
-    ctx.beginPath();
-    ctx.arc(14, -20, 22, -1.3, 1.3);
-    ctx.stroke();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = '#e9f5d0';
-    ctx.beginPath();
-    ctx.moveTo(20, -41);
-    ctx.lineTo(20, 1);
-    ctx.stroke();
+    ctx.save();
+    ctx.translate(0, -4);
+    ctx.scale(1.22, 1.22);
+    ctx.rotate(-lean + (active ? Math.atan2(target.y - e.y, Math.abs(target.x - e.x)) * 0.49 * draw : 0.3));
+    longbow(a, draw, release, leaf, brass);
+    ctx.restore();
   } else {
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = '#5a4128';
-    ctx.beginPath();
-    ctx.moveTo(22, 14);
-    ctx.lineTo(22, -66);
-    ctx.stroke();
-    originPoly(
-      [
-        [17, -64],
-        [22, -86],
-        [27, -64],
-        [22, -58],
-      ],
-      '#cfe6c4',
-      '#48654a',
-      1.5,
-    );
+    const u = 13 + 14 * a.strike - 6 * a.wind,
+      v = -8 + a.bob;
+    const theta = 0.14 + 0.09 * Math.sin(t * 2) + 0.65 * a.wind + 1.44 * a.strike;
+    ctx.save();
+    ctx.translate(u, v);
+    ctx.rotate(theta);
+    line(ink, 5, [0, 22], [0, -46]);
+    line('#ad7540', 2.5, [0, 22], [0, -46]);
+    piece('M-7 -44L0 -65L6 -44L0 -38Z', '#c0dfce', 1.8);
+    piece('M-6 -45L0 -62L0 -42Z', ivory, 0);
+    line(brass, 3, [-5, -39], [5, -39]);
+    ctx.restore();
+    for (const s of [-1, 1]) {
+      const palm = [u + s * 9 * Math.sin(theta), v - s * 9 * Math.cos(theta)];
+      const pts = [[s * 9, -18], [s * 13 + 6 * a.strike, -4 + s * 2], palm];
+      line(ink, 9, ...pts);
+      line(s > 0 ? '#ae7646' : '#734635', 5, ...pts);
+      oval(...palm, 3, 3, brass);
+    }
   }
   ctx.restore();
-  if (e.hp < e.max || e.ai?.state === 'combat') {
+  if (e.hp < e.max || active) {
     ctx.fillStyle = '#132119';
-    ctx.fillRect(-24, -92, 48, 5);
-    ctx.fillStyle = '#8fdc7e';
-    ctx.fillRect(-24, -92, (48 * e.hp) / e.max, 5);
+    ctx.fillRect(-24, -88, 48, 5);
+    ctx.fillStyle = leaf;
+    ctx.fillRect(-23, -87, 46 * Math.max(0, e.hp / e.max), 3);
   }
   ctx.restore();
 }

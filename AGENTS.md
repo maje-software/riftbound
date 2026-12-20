@@ -54,6 +54,9 @@ Decisions that are easy to undo by mistake:
 | Hearthmere contracts | `quests/book/expeditions.js` |
 | The saved day clock, night hunts, patrols and score | `world/day.js`, `render/morrow.js`, `render/townsfolk.js`, `audio/evening.js` |
 | Sun and moon shadows, terrain exposures, lighting and weather | `render/sunlight.js`, `render/hills.js`, `render/weather.js`, `render/ambience.js` |
+| Ritual and void bosses, shared timing and aim | `render/abyssal.js`, `render/singularity.js`, `render/choreography.js` |
+| Warren, Belfry and Works encounter art, poses and articulated pieces | `render/vaultKeepers.js`, `render/vaultMotion.js`, `render/vaultParts.js` |
+| Travellers, traders and summoned companions | `render/wayfarers.js`, `render/retinue.js` |
 | Zone details and boss animation | `render/field.js`, `render/regalia.js` |
 | Keyboard and mouse bindings | `ui/bindings.js` |
 | What an ability does | `player/abilities/warrior.js`, `player/abilities/necromancer.js`, `player/abilities/mage.js`, `player/abilities/shadowstalker.js`, `player/abilities/hemomancer.js` (healer with two sworn companions), `player/abilities/ranger.js` (bow and wolf) |

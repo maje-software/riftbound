@@ -1,6 +1,5 @@
 // Silhouette and motion for the small overworld enemies, independent of their hit circles and AI.
 import { pelt as showPelt, battleKit } from './bestiary.js';
-import { minions } from '../core/state.js';
 import { nearestAlive } from '../core/party.js';
 import { ctx } from './canvas.js';
 import { shade, glow } from './landscape.js';
@@ -231,16 +230,13 @@ function marauder(e, a) {
   if (bow) longbow(a, draw, kick, fiend || undead ? eye : bone, fiend ? '#6643a5' : bronze);
 }
 
-export function drawCompanionWolf(m, flip) {
-  // m may be a temporary projected copy. Walk distance is on the original minion.
-  const a = motion(minions.find((q) => q.id === m.id) || m, flip);
-  a.strike = m.swing > 0 ? Math.sin((m.swing / 0.22) * Math.PI) : 0;
-  shade(m.x, m.y + 9, 21, 7.5);
+export function drawCompanionWolf(m, at, a) {
   ctx.save();
-  ctx.translate(m.x, m.y);
-  ctx.scale(flip * 0.9, 0.9);
+  ctx.globalAlpha *= Math.max(0, Math.min(1, m.life * 1.2));
+  shade(at.x, at.y + 9, 21, 7.5);
+  ctx.translate(at.x + a.facing * 3 * a.strike, at.y);
+  ctx.scale(a.facing * 0.9, 0.9);
   ctx.lineJoin = ctx.lineCap = 'round';
-  ctx.globalAlpha = Math.min(1, m.life * 1.2);
   beast({ kind: 'companion' }, a);
   ctx.restore();
 }

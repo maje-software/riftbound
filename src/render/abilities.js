@@ -7,7 +7,7 @@ import { frostNovaFx, minions, state, stormZones } from '../core/state.js';
 import { glow } from './landscape.js';
 import { ctx } from './canvas.js';
 import { originPoly } from './players.js';
-import { drawCompanionWolf } from './wildlings.js';
+import { drawSummon } from './retinue.js';
 
 function circle(x, y, r, stroke, width = 2, flat = 1) {
   ctx.strokeStyle = stroke;
@@ -493,101 +493,21 @@ export function drawMinions(visible) {
   for (const m of minions) {
     const z = supportHeight(m);
     const at = z ? project(m.x, m.y, z) : m;
-    if (!visible(at.x, at.y, 40)) continue;
-    if (m.kind === 'wolf') {
-      if (m.hunt > 0) {
-        ctx.save();
-        ctx.translate(at.x, at.y + 6);
-        const pulse = 0.5 + 0.5 * Math.sin(state.time * 10);
-        ctx.globalAlpha = Math.min(0.9, m.hunt);
-        circle(0, 0, 22 + pulse * 3, '#cbff74', 1.6, 0.45);
-        ctx.scale(Math.cos(m.face) < 0 ? -1 : 1, 1);
-        for (let i = 0; i < 3; i++) {
-          ctx.fillStyle = ['#eeffbf', '#b6ff77', '#7bd948'][i];
-          ctx.fillRect(-27 - i * 4 + 6 * pulse, -6 - i * 5, 12 - i * 2, 1.6);
-        }
-        ctx.restore();
+    if (!visible(at.x, at.y, 55)) continue;
+    if (m.kind === 'wolf' && m.hunt > 0) {
+      ctx.save();
+      ctx.translate(at.x, at.y + 6);
+      const pulse = 0.5 + 0.5 * Math.sin(state.time * 10);
+      ctx.globalAlpha = Math.min(0.9, m.hunt);
+      circle(0, 0, 22 + pulse * 3, '#cbff74', 1.6, 0.45);
+      ctx.scale(Math.cos(m.face) < 0 ? -1 : 1, 1);
+      for (let i = 0; i < 3; i++) {
+        ctx.fillStyle = ['#eeffbf', '#b6ff77', '#7bd948'][i];
+        ctx.fillRect(-27 - i * 4 + 6 * pulse, -6 - i * 5, 12 - i * 2, 1.6);
       }
-      drawCompanionWolf(z ? { ...m, ...at } : m, Math.cos(m.face) < 0 ? -1 : 1);
-      continue;
+      ctx.restore();
     }
-    const t = state.time + m.id,
-      wraith = m.kind === 'wraith',
-      bob = wraith ? Math.sin(t * 4) * 4 - 6 : -Math.abs(Math.sin(m.walk)) * 3,
-      flip = Math.cos(m.face) < 0 ? -1 : 1;
-    ctx.save();
-    ctx.translate(at.x, at.y);
-    ctx.globalAlpha = Math.min(1, m.life * 1.2);
-    ctx.fillStyle = '#04090799';
-    ctx.beginPath();
-    ctx.ellipse(0, 9, 12, 5, 0, 0, 6.283);
-    ctx.fill();
-    ctx.scale(flip, 1);
-    ctx.translate(0, bob);
-    if (wraith) {
-      ctx.globalAlpha *= 0.75;
-      originPoly(
-        [
-          [-11, -20],
-          [0, -32],
-          [11, -20],
-          [13, 2],
-          [6, -3],
-          [2, 9],
-          [-4, -2],
-          [-12, 8],
-        ],
-        '#58d6a0',
-        '#c9ffe4',
-        1.5,
-      );
-      ctx.fillStyle = '#0b2a20';
-      ctx.fillRect(-5, -21, 3, 4);
-      ctx.fillRect(3, -21, 3, 4);
-    } else {
-      ctx.strokeStyle = '#e4e8d4';
-      ctx.lineCap = 'round';
-      ctx.lineWidth = 3;
-      const stride = Math.sin(m.walk) * 5;
-      ctx.beginPath();
-      ctx.moveTo(0, -5); // legs, spine, shoulders
-      ctx.lineTo(-4 + stride, 9);
-      ctx.moveTo(0, -5);
-      ctx.lineTo(4 - stride, 9);
-      ctx.moveTo(0, -5);
-      ctx.lineTo(0, -19);
-      ctx.moveTo(-8, -17);
-      ctx.lineTo(8, -17);
-      ctx.stroke();
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      for (let k = 0; k < 3; k++) {
-        ctx.moveTo(-5, -14 + k * 3);
-        ctx.lineTo(5, -14 + k * 3);
-      }
-      ctx.stroke();
-      ctx.fillStyle = '#eef1e2';
-      ctx.beginPath();
-      ctx.arc(1, -26, 6.5, 0, 6.283);
-      ctx.fill();
-      ctx.fillStyle = '#4dffa0';
-      ctx.fillRect(-1, -28, 3, 3);
-      ctx.fillRect(4, -28, 3, 3);
-      ctx.translate(8, -16);
-      ctx.rotate(m.swing > 0 ? -1.5 + (0.22 - m.swing) * 12 : -0.5);
-      originPoly(
-        [
-          [-1, 2],
-          [20, -2],
-          [24, -5],
-          [20, 3],
-        ],
-        '#a9b7b0',
-        '#e8fff3',
-        1,
-      );
-    }
-    ctx.restore();
+    drawSummon(m, at);
   }
 }
 // ---- Flashes: frostNovaFx entries from flashFx() ----

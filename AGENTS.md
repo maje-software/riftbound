@@ -26,6 +26,12 @@ Decisions that are easy to undo by mistake:
 - The atlas (G) has **no list of waypoints**: one travels by clicking on the map.
 - Bosses must punish running in circles: they aim ahead (`encounters/predict.js`), and every hit must have a visible warning first.
 - Forests were thinned several times on request (`TREE_DENSITY`); don't add trees without being asked.
+- **Roadside stops come half as often as at first**, on request (`reset()` in `encounters/roadwatch.js`: the road stays
+  empty for 250 s by day and 186 s at night). With 35 and 18 s Ada's cart was back almost as soon as it had left.
+- **A warning leaves its safe part unpainted.** A ring's safe middle, the floor the light has not taken in the Maw and the
+  safe places of the Ancient One's Frozen Time are circles of their own (`moveTo`, then `arc` from 0 to 6.283) under
+  `fill('evenodd')`. `arc(…, 0, 6.283, true)` is a sliver, not a circle: it left the middle filled, and nobody could see
+  where to stand.
 - **The title video has no `autoplay` on purpose.** A line in `index.html` starts it, except on test pages (`__fastGround`),
   which never load it: decoding it in every test browser starved GitHub's test machine and failed the network tests.
 - **Frame time never runs backwards** (`frame()` in `core/loop.js`), and the camera zoom only eases toward its target

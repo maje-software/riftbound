@@ -204,7 +204,9 @@ function reset() {
       clear(enemies[i]);
       enemies.splice(i, 1);
     }
-  Object.assign(road, { phase: 'waiting', waveAt: 0, left: 0, next: state.time + (isNight() ? 18 : 35) });
+  // How long the road stays empty once a stop has left. A stop that nobody answers stays 180 s by day and 150 s at night:
+  // with a wait of 35 and 18 s, as it was, Ada's cart and the bell were back almost at once. Now they come half as often.
+  Object.assign(road, { phase: 'waiting', waveAt: 0, left: 0, next: state.time + (isNight() ? 186 : 250) });
 }
 function update() {
   if (!present()) {

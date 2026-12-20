@@ -221,9 +221,11 @@ function drawWarnings() {
 function drawFrozenGround(h, k, t) {
   ctx.beginPath();
   ctx.arc(den.x, den.y, den.r + 40, 0, 6.283);
+  // Each safe place is a circle of its own, which fill('evenodd') leaves open. (Drawn backwards from 0 to 6.283 it was a
+  // sliver of an arc, and the ice covered the safe places as well.)
   for (const s of h.safe) {
     ctx.moveTo(s.x + s.r, s.y);
-    ctx.arc(s.x, s.y, s.r, 0, 6.283, true);
+    ctx.arc(s.x, s.y, s.r, 0, 6.283);
   }
   ctx.fillStyle = t < 0 ? `rgba(24,72,160,${0.12 + k * 0.3})` : `rgba(190,235,255,${0.95 - t * 0.85})`;
   ctx.fill('evenodd');

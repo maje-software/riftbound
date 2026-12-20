@@ -327,10 +327,13 @@ function drawArenaFloor(t) {
   // The floor that the light has taken.
   if (maw.mode === 'fight' && maw.edge < r - 2) {
     ctx.fillStyle = `rgba(255,236,150,${0.62 + 0.12 * Math.sin(t * 4)})`;
+    // A ring: the floor inside the edge is still safe and keeps its own colour. (The inner circle, drawn backwards from 0
+    // to 6.283, was a sliver of an arc, and the light covered the whole floor.)
     ctx.beginPath();
     ctx.arc(x, y, r + 30, 0, 6.283);
-    ctx.arc(x, y, maw.edge, 0, 6.283, true);
-    ctx.fill();
+    ctx.moveTo(x + maw.edge, y);
+    ctx.arc(x, y, maw.edge, 0, 6.283);
+    ctx.fill('evenodd');
     ctx.strokeStyle = '#d8482c';
     ctx.lineWidth = 6;
     ctx.beginPath();

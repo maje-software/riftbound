@@ -12,8 +12,11 @@ function outline(s, grow = 1) {
     ctx.arc(0, 0, s.r * grow, s.a - s.w, s.a + s.w);
     ctx.closePath();
   } else if (s.kind === 'donut') {
+    // The safe middle is a circle of its own, which fill('evenodd') leaves open. Drawn in one go with the outer circle and
+    // backwards from 0 to 6.283, it was a sliver of an arc: nothing was cut out, and a ring looked like a full disc.
     ctx.arc(0, 0, s.r0 + (s.r - s.r0) * grow, 0, 6.283);
-    ctx.arc(0, 0, s.r0, 0, 6.283, true);
+    ctx.moveTo(s.r0, 0);
+    ctx.arc(0, 0, s.r0, 0, 6.283);
   } else ctx.arc(0, 0, s.r * grow, 0, 6.283);
 }
 function strip(a, len, half) {

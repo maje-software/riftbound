@@ -52,7 +52,7 @@ export const CLASS_DEFS = {
     ],
     sounds: ['ember', 'raise', 'raise', 'heal', 'void'],
     cost: [5.5, 10, 12, 12, 9],
-    cd: [0.90, 2.1, 7.5, 5.5, 3],
+    cd: [0.90, 8, 7.5, 5.5, 3],
   },
   mage: {
     name: 'Mage',

@@ -1,6 +1,6 @@
 // Vesperra's shore flora. Paint each silhouette once at double resolution and anchor it by the roots.
 import { hash2 } from '../core/math.js';
-import { ctx } from './canvas.js';
+import { ctx, stillCanvas } from './canvas.js';
 
 const sprites = new Map();
 const marsh = ['#132832', '#15404c', '#216863', '#36915d', '#88bc5c', '#d7e384'];
@@ -15,9 +15,7 @@ const basalt = ['#27162e', '#46203b', '#66314d', '#944355', '#d77967'];
 const jade = ['#112234', '#20404d', '#296166', '#41a896', '#90d7ad'];
 
 function paint(zone, variant) {
-  const image = document.createElement('canvas');
-  image.width = 304;
-  image.height = 336;
+  const image = stillCanvas(304, 336);
   const g = image.getContext('2d');
   g.scale(2, 2);
   g.translate(76, 150);

@@ -2,7 +2,7 @@
 import { species } from './heath.js';
 import { grove } from './highlands.js';
 import { hash2 } from '../core/math.js';
-import { W, canvas } from './canvas.js';
+import { W, canvas, stillCanvas } from './canvas.js';
 const cache = new Map();
 const inks = [
   ['#172727', '#234236', '#416732', '#679138', '#a5bf48', '#e2db69'],
@@ -17,8 +17,7 @@ const inks = [
   ['#0c1a12', '#123020', '#1c4a2a', '#2c6b34', '#5a9a3c', '#b6e07a'], // 9: Thornglade, deep old green
 ];
 function build(id, v) {
-  const c = document.createElement('canvas');
-  c.width = c.height = 410;
+  const c = stillCanvas(410, 410);
   const g = c.getContext('2d');
   g.scale(2.05, 2.05);
   g.translate(100, 193);
@@ -181,8 +180,7 @@ function build(id, v) {
 // pixel for each pixel on screen. Less for the GPU to read each frame, and no shimmer from shrinking a big image a lot.
 const SIZES = [160, 288, 410];
 function shrink(src, n) {
-  const c = document.createElement('canvas');
-  c.width = c.height = n;
+  const c = stillCanvas(n, n);
   const g = c.getContext('2d');
   g.imageSmoothingEnabled = true;
   g.imageSmoothingQuality = 'high';

@@ -1,7 +1,7 @@
 // On the ground map: cave mouths and the high ledges.
 import { hash2 } from '../core/math.js';
 import { state } from '../core/state.js';
-import { H, W, cam, ctx } from './canvas.js';
+import { H, W, cam, ctx, stillCanvas } from './canvas.js';
 import { drawMushroom } from './caves.js';
 import { mouths } from '../world/caves.js';
 import { terrainZ } from '../world/elevation.js';
@@ -64,9 +64,7 @@ const crownTones = {
 };
 const crowns = new WeakMap();
 function paintCrown(o) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 500;
-  canvas.height = 540;
+  const canvas = stillCanvas(500, 540);
   const g = canvas.getContext('2d');
   g.translate(225, 205);
   g.lineJoin = 'round';

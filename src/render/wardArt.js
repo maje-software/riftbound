@@ -1,5 +1,5 @@
 // The new city blocks have their own silhouettes, stonework and moving crowns. Each roof is anchored to one terrain sample.
-import { ctx, cam, W, H } from './canvas.js';
+import { ctx, cam, W, H, stillCanvas } from './canvas.js';
 import { CITY, buildings } from '../world/city.js';
 import { strongholds } from '../world/strongholds.js';
 import { terrainZ } from '../world/elevation.js';
@@ -405,10 +405,8 @@ function painter(g, b) {
 function image(b) {
   let c = images.get(b);
   if (c) return c;
-  c = document.createElement('canvas');
   const k = 1.35;
-  c.width = Math.ceil((b.w + 50) * k);
-  c.height = Math.ceil((b.h + 48) * k);
+  c = stillCanvas(Math.ceil((b.w + 50) * k), Math.ceil((b.h + 48) * k));
   const g = c.getContext('2d');
   g.scale(k, k);
   g.translate(b.w / 2 + 25, b.h + 20);

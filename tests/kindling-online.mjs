@@ -76,19 +76,23 @@ try {
     const site = sites.scenery[id];
     return site?.tree && site.x === x && site.y === y && site.hp === site.max && D.collides(x, y, 13);
   }, target);
-  const p = await guest.evaluate(({ x, y, z }) => {
-    const C = D.elevationProbe;
-    return C.worldToScreen(x, y, z, C.cam, C.zoom);
-  }, target);
-  await guest.mouse.move(p.x, p.y);
-  await host.waitForFunction(
-    ({ id }) => {
-      const aim = D.peek().slots.find((s) => s.remote).live.aimWorld;
-      return aim && sites.pickedSite({ ...aim, known: true })?.id === id;
-    },
-    {},
-    target,
-  );
+  // The guest has only just begun and its zoom still glides in, the slower the busier the machine. A pointer placed once
+  // pointed beside the tree by the time the view stood still, and the host waited for it in vain. So the zoom is set at
+  // once, and the pointer is placed again until the host sees it on the tree (the camera follows a tick later).
+  await guest.evaluate(() => D.zoomNow());
+  const aimed = ({ id }) => {
+    const aim = D.peek().slots.find((s) => s.remote).live.aimWorld;
+    return aim && sites.pickedSite({ ...aim, known: true })?.id === id;
+  };
+  for (let tries = 0; ; tries++) {
+    const p = await guest.evaluate(({ x, y, z }) => {
+      const C = D.elevationProbe;
+      return C.worldToScreen(x, y, z, C.cam, C.zoom);
+    }, target);
+    await guest.mouse.move(p.x, p.y);
+    if (await host.waitForFunction(aimed, { timeout: 2000 }, target).catch(() => false)) break;
+    assert.ok(tries < 15, 'The host never saw the guest point at the tree');
+  }
   await guest.keyboard.press('i');
   await both(
     ({ id, x, y, decoy }) =>

@@ -371,7 +371,8 @@ export function drawElevationDebug() {
   if (!(import.meta.env.DEV || import.meta.env.MODE === 'skybreak') || !debugOn.elevation || !playing()) return;
   g.save();
   try {
-    g.setTransform(canvas.width / innerWidth, 0, 0, canvas.height / innerHeight, 0, 0);
+    const s = canvas.width / innerWidth; // one scale for both directions: setZoom() in render/canvas.js
+    g.setTransform(s, 0, 0, s, 0, 0);
     g.globalAlpha = 1;
     g.lineJoin = 'round';
     if (!isTrial(player.x, player.y)) slopes();

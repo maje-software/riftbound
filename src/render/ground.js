@@ -7,18 +7,16 @@ import { terrainSmooth } from '../core/math.js';
 import { terrainSeed } from '../core/seed.js';
 import { state } from '../core/state.js';
 import { blood, worldBloodAmount } from '../encounters/blood.js';
-import { H, W, cam, canvas, ctx } from './canvas.js';
+import { H, W, cam, canvas, ctx, liveCanvas, stillCanvas } from './canvas.js';
 import { paintRivers, paintRoadMask } from './rivers.js';
 import { shadowSprite } from './trees.js';
 import { obstacles, plainsPlants, trees } from '../world/map.js';
 export let terrainStep = Math.max(48, targetStep);
 let bloodStep = terrainStep;
 
+// The older name of stillCanvas(), which many files import from here.
 export function terrainCanvas(w, h) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return c;
+  return stillCanvas(w, h);
 }
 function roadMask(terrainStep) {
   const tw = Math.ceil(OVERWORLD_WIDTH / terrainStep),
@@ -84,7 +82,7 @@ function paintCache(x, y, w, h, s) {
     ch = Math.min(world.h, y + h + MARGIN) - cy,
     pw = Math.ceil(cw * s),
     ph = Math.ceil(ch * s);
-  cache ??= { canvas: terrainCanvas(1, 1) };
+  cache ??= { canvas: liveCanvas(1, 1, { alpha: false }) };
   const c = cache.canvas;
   if (c.width !== pw || c.height !== ph) {
     c.width = pw;

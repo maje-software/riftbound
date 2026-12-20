@@ -54,7 +54,7 @@ import { frontQuests, statTotals } from '../player/progress.js';
 import { curios } from '../quests/curios.js';
 import { BOOK, gatherSpots, stepOf } from '../quests/journey.js';
 import { people, secrets } from '../quests/people.js';
-import { cam, canvas, ctx, zoom, setZoom } from '../render/canvas.js';
+import { cam, canvas, ctx, zoom, setZoom, stillCanvas } from '../render/canvas.js';
 import { updateEffects } from '../render/effects.js';
 import { updateZoom } from '../render/flight.js';
 import { draw } from '../render/scene.js';
@@ -259,8 +259,7 @@ export function setupTestHook() {
     trees: () => trees.map((t) => ({ x: t.x, y: t.y, r: t.r })),
     // A hero painted alone (class, race, body, facing angle), as a data URL: for looking at the models side by side.
     heroPicture(look, face = 0.6, time = 1) {
-      const c = document.createElement('canvas');
-      c.width = c.height = 160;
+      const c = stillCanvas(160, 160);
       const g = c.getContext('2d');
       g.setTransform(2, 0, 0, 2, 80, 110);
       paintHero(g, { walkBlend: 0, walkCycle: 0, look: {}, face, ...look }, time, face);

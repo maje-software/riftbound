@@ -1,6 +1,6 @@
 // Paint the sloping ground and its decals together, then draw upright scenery and creatures at their feet.
 import { sunlight, hour } from '../world/day.js';
-import { beginGround, finishGround, canvas, ctx, cam, W, H } from './canvas.js';
+import { beginGround, finishGround, canvas, ctx, cam, W, H, liveCanvas, stillCanvas } from './canvas.js';
 import { landZ as ground } from '../world/landforms.js';
 import { shelfZ } from '../world/scarps.js';
 import { layerOf } from '../world/layers.js';
@@ -25,10 +25,8 @@ const local = 3,
 function lightTile(tx, ty) {
   const key = tx + 512 * ty;
   if (tiles.has(key)) return tiles.get(key);
-  const tile = document.createElement('canvas');
-  const west = document.createElement('canvas');
-  tile.width = tile.height = size + 2;
-  west.width = west.height = tile.width;
+  const tile = stillCanvas(size + 2, size + 2);
+  const west = stillCanvas(size + 2, size + 2);
   const c = tile.getContext('2d'),
     im = c.createImageData(tile.width, tile.height),
     second = c.createImageData(tile.width, tile.height);
@@ -97,21 +95,21 @@ let sheet,
 const overscan = 235;
 export function beginLandscape() {
   if (!sheet) {
-    sheet = document.createElement('canvas');
-    layer = sheet.getContext('2d', { alpha: false });
+    sheet = liveCanvas(1, 1, { alpha: false });
+    layer = sheet.getContext('2d');
   }
   const w = canvas.width,
     h = canvas.height,
-    sy = h / H;
-  const extended = h + Math.ceil(overscan * sy);
+    s = w / W; // one scale for both directions: setZoom() in render/canvas.js
+  const extended = h + Math.ceil(overscan * s);
   if (sheet.width !== w || sheet.height !== extended) {
     sheet.width = w;
     sheet.height = extended;
   }
   layer.save();
-  layer.setTransform(w / W, 0, 0, sy, 0, 0);
+  layer.setTransform(s, 0, 0, s, 0, 0);
   layer.fillStyle = '#112738';
-  layer.fillRect(0, 0, W, H + overscan + 1);
+  layer.fillRect(0, 0, W, extended / s + 1);
   active = true;
   beginGround(layer, overscan);
 }
@@ -129,7 +127,7 @@ function drape(g) {
   const w = canvas.width,
     h = sheet.height,
     sx = w / W,
-    sy = canvas.height / H;
+    sy = sx;
   const step = Math.max(32, Math.round(Math.max(1, sx) * 44)),
     cols = Math.ceil(w / step);
   if (row.length <= cols) {

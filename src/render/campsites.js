@@ -1,7 +1,7 @@
 // Layered expedition remains with moving wind vanes, fire, swarms and orreries. Only visible sites are painted.
 import { campsites } from '../world/copses.js';
 import { state } from '../core/state.js';
-import { cam, ctx, W, H } from './canvas.js';
+import { cam, ctx, W, H, stillCanvas } from './canvas.js';
 import { depthSource } from './depth.js';
 import { brush } from './understory.js';
 import { glow, shade } from './landscape.js';
@@ -198,10 +198,8 @@ const tiles = new Map(),
 function image(kind, v) {
   const key = kind + v;
   if (!tiles.has(key)) {
-    const canvas = document.createElement('canvas');
     const moving = kind === 'sail' || kind === 'dial';
-    canvas.width = moving ? 304 : kind === 'bones' ? 540 : 464;
-    canvas.height = moving ? 304 : 376;
+    const canvas = stillCanvas(moving ? 304 : kind === 'bones' ? 540 : 464, moving ? 304 : 376);
     const g = canvas.getContext('2d');
     g.scale(2, 2);
     const foot = moving ? 76 : 158;

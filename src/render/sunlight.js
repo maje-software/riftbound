@@ -2,7 +2,7 @@
 import { canopyInfo, canopyWind } from './landscape.js';
 import { paintCrown } from './pines.js';
 import { harbours } from '../world/harbours.js';
-import { ctx as g, cam, W, H, renderQuality, zoom } from './canvas.js';
+import { ctx as g, cam, W, H, renderQuality, zoom, stillCanvas } from './canvas.js';
 import { hour, sunlight } from '../world/day.js';
 import { slots, projectiles, state } from '../core/state.js';
 import { hash2, terrainSmooth } from '../core/math.js';
@@ -84,9 +84,7 @@ export function lightsForView(coast = false) {
 const masks = new Map();
 function sprite(key, paint, w = 96, h = 112) {
   if (!masks.has(key)) {
-    const a = document.createElement('canvas');
-    a.width = w;
-    a.height = h;
+    const a = stillCanvas(w, h);
     paint(a.getContext('2d'));
     masks.set(key, a);
   }

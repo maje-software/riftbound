@@ -24,10 +24,14 @@ import { cows, enemies } from '../world/map.js';
 
 let last = 0,
   qualityTime = 0,
+  qualitySum = 0,
   qualityFrames = 0,
-  qualityCooldown = 0,
+  qualitySlow = 0, // slow measurements in a row
+  qualityCooldown = 8000, // the first seconds of play paint the sprites and the map: they say nothing about the machine
   qualityCeiling = 1,
-  lastQualityUp = false,
+  qualityFutile = false,
+  descent = null, // where a run of steps down began: { from, ceiling, ms }
+  qualityClimbed = Infinity, // ms since the picture last got finer
   lastSkillPaint = -100;
 let tickAcc = 0;
 const prevPos = new WeakMap();
@@ -193,25 +197,48 @@ function frame(ts, background) {
   // clearly fast stretch: going up and down again and again is what made the screen flicker.
   if (state.started && !state.talentsPaused && !state.dead && !state.won && !document.hidden) {
     qualityTime += elapsed;
+    // One long frame (the sprites of a new region, the map's sheet) counts as a slow frame, not as a slow stretch: on its
+    // own it took the picture down a step, and with the rule on climbing back for good.
+    qualitySum += Math.min(elapsed, 100);
     qualityFrames++;
     qualityCooldown = Math.max(0, qualityCooldown - elapsed);
+    qualityClimbed += elapsed;
     if (qualityTime >= 1600) {
-      const ms = qualityTime / qualityFrames,
+      const ms = qualitySum / qualityFrames,
+        slow = ms > 20.5,
+        fast = ms < 17.4,
         auto = frontSettings.quality === 'auto' && qualityCooldown === 0;
       let next = renderQuality;
-      if (auto && ms > 20.5 && renderQuality > 0.6) next = Math.max(0.6, renderQuality - 0.1);
-      else if (auto && ms < 17.4 && renderQuality < qualityCeiling) next = Math.min(qualityCeiling, renderQuality + 0.1);
+      qualitySlow = slow ? qualitySlow + 1 : 0;
+      if (fast) qualityFutile = false;
+      if (frontSettings.quality !== 'auto' || !slow) descent = null;
+      // Two slow measurements in a row: arriving somewhere new is slow for a second or two, while its sprites are painted.
+      if (auto && qualitySlow > 1 && renderQuality > 0.6 && !qualityFutile) {
+        descent ??= { from: renderQuality, ceiling: qualityCeiling, ms };
+        next = Math.max(0.6, Math.round(renderQuality * 10 - 1) / 10);
+      } else if (auto && slow && descent) {
+        // At the coarsest and not a fifth faster than at the start: pixels are not what is slow here (a crowd in Firefox,
+        // which draws every shape of every person by itself). Back to the picture it had, until frames are fast again.
+        if (ms > descent.ms * 0.8) {
+          next = descent.from;
+          qualityCeiling = descent.ceiling;
+          qualityFutile = true;
+        }
+        descent = null;
+      } else if (auto && fast && renderQuality < qualityCeiling)
+        next = Math.min(qualityCeiling, Math.round(renderQuality * 10 + 1) / 10);
       if (next !== renderQuality) {
         const up = next > renderQuality;
-        // Climbing back made it slow again: stay at the level that held.
-        if (!up && lastQualityUp) qualityCeiling = next;
-        lastQualityUp = up;
+        // Climbing back made it slow again: stay at the level that held. (Slow a minute or more later is another place.)
+        if (!up && qualityClimbed < 60000) qualityCeiling = next;
+        qualityClimbed = up && !qualityFutile ? 0 : Infinity;
         setRenderQuality(next);
         resize();
         drawInterpolated(tickAcc / TICK);
         qualityCooldown = up ? 30000 : 4000;
       }
       qualityTime = 0;
+      qualitySum = 0;
       qualityFrames = 0;
     }
   }

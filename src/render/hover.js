@@ -31,7 +31,8 @@ export function drawHover() {
   if (!drawnAim.known) return;
   const e = hovered();
   ctx.save();
-  ctx.setTransform(canvas.width / innerWidth, 0, 0, canvas.height / innerHeight, 0, 0);
+  const s = canvas.width / innerWidth; // one scale for both directions: setZoom() in render/canvas.js
+  ctx.setTransform(s, 0, 0, s, 0, 0);
   if (e) drawPlate(e);
   else drawSiteLabel();
   drawReticle(e);

@@ -4,7 +4,7 @@ import { chasms } from '../world/chasms.js';
 import { terrainZ } from '../world/elevation.js';
 import { hash2, terrainHash } from '../core/math.js';
 import { state } from '../core/state.js';
-import { ctx, cam, W, H } from './canvas.js';
+import { ctx, cam, W, H, stillCanvas } from './canvas.js';
 import { box, gem, plane, spot, stroke, tint } from './travertine.js';
 
 // Turf, lip, sunward stone, shale, cold shadow, stream, sparks.
@@ -298,11 +298,9 @@ function bake(c) {
   const outlinePoints = north.concat(south.slice().reverse()),
     ys = outlinePoints.map((p) => p[1]);
   const path = outline(outlinePoints);
-  const tile = document.createElement('canvas');
   const left = Math.floor(c.x - c.rx - 100),
     top = Math.floor(Math.min(...ys) - 224);
-  tile.width = 2 * c.rx + 200;
-  tile.height = Math.ceil(Math.max(...ys) + 175 - top);
+  const tile = stillCanvas(2 * c.rx + 200, Math.ceil(Math.max(...ys) + 175 - top));
   const g = tile.getContext('2d');
   const art = { c, tile, left, top, north, south, path, rnd, springs: [], lamps: [], stars: [] };
   g.translate(-left, -top);

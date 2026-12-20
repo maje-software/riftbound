@@ -1,5 +1,5 @@
 // Saltwind shipyard and the bastion of Bellhaven. Anchor each facade separately to keep its roof and doors upright.
-import { ctx as g, W, H, cam } from './canvas.js';
+import { ctx as g, W, H, cam, stillCanvas } from './canvas.js';
 import { player, state } from '../core/state.js';
 import { harbours } from '../world/harbours.js';
 import { terrainZ } from '../world/elevation.js';
@@ -352,11 +352,9 @@ function compass(c, x, y, r) {
   c.restore();
 }
 function pavement(harbour, coastal) {
-  const tile = document.createElement('canvas');
+  const tile = stillCanvas(coastal ? 1996 : 2128, 1664);
   const c = tile.getContext('2d');
   const left = coastal ? -936 : -432;
-  tile.width = coastal ? 1996 : 2128;
-  tile.height = 1664;
   c.translate(-left, 822);
   c.lineCap = c.lineJoin = 'round';
   for (const b of harbour.plots) {

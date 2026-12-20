@@ -5,6 +5,7 @@ import { atSea } from '../world/relief.js';
 import { inChasm } from '../world/chasms.js';
 import { frontSettings } from '../ui/frontierPanel.js';
 import { line } from './horses.js';
+import { dashedRing } from './dashes.js';
 import { heightOf } from '../combat/altitude.js';
 import { clamp } from '../core/math.js';
 import { state } from '../core/state.js';
@@ -83,12 +84,7 @@ function drawBanner(b, i) {
   ctx.globalAlpha = 0.5;
   ctx.strokeStyle = tone;
   ctx.lineWidth = 3;
-  ctx.setLineDash([16, 13]);
-  ctx.lineDashOffset = -state.time * 9;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, BANNER_R, BANNER_R * 0.94, 0, 0, 6.283);
-  ctx.stroke();
-  ctx.setLineDash([]);
+  ctx.stroke(dashedRing(0, 0, BANNER_R, BANNER_R * 0.94, [16, 13], -state.time * 9));
   ctx.globalAlpha = 1;
   // Who is winning it: the ring at the foot fills in the colour of the side.
   ctx.lineWidth = 7;

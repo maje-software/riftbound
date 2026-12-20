@@ -2,6 +2,7 @@
 // huts, fires, docks and plants, drawn in the depth-sorted pass (render/depth.js).
 import { drawSkerry } from './tidewater.js';
 import { W, H, cam, ctx } from './canvas.js';
+import { dashes } from './dashes.js';
 import { depthSource } from './depth.js';
 import { drawContinuousGround } from './ground.js';
 import { canopy, glow, shade } from './landscape.js';
@@ -79,9 +80,9 @@ export function drawIsleLand(g, map = null) {
     // Surf that comes and goes: only its seaward fringe shows past the beach drawn over it.
     g.save();
     g.globalAlpha = 0.55 + 0.3 * Math.sin(t * 1.3);
-    g.setLineDash([30, 14]);
-    g.lineDashOffset = -t * 14;
-    strokeRuns(g, o, 122 + 8 * Math.sin(t * 0.9), '#e8fff6');
+    g.strokeStyle = '#e8fff6';
+    g.lineWidth = 122 + 8 * Math.sin(t * 0.9);
+    for (const run of shoreRuns(o)) g.stroke(dashes(run, [30, 14], -t * 14));
     g.restore();
     g.save();
     trace(g, o.pts);

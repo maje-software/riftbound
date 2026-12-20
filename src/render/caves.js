@@ -55,16 +55,39 @@ function pattern(base, light, dark, seed) {
 }
 const tunnelInView = (t) =>
   t.box[2] > cam.x - 60 && t.box[0] < cam.x + W + 60 && t.box[3] > cam.y - 60 && t.box[1] < cam.y + H + 60;
+// Adds to the current path the outline of `line` drawn `half` wide to each side with round ends and corners: every piece of
+// it as a box with a disc at both ends, all running the same way round, so that filled they are one shape. A tunnel is
+// filled, not stroked: a stroke with a pattern (the floor) is one of the things Firefox cannot hand to the graphics card,
+// and it then paints the whole cave with the processor.
+function ribbon(line, half, dy) {
+  let px, py;
+  for (const [x, y0] of line) {
+    const y = y0 + dy;
+    ctx.moveTo(x + half, y);
+    ctx.arc(x, y, half, 0, tau);
+    const d = px === undefined ? 0 : Math.hypot(x - px, y - py);
+    if (d) {
+      const nx = ((y - py) / d) * half,
+        ny = ((px - x) / d) * half;
+      ctx.moveTo(px + nx, py + ny);
+      ctx.lineTo(x + nx, y + ny);
+      ctx.lineTo(x - nx, y - ny);
+      ctx.lineTo(px - nx, py - ny);
+      ctx.closePath();
+    }
+    px = x;
+    py = y;
+  }
+}
 // All open ground as one shape, grown by `more` and moved down by `dy`.
 function openGround(color, more, dy = 0) {
   ctx.strokeStyle = ctx.fillStyle = color;
   ctx.lineCap = ctx.lineJoin = 'round';
   for (const t of tunnels)
     if (tunnelInView(t)) {
-      ctx.lineWidth = (t.half + more) * 2;
       ctx.beginPath();
-      for (const [x, y] of t.line) ctx.lineTo(x, y + dy);
-      ctx.stroke();
+      ribbon(t.line, t.half + more, dy);
+      ctx.fill();
     }
   for (const h of halls) {
     if (!inView(h.x, h.y, h.r + 80)) continue;

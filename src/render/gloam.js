@@ -2,7 +2,7 @@
 import { ridge, ridgeGlyph, ridgeCount } from './strata.js';
 import { spines, passes, crags } from '../world/gloam.js';
 import { arch } from '../world/umbrage.js';
-import { ctx, cam, W, H } from './canvas.js';
+import { ctx, cam, W, H, stillCanvas } from './canvas.js';
 import { SKY } from '../core/constants.js';
 import { state } from '../core/state.js';
 import { glow, plaque } from './landscape.js';
@@ -31,9 +31,7 @@ function lake(g, c, x, y, w, h) {
 }
 // Eighteen painted spires and nine eroded rock forms. Keep the top edge well inside the sprite even on the longest spear.
 function tile(n) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 396;
-  canvas.height = 600;
+  const canvas = stillCanvas(396, 600);
   const g = canvas.getContext('2d');
   g.translate(198, 438);
   g.scale(1.18, 1.18);

@@ -1,5 +1,5 @@
 // Inlaid cathedral stone, a burrow woven from glowing silk, and brass pressure plates over molten slag.
-import { ctx as g, cam, W, H } from './canvas.js';
+import { ctx as g, cam, W, H, stillCanvas } from './canvas.js';
 import { line as l, shape as p, oval as o } from './horses.js';
 import { glow, plaque } from './landscape.js';
 import { hash2 as rand } from '../core/math.js';
@@ -19,9 +19,8 @@ function pave(key, room) {
   const { r, i, k } = room,
     side = !!room.use;
   const [dark, base, trim] = palette[key];
-  const tile = document.createElement('canvas');
   const m = r + 20;
-  tile.width = tile.height = 2 * m;
+  const tile = stillCanvas(2 * m, 2 * m);
   const c = tile.getContext('2d');
   c.translate(m, m);
   function path(fill, stroke, w, ...pts) {

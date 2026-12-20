@@ -9,7 +9,7 @@ import { MAW_GATE, pocketAt } from '../core/constants.js';
 import { player, slots, state } from '../core/state.js';
 import { hiddenBehind, maw } from './maw.js';
 import { drawCombat, drawParty } from '../render/actors.js';
-import { H, W, cam, ctx } from '../render/canvas.js';
+import { H, W, cam, ctx, stillCanvas } from '../render/canvas.js';
 import { cameraImpact, shake } from '../render/effects.js';
 import { glowing, line, oval, shape } from '../render/horses.js';
 import { drawShapes } from '../render/shapes.js';
@@ -51,9 +51,7 @@ function prepareGate() {
         gateArt.set(key, { img });
         return;
       }
-      const shade = document.createElement('canvas');
-      shade.width = 196;
-      shade.height = 208;
+      const shade = stillCanvas(196, 208);
       const g = shade.getContext('2d');
       g.drawImage(img, 0, 0, 196, 208);
       g.globalCompositeOperation = 'source-in';
@@ -73,8 +71,7 @@ const stamps = new Map();
 function stain(x, y, rx, ry, colour, power) {
   let c = stamps.get(colour);
   if (!c) {
-    c = document.createElement('canvas');
-    c.width = c.height = 96;
+    c = stillCanvas(96, 96);
     const g = c.getContext('2d');
     const halo = g.createRadialGradient(48, 48, 0, 48, 48, 48);
     halo.addColorStop(0, colour);

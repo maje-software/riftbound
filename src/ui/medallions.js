@@ -1,5 +1,6 @@
 // Hand-drawn class glyphs and portraits. Paint the actual character on an enamel disc.
 import { miniature } from './illuminations.js';
+import { stillCanvas } from '../render/canvas.js';
 import { bodies } from '../render/ancestry.js';
 import { paintHero } from '../render/hero.js';
 import { player } from '../core/state.js';
@@ -16,8 +17,7 @@ export function medallion(el, a, id) {
   const key = [id, a.raceId, a.bodyId, a.styleCode, a.look?.head?.name, a.look?.shoulders?.name, a.look?.chest?.name].join('.');
   if (!el || el.dataset.medal === key) return;
   el.dataset.medal = key;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 144;
+  const canvas = stillCanvas(144, 144);
   const g = canvas.getContext('2d'),
     tint = seals[id] || '#986219';
   const bg = g.createRadialGradient(60, 47, 3, 72, 70, 98);

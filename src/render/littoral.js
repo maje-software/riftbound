@@ -7,7 +7,7 @@ import { shoal } from '../world/continent.js';
 import { coast } from '../world/tide.js';
 import { onIsle } from '../world/relief.js';
 import { frontSettings } from '../ui/frontierPanel.js';
-import { cam, W, H } from './canvas.js';
+import { cam, W, H, stillCanvas } from './canvas.js';
 import { plane, stroke, spot, box, gem } from './travertine.js';
 
 const tones = [
@@ -30,8 +30,7 @@ const tiles = new Map();
 const cell = 512,
   size = 32;
 function tint(i, j) {
-  const el = document.createElement('canvas');
-  el.width = el.height = size + 2;
+  const el = stillCanvas(size + 2, size + 2);
   const g = el.getContext('2d'),
     img = g.createImageData(el.width, el.height);
   for (let v = -1, n = 0; v <= size; v++)

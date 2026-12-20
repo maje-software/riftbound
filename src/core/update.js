@@ -1,4 +1,5 @@
 // The 60 Hz simulation tick: calls every system in order.
+import { tickTalentPause } from '../player/talents.js';
 import { tickDay } from '../world/day.js';
 import { tickScenery } from '../world/breakables.js';
 import { syncSupport } from '../world/elevation.js';
@@ -64,7 +65,10 @@ export function update(dt) {
         }
       });
   if (allDown) return;
-  if (slots.length === 1 && state.talentsPaused) return; // menus pause the game only in solo
+  if (slots.length === 1 && state.talentsPaused) {
+    tickTalentPause(dt);
+    return; // the world stays paused in solo
+  }
   state.time += dt;
   // Cows are neutral by default. They roam peacefully until a player attack hits one.
   for (const cow of cows)

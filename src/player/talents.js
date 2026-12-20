@@ -2,7 +2,8 @@
 // The ranks live on the avatar (player.talentRanks, sent online and saved like the rest of it); everything they give is
 // recomputed from them, so learning, resetting and loading can never leave anything behind.
 import { toast, uiChanged } from '../core/events.js';
-import { player, skills, state } from '../core/state.js';
+import { enemies } from '../world/map.js';
+import { player, skills, slots, state } from '../core/state.js';
 import { encounterActive } from '../encounters/rules.js';
 import { treesOf } from './talentTrees.js';
 
@@ -61,10 +62,83 @@ export function learnTalent(id) {
   uiChanged('talents');
   uiChanged('skills');
 }
+// A later tier cannot pay for its own prerequisites. Count only ranks in earlier tiers
+// and check every occupied tier, including the one above an untouched intermediate row.
+export function refundBlock(x, a = player) {
+  const tr = myTrees(a).find((tree) => tree.id === x.tree);
+  if (!tr || !rankOf(x.id, a)) return 'Not learned';
+  let below = 0;
+  for (const [tier, row] of tr.tiers.entries()) {
+    const used = row.reduce((n, node) => n + rankOf(node.id, a) - Number(node.id === x.id), 0);
+    const need = tier * TIER_POINTS;
+    if (used && below < need) return `Tier ${tier + 1} needs ${need} points in earlier tiers. Refund a higher tier first`;
+    below += used;
+  }
+  return '';
+}
+// Only the talent lockout can elapse during a solo talent pause. Never advance world
+// time or mutate foughtAt, which also controls mounting and other combat rules.
+const waits = new WeakMap();
+const engaged = () =>
+  encounterActive() ||
+  enemies.some(
+    (e) => e.hp > 0 && !e.friend && e.ai?.state === 'combat' && Math.abs(e.x - player.x) < 520 && Math.abs(e.y - player.y) < 420,
+  );
+function remaining(wait) {
+  const credit = wait && wait.since === player.foughtAt ? wait.credit : 0;
+  return Math.max(0, 6 - (state.time - (player.foughtAt ?? -99)) - credit - 1e-8);
+}
+export function talentPause(open) {
+  const prev = waits.get(player);
+  if (!open) {
+    if (prev) prev.open = false;
+    return;
+  }
+  if (slots.length !== 1) return;
+  const credit = prev && prev.since === player.foughtAt ? prev.credit : 0;
+  waits.set(player, { since: player.foughtAt, credit, open: true, combat: engaged() });
+}
+export function tickTalentPause(dt) {
+  const wait = waits.get(player);
+  if (!wait?.open || wait.combat || wait.since !== player.foughtAt) return;
+  const left = remaining(wait);
+  if (left <= 0) return;
+  wait.credit += Math.min(left, dt);
+  if (Math.ceil(left) !== Math.ceil(remaining(wait))) uiChanged('talentWait');
+}
+export function talentPauseHint() {
+  const wait = waits.get(player);
+  if (slots.length !== 1 || !wait?.open) return '';
+  if (wait.combat) return 'Leave combat to refund or reset';
+  const left = remaining(wait);
+  return left ? 'Refunds and reset in ' + Math.ceil(left) + 's' : '';
+}
+function cannotRefund(verb) {
+  if (engaged()) return 'LEAVE COMBAT TO ' + verb + ' TALENTS';
+  const left = remaining(waits.get(player));
+  if (left > 0) return verb + ' AVAILABLE IN ' + Math.ceil(Math.min(6, left)) + 's';
+  return '';
+}
+export function refundTalent(id) {
+  if (typeof id !== 'string' || state.dead || state.downed || state.won) return;
+  const x = myTrees().flatMap((tr) => tr.talents).find((node) => node.id === id);
+  if (!x || !rankOf(x.id)) return;
+  const busy = cannotRefund('REFUND');
+  if (busy) return toast(busy);
+  const why = refundBlock(x);
+  if (why) return toast(why);
+  const ranks = ranksOf();
+  if (--ranks[id] === 0) delete ranks[id];
+  applyTalents();
+  toast(`${x.name.toUpperCase()} ${rankOf(id)} / ${x.ranks} · 1 POINT RETURNED`);
+  uiChanged('talents');
+  uiChanged('skills');
+}
 // A free reset, but not in the middle of a fight.
 export function resetTalents() {
   if (state.dead) return;
-  if (state.time - (player.foughtAt ?? -99) < 6 || encounterActive()) return toast('LEAVE COMBAT TO RESET TALENTS');
+  const busy = cannotRefund('RESET');
+  if (busy) return toast(busy);
   player.talentRanks = {};
   applyTalents();
   toast('TALENTS RESET · ALL POINTS RETURNED');

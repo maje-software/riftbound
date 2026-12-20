@@ -57,6 +57,7 @@ import { setupSky } from './world/sky.js';
 import { setupWaypoints } from './world/waypoints.js';
 
 import {setupCuttings} from './world/cuttings.js';
+import { setupDens } from './encounters/wyrm.js';
 // Debug channels first, so `debug.packets` also sees the first messages (joining, the seed).
 setupDebugConsole();
 setupFpsDebug();
@@ -145,6 +146,7 @@ setupSouthlands();
 setupReach();
 setupBreakables();
 setupCuttings();
+setupDens();
 loading.remove();
 setupLobby();
 setupOrigins();

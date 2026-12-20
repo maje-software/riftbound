@@ -1,5 +1,6 @@
 // One articulated hero, from the ground contacts and hips up to the spine, hands, head and wing roots.
 import { legChain, elbow } from './kinematics.js';
+import { cloak } from './cloaks.js';
 import { pinions } from './pinions.js';
 import { gesture } from './gesture.js';
 import { fang, focusStaff, bladeTrail, streamers, insignia, fingers, bloodMantle } from './classKit.js';
@@ -232,69 +233,6 @@ function weapon(g, b, v) {
     }
   }
 }
-function coat(g, b, v) {
-  const { p, ramp } = b,
-    { run, t, cloth, light, trim } = v;
-  const wave = Math.sin(3 * t - 0.7) + run * Math.sin(2 * v.rig.phase - 0.31),
-    wind = v.rig.wind + v.rig.focus * 0.28,
-    tail = -23 - wind * 14 + wave * 2.6,
-    hem = 13 - wind * 10 + Math.sin(t * 4) + 1.4 * wave + v.rig.trailing * 6;
-  if (v.fem) {
-    const flutter = Math.sin(t * 3.7) * 1.52;
-    p(ramp(-15, -19, 5, 32, light, cloth, '#241434'), [
-      -13,
-      -18,
-      11,
-      -19,
-      14,
-      hem - 1,
-      10 + flutter,
-      hem + 4,
-      3,
-      hem - 4,
-      -1,
-      hem - 1,
-      -7,
-      hem - 7,
-      tail + 8,
-      hem + 4,
-      tail - 3,
-      hem + 5,
-      tail + 1,
-      hem - 3,
-      tail - 4,
-      hem - 2,
-    ]);
-    p(trim, [tail - 1, hem + 2, tail + 8, hem + 1, -6, hem - 8, tail + 8, hem + 3, tail - 2, hem + 4], null);
-    p(trim, [12, hem - 4, 10 + flutter, hem - 1, 4, hem - 6, 10 + flutter, hem + 2], null);
-    p('#fffed533', [-13, -14, -10, -16, tail + 4, hem - 2], null);
-    return;
-  }
-  p(ramp(-16, -19, 9, 32, light, cloth, '#271329'), [
-    -13,
-    -18,
-    10,
-    -18,
-    13,
-    hem - 2,
-    6,
-    hem + 1,
-    1,
-    hem - 4,
-    -8,
-    hem + 3,
-    -11,
-    hem - 2,
-    tail,
-    hem + 1,
-    tail + 4,
-    hem - 6,
-    tail - 5,
-    hem - 6,
-  ]);
-  p(cloth, [-10, -14, tail - 3, hem - 7, tail + 7, hem - 8], null);
-  p(trim, [tail + 4, hem - 4, -10, -8, tail + 6, hem - 4], null);
-}
 function pauldron(g, b, v, s) {
   if (!v.a.look?.shoulders) return;
   const { p, ramp, jewel } = b,
@@ -408,7 +346,7 @@ function boots(g, b, v) {
   const cloth = dye(a, 'legs', '#322636');
   for (const s of rig.dy * rig.step > 0 ? [-1, 1] : [1, -1]) {
     const { hip, kneeX, kneeY, dx, dy, ground, swing, roll } = legChain(v, s);
-    if (!a.alt && !a.mount && !a.portraitStill && !a.fallT) oval(dx + 1, ground, 8 - swing * 3, 1.9, '#0e0b2350');
+    if (!a.alt && !a.mount && !a.portraitStill && !a.fallT && !a.jumpT) oval(dx + 1, ground, 8 - swing * 3, 1.9, '#0e0b2350');
     // Rounded joints keep the folded shin and the turning boot connected even at full speed.
     g.lineCap = 'round';
     g.beginPath();
@@ -551,18 +489,27 @@ export function paintHero(g, a, time, pose, dead = false, cue = null, award = 0,
           oval(x + 1.4, y, 1.2, 1.5, ink);
         }
       }
-    if (v.stalker || v.ranger) streamers(g, b, v);
+    if ((v.stalker || v.ranger) && a.look?.cloak) {
+      // Short ribbons belong to the cloak. Fade them behind the hood in rear view.
+      const profile = rig.northbound ? 0 : Math.min(1, Math.abs(rig.dx) * 2);
+      if (profile > 0.04) {
+        g.save();
+        g.globalAlpha *= profile;
+        streamers(g, b, v);
+        g.restore();
+      }
+    }
   }
   if (v.hemo && !(award & 1)) bloodMantle(g, b, v);
   const behind = Math.sin(angle) < -0.73 || (back && a.posedForPortrait);
   if (behind) sword();
   if (!back) {
+    cloak(g, b, v);
     g.save();
     g.translate(rig.x * 0.64, rig.y * 0.75);
     g.rotate(rig.lean * 0.74);
     if (v.ranger) quiver(g, b, v);
     tail(g, b, v);
-    coat(g, b, v);
     g.restore();
   }
   boots(g, b, v);
@@ -647,9 +594,16 @@ export function paintHero(g, a, time, pose, dead = false, cue = null, award = 0,
     g.restore();
     if (s > 0) pauldron(g, b, v, s);
   }
-  // In rear view the coat covers the arms crossing the torso.
+  // Remove the torso's stride roll before placing the back piece at its own anchor.
   if (back) {
-    coat(g, b, v);
+    if (a.look?.cloak) {
+      g.save();
+      g.scale(1 / breadth, 1);
+      g.rotate(-lean);
+      g.translate(-bodyX, -bodyY);
+      cloak(g, b, v);
+      g.restore();
+    }
     if (v.ranger) quiver(g, b, v);
     tail(g, b, v);
   }

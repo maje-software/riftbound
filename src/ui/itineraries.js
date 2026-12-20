@@ -2,6 +2,7 @@
 import { DUNGEON_GATE, MAW_GATE, MATRIARCH_DEN } from '../core/constants.js';
 import { player } from '../core/state.js';
 import { progress } from '../player/progress.js';
+import { citadel, wards } from '../world/citadel.js';
 import { halls, mouths } from '../world/caves.js';
 import { launchPad, islands } from '../world/sky.js';
 import { belfryGate } from '../world/relief.js';
@@ -13,6 +14,7 @@ import { arch, throne, watch } from '../world/umbrage.js';
 import { passes } from '../world/gloam.js';
 import { westLanding } from '../render/skybreakChart.js';
 import { waypoints } from '../world/waypoints.js';
+import { dens } from '../world/aerie.js';
 
 function trails(chart) {
   if (chart === 'sky')
@@ -37,6 +39,9 @@ function trails(chart) {
           : h.kind === 'lake'
             ? 'Look for a passage along the shore.'
             : 'Follow the lit tunnels.',
+      ]).concat([
+        [citadel.name, citadel, progress().blackwake ? 'The shroud is yours.' : 'South of the Copper Steps. Bring the three brands to the gate.'],
+        ...wards.map(q => [q.name, q, (progress().brands & q.bit) ? 'Brand collected.' : 'Clear the guards, then press E at the brazier.']),
       ]);
   if (chart === 'tide')
     return wreck(player)
@@ -83,6 +88,7 @@ function trails(chart) {
     ['Verdant Covenant', DUNGEON_GATE, 'Three wings lie beyond the arch.'],
     ['Armored Matriarch', MATRIARCH_DEN, 'Clear the den, then defeat the Ancient One to earn flight.'],
     ['Cleansing Maw', MAW_GATE, 'Gather at the gate to begin the raid.'],
+    ...dens.map(({name,gate,index}) => [name, gate, index===2 ? 'A dragon sleeps beyond the gate. Enter with E.' : 'Approach the cavern and enter with E.']),
     ...waypoints
       .filter((w) => progress().waypoints.includes(w.id))
       .map((w) => [w.name, w, 'Attuned. Click the diamond to travel when safe.']),

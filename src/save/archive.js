@@ -76,6 +76,14 @@ export function decodeCampaign(raw) {
         Object.values(p.story.on).some((s) => !record(s) || !Number.isSafeInteger(s.step) || s.step < 0)))
   )
     return null;
+  // Early campaigns treated capes as chest pieces. Move the actual item, including its
+  // gem and enchantment. Saved health and attack already include the equipped bonuses.
+  const oldCape = (it) => ['Copperleaf Cloak', 'Mantle of the Unburnt', 'Amathis’s Crimson Mantle'].includes(it?.name);
+  if (!Object.hasOwn(d.gear, 'cloak') && oldCape(d.gear.chest)) {
+    d.gear.cloak = { ...d.gear.chest, equipSlot: 'cloak' };
+    d.gear.chest = null;
+  }
+  for (const it of d.bag) if (oldCape(it) && it.equipSlot === 'chest') it.equipSlot = 'cloak';
   return d;
 }
 

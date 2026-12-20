@@ -1,6 +1,6 @@
 // Projected fracture walls, abyss lights and timber crossings. Only nearby chasms are baked and cached.
 import {fault} from '../world/faults.js';
-import { chasms } from '../world/chasms.js';
+import { cavePitAt, chasms } from '../world/chasms.js';
 import { terrainZ } from '../world/elevation.js';
 import { hash2, terrainHash } from '../core/math.js';
 import { state } from '../core/state.js';
@@ -353,6 +353,24 @@ function shimmer(g, art, t) {
     glow(g, x, y, 38 + 4 * Math.sin(t * 7 + x), 39 + 3 * Math.cos(t * 8 + y), color);
 }
 const cache = new Map();
+// The falling silhouette goes behind the actual foreground lip, including slopes on a tilted plateau.
+const shaftLips = new WeakMap();
+export function chasmOutline(x, y) {
+  const pit = cavePitAt(x, y);
+  if (pit) {
+    if (!shaftLips.has(pit)) {
+      const loop = Array.from({ length: 72 }, (_, i) => {
+        const a = Math.PI * i / 36;
+        return point([pit.x + pit.r * Math.cos(a), pit.y + pit.r * Math.sin(a)]);
+      });
+      shaftLips.set(pit, outline(loop));
+    }
+    return shaftLips.get(pit);
+  }
+  for (const [c, art] of cache) {
+    if (Math.abs(c.x - x) <= c.rx && Math.abs(c.y - y) <= c.ry + 50) return art.path;
+  }
+}
 export function drawChasms() {
   for (const c of chasms) {
     if (c.x + c.rx + 100 < cam.x || c.x - c.rx - 100 > cam.x + W || c.y + c.ry + 205 < cam.y || c.y - c.ry - 500 > cam.y + H)

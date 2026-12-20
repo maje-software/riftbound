@@ -701,6 +701,7 @@ export function themeAt(x, y, intense) {
   const pocket = pocketAt(x, y);
   if (pocket === 'tide') return 'salt';
   if (pocket === 'rift') return 'maw';
+  if (pocket === 'aerie') return intense ? 'battle' : 'deep';
   if (pocket === 'mine') return pocket;
   if (pocket) return pocket in THEMES ? pocket : 'verdant';
   if (intense) return 'battle';

@@ -1,5 +1,8 @@
 // A player in the air: shadow on the ground, and the camera that zooms out with the height.
-import {liftOf,FALL_TIME} from '../world/air.js';
+import { keepWeight } from '../world/citadel.js';
+import {liftOf,FALL_TIME,JUMP_TIME} from '../world/air.js';
+import {chasmOutline} from './chasms.js';
+import {inChasm} from '../world/chasms.js';
 import { frontSettings } from '../ui/frontierPanel.js';
 // Draws the current player with paint(), lifted to its height.
 import { pocketAt } from '../core/constants.js';
@@ -8,21 +11,109 @@ import { input, player, state } from '../core/state.js';
 import { ctx, setZoom, zoom } from './canvas.js';
 import { layerOf } from '../world/layers.js';
 
-export function drawInFlight(paint) {
-  if (player.fallT) {
-    const phase = Math.min(1,player.fallT/FALL_TIME), {x,y}=player;
-    if(phase===1)return;
-    ctx.save();
-    ctx.beginPath();ctx.ellipse(x,y-41,82,109,0,0,Math.PI*2);ctx.clip();
-    ctx.translate(x, y-liftOf(player));
-    ctx.rotate(phase*0.57*Math.sin(x));
-    ctx.scale(1-phase*0.83,1-phase*0.83);
-    ctx.translate(-x,-y);
-    ctx.globalAlpha *= Math.min(1,1.5*(1-phase));
-    paint();
-    ctx.restore();
-    return;
+const {sin, cos, PI, min, max} = Math;
+const tau = PI * 2;
+function dust(x, y, progress, count, falling) {
+  ctx.save();
+  ctx.translate(x, y);
+  for (let i = 0; i < count; i++) {
+    const a = i * 2.4;
+    const q = min(1, progress * (1.05 + 0.29 * cos(i * 31)));
+    const d = 9 + q * (16 + 13 * sin(i * 8));
+    const u = d * cos(a), v = d * 0.35 * sin(a) - sin(PI * q) * (5 + 4 * cos(i)) + (falling ? 115 * q * q : 0);
+    const r = (1 - q) * ((falling ? 4.2 : 2.1) + sin(a));
+    ctx.globalAlpha = (1 - q) * (falling ? 0.92 : 0.63);
+    ctx.fillStyle = i % 3 ? '#b09778' : '#f0d3a1';
+    ctx.beginPath();
+    ctx.moveTo(u - r, v);
+    ctx.lineTo(u + r * sin(i + q * 9), v - r * 1.35);
+    ctx.lineTo(u + r, v + r * 0.7);
+    ctx.closePath();
+    ctx.fill();
   }
+  ctx.restore();
+}
+function fallingBody(paint) {
+  const { x, y, fallT, z } = player;
+  const q = min(1, fallT / FALL_TIME);
+  if (q >= 1) return;
+  const tilt = sin(x + y) < 0 ? -1 : 1;
+  // A moment of suspension at the edge, then angular momentum builds as the silhouette disappears.
+  const drop = q * q, fall = -liftOf(player) - 7 * sin(PI * min(1, q * 2.4));
+  const outline = chasmOutline(x, y);
+  ctx.save();
+  if (outline && q > 0.41) {
+    ctx.translate(0, z || 0);
+    ctx.clip(outline);
+    ctx.translate(0, -(z || 0));
+  }
+  ctx.translate(x + tilt * 9 * sin(PI * q), y - 12 + fall);
+  ctx.rotate(tilt * (drop * 4.25 + 0.29 * sin(8 * q)));
+  const k = 1 - 0.94 * (0.33 * q + 0.67 * drop);
+  ctx.scale(k, k);
+  ctx.translate(-x, 12 - y);
+  ctx.globalAlpha *= min(1, 2.63 * (1 - q));
+  paint();
+  ctx.restore();
+  dust(x, y + 6, q, 15, true);
+  if (q > 0.26 && q < 0.94) {
+    ctx.save();
+    ctx.translate(x, y + fall - 12);
+    ctx.globalAlpha *= sin((q - 0.26) * PI / 0.68);
+    ctx.strokeStyle = '#d5edf085';
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 13; i++) {
+      const a = i * 2.4, u = cos(a) * (40 - 24 * q), v = sin(a) * 12 - (q * 95 + i * 7) % 31;
+      ctx.lineWidth = 0.67 + (i % 3) * 0.38;
+      ctx.beginPath();
+      ctx.moveTo(u, v);
+      ctx.lineTo(u * 1.19, v - q * (20 + 14 * cos(i)));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+function springBody(paint) {
+  const { x, y, jumpT, flipAt } = player;
+  const h = liftOf(player), air = min(1, h / 41);
+  const f = flipAt ? min(1, max(0, (jumpT - flipAt) / (JUMP_TIME - flipAt))) : 0;
+  const turn = f * f * (3 - 2 * f);
+  const sign = (player.dashX || cos(player.face)) < 0 ? 1 : -1;
+  ctx.save();
+  if (!inChasm(x, y)) {
+    ctx.fillStyle = '#080415';
+    ctx.globalAlpha *= 0.42 - air * 0.15;
+    ctx.beginPath();
+    ctx.ellipse(x, y + 12, 25 - air * 8, 9 - air * 3, 0, 0, tau);
+    ctx.fill();
+    if (jumpT < 0.19) dust(x, y + 7, jumpT / 0.19, 9, false);
+  }
+  ctx.restore();
+  ctx.save();
+  ctx.translate(x, y - h - 10);
+  ctx.rotate(sign * turn * tau);
+  if (f > 0 && f < 1) {
+    ctx.save();
+    ctx.globalAlpha *= 0.73 * sin(PI * f);
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.strokeStyle = i === 1 ? '#fff4be' : '#a2efff';
+      ctx.lineWidth = i === 1 ? 2.2 : 0.85;
+      ctx.arc(0, 0, 30 + i * 3.1, -PI * 0.8 + i * 0.69, 0.12 + i * 0.33);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  ctx.translate(-x, 10 - y);
+  paint();
+  ctx.restore();
+}
+
+export function drawInFlight(paint) {
+  if (player.fallT) return fallingBody(paint);
+  if (player.jumpT) return springBody(paint);
+  if (player.landT) dust(player.x, player.y + 11, max(0, 1 - player.landT / 0.19), 12, false);
   const alt = player.alt || 0;
   if (!alt) {
     paint();
@@ -53,7 +144,7 @@ export function updateZoom(dt) {
     layer = layerOf(player.y),
     base = Math.max(0.8, Math.min(1.7, Number(frontSettings.cameraZoom) || 1)),
     area = pocketAt(player.x,player.y),
-    stance = area === 'maw' || area === 'verdant' ? .77 : area && (area!=='tide' || wreck(player)) ? .83 : 1,
+    stance = layer === 'deep' ? 1 - keepWeight(player)*.26 : area === 'maw' || area === 'verdant' ? .77 : area && (area!=='tide' || wreck(player)) ? .83 : 1,
     want = state.dead ? 1 : base * stance * (layer === 'sky' ? 0.72 : layer === 'deep' ? 1 - alt * 0.2 : 1 - alt * 0.3),
     // Always toward the target: a step with dt < 0 would push the zoom away, through zero, and a zoom near zero shows
     // so much of the world that drawing it takes minutes (core/loop.js keeps dt from going below zero too).

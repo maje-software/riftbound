@@ -14,6 +14,16 @@ const freePort = () => new Promise(r => { const s = net.createServer().listen(0,
 const RELAY_PORT = await freePort(), relayArgs = ['--relay', `ws://localhost:${RELAY_PORT}`];
 // Slowest first, so the last suite to start is a short one.
 const suites = [
+  ['Emberfall caves and dragon', 'tests/wyrm.mjs'],
+  ['Emberfall geared dragon playthrough', 'tests/vaelrath-play.mjs'],
+  ['Emberfall clock, scouting and ferry', 'tests/horizon.mjs'],
+  ['Emberfall cloaks and talent refunds', 'tests/wardrobe.mjs'],
+  ['Emberfall Warrior charge and effects', 'tests/onslaught.mjs'],
+  ['Emberfall jump and descent', 'tests/vault-leap.mjs'],
+  ['Emberfall underground pits and guest falls', 'tests/underpit.mjs'],
+  ['Emberfall travel during falls', 'tests/fall-travel.mjs'],
+  ['Emberfall world chart and fog', 'tests/atlas.mjs'],
+  ['Emberfall fortress, roads and brands', 'tests/blackwake.mjs'],
   ['Dungeon casts and recovery', 'tests/vault-motion.mjs'],
   ['Residents, travellers and companions', 'tests/residents-motion.mjs'],
   ['Raid and field attack animation', 'tests/field-motion.mjs'],
@@ -141,8 +151,8 @@ function run([name, file, extra = []]) {
 }
 // The network suites run once all the others are done. Each puts two to four whole games in browsers at once, and two of
 // them side by side (six game pages) put GitHub's 4-core machine so far behind that their timing checks failed: there,
-// and on any machine with fewer than 12 threads, they run one after another. A larger machine runs two at a time: they
-// are 18 of the 87 suites, and one after another they took 8.7 minutes of a 13.8 minute run.
+// and on any machine with fewer than 12 threads, they run one after another. A larger machine runs two at a time. Before
+// Emberfall, running the 18 network suites sequentially took 8.7 minutes of a 13.8 minute run across 87 suites.
 const online = ([name, , args]) => name.startsWith('network:') || args?.includes('--relay');
 const netJobs = Math.max(1, Number(process.env.TEST_NET_JOBS) || (os.cpus().length >= 12 ? 2 : 1));
 const pool = (list, width) => {

@@ -1,4 +1,5 @@
 // Atlas silhouettes use the same tunnel widths and island contours as movement.
+import { basinOutline, citadel, wards, watch, ways, lava } from '../world/citadel.js';
 import { halls, hallEdge, chasms, tunnels, belfries, LAKE, noteColors } from '../world/caves.js';
 import { islands, islandEdge, sailCourse, launchPad } from '../world/sky.js';
 import { player } from '../core/state.js';
@@ -93,6 +94,62 @@ export function realmChart(g, w, h, X, Y, s, layer, names) {
       );
   }
   if (deep) {
+    const cx = X(citadel.x),
+      cy = Y(citadel.y),
+      reach = s * 3430;
+    if (cx > -reach && cy > -reach && cx < w + reach && cy < h + reach) {
+      const plan = basinOutline().map(([dx, dy]) => [citadel.x + dx, citadel.y + dy]);
+      path(plan, '#cb8371', 2.6);
+      g.fillStyle = '#50313e';
+      g.fill();
+      for (const o of lava) {
+        g.fillStyle = '#eb6648';
+        g.beginPath();
+        g.ellipse(cx + s * o.x, cy + s * o.y, s * o.w, s * o.h, o.a, 0, Math.PI * 2);
+        g.fill();
+      }
+      for (const line of ways)
+        path(
+          line.map(([x, y]) => [x + citadel.x, y + citadel.y]),
+          '#c6a882',
+          Math.max(0.65, 50 * s),
+        );
+      if (s > 0.052) for (const [x, y] of watch) stone(x + citadel.x, y + citadel.y, 50, 50, '#191627');
+      const size = Math.max(9, Math.min(60, s * 490));
+      g.save();
+      g.translate(cx, cy);
+      g.scale(size, size);
+      g.beginPath();
+      g.moveTo(-1, 0.23);
+      for (const [x, y] of [
+        [-1, -0.65],
+        [-0.66, -0.31],
+        [-0.46, -0.94],
+        [-0.32, -0.56],
+        [0, -1.42],
+        [0.32, -0.56],
+        [0.46, -0.94],
+        [0.66, -0.31],
+        [1, -0.65],
+        [1, 0.23],
+      ])
+        g.lineTo(x, y);
+      g.closePath();
+      g.fillStyle = '#161327';
+      g.fill();
+      g.strokeStyle = '#ffb065';
+      g.lineWidth = 1.3 / size;
+      g.stroke();
+      g.fillStyle = progress().blackwake ? '#96faff' : '#ffb065';
+      g.fillRect(-0.11, -0.21, 0.22, 0.43);
+      g.restore();
+      note(citadel, citadel.name, '#ffc979', -Math.round(1.4 * size) - 7);
+      for (const q of wards) {
+        const done = progress().brands & q.bit;
+        stone(q.x, q.y, Math.max(3 / s, 91), Math.max(3 / s, 91), done ? '#443b52' : q.colour);
+        if (s > 0.039) note(q, q.name + (done ? ' ✓' : ''), done ? '#beb5bf' : q.colour);
+      }
+    }
     for (const q of chasms) stone(q.x, q.y, q.r, q.r, '#060c1d');
     for (const q of belfries)
       if (!q.play) stone(q.x, q.y, 53, 53, progress().resonators?.includes(q.note) ? '#625479' : noteColors[q.note]);

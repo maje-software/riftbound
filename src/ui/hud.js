@@ -1,4 +1,5 @@
 // The HUD, derived from state about 10 times a second.
+import { aerie, denAt } from '../world/aerie.js';
 import {prettyKey as flightKey} from './bindings.js';
 import { incomingShape } from '../combat/shapes.js';
 import { playSfx as alertSound } from '../audio/audio.js';
@@ -429,6 +430,12 @@ function updateFrontierHud() {
   if (depth(player.x, player.y) < 1) {
     document.getElementById('frontRegion').textContent = 'SHADOW WASTES · 60+';
     document.getElementById('frontEvent').textContent = 'Find three whispering stones and the buried throne';
+    return;
+  }
+  if (region === 'aerie') {
+    const room = denAt(player.x, player.y);
+    document.getElementById('frontRegion').textContent = room?.name.toUpperCase() || 'THE DEEP VENTS';
+    document.getElementById('frontEvent').textContent = aerie.text;
     return;
   }
   if (region === 'tide' && wreck(player)) {

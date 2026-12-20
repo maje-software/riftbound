@@ -274,7 +274,7 @@ See README.md for the current solo build and tests. Network development notes an
 ```
 npm run dev        # http://localhost:5173  (?seed=12345 fixed map · ?coop=2 bot ally · ?fly=1 fly at once, local only · ?mp=new host · ?lag=50)
 npm run relay      # needed for online play on your machine
-npm test           # everything (87 suites, about 14 minutes when the network ones run one at a time, as they do at the end on a machine with fewer than 12 threads); starts its own servers on free ports (npm test -- dungeon: only matching suites)
+npm test           # everything (97 suites, with the 18 network suites running last, one at a time on machines with fewer than 12 threads); starts its own servers on free ports (npm test -- dungeon: only matching suites)
 ```
 
 **Seeing it:** `node tests/look.mjs out.png edda --keys e` saves a picture at a person (or at `x y`); look at it after every change to looks.
@@ -445,3 +445,15 @@ Anything placed on the map must pass `landClear()` (`world/city.js`): not in wat
 * `world/day.js` keeps the campaign hour and duration. Solo and host advance only during live ticks. Save files and snapshots share a compact, range-checked pair. Use `hour()`, `sunlight()`, `isNight()` for local time. Changing a client's night contrast never changes encounter conditions.
 * In a dev or Lab build use **Options → Lab time** for a sunset or midnight preview. Options → Day length changes the host clock. Tests for campaign time and sleeping wildlife live in tests/day.mjs, with guest sync covered by tests/visitors.mjs.
 * Keep the moonlight pass before combat and markers. Draw terrain shadows from visible, depth-sorted sites. A new light source must be culled and share the frame budget. Place town extras away from interaction points.
+
+### Emberfall
+
+- `player/jump.js` handles takeoff and landing and `audio/descent.js` builds the cached fall sounds. The moving client detects unsupported landings. The host validates the fall and resolves fatal damage.
+- `player/onslaught.js` selects a reachable hostile and advances the Warrior. `render/firebrand.js`, `render/afterglow.js` and `render/omens.js` draw Charge, class casts and encounter effects. `render/cloaks.js` draws equipped cloth on the hero rig.
+- `world/citadel.js` defines the open Underroads basin. `world/brands.js` tracks individual shrine progress. `render/blackwake.js` and `render/ironwork.js` paint its floor and fortress.
+- `world/aerie.js` owns cave geometry. `encounters/wyrm.js` coordinates the trials and the dragon. `encounters/wyrm.draw.js`, `render/furnace.js` and `render/bellCaves.js` display the encounter, the arena and the caves.
+- `render/worldChart.js` joins the two shores with a separate coordinate transform per chart. `render/reliefInk.js` draws ridge relief. `render/voyage.js` runs the travelling player's local crossing after the authoritative transfer.
+- `ui/armillary.js` reads campaign time and routes screen-edge pointers into the scouting camera. `render/drift.js` keeps the weather on stable planes while the viewport changes.
+- Keep the host and guests on the same world revision (`emberfall-2`). Underroads shafts and open chasms share the landing check in `player/precipice.js`. Do not allow queued travel during a fall. Test with `tests/underpit.mjs` and `tests/fall-travel.mjs`.
+- Use `onBellFloor` for combat, encounter scaling and rewards. A hero must be entirely inside the painted ring. With the development server running, use `node tests/vaelrath-play.mjs http://localhost:5173/ --matrix` to run geared level-60 heroes of all six classes and a stationary control. The regular suite runs the Ranger case.
+- A moving Shift press starts a dash immediately. Stationary Shift can still modify the atlas controls. In solo play only the out-of-combat refund countdown advances in the paused talent panel. See `tests/vault-leap.mjs` and `tests/wardrobe.mjs`.

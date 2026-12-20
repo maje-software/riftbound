@@ -679,3 +679,22 @@ header+.tier:before{display:none}
 #deathRecap span{text-transform:capitalize;overflow-wrap:anywhere}
 #deathRecap b{color:#88dbcd;text-align:right}
 #deathRecap footer{margin-top:8px}
+
+/* The horizon travels with the zone heading. Keep the minimap's numeric clock in boss fights. */
+#frontHud .ephemeris{display:flex;justify-content:center;align-items:center;gap:7px;margin:0 auto -4px;height:22px;font:700 13px/1 var(--label);letter-spacing:.075em;color:#ffe1a5;pointer-events:none;text-transform:uppercase;text-shadow:0 1px 3px #000}
+.ephemeris canvas{position:absolute;top:4px;left:calc(50% - min(15vw,173px));width:60px;height:60px;filter:drop-shadow(0 2px 2px #000b)}
+#frontHud:has(.ephemeris) #frontRegion{display:inline-block;max-width:calc(100% - 94px)}
+#hud #scoutReturn{position:fixed;bottom:clamp(154px,21vh,205px);left:50%;transform:translateX(-50%);pointer-events:auto;width:auto;padding:8px 14px;font-size:13px;color:#ffdfa2;z-index:4}
+#scoutReturn[hidden]{display:none}
+@media(max-width:1150px){.ephemeris canvas{width:48px;height:48px;left:-4px;top:10px}#frontHud:has(.ephemeris) #frontRegion{max-width:calc(100% - 34px)}}
+
+/* Both shores of the atlas share this navigation strip. */
+#atlas .chartShores{position:absolute;display:flex;gap:4px;bottom:7px;right:8px}
+#atlas .chartShores button{position:static;font:700 12px Barlow,sans-serif;letter-spacing:.7px;padding:5px 10px;min-height:23px}
+#atlas .chartNotice{position:absolute;left:8px;bottom:7px;color:var(--gold);font:700 12px Barlow,sans-serif;letter-spacing:.8px;text-transform:uppercase;background:#06121bdb;pointer-events:none;padding:5px 9px}
+@media(max-width:620px){#atlas .chartNotice{bottom:auto;top:5px;font-size:10px}#atlas .chartShores button{font-size:10px;padding:4px 6px}}
+#seaPassage{position:fixed;inset:0;z-index:101;display:grid;place-items:center;background:#060c19;isolation:isolate;overflow:hidden}
+#seaPassage canvas{width:min(100vw,177.7778vh);height:auto;position:absolute;z-index:-1}
+#seaPassage div{position:absolute;top:max(4vh,calc(50vh - 25vw));text-align:center;text-shadow:0 2px 8px #120c26,0 0 22px #0008;color:#fff4c9;font:700 clamp(18px,3.2vw,45px)/1.4 var(--title)}
+#seaPassage small{display:block;font:700 clamp(11px,1.3vw,17px) var(--label);letter-spacing:.28em;color:#ffde98}
+#seaPassage button{position:absolute;bottom:5vh;right:4vw;padding:10px 22px}

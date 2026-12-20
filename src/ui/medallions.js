@@ -14,7 +14,7 @@ const seals = {
 };
 const cache = new Map();
 export function medallion(el, a, id) {
-  const key = [id, a.raceId, a.bodyId, a.styleCode, a.look?.head?.name, a.look?.shoulders?.name, a.look?.chest?.name].join('.');
+  const key = [id, a.raceId, a.bodyId, a.styleCode, a.look?.head?.name, a.look?.shoulders?.name, a.look?.cloak?.name, a.look?.chest?.name].join('.');
   if (!el || el.dataset.medal === key) return;
   el.dataset.medal = key;
   const canvas = stillCanvas(144, 144);

@@ -21,12 +21,17 @@ import { classOf } from './origins.js';
 import { combatPower, killXp, recoveryTime, statTotals } from './progress.js';
 import { talentGives } from './talents.js';
 import { killCounts } from '../quests/journey.js';
+import { dens, onBellFloor } from '../world/aerie.js';
 import { cows, enemies } from '../world/map.js';
+
+// Test the owner at impact too. A projectile, companion or lingering field can
+// reach into the arena while its player is still safe on the entrance stair.
+const inFight = (e, avatar) => e.kind !== 'hearthwyrm' || onBellFloor(dens[2], avatar);
 
 // A kill counts for the tasks and the god of everybody who is near. (Soldiers and elites: their own files do it.)
 function countKill(en) {
   for (const s of alivePlayers())
-    if (s === curSlot || Math.hypot(s.avatar.x - en.x, s.avatar.y - en.y) < 900)
+    if (inFight(en, s.avatar) && (s === curSlot || Math.hypot(s.avatar.x - en.x, s.avatar.y - en.y) < 900))
       asPlayer(s, () => {
         killCounts(en);
         pleases('kill');
@@ -53,7 +58,7 @@ export function defeatEnemy(en) {
   }
 }
 // Can a player's attack hit this enemy? Not when it is burrowed, nor a soldier who isn't their enemy.
-export const canHit = (e) => e.hp > 0 && !e.buried && !e.friend;
+export const canHit = (e) => e.hp > 0 && !e.buried && !e.friend && inFight(e, player);
 export function bladePose() {
   const swing = player.swordSwing / 0.24,
     progress = 1 - swing;
@@ -128,7 +133,7 @@ function aggroMobOnDamage(target) {
   }
 }
 export function dealSpellDamage(target, amount, skillIndex, source = skillIndex) {
-  if (target.buried || target.friend) return 0;
+  if (target.buried || target.friend || !inFight(target, player)) return 0;
   // Talents: more against held foes (stunned, slowed or frozen).
   if (target.stun > 0 || target.slow > 0) amount *= 1 + talentGives('stunned') / 100;
   const bonuses = statTotals();

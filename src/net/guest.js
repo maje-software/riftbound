@@ -36,6 +36,7 @@ import { worldRevision } from './joinSeed.js';
 import { seatKey, visitorKey } from './seat.js';
 import { GUEST_ACTIONS, HAZARD_LISTS, netBadge } from './replication.js';
 import { Interp } from './sync.js';
+import { jump } from '../player/jump.js';
 import { abilityMove, dash, tickPlayerTimers, updateLocalPlayer } from '../player/movement.js';
 import { advanceProjectile } from '../player/spells.js';
 import { cam } from '../render/canvas.js';
@@ -221,6 +222,7 @@ function netGuestApply(m) {
           s.avatar.x = s.hostX ?? s.avatar.x;
           s.avatar.y = s.hostY ?? s.avatar.y;
           s.avatar.alt = s.avatar.fallT = s.avatar.holdFly = s.avatar.airVX = s.avatar.airVY = 0;
+          s.avatar.jumpT = s.avatar.flipAt = s.avatar.landT = 0;
           s.avatar.landing = null;
           setSupport(s.avatar, s.hostSurface);
           via.length = 0;
@@ -350,6 +352,8 @@ function guestAction(a) {
     state.moveTarget = a.x == null ? null : { x: a.x, y: a.y };
     return;
   }
+  // Jump is a movement sample like wing flight. Only its dash follow-up spends resources on the host.
+  if (a.type === 'jump') return jump();
   if (!GUEST_ACTIONS.has(a.type)) return;
   if (a.type === 'dash' && blood.state !== 'summoning') dash(a.allowSkip !== false);
   if (['cast', 'attack', 'ultimate', 'signature', 'weapon', 'torch'].includes(a.type)) {
@@ -418,8 +422,8 @@ export function netGuestSend(dt) {
   NET.conn.send(
     {
       k: 'state',
-      x: trial ? a.x : +a.x.toFixed(1),
-      y: trial ? a.y : +a.y.toFixed(1),
+      x: trial || a.fallT ? a.x : +a.x.toFixed(1),
+      y: trial || a.fallT ? a.y : +a.y.toFixed(1),
       sid: a.surfaceId || undefined,
       via: via.length > 1 ? via.slice(0, -1) : undefined,
       face: +a.face.toFixed(3),
@@ -430,6 +434,10 @@ export function netGuestSend(dt) {
       ak: NET.snapN,
       al: +(a.alt || 0).toFixed(2),
       fl: !!a.flying,
+      jt: a.jumpT ? +a.jumpT.toFixed(3) : undefined,
+      jf: a.flipAt ? +a.flipAt.toFixed(3) : undefined,
+      jl: a.landT ? +a.landT.toFixed(3) : undefined,
+      ds: a.dash > 0 ? +a.dash.toFixed(3) : undefined,
       ft: a.fallT ? +a.fallT.toFixed(3) : undefined,
       bank: a.alt ? +(a.bank||0).toFixed(2) : undefined,
       hold: !!input.holdAttack,

@@ -1,5 +1,8 @@
 // Wing flight stays on the current layer. A separate sustained climb crosses the cloud deck.
-import { riskyDeck } from '../world/faults.js';
+import { riskyDeck, fragileGap } from '../world/faults.js';
+import { jumpHeight } from '../world/air.js';
+import { inChasm } from '../world/chasms.js';
+import { slip } from './precipice.js';
 import {spanAt} from '../world/spans.js';
 import {onPeak} from '../world/relief.js';
 import {dismount} from './mounts.js';
@@ -18,7 +21,7 @@ import { collides } from '../world/collision.js';
 import { clampY, groundY, layerOf } from '../world/layers.js';
 
 export const FLIGHT = {
-  holdFor: 0.26, // a short press is still a dash
+  holdFor: 0.26, // a short press jumps and the wings unfold just before the apex
   climb: 2.2, // seconds from the ground to the clouds
   sink: 1.5,
   speed: 540,
@@ -91,7 +94,7 @@ export function updateFlight(dt, mx, my) {
   const grounded = held && (isTrial(player.x,player.y,player.r)||(!was&&!!spanAt(player.x,player.y)));
   if (grounded && player.holdFly >= FLIGHT.holdFor && player.holdFly - dt < FLIGHT.holdFor && canFly())
     toast('CROSS ON FOOT · TAKE OFF BEYOND THE ARCH');
-  const up = held && !grounded && canFly() && (was > 0 || (player.holdFly > FLIGHT.holdFor && !(player.slowFor > 0)));
+  const up = held && !player.flipAt && !grounded && canFly() && (was > 0 || (player.holdFly > FLIGHT.holdFor && !(player.slowFor > 0)));
   player.flying = up;
   player.climbing=!!(up && ascend && layerOf(player.y)==='ground' && !encounterActive());
   const layer = layerOf(player.y);
@@ -104,11 +107,18 @@ export function updateFlight(dt, mx, my) {
   if (!was) {
     if(player.mount || player.mounting)dismount();
     player.airVX=player.airVY=player.bank=0;
+    if (player.jumpT) {
+      // Transfer the same height into flight coordinates, avoiding a downward snap on takeoff.
+      const h = jumpHeight(player);
+      player.alt = h >= 41.2 ? (h - 16) / 126 : h / 206;
+      player.jumpT = player.flipAt = 0;
+    }
     gameSfx('wind');
     player.dash = 0;
   }
+  const start = player.alt || 0;
   player.alt =
-    up && was < roof ? Math.min(roof, was + dt / (ascend ? FLIGHT.climb : 1.35)) : up && was <= roof ? was : Math.max(0, was - dt / FLIGHT.sink);
+    up && start < roof ? Math.min(roof, start + dt / (ascend ? FLIGHT.climb : 1.35)) : up && start <= roof ? start : Math.max(0, start - dt / FLIGHT.sink);
 
   // Ease into turns and bank into the change in heading. Letting go brakes towards a hover.
   const steering = mx || my,
@@ -121,6 +131,10 @@ export function updateFlight(dt, mx, my) {
   let dx=player.airVX=vx+(mx-vx)*ease,
       dy=player.airVY=vy+(my-vy)*ease;
   if (!up && !player.alt) dx=dy=0;
+  if (player.alt <= 0.06 && !up && (inChasm(player.x, player.y) || fragileGap(player.x, player.y, state.time))) {
+    slip(player.x, player.y, true);
+    return true;
+  }
   if (player.alt <= 0.06 && !up && (layer !== 'sky' || player.landing) && (spanAt(player.x,player.y)||riskyDeck(player.x,player.y,state.time)||collides(player.x, player.y, player.r))) {
     // Nowhere to stand here: drift to the nearest spot.
     player.alt = 0.06;

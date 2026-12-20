@@ -67,7 +67,7 @@ async function solo(seed) {
     out.lostMobs = P.enemies.filter(e => e.y > SKY - 1000 && D.collides(e.homeX, e.homeY, 12)).length;
     out.chests = P.chests.filter(c => c.legacyId >= 1000).length; out.badChests = P.chests.filter(c => c.legacyId >= 1000 && [0, 1, 2, 3].every(k => D.collides(c.x + Math.cos(k * 1.57) * 34, c.y + Math.sin(k * 1.57) * 34, 14))).length;
 
-    // Without the Ancient One's gift, space is only a dash.
+    // Without the Ancient One's gift, holding jump must not grant wing flight.
     put(home.x, home.y); D.keys({ ' ': true }); D.step(dt, 60); out.locked = !me.alt; D.keys({});
     prog.skyborne = true; me.max = me.hp = 1e5; P.enemies.length = 0;
     // Up, with attacks switched off; down again when space is released.
@@ -128,6 +128,9 @@ async function online() {
   await wait(500);
   await host.evaluate(() => { for (const s of window.__riftboundDebug.peek().slots) { s.progress.skyborne = true; s.avatar.hp = s.avatar.max = 1e5; } });
   await wait(500);
+  await guest.keyboard.press('Space');
+  await host.waitForFunction(() => __riftboundDebug.peek().slots[1].avatar.jumpT > 0, { timeout: 6000 });
+  await host.waitForFunction(() => !__riftboundDebug.peek().slots[1].avatar.jumpT, { timeout: 6000 });
   // The guest flies up; the host sees it rise through the clouds and stay there.
   await guest.evaluate(() => { const keys = { '6': true, d: true }; window.__fly = setInterval(() => window.__riftboundDebug.keys(keys), 50); });
   let rose = 0, up = null;

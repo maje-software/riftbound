@@ -9,7 +9,7 @@ import { clamp, hash2 } from '../core/math.js';
 import { player, state } from '../core/state.js';
 import { progress } from '../player/progress.js';
 import { drawCombat, drawParty, drawTradersAndChests } from './actors.js';
-import { H, W, cam, ctx } from './canvas.js';
+import { H, W, cam, ctx, zoom } from './canvas.js';
 import { drawPerson } from './people.js';
 import { cameraImpact, shake } from './effects.js';
 import { terrainCanvas } from './ground.js';
@@ -20,9 +20,7 @@ import { waypoints } from '../world/waypoints.js';
 import { forEachFlock } from './wilds.js';
 
 const inView = (x, y, pad = 80) => x + pad >= cam.x && x - pad <= cam.x + W && y + pad >= cam.y && y - pad <= cam.y + H;
-// A position that drifts and wraps around the screen. depth: 1 moves with the world, less = farther below.
-const wrap = (v, size, camera, depth) => ((((v - camera * depth) % size) + size) % size) - 400;
-
+import { field } from './drift.js';
 let clouds = null;
 function makeClouds() {
   return [0, 1, 2].map((n) => {
@@ -52,13 +50,12 @@ function makeClouds() {
 function cloudLayer(count, depth, size, alpha, speed, seed) {
   clouds ??= makeClouds();
   ctx.globalAlpha = alpha;
-  const w = W + 1300,
-    h = H + 1000;
   for (let i = 0; i < count; i++) {
-    const s = size * (0.7 + hash2(i, seed) * 0.7),
-      x = cam.x + wrap(hash2(i, seed + 1) * w + state.time * speed * (0.7 + hash2(i, seed + 2) * 0.6), w, cam.x, depth) - 200,
-      y = cam.y + wrap(hash2(i, seed + 3) * h, h, cam.y, depth) - 100;
-    ctx.drawImage(clouds[i % 3], x, y, 640 * s, 360 * s);
+    const s = size * (0.7 + hash2(i, seed) * 0.7);
+    const x = hash2(i, seed + 1) * 2910 + state.time * speed * (0.7 + hash2(i, seed + 2) * 0.6);
+    field(x, hash2(i, seed + 3) * 1890, depth, 2910, 1890, 320 * s, 180 * s, (a, b) => {
+      ctx.drawImage(clouds[i % 3], cam.x + a - 320 * s, cam.y + b - 180 * s, 640 * s, 360 * s);
+    });
   }
   ctx.globalAlpha = 1;
 }
@@ -503,24 +500,32 @@ export function drawSkyScene() {
 
 // ---- Through the clouds -----------------------------------------------------------------------------------
 let veil = 0,
-  lastLayer = 'ground';
+  lastLayer = 'ground',
+  veilTime = 0;
 // White-out while passing through the clouds, on the ground side and on the sky side.
 export function drawCloudVeil() {
   const layer = layerOf(player.y),
     high = player.climbing && layer === 'ground' ? clamp(((player.alt || 0) - 0.62) / 0.38, 0, 1) : 0;
-  if (layer !== lastLayer && (layer === 'sky' || lastLayer === 'sky')) veil = 1;
+  const now = performance.now(),
+    crossed = layer !== lastLayer && (layer === 'sky' || lastLayer === 'sky');
   lastLayer = layer;
-  veil = Math.max(high, veil - 0.028);
+  // The crossing is a screen overlay. Leave it at the same screen scale while wing flight zooms the world.
+  // Use seconds so a slow frame during a layer change cannot leave the player in white fog for several seconds.
+  veil = crossed ? 1 : Math.max(high, veil - Math.max(0, now - veilTime) / 520);
+  veilTime = now;
   if (veil < 0.02) return;
   clouds ??= makeClouds();
+  ctx.save();
+  ctx.scale(1 / zoom, 1 / zoom);
   ctx.globalAlpha = Math.min(1, veil * 1.2);
   for (let i = 0; i < 10; i++) {
     const s = 1.6 + hash2(i, 91) * 1.4 + veil,
-      x = hash2(i, 92) * W * 1.2 - 420 * s + Math.sin(state.time + i) * 30;
-    ctx.drawImage(clouds[i % 3], x, hash2(i, 93) * H * 1.2 - 220 * s, 640 * s, 360 * s);
+      x = hash2(i, 92) * innerWidth * 1.2 - 420 * s + Math.sin(state.time + i) * 30;
+    ctx.drawImage(clouds[i % 3], x, hash2(i, 93) * innerHeight * 1.2 - 220 * s, 640 * s, 360 * s);
   }
   ctx.globalAlpha = veil * veil * 0.85;
   ctx.fillStyle = '#f1f7ff';
-  ctx.fillRect(0, 0, W, H);
+  ctx.fillRect(0, 0, innerWidth, innerHeight);
+  ctx.restore();
   ctx.globalAlpha = 1;
 }

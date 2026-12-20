@@ -1,6 +1,6 @@
 // Mainland and island fractures. Movement, approaches, the atlas and both banks use the same irregular outline.
 import { clamp, terrainHash, segmentHitsCircle } from '../core/math.js';
-import { OVERWORLD_WIDTH } from '../core/constants.js';
+import { DEEP, OVERWORLD_WIDTH } from '../core/constants.js';
 
 // x, y, horizontal and vertical reach, suspension crossing. Sites are surveyed away from the roads, towns and caves.
 // Geometry is independent of the campaign seed, like mountain passes. A new character sees the same crossings.
@@ -308,6 +308,15 @@ function over(c, x, y, r) {
   }
   return false;
 }
+// The Underroads register their round shafts here during setup. Keep this registry
+// separate from the surface mesh and use the same lip for movement, falls and network validation.
+export const cavePits = [];
+export function cavePitAt(x, y, padding = 0) {
+  if (y < DEEP) return;
+  for (const pit of cavePits) {
+    if ((x - pit.x) ** 2 + (y - pit.y) ** 2 < (pit.r + padding) ** 2) return pit;
+  }
+}
 // Only walking checks let a traveller use the bridge. Keep all props away from its landings.
 export function nearChasm(x, y, r = 0) {
   const found = r > 380 ? chasms : grid.get(key(x, y));
@@ -319,6 +328,7 @@ export function nearChasm(x, y, r = 0) {
   return false;
 }
 export function inChasm(x, y, r = 0) {
+  if (y >= DEEP) return !!cavePitAt(x, y, r * 0.5);
   const found = r > 512 ? chasms : grid.get(key(x, y));
   if (found)
     for (const c of found) {

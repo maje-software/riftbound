@@ -8,7 +8,7 @@ import { didDeed } from '../quests/journey.js';
 import { player, slots, asPlayer } from '../core/state.js';
 import { nearestAlive } from '../core/party.js';
 import { pocketAt } from '../core/constants.js';
-import { toast, burst, gameSfx, uiChanged } from '../core/events.js';
+import { emit, toast, burst, gameSfx, uiChanged } from '../core/events.js';
 import { enemies } from '../world/map.js';
 import { port, dock, gate, land, shrines, rooms, vaults, stairs, sea as s, tideWall } from '../world/tide.js';
 import { dungeonTeleport } from './dungeon.js';
@@ -39,6 +39,7 @@ function travel(h, msg) {
   dismount();
   player.alt = 0;
   dungeonTeleport(h.x, h.y);
+  if (h === port || h === dock) emit({ type: 'passage', westbound: h === dock });
   toast(msg);
 }
 const beacon = () => shrines.findIndex((h) => distance(h) < 108);

@@ -102,13 +102,17 @@ await wait(400);
 await startCampaign(page);
 await wait(900);
 await page.mouse.click(640 - 115, 400 + 70, { button: 'right' });
-await wait(1200);
+// Under load several seconds can pass while the engine has simulated just a few frames.
+await page.waitForFunction(() => {
+  const { player, merchant } = window.__riftboundDebug.peek();
+  return Math.hypot(player.x - merchant.x, player.y - merchant.y) < 76;
+}, { timeout: 9000 });
 await page.keyboard.press('e');
-await wait(300);
+await page.waitForSelector('#merchantPanel', { visible: true, timeout: 5000 });
 check((await display('merchantPanel')) !== 'none', 'shop opens with E next to Vesper');
 await shot('2-shop');
 await page.keyboard.press('Escape');
-await wait(300);
+await page.waitForSelector('#merchantPanel', { hidden: true, timeout: 5000 });
 check((await display('merchantPanel')) === 'none', 'shop closes with Escape');
 
 // 4. Only deliberate interaction at the distant altar should start the encounter.

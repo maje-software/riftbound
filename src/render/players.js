@@ -1,4 +1,5 @@
 // Player models, teammate overlays, rings.
+import { liftOf } from '../world/air.js';
 import { wingSigil } from '../player/appearance.js';
 import { DEATH_DURATION, DOWNED_DURATION, REVIVE_RANGE, REVIVE_TIME } from '../core/constants.js';
 import { clamp } from '../core/math.js';
@@ -7,6 +8,7 @@ import { bladePose } from '../player/combat.js';
 import { frontSettings } from '../ui/frontierPanel.js';
 import { CLASS_DEFS, classOf } from '../player/origins.js';
 import { ctx } from './canvas.js';
+import { spellWake } from './afterglow.js';
 import { castPose } from './performance.js';
 import { paintHero } from './hero.js';
 import { glow, shade } from './landscape.js';
@@ -31,7 +33,7 @@ export function drawOrigin() {
   const fall = clamp((death - 0.08) / 0.35, 0, 1);
   ctx.save();
   ctx.translate(a.x, a.y);
-  if (!a.alt && !a.mount && !a.fallT) {
+  if (!a.alt && !a.mount && !a.fallT && !a.jumpT) {
     shade(0, 14, 28, 10);
     if (!death && curSlot === localSlot) {
       ctx.beginPath();
@@ -83,7 +85,9 @@ export function drawOrigin() {
     (a.stealthUntil > t ? 0.38 : 1);
   const sigil = a.wingSigil ?? wingSigil(curSlot.progress);
   const wings = frontSettings.wings ? sigil | (a.alt > 0 ? 1 : 0) : 0;
-  paintHero(ctx, a, t, bladePose().angle, state.dead, castPose(a, t), wings, frontSettings.quality === 'low');
+  const act = castPose(a,t);
+  if (!state.dead) spellWake(ctx, a, act, frontSettings.quality === 'low');
+  paintHero(ctx, a, t, bladePose().angle, state.dead, act, wings, frontSettings.quality === 'low');
   ctx.restore();
   if (death > 0) {
     ctx.globalAlpha = 1 - death;
@@ -482,7 +486,9 @@ export function drawSamurai() {
 // Runs as the given player (asPlayer), in world coordinates.
 export function drawPlayerOverlay(s) {
   const a = s.avatar;
+  if (a.fallT) return;
   ctx.save();
+  ctx.translate(0, -liftOf(a));
   ctx.textAlign = 'center';
   ctx.font = 'bold 11px system-ui';
   if (s !== localSlot) {
@@ -517,6 +523,7 @@ export function drawPlayerOverlay(s) {
 }
 export function drawPlayerRing(s) {
   const a = s.avatar;
+  if (a.fallT) return;
   ctx.save();
   ctx.strokeStyle = s.color;
   ctx.globalAlpha = 0.75;

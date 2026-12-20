@@ -1,0 +1,485 @@
+// The three bell caves. Host owns the schedule and quest rewards, peers resolve the animated marks against their own feet.
+import { slots, asPlayer, player } from '../core/state.js';
+import { forEachHittable } from '../core/party.js';
+import { burst, gameSfx, shakeAtLeast, toast, uiChanged } from '../core/events.js';
+import { spawnHazard } from '../combat/hazards.js';
+import { hurtPlayer } from '../player/damage.js';
+import { grantPattern } from '../items/gear.js';
+import { grantCurrency } from '../items/loot.js';
+import { gainXp, progress } from '../player/progress.js';
+import { dismount } from '../player/mounts.js';
+import { enemies } from '../world/map.js';
+import { aerie as w, dens, denAt, onBellFloor, shelter, rune, gap } from '../world/aerie.js';
+import { collides } from '../world/collision.js';
+import { nearChasm } from '../world/chasms.js';
+import { waypoints } from '../world/waypoints.js';
+import { people } from '../quests/people.js';
+import { ahead, watchPlayers } from './predict.js';
+import { dungeonTeleport } from './dungeon.js';
+import { encounterActive, fightBusyToast } from './rules.js';
+
+const { abs, cos, sin, atan2, hypot, min, max, PI } = Math;
+const den = dens[2],
+  roarAt = 176;
+const name = 'Vaelrath, the Last Furnace';
+const current = (a = player) => denAt(a.x, a.y);
+const distance = (p, q = player) => hypot(p.x - q.x, p.y - q.y);
+const owns = (e) => e.kind === 'hearthwyrm';
+const active = () => enemies.find((e) => owns(e) && e.hp > 0);
+const member = (s) => current(s.avatar)?.index === w.den && !s.sim.dead;
+const party = () => slots.filter(member);
+const group = (fn) => {
+  for (const s of party()) asPlayer(s, fn);
+};
+const nearDoor = () => dens.find((d) => distance(d.gate) < 104);
+const records = ['greenbell', 'bluebell', 'vaelrath'];
+const places = ['forest', 'pale', 'abyss'];
+
+// Select level approaches close to existing arrival points without consuming the world random stream.
+export function setupDens() {
+  for (const d of dens) {
+    const origin = waypoints.find((p) => p.id === places[d.index]) || d.gate;
+    for (let i = 0; i < 112; i++) {
+      const a = -0.64 + i * 2.39996,
+        r = 480 + (i % 7) * 44;
+      const q = { x: Math.round(origin.x + cos(a) * r), y: Math.round(origin.y + sin(a) * r) };
+      if (collides(q.x, q.y, i < 65 ? 89 : 46) || collides(q.x, q.y + 68, 40) || nearChasm(q.x, q.y, 148)) continue;
+      if (people.some((p) => distance(p, q) < 265)) continue;
+      Object.assign(d.gate, q);
+      break;
+    }
+  }
+}
+function reset() {
+  Object.assign(w, { mode: 'idle', den: -1, text: '', total: 0, clock: 0, count: 0, step: 0, phase: 0 });
+  w.marks.length = 0;
+  for (let i = enemies.length - 1; i >= 0; i--) if (owns(enemies[i])) enemies.splice(i, 1);
+}
+function hint() {
+  const d = current();
+  if (!d) {
+    const site = nearDoor();
+    if (!site) return '';
+    return 'E · ' + site.name.toUpperCase() + (site.index === 2 ? ' · MYTHIC DRAGON' : ' · BELL TRIAL');
+  }
+  if (distance(d.start) < 89 || (w.mode === 'clear' && distance(d) < 114)) return 'E · RETURN TO SURFACE';
+  return '';
+}
+function start() {
+  const d = current();
+  if (!d) {
+    const site = nearDoor();
+    if (!site) return;
+    if (encounterActive('wyrm') || (w.mode !== 'idle' && w.den !== site.index)) return fightBusyToast();
+    if (w.mode === 'clear' || w.mode === 'dead') return toast('THE CAVE REOPENS WHEN THE PARTY LEAVES');
+    if (w.mode === 'idle') {
+      Object.assign(w, {
+        den: site.index,
+        mode: 'ready',
+        text: site.index === 2 ? 'Approach the coiled dragon · 176s to fury' : 'Touch the bright bell, then follow the light',
+      });
+    }
+    dismount();
+    player.flying = false;
+    player.alt = 0;
+    dungeonTeleport(site.start.x, site.start.y);
+    toast(site.name.toUpperCase() + (site.index === 2 ? ' · NO MERCY' : ' · THREE BELLS'));
+    return;
+  }
+  if (!hint()) return;
+  dungeonTeleport(d.gate.x, d.gate.y + 62);
+  if (!slots.some((s) => current(s.avatar))) reset();
+}
+function reward(d) {
+  const id = records[d.index],
+    major = d === den;
+  w.mode = 'clear';
+  w.text = 'Cave cleared · Return at the centre or south stair';
+  w.marks.length = 0;
+  gameSfx('victory');
+  burst(d.x, d.y, d.colour, 46);
+  group(() => {
+    if (!onBellFloor(d, player)) return;
+    const first = !progress().bosses.includes(id);
+    grantCurrency('coin', major ? 96 : first ? 14 : 2);
+    if (first) {
+      gainXp(major ? 140 : 18);
+      progress().bosses.push(id);
+      const prize = [
+        {
+          equipSlot: 'ring',
+          name: 'Malachite Coil',
+          icon: '◌',
+          stats: { haste: 4, leech: 3 },
+          lore: 'The spring of a bronze bell, still in tension.',
+        },
+        {
+          equipSlot: 'trinket',
+          name: 'Frozen Clapper',
+          icon: '◆',
+          stats: { vitality: 20, reduction: 3 },
+          lore: 'Only the sound of cracking ice can move it.',
+        },
+        {
+          equipSlot: 'cloak',
+          name: 'Wyrmheart Mantle',
+          icon: '▲',
+          stats: { damage: 9, haste: 8, crit: 7, reduction: 5, vitality: 34 },
+          lore: 'One last beat of the furnace, woven into every scale.',
+        },
+      ][d.index];
+      grantPattern(prize, major ? 'Legendary' : 'Rare');
+      toast((major ? 'LEGENDARY' : 'RARE') + ' · ' + prize.name.toUpperCase());
+    } else toast('CAVE CLEARED · ' + (major ? 96 : 2) + ' GOLD');
+    uiChanged('bag');
+    uiChanged('frontRefresh');
+  });
+}
+function kill(e) {
+  Object.assign(w, { mode: 'dead', clock: 2.15, text: 'The last furnace falls', deathX: e.x, deathY: e.y, deathFace: e.face });
+  w.marks.length = 0;
+  gameSfx('wyrmDeath');
+  // Hand out the spoils before anyone can port, disconnect or exit during the last wingbeat.
+  reward(den);
+  w.mode = 'dead';
+  w.text = 'The last furnace falls';
+}
+function mark(type, p, wait, r, dmg, a = 0, wide = 0, life = 0.32) {
+  w.marks.push(spawnHazard({ type, x: p.x, y: p.y, r, dmg, a, wide, wait, age: 0, life, hit: false }));
+}
+function angle(from, to) {
+  return atan2(to.y - from.y, to.x - from.x);
+}
+export function scorched(h, p) {
+  const d = distance(h, p);
+  if (h.type === 'sanctum') {
+    for (let i = 0; i < 3; i++) if (distance(p, shelter(h, h.a, i)) < h.r) return false;
+    return true;
+  }
+  if (h.type === 'meteor' || h.type === 'plunge') return d < h.r + 6;
+  if (h.type === 'tail') return d > h.wide && d < h.r;
+  const theta = angle(h, p) - h.a;
+  if (h.type === 'wave') return d > h.r && !gap(theta, h.wide);
+  if (h.type === 'fan') return d < h.r && cos(theta) > cos(h.wide);
+  if (h.type === 'cross') return abs(sin(theta) * d) < h.r || abs(cos(theta) * d) < h.r;
+  if (h.type === 'wheel') {
+    for (let i = 0; i < 3; i++) if (abs(sin(theta - (PI * i) / 3) * d) < h.r) return true;
+  }
+  return false;
+}
+function tick(dt) {
+  const d = dens[w.den];
+  if (!d) return;
+  for (let i = w.marks.length - 1; i >= 0; i--) {
+    const h = w.marks[i],
+      prev = h.age - h.wait;
+    h.age += dt;
+    const age = h.age - h.wait,
+      wave = h.type === 'wave';
+    if (age >= 0 && !h.hit) {
+      if (prev < 0) {
+        gameSfx(h.type === 'fan' ? 'wyrmFire' : h.type === 'sanctum' ? 'deepFreeze' : wave ? 'wind' : 'slam');
+        if (h.type === 'sanctum' || h.type === 'plunge') shakeAtLeast(6);
+        if (h.type === 'fan') {
+          const e = active();
+          if (e) e.recoil = 0.56;
+        }
+      }
+      forEachHittable(() => {
+        if (player.inv > 0 || !onBellFloor(d, player) || !scorched(h, player)) return;
+        // An expanding wave only hurts on contact with its rim. Once it passes, closing in is safe.
+        if (wave && abs(distance(h) - h.r - age * 360) > 23) return;
+        const percent = (h.dmg / 100) * (w.total > roarAt && d === den ? 2.8 : 1);
+        const labels = {
+          fan: 'CINDER BREATH',
+          wave: 'ASH TIDE',
+          cross: 'FAULT LINES',
+          wheel: 'SUNDER',
+          meteor: 'FALLING COAL',
+          sanctum: 'WHITE HEAT',
+          tail: 'TAIL SCYTHE',
+          plunge: 'CRATER',
+        };
+        hurtPlayer(Math.ceil(player.max * percent), 0.43, 5, labels[h.type]);
+      });
+      if (!wave) h.hit = true;
+    }
+    if (age > h.life) w.marks.splice(i, 1);
+  }
+}
+function bells(d, dt) {
+  const ring = rune(d, w.step);
+  w.clock -= dt;
+  if (party().some((s) => distance(ring, s.avatar) < 44)) {
+    gameSfx('loot');
+    burst(ring.x, ring.y, d.colour, 12);
+    if (++w.step === 3) return reward(d);
+    w.text = 'Bell ' + (w.step + 1) + ' / 3 · Touch the bright rune';
+    w.clock = 0;
+  }
+  if (w.clock > 0) return;
+  const target = party().find((s) => onBellFloor(d, s.avatar));
+  if (!target) return;
+  const a = angle(d, target.avatar);
+  if (!d.index) mark('cross', d, 1.25, 36, 34, a);
+  else mark('wave', d, 0.7, 35, 35, a + 0.52, 0.43, 1.18);
+  mark('meteor', ahead(target.avatar, 0.2, d), 1.36, 62, 25);
+  w.clock = 2.28;
+}
+function fighterCount() {
+  return party().filter((s) => onBellFloor(den, s.avatar));
+}
+// Late-game damage grows faster than base HP. Armour limits burst and the associated
+// lifesteal. A healer-only party has lower sustained damage and faces thinner scales.
+function strength(team) {
+  const level = Math.max(1, ...team.map((s) => s.avatar.level));
+  const hp = Math.round((3900 + min(78, level - 1) * 752) * (1 + 0.74 * max(0, team.length - 1)));
+  const support = team.every((s) => s.avatar.classId === 'hemomancer');
+  const armour = Math.sqrt(min(69, max(0, level - 10))) * (support ? 0.35 : 0.96);
+  return { hp, takes: 1 / (1 + armour) };
+}
+function awaken() {
+  const { hp, takes } = strength(fighterCount());
+  w.mode = 'hunt';
+  w.phase = 1;
+  w.text = 'Move off the breath line';
+  enemies.push({
+    kind: 'hearthwyrm',
+    takes,
+    x: den.x,
+    y: den.y - 28,
+    r: 65,
+    hp,
+    max: hp,
+    boss: true,
+    dungeonBoss: true,
+    ai: { state: 'combat' },
+    anim: 0,
+    face: PI / 2,
+    hit: 0,
+    slow: 0,
+    clock: 1.81,
+    wind: 1.8,
+    cast: 'wake',
+    pace: 1.8,
+    recoil: 0,
+    targetX: den.x,
+    targetY: den.y - 28,
+  });
+  gameSfx('wyrmRoar');
+  group(() => toast('VAELRATH · RED IS DEATH · MINT IS SHELTER'));
+}
+function tell(e, cast, text, duration, recover) {
+  w.text = text;
+  Object.assign(e, { cast, wind: duration, pace: duration, clock: duration + recover, recoil: 0 });
+  gameSfx(cast === 'plunge' || cast === 'sanctum' ? 'wyrmRoar' : 'warning');
+}
+function wave(e, a, wait, half) {
+  mark('wave', e, wait, 35, 56, a, half, 2.93);
+}
+function ashfall(team, hard) {
+  for (const s of team) {
+    const p = s.avatar;
+    for (let i = 0; i < (hard ? 3 : 2); i++) mark('meteor', ahead(p, 0.08 + i * 0.29, den), 0.95 + i * 0.52, hard ? 99 : 80, 51);
+  }
+}
+const cycle = [
+  ['breath', 'tail', 'ashfall', 'wave', 'plunge'],
+  ['plunge', 'scissor', 'breath', 'sanctum', 'wave', 'ashfall'],
+  ['wave', 'breath', 'plunge', 'wheel', 'sanctum', 'tail', 'ashfall', 'scissor'],
+];
+function plan(e, target, team, shift) {
+  const hard = w.phase >= 2,
+    last = w.phase === 3;
+  const lead = ahead(target, 0.33, den);
+  const a = angle(e, lead),
+    sign = w.count % 2 === 0 ? 1 : -1;
+  e.face = a;
+  const pattern = cycle[w.phase - 1],
+    move = shift ? 'sanctum' : pattern[w.count++ % pattern.length];
+  const recovery = last ? 0.59 : hard ? 0.86 : 1.03;
+  if (move === 'sanctum') {
+    // All three shelters lie on the same orbit. One is always reachable from the fighter we targeted.
+    const axis = angle(den, target) + 0.36 * sign;
+    tell(e, move, 'White heat · Enter a mint ward', 2.43, 1.24);
+    mark('sanctum', den, 2.43, last ? 56 : 73, 137, axis);
+  } else if (move === 'breath') {
+    tell(
+      e,
+      move,
+      last ? 'Three breaths · Circle the jaws' : hard ? 'Twin breaths · Keep circling' : 'Breath · Step past the jaws',
+      1.31,
+      recovery + (hard ? 0.66 : 0) + (last ? 0.62 : 0),
+    );
+    for (let j = 0; j < w.phase; j++) mark('fan', e, 1.31 + j * 0.64, 1060, 78, a + j * sign * 0.91, 0.56, 0.46);
+  } else if (move === 'tail') {
+    tell(e, move, 'Tail · Stand under the chest or run out', 1.25, recovery);
+    mark('tail', e, 1.25, 348, 63, 0, 99);
+    if (last) mark('meteor', lead, 1.86, 88, 54);
+  } else if (move === 'ashfall') {
+    tell(e, move, 'Ashfall · Keep moving', 1.25, 1.12);
+    ashfall(team, hard);
+    if (last) mark('cross', den, 2.14, 29, 54, angle(den, lead) + 0.5);
+  } else if (move === 'wave') {
+    const dir = a + 0.44 * sign;
+    tell(e, move, hard ? 'Two tides · Follow the mint gaps' : 'Ash tide · Follow a mint gap', 1.03, hard ? 2.56 : 1.85);
+    wave(e, dir, 1.03, hard ? 0.38 : 0.51);
+    if (hard) wave(e, dir - 0.88 * sign, 2.46, last ? 0.32 : 0.38);
+  } else if (move === 'plunge') {
+    const aim = ahead(target, 0.58, den),
+      u = angle(den, aim),
+      r = min(318, distance(aim, den));
+    e.targetX = den.x + cos(u) * r;
+    e.targetY = den.y + sin(u) * r;
+    e.originX = e.x;
+    e.originY = e.y;
+    tell(e, move, 'Skyfall · Clear the crater', 1.57, 1.11);
+    mark('plunge', { x: e.targetX, y: e.targetY }, 1.57, 171, 94);
+    if (hard) mark('cross', { x: e.targetX, y: e.targetY }, 2.41, 37, 69, a + 0.71);
+  } else if (move === 'scissor') {
+    tell(e, move, 'Rift · Dodge both crosses', 1.37, 1.54);
+    mark('cross', den, 1.37, 42, 68, angle(den, lead));
+    mark('cross', den, 2.45, 37, 68, angle(den, lead) + PI / 4);
+    if (last) mark('meteor', e, 1.25, 110, 51);
+  } else {
+    tell(e, move, 'Sunder · Find a lane, watch the ground', 1.6, 1.16);
+    mark('wheel', den, 1.6, 33, 80, angle(den, lead));
+    ashfall(team, false);
+  }
+}
+function act(e, dt) {
+  const team = fighterCount();
+  if (!team.length) return;
+  // A fighter leaving the circle cannot weaken the boss for everyone else.
+  const { hp, takes } = strength(team);
+  e.takes = min(e.takes, takes);
+  if (hp > e.max) {
+    e.hp = (e.hp / e.max) * hp;
+    e.max = hp;
+  }
+  w.total += dt;
+  if (w.total >= roarAt && w.total - dt < roarAt) group(() => toast('FURNACE UNBOUND · LETHAL HEAT'));
+  e.anim += dt;
+  e.slow = max(0, e.slow - dt);
+  e.hit = max(0, e.hit - dt);
+  const target = team.reduce((p, s) => (distance(e, p) < distance(e, s.avatar) ? p : s.avatar), team[0].avatar);
+  e.wind = max(0, e.wind - dt);
+  e.clock -= dt;
+  e.recoil = max(0, e.recoil - dt);
+  if (e.cast === 'plunge' && e.wind > 0) {
+    const t = min(1, max(0, (1 - e.wind / e.pace - 0.18) / 0.75));
+    e.buried = t > 0 && t < 1;
+    e.x = e.originX + (e.targetX - e.originX) * t * t * (3 - 2 * t);
+    e.y = e.originY + (e.targetY - e.originY) * t * t * (3 - 2 * t);
+  }
+  if (e.wind > 0) return;
+  e.buried = false;
+  if (e.wind === 0 && !e.released) {
+    e.released = true;
+    e.recoil = 0.56;
+    if (e.cast === 'plunge') {
+      e.x = e.targetX;
+      e.y = e.targetY;
+    }
+  }
+  if (e.clock > 0) {
+    if (e.cast === 'breath') {
+      const fan = w.marks.find((h) => h.type === 'fan' && !h.hit);
+      if (fan) {
+        e.face += atan2(sin(fan.a - e.face), cos(fan.a - e.face)) * min(1, dt * 6);
+        return;
+      }
+    }
+    if (e.recoil > 0) return;
+    const along = angle(e, target);
+    e.face += atan2(sin(along - e.face), cos(along - e.face)) * min(1, dt * 6);
+    if (distance(e, target) > 135) {
+      const pace = dt * (e.slow > 0 ? 84 : w.phase === 3 ? 177 : 137);
+      const x = e.x + cos(e.face) * pace,
+        y = e.y + sin(e.face) * pace;
+      if (distance(den, { x, y }) < 340) {
+        e.x = x;
+        e.y = y;
+      }
+    }
+    return;
+  }
+  const next = e.hp / e.max < 0.34 ? 3 : e.hp / e.max < 0.72 ? 2 : 1;
+  const shift = next > w.phase;
+  if (shift) {
+    w.phase++;
+    w.count = 0;
+    group(() => toast('CROWN ' + w.phase + ' · TAKE SHELTER'));
+  }
+  e.released = false;
+  plan(e, target, team, shift);
+}
+function update(dt) {
+  if (w.den < 0) return;
+  const d = dens[w.den],
+    team = party();
+  if (!team.length) return reset();
+  watchPlayers(dt);
+  if (w.mode === 'ready' && team.some((s) => distance(d, s.avatar) < d.r - 85)) {
+    if (d === den) awaken();
+    else {
+      w.mode = 'trial';
+      w.text = 'Bell 1 / 3 · Touch the bright rune';
+    }
+  }
+  if (w.mode === 'hunt' && !team.some((s) => onBellFloor(d, s.avatar))) {
+    reset();
+    Object.assign(w, { mode: 'ready', den: d.index, text: 'Return to the circle to wake Vaelrath' });
+    return;
+  }
+  if (w.mode === 'trial') bells(d, dt);
+  if (w.mode === 'dead' && (w.clock -= dt) <= 0) {
+    w.mode = 'clear';
+    w.text = 'Use the central seal or southern stair to leave';
+  }
+  tick(dt);
+}
+export const wyrmFight = {
+  id: 'wyrm',
+  state: w,
+  busy: () => w.mode !== 'idle',
+  owns,
+  reset,
+  update,
+  updateMob: act,
+  kill,
+  hint,
+  start,
+  syncSkip: ['marks'],
+  hazards: () => [['Wyr', w.marks]],
+  guestTick: tick,
+  cage: () => (w.mode === 'hunt' && current() === den ? den : null),
+  bar() {
+    if (current() !== den || w.mode !== 'hunt') return null;
+    const e = active();
+    if (!e) return null;
+    return {
+      title: name.toUpperCase() + ' · ' + ['', 'I', 'II', 'III'][w.phase] +
+        (e.takes < 1 ? ' · ARMOUR ' + Math.round(100 * (1 - e.takes)) + '%' : ''),
+      status:
+        (onBellFloor(den, player) ? w.text : 'Cross the red ring to join') +
+        '   ·   ' + Math.ceil(e.hp) + ' HP   ·   ' + (w.total < roarAt ? Math.ceil(roarAt - w.total) + 's' : 'FURY'),
+      share: e.hp / e.max,
+      angry: w.phase >= 2,
+    };
+  },
+  names: () => dens.map((d) => [d.gate.x, d.gate.y - 58, d.name.toUpperCase(), d.colour]),
+  marks() {
+    const d = current();
+    if (d)
+      return [
+        [d.start.x, d.start.y, '#fbf1bf', 4],
+        [d.x, d.y, d.colour, 6],
+      ];
+    return dens.map((d) => [d.gate.x, d.gate.y, d.colour, 5, '▲']);
+  },
+  journal: () => ({
+    title: 'The three bell caves',
+    text: 'Look for the triangular cave signs near the Drowned Hollow, Pale Exile and Crimson-Frost Abyss waystones. Two optional bell trials teach you to evade rifts and tides. In the Kiln of Kings, kill Vaelrath within 176 seconds or face lethal heat. Follow mint gaps through the waves. Stand in a mint ward for White Heat. The first kill grants the legendary Wyrmheart Mantle.',
+  }),
+};

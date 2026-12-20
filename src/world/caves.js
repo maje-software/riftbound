@@ -1,5 +1,6 @@
 // The Underroads: cave mouths, halls, tunnels, chasms, crystal veins and what lives down there. Under the ground map (+DEEP).
-import { chasms as fractures } from './chasms.js';
+import { inBasin, keepWall, blackwakeAt, sideDoors } from './citadel.js';
+import { chasms as fractures, cavePits as chasms, cavePitAt } from './chasms.js';
 import { harbourGround } from './harbours.js';
 import { DEEP, far, world } from '../core/constants.js';
 import { clamp } from '../core/math.js';
@@ -17,7 +18,7 @@ import { guardMob } from './sky.js';
 export const mouths = []; // { x, y, name } on the ground; the hall below has the same x and y (+DEEP)
 export const halls = []; // { x, y, r, seed, kind: entrance | grotto | lake | vault, name }
 export const tunnels = []; // { line: [[x, y]...], half, box }
-export const chasms = []; // { x, y, r }: too wide to walk over
+export { chasms };
 export const veins = []; // { x, y, id }: crystal to mine
 const MOUTHS = [
   ['Hollowroot Descent', 3050, 3350],
@@ -75,9 +76,10 @@ export const LAKE = 0.55; // share of a lake hall's radius that is water
 
 export const hallEdge = (h, a) => h.r * (0.9 + 0.06 * Math.sin(a * 4 + h.seed) + 0.05 * Math.sin(a * 7 + h.seed * 3));
 // Is there room for a circle of radius r? Flying also crosses water and chasms.
-export function inCave(x, y, r = 0, flying = false) {
+export function inCave(x, y, r = 0, flying = false, jumping = false) {
+  if (inBasin(x, y, r)) return !keepWall(x, y, r, flying);
   if (!flying) {
-    for (const c of chasms) if (Math.hypot(x - c.x, y - c.y) < c.r + r * 0.5) return false;
+    if (!jumping && cavePitAt(x, y, r * 0.5)) return false;
     for (const h of halls) if (h.kind === 'lake' && Math.hypot(x - h.x, (y - h.y) * 1.25) < h.r * LAKE + r * 0.5) return false;
   }
   for (const h of halls) {
@@ -96,7 +98,7 @@ export function inCave(x, y, r = 0, flying = false) {
   }
   return false;
 }
-export const hallAt = (x, y) => halls.find((h) => Math.hypot(x - h.x, y - h.y) < h.r);
+export const hallAt = (x, y) => blackwakeAt(x,y) || halls.find((h) => Math.hypot(x - h.x, y - h.y) < h.r);
 function dig(a, b, half, rng, wild) {
   const through = [[a.x, a.y]],
     d = Math.hypot(b.x - a.x, b.y - a.y),
@@ -204,6 +206,8 @@ export function setupCaves() {
   });
   digBellRoad();
   digShafts();
+  const routes = createRng(deriveSeed(worldSeed, 'blackwake'));
+  for (const door of sideDoors) dig(named(door.name), door, 149, routes, 227);
 }
 // Spatial buckets only for scenery that is stationary during the placement pass.
 // Never scan the entire new forest for each candidate outside a cave.
@@ -320,7 +324,7 @@ function digShafts() {
     halls.push(h);
     const link = halls.find((a) => a.name === destination);
     dig(h, link, 105, rng, 230);
-    chasms.push({ x, y: h.y - 185, r: 114 });
+    chasms.push({ x, y: h.y - 185, r: 114, shaft: true });
     for (const side of [-1, 1]) {
       veins.push({ x: x + side * 213, y: h.y - 155, id: 'abyss-' + i + '-' + side });
       enemies.push(

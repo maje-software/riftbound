@@ -1,4 +1,5 @@
 // How the Cleansing Maw looks: its gate in the Shattered Meridian, the white halls, the cantors, the echoes, and Seraphel.
+import { seraphGale } from '../render/omens.js';
 import { depthSource } from '../render/depth.js';
 import { sunlight } from '../world/day.js';
 import { heightOf } from '../combat/altitude.js';
@@ -505,12 +506,14 @@ function cantor(e, t) {
   ctx.restore();
 }
 function seraphWing(k, time, open, scale) {
-  const angle = k * 0.85 - 1.1 + Math.sin(time * 1.86 + k * 0.8) * 0.15 - open * 0.22;
+  const beat = time * 2.12 - k * 0.72;
+  const angle = k * 0.85 - 1.1 + Math.sin(beat) * 0.19 - open * 0.22;
   place(42, -17 + k * 11, angle, scale, scale);
   const edge = ['#d99945', '#d3894a', '#ba6048'][k];
   for (let i = 7; i >= 0; i--) {
-    const reach = 246 - k * 38 - i * 13;
-    place(12, 0, i * 0.095 + 0.025 * Math.sin(time * 3 + i));
+    const flex = Math.sin(beat - 0.57 - i * 0.18);
+    const reach = 246 - k * 38 - i * 13 + 12 * flex + 17 * open;
+    place(12, 0, i * (0.095 + open * 0.011) + 0.073 * flex);
     plate('#623548', 13, -21, reach * 0.72, -28, reach + 14, -5, reach - 41, 14, 49, 21, 5, 12);
     p(i % 2 ? bone : '#ffdd91', 25, -14, reach * 0.67, -24, reach + 8, -5, reach - 39, 7, 33, 14);
     p(open > 0.46 ? '#f1724a' : edge, reach * 0.46, 0, reach * 0.88, -6, reach - 43, 5);
@@ -557,6 +560,7 @@ function drawSeraphel(e) {
   ctx.globalAlpha = rise;
   place(0, -47 + Math.sin(t * 1.7) * 8, 0, 0.94 * rise);
   light(0, -30, 320, color, 0.46);
+  seraphGale(ctx, t, n, maw.swallow > 0);
   pair(() => {
     for (let k = 2; k >= 0; k--) seraphWing(k, t, open, 1);
   });

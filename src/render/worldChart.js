@@ -1,0 +1,295 @@
+// A joined atlas of the two shores. The western continent keeps its host coordinates everywhere outside this projection.
+import { stillCanvas } from './canvas.js';
+import { OVERWORLD_WIDTH, world, pocketAt } from '../core/constants.js';
+import { clamp, hash2 } from '../core/math.js';
+import { player } from '../core/state.js';
+import { land, west, dock, port } from '../world/tide.js';
+import { outline, roads } from '../world/coast.js';
+import { chartHarbours } from './harbours.js';
+import { chartChasms } from './chasms.js';
+import { ship } from './cartography.js';
+import { survey } from '../core/scout.js';
+
+const shift = west + 28600,
+  north = 7500,
+  split = -5100;
+const left = -33000,
+  right = OVERWORLD_WIDTH + 1500;
+export const surfaceKey = (id) => id === 'ground' || id === 'tide';
+export const projectCoast = (p) => (pocketAt(p.x, p.y) === 'tide' ? { x: p.x - shift, y: p.y + north } : { x: p.x, y: p.y });
+export const unprojectCoast = (p) => (p.x < split ? { x: p.x + shift, y: p.y - north } : p);
+export function fitSurface(view, w, h) {
+  const min = Math.min(w / (right - left), h / world.h) * 0.96;
+  view.scale = clamp(view.scale, min, 0.41);
+  const half = (w * 0.5) / view.scale,
+    tall = (h * 0.5) / view.scale;
+  view.x = half * 2 >= right - left ? (right + left) * 0.5 : clamp(view.x, left + half, right - half);
+  view.y = tall * 2 >= world.h ? world.h * 0.5 : clamp(view.y, tall, world.h - tall);
+  return view;
+}
+
+export function mistCoast(g, zone, coastline, isles, shore) {
+  // An unwalked coast is charted in silhouette. No inland destination or fog cell is revealed.
+  if (zone !== 'ground' && zone !== 'tide') return;
+  g.save();
+  g.lineJoin = g.lineCap = 'round';
+  const boundary = new Path2D();
+  if (zone === 'tide') {
+    for (const h of land) {
+      const p = new Path2D();
+      outline(p, h);
+      boundary.addPath(p);
+    }
+  } else {
+    for (const loop of [...coastline, ...isles.map((o) => o.pts), shore]) {
+      boundary.moveTo(...loop[0]);
+      for (const p of loop) boundary.lineTo(...p);
+      boundary.closePath();
+    }
+  }
+  for (const [w, c] of [
+    [1200, '#133447'],
+    [710, '#174258'],
+    [304, '#21556a'],
+    [142, '#86a2a3'],
+  ]) {
+    g.lineWidth = w;
+    g.strokeStyle = c;
+    g.stroke(boundary);
+  }
+  g.fillStyle = '#1e2b3a';
+  g.fill(boundary);
+  g.clip(boundary);
+  g.lineWidth = 390;
+  g.strokeStyle = '#263546';
+  g.stroke(boundary);
+  g.lineWidth = 19;
+  g.strokeStyle = '#5c7e8e30';
+  g.beginPath();
+  const offset = zone === 'tide' ? west - 2000 : 0,
+    span = zone === 'tide' ? 23500 : OVERWORLD_WIDTH;
+  for (let i = -world.h; i < span; i += 366) {
+    g.moveTo(offset + i, 0);
+    g.lineTo(offset + i + world.h, world.h);
+  }
+  g.stroke();
+  g.restore();
+}
+
+// Merged shore strokes are drawn before the islands, so region joins do not look like beaches.
+let plate;
+function westernSheet(printCliffs) {
+  const img = stillCanvas(1090, 690),
+    s = 1 / 20;
+  const g = img.getContext('2d');
+  g.scale(s, s);
+  g.translate(-west + 1200, -5800);
+  g.lineCap = g.lineJoin = 'round';
+  for (const [w, c] of [
+    [1000, '#17415a'],
+    [650, '#205771'],
+    [454, '#287080'],
+    [245, '#77b2a3'],
+    [140, '#efcb8a'],
+  ]) {
+    g.lineWidth = w;
+    g.strokeStyle = c;
+    for (const h of land) {
+      outline(g, h);
+      g.stroke();
+    }
+  }
+  for (const h of land) {
+    outline(g, h);
+    g.save();
+    g.clip();
+    const fill = g.createLinearGradient(h.x - h.rx, h.y - h.ry, h.x + h.rx, h.y + h.ry);
+    fill.addColorStop(0, '#d2bd82');
+    fill.addColorStop(0.45, h.color);
+    fill.addColorStop(1, '#2a3744');
+    g.fillStyle = fill;
+    g.fill();
+    for (let i = 0; i < 215; i++) {
+      const x = h.x + (hash2(i, 23) - 0.5) * h.rx * 2,
+        y = h.y + (hash2(i, 43) - 0.5) * h.ry * 2;
+      g.strokeStyle = i % 3 ? '#f9ebaf2b' : '#13223838';
+      g.lineWidth = 13 + hash2(i, 6) * 25;
+      g.beginPath();
+      g.moveTo(x - 99, y + 27);
+      g.quadraticCurveTo(x - 18, y - 94, x + 97, y);
+      g.stroke();
+    }
+    if (h === land[2] || h === land[0])
+      for (let i = 0; i < 96; i++) {
+        const x = h.x + (hash2(i, 492) - 0.5) * h.rx * 2,
+          y = h.y + (hash2(i, 49) - 0.5) * h.ry * 2;
+        g.beginPath();
+        g.moveTo(x - 62, y);
+        g.lineTo(x, y - 159);
+        g.lineTo(x + 62, y + 12);
+        g.fillStyle = '#243f3b8a';
+        g.fill();
+      }
+    g.restore();
+  }
+  printCliffs(g, true);
+  chartChasms(g, true);
+  for (const [weight, colour] of [
+    [81, '#3724328a'],
+    [42, '#efca8f'],
+  ]) {
+    g.lineWidth = weight;
+    g.strokeStyle = colour;
+    for (const [a, b] of roads) {
+      g.beginPath();
+      g.moveTo(a.x, a.y);
+      g.lineTo(b.x, b.y);
+      g.stroke();
+    }
+  }
+  chartHarbours(g, true);
+  return img;
+}
+export function westernLand(g, X, Y, scale, printCliffs) {
+  plate ??= westernSheet(printCliffs);
+  const x = X(west - 1200),
+    y = Y(5800),
+    k = 20 * scale;
+  const i = Math.max(0, -x / k - 1),
+    j = Math.max(0, -y / k - 1);
+  const w = Math.min(plate.width - i, g.canvas.width / k + 2),
+    h = Math.min(plate.height - j, g.canvas.height / k + 2);
+  if (w > 0 && h > 0) g.drawImage(plate, i, j, w, h, x + i * k, y + j * k, w * k, h * k);
+}
+const ferryLandfall = projectCoast(dock);
+const midway = [-11700, 8150];
+function passage(g, X, Y, k, named) {
+  const anchor = (x, y) => {
+    g.save();
+    g.translate(x, y);
+    g.lineWidth = 1.4;
+    g.fillStyle = '#153348';
+    g.strokeStyle = '#ffe3a4';
+    g.beginPath();
+    g.arc(0, 0, 7.75, 0, 6.29);
+    g.fill();
+    g.stroke();
+    g.beginPath();
+    g.moveTo(0, -3.6);
+    g.lineTo(0, 4.2);
+    g.moveTo(-3, -1.5);
+    g.lineTo(3, -1.5);
+    g.moveTo(-4.4, 1.3);
+    g.quadraticCurveTo(0, 7.3, 4.4, 1.3);
+    g.stroke();
+    g.restore();
+  };
+  const { x, y } = ferryLandfall;
+  g.save();
+  g.beginPath();
+  g.moveTo(X(port.x), Y(port.y));
+  g.bezierCurveTo(X(-3800), Y(11250), X(-5800), Y(8970), X(midway[0]), Y(midway[1]));
+  g.bezierCurveTo(X(-20780), Y(6840), X(-29300), Y(10600), X(-29960), Y(17900));
+  g.quadraticCurveTo(X(-30100), Y(y), X(x), Y(y));
+  g.strokeStyle = '#03172586';
+  g.lineWidth = 3.8;
+  g.stroke();
+  g.setLineDash([4, 5]);
+  g.lineWidth = 1.65;
+  g.strokeStyle = '#ffcf70';
+  g.stroke();
+  g.setLineDash([]);
+  for (const [p, name, target] of [
+    [port, 'Saltwind · ferry to Vesperra', port],
+    [ferryLandfall, 'Bellhaven · ferry to the mainland', dock],
+  ]) {
+    const a = X(p.x),
+      b = Y(p.y);
+    anchor(a, b);
+    named.push({ x: a, y: b, name, ferry: target });
+  }
+  if (k < 0.04) {
+    ship(g, X(midway[0]), Y(midway[1]), 0.05);
+    named.push({ x: X(midway[0]), y: Y(midway[1]), name: 'Saltwind crossing · pin your departure pier', ferry: currentPort() });
+  }
+  g.restore();
+}
+export const currentPort = () => (pocketAt(player.x, player.y) === 'tide' ? dock : port);
+function waters(g, X, Y, k, w, h, named) {
+  g.save();
+  // A restrained chart grid in the open western sea, varying smoothly with the zoom.
+  if (k < 0.029) {
+    g.save();
+    g.beginPath();
+    g.rect(0, 0, Math.max(0, X(-2200)), h);
+    g.clip();
+    const grid = g.createLinearGradient(X(-11000), 0, X(-1700), 0);
+    grid.addColorStop(0, '#78afac25');
+    grid.addColorStop(1, '#78afac00');
+    g.strokeStyle = grid;
+    g.lineWidth = 0.8;
+    g.beginPath();
+    for (let x = left; x < -2000; x += 5000) {
+      g.moveTo(X(x), 0);
+      g.lineTo(X(x), h);
+    }
+    for (let y = 0; y < world.h; y += 5000) {
+      g.moveTo(0, Y(y));
+      g.lineTo(X(-2200), Y(y));
+    }
+    g.stroke();
+    g.restore();
+  }
+  if (k < 0.021) {
+    const word = (x, y, title, colour, size) => {
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = colour;
+      g.font = '700 ' + size + 'px Cinzel, Georgia';
+      g.letterSpacing = '2px';
+      g.fillText(title, X(x), Y(y));
+    };
+    const c = X(-19300),
+      v = Y(30840),
+      r = Math.min(k * 10300, 116);
+    g.strokeStyle = '#dfb76ab8';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(c - r, v);
+    g.lineTo(c + r, v);
+    g.stroke();
+    g.fillStyle = '#e7bf79';
+    g.save();
+    g.translate(c, v);
+    g.rotate(0.785);
+    g.fillRect(-3, -3, 6, 6);
+    g.restore();
+    word(-19300, 30840 - 16 / k, 'Vesperra', '#f2cd86', clamp(k * 1900, 14, 22));
+    word(-19300, 30840 + 11 / k, 'Western Isles', '#92c6c5', 11);
+    if (!survey.debug) word(23600, 21800, 'The mainland', '#bda97d', clamp(k * 1650, 14, 21));
+    if (k < 0.016 && w > 700) word(-14670, 4910, 'Saltwind Passage', '#81b8c9', 11);
+  }
+  passage(g, X, Y, k, named);
+  g.restore();
+}
+export function worldChart(g, w, h, view, paint) {
+  const k = view.scale,
+    X = (x) => w * 0.5 + (x - view.x) * k,
+    Y = (y) => h * 0.5 + (y - view.y) * k;
+  const breakAt = Math.round(X(split)),
+    named = [];
+  for (const id of ['ground', 'tide']) {
+    const tide = id === 'tide';
+    if (tide ? breakAt <= 0 : breakAt >= w) continue;
+    g.save();
+    g.beginPath();
+    g.rect(tide ? 0 : Math.max(0, breakAt), 0, tide ? Math.min(w, breakAt) : w - breakAt, h);
+    g.clip();
+    const at = tide ? { x: view.x + shift, y: view.y - north, scale: k } : view;
+    const signs = paint(g, w, h, at, { names: true, surface: id });
+    for (const n of signs) if (tide ? n.x < breakAt : n.x >= breakAt) named.push(n);
+    g.restore();
+  }
+  waters(g, X, Y, k, w, h, named);
+  return named;
+}

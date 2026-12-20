@@ -1,4 +1,5 @@
 // Copper sails, tidal forests, and a crown built over a living sea.
+import { saltBurst } from '../render/omens.js';
 import { townLife } from '../render/townsfolk.js';
 import { drawPeople } from '../render/quests.js';
 import { lightsForView, lightLandscape } from '../render/sunlight.js';
@@ -265,6 +266,7 @@ export function tideMob(e) {
   }
   const motion = monsterPose(e, e.wind, 0.84);
   if (i >= 0) {
+    saltBurst(g, t, i, motion, c);
     if (i === 1) {
       g.save();
       g.rotate(t);

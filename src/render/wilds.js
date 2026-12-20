@@ -98,7 +98,6 @@ function district(g, o, map) {
 // land(g): paints the atlas's land inside the current clip (render/minimap.js), for the isles.
 export function reliefAtlas(g, land) {
   for (const o of districts) district(g, o, true);
-  for (const p of peaks) paintSummit(g, p, true);
   seaChart(g);
   drawIsleLand(g, land);
 }

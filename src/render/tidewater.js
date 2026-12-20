@@ -50,11 +50,8 @@ export function seaChart(g) {
   prepare();
   g.save();
   g.lineJoin = g.lineCap = 'round';
-  const sea = g.createLinearGradient(0, 0, width * 0.4, height);
-  sea.addColorStop(0, '#153b55');
-  sea.addColorStop(0.48, '#102a46');
-  sea.addColorStop(1, '#17475c');
-  g.fillStyle = sea;
+  // Match the open water outside the mainland sheet. The coast bands add local depth.
+  g.fillStyle = '#102c41';
   g.fill(water, 'evenodd');
   bands(g, edge, [
     [266, '#312a3988'],

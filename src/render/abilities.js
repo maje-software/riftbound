@@ -1,4 +1,5 @@
 // Looks of class abilities: ground zones, minions, flashes, and the marks of stun and poison.
+import { chargeWake, ramStrike } from './firebrand.js';
 import { shadeArts } from './shadowArts.js';
 import { contact, fallingStone, ultimateMark } from './castArt.js';
 import { hash2 } from '../core/math.js';
@@ -627,31 +628,9 @@ export function drawAbilityFx(visible) {
         ctx.stroke();
       }
     } else if (f.style === 'charge') {
-      const dx = r * Math.cos(f.face),
-        dy = floorY(f, dx, r * Math.sin(f.face));
-      ctx.rotate(Math.atan2(dy, dx));
-      const run = Math.hypot(dx, dy);
-      for (let i = -2; i <= 2; i++) {
-        const back = run * (k * 0.62 + 0.062 * Math.abs(i));
-        originPoly(
-          [
-            [back, i * 14],
-            [run, i * 6 - 4],
-            [run, i * 6 + 4],
-          ],
-          i % 2 ? '#ff8a31bc' : '#ffeec1ac',
-          null,
-        );
-      }
-      ctx.translate(run, 0);
-      for (const d of [-1, 1]) {
-        ctx.beginPath();
-        ctx.moveTo(-34, d * (26 + k * 44));
-        ctx.quadraticCurveTo(36, d * 18, 12, 0);
-        ctx.strokeStyle = '#fff4ce';
-        ctx.lineWidth = 4 * (1 - k) + 1;
-        ctx.stroke();
-      }
+      chargeWake(ctx, f);
+    } else if (f.style === 'ram') {
+      ramStrike(ctx, f, k);
     } else if (f.style === 'harvest') {
       ctx.strokeStyle = '#7dffb4';
       ctx.lineWidth = 4 * (1 - k) + 1;

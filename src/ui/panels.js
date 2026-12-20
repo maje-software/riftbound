@@ -1,9 +1,10 @@
 // Bag, gear, character, talents and shop panels, tooltips.
+import { talentPauseHint } from '../player/talents.js';
 import { prettyKey } from './bindings.js';
 import { itemArt, talentSummary, talentWindow } from './icons.js';
 import { arts, weaponType } from '../player/armory.js';
 import { clearInput, queueAction } from '../core/actions.js';
-import { bag, gear, lootState, player, state, localSlot } from '../core/state.js';
+import { bag, gear, lootState, player, state, localSlot, slots } from '../core/state.js';
 import { rarityColors, equipmentBases } from '../items/gear.js';
 import './shop.css';
 import { costText, offers } from '../items/shop.js';
@@ -19,6 +20,15 @@ export function waitingForMenu() {
   return state.talentsPaused && !localSlot.actions.some((a) => a.type === 'menuPause' && !a.open);
 }
 export function togglePanel(which) {
+  // Browsing from a slot shouldn't leave the bag filtered the next time it opens.
+  if (activePanel === 'bagPanel' && cloakSearch) {
+    const field = document.getElementById('bagSearch');
+    if (field.value === 'cloak' && bagFilter === 'Gear') {
+      field.value = cloakSearch.query;
+      document.getElementById('bagFilter').value = bagFilter = cloakSearch.filter;
+    }
+    cloakSearch = null;
+  }
   const el = document.getElementById(which);
   if (which === 'characterPanel') renderGear();
   if (which === 'bagPanel') renderBag();
@@ -117,7 +127,7 @@ function showItemTooltip(el, x, y) {
   itemHoverTip.style.left = Math.max(pad, Math.min(innerWidth - w - pad, left)) + 'px';
   itemHoverTip.style.top = Math.max(pad, Math.min(innerHeight - h - pad, top)) + 'px';
 }
-let bagFilter = 'All';
+let bagFilter = 'All', cloakSearch;
 export function renderBag() {
   const query = document.getElementById('bagSearch').value.trim().toLowerCase();
   const indices = bag
@@ -169,6 +179,7 @@ export function renderGear() {
     shoulders: 'Shoulders',
     head: 'Head',
     chest: 'Chest',
+    cloak: 'Cloak',
     hands: 'Hands',
     legs: 'Legs',
     mainhand: 'Main hand',
@@ -178,7 +189,8 @@ export function renderGear() {
     const slot = el.dataset.slot,
       it = gear[slot];
     el.dataset.label = labels[slot];
-    const detail = itemTooltip(it && { equipSlot: slot, ...it }, labels[slot]);
+    const detail = itemTooltip(it && { equipSlot: slot, ...it }, labels[slot]) +
+      (slot === 'cloak' ? (it ? '\nRight-click to return this cloak to your bag.' : '') + '\nClick to browse cloaks.' : '');
     el.classList.toggle('empty', !it);
     el.dataset.tooltip = detail;
     el.setAttribute('aria-label', detail.replace(/\n/g, ' '));
@@ -244,8 +256,13 @@ export function renderGear() {
     : '';
 }
 export function renderTalents() {
+  itemHoverTip.style.display = 'none';
   document.getElementById('talentgrid').innerHTML = talentWindow();
-  document.getElementById('talentpoints').textContent = talentSummary();
+  renderTalentStatus();
+}
+export function renderTalentStatus() {
+  const status = slots.length === 1 ? 'GAME PAUSED' : 'ONLINE WORLD CONTINUES';
+  document.getElementById('talentpoints').textContent = [talentSummary(), status, talentPauseHint()].filter(Boolean).join(' · ');
 }
 export const merchantPanel = document.getElementById('merchantPanel'),
   arenaHud = document.getElementById('shadowHud');
@@ -291,6 +308,7 @@ export function setupPanels() {
   });
   const kit = document.getElementById('characterPanel');
   function inspect(e) {
+    if (activePanel !== 'characterPanel') return;
     const target = e.target.closest('[data-tooltip]');
     if (!target) return;
     const box = target.getBoundingClientRect();
@@ -298,6 +316,18 @@ export function setupPanels() {
   }
   kit.addEventListener('focusin', inspect);
   kit.addEventListener('click', inspect);
+  const cloak = kit.querySelector('[data-slot="cloak"]');
+  cloak.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    if (gear.cloak) queueAction({ type: 'removeCloak' });
+  });
+  cloak.addEventListener('click', () => {
+    const field = document.getElementById('bagSearch');
+    cloakSearch = { query: field.value, filter: bagFilter };
+    field.value = 'cloak';
+    document.getElementById('bagFilter').value = bagFilter = 'Gear';
+    togglePanel('bagPanel');
+  });
   kit.addEventListener('focusout', () => (itemHoverTip.style.display = 'none'));
   document.getElementById('kitBag').onclick = () => togglePanel('bagPanel');
   document.getElementById('bagItems').addEventListener('click', (e) => {

@@ -8,14 +8,15 @@ import { chooseBoon } from '../encounters/boons.js';
 import { emit, toast } from './events.js';
 import { mouseWorld, bag, curSlot, localSlot, player, state } from './state.js';
 import { frontAction } from '../items/forge.js';
-import { equipRelic, usePotion } from '../items/gear.js';
+import { equipRelic, removeCloak, usePotion } from '../items/gear.js';
 import { buyOffer, closeShop } from '../items/shop.js';
 import { interact } from '../player/interact.js';
 import { chooseMount, toggleMount } from '../player/mounts.js';
 import { dash } from '../player/movement.js';
+import { jump } from '../player/jump.js';
 import { chooseOrigin } from '../player/origins.js';
 import { closeTalents, openTalents } from '../player/progress.js';
-import { learnTalent, resetTalents } from '../player/talents.js';
+import { learnTalent, refundTalent, resetTalents } from '../player/talents.js';
 import { debugStrike, toggleGodMode } from '../player/cheats.js';
 import { cast, castSlot } from '../player/spells.js';
 import { ultimate } from '../player/ultimates.js';
@@ -25,6 +26,8 @@ import { chooseInTalk } from '../quests/talk.js';
 
 // queueAction() adds to a player's own queue (default: the local player); applyActions() runs the current player's.
 export function queueAction(a, slot = localSlot) {
+  // A guest can start falling between movement packets. Reject the input locally as well as at execution.
+  if (NET.role === 'guest' && slot.avatar.fallT && changesLocation(a)) return toast('CANNOT TRAVEL WHILE FALLING');
   slot.actions.push(a);
 }
 export function applyActions() {
@@ -35,7 +38,11 @@ export function applyActions() {
     if (x !== player.x || y !== player.y) syncSupport(player);
   }
 }
+function changesLocation(a) {
+  return a.type === 'interact' || a.type === 'mapJump' || (a.type === 'frontAction' && a.op === 'travel');
+}
 function applyAction(a) {
+  if (player.fallT && changesLocation(a)) return toast('CANNOT TRAVEL WHILE FALLING');
   if (NET.role !== 'solo' && !NET.testing &&
       (a.type === 'mapJump' || a.type === 'godMode' || a.type === 'debugStrike')) return toast('ROOM TESTING IS OFF');
   if (curSlot.remote && a.aim && Number.isFinite(a.aim.x) && Number.isFinite(a.aim.y)) {
@@ -53,6 +60,9 @@ function applyAction(a) {
       if (a.aim) player.face = Math.atan2(a.aim.y - player.y, a.aim.x - player.x);
       cast();
       break;
+    case 'jump':
+      jump();
+      break;
     case 'dash':
       dash(a.allowSkip !== false);
       break;
@@ -64,6 +74,9 @@ function applyAction(a) {
       break;
     case 'moveTo':
       state.moveTarget = a.x == null ? null : { x: a.x, y: a.y };
+      break;
+    case 'removeCloak':
+      removeCloak();
       break;
     case 'equip':
       if (!state.dead && !state.won) equipRelic(a.index);
@@ -94,6 +107,9 @@ function applyAction(a) {
       break;
     case 'godMode':
       toggleGodMode();
+      break;
+    case 'refundTalent':
+      refundTalent(a.id);
       break;
     case 'resetTalents':
       resetTalents();

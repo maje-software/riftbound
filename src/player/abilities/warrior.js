@@ -1,11 +1,10 @@
 // Warrior: fights up close. Cleave (with a close finisher every third swing), Earthshatter, War Banner, Second Wind, Charge.
 import { smashArea } from '../../world/breakables.js';
 import { cue, wielded } from '../cues.js';
-import { groundPoint, canReach } from '../../combat/altitude.js';
+import { startCharge } from '../onslaught.js';
 import { burst } from '../../core/events.js';
-import { segmentHitsCircle } from '../../core/math.js';
 import { curSlot, player, state, stormZones } from '../../core/state.js';
-import { flashFx, foesNear, push, strike, stun } from '../strike.js';
+import { flashFx, foesNear, strike, stun } from '../strike.js';
 import { addZone } from '../zones.js';
 
 export const warrior = [
@@ -64,23 +63,7 @@ export const warrior = [
     for (const t of foesNear(player.x, player.y, 118, false, player, 'melee')) stun(t, 0.55);
     flashFx('shout', player.x, player.y, 110, 0.4);
   },
-  function charge({ dx, dy, tal, power, move }) {
-    const { x, y, z, surfaceId } = player,
-      from = { x, y, z, surfaceId };
-    move();
-    // Guests move on their own client. Both cases still test the entire impact line for cover.
-    const reach = curSlot.remote ? (145 + tal[0] * 35) * 1.55 : Math.hypot(player.x - x, player.y - y);
-    for (const t of foesNear(x, y, reach + 60, true, from)) {
-      const along = Math.max(0, Math.min(reach, (t.x - x) * dx + (t.y - y) * dy));
-      const contact = groundPoint(x + dx * along, y + dy * along, from);
-      if (segmentHitsCircle(x, y, x + dx * reach, y + dy * reach, t.x, t.y, (t.r || 18) + 34) && canReach(contact, t, 'melee')) {
-        strike(t, (23 + tal[2] * 8) * power + 0.45 * player.shotDamage, 4);
-        stun(t, 0.8);
-        push(t, x, y, 25);
-        player.combo = 2;
-        player.comboUntil = state.time + 3;
-      }
-    }
-    flashFx('charge', x, y, reach, 0.35, { z, face: Math.atan2(dy, dx) });
+  function charge({ rush, tal, power }) {
+    startCharge(rush, tal, power);
   },
 ];

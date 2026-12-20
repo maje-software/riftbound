@@ -4,11 +4,14 @@ import { stillCanvas } from './canvas.js';
 import { player } from '../core/state.js';
 import { groundY } from '../world/layers.js';
 import { chartKey, survey } from '../core/scout.js';
+import { mistCoast } from './worldChart.js';
+import { coastline, isles } from '../world/relief.js';
+import { shore } from '../world/elevation.js';
 const cell = 370;
 const allVisible = () => true;
 // One soft mask per active chart. Drawing new cells into this low-resolution
 // texture avoids a gradient per cell per frame, even at full continent zoom.
-let mask;
+const frames = new Map();
 const margin = 48,
   units = 5,
   span = 384,
@@ -29,15 +32,25 @@ function explored(id, zone) {
   }
   return cells;
 }
-function shade(cells, reset = true) {
+function shade(frame, cells, zone, reset = true) {
+  let { mask } = frame;
   if (!mask) {
-    mask = stillCanvas(units * span, units * span);
+    mask = frame.mask = stillCanvas(units * span, units * (zone === 'tide' ? 148 : 210));
   }
   const ink = mask.getContext('2d');
   if (reset) {
     ink.globalCompositeOperation = 'source-over';
-    ink.fillStyle = '#101e2c';
+    ink.save();
+    ink.translate(margin * units, margin * units);
+    ink.scale(units / cell, units / cell);
+    // Paint the sea background under the contours in mask coordinates.
+    ink.save();
+    ink.resetTransform();
+    ink.fillStyle = '#102c41';
     ink.fillRect(0, 0, mask.width, mask.height);
+    ink.restore();
+    mistCoast(ink, zone, coastline, isles, shore);
+    ink.restore();
   }
   ink.globalCompositeOperation = 'destination-out';
   for (const k of cells) {
@@ -85,25 +98,24 @@ export function restoreAtlas(data) {
     charts.set(chartId(z), cells);
     persist(chartId(z), cells);
   }
-  key = '';
+  frames.clear();
 }
-let key = '',
-  last = '';
-export function fog(g, w, h, view, named) {
-  const z = chartKey();
+export function fog(g, w, h, view, named, z = chartKey()) {
   if (!layers.includes(z)) return allVisible;
   const id = chartId(z),
     charted = readCells(z);
-  const refresh = key !== id || !mask;
+  const refresh = !frames.has(id);
   if (refresh) {
-    key = id;
-    last = '';
+    // Two independent charts can be visible. Never let a distant shore count as a visit.
+    if (frames.size >= 3) frames.delete(frames.keys().next().value);
+    frames.set(id, {});
   }
+  const frame = frames.get(id);
   const cx = Math.floor(player.x / cell),
     cy = Math.floor(groundY(player.y) / cell),
     here = cx + cy * stride;
-  if (last !== here) {
-    last = here;
+  if (z === chartKey() && frame.last !== here) {
+    frame.last = here;
     const fresh = [];
     for (let i = -4; i <= 4; i++)
       for (let j = -4; j <= 4; j++) {
@@ -114,18 +126,26 @@ export function fog(g, w, h, view, named) {
         }
       }
     if (fresh.length) {
-      if (!refresh) shade(fresh, false);
-      persist(key, charted);
+      if (!refresh) shade(frame, fresh, z, false);
+      persist(id, charted);
     }
   }
-  if (refresh) shade(charted);
+  if (refresh) shade(frame, charted, z);
+  const mask = frame.mask;
   if (survey.debug) return allVisible;
   const size = cell * view.scale,
     start = view.x / cell - w / (2 * size),
     top = view.y / cell - h / (2 * size);
   g.save();
   g.imageSmoothingEnabled = true;
-  g.drawImage(mask, -(start + margin) * size, -(top + margin) * size, span * size, span * size);
+  const f = size / units;
+  const ax = -(start + margin) * size,
+    ay = -(top + margin) * size;
+  const u = Math.max(0, -ax / f - 1),
+    v = Math.max(0, -ay / f - 1),
+    dw = Math.min(mask.width - u, w / f + 2),
+    dh = Math.min(mask.height - v, h / f + 2);
+  if (dw > 0 && dh > 0) g.drawImage(mask, u, v, dw, dh, ax + u * f, ay + v * f, dw * f, dh * f);
   g.restore();
   const known = (x, y) => charted.has(Math.floor(start + x / size) + stride * Math.floor(top + y / size));
   for (let i = named.length - 1; i >= 0; i--) if (!known(named[i].x, named[i].y)) named.splice(i, 1);

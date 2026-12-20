@@ -4,7 +4,7 @@ import { outposts, townPaths } from './pilots.js';
 import { scarps } from './scarps.js';
 import { land, shore, dock, gate, anchorage, inlandDistance } from './tide.js';
 export function outline(g, h) {
-  g.beginPath();
+  g.beginPath?.();
   for (let j = 0; j < 288; j++) {
     const a = (j * Math.PI) / 144,
       dx = Math.cos(a) * h.rx,

@@ -2,6 +2,7 @@
 import { crest } from './medallions.js';
 import { gear, player, skills } from '../core/state.js';
 import { classOf } from '../player/origins.js';
+import { chargeRange } from '../player/onslaught.js';
 import { costFactor, myTrees, pathTalent } from '../player/talents.js';
 import { attackSpeedFromLevel, recoveryTime, statTotals } from '../player/progress.js';
 import { arts, signature } from '../player/signatures.js';
@@ -17,7 +18,7 @@ export const notes = {
     'Slam the ground twice in front of you, stunning enemies for 0.9s. Each enemy can be hit once. Charge in first.',
     'Plant your banner for 8s. Allies in its circle deal 20% more damage. Enemies take a hit each second.',
     'Heal, recover 15% of your missing health and stagger enemies within reach. Take 22% less damage for 5s. Parry the first hit in 2s for another 65% reduction. Land Cleave within 4s for a 292% circular Riposte.',
-    'Charge towards your target or through open ground. A hit stuns for 0.8s and readies a circular Cleave for 3s.',
+    'Rush the nearest reachable enemy. Stop in melee range, stun for 0.8s and ready a circular Cleave for 3s. Keep your Ember if the route is blocked.',
   ],
   mage: [
     'Fire a straight bolt that explodes in a 62-unit radius on impact. Aim at the front of a tight group.',
@@ -106,7 +107,7 @@ export function spellbook() {
                 ' Ember · ' +
                 num(recoveryTime(i, haste)) +
                 's',
-          notes[id][i],
+          notes[id][i] + (id === 'warrior' && i === 4 ? ' Range · ' + num(chargeRange(sk.talents)) : ''),
           p && p.name + ' · ' + p.text,
         );
       })

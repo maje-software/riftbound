@@ -1,9 +1,10 @@
 // Host: receiving guests, building and sending snapshots.
+import { charging } from '../player/onslaught.js';
 import { wingSigil } from '../player/appearance.js';
-import {onRopeBridge} from '../world/chasms.js';
+import { inChasm, onRopeBridge } from '../world/chasms.js';
 import {fragileGap} from '../world/faults.js';
 import {upper} from '../world/spans.js';
-import {inChasm} from '../world/chasms.js';
+import { FALL_TIME, JUMP_TIME } from '../world/air.js';
 import { writeDay } from '../world/day.js';
 import { hostHall } from './seat.js';
 import { enterVisitor, flushVisitors, guestRoster, saveVisitor } from '../save/visitors.js';
@@ -116,6 +117,17 @@ function validSupport(a, d, mayFly) {
   if (!advance(d.x, d.y) || (d.sid || '') !== (probe.surfaceId || '')) return false;
   return true;
 }
+// Check the accepted position, not just the guest's damage label. A bridge may
+// have repaired itself between the start of a fall and the first packet to arrive.
+function acceptedFallTime(a, ft) {
+  if (a.alt || !Number.isFinite(ft) || ft <= 0) return 0;
+  const elapsed = Math.min(ft, FALL_TIME);
+  if (inChasm(a.x, a.y)) return elapsed;
+  if (!onRopeBridge(a.x, a.y)) return 0;
+  if (a.fallT || fragileGap(a.x, a.y, state.time)) return elapsed;
+  const start = state.time - elapsed;
+  return fragileGap(a.x, a.y, start) || fragileGap(a.x, a.y, start - 0.5) ? elapsed : 0;
+}
 export function netHostReceive(d, from) {
   if (!d || typeof d !== 'object') return;
   const s = NET.peers.get(from);
@@ -172,6 +184,8 @@ export function netHostReceive(d, from) {
       s.tpWrongAt = now;
       resync(s);
     }
+    // While a charge is in flight the host advances it, then confirms the endpoint via tp.
+    if (charging(a)) return;
     // Sanity check (catches bugs, not cheaters): ignore jumps no legal move could make (Riftstep + dash + walking).
     // Flying up into the sky and falling back down keeps the place on the map (player/flight.js).
     const jump = Number.isFinite(d.x) ? Math.hypot(d.x - a.x, groundY(d.y) - groundY(a.y)) : 0,
@@ -203,7 +217,20 @@ export function netHostReceive(d, from) {
       setSupport(a, d.sid);
       a.alt = clamp(+d.al || 0, 0, 1);
       a.flying = !!d.fl;
-      a.fallT = d.ft && (inChasm(a.x,a.y) || (onRopeBridge(a.x,a.y) && (a.fallT || fragileGap(a.x,a.y,state.time) || fragileGap(a.x,a.y,state.time-.5)))) ? clamp(+d.ft||0,0,1.15) : 0;
+      a.fallT = acceptedFallTime(a, d.ft);
+      // State repeats until the host confirms death. A delayed hit event must not
+      // strand the guest at the bottom of a pit or damage the next life.
+      if (a.fallT >= FALL_TIME) {
+        asPlayer(s, () => {
+          takeBlow(player.hp, 'Fell into the abyss', true);
+          endScreen();
+        });
+        return;
+      }
+      a.jumpT = a.alt || a.fallT ? 0 : clamp(+d.jt || 0, 0, JUMP_TIME);
+      a.flipAt = a.jumpT ? clamp(+d.jf || 0, 0, Math.min(a.jumpT, 0.31)) : 0;
+      a.landT = clamp(+d.jl || 0, 0, 0.19);
+      if (a.dash) a.dash = clamp(+d.ds || 0, 0, a.dash);
       a.bank = clamp(+d.bank||0,-1,1);
       a.face = +d.face || 0;
       a.walkCycle = +d.wc || 0;
@@ -228,7 +255,8 @@ export function netHostReceive(d, from) {
   } else if (d.k === 'hit') {
     // The guest decided it was hit by a bullet/telegraph; the host owns the HP number.
     asPlayer(s, () => {
-      const fall = d.label === 'Fell into the abyss' && player.fallT >= 0.7;
+      const fall = d.label === 'Fell into the abyss';
+      if (fall && !(player.fallT >= 0.7)) return;
       if (state.dead || (player.godMode && !fall)) return; // godMode: debug key K
       takeBlow(clamp(+d.dmg || 0, 0, 20000), d.label, fall);
       player.inv = Math.max(player.inv, clamp(+d.inv || 0, 0, 3));

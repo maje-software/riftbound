@@ -48,7 +48,13 @@ export function movement(a, t, face, aiming, portrait) {
   const push = linked ? clip(((speed - last.speed) * 0.075) / dt, 0.82) : 0;
   const inertia = linked ? mix(last.inertia, push, smoothTime(13)) : 0;
   const trailing = linked ? mix(last.trailing, clip(-inertia + turn + last.hit * 0.67, 0.94), smoothTime(10)) : 0;
+  // Cloth follows the actual travel direction immediately, even when the body is still
+  // turning, aiming sideways or resuming after a missed frame. Keep the last heading
+  // between network samples, but never infer it across a teleport or in a portrait.
+  const tracked = !portrait && dt > 0 && a.tp === last.tp && Number.isFinite(d);
+  const northbound = tracked && (d > 0.015 ? y < 0 && Math.abs(x) < d * 0.04 : last.northbound && speed > 0.12);
   const m = {
+    northbound,
     x: a.x,
     y: a.y,
     time: t,
@@ -87,6 +93,7 @@ export function balance(a, t, r, m, dead, portrait) {
   r.breath = breathe;
   r.flight = flight;
   r.glide = m.glide;
+  r.northbound = m.northbound;
   r.fall = falling;
   r.bank = m.bank * flight * r.dir;
   r.hit = dead ? 0 : m.hit;

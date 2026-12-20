@@ -11,17 +11,18 @@ try {
   await startCampaign(p);
   const energy = await p.evaluate(async () => {
     const D = window.__riftboundDebug,
-      { state, player: a } = await import('/src/core/state.js'),
+      { state, player: a, localSlot } = await import('/src/core/state.js'),
       { heightOf } = await import('/src/combat/altitude.js'),
       { chasms, inChasm } = await import('/src/world/chasms.js'),
       { progress } = await import('/src/player/progress.js');
     D.peek().enemies.length = 0;
+    window.queuedDashes = () => localSlot.actions.filter((a) => a.type === 'dash').length;
     window.tick = (n) => {
       D.step(1 / 60, n);
       D.render();
       return {
         jump: a.jumpT || 0, lift: heightOf(a) - a.z, alt: a.alt || 0, fall: a.fallT || 0, flip: a.flipAt || 0,
-        dash: a.dash || 0, energy: a.energy, dead: state.dead, hp: a.hp, gap: !!inChasm(a.x, a.y),
+        dash: a.dash || 0, dashX: a.dashX, energy: a.energy, dead: state.dead, hp: a.hp, gap: !!inChasm(a.x, a.y),
       };
     };
     window.cross = () => {
@@ -55,8 +56,80 @@ try {
   const combo = await step(1);
   await p.keyboard.up('d');
   await p.keyboard.up('Shift');
-  assert(combo.dash, JSON.stringify(combo));
+  assert(combo.dash && combo.dashX === 1, JSON.stringify(combo));
+  const pending = () => p.evaluate(() => queuedDashes());
+  assert.equal(await pending(), 0, 'Shift release after movement queued another dash');
   await step(60);
+  // Hold a direction first. Dash must start without a key repeat or a Shift release.
+  await p.keyboard.down('d');
+  await step(3);
+  await p.keyboard.down('Shift');
+  assert.equal(await pending(), 1);
+  const running = await step(1);
+  assert(running.dash && running.dashX === 1, JSON.stringify(running));
+  await p.keyboard.down('d');
+  await p.keyboard.down('Shift');
+  assert.equal(await pending(), 0, 'key repeats queued another dash');
+  await step(60);
+  await p.keyboard.up('Shift');
+  assert.equal(await pending(), 0, 'held movement and Shift repeats must not dash again');
+  // Both keys of a chord arriving before the movement tick take priority.
+  await p.keyboard.down('Shift');
+  await p.keyboard.press('m');
+  await p.keyboard.up('Shift');
+  await p.keyboard.up('d');
+  assert.equal(await pending(), 0, 'reveal must consume Shift');
+  const revealed = () => p.evaluate(async () => (await import('/src/core/scout.js')).survey.debug);
+  assert(await revealed());
+  await p.keyboard.down('Shift');
+  await p.keyboard.press('m');
+  await p.keyboard.up('Shift');
+  assert(!(await revealed()));
+  assert.equal(await pending(), 0);
+  // Rebound movement still triggers a dash. A matching modifier chord wins over a movement key.
+  await p.evaluate(async () => {
+    const { bindings } = (await import('/src/ui/frontierPanel.js')).frontSettings;
+    bindings.a = 'w';
+    bindings.w = 'a';
+    bindings.reveal = 'shift+w';
+  });
+  await p.keyboard.down('Shift');
+  await p.keyboard.press('w');
+  await p.keyboard.up('Shift');
+  assert.equal(await pending(), 0);
+  assert(await revealed());
+  await p.keyboard.down('w');
+  await p.keyboard.down('Shift');
+  const left = await step(1);
+  await p.keyboard.up('Shift');
+  await p.keyboard.up('w');
+  assert(left.dash && left.dashX === -1, JSON.stringify(left));
+  await step(60);
+  await p.evaluate(async () => {
+    const { bindings } = (await import('/src/ui/frontierPanel.js')).frontSettings;
+    bindings.a = 'a';
+    bindings.w = 'w';
+    bindings.reveal = 'shift+m';
+    (await import('/src/core/scout.js')).survey.debug = false;
+    const { mapFrame } = await import('/src/ui/mapFrame.js');
+    mapFrame();
+    mapFrame();
+  });
+  // The map owns Shift + click, even after a running tick and keyboard repeat.
+  await p.hover('#mapFrame canvas');
+  await p.keyboard.down('d');
+  await step(1);
+  await p.keyboard.down('Shift');
+  await p.keyboard.down('d');
+  assert.equal(await pending(), 0, 'Shift over the minimap stole the debug click');
+  await p.mouse.down();
+  await p.mouse.up();
+  await p.keyboard.up('Shift');
+  await p.keyboard.up('d');
+  assert.equal(await pending(), 0, 'map click also queued a dash');
+  assert(await p.evaluate(async () => (await import('/src/core/state.js')).localSlot.actions.some((a) => a.type === 'mapJump')));
+  await step(2);
+  await p.mouse.move(625, 372);
   await p.evaluate(() => {
     for (let i = 0; i < 2; i++)
       for (const type of ['keydown', 'keyup'])
@@ -89,7 +162,11 @@ try {
     const { frontSettings } = await import('/src/ui/frontierPanel.js');
     frontSettings.bindings[' '] = ',';
     frontSettings.bindings.shift = '.';
+    const { mapFrame } = await import('/src/ui/mapFrame.js');
+    mapFrame();
+    mapFrame();
   });
+  assert((await p.$eval('[data-atlas]', (el) => el.title)).endsWith(', return'));
   await p.keyboard.press('Space');
   assert.equal((await step(2)).jump, 0);
   await p.keyboard.press(',');

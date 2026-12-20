@@ -491,7 +491,7 @@ export function paintHero(g, a, time, pose, dead = false, cue = null, award = 0,
       }
     if ((v.stalker || v.ranger) && a.look?.cloak) {
       // Short ribbons belong to the cloak. Fade them behind the hood in rear view.
-      const profile = Math.min(1, Math.abs(rig.dx) * 2);
+      const profile = rig.northbound ? 0 : Math.min(1, Math.abs(rig.dx) * 2);
       if (profile > 0.04) {
         g.save();
         g.globalAlpha *= profile;

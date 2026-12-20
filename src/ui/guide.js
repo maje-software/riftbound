@@ -136,7 +136,7 @@ const PAGES = {
       ) +
       article(
         'Start in your homeland',
-        'Speak to the camp elder, or to Warden Hale in Emberwatch. Each race has its own starting camp. Open the atlas with ' + key('m') + '. Click the minimap to scout, press Space to return or ' + key('reveal') + ' to temporarily see the land. Use Find a landmark to pin a route. Shift + left click on either map is a debug teleport.',
+        'Speak to the camp elder, or to Warden Hale in Emberwatch. Each race has its own starting camp. Open the atlas with ' + key('m') + '. Click the minimap to scout, press ' + key(' ') + ' to return or ' + key('reveal') + ' to temporarily see the land. Use Find a landmark to pin a route. Shift + left click on either map is a debug teleport.',
       ) +
       article(
         'After sunset',
@@ -464,7 +464,7 @@ const PAGES = {
         [keys(['m', 'q', 'f', 'h', 'o']), 'Map · journal · forge · this guide · settings'],
         [
           'Small map',
-          'Left click scouts. Space returns. ' + key('reveal') + ' reveals the chart. Right click walks there, the wheel zooms, its upper left corner changes its size',
+          'Left click scouts. ' + key(' ') + ' returns. ' + key('reveal') + ' reveals the chart. Right click walks there, the wheel zooms, its upper left corner changes its size',
         ],
         [key('n'), 'Sound on / off'],
       ]

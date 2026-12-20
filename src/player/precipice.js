@@ -1,16 +1,19 @@
 // Deliberate ledge crossings, a short wing rescue and environmental damage. Driven by the moving client.
 import { faultAt } from '../world/faults.js';
-import { chasms, nearChasm } from '../world/chasms.js';
+import { pocketAt } from '../core/constants.js';
+import { cavePitAt, chasms, inChasm, nearChasm } from '../world/chasms.js';
 import { burst, gameSfx, shakeAtLeast, toast } from '../core/events.js';
 import { state, player } from '../core/state.js';
 import { freeFlight } from '../core/session.js';
 import { progress } from './progress.js';
-import { inChasm } from '../world/chasms.js';
 import { FALL_TIME } from '../world/air.js';
 import { hurtPlayer } from './damage.js';
 import { encounterActive } from '../encounters/rules.js';
 import { dismount } from './mounts.js';
 
+function canCatch() {
+  return (progress().skyborne || freeFlight) && !pocketAt(player.x, player.y) && !encounterActive();
+}
 // A short wing catch is possible at the lip. Once a glider has sunk below the lip, there is no floor to land on.
 export function slip(x, y, fromFlight = false) {
   if (player.mount) dismount(true);
@@ -36,7 +39,7 @@ export function slip(x, y, fromFlight = false) {
   burst(x, y, '#c09b74', 11);
   shakeAtLeast(3);
   gameSfx('abyssFall');
-  if (!fromFlight && (progress().skyborne || freeFlight) && !encounterActive()) toast('FALLING · SPREAD YOUR WINGS');
+  if (!fromFlight && canCatch()) toast('FALLING · SPREAD YOUR WINGS');
 }
 // Click routing and a brush with the rim never kill a player. A dash, forced shove or sustained walk can go over.
 export function ledgeRisk(dt, mx, my, forced = false) {
@@ -77,7 +80,7 @@ export function falling(dt) {
     player.fallT = 0;
     return false;
   }
-  if (!player.fallLocked && player.fallT < 0.76 && state.input.keys[' '] && (progress().skyborne || freeFlight) && !encounterActive()) {
+  if (!player.fallLocked && player.fallT < 0.76 && state.input.keys[' '] && canCatch()) {
     player.fallT = 0;
     player.alt = 0.08;
     player.holdFly = 0.3;
@@ -91,7 +94,7 @@ export function falling(dt) {
     if (player.fallT >= FALL_TIME) {
       // Small sinkholes and broken timber spans have a floor. The great rifts swallow the final sound.
       const hole = chasms.find((c) => Math.abs(player.x - c.x) <= c.rx && Math.abs(player.y - c.y) <= c.ry + 90);
-      if (hole && (hole.pit || hole.bridge || hole.zone === 'cairn')) gameSfx('abyssFloor');
+      if (cavePitAt(player.x, player.y)?.shaft || (hole && (hole.pit || hole.bridge || hole.zone === 'cairn'))) gameSfx('abyssFloor');
       hurtPlayer(player.hp, 0, 4, 'Fell into the abyss', false, 'set', true);
     }
   }

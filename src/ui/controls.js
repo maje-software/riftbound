@@ -5,7 +5,7 @@ import { bridges } from '../world/rivers.js';
 import { setSupport } from '../world/elevation.js';
 import { beforeAdventure } from './prologue.js';
 import { focus, survey } from '../core/scout.js';
-import { actionKey, relayPointer } from './bindings.js';
+import { actionKey, relayPointer, trackShiftDash } from './bindings.js';
 import { arrival, saveCampaign } from '../save/campaign.js';
 import { quickHeal } from './ribbon.js';
 import { initAudio, toggleGameAudio } from '../audio/audio.js';
@@ -94,10 +94,12 @@ export function setupControls() {
   });
   let jumpAt = -Infinity,
     jumpTime = -Infinity;
-  function travel(k, stamp) {
+  function travel(k, stamp, physicalShift = false) {
     if (k === 'shift' || blood.state === 'summoning') {
       jumpAt = -Infinity;
-      queueAction({ type: 'dash', allowSkip: k === ' ' });
+      const action = { type: 'dash', allowSkip: k === ' ' };
+      if (physicalShift) trackShiftDash(action);
+      queueAction(action);
     } else if (stamp >= jumpAt && stamp - jumpAt <= 300 && state.time - jumpTime <= 0.32) {
       jumpAt = -Infinity;
       queueAction({ type: 'dash', allowSkip: false });
@@ -179,7 +181,7 @@ export function setupControls() {
     }
     if (!e.repeat && pointer.inside) aimAt(pointer.x, pointer.y);
     input.keys[k] = true;
-    if ((k === ' ' || k === 'shift') && !e.repeat) travel(k, e.timeStamp);
+    if ((k === ' ' || k === 'shift') && !e.repeat) travel(k, e.timeStamp, !e.riftAction && e.key === 'Shift');
     if (k >= '1' && k <= '5') {
       e.preventDefault();
       if (!e.repeat) queueAction({ type: 'cast', slot: Number(k) - 1 });

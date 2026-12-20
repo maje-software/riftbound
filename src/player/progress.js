@@ -1,6 +1,6 @@
 // XP, levels, talents, stats, quests and per-player progress.
 import { orders, pieceCount, attunements } from '../items/regalia.js';
-import { specOf } from './talents.js';
+import { specOf, talentPause } from './talents.js';
 import { ROSTER } from '../enemies/roster.js';
 import { attributes } from '../items/attributes.js';
 import { clearControls } from '../core/actions.js';
@@ -310,12 +310,14 @@ export function setupProgress() {
 export function openTalents() {
   if (state.shopOpen || !state.started || state.dead || state.won || blood.state === 'summoning') return;
   state.talentsPaused = true;
+  talentPause(true);
   clearControls();
   uiChanged('openTalents');
 }
 
 export function closeTalents() {
   state.talentsPaused = false;
+  talentPause(false);
   clearControls();
   uiChanged('closeTalents');
 }

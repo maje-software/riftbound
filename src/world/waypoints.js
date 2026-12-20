@@ -15,6 +15,7 @@ export function safeTravel() {
     !pocketAt(player.x, player.y) &&
     state.started &&
     !state.dead &&
+    !player.fallT &&
     !encounterActive() &&
     !enemies.some((e) => e.hp > 0 && e.ai?.state === 'combat' && Math.hypot(e.x - player.x, e.y - player.y) < 500)
   );

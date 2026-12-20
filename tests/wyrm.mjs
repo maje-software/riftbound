@@ -1,4 +1,4 @@
-// Walk all three gates, test warning geometry and take Vaelrath through every cast on a two-player save.
+// Exercise the three gates, waiting players, warning geometry and Vaelrath's full co-op rotation.
 import assert from 'node:assert/strict';
 import puppeteer, { startCampaign } from './browser.mjs';
 const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
@@ -17,6 +17,8 @@ try {
       a = P.player;
     const { dens, rune, aerie: w, shelter, denAt } = await import('/src/world/aerie.js');
     const { strike } = await import('/src/player/strike.js');
+    const { canHit } = await import('/src/player/combat.js');
+    const { asPlayer } = await import('/src/core/state.js');
     const { scorched, wyrmFight } = await import('/src/encounters/wyrm.js');
     const { collides } = await import('/src/world/collision.js');
     const check = (ok, why) => {
@@ -57,16 +59,45 @@ try {
       check(!denAt(a.x, a.y) && w.mode === 'idle', 'reset encounter');
     };
     Object.assign(a, { level: 60, inv: 1e5, godMode: true });
+    const id = D.addPlayer('Bell keeper');
+    const ally = P.slots.find((s) => s.id === id);
+    const joinAtStair = (d, s) => {
+      Object.assign(s.avatar, d.gate);
+      asPlayer(s, wyrmFight.start);
+      check(s.avatar.x === d.start.x && s.avatar.y === d.start.y, 'late entry');
+      Object.assign(s.avatar, { godMode: false, inv: 0, max: 1000, hp: 1000 });
+    };
+    // Run the client-side impact path after entry protection expires. Both the
+    // cross and White Heat would hit the southern stair without the floor check.
+    const impact = (d, type) => {
+      const h = { type, x: d.x, y: d.y, a: 0, wait: 0.01, age: 0, life: 0.32, r: 36, dmg: 20 };
+      check(scorched(h, ally.avatar), 'probe must cover the waiting player');
+      w.marks.push(h);
+      wyrmFight.guestTick(1 / 60);
+      check(h.hit, 'probe did not fire');
+    };
+    const edge = (d) => d.y + d.r - ally.avatar.r;
+    const waitOnStair = (d, type) => {
+      joinAtStair(d, ally);
+      for (const y of [d.start.y, d.y + d.r, edge(d) + 1]) {
+        ally.avatar.y = y;
+        impact(d, type);
+        check(ally.avatar.hp === 1000 && !ally.avatar.inv, 'hit outside visible floor');
+      }
+    };
     for (const d of dens.slice(0, 2)) {
       enter(d);
       for (let j = 0; j < 3; j++) {
         const b = rune(d, j);
         move(b.x, b.y);
         check(w.step === j + 1, 'bell has not rung');
+        if (j === 0) waitOnStair(d, 'cross');
         step(16);
         D.render();
       }
       check(w.mode === 'clear', 'bell trial incomplete');
+      check(!ally.bag.some((i) => ['Malachite Coil', 'Frozen Clapper'].includes(i.name)), 'stair awarded bell prize');
+      Object.assign(ally.avatar, d.gate);
       exit(d);
     }
     const d = dens[2];
@@ -81,8 +112,23 @@ try {
     check(a.hp > 0 && a.hp < a.max, 'standing still should take breath damage');
     const hit = a.max - a.hp;
     Object.assign(a, { godMode: true, inv: 1e5 });
-    const id = D.addPlayer('Bell keeper');
-    const ally = P.slots.find((s) => s.id === id);
+    waitOnStair(d, 'sanctum');
+    const hp = e.hp;
+    asPlayer(ally, () => {
+      check(!canHit(e), 'dragon targetable from stair');
+      strike(e, 999999, 0);
+    });
+    step(4);
+    check(e.hp === hp && e.max === solo && w.mode === 'hunt', 'late arrival damaged, scaled or reset the fight');
+    ally.avatar.y = edge(d);
+    impact(d, 'sanctum');
+    check(ally.avatar.hp < 1000, 'inside edge must take damage');
+    const normal = 1000 - ally.avatar.hp;
+    asPlayer(ally, () => {
+      check(canHit(e), 'inside edge cannot target the dragon');
+      strike(e, 10, 0);
+    });
+    check(e.hp < hp, 'inside edge cannot damage the dragon');
     Object.assign(ally.avatar, { x: d.x + 120, y: d.y + 164, inv: 1e5, godMode: true });
     step(12);
     check(e.max > solo * 1.7, 'party scaling');
@@ -120,6 +166,13 @@ try {
     w.total = 175.99;
     step(2);
     check(w.total > 176, 'fury');
+    Object.assign(ally.avatar, { x: d.x, y: edge(d), hp: 1000, inv: 0, godMode: false });
+    impact(d, 'sanctum');
+    check(1000 - ally.avatar.hp > normal * 2.7, 'fury did not amplify damage');
+    const lateId = D.addPlayer('At the stair');
+    const late = P.slots.find((s) => s.id === lateId);
+    joinAtStair(d, late);
+    late.avatar.y = d.y + d.r - 1;
     e.buried = false;
     strike(e, 999999, 0);
     step(32);
@@ -132,11 +185,12 @@ try {
       (s) => s.bag.filter((i) => i.name === 'Wyrmheart Mantle' && i.equipSlot === 'cloak' && i.rarity === 'Legendary').length,
     );
     Object.assign(ally.avatar, d.gate);
+    Object.assign(late.avatar, d.gate);
     exit(d);
     return { types: [...types].sort(), rewards, hit, solo, party: e.max, casts: [...seen] };
   });
   assert.deepEqual(result.types, ['cross', 'fan', 'meteor', 'plunge', 'sanctum', 'tail', 'wave', 'wheel']);
-  assert.deepEqual(result.rewards, [1, 1]);
+  assert.deepEqual(result.rewards, [1, 1, 0]);
   assert.deepEqual(errors, []);
   console.log('Bell caves and Vaelrath passed', result);
 } finally {

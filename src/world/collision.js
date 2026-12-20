@@ -69,7 +69,7 @@ export function collides(x, y, r, surfaceId = '', overGap = false) {
   }
   if ((!overGap && inChasm(x, y, r)) || (scarpsReady && rockFace(x, y, r)))return true;
   const layer = layerOf(y);
-  if (layer !== 'ground') return layer === 'sky' ? rimWall(x, groundY(y), r, true) || !islandAt(x, y, r) : !inCave(x, y, r);
+  if (layer !== 'ground') return layer === 'sky' ? rimWall(x, groundY(y), r, true) || !islandAt(x, y, r) : !inCave(x, y, r, false, overGap);
   if (x < r || y < r || x > world.w - r || y > world.h - r) return true;
   if (x + r > OVERWORLD_WIDTH) {
     if (x > OVERWORLD_WIDTH + 4850) return tideWall(x, y, r);

@@ -39,7 +39,7 @@ function travel(h, msg) {
   dismount();
   player.alt = 0;
   dungeonTeleport(h.x, h.y);
-  if(h===port||h===dock)emit({type:'passage',east:h===dock});
+  if (h === port || h === dock) emit({ type: 'passage', westbound: h === dock });
   toast(msg);
 }
 const beacon = () => shrines.findIndex((h) => distance(h) < 108);

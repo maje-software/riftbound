@@ -14,14 +14,14 @@ import { clearInput } from '../core/actions.js';
 import { simEvents } from '../core/events.js';
 import { project, supportAt } from '../core/projection.js';
 import { NET } from '../core/session.js';
-import { bloodArcFx, damageNumbers, localSlot, particles, player, slotById, slots } from '../core/state.js';
+import { bloodArcFx, damageNumbers, localSlot, particles, player, slotById } from '../core/state.js';
 import { eventVisibleTo } from '../net/replication.js';
 import { compact } from '../net/sync.js';
 import { setShakeValue, shake, spawnBurst } from '../render/effects.js';
 import { closeDialogue, openDialogue, showSpeech } from './dialogue.js';
 import { closeFrontPanel, frontTab, renderFrontPanel } from './frontierPanel.js';
 import { setHudNextAt, showToast, updateSkillHud } from './hud.js';
-import { itemHoverTip, merchantPanel, renderBag, renderGear, renderShop, renderTalents, setActivePanel } from './panels.js';
+import { itemHoverTip, merchantPanel, renderBag, renderGear, renderShop, renderTalents, renderTalentStatus, setActivePanel } from './panels.js';
 
 // Test/debug hook: fingerprint of the generated world (rocks, trees, chests, terrain seed).
 
@@ -43,7 +43,7 @@ export function applyEvent(e) {
   if (!eventVisibleTo(e, localSlot)) return;
   switch (e.type) {
     case 'passage':
-      castOff(e.east);
+      castOff(e.westbound);
       break;
     case 'toast':
       showToast(e.text);
@@ -124,11 +124,10 @@ function applyUiChange(what) {
     merchantPanel.style.display = 'grid';
   } else if (what === 'shop') renderShop();
   else if (what === 'closeShop') merchantPanel.style.display = 'none';
-  else if (what === 'talents') renderTalents();
-  else if (what === 'openTalents') {
+  else if (what === 'talentWait') renderTalentStatus();
+  else if (what === 'talents' || what === 'openTalents') {
     renderTalents();
-    document.getElementById('talents').style.display = 'grid';
-    document.getElementById('talentpoints').textContent += slots.length === 1 ? ' · GAME PAUSED' : ' · ONLINE WORLD CONTINUES';
+    if (what === 'openTalents') document.getElementById('talents').style.display = 'grid';
   } else if (what === 'closeTalents') document.getElementById('talents').style.display = 'none';
   else if (what === 'frontRefresh' && frontTab) renderFrontPanel();
   else if (what === 'frontClose') closeFrontPanel(false);

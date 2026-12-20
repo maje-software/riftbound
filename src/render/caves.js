@@ -294,21 +294,50 @@ function drawLake(h) {
   lights.push([h.x, h.y, rx * 1.5]);
 }
 function drawChasm(c) {
-  for (const [k, color] of [
-    [1.08, '#241f2d'],
-    [1, '#0d0b16'],
-    [0.82, '#05040a'],
-  ])
-    oval(c.x, c.y, c.r * k, c.r * k, color);
+  // The haul shafts have amber masonry, the older vault throats expose violet stone.
+  const r = c.r, light = c.shaft ? '#ffc079' : '#98bcff';
+  ctx.save();
+  oval(c.x, c.y, r + 11, r + 11, '#100d1e');
+  ctx.translate(c.x, c.y);
+  const n = c.shaft ? 32 : 24, step = tau / n;
+  for (let i = 0; i < n; i++) {
+    const a = step * i, thickness = 8 + 9 * hash2(i, c.x);
+    ctx.beginPath();
+    ctx.arc(0, 0, r + thickness, a, a + step - 0.014);
+    ctx.arc(0, 0, r - 1, a + step - 0.014, a, true);
+    ctx.fillStyle = c.shaft ? (i % 4 ? '#705246' : '#b88454') : (i % 3 ? '#504166' : '#6c6791');
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, tau);
+  ctx.strokeStyle = light;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.clip();
+  ctx.fillStyle = '#060513';
+  ctx.fillRect(-r, -r, r * 2, r * 2);
+  const strata = ['#322946', '#211c35', '#17122b', '#131124'];
+  for (let j = 1; j <= strata.length; j++) {
+    const y = j * j * r * 0.035;
+    ctx.beginPath();
+    ctx.arc(0, y, r * (1 - j * 0.07), Math.PI, tau);
+    ctx.strokeStyle = strata[j - 1];
+    ctx.lineWidth = r * (0.13 + 0.045 * j);
+    ctx.stroke();
+    ctx.strokeStyle = light + '38';
+    ctx.lineWidth = 1.7;
+    ctx.stroke();
+  }
+  ctx.restore();
   for (let i = 0; i < 6; i++) {
     const f = (state.time * 0.32 + i / 6) % 1;
     ctx.beginPath();
-    ctx.ellipse(c.x, c.y, 144 * f, 105 * f, 0.28 * state.time + f, 0, tau);
-    ctx.strokeStyle = 'rgba(120,93,245,' + (1 - f) + ')';
+    ctx.ellipse(c.x, c.y, r * 0.94 * f, r * 0.7 * f, 0.28 * state.time + f, 0, tau);
+    ctx.strokeStyle = 'rgba(120,93,245,' + (0.49 * (1 - f)) + ')';
     ctx.lineWidth = 3;
     ctx.stroke();
   }
-  ctx.strokeStyle = '#6fb8ff';
+  ctx.strokeStyle = light;
   ctx.lineWidth = 2.5;
   ctx.lineCap = 'round';
   // An updraft: here you can fly.

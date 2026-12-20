@@ -94,6 +94,37 @@ try {
       hems.add(cloth.hem);
     }
     check(hems.size > 12, 'Cloak stopped breathing');
+    // Exercise the real pose and canvas transforms as well as the isolated cloth calculator.
+    const { gesture } = await import('/src/render/gesture.js');
+    const { paintHero } = await import('/src/render/hero.js');
+    const run = { ...a, classId: 'ranger', look: { cloak: mantle }, walkBlend: 1, face: 0 };
+    const canvas = document.createElement('canvas'), g = canvas.getContext('2d');
+    const move = g.moveTo.bind(g);
+    // The cloak outline starts at its left clasp. Its local x axis must stay horizontal
+    // and its centre must not inherit the torso's stride roll.
+    let anchor;
+    g.moveTo = (x, y) => {
+      if (x === -14 && y === -17) anchor = g.getTransform();
+      move(x, y);
+    };
+    gesture(run, 1, 0, false, null);
+    run.x += 4;
+    const east = gesture(run, 1.02, 0, false, null);
+    check(!east.northbound, 'Sideways cloak locked');
+    for (const [time, dy, aim] of [[1.04, -4, 0], [1.06, -4, -1.6], [1.45, -94, Math.PI], [1.49, 0, 0]]) {
+      run.y += dy;
+      run.walkCycle += 0.95;
+      const cast = { age: 0.12, slot: 0, aim };
+      const pose = gesture(run, time, aim, false, cast);
+      const cloth = cloakShape({ a: run, t: time, rig: pose, turn: Math.abs(Math.cos(aim)), back: aim < -1 });
+      check(pose.northbound && !cloth.weight && !cloth.drift, 'Turn, shot or missed frame shifted cloth');
+      anchor = null;
+      paintHero(g, run, time, aim, false, cast);
+      check(anchor && Math.abs(anchor.e) < 0.001 && Math.abs(anchor.b) < 0.001,
+        'Cloak inherited lateral body motion ' + [time, anchor?.e, anchor?.b]);
+    }
+    run.x += 4;
+    check(!gesture(run, 1.51, 0, false, null).northbound, 'Cloak stayed locked after turning east');
     a.level = 35;
     for (let i = 0; i < 3; i++) D.act({ type: 'talent', id: 'warrior.arms.honed-edge' });
     D.act({ type: 'openTalents' });
@@ -136,7 +167,39 @@ try {
     check(a.max > max, 'Health talent did not apply');
     act('refundTalent', body);
     check(a.max === max, 'Health talent bonus remained');
-    const { addPlayer, asPlayer } = await import('/src/core/state.js');
+    const { addPlayer, asPlayer, state } = await import('/src/core/state.js');
+    // Post-combat lockout elapses in the open window, without advancing the game or changing other timers.
+    a.foughtAt = state.time;
+    const before = state.time;
+    act('openTalents');
+    const summary = () => document.getElementById('talentpoints').textContent;
+    check(summary().includes('6s'), 'Missing talent countdown');
+    D.step(1 / 60, 180);
+    act('refundTalent', edge);
+    check(rankOf(edge) === 1 && summary().includes('3s'), 'Early talent refund or frozen countdown');
+    D.step(1 / 60, 178);
+    check(state.time === before && a.foughtAt === before && state.talentsPaused, 'Talent wait advanced the world');
+    act('refundTalent', edge);
+    check(!rankOf(edge) && !summary().includes('reset in'), 'Paused refund did not unlock');
+    act('talent', edge);
+    act('resetTalents');
+    check(!rankOf(edge), 'Reset ignored the credit from the paused window');
+    act('talent', edge);
+    act('closeTalents');
+    // A fresh fight and a live aggressor are distinct reasons for blocking a refund.
+    a.foughtAt = state.time;
+    act('openTalents');
+    act('refundTalent', edge);
+    check(rankOf(edge) === 1, 'Previous countdown carried over to a new fight');
+    act('closeTalents');
+    const mob = { x: a.x, y: a.y, hp: 10, ai: { state: 'combat' } };
+    D.peek().enemies.push(mob);
+    act('openTalents');
+    D.step(1 / 60, 380);
+    act('refundTalent', edge);
+    check(rankOf(edge) === 1 && summary().includes('Leave combat'), 'Frozen enemy let a refund through');
+    D.peek().enemies.pop();
+    act('closeTalents');
     const { GUEST_ACTIONS } = await import('/src/net/replication.js');
     const { queueAction, applyActions } = await import('/src/core/actions.js');
     const guest = addPlayer('Guest');

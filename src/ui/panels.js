@@ -1,9 +1,10 @@
 // Bag, gear, character, talents and shop panels, tooltips.
+import { talentPauseHint } from '../player/talents.js';
 import { prettyKey } from './bindings.js';
 import { itemArt, talentSummary, talentWindow } from './icons.js';
 import { arts, weaponType } from '../player/armory.js';
 import { clearInput, queueAction } from '../core/actions.js';
-import { bag, gear, lootState, player, state, localSlot } from '../core/state.js';
+import { bag, gear, lootState, player, state, localSlot, slots } from '../core/state.js';
 import { rarityColors, equipmentBases } from '../items/gear.js';
 import './shop.css';
 import { costText, offers } from '../items/shop.js';
@@ -257,7 +258,11 @@ export function renderGear() {
 export function renderTalents() {
   itemHoverTip.style.display = 'none';
   document.getElementById('talentgrid').innerHTML = talentWindow();
-  document.getElementById('talentpoints').textContent = talentSummary();
+  renderTalentStatus();
+}
+export function renderTalentStatus() {
+  const status = slots.length === 1 ? 'GAME PAUSED' : 'ONLINE WORLD CONTINUES';
+  document.getElementById('talentpoints').textContent = [talentSummary(), status, talentPauseHint()].filter(Boolean).join(' · ');
 }
 export const merchantPanel = document.getElementById('merchantPanel'),
   arenaHud = document.getElementById('shadowHud');

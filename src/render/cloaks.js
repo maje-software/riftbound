@@ -30,7 +30,7 @@ export function cloakShape(v) {
   const speed = min(1, a.walkBlend || 0);
   const lateral = abs(rig.dx) < 0.04 ? 0 : rig.dx;
   // Looking sideways with the mouse must not make a northbound cloak sway.
-  const north = lateral === 0 && rig.dy < -0.9 && speed > 0.12;
+  const north = rig.northbound || (lateral === 0 && rig.dy < -0.9 && speed > 0.12);
   const bias = north ? 0 : turn * (1 - speed) + lateral * speed;
   const wind = max(0, rig.wind + rig.focus * 0.19);
   const wave = sin(t * 3.9) + speed * sin(rig.phase * 2 - 0.5);

@@ -14,6 +14,14 @@ export const dens = levels.map(([name, colour, gx, gy], index) => {
 });
 export const denAt = (x, y) =>
   x > W + 410 && x < W + 4260 && y > 17200 && y < 24000 ? dens[Math.round((y - 18400) / 2200)] : undefined;
+// The stair belongs to the room but remains outside combat until the whole footprint
+// crosses the ring. Match guest position packets (tenths) on both peers. Rounding
+// both axes can put a player clamped to the inside of the cage 0.071 units past it.
+export function onBellFloor(d, avatar) {
+  const dx = Math.round(avatar.x * 10) / 10 - d.x;
+  const dy = Math.round(avatar.y * 10) / 10 - d.y;
+  return Math.hypot(dx, dy) + avatar.r <= d.r + 0.071;
+}
 export function aerieWall(x, y, r) {
   const d = denAt(x, y);
   if (!d) return true;

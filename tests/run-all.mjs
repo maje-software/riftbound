@@ -14,10 +14,13 @@ const RELAY_PORT = await freePort(), relayArgs = ['--relay', `ws://localhost:${R
 // Slowest first, so the last suite to start is a short one.
 const suites = [
   ['Emberfall caves and dragon', 'tests/wyrm.mjs'],
+  ['Emberfall geared dragon playthrough', 'tests/vaelrath-play.mjs'],
   ['Emberfall clock, scouting and ferry', 'tests/horizon.mjs'],
   ['Emberfall cloaks and talent refunds', 'tests/wardrobe.mjs'],
   ['Emberfall Warrior charge and effects', 'tests/onslaught.mjs'],
   ['Emberfall jump and descent', 'tests/vault-leap.mjs'],
+  ['Emberfall underground pits and guest falls', 'tests/underpit.mjs'],
+  ['Emberfall travel during falls', 'tests/fall-travel.mjs'],
   ['Emberfall world chart and fog', 'tests/atlas.mjs'],
   ['Emberfall fortress, roads and brands', 'tests/blackwake.mjs'],
   ['Dungeon casts and recovery', 'tests/vault-motion.mjs'],

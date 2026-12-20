@@ -49,7 +49,7 @@ export function mapFrame() {
     'Atlas ' +
     prettyKey('m') +
     (NET.role === 'solo' || NET.testing ? ' · ' + prettyKey('reveal') + ' reveal' : '') +
-    ' · Space return';
+    ' · ' + prettyKey(' ') + ' return';
   if (atlasButton.title !== tip) atlasButton.title = tip;
   const clock = frame.querySelector('.dial');
   const time = dial();
@@ -353,7 +353,7 @@ export function mountAtlas(el, travel) {
 export function setupMapFrame() {
   frame.id = 'mapFrame';
   frame.innerHTML =
-    '<canvas></canvas><i class="grip" title="Drag for another size"></i><div class="mapButtons"><button data-z="-1" title="Closer">＋</button><button data-z="1" title="Further away">－</button><button data-atlas="1" title="Atlas M · Shift+M reveal · Space return">◱</button></div><span class="pinned"></span><time class="dial"></time>';
+    '<canvas></canvas><i class="grip" title="Drag for another size"></i><div class="mapButtons"><button data-z="-1" title="Closer">＋</button><button data-z="1" title="Further away">－</button><button data-atlas="1" title="Atlas">◱</button></div><span class="pinned"></span><time class="dial"></time>';
   document.getElementById('hud').append(frame);
   frame.append(document.getElementById('damageMeter'));
   canvas = frame.querySelector('canvas');

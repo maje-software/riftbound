@@ -422,8 +422,8 @@ export function netGuestSend(dt) {
   NET.conn.send(
     {
       k: 'state',
-      x: trial ? a.x : +a.x.toFixed(1),
-      y: trial ? a.y : +a.y.toFixed(1),
+      x: trial || a.fallT ? a.x : +a.x.toFixed(1),
+      y: trial || a.fallT ? a.y : +a.y.toFixed(1),
       sid: a.surfaceId || undefined,
       via: via.length > 1 ? via.slice(0, -1) : undefined,
       face: +a.face.toFixed(3),

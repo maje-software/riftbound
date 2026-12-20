@@ -26,6 +26,8 @@ import { chooseInTalk } from '../quests/talk.js';
 
 // queueAction() adds to a player's own queue (default: the local player); applyActions() runs the current player's.
 export function queueAction(a, slot = localSlot) {
+  // A guest can start falling between movement packets. Reject the input locally as well as at execution.
+  if (NET.role === 'guest' && slot.avatar.fallT && changesLocation(a)) return toast('CANNOT TRAVEL WHILE FALLING');
   slot.actions.push(a);
 }
 export function applyActions() {
@@ -36,7 +38,11 @@ export function applyActions() {
     if (x !== player.x || y !== player.y) syncSupport(player);
   }
 }
+function changesLocation(a) {
+  return a.type === 'interact' || a.type === 'mapJump' || (a.type === 'frontAction' && a.op === 'travel');
+}
 function applyAction(a) {
+  if (player.fallT && changesLocation(a)) return toast('CANNOT TRAVEL WHILE FALLING');
   if (NET.role !== 'solo' && !NET.testing &&
       (a.type === 'mapJump' || a.type === 'godMode' || a.type === 'debugStrike')) return toast('ROOM TESTING IS OFF');
   if (curSlot.remote && a.aim && Number.isFinite(a.aim.x) && Number.isFinite(a.aim.y)) {

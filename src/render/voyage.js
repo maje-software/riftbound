@@ -49,7 +49,7 @@ function beacon(g,x,y,s,night,t){
  const o=g.createRadialGradient(0,-196,4,0,-196,45);o.addColorStop(0,'#fffadd');o.addColorStop(1,'#ffac4600');
  oval(g,0,-196,45,45,o);g.restore();
 }
-function sunset(g,east,night,t,progress){
+function sunset(g,night,t,progress){
  const cool=night||hour()>14, sky=night?['#0b0e2a','#2b3562','#816180','#e89f86']:cool?['#282450','#875577','#fa9161','#ffe0a1']:['#173665','#4d8eae','#f3c184','#ffe5ac'];
  g.fillStyle=strip(g,0,sea,sky);g.fillRect(0,0,1280,sea+1);
  if(night)for(let i=0;i<88;i++)oval(g,hash(i,1)*1280,hash(i,3)*333,1.2,1.2,'#ffe8bddd');
@@ -115,11 +115,12 @@ function waves(g,t,x,y,w,night){
  g.globalAlpha=1;
 }
 let ship;
-export function drawPassage(g,east,p,night=isNight()){
+export function drawPassage(g,westbound,p,night=isNight()){
  const t=p*4.8;
  g.save();g.setTransform(g.canvas.width/1280,0,0,g.canvas.height/720,0,0);
- if(!east){g.translate(1280,0);g.scale(-1,1)}
- sunset(g,east,night,t,p);
+ // The packet sprite faces right. Mirror the ship, wake and headlands en route to the western isles.
+ if(westbound){g.translate(1280,0);g.scale(-1,1)}
+ sunset(g,night,t,p);
  if (!ship) ship = liveCanvas(1260, 820);
  const b=ship.getContext('2d');b.setTransform(2,0,0,2,630,708);b.clearRect(-315,-354,630,410);
  onSurface(b,()=>packet(true,true,t*1.58));
@@ -132,11 +133,11 @@ export function drawPassage(g,east,p,night=isNight()){
  g.restore();
 }
 let end;
-export function castOff(east){
+export function castOff(westbound){
  end?.();
  if(!frontSettings.crossings||document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const panel=document.createElement('div');panel.id='seaPassage';
- panel.innerHTML='<canvas width="1280" height="720"></canvas><div><small>ABOARD THE SUNFIN</small><b>'+ (east?'Saltwind to Vesperra':'Vesperra to Saltwind')+'</b></div><button type="button">Skip crossing</button>';
+ panel.innerHTML='<canvas width="1280" height="720"></canvas><div><small>ABOARD THE SUNFIN</small><b>'+ (westbound?'Saltwind to Vesperra':'Vesperra to Saltwind')+'</b></div><button type="button">Skip crossing</button>';
  document.body.append(panel);
  const g=panel.firstChild.getContext('2d',{alpha:false}), start=performance.now(),hp=player.hp,x=player.x,y=player.y;
  let request;
@@ -146,7 +147,7 @@ export function castOff(east){
    const v=clamp((now-start)/4800,0,1);
    if(v>=1||player.hp<hp||state.dead||Math.hypot(x-player.x,y-player.y)>22)return stop();
    panel.style.opacity=Math.min(1,v*18,(1-v)*10);
-   drawPassage(g,east,v);request=requestAnimationFrame(next);
+   drawPassage(g,westbound,v);request=requestAnimationFrame(next);
  };
  panel.addEventListener('pointerdown',stop);window.addEventListener('keydown',press,true);end=stop;
  next(start);

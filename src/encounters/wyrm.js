@@ -9,7 +9,7 @@ import { grantCurrency } from '../items/loot.js';
 import { gainXp, progress } from '../player/progress.js';
 import { dismount } from '../player/mounts.js';
 import { enemies } from '../world/map.js';
-import { aerie as w, dens, denAt, shelter, rune, gap } from '../world/aerie.js';
+import { aerie as w, dens, denAt, onBellFloor, shelter, rune, gap } from '../world/aerie.js';
 import { collides } from '../world/collision.js';
 import { nearChasm } from '../world/chasms.js';
 import { waypoints } from '../world/waypoints.js';
@@ -99,7 +99,7 @@ function reward(d) {
   gameSfx('victory');
   burst(d.x, d.y, d.colour, 46);
   group(() => {
-    if (distance(d) > d.r + 20) return;
+    if (!onBellFloor(d, player)) return;
     const first = !progress().bosses.includes(id);
     grantCurrency('coin', major ? 96 : first ? 14 : 2);
     if (first) {
@@ -186,7 +186,7 @@ function tick(dt) {
         }
       }
       forEachHittable(() => {
-        if (current() !== d || player.inv > 0 || !scorched(h, player)) return;
+        if (player.inv > 0 || !onBellFloor(d, player) || !scorched(h, player)) return;
         // An expanding wave only hurts on contact with its rim. Once it passes, closing in is safe.
         if (wave && abs(distance(h) - h.r - age * 360) > 23) return;
         const percent = (h.dmg / 100) * (w.total > roarAt && d === den ? 2.8 : 1);
@@ -218,7 +218,7 @@ function bells(d, dt) {
     w.clock = 0;
   }
   if (w.clock > 0) return;
-  const target = party().find((s) => distance(d, s.avatar) < d.r);
+  const target = party().find((s) => onBellFloor(d, s.avatar));
   if (!target) return;
   const a = angle(d, target.avatar);
   if (!d.index) mark('cross', d, 1.25, 36, 34, a);
@@ -227,20 +227,25 @@ function bells(d, dt) {
   w.clock = 2.28;
 }
 function fighterCount() {
-  return party().filter((s) => distance(den, s.avatar) < den.r + 1);
+  return party().filter((s) => onBellFloor(den, s.avatar));
 }
-function size() {
-  const group = fighterCount();
-  const lvl = Math.max(1, ...group.map((s) => s.avatar.level));
-  return Math.round((3900 + min(78, lvl - 1) * 752) * (1 + 0.74 * max(0, group.length - 1)));
+// Late-game damage grows faster than base HP. Armour limits burst and the associated
+// lifesteal. A healer-only party has lower sustained damage and faces thinner scales.
+function strength(team) {
+  const level = Math.max(1, ...team.map((s) => s.avatar.level));
+  const hp = Math.round((3900 + min(78, level - 1) * 752) * (1 + 0.74 * max(0, team.length - 1)));
+  const support = team.every((s) => s.avatar.classId === 'hemomancer');
+  const armour = Math.sqrt(min(69, max(0, level - 10))) * (support ? 0.35 : 0.96);
+  return { hp, takes: 1 / (1 + armour) };
 }
 function awaken() {
-  const hp = size();
+  const { hp, takes } = strength(fighterCount());
   w.mode = 'hunt';
   w.phase = 1;
   w.text = 'Move off the breath line';
   enemies.push({
     kind: 'hearthwyrm',
+    takes,
     x: den.x,
     y: den.y - 28,
     r: 65,
@@ -345,7 +350,9 @@ function plan(e, target, team, shift) {
 function act(e, dt) {
   const team = fighterCount();
   if (!team.length) return;
-  const hp = size();
+  // A fighter leaving the circle cannot weaken the boss for everyone else.
+  const { hp, takes } = strength(team);
+  e.takes = min(e.takes, takes);
   if (hp > e.max) {
     e.hp = (e.hp / e.max) * hp;
     e.max = hp;
@@ -420,7 +427,7 @@ function update(dt) {
       w.text = 'Bell 1 / 3 · Touch the bright rune';
     }
   }
-  if (w.mode === 'hunt' && !team.some((s) => distance(d, s.avatar) < d.r)) {
+  if (w.mode === 'hunt' && !team.some((s) => onBellFloor(d, s.avatar))) {
     reset();
     Object.assign(w, { mode: 'ready', den: d.index, text: 'Return to the circle to wake Vaelrath' });
     return;
@@ -452,9 +459,11 @@ export const wyrmFight = {
     const e = active();
     if (!e) return null;
     return {
-      title: name.toUpperCase() + ' · ' + ['', 'I', 'II', 'III'][w.phase],
+      title: name.toUpperCase() + ' · ' + ['', 'I', 'II', 'III'][w.phase] +
+        (e.takes < 1 ? ' · ARMOUR ' + Math.round(100 * (1 - e.takes)) + '%' : ''),
       status:
-        w.text + '   ·   ' + Math.ceil(e.hp) + ' HP   ·   ' + (w.total < roarAt ? Math.ceil(roarAt - w.total) + 's' : 'FURY'),
+        (onBellFloor(den, player) ? w.text : 'Cross the red ring to join') +
+        '   ·   ' + Math.ceil(e.hp) + ' HP   ·   ' + (w.total < roarAt ? Math.ceil(roarAt - w.total) + 's' : 'FURY'),
       share: e.hp / e.max,
       angry: w.phase >= 2,
     };

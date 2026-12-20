@@ -1,4 +1,7 @@
 // Rebind every gameplay action with conflict swapping. Capture modified chords by physical press and release.
+import { input, localSlot, state } from '../core/state.js';
+
+const movement = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
 const actions = {
   w: 'Move up',
   a: 'Move left',
@@ -144,6 +147,19 @@ function assign(e) {
   held.clear();
   for (const btn of document.querySelectorAll('[data-setkey]')) btn.lastElementChild.textContent = prettyKey(btn.dataset.setkey);
 }
+// While moving, a bare Shift reaches the controls immediately. An explicit chord
+// can still claim that exact press until the next simulation tick consumes it.
+let pendingDash;
+export function trackShiftDash(action) {
+  pendingDash = action;
+}
+function claimShift() {
+  if (!pendingDash) return;
+  const queue = localSlot.actions;
+  const at = queue.indexOf(pendingDash);
+  if (at >= 0) queue.splice(at, 1);
+  pendingDash = null;
+}
 export function initBindings(settings, persist) {
   config = settings;
   save = persist;
@@ -165,18 +181,32 @@ export function initBindings(settings, persist) {
       if (waiting || e.riftAction || e.target?.tagName === 'INPUT') return;
       const k = normal(e),
         prefix = k === 'control' ? 'ctrl' : k;
+      const b = config.bindings;
       if (!mods.includes(k)) {
-        // Shift followed by movement is also a dash. Explicit chords (including Shift+M) always win.
-        const b = config.bindings;
-        if (delayed.get('shift') === 'shift' && !Object.values(b).includes(chord(e)) &&
-            ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].some((id) => b[id] === k)) {
+        if (e.repeat) return;
+        const explicit = e.shiftKey && Object.values(b).includes(chord(e));
+        if (explicit) claimShift();
+        // When Shift came first, only an unmodified movement binding completes a dash.
+        if (delayed.get('shift') === 'shift' && !explicit && movement.some((id) => b[id] === k)) {
+          delayed.delete('shift');
           relayPointer('shift', true);
           relayPointer('shift', false);
         }
         delayed.clear();
         return;
       }
-      if (Object.values(config.bindings).some((s) => s.split('+').slice(0, -1).includes(prefix))) {
+      const plainShift = k === 'shift' && b.shift === 'shift' && !e.altKey && !e.ctrlKey && !e.metaKey;
+      // Reserve the modifier over the maps even if the reveal key has been rebound.
+      // Repeats and release must never generate a second dash.
+      if (
+        plainShift &&
+        (state.moveTarget || movement.some((id) => input.keys[id])) &&
+        !document.querySelector('#mapFrame:hover, #atlas:hover')
+      ) {
+        delayed.delete(k);
+        return;
+      }
+      if (plainShift || Object.values(b).some((s) => s.split('+').slice(0, -1).includes(prefix))) {
         if (!e.repeat) delayed.set(k, actionKey(e));
         e.stopImmediatePropagation();
       }
@@ -187,7 +217,9 @@ export function initBindings(settings, persist) {
     'keyup',
     (e) => {
       const k = normal(e);
-      if (e.riftAction || !delayed.has(k)) return;
+      if (e.riftAction) return;
+      if (k === 'shift') pendingDash = null;
+      if (!delayed.has(k)) return;
       const action = delayed.get(k);
       delayed.delete(k);
       if (!waiting && action !== 'unbound') {
@@ -197,8 +229,18 @@ export function initBindings(settings, persist) {
     },
     true,
   );
-  window.addEventListener('pointerdown', () => delayed.clear(), true);
-  window.addEventListener('blur', () => delayed.clear());
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.shiftKey && (e.target.closest?.('#mapFrame, #atlas') || Object.values(config.bindings).includes(chord(e)))) claimShift();
+      delayed.clear();
+    },
+    true,
+  );
+  window.addEventListener('blur', () => {
+    delayed.clear();
+    pendingDash = null;
+  });
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-setkey]');
     if (!btn) return;

@@ -13,9 +13,10 @@ For solo play, open `Riftbound-Living-World-Solo.html` in a desktop browser. The
 Press **H** for the field guide. The brass dial follows the campaign clock. Move the pointer to a screen edge to scout, or press **M** for both shores. The atlas preserves fog independently on each continent. Adjust scrolling in **Options**. At Saltwind or Bellhaven, board the Sunfin to see the crossing.
 
 * **Underroads** — Ride the Rootwell lift and head south from the Copper Steps. In Blackwake Hold, claim the three guarded brands and return to the gate for a Blackwake Shroud. Each party member can claim a cloak.
-* **Bell caves** — Look for triangular cave signs near the Drowned Hollow and Pale Exile waystones. Gloamglass Hollow and Mirrorfrost Vault teach mechanics that will help in the Kiln of Kings, near the Crimson-Frost Abyss waystone. Defeating Vaelrath for the first time awards the Wyrmheart Mantle.
-* **Warrior** — Press **5** to charge the closest reachable enemy. An invalid target costs no energy. Use **C → Turn** to inspect a cloak. Right-click its slot to remove it. In **T**, right-click a learned talent to return one rank outside combat. Ranks needed to keep other talents unlocked cannot be removed.
-* **Flight** — Tap Space to jump or double-tap it to flip into a dash. With wings, keep Space down to fly low. Release over solid ground. A landing in the abyss kills your character. Hold **6** for Skyreach.
+* **Bell caves** — Look for triangular cave signs near the Drowned Hollow and Pale Exile waystones. Gloamglass Hollow and Mirrorfrost Vault teach mechanics that will help in the Kiln of Kings, near the Crimson-Frost Abyss waystone. Cross the red ring completely to join the fight. The entrance stairs are outside the arena. Vaelrath gains armour at higher levels, with lighter scales against a party of healers. Defeating Vaelrath for the first time awards the Wyrmheart Mantle.
+* **Warrior** — Press **5** to charge the closest reachable enemy. An invalid target costs no energy. Use **C → Turn** to inspect a cloak. Right-click its slot to remove it.
+* **Talents** — In **T**, right-click a learned talent to return one rank outside combat. Ranks needed to keep other talents unlocked cannot be removed.
+* **Flight** — Tap Space to jump or double-tap it to flip into a dash. Press Shift while moving for an immediate dash. With wings, keep Space down to fly low. Release over solid ground. Landing in a chasm or an Underroads shaft kills your character. You cannot travel once you start falling. Hold **6** for Skyreach.
 
 Use the same client version for the host and every guest. The packaged standalone game is for solo play.
 

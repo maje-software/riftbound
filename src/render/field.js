@@ -3,7 +3,7 @@ import { addLamp } from './sunlight.js';
 import { sunlight } from '../world/day.js';
 // All decoration is anchored to the map.
 import { observatory } from './moonglass.js';
-import { ctx as g, W, H, cam } from './canvas.js';
+import { ctx as g, W, H, cam, paintOn, stillCanvas } from './canvas.js';
 import { shade, glow } from './landscape.js';
 import { shape as p, line as l, oval as o } from './horses.js';
 import { state } from '../core/state.js';
@@ -54,7 +54,8 @@ function brazier(x, y, t) {
   g.restore();
 }
 export function details() {
-  const t = state.time;
+  const t = state.time,
+    sharp = g.getTransform().a > BAKED; // close up: drawn as shapes
   observatory(t);
   const { x: sx, y: sy } = respawnPoint;
   if (Math.abs(sx - cam.x - W / 2) < W / 2 + 490 && Math.abs(sy - cam.y - H / 2) < H / 2 + 510) {
@@ -83,141 +84,199 @@ export function details() {
       g.translate(x, y);
       const scale = 0.59 + hash2(i + 19, j) * 0.62;
       g.scale(scale * (seed < 0.61 ? -1 : 1), scale);
-      const pick = hash2(j - 71, i + 159);
-      if (patchColors[id] && pick < 0.5) patch(id, pick, t, seed);
-      else if (id === 'reach') {
-        shade(0, 0, 26, 6);
-        for (let n = -2; n <= 2; n++) {
-          const x = n * 7,
-            y = -24 + Math.sin(t * 1.4 + n + x) * 3 - Math.cos(n) * 14;
-          l('#213a4d', 2, [0, 0], [x, y]);
-          o(x, y, 7, 3, '#b387e4', n * 0.4);
-          o(x, y - 1, 3, 2, '#fff4cc');
-        }
-        glow(0, -31, 40, '#73ddd3', 0.48);
-        o(12 * Math.sin(t + seed), -38 + 12 * Math.cos(2 * t + x), 2, 2, '#c6fdfa');
-      } else if (id === 'cinder' && seed < 0.97) {
-        // A small smoking vent in the ash, magma glowing in its throat.
-        shade(0, 0, 18, 5);
-        p('#2a2124', [-16, 0], [-7, -10], [7, -11], [16, 0]);
-        p('#3e3236', [-7, -10], [7, -11], [4, -6], [-5, -6]);
-        o(0, -9, 5, 2, '#ff7a2a');
-        glow(0, -10, 22, '#ff6a21', 0.35 + 0.15 * Math.sin(3 * t + x));
-        for (let k = 0; k < 3; k++) {
-          const u = (t * 0.5 + k / 3 + seed) % 1;
-          o(Math.sin(t + k * 2) * 5 * u, -12 - u * 34, 4 + u * 7, 3 + u * 5, `rgba(70,60,64,${0.5 * (1 - u)})`);
-        }
-      } else if (id === 'pale' && seed < 0.84) {
-        // A snow-laden juniper with icicles.
-        shade(0, 0, 18, 5);
-        for (let k = 0; k < 3; k++) o((k - 1) * 9, -8 - (k % 2) * 4, 10, 8, '#2f4a46');
-        for (let k = 0; k < 3; k++) o((k - 1) * 9, -13 - (k % 2) * 4, 9, 4, '#f2f8ff');
-        for (let k = -1; k <= 1; k++) p('#cfefff', [k * 9 - 2, -5], [k * 9, 3], [k * 9 + 2, -5]);
-      } else if (id === 'abyss' && seed < 0.97) {
-        // Red frost-ferns curling up out of the snow.
-        shade(0, 0, 16, 5);
-        for (let k = -2; k <= 2; k++) {
-          l('#5a1424', 2, [0, 0], [k * 6, -14 - Math.abs(k) * -2], [k * 9, -20 + Math.abs(k) * 4]);
-          o(k * 9, -20 + Math.abs(k) * 4, 3, 3, k % 2 ? '#d43a5a' : '#f2f8ff');
-        }
-      } else if (id === 'glass' && seed < 0.97) {
-        // A toppled stone drum with a band of old gold.
-        shade(0, 0, 16, 5);
-        o(0, -6, 13, 8, '#cdbb98');
-        o(-3, -8, 7, 4, '#efe0bd');
-        l('#ffd36a', 1.4, [-12, -3], [12, -3]);
-      } else if (['pale', 'glass', 'abyss', 'cinder'].includes(id)) {
-        const color = { pale: '#a0efff', glass: '#ffd997', abyss: '#fc5f80', cinder: '#ff6f21' }[id];
-        shade(0, 0, 21, 6);
-        for (let k = -1; k <= 1; k++) {
-          const h = 12 + hash2(i + k, j) * 21;
-          g.save();
-          g.translate(k * 8, k * 2);
-          g.rotate(k * 0.45);
-          p('#192032', [-6, 0], [-5, -h * 0.7], [0, -h], [6, -h * 0.8], [6, -1]);
-          p(color, [-5, -2], [-4, -h * 0.7], [0, -h], [2, -5]);
-          p('#fffcd5', [0, -h], [-4, -h * 0.7], [0, -h * 0.48]);
-          g.restore();
-        }
-        glow(0, -15, 38, color, 0.4 + 0.1 * Math.sin(3 * t + x));
-      } else if (id === 'shadow' || id === 'march') {
-        shade(0, 0, 19, 5);
-        g.rotate(seed - 0.65);
-        p('#272335', [-11, 1], [-8, -19], [-1, -24], [9, -17], [10, 1]);
-        p('#746679', [-10, 0], [-7, -17], [-2, -22], [-1, -4]);
-        l('#c8b693', 1, [-8, -18], [-2, -23], [9, -17]);
-        glow(2, -12 + Math.sin(t * 2 + i) * 3, 7, '#8bd9f2');
-      } else if (id === 'ashfall') {
-        // Burnt grass and a lump of pumice, now and then an ember still alive in it.
-        shade(0, 0, 15, 4);
-        for (let k = -2; k <= 2; k++) l('#2a2224', 1.6, [k * 3, 2], [k * 5 + Math.sin(t + k) * 0.6, -9 - (k & 1) * 4]);
-        o(8, 0, 5, 3, '#5c5456');
-        o(7, -1, 3, 1.6, '#8a8284');
-        if (seed > 0.72) glow(0, -6, 12, '#ff6a1f', 0.45 + 0.25 * Math.sin(t * 3 + x));
-      } else if (id === 'cairn') {
-        // A tuft of heather beside a small grey stone.
-        shade(0, 0, 16, 4);
-        o(-9, -1, 6, 4, '#6d6a70');
-        o(-10, -2, 4, 2, '#a3a0a6');
-        for (let k = 0; k < 7; k++) {
-          const sway = Math.sin(t * 1.3 + k) * 1.2,
-            tip = -7 - (k % 3) * 3;
-          l('#3d4a2a', 1.6, [k * 3 - 4, 2], [k * 3 - 4 + sway, tip]);
-          o(k * 3 - 4 + sway, tip - 1, 1.6, 2.4, k % 2 ? '#9b5bb0' : '#c27ad0');
-        }
-      } else if (id === 'glade') {
-        // Young ferns unrolling, and sometimes a few pale toadstools.
-        for (let k = -1; k <= 1; k++) {
-          const h = 14 + hash2(i + k, j) * 8,
-            sway = Math.sin(t * 1.1 + k + seed * 6) * 1.5;
-          l('#2f5a26', 2, [k * 7, 2], [k * 9 + sway, -h]);
-          for (let m = 1; m < 5; m++) {
-            const fx = k * 7 + ((k * 2 + sway) * m) / 5,
-              fy = (-h * m) / 5;
-            l('#4e8a34', 1.6, [fx, fy], [fx - 5, fy + 3]);
-            l('#4e8a34', 1.6, [fx, fy], [fx + 5, fy + 3]);
-          }
-        }
-        if (seed > 0.8)
-          for (let k = 0; k < 3; k++) {
-            l('#e9dcc0', 1.6, [13 + k * 5, 2], [13 + k * 5, -3 - k]);
-            o(13 + k * 5, -4 - k, 3, 1.8, '#f3ead6');
-          }
-      } else if (id === 'claw') {
-        // A drift of fallen leaves.
-        for (let k = 0; k < 6; k++)
-          o((k - 2.5) * 5, hash2(i, k + j) * 13 - 6, 4, 2, ['#c4421c', '#e8742a', '#f2a33a'][k % 3], k * 0.9);
-      } else if (id === 'spore' || id === 'forest') {
-        const cap = id === 'spore' ? (pick < 0.75 ? '#82fff7' : '#cd89f6') : pick < 0.8 ? '#f5884b' : '#ffcf78';
-        const count = 1 + Math.floor(hash2(i + 1, j - 1) * 4);
-        for (let k = 0; k < count; k++) {
-          const h = 7 + hash2(i - 27, j + k) * 15,
-            dx = (k - count * 0.5) * 10,
-            dy = hash2(k + j, i) * 9,
-            lean = Math.sin(k * 3 + i) * 3;
-          o(dx, dy + 1, 8, 3, '#0c102347');
-          l('#debf93', 3, [dx, dy], [dx + lean, dy - h]);
-          const u = dx + lean,
-            v = dy - h;
-          o(u, v, h * 0.61, h * 0.3, '#39223f');
-          o(u, v - 3, h * 0.55, h * 0.3, cap);
-          o(u - 1, v - 4, 2, 2, '#ffefcb');
-          if (id === 'spore') glow(u, v - 4, h * 1.2, cap, 0.5);
-        }
-      } else {
-        const blossoms = 2 + Math.floor(seed * 5);
-        for (let h = 0; h < blossoms; h++) {
-          const dx = (h - blossoms * 0.5) * 6,
-            dy = hash2(i + h, j) * 8,
-            top = dy - 8 - hash2(j + h, i) * 14;
-          const v = Math.sin(t + dx * 0.03 + x) * 2 + Math.sin(h) * 4;
-          l('#547737', 2, [dx, dy], [dx + v, top]);
-          o(dx + v, top, 3.5, 2, h % 2 ? '#ffcc56' : pick < 0.78 ? '#fff0e6' : '#f2a0ca', v * 0.09);
-          o(dx + v, top - 1, 1.5, 1.5, '#fff5bb');
-        }
-      }
+      const pick = hash2(j - 71, i + 159),
+        tile = sharp ? null : tileFor(id, i, j, seed, pick, x);
+      if (tile) {
+        g.drawImage(atlas, tile.u, tile.v, TILE_W, TILE_H, -REACH, -RISE, TILE_W / BAKED, TILE_H / BAKED);
+        if (tile.moves === 'vent') vent(t, seed, x);
+        else if (tile.moves === 'orb') orb(t, seed, x);
+      } else paint(id, i, j, seed, pick, t, x, false);
       g.restore();
     }
+}
+
+// ---- One detail. Most of the time it comes from a picture made once (below): then `still` leaves out what moves, and the
+// answer names it ('vent', 'orb'), to be drawn over the picture every frame.
+function vent(t, seed, x) {
+  glow(0, -10, 22, '#ff6a21', 0.35 + 0.15 * Math.sin(3 * t + x));
+  for (let k = 0; k < 3; k++) {
+    const u = (t * 0.5 + k / 3 + seed) % 1;
+    o(Math.sin(t + k * 2) * 5 * u, -12 - u * 34, 4 + u * 7, 3 + u * 5, `rgba(70,60,64,${0.5 * (1 - u)})`);
+  }
+}
+function orb(t, seed, x) {
+  o(12 * Math.sin(t + seed), -38 + 12 * Math.cos(2 * t + x), 2, 2, '#c6fdfa');
+}
+function paint(id, i, j, seed, pick, t, x, still) {
+  if (patchColors[id] && pick < 0.5) patch(id, pick, t, seed);
+  else if (id === 'reach') {
+    shade(0, 0, 26, 6);
+    for (let n = -2; n <= 2; n++) {
+      const x = n * 7,
+        y = -24 + Math.sin(t * 1.4 + n + x) * 3 - Math.cos(n) * 14;
+      l('#213a4d', 2, [0, 0], [x, y]);
+      o(x, y, 7, 3, '#b387e4', n * 0.4);
+      o(x, y - 1, 3, 2, '#fff4cc');
+    }
+    glow(0, -31, 40, '#73ddd3', 0.48);
+    if (still) return 'orb';
+    orb(t, seed, x);
+  } else if (id === 'cinder' && seed < 0.97) {
+    // A small smoking vent in the ash, magma glowing in its throat.
+    shade(0, 0, 18, 5);
+    p('#2a2124', [-16, 0], [-7, -10], [7, -11], [16, 0]);
+    p('#3e3236', [-7, -10], [7, -11], [4, -6], [-5, -6]);
+    o(0, -9, 5, 2, '#ff7a2a');
+    if (still) return 'vent';
+    vent(t, seed, x);
+  } else if (id === 'pale' && seed < 0.84) {
+    // A snow-laden juniper with icicles.
+    shade(0, 0, 18, 5);
+    for (let k = 0; k < 3; k++) o((k - 1) * 9, -8 - (k % 2) * 4, 10, 8, '#2f4a46');
+    for (let k = 0; k < 3; k++) o((k - 1) * 9, -13 - (k % 2) * 4, 9, 4, '#f2f8ff');
+    for (let k = -1; k <= 1; k++) p('#cfefff', [k * 9 - 2, -5], [k * 9, 3], [k * 9 + 2, -5]);
+  } else if (id === 'abyss' && seed < 0.97) {
+    // Red frost-ferns curling up out of the snow.
+    shade(0, 0, 16, 5);
+    for (let k = -2; k <= 2; k++) {
+      l('#5a1424', 2, [0, 0], [k * 6, -14 - Math.abs(k) * -2], [k * 9, -20 + Math.abs(k) * 4]);
+      o(k * 9, -20 + Math.abs(k) * 4, 3, 3, k % 2 ? '#d43a5a' : '#f2f8ff');
+    }
+  } else if (id === 'glass' && seed < 0.97) {
+    // A toppled stone drum with a band of old gold.
+    shade(0, 0, 16, 5);
+    o(0, -6, 13, 8, '#cdbb98');
+    o(-3, -8, 7, 4, '#efe0bd');
+    l('#ffd36a', 1.4, [-12, -3], [12, -3]);
+  } else if (['pale', 'glass', 'abyss', 'cinder'].includes(id)) {
+    const color = { pale: '#a0efff', glass: '#ffd997', abyss: '#fc5f80', cinder: '#ff6f21' }[id];
+    shade(0, 0, 21, 6);
+    for (let k = -1; k <= 1; k++) {
+      const h = 12 + hash2(i + k, j) * 21;
+      g.save();
+      g.translate(k * 8, k * 2);
+      g.rotate(k * 0.45);
+      p('#192032', [-6, 0], [-5, -h * 0.7], [0, -h], [6, -h * 0.8], [6, -1]);
+      p(color, [-5, -2], [-4, -h * 0.7], [0, -h], [2, -5]);
+      p('#fffcd5', [0, -h], [-4, -h * 0.7], [0, -h * 0.48]);
+      g.restore();
+    }
+    glow(0, -15, 38, color, 0.4 + 0.1 * Math.sin(3 * t + x));
+  } else if (id === 'shadow' || id === 'march') {
+    shade(0, 0, 19, 5);
+    g.rotate(seed - 0.65);
+    p('#272335', [-11, 1], [-8, -19], [-1, -24], [9, -17], [10, 1]);
+    p('#746679', [-10, 0], [-7, -17], [-2, -22], [-1, -4]);
+    l('#c8b693', 1, [-8, -18], [-2, -23], [9, -17]);
+    glow(2, -12 + Math.sin(t * 2 + i) * 3, 7, '#8bd9f2');
+  } else if (id === 'ashfall') {
+    // Burnt grass and a lump of pumice, now and then an ember still alive in it.
+    shade(0, 0, 15, 4);
+    for (let k = -2; k <= 2; k++) l('#2a2224', 1.6, [k * 3, 2], [k * 5 + Math.sin(t + k) * 0.6, -9 - (k & 1) * 4]);
+    o(8, 0, 5, 3, '#5c5456');
+    o(7, -1, 3, 1.6, '#8a8284');
+    if (seed > 0.72) glow(0, -6, 12, '#ff6a1f', 0.45 + 0.25 * Math.sin(t * 3 + x));
+  } else if (id === 'cairn') {
+    // A tuft of heather beside a small grey stone.
+    shade(0, 0, 16, 4);
+    o(-9, -1, 6, 4, '#6d6a70');
+    o(-10, -2, 4, 2, '#a3a0a6');
+    for (let k = 0; k < 7; k++) {
+      const sway = Math.sin(t * 1.3 + k) * 1.2,
+        tip = -7 - (k % 3) * 3;
+      l('#3d4a2a', 1.6, [k * 3 - 4, 2], [k * 3 - 4 + sway, tip]);
+      o(k * 3 - 4 + sway, tip - 1, 1.6, 2.4, k % 2 ? '#9b5bb0' : '#c27ad0');
+    }
+  } else if (id === 'glade') {
+    // Young ferns unrolling, and sometimes a few pale toadstools.
+    for (let k = -1; k <= 1; k++) {
+      const h = 14 + hash2(i + k, j) * 8,
+        sway = Math.sin(t * 1.1 + k + seed * 6) * 1.5;
+      l('#2f5a26', 2, [k * 7, 2], [k * 9 + sway, -h]);
+      for (let m = 1; m < 5; m++) {
+        const fx = k * 7 + ((k * 2 + sway) * m) / 5,
+          fy = (-h * m) / 5;
+        l('#4e8a34', 1.6, [fx, fy], [fx - 5, fy + 3]);
+        l('#4e8a34', 1.6, [fx, fy], [fx + 5, fy + 3]);
+      }
+    }
+    if (seed > 0.8)
+      for (let k = 0; k < 3; k++) {
+        l('#e9dcc0', 1.6, [13 + k * 5, 2], [13 + k * 5, -3 - k]);
+        o(13 + k * 5, -4 - k, 3, 1.8, '#f3ead6');
+      }
+  } else if (id === 'claw') {
+    // A drift of fallen leaves.
+    for (let k = 0; k < 6; k++)
+      o((k - 2.5) * 5, hash2(i, k + j) * 13 - 6, 4, 2, ['#c4421c', '#e8742a', '#f2a33a'][k % 3], k * 0.9);
+  } else if (id === 'spore' || id === 'forest') {
+    const cap = id === 'spore' ? (pick < 0.75 ? '#82fff7' : '#cd89f6') : pick < 0.8 ? '#f5884b' : '#ffcf78';
+    const count = 1 + Math.floor(hash2(i + 1, j - 1) * 4);
+    for (let k = 0; k < count; k++) {
+      const h = 7 + hash2(i - 27, j + k) * 15,
+        dx = (k - count * 0.5) * 10,
+        dy = hash2(k + j, i) * 9,
+        lean = Math.sin(k * 3 + i) * 3;
+      o(dx, dy + 1, 8, 3, '#0c102347');
+      l('#debf93', 3, [dx, dy], [dx + lean, dy - h]);
+      const u = dx + lean,
+        v = dy - h;
+      o(u, v, h * 0.61, h * 0.3, '#39223f');
+      o(u, v - 3, h * 0.55, h * 0.3, cap);
+      o(u - 1, v - 4, 2, 2, '#ffefcb');
+      if (id === 'spore') glow(u, v - 4, h * 1.2, cap, 0.5);
+    }
+  } else {
+    const blossoms = 2 + Math.floor(seed * 5);
+    for (let h = 0; h < blossoms; h++) {
+      const dx = (h - blossoms * 0.5) * 6,
+        dy = hash2(i + h, j) * 8,
+        top = dy - 8 - hash2(j + h, i) * 14;
+      const v = Math.sin(t + dx * 0.03 + x) * 2 + Math.sin(h) * 4;
+      l('#547737', 2, [dx, dy], [dx + v, top]);
+      o(dx + v, top, 3.5, 2, h % 2 ? '#ffcc56' : pick < 0.78 ? '#fff0e6' : '#f2a0ca', v * 0.09);
+      o(dx + v, top - 1, 1.5, 1.5, '#fff5bb');
+    }
+  }
+}
+// ---- The details as pictures. Drawn as shapes, the 160 details of a wide view were 3,800 fills and strokes a frame, a
+// quarter of all the frame drew. Each kind of detail of a region now has two pictures on one sheet, painted the first
+// time one is needed (a cell takes the look of the first cell of its kind that asked), and a detail is one copy. The
+// kind is what `pick` and `seed` choose in paint(), so every kind is seen as often as before. Close up (`sharp`) the
+// details are few and are drawn as shapes, with their sway, since a picture would be blurred there.
+const BAKED = 1.25, // pixels per map unit on the sheet
+  REACH = 44, // a detail's box around its foot, in its own units: this far to each side,
+  RISE = 72, // this far up
+  DROP = 24, // and down
+  TILE_W = 2 * REACH * BAKED,
+  TILE_H = (RISE + DROP) * BAKED,
+  SHEET_W = 2048,
+  SHEET_H = 3072;
+let atlas = null,
+  used = 0;
+const tiles = new Map(); // region id, kind and look -> { u, v, moves }
+function tileFor(id, i, j, seed, pick, x) {
+  // pick: a sixth each (paint() and patch() turn at 0.16, 0.32, 0.5, 0.75 and 0.8); seed: where paint() turns, which
+  // only matters beside a patch; and one of two looks.
+  const kind = Math.floor(pick * 6),
+    key = id + kind + (kind < 3 ? 0 : seed < 0.84 ? 1 : seed < 0.97 ? 2 : 3) + (hash2(i * 7 + 3, j * 5 + 1) < 0.5 ? 'a' : 'b');
+  let tile = tiles.get(key);
+  if (tile !== undefined) return tile;
+  const across = Math.floor(SHEET_W / TILE_W);
+  if (used >= across * Math.floor(SHEET_H / TILE_H)) return null; // the sheet is full: this one stays shapes
+  atlas ??= stillCanvas(SHEET_W, SHEET_H);
+  tile = { u: (used % across) * TILE_W, v: Math.floor(used / across) * TILE_H, moves: undefined };
+  used++;
+  const sheet = atlas.getContext('2d');
+  sheet.save();
+  sheet.beginPath();
+  sheet.rect(tile.u, tile.v, TILE_W, TILE_H);
+  sheet.clip();
+  sheet.setTransform(BAKED, 0, 0, BAKED, tile.u + REACH * BAKED, tile.v + RISE * BAKED);
+  paintOn(sheet, () => (tile.moves = paint(id, i, j, seed, pick, 0, x, true)));
+  sheet.restore();
+  tiles.set(key, tile);
+  return tile;
 }
 
 // Some of the existing low-detail sites are patches of stone, saplings or fallen leaves instead of repeated rows.

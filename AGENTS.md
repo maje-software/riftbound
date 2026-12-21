@@ -119,7 +119,7 @@ Decisions that are easy to undo by mistake:
 | Ritual and void bosses, shared timing and aim | `render/abyssal.js`, `render/singularity.js`, `render/choreography.js` |
 | Warren, Belfry and Works encounter art, poses and articulated pieces | `render/vaultKeepers.js`, `render/vaultMotion.js`, `render/vaultParts.js` |
 | Travellers, traders and summoned companions | `render/wayfarers.js`, `render/retinue.js` |
-| Zone details and boss animation | `render/field.js`, `render/regalia.js` |
+| Zone details (the small things on the ground of every region, kept as pictures on one sheet) and boss animation | `render/field.js`, `render/regalia.js` |
 | Keyboard and mouse bindings | `ui/bindings.js` |
 | What an ability does | `player/abilities/warrior.js`, `player/abilities/necromancer.js`, `player/abilities/mage.js`, `player/abilities/shadowstalker.js`, `player/abilities/hemomancer.js` (healer with two sworn companions), `player/abilities/ranger.js` (bow and wolf) |
 | Parts shared by all abilities | casting, healing, projectiles: `player/spells.js` · hitting, stun, slow, poison, aiming: `player/strike.js` |
@@ -320,6 +320,14 @@ Never check for a specific boss outside its own files; add a field to the descri
 
 **Speed:** the game should hold 60 fps. Draw only what is in view (`inView`), bake what doesn't change into a sprite (`render/sprites.js`) or the map sheet, and let far-away creatures rest (`RESTS` in `core/update.js`). Things that move under the mouse must repaint on `requestAnimationFrame`, not on a timer.
 A picture that is kept and follows the camera should take over what it already shows and paint only the new strips (`shoreBase()` in `render/tidewater.js`: painting the whole shore patch again every few steps was a long frame each time).
+Zoomed out, what costs is the number of draws: the widest view made 8,900 a frame, and the frame took 15 ms to draw
+where it now takes 10. Two things made most of them. The ground is bent over the hills in cells (`drape()` in
+`render/hills.js`: 51 map units when zoomed out, 34 close up, and neighbours that lie in one plane to half a pixel go as
+one). The small ground details (`details()` in `render/field.js`) are copies from one sheet of pictures, painted the first
+time a kind is needed, and are drawn as shapes only close up; what moves in them (a vent's smoke, the Reach's light) is
+drawn over the copy. Measure such a change fullscreen, zoomed out, with Quality high, and with the camera on the hero
+(the pointer at the screen's edge moves it away; `teleport()` of the test hook brings it back): `debug.canvas` for the
+draws, and the time of `__riftboundDebug.render()` called 150 times, which a busy graphics card disturbs least.
 In Firefox every stroke and fill is a draw of its own on the graphics card, so thousands of small ones a frame (a crowd, the Lantern Warren's lamps) cost frames there and not in Chrome: put what has one colour and width in one path.
 The automatic quality steps down only after two slow measurements in a row, never in the first seconds of play, and goes back up when the coarsest picture is not a fifth faster: then pixels are not what is slow.
 

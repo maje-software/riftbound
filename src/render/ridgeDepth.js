@@ -203,8 +203,10 @@ function findJoint(g, site, x, y, width, height, windows) {
 export function drawLedges(g, site, offset, windows) {
   for (let i of site.ledges) {
     let a = i.x,
-      o = i.y,
-      s = offset ? 0 : shelfZ(a, o, landZ(a, o)),
+      o = i.y;
+    // Only what is on the screen: a face is drawn from far outside it (its shadow, its height), its feet need not be.
+    if (a + 250 < cam.x || a - 250 > cam.x + W || o + offset + 250 < cam.y || o + offset - 600 > cam.y + H) continue;
+    let s = offset ? 0 : shelfZ(a, o, landZ(a, o)),
       c = i.r * 1.23;
     // On the ground a foot lies on its slab (above the clouds only the soft transition is drawn).
     if (i.foot && !offset) {

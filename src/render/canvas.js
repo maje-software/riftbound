@@ -15,6 +15,16 @@ export function finishGround() {
   ctx = display;
   H = originalHeight;
 }
+// Draw on another canvas for a moment with everything that draws on `ctx` (a picture made once from shapes).
+export function paintOn(target, paint) {
+  const was = ctx;
+  ctx = target;
+  try {
+    paint();
+  } finally {
+    ctx = was;
+  }
+}
 export let W = innerWidth,
   H = innerHeight,
   DPR = 1,

@@ -1,4 +1,5 @@
 // window.__riftboundDebug: everything the tests use.
+import { survey } from '../core/scout.js';
 import { project, supportAt, worldToScreen } from '../core/projection.js';
 import { setSupport, terrainState, MAX_STEP } from '../world/elevation.js';
 import { hatch, works, floors, switches } from '../world/works.js';
@@ -338,6 +339,7 @@ export function setupTestHook() {
         setSupport(player);
         state.moveTarget = null;
       });
+      survey.focus = null; // a camera left scouting elsewhere (the pointer at the screen's edge) would stay there
     },
     collides,
     far,

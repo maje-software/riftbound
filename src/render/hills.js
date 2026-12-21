@@ -130,7 +130,10 @@ function drape(g) {
     sy = sx;
   // Sample a fixed lattice in map units. Screen-relative cells slide over a slope
   // as the camera pans, making textures and the crest of the cliff undulate.
-  const cell = 34;
+  // Zoomed out a cell is fewer pixels, and there are more of them: 3,300 copies a frame at the widest view, a fifth of
+  // the frame. Half as fine a lattice there is as fine on the screen, and under half the copies.
+  const cell = sx < 0.95 ? 51 : 34,
+    fit = Math.max(0.36 * sy, 0.5); // how far a merged run may leave the surface, in pixels
   const col = Math.floor(cam.x / cell),
     north = Math.floor(cam.y / cell) * cell;
   const left = (col * cell - cam.x) * sx,
@@ -160,12 +163,12 @@ function drape(g) {
       }
       for (let j = end + 1; j <= Math.min(k + 12 - ((((k + col) % 12) + 12) % 12), cols); j++) {
         const twist = (a - previous[j] - d + row[j]) * 0.25;
-        if (Math.abs(twist) > 0.36 * sy) break;
+        if (Math.abs(twist) > fit) break;
         const rise = (previous[j] - a + row[j] - d) / (2 * (j - k));
         let fits = true;
         for (let u = k + 1; u < j; u++) {
           const z = rise * (u - k) - twist;
-          if (Math.abs(previous[u] - a - z) > 0.36 * sy || Math.abs(row[u] - d - z - 2 * twist) > 0.36 * sy) {
+          if (Math.abs(previous[u] - a - z) > fit || Math.abs(row[u] - d - z - 2 * twist) > fit) {
             fits = false;
             break;
           }

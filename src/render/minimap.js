@@ -55,8 +55,7 @@ import { gyreGates, gyrePair, vaults } from '../world/tide.js';
 import { dungeonShrines, dungeonRooms, dungeonTrails, dungeonStart, dungeon } from '../encounters/dungeon.js';
 
 // ---- The sheet: terrain, rivers, roads and walls, painted once -------------------------------------------------------------
-let sheet = null,
-  sheetStep;
+let sheet = null;
 const SHEET = 2400;
 // The land as the atlas shows it: the world's ground, brighter and paler, over the whole sheet (inside the caller's clip,
 // whatever its transform). The isles' land is painted with it too (render/homelands.js), so it matches the coast it joins.
@@ -348,10 +347,9 @@ export function paintMap(g, w, h, view, { names = false, small = false, surface 
     if (name) named.push({ x: px, y: py, name, ...extra });
   };
   if (chart === 'ground') {
-    if (!sheet || sheetStep !== terrainStep) {
-      sheet = makeSheet();
-      sheetStep = terrainStep;
-    }
+    // Made once, from the ground as it is then: making it again when the finer ground arrived froze play for a
+    // quarter of a second, for a picture so blurred that the coarse ground serves it as well.
+    sheet ??= makeSheet();
     const k = SHEET / OVERWORLD_WIDTH;
     g.imageSmoothingEnabled = true;
     // Only the part in view: enlarging the whole sheet every frame is what made the atlas stutter.

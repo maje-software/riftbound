@@ -104,12 +104,8 @@ export function drawContinuousGround() {
     h = Math.min(world.h, cam.y + H + 24) - y;
   if (w <= 0 || h <= 0) return;
   const corruption = worldBloodAmount();
-  // Let world generation finish before allocating the full continental map.
   // A second, corrupted texture is needed only for the Blood God encounter.
-  if (refineWorld) {
-    refineWorld = false;
-    setTimeout(() => refine(false), 0);
-  } else if (refineBlood && terrainStep === targetStep && (blood.state === 'summoning' || corruption > 0)) {
+  if (refineBlood && terrainStep === targetStep && (blood.state === 'summoning' || corruption > 0)) {
     refineBlood = false;
     setTimeout(() => refine(true), 0);
   }
@@ -248,8 +244,7 @@ function bloodSource() {
     pixels: c.getContext('2d').getImageData(0, 0, width, height).data,
   };
 }
-let refineWorld = false,
-  refineBlood = false;
+let refineBlood = false;
 function refine(corrupt) {
   // Keep the preview in constrained browsers without blob workers, including offline file viewers.
   let worker;
@@ -283,5 +278,8 @@ export function setupGroundDetails() {
   const red = bloodSource();
   paintCorruption(red);
   bloodWorldTexture = texture(red);
-  refineWorld = refineBlood = terrainStep !== targetStep && typeof Worker !== 'undefined';
+  refineBlood = terrainStep !== targetStep && typeof Worker !== 'undefined';
+  // The fine ground is painted from startup on, behind the title screen: begun at the first step in the field, it
+  // arrived a quarter of a minute into play, where swapping it in was a freeze and a ground that changed colour.
+  if (refineBlood) setTimeout(() => refine(false), 0);
 }

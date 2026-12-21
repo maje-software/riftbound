@@ -19,6 +19,7 @@ try {
     const { shapes, touches } = await import('/src/combat/shapes.js');
     const { arenaFight } = await import('/src/encounters/arena.js');
     const { defeatEnemy } = await import('/src/player/combat.js');
+    const { fieldLoot, takeNearby } = await import('/src/items/field.js');
     const { bag } = await import('/src/core/state.js');
     const foes = () => P.enemies.filter((e) => e.hp > 0 && e.arenaMob);
     const signs = () => shapes.filter((s) => s.court);
@@ -49,7 +50,16 @@ try {
         check(arenaFight.bar().title.includes('DEATH KNIGHT'), 'Missing boss bar');
         for (let i = 0; i < 4; i++) {
           d.teleport(area.x, area.y);
-          Object.assign(boss, { x: area.x - 112, y: area.y, arrival: 0, attackIn: 0, turn: i, windup: 0, recoil: 0, lunge: 0 });
+          Object.assign(boss, {
+            x: area.x - 112,
+            y: area.y,
+            arrival: 0,
+            attackIn: 0,
+            turn: i,
+            windup: 0,
+            recoil: 0,
+            lunge: 0,
+          });
           if (i === 2) boss.hp = boss.max * 0.45;
           step(1);
           d.render();
@@ -88,6 +98,12 @@ try {
       }
       step(2);
       check(!signs().length, 'Leaking hazards');
+      if (w === 5) {
+        const drop = fieldLoot().find((d) => d.item?.name.includes('Veyr’s Signet'));
+        check(drop && !bag.some((i) => i.name.includes('Veyr’s Signet')), 'Champion prize must land on the floor');
+        d.teleport(drop.x, drop.y);
+        check(takeNearby(), 'Champion prize inaccessible');
+      }
     }
     check(area.state === 'idle' && area.best === 9 && foes().length === 0 && !signs().length, 'Retreat failed');
     check(

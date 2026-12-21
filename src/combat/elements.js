@@ -68,6 +68,7 @@ export function elementHit(e, amount, skill, element, source = skill, cast = nul
     discharge(origin, nearby, amount, skill, source);
     return;
   }
+  if(element==='fire' && e.kind==='resident') e.scorched=now+duration;
   const chilled = e.rimeUntil > now;
   if ((element === 'fire' && chilled) || (element === 'frost' && e.emberUntil > now)) {
     // Spend both ingredients. This hit can't also re-prime the next pulse of the same spell.

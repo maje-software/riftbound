@@ -9,8 +9,9 @@ try {
     errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(base + '?manual&seed=12345');
-  // A Warrior can earn unrelated kill gold with passive blade contact.
-  await p.click('[data-class=ranger]');
+  // Warriors and Rangers can both earn incidental gold through passive blade contact.
+  // Use a non-melee class so the zero gold check isolates the convoy reward.
+  await p.click('[data-class=mage]');
   await startCampaign(p);
   const left = await p.evaluate(async () => {
     const d = window.__riftboundDebug;

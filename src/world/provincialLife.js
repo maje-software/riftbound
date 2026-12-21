@@ -171,7 +171,7 @@ export function provincialLife(p, plots, patrols) {
       ...clothes[(index + i + 3) % clothes.length],
       hat: 'helm',
       hatColor: sun ? '#dcb061' : '#80abbc',
-      coat: sun ? '#9f2636' : '#12516e',
+      coat: sun ? '#151622' : '#12516e',
       trim: sun ? '#ffc665' : '#96f0e9',
     },
   }));

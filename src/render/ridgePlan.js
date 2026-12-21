@@ -53,7 +53,7 @@ function incline(feet) {
     n = feet.at(-1),
     r = n.x - t.x;
   if (Math.abs(r) < 180) return 0;
-  let i = rock(t) === `fen` ? 0.83 : 0.43;
+  let i = rock(t) === 'fen' ? 0.49 : 0.34;
   return Math.max(-i, Math.min(i, (n.y - t.y) / r));
 }
 function fits(feet) {
@@ -98,29 +98,32 @@ function shape(feet, key, index) {
   key === `west` && b > 1260 && Object.assign(x, { h: 548, slope: -0.095, flip: false });
   key === `falls` && b > 1630 && Object.assign(x, { h: 542, slope: 0.059, flip: false });
   let S = Math.min(1, Math.max(0, (x.w - 270) / 645));
-  return ((x.h *= 1.08 + S * (0.19 + 0.09 * d)), x);
+  const tall=a==='mesa'||a==='alpine'||a==='basalt';
+  x.h*=1.13+S*(.16+.1*d)+(tall?.26+.18*u:.06*u);
+  if(tall && f){x.w*=1.09;x.h=Math.max(x.h,x.w*.88);}
+  return x;
 }
 function place(group) {
   for (let t = 0; t < group.length; t++) {
     let n = group[t];
-    if (n.face === n.stone) continue;
+    if (n.face === n.stone && n.w>850) continue;
     let r = compact[n.stone],
       i = -1;
     for (let a = -1; a < r.length; a++) {
       let o = a < 0 ? n.face : r[a];
-      if (o === n.stone) continue;
-      let s = 280900,
+      if(o===n.stone && n.w<380)continue;
+      let s = 720000,
         c = n.flip;
       for (let r = t - 1; r >= 0; r--) {
         let t = group[r],
           i = n.y - t.y;
-        if (i > 530) break;
+        if (i > 850) break;
         if (t.face !== o) continue;
         let a = (n.x - t.x) ** 2 + i * i;
         a < s && ((s = a), (c = !t.flip));
       }
       s > i && ((n.face = o), (n.flip = c), (i = s));
-      if (s === 280900) break;
+      if (s === 720000) break;
     }
   }
 }

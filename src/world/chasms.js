@@ -216,8 +216,7 @@ const sites = {
     [2700, 41580, 670, 270, 1],
     [4480, 39420, 670, 270, 0],
     [9780, 47160, 160, 110, 0],
-    [2440, 46010, 180, 122, 0],
-    [3380, 35970, 179, 121, 0],
+    // The two offshore sand skerries are landing beaches, clear down to the tide line.
     [7350, 42330, 159, 109, 0],
   ],
 };

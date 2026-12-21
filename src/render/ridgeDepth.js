@@ -80,36 +80,15 @@ function blendMask(face, variation) {
   let n = face + variation;
   if (blends.has(n)) return blends.get(n);
   let r = stillCanvas(320, 320),
-    i = r.getContext(`2d`),
-    a = face.charCodeAt(0) + face.length * 15 + variation;
+    i = r.getContext(`2d`);
   i.translate(resolution, resolution);
-  let o = i.createRadialGradient(0, 6, 72, 0, 6, 154);
-  o.addColorStop(0, `#110e22ac`);
-  o.addColorStop(0.6, `#100b2080`);
-  o.addColorStop(1, `#120c1c00`);
-  i.fillStyle = o;
-  i.fillRect(-160, -160, 320, 320);
-  i.beginPath();
-  for (let e = 0; e < 100; e++) {
-    let t = (2 * Math.PI * e) / 100,
-      n = 116 + 6 * Math.sin(5 * t + a) + 5 * Math.sin(9 * t) + 13 * hash2(e, a);
-    i.lineTo(n * Math.cos(t), n * Math.sin(t));
-  }
-  i.closePath();
-  i.clip();
-  i.fillStyle = `#282436`;
-  i.fillRect(-160, -160, 320, 320);
+  // The previous joint baked an opaque navy disc beneath every foot.
+  // Sample only rock pixels and feather out to genuine transparency.
   i.save();
   paintFace(i, face, variation ? 59 : -43, 172, 750, 480, !!variation, variation ? -0.12 : 0.14, false);
   i.restore();
-  let s = i.createRadialGradient(-22, -8, 28, 0, 0, 142);
-  s.addColorStop(0, `#120f2432`);
-  s.addColorStop(0.67, `#100d2140`);
-  s.addColorStop(1, `#09071c95`);
-  i.fillStyle = s;
-  i.fillRect(-160, -160, 320, 320);
-  i.globalCompositeOperation = `destination-in`;
-  let c = i.createRadialGradient(0, 0, 96, 0, 0, 142);
+  i.globalCompositeOperation = 'destination-in';
+  let c = i.createRadialGradient(0, 0, 38, 0, 0, 147);
   return (
     c.addColorStop(0, `#000`),
     c.addColorStop(1, `#0000`),
@@ -186,13 +165,7 @@ export function drawLedges(g, site, offset, windows) {
       f = o + offset - s - l,
       p = i.r * 1.98;
     g.drawImage(windows ? findJoint(u, i, d, f, c * 2, p, windows) : u, d, f, c * 2, p);
-    if (i.joint && site.face !== `fire` && site.stone !== `fen`) {
-      if ((g.save(), windows))
-        for (let t of windows)
-          t.ground < o &&
-            (g.globalAlpha *= 1 - t.strength * Math.max(0, Math.min(1, (i.r * 2.1 - Math.hypot(t.x - a, t.ground - o)) / i.r)));
-      (paintFace(g, site.face, a, o + offset - s + i.r * 0.85, i.r * 3.6, i.r * 2.22, !site.flip, site.slope * 0.6, false),
-        g.restore());
-    }
+    // A single textured transition is enough. A second complete peak here
+    // used to stick out underneath the foot of the range.
   }
 }

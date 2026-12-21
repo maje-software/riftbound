@@ -25,15 +25,15 @@ const colors = {
     '#f18334',
   ],
   sun: [
-    '#372331',
-    '#775743',
-    '#9b7555',
-    '#cfaa75',
-    '#f8d897',
-    '#461732',
-    '#a41f30',
-    '#b03731',
-    '#db6340',
+    '#0d0e16',
+    '#1a1a25',
+    '#242534',
+    '#414351',
+    '#9d906e',
+    '#0f111b',
+    '#10111b',
+    '#272938',
+    '#afa173',
     '#efae4b',
     '#fff1bd',
     '#fc540e',
@@ -300,24 +300,147 @@ function painter(g, b) {
         }
       }
     } else if (kind === 'arena') {
-      for (let i = 0; i < 15; i++) {
-        const a = (i / 14) * Math.PI,
-          u = -w * 0.43 * Math.cos(a),
-          v = -h * (0.15 + 0.57 * Math.sin(a));
-        facade(u, v, w * 0.107, h * 0.173, 1);
-        banner(u, v - h * 0.15, w * 0.043, h * 0.11);
-        if (i % 3 === 1) roof(u, v - h * 0.17, w * 0.119, h * 0.087, true);
+      // A cross section of a continuous oval, with two banks of vaulted
+      // galleries and an open sand floor. Each arch faces along the same ellipse.
+      g.save();
+      g.scale(w / 630, h / 566);
+      const sweep = (rx, ry, y, a, b, col, d) => {
+        g.beginPath();
+        g.ellipse(0, y, rx, ry, 0, a, b);
+        g.strokeStyle = col;
+        g.lineWidth = d;
+        g.stroke();
+      };
+      const band = (rx, ry, y, drop, front, colour) => {
+        const a = front ? 0 : Math.PI,
+          b = a + Math.PI;
+        g.beginPath();
+        g.ellipse(0, y, rx, ry, 0, a, b);
+        g.ellipse(0, y + drop, rx, ry, 0, b, a, true);
+        g.closePath();
+        g.fillStyle = colour;
+        g.fill();
+        g.strokeStyle = ink;
+        g.lineWidth = 3;
+        g.stroke();
+        sweep(rx, ry, y, a, b, gold, 3);
+        sweep(rx, ry, y + 7, a, b, lit, 2);
+      };
+      function vault(x, y, width, height, gate = false) {
+        const a = width / 2;
+        g.save();
+        g.translate(x, y);
+        for (const [j, col] of [
+          [0, ink],
+          [3, gate ? gold : lit],
+          [6, shade],
+          [8, ink],
+        ]) {
+          g.fillStyle = col;
+          g.beginPath();
+          g.moveTo(-a + j, 0);
+          g.arc(0, -height + a, a - j, Math.PI, Math.PI * 2);
+          g.lineTo(a - j, 0);
+          g.fill();
+        }
+        for (let i = -2; i <= 2; i++) {
+          const u = (i * (width - 18)) / 5;
+          const top = -height + a - Math.sqrt(Math.max(0, (a - 9) ** 2 - u * u));
+          rect(gate ? '#675241' : '#3d3540', u, top, 2, -top);
+        }
+        rect(gold, -4, -height - 4, 8, 10, ink);
+        if (gate) {
+          rect(gold, -a + 7, -18, width - 14, 2);
+          seal(g, side, 0, -40, 29);
+        }
+        g.restore();
       }
-      oval(ink, 0, -h * 0.42, w * 0.365, h * 0.23);
-      oval(shade, 0, -h * 0.42, w * 0.35, h * 0.21);
-      oval(stone, 0, -h * 0.42, w * 0.286, h * 0.145, gold);
-      star(0, -h * 0.42, h * 0.12, gold, 12);
-      for (let i = 0; i < 11; i++) {
-        const t = (i / 10 - 0.5) * Math.PI,
-          u = w * 0.407 * Math.sin(t),
-          v = -h * 0.18 * (1 - Math.cos(t));
-        facade(u, v, w * 0.125, h * 0.232, 2, i === 5);
+      oval('#160f2090', 0, -134, 310, 145);
+      const stoneWash = g.createLinearGradient(-295, 0, 290, 0);
+      for (const [at, c] of [
+        [0, ink],
+        [0.16, stone],
+        [0.5, shade],
+        [0.88, stone],
+        [1, ink],
+      ])
+        stoneWash.addColorStop(at, c);
+      band(293, 127, -341, 179, false, stoneWash);
+      for (let i = -9; i <= 9; i++) {
+        const a = i * 0.155,
+          x = 283 * Math.sin(a),
+          y = -257 - 120 * Math.cos(a),
+          k = Math.cos(a);
+        if (i % 3 === 0) {
+          banner(x, y - 64, 24 + 13 * k, 78);
+        } else vault(x, y, 21 + 20 * k, 65);
       }
+      for (let i = 0; i < 8; i++) {
+        const r = 287 - i * 8;
+        oval(i % 2 ? '#4d4752' : '#262638', 0, -248 + i * 9, r, 116 - i * 4, ink);
+        sweep(r, 116 - i * 4, -248 + i * 9, Math.PI, 2 * Math.PI, i % 3 ? lit : gold, 3);
+      }
+      const sand = g.createRadialGradient(-53, -214, 7, 0, -189, 237);
+      sand.addColorStop(0, '#fce1a0');
+      sand.addColorStop(0.57, '#c49055');
+      sand.addColorStop(1, '#704636');
+      oval(sand, 0, -186, 227, 104, ink);
+      for (let i = 0; i < 220; i++) {
+        const r = Math.sqrt(rand(i)),
+          a = i * 2.41;
+        oval(
+          i % 2 ? '#653c2f4d' : '#fff2b56d',
+          r * 209 * Math.cos(a),
+          -187 + r * 87 * Math.sin(a),
+          1 + rand(i + 240) * 3,
+          1,
+        );
+      }
+      for (const r of [60, 75, 193]) sweep(r, r * 0.445, -188, 0, Math.PI * 2, '#f8d691', 2);
+      g.save();
+      g.translate(0, -189);
+      g.scale(1, 0.55);
+      seal(g, side, 0, 0, 85, '#85582f');
+      g.restore();
+      for (const s of [-1, 1]) {
+        const x = s * 141;
+        oval('#45263255', x, -181, 30, 7);
+        rect('#5b3929', x - 4, -223, 8, 43);
+        for (const r of [20, 15, 10, 5]) oval(r % 2 ? '#eed6a0' : '#572e2d', x, -224, r * 0.76, r, ink);
+        tower(s * 265, -193, 81, 219);
+        banner(s * 265, -324, 32, 66);
+        for (const i of [-1, 1]) {
+          const u = s * 162 + i * 20;
+          lineTo(ink, 6, u, -408, u + i * 12, -521);
+          lineTo(gold, 3, u, -408, u + i * 12, -521);
+          shape(gold, ink, u + i * 12, -543, u + i * 12 - 7, -521, u + i * 12, -514, u + i * 12 + 7, -521);
+        }
+      }
+      facade(0, -383, 128, 79, 1, true);
+      roof(0, -461, 152, 72, true);
+      banner(0, -452, 43, 53);
+      band(293, 114, -212, 87, true, stoneWash);
+      band(299, 117, -272, 61, true, stoneWash);
+      for (let i = -8; i <= 8; i++) {
+        const t = i * 0.17,
+          k = Math.cos(t),
+          x = 289 * Math.sin(t),
+          y = -133 + k * 113;
+        if (Math.abs(i) < 2) continue;
+        vault(x, y - 1, 20 + 21 * k, 71);
+        if (i % 2 === 0) banner(x, y - 125, 22 + 8 * k, 39);
+        else vault(x, y - 83, 20 + 12 * k, 45);
+      }
+      for (const s of [-1, 1]) {
+        tower(83 * s, -17, 74, 219);
+        banner(s * 83, -140, 28, 76);
+      }
+      for (let i = 0; i < 5; i++) rect(i % 2 ? stone : shade, -80 + i * 5, 8 - i * 5, 160 - i * 10, 6, ink);
+      facade(0, -14, 119, 135, 1);
+      vault(0, -13, 71, 111, true);
+      ledge(0, -149, 124, gold);
+      roof(0, -151, 141, 52, true);
+      g.restore();
     } else if (kind === 'glass') {
       facade(0, 0, w * 0.91, h * 0.33, 1, true);
       for (const d of [-1, 1]) dome(d * w * 0.29, -h * 0.33, w * 0.33, h * 0.36, '#338d91');
@@ -496,7 +619,13 @@ function move(b) {
 export function drawWardLandmarks() {
   for (const list of [buildings, ...strongholds.map((s) => s.buildings)])
     for (const b of list) {
-      if (!b.ward || b.x + b.w * 0.55 < cam.x || b.x - b.w * 0.55 > cam.x + W || b.y + 64 < cam.y || b.y - b.h - 300 > cam.y + H)
+      if (
+        !b.ward ||
+        b.x + b.w * 0.55 < cam.x ||
+        b.x - b.w * 0.55 > cam.x + W ||
+        b.y + 64 < cam.y ||
+        b.y - b.h - 300 > cam.y + H
+      )
         continue;
       ctx.save();
       ctx.translate(b.x, b.y - terrainZ(b.x, b.y));

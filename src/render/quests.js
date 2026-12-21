@@ -157,7 +157,7 @@ export function drawMount() {
   if (!m) return;
   ctx.save();
   ctx.translate(player.x, player.y);
-  oval(0, 19, 30, 8, '#0007');
+  oval(2, 23, 40, 8, '#0007');
   if (m.look === 'saint') {
     const g = ctx.createRadialGradient(0, -8, 6, 0, -8, 92);
     g.addColorStop(0, '#fff0a866');
@@ -166,7 +166,8 @@ export function drawMount() {
     ctx.fillRect(-92, -100, 184, 184);
   }
   ctx.lineCap = ctx.lineJoin = 'round';
-  const s = m.look === 'saint' || m.look === 'bear' ? 1.18 : 1.05;
+  const s = ['lynx','boar','glasswing'].includes(m.look) ? 1.2 : m.look === 'bear' || m.look === 'saint' ? 1.46 : 1.36;
+  RIDER_UP=30;
   ctx.scale(Math.cos(player.face) < 0 ? -s : s, s);
   const gait = Math.min(1, player.walkBlend || 0),
     phase = (player.walkCycle || 0) * (m.look === 'bear' || m.look === 'cow' ? 0.38 : 0.5),

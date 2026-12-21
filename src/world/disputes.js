@@ -179,7 +179,7 @@ function field(id, y, shape) {
   const obstacles = sites.slice(1).map((s, i) => ({ x: s.x, y: s.y - (i < 2 ? 75 : 80), r: i < 2 ? 59 : 64 }));
   if (!isle) sites.push({ name: 'North Escort Seal', ...at(0, -820) }, { name: 'South Escort Seal', ...at(0, 820) });
   for (const s of [-1, 1]) {
-    if (isle) obstacles.push({ ...at(s * 280, -254), r: 66 }, { ...at(s * 286, 258), r: 58 });
+    if (isle) obstacles.push({ ...at(s * 280, -254), r: 66 }, { ...at(s * 286, 258), r: 58, low: true });
     else obstacles.push({ ...at(s * 595, -284), r: 55 }, { ...at(s * 595, 284), r: 55 });
   }
   return {
@@ -232,10 +232,16 @@ function dry(polygon, x, y, r) {
   }
   return inside;
 }
-export function disputeSolid(id, x, y, r = 0) {
+// Only the two broken southern drums have an intact walkable floor.
+// Use their projected masonry footprint, not the full radius of the painted shadow.
+export function drumAt(x, y, pad = 0) {
+  if (Math.abs(y - 37458) > 100 + pad || Math.abs(x - center) > 400 + pad) return;
+  return disputes.isle.obstacles.find(o=>o.low && ((x-o.x)/(66+pad))**2+((y-o.y)/(31+pad))**2 <= 1);
+}
+export function disputeSolid(id, x, y, r = 0, vaulted = false) {
   const field = disputes[id];
   if (!field || disputeAt(x, y) !== id) return true;
-  for (const o of field.obstacles) if ((x - o.x) ** 2 + (y - o.y) ** 2 < (r + o.r) ** 2) return true;
+  for (const o of field.obstacles) if (o.low ? !vaulted && drumAt(x,y,r) : (x - o.x) ** 2 + (y - o.y) ** 2 < (r + o.r) ** 2) return true;
   if (id === 'isle') return !dry(field.banks[0], x, y, r);
   for (const b of field.bridges)
     if (bridgeOpen(b.index) && Math.abs(x - b.x) <= b.w / 2 - r && Math.abs(y - b.y) <= b.h / 2 - r) return false;

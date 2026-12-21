@@ -2,7 +2,7 @@
 import { pavement, avenuesOf, streetBounds } from './wardStreets.js';
 import { bounds } from '../world/wards.js';
 import { drawMillSails, paintGrand } from './townhouses.js';
-import { paintGate, paintWall, paintWallTower, towerPeak } from './battlements.js';
+import { ramparts, towerPeak } from './battlements.js';
 import { elevation, awake } from './statehouses.js';
 import { materials, gem, line } from './masonry.js';
 import { seal } from './heraldry.js';
@@ -33,7 +33,7 @@ const STYLE = {
     beam: '#6d4a2c',
     stone: '#a98a62',
     leaf: ['#6f8a3c', '#93a84e'],
-    cloth: ['#ae2b31', '#f3e0b4'],
+    cloth: ['#181820', '#f3e0b4'],
     water: '#4f9fb0',
   },
   moon: {
@@ -250,14 +250,11 @@ function startPicture(s) {
     () => avenuesOf(g, s.side, s),
     () => paintEmblem(g, s),
   );
-  for (const gate of s.gates) jobs.push(() => paintGate(g, s, gate));
+
   for (const o of s.sights) if (o.r === 0 || o.kind === 'pond') jobs.push(() => paintSight(g, s, st, o));
   // From north to south, so that what stands in front covers what is behind.
   const things = [
     ...s.buildings.filter((b) => !b.ward).map((b, n) => [b.y, () => paintBuilding(g, s, st, b, n)]),
-    ...s.walls.map((w) => [(w.y + w.y2) / 2 + 8, () => paintWall(g, s, w)]),
-    // A joining tower masks the cut ends of both wall segments.
-    ...s.towers.map((t) => [t.y + 110, () => paintWallTower(g, s, t)]),
     ...s.sights.filter((o) => o.r && o.kind !== 'pond').map((o) => [o.y, () => paintSight(g, s, st, o)]),
   ].sort((a, b) => a[0] - b[0]);
   for (let i = 0; i < things.length; i += 8) jobs.push(() => things.slice(i, i + 8).forEach(([, paint]) => paint()));
@@ -280,6 +277,7 @@ export function drawStrongholds(inView) {
     for (let n = far < 60 ? p.jobs.length : 1; n > 0 && p.jobs.length; n--) p.jobs.shift()();
     if (far > 60) continue;
     ctx.drawImage(p.canvas, p.x, p.y, p.w, p.h);
+    ramparts(s);
     drawAlive(s, inView);
   }
 }
@@ -328,7 +326,7 @@ function drawAlive(s, inView) {
       }
   }
   for (const [i, w] of s.towers.entries())
-    if (w.gate && inView(w.x, w.y - 150, 70)) {
+    if (w.gate && inView(w.x,w.y-325,85)) {
       const y = w.y - towerPeak(s.side, true) - 40;
       box(ctx, w.x - 1.5, y, 3, 44, '#4b3a30');
       flag(w.x + 1, y, 34, 19, f, i);
@@ -382,5 +380,5 @@ function drawAlive(s, inView) {
       ctx.globalAlpha = 1;
     }
   }
-  label(s.name, s.x, s.y + bounds[s.side].y0 - 150, f.color, 30);
+  label(s.name, s.x, s.y + bounds[s.side].y0 - 361, f.color, 30);
 }

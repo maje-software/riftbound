@@ -46,7 +46,7 @@ export function stun(t, seconds) {
   else t.stun = Math.max(t.stun || 0, seconds);
 }
 export function push(t, fromX, fromY, distance) {
-  if (t.practice || isHeavy(t) || t.hp <= 0) return;
+  if (t.fixed || t.practice || isHeavy(t) || t.hp <= 0) return;
   const d = Math.hypot(t.x - fromX, t.y - fromY) || 1;
   moveEntity(t, ((t.x - fromX) / d) * distance, ((t.y - fromY) / d) * distance);
 }

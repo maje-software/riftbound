@@ -257,16 +257,23 @@ function wreckage(g, t, dead) {
     for (let i = 0; i < 8; i++) ghost(g, (i - 4) * 24, 60 + Math.sin(i) * 12, t, true);
     return;
   }
-  for (let i = 0; i < 3; i++) {
-    const x = -41 + i * 46,
-      y = -6 + i * 5;
-    box(g, x - 17, y - 34, 35, 38, '#603933');
-    box(g, x - 4, y - 14, 12, 18, '#302538');
-    plane(g, i === 1 ? '#be4f30' : '#2b646b', x - 23, y - 32, x, y - 58, x + 24, y - 33);
-    box(g, x - 11, y - 27, 7, 8, '#ffe592');
-    stroke(g, 3, '#edb86c', x - 22, y - 30, x, y - 56, x + 23, y - 31);
-  }
-  stroke(g, 2, '#c8b38a', 84, 8, 111, -42, 151, 12);
+  // One lashed fishing stage, with a single canvas shelter and a drying net.
+  stroke(g, 5, '#503039', -83, 23, 84, 47);
+  stroke(g, 2, '#e8bc72', -83, 20, 84, 44);
+  box(g, -69, -31, 64, 34, '#503039');
+  box(g, -65, -26, 56, 29, '#9d643c');
+  for (let k = 0; k < 5; k++) stroke(g, 2, '#684437', -65 + k * 12, -28, -65 + k * 12, 3);
+  box(g, -42, -22, 19, 26, '#2f2533');
+  box(g, -59, -19, 10, 11, '#ffce61');
+  plane(g, '#1f2131', -79, -22, -52, -64, -13, -59, 7, -23, -37, -18);
+  plane(g, '#23606d', -74, -25, -52, -61, -11, -55, 0, -25, -37, -22);
+  for (let k = 0; k < 4; k++) stroke(g, 2, '#71a598', -51 + k * 10, -58 + k * 1.2, -68 + k * 18, -25);
+  stroke(g, 3, '#f8c673', -74, -23, -39, -19, 1, -23);
+  for (const x of [18, 74]) stroke(g, 5, '#462d31', x, 14, x, -28);
+  for (let i = 0; i < 7; i++) stroke(g, 1.2, '#f6dfb9aa', 18 + i * 8, -19, Math.min(74, 26 + i * 8), 5);
+  for (let i = 0; i < 5; i++) stroke(g, 1.2, '#ddc592', 18, -22 + i * 5, 46, -16 + i * 5, 74, -22 + i * 5);
+  for (const x of [28, 51, 62]) spot(g, x, -9 + Math.sin(x + t) * 2, 5, 2, '#b6e1dc');
+  for (let k = 0; k < 4; k++) stroke(g, 1.4, '#b6efe480', -75 + k * 40, 39 + k * 4, -60 + k * 40, 38 + k * 4);
 }
 function seaLife(g, t) {
   const v = (t * 0.24) % 1;
@@ -342,7 +349,7 @@ export function maritime(g, near, t) {
         glow(g, u, b - h * 81, 7, '#57ffce');
         spot(g, u, b - h * 81, 1.6, 1.6, '#93ffff');
       }
-      if (!p.scene || shoal(u, b) > -100) continue;
+      if (!p.scene || shoal(u, b) > -100 || onIsle(u, b, -193)) continue;
       g.save();
       g.translate(u, b + Math.sin(t * 1.6 + v * 7) * 3);
       g.scale(0.8 + 0.36 * v, 0.8 + 0.36 * v);

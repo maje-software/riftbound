@@ -1,7 +1,8 @@
 // Travelling silk wagons, chickens in farmyards, and market bunting. Decorative only.
-import {onSpan} from './spans.js';
+import { onSpan } from './spans.js';
 // The wagon, escorts and packhorses each sample the same road, spaced by distance so they follow bends.
-import { roads, CITY } from '../world/city.js';
+import { convoy } from '../world/passers.js';
+import { CITY } from '../world/city.js';
 import { cottages } from '../world/emberwatch.js';
 import { state } from '../core/state.js';
 import { ctx as g, cam, W, H } from './canvas.js';
@@ -188,37 +189,11 @@ function bunting(x, y, s, t) {
   g.restore();
 }
 const visible = (x, y) => x > cam.x - 120 && x < cam.x + W + 120 && y > cam.y - 45 && y < cam.y + H + 130;
-const TRADE = [
-  [0, 0.08],
-  [1, 0.058],
-  [3, 0.46],
-  [5, 0.16],
-  [7, 0.21],
-  [7, 0.67],
-  [8, 0.35],
-  [9, 0.12],
-];
 export function roadLife(add) {
   if (!frontSettings.scenery) return;
   const t = state.time;
-  for (const [i, [road, start]] of TRADE.entries()) {
-    const line = roads[road].points,
-      n = line.length - 1;
-    const distance = (n * start + t * 1.85) % (2 * n),
-      back = distance > n;
-    const head = back ? 2 * n - distance : distance;
-    if (head < 3 || head > n - 3) continue;
-    for (let j = -1; j <= 1; j++) {
-      const u = head + j * (back ? -1 : 1) * 2.32;
-      const p = line[Math.floor(u)],
-        q = line[Math.ceil(u)],
-        f = u % 1;
-      const x = p.x + (q.x - p.x) * f + p.dy * 14,
-        y = p.y + (q.y - p.y) * f - p.dx * 14;
-      if (!visible(x, y) || Math.hypot(x - CITY.x, y - CITY.y) < 172) continue;
-      const d = p.dx * (back ? -1 : 1) < 0 ? -1 : 1;
-      onSpan(add, j ? escort : cargo, { x, y, d, t: t + i + j * 0.34, i, front: j === 1 },p.dx,-p.dx*14);
-    }
+  for (const n of convoy(t)) {
+    if (visible(n.x, n.y)) onSpan(add, n.escort ? escort : cargo, n, n.dx, -n.dx * 14);
   }
   if (visible(CITY.x - 232, CITY.y + 90)) add(CITY.y + 90, () => bunting(CITY.x - 238, CITY.y + 90, 1, t));
   if (visible(CITY.x + 105, CITY.y - 134)) add(CITY.y - 134, () => bunting(CITY.x + 105, CITY.y - 134, 1, t + 1));

@@ -101,7 +101,9 @@ try {
     cast(0);
     check(a.riposteUntil > state.time, 'miss consumed riposte');
     state.skillCooldowns[0] = 0;
-    enemies.push(setSupport({ x: a.x + 58, y: a.y, hp: 1e5, max: 1e5, kind: 'practice', practice: true, received: 0, r: 20 }));
+    enemies.push(
+      setSupport({ x: a.x + 58, y: a.y, hp: 1e5, max: 1e5, kind: 'practice', practice: true, received: 0, r: 20 }),
+    );
     cast(0);
     check(!a.riposteUntil && s.breakdown.counter > 0 && a.combatTotal === s.breakdown.counter, 'riposte accounting');
     refreshMeter({ meter: true });
@@ -131,7 +133,8 @@ try {
     view(road.x, road.y + 50);
   });
   await snap('bell');
-  await p.evaluate(() => {
+  await p.evaluate(async () => {
+    const { fieldLoot, takeNearby } = await import('/src/items/field.js');
     const { D, s, state, road, f, view, interact, check, members, kill, closeShop, buyOffer } = X;
     interact();
     check(road.phase === 'live', 'Defence did not start');
@@ -146,6 +149,10 @@ try {
       }
     }
     check(road.phase === 'won' && s.progress.roadWins === 1, 'Defence incomplete');
+    const knot = fieldLoot().find((d) => d.item?.name === 'Bellkeeper’s Knot');
+    check(knot && !s.bag.some((i) => i.name === 'Bellkeeper’s Knot'), 'Missing ring drop');
+    D.teleport(knot.x, knot.y);
+    check(takeNearby(), 'Road prize unreachable');
     state.time = road.deadline + 1;
     f.update();
     state.time = road.next + 1;
@@ -164,9 +171,11 @@ try {
     view(rider.x, rider.y + 110);
   });
   await snap('hunt');
-  const recap = await p.evaluate(() => {
+  const recap = await p.evaluate(async () => {
     const { D, s, a, road, f, view, check, state, kill, hurtPlayer, renderRecap } = X;
     kill();
+    const { fieldLoot } = await import('/src/items/field.js');
+    check(!fieldLoot().some((d) => d.item?.name === 'Bellkeeper’s Knot'), 'Duplicate dropped ring');
     check(s.progress.roadWins === 2 && s.bag.filter((i) => i.name === 'Bellkeeper’s Knot').length === 1, 'Duplicated ring');
     for (const [name, raw] of [
       ['Ash', 5],

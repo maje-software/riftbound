@@ -1,4 +1,5 @@
 // Coast samples and mountain footprints are shared by walking, map painting, and the field renderer.
+import { regionAt } from './regions.js';
 import {onBridge} from './rivers.js';
 import { nearChasm } from './chasms.js';
 import { OVERWORLD_WIDTH as W, world } from '../core/constants.js';
@@ -592,6 +593,7 @@ export function buildRelief(keep, clear, wall) {
         const x = x1 + ((x2 - x1) * m) / n + 65 * Math.sin(m * 0.9),
           y = y1 + ((y2 - y1) * m) / n + 67 * Math.sin(m * 1.45);
         if (
+          regionAt(x,y).id==='abyss' || // Keep the Crimson-Frost shelf open on the atlas and in collision.
           atSea(x, y, r + 420) || // a walkable strip of shore between the mountains and the sea
           !clear(x, y, r) ||
           nearChasm(x, y, r + 113) ||

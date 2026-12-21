@@ -63,7 +63,7 @@ const result = await page.evaluate(() => {
     const p = slot.avatar;
     if (slot.sim.dead) { D.hold(false); return; }
     let e = null, bd = 650;
-    for (const x of P.enemies) { if (x.hp <= 0 || !filter(x)) continue; const d = Math.hypot(x.x - p.x, x.y - p.y); if (d < bd) { bd = d; e = x; } }
+    for (const x of P.enemies) { if (x.hp <= 0 || x.friend || !filter(x)) continue; const d = Math.hypot(x.x - p.x, x.y - p.y); if (d < bd) { bd = d; e = x; } }
     // Revive a downed teammate first.
     const down = P.slots.find(o => o !== slot && o.sim.downed);
     if (down) { D.hold(false); if (i % 10 === 0) D.moveTo(down.avatar.x + 15, down.avatar.y); return; }

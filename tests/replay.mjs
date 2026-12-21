@@ -56,7 +56,7 @@ const result = await page.evaluate(rounds => {
   };
   const nearest = (maxD, filter = () => true) => {
     let best = null, bd = maxD;
-    for (const e of P.enemies) { if (e.hp <= 0 || !filter(e)) continue; const d = Math.hypot(e.x - P.player.x, e.y - P.player.y); if (d < bd) { bd = d; best = e; } }
+    for (const e of P.enemies) { if (e.hp <= 0 || e.friend || !filter(e)) continue; const d = Math.hypot(e.x - P.player.x, e.y - P.player.y); if (d < bd) { bd = d; best = e; } }
     return best;
   };
   // Fights the nearest enemy (aim, hold attack, rotate spells, strafe, dash); otherwise walks waypoints.
@@ -90,7 +90,7 @@ const result = await page.evaluate(rounds => {
   let quiet = null;
   for (let x = 300; x < 6500; x += 200) for (let y = 300; y < D.worldDetails().height - 300; y += 200) {
     if (D.collides(x, y, 25)) continue;
-    const room = Math.min(...P.enemies.filter(e => e.hp > 0).map(e => Math.hypot(e.x - x, e.y - y)));
+    const room = Math.min(...P.enemies.filter(e => e.hp > 0 && !e.friend).map(e => Math.hypot(e.x - x, e.y - y)));
     if (!quiet || room > quiet.room) quiet = { x, y, room };
   }
   if (quiet.room < 550) throw new Error('replay: no quiet spot found for the take-hits segment');

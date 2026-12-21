@@ -1,4 +1,5 @@
 // Ground-plane support geometry. Heights are in world units, independent of the camera and of flight altitude.
+import { drumAt } from './disputes.js';
 import {spanAt,upper,riseAt} from './spans.js';
 import { shelfZ, rockFace } from './scarps.js';
 import { landZ } from './landforms.js';
@@ -19,6 +20,7 @@ export function ledgeAt(x, y) {
   if (bucket) for (const o of bucket) if ((x - o.x) ** 2 + (y - o.y) ** 2 < o.r ** 2) return o;
 }
 export function terrainZ(x, y) {
+  if (drumAt(x,y)) return 45;
   return ledgeAt(x, y)?.z ?? shelfZ(x, y, landZ(x, y));
 }
 export const MAX_SLOPE = 0.45,

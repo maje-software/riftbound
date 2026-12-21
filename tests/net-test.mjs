@@ -66,7 +66,7 @@ if (only !== 'hidden') try {
   check(results.hostMovedOnGuest > 150, `guest did not see the host move (${results.hostMovedOnGuest}px)`);
 
   // 3. The guest sees the world and fights: aim at the nearest enemy, cast Ember Slash a few times.
-  const target = await guest.evaluate(() => { const P = window.__riftboundDebug.peek(), me = P.slots.find(s => !s.remote).avatar; let best = null, bd = 1e9; for (const e of P.enemies) { const d = Math.hypot(e.x - me.x, e.y - me.y); if (e.hp > 0 && d < bd) { bd = d; best = e; } } return best && { eid: best.eid, x: best.x, y: best.y, d: Math.round(bd), n: P.enemies.length, cows: P.cows.length }; });
+  const target = await guest.evaluate(() => { const P = window.__riftboundDebug.peek(), me = P.slots.find(s => !s.remote).avatar; let best = null, bd = 1e9; for (const e of P.enemies) { const d = Math.hypot(e.x - me.x, e.y - me.y); if (e.hp > 0 && !e.friend && d < bd) { bd = d; best = e; } } return best && { eid: best.eid, x: best.x, y: best.y, d: Math.round(bd), n: P.enemies.length, cows: P.cows.length }; });
   results.guestSeesEnemies = target && { enemies: target.n, cows: target.cows };
   check(target && target.n > 0, 'guest sees no enemies');
   if (target) {

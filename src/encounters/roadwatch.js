@@ -179,7 +179,7 @@ function reward(e) {
       },
       'Common',
     );
-  toast('ROAD SECURED · +' + gold + ' GOLD' + (first ? ' · BELLKEEPER’S KNOT IN YOUR BAG' : ''));
+  toast('ROAD SECURED · +' + gold + ' GOLD' + (first ? ' · BELLKEEPER’S KNOT DROPPED' : ''));
 }
 function clear(e) {
   if (e.eid) clearShapes((s) => s.owner === e.eid);

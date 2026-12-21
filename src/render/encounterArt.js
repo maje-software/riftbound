@@ -19,6 +19,7 @@ import { drawMawGate, drawMawMob } from '../encounters/maw.draw.js';
 import { drawPaleLand, drawVoidEntity, drawVoidHazards, drawVoidScreen } from '../encounters/null.draw.js';
 import { drawHorror, drawRitualGround, drawRitualScreen } from '../encounters/ritual.draw.js';
 import { H, W, cam } from './canvas.js';
+import { residentArt } from './muster.js';
 import { drawElite } from './elites.js';
 import { drawShapes } from './shapes.js';
 import { drawFront, drawSoldier } from './war.js';
@@ -29,6 +30,7 @@ const onScreen = (x, y, pad = 100) => x + pad >= cam.x && x - pad <= cam.x + W &
 let art = null; // filled on first use, because the drawing modules also import each other
 export function encounterArt() {
   return (art ??= {
+    muster:residentArt,
     titan: { mob: drawTitan, ground: drawTitanGround, above: drawTitanHazards, reach: 520 },
     breach: { ground: drawBreachGround, above: drawBreachHazards, mob: drawInvader, screen: drawBreachSky, reach: 132 },
     archive: { mob: drawWitness, reach: 540 },

@@ -265,6 +265,11 @@ export function updateMob(en, dt) {
     if (pd < 12) en.patrolIndex = (en.patrolIndex + 1) % en.patrol.length;
     else steerMob(en, ((wp.x - en.x) / (pd || 1)) * en.speed * 0.72 * dt, ((wp.y - en.y) / (pd || 1)) * en.speed * 0.72 * dt);
   }
+  if(ai.state==='combat' && en.range && d<en.r+player.r+14 && !en.order && !(en.buttAt>state.time) && canReach(en,player,'melee')){
+    en.buttAt=state.time+1.4;
+    if(player.inv<=0)hurtPlayer(Math.round((en.damage||10)*.76),.35,4,'Pommel strike',false);
+    emit({type:'sfx',name:'enemyHit',x:en.x,y:en.y,kind:en.kind});
+  }
   if (ai.state === 'combat' && d < en.r + player.r + 4 && player.inv <= 0 && !en.range && canReach(en, player, 'melee')) {
     emit({type:'sfx',name:'enemyHit',x:en.x,y:en.y,kind:en.kind});
     hurtPlayer(

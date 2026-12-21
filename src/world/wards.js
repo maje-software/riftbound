@@ -7,11 +7,11 @@ export const outlines = {
   ],
   sun: [
     [1740,0],[1740,770],[1480,1300],[860,1980],[310,2090],[0,2090],[-1210,2090],[-1610,1840],[-2210,1240],
-    [-2250,210],[-2250,0],[-2250,-630],[-1830,-1100],[-1220,-1490],[330,-1490],[800,-1340],[1100,-1100],
+    [-2250,537],[-2250,0],[-2250,-630],[-1830,-1100],[-1220,-1490],[330,-1490],[800,-1340],[1100,-1100],
     [1630,-720],[1740,-340],
   ],
   moon: [
-    [3020,0],[3020,280],[2510,385],[2090,710],[1900,1370],[1280,1610],[0,1610],[-630,1600],
+    [3020,0],[3020,503],[2510,521],[2090,710],[1900,1370],[1280,1610],[0,1610],[-630,1600],
     [-1020,1100],[-934,460],[-1090,0],[-1250,-535],[-1260,-950],[-1150,-1150],[-800,-1540],
     [-320,-1870],[1140,-1870],[1700,-1600],[2410,-1400],[2970,-795],
   ],
@@ -65,8 +65,11 @@ export function curtain(side, cx, cy) {
       dx = points[j][0] - x,
       dy = points[j][1] - y,
       length = Math.hypot(dx, dy);
-    const a = idx.includes(i) ? gap : 0,
-      b = length - (idx.includes(j) ? gap : 0);
+    // A tower on the near bank projects up the screen. Give that pier a
+    // longer setback so its crown never closes the east/west road in projection.
+    const setback = (d)=> side!=='home' && d>0 && Math.abs(d)>Math.abs(dx)*1.7 ? Math.min(length-35,421*length/d) : gap;
+    const a = idx.includes(i) ? setback(dy) : 0,
+      b = length - (idx.includes(j) ? setback(-dy) : 0);
     const point = (d) => ({ x: cx + x + (dx * d) / length, y: cy + y + (dy * d) / length });
     if (a) towers.push({ ...point(a), gate: true });
     else if (length > 375) towers.push(point(0));

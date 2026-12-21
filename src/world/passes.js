@@ -54,6 +54,7 @@ export function setupPasses() {
   Object.assign(belfryGate, freeSpot(belfryGate.x, belfryGate.y, 80));
   Object.assign(warrenGate, freeSpot(warrenGate.x, warrenGate.y, 100));
   clearTreesOver(warrenGate);
+  for(const s of strongholds)for(const g of s.gates)clearTreesOver(g,178,222,145);
   const giver = personById('nels');
   Object.assign(giver, freeSpot(respawnPoint.x + 218, respawnPoint.y + 53, 40));
   Object.assign(startingBloodAltar, freeSpot(startingBloodAltar.x, startingBloodAltar.y, 95));

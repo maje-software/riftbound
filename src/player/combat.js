@@ -46,7 +46,7 @@ export function defeatEnemy(en) {
   if (en.hp <= 0 && !en.rewarded) {
     en.hp = 0;
     en.rewarded = true;
-    if (en.kind !== 'soldier' && en.kind !== 'elite') countKill(en);
+    if (en.kind !== 'soldier' && en.kind !== 'elite' && en.kind!=='resident') countKill(en);
     const fight = fightOf(en);
     if (fight) {
       en.respawn = 0;

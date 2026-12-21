@@ -1,4 +1,5 @@
 // Watchmen defend a road, not the entire zone. Only the host applies damage. Short-lived volleys are replicated.
+import { presentGuard } from './muster.js';
 import { state, slots } from '../core/state.js';
 import { burst } from '../core/events.js';
 import { grantCurrency } from '../items/loot.js';
@@ -95,6 +96,7 @@ function raidMob(e, dt) {
   }
 }
 function defend(p, g) {
+  if(!presentGuard(g.id))return;
   let c = clocks.get(g.id);
   if (!c) {
     c = { next: 0 };

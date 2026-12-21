@@ -1,9 +1,7 @@
 // The war: strongholds, banners, soldiers; and the travellers on the roads.
-import {onSpan} from './spans.js';
+import { onSpan } from './spans.js';
 import { motion, piece, boots, longbow, weapon, ink, ivory } from './foeRig.js';
 import { traveller } from './wayfarers.js';
-import { atSea } from '../world/relief.js';
-import { inChasm } from '../world/chasms.js';
 import { frontSettings } from '../ui/frontierPanel.js';
 import { line } from './horses.js';
 import { dashedRing } from './dashes.js';
@@ -11,7 +9,7 @@ import { heightOf } from '../combat/altitude.js';
 import { clamp } from '../core/math.js';
 import { state } from '../core/state.js';
 import { war } from '../encounters/war.js';
-import { roads } from '../world/city.js';
+import { passers } from '../world/passers.js';
 import { BANNERS, BANNER_R, FACTIONS } from '../world/front.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { seal } from './heraldry.js';
@@ -135,7 +133,7 @@ export function drawSoldier(e) {
     swing = 1 - (e.swing || 0) / 0.28,
     dawn = e.side === 'sun',
     highlight = dawn ? '#ffe79a' : '#c1f4ff',
-    plate = dawn ? '#c4844b' : '#4f869f',
+    plate = dawn ? '#343240' : '#4f869f',
     shine = dawn ? '#fff2c9' : '#def9ff',
     release = archer ? Math.max(0, 1 - swing * 2) : 0;
   // Shots aimed at players have their own projectile. Only battles between soldiers need a drawn arrow.
@@ -238,6 +236,7 @@ export function drawSoldier(e) {
     ctx.restore();
   }
   ctx.restore();
+  if (e.civic) return;
   const w = e.r * 2,
     top = e.y - 43 * size;
   if (e.hp < e.max || captain) {
@@ -250,45 +249,10 @@ export function drawSoldier(e) {
 }
 
 // ---- Travellers ---------------------------------------------------------------------------------------------------
-// Merchants with mules, pilgrims and messengers walk the roads up and down. Only decoration: the time alone decides
-// where they are, so everybody online sees the same.
-const TRAVELLERS = [
-  [0, 0.1, 46, 'mule'],
-  [0, 0.62, 62, 'pilgrim'],
-  [1, 0.2, 48, 'mule'],
-  [1, 0.5, 118, 'messenger'],
-  [1, 0.85, 58, 'pilgrim'],
-  [3, 0.4, 60, 'pilgrim'],
-  [4, 0.3, 50, 'mule'],
-  [5, 0.5, 112, 'messenger'],
-  [6, 0.71, 57, 'pilgrim'],
-  [6, 0.16, 118, 'messenger'],
-  [7, 0.084, 46, 'mule'],
-  [7, 0.32, 119, 'messenger'],
-  [7, 0.49, 58, 'pilgrim'],
-  [7, 0.74, 46, 'mule'],
-  [7, 0.96, 52, 'pilgrim'],
-  [8, 0.42, 105, 'messenger'],
-  [9, 0.39, 48, 'mule'],
-  [10, 0.45, 54, 'pilgrim'],
-  [11, 0.75, 47, 'mule'],
-];
 export function drawTravellers(add) {
   if (!frontSettings.scenery) return;
-  for (const [i, [r, start, speed, kind]] of TRAVELLERS.entries()) {
-    const line = roads[r].points,
-      n = line.length - 1,
-      trip = (start * 2 * n + (state.time * speed) / 30) % (2 * n),
-      back = trip > n,
-      at = back ? 2 * n - trip : trip,
-      p = line[Math.floor(at)],
-      q = line[Math.min(n, Math.floor(at) + 1)],
-      k = at % 1,
-      x = p.x + (q.x - p.x) * k - p.dy * 16,
-      y = p.y + (q.y - p.y) * k + p.dx * 16;
-    if (!inView(x, y, 310) || atSea(x, y, 4) || inChasm(x, y, 4)) continue;
-    const dir = (back ? -p.dx : p.dx) < 0 ? -1 : 1;
-    onSpan(add, traveller, { x, y, dir, kind, i, phase: state.time * speed * (kind === 'messenger' ? 0.108 : 0.146) + i },p.dx,p.dx * 16);
+  for (const n of passers(state.time)) {
+    if (inView(n.x, n.y, 310)) onSpan(add, traveller, n, n.dx, n.dx * 16);
   }
 }
 export function drawFront() {

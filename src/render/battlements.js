@@ -1,6 +1,9 @@
 // Fortified curtain walls follow the actual navigation segments. Do not bridge a traversable gate with opaque masonry.
 import { materials, wash, line, shape, box, gem, light, ledge, facade, pennon, roof, dome, oval, sign } from './masonry.js';
 import { seal } from './heraldry.js';
+import { stillCanvas, liveCanvas, ctx, cam, W, H } from './canvas.js';
+import { slots } from '../core/state.js';
+import { enemies } from '../world/map.js';
 import { WALL_UP } from '../world/strongholds.js';
 
 export function paintWall(g, s, p, m = materials[s.side]) {
@@ -12,7 +15,7 @@ export function paintWall(g, s, p, m = materials[s.side]) {
     len = Math.hypot(dx, dy),
     c = dx / len,
     d = dy / len,
-    h = WALL_UP,
+    h = s.side ? WALL_UP : 74,
     count = Math.max(1, Math.round(len / 25)),
     step = len / count,
     depth = p.r;
@@ -25,7 +28,7 @@ export function paintWall(g, s, p, m = materials[s.side]) {
     g.transform(c, d, 0, 1, -d * depth, c * depth);
     const fill = wash(g, 0, -h, 0, 0, m.joint, m.stone, m.shade, m.joint);
     box(g, -2, -h, len + 4, h, fill);
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < Math.floor(h / 10); i++) {
       const y = -h + 1 + i * 10;
       box(g, 0, y, len, 1, m.joint + '88');
       for (let j = 0; j < count; j++) {
@@ -34,6 +37,12 @@ export function paintWall(g, s, p, m = materials[s.side]) {
         if ((j * 7) % 3 === i % 5 && j < count - 1) box(g, x, y + 1, step, 8, m.white + '22');
       }
     }
+    if (s.side)
+      for (const y of [-154, -78]) {
+        box(g, -2, y, len + 4, 8, m.ink + 'b6');
+        box(g, -2, y, len + 4, 3, m.light);
+        box(g, -2, y + 3, len + 4, 1, m.metal);
+      }
     box(g, -2, -12, len + 4, 12, m.ink + '55');
     box(g, 0, -14, len, 2, m.light);
     box(g, 0, -h + 8, len, 14, '#150f2448');
@@ -45,9 +54,14 @@ export function paintWall(g, s, p, m = materials[s.side]) {
         box(g, x - 10, -18, 20, 18, m.joint);
         box(g, x - 10, -18, 20, 3, m.metal);
         gem(g, x, -38, 6, m.deep, m.metal);
+        if (s.side) {
+          gem(g, x, -116, 8, m.metal, m.ink);
+          gem(g, x, -116, 4, m.deep);
+        }
       } else {
         box(g, x - 3, -h + 30, 6, 19, m.ink);
         box(g, x - 2, -h + 31, 1, 15, m.metal);
+        if (s.side) light(g, m, x, -92, 5, 24, i % 7 === 0);
       }
     }
     g.restore();
@@ -84,12 +98,13 @@ export function paintWall(g, s, p, m = materials[s.side]) {
 }
 
 export function towerPeak(side, gate) {
-  return gate ? (side === 'sun' ? 151 : 149) : side === 'sun' ? 124 : 137;
+  if (!side) return gate ? 151 : 124; // The smaller gatehouses on wilderness roads have their own cache bounds.
+  return gate ? 326 : side === 'sun' ? 263 : 286;
 }
 export function paintWallTower(g, s, t, m = materials[s.side]) {
   const gate = t.gate,
-    w = gate ? 78 : 62,
-    h = gate ? 102 : 85,
+    w = s.side ? (gate ? 101 : 81) : gate ? 78 : 62,
+    h = s.side ? (gate ? 259 : 237) : gate ? 102 : 85,
     top = towerPeak(s.side, gate);
   g.save();
   g.translate(t.x - s.x, t.y - s.y);
@@ -100,8 +115,11 @@ export function paintWallTower(g, s, t, m = materials[s.side]) {
     box(g, q * w * 0.4 - 3, -h, 6, h - 7, m.ink + '65');
   }
   ledge(g, m, 0, -h + 17, w + 8, m.metal);
+  if (s.side) for (const y of [-167, -70]) ledge(g, m, 0, y, w + 8, m.stone);
+  if (s.side) for (const q of [-1, 1]) light(g, m, q * w * 0.27, -102, 7, 33, true);
   if (gate) {
-    pennon(g, m, 0, -h + 18, 36, 71);
+    pennon(g, m, 0, -h + 18, s.side ? 43 : 36, s.side ? 139 : 71);
+    if (s.side) seal(g, s.side, 0, -52, 27);
     for (const q of [-1, 1]) light(g, m, q * 26, -h + 11, 5, 24, true);
   } else light(g, m, 0, -30, 8, 33, true);
   if (m.sun) {
@@ -123,37 +141,23 @@ export function paintGate(g, s, t) {
   const m = materials[s.side],
     x = t.x - s.x,
     y = t.y - s.y,
-    flanks = s.towers.filter((o) => o.gate && Math.hypot(o.x - t.x, o.y - t.y) < 168).sort((a, b) => a.x - b.x);
+    flanks = s.towers.filter((o) => o.gate && Math.hypot(o.x - t.x, o.y - t.y) < 465).sort((a, b) => a.x - b.x);
   g.save();
   g.translate(x, y);
-  // The path crosses a mosaic, with the city's seal facing the traveller.
-  g.save();
-  g.rotate(t.a);
-  box(g, -112, -56, 194, 112, m.shade, m.joint);
-  for (let j = 0; j < 6; j++)
-    for (let i = 0; i < 8; i++) box(g, -111 + 24 * i, -54 + 18 * j, 23, 17, (i + j) % 2 ? m.stone : m.light + '6d');
-  for (const q of [-1, 1]) {
-    line(g, m.ink, 13, -112, q * 56, 82, q * 56);
-    line(g, m.metal, 6, -112, q * 56, 82, q * 56);
-    line(g, m.light, 2, -112, q * 48, 82, q * 48);
-    for (let k = -3; k < 3; k++) gem(g, k * 31, q * 56, 5, m.deep, m.white);
-  }
-  g.restore();
-  oval(g, 0, 0, 49, 41, m.joint, m.ink);
-  oval(g, 0, 0, 45, 37, m.deep, m.metal);
-  seal(g, s.side, 0, 0, 63);
-  if (flanks.length === 2 && Math.abs(flanks[1].x - flanks[0].x) > 230) {
+  // The graded approach already has perspective-correct cobbles in wardStreets.
+  // Set the insignia in the gatehouse and keep the road clear.
+  if (flanks.length === 2 && Math.abs(flanks[1].x - flanks[0].x) > 230 && Math.abs(flanks[1].y - flanks[0].y) < 260) {
     const [a, b] = flanks;
     const lx = a.x - t.x,
-      ly = a.y - t.y - 96,
+      ly = a.y - t.y - 228,
       rx = b.x - t.x,
-      ry = b.y - t.y - 96;
+      ry = b.y - t.y - 228;
     // Suspended ceremonial bridge for south and diagonal gates only.
     g.beginPath();
     g.moveTo(lx, ly);
-    g.quadraticCurveTo(0, -226, rx, ry);
+    g.quadraticCurveTo(0, -371, rx, ry);
     g.lineTo(rx, ry + 28);
-    g.quadraticCurveTo(0, -196, lx, ly + 26);
+    g.quadraticCurveTo(0, -341, lx, ly + 26);
     g.closePath();
     g.fillStyle = m.joint;
     g.fill();
@@ -167,7 +171,7 @@ export function paintGate(g, s, t) {
     ]) {
       g.beginPath();
       g.moveTo(lx, ly + offset);
-      g.quadraticCurveTo(0, -226 + offset, rx, ry + offset);
+      g.quadraticCurveTo(0, -371 + offset, rx, ry + offset);
       g.strokeStyle = c;
       g.lineWidth = n;
       g.stroke();
@@ -175,7 +179,7 @@ export function paintGate(g, s, t) {
     for (const f of [0.19, 0.26, 0.74, 0.81]) {
       const v = 1 - f,
         x = v * v * lx + f * f * rx,
-        y = v * v * ly - 452 * v * f + f * f * ry;
+        y = v * v * ly - 742 * v * f + f * f * ry;
       if (m.sun) pennon(g, m, x, y + 10, 16, 35);
       else {
         line(g, m.ink, 3, x, y + 6, x, y + 36);
@@ -183,15 +187,91 @@ export function paintGate(g, s, t) {
         gem(g, x, y + 34, 3, m.white);
       }
     }
-    const cy = (ly + ry - 452) / 4;
+    const cy = (ly + ry - 742) / 4;
     sign(g, m, 0, cy + 10, s.name, true);
   } else {
-    for (const q of [-1, 1]) {
-      const x = q * 41;
-      box(g, x - 3, -81, 6, 22, m.joint, m.ink);
-      gem(g, x, -84, 5, m.white, m.ink);
-    }
-    sign(g, m, 0, -69, s.name, true);
+    // A side approach reads edge-on. Mount the plaque on the northern pier.
+    const pier = flanks.sort((a, b) => a.y - b.y)[0];
+    if (pier) sign(g, m, pier.x - t.x, pier.y - t.y - 66, s.name, true);
   }
   g.restore();
+}
+// Keep the outer defences separate from the streets. A local cutaway shows the
+// street behind the parapet without moving the wall's footprint or blurring the gate.
+const masonry = new Map(),
+  cell = 512;
+let mask;
+function tile(s, x, y) {
+  const key = s.side + '-' + x + '-' + y;
+  if (masonry.has(key)) return masonry.get(key);
+  const near = (u, v, r) => u >= x - r && u <= x + cell + r && v >= y - 55 && v <= y + cell + 380;
+  const walls = s.walls.filter(
+      (w) => near((w.x + w.x2) / 2, (w.y + w.y2) / 2, 136) || near(w.x, w.y, 120) || near(w.x2, w.y2, 120),
+    ),
+    towers = s.towers.filter((o) => near(o.x, o.y, 95)),
+    gates = s.gates.filter((o) => o.x >= x - 270 && o.x <= x + cell + 270 && o.y >= y - 265 && o.y <= y + cell + 508);
+  let sheet = null;
+  if (walls.length + towers.length + gates.length) {
+    sheet = stillCanvas(cell, cell);
+    const g = sheet.getContext('2d');
+    g.translate(s.x - x, s.y - y);
+    g.lineJoin = 'round';
+    for (const w of walls) paintWall(g, s, w);
+    for (const t of towers) paintWallTower(g, s, t);
+    for (const gate of gates) paintGate(g, s, gate);
+  }
+  if (masonry.size >= 88) masonry.delete(masonry.keys().next().value);
+  masonry.set(key, sheet);
+  return sheet;
+}
+function obscured(s, a) {
+  for (const t of s.towers) if (Math.abs(a.x - t.x) < 72 && a.y < t.y - 8 && a.y > t.y - 355) return true;
+  for (const p of s.walls) {
+    if (a.x < Math.min(p.x, p.x2) - 40 || a.x > Math.max(p.x, p.x2) + 40) continue;
+    const dx = p.x2 - p.x,
+      t = dx ? Math.max(0, Math.min(1, (a.x - p.x) / dx)) : 0;
+    const dy = p.y + (p.y2 - p.y) * t - a.y;
+    if (dy > 4 && dy < WALL_UP + 60) return true;
+  }
+  return false;
+}
+export function ramparts(s) {
+  const cuts = [];
+  for (const { avatar: a } of slots) if (obscured(s, a)) cuts.push([a.x, a.y - 18, 128]);
+  for (const e of enemies)
+    if (
+      e.hp > 0 &&
+      e.x >= cam.x - 75 &&
+      e.x <= cam.x + W + 75 &&
+      e.y >= cam.y - 80 &&
+      e.y <= cam.y + H + 95 &&
+      obscured(s, e)
+    )
+      cuts.push([e.x, e.y - 15, 79]);
+  const left = Math.floor(cam.x / cell) * cell,
+    top = Math.floor(cam.y / cell) * cell;
+  for (let y = top; y < cam.y + H; y += cell)
+    for (let x = left; x < cam.x + W; x += cell) {
+      const sheet = tile(s, x, y);
+      if (!sheet) continue;
+      let g;
+      for (const [u, v, r] of cuts) {
+        const px = u - x,
+          py = v - y;
+        if (px < -r || px > cell + r || py < -r || py > cell + r) continue;
+        if (!g) {
+          mask ??= liveCanvas(cell, cell);
+          g = mask.getContext('2d');
+          g.globalCompositeOperation = 'copy';
+          g.drawImage(sheet, 0, 0);
+          g.globalCompositeOperation = 'destination-out';
+        }
+        const grad = g.createRadialGradient(px, py, r * 0.36, px, py, r);
+        grad.addColorStop(0, '#000e');
+        grad.addColorStop(1, '#0000');
+        g.fillStyle = grad;
+        g.fillRect(px - r, py - r, 2 * r, 2 * r);
+      }
+      ctx.drawImage(g ? mask : sheet, x, y);
+    }
 }

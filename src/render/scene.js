@@ -9,7 +9,6 @@ import { civicScene, drawCivicScene } from './civicScene.js';
 import { wayhouses } from '../world/wayhouses.js';
 import { drawRefuge, outsideWayhouses } from '../encounters/refuges.draw.js';
 import { drawAerie } from '../encounters/wyrm.draw.js';
-import { townLife } from './townsfolk.js';
 import { drawSpans } from './spans.js';
 import { drawPeople } from './quests.js';
 import { lightsForView, lightLandscape } from './sunlight.js';
@@ -328,7 +327,7 @@ function scene() {
   drawSpans();
   drawOutposts(inView);
   lightLandscape();
-  townLife();
+
   drawPeople(true);
   drawWatch(inView);
   drawTradersAndChests(inView);

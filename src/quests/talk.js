@@ -38,6 +38,7 @@ import {
   talked,
   updateJourneys,
 } from './journey.js';
+import { absent } from '../encounters/muster.js';
 import { people, personById, secrets, townPerson } from './people.js';
 
 const REACH = 76;
@@ -46,7 +47,7 @@ export function personHere() {
   let best = null,
     far = REACH;
   for (const p of people) {
-    if (closeEnough(player, p, far)) {
+    if (!absent(p.id) && closeEnough(player, p, far)) {
       far = spaceDistance(player, p);
       best = p;
     }

@@ -1,5 +1,6 @@
 // Drawing the things one can ride: horses of flesh, fire, moonlight and bone, a bear, a cow. Used for mounts and for riders.
 import { exotic } from './moonglass.js';
+import { herald } from './heraldry.js';
 import { ctx } from './canvas.js';
 
 export const oval = (x, y, rx, ry, color, rot = 0) => {
@@ -129,8 +130,18 @@ export function paintHorse(kind, t, gait, hit, stride) {
   ctx.stroke();
   line(c.fire || '#fae5be88', 1.1, [0, -2], [-5, 0], [-10, 8]);
   ctx.restore();
-  oval(0, -4, 25.4, heavy ? 15.4 : 11.9, '#261c2c');
-  oval(0, -4, 24, heavy ? 14 : 10.5, coat);
+  const ink = '#201729';
+  herald(
+    ctx,
+    heavy
+      ? 'M-27 -5Q-29 -20 -14 -19L2 -16Q23 -26 28 -10Q30 5 19 10L13 7Q-2 15 -13 9Q-28 13 -27 -5Z'
+      : 'M-26 -4C-28 -15 -17 -20 -7 -15L11 -15L19 -18Q27 -15 25 -4L19 7L12 5Q3 10 -10 5L-17 8Q-28 5 -26 -4Z',
+    coat,
+    ink,
+    1.8,
+  );
+  herald(ctx, 'M-25 -3L-18 0L-13 -7L-11 1Q4 4 13 -2L22 -4L18 5L11 3Q0 8 -11 3L-17 6L-24 2Z', c.dark + 'c5');
+  herald(ctx, 'M-24 -9Q-20 -17 -11 -15L-15 -11L-20 -10L-23 -5Z', '#fff7d660');
   if (c.cow) {
     oval(-8, -6, 8, 7, c.dark);
     oval(9, -1, 6, 5, c.dark);
@@ -140,33 +151,64 @@ export function paintHorse(kind, t, gait, hit, stride) {
     line(c.dark, 2, [-22, -9], [20, -11]);
   } else oval(-2, 2, 18, 4, c.dark + '77');
   // Neck, mane, head
-  const hx = c.bear ? 28 : c.cow ? 27 : 30,
-    hy = (heavy ? -14 : -27) + Math.sin(f - 0.65) * 2.6 * gait + breath * 1.45;
-  shape(coat, [12, -12], [hx - 8, hy - 5], [hx + 2, hy + 3], [24, 2]);
-  if (c.bone) line(c.dark, 2, [16, -8], [hx - 4, hy + 1]);
-  if (!heavy)
-    glowing(c.fire || '#0000', c.fire ? 10 : 0, () => {
-      for (let i = 0; i < 7; i++) {
-        const q = i / 6,
-          y = -14 + (hy + 9) * q - 5 + Math.sin(t * 6 + i) * 1.5;
-        oval(11 + (hx - 16) * q - 3 - gait * 4, y, 5.4, 4, i % 2 ? c.mane : c.mane + 'cc', -0.6);
+  const hx = heavy ? 32 : 33,
+    hy = (heavy ? -14 : -29) + Math.sin(f - 0.65) * 2.6 * gait + breath * 1.45;
+  ctx.save();
+  ctx.translate(hx, hy);
+  ctx.rotate(gait * 0.07 * Math.sin(f + 0.66));
+  if (heavy) {
+    herald(ctx, 'M-21 -3L-14 -7L-8 -8L-4 4L-10 18L-18 22L-14 15L-18 16Z', coat);
+    if (c.bear) {
+      for (const x of [-8, 4]) {
+        oval(x, -7, 4.8, 5.2, ink);
+        oval(x, -7, 3.6, 3.8, c.dark);
       }
-    });
-  oval(hx, hy, 9.4, 7.8, '#261c2c');
-  shape('#261c2c', [hx, hy - 6], [hx + 16, hy + 2], [hx + 15, hy + 9], [hx - 1, hy + 7]);
-  oval(hx, hy, 8, 6.5, coat);
-  shape(coat, [hx, hy - 5], [hx + 15, hy + 3], [hx + 14, hy + 8], [hx - 1, hy + 6]);
-  oval(hx + 12, hy + 4, 1.3, 1, '#251728');
-  line(c.tack, 1.8, [hx + 10, hy + 1], [hx + 8, hy + 7]);
+      herald(ctx, 'M-14 -1Q-7 -12 4 -8L12 -2L17 3L16 8L9 11L1 10L-5 14L-6 11L-13 13L-10 7L-17 6Z', coat, ink);
+      herald(ctx, 'M-14 -1L-7 2L-11 3L-3 6L-6 7L2 10L-4 12L-5 9L-12 12L-10 6L-16 5Z', c.dark);
+      herald(ctx, 'M4 5Q8 -1 15 2L16 7L9 9L2 6Z', '#f8f6ef');
+      oval(14, 3, 3.7, 2.4, ink);
+      line(ink, 1, [14, 5], [12, 7], [8, 7]);
+      line(ink, 2.2, [-1, -4], [5, -2]);
+    } else {
+      herald(ctx, 'M-7 -4Q-15 -12 -20 -7Q-18 1 -8 1ZM-8 -5L-5 -10L6 -9L11 -1L13 10L6 14L-2 12L-10 3Z', coat, ink);
+      herald(ctx, 'M-6 -5Q-5 -13 -12 -16Q-2 -17 0 -7ZM7 -7L12 -14Q14 -8 10 -4Z', '#ffe1a1', ink, 1.3);
+      herald(ctx, 'M-6 -5L3 -8L7 -2L4 2L0 4L-7 0Z', c.dark);
+      herald(ctx, 'M1 6Q13 2 16 8Q17 15 4 14L0 11Z', '#f2ad98', ink);
+      for (const x of [6, 13]) oval(x, 9, 1.3, 1.9, ink, 0.4);
+    }
+    line(ink, 5, [-15, -4], [-18, 5], [-12, 14], [-7, 15]);
+    line(c.tack, 3, [-15, -4], [-18, 5], [-12, 14], [-7, 15]);
+    herald(ctx, 'M-12 11L-8 15L-12 20L-16 15Z', '#ffdb77', ink, 1.1);
+  } else {
+    herald(ctx, 'M-23 14L-13 -2Q-7 -10 2 -8L0 5L-5 17L-8 27L-13 32L-19 26Z', coat, ink, 1.6);
+    herald(ctx, 'M-15 25L-8 6L-14 9L-7 -1L-1 3L-9 26L-13 31Z', c.dark);
+    ctx.save();
+    ctx.rotate(-0.08 * Math.sin(t * 5) * gait);
+    herald(ctx, 'M3 -7Q-6 -13 -17 -6L-13 -5L-24 1L-18 2L-29 8L-21 8L-29 14L-17 13L-13 9L-14 13L-6 1Z', c.mane, ink, 1.45);
+    herald(ctx, 'M-1 -7L-14 -3L-10 -3L-20 4L-13 2L-19 7L-9 3Z', '#ffc98d78');
+    ctx.restore();
+    herald(ctx, 'M-9 1L-8 -7L-10 -16L-3 -10L3 -9L6 -16L8 -5L12 -1L18 8L15 13L9 13L4 8L-3 8Z', coat, ink, 1.65);
+    herald(ctx, 'M-8 1L0 5L3 4L9 9L6 10L2 7L-2 7Z', c.dark);
+    herald(ctx, 'M3 -8L6 -7L13 6L10 6L6 0Z', '#fbe7c0ce');
+    herald(ctx, 'M10 6L16 5L18 9L15 12L10 12L8 9Z', c.dark, ink, 1.1);
+    line(ink, 1.2, [14, 11], [10, 10]);
+    oval(15, 8, 1.4, 1, ink);
+    line(ink, 3.6, [-6, -8], [-4, 6], [8, 9], [12, 3]);
+    line(c.tack, 1.65, [-6, -8], [-4, 6], [8, 9], [12, 3]);
+    oval(-4, 4, 2.5, 2.5, '#ffe08b');
+    line(ink, 5, [-22, 17], [-17, 25], [-9, 28]);
+    line(c.tack, 2.75, [-22, 17], [-17, 25], [-9, 28]);
+  }
+  ctx.restore();
   if (c.bone) {
     shape(c.dark, [hx + 4, hy + 4], [hx + 14, hy + 6], [hx + 5, hy + 8]);
     oval(hx + 2, hy - 1, 3, 3, '#101818');
   }
-  shape(c.bear ? c.dark : coat, [hx - 6, hy - 4], [hx - 5, hy - 14], [hx - 1, hy - 5]);
+  if (!c.bone) oval(hx + 2.4, hy - 1, 2.6, 2.3, ink);
   const lid = !c.bone && !gait && Math.cos(t * 1.59 + hx) > 0.996;
   if (lid) line('#201927', 1.4, [hx, hy - 1], [hx + 4, hy - 1]);
   else glowing(c.fire || '#0000', c.fire ? 8 : 0, () => oval(hx + 2.4, hy - 1, 1.7, 1.7, c.eye));
-  if (c.cow) line('#e8dcc0', 2.6, [hx - 2, hy - 6], [hx + 4, hy - 14]);
+  if (!lid && !c.bone) oval(hx + 3, hy - 1.6, 0.8, 0.75, '#fff8cf');
   if (c.antlers)
     glowing(c.antlers, 9, () => {
       line(c.antlers, 2, [hx - 3, hy - 6], [hx - 1, hy - 22], [hx - 8, hy - 32]);
@@ -174,16 +216,28 @@ export function paintHorse(kind, t, gait, hit, stride) {
       line(c.antlers, 2, [hx - 3, hy - 14], [hx - 13, hy - 20]);
     });
   if (c.armour) {
-    shape(c.armour, [hx - 3, hy - 7], [hx + 13, hy + 1], [hx + 8, hy + 4], [hx - 3, hy - 1]);
-    shape(c.tack, [hx + 1, hy - 6], [hx + 5, hy - 17], [hx + 6, hy - 3]);
-    shape(c.armour, [8, -14], [22, -10], [23, 3], [10, 5]);
-    shape(c.armour, [-24, -8], [-10, -14], [-9, 6], [-21, 4]);
+    shape(
+      c.armour,
+      [hx - 4, hy - 7],
+      [hx + 8, hy - 6],
+      [hx + 13, hy + 1],
+      [hx + 9, hy + 3],
+      [hx + 6, hy - 3],
+      [hx - 1, hy - 4],
+    );
+    shape(c.tack, [hx + 1, hy - 6], [hx + 5, hy - 17], [hx + 6, hy - 4]);
+    line('#fff2b5', 1, [hx + 4, hy - 11], [hx + 4, hy - 5], [hx + 8, hy - 5], [hx + 12, hy + 1]);
+    herald(ctx, 'M8 -15L17 -16L24 -10L25 0L20 6L10 5Z M-24 -8L-12 -16L-8 -14L-9 6L-21 4L-25 0Z', c.armour, ink, 1.45);
+    herald(ctx, 'M10 -10L17 -12L22 -9L22 -7L10 -5Z M-23 -7L-12 -13L-14 -9L-23 -4Z', '#fff7c5bd');
+    herald(ctx, 'M10 -4L23 -6L23 0L19 4L12 3Z M-24 -3L-12 -7L-11 4L-20 2Z', c.dark + '96');
     line(c.tack, 1.6, [8, -14], [10, 5], [23, 3]);
     line(c.tack, 1.6, [-10, -14], [-9, 6], [-21, 4]);
     if (c.fire) glowing(c.fire, 10, () => [oval(16, -3, 2.4, 2.4, c.fire), oval(-16, -4, 2.4, 2.4, c.fire)]);
   }
   // Saddle and reins
-  shape(c.tack, [-9, -14], [7, -14], [9, 0], [-10, 0]);
+  herald(ctx, 'M-13 -16L9 -16L11 1L0 8L-12 3Z', c.tack, ink, 1.5);
+  line('#fedb8d', 1.5, [-11, -11], [-10, 1], [0, 6], [9, 0], [8, -12]);
+  herald(ctx, 'M0 -6L4 -1L0 4L-4 -1Z', c.dark, '#ffe099', 1.25);
   shape(c.dark, [-8, -17], [6, -17], [7, -13], [-9, -13]);
   const reins = [
     [hx + 9, hy + 5],

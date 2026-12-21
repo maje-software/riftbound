@@ -26,6 +26,7 @@ const suites = [
   ['Hollow Archive living dungeon floors', 'tests/underhall.mjs'],
   ['Host view of guest movement', 'tests/host-motion.mjs'],
   ["Sovereigns court audiences and defence","tests/sovereigns.mjs"],
+  ['Bastions, Bellwake jumps, raids and melee', 'tests/bastions.mjs'],
   ["Sovereigns war fronts online", "tests/disputes-online.mjs", relayArgs],
   ["Sovereigns battles, defence and reinforcements", "tests/disputes.mjs"],
   ['Sovereigns supply routes and saves', 'tests/prosperity.mjs'],

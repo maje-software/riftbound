@@ -3,7 +3,7 @@ import { maritime, oceanColour } from './littoral.js';
 import { world, OVERWORLD_WIDTH as width } from '../core/constants.js';
 import { state } from '../core/state.js';
 import { hash2 } from '../core/math.js';
-import { coastline } from '../world/relief.js';
+import { coastline, isles } from '../world/relief.js';
 import { shoal } from '../world/continent.js';
 import { cam, W, H, liveCanvas } from './canvas.js';
 import { dashes } from './dashes.js';
@@ -45,11 +45,33 @@ function bands(g, path, layers) {
     g.stroke(path);
   }
 }
+// The mainland beach would otherwise cut across the dry neck of the Claw.
+// Clip both coastlines to their exposed edges on the atlas and in the field.
+const dryNecks = new WeakMap();
+function outsideClaw(g, local) {
+  const claw = isles.find((o) => o.id === 'claw');
+  if (
+    !claw ||
+    (local && (claw.x1 + 360 < cam.x || claw.x0 - 360 > cam.x + W || claw.y1 + 360 < cam.y || claw.y0 - 360 > cam.y + H))
+  )
+    return;
+  let path = dryNecks.get(claw);
+  if (!path) {
+    path = new Path2D();
+    path.rect(-1500, -1500, width + 3000, height + 3000);
+    path.moveTo(...claw.pts[0]);
+    for (const p of claw.pts) path.lineTo(...p);
+    path.closePath();
+    dryNecks.set(claw, path);
+  }
+  g.clip(path, 'evenodd');
+}
 export function seaChart(g) {
   if (!coastline.length) return;
   prepare();
   g.save();
   g.lineJoin = g.lineCap = 'round';
+  outsideClaw(g, false);
   // Match the open water outside the mainland sheet. The coast bands add local depth.
   g.fillStyle = '#102c41';
   g.fill(water, 'evenodd');
@@ -263,6 +285,10 @@ function paintShelf(g, x, y, s, px, py, pw, ph) {
   ]);
   g.restore();
 }
+export function clipOcean(g) {
+  prepare();
+  g.clip(water, 'evenodd');
+}
 export function drawShore(g) {
   if (!coastline.length) return;
   const t = state.time;
@@ -272,6 +298,7 @@ export function drawShore(g) {
   );
   if (!near.length && shoal(cam.x + W * 0.5, cam.y + H * 0.5) > 0) return;
   g.save();
+  outsideClaw(g, true);
   g.lineCap = g.lineJoin = 'round';
   g.fillStyle = '#112e48';
   const rim = new Path2D();

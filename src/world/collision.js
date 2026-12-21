@@ -4,7 +4,7 @@ import { onSpine } from './gloam.js';
 import { archiveWall } from './archive.js';
 import { wayhouses, wayhouseWall } from './wayhouses.js';
 import { palaceSolid } from './palaces.js';
-import { disputeSolid } from './disputes.js';
+import { disputeSolid, drumAt } from './disputes.js';
 import { provinceSolid } from './provinces.js';
 import { pocketAt } from '../core/constants.js';
 import { aerieWall } from './aerie.js';
@@ -92,7 +92,7 @@ export function collides(x, y, r, surfaceId = '', overGap = false) {
     if (y > 24500) {
       const realm = pocketAt(x, y);
       if (realm === 'highcourt' || realm === 'mooncourt') return palaceSolid(realm === 'highcourt' ? 'sun' : 'moon', x, y, r);
-      return realm === 'isle' || realm === 'weir' ? disputeSolid(realm, x, y, r) : true;
+      return realm === 'isle' || realm === 'weir' ? disputeSolid(realm, x, y, r, overGap) : true;
     }
     if (y > 17200) return aerieWall(x, y, r);
     if (y > 14650) return warrenWall(x, y, r);
@@ -159,11 +159,13 @@ export function tryMove(e, x, y) {
         id = crossStep(span, id, px, py, u, v, e.r || 12);
         if (id === null) return 'bridge rail';
       }
-      if (!upper(id) && collides(u, v, e.r || 12, '', e.jumpT > 0)) return 'obstacle';
+      const drum = drumAt(u,v), jump=e.jumpT>0;
+      const walkingDeck=drum && drum===drumAt(px,py);
+      if (!upper(id) && !walkingDeck && collides(u, v, e.r || 12, '', jump)) return 'obstacle';
       const next = terrainZ(u, v) + (upper(id) ? riseAt(span, u) : 0);
+      if (Math.abs(next - z) > MAX_STEP && !(jump && (drum || drumAt(px,py)))) return 'step';
       px = u;
       py = v;
-      if (Math.abs(next - z) > MAX_STEP) return 'step';
       z = next;
     }
     // Custom encounters also move their own actors directly. If they have no stored

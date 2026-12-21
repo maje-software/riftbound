@@ -73,7 +73,11 @@ try {
       },
       { id, n },
     );
-    await guest.waitForFunction((p) => Math.hypot(p.x - front.player.x, p.y - front.player.y) < 32, { timeout: 12000 }, point);
+    await guest.waitForFunction(
+      (p) => Math.hypot(p.x - front.player.x, p.y - front.player.y) < 32,
+      { timeout: 12000 },
+      point,
+    );
   };
   await host.evaluate(async () => {
     const { serviceOf } = await import('/src/player/service.js');
@@ -82,7 +86,9 @@ try {
   await send('isle', 2);
   await guest.waitForFunction(
     () =>
-      front.war.pledge === 'moon' && front.units().some((e) => e.side === 'sun') && front.units().some((e) => e.side === 'moon'),
+      front.war.pledge === 'moon' &&
+      front.units().some((e) => e.side === 'sun') &&
+      front.units().some((e) => e.side === 'moon'),
   );
   assert(await guest.evaluate(() => front.units().every((e) => e.friend === (e.side === 'moon'))));
   await guest.keyboard.press('e');
@@ -112,7 +118,10 @@ try {
   });
   for (const client of [host, guest]) {
     await client.waitForFunction(() => front.marketDiscount('moon') === 10);
-    assert.equal(await client.evaluate(() => front.marketDiscount('sun') === 0 && front.routeSeconds('isle','moon') > 700), true);
+    assert.equal(
+      await client.evaluate(() => front.marketDiscount('sun') === 0 && front.routeSeconds('isle', 'moon') > 700),
+      true,
+    );
   }
   await host.evaluate(() => {
     front.place(front.player, front.zones.isle);
@@ -138,6 +147,59 @@ try {
   await guest.keyboard.press('e');
   await guest.waitForFunction(() => front.player.x < front.zones.weir.x - 4000);
   await host.waitForFunction(() => front.units().every((e) => e.y < front.zones.weir.y - 2200));
+  // The sender supplies X/Y and jump time. Both peers must agree on the landing floor.
+  const drum = await host.evaluate(() => {
+    const o = front.zones.isle.obstacles.find((o) => o.low);
+    front.place(front.slots.find((s) => s.remote).avatar, { x: o.x, y: o.y - 78 });
+    return o;
+  });
+  await guest.waitForFunction((o) => Math.abs(front.player.y - o.y + 78) < 3, {}, drum);
+  const hop = async (distance) => {
+    await guest.evaluate(async (distance) => {
+      const { jump } = await import('/src/player/jump.js');
+      const { tryMove } = await import('/src/world/collision.js');
+      const a = front.player;
+      jump();
+      if (!a.jumpT || tryMove(a, a.x, a.y + distance)) throw Error('guest jump blocked');
+    }, distance);
+  };
+  await hop(78);
+  await host.waitForFunction(() => front.slots.find((s) => s.remote).avatar.z === 45);
+  await guest.waitForFunction(() => front.player.z === 45 && !front.player.jumpT && !front.player.landT);
+  await hop(78);
+  await host.waitForFunction(
+    (o) => {
+      const a = front.slots.find((s) => s.remote).avatar;
+      return Math.abs(a.y - o.y - 78) < 4 && !a.z && !a.jumpT;
+    },
+    {},
+    drum,
+  );
+  const post = await host.evaluate(async () => {
+    const { provinces } = await import('/src/world/provinces.js');
+    const p = provinces.find((p) => p.side === 'sun' && p.kind === 'village');
+    const s = front.slots.find((s) => s.remote);
+    front.place(s.avatar, p);
+    return { id: p.id, gold: s.lootState.coins };
+  });
+  await guest.evaluate(async () => {
+    window.watch = (await import('/src/encounters/muster.js')).muster;
+    window.all = (await import('/src/world/map.js')).enemies;
+  });
+  await guest.waitForFunction(
+    (id) =>
+      watch.campaigns.some((c) => c.id === id && c.left) &&
+      all.some((e) => e.post === id && e.role === 'captain' && !e.friend),
+    {},
+    post.id,
+  );
+  await host.evaluate(async (id) => {
+    const { strike } = await import('/src/player/strike.js');
+    const { enemies } = await import('/src/world/map.js');
+    for (const e of enemies.filter((o) => o.post === id && o.defender && o.hp > 0)) strike(e, 1e5, 0);
+  }, post.id);
+  await guest.waitForFunction((id) => watch.campaigns.some((c) => c.id === id && c.cool > front.state.time), {}, post.id);
+  assert.equal(await host.evaluate(() => front.slots.find((s) => s.remote).lootState.coins), post.gold + 48);
   assert.deepEqual(errors, []);
   console.log('Remote cannon, rally, shared delivery, sluice, escort, flood and return passed.');
 } finally {

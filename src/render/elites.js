@@ -17,8 +17,8 @@ import { glowing, line, oval, paintHorse, shape } from './horses.js';
 // plate: armour, dark: its shadow side, trim: edges, cloth: cape, glow: eyes and weapon
 const K = (plate, dark, trim, cloth, glow, crest, weapon, more) => ({ plate, dark, trim, cloth, glow, crest, weapon, ...more });
 const KNIGHTS = {
-  sun: K('#d7a55c', '#804836', '#ffe5a6', '#ae2535', '#ffce69', 'hart', 'spear', { shield: true }),
-  sunlord: K('#edbc5a', '#954a30', '#ffefcc', '#9f1a35', '#fff1a8', 'hartlord', 'sword', { shield: true }),
+  sun: K('#373746', '#161720', '#ffe5a6', '#0e0f18', '#ffce69', 'hart', 'spear', { shield: true }),
+  sunlord: K('#47434a', '#1e1d23', '#ffefcc', '#14131b', '#fff1a8', 'hartlord', 'sword', { shield: true }),
   moon: K('#437091', '#112949', '#bde8ec', '#136c83', '#9bf2ff', 'moth', 'glaive'),
   moonlord: K('#679eaf', '#1e3b61', '#f2feff', '#0b445f', '#b9ffff', 'mothlord', 'glaive'),
   ember: K('#4a2c28', '#241417', '#ff9a4c', '#6a1d14', '#ff7a3c', 'crown', 'axe'),
@@ -308,13 +308,19 @@ export function drawElite(e) {
   ctx.lineCap = ctx.lineJoin = 'round';
   ctx.save();
   ctx.scale(Math.cos(e.face) < 0 ? -s : s, s);
-  const duration = MOVES[e.act]?.wait || 0.3;
-  const left = e.act ? clamp((e.cool ?? duration) - d.every * (e.hp < e.max * 0.35 ? 0.7 : 1), 0.01, duration) : 0;
+  const jab=e.act==='jab', duration = jab?.23:MOVES[e.act]?.wait || 0.3;
+  const left = jab ? Math.max(.01,e.jabUntil-state.time) : e.act ? clamp((e.cool ?? duration) - d.every * (e.hp < e.max * 0.35 ? 0.7 : 1), 0.01, duration) : 0;
   const motion = monsterPose(e, left, duration);
   PAINT[d.look](d.style, t, e.hit > 0, e.act, motion, e.type);
   ctx.restore();
+  if(e.jabUntil && e.jabUntil>state.time-.14){
+    const u=clamp((state.time-e.jabUntil+.23)/.37,0,1);
+    ctx.save();ctx.rotate(e.face);ctx.globalAlpha=Math.sin(u*Math.PI);
+    ctx.beginPath();ctx.arc(0,0,e.r+23,-1.6+1.9*u,-1.23+2.5*u);
+    ctx.strokeStyle=color;ctx.lineWidth=6;ctx.stroke();ctx.strokeStyle='#fff9d0';ctx.lineWidth=2;ctx.stroke();ctx.restore();
+  }
   const top = -(e.side && d.look === 'knight' ? 47 : d.style === 'stag' ? 98 : TALL[d.look] || 46) * s;
-  if (e.hp < e.max || fighting) {
+  if (e.hp < e.max || fighting || e.side) {
     ctx.fillStyle = '#0c0a12dd';
     ctx.fillRect(-30, top, 60, 6);
     ctx.fillStyle = e.friend ? '#6fd08a' : '#e2483f';

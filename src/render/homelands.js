@@ -1,12 +1,12 @@
 // The homelands' looks: the land of the isles (Gullrest Isle, the Crooked Claw) with their beaches, and every camp's
 // huts, fires, docks and plants, drawn in the depth-sorted pass (render/depth.js).
-import { drawSkerry } from './tidewater.js';
+import { clipOcean, drawSkerry } from './tidewater.js';
 import { W, H, cam, ctx } from './canvas.js';
 import { dashes } from './dashes.js';
 import { depthSource } from './depth.js';
 import { drawContinuousGround } from './ground.js';
 import { canopy, glow, shade } from './landscape.js';
-import { isles, mainSea } from '../world/relief.js';
+import { isles } from '../world/relief.js';
 import { camps, ferries, isleProps } from '../world/homelands.js';
 import { hash2 } from '../core/math.js';
 import { state } from '../core/state.js';
@@ -16,31 +16,13 @@ function trace(g, pts) {
   for (const [x, y] of pts) g.lineTo(x, y);
   g.closePath();
 }
-// The stretches of shore that face the open sea (where the Claw joins the coast there is no beach).
-function shoreRuns(o) {
-  if (o.runs) return o.runs;
-  const runs = [];
-  let run = null;
-  const n = o.pts.length;
-  for (let i = 0; i <= n; i++) {
-    const a = o.pts[i % n],
-      b = o.pts[(i + 1) % n],
-      wet = mainSea((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 40);
-    if (wet) {
-      if (!run) runs.push((run = [a]));
-      run.push(b);
-    } else run = null;
-  }
-  return (o.runs = runs);
-}
+// Clip the Claw to the same mainland outline as its neighbouring surf. A closed
+// path continues behind the mainland so there is never an exposed end cap.
 function strokeRuns(g, o, width, color) {
-  g.strokeStyle = color;
   g.lineWidth = width;
-  for (const run of shoreRuns(o)) {
-    g.beginPath();
-    for (const [x, y] of run) g.lineTo(x, y);
-    g.stroke();
-  }
+  g.strokeStyle = color;
+  trace(g, o.pts);
+  g.stroke();
 }
 // Over the sea (render/wilds.js draws it first): the shallows, the land and the beach of every isle in view. The land is
 // the world's own ground, drawn once more inside the isle's outline: where the Claw leaves Thornglade's coast the two
@@ -57,6 +39,7 @@ export function drawIsleLand(g, map = null) {
       g.restore();
       continue;
     }
+    if (o.id === 'claw') clipOcean(g);
     if (map) {
       strokeRuns(g, o, 436, '#1f596b');
       strokeRuns(g, o, 262, '#3d9094');
@@ -82,7 +65,7 @@ export function drawIsleLand(g, map = null) {
     g.globalAlpha = 0.55 + 0.3 * Math.sin(t * 1.3);
     g.strokeStyle = '#e8fff6';
     g.lineWidth = 122 + 8 * Math.sin(t * 0.9);
-    for (const run of shoreRuns(o)) g.stroke(dashes(run, [30, 14], -t * 14));
+    g.stroke(dashes([...o.pts, o.pts[0]], [30, 14], -t * 14));
     g.restore();
     g.save();
     trace(g, o.pts);
@@ -177,7 +160,8 @@ const HUT = {
     poly('#5a2430', [0, -h, w * 0.5, 0, w * 0.12, 0], null);
     poly('#160a0e', [-w * 0.14, 0, 0, -h * 0.5, w * 0.14, 0]);
     glow(0, -h * 0.12, 26, '#ff7a3a', 0.6 + 0.2 * Math.sin(state.time * 5 + s * 9));
-    for (const d of [-1, 1]) poly('#e8dcc4', [d * 2, -h + 4, d * 16, -h - 22, d * 19, -h - 20, d * 5, -h + 6], '#3a2a2a', 1.4);
+    for (const d of [-1, 1])
+      poly('#e8dcc4', [d * 2, -h + 4, d * 16, -h - 22, d * 19, -h - 20, d * 5, -h + 6], '#3a2a2a', 1.4);
     for (let i = 0; i < 3; i++)
       poly('#a8413a', [-w * 0.36 + i * 10, -h * 0.22, -w * 0.3 + i * 10, -h * 0.4, -w * 0.25 + i * 10, -h * 0.22], null);
   },

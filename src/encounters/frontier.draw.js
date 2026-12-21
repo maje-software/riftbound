@@ -1,4 +1,5 @@
 // Frontier and wilderness scenery, frontier enemies, weather.
+import { strongholds } from '../world/strongholds.js';
 import {atGate} from '../render/doorways.js';
 import {reservedCrossing} from '../world/spans.js';
 import {onPeak} from '../world/relief.js';
@@ -220,6 +221,7 @@ function* nearbyDecor() {
 }
 // One tree, bush or rock of the wild decor (world/discoveries.js), drawn in the depth-sorted pass (render/depth.js).
 function drawDecor(o) {
+  if(suppressed.has(o))return;
   const variant = artVariant.get(o) ?? o.variant,
     q = Math.min(o.scale, variant === 0 && wooded(o.region) ? 1.44 : 1.18),
     red = worldBloodAmount();
@@ -380,6 +382,7 @@ export function drawFrontierHazards() {
 
 // Runs once at startup, called by main.js.
 function drawSiteProp(o) {
+  if(suppressed.has(o))return;
   o.hidden??=atGate(o.x,o.y)||onPeak(o.x,o.y,82)||onSpine(o.x,o.y,84)||reservedCrossing(o.x,o.y,40);
   if(o.hidden)return;
   // Frontier site scatter can cross a boundary. Use the local silhouette on the far side.
@@ -390,14 +393,39 @@ function drawSiteProp(o) {
   if (o.local.region !== o.id || o.variant < 3) drawDecor(o.local);
   else drawSprite(frontierSprites[o.id][o.variant], o.x, o.y, o.scale);
 }
+// Both decoration passes share one placement budget. A different scale
+// does not turn a repeated skeleton, sundial or pillar into a new silhouette.
+const suppressed=new WeakSet(), seenProps=new Map();
+function reserve(o){
+  const id=o.region || regionAt(o.x,o.y).id;
+  for(const s of strongholds)if(s.gates.some(g=>Math.abs(o.x-g.x)<265&&Math.abs(o.y-g.y)<276)){
+    suppressed.add(o);return;
+  }
+  if(!['glass','abyss','cairn','march'].includes(id))return;
+  const v=artVariant.get(o)??o.variant;
+  const type=id+':'+(id==='glass' && [0,1].includes(v)?0:v);
+  const cx=Math.floor(o.x/600),cy=Math.floor(o.y/600);
+  for(let i=cx-1;i<=cx+1;i++)for(let j=cy-1;j<=cy+1;j++){
+    for(const q of seenProps.get(i*256+j) || []){
+      if(Math.hypot(q.x-o.x,q.y-o.y)<(type===q.type?568:195*(q.scale+o.scale)*.5)){
+        suppressed.add(o);return;
+      }
+    }
+  }
+  const key=cx*256+cy;
+  if(!seenProps.has(key))seenProps.set(key,[]);
+  seenProps.get(key).push({x:o.x,y:o.y,type,scale:o.scale});
+}
 export function setupFrontierDraw() {
   // The wild decor and the props around the frontier sites stand in the depth-sorted pass with every other tree.
   // The southern props arrive after this setup. Pick in generation order, independent of camera movement.
+  seenProps.clear();
   let prepared = wildDecor.length;
   depthSource((add) => {
     while (prepared < wildDecor.length) {
       const o = wildDecor[prepared++];
       chooseVariant(o, Math.floor(o.x / decorCell), Math.floor(o.y / decorCell));
+      reserve(o);
     }
     for (const o of nearbyDecor())
       if (!o.hidden && o.x > cam.x - 300 && o.x < cam.x + W + 300 && o.y > cam.y - 100 && o.y < cam.y + H + 520)
@@ -584,8 +612,10 @@ export function setupFrontierDraw() {
     const col = Math.floor(o.x / decorCell),
       row = Math.floor(o.y / decorCell);
     chooseVariant(o, col, row);
+    reserve(o);
     const key = col + ',' + row;
     if (!decorBuckets.has(key)) decorBuckets.set(key, []);
     decorBuckets.get(key).push(o);
   }
+  for(const o of frontierDecor)reserve(o);
 }

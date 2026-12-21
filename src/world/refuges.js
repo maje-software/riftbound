@@ -77,10 +77,12 @@ export function setupRefuges() {
     }
 }
 // Intercept a charge or a patrol that crosses an inhabited boundary. Pull back to the last free footing.
-export function keepPeace(e, x, y) {
+export function keepPeace(e, x, y, intercept) {
   if (e.hp <= 0 || military(e) || !e.ai) return;
   const a = refugeAt(e.x, e.y, e.r || 12);
   if (!a) return;
+  intercept?.(e);
+  if(e.hp<=0)return;
   if (!refugeAt(x, y, e.r || 12)) {
     e.x = x;
     e.y = y;

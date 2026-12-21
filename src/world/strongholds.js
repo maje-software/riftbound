@@ -75,7 +75,7 @@ const SIGHTS = [
   ['tree', 520, 590, 12],
 ];
 export const GATE_HALF = 92,
-  WALL_UP = 74;
+  WALL_UP = 222;
 
 export const strongholds = ['sun', 'moon'].map((side) => {
   const { x, y, name } = FACTIONS[side].hold,
@@ -109,7 +109,7 @@ export const strongholdAt = (x, y, pad = 0) => strongholds.find((s) => insideWar
 // What you bump into. Buildings are as deep as they are drawn high, so nobody stands behind a roof.
 export const strongholdSolids = strongholds.flatMap((s) => [
   ...s.buildings.map((b) => ({ x: b.x - b.w / 2, y: b.y - b.h + 8, w: b.w, h: b.h - 4 })),
-  ...s.walls.flatMap((w) => [0, WALL_UP / 2, WALL_UP - 8].map((up) => ({ ...w, y: w.y - up, y2: w.y2 - up }))),
-  ...s.towers.map((t) => ({ x: t.x - 34, y: t.y - 66, w: 68, h: 82 })),
+  ...s.walls, // Only the footing collides. The upper courses are cut away in front of actors.
+  ...s.towers.map((t) => ({ x: t.x - (t.gate?47:38), y:t.y-22,w:t.gate?94:76,h:44 })),
   ...s.sights.filter((o) => o.r).map(({ x, y, r }) => ({ x, y, r })),
 ]);

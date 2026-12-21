@@ -1,4 +1,5 @@
 // The 60 Hz simulation tick: calls every system in order.
+import { answerBreach } from '../encounters/muster.js';
 import { auraStep, tickPulses } from '../enemies/auras.js';
 import { tendDrops } from '../items/field.js';
 import { tickTalentPause } from '../player/talents.js';
@@ -172,7 +173,7 @@ export function update(dt) {
       continue;
     }
     asPlayer(nearestAlive(en), () => updateMob(en, dt));
-    keepPeace(en,x,y);
+    keepPeace(en,x,y,answerBreach);
   }
   tickPulses();
   // Enemy bullets hit whichever living player they touch first.

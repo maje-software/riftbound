@@ -241,7 +241,29 @@ function ruinedTower(tall) {
   g.save();
   g.translate(0, -h);
   circle(0, 0, 69, 29, '#d0a686', 0, dusk, 3.5);
-  circle(0, 0, 51, 19, '#311e2b', 0, '#744b4d', 4);
+  if (tall) circle(0, 0, 51, 19, '#311e2b', 0, '#744b4d', 4);
+  else {
+    // Only the lower drums have a solid landing. Lay boards across their open parapets.
+    circle(0, 0, 56, 22, '#634138', 0, dusk, 2);
+    g.save();
+    g.beginPath();
+    g.ellipse(0, 0, 54, 20, 0, 0, Math.PI * 2);
+    g.clip();
+    for (let row = -3; row <= 2; row++) {
+      const y = row * 7;
+      box(-57, y, 114, 6, row % 2 ? '#995d43' : '#b57450');
+      box(-57, y, 114, 1, '#edb678');
+      const seam = row % 2 ? -22 : 18;
+      box(seam, y, 2, 7, '#4e3237');
+      for (const x of [seam - 3, seam + 4]) circle(x, y + 3, 1.15, 0.8, dusk);
+    }
+    for (const x of [-38, 38]) {
+      box(x - 2, -20, 4, 40, '#403142');
+      box(x - 2, -20, 1, 40, bronze);
+      for (const y of [-9, 0, 9]) circle(x, y, 1.2, 0.75, '#ffcc82');
+    }
+    g.restore();
+  }
   for (let j = 0; j < 10; j++) {
     if (j === 3 || j === 6 || (!tall && j % 3 === 1)) continue;
     const theta = j * 0.628,
@@ -302,11 +324,11 @@ export function bastion(isle, tall, east) {
     if (east) g.scale(-1, 1);
     still('tower-' + tall, 215, 240, 196, () => ruinedTower(tall));
     if (tall !== east) {
-      blaze(-9, tall ? -101 : -41, 1.35, east ? 0 : 2);
-      blaze(31, tall ? -98 : -40, 0.91, 3);
+      blaze(tall ? -9 : -46, tall ? -101 : -60, tall ? 1.35 : 0.72, east ? 0 : 2);
+      blaze(tall ? 31 : 51, tall ? -98 : -60, tall ? 0.91 : 0.57, 3);
       blaze(-46, 0, 0.71, 4);
     } else {
-      at(-18, tall ? -89 : -35, 1, -0.28, () => {
+      at(tall ? -18 : -38, tall ? -89 : -61, 1, -0.28, () => {
         art('M-4 1L-3 -87H3L5 -1Z', copper, dusk, 2);
         art('M0 -86H46L31 -73H42L23 -56L29 -67H13L17 -56H0Z', '#726055', dusk, 2);
         seal('neutral', 10, -74, 0.6);
@@ -351,7 +373,12 @@ export function command(isle, side, planted) {
     art('M-67 -68L0 -103L67 -68L34 -61H-34Z', f.roof, dusk, 4);
     line(f.edge, 4, -63, -68, 0, -103, 63, -68);
   } else {
-    art('M-43 0L-52 -58L-38 -87L-7 -99L28 -87L52 -58L43 0Z', fade(-33, -79, 45, -22, '#364155', '#656b77', '#3a293e'), dusk, 4);
+    art(
+      'M-43 0L-52 -58L-38 -87L-7 -99L28 -87L52 -58L43 0Z',
+      fade(-33, -79, 45, -22, '#364155', '#656b77', '#3a293e'),
+      dusk,
+      4,
+    );
     axle(0, -49, 39, 0.94, 0.64, '#91fcf5');
     shine(0, -51, 31, '#86ffff8d');
   }

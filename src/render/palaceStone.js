@@ -169,7 +169,7 @@ function lights(b, p, x, y, s) {
         0,
         244,
         ...(p.sun
-          ? ['#a4353a', '#f77234', '#ffbd42', '#fff4bf', '#ef8a4c']
+          ? ['#23222e', '#f77234', '#ffbd42', '#fff4bf', '#ef8a4c']
           : ['#101556', '#353d98', '#4ccce3', '#a6f4e6', '#5392e5']),
       ),
       arch,
@@ -185,7 +185,7 @@ function lights(b, p, x, y, s) {
   g.save();
   g.translate(0, -139);
   ring(42, p.sun ? 16 : 12, (i) => {
-    const cuts = p.sun ? ['#fff4b5', '#fa6b30', '#b53830', '#f7af2f'] : ['#b7fbf3', '#9874ff', '#0ab9e3', '#3078b1'];
+    const cuts = p.sun ? ['#fff4b5', '#fa6b30', '#373744', '#f7af2f'] : ['#b7fbf3', '#9874ff', '#0ab9e3', '#3078b1'];
     facet(cuts[i % 4], 0, 0, p.sun ? 9 : 12, 25, p.dark, 1.65);
   });
   oval(p.glint, 0, 0, 28, 28, p.dark, 2.2);
@@ -198,7 +198,7 @@ function lights(b, p, x, y, s) {
     const u = i * 31;
     line(p.dark, 3, u, -80, u, 1);
     const y = Math.sin(2 * i - 1) * 12 - 54;
-    poly(p.sun ? '#d24632' : '#154899', [u - 15, 1, u - 15, y + 28, u, y, u + 15, y + 34, u + 15, 1], p.dark, 1.9);
+    poly(p.sun ? '#14141e' : '#154899', [u - 15, 1, u - 15, y + 28, u, y, u + 15, y + 34, u + 15, 1], p.dark, 1.9);
     facet(p.glint, u, y + 22, 4, 7);
   }
   for (const k of [-113, -60, -22]) line('#24233f85', 1.5, -73, k, 73, k);

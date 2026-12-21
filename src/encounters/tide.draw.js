@@ -4,7 +4,6 @@ import { trenches } from '../render/watchers.js';
 import { turnstones } from '../render/turnstones.js';
 import { drawHerald, drawTidegates } from '../render/gyre.js';
 import { saltBurst } from '../render/omens.js';
-import { townLife } from '../render/townsfolk.js';
 import { drawPeople } from '../render/quests.js';
 import { lightsForView, lightLandscape } from '../render/sunlight.js';
 import { monsterPose } from '../render/colossi.js';
@@ -150,7 +149,6 @@ export function tideScene() {
     drawVesperra();
     if (!wreck(player)) drawOutposts(vis);
     lightLandscape(true);
-    if (!wreck(player)) townLife();
     if (!wreck(player)) {
       drawPeople(true);
       drawTradersAndChests(vis);

@@ -2,12 +2,7 @@
 import { ctx as g, W, H, cam } from './canvas.js';
 import { line, oval, shape } from './horses.js';
 import { pool } from './sunlight.js';
-import { CITY } from '../world/city.js';
-import { camps } from '../world/homelands.js';
-import { strongholds } from '../world/strongholds.js';
-import { campfire, cottages } from '../world/emberwatch.js';
-import { harbours } from '../world/harbours.js';
-import { hour, sunlight } from '../world/day.js';
+import { sunlight } from '../world/day.js';
 import { terrainZ } from '../world/elevation.js';
 import { terrainSmooth } from '../core/math.js';
 import { state, slots } from '../core/state.js';
@@ -17,20 +12,6 @@ const ink = '#231925',
   gold = '#e4ae50',
   wool = '#e5d3b8';
 const seen = (x, y, r = 85) => x >= cam.x - r && x <= cam.x + W + r && y >= cam.y - r && y <= cam.y + H + r + 200;
-const routes = [
-  // Path through the streets. Start and end share a short rest before the guard turns.
-  ['home', -415, -8, -94, -8, '#357188'],
-  ['home', 80, 16, 586, 16, '#40547a'],
-  ['home', -20, 235, -20, 780, '#476a92'],
-  ['home', 19, -720, 19, -220, '#45658f'],
-  ['sun', -760, -28, -344, -28, '#ad2738'],
-  ['sun', 293, 7, 770, 7, '#982033'],
-  ['moon', -671, -12, -325, -12, '#16788f'],
-  ['moon', 280, 15, 654, 15, '#12596e'],
-  ['west', 205, 39, 1227, 39, '#377574'],
-  ['east', -418, -31, 427, -31, '#266680'],
-  ['watch', -77, 157, -77, 316, '#5e7d55'],
-];
 function lantern(t) {
   const lit = 1 - sunlight();
   g.save();
@@ -87,7 +68,7 @@ function splitLog(t) {
     for (let i = 0; i < 4; i++) oval(27 + part * (i * 7 - 9), -13 - part * (10 + 13 * (i % 2)), 1.6, 1.1, '#f9d580', i);
   }
 }
-function resident(x, y, routine, coat, face, walk, alpha = 1, size = 1) {
+function resident(x, y, routine, coat, face, walk, alpha = 1, size = 1, embodied = false) {
   if (alpha < 0.01 || !seen(x, y)) return;
   const v = y - terrainZ(x, y),
     guard = routine === 'guard',
@@ -98,10 +79,11 @@ function resident(x, y, routine, coat, face, walk, alpha = 1, size = 1) {
     crouch = bard ? 8 : routine === 'wood' ? 2 : 0;
   // Clear foreground around heroes.
   let opacity = alpha;
-  for (const s of slots) {
-    const d = Math.hypot(s.avatar.x - x, s.avatar.y - y);
-    if (d < 64) opacity *= 0.18 + 0.82 * terrainSmooth(15, 64, d);
-  }
+  if (!embodied)
+    for (const s of slots) {
+      const d = Math.hypot(s.avatar.x - x, s.avatar.y - y);
+      if (d < 64) opacity *= 0.18 + 0.82 * terrainSmooth(15, 64, d);
+    }
   g.save();
   if (guard) {
     const lit = (1 - sunlight()) * opacity;
@@ -178,49 +160,22 @@ function resident(x, y, routine, coat, face, walk, alpha = 1, size = 1) {
     g.restore();
     if (bard) {
       instrument(t);
+    } else if (routine === 'porter') {
+      line(ink, 7, [-6, -23], [7, -13], [16, -17]);
+      shape(ink, [0, -23], [19, -26], [23, -9], [4, -7]);
+      shape('#b1703d', [2, -22], [18, -24], [21, -11], [5, -9]);
+      line(wool, 2, [9, -23], [12, -10]);
+      line(gold, 1.4, [3, -16], [20, -18]);
+      oval(6, -13, 3, 3, '#e6a569');
     } else splitLog(t);
   }
   g.restore();
 }
-function gathering(x, y, amount, colour) {
-  if (!seen(x, y, 195) || amount < 0.01) return;
-  resident(x - 54, y - 14, 'lute', colour, 1, 0, amount, 0.99);
-  // A member of the watch joins the musician for the evening.
-  if (colour === '#a34033') resident(x - 15, y + 64, 'guard', '#325975', 1, 0, amount * 0.96, 0.88);
-}
-export function townLife() {
-  if (!frontSettings.scenery) return;
-  const h = hour(),
-    evening = terrainSmooth(16, 18.5, h) * (1 - terrainSmooth(22.8, 24, h)),
-    daytime = terrainSmooth(5.4, 7.4, h) * (1 - terrainSmooth(16, 17.8, h));
-  const centres = {
-    home: CITY,
-    sun: strongholds[0],
-    moon: strongholds[1],
-    west: harbours[0],
-    east: harbours[1],
-    watch: campfire,
-  };
-  for (let i = 0; i < routes.length; i++) {
-    const [place, ax, ay, bx, by, coat] = routes[i],
-      c = centres[place];
-    if (!seen(c.x, c.y, 1360)) continue;
-    const delta = Math.hypot(ax - bx, ay - by),
-      duration = delta / 51 + 2;
-    const ratio = (state.time / duration + i * 0.485) % 2,
-      k = ratio > 1 ? 2 - ratio : ratio;
-    const progress = Math.min(1, Math.max(0, (k * duration - 1) / (duration - 2)));
-    const x = c.x + ax * (1 - progress) + bx * progress,
-      y = c.y + ay * (1 - progress) + by * progress;
-    resident(x, y, 'guard', coat, ratio > 1 ? -1 : 1, progress > 0 && progress < 1 ? 1 : 0);
-  }
-  gathering(campfire.x, campfire.y, evening, '#a34033');
-  for (const c of camps) gathering(c.fire.x, c.fire.y, evening, '#515da2');
-  for (let i = 0; i < cottages.length; i += 4) {
-    const c = cottages[i];
-    const sign = i % 8 === 0 ? -1 : 1;
-    resident(c.x + sign * 0.26 * c.w, c.y + 45, 'wood', i % 8 === 0 ? '#417156' : '#984949', sign, 0, daytime, 0.9);
-  }
+export function drawResident(e) {
+  g.save();
+  g.translate(0, terrainZ(e.x, e.y));
+  resident(e.x, e.y, e.role, e.coat, Math.cos(e.face) < 0 ? -1 : 1, e.walkBlend || 0, 1, 1, true);
+  g.restore();
 }
 
 // A pair of songbirds leaves a tree when a nearby character approaches. Night brings bats with a faster, irregular wingbeat.

@@ -42,7 +42,7 @@ function dispatch(front, side, role, n, offset, y, flank = false) {
     walkBlend: 0,
   });
   setSupport(e);
-  minds.set(e, { front, think: 0, flank, x: cx - sign(side) * 79 + Math.cos(n * 2.41) * 42, y: cy + Math.sin(n * 2.41) * 88 });
+  minds.set(e, { front, think: 0, flank });
   front.troops.push(e);
   enemies.push(e);
 }
@@ -131,7 +131,15 @@ function attack(e, m) {
       const d = Math.hypot(foe.x - e.x, foe.y - e.y) || 1;
       enemyShots.push(
         enemyShot(
-          { x: e.x, y: e.y, vx: ((foe.x - e.x) * 290) / d, vy: ((foe.y - e.y) * 290) / d, life: 1.4, r: 6, damage: e.damage },
+          {
+            x: e.x,
+            y: e.y,
+            vx: ((foe.x - e.x) * 290) / d,
+            vy: ((foe.y - e.y) * 290) / d,
+            life: 1.4,
+            r: 6,
+            damage: e.damage,
+          },
           e,
           foe,
         ),
@@ -161,7 +169,13 @@ function march(e, m) {
       return { x: field.x + Math.sign(dx) * 420, y: e.y };
     return { x: e.x, y: field.y };
   }
-  return m;
+  // File into ranks facing the enemy bank. Fill a fallen shield's place first.
+  const line = m.front.troops
+    .filter((o) => o.hp > 0 && o.side === e.side)
+    .sort((a, b) => Number(a.role === 'archer') - Number(b.role === 'archer'));
+  const slot = Math.max(0, line.indexOf(e)),
+    row = Math.floor(slot / 3);
+  return { x: field.x + sign(e.side) * (47 - row * 74), y: field.y + [0, -72, 72][slot % 3] };
 }
 
 function step(e, m, t, dt) {
@@ -225,6 +239,7 @@ export function moveCompany(e, dt) {
   if (d > 0) syncSupport(e);
   if (foe) e.face = Math.atan2(foe.y - e.y, foe.x - e.x);
   else if (d > dt * e.speed * 0.4) e.face = Math.atan2(e.y - y, e.x - x);
+  if (!foe && d < 0.4) e.face = e.side === 'sun' ? 0 : Math.PI;
   e.walkBlend += (Math.min(1, d / Math.max(0.05, e.speed * dt)) - e.walkBlend) * Math.min(1, dt * 12);
   e.walkCycle += d * 0.115;
 }

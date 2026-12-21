@@ -510,6 +510,7 @@ Shipment deadlines live on the two dispute states. Refer to `world/prosperity.js
 | Stories along the new roads | `quests/book/provinces.js` |
 | Government, residences and military routes | `world/states.js`, `world/palaces.js`, `player/civic.js` |
 | Town sites, civilian rolls and refuge boundaries | `world/provinces.js`, `world/provincialLife.js`, `world/refuges.js` |
+| Town raids, civic units and patrols | `encounters/muster.js`, `render/muster.js`, `world/passers.js`. Exercise with `tests/bastions.mjs` and `tests/disputes-online.mjs`. |
 | Frontier defence, sentries and skirmishers | `encounters/watch.js`, `render/watch.js` |
 | Gable roofs, workshops and streets | `render/provinces.js`, `render/provincialArt.js` |
 | Capitals, state colours and formal dress | `render/battlements.js`, `render/heraldry.js`, `render/masonry.js`, `render/royalRegalia.js`, `render/statehouses.js` |

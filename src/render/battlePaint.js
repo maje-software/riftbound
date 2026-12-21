@@ -10,9 +10,9 @@ export const lords = {
   sun: {
     bright: '#ffe2a0',
     edge: '#f6ad42',
-    cloth: '#b73333',
-    shade: '#5e1d34',
-    roof: '#72333c',
+    cloth: '#10111a',
+    shade: '#24232a',
+    roof: '#272736',
     steel: '#715763',
     light: '#d4a680',
   },

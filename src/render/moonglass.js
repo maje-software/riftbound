@@ -1,5 +1,6 @@
 // The creatures, star dial and roadside lanterns of Moonglass Reach. Local drawing coordinates face east.
 import { ctx as g, cam, W, H } from './canvas.js';
+import { herald } from './heraldry.js';
 import { glowing, line, oval, shape } from './horses.js';
 const night = '#201b39',
   teal = '#74ede2',
@@ -81,51 +82,160 @@ export function orris(_, t, hit, act) {
   shape(brass, [-10, -23], [-12, -35], [-5, -30], [0, -42], [6, -30], [13, -35], [10, -23]);
   gem(0, 5, 6, light);
 }
+// A tusker carries its weight across the withers. The cat and silkmoth
+// lead with their shoulders and flex their toes on the recovery stride.
+function bristleback(t, gait, coat) {
+  herald(
+    g,
+    'M-16 2Q-14 -12 -25 -22L-14 -18L-15 -24L-3 -19L-4 -25L6 -18L23 -7L19 3Q9 17 -6 14L-5 18L-19 12L-14 10L-22 7Z',
+    '#542d33',
+    night,
+  );
+  herald(g, 'M-18 -17L-9 -12L-13 -19L1 -12L-3 -18L13 -9L15 8L1 13L-7 8L-9 12L-13 4L-17 7L-13 -3Z', coat);
+  herald(g, 'M4 10Q18 17 23 5L24 -1Q19 1 18 4Q18 8 7 6Z', '#e5c29c', night, 1.2);
+  herald(g, 'M-9 -8L5 -12L15 -3L22 0L21 8L11 12L2 10L-9 5L-6 4L-14 -1Z', coat, night, 1.4);
+  herald(g, 'M-8 1L1 3L4 1L8 5L20 5L18 9L5 10L-4 8Z', '#774133');
+  herald(g, 'M10 3Q18 -3 24 -1L26 4L22 9L14 8Z', '#553337', night, 1.4);
+  herald(g, 'M13 2L22 -1L24 1L17 4Z', '#e79570');
+  oval(21, 4, 1.5, 2.4, night, 0.36);
+  line('#391e27', 1.5, [19, 8], [11, 10], [4, 8]);
+  herald(g, 'M0 4Q12 14 15 -6Q19 5 12 11Q5 14 -1 9Z', '#fff1c7', night, 1.45);
+  herald(g, 'M1 7Q11 12 15 3Q12 13 3 10Z', '#c68d59');
+  herald(g, 'M-8 -4L0 -6L9 -2L7 2L1 1Z', night);
+  oval(4, -1, 2.5, 1.35, '#ffb842', 0.25);
+  oval(4, -1, 0.75, 1.25, night);
+  herald(g, 'M-18 -9L0 -17L7 -14L14 -5L10 -4L5 -7L-8 -6L-15 6Z', '#3c455a', night, 1.55);
+  herald(g, 'M-16 -8L1 -16L6 -13L-6 -10L-13 -4Z', '#8792a7');
+  line(brass, 1.5, [-15, 3], [-9, -7], [5, -9], [12, -5]);
+  g.save();
+  g.translate(-9, -9);
+  g.rotate(0.13 * Math.sin(t * 4) + gait * 0.12);
+  herald(g, 'M-3 4Q-10 -1 -12 -10Q-1 -9 4 -3Z', '#83452f', night);
+  shape('#efad74', [-8, -7], [-3, 0], [1, -3]);
+  g.restore();
+  gem(-10, -4, 3.3, teal);
+}
+function silkpaw(lynx, t, coat) {
+  const dark = lynx ? '#302c52' : '#193754',
+    light = lynx ? '#bbb3e7' : '#8fffe9';
+  herald(g, 'M4 -5L13 -23L12 -10L9 -3ZM-10 -5L-16 -24L-6 -15L0 -7Z', dark, night);
+  herald(g, 'M-16 -4L-8 -12L5 -13L13 -6L14 0L21 5L17 11L6 13L-2 16L-12 11L-17 11L-14 6L-21 4Z', coat, night);
+  herald(g, 'M-3 0L5 5L13 2L20 6L16 10L6 11L0 15L-10 9L-5 9L-13 3L-5 5Z', light);
+  herald(g, 'M-5 -7L2 -6L11 0L6 1L2 -2Z M1 -11L9 -9L10 -6Z M-16 -2L-10 -4L-6 0Z', dark);
+  shape(night, [14, 4], [21, 4], [19, 8], [15, 8]);
+  line(night, 1, [18, 8], [13, 10], [10, 9]);
+  oval(7, -2, 4, 2.8, night, 0.38);
+  oval(7, -2, 2.9, 1.55, lynx ? teal : '#e7ff84', 0.38);
+  oval(7, -2, 0.7, 1.5, night);
+  for (const d of [-1, 1]) line('#f4fbffab', 0.85, [10, 7 + d], [20, 8 + 3 * d], [26, 8 + 5 * d]);
+  herald(g, 'M-12 -10L-2 -16L6 -13L2 -10L-2 -8L-4 4L-9 7Z', dark, brass, 1.25);
+  gem(-5, -6, 3.2, lynx ? '#cc8cff' : brass);
+  if (!lynx)
+    for (const d of [-1, 1]) {
+      const end = 6 + d * 11 + Math.sin(t * 3 + d) * 2;
+      line(night, 2, [1, -11], [5 + d * 4, -20], [end, -28]);
+      oval(end, -28, 2, 3, teal, d * 0.6);
+    }
+}
 export function exotic(kind, t, gait, hit, stride) {
-  const lynx = kind === 'lynx',
-    boar = kind === 'boar',
-    color = hit ? sky : boar ? '#aa5232' : lynx ? '#6463a7' : '#407e8d';
-  const f = stride ?? t * 10;
-  const bob = (1 - Math.cos(f)) * (boar ? 1.25 : 1.82) * gait + Math.sin(t * 2.3) * (1 - gait) * 0.69;
+  const boar = kind === 'boar',
+    lynx = kind === 'lynx',
+    wing = kind === 'glasswing';
+  const coat = hit ? sky : boar ? '#ac5a32' : lynx ? '#746daa' : '#35889a',
+    dark = boar ? '#523037' : lynx ? '#393155' : '#204462',
+    light = boar ? '#ed9f53' : lynx ? '#aca4db' : '#88f3dc';
+  const f = stride ?? t * 10,
+    bob = (1 - Math.cos(f)) * (boar ? 1.5 : 2.15) * gait + Math.sin(t * 2.6) * (1 - gait) * 0.78;
   g.translate(0, -bob);
-  if (!boar) line(night, 6, [-15, 1], [-28, -4], [-36, -16 + Math.sin(t * 4) * 6], [-46, -11 + Math.sin(t * 4) * 8]);
-  if (kind === 'glasswing') {
+  g.save();
+  g.translate(-28, -9);
+  g.rotate(0.19 * Math.sin(t * 4) + gait * 0.38);
+  if (boar) {
+    herald(g, 'M0 3Q-10 -11 -16 -4L-20 3L-16 1L-15 5L-12 -1Q-9 -5 0 5Z', dark, night, 1.2);
+  } else {
+    herald(g, 'M2 0C-22 1 -8 -23 -28 -21Q-13 -28 -10 -13Q-9 -7 2 -8Z', coat, night);
+    herald(g, 'M-29 -21Q-25 -25 -19 -23L-15 -18L-18 -16Q-21 -21 -29 -21Z', light);
+    line(dark, 4, [-15, -12], [-9, -15]);
+    line(dark, 3, [-12, -5], [-7, -10]);
+  }
+  g.restore();
+  if (wing) {
     g.save();
-    g.translate(-11, -3);
-    g.rotate(-0.52);
-    wings(t, 0.8, true);
+    g.translate(-16, -9);
+    g.rotate(-0.62);
+    wings(t, 1.04, true);
     g.restore();
   }
-  for (let i = 0; i < 4; i++) {
-    const x = [-19, 11, -12, 17][i],
-      a = f + [0.81, 3.46, 0, 2.57][i],
-      dx = Math.sin(a) * gait * (boar ? 6 : 12),
-      up = Math.max(0, Math.cos(a)) * gait,
-      foot = 20 + bob - up * (boar ? 6 : 10) - (i < 2 ? 2 : 0);
-    const knee = [x + 0.4 * dx + Math.sign(x) * (1.7 + 3.1 * up), 9 - 3 * up];
-    const paw = [x + dx, foot];
-    line(night, 7, [x, 0], knee, paw);
-    line(i < 2 ? night : color, 4, [x, 0], knee, paw);
-    oval(x + dx + 1, foot, 4, 2, brass);
+  function legs(far) {
+    for (const front of [false, true]) {
+      const x = (front ? 1 : -1) * (far ? 14 : 21),
+        a = f + (front ? 2.8 : 0) + (far ? 0.94 : 0),
+        reach = Math.sin(a) * (boar ? 8 : 13) * gait,
+        up = Math.max(0, Math.cos(a)) * gait,
+        foot = 18 + bob - (far ? 2 : 0) - up * (boar ? 6 : 9),
+        knee = [x + reach * 0.53 + (front ? 1 : -1) * (3 + up * 4), 8 - 4 * up],
+        ankle = [x + reach, foot - 3],
+        toe = [x + reach + 2, foot],
+        fur = far ? dark : coat;
+      const chain = [[x, -1], knee, ankle, toe];
+      line(night, 8.6, ...chain);
+      line(fur, 5.8, ...chain);
+      if (!far) line(light, 1.35, [knee[0] + 2, knee[1]], [ankle[0] + 2, ankle[1]]);
+      g.save();
+      g.translate(...toe);
+      g.rotate(up * 0.5);
+      herald(
+        g,
+        boar ? 'M-5 1L-4 -3L1 -4L5 0L5 2H-5Z' : 'M-5 0Q-4 -6 3 -4Q7 -4 7 1H-5Z',
+        boar ? '#473037' : fur,
+        night,
+        1.25,
+      );
+      if (!far) {
+        line(brass, 1.7, [-6, -5], [1, -6]);
+        line(boar ? '#bf8361' : light, 1, [1, 0], [2, -2]);
+      }
+      g.restore();
+    }
   }
-  oval(0, 0, 29, boar ? 17 : 13, night);
-  oval(0, -1, 27, boar ? 15 : 11, color);
-  if (boar) for (let i = -4; i <= 4; i++) shape('#592c38', [i * 5, -8], [i * 5 - 9, -19 - Math.cos(i) * 4], [i * 5 + 5, -9]);
-  if (lynx) for (let i = -3; i <= 3; i++) oval(i * 6, 3, 2, 3, '#27224e', 0.5);
+  legs(true);
+  herald(
+    g,
+    'M-33 -4Q-34 -18 -24 -19Q-14 -21 -5 -16L11 -17Q23 -26 33 -17L38 -5L30 5L22 9L10 6Q-4 10 -13 4Q-29 12 -33 -4Z',
+    coat,
+    night,
+    1.8,
+  );
+  herald(g, 'M-31 -3Q-17 -13 -7 -7L17 -9L28 -1L22 7L9 4Q-4 8 -14 1L-22 6Z', dark);
+  herald(g, 'M-31 -10Q-24 -21 -11 -15L-15 -10L-24 -12L-28 -7Z', light);
+  legs(false);
+  herald(g, 'M-29 -7Q-21 -14 -14 -5L-18 3L-23 10L-28 4L-32 -4Z', coat);
+  herald(g, 'M-30 -5L-26 1L-19 -4L-21 2L-25 6Z', dark);
+  if (boar) herald(g, 'M-26 -16L-33 -24L-21 -21L-24 -27L-6 -20L19 -23L11 -29L30 -23L19 -12L-10 -13Z', dark, night, 1.4);
+  else
+    for (const [x, y] of [
+      [-26, -9],
+      [-21, -5],
+      [-27, -1],
+      [-20, -12],
+      [18, -2],
+      [24, -9],
+    ])
+      oval(x, y, 1.8, 2.6, dark, 0.55);
+  // Embroidered saddle cloth, cantle and breast strap.
+  herald(g, 'M-17 -17L9 -20L16 -14L12 2L4 10L-12 5Z', boar ? '#214150' : lynx ? '#452352' : '#195f68', night, 1.7);
+  line(brass, 1.5, [-15, -14], [-10, 3], [4, 8], [10, 1], [12, -14]);
+  herald(g, 'M-15 -20Q-2 -17 11 -22L14 -17Q1 -12 -14 -15Z', '#6c3731', night);
+  line('#301f2f', 6, [17, -19], [14, -4], [21, 6], [30, 0]);
+  line(brass, 1.9, [17, -19], [14, -4], [21, 6], [30, 0]);
+  gem(1, 1, 4, brass);
+  gem(18, -4, 4.6, teal);
   g.save();
-  g.translate(22, -7 + Math.cos(t * 3) * 1.5 + Math.sin(f - 0.5) * 2 * gait);
-  g.rotate(-0.09 * Math.sin(f) * gait);
-  for (const d of [-1, 1]) shape(night, [d * 11, 2], [d * 14, -19], [0, -6]);
-  oval(1, 0, 14, 12, night);
-  oval(2, 0, 12, 10, color);
-  oval(9, 3, boar ? 10 : 7, 6, boar ? '#e1956d' : '#ccc6f8');
-  if (boar) shape(sky, [5, 6], [17, 8], [23, -7], [15, 2]);
-  oval(6, -4, 4, 2, boar ? brass : teal);
-  gem(-4, -5, 4, brass);
+  g.translate(34, -10 + Math.sin(t * 3) * 0.9 + Math.sin(f - 0.52) * 2 * gait);
+  g.rotate(0.065 * Math.sin(t * 2) - 0.09 * Math.sin(f) * gait);
+  if (boar) bristleback(t, gait, coat);
+  else silkpaw(lynx, t, coat);
   g.restore();
-  line(night, 6, [-11, -9], [-9, 10], [5, 11], [11, -10]);
-  line(brass, 2, [-11, -9], [-9, 10], [5, 11], [11, -10]);
-  gem(0, 9, 4, teal);
   return bob;
 }
 export function observatory(t) {

@@ -43,6 +43,7 @@ import { chooseOrigin } from '../player/origins.js';
 import { freeColor } from '../ui/lobby.js';
 import { chestOpened, chests } from '../world/chests.js';
 import { tryMove } from '../world/collision.js';
+import { drumAt } from '../world/disputes.js';
 import { isTrial, ledgeAt, setSupport } from '../world/elevation.js';
 import { clampY, groundY, layerOf } from '../world/layers.js';
 import { cows, enemies } from '../world/map.js';
@@ -98,6 +99,11 @@ function validSupport(a, d, mayFly) {
   if (!isTrial(a.x, a.y, 2) && !isTrial(d.x, d.y, 2) &&
       !(upper(a.surfaceId)||upper(d.sid)) ) {
     if (d.sid) return false;
+    if(pocketAt(a.x,a.y)==='isle'){
+      const jump=d.jt>0||a.jumpT>0;
+      if(jump && !a.jumpT) a.drumLaunch=!!drumAt(a.x,a.y);
+      return !tryMove({x:a.x,y:a.y,r:a.r,z:a.z,jumpT:jump?1:0},d.x,d.y);
+    }
     // Walking up a tower is impossible even if its crown is within blink range.
     if (ledgeAt(a.x, a.y) !== ledgeAt(d.x, d.y)) return mayFly && (a.alt > 0 || d.al > 0 || !!d.fl);
     return true;

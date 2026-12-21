@@ -1,5 +1,6 @@
 // Elite enemies: one brain for everything in enemies/roster.js. They warn with a shape on the ground (combat/shapes.js),
 // then strike hard. Also: their rewards, and how the guards of a city fight soldiers.
+import { safeStride } from '../encounters/muster.js';
 import { auraPulses, clearPulses, tickPulses } from './auras.js';
 import { canReach, groundPoint, spaceDistance } from '../combat/altitude.js';
 import { enemyShot } from '../combat/hazards.js';
@@ -306,6 +307,13 @@ function walk(e, x, y, speed, dt) {
   if (d < 5) return d;
   const step = Math.min(d, speed * (e.slow > 0 ? 0.6 : 1) * dt);
   e.face = Math.atan2(y - e.y, x - e.x);
+  if(e.side){
+    for(const turn of [0,.65,-.65,1.3,-1.3,1.56,-1.56]){
+      const a=e.face+turn,u=e.x+step*Math.cos(a),v=e.y+step*Math.sin(a);
+      if(safeStride(e,u,v)&&!tryMove(e,u,v))return d;
+    }
+    return d;
+  }
   steerMob(e, ((x - e.x) / d) * step, ((y - e.y) / d) * step);
   return d;
 }
@@ -393,6 +401,23 @@ export function updateElite(e, dt) {
     return;
   }
   engage(e, m);
+  // Short weapon checks have their own cadence between specials. Lock the victim,
+  // then recheck reach and evasion at contact so a retreat or jump can dodge.
+  const melee=d.look==='knight'||d.look==='beast'||d.look==='rider'||d.look==='golem';
+  if(melee && at.d<=e.r+foe.r+26 && canReach(e,foe,'melee') && !(m.nextJab>state.time)){
+    const slot=m.slot;
+    e.face=at.a;e.act='jab';m.left=.23;
+    e.jabUntil=state.time+.23;m.nextJab=state.time+1.18;
+    m.go=()=>{
+      if(!slot||slot.sim.dead||e.friend||!reachable(slot,e)||spaceDistance(e,foe)>e.r+foe.r+31||!canReach(e,foe,'melee'))return;
+      asPlayer(slot,()=>{
+        if(player.inv>0)return;
+        hurtPlayer(Math.max(3,Math.round(d.share*.38*player.max)),.4,5,d.name+' · strike',false);
+        burst(player.x,player.y-12,colorOf(e),4);
+      });
+    };
+    return;
+  }
   if (e.cool <= 0 && canReach(e, foe)) {
     for (let k = 0; k < d.moves.length; k++) {
       const name = d.moves[(e.turn + k) % d.moves.length],
@@ -415,7 +440,7 @@ export function updateElite(e, dt) {
   const goal = layerOf(e.y) === 'ground' && !pocketAt(e.x, e.y) ? approach(e, foe) : foe;
   if (goal !== foe || at.d > e.r + 34) walk(e, goal.x, goal.y, d.speed, dt);
   else e.face = at.a;
-  if (m.slot && at.d < e.r + foe.r + 6 && canReach(e, foe, 'melee'))
+  if (!melee && m.slot && at.d < e.r + foe.r + 6 && canReach(e, foe, 'melee'))
     asPlayer(m.slot, () => player.inv <= 0 && hurtPlayer(d.share * 0.5 * player.max, 0.65, 7, d.name));
 }
 export function killElite(e) {

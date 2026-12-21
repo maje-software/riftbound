@@ -4,6 +4,8 @@ import { charging } from './onslaught.js';
 import { gameSfx } from '../core/events.js';
 import { blood } from '../encounters/blood.js';
 import { voidEncounter } from '../encounters/null.js';
+import { drumAt } from '../world/disputes.js';
+import { setSupport } from '../world/elevation.js';
 import { JUMP_TIME } from '../world/air.js';
 import { inChasm } from '../world/chasms.js';
 import { collides } from '../world/collision.js';
@@ -14,6 +16,7 @@ export function jump() {
   if (blood.state === 'summoning' || voidEncounter.state === 'summoning') return;
   if (charging() || player.jumpT || player.landT || player.alt || player.fallT || player.dash > 0 || player.mounting) return;
   player.jumpT = 0.001;
+  player.drumLaunch = !!drumAt(player.x, player.y);
   player.flipAt = 0;
   state.rockHop = 0;
   gameSfx('springOff');
@@ -41,8 +44,19 @@ export function advanceJump(dt) {
   player.jumpT += dt;
   if (player.jumpT < JUMP_TIME) return;
   player.jumpT = player.flipAt = 0;
+  player.drumLaunch = false;
   const { x, y, r } = player;
   if (inChasm(x, y) || fragileGap(x, y, state.time)) return; // The next ledge check begins a fall right now.
+  const drum = drumAt(x, y, r);
+  if (drum) {
+    // Settle a rim landing onto the floor, never inside the solid lip.
+    const dx = x - drum.x,
+      dy = y - drum.y,
+      k = Math.max(1, Math.hypot(dx / 62, dy / 28));
+    player.x = drum.x + dx / k;
+    player.y = drum.y + dy / k;
+    setSupport(player);
+  }
   settle(x, y, r);
   player.landT = 0.19;
   gameSfx('touchdown');

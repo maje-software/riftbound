@@ -306,7 +306,7 @@ export function streetBounds(side) {
   const b = bounds[side],
     gates = gatesAt(side);
   const x = Math.min(b.x0 - 100, ...gates.map(([x]) => x - 268));
-  const y = Math.min(b.y0 - 224, ...gates.map(([, y]) => y - 268));
+  const y = Math.min(b.y0 - (side==="home"?224:420), ...gates.map(([, y]) => y - 268));
   return {
     x,
     y,

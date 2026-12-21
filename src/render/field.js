@@ -55,7 +55,9 @@ function brazier(x, y, t) {
 }
 export function details() {
   const t = state.time,
-    sharp = g.getTransform().a > BAKED; // close up: drawn as shapes
+    zoom = g.getTransform().a, // pixels per map unit
+    sharp = zoom > FINEST; // very close up: drawn as shapes
+  if (!sharp && (zoom > fine * 1.12 || zoom < fine * 0.6)) restart(Math.min(FINEST, zoom * 1.05));
   observatory(t);
   const { x: sx, y: sy } = respawnPoint;
   if (Math.abs(sx - cam.x - W / 2) < W / 2 + 490 && Math.abs(sy - cam.y - H / 2) < H / 2 + 510) {
@@ -87,7 +89,7 @@ export function details() {
       const pick = hash2(j - 71, i + 159),
         tile = sharp ? null : tileFor(id, i, j, seed, pick, x);
       if (tile) {
-        g.drawImage(atlas, tile.u, tile.v, TILE_W, TILE_H, -REACH, -RISE, TILE_W / BAKED, TILE_H / BAKED);
+        g.drawImage(atlas, tile.u, tile.v, tileW, tileH, -REACH, -RISE, tileW / fine, tileH / fine);
         if (tile.moves === 'vent') vent(t, seed, x);
         else if (tile.moves === 'orb') orb(t, seed, x);
       } else paint(id, i, j, seed, pick, t, x, false);
@@ -242,19 +244,28 @@ function paint(id, i, j, seed, pick, t, x, still) {
 // ---- The details as pictures. Drawn as shapes, the 160 details of a wide view were 3,800 fills and strokes a frame, a
 // quarter of all the frame drew. Each kind of detail of a region now has two pictures on one sheet, painted the first
 // time one is needed (a cell takes the look of the first cell of its kind that asked), and a detail is one copy. The
-// kind is what `pick` and `seed` choose in paint(), so every kind is seen as often as before. Close up (`sharp`) the
-// details are few and are drawn as shapes, with their sway, since a picture would be blurred there.
-const BAKED = 1.25, // pixels per map unit on the sheet
-  REACH = 44, // a detail's box around its foot, in its own units: this far to each side,
+// kind is what `pick` and `seed` choose in paint(), so every kind is seen as often as before. The sheet is as fine as
+// the screen (`fine`: pixels per map unit) and begun anew when the zoom or the quality changes that much, or when it is
+// full. Only very close up (`sharp`) the details are few and are drawn as shapes, with their sway.
+const REACH = 44, // a detail's box around its foot, in its own units: this far to each side,
   RISE = 72, // this far up
   DROP = 24, // and down
-  TILE_W = 2 * REACH * BAKED,
-  TILE_H = (RISE + DROP) * BAKED,
-  SHEET_W = 2048,
-  SHEET_H = 3072;
+  SHEET = 2048,
+  FINEST = 2.2; // beyond this many pixels per map unit a picture would take too much of the sheet
 let atlas = null,
-  used = 0;
+  used = 0,
+  fine = 0, // pixels per map unit on the sheet
+  tileW = 0,
+  tileH = 0;
 const tiles = new Map(); // region id, kind and look -> { u, v, moves }
+function restart(scale) {
+  fine = scale;
+  tileW = Math.ceil(2 * REACH * fine);
+  tileH = Math.ceil((RISE + DROP) * fine);
+  used = 0;
+  tiles.clear();
+  atlas?.getContext('2d').clearRect(0, 0, SHEET, SHEET);
+}
 function tileFor(id, i, j, seed, pick, x) {
   // pick: a sixth each (paint() and patch() turn at 0.16, 0.32, 0.5, 0.75 and 0.8); seed: where paint() turns, which
   // only matters beside a patch; and one of two looks.
@@ -262,17 +273,17 @@ function tileFor(id, i, j, seed, pick, x) {
     key = id + kind + (kind < 3 ? 0 : seed < 0.84 ? 1 : seed < 0.97 ? 2 : 3) + (hash2(i * 7 + 3, j * 5 + 1) < 0.5 ? 'a' : 'b');
   let tile = tiles.get(key);
   if (tile !== undefined) return tile;
-  const across = Math.floor(SHEET_W / TILE_W);
-  if (used >= across * Math.floor(SHEET_H / TILE_H)) return null; // the sheet is full: this one stays shapes
-  atlas ??= stillCanvas(SHEET_W, SHEET_H);
-  tile = { u: (used % across) * TILE_W, v: Math.floor(used / across) * TILE_H, moves: undefined };
+  const across = Math.floor(SHEET / tileW);
+  if (used >= across * Math.floor(SHEET / tileH)) return (restart(fine), null); // full: this one is shapes for a frame
+  atlas ??= stillCanvas(SHEET, SHEET);
+  tile = { u: (used % across) * tileW, v: Math.floor(used / across) * tileH, moves: undefined };
   used++;
   const sheet = atlas.getContext('2d');
   sheet.save();
   sheet.beginPath();
-  sheet.rect(tile.u, tile.v, TILE_W, TILE_H);
+  sheet.rect(tile.u, tile.v, tileW, tileH);
   sheet.clip();
-  sheet.setTransform(BAKED, 0, 0, BAKED, tile.u + REACH * BAKED, tile.v + RISE * BAKED);
+  sheet.setTransform(fine, 0, 0, fine, tile.u + REACH * fine, tile.v + RISE * fine);
   paintOn(sheet, () => (tile.moves = paint(id, i, j, seed, pick, 0, x, true)));
   sheet.restore();
   tiles.set(key, tile);

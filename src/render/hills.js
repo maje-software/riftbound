@@ -130,9 +130,10 @@ function drape(g) {
     sy = sx;
   // Sample a fixed lattice in map units. Screen-relative cells slide over a slope
   // as the camera pans, making textures and the crest of the cliff undulate.
-  // Zoomed out a cell is fewer pixels, and there are more of them: 3,300 copies a frame at the widest view, a fifth of
-  // the frame. Half as fine a lattice there is as fine on the screen, and under half the copies.
-  const cell = sx < 0.95 ? 51 : 34,
+  // A wide view has more cells: 3,300 copies a frame at the widest, a fifth of the frame. It gets a lattice half as
+  // fine, and under half the copies. By the width of the view in map units, not by the pixels: a large screen at full
+  // quality shows as much map as a small one and has as many cells.
+  const cell = W > 1800 ? 51 : 34,
     fit = Math.max(0.36 * sy, 0.5); // how far a merged run may leave the surface, in pixels
   const col = Math.floor(cam.x / cell),
     north = Math.floor(cam.y / cell) * cell;

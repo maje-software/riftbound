@@ -322,10 +322,12 @@ Never check for a specific boss outside its own files; add a field to the descri
 A picture that is kept and follows the camera should take over what it already shows and paint only the new strips (`shoreBase()` in `render/tidewater.js`: painting the whole shore patch again every few steps was a long frame each time).
 Zoomed out, what costs is the number of draws: the widest view made 8,900 a frame, and the frame took 15 ms to draw
 where it now takes 10. Two things made most of them. The ground is bent over the hills in cells (`drape()` in
-`render/hills.js`: 51 map units when zoomed out, 34 close up, and neighbours that lie in one plane to half a pixel go as
-one). The small ground details (`details()` in `render/field.js`) are copies from one sheet of pictures, painted the first
-time a kind is needed, and are drawn as shapes only close up; what moves in them (a vent's smoke, the Reach's light) is
-drawn over the copy. Measure such a change fullscreen, zoomed out, with Quality high, and with the camera on the hero
+`render/hills.js`: 51 map units in a view wider than 1,800, else 34, and neighbours that lie in one plane to half a pixel
+go as one). The small ground details (`details()` in `render/field.js`) are copies from one sheet of pictures, painted the
+first time a kind is needed and as fine as the screen, and are drawn as shapes only very close up; what moves in them (a
+vent's smoke, the Reach's light) is drawn over the copy. Both go by the view in map units or follow the screen's
+pixels, never a fixed pixel scale: the first version switched on below a scale that a large screen at full quality
+never reaches, and did nothing there. Measure such a change fullscreen, zoomed out, with Quality high, and with the camera on the hero
 (the pointer at the screen's edge moves it away; `teleport()` of the test hook brings it back): `debug.canvas` for the
 draws, and the time of `__riftboundDebug.render()` called 150 times, which a busy graphics card disturbs least.
 In Firefox every stroke and fill is a draw of its own on the graphics card, so thousands of small ones a frame (a crowd, the Lantern Warren's lamps) cost frames there and not in Chrome: put what has one colour and width in one path.

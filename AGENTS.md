@@ -322,8 +322,8 @@ Never check for a specific boss outside its own files; add a field to the descri
 A picture that is kept and follows the camera should take over what it already shows and paint only the new strips (`shoreBase()` in `render/tidewater.js`: painting the whole shore patch again every few steps was a long frame each time).
 Zoomed out, what costs is the number of draws: the widest view made 8,900 a frame, and the frame took 15 ms to draw
 where it now takes 10. Two things made most of them. The ground is bent over the hills in cells (`drape()` in
-`render/hills.js`: 51 map units in a view wider than 1,800, else 34, and neighbours that lie in one plane to half a pixel
-go as one). The small ground details (`details()` in `render/field.js`) are copies from one sheet of pictures, painted the
+`render/hills.js`: 51 map units in a view wider than 1,800, else 34, and neighbours that lie in one plane go as one: to
+half a pixel, and to two pixels in the wide view, where these copies were still a third of the frame). The small ground details (`details()` in `render/field.js`) are copies from one sheet of pictures, painted the
 first time a kind is needed and as fine as the screen, and are drawn as shapes only very close up; what moves in them (a
 vent's smoke, the Reach's light) is drawn over the copy. Both go by the view in map units or follow the screen's
 pixels, never a fixed pixel scale: the first version switched on below a scale that a large screen at full quality

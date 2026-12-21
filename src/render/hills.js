@@ -133,8 +133,11 @@ function drape(g) {
   // A wide view has more cells: 3,300 copies a frame at the widest, a fifth of the frame. It gets a lattice half as
   // fine, and under half the copies. By the width of the view in map units, not by the pixels: a large screen at full
   // quality shows as much map as a small one and has as many cells.
-  const cell = W > 1800 ? 51 : 34,
-    fit = Math.max(0.36 * sy, 0.5); // how far a merged run may leave the surface, in pixels
+  // There a merged run may also leave the surface by two pixels instead of half a one: that halves the copies again
+  // (1,280 to 600 in hilly country, a sixth of the frame), and no seam shows, not even on snow.
+  const wide = W > 1800,
+    cell = wide ? 51 : 34,
+    fit = wide ? 2 : Math.max(0.36 * sy, 0.5); // how far a merged run may leave the surface, in pixels
   const col = Math.floor(cam.x / cell),
     north = Math.floor(cam.y / cell) * cell;
   const left = (col * cell - cam.x) * sx,

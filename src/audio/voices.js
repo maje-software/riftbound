@@ -66,7 +66,7 @@ export function murmur(kindName, { fall = 0, ask = false, stress = false } = {})
   mixB.gain.value = 0.55;
   o.connect(a).connect(mixA).connect(g);
   o.connect(b).connect(mixB).connect(g);
-  const v = 0.075;
+  const v = 0.32; // 0.075 could barely be heard with Voices at 100 %
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(v, t + 0.012);
   g.gain.setValueAtTime(v * 0.8, t + len * 0.6);
@@ -94,7 +94,7 @@ export function greet(kindName) {
     o.type = 'triangle';
     o.frequency.value = freq;
     g.gain.setValueAtTime(0, t + when);
-    g.gain.linearRampToValueAtTime(0.028, t + when + 0.01);
+    g.gain.linearRampToValueAtTime(0.08, t + when + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, t + when + 0.5);
     o.connect(g).connect(audio.voice);
     o.start(t + when);

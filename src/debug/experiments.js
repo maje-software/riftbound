@@ -11,6 +11,9 @@ export function setupExperiments() {
   channel('noweather', 'EXPERIMENT: do not draw weather, lightning and the cloud veil (rain, fog, sunlight, snow)', {
     temporary: true,
   });
+  channel('gldrape', 'EXPERIMENT: bend the ground over the hills as one WebGL mesh instead of hundreds of image copies', {
+    temporary: true,
+  });
   channel('noworld', 'EXPERIMENT: do not draw the world at all (the picture freezes; the game and the HUD go on)', {
     temporary: true,
   });

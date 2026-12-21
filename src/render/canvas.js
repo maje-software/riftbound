@@ -113,6 +113,13 @@ export function stillCanvas(w, h) {
   if (GECKO) c.getContext('2d', { willReadFrequently: true });
   return c;
 }
+// A canvas for a WebGL context (render/drapeGl.js): it must not have a 2D context, which the other two may be given here.
+export function glCanvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c;
+}
 // A canvas as large as the screen that is painted while playing and drawn onto the screen: the landscape, the ground under
 // it. `attributes` are those of its 2D context, which exists from here on (canvas.getContext('2d') returns it).
 export function liveCanvas(w, h, attributes) {

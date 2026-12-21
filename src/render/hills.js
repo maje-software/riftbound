@@ -5,6 +5,8 @@ import { landZ as ground } from '../world/landforms.js';
 import { shelfZ } from '../world/scarps.js';
 import { layerOf } from '../world/layers.js';
 import { pocketAt } from '../core/constants.js';
+import { debugOn } from '../debug/console.js';
+import { drapeGl } from './drapeGl.js';
 
 function landZ(x, y) {
   return shelfZ(x, y, ground(x, y), true);
@@ -206,6 +208,8 @@ export function projectLandscape() {
   layer.restore();
   recoverLandscape();
   ctx.save();
-  drape(ctx);
+  const s = canvas.width / W;
+  if (!debugOn.gldrape || !drapeGl(ctx, sheet, canvas.width, canvas.height, cam.x, cam.y, s, W > 1800 ? 51 : 34, landZ))
+    drape(ctx);
   ctx.setTransform(matrix);
 }

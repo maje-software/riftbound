@@ -1,4 +1,5 @@
 // Validate campaigns before touching live state, keep one rollback slot and guard against stale autosaves.
+import { fitRanger } from '../items/loadout.js';
 import { campaignKey, NET, NET_PARAMS } from '../core/session.js';
 
 const backupKey = campaignKey + '.previous';
@@ -97,6 +98,7 @@ export function decodeCampaign(raw) {
     d.gear.chest = null;
   }
   for (const it of d.bag) if (oldCape(it) && it.equipSlot === 'chest') it.equipSlot = 'cloak';
+  fitRanger(a, d.gear, d.bag);
   return d;
 }
 

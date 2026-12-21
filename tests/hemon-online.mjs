@@ -30,7 +30,7 @@ async function enter(browser, mp) {
     const { asPlayer, player, state, slots, localSlot: me } = await import('/src/core/state.js');
 
     const { citadel } = await import('/src/world/citadel.js');
-    const { court: r, crown: c, atCourt, ruby, bridgeEnd } = await import('/src/world/bloodCourt.js');
+    const { ascent, hallAt, court: r, crown: c, atCourt, ruby, bridgeEnd } = await import('/src/world/bloodCourt.js');
     const { hemonFight: f } = await import('/src/encounters/hemon.js');
     const { dungeonTeleport } = await import('/src/encounters/dungeon.js');
     const { enemies } = await import('/src/world/map.js');
@@ -57,6 +57,8 @@ async function enter(browser, mp) {
       f,
       ruby,
       atCourt,
+      ascent,
+      hallAt,
       boss,
       kill,
       warp,
@@ -80,17 +82,62 @@ try {
   const both = (fn) => Promise.all([host, guest].map((p) => p.waitForFunction(fn)));
   const read = (p) => p.keyboard.press('e');
 
-  await host.waitForFunction(() => A.slots.length === 2);
+  await host.waitForFunction(() => A.slots.length === 2 && A.slots.find((s) => s.remote)?.avatar.classId === 'ranger');
+  // The guest prepares for the climb at the forge. A rejected non-ranged
+  // request must not spend gold or disturb the next authorised recipe.
+  await host.evaluate(async () => {
+    const { waypoints } = await import('/src/world/waypoints.js');
+    const ally = A.slots.find((s) => s.remote);
+    const home = waypoints[0];
+    if (!ally.progress.waypoints.includes(home.id)) ally.progress.waypoints.push(home.id);
+    A.warp(ally, home);
+    const { asPlayer } = await import('/src/core/state.js');
+    const { grantCurrency } = await import('/src/items/loot.js');
+    asPlayer(ally, () => grantCurrency('coin', 100 - ally.lootState.coins));
+  });
+  await guest.waitForFunction(() => A.me.lootState.coins === 100 && A.player.classId === 'ranger');
+  await guest.evaluate(() => {
+    for (const id of ['axe', 'gun']) __riftboundDebug.act({ type: 'frontAction', op: 'weapon', id });
+  });
+  await guest.waitForFunction(() => A.me.bag.some((it) => it.weapon === 'gun'));
+  await guest.evaluate(() => __riftboundDebug.act({ type: 'equip', index: A.me.bag.findIndex((it) => it.weapon === 'gun') }));
+  await guest.waitForFunction(() => A.me.gear.mainhand.weapon === 'gun' && A.player.look.mainhand.weapon === 'gun');
+  assert.equal(await guest.evaluate(() => A.me.lootState.coins), 72);
+  assert.equal(await host.evaluate(() => A.slots.find((s) => s.remote).gear.mainhand.weapon), 'gun');
+
   await host.evaluate(() => {
     for (const s of A.slots) {
       s.progress.blackwake = true;
       A.warp(s, A.citadel);
     }
   });
+  let first = true;
   const summon = async () => {
     await both(() => A.f.hint().includes('ENTER THE BLOOD COURT'));
     await read(host);
     await read(guest);
+    if (first)
+      for (let i = 0; i < 3; i++) {
+        await Promise.all(
+          [host, guest].map((p) =>
+            p.waitForFunction((i) => A.hallAt(A.player)?.index === i && A.c.mode === 'ascent' && A.boss('scarHound'), {}, i),
+          ),
+        );
+        await host.evaluate(() => {
+          for (const s of A.slots) A.warp(s, A.ascent[A.c.floor]);
+        });
+        await both(() => A.c.alert && A.c.marks.length > 0);
+        await host.evaluate(() => {
+          for (const k of ['oathblade', 'scarHound', 'redCantor', 'bellWarden']) while (A.boss(k)) A.kill(k);
+          A.warp(
+            A.slots.find((s) => s.remote),
+            A.ascent[A.c.floor].stairs,
+          );
+        });
+        await guest.waitForFunction(() => A.f.hint().includes('ASCEND'));
+        await read(guest);
+      }
+    first = false;
     await both(() => A.atCourt(A.player) && A.c.mode === 'ready');
     await host.evaluate(() => {
       for (const s of A.slots) A.warp(s, A.r);

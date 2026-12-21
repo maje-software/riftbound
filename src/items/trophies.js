@@ -1,6 +1,7 @@
 // What elite enemies leave behind (enemies/roster.js): trophies, grave dust, sometimes gear.
 import { findEvidence } from './field.js';
-import { moonGear } from './reach.js';
+import { player } from '../core/state.js';
+import { moonPool } from './reach.js';
 import { toast } from '../core/events.js';
 import { simRng } from '../core/seed.js';
 import { addRelic, equipmentBases } from './gear.js';
@@ -23,7 +24,8 @@ export function eliteDrops(e, data) {
     const boss = e.type === 'lenskeeper';
     if (boss || simRng() < 0.32) {
       const rarity = boss ? (simRng() < 0.09 ? 'Epic' : 'Rare') : simRng() < 0.22 ? 'Rare' : 'Common';
-      const it = addRelic(moonGear[Math.floor(simRng() * moonGear.length)], rarity, e);
+      const pool = moonPool(player.classId);
+      const it = addRelic(pool[Math.floor(simRng() * pool.length)], rarity, e);
       toast(it.name.toUpperCase());
     }
     if (boss) grantCurrency('trophy', 2);

@@ -195,3 +195,121 @@ export function courtFigure(e, death = 0) {
     }
   });
 }
+
+// A fluted visor and a tower shield distinguish the oathblades from the king's gauntleted marshal.
+function oathblade(t, k) {
+  const plate = steel();
+  mirror((s) =>
+    at(20, -16, 0.88, 0, () => {
+      art('M-13 -32L11 -29L21 8L-13 10Z', plate, ink, 3);
+      line(gold, 2, -12, -10, 15, -14);
+    }),
+  );
+  art('M-33 -92L31 -92L43 -6L0 -17L-44 -5Z', red(), ink, 4);
+  art('M-38 -86L0 -109L38 -86L24 -47L0 -36L-26 -48Z', plate, gold, 3);
+  art('M-23 -92L-23 -116L-14 -133L0 -141L16 -132L24 -113L18 -94L0 -79Z', plate, ink, 4);
+  art('M-26 -138L0 -116L28 -140L20 -109L1 -94L-23 -110Z', gold, ink, 2);
+  art('M-22 -112L0 -107L22 -112L0 -98Z', scarlet, ink, 2);
+  at(-32, -65, 1, 0.08 - 0.22 * k, () => {
+    art('M-39 -32L0 -56L38 -33L30 21L0 62L-30 21Z', plate, gold, 4);
+    art('M-29 -28L0 -44L28 -28L23 17L0 48L-23 15Z', red(), ink, 3);
+    heart(0, -3, 1, t);
+  });
+  at(41, -56, 1, 0.46 - k * 1.4, () => {
+    art('M0 -106L11 -77L8 -9L0 -3L-9 -10L-10 -76Z', fade(-10, 0, 10, 0, ivory, '#6f7397', '#241e34'), ink, 3);
+    line(scarlet, 2, 0, -87, 0, -19);
+    art('M-23 -15L-8 -9L0 -15L9 -8L23 -15L16 0L4 2L4 25H-5V2L-19 0Z', gold, ink, 3);
+    circle(0, 9, 10, 11, plate, 0, ink, 2);
+  });
+}
+function hound(e, t, k) {
+  const run = e.rush && e.wind === 0,
+    step = sin(t * (run ? 26 : 8));
+  g.scale(cos(e.face) < 0 ? -1 : 1, 1);
+  g.translate(0, 6 * k);
+  at(-39, -35, 1, step * 0.13, () => art('M12 -12Q-41 -3 -57 -41Q-57 8 10 6Z', red(), ink, 3));
+  for (const s of [-1, 1])
+    for (const j of [-1, 1]) {
+      at(s * 28, -24 + j * 6, 1, step * 0.16 * j + (run ? 0.89 * s : 0), () => {
+        art('M-13 -13L11 -16L7 13L16 22L-7 22L-12 11Z', steel(), ink, 3);
+        line(gold, 3, -9, 17, 12, 17);
+      });
+    }
+  art('M-49 -23L-50 -54L-29 -64L0 -59L34 -75L50 -48L28 -22L0 -20L-37 -13Z', red(), ink, 4);
+  for (let i = 0; i < 4; i++)
+    at(12 - 14 * i, -57 + i, 1, 0, () => {
+      art('M-18 -17L12 0L7 26L-4 19L-14 5Z', steel(), gold, 2);
+    });
+  at(39, -52, 1, 0.07 + 0.24 * k, () => {
+    art('M-21 -3L-28 -49L1 -25L21 -48L23 -15L45 1L38 18L20 19L7 29L-14 17Z', steel(), ink, 4);
+    art('M-12 -3L21 -6L12 5L-3 7Z', '#ff2f44', ink, 2);
+    line('#ffd282', 2, -6, -2, 12, 0);
+    art('M7 14L44 10L38 23L18 30Z', ink);
+    art('M14 13L26 12L20 31ZM31 12L38 10L35 21Z', ivory);
+    heart(-14, 13, 0.6, t);
+  });
+}
+function cantor(t, k) {
+  const v = sin(t * 3);
+  g.translate(0, v * 5 - 6);
+  art(
+    'M-18 -107L22 -110L38 -55L32 -28L56 3L-1 -8L-44 5L-35 -38Z',
+    fade(-37, 0, 40, 0, '#441740', '#923567', shadow, ink),
+    ink,
+    4,
+  );
+  mirror(() => {
+    art('M7 -80L20 -140L38 -151L27 -113L38 -99L21 -80Z', gold, ink, 3);
+    at(33, -73, 1, -k * 0.93, () => art('M-19 -14L14 -7L27 -25L47 15L24 28L-12 17Z', red(), gold, 3));
+  });
+  art('M-27 -101L-19 -129L0 -150L23 -127L27 -98L0 -78Z', '#311b3f', gold, 3);
+  art('M-18 -103L0 -132L18 -102L0 -86Z', ink);
+  line('#ff6e94', 4, -12, -105, 0, -100, 12, -105);
+  at(0, -48 - 17 * k, 1, 0.08 * v, () => {
+    shine(0, 0, 60, '#fc126273');
+    mirror(() => {
+      art('M0 -12L31 -23L44 7L0 20Z', '#ffdfae', ink, 3);
+      for (let i = 0; i < 3; i++) line('#ad534c', 2, 5, -5 + 7 * i, 31, -13 + 7 * i);
+    });
+    heart(0, 1, 0.58, t);
+  });
+}
+export function palaceGuard(e) {
+  const t = state.time,
+    k = e.wind > 0 ? sin((1 - e.wind / e.pace) * PI * 0.74) : 0;
+  const bell = e.kind === 'bellWarden';
+  at(e.x, e.y, 1, 0, () => {
+    circle(0, 1, e.r + 16, 15, '#0c061899');
+    if (e.rush && !e.wind) at(0, 0, 1, e.face, () => art('M0 -20L-121 -6L-79 2L-147 17L0 19Z', '#ec124455'));
+    if (Math.hypot(player.x - e.x, player.y - e.y) < 92 && player.y < e.y) g.globalAlpha *= 0.64;
+    at(0, -7, bell ? 0.85 : 0.81, 0, () => {
+      if (e.kind === 'scarHound') hound(e, t, k);
+      else if (e.kind === 'oathblade') oathblade(t, k);
+      else if (e.kind === 'redCantor') cantor(t, k);
+      else {
+        at(0, -115, 1.23 + sin(t * 4) * 0.035, t * 0.38, () => {
+          circle(0, 0, 93, 93, null, 0, gold, 3);
+          for (let i = 0; i < 12; i++) {
+            g.rotate(PI / 6);
+            art('M0 -115L6 -93L0 -74L-6 -93Z', scarlet, ivory, 1.7);
+          }
+        });
+        marshal(t, k);
+        art('M-27 -164L0 -131L27 -164L13 -112L0 -101L-16 -114Z', gold, ink, 3);
+        heart(0, -140, 0.74, t);
+      }
+    });
+    if (e.guarding) {
+      at(0, -49, 1 + 0.025 * sin(6 * t), 0, () => {
+        art('M-44 -35Q-20 -34 0 -52Q20 -34 44 -35L39 1Q33 34 0 52Q-33 34 -39 1Z', '#ffcc4722', '#ffd482', 2.5);
+        art('M-13 -38L0 -53L13 -38L0 -32Z', gold, ivory, 1.8);
+        for (const s of [-1, 1]) line(ivory, 3, s * 46, -25, s * 40, 5, s * 32, 18);
+      });
+    }
+    const w = bell ? 150 : 88;
+    g.fillStyle = ink;
+    g.fillRect(-w / 2, 15, w, 9);
+    g.fillStyle = e.hit > 0 ? ivory : '#ff5565';
+    g.fillRect(-w / 2 + 2, 17, (w - 4) * sat(e.hp / e.max), 5);
+  });
+}

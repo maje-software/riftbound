@@ -17,8 +17,10 @@ import {
   awakeningLock,
   awakenings,
   awakeningCost,
+  signatureKind,
 } from '../items/regalia.js';
-import { masterworks, lensCost } from '../items/reach.js';
+import { canWield } from '../items/loadout.js';
+import { patternsFor, lensCost } from '../items/reach.js';
 import { weapons, arts } from '../player/armory.js';
 import { classOf } from '../player/origins.js';
 import { progress, statLine } from '../player/progress.js';
@@ -140,14 +142,22 @@ export function forgeView(btn) {
     body =
       '<p>Rare weapons roll near 150% of their base stats and gain a random bonus. Legendary weapons unlock a special attack.</p>' +
       weapons
-        .filter((w) => w.cost)
+        .filter((w) => w.cost && canWield(id, w.id))
         .sort((a, b) => Number(b.id === order?.weapon) - Number(a.id === order?.weapon))
-        .map((w) => card({ ...w, equipSlot: 'mainhand', weapon: w.id }, 'Base · ' + statLine(w.stats), 'weapon', w.id, w.cost))
+        .map((w) =>
+          card(
+            { ...w, equipSlot: 'mainhand', weapon: w.id },
+            w.id.toUpperCase() + ' · Base · ' + statLine(w.stats),
+            'weapon',
+            w.id,
+            w.cost,
+          ),
+        )
         .join('');
   }
   if (current === 'legacy') {
     if (order) {
-      const [name, description] = awakenings[order.weapon];
+      const [name, description] = awakenings[signatureKind(id, gear.mainhand)];
       const lock = awakeningLock(gear.mainhand, p, id);
       body =
         '<div class="oldEmber"><b>Awakening · ' +
@@ -164,15 +174,23 @@ export function forgeView(btn) {
         '</div></div>';
     }
     body +=
-      '<p>Finish The Second Moon with Tavi in Moonglass Reach to learn all six weapon patterns. Your class can awaken ' +
-      (order ? awakenings[order.weapon][0] : 'one pattern') +
+      '<p>Finish The Second Moon with Tavi in Moonglass Reach to learn the weapon patterns. Your class can awaken ' +
+      (id === 'ranger' ? 'Moonpiercer, Evensong or Cometfall' : order ? awakenings[order.weapon][0] : 'one pattern') +
       '.</p>';
-    body += [...masterworks]
+    body += [...patternsFor(id)]
       .sort((a, b) => Number(b.weapon === order?.weapon) - Number(a.weapon === order?.weapon))
       .map((w) =>
         card(
           { ...w, rarity: 'Legendary' },
-          statLine(w.stats) + ' · ' + prettyKey('x') + ' · ' + arts[w.weapon][0] + ' · ' + arts[w.weapon][1],
+          w.weapon.toUpperCase() +
+            ' · ' +
+            statLine(w.stats) +
+            ' · ' +
+            prettyKey('x') +
+            ' · ' +
+            arts[w.weapon][0] +
+            ' · ' +
+            arts[w.weapon][1],
           'masterwork',
           w.weapon,
           lensCost,

@@ -34,7 +34,7 @@ try {
   await guest.waitForSelector('#sworn [data-ally="1"]', { visible: true });
   // Real rooms start with map jumps off. Exercise the same opt-in available to a host.
   await host.keyboard.press('o');
-  await host.waitForSelector('[data-room-testing]', {visible: true});
+  await host.waitForSelector('[data-room-testing]', { visible: true });
   await host.click('[data-room-testing]');
   await guest.waitForFunction(async () => (await import('/src/core/session.js')).NET.testing);
   await host.keyboard.press('Escape');
@@ -215,9 +215,29 @@ try {
         timeout: 7500,
       });
   }
+  // The pearl is personal field loot. The guest must walk to it and pick it up.
+  await guest.waitForFunction(async () =>
+    (await import('/src/items/field.js')).fieldLoot().some((d) => d.item?.effect === 'eclipse'),
+  );
+  await host.evaluate(async () => {
+    const { slots, asPlayer } = await import('/src/core/state.js');
+    const { dungeonTeleport } = await import('/src/encounters/dungeon.js');
+    const guest = slots.find((s) => s.remote);
+    const pearl = guest.progress.unclaimed.find((d) => d.item?.effect === 'eclipse');
+    asPlayer(guest, () => dungeonTeleport(pearl.x, pearl.y));
+  });
+  await guest.waitForFunction(async () => (await import('/src/items/field.js')).lootHint().includes('Hollow Pearl'));
+  await guest.keyboard.press('e');
   await guest.waitForFunction(async () => (await import('/src/core/state.js')).bag.some((it) => it.effect === 'eclipse'), {
     timeout: 9000,
   });
+  await guest.evaluate(async () => {
+    const { queueAction } = await import('/src/core/actions.js');
+    const { bag } = await import('/src/core/state.js');
+    queueAction({ type: 'equip', index: bag.findIndex((it) => it.effect === 'eclipse'), other: true });
+  });
+  await guest.waitForFunction(async () => (await import('/src/core/state.js')).gear.trinket2?.effect === 'eclipse');
+  await host.waitForFunction(() => __riftboundDebug.peek().slots.find((s) => s.remote).gear.trinket2?.effect === 'eclipse');
   assert.deepEqual(errors, []);
   console.log('All packs, collapse, hidden boss and guest loot passed.');
 } finally {

@@ -1,5 +1,6 @@
 // Relic generation, boss relics, equipping, potions.
 import { leaveEquipment } from './field.js';
+import { canWield, destination, paired, family, fitDrop } from './loadout.js';
 import { affinity } from './attributes.js';
 import { gameSfx, toast, uiChanged } from '../core/events.js';
 import { clamp } from '../core/math.js';
@@ -47,6 +48,7 @@ export function addRelic(base, rarity, from = null) {
     const k = ['defense', 'haste', 'crit'][Math.floor(simRng() * 3)];
     it.stats[k] = (it.stats[k] || 0) + tier * 2;
   }
+  fitDrop(it, player.classId);
   affinity(it, player.classId);
   if (from) return leaveEquipment(from, it);
   bag.push(it);
@@ -58,6 +60,7 @@ export function grantPattern(base, rarity, from = null, temporary = false) {
   const it = makeRelic({ ...base, stats: {} }, rarity);
   it.stats = { ...base.stats };
   it.name = base.name;
+  fitDrop(it, player.classId);
   affinity(it, player.classId);
   if (from) return leaveEquipment(from, it, temporary);
   bag.push(it);
@@ -66,13 +69,15 @@ export function grantPattern(base, rarity, from = null, temporary = false) {
 }
 export const dropRelic = (at, base, rarity) => addRelic(base, rarity, at);
 export const dropPattern = (at, base, rarity, temporary) => grantPattern(base, rarity, at, temporary);
-export function equipRelic(i) {
+export function equipRelic(i, other = false) {
   const it = bag[i];
-  if (!it?.equipSlot || !Object.hasOwn(gear, it.equipSlot) || state.dead || state.won) return;
+  if (!it?.equipSlot || !Number.isInteger(i) || !Object.hasOwn(gear, it.equipSlot) || state.dead || state.won) return;
   if (it.order && it.order !== player.classId) return toast('WRONG ARMOUR CLASS');
   if (it.bound && it.bound !== player.classId) return toast('REQUIRES ' + it.bound.toUpperCase());
-  const old = gear[it.equipSlot];
-  replaceGear(it.equipSlot, it);
+  if (it.equipSlot === 'mainhand' && !canWield(player.classId, it.weapon)) return toast('RANGER · BOW, CROSSBOW OR GUN ONLY');
+  const slot = destination(gear, it.equipSlot, other);
+  const old = gear[slot];
+  replaceGear(slot, it);
   if (old) bag.splice(i, 1, { ...old, equipSlot: it.equipSlot, rarity: old.rarity || 'Common' });
   else bag.splice(i, 1);
   notifyKit('EQUIPPED · ' + it.name);
@@ -83,6 +88,13 @@ export function removeCloak() {
   if (!it || state.dead || state.downed || state.won) return;
   replaceGear('cloak', null);
   bag.push({ ...it, equipSlot: 'cloak' });
+  notifyKit('IN YOUR BAG · ' + it.name);
+}
+export function removeAccessory(slot) {
+  if (!paired(family(slot)) || !gear[slot] || state.dead || state.downed || state.won) return;
+  const it = gear[slot];
+  replaceGear(slot, null);
+  bag.push({ ...it, equipSlot: family(slot) });
   notifyKit('IN YOUR BAG · ' + it.name);
 }
 function replaceGear(slot, it) {

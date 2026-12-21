@@ -197,11 +197,11 @@ const PAGES = {
       ) +
       article(
         'Blackwake Hold · The Blood Court',
-        'Seize the three brands and return to the gate. Take the Shroud and press E again to enter. Drink from the chalice to summon Blood King Hemon. Resist the pull, jump the blast and leave the red seal before returning to its mint centre. Kill the Marshal and Abbess to break the pact. Watch the rim. On exposed boss platforms, falling is fatal.',
+        'Seize the three brands and return to the gate. Take the Shroud and press E again to enter. Clear three floors to reach the throne. Each victory restores some health and Ember. Climb the north stair and press E to move your party up together. Cleared floors stay unlocked. Drink from the chalice to summon Blood King Hemon. Resist the pull, jump the blast and leave the red seal before returning to its mint centre. Kill the Marshal and Abbess to break the pact. Watch the rim. On exposed boss platforms, falling is fatal.',
       ) +
       article(
         'A throne of your own',
-        'After the coronation press Home on safe ground to return. Use E at the throne to choose where you wake after dying on the surface. Veyra restores health and ember. Corvin renews abilities. Sable sends you to Emberwatch.',
+        'After the coronation press Home on safe ground to return. Use E at the throne to choose where you wake after dying on the surface. Veyra restores health and ember. Corvin renews abilities. Sable sends you to Emberwatch. For a rematch, use the echo below the throne. Return to the outer gate to replay all three floors. The crown and its rewards can only be claimed once.',
       ) +
       article(
         'The Hollow Archive · Mythic',

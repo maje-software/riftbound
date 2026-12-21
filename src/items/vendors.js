@@ -38,14 +38,15 @@ const relic = (slot, name, rarity, stats, cost, set, lore) => ({
     grantPattern({ ...base, name, set, lore, stats }, rarity);
   },
 });
+const socket = (slot) => [gear[slot], gear[slot + '2']].find((it) => it && !it.gem);
 const gem = (name, slot, stat, value) => ({
   cut: slot,
   name,
   desc: `Set into the ${{ mainhand: 'weapon', offhand: 'off-hand', head: 'helmet', chest: 'chest piece', legs: 'greaves', hands: 'gloves', neck: 'necklace', ring: 'ring', shoulders: 'shoulders', trinket: 'trinket', cloak: 'cloak' }[slot]} you wear: +${value} ${stat}. One gem per item`,
   cost: { frostCrystal: 5, coin: 25 },
-  can: () => (!gear[slot] ? 'You wear nothing there' : gear[slot].gem ? 'It already holds a gem' : ''),
+  can: () => (socket(slot) ? '' : gear[slot] || gear[slot + '2'] ? 'Already socketed' : 'You wear nothing there'),
   give() {
-    const it = gear[slot];
+    const it = socket(slot);
     it.gem = name;
     it.stats = { ...it.stats, [stat]: (it.stats?.[stat] || 0) + value };
     if (stat === 'attack') player.shotDamage += value;

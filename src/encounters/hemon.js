@@ -1,5 +1,20 @@
 // Blackwake's three lives. Only the host calls the court, schedules casts, and bestows the throne.
-import { crown as c, court, atCourt, audience, ruby, throne, servants, bridgeEnd } from '../world/bloodCourt.js';
+import { sentinel, beginRoom, partyIn, command, guardDeath, runRoom, guardBar, nextLanding } from './ascent.js';
+import {
+  crown as c,
+  ascent,
+  ascentRoom,
+  hallAt,
+  onDais,
+  court,
+  atCourt,
+  audience,
+  ruby,
+  throne,
+  mirror,
+  servants,
+  bridgeEnd,
+} from '../world/bloodCourt.js';
 import { citadel } from '../world/citadel.js';
 import { enemies, respawnPoint } from '../world/map.js';
 import { player, slots, state, asPlayer, curSlot } from '../core/state.js';
@@ -23,13 +38,13 @@ import { simRng } from '../core/seed.js';
 const { hypot, sin, cos, atan2, max, min, PI, abs } = Math;
 const d = (p, q = player) => hypot(p.x - q.x, p.y - q.y);
 const hasCrown = () => progress().bosses.includes('hemon');
-const here = () => slots.filter((s) => atCourt(s.avatar));
+const here = () => slots.filter((s) => onDais(s.avatar));
 const living = () => here().filter((s) => !s.sim.dead && !s.avatar.fallT);
 const each = (fn) => {
   for (const s of here()) asPlayer(s, fn);
 };
 const king = (e) => e.kind === 'hemon';
-const owns = (e) => king(e) || e.kind === 'redMarshal' || e.kind === 'heartAbbess';
+const owns = (e) => sentinel(e) || king(e) || e.kind === 'redMarshal' || e.kind === 'heartAbbess';
 const livingFoe = (e) => owns(e) && e.hp > 0;
 const getKing = () => enemies.find((e) => king(e) && e.hp > 0);
 const bloodbound = () => enemies.filter((e) => livingFoe(e) && !king(e));
@@ -37,6 +52,7 @@ const door = { x: citadel.x, y: citadel.y + 74 };
 const names = ['', 'The first vein', 'The royal debt', 'The empty crown'];
 const channels = ['Drink deep · Run out of the vortex', 'Severance · Jump the outward blast', 'Coronation · Move to a dark ring'];
 export const tempo = 1.5;
+export const reformation = 2.72;
 
 const refuge = () => servants.find((n) => d(n) < 90);
 const history = new Map();
@@ -51,35 +67,78 @@ function go(p) {
   dungeonTeleport(p.x, p.y);
   gameSfx('archiveDoor');
 }
-function enter() {
+function enter(home = false) {
   if (audience() || c.mode === 'coronation' || encounterActive('hemon')) return fightBusyToast();
-  if (c.mode === 'empty') c.mode = 'ready';
+  // A crowned player can choose a new ascent at the gate. Home stays a
+  // direct, peaceful return. Never start a new instance over a waiting group.
+  const step = home ? 3 : hasCrown() ? (here().length ? 3 : 0) : progress().courtSteps || 0;
+  if (!ascentRoom() && ascent[step]) beginRoom(step, spawn);
+  const room = ascentRoom();
+  if (room) {
+    const offset = [0, -84, 84, -168, 168][partyIn(room).length] || 0;
+    go({ x: room.x + offset, y: room.y + 392 });
+    return;
+  }
+  c.mode = 'ready';
   go(ruby(0, 843));
 }
 export function recallCourt() {
   if (!hasCrown()) return toast('BLACKWAKE · DEFEAT HEMON TO CLAIM THE COURT');
   if (!safeTravel() || airborne() || player.jumpT || state.talentsPaused || state.shopOpen)
     return toast('RETURN HOME FROM SAFE GROUND');
-  enter();
+  enter(true);
 }
 function hint() {
   if (airborne() || player.jumpT) return '';
   if (d(citadel) < 108 && progress().blackwake)
-    return hasCrown() ? 'E · RETURN TO YOUR BLOOD COURT' : 'E · ENTER THE BLOOD COURT';
+    return ascentRoom()
+      ? 'E · ENTER THE BLOOD COURT · JOIN PARTY'
+      : hasCrown()
+        ? here().length
+          ? 'E · RETURN TO YOUR BLOOD COURT'
+          : 'E · REPLAY THE PALACE ASCENT'
+        : 'E · ENTER THE BLOOD COURT';
   if (!atCourt(player) || audience() || c.mode === 'coronation') return '';
+  const room = hallAt(player);
+  if (room) {
+    if (d(room.exit) < 114) return 'E · RETURN TO BLACKWAKE HOLD';
+    if (room === ascentRoom() && c.cleared && d(room.stairs) < 89 && player.y < room.y - 529)
+      return 'E · ASCEND TO ' + nextLanding(room).toUpperCase();
+    return '';
+  }
   if (d(bridgeEnd) < 138) return 'E · RETURN TO BLACKWAKE HOLD';
   if (hasCrown()) {
+    if (!ascentRoom() && d(mirror) < 83) return 'E · CHALLENGE HEMON’S ECHO · NO REPEAT LOOT';
     const n = refuge();
     if (n) return 'E · ' + n.name.toUpperCase() + ' · ' + n.service;
     if (d(throne) < 105) return 'E · ' + (progress().bloodHome ? 'RELEASE YOUR HEARTH' : 'BIND YOUR HEARTH TO THE THRONE');
-  } else if (d(court) < 113) return 'E · DRINK FROM THE CHALICE · SUMMON HEMON';
+  } else if (!ascentRoom() && progress().courtSteps === 3 && d(court) < 113) return 'E · DRINK FROM THE CHALICE · SUMMON HEMON';
   return '';
 }
 function start() {
   if (!hint()) return;
   if (!atCourt(player)) return enter();
+  const room = hallAt(player);
+  if (room) {
+    if (d(room.exit) < 114) return go(door);
+    if (room !== ascentRoom() || !c.cleared) return;
+    const team = partyIn(room);
+    const next = ascent[room.index + 1];
+    if (next) beginRoom(next.index, spawn);
+    else {
+      reset();
+      c.mode = 'ready';
+    }
+    for (const [j, s] of team.entries())
+      asPlayer(s, () => {
+        const dx = (j - (team.length - 1) * 0.5) * 72;
+        progress().courtSteps = max(progress().courtSteps || 0, room.index + 1);
+        go(next ? { x: next.x + dx, y: next.y + 392 } : ruby(dx, 843));
+      });
+    return;
+  }
   if (d(bridgeEnd) < 138) return go(door);
-  if (hasCrown()) {
+  if (hasCrown() && d(mirror) >= 83) {
     const n = refuge();
     if (n === servants[0]) {
       player.hp = player.max;
@@ -99,7 +158,7 @@ function start() {
     burst(player.x, player.y, '#ffc091', 18);
     return;
   }
-  if (encounterActive('hemon') || audience()) return fightBusyToast();
+  if (encounterActive('hemon') || audience() || ascentRoom()) return fightBusyToast();
   const team = living();
   if (!team.length) return;
   const level = max(55, ...team.map((s) => s.avatar.level));
@@ -153,6 +212,10 @@ function raise() {
   c.text = 'The king rises · Keep clear of the edge';
   c.cycle = 0;
   if (c.phase > 1) {
+    if (c.phase === 2) {
+      e.cast = 'guard';
+      e.wind = 0;
+    }
     const side = c.phase === 2 ? -1 : 1;
     spawn('redMarshal', 'Garran, the Red Marshal', ruby(315 * side, -53), Math.round(c.vitae * 0.23), 51);
     if (c.phase === 3) spawn('heartAbbess', 'The Heart Abbess', ruby(-315, 5), Math.round(c.vitae * 0.18), 44);
@@ -165,6 +228,7 @@ function raise() {
   });
 }
 function kill(e) {
+  if (sentinel(e)) return guardDeath(e);
   if (!audience()) return;
   burst(e.x, e.y, '#ff4f65', 28);
   if (!king(e)) {
@@ -180,7 +244,7 @@ function kill(e) {
   }
   for (const f of bloodbound()) f.hp = 0;
   c.marks.length = 0;
-  c.clock = 1.64;
+  c.clock = c.phase === 1 ? reformation : 1.64;
   c.ringAt = state.time;
   c.fallen = { x: e.x, y: e.y };
   each(() => {
@@ -189,7 +253,7 @@ function kill(e) {
     player.bloodDaze = 0;
   });
   if (c.phase < 3) {
-    c.text = 'Another heart beats · The guard answers';
+    c.text = c.phase === 1 ? 'The blood coils · Hemon reforms' : 'Another heart beats · The guard answers';
     return;
   }
   c.mode = 'coronation';
@@ -302,8 +366,9 @@ function guard(e, p, dt) {
 function act(e, dt) {
   e.anim += dt;
   e.wind = max(0, e.wind - dt);
-  e.clock -= dt;
+  if (!sentinel(e) || c.alert) e.clock -= dt;
   e.hit = max(0, e.hit - dt);
+  if (sentinel(e)) return command(e, dt, warn, wind, tempo);
   const party = living();
   if (!party.length || !audience()) return;
   const nearest = party.reduce((p, s) => (d(s.avatar, e) < d(p, e) ? s.avatar : p), party[0].avatar);
@@ -321,6 +386,10 @@ export function touches(h, p, age) {
   const r = d(p, h),
     x = p.x - h.x,
     y = p.y - h.y;
+  if (h.type === 'lane') {
+    const u = x * cos(h.angle) + y * sin(h.angle);
+    return u >= 0 && u <= h.length && abs(x * sin(h.angle) - y * cos(h.angle)) <= h.r;
+  }
   if (h.type === 'rings') return Math.floor(r / ringWidth) % 2 === h.parity;
   if (h.type === 'blade') return min(abs(x * cos(h.angle) + y * sin(h.angle)), abs(x * sin(h.angle) - y * cos(h.angle))) < 37;
   if (h.type === 'wave') return abs(r - age * tempo * h.speed) < 24 && jumpHeight(p) < 18;
@@ -333,6 +402,7 @@ function force(p, h, strength) {
   moveEntity(p, ((p.x - h.x) / u) * strength, ((p.y - h.y) / u) * strength);
 }
 function hazards(step, guest = false) {
+  const affected = () => (ascentRoom() ? hallAt(player) === ascentRoom() : audience() && onDais(player));
   for (let i = c.marks.length - 1; i >= 0; i--) {
     const h = c.marks[i];
     const dt = advanceMark(h, step, guest);
@@ -344,12 +414,12 @@ function hazards(step, guest = false) {
       c.marks.splice(i, 1);
       if (impulse <= 0 || (h.type !== 'draw' && h.type !== 'shove')) continue;
     }
-    if (t < dt && atCourt(player)) {
+    if (t < dt && affected()) {
       gameSfx(h.type === 'draw' ? 'nullCharge' : h.type === 'wave' ? 'ashTide' : 'slam');
       if (h.type === 'shove') shakeAtLeast(5);
     }
     forEachHittable(() => {
-      if (!atCourt(player) || player.fallT || !audience()) return;
+      if (player.fallT || !affected()) return;
       if (h.type === 'draw') {
         if (d(player, h) > 12 && player.inv <= 0) force(player, h, -impulse * tempo * (166 + 18 * c.phase));
         return;
@@ -369,12 +439,13 @@ function hazards(step, guest = false) {
         Math.ceil((player.max * h.damage) / 100),
         0.32,
         4,
-        h.stun ? 'BLOODBOUND · STUNNED' : 'HEMON · ' + h.type.toUpperCase(),
+        h.stun ? 'BLOODBOUND · STUNNED' : (ascentRoom() ? 'BLACKWAKE · ' : 'HEMON · ') + h.type.toUpperCase(),
       );
     });
   }
 }
 function update(dt) {
+  if (ascentRoom()) return runRoom(dt, reset, hazards);
   if (c.mode === 'empty') {
     if (here().length) c.mode = 'ready';
     return;
@@ -421,12 +492,14 @@ export const hemonFight = {
   hint,
   start,
   everywhere: true,
-  busy: () => audience() || c.mode === 'coronation',
+  busy: () => audience() || c.mode === 'coronation' || !!ascentRoom(),
   hazards: () => [['Royal', c.marks]],
   syncSkip: ['marks'],
   guestTick: (dt) => hazards(dt, true),
   bar() {
-    if (!atCourt(player) || !audience()) return null;
+    const room = hallAt(player);
+    if (room && room === ascentRoom() && !c.cleared && c.alert) return guardBar(room);
+    if (!onDais(player) || !audience()) return null;
     const e = getKing(),
       adds = bloodbound();
     return {
@@ -440,13 +513,19 @@ export const hemonFight = {
   status: () =>
     !atCourt(player)
       ? ''
-      : audience() || c.mode === 'coronation'
-        ? c.text
-        : hasCrown()
-          ? 'Your household awaits · Bind your hearth at the throne'
-          : 'Approach the chalice at the centre',
+      : hallAt(player)
+        ? c.cleared
+          ? c.text
+          : c.alert
+            ? 'Defeat the guard to open the north stair'
+            : 'Cross the gold line to engage · ' + c.text
+        : audience() || c.mode === 'coronation'
+          ? c.text
+          : hasCrown()
+            ? 'Your household awaits · Bind your hearth at the throne'
+            : 'Approach the chalice at the centre',
   journal: () => ({
     title: 'The Blood Court',
-    text: 'Recover three brands in Blackwake Hold, then take the shroud and enter. Drink at the chalice. Run from the pull and jump the push. A red writ demands that you leave, then return when it turns mint. Kill the royal guard to break the pact. After victory, press Home on safe ground to return.',
+    text: 'Recover three brands in Blackwake Hold, then take the shroud and enter. Clear three floors and climb each north stair. Press E at the top to ascend with your party. Cleared floors stay unlocked. Drink at the chalice. Run from the pull and jump the push. A red writ demands that you leave, then return when it turns mint. Kill the royal guard to break the pact. After victory, press Home on safe ground to return.',
   }),
 };

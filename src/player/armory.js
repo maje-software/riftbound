@@ -1,7 +1,8 @@
 // Weapon arts, and what the final branch of each ability does (chosen with talents). The host owns costs and hits.
 import { cue } from './cues.js';
 import { closeEnough } from '../combat/altitude.js';
-import { orders, pieceCount } from '../items/regalia.js';
+import { ranged, loadShot } from '../items/loadout.js';
+import { signatureKind, pieceCount } from '../items/regalia.js';
 import { summon } from './minions.js';
 import { specOf } from './talents.js';
 import { asPlayer, gear, player, slots, state } from '../core/state.js';
@@ -15,6 +16,15 @@ import { voidEncounter } from '../encounters/null.js';
 export const weapons = [
   { id: 'axe', name: 'Coalbreaker', art: 6, stats: { attack: 12, vitality: 6 }, rarity: 'Rare', cost: { coin: 24 } },
   { id: 'bow', name: 'Galestring', art: 9, stats: { attack: 10, crit: 6 }, rarity: 'Rare', cost: { coin: 24 } },
+  {
+    id: 'crossbow',
+    name: 'Thornlock',
+    art: 9,
+    stats: { attack: 13, crit: 3 },
+    rarity: 'Rare',
+    cost: { coin: 26 },
+  },
+  { id: 'gun', name: 'Ashwick Rifle', art: 9, stats: { attack: 9, haste: 6 }, rarity: 'Rare', cost: { coin: 28 } },
   {
     id: 'staff',
     name: 'Tideglass Spire',
@@ -39,6 +49,8 @@ export const arts = {
   chalice: ['Crimson volley', 'Launch three seeking bolts that poison foes for 3s.', 11, 6],
   sword: ['Rift cut', 'Fire a cutting wave that bursts on hit.', 5, 5],
   axe: ['Furnace spin', 'Smash every foe within 165 and stun for 1 s.', 6, 7],
+  crossbow: ['Shatterbolts', 'Three heavy bolts burst into splinters on impact.', 9, 7],
+  gun: ['Scattershot', 'Blast seven rounds in a wide fan.', 9, 6],
   bow: ['Gale volley', 'Loose five arrows in a tight fan.', 9, 6],
   staff: ['Starfall', 'Three seeking orbs explode in a 92 radius.', 7, 8],
   knives: ['Night venom', 'Throw seven poisoned knives in a wide arc.', 8, 7],
@@ -98,6 +110,21 @@ export function useArt() {
     if (k === 'chalice')
       for (const off of [-0.25, 0, 0.25]) shot(off, 0.91, { bloodBlade: true, homing: 4, poison: d * 0.13, poisonFor: 3 });
     if (k === 'bow') for (let i = -2; i <= 2; i++) shot(i * 0.115, 0.64, { arrow: true });
+    if (k === 'gun' || k === 'crossbow') {
+      const rifle = k === 'gun',
+        n = rifle ? 3 : 1,
+        { ammo, velocity } = loadShot(k);
+      for (let i = -n; i <= n; i++)
+        shoot(player.face + i * (rifle ? 0.16 : 0.115), velocity, {
+          arrow: true,
+          ammo,
+          r: 9,
+          life: 0.86,
+          damage: d * (rifle ? 0.57 : 0.93),
+          skill: 0,
+          ...(rifle ? {} : { splash: 82 }),
+        });
+    }
     if (k === 'knives') for (let i = -3; i <= 3; i++) shot(i * 0.245, 0.52, { knife: true, poison: d * 0.24, poisonFor: 4 });
     if (k === 'staff') for (let i = -1; i <= 1; i++) shot(i * 0.42, 0.72, { splash: 92, homing: 4 });
     if (k === 'skull') shot(0, 1.35, { homing: 5, poison: d * 0.28, poisonFor: 4, r: 16 });
@@ -115,21 +142,21 @@ export function primaryEcho() {
     }
   }
   const it = gear.mainhand;
-  if (!it?.awakened || it.rarity !== 'Legendary' || it.weapon !== orders[player.classId]?.weapon) return;
+  if (!it?.awakened || it.rarity !== 'Legendary' || it.weapon !== signatureKind(player.classId, it)) return;
   player.awakeCasts = ((player.awakeCasts || 0) + 1) % 5;
   if (player.awakeCasts) return;
   const w = it.weapon;
   const d = player.shotDamage;
   burst(player.x, player.y, '#ffedb3', 20);
-  if (w === 'bow' || w === 'knives') {
-    const bow = w === 'bow';
+  if (ranged(w) || w === 'knives') {
+    const bow = ranged(w);
     for (const k of [-1, 0, 1])
-      shoot(player.face + k * 0.24, 670, {
+      shoot(player.face + k * 0.24, bow ? loadShot(w).velocity : 670, {
         life: 1,
         r: 9,
         damage: d * (bow ? 0.55 : 0.42),
         skill: 0,
-        ...(bow ? { arrow: true, homing: 4 } : { knife: true, poison: d * 0.13, poisonFor: 3 }),
+        ...(bow ? { arrow: true, ammo: loadShot(w).ammo, homing: 4 } : { knife: true, poison: d * 0.13, poisonFor: 3 }),
       });
   } else if (w === 'staff') {
     player.energy = Math.min(100, player.energy + 6);
@@ -166,6 +193,7 @@ export function extraCast(i, path, from) {
           life: 0.84,
           r: 7,
           skill: i,
+          ...(player.classId === 'ranger' ? { arrow: true, ammo: loadShot(gear.mainhand?.weapon).ammo } : {}),
           damage: player.shotDamage * (i === 0 ? 0.22 : 0.42),
           homing: i === 2 ? 5 : 0,
         });

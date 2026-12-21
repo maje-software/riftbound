@@ -294,7 +294,8 @@
   grid-row: 1/3;
   flex-direction: column;
 }
-.right-gear {
+#gearLayout .right-gear {
+  --socket: min(clamp(32px, 8.6vh, 64px), calc(var(--chamber) / 6 - 21px), 12vw);
   grid-column: 3;
 }
 .weapon-pair {

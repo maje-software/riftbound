@@ -1,0 +1,87 @@
+// Resolve presentation cues to stable bank keys for ranged weapons, movement and encounters.
+import { bossCues } from './encounterCues.js';
+import { kilnCues } from './kiln.js';
+import { stepKey } from './steps.js';
+const types = ['sword', 'axe', 'bow', 'gun', 'crossbow', 'knives', 'hammer', 'staff', 'skull', 'chalice'];
+export const spells = {
+  warrior: ['sword', 'quake', 'banner', 'wind', 'rush', 'iron'],
+  ranger: ['bow', 'rain', 'wolf', 'instinct', 'briars', 'flight'],
+  shadowstalker: ['knives', 'smoke', 'fan', 'pulse', 'mark', 'midnight'],
+  necromancer: ['skull', 'graves', 'raise', 'drain', 'pact', 'crypt'],
+  mage: ['staff', 'frost', 'fall', 'ward', 'blink', 'stars'],
+  hemomancer: ['chalice', 'stream', 'shell', 'bond', 'reservoir', 'eclipse'],
+};
+const aliases = {
+  hit: 'hit.sword',
+  iceslash: 'swing.sword',
+  ember: 'swing.staff',
+  frost: 'frost',
+  raise: 'raise',
+  wave: 'banner',
+  dash: 'dash',
+  ram: 'ram',
+  void: 'blink',
+  slam: 'quake',
+  hurt: 'hurt',
+  heal: 'mend',
+  storm: 'storm',
+  loot: 'loot',
+  kill: 'kill',
+  meteor: 'meteor',
+  iceSpike: 'spike',
+  deepFreeze: 'freeze',
+  icegrind: 'grind',
+  chain: 'chain',
+  roar: 'roar',
+  wyrmRoar: 'wyrmRoar',
+  wyrmFire: 'wyrmFire',
+  wyrmDeath: 'wyrmDeath',
+  ...kilnCues,
+  ...bossCues,
+  bearRoar: 'bear',
+  spiritRoar: 'spirit',
+};
+function enemy(kind = '') {
+  if (/guard|knight|soldier|armor|sentinel|warden/i.test(kind)) return 'iron';
+  if (/bone|undead|skeleton|lich|skull/i.test(kind)) return 'bone';
+  if (/wisp|mage|spirit|shade|ghost|spect/i.test(kind)) return 'shade';
+  return 'beast';
+}
+export function cue(name, e) {
+  const kit = Object.hasOwn(spells, e.classId) ? spells[e.classId] : spells.warrior;
+  const weapon = types.includes(e.weapon) ? e.weapon : kit[0];
+  switch (name) {
+    case 'swing':
+      return (e.finisher ? 'finish.' : 'swing.') + weapon;
+    case 'draw':
+      return weapon === 'gun' || weapon === 'crossbow' ? 'cock' : 'draw';
+    case 'release':
+      return 'swing.' + weapon;
+    case 'impact':
+      return e.weapon || e.classId ? (e.crit ? 'crit.' : 'hit.') + weapon : 'smash';
+    case 'cast':
+      if (e.slot === 0) return 'swing.' + weapon;
+      if (e.slot === 5) return 'art.' + weapon;
+      if (e.slot === 6) return 'signature.' + kit[5];
+      if (e.slot === 7) return 'ultimate.' + kit[5];
+      return kit[e.slot] || 'ward';
+    case 'legendary':
+      return 'art.' + weapon;
+    case 'ultimate':
+      return 'ultimate.' + kit[5];
+    case 'enemyAttack':
+    case 'enemyHit':
+      return name + '.' + enemy(e.kind);
+    case 'footstep':
+      return stepKey(e);
+    case 'chop':
+    case 'shatter':
+    case 'fell':
+      return name + '.' + (['crate', 'cask', 'urn'].includes(e.kind) ? e.kind : 'tree');
+    case 'ignite':
+    case 'crackle':
+      return name;
+    default:
+      return Object.hasOwn(aliases, name) ? aliases[name] : null;
+  }
+}

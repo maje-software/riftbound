@@ -1,4 +1,4 @@
-// Class armour, its adaptive set bonuses and the six final Moonwright awakenings.
+// Class armour, its adaptive set bonuses and the final Moonwright awakenings.
 import { affinity } from './attributes.js';
 
 export const orders = {
@@ -144,7 +144,11 @@ export function pieceCount(worn, id) {
   for (const s of patternSlots) if (worn[s]?.order === id) n++;
   return n;
 }
+import { ranged } from './loadout.js';
+export const signatureKind = (id, it) => (id === 'ranger' && ranged(it?.weapon) ? it.weapon : orders[id]?.weapon);
 export const awakenings = {
+  gun: ['Cometfall', 'Three seeking rounds chase nearby enemies for 55% attack each.'],
+  crossbow: ['Evensong', 'Fire a three-bolt seeking volley for 55% attack each.'],
   bow: ['Moonpiercer', 'Fire three seeking arrows, each dealing 55% attack.'],
   staff: ['Orris’s Orrery', 'Recover 1.5 seconds on skills 2–5 and restore 6 Ember.'],
   axe: ['The Last Watch', 'Gain a shield worth 10% of maximum health for four seconds.'],
@@ -154,7 +158,7 @@ export const awakenings = {
 };
 export const awakeningCost = { coin: 320 };
 export function awakeningLock(weapon, p, id) {
-  const kind = orders[id]?.weapon;
+  const kind = signatureKind(id, weapon);
   if (!kind) return 'Choose a class first';
   if (!weapon || weapon.rarity !== 'Legendary' || weapon.weapon !== kind || weapon.name !== awakenings[kind][0])
     return 'Equip ' + awakenings[kind][0];

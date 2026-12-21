@@ -19,7 +19,17 @@ try {
       { defeatEnemy } = await import('/src/player/combat.js');
 
     const { citadel } = await import('/src/world/citadel.js');
-    const { court, ruby, atCourt, crown: c, servants, throne } = await import('/src/world/bloodCourt.js');
+    const {
+      ascent,
+      hallAt,
+      courtWall,
+      court,
+      ruby,
+      atCourt,
+      crown: c,
+      servants,
+      throne,
+    } = await import('/src/world/bloodCourt.js');
     const { hemonFight } = await import('/src/encounters/hemon.js');
     const { archiveHall } = await import('/src/world/archive.js');
     const { startTitan } = await import('/src/encounters/titan.js');
@@ -75,6 +85,30 @@ try {
     check(pr.blackwake && !atCourt(a), 'Shroud first');
     go(citadel);
     check(atCourt(a), 'No entry');
+    for (const room of ascent) {
+      check(hallAt(a) === room && !c.cleared && !c.alert, 'Wrong landing');
+      const guards = () => P.enemies.filter((e) => e.hp > 0 && hallAt(e) === room);
+      check(guards().length >= 3 && courtWall(room.stairs.x, room.stairs.y, 14), 'Sealed stair');
+      warp(room);
+      tick(66);
+      D.zoomNow();
+      D.render();
+      check(c.alert && c.marks.length && !hemonFight.hint(), 'No pressure');
+      for (const e of guards()) {
+        e.hp = 0;
+        defeatEnemy(e);
+      }
+      check(c.cleared && !courtWall(room.stairs.x, room.stairs.y, 14) && !c.marks.length, 'Room clear');
+      check(heroData().progress.courtSteps === room.index + 1, 'Missing checkpoint');
+      warp({ x: room.x, y: room.y - 465 });
+      D.keys({ w: true });
+      tick(44);
+      D.keys({});
+      check(hemonFight.hint().includes('ASCEND'), 'Cannot walk up stair');
+      D.interact();
+      tick(4);
+    }
+    check(!hallAt(a) && c.mode === 'ready', 'No bridge');
     go(court);
     check(c.mode === 'fight' && c.phase === 1, 'No first phase');
     check(!openLip(court.x + court.r - 1, court.y) && openLip(court.x + court.r + 3, court.y), 'Lip placement');
@@ -131,7 +165,12 @@ try {
       D.zoomNow();
       D.render();
       kill('hemon');
-      tick(111);
+      if (i === 1) {
+        tick(73);
+        D.render();
+        check(c.clock > 0 && !enemy('hemon'), 'No vortex');
+        tick(99);
+      } else tick(111);
     }
     check(c.mode === 'coronation' && !c.marks.length, 'Coronation');
     tick(115);
@@ -154,6 +193,20 @@ try {
     check(atCourt(a), 'Home recall');
     go(court);
     check(!enemy('hemon') && !openLip(court.x + court.r + 5, court.y), 'King returned');
+    const { mirror, bridgeEnd } = await import('/src/world/bloodCourt.js');
+    const rewardCount = pr.unclaimed.length;
+    go(mirror);
+    check(c.mode === 'fight' && enemy('hemon'), 'Echo challenge');
+    for (let phase = 1; phase <= 3; phase++) {
+      const target = enemy('hemon');
+      target.hp = 0;
+      defeatEnemy(target);
+      tick(phase === 1 ? 170 : phase === 2 ? 110 : 210);
+    }
+    check(pr.unclaimed.length === rewardCount && pr.bosses.filter((k) => k === 'hemon').length === 1, 'Duplicate reward');
+    go(bridgeEnd);
+    go(citadel);
+    check(hallAt(a) === ascent[0] && pr.courtSteps === 3, 'Sovereign replay gate');
     return 'Epitaph, trial, lethal walk and knockback, two retries, daze, adds, coronation, servants, home, Orun exclusion';
   });
   console.log(r);

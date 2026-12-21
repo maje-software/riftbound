@@ -150,13 +150,19 @@ export function weapon(g, b, v) {
   const starter = !item || item.id === 'gear_ice_katana_001' || item.id?.startsWith('gear_origin_');
   const family = ranger ? 'bow' : stalker ? 'knives' : hemo ? 'chalice' : necro ? 'skull' : mage ? 'staff' : 'sword';
   const equipped = starter ? family : item.weapon || family;
-  const form = v.rig.drawing || v.rig.cast === 'nock' || v.rig.cast === 'salvo' ? 'bow' : equipped;
+  const form =
+    equipped === 'gun' || equipped === 'crossbow'
+      ? equipped
+      : v.rig.drawing || v.rig.cast === 'nock' || v.rig.cast === 'salvo'
+        ? 'bow'
+        : equipped;
   if (stalker) g.globalAlpha *= 1 - v.rig.hide;
   // A cross-class item still meets the rig's original palm. An idle ranger
   // carries the grip farther forward than a warrior holding the same sword.
   if (form !== 'bow' && v.bow) g.translate(v.bow.grip - 15, 0);
   if (form === 'chalice') chalice(g, b, v, w);
   else if (form === 'axe' || form === 'hammer') polearm(g, b, w, form === 'hammer');
+  else if (form === 'gun' || form === 'crossbow') longarm(g, b, v, w, form === 'gun');
   else if (form === 'bow') heldBow(g, b, v, w);
   else if (form === 'knives') {
     g.translate(15, 0);
@@ -166,3 +172,70 @@ export function weapon(g, b, v) {
     focusStaff(g, b, v, magic, w, form === 'skull');
   } else sword(g, b, v, w);
 }
+
+// Both stocks are braced at the forward grip. The free hand cycles a lever after firing.
+function longarm(g, b, v, w, rifle) {
+  const { p, ramp, oval } = b,
+    { rim, shade, light, gem, base } = w;
+  const { fired = 2, kick = 0, reload = 0 } = v.bow || {};
+  const steel = ramp(0, -9, 0, 12, light, base, shade, ink),
+    wood = ramp(0, -5, 2, 13, '#e49a52', '#853826', '#431e25');
+  p(wood, [-13, -4, 11, -5, 31, -4, 31, 2, 10, 1, 5, 6, 1, 6, 0, 3, -14, 9]);
+  p(rim, [-15, -5, -10, -4, -9, 7, -14, 10], ink, 1.4);
+  p(steel, [3, -7, 24, -8, 25, 1, 10, 3, 3, 0]);
+  p(rim, [4, 0, 12, 1, 11 + reload * 6, 7 + reload * 3, 5, 8], ink, 1);
+  oval(9, -3, 3, 3, ink);
+  oval(9, -3, 2, 2, gem);
+  if (rifle) {
+    p(steel, [14, -8, 43, -8, 46, -1, 14, -1]);
+    p(light, [15, -7, 43, -7, 41, -5.6, 15, -5], null);
+    p(rim, [17, -7, 19, -13, 23, -13, 25, -6], ink, 1);
+    p(steel, [11, -10, 11, -14, 29, -14, 31, -9, 15, -9], ink, 1);
+    oval(29, -11.5, 2.3, 3.3, gem);
+    for (const x of [31, 42]) p(rim, [x - 2, -9, x + 2, -10, x + 3, 1, x, 2], ink, 1);
+    p(steel, [43, -10, 51, -12, 51, 2, 44, 1]);
+    oval(51, -5, 2.4, 6, ink);
+    if (fired >= 0 && fired < 0.2) {
+      g.save();
+      g.translate(52, -5);
+      if (kick > 0.08) {
+        g.save();
+        g.scale(kick, kick);
+        p('#ff8524', [0, 4, 16, 12, 10, 4, 34, -1, 12, -5, 17, -14, 0, -4], null);
+        p('#fffbc0', [0, 3, 10, 1, 21, -1, 5, -4, 0, -2], null);
+        g.restore();
+      }
+      g.globalAlpha *= 0.58 * (1 - fired / 0.2);
+      for (let i = 0; i < 5; i++)
+        oval(4 + i * 2 + fired * 60, -fired * (34 + i * 11) + i, 2 + fired * 18, 3 + fired * 12, '#f4dcc5');
+      g.restore();
+    }
+  } else {
+    const bend = fired > 0 && fired < 0.18 ? 1 - easeReload(fired) : 0,
+      latch = 8 + 24 * bend;
+    p(steel, [9, -7, 40, -7, 38, -1, 17, 1]);
+    for (const side of [-1, 1]) {
+      g.save();
+      g.translate(0, -4);
+      g.scale(1, side);
+      const tip = 21 + 8 * bend;
+      g.strokeStyle = '#fcf8df';
+      g.lineWidth = 1.4;
+      g.beginPath();
+      g.moveTo(latch, 0);
+      g.lineTo(tip, 25);
+      g.stroke();
+      p(steel, [27, 0, 38, 0, 35, 13, tip, 27, tip - 5, 25, 27, 11]);
+      p(rim, [29, 3, 34, 5, tip, 24, 31, 11], null);
+      oval(tip, 24, 3, 3, ink);
+      oval(tip, 24, 1.8, 1.8, gem);
+      g.restore();
+    }
+    if (fired < 0 || fired > 0.18) {
+      p('#dcfaff', [9, -5, 39, -6, 40, -3, 9, -3], ink, 1);
+      p(light, [37, -10, 50, -5, 37, 0, 39, -5], ink, 1.2);
+      p(gem, [6, -9, 15, -7, 20, -4, 11, -4], ink, 1);
+    }
+  }
+}
+const easeReload = (t) => Math.min(1, Math.max(0, (t - 0.025) / 0.155));

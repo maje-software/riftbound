@@ -9,7 +9,8 @@ import {
   pattern,
   victories,
 } from './regalia.js';
-import { moonGear, lensCost, masterworks } from './reach.js';
+import { canWield } from './loadout.js';
+import { moonPool, lensCost, patternsFor } from './reach.js';
 import { applyTalents } from '../player/talents.js';
 import { refreshAppearance } from '../player/origins.js';
 import { weapons, weaponBase } from '../player/armory.js';
@@ -88,7 +89,7 @@ export function frontAction(a) {
       break;
     }
     case 'masterwork': {
-      const pattern = masterworks.find((w) => w.weapon === a.id);
+      const pattern = patternsFor(player.classId).find((w) => w.weapon === a.id);
       if (!pattern || ownedMasterwork(pattern) || !p.story?.done?.secondmoon || !atForge() || !pay(lensCost)) return;
       const reward = grantPattern(pattern, 'Legendary');
       reward.lore = 'A white spark from the Maw, sealed beneath Moonglass.';
@@ -97,7 +98,7 @@ export function frontAction(a) {
     }
     case 'weapon': {
       const w = weapons.find((w) => w.id === a.id && w.cost);
-      if (!w || !atForge() || !pay(w.cost)) return;
+      if (!w || !canWield(player.classId, w.id) || !atForge() || !pay(w.cost)) return;
       const it = addRelic(weaponBase(w), w.rarity);
       it.name = w.name;
       toast(w.name.toUpperCase() + ' · ADDED TO BAG');
@@ -106,7 +107,9 @@ export function frontAction(a) {
     case 'craft': {
       const i = a.tier;
       if (!atForge() || !Number.isInteger(i) || !forgeCosts[i] || (i === 2 && !victories(p)) || !pay(forgeCosts[i])) return;
-      const pool = [...equipmentBases, ...moonGear];
+      const pool = [...equipmentBases, ...moonPool(player.classId)].filter(
+        (it) => it.equipSlot !== 'mainhand' || !it.weapon || canWield(player.classId, it.weapon),
+      );
       addRelic(pool[Math.floor(simRng() * pool.length)], ['Common', 'Rare', 'Epic'][i]);
       break;
     }

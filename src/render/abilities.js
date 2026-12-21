@@ -312,6 +312,14 @@ const ZONE_ART = {
         const h = (1 - (cycle / 0.35) ** 1.55) * 160;
         const px = x - h * 0.25,
           py = y - h;
+        if (z.ammo==='bullet' || z.ammo==='bolt') {
+          const rifle=z.ammo==='bullet';
+          glow(px,py,12,rifle?'#ff9537':'#57dfff',.74);
+          originPoly([[px-2,py],[px-12,py-48],[px+2,py]],rifle?'#ffb336c9':'#67deffd1',null);
+          if (!rifle) originPoly([[px-8,py-19],[px-4,py-20],[px+2,py],[px-2,py]],'#9ab6c4','#142533',1.3);
+          originPoly([[px,py+3],[px-6,py-6],[px+3,py-7]],rifle?'#fff4b9':'#cafbff','#3a1f28',1);
+          continue;
+        }
         originPoly(
           [
             [px - 2, py],
@@ -352,6 +360,7 @@ const ZONE_ART = {
           ctx.fillStyle = '#b0fbff';
           for (const side of [-1, 1]) ctx.fillRect(x + side * spread, y - rise - 2, 2, 4 * settle);
         }
+        if (z.ammo==='bullet') continue;
         // stuck in the ground
         ctx.strokeStyle = '#3a2614';
         ctx.lineWidth = 4;

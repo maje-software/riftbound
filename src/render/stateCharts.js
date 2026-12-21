@@ -1,7 +1,8 @@
 // Private charts for royal residences and the two disputed crossings. These draw from the live room
 // plans and bridge state, so a closed sluice can never be mistaken for a passable span on the map.
 import {progress} from '../player/progress.js';
-import {court,servants,bridgeEnd,throne,audience} from '../world/bloodCourt.js';
+import {player} from '../core/state.js';
+import {hallAt,stairOpen,court,servants,bridgeEnd,throne,mirror,audience} from '../world/bloodCourt.js';
 import { archive,archiveHall, archiveExit, archiveSeals } from '../world/archive.js';
 import { wayhouses } from '../world/wayhouses.js';
 import { excursion } from '../encounters/refuges.js';
@@ -12,7 +13,7 @@ import { seal, herald } from './heraldry.js';
 
 const archivePlan={...archiveHall,id:'archive',name:'The Hollow Archive',legend:'Read the west and east volumes, then summon Orryx at the book. The south gate leads to Salt Cathedral.',bounds:{left:archiveHall.x-1350,right:archiveHall.x+1350,top:archiveHall.y-1050,bottom:archiveHall.y+1860}};
 const plans = { hemon:court,archive:archivePlan, ...wayhouses, highcourt: palaces.sun, mooncourt: palaces.moon, ...disputes };
-export const statePlan = (id) => plans[id];
+export const statePlan = (id) => id==='hemon' ? hallAt(player) || court : plans[id];
 export const tint = { sun: '#ffdb88', moon: '#aef2ef', free: '#fff0bc' };
 export const cloth = { sun: '#992e38', moon: '#116077', free: '#714056' };
 
@@ -200,7 +201,14 @@ export function drawStatePlan(g, p, X, Y, k, put, names, small, sign) {
   g.translate(X(p.x), Y(p.y));
   g.scale(k, k);
   g.translate(-p.x, -p.y);
-  if(p.id==='hemon'){
+  if(p.id==='hemon' && p.stairs){
+    g.fillStyle='#522237';g.strokeStyle='#e0a274';g.lineWidth=11;
+    g.fillRect(p.x-p.width,p.y-p.height,p.width*2,p.height*2);
+    g.strokeRect(p.x-p.width,p.y-p.height,p.width*2,p.height*2);
+    g.fillStyle='#87253d';g.fillRect(p.x-97,p.y-p.height,194,p.height*2);
+    g.fillStyle=stairOpen(p)?'#83ecd0':'#be5d57';
+    for(let i=0;i<8;i++)g.fillRect(p.x-110,p.y-514-i*19,220,12);
+  }else if(p.id==='hemon'){
     g.fillStyle='#6e1c33';g.strokeStyle='#f3b582';g.lineWidth=14;
     if(!audience()){g.fillRect(p.x-108,p.y+420,216,537);g.beginPath();g.arc(p.x,p.y+907,161,0,Math.PI*2);g.fill();}
     g.beginPath();g.arc(p.x,p.y,p.r,0,Math.PI*2);g.fill();g.stroke();
@@ -234,10 +242,16 @@ export function drawStatePlan(g, p, X, Y, k, put, names, small, sign) {
         { landmark: at },
       );
     }
-    if(p.id==='hemon'){
+    if(p.id==='hemon' && p.stairs){
+      mark(p.stairs,stairOpen(p)?'Ascend':'Sealed stair','free','court',-20);
+      mark(p.exit,'Blackwake','free','exit',18);
+    }else if(p.id==='hemon'){
       if(!audience())mark(bridgeEnd,'Blackwake','free','exit',18);
       mark(throne,'Throne','free','court',-18);
-      if(!audience() && progress().bosses.includes('hemon'))for(const n of servants)mark(n,n.name,'free','aid',17);
+      if(!audience() && progress().bosses.includes('hemon')){
+        mark(mirror,'Hemon’s Echo','free','battle',18);
+        for(const n of servants)mark(n,n.name,'free','aid',17);
+      }
       else mark(p,'Hemon','free','battle',18);
     }else if(p.id==='archive'){
       mark(archiveExit,'Salt Cathedral','free','exit',20);

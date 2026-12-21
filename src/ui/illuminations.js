@@ -344,10 +344,11 @@ const goods = {
 };
 const special = {
   ...goods,
-  cloak_tower: goods.cloak + p('M20 29L28 33L32 21L36 33L46 29L42 43L32 48L22 43Z',gold) + orb(32,38,4,'#ccaaff',ink),
-  cloak_wyrm: goods.cloak + p('M15 18L32 29L49 18L43 35L48 37L32 50L16 37L21 35Z',gold) + p('M23 32L31 35L26 39M41 32L33 35L38 39',ink),
-  cloak_star: goods.cloak + at(32,36,.53,spark),
-  cloak_halo: goods.cloak + orb(32,35,9,'none',light,4),
+  cloak_tower: goods.cloak + p('M20 29L28 33L32 21L36 33L46 29L42 43L32 48L22 43Z', gold) + orb(32, 38, 4, '#ccaaff', ink),
+  cloak_wyrm:
+    goods.cloak + p('M15 18L32 29L49 18L43 35L48 37L32 50L16 37L21 35Z', gold) + p('M23 32L31 35L26 39M41 32L33 35L38 39', ink),
+  cloak_star: goods.cloak + at(32, 36, 0.53, spark),
+  cloak_halo: goods.cloak + orb(32, 35, 9, 'none', light, 4),
   arms: arc,
   fury: flames,
   guardian: shield + at(32, 30, 0.45, crown),
@@ -388,6 +389,26 @@ const special = {
   hammer,
   knives,
   bow: arrow,
+  gun:
+    p('M3 48L22 27L36 31L28 39L21 39L12 59Z', '#bc6034') +
+    p('M17 29L49 5L58 16L28 40Z', 'url(#steel)') +
+    p('M43 8L51 2L62 14L55 21Z', gold) +
+    line('M23 29L47 11', light, 3) +
+    orb(24, 34, 5, gold, ink, 2),
+  bulletRain: repeat(3, (i) =>
+    at(14 + i * 16, 28 + 6 * (i % 2), 0.78, p('M-5 -16L5 -16L4 12L0 21L-4 12Z', gold) + line('M0 -23V5', light, 3), 30),
+  ),
+  boltRain: repeat(
+    3,
+    (i) =>
+      at(12 + i * 18, 29 + 6 * (i % 2), 0.56, arrow, 160) +
+      at(15 + i * 18, 20 + 6 * (i % 2), 0.5, p('M-11 -8L12 -8L0 8Z', pale), 30),
+  ),
+  crossbow:
+    line('M6 25L19 45L40 58', pale, 2) +
+    p('M4 54L43 15L50 22L12 61Z', gold) +
+    p('M4 29L6 18L27 11L50 15L55 35L47 59L37 60L45 38L41 23L26 19Z', 'url(#steel)') +
+    at(36, 28, 0.84, arrow),
   staff: at(32, 36, 0.74, blade) + at(46, 18, 0.61, jewel),
   skull,
   chalice,

@@ -1,6 +1,6 @@
 // Treasure chests: placement, guards, opening once per world, save migration.
 import { closeEnough } from '../combat/altitude.js';
-import { moonGear } from '../items/reach.js';
+import { moonPool } from '../items/reach.js';
 import { layerOf } from './layers.js';
 import { depth } from './umbrage.js';
 import { createRng, deriveSeed } from '../rng.js';
@@ -291,6 +291,7 @@ function awardChest(c) {
   grantCurrency('coin', coins);
   let reward = '+' + coins + ' GOLD';
   if (!purse) {
+    const moonGear = moonPool(player.classId);
     const pool = districtAt(c.x, c.y)?.id === 'reach' || simRng() < grade.moon ? moonGear : equipmentBases,
       base = pool[Math.floor(simRng() * pool.length)],
       // Moonwright patterns have much larger base stats. The Reach always uses these patterns,

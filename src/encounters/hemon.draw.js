@@ -3,14 +3,17 @@ import { ctx as g, cam } from '../render/canvas.js';
 import { shake, cameraImpact } from '../render/effects.js';
 import { at, circle, line, shine, tau, sat, plate, art, box, view } from '../render/battlePaint.js';
 import { drawHall } from '../render/crimsonHall.js';
-import { courtFigure } from '../render/bloodRegalia.js';
+import { drawRoom } from '../render/blackwakeRooms.js';
+import { vortex } from '../render/bloodVortex.js';
+import { sentinel } from './ascent.js';
+import { courtFigure, palaceGuard } from '../render/bloodRegalia.js';
 import { drawParty, drawCombat } from '../render/actors.js';
 import { state, player } from '../core/state.js';
-import { court, crown as c } from '../world/bloodCourt.js';
-import { tempo, ringWidth } from './hemon.js';
+import { court, crown as c, hallAt } from '../world/bloodCourt.js';
+import { tempo, ringWidth, reformation } from './hemon.js';
 import { progress } from '../player/progress.js';
 
-export const drawCourtFoe = courtFigure;
+export const drawCourtFoe = (e) => (sentinel(e) ? palaceGuard(e) : courtFigure(e));
 const { cos, sin, PI } = Math,
   amber = '#ffca63',
   mint = '#72ffde',
@@ -30,7 +33,17 @@ function blast(h) {
   const fill = hit ? '#ff6d5c9b' : '#ff16353a';
   at(h.x, h.y, 1, 0, () => {
     if (hit) g.globalAlpha *= sat((wait + h.life) * 10);
-    if (h.type === 'rings') {
+    if (h.type === 'lane') {
+      g.rotate(h.angle);
+      box(0, -h.r, h.length, h.r * 2, fill);
+      for (const s of [-1, 1]) line(col, 2, 0, s * h.r, h.length, s * h.r);
+      line(col, 2, h.length, -h.r, h.length, h.r);
+      for (let j = 0; j < h.length - 40; j += 80) {
+        const x = j + 32 * f;
+        line(col, 3, x, -12, x + 12, 0, x, 12);
+      }
+      if (hit) line(amber, 6, 0, 0, h.length, 0);
+    } else if (h.type === 'rings') {
       for (let j = h.parity; j < 5; j += 2) {
         const r = (j + 0.5) * ringWidth;
         band(r, ringWidth - 3, fill, col);
@@ -104,19 +117,23 @@ export function drawBloodCourt() {
   g.save();
   if (shake > 0) cameraImpact(g);
   g.translate(-cam.x, -cam.y);
-  drawHall(progress().bosses.includes('hemon'));
+  const room = hallAt(player);
+  if (room) drawRoom(room);
+  else drawHall(progress().bosses.includes('hemon'));
   g.save();
   g.beginPath();
-  g.arc(court.x, court.y, court.r, 0, tau);
+  if (room) g.rect(room.x - room.width, room.y - room.height, room.width * 2, room.height * 2);
+  else g.arc(court.x, court.y, court.r, 0, tau);
   g.clip();
   for (const h of c.marks) blast(h);
   g.restore();
-  if (c.clock > 0 && c.fallen) {
+  if (!room && c.clock > 0 && c.fallen && c.phase === 1) vortex(c.fallen, sat(1 - c.clock / reformation));
+  else if (c.clock > 0 && c.fallen) {
     const end = c.mode === 'coronation';
     courtFigure({ ...c.fallen, phase: c.phase, face: PI / 2, r: 59, kind: 'hemon' }, sat(((end ? 3.25 : 1.64) - c.clock) / 1.1));
     if (end) kneel();
   }
-  drawCombat(view);
+  drawCombat((x, y, r) => view(x, y, r) && hallAt({ x, y }) === room);
   drawParty();
   if (player.bloodDaze > state.time) plate('STUNNED', player.x, player.y - 92, amber);
   g.restore();

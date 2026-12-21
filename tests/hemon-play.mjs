@@ -100,6 +100,7 @@ try {
       };
 
       s.progress.blackwake = true;
+      s.progress.courtSteps = 3; // Isolate the king at the final checkpoint.
       go(citadel);
       go(r);
       if (w.mode !== 'fight') throw Error('Failed to start: ' + w.mode);

@@ -4,12 +4,12 @@ import { loadCampaign, heroLabel, titleSaves } from './campaigns.js';
 import { emblem } from './medallions.js';
 import { mastered } from '../player/abilities/hemomancer.js';
 import { recoveryTime, statTotals } from '../player/progress.js';
-import { notes } from './spellbook.js';
+import { skillCard } from './spellbook.js';
 import { validStyle } from '../player/appearance.js';
 import { costFactor, pathTalent, spentTotal } from '../player/talents.js';
 import { clamp } from '../core/math.js';
 import { terrainLab, NET, NET_PARAMS } from '../core/session.js';
-import { PLAYER_COLORS, localSlot, player, skills, slots, state } from '../core/state.js';
+import { gear, PLAYER_COLORS, localSlot, player, skills, slots, state } from '../core/state.js';
 import { CLASS_DEFS, classOf, validBody, validClass, validRace } from '../player/origins.js';
 import { skillUI } from './hud.js';
 import { setupAtelier } from './atelier.js';
@@ -20,12 +20,12 @@ const traits = {
   mage: 'Freeze a crowd, call down meteors and blink out of danger.',
   shadowstalker: 'Build Edges with knives, drain poisoned foes and spend your Edges to execute and vanish.',
   hemomancer: 'Heal your party, or Rook and Linnet when solo. Link wounds and call a Blood Eclipse.',
-  ranger: 'Loose arrows from afar, rain them on packs and hunt beside your loyal wolf.',
+  ranger: 'Hunt with a bow, crossbow or gun. Your wolf attacks the targets you mark.',
 };
 export function syncClassHud() {
   const d = classOf();
   const haste = 1 + statTotals().haste / 100;
-  const build = [player.raceId, player.bodyId, spentTotal(), haste, mastered()].join(':');
+  const build = [player.raceId, player.bodyId, gear.mainhand?.weapon, spentTotal(), haste, mastered()].join(':');
   const primary = player.level + ':' + (player.frenzyUntil > state.time);
   for (let i = 0; i < 5; i++) {
     const b = skillUI[i].b;
@@ -33,20 +33,21 @@ export function syncClassHud() {
       key = build + ':' + path + (i === 0 ? ':' + primary : '');
     if (b.dataset.origin === player.classId && b.dataset.pathId === key) continue;
     b.dataset.pathId = key;
+    const card = skillCard(d, i);
     b.classList.toggle('specialised', !!path);
     b.dataset.origin = player.classId || 'legacy';
-    b.querySelector('b').textContent = d.names[i];
-    b.querySelector(':scope > span:not(.skill-art)').textContent = d.labels[i].split(' · ')[1];
+    b.querySelector('b').textContent = card.name;
+    b.querySelector(':scope > span:not(.skill-art)').textContent = card.label.split(' · ')[1];
     b.querySelector('.skill-art').style.setProperty('--spell-color', d.color);
     const row = Object.keys(CLASS_DEFS).indexOf(player.classId);
     b.style.setProperty('--row', Math.max(0, row));
     b.style.setProperty('--column', i);
-    b.querySelector('.skill-art').style.setProperty('background', emblem(i) + ' center/cover', 'important');
-    b.setAttribute('aria-label', d.labels[i]);
+    b.querySelector('.skill-art').style.setProperty('background', emblem(card.icon) + ' center/cover', 'important');
+    b.setAttribute('aria-label', card.label);
     b.dataset.tip =
-      d.names[i] +
+      card.name +
       ' · ' +
-      (notes[player.classId]?.[i] || d.labels[i]) +
+      card.note +
       '  •  ' +
       Math.round(skills[i].cost * costFactor(i) * (mastered() ? 5 : 10)) / 10 +
       ' Ember  •  ' +

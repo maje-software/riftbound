@@ -105,6 +105,6 @@ export function attire(classId, look = {}) {
     neck: get('neck'),
     cloak: get('cloak'),
     ring: get('ring'),
-    trinket: get('trinket'),
+    trinket: get('trinket') || get('trinket2'),
   };
 }

@@ -105,6 +105,19 @@ function quiver(g, b, v) {
   g.save();
   g.translate(-6, -14);
   g.rotate(-0.42);
+  const type = v.a.look?.mainhand?.weapon;
+  if (type === 'gun') {
+    p('#5f3428', [-8, -20, 7, -20, 8, -6, -6, -4]);
+    for (let k = -5; k <= 4; k += 4) {
+      p('#efae43', [k, -15, k, -22, k + 1.4, -25, k + 3, -22, k + 3, -15], ink, 0.85);
+      g.fillStyle = '#f7e1a9';
+      g.fillRect(k + 0.5, -22, 1, 6);
+    }
+    p('#926045', [-7, -15, 8, -16, 8, -11, -6, -10], ink, 1);
+    g.restore();
+    return;
+  }
+  if (type === 'crossbow') g.scale(1.2, 0.74);
   for (let i = 0; i < 4; i++)
     p(i % 2 ? '#e9e0c2' : '#b0402c', [-4 + i * 2.6, -18, -2 + i * 2.6, -26, 0 + i * 2.6, -18], ink, 0.6);
   p(ramp(-5, -18, 10, 26, '#a07a4c', '#6a4628', ink), [-6, -18, 6, -18, 5, 9, -5, 9]);

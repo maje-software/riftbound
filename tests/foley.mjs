@@ -55,12 +55,13 @@ try {
       // Each isolated bus starts with a fresh voice budget and cooldowns.
       silent.foley = null;
     }
-    for (const weapon of ['sword', 'axe', 'knives', 'hammer', 'bow', 'staff', 'skull', 'chalice']) {
+    for (const weapon of ['sword', 'axe', 'knives', 'hammer', 'bow', 'crossbow', 'gun', 'staff', 'skull', 'chalice']) {
       for (const name of ['swing', 'impact', 'legendary']) instrument(name, { weapon });
       instrument('impact', { weapon, crit: true });
     }
     instrument('swing', { weapon: 'sword', finisher: true });
     instrument('draw');
+    instrument('draw', { classId: 'ranger', weapon: 'crossbow' });
     const volley = { ac, fx: ac.createGain() };
     playFoley(volley, 'draw', { classId: 'ranger' });
     const bowRack = volley.foley;

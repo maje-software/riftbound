@@ -1,4 +1,5 @@
 // The HUD, derived from state about 10 times a second.
+import { hallAt as blackwakeRoom } from '../world/bloodCourt.js';
 import { lootHint } from '../items/field.js';
 import { wayhouses } from '../world/wayhouses.js';
 import { aerie, denAt } from '../world/aerie.js';
@@ -87,7 +88,7 @@ function mainGoal() {
   const realm=pocketAt(player.x, player.y), audience=courtSide(realm);
   if (audience&&!progress().war?.side) return ['A royal audience',
     'Follow the carpet north to '+(audience==='sun'?'Queen Edda Voss':'Princess Ysolde')+'. Ask about the war before you swear.'];
-  if(realm==='hemon')return ['The Blood Court',fights().find(f=>f.id==='hemon').status()];
+  if(realm==='hemon')return [blackwakeRoom(player)?.name || 'The Blood Court',fights().find(f=>f.id==='hemon').status()];
   if (realm==='archive') return ['The Hollow Archive',fights().find(f=>f.id==='archive').status()||'Find the two volumes'];
   if (wayhouses[realm]) return [wayhouses[realm].name, fights().find(f => f.id === 'refuges').status() || wayhouses[realm].legend];
   if(disputes[realm]){

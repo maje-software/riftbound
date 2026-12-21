@@ -1,5 +1,5 @@
 // Where the camera stands for a player, and moving it there.
-import { court, audience } from '../world/bloodCourt.js';
+import { court, audience, hallAt } from '../world/bloodCourt.js';
 import { titan } from '../encounters/titan.js';
 import { palaces } from '../world/palaces.js';
 import { courtSide } from '../world/states.js';
@@ -31,7 +31,7 @@ export function cameraFor(p) {
     const rx=Math.max(0,court.r+94-W/2),ry=Math.max(0,court.r+116-H/2);
     return {x:court.x+clamp(p.x-court.x,-rx,rx)-W/2,y:court.y+clamp(p.y-court.y,-ry,ry)-H/2};
   }
-  const hall=palaces[courtSide(pocketAt(p.x,p.y))];
+  const hall=realm==='hemon'?hallAt(p):palaces[courtSide(pocketAt(p.x,p.y))];
   if(hall){
     const rx=Math.max(0,hall.width+322-W/2),ry=Math.max(0,hall.height+398-H/2);
     return {x:clamp(p.x,hall.x-rx,hall.x+rx)-W/2,y:clamp(p.y-70,hall.y-ry,hall.y+ry)-H/2};

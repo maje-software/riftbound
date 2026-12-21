@@ -1,4 +1,5 @@
 // XP, levels, talents, stats, quests and per-player progress.
+import { loadShot } from '../items/loadout.js';
 import { orders, pieceCount, attunements } from '../items/regalia.js';
 import { specOf, talentPause } from './talents.js';
 import { ROSTER } from '../enemies/roster.js';
@@ -56,19 +57,20 @@ export function statTotals(swap = null) {
 // The first attack remains immediate. Only the recovery between primary attacks
 // benefits from levels. Haste counts down the raw timer in movement.js, once.
 export const attackSpeedFromLevel = () => Math.min(59, Math.max(0, (player.level || 1) - 1));
-export function rawCooldown(i, haste) {
+export function rawCooldown(i, haste, weapon = gear.mainhand?.weapon) {
   const base = skills[i].cd * cooldownFactor(i);
   // Final branches use the same recovery for the cast, tooltip and HUD.
   if (skills[i].path === 2 && i === 2) return base * 0.75;
   if (skills[i].path === 2 && i === 4) return base * 0.7;
   if (i !== 0) return base;
   const frenzy = player.frenzyUntil > state.time ? 0.7 : 1;
-  const interval = (base * frenzy) / (1 + attackSpeedFromLevel() / 100);
+  const pace = player.classId === 'ranger' ? loadShot(weapon).interval : 1;
+  const interval = (base * frenzy * pace) / (1 + attackSpeedFromLevel() / 100);
   // Preserve the impact and recovery of the weapon pose even on a full haste build.
   return Math.max(interval, 0.24 * (haste ?? 1 + statTotals().haste / 100));
 }
-export function recoveryTime(i, haste = 1 + statTotals().haste / 100) {
-  return rawCooldown(i, haste) / haste;
+export function recoveryTime(i, haste = 1 + statTotals().haste / 100, weapon) {
+  return rawCooldown(i, haste, weapon) / haste;
 }
 // These modifiers multiply equipment damage. Use the same calculation for combat and the comparison sheet.
 export function combatPower(worn = gear) {

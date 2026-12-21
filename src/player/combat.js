@@ -1,4 +1,5 @@
 // Damage dealt: blade contact, spell damage, crits, aggro, killing an enemy.
+import { wears } from '../items/loadout.js';
 import { noteTitanHit } from '../encounters/titan.js';
 import { defendSquad } from '../enemies/tactics.js';
 import { findEvidence } from '../items/field.js';
@@ -46,7 +47,7 @@ export function defeatEnemy(en) {
   if (en.hp <= 0 && !en.rewarded) {
     en.hp = 0;
     en.rewarded = true;
-    if (en.kind !== 'soldier' && en.kind !== 'elite' && en.kind!=='resident') countKill(en);
+    if (en.kind !== 'soldier' && en.kind !== 'elite' && en.kind !== 'resident') countKill(en);
     const fight = fightOf(en);
     if (fight) {
       en.respawn = 0;
@@ -75,7 +76,7 @@ function bladeContactDamage(count) {
   return count > 0 ? ((player.shotDamage + t[0] * 7 + t[2] * 5) * (1 + 0.2 * (count - 1))) / count : 0;
 }
 export function updateBladeContact(dt) {
-  if(player.bloodDaze>state.time || player.fallT)return;
+  if (player.bloodDaze > state.time || player.fallT) return;
   if (!classOf().melee) return;
   player.bladeTick = Math.max(0, player.bladeTick - dt);
   player.bladeDrill = Math.max(0, player.bladeDrill - dt);
@@ -145,7 +146,7 @@ export function dealSpellDamage(target, amount, skillIndex, source = skillIndex)
   const bonuses = statTotals();
   amount *= 1 + bonuses.damage / 100;
   let pulse = false;
-  if (gear.trinket?.effect === 'eclipse' && amount > 0) {
+  if (wears(gear, 'trinket', 'eclipse') && amount > 0) {
     player.pearlHits = ((player.pearlHits || 0) + 1) % 8;
     if (!player.pearlHits) {
       pulse = true;
@@ -163,7 +164,7 @@ export function dealSpellDamage(target, amount, skillIndex, source = skillIndex)
   else target.hp -= dealt;
   if (target.kind === 'riftTitan') noteTitanHit(target);
   if (player.hp > 0 && bonuses.leech > 0) receiveHealing((dealt * bonuses.leech) / 100);
-  if (gear.ring?.effect === 'gyre' && player.hp > 0) {
+  if (wears(gear, 'ring', 'gyre') && player.hp > 0) {
     player.gyreHits = ((player.gyreHits || 0) + 1) % 5;
     if (!player.gyreHits) {
       player.gyreUntil = state.time + 0.78;
@@ -171,7 +172,7 @@ export function dealSpellDamage(target, amount, skillIndex, source = skillIndex)
       burst(player.x, player.y, '#8adcf8', 10);
     }
   }
-  if (gear.trinket?.effect === 'hourglass' && player.hp > 0 && !target.practice) {
+  if (wears(gear, 'trinket', 'hourglass') && player.hp > 0 && !target.practice) {
     player.hourHits = ((player.hourHits || 0) + 1) % 13;
     if (!player.hourHits && !(player.hourReady > state.time)) {
       player.hourReady = state.time + 13;
@@ -182,7 +183,7 @@ export function dealSpellDamage(target, amount, skillIndex, source = skillIndex)
       burst(player.x, player.y - 22, '#ffda89', 13);
     }
   }
-  if (gear.trinket?.effect === 'coral' && player.hp > 0) {
+  if (wears(gear, 'trinket', 'coral') && player.hp > 0) {
     player.coralHits = ((player.coralHits || 0) + 1) % 10;
     if (!player.coralHits) {
       const origin = player;

@@ -26,7 +26,14 @@ export const moonGear = [
   ),
 ];
 
-// The keeper's six master patterns. Complete the observatory chain and earn enough gold for each.
+// Keep the same roll boundaries in old worlds. A ranger finds the hunter's
+// versions of Moonwright weapons in Reach chests and on the local elites.
+const hunterGear = [...moonGear];
+hunterGear[1] = { ...moonArms[1], weapon: 'crossbow', name: 'Nightjar Arbalest', stats: { attack: 16, crit: 6 } };
+hunterGear[2] = { ...moonArms[2], weapon: 'gun', name: 'Long Night Musket', stats: { attack: 11, haste: 7 } };
+export const moonPool = (id) => (id === 'ranger' ? hunterGear : moonGear);
+
+// The keeper's original master patterns. Complete the observatory chain and earn enough gold for each.
 export const lensCost = { lightMote: 54, trophy: 20, frostCrystal: 32, coin: 300 };
 export const masterworks = [
   ['bow', 'Moonpiercer', { attack: 58, crit: 11, haste: 9 }],
@@ -36,3 +43,10 @@ export const masterworks = [
   ['skull', 'Remembrance', { attack: 54, crit: 9, vitality: 38 }],
   ['chalice', 'The Vein of Stars', { attack: 40, haste: 15, vitality: 76 }],
 ].map(([weapon, name, stats]) => ({ weapon, name, stats, equipSlot: 'mainhand', icon: '⚔' }));
+
+const rangerWorks = [
+  masterworks[0],
+  { weapon: 'crossbow', equipSlot: 'mainhand', name: 'Evensong', stats: { attack: 64, crit: 13, haste: 3 } },
+  { weapon: 'gun', equipSlot: 'mainhand', name: 'Cometfall', stats: { attack: 53, haste: 14, crit: 11 } },
+];
+export const patternsFor = (id) => (id === 'ranger' ? rangerWorks : masterworks);

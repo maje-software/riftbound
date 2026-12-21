@@ -1,4 +1,5 @@
 // Bag, gear, character, talents and shop panels, tooltips.
+import { destination, family, paired, canWield } from '../items/loadout.js';
 import { talentPauseHint } from '../player/talents.js';
 import { prettyKey } from './bindings.js';
 import { itemArt, talentSummary, talentWindow } from './icons.js';
@@ -51,9 +52,11 @@ export function togglePanel(which) {
   el.style.display = 'grid';
 }
 const labels = {
-  ring: 'Ring',
+  ring: 'Ring I',
+  ring2: 'Ring II',
   neck: 'Neck',
-  trinket: 'Trinket',
+  trinket: 'Trinket I',
+  trinket2: 'Trinket II',
   shoulders: 'Shoulders',
   head: 'Head',
   chest: 'Chest',
@@ -82,6 +85,8 @@ const title = {
 function itemExtras(it, worn) {
   const set = it.order && it.order === player.classId && collection(worn ? gear : { ...gear, [it.equipSlot]: it });
   const lines = [];
+  if (it.equipSlot === 'mainhand' && it.weapon)
+    lines.push({ bow: 'Bow · Arrows', gun: 'Gun · Bullets', crossbow: 'Crossbow · Bolts' }[it.weapon] || it.weapon);
   if (it.rarity === 'Legendary' && it.equipSlot === 'mainhand')
     lines.push(prettyKey('x') + ' · ' + arts[weaponType(it)].slice(0, 2).join(' · '));
   if (it.qty > 1) lines.push('Quantity: ' + it.qty);
@@ -138,8 +143,9 @@ function comparisonRows(table, columns, keys, before, after) {
   }
 }
 // Compare the pieces first. A cap, set bonus or class conversion can make the actual character change different.
-function compareGear(it) {
-  const old = gear[it.equipSlot];
+function compareGear(it, other = false) {
+  const slot = destination(gear, it.equipSlot, other);
+  const old = gear[slot];
   const restricted = it.order || it.bound;
   const locked = restricted && restricted !== player.classId;
   const header = document.createElement('div');
@@ -149,40 +155,50 @@ function compareGear(it) {
   const name = document.createElement('strong');
   name.style.color = rarityColors[it.rarity] || '#f8dfae';
   name.textContent = it.name;
-  info.append(name, [it.rarity || 'Common', labels[it.equipSlot], restricted].filter(Boolean).join(' · '));
+  info.append(name, [it.rarity || 'Common', labels[slot], restricted].filter(Boolean).join(' · '));
   header.append(info);
   const equipped = document.createElement('div');
   equipped.className = 'compareWorn';
-  equipped.textContent = old ? 'Equipped · ' + old.name : 'Empty ' + labels[it.equipSlot].toLowerCase() + ' slot';
+  equipped.textContent = old ? 'Equipped · ' + old.name : 'Empty ' + labels[slot].toLowerCase() + ' slot';
   const table = document.createElement('table');
   const keys = Object.keys(title).filter((k) => old?.stats?.[k] || it.stats?.[k]);
   if (keys.length) comparisonRows(table, ['Item stats', 'Worn', 'Bag', 'Change'], keys, old?.stats, it.stats);
   const foot = document.createElement('div');
-  if (locked) {
+  if (it.equipSlot === 'mainhand' && !canWield(player.classId, it.weapon)) {
+    foot.className = 'statLoss';
+    foot.textContent = 'Rangers require a bow, crossbow or gun';
+  } else if (locked) {
     foot.className = 'statLoss';
     foot.textContent = 'Requires ' + classOf({ classId: restricted }).name;
   } else {
     const before = statTotals(),
-      after = statTotals(it);
-    for (const sheet of [before, after]) sheet.interval = Number(recoveryTime(0, 1 + sheet.haste / 100).toFixed(2));
+      after = statTotals({ ...it, equipSlot: slot });
+    for (const sheet of [before, after])
+      sheet.interval = Number(
+        recoveryTime(0, 1 + sheet.haste / 100, sheet === after && slot === 'mainhand' ? it.weapon : undefined).toFixed(2),
+      );
     const extra = Object.keys(title).filter((k) => diff(before, after, k) !== diff(old?.stats, it.stats, k));
     if (extra.length) comparisonRows(table, ['On character', 'Now', 'After', 'Change'], extra, before, after);
     if (!keys.some((k) => diff(old?.stats, it.stats, k)) && !extra.length) foot.textContent = 'No stat change';
   }
   const notes = document.createElement('div');
   notes.className = 'compareNotes';
-  notes.textContent = itemExtras(it, false).join('\n');
+  const notesList = itemExtras(it, false);
+  if (paired(it.equipSlot))
+    notesList.unshift('Click · ' + labels[slot] + '    Shift-click · ' + labels[destination(gear, it.equipSlot, !other)]);
+  notes.textContent = notesList.join('\n');
   itemHoverTip.replaceChildren(header, equipped, table, foot, notes);
 }
-let tooltipTarget;
-function showItemTooltip(el, x, y) {
-  if (tooltipTarget !== el || itemHoverTip.style.display !== 'block') {
+let tooltipTarget, tooltipOther;
+function showItemTooltip(el, x, y, other = false) {
+  if (tooltipTarget !== el || tooltipOther !== other || itemHoverTip.style.display !== 'block') {
     const it = el.hasAttribute('data-equip') && bag[Number(el.dataset.equip)];
     itemHoverTip.classList.toggle('comparison', !!it?.equipSlot);
-    if (it?.equipSlot) compareGear(it);
+    if (it?.equipSlot) compareGear(it, other);
     else itemHoverTip.textContent = el.dataset.tooltip;
     itemHoverTip.style.display = 'block';
     tooltipTarget = el;
+    tooltipOther = other;
   }
   const pad = 12,
     w = itemHoverTip.offsetWidth,
@@ -252,7 +268,8 @@ export function renderGear() {
       it = gear[slot];
     el.dataset.label = labels[slot];
     const detail =
-      itemTooltip(it && { equipSlot: slot, ...it }, labels[slot]) +
+      itemTooltip(it && { ...it, equipSlot: slot }, labels[slot]) +
+      (it && paired(family(slot)) ? '\nRight-click to return to your bag.' : '') +
       (slot === 'cloak' ? (it ? '\nRight-click to return this cloak to your bag.' : '') + '\nClick to browse cloaks.' : '');
     el.classList.toggle('empty', !it);
     el.dataset.tooltip = detail;
@@ -341,8 +358,10 @@ export function renderShop() {
   const wallet = document.getElementById('shopWallet');
   wallet.textContent = listedCoins + ' gold';
   if (listedDiscount) {
-    wallet.insertAdjacentHTML('beforeend',
-      `<span class="shopDeal" title="Savings rounded to the nearest gold">${listedDiscount}% OFF</span><span id="shopSupply"></span>`);
+    wallet.insertAdjacentHTML(
+      'beforeend',
+      `<span class="shopDeal" title="Savings rounded to the nearest gold">${listedDiscount}% OFF</span><span id="shopSupply"></span>`,
+    );
     updateSupplies();
   }
   document.getElementById('shopOffers').innerHTML = (v?.wares || offers)
@@ -372,11 +391,11 @@ export function setActivePanel(v) {
 export function setupPanels() {
   document.addEventListener('pointerover', (e) => {
     const el = e.target.closest?.('[data-tooltip]');
-    if (el) showItemTooltip(el, e.clientX, e.clientY);
+    if (el) showItemTooltip(el, e.clientX, e.clientY, e.shiftKey);
   });
   document.addEventListener('pointermove', (e) => {
     const el = e.target.closest?.('[data-tooltip]');
-    if (el) showItemTooltip(el, e.clientX, e.clientY);
+    if (el) showItemTooltip(el, e.clientX, e.clientY, e.shiftKey);
   });
   document.addEventListener('pointerout', (e) => {
     const el = e.target.closest?.('[data-tooltip]');
@@ -392,6 +411,17 @@ export function setupPanels() {
   }
   kit.addEventListener('focusin', inspect);
   kit.addEventListener('click', inspect);
+  kit.addEventListener('contextmenu', (e) => {
+    const slot = e.target.closest('[data-slot]')?.dataset.slot;
+    if (!paired(family(slot))) return;
+    e.preventDefault();
+    if (gear[slot]) queueAction({ type: 'removeAccessory', slot });
+  });
+  for (const type of ['keydown', 'keyup'])
+    document.addEventListener(type, (e) => {
+      if (e.key !== 'Shift' || !tooltipTarget?.hasAttribute('data-equip') || itemHoverTip.style.display !== 'block') return;
+      showItemTooltip(tooltipTarget, parseFloat(itemHoverTip.style.left), parseFloat(itemHoverTip.style.top), e.shiftKey);
+    });
   const cloak = kit.querySelector('[data-slot="cloak"]');
   cloak.addEventListener('contextmenu', (e) => {
     e.preventDefault();
@@ -413,7 +443,7 @@ export function setupPanels() {
       return;
     }
     const el = e.target.closest('[data-equip]');
-    if (el && !state.dead && !state.won) queueAction({ type: 'equip', index: Number(el.dataset.equip) });
+    if (el && !state.dead && !state.won) queueAction({ type: 'equip', index: Number(el.dataset.equip), other: e.shiftKey });
   });
   document.getElementById('closeShop').onclick = () => queueAction({ type: 'closeShop' });
   merchantPanel.addEventListener('click', (e) => {

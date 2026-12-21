@@ -1,6 +1,7 @@
-// Ranger: a hunter with a bow and a wolf. The pack pursues targets marked by Aimed Shot.
+// Ranger: a hunter with a bow, crossbow or firearm and a wolf. The pack pursues targets marked by Aimed Shot.
 import { cue } from '../cues.js';
-import { curSlot, minions, mouseWorld, player, state } from '../../core/state.js';
+import { loadShot } from '../../items/loadout.js';
+import { gear, curSlot, minions, mouseWorld, player, state } from '../../core/state.js';
 import { summon } from '../minions.js';
 import { shoot, foesNear, strike, stun, slow, flashFx } from '../strike.js';
 import { addZone } from '../zones.js';
@@ -12,32 +13,39 @@ export function releaseArrow() {
   if (!q || state.time < q.at) return;
   curSlot.drawnArrow = null;
   if (player.tp !== q.tp || state.time - q.at > 0.3 || player.mount || player.alt > 0) return;
-  cue(0, { name: 'release', aim: q.aim, weapon: 'bow' });
+  cue(0, { name: 'release', aim: q.aim, weapon: q.weapon });
   shoot(q.aim, q.speed, q.shot, q.cursor);
 }
 export const ranger = [
   function aimedShot({ tal, scenery }) {
+    const weapon = gear.mainhand?.weapon || 'bow',
+      profile = loadShot(weapon);
     player.bowAt = state.time;
     player.bowAim = player.face;
     curSlot.drawnArrow = {
-      at: state.time + 0.12,
+      at: state.time + profile.wind,
+      weapon,
       tp: player.tp,
       aim: player.face,
       cursor: scenery ? { x: scenery.x, y: scenery.y, known: true } : { ...mouseWorld },
-      speed: 820 + tal[1] * 45,
+      speed: profile.velocity + tal[1] * 45,
       shot: {
-        life: 1.05,
+        life: (1.05 * 820) / profile.velocity,
+        ammo: profile.ammo,
         r: 8,
         arrow: true,
         ...(scenery ? { site: scenery.id } : {}),
-        damage: (player.shotDamage + tal[0] * 7 + tal[2] * 5) * 1.16,
+        damage: (player.shotDamage + tal[0] * 7 + tal[2] * 5) * profile.power,
         skill: 0,
         bloodBlade: player.bloodWeapon,
       },
     };
   },
   function rainOfArrows({ tal, power, at }) {
-    addZone('arrows', at.x, at.y, 120 + tal[0] * 20, 3 + tal[2] * 0.6, { damage: (14 + tal[1] * 5) * power });
+    addZone('arrows', at.x, at.y, 120 + tal[0] * 20, 3 + tal[2] * 0.6, {
+      ammo: loadShot(gear.mainhand?.weapon).ammo,
+      damage: (14 + tal[1] * 5) * power,
+    });
   },
   function callWolf({ tal, power }) {
     // Refresh the permanent pack in place. Short-lived wolves from Storm of Talons keep their own timers.

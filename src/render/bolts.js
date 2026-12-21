@@ -30,6 +30,94 @@ const dot = (x, y, r, c) => {
 
 // The shot is drawn pointing along +x (the canvas is turned to its heading before).
 const LOOKS = {
+  bolt() {
+    const wake = ctx.createLinearGradient(-60, 0, 6, 0);
+    wake.addColorStop(0, '#42eeff00');
+    wake.addColorStop(1, '#abf7ff');
+    poly(
+      [
+        [-64, -7],
+        [4, -2],
+        [8, 0],
+        [4, 2],
+        [-64, 7],
+        [-18, 0],
+      ],
+      wake,
+    );
+    poly(
+      [
+        [-27, -3],
+        [-3, -3],
+        [2, 0],
+        [-3, 3],
+        [-27, 3],
+      ],
+      '#677489',
+      '#101626',
+      1.5,
+    );
+    poly(
+      [
+        [-8, -7],
+        [11, 0],
+        [-8, 7],
+        [-4, 0],
+      ],
+      '#d7ffff',
+      '#131d32',
+      1.5,
+    );
+    for (const d of [-1, 1])
+      poly(
+        [
+          [-33, d * 6],
+          [-22, d * 6],
+          [-15, 0],
+          [-26, 0],
+        ],
+        '#51cefb',
+        '#0a344b',
+      );
+    ctx.fillStyle = '#e9ffff';
+    ctx.fillRect(-24, -2, 26, 1.5);
+  },
+  bullet() {
+    const streak = ctx.createLinearGradient(-106, 0, 4, 0);
+    streak.addColorStop(0, '#e9492b00');
+    streak.addColorStop(1, '#ff9d26');
+    poly(
+      [
+        [-106, 0],
+        [1, -4],
+        [4, 0],
+        [1, 4],
+      ],
+      streak,
+    );
+    glow(0, 0, 15, '#ff9d27', 0.85);
+    poly(
+      [
+        [-9, -3],
+        [3, -3],
+        [8, 0],
+        [3, 3],
+        [-9, 3],
+      ],
+      '#ffcc69',
+      '#58212b',
+      1.2,
+    );
+    poly(
+      [
+        [-56, 0],
+        [3, -1.6],
+        [7, 0],
+        [3, 1.6],
+      ],
+      '#ffffcf',
+    );
+  },
   // Arcane comet: a bright core in a turning ring of runes, a tail of fading orbs and sparks peeling off.
   mage(c, t, s) {
     for (let k = 1; k <= 7; k++) {
@@ -306,7 +394,7 @@ export function drawClassShot(p, at = shotView(p)) {
   ctx.translate(at.x, at.y);
   ctx.rotate(Math.atan2(p.vy - (at.vz || 0), p.vx));
   ctx.lineJoin = 'round';
-  const look = p.knife ? 'knife' : p.arrow ? 'arrow' : p.holy ? 'holy' : LOOKS[id] ? id : 'warrior';
+  const look = p.knife ? 'knife' : p.arrow ? p.ammo || 'arrow' : p.holy ? 'holy' : LOOKS[id] ? id : 'warrior';
   if (p.poison) {
     ctx.strokeStyle = '#97db6788';
     ctx.lineWidth = 3;
@@ -317,7 +405,7 @@ export function drawClassShot(p, at = shotView(p)) {
     glow(0, 0, 13, '#ade375', 0.52);
   }
   // Draw the taper in projected velocity space. Stop short for slow shots.
-  if (look !== 'ranger' && look !== 'arrow') {
+  if (look !== 'ranger' && !p.arrow) {
     const length = Math.min(74, 0.12 * Math.hypot(p.vx, p.vy - (at.vz || 0)));
     const tail = ctx.createLinearGradient(-length, 0, 0, 0);
     tail.addColorStop(0, 'transparent');

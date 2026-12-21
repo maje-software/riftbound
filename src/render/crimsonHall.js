@@ -1,8 +1,8 @@
-// The undercroft of Blackwake. Red canals run under the bronze-lipped dais, below the suspended choir.
+// The undercroft of Blackwake. Red canals run under the bronze-lipped dais, below the cataracts.
 import { ctx as g, cam, W, H } from './canvas.js';
 import { at, art, box, circle, fade, line, shine, still, tau, view, seeded, plate, blaze } from './battlePaint.js';
 import { state, player } from '../core/state.js';
-import { court, crown, throne, bridgeEnd, servants, audience } from '../world/bloodCourt.js';
+import { court, crown, throne, mirror, bridgeEnd, servants, audience } from '../world/bloodCourt.js';
 import { turnstones } from './turnstones.js';
 
 const { sin, cos, PI } = Math,
@@ -26,7 +26,7 @@ function jewel(x, y, s = 1) {
     art('M-8 3L0 -13L-4 3L-2 11Z', '#ffedbf');
   });
 }
-function lancet() {
+export function lancet() {
   still('court-lancet', 254, 589, 568, () => {
     const stone = fade(-110, 0, 93, 0, '#151522', '#504052', '#232033', '#110e20', '#755068', '#191827');
     art('M-120 0V-346Q-114 -458 0 -558Q114 -458 120 -346V0Z', stone, '#070916', 6);
@@ -65,73 +65,188 @@ function lancet() {
     art('M-100 -46H100L70 -14L0 2L-70 -14Z', dark, '#513644', 3);
   });
 }
-function spire() {
-  still('court-spire', 161, 415, 386, () => {
-    const metal = fade(-60, 0, 61, 0, dark, '#494253', '#211f34', dark, '#654559', dark);
-    art('M-69 0L-42 -89V-268L-59 -314L-34 -292L0 -380L34 -292L59 -314L42 -268V-89L69 0Z', metal, dark, 5);
-    art('M-22 -300L0 -374L27 -286L2 -302Z', gold, dark, 3);
-    art('M-20 -233L0 -282L19 -233V-77L0 -50L-20 -77Z', '#170d20', gold, 2);
-    art('M0 -252L6 -220L0 -105L-6 -220Z', '#f15754');
-    for (const y of [-274, -70, -32, -8]) {
-      box(-50, y - 7, 100, 11, dark);
-      box(-52, y - 9, 104, 3, gold);
+// A winding cataract drops from the basalt lip into the lake. The combs of
+// reflected light below each fall drift more slowly than the vertical jets.
+function cataract(x, y, width, height, t, mirror) {
+  if (!view(court.x + x, court.y + y - height * 0.35, height * 0.89 + width)) return;
+  at(x, y, width / 240, 0, () => {
+    const h = (height * 240) / width;
+    g.scale(mirror, 1);
+    shine(0, 14, 284, '#e4193f78', 0.64);
+    g.save();
+    g.scale(1, h / 340);
+    // A long shelf disappears into the rock bank. The tributary bends towards
+    // the viewer over the shelf and tears into thinner ribbons at the edge.
+    still('vein-fall', 766, 566, 519, () => {
+      art(
+        'M-81 -330L-54 -373L95 -450L380 -503V-13L248 -28L186 -71L-90 -88L-98 -135Z',
+        fade(0, -495, 0, -10, '#241025', '#521029', '#180e20', '#300e21', '#1f0c22'),
+      );
+      for (let i = 0; i < 7; i++) {
+        at(58 + i * 49, -346 - i * 10, 1, 0.19 - i * 0.024, () => {
+          art(
+            'M-33 -38L11 -65L64 -37L38 55L63 161L4 283L-20 195L-14 100L-42 77Z',
+            fade(-32, 0, 44, 0, '#290c1d', '#541026', '#170d20', '#271029'),
+          );
+          art('M-41 -33L19 -94L52 -72L42 -29L-7 12Z', '#401125');
+          line('#8d2539', 2, -37, -30, 20, -89, 40, -77);
+        });
+      }
+      art(
+        'M-60 -334Q-34 -421 112 -422L269 -478L379 -492L381 -399L225 -392L188 -354L66 -312Z',
+        fade(0, -465, 0, -313, '#610d2b', '#ca1536', '#7b0a2d', '#dc2441', '#fd4851'),
+      );
+      art(
+        'M-28 -342Q49 -418 148 -409L286 -461L176 -405L268 -424L366 -415L162 -393Q40 -397 -28 -342ZM31 -350Q80 -386 144 -381L88 -375Z',
+        '#ff726261',
+      );
+      art('M-73 -320L-37 -370L11 -388L-42 -363Z', '#f24358');
+      art(
+        'M-70 -324C-92 -268 -62 -129 -148 2Q-36 22 126 -7C54 -62 135 -273 105 -346Q70 -379 -9 -367Q-54 -362 -70 -324Z',
+        fade(
+          -118,
+          -211,
+          112,
+          -182,
+          '#550a24',
+          '#d51539',
+          '#831035',
+          '#dc183b',
+          '#8c0629',
+          '#b51133',
+          '#600824',
+          '#f02b43',
+          '#6b092c',
+        ),
+      );
+      art('M-70 -324Q-36 -382 30 -362L74 -361L105 -346L73 -351L55 -323L47 -341L20 -349L6 -320L-1 -348L-32 -341Z', '#ff6762');
+      art(
+        'M-129 1Q-69 -137 -60 -319Q-51 -97 -77 4ZM27 -338Q53 -208 4 -89L46 -120L19 6L83 6Q61 -36 75 -177L68 -331Z',
+        '#ec234767',
+      );
+      art('M-102 0Q-54 -138 -47 -294Q-42 -150 -102 0ZM79 -321Q84 -101 56 -67Q102 -208 79 -321Z', '#ff716671');
+      art('M104 -322L119 -347L178 -351L152 -335L120 -210L99 -117L122 -269Z', '#5c0927');
+      art(
+        'M159 -83C165 -233 131 -314 175 -356L238 -377Q172 -333 193 -117L211 -59L155 -35Z',
+        fade(140, 0, 208, 0, '#6d102f', '#ba1233', '#79112f', '#e32a43', '#5d0c24'),
+      );
+      art(
+        'M-135 -49L-57 -96L-34 -31L-11 -103L31 -74L77 -97L141 -53L133 14L-135 12Z',
+        fade(0, -96, 0, 0, '#ff3f5900', '#f72b4e82'),
+      );
+    });
+    for (let j = 0; j < 21; j++) {
+      const u = (j * 0.33 + t * 0.49) % 1,
+        a = 1 - u;
+      const rx = 12 + a * 258,
+        ry = -374 - 68 * a + sin(17 * j) * 19;
+      line(j % 4 ? '#ff72655e' : '#ffac8680', 1 + (j % 3), rx + 19, ry - 5, rx, ry, rx - 20, ry + 5 + u * u * 7);
+      const v = (j * 0.53 + t * 0.7) % 1;
+      const px = 174 + sin(j) * 15 + 7 * cos(8 * v),
+        py = -325 + 245 * v * v;
+      line('#fc596459', 2, px, py, px - 3, py + 11 + v * 14);
     }
-    jewel(0, -70);
+    for (let i = 0; i < 42; i++) {
+      const u = (i * 0.618 + t * (0.51 + (i % 7) * 0.04)) % 1,
+        z = 2 * u + u * u;
+      const a = ((i * 46.7) % 164) - 63,
+        b = a * (1 + 0.35 * u * u * u) - 32 * u * u;
+      const y = -325 + z * 102;
+      line(
+        ['#ffb79570', '#61062678', '#f84e5f81', '#ff795d86'][i % 4],
+        1 + (i % 5),
+        b,
+        y,
+        b + sin(t * 4 + i) * 3,
+        y + 7 + u * 18,
+        b - 4 * u,
+        y + 14 + u * 34,
+      );
+    }
+    g.restore();
+    for (let i = 0; i < 67; i++) {
+      const u = (i * 0.63 + t * 0.92) % 1,
+        b = ((i * 101.35) % 264) - 132;
+      circle(b * (1 + 0.19 * u), 9 * sin(i) - 4 - 21 * u * (1 - u) * 4, 4 + 9 * u, 3 + 8 * u, i % 4 ? '#ff405579' : '#ff997676');
+      circle(b * (1 + 0.24 * u), -15 - 120 * u * (1 - u) * (1 + (i % 3) * 0.6), 1.4, 3.3, '#ffae87ac');
+    }
+    for (let i = 0; i < 8; i++) {
+      const u = (i * 0.125 + t * 0.38) % 1;
+      g.beginPath();
+      g.ellipse(0, 0, 119 + u * 120, 14 + u * 86, 0, -0.3 + sin(i), PI - 0.45 * cos(i));
+      g.strokeStyle = i % 3 ? '#fe476983' : '#ff92728a';
+      g.lineWidth = 3.45 * (1 - u);
+      g.stroke();
+    }
+    for (let i = 0; i < 37; i++) {
+      const u = i / 37,
+        v = 20 + u * 248;
+      const mid = sin(i * 5.7 + t) * 74 + sin(t * 3 + i) * 32;
+      line(
+        i % 5 ? '#ff47585c' : '#ffa6798c',
+        1 + (i % 3),
+        mid - 45 * (1 - u),
+        v,
+        mid,
+        v + 2 * sin(i + t),
+        mid + 30 * (1 - u),
+        v - 3,
+      );
+    }
   });
 }
 function hall() {
-  const t = state.time;
-  box(cam.x - 18, cam.y - 18, W + 36, H + 36, '#140b1c');
+  const t = state.time,
+    x = cam.x - court.x - 25,
+    y = cam.y - court.y - 25;
   g.save();
   g.translate(court.x, court.y);
-  const x = cam.x - court.x,
-    y = cam.y - court.y;
-  box(x - 16, y - 16, W + 32, H + 32, radial(0, 30, 1550, '#440f20', '#9b142d', '#370f23', '#1a0f21', '#0b0b19'));
-  for (let j = -12; j <= 12; j++) {
-    const u = j * 244,
-      v = -566 + Math.min(810, j * j * 39);
-    if (!view(u + court.x, v + court.y - 240, 440)) continue;
-    at(u, v, 1, 0, () => {
-      lancet();
-      shine(0, -207, 126, '#f941411e');
-    });
+  box(x, y, W + 50, H + 50, radial(0, 270, 1820, '#370921', '#570b25', '#930e2c', '#420e24', '#230e20'));
+  // The near current and the deep return flow travel in opposite directions.
+  for (let j = Math.floor(y / 24); j < (y + H + 80) / 24; j++) {
+    const v = j * 24;
+    g.beginPath();
+    for (let u = x - 120; u < x + W + 220; u += 52) {
+      const y0 = v + 26 * sin(u * 0.004 + j * 0.27 + t * 0.34) + 9 * sin(u * 0.009 + v * 0.024 - t * 0.6);
+      if (u === x - 120) g.moveTo(u, y0);
+      else g.lineTo(u, y0);
+    }
+    g.strokeStyle = j % 3 ? '#310e232f' : '#fe32512b';
+    g.lineWidth = 5 + 3 * cos(j);
+    g.stroke();
+  }
+  for (let i = 0; i < 560; i++) {
+    const v = ((i * 1523) % 3043) - 1340,
+      w = cos(v * 15) * 38;
+    const u = ((i * 2729 + t * (17 + (i % 28))) % 5100) - 2550;
+    if (!view(court.x + u, court.y + v, 120)) continue;
+    const dy = v + 10 * sin(t * 0.74 + i * 0.39);
+    line(i % 7 ? '#ef395444' : '#ff917564', 1 + (i % 3), u - 14, dy + 2, u + 9, dy, u + 41 + w, dy + 3);
+  }
+  // Feed the entire upper lip from the lake above. Tiers meet each
+  // bank at different heights, leaving open moving water between them.
+  box(-3300, -3300, 6600, 2560, fade(0, -1880, 0, -740, '#170d21', '#3a1026', '#690c25', '#210a1d'));
+  for (let i = -4; i <= 4; i++) {
+    const u = i * 390,
+      v = -694 + Math.min(230, 39 * i * i);
+    cataract(u, v, 407 + sin(i * 7) * 63, 616 - 88 * cos(i), t + i + 6, i < 0 ? -1 : 1);
   }
   for (const s of [-1, 1]) {
-    g.save();
-    g.scale(s, 1);
-    for (let j = 0; j < 5; j++) {
-      const u = 618 + j * 257;
-      for (let k = 0; k < 3; k++) {
-        const v = -193 + j * 80 + k * 556;
-        if (!view(court.x + u * s, court.y + v, 540)) continue;
-        at(u, v, 1, 0, () => {
-          art('M-43 91L-38 -277L46 -273L54 99Z', fade(-44, 0, 51, 0, '#530d29', '#da143b', '#8b0b2b', '#ff5846', '#610b2f'));
-          for (let i = 0; i < 14; i++) {
-            const h = -236 + ((t * (165 + i * 4) + i * 351) % 314),
-              w = sin(i * 34) * 35;
-            line(i % 3 ? '#ff714d77' : '#ffdf9661', 1.5 + (i % 3), w, h - 38, w + 2 * sin(i + t * 2), h + 6);
-          }
-          for (let k = 0; k < 5; k++) {
-            let a = (t * 0.58 + k * 0.2) % 1;
-            circle(0, 87, 26 + a * 76, 9 + a * 30, null, 0, '#f9675669', 2 - a * 1.8);
-          }
-          shine(0, 79, 130, '#fe193ca9', 0.56);
-          at(71, -28, 1, 0, spire);
-        });
-      }
-    }
-    g.restore();
+    cataract(979 * s, -157 + s * 93, 626, 420, t + 3 * s + 6, s);
+    cataract(1132 * s, 423 - s * 175, 585, 462, t + 2 * s + 5, s);
+    cataract(1573 * s, 1022, 686, 514, t + 3, s);
+    cataract(899 * s, 1137 + 138 * s, 528, 348, t + 2 * s + 3, s);
   }
-  for (let i = 0; i < 125; i++) {
-    const a = i * 1.777,
-      r = 580 + ((i * 1671) % 677);
-    const u = cos(a) * r,
-      v = sin(a) * r + ((i * 63 + t * 89) % 76) - 54;
-    if (view(court.x + u, court.y + v, 50))
-      circle(u, v, 1 + (i % 3), 2 + (i % 6), i % 4 ? '#f6454b88' : '#ffc18996', 0.26 * sin(a));
+  // The court throws a dark reflection straight down onto the water.
+  circle(0, 183, 568, 553, '#2208196e');
+  for (let i = 0; i < 56; i++) {
+    const a = i * 2.4 + t * 0.13,
+      r = 578 + ((i * 23) % 105);
+    circle(cos(a) * r, sin(a) * r + 124, 3 + (i % 4), 1.4, '#ff895669');
   }
   g.restore();
 }
+
 function dais() {
   still('court-dais', 1130, 1268, 560, () => {
     const r = court.r;
@@ -285,6 +400,16 @@ export function drawHall(home) {
     if (home) {
       plate('THRONE OF BLACKWAKE', throne.x, throne.y - 10, bone);
       servants.forEach((n, j) => attendant(n, j, t));
+      at(mirror.x, mirror.y, 1, 0, () => {
+        circle(0, 0, 44, 11, dark, 0, gold, 2);
+        at(0, -50 + sin(t * 2) * 4, 1, 0, () => {
+          shine(0, 0, 80, '#ff145666');
+          art('M-41 -56L-12 -43L0 -68L12 -43L41 -56L31 -20L0 43L-31 -20Z', dark, gold, 2);
+          art('M0 -44L25 -11L0 34L-25 -11Z', fade(0, -44, 0, 34, '#eb3753', '#47112c', '#fb2955'), bone, 2);
+          jewel(0, -7, 0.81);
+        });
+        plate('HEMON’S ECHO', 0, 22, bone);
+      });
     } else
       at(x, y, 1, 0, () => {
         shine(0, -46, 113, '#ee244679');

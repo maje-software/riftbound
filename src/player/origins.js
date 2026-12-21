@@ -1,8 +1,9 @@
 // Classes and races: stats, ability names/costs, choosing an origin.
+import { fitRanger } from '../items/loadout.js';
 import { validStyle } from './appearance.js';
 import { uiChanged } from '../core/events.js';
 import { clamp } from '../core/math.js';
-import { gear, player, skills } from '../core/state.js';
+import { bag, gear, player, skills } from '../core/state.js';
 import { applyTalents } from './talents.js';
 import { startAtHomeland } from '../world/homelands.js';
 
@@ -52,7 +53,7 @@ export const CLASS_DEFS = {
     ],
     sounds: ['ember', 'raise', 'raise', 'heal', 'void'],
     cost: [5.5, 10, 12, 12, 9],
-    cd: [0.90, 8, 7.5, 5.5, 3],
+    cd: [0.9, 8, 7.5, 5.5, 3],
   },
   mage: {
     name: 'Mage',
@@ -133,7 +134,7 @@ export const CLASS_DEFS = {
     crit: 6,
     move: 1.06,
     melee: 0.6,
-    desc: 'Hunter of the wilds · aimed arrows, a rain of shafts, a wolf at your side, and never standing still.',
+    desc: 'Hunter of the wilds · aim a bow, crossbow or gun and hunt alongside your wolf.',
     names: ['Aimed Shot', 'Rain of Arrows', 'Call Wolf', 'Survival Instinct', 'Barbed Volley'],
     labels: [
       'Aimed Shot · a fast, heavy arrow',
@@ -290,6 +291,7 @@ export function chooseOrigin(c, r, lock = false, body, styleCode) {
       weapon: { hemomancer: 'chalice', ranger: 'bow' }[c],
     };
   }
+  fitRanger(player, gear, bag);
   refreshAppearance();
   uiChanged('skills');
   uiChanged('gear');

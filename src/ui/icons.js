@@ -1,4 +1,5 @@
 // Inventory art, and the talent window: three spec trees whose ability talents show that ability's picture.
+import { family } from '../items/loadout.js';
 import { cloakMotif, cloakTint } from '../render/cloaks.js';
 import { crest } from './medallions.js';
 import { prettyKey } from './bindings.js';
@@ -79,6 +80,7 @@ const named = {
   'Lanternjaw Claws': 'talons',
 };
 export function itemArt(it, slot = it.equipSlot) {
+  slot = family(slot);
   if (it.tonic && Object.hasOwn(bottles, it.tonic)) return crest('flask_' + it.tonic, bottles[it.tonic]);
   if (it.cut && Object.hasOwn(cuts, it.cut)) return crest(...cuts[it.cut]);
   if (it.art && Object.hasOwn(trade, it.art)) return crest(it.art, trade[it.art]);

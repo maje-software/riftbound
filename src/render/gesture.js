@@ -1,4 +1,5 @@
 // Pose tracks for the six hero rigs. Local +x faces the target. All clocks are in simulation seconds.
+import { loadShot } from '../items/loadout.js';
 import { bowFrame } from './castArt.js';
 import { movement, balance } from './kinematics.js';
 
@@ -17,6 +18,8 @@ const legend = {
   staff: 'wave',
   skull: 'invoke',
   bow: 'nock',
+  crossbow: 'nock',
+  gun: 'nock',
   knives: 'scatter',
   chalice: 'wave',
 };
@@ -198,6 +201,22 @@ export function gesture(a, t, pose, dead, cue) {
     case 'salvo': {
       const high = move === 'salvo',
         draw = slot === 0 ? age : cast - (high ? 0.09 : 0.016);
+      const kind = a.look?.mainhand?.weapon;
+      if (kind === 'crossbow' || kind === 'gun') {
+        const gun = kind === 'gun',
+          fired = draw - loadShot(kind).wind;
+        const kick = ease(fired, 0, 0.025) * (1 - ease(fired, 0.025, 0.16));
+        const reload = Math.sin(Math.PI * ease(fired, 0.065, 0.245));
+        const grip = 18 - kick * (gun ? 7 : 4);
+        rig.bow = { grip, hand: grip - 15 + 6 * reload, hold: 1 - ease(draw, 0.25, 0.33), fired, kick, reload };
+        rig.drawing = draw >= 0 && draw < 0.33;
+        target = (high ? mix(local, -1.1, ease(cast, 0, 0.1)) : local) - kick * (gun ? 0.25 : 0.11) + reload * 0.12;
+        rig.lift = -3 - (high ? 10 : 0) + reload * 3;
+        rig.lean += 0.088 * kick;
+        weight = 0.65 * kick - 0.18;
+        sink = reload * 2;
+        break;
+      }
       rig.bow = bowFrame(draw);
       rig.drawing = draw >= 0 && draw < 0.3;
       const { pull, kick } = rig.bow;

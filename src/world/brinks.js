@@ -1,6 +1,6 @@
 // A solid floor for monsters and loot, a fall for heroes. Use the actual room and passage outlines on both peers.
 import { OVERWORLD_WIDTH as W, pocketAt } from '../core/constants.js';
-import { court, audience } from './bloodCourt.js';
+import { court, audience, hallAt } from './bloodCourt.js';
 import { aerie, dens } from './aerie.js';
 import { belfry } from './belfry.js';
 import { warren } from './warren.js';
@@ -28,7 +28,7 @@ export function openLip(x, y, margin = 0) {
   }
   if (id === 'rift') return sea.mode === 'battle' && crownBounds(x, y) && tideWall(x, y, margin);
   let d, run;
-  if (id === 'hemon' && audience()) d = court;
+  if (id === 'hemon' && audience() && !hallAt({ x, y })) d = court;
   if (id === 'aerie' && ['hunt', 'hydra'].includes(aerie.mode)) d = dens[aerie.den];
   if (id === 'maw') {
     d =

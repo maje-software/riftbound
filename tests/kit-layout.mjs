@@ -66,7 +66,7 @@ try {
     });
     await shot(width);
     assert.equal(overflow, 0);
-    assert.equal(Object.keys(slots).length, 11);
+    assert.equal(Object.keys(slots).length, 13);
     for (const slot of Object.values(slots)) {
       assert.ok(slot.left >= scene.left && slot.right <= scene.right);
       assert.ok(slot.top >= card.top && slot.bottom <= card.bottom, 'All slots visible at ' + width);
@@ -76,6 +76,7 @@ try {
       head.x < doll.x + doll.width / 2 && head.y < neck.y && neck.y < shoulders.y && shoulders.y < cloak.y && cloak.y < chest.y,
     );
     assert.ok(hands.x > doll.x + doll.width / 2 && hands.y < legs.y && legs.y < ring.y && ring.y < trinket.y);
+    assert.ok(slots.ring2.y > ring.y && slots.ring2.y < trinket.y && slots.trinket2.y > trinket.y);
     assert.ok(mainhand.y > doll.y + doll.height * 0.8 && mainhand.y === offhand.y);
     assert.ok(mainhand.right < offhand.left);
     assert.ok(Math.abs(mainhand.left + offhand.right - doll.left - doll.right) < 1);
@@ -88,6 +89,7 @@ try {
     const { renderBag } = await import('/src/ui/panels.js');
     const ring = { equipSlot: 'ring', rarity: 'Rare', name: 'Rime Band', stats: { crit: 5, haste: 3 } };
     gear.ring = ring;
+    gear.ring2 = { ...ring, name: 'Winter Loop', stats: {} };
     gear.trinket = { equipSlot: 'trinket', name: 'High Star', stats: { crit: 65 } };
     gear.neck = null;
     bag.splice(

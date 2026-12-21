@@ -15,6 +15,7 @@ const RELAY_PORT = await freePort(), relayArgs = ['--relay', `ws://localhost:${R
 // Slowest first, so the last suite to start is a short one.
 const suites = [
   ['Blackwake court, coronation and lethal edges','tests/hemon.mjs'],
+  ['Ranger arsenal and paired jewellery', 'tests/quiver.mjs'],
   ['Blood King level 60 trial', 'tests/hemon-play.mjs'],
   ['Blackwake court multiplayer', 'tests/hemon-online.mjs',relayArgs],
   ['Hollow Archive chapters and cover', 'tests/archive.mjs'],

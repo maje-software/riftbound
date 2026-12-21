@@ -1,97 +1,14 @@
 // Instrument recipes for weapon contacts, casting, footsteps and breaking scenery. One cached PCM source per cue.
+import {cue, spells} from './foleyKeys.js';
 import {bossCues,bossSound} from './encounterCues.js';
-import {kilnCues,kilnSound} from './kiln.js';
+import {kilnSound} from './kiln.js';
 import { bowDraw, bowRelease, bowImpact } from './bow.js';
-import { stepKey, makeStep, stepLevel, caveReturn } from './steps.js';
+import { makeStep, stepLevel, caveReturn } from './steps.js';
 const rate = 24000;
 const tau = Math.PI * 2;
 // A wavetable keeps the initial synthesis of layered spell chords off the hot path for Math.sin.
 const wave = new Float32Array(32768);
 for (let i = 0; i < wave.length; i++) wave[i] = Math.sin((i * tau) / wave.length);
-const types = ['sword', 'axe', 'bow', 'knives', 'hammer', 'staff', 'skull', 'chalice'];
-const spells = {
-  warrior: ['sword', 'quake', 'banner', 'wind', 'rush', 'iron'],
-  ranger: ['bow', 'rain', 'wolf', 'instinct', 'briars', 'flight'],
-  shadowstalker: ['knives', 'smoke', 'fan', 'pulse', 'mark', 'midnight'],
-  necromancer: ['skull', 'graves', 'raise', 'drain', 'pact', 'crypt'],
-  mage: ['staff', 'frost', 'fall', 'ward', 'blink', 'stars'],
-  hemomancer: ['chalice', 'stream', 'shell', 'bond', 'reservoir', 'eclipse'],
-};
-const aliases = {
-  hit: 'hit.sword',
-  iceslash: 'swing.sword',
-  ember: 'swing.staff',
-  frost: 'frost',
-  raise: 'raise',
-  wave: 'banner',
-  dash: 'dash',
-  ram: 'ram',
-  void: 'blink',
-  slam: 'quake',
-  hurt: 'hurt',
-  heal: 'mend',
-  storm: 'storm',
-  loot: 'loot',
-  kill: 'kill',
-  meteor: 'meteor',
-  iceSpike: 'spike',
-  deepFreeze: 'freeze',
-  icegrind: 'grind',
-  chain: 'chain',
-  roar: 'roar',
-  wyrmRoar: 'wyrmRoar',
-  wyrmFire: 'wyrmFire',
-  wyrmDeath: 'wyrmDeath',
-  ...kilnCues,
-  ...bossCues,
-  bearRoar: 'bear',
-  spiritRoar: 'spirit',
-};
-function enemy(kind = '') {
-  if (/guard|knight|soldier|armor|sentinel|warden/i.test(kind)) return 'iron';
-  if (/bone|undead|skeleton|lich|skull/i.test(kind)) return 'bone';
-  if (/wisp|mage|spirit|shade|ghost|spect/i.test(kind)) return 'shade';
-  return 'beast';
-}
-function cue(name, e) {
-  const kit = Object.hasOwn(spells, e.classId) ? spells[e.classId] : spells.warrior;
-  const weapon = types.includes(e.weapon) ? e.weapon : kit[0];
-  switch (name) {
-    case 'swing':
-      return (e.finisher ? 'finish.' : 'swing.') + weapon;
-    case 'draw':
-      return 'draw';
-    case 'release':
-      return 'swing.bow';
-    case 'impact':
-      return e.weapon || e.classId ? (e.crit ? 'crit.' : 'hit.') + weapon : 'smash';
-    case 'cast':
-      if (e.slot === 0) return 'swing.' + weapon;
-      if (e.slot === 5) return 'art.' + weapon;
-      if (e.slot === 6) return 'signature.' + kit[5];
-      if (e.slot === 7) return 'ultimate.' + kit[5];
-      return kit[e.slot] || 'ward';
-    case 'legendary':
-      return 'art.' + weapon;
-    case 'ultimate':
-      return 'ultimate.' + kit[5];
-    case 'enemyAttack':
-    case 'enemyHit':
-      return name + '.' + enemy(e.kind);
-    case 'footstep':
-      return stepKey(e);
-    case 'chop':
-    case 'shatter':
-    case 'fell':
-      return name + '.' + (['crate', 'cask', 'urn'].includes(e.kind) ? e.kind : 'tree');
-    case 'ignite':
-    case 'crackle':
-      return name;
-    default:
-      return Object.hasOwn(aliases, name) ? aliases[name] : null;
-  }
-}
-
 // Bake the transients, material resonances and brief reflections together. The simulation RNG is never touched.
 function sample(ac, key) {
   const [name, type] = key.split('.');
@@ -281,6 +198,18 @@ function sample(ac, key) {
         thud(t + 0.086, 0.72, 0.81 * g);
         ring(t + 0.084, 217, 0.47, 0.52 * g);
         break;
+      case 'gun':
+        air(t,.18,8200,190,.95*g,.0005);
+        mode(t,.26,250,45,.87*g,.001);
+        air(t+.018,.32,1250,135,.47*g,.005);
+        ring(t+.106,1840,.09,.24*g);
+        break;
+      case 'crossbow':
+        wood(t,1.5,.9*g);
+        mode(t,.09,815,218,.35*g);
+        air(t+.009,.16,5700,640,.75*g,.004);
+        ring(t+.025,1340,.16,.33*g);
+        break;
       case 'bow':
         looseArrow(t, 1, g);
         break;
@@ -305,6 +234,10 @@ function sample(ac, key) {
     const heavy = w === 'axe' || w === 'hammer';
     if (w !== 'bow') thud(t, heavy ? 0.74 : w === 'knives' ? 1.68 : 1, 1);
     switch (w) {
+      case 'gun':
+        debris(t,3,1.5,.4,.08);
+        break;
+      case 'crossbow':
       case 'bow':
         bowImpact({ air, mode }, t);
         break;
@@ -377,6 +310,18 @@ function sample(ac, key) {
       thud(0.21, 0.72);
       sparks(0.25, 0.69);
       air(0.14, 0.92, 1760, 146, 1.2, 0.077);
+    }
+    if (w === 'gun') {
+      for (let j = 1; j <= 3; j++) swing(0.041 * j, w, 0.76 - j * 0.12);
+      thud(0.02, 0.61, 1.12);
+      air(0.09, 0.57, 770, 85, 0.86, 0.033);
+      debris(0.18, 5, 1.86, 0.36, 0.29, true);
+    }
+    if (w === 'crossbow') {
+      swing(0.062, w, 0.8);
+      swing(0.119, w, 0.65);
+      ring(0.145, 1300, 0.41, 0.36);
+      debris(0.19, 7, 1.7, 0.48, 0.25);
     }
     if (w === 'bow') {
       for (let j = 0; j < 4; j++) looseArrow(0.04 + j * 0.043, 0.81 + 0.123 * j, 0.62);
@@ -470,6 +415,10 @@ function sample(ac, key) {
     case 'crackle':
       air(0, 0.66, 473, 660, 0.65, 0.067);
       sparks(0.01, 0.578, 0.77, 12);
+      break;
+    case 'cock':
+      wood(0,1.9,.38);
+      ring(.019,1690,.045,.18);
       break;
     case 'draw':
       bowDraw(air);
@@ -825,6 +774,7 @@ export function prepareFoley(audio, classId) {
     'enemyAttack.beast',
   ];
   if (weapon === 'bow') keys.unshift('draw', 'swing.bow.1', 'swing.bow.2');
+  if (weapon === 'bow') keys.push('cock', 'swing.crossbow', 'swing.gun', 'hit.crossbow', 'hit.gun');
   if (weapon === 'sword') keys.push('finish.sword', 'ram');
   for (let slot = 1; slot <= 7; slot++) keys.push(cue('cast', { classId, slot }));
   let attempts = 80;

@@ -9,7 +9,7 @@ import { chooseBoon } from '../encounters/boons.js';
 import { emit, toast } from './events.js';
 import { mouseWorld, bag, curSlot, localSlot, player, state } from './state.js';
 import { frontAction } from '../items/forge.js';
-import { equipRelic, removeCloak, usePotion } from '../items/gear.js';
+import { equipRelic, removeAccessory, removeCloak, usePotion } from '../items/gear.js';
 import { buyOffer, closeShop } from '../items/shop.js';
 import { interact } from '../player/interact.js';
 import { chooseMount, toggleMount } from '../player/mounts.js';
@@ -86,8 +86,11 @@ function applyAction(a) {
     case 'removeCloak':
       removeCloak();
       break;
+    case 'removeAccessory':
+      removeAccessory(a.slot);
+      break;
     case 'equip':
-      if (!state.dead && !state.won) equipRelic(a.index);
+      if (!state.dead && !state.won) equipRelic(a.index, !!a.other);
       break;
     case 'buy':
       buyOffer(a.index, a.quote);

@@ -1,4 +1,5 @@
 // Live class reference. Costs, cooldowns, final branches and ability icons come from the equipped build.
+import { loadShot } from '../items/loadout.js';
 import { crest } from './medallions.js';
 import { gear, player, skills } from '../core/state.js';
 import { classOf } from '../player/origins.js';
@@ -44,7 +45,7 @@ export const notes = {
   ranger: [
     'Fire an arrow for 116% of attack damage and direct your wolf. Shatter Rime from frost magic for 35% more damage.',
     'Rain arrows up to 560 units away for 3s, extinguishing fires and drenching enemies for 4s. Follow with Storm of Talons to chain lightning.',
-    'Call a wolf for 40s. Your arrows guide its attacks. Recast to refresh your pack and grant it 50% faster movement and attacks for 4s.',
+    'Call a wolf for 40s. Your shots guide its attacks. Recast to refresh your pack and grant it 50% faster movement and attacks for 4s.',
     'Heal yourself and move 25% faster for 4s. Use the speed to open a shooting lane.',
     'Pin enemies in a circle up to 530 units away. The volley stuns for 1.4s and slows for 4s.',
   ],
@@ -56,6 +57,31 @@ export const notes = {
     'Place a reservoir up to 310 units away. It stores excess healing for 20s. Cast again for free to heal nearby allies with the stored power.',
   ],
 };
+// The spellbook and live action bar share the equipped ammunition and power.
+export function skillCard(cl, i) {
+  const id = player.classId,
+    weapon = gear.mainhand?.weapon;
+  const card = { name: cl.names[i], label: cl.labels[i], note: notes[id]?.[i] || cl.labels[i], icon: i };
+  if (id !== 'ranger' || i > 1 || !['gun', 'crossbow'].includes(weapon)) return card;
+  const { ammo, power } = loadShot(weapon);
+  const rifle = weapon === 'gun';
+  if (i === 0) {
+    card.icon = weapon;
+    card.label = 'Aimed Shot · ' + (rifle ? 'a fast rifle shot' : 'a heavy piercing bolt');
+    card.note =
+      'Fire a ' +
+      ammo +
+      ' for ' +
+      Math.round(power * 100) +
+      '% of attack damage and direct your wolf. Shatter Rime from frost magic for 35% more damage.';
+  } else {
+    card.name = rifle ? 'Lead Rain' : 'Bolt Storm';
+    card.icon = rifle ? 'bulletRain' : 'boltRain';
+    card.label = card.name + ' · ' + ammo + 's fall at the cursor';
+    card.note = card.note.replace('Rain arrows', 'Rain ' + ammo + 's');
+  }
+  return card;
+}
 const num = (x) => Math.round(x * 100) / 100;
 const key = (k) => prettyKey(k).replaceAll('&', '&amp;').replaceAll('<', '&lt;');
 export function spellbook() {
@@ -96,18 +122,16 @@ export function spellbook() {
     skills
       .map((sk, i) => {
         const p = pathTalent(i),
-          pic = crest(i);
+          card = skillCard(cl, i),
+          pic = crest(card.icon);
         return entry(
           pic,
           String(i + 1),
-          cl.names[i],
+          card.name,
           releaseReady(i)
             ? 'Free release'
-            : num(sk.cost * costFactor(i) * (mastered() ? 0.5 : 1)) +
-                ' Ember · ' +
-                num(recoveryTime(i, haste)) +
-                's',
-          notes[id][i] + (id === 'warrior' && i === 4 ? ' Range · ' + num(chargeRange(sk.talents)) : ''),
+            : num(sk.cost * costFactor(i) * (mastered() ? 0.5 : 1)) + ' Ember · ' + num(recoveryTime(i, haste)) + 's',
+          card.note + (id === 'warrior' && i === 4 ? ' Range · ' + num(chargeRange(sk.talents)) : ''),
           p && p.name + ' · ' + p.text,
         );
       })

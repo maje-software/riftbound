@@ -1,5 +1,6 @@
 // Breakable stores, fire spreading through a canopy, flying splinters and regrowth. All motion is derived from world time.
 import { ctx as g, stillCanvas } from './canvas.js';
+import { BLAST_RADIUS, fuse } from '../world/breakables.js';
 import { drawWeirdTree } from './trees.js';
 import { glow, shade } from './landscape.js';
 import { line as l, oval as o, shape as p } from './horses.js';
@@ -14,6 +15,7 @@ const pigments = [
   ['#224050', '#337385', '#66c5c5', '#da9551', '#ffdd8d'],
   ['#512b4d', '#974660', '#ea926d', '#88adad', '#ffcf76'],
   ['#323350', '#55538a', '#a496ce', '#eab760', '#fff1b9'],
+  ['#611431', '#d42c29', '#fc763b', '#302336', '#ffda6a'],
 ];
 const unit = (v) => clamp(v, 0, 1);
 function ease(v) {
@@ -86,9 +88,10 @@ function prop(kind, variant) {
     }
     path('M-4 -36L6 -35', null, trim, 2.4);
   } else if (kind === 'cask') {
-    path('M-16 -35Q-24 -14 -15 1Q0 11 15 1Q24 -14 16 -35Z', '#713828', ink, 2.5);
-    path('M-12 -35Q-19 -13 -12 2Q-4 7 4 5L6 -32Z', '#b56330');
-    path('M-11 -33Q-16 -14 -11 1L-7 3Q-11 -16 -6 -31Z', '#dd8946');
+    const powder = variant === 4;
+    path('M-16 -35Q-24 -14 -15 1Q0 11 15 1Q24 -14 16 -35Z', powder ? dark : '#713828', ink, 2.5);
+    path('M-12 -35Q-19 -13 -12 2Q-4 7 4 5L6 -32Z', powder ? paint : '#b56330');
+    path('M-11 -33Q-16 -14 -11 1L-7 3Q-11 -16 -6 -31Z', powder ? high : '#dd8946');
     for (let i = -2; i <= 2; i++) {
       a.save();
       a.translate(i * 7, 0);
@@ -110,8 +113,17 @@ function prop(kind, variant) {
     circle(-3, -36, 3.7, 2.2, '#211621');
     path('M-3 -36Q-4 -46 7 -45L11 -50', null, ink, 3.8);
     path('M-3 -36Q-4 -46 7 -45L11 -50', null, trim, 1.8);
-    path('M-1 -23L7 -15 0 -7 -8 -15Z', dark, ink);
-    path('M0 -21L-4 -14 -1 -14 -2 -9 4 -16 1 -16Z', trim);
+    if (powder) {
+      path('M-16 -14Q0 -7 16 -14', null, '#ff5530', 6);
+      path('M-12 -13L0 -26 12 -13 0 0Z', ink, trim, 1.4);
+      path('M-4 -9C-9 -16 0 -13 -2 -22Q3 -19 3 -14L5 -16C8 -10 5 -8 0 -7L-2 -8Z', '#ff6a23');
+      path('M-2 -8Q-4 -11 0 -14C0 -11 3 -10 2 -8L0 -7Z', '#fff4a7');
+      path('M7 -45L11 -50', null, '#ff9b43', 2.4);
+      circle(11, -50, 2.2, 2.2, trim);
+    } else {
+      path('M-1 -23L7 -15 0 -7 -8 -15Z', dark, ink);
+      path('M0 -21L-4 -14 -1 -14 -2 -9 4 -16 1 -16Z', trim);
+    }
   } else {
     for (const d of [-1, 1]) {
       a.save();
@@ -305,13 +317,70 @@ function crown(obj, amount, rotation, alpha, flatten = 1) {
   drawWeirdTree(obj.tree);
   g.restore();
 }
+// Radius stays fixed through the arming sequence. The inner ring and burning
+// fuse both count down to the authoritative blast, even after a late join.
+function powderSignal(obj, age) {
+  const ring = (r, color, w) => {
+    g.lineWidth = w;
+    g.strokeStyle = color;
+    g.beginPath();
+    g.arc(0, 0, r, 0, Math.PI * 2);
+    g.stroke();
+  };
+  const q = unit((state.time - obj.burn) / fuse(obj));
+  g.save();
+  if (!obj.down) {
+    const pulse = Math.sin(q * q * 29);
+    // Friendly pulses are mint, away from the enemy's gold and red tells.
+    o(0, 0, BLAST_RADIUS, BLAST_RADIUS, obj.litBy ? '#53ffdc0c' : '#ff851211');
+    ring(BLAST_RADIUS, '#30162488', 3.8);
+    ring(BLAST_RADIUS, obj.litBy ? '#78e6ce' : '#ffc45c', 1.6);
+    ring(BLAST_RADIUS * q, obj.litBy ? '#aaffec85' : '#ffc55e8a', 2 + q);
+    for (let i = 0; i < 8; i++) {
+      g.rotate(Math.PI / 4);
+      const y = BLAST_RADIUS - 4;
+      p(obj.litBy ? '#bcffdf' : '#ffe395', [-5, y], [0, y - 7 - 2 * pulse], [5, y]);
+    }
+    glow(11, -48, 24 + pulse * 3, '#ff871a', 0.65);
+  } else if (age < 0.57) {
+    const v = unit(age / 0.57),
+      k = 1 - (1 - v) ** 4;
+    g.globalAlpha *= 1 - ease(v);
+    glow(0, 0, BLAST_RADIUS, '#ff6b1e', 0.8);
+    ring(BLAST_RADIUS * k, '#ff7b24', 3 + 10 * (1 - v));
+    ring(BLAST_RADIUS * k * 0.965, '#fff5b0', 2.2);
+    for (let j = 0; j < 17; j++) {
+      const a = j * 2.39996 + obj.id;
+      const d = k * (75 + 101 * hash2(obj.id, j));
+      const x = Math.cos(a) * d,
+        y = Math.sin(a) * d;
+      l('#ffba46', 2.3, [x * 0.77, y * 0.77], [x, y]);
+      if (j % 3 === 0) tongue(x, y, 10 * (1 - v), 18 + 30 * (1 - v), a + v * 5);
+      else o(x, y, 3.4, 1.7, '#fff7b8', a);
+    }
+  }
+  g.restore();
+}
+function steam(tree, age) {
+  const q = unit(age / 0.96);
+  g.save();
+  g.globalAlpha *= 1 - ease(q);
+  glow(0, -12, 55, '#80f9ff', 0.52);
+  for (let j = 0; j < 9; j++) {
+    const x = Math.sin(j * 7.15 + q * 2.4) * (15 + 27 * q);
+    const y = -18 - q * (38 + 4 * j) - (tree ? j * 7 : 0);
+    o(x, y, 5 + q * 9, 9 + q * 11, '#d4ffff7a', x * 0.018);
+    l('#a4fdff', 1.8, [x * 1.2, y * 0.46], [x * 1.2 + 1, y * 0.46 + 5]);
+  }
+  g.restore();
+}
 export function drawScenery(obj) {
   const tree = obj.kind === 'tree',
     now = state.time;
   const dead = obj.hp <= 0,
     age = dead ? Math.max(0, now - obj.down) : 0;
   const since = obj.hit ? Math.max(0, now - obj.hit) : Infinity;
-  if (tree && !dead && !obj.burn && since > 0.52) {
+  if (tree && !dead && !obj.burn && since > (obj.wet ? 0.96 : 0.52)) {
     drawWeirdTree(obj.tree);
     return;
   }
@@ -323,6 +392,7 @@ export function drawScenery(obj) {
   g.save();
   g.lineJoin = g.lineCap = 'round';
   g.translate(obj.x, obj.y);
+  if (obj.powder && obj.burn && age < 0.57) powderSignal(obj, age);
   if (tree) {
     if (!dead) crown(obj, 1, side * (kick * 0.115 + (obj.burn ? Math.sin(now * 12) * 0.017 : 0)), 1);
     else {
@@ -360,11 +430,12 @@ export function drawScenery(obj) {
     g.translate(kick * side * 6, -Math.abs(kick) * 4);
     g.rotate(kick * 0.21 * side);
     g.scale(k, k);
-    g.drawImage(prop(obj.kind, obj.id & 3), -32, -64, 64, 80);
+    g.drawImage(prop(obj.kind, obj.powder ? 4 : obj.id & 3), -32, -64, 64, 80);
     if (!dead) fracture(obj);
     g.restore();
   }
-  if (!dead && since < 0.49) fragments(obj, since, tree, true);
+  if (!dead && obj.wet && now - obj.wet < 0.96) steam(tree, now - obj.wet);
+  if (!dead && since < 0.49 && !obj.wet) fragments(obj, since, tree, true);
   if (obj.burn && age < 4.3) fire(obj, Math.max(0, now - obj.burn), age, tree);
   g.restore();
 }

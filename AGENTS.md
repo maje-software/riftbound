@@ -205,6 +205,10 @@ Decisions that are easy to undo by mistake:
 | Attack intervals, haste and cooldown meter | `player/progress.js`, `player/spells.js`, `ui/hud.js` |
 | Buffs, debuffs, durations and stacking | `ui/effects.js` |
 | Merchant illustration and price cards | `ui/shop.css`, `ui/icons.js`, `ui/illuminations.js` |
+| The Shattering, field objectives and party signals | `encounters/breach.js`, `encounters/breach.draw.js`, `ui/signal.js`, `tests/shattering.mjs` |
+| Orun, lightning counters and storm rendering | `encounters/titan.js`, `encounters/titan.draw.js`, `render/stormwright.js`, `tests/titan.mjs` |
+| Garrison roles, attack cues and cover | `enemies/tactics.js`, `render/tactics.js`, `tests/tactics.mjs`, `tests/ruin.mjs` |
+| Elemental reactions, drenched targets and visual effects | `combat/elements.js`, `render/elements.js`, `tests/elements.mjs` |
 | Saving and loading | `save/campaign.js` |
 | Combat ledger, co-op guest heroes, checkpoint format | `ui/recap.js`, `ui/visitors.js`, `save/hero.js`, `save/visitors.js` |
 | Travelling merchants, the alarm bell and the Tollkeeper | `encounters/roadwatch.js`, `encounters/roadwatch.draw.js` |

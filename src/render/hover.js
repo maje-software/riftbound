@@ -1,8 +1,8 @@
 // The plate under the mouse: name and health of whatever creature you point at (every enemy, boss, cow and beast alike).
-import { pickedSite } from '../world/breakables.js';
+import { pickedSite, fuse, damp } from '../world/breakables.js';
 import { prettyKey } from '../ui/bindings.js';
 import { heightOf, canReach, spaceDistance } from '../combat/altitude.js';
-import { player } from '../core/state.js';
+import { player, state } from '../core/state.js';
 import { clamp } from '../core/math.js';
 import { isHeavy } from '../player/strike.js';
 import { cows, enemies } from '../world/map.js';
@@ -104,17 +104,17 @@ function drawPlate(e) {
 function drawSiteLabel() {
   const o = pickedSite(drawnAim);
   if (!o) return;
-  const name = { tree: 'Tree', crate: 'Supply crate', urn: 'Clay urn', cask: 'Oak cask' }[o.kind];
-  const distance = spaceDistance(o, player);
-  const verb = o.burn
-    ? 'Burning'
-    : !canReach(player, o)
-      ? 'Behind cover'
-      : o.kind === 'urn'
-        ? 'Attack to smash'
-        : distance <= 185
-          ? 'Attack  ·  ' + prettyKey('i') + ' ignite'
-          : 'Attack  ·  Move closer to ignite';
+  const name = o.powder ? 'Powder keg' : { tree: 'Tree', crate: 'Supply crate', urn: 'Clay urn', cask: 'Oak cask' }[o.kind];
+  let verb;
+  if (damp(o)) verb = 'Damp  ·  Safe to break';
+  else if (o.burn && o.powder)
+    verb = 'Blast in ' + Math.max(0, fuse(o) - state.time + o.burn).toFixed(1) + ' s  ·  Douse with frost';
+  else if (o.burn) verb = 'Burning';
+  else if (!canReach(player, o)) verb = 'Behind cover';
+  else if (o.powder) verb = 'Strike to blast and stun nearby foes';
+  else if (o.kind === 'urn') verb = 'Attack to smash';
+  else if (spaceDistance(o, player) <= 185) verb = 'Attack  ·  ' + prettyKey('i') + ' ignite';
+  else verb = 'Attack  ·  Move closer to ignite';
   ctx.save();
   ctx.font = 'bold 12px Barlow, sans-serif';
   ctx.textAlign = 'center';

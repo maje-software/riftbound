@@ -1,4 +1,5 @@
 // The local minimap, scouting gestures, and atlas navigation across both continents.
+import { updateSignal } from './signal.js';
 import { surfaceKey, projectCoast, unprojectCoast, fitSurface, worldChart } from '../render/worldChart.js';
 import { statePlan } from '../render/stateCharts.js';
 import { west } from '../world/tide.js';
@@ -39,6 +40,7 @@ function size() {
 // Steps of the zoom, from close by to the whole world.
 const ZOOMS = [0.16, 0.1, 0.06, 0.035, 0.02, 0];
 export function mapFrame() {
+  updateSignal();
   frame.style.display = state.started && blood.state !== 'summoning' && !state.dead ? 'block' : 'none';
   if (frame.style.display === 'none') return;
   const chart = chartKey();
@@ -65,7 +67,7 @@ export function mapFrame() {
   }
   const far = frame.querySelector('.pinned');
   // At an intermediate ferry the giver is still on the other shore.
-  if (pin.at && !pin.at.task) {
+  if (pin.at && !pin.at.task && !pin.at.signal) {
     const goal = (pin.at.giver && personById(pin.at.giver)) || pin.at;
     if (Math.hypot(goal.x - player.x, goal.y - player.y) < 70) pin.at = null;
   }

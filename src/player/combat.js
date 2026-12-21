@@ -1,4 +1,6 @@
 // Damage dealt: blade contact, spell damage, crits, aggro, killing an enemy.
+import { noteTitanHit } from '../encounters/titan.js';
+import { defendSquad } from '../enemies/tactics.js';
 import { findEvidence } from '../items/field.js';
 import { wielded } from './cues.js';
 import { heightOf, canReach, closeEnough } from '../combat/altitude.js';
@@ -152,11 +154,13 @@ export function dealSpellDamage(target, amount, skillIndex, source = skillIndex)
   amount = criticalDamage(amount, bonuses) * (target.takes || 1);
   const crit = lastCrit;
   if (target.arenaMob) amount = trialStrike(target, amount);
+  if (target.outpost != null && amount > 0) amount = defendSquad(target, amount, source);
   const dealt = Math.max(0, target.practice ? amount : Math.min(amount, target.hp));
   if (dealt <= 0) return 0;
   aggroMobOnDamage(target);
   if (target.practice) target.received += dealt;
   else target.hp -= dealt;
+  if (target.kind === 'riftTitan') noteTitanHit(target);
   if (player.hp > 0 && bonuses.leech > 0) receiveHealing((dealt * bonuses.leech) / 100);
   if (gear.ring?.effect === 'gyre' && player.hp > 0) {
     player.gyreHits = ((player.gyreHits || 0) + 1) % 5;

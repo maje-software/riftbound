@@ -64,6 +64,38 @@ function spentAt(id) {
 }
 const article = (title, text, extra = '') => `<article><div><b>${title}</b><p>${text}</p></div>${extra}</article>`;
 const PAGES = {
+  shattering: [
+    'Shattering',
+    () =>
+      article(
+        'Follow a world event',
+        'A signal appears under your campaign objective on the main continent. Click it to track the event. The opening countdown gives you 18 seconds to get moving. You can join until the event ends. Stay near the fighting to earn gold and experience. Pick up first-victory gear from the ground.',
+      ) +
+      article(
+        'The Broken Seal',
+        'Intercept the spirits streaming from the tear. Each one that reaches a seal takes a quarter of its strength. Keep one of the three seals alive through four waves to earn the Last Keeper’s Signet.',
+      ) +
+      article(
+        'Cinderwake',
+        'Stand inside a vent for 2.4 seconds to cool it. You can step out to dodge a blast and come back. Ashbound spirits undo some of your progress if they reach the vent. Cool all three to earn the Cinderwake Bell.',
+      ) +
+      article(
+        'Orun, the Stormbreaker',
+        'Bait lightning onto his stone shell. Dodge at the last moment, then hit the glowing core for 70% extra damage. Jump the shockwave and sidestep the lances. Orun keeps roaming for five minutes and stays longer while fighting. Look for his ring after your first kill.',
+      ) +
+      article(
+        'Combine your spells',
+        'Rime lasts four seconds. Shatter it with an impact skill for 35% extra damage. Fire and frost in either order deal the same bonus and drench nearby foes in steam. Lightning hits wet enemies 15% harder and arcs to two more wet enemies. Try it in storm rain or at a riverbank. Check the Spellbook for your class’s combinations.',
+      ) +
+      article(
+        'Break a formation',
+        'Hit the green mender before the cast finishes. A guard can protect an ally from frontal strikes. Flank, stun or break the shield. Step aside when an archer locks the amber line. Use trees and crates for cover until arrows splinter them.',
+      ) +
+      article(
+        'Powder stores',
+        'Ignite a red barrel to stagger nearby troops and set off a chain reaction. Frost and water can put out a burning fuse. Move clear of the blast and watch for fire spreading to the trees.',
+      ),
+  ],
   emberfall: [
     'Emberfall',
     () =>
@@ -507,7 +539,7 @@ const PAGES = {
     },
   ],
 };
-let page = 'factions';
+let page = 'shattering';
 export const setGuidePage = (p) => PAGES[p] && (page = p);
 export const guideHtml = () =>
   state.started || page

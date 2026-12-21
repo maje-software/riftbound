@@ -1,8 +1,14 @@
 // Seeded breakable scenery. Only the host advances burns, removes collision and decides when a site may regrow.
+import { NET } from '../core/session.js';
+import { clamp, segmentHitsCircle } from '../core/math.js';
+import { pocketAt } from '../core/constants.js';
+import { foesNear, isHeavy, strike, stun } from '../player/strike.js';
+import { onGround } from './layers.js';
+import { refugeAt } from './refuges.js';
 import { worldSeed } from '../core/seed.js';
 import { createRng, deriveSeed } from '../rng.js';
 import { emit, toast } from '../core/events.js';
-import { state, player, slots, minions, mouseWorld, curSlot } from '../core/state.js';
+import { state, player, slots, minions, mouseWorld, curSlot, slotById, asPlayer } from '../core/state.js';
 import { canReach, heightOf, spaceDistance } from '../combat/altitude.js';
 import { trees, enemies, wildGround, respawnPoint } from './map.js';
 import { nearChasm } from './chasms.js';
@@ -36,7 +42,8 @@ const cells = new Map(),
 export let sceneryRevision = 0;
 const cell = (x, y) => Math.floor(x / 400) * 1024 + Math.floor(y / 400);
 const regrow = (o) => (o.tree ? 210 : 95);
-const fuse = (o) => (o.tree ? 3.2 : 1.6);
+export const BLAST_RADIUS = 185;
+export const fuse = (o) => (o.tree ? 3.2 : o.powder ? 1.25 : 1.6);
 function add(kind, x, y, r, tree = null) {
   const max = tree ? (tree.scale > 1.22 ? 5 : 4) : kind === 'crate' ? 2 : 1;
   const o = { id: scenery.length, kind, x, y, r, tree, max, hp: max, hit: 0, burn: 0, down: 0, until: 0, side: 1 };
@@ -46,6 +53,21 @@ function add(kind, x, y, r, tree = null) {
   const k = cell(x, y);
   if (!cells.has(k)) cells.set(k, []);
   cells.get(k).push(o);
+  return o;
+}
+// Add only after the entire outpost pass, so old save IDs, loot and placement RNG remain stable.
+// The front corners leave the central chest, gate and patrol lane clear.
+export function setupPowderStores(posts) {
+  for (const post of posts) {
+    if (!post.fort && post.id % 3 !== 0) continue;
+    const side = post.id % 2 ? 1 : -1;
+    for (const direction of post.fort ? [-1, 1] : [side]) {
+      const x = post.x + direction * 84,
+        y = post.y + direction * side * 6 + 82;
+      if (collides(x, y, 22) || nearChasm(x, y, 28)) continue;
+      add('cask', x, y, 22).powder = true;
+    }
+  }
 }
 export function around(x, y, r, visit) {
   for (let u = Math.floor((x - r) / 400); u <= Math.floor((x + r) / 400); u++)
@@ -145,7 +167,7 @@ function dirty(o) {
 }
 function clear(o) {
   if (o.tree) felled.delete(o.tree);
-  Object.assign(o, { hp: o.max, hit: 0, down: 0, burn: 0, until: 0, side: 1 });
+  Object.assign(o, { hp: o.max, hit: 0, down: 0, burn: 0, until: 0, side: 1, litBy: 0, hops: 0, wet: 0 });
   active.delete(o);
 }
 function collapse(o) {
@@ -154,10 +176,16 @@ function collapse(o) {
   o.until = o.down + regrow(o);
   if (o.tree) felled.add(o.tree);
   dirty(o);
-  audible(o, o.tree ? 'fell' : 'shatter');
+  audible(o, o.tree ? 'fell' : o.powder && o.burn ? 'meteor' : 'shatter');
+  if (o.burn && (o.powder || o.hops)) discharge(o);
 }
 export function chop(o, damage = 1, source = player) {
-  if (!o?.hp) return;
+  if (!o?.hp || o.retired || NET.role === 'guest') return;
+  // A hit primes a powder charge. Extra hits cannot skip the fuse and steal its credit.
+  if (o.powder && !damp(o)) {
+    burn(o, source);
+    return;
+  }
   o.side = o.x >= source.x ? 1 : -1;
   o.hit = state.time || 0.0001;
   o.hp = Math.max(0, o.hp - damage);
@@ -167,12 +195,127 @@ export function chop(o, damage = 1, source = player) {
     audible(o, 'chop');
   }
 }
-function burn(o, source) {
-  if (!o.hp || o.burn || o.kind === 'urn') return;
+export const damp = (o) => o.wet && state.time - o.wet < 3;
+const exposed = (o) => onGround(o) && !pocketAt(o.x, o.y) && !refugeAt(o.x, o.y, 40);
+const fuel = (o) => o.hp > 0 && !o.retired && !o.burn && o.kind !== 'urn' && !damp(o);
+function burn(o, source, owner = curSlot.id, hops = o.powder ? 2 : 0) {
+  if (NET.role === 'guest' || !fuel(o)) return false;
+  o.litBy = owner;
+  o.hops = hops;
+  o.wet = 0;
   o.burn = o.hit = state.time || 0.0001;
   o.side = o.x >= source.x ? 1 : -1;
   dirty(o);
   audible(o, 'ignite');
+  return true;
+}
+// Only ordinary field arrows collide with wooden cover. Test the whole step
+// and its flight height so missiles can pass over a crate from a bridge.
+// The guest retires its visual projectile, while chop only runs on the host.
+export function interceptArrow(p, ox, oy, oz) {
+  const dx = p.x - ox,
+    dy = p.y - oy;
+  const span = Math.max(Math.abs(dx), Math.abs(dy));
+  if (!Number.isFinite(span) || span > 2048 || !onGround(p)) return false;
+  let cover,
+    near = Infinity;
+  around(ox + dx / 2, oy + dy / 2, span / 2 + 48, (o) => {
+    if (!o.hp || (!o.tree && o.kind !== 'crate')) return;
+    const r = Math.min(28, o.r * (o.tree ? 0.71 : 0.89)) + (p.r || 0) * 0.5;
+    if (!segmentHitsCircle(ox, oy, p.x, p.y, o.x, o.y, r) || !exposed(o)) return;
+    const t = clamp(((o.x - ox) * dx + (o.y - oy) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+    const z = oz + (p.z - oz) * t - heightOf(o);
+    if (t < near && z > -25 && z < (o.tree ? 50 : 14)) {
+      cover = o;
+      near = t;
+    }
+  });
+  if (!cover) return false;
+  chop(cover, 1, { x: ox });
+  return true;
+}
+// Natural fire only jumps to one neighbour at a time. A powder blast can throw two
+// sparks, favouring another keg. Each relay consumes one hop, even between barrels.
+function discharge(o) {
+  if (!exposed(o)) return;
+  const owner = o.litBy && slotById(o.litBy);
+  if (o.powder && owner?.avatar.hp > 0 && spaceDistance(owner.avatar, o) < 900) {
+    asPlayer(owner, () => {
+      for (const e of foesNear(o.x, o.y, BLAST_RADIUS, false, o)) {
+        if (
+          isHeavy(e) ||
+          e.practice ||
+          e.quest ||
+          e.side ||
+          e.raidPost ||
+          e.kind === 'soldier' ||
+          e.kind === 'company' ||
+          !exposed(e)
+        )
+          continue;
+        // Ordinary damage rules award aggro, kills and XP to whoever first lit the chain.
+        strike(e, Math.max(1, (e.max || e.hp) * 0.32), 0, 'Powder keg');
+        if (e.hp > 0) stun(e, 1.15);
+      }
+    });
+  }
+  if (!o.hops) return;
+  const radius = o.powder ? BLAST_RADIUS : 117;
+  const next = [];
+  around(o.x, o.y, radius, (p) => {
+    if (!fuel(p) || !exposed(p)) return;
+    const d = spaceDistance(p, o);
+    if (d <= radius && canReach(o, p, 'area')) next.push({ p, cost: d - (p.powder ? radius : 0) });
+  });
+  next.sort((a, b) => a.cost - b.cost || a.p.id - b.p.id);
+  for (const { p } of next.slice(0, o.powder ? 2 : 1)) {
+    burn(p, o, o.litBy, o.hops - 1);
+    emit({ type: 'tinder', x: o.x, y: o.y, z: heightOf(o), tx: p.x, ty: p.y, tz: heightOf(p) });
+  }
+}
+// World events and titan impacts have no player owner. They never splash damage to
+// bystanders, award loot remotely or touch refuge, quest and instance props.
+export function igniteGround(x, y, r) {
+  const origin = { x, y };
+  if (NET.role === 'guest' || !Number.isFinite(x + y + r) || !exposed(origin)) return false;
+  let target,
+    range = r;
+  around(x, y, r, (o) => {
+    if (!fuel(o) || !exposed(o)) return;
+    const d = spaceDistance(origin, o);
+    if (d <= range && canReach(origin, o, 'area')) {
+      target = o;
+      range = d;
+    }
+  });
+  return !!target && burn(target, origin, 0, 2);
+}
+export function smashGround(x, y, r) {
+  const origin = { x, y };
+  if (NET.role === 'guest' || !Number.isFinite(x + y + r) || !exposed(origin)) return 0;
+  let count = 0;
+  around(x, y, r + 65, (o) => {
+    if (!o.hp || !exposed(o) || spaceDistance(origin, o) > r + o.r * 0.6 || !canReach(origin, o, 'area')) return;
+    o.side = o.x >= x ? 1 : -1;
+    o.hit = state.time || 0.0001;
+    if (o.powder && !o.burn && !damp(o)) burn(o, origin, 0);
+    else collapse(o);
+    count++;
+  });
+  return count;
+}
+export function quenchArea(from, r) {
+  if (NET.role === 'guest') return 0;
+  let count = 0;
+  around(from.x, from.y, r + 65, (o) => {
+    if (!o.hp || !o.burn || spaceDistance(o, from) > r + o.r * 0.6 || !canReach(from, o, 'area')) return;
+    o.hit = o.wet = state.time || 0.0001;
+    o.burn = o.hops = o.litBy = 0;
+    dirty(o);
+    if (!count) audible(o, 'frost');
+    count++;
+  });
+  return count;
 }
 // Only explicit area attacks hit unintended scenery. Trees never absorb unrelated arrows during a fight.
 export function smashArea(from, r, damage, fire = false, face = null) {
@@ -218,7 +361,7 @@ export function torch() {
   if (!site) {
     let d = 185;
     around(player.x, player.y, 185, (o) => {
-      if (!o.hp || o.burn || o.kind === 'urn') return;
+      if (!fuel(o)) return;
       const next = spaceDistance(player, o);
       if (next < d && canReach(player, o)) {
         site = o;
@@ -228,7 +371,8 @@ export function torch() {
   }
   if (!site || spaceDistance(player, site) > 185) return toast('TORCH · APPROACH A TREE, CRATE OR CASK');
   if (site.kind === 'urn') return toast('CLAY DOES NOT BURN · STRIKE IT');
-  if (site.burn) return;
+  if (site.burn || NET.role === 'guest') return;
+  if (damp(site)) return toast('DAMP · FLAME CANNOT CATCH');
   if (!canReach(player, site)) return toast('TORCH · TERRAIN BLOCKS THE FLAME');
   if ((torches.get(curSlot) || 0) > state.time) return;
   torches.set(curSlot, state.time + 0.65);
@@ -237,6 +381,7 @@ export function torch() {
   emit({ type: 'tinder', x: player.x, y: player.y, z: heightOf(player), tx: site.x, ty: site.y, tz: heightOf(site) });
 }
 export function tickScenery() {
+  if (NET.role === 'guest') return;
   const t = state.time;
   for (const o of active) {
     if (o.down) {
@@ -264,15 +409,19 @@ export function tickScenery() {
 // Compact authoritative state. Hosts send only after changes or on a full resync. Saves use relative times.
 export function sceneryData(base = 0) {
   const stamp = (t) => (t ? Math.round((t - base) * 1000) : null);
-  return Array.from(active, (o) => [o.id, o.hp, stamp(o.hit), stamp(o.burn), stamp(o.down), stamp(o.until), o.side]);
+  return Array.from(active, (o) => {
+    const row = [o.id, o.hp, stamp(o.hit), stamp(o.burn), stamp(o.down), stamp(o.until), o.side];
+    if (o.wet || (o.burn && !o.down && (o.powder || o.hops))) row.push(o.litBy || 0, o.hops || 0, stamp(o.wet));
+    return row;
+  });
 }
 export function restoreScenery(rows, base = 0) {
   if (!Array.isArray(rows)) return;
   const stamp = (v) => (Number.isFinite(v) ? base + v / 1000 || 0.0001 : 0);
   for (const o of active) clear(o);
   for (const row of rows) {
-    if (!Array.isArray(row) || row.length !== 7) continue;
-    const [id, hp, hit, burn, down, until, side] = row;
+    if (!Array.isArray(row) || (row.length !== 7 && row.length !== 10)) continue;
+    const [id, hp, hit, burn, down, until, side, litBy, hops, wet] = row;
     const o = scenery[id];
     if (!Number.isInteger(id) || !o || o.retired || !Number.isFinite(hp) || hp < 0 || hp > o.max) continue;
     Object.assign(o, {
@@ -282,6 +431,9 @@ export function restoreScenery(rows, base = 0) {
       down: stamp(down),
       until: stamp(until),
       side: side === -1 ? -1 : 1,
+      litBy: Number.isInteger(litBy) ? litBy : 0,
+      hops: hops === 2 || hops === 1 ? hops : 0,
+      wet: stamp(wet),
     });
     if (o.down && o.tree) felled.add(o.tree);
     active.add(o);

@@ -1,5 +1,7 @@
 // Necromancer: commands the dead. Soulbolt (homing, marks a target for the minions), Bone Graves, Raise Dead,
 // Soul Harvest, Grave Pact (a slowing blast and a wraith).
+import { elementHit } from '../../combat/elements.js';
+import { quenchArea } from '../../world/breakables.js';
 import { player, skills, state } from '../../core/state.js';
 import { summon } from '../minions.js';
 import { flashFx, foesNear, shoot, slow, strike } from '../strike.js';
@@ -35,9 +37,10 @@ export const necromancer = [
   function pact({ tal, power, at }) {
     const { x, y } = at;
     summon('wraith', 1, 6 + tal[2] * 2, minionDamage(skills[2].talents, power) * 1.1, 2, x, y);
+    quenchArea(at, 148);
     for (const e of foesNear(x, y, 148, false, at)) {
       slow(e, 3 + tal[1]);
-      strike(e, player.shotDamage * 0.82, 4);
+      elementHit(e, player.shotDamage * 0.82, 4, 'frost');
     }
     flashFx('crest', x, y, 148, 0.62, { arms: 7, color: '#51eeaa' });
   },

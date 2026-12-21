@@ -5,7 +5,7 @@ import { worldSeed } from '../core/seed.js';
 import { JOIN_ROOM } from '../core/session.js';
 import { people } from '../quests/people.js';
 import { createRng, deriveSeed } from '../rng.js';
-import { around } from './breakables.js';
+import { around, setupPowderStores } from './breakables.js';
 import { chests, chestTier, rollRarity } from './chests.js';
 import { inCity, landClear, roads } from './city.js';
 import { collides } from './collision.js';
@@ -156,4 +156,5 @@ export function setupOutposts() {
     const p = land[i];
     for (let j = 0; j < 6; j++) seek(3000 + i * 10 + j, p.x, p.y, 760, 0.91 * Math.min(p.rx, p.ry), true);
   }
+  setupPowderStores(outposts);
 }

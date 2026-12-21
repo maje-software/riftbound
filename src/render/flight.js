@@ -1,4 +1,5 @@
 // A player in the air: shadow on the ground, and the camera that zooms out with the height.
+import { titanWeight } from '../core/camera.js';
 import { keepWeight } from '../world/citadel.js';
 import {liftOf,FALL_TIME,JUMP_TIME} from '../world/air.js';
 import {chasmOutline} from './chasms.js';
@@ -8,7 +9,7 @@ import { frontSettings } from '../ui/frontierPanel.js';
 import { pocketAt } from '../core/constants.js';
 import { wreck } from '../world/tide.js';
 import { input, player, state } from '../core/state.js';
-import { ctx, setZoom, zoom } from './canvas.js';
+import { ctx, H, setZoom, zoom } from './canvas.js';
 import { layerOf } from '../world/layers.js';
 
 const {sin, cos, PI, min, max} = Math;
@@ -143,9 +144,11 @@ export function updateZoom(dt) {
   const alt = player.alt || 0,
     layer = layerOf(player.y),
     base = Math.max(0.8, Math.min(1.7, Number(frontSettings.cameraZoom) || 1)),
+    // The user's selected zoom returns automatically when the titan moves away.
+    framed = base - titanWeight(player) * Math.max(0, base - Math.max(0.8, (H * zoom) / 630)),
     area = pocketAt(player.x,player.y),
     stance = layer === 'deep' ? 1 - keepWeight(player)*.26 : area === 'maw' || area === 'verdant' ? .77 : area && (area!=='tide' || wreck(player)) ? .83 : 1,
-    want = state.dead ? 1 : base * stance * (layer === 'sky' ? 0.72 : layer === 'deep' ? 1 - alt * 0.2 : 1 - alt * 0.3),
+    want = state.dead ? 1 : framed * stance * (layer === 'sky' ? 0.72 : layer === 'deep' ? 1 - alt * 0.2 : 1 - alt * 0.3),
     // Always toward the target: a step with dt < 0 would push the zoom away, through zero, and a zoom near zero shows
     // so much of the world that drawing it takes minutes (core/loop.js keeps dt from going below zero too).
     now = Math.abs(want - zoom) < 0.002 ? want : zoom + (want - zoom) * (1 - Math.exp(-Math.max(0, dt) * 5));

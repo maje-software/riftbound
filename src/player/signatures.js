@@ -1,11 +1,12 @@
 // An active skill for each leading talent tree. All share one cooldown, even after changing specialisation.
-import { smashArea } from '../world/breakables.js';
+import { elementHit } from '../combat/elements.js';
+import { quenchArea, smashArea } from '../world/breakables.js';
 import { cue } from './cues.js';
 import { canReach, heightOf, spaceDistance } from '../combat/altitude.js';
 import { player as a, state } from '../core/state.js';
 import { toast, burst } from '../core/events.js';
 import { specOf, spentIn, talentGives } from './talents.js';
-import { aimPoint, foesNear, flashFx, strike, slow, stun, poison, push } from './strike.js';
+import { aimPoint, foesNear, flashFx, slow, stun, poison, push } from './strike.js';
 import { dismount } from './mounts.js';
 import { airborne } from './flight.js';
 import { bloodArt } from './abilities/hemomancer.js';
@@ -20,16 +21,22 @@ export const arts = {
   death: ['Soul Harvest', 'Rot enemies under the cursor for 5s and recover up to 25 Ember.', 11, 150, true],
   legion: ['Grave Call', 'Raise two wraiths for 7s and slow foes at your cursor.', 19, 110, true],
   blood: ['Red Tithe', 'Drain enemies around you, healing 6% per enemy, up to 24%.', 8, 200],
-  arcane: ['Star Chain', 'Strike up to five enemies near your cursor and shave 2s off spell cooldowns.', 7, 206, true],
-  fire: ['Sunfall', 'Blast a group under the cursor. The inner blast deals double damage.', 15, 154, true],
-  frost: ['Winterglass', 'Freeze a group under the cursor for 2s, followed by a slow.', 14, 175, true],
+  arcane: [
+    'Star Chain',
+    'Lightning hits up to five enemies and arcs between wet foes. Recover 2s of spell cooldowns.',
+    7,
+    206,
+    true,
+  ],
+  fire: ['Sunfall', 'Blast a group for double damage at the center. Rime erupts into steam.', 15, 154, true],
+  frost: ['Winterglass', 'Freeze for 2s, slow for 5s and leave Rime. Hot foes burst into steam.', 14, 175, true],
   assassination: ['Widow’s Kiss', 'Poison a group at the cursor for 6s. Poisoned enemies take a heavier strike.', 8, 145, true],
   subtlety: ['Vanish', 'Stun nearby foes, enter stealth for 4s and prepare an opener.', 18, 174],
   duelist: ['Riposte', 'Cut down nearby foes, dodge for 1s and refresh dash.', 5, 156],
   pulse: ['Heart Song', 'Heal allies in sight within 570 for 12% of maximum health.', 12, 200],
   aegis: ['Ruby Mantle', 'Shield allies in sight within 570 for 20% of maximum health.', 4, 207],
   covenant: ['Full Heart', 'Fill Blood Energy and grant 6s of Blood Memory to allies in sight within 570.', 8, 170],
-  marksmanship: ['Heartseeker', 'Hit the enemy closest to your cursor for four times attack damage.', 9, 125, true],
+  marksmanship: ['Heartseeker', 'Hit the enemy nearest your cursor for four times attack damage. Shatters Rime.', 9, 125, true],
   beastmastery: ['Wild Hunt', 'Call a pair of spirit wolves for 10s and slow their prey.', 23, 180, true],
   survival: ['Briar Burst', 'Stun nearby enemies, shove them away and refresh dash.', 20, 177],
 };
@@ -64,6 +71,7 @@ export function unleash() {
     power = a.shotDamage;
   if (target && !canReach(a, centre)) return toast('TERRAIN BLOCKS THE CAST');
   if (id === 'fire') smashArea(centre, r, 2, true);
+  if (id === 'frost') quenchArea(centre, r);
   let group = foesNear(x, y, r, false, centre);
   if (id === 'marksmanship' || id === 'arcane') group = group.filter((t) => canReach(a, t));
   if (id === 'marksmanship' && !group.length) return toast('AIM NEAR A FOE');
@@ -96,6 +104,8 @@ export function unleash() {
     a.opener = true;
   }
   const struck = group.slice(0, id === 'marksmanship' ? 1 : id === 'arcane' ? 5 : 12);
+  const element = { fire: 'fire', frost: 'frost', arcane: 'lightning', marksmanship: 'impact' }[id];
+  const cast = {};
   for (const e of struck) {
     let m = 1.4;
     switch (id) {
@@ -145,7 +155,7 @@ export function unleash() {
         m = 0.5;
         break;
     }
-    strike(e, power * m, 0);
+    elementHit(e, power * m, 0, element, 0, cast);
     flashFx('fork', a.x, a.y, 775, 0.32, { color, dx: e.x - a.x, dy: e.y - a.y, endZ: heightOf(e) });
   }
   flashFx('crest', x, y, r, 0.71, { color, arms: id === 'fire' ? 12 : id === 'frost' ? 6 : id === 'holy' ? 4 : 8 });

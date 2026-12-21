@@ -62,7 +62,7 @@ export function setupRefuges() {
     ...provinces.map((p) => ({ ...radius(p, p.kind === 'outpost' ? 180 : p.r - 54), province: p })),
   ];
   for (const a of hubs) {
-    const r = a.r + 130;
+    const r = a.r + 340; // The Shattering reserves a full clearing outside the refuge.
     for (let i = (a.x - r) >> 10; i <= (a.x + r) >> 10; i++)
       for (let j = (a.y - r) >> 10; j <= (a.y + r) >> 10; j++) {
         const k = i * 2048 + j;

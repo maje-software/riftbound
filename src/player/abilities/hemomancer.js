@@ -1,4 +1,6 @@
 // Hemomancy, two sworn companions, smart or explicit focus and delayed healing. No additional player slots.
+import { soak } from '../../combat/elements.js';
+import { quenchArea } from '../../world/breakables.js';
 import { statTotals } from '../progress.js';
 import { player as a, state, mouseWorld, slots, curSlot, slotById } from '../../core/state.js';
 import { burst, gameSfx, toast, addDamageNumber } from '../../core/events.js';
@@ -456,6 +458,8 @@ export function tickCrimson(dt) {
   if (c.eclipse > 0) {
     const done = c.eclipse <= state.time;
     if (done || (c.rain -= dt) <= 0) {
+      quenchArea(a, 430);
+      for (const e of foesNear(a.x, a.y, 430, false)) soak(e);
       for (const p of active()) if (linked(a, p, 430)) recover(p, p.max * (done ? 0.32 : 0.037));
       c.rain = 0.65;
     }

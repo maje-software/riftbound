@@ -1,4 +1,5 @@
 // Where the camera stands for a player, and moving it there.
+import { titan } from '../encounters/titan.js';
 import { palaces } from '../world/palaces.js';
 import { courtSide } from '../world/states.js';
 import { keepWeight } from '../world/citadel.js';
@@ -12,6 +13,11 @@ import { cameraRight } from '../encounters/dungeon.js';
 import { H, W, cam } from '../render/canvas.js';
 import { layerTop } from '../world/layers.js';
 
+// Leave room for Orun’s raised arms on short windows. Ease out before the hero leaves the fight.
+export function titanWeight(p) {
+  if (p !== player || (titan.mode !== 'hunt' && titan.mode !== 'roam')) return 0;
+  return 1 - terrainSmooth(220, 520, Math.hypot(p.x - titan.x, p.y - titan.y));
+}
 export function cameraFor(p) {
   const top = layerTop(p.y);
   // The top-down camera follows physical ground coordinates. Only on very short viewports,
@@ -31,10 +37,11 @@ export function cameraFor(p) {
     ? 1 - terrainSmooth(240, 900, Math.hypot(p.x - MAW_GATE.x, p.y - MAW_GATE.y))
     : 0;
   const hold = p === player ? keepWeight(p) * Math.min(H * 0.26, (p.z||0) + 154) : 0;
+  const liftForTitan = titanWeight(p) * clamp(p.y - titan.y + titan.z + 275 - H * 0.38, 0, H * 0.17 + (p.z || 0));
   const gate = approach * Math.min(H * 0.34, (p.z || 0) + H * 0.054);
   return {
     x: clamp(p.x - W / 2, 0, Math.max(0, cameraRight() - W)),
-    y: clamp(p.y - H / 2 - Math.max(headroom, framing, gate, hold), top, top + Math.max(0, world.h - H)),
+    y: clamp(p.y - H / 2 - Math.max(headroom, framing, gate, hold, liftForTitan), top, top + Math.max(0, world.h - H)),
   };
 }
 export function followPlayer() {

@@ -1,6 +1,8 @@
 // Mage: area magic from a distance. Arcane Bolt (splash), Deep Freeze, Meteor, Arcane Ward (shield), Blink.
+import { elementHit } from '../../combat/elements.js';
+import { quenchArea } from '../../world/breakables.js';
 import { player, state } from '../../core/state.js';
-import { flashFx, foesNear, shoot, slow, strike, stun } from '../strike.js';
+import { flashFx, foesNear, shoot, slow, stun } from '../strike.js';
 import { addZone } from '../zones.js';
 
 export const mage = [
@@ -17,8 +19,9 @@ export const mage = [
   },
   function deepFreeze({ tal, power }) {
     const radius = (115 + tal[0] * 25) * 1.3;
+    quenchArea(player, radius);
     for (const t of foesNear(player.x, player.y, radius)) {
-      strike(t, (18 + tal[1] * 8) * power, 1);
+      elementHit(t, (18 + tal[1] * 8) * power, 1, 'frost');
       stun(t, 1.2 + tal[2] * 0.25);
       slow(t, 3 + tal[2] * 0.5);
     }
@@ -38,11 +41,13 @@ export const mage = [
   },
   function blink({ tal, power, move }) {
     const blast = () => {
-      for (const t of foesNear(player.x, player.y, 85 + tal[2] * 10)) {
-        strike(t, (15 + tal[2] * 8) * power, 4);
+      const radius = 85 + tal[2] * 10;
+      quenchArea(player, radius);
+      for (const t of foesNear(player.x, player.y, radius)) {
+        elementHit(t, (15 + tal[2] * 8) * power, 4, 'frost');
         slow(t, 2);
       }
-      flashFx('frost', player.x, player.y, 85 + tal[2] * 10, 0.4);
+      flashFx('frost', player.x, player.y, radius, 0.4);
     };
     blast(); // a burst of frost where you were, and another where you appear
     move();

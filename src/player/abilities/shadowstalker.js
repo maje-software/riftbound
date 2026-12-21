@@ -1,4 +1,5 @@
 // Nightblades build Edges by landing hits. Death Mark cashes them in and prepares the next ambush.
+import { elementHit } from '../../combat/elements.js';
 import { heightOf } from '../../combat/altitude.js';
 import { player as a, state } from '../../core/state.js';
 import { cue } from '../cues.js';
@@ -113,7 +114,7 @@ export const shadowstalker = [
     flashFx('fork', a.x, a.y, 640, 0.32, { dx: e.x - a.x, dy: e.y - a.y, endZ: heightOf(e), color: '#cd76ff' });
     a.edges = 0;
     a.edgeUntil = 0;
-    strike(e, ((23 + tal[2] * 8) * power + points * a.shotDamage * 0.36) * (execute ? 1.85 : 1), 4);
+    elementHit(e, ((23 + tal[2] * 8) * power + points * a.shotDamage * 0.36) * (execute ? 1.85 : 1), 4, 'impact');
     if (e.hp > 0) stun(e, 0.5 + points * 0.12);
     else {
       state.skillCooldowns[1] = 0;

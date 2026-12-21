@@ -22,7 +22,9 @@ try {
       const { canReach } = await import('/src/combat/altitude.js');
       const { enemies, cows } = await import('/src/world/map.js');
       // Keep the test lane clear of wandering targets. Use actual generated sites and physical collision.
-      enemies.length = cows.length = 0;
+      const { burrows } = await import('/src/world/burrows.js');
+      // A simulated day passes during regrowth, so an empty cow list alone still lets new rabbits cross the lane.
+      enemies.length = cows.length = burrows.length = 0;
       const check = (ok, msg) => {
         if (!ok) throw new Error(msg);
       };

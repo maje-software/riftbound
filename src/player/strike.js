@@ -64,6 +64,7 @@ export function updateAfflictions(dt) {
     if (t.hp <= 0) {
       if (t.stun) t.stun = 0;
       if (t.poison) t.poison = null;
+      if (t.soakedUntil || t.rimeUntil || t.emberUntil) t.soakedUntil = t.rimeUntil = t.emberUntil = 0;
       continue;
     }
     if (t.stun > 0) {

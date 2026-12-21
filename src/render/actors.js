@@ -34,6 +34,7 @@ import { lootItems, pickupGold } from '../items/loot.js';
 import { drawGold } from './gold.js';
 import { chestGuardCount, chestOpened, chests } from '../world/chests.js';
 import { cows, enemies, traders } from '../world/map.js';
+import { drawTactics } from './tactics.js';
 import { drawAbilityFx, drawAfflictions, drawMinions, drawZones } from './abilities.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { drawCow, drawCreature } from './creatures.js';
@@ -66,14 +67,15 @@ export function drawCombat(inView) {
   for (const en of enemies)
     if (
       en.hp > 0 &&
-      inView(en.x, en.y, (en.r || 24) + (en.kind === 'hearthwyrm' || en.kind === 'orryx' ? 540 : 400)) &&
-      inView(en.x, en.y - heightOf(en), (en.r || 24) + (encounterArt()[fightOf(en)?.id]?.reach || 92))
+      inView(en.x, en.y, (en.r || 24) + (en.kind === 'riftTitan' || en.kind === 'hearthwyrm' || en.kind === 'orryx' ? 540 : 400)) &&
+      inView(en.x, en.y - heightOf(en), (en.r || 24) + (en.duty === 'flank' && en.order ? 330 : encounterArt()[fightOf(en)?.id]?.reach || 92))
     ) {
       ctx.save();
       ctx.translate(0, -heightOf(en));
       if (en.practice) drawTarget(en);
       else drawCreature(en);
       drawAfflictions(en);
+      if (en.duty) drawTactics(en);
       ctx.restore();
     }
   drawZones(inView);

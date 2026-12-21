@@ -1,4 +1,5 @@
 // Regular enemies: aggro, leash, steering, shooting.
+import { resetDuty, updateDuty } from './tactics.js';
 import { refugeAt } from '../world/refuges.js';
 import { isNight } from '../world/day.js';
 import { pocketAt } from '../core/constants.js';
@@ -158,6 +159,7 @@ export function updateMob(en, dt) {
         en.rewarded = false;
         en.shotCd = en.range ? (en.kind === 'skeletonArcher' ? 1.9 : 1.6) : 0;
         en.ai.state = 'idle';
+        resetDuty(en);
         en.ai.returnX = null;
         en.ai.returnY = null;
         en.patrolIndex = en.homePatrolIndex;
@@ -197,6 +199,7 @@ export function updateMob(en, dt) {
     (unseen || d > ai.leashDistance || Math.hypot(en.x - ai.returnX, en.y - ai.returnY) > ai.leashDistance * 1.25)
   ) {
     ai.state = 'return';
+    resetDuty(en);
   }
   if (ai.state === 'return') {
     const rx = ai.returnX ?? en.homeX,
@@ -216,7 +219,10 @@ export function updateMob(en, dt) {
     }
   } else if (ai.state === 'combat') {
     const combatSpeed = en.speed * ai.combatSpeed * (en.slow > 0 ? 0.42 : 1);
-    if (en.range) {
+    if (en.duty) {
+      updateDuty(en, d, dt, combatSpeed * dt, steerMob, chase);
+      if (en.duty === 'mender' && en.order) return;
+    } else if (en.range) {
       en.shotCd = Math.max(0, (en.shotCd || 0) - dt);
       // A blocked archer must close the distance instead of retreating from an unreachable target.
       if (d >= en.range + 90 || !canReach(en, player, 'shot')) {

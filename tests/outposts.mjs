@@ -17,6 +17,7 @@ try {
     const { chests, chestOpened, chestGuardCount } = await import('/src/world/chests.js');
     const { asPlayer, slots, player, state } = await import('/src/core/state.js');
     const { strike } = await import('/src/player/strike.js');
+    const { lootHint } = await import('/src/items/field.js');
     const { onRoad } = await import('/src/world/city.js');
     const { collides } = await import('/src/world/collision.js');
     const d = window.__riftboundDebug,
@@ -70,6 +71,12 @@ try {
     d.use(null);
     for (const e of pack) if (e.hp > 0) strike(e, 5000, 0);
     step();
+    // Nearby drops take priority over a chest on the same tile.
+    if (lootHint()) {
+      d.interact();
+      step();
+      check(!lootHint() && !chestOpened(c), 'failed to collect drops separately');
+    }
     d.interact();
     step();
     check(chestOpened(c) && !chestGuardCount(c), 'locked after clearing');

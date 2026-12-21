@@ -1,4 +1,4 @@
-# Riftbound · The Hollow Archive
+# Riftbound · The Shattering
 
 A browser action RPG for one to four players. Start solo or use Host Game to open a room for friends. Guests enter the five-letter code, select a hero and join the host’s world. The host keeps the campaign save. Guest characters can reconnect to their live seats. To continue in a later room, use the same browsers, site address and host. The guest can also export a solo copy in Options.
 
@@ -7,6 +7,18 @@ A browser action RPG for one to four players. Start solo or use Host Game to ope
 For a packaged copy, extract the ZIP, install Node.js 22.12 or newer on the host and run `Play-Riftbound.cmd` on Windows or `node play.cjs` from the game folder. Use the LAN address printed by the server on other computers. For an internet deployment, follow [DEPLOY.md](DEPLOY.md) and configure the relay URL before building. Everyone in a room needs client revision `hollow-archive-2`.
 
 For solo play, open the `Riftbound-Hollow-Archive.html` download in a desktop browser. Local builds call this file `Riftbound-Living-World-Solo.html`. The standalone file embeds the artwork, music and game code. It can run offline.
+
+## The Shattering
+
+The first signal can appear after 50 seconds of play on the main continent. Select the signal under Campaign to pin it. Each event has an 18-second warning. The guide and spellbook explain how to help with your class.
+
+- **The Broken Seal** sends four waves out from a rift. Stop the spirits before they reach the seals. One surviving seal is enough.
+- **Cinderwake** has three vents. Stand inside to cool them, move out of the blasts and intercept incoming Ashbound. Each cooled vent puts out nearby fires.
+- **Orun, the Stormbreaker** patrols for five minutes. Bait his lightning into his armour, dodge the hit and attack his exposed core. A fight already underway can run into overtime.
+
+Each player who helps and stays nearby gets an individual reward. The first win in each event leaves a named item to pick up. The host runs one event at a time. Guests can join in progress and dodge locally.
+
+At enemy forts, flank guards, interrupt menders and move off amber aim lines. Red barrels can chain through nearby fuel. Use frost or water to douse the fuse. Other players can use your elemental setups, so call out drenched or frost-marked targets.
 
 ## Mountain passes
 

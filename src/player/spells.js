@@ -1,4 +1,5 @@
 // Casting the five abilities and their projectiles.
+import { elementHit } from '../combat/elements.js';
 import { pickedSite, scenery as sites, chop } from '../world/breakables.js';
 import { bladeHit, markTarget } from './abilities/shadowstalker.js';
 import { cue } from './cues.js';
@@ -225,7 +226,8 @@ export function updateProjectile(p, dt) {
     if (canHit(en) && intersects(en, en.r || 24)) {
       const at = { x: en.x, y: en.y, z: heightOf(en), surfaceId: en.surfaceId };
       p.life = 0;
-      strike(en, p.damage, p.skill);
+      const element = p.splash && p.origin === 'mage' ? 'lightning' : p.arrow && p.origin === 'ranger' ? 'impact' : null;
+      elementHit(en, p.damage, p.skill, element);
       if (p.edge) bladeHit(p);
       if (p.poison) poison(en, p.poison, p.poisonFor);
       if (p.stunFor) stun(en, p.stunFor);

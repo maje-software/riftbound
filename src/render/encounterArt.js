@@ -1,4 +1,6 @@
 // How every boss and event is drawn: one line per fight, by the id used in encounters/fights.js.
+import { drawTitan, drawTitanGround, drawTitanHazards } from '../encounters/titan.draw.js';
+import { drawBreachGround, drawBreachHazards, drawInvader, drawBreachSky } from '../encounters/breach.draw.js';
 import { drawWitness } from './witness.js';
 import { refugeKeeper, refugeGates } from '../encounters/refuges.draw.js';
 import { drawNightCreature, drawBurrows } from '../encounters/nocturne.draw.js';
@@ -27,6 +29,8 @@ const onScreen = (x, y, pad = 100) => x + pad >= cam.x && x - pad <= cam.x + W &
 let art = null; // filled on first use, because the drawing modules also import each other
 export function encounterArt() {
   return (art ??= {
+    titan: { mob: drawTitan, ground: drawTitanGround, above: drawTitanHazards, reach: 520 },
+    breach: { ground: drawBreachGround, above: drawBreachHazards, mob: drawInvader, screen: drawBreachSky, reach: 132 },
     archive: { mob: drawWitness, reach: 540 },
     nocturne: { ground: drawBurrows, mob: drawNightCreature, reach: 135 },
     refuges: { ground: refugeGates, mob: refugeKeeper, reach: 280 },

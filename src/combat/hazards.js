@@ -1,5 +1,6 @@
 // spawnHazard (everything that can hit a player), hit-once memory, enemy bullets.
 import { canReach, groundPoint, heightOf, traceShot } from './altitude.js';
+import { interceptArrow } from '../world/breakables.js';
 import { MAX_STEP } from '../world/elevation.js';
 import { pocketAt } from '../core/constants.js';
 import { clamp, segmentHitsCircle } from '../core/math.js';
@@ -47,6 +48,7 @@ export function groundWave(origin, target) {
 // Host chooses the pitch once. Spread attacks sample along each ray at the target's distance.
 // Vectors are normalised in 3D so an uphill bolt travels the same total distance as a flat one.
 export function enemyShot(h, source, target) {
+  if (!source.boss && !source.dungeonBoss && ['archer', 'skeletonArcher', 'demonArcher'].includes(source.kind)) h.chipsWood = true;
   h.label ||= source.name || source.type || source.kind;
   h.z = heightOf(source);
   if (source.surfaceId) h.surfaceId = source.surfaceId;
@@ -80,7 +82,7 @@ export function tickEnemyShots(dt) {
     p.y += p.vy * dt;
     p.z = oz + (p.vz || 0) * dt;
     p.life -= dt;
-    if (pocketAt(ox, oy) !== pocketAt(p.x, p.y) || traceShot(p, ox, oy, oz)) {
+    if (pocketAt(ox, oy) !== pocketAt(p.x, p.y) || traceShot(p, ox, oy, oz) || (p.chipsWood && interceptArrow(p, ox, oy, oz))) {
       p.life = 0;
       continue;
     }

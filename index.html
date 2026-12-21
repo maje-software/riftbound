@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>RIFTBOUND · The Hollow Archive</title>
+<title>RIFTBOUND · The Shattering</title>
 <link rel="icon" href="/art/rift.svg">
 <link rel="stylesheet" href="./styles.css">
 <link rel="stylesheet" href="./tapestry.css">
@@ -24,6 +24,16 @@
  </div>
  <section id="sworn" hidden></section><div id="objectives">
  <div id="quest" class="panel"><div class="kicker">Campaign</div><h3 id="qtitle">Choose a side</h3><p id="qdesc"></p><div id="destinations"></div></div>
+ <button id="breachCard" class="panel" type="button" hidden>
+  <svg viewBox="0 0 40 48" aria-hidden="true" fill="currentColor">
+   <path fill="#0b0c1b" stroke="currentColor" d="M20 1 38 24 20 47 2 24Z"/>
+   <path class="riftSigil" d="M17 10 7 24l10 13-5-13zm6 0 10 14-10 13 5-13zm-3 5-4 11h4l-1 8 5-12h-4z"/>
+   <path class="fireSigil" d="M20 8c3 11-14 13-8 25l6 4c-4-6 1-8 3-13 0 5 6 7 2 13 10-4 9-13 4-18l-1 5c-3-5 1-10-6-16Z"/>
+   <path class="stormSigil" d="m24 8-14 19h9l-4 13 15-20h-9z"/>
+  </svg>
+  <span class="signalTag"></span><time></time><strong></strong><span class="signalHint"></span>
+  <span class="signalBar" aria-hidden="true"><i></i><i></i><i></i></span><span class="signalRoute"></span>
+ </button>
  <div id="ritualhud" style="display:none" class="panel"><b>THE FORBIDDEN RITE</b><div id="ritualCount">Dogmonkeys slain: 0 / 10</div></div>
  </div>
  <div id="bloodbar" class="panel"><div id="bloodname">BLOOD GOD AMATHIS</div><div id="bloodphase">THE BLOOD COVENANT</div><div class="bar"><div class="fill" id="bloodfill" style="width:100%"></div></div></div>
@@ -58,7 +68,7 @@ if (!globalThis.__fastGround && !matchMedia('(prefers-reduced-motion: reduce)').
   document.getElementById('titleVideo').play().catch(() => {});
 </script><div class="sparks" aria-hidden="true"></div><div id="card" class="panel">
  <h1>Riftbound</h1>
- <div class="subtitle">The Hollow Archive</div>
+ <div class="subtitle">The Shattering</div>
  <div id="realmLoad" role="status" aria-live="polite">
   <div aria-hidden="true" class="loadingStar">✧</div>
   <strong>Opening the gates</strong>

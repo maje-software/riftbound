@@ -1,4 +1,5 @@
 // Stream camp defenders around the party, with the host owning combat, cooldowns and guard locks.
+import { checkOrders, postSquad, resetDuty } from './tactics.js';
 import { slots, state } from '../core/state.js';
 import { setSupport } from '../world/elevation.js';
 import { enemies } from '../world/map.js';
@@ -16,9 +17,9 @@ const lastSearch = new WeakMap();
 const radius = 2060;
 function squad(site) {
   const scale = [1, 1.8, 3.3, 5.4, 8.2][site.tier];
-  return Array.from({ length: site.count }, (_, i) => {
+  const team = Array.from({ length: site.count }, (_, i) => {
     const leader = site.fort && i === 0,
-      ranged = site.fort && i === 1;
+      ranged = i === 1 && (site.fort || (site.tier > 0 && site.id % 2 === 0));
     const kind = bands[site.style][leader ? 0 : ranged ? 3 : 1 + ((i + site.id) % 2)];
     const a = site.theta + (2 * Math.PI * i) / site.count;
     const d = i % 2 ? 73 : 52;
@@ -48,6 +49,7 @@ function squad(site) {
       ai: { state: 'idle', aggroRadius: 232, leashDistance: 520, combatSpeed: 1.2, returnSpeed: 1.65 },
     };
   });
+  return postSquad(team, site.fort);
 }
 function wake(site) {
   site.squad ??= squad(site);
@@ -69,12 +71,14 @@ function sleep(site) {
     e.x = e.homeX;
     e.y = e.homeY;
     e.ai.state = 'idle';
+    resetDuty(e);
     e.hit = e.stun = e.slow = 0;
   }
   active.delete(site.id);
 }
 // A new position also covers ferries, revives and map jumps. No per-tick scan of distant camps.
 export function updateGarrisons() {
+  checkOrders();
   let moved = false;
   for (const s of slots) {
     const p = s.avatar,

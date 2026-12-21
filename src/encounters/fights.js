@@ -1,4 +1,6 @@
 // The list of all bosses and events. The rest of the game only knows them through this list.
+import { breachFight } from './breach.js';
+import { titanFight } from './titan.js';
 import { archiveFight } from './archive.js';
 import { refugeFight } from './refuges.js';
 import { nocturneFight } from './nocturne.js';
@@ -72,6 +74,8 @@ export function fights() {
     warFight,
     eliteFight,
     rareFight,
+    titanFight,
+    breachFight,
   ]);
 }
 // Which fight owns an enemy never changes while its kind stays the same (every owns() looks at fields set when it is made),

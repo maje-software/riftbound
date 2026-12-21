@@ -1,4 +1,5 @@
 // Looks of class abilities: ground zones, minions, flashes, and the marks of stun and poison.
+import { drawElements, elementArts } from './elements.js';
 import { chargeWake, ramStrike } from './firebrand.js';
 import { shadeArts } from './shadowArts.js';
 import { contact, fallingStone, ultimateMark } from './castArt.js';
@@ -296,7 +297,7 @@ const ZONE_ART = {
     const t = z.age,
       fade = Math.min(1, (z.duration - z.age) * 3);
     ctx.globalAlpha = fade;
-    perimeter(z, z.radius, '#d8f29acc', '#a0e04c20');
+    perimeter(z, z.radius, '#a6eedcce', '#66d7d926');
     ctx.lineCap = 'round';
     for (let i = 0; i < 28; i++) {
       const flightTime = t * 2.2 - hash2(i, 1);
@@ -345,7 +346,12 @@ const ZONE_ART = {
         ctx.stroke();
       } else {
         const settle = Math.max(0, 1 - (cycle - 0.35) * 4);
-        if (settle) circle(x, y, 13 * (1 - settle) + 2, '#eff9bd', 2 * settle, 0.45);
+        if (settle) {
+          const rise = 12 * Math.sin(settle * Math.PI), spread = 13 * (1 - settle);
+          circle(x, y, spread + 2, '#80ebff', 2 * settle, 0.45);
+          ctx.fillStyle = '#b0fbff';
+          for (const side of [-1, 1]) ctx.fillRect(x + side * spread, y - rise - 2, 2, 4 * settle);
+        }
         // stuck in the ground
         ctx.strokeStyle = '#3a2614';
         ctx.lineWidth = 4;
@@ -520,8 +526,9 @@ export function drawAbilityFx(visible) {
       r = f.radius;
     ctx.save();
     ctx.translate(at.x, at.y);
-    if (shadeArts[f.style]) {
-      shadeArts[f.style](f, k);
+    const art = shadeArts[f.style] || elementArts[f.style];
+    if (art) {
+      art(f, k);
       ctx.restore();
       continue;
     }
@@ -734,6 +741,7 @@ export function drawAbilityFx(visible) {
 // Stars over stunned foes, green drops on poisoned ones.
 export function drawAfflictions(e) {
   contact(ctx, e);
+  drawElements(e);
   const t = state.time,
     r = e.r || 18;
   if (e.stun > 0) {

@@ -8,7 +8,7 @@ Each ID is a decision you can make independently. Pick **follow terrain**, **kee
 
 **How to read it**
 
-In the first six sections, the renderer paints these assets into the ground image. It then shifts small pieces of the image by their local elevation. A circle can become an oval, a straight wall can curve, and lettering can tilt. An item on a level floor may still look fine. The last two sections separate features built along a slope from objects that keep their shape. This is a source audit of the multiplayer renderer. It does not grade the appearance of every individual placement.
+In the first six sections, the renderer paints the listed assets into the ground image, with the exceptions marked in U12 and U13. It then shifts small pieces of the image by their local elevation. A circle can become an oval, a straight wall can curve, and lettering can tilt. An item on a level floor may still look fine. The last two sections separate features built along a slope from objects that keep their shape. This is a source audit of the multiplayer renderer. It does not grade the appearance of every individual placement.
 
 ## Cities, settlements and gates
 
@@ -112,8 +112,8 @@ Sources · [Encounter pass order](src/render/encounterArt.js) · [Shared warning
 | U09 | Carillon altars, choir organ, suspended ornaments and note display | Bell chambers |
 | U10 | Basin talus, roads, loose rubble, ward paving, circles, diamonds and coloured light | Blackwake and the three outer wards |
 | U11 | Lava lakes, crust, hot rims, bubbles and vent effects | Blackwake basin |
-| U12 | **Levelled** oval forecourt, concentric metal bands, radial cuts, entry steps and carpet | Blood Court entrance at Blackwake Hold |
-| U13 | **Added** southern stair flight, runner, side stones and brass caps | Walkable grade below the level forecourt |
+| U12 | **Levelled** oval forecourt, concentric metal bands, radial cuts, entry steps and carpet | Blood Court entrance at Blackwake Hold. The short door stair and runner now share the gate anchor |
+| U13 | **Rebuilt** royal causeway, blade inlay, chained braziers, parapets and lower steps | The deck uses the ramp profile after terrain projection. Each tower is anchored at its foot |
 | S01 | Sky backdrop, cloud layers, airship, whales and high Gloam scenery | Skyreach |
 | S02 | Island shadows, hanging roots, rock undersides, upper crust, gullies and paving | Floating islands |
 | S03 | Terrace star, crystals, ruins, columns and wind-bent vegetation | Sky island decorations |

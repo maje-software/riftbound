@@ -4,6 +4,10 @@ import { clamp } from '../core/math.js';
 
 const { abs, cos, sin, hypot, PI } = Math;
 export const citadel = { name: 'Blackwake Hold', x: 18360, y: DEEP + 17990 };
+// South ramp. Distances are measured from the door, in the same coordinates
+// as the ward roads. The transverse road remains open above the first pair.
+export const ramp = { head: 288, foot: 752, apron: 816, rim: 61, pylons: [302, 515, 732] };
+export const rampWidth = (y) => 158 + 78 * clamp((y - ramp.head) / (ramp.foot - ramp.head), 0, 1);
 const site = (x, y, name, bit, colour) => ({ x: citadel.x + x, y: citadel.y + y, name, bit, colour });
 export const wards = [
   site(-1610, 210, 'Cinder Kiln', 1, '#ffa143'),
@@ -63,8 +67,9 @@ export const ways = [
   ],
   [
     [0, 218],
-    [0, 612],
-    [160, 890],
+    [0, ramp.apron],
+    [38, 874],
+    [175, 928],
     [545, 1100],
     [735, 1490],
     [1240, 1450],
@@ -100,8 +105,6 @@ export const lava = [
   [-2060, 852, 155, 342, 0.45],
 ].map(([x, y, w, h, a]) => ({ x, y, w, h, a, s: sin(a), c: cos(a) }));
 export const watch = [
-  [-381, 404, 1],
-  [374, 380, 1],
   [-1080, -530, 0.82],
   [-843, -430, 0.69],
   [1110, 511, 0.72],
@@ -122,6 +125,13 @@ export function keepWall(x, y, r, flying) {
   if (abs(x) < 522 + r && y >= -485 - r && y < -50 + r && (abs(x) > 82 - r || y < -103 + r)) return true;
   if (hypot(abs(x) - 160, (y - 59) * 1.95) < 43 + r) return true;
   for (const [tx, ty, s] of watch) if (hypot(x - tx, (y - ty) * 1.72) < 41 * s + r) return true;
+  // Flanking towers and their parapets end before the two side roads join.
+  if (y >= ramp.head - 54 - r && y <= ramp.foot + 50 + r) {
+    const u = abs(x);
+    for (const py of ramp.pylons) if (hypot(u - rampWidth(py) - 34, (y - py) * 1.46) < 53 + r) return true;
+    if (!flying && y >= ramp.head - r && y <= ramp.foot + r && u >= rampWidth(y) - r && u <= rampWidth(y) + ramp.rim + r)
+      return true;
+  }
   if (flying) return false;
   for (const o of lava) {
     const h = x - o.x,

@@ -184,14 +184,27 @@ try {
     D.keys({});
     if (player.y > campfire.y - 35 || collides(player.x, player.y, player.r))
       faults.push(['campfire jump', player.y - campfire.y]);
-    const { citadel: c } = await import('/src/world/citadel.js');
+    const { citadel: c, ramp, rampWidth } = await import('/src/world/citadel.js');
     const floor = terrainZ(c.x, c.y);
     for (let i = 0; i < 64; i++) {
       const a = (Math.PI * i) / 32;
       if (terrainZ(c.x + 562 * Math.cos(a), c.y - 185 + 395 * Math.sin(a)) !== floor) faults.push(['uneven court', i]);
     }
-    const visitor = body(c.x, c.y + 630);
-    if (visitor.z >= floor || tryMove(visitor, c.x, c.y) || visitor.z !== floor) faults.push(['Blackwake stairs']);
+    const visitor = body(c.x, c.y + ramp.apron);
+    if (floor - visitor.z < 110 || tryMove(visitor, c.x, c.y) || visitor.z !== floor) faults.push(['Blackwake ascent']);
+    if (tryMove(visitor, c.x, c.y + ramp.apron) || tryMove(body(c.x - 470, c.y + 218), c.x + 470, c.y + 218))
+      faults.push(['Blackwake approach roads']);
+    for (const side of [-1, 1]) {
+      for (let y = ramp.head; y < ramp.foot; y += 12) {
+        const x = c.x + side * (rampWidth(y) - 44);
+        if (
+          collides(x, c.y + y, player.r) ||
+          Math.abs(terrainZ(x, c.y + y) - terrainZ(c.x, c.y + y)) > 0.01 ||
+          !collides(x + side * 67, c.y + y, player.r)
+        )
+          faults.push(['Blackwake ramp edge', side, y]);
+      }
+    }
     D.teleport(c.x, c.y + 252);
     followPlayer();
     D.render();

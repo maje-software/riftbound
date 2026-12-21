@@ -1,5 +1,5 @@
 // Fixed terrain shared by walking, aim and hill shading. Never reads the simulation's random state.
-import { citadel } from './citadel.js';
+import { citadel, ramp } from './citadel.js';
 import { terraces, terraceWeight } from './terraces.js';
 import { scarps, lip, nearbyRims } from './scarps.js';
 import { provinces } from './provinces.js';
@@ -240,9 +240,15 @@ function build(layer) {
     // Blackwake's oval measures 562 by 395 from its centre. Leave room for the
     // ground mesh and two spline controls past every edge. Grade the apron
     // down to the surrounding roads within the same neighbour limit as hills.
-    brush(field, citadel.x, citadel.y - DEEP - 185, 1400, (z, d, dx, dy) => {
+    brush(field, citadel.x, citadel.y - DEEP - 185, 1660, (z, d, dx, dy) => {
+      const y = dy - 185;
       const edge = Math.hypot(Math.max(0, Math.abs(dx) - 790), Math.max(0, Math.abs(dy) - 620));
-      return Math.max(z, 126 - (rise / cell) * edge);
+      const plaza = Math.max(z, 148 - (rise / cell) * edge);
+      // Force a straight cross-section under both rails, then blend the low
+      // end into the road. The northern plaza stays level through the gates.
+      const road = 148 - 0.27 * clamp(y - 368, 0, ramp.apron - 368);
+      const weight = (1 - smooth(488, 870, Math.abs(dx))) * (1 - smooth(ramp.apron + 24, 1290, y));
+      return y < 0 ? plaza : blend(plaza, road, weight);
     });
   }
 

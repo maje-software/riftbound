@@ -1,5 +1,5 @@
 // Atlas silhouettes use the same tunnel widths and island contours as movement.
-import { basinOutline, citadel, wards, watch, ways, lava } from '../world/citadel.js';
+import { basinOutline, citadel, wards, watch, ways, lava, ramp, rampWidth } from '../world/citadel.js';
 import { halls, hallEdge, chasms, tunnels, belfries, LAKE, noteColors } from '../world/caves.js';
 import { islands, islandEdge, sailCourse, launchPad } from '../world/sky.js';
 import { player } from '../core/state.js';
@@ -114,6 +114,21 @@ export function realmChart(g, w, h, X, Y, s, layer, names) {
           '#c6a882',
           Math.max(0.65, 50 * s),
         );
+      if (s > 0.052) {
+        g.beginPath();
+        for (const side of [-1, 1]) {
+          for (const y of side < 0 ? [ramp.head, ramp.foot] : [ramp.foot, ramp.head])
+            g.lineTo(cx + side * rampWidth(y) * s, cy + y * s);
+        }
+        g.closePath();
+        g.fillStyle = '#3a2b40';
+        g.fill();
+        g.strokeStyle = '#d6ac7a';
+        g.lineWidth = 1;
+        g.stroke();
+        for (const y of ramp.pylons)
+          for (const d of [-1, 1]) stone(citadel.x + d * (rampWidth(y) + 34), citadel.y + y, 42, 42, '#de5832');
+      }
       if (s > 0.052) for (const [x, y] of watch) stone(x + citadel.x, y + citadel.y, 50, 50, '#191627');
       const size = Math.max(9, Math.min(60, s * 490));
       g.save();

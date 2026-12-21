@@ -4,7 +4,8 @@ import { state } from '../core/state.js';
 import { hash2 } from '../core/math.js';
 import { progress } from '../player/progress.js';
 import { terrainZ } from '../world/elevation.js';
-import { basinOutline, citadel, wards, ways, lava, watch } from '../world/citadel.js';
+import { drawRoyalRamp } from './blackwakeRamp.js';
+import { basinOutline, citadel, wards, ways, lava, watch, ramp } from '../world/citadel.js';
 import { paintKeep, effigy, turret, aura, gradient, peak, poly, chain } from './ironwork.js';
 const { x: X, y: Y } = citadel,
   { sin, cos, PI, abs } = Math,
@@ -111,7 +112,6 @@ function cobbles() {
     }
     aura(g, x, y, 333, 234, q.colour + '20');
   }
-  if (visible(0, 475, 295)) approachStairs();
   oval(0, -185, 562, 395, stones);
   for (const r of [562, 541, 501, 360, 216]) {
     oval(0, -185, r, r * 0.7, '#170e23', 9);
@@ -129,6 +129,8 @@ function cobbles() {
         7,
       );
     }
+}
+function doorstep() {
   for (let i = 0; i < 12; i++) {
     const y = -67 + i * 10.5,
       w = 125 + i * 5;
@@ -154,47 +156,6 @@ function cobbles() {
     );
     poly(g, '#e6ab6a', 0, 62, s * 34, 132, 0, 148, s * 17, 121);
   }
-}
-
-// The south road drops from the level forecourt to the basin. Short treads
-// follow its grade, leaving both lateral roads open beyond the top step.
-function approachStairs() {
-  g.save();
-  g.translate(0, 352);
-  poly(g, '#110c1ab0', -119, -6, 119, -6, 142, 268, -142, 268);
-  for (let i = 0; i < 16; i++) {
-    const y = i * 16,
-      w = 92 + i * 1.25;
-    g.fillStyle = gradient(g, y, 16, '#a28680', '#615267', '#493e56', '#221a30', '#160f22');
-    g.fillRect(-w, y, 2 * w, 16);
-    for (const side of [-1, 1]) {
-      const x = side * w;
-      g.fillStyle = '#221831';
-      g.fillRect(x * (i % 2 ? 0.55 : 0.76), y, 1.5, 12);
-      g.fillStyle = i % 4 ? '#483743' : '#8b6049';
-      g.fillRect(x - 10, y, 20, 16);
-      g.fillStyle = '#d2a166';
-      g.fillRect(x - 10, y, 20, 1.5);
-      g.fillRect(x, y, 2, 16);
-    }
-    g.fillStyle = gradient(g, y, 16, '#9d3944', '#641d36', '#42162d');
-    g.fillRect(-44, y, 88, 16);
-  }
-  for (const s of [-1, 1]) {
-    g.fillStyle = '#ca8a51';
-    g.fillRect(s * 40, 0, 2, 256);
-    for (let y = 32; y < 256; y += 64) poly(g, '#e6ae69', 0, y - 14, s * 13, y, 0, y + 14, s * 7, y);
-    for (const y of [0, 128, 256]) {
-      const x = s * (92 + y * 0.078);
-      g.fillStyle = '#1e182b';
-      g.fillRect(x - 16, y - 12, 32, 28);
-      g.fillStyle = gradient(g, y - 11, 20, '#d49a60', '#73505b', '#34253d');
-      g.fillRect(x - 14, y - 11, 28, 20);
-      aura(g, x, y - 4, 28, 22, '#ff61444d');
-      poly(g, '#ffd69b', x, y - 11, x + 5, y - 4, x, y + 3, x - 5, y - 4);
-    }
-  }
-  g.restore();
 }
 
 function vent(o, t) {
@@ -311,7 +272,7 @@ export function blackwakeFloor(lights) {
   for (let i = 0; i < 240; i++) {
     const x = 3000 * (hash2(i, 6) * 2 - 1),
       y = 2600 * (hash2(i, 14) * 2 - 1);
-    if (!visible(x, y, 72) || (abs(x) < 605 && abs(y) < 544)) continue;
+    if (!visible(x, y, 72) || (abs(x) < 605 && abs(y) < 544) || (abs(x) < 399 && y >= 0 && y < ramp.apron + 54)) continue;
     const r = 17 + hash2(i, 7) * 35;
     poly(g, '#160d235e', x - r, y, x + r * 0.64, y + r * 0.6, x + r, y - r * 0.2, x + r * 0.44, y - r * 0.48);
     for (let n = 0; n < 4; n++) {
@@ -415,6 +376,7 @@ function seal(x, y, s, c, t) {
   g.restore();
 }
 function crown(t, p) {
+  doorstep();
   const complete = p.brands === 7,
     colour = p.blackwake ? '#8cf3fb' : complete ? '#ffcf58' : '#ff5820';
   aura(g, 0, -200, 770, 441, '#fc260c60');
@@ -530,6 +492,7 @@ export function blackwakeSkyline(lights) {
   if (!visible(0, 0, 3550)) return;
   const t = state.time,
     p = progress();
+  if (visible(0, 428, 675)) anchor(X, Y, () => drawRoyalRamp(lights, t, fire));
   if (visible(0, 0, 770)) {
     for (const dx of [-370, 0, 370]) lights.push([X + dx, Y - 184, 574]);
     anchor(X, Y, () => crown(t, p));
@@ -562,7 +525,8 @@ export function blackwakeSkyline(lights) {
         lights.push([h + X, v + Y, 286]);
         if (!visible(h, v, 68) || wards.some((q) => Math.hypot(h + X - q.x, v + Y - q.y) < 152)) continue;
         const dir = Math.atan2(v - b, h - a) - PI * 0.5;
-        const offset = abs(h) < 110 && v >= 352 && v <= 612 ? 144 : 72;
+        if (abs(h) < 315 && v >= 280 && v < ramp.apron + 110) continue;
+        const offset = 72;
         anchor(X + h + offset * cos(dir), Y + v + offset * sin(dir), () => {
           oval(0, 0, 14, 6, '#100e1d9a');
           poly(g, '#211729', -8, 0, -4, -26, 4, -26, 8, 0);

@@ -528,11 +528,11 @@ Anything placed on the map must pass `landClear()` (`world/city.js`): not in wat
 
 ### Emberfall
 
-- [Terrain artwork inventory](TERRAIN-ASSETS.md) tracks the landscape projection passes and separately anchored artwork. Keep the Blackwake plaza level in `world/landforms.js`. The southern approach stairs use the same slope as the player.
+- [Terrain artwork inventory](TERRAIN-ASSETS.md) tracks the landscape projection passes and separately anchored artwork. Keep the Blackwake plaza level in `world/landforms.js`. The south ramp follows the walkable slope. Keep the crossing between the first two guardian statues and the upper braziers clear.
 - `core/camera.js` tracks projected feet. `world/air.js` measures outdoor leaps from the launch floor. `world/collision.js` checks clearance over scarps and explicit low barriers. Keep stacked routes, tall walls and encounter jumps separate. Exercise both banks with `tests/scarps.mjs`.
 - `player/jump.js` handles takeoff and landing and `audio/descent.js` builds the cached fall sounds. The moving client detects unsupported landings. The host validates the fall and resolves fatal damage.
 - `player/onslaught.js` selects a reachable hostile and advances the Warrior. `render/firebrand.js`, `render/afterglow.js` and `render/omens.js` draw Charge, class casts and encounter effects. `render/cloaks.js` draws equipped cloth on the hero rig.
-- `world/citadel.js` defines the open Underroads basin. `world/brands.js` tracks individual shrine progress. `render/blackwake.js` and `render/ironwork.js` paint its floor and fortress.
+- `world/citadel.js` defines the open Underroads basin. `world/brands.js` tracks individual shrine progress. `render/blackwake.js` and `render/ironwork.js` paint its floor and fortress. `render/blackwakeRamp.js` builds the causeway from the shared cross-sections and tower positions.
 - `world/aerie.js` owns cave geometry. `encounters/wyrm.js` coordinates the trials and the dragon. `encounters/wyrm.draw.js`, `render/furnace.js` and `render/bellCaves.js` display the encounter, the arena and the caves.
 - `render/worldChart.js` joins the two shores with a separate coordinate transform per chart. `render/reliefInk.js` draws ridge relief. `render/voyage.js` runs the travelling player's local crossing after the authoritative transfer.
 - `ui/armillary.js` reads campaign time and routes screen-edge pointers into the scouting camera. `render/drift.js` keeps the weather on stable planes while the viewport changes.

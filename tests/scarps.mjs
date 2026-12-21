@@ -19,7 +19,7 @@ try {
     const { terrainZ, MAX_STEP } = await import('/src/world/elevation.js');
     const { collides, tryMove, clearFooting } = await import('/src/world/collision.js');
     const { pickGround, project } = await import('/src/core/projection.js');
-    const { canReach } = await import('/src/combat/altitude.js');
+    const { canReach, heightOf } = await import('/src/combat/altitude.js');
     const { followPlayer } = await import('/src/core/camera.js');
     const { abilityMove, updateLocalPlayer } = await import('/src/player/movement.js');
     const { tideFight } = await import('/src/encounters/tide.js');
@@ -138,6 +138,63 @@ try {
       if (problems.size) faults.push([s.name, ...problems]);
       results.push([s.name, ...relief]);
     }
+    // The hero can now clear a wall that stopped a walker above. Check the
+    // projected position at every point in both arcs, including the descent.
+    const canvas = await import('/src/render/canvas.js');
+    const snow = scarps.find((s) => s.name === 'Rimewatch Pass');
+    const sx = snow.x + snow.span * 0.62,
+      rim = lip(snow, sx);
+    for (const dir of [-1, 1]) {
+      D.teleport(sx, rim - dir * 46);
+      D.keys(dir < 0 ? { w: true } : { s: true });
+      D.act({ type: 'jump' });
+      const start = player.z;
+      let air = 0;
+      for (let i = 0; i < 54; i++) {
+        D.step(1 / 60, 1);
+        followPlayer();
+        const y = player.y - heightOf(player) - canvas.cam.y;
+        if (Math.abs(y - canvas.H / 2) > 0.01) faults.push(['camera', dir, i, y]);
+        if (player.jumpT) air++;
+      }
+      D.keys({});
+      if (
+        player.jumpT ||
+        air < 16 ||
+        dir * (player.y - rim) < 27 ||
+        collides(player.x, player.y, player.r) ||
+        dir * (start - player.z) < 55
+      )
+        faults.push(['ridge landing', dir, air, start, player.z, player.y - rim]);
+    }
+    // Releasing movement on the shelf should leave a legal standing position.
+    D.teleport(sx, rim + 36);
+    D.keys({ w: true });
+    D.act({ type: 'jump' });
+    D.step(1 / 60, 16);
+    D.keys({});
+    D.step(1 / 60, 35);
+    if (player.y >= rim || collides(player.x, player.y, player.r)) faults.push(['interrupted landing', player.y - rim]);
+    const { campfire } = await import('/src/world/emberwatch.js');
+    D.teleport(campfire.x, campfire.y + 53);
+    if (!tryMove(body(player.x, player.y), player.x, campfire.y - 53)) faults.push(['walked through a fire']);
+    D.keys({ w: true });
+    D.act({ type: 'jump' });
+    D.step(1 / 60, 40);
+    D.keys({});
+    if (player.y > campfire.y - 35 || collides(player.x, player.y, player.r))
+      faults.push(['campfire jump', player.y - campfire.y]);
+    const { citadel: c } = await import('/src/world/citadel.js');
+    const floor = terrainZ(c.x, c.y);
+    for (let i = 0; i < 64; i++) {
+      const a = (Math.PI * i) / 32;
+      if (terrainZ(c.x + 562 * Math.cos(a), c.y - 185 + 395 * Math.sin(a)) !== floor) faults.push(['uneven court', i]);
+    }
+    const visitor = body(c.x, c.y + 630);
+    if (visitor.z >= floor || tryMove(visitor, c.x, c.y) || visitor.z !== floor) faults.push(['Blackwake stairs']);
+    D.teleport(c.x, c.y + 252);
+    followPlayer();
+    D.render();
     return { results, faults, samples, maxAimError };
   });
   console.log(result.results.length, 'cliff passes,', result.samples, 'projected points, max error', result.maxAimError);

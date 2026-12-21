@@ -1,7 +1,7 @@
 // Display-only inertia, anatomical posture and leg chains, sampled independently for each on-screen actor.
 import { supportHeight } from '../core/projection.js';
 import { aerie, dens, onBellFloor } from '../world/aerie.js';
-import { JUMP_TIME } from '../world/air.js';
+import { JUMP_TIME, flipTime } from '../world/air.js';
 const memory = new WeakMap();
 const sat = (x) => Math.max(0, Math.min(1, x));
 const clip = (x, r) => Math.max(-r, Math.min(r, x));
@@ -138,7 +138,7 @@ export function balance(a, t, r, m, dead, portrait) {
   // Load the legs asymmetrically, pull both knees in for a tuck, then reach for the next foothold.
   const q = portrait || dead ? 0 : sat((a.jumpT || 0) / JUMP_TIME);
   r.spring = q ? Math.sin(Math.PI * q) : 0;
-  r.tuck = a.flipAt && q ? Math.sin(Math.PI * sat((a.jumpT - a.flipAt) / (JUMP_TIME - a.flipAt))) : 0;
+  r.tuck = a.flipAt && q ? Math.sin(Math.PI * sat((a.jumpT - a.flipAt) / (flipTime(a) - a.flipAt))) : 0;
   const impact = dead || portrait ? 0 : Math.sin(Math.PI * sat((a.landT || 0) / 0.19));
   if (r.spring || impact) {
     const open = r.spring * (1 - r.tuck);

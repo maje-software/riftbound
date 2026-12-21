@@ -13,7 +13,8 @@ import { aerieWall } from './aerie.js';
 import { spanAt, upper, crossStep, riseAt } from './spans.js';
 import { inChasm } from './chasms.js';
 import { harbourWall, harbourGround, harbourPier } from './harbours.js';
-import { rockFace } from './scarps.js';
+import { arcZ } from './air.js';
+import { lip, rockFace } from './scarps.js';
 import { arch, rimWall } from './umbrage.js';
 import { crownBounds, tideWall } from './tide.js';
 import { belfryWall } from './belfry.js';
@@ -74,7 +75,7 @@ let scarpsReady = false;
 export function openScarps() {
   scarpsReady = true;
 }
-export function collides(x, y, r, surfaceId = '', overGap = false) {
+export function collides(x, y, r, surfaceId = '', overGap = false, feet = -Infinity) {
   if(x>OVERWORLD_WIDTH+4850 && pocketAt(x,y)==='hemon')return courtWall(x,y,r);
   if (x > OVERWORLD_WIDTH + 4850 && pocketAt(x, y) === 'archive') return archiveWall(x, y, r);
   if (x > OVERWORLD_WIDTH + 4850 && y >= 32000) {
@@ -85,7 +86,15 @@ export function collides(x, y, r, surfaceId = '', overGap = false) {
     if (harbourWall(x, y, r)) return true;
     if (harbourPier(x, y, r)) return false;
   }
-  if ((!overGap && inChasm(x, y, r)) || (scarpsReady && rockFace(x, y, r))) return true;
+  if (!overGap && inChasm(x, y, r)) return true;
+  const face = scarpsReady && rockFace(x, y, r);
+  if (face) {
+    if (feet === -Infinity) return true;
+    // A jumping body can approach the wall from below. Its centre can cross
+    // the brink only once its boots clear the actual upper shelf.
+    const edge = lip(face, x);
+    if (feet < terrainZ(x, edge + (y <= edge + 10 ? -11 : 11))) return true;
+  }
   const layer = layerOf(y);
   if (layer !== 'ground')
     return layer === 'sky' ? rimWall(x, groundY(y), r, true) || !islandAt(x, y, r) : !inCave(x, y, r, false, overGap);
@@ -122,6 +131,7 @@ export function collides(x, y, r, surfaceId = '', overGap = false) {
             t = Math.max(0, Math.min(1, ((x - o.x) * wx + (y - o.y) * wy) / (wx * wx + wy * wy)));
           // a mountain's foot blocks only where the rock of its picture stands
           if (Math.hypot(x - o.x - wx * t, y - o.y - wy * t) >= r + o.r) continue;
+          if (o.vault && feet >= terrainZ(o.x, o.y) + o.vault) continue;
           if (!o.foot || footBlocks(o.foot, x, y, r)) return true;
         } else if (o.w !== undefined) {
           if (x + r > o.x && x - r < o.x + o.w && y + r > o.y && y - r < o.y + o.h) return true;
@@ -151,6 +161,7 @@ export function tryMove(e, x, y) {
     // Long displacement (Shadowstep, knockback) must not tunnel through a tower rim or thin wall.
     const length = Math.hypot(x - e.x, y - e.y);
     if (!Number.isFinite(length) || length > 10000) return 'distance';
+    const feet = arcZ(e);
     const n = Math.max(1, Math.ceil(length / 11));
     let id = e.surfaceId || '',
       z = upper(id) ? e.z : terrainZ(e.x, e.y),
@@ -166,9 +177,12 @@ export function tryMove(e, x, y) {
       }
       const drum = drumAt(u,v), jump=e.jumpT>0;
       const walkingDeck=drum && drum===drumAt(px,py);
-      if (!upper(id) && !walkingDeck && collides(u, v, e.r || 12, '', jump) && !(e===player && openLip(u,v,e.r||12))) return 'obstacle';
+      if (!upper(id) && !walkingDeck && collides(u, v, e.r || 12, '', jump, feet) && !(e===player && openLip(u,v,e.r||12))) return 'obstacle';
       const next = terrainZ(u, v) + (upper(id) ? riseAt(span, u) : 0);
-      if (Math.abs(next - z) > MAX_STEP && !(jump && (drum || drumAt(px,py)))) return 'step';
+      if (Math.abs(next - z) > MAX_STEP && !(jump && (drum || drumAt(px,py)))) {
+        const rim = Number.isFinite(feet) && (rockFace(u, v, e.r || 12) || rockFace(px, py, e.r || 12));
+        if (!rim || next > feet) return 'step';
+      }
       px = u;
       py = v;
       z = next;

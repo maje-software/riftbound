@@ -2,7 +2,7 @@
 import { audience } from '../world/bloodCourt.js';
 import { titanWeight } from '../core/camera.js';
 import { keepWeight } from '../world/citadel.js';
-import {liftOf,FALL_TIME,JUMP_TIME} from '../world/air.js';
+import { liftOf, FALL_TIME, flipTime } from '../world/air.js';
 import {chasmOutline} from './chasms.js';
 import {inChasm} from '../world/chasms.js';
 import { frontSettings } from '../ui/frontierPanel.js';
@@ -78,7 +78,7 @@ function fallingBody(paint) {
 function springBody(paint) {
   const { x, y, jumpT, flipAt } = player;
   const h = liftOf(player), air = min(1, h / 41);
-  const f = flipAt ? min(1, max(0, (jumpT - flipAt) / (JUMP_TIME - flipAt))) : 0;
+  const f = flipAt ? min(1, max(0, (jumpT - flipAt) / (flipTime(player) - flipAt))) : 0;
   const turn = f * f * (3 - 2 * f);
   const sign = player.flipDir === -1 ? -1 : 1;
   ctx.save();

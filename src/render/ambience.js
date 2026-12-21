@@ -1,7 +1,7 @@
 // What makes each zone feel alive, drawn over the world in some parts of it: shadows that creep through the air of the
 // Shadow Wastes, mist banks in the Drowned Hollow, spore-jellies over the Mycelium, stone shards that float over the
 // Shattered Meridian, flame jets in the Cinder Sea, ghost-lights marching in the Deathless March, butterflies on the plains,
-// and the aurora over the Pale Exile at night (switched off for now: `PALE_AURORA`); in the Southern Reaches fireflies in Thornglade, cinders rising in Ashfall
+// and in the Southern Reaches fireflies in Thornglade, cinders rising in Ashfall
 // Vale, wisps over Cairnmoor at dusk, leaves falling on the Crooked Claw and gulls wheeling over Gullrest Isle. Looks only: nothing here touches the game. Positions follow from the time
 // and a hash of the map cell, so nothing is stored and every player sees the same.
 import { hash2 } from '../core/math.js';
@@ -12,7 +12,7 @@ import { daylight } from './weather.js';
 import { pocketAt } from '../core/constants.js';
 import { onGround } from '../world/layers.js';
 import { refugeAt } from '../world/refuges.js';
-import { regionAt, regionWeights } from '../world/regions.js';
+import { regionAt } from '../world/regions.js';
 import { atSea, onPeak } from '../world/relief.js';
 import { inWater } from '../world/rivers.js';
 import { inChasm } from '../world/chasms.js';
@@ -426,60 +426,4 @@ function gull(bx, by, t, seed) {
   ctx.quadraticCurveTo(x + 5 * dir, y - 4 - flap * 0.5, x + 11, y - flap);
   ctx.stroke();
   ctx.globalAlpha = 1;
-}
-
-// The Pale Exile's aurora (its green and violet curtains, and the stars with them) is switched off for now, on request:
-// set this to true to have it back. The red one over the Crimson-Frost Abyss is not touched by it.
-const PALE_AURORA = false;
-// Long rippling curtains fade both vertically and horizontally. Their knots follow the wind over the world.
-export function drawAurora() {
-  if (pocketAt(player.x, player.y) || !onGround(player)) return;
-  const dark = 1 - daylight();
-  if (dark <= 0.15) return;
-  const weights = regionWeights(cam.x + 0.5 * W, cam.y + 0.5 * H),
-    pale = PALE_AURORA ? weights[4] : 0,
-    abyss = weights[2];
-  if (pale + abyss < 0.03) return;
-  const t = state.time,
-    strength = Math.min(1, (dark - 0.15) / 0.78) * (pale + abyss);
-  const colors = pale > abyss ? ['#68fabd', '#9c88ff'] : ['#ee478b', '#e887ff'];
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const n = Math.ceil(W / 18);
-  for (let band = 0; band < 2; band++) {
-    const knots = [];
-    for (let i = -1; i <= n + 1; i++) {
-      const x = i * 18,
-        wx = x + cam.x * 0.2;
-      const y =
-        H * (0.17 + 0.09 * band) +
-        57 * Math.sin(wx * 0.006 + t * 0.19 + band * 3 + cam.y * 0.0009) +
-        15 * Math.sin(wx * 0.018 - t * 0.28);
-      const glow = 90 + 25 * Math.sin(wx * 0.021 + t * 0.69) + 15 * Math.sin(wx * 0.047 + t);
-      knots.push([x, y, glow]);
-    }
-    ctx.fillStyle = colors[band];
-    for (let i = -12; i < 6; i++) {
-      ctx.globalAlpha = strength * 0.198 * Math.exp(-Math.abs(i) * 0.29);
-      ctx.beginPath();
-      for (const [u, v, width] of knots) ctx.lineTo(u, v + i * width * 0.117);
-      for (let j = knots.length - 1; j >= 0; j--) {
-        const [u, v, width] = knots[j];
-        ctx.lineTo(u, v + (i + 1) * width * 0.117 + 0.65);
-      }
-      ctx.closePath();
-      ctx.fill();
-    }
-  }
-  // Stars visible on clear winter nights. Light falls off towards the horizon.
-  ctx.fillStyle = '#b1eaff';
-  for (let i = 0; i < 80; i++) {
-    const x = (W + ((hash2(i, 41) * W - cam.x * 0.083) % W)) % W;
-    const y = hash2(i, 71) * H * 0.42;
-    const r = i % 9 === 0 ? 1.8 : 0.95;
-    ctx.globalAlpha = strength * Math.max(0, 1 - y / (H * 0.42)) * (0.68 + 0.26 * Math.sin(i + t));
-    ctx.fillRect(x - r, y - 0.6, r * 2, 1.2);
-    ctx.fillRect(x - 0.6, y - r, 1.2, r * 2);
-  }
-  ctx.restore();
 }

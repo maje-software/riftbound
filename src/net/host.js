@@ -5,7 +5,7 @@ import { wingSigil } from '../player/appearance.js';
 import { inChasm, onRopeBridge } from '../world/chasms.js';
 import {fragileGap} from '../world/faults.js';
 import {upper} from '../world/spans.js';
-import { FALL_TIME, JUMP_TIME } from '../world/air.js';
+import { FALL_TIME, JUMP_TIME, MAX_JUMP_TIME, launchJump } from '../world/air.js';
 import { writeDay } from '../world/day.js';
 import { sendSnowstorm } from '../world/snowstorm.js';
 import { hostHall } from './seat.js';
@@ -221,6 +221,7 @@ export function netHostReceive(d, from) {
         a.tp = (a.tp || 0) + 1;
         return;
       }
+      if (d.jt > 0 && !a.jumpT) launchJump(a);
       a.x = clamp(d.x, a.r, world.w - a.r);
       a.y = clampY(d.y, a.r);
       // Height follows the accepted, clamped coordinates. Never trust a claimed Z.
@@ -237,7 +238,9 @@ export function netHostReceive(d, from) {
         });
         return;
       }
-      a.jumpT = a.alt || a.fallT ? 0 : clamp(+d.jt || 0, 0, JUMP_TIME);
+      const hangTime = Number.isFinite(a.jumpZ) ? MAX_JUMP_TIME : JUMP_TIME;
+      a.jumpT = a.alt || a.fallT ? 0 : clamp(+d.jt || 0, 0, hangTime);
+      if (!a.jumpT) delete a.jumpZ;
       a.flipDir = d.jdir === -1 ? -1 : 1;
       a.flipAt = canFlip(a) && a.jumpT ? clamp(+d.jf || 0, 0, Math.min(a.jumpT, 0.31)) : 0;
       a.landT = clamp(+d.jl || 0, 0, 0.19);

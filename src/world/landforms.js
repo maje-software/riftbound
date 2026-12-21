@@ -1,4 +1,5 @@
 // Fixed terrain shared by walking, aim and hill shading. Never reads the simulation's random state.
+import { citadel } from './citadel.js';
 import { terraces, terraceWeight } from './terraces.js';
 import { scarps, lip, nearbyRims } from './scarps.js';
 import { provinces } from './provinces.js';
@@ -235,6 +236,15 @@ function build(layer) {
   }
   tieredGround(field, layer);
   if (!layer) surfaceFeatures(field);
+  if (layer === 2) {
+    // Blackwake's oval measures 562 by 395 from its centre. Leave room for the
+    // ground mesh and two spline controls past every edge. Grade the apron
+    // down to the surrounding roads within the same neighbour limit as hills.
+    brush(field, citadel.x, citadel.y - DEEP - 185, 1400, (z, d, dx, dy) => {
+      const edge = Math.hypot(Math.max(0, Math.abs(dx) - 790), Math.max(0, Math.abs(dy) - 620));
+      return Math.max(z, 126 - (rise / cell) * edge);
+    });
+  }
 
   // Separable distance transform. No point can rise more than 'rise' above a neighbour.
   for (let k = 0; k < field.length; k += cols) {

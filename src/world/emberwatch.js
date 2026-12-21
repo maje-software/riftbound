@@ -36,7 +36,7 @@ export function setupEmberwatch() {
   // The campfire everyone gathers at, north-west of where one wakes.
   Object.assign(campfire, freeSpot(sx - 170, sy - 150, 40));
   clearTrees(campfire.x, campfire.y, 90);
-  addWall({ x: campfire.x - 6, y: campfire.y, x2: campfire.x + 6, y2: campfire.y, r: 22 });
+  addWall({ x: campfire.x - 6, y: campfire.y, x2: campfire.x + 6, y2: campfire.y, r: 22, vault: 34 });
   for (const [dx, dy, w, h, roof] of PLAN) {
     const x = sx + dx,
       y = sy + dy;
@@ -46,14 +46,17 @@ export function setupEmberwatch() {
     addWall({ x: x - w / 2 + 10, y: y - 24, x2: x + w / 2 - 10, y2: y - 24, r: 24 });
   }
   // A palisade arc along the north side, with two watchtowers; it stops wherever a road or the water passes.
+  let lastStake;
   for (let a = -2.75; a <= -0.4; a += 0.085) {
     const x = sx + Math.cos(a) * 760,
       y = sy - 60 + Math.sin(a) * 600;
     if (!landClear(x, y, 34, true) || collides(x, y, 14)) continue;
     stakes.push({ x, y, h: 30 + ((a * 97) % 1) * 0 + (Math.round(a * 100) % 3) * 4 });
     clearTrees(x, y, 50);
-    addWall({ x: x - 4, y, x2: x + 4, y2: y, r: 13 });
+    lastStake = { x: x - 4, y, x2: x + 4, y2: y, r: 13, vault: stakes.length === 1 ? 0 : stakes.at(-1).h };
+    addWall(lastStake);
   }
+  if (lastStake) lastStake.vault = 0; // Both ends carry a watchtower.
   for (const i of [0, stakes.length - 1]) if (stakes[i]) towers.push({ x: stakes[i].x, y: stakes[i].y + 4 });
   forgetTrees(gone);
   // Small packs on both approaches guarantee that six targets are reachable without leaving the district.

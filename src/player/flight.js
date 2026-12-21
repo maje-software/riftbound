@@ -110,8 +110,9 @@ export function updateFlight(dt, mx, my) {
     if (player.jumpT) {
       // Transfer the same height into flight coordinates, avoiding a downward snap on takeoff.
       const h = jumpHeight(player);
-      player.alt = h >= 41.2 ? (h - 16) / 126 : h / 206;
+      player.alt = Math.min(1, h >= 41.2 ? (h - 16) / 126 : h / 206);
       player.jumpT = player.flipAt = 0;
+      delete player.jumpZ;
     }
     gameSfx('wind');
     player.dash = 0;

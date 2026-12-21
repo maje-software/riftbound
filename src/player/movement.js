@@ -189,7 +189,7 @@ export function updateLocalPlayer(dt) {
     const target = state.moveTarget;
     if (Math.hypot(target.x - player.x, target.y - player.y) < 7) state.moveTarget = null;
     else {
-      const next = airborne() ? target : passRoute(player, target);
+      const next = airborne() || player.jumpT ? target : passRoute(player, target);
       mx = next.x - player.x;
       my = next.y - player.y;
     }
@@ -250,7 +250,7 @@ export function updateLocalPlayer(dt) {
     state.rockHopPhase = 0;
   }
   if (len) {
-    if (!player.surfaceId) {
+    if (!player.surfaceId && !player.jumpT) {
       // Walking spends some of its stride climbing. Descents give a small boost.
       const grade = clamp((terrainZ(player.x + mx * 12, player.y + my * 12) - player.z) / 12, -0.4, 0.4);
       speed *= (1 - 0.32 * grade) / Math.sqrt(1 + grade * grade);

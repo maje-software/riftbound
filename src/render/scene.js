@@ -70,7 +70,7 @@ import { drawCloudVeil, drawSkyScene } from './sky.js';
 import { drawFloatingMonument } from './trees.js';
 import { depthSource, drawDepth } from './depth.js';
 import { drawLightning, drawWeather } from './weather.js';
-import { drawAmbience, drawAurora } from './ambience.js';
+import { drawAmbience } from './ambience.js';
 import { hatch } from '../world/works.js';
 import { worksScene } from '../encounters/works.draw.js';
 
@@ -377,7 +377,6 @@ function scene() {
   ctx.restore();
   if (!debugOn.noweather) {
     drawWeather();
-    drawAurora();
     drawLightning();
     drawCloudVeil();
   }

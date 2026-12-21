@@ -5,8 +5,9 @@ import { gameSfx } from '../core/events.js';
 import { blood } from '../encounters/blood.js';
 import { voidEncounter } from '../encounters/null.js';
 import { drumAt } from '../world/disputes.js';
-import { setSupport } from '../world/elevation.js';
-import { JUMP_TIME } from '../world/air.js';
+import { setSupport, terrainZ } from '../world/elevation.js';
+import { lip, rockFace } from '../world/scarps.js';
+import { arcZ, launchJump, JUMP_TIME, MAX_JUMP_TIME } from '../world/air.js';
 import { inChasm } from '../world/chasms.js';
 import { collides } from '../world/collision.js';
 import { fragileGap } from '../world/faults.js';
@@ -15,6 +16,7 @@ export function jump() {
   if (!state.started || state.talentsPaused || state.shopOpen || state.dead || state.won) return;
   if (blood.state === 'summoning' || voidEncounter.state === 'summoning') return;
   if (charging() || player.jumpT || player.landT || player.alt || player.fallT || player.dash > 0 || player.mounting) return;
+  launchJump(player);
   player.jumpT = 0.001;
   player.drumLaunch = !!drumAt(player.x, player.y);
   player.flipAt = 0;
@@ -23,14 +25,26 @@ export function jump() {
 }
 
 // One boot over the lip is safe. Centre the stance nearby so the collision circle cannot stick to the rim.
-function settle(x, y, r) {
-  if (!inChasm(x, y, r)) return;
-  for (let d = 2; d <= r + 6; d += 2) {
+function settle(x, y, r, fieldJump) {
+  if (!inChasm(x, y, r) && !(fieldJump && collides(x, y, r))) return;
+  // A short leap may end on a campfire or a low stake. Find the closest
+  // open stance without moving through a building, tree or high wall.
+  for (let d = 2; d <= r + (fieldJump ? 48 : 6); d += 2) {
     for (let i = 0; i < 16; i++) {
       const angle = (Math.PI * i) / 8;
       const u = x + Math.cos(angle) * d,
         v = y + Math.sin(angle) * d;
       if (collides(u, v, r) || fragileGap(u, v, state.time)) continue;
+      if (fieldJump) {
+        let blocked = false;
+        for (let k = 4; k < d; k += 4) {
+          if (collides(x + ((u - x) * k) / d, y + ((v - y) * k) / d, r, '', false, Infinity)) {
+            blocked = true;
+            break;
+          }
+        }
+        if (blocked) continue;
+      }
       player.x = u;
       player.y = v;
       return;
@@ -38,11 +52,29 @@ function settle(x, y, r) {
   }
 }
 
+// The painted cliff has two banks and no walkable third floor halfway up.
+// If movement stops in its collision band, land on the side the centre reached.
+function landing() {
+  const { x, y, r } = player;
+  const face = rockFace(x, y, r);
+  if (!face) return { y, z: player.z };
+  const edge = lip(face, x);
+  const bank = edge + (y <= edge ? -1 : 1) * (12 + r * 1.16);
+  return { y: bank, z: terrainZ(x, bank) };
+}
+
 export function advanceJump(dt) {
   if (player.landT) player.landT = Math.max(0, player.landT - dt);
   if (!player.jumpT || charging()) return; // A midair Charge owns the descent on both the host and the casting client.
   player.jumpT += dt;
-  if (player.jumpT < JUMP_TIME) return;
+  const fieldJump = Number.isFinite(player.jumpZ);
+  if (fieldJump) {
+    if (player.jumpT < JUMP_TIME / 2) return;
+    const floor = landing();
+    if (arcZ(player) > floor.z && player.jumpT < MAX_JUMP_TIME) return;
+    if (floor.y !== player.y && !collides(player.x, floor.y, player.r)) player.y = floor.y;
+    delete player.jumpZ;
+  } else if (player.jumpT < JUMP_TIME) return;
   player.jumpT = player.flipAt = 0;
   player.drumLaunch = false;
   const { x, y, r } = player;
@@ -57,7 +89,8 @@ export function advanceJump(dt) {
     player.y = drum.y + dy / k;
     setSupport(player);
   }
-  settle(x, y, r);
+  settle(x, y, r, fieldJump);
+  if (fieldJump) setSupport(player, player.surfaceId);
   player.landT = 0.19;
   gameSfx('touchdown');
 }

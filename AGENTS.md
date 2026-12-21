@@ -57,7 +57,7 @@ Decisions that are easy to undo by mistake:
 - **A building's lit windows have an allowance of their own** (`homesLeft` in `render/sunlight.js`, two draws a building).
   They shared the 92 pools of light with everything else, 26 when zoomed out or in flight, and came last: most of
   Lumenfall and Highcrown stood dark as soon as one flew up.
-- **The Pale Exile's aurora is switched off for now**, on request (`PALE_AURORA` in `render/ambience.js`); the code stays.
+- Aurora curtains and their star overlay are removed from all zones.
 - **The Pale Exile's snowstorms are rare**, on request: one in a quarter to half an hour, about three minutes long
   (`CALM`, `BLOW` in `world/snowstorm.js`). `debug.snowstorm` brings one at once.
 - **Nothing wild appears inside a town's walls.** The creeping shadows of the Shadow Wastes stop at a refuge
@@ -199,7 +199,7 @@ Decisions that are easy to undo by mistake:
 | Baking a drawing into a sprite (never cut off at the edges) | `render/sprites.js` |
 | How many trees / how close two may stand | `TREE_DENSITY` in `core/constants.js` / `TREE_GAP` in `world/map.js` |
 | Collision | `world/collision.js` |
-| Zone ambience, in some parts of each zone (creeping shadows in the Shadow Wastes, mist, spore-jellies, floating shards, flame jets, ghost-lights, butterflies, the aurora: the Pale Exile's is off, `PALE_AURORA`) | `render/ambience.js` |
+| Zone ambience, in some parts of each zone (creeping shadows in the Shadow Wastes, mist, spore-jellies, floating shards, flame jets, ghost-lights, butterflies) | `render/ambience.js` |
 | The big scenery of the harsh regions (basalt columns, thorn brambles, broken colonnades; they replaced most crystals) | `render/outcrops.js` (baked in `encounters/frontier.draw.js`) |
 | Weather per biome and time of day, lightning, blizzard during a fight (`storm` in its description object) | `render/weather.js` |
 | The Pale Exile's snowstorms: how often, how long, how hard right now (the host's clock, saved and sent like the hour) / how they look (`drawSnowstorm()`, the gusts) / their wind | `world/snowstorm.js` / `render/weather.js` / `audio/gale.js` |
@@ -528,6 +528,8 @@ Anything placed on the map must pass `landClear()` (`world/city.js`): not in wat
 
 ### Emberfall
 
+- [Terrain artwork inventory](TERRAIN-ASSETS.md) tracks the landscape projection passes and separately anchored artwork. Keep the Blackwake plaza level in `world/landforms.js`. The southern approach stairs use the same slope as the player.
+- `core/camera.js` tracks projected feet. `world/air.js` measures outdoor leaps from the launch floor. `world/collision.js` checks clearance over scarps and explicit low barriers. Keep stacked routes, tall walls and encounter jumps separate. Exercise both banks with `tests/scarps.mjs`.
 - `player/jump.js` handles takeoff and landing and `audio/descent.js` builds the cached fall sounds. The moving client detects unsupported landings. The host validates the fall and resolves fatal damage.
 - `player/onslaught.js` selects a reachable hostile and advances the Warrior. `render/firebrand.js`, `render/afterglow.js` and `render/omens.js` draw Charge, class casts and encounter effects. `render/cloaks.js` draws equipped cloth on the hero rig.
 - `world/citadel.js` defines the open Underroads basin. `world/brands.js` tracks individual shrine progress. `render/blackwake.js` and `render/ironwork.js` paint its floor and fortress.

@@ -43,7 +43,7 @@ function buildCamp(d) {
     const e = enemies[i];
     if (!e.boss && !e.rare && !e.side && Math.hypot(e.x - x, e.y - y) < 450) enemies.splice(i, 1);
   }
-  addWall({ x: camp.fire.x - 6, y: camp.fire.y, x2: camp.fire.x + 6, y2: camp.fire.y, r: 22 });
+  addWall({ x: camp.fire.x - 6, y: camp.fire.y, x2: camp.fire.x + 6, y2: camp.fire.y, r: 22, vault: 34 });
   const narrow = d.id === 'claw';
   for (const [dx, dy, w] of [
     [-250, -150, 120],

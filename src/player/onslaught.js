@@ -83,7 +83,7 @@ export function startCharge(route, tal, power) {
   const duration = preparation + Math.max(0.065, run / 1175);
   // Mirror the rising half of the parabola at the same height and drive the descent to shield contact.
   // A late cast never extends airtime. Only an accepted order takes control of the jump.
-  const jump = player.jumpT || 0;
+  const jump = Math.min(JUMP_TIME, player.jumpT || 0);
   const descendFrom = jump ? Math.max(jump, JUMP_TIME - jump) : 0;
   if (jump) {
     player.jumpT = descendFrom;

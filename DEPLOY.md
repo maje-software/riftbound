@@ -23,6 +23,8 @@ Do part A first (you need the relay address for part B).
    ```
    fly auth signup        # or: fly auth login
    ```
+   **Add a payment card** (Billing, in the Fly.io dashboard) before anybody plays. Without one Fly.io stops every
+   machine after five minutes of running, also a busy one: everybody loses the connection every five minutes.
 
 3. **Create the app.** In `C:\dev\BrowserGame`:
    ```
@@ -41,7 +43,8 @@ Do part A first (you need the relay address for part B).
    fly scale count 1
    ```
 
-6. **Check it:** open `https://APP-NAME.fly.dev` in a browser. It should say `riftbound relay ok · 0 rooms · 0 connections`.
+6. **Check it:** open `https://APP-NAME.fly.dev` in a browser. It should say `riftbound relay ok · 0 rooms · 0 connections · up 3 s`
+   (how long the relay has run since it was started).
    Your relay address for the game is `wss://APP-NAME.fly.dev`.
 
 Updating the relay later: run `fly deploy --ha=false` again after changing `server/relay.js`.
@@ -80,4 +83,14 @@ Updating the relay later: run `fly deploy --ha=false` again after changing `serv
 **Troubleshooting**
 - "The multiplayer server could not be reached": check `https://APP-NAME.fly.dev` loads; check `ALLOWED_ORIGINS` contains exactly `https://YOUR-NAME.github.io` (no path, no trailing slash); check the `RELAY_URL` variable starts with `wss://`.
 - Room not found: the host reloaded or left (a new room code is created each time someone hosts).
+- **Everybody loses the connection at the same moment and is back a few seconds later, every five minutes:** the Fly.io
+  account has no payment card. `fly logs` then shows `Trial machine stopping. To run for longer than 5m0s, add a credit card`,
+  and `fly machine status MACHINE-ID` a stop exactly 300 s after each start. Add a card under Billing in the Fly.io
+  dashboard; nothing in the game or the relay can prevent it.
+- Everybody loses the connection at the same moment for another reason: the relay was stopped (the rooms live in its
+  memory). Its log says by whom: `stopping on SIGINT` is Fly.io or a deploy, a JavaScript error is a crash.
+- One player loses the connection: the relay's log says why it ended (`cut after … s: no answer to two pings`, `flood`,
+  `it does not keep up`, or `left … (close code …)` when the player's side closed it).
+- In the browser: type `debug.packets` in the DevTools console (F12). It tells with the time (UTC) why the connection was
+  lost, what the relay answered, how long coming back took, and whether the relay had been started anew meanwhile.
 - See relay logs: `fly logs`.

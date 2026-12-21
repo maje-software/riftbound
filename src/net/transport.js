@@ -5,12 +5,16 @@
 //   key: a secret that proves, after a lost connection, that this is the same player (net/seat.js)
 //   keep: come back by itself when the connection is lost. onLost() then tells that it is trying, onWelcome(m, true) that it worked
 // t.send(data, to = 'all' | 'host' | peerId)   t.close()   t.rtt (ms, from pings)   t.busy() (more is waiting than the line can carry)
+// Whatever happens to the connection is told in words to debug.packets (lineNote): why it was lost, what the relay answered,
+// how long coming back took, and whether the relay itself has started anew meanwhile (its `boot` in the welcome).
 
-import { kindOf, packetIn, packetOut, watchLine } from '../debug/packets.js';
+import { clock } from '../debug/console.js';
+import { closing, kindOf, lineNote, packetIn, packetOut, watchLine } from '../debug/packets.js';
 
 const PIECE = 45000; // the relay refuses messages over 64 KB: longer ones travel in pieces
 const SILENT = 8; // seconds without any answer: the line is dead, even if the browser hasn't noticed
 const GIVE_UP = 90; // seconds of trying before an answer like "no such room" is believed
+const ago = (at) => ((Date.now() - at) / 1000).toFixed(1) + ' s';
 
 export function connectRelay(opts) {
   // ?relay=... in the address wins; then the relay baked into a production build; else a local relay on :8787.
@@ -27,7 +31,9 @@ export function connectRelay(opts) {
     silent = 0,
     heard = true,
     retryTimer = null,
-    pieceId = 0;
+    pieceId = 0,
+    since = 0, // when this connection came into the room
+    boot = null; // when the relay we were last on started, by its own clock
   const pieces = new Map(); // sender -> { id, parts }
   const t = {
     id: null,
@@ -67,8 +73,8 @@ export function connectRelay(opts) {
       ws.close(1000);
     } catch (_) {}
   }
-  // The connection is of no use any more: forget it and open another one.
-  function lost() {
+  // The connection is of no use any more: forget it and open another one. why: for the debug log.
+  function lost(why) {
     const old = ws;
     ws = null;
     t.open = false;
@@ -79,7 +85,14 @@ export function connectRelay(opts) {
       } catch (_) {}
     }
     if (stopped) return;
+    const what = since
+      ? `connection lost after ${ago(since)} in the room: ${why}`
+      : welcomed
+        ? `try ${tries} to come back failed: ${why}`
+        : `no connection: ${why}`;
+    since = 0;
     if (!opts.keep || !welcomed) {
+      lineNote(`${what} → not trying again`, true);
       stop();
       opts.onClose?.();
       return;
@@ -89,11 +102,15 @@ export function connectRelay(opts) {
       opts.onLost?.();
     }
     clearTimeout(retryTimer);
-    retryTimer = setTimeout(open, Math.min(4000, 300 * 2 ** tries++) + Math.random() * 300);
+    const wait = Math.min(4000, 300 * 2 ** tries++) + Math.random() * 300;
+    lineNote(`${what} → try ${tries} in ${wait.toFixed(0)} ms`, true);
+    retryTimer = setTimeout(open, wait);
   }
-  function refused(reason) {
+  // how: what was answered, in words, for the debug log.
+  function refused(reason, how) {
     // While coming back, the old connection may still take our seat, or the relay may have just restarted.
-    if (opts.keep && welcomed && reason !== 'replaced' && (!lostAt || Date.now() - lostAt < GIVE_UP * 1000)) return lost();
+    if (opts.keep && welcomed && reason !== 'replaced' && (!lostAt || Date.now() - lostAt < GIVE_UP * 1000)) return lost(how);
+    lineNote(`${how} → not trying again`, true);
     stop();
     opts.onError?.(reason);
     opts.onClose?.();
@@ -118,7 +135,7 @@ export function connectRelay(opts) {
     try {
       ws = new WebSocket(`${relay}/?${q}`);
     } catch (_) {
-      return refused('relay-unreachable');
+      return refused('relay-unreachable', `the relay's address is of no use (${relay})`);
     }
     ws.onmessage = (e) => {
       heard = true;
@@ -131,6 +148,21 @@ export function connectRelay(opts) {
           const again = welcomed;
           Object.assign(t, { id: m.id, room: m.room, hostId: m.hostId, open: true });
           welcomed = true;
+          // An older relay doesn't say when it started.
+          const relayAge = m.boot == null ? '' : ` · the relay has been up for ${m.up} s (since ${clock(new Date(m.boot))})`;
+          lineNote(
+            again
+              ? `back in room ${m.room} as ${m.id} after ${lostAt ? ago(lostAt) : '?'}, on try ${tries}${relayAge}`
+              : `in room ${m.room} as ${m.id}${relayAge}`,
+          );
+          if (again && boot != null && m.boot != null && m.boot !== boot)
+            lineNote(
+              'THE RELAY HAS STARTED ANEW since we were last on it: it lost its rooms, which is why everybody was cut off at once. ' +
+                'Its own log says who stopped it (fly logs)',
+              true,
+            );
+          boot = m.boot ?? boot;
+          since = Date.now();
           lostAt = tries = 0;
           opts.onWelcome?.(m, again);
           break;
@@ -157,14 +189,15 @@ export function connectRelay(opts) {
           opts.onClose?.();
           break;
         case 'error':
-          if (m.reason !== 'bad-message') refused(m.reason);
+          if (m.reason !== 'bad-message')
+            refused(m.reason, `the relay answered “${m.reason}”${m.up != null ? ` (it has been up for ${m.up} s)` : ''}`);
           break;
         case 'pong':
           t.rtt = performance.now() - m.c;
           break;
       }
     };
-    ws.onclose = lost;
+    ws.onclose = (e) => lost(`the socket closed, ${closing(e)}`);
     ws.onerror = () => {
       if (!welcomed) opts.onError?.('relay-unreachable');
     };
@@ -174,7 +207,7 @@ export function connectRelay(opts) {
     if (!ws) return;
     silent = heard ? 0 : silent + 1;
     heard = false;
-    if (silent >= SILENT && (welcomed || ws.readyState === 1)) return lost();
+    if (silent >= SILENT && (welcomed || ws.readyState === 1)) return lost(`nothing heard for ${SILENT} s`);
     if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'ping', c: performance.now() }));
   }, 1000);
   open();

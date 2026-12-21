@@ -23,6 +23,11 @@ Decisions that are easy to undo by mistake:
   a gap or silence means a full resend (`resync()` in `net/host.js`). The relay never drops messages (it cuts a connection that
   floods or can't keep up instead), the client reconnects by itself, and the host gives a returning guest its own character
   by its seat key (`net/seat.js`). A relay that dropped messages under load was why guests froze for good with 3–4 players.
+- **When everybody online is cut off at the same moment, read the relay's log first** (`fly logs`, `fly machine status`):
+  the relay keeps its rooms in memory, so whatever stops it cuts every player off, and they are back a few seconds
+  later. Fly.io stops it after every five minutes of running as long as the account has no payment card ("Trial machine
+  stopping" in its log); the packets and the relay's strength had nothing to do with that. `debug.packets` says it in the
+  browser too: why the connection was lost, what the relay answered, and "THE RELAY HAS STARTED ANEW" (`boot` in its welcome).
 - The atlas (G) has **no list of waypoints**: one travels by clicking on the map.
 - Bosses must punish running in circles: they aim ahead (`encounters/predict.js`), and every hit must have a visible warning first.
 - Forests were thinned several times on request (`TREE_DENSITY`); don't add trees without being asked.
@@ -238,6 +243,11 @@ and how many use shadowBlur or a filter (both costly), image pixels copied and p
 paints with the processor (dashed, with a gradient or pattern, or under an uneven scale) and, in Firefox, still canvases drawn
 without a copy on the card.
 `debug.fps` also shows "page render": the browser's own style, layout and paint of the HTML interface after our frame.
+Every line starts with the time in UTC (`clock()`), the same on each player's machine and in the relay's log. What must
+survive being copied out of the console is logged as text: an object arrives there as "Object".
+`debug.packets` also tells in words what happens to the connection (`lineNote()` from `net/transport.js`): lost and why
+(the close code), what the relay answered, back after how long. The last of these are kept while the channel is off and
+printed when it is switched on.
 To find a cost by elimination, the experiment switches leave one part out (not remembered over a reload).
 **Adding a channel:** `channel('name', 'what it shows')` in a `setup…()`, then `if (debugOn.name) dlog('name', …)` where it happens
 (all from `debug/console.js`). The check costs nothing while it is off, so channels can stay in the code.

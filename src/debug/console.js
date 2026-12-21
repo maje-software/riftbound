@@ -8,11 +8,17 @@
 // A channel may pass { on() {}, off() {} } to start or stop work of its own (timers, observers).
 // { temporary: true }: not remembered over a reload (experiments that change the game).
 // Which channels are on is kept in localStorage, so they survive a reload (the log starts at once).
+// Every line starts with the time (clock()): without it nobody could say when a thing happened, or lay two players' logs
+// side by side.
 
 export const debugOn = Object.create(null); // channel name -> true while on; read it before building anything to log
 const channels = new Map(); // name -> { desc, hooks, color }
 const COLORS = ['#7fd4ff', '#ffb35c', '#9cff8a', '#ff7fb6', '#c9a2ff', '#ffe066', '#6fffe0', '#ff8a7a'];
 const STORE = 'riftbound-debug';
+const TIME = 'color:#888';
+
+// The time of day in UTC, to the millisecond: the same on every player's machine and in the relay's log (`fly logs`).
+export const clock = (d = new Date()) => d.toISOString().slice(11, 23) + 'Z';
 
 const remembered = () => {
   try {
@@ -34,16 +40,17 @@ export function channel(name, desc, hooks = {}) {
   if (remembered().includes(name)) set(name, true, true);
 }
 
-// One line in the console, with the channel's name in its colour. Extra arguments stay objects (expandable in DevTools).
+// One line in the console: the time, then the channel's name in its colour. Extra arguments stay objects (expandable in
+// DevTools; copied out of the console they are only "Object", so what must survive a copy is passed as text).
 export function dlog(name, ...args) {
   if (!debugOn[name]) return;
   const c = channels.get(name);
-  console.log(`%c[${name}]`, `color:${c?.color || '#ccc'};font-weight:bold`, ...args);
+  console.log(`%c${clock()} %c[${name}]`, TIME, `color:${c?.color || '#ccc'};font-weight:bold`, ...args);
 }
 // Something worth a look: the same line on an orange background. (Not console.warn: Chrome adds a stack trace to each one.)
 export function dwarn(name, ...args) {
   if (!debugOn[name]) return;
-  console.log(`%c[${name}] ⚠`, 'color:#1b1b1b;background:#ffb35c;font-weight:bold;padding:0 4px', ...args);
+  console.log(`%c${clock()} %c[${name}] ⚠`, TIME, 'color:#1b1b1b;background:#ffb35c;font-weight:bold;padding:0 4px', ...args);
 }
 
 function set(name, on, quiet = false) {
@@ -58,7 +65,12 @@ function set(name, on, quiet = false) {
     console.error(`[debug] ${name}:`, e);
   }
   if (!quiet || on)
-    console.log(`%c[debug] ${name} ${on ? 'ON' : 'off'}%c  ${c.desc}`, `color:${c.color};font-weight:bold`, 'color:#999');
+    console.log(
+      `%c${clock()} %c[debug] ${name} ${on ? 'ON' : 'off'}%c  ${c.desc}`,
+      TIME,
+      `color:${c.color};font-weight:bold`,
+      'color:#999',
+    );
 }
 function expose(name) {
   Object.defineProperty(globalThis.debug, name, {
@@ -93,7 +105,8 @@ export function setupDebugConsole() {
   for (const name of channels.keys()) expose(name);
   const on = Object.keys(debugOn);
   console.log(
-    `%cRiftbound debug:%c type debug.help for the channels${on.length ? ` (on: ${on.join(', ')})` : ''}`,
+    `%cRiftbound debug:%c type debug.help for the channels${on.length ? ` (on: ${on.join(', ')})` : ''}` +
+      ` · the times in the log are UTC, it is now ${new Date().toISOString().slice(0, 19).replace('T', ' ')}Z`,
     'color:#ffb35c;font-weight:bold',
     'color:#999',
   );

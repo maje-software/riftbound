@@ -196,8 +196,16 @@ const PAGES = {
         'Below the Bone Market, seek the Bellfoundry. Wake the three bells and play their melody in the Sunken Choir. Above the clouds, land on the east terrace of the Sanctum to fly the eight gates. Collect a star lily from each of three different meadows.',
       ) +
       article(
+        'Blackwake Hold · The Blood Court',
+        'Seize the three brands and return to the gate. Take the Shroud and press E again to enter. Drink from the chalice to summon Blood King Hemon. Resist the pull, jump the blast and leave the red seal before returning to its mint centre. Kill the Marshal and Abbess to break the pact. Watch the rim. On exposed boss platforms, falling is fatal.',
+      ) +
+      article(
+        'A throne of your own',
+        'After the coronation press Home on safe ground to return. Use E at the throne to choose where you wake after dying on the surface. Veyra restores health and ember. Corvin renews abilities. Sable sends you to Emberwatch.',
+      ) +
+      article(
         'The Hollow Archive · Mythic',
-        'Descend through Widow’s Well. In Salt Cathedral, pass beneath the arch with an hourglass. Read both books in the side galleries and gather at the lectern. Jump amber rings, step clear of crimson and stand in the mint shadow behind a pillar before the eye opens. Enter each numbered ward in order. All three chapters share 210 seconds.',
+        'Descend through Widow’s Well. In Salt Cathedral, pass beneath the arch with an hourglass. Read both books in the side galleries and gather at the lectern. Jump amber rings, step clear of crimson and stand in the mint shadow behind a pillar before the eye opens. During Redaction, stay in the narrow corridor between the mint lines as it turns. Jump the toll, avoid lit marble and circle outside the clock’s centre. Enter each numbered ward in order. All three chapters share 210 seconds.',
       ) +
       article(
         'Gullwatch Lantern and Dewthorn Grotto',

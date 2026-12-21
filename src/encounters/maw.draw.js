@@ -1,4 +1,5 @@
 // How the Cleansing Maw looks: its gate in the Shattered Meridian, the white halls, the cantors, the echoes, and Seraphel.
+import { terrainZ } from '../world/elevation.js';
 import { seraphGale } from '../render/omens.js';
 import { depthSource } from '../render/depth.js';
 import { sunlight } from '../world/day.js';
@@ -165,8 +166,14 @@ function portal(w, t) {
   }
   g.restore();
 }
-export function drawMawGate() {
-  if (!nearEntrance(1600)) return;
+export function drawMawGate(){
+  if(!nearEntrance(1600))return;
+  ctx.save();
+  ctx.translate(0,-terrainZ(MAW_GATE.x,MAW_GATE.y));
+  drawPlaza();
+  ctx.restore();
+}
+function drawPlaza(){
   if (!approaching) prepareGate();
   if (gateArt.has('choir-nave')) {
     const plaza = gateArt.get('maw-plaza');

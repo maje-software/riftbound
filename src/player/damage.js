@@ -20,7 +20,7 @@ export function hurtPlayer(dmg, inv, shake, label = null, sfx = true, shakeMode 
   // Network guest: my own client decided I was hit; tell the host (it owns my HP) and show the feedback now.
   if (NET.role === 'guest' && curSlot === localSlot) {
     player.inv = inv;
-    NET.conn.send({ k: 'hit', dmg, inv, label }, 'host');
+    NET.conn.send({ k: 'hit', dmg, inv, label, daze: player.bloodDaze>state.time ? player.bloodDaze-state.time : undefined }, 'host');
     const m = emitMuted;
     setEmitMuted(false);
     try {

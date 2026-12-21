@@ -4,7 +4,7 @@ import {forecourt} from '../render/doorways.js';
 import { terrainZ } from '../world/elevation.js';
 import { player, state } from '../core/state.js';
 import { archive as a, archiveDoor, archiveExit, archivePoint, archiveSeals, archiveHall as room } from '../world/archive.js';
-import { tileDelay, tilePitch, strokeAngle, sheltered } from './archive.js';
+import { tileDelay, tilePitch, tileHeight, strokeAngle, sheltered } from './archive.js';
 import { ctx as g, cam } from '../render/canvas.js';
 import { shake, cameraImpact } from '../render/effects.js';
 import { at, art, line, circle, shine, box, fade, view, plate, pearl, dusk, sat, tau } from '../render/battlePaint.js';
@@ -156,44 +156,49 @@ function eye(h, live) {
   }
 }
 function turning(h) {
-  const r = tilePitch * 0.5;
-  for (let i = -8; i <= 8; i++) {
-    const dt = h.age - tileDelay(h, i);
-    if (dt > 0.8) continue;
-    const live = dt > 0 && dt < 0.34;
-    for (let j = -6; j <= 5; j++) {
-      const x = i * tilePitch,
-        y = j * tilePitch;
-      if ((i + j + h.parity) % 2 !== 0 || !view(x + h.x, y + h.y, 140)) continue;
-      at(x, y, 1, 0, () => {
-        box(-r, -r, r * 2, r * 2, live ? '#ff9b3ce1' : dt > 0 ? '#0e112855' : '#ef492437');
-        if (dt > 0) g.globalAlpha *= sat(1.6 - 2 * dt);
-        else g.globalAlpha *= 0.25 + 0.7 * sat(1 + dt);
-        g.strokeStyle = gold;
-        g.lineWidth = 2;
-        g.strokeRect(-r, -r, 2 * r, 2 * r);
-        const rise = dt > 0 ? sin(PI * sat(dt / 0.5)) : 0;
-        const y = -rise * 59;
-        circle(
-          0,
-          y,
-          62,
-          62,
-          fade(-15, y - 60, 10, y + 57, live ? '#ffffdd' : '#f88653', live ? '#ffa735' : '#942344', '#2d162f'),
-          0,
-          gold,
-          2.5,
-        );
-        for (let k = 0; k < 8; k++)
-          at(0, y, 1, (k * PI) / 4 + rise, () => {
-            line(bone, 1, 18, -6, 43, -12, 56, 0, 40, 7, 23, 14);
-            art('M38 -4L50 0L38 4Z', bone);
-          });
-        circle(0, y, 15, 15, dusk, 0, bone, 1.5);
-        artJump(y);
+
+  for(let i=-10;i<10;i++){
+    const dt=h.age-tileDelay(h,i);
+    if(dt< -1.24||dt>.54)continue;
+    const live=dt>=0&&dt<.34;
+    for(let j=-11;j<10;j++){
+      const x=(i+.5)*tilePitch,y=(j+.5)*tileHeight;
+      if((i+j+h.parity)%2!==0||!view(x+h.x,y+h.y,96))continue;
+      at(x,y,1,0,()=>{
+        const f=dt<0?sat(1+dt/1.24):sat((.54-dt)*5);
+        g.globalAlpha*=f;
+        const k=live?bone:danger;
+        art('M-55 -27 L-47 -36 H47 L55 -27 V27 L47 36 H-47 L-55 27Z',live?'#ea8132dc':'#cc295048',k,1.8);
+        // Brass spines unlace and expose the script underneath the slab.
+        const step=live?sin(PI*dt/.34)*14:0;
+        for(const side of [-1,1]){
+          const v=side*(26+step);
+          line(k,2,v,-22,v+9*side,-22,v+15*side,-16,v+15*side,16,v+9*side,22,v,22);
+          line(gold,1,side*19,-25,side*19,25);
+        }
+        const rise=-step*.66;
+        art('M0 -20L10 -1L0 18L-10 -1Z',live?bone:'#301832',gold,2);
+        artJump(rise);
       });
     }
   }
+}
+function redact(h,t){
+  at(0,0,1,h.vertical?0:PI/2,()=>{
+    const reach=h.r+Math.max(0,-t)*206;
+    for(const sign of [-1,1]){
+      g.save();g.scale(sign,1);
+      box(h.r,-1780,2420,3560,t>=0?'#ff584a80':'#9c184632');
+      box(reach,-1780,83,3560,fade(reach,0,reach+83,0,t>=0?'#fffad0':'#ff9351','#ef394268','#44092900'));
+      line(mint,3,h.r,-1780,h.r,1780);
+      for(let i=-15;i<=15;i++){
+        const y=i*96;
+        line(gold,2,reach+14,y-13,reach+4,y,reach+14,y+13);
+        line(mint,2,h.r-12,y,h.r,y-7,h.r,y+7,h.r-12,y);
+      }
+      g.restore();
+    }
+  });
 }
 function artJump(y) {
   line(bone, 3, -7, y + 3, 0, y - 5, 7, y + 3);
@@ -209,6 +214,9 @@ function hazard(h, first) {
     if (live) g.globalAlpha *= sat((h.life - t) * 9);
     else if (h !== first && h.type !== 'ward') g.globalAlpha *= 0.54;
     switch (h.type) {
+      case 'margin':
+        if (t>=-1.62) redact(h,t);
+        return;
       case 'tiles':
         return turning(h);
       case 'erase':
@@ -227,7 +235,7 @@ function hazard(h, first) {
         return redLine(h.angle, h, t);
       case 'hands':
         for (let i = 0; i < 2; i++) redLine(strokeAngle(h, t) + (PI / 2) * i, h, t);
-        circle(0, 0, 68, 68, '#155e51d5', 0, mint, 3);
+        circle(0, 0, 68, 68, '#32185040', 0, gold, 1);
         break;
       case 'blades': {
         const w = (2 * asin(0.56)) / h.count;

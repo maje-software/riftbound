@@ -104,12 +104,14 @@ try {
     check(strikes(wave, pt(300, 0), 1) && !strikes(wave, { ...pt(300, 0), jumpT: 0.26 }, 1), 'Jump ring');
     const tiles = { type: 'tiles', ...room, parity: 0, wait: 1, dir: 1 };
     tiles.age = tileDelay(tiles, -2) + 0.1;
-    check(strikes(tiles, pt(-284, 0), 1) && !strikes(tiles, pt(284, 0), 1) && !strikes(tiles, pt(-284, 142), 1), 'Page sweep');
+    check(strikes(tiles, pt(-180, 40), 1) && !strikes(tiles, pt(300, 40), 1) && !strikes(tiles, pt(-180, 120), 1), 'Page sweep');
     check(!strikes({ ...room, type: 'hands', angle: 0, spin: 1, r: 30 }, pt(0, 30), 0), 'Safe hub');
     check(
       !strikes({ ...room, type: 'ward', r: 100 }, pt(98, 0), 0) && strikes({ ...room, type: 'ward', r: 100 }, pt(105, 0), 0),
       'Ward',
     );
+    const margin={...room,type:'margin',vertical:true,r:96};
+    check(strikes(margin,pt(97,0),0)&&!strikes(margin,pt(-94,430),0)&&strikes({...margin,vertical:false},pt(0,99),0),'Folding pages');
     p.godMode = true;
     for (let i = 1; i <= 3; i++) {
       const e = enemy();

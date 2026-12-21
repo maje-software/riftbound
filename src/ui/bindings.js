@@ -11,6 +11,7 @@ const actions = {
   '6': 'Hold to ascend to Skyreach',
   z: 'Mount',
   e: 'Interact / talk',
+  home: 'Return to the Blood Court',
   r: 'Potion',
   j: 'Primary attack',
   i: 'Ignite wood',

@@ -75,6 +75,7 @@ function bladeContactDamage(count) {
   return count > 0 ? ((player.shotDamage + t[0] * 7 + t[2] * 5) * (1 + 0.2 * (count - 1))) / count : 0;
 }
 export function updateBladeContact(dt) {
+  if(player.bloodDaze>state.time || player.fallT)return;
   if (!classOf().melee) return;
   player.bladeTick = Math.max(0, player.bladeTick - dt);
   player.bladeDrill = Math.max(0, player.bladeDrill - dt);

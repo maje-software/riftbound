@@ -187,6 +187,7 @@ export function setupControls() {
       if (!e.repeat) queueAction({ type: 'cast', slot: Number(k) - 1 });
       return;
     }
+    if(k==='home'&&!e.repeat){e.preventDefault();queueAction({type:'recallCourt'});return;}
     if (k === 'j') queueAction({ type: 'attack' });
     if (k === 'i' && !e.repeat) queueAction({ type: 'torch' });
     // Debug keys (player/cheats.js): L takes 8% of the target's health, K makes you immune to damage.

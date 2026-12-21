@@ -22,7 +22,7 @@ import { didDeed } from '../quests/journey.js';
 import { moveEntity } from '../world/collision.js';
 import { enemies } from '../world/map.js';
 import { setSupport } from '../world/elevation.js';
-import { MAW_ARENA, MAW_CHOIR, MAW_START, MAW_CHAPELS, mawDoor } from '../world/sanctuary.js';
+import { MAW_ARENA, MAW_CHOIR, MAW_START, MAW_CHAPELS, mawDoor, mawState } from '../world/sanctuary.js';
 
 // No level is required to enter (only recommended): the raid scales to the party's level.
 export const RECOMMENDED_LEVEL = 60;
@@ -32,7 +32,7 @@ const GOLD = '#ffd76a',
   PILLAR_R = 46,
   ENRAGE = 840, // seconds until the light loses its patience
   SENTENCE = 75; // seconds of the last phase: then it finishes the sentence
-export const maw = {
+export const maw = Object.assign(mawState,{
   mode: 'idle', // idle, ready, choir, hall, waking, fight, dead
   vigil: -1,
   seals: 0,
@@ -48,7 +48,7 @@ export const maw = {
   sentence: 0,
   brand: null, // { id, left }: somebody it has chosen
   boss: null,
-};
+});
 export const SENTENCE_WORDS = ['YOU', 'ARE', 'FORGIVEN', 'FOR', 'EVERYTHING', 'THAT', 'YOU', 'EVER'];
 const inMaw = (s) => pocketAt(s.avatar.x, s.avatar.y) === 'maw';
 export const mawParty = () => slots.filter(inMaw);

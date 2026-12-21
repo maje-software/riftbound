@@ -1,4 +1,4 @@
-// The Shattering. Ground decals ride the height sheet, actors and sky have their own projection passes.
+// The Shattering. Place each seal on its own plane so a hillside cannot shear its rim.
 import { breach } from './breach.js';
 import { state } from '../core/state.js';
 import { H, W, cam, ctx as g } from '../render/canvas.js';
@@ -327,17 +327,21 @@ export function drawBreachGround() {
     p = schools[breach.type];
   g.save();
   g.globalAlpha *= fadeEnd();
+  const z = terrainZ(breach.x,breach.y);
+  g.translate(0,-z);
+  // A connector joins two independently projected centres. Never shear the discs.
+  const nodes = breach.nodes.map(n=>({...n,y:n.y+z-terrainZ(n.x,n.y)}));
   if (breach.type === 'storm' && breach.mode === 'warning') at(breach.x, breach.y, 1, 0, () => stormGate(t, k));
   if (breach.type !== 'storm') {
     at(breach.x, breach.y, 1, 0, () => scar(breach.type, p));
-    for (const node of breach.nodes) connection(node, t);
+    for (const node of nodes) connection(node, t);
     if (k > 0.01)
       at(breach.x, breach.y, 1, 0, () => {
         if (breach.type === 'rift') rift(t, k);
         else inferno(t, k);
         motes(t, p, k);
       });
-    breach.nodes.forEach((node, i) => seal(node, i, t));
+    nodes.forEach((node, i) => seal(node, i, t));
   }
   if (done()) {
     const f = ease(breach.elapsed / 1.6),
@@ -392,7 +396,7 @@ function impact(mark, t) {
 }
 export function drawBreachHazards() {
   if (breach.mode !== 'active') return;
-  for (const mark of breach.marks) if (view(mark.x, mark.y, mark.r + 200)) impact(mark, state.time);
+  for (const mark of breach.marks) if (view(mark.x, mark.y, mark.r + 200)) impact({...mark,y:mark.y-terrainZ(mark.x,mark.y)}, state.time);
 }
 
 // The invaders bob above a trailing mantle. The pale bone mask and burning split jaw
@@ -544,7 +548,7 @@ function objective(node) {
   const colour = node.sealed ? '#60ffd1' : water ? '#76eaff' : f ? '#93dfff' : '#ff7768';
   const x = node.x - cam.x;
   const y = node.y + node.r + 5;
-  at(x, y - cam.y - terrainZ(node.x, y), 1, 0, () => {
+  at(x, y - cam.y - terrainZ(node.x, node.y), 1, 0, () => {
     art('M-32 0L-24 -8L24 -8L32 0L24 8L-24 8Z', '#131426e8', '#d9b88a', 1.5);
     if (water) {
       box(-21, -3, 42, 6, '#2b425d');

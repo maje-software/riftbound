@@ -1,9 +1,11 @@
 // draw(): the whole frame, in order. Minimap and vignette.
+import { arrangeCanopies,drawOutcrops } from './landscape.js';
 import { atGate, drawQueuedGates } from './doorways.js';
 import { inKiln } from './kiln.js';
 import { drawBridge } from './roadStone.js';
 import { drawWatch } from './watch.js';
 import { provinceGround, provinceObjects } from './provinces.js';
+import { drawBloodCourt } from '../encounters/hemon.draw.js';
 import { drawArchiveScene } from '../encounters/archive.draw.js';
 import { civicScene, drawCivicScene } from './civicScene.js';
 import { wayhouses } from '../world/wayhouses.js';
@@ -77,6 +79,7 @@ const CELL = 512;
 let treeGrid = null;
 function treesInView() {
   if (!treeGrid) {
+    arrangeCanopies(trees);
     treeGrid = new Map();
     trees.forEach((t, i) => {
       if (atGate(t.x, t.y)) return;
@@ -116,7 +119,8 @@ export function draw() {
   locatePointer();
   // On the islands, paint only the ground as a surface. Every structure stands at a single height.
   const realm = pocketAt(player.x, player.y);
-  if (!inKiln(player) && realm !== 'tide' && realm !== 'archive' && !civicScene(realm) && !wayhouses[realm]) beginLandscape();
+  if (!inKiln(player) && realm !== 'hemon' && realm !== 'tide' && realm !== 'archive' && !civicScene(realm) && !wayhouses[realm])
+    beginLandscape();
   try {
     scene();
   } finally {
@@ -128,6 +132,7 @@ export function draw() {
 function scene() {
   lap('draw.prep');
   const realm = pocketAt(player.x, player.y);
+  if(realm==='hemon'){drawBloodCourt();drawVignette();return;}
   if (realm === 'archive') {
     drawArchiveScene();
     drawVignette();
@@ -209,7 +214,7 @@ function scene() {
   if (Math.abs(dungeonEntrance.x - cam.x - W / 2) < W / 2 + 410 && Math.abs(dungeonEntrance.y - cam.y - H / 2) < H / 2 + 680)
     drawGate(dungeonEntrance.x, dungeonEntrance.y);
   const art = Object.values(encounterArt());
-  for (const a of art) a.ground?.();
+  for (const a of art) if (!a.rigid) a.ground?.();
   drawMountain();
   drawCaveMouths();
 
@@ -312,14 +317,17 @@ function scene() {
   }
   lap('draw.abyss+structures');
   // Trees, wild decor, mountains, Emberwatch's houses: all upright scenery in one pass, ordered by where each stands.
-  for (const a of art) a.above?.();
+  for (const a of art) if (!a.rigid) a.above?.();
   projectLandscape();
+  drawOutcrops(cam.x,cam.y,W,H);
   drawScarps();
   drawChasms();
   drawLifts();
   drawWardLandmarks();
   drawHarbour(false);
   drawLedges();
+  // Drape only the terrain. Each rigid decal translates once to its own support.
+  for(const a of art) if(a.rigid){a.ground?.();a.above?.();}
   drawDepth();
   outsideWayhouses();
   drawSkybreak();

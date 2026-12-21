@@ -9,6 +9,7 @@ import { hash2, terrainNoise, terrainHash } from '../core/math.js';
 import { inWater } from '../world/rivers.js';
 import { embankments } from './rivers.js';
 import { regionAt } from '../world/regions.js';
+import { terrainZ } from '../world/elevation.js';
 import { obstacles } from '../world/map.js';
 import { worldBloodAmount } from '../encounters/blood.js';
 
@@ -205,25 +206,38 @@ export function shade(x, y, w, h, g = ctx) {
   g.ellipse(x, y, w * 0.62, h * 0.65, 0, 0, 6.284);
   g.fill();
 }
-// The detail veil and the rocks over the ground. g: the context to paint into (render/ground.js paints it into its cache).
-export function groundCover(x, y, w, h, g = ctx) {
-  if (g !== ctx) {
-    groundBrush(g, x, y, w, h);
-    embankments(g, x, y, w, h);
-  }
-  if (!sprites[6] || worldBloodAmount() > 0.7) return;
-  // Small details get full screen resolution, rather than the 8 world units per pixel of the biome sheet.
-  for (const o of obstacles) {
-    if (o.x < x - 55 || o.x > x + w + 55 || o.y < y - 55 || o.y > y + h + 65) continue;
-    const r = o.r;
-    shade(o.x, o.y + 3, r * 1.12, r * 0.5, g);
-    const n = hash2(o.x, o.y),
-      reg = regionAt(o.x, o.y).id;
-    if (reg === 'forest' && n < 0.18) stamp(g, 6, o.x, o.y + r * 0.5, r * 2.15, r * 1.72);
-    else boulder(g, o.x, o.y, r, reg, n);
-  }
+// Soil follows the hill. A rock touches it at one point and retains its outline.
+export function groundCover(x,y,w,h,g){
+  groundBrush(g,x,y,w,h);
+  embankments(g,x,y,w,h);
 }
-// Changes when groundCover() would paint something different (the art arrived, the blood took the rocks): repaint caches.
+const outcrops=new Map();
+let indexed=0;
+const cell=(x,y)=>x*4096+y;
+export function drawOutcrops(x,y,w,h){
+  if(worldBloodAmount()>.7)return;
+  if(indexed!==obstacles.length){
+    indexed=obstacles.length;
+    outcrops.clear();
+    for(const o of obstacles){
+      const k=cell(Math.floor(o.x/512),Math.floor(o.y/512));
+      if(!outcrops.has(k))outcrops.set(k,[]);
+      outcrops.get(k).push(o);
+    }
+  }
+  for(let j=Math.floor((y-110)/512);j<=Math.floor((y+h+400)/512);j++)
+    for(let i=Math.floor((x-110)/512);i<=Math.floor((x+w+110)/512);i++){
+      for(const o of outcrops.get(cell(i,j))||[]){
+        if(o.x<x-100||o.x>x+w+100||o.y<y-100||o.y>y+h+400)continue;
+        const r=o.r,py=o.y-terrainZ(o.x,o.y);
+        shade(o.x,py+3,r*1.12,r*.5);
+        const n=hash2(o.x,o.y),region=regionAt(o.x,o.y).id;
+        if(sprites[6]&&region==='forest'&&n<.18)stamp(ctx,6,o.x,py+r*.5,r*2.15,r*1.72);
+        else boulder(ctx,o.x,py,r,region,n);
+      }
+    }
+}
+// Invalidate terrain caches on atlas arrival and changes in corruption.
 export const coverState = () => (sprites[6] ? 2 : 0) + (worldBloodAmount() > 0.7 ? 4 : 0);
 const types = {
   plains: [0, 0, 3, 0, 1, 3],
@@ -272,6 +286,36 @@ function rootedShade(x, y, w, seed) {
 
 // Cache the tree species and silhouette identity together. The shadow and the crown share the same model and wind.
 const treeInfo = new WeakMap();
+// Balance neighbouring trunks once in generation order. Both the midday shadow and the
+// animated crown use this choice. No new draws from the map's random stream.
+const picked=new WeakMap();
+export function arrangeCanopies(trees){
+  const buckets=new Map();
+  for(const o of trees){
+    const {x,y}=o;
+    const cx=Math.floor(x/340),cy=Math.floor(y/340);
+    const info=canopyInfo(o),local=districtAt(x,y)?.id;
+    const choices=[o.crown??info.variant];
+    for(let j=0;j<8;j++){
+      const id=(types[info.kind]||types.forest)[j%6];
+      const v=localCrown(local,info.kind,id,((j+.5)/8+info.seed)%1);
+      if(!choices.includes(v))choices.push(v);
+    }
+    const scores=choices.map(()=>340*340);
+    for(let i=cx-1;i<=cx+1;i++)for(let j=cy-1;j<=cy+1;j++){
+      for(const prev of buckets.get(cell(i,j))||[]){
+        const n=choices.indexOf(picked.get(prev));
+        if(n>=0)scores[n]=Math.min(scores[n],(prev.x-x)**2+(prev.y-y)**2);
+      }
+    }
+    const selected=choices[scores.indexOf(Math.max(...scores))];
+    picked.set(o,selected);
+    const key=cell(cx,cy);
+    if(!buckets.has(key))buckets.set(key,[]);
+    buckets.get(key).push(o);
+  }
+}
+export const canopyModel=(tree,fallback)=>picked.get(tree)??fallback;
 export function canopyInfo(o, biome) {
   const old = treeInfo.get(o);
   if (old && old.biome === biome) return old;
@@ -303,7 +347,7 @@ export function canopy(o, scale, biome, crown) {
   ctx.rotate(canopyWind(x, y, t));
   if (seed > 0.53) ctx.scale(-1, 1);
   if (Math.abs(x - player.x) < w * 0.5 && y - player.y > 12 && y - player.y < h) ctx.globalAlpha *= 0.4;
-  paintCrown(ctx, crown ?? variant, seed, h);
+  paintCrown(ctx, canopyModel(o,crown??variant), seed, h);
   ctx.restore();
   if (seed < 0.36 && ['plains', 'forest', 'glade', 'isle', 'claw'].includes(kind)) {
     const d = scale * (14 + seed * 30);

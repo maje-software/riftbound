@@ -1,4 +1,5 @@
 // Blood God Amathis: drawing, cinematic, moons.
+import { terrainZ } from '../world/elevation.js';
 import { beam, front } from '../render/spellfront.js';
 import { reapers } from '../render/regalia.js';
 import { seal } from '../render/landscape.js';
@@ -19,10 +20,10 @@ export function drawBloodMechanics() {
     ctx.lineCap = 'round';
     for (const [x, y, xx, yy] of segments) {
       const dx = xx - x,
-        dy = yy - y,
+        dy = yy - terrainZ(xx,yy) - y + terrainZ(x,y),
         len = Math.hypot(dx, dy);
       ctx.save();
-      ctx.translate(x,y);ctx.rotate(Math.atan2(dy,dx));
+      ctx.translate(x,y-terrainZ(x,y));ctx.rotate(Math.atan2(dy,dx));
       beam('blood',0,len,13,Math.min(1,b.age/1.35),active);
       ctx.restore();
     }
@@ -30,7 +31,7 @@ export function drawBloodMechanics() {
   if (blood.special) {
     const q = blood.special,
       active = q.age >= 2;
-    ctx.translate(q.x, q.y);
+    ctx.translate(q.x, q.y-terrainZ(q.x,q.y));
     ctx.fillStyle = 'rgba(32,0,8,.52)';
     ctx.beginPath();
     ctx.arc(0, 0, 65, 0, 6.283);
@@ -69,7 +70,7 @@ export function drawBloodGround() {
   const a = blood.altar;
   if (a && Math.abs(a.x - cam.x - W / 2) < W / 2 + 100 && Math.abs(a.y - cam.y - H / 2) < H / 2 + 100) {
     ctx.save();
-    ctx.translate(a.x, a.y);
+    ctx.translate(a.x, a.y-terrainZ(a.x,a.y));
     if (!seal(blood.state === 'hidden')) {
       ctx.fillStyle = '#150a13';
       ctx.strokeStyle = '#643044';
@@ -118,7 +119,7 @@ export function drawBloodGround() {
     if (m.x + m.r < cam.x || m.x - m.r > cam.x + W || m.y + m.r < cam.y || m.y - m.r > cam.y + H) continue;
     const prog = clamp(1 - m.left / m.total, 0, 1);
     ctx.save();
-    ctx.translate(m.x, m.y);
+    ctx.translate(m.x, m.y-terrainZ(m.x,m.y));
     const g = ctx.createRadialGradient(-m.r * 0.2, -m.r * 0.24, 4, 0, 0, m.r);
     g.addColorStop(0, m.hit ? '#ff9aab' : '#80142f');
     g.addColorStop(0.58, m.hit ? '#cf143f' : '#4b0618');

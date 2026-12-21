@@ -1,6 +1,8 @@
 // Solid objects grid, rock lookup, moving with collision.
 import { onPeak } from './relief.js';
 import { onSpine } from './gloam.js';
+import {courtWall} from './bloodCourt.js';
+import {openLip} from './brinks.js';
 import { archiveWall } from './archive.js';
 import { wayhouses, wayhouseWall } from './wayhouses.js';
 import { palaceSolid } from './palaces.js';
@@ -73,6 +75,7 @@ export function openScarps() {
   scarpsReady = true;
 }
 export function collides(x, y, r, surfaceId = '', overGap = false) {
+  if(x>OVERWORLD_WIDTH+4850 && pocketAt(x,y)==='hemon')return courtWall(x,y,r);
   if (x > OVERWORLD_WIDTH + 4850 && pocketAt(x, y) === 'archive') return archiveWall(x, y, r);
   if (x > OVERWORLD_WIDTH + 4850 && y >= 32000) {
     const site = wayhouses[pocketAt(x, y)];
@@ -161,7 +164,7 @@ export function tryMove(e, x, y) {
       }
       const drum = drumAt(u,v), jump=e.jumpT>0;
       const walkingDeck=drum && drum===drumAt(px,py);
-      if (!upper(id) && !walkingDeck && collides(u, v, e.r || 12, '', jump)) return 'obstacle';
+      if (!upper(id) && !walkingDeck && collides(u, v, e.r || 12, '', jump) && !(e===player && openLip(u,v,e.r||12))) return 'obstacle';
       const next = terrainZ(u, v) + (upper(id) ? riseAt(span, u) : 0);
       if (Math.abs(next - z) > MAX_STEP && !(jump && (drum || drumAt(px,py)))) return 'step';
       px = u;

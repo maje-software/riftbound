@@ -483,7 +483,7 @@ function update(dt) {
       w.text = 'Bell 1 / 3 · Touch the bright rune';
     }
   }
-  if (['hunt', 'hydra', 'dead', 'fall'].includes(w.mode) && !team.some((s) => onBellFloor(d, s.avatar))) {
+  if (['hunt', 'hydra', 'dead', 'fall'].includes(w.mode) && !team.some((s) => onBellFloor(d, s.avatar) || s.avatar.fallT || distance(d,s.avatar)<d.r+(s.avatar.jumpT?174:1))) {
     const below = w.mode !== 'hunt';
     reset();
     Object.assign(w, {

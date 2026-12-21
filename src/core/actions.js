@@ -1,4 +1,5 @@
 // Queue of player actions (cast, dash, buy...) and the switch that applies them.
+import {recallCourt} from '../encounters/hemon.js';
 import { NET } from './session.js';
 import { torch } from '../world/breakables.js';
 import { syncSupport } from '../world/elevation.js';
@@ -42,11 +43,12 @@ export function applyActions() {
   }
 }
 function changesLocation(a) {
-  return a.type === 'interact' || a.type === 'mapJump' ||
+  return a.type==='recallCourt'||a.type === 'interact' || a.type === 'mapJump' ||
     (a.type==='talk'&&a.op==='civic'&&(a.id==='ride'||a.id==='deploy')) ||
     (a.type === 'frontAction' && a.op === 'travel');
 }
 function applyAction(a) {
+  if(player.bloodDaze>state.time && ['cast','attack','jump','dash','signature','weapon','ultimate'].includes(a.type))return;
   if (player.fallT && changesLocation(a)) return toast('CANNOT TRAVEL WHILE FALLING');
   if (NET.role !== 'solo' && !NET.testing &&
       (a.type === 'mapJump' || a.type === 'godMode' || a.type === 'debugStrike')) return toast('ROOM TESTING IS OFF');
@@ -74,6 +76,7 @@ function applyAction(a) {
     case 'torch':
       torch();
       break;
+    case 'recallCourt': return recallCourt();
     case 'interact':
       interact(a.receipt);
       break;

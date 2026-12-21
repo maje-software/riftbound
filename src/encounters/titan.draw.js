@@ -81,7 +81,7 @@ function hail(t, r, hue) {
 export function drawTitanGround() {
   if (titan.mode === 'idle' || titan.mode === 'gone' || !view(titan.x, titan.y, 660)) return;
   g.save();
-  g.translate(titan.x, titan.y);
+  g.translate(titan.x, titan.y - (titan.z || 0));
   if (titan.mode === 'slain') {
     const k = sat(1 - titan.clock / 2.5);
     glow(0, 0, 288, cyan, (1 - k) * 0.86);
@@ -175,7 +175,7 @@ export function drawTitanHazards() {
     const age = h.age - h.wait,
       k = sat(h.age / h.wait);
     g.save();
-    g.translate(h.x, h.y);
+    g.translate(h.x, h.y - (h.z || 0));
     if (age >= 0) g.globalAlpha *= ease((h.life - age) / min(h.life, 0.19));
     if (h.type === 'pulse') pulse(h, age, k);
     else if (h.type === 'cleave') lance(h, age, k);

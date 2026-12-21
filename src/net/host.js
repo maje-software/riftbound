@@ -14,6 +14,7 @@ import { debugOn, dlog } from '../debug/console.js';
 import { writeMagic } from '../player/abilities/hemomancer.js';
 import { queueAction } from '../core/actions.js';
 import { canFlip } from '../world/air.js';
+import {openLip} from '../world/brinks.js';
 import { OVERWORLD_WIDTH, pocketAt, world } from '../core/constants.js';
 import { emit } from '../core/events.js';
 import { clamp } from '../core/math.js';
@@ -130,7 +131,7 @@ function validSupport(a, d, mayFly) {
 function acceptedFallTime(a, ft) {
   if (a.alt || !Number.isFinite(ft) || ft <= 0) return 0;
   const elapsed = Math.min(ft, FALL_TIME);
-  if (inChasm(a.x, a.y)) return elapsed;
+  if (inChasm(a.x, a.y)||openLip(a.x,a.y)||(a.fallT&&pocketAt(a.x,a.y))) return elapsed;
   if (!onRopeBridge(a.x, a.y)) return 0;
   if (a.fallT || fragileGap(a.x, a.y, state.time)) return elapsed;
   const start = state.time - elapsed;
@@ -270,6 +271,10 @@ export function netHostReceive(d, from) {
       const fall = d.label === 'Fell into the abyss';
       if (fall && !(player.fallT >= 0.7)) return;
       if (state.dead || (player.godMode && !fall)) return; // godMode: debug key K
+      if (d.label==='BLOODBOUND · STUNNED' && pocketAt(player.x,player.y)==='hemon'){
+        player.bloodDaze=state.time+clamp(+d.daze||0,0,.65);
+        player.dash=0;
+      }
       takeBlow(clamp(+d.dmg || 0, 0, 20000), d.label, fall);
       player.inv = Math.max(player.inv, clamp(+d.inv || 0, 0, 3));
       if (player.hp <= 0 && (fall || !graceSaves())) {

@@ -247,20 +247,32 @@ try {
             if (remain + dist(h) / h.speed < 0.34 && !a.jumpT) D.act({ type: 'jump' });
           }
           if (h.type === 'tiles') {
-            const x = Math.round((a.x - r.x) / 142),
-              y = Math.round((a.y - r.y) / 142);
-            target =
-              nearest(
-                [pt(142 * x, 142 * y), pt(142 * x, 142 * (y + 1)), pt(142 * x, 142 * (y - 1))].filter(
-                  (p) => (x + (p.y - r.y) / 142 + h.parity) % 2 !== 0,
-                ),
-              ) || a;
+            const ink=w.marks.filter(q=>q.type==='ink');
+            const x=Math.floor((a.x-r.x)/120),y=Math.floor((a.y-r.y)/80);
+            const safe=[];
+            for(let i=x-2;i<=x+2;i++)for(let j=y-3;j<=y+3;j++){
+              if((i+j+h.parity)%2===0)continue;
+              const q=pt(120*i+60,80*j+40);
+              if(ink.every(v=>dist(q,v)>v.r+35)&&!archiveWall(q.x,q.y,30))safe.push(q);
+            }
+            target=nearest(safe)||a;
           }
+          if(h.type==='hands'){
+            const spin=h.angle+h.spin*Math.max(0,h.age-h.wait+.12);
+            const poses=Array.from({length:4},(_,i)=>polar(h,spin+PI/4+i*PI/2,201));
+            target=nearest(poses.filter(p=>!archiveWall(p.x,p.y,34)))||e;
+            if(dist(h)<184)target=polar(h,atan2(a.y-h.y,a.x-h.x)+.2*Math.sign(h.spin),231);
+            if(dist(target)>270&&remain>.8&&!a.dashCd){move(target);D.dash();}
+          }
+          const margin=w.marks.find(m=>m.type==='margin'&&m.age<m.wait+m.life);
+          if(margin)target=margin.vertical?{x:margin.x,y:a.y}:{x:a.x,y:margin.y};
+          if(w.marks.some(m=>m.type==='wave'&&Math.abs(m.wait-m.age+dist(m)/m.speed-.18)<.13)&&!a.jumpT)D.act({type:'jump'});
         }
         move(still ? a : target);
         step(n);
       }
       return {
+        hits:s.lastHits?.map(h=>h.name),
         seconds,
         won: w.mode === 'fall' || w.mode === 'cleared',
         dead: s.sim.dead,

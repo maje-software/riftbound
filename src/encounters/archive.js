@@ -2,7 +2,7 @@
 import { player, slots, asPlayer, state, curSlot } from '../core/state.js';
 import { forEachHittable } from '../core/party.js';
 import { gameSfx, burst, shakeAtLeast, toast, uiChanged } from '../core/events.js';
-import { spawnHazard } from '../combat/hazards.js';
+import { advanceMark, spawnHazard } from '../combat/hazards.js';
 import { enemies } from '../world/map.js';
 import {
   archive as a,
@@ -232,8 +232,9 @@ export function sheltered(h, p) {
     return t > 0 && t < 1 && (u - dx * t) ** 2 + (v - dy * t) ** 2 < 62 ** 2;
   });
 }
-export const tilePitch = 142;
-export const tileDelay = (h, col) => h.wait + (7 + h.dir * col) * 0.155;
+// The joints on the actual paving run through the room's origin.
+export const tilePitch = 120, tileHeight = 80;
+export const tileDelay = (h, col) => h.wait + (10 + h.dir * col) * 0.102;
 export const strokeAngle = (h, t) => h.angle + h.spin * max(0, t);
 export function strikes(h, p, t) {
   const x = p.x - h.x,
@@ -261,9 +262,11 @@ export function strikes(h, p, t) {
       const theta = angle - strokeAngle(h, t);
       return r > 68 && min(abs(sin(theta) * r), abs(cos(theta) * r)) < h.r;
     }
+    case 'margin':
+      return abs(h.vertical ? x : y) > h.r;
     case 'tiles': {
-      const col = Math.round(x / tilePitch),
-        row = Math.round(y / tilePitch);
+      const col = Math.floor(x / tilePitch),
+        row = Math.floor(y / tileHeight);
       const dt = h.age - tileDelay(h, col);
       return dt >= 0 && dt < 0.34 && (col + row + h.parity) % 2 === 0 && jumpHeight(p) < 19;
     }
@@ -281,11 +284,12 @@ const labels = {
   stroke: 'RED LETTER',
   hands: 'MINUTE HANDS',
   tiles: 'THE FLOOR TURNS',
+  margin: 'REDACTED',
 };
-function hazards(dt) {
+function hazards(step, guest = false) {
   for (let i = a.marks.length - 1; i >= 0; i--) {
     const h = a.marks[i];
-    h.age += dt;
+    const dt = advanceMark(h, step, guest);
     const t = h.age - h.wait;
     if (t > h.life) {
       a.marks.splice(i, 1);
@@ -309,9 +313,9 @@ function hazards(dt) {
 }
 
 const cycles = [
-  ['blades', 'ink', 'wave', 'stroke', 'tiles', 'rush', 'ink', 'eye'],
-  ['tiles', 'wave', 'rush', 'hands', 'ink', 'stroke', 'blades', 'rewrite', 'eye'],
-  ['hands', 'tiles', 'blades', 'wave', 'rush', 'rewrite', 'ink', 'stroke', 'eye'],
+  ['blades', 'ink', 'wave', 'stroke', 'tiles', 'margins', 'rush', 'ink', 'eye'],
+  ['tiles', 'wave', 'rush', 'hands', 'ink', 'margins', 'stroke', 'blades', 'rewrite', 'eye'],
+  ['hands', 'tiles', 'blades', 'wave', 'rush', 'rewrite', 'ink', 'margins', 'stroke', 'eye'],
 ];
 const lead = (p, dt) => ahead(p, dt, { x: room.x, y: room.y, r: 1000 });
 function plan(e, party) {
@@ -324,35 +328,53 @@ function plan(e, party) {
   const predicted = lead(target, 0.23),
     dir = a.cycle % 2 ? 1 : -1;
   const angle = Math.atan2(predicted.y - e.y, predicted.x - e.x);
-  const rest = last ? 0.52 : extra ? 0.7 : 0.96;
+  const rest = last ? 0.28 : extra ? 0.42 : 0.64;
   if (a.elapsed >= a.deadline) {
     tell(e, 'erase', 'Midnight · The Archive closes', 1.4, 0.1);
     mark('erase', e, 1.4, 900);
     return;
   }
-  if (cast === 'blades') {
+  // Two opposing pages fold over a very narrow strip. Alternate the crease, then
+  // send a toll down it. Keep both folds reachable from the target's last position.
+  if(cast==='margins'){
+    const fold=last?1.19:1.46;
+    tell(e,cast,'Redaction · Stay between the mint lines, jump the toll',fold,1.39+rest);
+    const x=target.x-room.x,y=target.y-room.y;
+    for(let j=0;j<2;j++){
+      const vertical=(dir===1)===(j===0);
+      const shift=(vertical?x:y)*.68+(j?-dir:dir)*96;
+      const hinge=vertical?archivePoint(max(-665,min(665,shift)),0):archivePoint(0,max(-504,min(510,shift)));
+      mark('margin',hinge,fold+j*1.32,116,{r:106-12*extra,vertical,life:.24});
+    }
+    mark('wave',e,fold-.12,78,{speed:390+extra*35,life:4.5});
+  } else if (cast === 'blades') {
     const count = 6 + extra;
-    tell(e, cast, 'Blade choir · Step between the red fans or close in', 1.48, rest + extra * 0.62);
-    for (let j = 0; j < phase; j++) mark(cast, e, 1.48 + j * 0.62, 78, { angle: angle + (j * PI) / count, count });
+    tell(e, cast, 'Blade choir · Step between the red fans or close in', 1.19, rest + extra * 0.57);
+    for (let j = 0; j < phase; j++) mark(cast, e, 1.19 + j * 0.57, 78, { angle: angle + (j * PI) / count, count });
   } else if (cast === 'wave') {
-    tell(e, cast, 'Toll of hours · Jump the amber rings', 1.2, rest + phase * 1.1);
-    for (let j = 0; j <= extra; j++) mark('wave', e, 1.2 + j * 1.1, 94, { speed: 348 + extra * 34, life: 4.5 });
+    tell(e, cast, extra?'Split toll · Dodge the line and jump':'Toll of hours · Jump the amber rings', 1.06, rest + phase * 1.04);
+    if(extra)mark('stroke',e,1.64,76,{r:44,angle});
+    for (let j = 0; j <= extra; j++) mark('wave', e, 1.06 + j * 1.04, 94, { speed: 400 + extra * 46, life: 4.5 });
   } else if (cast === 'ink') {
-    tell(e, cast, 'Ink echoes · Keep moving, leave your trail behind', 1.2, rest + 1.88 + 0.41 * extra);
+    tell(e, cast, 'Ink echoes · Keep moving, leave your trail behind', 1.04, rest + 1.25 + 0.36 * extra);
     // Leave old footprints in the book, then burst each of them in the order written.
     for (const s of party) {
-      for (let i = 0; i < phase + 1; i++) mark('ink', lead(s.avatar, i * 0.31), 1.04 + i * 0.45, 57, { r: 84 + i * 7 });
+      for (let i = 0; i < phase + 1; i++) mark('ink', lead(s.avatar, i * 0.31), .89 + i * 0.36, 66, { r: 84 + i * 7 });
     }
   } else if (cast === 'stroke') {
     tell(e, cast, 'Red letter · Cross the space between strokes', 1.2, rest + 1.65);
     for (let j = 0; j < 3 + extra; j++)
-      mark('stroke', e, 1.2 + j * 0.39, 78, { r: 43, angle: angle + (j * dir * PI) / (3 + extra) });
+      mark('stroke', e, 1.08 + j * 0.34, 83, { r: 43, angle: angle + (j * dir * PI) / (3 + extra) });
   } else if (cast === 'tiles') {
     tell(e, cast, 'Turning pages · Jump or step onto unmarked marble', 1.23, rest + 2.4);
-    mark('tiles', room, 1.23, 96, { dir, parity: a.cycle % 2, life: 2.8 });
+    mark('tiles', room, 1.23, 96, { dir, parity: (a.cycle+phase) % 2, life: 2.55 });
+    if(extra)mark('ink',predicted,2.12,83,{r:124});
+    if(last)mark('wave',e,1.47,82,{speed:438,life:4.45});
   } else if (cast === 'hands') {
-    tell(e, cast, 'Clock hands · Follow the sweep or stand in the hub', 1.64, 3.8 + rest);
-    mark('hands', e, 1.64, 104, { angle: angle - 0.38 * dir, r: 36, spin: dir * (last ? 0.92 : 0.72), life: 3.8 });
+    tell(e, cast, 'Broken clock · Leave the centre and follow the hands', 1.43, 3.8 + rest);
+    mark('hands', e, 1.43, 104, { angle: angle - 0.48 * dir, r: 36, spin: dir * (last ? 1.16 : .93), life: 3.8 });
+    mark('ink',e,2.22,126,{r:154,life:2.92});
+    if(last)mark('wave',e,3.04,83,{speed:430,life:4.4});
   } else if (cast === 'rush') {
     const land = lead(target, 0.52);
     e.fromX = e.x;
@@ -362,7 +384,8 @@ function plan(e, party) {
     const at = { x: e.toX, y: e.toY };
     tell(e, cast, 'Falling crown · Clear the landing, then jump', 1.72, rest + 1.18);
     mark('impact', at, 1.72, 122, { r: 196 });
-    mark('wave', at, 2.1, 86, { speed: 402, life: 4.4 });
+    mark('wave', at, 2.1, 86, { speed: 442, life: 4.4 });
+    if(extra)mark('ink',{x:e.fromX,y:e.fromY},2.48,92,{r:171});
   } else if (cast === 'rewrite') {
     // Every hero gets the same ordered sequence. The next safe ring shows while the previous one closes.
     const positions = last
@@ -439,7 +462,7 @@ export const archiveFight = {
   start,
   hazards: () => [['Ink', a.marks]],
   syncSkip: ['marks'],
-  guestTick: hazards,
+  guestTick: (dt) => hazards(dt, true),
   everywhere: true,
   bar() {
     if (!inArchive(player) || !stage()) return null;

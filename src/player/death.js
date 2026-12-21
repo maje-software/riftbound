@@ -1,5 +1,7 @@
 // Going down, revive, respawn, team wipe, resetting the world.
 import { crossings, palaceDoor } from '../world/states.js';
+import {atCourt,ruby,audience} from '../world/bloodCourt.js';
+import {citadel} from '../world/citadel.js';
 import { archiveDoor, inArchive } from '../world/archive.js';
 import { wayhouses } from '../world/wayhouses.js';
 import { denAt } from '../world/aerie.js';
@@ -81,6 +83,7 @@ export function returnStone() {
   const p = progress(),
     side = p.war?.side,
     from = pocketAt(player.x, player.y);
+  if(!from&&player.y<60000&&p.bloodHome&&p.bosses.includes('hemon')&&!audience())return {...ruby(0,295),name:'The Blood Court'};
   const gate = {
     highcourt:palaceDoor('sun'), mooncourt:palaceDoor('moon'),
     isle:crossings.find(c=>c.side===(side||p.arrival||'sun')&&c.zone==='isle'),
@@ -123,7 +126,10 @@ function resetPlayerAtSpawn() {
   state.dead = false;
   state.deathSequence = false;
   state.deathAge = 0;
-  const home = inArchive(player) ? { ...archiveDoor, y: archiveDoor.y + 74 } : returnStone();
+  delete player.bloodDaze;
+  const home = atCourt(player)
+    ? { x: citadel.x, y: citadel.y + 74, name: 'Blackwake Hold' }
+    : inArchive(player) ? { ...archiveDoor, y: archiveDoor.y + 74, name: 'Salt Cathedral' } : returnStone();
   player.x = home.x;
   player.y = home.y;
   setSupport(player);
@@ -191,7 +197,7 @@ export function endScreen() {
   curSlot.recap = {
     at: state.time,
     hits: (curSlot.lastHits || []).map(h => ({ ...h })),
-    home: inArchive(player) ? 'Salt Cathedral' : returnStone().name || 'Emberwatch',
+    home: atCourt(player)?'Blackwake Hold':inArchive(player) ? 'Salt Cathedral' : returnStone().name || 'Emberwatch',
     cast: state.time - curSlot.blockedCast?.at < 6 ? curSlot.blockedCast.reason : null,
   };
   state.deathSequence = true;

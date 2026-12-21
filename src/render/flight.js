@@ -1,4 +1,5 @@
 // A player in the air: shadow on the ground, and the camera that zooms out with the height.
+import { audience } from '../world/bloodCourt.js';
 import { titanWeight } from '../core/camera.js';
 import { keepWeight } from '../world/citadel.js';
 import {liftOf,FALL_TIME,JUMP_TIME} from '../world/air.js';
@@ -147,7 +148,7 @@ export function updateZoom(dt) {
     // The user's selected zoom returns automatically when the titan moves away.
     framed = base - titanWeight(player) * Math.max(0, base - Math.max(0.8, (H * zoom) / 630)),
     area = pocketAt(player.x,player.y),
-    stance = layer === 'deep' ? 1 - keepWeight(player)*.26 : area === 'maw' || area === 'verdant' ? .77 : area && (area!=='tide' || wreck(player)) ? .83 : 1,
+    stance = area==='hemon'&&audience()?Math.min(.83,Math.max(.52,H*zoom/1410)/framed): layer === 'deep' ? 1 - keepWeight(player)*.26 : area === 'maw' || area === 'verdant' ? .77 : area && (area!=='tide' || wreck(player)) ? .83 : 1,
     want = state.dead ? 1 : framed * stance * (layer === 'sky' ? 0.72 : layer === 'deep' ? 1 - alt * 0.2 : 1 - alt * 0.3),
     // Always toward the target: a step with dt < 0 would push the zoom away, through zero, and a zoom near zero shows
     // so much of the world that drawing it takes minutes (core/loop.js keeps dt from going below zero too).

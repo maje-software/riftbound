@@ -347,6 +347,7 @@ function aimWorldNow() {
 }
 // Guest: my own actions. Movement-type actions happen here immediately; everything is also sent to the host.
 function guestAction(a) {
+  if(player.bloodDaze>state.time&&['jump','dash','cast','attack','ultimate','signature','weapon'].includes(a.type))return;
   if (a.type === 'moveTo') {
     state.moveTarget = a.x == null ? null : { x: a.x, y: a.y };
     return;

@@ -1,4 +1,5 @@
 // Where the camera stands for a player, and moving it there.
+import { court, audience } from '../world/bloodCourt.js';
 import { titan } from '../encounters/titan.js';
 import { palaces } from '../world/palaces.js';
 import { courtSide } from '../world/states.js';
@@ -26,6 +27,10 @@ export function cameraFor(p) {
   const headroom = Math.max(0, (p.z||0) + lift + 103 - H / 2, .56 * lift, upper(p.surfaceId) ? (p.z||0)*.58 : 0);
   // Leave room for the bosses' silhouettes and overhead warnings without changing the map scout's centre.
   const realm = p===player && pocketAt(p.x,p.y);
+  if(realm==='hemon'&&audience()){
+    const rx=Math.max(0,court.r+94-W/2),ry=Math.max(0,court.r+116-H/2);
+    return {x:court.x+clamp(p.x-court.x,-rx,rx)-W/2,y:court.y+clamp(p.y-court.y,-ry,ry)-H/2};
+  }
   const hall=palaces[courtSide(pocketAt(p.x,p.y))];
   if(hall){
     const rx=Math.max(0,hall.width+322-W/2),ry=Math.max(0,hall.height+398-H/2);

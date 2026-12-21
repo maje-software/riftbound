@@ -2,6 +2,7 @@
 import { emberRate, frostRate } from '../enemies/auras.js';
 import { riskyDeck } from '../world/faults.js';
 import { advanceJump } from './jump.js';
+import {openLip} from '../world/brinks.js';
 import {falling,ledgeRisk} from './precipice.js';
 import { pickGround } from '../core/projection.js';
 import { syncSupport, recordStep, terrainZ } from '../world/elevation.js';
@@ -105,7 +106,7 @@ export function dash(allowSkip = true) {
 // After a player moved (or reported a new position): held basic attack, Amathis' velocity tracking.
 export function afterMove(dt, bloodPX, bloodPY) {
   if (NET.role === 'guest') return; // casting happens on the host
-  if (state.input.holdAttack && !state.dead && !state.won) {
+  if (state.input.holdAttack && !(player.bloodDaze>state.time) && !state.dead && !state.won) {
     if (state.input.aimWorld) {
       mouseWorld.x = state.input.aimWorld.x;
       mouseWorld.y = state.input.aimWorld.y;
@@ -155,6 +156,7 @@ export function tickPlayerTimers(dt) {
 }
 // Some fights are walled in: you can come in, but not out, however you move.
 function stayCaged() {
+  if (openLip(player.x,player.y,player.r))return;
   const c = fights()
     .map((f) => f.cage?.())
     .find(Boolean);
@@ -175,6 +177,7 @@ export function updateLocalPlayer(dt) {
   if (state.talentsPaused || state.shopOpen) return;
   advanceJump(dt);
   if(falling(dt)||fights().some(f=>f.suspended?.())) return;
+  if(player.bloodDaze>state.time){player.dash=0;state.moveTarget=null;return;}
   if (advanceCharge(dt, stayCaged)) return;
   let mx =
       (state.input.keys.d || state.input.keys.arrowright ? 1 : 0) - (state.input.keys.a || state.input.keys.arrowleft ? 1 : 0),

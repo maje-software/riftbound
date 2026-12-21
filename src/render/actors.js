@@ -1,4 +1,5 @@
 // Everything that moves or can be picked up, on any layer: creatures, shots, loot, numbers, players, traders and chests.
+import { openLip } from '../world/brinks.js';
 import { auraPulses } from '../enemies/auras.js';
 import { curseSeal } from './curse.js';
 import { drawDrops } from './fieldDrops.js';
@@ -251,8 +252,31 @@ function queueCrossing(add) {
 export function drawCrossing() {
   if (inTrialBounds(cam.x + W / 2, cam.y + H / 2, Math.max(W, H) / 2 + 240)) drawLocalDepth(queueCrossing);
 }
+// A two-tone rim appears only on the drop side of the hero. Check the real
+// outline, so a bridge or pillar never gets the danger mark.
+function rimWarning(){
+  const {x,y}=player;
+  if (state.dead||player.fallT||!openLip(x,y,78))return;
+  ctx.save();
+  ctx.translate(x,y - (player.z || 0));
+  ctx.beginPath();
+  for(let i=0;i<18;i++){
+    const a=i*Math.PI/9;
+    if(!openLip(x+Math.cos(a)*78,y+Math.sin(a)*78))continue;
+    ctx.moveTo(33*Math.cos(a-.139),33*Math.sin(a-.139));
+    ctx.arc(0,0,33,a-.139,a+.139);
+  }
+  ctx.lineWidth=7;
+  ctx.strokeStyle='#3b051c';
+  ctx.stroke();
+  ctx.lineWidth=3;
+  ctx.strokeStyle='#ff874f';
+  ctx.stroke();
+  ctx.restore();
+}
 export function drawParty(crossingDrawn = false, member = null) {
   if(member)return crossingMember(member);
+  rimWarning();
   for (const { avatar: a } of slots) {
     const t = state.time,
       hull = a.hullUntil > t,

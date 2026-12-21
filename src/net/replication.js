@@ -32,6 +32,7 @@ export const GUEST_ACTIONS = new Set([
   'attack',
   'dash',
   'interact',
+  'recallCourt',
   'equip',
   'removeCloak',
   'buy',

@@ -1,4 +1,5 @@
 // N'Zhaloth: drawing.
+import { terrainZ } from '../world/elevation.js';
 import { abyssal } from '../render/abyssal.js';
 import { clamp } from '../core/math.js';
 import { state } from '../core/state.js';
@@ -10,7 +11,7 @@ import { player } from '../core/state.js';
 export function drawRitualGround() {
   if (ritual.state === 'hunting' && Math.hypot(player.x - sealSite.x, player.y - sealSite.y) < 1800) {
     ctx.save();
-    ctx.translate(sealSite.x, sealSite.y);
+    ctx.translate(sealSite.x, sealSite.y-terrainZ(sealSite.x,sealSite.y));
     if (ritual.awake) {
       ctx.beginPath();
       ctx.arc(0, 0, 620, 0, Math.PI * 2);
@@ -50,7 +51,7 @@ export function drawRitualGround() {
       y = ritual.y,
       r = 65 + a * 35;
     ctx.save();
-    ctx.translate(x, y);
+    ctx.translate(x, y-terrainZ(x,y));
     ctx.fillStyle = 'rgba(80,0,62,.35)';
     ctx.beginPath();
     ctx.ellipse(0, 0, r, r * 0.62, 0, 0, Math.PI * 2);
@@ -97,6 +98,7 @@ export function drawRitualGround() {
   }
   for (const m of ritual.marks) {
     ctx.save();
+    ctx.translate(0,-terrainZ(m.x,m.y));
     const p = clamp(1 - m.left / m.total, 0, 1);
     ctx.fillStyle = m.hit ? 'rgba(255,115,202,.48)' : 'rgba(133,14,73,.35)';
     ctx.strokeStyle = m.hit ? '#ffe0f3' : '#ff6ca1';

@@ -2,7 +2,7 @@
 import { canReach } from '../combat/altitude.js';
 import { soak } from '../combat/elements.js';
 import { spawnHazard } from '../combat/hazards.js';
-import { world } from '../core/constants.js';
+import { world, OVERWORLD_WIDTH } from '../core/constants.js';
 import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
 import { alivePlayers, forEachHittable } from '../core/party.js';
 import { worldSeed } from '../core/seed.js';
@@ -51,7 +51,7 @@ const cycle = ['rift', 'fire', 'storm'];
 const people = new Map();
 const owns = (e) => e.kind === 'riftWraith' || e.kind === 'emberWraith';
 const distance = (a, c) => Math.hypot(a.x - c.x, a.y - c.y);
-export const onFront = (p) => onGround(p) && p.x > 0 && p.x < world.w;
+export const onFront = (p) => onGround(p) && p.x > 0 && p.x < OVERWORLD_WIDTH;
 const grounded = (p) => onFront(p) && !(p.fallT > 0 || p.alt > 0.3 || jumpHeight(p) > 10);
 const open = () => b.mode === 'warning' || b.mode === 'active';
 let nextCast = 0,
@@ -61,7 +61,7 @@ let nextCast = 0,
   retry = 0,
   followUp = 0;
 const here = (r) => alivePlayers().filter((s) => onFront(s.avatar) && distance(s.avatar, b) < r);
-const clear = (x, y, r) => x > r && x < world.w - r && y > r && y < world.h - r && !collides(x, y, r) && !nearChasm(x, y, r);
+const clear = (x, y, r) => x > r && x < OVERWORLD_WIDTH - r && y > r && y < world.h - r && !collides(x, y, r) && !nearChasm(x, y, r);
 
 // Sample the three paths, not just the endpoints. Each rift spirit must have a clear run to its seal.
 function occluded(x, y) {

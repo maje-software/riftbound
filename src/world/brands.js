@@ -51,7 +51,7 @@ export function brandHint() {
   if (!near(citadel, 2100)) return '';
   const p = progress();
   if (atHold()) {
-    if (p.blackwake) return 'E · READ THE KING’S EPITAPH';
+    if (p.blackwake) return '';
     return p.brands === 7 ? 'E · CLAIM THE BLACKWAKE SHROUD' : 'E · INSPECT THE THREE SEALS';
   }
   const q = ward();
@@ -69,7 +69,7 @@ function where(p) {
 export function takeBrand() {
   const p = progress();
   if (atHold()) {
-    if (p.blackwake) return toast('HERE LIES THE LAST KING · THE FIRE REMEMBERS HIS NAME');
+    if (p.blackwake) return;
     if (p.brands !== 7) return toast('STEAL THREE BRANDS · ' + where(p));
     p.blackwake = true;
     grantPattern(
@@ -85,7 +85,7 @@ export function takeBrand() {
     grantCurrency('coin', 65);
     burst(citadel.x, citadel.y - 68, '#ffd986', 34);
     gameSfx('victory');
-    return toast('BLACKWAKE SHROUD · +65 GOLD');
+    return toast('BLACKWAKE SHROUD · +65 GOLD · E TO ENTER THE COURT');
   }
   const q = ward();
   if (!q) return;

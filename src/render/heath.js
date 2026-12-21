@@ -191,6 +191,19 @@ function cluster(f, index) {
   g.translate(120, 114);
   g.scale(2, 2);
   const { p, l, at, dot } = brush(g);
+  if(index>=4){
+    // A split slate ridge, a low shelf, and a broken standing stone.
+    const silhouettes=[
+      ['M-46 4L-21 -39L1 -46L-7 -18L21 -30L44 11L9 22L-22 20Z','M-46 4L-21 -39L1 -46L-18 -11L-29 4L-26 18Z','M-6 -17L21 -30L5 -4L-12 6Z'],
+      ['M-51 1L-41 -24L-7 -34L37 -20L49 5L19 24L-25 19Z','M-45 -13L-6 -33L32 -20L14 -5L-23 1Z','M-37 -21L-6 -33L20 -25L-10 -19Z'],
+      ['M-37 12L-28 -44L-4 -52L12 -36L6 -4L30 -19L47 12L13 21L-12 14Z','M-36 10L-27 -42L-5 -50L-15 -17L-13 12Z','M8 0L29 -17L13 7L1 12Z'],
+    ][index-4];
+    p(silhouettes[0],f[1],f[0],3);
+    p(silhouettes[1],f[2]);p(silhouettes[2],f[3]);
+    l('M-9 -12L-17 4L-14 11L-18 16',f[0],2);
+    for(let j=-2;j<=1;j++)dot(9*j+12,15-2*j*j,5,2.5,f[4],-.1);
+    return c;
+  }
   for (const [x, y, s] of forms[index])
     at(x, y, s, 0, () => {
       p('M-39 0L-24 -31L-2 -41L26 -32L40 -9L35 10L16 18L-17 17L-33 9Z', f[1], f[0], 3);
@@ -211,7 +224,7 @@ function cluster(f, index) {
 }
 export function boulder(g, x, y, r, id, n) {
   const kind = aliases[id] || id,
-    variant = Math.floor(n * 4) % 4,
+    variant = Math.floor(n * 7) % 7,
     key = kind + variant;
   let art = rockCache.get(key);
   if (!art) {

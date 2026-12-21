@@ -1,4 +1,5 @@
 // Deliberate ledge crossings, a short wing rescue and environmental damage. Driven by the moving client.
+import {openLip} from '../world/brinks.js';
 import { faultAt } from '../world/faults.js';
 import { pocketAt } from '../core/constants.js';
 import { cavePitAt, chasms, inChasm, nearChasm } from '../world/chasms.js';
@@ -43,7 +44,7 @@ export function slip(x, y, fromFlight = false) {
 }
 // Click routing and a brush with the rim never kill a player. A dash, forced shove or sustained walk can go over.
 export function ledgeRisk(dt, mx, my, forced = false) {
-  // The Crown's rails catch walkers and ordinary dashes. Jumping clears them until the landing check.
+  // Arena lips are handled at the player's feet in falling(). The Crown's approach still has rails.
   if (player.jumpT || player.alt || player.fallT || pocketAt(player.x, player.y) === 'rift' || !inChasm(player.x, player.y, player.r + 14) || (!mx && !my)) {
     player.edgeT = 0;
     return false;
@@ -68,7 +69,8 @@ export function falling(dt) {
   if (!player.fallT && !player.alt && !player.jumpT) {
     const { x, y } = player;
     const hazard = nearChasm(x, y, 210) ? faultAt(x, y, state.time) : null;
-    if (inChasm(x, y) || (hazard?.active && hazard.kind === 'planks')) slip(x, y);
+    if(openLip(x,y))slip(x,y,true);
+    else if (inChasm(x, y) || (hazard?.active && hazard.kind === 'planks')) slip(x, y);
     else if (hazard?.active && !player.inv && !(player.faultUntil > state.time)) {
       player.faultUntil = state.time + 1.7;
       const labels = { lava: 'Volcanic fissure', stone: 'Falling rock', curse: 'Rift burn' };

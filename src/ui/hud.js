@@ -87,6 +87,7 @@ function mainGoal() {
   const realm=pocketAt(player.x, player.y), audience=courtSide(realm);
   if (audience&&!progress().war?.side) return ['A royal audience',
     'Follow the carpet north to '+(audience==='sun'?'Queen Edda Voss':'Princess Ysolde')+'. Ask about the war before you swear.'];
+  if(realm==='hemon')return ['The Blood Court',fights().find(f=>f.id==='hemon').status()];
   if (realm==='archive') return ['The Hollow Archive',fights().find(f=>f.id==='archive').status()||'Find the two volumes'];
   if (wayhouses[realm]) return [wayhouses[realm].name, fights().find(f => f.id === 'refuges').status() || wayhouses[realm].legend];
   if(disputes[realm]){
@@ -151,7 +152,8 @@ function mainGoal() {
 function sayPurpose() {
   const [head, words] = mainGoal();
   const place=pocketAt(player.x,player.y);
-  destinations(player.surfaceId||disputes[place]||(courtSide(place)&&!progress().war?.side) ? null : campaignLead());
+  const localGoal = place === 'hemon' || place === 'archive' || wayhouses[place] || disputes[place];
+  destinations(player.surfaceId || localGoal || (courtSide(place) && !progress().war?.side) ? null : campaignLead());
   if (purposeTitle.textContent !== head) purposeTitle.textContent = head;
   if (purposeText.textContent !== words) purposeText.textContent = words;
 }
@@ -485,6 +487,7 @@ function updateFrontierHud() {
     const room=palaces[court].rooms.reduce((a,b)=>d(a)<d(b)?a:b);
     return announceZone(courtName[court].toUpperCase()+' · '+room.name.toUpperCase(), 'Audience to the north · Palace doors to the south');
   }
+  if(region==='hemon')return announceZone('THE BLOOD COURT','Blackwake Hold');
   if(region==='archive')return announceZone('THE HOLLOW ARCHIVE','Mythic · The Last Witness');
   if(wayhouses[region])return announceZone(wayhouses[region].name.toUpperCase(),'M · View the chamber map');
   if(disputes[region])return announceZone(disputes[region].name.toUpperCase(),fights().find(f=>f.id==='disputes')?.status?.()||'Return at either landing',true);

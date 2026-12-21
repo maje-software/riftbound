@@ -1,4 +1,5 @@
 // Frontier and wilderness scenery, frontier enemies, weather.
+import { terrainZ } from '../world/elevation.js';
 import { strongholds } from '../world/strongholds.js';
 import {atGate} from '../render/doorways.js';
 import {reservedCrossing} from '../world/spans.js';
@@ -32,6 +33,7 @@ import { landClear } from '../world/city.js';
 import { discovered, discoveries, wildDecor } from '../world/discoveries.js';
 import { regions, regionAt } from '../world/regions.js';
 import { atSea } from '../world/relief.js';
+import { trailPiece } from '../render/trailcraft.js';
 import { species } from '../render/heath.js';
 import { paintUnderstory, wooded, drift } from '../render/understory.js';
 import { waypoints } from '../world/waypoints.js';
@@ -180,6 +182,7 @@ function makeDeepSprite(reg, v) {
   const rand = () => terrainHash(Math.floor((v + 1) * 97), ++seed, terrainSeed + reg.id.charCodeAt(0));
   let seed = 0;
   const id = reg.id;
+  if(v>=6){trailPiece(g,id,v-6);return finishSprite();}
   if (paintUnderstory(g, id, v)) return finishSprite();
   g.fillStyle = '#0708124f';
   g.beginPath();
@@ -200,7 +203,7 @@ const companions = { forest: [1, 2, 10], plains: [0, 3, 1], shadow: [2, 5, 11], 
 // One-time art choice at bake time. Prefer a silhouette the neighbours haven't used yet.
 // Keep the original scenery record intact for world hashes, placement, pathing and saves.
 const artVariant = new WeakMap(),
-  variants = 6;
+  variants = 9;
 function chooseVariant(o, column, row) {
   const distances = Array(variants).fill(decorCell ** 2);
   for (let y = row - 1; y <= row + 1; y++)
@@ -254,7 +257,7 @@ function drawDeepLand() {
     if (o.x < cam.x - 250 || o.x > cam.x + W + 250 || o.y < cam.y - 180 || o.y > cam.y + H + 260) continue;
     const found = discovered().includes(o.id);
     ctx.save();
-    ctx.translate(o.x, o.y);
+    ctx.translate(o.x, o.y-terrainZ(o.x,o.y));
     ctx.fillStyle = '#10101b88';
     ctx.strokeStyle = o.color + '99';
     ctx.lineWidth = 2;
@@ -289,7 +292,7 @@ export function drawFrontierLand() {
   for (const w of waypoints) {
     if (Math.abs(w.x - cam.x - W / 2) > W / 2 + 80 || Math.abs(w.y - cam.y - H / 2) > H / 2 + 100) continue;
     ctx.save();
-    ctx.translate(w.x, w.y);
+    ctx.translate(w.x, w.y-terrainZ(w.x,w.y));
     if (waystone(w, progress().waypoints.includes(w.id))) {
       ctx.restore();
       continue;
@@ -318,7 +321,7 @@ export function drawFrontierLand() {
   for (const site of frontierSites) {
     if (Math.abs(site.x - cam.x - W / 2) > W / 2 + 450 || Math.abs(site.y - cam.y - H / 2) > H / 2 + 450) continue;
     ctx.save();
-    ctx.translate(site.x, site.y);
+    ctx.translate(site.x, site.y-terrainZ(site.x,site.y));
     drawSprite(landmarkSprites[site.id], 0, -165 + Math.sin(state.time * 0.7) * 5);
     ctx.strokeStyle = site.color + '55';
     ctx.lineWidth = 4;
@@ -365,6 +368,7 @@ export function drawFrontierMob(e) {
 export function drawFrontierHazards() {
   for (const h of frontierHazards) {
     ctx.save();
+    ctx.translate(0,-terrainZ(h.x,h.y));
     ctx.globalAlpha = h.hit ? 0.3 : 0.7;
     ctx.fillStyle = h.color + '44';
     ctx.strokeStyle = h.color;
@@ -385,12 +389,7 @@ function drawSiteProp(o) {
   if(suppressed.has(o))return;
   o.hidden??=atGate(o.x,o.y)||onPeak(o.x,o.y,82)||onSpine(o.x,o.y,84)||reservedCrossing(o.x,o.y,40);
   if(o.hidden)return;
-  // Frontier site scatter can cross a boundary. Use the local silhouette on the far side.
-  if (!o.local) {
-    const region = regionAt(o.x, o.y).id;
-    o.local = { ...o, region, phase: o.x % 6.283, variant: 2 + (o.variant % 4) };
-  }
-  if (o.local.region !== o.id || o.variant < 3) drawDecor(o.local);
+  if (o.local) drawDecor(o.local);
   else drawSprite(frontierSprites[o.id][o.variant], o.x, o.y, o.scale);
 }
 // Both decoration passes share one placement budget. A different scale
@@ -401,13 +400,13 @@ function reserve(o){
   for(const s of strongholds)if(s.gates.some(g=>Math.abs(o.x-g.x)<265&&Math.abs(o.y-g.y)<276)){
     suppressed.add(o);return;
   }
-  if(!['glass','abyss','cairn','march'].includes(id))return;
+  const sparse=['glass','abyss','cairn','march'].includes(id);
   const v=artVariant.get(o)??o.variant;
-  const type=id+':'+(id==='glass' && [0,1].includes(v)?0:v);
-  const cx=Math.floor(o.x/600),cy=Math.floor(o.y/600);
+  const type=o.region&&v>=6?id+':trail:'+v:id+':'+(o.region?(id==='glass' && [0,1].includes(v)?0:v):'scatter');
+  const cx=Math.floor(o.x/890),cy=Math.floor(o.y/890);
   for(let i=cx-1;i<=cx+1;i++)for(let j=cy-1;j<=cy+1;j++){
     for(const q of seenProps.get(i*256+j) || []){
-      if(Math.hypot(q.x-o.x,q.y-o.y)<(type===q.type?568:195*(q.scale+o.scale)*.5)){
+      if(Math.hypot(q.x-o.x,q.y-o.y)<(type===q.type?(v>=6?870:sparse?660:520):(sparse?195:118)*(q.scale+o.scale)*.5)){
         suppressed.add(o);return;
       }
     }
@@ -617,5 +616,12 @@ export function setupFrontierDraw() {
     if (!decorBuckets.has(key)) decorBuckets.set(key, []);
     decorBuckets.get(key).push(o);
   }
-  for(const o of frontierDecor)reserve(o);
+  for(const o of frontierDecor){
+    const region=regionAt(o.x,o.y).id;
+    if(region!==o.id || o.variant<3){
+      const local=o.local={...o,region,phase:o.x%6.283};
+      chooseVariant(local,Math.floor(o.x/decorCell),Math.floor(o.y/decorCell));
+      reserve(local);
+    }else reserve(o);
+  }
 }

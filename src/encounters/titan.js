@@ -2,7 +2,7 @@
 import { canReach, groundPoint } from '../combat/altitude.js';
 import { soak } from '../combat/elements.js';
 import { groundWave, hitOnce, spawnHazard } from '../combat/hazards.js';
-import { pocketAt, world } from '../core/constants.js';
+import { pocketAt, world, OVERWORLD_WIDTH } from '../core/constants.js';
 import { burst, gameSfx, shakeAtLeast, toast, uiChanged } from '../core/events.js';
 import { alivePlayers, forEachHittable } from '../core/party.js';
 import { worldSeed } from '../core/seed.js';
@@ -59,7 +59,7 @@ function mirror(e) {
 }
 
 function safe(x, y, r) {
-  return x > r && y > r && x < world.w - r && y < world.h - r && !refugeAt(x, y, 120) && !collides(x, y, r);
+  return x > r && y > r && x < OVERWORLD_WIDTH - r && y < world.h - r && !refugeAt(x, y, 120) && !collides(x, y, r);
 }
 function findSite(x, y) {
   for (let d = 0; d <= 400; d += 40) {
@@ -74,7 +74,7 @@ function findSite(x, y) {
 }
 
 export function startTitan(x, y, level = 1) {
-  if (active() || !Number.isFinite(x + y + level)) return null;
+  if (x >= OVERWORLD_WIDTH || !onGround({x,y}) || active() || !Number.isFinite(x + y + level)) return null;
   const site = findSite(x, y);
   if (!site) return null;
   origin = site;
@@ -219,7 +219,7 @@ function move(e, goal, speed, dt) {
     const a = angle + turn,
       x = e.x + step * Math.cos(a),
       y = e.y + step * Math.sin(a);
-    if (Math.hypot(x - origin.x, y - origin.y) > 1400 || refugeAt(x, y, 120) || tryMove(e, x, y)) continue;
+    if (x + radius >= OVERWORLD_WIDTH || Math.hypot(x - origin.x, y - origin.y) > 1400 || refugeAt(x, y, 120) || tryMove(e, x, y)) continue;
     e.face = a;
     e.stride += step / 18;
     e.moving = true;

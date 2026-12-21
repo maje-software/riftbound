@@ -1,5 +1,5 @@
 // Grounded sun and moon shadows, bounced light, region colours and local lamps. Painted beneath all combat markings.
-import { canopyInfo, canopyWind } from './landscape.js';
+import { canopyInfo, canopyModel, canopyWind } from './landscape.js';
 import { ridgeShadow } from './ridgeArt.js';
 import { paintCrown } from './pines.js';
 import { harbours } from '../world/harbours.js';
@@ -123,7 +123,7 @@ function mask(kind) {
 }
 function canopyShadow(tree, y) {
   const { seed, variant } = canopyInfo(tree);
-  const id = tree.crown ?? variant;
+  const id = canopyModel(tree,tree.crown??variant);
   const image = sprite(
     'tree' + id + '_' + (Math.floor(seed * 31) % 5),
     (c) => {

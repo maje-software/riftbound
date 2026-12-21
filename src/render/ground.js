@@ -140,7 +140,6 @@ export function drawContinuousGround() {
     ctx.drawImage(bloodWorldTexture, x / bloodStep, y / bloodStep, w / bloodStep, h / bloodStep, x, y, w, h);
     ctx.restore();
   }
-  groundCover(x, y, w, h);
   if (corruption < 1) {
     ctx.fillStyle = `rgba(78,85,148,${(1 - corruption) * (0.025 + 0.035 * (0.5 + 0.5 * Math.sin(state.time * 0.19)))})`;
     ctx.fillRect(x, y, w, h);

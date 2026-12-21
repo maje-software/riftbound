@@ -1,6 +1,7 @@
 // The Cleansing Maw is a nave above a cloud sea. The same floor plan defines movement, both maps and the illuminated marble.
 import { RAID_BOUNDS } from '../core/constants.js';
 
+export const mawState={};
 const X = (RAID_BOUNDS.left + RAID_BOUNDS.right) / 2;
 export const MAW_START = { x: X, y: RAID_BOUNDS.bottom - 340 };
 export const MAW_CHOIR = { x: X, y: 9470, r: 810 };

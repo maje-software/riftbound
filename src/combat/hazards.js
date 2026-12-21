@@ -30,6 +30,17 @@ export function spawnHazard(h) {
   h.born = state.time;
   return h;
 }
+// Keep long boss casts on the shared game clock even when a guest renders fewer frames.
+// Never rewind an impact or advance knockback a second time after a clock correction.
+export function advanceMark(h, dt, guest) {
+  const before = h.age;
+  if (!guest || !Number.isFinite(h.born)) {
+    h.age += dt;
+    return dt;
+  }
+  h.age = Math.max(before, state.time - h.born);
+  return h.age - before;
+}
 // A shockwave follows the floor up and down a hill. Check its path only once the moving
 // front reaches a potential victim. Each sample can cross one tread but never a ledge or bridge slab.
 export function groundWave(origin, target) {

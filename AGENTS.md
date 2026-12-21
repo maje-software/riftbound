@@ -70,6 +70,8 @@ Decisions that are easy to undo by mistake:
 | Pale Run sea channel, coastal water and ruins | `world/sound.js`, `world/continent.js`, `render/littoral.js`, `render/tidewater.js` |
 | Overworld arches, vaults, deck collision and line of sight | `world/spans.js`, `render/spans.js`, `world/elevation.js`, `world/collision.js`, `combat/altitude.js` |
 | A class or race (stats, ability and talent names, costs, cooldowns) | `player/origins.js` |
+| Blood Court, royal guard and lethal platform edges | `world/bloodCourt.js`, `world/brinks.js`, `encounters/hemon.js`, `encounters/hemon.draw.js`, `render/bloodRegalia.js`, `render/crimsonHall.js` |
+| Additional regional props in the wilderness atlas | `render/trailcraft.js` |
 | Hollow Archive geometry, chapters, adjudication and art | `world/archive.js`, `encounters/archive.js`, `encounters/archive.draw.js`, `render/witness.js`, `render/archiveHall.js`, `render/archiveCraft.js`, `render/archiveVault.js` |
 | Gullwatch Lantern and Dewthorn Grotto | `world/wayhouses.js`, `encounters/refuges.js`, `encounters/refuges.draw.js`, `render/wayhouseArt.js`, `render/waykeepers.js` |
 | Burrows and night creatures | `world/burrows.js`, `render/hares.js`, `encounters/nocturne.js`, `encounters/nocturne.draw.js` |

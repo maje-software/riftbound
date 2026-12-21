@@ -14,6 +14,9 @@ const freePort = () => new Promise(r => { const s = net.createServer().listen(0,
 const RELAY_PORT = await freePort(), relayArgs = ['--relay', `ws://localhost:${RELAY_PORT}`];
 // Slowest first, so the last suite to start is a short one.
 const suites = [
+  ['Blackwake court, coronation and lethal edges','tests/hemon.mjs'],
+  ['Blood King level 60 trial', 'tests/hemon-play.mjs'],
+  ['Blackwake court multiplayer', 'tests/hemon-online.mjs',relayArgs],
   ['Hollow Archive chapters and cover', 'tests/archive.mjs'],
   ['Hollow Archive two-player encounter', 'tests/archive-online.mjs', relayArgs],
   ['Hollow Archive level 60 ranger', 'tests/archive-play.mjs'],

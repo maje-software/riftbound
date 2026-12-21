@@ -117,6 +117,11 @@ try {
     assert.ok(Math.abs(n[1] - 1.64) < 0.01);
     await guest.waitForFunction((i) => __riftboundDebug.peek().belfry.stage === i + 1, {}, i);
   }
+  // Personal drops land at the keeper's feet. Confirm each player has to claim the hammer.
+  for(const page of [host,guest]){
+    await page.waitForFunction(()=>__riftboundDebug.peek().progress.unclaimed?.some(d=>d.item?.weapon==='hammer'));
+    await page.keyboard.press('e');
+  }
   await Promise.all(
     [host, guest].map((p) => p.waitForFunction(() => __riftboundDebug.peek().bag.some((o) => o.weapon === 'hammer'))),
   );

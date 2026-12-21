@@ -173,9 +173,12 @@ try {
             );
           }
         }
+        if(!still && dist(target,d)>d.r-86)target=at(d,dir(d,target),d.r-86);
+        moveTo(target);
         if (
           h &&
           !still &&
+          dist(a,d)<d.r-220 &&
           dist(target) > 149 &&
           h.wait - h.age < 0.83 &&
           h.wait - h.age > 0.24 &&
@@ -184,7 +187,6 @@ try {
           h.type !== 'meteor'
         )
           D.dash();
-        moveTo(target);
         phases.add(w.phase);
         casts.add(e.cast);
         step(tickRate / 10);

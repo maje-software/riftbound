@@ -14,7 +14,7 @@ export { refugeKeeper } from '../render/waykeepers.js';
 export function refugeGates() {
   for (const { gate, colour } of wayhouseList) {
     if (!view(gate.x, gate.y, 220)) continue;
-    at(gate.x, gate.y, 1, 0, () => {
+    at(gate.x, gate.y-terrainZ(gate.x,gate.y), 1, 0, () => {
       circle(0, 0, 50, 22, colour + '34', 0, colour, 1.8);
       circle(0, 0, 43, 18, null, 0, colour + '9f', 1.4);
       for (let i = 0; i < 8; i++) {

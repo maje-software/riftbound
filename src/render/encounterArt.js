@@ -1,4 +1,5 @@
 // How every boss and event is drawn: one line per fight, by the id used in encounters/fights.js.
+import {drawCourtFoe} from '../encounters/hemon.draw.js';
 import { drawTitan, drawTitanGround, drawTitanHazards } from '../encounters/titan.draw.js';
 import { drawBreachGround, drawBreachHazards, drawInvader, drawBreachSky } from '../encounters/breach.draw.js';
 import { drawWitness } from './witness.js';
@@ -31,11 +32,12 @@ let art = null; // filled on first use, because the drawing modules also import 
 export function encounterArt() {
   return (art ??= {
     muster:residentArt,
-    titan: { mob: drawTitan, ground: drawTitanGround, above: drawTitanHazards, reach: 520 },
-    breach: { ground: drawBreachGround, above: drawBreachHazards, mob: drawInvader, screen: drawBreachSky, reach: 132 },
+    titan: { rigid:true, mob: drawTitan, ground: drawTitanGround, above: drawTitanHazards, reach: 520 },
+    breach: { rigid:true, ground: drawBreachGround, above: drawBreachHazards, mob: drawInvader, screen: drawBreachSky, reach: 132 },
+    hemon:{mob:drawCourtFoe,reach:470},
     archive: { mob: drawWitness, reach: 540 },
-    nocturne: { ground: drawBurrows, mob: drawNightCreature, reach: 135 },
-    refuges: { ground: refugeGates, mob: refugeKeeper, reach: 280 },
+    nocturne: { rigid:true, ground: drawBurrows, mob: drawNightCreature, reach: 135 },
+    refuges: { rigid:true, ground: refugeGates, mob: refugeKeeper, reach: 280 },
     disputes: { mob: disputeSoldier, reach: 145 },
     tide: { mob: tideMob, reach: 200 },
     wyrm: { ground: drawDens, mob: dragon, reach: 540 },
@@ -43,7 +45,7 @@ export function encounterArt() {
     belfry: { ground: drawBelfryGate, mob: drawBellGuard, reach: 230 },
     warren: { ground: drawWarrenGate, mob: drawLanternling, reach: 230 },
     war: { ground: drawFront, mob: drawSoldier },
-    maw: { ground: drawMawGate, mob: drawMawMob, reach: 330 },
+    maw: { rigid:true, ground: drawMawGate, mob: drawMawMob, reach: 330 },
     // The arena paving must go underneath the shared telegraphs.
     arena: { ground: drawShadowLand, mob: drawArenaMob, above: drawShadowFog, reach: 148 },
     roadwatch: { mob: drawRoadFoe, reach: 198 },
@@ -51,8 +53,8 @@ export function encounterArt() {
     void: { ground: drawPaleLand, mob: drawVoidEntity, above: drawVoidHazards, screen: drawVoidScreen, reach: 380 },
     matriarch: { ground: drawMatriarchGround, mob: drawMatriarchMob, above: drawMatriarchHazards, reach: 90 },
     ancient: { ground: drawAncientGround, mob: drawAncientMob, above: drawAncientHazards, reach: 170 },
-    frontier: { ground: drawFrontierLand, mob: drawFrontierMob, above: drawFrontierHazards, reach: 236 },
-    ritual: { ground: drawRitualGround, mob: drawHorror, screen: drawRitualScreen, reach: 248 },
-    blood: { ground: drawBloodGround, mob: drawBloodEntity, above: drawBloodMechanics, screen: drawBloodScreen, reach: 380 },
+    frontier: { rigid:true, ground: drawFrontierLand, mob: drawFrontierMob, above: drawFrontierHazards, reach: 236 },
+    ritual: { rigid:true, ground: drawRitualGround, mob: drawHorror, screen: drawRitualScreen, reach: 248 },
+    blood: { rigid:true, ground: drawBloodGround, mob: drawBloodEntity, above: drawBloodMechanics, screen: drawBloodScreen, reach: 380 },
   });
 }

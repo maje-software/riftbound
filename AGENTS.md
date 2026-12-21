@@ -231,7 +231,7 @@ Decisions that are easy to undo by mistake:
 | Drowned Belfry instance | `world/belfry.js`, `encounters/belfry.js`, `encounters/belfry.draw.js` |
 | **Lantern Warren** instance under Briarfall: halls, walls / its three small bosses (Pip, the twin moths, the Brass Wren) / looks | `world/warren.js` / `encounters/warren.js` / `encounters/warren.draw.js` (bounds: `WARREN_BOUNDS` in `core/constants.js`; quest `warren` in `quests/book/roads.js`) |
 | Bag, gear, talents, shop windows, tooltips | `ui/panels.js` |
-| Atlas, journal, forge, settings (the sound volumes, graphics), key bindings | `ui/frontierPanel.js` (Options: the O key, OPTIONS at the bottom left, Escape → OPTIONS) |
+| Atlas, journal, forge, settings (the sound volumes, graphics; Frame rate and Position show the frame rate and the hero's x y z at the top of the screen, for saying where a picture was taken), key bindings | `ui/frontierPanel.js` (Options: the O key, OPTIONS at the bottom left, Escape → OPTIONS) |
 | Title screen, character picker, host/join; the looping video behind it (`public/assets/video`; the painted poster `art/hollow.webp` where it can't play) and shrinking the menu to fit a short window instead of scrolling | `ui/lobby.js` (looks: `tapestry.css`) |
 | Keyboard, mouse, touch | `ui/controls.js` → `core/actions.js` |
 | Bow draw, release and arrow impact | `audio/bow.js` |

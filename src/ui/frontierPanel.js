@@ -10,6 +10,7 @@ import { surfaceKey } from '../render/worldChart.js';
 import { forgeView, setShelf } from './armours.js';
 import { spellbook } from './spellbook.js';
 import { clearInput, queueAction } from '../core/actions.js';
+import { heightOf } from '../combat/altitude.js';
 import { NET, manualMode } from '../core/session.js';
 import { player, slots, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
@@ -133,6 +134,7 @@ function optionsHtml() {
     toggle('meter', 'Party damage meter') +
     (NET.role === 'host' ? '<label><input type="checkbox" data-room-testing ' + (NET.testing ? 'checked' : '') + '>Room testing · reveal, teleport, invincibility and debug hits for everyone</label>' : '') +
     toggle('fps', 'Frame rate') +
+    toggle('position', 'Position (x y z)') +
     toggle('scenery', 'Ambient wildlife') +
     toggle('wings', 'Show Matriarch wings') +
     '</div></div>'
@@ -279,13 +281,21 @@ export function frontierFrame(elapsed) {
   frontFrames++;
   if (frontFrameTime >= 900) {
     if (frontTab === 'guide') refreshDispatches(progress().war?.side);
-    document.getElementById('frontFps').textContent = frontSettings.fps
+    fpsText = frontSettings.fps
       ? Math.round((frontFrames * 1000) / frontFrameTime) + ' FPS · ' + Math.round(renderQuality * 100) + '% render'
       : '';
     frontFrameTime = 0;
     frontFrames = 0;
   }
+  // The hero's place (Options → Position), for saying where a picture was taken: x and y on the map, z the height.
+  const place = frontSettings.position
+    ? 'x ' + Math.round(player.x) + ' · y ' + Math.round(player.y) + ' · z ' + Math.round(heightOf(player))
+    : '';
+  const text = fpsText && place ? fpsText + ' · ' + place : fpsText || place;
+  if (text !== shownText) document.getElementById('frontFps').textContent = shownText = text;
 }
+let fpsText = '',
+  shownText = '';
 
 // Runs once at startup, called by main.js.
 export function setupFrontierPanel() {

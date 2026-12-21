@@ -47,15 +47,20 @@ export function forceSnowstorm(on) {
     span = Math.max(blown, RISE) + FALL;
   }
 }
-// For the campaign: where its clock stands. A held storm is saved as an ordinary one.
+// For the campaign: where its clock stands. A held storm is saved as an ordinary one. Nothing before the clock is first
+// drawn (a campaign saved before its first tick): written as a wait of 0, a storm began the moment that save was loaded.
 export function writeSnowstorm() {
+  if (wait < 0) return undefined;
   const rest = Math.min(left, BLOW[1]);
-  return [Math.round(Math.max(0, wait)), Math.round(rest), Math.round(Math.max(rest, Math.min(span, BLOW[1]))), count];
+  return [Math.round(wait), Math.round(rest), Math.round(Math.max(rest, Math.min(span, BLOW[1]))), count];
 }
+// A campaign that brings no clock of its own (an older save, or junk) starts one afresh. So does [0, 0, 0, 0], which
+// the first version wrote before the first tick.
 export function readSnowstorm(data) {
+  [wait, left, span, count, strength] = [-1, 0, 0, 0, 0];
   if (!Array.isArray(data) || data.length !== 4 || !data.every((v) => Number.isInteger(v) && v >= 0)) return;
   const [w, l, s, n] = data;
-  if (w > CALM[1] || s > BLOW[1] || l > s || n > 1e9) return;
+  if (w > CALM[1] || s > BLOW[1] || l > s || n > 1e9 || !(w || l || n)) return;
   [wait, left, span, count] = [w, l, s, n];
 }
 // For the wire: only how hard it blows, in hundredths (nothing in ordinary weather).

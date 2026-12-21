@@ -602,7 +602,11 @@ export function footBlocks(foot, x, y, r = 0) {
     i = Math.floor(u * rock[0].length);
   if (i < 0 || i >= rock[0].length) return false;
   const v = 100 + ((y - site.y - site.toe - site.slope * (x - site.x)) * 100) / site.h;
-  return v > rock[0][i] + 2 && v < rock[1][i];
+  if (v <= rock[0][i] + 2 || v >= rock[1][i]) return false;
+  // The upper part of the rock is height, not ground: a peak points up, and one walks behind it (and is seen through
+  // it there). Only the lower 55 % of each column stands on the ground and blocks, and all of it from where one
+  // would be drawn in front of the picture (its place in the depth order is site.y).
+  return v > rock[0][i] + (rock[1][i] - rock[0][i]) * 0.45 || y > site.y - 12;
 }
 export function rockAt(x, y) {
   if (!rockGrid) {

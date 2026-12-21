@@ -42,6 +42,8 @@ Decisions that are easy to undo by mistake:
   and later the loose stones laid on every circle (`footSlab()` in `render/ridgeDepth.js`), was a wall between two faces of
   a run that goes north, where one saw the way through. Asked for three times: where ground shows between two pictures, one
   walks through. Where two wide faces meet, the rock painted between them blocks as a circle of its own (`peakJoints`).
+  Of that rock only the lower 55 % of each column blocks (and all of it in front of the face's place in the depth
+  order): a peak points up, and one walks behind it, asked for at a tall green spire.
   The plan of which picture stands where is made for blocking after the regions' borders are final (`planFaces()`,
   called after `enableBorders()` in `world/passes.js`): made before, the feet near a border blocked by the outline of
   another picture than the one drawn (east of Rimeglass, an invisible wall on the stones). The stones are drawn only in

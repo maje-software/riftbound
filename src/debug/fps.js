@@ -104,9 +104,10 @@ function report(now) {
     (s.longTasks ? ` · long tasks ${s.longTasks} (${s.longMs.toFixed(0)} ms)` : '') +
     mem;
   const counts = extra ? extra() : null;
+  // debug.laps lists every part, down to a thousandth of a millisecond, instead of those over 0.05 ms.
   const top = laps
-    .filter(([, v]) => v >= 0.05)
-    .map(([k, v]) => `${k} ${v.toFixed(2)}`)
+    .filter(([, v]) => v >= (debugOn.laps ? 0.001 : 0.05))
+    .map(([k, v]) => `${k} ${v.toFixed(debugOn.laps ? 3 : 2)}`)
     .join(' · ');
   (fps < 58 ? dwarn : dlog)('fps', head + '\n   per frame (ms): ' + top + (counts ? '\n   ' + JSON.stringify(counts) : ''));
   sec = fresh();
@@ -118,6 +119,9 @@ export function setupFpsDebug() {
     ping = new MessageChannel();
     ping.port1.onmessage = pageDone;
   }
+  channel('laps', 'With debug.fps: list every part of the frame down to 0.001 ms, not only those over 0.05 ms', {
+    temporary: true,
+  });
   channel('fps', 'Frame rate each second, where frame time goes, slow frames and spikes over 40 ms', {
     on() {
       sec = null;

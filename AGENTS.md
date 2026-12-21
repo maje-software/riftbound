@@ -263,6 +263,7 @@ Decisions that are easy to undo by mistake:
 **Debug channels** (finding what is slow or wrong): in the DevTools console `debug.help` lists them, `debug.fps` / `debug.packets` toggle one
 (remembered over reloads), `debug.off()` stops all. `debug.fps` logs each second the frame rate and the milliseconds per part of the frame;
 the parts are `lap('name')` calls (`core/loop.js`, `render/scene.js`): add a lap after any work you want to see measured.
+Parts under 0.05 ms are left out of that line; `debug.laps` (not remembered over a reload) lists them all, down to 0.001 ms.
 The GPU draws after our code returns, so slow frames with little "our work" need `debug.canvas`: draw calls per frame per canvas,
 and how many use shadowBlur or a filter (both costly), image pixels copied and pixel reads; also the strokes that Firefox
 paints with the processor (dashed, with a gradient or pattern, or under an uneven scale) and, in Firefox, still canvases drawn

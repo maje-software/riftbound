@@ -676,7 +676,13 @@ export function buildRelief(keep, clear, wall, alone = []) {
       }
     }
   }
-  // Which picture stands on each foot, and the rock between two wide faces (the same plan and joints as the renderer's).
+  peaks.sort((a, b) => a.y - b.y);
+}
+// Which picture stands on each foot, and the rock between two wide faces (the same plan and joints as the renderer's).
+// Called once the regions' borders are their final, winding ones (enableBorders(), world/passes.js): a face's rock goes
+// by its region, and planned over the straight borders of world building, the feet near a border blocked by the
+// outline of another picture than the one drawn there (east of Rimeglass: ice horns' rock under mossy spires).
+export function planFaces(wall) {
   faceOf.clear();
   peakJoints.length = 0;
   for (const site of planRanges(peakRuns)) for (const foot of site.feet) faceOf.set(foot, site);
@@ -692,5 +698,5 @@ export function buildRelief(keep, clear, wall, alone = []) {
       peakJoints.push(joint);
       wall({ x: joint.x - 2, y: joint.y, x2: joint.x + 2, y2: joint.y, r: joint.r });
     }
-  peaks.sort((a, b) => a.y - b.y);
+  rockGrid = null;
 }

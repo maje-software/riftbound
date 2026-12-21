@@ -19,7 +19,7 @@ import { strongholds } from './strongholds.js';
 import { BANNERS, HOLD_R } from './front.js';
 import { bridges } from './rivers.js';
 import { arena, respawnPoint, cows, traders, npcs, enemies, trees } from './map.js';
-import { atSea, buildRelief, belfryGate, districts, onPeak } from './relief.js';
+import { atSea, buildRelief, belfryGate, districts, onPeak, planFaces } from './relief.js';
 import { warrenGate } from './warren.js';
 import { enableBorders } from './regions.js';
 import { startingBloodAltar, sealSite, mountainSolids } from './map.js';
@@ -102,6 +102,7 @@ export function setupPasses() {
     mountainSolids,
   );
   enableBorders();
+  planFaces(addWall);
   // The mountains came last: no tree may grow out of one (only its trunk was solid, so they were placed on the slopes).
   const onSlope = new Set();
   for (let i = trees.length - 1; i >= 0; i--)

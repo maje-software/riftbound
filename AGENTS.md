@@ -42,6 +42,10 @@ Decisions that are easy to undo by mistake:
   and later the loose stones laid on every circle (`footSlab()` in `render/ridgeDepth.js`), was a wall between two faces of
   a run that goes north, where one saw the way through. Asked for three times: where ground shows between two pictures, one
   walks through. Where two wide faces meet, the rock painted between them blocks as a circle of its own (`peakJoints`).
+  The plan of which picture stands where is made for blocking after the regions' borders are final (`planFaces()`,
+  called after `enableBorders()` in `world/passes.js`): made before, the feet near a border blocked by the outline of
+  another picture than the one drawn (east of Rimeglass, an invisible wall on the stones). The stones are drawn only in
+  front of the picture's crest (`crest()` in `render/ridgeDepth.js`): behind a low or slanting face they lay in plain sight.
   Mount Hoarfrost's bands follow the outline of its picture (`HOARFROST` in `world/map.js`). `debug.walls` fills what
   really blocks over the pictures. Cover asks the same rock (`rockAt()`, used by `obstructed()` in `combat/altitude.js`),
   at any height: shots break on it.

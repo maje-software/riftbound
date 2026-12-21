@@ -7,6 +7,7 @@ import { paintFace, scree, stoneTones } from './ridgeArt.js';
 import { terrainZ } from '../world/elevation.js';
 import { landZ } from '../world/landforms.js';
 import { enemies } from '../world/map.js';
+import { FACE_ROCK } from '../world/ridgeProfiles.js';
 import { shelfZ } from '../world/scarps.js';
 
 let buffer;
@@ -200,6 +201,19 @@ function findJoint(g, site, x, y, width, height, windows) {
   }
   return s ? (s.restore(), s.canvas) : g;
 }
+// How far up the screen the rock of a face's picture reaches at x, a little lowered so that what ends there is tucked
+// behind the rock; `none` where no picture stands (beside the face, or between two of its spires).
+function crest(site, x, none) {
+  const rock = FACE_ROCK[site.face];
+  if (!rock) return none;
+  const n = rock[0].length,
+    i = Math.floor((((x - site.x) / site.w) * (site.flip ? -1 : 1) + 0.5) * n);
+  if (i < 0 || i >= n || rock[0][i] >= rock[1][i]) return none;
+  // The lowest of three neighbouring columns: the outline is coarse, and no stone may show over the rock.
+  const top = Math.max(rock[0][i], rock[0][Math.max(0, i - 1)], rock[0][Math.min(n - 1, i + 1)]);
+  site.lift ??= shelfZ(site.x, site.y, landZ(site.x, site.y));
+  return site.y + site.toe + site.slope * (x - site.x) + ((Math.min(top + 6, 96) - 100) / 100) * site.h - site.lift;
+}
 export function drawLedges(g, site, offset, windows) {
   for (let i of site.ledges) {
     let a = i.x,
@@ -214,7 +228,16 @@ export function drawLedges(g, site, offset, windows) {
         half = (i.r * resolution) / SLAB,
         d = a - half,
         f = o - s - half;
+      // Only in front of the picture's crest: behind a low or slanting face the stones lay in plain sight on the
+      // ground beyond it, and the mountain looked as if it had slid off its bed.
+      g.save();
+      g.beginPath();
+      g.moveTo(d, f + half * 2);
+      g.lineTo(d + half * 2, f + half * 2);
+      for (let x = d + half * 2; x >= d - 15; x -= 16) g.lineTo(x, crest(site, x, f));
+      g.clip();
       g.drawImage(slab, d, f, half * 2, half * 2); // nobody stands on it, so it needs no window
+      g.restore();
       continue;
     }
     let l = i.r * 1.2,

@@ -13,6 +13,7 @@ import { setupCanvasDebug } from './debug/canvas.js';
 import { setupDebugConsole } from './debug/console.js';
 import { setupExperiments } from './debug/experiments.js';
 import { setupPositionDebug } from './debug/position.js';
+import { setupWallsDebug } from './debug/walls.js';
 import { setupFpsDebug } from './debug/fps.js';
 import { setupPacketDebug } from './debug/packets.js';
 import { setupTestHook } from './debug/testHook.js';
@@ -66,6 +67,7 @@ setupPacketDebug();
 setupCanvasDebug();
 setupExperiments();
 setupPositionDebug();
+setupWallsDebug();
 // The order matters: later steps read what earlier steps built (and draw from the same random streams).
 setupLandscape();
 // Let the browser paint the title before the next batch of synchronous world building.

@@ -36,6 +36,7 @@ import { tideScene } from '../encounters/tide.draw.js';
 import { details } from './field.js';
 import { lap } from '../debug/fps.js';
 import { debugOn } from '../debug/console.js';
+import { drawWalls } from '../debug/walls.js';
 import { drawBelfry } from '../encounters/belfry.draw.js';
 import { drawWarren } from '../encounters/warren.draw.js';
 import { warrenGate } from '../world/warren.js';
@@ -371,6 +372,7 @@ function scene() {
   lap('draw.wildlife');
   if (!debugOn.noweather) drawAmbience();
   drawDanger();
+  drawWalls();
   lap('draw.ambience');
   ctx.restore();
   if (!debugOn.noweather) {

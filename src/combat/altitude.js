@@ -4,6 +4,7 @@ import {liftOf} from '../world/air.js';
 import { pocketAt } from '../core/constants.js';
 import { layerOf } from '../world/layers.js';
 import { onSpine } from '../world/gloam.js';
+import { rockAt } from '../world/relief.js';
 import { contains, inTrialBounds, surfaceAt, surfaceZ, surfaces, walls, terrainZ } from '../world/elevation.js';
 
 const deck = surfaces.find((s) => s.kind === 'bridge');
@@ -25,7 +26,9 @@ export function spaceDistance(a, b) {
 function obstructed(x, y, ray) {
   if (!inTrialBounds(x, y)){
     const z=terrainZ(x,y);
-    if (z>ray || onSpine(x,y,0))return true;
+    // A mountain is cover at any height: the Gloamspine, the feet of the other ranges and Mount Hoarfrost (shots flew
+    // through the last two, which were only walls for walking).
+    if (z>ray || onSpine(x,y,0) || rockAt(x,y))return true;
     const span=spanAt(x,y);
     if(!span)return false;
     const top=z+riseAt(span,x);

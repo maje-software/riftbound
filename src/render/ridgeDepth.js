@@ -3,7 +3,7 @@ import { heightOf } from '../combat/altitude.js';
 import { hash2 } from '../core/math.js';
 import { slots } from '../core/state.js';
 import { H, W, cam, liveCanvas, stillCanvas } from './canvas.js';
-import { paintFace } from './ridgeArt.js';
+import { paintFace, scree, stoneTones } from './ridgeArt.js';
 import { terrainZ } from '../world/elevation.js';
 import { landZ } from '../world/landforms.js';
 import { enemies } from '../world/map.js';
@@ -98,6 +98,55 @@ function blendMask(face, variation) {
     r
   );
 }
+// What blocks under a range is a circle at every foot (world/relief.js), and a face covers only part of the circles it
+// stands on: beside a narrow peak, and between two faces of a run that goes north, bare ground was a wall, and looked
+// like a way through. Every foot now lies on rock of its own: a field of boulders in the face's stone, as large as the
+// circle. Where it shows, there is no way; where the ground shows, there is.
+const SLAB = 116; // the circle's radius in the slab's picture, which is 320 across
+function footSlab(face, variation) {
+  let key = face + variation + 'slab';
+  if (blends.has(key)) return blends.get(key);
+  let canvas = stillCanvas(320, 320),
+    g = canvas.getContext(`2d`),
+    // The grey-green rock of the Drowned Hollow has no stones of its own colour in the faces' palette.
+    [light, shade] = [`fen`, `tor`, `needle`].includes(face) ? [`#8fa39c`, `#2b3a3c`] : stoneTones(face),
+    seed = face.length * 7 + face.charCodeAt(0) + variation * 31,
+    turn = hash2(seed, 3) * 6.283;
+  // Its outline never falls far inside the circle (bare ground there would be a wall again) and bulges out of it a little.
+  const edge = (a) => SLAB * (1.05 + 0.05 * Math.sin(3 * a + turn) + 0.035 * Math.sin(7 * a + turn * 2.3));
+  g.translate(resolution, resolution);
+  const bed = (grow, colour) => {
+    g.fillStyle = colour;
+    g.beginPath();
+    for (let k = 0; k < 48; k++) {
+      let a = (k / 48) * 6.283,
+        q = edge(a) * (grow + 0.035 * (hash2(k, seed) - 0.5));
+      g.lineTo(Math.cos(a) * q, Math.sin(a) * q);
+    }
+    g.closePath();
+    g.fill();
+  };
+  // The bed under the stones: their shaded colour, a little lighter (snow lies between the stones of the cold faces).
+  const tint = (k) => Math.round(parseInt(shade.slice(k, k + 2), 16) * 0.74 + parseInt(light.slice(k, k + 2), 16) * 0.26);
+  bed(1.05, `#0f0a1c30`); // its shade on the ground around it
+  bed(1, `rgb(${tint(1)},${tint(3)},${tint(5)})`);
+  // A field of boulders on it, the far ones first: the same stones that lie along the foot of every face.
+  const stones = [];
+  for (let row = 0, v = -152; v <= 152; v += 13, row++)
+    for (let u = -152 + (row % 2) * 9; u <= 152; u += 18) {
+      let x = u + (hash2(u + seed, v) - 0.5) * 17,
+        y = v + (hash2(u, v + seed) - 0.5) * 12,
+        d = Math.hypot(x, y),
+        limit = edge(Math.atan2(y, x)),
+        size = 5 + 15 * hash2(u + 5, v + seed) ** 2.4;
+      if (d > limit + 9 - size * 0.5 || d + size > 157) continue;
+      stones.push([x, y, size, hash2(u + seed, v + 9)]);
+    }
+  stones.sort((a, b) => a[1] - b[1]);
+  for (let [x, y, size, tilt] of stones) scree(g, x, y + size * 0.4, size, light, shade, tilt);
+  blends.set(key, canvas);
+  return canvas;
+}
 export function groupJoints(runs, faces) {
   let n = new Map();
   for (let e of faces) {
@@ -109,7 +158,7 @@ export function groupJoints(runs, faces) {
     for (let r of t) {
       let t = n.get(r),
         i = r.seed < 0.5 ? 0 : 1;
-      t.ledges.push({ x: r.x, y: r.y, r: r.r, side: i });
+      t.ledges.push({ x: r.x, y: r.y, r: r.r, side: i, foot: true });
       if (e) {
         let a = r.x - e.x,
           o = r.y - e.y,
@@ -158,8 +207,17 @@ export function drawLedges(g, site, offset, windows) {
     let a = i.x,
       o = i.y,
       s = offset ? 0 : shelfZ(a, o, landZ(a, o)),
-      c = i.r * 1.23,
-      l = i.r * 1.2,
+      c = i.r * 1.23;
+    // On the ground a foot lies on its slab (above the clouds only the soft transition is drawn).
+    if (i.foot && !offset) {
+      let slab = footSlab(site.face, i.side),
+        half = (i.r * resolution) / SLAB,
+        d = a - half,
+        f = o - s - half;
+      g.drawImage(slab, d, f, half * 2, half * 2); // nobody stands on it, so it needs no window
+      continue;
+    }
+    let l = i.r * 1.2,
       u = blendMask(site.face, i.side),
       d = a - c,
       f = o + offset - s - l,

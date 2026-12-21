@@ -72,7 +72,15 @@ function feather(g, x, y, rx, ry, colour) {
   g.fillRect(-1, -1, 2, 2);
   g.restore();
 }
-function scree(g, x, y, size, light, shade, tilt) {
+// The lit and the shaded side of the loose stones of a face: its scree, and the rock under its feet (ridgeDepth.js).
+export function stoneTones(face) {
+  if ([`frost`, `tarn`, `rime`].includes(face)) return [`#b272ad`, `#3b194e`];
+  if (snow.has(face)) return [`#e3f3ff`, `#526981`];
+  if ([`cone`, `fire`, `butte`, `mesa`].includes(face)) return [`#ba7556`, `#643e3a`];
+  if ([`pine`, `bluff`, `moss`, `karst`].includes(face)) return [`#989988`, `#363e3d`];
+  return [`#857696`, `#271d39`];
+}
+export function scree(g, x, y, size, light, shade, tilt) {
   g.save();
   g.translate(x, y);
   g.scale(size, size * (0.6 + 0.44 * tilt));
@@ -102,10 +110,7 @@ function bake(image, face, x = 0, y = 0, width = image.naturalWidth, height = im
     c = s.getContext(`2d`),
     l = snow.has(face),
     u = [`frost`, `tarn`, `rime`].includes(face),
-    d = [`cone`, `fire`, `butte`, `mesa`].includes(face),
-    f = [`pine`, `bluff`, `moss`, `karst`].includes(face),
-    p = u ? `#b272ad` : l ? `#e3f3ff` : d ? `#ba7556` : f ? `#989988` : `#857696`,
-    m = u ? `#3b194e` : l ? `#526981` : d ? `#643e3a` : f ? `#363e3d` : `#271d39`,
+    [p, m] = stoneTones(face),
     h = Math.min(1, width / 1150);
   c.translate(pad, pad);
   for (let e = 4; e < 156; e += 3)
@@ -182,6 +187,38 @@ export function prepareRanges() {
 }
 export function hasFace(face) {
   return plates.has(face);
+}
+// How much of a face's picture stands at a point of it, 0 to 1 and soft along its outline: u across from its left edge,
+// v down from its top. Read once from the small silhouette that also casts the face's shadow.
+const covers = new Map();
+export function faceCover(face, u, v) {
+  let cover = covers.get(face);
+  if (!cover) {
+    const { mask } = plates.get(face),
+      { width: w, height: h } = mask,
+      alpha = mask.getContext(`2d`).getImageData(0, 0, w, h).data,
+      data = new Float32Array(w * h);
+    for (let j = 0; j < h; j++)
+      for (let i = 0; i < w; i++) {
+        let sum = 0;
+        for (let b = -1; b <= 1; b++)
+          for (let a = -2; a <= 2; a++) {
+            const x = i + a,
+              y = j + b;
+            if (x >= 0 && y >= 0 && x < w && y < h) sum += alpha[(y * w + x) * 4 + 3];
+          }
+        data[j * w + i] = sum / (15 * 255);
+      }
+    covers.set(face, (cover = { w, h, data }));
+  }
+  const x = u * cover.w - 0.5,
+    y = v * cover.h - 0.5,
+    i = Math.floor(x),
+    j = Math.floor(y),
+    at = (a, b) => (a < 0 || b < 0 || a >= cover.w || b >= cover.h ? 0 : cover.data[b * cover.w + a]),
+    fx = x - i,
+    fy = y - j;
+  return (at(i, j) * (1 - fx) + at(i + 1, j) * fx) * (1 - fy) + (at(i, j + 1) * (1 - fx) + at(i + 1, j + 1) * fx) * fy;
 }
 
 export function ridgeShadow(g, site, z, dx, dy) {

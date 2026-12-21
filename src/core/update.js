@@ -4,6 +4,7 @@ import { auraStep, tickPulses } from '../enemies/auras.js';
 import { tendDrops } from '../items/field.js';
 import { tickTalentPause } from '../player/talents.js';
 import { tickDay } from '../world/day.js';
+import { tickSnowstorm } from '../world/snowstorm.js';
 import { tickScenery } from '../world/breakables.js';
 import { syncSupport } from '../world/elevation.js';
 import { releaseArrow } from '../player/abilities/ranger.js';
@@ -83,6 +84,7 @@ export function update(dt) {
     if (slots.some((s) => Math.abs(s.avatar.x - cow.x) < RESTS)) asPlayer(nearestAlive(cow), () => updateCow(cow, dt));
   if (!state.started || state.won) return;
   tickDay(dt);
+  tickSnowstorm(dt);
   tickScenery();
   for (const s of alivePlayers()) asPlayer(s, () => tickPlayerTimers(dt));
   for (const f of fights()) {

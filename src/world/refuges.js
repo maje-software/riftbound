@@ -6,6 +6,7 @@ import { campfire } from './emberwatch.js';
 import { inCity, CITY } from './city.js';
 import { harbourGround } from './harbours.js';
 import { strongholds, strongholdAt } from './strongholds.js';
+import { outlines } from './wards.js';
 import { port, dock } from './tide.js';
 import { enemies } from './map.js';
 import { collides } from './collision.js';
@@ -26,6 +27,9 @@ const military = (e) =>
 function radius(a, r) {
   return { x: a.x, y: a.y, r };
 }
+// How far a city's walls reach from its plaza. Lumenfall runs 3,075 east: with a fixed 2,450 its eastern end was no
+// refuge, and night hunters appeared inside the walls there.
+const wallReach = (side) => Math.ceil(Math.max(...outlines[side].map(([x, y]) => Math.hypot(x, y))));
 export function refugeAt(x, y, pad = 0) {
   const local = grid.get(key(x, y));
   if (local)
@@ -51,7 +55,7 @@ export function setupRefuges() {
   grid.clear();
   const hubs = [
     { ...radius(CITY, 2450), inside: inCity },
-    ...strongholds.map((p) => ({ ...radius(p, 2450), inside: strongholdAt })),
+    ...strongholds.map((p) => ({ ...radius(p, Math.max(2450, wallReach(p.side))), inside: strongholdAt })),
     ...[dock, port].map((p) => ({ ...radius(p, 1900), inside: harbourGround })),
     radius(campfire, 340),
     ...camps.map((c) => radius(c.fire, 330)),

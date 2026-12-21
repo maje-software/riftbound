@@ -573,13 +573,47 @@ export function onPeak(x, y, pad = 0) {
     }
   return false;
 }
-export function buildRelief(keep, clear, wall) {
+// ---- Rock that stops shots, spells and reach (combat/altitude.js). The walls of the mountains only stopped walking, so an
+// arrow flew through a range: these are the same solid feet (the circles that buildRelief() turns into walls) and the
+// boxes of the mountains that stand alone (Mount Hoarfrost, handed over by world/passes.js).
+const ROCK_CELL = 256;
+let rockGrid = null; // cell -> feet that reach into it (built on first use, after buildRelief)
+let massifs = [],
+  massifBounds = null;
+export function rockAt(x, y) {
+  if (!rockGrid) {
+    rockGrid = new Map();
+    for (const p of peaks)
+      for (let cx = Math.floor((p.x - p.r) / ROCK_CELL); cx <= Math.floor((p.x + p.r) / ROCK_CELL); cx++)
+        for (let cy = Math.floor((p.y - p.r) / ROCK_CELL); cy <= Math.floor((p.y + p.r) / ROCK_CELL); cy++) {
+          const k = cx * 4096 + cy;
+          if (!rockGrid.has(k)) rockGrid.set(k, []);
+          rockGrid.get(k).push(p);
+        }
+  }
+  const near = rockGrid.get(Math.floor(x / ROCK_CELL) * 4096 + Math.floor(y / ROCK_CELL));
+  if (near) for (const p of near) if ((x - p.x) ** 2 + (y - p.y) ** 2 < p.r * p.r) return true;
+  const m = massifBounds;
+  if (m && x > m.x && x < m.x2 && y > m.y && y < m.y2)
+    for (const b of massifs) if (x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) return true;
+  return false;
+}
+export function buildRelief(keep, clear, wall, alone = []) {
   skybreakReady = false;
   peakRuns.length = peaks.length = edges.length = coastline.length = 0;
   buildIsles();
   // What stands on an isle needs no protection from the sea: the isle is dry land wherever the coast runs.
   keep = keep.filter((o) => o.coast === false || !onIsle(o.x, o.y));
-  peakGrid = null;
+  peakGrid = rockGrid = null;
+  massifs = alone;
+  massifBounds = alone.length
+    ? {
+        x: Math.min(...alone.map((b) => b.x)),
+        y: Math.min(...alone.map((b) => b.y)),
+        x2: Math.max(...alone.map((b) => b.x + b.w)),
+        y2: Math.max(...alone.map((b) => b.y + b.h)),
+      }
+    : null;
   buildShore(keep, edges, coastline);
   for (const [idx, line] of mountains.entries()) {
     let run;

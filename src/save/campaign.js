@@ -2,6 +2,7 @@
 import { returnSpoils } from '../items/field.js';
 import { restoreRoutes, saveRoutes } from '../world/prosperity.js';
 import { readDay, writeDay } from '../world/day.js';
+import { readSnowstorm, writeSnowstorm } from '../world/snowstorm.js';
 import { sceneryData, restoreScenery } from '../world/breakables.js';
 import { validStyle } from '../player/appearance.js';
 import { meltOldWallet } from '../items/loot.js';
@@ -26,6 +27,7 @@ export let arrival = '';
 export function campaignData() {
   return {
     sun: writeDay(),
+    snow: writeSnowstorm(),
     supplies: saveRoutes(),
     atlas: atlasData(),
     scenery: sceneryData(state.time),
@@ -139,6 +141,7 @@ export function restoreSavedCampaign() {
     state.expansionItemId = d.expansionItemId || 0;
     // Trees have new locations and ids. Never transfer an old fire to an unrelated grove.
     readDay(d.sun);
+    readSnowstorm(d.snow);
     restoreRoutes(d.supplies);
     if (d.geography === 2) restoreScenery(d.scenery, state.time);
     renderBag();

@@ -2,6 +2,7 @@
 import { scenery } from '../world/breakables.js';
 import { spawnHazard } from '../combat/hazards.js';
 import { pocketAt } from '../core/constants.js';
+import { burst } from '../core/events.js';
 import { canReach, groundPoint, heightOf, spaceDistance, traceShot } from '../combat/altitude.js';
 import { ownerOf } from '../core/party.js';
 import { asPlayer, curSlot, frostNovaFx, mouseWorld, player, projectiles } from '../core/state.js';
@@ -141,7 +142,10 @@ export function shoot(angle, speed, extra, cursor = mouseWorld) {
     ...extra,
   });
   // The first eighteen units of a shot must also clear railings, walls and cliff faces.
-  if (traceShot(shot, player.x, player.y, z)) return;
+  if (traceShot(shot, player.x, player.y, z)) {
+    burst(shot.x, shot.y - 22, shot.fire ? '#ffb46e' : '#dfe7f3', 5); // it broke on the rock in front of the bow
+    return;
+  }
   const reachXY = reach + shot.life * speed;
   const distance = cursor.known ? Math.min(reachXY, Math.hypot(cursor.x - player.x, cursor.y - player.y)) : reachXY;
   if (distance > reach + 1) {

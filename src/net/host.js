@@ -7,6 +7,7 @@ import {fragileGap} from '../world/faults.js';
 import {upper} from '../world/spans.js';
 import { FALL_TIME, JUMP_TIME } from '../world/air.js';
 import { writeDay } from '../world/day.js';
+import { sendSnowstorm } from '../world/snowstorm.js';
 import { hostHall } from './seat.js';
 import { enterVisitor, flushVisitors, guestRoster, saveVisitor } from '../save/visitors.js';
 import { sceneryRevision, sceneryData } from '../world/breakables.js';
@@ -304,6 +305,8 @@ function buildSnapshot(g, events) {
     ga = g.avatar,
     near = (o) => Math.abs(o.x - ga.x) < 1500 && Math.abs(o.y - ga.y) < 1100;
   const msg = { k: 'snap', sun: writeDay(), t: +state.time.toFixed(3), st: state.started, won: state.won, rr: state.ritualRetryAt };
+  const snow = sendSnowstorm(); // only while a snowstorm blows in the Pale Exile
+  if (snow) msg.sw = snow;
   msg.pl = slots.map((s) => {
     const own = s === g,
       p = { id: s.id },

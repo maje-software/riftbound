@@ -57,6 +57,7 @@ export function lightsForView(coast = false) {
     y = cam.y + H * 0.5;
   low = renderQuality < 0.8 || zoom < 0.71;
   bloomsLeft = low ? 26 : 92;
+  homesLeft = 96;
   lamps.length = 0;
   treeFlames.length = 0;
   places.length = 0;
@@ -234,23 +235,62 @@ function hearth(x, y, s = 1) {
   pool(x, y - 11, 83 * s, 84 * s, '#ff9b32', 0.39 * bloom * f);
   pool(x, y - 13, 28 * s, 36 * s, '#ffcc65', 0.34 * bloom);
 }
+// The light of a building's two windows is one picture, and what they spill on the ground a second one: two draws for a
+// building, where six pools were needed. The pools share one budget for the frame (bloomsLeft), and with a dozen
+// buildings in view the later ones of a city stayed dark (all but four with the camera drawn back in flight). Buildings
+// have an allowance of their own now, which no view of a city uses up.
+const GLOW = 250, // sprite pixels for one building width
+  glows = new Map();
+function homeGlow(rune, spill) {
+  const key = 'home' + (rune ? 1 : 0) + (spill ? 1 : 0);
+  if (glows.has(key)) return glows.get(key);
+  const sides = rune ? [-0.302, 0.174] : [-0.257, 0.257],
+    rx = spill ? 0.36 : 0.26,
+    ry = spill ? 0.13 : 0.21,
+    left = sides[0] - rx,
+    w = Math.ceil((sides[1] + rx - left) * GLOW),
+    h = Math.ceil(ry * 2 * GLOW);
+  const image = sprite(
+    key,
+    (c) => {
+      c.globalCompositeOperation = 'lighter';
+      const spot = (x, a, b, colour, alpha) => {
+        c.globalAlpha = alpha;
+        c.drawImage(spotTexture(colour), (x - left - a) * GLOW, (ry - b) * GLOW, a * 2 * GLOW, b * 2 * GLOW);
+      };
+      for (const x of sides) {
+        if (spill) spot(x, rx, ry, '#ff9944', 1);
+        else {
+          spot(x, 0.26, 0.21, '#ffac46', 0.43);
+          spot(x, 0.097, 0.13, '#ffe9ad', 0.52);
+        }
+      }
+    },
+    w,
+    h,
+  );
+  const glow = { image, left, top: -ry, w: w / GLOW, h: h / GLOW };
+  glows.set(key, glow);
+  return glow;
+}
+let homesLeft = 0;
 function lightHomes(group, cottage) {
   for (const b of group) {
     if (!visible(b, b.w + b.h)) continue;
+    if (!cottage && (b.kind === 'stall' || b.kind === 'market' || b.kind === 'windmill')) continue;
+    if (homesLeft-- <= 0) return;
     const x = b.x,
       y = b.y - terrainZ(b.x, b.y),
-      w = b.w,
-      h = b.h;
-    if (!cottage && (b.kind === 'stall' || b.kind === 'market' || b.kind === 'windmill')) continue;
+      w = b.w;
     const rune = cottage || b.kind === 'house' || b.kind === 'inn';
     const f = (0.91 + 0.05 * Math.sin(state.time * 3.5 + y)) * (0.25 + night * 0.75);
-    for (const s of [-1, 1]) {
-      const px = x + w * (rune ? (s < 0 ? -0.302 : 0.174) : s * 0.257);
-      const py = y - h * (rune ? 0.26 : 0.2);
-      pool(px, py, w * 0.26, w * 0.21, '#ffac46', 0.43 * f);
-      pool(px, py, w * 0.097, w * 0.13, '#ffe9ad', 0.52 * f);
-      if (night > 0.1) pool(px + 4, y + 7, w * 0.36, w * 0.13, '#ff9944', night * 0.32 * f);
-    }
+    const panes = homeGlow(rune, false);
+    g.globalAlpha = Math.min(1, f);
+    g.drawImage(panes.image, x + panes.left * w, y - b.h * (rune ? 0.26 : 0.2) + panes.top * w, panes.w * w, panes.h * w);
+    if (night <= 0.1) continue;
+    const spill = homeGlow(rune, true);
+    g.globalAlpha = Math.min(1, night * 0.32 * f);
+    g.drawImage(spill.image, x + 4 + spill.left * w, y + 7 + spill.top * w, spill.w * w, spill.h * w);
   }
 }
 function localSources(coast) {

@@ -1,7 +1,7 @@
 // What makes each zone feel alive, drawn over the world in some parts of it: shadows that creep through the air of the
 // Shadow Wastes, mist banks in the Drowned Hollow, spore-jellies over the Mycelium, stone shards that float over the
 // Shattered Meridian, flame jets in the Cinder Sea, ghost-lights marching in the Deathless March, butterflies on the plains,
-// and the aurora over the Pale Exile at night; in the Southern Reaches fireflies in Thornglade, cinders rising in Ashfall
+// and the aurora over the Pale Exile at night (switched off for now: `PALE_AURORA`); in the Southern Reaches fireflies in Thornglade, cinders rising in Ashfall
 // Vale, wisps over Cairnmoor at dusk, leaves falling on the Crooked Claw and gulls wheeling over Gullrest Isle. Looks only: nothing here touches the game. Positions follow from the time
 // and a hash of the map cell, so nothing is stored and every player sees the same.
 import { hash2 } from '../core/math.js';
@@ -11,6 +11,7 @@ import { glow } from './landscape.js';
 import { daylight } from './weather.js';
 import { pocketAt } from '../core/constants.js';
 import { onGround } from '../world/layers.js';
+import { refugeAt } from '../world/refuges.js';
 import { regionAt, regionWeights } from '../world/regions.js';
 import { atSea, onPeak } from '../world/relief.js';
 import { inWater } from '../world/rivers.js';
@@ -70,6 +71,7 @@ export function drawAmbience() {
 }
 
 // ---- Shadow Wastes: a shadow that creeps through the air, trailing tendrils, two eyes in it, leaning toward the living.
+const KEEP_OUT = 110; // how far its middle stays from where people live (world/refuges.js)
 function creeper(bx, by, t, seed) {
   const s = t * (0.05 + seed * 0.04) + seed * 40;
   let x = bx + Math.sin(s) * 320 + Math.sin(s * 2.3) * 90,
@@ -82,6 +84,26 @@ function creeper(bx, by, t, seed) {
     const pull = Math.min(140, (520 - d) * 0.35);
     x += (dx / d) * pull;
     y += (dy / d) * pull;
+  }
+  // No shadow enters a city, a town or a camp (they drifted through the streets of Lumenfall): one whose haunt lies
+  // inside is not there at all, and one that would drift in over the wall waits outside it instead, looking in.
+  if (refugeAt(x, y, KEEP_OUT)) {
+    let ox = bx,
+      oy = by - 70;
+    if (refugeAt(ox, oy, KEEP_OUT)) return;
+    for (let k = 0; k < 6; k++) {
+      const mx = (ox + x) / 2,
+        my = (oy + y) / 2;
+      if (refugeAt(mx, my, KEEP_OUT)) {
+        x = mx;
+        y = my;
+      } else {
+        ox = mx;
+        oy = my;
+      }
+    }
+    x = ox;
+    y = oy;
   }
   if (x < cam.x - 260 || x > cam.x + W + 260 || y < cam.y - 260 || y > cam.y + H + 260) return;
   const size = 0.8 + seed * 0.7,
@@ -406,16 +428,21 @@ function gull(bx, by, t, seed) {
   ctx.globalAlpha = 1;
 }
 
+// The Pale Exile's aurora (its green and violet curtains, and the stars with them) is switched off for now, on request:
+// set this to true to have it back. The red one over the Crimson-Frost Abyss is not touched by it.
+const PALE_AURORA = false;
 // Long rippling curtains fade both vertically and horizontally. Their knots follow the wind over the world.
 export function drawAurora() {
   if (pocketAt(player.x, player.y) || !onGround(player)) return;
   const dark = 1 - daylight();
   if (dark <= 0.15) return;
-  const weights = regionWeights(cam.x + 0.5 * W, cam.y + 0.5 * H);
-  if (weights[4] + weights[2] < 0.03) return;
+  const weights = regionWeights(cam.x + 0.5 * W, cam.y + 0.5 * H),
+    pale = PALE_AURORA ? weights[4] : 0,
+    abyss = weights[2];
+  if (pale + abyss < 0.03) return;
   const t = state.time,
-    strength = Math.min(1, (dark - 0.15) / 0.78) * (weights[4] + weights[2]);
-  const colors = weights[4] > weights[2] ? ['#68fabd', '#9c88ff'] : ['#ee478b', '#e887ff'];
+    strength = Math.min(1, (dark - 0.15) / 0.78) * (pale + abyss);
+  const colors = pale > abyss ? ['#68fabd', '#9c88ff'] : ['#ee478b', '#e887ff'];
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   const n = Math.ceil(W / 18);

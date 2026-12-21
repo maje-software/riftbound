@@ -33,6 +33,24 @@ Decisions that are easy to undo by mistake:
 - Forests were thinned several times on request (`TREE_DENSITY`); don't add trees without being asked.
 - **Roadside stops come half as often as at first**, on request (`reset()` in `encounters/roadwatch.js`: the road stays
   empty for 250 s by day and 186 s at night). With 35 and 18 s Ada's cart was back almost as soon as it had left.
+- **What blocks on a mountain is rock one can see, and a mountain stops shots.** A range blocks with one circle per foot
+  (`buildRelief()` in `world/relief.js`), and its pictures are plates over several feet: bare ground was a wall wherever a
+  plate did not reach its circles (448 of the 1,405 feet had more than a tenth of theirs bare). Every foot now lies on a
+  field of boulders as large as its circle (`footSlab()` in `render/ridgeDepth.js`), and Mount Hoarfrost's bands follow the
+  outline of its picture (`HOARFROST` in `world/map.js`). `debug.walls` draws the real walls over the pictures. Cover asks
+  the same rock (`rockAt()`, used by `obstructed()` in `combat/altitude.js`), at any height: shots break on it.
+- **Whoever is behind a mountain is seen through it**: the ranges and the Gloamspine by `maskedFace()` in
+  `render/ridgeDepth.js`, Mount Hoarfrost (painted on the ground, so a flying hero hung in front of it) by `windows()`
+  in `render/mountain.js`.
+- **A building's lit windows have an allowance of their own** (`homesLeft` in `render/sunlight.js`, two draws a building).
+  They shared the 92 pools of light with everything else, 26 when zoomed out or in flight, and came last: most of
+  Lumenfall and Highcrown stood dark as soon as one flew up.
+- **The Pale Exile's aurora is switched off for now**, on request (`PALE_AURORA` in `render/ambience.js`); the code stays.
+- **The Pale Exile's snowstorms are rare**, on request: one in a quarter to half an hour, about three minutes long
+  (`CALM`, `BLOW` in `world/snowstorm.js`). `debug.snowstorm` brings one at once.
+- **Nothing wild appears inside a town's walls.** The creeping shadows of the Shadow Wastes stop at a refuge
+  (`creeper()` in `render/ambience.js`), and a stronghold's refuge reaches its farthest wall (`wallReach()` in
+  `world/refuges.js`: with a fixed radius Lumenfall's east end had none, and night hunters appeared there).
 - **A warning leaves its safe part unpainted.** A ring's safe middle, the floor the light has not taken in the Maw and the
   safe places of the Ancient One's Frozen Time are circles of their own (`moveTo`, then `arc` from 0 to 6.283) under
   `fill('evenodd')`. `arc(…, 0, 6.283, true)` is a sliver, not a circle: it left the middle filled, and nobody could see
@@ -67,13 +85,13 @@ Decisions that are easy to undo by mistake:
 
 | Task | File(s) in `src/` |
 |---|---|
-| Village crossings, contour lines and ridge masks | `render/contours.js`, `render/roadStone.js`, `render/ridgeDepth.js`, `render/ridgeLight.js` |
+| Village crossings, contour lines and ridge masks (the window around whoever is behind a range, the rock under every blocking foot) | `render/contours.js`, `render/roadStone.js`, `render/ridgeDepth.js`, `render/ridgeLight.js` |
 | Discoverable dungeon entrances | `world/expeditions.js`, `render/doorways.js`, `render/expeditionPins.js` |
 | Kiln collapse and Vorrakai | `encounters/triskel.js`, `render/kiln.js`, `render/throats.js`, `audio/kiln.js` |
 | Shore sounds and wave sets | `audio/surf.js` |
 | Low flight, wing rescue, chasm death, fragile crossings and natural hazards | `world/air.js`, `world/faults.js`, `player/precipice.js`, `player/flight.js`, `render/flight.js`, `render/chasms.js` |
 | Pale Run sea channel, coastal water and ruins | `world/sound.js`, `world/continent.js`, `render/littoral.js`, `render/tidewater.js` |
-| Overworld arches, vaults, deck collision and line of sight | `world/spans.js`, `render/spans.js`, `world/elevation.js`, `world/collision.js`, `combat/altitude.js` |
+| Overworld arches, vaults, deck collision and line of sight (mountains are cover: `rockAt()` in `world/relief.js`) | `world/spans.js`, `render/spans.js`, `world/elevation.js`, `world/collision.js`, `combat/altitude.js` |
 | A class or race (stats, ability and talent names, costs, cooldowns) | `player/origins.js` |
 | Palace stairs, garrisons and the three interiors | `encounters/ascent.js`, `render/blackwakeRooms.js`, `render/bloodVortex.js` |
 | Weapon and accessory rules | `items/loadout.js`, `audio/foleyKeys.js`, `tests/quiver.mjs` |
@@ -109,7 +127,7 @@ Decisions that are easy to undo by mistake:
 | Talents: one point per level, three spec trees per class / the trees themselves (names, ranks, what each gives) | `player/talents.js` / `player/talentTrees.js` |
 | What `E` does and its hint | `player/interact.js` |
 | Debug keys: L takes 8% of a target's max health (0.3 s cooldown), K immune to damage | `player/cheats.js` |
-| Console debug channels (`debug.fps`, `debug.packets`, `debug.canvas`, `debug.help` in DevTools): the registry / frame timing / network messages / canvas draw calls / your position (`debug.pos`, `debug.here()`) / switches that leave a part out (`debug.noweather`, `debug.nohud`, `debug.noworld`) | `debug/console.js` / `debug/fps.js` / `debug/packets.js` / `debug/canvas.js` / `debug/position.js` / `debug/experiments.js` |
+| Console debug channels (`debug.fps`, `debug.packets`, `debug.canvas`, `debug.help` in DevTools): the registry / frame timing / network messages / canvas draw calls / your position (`debug.pos`, `debug.here()`) / switches that leave a part out (`debug.noweather`, `debug.nohud`, `debug.noworld`) or bring a snowstorm on (`debug.snowstorm`) / what really blocks on the mountains, over their pictures (`debug.walls`) | `debug/console.js` / `debug/fps.js` / `debug/packets.js` / `debug/canvas.js` / `debug/position.js` / `debug/experiments.js` / `debug/walls.js` |
 | Loot tables, pickups, currency | `items/loot.js` |
 | Personal combat drops and quests found on enemies | `items/field.js`, `render/fieldDrops.js`, `quests/book/finds.js` |
 | Enemy aura warnings, afflictions and rare beast poses | `enemies/auras.js`, `render/curse.js`, `render/wildCourt.js` |
@@ -169,10 +187,11 @@ Decisions that are easy to undo by mistake:
 | Baking a drawing into a sprite (never cut off at the edges) | `render/sprites.js` |
 | How many trees / how close two may stand | `TREE_DENSITY` in `core/constants.js` / `TREE_GAP` in `world/map.js` |
 | Collision | `world/collision.js` |
-| Zone ambience, in some parts of each zone (creeping shadows in the Shadow Wastes, mist, spore-jellies, floating shards, flame jets, ghost-lights, butterflies, the aurora) | `render/ambience.js` |
+| Zone ambience, in some parts of each zone (creeping shadows in the Shadow Wastes, mist, spore-jellies, floating shards, flame jets, ghost-lights, butterflies, the aurora: the Pale Exile's is off, `PALE_AURORA`) | `render/ambience.js` |
 | The big scenery of the harsh regions (basalt columns, thorn brambles, broken colonnades; they replaced most crystals) | `render/outcrops.js` (baked in `encounters/frontier.draw.js`) |
 | Weather per biome and time of day, lightning, blizzard during a fight (`storm` in its description object) | `render/weather.js` |
-| The snow mountain | `render/mountain.js` (place and solid outline: `world/map.js`) |
+| The Pale Exile's snowstorms: how often, how long, how hard right now (the host's clock, saved and sent like the hour) / how they look (`drawSnowstorm()`, the gusts) / their wind | `world/snowstorm.js` / `render/weather.js` / `audio/gale.js` |
+| The snow mountain: its picture and the window around whoever is behind it | `render/mountain.js` (place and solid outline, `HOARFROST`: `world/map.js`) |
 | Painted scenery, ground textures and props | `render/landscape.js` |
 | Ground pigments and background texture generation | `render/terrain.js` / `render/terrain.worker.js` |
 | Animated hero rigs and equipment | `render/hero.js`, `render/wardrobe.js`, `render/limbs.js` |
@@ -204,7 +223,7 @@ Decisions that are easy to undo by mistake:
 | Title screen, character picker, host/join; the looping video behind it (`public/assets/video`; the painted poster `art/hollow.webp` where it can't play) and shrinking the menu to fit a short window instead of scrolling | `ui/lobby.js` (looks: `tapestry.css`) |
 | Keyboard, mouse, touch | `ui/controls.js` → `core/actions.js` |
 | Bow draw, release and arrow impact | `audio/bow.js` |
-| Sounds, voices, mute; the sound channels, each with a volume in Options: master, music, effects, voices (people and gods), weather (rain, thunder) | `audio/audio.js` |
+| Sounds, voices, mute; the sound channels, each with a volume in Options: master, music, effects, voices (people and gods), weather (rain, thunder, a storm's wind) | `audio/audio.js` |
 | Music: one theme per zone, city, layer and instance (scale, chords, instruments, drums); how far over a border the music waits before it changes (`musicTheme()`: `SETTLE_DIST`, `SETTLE_TIME`) | `audio/music.js` |
 | Recorded songs (MP3s in `public/assets/music`) that loop in a place instead of its generated theme: the raid plays `bg_deep_below.mp3` | `audio/tracks.js` (`SONGS`: theme id → file) |
 | Screen-space reticle, projection and hover cards | `render/pointer.js`, `render/hover.js` |
@@ -249,6 +268,9 @@ survive being copied out of the console is logged as text: an object arrives the
 (the close code), what the relay answered, back after how long. The last of these are kept while the channel is off and
 printed when it is switched on.
 To find a cost by elimination, the experiment switches leave one part out (not remembered over a reload).
+`debug.walls` draws what blocks on the mountains over their pictures (red: a range's feet, violet: the Gloamspine,
+yellow: Mount Hoarfrost): look there first when a place looks open and is not. `debug.snowstorm` starts a snowstorm
+in the Pale Exile at once (host or solo).
 **Adding a channel:** `channel('name', 'what it shows')` in a `setup…()`, then `if (debugOn.name) dlog('name', …)` where it happens
 (all from `debug/console.js`). The check costs nothing while it is off, so channels can stay in the code.
 
@@ -386,7 +408,7 @@ The front: Dawnhold (7990, 11030) – five banners – Veilspire (16690, 5640), 
 **Layers:** the sky is the same map `SKY` (30,000) further down in y, the caves `DEEP` (60,000). Use `layerOf(y)`, `groundY(y)`, `onGround(o)`; never compare a raw y with a place on the map without them. Anything far away in y never meets, so each layer needs no other special cases.
 The friendly city Hearthmere is at (1000, 5060): enemies lose interest there and wounds heal. Three rivers block walking (not shots); cross at the bridges.
 Anything placed on the map must pass `landClear()` (`world/city.js`): not in water, on a road, on a bridge or in the city. Chasing things use `wayTo()` to find a bridge.
-**Mountains** (`peaks`, built late in `setupPasses()`) are drawn much larger than their solid foot: anything placed on the map must also pass `onPeak(x, y)` (`world/relief.js`), or it stands inside a mountain's picture. Trees there are removed in `world/passes.js`.
+**Mountains** (`peaks`, built late in `setupPasses()`) are drawn much larger than their solid foot: anything placed on the map must also pass `onPeak(x, y)` (`world/relief.js`), or it stands inside a mountain's picture. Trees there are removed in `world/passes.js`. What blocks is smaller than what `onPeak` keeps free: a circle at every foot (`peaks`: 105 to 169 in radius, at most 154 apart along a run, so they overlap), left out at roads, rivers and kept places (the passes), plus Mount Hoarfrost's bands; `rockAt(x, y)` asks both.
 `world/map.js` places the oldest objects at old coordinates and then **shifts** them (+1500 x, +1200 y): put new things *after* the shifts.
 
 ## Other documents (read only when needed)
@@ -434,7 +456,7 @@ Anything placed on the map must pass `landClear()` (`world/city.js`): not in wat
 ## Highlands
 
 * `world/landforms.js` provides a deterministic, slope-limited field on all maps. For a physical position, use `world/elevation.js` to include ledges and the selected bridge path. Flight above ground remains independent.
-* `combat/altitude.js` owns 3D distances and checks for cover on a ray. Both players and enemies must test reach from the actual caster, zone or projectile location.
+* `combat/altitude.js` owns 3D distances and checks for cover on a ray. Both players and enemies must test reach from the actual caster, zone or projectile location. A mountain is cover at any height (`rockAt()`): a shot ends at its rock with a few splinters (`advanceProjectile()` in `player/spells.js`, `tickEnemyShots()` in `combat/hazards.js`), on the host and on each guest alike.
 * `render/hills.js` drapes the ground pass in Canvas before upright sprites are anchored at their projected feet. The HUD and minimap stay in their own coordinate systems.
 
 ## Wildfire
@@ -478,7 +500,7 @@ Anything placed on the map must pass `landClear()` (`world/city.js`): not in wat
 
 * `world/day.js` keeps the campaign hour and duration. Solo and host advance only during live ticks. Save files and snapshots share a compact, range-checked pair. Use `hour()`, `sunlight()`, `isNight()` for local time. Changing a client's night contrast never changes encounter conditions.
 * In a dev or Lab build use **Options → Lab time** for a sunset or midnight preview. Options → Day length changes the host clock. Tests for campaign time and sleeping wildlife live in tests/day.mjs, with guest sync covered by tests/visitors.mjs.
-* Keep the moonlight pass before combat and markers. Draw terrain shadows from visible, depth-sorted sites. A new light source must be culled and share the frame budget. Place town extras away from interaction points.
+* Keep the moonlight pass before combat and markers. Draw terrain shadows from visible, depth-sorted sites. A new light source must be culled and share the frame budget (`bloomsLeft` in `render/sunlight.js`); only buildings' windows have a budget of their own (`homesLeft`), so that a town stays lit from afar. Place town extras away from interaction points.
 
 ### Emberfall
 

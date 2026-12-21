@@ -138,10 +138,22 @@ export const arena = { x: far(7750), y: far(2550), r: 535, state: 'idle', wave: 
 
 // The snow mountain (drawn by render/mountain.js). Solid outline: boxes stacked from the foot to the peak.
 export const mountain = { name: 'MOUNT HOARFROST', x: far(11500), y: far(2600), w: 1900, h: 1370 };
-export const mountainSolids = [0.46, 0.41, 0.34, 0.27, 0.2, 0.13, 0.07].map((half, i) => {
-  const step = (mountain.h * 0.94) / 7;
-  return { x: mountain.x - mountain.w * half, y: mountain.y - 22 - step * (i + 1), w: mountain.w * half * 2, h: step + 1 };
-});
+// What blocks at Mount Hoarfrost follows the outline of its picture (render/mountain.js, at 1900 x 1370): bands 46 high
+// from its foot up, each from the picture's west edge to its east edge there, 12 inside it (measured on the plate).
+// Seven boxes in even steps stood here before: bare snow blocked at both lower corners, as far as 400 from the rock, and
+// one walked across the painted flanks. debug.walls shows them over the picture.
+// prettier-ignore
+const HOARFROST = [
+  [-574, 394], [-576, 502], [-784, 628], [-786, 738], [-786, 754], [-842, 722], [-842, 710], [-854, 734], [-872, 750], [-842, 752],
+  [-816, 758], [-758, 822], [-714, 794], [-680, 726], [-658, 690], [-544, 666], [-490, 606], [-392, 534], [-342, 520], [-312, 488],
+  [-274, 320], [-246, 290], [-190, 268], [-168, 232], [-150, 176], [-130, 114], [-118, 44], [-102, -44],
+];
+export const mountainSolids = HOARFROST.map(([west, east], i) => ({
+  x: mountain.x + west,
+  y: mountain.y - 22 - 46 * (i + 1),
+  w: east - west,
+  h: 47,
+}));
 // The Matriarch's cave at the north rim of her den (drawn by encounters/matriarch.draw.js).
 export const caveSolid = { x: MATRIARCH_DEN.x - 180, y: MATRIARCH_DEN.y - MATRIARCH_DEN.r - 130, w: 360, h: 115 };
 // Trees and stones around the dungeon entrance [dx, dy, size]: always the same, leaving the south side open.

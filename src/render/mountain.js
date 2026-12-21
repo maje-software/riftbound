@@ -1,9 +1,11 @@
 // The snow mountain of the Pale Exile. Its place and solid outline: world/map.js (mountain).
 import { hash2 } from '../core/math.js';
-import { H, W, cam, ctx } from './canvas.js';
+import { H, W, cam, ctx, liveCanvas } from './canvas.js';
 import { terrainCanvas } from './ground.js';
+import { terrainZ } from '../world/elevation.js';
 import { mountain } from '../world/map.js';
-import { hasFace, paintFace, warmFace } from './ridgeArt.js';
+import { faceCover, hasFace, paintFace, warmFace } from './ridgeArt.js';
+import { cutaways } from './ridgeDepth.js';
 
 const SCALE = 0.5; // baked at half size
 let sprite = null;
@@ -102,14 +104,102 @@ function makeMountain() {
   }
   return c;
 }
+// ---- Whoever is behind the mountain is seen through it, as behind the ranges (render/ridgeDepth.js): a soft round window
+// around every player and creature that the picture covers and that is north of its foot. The mountain is painted on the
+// ground, so before this a hero who flew over it hung in front of its face.
+const FOOT = 22, // its solid boxes begin this far above its y (world/map.js): south of that one stands in front of it
+  BASE = 54, // the painted face reaches this far below its y,
+  RISE = 64; // and this much higher than its h
+let buffer = null;
+function windows() {
+  const { x, y, w, h } = mountain,
+    top = y + BASE - h - RISE,
+    list = [];
+  for (const a of cutaways()) {
+    const behind = (y - FOOT - a.y) / 55;
+    if (behind <= 0 || Math.abs(a.x - x) > w / 2 + a.radius) continue;
+    // The ground is draped over the hills after it is painted: find the point of it that ends up behind the body.
+    let v = a.ground - 14 + terrainZ(a.x, a.y);
+    for (let k = 0; k < 3; k++) v = a.ground - 14 + terrainZ(a.x, v);
+    const cover = faceCover('horn', (a.x - x) / w + 0.5, (v - top) / (h + RISE)),
+      strength = Math.min(1, behind) * Math.min(1, Math.max(0, (cover - 0.3) / 0.45));
+    if (strength > 0.01) list.push({ x: a.x, y: v, r: a.radius, strength });
+  }
+  return list;
+}
+// The squares around the windows, joined where they overlap: each is painted from a small buffer with its holes, and
+// the rest of the mountain straight from its plate as always (a buffer for all of it would be four million pixels).
+// Their edges lie on whole pixels of the sheet, so the cut in the mountain and the patch in it meet without a seam
+// (two soft edges side by side showed as a line, and a patch laid over the edge darkened the mountain's soft shadow).
+function patches(list) {
+  const m = ctx.getTransform(),
+    px = (v, grow) => (Math[grow > 0 ? 'ceil' : 'floor'](v * m.a + m.e) - m.e) / m.a,
+    py = (v, grow) => (Math[grow > 0 ? 'ceil' : 'floor'](v * m.d + m.f) - m.f) / m.d;
+  const rects = list.map((q) => ({ x: px(q.x - q.r, -1), y: py(q.y - q.r, -1), x2: px(q.x + q.r, 1), y2: py(q.y + q.r, 1) }));
+  for (let joined = true; joined;) {
+    joined = false;
+    for (let i = 0; i < rects.length && !joined; i++)
+      for (let j = i + 1; j < rects.length; j++) {
+        const a = rects[i],
+          b = rects[j];
+        if (a.x >= b.x2 || b.x >= a.x2 || a.y >= b.y2 || b.y >= a.y2) continue;
+        Object.assign(a, { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), x2: Math.max(a.x2, b.x2), y2: Math.max(a.y2, b.y2) });
+        rects.splice(j, 1);
+        joined = true;
+        break;
+      }
+  }
+  return rects;
+}
+function paintOpened(list) {
+  const { x, y, w, h } = mountain,
+    rects = patches(list);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x - w, y - h - 500, w * 2, h + 1000);
+  for (const r of rects) ctx.rect(r.x, r.y, r.x2 - r.x, r.y2 - r.y);
+  ctx.clip('evenodd');
+  paintFace(ctx, 'horn', x, y + BASE, w, h + RISE);
+  ctx.restore();
+  for (const r of rects) {
+    const rw = r.x2 - r.x,
+      rh = r.y2 - r.y,
+      bw = Math.ceil(rw) + 1,
+      bh = Math.ceil(rh) + 1;
+    if (!buffer || buffer.width < bw || buffer.height < bh)
+      buffer = liveCanvas(Math.max(bw, buffer?.width || 0), Math.max(bh, buffer?.height || 0));
+    const g = buffer.getContext('2d');
+    g.clearRect(0, 0, bw, bh);
+    g.save();
+    g.translate(-r.x, -r.y);
+    g.save();
+    paintFace(g, 'horn', x, y + BASE, w, h + RISE);
+    g.restore();
+    g.globalCompositeOperation = 'destination-out';
+    for (const q of list) {
+      if (q.x + q.r < r.x || q.x - q.r > r.x2 || q.y + q.r < r.y || q.y - q.r > r.y2) continue;
+      g.globalAlpha = q.strength;
+      const hole = g.createRadialGradient(q.x, q.y, q.r * 0.36, q.x, q.y, q.r);
+      hole.addColorStop(0, '#000');
+      hole.addColorStop(0.44, '#000b');
+      hole.addColorStop(1, '#0000');
+      g.fillStyle = hole;
+      g.fillRect(q.x - q.r, q.y - q.r, q.r * 2, q.r * 2);
+    }
+    g.restore();
+    ctx.drawImage(buffer, 0, 0, rw, rh, r.x, r.y, rw, rh);
+  }
+}
 export function drawMountain() {
   const { x, y, w, h, name } = mountain;
   if (Math.abs(x - (cam.x + W / 2)) <= (w + W) / 2 + 880 && y + 1000 >= cam.y && y - h < cam.y + H + 880)
     warmFace('horn');
   if (x + w / 2 < cam.x || x - w / 2 > cam.x + W || y + 120 < cam.y || y - h > cam.y + H) return;
   if (hasFace('horn')) {
+    const list = windows();
     ctx.save();
-    paintFace(ctx, 'horn', x, y + 54, w, h + 64);
+    if (list.length) paintOpened(list);
+    else paintFace(ctx, 'horn', x, y + BASE, w, h + RISE);
     ctx.restore();
   } else {
     sprite ??= makeMountain();

@@ -1,0 +1,62 @@
+// debug.walls: what really blocks on the mountains, drawn over their pictures (the feet of the ranges, the Gloamspine, Mount Hoarfrost).
+import { channel, debugOn } from './console.js';
+import { H, W, cam, ctx } from '../render/canvas.js';
+import { terrainZ } from '../world/elevation.js';
+import { crags } from '../world/gloam.js';
+import { mountainSolids } from '../world/map.js';
+import { peaks } from '../world/relief.js';
+
+// Runs once at startup, called by main.js.
+export function setupWallsDebug() {
+  channel(
+    'walls',
+    'Draw what blocks walking and shots on the mountains over their pictures (red: a range, violet: the Gloamspine, yellow: Mount Hoarfrost)',
+    { temporary: true },
+  );
+}
+function feet(list, colour) {
+  ctx.strokeStyle = colour;
+  ctx.fillStyle = colour + '30';
+  ctx.beginPath();
+  for (const p of list) {
+    if (p.x + p.r < cam.x || p.x - p.r > cam.x + W || p.y + p.r < cam.y - 300 || p.y - p.r > cam.y + H + 300) continue;
+    const y = p.y - terrainZ(p.x, p.y);
+    ctx.moveTo(p.x + p.r, y);
+    ctx.arc(p.x, y, p.r, 0, 6.283);
+  }
+  ctx.fill();
+  ctx.stroke();
+}
+// Called by render/scene.js inside the camera transform, after everything else in the world.
+export function drawWalls() {
+  if (!debugOn.walls) return;
+  ctx.save();
+  ctx.lineWidth = 3;
+  feet(peaks, '#ff4242');
+  feet(crags, '#c56bff');
+  // Mount Hoarfrost's boxes lie on the hills like everything else: each corner and every 60 units between them is lifted.
+  ctx.strokeStyle = '#ffd23c';
+  ctx.fillStyle = '#ffd23c30';
+  ctx.beginPath();
+  for (const b of mountainSolids) {
+    const corners = [
+      [b.x, b.y],
+      [b.x + b.w, b.y],
+      [b.x + b.w, b.y + b.h],
+      [b.x, b.y + b.h],
+    ];
+    corners.forEach(([x, y], i) => {
+      const [x2, y2] = corners[(i + 1) % 4],
+        steps = Math.max(1, Math.ceil(Math.hypot(x2 - x, y2 - y) / 60));
+      for (let k = 0; k < steps; k++) {
+        const px = x + ((x2 - x) * k) / steps,
+          py = y + ((y2 - y) * k) / steps;
+        ctx[i + k ? 'lineTo' : 'moveTo'](px, py - terrainZ(px, py));
+      }
+    });
+    ctx.closePath();
+  }
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}

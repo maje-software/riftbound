@@ -8,7 +8,8 @@ import { descentCue } from './descent.js';
 import { blood } from '../encounters/blood.js';
 import { dungeon, dungeonInside } from '../encounters/dungeon.js';
 import { encounterActive } from '../encounters/rules.js';
-import { weather } from '../render/weather.js';
+import { gust, weather } from '../render/weather.js';
+import { gale } from './gale.js';
 import { frontSettings } from '../ui/frontierPanel.js';
 import { musicTheme, playMusicStep } from './music.js';
 import { updateSongs } from './tracks.js';
@@ -335,6 +336,8 @@ export function updateAudio() {
   }
   // Rain is heard where it rains (0.035: about 10 dB under the old 0.119, which sounds half as loud).
   audio.rainGain.gain.setTargetAtTime(weather.rain * 0.035, ac.currentTime, 0.4);
+  // The wind of the Pale Exile's snowstorms, and more softly of a boss's blizzard.
+  gale(audio, Math.max(weather.gale, weather.blizzard * 0.6), gust());
   const bloodIntense = blood.state === 'summoning' || blood.state === 'fighting',
     intense =
       bloodIntense ||

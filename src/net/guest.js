@@ -1,6 +1,7 @@
 // Guest: applying snapshots, own movement and hit checks, sending input.
 import {upper} from '../world/spans.js';
 import { readDay } from '../world/day.js';
+import { hearSnowstorm } from '../world/snowstorm.js';
 import { survey } from '../core/scout.js';
 import { offerVisitors } from '../ui/visitors.js';
 import { restoreScenery } from '../world/breakables.js';
@@ -191,6 +192,7 @@ function netGuestApply(m) {
   state.ritualRetryAt = m.rr;
   if (m.sites) restoreScenery(m.sites);
   readDay(m.sun);
+  hearSnowstorm(m.sw);
   state.time = Math.abs(m.t - state.time) > 1 ? m.t : state.time + (m.t - state.time) * 0.2;
   // Players.
   const seen = new Set([localSlot.id]);

@@ -182,17 +182,27 @@ export function advanceProjectile(p, dt) {
   p.y += p.vy * dt;
   p.life -= dt;
   const to = { x: p.x, y: p.y, z: shotHeight(p), r: p.r, surfaceId: p.surfaceId };
-  if (p.life <= 0 || pocketAt(oldX, oldY) !== pocketAt(p.x, p.y) || traceShot(to, oldX, oldY, z)) {
+  if (p.life <= 0 || pocketAt(oldX, oldY) !== pocketAt(p.x, p.y)) {
     p.life = 0;
+    return false;
+  }
+  if (traceShot(to, oldX, oldY, z)) {
+    p.life = 0;
+    p.broke = true; // on a mountain, a wall or a rise of the ground: the host shows it (updateProjectile)
     return false;
   }
   return true;
 }
+// Where a shot broke on rock: a few splinters at its own height, so it is seen to stop and not to vanish.
+const SHOT_HEIGHT = 22;
 export function updateProjectile(p, dt) {
   const oldX = p.x,
     oldY = p.y,
     oldZ = shotHeight(p);
-  if (!advanceProjectile(p, dt)) return;
+  if (!advanceProjectile(p, dt)) {
+    if (p.broke) burst(oldX, oldY - SHOT_HEIGHT, p.fire ? '#ffb46e' : '#dfe7f3', 7);
+    return;
+  }
   function intersects(t, r) {
     const size = r + (p.r || 0);
     if (!segmentHitsCircle(oldX, oldY, p.x, p.y, t.x, t.y, size)) return false;

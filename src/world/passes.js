@@ -22,7 +22,7 @@ import { arena, respawnPoint, cows, traders, npcs, enemies, trees } from './map.
 import { atSea, buildRelief, belfryGate, districts, onPeak } from './relief.js';
 import { warrenGate } from './warren.js';
 import { enableBorders } from './regions.js';
-import { startingBloodAltar, sealSite } from './map.js';
+import { startingBloodAltar, sealSite, mountainSolids } from './map.js';
 import { hatch } from './works.js';
 // Moves something that ended up in the sea toward the middle of the continent until it stands on dry land.
 function ashore(o, r) {
@@ -99,6 +99,7 @@ export function setupPasses() {
     keep.filter((o) => o.y < world.h && o.x <= OVERWORLD_WIDTH && Number.isFinite(o.x)),
     (x, y, r) => !onSpine(x, y, r + 325) && landClear(x, y, r + 70, true),
     addWall,
+    mountainSolids,
   );
   enableBorders();
   // The mountains came last: no tree may grow out of one (only its trunk was solid, so they were placed on the slopes).

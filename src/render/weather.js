@@ -1,4 +1,5 @@
-// Weather of the biome you are in: sun, rain with thunder, snow, and drifting particles. Looks and sound only.
+// Weather of the biome you are in: sun, rain with thunder, snow, the Pale Exile's snowstorms, and drifting particles.
+// Looks and sound only.
 import { hour, sunlight } from '../world/day.js';
 // What each biome's weather is made of (0..1). Ids: world/regions.js.
 import { playSfx } from '../audio/audio.js';
@@ -13,6 +14,7 @@ import { terrainCanvas } from './ground.js';
 import { frontSettings } from '../ui/frontierPanel.js';
 import { onGround } from '../world/layers.js';
 import { regionWeights, regions } from '../world/regions.js';
+import { snowstorm } from '../world/snowstorm.js';
 
 const BIOME_WEATHER = {
   plains: { sun: 1 },
@@ -31,7 +33,8 @@ const BIOME_WEATHER = {
   claw: { sun: 0.8, dust: 0.15 },
 };
 // The weather right now; it eases towards the biome's weather as you walk.
-export const weather = { sun: 0, mist: 0, rain: 0, snow: 0, blizzard: 0, thunder: 0, embers: 0, spores: 0, dust: 0 };
+// (blizzard: around a boss that brings one. gale: the Pale Exile's own snowstorm, world/snowstorm.js.)
+export const weather = { sun: 0, mist: 0, rain: 0, snow: 0, blizzard: 0, gale: 0, thunder: 0, embers: 0, spores: 0, dust: 0 };
 export const daylight = sunlight;
 // The sky cools after dusk. Morning fog burns off, the Hollow's rain deepens at night, and the Pale Exile sometimes clears.
 function targetWeather() {
@@ -46,10 +49,13 @@ function targetWeather() {
     }
   const d = daylight(),
     h = hour(),
-    shower = 0.5 + 0.5 * Math.sin(state.time * 0.032 + 0.4);
+    shower = 0.5 + 0.5 * Math.sin(state.time * 0.032 + 0.4),
+    cold = out.snow; // how much of the Pale Exile lies around the player
   out.sun *= d;
-  out.blizzard = fights().some((f) => f.storm && f.busy()) ? out.snow : 0;
-  out.snow *= 0.48 + 0.28 * d + 0.24 * shower;
+  out.blizzard = fights().some((f) => f.storm && f.busy()) ? cold : 0;
+  // Now and then a snowstorm crosses the Exile: far more snow, and a wind that drives it.
+  out.gale = cold * snowstorm();
+  out.snow = cold * (0.48 + 0.28 * d + 0.24 * shower) + out.gale * 1.3;
   out.thunder *= shower * shower * (1 - 0.11 * d);
   out.rain *= (0.33 + 0.67 * shower) * (1 - 0.12 * d);
   out.spores *= 1 - 0.53 * d;
@@ -61,11 +67,23 @@ let flash = 0, // current lightning brightness
   nextBolt = 4,
   thunderIn = 0,
   boltSeed = 1;
+// A storm's wind comes in gusts, 0 in a lull and 1 at its hardest; what is heard (audio/gale.js) follows the same curve.
+export const gust = () => 0.5 + 0.5 * Math.sin(state.time * 0.41 + 1.7 * Math.sin(state.time * 0.173));
+const windNow = () => 0.6 + 0.75 * gust();
+// How far the wind has carried the storm's snow, and the ordinary flakes with it: added up frame by frame, so that a
+// gust speeds the snow up without making it jump (a place worked out from the time alone would).
+let blow = 0,
+  drift = 0,
+  blownAt = 0;
 export function updateWeather(dt) {
   if (state.talentsPaused) return;
   const target = targetWeather(),
     damping = 1 - Math.exp(-dt * 1.1);
   for (const k in weather) weather[k] += ((target[k] || 0) - weather[k]) * damping;
+  const step = Math.min(0.1, Math.max(0, state.time - blownAt));
+  blownAt = state.time;
+  blow += step * windNow();
+  drift += step * windNow() * 250 * Math.max(weather.gale, weather.blizzard * 0.6);
   flash = Math.max(0, flash - dt * 1.5);
   if (!state.started || state.dead) return;
   if (thunderIn > 0 && (thunderIn -= dt) <= 0) playSfx('thunder');
@@ -160,16 +178,21 @@ function drawSnow(amount, color) {
   ctx.fillStyle = color;
   ctx.strokeStyle = '#7d90b3';
   ctx.lineWidth = 0.7;
-  for (let i = 0; i < 95 * amount; i++) {
-    const near = i % 3 === 0,
-      r = near ? 3 : 1.7;
+  // The far flakes, then the near ones, each kind in one path: a storm brings three times as many, and a fill and a
+  // stroke for every flake are draws of their own on Firefox's graphics card.
+  for (const near of [false, true]) {
+    const r = near ? 3 : 1.7,
+      carried = drift * (near ? 1 : 0.72);
     ctx.globalAlpha = near ? 0.9 : 0.7;
-    flake(i, 173, 131, Math.sin(t * 0.7 + i) * 24 - t * 12, t * (near ? 46 : 30), (x, y) => {
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, 6.283);
-      ctx.fill();
-      ctx.stroke();
-    });
+    ctx.beginPath();
+    for (let i = 0; i < 95 * amount; i++)
+      if ((i % 3 === 0) === near)
+        flake(i, 173, 131, Math.sin(t * 0.7 + i) * 24 - t * 12 - carried, t * (near ? 46 : 30), (x, y) => {
+          ctx.moveTo(x + r, y);
+          ctx.arc(x, y, r, 0, 6.283);
+        });
+    ctx.fill();
+    ctx.stroke();
   }
 }
 // Added on top of the falling snow: driving flakes in a hard wind and gusts of powder. Thin enough to keep attacks visible.
@@ -209,6 +232,80 @@ function drawBlizzard(amount, color) {
     ctx.stroke();
   }
 }
+// ---- The Pale Exile's own snowstorm. The light goes grey under its cloud and the edge of the view is lost in white;
+// sheets of powder are torn along the ground, and the snow is driven across in three depths, far to near. All of it
+// swells and slackens with the gusts. Thin where the hero stands: an attack's warning must stay plain to see.
+let haze = null;
+function makeHaze() {
+  const c = terrainCanvas(256, 160),
+    g = c.getContext('2d');
+  g.scale(1.6, 1);
+  const fog = g.createRadialGradient(80, 80, 34, 80, 80, 104);
+  fog.addColorStop(0, '#e4ecf800');
+  fog.addColorStop(0.55, '#e4ecf850');
+  fog.addColorStop(1, '#e4ecf8d0');
+  g.fillStyle = fog;
+  g.fillRect(0, 0, 160, 160);
+  return c;
+}
+// count, wind and fall (px a second), width, length (seconds of flight drawn), how plain
+const DRIVEN = [
+  [760, 400, 150, 1.3, 0.021, 0.5],
+  [460, 590, 215, 2.2, 0.024, 0.8],
+  [170, 850, 300, 3.7, 0.029, 0.95],
+];
+function drawSnowstorm(amount, color) {
+  const t = state.time,
+    g = gust(),
+    wind = windNow();
+  powder ??= makePowder();
+  haze ??= makeHaze();
+  ctx.globalAlpha = amount * 0.2;
+  ctx.fillStyle = '#4f6690';
+  ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = amount * (0.42 + 0.3 * g);
+  ctx.drawImage(haze, 0, 0, W, H);
+  ctx.globalAlpha = amount * (0.45 + 0.4 * g);
+  for (let i = 0; i < 7; i++)
+    field(i * 730 - blow * (390 + i * 62), i * 410 + t * 64, 1, 2500, 1320, 475, 150, (x, y) =>
+      ctx.drawImage(powder, x - 475, y - 150, 950, 300),
+    );
+  ctx.lineCap = 'round';
+  for (const [count, speed, fall, width, length, plain] of DRIVEN) {
+    // A flake's streak lies along its flight (flatter in a gust), and no two are as long or start in step: scattered
+    // by a rule alone they stood in rows.
+    let dx = 0,
+      dy = 0;
+    ctx.beginPath();
+    const streak = (x, y) => {
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + dx, y - dy);
+    };
+    for (let i = 0; i < count * amount; i++) {
+      const pace = 1 + (i % 5) * 0.08,
+        size = (0.6 + 0.8 * hash2(i, width)) * length;
+      dx = speed * wind * size;
+      dy = fall * size;
+      flake(
+        i,
+        197,
+        139,
+        hash2(i, speed) * 1490 - blow * speed * pace,
+        hash2(speed, i) * 872 + t * fall * pace + Math.sin(t * 1.3 + i) * 18,
+        streak,
+      );
+    }
+    // A blue edge first, then the white flake on it: white alone is lost on the snow.
+    ctx.globalAlpha = amount * plain * 0.55;
+    ctx.strokeStyle = '#7d90b3';
+    ctx.lineWidth = width + 1.2;
+    ctx.stroke();
+    ctx.globalAlpha = amount * plain;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+}
 function drawDrift(amount, color, count, vx, vy, size, glow) {
   const t = state.time;
   ctx.fillStyle = color;
@@ -233,7 +330,9 @@ export function drawWeather() {
   if (!red) movingBanks(w.sun, false);
   if (w.rain > 0.02) drawRain(w.rain, red ? '#e34962' : '#b9d8ee');
   if (w.snow > 0.02) drawSnow(w.snow, red ? '#ff9aa9' : '#ffffff');
-  if (w.blizzard > 0.02) drawBlizzard(w.blizzard, red ? '#ff9aa9' : '#ffffff');
+  // Where a boss's blizzard meets a snowstorm, the storm is what one sees.
+  if (w.blizzard * (1 - w.gale) > 0.02) drawBlizzard(w.blizzard * (1 - w.gale), red ? '#ff9aa9' : '#ffffff');
+  if (w.gale > 0.02) drawSnowstorm(w.gale, red ? '#ff9aa9' : '#ffffff');
   if (w.embers > 0.02) drawDrift(w.embers, red ? '#e34962' : '#ff9a5c', 70, 26, -34, 1.5, true);
   if (w.spores > 0.02) drawDrift(w.spores, red ? '#e34962' : '#9df2cb', 70, 12, 9, 1.5, true);
   if (w.dust > 0.02) drawDrift(w.dust, red ? '#e34962' : '#f9d5a5', 80, 70, 10, 1.2, false);

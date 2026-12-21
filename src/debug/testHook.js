@@ -54,7 +54,7 @@ import { frontQuests, statTotals } from '../player/progress.js';
 import { curios } from '../quests/curios.js';
 import { BOOK, gatherSpots, stepOf } from '../quests/journey.js';
 import { people, secrets } from '../quests/people.js';
-import { cam, canvas, ctx, zoom, setZoom, stillCanvas } from '../render/canvas.js';
+import { H, W, cam, canvas, ctx, zoom, setZoom, stillCanvas } from '../render/canvas.js';
 import { updateEffects } from '../render/effects.js';
 import { updateZoom } from '../render/flight.js';
 import { draw } from '../render/scene.js';
@@ -84,6 +84,9 @@ import { songNow } from '../audio/tracks.js';
 import { followedTheme, themeAt } from '../audio/music.js';
 import { audio } from '../audio/audio.js';
 import { paintHero } from '../render/hero.js';
+import { hour, setHour } from '../world/day.js';
+import { forceSnowstorm, readSnowstorm, snowstorm, tickSnowstorm, writeSnowstorm } from '../world/snowstorm.js';
+import { refugeAt } from '../world/refuges.js';
 
 // Visual-only data excluded from snapshots: it uses Math.random and never affects gameplay.
 const SNAPSHOT_SKIP = new Set([
@@ -419,6 +422,13 @@ export function setupTestHook() {
     },
     // Sets the clock (for pictures at night: the day is eight minutes, midnight at 302 s).
     setTime: (t) => (state.time = t),
+    // The campaign's hour of the day, 0 to 24 (world/day.js): 23 for pictures at night.
+    setHour,
+    hour,
+    // The Pale Exile's snowstorms (world/snowstorm.js): one at once or its end, how hard it blows, and the clock itself.
+    snowstorm: { force: forceSnowstorm, strength: snowstorm, tick: tickSnowstorm, write: writeSnowstorm, read: readSnowstorm },
+    // The town, city or camp that keeps wild creatures out at (x, y), if any (world/refuges.js).
+    refugeAt: (x, y, pad = 0) => !!refugeAt(x, y, pad),
     net: () => ({
       role: NET.role,
       status: NET.status,
@@ -464,6 +474,8 @@ export function setupTestHook() {
       dungeonMark(x, y, r, damage, 'root');
     },
     cam: () => ({ x: cam.x, y: cam.y }),
+    // What the camera shows, in world units, and the zoom (below 1 while flying).
+    view: () => ({ x: cam.x, y: cam.y, w: W, h: H, zoom }),
     // The current player's stats with everything counted (gear, gods, talents), and what talents give for one key.
     stats: () => statTotals(),
     // The sea: is (x, y) water, and how deep the coast reaches in from each edge (north, south, west, east).

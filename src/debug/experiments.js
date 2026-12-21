@@ -2,6 +2,7 @@
 // debug.nohud, debug.noworld (with debug.fps on, see which one brings 60 fps back). Off again: the same name, or debug.off().
 // The parts that are left out read debugOn.<name> (render/scene.js, core/loop.js); nohud hides the page's HTML itself.
 import { channel } from './console.js';
+import { forceSnowstorm } from '../world/snowstorm.js';
 
 let hudStyle = null;
 
@@ -13,6 +14,16 @@ export function setupExperiments() {
   channel('noworld', 'EXPERIMENT: do not draw the world at all (the picture freezes; the game and the HUD go on)', {
     temporary: true,
   });
+  // Not something left out but something brought on: the Pale Exile's storm comes once in a quarter to half an hour.
+  channel(
+    'snowstorm',
+    'A snowstorm in the Pale Exile at once, until switched off (host or solo; a guest sees its host’s weather)',
+    {
+      temporary: true,
+      on: () => forceSnowstorm(true),
+      off: () => forceSnowstorm(false),
+    },
+  );
   channel('nohud', 'EXPERIMENT: hide the HTML interface over the game (bars, buttons, minimap, panels)', {
     temporary: true,
     on() {

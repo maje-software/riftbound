@@ -3,6 +3,7 @@ import { canReach, groundPoint, heightOf, traceShot } from './altitude.js';
 import { interceptArrow } from '../world/breakables.js';
 import { MAX_STEP } from '../world/elevation.js';
 import { pocketAt } from '../core/constants.js';
+import { burst } from '../core/events.js';
 import { clamp, segmentHitsCircle } from '../core/math.js';
 import { hittablePlayers } from '../core/party.js';
 import { asPlayer, curSlot, enemyShots, player, state } from '../core/state.js';
@@ -93,8 +94,16 @@ export function tickEnemyShots(dt) {
     p.y += p.vy * dt;
     p.z = oz + (p.vz || 0) * dt;
     p.life -= dt;
-    if (pocketAt(ox, oy) !== pocketAt(p.x, p.y) || traceShot(p, ox, oy, oz) || (p.chipsWood && interceptArrow(p, ox, oy, oz))) {
+    if (pocketAt(ox, oy) !== pocketAt(p.x, p.y)) {
       p.life = 0;
+      continue;
+    }
+    const broke = traceShot(p, ox, oy, oz);
+    if (broke || (p.chipsWood && interceptArrow(p, ox, oy, oz))) {
+      p.life = 0;
+      // On a mountain, a wall or a rise of the ground: splinters where it stopped, so it is seen to break (a tree shows
+      // its own chips). A guest's copy of the shot is silent here, as its emitters are muted; the host's reach it.
+      if (broke) burst(ox, oy - 22, '#dfe7f3', 6);
       continue;
     }
     for (const s of hittablePlayers()) {

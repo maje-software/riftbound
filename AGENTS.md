@@ -35,12 +35,16 @@ Decisions that are easy to undo by mistake:
 - Forests were thinned several times on request (`TREE_DENSITY`); don't add trees without being asked.
 - **Roadside stops come half as often as at first**, on request (`reset()` in `encounters/roadwatch.js`: the road stays
   empty for 250 s by day and 186 s at night). With 35 and 18 s Ada's cart was back almost as soon as it had left.
-- **What blocks on a mountain is rock one can see, and a mountain stops shots.** A range blocks with one circle per foot
-  (`buildRelief()` in `world/relief.js`), and its pictures are plates over several feet: bare ground was a wall wherever a
-  plate did not reach its circles (448 of the 1,405 feet had more than a tenth of theirs bare). Every foot now lies on a
-  field of boulders as large as its circle (`footSlab()` in `render/ridgeDepth.js`), and Mount Hoarfrost's bands follow the
-  outline of its picture (`HOARFROST` in `world/map.js`). `debug.walls` draws the real walls over the pictures. Cover asks
-  the same rock (`rockAt()`, used by `obstructed()` in `combat/altitude.js`), at any height: shots break on it.
+- **What blocks on a mountain is the rock of its pictures, and a mountain stops shots.** A range has one circle per foot
+  (`buildRelief()` in `world/relief.js`), and its pictures are plates over several feet. A circle blocks only where the
+  picture of its face stands on it (`footBlocks()`; the outline of every picture is in `world/ridgeProfiles.js`, written by
+  `node scripts/ridge-profiles.mjs`: run it after changing a ridge sheet). The whole circles blocked at first: bare ground,
+  and later the loose stones laid on every circle (`footSlab()` in `render/ridgeDepth.js`), was a wall between two faces of
+  a run that goes north, where one saw the way through. Asked for three times: where ground shows between two pictures, one
+  walks through. Where two wide faces meet, the rock painted between them blocks as a circle of its own (`peakJoints`).
+  Mount Hoarfrost's bands follow the outline of its picture (`HOARFROST` in `world/map.js`). `debug.walls` fills what
+  really blocks over the pictures. Cover asks the same rock (`rockAt()`, used by `obstructed()` in `combat/altitude.js`),
+  at any height: shots break on it.
 - **Whoever is behind a mountain is seen through it**: the ranges and the Gloamspine by `maskedFace()` in
   `render/ridgeDepth.js`, Mount Hoarfrost (painted on the ground, so a flying hero hung in front of it) by `windows()`
   in `render/mountain.js`.
@@ -87,7 +91,7 @@ Decisions that are easy to undo by mistake:
 
 | Task | File(s) in `src/` |
 |---|---|
-| Village crossings, contour lines and ridge masks (the window around whoever is behind a range, the rock under every blocking foot) | `render/contours.js`, `render/roadStone.js`, `render/ridgeDepth.js`, `render/ridgeLight.js` |
+| Village crossings, contour lines and ridge masks (the window around whoever is behind a range, the loose stones under every foot) | `render/contours.js`, `render/roadStone.js`, `render/ridgeDepth.js`, `render/ridgeLight.js` |
 | Discoverable dungeon entrances | `world/expeditions.js`, `render/doorways.js`, `render/expeditionPins.js` |
 | Kiln collapse and Vorrakai | `encounters/triskel.js`, `render/kiln.js`, `render/throats.js`, `audio/kiln.js` |
 | Shore sounds and wave sets | `audio/surf.js` |
@@ -230,7 +234,7 @@ Decisions that are easy to undo by mistake:
 | Recorded songs (MP3s in `public/assets/music`) that loop in a place instead of its generated theme: the raid plays `bg_deep_below.mp3` | `audio/tracks.js` (`SONGS`: theme id → file) |
 | Screen-space reticle, projection and hover cards | `render/pointer.js`, `render/hover.js` |
 | Terrain levels, inclines and eroded banks | `world/terraces.js`, `world/landforms.js`, `render/terraceArt.js`, `render/hills.js` |
-| Mountain faces, shadows, Gloamspine and passes | `render/ridgePlan.js`, `render/ridgeArt.js`, `render/ranges.js`, `render/gloam.js`, `render/wilds.js`, `render/sunlight.js`. See `tests/ranges.mjs`. Keep `world/relief.js` peak runs in trail order and the atlas feet sorted. Warm only nearby faces during play. Missing sheets use `render/highlands.js` and `render/strata.js`. `render/ground.js` defers terrain refinement to field entry and the corrupted texture to the Blood God summon. |
+| Mountain faces, shadows, Gloamspine and passes (which picture stands on which feet / where its rock is, which is what blocks) | `world/ridgePlan.js`, `world/ridgeProfiles.js`, `render/ridgeArt.js`, `render/ranges.js`, `render/gloam.js`, `render/wilds.js`, `render/sunlight.js`. See `tests/ranges.mjs`. Keep `world/relief.js` peak runs in trail order and the atlas feet sorted. Warm only nearby faces during play. Missing sheets use `render/highlands.js` and `render/strata.js`. `render/ground.js` defers terrain refinement to field entry and the corrupted texture to the Blood God summon. |
 | Foot contact surfaces, echoes, questgiver murmurs | `world/footing.js`, `audio/steps.js`, `audio/voices.js` |
 | Attack intervals, haste and cooldown meter | `player/progress.js`, `player/spells.js`, `ui/hud.js` |
 | Buffs, debuffs, durations and stacking | `ui/effects.js` |
@@ -270,7 +274,7 @@ survive being copied out of the console is logged as text: an object arrives the
 (the close code), what the relay answered, back after how long. The last of these are kept while the channel is off and
 printed when it is switched on.
 To find a cost by elimination, the experiment switches leave one part out (not remembered over a reload).
-`debug.walls` draws what blocks on the mountains over their pictures (red: a range's feet, violet: the Gloamspine,
+`debug.walls` draws what blocks on the mountains over their pictures (red: a range, filled where its rock blocks; violet: the Gloamspine,
 yellow: Mount Hoarfrost): look there first when a place looks open and is not. `debug.snowstorm` starts a snowstorm
 in the Pale Exile at once (host or solo).
 **Adding a channel:** `channel('name', 'what it shows')` in a `setup…()`, then `if (debugOn.name) dlog('name', …)` where it happens
@@ -410,7 +414,7 @@ The front: Dawnhold (7990, 11030) – five banners – Veilspire (16690, 5640), 
 **Layers:** the sky is the same map `SKY` (30,000) further down in y, the caves `DEEP` (60,000). Use `layerOf(y)`, `groundY(y)`, `onGround(o)`; never compare a raw y with a place on the map without them. Anything far away in y never meets, so each layer needs no other special cases.
 The friendly city Hearthmere is at (1000, 5060): enemies lose interest there and wounds heal. Three rivers block walking (not shots); cross at the bridges.
 Anything placed on the map must pass `landClear()` (`world/city.js`): not in water, on a road, on a bridge or in the city. Chasing things use `wayTo()` to find a bridge.
-**Mountains** (`peaks`, built late in `setupPasses()`) are drawn much larger than their solid foot: anything placed on the map must also pass `onPeak(x, y)` (`world/relief.js`), or it stands inside a mountain's picture. Trees there are removed in `world/passes.js`. What blocks is smaller than what `onPeak` keeps free: a circle at every foot (`peaks`: 105 to 169 in radius, at most 154 apart along a run, so they overlap), left out at roads, rivers and kept places (the passes), plus Mount Hoarfrost's bands; `rockAt(x, y)` asks both.
+**Mountains** (`peaks`, built late in `setupPasses()`) are drawn much larger than their solid foot: anything placed on the map must also pass `onPeak(x, y)` (`world/relief.js`), or it stands inside a mountain's picture. Trees there are removed in `world/passes.js`. What blocks is smaller than what `onPeak` keeps free: the rock of a face's picture inside the circle of each of its feet (`peaks`: 105 to 169 in radius, at most 154 apart along a run; `footBlocks()`), left out at roads, rivers and kept places (the passes), plus Mount Hoarfrost's bands; `rockAt(x, y)` asks both.
 `world/map.js` places the oldest objects at old coordinates and then **shifts** them (+1500 x, +1200 y): put new things *after* the shifts.
 
 ## Other documents (read only when needed)

@@ -28,7 +28,7 @@ try {
     const { canHit } = await import('/src/player/combat.js');
     const { chasms } = await import('/src/world/chasms.js');
     const { onIsle, peakRuns } = await import('/src/world/relief.js');
-    const { planRanges } = await import('/src/render/ridgePlan.js');
+    const { planRanges } = await import('/src/world/ridgePlan.js');
     const check = (ok, msg) => {
       if (!ok) throw Error(msg);
     };

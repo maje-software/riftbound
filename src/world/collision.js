@@ -1,5 +1,5 @@
 // Solid objects grid, rock lookup, moving with collision.
-import { onPeak } from './relief.js';
+import { footBlocks, onPeak } from './relief.js';
 import { onSpine } from './gloam.js';
 import {courtWall} from './bloodCourt.js';
 import {openLip} from './brinks.js';
@@ -120,7 +120,9 @@ export function collides(x, y, r, surfaceId = '', overGap = false) {
           const wx = o.x2 - o.x,
             wy = o.y2 - o.y,
             t = Math.max(0, Math.min(1, ((x - o.x) * wx + (y - o.y) * wy) / (wx * wx + wy * wy)));
-          if (Math.hypot(x - o.x - wx * t, y - o.y - wy * t) < r + o.r) return true;
+          // a mountain's foot blocks only where the rock of its picture stands
+          if (Math.hypot(x - o.x - wx * t, y - o.y - wy * t) >= r + o.r) continue;
+          if (!o.foot || footBlocks(o.foot, x, y, r)) return true;
         } else if (o.w !== undefined) {
           if (x + r > o.x && x - r < o.x + o.w && y + r > o.y && y - r < o.y + o.h) return true;
         } else {

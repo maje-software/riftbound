@@ -30,7 +30,7 @@ try {
     const { peakRuns, peaks } = await import('/src/world/relief.js');
     const { spines, passes, crags } = await import('/src/world/gloam.js');
     const { arch } = await import('/src/world/umbrage.js');
-    const { planRanges } = await import('/src/render/ridgePlan.js');
+    const { planRanges } = await import('/src/world/ridgePlan.js');
     const { prepareRanges, hasFace, paintFace } = await import('/src/render/ridgeArt.js');
     const { stillCanvas } = await import('/src/render/canvas.js');
 
@@ -97,7 +97,7 @@ try {
     cam.y = 23663 - H / 2;
     // Ground draw calls extend off-screen for cast shadows. Compare all the
     // visible missing formations against both fallbacks, independent of that margin.
-    const { planRanges } = await import('/src/render/ridgePlan.js');
+    const { planRanges } = await import('/src/world/ridgePlan.js');
     const visible = planRanges(spines)
       .filter((p) => !hasFace(p.face) && Math.abs(p.x - 26780) < W / 2 && Math.abs(p.y - 23663) < H / 2)
       .flatMap((p) => p.feet);

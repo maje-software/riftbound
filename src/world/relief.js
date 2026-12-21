@@ -7,6 +7,8 @@ import { buildShore, shoal, shoreline, gullrest } from './continent.js';
 import { hash2 } from '../core/math.js';
 import { nearPath, rockFace } from './scarps.js';
 import { isTrial } from './elevation.js';
+import { planRanges } from './ridgePlan.js';
+import { FACE_ROCK } from './ridgeProfiles.js';
 
 // Activate after seed placement so no ordinary quest, enemy or chest is ever placed on a raised surface.
 // This district does not generate a waypoint or change the parent biome's stats and discovery progress.
@@ -573,17 +575,39 @@ export function onPeak(x, y, pad = 0) {
     }
   return false;
 }
-// ---- Rock that stops shots, spells and reach (combat/altitude.js). The walls of the mountains only stopped walking, so an
-// arrow flew through a range: these are the same solid feet (the circles that buildRelief() turns into walls) and the
-// boxes of the mountains that stand alone (Mount Hoarfrost, handed over by world/passes.js).
+// ---- What blocks under a range, for walking and for shots, spells and reach (combat/altitude.js): the rock of its pictures.
+// Every foot has a circle, but a circle blocks only where the picture of its face stands on it (the outline of each
+// picture: world/ridgeProfiles.js). The whole circles blocked before, and between two faces of a run that goes north the
+// ground between the pictures was a wall: one saw the way through and could not take it. Where two wide faces meet, the
+// rock painted between them (the joints of render/ridgeDepth.js) blocks as a circle of its own, so a range stays closed.
+// Mount Hoarfrost blocks with its boxes (handed over by world/passes.js).
 const ROCK_CELL = 256;
-let rockGrid = null; // cell -> feet that reach into it (built on first use, after buildRelief)
+let rockGrid = null; // cell -> feet and joints that reach into it (built on first use, after buildRelief)
 let massifs = [],
   massifBounds = null;
+const faceOf = new Map(); // foot -> the face whose picture stands on it
+export const peakJoints = [];
+// Whether a face's rock stands at (x, y) of its foot's circle. r: the size of whoever asks, who is stopped at the rock's edge.
+export function footBlocks(foot, x, y, r = 0) {
+  const site = faceOf.get(foot),
+    rock = site && FACE_ROCK[site.face];
+  if (!rock) return true; // a joint, or a face without a picture
+  if (r) {
+    const d = Math.hypot(foot.x - x, foot.y - y),
+      k = Math.min(1, r / Math.max(d, 1));
+    x += (foot.x - x) * k;
+    y += (foot.y - y) * k;
+  }
+  const u = ((x - site.x) / site.w) * (site.flip ? -1 : 1) + 0.5,
+    i = Math.floor(u * rock[0].length);
+  if (i < 0 || i >= rock[0].length) return false;
+  const v = 100 + ((y - site.y - site.toe - site.slope * (x - site.x)) * 100) / site.h;
+  return v > rock[0][i] + 2 && v < rock[1][i];
+}
 export function rockAt(x, y) {
   if (!rockGrid) {
     rockGrid = new Map();
-    for (const p of peaks)
+    for (const p of [...peaks, ...peakJoints])
       for (let cx = Math.floor((p.x - p.r) / ROCK_CELL); cx <= Math.floor((p.x + p.r) / ROCK_CELL); cx++)
         for (let cy = Math.floor((p.y - p.r) / ROCK_CELL); cy <= Math.floor((p.y + p.r) / ROCK_CELL); cy++) {
           const k = cx * 4096 + cy;
@@ -592,7 +616,7 @@ export function rockAt(x, y) {
         }
   }
   const near = rockGrid.get(Math.floor(x / ROCK_CELL) * 4096 + Math.floor(y / ROCK_CELL));
-  if (near) for (const p of near) if ((x - p.x) ** 2 + (y - p.y) ** 2 < p.r * p.r) return true;
+  if (near) for (const p of near) if ((x - p.x) ** 2 + (y - p.y) ** 2 < p.r * p.r && footBlocks(p, x, y)) return true;
   const m = massifBounds;
   if (m && x > m.x && x < m.x2 && y > m.y && y < m.y2)
     for (const b of massifs) if (x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) return true;
@@ -648,9 +672,25 @@ export function buildRelief(keep, clear, wall, alone = []) {
         }
         run.push(foot);
         peaks.push(foot);
-        wall({ x: x - 2, y, x2: x + 2, y2: y, r });
+        wall({ x: x - 2, y, x2: x + 2, y2: y, r, foot });
       }
     }
   }
+  // Which picture stands on each foot, and the rock between two wide faces (the same plan and joints as the renderer's).
+  faceOf.clear();
+  peakJoints.length = 0;
+  for (const site of planRanges(peakRuns)) for (const foot of site.feet) faceOf.set(foot, site);
+  for (const run of peakRuns)
+    for (let i = 1; i < run.length; i++) {
+      const a = run[i - 1],
+        b = run[i];
+      if (faceOf.get(a) === faceOf.get(b) || faceOf.get(a).w <= 550 || faceOf.get(b).w <= 550) continue;
+      const dx = b.x - a.x,
+        dy = b.y - a.y,
+        k = a.r / (a.r + b.r) - (0.1 * dy) / Math.max(Math.hypot(dx, dy), 1),
+        joint = { x: a.x + dx * k, y: a.y + dy * k, r: Math.min(a.r, b.r) * 0.6 };
+      peakJoints.push(joint);
+      wall({ x: joint.x - 2, y: joint.y, x2: joint.x + 2, y2: joint.y, r: joint.r });
+    }
   peaks.sort((a, b) => a.y - b.y);
 }

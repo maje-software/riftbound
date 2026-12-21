@@ -1,6 +1,6 @@
 // Depth submission and view culling for painted mountain chains on the ground and above the clouds.
 import { ctx, cam, W, H } from './canvas.js';
-import { planRanges } from './ridgePlan.js';
+import { planRanges } from '../world/ridgePlan.js';
 import { hasFace, paintFace, warmFace } from './ridgeArt.js';
 
 import { cutaways, windowAt, maskedFace, groupJoints, drawLedges } from './ridgeDepth.js';

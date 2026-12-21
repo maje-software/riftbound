@@ -98,10 +98,9 @@ function blendMask(face, variation) {
     r
   );
 }
-// What blocks under a range is a circle at every foot (world/relief.js), and a face covers only part of the circles it
-// stands on: beside a narrow peak, and between two faces of a run that goes north, bare ground was a wall, and looked
-// like a way through. Every foot now lies on rock of its own: a field of boulders in the face's stone, as large as the
-// circle. Where it shows, there is no way; where the ground shows, there is.
+// Every foot of a range lies on loose stones of its face's colour, as large as its circle: scree around the rock. They
+// block nobody. What blocks is the rock of the pictures (footBlocks() in world/relief.js): when the whole circles
+// blocked, the stones between two faces of a run that goes north were a wall, and looked like the way through they now are.
 const SLAB = 116; // the circle's radius in the slab's picture, which is 320 across
 function footSlab(face, variation) {
   let key = face + variation + 'slab';
@@ -112,7 +111,6 @@ function footSlab(face, variation) {
     [light, shade] = [`fen`, `tor`, `needle`].includes(face) ? [`#8fa39c`, `#2b3a3c`] : stoneTones(face),
     seed = face.length * 7 + face.charCodeAt(0) + variation * 31,
     turn = hash2(seed, 3) * 6.283;
-  // Its outline never falls far inside the circle (bare ground there would be a wall again) and bulges out of it a little.
   const edge = (a) => SLAB * (1.05 + 0.05 * Math.sin(3 * a + turn) + 0.035 * Math.sin(7 * a + turn * 2.3));
   g.translate(resolution, resolution);
   const bed = (grow, colour) => {

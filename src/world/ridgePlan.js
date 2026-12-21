@@ -1,6 +1,6 @@
 // Group adjacent collision footprints into continuous, sloping rock faces.
 import { hash2 } from '../core/math.js';
-import { regionAt } from '../world/regions.js';
+import { regionAt } from './regions.js';
 
 const geology = {
   plains: `pine`,

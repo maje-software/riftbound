@@ -4,13 +4,13 @@ import { H, W, cam, ctx } from '../render/canvas.js';
 import { terrainZ } from '../world/elevation.js';
 import { crags } from '../world/gloam.js';
 import { mountainSolids } from '../world/map.js';
-import { peaks } from '../world/relief.js';
+import { footBlocks, peakJoints, peaks } from '../world/relief.js';
 
 // Runs once at startup, called by main.js.
 export function setupWallsDebug() {
   channel(
     'walls',
-    'Draw what blocks walking and shots on the mountains over their pictures (red: a range, violet: the Gloamspine, yellow: Mount Hoarfrost)',
+    'Draw what blocks walking and shots on the mountains over their pictures (red: a range, filled where its rock blocks; violet: the Gloamspine, yellow: Mount Hoarfrost)',
     { temporary: true },
   );
 }
@@ -32,7 +32,25 @@ export function drawWalls() {
   if (!debugOn.walls) return;
   ctx.save();
   ctx.lineWidth = 3;
-  feet(peaks, '#ff4242');
+  // A range: the circle of every foot as a thin line, and filled where the rock of its picture stands, which is what blocks.
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#ff424280';
+  ctx.fillStyle = '#ff424270';
+  ctx.beginPath();
+  const cells = new Path2D();
+  for (const p of peaks) {
+    if (p.x + p.r < cam.x || p.x - p.r > cam.x + W || p.y + p.r < cam.y - 300 || p.y - p.r > cam.y + H + 300) continue;
+    const z = terrainZ(p.x, p.y);
+    ctx.moveTo(p.x + p.r, p.y - z);
+    ctx.arc(p.x, p.y - z, p.r, 0, 6.283);
+    for (let y = p.y - p.r; y < p.y + p.r; y += 12)
+      for (let x = p.x - p.r; x < p.x + p.r; x += 12)
+        if ((x + 6 - p.x) ** 2 + (y + 6 - p.y) ** 2 < p.r * p.r && footBlocks(p, x + 6, y + 6)) cells.rect(x, y - z, 12, 12);
+  }
+  ctx.stroke();
+  ctx.fill(cells);
+  ctx.lineWidth = 3;
+  feet(peakJoints, '#ff4242');
   feet(crags, '#c56bff');
   // Mount Hoarfrost's boxes lie on the hills like everything else: each corner and every 60 units between them is lifted.
   ctx.strokeStyle = '#ffd23c';

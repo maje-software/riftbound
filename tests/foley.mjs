@@ -143,22 +143,17 @@ try {
       'Cave reflections missing or too loud',
     );
 
-    // A whole quest page is readable while a bounded, wordless phrase animates the face.
-    const { renderBabble, talkingMouth } = await import('/src/audio/voices.js');
+    // A whole quest page is readable at once while the speaker's blips animate the face.
+    const { murmur, talkingMouth } = await import('/src/audio/voices.js');
     const { openDialogue, closeDialogue } = await import('/src/ui/dialogue.js');
     const { personById } = await import('/src/quests/people.js');
     const { frontSettings } = await import('/src/ui/frontierPanel.js');
     const speaker = personById('mira');
-    const clip = renderBabble(ac, speaker, 460, true),
-      other = renderBabble(ac, personById('hale'), 460, true);
-    const voice = metrics(clip.buffer.getChannelData(0));
-    check(voice.rms > 0.015 && voice.peak < 0.48 && clip.buffer.duration < 2, 'Invalid chatter level or timing');
-    check(voice.signature !== metrics(other.buffer.getChannelData(0)).signature, 'Identical greetings');
     const greeting = { who: speaker, pages: ['Hello there?'] };
     const beforeVolume = frontSettings.voices;
-    const start = audio.ac.createBufferSource.bind(audio.ac);
+    const start = audio.ac.createOscillator.bind(audio.ac);
     let started = 0;
-    audio.ac.createBufferSource = () => {
+    audio.ac.createOscillator = () => {
       started++;
       return start();
     };
@@ -170,13 +165,15 @@ try {
       frontSettings.voices = 0.8;
       openDialogue(greeting);
       check(
-        started === 1 && document.querySelector('#dialogue p').textContent === greeting.pages[0],
-        'Greeting or instant text missing',
+        started === 2 && document.querySelector('#dialogue p').textContent === greeting.pages[0],
+        'Greeting chime or instant text missing',
       );
+      murmur(speaker.voice);
+      check(started === 4 && talkingMouth() >= 0, 'Blip missing');
       closeDialogue();
       check(!talkingMouth(), 'Portrait kept talking after close');
     } finally {
-      audio.ac.createBufferSource = start;
+      audio.ac.createOscillator = start;
       frontSettings.voices = beforeVolume;
     }
 
@@ -232,7 +229,6 @@ try {
       cobbles,
       rock,
       cave,
-      voice,
       instruments: hashes.size,
       burst: count,
       peak: r.peak,

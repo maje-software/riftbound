@@ -1,6 +1,6 @@
 // The conversation window: a portrait that talks, the text as it is spoken, SPACE for the next part, answers at the end.
 import { seal } from '../render/heraldry.js';
-import { chatter, hush, talkingMouth } from '../audio/voices.js';
+import { greet, hush, murmur, talkingMouth } from '../audio/voices.js';
 import { actionKey } from './bindings.js';
 // Also the lines that bosses say across the screen. What is said: quests/talk.js.
 import { questById, rewardText } from '../quests/journey.js';
@@ -8,7 +8,8 @@ import { clearInput, queueAction } from '../core/actions.js';
 import { state } from '../core/state.js';
 import { paintPortrait } from '../render/people.js';
 
-const FADE = 0.26;
+const LETTERS = 46, // per second: the pace of the voice
+  FADE = 0.26;
 let talk = null, // { who, pages, options, page, shown, left (fading out), at }
   waiting = 0, // an answer was sent: the window stays a moment for the reply
   last = 0;
@@ -56,18 +57,20 @@ export function openDialogue(e) {
   }
   talk.pages = [talk.pages.join('\n\n')];
   box.scrollTop = 0;
+  if (!e.who.inscription && !talk.pages[0].startsWith('(')) greet(e.who.voice);
   startPage();
 }
 function startPage() {
   const page = talk.pages[talk.page] || '…';
-  Object.assign(talk, { full: page, shown: 0, left: 0 });
+  Object.assign(talk, { full: page, shown: 0, left: 0, said: 0, syllable: 0.25 });
   text.textContent = '';
   text.classList.remove('gone');
-  // Only length and punctuation shape the chatter. The full quest remains immediately readable.
+  // The full quest is readable at once; the voice walks through it at its own pace (voiceOn).
+  // Notes in brackets and inscriptions are read in silence.
   const note = page.startsWith('(');
   text.classList.toggle('note', note);
-  if (note || talk.who.inscription) hush();
-  else chatter(talk.who, page.length, /\?\s*$/.test(page));
+  talk.silent = note || !!talk.who.inscription;
+  if (talk.silent) hush();
   choices.innerHTML = '';
   more.textContent = '';
   talk.shown = page.length;
@@ -76,6 +79,23 @@ function startPage() {
 }
 const finished = () => talk.shown >= talk.full.length;
 const isLast = () => talk.page >= talk.pages.length - 1;
+// After a comma or a full stop the speaker takes a breath.
+const breath = (ch) => (/[,;:—–]/.test(ch) ? 0.16 : /[.!?…\n]/.test(ch) ? 0.3 : 0);
+// One blip per syllable, following the text: a pause at commas and full stops, the pitch falls at a sentence's end
+// and rises on a question.
+function voiceOn(dt) {
+  if (talk.silent || talk.said >= talk.full.length) return;
+  const from = Math.floor(talk.said);
+  talk.said = Math.min(talk.full.length, talk.said + LETTERS * dt);
+  const n = Math.floor(talk.said);
+  for (let i = from; i < n; i++) talk.syllable = Math.max(talk.syllable, breath(talk.full[i]));
+  if ((talk.syllable -= dt) > 0 || !/[a-z]/i.test(talk.full[n] || '')) return;
+  const rest = talk.full.slice(n),
+    end = rest.search(/[.!?…]/),
+    ask = end >= 0 && rest[end] === '?';
+  talk.syllable = 0.1 + Math.random() * 0.04;
+  murmur(talk.who.voice, { fall: end >= 0 && end < 10 ? 1 - end / 10 : 0, ask, stress: /[A-Z]/.test(talk.full[n]) });
+}
 // SPACE: first shows the whole text, then goes on.
 function next() {
   if (!talk || talk.left > 0) return;
@@ -173,7 +193,10 @@ export function dialogueFrame(now) {
       talk.page++;
       startPage();
     }
-  } else showChoices();
+  } else {
+    showChoices();
+    voiceOn(dt);
+  }
   const t = now / 1000,
     mouth = talkingMouth(),
     g = face.getContext('2d');

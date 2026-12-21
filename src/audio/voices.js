@@ -1,126 +1,119 @@
-// Short, wordless vowel gestures for conversations. The portrait follows the same envelope as the sound.
+// The wordless voice of conversations: one short blip per syllable in the speaker's register, and a chime as a talk opens.
 import { audio, audioMuted } from './audio.js';
 import { frontSettings } from '../ui/frontierPanel.js';
 
-// Fundamental, syllable length and resonance shift. No spoken words or recorded greetings.
-const kinds = {
-  man: [152, 0.123, 1],
-  'man-low': [103, 0.145, 0.87],
-  'man-high': [189, 0.11, 1.07],
-  'man-old': [126, 0.171, 0.91],
-  woman: [231, 0.121, 1.13],
-  'woman-high': [285, 0.107, 1.19],
-  'woman-low': [179, 0.133, 1.05],
-  'woman-old': [184, 0.166, 1.03],
-  child: [329, 0.095, 1.25],
-  cow: [79, 0.234, 0.73],
-  seraph: [167, 0.178, 0.92],
+// The blip's frequency for every kind of person. No spoken words, no recorded greetings.
+const TONES = {
+  man: 130,
+  'man-low': 88,
+  'man-high': 180,
+  'man-old': 110,
+  woman: 215,
+  'woman-low': 170,
+  'woman-high': 270,
+  'woman-old': 180,
+  child: 340,
+  cow: 62,
+  seraph: 150,
 };
-const vowels = [
-  [752, 1192],
-  [501, 1780],
-  [341, 2150],
-  [532, 876],
-  [386, 1004],
-  [660, 1590],
+// Two resonances per vowel (a, e, i, o, u) give each blip its colour.
+const VOWELS = [
+  [730, 1090],
+  [530, 1840],
+  [390, 1990],
+  [570, 840],
+  [440, 1020],
 ];
-const rate = 24000;
-const tau = 2 * Math.PI;
+// The blips go through the voice channel (audio/audio.js), whose volume is the Voices setting.
+const heard = () => !!audio && !audioMuted && !!frontSettings.voices && !!frontSettings.master;
+let spoke = null, // the last blip: { at, len, power }, for the portrait's mouth
+  hello = 0;
 
-function envelope(u) {
-  if (u < 0 || u > 1) return 0;
-  const k = Math.min(1, u * 5.4, (1 - u) * 2.2);
-  return k * k * (3 - 2 * k);
+// One syllable. fall: 0 in the middle of a sentence, up to 1 on its last syllables (the pitch drops);
+// ask: a question (it rises instead); stress: a capital letter.
+export function murmur(kindName, { fall = 0, ask = false, stress = false } = {}) {
+  if (!heard()) return;
+  const tone = TONES[kindName] || TONES.man,
+    { ac } = audio,
+    t = ac.currentTime,
+    len = 0.07 + Math.random() * 0.035 + (stress ? 0.03 : 0),
+    [f1, f2] = VOWELS[(Math.random() * VOWELS.length) | 0],
+    lift = tone > 200 ? 1.15 : 1,
+    base = tone * (0.95 + Math.random() * 0.12) * (ask ? 1 + fall * 0.25 : 1 - fall * 0.18) * (stress ? 1.08 : 1),
+    o = ac.createOscillator(),
+    vib = ac.createOscillator(),
+    vibDepth = ac.createGain(),
+    a = ac.createBiquadFilter(),
+    b = ac.createBiquadFilter(),
+    mixA = ac.createGain(),
+    mixB = ac.createGain(),
+    g = ac.createGain();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(base, t);
+  o.frequency.linearRampToValueAtTime(base * (ask ? 1.06 : 0.94), t + len);
+  vib.frequency.value = 6;
+  vibDepth.gain.value = base * 0.015;
+  vib.connect(vibDepth).connect(o.frequency);
+  for (const [f, freq, q] of [
+    [a, f1 * lift, 7],
+    [b, f2 * lift, 9],
+  ]) {
+    f.type = 'bandpass';
+    f.frequency.value = freq;
+    f.Q.value = q;
+  }
+  mixA.gain.value = 1;
+  mixB.gain.value = 0.55;
+  o.connect(a).connect(mixA).connect(g);
+  o.connect(b).connect(mixB).connect(g);
+  const v = 0.075;
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(v, t + 0.012);
+  g.gain.setValueAtTime(v * 0.8, t + len * 0.6);
+  g.gain.linearRampToValueAtTime(0, t + len);
+  g.connect(audio.voice);
+  o.start(t);
+  vib.start(t);
+  o.stop(t + len + 0.02);
+  vib.stop(t + len + 0.02);
+  o.onended = () => g.disconnect();
+  spoke = { at: t, len: len * 1.3, power: stress ? 1 : 0.8 };
 }
 
-// Harmonics around two changing vowel resonances give the syllables their colour.
-// The same speaker keeps a register, while question endings lift and statements settle.
-export function renderBabble(ac, who, length, question = false) {
-  let hash = 37;
-  for (const c of String(who.id || who.name || '')) hash = (Math.imul(hash, 31) + c.charCodeAt(0)) >>> 0;
-  const [pitch, pace, shift] = kinds[who.voice] || kinds.man;
-  const hz = pitch * (0.94 + (hash % 17) * 0.008);
-  const count = who.voice === 'cow' ? 3 : Math.min(9, 3 + Math.floor(length / 33));
-  let seed = hash + length * 47;
-  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-  const turns = [];
-  let next = 0.012,
-    last = -1;
-  for (let i = 0; i < count; i++) {
-    const final = i === count - 1,
-      accent = i % 3 === 0;
-    const len = pace * (0.81 + rand() * 0.29) * (final ? 1.32 : accent ? 1.1 : 0.89);
-    const v = (last + 1 + Math.floor(rand() * (vowels.length - 1))) % vowels.length;
-    last = v;
-    const note = hz * (0.89 + rand() * 0.19) * (accent ? 1.16 : 1) * (final ? (question ? 1.13 : 0.87) : 1);
-    turns.push({
-      at: next,
-      len,
-      note,
-      v,
-      power: accent ? 1 : 0.84,
-      bend: final ? (question ? 0.29 : -0.25) : rand() * 0.38 - 0.21,
-    });
-    next += len + 0.008 + (i % 3 === 2 ? 0.077 : 0.015 * rand());
+// A small sound as a conversation starts: a soft two-note chime, then the speaker's “hm?” in their register.
+export function greet(kindName) {
+  if (!heard()) return;
+  const { ac } = audio,
+    t = ac.currentTime;
+  for (const [freq, when] of [
+    [660, 0],
+    [990, 0.07],
+  ]) {
+    const o = ac.createOscillator(),
+      g = ac.createGain();
+    o.type = 'triangle';
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0, t + when);
+    g.gain.linearRampToValueAtTime(0.028, t + when + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + when + 0.5);
+    o.connect(g).connect(audio.voice);
+    o.start(t + when);
+    o.stop(t + when + 0.55);
+    o.onended = () => g.disconnect();
   }
-  const buffer = ac.createBuffer(1, Math.ceil(next * rate), rate);
-  const samples = buffer.getChannelData(0);
-  for (const { at, len, note, v, power, bend } of turns) {
-    const [a, b] = vowels[v];
-    // Bake one cycle per syllable and read it at a sliding pitch.
-    const wave = new Float32Array(512);
-    for (let h = 1; h <= Math.min(32, 4400 / note); h++) {
-      const f = (h * note) / shift;
-      const gain = 0.31 / h + 0.4 * Math.exp(-(((f - a) / 212) ** 2)) + 0.18 * Math.exp(-(((f - b) / 258) ** 2));
-      for (let j = 0; j < wave.length; j++) wave[j] += gain * Math.sin((tau * h * j) / wave.length);
-    }
-    let phase = 0;
-    const n = Math.floor(len * rate),
-      start = Math.floor(at * rate);
-    for (let i = 0; i < n; i++) {
-      const u = i / n,
-        env = envelope(u);
-      const scoop = 1 - 0.28 * Math.max(0, 1 - u * 4) + 0.092 * Math.sin(Math.PI * u) + bend * u;
-      phase += (note * scoop * wave.length) / rate;
-      const value = wave[phase & 511] + (rand() - 0.5) * 0.042;
-      samples[start + i] = (0.31 * env * power * value) / Math.sqrt(0.75 + value * value);
-    }
-  }
-  return { buffer, turns };
+  clearTimeout(hello);
+  hello = setTimeout(() => murmur(kindName, { stress: true, ask: true, fall: 1 }), 120);
 }
 
-let active = null;
+// The speaker falls silent (a blip is too short to need cutting off).
 export function hush() {
-  if (!active) return;
-  const { src, gain } = active;
-  active = null;
-  const now = src.context.currentTime;
-  gain.gain.setTargetAtTime(0, now, 0.006);
-  src.stop(now + 0.032);
+  clearTimeout(hello);
+  spoke = null;
 }
-export function chatter(who, length, question) {
-  hush();
-  if (!audio || audioMuted || !frontSettings.voices || !frontSettings.master || !length) return;
-  const { ac, voice } = audio;
-  const { buffer, turns } = renderBabble(ac, who, length, question);
-  const src = ac.createBufferSource(),
-    gain = ac.createGain();
-  src.buffer = buffer;
-  src.connect(gain).connect(voice);
-  const start = ac.currentTime;
-  active = { src, gain, start, turns };
-  src.onended = () => {
-    if (active?.src === src) active = null;
-    src.disconnect();
-    gain.disconnect();
-  };
-  src.start(start);
-}
+
+// How far the portrait's mouth is open, 0 to 1: it follows the blips.
 export function talkingMouth() {
-  if (!active || audioMuted || !frontSettings.voices || !frontSettings.master) return 0;
-  const t = audio.ac.currentTime - active.start;
-  for (const s of active.turns) {
-    if (t >= s.at && t < s.at + s.len) return envelope((t - s.at) / s.len) * s.power * (0.75 + 0.05 * s.v);
-  }
-  return 0;
+  if (!spoke || !heard()) return 0;
+  const u = (audio.ac.currentTime - spoke.at) / spoke.len;
+  return u < 0 || u > 1 ? 0 : Math.sin(Math.PI * u) * spoke.power;
 }

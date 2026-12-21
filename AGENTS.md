@@ -14,7 +14,9 @@ The player picks one of six classes (Warrior, Necromancer, Mage, Shadowstalker, 
 
 Decisions that are easy to undo by mistake:
 
-- **Quest dialogue** uses wordless oscillators and animated portrait mouths. Keep browser speech synthesis and recorded greetings out of conversations.
+- **Quest dialogue** uses wordless oscillators and animated portrait mouths: one short blip per syllable while the voice
+  walks through the text (`voiceOn()` in `ui/dialogue.js`, `murmur()` in `audio/voices.js`), and a two-note chime as a talk
+  opens. These blips were lost once and asked back. Keep browser speech synthesis and recorded greetings out of conversations.
 - **Menus, conversations and the pause screen keep the sound on** (`updateAudio()` in `audio/audio.js`): the volumes in Options must be
   audible while you set them, and quest givers murmur as they talk. Only death, the end screen, a hidden window and N silence it.
 - **The Ember Shards, the beacon and the Rift Warden are gone on purpose.** Old saves still load.
@@ -173,7 +175,7 @@ Decisions that are easy to undo by mistake:
 | **Quests and storylines**: the texts, steps and rewards | `quests/book/dawn.js` (Legion), `quests/book/veil.js` (Court), `quests/book/roads.js` (everybody, mounts) |
 | The people: who they are, where they stand, what they say, secrets | `quests/cast/dawnhold.js`, `quests/cast/veilspire.js`, `quests/cast/wanderers.js` (all together: `quests/people.js`); looks: `render/people.js` |
 | How quests work (kinds of steps, counting, rewards) / conversations and answers | `quests/journey.js` / `quests/talk.js` |
-| The box with the talking portrait, SPACE / voices (switched off: `VOICES_ON`; the murmur and greeting still play) | `ui/dialogue.js` / `audio/voices.js` |
+| The box with the talking portrait, SPACE, the pace of the voice / the blips per syllable and the opening chime | `ui/dialogue.js` / `audio/voices.js` |
 | Things in the cities that answer to E (fountain, ducks, graves…) | `quests/curios.js` |
 | Things to pick up for quests, shrines, people and riders in the world | `render/quests.js` |
 | The gods: devotion, ranks, prayers, offerings, the grace that catches a killing blow, which deeds please whom (`DEEDS`, `pleases()`) | `player/faith.js` (explained in the guide, H → Gods) |

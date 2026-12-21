@@ -244,6 +244,7 @@ try {
           );
           slay(boss());
           step();
+          (await import('/tests/collect.mjs')).collect();
           test(
             C.bag.some((it) => it.name === 'Heart of the Works'),
             'loot',

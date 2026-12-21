@@ -1,4 +1,5 @@
 // The HUD, derived from state about 10 times a second.
+import { lootHint } from '../items/field.js';
 import { wayhouses } from '../world/wayhouses.js';
 import { aerie, denAt } from '../world/aerie.js';
 import {prettyKey as flightKey} from './bindings.js';
@@ -396,7 +397,7 @@ export function renderHud() {
   near = animal ? 'Press ' + prettyKey('e') + ' to greet the ' + (animal.kind === 'rabbit' ? 'rabbit' : 'cow') : '';
   near = nearThing()
     ? 'E · TAKE IT'
-    : dungeonHint() || (dungeonInside(player.x, player.y) ? '' : frontierHint() || expansionHint() || near);
+    : lootHint() || dungeonHint() || (dungeonInside(player.x, player.y) ? '' : frontierHint() || expansionHint() || near);
   updateExpansionHud();
   updatePaleHud();
   updateFrontierHud();
@@ -569,9 +570,7 @@ function updateFrontierHud() {
         : r.name.toUpperCase());
   const live = f.active
     ? `${frontierSites.find((s) => s.id === f.site)?.title} · Wave ${f.wave}/3`
-    : f.starfall
-      ? `Starfall · ${Math.ceil(f.starfall.left)}s · ${f.starfall.fragments.filter((f) => f.got).length}/3`
-      : fights().map((f) => f.status?.()).find(Boolean);
+    : fights().map((f) => f.status?.()).find(Boolean);
   const realm=FACTIONS[stateAt(player.x,player.y)];
   announceZone(title, live || [realm?.name,localContour()].filter(Boolean).join(' · '), !!live);
 }

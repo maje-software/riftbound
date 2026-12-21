@@ -280,6 +280,8 @@ export function mountAtlas(el, travel) {
       .filter((s) => Math.hypot(s.x - x, s.y - y) < 13)
       .sort(
         (a, b) =>
+          Number((b.expedition && Math.hypot(b.x - x, b.y - y) < 9) || false) -
+            Number((a.expedition && Math.hypot(a.x - x, a.y - y) < 9) || false) ||
           !!b.ferry - !!a.ferry ||
           !!b.waypoint - !!a.waypoint ||
           !!b.task - !!a.task ||

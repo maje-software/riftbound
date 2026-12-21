@@ -5,7 +5,7 @@ import { alivePlayers, nearestAlive } from '../core/party.js';
 import { simRng } from '../core/seed.js';
 import { asPlayer, player } from '../core/state.js';
 import { encounterActive } from './rules.js';
-import { addRelic } from '../items/gear.js';
+import { dropRelic } from '../items/gear.js';
 import { grantCurrency, spawnLoot } from '../items/loot.js';
 import { gainXp, killXp, progress } from '../player/progress.js';
 import { arena, enemies } from '../world/map.js';
@@ -135,7 +135,7 @@ function reward(w) {
   player.energy = Math.min(100, player.energy + 25);
   if (w % 5 === 0) {
     const tier = w % 25 === 0 ? 'Epic' : 'Rare';
-    const loot = addRelic(prizes[(w / 5 - 1) % prizes.length], tier);
+    const loot = dropRelic(arena, prizes[(w / 5 - 1) % prizes.length], tier);
     toast('CHAMPION FALLEN · ' + loot.name.toUpperCase());
   } else toast('WAVE ' + w + ' CLEARED · CHOOSE A BOON');
 }

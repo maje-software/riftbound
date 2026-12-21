@@ -1,4 +1,6 @@
 // A tidal chapel of brass and slate. The wardens swing their bells before each peal.
+import { eruption } from '../render/groveSpells.js';
+import {submitGate} from '../render/doorways.js';
 import { drawDelve } from '../render/delveArt.js';
 import { projectLandscape } from '../render/hills.js';
 import { cam, ctx as g, W, H } from '../render/canvas.js';
@@ -86,6 +88,7 @@ function gate(x, y) {
   }
 }
 export function drawBelfryGate() {
+ if(submitGate('bell',belfryGate))return;
   if (!visible(belfryGate.x, belfryGate.y, 210)) return;
   gate(belfryGate.x, belfryGate.y);
   plaque('THE DROWNED BELFRY', belfryGate.x, belfryGate.y - 153, mint);
@@ -105,22 +108,7 @@ export function drawBelfry() {
     gate(bells[2].x, bells[2].y);
     plaque('RETURN TO SALTWIND', bells[2].x, bells[2].y + 53, mint);
   }
-  for (const h of belfry.hazards) {
-    g.save();
-    g.beginPath();
-    g.arc(h.x, h.y, h.r, 0, tau);
-    if (h.inner) {
-      g.moveTo(h.x + h.inner, h.y);
-      g.arc(h.x, h.y, h.inner, 0, tau, true);
-    }
-    g.fillStyle = h.hit ? '#fff2aa88' : '#ed383454';
-    g.fill('evenodd');
-    g.strokeStyle = '#ff9763';
-    g.lineWidth = 3;
-    g.stroke();
-    if (!h.hit) ring(h.x, h.y, h.inner + ((h.r - h.inner) * h.age) / h.wait, '#ffe091bb', 3);
-    g.restore();
-  }
+  for (const h of belfry.hazards) eruption(h, true);
   projectLandscape();
   drawCombat(visible);
   drawParty();

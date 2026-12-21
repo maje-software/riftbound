@@ -1,24 +1,20 @@
-// Expeditions at the three frontier sites, and Starfall.
+// Expeditions at the three frontier sites, their waves and rewards.
 import { grantPattern } from '../items/gear.js';
 import { canReach, spaceDistance } from '../combat/altitude.js';
-import { isTrial } from '../world/elevation.js';
 import { enemyShot, hitOnce, spawnHazard } from '../combat/hazards.js';
-import { far, pocketAt, world } from '../core/constants.js';
+import { far } from '../core/constants.js';
 import { burst, gameSfx, toast } from '../core/events.js';
-import { clamp } from '../core/math.js';
-import { asNearest, forEachHittable, forEachParticipant, nearestAlive, partyScale, pickAlive } from '../core/party.js';
+import { asNearest, forEachHittable, forEachParticipant, nearestAlive, partyScale } from '../core/party.js';
 import { simRng } from '../core/seed.js';
 import { asPlayer, enemyShots, player, state } from '../core/state.js';
 import { encounterActive } from './rules.js';
-import { addRelic, equipmentBases } from '../items/gear.js';
+import { dropRelic, equipmentBases } from '../items/gear.js';
 import { grantCurrency, spawnLoot } from '../items/loot.js';
 import { hurtPlayer } from '../player/damage.js';
 import { gainXp, killXp, progress } from '../player/progress.js';
-import { collides, moveEntity } from '../world/collision.js';
+import { moveEntity } from '../world/collision.js';
 import { discoveryInteract } from '../world/discoveries.js';
-import { onGround } from '../world/layers.js';
 import { enemies } from '../world/map.js';
-import { regionAt } from '../world/regions.js';
 import { safeTravel, waypoints } from '../world/waypoints.js';
 import { didDeed } from '../quests/journey.js';
 
@@ -72,34 +68,10 @@ export const frontierEncounter = {
   timer: 0,
   kills: 0,
   hazardIn: 6,
-  starfall: null,
-  starfallIn: 85,
 };
 export const frontierHazards = [];
 export function frontierInteract() {
   if (discoveryInteract()) return true;
-  const f = frontierEncounter,
-    r = f.starfall;
-  if (r) {
-    const part = r.fragments.find((x) => !x.got && Math.hypot(x.x - player.x, x.y - player.y) < 65);
-    if (part) {
-      part.got = true;
-      burst(part.x, part.y, '#bde6ff', 12);
-      if (r.fragments.every((x) => x.got)) {
-        forEachParticipant(part, () => {
-          progress().starfalls++;
-          didDeed('starfall');
-          grantCurrency('coin', 8);
-          grantCurrency('frostCrystal', 2);
-          gainXp(9);
-        });
-        f.starfall = null;
-        f.starfallIn = 95 + simRng() * 70;
-        toast('STARFALL COMPLETE');
-      } else toast('STARFALL FRAGMENT CLAIMED');
-      return true;
-    }
-  }
   const w = waypoints.find((w) => Math.hypot(w.x - player.x, w.y - player.y) < 58 && !progress().waypoints.includes(w.id));
   if (w) {
     progress().waypoints.push(w.id);
@@ -117,7 +89,7 @@ export function frontierInteract() {
       toast('FINISH THE ACTIVE ENCOUNTER FIRST');
       return true;
     }
-    Object.assign(f, { active: true, site: site.id, wave: 0, mode: 'rest', timer: 2, kills: 0, hazardIn: 6 });
+    Object.assign(frontierEncounter, { active: true, site: site.id, wave: 0, mode: 'rest', timer: 2, kills: 0, hazardIn: 6 });
     toast(site.title.toUpperCase() + ' · THE SEAL OPENS');
     gameSfx('wave');
     return true;
@@ -125,7 +97,7 @@ export function frontierInteract() {
   return false;
 }
 export function resetFrontierEvent() {
-  Object.assign(frontierEncounter, { active: false, site: null, wave: 0, mode: 'rest', starfall: null, starfallIn: 85 });
+  Object.assign(frontierEncounter, { active: false, site: null, wave: 0, mode: 'rest' });
   frontierHazards.length = 0;
   for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].frontierMob && !enemies[i].wild) enemies.splice(i, 1);
   for (let i = enemyShots.length - 1; i >= 0; i--) if (enemyShots[i].frontierShot) enemyShots.splice(i, 1);
@@ -264,41 +236,6 @@ export function tickFrontierHazards(dt) {
 }
 export function updateFrontiers(dt) {
   const f = frontierEncounter;
-  if (f.starfall) {
-    f.starfall.left -= dt;
-    if (f.starfall.left <= 0) {
-      f.starfall = null;
-      f.starfallIn = 75 + simRng() * 65;
-    }
-  } else if (!encounterActive() && (f.starfallIn -= dt) <= 0) {
-    // Keep the level-ground collection event clear of the two-storey crossing.
-    const slot = pickAlive((s) => onGround(s.avatar) && !pocketAt(s.avatar.x, s.avatar.y) && !isTrial(s.avatar.x, s.avatar.y));
-    if (slot)
-      asPlayer(slot, () => {
-        const fragments = [],
-          r = regionAt(player.x, player.y).id;
-        for (let i = 0; i < 3; i++)
-          for (let j = 0; j < 30; j++) {
-            const a = simRng() * 6.283,
-              rad = 130 + simRng() * 370,
-              x = clamp(player.x + Math.cos(a) * rad, 50, world.w - 50),
-              y = clamp(player.y + Math.sin(a) * rad, 50, world.h - 50);
-            if (
-              isTrial(x, y) ||
-              regionAt(x, y).id !== r ||
-              collides(x, y, 28) ||
-              fragments.some((p) => Math.hypot(p.x - x, p.y - y) < 125)
-            )
-              continue;
-            fragments.push({ x, y, got: false });
-            break;
-          }
-        if (fragments.length === 3) {
-          f.starfall = { left: 50, fragments };
-          toast('STARFALL · THREE FRAGMENTS HAVE LANDED NEARBY');
-        } else f.starfallIn = 25;
-      });
-  }
   if (!f.active) return;
   const s = frontierSites.find((s) => s.id === f.site),
     slot = nearestAlive(s);
@@ -336,7 +273,7 @@ export function updateFrontiers(dt) {
             gainXp(20);
             grantCurrency('coin', 16);
             grantCurrency(s.material, 5);
-            addRelic(equipmentBases[Math.floor(simRng() * equipmentBases.length)], 'Rare');
+            dropRelic(s, equipmentBases[Math.floor(simRng() * equipmentBases.length)], 'Rare');
             toast(s.title.toUpperCase() + ' · EXPEDITION COMPLETE');
           });
           resetFrontierEvent();

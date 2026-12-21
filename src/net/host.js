@@ -1,4 +1,5 @@
 // Host: receiving guests, building and sending snapshots.
+import { confirmPulse } from '../enemies/auras.js';
 import { charging } from '../player/onslaught.js';
 import { wingSigil } from '../player/appearance.js';
 import { inChasm, onRopeBridge } from '../world/chasms.js';
@@ -255,6 +256,8 @@ export function netHostReceive(d, from) {
   } else if (d.k === 'profile') {
     s.name = String(d.name || s.name).slice(0, 16);
     s.color = PLAYER_COLORS[freeColor(d.color, s)];
+  } else if (d.k === 'aura') {
+    asPlayer(s, () => confirmPulse(d.hid));
   } else if (d.k === 'hit') {
     // The guest decided it was hit by a bullet/telegraph; the host owns the HP number.
     asPlayer(s, () => {

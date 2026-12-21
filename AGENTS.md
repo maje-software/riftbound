@@ -62,6 +62,9 @@ Decisions that are easy to undo by mistake:
 
 | Task | File(s) in `src/` |
 |---|---|
+| Village crossings, contour lines and ridge masks | `render/contours.js`, `render/roadStone.js`, `render/ridgeDepth.js`, `render/ridgeLight.js` |
+| Discoverable dungeon entrances | `world/expeditions.js`, `render/doorways.js`, `render/expeditionPins.js` |
+| Kiln collapse and Vorrakai | `encounters/triskel.js`, `render/kiln.js`, `render/throats.js`, `audio/kiln.js` |
 | Shore sounds and wave sets | `audio/surf.js` |
 | Low flight, wing rescue, chasm death, fragile crossings and natural hazards | `world/air.js`, `world/faults.js`, `player/precipice.js`, `player/flight.js`, `render/flight.js`, `render/chasms.js` |
 | Pale Run sea channel, coastal water and ruins | `world/sound.js`, `world/continent.js`, `render/littoral.js`, `render/tidewater.js` |
@@ -99,6 +102,9 @@ Decisions that are easy to undo by mistake:
 | Debug keys: L takes 8% of a target's max health (0.3 s cooldown), K immune to damage | `player/cheats.js` |
 | Console debug channels (`debug.fps`, `debug.packets`, `debug.canvas`, `debug.help` in DevTools): the registry / frame timing / network messages / canvas draw calls / your position (`debug.pos`, `debug.here()`) / switches that leave a part out (`debug.noweather`, `debug.nohud`, `debug.noworld`) | `debug/console.js` / `debug/fps.js` / `debug/packets.js` / `debug/canvas.js` / `debug/position.js` / `debug/experiments.js` |
 | Loot tables, pickups, currency | `items/loot.js` |
+| Personal combat drops and quests found on enemies | `items/field.js`, `render/fieldDrops.js`, `quests/book/finds.js` |
+| Enemy aura warnings, afflictions and rare beast poses | `enemies/auras.js`, `render/curse.js`, `render/wildCourt.js` |
+| Boss attack materials, ashfall, plant eruptions and their sounds | `render/spellfront.js`, `render/ashfall.js`, `render/groveSpells.js`, `audio/encounterCues.js` |
 | Relics, rarity, equipping, potions | `items/gear.js` |
 | Vesper's shop / forge, quest claims, fast travel | `items/shop.js` / `items/forge.js` |
 | Regular enemies / cows / dogmonkeys | `enemies/mobs.js` / `enemies/cows.js` / `enemies/dogmonkeys.js` |
@@ -516,3 +522,17 @@ Shipment deadlines live on the two dispute states. Refer to `world/prosperity.js
 * The two outdoor side trips and the Archive live east of the main map in separate pockets. Keep their floors at zero and keep their marker layers distinct. Archive walls, telegraphs and line of sight share the polygon and four pillar footprints.
 * The host starts chapters, records the opening party and awards the first-clear trinket. Each client resolves shared warnings locally. Check both the visible warning and the damage test when changing an attack.
 * Run `npm test -- Hollow` for the ten targeted suites. With a development server running, `node tests/archive-play.mjs --matrix` tests all six level 60 builds plus a stationary control. It uses manual time and normal combat inputs after the pull.
+
+### Kiln of Kings and road crossings
+
+The four crossing sites are surveyed on the seeded map. Keep the tests for both levels in tests/living-world.mjs. The lower Kiln phase uses the same replicated marks as Vaelrath. Verify the landing, the three heads, and personal loot in tests/wyrm.mjs.
+
+
+- `world/expeditions.js` resolves live gate references. `render/doorways.js` paints their forecourts and plates. `render/expeditionPins.js` adds clickable icons after fog. Test the small map and the atlas separately.
+- `encounters/wyrm.js` owns the collapse, reset, rewards and lower chamber. `encounters/triskel.js` schedules and verifies the three heads. `render/kiln.js`, `render/throats.js` and `audio/kiln.js` handle the lake, break-up, attacks and cues. Keep hit geometry matched to the warning. Run `tests/wyrm.mjs` after encounter changes.
+
+### Combat drops and enemy curses
+
+- Combat equipment belongs to its contributor until that hero presses E. Use `dropRelic` or `dropPattern` with the defeated enemy as the origin. Keep shops, crafting and quest turn-ins direct. Do not place combat gear in the automatic gold and energy stream.
+- Item-start quests come from `FINDS`. Only a pickup unlocks its journal entry. Keep the receiving NPC and quest markers available for turn-in.
+- Aura marks lock to a floor when cast. Hosts issue the warning, each player checks their dodge locally, and an online guest reports only the hazard ID. `tests/field-loot.mjs` checks loot ownership, journal gating, aura counterplay, effect expiry and the encounter audio bank.

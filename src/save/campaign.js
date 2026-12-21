@@ -1,4 +1,5 @@
 // Saving, loading, export and import of a campaign.
+import { returnSpoils } from '../items/field.js';
 import { restoreRoutes, saveRoutes } from '../world/prosperity.js';
 import { readDay, writeDay } from '../world/day.js';
 import { sceneryData, restoreScenery } from '../world/breakables.js';
@@ -6,12 +7,12 @@ import { validStyle } from '../player/appearance.js';
 import { meltOldWallet } from '../items/loot.js';
 import { worldSeed } from '../core/seed.js';
 import { JOIN_ROOM, NET, NET_PARAMS, manualMode } from '../core/session.js';
-import { bag, gear, localSlot, lootState, pickups, player, skills, state } from '../core/state.js';
+import { bag, gear, localSlot, lootState, player, skills, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { voidEncounter } from '../encounters/null.js';
 import { ritual } from '../encounters/ritual.js';
 import { classOf, nameSkills, refreshAppearance } from '../player/origins.js';
-import { newProgress, progress, xpToNext } from '../player/progress.js';
+import { newProgress, xpToNext } from '../player/progress.js';
 import { applyTalents } from '../player/talents.js';
 import { observeSlot, protectSlot, readSlot, writeSlot } from './archive.js';
 import { atlasData, restoreAtlas } from '../render/survey.js';
@@ -128,11 +129,8 @@ export function restoreSavedCampaign() {
       // Preserve the animated preview. Existing heroes can change cosmetics without rerolling stats.
       document.getElementById('originPicker')?.dispatchEvent(new CustomEvent('campaignRestored', { detail: player }));
     }
-    if (d.blood) {
-      blood.state = 'defeated';
-      if (!player.bloodWeapon && progress().bosses.includes('blood'))
-        pickups.push({ pid: localSlot.id, x: player.x + 24, y: player.y, type: 'bloodChainWeapon', life: 90, bob: 0 });
-    }
+    if (d.blood) blood.state = 'defeated';
+    returnSpoils();
     if (d.horror) ritual.state = 'defeated';
     ritual.kills = d.ritualKills || 0;
     arena.best = d.arenaBest || 0;

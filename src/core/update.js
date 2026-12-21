@@ -1,4 +1,6 @@
 // The 60 Hz simulation tick: calls every system in order.
+import { auraStep, tickPulses } from '../enemies/auras.js';
+import { tendDrops } from '../items/field.js';
 import { tickTalentPause } from '../player/talents.js';
 import { tickDay } from '../world/day.js';
 import { tickScenery } from '../world/breakables.js';
@@ -90,6 +92,7 @@ export function update(dt) {
     asPlayer(slot, () => {
       if (!pocketAt(slot.avatar.x, slot.avatar.y) && onGround(slot.avatar)) discoverRegion();
       if (Math.floor(state.time * 2) !== Math.floor((state.time - dt) * 2)) {
+        tendDrops();
         const p = progress();
         for (const q of frontQuests)
           if (!p.claimed.includes(q.id) && q.value() >= q.goal) {
@@ -150,6 +153,7 @@ export function update(dt) {
       en.slow = Math.max(0, (en.slow || 0) - dt);
       continue;
     }
+    if (en.pulse || en.nextPulse || en.ai?.state === 'combat') auraStep(en);
     if (en.hp > 0 && en.stun > 0) continue;
     if (en.hp > 0 && en.ai?.state === 'idle' && en.kind !== 'soldier' && !en.everywhere && asleep(en)) continue;
     if (!someoneOutside && !pocketAt(en.x, en.y)) continue;
@@ -170,18 +174,19 @@ export function update(dt) {
     asPlayer(nearestAlive(en), () => updateMob(en, dt));
     keepPeace(en,x,y);
   }
+  tickPulses();
   // Enemy bullets hit whichever living player they touch first.
   tickEnemyShots(dt);
   if (everyoneDown()) return;
   for (const item of pickups) {
     const owner = item.pid !== undefined ? ownerOf(item) : nearestAlive(item);
     if (owner.sim.dead) {
-      if (item.type !== 'bloodChainWeapon') item.life -= dt;
+      item.life -= dt;
       item.bob = (item.bob || 0) + dt * 5;
       continue;
     }
     asPlayer(owner, () => {
-      if (item.type !== 'bloodChainWeapon') item.life -= dt;
+      item.life -= dt;
       item.bob = (item.bob || 0) + dt * 5;
       attractLoot(item, dt);
     });

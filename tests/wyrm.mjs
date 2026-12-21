@@ -26,7 +26,7 @@ try {
     };
     const { playFoley } = await import('/src/audio/foley.js');
     const ac = new OfflineAudioContext(2, 24000 * 3, 24000);
-    for (const cue of ['wyrmRoar', 'wyrmFire', 'wyrmDeath']) {
+    for (const cue of ['wyrmRoar', 'wyrmFire', 'wyrmDeath', 'threeThroats', 'kilnBreak', 'rockBreak', 'lash']) {
       const mix = { ac, fx: ac.createGain() };
       check(playFoley(mix, cue, {}), 'missing ' + cue);
       const clip = [...mix.foley.clips.values()][0],
@@ -53,7 +53,9 @@ try {
       for (let y = d.start.y; y > d.y; y -= 16) check(!collides(d.x, y, 16), d.name + ' blocked bridge');
       check(collides(d.x + d.r + 10, d.y, 16), d.name + ' rim');
     };
+    const collect = (await import('/tests/collect.mjs')).collect;
     const exit = (d) => {
+      collect();
       move(d.x, d.y);
       use();
       check(!denAt(a.x, a.y) && w.mode === 'idle', 'reset encounter');
@@ -178,8 +180,44 @@ try {
     step(32);
     D.render();
     check(w.mode === 'dead', 'final wingbeat');
+    check(!P.bag.some((i) => i.name === 'Wyrmheart Mantle'), 'mantle arrived without interaction');
+    for (const slot of P.slots) collect(slot);
     step(120);
     D.render();
+    check(w.mode === 'fall' && wyrmFight.suspended(), 'platform collapse');
+    step(84);
+    D.render();
+    step(79);
+    check(w.mode === 'hydra' && w.below, 'no lower chamber');
+    const hydra = P.enemies.find((m) => m.kind === 'hearthwyrm' && m.hp > 0);
+    check(hydra && hydra.max > e.max, 'missing party-scaled wyrm');
+    Object.assign(ally.avatar, { godMode: true, inv: 1e5 });
+    const heads = new Set();
+    let echo = false;
+    for (const phase of [1, 0.62, 0.2]) {
+      hydra.hp = hydra.max * phase;
+      for (let frame = 0; frame < 400; frame++) {
+        wyrmFight.update(1 / 60);
+        wyrmFight.updateMob(hydra, 1 / 60);
+        for (const h of w.marks) {
+          if (!heads.has(h.head)) D.render();
+          heads.add(h.head);
+          if (h.echo) echo = true;
+        }
+        if (frame % 90 === 0) D.render();
+      }
+    }
+    check(heads.size === 3 && echo && w.phase === 3, 'head rotation or aftershocks missing');
+    strike(hydra, 999999, 0);
+    step(6);
+    D.render();
+    check(w.mode === 'quench', 'missing death animation');
+    step(119);
+    D.render();
+    check(!P.bag.some((i) => i.name === 'Heart of Three Throats'), 'loot arrived without interaction');
+    for (const slot of P.slots) collect(slot);
+    const hearts = P.slots.map((s) => s.bag.filter((i) => i.name === 'Heart of Three Throats').length);
+    check(hearts.join(',') === '1,1,0', 'heart eligibility ' + hearts);
     check(w.mode === 'clear', 'missing return seal');
     const rewards = P.slots.map(
       (s) => s.bag.filter((i) => i.name === 'Wyrmheart Mantle' && i.equipSlot === 'cloak' && i.rarity === 'Legendary').length,

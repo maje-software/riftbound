@@ -18,7 +18,7 @@ import { airborne } from '../player/flight.js';
 import { dismount } from '../player/mounts.js';
 import { hurtPlayer } from '../player/damage.js';
 import { progress, gainXp } from '../player/progress.js';
-import { grantPattern } from '../items/gear.js';
+import { dropPattern } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { dungeonTeleport } from './dungeon.js';
 import { encounterActive, fightBusyToast } from './rules.js';
@@ -192,7 +192,7 @@ function kill(e) {
       if (!p.bosses.includes('orryx')) {
         p.bosses.push('orryx');
         (p.titles ??= []).push('Keeper of the Last Hour');
-        grantPattern(
+        dropPattern(e,
           {
             equipSlot: 'trinket',
             name: 'The Thirteenth Hour',

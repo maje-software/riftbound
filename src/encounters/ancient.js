@@ -254,7 +254,7 @@ function ancientKill(e) {
   ancient.hazards.length = 0;
   matriarchLeaves();
   forEachParticipant(e, () => {
-    bossRelic('matriarch');
+    bossRelic('matriarch', e);
     gainXp(75);
     grantCurrency('coin', 45);
     grantCurrency('frostCrystal', 16);

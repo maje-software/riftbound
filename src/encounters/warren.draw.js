@@ -1,4 +1,6 @@
 // The Lantern Warren: a burrow of roots and hanging lanterns, its mouth in Briarfall, and its three small bosses.
+
+import {submitGate} from '../render/doorways.js';
 import { drawDelve } from '../render/delveArt.js';
 import { projectLandscape } from '../render/hills.js';
 import { cam, ctx as g, W, H } from '../render/canvas.js';
@@ -83,6 +85,7 @@ function mouth(x, y) {
   lantern(x + 70, y - 30, 1, 2);
 }
 export function drawWarrenGate() {
+ if(submitGate('lamp',warrenGate))return;
   if (visible(warrenGate.x, warrenGate.y, 200)) mouth(warrenGate.x, warrenGate.y);
 }
 export function drawWarren() {

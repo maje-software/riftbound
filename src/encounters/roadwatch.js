@@ -8,7 +8,7 @@ import { alivePlayers, forEachParticipant } from '../core/party.js';
 import { asPlayer, player, slots, state } from '../core/state.js';
 import { makeElite, updateElite } from '../enemies/elites.js';
 import { ROSTER } from '../enemies/roster.js';
-import { grantPattern } from '../items/gear.js';
+import { dropPattern } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { openShop } from '../items/shop.js';
 import { killXp, progress } from '../player/progress.js';
@@ -169,7 +169,7 @@ function reward(e) {
   grantCurrency('coin', gold);
   killXp(e, road.mode === 'hunt' ? 16 : 12);
   if (first)
-    grantPattern(
+    dropPattern(e,
       {
         name: 'Bellkeeper’s Knot',
         equipSlot: 'ring',

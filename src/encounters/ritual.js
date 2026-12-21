@@ -168,7 +168,7 @@ export function finishHorror(e) {
   setShake(30);
   for (let i = enemyShots.length - 1; i >= 0; i--) if (enemyShots[i].horror) enemyShots.splice(i, 1);
   forEachParticipant(e, () => {
-    bossRelic('horror');
+    bossRelic('horror', e);
     for (let i = 0; i < 8; i++) {
       let a = (i * Math.PI) / 4;
       pickups.push({

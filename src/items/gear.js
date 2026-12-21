@@ -1,4 +1,5 @@
 // Relic generation, boss relics, equipping, potions.
+import { leaveEquipment } from './field.js';
 import { affinity } from './attributes.js';
 import { gameSfx, toast, uiChanged } from '../core/events.js';
 import { clamp } from '../core/math.js';
@@ -39,7 +40,7 @@ function makeRelic(base, rarity) {
     stats: Object.fromEntries(Object.entries(base.stats).map(([k, v]) => [k, Math.round(v * mult * (0.9 + simRng() * 0.2))])),
   };
 }
-export function addRelic(base, rarity) {
+export function addRelic(base, rarity, from = null) {
   const it = makeRelic(base, rarity);
   const tier = ['Common', 'Rare', 'Epic', 'Legendary'].indexOf(rarity);
   if (tier > 0) {
@@ -47,20 +48,24 @@ export function addRelic(base, rarity) {
     it.stats[k] = (it.stats[k] || 0) + tier * 2;
   }
   affinity(it, player.classId);
+  if (from) return leaveEquipment(from, it);
   bag.push(it);
   uiChanged('bag');
   return it;
 }
 // Fixed-stat recipes and shop wares keep their class affinity and never roll random bonuses.
-export function grantPattern(base, rarity) {
+export function grantPattern(base, rarity, from = null, temporary = false) {
   const it = makeRelic({ ...base, stats: {} }, rarity);
   it.stats = { ...base.stats };
   it.name = base.name;
   affinity(it, player.classId);
+  if (from) return leaveEquipment(from, it, temporary);
   bag.push(it);
   uiChanged('bag');
   return it;
 }
+export const dropRelic = (at, base, rarity) => addRelic(base, rarity, at);
+export const dropPattern = (at, base, rarity, temporary) => grantPattern(base, rarity, at, temporary);
 export function equipRelic(i) {
   const it = bag[i];
   if (!it?.equipSlot || !Object.hasOwn(gear, it.equipSlot) || state.dead || state.won) return;
@@ -130,7 +135,7 @@ const namedRelics = {
   },
   void: { equipSlot: 'mainhand', name: 'Singularity Edge', icon: '⚔', stats: { attack: 20, haste: 9 }, rarity: 'Legendary' },
 };
-export function bossRelic(id) {
+export function bossRelic(id, from = player) {
   const p = progress(),
     base = namedRelics[id];
   if (id === 'void') p.voidWins++;
@@ -140,15 +145,14 @@ export function bossRelic(id) {
   if (!p.bosses.includes(id)) p.bosses.push(id);
   if (id === 'void' && p.edgeWon) return;
   if (id === 'void' && p.voidWins < 12 && simRng() >= 0.025) {
-    if (p.voidWins === 1) addRelic(base, 'Rare');
+    if (p.voidWins === 1) dropRelic(from, base, 'Rare');
     return;
   }
   if (id === 'void') p.edgeWon = true;
-  const it = addRelic(base, base.rarity);
+  const it = dropRelic(from, base, base.rarity);
   it.name = base.name;
   it.set = 'Covenant of the Abyss';
   it.lore = 'A unique relic claimed from a world boss.';
-  uiChanged('bag');
 }
 export function usePotion(i) {
   if (bag[i]?.tonic) return drink(i);

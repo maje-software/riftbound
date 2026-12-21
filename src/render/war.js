@@ -1,4 +1,5 @@
 // The war: strongholds, banners, soldiers; and the travellers on the roads.
+import {onSpan} from './spans.js';
 import { motion, piece, boots, longbow, weapon, ink, ivory } from './foeRig.js';
 import { traveller } from './wayfarers.js';
 import { atSea } from '../world/relief.js';
@@ -287,7 +288,7 @@ export function drawTravellers(add) {
       y = p.y + (q.y - p.y) * k + p.dx * 16;
     if (!inView(x, y, 310) || atSea(x, y, 4) || inChasm(x, y, 4)) continue;
     const dir = (back ? -p.dx : p.dx) < 0 ? -1 : 1;
-    add(y, traveller, { x, y, dir, kind, i, phase: state.time * speed * (kind === 'messenger' ? 0.108 : 0.146) + i });
+    onSpan(add, traveller, { x, y, dir, kind, i, phase: state.time * speed * (kind === 'messenger' ? 0.108 : 0.146) + i },p.dx,p.dx * 16);
   }
 }
 export function drawFront() {

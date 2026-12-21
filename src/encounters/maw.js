@@ -13,7 +13,7 @@ import { simRng } from '../core/seed.js';
 import { asPlayer, curSlot, enemyShots, localSlot, player, projectiles, slots, state, stormZones } from '../core/state.js';
 import { encounterActive } from './rules.js';
 import { LEVEL_CAP, healthFor } from '../enemies/elites.js';
-import { addRelic, bossRelic } from '../items/gear.js';
+import { dropRelic, bossRelic } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { hurtPlayer } from '../player/damage.js';
 import { pleases } from '../player/faith.js';
@@ -584,7 +584,7 @@ function updateSeraphel(b, dt) {
   b.act = name;
   const busy = PATTERNS[name](b, n);
   b.cool = busy * (maw.age > ENRAGE ? 0.45 : n === 4 ? 0.62 : n === 3 ? 0.78 : 1) + 0.5;
-  for (const s of party) asPlayer(s, () => gameSfx(name === 'gaze' ? 'bloodbeam' : name === 'feathers' ? 'frost' : 'ember'));
+  for (const s of party) asPlayer(s, () => gameSfx(name === 'gaze' ? 'sanctify' : name === 'feathers' ? 'frost' : 'ember'));
 }
 function updateEcho(e, dt) {
   const b = maw.boss;
@@ -614,12 +614,12 @@ function seraphelFell(b) {
     asPlayer(s, () => {
       const p = progress(),
         first = !p.bosses.includes('maw');
-      bossRelic('maw');
+      bossRelic('maw', b);
       p.mawWins = (p.mawWins || 0) + 1;
       p.mawBest = Math.max(p.mawBest || 0, maw.level);
       grantCurrency('lightMote', first ? 14 : 9);
       grantCurrency('coin', 200);
-      addRelic(random(LIGHT_LOOT), simRng() < 0.04 ? 'Legendary' : simRng() < 0.2 ? 'Epic' : 'Rare');
+      dropRelic(b, random(LIGHT_LOOT), simRng() < 0.04 ? 'Legendary' : simRng() < 0.2 ? 'Epic' : 'Rare');
       killXp(b, first ? 900 : 500);
       didDeed('maw');
       pleases('boss');

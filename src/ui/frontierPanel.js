@@ -31,8 +31,6 @@ import { waitingForMenu, activePanel, togglePanel } from './panels.js';
 export function frontierHint() {
   const o = discoveryNear();
   if (o) return 'E · ' + (discovered().includes(o.id) ? 'READ ' : 'DISCOVER ') + o.name;
-  const r = frontierEncounter.starfall;
-  if (r?.fragments.some((f) => !f.got && Math.hypot(f.x - player.x, f.y - player.y) < 65)) return 'E · CLAIM STARFALL FRAGMENT';
   const w = waypoints.find((w) => Math.hypot(w.x - player.x, w.y - player.y) < 58);
   if (w) return progress().waypoints.includes(w.id) ? 'M · ATLAS / F · FORGE' : 'E · ATTUNE ' + w.name;
   const site = frontierSites.find((s) => Math.hypot(s.x - player.x, s.y - player.y) < 85);

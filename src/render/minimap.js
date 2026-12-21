@@ -1,4 +1,6 @@
 // Shared local and atlas charts, markers and the vignette along the edges of the screen.
+import { expeditions, entranceAt } from '../world/expeditions.js';
+import { expeditionPins } from './expeditionPins.js';
 import { aeris, launchPad } from '../world/sky.js';
 import { halls } from '../world/caves.js';
 import { denAt } from '../world/aerie.js';
@@ -567,11 +569,12 @@ export function paintMap(g, w, h, view, { names = false, small = false, surface 
     for (const q of passes) put(q.x, q.y, q.name + ' · Gloamspine crossing', (x, y) => passIcon(g, x, y, q, small ? 0.76 : 1.04));
   for (const f of fights())
     for (const [x, y, color, r = 3, mark, label = ''] of f.marks?.() || [])
-      put(x, y, label, (px, py) =>
-        mark
-          ? sign(g, px, py, mark, color, view.scale < 0.02 ? 14 : 19)
-          : dot(g, px, py, Math.min(r + (small ? 0 : 1), view.scale < 0.016 ? 3 : 12), color),
-      );
+      if (!entranceAt(x, y))
+        put(x, y, label, (px, py) =>
+          mark
+            ? sign(g, px, py, mark, color, view.scale < 0.02 ? 14 : 19)
+            : dot(g, px, py, Math.min(r + (small ? 0 : 1), view.scale < 0.016 ? 3 : 12), color),
+        );
   if ((!pocket || pocket === 'tide' || plan) && layer === 'ground') {
     for (const [p, m] of questGivers()) put(p.x, p.y, p.name, (x, y) => sign(g, x, y, m, '#ffd23c', small ? 16 : 20));
   }
@@ -634,6 +637,7 @@ export function paintMap(g, w, h, view, { names = false, small = false, surface 
   caption('place');
   caption('city');
   caption('charter');
+  expeditionPins(g, chart, known, X, Y, put, small, view.scale);
   if (names && !surface && !plan) {
     const message =
       NET.role !== 'solo' && !NET.testing
@@ -755,11 +759,22 @@ function layCaptions(g, X, Y, scale, charters) {
             ['place', 68920, 39400, 'STEEP SLOPE', '#ffda9c', 11, -32],
           ]
         : []),
+      ...expeditions()
+        .filter(({ at }) => chartAt(at.x, at.y) === 'ground')
+        .map(({ at, kind, name }) => [
+          'place',
+          at.x,
+          at.y,
+          name.toUpperCase(),
+          kind === 'Raid' ? '#ffafba' : kind === 'Mythic' ? '#dcc3ff' : kind === 'Trial' ? '#a5faff' : '#ffdc94',
+          12,
+          -23,
+        ]),
       ...fights()
         .filter((f) => f.id !== 'war')
         .flatMap((f) =>
           (f.names?.() || [])
-            .filter(([x, y]) => chartAt(x, y) === 'ground')
+            .filter(([x, y]) => chartAt(x, y) === 'ground' && !entranceAt(x, y))
             .map(([x, y, text, color]) => ['place', x, y, text, color, 12, -13]),
         ),
       ...(scale > 0.05 ? passes.map((q) => ['place', q.x, q.y, q.name.toUpperCase(), '#ffe6a2', 12, -22]) : []),
@@ -774,6 +789,7 @@ function layCaptions(g, X, Y, scale, charters) {
       ay = Y(wy),
       x = clamp(ax + side * (half + 13), left + half + 2, right - half - 2),
       free = (y) =>
+        !expeditions().some(({ at }) => Math.abs(X(at.x) - x) < half + 11 && Math.abs(Y(at.y) - y) < size * 0.5 + 11) &&
         !charters.some((m) => Math.abs(X(m.at.x) - x) < half + m.size && Math.abs(Y(m.at.y) - y) < size * 0.5 + m.size + 1) &&
         y >= top + size &&
         y <= bottom - size &&

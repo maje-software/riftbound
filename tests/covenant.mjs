@@ -127,7 +127,7 @@ async function worldRules() {
 }
 
 // Runs the whole dungeon with a bot; used in the page.
-const dungeonRun = () => {
+const dungeonRun = async () => {
   const D = window.__riftboundDebug, P = D.peek(), me = P.player, dt = 1 / 60, info = () => D.dungeonDetails(), out = { wings: [] };
   const gate = info().entrance, inside = () => me.x > 73902;
   me.level = 1; D.teleport(gate.x, gate.y); D.interact(); D.step(dt); out.enteredLow = inside(); /* no level is required */
@@ -154,6 +154,7 @@ const dungeonRun = () => {
   }
   D.hold(false); D.moveTo(null);
   out.mode = info().state.mode; out.leftovers = P.enemies.filter(e => e.dungeonMob && e.hp > 0).length;
+  (await import('/tests/collect.mjs')).collect();
   out.relics = P.bag.map(i => i.name).filter(n => /Thornmaw|Veyra|Auralon/.test(n)); out.bagGrew = P.bag.length > bag0;
   out.questBoss = P.slots[0].progress.bosses.includes('verdant');
   const last = info().rooms[2]; D.teleport(last.x, last.y); D.interact(); D.step(dt); out.leftDungeon = !inside(); out.modeAfterLeaving = info().state.mode;
@@ -209,8 +210,11 @@ async function onlineDungeon() {
   const guest = await open(browsers[1], `?mp=${room}&name=Guest&lag=25${relayQ}`);
   await guest.waitForFunction(() => window.__riftboundDebug.net().status === 'connected', { timeout: 15000 });
   await pick(guest, 'necromancer', 'sylvan');
-  await startCampaign(host); await startCampaign(guest); await wait(1000);
+  await startCampaign(host); await startCampaign(guest);
   const id = await guest.evaluate(() => window.__riftboundDebug.net().myId);
+  // Opening the lobby assigns a provisional class. Wait for the actual character action
+  // before checking its exact class and ancestry or placing the party at the gate.
+  await host.waitForFunction(id => window.__riftboundDebug.peek().slots.find(s=>s.id===id)?.avatar.originLocked, {timeout:10000}, id);
   const origin = await host.evaluate(id => { const a = window.__riftboundDebug.peek().slots.find(s => s.id === id).avatar; return a.classId + '/' + a.raceId; }, id);
   check(origin === 'necromancer/sylvan', `host sees the guest as ${origin}`);
 
@@ -275,9 +279,33 @@ async function onlineDungeon() {
   check(cleared, 'the two players could not clear the first wing online');
   check(bossMax === Math.round(2350 * 1.64), `Thornmaw health for two players: ${bossMax}`);
   await wait(500);
-  const relic = await guest.evaluate(() => window.__riftboundDebug.peek().slots.find(s => !s.remote).bag.some(i => /Thornmaw/.test(i.name)));
-  check(relic, 'the guest did not get its own Thornmaw relic');
-  return { guestOrigin: origin, circleDamage: circles, guardiansOnBoth: started, thornmawHp: bossMax, guestGotRelic: relic };
+  // Have only the guest take the relic. The host still owns its copy on the floor.
+  const relic = await guest.evaluate(() => {
+    const slot = window.__riftboundDebug.peek().slots.find(s => !s.remote);
+    return slot.progress.unclaimed?.find(d => /Thornmaw/.test(d.item?.name));
+  });
+  check(relic, 'no guest drop for Thornmaw');
+  await host.evaluate(({id, x, y}) => {
+    const p = window.__riftboundDebug.peek().slots.find(s=>s.id===id).avatar;
+    Object.assign(p,{x,y,tp:(p.tp||0)+1});
+  },{id,x:relic.x,y:relic.y});
+  await guest.waitForFunction(({x,y})=>{
+    const p=window.__riftboundDebug.peek().player;
+    return Math.hypot(p.x-x,p.y-y)<10;
+  },{timeout:8000},{x:relic.x,y:relic.y});
+  await guest.keyboard.press('e');
+  await guest.waitForFunction(()=>{
+    const slot=window.__riftboundDebug.peek().slots.find(s=>!s.remote);
+    return slot.bag.some(i=>/Thornmaw/.test(i.name)) && !slot.progress.unclaimed?.some(d=>/Thornmaw/.test(d.item?.name));
+  },{timeout:8000});
+  const personal = await host.evaluate(id=>{
+    const slots=window.__riftboundDebug.peek().slots;
+    const mine=slots.find(s=>s.id!==id), visitor=slots.find(s=>s.id===id);
+    return mine.progress.unclaimed?.some(d=>/Thornmaw/.test(d.item?.name)) &&
+      visitor.bag.filter(i=>/Thornmaw/.test(i.name)).length===1;
+  },id);
+  check(personal,'guest pickup duplicated or consumed the host drop');
+  return { guestOrigin: origin, circleDamage: circles, guardiansOnBoth: started, thornmawHp: bossMax, guestGotRelic: personal };
 }
 
 const results = {}, only = process.argv.includes('--only') && process.argv[process.argv.indexOf('--only') + 1];

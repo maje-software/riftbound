@@ -199,7 +199,7 @@ try {
         seconds: +t.toFixed(2),
         phases: [...phases],
         casts: [...casts],
-        mantle: s.bag.some((i) => i.name === 'Wyrmheart Mantle'),
+        mantle: s.progress.unclaimed?.some(d => d.item?.name === 'Wyrmheart Mantle'),
       };
     }, still);
     console.log(scenario, run);

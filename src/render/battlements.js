@@ -3,8 +3,7 @@ import { materials, wash, line, shape, box, gem, light, ledge, facade, pennon, r
 import { seal } from './heraldry.js';
 import { WALL_UP } from '../world/strongholds.js';
 
-export function paintWall(g, s, p) {
-  const m = materials[s.side];
+export function paintWall(g, s, p, m = materials[s.side]) {
   const left = p.x < p.x2 || (p.x === p.x2 && p.y < p.y2),
     a = left ? p.x : p.x2,
     b = left ? p.y : p.y2,
@@ -87,9 +86,8 @@ export function paintWall(g, s, p) {
 export function towerPeak(side, gate) {
   return gate ? (side === 'sun' ? 151 : 149) : side === 'sun' ? 124 : 137;
 }
-export function paintWallTower(g, s, t) {
-  const m = materials[s.side],
-    gate = t.gate,
+export function paintWallTower(g, s, t, m = materials[s.side]) {
+  const gate = t.gate,
     w = gate ? 78 : 62,
     h = gate ? 102 : 85,
     top = towerPeak(s.side, gate);

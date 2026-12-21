@@ -74,6 +74,7 @@ const suites = [
   ['Highcliff cliff traversal and projection', 'tests/scarps.mjs'],
   ['Wildfire melee and stealth','tests/blades.mjs'],
   ['Wildfire equipment layout','tests/kit-layout.mjs'],
+  ['Field loot, auras and attack sounds','tests/field-loot.mjs'],
   ['Wildfire sound bank','tests/foley.mjs'],
   ['Wildfire solo destruction', 'tests/kindling.mjs'],
   ['Wildfire shared destruction','tests/kindling-online.mjs',relayArgs],

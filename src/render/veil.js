@@ -1,4 +1,5 @@
 // Nightgate, basalt rim, and local weather.
+import {paintGate} from './doorways.js';
 import { flake } from './drift.js';
 import { ctx as g, cam, W, H } from './canvas.js';
 import { shape as p, oval as o, line as l } from './horses.js';
@@ -6,7 +7,7 @@ import { arch, watch, depth, throne, ruins } from '../world/umbrage.js';
 import { state, player } from '../core/state.js';
 import { groundSpine } from './gloam.js';
 import { glow, plaque } from './landscape.js';
-const see = (h) => h.x > cam.x - 350 && h.x < cam.x + W + 350 && h.y > cam.y - 210 && h.y < cam.y + H + 430;
+const see = (h) => h.x > cam.x - 350 && h.x < cam.x + W + 350 && h.y > cam.y - 210 && h.y < cam.y + H + 650;
 export function nightRoad() {
   if (Math.abs(cam.x + W / 2 - arch.x) < W / 2 + 130 && Math.abs(cam.y + H / 2 - arch.y) < H / 2 + 980) {
     g.save();
@@ -104,6 +105,7 @@ function gatehouse() {
   g.restore();
 }
 function shrine(h) {
+  if(h===throne&&paintGate('crown',h))return;
   const t = state.time;
   g.save();
   g.translate(h.x, h.y);

@@ -97,6 +97,8 @@ try {
       step();
       d.render();
       check(excursion.stage === 'clear' && !runMarks.length && progress().bosses.includes(id), id + ' clear');
+      check(bag.length===old, 'gear collected before interaction');
+      (await import('/tests/collect.mjs')).collect();
       check(bag.length === old + 1 && bag[old].equipSlot === (s.tower ? 'trinket' : 'ring'), id + ' first loot');
       use(arena);
       check(
@@ -118,6 +120,7 @@ try {
       check(again.max > boss.max, id + ' party scaling');
       again.hp = 0;
       defeatEnemy(again);
+      (await import('/tests/collect.mjs')).collect(other);
       check(other.bag.length === before + 1 && bag.length === old + 1, id + ' first reward per player');
       guestUse(arena);
       use(exit);

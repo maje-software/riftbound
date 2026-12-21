@@ -1,4 +1,5 @@
 // What elite enemies leave behind (enemies/roster.js): trophies, grave dust, sometimes gear.
+import { findEvidence } from './field.js';
 import { moonGear } from './reach.js';
 import { toast } from '../core/events.js';
 import { simRng } from '../core/seed.js';
@@ -8,20 +9,21 @@ import { pleases } from '../player/faith.js';
 import { progress } from '../player/progress.js';
 import { didDeed, killCounts } from '../quests/journey.js';
 
-function dropRelic(rarity, name) {
-  const it = addRelic(equipmentBases[Math.floor(simRng() * equipmentBases.length)], rarity);
+function dropRelic(e, rarity, name) {
+  const it = addRelic(equipmentBases[Math.floor(simRng() * equipmentBases.length)], rarity, e);
   if (name) it.name = name;
   toast(`${rarity.toUpperCase()} · ${it.name.toUpperCase()}`);
 }
 // Runs for everybody who took part.
 export function eliteDrops(e, data) {
   killCounts(e);
+  findEvidence(e);
   pleases('elite');
   if (['lenskeeper', 'shardling', 'glassmoth'].includes(e.type)) {
     const boss = e.type === 'lenskeeper';
     if (boss || simRng() < 0.32) {
       const rarity = boss ? (simRng() < 0.09 ? 'Epic' : 'Rare') : simRng() < 0.22 ? 'Rare' : 'Common';
-      const it = addRelic(moonGear[Math.floor(simRng() * moonGear.length)], rarity);
+      const it = addRelic(moonGear[Math.floor(simRng() * moonGear.length)], rarity, e);
       toast(it.name.toUpperCase());
     }
     if (boss) grantCurrency('trophy', 2);
@@ -34,12 +36,12 @@ export function eliteDrops(e, data) {
     didDeed('rare');
     pleases('rare');
     grantCurrency('trophy', data.level >= 50 ? 3 : data.level >= 20 ? 2 : 1);
-    dropRelic(simRng() < 0.06 ? 'Epic' : 'Rare');
+    dropRelic(e, simRng() < 0.06 ? 'Epic' : 'Rare');
   } else if (e.side) {
     grantCurrency('trophy', data.level >= 45 ? 3 : 1);
-    if (simRng() < (data.level >= 45 ? 0.15 : 0.04)) dropRelic('Rare');
+    if (simRng() < (data.level >= 45 ? 0.15 : 0.04)) dropRelic(e, 'Rare');
   } else if (grave) {
     grantCurrency('graveDust', data.xp >= 20 ? 2 : 1);
-    if (simRng() < 0.006) dropRelic('Epic');
+    if (simRng() < 0.006) dropRelic(e, 'Epic');
   }
 }

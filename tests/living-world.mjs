@@ -27,7 +27,12 @@ try {
       };
     D.peek().enemies.length = 0;
     check(ferries.length === 6 && ferries.every((p) => p.to.to === p && !collides(p.x, p.y, 16)), 'ferry landing');
-    check(spans.length === 16, 'span count');
+    check(spans.length === 4, 'span count ' + spans.map((s) => s.district).join(','));
+    const { onRoad } = await import('/src/world/city.js');
+    for (const s of spans) {
+      check(onRoad(s.cx - s.len, s.cy, 16) && onRoad(s.cx + s.len, s.cy, 16), 'disconnected bridge ' + s.name);
+      for (let dx = -s.len - 96; dx <= s.len + 96; dx += 24) check(!collides(s.cx + dx, s.cy, 16), 'blocked bridge ' + s.name);
+    }
     for (const s of spans) {
       const { cx: x, cy: y, len } = s,
         p = setSupport({ x: x - len - 25, y, r: 15 }),

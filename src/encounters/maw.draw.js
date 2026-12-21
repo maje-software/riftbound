@@ -112,6 +112,11 @@ function paintEntrance({ key, x, y, w, flip, ax, ay }) {
   if (main) {
     stain(0, -260 * 0.749, 260 * 0.32, 260 * 0.33, '#ffb376', 0.18 + 0.06 * Math.sin(2 * t));
     for (const d of [-1, 1]) stain(d * 260 * 0.376, -4, 260 * 0.15, 260 * 0.112, '#ff8f4b', 0.22 + 0.04 * Math.cos(6 * t + d));
+    for(const side of [-1,1])for(let j=0;j<12;j++){
+      const f=(j*.083333+t*.064)%1, dx=side*(125-85*f+8*Math.sin(f*9+side)),dy=275-270*f;
+      stain(dx,dy,18,5,'#ffb847',.55*Math.sin(f*Math.PI));
+      stain(dx,dy-12,7,20,'#fff5bb',.88*Math.sin(f*Math.PI));
+    }
     label('THE CLEANSING MAW', 0, -260 * 0.58, '#fff0b0', 18);
     label('RAID · SCALES WITH YOU', 0, -260 * 0.51, '#e8d7a8', 11);
   }

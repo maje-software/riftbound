@@ -1,4 +1,5 @@
 // Blood God Amathis: altar, phases, mirrors, beam, eclipse, rewards.
+import { leaveSceptre } from '../items/field.js';
 import { canReach, spaceDistance } from '../combat/altitude.js';
 import { groundWave, enemyShot, spawnHazard } from '../combat/hazards.js';
 import { BOSS_DAMAGE, BOSS_SHOT_SPEED, world } from '../core/constants.js';
@@ -181,7 +182,7 @@ function updateBloodMechanics(dt) {
     if (b.age >= 1.35) {
       if (!b.fired) {
         b.fired = true;
-        gameSfx('storm');
+        gameSfx('bloodSurge');
         shakeAtLeast(14);
       }
       b.angle += b.dir * (0.56 + blood.phase * 0.085) * dt;
@@ -418,7 +419,7 @@ export function finishBlood(e) {
     }
   for (let i = enemyShots.length - 1; i >= 0; i--) if (enemyShots[i].blood) enemyShots.splice(i, 1);
   forEachParticipant(e, () => {
-    bossRelic('blood');
+    bossRelic('blood', e);
     for (let i = 0; i < 14; i++) {
       const a = i * 2.39996;
       pickups.push({
@@ -430,7 +431,7 @@ export function finishBlood(e) {
         bob: i,
       });
     }
-    pickups.push({ pid: curSlot.id, x: e.x, y: e.y - 12, type: 'bloodChainWeapon', life: 90, bob: 0 });
+    leaveSceptre(e);
     gainXp(28);
   });
   setShake(35);

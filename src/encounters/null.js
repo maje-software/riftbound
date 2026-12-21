@@ -26,7 +26,7 @@ export function tickVoidHoles(dt, phase) {
     const collapsing = h.age >= 6.8 && !h.collapse;
     if (collapsing) {
       h.collapse = true;
-      gameSfx('impact');
+      gameSfx('nullCollapse');
     }
     forEachHittable(() => {
       const dx = h.x - player.x,
@@ -51,6 +51,7 @@ export function tickVoidRings(dt, phase) {
   const v = voidEncounter;
   for (let i = v.rings.length - 1; i >= 0; i--) {
     const q = v.rings[i];
+    if (q.age <= 1.2 && q.age + dt * 2 > 1.2) gameSfx('nullSurge');
     q.age += dt * 2;
     const r = voidRingRadius(q),
       gap = voidRingGap(q);
@@ -260,7 +261,7 @@ export function updateVoidEncounter(dt) {
     const seed = Math.atan2(player.y - e.y, player.x - e.x);
     for (let n = 0; n < 2 && v.rings.length < 8; n++)
       v.rings.push(spawnHazard({ x: e.x, y: e.y, age: -n * 0.64, seed: seed + n * 0.95, hit: false }));
-    gameSfx('warning');
+    gameSfx('nullCharge');
   }
   tickVoidHoles(dt, phase);
   tickVoidRings(dt, phase);
@@ -308,7 +309,7 @@ export function finishVoid(e) {
   v.flash = 1;
   setShake(35);
   forEachParticipant(e, () => {
-    bossRelic('void');
+    bossRelic('void', e);
     gainXp(101);
     grantCurrency('coin', 35);
     grantCurrency('frostCrystal', 12);

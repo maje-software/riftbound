@@ -1,4 +1,6 @@
 // Hand built bell vaults. The active cave keeps one stonework plate; only heat, water, bells and combat move.
+import { paintGate } from './doorways.js';
+import { kilnFloor } from './kiln.js';
 import { ctx as g, W, H, cam, stillCanvas } from './canvas.js';
 import { depthSource } from './depth.js';
 import { state, player } from '../core/state.js';
@@ -311,6 +313,7 @@ export function cavePlate(d) {
     t = state.time;
   g.fillStyle = p[0];
   g.fillRect(cam.x, cam.y, W, H);
+  if (d.index === 2) return kilnFloor(d, stone, p);
   if (which !== d) {
     const size = 1.26,
       c = stillCanvas(Math.ceil(1794 * size), Math.ceil(1960 * size));
@@ -352,6 +355,7 @@ export function bellGate(x, y, c, t) {
   glow(x, y - 7, 42, c, 0.47);
 }
 function mouth(d) {
+  if (paintGate(['glass', 'mirror', 'kiln'][d.index], d.gate)) return;
   const { x, y } = d.gate,
     p = shades[d.index],
     big = d.index === 2;
@@ -422,7 +426,7 @@ export function drawDens() {
   depthSource((add) => {
     for (const d of dens) {
       const { x, y } = d.gate;
-      if (x > cam.x - 214 && x < cam.x + W + 214 && y > cam.y - 48 && y < cam.y + H + 382) add(y, () => mouth(d), d.gate);
+      if (x > cam.x - 430 && x < cam.x + W + 430 && y > cam.y - 270 && y < cam.y + H + 620) add(y, () => mouth(d), d.gate);
     }
   });
 }

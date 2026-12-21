@@ -57,7 +57,7 @@ async function enter(browser, mp) {
     const hasAward = (s) =>
       s.progress.bosses.includes('orryx') &&
       s.progress.titles?.includes('Keeper of the Last Hour') &&
-      s.bag.filter((i) => i.name === 'The Thirteenth Hour' && i.equipSlot === 'trinket' && i.rarity === 'Legendary').length === 1;
+      (s.progress.unclaimed || []).filter(({item:i}) => i?.name === 'The Thirteenth Hour' && i.equipSlot === 'trinket' && i.rarity === 'Legendary').length === 1;
     const snapshot = () => ({
       mode: a.mode,
       phase: a.phase,

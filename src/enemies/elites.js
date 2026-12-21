@@ -1,5 +1,6 @@
 // Elite enemies: one brain for everything in enemies/roster.js. They warn with a shape on the ground (combat/shapes.js),
 // then strike hard. Also: their rewards, and how the guards of a city fight soldiers.
+import { auraPulses, clearPulses, tickPulses } from './auras.js';
 import { canReach, groundPoint, spaceDistance } from '../combat/altitude.js';
 import { enemyShot } from '../combat/hazards.js';
 import { shape, clearShapes, shapes, tickShapes } from '../combat/shapes.js';
@@ -69,6 +70,8 @@ const blow = (e, o) =>
     share: ROSTER[e.type].share,
     color: colorOf(e),
     owner: e.eid ?? 0,
+    school: ({ember:'kiln',lion:'kiln',twin:'magma',sun:'dawn',sunlord:'dawn',bull:'dawn',glass:'rose',
+      maw:'lantern',bog:'thorn',spore:'thorn',stag:'winter',bear:'winter',grave:'abyss',bone:'abyss'})[ROSTER[e.type].style] || 'void',
     label: ROSTER[e.type].name + ' · ' + (e.act || o.kind),
     ...o,
   });
@@ -434,6 +437,7 @@ export const eliteFight = {
   busy: () => false,
   reset() {
     clearShapes();
+    clearPulses(enemies);
     for (const e of enemies)
       if (e.kind === 'elite' && e.hp > 0) {
         e.x = e.homeX;
@@ -450,6 +454,9 @@ export const eliteFight = {
   owns: (e) => e.kind === 'elite',
   updateMob: updateElite,
   kill: killElite,
-  hazards: () => [['Z', shapes]],
-  guestTick: tickShapes,
+  hazards: () => [['Z', shapes], ['aura', auraPulses]],
+  guestTick(dt) {
+    tickShapes(dt);
+    tickPulses();
+  },
 };

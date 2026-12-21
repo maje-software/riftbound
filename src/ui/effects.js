@@ -1,4 +1,5 @@
 // Local portrait effects. Timers follow the simulation clock, including pauses and replicated party magic.
+import { afflictions } from '../enemies/auras.js';
 import { localSlot, slots, state } from '../core/state.js';
 import { encounterActive } from '../encounters/rules.js';
 import { inCity } from '../world/city.js';
@@ -39,6 +40,9 @@ function collect() {
   const effect = (name, info, art, left, tint, bad = false, amount = '') => {
     if (left > 0) list.push({ name, info, art, left, tint, bad, amount });
   };
+  for(const [id, mark] of Object.entries(afflictions)) {
+    if(a[id]>now)effect(mark.name,mark.info,mark.art,a[id]-now,mark.colour,true);
+  }
   // Slow is locally simulated. Chains refresh it every tick, but a single chain has a known break deadline.
   if (a.slowFor > 0) {
     const chain = ancient.hazards.find((h) => h.kind === 'chain' && h.holds && h.pid === localSlot.id);

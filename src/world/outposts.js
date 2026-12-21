@@ -1,4 +1,5 @@
 // Enemy camps on both continents. Each candidate has its own seed and permanent chest ID.
+import { spanAt } from './spans.js';
 import { OVERWORLD_WIDTH, world } from '../core/constants.js';
 import { worldSeed } from '../core/seed.js';
 import { JOIN_ROOM } from '../core/session.js';
@@ -69,7 +70,7 @@ function clearYard(x, y, west) {
       inCity(x, y, 500) ||
       onPeak(x, y, 165) ||
       isTrial(x, y, 300) ||
-      nearPath(x, y, 190) ||
+      spanAt(x,y,260)||nearPath(x, y, 190) ||
       harbourGround(x, y, 285) ||
       near(x, y, [respawnPoint, startingBloodAltar], 810) ||
       near(x, y, camps, 720)

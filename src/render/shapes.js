@@ -1,4 +1,5 @@
 // How the warning shapes on the ground look: they fill up, then flash. What they do: combat/shapes.js.
+import { beam, front, shapeSchool } from './spellfront.js';
 import { incomingShape } from '../combat/shapes.js';
 import { player, state } from '../core/state.js';
 import { beamAngle, shapes, waveRadius } from '../combat/shapes.js';
@@ -18,16 +19,6 @@ function outline(s, grow = 1) {
     ctx.moveTo(s.r0, 0);
     ctx.arc(0, 0, s.r0, 0, 6.283);
   } else ctx.arc(0, 0, s.r * grow, 0, 6.283);
-}
-function strip(a, len, half) {
-  const c = Math.cos(a),
-    n = Math.sin(a);
-  ctx.beginPath();
-  ctx.moveTo(-n * half, c * half);
-  ctx.lineTo(c * len - n * half, n * len + c * half);
-  ctx.lineTo(c * len + n * half, n * len - c * half);
-  ctx.lineTo(n * half, -c * half);
-  ctx.closePath();
 }
 // Keep the outside edge fixed. The inner, pale line counts down to the hit.
 function warningEdge(s, wait) {
@@ -80,89 +71,30 @@ function drawPool(s, wait, at) {
   }
 }
 function drawLine(s, wait, at) {
-  ctx.globalAlpha = at >= 0 ? Math.max(0, 0.9 - at * 2.4) : 0.18 + 0.1 * wait;
-  strip(s.a, s.len, s.half);
-  ctx.fill();
-  ctx.globalAlpha = at >= 0 ? Math.max(0, 0.9 - at * 2) : 0.4 + 0.5 * wait;
-  ctx.stroke();
-  if (at >= 0) return;
-  warningEdge(s, wait);
-  ctx.globalAlpha = 0.3;
-  strip(s.a, s.len * wait, s.half * 0.55);
-  ctx.fill();
   ctx.rotate(s.a);
-  ctx.globalAlpha = 0.5 + 0.4 * wait;
-  ctx.strokeStyle = '#ffe8b8';
-  ctx.lineWidth = 2;
-  const h = Math.min(10, s.half * 0.54);
-  for (let x = 12 + ((wait * 110) % 55); x < s.len; x += 55) {
-    ctx.beginPath();
-    ctx.moveTo(x - h, -h);
-    ctx.lineTo(x, 0);
-    ctx.lineTo(x - h, h);
-    ctx.stroke();
-  }
+  beam(shapeSchool(s),0,s.len,s.half,wait,at>=0,1-Math.max(0,at-.16)/.3);
 }
 function drawBeam(s, wait, at) {
-  const a = beamAngle(s);
-  if (at < 0) {
-    ctx.globalAlpha = 0.25 + 0.5 * wait;
-    ctx.setLineDash([14, 10]);
+  ctx.rotate(beamAngle(s));
+  if(at<0 && s.spin) {
+    // Forecast the rotation without filling the safe side of the lane.
+    ctx.save();
+    ctx.globalAlpha=.34;
     ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(Math.cos(a) * s.len, Math.sin(a) * s.len);
+    ctx.arc(0,0,s.len*.46,0,Math.sign(s.spin)*.5*wait,s.spin<0);
     ctx.stroke();
-    // Which way it will turn.
-    ctx.setLineDash([]);
-    ctx.globalAlpha = 0.14;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.arc(0, 0, s.len * 0.5, a, a + Math.sign(s.spin) * 0.5 * wait, s.spin < 0);
-    ctx.fill();
-    return;
+    ctx.restore();
   }
-  const thin = Math.min(1, Math.max(0, s.lasts - at + 0.3) * 3.3);
-  for (const [w, alpha, color] of [
-    [1.7, 0.22, s.color],
-    [1, 0.7, s.color],
-    [0.45, 1, '#fffdf0'],
-  ]) {
-    ctx.globalAlpha = alpha * thin;
-    ctx.fillStyle = color;
-    strip(a, s.len, s.half * w * (0.94 + 0.08 * Math.sin(state.time * 40)));
-    ctx.fill();
-  }
+  beam(shapeSchool(s),0,s.len,s.half,wait,at>=0,1-Math.max(0,at-s.lasts)/.3);
 }
 function drawWave(s, wait, at) {
-  if (at < 0) {
-    ctx.globalAlpha = 0.25 + 0.4 * wait;
-    ctx.beginPath();
-    ctx.arc(0, 0, (s.from || 0) + 26 + 10 * Math.sin(state.time * 9), 0, 6.283);
-    ctx.stroke();
-    return;
-  }
-  const r = waveRadius(s);
-  if (r > s.until) return;
-  const gaps = (s.gaps || []).map((g) => ((g % 6.283) + 6.283) % 6.283).sort((p, q) => p - q);
-  for (const [w, alpha, color] of [
-    [s.width, 0.42, s.color],
-    [s.width * 0.42, 0.95, '#fffdf2'],
-  ]) {
-    ctx.globalAlpha = alpha;
-    ctx.strokeStyle = color;
-    ctx.lineWidth = w;
-    if (!gaps.length) {
-      ctx.beginPath();
-      ctx.arc(0, 0, r, 0, 6.283);
-      ctx.stroke();
-    }
-    gaps.forEach((g, i) => {
-      const next = i + 1 < gaps.length ? gaps[i + 1] : gaps[0] + 6.283;
-      ctx.beginPath();
-      ctx.arc(0, 0, r, g + s.gap, Math.max(g + s.gap, next - s.gap));
-      ctx.stroke();
-    });
-  }
+  const r=at<0 ? (s.from||0)+22 : waveRadius(s);
+  if(r>s.until)return;
+  const tau=Math.PI*2;
+  const gaps=(s.gaps||[]).map(x=>(x%tau+tau)%tau).sort((a,b)=>a-b);
+  const arc=(a,b)=>front(shapeSchool(s),r,a,b,s.width*.5,at>=0,wait);
+  if(!gaps.length)arc(0,tau);
+  gaps.forEach((a,i)=>arc(a+s.gap,(gaps[i+1]??gaps[0]+tau)-s.gap));
 }
 const PAINT = {
   circle: drawArea,

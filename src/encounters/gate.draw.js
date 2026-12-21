@@ -1,4 +1,6 @@
 // The dungeon entrance: overgrown plaza, stone arch with hanging vines, braziers, portal, and the guards.
+
+import {submitGate} from '../render/doorways.js';
 import { DUNGEON_GATE } from '../core/constants.js';
 import { nearestAlive } from '../core/party.js';
 import { ink, ivory, piece, motion, longbow, boots } from '../render/foeRig.js';
@@ -181,6 +183,7 @@ function makeArch() {
   return c;
 }
 export function drawGate(x, y) {
+ if(submitGate('green',DUNGEON_GATE))return;
   plaza ??= makePlaza();
   arch ??= makeArch();
   const t = state.time;

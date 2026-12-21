@@ -28,6 +28,7 @@ const r = await p.evaluate(async () => {
   out.phases = [...phases]; out.moves = [...moves]; out.hid = hid > 0 && m.mode === 'fight'; out.broken = whole - m.pillars.filter(q => q.whole).length; out.edge = Math.round(m.edge);
   // The reward.
   for (let i = 0; i < 600 && m.mode === 'fight'; i++) { m.boss.hp = Math.min(m.boss.hp, 1); if (m.swallow > 0) hide(); else strike(m.boss); me.inv = 5; me.hp = me.max; D.step(dt); } D.step(dt, 30);
+  (await import('/tests/collect.mjs')).collect();
   out.dead = m.mode; out.relic = P.bag.some(i => i.name === 'Halo of the Unfinished'); out.quest = P.progress.bosses.includes('maw');
   for (let i = 0; i < 20 && me.x > edge; i++) { D.teleport(edge + 2350, 7300 + i * 20); D.step(dt); D.interact(); D.step(dt, 2); } out.out = me.x < edge;
   // Strength follows the level, and no further than 75. A breath in the open kills.

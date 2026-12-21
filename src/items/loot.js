@@ -1,4 +1,5 @@
 // Drop tables, pickups, bag entries, currency.
+import { fieldRoll, leaveDraught } from './field.js';
 import { closeEnough, groundPoint, spaceDistance } from '../combat/altitude.js';
 import { tryMove } from '../world/collision.js';
 import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
@@ -118,6 +119,7 @@ function rollLoot(mob) {
   return [table[table.length - 1].item];
 }
 export function spawnLoot(mob) {
+  if (mob.hp != null && !mob.dungeonBoss) fieldRoll(mob);
   const drops = rollLoot(mob);
   for (const id of drops) {
     const angle = simRng() * Math.PI * 2,
@@ -125,16 +127,17 @@ export function spawnLoot(mob) {
     // A drop inherits the victim's support. The scatter may stop at a cliff or railing.
     const drop = { ...groundPoint(mob.x, mob.y, mob), r: 4 };
     tryMove(drop, mob.x + Math.cos(angle) * dist, mob.y + Math.sin(angle) * dist);
+    const bob = simRng() * 6;
+    if (id === 'potion') { leaveDraught(mob); continue; }
     pickups.push({
       ...drop,
       pid: curSlot.id,
       type: lootItems[id]?.kind === 'material' ? 'coin' : id,
       gold: goldPrice({ [id]: 1 }),
       life: 18,
-      bob: simRng() * 6,
+      bob,
     });
   }
-  if (drops.length) toast(drops.length > 1 ? 'LOOT DROPPED' : 'REWARD DROPPED');
 }
 // The host attracts loot only along a reachable path on the owner's level.
 export function attractLoot(item, dt) {

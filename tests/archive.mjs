@@ -144,6 +144,7 @@ try {
       check(a.marks.length === 0, 'Hazards persisted');
       tick(i === 3 ? 197 : 84);
     }
+    (await import('/tests/collect.mjs')).collect();
     check(a.mode === 'cleared' && progress().bosses.includes('orryx'), 'Victory unavailable');
     check(
       slots[0].bag.some((i) => i.name === 'The Thirteenth Hour'),

@@ -1,4 +1,6 @@
 // The Verdant Covenant: scene, enemies, portal.
+import { eruption } from '../render/groveSpells.js';
+import { drawDrops } from '../render/fieldDrops.js';
 import { heightOf } from '../combat/altitude.js';
 import { projectLandscape } from '../render/hills.js';
 import { clamp } from '../core/math.js';
@@ -18,7 +20,7 @@ import { dungeon, dungeonInside, dungeonRooms, dungeonStart } from './dungeon.js
 import { lootItems } from '../items/loot.js';
 import { drawAbilityFx, drawAfflictions, drawMinions, drawZones } from '../render/abilities.js';
 import { H, W, cam, ctx } from '../render/canvas.js';
-import { drawClassShot, drawOrigin, drawPlayerOverlay, originPoly } from '../render/players.js';
+import { drawClassShot, drawOrigin, drawPlayerOverlay } from '../render/players.js';
 import { enemies } from '../world/map.js';
 import { groveFloor, groveLandmarks, setGroves } from './covenant.draw.js';
 import { drawNatureMob } from './wardens.draw.js';
@@ -59,31 +61,7 @@ export function drawDungeonScene() {
   ctx.save();
   ctx.translate(-cam.x, -cam.y);
   groveFloor();
-  for (const h of dungeon.hazards) {
-    const q = clamp(h.age / 1.15, 0, 1);
-    ctx.fillStyle = h.hit ? '#b8e59599' : '#63a05d55';
-    ctx.strokeStyle = h.kind === 'storm' ? '#9ce5ff' : '#e5e9a1';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(h.x, h.y, h.r, 0, 6.283);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(h.x, h.y, h.r * q, 0, 6.283);
-    ctx.stroke();
-    if (h.hit)
-      for (let k = 0; k < 8; k++) {
-        const a = k * 0.785;
-        originPoly(
-          [
-            [h.x + Math.cos(a) * h.r * 0.6, h.y + Math.sin(a) * h.r * 0.6],
-            [h.x + Math.cos(a) * h.r * 0.8, h.y + Math.sin(a) * h.r * 0.8 - 25],
-            [h.x + Math.cos(a) * h.r, h.y + Math.sin(a) * h.r],
-          ],
-          '#b8cf7d',
-        );
-      }
-  }
+  for (const h of dungeon.hazards) eruption(h);
   projectLandscape();
   groveLandmarks();
   for (const p of [dungeonStart, ...(dungeon.mode === 'complete' ? [dungeonRooms[2]] : [])]) {
@@ -124,6 +102,7 @@ export function drawDungeonScene() {
       ctx.arc(it.x, it.y - heightOf(it), 6, 0, 6.283);
       ctx.fill();
     }
+  drawDrops(dungeonInside);
   for (const p of particles) {
     if (!dungeonInside(p.x, p.y)) continue;
     ctx.fillStyle = p.color;

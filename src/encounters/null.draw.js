@@ -1,4 +1,5 @@
 // NULL and the Pale Exile: drawing.
+import { front } from '../render/spellfront.js';
 import { singularity } from '../render/singularity.js';
 import { MATRIARCH_DEN, SOUTHLANDS, TRANSITION, sporeBorder, whiteBorder } from '../core/constants.js';
 import { state } from '../core/state.js';
@@ -157,16 +158,19 @@ export function drawVoidHazards() {
     if (q.age < 0) continue;
     const r = voidRingRadius(q),
       a = voidRingGap(q);
-    ctx.strokeStyle = q.age < 1.2 ? '#57406b' : '#231332aa';
-    ctx.lineWidth = q.age < 1.2 ? 4 : 38;
-    ctx.beginPath();
-    ctx.arc(q.x, q.y, r, a + 0.49, a + Math.PI - 0.49);
-    ctx.moveTo(q.x + Math.cos(a + Math.PI + 0.49) * r, q.y + Math.sin(a + Math.PI + 0.49) * r);
-    ctx.arc(q.x, q.y, r, a + Math.PI + 0.49, a + 6.283 - 0.49);
-    ctx.stroke();
-    ctx.strokeStyle = '#b597d3';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    ctx.save();
+    ctx.translate(q.x,q.y);
+    const live=q.age>=1.2, f=Math.min(1,q.age/1.2);
+    for(const angle of [a,a+Math.PI]){
+      // The two portals turn with the wave. Keep them clear right down to the hit test.
+      front('void',r,angle+.49,angle+Math.PI-.49,live?23:5+16*f,live,f,angle);
+      if(!live){
+        ctx.beginPath();
+        ctx.arc(0,0,r+87*(1-f),angle+.49,angle+Math.PI-.49);
+        ctx.lineWidth=2.6;ctx.strokeStyle='#492373';ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
   ctx.restore();
 }

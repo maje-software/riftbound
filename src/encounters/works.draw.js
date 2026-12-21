@@ -1,4 +1,6 @@
 // Clockwork platforms, articulated fox and owl rigs, timing indicators and the brass lift.
+import { beam } from '../render/spellfront.js';
+import {submitGate} from '../render/doorways.js';
 import { drawDelve } from '../render/delveArt.js';
 import { projectLandscape } from '../render/hills.js';
 import { ctx as g, cam, W, H } from '../render/canvas.js';
@@ -58,6 +60,7 @@ function portal(x, y) {
   g.restore();
 }
 export function foundryGate() {
+ if(submitGate('gear',hatch))return;
   if (vis(hatch.x, hatch.y, 160)) {
     portal(hatch.x, hatch.y);
     plaque('CINDERCLOCK WORKS', hatch.x, hatch.y + 35, light);
@@ -99,9 +102,7 @@ export function worksScene() {
       if (h.safe) plaque('SAFE', 0, -42, teal);
     } else {
       g.rotate(h.angle);
-      g.fillRect(-960, -h.r, 1920, h.r * 2);
-      g.strokeRect(-960, -h.r, 1920, h.r * 2);
-      for (let d of [-1, 1]) l(light, 2, [-960, h.r * d * (1 - f)], [960, h.r * d * (1 - f)]);
+      beam('clock',-960,1920,h.r,f,h.age>=h.wait,1-Math.max(0,h.age-h.wait)/.31);
     }
     g.restore();
   }

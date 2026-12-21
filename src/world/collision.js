@@ -1,4 +1,6 @@
 // Solid objects grid, rock lookup, moving with collision.
+import { onPeak } from './relief.js';
+import { onSpine } from './gloam.js';
 import { archiveWall } from './archive.js';
 import { wayhouses, wayhouseWall } from './wayhouses.js';
 import { palaceSolid } from './palaces.js';
@@ -6,10 +8,10 @@ import { disputeSolid } from './disputes.js';
 import { provinceSolid } from './provinces.js';
 import { pocketAt } from '../core/constants.js';
 import { aerieWall } from './aerie.js';
-import {spanAt,upper,crossStep,riseAt} from './spans.js';
+import { spanAt, upper, crossStep, riseAt } from './spans.js';
 import { inChasm } from './chasms.js';
 import { harbourWall, harbourGround, harbourPier } from './harbours.js';
-import {rockFace} from './scarps.js';
+import { rockFace } from './scarps.js';
 import { arch, rimWall } from './umbrage.js';
 import { crownBounds, tideWall } from './tide.js';
 import { belfryWall } from './belfry.js';
@@ -66,28 +68,31 @@ export function onRock(x, y, r = player.r) {
     }
   return false;
 }
-let scarpsReady=false;
-export function openScarps(){scarpsReady=true;}
+let scarpsReady = false;
+export function openScarps() {
+  scarpsReady = true;
+}
 export function collides(x, y, r, surfaceId = '', overGap = false) {
-  if (x > OVERWORLD_WIDTH + 4850 && pocketAt(x,y) === 'archive') return archiveWall(x,y,r);
+  if (x > OVERWORLD_WIDTH + 4850 && pocketAt(x, y) === 'archive') return archiveWall(x, y, r);
   if (x > OVERWORLD_WIDTH + 4850 && y >= 32000) {
-    const site = wayhouses[pocketAt(x,y)];
-    if (site) return wayhouseWall(site,x,y,r);
+    const site = wayhouses[pocketAt(x, y)];
+    if (site) return wayhouseWall(site, x, y, r);
   }
-  if (harbourGround(x,y,r+260)) {
-    if (harbourWall(x,y,r)) return true;
-    if (harbourPier(x,y,r)) return false;
+  if (harbourGround(x, y, r + 260)) {
+    if (harbourWall(x, y, r)) return true;
+    if (harbourPier(x, y, r)) return false;
   }
-  if ((!overGap && inChasm(x, y, r)) || (scarpsReady && rockFace(x, y, r)))return true;
+  if ((!overGap && inChasm(x, y, r)) || (scarpsReady && rockFace(x, y, r))) return true;
   const layer = layerOf(y);
-  if (layer !== 'ground') return layer === 'sky' ? rimWall(x, groundY(y), r, true) || !islandAt(x, y, r) : !inCave(x, y, r, false, overGap);
+  if (layer !== 'ground')
+    return layer === 'sky' ? rimWall(x, groundY(y), r, true) || !islandAt(x, y, r) : !inCave(x, y, r, false, overGap);
   if (x < r || y < r || x > world.w - r || y > world.h - r) return true;
   if (x + r > OVERWORLD_WIDTH) {
     if (x > OVERWORLD_WIDTH + 4850) return overGap && crownBounds(x, y) ? false : tideWall(x, y, r);
-    if (y>24500) {
-      const realm=pocketAt(x,y);
-      if(realm==='highcourt'||realm==='mooncourt')return palaceSolid(realm==='highcourt'?'sun':'moon',x,y,r);
-      return realm==='isle'||realm==='weir'? disputeSolid(realm,x,y,r):true;
+    if (y > 24500) {
+      const realm = pocketAt(x, y);
+      if (realm === 'highcourt' || realm === 'mooncourt') return palaceSolid(realm === 'highcourt' ? 'sun' : 'moon', x, y, r);
+      return realm === 'isle' || realm === 'weir' ? disputeSolid(realm, x, y, r) : true;
     }
     if (y > 17200) return aerieWall(x, y, r);
     if (y > 14650) return warrenWall(x, y, r);
@@ -98,7 +103,7 @@ export function collides(x, y, r, surfaceId = '', overGap = false) {
     return x - r < b.left || x + r > b.right || y - r < b.top || y + r > b.bottom;
   }
   if (skybreakReady && isTrial(x, y) && blockedAt(x, y, r, surfaceId)) return true;
-  if (provinceSolid(x,y,r) || rimWall(x, y, r)) return true;
+  if (provinceSolid(x, y, r) || rimWall(x, y, r)) return true;
   if (Math.abs(x - arch.x) < 95 - r && y > arch.y - 560 && y < arch.y + 910) return false;
   if (atSea(x, y, r) || inWater(x, y, r)) return true;
   for (let cy = Math.floor((y - r) / collisionCell); cy <= Math.floor((y + r) / collisionCell); cy++)
@@ -106,7 +111,7 @@ export function collides(x, y, r, surfaceId = '', overGap = false) {
       const bucket = collisionGrid.get(gridKey(cx, cy));
       if (!bucket) continue;
       for (const o of bucket) {
-        if(o.tree&&felled.has(o.tree))continue;
+        if (o.tree && felled.has(o.tree)) continue;
         if (o.x2 !== undefined) {
           // a wall from (x, y) to (x2, y2)
           const wx = o.x2 - o.x,
@@ -142,33 +147,60 @@ export function tryMove(e, x, y) {
     const length = Math.hypot(x - e.x, y - e.y);
     if (!Number.isFinite(length) || length > 10000) return 'distance';
     const n = Math.max(1, Math.ceil(length / 11));
-    let id=e.surfaceId || '',z=upper(id)?e.z:terrainZ(e.x,e.y),px=e.x,py=e.y;
+    let id = e.surfaceId || '',
+      z = upper(id) ? e.z : terrainZ(e.x, e.y),
+      px = e.x,
+      py = e.y;
     for (let i = 1; i <= n; i++) {
       const u = e.x + ((x - e.x) * i) / n,
         v = e.y + ((y - e.y) * i) / n;
-      const span=spanAt(u,v,16);
-      if(span || upper(id)){
-        id=crossStep(span,id,px,py,u,v,e.r||12);
-        if(id===null)return 'bridge rail';
+      const span = spanAt(u, v, 16);
+      if (span || upper(id)) {
+        id = crossStep(span, id, px, py, u, v, e.r || 12);
+        if (id === null) return 'bridge rail';
       }
       if (!upper(id) && collides(u, v, e.r || 12, '', e.jumpT > 0)) return 'obstacle';
-      const next = terrainZ(u, v)+(upper(id)?riseAt(span,u):0);
-      px=u;py=v;
+      const next = terrainZ(u, v) + (upper(id) ? riseAt(span, u) : 0);
+      px = u;
+      py = v;
       if (Math.abs(next - z) > MAX_STEP) return 'step';
       z = next;
     }
     // Custom encounters also move their own actors directly. If they have no stored
     // support, keep sampling live terrain after a push rather than freezing the push height.
-    if (e.z !== undefined || e.surfaceId !== undefined || upper(id)){
+    if (e.z !== undefined || e.surfaceId !== undefined || upper(id)) {
       e.z = z;
-      if(upper(id)||upper(e.surfaceId))e.surfaceId=id;
+      if (upper(id) || upper(e.surfaceId)) e.surfaceId = id;
     }
   }
   e.x = x;
   e.y = y;
   return '';
 }
-export function moveEntity(e, dx, dy) {
+// A blocked diagonal can still move along a sloping ridge. Only try shorter, collision-checked steps.
+const slideAngles = [15, 30, 45, 60, 75].map((a) => {
+  const r = (a * Math.PI) / 180;
+  return [Math.cos(r) ** 2, Math.cos(r) * Math.sin(r)];
+});
+function slideRidge(e, dx, dy) {
+  const { x, y } = e;
+  if (
+    e.surfaceId ||
+    x >= OVERWORLD_WIDTH ||
+    layerOf(y) !== 'ground' ||
+    spanAt(x, y, 56) ||
+    (!onPeak(x, y, 48) && !onSpine(x, y, (e.r || 12) + 40))
+  )
+    return false;
+  if (dx && dy && !tryMove(e, x + dx, y + dy)) return true;
+  for (const [forward, side] of slideAngles) {
+    const u = x + dx * forward,
+      v = y + dy * forward;
+    if (!tryMove(e, u - dy * side, v + dx * side) || !tryMove(e, u + dy * side, v - dx * side)) return true;
+  }
+  return false;
+}
+export function moveEntity(e, dx, dy, slide = false) {
   if (
     skybreakReady &&
     (inTrialBounds(e.x, e.y, 30) || inTrialBounds(e.x + dx, e.y + dy, 30)) &&
@@ -185,7 +217,9 @@ export function moveEntity(e, dx, dy) {
   const z = avatar ? (e.z ?? terrainZ(x, y)) : 0;
   const blockedX = dx && tryMove(e, x + dx, y);
   const blockedY = dy && tryMove(e, e.x, y + dy);
-  if (avatar) recordStep(e, z, e.x !== x || e.y !== y, blockedX || blockedY, e.surfaceId);
+  const blocked = blockedX || blockedY;
+  const moved = slide && blocked === 'obstacle' && x === e.x && y === e.y && slideRidge(e, dx, dy);
+  if (avatar) recordStep(e, z, e.x !== x || e.y !== y, moved ? '' : blocked, e.surfaceId);
 }
 
 // Runs once at startup, called by main.js.
@@ -213,17 +247,19 @@ export function setupCollision() {
   for (const b of [...buildingSolids, ...mountainSolids, caveSolid]) indexSolid(b, b.x, b.y, b.x + b.w, b.y + b.h);
 }
 
-export function clearFooting(a){
- const r=a.r||20;
- if (!inChasm(a.x, a.y, r) && !rockFace(a.x, a.y, r) && !harbourWall(a.x, a.y, r)) return;
- for(let distance=22;distance<=1000;distance+=22){
-  for(const offset of [0,1,-1,2,-2,3,-3,4]){
-    const x=a.x+Math.sin(offset*Math.PI/4)*distance,y=a.y+Math.cos(offset*Math.PI/4)*distance;
-    if(collides(x,y,r+2))continue;
-    a.x=x;a.y=y;
-    if('homeX' in a)Object.assign(a,{homeX:x,homeY:y,goalX:x,goalY:y});
-    if('z' in a)setSupport(a);
-    return;
+export function clearFooting(a) {
+  const r = a.r || 20;
+  if (!inChasm(a.x, a.y, r) && !rockFace(a.x, a.y, r) && !harbourWall(a.x, a.y, r)) return;
+  for (let distance = 22; distance <= 1000; distance += 22) {
+    for (const offset of [0, 1, -1, 2, -2, 3, -3, 4]) {
+      const x = a.x + Math.sin((offset * Math.PI) / 4) * distance,
+        y = a.y + Math.cos((offset * Math.PI) / 4) * distance;
+      if (collides(x, y, r + 2)) continue;
+      a.x = x;
+      a.y = y;
+      if ('homeX' in a) Object.assign(a, { homeX: x, homeY: y, goalX: x, goalY: y });
+      if ('z' in a) setSupport(a);
+      return;
+    }
   }
- }
 }

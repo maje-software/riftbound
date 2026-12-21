@@ -127,6 +127,19 @@ export const spines = [
   trace(lip[0], 0.55, true),
   trace(lip[1], 0.85, true),
   trace(westSaddle, 0.43, true).map((p) => ({ ...p, r: 136 })),
+  // Seal the narrow pocket east of the main ridge, leaving the two named passes open.
+  trace(
+    [
+      [32828, 25704],
+      [33077, 25727],
+      [32978, 25864],
+      [33035, 26038],
+      [33116, 26204],
+      [33151, 26390],
+    ],
+    0.16,
+    true,
+  ).map((p) => ({ ...p, r: 138 })),
 ];
 export const crags = spines.flat().sort((a, b) => a.y - b.y);
 const cells = new Map(),

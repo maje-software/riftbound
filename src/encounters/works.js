@@ -13,7 +13,7 @@ import { dungeonTeleport } from './dungeon.js';
 import { encounterActive, fightBusyToast } from './rules.js';
 import { dismount } from '../player/mounts.js';
 import { gainXp, progress } from '../player/progress.js';
-import { addRelic } from '../items/gear.js';
+import { dropRelic } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { hurtPlayer } from '../player/damage.js';
 import { didDeed } from '../quests/journey.js';
@@ -192,7 +192,7 @@ function tick(dt) {
     h.age += dt;
     if (h.age >= h.wait && !h.hit) {
       h.hit = true;
-      gameSfx(h.safe ? 'deepFreeze' : 'impact');
+      gameSfx(h.safe ? 'deepFreeze' : 'gearPress');
       forEachHittable(() => {
         const d =
           h.angle === null ? dist(h) : Math.abs((player.x - h.x) * Math.sin(h.angle) - (player.y - h.y) * Math.cos(h.angle));
@@ -238,7 +238,7 @@ function kill(e) {
     didDeed('mine');
     if (!progress().bosses.includes('mine')) {
       progress().bosses.push('mine');
-      const item = addRelic(
+      const item = dropRelic(e,
         { equipSlot: 'offhand', icon: '◈', name: 'Heart of the Works', stats: { crit: 6, haste: 9, defense: 4 } },
         'Rare',
       );
@@ -282,7 +282,7 @@ export const worksFight = {
     inside()
       ? [[lift.x, lift.y, '#ffeabb', 5], ...floors.map((f) => [f.x, f.y, '#5dd3ed', 5])]
       : [[hatch.x, hatch.y, '#ffbb6d', 6]],
-  names: () => [[hatch.x + 1300, hatch.y - 65, 'CINDERCLOCK WORKS', '#ffce7b']],
+  names: () => [[hatch.x,hatch.y, 'CINDERCLOCK WORKS', '#ffce7b']],
   journal: () => ({
     title: 'Cinderclock Works',
     text: 'Find the brass gate on the north side of Briarfall. Drive off Flint, power the north and south dynamos and face Orla across the bridge. The first clear awards Heart of the Works.',

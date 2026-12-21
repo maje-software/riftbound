@@ -13,7 +13,7 @@ import { airborne } from '../player/flight.js';
 import { hurtPlayer } from '../player/damage.js';
 import { dismount } from '../player/mounts.js';
 import { killXp, progress } from '../player/progress.js';
-import { grantPattern } from '../items/gear.js';
+import { dropPattern } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { dungeonTeleport } from './dungeon.js';
 import { ahead, watchPlayers } from './predict.js';
@@ -315,7 +315,7 @@ function kill(e) {
       grantCurrency('coin', site.tower ? 11 : 14);
       if (!progress().bosses.includes(e.site)) {
         progress().bosses.push(e.site);
-        const reward = grantPattern(relics[e.site], 'Rare');
+        const reward = dropPattern(e, relics[e.site], 'Rare');
         toast('RARE · ' + reward.name.toUpperCase());
       } else toast(site.tower ? 'KEEPER DEFEATED · 11 GOLD' : 'KEEPER DEFEATED · 14 GOLD');
       uiChanged('frontRefresh');

@@ -1,4 +1,6 @@
 // Cathedral door, illuminated books and the attack geometry of the Last Witness.
+import {beam} from '../render/spellfront.js';
+import {forecourt} from '../render/doorways.js';
 import { terrainZ } from '../world/elevation.js';
 import { player, state } from '../core/state.js';
 import { archive as a, archiveDoor, archiveExit, archivePoint, archiveSeals, archiveHall as room } from '../world/archive.js';
@@ -93,8 +95,12 @@ function doorway(p, caption, k = 1) {
   });
   plate(caption, p.x, p.y - 239 * k, pearl);
 }
-export const drawArchiveDoor = () =>
-  doorway({ ...archiveDoor, y: archiveDoor.y - terrainZ(archiveDoor.x, archiveDoor.y) }, 'HOLLOW ARCHIVE · MYTHIC');
+export function drawArchiveDoor(){
+  const point={x:archiveDoor.x,y:archiveDoor.y-terrainZ(archiveDoor.x,archiveDoor.y)};
+  if(!view(point.x,point.y,580))return;
+  at(point.x,point.y,1,0,()=>forecourt('archive',420,mint));
+  doorway(point,'HOLLOW ARCHIVE · MYTHIC',1.45);
+}
 
 function pathOfRoom() {
   g.beginPath();
@@ -105,12 +111,8 @@ function pathOfRoom() {
   g.rect(room.x - 1200, room.y - 820, 2400, 1596);
   g.clip();
 }
-function redLine(angle, r, fill, c, core) {
-  at(0, 0, 1, angle, () => {
-    box(-2320, -r, 4640, r * 2, fill);
-    for (const side of [-1, 1]) box(-2320, side * r - 1, 4640, 2, c);
-    box(-2320, -2, 4640, 4, core);
-  });
+function redLine(angle,h,t) {
+  at(0,0,1,angle,()=>beam('archive',-2320,4640,h.r,sat(h.age/h.wait),t>=0));
 }
 function eye(h, live) {
   box(-2048, -1690, 4096, 3400, live ? '#ff947885' : '#bf194239');
@@ -222,9 +224,9 @@ function hazard(h, first) {
         if (live) shine(0, 0, h.r * 1.4, '#fffecab1');
         break;
       case 'stroke':
-        return redLine(h.angle, h.r, fill, c, core);
+        return redLine(h.angle, h, t);
       case 'hands':
-        for (let i = 0; i < 2; i++) redLine(strokeAngle(h, t) + (PI / 2) * i, h.r, fill, c, core);
+        for (let i = 0; i < 2; i++) redLine(strokeAngle(h, t) + (PI / 2) * i, h, t);
         circle(0, 0, 68, 68, '#155e51d5', 0, mint, 3);
         break;
       case 'blades': {

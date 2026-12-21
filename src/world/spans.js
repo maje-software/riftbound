@@ -1,73 +1,70 @@
 // Crossing catalogue and spatial lookup. The lower path is terrain, the upper one is a continuous ramp, span, ramp.
-const sites = [
-  ['Sunbell Arcade', 3840, 13300, 'abbey', 112],
-  ['The Crown Steps', 3733, 21290, 'citadel', 94],
-  ['Stag’s Crossing', 14442, 11741, 'root', 91],
-  ['The Old Kiln', 12999, 29811, 'basalt', 119],
-  ['Briar Vault', 15008, 35431, 'ruin', 103],
-  ['Moon Door', 32835, 17800, 'ruin', 118],
-  ['Lumenfall Aqueduct', 31206, 9250, 'citadel', 108],
-  ['The Cloven Thorn', 53650, 19310, 'root', 105],
-  ['Gate of the Last Light', 55604, 22021, 'abbey', 112],
-  ['Coppergate', 15200, 19350, 'citadel', 90],
-  ['Dawn Market', 3464, 16302, 'abbey', 92],
-];
+import { smoothLine } from './rivers.js';
+import { provinces } from './provinces.js';
+import { onRoad } from './city.js';
+const crossings = [
+  [`orchard`, `Sunbell Arcade`, `abbey`, 328, 99],
+  [`ash`, `Ashguard Causeway`, `basalt`, 266, 91],
+  [`rime`, `Rimeglass Crossing`, `ice`, 302, 94],
+  [`moss`, `Mosslight Bough`, `root`, 270, 90],
+].map(([e, t, n, r, i]) => {
+  let a = provinces.find((t) => t.id === e),
+    { x: o, y: s } = a.spur,
+    c = Math.sign(a.y - s);
+  return {
+    name: t,
+    district: e,
+    style: n,
+    rise: i,
+    lane: smoothLine([
+      [-r - 112, c > 0 ? -58 : 26],
+      [-r - 66, -c * 82],
+      [-r + 10, -c * 137],
+      [-145, -c * 174],
+      [-40, -c * 167],
+      [0, -c * 105],
+      [0, 0],
+      [0, c * 154],
+    ]),
+    town: c,
+    id: `arch-` + e,
+    kind: `viaduct`,
+    cx: o,
+    cy: s,
+    len: r,
+    half: 102,
+    x: o - r,
+    y: s - 68,
+    w: r * 2,
+    h: 136,
+  };
+});
+export function reservedCrossing(x, y, pad = 0) {
+  return crossings.some((r) => Math.abs(x - r.cx) < r.len + 125 + pad && Math.abs(y - r.cy) < 200 + pad);
+}
+function surveyed(site, clear) {
+  let { cx: n, cy: r, len: i } = site;
+  if (!onRoad(n - i, r, 16) || !onRoad(n + i, r, 16) || !onRoad(n, r + site.town * 154)) return false;
+  for (let e = n - i - 96; e <= n + i + 96; e += 24) for (let n of [-46, 0, 46]) if (!clear(e, r + n, 29)) return false;
+  for (let e = r - 168; e <= r + 168; e += 24) for (let r of [-28, 0, 28]) if (!clear(n + r, e, 24)) return false;
+  return site.lane.every((e) => clear(n + e.x, r + e.y, 32));
+}
 export const spans = [];
 const grid = new Map();
 const index = (x, y) => (x >> 10) + (y >> 10) * 256;
-export function setupSpans(mouths, canStand) {
+export function setupSpans(clear) {
   spans.length = 0;
   grid.clear();
-  const tunnels = [
-    ['Saltcellar', 0, 'abbey'],
-    ['The Ember Vent', 2, 'basalt'],
-    ['Wintervault', 4, 'ice'],
-    ['The Frost Spout', 8, 'ice'],
-    ['The Mycelium Vault', 5, 'root'],
-  ];
-  for (const [name, x, y, style, rise] of sites.concat(tunnels.map(([n, i, s]) => [n, mouths[i].x, mouths[i].y, s, 124]))) {
-    // Survey both landings on this seed. A displaced cave door keeps its portal centred.
-    const cave = spans.length >= sites.length;
-    let best = Infinity,
-      chosen;
-    for (const offset of cave ? [0, -40, 40, -62, 62] : [0, 60, -60, 125, -125, 195, -195, 260, -260]) {
-      for (const len of [500, 454, 390, 546, 600, 693, 765, 890, 1010, 1110]) {
-        let score = Math.abs(offset) / 10 + Math.abs(500 - len) / 8;
-        const half = 140;
-        for (let v = -110; v <= 110; v += 22) if (!canStand(x, y + offset + v, 18)) score += 70;
-        for (const side of [-1, 1])
-          for (let i = 0; i <= 120; i += 24) {
-            if (!canStand(x + side * (len + i), y + offset, 23)) score += 80;
-          }
-        if (score < best) {
-          best = score;
-          chosen = {
-            name,
-            style,
-            rise,
-            cave,
-            id: 'arch' + spans.length,
-            kind: 'viaduct',
-            cx: x,
-            cy: y + offset,
-            half,
-            len,
-            x: x - len,
-            y: y + offset - 68,
-            w: len * 2,
-            h: 136,
-          };
+  for (let t of crossings)
+    if (surveyed(t, clear)) {
+      spans.push(t);
+      for (let e = (t.x - 320) >> 10; e <= (t.x + t.w + 320) >> 10; e++)
+        for (let n = (t.y - 320) >> 10; n <= (t.y + t.h + 320) >> 10; n++) {
+          let r = e + n * 256;
+          grid.has(r) || grid.set(r, []);
+          grid.get(r).push(t);
         }
-      }
     }
-    spans.push(chosen);
-    for (let u = (chosen.x - 70) >> 10; u <= (chosen.x + chosen.w + 70) >> 10; u++)
-      for (let v = (chosen.y - 280) >> 10; v <= (chosen.y + chosen.h + 70) >> 10; v++) {
-        const k = u + v * 256;
-        if (!grid.has(k)) grid.set(k, []);
-        grid.get(k).push(chosen);
-      }
-  }
 }
 export function spanAt(x, y, pad = 0) {
   const near = grid.get(index(x, y));

@@ -59,6 +59,7 @@ export const GUEST_ACTIONS = new Set([
 ]);
 export const HAZARD_LISTS = () => [['S', enemyShots], ['P', projectiles], ...fights().flatMap((f) => f.hazards?.() || [])];
 const ENT_SKIP = new Set([
+  'pulse', 'nextPulse', // active marks travel once with the other hazards
   'z', // re-sampled on the guest at the interpolated position, unlike a flying shot's absolute Z
   'ai',
   'patrol',

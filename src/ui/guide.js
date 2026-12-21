@@ -73,11 +73,11 @@ const PAGES = {
       ) +
       article(
         'Two bells before the fire',
-        'Look for triangles on the atlas near the Drowned Hollow and Pale Exile waystones. The bells of Gloamglass Hollow and Mirrorfrost Vault teach you how to survive the dragon’s attacks. You can enter the Kiln without them.',
+        'Look for blue gates on the atlas near the Drowned Hollow and Pale Exile waystones. The bells of Gloamglass Hollow and Mirrorfrost Vault teach you how to survive the dragon’s attacks. You can enter the Kiln without them.',
       ) +
       article(
         'Vaelrath, the Last Furnace',
-        'Travel to the Crimson-Frost Abyss waystone and look northeast for the Kiln of Kings. Watch the floor as well as the dragon. Your first victory earns the Wyrmheart Mantle.',
+        'Travel to the Crimson-Frost Abyss waystone and look northeast for the Kiln of Kings. Watch the floor as well as the dragon. Your first victory earns the Wyrmheart Mantle. The platform then breaks. Below it, strike Vorrakai’s heart, dodge the lunges and find a safe lane through the cross. Dashed rings are delayed eruptions. The solid hollow ring has a safe centre. Finish before the lake erupts at 112 seconds. Until your first clear you can retry directly on the lower island.',
       ) +
       article(
         'Crossing the sea',

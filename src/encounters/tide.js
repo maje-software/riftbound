@@ -28,7 +28,7 @@ import { dungeonTeleport } from './dungeon.js';
 import { encounterActive, fightBusyToast } from './rules.js';
 import { dismount } from '../player/mounts.js';
 import { gainXp, progress } from '../player/progress.js';
-import { addRelic } from '../items/gear.js';
+import { addRelic, dropRelic } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { shape, clearShapes } from '../combat/shapes.js';
 import { watchPlayers, ahead } from './predict.js';
@@ -398,6 +398,7 @@ function act(e, dt) {
     else e.clock = e.wind = 0;
     return;
   }
+  each(z, () => gameSfx('undertow'));
   if (k && e.index !== 1) {
     for (const u of team(z)) {
       const t = ahead(u.avatar, 0.46, h);
@@ -477,7 +478,7 @@ function kill(e) {
         b = progress().bosses;
       if (b.includes(id)) return;
       b.push(id);
-      addRelic(
+      dropRelic(e,
         [
           {
             equipSlot: 'shoulders',
@@ -529,7 +530,7 @@ function kill(e) {
       const log = progress().bosses;
       if (!log.includes('nhal')) {
         log.push('nhal');
-        const it = addRelic(
+        const it = dropRelic(e,
           {
             equipSlot: 'trinket',
             icon: '◈',
@@ -576,7 +577,7 @@ export const tideFight = {
   ],
   names: () => [
     [arch.x, arch.y, 'NIGHTGATE', '#e8c7ff'],
-    [throne.x, throne.y + 360, 'THE SUNKEN CROWN', '#ffafcb'],
+    [throne.x, throne.y, 'THE SUNKEN CROWN', '#ffafcb'],
     [port.x + 1300, port.y + 670, 'VESPERRA FERRY', '#90ffe5'],
   ],
   journal: () => ({

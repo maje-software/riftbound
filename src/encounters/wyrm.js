@@ -1,10 +1,11 @@
 // The three bell caves. Host owns the schedule and quest rewards, peers resolve the animated marks against their own feet.
+import { clearance, strikeSounds, triskel } from './triskel.js';
 import { slots, asPlayer, player } from '../core/state.js';
 import { forEachHittable } from '../core/party.js';
 import { burst, gameSfx, shakeAtLeast, toast, uiChanged } from '../core/events.js';
 import { spawnHazard } from '../combat/hazards.js';
 import { hurtPlayer } from '../player/damage.js';
-import { grantPattern } from '../items/gear.js';
+import { dropPattern } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { gainXp, progress } from '../player/progress.js';
 import { dismount } from '../player/mounts.js';
@@ -22,6 +23,9 @@ const { abs, cos, sin, atan2, hypot, min, max, PI } = Math;
 const den = dens[2],
   roarAt = 176;
 const name = 'Vaelrath, the Last Furnace';
+const hydraName = 'Vorrakai, the Three Throats';
+const engaged = () => ['hunt', 'dead', 'fall', 'hydra', 'quench'].includes(w.mode);
+const furyTime = () => (w.below ? 112 : roarAt);
 const current = (a = player) => denAt(a.x, a.y);
 const distance = (p, q = player) => hypot(p.x - q.x, p.y - q.y);
 const owns = (e) => e.kind === 'hearthwyrm';
@@ -51,7 +55,7 @@ export function setupDens() {
   }
 }
 function reset() {
-  Object.assign(w, { mode: 'idle', den: -1, text: '', total: 0, clock: 0, count: 0, step: 0, phase: 0 });
+  Object.assign(w, { mode: 'idle', below: false, den: -1, text: '', total: 0, clock: 0, count: 0, step: 0, phase: 0 });
   w.marks.length = 0;
   for (let i = enemies.length - 1; i >= 0; i--) if (owns(enemies[i])) enemies.splice(i, 1);
 }
@@ -62,6 +66,7 @@ function hint() {
     if (!site) return '';
     return 'E · ' + site.name.toUpperCase() + (site.index === 2 ? ' · MYTHIC DRAGON' : ' · BELL TRIAL');
   }
+  if (engaged() && onBellFloor(d, player)) return '';
   if (distance(d.start) < 89 || (w.mode === 'clear' && distance(d) < 114)) return 'E · RETURN TO SURFACE';
   return '';
 }
@@ -71,12 +76,18 @@ function start() {
     const site = nearDoor();
     if (!site) return;
     if (encounterActive('wyrm') || (w.mode !== 'idle' && w.den !== site.index)) return fightBusyToast();
-    if (w.mode === 'clear' || w.mode === 'dead') return toast('THE CAVE REOPENS WHEN THE PARTY LEAVES');
+    if (w.mode === 'clear' || ['dead', 'fall', 'quench'].includes(w.mode)) return toast('THE CAVE REOPENS WHEN THE PARTY LEAVES');
     if (w.mode === 'idle') {
+      const below = site === den && progress().bosses.includes('vaelrath') && !progress().bosses.includes('vorrakai');
       Object.assign(w, {
+        below,
         den: site.index,
         mode: 'ready',
-        text: site.index === 2 ? 'Approach the coiled dragon · 176s to fury' : 'Touch the bright bell, then follow the light',
+        text: below
+          ? 'The breach · Approach the Three Throats'
+          : site.index === 2
+            ? 'Approach the coiled dragon · 176s to fury'
+            : 'Touch the bright bell, then follow the light',
       });
     }
     dismount();
@@ -90,59 +101,74 @@ function start() {
   dungeonTeleport(d.gate.x, d.gate.y + 62);
   if (!slots.some((s) => current(s.avatar))) reset();
 }
-function reward(d) {
-  const id = records[d.index],
+function reward(d, final = false, source = d) {
+  const id = final ? 'vorrakai' : records[d.index],
     major = d === den;
   w.mode = 'clear';
   w.text = 'Cave cleared · Return at the centre or south stair';
   w.marks.length = 0;
-  gameSfx('victory');
+  if (!major || final) gameSfx('victory');
   burst(d.x, d.y, d.colour, 46);
   group(() => {
     if (!onBellFloor(d, player)) return;
     const first = !progress().bosses.includes(id);
-    grantCurrency('coin', major ? 96 : first ? 14 : 2);
+    grantCurrency('coin', final ? 188 : major ? 96 : first ? 14 : 2);
     if (first) {
-      gainXp(major ? 140 : 18);
+      gainXp(final ? 225 : major ? 140 : 18);
       progress().bosses.push(id);
-      const prize = [
-        {
-          equipSlot: 'ring',
-          name: 'Malachite Coil',
-          icon: '◌',
-          stats: { haste: 4, leech: 3 },
-          lore: 'The spring of a bronze bell, still in tension.',
-        },
-        {
-          equipSlot: 'trinket',
-          name: 'Frozen Clapper',
-          icon: '◆',
-          stats: { vitality: 20, reduction: 3 },
-          lore: 'Only the sound of cracking ice can move it.',
-        },
-        {
-          equipSlot: 'cloak',
-          name: 'Wyrmheart Mantle',
-          icon: '▲',
-          stats: { damage: 9, haste: 8, crit: 7, reduction: 5, vitality: 34 },
-          lore: 'One last beat of the furnace, woven into every scale.',
-        },
-      ][d.index];
-      grantPattern(prize, major ? 'Legendary' : 'Rare');
+      const prize = final
+        ? {
+            equipSlot: 'trinket',
+            name: 'Heart of Three Throats',
+            icon: '◆',
+            stats: { crit: 8, haste: 9, leech: 6, vitality: 46, damage: 11 },
+            lore: 'Three chambers beat out of time. One for each mouth that tried to swallow you.',
+          }
+        : [
+            {
+              equipSlot: 'ring',
+              name: 'Malachite Coil',
+              icon: '◌',
+              stats: { haste: 4, leech: 3 },
+              lore: 'The spring of a bronze bell, still in tension.',
+            },
+            {
+              equipSlot: 'trinket',
+              name: 'Frozen Clapper',
+              icon: '◆',
+              stats: { vitality: 20, reduction: 3 },
+              lore: 'Only the sound of cracking ice can move it.',
+            },
+            {
+              equipSlot: 'cloak',
+              name: 'Wyrmheart Mantle',
+              icon: '▲',
+              stats: { damage: 9, haste: 8, crit: 7, reduction: 5, vitality: 34 },
+              lore: 'One last beat of the furnace, woven into every scale.',
+            },
+          ][d.index];
+      dropPattern(source, prize, major ? 'Legendary' : 'Rare');
       toast((major ? 'LEGENDARY' : 'RARE') + ' · ' + prize.name.toUpperCase());
-    } else toast('CAVE CLEARED · ' + (major ? 96 : 2) + ' GOLD');
+    } else toast('CAVE CLEARED · ' + (final ? 188 : major ? 96 : 2) + ' GOLD');
     uiChanged('bag');
     uiChanged('frontRefresh');
   });
 }
 function kill(e) {
+  if (w.mode === 'hydra') {
+    reward(den, true, e);
+    Object.assign(w, { mode: 'quench', clock: 1.7, text: 'The lake falls silent', deathX: e.x, deathY: e.y });
+    gameSfx('wyrmDeath');
+    shakeAtLeast(8);
+    return;
+  }
   Object.assign(w, { mode: 'dead', clock: 2.15, text: 'The last furnace falls', deathX: e.x, deathY: e.y, deathFace: e.face });
   w.marks.length = 0;
   gameSfx('wyrmDeath');
   // Hand out the spoils before anyone can port, disconnect or exit during the last wingbeat.
-  reward(den);
+  reward(den, false, e);
   w.mode = 'dead';
-  w.text = 'The last furnace falls';
+  w.text = 'The floor is breaking!';
 }
 function mark(type, p, wait, r, dmg, a = 0, wide = 0, life = 0.32) {
   w.marks.push(spawnHazard({ type, x: p.x, y: p.y, r, dmg, a, wide, wait, age: 0, life, hit: false }));
@@ -151,6 +177,7 @@ function angle(from, to) {
   return atan2(to.y - from.y, to.x - from.x);
 }
 export function scorched(h, p) {
+  if (h.head != null) return clearance(h, p.x, p.y) < 0;
   const d = distance(h, p);
   if (h.type === 'sanctum') {
     for (let i = 0; i < 3; i++) if (distance(p, shelter(h, h.a, i)) < h.r) return false;
@@ -176,10 +203,13 @@ function tick(dt) {
     h.age += dt;
     const age = h.age - h.wait,
       wave = h.type === 'wave';
+    if (h.type === 'meteor' && prev < -0.43 && age >= -0.43) gameSfx('starDive');
     if (age >= 0 && !h.hit) {
       if (prev < 0) {
-        gameSfx(h.type === 'fan' ? 'wyrmFire' : h.type === 'sanctum' ? 'deepFreeze' : wave ? 'wind' : 'slam');
-        if (h.type === 'sanctum' || h.type === 'plunge') shakeAtLeast(6);
+        gameSfx(
+          strikeSounds[h.type] || (h.type === 'fan' ? 'wyrmFire' : h.type === 'sanctum' ? 'deepFreeze' : wave ? 'wind' : 'slam'),
+        );
+        if (h.type === 'maul' || h.type === 'sanctum' || h.type === 'plunge') shakeAtLeast(6);
         if (h.type === 'fan') {
           const e = active();
           if (e) e.recoil = 0.56;
@@ -189,8 +219,15 @@ function tick(dt) {
         if (player.inv > 0 || !onBellFloor(d, player) || !scorched(h, player)) return;
         // An expanding wave only hurts on contact with its rim. Once it passes, closing in is safe.
         if (wave && abs(distance(h) - h.r - age * 360) > 23) return;
-        const percent = (h.dmg / 100) * (w.total > roarAt && d === den ? 2.8 : 1);
+        const percent = (h.dmg / 100) * (w.total > furyTime() && d === den ? 2.8 : 1);
         const labels = {
+          eruption: 'VOLCANIC AFTERSHOCK',
+          maul: 'ANVIL · SKULL CRUSH',
+          moat: 'ANVIL · LAVA RING',
+          fissure: 'CROWN · SPLIT EARTH',
+          cleaver: 'LASH · SCYTHE',
+          fang: 'LASH · SNAP',
+          spit: 'CROWN · LIQUID FIRE',
           fan: 'CINDER BREATH',
           wave: 'ASH TIDE',
           cross: 'FAULT LINES',
@@ -200,7 +237,7 @@ function tick(dt) {
           tail: 'TAIL SCYTHE',
           plunge: 'CRATER',
         };
-        hurtPlayer(Math.ceil(player.max * percent), 0.43, 5, labels[h.type]);
+        hurtPlayer(Math.ceil(player.max * percent), h.head == null ? 0.43 : 0.16, 5, labels[h.type]);
       });
       if (!wave) h.hit = true;
     }
@@ -236,13 +273,16 @@ function strength(team) {
   const hp = Math.round((3900 + min(78, level - 1) * 752) * (1 + 0.74 * max(0, team.length - 1)));
   const support = team.every((s) => s.avatar.classId === 'hemomancer');
   const armour = Math.sqrt(min(69, max(0, level - 10))) * (support ? 0.35 : 0.96);
-  return { hp, takes: 1 / (1 + armour) };
+  return { hp: w.below ? Math.round(hp * 1.12) : hp, takes: 1 / (1 + armour) };
 }
 function awaken() {
   const { hp, takes } = strength(fighterCount());
-  w.mode = 'hunt';
+  w.mode = w.below ? 'hydra' : 'hunt';
+  w.total = 0;
+  w.count = 0;
+  w.step = 2;
   w.phase = 1;
-  w.text = 'Move off the breath line';
+  w.text = w.below ? 'Strike the exposed heart · Dodge the heads' : 'Move off the breath line';
   enemies.push({
     kind: 'hearthwyrm',
     takes,
@@ -260,12 +300,18 @@ function awaken() {
     slow: 0,
     clock: 1.81,
     wind: 1.8,
-    cast: 'wake',
+    cast: w.below ? 'hydra' : 'wake',
     pace: 1.8,
     recoil: 0,
     targetX: den.x,
     targetY: den.y - 28,
   });
+  if (w.below) {
+    w.clock = 0.88;
+    gameSfx('threeThroats');
+    group(() => toast('VORRAKAI · STRIKE THE HEART'));
+    return;
+  }
   gameSfx('wyrmRoar');
   group(() => toast('VAELRATH · RED IS DEATH · MINT IS SHELTER'));
 }
@@ -358,10 +404,20 @@ function act(e, dt) {
     e.max = hp;
   }
   w.total += dt;
-  if (w.total >= roarAt && w.total - dt < roarAt) group(() => toast('FURNACE UNBOUND · LETHAL HEAT'));
+  if (w.total >= furyTime() && w.total - dt < furyTime()) group(() => toast('FURNACE UNBOUND · LETHAL HEAT'));
   e.anim += dt;
   e.slow = max(0, e.slow - dt);
   e.hit = max(0, e.hit - dt);
+  if (w.mode === 'hydra') {
+    const phase = e.hp / e.max < 0.36 ? 3 : e.hp / e.max < 0.73 ? 2 : 1;
+    if (phase > w.phase) {
+      w.phase = phase;
+      w.step = 0;
+      group(() => toast(phase === 2 ? 'TWIN STRIKES · WATCH BOTH TELLS' : 'THREE THROATS · NO REST'));
+    }
+    triskel(dt, team);
+    return;
+  }
   const target = team.reduce((p, s) => (distance(e, p) < distance(e, s.avatar) ? p : s.avatar), team[0].avatar);
   e.wind = max(0, e.wind - dt);
   e.clock -= dt;
@@ -427,13 +483,39 @@ function update(dt) {
       w.text = 'Bell 1 / 3 · Touch the bright rune';
     }
   }
-  if (w.mode === 'hunt' && !team.some((s) => onBellFloor(d, s.avatar))) {
+  if (['hunt', 'hydra', 'dead', 'fall'].includes(w.mode) && !team.some((s) => onBellFloor(d, s.avatar))) {
+    const below = w.mode !== 'hunt';
     reset();
-    Object.assign(w, { mode: 'ready', den: d.index, text: 'Return to the circle to wake Vaelrath' });
+    Object.assign(w, {
+      mode: 'ready',
+      below,
+      den: d.index,
+      text: below ? 'Enter the breach to wake Vorrakai' : 'Return to the circle to wake Vaelrath',
+    });
     return;
   }
   if (w.mode === 'trial') bells(d, dt);
   if (w.mode === 'dead' && (w.clock -= dt) <= 0) {
+    Object.assign(w, { mode: 'fall', clock: 2.65, text: 'Hold on · The seal gives way' });
+    gameSfx('kilnBreak');
+    shakeAtLeast(10);
+  } else if (w.mode === 'fall') {
+    const prev = w.clock;
+    w.clock -= dt;
+    if (prev > 0.47 && w.clock <= 0.47) {
+      shakeAtLeast(14);
+      gameSfx('rockBreak');
+      for (const slot of fighterCount())
+        asPlayer(slot, () => {
+          burst(player.x, player.y, '#ffc658', 24);
+          player.hp = player.max;
+        });
+    }
+    if (w.clock <= 0) {
+      w.below = true;
+      awaken();
+    }
+  } else if (w.mode === 'quench' && (w.clock -= dt) <= 0) {
     w.mode = 'clear';
     w.text = 'Use the central seal or southern stair to leave';
   }
@@ -453,22 +535,29 @@ export const wyrmFight = {
   syncSkip: ['marks'],
   hazards: () => [['Wyr', w.marks]],
   guestTick: tick,
-  cage: () => (w.mode === 'hunt' && current() === den ? den : null),
+  suspended: () => w.mode === 'fall' && current() === den && onBellFloor(den, player),
+  cage: () => (engaged() && current() === den ? den : null),
   bar() {
-    if (current() !== den || w.mode !== 'hunt') return null;
+    if (current() !== den || !['hunt', 'hydra'].includes(w.mode)) return null;
     const e = active();
     if (!e) return null;
     return {
-      title: name.toUpperCase() + ' · ' + ['', 'I', 'II', 'III'][w.phase] +
+      title:
+        (w.below ? hydraName : name).toUpperCase() +
+        ' · ' +
+        ['', 'I', 'II', 'III'][w.phase] +
         (e.takes < 1 ? ' · ARMOUR ' + Math.round(100 * (1 - e.takes)) + '%' : ''),
       status:
         (onBellFloor(den, player) ? w.text : 'Cross the red ring to join') +
-        '   ·   ' + Math.ceil(e.hp) + ' HP   ·   ' + (w.total < roarAt ? Math.ceil(roarAt - w.total) + 's' : 'FURY'),
+        '   ·   ' +
+        Math.ceil(e.hp) +
+        ' HP   ·   ' +
+        (w.total < furyTime() ? Math.ceil(furyTime() - w.total) + 's' : 'FURY'),
       share: e.hp / e.max,
       angry: w.phase >= 2,
     };
   },
-  names: () => dens.map((d) => [d.gate.x, d.gate.y - 58, d.name.toUpperCase(), d.colour]),
+  names: () => dens.map((d) => [d.gate.x, d.gate.y, d.name.toUpperCase(), d.colour]),
   marks() {
     const d = current();
     if (d)
@@ -480,6 +569,6 @@ export const wyrmFight = {
   },
   journal: () => ({
     title: 'The three bell caves',
-    text: 'Look for the triangular cave signs near the Drowned Hollow, Pale Exile and Crimson-Frost Abyss waystones. Two optional bell trials teach you to evade rifts and tides. In the Kiln of Kings, kill Vaelrath within 176 seconds or face lethal heat. Follow mint gaps through the waves. Stand in a mint ward for White Heat. The first kill grants the legendary Wyrmheart Mantle.',
+    text: 'Look for the blue gates and violet crown near the Drowned Hollow, Pale Exile and Crimson-Frost Abyss waystones. Two optional bell trials teach you to evade rifts and tides. In the Kiln of Kings, kill Vaelrath within 176 seconds or face lethal heat. Follow mint gaps through the waves. Stand in a mint ward for White Heat. Vaelrath drops the Wyrmheart Mantle. The floor breaks into the lake below. Hit Vorrakai’s heart, leave the bites, step off the stripes and find the open centre of the ring. A broken gold ring erupts after every strike. A wipe here lets you resume at the wyrm until your first clear.',
   }),
 };

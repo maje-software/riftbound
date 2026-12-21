@@ -22,7 +22,7 @@ import { progress } from '../player/progress.js';
 import { startingBloodAltar, sealSite } from '../world/map.js';
 import { DUNGEON_GATE, MATRIARCH_DEN } from '../core/constants.js';
 import { voidEncounter } from '../encounters/null.js';
-import { frontierEncounter, frontierSites } from '../encounters/frontier.js';
+import { frontierSites } from '../encounters/frontier.js';
 import { mouths, veins } from '../world/caves.js';
 import { exploring } from '../world/exploring.js';
 import { layerOf } from '../world/layers.js';
@@ -87,7 +87,7 @@ function locate(q, s, items) {
       : mouths.filter((m) => m.name === 'Hollowroot Descent');
   }
   if (s.boss === 'nhal') return [watch.open ? throne : arch];
-  if (s.deed === 'starfall') return frontierEncounter.starfall?.fragments.filter((f) => !f.got) || [];
+
   if (s.deed === 'vein') return layerOf(player.y) === 'deep' ? veins.filter((v) => !exploring.mined[v.id]) : [...mouths];
   if (s.deed === 'ring')
     return windRings

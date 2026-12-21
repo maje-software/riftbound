@@ -30,7 +30,8 @@ async function open(b, query) {
   p.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
   await p.goto(base + query, { waitUntil: 'load' });
   await p.waitForFunction(() => !!window.__riftboundDebug?.peek, { timeout: 60000 });
-  await p.evaluate(() => {
+  await p.evaluate(async () => {
+    const { findQuest } = await import('/tests/collect.mjs');
     const D = window.__riftboundDebug,
       dt = 1 / 60;
     const H = (window.T = {
@@ -80,8 +81,11 @@ async function open(b, query) {
           story = () => P.slots[0].progress.story,
           at = () => story()?.on[q.id];
         if (!H.visit(q.giver)) return false;
-        H.say(q.giver, 'hear', q.id);
-        H.say(q.giver, 'accept', q.id);
+        if (q.find) findQuest(q);
+        else {
+          H.say(q.giver, 'hear', q.id);
+          H.say(q.giver, 'accept', q.id);
+        }
         if (!at()) {
           H.bad.push(q.id + ': could not be accepted');
           return false;

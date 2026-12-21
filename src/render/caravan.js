@@ -1,4 +1,5 @@
 // Travelling silk wagons, chickens in farmyards, and market bunting. Decorative only.
+import {onSpan} from './spans.js';
 // The wagon, escorts and packhorses each sample the same road, spaced by distance so they follow bends.
 import { roads, CITY } from '../world/city.js';
 import { cottages } from '../world/emberwatch.js';
@@ -216,7 +217,7 @@ export function roadLife(add) {
         y = p.y + (q.y - p.y) * f - p.dx * 14;
       if (!visible(x, y) || Math.hypot(x - CITY.x, y - CITY.y) < 172) continue;
       const d = p.dx * (back ? -1 : 1) < 0 ? -1 : 1;
-      add(y, j ? escort : cargo, { x, y, d, t: t + i + j * 0.34, i, front: j === 1 });
+      onSpan(add, j ? escort : cargo, { x, y, d, t: t + i + j * 0.34, i, front: j === 1 },p.dx,-p.dx*14);
     }
   }
   if (visible(CITY.x - 232, CITY.y + 90)) add(CITY.y + 90, () => bunting(CITY.x - 238, CITY.y + 90, 1, t));

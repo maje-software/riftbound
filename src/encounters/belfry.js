@@ -13,7 +13,7 @@ import { bellDoor, bells, stairs, belfry } from '../world/belfry.js';
 import { moveEntity } from '../world/collision.js';
 import { encounterActive, fightBusyToast } from './rules.js';
 import { dungeonTeleport } from './dungeon.js';
-import { addRelic } from '../items/gear.js';
+import { dropRelic } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { weapons, weaponBase } from '../player/armory.js';
 import { hurtPlayer } from '../player/damage.js';
@@ -158,6 +158,7 @@ function tick(dt) {
     h.age += dt;
     if (!h.hit && h.age >= h.wait) {
       h.hit = true;
+      gameSfx('lastBell');
       forEachHittable(() => {
         const d = Math.hypot(player.x - h.x, player.y - h.y);
         if (
@@ -203,7 +204,7 @@ function kill(e) {
     if (!p.bellWon && (p.bellRuns >= 20 || simRng() < 0.03)) {
       p.bellWon = true;
       const w = weapons.find((w) => w.id === 'hammer'),
-        item = addRelic(weaponBase(w), w.rarity);
+        item = dropRelic(e, weaponBase(w), w.rarity);
       item.name = w.name;
       item.lore = 'For nine years it rang under the tide.';
       toast('LEGENDARY · BELL OF THE DROWNED');
@@ -250,7 +251,7 @@ export const belfryFight = {
     inside(player)
       ? [[stairs.x, stairs.y, '#ffd966', 5], ...bells.map((o) => [o.x, o.y, '#9af2ed', 4])]
       : [[belfryGate.x, belfryGate.y, '#85fff1', 5]],
-  names: () => [[belfryGate.x + 600, belfryGate.y + 970, 'DROWNED BELFRY', '#88f6f1']],
+  names: () => [[belfryGate.x, belfryGate.y, 'DROWNED BELFRY', '#88f6f1']],
   journal: () => ({
     title: 'The Drowned Belfry',
     text: 'Take the arch on Saltwind Strand, west of the clearing. The keeper can drop a Legendary hammer (3%, guaranteed by clear 20). The keeper’s second peal hits the outer ring.',

@@ -1,125 +1,149 @@
-// Group adjacent solid feet into painted ridges. No camera state or game RNG enters the plan.
+// Group adjacent collision footprints into continuous, sloping rock faces.
 import { hash2 } from '../core/math.js';
 import { regionAt } from '../world/regions.js';
 
 const geology = {
-  plains: 'pine',
-  glade: 'pine',
-  forest: 'pine',
-  isle: 'pine',
-  abyss: 'rime',
-  pale: 'ice',
-  shadow: 'basalt',
-  march: 'basalt',
-  cinder: 'fire',
-  ashfall: 'fire',
-  spore: 'moss',
-  glass: 'mesa',
-  claw: 'mesa',
+  plains: `pine`,
+  glade: `pine`,
+  forest: `fen`,
+  isle: `pine`,
+  abyss: `rime`,
+  pale: `ice`,
+  shadow: `basalt`,
+  march: `basalt`,
+  cinder: `fire`,
+  ashfall: `fire`,
+  spore: `moss`,
+  glass: `mesa`,
+  claw: `mesa`,
 };
-// Mix narrow spurs and broad shoulders. An entire
-// north/south wall can be visible at once from the sky.
 const compact = {
-  basalt: ['spire', 'notch', 'columns', 'notch', 'spire', 'columns'],
-  alpine: ['slate', 'notch', 'columns', 'slate', 'spire', 'notch'],
-  fire: ['cone', 'fire', 'butte', 'cone'],
-  mesa: ['butte', 'mesa', 'butte', 'cone'],
-  ice: ['horn', 'cirque', 'ice', 'cirque'],
-  rime: ['frost', 'tarn', 'rime', 'tarn'],
-  pine: ['bluff', 'pine', 'karst', 'bluff'],
-  moss: ['karst', 'moss', 'bluff', 'karst'],
+  basalt: [`spire`, `notch`, `columns`, `notch`, `spire`, `columns`],
+  alpine: [`slate`, `notch`, `columns`, `slate`, `spire`, `notch`],
+  fire: [`cone`, `fire`, `cone`],
+  mesa: [`butte`, `mesa`, `butte`],
+  ice: [`horn`, `cirque`, `ice`, `cirque`],
+  rime: [`frost`, `tarn`, `rime`, `tarn`],
+  pine: [`bluff`, `pine`, `karst`, `bluff`],
+  fen: [`tor`, `fen`, `needle`, `tor`],
+  moss: [`karst`, `moss`, `bluff`, `karst`],
 };
-function rock(p) {
-  if (p.inner !== undefined) return p.inner || p.y >= 22200 ? 'basalt' : 'alpine';
-  return geology[regionAt(p.x, p.y).id] || 'alpine';
+function rock(point) {
+  return point.inner === undefined
+    ? geology[regionAt(point.x, point.y).id] || `alpine`
+    : point.inner || point.y >= 22200
+      ? `basalt`
+      : `alpine`;
 }
-
-// Long vistas on the west lip and above the southern glacier keep their main
-// crest together. A break in a seeded range still always takes precedence.
-function vista(p) {
-  if (p.inner && p.x >= 26100 && p.x <= 27500 && p.y < 23900) return 'west';
-  if (p.x > 38850 && p.x < 40700 && p.y > 25100 && p.y < 25800) return 'falls';
+function vista(point) {
+  if (point.inner && point.x >= 26100 && point.x <= 27500 && point.y < 23900) return `west`;
+  if (point.x > 38850 && point.x < 40700 && point.y > 25100 && point.y < 25800) return `falls`;
 }
-
 function bounds(feet) {
-  let l = Infinity,
-    r = -Infinity,
-    back = Infinity,
-    front = -Infinity;
-  for (const p of feet) {
-    l = Math.min(l, p.x - p.r);
-    r = Math.max(r, p.x + p.r);
-    back = Math.min(back, p.y);
-    front = Math.max(front, p.y);
-  }
-  return { l, r, back, front };
+  let t = Infinity,
+    n = -Infinity,
+    r = Infinity,
+    i = -Infinity;
+  for (let a of feet)
+    ((t = Math.min(t, a.x - a.r)), (n = Math.max(n, a.x + a.r)), (r = Math.min(r, a.y)), (i = Math.max(i, a.y)));
+  return { l: t, r: n, back: r, front: i };
 }
-
-// Follow a gentle bend with a sheared base. Split at switchbacks so the
-// resulting face cannot span the inside of a bend or screen a path.
 function incline(feet) {
-  const first = feet[0],
-    last = feet.at(-1);
-  const dx = last.x - first.x;
-  if (Math.abs(dx) < 180) return 0;
-  return Math.max(-0.43, Math.min(0.43, (last.y - first.y) / dx));
+  let t = feet[0],
+    n = feet.at(-1),
+    r = n.x - t.x;
+  if (Math.abs(r) < 180) return 0;
+  let i = rock(t) === `fen` ? 0.83 : 0.43;
+  return Math.max(-i, Math.min(i, (n.y - t.y) / r));
 }
 function fits(feet) {
-  const { l, r, front, back } = bounds(feet);
-  if (front - back < 220) return true;
-  if (front - back > 630 || r - l < 560) return false;
-  const slope = incline(feet);
-  const base = feet.map((p) => p.y - slope * (p.x - l));
-  return Math.max(...base) - Math.min(...base) < 203;
+  let { l: t, r: n, front: r, back: i } = bounds(feet);
+  if (r - i < 220) return true;
+  let a = rock(feet[0]) === `fen`;
+  if (r - i > (a ? 1130 : 630) || n - t < (a ? 410 : 560)) return false;
+  let o = incline(feet),
+    s = feet.map((e) => e.y - o * (e.x - t));
+  return Math.max(...s) - Math.min(...s) < 203;
 }
-
 function shape(feet, key, index) {
-  const first = feet[0],
-    last = feet.at(-1);
-  const stone = rock(first),
-    { l, r, front, back } = bounds(feet);
-  const seed = hash2(first.x, last.y),
-    roll = hash2(last.x, first.y);
-  const tall = r - l < 550;
-  const faces = compact[stone];
-  const face = tall ? faces[index % faces.length] : stone;
-  const slope = tall ? 0 : incline(feet),
-    x = (l + r) * 0.5;
-  const radius = feet.reduce((sum, p) => sum + p.r, 0) / feet.length;
-  // Place the visible toe on the near side of the collision band. Descending
-  // diagonals are sorted by their local centre, just like a tree or gate.
-  const y = Math.max(...feet.map((p) => p.y - (p.x - x) * slope)) - (tall ? 0 : Math.min(54, (front - back) * 0.16));
-  const toe = radius * (tall ? 0.99 : 0.91);
-  const w = (r - l) * (tall ? 1.16 : 1.073);
-  const h = tall
-    ? Math.min(535, Math.max(w * (face === stone ? 0.65 : 0.77 + seed * 0.29), front - back + radius * 1.57))
-    : Math.min(610, Math.max(310, w * (0.28 + seed * 0.12), radius * (2.29 + roll * 0.72)));
-  const ridge = { feet, x, y, w, h, toe, slope, stone, face, flip: (index + Math.floor(index / 5)) % 2 === 1 };
-  if (key === 'west' && w > 1260) Object.assign(ridge, { h: 548, slope: -0.095, flip: false });
-  if (key === 'falls' && w > 1630) Object.assign(ridge, { h: 542, slope: 0.059, flip: false });
-  return ridge;
+  let r = feet[0],
+    i = feet.at(-1),
+    a = rock(r),
+    { l: o, r: s, front: c, back: l } = bounds(feet),
+    u = hash2(r.x, i.y),
+    d = hash2(i.x, r.y),
+    f = s - o < 550,
+    p = compact[a],
+    m = f ? p[index % p.length] : a,
+    h = f ? 0 : incline(feet),
+    g = (o + s) * 0.5,
+    _ = feet.reduce((e, t) => e + t.r, 0) / feet.length,
+    v = Math.max(...feet.map((e) => e.y - (e.x - g) * h)) - (f ? 0 : Math.min(54, (c - l) * 0.16)),
+    y = _ * (f ? 0.99 : 0.91),
+    b = (s - o) * (f ? 1.16 : 1.073),
+    x = {
+      feet: feet,
+      x: g,
+      y: v,
+      w: b,
+      h: f
+        ? Math.min(535, Math.max(b * (m === a ? 0.65 : 0.77 + u * 0.29), c - l + _ * 1.57))
+        : Math.min(610, Math.max(310, b * (0.28 + u * 0.12), _ * (2.29 + d * 0.72))),
+      toe: y,
+      slope: h,
+      stone: a,
+      face: m,
+      flip: (index + Math.floor(index / 5)) % 2 == 1,
+    };
+  key === `west` && b > 1260 && Object.assign(x, { h: 548, slope: -0.095, flip: false });
+  key === `falls` && b > 1630 && Object.assign(x, { h: 542, slope: 0.059, flip: false });
+  let S = Math.min(1, Math.max(0, (x.w - 270) / 645));
+  return ((x.h *= 1.08 + S * (0.19 + 0.09 * d)), x);
 }
-
-export function planRanges(runs) {
-  const groups = [];
-  for (const run of runs) {
-    if (!run.length) continue;
-    let i = 0,
-      variant = Math.floor(hash2(run[0].y, run[0].x) * 24);
-    while (i < run.length) {
-      const start = run[i],
-        key = vista(start),
-        stone = rock(start);
-      const limit = key ? 16 : 7 + Math.floor(hash2(start.x, start.y) * 5);
-      const feet = [run[i++]];
-      while (i < run.length && feet.length < limit) {
-        const p = run[i];
-        if (rock(p) !== stone || vista(p) !== key || !fits([...feet, p])) break;
-        feet.push(p);
-        i++;
+function place(group) {
+  for (let t = 0; t < group.length; t++) {
+    let n = group[t];
+    if (n.face === n.stone) continue;
+    let r = compact[n.stone],
+      i = -1;
+    for (let a = -1; a < r.length; a++) {
+      let o = a < 0 ? n.face : r[a];
+      if (o === n.stone) continue;
+      let s = 280900,
+        c = n.flip;
+      for (let r = t - 1; r >= 0; r--) {
+        let t = group[r],
+          i = n.y - t.y;
+        if (i > 530) break;
+        if (t.face !== o) continue;
+        let a = (n.x - t.x) ** 2 + i * i;
+        a < s && ((s = a), (c = !t.flip));
       }
-      groups.push(shape(feet, key, variant++));
+      s > i && ((n.face = o), (n.flip = c), (i = s));
+      if (s === 280900) break;
     }
   }
-  return groups.sort((a, b) => a.y - b.y);
+}
+export function planRanges(runs) {
+  let t = [];
+  for (let n of runs) {
+    if (!n.length) continue;
+    let e = 0,
+      r = Math.floor(hash2(n[0].y, n[0].x) * 24);
+    for (; e < n.length;) {
+      let i = n[e],
+        a = vista(i),
+        o = rock(i),
+        s = a ? 16 : o === `fen` ? 11 : 7 + Math.floor(hash2(i.x, i.y) * 5),
+        c = [n[e++]];
+      for (; e < n.length && c.length < s;) {
+        let t = n[e];
+        if (rock(t) !== o || vista(t) !== a || !fits([...c, t])) break;
+        c.push(t);
+        e++;
+      }
+      t.push(shape(c, a, r++));
+    }
+  }
+  return (t.sort((e, t) => e.y - t.y), place(t), t);
 }

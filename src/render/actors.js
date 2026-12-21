@@ -1,4 +1,7 @@
 // Everything that moves or can be picked up, on any layer: creatures, shots, loot, numbers, players, traders and chests.
+import { auraPulses } from '../enemies/auras.js';
+import { curseSeal } from './curse.js';
+import { drawDrops } from './fieldDrops.js';
 import { drawTarget } from './practice.js';
 import { drawScenery } from './destruction.js';
 import { supplies } from '../world/breakables.js';
@@ -49,6 +52,7 @@ export function drawCombat(inView) {
     ctx.restore();
   }
   drawTracks(inView);
+  for (const q of auraPulses) if (q.at > state.time && inView(q.x, q.y, 320)) curseSeal(q);
   // peaceful cattle grazing across the Sunlit Plains
   for (const cow of cows)
     if (cow.hp > 0 && inView(cow.x, cow.y, 220)) {
@@ -151,6 +155,7 @@ export function drawCombat(inView) {
     ctx.fillText(data.icon, 0, 0);
     ctx.restore();
   }
+  drawDrops(inView);
   for (const p of particles) {
     if (!inView(p.x, p.y, 20)) continue;
     ctx.globalAlpha = Math.max(0, p.life / p.max);

@@ -14,7 +14,7 @@ p.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
 await p.goto(base + '?seed=12345&manual', { waitUntil: 'load' });
 await p.waitForFunction(() => !!window.__riftboundDebug, { timeout: 15000 });
 await startCampaign(p);
-const r = await p.evaluate(() => {
+const r = await p.evaluate(async () => {
   const D = window.__riftboundDebug,
     P = D.peek(),
     me = P.player,
@@ -61,6 +61,7 @@ const r = await p.evaluate(() => {
     D.step(dt, 5);
     out.halls[i].after = [P.warren.stage, P.warren.mode];
   }
+  (await import('/tests/collect.mjs')).collect();
   out.bag = P.bag.some((it) => it.name === 'Kestrel’s Orrery');
   out.boss = P.progress?.bosses?.includes('warren') ?? D.peek().progress.bosses.includes('warren');
   const h = P.warrenHalls[2];

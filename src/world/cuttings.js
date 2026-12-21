@@ -1,6 +1,8 @@
 // Clear cliffs, approach trails and the harbours after generating the original seeded world.
-import {setupSpans,spanAt} from './spans.js';
-import {mouths} from './caves.js';
+import { onPeak } from './relief.js';
+import { onSpine } from './gloam.js';
+import { setupSpans, reservedCrossing } from './spans.js';
+
 import { nearChasm } from './chasms.js';
 import { atSea } from './relief.js';
 import { inTrialBounds, setSupport } from './elevation.js';
@@ -36,12 +38,13 @@ function settlePasture(a, pad, used) {
 }
 export function setupCuttings() {
   openScarps();
-  setupSpans(mouths,(x,y,r)=>!collides(x,y,r));
+
   const gone = new Set();
   for (let i = trees.length - 1; i >= 0; i--) {
     const t = trees[i];
     if (
-      spanAt(t.x,t.y,65)||atSea(t.x, t.y, 42) ||
+      reservedCrossing(t.x, t.y, 65) ||
+      atSea(t.x, t.y, 42) ||
       inTrialBounds(t.x, t.y, 90) ||
       nearChasm(t.x, t.y, 108) ||
       harbourGround(t.x, t.y, 38) ||
@@ -53,8 +56,24 @@ export function setupCuttings() {
   forgetTrees(gone);
   // The decor index holds references created before this pass. Mark those references
   // hidden, preserving the stable indices consumed by the southern scenery pass.
-  for (const o of wildDecor) if (spanAt(o.x,o.y,35)||nearChasm(o.x, o.y, 110) || harbourGround(o.x, o.y, 90)) o.hidden = true;
-  clearSites((o) => !!spanAt(o.x,o.y,70)||gone.has(o.tree) || nearChasm(o.x, o.y, 45) || harbourGround(o.x, o.y) || rockFace(o.x, o.y, o.r));
+  for (const o of wildDecor)
+    if (
+      reservedCrossing(o.x, o.y, 35) ||
+      nearChasm(o.x, o.y, 110) ||
+      harbourGround(o.x, o.y, 90) ||
+      onPeak(o.x, o.y, 85) ||
+      onSpine(o.x, o.y, 86)
+    )
+      o.hidden = true;
+  clearSites(
+    (o) =>
+      reservedCrossing(o.x, o.y, 70) ||
+      gone.has(o.tree) ||
+      nearChasm(o.x, o.y, 45) ||
+      harbourGround(o.x, o.y) ||
+      rockFace(o.x, o.y, o.r),
+  );
+  setupSpans((x, y, r) => !collides(x, y, r) && !onPeak(x, y, 120) && !onSpine(x, y, 120));
   const used = [];
   for (const cow of cows) settlePasture(cow, (cow.roamRadius || 120) + 72, used);
   for (const e of enemies) if (!e.quest && !e.dungeonBoss) settlePasture(e, 165, used);

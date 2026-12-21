@@ -42,7 +42,8 @@ import { FACTIONS, addRep, repForKill } from '../player/standing.js';
 import { inCity } from '../world/city.js';
 
 import { CIVIL_TASKS } from './book/provinces.js';
-export const BOOK = [...DAWN, ...VEIL, ...HOMELAND_TASKS, ...ROADS, ...EXPEDITIONS, ...LETTERS, ...CROSSROADS,...CIVIL_TASKS];
+import { FINDS } from './book/finds.js';
+export const BOOK = [...FINDS, ...DAWN, ...VEIL, ...HOMELAND_TASKS, ...ROADS, ...EXPEDITIONS, ...LETTERS, ...CROSSROADS,...CIVIL_TASKS];
 const byId = new Map(BOOK.map((q) => [q.id, q]));
 export const questById = (id) => byId.get(id);
 // A player's part: done { id: 1 }, on { id: { step, have, got } } (got: which things on the ground are already taken).
@@ -53,7 +54,7 @@ export const stepOf = (q) => {
 };
 export function available(q) {
   const s = story();
-  if (s.done[q.id] || s.on[q.id]) return false;
+  if (s.done[q.id] || s.on[q.id] || (q.find && !s.finds?.[q.id])) return false;
   if (q.side && progress().war?.side !== q.side) return false;
   if (q.chapter > 1 && !s.done[q.id.slice(0, -1) + (q.chapter - 1)]) return false;
   return (q.needs || []).every((id) => s.done[id]);

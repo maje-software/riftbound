@@ -1,4 +1,8 @@
 // The three bell caves and the last furnace. Warnings use exactly the simulation origins, arcs and delays.
+import { throatMark, vorrakai } from '../render/throats.js';
+import { descent } from '../render/kiln.js';
+import { meteor } from '../render/ashfall.js';
+import { beam, front } from '../render/spellfront.js';
 import { cam, ctx as g, W, H } from '../render/canvas.js';
 import { state, player } from '../core/state.js';
 import { aerie as w, denAt, rune, shelter } from '../world/aerie.js';
@@ -42,6 +46,7 @@ function arc(r, a, b, c, w) {
   g.stroke();
 }
 function attack(h, d, edge) {
+  if (h.head != null) return throatMark(h, edge);
   const age = h.age - h.wait,
     f = min(1, h.age / h.wait),
     burst = age >= 0,
@@ -54,13 +59,18 @@ function attack(h, d, edge) {
   g.translate(h.x, h.y);
   if (edge) g.globalAlpha = 0.83;
   if (burst && h.type !== 'wave') g.globalAlpha *= max(0, 1 - age / h.life);
+  if (h.type === 'meteor') {
+    meteor(h, edge);
+    g.restore();
+    return;
+  }
   if (h.type === 'wave') {
     const v = r + max(0, age) * 360;
     for (let i = 0; i < 2; i++) {
       const u = a + i * PI;
       if (!edge) {
         for (const s of [-1, 1]) ray(u + s * tip, r, 1100, mint + '85', 2);
-        arc(v, u + tip, u + PI - tip, crimson + '96', 34);
+        front(d.index === 0 ? 'thorn' : d.index === 1 ? 'winter' : 'kiln', v, u + tip, u + PI - tip, 23, burst, f, u);
         if (!burst) {
           g.beginPath();
           g.moveTo(0, 0);
@@ -70,8 +80,7 @@ function attack(h, d, edge) {
           g.fill();
         }
       }
-      arc(v, u + tip, u + PI - tip, ivory, 4);
-      arc(v + 8, u + tip, u + PI - tip, fire, 6);
+      if (edge) arc(v + 18, u + tip, u + PI - tip, ivory, 2);
       arc(v, u - tip, u + tip, mint, 3);
       if (!burst) arc(r + 100 * (1 - f), u + tip, u + PI - tip, crimson, 2.5);
     }
@@ -105,16 +114,10 @@ function attack(h, d, edge) {
     g.rotate(a);
     for (let i = 0; i < count; i++) {
       if (!edge) {
-        g.fillStyle = base;
-        g.fillRect(-1100, -r, 2200, r * 2);
-      }
-      for (const s of [-1, 1]) {
-        g.fillStyle = c;
-        g.fillRect(-1100, s * r - 2, 2200, 4);
-        if (!edge) {
-          g.fillStyle = ivory;
-          g.fillRect(-1100, s * r * (1 - f), 2200, 1.4);
-        }
+        beam(d.index === 0 ? 'thorn' : d.index === 1 ? 'winter' : 'kiln', -1100, 2200, r, f, burst);
+      } else {
+        g.fillStyle = burst ? ivory : fire;
+        for (const s of [-1, 1]) g.fillRect(-1100, s * r - 1.1, 2200, 2.2);
       }
       g.rotate(PI / count);
     }
@@ -142,19 +145,6 @@ function attack(h, d, edge) {
     circle(0, 0, r, 3, c, edge ? null : base);
     if (!edge) {
       circle(0, 0, r * (1 - f), 2, ivory);
-      if (!burst && h.type === 'meteor') {
-        const k = 1 - f;
-        ray(-1, 0, 11, fire, 3);
-        const x = k * 130,
-          y = -247 * k;
-        g.save();
-        g.translate(x, y);
-        ray(-1.09, 0, 71, crimson + 'ab', 23);
-        ray(-1.09, 0, 56, fire, 13);
-        glow(0, 0, 43, fire, 0.85);
-        circle(0, 0, 12, 3, fire, '#491e2e');
-        g.restore();
-      }
     }
   }
   if (burst && !edge && h.type !== 'wave' && h.type !== 'fan') {
@@ -207,6 +197,7 @@ function bell(d, j) {
   if (live) plaque('TOUCH · ' + (j + 1), p.x, p.y + 36, bright);
 }
 export function dragon(e) {
+  if (w.below) return vorrakai(e);
   const close = hypot(player.x - e.x, player.y - e.y) < 142 && player.y < e.y + 15;
   g.save();
   g.globalAlpha *= close ? 0.66 : 1;
@@ -223,22 +214,35 @@ export function drawAerie() {
   g.save();
   g.translate(-cam.x, -cam.y);
   cavePlate(d);
-  marks(d);
-  projectLandscape();
+  if (d.index === 2) {
+    g.save();
+    g.translate(0, -28);
+    marks(d);
+    g.restore();
+  } else {
+    marks(d);
+    projectLandscape();
+  }
   g.save();
   g.translate(0, -28);
-  bellGate(d.start.x, d.start.y, d.colour, t);
-  plaque('EXIT · E', d.start.x, d.start.y + 33, ivory);
+  if (w.mode !== 'fall' && w.mode !== 'dead') {
+    bellGate(d.start.x, d.start.y, d.colour, t);
+    plaque('EXIT · E', d.start.x, d.start.y + 33, ivory);
+  }
   if (w.mode === 'clear') {
     bellGate(d.x, d.y, mint, t);
     plaque('RETURN · E', d.x, d.y + 39, mint);
   } else if (d.index === 2) {
-    if (w.mode === 'ready') {
+    if (w.mode === 'ready' && w.below) {
+      vorrakai({ x: d.x, y: d.y - 28, anim: 1 }, 0, true);
+      plaque('VORRAKAI · APPROACH FOR A REMATCH', d.x, d.y + 80, d.colour);
+    } else if (w.mode === 'ready') {
       vaelrath({ x: d.x, y: d.y - 28, face: 1.44 }, 0, true);
       plaque('VAELRATH · THE LAST FURNACE', d.x, d.y + 66, d.colour);
       plaque('APPROACH TO CHALLENGE', d.x, d.y + 89, ivory);
     }
-    if (w.mode === 'hunt') {
+    if (w.mode === 'quench') vorrakai({ x: w.deathX, y: w.deathY, anim: 1 }, 1 - w.clock / 1.7);
+    if (w.mode === 'hunt' || w.mode === 'hydra') {
       circle(d.x, d.y, d.r - 4, 4, crimson);
       for (let i = 0; i < 15; i++)
         glow(d.x - 73 + i * 10, d.y + d.r - 18 * sin((PI * i) / 14), 24, fire, 0.39 + 0.26 * sin(t * 4 + i));
@@ -259,6 +263,7 @@ export function drawAerie() {
   g.translate(0, -28);
   marks(d, true);
   g.restore();
-  drawParty();
+  if (w.mode === 'fall') descent(d);
+  else drawParty();
   g.restore();
 }

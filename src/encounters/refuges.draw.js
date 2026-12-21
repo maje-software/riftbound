@@ -1,4 +1,6 @@
 // Surface entrances, interior layer order and the two keepers' telegraphs.
+import {beam} from '../render/spellfront.js';
+import {forecourt} from '../render/doorways.js';
 import { state } from '../core/state.js';
 import { terrainZ } from '../world/elevation.js';
 import { wayhouseList } from '../world/wayhouses.js';
@@ -26,6 +28,7 @@ export function outsideWayhouses() {
   for (const { gate, name, tower, colour } of wayhouseList) {
     if (!view(gate.x, gate.y, 430)) continue;
     at(0, -terrainZ(gate.x, gate.y), 1, 0, () => {
+      at(gate.x,gate.y,1,0,()=>forecourt(tower?'beacon':'briar',294,colour));
       if (tower) outsideLantern(gate, state.time);
       else outsideMouth(gate, state.time);
       plate(name, gate.x, gate.y + (tower ? 52 : -175), colour);
@@ -42,17 +45,7 @@ function telegraph(h) {
   at(h.x, h.y, 1, h.angle, () => {
     if (hot) g.globalAlpha *= sat(1 - (h.age - h.wait) / 0.32);
     if (s) {
-      box(-s, -r, 2 * s, r * 2, hot ? '#ffffff68' : '#ff3c322c');
-      for (const side of [-1, 1]) {
-        line(c, 2, -s, r * side, s, r * side);
-        line('#fff5b5b5', 2, -s, r * side * (1 - f), s, r * side * (1 - f));
-      }
-      if (hot) {
-        if (star) box(-s, -r, 2 * s, 2 * r, fade(0, -r, 0, r, '#7af9f400', '#5dfaf8', '#fff9de', '#5dfaf8', '#7af9f400'));
-        else
-          for (let j = -s; j < s; j += 37)
-            at(j, 0, 0.85, 0, () => art('M-20 7L-15 -23L-2 3L15 -35L14 18L4 28Z', '#99df75', '#fff8b9', 2));
-      } else for (let j = -s; j < s; j += 68) line('#ffbb87a6', 2, j - 5, -6, j + 1, 0, j - 5, 6);
+      beam(star?'tide':'thorn',-s,2*s,r,f,hot);
     } else {
       circle(0, 0, r, r, hot ? '#fbffbe8a' : '#ff532345', 0, c, 3);
       circle(0, 0, Math.max(2, r * (1 - f)), Math.max(2, r * (1 - f)), null, 0, '#fff4c7', 2);

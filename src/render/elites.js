@@ -1,4 +1,5 @@
 // How elite enemies look: knights, beasts, wraiths, golems, riders, the bone wyrm. Their data: enemies/roster.js.
+import { wildBeast } from './wildCourt.js';
 import { herald, seal } from './heraldry.js';
 import { drawMorrow } from './morrow.js';
 import { crabber, lantern, helmsman } from './wreckfolk.js';
@@ -175,103 +176,6 @@ function paintKnight(style, t, hit, act, m = {}) {
   ctx.restore();
 }
 
-const BEASTS = {
-  hound: { fur: '#bdb8e4', dark: '#3c2d68', light: '#e1d9ff', glow: '#ffc366', body: [20, 10], ribs: true },
-  bull: { fur: '#c89236', dark: '#7d5518', light: '#ffe19a', horns: 'bull', mane: '#8a5a1c', glow: '#ffe07a', body: [27, 15] },
-  maw: { fur: '#2a2234', dark: '#15101d', light: '#6f5a8c', horns: 'lantern', glow: '#ffd76a', body: [25, 12] },
-  stag: { fur: '#dfeaf4', dark: '#93a9c2', light: '#ffffff', horns: 'stag', glow: '#9be0ff', body: [23, 11] },
-  bonehound: { fur: '#cfcbb8', dark: '#4c5654', light: '#f5f1de', glow: '#8fffe0', body: [20, 9], ribs: true },
-  lion: { fur: '#b8662e', dark: '#6a3014', light: '#f0a95a', mane: '#ff7a2c', glow: '#ffb04a', body: [24, 12] },
-  bear: { fur: '#b9cfe4', dark: '#6b87a6', light: '#eef7ff', glow: '#a8dcff', body: [27, 16] },
-};
-function paintHorns(c, hx, hy, t) {
-  if (c.horns === 'bull') {
-    ctx.strokeStyle = '#fff3cf';
-    ctx.lineWidth = 4.5;
-    ctx.beginPath();
-    ctx.moveTo(hx - 2, hy - 7);
-    ctx.quadraticCurveTo(hx + 8, hy - 20, hx + 20, hy - 14);
-    ctx.stroke();
-  }
-  if (c.horns === 'stag')
-    glowing(c.glow, 10, () => {
-      for (const s of [-1, 1]) {
-        line('#e8f7ff', 2.2, [hx - 3, hy - 7], [hx - 3 + 6 * s, hy - 22], [hx - 3 + 2 * s, hy - 34]);
-        line('#e8f7ff', 2.2, [hx - 3 + 4 * s, hy - 17], [hx - 3 + 15 * s, hy - 24]);
-        line('#e8f7ff', 2.2, [hx - 3 + 6 * s, hy - 23], [hx - 3 + 17 * s, hy - 34]);
-      }
-    });
-  if (c.horns === 'lantern') {
-    line(c.light, 2, [hx - 2, hy - 8], [hx + 6, hy - 24], [hx + 20, hy - 22]);
-    glowing(c.glow, 18, () => oval(hx + 21, hy - 18 + Math.sin(t * 4) * 1.5, 4.5, 5, c.glow));
-  }
-}
-function paintBeast(style, t, hit, act, m = {}) {
-  const c = BEASTS[style],
-    [bx, by] = c.body,
-    fur = hit ? '#fff' : c.fur;
-  const { step = 0, lift = 0, wind = act ? 0.8 : 0, strike = 0, flinch = 0 } = m;
-  const breath = Math.sin(t * 2.8);
-  const lowered = act === 'charge' ? wind * 8 : -wind * 3;
-  for (const side of [-1, 1])
-    for (const d of [-1, 1]) {
-      const x = bx * d * 0.57 + side * 3,
-        q = d * side;
-      const paw = x + q * step * 7 + d * wind * 2,
-        y = 15 - Math.max(0, lift * q) * 6;
-      const knee = x - d * 4 + q * step * 3;
-      line('#170e20', 7, [x, -2], [knee, 7], [paw, y - 1]);
-      line(side > 0 ? fur : c.dark, 4.7, [x, -2], [knee, 7], [paw, y - 1]);
-      oval(paw + 1, y, 4.4, 2.6, '#181020');
-      oval(paw + 1, y - 1, 3.7, 1.8, c.dark);
-      shape(c.light, [paw + 2, y], [paw + 5, y - 0.7], [paw + 6, y + 1]);
-    }
-  ctx.translate(-flinch * 3 + strike * 5, breath * 0.81 + Math.abs(step) * 1.55);
-  const wag = Math.sin(t * 4) * 4;
-  line('#171022', 5, [-bx + 2, -5], [-bx - 8, -11 + wag], [-bx - 14, -5 + wag]);
-  line(fur, 3, [-bx + 2, -5], [-bx - 8, -11 + wag], [-bx - 14, -5 + wag]);
-  shape(c.light, [-bx - 14, -8 + wag], [-bx - 19, 1 + wag], [-bx - 11, -3 + wag]);
-  oval(0, -5, bx + 1.6, by + 1.6, '#181325');
-  oval(0, -5, bx, by + breath * 0.47, fur);
-  oval(-1, 0, bx * 0.89, by * 0.58, c.dark + '9b');
-  if (c.ribs)
-    for (let i = -2; i < 3; i++) {
-      const x = i * 5;
-      line(c.dark, 3.2, [x - 2, -13], [x + 1, -9], [x + 1, 0]);
-      line(c.light, 1.1, [x - 3, -13], [x, -9], [x, 0]);
-    }
-  else {
-    shape(c.light, [-bx + 3, -10], [-bx * 0.58, -by - 2], [0, -by - 4], [bx * 0.5, -by], [3, -by + 1], [-6, -by]);
-    for (let k = -1; k <= 1; k++) shape(c.dark + 'a6', [k * 8, -by - 3], [k * 8 + 4, -by - 2], [k * 8 + 6, -4]);
-  }
-  const hx = bx + 2 + strike * 5 - wind * 2,
-    hy = -13 + breath + lowered;
-  if (c.mane)
-    for (let i = 0; i < 12; i++) {
-      const a = i * 0.52;
-      ctx.save();
-      ctx.translate(hx - 10, hy + 2);
-      ctx.rotate(a + breath * 0.04);
-      const len = 17 + (i % 2) * 5 + wind * 4;
-      shape(c.dark, [-9, -1], [-8, -14], [0, -len], [8, -9], [7, 1]);
-      shape(c.mane, [-7, -4], [-7, -13], [0, -len], [2, -8]);
-      shape(c.light, [-6, -12], [0, -len], [-1, -13]);
-      ctx.restore();
-    }
-  ctx.translate(hx, hy);
-  const gap = 3 + wind * 6 + strike * 2;
-  shape('#180f22', [-10, -7], [-1, -12], [8, -7], [18, 1], [16, 6 + gap], [6, 9], [-10, 5]);
-  shape(c.dark, [1, 3], [16, 3], [14, 5 + gap], [2, 7]);
-  shape(fur, [2, 6], [15, 5 + gap], [11, 7 + gap], [1, 9]);
-  for (let i = 0; i < 3; i++) shape('#fff', [6 + i * 3, 3], [7 + i * 3, 7], [9 + i * 3, 3]);
-  shape(fur, [-11, 4], [-10, -9], [1, -11], [8, -5], [16, 0], [15, 4], [6, 4], [0, 6]);
-  shape(c.light, [-8, -8], [1, -11], [9, -4], [3, -5], [-4, -3]);
-  shape(c.dark, [-9, -6], [-9, -17], [-2, -9]);
-  shape('#150d1c', [13, 0], [17, 0], [15, 4]);
-  shape('#190f21', [0, -6], [8, -2], [5, 1], [2, 0]);
-  glowing(c.glow, 6, () => oval(4, -2, 1.8, 1.35, c.glow, 0.19));
-  paintHorns(c, 0, 0, t);
-}
 const WRAITHS = {
   weaver: { robe: '#385381', dark: '#141933', glow: '#93ebff', face: '#0e1538', wings: '#647ea2' },
   reaper: { robe: '#85428e', dark: '#371a4d', glow: '#ff9ac8', face: '#f7ddeb', held: 'scythe' },
@@ -364,10 +268,10 @@ const PAINT = {
   glassmoth: moth,
   shardling: mirrorback,
   orris,
-  ...{ knight: paintKnight, beast: paintBeast, wraith: paintWraith, golem: paintGolem },
+  ...{ knight: paintKnight, beast: wildBeast, wraith: paintWraith, golem: paintGolem },
   ...{ demon: paintDemon, wyrm: paintWyrm, rider: paintRider },
 };
-const WIDE = { wyrm: 40, rider: 26 },
+const WIDE = { beast: 28, wyrm: 40, rider: 26 },
   TALL = {
     ...coastTall,
     morrow: 88,
@@ -407,9 +311,9 @@ export function drawElite(e) {
   const duration = MOVES[e.act]?.wait || 0.3;
   const left = e.act ? clamp((e.cool ?? duration) - d.every * (e.hp < e.max * 0.35 ? 0.7 : 1), 0.01, duration) : 0;
   const motion = monsterPose(e, left, duration);
-  PAINT[d.look](d.style, t, e.hit > 0, e.act, motion);
+  PAINT[d.look](d.style, t, e.hit > 0, e.act, motion, e.type);
   ctx.restore();
-  const top = -(e.side && d.look === 'knight' ? 47 : TALL[d.look] || 46) * s;
+  const top = -(e.side && d.look === 'knight' ? 47 : d.style === 'stag' ? 98 : TALL[d.look] || 46) * s;
   if (e.hp < e.max || fighting) {
     ctx.fillStyle = '#0c0a12dd';
     ctx.fillRect(-30, top, 60, 6);

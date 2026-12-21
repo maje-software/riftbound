@@ -13,7 +13,7 @@ import { warrenGate, halls, burrowStairs, warren } from '../world/warren.js';
 import { encounterActive, fightBusyToast } from './rules.js';
 import { dungeonTeleport } from './dungeon.js';
 import { ahead, watchPlayers } from './predict.js';
-import { addRelic } from '../items/gear.js';
+import { dropRelic } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { gainXp, progress } from '../player/progress.js';
 import { dismount } from '../player/mounts.js';
@@ -326,7 +326,7 @@ function kill(e) {
     didDeed('warren');
     if (!p.bosses.includes('warren')) {
       p.bosses.push('warren');
-      const it = addRelic(
+      const it = dropRelic(e,
         { equipSlot: 'offhand', name: 'Kestrel’s Orrery', icon: '◆', stats: { vitality: 14, attack: 9, haste: 4 } },
         'Rare',
       );
@@ -374,7 +374,7 @@ export const warrenFight = {
     inside(player)
       ? [[burrowStairs.x, burrowStairs.y, '#ffd966', 5], ...halls.map((o) => [o.x, o.y, '#ffbf5e', 4])]
       : [[warrenGate.x, warrenGate.y, '#ffbf5e', 5]],
-  names: () => [[warrenGate.x, warrenGate.y - 260, 'LANTERN WARREN', '#ffcf7a']],
+  names: () => [[warrenGate.x, warrenGate.y, 'LANTERN WARREN', '#ffcf7a']],
   journal: () => ({
     title: 'The Lantern Warren',
     text: 'A burrow in Briarfall. Three halls, three small bosses: Tallow lands where the ring is, the moths pair a cone with a ring (stand close to Dusksilk), and the Brass Kestrel’s gear ring has one gap.',

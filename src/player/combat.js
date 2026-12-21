@@ -1,10 +1,11 @@
 // Damage dealt: blade contact, spell damage, crits, aggro, killing an enemy.
+import { findEvidence } from '../items/field.js';
 import { wielded } from './cues.js';
 import { heightOf, canReach, closeEnough } from '../combat/altitude.js';
 import { gear } from '../core/state.js';
 import { trialStrike } from '../encounters/boons.js';
 import { BLADE_HIT_INTERVAL } from '../core/constants.js';
-import { addDamageNumber, burst, gameSfx, toast } from '../core/events.js';
+import { addDamageNumber, burst, gameSfx } from '../core/events.js';
 import { segmentHitsCircle } from '../core/math.js';
 import { alivePlayers } from '../core/party.js';
 import { simRng } from '../core/seed.js';
@@ -35,6 +36,7 @@ function countKill(en) {
     if (inFight(en, s.avatar) && (s === curSlot || Math.hypot(s.avatar.x - en.x, s.avatar.y - en.y) < 900))
       asPlayer(s, () => {
         killCounts(en);
+        findEvidence(en);
         pleases('kill');
       });
 }
@@ -53,7 +55,6 @@ export function defeatEnemy(en) {
     killXp(en);
     spawnLoot(en);
     burst(en.x, en.y, '#a8fff0', 12);
-    toast('HOLLOW CREATURE DISPELLED');
     gameSfx('kill');
     if (en.kind === 'dogmonkey') recordMonkeyKill();
   }

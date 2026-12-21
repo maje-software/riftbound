@@ -5,7 +5,7 @@ import { enemyShot, spawnHazard } from '../combat/hazards.js';
 import { clearControls } from '../core/actions.js';
 import { followPlayer } from '../core/camera.js';
 import { BOSS_DAMAGE, BOSS_SHOT_SPEED, DUNGEON_BOUNDS, DUNGEON_GATE, OVERWORLD_WIDTH, pocketAt } from '../core/constants.js';
-import { emit, toast, uiChanged } from '../core/events.js';
+import { emit, gameSfx, toast, uiChanged } from '../core/events.js';
 import { clamp } from '../core/math.js';
 import { forEachHittable } from '../core/party.js';
 import { simRng } from '../core/seed.js';
@@ -22,7 +22,7 @@ import {
   stormZones,
 } from '../core/state.js';
 import { encounterActive } from './rules.js';
-import { addRelic } from '../items/gear.js';
+import { dropRelic } from '../items/gear.js';
 import { grantCurrency, spawnLoot } from '../items/loot.js';
 import { hurtPlayer } from '../player/damage.js';
 import { gainXp, killXp, progress } from '../player/progress.js';
@@ -445,7 +445,7 @@ export function dungeonKill(e) {
           { attack: 28, crit: 8 },
         ][e.wing],
       };
-      addRelic(base, e.wing === 2 && simRng() < 0.095 ? 'Epic' : 'Rare');
+      dropRelic(e, base, e.wing === 2 && simRng() < 0.095 ? 'Epic' : 'Rare');
       uiChanged('bag');
     });
   dungeon.hazards = [];
@@ -495,6 +495,7 @@ export function tickDungeonHazards(dt) {
     h.age += dt;
     if (h.age >= 1.15 && !h.hit) {
       h.hit = true;
+      gameSfx(h.kind === 'storm' ? 'stormBurst' : h.kind === 'bloom' ? 'flowerBurst' : 'thornBurst');
       forEachHittable(() => {
         if (player.inv <= 0 && Math.hypot(player.x - h.x, player.y - h.y) < h.r + player.r && canReach(h, player, 'area'))
           hurtPlayer(h.damage, 0.7, 12, 'NATURE · ' + h.kind.toUpperCase());

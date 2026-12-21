@@ -12,7 +12,11 @@ import { daylight } from './weather.js';
 import { pocketAt } from '../core/constants.js';
 import { onGround } from '../world/layers.js';
 import { regionAt, regionWeights } from '../world/regions.js';
-import { atSea } from '../world/relief.js';
+import { atSea, onPeak } from '../world/relief.js';
+import { inWater } from '../world/rivers.js';
+import { inChasm } from '../world/chasms.js';
+import { terrainZ } from '../world/elevation.js';
+import { reservedCrossing } from '../world/spans.js';
 
 const CELL = 760;
 // Which share of a zone's cells has its effect (the rest is quiet), and how many of the thing each such cell holds.
@@ -209,18 +213,33 @@ function shard(bx, by, t, seed) {
 // ---- Cinder Sea: now and then the ground splits and a jet of flame roars up.
 function jet(bx, by, t, seed) {
   if (bx < cam.x - 80 || bx > cam.x + W + 80 || by < cam.y - 60 || by > cam.y + H + 260) return;
+  if (atSea(bx, by, 24) || inWater(bx, by, 24) || reservedCrossing(bx, by, 20) || inChasm(bx, by, 22)) return;
+  for (let y = by; y <= by + 520; y += 130) if (onPeak(bx, y, 48)) return;
+  by -= terrainZ(bx, by);
   const period = 7 + seed * 6,
     u = ((t + seed * 30) % period) / period;
   // The vent: a cracked mouth glowing more as the jet nears.
   glow(bx, by, 30, '#ff5a1f', 0.3 + 0.4 * (u > 0.7 ? (u - 0.7) / 0.3 : 0));
-  ctx.fillStyle = '#1c1416';
+  ctx.save();
+  ctx.translate(bx, by);
+  ctx.rotate(seed * 0.85 - 0.42);
   ctx.beginPath();
-  ctx.ellipse(bx, by, 16, 6, 0, 0, 6.283);
-  ctx.fill();
-  ctx.fillStyle = '#ff7a2a';
-  ctx.beginPath();
-  ctx.ellipse(bx, by, 8, 2.5, 0, 0, 6.283);
-  ctx.fill();
+  ctx.moveTo(-26, 3);
+  ctx.lineTo(-12, -2);
+  ctx.lineTo(-4, 1);
+  ctx.lineTo(8, -3);
+  ctx.lineTo(15, -1);
+  ctx.lineTo(25, -7);
+  for (const [width, color] of [
+    [6, '#492532'],
+    [3, '#c34419'],
+    [1.2, '#ffad42'],
+  ]) {
+    ctx.lineWidth = width;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  }
+  ctx.restore();
   if (u > 0.16) return;
   const k = u / 0.16,
     h = 190 * Math.sin(k * Math.PI);

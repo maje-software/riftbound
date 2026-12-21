@@ -1,4 +1,5 @@
 // Copper sails, tidal forests, and a crown built over a living sea.
+import {paintGate} from '../render/doorways.js';
 import { trenches } from '../render/watchers.js';
 import { turnstones } from '../render/turnstones.js';
 import { drawHerald, drawTidegates } from '../render/gyre.js';
@@ -66,6 +67,7 @@ function world() {
   drawLineHouse();
   shrines.forEach((h, i) => stand(h, () => beacon(h, progress().bosses.includes('beacon' + i), h.name.toUpperCase())));
   stand(gate, () => {
+    if(paintGate('pearl',gate))return;
     for (const d of [-1, 1]) beacon({ x: gate.x + d * 90, y: gate.y }, true, '');
     ring(gate.x, gate.y, 64, gold, 5);
     glow(gate.x, gate.y, 78, aqua, 0.7);

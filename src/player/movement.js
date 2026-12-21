@@ -1,4 +1,5 @@
 // Own player: timers, walking, dash, Riftstep, held attack.
+import { emberRate, frostRate } from '../enemies/auras.js';
 import { riskyDeck } from '../world/faults.js';
 import { advanceJump } from './jump.js';
 import {falling,ledgeRisk} from './precipice.js';
@@ -131,7 +132,7 @@ export function tickPlayerTimers(dt) {
   const bonusTime = Math.min(dt, player.emberRegenBuff);
   player.energy = Math.min(
     100,
-    player.energy + 13 * (dt + bonusTime * 0.2) * (1 + legendaryRegen() + talentGives('regen') / 100),
+    player.energy + 13 * emberRate(player,state.time) * (dt + bonusTime * 0.2) * (1 + legendaryRegen() + talentGives('regen') / 100),
   );
   player.emberRegenBuff = Math.max(0, player.emberRegenBuff - dt);
   player.swordSwing = Math.max(0, player.swordSwing - dt);
@@ -173,7 +174,7 @@ function stayCaged() {
 export function updateLocalPlayer(dt) {
   if (state.talentsPaused || state.shopOpen) return;
   advanceJump(dt);
-  if (falling(dt)) return;
+  if(falling(dt)||fights().some(f=>f.suspended?.())) return;
   if (advanceCharge(dt, stayCaged)) return;
   let mx =
       (state.input.keys.d || state.input.keys.arrowright ? 1 : 0) - (state.input.keys.a || state.input.keys.arrowleft ? 1 : 0),
@@ -220,14 +221,14 @@ export function updateLocalPlayer(dt) {
     const dx = player.dashX ?? Math.cos(player.face),
       dy = player.dashY ?? Math.sin(player.face);
     if(ledgeRisk(dt,dx,dy,true))return;
-    moveEntity(player, dx * PLAYER_DASH_SPEED * dashDt, dy * PLAYER_DASH_SPEED * dashDt);
+    moveEntity(player, dx * PLAYER_DASH_SPEED * dashDt, dy * PLAYER_DASH_SPEED * dashDt,true);
     player.dash = Math.max(0, player.dash - dashDt);
   }
   let speed =
     (player.circulation > state.time ? 1.16 : 1) *
     PLAYER_WALK_SPEED *
     classOf().move *
-    (player.slowFor > 0 ? player.slowTo : 1) *
+    frostRate(player,state.time) *
     rideFactor() *
     (1 + (tonicGives('walk') + talentGives('move')) / 100) *
     (player.smokeRush > state.time ? 1.32 : 1) *
@@ -256,7 +257,7 @@ export function updateLocalPlayer(dt) {
     if (state.moveTarget && !keyboardMoving &&
         riskyDeck(player.x + mx * step, player.y + my * step, state.time) &&
         !riskyDeck(player.x, player.y, state.time)) state.moveTarget = null;
-    else if (step > 0) moveEntity(player, mx * step, my * step);
+    else if (step > 0) moveEntity(player, mx * step, my * step,true);
     if (state.moveTarget && player.surfaceId && player.x === bloodPX && player.y === bloodPY) state.moveTarget = null;
     if (state.moveTarget && !keyboardMoving) {
       // Stop the click-to-move command if an obstacle blocks progress.

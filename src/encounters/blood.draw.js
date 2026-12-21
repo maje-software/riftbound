@@ -1,4 +1,5 @@
 // Blood God Amathis: drawing, cinematic, moons.
+import { beam, front } from '../render/spellfront.js';
 import { reapers } from '../render/regalia.js';
 import { seal } from '../render/landscape.js';
 import { clamp, hash2 } from '../core/math.js';
@@ -19,48 +20,11 @@ export function drawBloodMechanics() {
     for (const [x, y, xx, yy] of segments) {
       const dx = xx - x,
         dy = yy - y,
-        len = Math.hypot(dx, dy) || 1,
-        nx = -dy / len,
-        ny = dx / len;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(xx, yy);
-      if (active) {
-        ctx.strokeStyle = 'rgba(58,0,10,.42)';
-        ctx.lineWidth = 56;
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(125,0,26,.72)';
-        ctx.lineWidth = 34;
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(238,22,65,.86)';
-        ctx.lineWidth = 16;
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,173,147,.95)';
-        ctx.lineWidth = 4;
-        ctx.stroke();
-        for (let t = 0.14; t < 1; t += 0.14) {
-          const px = x + dx * t,
-            py = y + dy * t,
-            slump = 10 + 8 * Math.sin(state.time * 9 + t * 8 + (b.jitter || 0));
-          ctx.strokeStyle = 'rgba(164,0,34,.58)';
-          ctx.lineWidth = 2.4;
-          ctx.beginPath();
-          ctx.moveTo(px + nx * 8, py + ny * 8);
-          ctx.quadraticCurveTo(px + nx * 4, py + ny * 4 + slump * 0.55, px, py + slump);
-          ctx.stroke();
-          ctx.fillStyle = 'rgba(255,76,102,.82)';
-          ctx.beginPath();
-          ctx.ellipse(px, py + slump + 4, 3.4, 5.8, 0, 0, 6.283);
-          ctx.fill();
-        }
-      } else {
-        ctx.setLineDash([14, 12]);
-        ctx.lineDashOffset = -state.time * 42;
-        ctx.strokeStyle = 'rgba(255,84,110,.9)';
-        ctx.lineWidth = 5;
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
+        len = Math.hypot(dx, dy);
+      ctx.save();
+      ctx.translate(x,y);ctx.rotate(Math.atan2(dy,dx));
+      beam('blood',0,len,13,Math.min(1,b.age/1.35),active);
+      ctx.restore();
     }
   }
   if (blood.special) {
@@ -74,16 +38,8 @@ export function drawBloodMechanics() {
     for (let k = 0; k < 3; k++) {
       const r = eclipseRadius(q, k),
         a = eclipseGap(q, k);
-      ctx.beginPath();
-      ctx.arc(0, 0, r, a + 0.55, a + Math.PI - 0.55);
-      ctx.moveTo(Math.cos(a + Math.PI + 0.55) * r, Math.sin(a + Math.PI + 0.55) * r);
-      ctx.arc(0, 0, r, a + Math.PI + 0.55, a + Math.PI * 2 - 0.55);
-      ctx.strokeStyle = active ? 'rgba(130,0,30,.58)' : 'rgba(255,94,122,.42)';
-      ctx.lineWidth = active ? 48 : 12;
-      ctx.stroke();
-      ctx.strokeStyle = active ? '#ff486c' : '#ffc2cc';
-      ctx.lineWidth = active ? 8 : 2.6;
-      ctx.stroke();
+      for(const u of [a,a+Math.PI])
+        front('blood',r,u+.55,u+Math.PI-.55,active?23:6+6*q.age,active,Math.min(1,q.age/2),u);
       for (let i = 0; i < 6; i++) {
         const aa = a + 0.75 + i * (Math.PI / 3),
           sx = Math.cos(aa) * r,

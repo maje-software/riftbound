@@ -1,6 +1,9 @@
 // draw(): the whole frame, in order. Minimap and vignette.
+import { atGate, drawQueuedGates } from './doorways.js';
+import { inKiln } from './kiln.js';
+import { drawBridge } from './roadStone.js';
 import { drawWatch } from './watch.js';
-import { provinceGround,provinceObjects } from './provinces.js';
+import { provinceGround, provinceObjects } from './provinces.js';
 import { drawArchiveScene } from '../encounters/archive.draw.js';
 import { civicScene, drawCivicScene } from './civicScene.js';
 import { wayhouses } from '../world/wayhouses.js';
@@ -10,7 +13,7 @@ import { townLife } from './townsfolk.js';
 import { drawSpans } from './spans.js';
 import { drawPeople } from './quests.js';
 import { lightsForView, lightLandscape } from './sunlight.js';
-import {drawTidalSpans} from './rivers.js';
+import { drawTidalSpans } from './rivers.js';
 import { drawDanger } from './shapes.js';
 import { drawOutposts } from './outposts.js';
 import { drawRoadStop } from '../encounters/roadwatch.draw.js';
@@ -20,7 +23,7 @@ import { locatePointer } from './pointer.js';
 import { drawHover } from './hover.js';
 import { drawWardLandmarks } from './wardArt.js';
 import { drawHarbour } from './harbours.js';
-import {drawScarps} from './scarps.js';
+import { drawScarps } from './scarps.js';
 import { drawScenery } from './destruction.js';
 import { treeSites } from '../world/breakables.js';
 import { beginLandscape, projectLandscape, recoverLandscape } from './hills.js';
@@ -77,7 +80,8 @@ function treesInView() {
   if (!treeGrid) {
     treeGrid = new Map();
     trees.forEach((t, i) => {
-      if (Math.hypot(t.x-wayhouses.briar.gate.x,t.y-wayhouses.briar.gate.y) < 118) return;
+      if (atGate(t.x, t.y)) return;
+      if (Math.hypot(t.x - wayhouses.briar.gate.x, t.y - wayhouses.briar.gate.y) < 118) return;
       if (Math.hypot(t.x - hatch.x, t.y - hatch.y) < 146) return;
       if (atSea(t.x, t.y) || Math.hypot(t.x - belfryGate.x, t.y - belfryGate.y) <= 98) return;
       if (Math.hypot(t.x - warrenGate.x, t.y - warrenGate.y) <= 140) return;
@@ -106,14 +110,14 @@ function treesInView() {
 const abyssSpots = new Map();
 function abyssClear(i, x, y, r) {
   let ok = abyssSpots.get(i);
-  if (ok === undefined) abyssSpots.set(i, (ok = landClear(x, y, r)));
+  if (ok === undefined) abyssSpots.set(i, (ok = !atGate(x, y) && landClear(x, y, r)));
   return ok;
 }
 export function draw() {
   locatePointer();
   // On the islands, paint only the ground as a surface. Every structure stands at a single height.
-  const realm=pocketAt(player.x,player.y);
-  if (realm!=='tide' && realm!=='archive' && !civicScene(realm) && !wayhouses[realm]) beginLandscape();
+  const realm = pocketAt(player.x, player.y);
+  if (!inKiln(player) && realm !== 'tide' && realm !== 'archive' && !civicScene(realm) && !wayhouses[realm]) beginLandscape();
   try {
     scene();
   } finally {
@@ -124,13 +128,13 @@ export function draw() {
 }
 function scene() {
   lap('draw.prep');
-  const realm=pocketAt(player.x,player.y);
+  const realm = pocketAt(player.x, player.y);
   if (realm === 'archive') {
     drawArchiveScene();
     drawVignette();
     return;
   }
-  if(civicScene(realm)){
+  if (civicScene(realm)) {
     drawCivicScene(realm);
     drawVignette();
     return;
@@ -203,7 +207,7 @@ function scene() {
   drawCity();
   drawEmberwatch();
   lap('draw.towns');
-  if (Math.abs(dungeonEntrance.x - cam.x - W / 2) < W / 2 + 400 && Math.abs(dungeonEntrance.y - cam.y - H / 2) < H / 2 + 480)
+  if (Math.abs(dungeonEntrance.x - cam.x - W / 2) < W / 2 + 410 && Math.abs(dungeonEntrance.y - cam.y - H / 2) < H / 2 + 680)
     drawGate(dungeonEntrance.x, dungeonEntrance.y);
   const art = Object.values(encounterArt());
   for (const a of art) a.ground?.();
@@ -302,23 +306,7 @@ function scene() {
   for (const b of structures) {
     if (!inView(b.x + b.w / 2, b.y + b.h / 2, Math.max(b.w, b.h) + 240)) continue;
     if (b.type === 'wall' || b.type === 'gate') {
-      ctx.fillStyle = '#514d50';
-      ctx.fillRect(b.x, b.y, b.w, b.h);
-      ctx.fillStyle = '#91817a';
-      ctx.fillRect(b.x, b.y, b.w, 5);
-      if (b.type === 'gate') {
-        ctx.fillStyle = '#211e2b';
-        ctx.fillRect(b.x + 105, b.y - 5, b.w - 210, b.h + 10);
-        ctx.strokeStyle = '#c19a67';
-        ctx.lineWidth = 4;
-        ctx.strokeRect(b.x + 105, b.y - 5, b.w - 210, b.h + 10);
-        ctx.fillStyle = '#d9b77d';
-        ctx.fillRect(b.x + 105, b.y - 5, 8, b.h + 10);
-        ctx.fillRect(b.x + b.w - 113, b.y - 5, 8, b.h + 10);
-      } else {
-        ctx.fillStyle = '#b9a18b';
-        for (let k = 8; k < b.w - 4; k += 24) ctx.fillRect(b.x + k, b.y - 7, 12, 8);
-      }
+      drawBridge(b);
     } else {
       drawFloatingMonument(b);
     }
@@ -394,6 +382,7 @@ function scene() {
 
 // Runs once at startup, called by main.js: the map's trees join the depth-sorted pass (render/depth.js).
 export function setupScene() {
+  depthSource(drawQueuedGates);
   depthSource(provinceObjects);
   depthSource((add) => {
     for (const t of treesInView()) add(t.y, drawScenery, treeSites.get(t));

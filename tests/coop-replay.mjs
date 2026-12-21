@@ -67,6 +67,8 @@ const result = await page.evaluate(() => {
     // Revive a downed teammate first.
     const down = P.slots.find(o => o !== slot && o.sim.downed);
     if (down) { D.hold(false); if (i % 10 === 0) D.moveTo(down.avatar.x + 15, down.avatar.y); return; }
+    // Walk-over only awards gold and motes. Both heroes explicitly pick up nearby gear.
+    if (i % 15 === 0 && slot.progress.unclaimed?.some(d => Math.hypot(d.x-p.x, d.y-p.y) < 76)) D.interact();
     const off = slot.id * 7;
     if (e) {
       D.aim(e.x, e.y); D.hold(true);

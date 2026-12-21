@@ -1,4 +1,9 @@
 // Atlas signposts point to entrances and local trails. Picking one never explores a cell or attunes a waypoint.
+import { survey } from '../core/scout.js';
+import { visitedOn } from '../render/survey.js';
+import { entranceAt } from '../world/expeditions.js';
+import { archiveDoor } from '../world/archive.js';
+import { wayhouseList } from '../world/wayhouses.js';
 import { DUNGEON_GATE, MAW_GATE, MATRIARCH_DEN } from '../core/constants.js';
 import { visitedMainland } from '../render/survey.js';
 import { offices } from '../world/states.js';
@@ -44,9 +49,19 @@ function trails(chart) {
           : h.kind === 'lake'
             ? 'Look for a passage along the shore.'
             : 'Follow the lit tunnels.',
-      ]).concat([
-        [citadel.name, citadel, progress().blackwake ? 'The shroud is yours.' : 'South of the Copper Steps. Bring the three brands to the gate.'],
-        ...wards.map(q => [q.name, q, (progress().brands & q.bit) ? 'Brand collected.' : 'Clear the guards, then press E at the brazier.']),
+      ])
+      .concat([
+        ['The Hollow Archive', archiveDoor, 'Mythic · Enter through the hourglass seal.'],
+        [
+          citadel.name,
+          citadel,
+          progress().blackwake ? 'The shroud is yours.' : 'South of the Copper Steps. Bring the three brands to the gate.',
+        ],
+        ...wards.map((q) => [
+          q.name,
+          q,
+          progress().brands & q.bit ? 'Brand collected.' : 'Clear the guards, then press E at the brazier.',
+        ]),
       ]);
   if (chart === 'tide')
     return wreck(player)
@@ -81,7 +96,8 @@ function trails(chart) {
         ? 'Follow the western road through the Gloamspine into the Twilight Marches.'
         : 'Approach from Lumenfall and follow the road south between the peaks.',
     ]),
-    ...(watch.open ? [['Sunken Crown', throne, 'Enter the buried throne with E.']] : []),
+    ['Sunken Crown', throne, watch.open ? 'Enter the buried throne with E.' : 'Clear the guards at Nightgate.'],
+    ...wayhouseList.map((w) => [w.name, w.gate, w.legend]),
     [
       'Skybreak Isle',
       westLanding,
@@ -119,7 +135,12 @@ function trails(chart) {
 }
 export function mountTrails(el, chart, choose) {
   const data = trails(chart).filter(
-    ([, h]) => h && Number.isFinite(h.x) && Number.isFinite(h.y) && chartAt(h.x, h.y) === chart,
+    ([, h]) =>
+      h &&
+      Number.isFinite(h.x) &&
+      Number.isFinite(h.y) &&
+      chartAt(h.x, h.y) === chart &&
+      (!entranceAt(h.x, h.y) || survey.debug || visitedOn(h, chart)),
   );
   if (!data.length) return;
   const bar = document.createElement('div'),
@@ -129,7 +150,8 @@ export function mountTrails(el, chart, choose) {
   dropdown.setAttribute('aria-label', 'Locate a landmark on this map');
   dropdown.add(new Option('Find a landmark…', ''));
   data.forEach(([label], i) => dropdown.add(new Option(label, i)));
-  const guide = 'Select a destination to pin it. Shift + left click jumps to a safe landing for testing.';
+  const guide =
+    'Pin a destination. Gold gates mark dungeons, red skulls mark raids and violet crowns mark mythic fights. Shift + left click jumps to a safe landing for testing.';
   hint.textContent = guide;
   dropdown.onchange = () => {
     const pick = data[dropdown.value];

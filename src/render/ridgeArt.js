@@ -3,33 +3,40 @@ import { stillCanvas } from './canvas.js';
 import { hash2 } from '../core/math.js';
 
 // Rectangle in its source sheet. Keep transparent gutters between adjacent faces.
+import { state } from '../core/state.js';
+import { stampSheet, seams, enhance, grade } from './ridgeLight.js';
 const sheets = {
-  alpine: [['alpine']],
-  basalt: [['basalt']],
-  glacier: [['ice'], ['rime']],
-  foothills: [
-    ['pine', 0, 24, 1254, 482],
-    ['fire', 0, 717, 1254, 471],
+  alpine: [[`alpine`]],
+  basalt: [[`basalt`]],
+  glacier: [[`ice`], [`rime`]],
+  meadow: [
+    [`fen`, 0, 18, 1254, 482],
+    [`tor`, 0, 520, 620, 710],
+    [`needle`, 620, 724, 634, 511],
+    [`pine`, 0, 18, 1254, 482],
+    [`bluff`, 0, 520, 620, 710],
+    [`karst`, 620, 724, 634, 511],
   ],
+  foothills: [[`fire`, 0, 717, 1254, 471]],
   wilds: [
-    ['moss', 0, 84, 1254, 473],
-    ['mesa', 0, 705, 1254, 437],
+    [`moss`, 0, 84, 1254, 473],
+    [`mesa`, 0, 705, 1254, 437],
+  ],
+  highland: [
+    [`horn`, 0, 0, 887, 840],
+    [`frost`, 0, 0, 887, 840],
+    [`slate`, 887, 5, 887, 850],
   ],
   summits: [
-    ['horn', 0, 15, 625, 594],
-    ['frost', 0, 15, 625, 594],
-    ['spire', 629, 17, 625, 590],
-    ['bluff', 0, 640, 625, 614],
-    ['cone', 629, 650, 625, 604],
+    [`spire`, 629, 17, 625, 590],
+    [`cone`, 629, 650, 625, 604],
   ],
   spurs: [
-    ['notch', 0, 0, 512, 512],
-    ['slate', 512, 0, 512, 512],
-    ['columns', 1024, 0, 512, 512],
-    ['karst', 0, 512, 512, 512],
-    ['butte', 512, 512, 512, 512],
-    ['cirque', 1024, 512, 512, 512],
-    ['tarn', 1024, 512, 512, 512],
+    [`notch`, 0, 0, 512, 512],
+    [`columns`, 1024, 0, 512, 512],
+    [`butte`, 512, 512, 512, 512],
+    [`cirque`, 1024, 512, 512, 512],
+    [`tarn`, 1024, 512, 512, 512],
   ],
 };
 const plates = new Map();
@@ -89,50 +96,38 @@ function scree(g, x, y, size, light, shade, tilt) {
   g.restore();
 }
 
-function bake(image, face, x = 0, y = 0, w = image.naturalWidth, h = image.naturalHeight) {
-  const foot = apron(image, x, y, w, h);
-  const plate = stillCanvas(w + pad * 2, h + pad * 2);
-  const g = plate.getContext('2d');
-  const icy = snow.has(face);
-  const crimson = ['frost', 'tarn', 'rime'].includes(face);
-  const warm = ['cone', 'fire', 'butte', 'mesa'].includes(face);
-  const green = ['pine', 'bluff', 'moss', 'karst'].includes(face);
-  const light = icy ? '#e3f3ff' : warm ? '#ba7556' : green ? '#989988' : '#857696';
-  const shade = icy ? '#526981' : warm ? '#643e3a' : green ? '#363e3d' : '#271d39';
-  const size = Math.min(1, w / 1150);
-  g.translate(pad, pad);
-  for (let i = 4; i < 156; i += 3) {
-    if (!foot[i]) continue;
-    feather(g, (w * i) / 160, foot[i] + 4, w * 0.051, 40 * size, icy ? '#344b692f' : '#11091f6b');
+function bake(image, face, x = 0, y = 0, width = image.naturalWidth, height = image.naturalHeight) {
+  let o = apron(image, x, y, width, height),
+    s = stillCanvas(width + 96, height + 96),
+    c = s.getContext(`2d`),
+    l = snow.has(face),
+    u = [`frost`, `tarn`, `rime`].includes(face),
+    d = [`cone`, `fire`, `butte`, `mesa`].includes(face),
+    f = [`pine`, `bluff`, `moss`, `karst`].includes(face),
+    p = u ? `#b272ad` : l ? `#e3f3ff` : d ? `#ba7556` : f ? `#989988` : `#857696`,
+    m = u ? `#3b194e` : l ? `#526981` : d ? `#643e3a` : f ? `#363e3d` : `#271d39`,
+    h = Math.min(1, width / 1150);
+  c.translate(pad, pad);
+  for (let e = 4; e < 156; e += 3)
+    o[e] && feather(c, (width * e) / 160, o[e] + 4, width * 0.051, 40 * h, l ? `#344b692f` : `#11091f6b`);
+  c.drawImage(image, x, y, width, height, 0, 0, width, height);
+  stampSheet(c, image, x, y, width, height, face);
+  u && enhance(c, pad, width, height);
+  for (let e = 4; e < 156; e += 3) {
+    if (!o[e]) continue;
+    let t = (width * (e + 0.5)) / 160,
+      n = o[e];
+    feather(c, t, n, width * 0.047, 27 * h, l ? `#cae8ff6b` : `#120b1f70`);
+    if (!(hash2(width, e) > 0.25))
+      for (let r = 0; r < 7; r++) {
+        let o = hash2(e, r + 3),
+          s = hash2(width + e, r + 6);
+        scree(c, t + (s - 0.5) * 74 * h, n + (hash2(r, height + e) * 27 - 2) * h, (2 + o ** 2 * 11) * h, p, m, s);
+      }
   }
-  g.drawImage(image, x, y, w, h, 0, 0, w, h);
-  if (crimson) {
-    // The same snow line meets red shale in the Crimson-Frost Abyss.
-    const glaze = g.createLinearGradient(0, 0, 0, h);
-    glaze.addColorStop(0, '#dc7aa541');
-    glaze.addColorStop(0.4, '#87395958');
-    glaze.addColorStop(0.84, '#4f2539ac');
-    glaze.addColorStop(1, '#33192ece');
-    g.globalCompositeOperation = 'source-atop';
-    g.fillStyle = glaze;
-    g.fillRect(0, 0, w, h);
-    g.globalCompositeOperation = 'source-over';
-  }
-  for (let i = 4; i < 156; i += 3) {
-    if (!foot[i]) continue;
-    const u = (w * (i + 0.5)) / 160,
-      v = foot[i];
-    feather(g, u, v, w * 0.047, 27 * size, icy ? '#cae8ff6b' : '#120b1f70');
-    if (hash2(w, i) > 0.25) continue;
-    for (let n = 0; n < 7; n++) {
-      const scale = hash2(i, n + 3),
-        dx = hash2(w + i, n + 6);
-      scree(g, u + (dx - 0.5) * 74 * size, v + (hash2(n, h + i) * 27 - 2) * size, (2 + scale ** 2 * 11) * size, light, shade, dx);
-    }
-  }
-  if (face === 'basalt') {
-    g.globalCompositeOperation = 'lighter';
-    for (const [u, v] of [
+  if (face === `basalt`) {
+    c.globalCompositeOperation = `lighter`;
+    for (let [e, t] of [
       [0.329, 0.385],
       [0.308, 0.454],
       [0.33, 0.508],
@@ -143,20 +138,17 @@ function bake(image, face, x = 0, y = 0, w = image.naturalWidth, h = image.natur
       [0.813, 0.644],
       [0.793, 0.699],
     ])
-      feather(g, u * w, v * h, 42, 35, '#da289d29');
+      feather(c, e * width, t * height, 42, 35, `#da289d29`);
   }
-  // The silhouette of the actual summit casts a single, continuous shadow.
-  const mask = stillCanvas(224, 96);
-  const ink = mask.getContext('2d');
-  ink.drawImage(plate, pad, pad, w, h, 0, 0, mask.width, mask.height);
-  ink.globalCompositeOperation = 'source-in';
-  ink.fillStyle = '#130f27';
-  ink.fillRect(0, 0, mask.width, mask.height);
-  plates.set(face, { plate, w, h, mask });
+  [`fen`, `tor`, `needle`].includes(face) && grade(c, pad, width, height);
+  let g = stillCanvas(224, 96),
+    _ = g.getContext(`2d`);
+  _.drawImage(s, pad, pad, width, height, 0, 0, g.width, g.height);
+  _.globalCompositeOperation = `source-in`;
+  _.fillStyle = `#130f27`;
+  _.fillRect(0, 0, g.width, g.height);
+  plates.set(face, { plate: s, w: width, h: height, mask: g });
 }
-
-// Request only the rock types near the camera. The title and world builder
-// never need any of these textures. Strips from one sheet share the decoder.
 const sources = new Map(),
   pending = new Map();
 for (const [name, cuts] of Object.entries(sheets)) {
@@ -202,9 +194,12 @@ export function ridgeShadow(g, site, z, dx, dy) {
 
 // Apply mirroring around the centre of the rock, leaving its slope and
 // ground contacts in world space. The caller supplies a saved context.
-export function paintFace(g, face, x, y, width, height, flip = false, slope = 0) {
-  const { plate, w, h } = plates.get(face);
-  const scale = ((flip ? -1 : 1) * width) / w;
-  g.transform(scale, slope * scale, 0, height / h, x, y);
-  g.drawImage(plate, -w / 2 - pad, -h - pad);
+export function paintFace(g, face, x, y, width, height, flip = false, slope = 0, animated = true) {
+  let { plate: l, w: u, h: d } = plates.get(face),
+    f = ((flip ? -1 : 1) * width) / u;
+  g.transform(f, slope * f, 0, height / d, x, y);
+  g.drawImage(l, -u / 2 - pad, -d - pad);
+  animated &&
+    (face === `fire` || face === `cone`) &&
+    (g.translate(-u / 2, -d), seams(g, face, (state.time || 0) + 8 * hash2(x, y)));
 }

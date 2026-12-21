@@ -33,6 +33,7 @@ export function aerieWall(x, y, r) {
 }
 export const aerie = {
   mode: 'idle',
+  below: false,
   den: -1,
   phase: 0,
   clock: 0,

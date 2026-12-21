@@ -1,4 +1,6 @@
 // Instrument recipes for weapon contacts, casting, footsteps and breaking scenery. One cached PCM source per cue.
+import {bossCues,bossSound} from './encounterCues.js';
+import {kilnCues,kilnSound} from './kiln.js';
 import { bowDraw, bowRelease, bowImpact } from './bow.js';
 import { stepKey, makeStep, stepLevel, caveReturn } from './steps.js';
 const rate = 24000;
@@ -40,6 +42,8 @@ const aliases = {
   wyrmRoar: 'wyrmRoar',
   wyrmFire: 'wyrmFire',
   wyrmDeath: 'wyrmDeath',
+  ...kilnCues,
+  ...bossCues,
   bearRoar: 'bear',
   spiritRoar: 'spirit',
 };
@@ -685,6 +689,15 @@ function sample(ac, key) {
       roar(0.036, 0.75, 0.82, 0.48);
       sparks(0.08, 0.68, 0.87);
       break;
+    case 'encounter':
+      bossSound(type, { air, mode, ring, thud, sparks, roar, swell, swoosh, heart, wood, debris, drops });
+      break;
+    case 'kilnBreak':
+    case 'rockBreak':
+    case 'lash':
+    case 'threeThroats':
+      kilnSound(key,{debris,thud,air,mode,roar,sparks});
+      break;
     case 'wyrmDeath':
       roar(0, 0.73, 1.07, 1.05);
       mode(0.16, 1.31, 169, 43, 0.63, 0.12, 1.4);
@@ -750,6 +763,7 @@ function rack(ac, fx) {
 }
 
 const volume = {
+  starDive: 0.46, cursePulse: 0.56, stormBurst: 0.59, thornBurst: 0.62, flowerBurst: 0.63,
   draw: 0.181,
   chop: 0.64,
   shatter: 0.71,
@@ -765,6 +779,7 @@ const volume = {
   legendary: 1,
 };
 const interval = {
+  ...Object.fromEntries(Object.keys(bossCues).map(name => [name, 0.15])),
   footstep: 0.074,
   impact: 0.059,
   hit: 0.079,

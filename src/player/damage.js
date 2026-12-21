@@ -1,4 +1,5 @@
 // Damage taken: hurtPlayer (the only way to hurt a player) and damage reduction.
+import { vulnerability } from '../enemies/auras.js';
 import { trialDefense } from '../encounters/boons.js';
 import { emitMuted, gameSfx, setEmitMuted, setShake, shakeAtLeast, toast } from '../core/events.js';
 import { NET } from '../core/session.js';
@@ -50,7 +51,7 @@ export function struck() {
 }
 // What is left of a hit after guard, banner, defense and the mage's shield (which it uses up).
 export function reduceIncoming(d) {
-  d = trialDefense(d);
+  d = trialDefense(d * vulnerability(player,state.time));
   if (eclipseActive()) d *= 0.7;
   if (player.guardUntil > state.time) d *= 0.78;
   if (player.bannerUntil > state.time) d *= 0.8;

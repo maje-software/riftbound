@@ -1,4 +1,5 @@
 // The E key: what is nearby, its hint text, and what happens.
+import { takeNearby } from '../items/field.js';
 import { civicInteract,civicHint } from './civic.js';
 import { closeEnough, spaceDistance } from '../combat/altitude.js';
 import { burst, toast } from '../core/events.js';
@@ -29,6 +30,7 @@ export function interact(receipt) {
   // Consume the active objective first. E reaches the ordinary object on the next press.
   const objective = nearThing();
   if (objective) return pickThing(objective);
+  if (takeNearby()) return;
   if (civicInteract() || dungeonInteract() || dungeonInside(player.x, player.y) || frontierInteract() || tryExpansionInteract(receipt)) return;
   const animal = nearbyGrazer();
   if (!animal) return;

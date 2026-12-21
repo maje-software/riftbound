@@ -269,7 +269,7 @@ try {
         trace: trace.slice(-18),
         casts: [...casts],
         phases: [...phases],
-        reward: s.bag.some((i) => i.name === 'The Thirteenth Hour'),
+        reward: s.progress.unclaimed?.some(({ item: i }) => i?.name === 'The Thirteenth Hour'),
       };
     }, still);
     console.log(scenario, run);

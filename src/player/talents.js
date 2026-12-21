@@ -6,6 +6,7 @@ import { enemies } from '../world/map.js';
 import { player, skills, slots, state } from '../core/state.js';
 import { encounterActive } from '../encounters/rules.js';
 import { treesOf } from './talentTrees.js';
+import { brandCost } from '../enemies/auras.js';
 
 export const TIER_POINTS = 5; // points spent in a tree to open its next tier
 export const talentPoints = (a = player) => Math.max(1, a.level || 1);
@@ -182,4 +183,5 @@ export const pathTalent = (i, a = player) =>
     .find((x) => x.gives.path?.[0] === i && rankOf(x.id, a) > 0) || null;
 // How much shorter / cheaper ability i is from talents (a factor to multiply with).
 export const cooldownFactor = (i) => Math.max(0.5, 1 - (talentGives('cdAll') + talentGives('cd' + i)) / 100);
-export const costFactor = (i) => Math.max(0.4, 1 - (talentGives('costAll') + talentGives('cost' + i)) / 100);
+export const costFactor = (i) =>
+  (i === 0 ? 1 : brandCost(player, state.time)) * Math.max(0.4, 1 - (talentGives('costAll') + talentGives('cost' + i)) / 100);

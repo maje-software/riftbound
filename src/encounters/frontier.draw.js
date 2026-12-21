@@ -1,4 +1,8 @@
 // Frontier and wilderness scenery, frontier enemies, weather.
+import {atGate} from '../render/doorways.js';
+import {reservedCrossing} from '../world/spans.js';
+import {onPeak} from '../world/relief.js';
+import {onSpine} from '../world/gloam.js';
 import { nearChasm } from '../world/chasms.js';
 import { arch } from '../world/umbrage.js';
 import { curios, curioRegions } from '../render/highlands.js';
@@ -31,7 +35,7 @@ import { species } from '../render/heath.js';
 import { paintUnderstory, wooded, drift } from '../render/understory.js';
 import { waypoints } from '../world/waypoints.js';
 import { worldBloodAmount } from './blood.js';
-import { frontierEncounter, frontierHazards, frontierSites } from './frontier.js';
+import { frontierHazards, frontierSites } from './frontier.js';
 import { depthSource } from '../render/depth.js';
 
 function frontierSprite(id, variant) {
@@ -280,30 +284,6 @@ function drawDeepLand() {
 }
 export function drawFrontierLand() {
   drawDeepLand();
-  if (frontierEncounter.starfall) {
-    for (const f of frontierEncounter.starfall.fragments) {
-      if (f.got || Math.abs(f.x - cam.x - W / 2) > W / 2 + 80 || Math.abs(f.y - cam.y - H / 2) > H / 2 + 100) continue;
-      ctx.save();
-      ctx.translate(f.x, f.y);
-      ctx.strokeStyle = '#a5dfff99';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 24 + Math.sin(state.time * 4) * 4, 14, 0, 0, 6.283);
-      ctx.stroke();
-      ctx.fillStyle = '#94c7ff22';
-      ctx.fillRect(-6, -100, 12, 100);
-      ctx.fillStyle = '#d2f2ff';
-      const y = -20 + Math.sin(state.time * 3) * 4;
-      ctx.beginPath();
-      ctx.moveTo(0, y - 15);
-      ctx.lineTo(12, y);
-      ctx.lineTo(0, y + 15);
-      ctx.lineTo(-12, y);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-  }
   for (const w of waypoints) {
     if (Math.abs(w.x - cam.x - W / 2) > W / 2 + 80 || Math.abs(w.y - cam.y - H / 2) > H / 2 + 100) continue;
     ctx.save();
@@ -400,6 +380,8 @@ export function drawFrontierHazards() {
 
 // Runs once at startup, called by main.js.
 function drawSiteProp(o) {
+  o.hidden??=atGate(o.x,o.y)||onPeak(o.x,o.y,82)||onSpine(o.x,o.y,84)||reservedCrossing(o.x,o.y,40);
+  if(o.hidden)return;
   // Frontier site scatter can cross a boundary. Use the local silhouette on the far side.
   if (!o.local) {
     const region = regionAt(o.x, o.y).id;
@@ -419,7 +401,7 @@ export function setupFrontierDraw() {
     }
     for (const o of nearbyDecor())
       if (!o.hidden && o.x > cam.x - 300 && o.x < cam.x + W + 300 && o.y > cam.y - 100 && o.y < cam.y + H + 520)
-        add(o.y, drawDecor, o);
+        if(!atGate(o.x,o.y))add(o.y, drawDecor, o);
     for (const o of frontierDecor)
       if (o.x > cam.x - 220 && o.x < cam.x + W + 220 && o.y > cam.y - 40 && o.y < cam.y + H + 340) add(o.y, drawSiteProp, o);
   });

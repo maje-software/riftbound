@@ -173,7 +173,7 @@ function kill(e) {
     shakeAtLeast(8);
     return;
   }
-  Object.assign(w, { mode: 'dead', clock: 2.15, text: 'The last furnace falls', deathX: e.x, deathY: e.y, deathFace: e.face });
+  Object.assign(w, { mode: 'dead', clock: 5.15, text: 'The last furnace falls', deathX: e.x, deathY: e.y, deathFace: e.face });
   w.marks.length = 0;
   gameSfx('wyrmDeath');
   say([
@@ -183,8 +183,6 @@ function kill(e) {
   beaten = false;
   // Hand out the spoils before anyone can port, disconnect or exit during the last wingbeat.
   reward(den, false, e);
-  w.mode = 'dead';
-  w.text = 'The floor is breaking!';
 }
 function mark(type, p, wait, r, dmg, a = 0, wide = 0, life = 0.32) {
   w.marks.push(spawnHazard({ type, x: p.x, y: p.y, r, dmg, a, wide, wait, age: 0, life, hit: false }));
@@ -559,6 +557,8 @@ function update(dt) {
     return;
   }
   if (w.mode === 'trial') bells(d, dt);
+  // He falls in 2.15 seconds and lies there for three more; the floor cracks in the last 2.15.
+  if (w.mode === 'dead' && w.clock > 2.15 && w.clock - dt <= 2.15) w.text = 'The floor is breaking!';
   if (w.mode === 'dead' && (w.clock -= dt) <= 0) {
     Object.assign(w, { mode: 'fall', clock: 2.65, text: 'Hold on · The seal gives way' });
     gameSfx('kilnBreak');

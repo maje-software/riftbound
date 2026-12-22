@@ -248,7 +248,7 @@ export function drawAerie() {
         glow(d.x - 73 + i * 10, d.y + d.r - 18 * sin((PI * i) / 14), 24, fire, 0.39 + 0.26 * sin(t * 4 + i));
     }
     if (w.mode === 'dead') {
-      const k = min(1, 1 - w.clock / 2.15);
+      const k = min(1, (5.15 - w.clock) / 2.15);
       vaelrath({ x: w.deathX, y: w.deathY, face: w.deathFace }, k);
       for (let j = 0; j < 84; j++) {
         const u = j * 17.74,

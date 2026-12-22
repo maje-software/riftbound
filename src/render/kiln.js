@@ -237,7 +237,7 @@ export function kilnFloor(den, stone, shades) {
       glow(0, 0, 722, `#260d22`, 0.97),
       ctx.restore(),
       ctx.drawImage(floor, -672, -724, 1344, 1504),
-      aerie.mode === `dead` && ((ctx.globalAlpha = ease(1 - aerie.clock / 2.15)), fracture(0)))
+      aerie.mode === `dead` && ((ctx.globalAlpha = ease(Math.max(0, 1 - aerie.clock / 2.15))), fracture(0)))
     : i < 0.71 && ((floor ??= bake(den, true, stone, shades)), fracture(i));
   ctx.restore();
   ctx.save();

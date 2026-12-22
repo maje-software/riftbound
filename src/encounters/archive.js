@@ -1,7 +1,7 @@
 // Orryx, the last witness. The host writes each chapter. Each peer reads its own feet against the same score.
 import { player, slots, asPlayer, state, curSlot } from '../core/state.js';
 import { forEachHittable } from '../core/party.js';
-import { gameSfx, burst, shakeAtLeast, toast, uiChanged } from '../core/events.js';
+import { bossSay, gameSfx, burst, shakeAtLeast, toast, uiChanged } from '../core/events.js';
 import { advanceMark, spawnHazard } from '../combat/hazards.js';
 import { enemies } from '../world/map.js';
 import {
@@ -53,6 +53,9 @@ export const titleParts = ['', 'The Scribe', 'The Many-Eyed', 'The Last Second']
 const altar = archivePoint(0, 20);
 const down = archivePoint(0, 1450);
 const stage = () => a.mode === 'fight' || a.mode === 'turn';
+// Orryx's recorded lines (assets/voice/orryx-*.mp3), for everybody in the hall, alive or not.
+let standing = 0; // fighters alive a tick ago
+const say = (clip, text) => each(() => bossSay('ORRYX', text, 'orryx-' + clip));
 function reset() {
   Object.assign(a, initial());
   for (let i = enemies.length - 1; i >= 0; i--) if (owns(enemies[i])) enemies.splice(i, 1);
@@ -164,11 +167,14 @@ function awaken(team) {
   if (a.phase === 1) {
     tell(e, 'wake', 'The book opens · Jump amber, dodge crimson', 2.8, 0.35);
     gameSfx('archiveDoor');
+    say('greet', 'Do not be afraid. I am not here to hurt you. I am only here... to walk with you.');
   } else {
     // An unobstructed centre and four pillars. The boundary of each shadow uses the same two tangents as the art.
     tell(e, 'eye', 'The eye opens · Hide behind a pillar', 5.65, 1);
     mark('eye', e, 5.65, 215, { life: 0.75 });
     each(() => toast('CHAPTER ' + (a.phase === 2 ? 'II' : 'III') + ' · BREAK LINE OF SIGHT'));
+    if (a.phase === 2) say('stern', 'No. No bargains. No games. I have heard them all, and I have never lost.');
+    else say('angry', 'You cannot cheat me! Every door you run through... leads to me!');
   }
 }
 function kill(e) {
@@ -330,6 +336,7 @@ function plan(e, party) {
   const angle = Math.atan2(predicted.y - e.y, predicted.x - e.x);
   const rest = last ? 0.28 : extra ? 0.42 : 0.64;
   if (a.elapsed >= a.deadline) {
+    if (e.cast !== 'erase') say('time', 'It is time. It is always time, in the end. Even for kings.');
     tell(e, 'erase', 'Midnight · The Archive closes', 1.4, 0.1);
     mark('erase', e, 1.4, 900);
     return;
@@ -432,6 +439,12 @@ function act(e, dt) {
 function update(dt) {
   if (a.mode === 'empty') return;
   const party = participants();
+  // A fighter died in the hall: the last one, or one of several.
+  if (stage() && party.length < standing && present().some((s) => s.sim.dead)) {
+    if (party.length) say('kind', 'You were brave. Braver than you know. Come. The hard part is over.');
+    else say('farewell', 'Rest now. I will take it from here.');
+  }
+  standing = party.length;
   if (!party.length) return reset();
   if (stage()) {
     a.elapsed += dt;

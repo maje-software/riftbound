@@ -63,17 +63,33 @@ const LINES = {
   phase2: 'She is at peace. She asked me to tell you... the garden is in bloom.',
   phase3: 'Do not test me, little king. I was old... when your crown was still in the ground.',
   phase4: 'You already know the answer. You came here... hoping I would say something else.',
-  swallow: ['Come in, all of you.', 'Hold still. It won’t take long.', 'Hush now.'],
+  swallow: [
+    'Do not weep, little one. What is lost... is only waiting.',
+    'Every road you did not take... still remembers your name.',
+    'You have come far, seeker. Farther than you know.',
+  ],
   brand: 'A storm is coming from the east. It has a name... and it knows yours.',
   wipe: 'Go now. The dawn is near... and it does not wait for anyone.',
-  dead: 'It’s dark. Is somebody there? I was only hungry.',
+  dead: 'We will not meet again. Not in this life.',
 };
 // Spoken to everybody inside: subtitle and voice.
-// The recorded line for each of these (assets/voice/seraphel-*.mp3); the others are only read.
-const CLIPS = { enter: 'seek', hall: 'choice', wake: 'thread', phase2: 'grief', phase3: 'anger', phase4: 'truth', brand: 'storm', wipe: 'dawn' };
+// The recorded line for each of these (assets/voice/seraphel-*.mp3); the choir's is only read.
+const CLIPS = {
+  enter: 'seek',
+  hall: 'choice',
+  wake: ['thread'],
+  phase2: 'grief',
+  phase3: 'anger',
+  phase4: 'truth',
+  swallow: ['comfort', 'fate', 'greet'],
+  brand: 'storm',
+  wipe: 'dawn',
+  dead: 'farewell',
+};
 function speak(text, who = 'SERAPHEL') {
   const key = Object.keys(CLIPS).find((k) => [LINES[k]].flat().includes(text)),
-    clip = key && 'seraphel-' + CLIPS[key];
+    name = key && [CLIPS[key]].flat()[[LINES[key]].flat().indexOf(text)],
+    clip = name && 'seraphel-' + name;
   for (const s of mawParty()) asPlayer(s, () => emit({ type: 'speech', text, who, voice: 'seraph', clip }));
 }
 const tell = (text, sfx) => {

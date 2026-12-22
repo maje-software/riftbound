@@ -120,7 +120,10 @@ function voidProfile() {
 }
 // NULL's recorded lines (assets/voice/null-*.mp3): the many voices inside it.
 let spokeAt = -99; // state.time at its last line
+let turn = 0; // which of a moment's lines comes next
+// One line, or several [clip, text] pairs that take turns.
 function say(clip, text) {
+  if (Array.isArray(clip)) [clip, text] = clip[turn++ % clip.length];
   spokeAt = state.time;
   bossSay('NULL', text, 'null-' + clip);
 }
@@ -143,6 +146,11 @@ function beginVoidSummon() {
   setShake(24);
   gameSfx('summon');
   toast('THE CIRCLE IS COMPLETE · SOMETHING IS COMING');
+  say([
+    ['greet', 'You are not alone in here. You never were.'],
+    ['before', 'We were here before the light. We will be here after.'],
+    ['many', 'We are the space between the stars. We are every door you were afraid to open.'],
+  ]);
 }
 function addVoidHole(x, y, r) {
   const v = voidEncounter;
@@ -230,8 +238,6 @@ export function updateVoidEncounter(dt) {
       setShake(30);
       gameSfx('roar');
       toast('NULL · EVOLUTION ' + (v.victories + 1));
-      if (v.victories % 2) say('fury', 'You bring fire into our house? Put it out! Put it out!');
-      else say('hunger', 'More! Bring us more of them! We are so hungry!');
     }
     return;
   }
@@ -241,7 +247,10 @@ export function updateVoidEncounter(dt) {
   if (player.x < whiteBorder - 60 || player.x > sporeBorder + 60) {
     resetVoidFight();
     toast('NULL WITHDRAWS INTO THE ALTAR');
-    say('plea', 'Do not leave us. Please. It is so cold where the light does not reach.');
+    say([
+      ['plea', 'Do not leave us. Please. It is so cold where the light does not reach.'],
+      ['patient', 'We can wait. The sun always sets. It always sets.'],
+    ]);
     return;
   }
   const phase = e.hp / e.max <= 0.3 ? 3 : e.hp / e.max <= 0.65 ? 2 : 1;
@@ -266,7 +275,16 @@ export function updateVoidEncounter(dt) {
       addVoidHole(p.x + Math.cos(a + 1.57) * 260, p.y + Math.sin(a + 1.57) * 260, 108);
     }
     gameSfx('warning');
-    if (state.time - spokeAt > 40) say('chase', 'Run! Run, little flame! We are right behind you!');
+    if (state.time - spokeAt > 40)
+      say([
+        ['chase', 'Run! Run, little flame! We are right behind you!'],
+        ['fury', 'You bring fire into our house? Put it out! Put it out!'],
+        ['mock', 'Run, if you like. Every shadow in this house... is one of us.'],
+        ['hunger', 'More! Bring us more of them! We are so hungry!'],
+        ['rage', 'The light! Put out the light! It burns us!'],
+        ['offer', 'Blow out the candle. Let us show you what the dark is for.'],
+        ['pain', 'The dawn! It burns! Close the door! Close it!'],
+      ]);
   }
   if ((v.nextPulse -= dt) <= 0) {
     v.nextPulse = [0, 6.2, 5.1, 4.2][phase] / 2;
@@ -341,7 +359,10 @@ export function finishVoid(e) {
   gameSfx('victory');
   v.profile = voidProfile();
   toast('NULL SHATTERED · EVOLUTION ' + (v.victories + 1) + ' · RETURNS IN 12s');
-  say('despair', 'No. Not the sunrise. Not again. Not again!');
+  say([
+    ['despair', 'No. Not the sunrise. Not again. Not again!'],
+    ['death', 'You cannot kill the dark. You can only... light another candle.'],
+  ]);
 }
 
 export const voidFight = {

@@ -41,7 +41,10 @@ const records = ['greenbell', 'bluebell', 'vaelrath'];
 let spokeAt = 0, // w.total at his last line
   alive = 0, // fighters standing a tick ago
   beaten = false; // he has already killed this party once
+let turn = 0; // which of a moment's lines comes next
+// One line, or several [clip, text] pairs that take turns.
 function say(clip, text) {
+  if (Array.isArray(clip)) [clip, text] = clip[turn++ % clip.length];
   spokeAt = w.total;
   for (const s of slots) if (current(s.avatar)?.index === w.den) asPlayer(s, () => bossSay('VAELRATH', text, 'vaelrath-' + clip));
 }
@@ -173,7 +176,10 @@ function kill(e) {
   Object.assign(w, { mode: 'dead', clock: 2.15, text: 'The last furnace falls', deathX: e.x, deathY: e.y, deathFace: e.face });
   w.marks.length = 0;
   gameSfx('wyrmDeath');
-  say('falling', 'No... not like this.');
+  say([
+    ['falling', 'No... not like this.'],
+    ['death', 'Impossible. I am fire. I am the end of all things. And yet...'],
+  ]);
   beaten = false;
   // Hand out the spoils before anyone can port, disconnect or exit during the last wingbeat.
   reward(den, false, e);
@@ -324,14 +330,30 @@ function awaken() {
   }
   gameSfx('wyrmRoar');
   group(() => toast('VAELRATH · RED IS DEATH · MINT IS SHELTER'));
-  if (beaten) say('again', 'Again! Come at me again!');
-  else say('face', 'Stand and face me!');
+  if (beaten)
+    say([
+      ['again', 'Again! Come at me again!'],
+      ['back', 'You came back. Brave... or very, very foolish. I have not yet decided which.'],
+    ]);
+  else
+    say([
+      ['intruder', 'Another thief in my halls. How many of you must I burn before you learn?'],
+      ['face', 'Stand and face me!'],
+      ['challenge', 'Come then! Show me what your kind calls courage!'],
+    ]);
 }
 function tell(e, cast, text, duration, recover) {
   w.text = text;
   Object.assign(e, { cast, wind: duration, pace: duration, clock: duration + recover, recoil: 0 });
   gameSfx(cast === 'plunge' || cast === 'sanctum' ? 'wyrmRoar' : 'warning');
-  if (cast === 'breath' && w.total - spokeAt > 30) say('burn', 'Burn, little thief!');
+  if (w.total - spokeAt < 30) return;
+  if (cast === 'breath')
+    say([
+      ['burn', 'Burn, little thief!'],
+      ['fire', 'Burn! All of you! Burn!'],
+    ]);
+  else if (cast === 'plunge') say('flight', 'The sky is mine! Run, little ants! Run!');
+  else if (cast === 'sanctum') say('storm', 'Flee! Flee to your walls of stone! They will melt like wax!');
 }
 function wave(e, a, wait, half) {
   mark('wave', e, wait, 35, 56, a, half, 2.93);
@@ -419,7 +441,12 @@ function act(e, dt) {
   w.total += dt;
   if (w.total >= furyTime() && w.total - dt < furyTime()) {
     group(() => toast('FURNACE UNBOUND · LETHAL HEAT'));
-    if (w.mode === 'hunt') say('weak', 'Is that your best?');
+    if (w.mode === 'hunt')
+      say([
+        ['roar', 'I am the flame that ends the world! Kneel!'],
+        ['weak', 'Is that your best?'],
+        ['taunt', 'Is that all? Strike me again! Strike as if you mean it!'],
+      ]);
   }
   e.anim += dt;
   e.slow = max(0, e.slow - dt);
@@ -482,8 +509,16 @@ function act(e, dt) {
     w.phase++;
     w.count = 0;
     group(() => toast('CROWN ' + w.phase + ' · TAKE SHELTER'));
-    if (w.phase === 2) say('scratch', 'A scratch. Nothing more.');
-    else say('pay', 'You will pay for that.');
+    if (w.phase === 2)
+      say([
+        ['scratch', 'A scratch. Nothing more.'],
+        ['wounded', 'You... cut me? No blade has touched me since before your fathers were born.'],
+      ]);
+    else
+      say([
+        ['pay', 'You will pay for that.'],
+        ['inferno', 'Enough! I will turn this mountain into your grave!'],
+      ]);
   }
   e.released = false;
   plan(e, target, team, shift);
@@ -495,7 +530,11 @@ function update(dt) {
   // A fighter died in the Kiln: the last one, or one of several.
   if (w.mode === 'hunt' && team.length < alive && slots.some((s) => current(s.avatar)?.index === w.den && s.sim.dead)) {
     beaten = !team.length;
-    if (beaten) say('doubt', 'Was there ever any doubt?');
+    if (beaten)
+      say([
+        ['doubt', 'Was there ever any doubt?'],
+        ['after', 'It is done. Sweep out the ashes, and bring me the next one.'],
+      ]);
     else say('less', 'One less thief in my halls.');
   }
   alive = team.length;

@@ -245,12 +245,22 @@ function bloodSource() {
   };
 }
 let refineBlood = false;
+// The loading screen stays until the fine ground is there (or, where it cannot be painted, a quarter of a minute at most):
+// begun behind the title screen, it still arrived seconds after a quick start, and the ground snapped from coarse to fine.
+let arrived = null,
+  fine = Promise.resolve();
+export function groundReady() {
+  return Promise.race([fine, new Promise((resolve) => setTimeout(resolve, 15000))]);
+}
 // The fine ground is painted by several workers, a band of rows each: one alone took some ten seconds, and whoever
 // started to play before that saw the coarse ground first and then the fine one snap in. The Blood God's needs one.
 function refine(corrupt) {
   // Keep the preview in constrained browsers without blob workers, including offline file viewers.
   const workers = [];
-  const stop = () => workers.forEach((w) => w.terminate());
+  const stop = () => {
+    workers.forEach((w) => w.terminate());
+    arrived?.();
+  };
   try {
     const mask = corrupt ? bloodSource() : roadMask(targetStep),
       { width, height } = mask,
@@ -281,6 +291,7 @@ function refine(corrupt) {
         groundTextures[0] = texture(mask);
         terrainStep = mask.step;
         bakeGroundDetails();
+        arrived?.();
       };
       worker.postMessage({ ...mask, height: tall, row, pixels }, [pixels.buffer]);
     }
@@ -301,5 +312,8 @@ export function setupGroundDetails() {
   refineBlood = terrainStep !== targetStep && typeof Worker !== 'undefined';
   // The fine ground is painted from startup on, behind the title screen: begun at the first step in the field, it
   // arrived a quarter of a minute into play, where swapping it in was a freeze and a ground that changed colour.
-  if (refineBlood) setTimeout(() => refine(false), 0);
+  if (refineBlood) {
+    fine = new Promise((resolve) => (arrived = resolve));
+    setTimeout(() => refine(false), 0);
+  }
 }

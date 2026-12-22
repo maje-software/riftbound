@@ -44,9 +44,12 @@ try {
         if (ticks > 800 || (p[axis] - prev) * dir <= 0) fail('blocked going ' + key + ' towards ' + target);
         if (p.surfaceId && !terrainState(p).valid) fail('invalid support');
         if (Math.abs((p.z || 0) - z) > MAX_STEP * n + 0.001) fail('elevation jump');
-        const here = point(0, 0);
-        if (Math.abs(here.x - innerWidth / 2) > 1 || Math.abs(here.y + (p.z || 0) * C.zoom - innerHeight / 2) > 1)
-          fail('camera lost ground coordinates while scrolling');
+        // The camera follows the projected feet. The same XY on the ground plane sits below them.
+        const here = point(0, 0),
+          ground = worldToScreen(p.x, p.y, 0, C.cam, C.zoom);
+        if (Math.abs(here.x - innerWidth / 2) > 1 || Math.abs(here.y - innerHeight / 2) > 1)
+          fail('camera lost the hero while scrolling');
+        if (Math.abs(ground.y - innerHeight / 2 - (p.z || 0) * C.zoom) > 1) fail('incorrect ground projection');
         heights.add(p.z);
       }
       D.keys({});

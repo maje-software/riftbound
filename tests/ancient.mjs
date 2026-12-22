@@ -80,7 +80,26 @@ async function solo() {
     quiet(); D.teleport(den.x, den.y + 1300); D.step(dt, 240); out.waits = A.state === 'waiting' && !spirit(); D.teleport(A.body.x, A.body.y + 100); D.step(dt, 2); D.interact(); D.step(dt, 2); out.again = A.state === 'fighting' && !!spirit();
     // Victory.
     const e = quiet(); e.hp = 1; D.teleport(e.x, e.y + 250); shootAt(e); D.step(dt, 30);
-    out.won = A.state === 'quiet' && M.state === 'away'; out.relic = P.bag.slice(bag).map(i => i.name).find(n => /Matriarch/.test(n)); out.skyborne = P.slots[0].progress.skyborne === true;
+    out.won = A.state === 'quiet' && M.state === 'away';
+    const progress = P.slots[0].progress;
+    out.skyborne = progress.skyborne === true;
+    // Victory leaves a personal drop. Walk to it and use the same interaction as in the field.
+    const isRelic = (item) => item?.name === 'Rimeplate of the Matriarch';
+    const drops = () => (progress.unclaimed || []).filter((d) => isRelic(d.item));
+    const received = () => P.bag.slice(bag).filter(isRelic);
+    const [drop] = drops();
+    out.onGround = drops().length === 1 && received().length === 0;
+    if (drop) {
+      D.moveTo(drop.x, drop.y);
+      D.step(dt, 120);
+      D.interact();
+      D.step(dt, 2);
+      const [item] = received();
+      out.relic = drops().length === 0 && item?.id === drop.item.id && item.rarity === 'Epic' && item.equipSlot === 'chest';
+      D.interact();
+      D.step(dt, 2);
+      out.collectedOnce = drops().length === 0 && received().length === 1;
+    }
     return out;
   });
   await b.close();
@@ -99,6 +118,7 @@ async function solo() {
   check(r.trails >= 40 && r.overlap === 0, `phantom trails during frozen time: ${r.trails}, over safe zones: ${r.overlap}`);
   check(r.phantoms === 2 && r.cross && r.phantomStay > 0, `phantoms ${r.phantoms}, crossing ${r.cross}, stay ${r.phantomStay}`);
   check(r.waits && r.again, `after losing: waits ${r.waits}, can be challenged again ${r.again}`);
+  check(r.onGround && r.collectedOnce, `personal relic drop ${r.onGround}, collected once ${r.collectedOnce}`);
   check(r.won && r.relic && r.skyborne, `victory ${r.won}, relic ${r.relic}, flight ${r.skyborne}`);
   return r;
 }

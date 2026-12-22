@@ -17,7 +17,7 @@ try {
     const D = window.__riftboundDebug,
       P = D.peek(),
       { defeatEnemy } = await import('/src/player/combat.js');
-    const { citadel, lava, ways, sideDoors, wards, inBasin } = await import('/src/world/citadel.js');
+    const { citadel, lava, ways, sideDoors, wards, inBasin, ramp, rampWidth } = await import('/src/world/citadel.js');
     const { inCave, tunnels, halls } = await import('/src/world/caves.js');
     const { heroData } = await import('/src/save/hero.js');
     const { realmChart } = await import('/src/render/realmChart.js');
@@ -74,6 +74,10 @@ try {
       }),
     );
     result.walls = !inCave(citadel.x, citadel.y - 254, 18, true);
+    // Flying clears the parapets, so only the towers can block these points.
+    result.pylons = ramp.pylons.every((y) =>
+      [-1, 1].every((side) => !inCave(citadel.x + side * (rampWidth(y) + 34), citadel.y + y, 18, true)),
+    );
     result.lava = lava.every(
       (o) => !foot(citadel.x + o.x, citadel.y + o.y) && inCave(citadel.x + o.x, citadel.y + o.y, 18, true),
     );
@@ -121,7 +125,7 @@ try {
     return result;
   });
   console.log(r);
-  for (const key of ['landings', 'links', 'connected', 'roads', 'walls', 'lava', 'locked', 'saves'])
+  for (const key of ['landings', 'links', 'connected', 'roads', 'walls', 'pylons', 'lava', 'locked', 'saves'])
     assert.equal(r[key], true, key);
   assert.deepEqual(r.guardLocks, [true, true, true]);
   assert.deepEqual(r.packs, [3, 3, 2]);

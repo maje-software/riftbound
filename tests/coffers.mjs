@@ -85,13 +85,23 @@ try {
       money.clearRect(0, 0, 80, 80);
       drawGold(money, 40, 40, 0, amount);
       const pixels = money.getImageData(0, 0, 80, 80).data;
-      let n = 0;
-      for (let i = 0; i < pixels.length; i += 4)
-        if (pixels[i] > 180 && pixels[i + 1] > 110 && pixels[i + 2] < 170 && pixels[i + 3] > 180) n++;
-      return n;
+      // Measure the blue rim and die separately from the white face. Ignore the translucent shadow.
+      let blue = 0,
+        white = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i + 3] <= 180) continue;
+        const r = pixels[i],
+          g = pixels[i + 1],
+          b = pixels[i + 2];
+        if (b >= 120 && b > r + 60 && b > g + 25) blue++;
+        if (r > 180 && g > 190 && b > 210) white++;
+      }
+      return { blue, white };
     };
-    const single = footprint('coin');
-    check(single > 90 && footprint('frostCrystal') > single * 1.4, 'missing coin or large drop artwork');
+    const single = footprint('coin'),
+      pile = footprint('frostCrystal');
+    for (const colour of ['blue', 'white'])
+      check(single[colour] > 90 && pile[colour] > single[colour] * 1.4, 'missing ' + colour + ' coin or large drop artwork');
     check(pickupGold({ type: 'potion', gold: 1 }) === 0 && pickupGold({ type: 'frostCrystal' }) === 4, 'wrong pickup type');
 
     // Show all five models, the moving lids, and the hollow, already-looted pose. The sprite must stay inside its bounds.

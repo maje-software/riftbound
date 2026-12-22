@@ -101,13 +101,20 @@ try {
             death = await import('/src/player/death.js');
           const hale = P.people.find((n) => n.id === 'hale');
           move(hale);
+          const nearby = () =>
+            P.enemies.filter((e) => e.hp > 0 && e.kind === 'stalker' && Math.hypot(e.x - hale.x, e.y - hale.y) < 830);
+          test(nearby().length >= 6, 'missing starting pack near Hale');
           step(3000);
           test(a.hp === a.max && !P.enemies.some((e) => e.kind === 'dogmonkey') && P.blood.state === 'hidden', 'unsafe');
           test(q('ember1'), 'accept');
-          for (const e of P.enemies
-            .filter((e) => e.hp > 0 && e.kind === 'stalker' && Math.hypot(e.x - hale.x, e.y - hale.y) < 830)
-            .slice(0, 6)) {
+          // Sentries can kill the western pack during the safety check. Allow one 27-second respawn cycle.
+          for (let ticks = 0; nearby().length < 6 && ticks < 28 * 60; ticks += 30) D.step(1 / 60, 30);
+          const pack = nearby().slice(0, 6);
+          test(pack.length === 6, 'only ' + pack.length + ' living stalkers near Hale after respawn');
+          for (const [i, e] of pack.entries()) {
             slay(e);
+            test(e.hp <= 0 && J.ready(quest('ember1')) === (i === 5), 'quest readiness after kill ' + (i + 1));
+            if (i < 5) test(J.story().on.ember1.have === i + 1, 'incorrect kill credit at ' + (i + 1));
           }
           test(end('ember1'), 'end');
           test(q('ember2'), 'accept dry wood');

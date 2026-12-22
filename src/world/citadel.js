@@ -42,7 +42,7 @@ export const ways = [
     [-1610, 210],
     [-1170, 177],
     [-790, 315],
-    [-525, 329],
+    [-525, 252], // Meet the forecourt above the first pylon, as on the eastern road.
     [0, 218],
     [0, 0],
   ],

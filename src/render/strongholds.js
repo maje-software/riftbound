@@ -1,4 +1,5 @@
 // Highcrown and Lumenfall. Static architecture, streets and inlays share a cached ground layer.
+import { backdrop } from './viewCache.js';
 import { pavement, avenuesOf, streetBounds } from './wardStreets.js';
 import { bounds } from '../world/wards.js';
 import { drawMillSails, paintGrand } from './townhouses.js';
@@ -258,7 +259,7 @@ function startPicture(s) {
     ...s.sights.filter((o) => o.r && o.kind !== 'pond').map((o) => [o.y, () => paintSight(g, s, st, o)]),
   ].sort((a, b) => a[0] - b[0]);
   for (let i = 0; i < things.length; i += 8) jobs.push(() => things.slice(i, i + 8).forEach(([, paint]) => paint()));
-  return { canvas: c, jobs, w, h, x: s.x + x, y: s.y + y };
+  return { canvas: c, jobs, w, h, x: s.x + x, y: s.y + y, stamp: {} };
 }
 const away = (s) => {
   const { x, y, w, h } = frames[s.side];
@@ -276,7 +277,9 @@ export function drawStrongholds(inView) {
     if (!p) pictures.set(s, (p = startPicture(s)));
     for (let n = far < 60 ? p.jobs.length : 1; n > 0 && p.jobs.length; n--) p.jobs.shift()();
     if (far > 60) continue;
-    ctx.drawImage(p.canvas, p.x, p.y, p.w, p.h);
+    const paint = (g) => g.drawImage(p.canvas, p.x, p.y, p.w, p.h);
+    if (p.jobs.length) paint(ctx);
+    else backdrop(ctx, p.stamp, paint);
     ramparts(s);
     drawAlive(s, inView);
   }

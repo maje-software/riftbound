@@ -1,4 +1,5 @@
 // Shared local and atlas charts, markers and the vignette along the edges of the screen.
+import { viewCache } from './viewCache.js';
 import { expeditions, entranceAt } from '../world/expeditions.js';
 import { expeditionPins } from './expeditionPins.js';
 import { aeris, launchPad } from '../world/sky.js';
@@ -856,6 +857,7 @@ export const onMap = () =>
   (!pin.at || onSheet(pin.at.x, pin.at.y, chartKey()));
 
 // ---- The dark edges of the screen ------------------------------------------------------------------------------------------------
+const vignetteView = viewCache();
 let vignetteCache = null;
 export function drawVignette() {
   const w = innerWidth,
@@ -880,6 +882,6 @@ export function drawVignette() {
   ctx.save();
   ctx.scale(1 / zoom, 1 / zoom);
   ctx.globalAlpha = 1 - weather.sun * 0.6; // brighter edges in the sun
-  ctx.drawImage(vignetteCache.c, 0, 0, w, h);
+  vignetteView(ctx, vignetteCache.c, (g) => g.drawImage(vignetteCache.c, 0, 0, w, h));
   ctx.restore();
 }

@@ -34,6 +34,21 @@ The earlier review rated the small-party game 6.5/10 overall. It covered the fil
 
 ## Performance evidence and limits
 
+**Canvas rendering during rapid development.** The [view cache](../src/render/viewCache.js) reuses static shore or stronghold art, fixed daylight shading and the vignette at an unchanged transform. Three surfaces have a combined raw pixel budget of 30 MiB. Larger views draw directly. [Field details](../src/render/field.js) reuse placements while [hill projection](../src/render/hills.js) reuses full-precision height samples across small pans. Surf, moving objects and changing light still update live.
+
+Compared with the renderer at `51dac13` in headless Chromium 156 on four cloud CPUs, 1280×720 at device scale 1, full terrain, seed 12345, solo Sylvan Ranger. A temporary harness alternated draw order on identical ticks after eight warm-ups. Each cell shows median / p95 milliseconds including synchronous Canvas readback, excluding simulation. All 36 sampled frame pairs matched pixel for pixel.
+
+| Scene | Still before → after (36 draws each) | Pan before → after (48 draws each) |
+| --- | --- | --- |
+| Shadow Coast | 69.4 / 94.9 → 58.1 / 80.0 | 67.8 / 96.6 → 62.2 / 82.3 |
+| Highcrown | 48.9 / 64.9 → 39.0 / 46.2 | 50.7 / 70.5 → 47.5 / 79.9 |
+| Emberwatch | 51.9 / 73.6 → 47.2 / 64.9 | 67.4 / 104.2 → 68.9 / 117.0 |
+| Highcrown at 0.55× | 60.6 / 72.4 → 51.8 / 105.6 | 53.1 / 99.6 → 53.2 / 73.6 |
+| Ridge | 41.7 / 54.3 → 37.2 / 43.5 | 42.8 / 64.0 → 42.0 / 66.9 |
+| Staged 40-enemy battle | 69.8 / 80.7 → 64.7 / 82.8 | 77.6 / 102.5 → 74.0 / 92.0 |
+
+Stationary medians improved across these scenes. Travel and long frames were mixed. Recheck on player hardware before drawing conclusions about live FPS.
+
 **Historical whole frames.** [Living World](../LIVING-WORLD.md) compared headless Chromium at 1280×720, full terrain, seed `12345`, six warm-up frames and 24 samples with synchronous readback per run. Two run medians were averaged. Caching the coast reduced 55.0 ms to 46.9 ms, with one run's p90 still 82.6 ms. The capital rose from 38.7 to 40.3 ms versus Crossroads. Measure settlement, travel and combat costs separately. The [historical harness](../tests/living-bench.mjs) predates current character and region changes.
 
 **Historical projectile microbenchmark.** Local headless Chromium, seed `12345`, Ranger at spawn, 2,603 enemies. Median of seven samples. Each sample covered 60 projectile updates at 1/60 s with shots reset to the same open-space position every step. Values are total milliseconds per sample.

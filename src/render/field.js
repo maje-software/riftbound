@@ -66,8 +66,33 @@ export function details() {
       brazier(sx + s * 224, sy + 182, t + s);
     }
   }
-  for (let i = Math.floor(cam.x / 168) - 1; i <= (cam.x + W) / 168; i++)
-    for (let j = Math.floor(cam.y / 168) - 1; j <= (cam.y + H) / 168; j++) {
+  for (const { i, j, seed, x, y, id, scale, pick } of placements()) {
+    g.save();
+    g.translate(x, y);
+    g.scale(scale * (seed < 0.61 ? -1 : 1), scale);
+    const tile = sharp ? null : tileFor(id, i, j, seed, pick, x);
+    if (tile) {
+      g.drawImage(atlas, tile.u, tile.v, tileW, tileH, -REACH, -RISE, tileW / fine, tileH / fine);
+      if (tile.moves === 'vent') vent(t, seed, x);
+      else if (tile.moves === 'orb') orb(t, seed, x);
+    } else paint(id, i, j, seed, pick, t, x, false);
+    g.restore();
+  }
+}
+
+// The map and the order in which details enter the atlas are fixed. Reuse only
+// the current view's placements. Animation and atlas selection still run live.
+let field;
+function placements() {
+  const left = Math.floor(cam.x / 168) - 1,
+    top = Math.floor(cam.y / 168) - 1,
+    right = Math.floor((cam.x + W) / 168),
+    bottom = Math.floor((cam.y + H) / 168);
+  if (field && field.left === left && field.top === top && field.right === right && field.bottom === bottom)
+    return field.spots;
+  const spots = [];
+  for (let i = left; i <= right; i++)
+    for (let j = top; j <= bottom; j++) {
       const seed = hash2(i, j),
         x = (i + hash2(j, i)) * 168,
         y = (j + hash2(i + 569, j - 231)) * 168;
@@ -82,19 +107,10 @@ export function details() {
       )
         continue;
       const id = districtAt(x, y)?.id || regionAt(x, y).id;
-      g.save();
-      g.translate(x, y);
-      const scale = 0.59 + hash2(i + 19, j) * 0.62;
-      g.scale(scale * (seed < 0.61 ? -1 : 1), scale);
-      const pick = hash2(j - 71, i + 159),
-        tile = sharp ? null : tileFor(id, i, j, seed, pick, x);
-      if (tile) {
-        g.drawImage(atlas, tile.u, tile.v, tileW, tileH, -REACH, -RISE, tileW / fine, tileH / fine);
-        if (tile.moves === 'vent') vent(t, seed, x);
-        else if (tile.moves === 'orb') orb(t, seed, x);
-      } else paint(id, i, j, seed, pick, t, x, false);
-      g.restore();
+      spots.push({ i, j, seed, x, y, id, scale: 0.59 + hash2(i + 19, j) * 0.62, pick: hash2(j - 71, i + 159) });
     }
+  field = { left, top, right, bottom, spots };
+  return spots;
 }
 
 // ---- One detail. Most of the time it comes from a picture made once (below): then `still` leaves out what moves, and the

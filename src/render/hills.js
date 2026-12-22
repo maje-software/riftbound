@@ -1,4 +1,5 @@
 // Paint the sloping ground and its decals together, then draw upright scenery and creatures at their feet.
+import { viewCache } from './viewCache.js';
 import { sunlight, hour } from '../world/day.js';
 import { beginGround, finishGround, canvas, ctx, cam, W, H, liveCanvas, stillCanvas } from './canvas.js';
 import { landZ as ground } from '../world/landforms.js';
@@ -68,8 +69,8 @@ function lightTile(tx, ty) {
   tiles.set(key, pair);
   return pair;
 }
+const lightView = viewCache();
 export function illuminate(g) {
-  g.save();
   const zone = layerOf(cam.y);
   const underground =
     zone === 'deep' || (pocketAt(cam.x + W / 2, cam.y + H / 2) && pocketAt(cam.x + W / 2, cam.y + H / 2) !== 'tide');
@@ -77,6 +78,14 @@ export function illuminate(g) {
     k = underground ? 0.79 : zone === 'sky' ? 0.58 : 0.66 + 0.34 * daylight;
   const direction = Math.sin(((hour() - 12.55) * Math.PI) / 12) * (2 * daylight - 1);
   const mix = underground ? 0 : Math.max(0, Math.min(1, 0.5 + direction * 0.93));
+  // In full daylight a single fixed tile set can stay in use for many frames.
+  // During a blend, keep both original draws and their continuously varying opacity.
+  if (k === 1 && (mix === 0 || mix === 1) && g === layer)
+    lightView(g, mix, (target) => paintLight(target, k, mix));
+  else paintLight(g, k, mix);
+}
+function paintLight(g, k, mix) {
+  g.save();
   for (let iy = Math.floor(cam.y / span); iy <= (cam.y + H) / span; iy++)
     for (let ix = Math.floor(cam.x / span); ix <= (cam.x + W) / span; ix++) {
       const [dawn, dusk] = lightTile(ix, iy);
@@ -121,6 +130,25 @@ export function recoverLandscape() {
   finishGround();
   active = false;
 }
+// The lattice is fixed to the map. Retain a small apron so walking across a
+// cell edge doesn't require sampling the whole hillside again. Keep raw heights
+// at full precision until zoom is applied, just like the original row buffers.
+let patch;
+function heightPatch(col, north, cell, cols, rows) {
+  if (
+    patch && patch.cell === cell && col >= patch.col && north >= patch.north &&
+    col + cols <= patch.col + patch.cols && north + rows * cell <= patch.north + patch.rows * cell
+  ) return patch;
+  const pad = 6;
+  col -= pad;
+  north -= pad * cell;
+  cols += 2 * pad;
+  rows += 2 * pad;
+  const values = new Float64Array((cols + 1) * (rows + 1));
+  for (let j = 0, i = 0; j <= rows; j++)
+    for (let k = 0; k <= cols; k++) values[i++] = landZ((col + k) * cell, north + j * cell);
+  return (patch = { col, north, cell, cols, rows, values });
+}
 let previous = new Float32Array(0),
   row = new Float32Array(0);
 // Each cell shares corner heights with its neighbours. Its transform is the local tangent
@@ -150,12 +178,16 @@ function drape(g) {
     previous = new Float32Array(cols + 1);
     row = new Float32Array(cols + 1);
   }
-  for (let k = 0; k <= cols; k++) previous[k] = landZ((col + k) * cell, north) * sy;
+  const grid = heightPatch(col, north, cell, cols, Math.ceil((h / sy + cam.y - north) / cell) + 1);
+  const stride = grid.cols + 1;
+  let start = ((north - grid.north) / cell) * stride + col - grid.col;
+  for (let k = 0; k <= cols; k++) previous[k] = grid.values[start + k] * sy;
   for (let j0 = 0; ; j0++) {
     const worldY = north + j0 * cell,
       y = (worldY - cam.y) * sy;
     if (y >= h) break;
-    for (let k = 0; k <= cols; k++) row[k] = landZ((col + k) * cell, worldY + cell) * sy;
+    start += stride;
+    for (let k = 0; k <= cols; k++) row[k] = grid.values[start + k] * sy;
     // Most of a meadow shares one plane. Coalesce cells only when every sampled
     // corner (including the interior ones) fits within a pixel of the displayed
     // surface. Keep the fine mesh on ledges, overhangs and sharply curved slopes.
@@ -190,7 +222,14 @@ function drape(g) {
         scale = 1 + (a + b - d - e) / (2 * stepY);
       const twist = (a - b - d + e) * 0.25,
         overlap = 1 + Math.ceil(Math.abs(twist) * 1.6);
-      g.setTransform(1, shear, 0, scale, x, y - a + twist + shear * (x - left - k * stepX));
+      // Skip a completely hidden strip only after projecting both ends, including
+      // the seam overlap and any reversed slopes on a cliff.
+      const dy = y - a + twist + shear * (x - left - k * stepX);
+      if (dy + Math.max(0, shear * width) + Math.max(-scale * overlap, scale * (stepY + overlap)) < -1) {
+        k = end;
+        continue;
+      }
+      g.setTransform(1, shear, 0, scale, x, dy);
       g.drawImage(sheet, x, y - overlap, width, stepY + overlap * 2, 0, -overlap, width, stepY + overlap * 2);
       k = end;
     }

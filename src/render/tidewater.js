@@ -1,4 +1,5 @@
 // Shelf colours, cartographic engraving, sand and surf for the folded mainland coast.
+import { backdrop } from './viewCache.js';
 import { maritime, oceanColour } from './littoral.js';
 import { world, OVERWORLD_WIDTH as width } from '../core/constants.js';
 import { state } from '../core/state.js';
@@ -265,7 +266,7 @@ function shoreBase(target) {
       shelf = { bitmap, x, y, w: pw / scale, h: ph / scale, scale, density, loop: current };
     }
   }
-  target.drawImage(shelf.bitmap, shelf.x, shelf.y, shelf.w, shelf.h);
+  backdrop(target, shelf, (g) => g.drawImage(shelf.bitmap, shelf.x, shelf.y, shelf.w, shelf.h));
 }
 // Paints the pixels px, py, pw, ph of a patch whose corner is at x, y in the world, at s pixels a unit.
 function paintShelf(g, x, y, s, px, py, pw, ph) {

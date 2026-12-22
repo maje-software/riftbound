@@ -4,15 +4,15 @@ import { frontSettings } from '../ui/frontierPanel.js';
 
 // The blip's frequency for every kind of person. No spoken words, no recorded greetings.
 const TONES = {
-  man: 130,
-  'man-low': 88,
-  'man-high': 180,
-  'man-old': 110,
-  woman: 215,
-  'woman-low': 170,
-  'woman-high': 270,
-  'woman-old': 180,
-  child: 340,
+  man: 185,
+  'man-low': 130,
+  'man-high': 250,
+  'man-old': 160,
+  woman: 300,
+  'woman-low': 240,
+  'woman-high': 370,
+  'woman-old': 255,
+  child: 450,
   cow: 62,
   seraph: 150,
 };
@@ -38,7 +38,7 @@ export function murmur(kindName, { fall = 0, ask = false, stress = false } = {})
     t = ac.currentTime,
     len = 0.07 + Math.random() * 0.035 + (stress ? 0.03 : 0),
     [f1, f2] = VOWELS[(Math.random() * VOWELS.length) | 0],
-    lift = tone > 200 ? 1.15 : 1,
+    lift = tone > 280 ? 1.15 : 1,
     base = tone * (0.95 + Math.random() * 0.12) * (ask ? 1 + fall * 0.25 : 1 - fall * 0.18) * (stress ? 1.08 : 1),
     o = ac.createOscillator(),
     vib = ac.createOscillator(),

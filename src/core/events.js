@@ -51,6 +51,10 @@ export function spawnBloodArc(x1, y1, x2, y2, power = 1) {
 export function playBloodVoice(i) {
   emit({ type: 'voice', i });
 }
+// A boss speaks: the words on screen and, with clip, the recorded line (audio/bossVoices.js).
+export function bossSay(who, text, clip) {
+  emit({ type: 'speech', who, text, clip });
+}
 export function gameSfx(name) {
   emit({ type: 'sfx', name });
 }

@@ -2,7 +2,7 @@
 import { clearance, strikeSounds, triskel } from './triskel.js';
 import { slots, asPlayer, player } from '../core/state.js';
 import { forEachHittable } from '../core/party.js';
-import { burst, gameSfx, shakeAtLeast, toast, uiChanged } from '../core/events.js';
+import { bossSay, burst, gameSfx, shakeAtLeast, toast, uiChanged } from '../core/events.js';
 import { spawnHazard } from '../combat/hazards.js';
 import { hurtPlayer } from '../player/damage.js';
 import { dropPattern } from '../items/gear.js';
@@ -37,6 +37,14 @@ const group = (fn) => {
 };
 const nearDoor = () => dens.find((d) => distance(d.gate) < 104);
 const records = ['greenbell', 'bluebell', 'vaelrath'];
+// Vaelrath's recorded lines (assets/voice/vaelrath-*.mp3), for everybody in the Kiln, alive or not.
+let spokeAt = 0, // w.total at his last line
+  alive = 0, // fighters standing a tick ago
+  beaten = false; // he has already killed this party once
+function say(clip, text) {
+  spokeAt = w.total;
+  for (const s of slots) if (current(s.avatar)?.index === w.den) asPlayer(s, () => bossSay('VAELRATH', text, 'vaelrath-' + clip));
+}
 const places = ['forest', 'pale', 'abyss'];
 
 // Select level approaches close to existing arrival points without consuming the world random stream.
@@ -165,6 +173,8 @@ function kill(e) {
   Object.assign(w, { mode: 'dead', clock: 2.15, text: 'The last furnace falls', deathX: e.x, deathY: e.y, deathFace: e.face });
   w.marks.length = 0;
   gameSfx('wyrmDeath');
+  say('falling', 'No... not like this.');
+  beaten = false;
   // Hand out the spoils before anyone can port, disconnect or exit during the last wingbeat.
   reward(den, false, e);
   w.mode = 'dead';
@@ -314,11 +324,14 @@ function awaken() {
   }
   gameSfx('wyrmRoar');
   group(() => toast('VAELRATH · RED IS DEATH · MINT IS SHELTER'));
+  if (beaten) say('again', 'Again! Come at me again!');
+  else say('face', 'Stand and face me!');
 }
 function tell(e, cast, text, duration, recover) {
   w.text = text;
   Object.assign(e, { cast, wind: duration, pace: duration, clock: duration + recover, recoil: 0 });
   gameSfx(cast === 'plunge' || cast === 'sanctum' ? 'wyrmRoar' : 'warning');
+  if (cast === 'breath' && w.total - spokeAt > 30) say('burn', 'Burn, little thief!');
 }
 function wave(e, a, wait, half) {
   mark('wave', e, wait, 35, 56, a, half, 2.93);
@@ -404,7 +417,10 @@ function act(e, dt) {
     e.max = hp;
   }
   w.total += dt;
-  if (w.total >= furyTime() && w.total - dt < furyTime()) group(() => toast('FURNACE UNBOUND · LETHAL HEAT'));
+  if (w.total >= furyTime() && w.total - dt < furyTime()) {
+    group(() => toast('FURNACE UNBOUND · LETHAL HEAT'));
+    if (w.mode === 'hunt') say('weak', 'Is that your best?');
+  }
   e.anim += dt;
   e.slow = max(0, e.slow - dt);
   e.hit = max(0, e.hit - dt);
@@ -466,6 +482,8 @@ function act(e, dt) {
     w.phase++;
     w.count = 0;
     group(() => toast('CROWN ' + w.phase + ' · TAKE SHELTER'));
+    if (w.phase === 2) say('scratch', 'A scratch. Nothing more.');
+    else say('pay', 'You will pay for that.');
   }
   e.released = false;
   plan(e, target, team, shift);
@@ -474,6 +492,13 @@ function update(dt) {
   if (w.den < 0) return;
   const d = dens[w.den],
     team = party();
+  // A fighter died in the Kiln: the last one, or one of several.
+  if (w.mode === 'hunt' && team.length < alive && slots.some((s) => current(s.avatar)?.index === w.den && s.sim.dead)) {
+    beaten = !team.length;
+    if (beaten) say('doubt', 'Was there ever any doubt?');
+    else say('less', 'One less thief in my halls.');
+  }
+  alive = team.length;
   if (!team.length) return reset();
   watchPlayers(dt);
   if (w.mode === 'ready' && team.some((s) => distance(d, s.avatar) < d.r - 85)) {

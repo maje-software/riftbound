@@ -10,6 +10,7 @@ import {
   playSfx,
   setBloodVoiceSource,
 } from '../audio/audio.js';
+import { playBossVoice } from '../audio/bossVoices.js';
 import { clearInput } from '../core/actions.js';
 import { simEvents } from '../core/events.js';
 import { project, supportAt } from '../core/projection.js';
@@ -66,6 +67,7 @@ export function applyEvent(e) {
       break;
     case 'speech':
       showSpeech(e);
+      if (e.clip) playBossVoice(e.clip);
       break;
     case 'voiceStop':
       if (bloodVoiceSource) {

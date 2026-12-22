@@ -159,7 +159,7 @@ export function showSpeech(e) {
   line.firstChild.textContent = e.who || '';
   line.lastChild.textContent = e.text;
   line.classList.add('show');
-  lineLeft = 2.6 + e.text.length * 0.055;
+  lineLeft = e.clip ? 3 + e.text.length * 0.09 : 2.6 + e.text.length * 0.055; // a recorded line is spoken slowly
 }
 
 // Every frame, whether the game is paused or not.

@@ -3,7 +3,7 @@ import { canReach } from '../combat/altitude.js';
 import { groundWave, alreadyHit, hitOnce, spawnHazard } from '../combat/hazards.js';
 import { clearControls } from '../core/actions.js';
 import { BOSS_DAMAGE, BOSS_SHOT_SPEED, SOUTHLANDS, far, sporeBorder, whiteBorder, world } from '../core/constants.js';
-import { burst, gameSfx, setShake, shakeAtLeast, toast } from '../core/events.js';
+import { bossSay, burst, gameSfx, setShake, shakeAtLeast, toast } from '../core/events.js';
 import { clamp } from '../core/math.js';
 import { asNearest, forEachHittable, forEachParticipant, nearestAlive, partyScale } from '../core/party.js';
 import { simRng } from '../core/seed.js';
@@ -118,6 +118,12 @@ function voidProfile() {
       Math.max(1, maxHP / 100) * (1 + Math.min(0.4, (stats.defense || 0) * 0.008)) * (1 + Math.min(0.35, wins * 0.035)),
   };
 }
+// NULL's recorded lines (assets/voice/null-*.mp3): the many voices inside it.
+let spokeAt = -99; // state.time at its last line
+function say(clip, text) {
+  spokeAt = state.time;
+  bossSay('NULL', text, 'null-' + clip);
+}
 function voidDamage(dmg, label) {
   if (state.dead || player.inv > 0) return;
   dmg = Math.round(dmg * (voidEncounter.profile?.damageScale || 1));
@@ -224,6 +230,8 @@ export function updateVoidEncounter(dt) {
       setShake(30);
       gameSfx('roar');
       toast('NULL · EVOLUTION ' + (v.victories + 1));
+      if (v.victories % 2) say('fury', 'You bring fire into our house? Put it out! Put it out!');
+      else say('hunger', 'More! Bring us more of them! We are so hungry!');
     }
     return;
   }
@@ -233,6 +241,7 @@ export function updateVoidEncounter(dt) {
   if (player.x < whiteBorder - 60 || player.x > sporeBorder + 60) {
     resetVoidFight();
     toast('NULL WITHDRAWS INTO THE ALTAR');
+    say('plea', 'Do not leave us. Please. It is so cold where the light does not reach.');
     return;
   }
   const phase = e.hp / e.max <= 0.3 ? 3 : e.hp / e.max <= 0.65 ? 2 : 1;
@@ -243,6 +252,8 @@ export function updateVoidEncounter(dt) {
     v.nextHole = 0.175;
     gameSfx('roar');
     toast(phase === 2 ? 'NULL · EVENT HORIZON' : 'NULL · THE LAST SINGULARITY');
+    if (phase === 2) say('triumph', 'The night is ours! Every window, every door, every dream! Ours!');
+    else say('grief', 'We had names once. We had faces. Give them back! Give them back!');
   }
   if ((v.nextHole -= dt) <= 0) {
     v.nextHole = [0, 5.4, 4.3, 3.3][phase] / 2;
@@ -255,6 +266,7 @@ export function updateVoidEncounter(dt) {
       addVoidHole(p.x + Math.cos(a + 1.57) * 260, p.y + Math.sin(a + 1.57) * 260, 108);
     }
     gameSfx('warning');
+    if (state.time - spokeAt > 40) say('chase', 'Run! Run, little flame! We are right behind you!');
   }
   if ((v.nextPulse -= dt) <= 0) {
     v.nextPulse = [0, 6.2, 5.1, 4.2][phase] / 2;
@@ -329,12 +341,17 @@ export function finishVoid(e) {
   gameSfx('victory');
   v.profile = voidProfile();
   toast('NULL SHATTERED · EVOLUTION ' + (v.victories + 1) + ' · RETURNS IN 12s');
+  say('despair', 'No. Not the sunrise. Not again. Not again!');
 }
 
 export const voidFight = {
   id: 'void',
   busy: () => voidEncounter.state === 'summoning' || voidEncounter.state === 'fighting',
-  reset: () => (voidFight.busy() ? resetVoidFight() : resetVoidOrbit()),
+  reset() {
+    if (!voidFight.busy()) return resetVoidOrbit();
+    if (voidEncounter.state === 'fighting') say('glee', 'The last candle is dying. Oh, we have waited so long for this.');
+    resetVoidFight();
+  },
   update(dt) {
     if (!dungeon.active) asPlayer(nearestAlive(voidEncounter.entity || voidEncounter), () => updateVoidEncounter(dt));
   },

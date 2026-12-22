@@ -56,21 +56,25 @@ const living = () => mawParty().filter((s) => !s.sim.dead);
 const hit = (k) => k * (110 + 9.5 * maw.level); // before defense
 
 const LINES = {
-  enter: 'Come in, come in. You must be tired.',
+  enter: 'Ask your question, child. But ask it carefully... the wind is listening.',
   choir: 'Sing with us. You’ll like it here.',
-  hall: 'They were all so frightened when they came to me. They aren’t any more.',
-  wake: ['There you are.', 'I’ve been keeping a place for you.', 'Come here and let me help you.'],
-  phase2: 'Some of the people you’ve lost are in here with me. Shall I fetch them?',
-  phase3: 'That hurts. I forgive you, but please stop.',
-  phase4: 'Let me finish what I was saying.',
+  hall: 'Two doors stand before you. Behind one is everything you want. Behind the other... everything you need.',
+  wake: ['I see a thread of gold... running through a very dark cloth. That thread is you.'],
+  phase2: 'She is at peace. She asked me to tell you... the garden is in bloom.',
+  phase3: 'Do not test me, little king. I was old... when your crown was still in the ground.',
+  phase4: 'You already know the answer. You came here... hoping I would say something else.',
   swallow: ['Come in, all of you.', 'Hold still. It won’t take long.', 'Hush now.'],
-  brand: 'You. I’d like you next.',
-  wipe: 'There. That wasn’t so bad, was it?',
+  brand: 'A storm is coming from the east. It has a name... and it knows yours.',
+  wipe: 'Go now. The dawn is near... and it does not wait for anyone.',
   dead: 'It’s dark. Is somebody there? I was only hungry.',
 };
 // Spoken to everybody inside: subtitle and voice.
+// The recorded line for each of these (assets/voice/seraphel-*.mp3); the others are only read.
+const CLIPS = { enter: 'seek', hall: 'choice', wake: 'thread', phase2: 'grief', phase3: 'anger', phase4: 'truth', brand: 'storm', wipe: 'dawn' };
 function speak(text, who = 'SERAPHEL') {
-  for (const s of mawParty()) asPlayer(s, () => emit({ type: 'speech', text, who, voice: 'seraph' }));
+  const key = Object.keys(CLIPS).find((k) => [LINES[k]].flat().includes(text)),
+    clip = key && 'seraphel-' + CLIPS[key];
+  for (const s of mawParty()) asPlayer(s, () => emit({ type: 'speech', text, who, voice: 'seraph', clip }));
 }
 const tell = (text, sfx) => {
   for (const s of mawParty())
@@ -312,6 +316,7 @@ function wake() {
   maw.boss = foe('maw', A.x, A.y - 60, 78, hp, { name: 'Seraphel', everywhere: true, cool: 1.5, friend: true });
   maw.phase = 1;
   LINES.wake.forEach((text, i) => (maw['say' + i] = false));
+  named = false;
   tell('THE DOOR CLOSES BEHIND YOU', 'void');
 }
 function changePhase(n) {
@@ -333,7 +338,8 @@ function changePhase(n) {
   if (n === 2) echoesIn = 5;
   if (n === 4) maw.sentence = SENTENCE;
 }
-let swallowIn = 24,
+let named = false, // it has spoken to somebody it chose, once a fight
+  swallowIn = 24,
   echoesIn = 0,
   brandIn = 14,
   crossIn = 0;
@@ -534,6 +540,8 @@ function updateSeraphel(b, dt) {
     const s = random(party);
     maw.brand = { id: s.id, left: 4 };
     asPlayer(s, () => toast('YOU ARE CHOSEN · GET AWAY FROM FRIENDS AND PILLARS'));
+    if (!named) speak(LINES.brand);
+    named = true;
     brandIn = 19 - n * 2;
   }
   if (maw.brand && (maw.brand.left -= dt) <= 0) {

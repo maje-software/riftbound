@@ -169,8 +169,10 @@ export function update(dt) {
       continue;
     }
     if (en.kind === 'dogmonkey') {
-      if (en.hp > 0 && !everyoneDown())
-        asPlayer(en.pid !== undefined && !ownerOf(en).sim.dead ? ownerOf(en) : nearestAlive(en), () => updateDogmonkey(en, dt));
+      if (en.hp > 0 && !everyoneDown()) {
+        const target = en.pid !== undefined && ownerOf(en);
+        asPlayer(target && !target.sim.dead ? target : nearestAlive(en), () => updateDogmonkey(en, dt));
+      }
       continue;
     }
     asPlayer(nearestAlive(en), () => updateMob(en, dt));
@@ -182,16 +184,10 @@ export function update(dt) {
   if (everyoneDown()) return;
   for (const item of pickups) {
     const owner = item.pid !== undefined ? ownerOf(item) : nearestAlive(item);
-    if (owner.sim.dead) {
-      item.life -= dt;
-      item.bob = (item.bob || 0) + dt * 5;
-      continue;
-    }
-    asPlayer(owner, () => {
-      item.life -= dt;
-      item.bob = (item.bob || 0) + dt * 5;
-      attractLoot(item, dt);
-    });
+    // Personal drops keep their normal lifetime while their owner is down or disconnected.
+    item.life -= dt;
+    item.bob = (item.bob || 0) + dt * 5;
+    if (owner && !owner.sim.dead) asPlayer(owner, () => attractLoot(item, dt));
   }
   for (let i = pickups.length - 1; i >= 0; i--) if (pickups[i].life <= 0) pickups.splice(i, 1);
   followPlayer();

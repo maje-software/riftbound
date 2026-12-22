@@ -7,7 +7,7 @@ export const rimeRadius = (h) => 54 + (h.age - h.wait) * 275;
 import { groundWave, hitOnce, spawnHazard } from '../combat/hazards.js';
 import { BOSS_DAMAGE, MATRIARCH_DEN, PLAYER_WALK_SPEED } from '../core/constants.js';
 import { burst, gameSfx, shakeAtLeast, toast } from '../core/events.js';
-import { alivePlayers, forEachHittable, forEachParticipant, nearestAlive } from '../core/party.js';
+import { alivePlayers, forEachHittable, nearestAlive, participants } from '../core/party.js';
 import { simRng } from '../core/seed.js';
 import { asPlayer, player, slotById, state } from '../core/state.js';
 import { act, keepInArena, matriarchLeaves, walk } from './matriarch.js';
@@ -250,19 +250,23 @@ function challengeAgain() {
   else awaken(true);
 }
 function ancientKill(e) {
+  // A lingering hit can land during the three-second grace period after the last fighter falls.
+  const winners = participants(e);
+  if (!winners.length) return resetAncient();
   Object.assign(ancient, { state: 'quiet', body: null, cubs: [] });
   ancient.hazards.length = 0;
   matriarchLeaves();
-  forEachParticipant(e, () => {
-    bossRelic('matriarch', e);
-    gainXp(75);
-    grantCurrency('coin', 45);
-    grantCurrency('frostCrystal', 16);
-    const first = !progress().skyborne;
-    progress().skyborne = true;
-    burst(player.x, player.y, '#7fd0ff', 40);
-    toast(first ? 'BREATH OF THE ANCIENT ONE · WINGS UNLOCKED · SEE FLIGHT CONTROLS' : 'THE ANCIENT ONE RESTS');
-  });
+  for (const winner of winners)
+    asPlayer(winner, () => {
+      bossRelic('matriarch', e);
+      gainXp(75);
+      grantCurrency('coin', 45);
+      grantCurrency('frostCrystal', 16);
+      const first = !progress().skyborne;
+      progress().skyborne = true;
+      burst(player.x, player.y, '#7fd0ff', 40);
+      toast(first ? 'BREATH OF THE ANCIENT ONE · WINGS UNLOCKED · SEE FLIGHT CONTROLS' : 'THE ANCIENT ONE RESTS');
+    });
   burst(e.x, e.y, '#8fd8ff', 60);
   shakeAtLeast(26);
   gameSfx('victory');

@@ -99,7 +99,8 @@ export function updateZones(dt) {
   for (let i = stormZones.length - 1; i >= 0; i--) {
     const z = stormZones[i];
     z.age += dt;
-    asPlayer(ownerOf(z), () => ZONES[z.style]?.(z));
-    if (z.age >= z.duration) stormZones.splice(i, 1);
+    const owner = ownerOf(z);
+    if (owner) asPlayer(owner, () => ZONES[z.style]?.(z));
+    if (!owner || z.age >= z.duration) stormZones.splice(i, 1);
   }
 }

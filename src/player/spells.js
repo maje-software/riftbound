@@ -199,7 +199,11 @@ const SHOT_HEIGHT = 22;
 // kills, knockbacks and boss transitions can change targets within this tick.
 export function stepProjectiles(dt) {
   const volley = projectiles.length > 1 ? { targets: [], valid: false } : null;
-  for (const p of projectiles) asPlayer(ownerOf(p), () => updateProjectile(p, dt, volley));
+  for (const p of projectiles) {
+    const owner = ownerOf(p);
+    if (owner) asPlayer(owner, () => updateProjectile(p, dt, volley));
+    else p.life = 0;
+  }
 }
 function shotTargets(volley, x, y, endX, endY, radius) {
   if (!volley) return enemies;

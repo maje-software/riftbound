@@ -8,6 +8,7 @@ Run from the repository root after `npm ci`. Pick checks that exercise the chang
 | Startup and imports | `npm run test:structure` and `npm test -- smoke` |
 | Rendering | Inspect affected views, zoom and orientation. Check owner and observer for replicated actions. |
 | Simulation | Find the feature in [tests/run-all.mjs](tests/run-all.mjs). For broad changes, use `npm test -- replay`. |
+| Multiplayer rewards | `npm test -- "reward ownership"` covers guest disconnects, pickup expiry, reconnects, instance boundaries and the Ancient One retry. |
 | Persistence | `npm test -- "dungeon, saving"` or `npm test -- "returning guest"`. Include older records for migrations. |
 | Protocol | `node tests/delta.mjs` and `npm test -- "host + guest via relay"`. For session changes use `npm test -- "network: four players"`. |
 | Packaging | Build the affected output. Test portable play with just `dist/` and `play.cjs`. Open Solo independently with the server stopped. |

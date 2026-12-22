@@ -75,11 +75,16 @@ export function updateAfflictions(dt) {
     }
     const p = t.poison;
     if (!p) continue;
+    const owner = ownerOf(p);
+    if (!owner) {
+      t.poison = null;
+      continue;
+    }
     p.left -= dt;
     p.tick -= dt;
     if (p.tick <= 0) {
       p.tick += 1;
-      asPlayer(ownerOf(p), () => strike(t, p.dps * (1 + talentGives('poison') / 100), 2, 'dot'));
+      asPlayer(owner, () => strike(t, p.dps * (1 + talentGives('poison') / 100), 2, 'dot'));
     }
     if (p.left <= 0) t.poison = null;
   }

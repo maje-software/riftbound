@@ -2,6 +2,7 @@
 import { spaceDistance } from '../combat/altitude.js';
 import { PARTICIPANT_RANGE, pocketAt } from './constants.js';
 import { simRng } from './seed.js';
+import { NET } from './session.js';
 import { asPlayer, localSlot, slotById, slots } from './state.js';
 
 export function alivePlayers() {
@@ -48,10 +49,12 @@ export function pickAlive(filter = () => true) {
   const a = alivePlayers().filter(filter);
   return a.length <= 1 ? a[0] : a[Math.floor(simRng() * a.length)];
 }
-function participants(center) {
+export function participants(center) {
   const a = alivePlayers();
-  if (!center || a.length <= 1) return a;
-  return a.filter((s) => spaceDistance(s.avatar, center) < PARTICIPANT_RANGE);
+  // A lone survivor or a host whose guests left is still in a co-op world.
+  if (!center || (NET.role === 'solo' && slots.length === 1)) return a;
+  const room = pocketAt(center.x, center.y);
+  return a.filter(({ avatar }) => pocketAt(avatar.x, avatar.y) === room && spaceDistance(avatar, center) < PARTICIPANT_RANGE);
 }
 // Co-op scaling for boss and arena health: x1 solo, x1.75 for two players, x2.5 for three...
 export function partyScale(center) {
@@ -65,5 +68,6 @@ export function asNearest(fn) {
   return (e, dt) => asPlayer(nearestAlive(e), () => fn(e, dt));
 }
 export function ownerOf(o) {
-  return (o && o.pid !== undefined && slotById(o.pid)) || localSlot;
+  // Only untagged effects belong to the local player. An explicit owner can be offline.
+  return o?.pid === undefined ? localSlot : slotById(o.pid);
 }

@@ -1,6 +1,8 @@
 # Working on Riftbound
 
-For project decisions, benchmarks and open work, see [DEVELOPMENT_CONTEXT.md](DEVELOPMENT_CONTEXT.md). See [README.md](README.md) for setup and [TESTING.md](TESTING.md) for focused checks. Source paths below are relative to `src/`. Generate the module index with `npm run test:structure -- --list`.
+Start with [DEVELOPMENT_CONTEXT.md](DEVELOPMENT_CONTEXT.md) and follow only the links relevant to the task. Check for newer work from the other developer. When a material decision, measurement or open issue changes, update the relevant shared note within the authorised scope. Record evidence and status, retire stale claims and keep the index brief. Never publish private chat details or credentials.
+
+See [README.md](README.md) for setup and [TESTING.md](TESTING.md) for focused checks. Source paths below are relative to `src/`. Generate the module index with `npm run test:structure -- --list`.
 
 ## Architecture
 

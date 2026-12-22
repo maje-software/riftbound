@@ -1,0 +1,62 @@
+# Architecture, review findings and measurements
+
+[Development context](../DEVELOPMENT_CONTEXT.md) · [Implementation constraints](../AGENTS.md) · [Focused checks](../TESTING.md) · [Release procedure](../DEPLOY.md)
+
+## How a session works
+
+**Implemented.** Vite assembles plain JavaScript modules, Canvas art and a DOM interface. Edit source. Generated pages, portable releases and historical standalone builds can differ from the current game. Use [README](../README.md) to distinguish development, a built client, a portable LAN package, a solo export and the separate terrain lab.
+
+1. [Startup](../src/main.js) resolves a saved or host seed before map generation. [Join negotiation](../src/net/joinSeed.js) checks compatibility. Named generation streams, simulation randomness and cosmetic randomness serve different purposes. A changed draw order must never advance gameplay RNG. Preserve stable IDs and the order of possible targets or a replay may choose a different first hit.
+2. [Loop](../src/core/loop.js) drives [updates](../src/core/update.js) at 60 Hz. Route actions into simulation and output through [events](../src/core/events.js) and [presentation](../src/ui/applyEvents.js). Defer cross-module reads until setup. Restore temporary render interpolation even if drawing throws.
+3. [State](../src/core/state.js) exposes mutable bindings to the current slot. `asPlayer` restores them synchronously. An awaited continuation can see another character. Carry the slot or owner ID on casts, delayed hits, summons, rewards and private UI. Resolve living participants within their instance via [party helpers](../src/core/party.js). [Fresh progress](../src/core/progress.js) now avoids a direct dependency on player progression.
+4. [Map constants](../src/core/constants.js) include historical scale transforms and bounds. Use `OVERWORLD_WIDTH` for surface boundaries, `pocketAt` for instances and [chartAt](../src/core/scout.js) for map context. Sky and deep layers offset Y by 60,000 and 120,000 respectively. Those offsets are separate from physical Z. A shared room can contain separate interiors. [Fight rules](../src/encounters/rules.js) still coordinate one major encounter at a time. Pair [fight registration](../src/encounters/fights.js) with [art registration](../src/render/encounterArt.js). Include start, late join, death, wipe, exit and reward ownership in the design.
+
+## Network and persistence contracts
+
+- **Trusted co-op.** The host browser owns the world, melee, HP, loot and progression. Guests predict movement and report dodgeable hits. Register warnings through `spawnHazard` and [replication](../src/net/replication.js). Each peer checks eligible local targets with `forEachHittable`. Use `hurtPlayer`. Preserve shared allegiance and no friendly fire.
+- **Replication.** The snapshot target is 20 Hz. Read [host](../src/net/host.js) and [guest](../src/net/guest.js) together. Public inputs can be shared. Visibility, acknowledgements, full resync, delta history and private inventories remain receiver-specific. Mark inventory dirty. Increment `avatar.tp` on host teleports. Bump `worldRevision()` for incompatible world or protocol changes.
+- **Recovery.** A [room seat](../src/net/seat.js) reconnects within a session. Returning visitor identity survives room changes through the host browser. Disconnect saves the visitor, releases encoder caches and bounds the host's away map to 32 entries. [Relay](../server/relay.js) host grace is separate. Rooms are in memory in one process. A restart loses rooms. Adding independent replicas without routing can send two players with the same code to different worlds.
+- **Save safety.** [Version 1 archive](../src/save/archive.js), [campaign](../src/save/campaign.js) and [visitors](../src/save/visitors.js) share [hero restoration](../src/save/hero.js). Preserve old IDs, explicit empty gear slots, XP and talent migrations, Lightwarden replacement, Ranger repair, recovery and stale-write protection. World chest claims belong to the host. Saves depend on browser profile and origin. Continue at a safe checkpoint. A guest's Export Solo Copy is a separate playable backup. Export before changing sites or builds.
+
+## 22 December review and outcomes
+
+The earlier review rated the small-party game 6.5/10 overall. It covered the file inventory and selected runtime paths in depth. Its measurements and judgements preceded subsequent fixes.
+
+| Earlier finding | Evidence and current disposition |
+| --- | --- |
+| Divergent replay baselines and publication without gating | Both starting and cleanup runs diverged at 15 s solo and 35 s co-op. The two full solo runs matched each other at all 83 checkpoints. `37dd016` refreshed the pre-change expectations. [Pages checks](../.github/workflows/deploy-pages.yml) now gate the build on structure, deltas, replays and a real relay session. For new drift reproduce against a clean starting revision before considering fixture changes. |
+| Deleted fields survived merge | A landing could leave `jumpZ = 122` on the receiver. The encoding defect was reproduced. The visible deck-jump symptom was inferred. `37dd016` added [removals](../src/net/sync.js) and [delta coverage](../tests/delta.mjs). Track deletions on complete records only. An omitted field in a partial update may still be valid. |
+| Guest restore differed and disconnected seats grew | `37dd016` unified hero migrations and bounded away slots. The risk to older ranks was identified in code. No specific player loss was confirmed. LAN serving now streams files and the relay has a separate lockfile. |
+| Excess work across frames, shots and receivers | `a5db4c9` indexed stationary trees, supplies and chests, shared visibility and public snapshot work, and reused [projectile candidates](../src/player/spells.js) until impact. A hit can change the next candidate set. This also removed the direct state/progress import cycle. |
+| Wide views and startup | `5455bac` batched shore paths and culled banks. `1bc4cc9` split fine terrain into row bands across up to six workers, with one for corrupted terrain. `22c4728` waits on [groundReady](../src/render/ground.js) because fast starts exposed a coarse-to-fine snap. The wait races a 15-second timeout. Worker failure can leave a preview. Check a quick start with normal terrain and a constrained browser when changing this path. |
+
+## Performance evidence and limits
+
+**Historical whole frames.** [Living World](../LIVING-WORLD.md) compared headless Chromium at 1280×720, full terrain, seed `12345`, six warm-up frames and 24 samples with synchronous readback per run. Two run medians were averaged. Caching the coast reduced 55.0 ms to 46.9 ms, with one run's p90 still 82.6 ms. The capital rose from 38.7 to 40.3 ms versus Crossroads. Measure settlement, travel and combat costs separately. The [historical harness](../tests/living-bench.mjs) predates current character and region changes.
+
+**Historical projectile microbenchmark.** Local headless Chromium, seed `12345`, Ranger at spawn, 2,603 enemies. Median of seven samples. Each sample covered 60 projectile updates at 1/60 s with shots reset to the same open-space position every step. Values are total milliseconds per sample.
+
+| Workload | `37dd016` | `a5db4c9` |
+| --- | ---: | ---: |
+| One projectile | 10.3 | 5.0 |
+| Twelve projectiles | 116.8 | 3.4 |
+
+The temporary harness measured collision work away from impacts. Do not extrapolate FPS, linear scaling or sustained hit cost. The earlier handoff recorded three pixel-identical seeded views, solo and co-op replays, four-player reconnects and bridge combat passing at `a5db4c9`. Software WebGL drew 16,001 quads across a batch boundary. These results predate the shore and ground revisions.
+
+**Separate renderer study.** Historical `Riftbound-FPS.csv` and `Riftbound-Renderer-Test.html` compared a synthetic scene in headless Chromium 131 with SwiftShader at 960×540. The harness excluded production procedural game logic, AI and networking. Each cell shows FPS from run 1 / run 2, with order reversed. These external study files are not runtime dependencies.
+
+| Actors | Live Canvas | Cached Canvas | Cached PixiJS |
+| ---: | ---: | ---: | ---: |
+| 4 | 9.988 / 8.324 | 47.327 / 44.778 | 51.498 / 4.679 |
+| 40 | 4.089 / 3.797 | 2.249 / 14.522 | 19.109 / 2.438 |
+| 120 | 2.138 / 1.973 | 2.007 / 31.080 | 2.775 / 18.667 |
+
+The reversal changes the apparent winner. No reliable hardware ranking follows. **Canvas 2D remains the default.** The game's own [debug experiments](../src/debug/experiments.js) are distinct from PixiJS. `262e6f6` introduced [ground mesh draping](../src/render/drapeGl.js) via `debug.gldrape`. `26dc184` introduced [batched sprite quads](../src/render/spriteGl.js) via `debug.glsprites`. Preserve depth interleaving, shadows and Canvas fallback. A successful batch test establishes correctness at that boundary only.
+
+## Scaling work still open
+
+**Verified limits.** Update still visits the enemy list before skipping distant idle AI. [Frame visibility](../src/render/frameEnemies.js) starts with a full pass and shares horizontal filtering across bodies, shadows and pointer targets. A projected high ridge makes a naive world-Y cutoff unsafe. [Stationary index](../src/world/siteIndex.js) uses 512-unit cells, returns source order and rebuilds on length changes. Moving actors and same-length replacements need explicit invalidation or another design.
+
+**Proposed measurement.** Use `debug.fps` and `debug.laps` to isolate startup, simulation, drawing and network cost. Compare identical routes and seeds in a settlement, dense fight, high ridge, wide zoom and split party as relevant. Record revision, hardware, browser, resolution, device scale, zoom, actor count, roles, warm-up and median/p95 frame time. Check visual parity before changing defaults. If scans dominate, prototype moving cells while preserving iteration, bosses, offscreen timers, respawns and replay determinism.
+
+**Longer term.** Pass explicit owners into new code and migrate risky reward paths incrementally. Parallel raid groups would need independent fight state, participants, hazards, rewards and resets. Public persistent play would require a decision on authoritative simulation, validation, durable storage and room routing. The present design supports richer small-party content. Neither larger architecture has been approved.

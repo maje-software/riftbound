@@ -2,11 +2,10 @@
 import { terrainZ } from '../world/elevation.js';
 import { abyssal } from '../render/abyssal.js';
 import { clamp } from '../core/math.js';
-import { state } from '../core/state.js';
+import { state, player } from '../core/state.js';
 import { ritual } from './ritual.js';
 import { H, W, ctx } from '../render/canvas.js';
 import { sealSite } from '../world/map.js';
-import { player } from '../core/state.js';
 
 export function drawRitualGround() {
   if (ritual.state === 'hunting' && Math.hypot(player.x - sealSite.x, player.y - sealSite.y) < 1800) {

@@ -1,7 +1,7 @@
 // Entry point: builds the world in order, then starts the loop.
 import { setupVisitors } from './save/visitors.js';
 import { setupBreakables } from './world/breakables.js';
-import { setupReach } from './enemies/rares.js';
+import { setupReach, setupElites } from './enemies/rares.js';
 import { setupPasses } from './world/passes.js';
 import { setupLandscape } from './render/landscape.js';
 import { setupAudio } from './audio/audio.js';
@@ -24,7 +24,6 @@ import { setupFrontierDraw } from './encounters/frontier.draw.js';
 import { setupNullDraw } from './encounters/null.draw.js';
 import { setupWar } from './encounters/war.js';
 import { setupDogmonkeys } from './enemies/dogmonkeys.js';
-import { setupElites } from './enemies/rares.js';
 import { setupShop } from './items/shop.js';
 import { netStart } from './net/replication.js';
 import { setupProgress } from './player/progress.js';
@@ -38,7 +37,7 @@ import { setupEmberwatchLooks } from './render/emberwatch.js';
 import { setupHomelands } from './world/homelands.js';
 import { setupSouthlands } from './world/southlands.js';
 import { setupHomelandLooks } from './render/homelands.js';
-import { restoreSavedCampaign, setupCampaign } from './save/campaign.js';
+import { resumeSeed, restoreSavedCampaign, setupCampaign } from './save/campaign.js';
 import { setupControls } from './ui/controls.js';
 import { setupDialogue } from './ui/dialogue.js';
 import { setupFrontierPanel } from './ui/frontierPanel.js';
@@ -82,7 +81,7 @@ if (new URLSearchParams(location.search).has('mp')) loading.querySelector('stron
 await askHostForSeed();
 await buildStage('Charting the coast', 0.12);
 setupCanvas();
-setupSeed();
+setupSeed(resumeSeed());
 setupDungeonDraw();
 setupPanels();
 

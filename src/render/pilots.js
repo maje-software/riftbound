@@ -10,7 +10,6 @@ import { oval as o, shape as p, line as l } from './horses.js';
 import { glow, plaque } from './landscape.js';
 const wood = '#894432',
   copper = '#cd7039',
-  pine = '#1c363d',
   brass = '#f5b857',
   slate = '#3b4159',
   silver = '#a9cdd2',

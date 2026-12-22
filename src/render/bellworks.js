@@ -1,5 +1,5 @@
 // Underground landmarks and the playable carillon. All motion is derived from game time.
-import { state, player } from '../core/state.js';
+import { state } from '../core/state.js';
 import { prettyKey } from '../ui/bindings.js';
 import { progress } from '../player/progress.js';
 import { hash2 } from '../core/math.js';

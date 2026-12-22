@@ -14,13 +14,19 @@ export function compact(v) {
   return o;
 }
 
+export function applyRemovals(target, patch) {
+  if (!patch?.$unset) return;
+  for (const key of patch.$unset) delete target[key];
+  delete patch.$unset;
+}
+
 // Per-receiver memory of what was sent: diff() returns only the fields that changed since the last call
 // for the same key (null when nothing changed). One encoder per receiving player.
 export class DeltaEncoder {
   constructor() {
     this.last = new Map();
   }
-  diff(key, obj) {
+  diff(key, obj, complete = false) {
     let prev = this.last.get(key);
     if (!prev) {
       prev = new Map();
@@ -32,6 +38,14 @@ export class DeltaEncoder {
       if (prev.get(k) !== j) {
         prev.set(k, j);
         (out ??= {})[k] = obj[k];
+      }
+    }
+    // Only complete records imply deletion. Private inventory patches deliberately omit unchanged fields.
+    if (complete) {
+      for (const k of prev.keys()) {
+        if (Object.hasOwn(obj, k) && obj[k] !== undefined) continue;
+        prev.delete(k);
+        ((out ??= {}).$unset ??= []).push(k);
       }
     }
     return out;

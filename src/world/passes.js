@@ -18,11 +18,10 @@ import { CITY, landClear, roads } from './city.js';
 import { strongholds } from './strongholds.js';
 import { BANNERS, HOLD_R } from './front.js';
 import { bridges } from './rivers.js';
-import { arena, respawnPoint, cows, traders, npcs, enemies, trees } from './map.js';
+import { arena, respawnPoint, cows, traders, npcs, enemies, trees, startingBloodAltar, sealSite, mountainSolids } from './map.js';
 import { atSea, buildRelief, belfryGate, districts, onPeak, planFaces } from './relief.js';
 import { warrenGate } from './warren.js';
 import { enableBorders } from './regions.js';
-import { startingBloodAltar, sealSite, mountainSolids } from './map.js';
 import { hatch } from './works.js';
 // Moves something that ended up in the sea toward the middle of the continent until it stands on dry land.
 function ashore(o, r) {

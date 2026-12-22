@@ -5,7 +5,7 @@ import { state } from '../core/state.js';
 import { terrainZ } from '../world/elevation.js';
 import { wayhouseList } from '../world/wayhouses.js';
 import { ctx as g, cam } from '../render/canvas.js';
-import { art, at, circle, plate, line, box, fade, view, tau, sat } from '../render/battlePaint.js';
+import { art, at, circle, plate, line, view, tau, sat } from '../render/battlePaint.js';
 import { drawCombat, drawParty } from '../render/actors.js';
 import { wayhouseFloor, outsideMouth, outsideLantern } from '../render/wayhouseArt.js';
 import { runMarks, excursion } from './refuges.js';

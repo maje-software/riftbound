@@ -9,7 +9,6 @@ const rand = (n) => {
 };
 const ivory = '#ffebaf',
   brass = '#c9884b',
-  teal = '#7af7f3',
   fern = '#9ffeab';
 
 function rock(x, y, k, j) {

@@ -7,7 +7,7 @@ import { heightOf } from '../combat/altitude.js';
 import { projectLandscape } from '../render/hills.js';
 import { sanctuaryFloor, sanctuarySpires } from './sanctum.draw.js';
 import { ink, tau, place, pair, shape as p, plate, trace, rim, lens, light } from './ornament.draw.js';
-import { MAW_GATE, pocketAt } from '../core/constants.js';
+import { MAW_GATE } from '../core/constants.js';
 import { player, slots, state } from '../core/state.js';
 import { hiddenBehind, maw } from './maw.js';
 import { drawCombat, drawParty } from '../render/actors.js';
@@ -417,8 +417,7 @@ function bar(e, up, w, color) {
 const bronze = '#995037',
   gold = '#ffbd53',
   bone = '#fff4bb',
-  rose = '#ff7ca8',
-  water = '#a5ffff';
+  rose = '#ff7ca8';
 function sealKeeper(e, t) {
   const v = e.variant,
     q = MAW_CHAPELS[v],
@@ -645,4 +644,3 @@ function drawSeraphel(e) {
     ctx.restore();
   }
 }
-export const insideMaw = () => pocketAt(player.x, player.y) === 'maw';

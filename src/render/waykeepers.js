@@ -1,6 +1,6 @@
 // Articulated expedition keepers. The captain rides his own wake and the Hart tucks its legs for a vault.
 import { ctx as g } from './canvas.js';
-import { art, at, box, circle, dusk, fade, line, shine, sat, tau } from './battlePaint.js';
+import { art, at, circle, dusk, fade, line, shine, sat, tau } from './battlePaint.js';
 const { sin, cos, PI } = Math;
 const sun = '#ffe6a0',
   brass = '#bc7c45',

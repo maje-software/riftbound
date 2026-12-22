@@ -1,7 +1,6 @@
 // Six independently posed fighters for the Black Court. Each rig uses its own stance, silhouette and cast animation.
 import { ctx as g } from '../render/canvas.js';
 import { glow, shade } from '../render/landscape.js';
-import { state } from '../core/state.js';
 import { arenaTypes, KNIGHT } from './nightTrial.js';
 
 const ink = '#100f21',

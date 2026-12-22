@@ -1,10 +1,10 @@
 // The quest engine: who is on which task, what counts for it, things to pick up, foes to call, rewards.
-import { grantPattern } from '../items/gear.js';
+import { grantPattern, addRelic } from '../items/gear.js';
 import { closeEnough } from '../combat/altitude.js';
 import { pocketAt } from '../core/constants.js';
 import { CROSSROADS } from './book/crossroads.js';
 import { LETTERS } from './book/vesperra.js';
-import { goldPrice } from '../items/loot.js';
+import { goldPrice, grantCurrency } from '../items/loot.js';
 // The tasks themselves are only data, in quests/book/. One task:
 //   { id, title, giver (a person's id), side?, chapter?, prologue?, level?, needs? [ids], intro [pages], steps, outro [pages], reward }
 //   prologue: a starting area's tasks; YOUR PURPOSE shows them before the choice of a side, those of one's own homeland.
@@ -21,8 +21,6 @@ import { alivePlayers } from '../core/party.js';
 import { asPlayer, player } from '../core/state.js';
 import { makeElite } from '../enemies/elites.js';
 import { ROSTER } from '../enemies/roster.js';
-import { addRelic } from '../items/gear.js';
-import { grantCurrency } from '../items/loot.js';
 import { addDevotion, pleases } from '../player/faith.js';
 import { learnMount } from '../player/mounts.js';
 import { gainXp, progress } from '../player/progress.js';

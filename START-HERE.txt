@@ -1,5 +1,4 @@
 RIFTBOUND
-HERALDRY
 
 Extract the entire ZIP before playing. Use the same build for every player.
 For local games, start Play-Riftbound.cmd or run node play.cjs. Details below.
@@ -14,7 +13,7 @@ FRONTIER CAMPS
 Look for tents and forts just off the roads. A single hit can draw the whole
 pack. Watch the flank for a bowman. When the last defender falls, the flag
 comes down and the fire dies. Roughly one in four sites has a chest in its
-yard. Everyone can claim it once. Defenders return after about 100 seconds.
+yard. Each chest is claimed once per world. The opener receives its rewards.
 
 Open the atlas with M to find explored camps. The Underroads and Skyreach
 have their own charts. When you enter a zone, the name and time stay up for
@@ -59,7 +58,7 @@ minimap gives your height in metres when no map pin is active.
 SOLO
 
 Choose Solo in the game served by the included launcher. If you have the separate
-Riftbound-Heraldry.html download, you can open it directly in a desktop browser
+Riftbound-Living-World-Solo.html download, you can open it directly in a desktop browser
 without an internet connection or Node.js.
 
 CO-OP WITH UP TO FOUR PLAYERS

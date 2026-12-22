@@ -12,7 +12,7 @@ const SONGS = {
   pale: 'bg_snowfall.mp3',
   spore: 'bg_rain_library.mp3',
   glass: 'the_endless_stair.mp3',
-  cinder: 'bg_tavern.mp3', // calm; ogres_gate.mp3 was far too lively to walk to
+  cinder: 'bg_tavern.mp3',
   march: 'the_last_wall.mp3',
   salt: 'lullaby_lighthouse_keeper.mp3',
   fen: 'bg_old_map.mp3',

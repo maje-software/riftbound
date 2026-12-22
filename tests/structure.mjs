@@ -1,5 +1,6 @@
-// Keeps the code easy to navigate (no browser needed): AGENTS.md lists every module, files stay small, and game
-// logic stays independent of the page. The rules are explained in AGENTS.md.
+// Check module reachability and presentation boundaries without starting the game.
+import { parseSync } from 'vite';
+import { posix as path } from 'node:path';
 import fs from 'node:fs';
 
 const MAX_LINES = 900;
@@ -7,10 +8,26 @@ const LOGIC = /^(core|world|player|items|combat|enemies|encounters|quests)\//;
 const files = fs.readdirSync('src', { recursive: true }).map(f => f.replace(/\\/g, '/')).filter(f => f.endsWith('.js'));
 const guide = fs.readFileSync('AGENTS.md', 'utf8');
 const problems = [];
+const graph = new Map();
 
 for (const f of files) {
   const text = fs.readFileSync('src/' + f, 'utf8'), lines = text.split('\n').length;
-  if (!guide.includes('`' + f + '`')) problems.push(`${f}: not listed in AGENTS.md`);
+  if (process.argv.includes('--list')) console.log(f, text.split('\n',1)[0].slice(2).trim());
+  const { module: mod, errors } = parseSync(f, text);
+  for (const error of errors) problems.push(f + ' ' + error.message);
+  const requests = [
+    ...mod.staticImports.map(i => i.moduleRequest.value),
+    ...mod.staticExports.flatMap(e => e.entries.map(i => i.moduleRequest?.value)),
+    ...mod.dynamicImports.map(({ moduleRequest: {start, end} }) => text.slice(start, end).match(/^(['"`])([^'"`]+)\1$/)?.[2]),
+  ];
+  const deps = new Set();
+  for (const request of requests) {
+    if (!request?.startsWith('.') && !request?.startsWith('/src/')) continue;
+    const name = request.split(/[?#]/)[0];
+    const target = name.startsWith('/src/') ? name.slice(5) : path.join(path.dirname(f), name);
+    if (target.endsWith('.js')) deps.add(target);
+  }
+  graph.set(f, deps);
   if (!text.startsWith('//')) problems.push(`${f}: should start with a one-line comment saying what it is for`);
   if (lines > MAX_LINES) problems.push(`${f}: ${lines} lines (max ${MAX_LINES}): split it`);
   // In Firefox a canvas of one's own takes one of the 200 places on the graphics card (see render/canvas.js).
@@ -20,9 +37,17 @@ for (const f of files) {
   const code = text.replace(/^\s*\/\/.*$/gm, '');
   const page = code.match(/\b(document|localStorage|ctx)\b/);
   if (page) problems.push(`${f}: game logic uses "${page[0]}" (use core/events.js instead)`);
-  for (const [, from] of code.matchAll(/from '([^']+)'/g))
-    if (/\/(ui|audio|render)\//.test(from) && !from.endsWith('render/canvas.js')) problems.push(`${f}: game logic imports ${from}`);
+  for (const target of deps)
+    if (/^(ui|audio|render)\//.test(target) && target !== 'render/canvas.js') problems.push(`${f}: game logic imports ${target}`);
 }
+const reachable = new Set(['main.js']);
+for (const f of reachable) {
+  for (const dep of graph.get(f) || []) {
+    if (!graph.has(dep)) problems.push(`${f}: missing module ${dep}`);
+    reachable.add(dep);
+  }
+}
+for (const f of files) if (!reachable.has(f)) problems.push(`${f}: unreachable from src/main.js`);
 for (const [, f] of guide.matchAll(/`((?:core|world|player|items|combat|enemies|encounters|quests|render|ui|audio|save|net|debug)\/[\w./]+\.js)`/g))
   if (!files.includes(f)) problems.push(`AGENTS.md mentions ${f}, which does not exist`);
 

@@ -1,7 +1,7 @@
 // XP, levels, talents, stats, quests and per-player progress.
 import { loadShot } from '../items/loadout.js';
 import { orders, pieceCount, attunements } from '../items/regalia.js';
-import { specOf, talentPause } from './talents.js';
+import { specOf, talentPause, applyTalents, cooldownFactor, talentGives } from './talents.js';
 import { ROSTER } from '../enemies/roster.js';
 import { attributes } from '../items/attributes.js';
 import { clearControls } from '../core/actions.js';
@@ -14,7 +14,6 @@ import { discovered } from '../world/discoveries.js';
 import { regionAt, regions } from '../world/regions.js';
 import { faithGives, pleases } from './faith.js';
 import { classOf, raceOf } from './origins.js';
-import { applyTalents, cooldownFactor, talentGives } from './talents.js';
 
 export const UNBURNT = 'Vestments of the Unburnt';
 export const setPieces = (name, items = gear) => Object.values(items).filter((i) => i?.set === name).length;

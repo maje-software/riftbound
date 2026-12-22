@@ -10,7 +10,6 @@ import {
   keepTree,
   plainsBorder,
   southBorder,
-  world,
 } from '../core/constants.js';
 import { rockRng, treeRng } from '../core/seed.js';
 import { player } from '../core/state.js';

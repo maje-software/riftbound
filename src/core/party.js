@@ -14,10 +14,6 @@ export function hittablePlayers() {
 export function forEachHittable(fn) {
   for (const s of hittablePlayers()) asPlayer(s, fn);
 }
-// Runs fn as every living player in turn (area hazards: each player checks whether it was hit).
-function forEachAlive(fn) {
-  for (const s of alivePlayers()) asPlayer(s, fn);
-}
 export function everyoneDown() {
   return slots.every((s) => s.sim.dead);
 }

@@ -29,14 +29,13 @@ import { updateBladeContact } from '../player/combat.js';
 import { respawnPlayer, updateDowned } from '../player/death.js';
 import { updateMinions } from '../player/minions.js';
 import { afterMove, tickPlayerTimers, updateLocalPlayer } from '../player/movement.js';
-import { discoverRegion } from '../player/progress.js';
+import { discoverRegion, frontQuests, progress, milestoneXP } from '../player/progress.js';
 import { updateProjectile } from '../player/spells.js';
 import { updateAfflictions } from '../player/strike.js';
 import { updateZones } from '../player/zones.js';
 import { inCity } from '../world/city.js';
 import { onGround } from '../world/layers.js';
 import { cows, enemies } from '../world/map.js';
-import { frontQuests, progress, milestoneXP } from '../player/progress.js';
 import { frontAction } from '../items/forge.js';
 import { toast } from './events.js';
 

@@ -1,10 +1,9 @@
 // The Ancient One: drawing of the Matriarch's death scene, the spirit bear and its attacks.
 import { spectral } from '../render/regalia.js';
-import { RIME_HALF, rimeRadius } from './ancient.js';
+import { RIME_HALF, rimeRadius, CHAIN, HOWL, PHANTOM, SCENE, SHARD_R, SHARD_SPEED, ancient, runAlong } from './ancient.js';
 import { MATRIARCH_DEN } from '../core/constants.js';
 import { clamp, hash2 } from '../core/math.js';
 import { slotById, state } from '../core/state.js';
-import { CHAIN, HOWL, PHANTOM, SCENE, SHARD_R, SHARD_SPEED, ancient, runAlong } from './ancient.js';
 import { LOOKS, drawBear } from './matriarch.draw.js';
 import { H, W, cam, ctx } from '../render/canvas.js';
 import { oval } from '../render/horses.js';

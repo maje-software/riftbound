@@ -3,7 +3,6 @@ import { ctx as g } from './canvas.js';
 import { state } from '../core/state.js';
 import { art, circle, line, shine } from './battlePaint.js';
 const { sin, cos, PI, abs, min, max, sqrt } = Math;
-const tau = PI * 2;
 function clinker(x, y, scale, roll) {
   g.save();
   g.translate(x, y);

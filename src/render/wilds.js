@@ -9,7 +9,7 @@ import { world, OVERWORLD_WIDTH as width } from '../core/constants.js';
 import { hash2 } from '../core/math.js';
 import { drawShore, seaChart } from './tidewater.js';
 import { peakRuns, districts, districtAt } from '../world/relief.js';
-import { state, player } from '../core/state.js';
+import { state } from '../core/state.js';
 import { frontSettings } from '../ui/frontierPanel.js';
 import { glow } from './landscape.js';
 import { depthSource } from './depth.js';

@@ -1,6 +1,6 @@
 // The new city blocks have their own silhouettes, stonework and moving crowns. Each roof is anchored to one terrain sample.
 import { ctx, cam, W, H, stillCanvas } from './canvas.js';
-import { CITY, buildings } from '../world/city.js';
+import { buildings } from '../world/city.js';
 import { strongholds } from '../world/strongholds.js';
 import { terrainZ } from '../world/elevation.js';
 import { hash2 } from '../core/math.js';

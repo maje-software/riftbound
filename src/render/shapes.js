@@ -1,8 +1,7 @@
 // How the warning shapes on the ground look: they fill up, then flash. What they do: combat/shapes.js.
 import { beam, front, shapeSchool } from './spellfront.js';
-import { incomingShape } from '../combat/shapes.js';
+import { incomingShape, beamAngle, shapes, waveRadius } from '../combat/shapes.js';
 import { player, state } from '../core/state.js';
-import { beamAngle, shapes, waveRadius } from '../combat/shapes.js';
 import { terrainZ } from '../world/elevation.js';
 import { ctx } from './canvas.js';
 

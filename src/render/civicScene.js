@@ -3,7 +3,7 @@ import { war } from '../encounters/war.js';
 import { seal } from './heraldry.js';
 import { cameraImpact, shake } from './effects.js';
 import { pocketAt } from '../core/constants.js';
-import { player, slots, state } from '../core/state.js';
+import { slots, state } from '../core/state.js';
 import { courtSide } from '../world/states.js';
 import { palaces } from '../world/palaces.js';
 import { ctx, cam, W, H } from './canvas.js';

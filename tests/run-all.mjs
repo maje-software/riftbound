@@ -14,6 +14,7 @@ const freePort = () => new Promise(r => { const s = net.createServer().listen(0,
 const RELAY_PORT = await freePort(), relayArgs = ['--relay', `ws://localhost:${RELAY_PORT}`];
 // Slowest first, so the last suite to start is a short one.
 const suites = [
+  ['network delta resets and protocol limits', 'tests/delta.mjs'],
   ['Blackwake court, coronation and lethal edges','tests/hemon.mjs'],
   ['Ranger arsenal and paired jewellery', 'tests/quiver.mjs'],
   ['Blood King level 60 trial', 'tests/hemon-play.mjs'],
@@ -180,17 +181,14 @@ function run([name, file, extra = []]) {
     let out = '';
     const p = spawn(process.execPath, [file, url, ...extra]);
     for (const s of [p.stdout, p.stderr]) s.on('data', d => { out += d; });
-    p.on('exit', code => {
+    p.on('close', code => {
       console.log(`${code === 0 ? 'ok    ' : 'FAILED'} ${seconds(start).padStart(7)}  ${name}`);
       if (code !== 0) failed.push([name, out]);
       resolve();
     });
   });
 }
-// The network suites run once all the others are done. Each puts two to four whole games in browsers at once, and two of
-// them side by side (six game pages) put GitHub's 4-core machine so far behind that their timing checks failed: there,
-// and on any machine with fewer than 12 threads, they run one after another. A larger machine runs two at a time. Before
-// Emberfall, running the 18 network suites sequentially took 8.7 minutes of a 13.8 minute run across 87 suites.
+// Limit concurrent multi-browser suites on smaller machines.
 const online = ([name, , args]) => name.startsWith('network:') || args?.includes('--relay');
 const netJobs = Math.max(1, Number(process.env.TEST_NET_JOBS) || (os.cpus().length >= 12 ? 2 : 1));
 const pool = (list, width) => {

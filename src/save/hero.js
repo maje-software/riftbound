@@ -1,7 +1,8 @@
 // Permanent hero fields and safe entrances shared by campaign exports and hosted guest records.
 import { worldSeed } from '../core/seed.js';
 import { bag, gear, curSlot, lootState, player, skills, state } from '../core/state.js';
-import { progress } from '../player/progress.js';
+import { classOf } from '../player/origins.js';
+import { progress, xpToNext } from '../player/progress.js';
 import { returnStone } from '../player/death.js';
 import { startAtHomeland, homeCamp } from '../world/homelands.js';
 import { waypoints } from '../world/waypoints.js';
@@ -72,4 +73,50 @@ export function heroData() {
     chestLayout: 'covenant',
     chests: chests.filter((c) => chestOpened(c)).map((c) => c.legacyId),
   };
+}
+
+// Upgrade decoded hero data before either restore path applies talents.
+export function migrateHero(d) {
+  const player = d.avatar;
+  // Old saves used a flatter XP curve: keep the level, measure the next one by today's curve.
+  player.xp = Math.floor((player.xp * xpToNext(player.level)) / Math.max(1, player.nextXp));
+  player.nextXp = xpToNext(player.level);
+  player.xp = Math.min(player.xp, player.nextXp - 1);
+  player.hp = player.max;
+  if (player.classId === 'lightwarden') {
+    player.classId = 'hemomancer';
+    player.talentRanks = {};
+    player.max = Math.max(1, player.max - 10);
+    player.hp = player.max;
+    player.shotDamage = Math.max(1, player.shotDamage - 2);
+    for (const gearItem of [...d.bag, d.gear.mainhand])
+      if (gearItem?.id === 'gear_origin_lightwarden')
+        Object.assign(gearItem, {
+          id: 'gear_origin_hemomancer',
+          name: 'Ruby Vesper',
+          weapon: 'chalice',
+          description: classOf(player).desc,
+          icon: '♦',
+        });
+  }
+  const renamed = {
+    'shadowstalker.subtlety.shadowstep-range': 'death-mark-range',
+    'shadowstalker.subtlety.ice-trail': 'smoke-shroud',
+    'shadowstalker.duelist.second-stride': 'relentless',
+    'necromancer.legion.ice-trail': 'grave-knell',
+    'necromancer.blood.far-walk': 'long-reach',
+    'necromancer.blood.ghost-step': 'grave-chill',
+    'necromancer.blood.second-stride': 'restless-spirits',
+    'ranger.survival.roll-with-it': 'wider-net',
+    'ranger.survival.sharp-tumble': 'sharp-barbs',
+    'ranger.survival.second-stride': 'quick-draw',
+  };
+  for (const [old, name] of Object.entries(renamed))
+    if (player.talentRanks?.[old]) {
+      const id = old.slice(0, old.lastIndexOf('.') + 1) + name;
+      player.talentRanks[id] ??= player.talentRanks[old];
+      delete player.talentRanks[old];
+    }
+  d.bag = d.bag.filter((it) => it.id !== 'item_shard_001'); // Ember Shards are gone from the game
+  return d;
 }

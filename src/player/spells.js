@@ -1,7 +1,7 @@
 // Casting the five abilities and their projectiles.
 import { elementHit } from '../combat/elements.js';
 import { pickedSite, scenery as sites, chop } from '../world/breakables.js';
-import { bladeHit, markTarget } from './abilities/shadowstalker.js';
+import { bladeHit, markTarget, shadowstalker } from './abilities/shadowstalker.js';
 import { cue } from './cues.js';
 import { canReach, heightOf, traceShot } from '../combat/altitude.js';
 import { rawCooldown, statTotals } from './progress.js';
@@ -16,9 +16,8 @@ import { voidEncounter } from '../encounters/null.js';
 import { damageCow } from '../enemies/cows.js';
 import { mage } from './abilities/mage.js';
 import { necromancer } from './abilities/necromancer.js';
-import { shadowstalker } from './abilities/shadowstalker.js';
 import { warrior } from './abilities/warrior.js';
-import { hemomancer, prepareBlood, isHemo, releaseReady, mastered } from './abilities/hemomancer.js';
+import { hemomancer, prepareBlood, isHemo, mastered } from './abilities/hemomancer.js';
 import { ranger } from './abilities/ranger.js';
 import { canHit } from './combat.js';
 import { airborne } from './flight.js';

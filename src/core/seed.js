@@ -2,7 +2,6 @@
 import { JOIN_ROOM } from './session.js';
 import { fetchHostSeed } from '../net/joinSeed.js';
 import { createRng, deriveSeed, seedFromUrl } from '../rng.js';
-import { resumeSeed } from '../save/campaign.js';
 
 let HOST_SEED = null;
 export async function askHostForSeed() {
@@ -16,9 +15,9 @@ export let frontWorldRng, frontArtRng;
 export let loreRng;
 
 // Runs once at startup, called by main.js.
-export function setupSeed() {
+export function setupSeed(savedSeed) {
   // Deterministic world: the same seed builds the same map on every machine (see src/rng.js).
-  worldSeed = HOST_SEED ?? resumeSeed() ?? seedFromUrl();
+  worldSeed = HOST_SEED ?? savedSeed ?? seedFromUrl();
   rockRng = createRng(deriveSeed(worldSeed, 'rocks'));
   treeRng = createRng(deriveSeed(worldSeed, 'trees'));
   chestRng = createRng(deriveSeed(worldSeed, 'chests'));

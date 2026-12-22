@@ -36,7 +36,7 @@ import { fights } from '../encounters/fights.js';
 import { worldRevision } from './joinSeed.js';
 import { seatKey, visitorKey } from './seat.js';
 import { GUEST_ACTIONS, HAZARD_LISTS, netBadge } from './replication.js';
-import { Interp } from './sync.js';
+import { Interp, applyRemovals } from './sync.js';
 import { jump } from '../player/jump.js';
 import { abilityMove, dash, tickPlayerTimers, updateLocalPlayer } from '../player/movement.js';
 import { advanceProjectile } from '../player/spells.js';
@@ -211,6 +211,8 @@ function netGuestApply(m) {
     if (p.m) Object.assign(s, p.m);
     if (p.s) Object.assign(s.sim, p.s);
     if (p.a) {
+      applyRemovals(s.avatar, p.a);
+      if (s !== localSlot && m.full && !Object.hasOwn(p.a, 'jumpZ')) delete s.avatar.jumpZ;
       // Deltas may omit either axis or support, even during a correction. Retain the
       // last authoritative values separately from prediction and interpolation.
       const first = s.hostX === undefined;
@@ -279,6 +281,7 @@ function netGuestApply(m) {
         o = { eid: d.id };
         NET.ents.set(d.id, o);
       }
+      applyRemovals(o, d);
       for (const k in d) if (k !== 'id' && k !== 'x' && k !== 'y' && k !== 'surfaceId') o[k] = d[k];
       if (d.x !== undefined || d.y !== undefined || d.surfaceId !== undefined) {
         const i = guestInterp(o, prefix + d.id),
@@ -307,6 +310,7 @@ function netGuestApply(m) {
   const ref = (v) => (v && typeof v === 'object' && v.$e !== undefined ? NET.ents.get(v.$e) || null : v);
   for (const f of fights()) {
     const sent = m.enc?.[f.id];
+    applyRemovals(f.state, sent);
     for (const k in sent) f.state[k] = ref(sent[k]);
     if (f.state?.entity?.$e !== undefined) f.state.entity = ref(f.state.entity);
   }

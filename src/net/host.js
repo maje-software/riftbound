@@ -5,7 +5,7 @@ import { wingSigil } from '../player/appearance.js';
 import { inChasm, onRopeBridge } from '../world/chasms.js';
 import {fragileGap} from '../world/faults.js';
 import {upper} from '../world/spans.js';
-import { FALL_TIME, JUMP_TIME, MAX_JUMP_TIME, launchJump } from '../world/air.js';
+import { FALL_TIME, JUMP_TIME, MAX_JUMP_TIME, launchJump, canFlip } from '../world/air.js';
 import { writeDay } from '../world/day.js';
 import { sendSnowstorm } from '../world/snowstorm.js';
 import { hostHall } from './seat.js';
@@ -14,13 +14,12 @@ import { sceneryRevision, sceneryData } from '../world/breakables.js';
 import { debugOn, dlog } from '../debug/console.js';
 import { writeMagic } from '../player/abilities/hemomancer.js';
 import { queueAction } from '../core/actions.js';
-import { canFlip } from '../world/air.js';
 import {openLip} from '../world/brinks.js';
 import { OVERWORLD_WIDTH, pocketAt, world } from '../core/constants.js';
 import { emit } from '../core/events.js';
 import { clamp } from '../core/math.js';
 import { worldSeed } from '../core/seed.js';
-import { NET, freeFlight } from '../core/session.js';
+import { NET, PARTY_LIMIT, freeFlight } from '../core/session.js';
 import {
   PLAYER_COLORS,
   addPlayer,
@@ -157,8 +156,8 @@ export function netHostReceive(d, from) {
     if (s) return;
     const key = typeof d.key === 'string' && d.key ? d.key : null,
       known = key && ([...NET.peers.values()].find((o) => o.key === key) || NET.away.get(key));
-    if (known && (slots.includes(known) || slots.length < 4)) return welcomeBack(known, from, key);
-    if (slots.length >= 4) {
+    if (known && (slots.includes(known) || slots.length < PARTY_LIMIT)) return welcomeBack(known, from, key);
+    if (slots.length >= PARTY_LIMIT) {
       NET.conn.send({ k: 'full' }, from);
       return;
     }
@@ -295,18 +294,50 @@ export function netHostReturned(peers) {
   for (const s of NET.peers.values()) resync(s);
 }
 export function netHostPeerLeft(peer) {
+  wrongPeers.delete(peer);
   const s = NET.peers.get(peer);
   if (!s) return;
   saveVisitor(s);
   NET.peers.delete(peer);
   slots.splice(slots.indexOf(s), 1);
-  if (s.key) NET.away.set(s.key, s);
+  if (s.key) {
+    // Retain the hero for reconnects, release the old receiver's bulky snapshot caches.
+    resync(s);
+    NET.away.set(s.key, s);
+    if (NET.away.size > 32) NET.away.delete(NET.away.keys().next().value);
+  }
   emit({ type: 'toast', text: `${s.name.toUpperCase()} LOST THE CONNECTION OR LEFT`, pid: 0 });
 }
-function buildSnapshot(g, events) {
+const inSnapshot = (o, a) => Math.abs(o.x - a.x) < 1500 && Math.abs(o.y - a.y) < 1100;
+
+// One world pass for multiple receivers. Preserve source order and allocate IDs only in pack().
+function visibleLists(peers) {
+  const visible = new Map();
+  const views = [];
+  for (const s of peers) {
+    const view = { avatar: s.avatar, enemies: [], cows: [] };
+    visible.set(s, view);
+    views.push(view);
+  }
+  function collect(list, key) {
+    for (const e of list) {
+      if (!(e.hp > 0)) continue;
+      const global = fightOf(e)?.everywhere;
+      for (let i = 0; i < views.length; i++) {
+        const view = views[i];
+        if (global || inSnapshot(e, view.avatar)) view[key].push(e);
+      }
+    }
+  }
+  collect(enemies, 'enemies');
+  collect(cows, 'cows');
+  return visible;
+}
+
+function buildSnapshot(g, events, shared) {
   const enc = g.enc,
     ga = g.avatar,
-    near = (o) => Math.abs(o.x - ga.x) < 1500 && Math.abs(o.y - ga.y) < 1100;
+    near = (o) => inSnapshot(o, ga);
   const msg = { k: 'snap', sun: writeDay(), t: +state.time.toFixed(3), st: state.started, won: state.won, rr: state.ritualRetryAt };
   const snow = sendSnowstorm(); // only while a snowstorm blows in the Pale Exile
   if (snow) msg.sw = snow;
@@ -331,7 +362,7 @@ function buildSnapshot(g, events) {
       const magic = enc.diff('blood' + s.id, compact(writeMagic(s)));
       if (magic) p.magic = magic;
     }
-    const da = enc.diff('a' + s.id, av);
+    const da = enc.diff('a' + s.id, av, true);
     if (da) p.a = da;
     const ds = enc.diff('s' + s.id, {
       dead: s.sim.dead,
@@ -365,7 +396,7 @@ function buildSnapshot(g, events) {
     }),
     progress: compact(g.progress),
     // The same world claims go to every guest, including late joins and full resyncs.
-    chests: chests.filter(chestOpened).map((c) => c.legacyId),
+    chests: shared.chests,
   };
   if (g.privDirty) {
     g.privDirty = false;
@@ -374,15 +405,14 @@ function buildSnapshot(g, events) {
   const dme = enc.diff('me', mine);
   if (dme) msg.me = dme;
   // Enemies and cows near the guest (plus every boss-fight entity), as deltas.
-  const isFight = (e) => fightOf(e)?.everywhere;
   const cur = new Set();
   const pack = (list, out, ids) => {
     for (const e of list) {
-      if (!(e.hp > 0) || (!near(e) && !isFight(e))) continue;
+      if (!shared.visible && (!(e.hp > 0) || (!near(e) && !fightOf(e)?.everywhere))) continue;
       eidOf(e);
       ids.push(e.eid);
       cur.add(e.eid);
-      const d = enc.diff('e' + e.eid, pruneEnt(e));
+      const d = enc.diff('e' + e.eid, pruneEnt(e), true);
       if (d) {
         d.id = e.eid;
         out.push(d);
@@ -391,14 +421,14 @@ function buildSnapshot(g, events) {
   };
   msg.e = [];
   msg.ids = [];
-  pack(enemies, msg.e, msg.ids);
+  pack(shared.visible?.get(g).enemies ?? enemies, msg.e, msg.ids);
   msg.c = [];
   msg.cids = [];
-  pack(cows, msg.c, msg.cids);
+  pack(shared.visible?.get(g).cows ?? cows, msg.c, msg.cids);
   for (const id of g.sentEnts) if (!cur.has(id)) enc.forget('e' + id);
   g.sentEnts = cur;
   for (const f of fights()) {
-    const d = f.state && enc.diff('fight ' + f.id, pruneEnc(f.state, f.syncSkip || []));
+    const d = f.state && enc.diff('fight ' + f.id, pruneEnc(f.state, f.syncSkip || []), true);
     if (d) (msg.enc ??= {})[f.id] = d;
   }
   // Bullets, projectiles and telegraphs: sent once when they appear, removal announced.
@@ -458,6 +488,9 @@ export function netHostSend(dt) {
   NET.held = NET.conn.open && !NET.conn.busy() ? [] : events.slice(-200);
   if (NET.held.length || !NET.conn.open || NET.conn.busy()) return;
   const now = performance.now();
+  if (!NET.peers.size) return;
+  const shared = { chests: chests.filter(chestOpened).map((c) => c.legacyId) };
+  if (NET.peers.size > 1) shared.visible = visibleLists(NET.peers.values());
   for (const s of NET.peers.values()) {
     if (s.seq === s.acked) s.ackedAt = now;
     else if (now - s.ackedAt > STALLED) {
@@ -472,7 +505,7 @@ export function netHostSend(dt) {
       s.ackedAt = since; // one full snapshot, then wait for the answer again
     }
     try {
-      NET.conn.send(buildSnapshot(s, events), s.peer);
+      NET.conn.send(buildSnapshot(s, events, shared), s.peer);
     } catch (err) {
       // Trouble with one guest must not stop the others from getting theirs.
       console.error('snapshot for', s.name, err);

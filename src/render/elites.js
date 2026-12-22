@@ -254,11 +254,6 @@ function paintRider(style, t, hit, act, motion) {
   ctx.scale(0.86, 0.86);
   paintKnight(style, t, hit, act, { ...motion, step: 0, lift: 0 });
 }
-export function drawTrialSpirit(kind, t, hit, act) {
-  if (kind === 0) paintBeast('hound', t, hit, act);
-  else if (kind === 3) paintGolem('colossus', t, hit, act);
-  else paintWraith(kind === 1 ? 'weaver' : 'reaper', t, hit, act);
-}
 const PAINT = {
   morrow: drawMorrow,
   ...coastFoes,

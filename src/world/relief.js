@@ -210,9 +210,6 @@ export function districtAt(x, y) {
     }
   }
 }
-// How far the sea may reach into the map from any edge (deep gulfs included; the south-western and south-eastern seas reach
-// all the way up to the old continent's coast).
-export const SEA_REACH = 27200;
 // Also keep neighbours in trail order for the field renderer. The atlas uses the original sorted feet.
 export const peakRuns = [];
 export const peaks = [],

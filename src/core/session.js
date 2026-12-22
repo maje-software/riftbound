@@ -6,6 +6,7 @@ export const JOIN_ROOM = (() => {
   return mp && mp !== 'new' ? mp.toUpperCase() : null;
 })();
 export const NET_PARAMS = new URLSearchParams(location.search);
+export const PARTY_LIMIT = 4;
 export const NET = {
   role: 'solo',
   conn: null,

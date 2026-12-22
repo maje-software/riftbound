@@ -1,15 +1,13 @@
 // Atlas signposts point to entrances and local trails. Picking one never explores a cell or attunes a waypoint.
-import { survey } from '../core/scout.js';
-import { visitedOn } from '../render/survey.js';
+import { survey, chartAt } from '../core/scout.js';
+import { visitedOn, visitedMainland } from '../render/survey.js';
 import { entranceAt } from '../world/expeditions.js';
 import { archiveDoor } from '../world/archive.js';
 import { wayhouseList } from '../world/wayhouses.js';
 import { DUNGEON_GATE, MAW_GATE, MATRIARCH_DEN } from '../core/constants.js';
-import { visitedMainland } from '../render/survey.js';
 import { offices } from '../world/states.js';
 import { provinces } from '../world/provinces.js';
 import { FACTIONS } from '../world/front.js';
-import { chartAt } from '../core/scout.js';
 import { player } from '../core/state.js';
 import { progress } from '../player/progress.js';
 import { citadel, wards } from '../world/citadel.js';

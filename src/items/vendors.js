@@ -2,7 +2,7 @@
 import { applyTalents } from '../player/talents.js';
 import { gameSfx, toast, uiChanged } from '../core/events.js';
 import { simRng } from '../core/seed.js';
-import { bag, gear, player } from '../core/state.js';
+import { gear, player } from '../core/state.js';
 import { victories } from './regalia.js';
 import { addRelic, grantPattern, equipmentBases } from './gear.js';
 import { canPay, grantCurrency, pay } from './loot.js';
@@ -389,8 +389,6 @@ export const VENDORS = {
     ],
   },
 };
-export const currencyCount = () => null;
 export const canAfford = (cost) => canPay(cost);
 export const spend = (cost) => pay(cost);
-export const bagRoom = () => bag.length < 400;
 export const chime = () => gameSfx('loot');

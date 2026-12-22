@@ -10,7 +10,7 @@ import { setSupport } from '../world/elevation.js';
 import { port } from '../world/tide.js';
 import { clearControls } from '../core/actions.js';
 import { followPlayer } from '../core/camera.js';
-import { DOWNED_DURATION, REVIVE_RANGE, REVIVE_TIME } from '../core/constants.js';
+import { DOWNED_DURATION, REVIVE_RANGE, REVIVE_TIME, pocketAt, DUNGEON_GATE, MAW_GATE } from '../core/constants.js';
 import { burst, emit, setShake, toast, uiChanged } from '../core/events.js';
 import { alivePlayers, everyoneDown } from '../core/party.js';
 import {
@@ -33,7 +33,6 @@ import { groundY } from '../world/layers.js';
 import { waypoints } from '../world/waypoints.js';
 import { collides } from '../world/collision.js';
 import { progress } from './progress.js';
-import { pocketAt, DUNGEON_GATE, MAW_GATE } from '../core/constants.js';
 import { belfryGate } from '../world/relief.js';
 import { warrenGate } from '../world/warren.js';
 import { hatch } from '../world/works.js';

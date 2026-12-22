@@ -64,8 +64,7 @@ RING.forEach((kind, i) => {
 });
 export const fountain = { x: CX, y: CY, r: 50 };
 
-export const GATE_WIDTH = 100,
-  WALL_HEIGHT = 44;
+export const WALL_HEIGHT = 44;
 export const { gates, walls: cityWalls, towers: gateTowers } = curtain('home', CX, CY);
 buildings.push(...wardPlots('home', CX, CY));
 // What you bump into. The walls and towers are as deep as they are drawn high.

@@ -1,12 +1,11 @@
 // The Cinderclock Works. The shearer marks lanes. The owl winds a cross and casts four barrages.
 import { sideHint, sideAction, strength } from './annexes.js';
 import { canReach } from '../combat/altitude.js';
-import { asPlayer, slots } from '../core/state.js';
+import { asPlayer, slots, player, state } from '../core/state.js';
 import { forEachHittable, asNearest } from '../core/party.js';
 import { ahead, watchPlayers } from './predict.js';
 import { works as w, hatch, lift, floors, switches } from '../world/works.js';
 import { pocketAt } from '../core/constants.js';
-import { player, state } from '../core/state.js';
 import { gameSfx, burst, toast, uiChanged } from '../core/events.js';
 import { enemies } from '../world/map.js';
 import { dungeonTeleport } from './dungeon.js';

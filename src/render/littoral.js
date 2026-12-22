@@ -1,6 +1,5 @@
 // Continuous coastal colour atlas, lunar wavelets and nautical vignettes, anchored to the actual waterline.
 import { hash2, terrainSmooth } from '../core/math.js';
-import { state } from '../core/state.js';
 import { sunlight } from '../world/day.js';
 import { regionWeights, regions } from '../world/regions.js';
 import { shoal } from '../world/continent.js';

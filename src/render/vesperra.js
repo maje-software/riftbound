@@ -4,10 +4,10 @@ import { field } from './drift.js';
 import { oval as o, line as l, shape as p } from './horses.js';
 import { glow, shade, plaque } from './landscape.js';
 import { deckPaint } from './mercy.js';
-import { state, player } from '../core/state.js';
+import { state } from '../core/state.js';
 import { progress } from '../player/progress.js';
 import { villages, bells, secrets } from '../world/coast.js';
-import { decks, sea, landing, anchorage, wreck, land, coast } from '../world/tide.js';
+import { decks, sea, landing, anchorage, land, coast } from '../world/tide.js';
 import { terrainZ } from '../world/elevation.js';
 const ink = '#211a29',
   pale = '#ffeeae',

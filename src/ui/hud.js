@@ -3,7 +3,7 @@ import { hallAt as blackwakeRoom } from '../world/bloodCourt.js';
 import { lootHint } from '../items/field.js';
 import { wayhouses } from '../world/wayhouses.js';
 import { aerie, denAt } from '../world/aerie.js';
-import {prettyKey as flightKey} from './bindings.js';
+import { prettyKey } from './bindings.js';
 import { incomingShape } from '../combat/shapes.js';
 import { playSfx as alertSound } from '../audio/audio.js';
 import { renderRecap } from './recap.js';
@@ -13,8 +13,7 @@ import { updateStatusEffects } from './effects.js';
 import { spaceDistance } from '../combat/altitude.js';
 import { depth } from '../world/umbrage.js';
 import { sea, coast, decks, wreck } from '../world/tide.js';
-import { rawCooldown, statTotals } from '../player/progress.js';
-import { prettyKey } from './bindings.js';
+import { rawCooldown, statTotals, progress } from '../player/progress.js';
 import { mastered, releaseReady } from '../player/abilities/hemomancer.js';
 
 import { belfry } from '../encounters/belfry.js';
@@ -37,8 +36,7 @@ import { fights } from '../encounters/fights.js';
 import { frontierEncounter, frontierSites } from '../encounters/frontier.js';
 import { voidEncounter } from '../encounters/null.js';
 import { ritual } from '../encounters/ritual.js';
-import { expansionHint } from '../player/interact.js';
-import { progress } from '../player/progress.js';
+import { expansionHint, nearbyGrazer } from '../player/interact.js';
 import { activeQuests, nearThing, ready, stepOf, story } from '../quests/journey.js';
 import { personById } from '../quests/people.js';
 import { hallAt } from '../world/caves.js';
@@ -46,7 +44,6 @@ import { harbourGround } from '../world/harbours.js';
 import { strongholdAt } from '../world/strongholds.js';
 import { CITY, inCity } from '../world/city.js';
 import { layerOf } from '../world/layers.js';
-import { nearbyGrazer } from '../player/interact.js';
 import { arena, enemies } from '../world/map.js';
 import { regionAt, regionWeights, regions } from '../world/regions.js';
 import { islandAt, windRings } from '../world/sky.js';
@@ -260,7 +257,6 @@ const ritualCount = document.getElementById('ritualCount'),
 const bloodBar = document.getElementById('bloodbar'),
   bloodFill = document.getElementById('bloodfill'),
   bloodPhase = document.getElementById('bloodphase');
-let nextHudAt = 0;
 function updateExpansionHud() {
   const inZone = player.x > shadowBorder - 100 && player.x < whiteBorder && player.y < SOUTHLANDS;
   arenaHud.style.display = inZone || arena.state !== 'idle' ? 'block' : 'none';
@@ -546,7 +542,7 @@ function updateFrontierHud() {
   }
   const hint = document.getElementById('flyHint');
   if (progress().skyborne || freeFlight) {
-    const help = ' · Hold ' + flightKey(' ') + ' to fly · Hold ' + flightKey('6') + ' to ascend';
+    const help = ' · Hold ' + prettyKey(' ') + ' to fly · Hold ' + prettyKey('6') + ' to ascend';
     if (hint.textContent !== help) hint.textContent = help;
   }
   hint.hidden = !progress().skyborne && !freeFlight;

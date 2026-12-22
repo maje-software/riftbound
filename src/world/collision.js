@@ -1,5 +1,5 @@
 // Solid objects grid, rock lookup, moving with collision.
-import { footBlocks, onPeak } from './relief.js';
+import { footBlocks, onPeak, atSea, skybreakReady } from './relief.js';
 import { onSpine } from './gloam.js';
 import {courtWall} from './bloodCourt.js';
 import {openLip} from './brinks.js';
@@ -8,7 +8,16 @@ import { wayhouses, wayhouseWall } from './wayhouses.js';
 import { palaceSolid } from './palaces.js';
 import { disputeSolid, drumAt } from './disputes.js';
 import { provinceSolid } from './provinces.js';
-import { pocketAt } from '../core/constants.js';
+import {
+  pocketAt,
+  DUNGEON_BOUNDS,
+  OVERWORLD_WIDTH,
+  RAID_BOUNDS,
+  collisionCell,
+  collisionGrid,
+  gridKey,
+  world,
+} from '../core/constants.js';
 import { aerieWall } from './aerie.js';
 import { spanAt, upper, crossStep, riseAt } from './spans.js';
 import { inChasm } from './chasms.js';
@@ -19,9 +28,7 @@ import { arch, rimWall } from './umbrage.js';
 import { crownBounds, tideWall } from './tide.js';
 import { belfryWall } from './belfry.js';
 import { warrenWall } from './warren.js';
-import { atSea, skybreakReady } from './relief.js';
 import { setSupport, terrainZ, MAX_STEP, blockedAt, inTrialBounds, isTrial, recordStep, stepSupport } from './elevation.js';
-import { DUNGEON_BOUNDS, OVERWORLD_WIDTH, RAID_BOUNDS, collisionCell, collisionGrid, gridKey, world } from '../core/constants.js';
 import { player } from '../core/state.js';
 import { inCave } from './caves.js';
 import { citySolids } from './city.js';

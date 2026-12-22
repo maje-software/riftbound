@@ -6,7 +6,7 @@ import { clamp } from '../core/math.js';
 import { curSlot, localSlot, player, state } from '../core/state.js';
 import { bladePose } from '../player/combat.js';
 import { frontSettings } from '../ui/frontierPanel.js';
-import { CLASS_DEFS, classOf } from '../player/origins.js';
+import { classOf } from '../player/origins.js';
 import { ctx } from './canvas.js';
 import { spellWake } from './afterglow.js';
 import { castPose } from './performance.js';

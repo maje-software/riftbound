@@ -84,8 +84,6 @@ export const regions = [
 ];
 // The old continent's nine (world/discoveries.js fills them; the south fills its own: world/homelands.js).
 export const NORTHERN = 9;
-// The March is for seasoned heroes: its creatures are far stronger than anywhere else.
-export const MARCH_LEVEL = 45;
 export const crossWarp = (x) => 880 * Math.sin(x / 2440) + 480 * Math.sin(x / 980);
 let bordersLive = false;
 export function enableBorders() {

@@ -2,7 +2,7 @@
 import './relay.js';
 import { createServer } from 'node:http';
 import { join, extname } from 'node:path';
-import { readFileSync, readdirSync } from 'node:fs';
+import { createReadStream, statSync, readdirSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 
 const types = {
@@ -19,7 +19,9 @@ const types = {
 const files = new Map();
 function asset(name) {
   const type = types[extname(name)];
-  if (type) files.set('/' + name, { type, data: readFileSync(join('dist', name)) });
+  if (!type) return;
+  const file = join('dist', name);
+  files.set('/' + name, { type, file, size: statSync(file).size });
 }
 asset('index.html');
 for (const folder of ['assets', 'assets/music', 'assets/video', 'art']) {
@@ -35,33 +37,38 @@ const server = createServer((req, res) => {
     res.end();
     return;
   }
-  let data = item.data, status = 200;
+  let size = item.size, status = 200, rangeOptions;
   if (item.type === 'video/webm') {
     // Browsers jump to WebM cue points before the entire movie has arrived.
     res.setHeader('Accept-Ranges', 'bytes');
     const range = req.method === 'GET' && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
     if (range && (range[1] || range[2])) {
-      const total = data.length;
+      const total = item.size;
       const start = range[1] ? Number(range[1]) : Math.max(0, total - Number(range[2]));
       const end = range[1] && range[2] ? Math.min(total - 1, Number(range[2])) : total - 1;
-      if (start > end) {
+      if (start > end || end >= total) {
         res.writeHead(416, { 'Content-Range': 'bytes */' + total });
         res.end();
         return;
       }
       res.setHeader('Content-Range', 'bytes ' + start + '-' + end + '/' + total);
-      data = data.subarray(start, end + 1);
+      rangeOptions = { start, end };
+      size = end - start + 1;
       status = 206;
     }
   }
   res.writeHead(status, {
     'Content-Type': item.type,
-    'Content-Length': data.length,
+    'Content-Length': size,
     'Cache-Control': 'no-cache',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
   });
-  res.end(req.method === 'GET' ? data : undefined);
+  if (req.method === 'HEAD') return res.end();
+  const stream = createReadStream(item.file, rangeOptions);
+  stream.on('error', () => res.destroy());
+  res.on('close', () => stream.destroy());
+  stream.pipe(res);
 });
 server.listen(port, '0.0.0.0', () => {
   console.log('\nRIFTBOUND  /  SOVEREIGNS\n');

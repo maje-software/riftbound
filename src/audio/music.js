@@ -771,7 +771,6 @@ export const followedTheme = () => follow.theme;
 
 // ---- The player ----------------------------------------------------------------------------------------------------------------
 const music = { theme: null, next: 'forest', step: 0, at: 0, motif: [], bar: 0 };
-export const currentTheme = () => music.theme;
 
 // A melody of 16 eighth notes for one bar: steps up and down the scale, mostly landing on the chord.
 function makeMotif(theme) {

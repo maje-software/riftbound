@@ -2,7 +2,6 @@
 import { drawRabbit } from './hares.js';
 import { drawWildling } from './wildlings.js';
 import { clamp } from '../core/math.js';
-import { state } from '../core/state.js';
 import { fightOf } from '../encounters/fights.js';
 import { drawGateGuard } from '../encounters/gate.draw.js';
 import { ctx } from './canvas.js';

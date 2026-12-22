@@ -1,10 +1,7 @@
-// Small pure helpers: clamp, distance, hash, segment/circle test. Imports nothing.
+// Small pure helpers: clamp, hash, segment/circle test. Imports nothing.
 
 export function clamp(v, a, b) {
   return Math.max(a, Math.min(b, v));
-}
-function dist(a, b) {
-  return Math.hypot(a.x - b.x, a.y - b.y);
 }
 export function hash2(x, y) {
   const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;

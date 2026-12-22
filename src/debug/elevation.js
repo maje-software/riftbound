@@ -11,7 +11,19 @@ import { frontTab } from '../ui/frontierPanel.js';
 import { talking } from '../ui/dialogue.js';
 import { worldToScreen, supportHeight, supportAt } from '../core/projection.js';
 import { landName } from '../world/landforms.js';
-import { isTrial, terrainZ, ledgeAt } from '../world/elevation.js';
+import {
+  isTrial,
+  terrainZ,
+  ledgeAt,
+  causeway,
+  shore,
+  surfaces,
+  walls,
+  solidEdges,
+  surfaceZ,
+  terrainState,
+  MAX_SLOPE,
+} from '../world/elevation.js';
 import { terrainLab, NET } from '../core/session.js';
 import { dungeonTeleport } from '../encounters/dungeon.js';
 import { arena } from '../world/map.js';
@@ -21,7 +33,6 @@ import { mouths } from '../world/caves.js';
 import { bridges } from '../world/rivers.js';
 import { toast } from '../core/events.js';
 import { collides } from '../world/collision.js';
-import { causeway, shore, surfaces, walls, solidEdges, surfaceZ, terrainState, MAX_SLOPE } from '../world/elevation.js';
 
 // The lab uses ordinary gameplay and a separate save. Keep touring out of network sessions.
 let stop = 0, excursion = 0;

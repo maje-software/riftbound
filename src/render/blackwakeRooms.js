@@ -1,6 +1,6 @@
 // The blade hall, library and chapel use a single cached masonry layer. The braziers, relics and stairs live above it.
 import { ctx as g, cam, W, H, stillCanvas, onSurface } from './canvas.js';
-import { at, art, box, circle, fade, line, shine, tau, seeded, plate, blaze } from './battlePaint.js';
+import { at, art, box, circle, fade, line, shine, seeded, plate, blaze } from './battlePaint.js';
 import { state } from '../core/state.js';
 import { stairOpen, crown } from '../world/bloodCourt.js';
 import { lancet } from './crimsonHall.js';

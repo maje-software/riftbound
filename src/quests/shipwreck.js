@@ -3,7 +3,7 @@ import { closeEnough, spaceDistance } from '../combat/altitude.js';
 import { pocketAt } from '../core/constants.js';
 import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
 import { alivePlayers } from '../core/party.js';
-import { asPlayer, player, state } from '../core/state.js';
+import { asPlayer, player } from '../core/state.js';
 import { clearShapes } from '../combat/shapes.js';
 import { dungeonTeleport } from '../encounters/dungeon.js';
 import { encounterActive, fightBusyToast } from '../encounters/rules.js';

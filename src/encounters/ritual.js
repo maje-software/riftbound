@@ -11,8 +11,7 @@ import { encounterActive } from './rules.js';
 import { bossRelic } from '../items/gear.js';
 import { hurtPlayer } from '../player/damage.js';
 import { gainXp } from '../player/progress.js';
-import { enemies } from '../world/map.js';
-import { sealSite } from '../world/map.js';
+import { enemies, sealSite } from '../world/map.js';
 
 // One-time optional world boss.
 export const nearSeal = (a = player, r = 620) => Math.hypot(a.x - sealSite.x, a.y - sealSite.y) < r;

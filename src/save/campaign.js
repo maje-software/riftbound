@@ -12,8 +12,8 @@ import { bag, gear, localSlot, lootState, player, skills, state } from '../core/
 import { blood } from '../encounters/blood.js';
 import { voidEncounter } from '../encounters/null.js';
 import { ritual } from '../encounters/ritual.js';
-import { classOf, nameSkills, refreshAppearance } from '../player/origins.js';
-import { newProgress, xpToNext } from '../player/progress.js';
+import { nameSkills, refreshAppearance } from '../player/origins.js';
+import { newProgress } from '../player/progress.js';
 import { applyTalents } from '../player/talents.js';
 import { observeSlot, protectSlot, readSlot, writeSlot } from './archive.js';
 import { atlasData, restoreAtlas } from '../render/survey.js';
@@ -22,7 +22,7 @@ import { renderBag, renderGear } from '../ui/panels.js';
 import { chests, markChestOpened } from '../world/chests.js';
 import { arena } from '../world/map.js';
 
-import { heroData, restoreCheckpoint } from './hero.js';
+import { heroData, restoreCheckpoint, migrateHero } from './hero.js';
 export let arrival = '';
 export function campaignData() {
   return {
@@ -56,6 +56,7 @@ export function restoreSavedCampaign() {
   try {
     const d = readSlot();
     if (!d || d.seed !== worldSeed) throw Error('Invalid campaign');
+    migrateHero(d);
     for (const k of [
       'level',
       'xp',
@@ -72,47 +73,9 @@ export function restoreSavedCampaign() {
     ])
       if (d.avatar[k] !== undefined) player[k] = d.avatar[k];
     if (d.avatar.styleCode !== undefined) player.styleCode = validStyle(d.avatar.styleCode);
-    // Old saves used a flatter XP curve: keep the level, measure the next one by today's curve.
-    player.xp = Math.floor((player.xp * xpToNext(player.level)) / Math.max(1, player.nextXp));
-    player.nextXp = xpToNext(player.level);
-    player.xp = Math.min(player.xp, player.nextXp - 1);
     player.hp = player.max;
     Object.assign(gear, d.gear);
-    if (player.classId === 'lightwarden') {
-      player.classId = 'hemomancer';
-      player.talentRanks = {};
-      player.max = Math.max(1, player.max - 10);
-      player.hp = player.max;
-      player.shotDamage = Math.max(1, player.shotDamage - 2);
-      for (const gearItem of [...d.bag, gear.mainhand])
-        if (gearItem?.id === 'gear_origin_lightwarden')
-          Object.assign(gearItem, {
-            id: 'gear_origin_hemomancer',
-            name: 'Ruby Vesper',
-            weapon: 'chalice',
-            description: classOf().desc,
-            icon: '♦',
-          });
-    }
-    const renamed = {
-      'shadowstalker.subtlety.shadowstep-range': 'death-mark-range',
-      'shadowstalker.subtlety.ice-trail': 'smoke-shroud',
-      'shadowstalker.duelist.second-stride': 'relentless',
-      'necromancer.legion.ice-trail': 'grave-knell',
-      'necromancer.blood.far-walk': 'long-reach',
-      'necromancer.blood.ghost-step': 'grave-chill',
-      'necromancer.blood.second-stride': 'restless-spirits',
-      'ranger.survival.roll-with-it': 'wider-net',
-      'ranger.survival.sharp-tumble': 'sharp-barbs',
-      'ranger.survival.second-stride': 'quick-draw',
-    };
-    for (const [old, name] of Object.entries(renamed))
-      if (player.talentRanks?.[old]) {
-        const id = old.slice(0, old.lastIndexOf('.') + 1) + name;
-        player.talentRanks[id] ??= player.talentRanks[old];
-        delete player.talentRanks[old];
-      }
-    bag.splice(0, bag.length, ...d.bag.filter((it) => it.id !== 'item_shard_001')); // Ember Shards are gone from the game
+    bag.splice(0, bag.length, ...d.bag);
     d.skills.forEach((sk, i) => Object.assign(skills[i], sk));
     Object.assign(lootState, d.lootState);
     localSlot.progress = { ...newProgress(), ...d.progress };

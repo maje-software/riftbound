@@ -107,8 +107,6 @@ function charter(side, [id, name, kind, x, y, rx, ry, grade, trade, m]) {
 
 export const provinces = [...west.map((t) => charter('sun', t)), ...east.map((t) => charter('moon', t))];
 export const provinceCitizens = provinces.flatMap((p) => p.citizens);
-export const provinceGuards = provinces.flatMap((p) => p.guards);
-export const provinceServices = provinces.map((p) => p.service);
 export function provinceAt(x, y, pad = 0) {
   for (const p of provinces) {
     const r = p.r + pad,

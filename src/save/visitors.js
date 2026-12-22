@@ -10,14 +10,15 @@ import { applyTalents } from '../player/talents.js';
 import { newProgress } from '../player/progress.js';
 import { setSupport } from '../world/elevation.js';
 import { decodeCampaign } from './archive.js';
-import { heroData, restoreCheckpoint } from './hero.js';
+import { heroData, restoreCheckpoint, migrateHero } from './hero.js';
 
 const prefix = (s) => 'riftbound.visitor.v1.' + s.visitor + '.';
 const active = (s, id) => slots.some((o) => o !== s && o.visitor === s.visitor && o.heroId === id);
 function record(s, id) {
   if (!s.visitor || typeof id !== 'string' || !/^[0-9a-f]{24}$/.test(id)) return null;
   try {
-    return decodeCampaign(localStorage.getItem(prefix(s) + id));
+    const data = decodeCampaign(localStorage.getItem(prefix(s) + id));
+    return data && migrateHero(data);
   } catch {
     return null;
   }

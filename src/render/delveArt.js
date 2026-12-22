@@ -1,5 +1,5 @@
 // Inlaid cathedral stone, a burrow woven from glowing silk, and brass pressure plates over molten slag.
-import { ctx as g, cam, W, H, stillCanvas } from './canvas.js';
+import { ctx as g, cam, stillCanvas } from './canvas.js';
 import { line as l, shape as p, oval as o } from './horses.js';
 import { glow, plaque } from './landscape.js';
 import { hash2 as rand } from '../core/math.js';

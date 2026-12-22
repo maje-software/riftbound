@@ -1,5 +1,5 @@
 // Expeditions at the three frontier sites, their waves and rewards.
-import { grantPattern } from '../items/gear.js';
+import { grantPattern, dropRelic, equipmentBases } from '../items/gear.js';
 import { canReach, spaceDistance } from '../combat/altitude.js';
 import { enemyShot, hitOnce, spawnHazard } from '../combat/hazards.js';
 import { far } from '../core/constants.js';
@@ -8,7 +8,6 @@ import { asNearest, forEachHittable, forEachParticipant, nearestAlive, partyScal
 import { simRng } from '../core/seed.js';
 import { asPlayer, enemyShots, player, state } from '../core/state.js';
 import { encounterActive } from './rules.js';
-import { dropRelic, equipmentBases } from '../items/gear.js';
 import { grantCurrency, spawnLoot } from '../items/loot.js';
 import { hurtPlayer } from '../player/damage.js';
 import { gainXp, killXp, progress } from '../player/progress.js';

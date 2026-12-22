@@ -1,10 +1,9 @@
 // Clear cliffs, approach trails and the harbours after generating the original seeded world.
-import { onPeak } from './relief.js';
+import { onPeak, atSea } from './relief.js';
 import { onSpine } from './gloam.js';
 import { setupSpans, reservedCrossing } from './spans.js';
 
 import { nearChasm } from './chasms.js';
-import { atSea } from './relief.js';
 import { inTrialBounds, setSupport } from './elevation.js';
 import { harbourGround } from './harbours.js';
 import { wildDecor } from './discoveries.js';

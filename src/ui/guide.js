@@ -26,19 +26,6 @@ import { FACTIONS } from '../world/front.js';
 // A homeland: its region of the Southern Reaches, and the camp where its people live.
 const homeName = (id) => `${regions.find((r) => r.id === id)?.name || id} · ${districtName(id)}`;
 
-const n = (k) => lootState.counts[k] || 0;
-const CURRENCIES = [
-  [
-    'coin',
-    '◈',
-    '#f5ce70',
-    'Gold',
-    () => lootState.coins,
-    'Quests, chests, monsters and professions.',
-    'Every shop and the Forge.',
-  ],
-];
-// Where a person stands
 // Where a person stands, in words: their city, Hearthmere, their district or region.
 const placeOf = (p) =>
   p.side
@@ -53,15 +40,6 @@ const sellers = (v) =>
     .filter((p) => p.vendor === v && !p.secret)
     .map((p) => `${p.name}, ${placeOf(p)}`)
     .join(' · ') || 'someone hidden';
-// Every shop that takes this currency, with how many of its wares do.
-function spentAt(id) {
-  return Object.entries(VENDORS)
-    .filter(([v]) => v !== 'cow')
-    .map(([v, d]) => [v, d, d.wares.filter((w) => w.cost && w.cost[id]).length])
-    .filter(([, , k]) => k)
-    .map(([v, d, k]) => `<li><b>${d.title}</b> (${k} ware${k > 1 ? 's' : ''}) · <small>${sellers(v)}</small></li>`)
-    .join('');
-}
 const article = (title, text, extra = '') => `<article><div><b>${title}</b><p>${text}</p></div>${extra}</article>`;
 const PAGES = {
   shattering: [

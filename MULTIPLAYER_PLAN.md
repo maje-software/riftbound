@@ -2,7 +2,7 @@
 
 Goal: online co-op for **2–4 friends, all in Europe**, playing in the same world at the same time.
 Expected latency: **≤100 ms** between any player and the relay/host.
-See `CLAUDE.md` for how the current single-player game is built.
+Historical plan. For current behaviour see [README.md](README.md) and [AGENTS.md](AGENTS.md).
 
 ## Key decisions
 

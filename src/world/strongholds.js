@@ -74,8 +74,7 @@ const SIGHTS = [
   ['tree', -400, -560, 12],
   ['tree', 520, 590, 12],
 ];
-export const GATE_HALF = 92,
-  WALL_UP = 222;
+export const WALL_UP = 222;
 
 export const strongholds = ['sun', 'moon'].map((side) => {
   const { x, y, name } = FACTIONS[side].hold,

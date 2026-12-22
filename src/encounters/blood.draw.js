@@ -155,8 +155,6 @@ export function drawBloodGround() {
     ctx.restore();
   }
 }
-let moonSprite = null,
-  paleMoonSprite = null;
 let trueBloodSprite = null;
 function getTrueBloodSprite() {
   if (trueBloodSprite) return trueBloodSprite;
@@ -352,9 +350,6 @@ export function drawBloodEntity(e) {
 }
 const moonPale = new Image(),
   moonRed = new Image();
-function getBloodMoon() {
-  return moonRed;
-}
 export function drawBloodScreen() {
   const s = blood.state;
   ctx.save();

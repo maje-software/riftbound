@@ -21,7 +21,17 @@ import { chartWreck } from './vesperra.js';
 import { realmChart } from './realmChart.js';
 import { fog } from './survey.js';
 import { chartAt, chartKey, survey } from '../core/scout.js';
-import { west, land as islesWest, gate as vault, dock, rooms as seaRooms, sea } from '../world/tide.js';
+import {
+  west,
+  land as islesWest,
+  gate as vault,
+  dock,
+  rooms as seaRooms,
+  sea,
+  gyreGates,
+  gyrePair,
+  vaults,
+} from '../world/tide.js';
 
 import { watch } from '../world/umbrage.js';
 import { passes, spineRoute } from '../world/gloam.js';
@@ -41,7 +51,6 @@ import { markOf } from '../quests/talk.js';
 import { CITY, buildings, cityWalls, roads, gates, gateTowers } from '../world/city.js';
 import { groundY, layerOf, layerTop } from '../world/layers.js';
 import { enemies, traders } from '../world/map.js';
-import { regions } from '../world/regions.js';
 import { rivers } from '../world/rivers.js';
 import { MAW_START, MAW_ARENA, MAW_CHOIR, MAW_HALLS, MAW_CHAPELS } from '../world/sanctuary.js';
 import { strongholds } from '../world/strongholds.js';
@@ -51,7 +60,6 @@ import { groundTextures, terrainCanvas, terrainStep } from './ground.js';
 import { weather } from './weather.js';
 import { outposts, lineHouse } from '../world/pilots.js';
 import { outposts as camps } from '../world/outposts.js';
-import { gyreGates, gyrePair, vaults } from '../world/tide.js';
 import { dungeonShrines, dungeonRooms, dungeonTrails, dungeonStart, dungeon } from '../encounters/dungeon.js';
 
 // ---- The sheet: terrain, rivers, roads and walls, painted once -------------------------------------------------------------
@@ -797,7 +805,6 @@ function layCaptions(g, X, Y, scale, charters) {
   }
   return out;
 }
-export const regionList = () => regions.map((r) => r.name);
 // Keeps a view inside the world.
 export function fitView(view, w, h) {
   const area = pocketAt(player.x, player.y);

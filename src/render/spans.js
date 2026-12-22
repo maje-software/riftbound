@@ -63,26 +63,6 @@ function lamp(x, y, c, seed) {
   ctx.fillStyle = blur;
   ctx.fillRect(x - 60, y - 89, 120, 120);
 }
-function flag(x, y, c, seed) {
-  line(c[0], 6, [x, y], [x, y - 97]);
-  line(c[4], 2, [x - 1, y], [x - 1, y - 96]);
-  for (let i = 0; i < 9; i++) {
-    const uv = (j, k) => [x + j * 7, y - 91 + Math.sin(j * 0.6 - state.time * 3 + seed) * j * 0.76 + k];
-    poly(
-      i === 1 || i === 6 ? c[4] : i % 6 < 3 ? '#a62d42' : '#841f34',
-      uv(i, 0),
-      uv(i + 1, 0),
-      uv(i + 1, i === 8 ? 10 : 24),
-      uv(i, 24),
-    );
-  }
-  stone(x, y - 98, 6, c[5], c[4]);
-}
-function gemRune(x, y, c) {
-  poly('#28162e', [x - 14, y], [x, y - 23], [x + 14, y], [x, y + 23]);
-  poly(c, [x - 8, y], [x, y - 17], [x + 8, y], [x, y + 17]);
-  line('#ffffff', 2, [x - 7, y], [x, y - 15], [x + 6, y]);
-}
 function vault(span) {
   let t = materials[span.style],
     n = span.style !== `abbey`,

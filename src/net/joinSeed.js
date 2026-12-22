@@ -4,7 +4,7 @@ import { reserveSeat, setVisitorKey } from './seat.js';
 import { connectRelay } from './transport.js';
 
 export function worldRevision() {
-  return 'blackwake-ramp-5';
+  return 'blackwake-sync-6';
 }
 
 export async function fetchHostSeed(room, params) {

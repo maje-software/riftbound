@@ -1,6 +1,6 @@
 # Working on Riftbound
 
-See [README.md](README.md) for setup and [TESTING.md](TESTING.md) for focused checks. Source paths below are relative to `src/`. Generate the module index with `npm run test:structure -- --list`.
+For project decisions, benchmarks and open work, see [DEVELOPMENT_CONTEXT.md](DEVELOPMENT_CONTEXT.md). See [README.md](README.md) for setup and [TESTING.md](TESTING.md) for focused checks. Source paths below are relative to `src/`. Generate the module index with `npm run test:structure -- --list`.
 
 ## Architecture
 

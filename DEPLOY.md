@@ -15,4 +15,8 @@ The static client and WebSocket relay deploy separately. A relay restart disconn
 
 Set Pages to **GitHub Actions**. Set the repository Actions variable `RELAY_URL` to the secure relay address. The [Pages workflow](.github/workflows/deploy-pages.yml) builds on pushes to `main` or manual dispatch. It supplies `VITE_RELAY_URL` at build time and publishes `dist/`. Rebuild after changing the variable.
 
-The [Tests workflow](.github/workflows/tests.yml) runs the full suite for pull requests and manual dispatch. Verify the published game by hosting and joining from different browsers on the same revision. Check the relay health response and origin settings for connection failures. For simultaneous disconnects check `fly logs` and machine status.
+During rapid development, pushes build and deploy without automatic tests. For a checked deployment, open **Actions → Deploy game to GitHub Pages → Run workflow**, select `main` and enable **Run release checks before deploying**. Structure, delta, replay and relay checks must then pass before the build.
+
+To run the full suite without deploying, open **Actions → [Tests](.github/workflows/tests.yml) → Run workflow** and select the branch. Pull requests do not start it automatically.
+
+When investigating multiplayer issues, host and join from different browsers on the same revision. Check the relay health response and origin settings for connection failures. For simultaneous disconnects check `fly logs` and machine status.

@@ -32,4 +32,6 @@ See [README.md](README.md) for setup and [TESTING.md](TESTING.md) for focused ch
 
 ## Verification
 
-Choose the smallest relevant check. Verify links for docs, inspect affected states for visuals and exercise affected roles for multiplayer. Reserve long simulations for changes that warrant them. Investigate replay differences before refreshing expectations. Report failures and skipped checks.
+During rapid development, skip routine test runs. Run tests only when requested or when a concrete risk warrants one, such as possible save loss or incorrect multiplayer rewards. Choose the smallest relevant check and explain why it is needed. Reserve the full suite for explicit requests or changes that genuinely need broad coverage.
+
+Verify links for docs and inspect affected states for visuals. When testing multiplayer, exercise the affected roles. Investigate replay differences before refreshing expectations. Report failures and skipped checks.

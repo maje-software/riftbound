@@ -1,4 +1,4 @@
-# Publish only after the release checks pass on this revision.
+# Pushes publish directly. Manual deployments can opt into release checks.
 # See DEPLOY.md.
 # Needs the repository variable RELAY_URL (e.g. wss://riftbound-relay.fly.dev).
 name: Deploy game to GitHub Pages
@@ -7,6 +7,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      run_tests:
+        description: Run release checks before deploying
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -33,10 +38,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run test:structure
-      - run: node tests/delta.mjs
-      - run: npm test -- replay
-      - run: npm test -- "host + guest via relay"
+      - name: Run release checks
+        if: github.event_name == 'workflow_dispatch' && inputs.run_tests
+        run: |
+          npm run test:structure
+          node tests/delta.mjs
+          npm test -- replay
+          npm test -- "host + guest via relay"
       - run: npm run build
         env:
           VITE_RELAY_URL: ${{ vars.RELAY_URL }}

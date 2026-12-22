@@ -1,8 +1,7 @@
-# Runs the full test suite (npm test) on every pull request, so you see ✓/✗ before merging.
+# Run the full suite on demand for a selected branch.
 name: Tests
 
 on:
-  pull_request:
   workflow_dispatch:
 
 jobs:

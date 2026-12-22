@@ -42,6 +42,8 @@ export const road = {
   targetX: 0,
   targetY: 0,
 };
+// Ada’s mending cart is switched off: by day the bell comes without a merchant. Set this to true to bring her back.
+const ADA_COMES = false;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const surface = (a) => onGround(a) && !pocketAt(a.x, a.y);
 const present = () => road.phase !== 'waiting';
@@ -111,7 +113,7 @@ function visit() {
     place: settlement?.name || 'the crossroads',
     mode: hunt ? 'hunt' : 'defence',
     moon,
-    vendor: moon || hunt ? 'nightcart' : 'tinker',
+    vendor: moon || hunt ? 'nightcart' : ADA_COMES ? 'tinker' : '',
     wave: 0,
     left: 0,
     retries: 0,
@@ -238,13 +240,13 @@ function update() {
 }
 function hint() {
   if (!local() || player.flying) return '';
-  if (closeEnough(player, cart(), 98)) return 'E · TRADE · ' + vendorName().toUpperCase();
+  if (road.vendor && closeEnough(player, cart(), 98)) return 'E · TRADE · ' + vendorName().toUpperCase();
   if (road.phase === 'offer' && closeEnough(player, road, 86)) return 'E · RING THE BELL · DEFEND AGAINST 3 WAVES';
   return '';
 }
 function start() {
   if (!hint()) return;
-  if (closeEnough(player, cart(), 98)) return openShop(road.vendor);
+  if (road.vendor && closeEnough(player, cart(), 98)) return openShop(road.vendor);
   if (encounterActive()) return toast('FINISH YOUR ENCOUNTER FIRST');
   road.phase = 'live';
   road.deadline = state.time + 150;
@@ -252,7 +254,7 @@ function start() {
 }
 export function roadStatus() {
   if (!local()) return '';
-  if (road.phase === 'won') return vendorName() + ' · ' + directions(cart());
+  if (road.phase === 'won') return road.vendor ? vendorName() + ' · ' + directions(cart()) : '';
   if (road.mode === 'hunt') return (road.moon ? 'Nightglass · ' : 'Tollkeeper · ') + directions(target()) + ' · ' + seconds() + 's';
   if (road.phase === 'offer') return 'Ring the bell · ' + directions(road) + ' · ' + seconds() + 's';
   return 'Defence ' + road.wave + '/3 · ' + (road.left ? road.left + ' left' : 'Regroup') + ' · ' + seconds() + 's';
@@ -273,14 +275,14 @@ export const roadFight = {
     !present()
       ? []
       : [
-          [road.cartX, road.cartY, '#ffda75', 5, '¤'],
+          ...(road.vendor ? [[road.cartX, road.cartY, '#ffda75', 5, '¤']] : []),
           ...(road.phase === 'won' ? [] : [[target().x, target().y, '#ff9e79', 6, road.mode === 'hunt' ? '☠' : '!']]),
         ],
   names: () =>
     !present()
       ? []
       : [
-          [road.cartX, road.cartY, vendorName(), '#ffe6ad'],
+          ...(road.vendor ? [[road.cartX, road.cartY, vendorName(), '#ffe6ad']] : []),
           ...(road.phase === 'won' ? [] : [[target().x, target().y, title(), '#ffa988']]),
         ],
   journal: () =>
@@ -295,10 +297,7 @@ export const roadFight = {
                 ? road.moon ? 'Follow the skull. Dodge the moth’s moon pools and ring of light.' : 'Follow the skull on your map. Beware the rider’s charge.'
                 : 'Press E at the bell to start three waves. Stay within 90 m and finish in 150 seconds.') +
             ' ' +
-            vendorName() +
-            ' is trading near ' +
-            road.place +
-            '. ' +
+            (road.vendor ? vendorName() + ' is trading near ' + road.place + '. ' : '') +
             (progress().roadWins ? 'Victories earn gold and XP.' : 'Your first victory earns a Bellkeeper’s Knot ring.'),
         },
 };

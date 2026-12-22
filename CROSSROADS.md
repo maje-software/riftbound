@@ -5,7 +5,7 @@ Crossroads builds on Wayfinder (`492a40dd94f64305a4b6f61c0507819e62e56aa7`). The
 ## First outing
 
 1. Choose a homeland, then finish its first quest. The first of the six introductory quests you complete awards a Common weapon for your class. Open the bag to equip it. Finishing other starting quests cannot duplicate this reward.
-2. Watch for the alarm bell, the striped cart and a direction under the zone name. A stop opens after about 16 seconds of active surface play if clear ground is available. The encounter guide in the journal shows which event is active.
+2. Watch for the alarm bell and a direction under the zone name. At night Bram’s striped cart comes with it. A stop opens after about 16 seconds of active surface play if clear ground is available. The encounter guide in the journal shows which event is active.
 3. Press E beside the bell to volunteer. Defeat three waves within 150 seconds. The second wave has ranged thieves. Save a crowd control ability for the Quiet Guard. Leaving the area for 12 seconds ends the defence.
 4. The next stop brings Bram’s night market and a mounted patrol. Follow the skull on the map. The Tollkeeper charges, sends out crescents and casts a gravity well. A stop usually lasts three minutes. After a victory the merchant stays for 50 seconds. The next visit follows a short break.
 5. Your first successful road event awards the Bellkeeper’s Knot ring. Later wins award gold and XP. Every nearby living participant qualifies. Manually attune a new waystone to earn a Waystone Compass trinket. Fast travel and scripted unlocks do not count.

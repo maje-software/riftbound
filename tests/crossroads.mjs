@@ -118,18 +118,11 @@ try {
     return [a.classId, road.place, road.x, road.y, road.cartX, road.cartY, expansionHint()];
   });
   console.log(log);
-  await snap('cart');
   await p.evaluate(() => {
-    const { s, state, road, f, view, interact, check, buyOffer } = X;
-    interact();
-    check(state.shopOpen === 'tinker', 'Merchant interaction ' + state.shopOpen);
+    const { s, road, f, view, check } = X;
+    // Ada’s cart is switched off (ADA_COMES in roadwatch.js), so by day the bell comes without a merchant.
+    check(!road.vendor && !f.hint(), 'A merchant came by day ' + JSON.stringify(road));
     s.lootState.coins = 100;
-    buyOffer(0);
-    check(s.bag.some((i) => i.name === 'Ropeworker’s Grips') && s.lootState.coins < 100, 'Trade');
-  });
-  await p.evaluate(() => {
-    const { road, view, closeShop } = X;
-    closeShop();
     view(road.x, road.y + 50);
   });
   await snap('bell');

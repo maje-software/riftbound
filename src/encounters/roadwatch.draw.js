@@ -126,7 +126,7 @@ export function drawRoadStop(inView) {
     draw(state.time);
     ctx.restore();
   }
-  at(road.cartX, road.cartY, market);
+  if (road.vendor) at(road.cartX, road.cartY, market);
   if (road.mode === 'defence') at(road.x, road.y, bell);
 }
 export function drawRoadFoe(e) {

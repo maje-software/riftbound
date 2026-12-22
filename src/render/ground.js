@@ -245,27 +245,47 @@ function bloodSource() {
   };
 }
 let refineBlood = false;
+// The fine ground is painted by several workers, a band of rows each: one alone took some ten seconds, and whoever
+// started to play before that saw the coarse ground first and then the fine one snap in. The Blood God's needs one.
 function refine(corrupt) {
   // Keep the preview in constrained browsers without blob workers, including offline file viewers.
-  let worker;
+  const workers = [];
+  const stop = () => workers.forEach((w) => w.terminate());
   try {
-    worker = new TerrainWorker();
-    const mask = corrupt ? bloodSource() : roadMask(targetStep);
-    worker.onerror = () => worker.terminate();
-    worker.onmessage = ({ data }) => {
-      worker.terminate();
-      if (data.blood) {
-        bloodWorldTexture = texture(data);
-        bloodStep = data.step;
-        return;
+    const mask = corrupt ? bloodSource() : roadMask(targetStep),
+      { width, height } = mask,
+      count = corrupt ? 1 : Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 2) - 2)),
+      rows = Math.ceil(height / count);
+    let left = count;
+    for (let k = 0; k < count; k++) {
+      const row = k * rows,
+        tall = Math.min(rows, height - row);
+      if (tall <= 0) {
+        left--;
+        continue;
       }
-      groundTextures[0] = texture(data);
-      terrainStep = data.step;
-      bakeGroundDetails();
-    };
-    worker.postMessage(mask, [mask.pixels.buffer]);
+      const worker = new TerrainWorker(),
+        pixels = count === 1 ? mask.pixels : mask.pixels.slice(row * width * 4, (row + tall) * width * 4);
+      workers.push(worker);
+      worker.onerror = stop;
+      worker.onmessage = ({ data }) => {
+        worker.terminate();
+        if (count > 1) mask.pixels.set(data.pixels, row * width * 4);
+        else mask.pixels = data.pixels;
+        if (--left) return;
+        if (corrupt) {
+          bloodWorldTexture = texture(mask);
+          bloodStep = mask.step;
+          return;
+        }
+        groundTextures[0] = texture(mask);
+        terrainStep = mask.step;
+        bakeGroundDetails();
+      };
+      worker.postMessage({ ...mask, height: tall, row, pixels }, [pixels.buffer]);
+    }
   } catch {
-    worker?.terminate();
+    stop();
   }
 }
 export function setupGround() {

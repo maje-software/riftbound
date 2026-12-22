@@ -24,14 +24,16 @@ import {
   southWarp,
 } from '../world/regions.js';
 
-// Each pixel uses just its own road mask channels, so the buffer can be reused in place.
-export function paintTerrain({ width: tw, height: th, step: terrainStep, seed: terrainSeed, pixels: roads }) {
+// Each pixel uses just its own road mask channels, so the buffer can be reused in place, and a band of rows can be
+// painted apart from the others (`row`: the map row its first row is; several workers share the fine ground).
+export function paintTerrain({ width: tw, height: th, step: terrainStep, seed: terrainSeed, pixels: roads, row = 0 }) {
   const A = roads;
-  for (let j = 0; j < th; j++)
+  for (let line = 0; line < th; line++)
     for (let i = 0; i < tw; i++) {
-      const x = i * terrainStep,
+      const j = line + row,
+        x = i * terrainStep,
         y = j * terrainStep,
-        idx = (j * tw + i) * 4;
+        idx = (line * tw + i) * 4;
       const n = terrainNoise(x, y, 390, terrainSeed),
         m = terrainNoise(x, y, 135, terrainSeed + 23),
         f = terrainNoise(x, y, 39, terrainSeed + 37),

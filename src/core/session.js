@@ -1,9 +1,11 @@
 // Who am I in the network game: URL parameters, NET role/connection, ?manual test mode.
 
 // A network guest (?mp=CODE) asks the host for its world seed before anything is built, so the map matches.
+// The code comes from the address and is shown on the page, so characters that could form markup are dropped.
+export const roomCode = (mp) => mp.toUpperCase().replace(/[<>&"'`]/g, '');
 export const JOIN_ROOM = (() => {
   const mp = new URLSearchParams(location.search).get('mp');
-  return mp && mp !== 'new' ? mp.toUpperCase() : null;
+  return mp && mp !== 'new' ? roomCode(mp) || null : null;
 })();
 export const NET_PARAMS = new URLSearchParams(location.search);
 export const PARTY_LIMIT = 4;

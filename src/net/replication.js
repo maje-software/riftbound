@@ -1,6 +1,6 @@
 // What travels over the network: hazard lists, event visibility, pruning, status badge, starting a session.
 import { toast } from '../core/events.js';
-import { NET, NET_PARAMS } from '../core/session.js';
+import { NET, NET_PARAMS, roomCode } from '../core/session.js';
 import { enemyShots, localSlot, projectiles, slotById, slots } from '../core/state.js';
 import { fights } from '../encounters/fights.js';
 import { linkLost, netGuestReceive, netGuestSend, watchHost } from './guest.js';
@@ -190,7 +190,7 @@ export function netStart() {
   } else {
     NET.role = 'guest';
     NET.status = 'joining…';
-    NET.room = mp.toUpperCase();
+    NET.room = roomCode(mp);
     localSlot.name = netName();
     NET.conn = connectRelay({
       ...common,

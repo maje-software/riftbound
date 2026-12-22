@@ -14,6 +14,13 @@ export function setupExperiments() {
   channel('gldrape', 'EXPERIMENT: bend the ground over the hills as one WebGL mesh instead of hundreds of image copies', {
     temporary: true,
   });
+  channel(
+    'glsprites',
+    'EXPERIMENT: draw trees, wild decor and mountain faces as batched WebGL quads instead of one image copy each',
+    {
+      temporary: true,
+    },
+  );
   channel('noworld', 'EXPERIMENT: do not draw the world at all (the picture freezes; the game and the HUD go on)', {
     temporary: true,
   });

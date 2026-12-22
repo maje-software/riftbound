@@ -5,7 +5,9 @@ import { shelfZ } from '../world/scarps.js';
 // whatever stands lower on the screen (a larger y at its foot) is drawn over what stands behind it, whatever kind it is.
 // A source registers once, in its setup…(): depthSource((add) => { for each thing in view: add(footY, paint, thing) }).
 // paint(thing) draws it. People, creatures and players are drawn after this pass, so they are always on top.
-import { ctx } from './canvas.js';
+import { ctx, paintOn } from './canvas.js';
+import { debugOn } from '../debug/console.js';
+import { beginSprites, flushSprites, recorder, replayLater } from './spriteGl.js';
 import { landZ } from '../world/landforms.js';
 const sources = [];
 const items = []; // [footY, paint, thing, order] reused every frame
@@ -35,14 +37,47 @@ export function drawDepth() {
     item[4] = Number.isFinite(x) ? shelfZ(x, y, landZ(x, y)) : 0;
   }
   shadowPass(list);
+  if (debugOn.glsprites && beginSprites(ctx)) drawBatched(list);
+  else
+    for (const [, paint, thing, , z] of list) {
+      ctx.save();
+      if (z) ctx.translate(0, -z);
+      paint(thing);
+      ctx.restore();
+    }
+  canopyLife(list);
+  for (let i = 0; i < count; i++) items[i][2] = null; // don't hold on to things that were removed
+}
+
+// EXPERIMENT (debug.glsprites): what is only pictures (trees, wild decor, mountain faces) is recorded and drawn in
+// batches on the graphics card; whatever needs the 2D context is drawn there, after the batch before it.
+// What such a painter draws besides its pictures (a firefly, a burning tree) comes last, over everything in the pass.
+const PICTURES = new Set(['drawScenery', 'drawDecor', 'paintOutcrop']);
+function drawBatched(list) {
+  const screen = ctx;
   for (const [, paint, thing, , z] of list) {
+    if (PICTURES.has(paint.name)) {
+      try {
+        paintOn(recorder, () => {
+          recorder.save();
+          if (z) recorder.translate(0, -z);
+          paint(thing);
+          recorder.restore();
+        });
+      } catch {
+        // more pictures than one batch holds, or an empty one: left out for this frame
+      }
+      recorder.settle();
+      continue;
+    }
+    flushSprites(screen);
     ctx.save();
     if (z) ctx.translate(0, -z);
     paint(thing);
     ctx.restore();
   }
-  canopyLife(list);
-  for (let i = 0; i < count; i++) items[i][2] = null; // don't hold on to things that were removed
+  flushSprites(screen);
+  replayLater(screen);
 }
 
 // A separate local pass lets multi-level surfaces occlude people here without changing the old world's paint order.

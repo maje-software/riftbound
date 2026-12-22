@@ -126,6 +126,7 @@ export function liveCanvas(w, h, attributes) {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
+  c.live = true; // painted again while playing: render/spriteGl.js keeps no copy of it
   const g = c.getContext('2d', attributes);
   if (GECKO) tend(c, g);
   return c;

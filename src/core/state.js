@@ -1,6 +1,5 @@
 // ALL shared game state: state.*, the player slots, the current player bindings and asPlayer().
-import { newProgress } from '../player/progress.js';
-import { respawnPoint } from '../world/map.js';
+import { newProgress } from './progress.js';
 
 // Game state shared by the simulation (Phase 2). See MULTIPLAYER_PLAN.md.
 export const state = {};
@@ -188,6 +187,7 @@ export function makeSlot(id, name, parts) {
 const firstSim = {};
 export let newPlayerTemplate;
 // Adds another player next to the spawn point (local co-op testing now, network guests in Phase 4).
+let respawnPoint;
 let lastId = 1; // never given twice: guests and those who lost their connection remember them
 export function addPlayer(name) {
   const t = structuredClone(newPlayerTemplate),
@@ -202,7 +202,8 @@ export function addPlayer(name) {
 }
 
 // Runs once at startup, called by main.js.
-export function setupState() {
+export function setupState(spawn) {
+  respawnPoint = spawn;
   for (const k of PER_PLAYER_STATE) {
     firstSim[k] = state[k];
     delete state[k];

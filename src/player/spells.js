@@ -10,7 +10,8 @@ import { pocketAt } from '../core/constants.js';
 import { pickGround } from '../core/projection.js';
 import { burst, toast, uiChanged } from '../core/events.js';
 import { clamp, segmentHitsCircle } from '../core/math.js';
-import { curSlot, mouseWorld, player, skills, state } from '../core/state.js';
+import { ownerOf } from '../core/party.js';
+import { asPlayer, curSlot, mouseWorld, player, projectiles, skills, state } from '../core/state.js';
 import { blood, bloodchainStrike } from '../encounters/blood.js';
 import { voidEncounter } from '../encounters/null.js';
 import { damageCow } from '../enemies/cows.js';
@@ -194,7 +195,30 @@ export function advanceProjectile(p, dt) {
 }
 // Where a shot broke on rock: a few splinters at its own height, so it is seen to stop and not to vanish.
 const SHOT_HEIGHT = 22;
-export function updateProjectile(p, dt) {
+// Nearby shots share one broad phase until impact. Rebuild after a hit because
+// kills, knockbacks and boss transitions can change targets within this tick.
+export function stepProjectiles(dt) {
+  const volley = projectiles.length > 1 ? { targets: [], valid: false } : null;
+  for (const p of projectiles) asPlayer(ownerOf(p), () => updateProjectile(p, dt, volley));
+}
+function shotTargets(volley, x, y, endX, endY, radius) {
+  if (!volley) return enemies;
+  const span = 512;
+  const extent = Math.max(Math.abs(endX - x), Math.abs(endY - y)) + radius;
+  if (extent > span) return enemies;
+  if (!volley.valid || Math.max(Math.abs(x - volley.x), Math.abs(y - volley.y)) + extent > span) {
+    volley.x = x;
+    volley.y = y;
+    volley.targets.length = 0;
+    for (const e of enemies) {
+      const reach = span + (e.r || 24);
+      if (Math.abs(e.x - x) <= reach && Math.abs(e.y - y) <= reach) volley.targets.push(e);
+    }
+    volley.valid = true;
+  }
+  return volley.targets;
+}
+export function updateProjectile(p, dt, volley = null) {
   const oldX = p.x,
     oldY = p.y,
     oldZ = shotHeight(p);
@@ -202,7 +226,11 @@ export function updateProjectile(p, dt) {
     if (p.broke) burst(oldX, oldY - SHOT_HEIGHT, p.fire ? '#ffb46e' : '#dfe7f3', 7);
     return;
   }
-  function intersects(t, r) {
+  const reachX = Math.abs(p.x - oldX) + (p.r || 0),
+    reachY = Math.abs(p.y - oldY) + (p.r || 0);
+  function intersects(t, r, hostile = false) {
+    if (Math.abs(t.x - oldX) > reachX + r || Math.abs(t.y - oldY) > reachY + r) return false;
+    if (hostile && !canHit(t)) return false;
     const size = r + (p.r || 0);
     if (!segmentHitsCircle(oldX, oldY, p.x, p.y, t.x, t.y, size)) return false;
     // Check height at the closest point on the swept segment. A wide creature below the bridge
@@ -217,6 +245,7 @@ export function updateProjectile(p, dt) {
   if (p.site !== undefined) {
     const o = sites[p.site];
     if (o?.hp && intersects(o, o.r)) {
+      if (volley) volley.valid = false;
       chop(o, 1);
       p.life = 0;
       return;
@@ -225,14 +254,16 @@ export function updateProjectile(p, dt) {
   // Peaceful cows still have solid projectile hitboxes: bolts stop on impact rather than passing through.
   for (const cow of cows) {
     if (cow.hp > 0 && intersects(cow, cow.kind === 'rabbit' ? cow.r : 24)) {
+      if (volley) volley.valid = false;
       damageCow(cow, p.damage, p.skill);
       p.life = 0;
       break;
     }
   }
   if (p.life <= 0) return;
-  for (const en of enemies)
-    if (canHit(en) && intersects(en, en.r || 24)) {
+  for (const en of shotTargets(volley, oldX, oldY, p.x, p.y, p.r || 0))
+    if (intersects(en, en.r || 24, true)) {
+      if (volley) volley.valid = false;
       const at = { x: en.x, y: en.y, z: heightOf(en), surfaceId: en.surfaceId };
       p.life = 0;
       const element = p.splash && p.origin === 'mage' ? 'lightning' : p.arrow && p.origin === 'ranger' ? 'impact' : null;

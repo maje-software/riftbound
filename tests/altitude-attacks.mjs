@@ -21,7 +21,7 @@ try {
       { updateBladeContact } = await import('/src/player/combat.js'),
       { shotHeight, aimPoint } = await import('/src/player/strike.js'),
       { shotView } = await import('/src/render/bolts.js'),
-      { cast, updateProjectile } = await import('/src/player/spells.js'),
+      { cast, updateProjectile, stepProjectiles } = await import('/src/player/spells.js'),
       { updateZones } = await import('/src/player/zones.js'),
       { summon, updateMinions } = await import('/src/player/minions.js'),
       { useArt } = await import('/src/player/armory.js'),
@@ -106,6 +106,19 @@ try {
       tickUltimate();
       check(hurt(victim) && !hurt(hidden), 'ultimate changed level');
     }
+
+    // A volley must keep the first valid target in source order and ignore the floor below.
+    setup('mage', 67960, 39400, 'bridge');
+    const below = mock(68090, 39400, 'strand'),
+      first = mock(68090, 39400, 'bridge'),
+      second = mock(68090, 39400, 'bridge');
+    aim(first);
+    cast(0);
+    const bolt = projectiles[0];
+    bolt.splash = 0;
+    projectiles.push({ ...bolt });
+    for (let i = 0; i < 120 && projectiles.some((q) => q.life > 0); i++) stepProjectiles(dt);
+    check(hurt(first) && !hurt(second) && !hurt(below) && projectiles.every((q) => q.life <= 0), 'volley target order or floor');
 
     // A pier obstructs shots below, but not the same shot flying over it.
     for (const floor of ['strand', 'bridge']) {

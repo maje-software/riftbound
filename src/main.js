@@ -52,7 +52,7 @@ import { setupCollision } from './world/collision.js';
 import { setupDiscoveries } from './world/discoveries.js';
 import { setupLedges } from './world/ledges.js';
 import { setupEmberwatch } from './world/emberwatch.js';
-import { setupMap } from './world/map.js';
+import { respawnPoint, setupMap } from './world/map.js';
 import { setupSky } from './world/sky.js';
 import { setupWaypoints } from './world/waypoints.js';
 
@@ -129,7 +129,7 @@ setupDialogue();
 setupCampaign();
 
 // Players: player 1 adopts everything built above.
-setupState();
+setupState(respawnPoint);
 setupProfile();
 setupBots();
 setupTestHook();

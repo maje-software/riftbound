@@ -19,19 +19,29 @@ export function everyoneDown() {
 }
 // Nearest living player to a point/entity. With one player this is always that player.
 export function nearestAlive(o) {
-  const matching = alivePlayers().filter((s) => !o || pocketAt(s.avatar.x, s.avatar.y) === pocketAt(o.x, o.y));
-  const a = matching.length ? matching : alivePlayers();
-  if (a.length <= 1 || !o) return a[0] || localSlot;
-  let best = a[0],
-    bd = Infinity;
-  for (const s of a) {
+  if (slots.length === 1) return slots[0].sim.dead ? localSlot : slots[0];
+  const room = o && pocketAt(o.x, o.y);
+  let best, distance;
+  let matched = false;
+  for (const s of slots) {
+    if (s.sim.dead) continue;
+    if (!o) return s;
+    const here = pocketAt(s.avatar.x, s.avatar.y) === room;
+    if (matched && !here) continue;
+    if (!best || (here && !matched)) {
+      best = s;
+      matched = here;
+      distance = undefined;
+      continue;
+    }
+    distance ??= spaceDistance(best.avatar, o);
     const d = spaceDistance(s.avatar, o);
-    if (d < bd) {
-      bd = d;
+    if (d < distance) {
+      distance = d;
       best = s;
     }
   }
-  return best;
+  return best || localSlot;
 }
 // A random living player matching filter (no random draw when there is only one, so solo stays identical).
 export function pickAlive(filter = () => true) {

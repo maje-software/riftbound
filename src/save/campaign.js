@@ -13,7 +13,7 @@ import { blood } from '../encounters/blood.js';
 import { voidEncounter } from '../encounters/null.js';
 import { ritual } from '../encounters/ritual.js';
 import { nameSkills, refreshAppearance } from '../player/origins.js';
-import { newProgress } from '../player/progress.js';
+import { newProgress } from '../core/progress.js';
 import { applyTalents } from '../player/talents.js';
 import { observeSlot, protectSlot, readSlot, writeSlot } from './archive.js';
 import { atlasData, restoreAtlas } from '../render/survey.js';

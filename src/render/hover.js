@@ -5,7 +5,8 @@ import { heightOf, canReach, spaceDistance } from '../combat/altitude.js';
 import { player, state } from '../core/state.js';
 import { clamp } from '../core/math.js';
 import { isHeavy } from '../player/strike.js';
-import { cows, enemies } from '../world/map.js';
+import { frameEnemies } from './frameEnemies.js';
+import { cows } from '../world/map.js';
 import { pointer, drawnAim, drawReticle } from './pointer.js';
 import { canvas, ctx } from './canvas.js';
 import { creatureName } from './wildlings.js';
@@ -21,7 +22,7 @@ export function hovered() {
       d = Math.hypot(drawnAim.x - e.x, drawnAim.planeY - (e.y - heightOf(e) - r * 0.4));
     if (d < r * 1.5 + 10 && d < bestD) [best, bestD] = [e, d];
   };
-  for (const e of enemies) consider(e);
+  for (const e of frameEnemies(drawnAim.x, drawnAim.x)) consider(e);
   for (const c of cows) consider(c);
   return best;
 }

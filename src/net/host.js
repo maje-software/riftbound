@@ -412,7 +412,13 @@ function buildSnapshot(g, events, shared) {
       eidOf(e);
       ids.push(e.eid);
       cur.add(e.eid);
-      const d = enc.diff('e' + e.eid, pruneEnt(e), true);
+      // Share only the public payload for this send. Delta history stays per connection.
+      let record = shared.entities?.get(e);
+      if (!record) {
+        record = pruneEnt(e);
+        shared.entities?.set(e, record);
+      }
+      const d = enc.diff('e' + e.eid, record, true);
       if (d) {
         d.id = e.eid;
         out.push(d);
@@ -427,9 +433,11 @@ function buildSnapshot(g, events, shared) {
   pack(shared.visible?.get(g).cows ?? cows, msg.c, msg.cids);
   for (const id of g.sentEnts) if (!cur.has(id)) enc.forget('e' + id);
   g.sentEnts = cur;
-  for (const f of fights()) {
-    const d = f.state && enc.diff('fight ' + f.id, pruneEnc(f.state, f.syncSkip || []), true);
-    if (d) (msg.enc ??= {})[f.id] = d;
+  // Resolve entity references only after pack() assigns the first receiver's IDs.
+  shared.fights ??= fights().filter((f) => f.state).map((f) => [f.id, pruneEnc(f.state, f.syncSkip || [])]);
+  for (const [id, record] of shared.fights) {
+    const d = enc.diff('fight ' + id, record, true);
+    if (d) (msg.enc ??= {})[id] = d;
   }
   // Bullets, projectiles and telegraphs: sent once when they appear, removal announced.
   const live = new Set();
@@ -490,7 +498,10 @@ export function netHostSend(dt) {
   const now = performance.now();
   if (!NET.peers.size) return;
   const shared = { chests: chests.filter(chestOpened).map((c) => c.legacyId) };
-  if (NET.peers.size > 1) shared.visible = visibleLists(NET.peers.values());
+  if (NET.peers.size > 1) {
+    shared.visible = visibleLists(NET.peers.values());
+    shared.entities = new Map();
+  }
   for (const s of NET.peers.values()) {
     if (s.seq === s.acked) s.ackedAt = now;
     else if (now - s.ackedAt > STALLED) {
@@ -509,7 +520,8 @@ export function netHostSend(dt) {
     } catch (err) {
       // Trouble with one guest must not stop the others from getting theirs.
       console.error('snapshot for', s.name, err);
-      s.full = true;
+      // Building the failed packet already advanced this receiver's delta history.
+      resync(s);
     }
   }
 }

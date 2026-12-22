@@ -20,13 +20,14 @@ export function foesNear(x, y, r, withCows = true, source = player, mode = 'area
   // A persistent field or a companion can be on a different floor from its owner.
   const centre = source.x === x && source.y === y ? source : groundPoint(x, y, source);
   const list = [];
-  const add = (t) => {
+  const add = (t, hostile) => {
     const size = (t.r || 18) * 0.5;
     if (Math.abs(t.x - x) >= r + size || Math.abs(t.y - y) >= r + size) return;
+    if (hostile && !canHit(t)) return;
     const d = spaceDistance(centre, t) - size;
     if (d < r && canReach(centre, t, mode)) list.push([d, t]);
   };
-  for (const e of enemies) if (canHit(e)) add(e);
+  for (const e of enemies) add(e, true);
   if (withCows) for (const c of cows) if (c.hp > 0) add(c);
   return list.sort((a, b) => a[0] - b[0]).map((q) => q[1]);
 }

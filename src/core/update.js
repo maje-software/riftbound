@@ -30,7 +30,7 @@ import { respawnPlayer, updateDowned } from '../player/death.js';
 import { updateMinions } from '../player/minions.js';
 import { afterMove, tickPlayerTimers, updateLocalPlayer } from '../player/movement.js';
 import { discoverRegion, frontQuests, progress, milestoneXP } from '../player/progress.js';
-import { updateProjectile } from '../player/spells.js';
+import { stepProjectiles } from '../player/spells.js';
 import { updateAfflictions } from '../player/strike.js';
 import { updateZones } from '../player/zones.js';
 import { inCity } from '../world/city.js';
@@ -139,7 +139,7 @@ export function update(dt) {
     });
   for (const s of alivePlayers()) asPlayer(s, () => updateBladeContact(dt));
   if (everyoneDown() || state.won) return;
-  for (const p of projectiles) asPlayer(ownerOf(p), () => updateProjectile(p, dt));
+  stepProjectiles(dt);
   for (let i = projectiles.length - 1; i >= 0; i--) if (projectiles[i].life <= 0) projectiles.splice(i, 1);
   for (let i = frostNovaFx.length - 1; i >= 0; i--) {
     frostNovaFx[i].age += dt;

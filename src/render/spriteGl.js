@@ -101,7 +101,7 @@ function textureOf(picture) {
   }
   const w = picture.naturalWidth || picture.width,
     h = picture.naturalHeight || picture.height;
-  if (!w || !h) throw new Error('an empty picture');
+  if (!w || !h) return null;
   if (picture.live) {
     textures.set(picture, (entry = { pool: [], used: 0 }));
     lives.push(entry);
@@ -253,8 +253,9 @@ class Recorder {
   }
   drawImage(picture, ...at) {
     if (this.deferring) return void later.push(['drawImage', [picture, ...at]]);
-    const entry = textureOf(picture),
-      [a, b, c, d, e, f, g, h] = at;
+    const entry = textureOf(picture);
+    if (!entry) return;
+    const [a, b, c, d, e, f, g, h] = at;
     if (e === undefined) this.quad(entry, 0, 0, 1, 1, a, b, c ?? entry.w, d ?? entry.h, 1, 1, 1, 1);
     else this.quad(entry, a / entry.w, b / entry.h, (a + c) / entry.w, (b + d) / entry.h, e, f, g, h, 1, 1, 1, 1);
   }
@@ -267,7 +268,7 @@ class Recorder {
   }
   // One picture: its corners through the transform, with its opacity (colours are premultiplied).
   quad(entry, u0, v0, u1, v1, x, y, w, h, r, g, b, alpha) {
-    if (count >= MOST) throw new Error('too many pictures');
+    if (count >= MOST) flushSprites(real);
     if ((count + 1) * FLOATS > quads.length) {
       const larger = new Float32Array(quads.length * 2);
       larger.set(quads);

@@ -1,4 +1,5 @@
 // XP, levels, talents, stats, quests and per-player progress.
+import { newProgress } from '../core/progress.js';
 import { loadShot } from '../items/loadout.js';
 import { orders, pieceCount, attunements } from '../items/regalia.js';
 import { specOf, talentPause, applyTalents, cooldownFactor, talentGives } from './talents.js';
@@ -151,19 +152,6 @@ export function gainXp(amount) {
     uiChanged('talents');
     burst(player.x, player.y, '#ffe08a', 24);
   }
-}
-export function newProgress() {
-  return {
-    discoveries: [],
-    visited: ['forest'],
-    waypoints: ['home'],
-    events: { spore: 0, glass: 0, cinder: 0 },
-    chests: 0,
-    claimed: [],
-    bosses: [],
-    voidWins: 0,
-    arenaBest: 0,
-  };
 }
 export function progress() {
   return curSlot?.progress || newProgress();

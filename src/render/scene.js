@@ -42,8 +42,9 @@ import { drawWarren } from '../encounters/warren.draw.js';
 import { warrenGate } from '../world/warren.js';
 import { drawRelief, wildlife } from './wilds.js';
 import { atSea, belfryGate } from '../world/relief.js';
-import { ABYSS_BORDER, NORTH_EXPANSION, far, pocketAt, world } from '../core/constants.js';
-import { terrainSmooth } from '../core/math.js';
+import { ABYSS_BORDER, far, pocketAt, world } from '../core/constants.js';
+import { withFrameEnemies } from './frameEnemies.js';
+import { indexSites } from '../world/siteIndex.js';
 import { player } from '../core/state.js';
 import { blood, worldBloodAmount } from '../encounters/blood.js';
 import { drawDungeonScene } from '../encounters/dungeon.draw.js';
@@ -75,38 +76,24 @@ import { worksScene } from '../encounters/works.draw.js';
 
 // Trees never change after the map is built, so the ones that are drawn at all (not at sea, not on a dungeon gate) are
 // sorted once into a grid of cells; each frame looks only at the cells in view, in the trees' original order.
-const CELL = 512;
-let treeGrid = null;
+let treeGrid;
 function treesInView() {
   if (!treeGrid) {
     arrangeCanopies(trees);
-    treeGrid = new Map();
-    trees.forEach((t, i) => {
-      if (atGate(t.x, t.y)) return;
-      if (Math.hypot(t.x - wayhouses.briar.gate.x, t.y - wayhouses.briar.gate.y) < 118) return;
-      if (Math.hypot(t.x - hatch.x, t.y - hatch.y) < 146) return;
-      if (atSea(t.x, t.y) || Math.hypot(t.x - belfryGate.x, t.y - belfryGate.y) <= 98) return;
-      if (Math.hypot(t.x - warrenGate.x, t.y - warrenGate.y) <= 140) return;
-      const k = Math.floor(t.x / CELL) * 4096 + Math.floor(t.y / CELL);
-      if (!treeGrid.has(k)) treeGrid.set(k, []);
-      treeGrid.get(k).push([i, t]);
-    });
+    treeGrid = indexSites(trees.filter((t) => {
+      if (atGate(t.x, t.y)) return false;
+      if (Math.hypot(t.x - wayhouses.briar.gate.x, t.y - wayhouses.briar.gate.y) < 118) return false;
+      if (Math.hypot(t.x - hatch.x, t.y - hatch.y) < 146) return false;
+      if (atSea(t.x, t.y) || Math.hypot(t.x - belfryGate.x, t.y - belfryGate.y) <= 98) return false;
+      return Math.hypot(t.x - warrenGate.x, t.y - warrenGate.y) > 140;
+    }));
   }
-  const found = [];
-  // A tree reaches up to 335 x its scale above its foot and 175 to the side (scale stays under 2).
-  for (let cx = Math.floor((cam.x - 360) / CELL); cx <= Math.floor((cam.x + W + 360) / CELL); cx++)
-    for (let cy = Math.floor((cam.y - 80) / CELL); cy <= Math.floor((cam.y + H + 680) / CELL); cy++)
-      for (const it of treeGrid.get(cx * 4096 + cy) || []) {
-        const t = it[1];
-        if (
-          t.x + 175 * t.scale >= cam.x - 10 &&
-          t.x - 175 * t.scale <= cam.x + W + 10 &&
-          t.y + 30 * t.scale >= cam.y - 10 &&
-          t.y - 335 * t.scale <= cam.y + H + 170
-        )
-          found.push(it);
-      }
-  return found.sort((a, b) => a[0] - b[0]).map((it) => it[1]);
+  return treeGrid(cam.x - 360, cam.y - 80, cam.x + W + 360, cam.y + H + 680).filter((t) =>
+    t.x + 175 * t.scale >= cam.x - 10 &&
+    t.x - 175 * t.scale <= cam.x + W + 10 &&
+    t.y + 30 * t.scale >= cam.y - 10 &&
+    t.y - 335 * t.scale <= cam.y + H + 170
+  );
 }
 // The Abyss's decorations stand where the land is clear; that never changes, so it is asked once per decoration.
 const abyssSpots = new Map();
@@ -116,6 +103,9 @@ function abyssClear(i, x, y, r) {
   return ok;
 }
 export function draw() {
+  withFrameEnemies(drawFrame);
+}
+function drawFrame() {
   locatePointer();
   // On the islands, paint only the ground as a surface. Every structure stands at a single height.
   const realm = pocketAt(player.x, player.y);
@@ -279,32 +269,11 @@ function scene() {
     ctx.fillText('WHERE EMBERS FREEZE AND DEMONS STIR', far(3150), 96);
     ctx.restore();
   }
-  ctx.save();
-  ctx.translate(0, NORTH_EXPANSION);
-  let viewL = Math.max(0, Math.floor(cam.x / 64) * 64 - 64),
-    viewT = Math.max(0, Math.floor((cam.y - NORTH_EXPANSION) / 64) * 64 - 64);
-  let viewR = Math.min(world.w, cam.x + W + 64),
-    viewB = Math.min(world.h, cam.y + H - NORTH_EXPANSION + 64);
-  let inView = (x, y, pad = 80) => x + pad >= viewL && x - pad <= viewR && y + pad >= viewT && y - pad <= viewB;
-  // Seamless terrain is drawn once above, including naturally blended wet soil.
-  const smoothBlend = terrainSmooth;
-  ctx.fillStyle = '#b9c0c8';
-  ctx.font = 'bold 19px Georgia';
-  ctx.textAlign = 'center';
-
-  ctx.save();
-  ctx.font = 'bold 18px Georgia';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#f0c77f';
-  ctx.fillStyle = '#b7cad8';
-  ctx.restore();
-
-  ctx.restore();
-  viewL = Math.max(0, Math.floor(cam.x / 64) * 64 - 64);
-  viewT = Math.max(0, Math.floor(cam.y / 64) * 64 - 64);
-  viewR = Math.min(world.w, cam.x + W + 64);
-  viewB = Math.min(world.h, cam.y + H + 64);
-  inView = (x, y, pad = 80) => x + pad >= viewL && x - pad <= viewR && y + pad >= viewT && y - pad <= viewB;
+  const viewL = Math.max(0, Math.floor(cam.x / 64) * 64 - 64),
+    viewT = Math.max(0, Math.floor(cam.y / 64) * 64 - 64),
+    viewR = Math.min(world.w, cam.x + W + 64),
+    viewB = Math.min(world.h, cam.y + H + 64);
+  const inView = (x, y, pad = 80) => x + pad >= viewL && x - pad <= viewR && y + pad >= viewT && y - pad <= viewB;
   // Shifted city structures, forest and rocks are rendered in their new world positions.
   // Emberfall city and the Ashen Keep landmark silhouettes
   for (const b of structures) {
@@ -392,6 +361,6 @@ export function setupScene() {
   depthSource(drawQueuedGates);
   depthSource(provinceObjects);
   depthSource((add) => {
-    for (const t of treesInView()) add(t.y, drawScenery, treeSites.get(t));
+    for (const t of treesInView()) add(t.y, drawScenery, treeSites.get(t), true);
   });
 }

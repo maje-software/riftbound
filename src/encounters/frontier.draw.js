@@ -427,7 +427,7 @@ export function setupFrontierDraw() {
     }
     for (const o of nearbyDecor())
       if (!o.hidden && o.x > cam.x - 300 && o.x < cam.x + W + 300 && o.y > cam.y - 100 && o.y < cam.y + H + 520)
-        if(!atGate(o.x,o.y))add(o.y, drawDecor, o);
+        if (!atGate(o.x, o.y)) add(o.y, drawDecor, o, true);
     for (const o of frontierDecor)
       if (o.x > cam.x - 220 && o.x < cam.x + W + 220 && o.y > cam.y - 40 && o.y < cam.y + H + 340) add(o.y, drawSiteProp, o);
   });

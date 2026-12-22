@@ -102,7 +102,7 @@ export function updateBladeContact(dt) {
     by = y + 53 * sn - 13 * c;
   const hits = [];
   function check(e) {
-    if (!canHit(e) || Math.abs(e.x - x) > 150 || Math.abs(e.y - y) > 150) return;
+    if (Math.abs(e.x - x) > 150 || Math.abs(e.y - y) > 150 || !canHit(e)) return;
     if (segmentHitsCircle(ax, ay, bx, by, e.x, e.y, (e.r || 25) + 5) && canReach(player, e, 'melee')) hits.push(e);
   }
   for (const e of enemies) check(e);

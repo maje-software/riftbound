@@ -40,6 +40,14 @@ for (const f of files) {
   for (const target of deps)
     if (/^(ui|audio|render)\//.test(target) && target !== 'render/canvas.js') problems.push(`${f}: game logic imports ${target}`);
 }
+// Player slots must be constructible without loading the game, saves or world generation.
+const stateDeps = new Set(['core/state.js']);
+for (const f of stateDeps) {
+  for (const dep of graph.get(f) || []) {
+    if (dep === 'core/state.js') problems.push(f + ': circular import back to core/state.js');
+    stateDeps.add(dep);
+  }
+}
 const reachable = new Set(['main.js']);
 for (const f of reachable) {
   for (const dep of graph.get(f) || []) {

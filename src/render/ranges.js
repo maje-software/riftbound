@@ -40,7 +40,7 @@ export function groundRanges(add, runs, fallback) {
   for (let i of ranges(runs))
     if (visible(i, 0)) {
       if (hasFace(i.face))
-        ((i.windows = windowAt(i, (r ??= cutaways()))), drawLedges(ctx, i, 0, i.windows), add(i.y, paintOutcrop, i));
+        ((i.windows = windowAt(i, (r ??= cutaways()))), drawLedges(ctx, i, 0, i.windows), add(i.y, paintOutcrop, i, true));
       else for (let t of i.feet) add(t.y, fallback, t);
     }
 }

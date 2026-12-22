@@ -5,6 +5,7 @@ import { curseSeal } from './curse.js';
 import { drawDrops } from './fieldDrops.js';
 import { drawTarget } from './practice.js';
 import { drawScenery } from './destruction.js';
+import { indexSites } from '../world/siteIndex.js';
 import { supplies } from '../world/breakables.js';
 import { drawTracks, drawImpacts } from './contact.js';
 import { heightOf } from '../combat/altitude.js';
@@ -34,7 +35,8 @@ import { drawCoffer } from './coffers.js';
 import { lootItems, pickupGold } from '../items/loot.js';
 import { drawGold } from './gold.js';
 import { chestGuardCount, chestOpened, chests } from '../world/chests.js';
-import { cows, enemies, traders } from '../world/map.js';
+import { frameEnemies } from './frameEnemies.js';
+import { cows, traders } from '../world/map.js';
 import { drawTactics } from './tactics.js';
 import { drawAbilityFx, drawAfflictions, drawMinions, drawZones } from './abilities.js';
 import { H, W, cam, ctx } from './canvas.js';
@@ -45,8 +47,16 @@ import { drawClassShot, drawPlayerOverlay, drawPlayerRing, drawSamurai } from '.
 import { traderAtCart } from './wayfarers.js';
 import { RIDER_UP, drawMount, drawMounting } from './quests.js';
 
+const nearbySupplies = indexSites(supplies);
+const nearbyChests = indexSites(chests);
+function inCamera(query, pad) {
+  // The outdoor view rounds its origin down by up to 64 and adds another 64.
+  const margin = pad + 128;
+  return query(cam.x - margin, cam.y - margin, cam.x + W + margin, cam.y + H + margin);
+}
+
 export function drawCombat(inView) {
-  for (const o of supplies) {
+  for (const o of inCamera(nearbySupplies, 290)) {
     if (!inView(o.x, o.y, 290)) continue;
     ctx.save();
     ctx.translate(0, -heightOf(o));
@@ -65,14 +75,12 @@ export function drawCombat(inView) {
     }
   // enemies
   // First the widest possible test (including airborne bosses), then the exact one for its fight.
-  for (const en of enemies)
-    if (
-      en.hp > 0 &&
-      inView(en.x, en.y, (en.r || 24) + (en.kind === 'riftTitan' || en.kind === 'hearthwyrm' || en.kind === 'orryx' ? 540 : 400)) &&
-      inView(en.x, en.y - heightOf(en), (en.r || 24) + (en.duty === 'flank' && en.order ? 330 : encounterArt()[fightOf(en)?.id]?.reach || 92))
-    ) {
+  for (const en of frameEnemies())
+    if (en.hp > 0 && inView(en.x, en.y, (en.r || 24) + (en.kind === 'riftTitan' || en.kind === 'hearthwyrm' || en.kind === 'orryx' ? 540 : 400))) {
+      const z = heightOf(en);
+      if (!inView(en.x, en.y - z, (en.r || 24) + (en.duty === 'flank' && en.order ? 330 : encounterArt()[fightOf(en)?.id]?.reach || 92))) continue;
       ctx.save();
-      ctx.translate(0, -heightOf(en));
+      ctx.translate(0, -z);
       if (en.practice) drawTarget(en);
       else drawCreature(en);
       drawAfflictions(en);
@@ -370,7 +378,7 @@ export function drawTradersAndChests(inView) {
     }
     ctx.restore();
   }
-  for (const c of chests) {
+  for (const c of inCamera(nearbyChests, 400)) {
     if (!inView(c.x, c.y, 400)) continue;
     const y = c.y - heightOf(c);
     if (!inView(c.x, y, 80)) continue;

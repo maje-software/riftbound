@@ -7,7 +7,7 @@ import { newKey } from '../net/seat.js';
 import { nameSkills, equippedLook, refreshAppearance, validBody, chooseOrigin } from '../player/origins.js';
 import { validStyle } from '../player/appearance.js';
 import { applyTalents } from '../player/talents.js';
-import { newProgress } from '../player/progress.js';
+import { newProgress } from '../core/progress.js';
 import { setSupport } from '../world/elevation.js';
 import { decodeCampaign } from './archive.js';
 import { heroData, restoreCheckpoint, migrateHero } from './hero.js';

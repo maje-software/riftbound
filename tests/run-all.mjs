@@ -14,6 +14,7 @@ const freePort = () => new Promise(r => { const s = net.createServer().listen(0,
 const RELAY_PORT = await freePort(), relayArgs = ['--relay', `ws://localhost:${RELAY_PORT}`];
 // Slowest first, so the last suite to start is a short one.
 const suites = [
+  ['spatial queries and player isolation', 'tests/spatial.mjs'],
   ['network delta resets and protocol limits', 'tests/delta.mjs'],
   ['Blackwake court, coronation and lethal edges','tests/hemon.mjs'],
   ['Ranger arsenal and paired jewellery', 'tests/quiver.mjs'],

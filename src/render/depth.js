@@ -12,11 +12,13 @@ import { landZ } from '../world/landforms.js';
 const sources = [];
 const items = []; // [footY, paint, thing, order] reused every frame
 let count = 0;
-function add(y, paint, thing) {
+// Opt in at submission. Production minification changes painter names.
+function add(y, paint, thing, batchable = false) {
   const it = items[count] || (items[count] = [0, null, null, 0]);
   it[0] = y;
   it[1] = paint;
   it[2] = thing;
+  it[5] = batchable;
   it[3] = count++; // equal feet keep the order they were added in
 }
 const byFoot = (a, b) => a[0] - b[0] || a[3] - b[3];
@@ -52,22 +54,20 @@ export function drawDepth() {
 // EXPERIMENT (debug.glsprites): what is only pictures (trees, wild decor, mountain faces) is recorded and drawn in
 // batches on the graphics card; whatever needs the 2D context is drawn there, after the batch before it.
 // What such a painter draws besides its pictures (a firefly, a burning tree) comes last, over everything in the pass.
-const PICTURES = new Set(['drawScenery', 'drawDecor', 'paintOutcrop']);
 function drawBatched(list) {
   const screen = ctx;
-  for (const [, paint, thing, , z] of list) {
-    if (PICTURES.has(paint.name)) {
-      try {
-        paintOn(recorder, () => {
-          recorder.save();
+  for (const [, paint, thing, , z, batchable] of list) {
+    if (batchable) {
+      paintOn(recorder, () => {
+        recorder.save();
+        try {
           if (z) recorder.translate(0, -z);
           paint(thing);
+        } finally {
           recorder.restore();
-        });
-      } catch {
-        // more pictures than one batch holds, or an empty one: left out for this frame
-      }
-      recorder.settle();
+          recorder.settle();
+        }
+      });
       continue;
     }
     flushSprites(screen);

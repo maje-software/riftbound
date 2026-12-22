@@ -167,32 +167,50 @@ function beach(g, rim, near, left, top, right, bottom) {
       g.restore();
     }
 }
+// The surf that runs up each beach: two lines of foam with four flecks each. All of them go as a few paths, one per
+// opacity (and width, for the lines): drawn one by one they were some thousand strokes and fills a frame along a coast.
+const STEPS = 10;
 function breakers(g, near, t) {
+  const lines = [],
+    flecks = [];
   for (const { shore } of near)
     for (const { x, y, angle, v, seed } of shore) {
       if (x < cam.x - 230 || x > cam.x + W + 230 || y < cam.y - 230 || y > cam.y + H + 230) continue;
-      g.save();
-      g.translate(x, y);
-      g.rotate(angle);
+      const c = Math.cos(angle),
+        s = Math.sin(angle),
+        wide = v < 0.34 ? 0 : v < 0.67 ? 1 : 2;
       for (let j = 0; j < 2; j++) {
-        const phase = (t * 0.23 + j * 0.5 + x * 0.00097 + y * 0.00082 + seed * 0.1) % 1;
-        const y0 = -182 * (1 - phase) - 7;
-        g.globalAlpha = 0.36 * Math.sin(phase * Math.PI) ** 1.7;
-        g.beginPath();
-        g.moveTo(-19, y0 - 3);
-        g.quadraticCurveTo(1, y0 + 9, 24, y0 - 3);
-        g.lineWidth = 3 + 3 * v;
-        g.strokeStyle = '#dbfff9';
-        g.stroke();
+        const phase = (t * 0.23 + j * 0.5 + x * 0.00097 + y * 0.00082 + seed * 0.1) % 1,
+          y0 = -182 * (1 - phase) - 7,
+          level = Math.round(Math.sin(phase * Math.PI) ** 1.7 * STEPS);
+        if (!level) continue;
+        const line = (lines[level * 3 + wide] ??= new Path2D()),
+          fleck = (flecks[level] ??= new Path2D());
+        line.moveTo(x - 19 * c - (y0 - 3) * s, y - 19 * s + (y0 - 3) * c);
+        line.quadraticCurveTo(x + c - (y0 + 9) * s, y + s + (y0 + 9) * c, x + 24 * c - (y0 - 3) * s, y + 24 * s + (y0 - 3) * c);
         for (let k = 0; k < 4; k++) {
-          g.beginPath();
-          g.arc(k * 11 - 17, y0 + Math.sin(phase * 8 + k) * 6 - 6, 1 + v * 1.7, 0, tau);
-          g.fillStyle = '#f3ffff';
-          g.fill();
+          const px = k * 11 - 17,
+            py = y0 + Math.sin(phase * 8 + k) * 6 - 6,
+            fx = x + px * c - py * s,
+            fy = y + px * s + py * c,
+            r = 1 + v * 1.7;
+          fleck.moveTo(fx + r, fy);
+          fleck.arc(fx, fy, r, 0, tau);
         }
       }
-      g.restore();
     }
+  g.strokeStyle = '#dbfff9';
+  g.fillStyle = '#f3ffff';
+  for (let level = 1; level <= STEPS; level++) {
+    g.globalAlpha = (0.36 * level) / STEPS;
+    for (let wide = 0; wide < 3; wide++) {
+      const line = lines[level * 3 + wide];
+      if (!line) continue;
+      g.lineWidth = 3.5 + wide;
+      g.stroke(line);
+    }
+    if (flecks[level]) g.fill(flecks[level]);
+  }
 }
 // Keep only one padded patch of the static seabed and beach. The surf, fog and ships
 // still use the live clock. A slow pan or a fractional change of zoom can reuse this patch.
@@ -293,9 +311,7 @@ export function drawShore(g) {
   if (!coastline.length) return;
   const t = state.time;
   prepare();
-  const near = chunks.filter(
-    (q) => q.x1 > cam.x - 460 && q.x0 < cam.x + W + 460 && q.y1 > cam.y - 460 && q.y0 < cam.y + H + 460,
-  );
+  const near = chunks.filter((q) => q.x1 > cam.x - 460 && q.x0 < cam.x + W + 460 && q.y1 > cam.y - 460 && q.y0 < cam.y + H + 460);
   if (!near.length && shoal(cam.x + W * 0.5, cam.y + H * 0.5) > 0) return;
   g.save();
   outsideClaw(g, true);
@@ -313,21 +329,29 @@ export function drawShore(g) {
     g.fillRect(cam.x - 30, cam.y - 30, W + 60, H + 60);
     oceanColour(g);
   }
+  // The small waves of the open water, on a grid over the view: one path per opacity instead of a stroke each, and
+  // none where the land lies (they were drawn there too and cut away by the water's outline).
+  const waves = [];
   for (let j = Math.floor(cam.y / 68) - 2; j <= (cam.y + H) / 68 + 1; j++)
     for (let i = Math.floor(cam.x / 128) - 2; i <= (cam.x + W) / 128 + 1; i++) {
       const v = hash2(i, j),
         x = i * 128 + v * 99 + Math.sin(v * 12 + t * 0.8) * 18,
         y = j * 68 + hash2(i, j + 67) * 67;
+      if (near.length && shoal(x, y) > 70) continue;
       const dx = 9 + v * 41,
-        h = 1.8 + 3 * v;
-      g.beginPath();
-      g.moveTo(x - dx, y + 1);
-      g.bezierCurveTo(x - dx * 0.6, y + h, x - dx * 0.18, y + h, x, y);
-      g.quadraticCurveTo(x + dx * 0.5, y - h * 0.42, x + dx, y + 1);
-      g.strokeStyle = '#81cfe6';
-      g.lineWidth = 2.7;
-      g.globalAlpha = 0.14 + 0.13 * Math.sin(t * 1.7 + v * 26);
-      g.stroke();
+        h = 1.8 + 3 * v,
+        level = Math.round((0.14 + 0.13 * Math.sin(t * 1.7 + v * 26)) * 48),
+        wave = (waves[level] ??= new Path2D());
+      wave.moveTo(x - dx, y + 1);
+      wave.bezierCurveTo(x - dx * 0.6, y + h, x - dx * 0.18, y + h, x, y);
+      wave.quadraticCurveTo(x + dx * 0.5, y - h * 0.42, x + dx, y + 1);
+    }
+  g.strokeStyle = '#81cfe6';
+  g.lineWidth = 2.7;
+  for (let level = 1; level < waves.length; level++)
+    if (waves[level]) {
+      g.globalAlpha = level / 48;
+      g.stroke(waves[level]);
     }
   breakers(g, near, t);
   g.globalAlpha = 1;

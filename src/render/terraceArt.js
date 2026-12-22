@@ -51,20 +51,35 @@ function available(x, y, layer, coastal) {
         ? false
         : ![`wood`, `path`, `cobble`].includes(footing({ x: x, y: y }).ground);
 }
-function contour(points, dx, dy) {
-  let r = new Path2D();
-  for (let n of points) r.lineTo(n.x + n.nx * dx * n.width, n.y + n.ny * dx * n.width);
+// Every shape is kept with the box around it: [path, colour, opacity, left, top, right, bottom]. A cell's shapes outside
+// the view are not drawn (a cell is 768 wide, and each that touched the view was drawn whole).
+function boxed(points, colour, alpha) {
+  let path = new Path2D(),
+    x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity;
+  for (let [x, y] of points) {
+    path.lineTo(x, y);
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+  }
+  path.closePath();
+  return [path, colour, alpha, x0, y0, x1, y1];
+}
+function contour(points, dx, dy, colour, alpha) {
+  let r = [];
+  for (let n of points) r.push([n.x + n.nx * dx * n.width, n.y + n.ny * dx * n.width]);
   for (let t = points.length - 1; t >= 0; t--) {
     let i = points[t];
-    r.lineTo(i.x + i.nx * dy * i.width, i.y + i.ny * dy * i.width);
+    r.push([i.x + i.nx * dy * i.width, i.y + i.ny * dy * i.width]);
   }
-  return (r.closePath(), r);
+  return boxed(r, colour, alpha);
 }
 function bands(e, t, n, ...r) {
-  let i = new Path2D();
-  for (let [e, t] of r) i.lineTo(e, t);
-  i.closePath();
-  e.push([i, t, n]);
+  e.push(boxed(r, t, n));
 }
 function paint(paths, start, end, shades) {
   let [i, a, o, s, c, l, u] = shades,
@@ -120,12 +135,12 @@ function trace(column, row, layer, coast) {
         coast && (n.y -= n.z));
     }
     i.push(
-      [contour(e, -0.69, 1.6), a, 0.088],
-      [contour(e, -0.37, 1.2), o, 0.19],
-      [contour(e, -0.16, 0.74), a, 0.21],
-      [contour(e, -0.13, 0.34), s, 0.31],
-      [contour(e, -0.75, -0.18), c, 0.16],
-      [contour(e, -0.27, -0.12), l, 0.24],
+      contour(e, -0.69, 1.6, a, 0.088),
+      contour(e, -0.37, 1.2, o, 0.19),
+      contour(e, -0.16, 0.74, a, 0.21),
+      contour(e, -0.13, 0.34, s, 0.31),
+      contour(e, -0.75, -0.18, c, 0.16),
+      contour(e, -0.27, -0.12, l, 0.24),
     );
     for (let n = 1; n < e.length; n++) paint(i, e[n - 1], e[n], t);
   }
@@ -134,12 +149,18 @@ function trace(column, row, layer, coast) {
 const cache = new Map();
 export function drawBanks(layer = 0, coastal = false) {
   ctx.save();
+  const left = cam.x - 4,
+    right = cam.x + W + 4,
+    top = cam.y - 4,
+    bottom = cam.y + H + 4;
   for (let n = Math.floor((cam.y - 65) / 768); n * 768 <= cam.y + H + 65 + (coastal ? 155 : 0); n++)
     for (let r = Math.floor((cam.x - 65) / 768); r * 768 <= cam.x + W + 65; r++) {
       let i = r + n * 256 + (coastal ? 3 : layer) * 65536,
         a = cache.get(i);
       a || ((a = trace(r, n, layer, coastal)), cache.size >= 128 && cache.delete(cache.keys().next().value), cache.set(i, a));
-      for (let [e, t, n] of a) ((ctx.globalAlpha = n), (ctx.fillStyle = t), ctx.fill(e));
+      for (let e of a)
+        if (e[5] > left && e[3] < right && e[6] > top && e[4] < bottom)
+          ((ctx.globalAlpha = e[2]), (ctx.fillStyle = e[1]), ctx.fill(e[0]));
     }
   ctx.restore();
 }

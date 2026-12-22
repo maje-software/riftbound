@@ -182,7 +182,7 @@ try {
     check(w.mode === 'dead', 'final wingbeat');
     check(!P.bag.some((i) => i.name === 'Wyrmheart Mantle'), 'mantle arrived without interaction');
     for (const slot of P.slots) collect(slot);
-    step(120);
+    step(300);
     D.render();
     check(w.mode === 'fall' && wyrmFight.suspended(), 'platform collapse');
     step(84);

@@ -183,6 +183,8 @@ function kill(e) {
   beaten = false;
   // Hand out the spoils before anyone can port, disconnect or exit during the last wingbeat.
   reward(den, false, e);
+  w.mode = 'dead'; // reward() marks the cave cleared
+  w.text = 'The last furnace falls';
 }
 function mark(type, p, wait, r, dmg, a = 0, wide = 0, life = 0.32) {
   w.marks.push(spawnHazard({ type, x: p.x, y: p.y, r, dmg, a, wide, wait, age: 0, life, hit: false }));

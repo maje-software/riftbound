@@ -26,7 +26,7 @@ const SONGS = {
   belfry: 'canon_of_the_sunken_bells.mp3',
   maw: 'bg_deep_below.mp3',
   mine: 'passacaglia_clockwork_heart.mp3',
-  battle: 'last_man_standing.mp3',
+  battle: 'last_man_standing_v2.mp3',
 };
 const LEVEL = 0.4, // every song's volume on the music channel
   FADE_IN = 0.8, // time constants in seconds (about three times as long to the end)

@@ -1,5 +1,5 @@
 // Each host browser owns guest records. No inventory, stats or checkpoint is ever imported from a network peer.
-import { returnSpoils } from '../items/field.js';
+import { returnSceptre } from '../items/field.js';
 import { NET } from '../core/session.js';
 import { asPlayer, newPlayerTemplate, player, slots, state } from '../core/state.js';
 import { toast, uiChanged } from '../core/events.js';
@@ -84,7 +84,7 @@ export function enterVisitor(s, action) {
       // Never import chest locks from a guest's old campaign, even on a matching seed.
       // The host restores the world's opened chest IDs when loading its own save.
       const where = restoreCheckpoint(d.checkpoint);
-      returnSpoils();
+      returnSceptre();
       player.energy = 100;
       player.tp = (player.tp || 0) + 1;
       toast('WELCOME BACK · ' + where.toUpperCase());

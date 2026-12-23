@@ -1,5 +1,6 @@
 // Personal combat drops. Keep the rolled item on the owning hero until an actual interact action.
-// This list survives encounter cleanup and is sent only to that hero by the host.
+// This list survives encounter cleanup and is sent only to that hero by the host. It is not saved: whoever comes back to the
+// game finds nothing of it (save/hero.js).
 import { pocketAt } from '../core/constants.js';
 import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
 import { bag, player, state } from '../core/state.js';
@@ -80,17 +81,9 @@ export function leaveDraught(from) {
     true,
   );
 }
-// A resumed campaign starts at a safe checkpoint. Never restore coordinates from a file.
-export function returnSpoils() {
-  const p = progress(),
-    old = fieldLoot();
-  p.unclaimed = [];
-  for (const d of old) {
-    if (d.quest && questById(d.quest)?.find) leave(player, { quest: d.quest });
-    else if (d.sceptre) leaveSceptre(player);
-    else if (d.item?.name) leaveEquipment(player, d.item, !!d.expires);
-  }
-  if (p.bosses.includes('blood')) leaveSceptre(player);
+// The Blood God falls only once. A hero who has not taken his sceptre finds it at their feet when they come back.
+export function returnSceptre() {
+  if (progress().bosses.includes('blood')) leaveSceptre(player);
 }
 export function tendDrops() {
   const list = fieldLoot();

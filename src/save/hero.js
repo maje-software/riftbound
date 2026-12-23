@@ -69,7 +69,7 @@ export function heroData() {
     skills,
     lootState,
     clock: +state.time.toFixed(2), // what the times in `progress` count on: see carryTimers()
-    progress: progress(),
+    progress: { ...progress(), unclaimed: undefined }, // what lies on the ground is not kept (items/field.js)
     chests: chests.filter((c) => chestOpened(c)).map((c) => c.legacyId),
   };
 }
@@ -173,5 +173,6 @@ export function migrateHero(d) {
       delete player.talentRanks[old];
     }
   d.bag = d.bag.filter((it) => it.id !== 'item_shard_001'); // Ember Shards are gone from the game
+  delete d.progress.unclaimed; // older saves still list what lay on the ground
   return d;
 }

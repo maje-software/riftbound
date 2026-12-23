@@ -13,8 +13,9 @@ try {
   const result = await p.evaluate(async () => {
     const D = window.__riftboundDebug;
     const { state, player, asPlayer, localSlot, slots } = await import('/src/core/state.js');
-    const { fieldLoot, leaveEquipment, leaveDraught, findEvidence, lootHint, takeNearby, returnSpoils, tendDrops } =
+    const { fieldLoot, leaveEquipment, leaveDraught, findEvidence, lootHint, takeNearby, returnSceptre, tendDrops } =
       await import('/src/items/field.js');
+    const { heroData, readHero } = await import('/src/save/hero.js');
     const { questById, available, story } = await import('/src/quests/journey.js');
     const { defeatEnemy } = await import('/src/player/combat.js');
     const { auraStep, tickPulses, frostRate, vulnerability, emberRate } = await import('/src/enemies/auras.js');
@@ -62,11 +63,20 @@ try {
     check(fieldLoot().length === 1, 'expiration did not preserve unique loot');
     fieldLoot()[0].x += 400;
     check(!takeNearby(), 'pickup out of range');
-    returnSpoils();
-    check(
-      takeNearby() && localSlot.bag.at(-1).name === 'Recovered token' && !takeNearby(),
-      'recovered loot missing or duplicated',
-    );
+    fieldLoot()[0].x -= 400;
+    const saved = JSON.parse(JSON.stringify(heroData()));
+    check(!('unclaimed' in saved.progress) && fieldLoot().length === 1, 'saved what lies on the ground, or took it away');
+    saved.progress.unclaimed = fieldLoot();
+    check(!readHero(JSON.stringify(saved)).progress.unclaimed, 'an older save brought its drops back');
+    check(takeNearby() && localSlot.bag.at(-1).name === 'Recovered token' && !takeNearby(), 'loot missing or duplicated');
+    returnSceptre();
+    check(!fieldLoot().length, 'a sceptre before the Blood God fell');
+    localSlot.progress.bosses.push('blood');
+    returnSceptre();
+    returnSceptre();
+    check(fieldLoot().length === 1 && fieldLoot()[0].sceptre, 'the sceptre is missing or lies there twice');
+    localSlot.progress.bosses.pop();
+    fieldLoot().length = 0;
     player.inv = 0;
     player.godMode = false;
     const foe = { ...victim, kind: 'elite', type: 'snowblind', x: player.x, y: player.y, hp: 50, ai: { state: 'combat' } };

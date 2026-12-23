@@ -1,5 +1,5 @@
 // Builds, saves and restores the campaign record. Export and import are in ui/frontierPanel.js and ui/campaigns.js.
-import { returnSpoils } from '../items/field.js';
+import { returnSceptre } from '../items/field.js';
 import { restoreRoutes, saveRoutes } from '../world/prosperity.js';
 import { readDay, writeDay } from '../world/day.js';
 import { readSnowstorm, writeSnowstorm } from '../world/snowstorm.js';
@@ -108,7 +108,7 @@ export function restoreSavedCampaign(now = false) {
     if (player.classId)
       document.getElementById('originPicker')?.dispatchEvent(new CustomEvent('campaignRestored', { detail: player }));
     if (d.blood) blood.state = 'defeated';
-    returnSpoils();
+    returnSceptre();
     if (d.horror) ritual.state = 'defeated';
     ritual.kills = d.ritualKills || 0;
     arena.best = d.arenaBest || 0;

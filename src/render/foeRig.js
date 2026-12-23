@@ -3,8 +3,9 @@ import { state } from '../core/state.js';
 import { SWING } from '../enemies/soldiers.js';
 import { ctx as g } from './canvas.js';
 import { linear } from './gradients.js';
-import { line, oval, shape } from './horses.js';
+import { line, lines, oval, shape } from './horses.js';
 import { outline } from './outlines.js';
+import { beginFigure, part } from './parts.js';
 
 export const ink = '#1a1427',
   ivory = '#fff2ce',
@@ -90,24 +91,35 @@ export function motion(e, look, target) {
   return p;
 }
 
+// Every figure on two legs begins with these.
 export function boots(a, plate, trim) {
-  for (const side of [-1, 1]) {
+  beginFigure();
+  const [left, right] = [-1, 1].map((side) => {
     const step = side * Math.sin(a.phase) * a.walk,
-      lift = Math.max(0, side * Math.cos(a.phase)) * a.walk;
-    const x = side * (5 + 2 * a.wind) + step * 5,
+      lift = Math.max(0, side * Math.cos(a.phase)) * a.walk,
+      x = side * (5 + 2 * a.wind) + step * 5,
       y = 11 - 5 * lift + step * (a.pitch || 0) * 3;
-    const points = [
-      [side * 4, -3 - a.bob],
-      [side * 4 + 2 + step * 3, 3 - 4 * lift],
-      [x, y - 2],
-    ];
-    line(ink, 7.7, ...points);
-    line(side < 0 ? '#42334a' : '#815345', 4.6, ...points);
+    return {
+      ...{ x, y, tilt: -step * 0.32 * lift },
+      points: [
+        [side * 4, -3 - a.bob],
+        [side * 4 + 2 + step * 3, 3 - 4 * lift],
+        [x, y - 2],
+      ],
+    };
+  });
+  lines(ink, 7.7, left.points, right.points);
+  line('#42334a', 4.6, ...left.points);
+  line('#815345', 4.6, ...right.points);
+  for (const { x, y, tilt } of [left, right]) {
+    const fill = x === left.x ? '#35273d' : plate;
     g.save();
     g.translate(x, y);
-    g.rotate(-step * 0.32 * lift);
-    piece('M-3 -7L3 -8L3 -4Q8 -3 6 0L-3 0Z', side < 0 ? '#35273d' : plate, 1.25);
-    line(trim, 1.4, [-2, -6], [2, -7]);
+    g.rotate(tilt);
+    part('boot ' + fill + trim, () => {
+      piece('M-3 -7L3 -8L3 -4Q8 -3 6 0L-3 0Z', fill, 1.25);
+      line(trim, 1.4, [-2, -6], [2, -7]);
+    });
     g.restore();
   }
 }
@@ -126,16 +138,20 @@ export function longbow(a, draw, release, accent, horn) {
   const scale = 1 - pull * 0.12 + kick * 0.04;
   g.scale(1, scale);
   line(ivory, 1, [-7, -19], [nock - x, 0], [-7, 19]);
-  piece('M-7 -19 Q-8 -15 -2 -13 Q5 -10 3 0 Q5 10 -2 13 Q-8 15 -7 19 L-4 16 Q8 13 6 0 Q8 -13 -4 -16Z', horn, 1.8);
-  piece('M-6 -17 Q6 -11 5 -5 Q3 -12 -6 -14Z M-6 17 Q6 11 5 5 Q3 12 -6 14Z', accent, 0);
-  oval(3, 0, 4, 4, ink);
-  oval(3, -0.6, 3, 2.7, accent);
+  part('bow ' + accent + horn, () => {
+    piece('M-7 -19 Q-8 -15 -2 -13 Q5 -10 3 0 Q5 10 -2 13 Q-8 15 -7 19 L-4 16 Q8 13 6 0 Q8 -13 -4 -16Z', horn, 1.8);
+    piece('M-6 -17 Q6 -11 5 -5 Q3 -12 -6 -14Z M-6 17 Q6 11 5 5 Q3 12 -6 14Z', accent, 0);
+    oval(3, 0, 4, 4, ink);
+    oval(3, -0.6, 3, 2.7, accent);
+  });
   if (!kick) {
-    const tip = nock - x + 33;
-    line(ink, 2.8, [nock - x, 0], [tip, 0]);
-    line(ivory, 1.25, [nock - x, 0], [tip, 0]);
-    shape(accent, [tip, -3], [tip + 7, 0], [tip, 3]);
-    shape(accent, [nock - x, 0], [nock - x - 4, -3], [nock - x + 2, -3], [nock - x + 6, 0]);
+    g.translate(nock - x, 0);
+    part('arrow ' + accent, () => {
+      line(ink, 2.8, [0, 0], [33, 0]);
+      line(ivory, 1.25, [0, 0], [33, 0]);
+      shape(accent, [33, -3], [40, 0], [33, 3]);
+      shape(accent, [0, 0], [-4, -3], [2, -3], [6, 0]);
+    });
   }
   g.restore();
   const elbow = -6 - 8 * pull - 8 * kick;
@@ -162,26 +178,28 @@ export function weapon(a, accent, axe) {
     piece('M0 -25 Q-22 -25 -28 -1 Q-19 -20 0 -19Z', ivory, 0);
     g.restore();
   }
-  line(ink, 5, [0, 7], [0, -18]);
-  line('#b87741', 2.6, [0, 7], [0, -18]);
-  if (axe) {
-    piece(
-      'M-7 -22L2 -24Q9 -18 14 -25Q22 -14 11 -7Q12 -14 3 -13L-6 -14L-4 -17Z',
-      gradient(5, -23, 5, 16, '#f7d6b1', '#64769c', '#353146', '#a1b2b5'),
-    );
-    piece('M13 -23Q18 -15 12 -9Q15 -16 11 -21Z M-5 -21L0 -23L0 -20Z', ivory, 0);
-    piece('M-2 -23L2 -24L4 -13L-2 -13Z', gradient(-3, -18, 7, 0, '#a3572e', accent, '#723e29'), 0.91);
-    line(ink, 1, [0, -5], [2, -6]);
-    line(ink, 1, [0, -10], [2, -11]);
-    oval(0.6, -18, 1.22, 1.22, '#68302e');
-    oval(0.2, -18.5, 0.56, 0.56, ivory);
-  } else {
-    piece('M-3 -7L-3 -21L0 -29L3 -21L3 -6Z', gradient(-3, -22, 3, 15, '#dffaea', '#6178a5', '#283251'));
-    line(accent, 0.85, [-1, -20], [-1, -13]);
-    piece('M0 -26L2 -20L2 -6L0 -6Z', '#f5ffff', 0);
-    piece('M-7 -8L0 -6L7 -8L5 -3L-5 -3Z', accent, 1.2);
-  }
-  oval(0, 0, 4.4, 4.2, ink);
-  oval(0, -0.6, 3.4, 2.9, accent);
+  part((axe ? 'axe ' : 'blade ') + accent, () => {
+    line(ink, 5, [0, 7], [0, -18]);
+    line('#b87741', 2.6, [0, 7], [0, -18]);
+    if (axe) {
+      piece(
+        'M-7 -22L2 -24Q9 -18 14 -25Q22 -14 11 -7Q12 -14 3 -13L-6 -14L-4 -17Z',
+        gradient(5, -23, 5, 16, '#f7d6b1', '#64769c', '#353146', '#a1b2b5'),
+      );
+      piece('M13 -23Q18 -15 12 -9Q15 -16 11 -21Z M-5 -21L0 -23L0 -20Z', ivory, 0);
+      piece('M-2 -23L2 -24L4 -13L-2 -13Z', gradient(-3, -18, 7, 0, '#a3572e', accent, '#723e29'), 0.91);
+      line(ink, 1, [0, -5], [2, -6]);
+      line(ink, 1, [0, -10], [2, -11]);
+      oval(0.6, -18, 1.22, 1.22, '#68302e');
+      oval(0.2, -18.5, 0.56, 0.56, ivory);
+    } else {
+      piece('M-3 -7L-3 -21L0 -29L3 -21L3 -6Z', gradient(-3, -22, 3, 15, '#dffaea', '#6178a5', '#283251'));
+      line(accent, 0.85, [-1, -20], [-1, -13]);
+      piece('M0 -26L2 -20L2 -6L0 -6Z', '#f5ffff', 0);
+      piece('M-7 -8L0 -6L7 -8L5 -3L-5 -3Z', accent, 1.2);
+    }
+    oval(0, 0, 4.4, 4.2, ink);
+    oval(0, -0.6, 3.4, 2.9, accent);
+  });
   g.restore();
 }

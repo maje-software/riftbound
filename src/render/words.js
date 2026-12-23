@@ -3,9 +3,11 @@ import { ctx, stillCanvas } from './canvas.js';
 
 const SHARP = 2,
   pictures = new Map(); // text and style -> { canvas, w, h, up }
-// The words centred on x, their letters standing on y. style: { font, size, edge, width }, one constant object for each kind.
+// What was painted before the game's own letters had arrived is in others: paint it again.
+document.fonts.addEventListener('loadingdone', () => pictures.clear());
+// The words centred on x, their letters standing on y. style: { font, size, edge, width }; every font keeps to one edge.
 export function word(text, x, y, style, fill) {
-  const key = style.font + '|' + fill + '|' + text;
+  const key = `${style.font}|${style.width}|${fill}|${text}`;
   let picture = pictures.get(key);
   if (!picture) {
     ctx.font = style.font;

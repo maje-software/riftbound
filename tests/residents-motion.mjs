@@ -152,7 +152,7 @@ try {
     g.restore();
     // Render the same minions through the real visibility and projection pass.
     D.teleport(traders[0].x + 28, traders[0].y + 34);
-    for (const kind of ['skeleton', 'wraith', 'wolf']) summon(kind, 1, 12, 1, 4);
+    for (const kind of ['skeleton', 'wraith', 'wolf']) summon(kind, 'party', 1, 12, 1, 4);
     check(minions.length >= 3, 'missing party');
     const unchanged = JSON.stringify(minions);
     drawMinions(() => true);

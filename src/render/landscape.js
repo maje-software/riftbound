@@ -196,7 +196,9 @@ export function glow(x, y, r, c, alpha = 1) {
   ctx.drawImage(tile, x - r, y - r, 2 * r, 2 * r);
   ctx.globalAlpha = a;
 }
-export function shade(x, y, w, h, g = ctx) {
+// The shadow under whatever stands on the ground, w to the sides and h up and down. Up to 60 wide it is one picture, stretched.
+let blot;
+function shadow(g, x, y, w, h) {
   g.fillStyle = '#09101b48';
   g.beginPath();
   g.ellipse(x + w * 0.14, y, w, h, -0.12, 0, 6.284);
@@ -205,6 +207,14 @@ export function shade(x, y, w, h, g = ctx) {
   g.beginPath();
   g.ellipse(x, y, w * 0.62, h * 0.65, 0, 0, 6.284);
   g.fill();
+}
+export function shade(x, y, w, h, g = ctx) {
+  if (w > 60) return shadow(g, x, y, w, h);
+  if (!blot) {
+    blot = stillCanvas(140, 56);
+    shadow(blot.getContext('2d'), 60, 28, 64, 24);
+  }
+  g.drawImage(blot, x - (60 / 64) * w, y - (28 / 24) * h, (140 / 64) * w, (56 / 24) * h);
 }
 // Brush and banks, for the caches of the ground (render/ground.js). Nothing here may change while playing.
 export function groundCover(x,y,w,h,g){

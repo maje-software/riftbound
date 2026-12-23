@@ -1,6 +1,7 @@
 // Road pilgrims, dispatch runners, pack-mule trains and the traders at both kinds of wagon.
 import { ctx as g } from './canvas.js';
-import { line, oval, shape } from './horses.js';
+import { line, lines, oval, shape } from './horses.js';
+import { beginFigure, part } from './parts.js';
 import { boots, piece, ink, gold, ivory } from './foeRig.js';
 import { player, state } from '../core/state.js';
 import { terrainSmooth } from '../core/math.js';
@@ -14,73 +15,89 @@ function arm(from, elbow, to, c, skin = warm) {
   oval(...to, 3.65, 3.65, ink);
   oval(...to, 2.55, 2.55, skin);
 }
-function satchel(c) {
-  piece('M-7 -5L6 -6L7 4L-5 6L-8 3Z', leather);
-  piece('M-7 -6L6 -6L5 -1L-2 2L-7 0Z', c, 1.2);
-  oval(-1, 0, 1.6, 2, gold);
-}
+const satchel = (c) =>
+  part('satchel ' + c, () => {
+    piece('M-7 -5L6 -6L7 4L-5 6L-8 3Z', leather);
+    piece('M-7 -6L6 -6L5 -1L-2 2L-7 0Z', c, 1.2);
+    oval(-1, 0, 1.6, 2, gold);
+  });
 function mule(t, f, c) {
   // Diagonal foot pairs alternate. The near hind hoof reaches under the belly between the forefeet.
   g.save();
   g.translate(-61, 0);
   oval(0, 11, 26, 5, '#11092366');
   const bob = 0.95 * Math.cos(f * 2);
-  function leg(x, j, far) {
+  const leg = (x, j) => {
     const step = Math.sin(f + j),
       lift = Math.max(0, Math.cos(f + j));
     const hoof = x + step * 5.7,
       ankle = 9 - 4.1 * lift;
-    const joints = [
+    return [
       [x, -5 + bob],
       [x + step * 2 + Math.sign(x) * 2.8, 3 - 3 * lift],
       [hoof, ankle],
     ];
-    line(ink, 6, ...joints);
-    line(far ? '#664347' : hide, 3.6, ...joints);
-    line(ink, 3.5, [hoof - 1, ankle + 2], [hoof + 2, ankle + 2]);
-  }
-  leg(-10, Math.PI, true);
-  leg(14, 0, true);
+  };
+  const pair = (color, hind, fore) => {
+    lines(ink, 6, hind, fore);
+    lines(color, 3.6, hind, fore);
+    const hoof = ([, , [x, y]]) => [
+      [x - 1, y + 2],
+      [x + 2, y + 2],
+    ];
+    lines(ink, 3.5, hoof(hind), hoof(fore));
+  };
+  pair('#664347', leg(-10, Math.PI), leg(14, 0));
   g.save();
   g.translate(0, bob);
   g.save();
   g.translate(-17, -7);
   g.rotate(0.38 * Math.sin(t * 4.5));
-  piece('M0 -3Q-7 0 -7 7L-10 16L-4 14L-4 18Q-1 14 -3 5L2 2Z', '#5a3934');
+  part('mule tail', () => piece('M0 -3Q-7 0 -7 7L-10 16L-4 14L-4 18Q-1 14 -3 5L2 2Z', '#5a3934'));
   g.restore();
-  piece('M-18 0Q-25 -15 -8 -15L10 -16Q21 -16 21 -6L17 3Q8 0 1 5L-11 2L-14 5Z', hide);
-  piece('M-16 -1Q-3 4 15 -3L14 0Q0 7 -16 -1Z', '#eec68f', 0);
+  part('mule body', () => {
+    piece('M-18 0Q-25 -15 -8 -15L10 -16Q21 -16 21 -6L17 3Q8 0 1 5L-11 2L-14 5Z', hide);
+    piece('M-16 -1Q-3 4 15 -3L14 0Q0 7 -16 -1Z', '#eec68f', 0);
+  });
   g.save();
   g.translate(13, -8);
   const pitch = 0.1 * Math.sin(f * 2 + 0.5);
   g.rotate(pitch);
-  piece('M0 6Q-5 -6 1 -14L6 -20L6 -14L13 -16L11 -9L7 -1L4 6Z', '#573939');
-  piece('M0 4Q-1 -11 10 -15L18 -10L12 -4L7 -1L5 7Z', hide);
+  part('mule neck', () => {
+    piece('M0 6Q-5 -6 1 -14L6 -20L6 -14L13 -16L11 -9L7 -1L4 6Z', '#573939');
+    piece('M0 4Q-1 -11 10 -15L18 -10L12 -4L7 -1L5 7Z', hide);
+  });
   g.translate(12, -12);
   for (const s of [-1, 1]) {
     g.save();
     g.translate(s * 2, -3);
     g.rotate(0.42 * s + 0.2 * Math.sin(t * 5 + s));
-    piece('M-2 2Q-6 -9 -2 -14Q3 -9 1 2Z', hide, 1.2);
-    line('#7c3d37', 1.3, [-1, -2], [-2, -9]);
+    part('mule ear', () => {
+      piece('M-2 2Q-6 -9 -2 -14Q3 -9 1 2Z', hide, 1.2);
+      line('#7c3d37', 1.3, [-1, -2], [-2, -9]);
+    });
     g.restore();
   }
-  piece('M-6 0Q-6 -8 2 -6L11 4L9 9L-1 8L-4 4Z', hide);
-  piece('M5 1L11 4L9 9L2 8Z', '#ffe4b2', 0.8);
-  oval(8, 5, 1, 1.4, ink);
-  line(leather, 2, [-4, 0], [4, 0], [1, 8]);
-  oval(0.6, -1, 1.6, Math.sin(t * 2) > 0.99 ? 0.26 : 2.1, ink);
+  const shut = Math.sin(t * 2) > 0.99;
+  part(shut ? 'blinking mule' : 'mule', () => {
+    piece('M-6 0Q-6 -8 2 -6L11 4L9 9L-1 8L-4 4Z', hide);
+    piece('M5 1L11 4L9 9L2 8Z', '#ffe4b2', 0.8);
+    oval(8, 5, 1, 1.4, ink);
+    line(leather, 2, [-4, 0], [4, 0], [1, 8]);
+    oval(0.6, -1, 1.6, shut ? 0.26 : 2.1, ink);
+  });
   g.restore();
   g.restore();
-  leg(-14, 0, false);
-  leg(10, Math.PI, false);
+  pair(hide, leg(-14, 0), leg(10, Math.PI));
   g.translate(0, bob);
   piece('M-15 -16L7 -17L10 -1L-1 3L-13 1Z', c);
   g.rotate(0.09 * Math.sin(f + 0.43));
-  piece('M-16 -12L-14 -23L3 -22L9 -13Z', leather);
-  line(ink, 10, [-12, -21], [3, -21]);
-  line('#eeb861', 7.8, [-12, -21], [3, -21]);
-  for (const x of [-10, 0]) line('#64373a', 2, [x, -25], [x, -17]);
+  part('mule load', () => {
+    piece('M-16 -12L-14 -23L3 -22L9 -13Z', leather);
+    line(ink, 10, [-12, -21], [3, -21]);
+    line('#eeb861', 7.8, [-12, -21], [3, -21]);
+    for (const x of [-10, 0]) line('#64373a', 2, [x, -25], [x, -17]);
+  });
   g.translate(-3, -10);
   g.scale(1.32, 1.26);
   satchel('#cc8146');
@@ -102,6 +119,7 @@ export function traveller({ x, y, dir, kind, phase: f, i }) {
   g.translate(x, y);
   g.scale(dir, 1);
   g.lineJoin = g.lineCap = 'round';
+  beginFigure();
   oval(0, 11, 15, 5, '#11092366');
   const lead = kind === 'mule' && mule(t, f + 0.51, coat);
   boots({ wind: 0, phase: f, bob, walk: runner ? 1 : 0.8 }, leather, gold);
@@ -120,8 +138,10 @@ export function traveller({ x, y, dir, kind, phase: f, i }) {
     g.rotate(-0.21 * stride);
     line(ink, 4, [0, 17 + bob], [0, -23]);
     line('#97532c', 2, [0, 17 + bob], [0, -23]);
-    piece('M0 -16L-5 -24L0 -31L5 -24Z', gold);
-    piece('M0 -18L-3 -23L0 -28L2 -24Z', ivory, 0);
+    part('staff star', () => {
+      piece('M0 -16L-5 -24L0 -31L5 -24Z', gold);
+      piece('M0 -18L-3 -23L0 -28L2 -24Z', ivory, 0);
+    });
     g.restore();
     arm([6, -12 - bob], [9, -6 - bob], hand, accent);
   }
@@ -132,50 +152,56 @@ export function traveller({ x, y, dir, kind, phase: f, i }) {
   g.save();
   g.translate(-4, -10);
   g.rotate(0.16 * Math.cos(f - 0.65));
-  piece(runner ? 'M3 0Q-18 -13 -27 -4L-23 -3L-27 0Q-20 -4 -6 4Z' : 'M0 -4L-7 -5L-18 14L-5 10L3 12Z', accent);
+  part('scarf ' + accent, () =>
+    piece(runner ? 'M3 0Q-18 -13 -27 -4L-23 -3L-27 0Q-20 -4 -6 4Z' : 'M0 -4L-7 -5L-18 14L-5 10L3 12Z', accent),
+  );
   g.restore();
-  piece('M-8 -11Q-4 -18 6 -13L10 4L3 6L-11 4Z', coat);
-  piece('M-7 -10L-8 2L2 4L-4 -7Z', '#34132966', 0);
-  line(ink, 3, [-8, -2], [8, -2]);
-  line(gold, 2, [2, -2], [5, -2]);
-  if (lead || runner) {
-    line(leather, 3, [-8, -1], [5, -12]);
+  part(`wayfarer ${kind} ${coat}`, () => {
+    piece('M-8 -11Q-4 -18 6 -13L10 4L3 6L-11 4Z', coat);
+    piece('M-7 -10L-8 2L2 4L-4 -7Z', '#34132966', 0);
+    line(ink, 3, [-8, -2], [8, -2]);
+    line(gold, 2, [2, -2], [5, -2]);
+    if (!pilgrim) line(leather, 3, [-8, -1], [5, -12]);
+  });
+  if (!pilgrim) {
     g.save();
     g.translate(-10, 1);
     g.rotate(0.21 * stride);
-    if (runner) {
-      piece('M-5 -2L-5 -10L4 -10L5 -3Z', ivory, 1);
-      line('#ac383a', 1.3, [-5, -7], [4, -7]);
-    }
+    if (runner)
+      part('letters', () => {
+        piece('M-5 -2L-5 -10L4 -10L5 -3Z', ivory, 1);
+        line('#ac383a', 1.3, [-5, -7], [4, -7]);
+      });
     satchel('#a95936');
     g.restore();
   }
   g.save();
   g.translate(2, -18 + 0.56 * Math.sin(f * 2 - 0.3));
   g.rotate(near * dir * Math.sign(player.x - x) * 0.11 - 0.05 + 0.067 * Math.sin(f));
-  piece('M-7 3L-7 -5L0 -9L7 -6L8 1L10 3L7 7L2 8L-3 6Z', warm);
-  piece('M-5 0L-1 4L6 7L2 7L-4 5Z', '#cf7552', 0);
-  line('#924136', 1, [4, 4], [7, 4]);
-  if (pilgrim) {
-    piece('M-11 5Q-11 -12 2 -13L9 -6L2 -3L-2 9L-11 12Z', accent);
-    piece('M-8 7L-6 -5L1 -10L-4 -4Z', '#61aca3', 0);
-    piece('M0 3L5 5L9 4L6 12L1 9Z', ivory, 1);
-  } else {
-    piece('M-9 -2Q-9 -11 3 -9L8 -5L1 -4L-3 4L-6 6Z', ink);
-    piece(
-      runner ? 'M-9 -4Q-8 -16 3 -11L9 -5L13 -4L3 -3Z' : 'M-14 -3L-6 -7L-5 -13L6 -11L8 -6L14 -4Q10 -1 -14 -3Z',
-      runner ? coat : '#854732',
-    );
-    line(gold, 1.9, [-7, -6], [7, -5]);
-    if (runner) {
-      g.save();
-      g.translate(-5, -6);
-      g.rotate(0.25 * Math.sin(f * 2));
-      piece('M1 -1L-8 -9L-16 -8L-11 -6L-14 -4L-6 -4Z', ivory, 1.2);
-      g.restore();
+  const shut = Math.cos(t * 2) > 0.993;
+  part(`${shut ? 'blinking' : 'head of'} ${kind} ${coat}`, () => {
+    piece('M-7 3L-7 -5L0 -9L7 -6L8 1L10 3L7 7L2 8L-3 6Z', warm);
+    piece('M-5 0L-1 4L6 7L2 7L-4 5Z', '#cf7552', 0);
+    line('#924136', 1, [4, 4], [7, 4]);
+    if (pilgrim) {
+      piece('M-11 5Q-11 -12 2 -13L9 -6L2 -3L-2 9L-11 12Z', accent);
+      piece('M-8 7L-6 -5L1 -10L-4 -4Z', '#61aca3', 0);
+      piece('M0 3L5 5L9 4L6 12L1 9Z', ivory, 1);
+    } else {
+      piece('M-9 -2Q-9 -11 3 -9L8 -5L1 -4L-3 4L-6 6Z', ink);
+      piece(
+        runner ? 'M-9 -4Q-8 -16 3 -11L9 -5L13 -4L3 -3Z' : 'M-14 -3L-6 -7L-5 -13L6 -11L8 -6L14 -4Q10 -1 -14 -3Z',
+        runner ? coat : '#854732',
+      );
+      line(gold, 1.9, [-7, -6], [7, -5]);
     }
+    oval(5, 0.1, 1.45, shut ? 0.19 : 1.8, ink);
+  });
+  if (runner) {
+    g.translate(-5, -6);
+    g.rotate(0.25 * Math.sin(f * 2));
+    part('feather', () => piece('M1 -1L-8 -9L-16 -8L-11 -6L-14 -4L-6 -4Z', ivory, 1.2));
   }
-  oval(5, 0.1, 1.45, Math.cos(t * 2) > 0.993 ? 0.19 : 1.8, ink);
   g.restore();
   if (!lead) {
     const wave = near * (0.5 + 0.5 * Math.sin(t * 8)),
@@ -200,12 +226,15 @@ export function traderAtCart(x, y, kind) {
     wrist = [14 + Math.sin(t * 3) * 1.6, -6 + bob - 5 * flick - 5 * near];
   g.save();
   g.lineJoin = g.lineCap = 'round';
-  oval(0, 10, 15, 5, '#160c2380');
-  for (const s of [-1, 1]) oval(s * 6, 9, 5.2, 3.9, ink);
-  piece('M-9 -13L7 -14L13 8Q0 13 -14 8Z', coat);
-  piece('M-11 -3L1 -6L-4 9L-13 8Z', shadow, 0);
-  line(gold, 1.4, [-12, 6], [-2, 8], [11, 6]);
-  line(ink, 4, [-10, -1], [9, -1]);
+  beginFigure();
+  part('robe ' + coat, () => {
+    oval(0, 10, 15, 5, '#160c2380');
+    for (const s of [-1, 1]) oval(s * 6, 9, 5.2, 3.9, ink);
+    piece('M-9 -13L7 -14L13 8Q0 13 -14 8Z', coat);
+    piece('M-11 -3L1 -6L-4 9L-13 8Z', shadow, 0);
+    line(gold, 1.4, [-12, 6], [-2, 8], [11, 6]);
+    line(ink, 4, [-10, -1], [9, -1]);
+  });
   g.translate(0, bob);
   g.rotate(0.054 * Math.sin(t * 1.5) + 0.06 * turn);
   arm([-7, -11], [-12, -4], [-9 + 4 * near, 0], shadow);
@@ -217,17 +246,19 @@ export function traderAtCart(x, y, kind) {
   g.save();
   g.translate(turn, -19 + flick);
   g.rotate(0.08 * bob + 0.19 * flick + 0.12 * turn);
-  if (!red) {
-    piece('M-13 6Q-14 -9 -3 -12L8 -18L6 -10Q15 -2 10 7L0 11Z', coat);
-    piece('M-10 4Q-11 -4 0 -8Q9 -4 8 5L0 9Z', ink, 1, gold);
-    piece('M-9 -6L-2 -11L5 -15L-4 -7Z', '#ae87dd', 0);
-  } else {
-    piece('M-9 3Q-13 -11 0 -11Q12 -11 9 0L11 3L7 8L0 10L-8 6Z', warm);
-    piece('M-12 -4Q-9 -15 0 -14L9 -8L11 -3L1 -6L-9 -1Z', coat);
-    line(gold, 2, [-9, -4], [1, -8], [8, -6]);
-    piece('M-8 4L0 2L8 3L10 7L0 5L-8 8Z', '#643340', 1);
-    oval(-9, 4, 1.5, 2.8, gold);
-  }
+  part('trader ' + coat, () => {
+    if (!red) {
+      piece('M-13 6Q-14 -9 -3 -12L8 -18L6 -10Q15 -2 10 7L0 11Z', coat);
+      piece('M-10 4Q-11 -4 0 -8Q9 -4 8 5L0 9Z', ink, 1, gold);
+      piece('M-9 -6L-2 -11L5 -15L-4 -7Z', '#ae87dd', 0);
+    } else {
+      piece('M-9 3Q-13 -11 0 -11Q12 -11 9 0L11 3L7 8L0 10L-8 6Z', warm);
+      piece('M-12 -4Q-9 -15 0 -14L9 -8L11 -3L1 -6L-9 -1Z', coat);
+      line(gold, 2, [-9, -4], [1, -8], [8, -6]);
+      piece('M-8 4L0 2L8 3L10 7L0 5L-8 8Z', '#643340', 1);
+      oval(-9, 4, 1.5, 2.8, gold);
+    }
+  });
   for (const s of [-1, 1])
     oval(
       3.15 * s + 0.68 * turn + 0.67 * flick,
@@ -237,17 +268,21 @@ export function traderAtCart(x, y, kind) {
       red ? ink : gold,
     );
   g.restore();
-  piece('M-11 -11L0 -6L10 -12L5 -5L0 -3L-8 -6Z', gold, 1);
-  oval(0, -6, 2.3, 2.3, '#42cdae');
+  part('collar', () => {
+    piece('M-11 -11L0 -6L10 -12L5 -5L0 -3L-8 -6Z', gold, 1);
+    oval(0, -6, 2.3, 2.3, '#42cdae');
+  });
   arm([8, -10], [12, -5], wrist, coat);
   // Toss and catch at the same wrist anchor. The coin turns edge-on in the air.
   g.translate(...wrist);
   g.translate(5 * flick, -6 - 4 * toss * (1 - toss) * (21 + near * 4));
   g.scale(0.16 + 0.84 * Math.abs(Math.cos(3 * Math.PI * toss)), 1);
-  oval(0, 0, 4, 4.5, ink);
-  oval(0, 0, 3.1, 3.7, gold);
-  oval(0, 0, 1.6, 2, '#bd6528');
-  line(ivory, 1.2, [-2, 0], [-1, -2], [1, -2]);
+  part('coin', () => {
+    oval(0, 0, 4, 4.5, ink);
+    oval(0, 0, 3.1, 3.7, gold);
+    oval(0, 0, 1.6, 2, '#bd6528');
+    line(ivory, 1.2, [-2, 0], [-1, -2], [1, -2]);
+  });
   const gleam = flick ** 9;
   if (gleam > 0.1) {
     g.scale(gleam, gleam);

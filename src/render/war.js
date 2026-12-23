@@ -13,6 +13,8 @@ import { passers } from '../world/passers.js';
 import { BANNERS, BANNER_R, FACTIONS } from '../world/front.js';
 import { ctx, inView } from './canvas.js';
 import { light } from './gradients.js';
+import { part } from './parts.js';
+import { word } from './words.js';
 import { seal } from './heraldry.js';
 import { drawStrongholds } from './strongholds.js';
 import { frontSettings } from '../save/settings.js';
@@ -120,6 +122,7 @@ function drawBanner(b, i) {
   ctx.restore();
 }
 
+const CAPTAIN = { font: 'bold 11px Georgia', size: 11, edge: '#0b0a12cc', width: 4 };
 // ---- Soldiers -----------------------------------------------------------------------------------------------------
 export function drawSoldier(e) {
   const f = FACTIONS[e.side],
@@ -165,41 +168,57 @@ export function drawSoldier(e) {
     ctx.save();
     ctx.translate(-3, -13);
     ctx.rotate(0.16 * Math.sin(a.tide * 3.6) + a.walk * 0.22 + 0.16 * a.sway + 0.22 * a.strike);
-    piece('M-5 1Q-9 14 -22 21L-13 20L-14 25L3 19L5 4Z', f.cloth);
-    piece('M-5 3L-17 19L-10 17L-2 8L-8 21L2 17Z', f.dark, 0);
-    line(highlight, 1.2, [-12, 22], [2, 17]);
+    part('cloak ' + e.side, () => {
+      piece('M-5 1Q-9 14 -22 21L-13 20L-14 25L3 19L5 4Z', f.cloth);
+      piece('M-5 3L-17 19L-10 17L-2 8L-8 21L2 17Z', f.dark, 0);
+      line(highlight, 1.2, [-12, 22], [2, 17]);
+    });
     ctx.restore();
   }
-  piece('M-10 -13L9 -13L8 -3L11 4L2 8L-9 5Z', f.cloth);
-  piece('M-10 -12L0 -14L10 -12L6 -2L0 1L-8 -3Z', archer ? f.dark : plate);
-  piece('M-8 -11L-1 -11L2 -3L-5 -5Z', archer ? f.cloth : shine, 0);
-  line(ink, 3.3, [-8, -1], [8, -1]);
-  piece('M-2 -2L3 -3L4 1L-1 2Z', f.color, 0.9);
+  part((archer ? 'archer trunk ' : 'soldier trunk ') + e.side, () => {
+    piece('M-10 -13L9 -13L8 -3L11 4L2 8L-9 5Z', f.cloth);
+    piece('M-10 -12L0 -14L10 -12L6 -2L0 1L-8 -3Z', archer ? f.dark : plate);
+    piece('M-8 -11L-1 -11L2 -3L-5 -5Z', archer ? f.cloth : shine, 0);
+    line(ink, 3.3, [-8, -1], [8, -1]);
+    piece('M-2 -2L3 -3L4 1L-1 2Z', f.color, 0.9);
+  });
   if (!archer) weapon(a, f.color, false);
   ctx.save();
   ctx.translate(1, -18 + 0.55 * a.breath);
   ctx.rotate(0.13 * a.strike - 0.6 * a.turn + 0.055 * Math.sin(a.tide * 1.58) * (1 - a.walk));
-  if (archer) {
-    piece('M-10 7Q-13 -8 0 -13Q12 -8 10 7L3 11Z', f.cloth);
-    piece('M-9 -2L-6 -7L0 -12L7 -7L0 -9Z', f.color, 0);
-    piece('M-5 -1L1 -6L8 -2L7 4L2 8L-4 4Z', ink, 1.1);
-    piece('M-6 2L8 3L4 9L-6 6Z', f.dark, 0);
-    line(shine, 1.35, [-2, -1], [1, 0]);
-    line(shine, 1.35, [4, 0], [6, -1]);
-  } else {
+  if (!archer) {
     ctx.save();
     ctx.translate(-2, -9);
     ctx.rotate(0.1 * a.breath + 0.16 * a.walk - 0.26 * a.sway + 0.18 * a.hit);
-    piece(dawn ? 'M0 3Q-3 -6 -17 -3Q-8 -13 4 -4L4 3Z' : 'M1 3L-15 -10L-10 -3L-16 -4Q-10 3 1 4Z', f.cloth);
-    piece('M-11 -6L-5 -7L2 -3L0 -2Z', f.color, 0);
+    part('plume ' + e.side, () => {
+      piece(dawn ? 'M0 3Q-3 -6 -17 -3Q-8 -13 4 -4L4 3Z' : 'M1 3L-15 -10L-10 -3L-16 -4Q-10 3 1 4Z', f.cloth);
+      piece('M-11 -6L-5 -7L2 -3L0 -2Z', f.color, 0);
+    });
     ctx.restore();
+  }
+  part((captain ? 'captain ' : archer ? 'hooded archer ' : 'helmet ') + e.side, () => {
+    if (archer) {
+      piece('M-10 7Q-13 -8 0 -13Q12 -8 10 7L3 11Z', f.cloth);
+      piece('M-9 -2L-6 -7L0 -12L7 -7L0 -9Z', f.color, 0);
+      piece('M-5 -1L1 -6L8 -2L7 4L2 8L-4 4Z', ink, 1.1);
+      piece('M-6 2L8 3L4 9L-6 6Z', f.dark, 0);
+      line(shine, 1.35, [-2, -1], [1, 0]);
+      line(shine, 1.35, [4, 0], [6, -1]);
+      return;
+    }
     piece('M-9 0Q-11 -12 1 -11Q11 -11 10 1L7 8L1 10L-7 6Z', captain ? f.color : plate);
     piece('M-7 -4Q-4 -11 3 -10L-1 -7Z M-7 0L-3 1L-4 6L-7 4Z', shine, 0);
     piece('M-5 -2L3 0L10 -2L8 2L4 3L3 8L1 3L-4 2Z', ink, 0);
     piece('M-8 -4L1 -5L2 -9L4 -5L10 -5L10 -2L2 -1L-7 -2Z', f.color, 1);
     line(highlight, 1.1, [-2, 0.2], [1, 1]);
     line(highlight, 1.1, [5, 1], [8, 0.4]);
-    if (!captain) {
+    if (captain) {
+      piece(
+        dawn ? 'M-9 -4L-11 -13L-2 -8L2 -15L6 -9L11 -13L9 -4Z' : 'M-10 -4Q-17 -13 -11 -19Q-12 -10 0 -8Q10 -10 11 -16L10 -4Z',
+        highlight,
+      );
+      piece('M-2 -6L1 -10L5 -6L1 -2Z', f.cloth, 1);
+    } else
       piece(
         dawn
           ? 'M-6 -2L-13 -7L-14 -13L-11 -9L-9 -15L-9 -8L-5 -5Z M7 -5L10 -9L11 -15L12 -9L15 -13L13 -6L8 -2Z'
@@ -207,18 +226,13 @@ export function drawSoldier(e) {
         highlight,
         1,
       );
-    }
-    if (captain) {
-      piece(
-        dawn ? 'M-9 -4L-11 -13L-2 -8L2 -15L6 -9L11 -13L9 -4Z' : 'M-10 -4Q-17 -13 -11 -19Q-12 -10 0 -8Q10 -10 11 -16L10 -4Z',
-        highlight,
-      );
-      piece('M-2 -6L1 -10L5 -6L1 -2Z', f.cloth, 1);
-    }
-  }
+  });
   ctx.restore();
-  piece('M-16 -8Q-16 -15 -8 -15L-4 -9L-11 -5Z', e.hit > 0.08 ? ivory : plate);
-  piece('M-15 -9Q-13 -15 -8 -14L-10 -12Z', shine, 0);
+  const struck = e.hit > 0.08;
+  part((struck ? 'struck shoulder ' : 'shoulder ') + e.side, () => {
+    piece('M-16 -8Q-16 -15 -8 -15L-4 -9L-11 -5Z', struck ? ivory : plate);
+    piece('M-15 -9Q-13 -15 -8 -14L-10 -12Z', shine, 0);
+  });
   if (archer) longbow(a, e.cool > 0 ? Math.max(0, 1 - e.cool / 0.58) : 0, release, highlight, f.color);
   else {
     ctx.save();
@@ -227,9 +241,11 @@ export function drawSoldier(e) {
     line(plate, 4, [-8, -11], [-12, -7], grip);
     ctx.translate(...grip);
     ctx.rotate(-0.1 + 0.28 * a.wind + 0.19 * a.sway + 0.28 * a.hit);
-    piece(dawn ? 'M-9 -6L0 -10L9 -6L7 6L0 11L-8 6Z' : 'M-8 -9L0 -6L8 -9Q10 3 0 12Q-9 3 -8 -9Z', f.color);
-    piece('M-6 -5L0 -6L6 -5L5 4L0 8L-5 4Z', f.dark, 0.8);
-    seal(ctx, e.side, 0, 0, 13, shine);
+    part('shield ' + e.side, () => {
+      piece(dawn ? 'M-9 -6L0 -10L9 -6L7 6L0 11L-8 6Z' : 'M-8 -9L0 -6L8 -9Q10 3 0 12Q-9 3 -8 -9Z', f.color);
+      piece('M-6 -5L0 -6L6 -5L5 4L0 8L-5 4Z', f.dark, 0.8);
+      seal(ctx, e.side, 0, 0, 13, shine);
+    });
     ctx.restore();
   }
   ctx.restore();
@@ -242,7 +258,7 @@ export function drawSoldier(e) {
     ctx.fillStyle = f.color;
     ctx.fillRect(e.x - e.r, top, w * clamp(e.hp / e.max, 0, 1), 4);
   }
-  if (captain) label(f.captain.split(' ').at(-1).toUpperCase(), e.x, top - 7, highlight, 11);
+  if (captain) word(f.captain.split(' ').at(-1).toUpperCase(), e.x, top - 7, CAPTAIN, highlight);
 }
 
 // ---- Travellers ---------------------------------------------------------------------------------------------------

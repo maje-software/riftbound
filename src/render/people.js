@@ -1,11 +1,12 @@
 // How the people look: the little figure on the map and the big talking portrait in a conversation. Who they are: quests/cast/.
-import { trade, occupation } from './bestiary.js';
+import { trade, tradeArm, occupation } from './bestiary.js';
 import { state, player } from '../core/state.js';
 import { isNight } from '../world/day.js';
 import { mantle, diadem } from './royalRegalia.js';
 import { ctx } from './canvas.js';
 import { light } from './gradients.js';
 import { word } from './words.js';
+import { beginFigure, part } from './parts.js';
 
 // look: { skin, hair, style, coat, trim, beard, hat, face, aura }
 //   style: short long bun braids bald wild · hat: helm hood wide crown horns halo flower cap
@@ -22,20 +23,23 @@ const localDress = {
   Baker: { hair: '#8a4c26', style: 'bun', hat: 'cap', hatColor: '#f7e4bc' },
   Fishmonger: { hair: '#361e28', beard: '#58363c', hat: 'cap' },
 };
-const looks = new WeakMap();
+const looks = new WeakMap(),
+  names = new Map(); // a look written out -> a short name for its pictures: who looks alike shares them
 export function lookOf(p) {
   let l = looks.get(p);
-  if (!l)
-    looks.set(
-      p,
-      (l = {
-        ...BASE,
-        ...localDress[p.role || p.title],
-        ...(p.color ? { coat: p.color } : {}),
-        ...(p.guard ? { hat: 'helm' } : {}),
-        ...p.look,
-      }),
-    );
+  if (!l) {
+    l = {
+      ...BASE,
+      ...localDress[p.role || p.title],
+      ...(p.color ? { coat: p.color } : {}),
+      ...(p.guard ? { hat: 'helm' } : {}),
+      ...p.look,
+    };
+    const text = JSON.stringify(l);
+    if (!names.has(text)) names.set(text, 'look' + names.size);
+    l.name = names.get(text);
+    looks.set(p, l);
+  }
   return l;
 }
 const oval = (g, x, y, rx, ry, color, rot = 0) => {
@@ -53,22 +57,41 @@ const poly = (g, color, ...at) => {
   g.fill();
 };
 
+// Both arms at once, each { side, elbow: [x, y], wrist: [x, y] } as seen on the right-hand side: outline, sleeve and cuff.
+function sleeves(l, bob, arms) {
+  const stroke = (color, width, reach) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    for (const { side, elbow, wrist } of arms) {
+      const [x, y] = elbow;
+      if (reach) {
+        ctx.moveTo(side * 9, bob - 9);
+        ctx.lineTo(side * x, y);
+        ctx.lineTo(side * wrist[0], wrist[1]);
+      } else {
+        ctx.moveTo(side * (x - 1.6), y);
+        ctx.lineTo(side * (x + 1.6), y);
+      }
+    }
+    ctx.stroke();
+  };
+  stroke('#1c1421', 7, true);
+  stroke(l.coat, 4.7, true);
+  stroke(l.trim, 2, false);
+}
 // Keep the second hand and its burden on one wrist, even when a visitor interrupts.
-function supportHand(n, l, bob, t, visitor) {
-  const side = n.guard ? 1 : -1,
-    story = l.tells;
-  const beat = 0.5 + 0.5 * Math.sin(t * 4.3 + n.y);
-  const greeting = visitor * (0.65 + 0.35 * beat);
-  const carry = l.carries || n.guard;
-  const lift = carry ? 3 + 3 * greeting : story ? 3 + 6 * beat + 6 * greeting : occupation(n) ? 13 * greeting : 2 * beat;
-  const wrist = [(carry ? 15 + visitor * 1.6 : 12 + 4 * greeting) + 1.3 * beat, bob - lift];
-  const elbow = [14 + 1.3 * beat, Math.max(-6, wrist[1] * 0.43)];
+function supportArm(n, l, bob, t, visitor) {
+  const beat = 0.5 + 0.5 * Math.sin(t * 4.3 + n.y),
+    greeting = visitor * (0.65 + 0.35 * beat),
+    carry = l.carries || n.guard,
+    lift = carry ? 3 + 3 * greeting : l.tells ? 3 + 6 * beat + 6 * greeting : occupation(n) ? 13 * greeting : 2 * beat,
+    wrist = [(carry ? 15 + visitor * 1.6 : 12 + 4 * greeting) + 1.3 * beat, bob - lift];
+  return { side: n.guard ? 1 : -1, elbow: [14 + 1.3 * beat, Math.max(-6, wrist[1] * 0.43)], wrist, carry, beat, greeting };
+}
+function supportHand(n, l, t, visitor, { side, wrist, carry, beat, greeting }) {
   ctx.save();
   ctx.scale(side, 1);
-  ctx.lineCap = ctx.lineJoin = 'round';
-  line(ctx, '#1c1421', 7, 9, bob - 9, ...elbow, ...wrist);
-  line(ctx, l.coat, 4.7, 9, bob - 9, ...elbow, ...wrist);
-  line(ctx, l.trim, 2, elbow[0] - 1.7, elbow[1], elbow[0] + 1.7, elbow[1]);
   ctx.translate(...wrist);
   if (carry) {
     ctx.save();
@@ -78,17 +101,21 @@ function supportHand(n, l, bob, t, visitor) {
     line(ctx, '#9e623c', 2, 0, 11 - wrist[1], 0, h);
     ctx.translate(0, h);
     if (n.guard) {
-      poly(ctx, '#291f35', 0, -13, 6, 1, 0, 5, -6, 1);
-      poly(ctx, '#d4f2ff', 0, -11, 4, 1, 0, 3, -4, 1);
-      poly(ctx, '#798fbd', 0, -11, 4, 1, 0, 3);
-      line(ctx, '#f7c168', 2, -2, 5, 2, 5);
+      part('spearhead', () => {
+        poly(ctx, '#291f35', 0, -13, 6, 1, 0, 5, -6, 1);
+        poly(ctx, '#d4f2ff', 0, -11, 4, 1, 0, 3, -4, 1);
+        poly(ctx, '#798fbd', 0, -11, 4, 1, 0, 3);
+        line(ctx, '#f7c168', 2, -2, 5, 2, 5);
+      });
     } else if (l.carries === 'crook') {
       line(ctx, '#412432', 5, -7, 3, 0, -1, 6, 2, 9, 6);
       line(ctx, '#b4dbef', 3, -7, 3, 0, -1, 6, 2, 9, 6);
     } else if (l.carries === 'lens') {
-      oval(ctx, 0, -1, 6, 6, '#563343');
-      oval(ctx, 0, -1, 4, 4, '#85edeb');
-      oval(ctx, 1, -2, 1, 1, '#fff');
+      part('lens', () => {
+        oval(ctx, 0, -1, 6, 6, '#563343');
+        oval(ctx, 0, -1, 4, 4, '#85edeb');
+        oval(ctx, 1, -2, 1, 1, '#fff');
+      });
     } else if (l.carries === 'lantern') {
       const flame = 3.5 + 0.3 * Math.sin(t * 14);
       ctx.rotate(0.16 * Math.sin(t * 2.8));
@@ -107,9 +134,11 @@ function supportHand(n, l, bob, t, visitor) {
     }
     ctx.restore();
   }
-  oval(ctx, 0, 0, 3.5, 3.5, '#261727');
-  oval(ctx, 0, -0.3, 2.65, 2.55, l.skin);
-  if (story) {
+  part('fist ' + l.skin, () => {
+    oval(ctx, 0, 0, 3.5, 3.5, '#261727');
+    oval(ctx, 0, -0.3, 2.65, 2.55, l.skin);
+  });
+  if (l.tells) {
     line(ctx, '#2a1627', 3.6, 1, -1, 4, -3 - 3 * beat);
     line(ctx, l.skin, 1.9, 1, -1, 4, -3 - 3 * beat);
   } else if (!carry && greeting > 0.17) oval(ctx, -2, -2, 1.3, 2.5 * greeting, l.skin, -0.6);
@@ -133,184 +162,220 @@ export function drawPerson(n, mark = '') {
   ctx.save();
   ctx.translate(n.x, n.y);
   ctx.scale(size, size);
+  beginFigure();
   if (l.aura) light(ctx, 0, -8, 44, l.aura + '88', 1, 4 / 44);
   if (n.ghost) ctx.globalAlpha = 0.6 + 0.15 * Math.sin(t * 2);
   oval(ctx, 0, 11, 13, 5, '#0006');
   if (l.face === 'cow') {
     drawCowFolk(l, bob, t, watch);
   } else {
-    const wind = Math.sin(n.y + t * 2.5) * 3;
-    for (const side of [-1, 1]) {
-      ctx.save();
-      ctx.scale(side, 1);
-      poly(ctx, '#171322', 1, -14 + bob, 11, -11 + bob, 17 + wind * side, 13, 6, 9, 0, 15);
-      poly(ctx, l.coat, 0, -11 + bob, 10, -10, 15 + wind * side, 10, 4, 6, 0, 12);
-      poly(ctx, '#160a2377', 6, -5, 10, -11, 16 + wind * side, 12, 8, 7);
-      ctx.restore();
-    }
-    for (const s of [-1, 1]) {
-      oval(ctx, s * 5, 10, 5, 4, '#201626');
-      oval(ctx, s * 5, 9, 4, 2.5, '#695047');
-    }
-    if (l.style === 'long' || l.style === 'wild') oval(ctx, 0, -11 + bob, 9, 11, l.hair);
-    ctx.fillStyle = l.coat;
-    ctx.beginPath();
-    ctx.moveTo(-11, 11);
-    ctx.quadraticCurveTo(-11, -10 + bob, 0, -11 + bob);
-    ctx.quadraticCurveTo(11, -10 + bob, 11, 11);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#1d1713';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    ctx.fillStyle = l.trim;
-    ctx.fillRect(-10, 2, 20, 3);
-    ctx.fillRect(-1.5, -9 + bob, 3, 19 - bob);
-    poly(ctx, '#110e2066', -9, 1, -1, -5, 7, 10, -10, 10);
-    oval(ctx, 0, 3, 3.5, 2.8, '#4d2b22');
-    oval(ctx, 0, 2, 2.5, 2, l.trim);
-    for (const side of [-1, 1]) {
-      ctx.save();
-      ctx.translate(0, bob);
-      ctx.scale(side, 1);
-      poly(ctx, '#221626', 2, -12, 10, -15, 16, -11, 17, -6, 11, -4, 5, -6);
-      poly(ctx, l.trim, 3, -12, 10, -14, 15, -10, 16, -7, 11, -5, 6, -7);
-      poly(ctx, l.coat, 4, -11, 10, -13, 14, -10, 15, -8, 10, -7, 6, -8);
-      poly(ctx, '#fff6', 4, -11, 10, -13, 14, -10, 9, -11);
-      poly(ctx, '#0c0b204f', 6, -6, 12, -7, 9, 1, 2, 4);
-      poly(ctx, l.trim, 0, -5, 9, -11, 6, -5, 0, -2);
-      ctx.restore();
-    }
-    poly(ctx, '#43232c', 0, -7 + bob, 4, -4 + bob, 0, 0 + bob, -4, -4 + bob);
-    poly(ctx, l.brooch, 0, -6 + bob, 2, -4 + bob, 0, -2 + bob, -2, -4 + bob);
-    if (l.royal) {
-      ctx.save();
-      ctx.translate(0, bob - 19);
-      ctx.scale(0.21, 0.21);
-      mantle(ctx, l.royal, bob);
-      ctx.restore();
-    }
+    // Breathing lifts the shoulders and leaves the feet where they are; the wind pulls the cape aside at its hem.
+    const hem = (Math.sin(n.y + t * 2.5) * 3) / 24;
+    ctx.save();
+    ctx.translate(0, 11);
+    ctx.scale(1, 1 - bob / 22);
+    ctx.save();
+    ctx.transform(1, 0, hem, 1, 22 * hem, -11);
+    part('cape ' + l.name, () => cape(l));
+    ctx.restore();
+    ctx.translate(0, -11);
+    part('trunk ' + l.name, () => trunk(l));
+    ctx.restore();
     ctx.save();
     ctx.translate(1.6 * watch, -14 + bob + nod);
     ctx.rotate(0.093 * watch + 0.04 * Math.sin(0.92 * t + n.y));
-    ctx.translate(0, 14 - bob);
-    oval(ctx, 0, -16 + bob, 8, 8, '#1d1522');
-    oval(ctx, 0, -16 + bob, 7, 7, l.face === 'skull' ? '#e4ddc8' : l.skin);
-    const masked = l.face === 'mask' || l.face === 'moth';
-    if (l.face === 'skull' || masked) {
-      if (masked) {
-        const y = bob - 15;
-        poly(
-          ctx,
-          l.trim,
-          -6.5,
-          y - 3.6,
-          0,
-          y - 2.5,
-          6.5,
-          y - 3.6,
-          5.4,
-          y + 1.1,
-          1.8,
-          y + 1.8,
-          0,
-          y + 0.4,
-          -1.8,
-          y + 1.8,
-          -5.4,
-          y + 1.1,
-        );
-      }
-      oval(ctx, -2.6, -16 + bob, 1.8, 2.2, '#15181c');
-      oval(ctx, 2.6, -16 + bob, 1.8, 2.2, '#15181c');
-    } else {
-      for (const s of [-1, 1]) {
-        oval(ctx, 2.75 * s + 0.65 * watch, -15.6 + bob, 1.15, Math.sin(t * 2 + n.y) > 0.99 ? 0.25 : 1.55, '#251928');
-        oval(ctx, s * 2.75 - 0.35 + 0.65 * watch, -16.2 + bob, 0.44, 0.46, '#fff5dd');
-        oval(ctx, s * 4.5, -13.8 + bob, 1.35, 0.65, '#ec715359');
-        oval(ctx, s * 3, -18 + bob, 2, 0.6, l.hair, s * 0.18);
-      }
-    }
-    if (l.face !== 'skull' && !masked) {
-      if (l.face === 'glasses') {
-        for (const s of [-1, 1]) {
-          ctx.strokeStyle = '#452c36';
-          ctx.lineWidth = 0.84;
-          ctx.beginPath();
-          ctx.arc(3.1 * s, -15.7 + bob, 2.53, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-        line(ctx, '#452c36', 1, -1, -16 + bob, 1, -16 + bob);
-      }
-      if (l.face === 'patch') {
-        line(ctx, '#342332', 1.3, 0, -17 + bob, 7, -19 + bob);
-        oval(ctx, 3, -15.5 + bob, 2.5, 2.3, '#342332');
-      }
-      const chatter = l.tells || visitor > 0.26 ? 0.5 + 0.5 * Math.sin(t * 15 + n.x) : 0;
-      oval(ctx, 0, -12.2 + bob, 1.62, 0.46 + chatter * 1.2, '#723639');
-    }
-    if (l.beard) {
-      const flutter = Math.sin(t * 3 + n.x) * 1.5;
-      poly(ctx, l.beard, -6, -14 + bob, 0, -12 + bob, 6, -14 + bob, 4, -8 + bob, flutter, -4 + bob, -4, -8 + bob);
-      poly(ctx, '#ffffff42', -5, -13 + bob, -2, -11 + bob, flutter, -6 + bob, -4, -10 + bob);
-    }
-    if (l.style !== 'bald') {
-      ctx.fillStyle = l.hair;
-      ctx.beginPath();
-      ctx.arc(0, -18 + bob, 7.5, Math.PI, 6.283);
-      ctx.fill();
-      for (const s of [-1, 1]) {
-        poly(ctx, l.hair, s * 7, -21 + bob, s * 8, -14 + bob, s * 5, -17 + bob, 0, -21 + bob);
-        poly(ctx, '#ffffff39', s * 6, -21 + bob, s * 4, -21 + bob, 0, -23 + bob, s * 3, -23 + bob);
-      }
-      if (l.style === 'bun') oval(ctx, 0, -27 + bob, 4, 4, l.hair);
-    }
-    if (l.style === 'braids') {
-      for (const s of [-1, 1]) {
-        for (let j = 0; j < 4; j++) {
-          const sway = j * 0.56 * Math.sin(t * 3.2 + s - 0.47 * j);
-          oval(ctx, s * (7.6 + 0.4 * j) + sway, -15 + bob + 2.92 * j, 2.1, 2.5, j === 3 ? l.trim : l.hair);
-        }
-      }
-    }
-    if (l.royal) {
-      ctx.save();
-      ctx.translate(0, bob - 16);
-      ctx.scale(0.207, 0.207);
-      diadem(ctx, l.royal, t);
-      ctx.restore();
-    } else drawSmallHat(l, bob);
-    if (l.face === 'moth')
-      for (const s of [-1, 1])
-        line(ctx, l.trim, 1, s * 1.5, -23 + bob, s * 4, -28 + bob, s * 6.5, -29 + bob + 0.5 * Math.sin(t * 3));
-    // The southern elders carry their homeland's silhouette even at map scale.
-    if (l.crest)
-      for (const d of [-1, 1]) {
-        ctx.save();
-        ctx.scale(d, 1);
-        ctx.translate(0, bob);
-        if (l.crest === 'leaves') {
-          poly(ctx, '#edcca1', 5, -17, 17, -23, 9, -14, 6, -14);
-          oval(ctx, 9, -16, 1, 2, '#fcba58');
-        }
-        if (l.crest === 'flames') {
-          poly(ctx, '#e2914e', 5, -20, 12, -22, 13, -31, 7, -26, 3, -24);
-          poly(ctx, '#ffe87a', 8, -22, 12, -29, 11, -24);
-        }
-        if (l.crest === 'fins') {
-          poly(ctx, '#68decd', 7, -12, 15, -17, 11, -18, 14, -22, 5, -19);
-          oval(ctx, 8, -16, 2, 2, '#ffde91');
-        }
-        ctx.restore();
-      }
+    ctx.translate(0, 14);
+    head(n, l, t, watch, visitor);
     ctx.restore();
-    supportHand(n, l, bob, t, visitor);
-    trade(n, t, bob, l, visitor, night);
+    const work = tradeArm(n, t, bob, visitor, night),
+      support = supportArm(n, l, bob, t, visitor);
+    ctx.lineCap = ctx.lineJoin = 'round';
+    sleeves(l, bob, [support, work]);
+    supportHand(n, l, t, visitor, support);
+    trade(t, l.skin, work);
   }
   ctx.globalAlpha = 1;
   if (n.name) word(n.name, 0, l.royal ? -40 : -36, NAME, n.vendor ? '#f5ce70' : '#f0e2c0');
   if (mark) word(mark, 0, -54 + Math.sin(t * 3) * 3, MARK, mark === '…' ? '#b9bec8' : '#ffd23c');
   ctx.restore();
+}
+// What sits still on a body and on a head: one picture each, painted at rest.
+function mirrored(paint) {
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.scale(side, 1);
+    paint(side);
+    ctx.restore();
+  }
+}
+function cape(l) {
+  mirrored(() => {
+    poly(ctx, '#171322', 1, -14, 11, -11, 17, 13, 6, 9, 0, 9);
+    poly(ctx, l.coat, 0, -11, 10, -10, 15, 10, 4, 6, 0, 6);
+    poly(ctx, '#160a2377', 6, -5, 10, -11, 16, 12, 8, 7);
+  });
+}
+function trunk(l) {
+  poly(ctx, '#171322', -6, 9, 6, 9, 0, 15); // the middle of the cape, which stays in place
+  for (const s of [-1, 1]) {
+    oval(ctx, s * 5, 10, 5, 4, '#201626');
+    oval(ctx, s * 5, 9, 4, 2.5, '#695047');
+  }
+  if (l.style === 'long' || l.style === 'wild') oval(ctx, 0, -11, 9, 11, l.hair);
+  ctx.fillStyle = l.coat;
+  ctx.beginPath();
+  ctx.moveTo(-11, 11);
+  ctx.quadraticCurveTo(-11, -10, 0, -11);
+  ctx.quadraticCurveTo(11, -10, 11, 11);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#1d1713';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = l.trim;
+  ctx.fillRect(-10, 2, 20, 3);
+  ctx.fillRect(-1.5, -9, 3, 19);
+  poly(ctx, '#110e2066', -9, 1, -1, -5, 7, 10, -10, 10);
+  oval(ctx, 0, 3, 3.5, 2.8, '#4d2b22');
+  oval(ctx, 0, 2, 2.5, 2, l.trim);
+  mirrored(() => {
+    poly(ctx, '#221626', 2, -12, 10, -15, 16, -11, 17, -6, 11, -4, 5, -6);
+    poly(ctx, l.trim, 3, -12, 10, -14, 15, -10, 16, -7, 11, -5, 6, -7);
+    poly(ctx, l.coat, 4, -11, 10, -13, 14, -10, 15, -8, 10, -7, 6, -8);
+    poly(ctx, '#fff6', 4, -11, 10, -13, 14, -10, 9, -11);
+    poly(ctx, '#0c0b204f', 6, -6, 12, -7, 9, 1, 2, 4);
+    poly(ctx, l.trim, 0, -5, 9, -11, 6, -5, 0, -2);
+  });
+  poly(ctx, '#43232c', 0, -7, 4, -4, 0, 0, -4, -4);
+  poly(ctx, l.brooch, 0, -6, 2, -4, 0, -2, -2, -4);
+  if (l.royal) {
+    ctx.save();
+    ctx.translate(0, -19);
+    ctx.scale(0.21, 0.21);
+    mantle(ctx, l.royal, 0);
+    ctx.restore();
+  }
+}
+// The face, the eyes, the mouth, then hair and headgear. While nobody is near they are one picture; for a visitor the eyes turn
+// and the mouth speaks. Beard and braids always swing.
+function head(n, l, t, watch, visitor) {
+  const hidden = l.face === 'skull' || l.face === 'mask' || l.face === 'moth',
+    shut = !hidden && Math.sin(t * 2 + n.y) > 0.99;
+  if (hidden || !(visitor || l.tells))
+    part((shut ? 'blinking head ' : 'head ') + l.name, () => {
+      face(l);
+      if (!hidden) {
+        eyes(l, shut);
+        mouth(0);
+      }
+      hair(l);
+    });
+  else {
+    part('face ' + l.name, () => face(l));
+    ctx.save();
+    ctx.translate(0.65 * watch, 0);
+    part((shut ? 'shut eyes ' : 'eyes ') + (l.face ?? ''), () => eyes(l, shut));
+    ctx.restore();
+    mouth(l.tells || visitor > 0.26 ? 0.5 + 0.5 * Math.sin(t * 15 + n.x) : 0);
+    part('hair ' + l.name, () => hair(l));
+  }
+  if (l.beard) {
+    const flutter = Math.sin(t * 3 + n.x) * 1.5;
+    poly(ctx, l.beard, -6, -14, 0, -12, 6, -14, 4, -8, flutter, -4, -4, -8);
+    poly(ctx, '#ffffff42', -5, -13, -2, -11, flutter, -6, -4, -10);
+  }
+  if (l.style === 'braids') braids(l, t);
+  if (l.royal) {
+    ctx.save();
+    ctx.translate(0, -16);
+    ctx.scale(0.207, 0.207);
+    diadem(ctx, l.royal, t);
+    ctx.restore();
+  }
+  if (l.face === 'moth')
+    for (const s of [-1, 1]) line(ctx, l.trim, 1, s * 1.5, -23, s * 4, -28, s * 6.5, -29 + 0.5 * Math.sin(t * 3));
+}
+const mouth = (open) => oval(ctx, 0, -12.2, 1.62, 0.46 + open * 1.2, '#723639');
+function face(l) {
+  oval(ctx, 0, -16, 8, 8, '#1d1522');
+  oval(ctx, 0, -16, 7, 7, l.face === 'skull' ? '#e4ddc8' : l.skin);
+  const masked = l.face === 'mask' || l.face === 'moth';
+  if (masked) {
+    const brow = [-6.5, -18.6, 0, -17.5, 6.5, -18.6],
+      cheeks = [5.4, -13.9, 1.8, -13.2, 0, -14.6, -1.8, -13.2, -5.4, -13.9];
+    poly(ctx, l.trim, ...brow, ...cheeks);
+  }
+  if (masked || l.face === 'skull') for (const s of [-1, 1]) oval(ctx, s * 2.6, -16, 1.8, 2.2, '#15181c');
+  else
+    for (const s of [-1, 1]) {
+      oval(ctx, s * 4.5, -13.8, 1.35, 0.65, '#ec715359');
+      oval(ctx, s * 3, -18, 2, 0.6, l.hair, s * 0.18);
+    }
+}
+function eyes(l, shut) {
+  for (const s of [-1, 1]) {
+    oval(ctx, 2.75 * s, -15.6, 1.15, shut ? 0.25 : 1.55, '#251928');
+    oval(ctx, s * 2.75 - 0.35, -16.2, 0.44, 0.46, '#fff5dd');
+  }
+  if (l.face === 'glasses') {
+    ctx.strokeStyle = '#452c36';
+    ctx.lineWidth = 0.84;
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(3.1 * s, -15.7, 2.53, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    line(ctx, '#452c36', 1, -1, -16, 1, -16);
+  }
+  if (l.face === 'patch') {
+    line(ctx, '#342332', 1.3, 0, -17, 7, -19);
+    oval(ctx, 3, -15.5, 2.5, 2.3, '#342332');
+  }
+}
+// Four beads on each side, the last in the colour of the trim. They swing one after the other.
+function braids(l, t) {
+  for (const last of [false, true]) {
+    ctx.fillStyle = last ? l.trim : l.hair;
+    ctx.beginPath();
+    for (const s of [-1, 1])
+      for (let j = last ? 3 : 0; j < (last ? 4 : 3); j++) {
+        const x = s * (7.6 + 0.4 * j) + j * 0.56 * Math.sin(t * 3.2 + s - 0.47 * j),
+          y = -15 + 2.92 * j;
+        ctx.moveTo(x + 2.1, y);
+        ctx.ellipse(x, y, 2.1, 2.5, 0, 0, 6.283);
+      }
+    ctx.fill();
+  }
+}
+function hair(l) {
+  if (l.style !== 'bald') {
+    ctx.fillStyle = l.hair;
+    ctx.beginPath();
+    ctx.arc(0, -18, 7.5, Math.PI, 6.283);
+    ctx.fill();
+    for (const s of [-1, 1]) {
+      poly(ctx, l.hair, s * 7, -21, s * 8, -14, s * 5, -17, 0, -21);
+      poly(ctx, '#ffffff39', s * 6, -21, s * 4, -21, 0, -23, s * 3, -23);
+    }
+    if (l.style === 'bun') oval(ctx, 0, -27, 4, 4, l.hair);
+  }
+  if (!l.royal) drawSmallHat(l, 0);
+  // The southern elders carry their homeland's silhouette even at map scale.
+  if (l.crest)
+    mirrored(() => {
+      if (l.crest === 'leaves') {
+        poly(ctx, '#edcca1', 5, -17, 17, -23, 9, -14, 6, -14);
+        oval(ctx, 9, -16, 1, 2, '#fcba58');
+      }
+      if (l.crest === 'flames') {
+        poly(ctx, '#e2914e', 5, -20, 12, -22, 13, -31, 7, -26, 3, -24);
+        poly(ctx, '#ffe87a', 8, -22, 12, -29, 11, -24);
+      }
+      if (l.crest === 'fins') {
+        poly(ctx, '#68decd', 7, -12, 15, -17, 11, -18, 14, -22, 5, -19);
+        oval(ctx, 8, -16, 2, 2, '#ffde91');
+      }
+    });
 }
 function drawSmallHat(l, bob) {
   const y = -18 + bob,

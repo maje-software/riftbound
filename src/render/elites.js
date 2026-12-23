@@ -14,6 +14,7 @@ import { ROSTER } from '../enemies/roster.js';
 import { ctx } from './canvas.js';
 import { glowing, line, oval, paintHorse, shape } from './horses.js';
 import { still } from './battlePaint.js';
+import { word } from './words.js';
 
 // plate: armour, dark: its shadow side, trim: edges, cloth: cape, glow: eyes and weapon
 const K = (plate, dark, trim, cloth, glow, crest, weapon, more) => ({ plate, dark, trim, cloth, glow, crest, weapon, ...more });
@@ -305,6 +306,8 @@ const WIDE = { beast: 28, wyrm: 40, rider: 26 },
     knight: 71,
     wraith: 61,
   };
+const LEADER = { font: 'bold 10px Georgia', size: 10, edge: '#0b0a12cc', width: 3 },
+  LORD = { ...LEADER, font: 'bold 12px Georgia', size: 12 };
 export function drawElite(e) {
   const d = ROSTER[e.type],
     s = d.size,
@@ -355,12 +358,6 @@ export function drawElite(e) {
     ctx.restore();
     return;
   }
-  ctx.textAlign = 'center';
-  ctx.font = `bold ${d.xp >= 30 ? 12 : 10}px Georgia`;
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = '#0b0a12cc';
-  ctx.fillStyle = color;
-  ctx.strokeText(d.name, 0, top - 6);
-  ctx.fillText(d.name, 0, top - 6);
+  word(d.name, 0, top - 6, d.xp >= 30 ? LORD : LEADER, color);
   ctx.restore();
 }

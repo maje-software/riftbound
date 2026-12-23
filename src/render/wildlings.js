@@ -1,11 +1,12 @@
 // Silhouette and motion for the small overworld enemies, independent of their hit circles and AI.
-import { battleKit } from './bestiary.js';
+import { battleKit, plume } from './bestiary.js';
 import { beast } from './wildFur.js';
 import { nearestAlive } from '../core/party.js';
 import { state } from '../core/state.js';
 import { ctx } from './canvas.js';
 import { shade, glow } from './landscape.js';
 import { line, oval } from './horses.js';
+import { part } from './parts.js';
 
 import { gradient, boots, longbow, motion, piece, weapon, ink, ivory as bone, gold as bronze } from './foeRig.js';
 const names = {
@@ -35,10 +36,12 @@ export function creatureName(e) {
     .toLowerCase();
   return words[0].toUpperCase() + words.slice(1);
 }
+// What walks upright. The trunk with its near shoulder and the head with its headgear are one picture each.
 function marauder(e, a) {
   const undead = e.kind === 'skeletonArcher' || e.kind === 'boneguard',
     fiend = e.kind?.startsWith('demon'),
-    bow = e.range || /archer/i.test(e.kind);
+    bow = !!e.range || /archer/i.test(e.kind),
+    type = e.kind + (bow ? ' bow' : '') + (e.rare ? ' rare' : '');
   const t = a.tide,
     attack = (e.ai ? e.ai.state === 'combat' : e.shotCd > 0) && !e.stun;
   const draw = bow && attack ? Math.max(0, 1 - (e.shotCd ?? 1) / 0.57) : 0,
@@ -53,7 +56,8 @@ function marauder(e, a) {
     cloth = e.rare ? '#bd5425' : undead ? '#287489' : bow ? '#2c6548' : '#902a42',
     eye = undead || (fiend && bow) ? '#6bffef' : '#ffdc61';
   const armor = undead ? '#4d7b90' : fiend ? '#632f69' : bow ? '#547249' : '#684152';
-  const flesh = gradient(-5, -10, 6, 22, high, skin, undead ? '#6d5670' : fiend ? '#471e46' : bow ? '#34483b' : '#6a2d35');
+  const flesh = () => gradient(-5, -10, 6, 22, high, skin, undead ? '#6d5670' : fiend ? '#471e46' : bow ? '#34483b' : '#6a2d35');
+  boots(a, undead ? '#64748b' : '#59343a', bronze);
   if (fiend)
     for (const side of [-1, 1]) {
       ctx.save();
@@ -62,76 +66,79 @@ function marauder(e, a) {
       const wing = Math.sin(t * 5 + side * 0.21);
       ctx.rotate(wing * 0.16 - 0.27 * a.wind);
       ctx.scale(0.96 - 0.12 * wing, 0.85 + 0.21 * wing);
-      piece(
-        'M-3 4L8 -15Q14 -21 26 -26Q21 -19 27 -10Q21 -16 17 -7Q12 -13 9 -3L7 -6L4 6Z',
-        gradient(10, -22, 7, 17, high, bow ? '#583995' : '#7c1d43', '#271737'),
-      );
-      piece('M1 -2L8 -18L15 -25L15 -21L26 -26L13 -17L23 -14L12 -15L16 -10L10 -13L7 -7Z', high, 0.8);
-      piece('M2 -5L11 -19L18 -21L10 -16Z', bone, 0);
+      part('wing ' + high, () => {
+        piece(
+          'M-3 4L8 -15Q14 -21 26 -26Q21 -19 27 -10Q21 -16 17 -7Q12 -13 9 -3L7 -6L4 6Z',
+          gradient(10, -22, 7, 17, high, bow ? '#583995' : '#7c1d43', '#271737'),
+        );
+        piece('M1 -2L8 -18L15 -25L15 -21L26 -26L13 -17L23 -14L12 -15L16 -10L10 -13L7 -7Z', high, 0.8);
+        piece('M2 -5L11 -19L18 -21L10 -16Z', bone, 0);
+      });
       ctx.restore();
     }
-  boots(a, undead ? '#64748b' : '#59343a', bronze);
   ctx.translate(
     4 * a.strike - 2 * a.wind - 4 * a.hit - kick * 3 + a.sway * 0.93,
     -a.bob - 2 * a.hit + 1.5 * a.wind + 3.4 * a.stagger,
   );
   ctx.rotate(-0.14 * a.hit - 0.075 * a.wind + 0.16 * a.strike + a.turn);
   if (!bow && !undead) ctx.scale(1.1, 1);
-  piece('M-14 -12Q-7 -23 9 -15L10 -4L13 4L4 2L-5 6L-11 2Z', gradient(-8, -11, 7, 18, cloth, '#231a30', cloth));
-  piece('M-9 -7L-5 -8L6 1L8 3L0 2L-4 5L-6 4L-1 1Z', armor, 0);
-  piece('M-10 -12L7 -9L-1 1L-12 2Z', '#21142b80', 0);
-  piece('M-9 -14L6 -6L3 -4L-12 -10Z', '#884435', 1);
-  line(ink, 4, [-9, -3], [9, -4]);
-  oval(3, -3, 3, 2.4, bronze);
-  piece('M-15 -10L-8 -12L-7 -1Q-11 5 -17 -1Z', flesh);
-  piece('M-17 -6L-9 -8L-8 -4L-14 -2Z', armor, 0.81);
-  piece(
-    'M-19 -6L-16 -15L-10 -18L-5 -15L-4 -9L-14 -6Z',
-    e.hit > 0.07 ? bone : gradient(-14, -16, 5, 10, '#c3e5e4', armor, '#1a192c'),
-  );
-  piece('M-17 -9L-15 -14L-10 -17L-11 -14Z', '#eafacf', 0);
-  line(undead ? eye : bronze, 0.94, [-18, -7], [-10, -9], [-6, -12]);
-  if (!bow && !fiend && !undead) {
-    piece('M-19 -9L-16 -17L-8 -18L-4 -10L-11 -7Z', e.rare ? '#d98a37' : '#553850');
-    piece('M-18 -11L-23 -20L-13 -15ZM-13 -16L-17 -24L-8 -18Z', bone, 1.1);
-    line(bronze, 1.4, [-17, -10], [-11, -9], [-6, -11]);
-  }
+  const struck = e.hit > 0.07;
+  part((struck ? 'struck trunk ' : 'trunk ') + type, () => {
+    piece('M-14 -12Q-7 -23 9 -15L10 -4L13 4L4 2L-5 6L-11 2Z', gradient(-8, -11, 7, 18, cloth, '#231a30', cloth));
+    piece('M-9 -7L-5 -8L6 1L8 3L0 2L-4 5L-6 4L-1 1Z', armor, 0);
+    piece('M-10 -12L7 -9L-1 1L-12 2Z', '#21142b80', 0);
+    piece('M-9 -14L6 -6L3 -4L-12 -10Z', '#884435', 1);
+    line(ink, 4, [-9, -3], [9, -4]);
+    oval(3, -3, 3, 2.4, bronze);
+    piece('M-15 -10L-8 -12L-7 -1Q-11 5 -17 -1Z', flesh());
+    piece('M-17 -6L-9 -8L-8 -4L-14 -2Z', armor, 0.81);
+    piece('M-19 -6L-16 -15L-10 -18L-5 -15L-4 -9L-14 -6Z', struck ? bone : gradient(-14, -16, 5, 10, '#c3e5e4', armor, '#1a192c'));
+    piece('M-17 -9L-15 -14L-10 -17L-11 -14Z', '#eafacf', 0);
+    line(undead ? eye : bronze, 0.94, [-18, -7], [-10, -9], [-6, -12]);
+    if (!bow && !fiend && !undead) {
+      piece('M-19 -9L-16 -17L-8 -18L-4 -10L-11 -7Z', e.rare ? '#d98a37' : '#553850');
+      piece('M-18 -11L-23 -20L-13 -15ZM-13 -16L-17 -24L-8 -18Z', bone, 1.1);
+      line(bronze, 1.4, [-17, -10], [-11, -9], [-6, -11]);
+    }
+  });
   if (!bow) weapon(a, undead ? eye : bronze, !undead);
   ctx.save();
   ctx.translate(1 + 2 * a.strike, -21 + a.breath * 0.6);
   ctx.rotate(-0.18 * a.wind + 0.16 * a.strike - 0.42 * a.turn - 0.1 * a.hit + 0.07 * Math.sin(t * 1.8) * (1 - a.walk));
-  if (!undead && !fiend) {
-    piece('M-4 0L-19 -7Q-16 4 -6 4Z', flesh);
-    piece('M-9 -1L-17 -5L-12 1Z', '#723543', 0);
-    oval(-12, 2, 1.3, 1.6, bronze);
-    oval(-12, 1.7, 0.46, 0.75, ink);
-  }
-  if (e.rare && !fiend) piece('M-4 -3L-15 -15L-12 -3L-6 1Z M6 -3L14 -15L12 -3L7 1Z', bronze);
-  if (undead) {
-    piece('M-9 2Q-14 -10 0 -11Q13 -11 10 3L8 4L8 9L-2 9L-3 5Z', flesh);
-    piece('M-8 1Q-11 -10 1 -9Q10 -9 10 -4L1 -1L3 7L-3 4Z', bone, 0);
-    piece('M-6 -3Q-1 -2 2 0Q1 5 -5 3ZM5 -1L10 -4L9 2Q6 4 5 -1ZM2 5L4 2L5 5Z', ink, 0);
-    for (let x = 0; x < 8; x += 3) line(ink, 1, [x, 6], [x, 9]);
-  } else {
-    piece('M-9 0Q-9 -10 1 -10Q11 -10 10 2L12 5L9 10L-1 10L-6 5Z', flesh);
-    piece('M-8 -2Q-5 -11 2 -9L8 -5L2 -6Z M-4 6L9 5L7 8L0 8Z', high, 0);
-    piece('M-6 -3L3 0L11 -4L9 2L5 3L3 1L1 4L-5 2Z', ink, 0);
-    line(ink, 1.6, [-3, 5], [9, 5]);
-    if (e.kind !== 'brute' && !e.rare) piece('M-3 6L-4 2L1 6ZM6 6L11 2L9 7Z', bone, 0.8);
-    if (bow && !fiend) {
-      piece('M-10 4Q-17 -15 -2 -14L10 -9L12 -3L3 -6L-6 -4Z', gradient(-8, -14, 2, 13, '#9abb55', cloth, '#1c2a37'));
-      piece('M-11 -5Q-9 -13 0 -13L7 -9L-2 -10Z', '#bde685', 0);
-    }
-  }
-  if (!undead) {
-    piece('M-5 4L-3 2L1 4L5 3L5 1L9 3L7 5L-3 5Z', high, 0);
-    piece('M1 3L5 1L8 4L4 5Z', skin, 0.72);
-    piece('M-7 2L-3 5L-6 5L-8 3Z', '#462339', 0);
-  }
+  if (undead && !bow) plume(a, true);
   const blink = !undead && (Math.cos(t * 1.66) > 0.997 || a.hit > 0.6);
-  oval(-1, 0.9, 1.9, blink ? 0.16 : 1, eye, 0.15);
-  oval(7.4, 0.2, 1.5, blink ? 0.16 : 1, eye, -0.32);
-  battleKit(e, a, bow, undead, fiend);
+  part((blink ? 'blinking head ' : 'head ') + type, () => {
+    if (!undead && !fiend) {
+      piece('M-4 0L-19 -7Q-16 4 -6 4Z', flesh());
+      piece('M-9 -1L-17 -5L-12 1Z', '#723543', 0);
+      oval(-12, 2, 1.3, 1.6, bronze);
+      oval(-12, 1.7, 0.46, 0.75, ink);
+    }
+    if (e.rare && !fiend) piece('M-4 -3L-15 -15L-12 -3L-6 1Z M6 -3L14 -15L12 -3L7 1Z', bronze);
+    if (undead) {
+      piece('M-9 2Q-14 -10 0 -11Q13 -11 10 3L8 4L8 9L-2 9L-3 5Z', flesh());
+      piece('M-8 1Q-11 -10 1 -9Q10 -9 10 -4L1 -1L3 7L-3 4Z', bone, 0);
+      piece('M-6 -3Q-1 -2 2 0Q1 5 -5 3ZM5 -1L10 -4L9 2Q6 4 5 -1ZM2 5L4 2L5 5Z', ink, 0);
+      for (let x = 0; x < 8; x += 3) line(ink, 1, [x, 6], [x, 9]);
+    } else {
+      piece('M-9 0Q-9 -10 1 -10Q11 -10 10 2L12 5L9 10L-1 10L-6 5Z', flesh());
+      piece('M-8 -2Q-5 -11 2 -9L8 -5L2 -6Z M-4 6L9 5L7 8L0 8Z', high, 0);
+      piece('M-6 -3L3 0L11 -4L9 2L5 3L3 1L1 4L-5 2Z', ink, 0);
+      line(ink, 1.6, [-3, 5], [9, 5]);
+      if (e.kind !== 'brute' && !e.rare) piece('M-3 6L-4 2L1 6ZM6 6L11 2L9 7Z', bone, 0.8);
+      if (bow && !fiend) {
+        piece('M-10 4Q-17 -15 -2 -14L10 -9L12 -3L3 -6L-6 -4Z', gradient(-8, -14, 2, 13, '#9abb55', cloth, '#1c2a37'));
+        piece('M-11 -5Q-9 -13 0 -13L7 -9L-2 -10Z', '#bde685', 0);
+      }
+      piece('M-5 4L-3 2L1 4L5 3L5 1L9 3L7 5L-3 5Z', high, 0);
+      piece('M1 3L5 1L8 4L4 5Z', skin, 0.72);
+      piece('M-7 2L-3 5L-6 5L-8 3Z', '#462339', 0);
+    }
+    oval(-1, 0.9, 1.9, blink ? 0.16 : 1, eye, 0.15);
+    oval(7.4, 0.2, 1.5, blink ? 0.16 : 1, eye, -0.32);
+    battleKit(e, bow, undead, fiend);
+  });
+  if (bow && !undead && !fiend && e.kind !== 'cityPatrol') plume(a, false);
   ctx.restore();
   if (bow) longbow(a, draw, kick, fiend || undead ? eye : bone, fiend ? '#6643a5' : bronze);
 }

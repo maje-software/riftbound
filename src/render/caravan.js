@@ -10,6 +10,7 @@ import { line as l, shape as p, oval as o, paintHorse } from './horses.js';
 import { glow, shade } from './landscape.js';
 import { groundLift } from './depth.js';
 import { frontSettings } from '../save/settings.js';
+import { beginFigure, part } from './parts.js';
 const colours = ['#e6aa3f', '#a53b53', '#2b8c85', '#955abb', '#5179b2'],
   ink = '#281b31',
   gold = '#ffcd72';
@@ -26,7 +27,25 @@ function cargo({ x, y, i, d, t }) {
   g.translate(x, y);
   g.scale(d, 1);
   g.lineJoin = g.lineCap = 'round';
-  g.translate(0, -2 + Math.cos(t * 9));
+  beginFigure();
+  g.translate(0, -2 + Math.cos(t * 9) - 40);
+  part('wagon ' + col, () => {
+    g.translate(0, 40);
+    wagon(col);
+  });
+  g.translate(0, 40);
+  panel(col, [-25, -78], [-49, -77 + Math.sin(t * 5) * 4], [-42, -72], [-48, -65 + Math.sin(t * 5) * 3], [-25, -67]);
+  glow(36, -20, 31, '#ffab32', 0.49);
+  for (const k of [-22, 22]) {
+    g.save();
+    g.translate(k, -6);
+    g.rotate(t * 4);
+    part('wagon wheel', wheel);
+    g.restore();
+  }
+  g.restore();
+}
+function wagon(col) {
   panel('#864e3a', [-37, -18], [38, -18], [30, 0], [-29, 0]);
   for (let j = 0; j < 3; j++) l(j === 0 ? gold : '#b77442', 2, [-32, -15 + 5 * j], [33, -15 + 5 * j]);
   g.fillStyle = '#382334';
@@ -46,28 +65,21 @@ function cargo({ x, y, i, d, t }) {
   l(ink, 4, [-27, -57], [28, -57]);
   l(gold, 2, [-26, -57], [27, -57]);
   l(ink, 3, [-24, -57], [-24, -80]);
-  panel(col, [-24, -78], [-49, -77 + Math.sin(t * 5) * 4], [-42, -72], [-48, -65 + Math.sin(t * 5) * 3], [-24, -67]);
   o(-24, -80, 3, 3, gold);
   l(ink, 2, [35, -34], [36, -20]);
   o(36, -20, 6, 8, ink);
   o(36, -20, 4, 6, '#fff59f');
-  glow(36, -20, 31, '#ffab32', 0.49);
-  for (const k of [-22, 22]) {
-    g.save();
-    g.translate(k, -6);
-    g.rotate(t * 4);
-    o(0, 0, 13, 13, ink);
-    o(0, 0, 11.5, 11.5, '#9f6039');
-    o(0, 0, 9, 9, '#4c3034');
-    for (let j = 0; j < 4; j++) {
-      l('#de944c', 2, [-10, 0], [10, 0]);
-      g.rotate(Math.PI / 4);
-    }
-    o(0, 0, 4, 4, ink);
-    o(0, 0, 2.8, 2.8, gold);
-    g.restore();
+}
+function wheel() {
+  o(0, 0, 13, 13, ink);
+  o(0, 0, 11.5, 11.5, '#9f6039');
+  o(0, 0, 9, 9, '#4c3034');
+  for (let j = 0; j < 4; j++) {
+    l('#de944c', 2, [-10, 0], [10, 0]);
+    g.rotate(Math.PI / 4);
   }
-  g.restore();
+  o(0, 0, 4, 4, ink);
+  o(0, 0, 2.8, 2.8, gold);
 }
 function escort({ x, y, i, d, t, front }) {
   shade(x, y, 31, 9);
@@ -81,6 +93,7 @@ function escort({ x, y, i, d, t, front }) {
   const gait = 0.72,
     f = t * 7.5;
   paintHorse(i === 3 ? 'veil' : 'courser', t, gait, 0, f);
+  beginFigure();
   if (front) {
     const tilt = 0.08 * Math.sin(f - 0.48);
     const cloth = colours[i % 5];
@@ -102,16 +115,21 @@ function escort({ x, y, i, d, t, front }) {
     g.save();
     g.translate(-1, -18);
     g.rotate(tilt);
-    panel(cloth, [-12, 0], [-9, -19], [4, -22], [9, -1]);
-    l(ink, 4, [-10, -5], [7, -6]);
-    l(gold, 2, [1, -6], [4, -6]);
+    part('outrider ' + cloth, () => {
+      panel(cloth, [-12, 0], [-9, -19], [4, -22], [9, -1]);
+      l(ink, 4, [-10, -5], [7, -6]);
+      l(gold, 2, [1, -6], [4, -6]);
+    });
     g.translate(1, -25 + 0.7 * Math.cos(f - 0.88));
     g.rotate(-0.6 * tilt);
-    o(-1, -1, 10, 10, ink);
-    o(-1, -1, 8.2, 8.2, '#eeb474');
-    panel('#797499', [-11, 2], [-10, -8], [-3, -14], [6, -10], [10, -2], [1, -3], [-7, 4]);
-    l(gold, 2, [-7, -1], [0, -4], [10, -2]);
-    o(4, 0, 1.4, Math.cos(t * 2) > 0.99 ? 0.3 : 2, ink);
+    const shut = Math.cos(t * 2) > 0.99;
+    part(shut ? 'blinking outrider' : 'head of an outrider', () => {
+      o(-1, -1, 10, 10, ink);
+      o(-1, -1, 8.2, 8.2, '#eeb474');
+      panel('#797499', [-11, 2], [-10, -8], [-3, -14], [6, -10], [10, -2], [1, -3], [-7, 4]);
+      l(gold, 2, [-7, -1], [0, -4], [10, -2]);
+      o(4, 0, 1.4, shut ? 0.3 : 2, ink);
+    });
     g.restore();
     for (const joints of [
       [[-1, -33], [6, -25], hand],
@@ -133,10 +151,12 @@ function escort({ x, y, i, d, t, front }) {
   } else {
     g.translate(0, -23);
     g.rotate(0.08 * Math.sin(f - 0.55));
-    panel('#8c5834', [-18, -10], [8, -10], [8, 12], [-18, 12]);
-    l(gold, 2, [-15, -8], [6, 9], [6, -8], [-15, 9]);
-    o(-6, -11, 16, 6, colours[i % 5]);
-    l('#f4ce8a', 3, [-12, -17], [-12, -5]);
+    part('horse load ' + (i % 5), () => {
+      panel('#8c5834', [-18, -10], [8, -10], [8, 12], [-18, 12]);
+      l(gold, 2, [-15, -8], [6, 9], [6, -8], [-15, 9]);
+      o(-6, -11, 16, 6, colours[i % 5]);
+      l('#f4ce8a', 3, [-12, -17], [-12, -5]);
+    });
   }
   g.restore();
 }
@@ -145,6 +165,7 @@ function chicken({ x, y, t, d, i }) {
   g.translate(x, y);
   g.scale(d * 0.83, 0.83);
   g.lineCap = g.lineJoin = 'round';
+  beginFigure();
   const step = Math.sin(t * 12),
     down = Math.max(0, Math.sin(t * 5)) ** 3 * 6;
   const light = i % 2 ? '#ef9952' : '#fff3cb';
@@ -155,20 +176,25 @@ function chicken({ x, y, t, d, i }) {
     l('#ffbe39', 1.9, [k * 3, -5], [toe, lift], [toe + 2, lift]);
   }
   g.translate(0, Math.sin(t * 8) * 1.2);
-  panel('#564056', [-6, -5], [-16, -14], [-10, -13], [-9, -17], [0, -9]);
-  o(0, -7, 10, 7, ink);
-  o(0, -7, 9, 6, light);
+  part('hen ' + light, () => {
+    panel('#564056', [-6, -5], [-16, -14], [-10, -13], [-9, -17], [0, -9]);
+    o(0, -7, 10, 7, ink);
+    o(0, -7, 9, 6, light);
+  });
   const flutter = Math.max(0, Math.sin(t * 2)) ** 6 * Math.sin(t * 18);
   o(-3, -6 - flutter, 5, 3, '#b16a4c', 0.3 + 0.61 * flutter);
   l(ink, 7, [4, -7], [7 + down * 0.45, -12 + down]);
   l(light, 5, [4, -7], [7 + down * 0.45, -12 + down]);
   g.translate(7 + down * 0.45, -12 + down);
   g.rotate(down * 0.12);
-  for (let j = -1; j < 2; j++) o(j * 2, -5, 2, 3, '#e44f37');
-  o(0, 0, 6, 5, ink);
-  o(0, 0, 5, 4.3, light);
-  o(2, -1, 1, Math.cos(t * 2) > 0.995 ? 0.2 : 1, ink);
-  p('#ffb735', [4, 0], [10, 1], [4, 3]);
+  const shut = Math.cos(t * 2) > 0.995;
+  part((shut ? 'blinking hen ' : 'head of a hen ') + light, () => {
+    for (let j = -1; j < 2; j++) o(j * 2, -5, 2, 3, '#e44f37');
+    o(0, 0, 6, 5, ink);
+    o(0, 0, 5, 4.3, light);
+    o(2, -1, 1, shut ? 0.2 : 1, ink);
+    p('#ffb735', [4, 0], [10, 1], [4, 3]);
+  });
   g.restore();
 }
 function bunting(x, y, s, t) {

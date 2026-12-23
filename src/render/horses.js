@@ -24,6 +24,14 @@ export const line = (color, w, ...points) => {
   for (const [x, y] of points) ctx.lineTo(x, y);
   ctx.stroke();
 };
+// Several of the same colour and width with one stroke.
+export const lines = (color, w, ...paths) => {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = w;
+  ctx.beginPath();
+  for (const points of paths) for (let i = 0; i < points.length; i++) i ? ctx.lineTo(...points[i]) : ctx.moveTo(...points[i]);
+  ctx.stroke();
+};
 // Blurs on every call: for a few shapes at a time. light() (render/gradients.js) under a plain shape costs far less.
 export const glowing = (color, blur, paint) => {
   ctx.shadowColor = color;
@@ -226,15 +234,7 @@ export function paintHorse(kind, t, gait, hit, stride) {
       line(colour, width, [hx - 3, hy - 14], [hx - 13, hy - 20]);
     }
   if (c.armour) {
-    shape(
-      c.armour,
-      [hx - 4, hy - 7],
-      [hx + 8, hy - 6],
-      [hx + 13, hy + 1],
-      [hx + 9, hy + 3],
-      [hx + 6, hy - 3],
-      [hx - 1, hy - 4],
-    );
+    shape(c.armour, [hx - 4, hy - 7], [hx + 8, hy - 6], [hx + 13, hy + 1], [hx + 9, hy + 3], [hx + 6, hy - 3], [hx - 1, hy - 4]);
     shape(c.tack, [hx + 1, hy - 6], [hx + 5, hy - 17], [hx + 6, hy - 4]);
     line('#fff2b5', 1, [hx + 4, hy - 11], [hx + 4, hy - 5], [hx + 8, hy - 5], [hx + 12, hy + 1]);
     herald(ctx, 'M8 -15L17 -16L24 -10L25 0L20 6L10 5Z M-24 -8L-12 -16L-8 -14L-9 6L-21 4L-25 0Z', c.armour, ink, 1.45);

@@ -147,7 +147,7 @@ try {
     shootAt(right);
     check(hurt(right) && !hurt(wrong), 'homing bolt selected a lower target');
     right.hp = right.max;
-    summon('wolf', 1, 15, 20, 1);
+    summon('wolf', 'pack', 1, 15, 20, 1);
     check(minions[0].surfaceId === 'bridge' && minions[0].z === 120, 'wolf summoned under bridge');
     for (let n = 0; n < 90; n++) updateMinions(dt);
     check(hurt(right) && !hurt(wrong), 'pet hit a lower target or failed to follow deck');

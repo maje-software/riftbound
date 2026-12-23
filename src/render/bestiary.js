@@ -2,6 +2,7 @@
 import { gradient, piece } from './foeRig.js';
 import { ctx as g } from './canvas.js';
 import { line as l, shape as p, oval as o } from './horses.js';
+import { part } from './parts.js';
 const ink = '#201427',
   gold = '#ffcd6a',
   bone = '#fff3ca';
@@ -20,6 +21,7 @@ function grip(c, b, a) {
   l(c, 2.5, [0, b], [0, a]);
   for (let i = 0; i < 3; i++) l(gold, 1, [-1, i * 2 - 3], [1, i * 2 - 2]);
 }
+// Each as it is held. What of it moves by itself is below.
 const tools = {
   hammer() {
     grip('#985534', 9, -18);
@@ -36,17 +38,13 @@ const tools = {
     l(ink, 1.7, [-8, 5], [-13, -15]);
     edged('#cbe4df', [-10, -6], [-16, -11], [-15, -21], [-11, -17], [-9, -11]);
   },
-  potion(t) {
+  potion() {
     l('#473046', 5, [1, -1], [1, -12]);
     l('#ffd17f', 3, [1, -12], [1, -9]);
     o(1, 0, 7, 7, ink);
     o(1, 0, 5.6, 5.6, '#91dbff');
     o(1, 1, 4.7, 4.1, '#9b42bb');
     o(-1, -2, 1, 1, bone);
-    for (let j = 0; j < 3; j++) {
-      const q = (j / 3 + t * 0.54) % 1;
-      o(2 * Math.sin(t * 4 + j), -13 - 13 * q, 1.54 - q, 1.54 - q, '#d6ffef');
-    }
   },
   crossbow() {
     grip('#824228', 9, -18);
@@ -59,10 +57,9 @@ const tools = {
     l('#f7bb56', 1.7, [-7, -7], [0, -10], [7, -6], [5, 3], [0, 8], [-6, 3], [-7, -7]);
     diamond(0, -1, 4, gold);
   },
-  grass(t) {
+  grass() {
     grip('#b37547', 11, -19);
     for (const s of [-1, 1]) edged('#88b64b', [0, -15], [s * 8, -23], [s * 8, -14], [0, -10]);
-    diamond(0, -24 + Math.sin(t * 2), 4, '#98feb8');
   },
   beacon() {
     l('#965632', 2, [-7, -9], [0, -17], [6, -9]);
@@ -75,20 +72,8 @@ const tools = {
     p('#c47942', [-7, -6], [7, -6], [4, -1], [-4, -1]);
     o(0, 0, 1.75, 1.75, gold);
   },
-  fish(t) {
-    l(ink, 2, [0, -2], [0, 6]);
-    g.save();
-    g.translate(0, 3);
-    g.rotate(0.22 * Math.sin(t * 3.24));
-    edged('#d57548', [-1, 9], [-5, 15], [0, 13], [5, 15], [1, 9]);
-    o(0, 5, 5, 7.6, ink);
-    o(0, 5, 4.1, 6.5, '#51adbd');
-    o(1.8, 5, 1.8, 5, '#d2f8ed');
-    o(-1, 2, 1.6, 1.6, bone);
-    o(-1, 2, 0.91, 0.91, ink);
-    p('#ff8842', [-1, 6], [-5, 4], [-3, 8]);
-    g.restore();
-  },
+  // It hangs and swings: see below.
+  fish() {},
   bread() {
     for (let j = -1; j <= 1; j++) {
       o(j * 4, -6, 3.5, 9, ink, j * 0.3);
@@ -105,6 +90,58 @@ const tools = {
     l(bone, 1.4, [-3, -14], [-4, -9]);
   },
 };
+const alive = {
+  potion(t) {
+    g.fillStyle = '#d6ffef';
+    g.beginPath();
+    for (let j = 0; j < 3; j++) {
+      const q = (j / 3 + t * 0.54) % 1,
+        x = 2 * Math.sin(t * 4 + j),
+        r = 1.54 - q;
+      g.moveTo(x + r, -13 - 13 * q);
+      g.arc(x, -13 - 13 * q, r, 0, 6.283);
+    }
+    g.fill();
+  },
+  grass(t) {
+    g.translate(0, -24 + Math.sin(t * 2));
+    part('light on a staff', () => diamond(0, 0, 4, '#98feb8'));
+  },
+};
+function hangingFish(t) {
+  l(ink, 2, [0, -2], [0, 6]);
+  g.save();
+  g.translate(0, 3);
+  g.rotate(0.22 * Math.sin(t * 3.24));
+  part('fish', () => {
+    edged('#d57548', [-1, 9], [-5, 15], [0, 13], [5, 15], [1, 9]);
+    o(0, 5, 5, 7.6, ink);
+    o(0, 5, 4.1, 6.5, '#51adbd');
+    o(1.8, 5, 1.8, 5, '#d2f8ed');
+    o(-1, 2, 1.6, 1.6, bone);
+    o(-1, 2, 0.91, 0.91, ink);
+    p('#ff8842', [-1, 6], [-5, 4], [-3, 8]);
+  });
+  g.restore();
+}
+function anvil(hot) {
+  o(37, 14, 15, 4, '#13132666');
+  edged('#4e495b', [24, 2], [48, 2], [44, 6], [39, 7], [39, 10], [44, 13], [29, 13], [33, 10], [33, 7], [28, 6]);
+  p('#c5c6d1', [26, 3], [45, 3], [42, 5], [30, 5]);
+  l(ink, 3.5, [27, 1], [43, 1]);
+  l(hot ? '#ff823c' : '#8f8395', 2.4, [27, 1], [44, 1]);
+  l('#fffaba', 1, [35, 1], [42, 1]);
+}
+function forge(work, cycle) {
+  part(work > 0.5 ? 'hot anvil' : 'anvil', () => anvil(work > 0.5));
+  const spark = (cycle - 0.64) / 0.22;
+  if (work > 0.94 && spark > 0 && spark < 1)
+    for (let i = 0; i < 5; i++) {
+      const x = 37 + (i - 2) * spark * 8;
+      const y = 2 - (17 + (i % 3) * 5) * Math.sin(spark * 2.3);
+      l(i % 2 ? '#ffbb54' : '#fff5cd', 1.4, [x, y], [x + i - 2, y - 3]);
+    }
+}
 const byProfession = {
   smith: 'hammer',
   gems: 'potion',
@@ -130,7 +167,8 @@ const ease = (u) => {
   u = Math.min(1, Math.max(0, u));
   return u * u * (3 - 2 * u);
 };
-export function trade(n, t, bob, colors, visitor, night) {
+// The working arm as people.js draws it, with what trade() needs to put the tool in its hand.
+export function tradeArm(n, t, bob, visitor, night) {
   const job = occupation(n);
   const arm = n.guard ? -1 : 1;
   const cycle = (t * 0.58 + n.x * 0.017) % 1;
@@ -148,19 +186,6 @@ export function trade(n, t, bob, colors, visitor, night) {
     angle += work * (0.54 - 0.34 * load + (Math.PI / 2 - 0.54) * swing - angle);
     x += work * (15 + 3 * swing - x);
     y += work * (-4 - 6 * load - 5 * swing - y);
-    o(37, 14, 15, 4, '#13132666');
-    edged('#4e495b', [24, 2], [48, 2], [44, 6], [39, 7], [39, 10], [44, 13], [29, 13], [33, 10], [33, 7], [28, 6]);
-    p('#c5c6d1', [26, 3], [45, 3], [42, 5], [30, 5]);
-    l(ink, 3.5, [27, 1], [43, 1]);
-    l(work > 0.5 ? '#ff823c' : '#8f8395', 2.4, [27, 1], [44, 1]);
-    l('#fffaba', 1, [35, 1], [42, 1]);
-    const spark = (cycle - 0.64) / 0.22;
-    if (work > 0.94 && spark > 0 && spark < 1)
-      for (let i = 0; i < 5; i++) {
-        const x = 37 + (i - 2) * spark * 8;
-        const y = 2 - (17 + (i % 3) * 5) * Math.sin(spark * 2.3);
-        l(i % 2 ? '#ffbb54' : '#fff5cd', 1.4, [x, y], [x + i - 2, y - 3]);
-      }
   } else if (job === 'potion' && work) {
     const stir = t * 3 + n.y * 0.26;
     x += work * (1 + 2.8 * Math.sin(stir));
@@ -193,41 +218,58 @@ export function trade(n, t, bob, colors, visitor, night) {
     x += 2 * visitor + 4 * greeting;
     y -= visitor * 11 + 6 * greeting;
   }
-  const wrist = [x, y],
-    elbow = [Math.max(13, x * 0.75 + 5), Math.max(-5, y * 0.6 + 1)],
-    shoulder = [9, -9 + bob];
+  return {
+    ...{ side: arm, elbow: [Math.max(13, x * 0.75 + 5), Math.max(-5, y * 0.6 + 1)], wrist: [x, y] },
+    ...{ angle, job, work, cycle },
+  };
+}
+export function trade(t, skin, { side, wrist, angle, job, work, cycle }) {
   g.save();
-  g.scale(arm, 1);
-  g.lineCap = g.lineJoin = 'round';
-  l(ink, 6.9, shoulder, elbow, wrist);
-  l(colors.coat, 4.6, shoulder, elbow, wrist);
-  l(colors.trim, 2, [elbow[0] - 1.5, elbow[1]], [elbow[0] + 1.5, elbow[1]]);
+  g.scale(side, 1);
+  if (job === 'hammer') forge(work, cycle);
   g.translate(...wrist);
   g.rotate(angle);
-  if (job) tools[job](t);
-  if (!['shield', 'bread', 'potion', 'satchel'].includes(job)) {
+  if (job === 'fish') hangingFish(t);
+  const bare = !['shield', 'bread', 'potion', 'satchel'].includes(job);
+  part(`hand ${job} ${bare && skin}`, () => {
+    tools[job]?.();
+    if (!bare) return;
     o(0, 0, 3.5, 3.5, ink);
-    o(0, 0, 2.55, 2.55, colors.skin);
+    o(0, 0, 2.55, 2.55, skin);
     o(-1, -1, 0.8, 0.8, bone);
-  }
+  });
+  alive[job]?.(t);
   g.restore();
 }
 
-// Headgear is socketed above the eyes. Let plumes and hood tips trail changes of direction.
-export function battleKit(e, a, bow, undead, fiend) {
-  const wave = Math.sin(a.tide * 4.3) * 0.095 - a.turn - a.strike * 0.2;
-  if (undead) {
-    if (!bow) {
-      g.save();
-      g.translate(-6, -11);
-      g.rotate(wave);
+// Plumes and hood tips trail changes of direction.
+export function plume(a, undead) {
+  g.save();
+  g.translate(undead ? -6 : -7, undead ? -11 : -7);
+  g.rotate(Math.sin(a.tide * 4.3) * 0.095 - a.turn - a.strike * 0.2);
+  part(undead ? 'crest' : 'hood tip', () => {
+    if (undead) {
       piece(
         'M2 2Q-6 -5 -13 -5L-10 -2Q-19 -3 -19 3L-24 6Q-16 8 -12 4L-14 7Q-7 7 -3 3Z',
         gradient(-16, -3, 4, 10, '#95ffeb', '#379fbd', '#214063'),
         1,
       );
       piece('M-2 0Q-10 -3 -17 2L-11 -2Q-7 -3 -2 0Z', '#a0ffeb', 0);
-      g.restore();
+    } else {
+      piece(
+        'M0 1L-8 -1L-6 -2L-14 -4L-11 -5L-16 -11Q-6 -10 0 -3Z',
+        gradient(-12, -10, 5, 11, '#ffdd65', '#da5228', '#812a32'),
+        1.1,
+      );
+      l(gold, 0.69, [0, -1], [-10, -7]);
+    }
+  });
+  g.restore();
+}
+// Headgear is socketed above the eyes.
+export function battleKit(e, bow, undead, fiend) {
+  if (undead) {
+    if (!bow) {
       piece(
         'M-13 2L-11 -10L1 -15L9 -10L11 -3L6 -4L3 -2L-6 -4L-7 3L-11 7L-12 1Z',
         gradient(-8, -13, 12, 13, '#a4e0e4', '#425e83', '#1d2646'),
@@ -283,12 +325,5 @@ export function battleKit(e, a, bow, undead, fiend) {
     }
     piece('M-9 -4L-7 -10L-1 -7L2 -14L5 -7L10 -10L10 -5L4 -1L2 -2Z', gradient(-2, -10, 2, 8, flame, '#542750', '#341730'), 1.1);
     diamond(2, -6, 2.3, bow ? '#9efbff' : '#ff571f');
-  } else if (bow) {
-    g.save();
-    g.translate(-7, -7);
-    g.rotate(wave);
-    piece('M0 1L-8 -1L-6 -2L-14 -4L-11 -5L-16 -11Q-6 -10 0 -3Z', gradient(-12, -10, 5, 11, '#ffdd65', '#da5228', '#812a32'), 1.1);
-    l(gold, 0.69, [0, -1], [-10, -7]);
-    g.restore();
   }
 }

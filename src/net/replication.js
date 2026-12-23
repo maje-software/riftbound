@@ -182,7 +182,8 @@ export function netStart() {
     netBadge();
   }, 1000);
 }
-export function pruneEnt(e, skip) {
+// skip: the fields that stay here, see THINGS.
+export function pruneEnt(e, skip = ENT_SKIP) {
   const o = {};
   for (const k in e) {
     if (skip.has(k)) continue;

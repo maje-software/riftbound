@@ -1,22 +1,22 @@
 // The dungeon entrance: overgrown plaza, stone arch with hanging vines, braziers, portal, and the guards.
 
-import {submitGate} from '../render/doorways.js';
+import { submitGate } from '../render/doorways.js';
 import { DUNGEON_GATE } from '../core/constants.js';
 import { nearestAlive } from '../core/party.js';
+import { prepareGroves } from './covenant.draw.js';
 import { ink, ivory, piece, motion, longbow, boots } from '../render/foeRig.js';
 import { oval, line } from '../render/horses.js';
 import { countdown, ease, impact } from '../render/choreography.js';
 import { hash2 } from '../core/math.js';
 import { state } from '../core/state.js';
-import { ctx } from '../render/canvas.js';
-import { terrainCanvas } from '../render/ground.js';
-import { originPoly } from '../render/players.js';
+import { ctx, stillCanvas } from '../render/canvas.js';
+import { poly } from '../render/battlePaint.js';
 
 let plaza = null,
   arch = null;
 // Baked once: worn paving, roots, moss and flowers on the ground.
 function makePlaza() {
-  const c = terrainCanvas(760, 800),
+  const c = stillCanvas(760, 800),
     g = c.getContext('2d');
   g.translate(380, 330);
   for (const [r, color] of [
@@ -98,7 +98,7 @@ function makePlaza() {
 }
 // Baked once: the arch. Origin: middle of the threshold.
 function makeArch() {
-  const c = terrainCanvas(360, 320),
+  const c = stillCanvas(360, 320),
     g = c.getContext('2d');
   g.translate(180, 290);
   const stone = (x, y, w, h, i) => {
@@ -183,7 +183,8 @@ function makeArch() {
   return c;
 }
 export function drawGate(x, y) {
- if(submitGate('green',DUNGEON_GATE))return;
+  prepareGroves();
+  if (submitGate('green', DUNGEON_GATE)) return;
   plaza ??= makePlaza();
   arch ??= makeArch();
   const t = state.time;
@@ -239,7 +240,7 @@ export function drawGate(x, y) {
   for (const s of [-1, 1]) {
     ctx.fillStyle = '#2b2a2c';
     ctx.fillRect(s * 158 - 4, -44, 8, 52);
-    originPoly(
+    poly(
       [
         [s * 158 - 19, -58],
         [s * 158 + 19, -58],
@@ -253,7 +254,7 @@ export function drawGate(x, y) {
     for (let k = 0; k < 4; k++) {
       const h = 20 + Math.sin(t * 9 + k * 2 + s) * 7 - k * 3,
         fx = s * 158 + (k - 1.5) * 7;
-      originPoly(
+      poly(
         [
           [fx - 7, -57],
           [fx + Math.sin(t * 7 + k) * 4, -57 - h],
@@ -296,7 +297,7 @@ export function drawGateGuard(e) {
   const left = countdown(e, 'shotCd');
   const bow = active && archer && range < e.range + 90;
   const draw = bow ? ease(1 - left / 0.76) : 0;
-  const release = bow ? impact(1.75 - left, 0.34) : 0;
+  const release = bow ? impact(state.time - e.shotAt, 0.34) : 0;
   const lean = archer ? draw * 0.11 - release * 0.16 : a.wind * 0.24 - a.strike * 0.28;
   const t = a.tide,
     leaf = '#a9fc89',

@@ -1,10 +1,12 @@
 // Fixed environmental cycles use the synchronized simulation clock, with no spawned entities or random rolls.
+// Of a fault: age: seconds since the first crack; warn: how long it warns before it strikes (`active`); and where it strikes:
+// w and h, half the gap in a bridge, or r, the radius of a blast. render/chasms.js paints from the same numbers.
 import { chasms, onRopeBridge } from './chasms.js';
-const fragile = new Set([15630, 50510, 10940, 42900, 20740, 51100, 71460]);
 export function fault(c, time) {
-  if (fragile.has(c.x)) {
-    const phase = (time + (c.seed % 29) + 29) % 29;
-    return { kind: 'planks', x: c.x, y: c.y, r: 55, warning: phase >= 22 && phase < 26, active: phase >= 26, age: phase - 22 };
+  if (c.bridge?.fragile) {
+    const age = ((time + (c.seed % 29) + 29) % 29) - 22,
+      warn = 4;
+    return { kind: 'planks', x: c.x, y: c.y, w: 64, h: 47, age, warn, warning: age >= 0 && age < warn, active: age >= warn };
   }
   if (c.bridge || c.coastal || c.rx < 290) return;
   const kind = ['cinder', 'ashfall'].includes(c.zone)
@@ -15,7 +17,8 @@ export function fault(c, time) {
         ? 'stone'
         : null;
   if (!kind) return;
-  const phase = (time + Math.abs(c.seed % 8)) % 9;
+  const age = ((time + Math.abs(c.seed % 8)) % 9) - 5,
+    warn = 2;
   const x = c.x + c.rx * 0.18,
     y = c.y + c.ry + 54;
   return {
@@ -23,9 +26,10 @@ export function fault(c, time) {
     x,
     y,
     r: 62,
-    age: phase - 5,
-    warning: phase >= 5 && phase < 7,
-    active: phase >= 7 && phase < (kind === 'stone' ? 7.5 : 8.5),
+    age,
+    warn,
+    warning: age >= 0 && age < warn,
+    active: age >= warn && age < warn + (kind === 'stone' ? 0.5 : 1.5),
   };
 }
 export function faultAt(x, y, time) {
@@ -35,7 +39,7 @@ export function faultAt(x, y, time) {
     if (
       f &&
       (f.active || f.warning) &&
-      (f.kind === 'planks' ? Math.abs(f.x - x) < 64 && Math.abs(f.y - y) < 47 : Math.hypot(f.x - x, f.y - y) < f.r)
+      (f.kind === 'planks' ? Math.abs(f.x - x) < f.w && Math.abs(f.y - y) < f.h : Math.hypot(f.x - x, f.y - y) < f.r)
     )
       return f;
   }

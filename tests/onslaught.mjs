@@ -1,9 +1,8 @@
 // Lock-on, collision and impact timing of the Warrior's Charge, including a pier and two levels of the Skybreak arch.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
+import puppeteer, { base as site, startCampaign } from './browser.mjs';
 import fs from 'node:fs';
 
-const site = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
 const browser = await puppeteer.launch({
   headless: true,
   args: ['--disable-gpu'],
@@ -30,11 +29,10 @@ try {
     const { jump } = await import('/src/player/jump.js');
     const { jumpHeight } = await import('/src/world/air.js');
     const { rawCooldown, recoveryTime } = await import('/src/player/progress.js');
-    const { heroData } = await import('/src/save/hero.js');
-    const { decodeCampaign } = await import('/src/save/archive.js');
+    const { heroData, readHero } = await import('/src/save/hero.js');
     const { castPose } = await import('/src/render/performance.js');
     const { cast } = await import('/src/player/spells.js');
-    const { frontSettings } = await import('/src/ui/frontierPanel.js');
+    const { frontSettings } = await import('/src/save/settings.js');
     const { canvas } = await import('/src/render/canvas.js');
     const { flushEvents } = await import('/src/ui/applyEvents.js');
     const check = (condition, message) => {
@@ -43,7 +41,7 @@ try {
     // Older solo and hosted characters retain gear, level and racial contributions through repeat saves.
     check(a.shotDamage === 25, 'level-one human Warrior attack');
     const current = heroData();
-    const decode = (d) => decodeCampaign(JSON.stringify(d));
+    const decode = (d) => readHero(JSON.stringify(d));
     check(decode(current)?.avatar.shotDamage === 25, 'new character lost attack on load');
     delete current.warriorBase;
     current.avatar.shotDamage = 73;

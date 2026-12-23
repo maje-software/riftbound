@@ -1,14 +1,13 @@
 // Tangible loot at the actual landing point. Keep labels sparse during a fight.
 import { ctx as g } from './canvas.js';
 import { keep } from './gradients.js';
+import { outline } from './outlines.js';
 import { state, player } from '../core/state.js';
 import { heightOf } from '../combat/altitude.js';
 import { fieldLoot, labelFor, colourFor } from '../items/field.js';
 const { sin, cos, PI } = Math;
-const paths = new Map();
 function paint(d, fill, edge = '#1a1029', w = 1.7) {
-  if (!paths.has(d)) paths.set(d, new Path2D(d));
-  const p = paths.get(d);
+  const p = outline(d);
   if (edge) {
     g.lineJoin = 'round';
     g.strokeStyle = edge;

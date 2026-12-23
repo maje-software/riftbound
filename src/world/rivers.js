@@ -101,6 +101,7 @@ export const rivers = [
     ],
   },
   {
+    tidal: true, // the sea reaches up its course (world/sound.js)
     name: 'The Pale Run', // between the Pale Exile and the Luminous Mycelium, then through Thornglade
     w: 100,
     course: [
@@ -120,22 +121,23 @@ export const rivers = [
       [12701, 14145],
     ],
     bridges: [
-      [12800, 900],
+      [12800, 900, 378],
       [12790, 3350],
       [12850, 5300],
-      [12790, 7800],
+      [12790, 7800, 456],
     ],
     later: [[12805, 11720]], // bridge 14: the Southern Road, from Thornglade to the Crooked Claw
   },
 ];
-for (const r of rivers)
-  for (const list of [r.course, r.bridges, r.later || []]) for (const p of list) p.forEach((v, i) => (p[i] = far(v)));
+for (const r of rivers) for (const p of [...r.course, ...r.bridges, ...(r.later || [])]) [p[0], p[1]] = [far(p[0]), far(p[1])];
 // Every bridge: its middle, the direction you walk over it (ax, ay), half its length and half its width. Roads name a bridge
 // by its place in this list (world/city.js), so the bridges of the Southern Reaches (`later`) come after all the others.
 export const bridges = [];
-function span(river, [x, y]) {
+// arcade: half the length of the three wide ones that take the coast road across the tidal channel.
+function span(river, [x, y, arcade]) {
   const p = river.points.reduce((a, b) => (Math.hypot(b.x - x, b.y - y) < Math.hypot(a.x - x, a.y - y) ? b : a));
-  bridges.push({ x: p.x, y: p.y, ax: -p.dy, ay: p.dx, long: river.w * 1.15 + 48, wide: 56 });
+  const size = arcade ? { long: arcade, wide: 74 } : { long: river.w * 1.15 + 48, wide: 56 };
+  bridges.push({ x: p.x, y: p.y, ax: -p.dy, ay: p.dx, ...size, tidal: !!river.tidal });
 }
 for (const river of rivers) {
   river.points = smoothLine(river.course);
@@ -145,7 +147,7 @@ for (const river of rivers) {
 }
 for (const river of rivers) for (const at of river.later || []) span(river, at);
 // Footbridges on the long stretches between highways. Append them so the road spans retain their IDs.
-for (const [river, x, y] of [
+for (const [river, x, y, arcade] of [
   [0, 6470, 3850],
   [0, 5940, 9060],
   [0, 5850, 10420],
@@ -156,17 +158,16 @@ for (const [river, x, y] of [
   [2, 12900, 2350],
   [2, 12700, 4370],
   [2, 12620, 6520],
-  [2, 12650, 9570],
+  [2, 12650, 9570, 365],
 ])
-  span(rivers[river], [far(x), far(y)]);
-// Three long arcades take the coast road across the tidal channel.
-for(const [i,long] of [[9,378],[12,456],[25,365]])Object.assign(bridges[i],{long,wide:74});
+  span(rivers[river], [far(x), far(y), arcade]);
+export const tidalSpans = bridges.filter((b) => b.tidal); // those over the Narrows (world/sound.js)
 // The two ends of a bridge, `beyond` further out on land.
 export function bridgeEnds(b, beyond = 0) {
   return [-1, 1].map((s) => ({ x: b.x + b.ax * s * (b.long + beyond), y: b.y + b.ay * s * (b.long + beyond) }));
 }
-export function onBridge(x, y, r = 0) {
-  return bridges.some((b) => {
+export function onBridge(x, y, r = 0, among = bridges) {
+  return among.some((b) => {
     const dx = x - b.x,
       dy = y - b.y;
     return Math.abs(dx * b.ax + dy * b.ay) <= b.long && Math.abs(dy * b.ax - dx * b.ay) <= b.wide - r;

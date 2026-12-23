@@ -1,9 +1,9 @@
 // Summoned minions (the necromancer's dead, the ranger's wolf): following, choosing a target, attacking. Run by the host.
 import { canReach, groundPoint, spaceDistance } from '../combat/altitude.js';
 import { burst } from '../core/events.js';
-import { asPlayer, curSlot, minions, player, slotById } from '../core/state.js';
+import { asPlayer, curSlot, minions, player, slotById, state } from '../core/state.js';
 import { canHit } from './combat.js';
-import { foesNear, strike } from './strike.js';
+import { nearestFoe, strike } from './strike.js';
 import { talentGives } from './talents.js';
 import { collides, moveEntity, tryMove } from '../world/collision.js';
 import { wayTo } from '../world/rivers.js';
@@ -22,14 +22,16 @@ function placeNear(m, x, y, dx, dy) {
   Object.assign(m, at);
   for (const step of [1, 0.5, 0.25]) if (!tryMove(m, at.x + dx * step, at.y + dy * step)) break;
 }
-// Adds minions for the current player; the oldest crumble when there are more than `cap`.
-export function summon(kind, n, life, damage, cap, x = player.x, y = player.y) {
+// Adds minions for the current player. source: the ability that calls them. When there are more than `cap` from the same
+// source, its oldest crumble; what another ability has called stays.
+export function summon(kind, source, n, life, damage, cap, x = player.x, y = player.y) {
   for (let i = 0; i < n; i++) {
     const a = i * 2.39996 + nextMinionId;
     const m = {
       id: nextMinionId++,
       pid: curSlot.id,
       kind,
+      source,
       r: KINDS[kind].r,
       life,
       damage,
@@ -42,14 +44,23 @@ export function summon(kind, n, life, damage, cap, x = player.x, y = player.y) {
     minions.push(m);
     burst(m.x, m.y, '#7be9a6', 7);
   }
-  const mine = minions.filter((m) => m.pid === curSlot.id && m.kind === kind);
+  const mine = minions.filter((m) => m.pid === curSlot.id && m.source === source && m.life > 0);
   for (const m of mine.slice(0, Math.max(0, mine.length - cap))) m.life = 0;
 }
-// What the player is fighting comes first (the last Soulbolt target), then foes near the minion.
+// What the player is fighting comes first (the last Soulbolt target), then foes near the minion. It looks around for those
+// seven times a second, each at its own moment, and stays with the one it has found.
+const prey = new WeakMap(); // minion -> { t, at }
 function targetFor(m) {
   const focus = curSlot.minionFocus;
   if (focus && canHit(focus) && spaceDistance(focus, player) < 560 && canReach(m, focus)) return focus;
-  return foesNear(m.x, m.y, 330, false, m, 'spell').find((t) => spaceDistance(t, player) < 460) || null;
+  const near = (t) => spaceDistance(t, player) < 460;
+  let p = prey.get(m);
+  if (!p) prey.set(m, (p = { t: null, at: 0 }));
+  if (state.time >= p.at || (p.t && !(canHit(p.t) && near(p.t)))) {
+    p.t = nearestFoe(m.x, m.y, 330, m, 'spell', near);
+    p.at = state.time + 0.15 + (m.id % 5) * 0.004;
+  }
+  return p.t;
 }
 export function updateMinions(dt) {
   for (const m of minions) {

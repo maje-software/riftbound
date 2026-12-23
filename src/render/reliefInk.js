@@ -60,6 +60,7 @@ function noise(x, y) {
   return (1 - v) * (grain[c + a] * (1 - u) + grain[c + b] * u) + v * (grain[d + a] * (1 - u) + grain[d + b] * u);
 }
 function plan() {
+  if (tiles && first === peaks[0]) return;
   first = peaks[0];
   tiles = new Map();
   details.clear();
@@ -84,7 +85,9 @@ function plan() {
   for (const p of peaks) add(p, false);
   for (const p of crags) add(p, true);
 }
-function hillshade(tile, step) {
+// The picture of a tile, `step` units to a pixel. It pauses after every few rows: see finish() and advance().
+const ROWS = 12;
+function* hillshade(tile, step) {
   const width = span / step,
     n = width + 2,
     field = new Float32Array(n * n),
@@ -107,7 +110,8 @@ function hillshade(tile, step) {
       for (let i = Math.max(0, Math.floor((x - r) / block)); i < blocks && i <= (x + r) / block; i++)
         grid[j * blocks + i].push(p);
   }
-  for (let j = 0, k = 0; j < n; j++)
+  for (let j = 0, k = 0; j < n; j++) {
+    if (j % ROWS === ROWS - 1) yield;
     for (let i = 0; i < n; i++, k++) {
       const near = grid[Math.floor(j / block) * blocks + Math.floor(i / block)];
       if (!near.length) continue;
@@ -136,9 +140,11 @@ function hillshade(tile, step) {
       for (const gate of cuts) z *= sat((Math.hypot(gate.x - x, gate.y - y) - 168) / 240);
       field[k] = z;
     }
+  }
   // Northwest light, with a thin warm crest where two steep faces meet. Alpha feathers into the biome below.
   const f = field;
-  for (let j = 1, m = 0; j <= width; j++)
+  for (let j = 1, m = 0; j <= width; j++) {
+    if (j % ROWS === 0) yield;
     for (let i = 1; i <= width; i++, m += 4) {
       const k = j * n + i,
         h = f[k];
@@ -154,34 +160,62 @@ function hillshade(tile, step) {
       for (let ch = 0; ch < 3; ch++) pic.data[m + ch] = (dark[ch] + lit * (rock[ch] - dark[ch])) * (1 - snow) + cap[ch] * snow;
       pic.data[m + 3] = 255 * sat(h * 2.4);
     }
+  }
   g.putImageData(pic, 0, 0);
   return im;
+}
+function finish(job) {
+  let step;
+  do step = job.next();
+  while (!step.done);
+  return step.value;
+}
+// Goes on with a picture for about two milliseconds. Returns it once it is done.
+function advance(job) {
+  const until = performance.now() + 2;
+  let step;
+  do step = job.next();
+  while (!step.done && performance.now() < until);
+  return step.value;
 }
 
 // Bake a continental view under roads. At close range, refine just the visible tiles.
 export function printRanges(g) {
-  if (!tiles || first !== peaks[0]) plan();
-  for (const t of tiles.values()) g.drawImage(hillshade(t, 32), t.x, t.y, span, span);
+  plan();
+  for (const t of tiles.values()) g.drawImage(finish(hillshade(t, 32)), t.x, t.y, span, span);
 }
+let making = null; // the fine picture in progress: { tile, job }
 export function inkRanges(g, X, Y, k, w, h) {
   if (k <= 0.102) return;
+  plan();
   const alpha = sat((k - 0.102) * 18);
   g.save();
   g.globalAlpha = alpha;
   let shown = 0,
-    fresh = 2; // pictures made in one go; until its turn comes a tile shows the coarse sheet below
+    wanted = null; // until its picture is made a tile shows the coarse sheet below
   for (const t of tiles.values()) {
     const x = X(t.x),
       y = Y(t.y),
       r = k * span;
     if (x > w || y > h || x + r < 0 || y + r < 0) continue;
-    let print = details.get(t);
-    if (print) details.delete(t);
-    else if (fresh-- > 0) print = hillshade(t, 12);
-    else continue;
+    const print = details.get(t);
+    if (!print) {
+      if (!wanted || making?.tile === t) wanted = t;
+      continue;
+    }
+    details.delete(t);
     details.set(t, print);
     shown++;
     g.drawImage(print, x, y, r, r);
+  }
+  if (wanted) {
+    if (making?.tile !== wanted) making = { tile: wanted, job: hillshade(wanted, 12) };
+    const print = advance(making.job);
+    if (print) {
+      details.set(wanted, print);
+      shown++;
+      making = null;
+    }
   }
   // Recycle distant tiles, even after a long journey with a zoomed-in minimap. The ones in view have all moved to the end.
   for (const t of details.keys()) {

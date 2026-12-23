@@ -16,22 +16,23 @@ import { wreckSea } from '../render/mercy.js';
 import { drawHarbour } from '../render/harbours.js';
 import {drawCoast} from '../render/coastPaint.js';
 import {deepWater,causeways,mosaic,embellish,drawOath} from './oaths.draw.js';
-import { ctx as g, cam, W, H } from '../render/canvas.js';
+import { ctx as g, W, H, inView } from '../render/canvas.js';
 import { oval as o, shape as p, line as l } from '../render/horses.js';
 import { drawOutposts } from '../render/outposts.js';
 import { drawParty, drawCombat, drawTradersAndChests } from '../render/actors.js';
+import { openView } from '../render/effects.js';
 import { drawShapes } from '../render/shapes.js';
 import { glow, plaque, shade } from '../render/landscape.js';
 import { player, state } from '../core/state.js';
 import { progress } from '../player/progress.js';
 import { pocketAt } from '../core/constants.js';
 import { wreck, west, gate, rooms, shrines, sea, stairs, crownSealed } from '../world/tide.js';
-import {terrainZ} from '../world/elevation.js';
+import { terrainZ } from '../world/elevation.js';
+import { withKeys } from '../ui/bindings.js';
 const ink = '#13192c',
   aqua = '#80ffe6',
   gold = '#ffcc76',
   tau = 2 * Math.PI;
-const vis = (x, y, r = 100) => x + r > cam.x && y + r > cam.y && x - r < cam.x + W && y - r < cam.y + H;
 function ring(x, y, r, c, w = 2) {
   g.strokeStyle = c;
   g.lineWidth = w;
@@ -40,7 +41,7 @@ function ring(x, y, r, c, w = 2) {
   g.stroke();
 }
 function beacon(h, lit, label) {
-  if (!vis(h.x, h.y, 170)) return;
+  if (!inView(h.x, h.y, 170)) return;
   const { x, y } = h;
   shade(x, y, 52, 16);
   for (let j = 0; j < 4; j++) {
@@ -81,11 +82,11 @@ function raid() {
   causeways();
   for (const [i, h] of rooms.entries()) {
     const { x, y } = h;
-    if (!vis(x, y, h.r + 260)) continue;
+    if (!inView(x, y, h.r + 260)) continue;
     mosaic(i,h);
     inlay(i,h);
     if (i < sea.stage || (sea.crownWaveAt != null && i === sea.stage)) {
-      const cracked = i === 2 && (sea.mode === 'clear' || sea.breakTime < 0);
+      const cracked = i === 2 && (sea.mode === 'clear' || sea.broken);
       turnstones('rift', h, h.r - 95, {
         at: i < sea.stage ? -15 : sea.crownWaveAt,
         speed: 328,
@@ -98,7 +99,7 @@ function raid() {
       if(j%4===0)glow(x1,y1,39,aqua,.37);
       o(x1,y1,7,7,j%4?gold:aqua);
     }
-    if (i === 2 && (sea.mode === 'break' || sea.mode === 'clear' || (sea.mode === 'battle' && sea.breakTime < 0))) {
+    if (i === 2 && (sea.mode === 'break' || sea.mode === 'clear' || sea.broken)) {
       const t = sea.mode === 'break' ? 1 - sea.breakTime / 3.8 : 1;
       for (let j = 0; j < 19; j++) {
         const a = (j * tau) / 19;
@@ -119,13 +120,13 @@ function raid() {
       }
       glow(x, y, 180 * t, '#dd1961', 0.86);
       o(x, y, 104 * t, 78 * t, '#110d24');
-      if (sea.mode === 'clear') plaque('E · SHADOW WASTES', x, y + 40, aqua);
+      if (sea.mode === 'clear') plaque(withKeys('E · SHADOW WASTES'), x, y + 40, aqua);
     }
     if (i < 2 && sea.stage === i) plaque('SEALED', x + h.r-86, y, gold);
   }
-  drawTidegates(vis);
+  drawTidegates(inView);
   const sealed = crownSealed();
-  plaque(sealed ? 'SEALED · BOSS ACTIVE' : 'E · EXIT', stairs.x, stairs.y + 42, sealed ? '#ff927f' : gold);
+  plaque(sealed ? 'SEALED · BOSS ACTIVE' : withKeys('E · EXIT'), stairs.x, stairs.y + 42, sealed ? '#ff927f' : gold);
   ring(stairs.x, stairs.y, 40, sealed ? '#e46d73' : aqua);
   if (sealed) {
     for (const d of [-1, 1]) {
@@ -139,24 +140,23 @@ export function tideScene() {
   g.fillStyle = raidHere ? '#110f24' : '#194860';
   g.fillRect(0, 0, W, H);
   if (raidHere) deepWater();
-  g.save();
-  g.translate(-cam.x, -cam.y);
+  openView(g);
   if (raidHere) { raid(); drawOath(); }
   else {
     lightsForView(true);
     if (wreck(player)) wreckSea();
     else world();
     drawVesperra();
-    if (!wreck(player)) drawOutposts(vis);
+    if (!wreck(player)) drawOutposts(inView);
     lightLandscape(true);
     if (!wreck(player)) {
       drawPeople(true);
-      drawTradersAndChests(vis);
+      drawTradersAndChests(inView);
     }
   }
-  drawShapes(vis, false, !raidHere);
+  drawShapes(inView, !raidHere);
   projectLandscape();
-  drawCombat(vis);
+  drawCombat(inView);
   drawParty();
   g.restore();
 }

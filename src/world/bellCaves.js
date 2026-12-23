@@ -1,5 +1,6 @@
-// Three volcanic tubes below the Clockwork, each with a circular floor and a southern escape stair.
-import { OVERWORLD_WIDTH as W, far } from '../core/constants.js';
+// The three bell caves below the Clockwork: a circular floor and a southern stair each. The last one is the dragon's Kiln, with
+// the state and the times of its fight.
+import { OVERWORLD_WIDTH as W, far, pocketAt } from '../core/constants.js';
 
 const levels = [
   ['Gloamglass Hollow', '#6efebf', far(5400), far(3900)],
@@ -12,8 +13,7 @@ export const dens = levels.map(([name, colour, gx, gy], index) => {
     r = index === 2 ? 495 : 396;
   return { x, y, r, name, colour, index, gate: { x: gx + 426, y: gy - 309 }, start: { x, y: y + r + 120 } };
 });
-export const denAt = (x, y) =>
-  x > W + 410 && x < W + 4260 && y > 17200 && y < 24000 ? dens[Math.round((y - 18400) / 2200)] : undefined;
+export const denAt = (x, y) => (pocketAt(x, y) === 'aerie' ? dens[Math.round((y - 18400) / 2200)] : undefined);
 // The stair belongs to the room but remains outside combat until the whole footprint
 // crosses the ring. Match guest position packets (tenths) on both peers. Rounding
 // both axes can put a player clamped to the inside of the cage 0.071 units past it.
@@ -31,7 +31,15 @@ export function aerieWall(x, y, r) {
     !(Math.abs(x - d.x) < 75 - r && y > d.y + d.r - 85 && y <= d.start.y)
   );
 }
-export const SEAL_FALL = 2.65; // seconds between the breaking of the Kiln's floor and the landing below
+// The times of the great scenes in the Kiln, in seconds, for the fight, its pictures and the poses of the heroes.
+export const COLLAPSE = 5.15; // Vaelrath falls, and lies there until the floor breaks
+export const TOPPLE = 2.15; // his fall: the first part of it
+export const CRACKS = 2.15; // the floor cracks: the last part of it
+export const SEAL_FALL = 2.65; // between the breaking of the floor and the end of the scene below
+export const LANDING = 0.47; // what is left of that when the feet touch the ground
+export const QUENCH = 1.7; // the hydra sinks
+// A tide of ash: how fast it runs, and half the width of its crest.
+export const TIDE = { speed: 360, half: 23 };
 export const aerie = {
   mode: 'idle',
   below: false,

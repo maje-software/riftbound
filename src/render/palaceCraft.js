@@ -1,5 +1,6 @@
 // Small drawing vocabulary for the two royal residences, including their inlaid arms.
 import { light as halo, linear } from './gradients.js';
+import { outline } from './outlines.js';
 
 const palettes = {
   sun: {
@@ -51,7 +52,6 @@ const palettes = {
     sky: '#98ecfa',
   },
 };
-const curves = new Map();
 export const brass = (side) => palettes[side];
 export const sides = [-1, 1];
 export const tau = Math.PI * 2;
@@ -102,11 +102,7 @@ function brushes(g) {
   };
   const facet = (c, x, y, w, h, e, t = 1) => poly(c, [x - w, y, x, y - h, x + w, y, x, y + h], e, t);
   const shape = (c, d, e, t = 1) => {
-    let path = curves.get(d);
-    if (!path) {
-      path = new Path2D(d);
-      curves.set(d, path);
-    }
+    const path = outline(d);
     if (c) {
       g.fillStyle = c;
       g.fill(path);

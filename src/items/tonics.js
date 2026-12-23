@@ -11,7 +11,7 @@ export const TONICS = {
   heal: { name: 'Healing Draught', icon: '♥', desc: 'Heals 45% of your vitality. Once every 12 seconds', heal: 0.45 },
   bigheal: { name: 'Greater Healing Draught', icon: '♥', desc: 'Heals 80% of your vitality. Once every 12 seconds', heal: 0.8 },
   fury: { name: 'Tonic of Fury', icon: '🜂', desc: '+12% damage for five minutes', give: { attack: 12 } },
-  stone: { name: 'Stoneskin Tonic', icon: '⛨', desc: '+20 defense for five minutes', give: { defense: 20 } },
+  stone: { name: 'Stoneskin Tonic', icon: '⛨', desc: '+20 armour for five minutes', give: { defense: 20 } },
   swift: {
     name: 'Quicksilver',
     icon: '➶',

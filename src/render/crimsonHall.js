@@ -1,10 +1,11 @@
 // The undercroft of Blackwake. Red canals run under the bronze-lipped dais, below the cataracts.
-import { ctx as g, cam, W, H } from './canvas.js';
-import { at, art, box, circle, fade, line, shine, still, tau, view, seeded, plate, blaze } from './battlePaint.js';
+import { ctx as g, cam, W, H, inView } from './canvas.js';
+import { at, art, box, circle, fade, line, shine, still, tau, plate, blaze, gather } from './battlePaint.js';
 import { state, player } from '../core/state.js';
-import { court, crown, throne, mirror, bridgeEnd, servants, audience } from '../world/bloodCourt.js';
+import { court, crown, throne, mirror, bridgeEnd, servants, bridgeOut } from '../world/bloodCourt.js';
 import { keep } from './gradients.js';
 import { turnstones } from './turnstones.js';
+import { seeded } from '../core/math.js';
 
 const { sin, cos, PI } = Math,
   dark = '#100e1d',
@@ -70,132 +71,151 @@ export function lancet() {
 // A winding cataract drops from the basalt lip into the lake. The combs of
 // reflected light below each fall drift more slowly than the vertical jets.
 function cataract(x, y, width, height, t, flip) {
-  if (!view(court.x + x, court.y + y - height * 0.35, height * 0.89 + width)) return;
-  at(x, y, width / 240, 0, () => {
-    const h = (height * 240) / width;
+  const s = width / 240,
+    k = height / s / 340, // the picture is 340 units high
+    fall = inView(court.x + x, court.y + y - 236 * k * s, 390 * s, 290 * k * s),
+    pool = inView(court.x + x, court.y + y + 14 * s, 290 * s);
+  if (!fall && !pool) return;
+  at(x, y, s, 0, () => {
     g.scale(flip, 1);
-    shine(0, 14, 284, '#e4193f78', 0.64);
-    g.save();
-    g.scale(1, h / 340);
-    // A long shelf disappears into the rock bank. The tributary bends towards
-    // the viewer over the shelf and tears into thinner ribbons at the edge.
-    still('vein-fall', 766, 566, 519, () => {
-      art(
-        'M-81 -330L-54 -373L95 -450L380 -503V-13L248 -28L186 -71L-90 -88L-98 -135Z',
-        fade(0, -495, 0, -10, '#241025', '#521029', '#180e20', '#300e21', '#1f0c22'),
-      );
-      for (let i = 0; i < 7; i++) {
-        at(58 + i * 49, -346 - i * 10, 1, 0.19 - i * 0.024, () => {
-          art(
-            'M-33 -38L11 -65L64 -37L38 55L63 161L4 283L-20 195L-14 100L-42 77Z',
-            fade(-32, 0, 44, 0, '#290c1d', '#541026', '#170d20', '#271029'),
-          );
-          art('M-41 -33L19 -94L52 -72L42 -29L-7 12Z', '#401125');
-          line('#8d2539', 2, -37, -30, 20, -89, 40, -77);
-        });
-      }
-      art(
-        'M-60 -334Q-34 -421 112 -422L269 -478L379 -492L381 -399L225 -392L188 -354L66 -312Z',
-        fade(0, -465, 0, -313, '#610d2b', '#ca1536', '#7b0a2d', '#dc2441', '#fd4851'),
-      );
-      art(
-        'M-28 -342Q49 -418 148 -409L286 -461L176 -405L268 -424L366 -415L162 -393Q40 -397 -28 -342ZM31 -350Q80 -386 144 -381L88 -375Z',
-        '#ff726261',
-      );
-      art('M-73 -320L-37 -370L11 -388L-42 -363Z', '#f24358');
-      art(
-        'M-70 -324C-92 -268 -62 -129 -148 2Q-36 22 126 -7C54 -62 135 -273 105 -346Q70 -379 -9 -367Q-54 -362 -70 -324Z',
-        fade(
-          -118,
-          -211,
-          112,
-          -182,
-          '#550a24',
-          '#d51539',
-          '#831035',
-          '#dc183b',
-          '#8c0629',
-          '#b51133',
-          '#600824',
-          '#f02b43',
-          '#6b092c',
-        ),
-      );
-      art('M-70 -324Q-36 -382 30 -362L74 -361L105 -346L73 -351L55 -323L47 -341L20 -349L6 -320L-1 -348L-32 -341Z', '#ff6762');
-      art(
-        'M-129 1Q-69 -137 -60 -319Q-51 -97 -77 4ZM27 -338Q53 -208 4 -89L46 -120L19 6L83 6Q61 -36 75 -177L68 -331Z',
-        '#ec234767',
-      );
-      art('M-102 0Q-54 -138 -47 -294Q-42 -150 -102 0ZM79 -321Q84 -101 56 -67Q102 -208 79 -321Z', '#ff716671');
-      art('M104 -322L119 -347L178 -351L152 -335L120 -210L99 -117L122 -269Z', '#5c0927');
-      art(
-        'M159 -83C165 -233 131 -314 175 -356L238 -377Q172 -333 193 -117L211 -59L155 -35Z',
-        fade(140, 0, 208, 0, '#6d102f', '#ba1233', '#79112f', '#e32a43', '#5d0c24'),
-      );
-      art(
-        'M-135 -49L-57 -96L-34 -31L-11 -103L31 -74L77 -97L141 -53L133 14L-135 12Z',
-        fade(0, -96, 0, 0, '#ff3f5900', '#f72b4e82'),
-      );
-    });
-    for (let j = 0; j < 21; j++) {
-      const u = (j * 0.33 + t * 0.49) % 1,
-        a = 1 - u;
-      const rx = 12 + a * 258,
-        ry = -374 - 68 * a + sin(17 * j) * 19;
-      line(j % 4 ? '#ff72655e' : '#ffac8680', 1 + (j % 3), rx + 19, ry - 5, rx, ry, rx - 20, ry + 5 + u * u * 7);
-      const v = (j * 0.53 + t * 0.7) % 1;
-      const px = 174 + sin(j) * 15 + 7 * cos(8 * v),
-        py = -325 + 245 * v * v;
-      line('#fc596459', 2, px, py, px - 3, py + 11 + v * 14);
-    }
-    for (let i = 0; i < 42; i++) {
-      const u = (i * 0.618 + t * (0.51 + (i % 7) * 0.04)) % 1,
-        z = 2 * u + u * u;
-      const a = ((i * 46.7) % 164) - 63,
-        b = a * (1 + 0.35 * u * u * u) - 32 * u * u;
-      const y = -325 + z * 102;
-      line(
-        ['#ffb79570', '#61062678', '#f84e5f81', '#ff795d86'][i % 4],
-        1 + (i % 5),
-        b,
-        y,
-        b + sin(t * 4 + i) * 3,
-        y + 7 + u * 18,
-        b - 4 * u,
-        y + 14 + u * 34,
-      );
-    }
-    g.restore();
-    for (let i = 0; i < 67; i++) {
-      const u = (i * 0.63 + t * 0.92) % 1,
-        b = ((i * 101.35) % 264) - 132;
-      circle(b * (1 + 0.19 * u), 9 * sin(i) - 4 - 21 * u * (1 - u) * 4, 4 + 9 * u, 3 + 8 * u, i % 4 ? '#ff405579' : '#ff997676');
-      circle(b * (1 + 0.24 * u), -15 - 120 * u * (1 - u) * (1 + (i % 3) * 0.6), 1.4, 3.3, '#ffae87ac');
-    }
-    for (let i = 0; i < 8; i++) {
-      const u = (i * 0.125 + t * 0.38) % 1;
-      g.beginPath();
-      g.ellipse(0, 0, 119 + u * 120, 14 + u * 86, 0, -0.3 + sin(i), PI - 0.45 * cos(i));
-      g.strokeStyle = i % 3 ? '#fe476983' : '#ff92728a';
-      g.lineWidth = 3.45 * (1 - u);
-      g.stroke();
-    }
-    for (let i = 0; i < 37; i++) {
-      const u = i / 37,
-        v = 20 + u * 248;
-      const mid = sin(i * 5.7 + t) * 74 + sin(t * 3 + i) * 32;
-      line(
-        i % 5 ? '#ff47585c' : '#ffa6798c',
-        1 + (i % 3),
-        mid - 45 * (1 - u),
-        v,
-        mid,
-        v + 2 * sin(i + t),
-        mid + 30 * (1 - u),
-        v - 3,
-      );
-    }
+    if (pool) shine(0, 14, 284, '#e4193f78', 0.64);
+    if (fall) torrent(k, t);
+    if (pool) foam(t);
   });
+}
+function torrent(k, t) {
+  g.save();
+  g.scale(1, k);
+  // A long shelf disappears into the rock bank. The tributary bends towards
+  // the viewer over the shelf and tears into thinner ribbons at the edge.
+  still('vein-fall', 766, 566, 519, () => {
+    art(
+      'M-81 -330L-54 -373L95 -450L380 -503V-13L248 -28L186 -71L-90 -88L-98 -135Z',
+      fade(0, -495, 0, -10, '#241025', '#521029', '#180e20', '#300e21', '#1f0c22'),
+    );
+    for (let i = 0; i < 7; i++) {
+      at(58 + i * 49, -346 - i * 10, 1, 0.19 - i * 0.024, () => {
+        art(
+          'M-33 -38L11 -65L64 -37L38 55L63 161L4 283L-20 195L-14 100L-42 77Z',
+          fade(-32, 0, 44, 0, '#290c1d', '#541026', '#170d20', '#271029'),
+        );
+        art('M-41 -33L19 -94L52 -72L42 -29L-7 12Z', '#401125');
+        line('#8d2539', 2, -37, -30, 20, -89, 40, -77);
+      });
+    }
+    art(
+      'M-60 -334Q-34 -421 112 -422L269 -478L379 -492L381 -399L225 -392L188 -354L66 -312Z',
+      fade(0, -465, 0, -313, '#610d2b', '#ca1536', '#7b0a2d', '#dc2441', '#fd4851'),
+    );
+    art(
+      'M-28 -342Q49 -418 148 -409L286 -461L176 -405L268 -424L366 -415L162 -393Q40 -397 -28 -342ZM31 -350Q80 -386 144 -381L88 -375Z',
+      '#ff726261',
+    );
+    art('M-73 -320L-37 -370L11 -388L-42 -363Z', '#f24358');
+    art(
+      'M-70 -324C-92 -268 -62 -129 -148 2Q-36 22 126 -7C54 -62 135 -273 105 -346Q70 -379 -9 -367Q-54 -362 -70 -324Z',
+      fade(
+        -118,
+        -211,
+        112,
+        -182,
+        '#550a24',
+        '#d51539',
+        '#831035',
+        '#dc183b',
+        '#8c0629',
+        '#b51133',
+        '#600824',
+        '#f02b43',
+        '#6b092c',
+      ),
+    );
+    art('M-70 -324Q-36 -382 30 -362L74 -361L105 -346L73 -351L55 -323L47 -341L20 -349L6 -320L-1 -348L-32 -341Z', '#ff6762');
+    art('M-129 1Q-69 -137 -60 -319Q-51 -97 -77 4ZM27 -338Q53 -208 4 -89L46 -120L19 6L83 6Q61 -36 75 -177L68 -331Z', '#ec234767');
+    art('M-102 0Q-54 -138 -47 -294Q-42 -150 -102 0ZM79 -321Q84 -101 56 -67Q102 -208 79 -321Z', '#ff716671');
+    art('M104 -322L119 -347L178 -351L152 -335L120 -210L99 -117L122 -269Z', '#5c0927');
+    art(
+      'M159 -83C165 -233 131 -314 175 -356L238 -377Q172 -333 193 -117L211 -59L155 -35Z',
+      fade(140, 0, 208, 0, '#6d102f', '#ba1233', '#79112f', '#e32a43', '#5d0c24'),
+    );
+    art('M-135 -49L-57 -96L-34 -31L-11 -103L31 -74L77 -97L141 -53L133 14L-135 12Z', fade(0, -96, 0, 0, '#ff3f5900', '#f72b4e82'));
+  });
+  g.restore();
+  // Seventeen falls of 260 marks each: one path for every colour and width.
+  const jets = gather();
+  for (let j = 0; j < 21; j++) {
+    const u = (j * 0.33 + t * 0.49) % 1,
+      a = 1 - u;
+    const rx = 12 + a * 258,
+      ry = -374 - 68 * a + sin(17 * j) * 19;
+    jets.line(
+      j % 4 ? '#ff72655e' : '#ffac8680',
+      1 + (j % 3),
+      rx + 19,
+      k * (ry - 5),
+      rx,
+      k * ry,
+      rx - 20,
+      k * (ry + 5 + u * u * 7),
+    );
+    const v = (j * 0.53 + t * 0.7) % 1;
+    const px = 174 + sin(j) * 15 + 7 * cos(8 * v),
+      py = -325 + 245 * v * v;
+    jets.line('#fc596459', 2, px, k * py, px - 3, k * (py + 11 + v * 14));
+  }
+  for (let i = 0; i < 42; i++) {
+    const u = (i * 0.618 + t * (0.51 + (i % 7) * 0.04)) % 1,
+      z = 2 * u + u * u;
+    const a = ((i * 46.7) % 164) - 63,
+      b = a * (1 + 0.35 * u * u * u) - 32 * u * u;
+    const y = -325 + z * 102;
+    jets.line(
+      ['#ffb79570', '#61062678', '#f84e5f81', '#ff795d86'][i % 4],
+      1 + (i % 5),
+      b,
+      k * y,
+      b + sin(t * 4 + i) * 3,
+      k * (y + 7 + u * 18),
+      b - 4 * u,
+      k * (y + 14 + u * 34),
+    );
+  }
+  jets.draw();
+}
+// Three reds that are almost the same: drops of one colour would not add up where they overlap.
+const FOAM = ['#ff997676', '#ff405579', '#ff40557a', '#ff405678'];
+function foam(t) {
+  const marks = gather();
+  for (let i = 0; i < 67; i++) {
+    const u = (i * 0.63 + t * 0.92) % 1,
+      b = ((i * 101.35) % 264) - 132;
+    marks.drop(FOAM[i % 4], b * (1 + 0.19 * u), 9 * sin(i) - 4 - 21 * u * (1 - u) * 4, 4 + 9 * u, 3 + 8 * u);
+    marks.drop('#ffae87ac', b * (1 + 0.24 * u), -15 - 120 * u * (1 - u) * (1 + (i % 3) * 0.6), 1.4, 3.3);
+  }
+  for (let i = 0; i < 37; i++) {
+    const u = i / 37,
+      v = 20 + u * 248;
+    const mid = sin(i * 5.7 + t) * 74 + sin(t * 3 + i) * 32;
+    marks.line(
+      i % 5 ? '#ff47585c' : '#ffa6798c',
+      1 + (i % 3),
+      mid - 45 * (1 - u),
+      v,
+      mid,
+      v + 2 * sin(i + t),
+      mid + 30 * (1 - u),
+      v - 3,
+    );
+  }
+  marks.draw();
+  for (let i = 0; i < 8; i++) {
+    const u = (i * 0.125 + t * 0.38) % 1;
+    g.beginPath();
+    g.ellipse(0, 0, 119 + u * 120, 14 + u * 86, 0, -0.3 + sin(i), PI - 0.45 * cos(i));
+    g.strokeStyle = i % 3 ? '#fe476983' : '#ff92728a';
+    g.lineWidth = 3.45 * (1 - u);
+    g.stroke();
+  }
 }
 function hall() {
   const t = state.time,
@@ -217,14 +237,16 @@ function hall() {
     g.lineWidth = 5 + 3 * cos(j);
     g.stroke();
   }
+  const ripples = gather();
   for (let i = 0; i < 560; i++) {
     const v = ((i * 1523) % 3043) - 1340,
       w = cos(v * 15) * 38;
     const u = ((i * 2729 + t * (17 + (i % 28))) % 5100) - 2550;
-    if (!view(court.x + u, court.y + v, 120)) continue;
+    if (!inView(court.x + u, court.y + v, 120)) continue;
     const dy = v + 10 * sin(t * 0.74 + i * 0.39);
-    line(i % 7 ? '#ef395444' : '#ff917564', 1 + (i % 3), u - 14, dy + 2, u + 9, dy, u + 41 + w, dy + 3);
+    ripples.line(i % 7 ? '#ef395444' : '#ff917564', 1 + (i % 3), u - 14, dy + 2, u + 9, dy, u + 41 + w, dy + 3);
   }
+  ripples.draw();
   // Feed the entire upper lip from the lake above. Tiers meet each
   // bank at different heights, leaving open moving water between them.
   box(-3300, -3300, 6600, 2560, fade(0, -1880, 0, -740, '#170d21', '#3a1026', '#690c25', '#210a1d'));
@@ -241,11 +263,13 @@ function hall() {
   }
   // The court throws a dark reflection straight down onto the water.
   circle(0, 183, 568, 553, '#2208196e');
+  const embers = gather();
   for (let i = 0; i < 56; i++) {
     const a = i * 2.4 + t * 0.13,
       r = 578 + ((i * 23) % 105);
-    circle(cos(a) * r, sin(a) * r + 124, 3 + (i % 4), 1.4, '#ff895669');
+    embers.drop('#ff895669', cos(a) * r, sin(a) * r + 124, 3 + (i % 4), 1.4);
   }
+  embers.draw();
   g.restore();
 }
 
@@ -356,7 +380,7 @@ export function drawHall(home) {
   hall();
   const { x, y } = court,
     t = state.time;
-  const bridge = !audience() && crown.mode !== 'coronation';
+  const bridge = !bridgeOut();
   at(x, y, 1, 0, () => {
     dais();
     if (bridge) {
@@ -382,7 +406,9 @@ export function drawHall(home) {
       g.globalAlpha = 1;
       for (let j = 0; j < 12; j++) {
         g.rotate(PI / 6);
-        for (let i = 0; i < 6; i++) circle(14 * sin(j * 7 + i * 13), -558 - ((i * 17 + t * 39) % 52), 1.1, 3, '#ff8e71');
+        const sparks = gather();
+        for (let i = 0; i < 6; i++) sparks.drop('#ff8e71', 14 * sin(j * 7 + i * 13), -558 - ((i * 17 + t * 39) % 52), 1.1, 3);
+        sparks.draw();
       }
     }
   });

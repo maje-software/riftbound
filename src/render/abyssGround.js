@@ -3,8 +3,8 @@ import { ABYSS_BORDER, far } from '../core/constants.js';
 import { worldBloodAmount } from '../encounters/blood.js';
 import { landClear } from '../world/city.js';
 import { still } from './battlePaint.js';
-import { H, W, cam, ctx } from './canvas.js';
-import { atGate } from './doorways.js';
+import { W, cam, ctx, inView } from './canvas.js';
+import { atGate } from '../world/expeditions.js';
 
 // They stand where the land is clear. That never changes, so the places are worked out once: [x, y, number].
 const clear = (count, at, room) =>
@@ -18,7 +18,7 @@ function crack(colour, width) {
     ctx.globalAlpha = 0.45;
     ctx.strokeStyle = ctx.shadowColor = colour;
     ctx.lineWidth = width;
-    ctx.shadowBlur = 18;
+    ctx.shadowBlur = 1.5 * 18; // still() has one and a half pixels to a unit
     ctx.beginPath();
     ctx.moveTo(-54, 0);
     ctx.lineTo(-18, -12);
@@ -33,7 +33,7 @@ function shard(r, fill, edge) {
     ctx.fillStyle = fill;
     ctx.strokeStyle = ctx.shadowColor = edge;
     ctx.lineWidth = 2;
-    ctx.shadowBlur = 12;
+    ctx.shadowBlur = 1.5 * 12;
     ctx.beginPath();
     ctx.moveTo(-r * 0.7, r * 0.65);
     ctx.lineTo(-r * 0.28, -r * 0.7);
@@ -64,10 +64,9 @@ export function drawAbyss() {
   if (cam.y - 40 >= ABYSS_BORDER) return;
   cracks ??= clear(78, (i) => [160 + ((i * 487) % far(6100)), 80 + ((i * 173) % far(1040))], 50);
   shards ??= clear(126, (i) => [95 + ((i * 311) % far(6200)), 55 + ((i * 251) % far(1090))], 25);
-  const blood = worldBloodAmount() > 0.5,
-    seen = (x, y, pad) => x > cam.x - pad && x < cam.x + W + pad && y > cam.y - pad && y < cam.y + H + pad;
+  const blood = worldBloodAmount() > 0.5;
   for (const [x, y, i] of cracks) {
-    if (!seen(x, y, 110)) continue;
+    if (!inView(x, y, 110)) continue;
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate((i % 5) * 0.37);
@@ -75,7 +74,7 @@ export function drawAbyss() {
     ctx.restore();
   }
   for (const [x, y, i] of shards) {
-    if (!seen(x, y, 80)) continue;
+    if (!inView(x, y, 80)) continue;
     const ice = !blood && i % 3 === 0;
     ctx.save();
     ctx.translate(x, y);

@@ -1,43 +1,11 @@
-// Render-only cast timelines for the Warren, Belfry and Works, including hits after the AI movement lock.
+// How the bosses of the Warren, the Belfry and the Works move with their attacks. The fights tell when each blow lands and what
+// the body does meanwhile (setBeats() in encounters/rooms.js): several land before the boss may walk again, others after.
 const history = new WeakMap();
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const smooth = (x) => {
   x = clamp(x);
   return x * x * (3 - 2 * x);
 };
-
-// Each row follows encounters/{warren,belfry,works}. The wind timer is not the time of contact.
-// Several attacks hit before it expires, others after, some repeatedly.
-function cues(e, turn) {
-  if (e.kind === 'bellguard') {
-    if (e.role === 0) return { lock: 0.82, hits: [0.94] };
-    if (e.role === 1) return { lock: 0.82, hits: [0.92, 1.12] };
-    if (turn === 1) return { lock: 2.65, hits: [1.25, 2.52] };
-    if (turn === 2) return { lock: 0.82, hits: [1.14] };
-    const hits = Array.from({ length: 8 }, (_, i) => 1 + 0.06 * i);
-    if (e.hp < e.max * 0.48) hits.push(1.65);
-    return { lock: 0.82, hits };
-  }
-  if (e.kind === 'clockmaker') {
-    if (e.index) {
-      if (turn === 1) return { lock: 2.25, hits: [1.15, 2.22] };
-      if (turn === 2) return { lock: 1.07, hits: [0.91, 1.2, 1.49, 1.78] };
-      return { lock: 2.24, hits: [2.2] };
-    }
-    if (turn === 1) return { lock: 1.07, hits: e.hp < e.max * 0.45 ? [0.89, 1.55] : [0.89] };
-    if (turn === 2) return { lock: 1.07, hits: [1, 1.14, 1.28] };
-    return { lock: 1.32, hits: [1.25] };
-  }
-  if (e.role === 0) return turn ? { flight: 0.95, hits: [0.95] } : { lock: 0.9, hits: [0.85] };
-  if (e.role === 1) {
-    const hits = e.doubleCast ? [1, e.twin ? 1.25 : 1.3] : [e.twin ? 1.25 : 1];
-    return { lock: 1, hits };
-  }
-  if (turn === 1) return { flight: 1.05, hits: [0.85] };
-  if (turn === 2) return { lock: 1.2, hits: [0.9] };
-  // Falling Cogs does not root the Kestrel. Clockwork does, for 3.2s after the hit.
-  return e.wind > 0 ? { lock: 4.3, hits: [1.1], beam: true } : { delay: 2.2, hits: [1] };
-}
 
 export function vaultPose(e, now) {
   const serial = e.cast ?? e.casts ?? 0,
@@ -53,13 +21,16 @@ export function vaultPose(e, now) {
     // Do not replay finished casts on first entering the view.
     const inactive = m.serial == null && !e.wind && !e.hop;
     m.serial = serial;
-    m.cue = cues(e, turn);
+    m.beats = e.beats;
     m.start = inactive ? now - 10 : now;
   }
-  const { lock, flight, hits, beam, delay } = m.cue || {};
-  if (flight && e.hop) m.start = now - flight + e.hop.t;
-  else if (lock && e.wind > 0) m.start = now - lock + e.wind;
-  else if (delay && e.attackIn != null) m.start = now - delay + e.attackIn;
+  const { lock, flight, hits, beam, delay, dive: headlong } = m.beats || {};
+  // The game's own timers put the start right. A guest gets them only with a snapshot, so what they lag by in between is left alone.
+  let due = m.start;
+  if (flight && e.hop) due = now - flight + e.hop.t;
+  else if (lock && e.wind > 0) due = now - lock + e.wind;
+  else if (delay && e.attackIn != null) due = now - delay + e.attackIn;
+  if (Math.abs(due - m.start) > 0.1) m.start = due;
   const age = now - (m.start ?? now);
   let load = 0,
     strike = 0,
@@ -84,9 +55,10 @@ export function vaultPose(e, now) {
       rebound = Math.max(rebound, smooth(-until / 0.16) * (1 - smooth((-until - 0.16) / 0.28)));
     }
   }
-  const air = flight ? Math.sin(Math.PI * clamp(age / flight)) : 0;
-  const dive = flight === 1.05 ? smooth(age / 0.64) * (1 - smooth((age - 0.86) / 0.46)) : 0;
-  const channel = beam ? smooth((age - 1) / 0.21) * (1 - smooth((age - 4.17) / 0.28)) : 0;
+  const flown = flight ? age / flight : 0,
+    air = Math.sin(Math.PI * clamp(flown)),
+    dive = headlong ? smooth(flown / 0.61) * (1 - smooth((flown - 0.82) / 0.44)) : 0,
+    channel = beam ? smooth((age - hits[0] + 0.1) / 0.21) * (1 - smooth((age - lock + 0.13) / 0.28)) : 0;
   const drive = load + strike * 0.74 + channel;
   const dx = e.x - m.x,
     dy = e.y - m.y,

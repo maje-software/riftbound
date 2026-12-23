@@ -20,8 +20,12 @@ export const NET = {
   sendAcc: 0,
   SEND_HZ: 20,
   INTERP_MS: 100,
+  // Guest: what the host has told of, by number: creatures and other things, the shown movement of those that walk, and the
+  // entries of the bag and the scenery (net/sync.js).
   ents: new Map(),
   interps: new Map(),
+  bagEntries: [],
+  siteEntries: [],
   badge: null,
   // Guest: the link to the host is interrupted ('' = fine). The own player stands still until it is back.
   lost: '',
@@ -33,6 +37,8 @@ export const NET = {
   away: new Map(),
   held: [],
 };
+// Is something near enough to a guest's hero for the host to tell of it? room: how far it reaches around its middle.
+export const toldOf = (o, hero, room = 0) => Math.abs(o.x - hero.x) + room < 1500 && Math.abs(o.y - hero.y) + room < 1100;
 // Test/debug hook. `?manual` stops the real-time loop so tests can step the simulation with a fixed dt.
 export const manualMode = new URLSearchParams(location.search).has('manual');
 // ?fly=1 on a local dev server: fly without having beaten the Ancient One.

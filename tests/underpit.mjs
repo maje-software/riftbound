@@ -1,7 +1,6 @@
 // Both kinds of Underroads shafts use the same ground, jump, wing and authoritative fall checks.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 const b = await puppeteer.launch({ headless: true, defaultViewport: { width: 1200, height: 760 } });
 try {
   const p = await b.newPage(),
@@ -98,7 +97,7 @@ try {
     respawnPlayer();
     const peer = addPlayer('Faller');
     NET.peers.set('pit', peer);
-    const hit = { k: 'hit', label: 'Fell into the abyss', dmg: peer.avatar.hp };
+    const hit = { k: 'hit', label: 'Fell into the abyss', fall: true, dmg: peer.avatar.hp };
     const sample = (ft) => netHostReceive({ k: 'state', tp: peer.avatar.tp || 0, x: peer.avatar.x, y: peer.avatar.y, ft }, 'pit');
     const hp = peer.avatar.hp;
     sample(FALL_TIME);

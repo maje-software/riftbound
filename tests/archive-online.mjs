@@ -2,33 +2,10 @@
 // Only the host moves the party between landmarks and advances boss HP. Inputs, eye damage,
 // entrance, summons, wipe and rewards all go through the same paths as a live session.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
-const ri = process.argv.indexOf('--relay');
-const relay = ri < 0 ? '' : '&relay=' + encodeURIComponent(process.argv[ri + 1]);
-const errors = [];
-const open = () =>
-  puppeteer.launch({
-    headless: true,
-    defaultViewport: { width: 1280, height: 800 },
-    args: [
-      '--disable-background-timer-throttling',
-      '--disable-renderer-backgrounding',
-      '--disable-backgrounding-occluded-windows',
-    ],
-  });
-async function enter(browser, mp) {
-  const page = await browser.newPage();
-  page.on('pageerror', (e) => {
-    errors.push(e.message);
-    console.error(e.message);
-  });
-  await page.goto(base + '?manual&seed=12345&mp=' + mp + relay);
-  await page.waitForSelector('#roomInfo .code');
-  await page.click('[data-class=ranger]');
-  await startCampaign(page);
-  await page.evaluate(async () => {
-    const { netFrame } = await import('/src/net/replication.js');
+import { openPair } from './browser.mjs';
+// Runs in both pages before the clock starts.
+const setup = (page) =>
+  page.evaluate(async () => {
     const { asPlayer, player, state, slots, localSlot: me } = await import('/src/core/state.js');
     const {
       archiveDoor: door,
@@ -39,7 +16,7 @@ async function enter(browser, mp) {
       inArchive: inside,
     } = await import('/src/world/archive.js');
     const { archive: a, archiveFight: f, sheltered } = await import('/src/encounters/archive.js');
-    const { dungeonTeleport } = await import('/src/encounters/dungeon.js');
+    const { teleportTo } = await import('/src/player/teleport.js');
     const { enemies } = await import('/src/world/map.js');
     const { defeatEnemy } = await import('/src/player/combat.js');
     const { hurtPlayer } = await import('/src/player/damage.js');
@@ -52,12 +29,14 @@ async function enter(browser, mp) {
       b.hp = 0;
       defeatEnemy(b);
     };
-    const warp = (s, at) => asPlayer(s, () => dungeonTeleport(at.x, at.y));
+    const warp = (s, at) => asPlayer(s, () => teleportTo(at.x, at.y));
     const near = (at) => Math.hypot(player.x - at.x, player.y - at.y) < 96;
     const hasAward = (s) =>
       s.progress.bosses.includes('orryx') &&
       s.progress.titles?.includes('Keeper of the Last Hour') &&
-      (s.progress.unclaimed || []).filter(({item:i}) => i?.name === 'The Thirteenth Hour' && i.equipSlot === 'trinket' && i.rarity === 'Legendary').length === 1;
+      (s.progress.unclaimed || []).filter(
+        ({ item: i }) => i?.name === 'The Thirteenth Hour' && i.equipSlot === 'trinket' && i.rarity === 'Legendary',
+      ).length === 1;
     const snapshot = () => ({
       mode: a.mode,
       phase: a.phase,
@@ -98,20 +77,9 @@ async function enter(browser, mp) {
       hasAward,
       snapshot,
     };
-    setInterval(() => {
-      __riftboundDebug.step(0.03);
-      netFrame(0.03);
-    }, 28);
   });
-  await page.waitForFunction(() => document.querySelector('#overlay').style.display === 'none');
-  return page;
-}
-const h = await open(),
-  g = await open();
-let host, guest;
+const { host, guest, errors, close } = await openPair({ classes: ['ranger', 'ranger'], driven: 28, setup });
 try {
-  host = await enter(h, 'new');
-  guest = await enter(g, await host.$eval('#roomInfo .code', (el) => el.textContent));
   const both = (fn) => Promise.all([host, guest].map((p) => p.waitForFunction(fn)));
   const read = (p) => p.keyboard.press('e');
   const atDoor = async () => {
@@ -129,7 +97,8 @@ try {
     const fingerprint = () => [A.boss().max, A.boss().name, A.f.bar().title, A.archiveWall(A.room.x, A.room.y + 810, 14)];
     const data = await host.evaluate(fingerprint);
     assert.deepEqual(await guest.evaluate(fingerprint), data);
-    assert(data[0] > 18500 && data[1].includes('Orryx') && data[2].includes('SCRIBE') && data[3]);
+    assert.equal(data[0], Math.round(29200 * 1.78), 'Orryx is measured for two players');
+    assert(data[1].includes('Orryx') && data[2].includes('SCRIBE') && data[3]);
   };
   const turn = async (n) => {
     await host.evaluate(() => A.kill());
@@ -207,6 +176,5 @@ try {
   for (const p of [host, guest]) if (p) console.error(await p.evaluate(() => window.A?.snapshot()).catch(() => null));
   throw e;
 } finally {
-  await g.close();
-  await h.close();
+  await close();
 }

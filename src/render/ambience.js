@@ -25,15 +25,15 @@ const CELL = 760;
 const KINDS = {
   shadow: { share: 0.5, n: 3, draw: creeper, reach: 750 },
   forest: { share: 0.55, n: 3, draw: mist, reach: 610 },
-  spore: { share: 0.6, n: 5, draw: jelly },
+  spore: { share: 0.6, n: 5, draw: jelly, reach: 500 },
   glass: { share: 0.5, n: 6, draw: shard },
   cinder: { share: 0.45, n: 2, draw: jet },
   march: { share: 0.5, n: 1, draw: procession, reach: 620 },
   plains: { share: 0.5, n: 4, draw: butterfly },
   glade: { share: 0.6, n: 7, draw: firefly },
-  ashfall: { share: 0.55, n: 6, draw: cinder },
+  ashfall: { share: 0.55, n: 6, draw: cinder, reach: 520 },
   cairn: { share: 0.4, n: 2, draw: wisp },
-  claw: { share: 0.6, n: 5, draw: leaf },
+  claw: { share: 0.6, n: 5, draw: leaf, reach: 410 },
   isle: { share: 0.5, n: 2, draw: gull },
 };
 const REACH = 320, // of the others: a Gullrest gull circles up to 280 units beyond its cell, its shadow 120 below it

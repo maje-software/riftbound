@@ -2,68 +2,81 @@
 import { hash2 } from '../core/math.js';
 import { stillCanvas } from './canvas.js';
 
+const sat = (v) => Math.max(0, Math.min(1, v));
 const tileWidth = 784;
 const tileHeight = 384;
 let scratch;
+// Lays the picture's own relief over it, in grey: brighter where a pixel stands out from the four around it, darker where it
+// lies below them. Nothing along its outline.
 function remap(g, image, x, y, width, height) {
-  scratch ??= stillCanvas(tileWidth, tileHeight).getContext(`2d`, { willReadFrequently: true });
-  let o = Math.min(width, tileWidth),
-    s = Math.min(height, tileHeight);
+  scratch ??= stillCanvas(tileWidth, tileHeight).getContext('2d', { willReadFrequently: true });
+  const w = Math.min(width, tileWidth),
+    h = Math.min(height, tileHeight);
   scratch.clearRect(0, 0, tileWidth, tileHeight);
-  scratch.imageSmoothingQuality = `high`;
-  scratch.drawImage(image, x, y, width, height, 0, 0, o, s);
-  let c = scratch.getImageData(0, 0, o, s),
-    l = c.data,
-    u = o * 4;
-  for (let e = 0; e < s; e++)
-    for (let t = 0, n = e * u; t < o; t++, n += 4) {
-      if (
-        t === 0 ||
-        t === o - 1 ||
-        e === 0 ||
-        e === s - 1 ||
-        l[n + 3] < 250 ||
-        l[n - 1] < 250 ||
-        l[n + 7] < 250 ||
-        l[n - u + 3] < 250 ||
-        l[n + u + 3] < 250
-      ) {
-        l[n] = 0;
+  scratch.imageSmoothingQuality = 'high';
+  scratch.drawImage(image, x, y, width, height, 0, 0, w, h);
+  const picture = scratch.getImageData(0, 0, w, h),
+    { data } = picture,
+    row = w * 4,
+    solid = (pixel) => data[pixel + 3] >= 250;
+  // The result goes into the red channel: the green of the pixels around is still needed.
+  for (let j = 0; j < h; j++)
+    for (let i = 0, at = j * row; i < w; i++, at += 4) {
+      const inside = i > 0 && i < w - 1 && j > 0 && j < h - 1;
+      if (!inside || !solid(at) || !solid(at - 4) || !solid(at + 4) || !solid(at - row) || !solid(at + row)) {
+        data[at] = 0;
         continue;
       }
-      let r = l[n + 1],
-        i = (l[n - 3] + l[n + 5] + l[n + 1 - u] + l[n + 1 + u]) * 0.25;
-      l[n] = 128 + Math.min(34, Math.max(-30, (r - i) * 1.1));
+      const around = (data[at - 3] + data[at + 5] + data[at + 1 - row] + data[at + 1 + row]) * 0.25;
+      data[at] = 128 + Math.min(34, Math.max(-30, (data[at + 1] - around) * 1.1));
     }
-  for (let e = 0; e < l.length; e += 4) l[e] ? (l[e + 1] = l[e + 2] = l[e]) : (l[e + 3] = 0);
-  scratch.putImageData(c, 0, 0);
-  g.globalCompositeOperation = `overlay`;
-  g.drawImage(scratch.canvas, 0, 0, o, s, 0, 0, width, height);
+  for (let at = 0; at < data.length; at += 4) {
+    if (data[at]) data[at + 1] = data[at + 2] = data[at];
+    else data[at + 3] = 0;
+  }
+  scratch.putImageData(picture, 0, 0);
+  g.globalCompositeOperation = 'overlay';
+  g.drawImage(scratch.canvas, 0, 0, w, h, 0, 0, width, height);
 }
+// Violet rock under bright rime: the hues of the sheet are replaced, its light and shade kept.
 export function enhance(g, pad, width, height) {
-  let i = g.getImageData(pad, pad, width, height),
-    a = i.data;
-  for (let e = 0; e < height; e++) {
-    let t = Math.max(0, e / height - 0.58) / 0.42,
-      i = 1 - 0.57 * t * t,
-      o = Math.max(0, 1 - (1.55 * e) / height);
-    for (let t = e * width * 4, r = t + width * 4; t < r; t += 4) {
-      if (!a[t + 3]) continue;
-      let e = a[t],
-        n = a[t + 1],
-        r = a[t + 2],
-        s = Math.max(0, Math.min(1, (r - e - 5) / 65)),
-        c = s * s * (3 - 2 * s),
-        l = Math.max(0, Math.min(1, (n - e - 27) / 58)),
-        u = (e + 2 * n + r) * 0.25,
-        d = Math.max(0, u - 221) * (1 + 0.93 * o),
-        f = 1 - c;
-      a[t] = (11 + u * (0.54 + 0.31 * f) - 28 * l + 0.57 * d) * i;
-      a[t + 1] = (u * (0.28 + 0.28 * c + 0.37 * l) + d * 1.84) * i;
-      a[t + 2] = (14 + u * (0.4 + 0.61 * c) + d * 1.3 + 14 * l) * i;
+  const picture = g.getImageData(pad, pad, width, height),
+    { data } = picture;
+  for (let j = 0; j < height; j++) {
+    const foot = Math.max(0, j / height - 0.58) / 0.42, // 0 down to three fifths of the height, 1 at the bottom
+      dim = 1 - 0.57 * foot * foot,
+      crown = Math.max(0, 1 - (1.55 * j) / height);
+    for (let at = j * width * 4, end = at + width * 4; at < end; at += 4) {
+      if (!data[at + 3]) continue;
+      const red = data[at],
+        green = data[at + 1],
+        blue = data[at + 2],
+        cold = sat((blue - red - 5) / 65),
+        ice = cold * cold * (3 - 2 * cold),
+        moss = sat((green - red - 27) / 58),
+        grey = (red + 2 * green + blue) * 0.25,
+        glare = Math.max(0, grey - 221) * (1 + 0.93 * crown);
+      data[at] = (11 + grey * (0.54 + 0.31 * (1 - ice)) - 28 * moss + 0.57 * glare) * dim;
+      data[at + 1] = (grey * (0.28 + 0.28 * ice + 0.37 * moss) + glare * 1.84) * dim;
+      data[at + 2] = (14 + grey * (0.4 + 0.61 * ice) + glare * 1.3 + 14 * moss) * dim;
     }
   }
-  g.putImageData(i, pad, pad);
+  g.putImageData(picture, pad, pad);
+}
+// The wet grey-green of the Drowned Hollow.
+export function grade(g, pad, width, height) {
+  const picture = g.getImageData(pad, pad, width, height),
+    { data } = picture;
+  for (let at = 0; at < data.length; at += 4) {
+    if (!data[at + 3]) continue;
+    const grey = data[at] * 0.28 + data[at + 1] * 0.59 + data[at + 2] * 0.13,
+      moss = sat((data[at + 1] - data[at + 2] - 5) / 39),
+      glare = Math.max(0, grey - 146);
+    data[at] = 3 + grey * (0.47 - 0.24 * moss) + glare * 0.52;
+    data[at + 1] = 7 + grey * (0.69 + 0.24 * moss) + glare * 0.49;
+    data[at + 2] = 13 + grey * (0.78 - 0.14 * moss) + glare * 0.22;
+  }
+  g.putImageData(picture, pad, pad);
 }
 const magmaFissures = [
   [858, 90, 874, 96, 889, 96, 901, 103, 916, 108, 932, 106, 943, 114, 955, 109, 970, 108, 984, 100, 995, 91],
@@ -83,97 +96,79 @@ const shadowFissures = [
   [280, 340, 308, 349, 339, 362, 348, 368, 365, 370, 382, 375, 393, 399],
   [332, 60, 327, 75, 316, 84],
 ];
-function traceLight(g, lines, widths) {
-  g.globalCompositeOperation = `lighter`;
-  g.lineJoin = `round`;
-  g.lineCap = `round`;
-  for (let [r, i] of [
-    [6, `#f61d0912`],
-    [3, `#ff300a21`],
-    [1.4, `#e4270940`],
-    [0.72, `#ff690f82`],
-    [0.35, `#ffbc327d`],
+// The faces with fire in them: their fissures, in pixels of the picture, and the sparks over the crater around x, from y up.
+const FIRES = {
+  fire: { fissures: magmaFissures, widths: [10, 6, 4.2, 2.6], sparks: 10, x: 924, spread: 144, y: 95 },
+  cone: { fissures: shadowFissures, widths: [3, 5.2, 3, 1.8], sparks: 5, x: 347, spread: 47, y: 101 },
+};
+export const burns = (face) => face in FIRES;
+function traceLight(g, { fissures, widths }) {
+  g.globalCompositeOperation = 'lighter';
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  for (const [width, colour] of [
+    [6, '#f61d0912'],
+    [3, '#ff300a21'],
+    [1.4, '#e4270940'],
+    [0.72, '#ff690f82'],
+    [0.35, '#ffbc327d'],
   ]) {
-    g.strokeStyle = i;
-    for (let i = 0; i < lines.length; i++) {
-      let a = lines[i],
-        o = widths[i];
-      if (r > 1) {
+    g.strokeStyle = colour;
+    for (const [n, line] of fissures.entries()) {
+      if (width > 1) {
+        g.lineWidth = width * widths[n];
         g.beginPath();
-        g.lineWidth = r * o;
-        g.moveTo(a[0], a[1]);
-        for (let t = 2; t < a.length; t += 2) g.lineTo(a[t], a[t + 1]);
+        for (let i = 0; i < line.length; i += 2) g.lineTo(line[i], line[i + 1]);
         g.stroke();
-      } else
-        for (let t = 2; t < a.length; t += 2)
-          ((g.lineWidth = r * o * (0.5 + hash2(i + 1, t) * 1.15)),
-            g.beginPath(),
-            g.moveTo(a[t - 2], a[t - 1]),
-            g.lineTo(a[t], a[t + 1]),
-            g.stroke());
+        continue;
+      }
+      // The hot core is thicker in some places than in others.
+      for (let i = 2; i < line.length; i += 2) {
+        g.lineWidth = width * widths[n] * (0.5 + hash2(n + 1, i) * 1.15);
+        g.beginPath();
+        g.moveTo(line[i - 2], line[i - 1]);
+        g.lineTo(line[i], line[i + 1]);
+        g.stroke();
+      }
     }
   }
 }
-export function stampSheet(g, image, x, y, width, height, face) {
+// The relief, then the wash of its stone (stops from top to bottom, see ridgeArt.js) and its fissures.
+export function stampSheet(g, image, x, y, width, height, wash, face) {
   g.save();
   remap(g, image, x, y, width, height);
-  g.globalCompositeOperation = `source-atop`;
-  let s = [`basalt`, `spire`, `notch`, `columns`].includes(face);
-  if (s || face === `alpine` || face === `slate`) {
-    let t = g.createLinearGradient(0, 0, 0, height);
-    t.addColorStop(0, s ? `#18134551` : `#26204925`);
-    t.addColorStop(0.55, s ? `#08042069` : `#0d0a2739`);
-    t.addColorStop(1, s ? `#05011884` : `#0d091d58`);
-    g.fillStyle = t;
+  g.globalCompositeOperation = 'source-atop';
+  if (wash) {
+    const fall = g.createLinearGradient(0, 0, 0, height);
+    for (const [at, colour] of wash) fall.addColorStop(at, colour);
+    g.fillStyle = fall;
     g.fillRect(0, 0, width, height);
-  } else if (face === `fire` || face === `cone`) {
-    let t = g.createLinearGradient(0, 0, 0, height);
-    t.addColorStop(0, `#aa270614`);
-    t.addColorStop(0.5, `#710e031f`);
-    t.addColorStop(1, `#27051a34`);
-    g.fillStyle = t;
-    g.fillRect(0, 0, width, height);
-    face === `fire` ? traceLight(g, magmaFissures, [10, 6, 4.2, 2.6]) : traceLight(g, shadowFissures, [3, 5.2, 3, 1.8]);
   }
+  if (burns(face)) traceLight(g, FIRES[face]);
   g.restore();
 }
+// A light that runs down each fissure, and the sparks.
 export function seams(g, face, time) {
-  let r = face === `fire`,
-    i = r ? magmaFissures : shadowFissures,
-    a = g.globalAlpha;
-  g.fillStyle = `#fff0a3`;
-  for (let t = 0; t < i.length; t++) {
-    let r = i[t],
-      o = (time * (t === 2 ? 0.11 : 0.21) + t * 0.374) % 1,
-      s = o * (r.length / 2 - 1),
-      c = Math.floor(s) * 2,
-      l = s - c * 0.5,
-      u = r[c] * (1 - l) + r[c + 2] * l,
-      d = r[c + 1] * (1 - l) + r[c + 3] * l;
-    g.globalAlpha = a * 0.87 * Math.sin(o * Math.PI);
-    g.fillRect(u - 1.5, d - 1.7, 3, 3.4);
+  const { fissures, sparks, x, spread, y } = FIRES[face],
+    alpha = g.globalAlpha;
+  g.fillStyle = '#fff0a3';
+  for (const [n, line] of fissures.entries()) {
+    const age = (time * (n === 2 ? 0.11 : 0.21) + n * 0.374) % 1,
+      along = age * (line.length / 2 - 1),
+      i = Math.floor(along) * 2,
+      k = along - i * 0.5,
+      u = line[i] * (1 - k) + line[i + 2] * k,
+      v = line[i + 1] * (1 - k) + line[i + 3] * k;
+    g.globalAlpha = alpha * 0.87 * Math.sin(age * Math.PI);
+    g.fillRect(u - 1.5, v - 1.7, 3, 3.4);
   }
-  for (let t = 0; t < (r ? 10 : 5); t++) {
-    let i = (time * (0.37 + (t % 4) * 0.025) + t * 0.468) % 1,
-      o = (r ? 924 : 347) + (r ? 144 : 47) * (hash2(4, t) - 0.5) + 7 * Math.sin(time * 2.3 + t) * i,
-      s = (r ? 95 : 101) - i * (64 + hash2(6, t) * 44);
-    g.globalAlpha = a * (1 - i) * 0.94;
-    g.fillStyle = t % 3 == 1 ? `#fff6a8` : `#ff9316`;
-    g.fillRect(o, s, 1.6 + (t % 2), 3.7 - 1.4 * i);
+  for (let n = 0; n < sparks; n++) {
+    const age = (time * (0.37 + (n % 4) * 0.025) + n * 0.468) % 1,
+      u = x + spread * (hash2(4, n) - 0.5) + 7 * Math.sin(time * 2.3 + n) * age,
+      v = y - age * (64 + hash2(6, n) * 44);
+    g.globalAlpha = alpha * (1 - age) * 0.94;
+    g.fillStyle = n % 3 === 1 ? '#fff6a8' : '#ff9316';
+    g.fillRect(u, v, 1.6 + (n % 2), 3.7 - 1.4 * age);
   }
-  g.globalAlpha = a;
-}
-export function grade(g, pad, width, height) {
-  let i = g.getImageData(pad, pad, width, height),
-    a = i.data;
-  for (let e = 0; e < a.length; e += 4) {
-    if (!a[e + 3]) continue;
-    let t = a[e] * 0.28 + a[e + 1] * 0.59 + a[e + 2] * 0.13,
-      n = Math.min(1, Math.max(0, (a[e + 1] - a[e + 2] - 5) / 39)),
-      r = Math.max(0, t - 146);
-    a[e] = 3 + t * (0.47 - 0.24 * n) + r * 0.52;
-    a[e + 1] = 7 + t * (0.69 + 0.24 * n) + r * 0.49;
-    a[e + 2] = 13 + t * (0.78 - 0.14 * n) + r * 0.22;
-  }
-  g.putImageData(i, pad, pad);
+  g.globalAlpha = alpha;
 }

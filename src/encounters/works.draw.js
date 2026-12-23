@@ -1,21 +1,22 @@
 // Clockwork platforms, articulated fox and owl rigs, timing indicators and the brass lift.
 import { beam } from '../render/spellfront.js';
-import {submitGate} from '../render/doorways.js';
+import { submitGate } from '../render/doorways.js';
 import { drawDelve } from '../render/delveArt.js';
 import { projectLandscape } from '../render/hills.js';
-import { ctx as g, cam, W, H } from '../render/canvas.js';
+import { ctx as g, inView } from '../render/canvas.js';
 import { oval as o, line as l } from '../render/horses.js';
 import { drawParty, drawCombat } from '../render/actors.js';
+import { openView } from '../render/effects.js';
 import { glow, shade, plaque } from '../render/landscape.js';
 import { works as w, hatch, lift, floors, switches } from '../world/works.js';
 import { state } from '../core/state.js';
+import { withKeys } from '../ui/bindings.js';
 const tau = 2 * Math.PI,
   brass = '#e7a551',
   light = '#ffdc89',
   ink = '#130f1d',
   teal = '#64f6ed',
   hot = '#ff6e28';
-const vis = (x, y, r = 80) => x + r > cam.x && y + r > cam.y && x - r < cam.x + W && y - r < cam.y + H;
 function ring(x, y, r, c, w = 2) {
   g.strokeStyle = c;
   g.lineWidth = w;
@@ -60,17 +61,16 @@ function portal(x, y) {
   g.restore();
 }
 export function foundryGate() {
- if(submitGate('gear',hatch))return;
-  if (vis(hatch.x, hatch.y, 160)) {
+  if (submitGate('gear', hatch)) return;
+  if (inView(hatch.x, hatch.y, 160)) {
     portal(hatch.x, hatch.y);
     plaque('CINDERCLOCK WORKS', hatch.x, hatch.y + 35, light);
   }
 }
 export { clockmaker } from '../render/vaultKeepers.js';
 export function worksScene() {
+  openView(g);
   drawDelve('mine', w);
-  g.save();
-  g.translate(-cam.x, -cam.y);
   portal(lift.x, lift.y);
   plaque('EXIT', lift.x, lift.y + 36, light);
   if (w.mode === 'levers' || w.power === 3)
@@ -81,7 +81,7 @@ export function worksScene() {
       ring(x, y, 28, lit ? teal : light, 2);
       l(brass, 7, [x, y], [x + (lit ? 16 : -16), y - 25]);
       o(x + (lit ? 16 : -16), y - 25, 10, 10, lit ? teal : hot);
-      plaque(lit ? 'ON' : 'E · PULL', x, y - 58, lit ? teal : light);
+      plaque(lit ? 'ON' : withKeys('E · PULL'), x, y - 58, lit ? teal : light);
     });
   if (w.mode === 'cleared') {
     portal(floors[1].x, floors[1].y);
@@ -102,12 +102,12 @@ export function worksScene() {
       if (h.safe) plaque('SAFE', 0, -42, teal);
     } else {
       g.rotate(h.angle);
-      beam('clock',-960,1920,h.r,f,h.age>=h.wait,1-Math.max(0,h.age-h.wait)/.31);
+      beam('clock', -960, 1920, h.r, f, h.age >= h.wait, 1 - Math.max(0, h.age - h.wait) / 0.31);
     }
     g.restore();
   }
   projectLandscape();
-  drawCombat(vis);
+  drawCombat(inView);
   drawParty();
   g.restore();
 }

@@ -17,6 +17,8 @@ export function routeSeconds(id, side) {
 export function prosperityLevel(side) {
   return Number(routeSeconds('isle', side) > 0) + Number(routeSeconds('weir', side) > 0);
 }
+// Is it worth guarding another convoy? Only when hardly anything is left of the last shipment.
+export const needsShipment = (id, side) => routeSeconds(id, side) <= 120;
 export function marketDiscount(side) {
   return (routeSeconds('isle', side) ? routes.isle.discount : 0) + (routeSeconds('weir', side) ? routes.weir.discount : 0);
 }

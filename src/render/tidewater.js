@@ -6,36 +6,56 @@ import { state } from '../core/state.js';
 import { hash2 } from '../core/math.js';
 import { coastline, isles } from '../world/relief.js';
 import { shoal } from '../world/continent.js';
-import { cam, W, H, liveCanvas } from './canvas.js';
+import { cam, W, H } from './canvas.js';
 import { dashes } from './dashes.js';
+import { scrolled } from './scrolled.js';
 
 const height = world.h,
   tau = Math.PI * 2;
-let current, water, edge, chunks;
+let current, water, edge, loops, chunks;
+// A closed line in pieces of twenty points, each with its box and ending where the next one begins.
+function cutUp(loop) {
+  const pieces = [];
+  for (let j = 0; j < loop.length; j += 20) {
+    const pts = loop.slice(j, j + 21);
+    if (j + 20 >= loop.length) pts.push(loop[0]);
+    const xs = pts.map((v) => v[0]),
+      ys = pts.map((v) => v[1]);
+    pieces.push({ pts, first: j, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) });
+  }
+  return pieces;
+}
+const REACH = 460; // of the waves and the surf, beyond the view
+const close = (q) => q.x1 > cam.x - REACH && q.x0 < cam.x + W + REACH && q.y1 > cam.y - REACH && q.y0 < cam.y + H + REACH;
+// The closed line as far as the view shows it: of a piece that is not close only the first point.
+function trace(path, pieces) {
+  pieces.forEach((q, i) => {
+    path[i ? 'lineTo' : 'moveTo'](...q.pts[0]);
+    if (close(q)) for (const p of q.pts) path.lineTo(...p);
+  });
+  path.closePath();
+}
 // Cache the full clip and small sections separately. Only nearby sections need waves.
 function prepare() {
   if (current === coastline[0]) return;
   current = coastline[0];
   edge = new Path2D();
-  chunks = [];
+  loops = coastline.map(cutUp);
+  chunks = loops.flat();
+  sea = null;
   for (const loop of coastline) {
     edge.moveTo(...loop[0]);
     for (const v of loop) edge.lineTo(...v);
     edge.closePath();
-    for (let j = 0; j < loop.length; j += 20) {
-      const pts = loop.slice(j, j + 21);
-      if (j + 20 >= loop.length) pts.push(loop[0]);
-      const xs = pts.map((v) => v[0]),
-        ys = pts.map((v) => v[1]);
-      const shore = pts.slice(0, -1).map(([x, y], i) => {
-        const k = i + j,
-          v = hash2(k, 34),
-          a = Math.atan2(shoal(x, y + 25) - shoal(x, y - 25), shoal(x + 25, y) - shoal(x - 25, y));
-        return { scene: k % 23 === 9, x, y, angle: a - Math.PI / 2, v, seed: hash2(k, 36) };
-      });
-      chunks.push({ pts, shore, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) });
-    }
   }
+  // What grows and lies on each beach, facing the water.
+  for (const q of chunks)
+    q.shore = q.pts.slice(0, -1).map(([x, y], i) => {
+      const k = i + q.first,
+        v = hash2(k, 34),
+        a = Math.atan2(shoal(x, y + 25) - shoal(x, y - 25), shoal(x + 25, y) - shoal(x - 25, y));
+      return { scene: k % 23 === 9, x, y, angle: a - Math.PI / 2, v, seed: hash2(k, 36) };
+    });
   water = new Path2D(edge);
   water.rect(-1200, -1200, width + 2400, height + 2400);
 }
@@ -48,7 +68,7 @@ function bands(g, path, layers) {
 }
 // The mainland beach would otherwise cut across the dry neck of the Claw.
 // Clip both coastlines to their exposed edges on the atlas and in the field.
-const dryNecks = new WeakMap();
+const necks = new WeakMap();
 function outsideClaw(g, local) {
   const claw = isles.find((o) => o.id === 'claw');
   if (
@@ -56,14 +76,15 @@ function outsideClaw(g, local) {
     (local && (claw.x1 + 360 < cam.x || claw.x0 - 360 > cam.x + W || claw.y1 + 360 < cam.y || claw.y0 - 360 > cam.y + H))
   )
     return;
-  let path = dryNecks.get(claw);
-  if (!path) {
-    path = new Path2D();
-    path.rect(-1500, -1500, width + 3000, height + 3000);
+  let pieces = necks.get(claw);
+  if (!pieces) necks.set(claw, (pieces = cutUp(claw.pts)));
+  const path = new Path2D();
+  path.rect(-1500, -1500, width + 3000, height + 3000);
+  if (local) trace(path, pieces);
+  else {
     path.moveTo(...claw.pts[0]);
     for (const p of claw.pts) path.lineTo(...p);
     path.closePath();
-    dryNecks.set(claw, path);
   }
   g.clip(path, 'evenodd');
 }
@@ -215,71 +236,33 @@ function breakers(g, near, t) {
 }
 // Keep only one padded patch of the static seabed and beach. The surf, fog and ships
 // still use the live clock. A slow pan or a fractional change of zoom can reuse this patch.
-// Walking on, the next patch takes over what the last one already shows and paints only the new strips along its edges:
-// painting all of it again every few steps along a coast was a long frame each time (in Firefox a tenth of a second).
-let shelf, spare;
+const shelf = scrolled();
+let density = 0; // pixels per unit that the kept patch was made for; it has fewer where it would grow too large
 function shoreBase(target) {
-  const density = Math.min(2, Math.max(1, Math.ceil(target.getTransform().a * 2) / 2));
+  const wanted = Math.min(2, Math.max(1, Math.ceil(target.getTransform().a * 2) / 2));
+  let patch = shelf.shown();
   if (
-    !shelf ||
-    shelf.loop !== current ||
-    cam.x < shelf.x ||
-    cam.y < shelf.y ||
-    cam.x + W > shelf.x + shelf.w ||
-    cam.y + H > shelf.y + shelf.h ||
-    density > shelf.density
+    !patch ||
+    patch.of !== current ||
+    cam.x < patch.x ||
+    cam.y < patch.y ||
+    cam.x + W > patch.x + patch.w ||
+    cam.y + H > patch.y + patch.h ||
+    wanted > density
   ) {
     const w = Math.ceil(W) + 514,
       h = Math.ceil(H) + 514;
     // One scale for both directions (see setZoom() in render/canvas.js): the patch shows a little more than w by h.
-    const scale = Math.min(density, Math.sqrt(3800000 / (w * h)));
-    const pw = Math.ceil(w * scale),
-      ph = Math.ceil(h * scale);
-    let x = Math.floor(cam.x) - 256,
-      y = Math.floor(cam.y) - 256;
-    // The last patch, if it has the same size and scale: moved by whole pixels, what it shows stays exactly as it is.
-    const old = shelf?.loop === current && shelf.scale === scale && shelf.bitmap.width === pw && shelf.bitmap.height === ph;
-    const dx = old ? Math.round((x - shelf.x) * scale) : pw,
-      dy = old ? Math.round((y - shelf.y) * scale) : ph;
-    if (!dx && !dy) shelf.density = density;
-    else {
-      const bitmap = spare || liveCanvas(1, 1),
-        g = bitmap.getContext('2d');
-      if (bitmap.width !== pw || bitmap.height !== ph) {
-        bitmap.width = pw;
-        bitmap.height = ph;
-      } else {
-        g.setTransform(1, 0, 0, 1, 0, 0);
-        g.clearRect(0, 0, pw, ph);
-      }
-      if (Math.abs(dx) < pw && Math.abs(dy) < ph) {
-        x = shelf.x + dx / scale;
-        y = shelf.y + dy / scale;
-        g.drawImage(shelf.bitmap, -dx, -dy);
-        // The new columns at full height, then the new rows beside them.
-        const left = dx < 0 ? -dx : 0,
-          right = dx > 0 ? pw - dx : pw;
-        if (dx) paintShelf(g, x, y, scale, dx > 0 ? right : 0, 0, Math.abs(dx), ph);
-        if (dy) paintShelf(g, x, y, scale, left, dy > 0 ? ph - dy : 0, right - left, Math.abs(dy));
-      } else paintShelf(g, x, y, scale, 0, 0, pw, ph);
-      spare = shelf?.bitmap;
-      shelf = { bitmap, x, y, w: pw / scale, h: ph / scale, scale, density, loop: current };
-    }
+    const scale = Math.min(wanted, Math.sqrt(3800000 / (w * h)));
+    patch = shelf.renew(Math.floor(cam.x) - 256, Math.floor(cam.y) - 256, w, h, scale, current, paintShelf);
+    density = wanted;
   }
-  backdrop(target, shelf, (g) => g.drawImage(shelf.bitmap, shelf.x, shelf.y, shelf.w, shelf.h));
+  backdrop(target, patch, (g) => g.drawImage(patch.canvas, patch.x, patch.y, patch.w, patch.h));
 }
-// Paints the pixels px, py, pw, ph of a patch whose corner is at x, y in the world, at s pixels a unit.
-function paintShelf(g, x, y, s, px, py, pw, ph) {
-  const left = x + px / s,
-    top = y + py / s,
-    right = left + pw / s,
-    bottom = top + ph / s;
-  g.save();
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  g.beginPath();
-  g.rect(px, py, pw, ph);
-  g.clip();
-  g.setTransform(s, 0, 0, s, -x * s, -y * s);
+// Paints a part of the patch (render/scrolled.js).
+function paintShelf(g, left, top, wide, high) {
+  const right = left + wide,
+    bottom = top + high;
   g.lineCap = g.lineJoin = 'round';
   g.fillStyle = '#112e48';
   const rim = new Path2D();
@@ -290,7 +273,7 @@ function paintShelf(g, x, y, s, px, py, pw, ph) {
   }
   g.fill(water, 'evenodd');
   beach(g, rim, near, left, top, right, bottom);
-  oceanColour(g, left, top, right - left, bottom - top);
+  oceanColour(left, top, right - left, bottom - top, g);
   g.clip(water, 'evenodd');
   g.globalAlpha = 0.19;
   bands(g, rim, [
@@ -302,35 +285,44 @@ function paintShelf(g, x, y, s, px, py, pw, ph) {
     [104, '#43adae'],
     [50, '#85d7be'],
   ]);
-  g.restore();
 }
-export function clipOcean(g) {
-  prepare();
-  g.clip(water, 'evenodd');
-}
+// The pieces of coast drawn last. When they change, so do the line along them and the outline of the water that is to be seen.
 let nearby = [],
-  rim; // the pieces of coast drawn last, as one path
+  rim,
+  sea = null;
+function lookAround() {
+  prepare();
+  const near = chunks.filter(close);
+  if (sea && near.length === nearby.length && near.every((q, i) => q === nearby[i])) return;
+  nearby = near;
+  rim = new Path2D();
+  for (const { pts } of near) for (const [i, [x, y]] of pts.entries()) i ? rim.lineTo(x, y) : rim.moveTo(x, y);
+  sea = new Path2D();
+  for (const pieces of loops) trace(sea, pieces);
+  sea.rect(-1200, -1200, width + 2400, height + 2400);
+}
+// whole: for the atlas, not only for what is in view.
+export function clipOcean(g, whole) {
+  if (whole) prepare();
+  else lookAround();
+  g.clip(whole ? water : sea, 'evenodd');
+}
 export function drawShore(g) {
   if (!coastline.length) return;
   const t = state.time;
-  prepare();
-  const near = chunks.filter((q) => q.x1 > cam.x - 460 && q.x0 < cam.x + W + 460 && q.y1 > cam.y - 460 && q.y0 < cam.y + H + 460);
+  lookAround();
+  const near = nearby;
   if (!near.length && shoal(cam.x + W * 0.5, cam.y + H * 0.5) > 0) return;
   g.save();
   outsideClaw(g, true);
   g.lineCap = g.lineJoin = 'round';
   g.fillStyle = '#112e48';
-  if (!rim || near.length !== nearby.length || near.some((q, i) => q !== nearby[i])) {
-    nearby = near;
-    rim = new Path2D();
-    for (const { pts } of near) for (const [i, [x, y]] of pts.entries()) i ? rim.lineTo(x, y) : rim.moveTo(x, y);
-  }
   if (near.length) {
     shoreBase(g);
-    g.clip(water, 'evenodd');
+    g.clip(sea, 'evenodd');
   } else {
     g.fillRect(cam.x - 30, cam.y - 30, W + 60, H + 60);
-    oceanColour(g);
+    oceanColour();
   }
   // The small waves of the open water, on a grid over the view: one path per opacity instead of a stroke each, and
   // none where the land lies (they were drawn there too and cut away by the water's outline).
@@ -361,18 +353,22 @@ export function drawShore(g) {
   // The broken line of foam that runs along the shore, as a path of its own (no setLineDash: render/dashes.js).
   const foam = new Path2D();
   for (const { pts } of near) dashes(pts, [57, 6, 35, 6, 12, 6, 19, 4], t * 13, foam);
+  // It comes in three swells at a time: one stroke as strong as the three over one another.
+  let through = 1;
   for (let j = 0; j < 3; j++) {
     const phase = (t * 0.19 + j / 3) % 1;
-    g.lineWidth = 4;
-    g.strokeStyle = '#deffff';
     g.globalAlpha = Math.sin(Math.PI * phase) * 0.29;
-    g.stroke(foam);
+    through *= 1 - g.globalAlpha;
     g.strokeStyle = '#e4fffc41';
     g.lineWidth = 26 + phase * 95;
     g.stroke(rim);
   }
+  g.globalAlpha = 1 - through;
+  g.lineWidth = 4;
+  g.strokeStyle = '#deffff';
+  g.stroke(foam);
   g.globalAlpha = 1;
-  maritime(g, near, t);
+  maritime(near, t);
   g.restore();
 }
 const stacks = {
@@ -415,7 +411,7 @@ const outcrops = new WeakMap();
 function outcrop(o) {
   let rock = outcrops.get(o);
   if (rock) return rock;
-  rock = { land: new Path2D(), ring: [...o.pts, o.pts[0]], flecks: [new Path2D(), new Path2D()] };
+  rock = { land: new Path2D(), flecks: [new Path2D(), new Path2D()] };
   for (const [x, y] of o.pts) rock.land.lineTo(x, y);
   rock.land.closePath();
   for (let k = 0; k < o.r * 0.47; k++) {
@@ -430,16 +426,13 @@ function outcrop(o) {
 }
 export function drawSkerry(g, o, map) {
   const [shadow, base, top, lite] = stacks[o.ground],
-    { land, ring, flecks } = outcrop(o);
+    { land, flecks } = outcrop(o);
   bands(g, land, [
     [310, '#205b6d'],
     [207, '#328791'],
     [122, '#94d6bd'],
   ]);
-  if (!map)
-    bands(g, dashes(ring, [14, 8, 4, 12], -state.time * 11), [
-      [129 + 13 * Math.sin(state.time * 1.3 + o.y), '#dcfff796'],
-    ]);
+  if (!map) bands(g, land, [[129 + 13 * Math.sin(state.time * 1.3 + o.y), '#dcfff796']]);
   g.translate(0, 26);
   g.fillStyle = shadow;
   g.fill(land);

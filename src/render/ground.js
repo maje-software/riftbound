@@ -1,31 +1,34 @@
-// Baked terrain, live scenery and blood world. Refine the preview without blocking character selection.
+// The ground of the mainland: painted by workers while the world is built, with roads, rivers, grass and shadows baked in; and
+// the blood world that replaces it while the Blood God is awake.
 import TerrainWorker from './terrain.worker.js?worker&inline';
 import { paintTerrain, paintCorruption } from './terrain.js';
 import { groundCover } from './landscape.js';
-import { GROW, NORTH_EXPANSION, OVERWORLD_WIDTH, far, terrainStep as targetStep, world } from '../core/constants.js';
-import { terrainSmooth } from '../core/math.js';
+import { GROW, NORTH_EXPANSION, OVERWORLD_WIDTH, far, terrainStep, world } from '../core/constants.js';
+import { clamp, terrainSmooth } from '../core/math.js';
 import { terrainSeed } from '../core/seed.js';
 import { state } from '../core/state.js';
 import { blood, worldBloodAmount } from '../encounters/blood.js';
-import { H, W, cam, canvas, ctx, liveCanvas, stillCanvas } from './canvas.js';
+import { H, W, cam, canvas, ctx, stillCanvas } from './canvas.js';
 import { paintRivers, paintRoadMask, paintRoadStones } from './rivers.js';
+import { scrolled } from './scrolled.js';
+import { drawBanks } from './terraceArt.js';
 import { shadowSprite } from './trees.js';
 import { obstacles, plainsPlants, trees } from '../world/map.js';
-export let terrainStep = Math.max(48, targetStep);
-let bloodStep = terrainStep;
 
-// The older name of stillCanvas(), which many files import from here.
-export function terrainCanvas(w, h) {
-  return stillCanvas(w, h);
-}
-function roadMask(terrainStep) {
-  const tw = Math.ceil(OVERWORLD_WIDTH / terrainStep),
-    th = Math.ceil(world.h / terrainStep),
-    mask = terrainCanvas(tw, th),
+// Units of the world per pixel of a ground that this thread can paint itself in about a second. The real one is nine times as
+// fine and comes from the workers; the tests ask for a coarser one from the start (__fastGround) and need none.
+const COARSE = 48,
+  quick = terrainStep >= COARSE;
+export let mainland = null; // { canvas, step }: the finished ground and how many units one of its pixels is wide
+
+function roadMask(step) {
+  const tw = Math.ceil(OVERWORLD_WIDTH / step),
+    th = Math.ceil(world.h / step),
+    mask = stillCanvas(tw, th),
     mc = mask.getContext('2d');
   // Feathered roads baked into the same texture; no outlined bands or dash marks.
   mc.save();
-  mc.scale(1 / terrainStep, 1 / terrainStep);
+  mc.scale(1 / step, 1 / step);
   mc.scale(GROW, GROW);
   mc.translate(1500, NORTH_EXPANSION);
   mc.lineCap = 'round';
@@ -57,73 +60,71 @@ function roadMask(terrainStep) {
     }
   mc.restore();
   mc.save();
-  mc.scale(1 / terrainStep, 1 / terrainStep);
+  mc.scale(1 / step, 1 / step);
   paintRoadMask(mc);
   mc.restore();
   const pixels = mc.getImageData(0, 0, tw, th).data;
   mask.width = mask.height = 1;
-  return { width: tw, height: th, step: terrainStep, seed: terrainSeed, pixels, blood: false };
+  return { width: tw, height: th, step, seed: terrainSeed, pixels, blood: false };
 }
 function texture({ width, height, pixels }) {
-  const c = terrainCanvas(width, height);
+  const c = stillCanvas(width, height);
   c.getContext('2d').putImageData(new ImageData(pixels, width, height), 0, 0);
   return c;
 }
-export let groundTextures;
-// The ground under the view (terrain, brush, banks) is painted once into a cache a little larger than the screen, at the
-// screen's resolution, and each frame copies its part of it: one image copy instead of a texture and every patch of brush. It
-// is painted again when the view nears its edge, the zoom or resolution changes, or a finer texture arrives. The blood world
-// has a cache of its own, which is laid over the first while it fades.
-const MARGIN = 320; // world units of ground painted beyond each edge of the view
-const caches = { land: null, blood: null }; // { canvas, g, x, y, w, h, s, tex }
-function paintCache(name, tex, step, x, y, w, h, s) {
-  const cx = Math.max(0, x - MARGIN),
-    cy = Math.max(0, y - MARGIN),
-    cw = Math.min(OVERWORLD_WIDTH, x + w + MARGIN) - cx,
-    ch = Math.min(world.h, y + h + MARGIN) - cy,
-    pw = Math.ceil(cw * s),
-    ph = Math.ceil(ch * s),
-    cache = (caches[name] ??= { canvas: liveCanvas(1, 1, { alpha: false }) });
-  const c = cache.canvas;
-  if (c.width !== pw || c.height !== ph) {
-    c.width = pw;
-    c.height = ph;
-    cache.g = c.getContext('2d', { alpha: false });
-  }
-  const g = (cache.g ??= c.getContext('2d', { alpha: false }));
-  g.setTransform(s, 0, 0, s, -cx * s, -cy * s);
+
+// ---- Drawing it ----------------------------------------------------------------------------------------------------------
+// The ground under the view (texture, brush, banks) is kept as a picture a little larger than the screen, at the screen's
+// resolution, and each frame copies its part of it: one copy instead of a texture, every patch of brush and every bank.
+const MARGIN = 320, // units of the world beyond each edge of the view
+  EDGE = 24; // the view itself reaches this far beyond the screen, for a shaking camera
+const land = scrolled({ alpha: false }),
+  ashen = scrolled({ alpha: false }); // the blood world, laid over the first while it comes and goes
+let lastScale = 0;
+function paintPart(g, { canvas: tex, step }, x, y, w, h) {
+  // Two pixels of the texture more on every side, which the clip cuts off: at its edge a picture is not blended with what
+  // lies beyond, and the strips would show.
+  const x0 = Math.max(0, x - 2 * step),
+    y0 = Math.max(0, y - 2 * step),
+    across = Math.min(OVERWORLD_WIDTH, x + w + 2 * step) - x0,
+    down = Math.min(world.h, y + h + 2 * step) - y0;
   g.imageSmoothingEnabled = true;
   g.imageSmoothingQuality = 'low';
-  g.drawImage(tex, cx / step, cy / step, cw / step, ch / step, cx, cy, cw, ch);
-  groundCover(cx, cy, cw, ch, g);
-  return Object.assign(cache, { x: cx, y: cy, w: cw, h: ch, s, tex });
+  g.drawImage(tex, x0 / step, y0 / step, across / step, down / step, x0, y0, across, down);
+  groundCover(x, y, w, h, g);
+  drawBanks(g, x, y, w, h);
 }
-function layGround(name, tex, step, x, y, w, h) {
+function lay(picture, sheet, x, y, w, h) {
   const s = canvas.width / W;
-  let c = caches[name];
-  if (!c?.g || c.s !== s || c.tex !== tex || x < c.x || y < c.y || x + w > c.x + c.w || y + h > c.y + c.h)
-    c = paintCache(name, tex, step, x, y, w, h, s);
-  ctx.drawImage(c.canvas, (x - c.x) * s, (y - c.y) * s, w * s, h * s, x, y, w, h);
+  let c = picture.shown();
+  const covers = c?.of === sheet && x >= c.x && y >= c.y && x + w <= c.x + c.w && y + h <= c.y + c.h;
+  // While the zoom moves, the picture is drawn larger or smaller; it is painted again when the zoom has come to rest.
+  if (!covers || (c.scale !== s && s === lastScale)) {
+    const across = Math.min(OVERWORLD_WIDTH, W + 2 * (EDGE + MARGIN)),
+      down = Math.min(world.h, H + 2 * (EDGE + MARGIN)),
+      left = clamp(x - MARGIN, 0, OVERWORLD_WIDTH - across),
+      top = clamp(y - MARGIN, 0, world.h - down);
+    c = picture.renew(left, top, across, down, s, sheet, (g, ...part) => paintPart(g, sheet, ...part));
+  }
+  const k = c.scale;
+  ctx.drawImage(c.canvas, (x - c.x) * k, (y - c.y) * k, w * k, h * k, x, y, w, h);
 }
 export function drawContinuousGround() {
-  const x = Math.max(0, cam.x - 24),
-    y = Math.max(0, cam.y - 24),
-    w = Math.min(OVERWORLD_WIDTH, cam.x + W + 24) - x,
-    h = Math.min(world.h, cam.y + H + 24) - y;
+  const x = Math.max(0, cam.x - EDGE),
+    y = Math.max(0, cam.y - EDGE),
+    w = Math.min(OVERWORLD_WIDTH, cam.x + W + EDGE) - x,
+    h = Math.min(world.h, cam.y + H + EDGE) - y;
   if (w <= 0 || h <= 0) return;
-  const corruption = worldBloodAmount();
-  // A second, corrupted texture is needed only for the Blood God encounter.
-  if (refineBlood && terrainStep === targetStep && (blood.state === 'summoning' || corruption > 0)) {
-    refineBlood = false;
-    setTimeout(() => refine(true), 0);
-  }
-  if (corruption < 1) layGround('land', groundTextures[0], terrainStep, x, y, w, h);
-  if (corruption > 0) {
+  const corruption = worldBloodAmount(),
+    ash = corruption * bloodWorld(corruption);
+  if (ash < 1) lay(land, mainland, x, y, w, h);
+  if (ash > 0) {
     ctx.save();
-    ctx.globalAlpha = corruption;
-    layGround('blood', bloodWorldTexture, bloodStep, x, y, w, h);
+    ctx.globalAlpha = ash;
+    lay(ashen, red, x, y, w, h);
     ctx.restore();
-  } else caches.blood = null;
+  }
+  lastScale = canvas.width / W;
   if (corruption < 1) {
     ctx.fillStyle = `rgba(78,85,148,${(1 - corruption) * (0.025 + 0.035 * (0.5 + 0.5 * Math.sin(state.time * 0.19)))})`;
     ctx.fillRect(x, y, w, h);
@@ -133,10 +134,39 @@ export function drawContinuousGround() {
     ctx.fillRect(x, y, w, h);
   }
 }
-function bakeGroundDetails() {
-  const ctx = groundTextures[0].getContext('2d');
+// The blood world is painted when the god is called, which takes six seconds, and let go when the last of it has faded: most
+// games never see it. Returns how much of it there is to show, from 0 to 1: whoever joins in the middle of the fight sees
+// the land turn a few seconds later.
+let red = null; // { canvas, step, since }; without a canvas while a worker paints it
+function bloodWorld(corruption) {
+  if (!corruption && blood.state !== 'summoning') {
+    if (red) ashen.drop();
+    red = null;
+    return 0;
+  }
+  if (!red) {
+    const { canvas: ground, step } = mainland,
+      { width, height } = ground,
+      pixels = ground.getContext('2d').getImageData(0, 0, width, height).data,
+      mask = { width, height, step, seed: terrainSeed, blood: true, pixels },
+      turned = (red = { canvas: null, step, since: 0 });
+    const show = () => {
+      turned.canvas = texture(mask);
+      turned.since = performance.now();
+    };
+    if (step >= COARSE) {
+      paintCorruption(mask);
+      show();
+    } else inWorkers(mask, 1, show, () => {}); // failing that, the land keeps its colours under the red light
+  }
+  return red.canvas ? clamp((performance.now() - red.since) / 1500, 0, 1) : 0;
+}
+
+// ---- Making it -----------------------------------------------------------------------------------------------------------
+function bakeDetails(ground, step) {
+  const ctx = ground.getContext('2d');
   ctx.save();
-  ctx.scale(1 / terrainStep, 1 / terrainStep);
+  ctx.scale(1 / step, 1 / step);
   ctx.save();
   ctx.translate(0, NORTH_EXPANSION);
   const smoothBlend = terrainSmooth;
@@ -220,89 +250,73 @@ function bakeGroundDetails() {
 
   ctx.restore();
 }
-let bloodWorldTexture;
-function bloodSource() {
-  const c = groundTextures[0],
-    { width, height } = c;
-  return {
-    width,
-    height,
-    step: terrainStep,
-    seed: terrainSeed,
-    blood: true,
-    pixels: c.getContext('2d').getImageData(0, 0, width, height).data,
-  };
-}
-let refineBlood = false;
-// The loading screen stays until the fine ground is there (or, where it cannot be painted, a quarter of a minute at most):
-// begun behind the title screen, it still arrived seconds after a quick start, and the ground snapped from coarse to fine.
-let arrived = null,
-  fine = Promise.resolve();
-export function groundReady() {
-  return Promise.race([fine, new Promise((resolve) => setTimeout(resolve, 15000))]);
-}
-// The fine ground is painted by several workers, a band of rows each: one alone took some ten seconds, and whoever
-// started to play before that saw the coarse ground first and then the fine one snap in. The Blood God's needs one.
-function refine(corrupt) {
-  // Keep the preview in constrained browsers without blob workers, including offline file viewers.
-  const workers = [];
-  const stop = () => {
-    workers.forEach((w) => w.terminate());
-    arrived?.();
+// Paints the picture `mask` in `count` workers, a band of rows each, and calls done(mask) or, without workers, failed().
+function inWorkers(mask, count, done, failed) {
+  const { width, height } = mask,
+    rows = Math.ceil(height / count),
+    workers = [];
+  let left = 0;
+  const giveUp = () => {
+    for (const w of workers) w.terminate();
+    if (left >= 0) failed();
+    left = -1;
   };
   try {
-    const mask = corrupt ? bloodSource() : roadMask(targetStep),
-      { width, height } = mask,
-      count = corrupt ? 1 : Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 2) - 2)),
-      rows = Math.ceil(height / count);
-    let left = count;
-    for (let k = 0; k < count; k++) {
-      const row = k * rows,
-        tall = Math.min(rows, height - row);
-      if (tall <= 0) {
-        left--;
-        continue;
-      }
-      const worker = new TerrainWorker(),
-        pixels = count === 1 ? mask.pixels : mask.pixels.slice(row * width * 4, (row + tall) * width * 4);
+    for (let row = 0; row < height; row += rows) {
+      const tall = Math.min(rows, height - row),
+        pixels = count === 1 ? mask.pixels : mask.pixels.slice(row * width * 4, (row + tall) * width * 4),
+        worker = new TerrainWorker();
       workers.push(worker);
-      worker.onerror = stop;
+      left++;
+      worker.onerror = giveUp;
       worker.onmessage = ({ data }) => {
         worker.terminate();
         if (count > 1) mask.pixels.set(data.pixels, row * width * 4);
         else mask.pixels = data.pixels;
-        if (--left) return;
-        if (corrupt) {
-          bloodWorldTexture = texture(mask);
-          bloodStep = mask.step;
-          return;
-        }
-        groundTextures[0] = texture(mask);
-        terrainStep = mask.step;
-        bakeGroundDetails();
-        arrived?.();
+        if (!--left) done(mask);
       };
       worker.postMessage({ ...mask, height: tall, row, pixels }, [pixels.buffer]);
     }
   } catch {
-    stop();
+    giveUp(); // a browser without workers from a blob, such as a viewer for files on a disk
   }
+}
+// The texture waits for the trees and rocks whose shadows are baked into it, or they for the texture.
+let bare = null,
+  grown = false,
+  arrived;
+const ready = new Promise((resolve) => (arrived = resolve));
+function settle() {
+  if (!bare || !grown) return;
+  const { step } = bare,
+    ground = texture(bare);
+  bare = null;
+  bakeDetails(ground, step);
+  mainland = { canvas: ground, step };
+  arrived();
+}
+function paintHere(step) {
+  bare = roadMask(step);
+  paintTerrain(bare);
+  settle();
 }
 export function setupGround() {
-  const mask = roadMask(terrainStep);
-  paintTerrain(mask);
-  groundTextures = [texture(mask)];
+  if (quick) return paintHere(terrainStep);
+  // One worker alone took some ten seconds.
+  const count = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 2) - 2));
+  const done = (mask) => {
+    bare = mask;
+    settle();
+  };
+  inWorkers(roadMask(terrainStep), count, done, () => paintHere(COARSE));
 }
 export function setupGroundDetails() {
-  bakeGroundDetails();
-  const red = bloodSource();
-  paintCorruption(red);
-  bloodWorldTexture = texture(red);
-  refineBlood = terrainStep !== targetStep && typeof Worker !== 'undefined';
-  // The fine ground is painted from startup on, behind the title screen: begun at the first step in the field, it
-  // arrived a quarter of a minute into play, where swapping it in was a freeze and a ground that changed colour.
-  if (refineBlood) {
-    fine = new Promise((resolve) => (arrived = resolve));
-    setTimeout(() => refine(false), 0);
-  }
+  grown = true;
+  settle();
+}
+// The loading screen stays until the ground is there. After a quarter of a minute the game begins on a coarse one, and the
+// real one takes its place when it comes.
+export async function groundReady() {
+  await Promise.race([ready, new Promise((resolve) => setTimeout(resolve, 15000))]);
+  if (!mainland) paintHere(COARSE);
 }

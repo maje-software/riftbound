@@ -8,11 +8,12 @@ import { curve, dashes } from './dashes.js';
 import { linear, orb } from './gradients.js';
 import { viewCache } from './viewCache.js';
 import { tint, plane, stroke, box, spot, pebble, grass, gem, heather, pave, star, chevron, bluff } from './travertine.js';
+import { shelf } from './pictures.js';
 
 const { PI, sin, cos } = Math;
 const seen = (x, y, w, h, pad = 160) => x + w + pad > cam.x && y + h + pad > cam.y && x - pad < cam.x + W && y - pad < cam.y + H;
 const visible = () => seen(causeway.x, 38400, 3700, 3160, 300);
-const sheets = new Map();
+const sheets = shelf();
 const solids = [...surfaces, ...walls],
   deck = surfaces.find((s) => isDeck(s.id)),
   beach = [...shore, shore[0]];
@@ -37,19 +38,16 @@ const ROAD = [
     [68545, 40030],
   ],
 ];
-function bake(key, w, h, painter, pad = 0) {
-  let canvas = sheets.get(key);
-  if (!canvas) {
-    canvas = stillCanvas(Math.ceil(w + pad * 2), Math.ceil(h + pad * 2));
-    const g = canvas.getContext('2d');
+const bake = (key, w, h, painter, pad = 0) =>
+  sheets.keep(key, () => {
+    const canvas = stillCanvas(Math.ceil(w + pad * 2), Math.ceil(h + pad * 2)),
+      g = canvas.getContext('2d');
     g.translate(pad, pad);
     g.lineJoin = g.lineCap = 'round';
     painter(g);
     if (key.id || key === 'rail') canvas.dataset.relief = key.id || key;
-    sheets.set(key, canvas);
-  }
-  return canvas;
-}
+    return canvas;
+  });
 function surf(g, path, size, color) {
   g.strokeStyle = color;
   g.lineWidth = size;

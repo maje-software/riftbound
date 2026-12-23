@@ -2,17 +2,20 @@
 // then strike hard. Also: their rewards, and how the guards of a city fight soldiers.
 import { safeStride } from '../encounters/muster.js';
 import { auraPulses, clearPulses, tickPulses } from './auras.js';
-import { canReach, groundPoint, spaceDistance } from '../combat/altitude.js';
+import { canReach, groundPoint, sees, spaceDistance } from '../combat/altitude.js';
 import { enemyShot } from '../combat/hazards.js';
 import { shape, clearShapes, shapes, tickShapes } from '../combat/shapes.js';
 import { pocketAt } from '../core/constants.js';
-import { burst, gameSfx, toast } from '../core/events.js';
+import { announce, burst, gameSfx } from '../core/events.js';
+import { eidOf } from '../core/ids.js';
 import { clamp } from '../core/math.js';
 import { alivePlayers, forEachParticipant, partyScale } from '../core/party.js';
 import { simRng } from '../core/seed.js';
 import { asPlayer, enemyShots, player, state } from '../core/state.js';
-import { soldierFell } from '../encounters/war.js';
+import { ahead, watchPlayers } from '../encounters/predict.js';
+import { soldierFell, soldiers } from '../encounters/war.js';
 import { approach, steerMob } from './mobs.js';
+import { awake } from './rest.js';
 import { ROSTER } from './roster.js';
 import { grantCurrency } from '../items/loot.js';
 import { eliteDrops } from '../items/trophies.js';
@@ -24,6 +27,7 @@ import { setSupport } from '../world/elevation.js';
 import { tryMove } from '../world/collision.js';
 import { layerOf } from '../world/layers.js';
 import { enemies } from '../world/map.js';
+import { classOf } from '../player/origins.js';
 
 export const LEVEL_CAP = 75;
 // Health for a foe that should last `seconds` against one player of this level (and longer for a party).
@@ -55,17 +59,33 @@ export function makeElite(type, x, y, extra = {}) {
     ...{ kind: 'elite', type, x, y, homeX: x, homeY: y, hp, max: hp, r: d.r, speed: d.speed },
     ...{ hit: 0, slow: 0, face: 0, act: '', cool: 1, seed: simRng() * 6.28, turn: 0, ready: false },
     ai: { state: 'idle' },
-    wild: !extra.quest, // stays when the party is wiped out
+    survivesWipe: !extra.quest,
     ...extra,
   };
 }
-// Only the host knows: who it fights and what it is about to do.
+// Only the host knows: who it fights, who stands in its way and what it is about to do.
 const minds = new WeakMap();
 const mindOf = (e) => {
   let m = minds.get(e);
-  if (!m) minds.set(e, (m = { think: simRng() * 0.4, slot: null, foe: null, left: 0, go: null, step: 0 }));
+  if (!m) minds.set(e, (m = { think: simRng() * 0.4, slot: null, foe: null, near: [], left: 0, go: null, step: 0 }));
   return m;
 };
+// Those who are winding up for a blow. The stunned miss their turn (core/update.js), so whoever is stunned now loses the blow
+// here: what it had already drawn on the ground vanishes before it strikes.
+const winding = new Set();
+function dropBlows() {
+  for (const e of winding) {
+    const m = mindOf(e);
+    if (e.hp > 0 && m.left > 0 && !(e.stun > 0)) continue;
+    winding.delete(e);
+    if (!(e.hp > 0 && m.left > 0)) continue;
+    clearShapes((s) => s.owner === eidOf(e) && s.age < s.delay);
+    m.left = 0;
+    m.go = null;
+    e.act = '';
+    e.rooted = 0;
+  }
+}
 
 // ---- Moves ------------------------------------------------------------------------------------------------------
 // reach: from how close. wait: seconds of warning during which it stands still. go(e, at): puts the shapes down; a
@@ -75,7 +95,7 @@ const blow = (e, o) =>
     ...groundPoint(o.x ?? e.x, o.y ?? e.y, e),
     share: ROSTER[e.type].share,
     color: colorOf(e),
-    owner: e.eid ?? 0,
+    owner: eidOf(e),
     school: SCHOOLS[ROSTER[e.type].style] || 'void',
     label: ROSTER[e.type].name + ' · ' + (e.act || o.kind),
     ...o,
@@ -220,10 +240,11 @@ export const MOVES = {
     reach: 520,
     wait: 0.9,
     go(e, t) {
-      const spin = simRng() < 0.5 ? 1 : -1;
+      const spin = simRng() < 0.5 ? 1 : -1,
+        time = { delay: 0.9, lasts: 2.6 };
       for (const k of [0, 1])
-        blow(e, { kind: 'beam', a: t.a - spin * 0.9 + k * 3.14, spin: spin * 0.95, len: 560, half: 20, delay: 0.9, lasts: 2.6 });
-      e.rooted = 2.6;
+        blow(e, { kind: 'beam', a: t.a - spin * 0.9 + k * 3.14, spin: spin * 0.95, len: 560, half: 20, ...time });
+      e.rooted = time.delay + time.lasts; // it stands still until both have burnt out
     },
   },
   volley: {
@@ -267,11 +288,15 @@ function findFoe(e, m) {
     far = (o) => spaceDistance(e, o),
     sight = m.slot ? d.leash : d.sight * (e.hit > 0 ? 3 : 1);
   m.slot = m.foe = null;
+  // Whoever might get in its way before the next look round.
+  m.near.length = 0;
+  for (const o of awake())
+    if (o.kind === 'elite' && o !== e && o.hp > 0 && Math.abs(o.x - e.x) < 240 && Math.abs(o.y - e.y) < 240) m.near.push(o);
   let best = sight;
   if (!e.friend)
     for (const s of alivePlayers()) {
       const hidden = s.avatar.stealthUntil > state.time ? 2.4 : 1,
-        q = far(s.avatar) * hidden * (s.avatar.classId === 'warrior' ? 0.85 : 1);
+        q = far(s.avatar) * hidden * (classOf(s.avatar).duty === 'front' ? 0.85 : 1);
       if (q < best && reachable(s, e)) {
         best = q;
         m.slot = s;
@@ -279,12 +304,14 @@ function findFoe(e, m) {
     }
   if (m.slot || !e.side) return;
   best = 300;
-  for (const o of enemies)
-    if (o.kind === 'soldier' && o.side !== e.side && o.hp > 0 && far(o) < best) {
+  for (const o of soldiers())
+    if (o.side !== e.side && o.hp > 0 && far(o) < best) {
       best = far(o);
       m.foe = o;
     }
 }
+// By road, bridge and pass in the open world, straight in a room.
+const wayOf = (e, to) => (layerOf(e.y) === 'ground' && !pocketAt(e.x, e.y) ? approach(e, to) : to);
 // Wakes its companions when somebody attacks.
 // A blow, or a companion's call, puts it in combat before it gets here: only `ready` tells that it has been measured.
 function engage(e, m) {
@@ -313,20 +340,25 @@ function walk(e, x, y, speed, dt) {
   if (d < 5) return d;
   const step = Math.min(d, speed * (e.slow > 0 ? 0.6 : 1) * dt);
   e.face = Math.atan2(y - e.y, x - e.x);
-  if(e.side){
-    for(const turn of TURNS){
-      const a=e.face+turn,u=e.x+step*Math.cos(a),v=e.y+step*Math.sin(a);
-      if(safeStride(e,u,v)&&!tryMove(e,u,v))return d;
+  if (e.side) {
+    for (const turn of TURNS) {
+      const a = e.face + turn,
+        u = e.x + step * Math.cos(a),
+        v = e.y + step * Math.sin(a);
+      if (safeStride(e, u, v) && !tryMove(e, u, v)) return d;
     }
     return d;
   }
   steerMob(e, ((x - e.x) / d) * step, ((y - e.y) / d) * step);
   return d;
 }
+// How long the quick blow of a short weapon takes, from the start of the swing to its contact.
+export const JAB = 0.23;
 function strikeSoldier(e, foe) {
   e.cool = 1.5;
   e.act = 'cleave';
   mindOf(e).left = 0.3;
+  e.strikeAt = state.time + 0.3;
   foe.hp -= 110;
   foe.hit = 0.16;
   if (foe.hp > 0) return;
@@ -335,8 +367,8 @@ function strikeSoldier(e, foe) {
 }
 // Elites don't stand inside each other.
 function keepApart(e, dt) {
-  for (const o of enemies) {
-    if (o.kind !== 'elite' || o === e || o.hp <= 0) continue;
+  for (const o of mindOf(e).near) {
+    if (o.hp <= 0) continue;
     const dx = e.x - o.x,
       dy = e.y - o.y,
       near = (e.r + o.r) * 1.15;
@@ -351,10 +383,8 @@ function keepApart(e, dt) {
 export function updateElite(e, dt) {
   const d = ROSTER[e.type],
     m = mindOf(e);
-  e.hit = Math.max(0, e.hit - dt);
-  e.slow = Math.max(0, e.slow - dt);
-  e.cool -= dt;
-  if (e.rooted > 0) e.rooted -= dt;
+  e.cool = Math.max(0, e.cool - dt);
+  if (e.rooted > 0) e.rooted = Math.max(0, e.rooted - dt);
   if ((m.think -= dt) <= 0) {
     m.think = 0.3;
     findFoe(e, m);
@@ -371,6 +401,7 @@ export function updateElite(e, dt) {
   if (m.left > 0) {
     m.left -= dt;
     if (m.left > 0) return;
+    winding.delete(e);
     e.act = '';
     m.go?.();
     m.go = null;
@@ -382,7 +413,8 @@ export function updateElite(e, dt) {
   if (!foe || away > d.leash || (e.ai.state === 'return' && away > 60)) {
     if (e.ai.state !== 'idle' && away > 40) {
       e.ai.state = 'return';
-      walk(e, e.homeX, e.homeY, d.speed * 1.5, dt);
+      const goal = wayOf(e, { x: e.homeX, y: e.homeY });
+      walk(e, goal.x, goal.y, d.speed * 1.5, dt);
       e.hp = Math.min(e.max, e.hp + e.max * 0.12 * dt);
       return;
     }
@@ -402,29 +434,33 @@ export function updateElite(e, dt) {
   keepApart(e, dt);
   const at = { x: foe.x, y: foe.y, d: spaceDistance(e, foe), a: Math.atan2(foe.y - e.y, foe.x - e.x) };
   if (foe === m.foe) {
-    if (at.d > e.r + 40 || !canReach(e, foe, 'melee')) walk(e, foe.x, foe.y, d.speed, dt);
+    if (at.d > e.r + 40 || !sees(e, foe, 'melee')) walk(e, foe.x, foe.y, d.speed, dt);
     else if (e.cool <= 0) strikeSoldier(e, foe);
     return;
   }
   engage(e, m);
   // Short weapon checks have their own cadence between specials. Lock the victim,
   // then recheck reach and evasion at contact so a retreat or jump can dodge.
-  const melee=d.look==='knight'||d.look==='beast'||d.look==='rider'||d.look==='golem';
-  if(melee && at.d<=e.r+foe.r+26 && canReach(e,foe,'melee') && !(m.nextJab>state.time)){
-    const slot=m.slot;
-    e.face=at.a;e.act='jab';m.left=.23;
-    e.jabUntil=state.time+.23;m.nextJab=state.time+1.18;
-    m.go=()=>{
-      if(!slot||slot.sim.dead||e.friend||!reachable(slot,e)||spaceDistance(e,foe)>e.r+foe.r+31||!canReach(e,foe,'melee'))return;
-      asPlayer(slot,()=>{
-        if(player.inv>0)return;
-        hurtPlayer(Math.max(3,Math.round(d.share*.38*player.max)),.4,5,d.name+' · strike',false);
-        burst(player.x,player.y-12,colorOf(e),4);
+  if (d.melee && at.d <= e.r + foe.r + 26 && canReach(e, foe, 'melee') && !(m.nextJab > state.time)) {
+    const slot = m.slot;
+    e.face = at.a;
+    e.act = 'jab';
+    m.left = JAB;
+    e.strikeAt = e.jabUntil = state.time + JAB;
+    m.nextJab = state.time + 1.18;
+    m.go = () => {
+      if (!slot || slot.sim.dead || e.friend || !reachable(slot, e)) return;
+      if (spaceDistance(e, foe) > e.r + foe.r + 31 || !canReach(e, foe, 'melee')) return;
+      asPlayer(slot, () => {
+        if (player.inv > 0) return;
+        hurtPlayer(Math.max(3, Math.round(d.share * 0.38 * player.max)), 0.4, 5, d.name + ' · strike', false);
+        burst(player.x, player.y - 12, colorOf(e), 4);
       });
     };
+    winding.add(e);
     return;
   }
-  if (e.cool <= 0 && canReach(e, foe)) {
+  if (e.cool <= 0 && sees(e, foe)) {
     for (let k = 0; k < d.moves.length; k++) {
       const name = d.moves[(e.turn + k) % d.moves.length],
         move = MOVES[name];
@@ -432,26 +468,28 @@ export function updateElite(e, dt) {
       e.turn += k + 1;
       e.act = name;
       e.face = at.a;
-      // Aims a little ahead of whoever runs.
-      const lead = foe.walkBlend > 0.4 ? 70 : 0;
-      at.lx = at.x + Math.cos(foe.face) * lead;
-      at.ly = at.y + Math.sin(foe.face) * lead;
+      // Aims a little ahead of whoever runs, wherever they look.
+      const lead = ahead(foe, 0.32);
+      at.lx = lead.x;
+      at.ly = lead.y;
       const result = move.go(e, at);
       m.go = typeof result === 'function' ? result : null;
       m.left = move.wait;
+      e.strikeAt = state.time + move.wait;
+      winding.add(e);
       e.cool = move.wait + d.every * (e.hp < e.max * 0.35 ? 0.7 : 1);
       return;
     }
   }
-  const goal = layerOf(e.y) === 'ground' && !pocketAt(e.x, e.y) ? approach(e, foe) : foe;
+  const goal = wayOf(e, foe);
   if (goal !== foe || at.d > e.r + 34) walk(e, goal.x, goal.y, d.speed, dt);
   else e.face = at.a;
-  if (!melee && m.slot && at.d < e.r + foe.r + 6 && canReach(e, foe, 'melee'))
+  if (!d.melee && m.slot && at.d < e.r + foe.r + 6 && canReach(e, foe, 'melee'))
     asPlayer(m.slot, () => player.inv <= 0 && hurtPlayer(d.share * 0.5 * player.max, 0.65, 7, d.name));
 }
-export function killElite(e) {
+function killElite(e) {
   const d = ROSTER[e.type];
-  clearShapes((s) => s.owner && s.owner === e.eid);
+  clearShapes((s) => s.owner === eidOf(e));
   burst(e.x, e.y, colorOf(e), 30);
   gameSfx('kill');
   forEachParticipant(e, () => {
@@ -459,7 +497,7 @@ export function killElite(e) {
     grantCurrency('coin', d.coin);
     eliteDrops(e, d);
   });
-  if (d.xp >= 30) toast(d.name.toUpperCase() + ' HAS FALLEN');
+  if (d.xp >= 30) announce(d.name.toUpperCase() + ' HAS FALLEN');
   e.onDeath?.();
 }
 
@@ -469,6 +507,7 @@ export const eliteFight = {
   reset() {
     clearShapes();
     clearPulses(enemies);
+    winding.clear();
     for (const e of enemies)
       if (e.kind === 'elite' && e.hp > 0) {
         e.x = e.homeX;
@@ -481,11 +520,18 @@ export const eliteFight = {
         minds.delete(e);
       }
   },
-  update: tickShapes,
+  update(dt) {
+    watchPlayers(dt);
+    dropBlows();
+    tickShapes(dt);
+  },
   owns: (e) => e.kind === 'elite',
   updateMob: updateElite,
   kill: killElite,
-  hazards: () => [['Z', shapes], ['aura', auraPulses]],
+  hazards: () => [
+    ['Z', shapes],
+    ['aura', auraPulses],
+  ],
   guestTick(dt) {
     tickShapes(dt);
     tickPulses();

@@ -172,7 +172,7 @@ export const DAWN = [
     level: 32,
     intro: [
       'She answered! The Queen let me read it. “You pulled me out of that field and I never thanked you. Let’s go and kill this thing.” I must say, I’d expected something longer.',
-      'Now, to work. The creature behind that door calls people by singing to them, and it does that through spirits it has half eaten. I call them cantors. One of them is floating around east of the Lantern Cathedral.',
+      'Now, to work. The creature behind that door calls people by singing to them, and it does that through spirits it has half eaten. I call them cantors. One of them is floating around north of the Lantern Cathedral.',
       'Please destroy it and collect the lights that come loose, five if you can. If I’m right about what they are, they’ll protect you from the singing when you go through the door.',
     ],
     steps: [
@@ -180,7 +180,7 @@ export const DAWN = [
         type: 'slay',
         foe: 'lightborn',
         at: [far(14150), far(2700)],
-        text: 'Destroy the Lightborn Cantor east of the Lantern Cathedral',
+        text: 'Destroy the Lightborn Cantor north of the Lantern Cathedral',
       },
       {
         type: 'gather',

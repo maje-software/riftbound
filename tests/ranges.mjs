@@ -1,8 +1,7 @@
 // Check the field renderer against the seeded footprints, real pass openings and a failed texture request.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
 const browser = await puppeteer.launch({ headless: true });
 const errors = [];
 try {

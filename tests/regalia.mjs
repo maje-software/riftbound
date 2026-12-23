@@ -1,7 +1,6 @@
 // Forge prices, gates, all 18 build bonuses and awakened casts on six independent classes.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((arg) => arg.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1366, height: 768 } });
 try {
   const page = await browser.newPage(),

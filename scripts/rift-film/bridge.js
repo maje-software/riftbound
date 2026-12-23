@@ -1,103 +1,8 @@
 // The aqueduct buckles on both sides of the breach.
 (() => {
   let g;
-  const { cos, sin, PI, abs, max, min, pow } = Math,
-    tau = 2 * PI,
-    clamp = (a) => min(1, max(0, a)),
-    E = (a, b, x) => {
-      let k = clamp((x - a) / (b - a));
-      return k * k * (3 - 2 * k);
-    },
-    R = (i) => {
-      let n = sin(293.41 * i + 82) * 73420.15;
-      return n - Math.floor(n);
-    };
-  const at = (x, y, r = 0, s = 1, j = s) => {
-      g.save();
-      g.translate(x, y);
-      if (r) g.rotate(r);
-      if (s !== 1 || j !== 1) g.scale(s, j);
-    },
-    pop = () => g.restore(),
-    A = (a) => {
-      g.globalAlpha *= clamp(a);
-    },
-    box = (c, x = 0, y = 0, w = 1280, h = 720) => {
-      g.fillStyle = c;
-      g.fillRect(x, y, w, h);
-    };
-  function P(c, d, k, w = 1) {
-    const p = typeof d === 'string' ? new Path2D(d) : new Path2D();
-    if (Array.isArray(d)) {
-      for (let i = 0; i < d.length; i += 2) p.lineTo(d[i], d[i + 1]);
-      if (c) p.closePath();
-    }
-    if (c) {
-      g.fillStyle = c;
-      g.fill(p);
-    }
-    if (k) {
-      g.strokeStyle = k;
-      g.lineWidth = w;
-      g.stroke(p);
-    }
-  }
-  const L = (c, d, w = 1) => P(null, d, c, w);
-  function O(c, x, y, a, b = a, r = 0) {
-    g.fillStyle = c;
-    g.beginPath();
-    g.ellipse(x, y, a, b, r, 0, tau);
-    g.fill();
-  }
-  const grad = (x, y, u, v, ...C) => {
-    let m = g.createLinearGradient(x, y, u, v);
-    C.forEach((c, i) => m.addColorStop(i / (C.length - 1), c));
-    return m;
-  };
-  function glow(x, y, r, c, a = 1, sy = 1) {
-    if (a <= 0) return;
-    at(x, y, 0, 1, sy);
-    A(a);
-    let m = g.createRadialGradient(0, 0, 0, 0, 0, r);
-    m.addColorStop(0, c);
-    m.addColorStop(0.48, c + '70');
-    m.addColorStop(1, c + '00');
-    box(m, -r, -r, 2 * r, 2 * r);
-    pop();
-  }
-  const midnight = '#0b0d20',
-    ink = '#121429',
-    plum = '#392c4b',
-    violet = '#846198',
-    pink = '#ffbd9e',
-    honey = '#ffd58c',
-    white = '#fff5cc';
-  let tooth;
-  function grain() {
-    if (!tooth) {
-      const c = document.createElement('canvas');
-      c.width = 512;
-      c.height = 512;
-      const a = c.getContext('2d');
-      for (let i = 0; i < 29500; i++) {
-        a.fillStyle = R(i) > 0.5 ? '#110e2260' : '#ffe6da48';
-        a.fillRect(R(i + 0.2) * 512, R(i + 0.4) * 512, 0.4 + R(i + 0.8) * 2.2, 0.7 + R(i + 0.1) * 2.2);
-      }
-      for (let i = 0; i < 440; i++) {
-        a.fillStyle = i % 2 ? '#13163230' : '#ffe1a321';
-        a.save();
-        a.translate(R(i + 0.3) * 512, R(i + 0.39) * 512);
-        a.rotate(0.38 * R(i - 0.46) - 0.16);
-        a.fillRect(0, 0, 6 + 34 * R(i + 0.7), 1 + R(i - 0.2) * 3);
-        a.restore();
-      }
-      tooth = c;
-    }
-    at(0, 0);
-    A(0.22);
-    box(g.createPattern(tooth, 'repeat'));
-    pop();
-  }
+  const { use, cos, sin, PI, abs, max, tau, clamp, E, R, at, pop, A, box, P, L, O, grad, glow, grain, midnight, honey } =
+    window.filmKit;
   function fir(x, y, h, s, c, light) {
     at(x, y, 0, h / 100);
     P(c, [-3, 0, -1, -54, 3, -106, 2, -49, 2, 0]);
@@ -183,19 +88,20 @@
     mountains(19, 509, 198, '#533f72', '#efa28b');
     mountains(9, 615, 192, '#343158', '#855784');
   }
-  function shard(x, y, s, r, c = '#1b1634', edge = '#d18f98') {
+  function shard(x, y, s, r) {
     at(x, y, r, s);
-    P(c, [-1.2, -0.6, -0.15, -0.94, 1.1, -0.51, 0.57, 0.76, -0.53, 0.93]);
-    P(edge, [-1.2, -0.6, -0.15, -0.94, 1.1, -0.51, -0.32, -0.51]);
+    P('#1b1634', [-1.2, -0.6, -0.15, -0.94, 1.1, -0.51, 0.57, 0.76, -0.53, 0.93]);
+    P('#d18f98', [-1.2, -0.6, -0.15, -0.94, 1.1, -0.51, -0.32, -0.51]);
     P('#77608c88', [-1.2, -0.6, -0.32, -0.51, -0.53, 0.93]);
     pop();
   }
-  function tower(x, y, h, w, s, dark) {
+  // fromLeft: the light strip is on its left wall, otherwise on the right one.
+  function tower(x, y, h, w, s, dark, fromLeft = false) {
     const c = dark ? '#231e43' : '#583965',
       roof = dark ? '#181733' : '#49305b';
     at(x, y);
     box(c, -w / 2, -h, w, h + 14);
-    box('#d97f8670', x < 700 ? w * 0.29 : -w / 2, -h, 0.19 * w, h + 6);
+    box('#d97f8670', fromLeft ? -w / 2 : w * 0.29, -h, 0.19 * w, h + 6);
     const rise = (s % 3 ? 0.86 : 1.74) * w;
     if (s % 4 !== 1) {
       P(roof, [-w * 0.7, -h, w * 0.68, -h, 0, -h - rise]);
@@ -209,10 +115,8 @@
     }
     pop();
   }
-  function city(t, fade = 1) {
-    const u = E(1.41, 4, t);
+  function city(t) {
     at(0, 0);
-    A(fade);
     for (let i = 0; i < 61; i++) {
       const q = R(i + 85),
         x = 697 + sin(27 * i) * 304 * q,
@@ -221,7 +125,7 @@
         d = E(1.78 + q * 0.92, 3.99, t),
         z = R(i + 0.31);
       at(x + Math.sign(692 - x) * d * 32, y - d * d * z * 201, d * (z - 0.52) * 1.7);
-      tower(x - x, 0, h, i < 3 ? 33 : 9 + R(i + 50) * 19, i, i % 3 === 2);
+      tower(0, 0, h, i < 3 ? 33 : 9 + R(i + 50) * 19, i, i % 3 === 2, x > 700); // the breach lights them
       pop();
     }
     const slope = [
@@ -254,7 +158,7 @@
     L('#e8bcff74', pts, w * 3);
     L('#fff6dc', pts, w);
   }
-  function tear(t, after = false) {
+  function tear(t) {
     const a = E(0.62, 1.34, t),
       z = E(1.25, 3.75, t),
       x = 690;
@@ -370,19 +274,19 @@
       pop();
     }
   }
-  function splinters(t, k, n, near = false) {
+  function splinters(t, k, n) {
     for (let i = 0; i < n; i++) {
       const s = R(i * 0.61),
         p = R(i + 11),
         v = (s + t * (0.105 + 0.152 * p)) % 1,
         d = R(i + 18) - 0.5;
-      let x = 640 + d * 1410 * (near ? 1 : 0.18 + 1.55 * v),
-        y = near ? 830 - v * 1040 : 565 - v * 777;
+      let x = 640 + d * 1410 * (0.18 + 1.55 * v),
+        y = 565 - v * 777;
       at(x, y);
       A(k * E(1, 0.86, v) * E(0, 0.1, v));
-      if (i % 6 === 0) shard(0, 0, (1 + R(i + 4) * 11) * (near ? 1.7 : 1), s * t * 3);
+      if (i % 6 === 0) shard(0, 0, 1 + R(i + 4) * 11, s * t * 3);
       else {
-        at(0, 0, near ? 0.12 + d * 0.66 : d * 1.5);
+        at(0, 0, d * 1.5);
         P(i % 3 ? honey : '#ff88ae', [0, 0, 2.2 * p + 1, 4, 1, 4 + p * p * 51, -1, 5]);
         pop();
       }
@@ -420,7 +324,7 @@
     box('rgba(255,228,208,' + (0.8 * E(1.19, 1.4, t) * E(1.84, 1.4, t) + 0.33 * E(3.64, 4, t)) + ')');
   }
   window.fracture = (ctx, t) => {
-    g = ctx;
+    g = use(ctx);
     g.save();
     g.lineJoin = 'round';
     g.lineCap = 'round';

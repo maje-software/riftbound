@@ -34,11 +34,13 @@ export function signalHint() {
   }
   return '';
 }
+// Whether one of its guards still lives: then it cannot be woken.
+export const warded = (b) => !b.play && enemies.some((e) => e.bellNote === b.note && e.hp > 0);
 function bell(b) {
   const p = progress(),
     keys = (p.resonators ??= []);
   const n = b.note;
-  if (!b.play && enemies.some((e) => e.bellNote === n && e.hp > 0)) return toast('BREAK THE WARD · DEFEAT THE BELL GUARDS');
+  if (warded(b)) return toast('BREAK THE WARD · DEFEAT THE BELL GUARDS');
   gameSfx('bell' + n);
   burst(b.x, b.y - 30, noteColors[n], 14);
   if (!b.play) {

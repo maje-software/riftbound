@@ -1,7 +1,8 @@
-// What travels over the network: hazard lists, event visibility, pruning, status badge, starting a session.
+// What travels over the network: the lists of hazards and small things, pruning, status badge, starting a session.
 import { toast } from '../core/events.js';
+import { eidOf } from '../core/ids.js';
 import { NET, NET_PARAMS, roomCode } from '../core/session.js';
-import { enemyShots, localSlot, projectiles, slotById, slots } from '../core/state.js';
+import { enemyShots, frostNovaFx, localSlot, minions, pickups, projectiles, slots, stormZones } from '../core/state.js';
 import { fights } from '../encounters/fights.js';
 import { linkLost, netGuestReceive, netGuestSend, watchHost } from './guest.js';
 import { netHostPeerLeft, netHostReceive, netHostReturned, netHostSend } from './host.js';
@@ -9,9 +10,9 @@ import { REFUSED } from './joinSeed.js';
 import { newKey, seatKey } from './seat.js';
 import { compact } from './sync.js';
 import { connectRelay } from './transport.js';
-import { LOCAL_ONLY_EVENTS, flushEvents } from '../ui/applyEvents.js';
+import { flushEvents } from '../ui/applyEvents.js';
 import { lobbyStartButton, profileName, showRoomInfo } from '../ui/lobby.js';
-import { enemies } from '../world/map.js';
+import { cows, enemies } from '../world/map.js';
 
 // ===========================================================================================================
 // ---- Networking (Phase 4) ---------------------------------------------------------------------------------
@@ -21,45 +22,11 @@ import { enemies } from '../world/map.js';
 // HP, quests. It streams a snapshot to each guest SEND_HZ times per second: only fields that changed, only
 // things near that guest, and each bullet/telegraph once when it spawns.
 // Messages (payload of the relay's {t:'send'}):
-//   guest -> host  {k:'join'} {k:'hello',key,name,seed} {k:'state',...} 20/s  {k:'act',a} {k:'hit',dmg,inv} {k:'resync'}
+//   guest -> host  {k:'join'} {k:'hello',key,name,seed} {k:'state',...} 20/s  {k:'act',a} {k:'hit',dmg,inv,label,fall,daze} {k:'resync'}
 //   host -> guest  {k:'seed',seed} {k:'welcome',id} {k:'full'} {k:'who'} {k:'snap',n,full?,...} 20/s
 // Broken connections: transport.js reconnects by itself, the host knows returning players by their key (seat.js), and
 // numbered snapshots show when one is missing (host.js: resync). Checked by tests/reconnect.mjs.
 // ===========================================================================================================
-export const GUEST_ACTIONS = new Set([
-  'character',
-  'torch',
-  'cast',
-  'attack',
-  'dash',
-  'interact',
-  'recallCourt',
-  'equip',
-  'removeCloak',
-  'removeAccessory',
-  'buy',
-  'talent',
-  'refundTalent',
-  'weapon',
-  'focus',
-  'ultimate',
-  'signature',
-  'resetTalents',
-  'mapJump',
-  'debugStrike',
-  'godMode',
-  'openTalents',
-  'closeTalents',
-  'closeShop',
-  'usePotion',
-  'quickHeal',
-  'boon',
-  'frontAction',
-  'menuPause',
-  'talk',
-  'mount',
-  'chooseMount',
-]);
 export const HAZARD_LISTS = () => [['S', enemyShots], ['P', projectiles], ...fights().flatMap((f) => f.hazards?.() || [])];
 const ENT_SKIP = new Set([
   'pulse', 'nextPulse', // active marks travel once with the other hazards
@@ -70,11 +37,21 @@ const ENT_SKIP = new Set([
   'homeY',
   'homePatrolIndex',
   'respawnDelay',
-  'rareRespawn',
   'rewarded',
   'eid',
   'returnPatrolIndex',
 ]);
+// Everything that stands or moves in the world and can be seen, each kind with the fields a guest doesn't get: known to the
+// host alone, or counted on by the guest itself. Those of ONCE are sent when the thing appears, and never again.
+export const ONCE = ['age', 'bob', 'life'];
+export const THINGS = {
+  e: { list: () => enemies, skip: ENT_SKIP, walks: true },
+  c: { list: () => cows, skip: ENT_SKIP, walks: true },
+  m: { list: () => minions, skip: new Set([...ENT_SKIP, 'life', 'damage', 'source']), walks: true },
+  z: { list: () => stormZones, skip: new Set(['eid', 'age', 'tickIn', 'hit', 'damage', 'burn', 'battered']) },
+  f: { list: () => frostNovaFx, skip: new Set(['eid', 'age']) },
+  p: { list: () => pickups, skip: new Set(['eid', 'life', 'bob']) },
+};
 // Owned by the player's own machine: the host only passes them on to the others.
 const FLIGHT_FIELDS = ['jumpT', 'jumpZ', 'flipAt', 'flipDir', 'landT', 'alt', 'flying', 'holdFly', 'fallT', 'edgeT', 'bank', 'airVX', 'airVY', 'boost', 'landing', 'slowFor', 'slowTo', 'caged'];
 export const OWN_AVATAR_SKIP = new Set([
@@ -88,27 +65,6 @@ export const OWN_AVATAR_SKIP = new Set([
   'face',
   ...FLIGHT_FIELDS,
 ]);
-let nextEid = 1;
-export function eidOf(e) {
-  return (e.eid ??= nextEid++);
-}
-// Which events a player should see: their own, global ones, and things happening near them.
-export function eventVisibleTo(e, s) {
-  if (e.type === 'natureVoice') return e.pid === s.id;
-  if (LOCAL_ONLY_EVENTS.has(e.type)) return e.pid === undefined || e.pid === s.id;
-  if (e.pid === 0) return true;
-  const a = s.avatar,
-    near = (x, y) => Math.abs(x - a.x) < 1400 && Math.abs(y - a.y) < 1000;
-  if (e.type === 'burst') return near(e.x, e.y);
-  if (e.type === 'damageNumber') return near(e.n.x, e.n.y);
-  if (e.type === 'bloodArc') return near(e.fx.x1, e.fx.y1);
-  if (e.pid === undefined || e.pid === s.id) return true;
-  const o = slotById(e.pid);
-  return !o || near(o.avatar.x, o.avatar.y);
-}
-function netName() {
-  return profileName();
-}
 export function netBadge() {
   if (!NET.badge) {
     NET.badge = document.createElement('div');
@@ -168,7 +124,7 @@ export function netStart() {
   if (mp === 'new') {
     NET.role = 'host';
     NET.status = 'connecting…';
-    localSlot.name = netName();
+    localSlot.name = profileName();
     lobbyStartButton(false, 'CREATING ROOM…');
     NET.conn = connectRelay({
       ...common,
@@ -180,7 +136,7 @@ export function netStart() {
         netBadge();
       },
       onWelcome: (m, again) => {
-        NET.room = m.room;
+        NET.room = roomCode(String(m.room));
         NET.status = 'hosting';
         NET.lost = '';
         netBadge();
@@ -195,7 +151,7 @@ export function netStart() {
     NET.role = 'guest';
     NET.status = 'joining…';
     NET.room = roomCode(mp);
-    localSlot.name = netName();
+    localSlot.name = profileName();
     NET.conn = connectRelay({
       ...common,
       room: NET.room,
@@ -226,10 +182,10 @@ export function netStart() {
     netBadge();
   }, 1000);
 }
-export function pruneEnt(e) {
+export function pruneEnt(e, skip) {
   const o = {};
   for (const k in e) {
-    if (ENT_SKIP.has(k)) continue;
+    if (skip.has(k)) continue;
     const v = e[k];
     if (typeof v === 'function' || v === undefined) continue;
     o[k] = compact(v);

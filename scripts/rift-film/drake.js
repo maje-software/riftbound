@@ -5,14 +5,14 @@
     TAU = 2 * PI;
   const sat = (x) => min(1, max(0, x)),
     mix = (x, y, q) => x + (y - x) * q,
-    at = (x, y, r = 0, s = 1, h = s) => {
+    at = (x = 0, y = 0, r = 0, s = 1, h = s) => {
       g.save();
       g.translate(x, y);
       if (r) g.rotate(r);
       if (s !== 1 || h !== 1) g.scale(s, h);
     },
     end = () => g.restore();
-  const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k],
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1]],
     lerp = (a, b, k) => [mix(a[0], b[0], k), mix(a[1], b[1], k)];
   function fill(path, col, ed, w = 1) {
     if (typeof path === 'string') path = new Path2D(path);
@@ -34,9 +34,9 @@
     return path;
   }
   const line = (path, col, w) => fill(path, null, col, w);
-  function dot(x, y, r, col, h = r, a = 0) {
+  function dot(x, y, r, col) {
     g.beginPath();
-    g.ellipse(x, y, r, h, a, 0, TAU);
+    g.ellipse(x, y, r, r, 0, 0, TAU);
     g.fillStyle = col;
     g.fill();
   }
@@ -439,7 +439,7 @@
         }
         end();
       }
-      if (i > 0 && i < 5) line([wrist, k, u], far ? ink : '#381427', i === 0 ? 12 : 7 - i * 0.69);
+      if (i > 0 && i < 5) line([wrist, k, u], far ? ink : '#381427', 7 - i * 0.69);
       if (i > 0 && i < 5) fill([add(wrist, [0, -9]), add(k, [0, -3]), u, k, wrist], far ? plum : '#8f2929');
       if (!far && i > 0 && i < 5) line([wrist, k, lerp(k, u, 0.73)], '#e05b37', 1.13);
     }

@@ -8,22 +8,15 @@ import { harbourGround } from './harbours.js';
 import { strongholds, strongholdAt } from './strongholds.js';
 import { outlines } from './wards.js';
 import { port, dock } from './tide.js';
+import { serves } from '../enemies/kinds.js';
 import { enemies } from './map.js';
 import { collides } from './collision.js';
 import { setSupport } from './elevation.js';
 
 const grid = new Map(),
   key = (x, y) => (x >> 10) * 2048 + (y >> 10);
-const military = (e) =>
-  e.side ||
-  e.friend ||
-  e.raidPost ||
-  e.boss ||
-  e.quest ||
-  e.practice ||
-  e.dungeonBoss ||
-  e.kind === 'soldier' ||
-  e.kind === 'company';
+// Who may stay inside: whoever serves somebody, and a boss that has followed a player in.
+const allowed = (e) => serves(e) || e.boss || e.dungeonBoss;
 function radius(a, r) {
   return { x: a.x, y: a.y, r };
 }
@@ -63,7 +56,7 @@ export function setupRefuges() {
       ...radius(v, 422),
       inside: (x, y, pad) => ((x - v.x) / (408 + pad)) ** 2 + ((y - v.y) / (216 + pad)) ** 2 < 1,
     })),
-    ...provinces.map((p) => ({ ...radius(p, p.kind === 'outpost' ? 180 : p.r - 54), province: p })),
+    ...provinces.map((p) => radius(p, p.kind === 'outpost' ? 180 : p.r - 54)),
   ];
   for (const a of hubs) {
     const r = a.r + 340; // The Shattering reserves a full clearing outside the refuge.
@@ -75,18 +68,18 @@ export function setupRefuges() {
       }
   }
   for (const e of enemies)
-    if (!military(e)) {
+    if (!allowed(e)) {
       const hub = refugeAt(e.x, e.y, 28);
       if (hub) relocate(e, hub);
     }
 }
 // Intercept a charge or a patrol that crosses an inhabited boundary. Pull back to the last free footing.
 export function keepPeace(e, x, y, intercept) {
-  if (e.hp <= 0 || military(e) || !e.ai) return;
+  if (e.hp <= 0 || allowed(e) || !e.ai) return;
   const a = refugeAt(e.x, e.y, e.r || 12);
   if (!a) return;
   intercept?.(e);
-  if(e.hp<=0)return;
+  if (e.hp <= 0) return;
   if (!refugeAt(x, y, e.r || 12)) {
     e.x = x;
     e.y = y;

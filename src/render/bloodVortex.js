@@ -50,8 +50,9 @@ function coils(pieces, front) {
     if (front) line('#57051d80', 2.8, x, y + w * 0.25, a, b + w * 0.25);
   }
 }
-export function vortex(atKing, u) {
-  const t = u * 2.72,
+// u: from 0 to 1 while it lasts, so many seconds.
+export function vortex(atKing, u, seconds) {
+  const t = u * seconds,
     forming = u > 0.56;
   const lift = ease(u / 0.32) * (1 - ease((u - 0.67) / 0.32));
   const waist = 1 - 0.88 * ease((u - 0.37) / 0.17) * (1 - ease((u - 0.55) / 0.18));

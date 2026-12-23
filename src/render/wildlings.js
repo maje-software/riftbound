@@ -2,6 +2,7 @@
 import { battleKit } from './bestiary.js';
 import { beast } from './wildFur.js';
 import { nearestAlive } from '../core/party.js';
+import { state } from '../core/state.js';
 import { ctx } from './canvas.js';
 import { shade, glow } from './landscape.js';
 import { line, oval } from './horses.js';
@@ -41,7 +42,8 @@ function marauder(e, a) {
   const t = a.tide,
     attack = (e.ai ? e.ai.state === 'combat' : e.shotCd > 0) && !e.stun;
   const draw = bow && attack ? Math.max(0, 1 - (e.shotCd ?? 1) / 0.57) : 0,
-    kick = bow && attack ? Math.max(0, 1 - ((e.kind === 'skeletonArcher' ? 2.15 : 1.75) - (e.shotCd || 0)) / 0.18) : 0;
+    since = state.time - (e.shotAt ?? -9), // the last arrow
+    kick = bow && attack && since >= 0 ? Math.max(0, 1 - since / 0.18) : 0;
   if (bow) {
     a.wind = draw;
     a.strike = 0;

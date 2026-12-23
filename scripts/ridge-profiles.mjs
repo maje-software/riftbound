@@ -1,12 +1,11 @@
 // Reads where the rock stands in each mountain face's picture and writes src/world/ridgeProfiles.js, which decides what
-// blocks under a range. Run after changing a ridge sheet or its cuts (`sheets` in render/ridgeArt.js):
+// blocks under a range. Run after changing a ridge sheet or its cuts (render/ridgeSheets.js):
 // node scripts/ridge-profiles.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
+import { sheets } from '../src/render/ridgeSheets.js';
 import puppeteer from '../tests/browser.mjs';
 
 const COLS = 32;
-const source = readFileSync('src/render/ridgeArt.js', 'utf8');
-const sheets = new Function('return ' + source.match(/const sheets = (\{[\s\S]*?\n\});/)[1])();
 const images = Object.fromEntries(
   Object.keys(sheets).map((name) => [
     name,

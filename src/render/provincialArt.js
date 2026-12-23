@@ -6,6 +6,20 @@ const beam = '#553532',
   wood = '#956348',
   woodLight = '#e2af69';
 
+// ---- What the kept pictures share with the parts that move (workday).
+const TOWER = { walls: 115, rail: 26, roof: 60, dome: 51 },
+  UPPER = { foot: 56, walls: 69, dome: 40 }; // the upper house of a mill and of an observatory
+const isTall = ({ type }) => type === 'post' || type === 'hall',
+  isCivic = ({ type }) => type === 'inn' || type === 'post' || type === 'watch',
+  wallsOf = (b) => (isTall(b) ? 107 : isCivic(b) ? 80 : 55 + (b.seed % 3) * 5),
+  roofOf = (b) => (isTall(b) ? 71 : 53);
+// The mouth of a building's chimney; undefined where no fire burns.
+function flueOf(b) {
+  const { type, w, seed } = b;
+  if (['forge', 'glass', 'inn'].includes(type) || (type === 'house' && seed % 3 === 2))
+    return { x: -w * 0.26, y: -wallsOf(b) - 72 };
+}
+
 function cask(g, x, y, r) {
   const h = r * 2.3;
   shape(
@@ -42,15 +56,18 @@ function cloth(g, m, w, y, h) {
   box(g, -w * 0.5, y + h - 5, w, 5, '#28092333');
 }
 
+// What a stall sells. A delivery puts the same in front of it (render/fair.js).
+export const stockOf = (seed) => ['bottles', 'silk', 'fruit'][seed % 3];
 function shop(g, m, w, seed) {
-  const r = w / 2;
+  const r = w / 2,
+    wares = stockOf(seed);
   for (const s of [-1, 1]) box(g, s * r * 0.8 - 3, -77, 6, 76, wood, beam);
   box(g, -r + 2, -25, w - 4, 25, wash(g, 0, -25, 0, 0, woodLight, wood, beam), m.ink);
   for (let i = 0; i < w - 4; i += 18) line(g, beam, 2, -r + i + 3, -23, -r + i + 3, 0);
   for (const j of [-1, 0, 1]) {
     const x = j * w * 0.28;
     box(g, x - w * 0.12, -32, w * 0.24, 13, woodLight, beam);
-    if (seed % 3 === 0) {
+    if (wares === 'bottles') {
       for (let i = 0; i < 3; i++) {
         const u = x + (i - 1) * 7,
           h = -36 - (i % 2) * 3;
@@ -60,7 +77,7 @@ function shop(g, m, w, seed) {
       }
       continue;
     }
-    if (seed % 3 === 1) {
+    if (wares === 'silk') {
       for (let i = 0; i < 3; i++) {
         const y = -34 - 5 * i;
         box(g, x - 10, y - 5, 22, 6, i % 2 ? m.lip : m.light, m.ink);
@@ -104,7 +121,7 @@ function plot(g, m, b, trade) {
 function watchtower(g, m, b) {
   const { w, type } = b,
     high = type === 'tower',
-    h = high ? 115 : 57,
+    h = high ? TOWER.walls : 57,
     r = w * 0.46;
   facade(g, m, 0, 0, 2 * r, h);
   ledge(g, m, 0, -h + 28, 2 * r + 9);
@@ -113,8 +130,8 @@ function watchtower(g, m, b) {
   if (high) {
     box(g, -r, -h - 27, 2 * r, 27, m.ink);
     for (let i = -2; i <= 2; i++) box(g, i * r * 0.45 - 2, -h - 27, 5, 28, i === -2 ? m.white : m.metal);
-    if (m.sun) roof(g, m, 0, -h - 26, r + 12, 60, 0.04);
-    else dome(g, m, 0, -h - 26, r + 9, 51, true);
+    if (m.sun) roof(g, m, 0, -h - TOWER.rail, r + 12, TOWER.roof, 0.04);
+    else dome(g, m, 0, -h - TOWER.rail, r + 9, TOWER.dome, true);
   } else {
     for (const s of [-1, 0, 1]) box(g, s * (r - 5) - 6, -h - 16, 12, 17, m.stone, m.ink);
     ledge(g, m, 0, -h, 2 * r + 10);
@@ -181,20 +198,21 @@ function bivouac(g, m, b) {
   pennon(g, m, -32, -50, 20, 30);
 }
 
-function chimney(g, m, x, y) {
-  facade(g, m, x, y + 42, 24, 62);
-  ledge(g, m, x, y - 20, 30, m.light);
-  box(g, x - 12, y - 27, 24, 7, m.ink);
+function chimney(g, m, { x, y }) {
+  facade(g, m, x, y + 69, 24, 62);
+  ledge(g, m, x, y + 7, 30, m.light);
+  box(g, x - 12, y, 24, 7, m.ink);
 }
 
 function workshop(g, m, b) {
   const { type, w, seed } = b;
-  const tall = type === 'post' || type === 'hall',
-    civic = type === 'inn' || type === 'post' || type === 'watch';
-  const h = tall ? 107 : civic ? 80 : 55 + (seed % 3) * 5,
+  const tall = isTall(b),
+    civic = isCivic(b),
+    h = wallsOf(b),
     r = w / 2,
-    fired = type === 'forge' || type === 'glass';
-  if (fired || type === 'inn' || (type === 'house' && seed % 3 === 2)) chimney(g, m, -w * 0.26, -h - 45);
+    fired = type === 'forge' || type === 'glass',
+    flue = flueOf(b);
+  if (flue) chimney(g, m, flue);
   facade(g, m, 0, 0, w, h);
   // The country style uses heavy timber and shuttered casements in place of the capital's arcades.
   for (const side of [-1, 1]) {
@@ -237,7 +255,7 @@ function workshop(g, m, b) {
   }
   if (!m.sun && (['hall', 'post', 'lens', 'glass'].includes(type) || (type === 'house' && seed % 3 === 1)))
     dome(g, m, 0, -h - 6, r + 1, tall ? 85 : 55, type !== 'glass');
-  else roof(g, m, 0, -h - 4, r + 8, tall ? 71 : 53, seed % 2 ? 0.56 : 0.34);
+  else roof(g, m, 0, -h - 4, r + 8, roofOf(b), seed % 2 ? 0.56 : 0.34);
   if (civic) {
     const label = { post: 'POST', inn: 'INN', watch: 'WATCH' }[type];
     if (m.sun) {
@@ -308,9 +326,10 @@ function workshop(g, m, b) {
     }
   if (type === 'loom' || type === 'cider') cloth(g, m, w * 0.78, -56, 23);
   if (type === 'mill' || type === 'lens') {
-    facade(g, m, 0, -56, w * 0.54, 69);
-    if (type === 'mill') roof(g, m, 0, -123, r * 0.68, 41, 0.1);
-    else dome(g, m, 0, -122, r * 0.7, 40, true);
+    const top = -UPPER.foot - UPPER.walls;
+    facade(g, m, 0, -UPPER.foot, w * 0.54, UPPER.walls);
+    if (type === 'mill') roof(g, m, 0, top + 2, r * 0.68, 41, 0.1);
+    else dome(g, m, 0, top + 3, r * 0.7, UPPER.dome, true);
     light(g, m, 0, -71, 8, 24, true);
   }
   if (type === 'garden')
@@ -346,9 +365,10 @@ export function provincialBuilding(g, m, b, trade) {
 
 // Only these moving parts are painted each frame.
 export function workday(g, m, b, t) {
+  const flue = flueOf(b);
   if (b.type === 'mill') {
     g.save();
-    g.translate(0, -110);
+    g.translate(0, -UPPER.foot - UPPER.walls + 15);
     g.rotate(t * 0.52 + b.seed);
     const l = Math.min(77, b.w * 0.54);
     for (let i = 0; i < 4; i++) {
@@ -362,7 +382,7 @@ export function workday(g, m, b, t) {
     g.restore();
   } else if (b.type === 'lens') {
     g.save();
-    g.translate(0, -162);
+    g.translate(0, -UPPER.foot - UPPER.walls + 3 - UPPER.dome); // on top of the dome
     for (let i = 0; i < 3; i++) {
       g.rotate(t * 0.21 + i);
       g.beginPath();
@@ -379,25 +399,20 @@ export function workday(g, m, b, t) {
         w = 3 * Math.sin(t * 2.8 + i * 1.4);
       shape(g, [m.cloth, m.metal, m.light][i % 3], m.ink, x, -25, x + 8, -25, x + 8 + w, -7, x + w, -7);
     }
-  } else if (b.type === 'forge' || b.type === 'glass' || b.type === 'inn' || (b.type === 'house' && b.seed % 3 === 2)) {
+  } else if (flue) {
     g.save();
     const visibility = g.globalAlpha;
     for (let i = 0; i < 5; i++) {
       const age = (i * 0.2 + t * 0.35 + b.seed) % 1;
       g.globalAlpha = visibility * (1 - age);
-      oval(
-        g,
-        -b.w * 0.26 + age * 17 + Math.sin(5 * age + t) * 4,
-        (b.type === 'inn' ? -148 : -129) - 50 * age,
-        3 + age * 11,
-        5 + age * 10,
-        '#d1c3b966',
-      );
+      oval(g, flue.x + age * 17 + Math.sin(5 * age + t) * 4, flue.y + 4 - 50 * age, 3 + age * 11, 5 + age * 10, '#d1c3b966');
     }
     g.restore();
   } else if (b.type === 'tower' || b.type === 'watch') {
+    // The pole stands on the tip of the roof.
     const x = 0,
-      y = b.type === 'watch' ? -134 : m.sun ? -198 : -194;
+      tip = -TOWER.walls - TOWER.rail - (m.sun ? TOWER.roof : TOWER.dome),
+      y = b.type === 'watch' ? -wallsOf(b) - 1 - roofOf(b) : m.sun ? tip + 3 : tip - 2;
     line(g, m.ink, 4, x, y, x, y - 52);
     gem(g, x, y - 52, 3, m.metal, m.ink);
     const a = Math.sin(t * 3.7 + b.seed) * 4;

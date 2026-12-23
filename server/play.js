@@ -16,18 +16,23 @@ const types = {
   '.mp3': 'audio/mpeg',
   '.txt': 'text/plain; charset=utf-8',
 };
+const STREAMED = new Set(['video/webm', 'audio/mpeg']); // may be asked for in parts: Safari insists on it for sound
+// The build names its scripts and styles after what is in them: a changed one has another name, so the old may be kept for ever.
+const NAMED_BY_CONTENT = /-[\w-]{8}\.(js|css)$/;
+// Everything the build has put into dist, however deep: address -> what to answer.
 const files = new Map();
-function asset(name) {
-  const type = types[extname(name)];
-  if (!type) return;
-  const file = join('dist', name);
-  files.set('/' + name, { type, file, size: statSync(file).size });
+function collect(folder = '') {
+  for (const entry of readdirSync(join('dist', folder), { withFileTypes: true })) {
+    const name = folder + entry.name,
+      type = types[extname(name)];
+    if (entry.isDirectory()) collect(name + '/');
+    if (!entry.isFile() || !type) continue;
+    const file = join('dist', name),
+      { size, mtimeMs } = statSync(file);
+    files.set('/' + name, { type, file, size, changed: Math.floor(mtimeMs / 1000) * 1000, fixed: NAMED_BY_CONTENT.test(name) });
+  }
 }
-asset('index.html');
-for (const folder of ['assets', 'assets/music', 'assets/video', 'art']) {
-  for (const file of readdirSync(join('dist', folder), { withFileTypes: true }))
-    if (file.isFile()) asset(folder + '/' + file.name);
-}
+collect();
 files.set('/', files.get('/index.html'));
 const port = Number(process.env.GAME_PORT) || 5173;
 const server = createServer((req, res) => {
@@ -37,8 +42,21 @@ const server = createServer((req, res) => {
     res.end();
     return;
   }
-  let size = item.size, status = 200, rangeOptions;
-  if (item.type === 'video/webm') {
+  const headers = {
+    'Cache-Control': item.fixed ? 'public, max-age=31536000, immutable' : 'no-cache', // no-cache: ask first whether it changed
+    'Last-Modified': new Date(item.changed).toUTCString(),
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+  };
+  if (Date.parse(req.headers['if-modified-since']) >= item.changed) {
+    res.writeHead(304, headers);
+    res.end();
+    return;
+  }
+  let size = item.size,
+    status = 200,
+    rangeOptions;
+  if (STREAMED.has(item.type)) {
     // Browsers jump to WebM cue points before the entire movie has arrived.
     res.setHeader('Accept-Ranges', 'bytes');
     const range = req.method === 'GET' && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
@@ -57,18 +75,20 @@ const server = createServer((req, res) => {
       status = 206;
     }
   }
-  res.writeHead(status, {
-    'Content-Type': item.type,
-    'Content-Length': size,
-    'Cache-Control': 'no-cache',
-    'X-Content-Type-Options': 'nosniff',
-    'Referrer-Policy': 'no-referrer',
-  });
+  res.writeHead(status, { ...headers, 'Content-Type': item.type, 'Content-Length': size });
   if (req.method === 'HEAD') return res.end();
   const stream = createReadStream(item.file, rangeOptions);
   stream.on('error', () => res.destroy());
   res.on('close', () => stream.destroy());
   stream.pipe(res);
+});
+server.on('error', (e) => {
+  console.error(
+    e.code === 'EADDRINUSE'
+      ? `Port ${port} is taken: Riftbound (or another program) is already running on it.`
+      : `The game server stops: ${e.message}`,
+  );
+  process.exit(1);
 });
 server.listen(port, '0.0.0.0', () => {
   console.log('\nRIFTBOUND  /  SOVEREIGNS\n');

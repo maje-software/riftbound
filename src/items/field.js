@@ -154,7 +154,7 @@ function inReach(d) {
   return !tryMove(probe, d.x, d.y);
 }
 function nearby() {
-  if (player.alt > 0 || player.fallT > 0 || player.jumpT > 0 || state.downed || state.dead || state.won) return [];
+  if (player.alt > 0 || player.fallT > 0 || player.jumpT > 0 || state.downed || state.dead) return [];
   return fieldLoot()
     .filter(inReach)
     .sort(

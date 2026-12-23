@@ -7,13 +7,21 @@ import { createServer } from 'vite';
 import { spawn } from 'node:child_process';
 import net from 'node:net';
 import os from 'node:os';
+import { freePort } from './browser.mjs';
 
 // The relay gets a free port of its own. On a fixed one, a second run at the same time couldn't start its relay, used the
 // first run's, and lost it when that run ended: its online suites then failed for no reason of their own.
-const freePort = () => new Promise(r => { const s = net.createServer().listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
 const RELAY_PORT = await freePort(), relayArgs = ['--relay', `ws://localhost:${RELAY_PORT}`];
-// Slowest first, so the last suite to start is a short one.
+// The long ones first, so that the run does not end with waiting for one of them alone.
 const suites = [
+  ['golden replay', 'tests/replay.mjs'],
+  ['co-op replay (2 players)', 'tests/coop-replay.mjs'],
+  ['cities, every quest, gods, shops, mounts', 'tests/factions.mjs', ['--only', 'solo']],
+  ['the war: armies, orders, siege', 'tests/war.mjs', ['--only', 'solo']],
+  ['smoke: the real game in a browser', 'tests/smoke.mjs'],
+  ['flying, sky, caves', 'tests/realms.mjs', ['--only', 'solo']],
+  ['the raid: The Cleansing Maw', 'tests/maw.mjs'],
+  ['Armored Matriarch: every rule', 'tests/matriarch.mjs', ['--only', 'solo']],
   ['spatial queries and player isolation', 'tests/spatial.mjs'],
   ['network delta resets and protocol limits', 'tests/delta.mjs'],
   ['Blackwake court, coronation and lethal edges','tests/hemon.mjs'],
@@ -122,12 +130,9 @@ const suites = [
   ['network: Crossroads returning guest', 'tests/visitors.mjs', relayArgs],
   ['network: four players, bad lines, coming back', 'tests/reconnect.mjs'],
   ['network: host + guest via relay', 'tests/net-test.mjs', [...relayArgs, '--only', 'play']],
-  ['smoke: the real game in a browser', 'tests/smoke.mjs'],
   ['dungeon online', 'tests/covenant.mjs', [...relayArgs, '--only', 'onlineDungeon']],
-  ['golden replay', 'tests/replay.mjs'],
   ['talent trees (data)', 'tests/talents.mjs'],
   ['talents in play: points, tiers, effects, reset', 'tests/talents-play.mjs'],
-  ['co-op replay (2 players)', 'tests/coop-replay.mjs'],
   ['guarded chests, dungeon, saving', 'tests/covenant.mjs', ['--only', 'soloDungeonAndSave']],
   ['lobby: host and join from the title screen', 'tests/lobby-test.mjs', relayArgs],
   ['arena boons and guest potions', 'tests/ember.mjs', relayArgs],
@@ -135,17 +140,12 @@ const suites = [
   ['classes: picking and damage', 'tests/covenant.mjs', ['--only', 'classes']],
   ['classes: unique abilities', 'tests/covenant.mjs', ['--only', 'uniqueAbilities']],
   ['weather, XP, dungeon entrance', 'tests/covenant.mjs', ['--only', 'worldRules']],
-  ['Armored Matriarch: every rule', 'tests/matriarch.mjs', ['--only', 'solo']],
   ['Armored Matriarch online', 'tests/matriarch.mjs', [...relayArgs, '--only', 'online']],
   ['The Ancient One: scene, attacks, reward', 'tests/ancient.mjs', ['--only', 'solo']],
   ['The Ancient One online', 'tests/ancient.mjs', [...relayArgs, '--only', 'online']],
-  ['flying, sky, caves', 'tests/realms.mjs', ['--only', 'solo']],
   ['flying, sky, caves online', 'tests/realms.mjs', [...relayArgs, '--only', 'online']],
-  ['the war: armies, orders, siege', 'tests/war.mjs', ['--only', 'solo']],
   ['the war online', 'tests/war.mjs', [...relayArgs, '--only', 'online']],
-  ['cities, every quest, gods, shops, mounts', 'tests/factions.mjs', ['--only', 'solo']],
   ['quests, mounts and the raid online', 'tests/factions.mjs', [...relayArgs, '--only', 'online']],
-  ['the raid: The Cleansing Maw', 'tests/maw.mjs'],
   ['network: hidden host window', 'tests/net-test.mjs', [...relayArgs, '--only', 'hidden']],
   ['the Lantern Warren: halls, bosses, reward', 'tests/warren.mjs'],
   ['rivers, bridges, the city, uncut trees', 'tests/land.mjs'],
@@ -159,7 +159,14 @@ if (!todo.length) { console.error(`No suite matches "${filter}". Suites:\n- ${su
 const jobs = Math.max(1, Number(process.env.TEST_JOBS) || Math.min(4, Math.floor(os.cpus().length / 2)));
 
 const t0 = Date.now(), seconds = since => ((Date.now() - since) / 1000).toFixed(1) + ' s';
-const relay = spawn(process.execPath, ['server/relay.js'], { env: { ...process.env, PORT: String(RELAY_PORT) }, stdio: 'ignore' });
+// The server first: if it can't start, nothing else is left running.
+const server = await createServer({ server: { port: 5199, hmr: false, watch: null }, logLevel: 'error' });
+await server.listen();
+const relay = spawn(
+  process.execPath,
+  ['server/relay.js', '--lag'],
+  { env: { ...process.env, PORT: String(RELAY_PORT) }, stdio: 'ignore' },
+);
 let relayGone = null; // why the relay stopped, if it did before the end
 relay.on('exit', (code, signal) => { relayGone ??= `exit ${code ?? signal}`; });
 const answers = () => new Promise(r => net.connect(RELAY_PORT, '127.0.0.1').on('connect', function () { this.destroy(); r(true); }).on('error', () => r(false)));
@@ -171,8 +178,6 @@ for (const t = Date.now(); !(await answers());) {
   }
   await new Promise(r => setTimeout(r, 100));
 }
-const server = await createServer({ server: { port: 5199, hmr: false, watch: null }, logLevel: 'error' });
-await server.listen();
 const url = server.resolvedUrls.local[0];
 
 // Async on purpose: the dev server lives in this process and must keep answering while tests run.

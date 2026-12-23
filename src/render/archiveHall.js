@@ -13,7 +13,6 @@ import {
   ice,
   lilac,
   place,
-  dice,
   spire,
   stacks,
   clockFace,
@@ -24,6 +23,7 @@ import {
   colonnade,
 } from './archiveCraft.js';
 import { farVault, burialCliff, springsBehind, abyssLights } from './archiveVault.js';
+import { seeded } from '../core/math.js';
 
 const { sin, PI } = Math;
 let cache;
@@ -114,7 +114,7 @@ function braid(b, x, y, length, orientation = 0) {
 function weave(b, hall) {
   const { g, line, shape, facet, poly, star, shade } = b;
   // The long sea-green panels give the room its scale without competing with attack markers.
-  const r = dice(42181);
+  const r = seeded(42181);
   for (const s of sides) {
     g.save();
     g.scale(s, 1);
@@ -212,7 +212,7 @@ function weave(b, hall) {
 
 function paving(b, hall, path) {
   const { g, light } = b,
-    r = dice(496840);
+    r = seeded(496840);
   g.save();
   g.clip(path);
   b.rect('#1e223a', -1150, -830, 2300, 2550);
@@ -436,6 +436,8 @@ function paper(w, h, x, y, paint) {
   paint(craft(g));
   return { c, x, y };
 }
+// Painting it all is a long frame and takes 50 MB. A party that falls and walks back in is there within a minute or two.
+const HOLD = 60000;
 function useHall(hall) {
   if (!cache) {
     cache = {
@@ -458,10 +460,10 @@ function useHall(hall) {
       if (!cache.used) cache = undefined;
       else {
         cache.used = false;
-        setTimeout(release, 7000);
+        setTimeout(release, HOLD);
       }
     };
-    setTimeout(release, 7000);
+    setTimeout(release, HOLD);
   }
   cache.used = true;
   return cache;

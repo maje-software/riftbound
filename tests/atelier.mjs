@@ -1,6 +1,6 @@
 // Character screen, saved appearance, and visual profile migration on resume.
 import assert from 'node:assert/strict';
-import puppeteer, { acceptOrigin, startCampaign } from './browser.mjs';
+import puppeteer, { acceptOrigin, base, startCampaign } from './browser.mjs';
 import { alter, part, validStyle, styleCount } from '../src/player/appearance.js';
 
 const sample = { skin: 4, hair: 3, eye: 5, dye: 2, cut: 1, mark: 4 };
@@ -9,7 +9,6 @@ for (const [partName, n] of Object.entries(sample)) code = alter(code, partName,
 for (const [partName, n] of Object.entries(sample)) assert.equal(part(code, partName), n);
 for (const bad of [undefined, null, NaN, '4', -1, 1.5, styleCount]) assert.equal(validStyle(bad), 0);
 
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1280, height: 720 } });
 const errors = [];
 try {
@@ -22,8 +21,7 @@ try {
   assert.equal(await visible('#start'), false, 'Choose origins before entering the world');
   for (const key of ['race', 'class']) {
     const options = await page.$$eval('#originPicker [data-' + key + ']', (els, k) => els.map((e) => e.dataset[k]), key);
-    if (key === 'race')
-      assert.deepEqual(options.sort(), ['dreadborn', 'human', 'stonekin', 'sylvan', 'tidekin']);
+    if (key === 'race') assert.deepEqual(options.sort(), ['dreadborn', 'human', 'stonekin', 'sylvan', 'tidekin']);
     else assert.equal(new Set(options).size, 6);
     for (const id of options) {
       const selector = '[data-' + key + '=' + id + ']';

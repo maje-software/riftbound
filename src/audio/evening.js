@@ -6,7 +6,8 @@ import { layerOf } from '../world/layers.js';
 import { pocketAt } from '../core/constants.js';
 import { regionAt } from '../world/regions.js';
 
-export function garden(ac, music, master) {
+// The bright end and the echo of the music, and when the sounds of the evening are due (evening()).
+export function nightScore(ac, music, master) {
   const colour = ac.createBiquadFilter(),
     echo = ac.createDelay(),
     wet = ac.createGain();
@@ -20,26 +21,26 @@ export function garden(ac, music, master) {
   colour.connect(echo);
   echo.connect(wet);
   wet.connect(master);
-  return { colour, wet, checkAt: 0, callAt: 1.9, moon: 0 };
+  return { colour, wet, checkAt: 0, callAt: 1.9, courtAt: 0, dark: 0 };
 }
 export function evening(audio, player, tone, noise, intense) {
-  const { ac, garden } = audio;
+  const { ac, score } = audio;
   const now = ac.currentTime;
-  if (now < garden.checkAt) return;
-  garden.checkAt = now + 0.35;
+  if (now < score.checkAt) return;
+  score.checkAt = now + 0.35;
   const pocket = pocketAt(player.x, player.y),
     layer = layerOf(player.y);
   const outdoors = (!pocket || pocket === 'tide') && layer !== 'deep' && !intense;
   const dark = outdoors ? 1 - sunlight() : 0;
-  garden.moon = dark;
+  score.dark = dark;
   // This path is shared by recorded and live tracks. No playhead jumps when the light changes.
-  garden.colour.gain.setTargetAtTime(-5.1 * dark, now, 1.5);
+  score.colour.gain.setTargetAtTime(-5.1 * dark, now, 1.5);
   const side=courtSide(pocket);
-  garden.wet.gain.setTargetAtTime(side ? .146 : .113 * dark, now, 1.5);
-  if(side&&now>=(garden.courtAt||0)){
+  score.wet.gain.setTargetAtTime(side ? .146 : .113 * dark, now, 1.5);
+  if(side&&now>=score.courtAt){
     const hall=palaces[side],warm=side==='sun';
     const feature=hall.features.find(o=>Math.hypot(player.x-o.x,player.y-o.y)<320);
-    garden.courtAt=now+2.5+Math.random()*1.1;
+    score.courtAt=now+2.5+Math.random()*1.1;
     // Water chimes and logs settling echo down the two galleries, louder in the side rooms.
     noise(3.6,warm?.019:.025,warm?360:1050,0,'ambience');
     for(let j=0;j<3;j++){
@@ -51,13 +52,13 @@ export function evening(audio, player, tone, noise, intense) {
       }
     }
   }
-  if (!outdoors || pocket || layer !== 'ground' || now < garden.callAt) return;
+  if (!outdoors || pocket || layer !== 'ground' || now < score.callAt) return;
   const region = regionAt(player.x, player.y).id;
   const bright = 1 - dark;
   const chance = Math.random();
   const h = hour(),
     morning = Math.max(0, 1 - Math.abs(h - 7.5) * 0.36);
-  garden.callAt = now + 5.4 + Math.random() * 7.2 - 2 * morning;
+  score.callAt = now + 5.4 + Math.random() * 7.2 - 2 * morning;
   if (['shadow', 'march', 'abyss'].includes(region)) {
     noise(2.9, 0.035, 420, 0, 'ambience');
     if (dark > 0.18) {

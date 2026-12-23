@@ -14,7 +14,7 @@ import { terrainZ, isTrial } from './elevation.js';
 import { harbourGround } from './harbours.js';
 import { camps } from './homelands.js';
 import { respawnPoint, startingBloodAltar } from './map.js';
-import { outposts as stations } from './pilots.js';
+import { stations } from './pilots.js';
 import { regionAt } from './regions.js';
 import { onPeak, onIsle } from './relief.js';
 import { nearPath } from './scarps.js';
@@ -70,7 +70,8 @@ function clearYard(x, y, west) {
       inCity(x, y, 500) ||
       onPeak(x, y, 165) ||
       isTrial(x, y, 300) ||
-      spanAt(x,y,260)||nearPath(x, y, 190) ||
+      spanAt(x, y, 260) ||
+      nearPath(x, y, 190) ||
       harbourGround(x, y, 285) ||
       near(x, y, [respawnPoint, startingBloodAltar], 810) ||
       near(x, y, camps, 720)
@@ -150,8 +151,7 @@ export function setupOutposts() {
   }
   // A sparse, jittered pass fills hinterlands beyond the roads and the five western provinces.
   id = 2000;
-  for (let y = 1350; y < world.h; y += 2820)
-    for (let x = 1350; x < OVERWORLD_WIDTH; x += 2820) seek(id++, x, y, 120, 1470);
+  for (let y = 1350; y < world.h; y += 2820) for (let x = 1350; x < OVERWORLD_WIDTH; x += 2820) seek(id++, x, y, 120, 1470);
   for (let i = 1; i < land.length; i++) {
     const p = land[i];
     for (let j = 0; j < 6; j++) seek(3000 + i * 10 + j, p.x, p.y, 760, 0.91 * Math.min(p.rx, p.ry), true);

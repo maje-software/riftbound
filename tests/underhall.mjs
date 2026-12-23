@@ -1,7 +1,6 @@
 // Check a real phase change, the moving front, the lasting imprint and the six backdrops.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://127.0.0.1:5173/';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1180, height: 710 } });
 try {
   const page = await browser.newPage();

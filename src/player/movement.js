@@ -8,15 +8,14 @@ import { pickGround } from '../core/projection.js';
 import { syncSupport, recordStep, terrainZ } from '../world/elevation.js';
 import { clearControls } from '../core/actions.js';
 import { cameraFor } from '../core/camera.js';
-import { PLAYER_DASH_DURATION, PLAYER_DASH_SPEED, PLAYER_WALK_SPEED, world } from '../core/constants.js';
+import { PLAYER_DASH_DURATION, PLAYER_DASH_SPEED, PLAYER_WALK_SPEED, STRIDE, world } from '../core/constants.js';
 import { gameSfx } from '../core/events.js';
 import { clamp } from '../core/math.js';
 import { NET } from '../core/session.js';
-import { curSlot, mouseWorld, player, skills, state } from '../core/state.js';
-import { blood, completeBloodSummon, trackPace } from '../encounters/blood.js';
+import { curSlot, localSlot, mouseWorld, player, skills, state } from '../core/state.js';
+import { blood, completeBloodSummon } from '../encounters/blood.js';
 import { fights } from '../encounters/fights.js';
-import { voidEncounter } from '../encounters/null.js';
-import { encounterActive } from '../encounters/rules.js';
+import { inFight } from '../encounters/rules.js';
 import { tonicGives } from '../items/tonics.js';
 import { faithGives } from './faith.js';
 import { canFlip } from '../world/air.js';
@@ -25,42 +24,28 @@ import { receiveHealing } from './healing.js';
 import { rideFactor, tickMount } from './mounts.js';
 import { classOf } from './origins.js';
 import { legendaryRegen, statTotals } from './progress.js';
-import { cast } from './spells.js';
+import { RATES } from './buffs.js';
+import { dazed, mayAct } from './ready.js';
+import { cast, spellPower } from './spells.js';
 import { charging, nearestCharge, startCharge, advanceCharge } from './onslaught.js';
-import { foeAtCursor } from './strike.js';
 import { talentGives } from './talents.js';
+import { cam } from '../render/canvas.js';
 import { inCity } from '../world/city.js';
 import { tryMove, moveEntity, onRock } from '../world/collision.js';
 import { feelWind } from '../world/exploring.js';
 import { clampY } from '../world/layers.js';
 import { passRoute } from '../world/scarps.js';
 
-// The movement part of every class's fifth ability. A network guest runs it for its own player.
+export const DASH = { cost: 12, wait: 0.75 }; // Ember, and seconds until the next
+// The part of the fifth ability that moves the hero: the warrior's Charge and the mage's Blink. A network guest runs it for
+// its own player.
 export function abilityMove(dx, dy) {
   if (airborne()) return;
-  const tal = skills[4].talents,
-    base = 145 + tal[0] * 35;
-  if (player.classId === 'warrior') {
-    startCharge(nearestCharge(tal), tal, Math.max(1, Math.pow(player.shotDamage / 35, 0.65)));
-    return;
-  }
+  const tal = skills[4].talents;
+  if (classOf().leap === 'charge') return startCharge(nearestCharge(tal), tal, spellPower());
   player.inv = Math.max(player.inv, 0.35 + tal[1] * 0.15);
-  if (player.classId === 'shadowstalker') {
-    // Shadowstep: appear behind the foe at the cursor, facing it.
-    const t = foeAtCursor(300 + tal[0] * 35);
-    if (t) {
-      const d = Math.hypot(t.x - player.x, t.y - player.y) || 1,
-        behind = (t.r || 18) + 26,
-        x = t.x + ((t.x - player.x) / d) * behind,
-        y = t.y + ((t.y - player.y) / d) * behind;
-      if (!tryMove(player, x, y)) {
-        player.face = Math.atan2(t.y - y, t.x - x);
-        return;
-      }
-    }
-  }
-  const distance = base * ({ shadowstalker: 1.3, mage: 1.15, necromancer: 1, ranger: 1.2 }[player.classId] ?? 1.55);
-  const startX = player.x,
+  const distance = 1.15 * (145 + tal[0] * 35),
+    startX = player.x,
     startY = player.y;
   for (let n = 1; n <= 10; n++) {
     const x = clamp(startX + (dx * distance * n) / 10, player.r, world.w - player.r),
@@ -68,26 +53,39 @@ export function abilityMove(dx, dy) {
     if (tryMove(player, x, y)) break;
   }
 }
+// Where the movement keys point, [0, 0] when none is held.
+function keysPoint() {
+  const k = state.input.keys,
+    on = (a, b) => (k[a] || k[b] ? 1 : 0);
+  return [on('d', 'arrowright') - on('a', 'arrowleft'), on('s', 'arrowdown') - on('w', 'arrowup')];
+}
+// The place under the current player's cursor. A guest sends it ready-made. For the player at this screen it depends on the
+// picture, which can stand elsewhere while they look around; everybody else looks through a camera of their own.
+export function cursorPoint() {
+  const { aimWorld, aimX, aimY } = state.input;
+  if (aimWorld) return aimWorld;
+  const at = curSlot === localSlot ? cam : cameraFor(player);
+  return pickGround(aimX + at.x, aimY + at.y, player);
+}
 export function dash(allowSkip = true) {
   if (charging()) return;
-  if (state.talentsPaused || !state.started || state.dead || state.won || voidEncounter.state === 'summoning') return;
-  if (blood.state === 'summoning') {
+  if (blood.state === 'summoning' && state.started && !state.dead && !state.talentsPaused) {
+    // Space skips the entrance of Amathis.
     if (allowSkip) {
       completeBloodSummon(true);
       clearControls();
     }
     return;
   }
-  if (player.fallT || player.dashCd > 0 || player.energy < 12 || player.alt > 0) return;
-  player.energy -= 12;
+  if (!mayAct()) return;
+  if (player.fallT || player.dashCd > 0 || player.energy < DASH.cost || player.alt > 0) return;
+  player.energy -= DASH.cost;
   gameSfx('dash');
 
   player.dash = PLAYER_DASH_DURATION;
-  player.dashCd = 0.75;
+  player.dashCd = DASH.wait;
   player.inv = Math.max(player.inv, 0.24);
-  let dx =
-      (state.input.keys.d || state.input.keys.arrowright ? 1 : 0) - (state.input.keys.a || state.input.keys.arrowleft ? 1 : 0),
-    dy = (state.input.keys.s || state.input.keys.arrowdown ? 1 : 0) - (state.input.keys.w || state.input.keys.arrowup ? 1 : 0);
+  let [dx, dy] = keysPoint();
   if (!dx && !dy && state.moveTarget) {
     dx = state.moveTarget.x - player.x;
     dy = state.moveTarget.y - player.y;
@@ -104,21 +102,17 @@ export function dash(allowSkip = true) {
   player.dashX = dx / length;
   player.dashY = dy / length;
 }
-// After a player moved (or reported a new position): held basic attack, and how fast they go (for bosses that aim ahead).
-export function afterMove(dt, bloodPX, bloodPY) {
-  if (NET.role === 'guest') return; // casting happens on the host
-  if (state.input.holdAttack && !(player.bloodDaze>state.time) && !state.dead && !state.won) {
-    if (state.input.aimWorld) {
-      mouseWorld.x = state.input.aimWorld.x;
-      mouseWorld.y = state.input.aimWorld.y;
-    } else {
-      const at = cameraFor(player);
-      Object.assign(mouseWorld, pickGround(state.input.aimX + at.x, state.input.aimY + at.y, player));
-    }
-    player.face = Math.atan2(mouseWorld.y - player.y, mouseWorld.x - player.x);
-    cast();
-  }
-  trackPace(dt, bloodPX, bloodPY);
+// The attack button is held down: aim at the cursor and strike as soon as the last blow has recovered.
+export function holdAttack() {
+  if (!state.input.holdAttack || dazed() || state.dead) return;
+  const { x, y } = cursorPoint();
+  Object.assign(mouseWorld, { x, y });
+  player.face = Math.atan2(y - player.y, x - player.x);
+  cast();
+}
+// After the own player moved. Blows are the host's business: a guest only sends that the button is held.
+function afterMove() {
+  if (NET.role !== 'guest') holdAttack();
 }
 // ---- Own player (Phase 2 split) -------------------------------------------------------------------------
 // Runs on the player's own client in multiplayer: timers, input -> movement, dash, rock hopping, walk animation,
@@ -127,22 +121,21 @@ export function tickPlayerTimers(dt) {
   player.inv = Math.max(0, player.inv - dt);
   player.dashCd = Math.max(0, player.dashCd - dt);
   if (player.slowFor > 0) player.slowFor = Math.max(0, player.slowFor - dt);
-  player.attackCd = Math.max(0, player.attackCd - dt);
   const bonusTime = Math.min(dt, player.emberRegenBuff);
   player.energy = Math.min(
     100,
-    player.energy + 13 * emberRate(player,state.time) * (dt + bonusTime * 0.2) * (1 + legendaryRegen() + talentGives('regen') / 100),
+    player.energy + 13 * emberRate(player,state.time) * (dt + bonusTime * RATES.surge) * (1 + legendaryRegen() + talentGives('regen') / 100),
   );
   player.emberRegenBuff = Math.max(0, player.emberRegenBuff - dt);
   player.swordSwing = Math.max(0, player.swordSwing - dt);
   // Within Hearthmere's walls wounds mend, unless a fight is going on.
-  if (player.hp > 0 && player.hp < player.max && inCity(player.x, player.y) && !encounterActive())
-    receiveHealing(player.max * 0.04 * dt);
+  if (player.hp > 0 && player.hp < player.max && inCity(player.x, player.y) && !inFight())
+    receiveHealing(player.max * RATES.sanctuary * dt);
   const mending = faithGives('regen');
   if (mending && player.hp > 0 && player.hp < player.max) receiveHealing((player.max * mending * dt) / 100);
   if (NET.role !== 'guest') tickMount(dt);
   if (curSlot.remote && NET.role === 'host') advanceCharge(dt, stayCaged);
-  const haste = 1 + Math.min(0.65, statTotals().haste / 100);
+  const haste = 1 + statTotals().haste / 100;
   const waits = state.skillCooldowns;
   for (let i = 0; i < waits.length; i++) waits[i] = Math.max(0, waits[i] - dt * haste);
   // Absolute timers already lose dt as the world clock advances.
@@ -175,12 +168,14 @@ export function updateLocalPlayer(dt) {
   if (state.talentsPaused || state.shopOpen) return;
   advanceJump(dt);
   if(falling(dt)||fights().some(f=>f.suspended?.())) return;
-  if(player.bloodDaze>state.time){player.dash=0;state.moveTarget=null;return;}
+  if (dazed()) {
+    player.dash = 0;
+    state.moveTarget = null;
+    return;
+  }
   if (advanceCharge(dt, stayCaged)) return;
-  let mx =
-      (state.input.keys.d || state.input.keys.arrowright ? 1 : 0) - (state.input.keys.a || state.input.keys.arrowleft ? 1 : 0),
-    my = (state.input.keys.s || state.input.keys.arrowdown ? 1 : 0) - (state.input.keys.w || state.input.keys.arrowup ? 1 : 0);
-  let keyboardMoving = mx !== 0 || my !== 0;
+  let [mx, my] = keysPoint();
+  const keyboardMoving = mx !== 0 || my !== 0;
   if (keyboardMoving) state.moveTarget = null;
   if (!keyboardMoving && state.moveTarget) {
     // Keep the actual click as our destination while walking around the cliff.
@@ -200,13 +195,13 @@ export function updateLocalPlayer(dt) {
   }
   syncSupport(player);
   if (!len && !(player.dash > 0)) recordStep(player, player.z, false, '');
-  const bloodPX = player.x,
-    bloodPY = player.y;
+  const fromX = player.x,
+    fromY = player.y;
   feelWind();
   if (updateFlight(dt, mx, my)) {
     stayCaged();
     syncSupport(player);
-    afterMove(dt, bloodPX, bloodPY);
+    afterMove();
     return;
   }
   const dashing = player.dash > 0;
@@ -226,14 +221,14 @@ export function updateLocalPlayer(dt) {
     player.dash = Math.max(0, player.dash - dashDt);
   }
   let speed =
-    (player.circulation > state.time ? 1.16 : 1) *
+    (player.circulation > state.time ? RATES.circulation : 1) *
     PLAYER_WALK_SPEED *
     classOf().move *
     frostRate(player,state.time) *
     rideFactor() *
     (1 + (tonicGives('walk') + talentGives('move')) / 100) *
-    (player.smokeRush > state.time ? 1.32 : 1) *
-    (player.instinctUntil > state.time ? 1.25 : 1); // the ranger's Survival Instinct
+    (player.smokeRush > state.time ? RATES.smokeRush : 1) *
+    (player.instinctUntil > state.time ? RATES.instinct : 1);
   const stepping =
     !player.jumpT &&
     walkDt > 0 &&
@@ -259,7 +254,7 @@ export function updateLocalPlayer(dt) {
         riskyDeck(player.x + mx * step, player.y + my * step, state.time) &&
         !riskyDeck(player.x, player.y, state.time)) state.moveTarget = null;
     else if (step > 0) moveEntity(player, mx * step, my * step,true);
-    if (state.moveTarget && player.surfaceId && player.x === bloodPX && player.y === bloodPY) state.moveTarget = null;
+    if (state.moveTarget && player.surfaceId && player.x === fromX && player.y === fromY) state.moveTarget = null;
     if (state.moveTarget && !keyboardMoving) {
       // Stop the click-to-move command if an obstacle blocks progress.
       const remaining = Math.hypot(state.moveTarget.x - player.x, state.moveTarget.y - player.y);
@@ -269,14 +264,14 @@ export function updateLocalPlayer(dt) {
   if(ledgeRisk(dt,keyboardMoving?mx:0,keyboardMoving?my:0))return;
   stayCaged();
   syncSupport(player);
-  const walked = Math.hypot(player.x - bloodPX, player.y - bloodPY);
+  const walked = Math.hypot(player.x - fromX, player.y - fromY);
   // Lock the somersault to travel at takeoff. An archer may aim the opposite way midair.
   const gliding = (state.input.keys[' '] || state.input.keys['6']) && canFly();
   if (canFlip(player) && player.jumpT && player.jumpT < 0.25 && !player.flipAt && walked > 0 && !gliding) {
     player.flipAt = player.jumpT;
-    player.flipDir = player.x < bloodPX ? -1 : 1;
+    player.flipDir = player.x < fromX ? -1 : 1;
   }
-  player.walkCycle += walked * 0.14;
+  player.walkCycle += walked * STRIDE;
   player.walkBlend += (Math.min(1, walked / Math.max(0.001, dt) / PLAYER_WALK_SPEED) - player.walkBlend) * Math.min(1, dt * 14);
-  afterMove(dt, bloodPX, bloodPY);
+  afterMove();
 }

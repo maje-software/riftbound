@@ -1,27 +1,18 @@
 // The Cinderclock Works. The shearer marks lanes. The owl winds a cross and casts four barrages.
-import { sideHint, sideAction, strength } from './annexes.js';
+import { VALVE_WIDENS, sideHint, sideAction, strength } from './annexes.js';
 import { canReach } from '../combat/altitude.js';
-import { asPlayer, slots, player, state } from '../core/state.js';
-import { forEachHittable, asNearest } from '../core/party.js';
+import { player, state } from '../core/state.js';
+import { asNearest, forEachHittable, forEachInside, inRoom } from '../core/party.js';
 import { ahead, watchPlayers } from './predict.js';
 import { works as w, hatch, lift, floors, switches } from '../world/works.js';
-import { pocketAt } from '../core/constants.js';
-import { gameSfx, burst, toast, uiChanged } from '../core/events.js';
+import { announce, burst, fightSfx, gameSfx, toast, uiChanged } from '../core/events.js';
 import { enemies } from '../world/map.js';
-import { dungeonTeleport } from './dungeon.js';
-import { encounterActive, fightBusyToast } from './rules.js';
-import { dismount } from '../player/mounts.js';
-import { gainXp, progress } from '../player/progress.js';
-import { dropRelic } from '../items/gear.js';
+import { killXp } from '../player/progress.js';
+import { bossFell, dropRelic } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { hurtPlayer } from '../player/damage.js';
-import { didDeed } from '../quests/journey.js';
-import { spawnHazard } from '../combat/hazards.js';
-const inside = (p = player) => pocketAt(p.x, p.y) === 'mine';
-const party = () => slots.filter((s) => inside(s.avatar) && !s.sim.dead);
-const each = (fn) => {
-  for (const s of party()) asPlayer(s, fn);
-};
+import { advanceMark, spawnHazard } from '../combat/hazards.js';
+import { dungeonOf, setBeats } from './rooms.js';
 const dist = (o) => Math.hypot(o.x - player.x, o.y - player.y);
 const names = ['Flint, the Brass Fox', 'Orla, Keeper of Hours'];
 const HEART = { equipSlot: 'offhand', icon: '◈', name: 'Heart of the Works', stats: { crit: 6, haste: 9, defense: 4 } };
@@ -32,36 +23,24 @@ function reset() {
   w.hazards.length = 0;
   for (let j = enemies.length - 1; j >= 0; j--) if (owns(enemies[j])) enemies.splice(j, 1);
 }
+const { inside, party, each, empty, enter, leave, measure, bar } = dungeonOf('mine', w, reset);
+const atExit = () => dist(lift) < 78 || (w.mode === 'cleared' && dist(floors[1]) < 124);
 function lever() {
   return switches.findIndex((s, i) => dist(s) < 82 && !(w.power & (1 << i)));
 }
 function hint() {
   if (!inside()) return dist(hatch) < 105 ? 'E · CINDERCLOCK WORKS · OPEN AT ANY LEVEL' : '';
-  if (dist(lift) < 78 || (w.mode === 'cleared' && dist(floors[1]) < 124)) return 'E · LEAVE THE WORKS';
+  if (atExit()) return 'E · LEAVE THE WORKS';
   const side = sideHint('mine', w);
   if (side) return side;
   return w.mode === 'levers' && lever() >= 0 ? 'E · POWER THE BRIDGE' : '';
 }
 function start() {
   if (!inside()) {
-    if (dist(hatch) >= 105) return;
-    if (w.mode === 'cleared') return toast('WAIT FOR THE PARTY TO LEAVE');
-    if (encounterActive('mine')) return fightBusyToast();
-    if (w.mode === 'idle') {
-      reset();
-      w.mode = 'first';
-    }
-    dismount();
-    player.alt = 0;
-    dungeonTeleport(lift.x, lift.y);
-    toast('CINDERCLOCK WORKS · APPROACH THE BRASS DIAL');
+    if (dist(hatch) < 105) enter(lift, 'first', 'CINDERCLOCK WORKS · APPROACH THE BRASS DIAL');
     return;
   }
-  if (dist(lift) < 78 || (w.mode === 'cleared' && dist(floors[1]) < 124)) {
-    dungeonTeleport(hatch.x, hatch.y);
-    if (!slots.some((s) => inside(s.avatar))) reset();
-    return;
-  }
+  if (atExit()) return leave(hatch.x, hatch.y);
   if (sideAction('mine', w, each)) return;
   const i = lever();
   if (w.mode === 'levers' && i >= 0) {
@@ -70,15 +49,14 @@ function start() {
     burst(switches[i].x, switches[i].y, '#f5b957', 20);
     if (w.power === 3) {
       w.mode = 'second';
-      toast('BRIDGE POWERED · CROSS EAST');
-    } else toast('1 / 2 · PULL THE OTHER LEVER');
+      announce('BRIDGE POWERED · CROSS EAST');
+    } else announce('1 / 2 · PULL THE OTHER LEVER');
   }
 }
 function begin(n) {
-  const group = party();
-  w.level = group.reduce((sum, s) => sum + s.avatar.level, 0) / group.length;
+  measure(party(), 75);
   const f = floors[n],
-    hp = Math.round((n ? 1220 : 730) * (1 + Math.min(74, w.level - 1) * 0.122) * (1 + 0.65 * (group.length - 1)));
+    hp = Math.round((n ? 1220 : 730) * (1 + (w.level - 1) * 0.122) * w.scale);
   w.mode = 'battle';
   if (n) w.tiled = { at: state.time, speed: 230, phase: 1 };
   w.text = n ? 'Watch the hands' : 'Watch the claws';
@@ -100,7 +78,7 @@ function begin(n) {
     hit: 0,
     anim: 0,
   });
-  gameSfx('horn');
+  fightSfx('horn');
 }
 function mark(x, y, delay, size, power, angle = null) {
   w.hazards.push(
@@ -111,7 +89,7 @@ function mark(x, y, delay, size, power, angle = null) {
       r: size,
       age: 0,
       wait: delay,
-      damage: power * (1 + 0.069 * Math.min(74, w.level - 1)),
+      damage: power * (1 + 0.069 * (w.level - 1)),
       hit: false,
     }),
   );
@@ -120,8 +98,6 @@ function act(e, dt) {
   if (!inside()) return;
   e.clock -= dt;
   e.wind = Math.max(0, e.wind - dt);
-  e.hit = Math.max(0, e.hit - dt);
-  e.slow = Math.max(0, e.slow - dt);
   const center = floors[e.index],
     d = dist(e),
     hard = e.hp < e.max * 0.45;
@@ -140,7 +116,8 @@ function act(e, dt) {
     }
     return;
   }
-  const n = e.cast++ % 3,
+  const before = w.hazards.length,
+    n = e.cast++ % 3,
     { x, y } = ahead(player, 0.39, center),
     a = Math.atan2(y - e.y, x - e.x);
   e.face = a;
@@ -180,20 +157,21 @@ function act(e, dt) {
       const f = floors[1],
         ang = Math.atan2(y - f.y, x - f.x) + 0.48;
       const h = { x: f.x + Math.cos(ang) * 200, y: f.y + Math.sin(ang) * 200 };
-      mark(h.x, h.y, 2.2, (hard ? 85 : 105) + 22 * strength('mine', w), 35);
+      mark(h.x, h.y, 2.2, (hard ? 85 : 105) + VALVE_WIDENS * strength('mine', w), 35);
       w.hazards.at(-1).safe = true;
       e.wind = 2.24;
       e.clock = 3.3;
     }
   }
+  setBeats(e, w.hazards.slice(before), { lock: e.wind });
 }
 function tick(dt) {
   for (let j = w.hazards.length - 1; j >= 0; j--) {
     const h = w.hazards[j];
-    h.age += dt;
+    advanceMark(h, dt);
     if (h.age >= h.wait && !h.hit) {
       h.hit = true;
-      gameSfx(h.safe ? 'deepFreeze' : 'gearPress');
+      fightSfx(h.safe ? 'deepFreeze' : 'gearPress');
       forEachHittable(() => {
         const d =
           h.angle === null ? dist(h) : Math.abs((player.x - h.x) * Math.sin(h.angle) - (player.y - h.y) * Math.cos(h.angle));
@@ -202,7 +180,7 @@ function tick(dt) {
           player.inv <= 0 &&
           (h.angle === null || Math.abs((player.x - h.x) * Math.cos(h.angle) + (player.y - h.y) * Math.sin(h.angle)) < 960) &&
           // The molten floor is the second one: whoever is still at the lift or in a side tunnel does not stand on it.
-          (h.safe ? d > h.r && dist(floors[1]) < floors[1].r : d < h.r + 6 && canReach(h, player, 'area'))
+          (h.safe ? d > h.r && dist(floors[1]) < floors[1].r : d < h.r + player.r * 0.6 && canReach(h, player, 'area'))
         )
           hurtPlayer(h.damage, 0.5, 6, 'CLOCKWORK');
       });
@@ -211,10 +189,8 @@ function tick(dt) {
   }
 }
 function update(dt) {
-  if (!slots.some((s) => inside(s.avatar))) {
-    if (w.mode !== 'idle') reset();
-    return;
-  }
+  if (w.mode === 'idle') return;
+  if (empty()) return reset();
   watchPlayers(dt);
   each(() => {
     if (w.mode === 'first' && dist(floors[0]) < 256) begin(0);
@@ -223,31 +199,22 @@ function update(dt) {
   tick(dt);
 }
 function kill(e) {
+  const last = e.index === 1;
   w.hazards.length = 0;
-  gameSfx('victory');
+  w.mode = last ? 'cleared' : 'levers';
+  fightSfx('victory');
   burst(e.x, e.y, '#f2b05b', 39);
-  each(() => {
-    gainXp(e.index ? 26 : 14);
-    grantCurrency('coin', e.index ? 12 : 6);
-  });
-  if (!e.index) {
-    w.mode = 'levers';
-    each(() => toast('POWER THE NORTH AND SOUTH DYNAMOS · E'));
-    return;
-  }
-  w.mode = 'cleared';
-  each(() => {
-    didDeed('mine');
-    if (!progress().bosses.includes('mine')) {
-      progress().bosses.push('mine');
+  if (!last) announce('POWER THE NORTH AND SOUTH DYNAMOS · E');
+  forEachInside('mine', () => {
+    killXp(e, last ? 26 : 14);
+    const gold = grantCurrency('coin', last ? 12 : 6);
+    if (!last) return;
+    if (bossFell('mine')) {
       const item = dropRelic(e, HEART, 'Rare');
       item.name = HEART.name; // without the word for its rarity
       item.lore = 'Its second hand still points to the fire.';
       toast('RARE · HEART OF THE WORKS');
-    } else {
-      grantCurrency('frostCrystal', 3);
-      toast('CLEARED · 12 GOLD');
-    }
+    } else toast(`CLEARED · ${gold + grantCurrency('frostCrystal', 3)} GOLD`);
     uiChanged('bag');
     uiChanged('frontRefresh');
   });
@@ -256,6 +223,8 @@ export const worksFight = {
   id: 'mine',
   state: w,
   busy: () => w.mode !== 'idle',
+  joins: inRoom('mine'),
+  loud: () => w.mode === 'battle',
   owns,
   reset,
   update,
@@ -268,20 +237,13 @@ export const worksFight = {
   guestTick: tick,
   bar() {
     const e = active();
-    return inside() && e
-      ? {
-          title: names[e.index].toUpperCase(),
-          status: w.text + ' · ' + Math.ceil(e.hp) + ' HP',
-          share: e.hp / e.max,
-          angry: e.hp / e.max < 0.45,
-        }
-      : null;
+    return inside() && e ? { ...bar(names[e.index].toUpperCase(), w.text, [e], 1), angry: e.hp / e.max < 0.45 } : null;
   },
   marks: () =>
     inside()
       ? [[lift.x, lift.y, '#ffeabb', 5], ...floors.map((f) => [f.x, f.y, '#5dd3ed', 5])]
       : [[hatch.x, hatch.y, '#ffbb6d', 6]],
-  names: () => [[hatch.x,hatch.y, 'CINDERCLOCK WORKS', '#ffce7b']],
+  names: () => [[hatch.x, hatch.y, 'CINDERCLOCK WORKS', '#ffce7b']],
   journal: () => ({
     title: 'Cinderclock Works',
     text: 'Find the brass gate on the north side of Briarfall. Drive off Flint, power the north and south dynamos and face Orla across the bridge. The first clear awards Heart of the Works.',

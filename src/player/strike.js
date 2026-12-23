@@ -8,28 +8,43 @@ import { ownerOf } from '../core/party.js';
 import { asPlayer, curSlot, frostNovaFx, mouseWorld, player, projectiles } from '../core/state.js';
 import { isBlood } from '../encounters/blood.js';
 import { damageCow } from '../enemies/cows.js';
+import { awake } from '../enemies/rest.js';
 import { canHit, dealSpellDamage, defeatEnemy } from './combat.js';
 import { talentGives } from './talents.js';
 import { moveEntity } from '../world/collision.js';
-import { cows, enemies } from '../world/map.js';
+import { cows } from '../world/map.js';
 
 // Bosses (marked `boss: true` where they are made) and anything big can't be stunned or pushed.
 export const isHeavy = (t) => t.boss || isBlood(t) || t.dungeonBoss || (t.r || 0) >= 40;
-// Everything that can be hit within r of a point, nearest first.
-export function foesNear(x, y, r, withCows = true, source = player, mode = 'area') {
-  // A persistent field or a companion can be on a different floor from its owner.
-  const centre = source.x === x && source.y === y ? source : groundPoint(x, y, source);
-  const list = [];
+// What lies within r of a centre, nearest first: [distance, target]. Whether anything stands in between is the dear question.
+function within(centre, r, withCows) {
+  const { x, y } = centre,
+    list = [];
   const add = (t, hostile) => {
     const size = (t.r || 18) * 0.5;
     if (Math.abs(t.x - x) >= r + size || Math.abs(t.y - y) >= r + size) return;
     if (hostile && !canHit(t)) return;
     const d = spaceDistance(centre, t) - size;
-    if (d < r && canReach(centre, t, mode)) list.push([d, t]);
+    if (d < r) list.push([d, t]);
   };
-  for (const e of enemies) add(e, true);
+  for (const e of awake()) add(e, true);
   if (withCows) for (const c of cows) if (c.hp > 0) add(c);
-  return list.sort((a, b) => a[0] - b[0]).map((q) => q[1]);
+  return list.sort((a, b) => a[0] - b[0]);
+}
+// A persistent field or a companion can be on a different floor from its owner.
+const centreAt = (x, y, source) => (source.x === x && source.y === y ? source : groundPoint(x, y, source));
+// Everything that can be hit within r of a point, nearest first.
+export function foesNear(x, y, r, withCows = true, source = player, mode = 'area') {
+  const centre = centreAt(x, y, source),
+    list = [];
+  for (const [, t] of within(centre, r, withCows)) if (canReach(centre, t, mode)) list.push(t);
+  return list;
+}
+// Only the nearest of them. fits: a further condition.
+export function nearestFoe(x, y, r, source = player, mode = 'area', fits = null) {
+  const centre = centreAt(x, y, source);
+  for (const [, t] of within(centre, r, false)) if ((!fits || fits(t)) && canReach(centre, t, mode)) return t;
+  return null;
 }
 // Damage any target as the current player (crits, numbers, aggro, mastery XP and kills included).
 export function strike(t, amount, skill, source = skill) {
@@ -52,31 +67,31 @@ export function push(t, fromX, fromY, distance) {
   const d = Math.hypot(t.x - fromX, t.y - fromY) || 1;
   moveEntity(t, ((t.x - fromX) / d) * distance, ((t.y - fromY) / d) * distance);
 }
-// One poison at a time: a stronger one stays, whoever it is from (like the bleed of a critical hit in player/combat.js). A new
+// One poison at a time (the bleed of a critical hit is one too): a stronger one stays, whoever it is from. A new
 // one keeps the beat of the old, or poisoning faster than once a second would never let it bite.
 export function poison(t, damagePerSecond, seconds) {
   const old = t.poison;
   if (t.hp <= 0 || old?.dps > damagePerSecond) return;
   t.poison = { pid: curSlot.id, dps: damagePerSecond, left: seconds, tick: old ? old.tick : 1 };
 }
-// Once per tick on the host: stuns run out, poison bites once a second (as the player who applied it).
-// A kill can end a fight that then removes its creatures, so the list is copied first (into one reused array).
+// Once per tick on the host, for every creature: the flash of a blow, slows and stuns run out, and poison bites once a second
+// (as the player who applied it).
+// A kill can end a fight that then removes its creatures, so the few that carry something are listed first (in one reused array).
 const afflicted = [];
+const marked = (t) => t.hit > 0 || t.slow > 0 || t.stun > 0 || t.poison || t.soakedUntil || t.rimeUntil || t.emberUntil;
 export function updateAfflictions(dt) {
   afflicted.length = 0;
-  for (const t of enemies) afflicted.push(t);
-  for (const t of cows) afflicted.push(t);
+  for (const list of [awake(), cows]) for (const t of list) if (marked(t)) afflicted.push(t);
   for (const t of afflicted) {
+    if (t.hit > 0) t.hit = Math.max(0, t.hit - dt);
+    if (t.slow > 0) t.slow = Math.max(0, t.slow - dt);
     if (t.hp <= 0) {
       if (t.stun) t.stun = 0;
       if (t.poison) t.poison = null;
       if (t.soakedUntil || t.rimeUntil || t.emberUntil) t.soakedUntil = t.rimeUntil = t.emberUntil = 0;
       continue;
     }
-    if (t.stun > 0) {
-      t.stun = Math.max(0, t.stun - dt);
-      t.hit = Math.max(0, (t.hit || 0) - dt);
-    }
+    if (t.stun > 0) t.stun = Math.max(0, t.stun - dt);
     const p = t.poison;
     if (!p) continue;
     const owner = ownerOf(p);
@@ -115,7 +130,7 @@ export function aimPoint(range) {
   }
   return target;
 }
-// The foe closest to the cursor that is within range of the player (Shadowstep; guests run it too).
+// The foe closest to the cursor that is within range of the player (Death Mark).
 export function foeAtCursor(range) {
   if (!mouseWorld.known) return null;
   return (

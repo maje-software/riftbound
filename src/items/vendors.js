@@ -1,16 +1,16 @@
 // What every vendor sells, for which currency. Buying itself: items/shop.js.
-import { applyTalents } from '../player/talents.js';
 import { toast, uiChanged } from '../core/events.js';
 import { simRng } from '../core/seed.js';
-import { gear, player } from '../core/state.js';
+import { gear } from '../core/state.js';
 import { victories } from './regalia.js';
-import { addRelic, grantPattern, equipmentBases } from './gear.js';
+import { addRelic, grantPattern, equipmentBases, wornStats } from './gear.js';
 import { grantCurrency } from './loot.js';
 import { TONICS, giveTonic } from './tonics.js';
 import { stable, learnMount, MOUNTS } from '../player/mounts.js';
 import { gainXp, progress } from '../player/progress.js';
-import { callHelp, rankOf, serviceOf } from '../player/service.js';
+import { callHelp, lacksHelp, lacksRank } from '../player/service.js';
 import { HOME_FACTIONS, lacksStanding } from '../player/standing.js';
+import { statLine } from './attributes.js';
 
 // A ware: { name, desc, cost: { currency: n }, give(), can?() }. Costs are converted to gold by goldPrice().
 const tonic = (id, cost) => ({
@@ -28,9 +28,7 @@ const relic = (slot, name, rarity, stats, cost, set, lore) => ({
   equipSlot: slot,
   set,
   name,
-  desc: `${rarity} · ${slot === 'cloak' ? 'Cloak · ' : ''}${Object.entries(stats)
-    .map(([k, v]) => `+${v} ${k}`)
-    .join(', ')}`,
+  desc: `${rarity} · ${slot === 'cloak' ? 'Cloak · ' : ''}${statLine(stats)}`,
   rarity,
   cost,
   give() {
@@ -42,18 +40,14 @@ const socket = (slot) => [gear[slot], gear[slot + '2']].find((it) => it && !it.g
 const gem = (name, slot, stat, value) => ({
   cut: slot,
   name,
-  desc: `Set into the ${{ mainhand: 'weapon', offhand: 'off-hand', head: 'helmet', chest: 'chest piece', legs: 'greaves', hands: 'gloves', neck: 'necklace', ring: 'ring', shoulders: 'shoulders', trinket: 'trinket', cloak: 'cloak' }[slot]} you wear: +${value} ${stat}. One gem per item`,
+  desc: `Set into the ${{ mainhand: 'weapon', offhand: 'off-hand', head: 'helmet', chest: 'chest piece', legs: 'greaves', hands: 'gloves', neck: 'necklace', ring: 'ring', shoulders: 'shoulders', trinket: 'trinket', cloak: 'cloak' }[slot]} you wear: ${statLine({ [stat]: value })}. One gem per item`,
   cost: { frostCrystal: 5, coin: 25 },
   can: () => (socket(slot) ? '' : gear[slot] || gear[slot + '2'] ? 'Already socketed' : 'You wear nothing there'),
   give() {
     const it = socket(slot);
     it.gem = name;
     it.stats = { ...it.stats, [stat]: (it.stats?.[stat] || 0) + value };
-    if (stat === 'attack') player.shotDamage += value;
-    if (stat === 'vitality') {
-      player.max += value;
-      applyTalents();
-    }
+    wornStats(stat === 'attack' ? value : 0, stat === 'vitality' ? value : 0);
     uiChanged('gear');
   },
 });
@@ -74,7 +68,15 @@ const SMITH = [
   relic('head', 'Siege Helm', 'Epic', { vitality: 24, defense: 8, attack: 6 }, { coin: 150, trophy: 6, bone: 12, hide: 6 }),
   relic('legs', 'Long-Road Greaves', 'Epic', { vitality: 24, haste: 8, attack: 6 }, { coin: 150, trophy: 6, hide: 14 }),
   relic('mainhand', 'Masterwork Warblade', 'Epic', { attack: 33, crit: 6 }, { coin: 220, trophy: 9, bone: 18, frostCrystal: 5 }),
-  relic('cloak', 'Stormwatch Cloak', 'Common', { vitality: 4, defense: 1 }, { coin: 9 }, null, 'Rain beads and rolls off the blue wool.'),
+  relic(
+    'cloak',
+    'Stormwatch Cloak',
+    'Common',
+    { vitality: 4, defense: 1 },
+    { coin: 9 },
+    null,
+    'Rain beads and rolls off the blue wool.',
+  ),
 ];
 const STORES = [
   {
@@ -82,7 +84,7 @@ const STORES = [
     name: 'Escort',
     desc: 'Three soldiers go with you for three minutes',
     cost: { marks: 4 },
-    can: () => '',
+    can: lacksHelp,
     give: callHelp,
   },
   tonic('fury', { marks: 3 }),
@@ -104,11 +106,7 @@ const STORES = [
   ),
 ];
 function needsRank(rank, ware) {
-  const order = ['Recruit', 'Veteran', 'Champion', 'Warlord'];
-  return {
-    ...ware,
-    can: () => (order.indexOf(rankOf(serviceOf(progress()).renown).name) < order.indexOf(rank) ? `For the rank of ${rank}` : ''),
-  };
+  return { ...ware, can: () => lacksRank(rank) };
 }
 // The quartermasters of the homeland factions (player/standing.js): better pieces as one's standing with them grows.
 // [faction, [Friendly, Honored, Revered, Exalted] pieces as [slot, name, stats]]
@@ -181,20 +179,22 @@ function quartermaster(id) {
 export const VENDORS = {
   tinker: {
     travelling: true,
-    title: 'ADA’S MENDING CART', line: 'A pair of gloves, a little luck and a dry place to sleep. That’s all you need on this road.',
+    title: 'ADA’S MENDING CART',
+    line: 'A pair of gloves, a little luck and a dry place to sleep. That’s all you need on this road.',
     wares: [
-      relic('hands','Ropeworker’s Grips','Common',{haste:2,attack:2},{coin:8}),
-      relic('neck','Copper Thimble','Common',{vitality:6,healing:3},{coin:12}),
-      tonic('stone',{coin:6}),
+      relic('hands', 'Ropeworker’s Grips', 'Common', { haste: 2, attack: 2 }, { coin: 8 }),
+      relic('neck', 'Copper Thimble', 'Common', { vitality: 6, healing: 3 }, { coin: 12 }),
+      tonic('stone', { coin: 6 }),
     ],
   },
   nightcart: {
     travelling: true,
-    title: 'BRAM’S NIGHT MARKET', line: 'I buy from travellers who’ve decided to walk home in the daylight.',
+    title: 'BRAM’S NIGHT MARKET',
+    line: 'I buy from travellers who’ve decided to walk home in the daylight.',
     wares: [
-      relic('offhand','Lamplighter’s Buckler','Common',{reduction:2,vitality:4},{coin:14}),
-      relic('trinket','Seven Wick Lantern','Rare',{crit:3,haste:2},{coin:38}),
-      tonic('swift',{coin:7}),
+      relic('offhand', 'Lamplighter’s Buckler', 'Common', { reduction: 2, vitality: 4 }, { coin: 14 }),
+      relic('trinket', 'Seven Wick Lantern', 'Rare', { crit: 3, haste: 2 }, { coin: 38 }),
+      tonic('swift', { coin: 7 }),
     ],
   },
   ...Object.fromEntries(Object.keys(QUARTERMASTERS).map((id) => [id, quartermaster(id)])),
@@ -203,7 +203,6 @@ export const VENDORS = {
     line: 'Earn gold by carrying out orders and capturing banners.',
     ask: 'Open the stores',
     wares: STORES,
-    side: true,
   },
   smith: {
     title: 'THE FORGE',
@@ -211,7 +210,7 @@ export const VENDORS = {
     wares: SMITH.map((w) =>
       w.rarity === 'Epic' ? { ...w, can: () => (victories(progress()) ? '' : 'Clear a dungeon or boss') } : w,
     ),
-    hint: 'F opens the forge: craft, enchant and salvage, here as well.',
+    hint: 'F opens the forge: craft, enchant and salvage, here as well.', // under the wares
   },
   alchemist: {
     title: 'ELIXIRS',

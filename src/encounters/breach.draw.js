@@ -1,10 +1,11 @@
 // The Shattering. Place each seal on its own plane so a hillside cannot shear its rim.
-import { breach } from './breach.js';
+import { WARNING, breach } from './breach.js';
 import { state } from '../core/state.js';
-import { H, W, cam, ctx as g } from '../render/canvas.js';
-import { art, at, box, circle, fade, line, sat, seeded, shine, still, tau, trace, view } from '../render/battlePaint.js';
+import { H, W, cam, ctx as g, inView } from '../render/canvas.js';
+import { art, at, box, circle, fade, line, sat, shine, still, tau, trace } from '../render/battlePaint.js';
 import { terrainZ } from '../world/elevation.js';
 import { glow, shade } from '../render/landscape.js';
+import { seeded } from '../core/math.js';
 
 const { sin, cos, PI } = Math;
 const ink = '#130f23',
@@ -18,7 +19,7 @@ const ease = (k) => sat(k) ** 2 * (3 - 2 * sat(k));
 const done = () => breach.mode === 'won' || breach.mode === 'lost';
 const fadeEnd = () => (done() ? ease(breach.remaining / 1.8) : 1);
 const opening = () =>
-  breach.mode === 'warning' ? 0.15 + 0.85 * ease(1 - breach.remaining / 18) : done() ? 1 - ease(breach.elapsed / 1.5) : 1;
+  breach.mode === 'warning' ? 0.15 + 0.85 * ease(1 - breach.remaining / WARNING) : done() ? 1 - ease(breach.elapsed / 1.5) : 1;
 const noise = seeded(63457);
 const seeds = Array.from({ length: 96 }, () => [noise(), noise(), noise(), noise()]);
 
@@ -333,14 +334,14 @@ function stormGate(t, k) {
 }
 
 export function drawBreachGround() {
-  if (breach.mode === 'idle' || !view(breach.x, breach.y, 1150)) return;
+  if (breach.mode === 'idle' || !inView(breach.x, breach.y, 1150)) return;
   const t = state.time,
     k = opening(),
     p = schools[breach.type];
   g.save();
   g.globalAlpha *= fadeEnd();
-  const z = terrainZ(breach.x,breach.y);
-  g.translate(0,-z);
+  const z = terrainZ(breach.x, breach.y);
+  g.translate(0, -z);
   // A connector joins two independently projected centres. Never shear the discs.
   const lifted = (n) => n.y + z - terrainZ(n.x, n.y);
   if (breach.type === 'storm' && breach.mode === 'warning') at(breach.x, breach.y, 1, 0, () => stormGate(t, k));
@@ -408,7 +409,8 @@ function impact(mark, y, t) {
 }
 export function drawBreachHazards() {
   if (breach.mode !== 'active') return;
-  for (const mark of breach.marks) if (view(mark.x, mark.y, mark.r + 200)) impact(mark, mark.y - terrainZ(mark.x, mark.y), state.time);
+  for (const mark of breach.marks)
+    if (inView(mark.x, mark.y, mark.r + 200)) impact(mark, mark.y - terrainZ(mark.x, mark.y), state.time);
 }
 
 // The invaders bob above a trailing mantle. The pale bone mask and burning split jaw
@@ -575,7 +577,7 @@ function objective(node) {
 }
 
 export function drawBreachSky() {
-  if (breach.mode === 'idle' || !view(breach.x, breach.y, 960)) return;
+  if (breach.mode === 'idle' || !inView(breach.x, breach.y, 960)) return;
   if (!done() && breach.type !== 'storm') for (const node of breach.nodes) objective(node);
   const k = opening(),
     t = state.time;

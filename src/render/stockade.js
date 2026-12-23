@@ -3,6 +3,8 @@ import { state } from '../core/state.js';
 import { ctx, stillCanvas } from './canvas.js';
 import { glow, shade } from './landscape.js';
 import { brush } from './understory.js';
+import { seeded } from '../core/math.js';
+import { shelf } from './pictures.js';
 
 const ink = '#171524',
   brass = '#d59444',
@@ -15,7 +17,7 @@ const clans = {
   gloom: ['#231431', '#4f2a64', '#994da3', '#efd187', '#302136', '#a23eff', '#e680ff'],
   tide: ['#103044', '#176164', '#52ae95', '#ffdb89', '#7e684e', '#ef4e23', '#ffbd45'],
 };
-const tiles = new Map();
+const tiles = shelf();
 
 function clearing(b, colours, offset) {
   const { g, dot, l, p } = b;
@@ -30,8 +32,7 @@ function clearing(b, colours, offset) {
   g.restore();
   l('M-53 126Q-33 48 77 -63M-30 130Q-13 56 84 -49', '#29132125', 5);
   l('M-76 -55Q-141 10 -34 72M98 43Q124 2 87 -35', '#27162540', 5);
-  let seed = 91 + offset;
-  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const rand = seeded(91 + offset);
   for (let j = 0; j < 134; j++) {
     const a = rand() * 6.283,
       d = 42 + rand() * 112,
@@ -143,12 +144,7 @@ function apse(b, style, c) {
   if (style === 'tide') {
     beam(b, 'M-30 -30L-51 -119', 4);
     beam(b, 'M-63 -92L-20 -102', 3);
-    p(
-      'M-63 -92L-25 -100Q-32 -76 -19 -53L-58 -49Q-66 -67 -63 -92Z',
-      grad(-99, -42, '#fff5c9', '#d0a16b', '#714033'),
-      ink,
-      2,
-    );
+    p('M-63 -92L-25 -100Q-32 -76 -19 -53L-58 -49Q-66 -67 -63 -92Z', grad(-99, -42, '#fff5c9', '#d0a16b', '#714033'), ink, 2);
     p('M-51 -94Q-58 -67 -51 -50L-40 -51Q-48 -66 -40 -96Z', c[1]);
     l('M-64 -88L-22 -96M-59 -56L-20 -59', c[1], 3);
     l('M-64 -92L-44 -12L-3 -81', ink, 1.5);
@@ -215,8 +211,7 @@ function leanTo(b, style, c) {
   p('M-6 -60L12 -55L28 -10L23 -16L18 -8L8 -32Z', c[0] + '8c');
   l('M10 -57Q12 -43 32 -13', c[3], 1.6);
   beam(b, 'M-15 -60L-8 -74M-12 -64L-22 -74', 3);
-  if (style === 'frost')
-    p('M-48 -11Q-25 -31 -13 -65L23 -56L27 -34L17 -46L13 -42L10 -53L-11 -59L-19 -42L-22 -46Z', c[3]);
+  if (style === 'frost') p('M-48 -11Q-25 -31 -13 -65L23 -56L27 -34L17 -46L13 -42L10 -53L-11 -59L-19 -42L-22 -46Z', c[3]);
   if (style === 'gloom') {
     p('M-15 -61Q12 -79 5 -96Q22 -74 -4 -55Q-45 -60 -41 -86Q-34 -61 -15 -61Z', grad(-96, -58, bone, '#c38761'), ink, 2);
     p('M-24 -66L-16 -73L-4 -68L-8 -53L-17 -48L-21 -55Z', bone, ink, 2);
@@ -250,7 +245,7 @@ function supplies(b, c) {
     });
   b.at(17, -8, 0.72, 0.35, () => shield(b, c));
 }
-function hearth(b, c) {
+function hearth(b) {
   const { p, l, dot } = b;
   shade(0, 1, 23, 8, b.g);
   beam(b, 'M-10 0L6 -21M11 -1L-5 -22M0 1V-19', 4);
@@ -259,9 +254,8 @@ function hearth(b, c) {
   dot(0, -25, 15, 4, ink);
   for (let i = -1; i <= 1; i++) dot(i * 7, -25, 3, 1.5, '#765052');
 }
-function tile(style, fort, offset) {
-  const key = style + Number(fort) + offset;
-  if (tiles.has(key)) return tiles.get(key);
+const tile = (style, fort, offset) => tiles.keep(style + Number(fort) + offset, () => paintTile(style, fort, offset));
+function paintTile(style, fort, offset) {
   const c = clans[style],
     image = stillCanvas(552, 630),
     g = image.getContext('2d');
@@ -303,12 +297,11 @@ function tile(style, fort, offset) {
   at(offset ? 54 : 112, offset ? -106 : -56, 1, 0, () => supplies(b, c));
   const fireX = offset ? 141 : 70,
     fireY = offset ? -21 : 108;
-  at(fireX, fireY, 1, 0, () => hearth(b, c));
+  at(fireX, fireY, 1, 0, () => hearth(b));
   if (fort) {
     at(offset ? 71 : -54, 94, 0.68, offset ? -0.27 : 0.23, () => barricade(b, style, 5));
   }
   const tile = { image, flagX, flagY, fireX, fireY };
-  tiles.set(key, tile);
   return tile;
 }
 function pennant(c, t) {

@@ -5,7 +5,7 @@ import { closeEnough } from '../combat/altitude.js';
 import { forEachHittable } from '../core/party.js';
 import { player, state } from '../core/state.js';
 import { burst, gameSfx } from '../core/events.js';
-import { jumpHeight } from '../world/air.js';
+import { leaps } from '../world/air.js';
 export const afflictions = {
   whiteout: {
     name: 'Hoarfrost',
@@ -121,7 +121,7 @@ export function tickPulses() {
         player.stealthUntil > state.time ||
         player.fallT ||
         player.alt > 0 ||
-        jumpHeight(player) > 10 ||
+        leaps(player) ||
         !closeEnough(q, player, a.radius, 'area')
       )
         return;

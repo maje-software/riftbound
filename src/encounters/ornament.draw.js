@@ -1,9 +1,8 @@
 // Small drawing primitives for faceted relief, outlined inlay, radial paint and articulated pieces.
-import { ctx as g, cam, W, H } from '../render/canvas.js';
+import { ctx as g } from '../render/canvas.js';
 import { light as softLight } from '../render/gradients.js';
 export const ink = '#111424',
   tau = Math.PI * 2;
-export const visible = (x, y, pad = 100) => x > cam.x - pad && x < cam.x + W + pad && y > cam.y - pad && y < cam.y + H + pad;
 export function place(x, y, angle = 0, sx = 1, sy = sx) {
   g.save();
   g.translate(x, y);

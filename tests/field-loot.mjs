@@ -1,7 +1,6 @@
 // Check real inventory transfers, personal quest progress, pulse counterplay and the baked attack sounds.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1280, height: 800 } });
 try {
   const p = await browser.newPage(),
@@ -19,7 +18,6 @@ try {
     const { questById, available, story } = await import('/src/quests/journey.js');
     const { defeatEnemy } = await import('/src/player/combat.js');
     const { auraStep, tickPulses, frostRate, vulnerability, emberRate } = await import('/src/enemies/auras.js');
-    const { frontierEncounter } = await import('/src/encounters/frontier.js');
     const { bossCues } = await import('/src/audio/encounterCues.js');
     const { playFoley } = await import('/src/audio/foley.js');
     const check = (ok, why) => {
@@ -46,7 +44,6 @@ try {
       !story().on[q.id] && localSlot.bag.length === n && lootHint().includes('Chewed Collar'),
       'walking picked something up or no hint',
     );
-    check(!('starfallIn' in frontierEncounter || 'starfall' in frontierEncounter), 'starfall timer still installed');
     D.addPlayer('Second hunter');
     asPlayer(slots[1], () => check(!takeNearby() && !fieldLoot().length, 'second player took the first player’s items'));
     const count = stash.length - 1;

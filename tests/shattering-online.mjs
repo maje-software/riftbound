@@ -1,46 +1,8 @@
 // Two browser sessions verify the host signal, shared objectives, personal prizes and the roaming titan over a relay.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
-const i = process.argv.indexOf('--relay'),
-  relay = i < 0 ? '' : '&relay=' + encodeURIComponent(process.argv[i + 1]);
-const startBrowser = () =>
-  puppeteer.launch({
-    headless: true,
-    defaultViewport: { width: 1280, height: 800 },
-    args: [
-      '--disable-gpu',
-      '--disable-background-timer-throttling',
-      '--disable-renderer-backgrounding',
-      '--disable-backgrounding-occluded-windows',
-    ],
-  });
-const errors = [];
-const hostBrowser = await startBrowser(),
-  guestBrowser = await startBrowser();
-async function enter(b, mp) {
-  const p = await b.newPage();
-  p.on('pageerror', (e) => errors.push(e.message));
-  await p.goto(base + '?manual&mp=' + mp + '&seed=12345' + relay);
-  await p.waitForSelector('#roomInfo .code');
-  if (mp !== 'new') await p.click('[data-class=hemomancer]');
-  await startCampaign(p);
-  await p.evaluate(async () => {
-    const { netFrame } = await import('/src/net/replication.js');
-    const D = __riftboundDebug;
-    setInterval(() => {
-      if (window.pauseStep) return;
-      D.step(0.03);
-      netFrame(0.03);
-    }, 40);
-  });
-  await p.waitForFunction(() => document.querySelector('#overlay').style.display === 'none');
-  return p;
-}
+import { openPair } from './browser.mjs';
+const { host, guest, errors, close } = await openPair({ classes: [null, 'hemomancer'], driven: 40 });
 try {
-  const host = await enter(hostBrowser, 'new');
-  const code = await host.$eval('#roomInfo .code', (e) => e.textContent);
-  const guest = await enter(guestBrowser, code);
   await host.waitForFunction(() =>
     __riftboundDebug.peek().slots.some((s) => s.remote && s.avatar.originLocked && s.avatar.classId === 'hemomancer'),
   );
@@ -139,6 +101,5 @@ try {
   assert.deepEqual(errors, []);
   console.log('Shared signal, guest hazards, vent credit, Orun, party scaling and personal floor gear passed', hp);
 } finally {
-  await guestBrowser.close();
-  await hostBrowser.close();
+  await close();
 }

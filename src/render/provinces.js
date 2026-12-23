@@ -9,6 +9,7 @@ import { provincialBuilding, workday } from './provincialArt.js';
 import { cargoAt, deliveries, festival } from './fair.js';
 import { drawPerson } from './people.js';
 import { addLamp } from './sunlight.js';
+import { seeded } from '../core/math.js';
 
 const seen = (x, y, pad) => x + pad >= cam.x && x - pad <= cam.x + W && y + pad >= cam.y && y - pad <= cam.y + H + 400;
 const publicDoor = (b) => b.type === 'post' || b.type === 'inn' || b.type === 'watch';
@@ -98,8 +99,7 @@ function pave(p) {
   g.globalCompositeOperation = 'destination-in';
   box(g, -r, -r, 2 * r, 2 * r, fade);
   g.globalCompositeOperation = 'source-over';
-  let randomState = p.x * 6721 + p.y;
-  const random = () => ((randomState = Math.imul(randomState, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const random = seeded(p.x * 6721 + p.y);
   for (let i = 0; i < 1200; i++) {
     const a = random() * 6.28,
       d = r * Math.sqrt(random()) * 0.95;
@@ -157,7 +157,7 @@ export function provinceGround() {
 const fronts = new Map();
 const BARE = new Set(['wall', 'tower', 'rampart', 'bastion']); // these look the same everywhere on their side
 // What never changes about a building: where its foot is on the screen, its place in the depth order, and the names of its
-// pictures by the cargo that has arrived. No field here may be called x: the depth queue would lift the building once more.
+// pictures by the cargo that has arrived. The foot has the height of the ground in it already.
 const sites = new WeakMap();
 function siteOf(b, p) {
   let site = sites.get(b);

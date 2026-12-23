@@ -1,10 +1,26 @@
 // The campaign sun clock. Hosts advance only during live simulation ticks, guests sample it from each snapshot.
 export const cycleLengths = [15, 30, 60, 90, 120];
+// The sun is up from SUNRISE to SUNSET. phase() names the hours, `until` each of them ends.
+export const SUNRISE = 6,
+  SUNSET = 19.5;
+const FIRST_LIGHT = 4.7,
+  LAST_LIGHT = 20.8;
+const phases = [
+  [FIRST_LIGHT, 'Midnight'],
+  [6.4, 'Sunrise'],
+  [11, 'Morning'],
+  [13.7, 'Midday'],
+  [16.8, 'Afternoon'],
+  [18.5, 'Golden hour'],
+  [SUNSET, 'Sunset'],
+  [LAST_LIGHT, 'Twilight'],
+  [24, 'Moonrise'],
+];
 let h = 9,
   minutes = 60;
 export const hour = () => h;
 export const cycleLength = () => minutes;
-export const isNight = () => h < 6 || h >= 19.5;
+export const isNight = () => h < SUNRISE || h >= SUNSET;
 export function setHour(value) {
   if (Number.isFinite(value)) h = ((value % 24) + 24) % 24;
 }
@@ -27,24 +43,6 @@ export function dial() {
 }
 const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 export function sunlight(at = h) {
-  return smooth((at - 4.7) / 3.4) * smooth((20.8 - at) / 3.8);
+  return smooth((at - FIRST_LIGHT) / 3.4) * smooth((LAST_LIGHT - at) / 3.8);
 }
-export function phase(at = h) {
-  return at < 4.7
-    ? 'Midnight'
-    : at < 6.4
-      ? 'Dawn'
-      : at < 11
-        ? 'Morning'
-        : at < 13.7
-          ? 'Midday'
-          : at < 16.8
-            ? 'Afternoon'
-            : at < 18.5
-              ? 'Golden hour'
-              : at < 19.5
-                ? 'Sunset'
-                : at < 20.8
-                  ? 'Twilight'
-                  : 'Moonrise';
-}
+export const phase = (at = h) => phases.find(([until]) => at < until)[1];

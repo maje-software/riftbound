@@ -120,27 +120,11 @@ const byProfession = {
   foxfire: 'crossbow',
   gambler: 'satchel',
 };
-const byName = {
-  edda: 'shield',
-  quill: 'scroll',
-  corvin: 'scroll',
-  vetch: 'potion',
-  thessaly: 'grass',
-  pip: 'scroll',
-  nan: 'bread',
-  sorrel: 'scroll',
-  ysolde: 'bell',
-  ilka: 'bell',
-  nocturne: 'beacon',
-  hama: 'hammer',
-  rook: 'satchel',
-  brannic: 'shield',
-};
 const byRole = { Baker: 'bread', Storyteller: 'scroll', Mayor: 'scroll', Innkeeper: 'bell', Fishmonger: 'fish' };
 // Equipment, forearm and hand share an action track. A nearby player interrupts
 // the task so the quest giver can turn and acknowledge them without sliding away.
 export function occupation(n) {
-  return n.guard ? 'shield' : byName[n.id] || byProfession[n.vendor] || byRole[n.role];
+  return n.guard ? 'shield' : n.look?.tool || byProfession[n.vendor] || byRole[n.role];
 }
 const ease = (u) => {
   u = Math.min(1, Math.max(0, u));

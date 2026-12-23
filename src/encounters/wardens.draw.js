@@ -7,7 +7,7 @@ import { ink, tau, place, pair, shape, plate, trace, rim, lens, light } from './
 import { monsterPose } from '../render/colossi.js';
 import { countdown } from '../render/choreography.js';
 import { nearestAlive } from '../core/party.js';
-import { dungeonRooms } from './dungeon.js';
+import { REACHES, dungeonRooms, preyOf } from './dungeon.js';
 
 const bark = '#64372d',
   rust = '#b2602f',
@@ -236,10 +236,10 @@ export function drawNatureMob(e) {
   const t = state.time + e.seed,
     room = dungeonRooms[e.wing],
     c = room.color;
-  const hero = nearestAlive(e).avatar;
+  const hero = (preyOf(e) || nearestAlive(e)).avatar;
   const distance = Math.hypot(hero.x - e.x, hero.y - e.y);
   const left = countdown(e, 'attackIn');
-  const canCast = e.dungeonBoss || distance < (e.variant === 1 ? 550 : e.variant === 2 ? 260 : 0);
+  const canCast = e.dungeonBoss || distance < (e.variant === 1 ? REACHES.bolt : e.variant === 2 ? REACHES.roots : 0);
   const m = monsterPose(e, canCast && left < 0.87 ? Math.max(0.001, left) : 0, 0.87);
   if (!e.dungeonBoss && !e.variant && distance < e.r + hero.r + 11) {
     m.wind = Math.max(0, 1 - hero.inv / 0.25);

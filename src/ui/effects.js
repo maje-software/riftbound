@@ -1,26 +1,23 @@
 // Local portrait effects. Timers follow the simulation clock, including pauses and replicated party magic.
 import { afflictions } from '../enemies/auras.js';
 import { localSlot, slots, state } from '../core/state.js';
-import { encounterActive } from '../encounters/rules.js';
+import { inFight } from '../encounters/rules.js';
 import { inCity } from '../world/city.js';
-import { closeEnough } from '../combat/altitude.js';
 import { ancient, CHAIN } from '../encounters/ancient.js';
 import { dungeon, dungeonInside, dungeonShrines } from '../encounters/dungeon.js';
 import { blessings, trial } from '../encounters/boons.js';
+import { RATES, TIMED, percent } from '../player/buffs.js';
 import { FAITHS } from '../player/faith.js';
+import { FLIGHT } from '../player/flight.js';
+import { linked } from '../player/healing.js';
 import { MOUNTS, rideFactor } from '../player/mounts.js';
 import { TONICS } from '../items/tonics.js';
 import { emblem } from './medallions.js';
+import { STATS } from '../items/attributes.js';
 
 const MAX_ICONS = 8;
-const prayerNames = {
-  attack: 'damage',
-  crit: 'critical chance',
-  haste: 'haste',
-  regen: 'max health per second',
-  defense: 'defence',
-  ride: 'riding speed',
-};
+// What a prayer adds, where it is not simply one of the STATS.
+const prayerNames = { attack: 'damage', regen: 'max health per second', ride: 'riding speed' };
 const tonicColors = { fury: '#ea4528', swift: '#52edbf', stone: '#6c97cc', milk: '#f8e9ba' };
 const boonArt = {
   wrath: 'dmg',
@@ -34,15 +31,14 @@ const boonArt = {
 };
 function collect() {
   const list = [];
-  if (!state.started || state.dead || state.downed || state.won || !localSlot) return list;
+  if (!state.started || state.dead || state.downed || !localSlot) return list;
   const { avatar: a, progress: p } = localSlot;
   const now = state.time;
   const effect = (name, info, art, left, tint, bad = false, amount = '') => {
     if (left > 0) list.push({ name, info, art, left, tint, bad, amount });
   };
-  for(const [id, mark] of Object.entries(afflictions)) {
-    if(a[id]>now)effect(mark.name,mark.info,mark.art,a[id]-now,mark.colour,true);
-  }
+  for (const [id, mark] of Object.entries(afflictions))
+    if (a[id] > now) effect(mark.name, mark.info, mark.art, a[id] - now, mark.colour, true);
   // Slow is locally simulated. Chains refresh it every tick, but a single chain has a known break deadline.
   if (a.slowFor > 0) {
     const chain = ancient.hazards.find((h) => h.kind === 'chain' && h.holds && h.pid === localSlot.id);
@@ -58,8 +54,14 @@ function collect() {
       );
     else effect('Chilled', '−' + loss + '% movement speed.', 'mage/1', a.slowFor, '#8564ea', true);
   }
-  if (a.hp > 0 && a.hp < a.max && inCity(a.x, a.y) && !encounterActive())
-    effect('Hearthmere sanctuary', 'Recover 4% of maximum health each second within the walls.', 'heal', Infinity, '#90d595');
+  if (a.hp > 0 && a.hp < a.max && inCity(a.x, a.y) && !inFight(localSlot))
+    effect(
+      'Hearthmere sanctuary',
+      `Recover ${percent(RATES.sanctuary)} of maximum health each second within the walls.`,
+      'heal',
+      Infinity,
+      '#90d595',
+    );
   if (a.barrier > 0)
     effect(
       'Barrier',
@@ -80,29 +82,16 @@ function collect() {
       false,
       Math.ceil(a.shell),
     );
-  effect('Parry', 'First hit deals 65% less and readies Riposte.', 'guardian', a.parryUntil - now, '#fed28e');
-  effect('Riposte', 'Land Cleave for a 292% circular counter.', 'fury', a.riposteUntil - now, '#ffce46');
-  effect('Ambush recovery', 'Repeated stealth openers deal 120% until ready.', 'subtlety', a.ambushRest - now, '#b093ee');
-  effect('Guard', 'Take 22% less damage.', 'guardian', a.guardUntil - now, '#68b4f7');
-  if (a.bannerUntil > now)
-    effect('War Banner', 'Deal 20% more damage and take 20% less while under the banner.', 'warrior/2', Infinity);
-  effect('Frenzy', 'Basic attacks have a 30% shorter swing timer.', 'fury', a.frenzyUntil - now, '#f6692e');
-  effect('Life drain', 'Recover 9% of damage dealt, up to 10 health per hit.', 'blood', a.leechUntil - now, '#cb3857');
-  effect(
-    'Stealth',
-    a.opener ? 'Harder to detect. Your ambush is ready.' : 'Harder for enemies to detect.',
-    'shadowstalker/1',
-    a.stealthUntil - now,
-  );
-  effect('Smoke rush', 'Move 32% faster.', 'move', a.smokeRush - now, '#b55af1');
-  effect('Survival Instinct', 'Move 25% faster.', 'ranger/3', a.instinctUntil - now);
-  effect('Ember surge', 'Regenerate Ember 20% faster.', 'regen', a.emberRegenBuff, '#fec444');
+  for (const b of TIMED) {
+    const left = b.seconds ? a[b.field] : a[b.field] - now;
+    if (left > 0) effect(b.name, b.info(a), b.art, b.steady ? Infinity : left, b.tint);
+  }
   // Two healers can reach the same character. The Eclipse bonus does not stack.
   let eclipse = 0;
   for (const s of slots) {
     if (s.sim.dead || !s.crimson) continue;
     const c = s.crimson;
-    if (c.eclipse > now && (s.avatar === a || closeEnough(s.avatar, a, 430, 'heal'))) eclipse = Math.max(eclipse, c.eclipse);
+    if (c.eclipse > now && linked(s.avatar, a, RATES.eclipseReach)) eclipse = Math.max(eclipse, c.eclipse);
     if (c.stream?.ally === a) effect('Crimson Stream', 'Receiving a channelled heal.', 'hemomancer/1', c.stream.end - now);
     const b = c.bond;
     if (b && (b.p === a || b.q === a))
@@ -113,11 +102,16 @@ function collect() {
         b.end - now,
       );
   }
-  effect('Blood Eclipse', 'Take 30% less damage and receive 45% more healing.', 'hemomancer/5', eclipse - now);
-  effect('Circulation', 'Move 16% faster.', 'hemomancer/0', a.circulation - now);
+  effect(
+    'Blood Eclipse',
+    `Take ${percent(1 - RATES.eclipseTakes)} less damage and receive ${percent(RATES.eclipseHeals - 1)} more healing.`,
+    'hemomancer/5',
+    eclipse - now,
+  );
   if (a.memory > now && a.memoryOwner != null && slots.some((s) => s.id === a.memoryOwner && !s.sim.dead))
     effect('Blood Memory', 'Gradually restores health.', 'hemomancer/6', a.memory - now);
-  if (a.alt > 0) effect('Tailwind', 'Fly 70% faster after passing through a wind ring.', 'haste', a.boost, '#abeaff');
+  if (a.alt > 0)
+    effect('Tailwind', `Fly ${percent(FLIGHT.boost - 1)} faster after passing through a wind ring.`, 'haste', a.boost, '#abeaff');
   if (MOUNTS[a.mount])
     effect(
       MOUNTS[a.mount].name,
@@ -130,7 +124,7 @@ function collect() {
     const t = TONICS[id],
       left = p.tonics[id] - now;
     if (t?.give && left < 305)
-      effect(t.name, id === 'milk' ? '+1 defence and a moustache.' : t.desc + '.', 'tonic', left, tonicColors[id]);
+      effect(t.name, id === 'milk' ? '+1 armour and a moustache.' : t.desc + '.', 'tonic', left, tonicColors[id]);
   }
   const f = p.faith,
     god = FAITHS[f?.god];
@@ -138,7 +132,7 @@ function collect() {
     effect(
       god.name,
       Object.entries(god.prayer)
-        .map(([k, v]) => '+' + v + (k === 'defense' ? '' : '%') + ' ' + prayerNames[k])
+        .map(([k, v]) => '+' + v + (k === 'defense' ? '' : '%') + ' ' + (prayerNames[k] || STATS[k].toLowerCase()))
         .join(', ') + '.',
       'covenant',
       f.ends - now,

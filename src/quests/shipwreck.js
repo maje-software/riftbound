@@ -5,15 +5,15 @@ import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
 import { alivePlayers } from '../core/party.js';
 import { asPlayer, player } from '../core/state.js';
 import { clearShapes } from '../combat/shapes.js';
-import { dungeonTeleport } from '../encounters/dungeon.js';
+import { teleportTo } from '../player/teleport.js';
 import { encounterActive, fightBusyToast } from '../encounters/rules.js';
 import { makeElite } from '../enemies/elites.js';
 import { addRelic } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { progress } from '../player/progress.js';
-import { bells, secrets } from '../world/coast.js';
+import { bells, harbourTune, secrets } from '../world/coast.js';
 import { enemies } from '../world/map.js';
-import { anchorage, decks, landing, sea, west, wreck } from '../world/tide.js';
+import { anchorage, decks, landing, ship, west, wreck } from '../world/tide.js';
 import { didDeed } from './journey.js';
 import { deployPatrols, pilotAction, pilotHint } from './pilots.js';
 
@@ -26,14 +26,13 @@ const note = (id) => {
   uiChanged('frontRefresh');
   return true;
 };
-const tune = [2, 0, 1];
 const bellsHeard = () => log().includes('threebells');
 export function shoreHint() {
   if (pocketAt(player.x, player.y) !== 'tide') return '';
   const line = pilotHint();
   if (line) return line;
   if (near(anchorage, 105)) return 'E · THE STRANDED MERCY · DUNGEON';
-  if (near(landing, 92) || (sea.crossing === 'clear' && near(decks[2], 110))) return 'E · RETURN TO BELLHAVEN';
+  if (near(landing, 92) || (ship.crossing === 'clear' && near(decks[2], 110))) return 'E · RETURN TO BELLHAVEN';
   const bell = bells.find((o) => near(o, 76));
   if (bell) return 'E · RING THE ' + bell.name.toUpperCase() + ' BELL';
   const stash = secrets.findIndex((o) => near(o, 82));
@@ -43,14 +42,14 @@ export function shoreHint() {
 export function shoreAction() {
   if (pilotHint()) return pilotAction();
   if (near(anchorage, 105)) {
-    if (encounterActive('talk')) return fightBusyToast();
-    if (sea.crossing === 'clear') return toast('WAIT FOR YOUR PARTY TO DISEMBARK');
-    dungeonTeleport(landing.x + 70, landing.y);
+    if (encounterActive('mercy')) return fightBusyToast();
+    if (ship.crossing === 'clear') return toast('WAIT FOR YOUR PARTY TO DISEMBARK');
+    teleportTo(landing.x + 70, landing.y);
     toast('THE STRANDED MERCY · CLEAR THE HOLD');
     return;
   }
   if (wreck(player)) {
-    dungeonTeleport(anchorage.x + 74, anchorage.y + 24);
+    teleportTo(anchorage.x + 74, anchorage.y + 24);
     toast('BELLHAVEN QUAY');
     return;
   }
@@ -61,15 +60,14 @@ export function shoreAction() {
     burst(b.x, b.y - 53, '#ffca62', 24);
     gameSfx(['loot', 'ui', 'iceSpike'][n]);
     if (bellsHeard()) return toast(b.name.toUpperCase() + ' · THE CHAPEL BELL ANSWERS');
-    const ok = n === tune[p.chime || 0];
-    p.chime = ok ? (p.chime || 0) + 1 : n === tune[0] ? 1 : 0;
-    if (p.chime === 3) {
-      p.chime = 0;
-      note('threebells');
-      gameSfx('horn');
-      return toast('AN ANSWER FROM BELOW · FIND SEN');
-    }
-    return toast(ok ? b.name.toUpperCase() + ' · ' + p.chime + '/3' : 'TRY SEN’S SONG · GULL, WAVE, KEEL');
+    if (n !== harbourTune[p.chime || 0]) p.chime = 0; // from the beginning, for which this may be the right one
+    if (n !== harbourTune[p.chime || 0]) return toast('TRY SEN’S SONG · GULL, WAVE, KEEL');
+    p.chime = (p.chime || 0) + 1;
+    if (p.chime < harbourTune.length) return toast(b.name.toUpperCase() + ' · ' + p.chime + '/' + harbourTune.length);
+    p.chime = 0;
+    note('threebells');
+    gameSfx('horn');
+    return toast('AN ANSWER FROM BELOW · FIND SEN');
   }
   const i = secrets.findIndex((o) => near(o, 82));
   if (i < 0 || !note('drift' + i)) return;
@@ -97,11 +95,11 @@ const boarder = (e) => e.mercy && e.hp > 0;
 const cheer = (message) => {
   for (const slot of afloat()) asPlayer(slot, () => toast(message));
 };
-export function resetWreck() {
+function resetWreck() {
   for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].mercy) enemies.splice(i, 1);
   clearShapes((s) => wreck(s));
-  sea.deck = 0;
-  sea.crossing = 'idle';
+  ship.deck = 0;
+  ship.crossing = 'idle';
 }
 function wave(h, types) {
   for (const [i, type] of types.entries()) {
@@ -111,12 +109,12 @@ function wave(h, types) {
     });
     enemies.push(e);
   }
-  sea.crossing = 'battle';
+  ship.crossing = 'battle';
 }
 const packs = [
-  ['scuttler','scuttler','wakeflame','scuttler'],
-  ['wakeflame','scuttler','wakeflame','scuttler','wakeflame'],
-  ['captainRoan']
+  ['scuttler', 'scuttler', 'wakeflame', 'scuttler'],
+  ['wakeflame', 'scuttler', 'wakeflame', 'scuttler', 'wakeflame'],
+  ['captainRoan'],
 ];
 const wilds = [
   ['scuttler', 2300, 6820],
@@ -150,10 +148,10 @@ const wilds = [
   ['skate', 8139, 6220],
   ['wakeflame', 8929, 5450],
 ];
+// The coast's own creatures live there only while somebody of the party does.
 let ashore = false;
-export function updateWreck() {
-  const alive = alivePlayers();
-  const coast = alive.some((s) => pocketAt(s.avatar.x, s.avatar.y) === 'tide');
+export function updateShore() {
+  const coast = alivePlayers().some((s) => pocketAt(s.avatar.x, s.avatar.y) === 'tide');
   if (coast && !ashore) {
     for (const [kind, x, y] of wilds) enemies.push(makeElite(kind, west + x * 2, y * 2, { coaster: true, quest: 'coast' }));
     deployPatrols();
@@ -163,27 +161,28 @@ export function updateWreck() {
     for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].coaster) enemies.splice(i, 1);
     ashore = false;
   }
-  if (!coast && sea.crossing === 'idle') return;
+}
+function updateWreck() {
   const group = afloat();
   if (!group.length) {
-    if (sea.crossing !== 'idle') resetWreck();
+    if (ship.crossing !== 'idle') resetWreck();
     return;
   }
-  const h = decks[sea.deck];
-  if (sea.crossing === 'clear') return;
-  if (sea.crossing === 'idle' || sea.crossing === 'cross') {
-    if (group.some((s) => spaceDistance(h, s.avatar) < h.rx - 106)) wave(h, packs[sea.deck]);
+  const h = decks[ship.deck];
+  if (ship.crossing === 'clear') return;
+  if (ship.crossing === 'idle' || ship.crossing === 'cross') {
+    if (group.some((s) => spaceDistance(h, s.avatar) < h.rx - 106)) wave(h, packs[ship.deck]);
     return;
   }
   if (enemies.some(boarder)) return;
   clearShapes((o) => wreck(o));
   gameSfx('victory');
-  if (sea.deck < 2) {
-    sea.deck++;
-    sea.crossing = 'cross';
-    return cheer('GANGPLANK LOWERED · ' + decks[sea.deck].name.toUpperCase());
+  if (ship.deck < 2) {
+    ship.deck++;
+    ship.crossing = 'cross';
+    return cheer('GANGPLANK LOWERED · ' + decks[ship.deck].name.toUpperCase());
   }
-  sea.crossing = 'clear';
+  ship.crossing = 'clear';
   for (const s of group)
     asPlayer(s, () => {
       if (note('mercy')) {
@@ -201,7 +200,7 @@ export function updateWreck() {
       toast('THE MERCY IS FREE · EXIT AT THE QUARTERDECK');
     });
 }
-export function mercyBar() {
+function mercyBar() {
   if (!wreck(player)) return null;
   const captain = enemies.find((e) => e.type === 'captainRoan' && boarder(e));
   return captain
@@ -213,3 +212,14 @@ export function mercyBar() {
       }
     : null;
 }
+// The Stranded Mercy as a fight (an entry of encounters/fights.js): three decks, each held by a part of the crew.
+export const mercyFight = {
+  id: 'mercy',
+  state: ship,
+  busy: () => ship.crossing !== 'idle',
+  loud: () => ship.crossing === 'battle',
+  joins: (slot) => wreck(slot.avatar),
+  reset: resetWreck,
+  update: updateWreck,
+  bar: mercyBar,
+};

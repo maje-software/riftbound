@@ -308,7 +308,7 @@ const PAINT = {
     oval(0, 31, 45, 11, '#0006');
     ctx.save();
     ctx.translate(0, 6);
-    ctx.scale(1.44, 1.46);
+    ctx.scale(1.45, 1.45);
     paintGolem('crystal', t, e.hit > 0, '', motion);
     ctx.restore();
   },

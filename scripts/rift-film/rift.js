@@ -1,6 +1,6 @@
 // The Rift | 1280 x 720, 24fps. Frame-accurate standalone staging.
 (() => {
-  const { sin, cos, PI, exp, abs, sqrt, max, min, pow, floor } = Math,
+  const { sin, cos, PI, exp, abs, max, min, pow, floor } = Math,
     T = PI * 2;
   const W = 1280,
     H = 720,
@@ -246,7 +246,6 @@
   // Drift and tumble with the blocks as the broken aqueduct falls through the breach.
   function chunk(x, y, z, rx, ry, rz, w, h, d, style = 0) {
     const pts = [],
-      faces = [],
       proj = 880;
     const X = cos(rx),
       x1 = sin(rx),
@@ -283,7 +282,7 @@
       if ((b[0] - a[0]) * (u[1] - a[1]) < (u[0] - a[0]) * (b[1] - a[1])) continue;
       let bright = (u[2] - a[2]) / (w + h + d),
         g = bright < -0.25 ? '#74578b' : bright > 0.26 ? '#15112c' : '#392958';
-      let q = path(
+      path(
         'M' + p.map((v) => v[0] + ' ' + v[1]).join('L') + 'Z',
         lin(a[0], a[1], u[0], u[1], g, j % 2 ? '#201838' : '#080b21'),
         '#21142f',
@@ -382,8 +381,7 @@
       for (let j of [-1, 1]) {
         let m = i * 8 + 4 * j,
           e = hash(m),
-          spread = 36 + k * 285 + 17 * t * t,
-          f = -0.63 + i * 0.014;
+          spread = 36 + k * 285 + 17 * t * t;
         let x = j * (147 + e * spread + 144 * rush),
           y = 97 + 37 * j + 67 * sin(i * 0.11) + j * spread * sin(m * 2.3) * 0.73 + 12 * t * t;
         objs.push([x, y, z, 0.46 + t * 0.65 * hash(m + 8), k * e * 1.2, j * (t * 0.32 + e * k), 74, 32, 19, (i % 8) + 0.1]);
@@ -421,10 +419,7 @@
   }
   // Nadir. Paired fingers support the wing membrane, with the wrists leading every stroke.
   const dark = '#09071a',
-    edge = '#ab8ac9',
-    ivory = '#ffeece',
-    ember = '#ffb554',
-    ash = '#45375e';
+    edge = '#ab8ac9';
   function fang(x, y, w, h, tilt = 0, flip = false) {
     at(x, y, tilt, 1, flip ? -1 : 1);
     path(
@@ -820,8 +815,8 @@
     );
     c.translate(-640, -360);
     plate(night, 1.05, 0.5 - 0.47 * pan, 0.5 + 0.41 * cos(0.9 * t));
-    for (let j = 0; j < 6; j++) {
-      let v = t - [0.36, 1.41, 2.47, 4.03, 6.53, 8.43][j];
+    for (let j = 2; j < 6; j++) {
+      let v = t - [0, 0, 2.47, 4.03, 6.53, 8.43][j]; // (the first two flashed before this scene begins)
       if (v < 0 || v > 0.34) continue;
       at();
       plus();
@@ -953,7 +948,6 @@
     }
     if (t < 3.2) haze(630, 577, 301 * (1.1 - rise * 0.92), '#d49dfabf');
     motes(t, 184, true, 1.61);
-    full('#08051a', 1 - ease(0, 0.55, t));
     border(0.88);
   }
   function recoil(t) {
@@ -1025,7 +1019,6 @@
       haze(645, 331, 283, '#ec9bf5', 2.5);
       end();
     }
-    full('#080818', ease(2.37, 3.06, t));
     let slim = ease(1.77, 2.41, t) * 0.4;
     if (slim > 0) {
       at(642, 347, 0, 1, 1);
@@ -1169,10 +1162,9 @@
 
   // The breach. Depth is the distance to the lens. A wave rolls out of a narrow seam, resolves into
   // individual bodies, then spills past the two edges of the frame.
-  const tau = T,
-    alpha = (a) => {
-      c.globalAlpha *= cl(a);
-    };
+  const alpha = (a) => {
+    c.globalAlpha *= cl(a);
+  };
   function smoke(x, y, t, h, seed, rich = false) {
     const ash = cached('soot', 216, 218, () => {
       for (let j = 0; j < 40; j++) {
@@ -1412,8 +1404,7 @@
       r = [];
     for (let i = 0; i < 65; i++) {
       let u = i / 64,
-        y = 1002 * u - 501,
-        v = cos(u * PI * 2 - PI);
+        y = 1002 * u - 501;
       let half = pow(max(0, 1 - abs(2 * u - 1)), 1.26) * (203 + 14 * sin(i * 0.42 + t * 1.96) + hash(i) * 52) * spike;
       let m = sin(i * 0.64 + t * 0.5) * 22 + hash(3 * i) * 24 + 44 * sin(i * 0.19 + 0.63 * t);
       l.push([m - half, y]);
@@ -1570,14 +1561,14 @@
     full('#0a071b', max(1 - ease(0, 0.37, t), ease(5.52, 5.8, t)));
     border(0.78);
   }
-  function missile(ax, ay, bx, by, q, ice = false) {
+  function missile(ax, ay, bx, by, q) {
     if (q <= 0 || q > 1) return;
     const arc = sin(q * PI),
       x = ax + (bx - ax) * q,
       y = ay + (by - ay) * q - 72 * arc;
     at(x, y, Math.atan2(by - ay - 72 * PI * cos(q), bx - ax));
     plus();
-    let col = ice ? '#50fffc' : '#ff6425';
+    let col = '#ff6425';
     path('M0 7Q-44 2 -135 25Q-71 0 0 -9Z', lin(-135, 0, 4, 0, col + '00', col + 'dd', '#ffffcb'));
     haze(0, 0, 33, col);
     oval(0, 0, 9, 4, '#ffffd3');
@@ -1740,7 +1731,7 @@
         );
       }
       drake(c, time, 1200 - 407 * t, 168 + 78 * cos(t * 1.8), 0.56, { phase: 2, bank: 0.2 * sin(t * 1.8) });
-      wyrm(c, time, 477 + 231 * t, 372 + 68 * sin(t * 1.87), 0.31, { mirror: true, phase: 2, bank: 0.14 });
+      wyrm(c, time, 477 + 231 * t, 372 + 68 * sin(t * 1.87), 0.31, { mirror: true, phase: 2, bank: -0.14 });
     } else {
       let u = ease(-0.16, 2.26, t),
         fly = max(0, t - 3.01);
@@ -1983,7 +1974,6 @@
       box(-3, -419, 5, 92, '#3d2c40');
       oval(0, -367, 8, 8, '#ffaa56', '#462136', 2);
       path('M0 -432L7 -399L0 -391L-6 -399Z', '#ed975a', '#3f2636', 2);
-      if (variant % 2) path('M2 -405L61 -416L42 -402L66 -393L2 -386Z', '#8f172f', dark, 2);
       path('M-54 1L-51 -76L-66 -74L0 -151L68 -72L51 -74L56 1Z', '#402c40', '#120c1d', 4);
       ln('M-66 -74L0 -152L66 -74', '#cc8f7f', 4.8);
       oval(0, -60, 42, 42, '#271327', '#d8976e', 3);
@@ -2043,7 +2033,7 @@
       let x = -1040 + j * 282 + distance;
       if (x < -242 || x > 1620) continue;
       let idx = 2 - j,
-        hit = idx === 0 ? 2.22 : idx === 1 ? 3.53 : idx === 2 ? 4.46 : idx < 0 ? -5 : 7;
+        hit = hits[idx] ?? -5; // passed before the scene begins
       let scale = idx === 2 ? 1.04 : idx >= 0 ? 0.78 : 0.59 + 0.19 * hash(j);
       let y = idx === 0 ? 499 : idx === 1 ? 565 : idx === 2 ? 542 : 525 + 58 * sin(j * 19.7);
       ar.push([x, y, scale, t - hit, j]);

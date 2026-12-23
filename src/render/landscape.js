@@ -342,7 +342,7 @@ export function canopyWind(x, y, t) {
 }
 export function canopy(o, scale, biome, crown) {
   const { x, y } = o;
-  if (atSea(x, y)) return true;
+  if (atSea(x, y)) return;
   const { seed, id, variant, leafy } = canopyInfo(o, biome);
   const t = state.time;
   const h = (132 + seed * 58) * scale,
@@ -367,7 +367,6 @@ export function canopy(o, scale, biome, crown) {
     ctx.fillStyle = '#fff7aa';
     ctx.fillRect(px, py, 2, 2);
   }
-  return true;
 }
 const PAINTED = new Set(['house', 'inn', 'smithy', 'keep', 'alchemist']);
 export function building(g, b, side, n) {

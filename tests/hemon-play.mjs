@@ -1,15 +1,28 @@
 // End-to-end balance check. Warp to the chalice before the pull, then normal input at 10 decisions per second.
-// Run with --matrix for the six classes and a stationary control. No invulnerability or direct damage.
+// Run with --matrix for the six classes and a stationary control, or --classes=mage,warrior for some of them.
+// No invulnerability or direct damage.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((s) => s.startsWith('http')) || 'http://localhost:5173/';
-const matrix = process.argv.includes('--matrix');
-const cases = matrix ? ['ranger', 'warrior', 'mage', 'shadowstalker', 'necromancer', 'hemomancer', 'stationary'] : ['ranger'];
+import puppeteer, { base, startCampaign } from './browser.mjs';
+// What each scenario must do. No class wins with this simple play: the ranger has to break the first heart within 45 seconds
+// and to live until the king has risen again. The five others are printed for reading the balance.
+const scenarios = {
+  ranger: 'first heart',
+  warrior: 'any',
+  mage: 'any',
+  shadowstalker: 'any',
+  necromancer: 'any',
+  hemomancer: 'any',
+  stationary: 'die',
+};
+const asked = process.argv
+  .find((v) => v.startsWith('--classes='))
+  ?.slice(10)
+  .split(',');
+const cases = asked || (process.argv.includes('--matrix') ? Object.keys(scenarios) : ['ranger']);
+for (const name of cases) assert(scenarios[name], `No scenario "${name}". There are: ${Object.keys(scenarios).join(', ')}`);
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1200, height: 800 } });
 try {
   for (const scenario of cases) {
-    const selection = process.argv.find((v) => v.startsWith('--classes='));
-    if (selection && !selection.slice(10).split(',').includes(scenario)) continue;
     const p = await browser.newPage(),
       faults = [];
     p.on('pageerror', (e) => faults.push(e.message));
@@ -114,6 +127,7 @@ try {
         phase = 0,
         seconds = 0;
       const trace = [],
+        broke = {}, // phase -> when the king entered it, in seconds
         casts = new Set(),
         phases = new Set(),
         used = {};
@@ -130,6 +144,7 @@ try {
         }
         phases.add(w.phase);
         casts.add(e.cast);
+        broke[w.phase] ??= seconds;
         if (a.hp < lastHP || prev !== e.cast || phase !== e.phase) {
           trace.push(
             [
@@ -222,19 +237,20 @@ try {
         trace: trace.slice(-10),
         casts: [...casts],
         phases: [...phases],
+        broke,
         reward: s.progress.bosses.includes('hemon'),
       };
     }, still);
     console.log(scenario, run);
     assert.deepEqual(faults, []);
     assert(!run.godMode && (run.dead || run.won));
-    if (scenario === 'ranger') {
+    if (scenarios[scenario] === 'first heart') {
       assert(run.tempo >= 1.5);
-      assert(run.phases.includes(2));
+      assert(run.broke[2] < 45, `The ranger does too little: ${JSON.stringify(run)}`);
       for (const cast of ['draw', 'shove', 'writ', 'rings', 'echo', 'blade']) assert(run.casts.includes(cast), cast);
     }
     if (run.won) assert(run.reward && run.phases.length === 3 && !run.dead);
-    if (still) assert(run.dead && !run.won);
+    if (scenarios[scenario] === 'die') assert(run.dead && !run.won, 'Standing still should be deadly');
     await p.close();
   }
 } finally {

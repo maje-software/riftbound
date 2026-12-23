@@ -1,11 +1,12 @@
 // A tidal chapel of brass and slate. The wardens swing their bells before each peal.
 import { eruption } from '../render/groveSpells.js';
-import {submitGate} from '../render/doorways.js';
+import { submitGate } from '../render/doorways.js';
 import { drawDelve } from '../render/delveArt.js';
 import { projectLandscape } from '../render/hills.js';
-import { cam, ctx as g, W, H } from '../render/canvas.js';
+import { ctx as g, inView } from '../render/canvas.js';
 import { glow, plaque } from '../render/landscape.js';
 import { drawCombat, drawParty } from '../render/actors.js';
+import { openView } from '../render/effects.js';
 import { belfryGate } from '../world/relief.js';
 import { bells, stairs } from '../world/belfry.js';
 import { belfry } from './belfry.js';
@@ -14,7 +15,6 @@ const tau = Math.PI * 2,
   ink = '#091521',
   mint = '#77fff1',
   gold = '#fac878';
-const visible = (x, y, r = 70) => x + r > cam.x && y + r > cam.y && x - r < cam.x + W && y - r < cam.y + H;
 function poly(c, pts, out = ink) {
   g.beginPath();
   for (let j = 0; j < pts.length; j += 2) g.lineTo(pts[j], pts[j + 1]);
@@ -88,29 +88,30 @@ function gate(x, y) {
   }
 }
 export function drawBelfryGate() {
- if(submitGate('bell',belfryGate))return;
-  if (!visible(belfryGate.x, belfryGate.y, 210)) return;
+  if (submitGate('bell', belfryGate)) return;
+  if (!inView(belfryGate.x, belfryGate.y, 210)) return;
   gate(belfryGate.x, belfryGate.y);
   plaque('THE DROWNED BELFRY', belfryGate.x, belfryGate.y - 153, mint);
 }
 export { drawBellGuard } from '../render/vaultKeepers.js';
 export function drawBelfry() {
+  openView(g);
   drawDelve('belfry', belfry);
-  g.save();
-  g.translate(-cam.x, -cam.y);
-  gate(stairs.x, stairs.y);
-  plaque('WAY OUT', stairs.x, stairs.y + 60, mint);
+  if (inView(stairs.x, stairs.y, 210)) {
+    gate(stairs.x, stairs.y);
+    plaque('WAY OUT', stairs.x, stairs.y + 60, mint);
+  }
   if (belfry.mode === 'ready') {
     const b = bells[belfry.stage];
     plaque('◆ ' + b.name.toUpperCase(), b.x, b.y - 106, gold);
   }
-  if (belfry.mode === 'cleared') {
+  if (belfry.mode === 'cleared' && inView(bells[2].x, bells[2].y, 210)) {
     gate(bells[2].x, bells[2].y);
     plaque('RETURN TO SALTWIND', bells[2].x, bells[2].y + 53, mint);
   }
-  for (const h of belfry.hazards) eruption(h, true);
+  for (const h of belfry.hazards) eruption(h);
   projectLandscape();
-  drawCombat(visible);
+  drawCombat(inView);
   drawParty();
   g.restore();
 }

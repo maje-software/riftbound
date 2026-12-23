@@ -1,8 +1,8 @@
 // Warning shapes on the ground that hit a moment later: circles, rings, cones, lines, sweeping beams, waves. Used by elite
 // enemies (enemies/elites.js) and the Cleansing Maw (encounters/maw.js). Drawn by render/shapes.js.
-import { jumpHeight } from '../world/air.js';
+import { leaps } from '../world/air.js';
 import { canReach } from './altitude.js';
-import { groundWave, hitOnce, spawnHazard } from './hazards.js';
+import { advanceMark, groundWave, hitOnce, spawnHazard } from './hazards.js';
 import { forEachHittable } from '../core/party.js';
 import { player } from '../core/state.js';
 import { hurtPlayer } from '../player/damage.js';
@@ -13,7 +13,9 @@ import { hurtPlayer } from '../player/damage.js';
 //   beam    a, spin, len, half, lasts    a line that turns while it burns
 //   wave    speed, width, until, gaps [angles], gap     a ring that runs outwards; gap = half the size of an opening
 //   pool    r, lasts                burns whoever stands in it
-// pierce: a dash does not save you from it. owner: an enemy's eid; its shapes vanish with it.
+// pierce: a dash does not save you from it. lowPulse: a jump does. owner: an enemy's eid; its shapes vanish with it.
+// warns: whoever stands in it sees a personal warning just before it strikes (drawDanger in render/shapes.js).
+// school: what lines, beams and waves are made of (the themes of render/spellfront.js; without one: void).
 export const shapes = [];
 const MAX = 260;
 export function shape(o) {
@@ -22,11 +24,12 @@ export function shape(o) {
 export const clearShapes = (test = () => true) => {
   for (let i = shapes.length - 1; i >= 0; i--) if (test(shapes[i])) shapes.splice(i, 1);
 };
-const FLASH = 0.16; // how long a blow can hit
+export const FLASH = 0.16, // how long a blow can hit
+  AFTERGLOW = 0.3; // how long a shape stays to be seen after that
 export const shapeLife = (s) =>
   s.delay +
   (s.kind === 'wave' ? (s.until - (s.from || 0)) / s.speed : s.kind === 'beam' || s.kind === 'pool' ? s.lasts : FLASH) +
-  0.3;
+  AFTERGLOW;
 export const waveRadius = (s) => (s.from || 0) + Math.max(0, s.age - s.delay) * s.speed;
 export const beamAngle = (s) => s.a + s.spin * Math.max(0, s.age - s.delay);
 const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -58,54 +61,55 @@ export function touches(s, x, y, r) {
   }
   return false;
 }
+// Can it hurt the current player where they stand now? The painted footprint, and whether the way there is open: a wave needs
+// a floor it can follow, a line or beam a free sight, the rest the same level. The warning asks the same as the blow.
+const reaches = (s) =>
+  !(s.lowPulse && leaps(player)) &&
+  touches(s, player.x, player.y, player.r) &&
+  (s.kind === 'wave' ? groundWave(s, player) : canReach(s, player, s.kind === 'beam' || s.kind === 'line' ? 'spell' : 'area'));
 // Runs on the host and, for their own player, on every guest.
 export function tickShapes(dt) {
   for (let i = shapes.length - 1; i >= 0; i--) {
     const s = shapes[i];
-    s.age += dt;
+    advanceMark(s, dt);
     if (s.age > shapeLife(s)) {
       shapes.splice(i, 1);
       continue;
     }
     const at = s.age - s.delay,
       lasting = s.kind === 'beam' || s.kind === 'pool' || s.kind === 'wave';
-    if (at < 0 || (!lasting && at > FLASH) || (lasting && at > shapeLife(s) - s.delay - 0.3) || (!s.damage && !s.share)) continue;
+    if (at < 0 || (!lasting && at > FLASH) || (lasting && at > shapeLife(s) - s.delay - AFTERGLOW) || (!s.damage && !s.share))
+      continue;
     forEachHittable(() => {
-      if (s.lowPulse && jumpHeight(player) > 16) return;
-      if ((player.inv > 0 && !s.pierce) || !touches(s, player.x, player.y, player.r)) return;
-      // Keep the painted XY footprint intact. Test the supporting floor and cover before spending a hit.
-      if (
-        s.kind === 'wave'
-          ? !groundWave(s, player)
-          : !canReach(s, player, s.kind === 'beam' || s.kind === 'line' ? 'spell' : 'area')
-      )
-        return;
+      if ((player.inv > 0 && !s.pierce) || !reaches(s)) return;
       if (s.kind !== 'beam' && s.kind !== 'pool' && !hitOnce(s)) return;
       if (s.pierce && player.inv > 0.3) return;
-      hurtPlayer(s.damage + s.share * player.max, s.kind === 'pool' ? 0.45 : 0.6, s.shake ?? 9, s.label || s.kind || 'Ground impact');
+      hurtPlayer(
+        s.damage + s.share * player.max,
+        s.kind === 'pool' ? 0.45 : 0.6,
+        s.shake ?? 9,
+        s.label || s.kind || 'Ground impact',
+      );
     });
   }
 }
 
-// Use the exact raid footprint, including floor, beam and gap rules, for a personal warning.
+// The next blow that will land on the current player if they stay where they are, for a personal warning.
 export function incomingShape() {
-  if (player.hp<=0 || player.alt>0.5) return null;
-  let warning=null;
-  for(const s of shapes){
-    if (!(s.maw || s.tide === 'rift' || s.warren) || (!s.damage && !s.share)) continue;
-    if (s.lowPulse && jumpHeight(player) > 16) continue;
-    let left=s.delay-s.age;
-    if(s.kind==='wave') {
-      if(!s.speed) continue;
-      const r=Math.hypot(player.x-s.x,player.y-s.y);
-      if(r>(s.until||0) || r<(s.from||0)) continue;
-      left+=(r-(s.from||0))/s.speed;
+  if (player.hp <= 0 || player.alt > 0.5) return null;
+  let warning = null;
+  for (const s of shapes) {
+    if (!s.warns || (!s.damage && !s.share)) continue;
+    let left = s.delay - s.age;
+    if (s.kind === 'wave') {
+      if (!s.speed) continue;
+      const from = s.from || 0,
+        r = Math.hypot(player.x - s.x, player.y - s.y);
+      if (r > (s.until || 0) || r < from) continue;
+      left += (r - from) / s.speed;
     }
-    if(left<0 || left>0.85 || (warning&&warning.left<=left)) continue;
-    const atImpact=s.kind==='wave'?{...s,age:s.age+left}:s;
-    if(!touches(atImpact,player.x,player.y,player.r)) continue;
-    if(s.kind==='wave' ? !groundWave(s,player) : !canReach(s,player,s.kind==='beam'||s.kind==='line'?'spell':'area')) continue;
-    warning={shape:s,left};
+    if (left < 0 || left > 0.85 || (warning && warning.left <= left)) continue;
+    if (reaches(s.kind === 'wave' ? { ...s, age: s.age + left } : s)) warning = { shape: s, left };
   }
   return warning;
 }

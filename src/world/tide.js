@@ -3,6 +3,8 @@
 import { OVERWORLD_WIDTH as W } from '../core/constants.js';
 export const port = { x: 1700, y: 10400 };
 export const west = W + 5600;
+// How much of the western sea can be looked at on the charts and travelled to.
+export const westChart = { left: west, right: west + 19100, top: 6200, bottom: 19200 };
 export const land = [
   ['Bellhaven', 1380, 3490, 1220, 1150, '#55816b'],
   ['Amber Downs', 3150, 2900, 1580, 1420, '#b38148'],
@@ -13,20 +15,21 @@ export const land = [
 ].map(([name, x, y, rx, ry, color]) => ({ name, x: west + 2 * x, y: 2 * (y + 3000), rx: 2 * rx, ry: 2 * ry, color }));
 export const dock = { x: land[0].x - 870, y: land[0].y + 60 },
   gate = { x: west + 16180, y: 10320 };
+// The Stranded Mercy: how many decks are open, and what happens there (idle, battle, cross, clear). See quests/shipwreck.js.
+export const ship = { deck: 0, crossing: 'idle' };
 export const sea = {
-  deck: 0,
-  crossing: 'idle',
   unsealed: false,
   mode: 'idle',
   stage: 0,
   breakTime: 0,
+  broken: false, // the last hall's floor has split
   text: '',
   crownWaveAt: null,
   gyreAt: 0,
   gyreWave: 0,
   gyreMask: 0,
 };
-export const arena = { x: west + 9200, y: 24400, r: 1000 };
+const arena = { x: west + 9200, y: 24400, r: 1000 };
 export const rooms = [960, 1000, 1080].map((r, i) => ({ ...arena, r, x: arena.x + 2920 * (i - 1) }));
 export const vaults = ['The First Bell', 'The Counterweight', 'The Broken Oath'].map((name, i) => ({
   name,
@@ -111,7 +114,7 @@ const atDeck = (x, y, r = 0) =>
   decks.some(
     (h, i) =>
       Math.hypot((x - h.x) / h.rx, (y - h.y) / h.ry) < 1 - r / h.ry ||
-      (i && sea.deck >= i && x > decks[i - 1].x && x < h.x && Math.abs(y - h.y) < 76 - r),
+      (i && ship.deck >= i && x > decks[i - 1].x && x < h.x && Math.abs(y - h.y) < 76 - r),
   );
 
 // The flooded chapel's twelve pools, relative to its deck centre.

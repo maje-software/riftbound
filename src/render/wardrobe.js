@@ -1,14 +1,11 @@
 // Garment construction, class regalia and articulated layered shoulder pieces.
+import { outline } from './outlines.js';
+
 const ink = '#140f20',
   brass = '#f7c572',
   sides = [-1, 1];
-const shapes = new Map();
 function draw(g, d, fill, stroke = ink, width = 1.12) {
-  let path = shapes.get(d);
-  if (!path) {
-    path = new Path2D(d);
-    shapes.set(d, path);
-  }
+  const path = outline(d);
   g.fillStyle = fill;
   g.fill(path);
   if (stroke) {

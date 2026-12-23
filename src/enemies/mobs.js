@@ -4,7 +4,7 @@ import { refugeAt } from '../world/refuges.js';
 import { isNight } from '../world/day.js';
 import { pocketAt } from '../core/constants.js';
 import { emit, burst } from '../core/events.js';
-import { canReach, spaceDistance } from '../combat/altitude.js';
+import { canReach, sees, spaceDistance } from '../combat/altitude.js';
 import { isTrial, setSupport, stepSupport } from '../world/elevation.js';
 import { depth } from '../world/umbrage.js';
 import { regionAt } from '../world/regions.js';
@@ -13,7 +13,8 @@ import { enemyShot } from '../combat/hazards.js';
 import { enemyShots, player, state } from '../core/state.js';
 import { hurtPlayer } from '../player/damage.js';
 import { unreachable } from '../player/flight.js';
-import { harbourGround } from '../world/harbours.js';
+import { ordinary } from './kinds.js';
+import { fightOf } from '../encounters/fights.js';
 import { inCity } from '../world/city.js';
 import { moveEntity, tryMove } from '../world/collision.js';
 import { onGround } from '../world/layers.js';
@@ -129,65 +130,73 @@ const unseenBy = (en) =>
   unreachable() ||
   (!en.quest && refugeAt(player.x, player.y)) ||
   inCity(player.x, player.y) ||
-  (player.x < 4000 && harbourGround(player.x, player.y) && !en.quest) ||
   Math.hypot(player.x - campfire.x, player.y - campfire.y) < 218;
-export function updateMob(en, dt) {
-  if (!en.fieldLevel && en.hp > 0 && !en.boss && !en.dungeonBoss && !en.rare && !en.guardId && !en.cacheGuard) {
-    const hx = en.homeX ?? en.x,
-      hy = en.homeY ?? en.y,
-      level = depth(hx, hy) < 1 ? 7 : (districtAt(hx, hy)?.level ?? (wildScale[regionAt(hx, hy).id] || 1));
-    en.fieldLevel = level;
-    if (level > 1 && en.max < 240) {
-      const hp = Math.round(en.max * level);
-      en.hp = Math.ceil((en.hp * hp) / en.max);
-      en.max = hp;
-      const base =
-        en.damage ??
-        (en.range
-          ? en.kind === 'skeletonArcher'
-            ? 12
-            : en.kind === 'demonArcher'
-              ? 15
-              : 9
-          : en.kind === 'brute' || en.kind === 'boneguard'
-            ? 18
-            : 12);
-      en.damage = Math.round(base * (1 + (level - 1) * 0.31));
-    }
-  }
-  if (en.hp <= 0) {
-    if (en.respawn > 0) {
-      en.respawn -= dt;
-      if (en.respawn <= 0) {
-        en.hp = en.max;
-        en.x = en.homeX;
-        en.y = en.homeY;
-        setSupport(en);
-        en.rewarded = false;
-        en.shotCd = en.range ? (en.kind === 'skeletonArcher' ? 1.9 : 1.6) : 0;
-        en.ai.state = 'idle';
-        resetDuty(en);
-        en.ai.returnX = null;
-        en.ai.returnY = null;
-        en.patrolIndex = en.homePatrolIndex;
-        burst(en.x, en.y, en.rare ? '#ffd36d' : '#9d7bbd', en.rare ? 18 : 8);
-      }
-    }
-    return;
-  }
-  en.hit = Math.max(0, en.hit - dt);
-  en.slow = Math.max(0, (en.slow || 0) - dt);
-  const d = spaceDistance(en, player),
-    ai = en.ai;
-  // State transitions are shared by every mob type. Behaviour-specific movement
-  // is kept below, so new mob archetypes can plug into the same leash lifecycle.
-  // Only ordinary predators roost. A nearby stranger or any damage wakes them for the rest of this encounter.
-  if (en.roost || (isNight() && (en.kind === 'prairieProwler' || en.kind === 'stalker'))) {
-    en.roost = !!(isNight() && d > 92 && ai.state === 'idle' && en.hp === en.max && en.hit <= 0 &&
-      !en.outpost && !en.guardId && !en.cacheGuard && !en.quest && !en.rare && !en.patrol && en.homeX !== undefined &&
-      onGround(en) && !pocketAt(en.x, en.y));
-    if (en.roost) return;
-  }
+// Back to its own place, calm: after a wipe, or on a way home that nobody sees.
+export function putHome(e) {
+  Object.assign(e.ai, { state: 'idle', returnX: null, returnY: null });
+  resetDuty(e);
+  if (!Number.isFinite(e.homeX)) return;
+  e.x = e.homeX;
+  e.y = e.homeY;
+  setSupport(e);
+  if (e.patrol) e.patrolIndex = e.homePatrolIndex;
+}
+// Seconds until one that falls now stands at its place again. 0: it is gone for good.
+export function respawnOf(en) {
+  const fight = fightOf(en);
+  if (fight) return fight.returns?.(en) || 0;
+  return en.kind === 'dogmonkey' ? 0 : en.respawnDelay || 9;
+}
+// The fallen count their seconds down, then stand at their place again.
+export function comeBack(en, dt) {
+  if (!(en.respawn > 0)) return;
+  en.respawn -= dt;
+  if (en.respawn > 0) return;
+  en.hp = en.max;
+  putHome(en);
+  en.rewarded = false;
+  en.shotCd = en.range ? (en.kind === 'skeletonArcher' ? 1.9 : 1.6) : 0;
+  burst(en.x, en.y, en.rare ? '#ffd36d' : '#9d7bbd', en.rare ? 18 : 8);
+}
+// How strong it is follows from where it lives. Once, when somebody first comes near. (Not for those whose strength is set where
+// they are made: bosses, rare beasts and the guards of a chest or a cache.)
+function gauge(en) {
+  if (en.fieldLevel || !(en.hp > 0) || en.boss || en.dungeonBoss || en.rare || en.guardId || en.cacheGuard) return;
+  const hx = en.homeX ?? en.x,
+    hy = en.homeY ?? en.y,
+    level = depth(hx, hy) < 1 ? 7 : (districtAt(hx, hy)?.level ?? (wildScale[regionAt(hx, hy).id] || 1));
+  en.fieldLevel = level;
+  if (level <= 1 || en.max >= 240) return;
+  const hp = Math.round(en.max * level);
+  en.hp = Math.ceil((en.hp * hp) / en.max);
+  en.max = hp;
+  en.damage = Math.round(baseDamage(en) * (1 + (level - 1) * 0.31));
+}
+// What it deals, if nothing else is written on it: arrows for archers, blows for the others.
+const ARROWS = { skeletonArcher: 12, demonArcher: 15 },
+  BLOWS = { brute: 18, boneguard: 18 };
+const baseDamage = (en) => en.damage ?? (en.range ? (ARROWS[en.kind] ?? 9) : en.rare ? 22 : (BLOWS[en.kind] ?? 12));
+
+// Ordinary predators sleep at night. A stranger close by or any damage wakes them for the rest of the encounter.
+function roosts(en, d) {
+  if (!en.roost && !(isNight() && (en.kind === 'prairieProwler' || en.kind === 'stalker'))) return false;
+  en.roost =
+    isNight() &&
+    d > 92 &&
+    en.ai.state === 'idle' &&
+    en.hp === en.max &&
+    en.hit <= 0 &&
+    ordinary(en) &&
+    !en.rare &&
+    !en.patrol &&
+    en.homeX !== undefined &&
+    onGround(en) &&
+    !pocketAt(en.x, en.y);
+  return en.roost;
+}
+// Idle, hunting, on the way home: the same for every kind.
+function notice(en, d) {
+  const ai = en.ai;
   if (ai.state === 'idle' && d < ai.aggroRadius && !unseenBy(en)) {
     ai.state = 'combat';
     ai.returnX = en.x;
@@ -201,83 +210,87 @@ export function updateMob(en, dt) {
     ai.state = 'return';
     resetDuty(en);
   }
-  if (ai.state === 'return') {
-    const rx = ai.returnX ?? en.homeX,
-      ry = ai.returnY ?? en.homeY,
-      rd = Math.hypot(rx - en.x, ry - en.y);
-    if (rd < 10) {
-      ai.state = 'idle';
-      ai.returnX = null;
-      ai.returnY = null;
-      if (en.patrol) en.patrolIndex = ai.returnPatrolIndex ?? en.homePatrolIndex;
-    } else {
-      steerMob(
-        en,
-        ((rx - en.x) / (rd || 1)) * en.speed * ai.returnSpeed * dt,
-        ((ry - en.y) / (rd || 1)) * en.speed * ai.returnSpeed * dt,
-      );
-    }
-  } else if (ai.state === 'combat') {
-    const combatSpeed = en.speed * ai.combatSpeed * (en.slow > 0 ? 0.42 : 1);
-    if (en.duty) {
-      updateDuty(en, d, dt, combatSpeed * dt, steerMob, chase);
-      if (en.duty === 'mender' && en.order) return;
-    } else if (en.range) {
-      en.shotCd = Math.max(0, (en.shotCd || 0) - dt);
-      // A blocked archer must close the distance instead of retreating from an unreachable target.
-      if (d >= en.range + 90 || !canReach(en, player, 'shot')) {
-        chase(en, player, combatSpeed * dt);
-        return;
-      }
-      if (d > en.range * 1.08) chase(en, player, combatSpeed * dt);
-      else if (d < en.range * 0.72) {
-        steerMob(en, ((en.x - player.x) / (d || 1)) * combatSpeed * dt, ((en.y - player.y) / (d || 1)) * combatSpeed * dt);
-      }
-      if (d < en.range + 90 && en.shotCd <= 0) {
-        const run = Math.hypot(player.x - en.x, player.y - en.y) || 1,
-          ax = (player.x - en.x) / run,
-          ay = (player.y - en.y) / run,
-          v = en.kind === 'skeletonArcher' ? 245 : 210;
-        emit({type:'sfx',name:'enemyAttack',x:en.x,y:en.y,kind:en.kind});
-        enemyShots.push(
-          enemyShot(
-            {
-              x: en.x,
-              y: en.y,
-              vx: ax * v,
-              vy: ay * v,
-              life: 2.4,
-              r: en.rare ? 7 : 6,
-              damage: en.damage ?? (en.kind === 'skeletonArcher' ? 12 : en.kind === 'demonArcher' ? 15 : 9),
-            },
-            en,
-            player,
-          ),
-        );
-        en.shotCd = en.kind === 'skeletonArcher' ? 2.15 : 1.75;
-      }
-    } else {
-      chase(en, player, combatSpeed * dt);
-    }
-  } else if (en.patrol) {
-    const wp = en.patrol[en.patrolIndex],
-      pd = Math.hypot(wp.x - en.x, wp.y - en.y);
-    if (pd < 12) en.patrolIndex = (en.patrolIndex + 1) % en.patrol.length;
-    else steerMob(en, ((wp.x - en.x) / (pd || 1)) * en.speed * 0.72 * dt, ((wp.y - en.y) / (pd || 1)) * en.speed * 0.72 * dt);
+}
+// The way it came: over the same bridges and through the same passes.
+function walkHome(en, dt) {
+  const ai = en.ai,
+    home = { x: ai.returnX ?? en.homeX, y: ai.returnY ?? en.homeY };
+  if (Math.hypot(home.x - en.x, home.y - en.y) >= 10) return chase(en, home, en.speed * ai.returnSpeed * dt);
+  ai.state = 'idle';
+  ai.returnX = null;
+  ai.returnY = null;
+  if (en.patrol) en.patrolIndex = ai.returnPatrolIndex ?? en.homePatrolIndex;
+}
+function patrol(en, dt) {
+  const wp = en.patrol[en.patrolIndex],
+    pd = Math.hypot(wp.x - en.x, wp.y - en.y),
+    step = en.speed * 0.72 * dt;
+  if (pd < 12) en.patrolIndex = (en.patrolIndex + 1) % en.patrol.length;
+  else steerMob(en, ((wp.x - en.x) / pd) * step, ((wp.y - en.y) / pd) * step);
+}
+function loose(en) {
+  const run = Math.hypot(player.x - en.x, player.y - en.y) || 1,
+    v = en.kind === 'skeletonArcher' ? 245 : 210;
+  emit({ type: 'sfx', name: 'enemyAttack', x: en.x, y: en.y, kind: en.kind });
+  enemyShots.push(
+    enemyShot(
+      {
+        x: en.x,
+        y: en.y,
+        vx: ((player.x - en.x) / run) * v,
+        vy: ((player.y - en.y) / run) * v,
+        life: 2.4,
+        r: en.rare ? 7 : 6,
+        damage: baseDamage(en),
+      },
+      en,
+      player,
+    ),
+  );
+  en.shotCd = en.kind === 'skeletonArcher' ? 2.15 : 1.75;
+  en.shotAt = state.time; // for its drawing
+}
+// An archer keeps its distance. False: it cannot reach the player from here, and only comes closer.
+function shootFrom(en, d, dt, step) {
+  en.shotCd = Math.max(0, (en.shotCd || 0) - dt);
+  if (d >= en.range + 90 || !sees(en, player, 'shot')) {
+    chase(en, player, step);
+    return false;
   }
-  if(ai.state==='combat' && en.range && d<en.r+player.r+14 && !en.order && !(en.buttAt>state.time) && canReach(en,player,'melee')){
-    en.buttAt=state.time+1.4;
-    if(player.inv<=0)hurtPlayer(Math.round((en.damage||10)*.76),.35,4,'Pommel strike',false);
-    emit({type:'sfx',name:'enemyHit',x:en.x,y:en.y,kind:en.kind});
+  if (d > en.range * 1.08) chase(en, player, step);
+  else if (d < en.range * 0.72) steerMob(en, ((en.x - player.x) / (d || 1)) * step, ((en.y - player.y) / (d || 1)) * step);
+  if (en.shotCd <= 0) loose(en);
+  return true;
+}
+// Whoever stands too close: archers push with the bow, the others hurt on contact.
+function contact(en, d) {
+  if (en.range) {
+    if (d >= en.r + player.r + 14 || en.order || en.buttAt > state.time || !canReach(en, player, 'melee')) return;
+    en.buttAt = state.time + 1.4;
+    if (player.inv <= 0) hurtPlayer(Math.round(baseDamage(en) * 0.76), 0.35, 4, 'Pommel strike', false);
+  } else {
+    if (d >= en.r + player.r + 4 || player.inv > 0 || !canReach(en, player, 'melee')) return;
+    const name = en.name || (en.kind || 'Melee strike').replace(/([a-z])([A-Z])/g, '$1 $2').toUpperCase();
+    hurtPlayer(baseDamage(en), 0.65, 8, name, false);
   }
-  if (ai.state === 'combat' && d < en.r + player.r + 4 && player.inv <= 0 && !en.range && canReach(en, player, 'melee')) {
-    emit({type:'sfx',name:'enemyHit',x:en.x,y:en.y,kind:en.kind});
-    hurtPlayer(
-      en.damage ?? (en.rare ? 22 : en.kind === 'brute' || en.kind === 'boneguard' ? 18 : 12),
-      0.65,
-      8,
-      en.name || (en.kind || 'Melee strike').replace(/([a-z])([A-Z])/g, '$1 $2').toUpperCase(),
-      false,
-    );
-  }
+  emit({ type: 'sfx', name: 'enemyHit', x: en.x, y: en.y, kind: en.kind });
+}
+function hunt(en, d, dt) {
+  const step = en.speed * en.ai.combatSpeed * (en.slow > 0 ? 0.42 : 1) * dt;
+  if (en.duty) {
+    updateDuty(en, d, dt, step, steerMob, chase);
+    if (en.duty === 'mender' && en.order) return;
+  } else if (!en.range) chase(en, player, step);
+  else if (!shootFrom(en, d, dt, step)) return;
+  contact(en, d);
+}
+export function updateMob(en, dt) {
+  gauge(en);
+  if (en.hp <= 0) return comeBack(en, dt);
+  const d = spaceDistance(en, player);
+  if (roosts(en, d)) return;
+  notice(en, d);
+  if (en.ai.state === 'return') walkHome(en, dt);
+  else if (en.ai.state === 'combat') hunt(en, d, dt);
+  else if (en.patrol) patrol(en, dt);
 }

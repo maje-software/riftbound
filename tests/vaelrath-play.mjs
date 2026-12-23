@@ -1,12 +1,9 @@
 // End-to-end balance check. One jump to the entrance, then normal input at 10 decisions per second.
 // Run with --matrix for the six classes and a stationary control. No invulnerability or direct damage.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((s) => s.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 const matrix = process.argv.includes('--matrix');
-const cases = matrix
-  ? ['ranger', 'warrior', 'mage', 'shadowstalker', 'necromancer', 'hemomancer', 'stationary']
-  : ['ranger'];
+const cases = matrix ? ['ranger', 'warrior', 'mage', 'shadowstalker', 'necromancer', 'hemomancer', 'stationary'] : ['ranger'];
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1200, height: 800 } });
 try {
   for (const scenario of cases) {
@@ -26,7 +23,7 @@ try {
         s = P.slots[0];
       const { gainXp } = await import('/src/player/progress.js');
       const { learnTalent, myTrees, blockedBy, unspent } = await import('/src/player/talents.js');
-      const { dens, aerie: w, shelter } = await import('/src/world/aerie.js');
+      const { dens, aerie: w, shelter } = await import('/src/world/bellCaves.js');
       const { equipmentBases, equipRelic, addRelic, grantPattern } = await import('/src/items/gear.js');
       const { moonGear, moonArms, masterworks } = await import('/src/items/reach.js');
       const { pattern, patternSlots } = await import('/src/items/regalia.js');
@@ -48,9 +45,7 @@ try {
       for (const tr of myTrees()) for (const tal of tr.talents) while (!blockedBy(tal)) learnTalent(tal.id);
       if (a.godMode || unspent()) throw Error('Invalid hero setup');
       const wear = () => equipRelic(s.bag.length - 1);
-      for (const item of equipmentBases.filter((t) =>
-        ['shoulders', 'neck', 'ring', 'trinket', 'cloak'].includes(t.equipSlot),
-      )) {
+      for (const item of equipmentBases.filter((t) => ['shoulders', 'neck', 'ring', 'trinket', 'cloak'].includes(t.equipSlot))) {
         addRelic(item, 'Rare');
         wear();
       }
@@ -167,18 +162,16 @@ try {
           if (h.type === 'cross' || h.type === 'wheel') {
             const n = h.type === 'cross' ? 4 : 6;
             target = nearest(
-              Array.from({ length: n }, (_, j) => at(h, h.a + ((j + 0.5) * PI * 2) / n, 179)).filter(
-                (v) => dist(v, d) < 452,
-              ),
+              Array.from({ length: n }, (_, j) => at(h, h.a + ((j + 0.5) * PI * 2) / n, 179)).filter((v) => dist(v, d) < 452),
             );
           }
         }
-        if(!still && dist(target,d)>d.r-86)target=at(d,dir(d,target),d.r-86);
+        if (!still && dist(target, d) > d.r - 86) target = at(d, dir(d, target), d.r - 86);
         moveTo(target);
         if (
           h &&
           !still &&
-          dist(a,d)<d.r-220 &&
+          dist(a, d) < d.r - 220 &&
           dist(target) > 149 &&
           h.wait - h.age < 0.83 &&
           h.wait - h.age > 0.24 &&
@@ -201,7 +194,7 @@ try {
         seconds: +t.toFixed(2),
         phases: [...phases],
         casts: [...casts],
-        mantle: s.progress.unclaimed?.some(d => d.item?.name === 'Wyrmheart Mantle'),
+        mantle: s.progress.unclaimed?.some((d) => d.item?.name === 'Wyrmheart Mantle'),
       };
     }, still);
     console.log(scenario, run);
@@ -210,10 +203,7 @@ try {
     else {
       assert(run.won && !run.dead && run.mantle, 'Expected victory and first-clear loot');
       assert.deepEqual(run.phases, [1, 2, 3]);
-      assert(
-        run.seconds > 30 && run.seconds < 176,
-        'Fight should last through multiple attacks but be winnable before fury',
-      );
+      assert(run.seconds > 30 && run.seconds < 176, 'Fight should last through multiple attacks but be winnable before fury');
       assert(run.casts.includes('breath') && run.casts.includes('sanctum') && run.casts.includes('wheel'));
     }
     await p.close();

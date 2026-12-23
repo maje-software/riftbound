@@ -1,20 +1,18 @@
 // Controllable parabolic jump. Walking and dashing still obey walls, ledges and the underlying walkable layer.
 import { player, state } from '../core/state.js';
 import { charging } from './onslaught.js';
+import { mayAct } from './ready.js';
 import { gameSfx } from '../core/events.js';
-import { blood } from '../encounters/blood.js';
-import { voidEncounter } from '../encounters/null.js';
 import { drumAt } from '../world/disputes.js';
 import { setSupport, terrainZ } from '../world/elevation.js';
 import { lip, rockFace } from '../world/scarps.js';
-import { arcZ, launchJump, JUMP_TIME, MAX_JUMP_TIME } from '../world/air.js';
+import { arcZ, launchJump, JUMP_TIME, LAND_TIME, MAX_JUMP_TIME } from '../world/air.js';
 import { inChasm } from '../world/chasms.js';
 import { collides } from '../world/collision.js';
 import { fragileGap } from '../world/faults.js';
 
 export function jump() {
-  if (!state.started || state.talentsPaused || state.shopOpen || state.dead || state.won) return;
-  if (blood.state === 'summoning' || voidEncounter.state === 'summoning') return;
+  if (!mayAct()) return;
   if (charging() || player.jumpT || player.landT || player.alt || player.fallT || player.dash > 0 || player.mounting) return;
   launchJump(player);
   player.jumpT = 0.001;
@@ -91,6 +89,6 @@ export function advanceJump(dt) {
   }
   settle(player.x, player.y, r, fieldJump);
   if (fieldJump) setSupport(player, player.surfaceId);
-  player.landT = 0.19;
+  player.landT = LAND_TIME;
   gameSfx('touchdown');
 }

@@ -4,6 +4,7 @@ import { auraPulses } from '../enemies/auras.js';
 import { curseSeal } from './curse.js';
 import { drawDrops } from './fieldDrops.js';
 import { drawTarget } from './practice.js';
+import { drawDanger } from './shapes.js';
 import { drawScenery } from './destruction.js';
 import { indexSites } from '../world/siteIndex.js';
 import { supplies } from '../world/breakables.js';
@@ -13,7 +14,7 @@ import { surfaces, isDeck, isTrial, inTrialBounds } from '../world/elevation.js'
 import { skybreakObjects } from './skybreak.js';
 import { drawLocalDepth } from './depth.js';
 import { drawSworn, drawBloodMagic } from './crimson.js';
-import { wagon } from './landscape.js';
+import { glow, wagon } from './landscape.js';
 // inView(x, y, pad) says what is on the screen.
 import {
   asPlayer,
@@ -28,7 +29,7 @@ import {
   slots,
   state,
 } from '../core/state.js';
-import { drawHostileShot, shotView } from './bolts.js';
+import { drawClassShot, drawHostileShot, shotView } from './bolts.js';
 import { project, supportAt } from '../core/projection.js';
 import { fightOf } from '../encounters/fights.js';
 import { drawCoffer } from './coffers.js';
@@ -44,9 +45,10 @@ import { H, W, cam, ctx } from './canvas.js';
 import { drawCow, drawCreature } from './creatures.js';
 import { encounterArt } from './encounterArt.js';
 import { drawInFlight } from './flight.js';
-import { drawClassShot, drawPlayerOverlay, drawPlayerRing, drawSamurai } from './players.js';
+import { drawOrigin, drawPlayerOverlay, drawPlayerRing } from './players.js';
 import { traderAtCart } from './wayfarers.js';
-import { RIDER_UP, drawMount, drawMounting } from './quests.js';
+import { drawMount, drawMounting } from './quests.js';
+import { FLASH, HOURGLASS } from '../player/buffs.js';
 
 const nearbySupplies = indexSites(supplies);
 const nearbyChests = indexSites(chests);
@@ -211,8 +213,7 @@ export function drawCombat(inView) {
     ctx.font = (n.crit ? '900 ' : '700 ') + Math.round((n.crit ? 24 : 17) + pop * (n.crit ? 10 : 5)) + 'px Barlow, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.shadowBlur = n.flash > 0 ? 8 : 0;
-    ctx.shadowColor = n.flash > 0 ? '#fff2a8' : '#ffb35c';
+    if (n.flash > 0) glow(n.x, n.y, 20, '#fff2a8', 0.6);
     ctx.lineWidth = 4;
     ctx.strokeStyle = '#251b20';
     ctx.strokeText(n.text, n.x, n.y);
@@ -224,24 +225,22 @@ export function drawCombat(inView) {
 }
 // The player, on a mount or on foot.
 function drawRider() {
-  if (!player.mount) return drawSamurai();
-  drawMount();
+  if (!player.mount) return drawOrigin();
+  const seat = drawMount();
   ctx.save();
-  ctx.translate(0, -RIDER_UP);
-  drawSamurai();
+  ctx.translate(0, -seat);
+  drawOrigin();
   ctx.restore();
 }
 // Teammates first, the local player on top. In multiplayer every player stands on a ring of their colour.
 function paintMember(s) {
   asPlayer(s, () => {
     drawInFlight(drawRider);
-    if (s === localSlot) {
-      drawMounting();
-    }
+    if (s === localSlot) drawMounting();
     if (s !== localSlot || state.downed) drawPlayerOverlay(s);
   });
 }
-function crossingMember(s) {
+export function drawMember(s) {
   const a = s.avatar;
   ctx.save();
   const foot = project(a.x, a.y, a.z);
@@ -259,7 +258,7 @@ function queueCrossing(add) {
     const a = s.avatar;
     if (!isTrial(a.x, a.y)) continue;
     const order = isDeck(a.surfaceId) && a.z > 0 ? deck.y + deck.h + 0.1 + (0.8 * (a.y - deck.y)) / deck.h : a.y;
-    add(order, crossingMember, s);
+    add(order, drawMember, s);
   }
 }
 export function drawCrossing() {
@@ -267,103 +266,126 @@ export function drawCrossing() {
 }
 // A two-tone rim appears only on the drop side of the hero. Check the real
 // outline, so a bridge or pillar never gets the danger mark.
-function rimWarning(){
-  const {x,y}=player;
-  if (state.dead||player.fallT||!openLip(x,y,78))return;
+function rimWarning() {
+  const { x, y } = player;
+  if (state.dead || player.fallT || !openLip(x, y, 78)) return;
   ctx.save();
-  ctx.translate(x,y - (player.z || 0));
+  ctx.translate(x, y - (player.z || 0));
   ctx.beginPath();
-  for(let i=0;i<18;i++){
-    const a=i*Math.PI/9;
-    if(!openLip(x+Math.cos(a)*78,y+Math.sin(a)*78))continue;
-    ctx.moveTo(33*Math.cos(a-.139),33*Math.sin(a-.139));
-    ctx.arc(0,0,33,a-.139,a+.139);
+  for (let i = 0; i < 18; i++) {
+    const a = (i * Math.PI) / 9;
+    if (!openLip(x + Math.cos(a) * 78, y + Math.sin(a) * 78)) continue;
+    ctx.moveTo(33 * Math.cos(a - 0.139), 33 * Math.sin(a - 0.139));
+    ctx.arc(0, 0, 33, a - 0.139, a + 0.139);
   }
-  ctx.lineWidth=7;
-  ctx.strokeStyle='#3b051c';
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = '#3b051c';
   ctx.stroke();
-  ctx.lineWidth=3;
-  ctx.strokeStyle='#ff874f';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#ff874f';
   ctx.stroke();
   ctx.restore();
 }
-export function drawParty(crossingDrawn = false, member = null) {
-  if(member)return crossingMember(member);
-  rimWarning();
-  for (const { avatar: a } of slots) {
-    const t = state.time,
-      hull = a.hullUntil > t,
-      coral = a.coralUntil > t,
-      pearl = a.pearlUntil > t;
-    const hour = a.hourReady - 12 > t;
-    if (!hull && !coral && !pearl && !hour && !(a.gyreUntil > t)) continue;
-    // A guest can briefly receive a proc before its local clock reaches the host tick.
-    const f = Math.min(
-      1,
-      hour ? a.hourReady - 12 - t : hull ? (a.hullUntil - t) / 1.3 : coral ? a.coralUntil - t : pearl ? (a.pearlUntil - t) / 0.92 : (a.gyreUntil - t) / 0.78,
-    );
+// A line in a soft edge of its own colour. A blurred shadow under it costs many times as much.
+function litStroke() {
+  const { globalAlpha: alpha, lineWidth: width } = ctx;
+  ctx.globalAlpha = alpha * 0.28;
+  ctx.lineWidth = width + 9;
+  ctx.stroke();
+  ctx.globalAlpha = alpha;
+  ctx.lineWidth = width;
+  ctx.stroke();
+}
+// Six short arcs that turn around the wearer.
+function arcs(r) {
+  const turn = state.time * 7;
+  for (let j = 0; j < 6; j++) {
+    ctx.rotate(Math.PI / 3);
+    ctx.beginPath();
+    ctx.arc(0, 0, r, turn, turn + 0.79);
+    litStroke();
+  }
+}
+// How a worn piece flashes when it answers a blow, around the middle of its wearer. f: the share of its time that is left.
+const WORN = {
+  hull() {
+    ctx.strokeStyle = '#ffd47a';
+    for (let j = 0; j < 6; j++) {
+      ctx.rotate(Math.PI / 3);
+      ctx.beginPath();
+      ctx.moveTo(33, -16);
+      ctx.lineTo(44, 0);
+      ctx.lineTo(33, 16);
+      litStroke();
+    }
+  },
+  coral(f) {
+    ctx.strokeStyle = '#ff9887';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 320 * (1 - f), 250 * (1 - f), 0, 0, Math.PI * 2);
+    litStroke();
+    arcs(55 - 22 * f);
+  },
+  pearl(f) {
+    ctx.fillStyle = '#171024';
+    ctx.strokeStyle = '#81fbea';
+    ctx.beginPath();
+    ctx.arc(0, -73, 26, 0, 6.29);
+    ctx.fill();
+    litStroke();
+    for (let j = 0; j < 3; j++) {
+      ctx.rotate((1 - f) * 4 + 2.1);
+      ctx.strokeStyle = ['#78ffde', '#f4b5ff', '#ffde87'][j];
+      ctx.lineWidth = 4 - j;
+      ctx.beginPath();
+      ctx.arc(0, 0, 22 + (1 - f) * 124 + j * 9, 0, 4.9);
+      litStroke();
+    }
+  },
+  gyre(f) {
+    ctx.strokeStyle = '#81fbea';
+    arcs(29 + 30 * f);
+  },
+  hour(f) {
+    ctx.globalAlpha = Math.sin(Math.PI * f);
+    ctx.translate(0, -24);
+    ctx.rotate(-Math.PI * 2 * (1 - f));
+    ctx.strokeStyle = '#ffde88';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 42, 0, Math.PI * 2);
+    litStroke();
+    ctx.fillStyle = '#fff3c8';
+    for (let j = 0; j < 13; j++) {
+      ctx.rotate((Math.PI * 2) / 13);
+      ctx.fillRect(-1, -42, 2, j ? 6 : 17);
+    }
+  },
+};
+function wornFlashes(a) {
+  for (const kind in WORN) {
+    const until = a[kind + 'Until'] || 0,
+      f = kind === 'hour' ? (a.hourReady || 0) - HOURGLASS + 1 - state.time : (until - state.time) / FLASH[kind];
+    if (!(f > 0)) continue;
     ctx.save();
     ctx.translate(a.x, a.y - (a.z || 0) - 12);
-    ctx.globalAlpha = f;
-    ctx.strokeStyle = hull ? '#ffd47a' : coral ? '#ff9887' : '#81fbea';
-    ctx.shadowColor = ctx.strokeStyle;
-    ctx.shadowBlur = 10;
     ctx.lineWidth = 4;
-    if (coral) {
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 320 * (1 - f), 250 * (1 - f), 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    if (hour) {
-      const progress = 1 - f;
-      ctx.globalAlpha = Math.sin(Math.PI * progress);
-      ctx.translate(0, -24);
-      ctx.rotate(-Math.PI * 2 * progress);
-      ctx.strokeStyle = ctx.shadowColor = '#ffde88';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 0, 42, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = '#fff3c8';
-      for (let j = 0; j < 13; j++) {
-        ctx.rotate(Math.PI * 2 / 13);
-        ctx.fillRect(-1, -42, 2, j ? 6 : 17);
-      }
-    } else if (pearl) {
-      ctx.fillStyle = '#171024';
-      ctx.beginPath();
-      ctx.arc(0, -73, 26, 0, 6.29);
-      ctx.fill();
-      ctx.stroke();
-      for (let j = 0; j < 3; j++) {
-        ctx.rotate((1 - f) * 4 + 2.1);
-        ctx.strokeStyle = ['#78ffde', '#f4b5ff', '#ffde87'][j];
-        ctx.lineWidth = 4 - j;
-        ctx.beginPath();
-        ctx.arc(0, 0, 22 + (1 - f) * 124 + j * 9, 0, 4.9);
-        ctx.stroke();
-      }
-    } else
-      for (let j = 0; j < 6; j++) {
-        ctx.rotate(Math.PI / 3);
-        ctx.beginPath();
-        if (hull) {
-          ctx.moveTo(33, -16);
-          ctx.lineTo(44, 0);
-          ctx.lineTo(33, 16);
-        } else {
-          const r = coral ? 55 - 22 * f : 29 + 30 * f;
-          ctx.arc(0, 0, r, t * 7, t * 7 + 0.79);
-        }
-        ctx.stroke();
-      }
+    ctx.globalAlpha = Math.min(1, f); // a guest can hear of it before its clock has reached the host's
+    WORN[kind](ctx.globalAlpha);
     ctx.restore();
   }
+}
+// Everybody, with all that belongs to them. A scene that sorts its heroes among other things draws them one by one instead:
+// drawSworn() first, drawMember() for each in its turn, drawBloodMagic() last.
+export function drawParty(crossingDrawn = false) {
+  rimWarning();
+  for (const { avatar } of slots) wornFlashes(avatar);
   drawSworn();
   const drawn = (s) => crossingDrawn && isTrial(s.avatar.x, s.avatar.y);
-  for (const s of slots) if (s !== localSlot && !drawn(s)) crossingMember(s);
-  if (!drawn(localSlot)) crossingMember(localSlot);
+  for (const s of slots) if (s !== localSlot && !drawn(s)) drawMember(s);
+  if (!drawn(localSlot)) drawMember(localSlot);
   drawBloodMagic();
+  drawDanger();
 }
 export function drawTradersAndChests(inView) {
   for (const trader of traders) {

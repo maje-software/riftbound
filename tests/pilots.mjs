@@ -1,7 +1,6 @@
 // Test the western campaign branch, real interaction order, patrols, final rescue and cable return.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((s) => s.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 const b = await puppeteer.launch({ headless: true, defaultViewport: { width: 1366, height: 768 } });
 try {
   const page = await b.newPage(),

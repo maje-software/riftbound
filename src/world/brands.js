@@ -63,8 +63,8 @@ export function brandHint() {
     : 'E · SEIZE THE BRAND OF ' + q.name.toUpperCase();
 }
 function where(p) {
-  const n = wards.findIndex((q) => !(q.bit & p.brands));
-  return n < 0 ? 'RETURN TO BLACKWAKE HOLD' : ['WEST · CINDER KILN', 'NORTHEAST · THE SILENT CAGE', 'SOUTH · WELL OF NAMES'][n];
+  const next = wards.find((q) => !(q.bit & p.brands));
+  return next ? `${next.way} · ${next.name.toUpperCase()}` : 'RETURN TO BLACKWAKE HOLD';
 }
 export function takeBrand() {
   const p = progress();

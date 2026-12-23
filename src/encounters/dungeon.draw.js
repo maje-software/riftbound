@@ -1,29 +1,13 @@
 // The Verdant Covenant: scene, enemies, portal.
-import { eruption } from '../render/groveSpells.js';
-import { drawDrops } from '../render/fieldDrops.js';
 import { heightOf } from '../combat/altitude.js';
+import { state } from '../core/state.js';
+import { drawCombat, drawParty } from '../render/actors.js';
+import { H, W, ctx, inView } from '../render/canvas.js';
+import { openView } from '../render/effects.js';
+import { eruption } from '../render/groveSpells.js';
 import { projectLandscape } from '../render/hills.js';
-import { clamp } from '../core/math.js';
-import {
-  asPlayer,
-  damageNumbers,
-  enemyShots,
-  localSlot,
-  particles,
-  pickups,
-  player,
-  projectiles,
-  slots,
-  state,
-} from '../core/state.js';
-import { dungeon, dungeonInside, dungeonRooms, dungeonStart } from './dungeon.js';
-import { lootItems } from '../items/loot.js';
-import { drawAbilityFx, drawAfflictions, drawMinions, drawZones } from '../render/abilities.js';
-import { H, W, cam, ctx } from '../render/canvas.js';
-import { drawClassShot, drawOrigin, drawPlayerOverlay } from '../render/players.js';
-import { enemies } from '../world/map.js';
 import { groveFloor, groveLandmarks, setGroves } from './covenant.draw.js';
-import { drawNatureMob } from './wardens.draw.js';
+import { dungeon, dungeonRooms, dungeonStart } from './dungeon.js';
 
 function drawPortal(x, y) {
   ctx.save();
@@ -58,69 +42,15 @@ function drawPortal(x, y) {
 export function drawDungeonScene() {
   ctx.fillStyle = '#091913';
   ctx.fillRect(0, 0, W, H);
-  ctx.save();
-  ctx.translate(-cam.x, -cam.y);
+  openView(ctx);
   groveFloor();
   for (const h of dungeon.hazards) eruption(h);
   projectLandscape();
   groveLandmarks();
-  for (const p of [dungeonStart, ...(dungeon.mode === 'complete' ? [dungeonRooms[2]] : [])]) {
-    if (Math.abs(p.x - player.x) < W && Math.abs(p.y - player.y) < H) drawPortal(p.x, p.y - heightOf(p));
-  }
-  for (const e of enemies)
-    if (e.dungeonMob && e.hp > 0 && Math.abs(e.x - player.x) < W + 300 && Math.abs(e.y - player.y) < H + 300) {
-      ctx.save();
-      ctx.translate(0, -heightOf(e));
-      drawNatureMob(e);
-      drawAfflictions(e);
-      ctx.restore();
-    }
-  for (const s of slots)
-    if (dungeonInside(s.avatar.x, s.avatar.y))
-      asPlayer(s, () => {
-        ctx.save();
-        ctx.translate(0, -heightOf(s.avatar));
-        drawOrigin();
-        drawPlayerOverlay(s);
-        ctx.restore();
-      });
-  drawZones(dungeonInside);
-  drawMinions(dungeonInside);
-  drawAbilityFx(dungeonInside);
-  for (const p of projectiles) if (dungeonInside(p.x, p.y)) drawClassShot(p);
-  for (const p of enemyShots)
-    if (dungeonInside(p.x, p.y)) {
-      ctx.fillStyle = p.natureShot ? '#b1e6a1' : '#d7c9e8';
-      ctx.beginPath();
-      ctx.arc(p.x, p.y - heightOf(p), p.r, 0, 6.283);
-      ctx.fill();
-    }
-  for (const it of pickups)
-    if (dungeonInside(it.x, it.y) && it.pid === localSlot.id) {
-      ctx.fillStyle = lootItems[it.type]?.color || '#e3cb88';
-      ctx.beginPath();
-      ctx.arc(it.x, it.y - heightOf(it), 6, 0, 6.283);
-      ctx.fill();
-    }
-  drawDrops(dungeonInside);
-  for (const p of particles) {
-    if (!dungeonInside(p.x, p.y)) continue;
-    ctx.fillStyle = p.color;
-    ctx.globalAlpha = clamp(p.life / p.max, 0, 1);
-    ctx.beginPath();
-    ctx.arc(p.x, p.y - heightOf(p), p.r, 0, 6.283);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  }
-  for (const n of damageNumbers) {
-    if (!dungeonInside(n.x, n.y)) continue;
-    ctx.font = 'bold 15px system-ui';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = n.color || '#ffdb98';
-    ctx.globalAlpha = clamp(n.life / n.max, 0, 1);
-    ctx.fillText(n.text, n.x, n.y - heightOf(n));
-    ctx.globalAlpha = 1;
-  }
+  for (const p of [dungeonStart, ...(dungeon.mode === 'complete' ? [dungeonRooms[2]] : [])])
+    if (inView(p.x, p.y, 220)) drawPortal(p.x, p.y - heightOf(p));
+  drawCombat(inView);
+  drawParty();
   ctx.restore();
   ctx.save();
   ctx.fillStyle = '#c9eeb0';

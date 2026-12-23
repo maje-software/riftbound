@@ -1,7 +1,6 @@
 // Isolate the seat handshake from map loading. Simulate silent tab loss before the heartbeat can expire.
 import assert from 'node:assert/strict';
-import puppeteer from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base } from './browser.mjs';
 const browser = await puppeteer.launch({ headless: true });
 try {
   async function open(room, fallback = false) {

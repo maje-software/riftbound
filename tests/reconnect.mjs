@@ -4,22 +4,13 @@
 //   node tests/reconnect.mjs [baseUrl]
 import net from 'node:net';
 import { spawn } from 'node:child_process';
-import puppeteer, { startCampaign } from './browser.mjs';
+import puppeteer, { base, freePort, startCampaign, wait } from './browser.mjs';
 
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const problems = [],
   results = {};
 const check = (cond, msg) => {
   if (!cond) problems.push(msg);
 };
-const freePort = () =>
-  new Promise((r) => {
-    const s = net.createServer().listen(0, () => {
-      const p = s.address().port;
-      s.close(() => r(p));
-    });
-  });
 
 const RELAY = await freePort();
 const relay = spawn(process.execPath, ['server/relay.js'], { env: { ...process.env, PORT: String(RELAY) }, stdio: 'ignore' });
@@ -61,15 +52,9 @@ await wait(500);
 const browsers = [];
 async function open(i, query) {
   browsers[i] ??= await puppeteer.launch({
-    executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
     headless: 'new',
     defaultViewport: { width: 1280, height: 800 },
     protocolTimeout: 120000,
-    args: [
-      '--disable-renderer-backgrounding',
-      '--disable-background-timer-throttling',
-      '--disable-backgrounding-occluded-windows',
-    ],
   });
   const p = await browsers[i].newPage();
   p.on('pageerror', (e) => problems.push(`player ${i} page error: ${e.message}`));

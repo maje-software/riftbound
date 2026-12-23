@@ -1,6 +1,5 @@
 // Baking drawings into sprites (trees, scenery, landmarks) without ever cutting off their edges.
-import { ctx } from './canvas.js';
-import { terrainCanvas } from './ground.js';
+import { ctx, stillCanvas } from './canvas.js';
 
 // Reuse one scratch surface per family. Canvas readback cost grows with area, even for
 // transparent pixels. The trim and edge check below still see the full drawing.
@@ -14,7 +13,7 @@ export function startSprite(kind = 'landmark') {
   FOOT_X = WIDTH / 2;
   paper = papers.get(kind);
   if (!paper) {
-    const c = terrainCanvas(WIDTH, HEIGHT);
+    const c = stillCanvas(WIDTH, HEIGHT);
     paper = c.getContext('2d', { willReadFrequently: true });
     papers.set(kind, paper);
   }
@@ -44,13 +43,13 @@ export function finishSprite() {
   // One empty pixel all around keeps the edges soft when the sprite is drawn larger.
   const w = right - left + 3,
     h = bottom - top + 3,
-    sprite = terrainCanvas(w, h);
+    sprite = stillCanvas(w, h);
   sprite.getContext('2d').drawImage(paper.canvas, 1 - left, 1 - top);
   return Object.assign(sprite, { footX: FOOT_X - left + 1, footY: FOOT_Y - top + 1, w, h });
 }
 // A changed copy of a sprite: paint(context, w, h) starts with an empty canvas of `size` times the original's size.
 export function spriteFrom(sprite, paint, size = 1) {
-  const c = terrainCanvas(Math.ceil(sprite.w * size), Math.ceil(sprite.h * size));
+  const c = stillCanvas(Math.ceil(sprite.w * size), Math.ceil(sprite.h * size));
   paint(c.getContext('2d'), c.width, c.height);
   return Object.assign(c, { footX: sprite.footX, footY: sprite.footY, w: sprite.w, h: sprite.h });
 }

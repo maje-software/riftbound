@@ -1,13 +1,14 @@
 // The cable road. Every traveller keeps their own restored stations and puzzle positions.
 import { closeEnough } from '../combat/altitude.js';
 import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
-import { player, state } from '../core/state.js';
-import { dungeonTeleport } from '../encounters/dungeon.js';
+import { player } from '../core/state.js';
+import { teleportTo } from '../player/teleport.js';
+import { engaged } from '../encounters/rules.js';
 import { makeElite } from '../enemies/elites.js';
 import { grantCurrency } from '../items/loot.js';
 import { progress } from '../player/progress.js';
 import { enemies } from '../world/map.js';
-import { lifts, lineHouse, outposts, actions, patrols } from '../world/pilots.js';
+import { lifts, lineHouse, stations, actions, patrols } from '../world/pilots.js';
 import { didDeed, questById, stepOf, story } from './journey.js';
 
 export function deployPatrols() {
@@ -35,7 +36,7 @@ export function pilotHint() {
   if (flag) return guarded(flag) ? 'DEFEAT THE GUARD · ' + flag.name.toUpperCase() : 'E · RECOVER A SIGNAL FLAG';
   if (near(lineHouse)) {
     const i = home();
-    return i < 0 ? 'E · CABLE ROAD · TALK TO YARA' : 'E · RIDE TO ' + outposts[i].name.toUpperCase();
+    return i < 0 ? 'E · CABLE ROAD · TALK TO YARA' : 'E · RIDE TO ' + stations[i].name.toUpperCase();
   }
   const n = lifts.findIndex(near);
   if (n >= 0) return onLine(n) ? 'E · CABLE TO BELLHAVEN' : 'E · REPAIR THE LINE · SEE ' + actions[n].giver;
@@ -74,13 +75,11 @@ export function pilotAction() {
   if (n >= 0 || near(lineHouse)) {
     const i = n >= 0 ? n : home();
     if (i < 0 || !onLine(i)) return toast('ASK ' + (i < 0 ? 'YARA' : actions[i].giver) + ' ABOUT REOPENING THIS LINE');
-    if (!state.started || state.dead) return;
-    if (enemies.some((e) => e.hp > 0 && e.ai?.state === 'combat' && Math.hypot(e.x - player.x, e.y - player.y) < 595))
-      return toast('LOSE YOUR PURSUERS BEFORE RIDING');
+    if (engaged()) return toast('LOSE YOUR PURSUERS BEFORE RIDING');
     const dest = n >= 0 ? lineHouse : lifts[i];
     progress().lastLine = i;
     burst(player.x, player.y, '#84efff', 14);
-    dungeonTeleport(dest.x, dest.y);
+    teleportTo(dest.x, dest.y);
     burst(dest.x, dest.y, '#ffdc65', 25);
     gameSfx('horn');
     return toast('CABLE ROAD · ' + dest.name.toUpperCase());

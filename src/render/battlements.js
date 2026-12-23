@@ -6,6 +6,7 @@ import { slots } from '../core/state.js';
 import { frameEnemies } from './frameEnemies.js';
 import { light as halo } from './gradients.js';
 import { WALL_UP } from '../world/strongholds.js';
+import { tileStore } from './tiles.js';
 
 export function paintWall(g, s, p, m = materials[s.side]) {
   const left = p.x < p.x2 || (p.x === p.x2 && p.y < p.y2),
@@ -138,7 +139,7 @@ export function paintWallTower(g, s, t, m = materials[s.side]) {
   g.restore();
 }
 
-export function paintGate(g, s, t) {
+function paintWardGate(g, s, t) {
   const m = materials[s.side],
     x = t.x - s.x,
     y = t.y - s.y,
@@ -199,12 +200,10 @@ export function paintGate(g, s, t) {
 }
 // Keep the outer defences separate from the streets. A local cutaway shows the
 // street behind the parapet without moving the wall's footprint or blurring the gate.
-const masonry = new Map(),
+const masonry = new Map(), // stronghold -> its tiles
   cell = 512;
 let mask;
 function tile(s, x, y) {
-  const key = s.side + '-' + x + '-' + y;
-  if (masonry.has(key)) return masonry.get(key);
   const near = (u, v, r) => u >= x - r && u <= x + cell + r && v >= y - 55 && v <= y + cell + 380;
   const walls = s.walls.filter(
       (w) => near((w.x + w.x2) / 2, (w.y + w.y2) / 2, 136) || near(w.x, w.y, 120) || near(w.x2, w.y2, 120),
@@ -219,11 +218,19 @@ function tile(s, x, y) {
     g.lineJoin = 'round';
     for (const w of walls) paintWall(g, s, w);
     for (const t of towers) paintWallTower(g, s, t);
-    for (const gate of gates) paintGate(g, s, gate);
+    for (const gate of gates) paintWardGate(g, s, gate);
   }
-  if (masonry.size >= 88) masonry.delete(masonry.keys().next().value);
-  masonry.set(key, sheet);
   return sheet;
+}
+function tilesOf(s) {
+  if (!masonry.has(s))
+    masonry.set(
+      s,
+      tileStore(cell, 60, function* (i, j) {
+        return tile(s, i * cell, j * cell);
+      }),
+    );
+  return masonry.get(s);
 }
 function obscured(s, a) {
   for (const t of s.towers) if (Math.abs(a.x - t.x) < 72 && a.y < t.y - 8 && a.y > t.y - 355) return true;
@@ -240,35 +247,25 @@ export function ramparts(s) {
   const cuts = [];
   for (const { avatar: a } of slots) if (obscured(s, a)) cuts.push([a.x, a.y - 18, 128]);
   for (const e of frameEnemies())
-    if (
-      e.hp > 0 &&
-      e.x >= cam.x - 75 &&
-      e.x <= cam.x + W + 75 &&
-      e.y >= cam.y - 80 &&
-      e.y <= cam.y + H + 95 &&
-      obscured(s, e)
-    )
+    if (e.hp > 0 && e.x >= cam.x - 75 && e.x <= cam.x + W + 75 && e.y >= cam.y - 80 && e.y <= cam.y + H + 95 && obscured(s, e))
       cuts.push([e.x, e.y - 15, 79]);
-  const left = Math.floor(cam.x / cell) * cell,
-    top = Math.floor(cam.y / cell) * cell;
-  for (let y = top; y < cam.y + H; y += cell)
-    for (let x = left; x < cam.x + W; x += cell) {
-      const sheet = tile(s, x, y);
-      if (!sheet) continue;
-      let g;
-      for (const [u, v, r] of cuts) {
-        const px = u - x,
-          py = v - y;
-        if (px < -r || px > cell + r || py < -r || py > cell + r) continue;
-        if (!g) {
-          mask ??= liveCanvas(cell, cell);
-          g = mask.getContext('2d');
-          g.globalCompositeOperation = 'copy';
-          g.drawImage(sheet, 0, 0);
-          g.globalCompositeOperation = 'destination-out';
-        }
-        halo(g, px, py, r, '#000000ee', 1, 0.36);
+  const tiles = tilesOf(s);
+  tiles.draw((sheet, x, y) => {
+    let g;
+    for (const [u, v, r] of cuts) {
+      const px = u - x,
+        py = v - y;
+      if (px < -r || px > cell + r || py < -r || py > cell + r) continue;
+      if (!g) {
+        mask ??= liveCanvas(cell, cell);
+        g = mask.getContext('2d');
+        g.globalCompositeOperation = 'copy';
+        g.drawImage(sheet, 0, 0);
+        g.globalCompositeOperation = 'destination-out';
       }
-      ctx.drawImage(g ? mask : sheet, x, y);
+      halo(g, px, py, r, '#000000ee', 1, 0.36);
     }
+    ctx.drawImage(g ? mask : sheet, x, y);
+  });
+  tiles.ahead();
 }

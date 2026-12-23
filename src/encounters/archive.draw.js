@@ -4,10 +4,10 @@ import {forecourt} from '../render/doorways.js';
 import { terrainZ } from '../world/elevation.js';
 import { player, state } from '../core/state.js';
 import { archive as a, archiveDoor, archiveExit, archivePoint, archiveSeals, archiveHall as room } from '../world/archive.js';
-import { tileDelay, tilePitch, tileHeight, strokeAngle, sheltered } from './archive.js';
-import { ctx as g, cam } from '../render/canvas.js';
-import { shake, cameraImpact } from '../render/effects.js';
-import { at, art, line, circle, shine, box, fade, view, plate, pearl, dusk, sat, tau } from '../render/battlePaint.js';
+import { FALL, FAN, HUB, TOLL, TURN, sheltered, strokeAngle, tileDelay, tileHeight, tilePitch } from './archive.js';
+import { ctx as g, inView } from '../render/canvas.js';
+import { openView } from '../render/effects.js';
+import { at, art, line, circle, shine, box, fade, plate, pearl, dusk, sat, still, tau } from '../render/battlePaint.js';
 import { drawLocalDepth } from '../render/depth.js';
 import { drawCombat, drawParty } from '../render/actors.js';
 import { drawArchiveFloor, archiveObjects } from '../render/archiveHall.js';
@@ -20,7 +20,7 @@ const mint = '#6afee6',
   bone = '#ffe5ae',
   sky = '#b3a4ff';
 function volume(p, title, ready, scale = 1) {
-  if (!view(p.x, p.y, 180)) return;
+  if (!inView(p.x, p.y, 180)) return;
   const t = state.time,
     c = ready ? mint : gold;
   at(p.x, p.y, scale, 0, () => {
@@ -53,7 +53,7 @@ function volume(p, title, ready, scale = 1) {
 }
 const bronze = '#865132';
 function doorway(p, caption, k = 1) {
-  if (!view(p.x, p.y, 265)) return;
+  if (!inView(p.x, p.y, 265)) return;
   const t = state.time;
   at(p.x, p.y, k, 0, () => {
     circle(0, 1, 99, 34, '#0d111fcc', 0, gold, 3);
@@ -97,7 +97,7 @@ function doorway(p, caption, k = 1) {
 }
 export function drawArchiveDoor(){
   const point={x:archiveDoor.x,y:archiveDoor.y-terrainZ(archiveDoor.x,archiveDoor.y)};
-  if(!view(point.x,point.y,580))return;
+  if(!inView(point.x,point.y,580))return;
   at(point.x,point.y,1,0,()=>forecourt('archive',420,mint));
   doorway(point,'HOLLOW ARCHIVE · MYTHIC',1.45);
 }
@@ -108,7 +108,7 @@ function pathOfRoom() {
   g.closePath();
   g.clip();
   g.beginPath();
-  g.rect(room.x - 1200, room.y - 820, 2400, 1596);
+  g.rect(room.x - 1200, room.y - 820, 2400, 820 + room.seal);
   g.clip();
 }
 function redLine(angle,h,t) {
@@ -121,7 +121,7 @@ function eye(h, live) {
       v = y + room.y - h.y,
       d = hypot(u, v),
       theta = atan2(v, u);
-    const half = asin(62 / d),
+    const half = asin(room.pillarR / d),
       l = d * cos(half);
     const startX = l * cos(half),
       startY = l * sin(half),
@@ -155,30 +155,40 @@ function eye(h, live) {
       );
   }
 }
+// A slab of the floor that turns, painted once: warned, or burning (its spines and arrow then move).
+const SLAB = [120, 80, 40]; // the size of its picture
+function slab(k, fill, heart) {
+  art('M-55 -27 L-47 -36 H47 L55 -27 V27 L47 36 H-47 L-55 27Z', fill, k, 1.8);
+  for (const side of [-1, 1]) line(gold, 1, side * 19, -25, side * 19, 25);
+  art('M0 -20L10 -1L0 18L-10 -1Z', heart, gold, 2);
+}
+// Brass spines unlace and expose the script underneath the slab.
+function spines(k, step) {
+  for (const side of [-1, 1]) {
+    const v = side * (26 + step);
+    line(k, 2, v, -22, v + 9 * side, -22, v + 15 * side, -16, v + 15 * side, 16, v + 9 * side, 22, v, 22);
+  }
+  artJump(-step * 0.66);
+}
 function turning(h) {
-
   for(let i=-10;i<10;i++){
     const dt=h.age-tileDelay(h,i);
     if(dt< -1.24||dt>.54)continue;
     const live=dt>=0&&dt<.34;
     for(let j=-11;j<10;j++){
       const x=(i+.5)*tilePitch,y=(j+.5)*tileHeight;
-      if((i+j+h.parity)%2!==0||!view(x+h.x,y+h.y,96))continue;
+      if((i+j+h.parity)%2!==0||!inView(x+h.x,y+h.y,96))continue;
       at(x,y,1,0,()=>{
         const f=dt<0?sat(1+dt/1.24):sat((.54-dt)*5);
         g.globalAlpha*=f;
-        const k=live?bone:danger;
-        art('M-55 -27 L-47 -36 H47 L55 -27 V27 L47 36 H-47 L-55 27Z',live?'#ea8132dc':'#cc295048',k,1.8);
-        // Brass spines unlace and expose the script underneath the slab.
-        const step=live?sin(PI*dt/.34)*14:0;
-        for(const side of [-1,1]){
-          const v=side*(26+step);
-          line(k,2,v,-22,v+9*side,-22,v+15*side,-16,v+15*side,16,v+9*side,22,v,22);
-          line(gold,1,side*19,-25,side*19,25);
-        }
-        const rise=-step*.66;
-        art('M0 -20L10 -1L0 18L-10 -1Z',live?bone:'#301832',gold,2);
-        artJump(rise);
+        if (live) {
+          still('archive slab lit', ...SLAB, () => slab(bone, '#ea8132dc', bone));
+          spines(bone, sin((PI * dt) / 0.34) * 14);
+        } else
+          still('archive slab', ...SLAB, () => {
+            slab(danger, '#cc295048', '#301832');
+            spines(danger, 0);
+          });
       });
     }
   }
@@ -235,15 +245,15 @@ function hazard(h, first) {
         return redLine(h.angle, h, t);
       case 'hands':
         for (let i = 0; i < 2; i++) redLine(strokeAngle(h, t) + (PI / 2) * i, h, t);
-        circle(0, 0, 68, 68, '#32185040', 0, gold, 1);
+        circle(0, 0, HUB, HUB, '#32185040', 0, gold, 1);
         break;
       case 'blades': {
-        const w = (2 * asin(0.56)) / h.count;
+        const w = (2 * asin(FAN.edge)) / h.count;
         for (let i = 0; i < h.count; i++) {
           const ang = h.angle + (i * tau) / h.count;
           g.beginPath();
           g.arc(0, 0, 1890, ang - w, ang + w);
-          g.arc(0, 0, 86, ang + w, ang - w, true);
+          g.arc(0, 0, FAN.inner, ang + w, ang - w, true);
           g.closePath();
           g.fillStyle = fill;
           g.fill();
@@ -251,12 +261,12 @@ function hazard(h, first) {
           g.lineWidth = live ? 5 : 2;
           g.stroke();
         }
-        circle(0, 0, 86, 86, null, 0, mint, 2);
+        circle(0, 0, FAN.inner, FAN.inner, null, 0, mint, 2);
         break;
       }
       case 'wave': {
         const r = live ? t * h.speed : 40 + 50 * sat(-t);
-        circle(0, 0, r, r, null, 0, '#ffa32681', live ? 48 : 6);
+        circle(0, 0, r, r, null, 0, '#ffa32681', live ? TOLL * 2 : 6);
         circle(0, 0, r, r, null, 0, '#fff6b2', 3);
         for (let j = 0; j < 24; j++) at(0, 0, 1, (j * tau) / 24, () => artJump(-r));
         break;
@@ -306,9 +316,7 @@ function advice(first) {
 const closest = (points) =>
   points.reduce((a, b) => (hypot(b.x - player.x, b.y - player.y) < hypot(a.x - player.x, a.y - player.y) ? b : a));
 export function drawArchiveScene() {
-  g.save();
-  if (shake > 0) cameraImpact(g);
-  g.translate(-cam.x, -cam.y);
+  openView(g);
   drawArchiveFloor(room, a.phase);
   doorway(archiveExit, 'SALT CATHEDRAL', 0.66);
   const first = a.marks.find((h) => h.wait > h.age);
@@ -316,7 +324,7 @@ export function drawArchiveScene() {
   if (a.mode === 'ready' || a.mode === 'cleared')
     volume(archivePoint(0, 20), a.mode === 'cleared' ? 'RETURN TO SALT CATHEDRAL' : 'THE LAST WITNESS', a.seals === 3, 1.16);
   if (a.mode === 'fight' || a.mode === 'turn') {
-    const y = room.y + 776;
+    const y = room.y + room.seal;
     box(room.x - 304, y - 10, 608, 20, '#89113ac7');
     for (let j = 0; j < 35; j++)
       line(danger, 3, room.x - 298 + 17 * j, y, room.x - 298 + 17 * j, y - 30 - 21 * sin(state.time * 4 + j));
@@ -327,10 +335,10 @@ export function drawArchiveScene() {
   g.restore();
   drawLocalDepth((enqueue) => archiveObjects(room, a.phase, enqueue));
   if (a.mode === 'turn' || a.mode === 'fall') {
-    const duration = a.mode === 'turn' ? 1.35 : 3.2;
-    drawWitness({ x: a.deathX, y: a.deathY, phase: a.phase, wind: 0, pace: 1 }, sat(1 - a.clock / duration));
+    const gone = sat(1 - a.clock / (a.mode === 'turn' ? TURN : FALL));
+    drawWitness({ x: a.deathX, y: a.deathY, phase: a.phase, wind: 0, pace: 1 }, gone);
   }
-  drawCombat(view);
+  drawCombat(inView);
   drawParty();
   advice(first);
   g.restore();

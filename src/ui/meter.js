@@ -3,7 +3,14 @@ import { localSlot, slots, state } from '../core/state.js';
 import { prettyKey } from './bindings.js';
 let lastKey = '',
   details = false;
-const labels = { pet: 'Companions', dot: 'Poison & bleed', ult: 'Ultimate', counter: 'Riposte', other: 'Other' };
+const labels = {
+  pet: 'Companions',
+  dot: 'Poison & bleed',
+  ult: 'Ultimate',
+  counter: 'Riposte',
+  'Powder keg': 'Powder kegs',
+  other: 'Other',
+};
 function toggle(event) {
   event.stopPropagation();
   details = !details;
@@ -41,7 +48,9 @@ export function refreshMeter(settings) {
   const end = Math.max(...team.map((s) => s.avatar.combatLast)),
     seconds = Math.max(1, end - start),
     finished = state.time - end > 7;
-  const key = [prettyKey('y'), finished, seconds, ...team.flatMap((s) => [s.name, s.avatar.combatTotal])].join('|');
+  // A guest hears its own list less often than the totals, so the list counts by itself.
+  const listed = details ? Object.values(localSlot.breakdown || {}).reduce((sum, dmg) => sum + dmg, 0) : 0;
+  const key = [prettyKey('y'), finished, seconds, listed, ...team.flatMap((s) => [s.name, s.avatar.combatTotal])].join('|');
   if (key === lastKey) return;
   lastKey = key;
   const title = document.createElement('header');

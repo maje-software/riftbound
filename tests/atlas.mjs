@@ -1,7 +1,6 @@
 // Real pointer interaction with the joined chart. Surveying, pinning and debugging remain independent.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1392, height: 852 } });
 const p = await browser.newPage(),
   errors = [];

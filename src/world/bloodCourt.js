@@ -10,6 +10,7 @@ export const court = {
   bounds: { left: W + 6590, right: W + 8410, top: 43570, bottom: 45520 },
 };
 export const crown = { mode: 'empty', marks: [], phase: 0, text: '', clock: 0, elapsed: 0 };
+export const ALERT_LINE = 295; // in a room of the ascent: this far below its middle runs the line that wakes the guards
 export const atCourt = (p) => pocketAt(p.x, p.y) === 'hemon';
 export const ruby = (x, y) => ({ x: court.x + x, y: court.y + y });
 export const bridgeEnd = ruby(0, 946);
@@ -50,6 +51,8 @@ export const onDais = (p) => atCourt(p) && !hallAt(p);
 export const ascentRoom = () => (crown.mode === 'ascent' ? ascent[crown.floor] : null);
 export const stairOpen = (room) => ascentRoom() === room && crown.cleared;
 export const audience = () => crown.mode === 'fight';
+// The bridge is drawn in while the king lives, and until his crown has passed on.
+export const bridgeOut = () => audience() || crown.mode === 'coronation';
 export function courtWall(x, y, r = 0) {
   const hall = hallAt({ x, y });
   if (hall) {
@@ -62,5 +65,5 @@ export function courtWall(x, y, r = 0) {
   x -= court.x;
   y -= court.y;
   if (Math.hypot(x, y) <= court.r - r) return false;
-  return audience() || !((Math.abs(x) < 108 - r && y > 380 && y < 975 - r) || Math.hypot(x, y - 907) < 161 - r);
+  return bridgeOut() || !((Math.abs(x) < 108 - r && y > 380 && y < 975 - r) || Math.hypot(x, y - 907) < 161 - r);
 }

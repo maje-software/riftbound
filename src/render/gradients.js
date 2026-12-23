@@ -1,45 +1,67 @@
 // Gradients kept between frames. One follows the transform it paints under, so fixed numbers never need a second gradient.
-import { ctx } from './canvas.js';
+import { ctx, onSurface, stillCanvas } from './canvas.js';
 
 // The cap only stops gradients whose ends or colours move from piling up; the oldest goes first.
 const kept = new Map(),
   CAP = 1024;
-// For what fits none of the helpers below: make() is called once per key. Whatever it uses must be fixed, or in the key.
+// In Firefox a gradient holds on to the canvas it was made on, for as long as it is kept itself. So all are made on this one
+// and never on the picture that happens to be painted, which may be 15 MB and let go later. Any canvas can use them.
+let maker;
+function made(make) {
+  let g;
+  maker ??= stillCanvas(1, 1).getContext('2d');
+  onSurface(maker, () => (g = make()));
+  return g;
+}
+// For what fits none of the helpers below: make() is called once per key and asks `ctx` for the gradient (not a context it was
+// handed). Whatever it uses must be fixed, or in the key.
 export function keep(key, make) {
   let g = kept.get(key);
   if (!g) {
-    g = make();
+    g = made(make);
     if (kept.size >= CAP) kept.delete(kept.keys().next().value);
     kept.set(key, g);
   }
   return g;
 }
 // From one point to another, the colours spread evenly. For ends that stand still in the space being drawn in.
+// Asked hundreds of times per picture, so it is found by walking down its numbers and colours, not by a key made of text.
+let ways = new Map(),
+  found = 0;
 export function linear(x0, y0, x1, y1, ...colours) {
-  return keep(x0 + ' ' + y0 + ' ' + x1 + ' ' + y1 + ' ' + colours.join(), () => {
-    const g = ctx.createLinearGradient(x0, y0, x1, y1);
-    colours.forEach((c, i) => g.addColorStop(i / (colours.length - 1), c));
-    return g;
-  });
+  let at = ways;
+  for (const part of [x0, y0, x1, y1, ...colours]) {
+    let next = at.get(part);
+    if (!next) at.set(part, (next = new Map()));
+    at = next;
+  }
+  if (!at.gradient) {
+    if (++found > CAP) {
+      ways = new Map(); // ends that moved after all: begin again
+      found = 0;
+    }
+    at.gradient = made(() => {
+      const g = ctx.createLinearGradient(x0, y0, x1, y1);
+      colours.forEach((c, i) => g.addColorStop(i / (colours.length - 1), c));
+      return g;
+    });
+  }
+  return at.gradient;
 }
-// Between two points that move: one gradient of length 1, laid from the first to the second by the transform. The path drawn
-// before this stays where it is. Fills it, or strokes it when a width is given.
-export function along(g, x0, y0, x1, y1, colours, width = 0) {
+// Between two points that move: one gradient of length 1, laid from the first to the second by the transform. Fills the path
+// drawn before this, which stays where it is. colours: a constant list, kept outside the drawing function.
+export function along(g, x0, y0, x1, y1, colours) {
   const dx = x1 - x0,
-    dy = y1 - y0,
-    length = Math.hypot(dx, dy);
-  if (!length) return;
-  const paint = linear(0, 0, 1, 0, ...colours);
+    dy = y1 - y0;
+  if (!dx && !dy) return;
   g.save();
   g.transform(dx, dy, -dy, dx, x0, y0);
-  if (width) {
-    g.lineWidth = width / length;
-    g.strokeStyle = paint;
-    g.stroke();
-  } else {
-    g.fillStyle = paint;
-    g.fill();
-  }
+  g.fillStyle = keep(colours, () => {
+    const p = ctx.createLinearGradient(0, 0, 1, 0);
+    colours.forEach((c, i) => p.addColorStop(i / (colours.length - 1), c));
+    return p;
+  });
+  g.fill();
   g.restore();
 }
 // A round light, painted at radius 1 and scaled to its size, so it may move, grow and flatten (depth) for nothing.

@@ -1,16 +1,16 @@
 // The guide (H): what the currencies are for, the factions, the gods, mounts, shops, rare beasts, the raid, the keys.
-import { ultimates } from '../player/ultimates.js';
-import { CLASS_DEFS } from '../player/origins.js';
+import { ULTIMATE_CD, ultimates } from '../player/ultimates.js';
+import { CLASS_DEFS } from '../player/classes.js';
 import { keyHtml as key } from './bindings.js';
 const keys = (ids) => ids.map(key).join(' · ');
 import { blessings } from '../encounters/boons.js';
 import { lootState, state } from '../core/state.js';
-import { rares, rareTypes } from '../enemies/rares.js';
+import { rareTypes, roams } from '../enemies/rares.js';
 import { ROSTER } from '../enemies/roster.js';
 import { VENDORS } from '../items/vendors.js';
 import { FAITHS, FAITH_RANKS, faithOf, faithRank, graceReadyIn, likesText } from '../player/faith.js';
 import { HOME_FACTIONS as STANDING, standing } from '../player/standing.js';
-import { lootItems } from '../items/loot.js';
+import { goldPrice } from '../items/loot.js';
 import { inCity } from '../world/city.js';
 import { districtAt, districts } from '../world/relief.js';
 const districtName = (id) => districts.find((o) => o.id === id)?.name || id;
@@ -22,6 +22,11 @@ import { BOOK, story } from '../quests/journey.js';
 import { people, secrets } from '../quests/people.js';
 import { dispatchBoard } from './dispatches.js';
 import { FACTIONS } from '../world/front.js';
+// What the farrier asks for a mount, for those he sells.
+const stablePrice = (id) => {
+  const ware = VENDORS.stable.wares.find((w) => w.art === id);
+  return ware ? ` · ${goldPrice(ware.cost)} gold` : '';
+};
 // A homeland: its region of the Southern Reaches, and the camp where its people live.
 const homeName = (id) => `${regions.find((r) => r.id === id)?.name || id} · ${districtName(id)}`;
 
@@ -41,6 +46,70 @@ const sellers = (v) =>
     .join(' · ') || 'someone hidden';
 const article = (title, text, extra = '') => `<article><div><b>${title}</b><p>${text}</p></div>${extra}</article>`;
 const PAGES = {
+  basics: [
+    'Basics',
+    () =>
+      article(
+        'Start in your homeland',
+        'Speak to the camp elder, or to Warden Hale in Emberwatch. Each race has its own starting camp. Open the atlas with ' +
+          key('m') +
+          '. Click the minimap to scout, press ' +
+          key(' ') +
+          ' to return or ' +
+          key('reveal') +
+          ' to temporarily see the land. Use Find a landmark to pin a route. Shift + left click on either map is a debug teleport.',
+      ) +
+      article(
+        'The western road',
+        `At Emberwatch, speak to Warden Hale by the fire with ${key('e')}. Spend your first talent point with ${key('t')}. Follow the trail to Hearthmere and meet Sorrel to unlock travel to both capitals. Nels Reed has work on the coast and in Briarfall, including the Lantern Warren and Cinderclock Works. Press ${key('q')} to track a quest, then ${key('m')} to see its targets.`,
+      ) +
+      article(
+        'Talents · ' + key('t'),
+        'You start with one point and earn one per level. Your class has three trees, one for each spec. A tree opens a new row for every 5 points you put in it, and its last talent needs 30. Talents improve your abilities, give each ability one of two final branches, or make you tougher, faster and deadlier. The tree with the most points determines your specialisation ability. Ties favour the leftmost tree. Outside combat, right-click a talent to refund one rank or reset all three trees for free. Keep enough points in earlier rows to unlock your remaining talents.',
+      ) +
+      article(
+        'Spellbook · ' + key('p'),
+        'See each spell, its cost and recovery time. Use ' +
+          key('y') +
+          ' to toggle party damage. For gear, green numbers show gains and red numbers show losses after talents and set bonuses. Critical chance and haste cap at 65%.',
+      ) +
+      article(
+        'Swing speed and effects',
+        'Your primary attack gets 1% faster per level after the first, up to level 60. Haste and talents stack with this. Check your character sheet for the actual time per attack. Hover over the effects beneath your portrait to read their strength and duration.',
+      ) +
+      article(
+        'Class gear',
+        'Warriors favour strength. Agility suits rangers and shadowstalkers. Mages and necromancers use intellect. Hemomancers favour spirit. Each point of the primary stat adds 1% damage. Spirit adds 2% healing. Haste and crit cap at 65%, lifesteal at 25% and equipment reduction at 75%.',
+      ) +
+      article(
+        'Heroes and equipment',
+        `Warriors can press ${key('5')} to rush the nearest reachable enemy. Open ${key('c')} and select Turn to inspect your cloak. Right-click the slot to take it off. Right-click a talent in ${key('t')} to refund one rank outside combat.`,
+      ) +
+      article(
+        'Cloaks · ' + key('c'),
+        'Select Turn to inspect the back of your hero. Click the cloak slot to browse your bag or right-click it to take off your cloak. Smiths sell a blue Stormwatch Cloak.',
+      ) +
+      article(
+        'Legendary arts · ' + key('x'),
+        'Only a Legendary main hand unlocks an extra attack for 14 Ember. The Belfry keeper has a 3% chance to drop the Bell of the Drowned. Your twentieth victory guarantees it.',
+      ) +
+      article(
+        'Jumping and flight',
+        `Tap ${key(' ')} to jump. Rangers and Shadowstalkers flip forward on a running jump. Tap twice to dash, or press ${key('shift')} while moving. With wings, hold ${key(' ')} to stay aloft. If you let go above a pit, make for the nearest bank before you drop.`,
+      ) +
+      article(
+        'Fighting on slopes',
+        'Hover over an enemy to see the distance, the difference in height and whether terrain cuts off your shot. Move onto the shoulder of a ridge to fire over it. The minimap shows ground height unless you have a pin. Steep shots use more range. To fight in melee across a drop, get within 3.2 metres of the other fighter’s height. Keep healers on your side of the crest.',
+      ) +
+      article(
+        'Felling trees and breaking supplies',
+        `Target a trunk, crate, cask or urn and hold your primary attack. Axes cut deeper. Press ${key('i')} near wood to set it alight, or use a Meteor. Clay must be smashed. The path opens when a tree falls. Stumps regrow in three and a half minutes if the ground is clear.`,
+      ) +
+      article(
+        'After sunset',
+        'Read the time on the minimap. From 19:30 until 06:00, some prowlers and stalkers sleep until you approach or hurt them. Look for Bram’s night market, the lantern thieves at the alarm bell and Nightglass on a moonlit hunt. The host sets the length of a day in Options. A day normally lasts one hour.',
+      ),
+  ],
   shattering: [
     'Shattering',
     () =>
@@ -91,18 +160,10 @@ const PAGES = {
       article(
         'Crossing the sea',
         `Open the atlas with ${key('m')} to see both shores, then board the Sunfin at Saltwind or Bellhaven. Move your pointer to the screen edge to scout. Press ${key(' ')} to return to your hero.`,
-      ) +
-      article(
-        'Jumping and flight',
-        `Tap ${key(' ')} to jump. Rangers and Shadowstalkers flip forward on a running jump. Tap twice to dash, or press ${key('shift')} while moving. With wings, hold ${key(' ')} to stay aloft. If you let go above a pit, make for the nearest bank before you drop.`,
-      ) +
-      article(
-        'Heroes and equipment',
-        `Warriors can press ${key('5')} to rush the nearest reachable enemy. Open ${key('c')} and select Turn to inspect your cloak. Right-click the slot to take it off. Right-click a talent in ${key('t')} to refund one rank outside combat.`,
       ),
   ],
-  frostfall: [
-    'Chasms',
+  places: [
+    'Places & dungeons',
     () =>
       article(
         'Crossing the fractures',
@@ -117,10 +178,6 @@ const PAGES = {
         `Choose a lift in Find a landmark on the atlas. Approach the lantern at the rim, press ${key('e')} to ride down and climb back by the same light. The Rootwell leads to the Copper Steps, the Rime Cage to the Ember Loom and the Glowspindle to the Choir of Crystals.`,
       ) +
       article(
-        'Swing speed and effects',
-        'Your primary attack gets 1% faster per level after the first, up to level 60. Haste and talents stack with this. Check your character sheet for the actual time per attack. Hover over the effects beneath your portrait to read their strength and duration.',
-      ) +
-      article(
         'A passage west',
         'Board the Sunfin at Saltwind City’s western pier. Find Yara Penn in Bellhaven Fortress to help the pilots restore five cable stations. At each pennant camp, clear the guards and claim the flag. The skiff south of the square leads to the Stranded Mercy.',
       ) +
@@ -133,24 +190,8 @@ const PAGES = {
         'Look for paired cairns and a line of worn stone. Walk between them to climb. The cliff faces to either side block shots and dashes. Look for the same opening between two dark lines on your map.',
       ) +
       article(
-        'Felling trees and breaking supplies',
-        `Target a trunk, crate, cask or urn and hold your primary attack. Axes cut deeper. Press ${key('i')} near wood to set it alight, or use a Meteor. Clay must be smashed. The path opens when a tree falls. Stumps regrow in three and a half minutes if the ground is clear.`,
-      ) +
-      article(
-        'Fighting on slopes',
-        'Hover over an enemy to see the distance, the difference in height and whether terrain cuts off your shot. Move onto the shoulder of a ridge to fire over it. The minimap shows ground height unless you have a pin. Steep shots use more range. To fight in melee across a drop, get within 3.2 metres of the other fighter’s height. Keep healers on your side of the crest.',
-      ) +
-      article(
         'Skybreak Isle',
         'Cross the causeway east of Foxholt or find Skybreak Isle in the atlas. Walk east up the turquoise ramp, across the bridge and down the south stairs. Follow the green track north under the arch. The red scree is too steep. The gentler western hill is a second way up.',
-      ) +
-      article(
-        'Start in your homeland',
-        'Speak to the camp elder, or to Warden Hale in Emberwatch. Each race has its own starting camp. Open the atlas with ' + key('m') + '. Click the minimap to scout, press ' + key(' ') + ' to return or ' + key('reveal') + ' to temporarily see the land. Use Find a landmark to pin a route. Shift + left click on either map is a debug teleport.',
-      ) +
-      article(
-        'After sunset',
-        'Read the time on the minimap. From 19:30 until 06:00, some prowlers and stalkers sleep until you approach or hurt them. Look for Bram’s night market, the lantern thieves at the alarm bell and Nightglass on a moonlit hunt. The host sets the length of a day in Options. A day normally lasts one hour.',
       ) +
       article(
         'The Rift',
@@ -197,34 +238,8 @@ const PAGES = {
         'The Crown seals its stairs during boss fights. Jump the Sister’s red circles, but land on stone. A missed landing means a fatal plunge. Watch for two pink gates on opposite sides of the hall. Each releases a Drowned Herald. Dodge its hooked blade and ring the bells to pause the summons.',
       ) +
       article(
-        'Cloaks · ' + key('c'),
-        'Select Turn to inspect the back of your hero. Click the cloak slot to browse your bag or right-click it to take off your cloak. Smiths sell a blue Stormwatch Cloak.',
-      ) +
-      article(
-        'Class gear',
-        'Warriors favour strength. Agility suits rangers and shadowstalkers. Mages and necromancers use intellect. Hemomancers favour spirit. Each point of the primary stat adds 1% damage. Spirit adds 2% healing. Haste and crit cap at 65%, lifesteal at 25% and equipment reduction at 75%.',
-      ) +
-      article(
-        'The western road',
-        `At Emberwatch, speak to Warden Hale by the fire with ${key('e')}. Spend your first talent point with ${key('t')}. Follow the trail to Hearthmere and meet Sorrel to unlock travel to both capitals. Nels Reed has work on the coast and in Briarfall, including the Lantern Warren and Cinderclock Works. Press ${key('q')} to track a quest, then ${key('m')} to see its targets.`,
-      ) +
-      article(
         'Moonglass Reach · Levels 9–13',
         'Travel east from Briarfall, below the Violet Seal. Meet Tavi Reed at the west end of the lantern road. Complete her three contracts to earn a Glasswing. Mirrorbacks and Lantern Moths carry moonwright gear. The central waypoint unlocks fast travel. Finishing the chain unlocks six Legendary weapon patterns at the forge. Bring gold to the forge.',
-      ) +
-      article(
-        'Spellbook · ' + key('p'),
-        'See each spell, its cost and recovery time. Use ' +
-          key('y') +
-          ' to toggle party damage. For gear, green numbers show gains and red numbers show losses after talents and set bonuses. Critical chance and haste cap at 65%.',
-      ) +
-      article(
-        'Legendary arts · ' + key('x'),
-        'Only a Legendary main hand unlocks an extra attack for 14 Ember. The Belfry keeper has a 3% chance to drop the Bell of the Drowned. Your twentieth victory guarantees it.',
-      ) +
-      article(
-        'Talents · ' + key('t'),
-        'You start with one point and earn one per level. Your class has three trees, one for each spec. A tree opens a new row for every 5 points you put in it, and its last talent needs 30. Talents improve your abilities, give each ability one of two final branches, or make you tougher, faster and deadlier. The tree with the most points determines your specialisation ability. Ties favour the leftmost tree. Outside combat, right-click a talent to refund one rank or reset all three trees for free. Keep enough points in earlier rows to unlock your remaining talents.',
       ) +
       article(
         'Hearthmere expeditions',
@@ -313,7 +328,7 @@ const PAGES = {
       return (
         `<h3>How faith works</h3><ol class="guideSteps">
 <li><b>Follow a god.</b> Talk to a priest with ${key('e')} and choose “Tell me about the gods”. You follow one god at a time; changing costs all your devotion.</li>
-<li><b>Earn devotion.</b> Each god is pleased by its own deeds (below), by prayer (+6) and by offerings: five of the thing it loves (+15).</li>
+<li><b>Earn devotion.</b> Each god is pleased by its own deeds (below), by prayer (+6) and by an offering of gold (+15). The table below says how much each asks for.</li>
 <li><b>Rise in rank.</b> ${FAITH_RANKS.map(([n, at]) => `${n} ${at}`).join(' · ')}. Every rank adds the god's gift again.</li>
 <li><b>Pray</b> at any of its priests every four minutes: full health for you and everyone near you, and a blessing for ten minutes.</li>
 <li><b>Grace.</b> From Devoted on, once every ten minutes your god catches a blow that would bring you down: you stand again with a third of your health.</li>
@@ -321,13 +336,13 @@ const PAGES = {
         (mine
           ? `<p style="color:${mine.color}"><b>${mine.sign} You follow ${mine.name}</b> · ${FAITH_RANKS[r - 1][0]} · ${Math.floor(f.devotion)} devotion${next ? ` (${next[0]} at ${next[1]})` : ''} · ${f.ends > state.time ? `blessed for ${Math.ceil((f.ends - state.time) / 60)} more minutes` : 'not blessed now'} · grace ${grace === null ? 'at Devoted' : grace ? `in ${Math.ceil(grace / 60)} min` : 'ready'}</p>`
           : '<p>You follow no god yet.</p>') +
-        `<table class="guideTable"><tr><th>God</th><th>Each rank</th><th>Prayer (10 min)</th><th>Pleased by</th><th>Loves</th><th>Priests</th></tr>${Object.entries(
+        `<table class="guideTable"><tr><th>God</th><th>Each rank</th><th>Prayer (10 min)</th><th>Pleased by</th><th>Offering</th><th>Priests</th></tr>${Object.entries(
           FAITHS,
         )
           .filter(([id, g]) => !g.hidden || f.god === id)
           .map(
             ([id, g]) =>
-              `<tr><td><b style="color:${g.color}">${g.sign} ${g.name}</b><br><small>“${g.creed}”${g.home ? ` A god of ${g.home}.` : ''}</small></td><td>${stat(g.gives)}</td><td>${stat(g.prayer)}</td><td><small>${likesText(g)}</small></td><td>${lootItems[g.loves]?.name || g.loves}</td><td><small>${where(id) || '?'}</small></td></tr>`,
+              `<tr><td><b style="color:${g.color}">${g.sign} ${g.name}</b><br><small>“${g.creed}”${g.home ? ` A god of ${g.home}.` : ''}</small></td><td>${stat(g.gives)}</td><td>${stat(g.prayer)}</td><td><small>${likesText(g)}</small></td><td>${goldPrice({ [g.loves]: 5 })} gold</td><td><small>${where(id) || '?'}</small></td></tr>`,
           )
           .join(
             '',
@@ -346,12 +361,12 @@ const PAGES = {
             const have = s.have.includes(id);
             return article(
               `<span style="color:${have ? '#ffe08a' : '#8798a8'}">${m.name} · +${m.speed}% speed</span>`,
-              have ? (s.use === id ? 'You ride this one.' : 'In your stable.') : `From ${m.from}.`,
+              have ? (s.use === id ? 'You ride this one.' : 'In your stable.') : `From ${m.from}${stablePrice(id)}.`,
               `<button data-mount="${id}" ${have && s.use !== id ? '' : 'disabled'}>${have ? (s.use === id ? 'RIDING' : 'RIDE') : 'NOT YET'}</button>`,
             );
           })
           .join('') +
-        `<p>New horseshoes (stables, 40 gold) make all of them 4% faster, up to five times. You have ${s.shoes || 0}.</p>`
+        `<p>New horseshoes (stables${stablePrice('horseshoes')}) make all of them 4% faster, up to five times. You have ${s.shoes || 0}.</p>`
       );
     },
   ],
@@ -384,7 +399,7 @@ const PAGES = {
               k = seen[t];
             return article(
               `<span style="color:${k ? '#ffb45c' : '#8798a8'}">${k ? r.name : '???'} · level ${r.level}</span>`,
-              `${k ? `Slain ${k} time${k > 1 ? 's' : ''}.` : 'Not met yet.'} ${rares[t] && rares[t].left ? 'Not in the world right now.' : 'Somewhere out there, now.'}`,
+              `${k ? `Slain ${k} time${k > 1 ? 's' : ''}.` : 'Not met yet.'} ${roams(t) ? 'Somewhere out there, now.' : 'Not in the world right now.'}`,
             );
           })
           .join('')
@@ -406,7 +421,7 @@ const PAGES = {
       ) +
       article('III · The Mouth Opens', 'The safe part of the floor gets smaller and smaller.') +
       article('IV · The Sentence', 'It speaks one sentence, word by word. Kill it before it gets to the end.') +
-      `<p>Reward: Gold for the Vestments of the Unburnt. 2 pieces: +14 defense. 4 pieces: +15 haste, +8% critical hits. 6 pieces: +15% damage. Victories: ${progress().mawWins || 0}.</p>`,
+      `<p>Reward: Gold for the Vestments of the Unburnt. 2 pieces: +14 armour. 4 pieces: +15 haste, +8% critical hits. 6 pieces: +15% damage. Victories: ${progress().mawWins || 0}.</p>`,
   ],
   trial: [
     'Arena',
@@ -468,12 +483,14 @@ const PAGES = {
     () =>
       article(
         'Ultimate · ' + key('u'),
-        'Ready at level one. Each ultimate recovers in 60 seconds. Your separate specialisation power on ' +
+        'Ready at level one. Each ultimate recovers in ' +
+          ULTIMATE_CD +
+          ' seconds. Your separate specialisation power on ' +
           key('v') +
           ' comes from your leading talent tree.',
       ) +
       Object.entries(ultimates)
-        .map(([id, [name, desc]]) => article(CLASS_DEFS[id].name + ' · ' + name, desc))
+        .map(([id, { name, text }]) => article(CLASS_DEFS[id].name + ' · ' + name, text))
         .join(''),
   ],
   keys: [
@@ -485,7 +502,10 @@ const PAGES = {
         [keys(['1', '2', '3', '4', '5']), 'Abilities'],
         [keys(['v', 'u', 'tab']), 'Specialisation · Ultimate · Cycle healing target'],
         [key('x'), 'Use a Legendary weapon attack'],
-        [key(' '), 'Jump or return the scouting camera. Double-tap to dash. With wings, hold to fly or catch a fall at a ledge. Land on solid ground. Letting go above a chasm can be fatal.'],
+        [
+          key(' '),
+          'Jump or return the scouting camera. Double-tap to dash. With wings, hold to fly or catch a fall at a ledge. Land on solid ground. Letting go above a chasm can be fatal.',
+        ],
         [key('shift'), 'Dash in your movement direction. Rangers and Shadowstalkers can turn an early jump into a frontflip.'],
         [key('6'), 'Hold to climb through the cloud deck into Skyreach. Keep flying or release above an island to land.'],
         [key('e'), 'Talk, take, open, enter'],
@@ -497,7 +517,11 @@ const PAGES = {
         [keys(['m', 'q', 'f', 'h', 'o']), 'Map · journal · forge · this guide · settings'],
         [
           'Small map',
-          'Left click scouts. ' + key(' ') + ' returns. ' + key('reveal') + ' reveals the chart. Right click walks there, the wheel zooms, its upper left corner changes its size',
+          'Left click scouts. ' +
+            key(' ') +
+            ' returns. ' +
+            key('reveal') +
+            ' reveals the chart. Right click walks there, the wheel zooms, its upper left corner changes its size',
         ],
         [key('n'), 'Sound on / off'],
       ]
@@ -524,7 +548,7 @@ const PAGES = {
     },
   ],
 };
-let page = 'shattering';
+let page = 'basics';
 export const setGuidePage = (p) => PAGES[p] && (page = p);
 export const guideHtml = () =>
   `<nav class="guideTabs">${Object.entries(PAGES)

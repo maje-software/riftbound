@@ -1,41 +1,14 @@
 // Skybreak with two real clients. Bridge and underpass share X/Y, never support or elevation.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
+import { openPair, startCampaign, takePicture } from './browser.mjs';
 
-const base = process.argv.find((x) => x.startsWith('http')) || 'http://localhost:5173/';
-const ri = process.argv.indexOf('--relay');
-const relay = ri < 0 ? '' : '&relay=' + encodeURIComponent(process.argv[ri + 1]);
-const open = () =>
-  puppeteer.launch({
-    headless: true,
-    defaultViewport: { width: 1152, height: 720 },
-    args: [
-      '--disable-background-timer-throttling',
-      '--disable-renderer-backgrounding',
-      '--disable-backgrounding-occluded-windows',
-    ],
-  });
-const errors = [];
-async function join(browser, room) {
-  const page = await browser.newPage();
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => {
-    if (m.type() === 'error' && m.text().startsWith('snapshot')) errors.push(m.text());
-  });
-  await page.goto(base + '?mp=' + room + '&seed=12345&lag=20&jitter=20' + relay);
-  await ready(page);
-  return page;
-}
 async function ready(page) {
   await page.waitForSelector('#roomInfo .code');
   await startCampaign(page);
   await page.waitForFunction(() => document.querySelector('#overlay').style.display === 'none');
 }
-const hostBrowser = await open(),
-  guestBrowser = await open();
+const { host, guest, errors, close } = await openPair({ query: '&seed=12345&lag=20&jitter=20', width: 1152, height: 720 });
 try {
-  const host = await join(hostBrowser, 'new');
-  const guest = await join(guestBrowser, await host.$eval('#roomInfo .code', (el) => el.textContent));
   await host.waitForFunction(() => __riftboundDebug.peek().slots.some((s) => s.remote && s.avatar.originLocked));
   const id = await guest.evaluate(() => __riftboundDebug.net().myId);
   const remote = () =>
@@ -96,7 +69,7 @@ try {
       id,
     );
   await Promise.all([stacked(guest), stacked(host)]);
-  if (process.env.ELEVATION_SHOTS) await guest.screenshot({ path: '/tmp/strata-two-levels.jpg', quality: 94 });
+  await takePicture(guest, 'strata-two-levels');
   // The guest aims at the projected deck. The host receives an unprojected ground target.
   const point = await guest.evaluate(async () => {
     const { cam, zoom } = await import('/src/render/canvas.js');
@@ -165,5 +138,5 @@ try {
   assert.deepEqual(errors, []);
   console.log('Skybreak co-op passed');
 } finally {
-  await Promise.all([hostBrowser.close(), guestBrowser.close()]);
+  await close();
 }

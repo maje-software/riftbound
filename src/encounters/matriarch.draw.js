@@ -5,14 +5,14 @@ import { MATRIARCH_DEN } from '../core/constants.js';
 import { clamp, hash2 } from '../core/math.js';
 import { state } from '../core/state.js';
 import { ancientFight } from './ancient.js';
-import { ROAR, SWIPE, WAVE_GAP, matriarch, matriarchFight, waveRadius } from './matriarch.js';
-import { H, W, cam, ctx } from '../render/canvas.js';
+import { ROAR, SWIPE, WAVE_GAP, bears, matriarch, matriarchFight, waveRadius } from './matriarch.js';
+import { ctx, inView, stillCanvas } from '../render/canvas.js';
+import { dashes } from '../render/dashes.js';
 import { keep, light } from '../render/gradients.js';
-import { terrainCanvas } from '../render/ground.js';
-import { enemies } from '../world/map.js';
+import { still } from '../render/battlePaint.js';
+import { terrainZ } from '../world/elevation.js';
 
 const den = MATRIARCH_DEN;
-const inSight = (x, y, pad) => x > cam.x - pad && x < cam.x + W + pad && y > cam.y - pad && y < cam.y + H + pad;
 export const wedge = (r, half) => {
   ctx.beginPath();
   ctx.moveTo(0, 0);
@@ -32,7 +32,7 @@ const FLOOR_SCALE = 0.5;
 // Baked once: a frozen pond with cracks and claw marks, ringed by ice shards, with the cave to the north.
 function makeFloor() {
   const size = den.r * 2 + 260,
-    c = terrainCanvas(size * FLOOR_SCALE, (size + 120) * FLOOR_SCALE),
+    c = stillCanvas(size * FLOOR_SCALE, (size + 120) * FLOOR_SCALE),
     g = c.getContext('2d');
   g.scale(FLOOR_SCALE, FLOOR_SCALE);
   g.translate(size / 2, size / 2 + 120);
@@ -116,7 +116,7 @@ function makeFloor() {
   return c;
 }
 export function drawMatriarchGround() {
-  if (!inSight(den.x, den.y, den.r + 240)) return;
+  if (!inView(den.x, den.y, den.r + 240)) return;
   floor ??= makeFloor();
   const size = den.r * 2 + 260;
   ctx.drawImage(floor, den.x - size / 2, den.y - size / 2 - 120, size, size + 120);
@@ -130,11 +130,40 @@ export function drawMatriarchGround() {
   if (matriarch.state === 'asleep') drawSleepers();
   drawWarnings();
 }
-// The ice wall around the arena during both phases. south: the half in front of everyone.
+// One shard of the wall in one of three shades of ice, its foot at (0, 0). Painted once, a hundred units tall, and drawn at the
+// height it has.
+function shard(x, y, i, tall) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1, tall / 100);
+  still('ice wall ' + (i % 3), 64, 122, 106, () => {
+    ctx.fillStyle = ['#8fc4e6', '#a9d6f0', '#7ab3da'][i % 3];
+    ctx.strokeStyle = '#2f6fa4';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-29, 10);
+    ctx.lineTo(-23.2, -80);
+    ctx.lineTo(-2.9, -100);
+    ctx.lineTo(21.75, -72);
+    ctx.lineTo(29, 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#e9f8ffcc';
+    ctx.beginPath();
+    ctx.moveTo(-23.2, -80);
+    ctx.lineTo(-2.9, -100);
+    ctx.lineTo(-8.7, 4);
+    ctx.lineTo(-21.75, 6);
+    ctx.fill();
+  });
+  ctx.restore();
+}
+// The ice wall around the arena during both phases. south: the half in front of everyone, drawn after them.
 let wallUp = 0, // 0 to 1, in just over half a second
   wallAt = 0;
 function drawIceWall(south) {
-  if (!inSight(den.x, den.y, den.r + 240)) return;
+  if (!inView(den.x, den.y, den.r + 240)) return;
   const closed = matriarchFight.cage() || ancientFight.cage();
   if (!south) {
     const passed = clamp(state.time - wallAt, 0, 0.1);
@@ -149,32 +178,16 @@ function drawIceWall(south) {
       a = ((i + 0.5) * 6.283) / n,
       x = den.x + Math.cos(a) * (den.r + 14),
       y = den.y + Math.sin(a) * (den.r + 14);
-    if (!inSight(x, y, 130)) continue;
-    const h = (78 + hash2(i, 31) * 46) * clamp(wallUp * 1.6 - hash2(i, 32) * 0.6, 0, 1),
-      w = 29;
+    if (!inView(x, y, 130)) continue;
+    const tall = (78 + hash2(i, 31) * 46) * clamp(wallUp * 1.6 - hash2(i, 32) * 0.6, 0, 1);
+    if (tall < 1) continue;
     ctx.globalAlpha = south ? 0.8 : 1;
-    ctx.fillStyle = ['#8fc4e6', '#a9d6f0', '#7ab3da'][i % 3];
-    ctx.strokeStyle = '#2f6fa4';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(x - w, y + 10);
-    ctx.lineTo(x - w * 0.8, y - h * 0.8);
-    ctx.lineTo(x - w * 0.1, y - h);
-    ctx.lineTo(x + w * 0.75, y - h * 0.72);
-    ctx.lineTo(x + w, y + 10);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#e9f8ffcc';
-    ctx.beginPath();
-    ctx.moveTo(x - w * 0.8, y - h * 0.8);
-    ctx.lineTo(x - w * 0.1, y - h);
-    ctx.lineTo(x - w * 0.3, y + 4);
-    ctx.lineTo(x - w * 0.75, y + 6);
-    ctx.fill();
+    // The northern half lies in the picture of the ground, which is laid over the hills as a whole.
+    shard(x, south ? y - terrainZ(x, y) : y, i, tall);
   }
   ctx.globalAlpha = 1;
 }
+export const drawMatriarchFront = () => drawIceWall(true);
 function drawSleepers() {
   const breath = Math.sin(state.time * 1.4) * 0.02;
   drawBear({ x: den.x, y: den.y, face: 0.5, act: 'sleep', actT: 0, anim: 0.8 }, 1 + breath, LOOKS.mother);
@@ -200,7 +213,7 @@ export function drawMatriarchMob(e) {
     return;
   }
   const look = LOOKS[e.gift];
-  if (matriarch.state === 'fighting' && enemies.some((m) => m.kind === 'matriarch' && m.act === 'slumber'))
+  if (matriarch.state === 'fighting' && bears().some((m) => m.kind === 'matriarch' && m.act === 'slumber'))
     drawHealing(e.x, e.y, 34);
   if (e.act === 'under') {
     // Only a moving mound of snow.
@@ -274,7 +287,7 @@ export const LOOKS = {
 function drawBlessings(e) {
   const { frost, armor, rage, power } = matriarch,
     t = state.time;
-  for (const c of enemies)
+  for (const c of bears())
     if (c.kind === 'matriarchCub' && c.hp > 0 && !c.buried) {
       // A thread of light from each cub to its mother.
       const color = LOOKS[c.gift].bar;
@@ -282,12 +295,11 @@ function drawBlessings(e) {
       ctx.strokeStyle = color;
       ctx.globalAlpha = 0.3 + 0.12 * Math.sin(t * 4);
       ctx.lineWidth = 2 + power * 2;
-      ctx.setLineDash([16, 12]);
-      ctx.lineDashOffset = -t * 60;
-      ctx.beginPath();
-      ctx.moveTo(c.x, c.y);
-      ctx.lineTo(e.x, e.y);
-      ctx.stroke();
+      const thread = [
+        [c.x, c.y],
+        [e.x, e.y],
+      ];
+      ctx.stroke(dashes(thread, [16, 12], -t * 60));
       ctx.restore();
     }
   if (rage) light(ctx, e.x, e.y, 118 + power * 14, '#ff3a1c77', 1, 0.22);
@@ -340,7 +352,8 @@ function drawCubAura(c) {
 // Facing right at angle 0.
 export function drawBear(e, scale, look) {
   const { armored, line: LINE } = look,
-    fury = armored && matriarch.state === 'fighting' ? matriarch.fury : 0,
+    // What the fight has broken stays broken, also on her body.
+    fury = armored && matriarch.state !== 'asleep' ? matriarch.fury : 0,
     asleep = e.act === 'sleep' || e.act === 'slumber',
     fur = e.hit > 0 ? '#ffffff' : look.fur,
     { shade } = look,
@@ -683,8 +696,7 @@ function drawWarnings() {
   }
 }
 export function drawMatriarchHazards() {
-  drawIceWall(true);
-  if (!inSight(den.x, den.y, den.r + 900)) return; // as far as a wave gets
+  if (!inView(den.x, den.y, den.r + 900)) return; // as far as a wave gets
   for (const h of matriarch.hazards) {
     const t = h.age - h.wait;
     if (t < 0 && !(h.kind === 'plate' && h.age > h.flies)) continue;
@@ -733,7 +745,7 @@ function drawWave(h) {
     const a = from + ((i + 0.5) * span) / n,
       x = Math.cos(a) * r,
       y = Math.sin(a) * r;
-    if (!inSight(h.x + x, h.y + y, 40)) continue;
+    if (!inView(h.x + x, h.y + y, 40)) continue;
     const up = 16 + hash2(i, h.hid % 50) * 18;
     ctx.beginPath();
     ctx.moveTo(x - 9, y + 6);

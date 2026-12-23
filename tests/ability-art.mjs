@@ -1,7 +1,6 @@
 // All six spellbooks and five core actions per class. Run on a fresh Vite server.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base, startCampaign, takePicture } from './browser.mjs';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1366, height: 768 } });
 try {
   const page = await browser.newPage(),
@@ -67,23 +66,31 @@ try {
     assert.equal(art.icons, 6, id + ' ability icons');
     assert.ok(art.poses >= 3, id + ' casting poses');
     for (let i = 1; i < 6; i++) {
-      await page.evaluate((i) => {
+      const cast = await page.evaluate((i) => {
         const D = __riftboundDebug,
-          P = D.peek();
-        P.player.energy = 100;
+          P = D.peek(),
+          a = P.player;
+        // Charge and Death Mark need somebody within reach: a sturdy enemy 120 units in front of the hero.
+        const foe = P.enemies.find((e) => e.kind === 'stalker' && e.hp > 0);
+        Object.assign(foe, { x: a.x + 120, y: a.y, z: a.z, surfaceId: a.surfaceId, hp: 1e6, max: 1e6 });
+        Object.assign(a, { energy: 100, hp: a.max, inv: 9 });
+        D.aim(foe.x, foe.y);
         if (i === 5) D.act({ type: 'ultimate' });
         else D.cast(i);
-        for (const n of [1, 4, 6, 7, 8]) {
+        D.step(1 / 60);
+        const done = i === 5 ? a.ultReady > P.time : P.slots[0].sim.skillCooldowns[i] > 0;
+        for (const n of [4, 6, 7, 8]) {
           D.step(1 / 60, n);
           D.render();
         }
+        return done;
       }, i);
-      if (process.env.FILM && (i === 5 || (id === 'mage' && i === 2)))
-        await page.screenshot({ path: '/tmp/ability-' + id + i + '.jpg', quality: 94 });
+      assert.ok(cast, `${id}: ${i === 5 ? 'the ultimate' : 'ability ' + (i + 1)} was not cast`);
+      if (i === 5 || (id === 'mage' && i === 2)) await takePicture(page, 'ability-' + id + i);
     }
     await page.keyboard.press('p');
     await page.waitForSelector('.codex .relicIcon', { timeout: 3000 });
-    if (process.env.FILM && id === 'ranger') await page.screenshot({ path: '/tmp/ability-book.jpg', quality: 94 });
+    if (id === 'ranger') await takePicture(page, 'ability-book');
     console.log(id, art);
   }
   assert.deepEqual(errors, []);

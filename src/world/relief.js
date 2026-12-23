@@ -1,13 +1,13 @@
 // Coast samples and mountain footprints are shared by walking, map painting, and the field renderer.
 import { regionAt } from './regions.js';
-import {onBridge} from './rivers.js';
+import { onBridge, tidalSpans } from './rivers.js';
 import { nearChasm } from './chasms.js';
 import { OVERWORLD_WIDTH as W, world } from '../core/constants.js';
 import { buildShore, shoal, shoreline, gullrest } from './continent.js';
-import { hash2 } from '../core/math.js';
+import { hash2, insideOutline, segmentHitsCircle } from '../core/math.js';
 import { nearPath, rockFace } from './scarps.js';
 import { isTrial } from './elevation.js';
-import { planRanges } from './ridgePlan.js';
+import { columnAt, jointBetween, joined, planRanges } from './ridgePlan.js';
 import { FACE_ROCK } from './ridgeProfiles.js';
 
 // Activate after seed placement so no ordinary quest, enemy or chest is ever placed on a raised surface.
@@ -143,10 +143,20 @@ export function addSkerries() {
     [2440, 45600, 1222, 'sand'],
     [4620, 46000, 454, 'sand'],
     [5560, 46860, 224, 'sand'],
-    [43660,5370,410,'ice'],[42960,5890,255,'ice'],[45080,4850,315,'ice'],[45900,5300,215,'slate'],
-    [43260,13350,261,'ice'],[45490,16600,282,'slate'],[43060,21100,328,'ice'],
-    [43660,28580,515,'slate'],[45210,30650,396,'gold'],[45770,30580,188,'gold'],
-    [43030,35700,305,'sand'],[44790,36520,540,'sand'],[45350,36100,187,'sand'],[44200,47900,281,'gold'],
+    [43660, 5370, 410, 'ice'],
+    [42960, 5890, 255, 'ice'],
+    [45080, 4850, 315, 'ice'],
+    [45900, 5300, 215, 'slate'],
+    [43260, 13350, 261, 'ice'],
+    [45490, 16600, 282, 'slate'],
+    [43060, 21100, 328, 'ice'],
+    [43660, 28580, 515, 'slate'],
+    [45210, 30650, 396, 'gold'],
+    [45770, 30580, 188, 'gold'],
+    [43030, 35700, 305, 'sand'],
+    [44790, 36520, 540, 'sand'],
+    [45350, 36100, 187, 'sand'],
+    [44200, 47900, 281, 'gold'],
   ];
   for (const [id, [x, y, r, ground]] of rocks.entries()) {
     const pts = [];
@@ -163,29 +173,14 @@ export function addSkerries() {
 }
 // Whether (x, y) is on one of the isles, at least r inside its shore (r < 0: up to -r outside it).
 export function onIsle(x, y, r = 0) {
-  const pad = Math.max(400, -r);
+  const pad = Math.max(0, -r);
   for (const o of isles) {
     if (x < o.x0 - pad || x > o.x1 + pad || y < o.y0 - pad || y > o.y1 + pad) continue;
-    if (!inside(o.pts, x, y)) {
-      if (r < 0 && shoreDistance(o.pts, x, y) <= -r) return o;
-      continue;
-    }
-    if (r <= 0 || shoreDistance(o.pts, x, y) >= r) return o;
+    if (insideOutline(o.pts, x, y, Math.max(0, r)) || (r < 0 && nearShore(o.pts, x, y, pad))) return o;
   }
   return null;
 }
-function shoreDistance(pts, x, y) {
-  let best = Infinity;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    const [ax, ay] = pts[j],
-      [bx, by] = pts[i],
-      dx = bx - ax,
-      dy = by - ay,
-      u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
-    best = Math.min(best, Math.hypot(ax + dx * u - x, ay + dy * u - y));
-  }
-  return best;
-}
+const nearShore = (pts, x, y, r) => pts.some(([bx, by], i) => segmentHitsCircle(...pts.at(i - 1), bx, by, x, y, r));
 export const belfryGate = { x: 2240, y: 7780 };
 export function districtAt(x, y) {
   if (skybreakReady && isTrial(x, y)) return skybreak;
@@ -215,8 +210,7 @@ export function districtAt(x, y) {
 // Also keep neighbours in trail order for the field renderer. The atlas uses the original sorted feet.
 export const peakRuns = [];
 export const peaks = [],
-  coastline = [],
-  edges = [];
+  coastline = []; // empty until the coast is built
 const mountains = [
   [
     [3900, 3200],
@@ -511,12 +505,11 @@ const mountains = [
   ],
 ];
 export function atSea(x, y, r = 0) {
-  if (!edges.length || x > W || y > H) return false;
-  return mainSea(x, y, r) && !(x>40000 && x<48000 && onBridge(x,y,r)) && !onIsle(x, y, r) && !(skybreakReady && isTrial(x, y, -r));
+  return mainSea(x, y, r) && !onBridge(x, y, r, tidalSpans) && !onIsle(x, y, r) && !(skybreakReady && isTrial(x, y, -r));
 }
 // The ocean outside the mainland, before adding islands.
 export function mainSea(x, y, r = 0) {
-  if (!edges.length || x > W || y > H) return false;
+  if (!coastline.length || x > W || y > H) return false;
   return shoal(x, y) < r;
 }
 // Clearance around each mountain foot. This stays independent of decorative ridges and snow caps.
@@ -537,15 +530,6 @@ function peakOutline(v) {
 }
 const PEAK_CELL = 512;
 let peakGrid = null; // cell -> peaks whose drawn outline reaches into it (built on first use, after buildRelief)
-function inside(poly, x, y) {
-  let hit = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, yi] = poly[i],
-      [xj, yj] = poly[j];
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
-  }
-  return hit;
-}
 // Whether (x, y) lies on a drawn mountain; pad widens every outline by that many world units.
 export function onPeak(x, y, pad = 0) {
   if (!peakGrid) {
@@ -569,7 +553,7 @@ export function onPeak(x, y, pad = 0) {
       if (!near) continue;
       for (const p of near) {
         const R = p.r * PEAK_DRAWN + pad;
-        if (inside(p.drawn, (x - p.x) / R, (y - p.y) / R)) return true;
+        if (insideOutline(p.drawn, (x - p.x) / R, (y - p.y) / R)) return true;
       }
     }
   return false;
@@ -578,7 +562,7 @@ export function onPeak(x, y, pad = 0) {
 // Every foot has a circle, but a circle blocks only where the picture of its face stands on it (the outline of each
 // picture: world/ridgeProfiles.js). The whole circles blocked before, and between two faces of a run that goes north the
 // ground between the pictures was a wall: one saw the way through and could not take it. Where two wide faces meet, the
-// rock painted between them (the joints of render/ridgeDepth.js) blocks as a circle of its own, so a range stays closed.
+// rock painted between them (jointBetween() in ridgePlan.js) blocks as a circle of its own, so a range stays closed.
 // Mount Hoarfrost blocks with its boxes (handed over by world/passes.js).
 const ROCK_CELL = 256;
 let rockGrid = null; // cell -> feet and joints that reach into it (built on first use, after buildRelief)
@@ -597,9 +581,8 @@ export function footBlocks(foot, x, y, r = 0) {
     x += (foot.x - x) * k;
     y += (foot.y - y) * k;
   }
-  const u = ((x - site.x) / site.w) * (site.flip ? -1 : 1) + 0.5,
-    i = Math.floor(u * rock[0].length);
-  if (i < 0 || i >= rock[0].length) return false;
+  const i = columnAt(site, x);
+  if (i < 0) return false;
   const v = 100 + ((y - site.y - site.toe - site.slope * (x - site.x)) * 100) / site.h;
   if (v <= rock[0][i] + 2 || v >= rock[1][i]) return false;
   // The upper part of the rock is height, not ground: a peak points up, and one walks behind it (and is seen through
@@ -627,7 +610,7 @@ export function rockAt(x, y) {
 }
 export function buildRelief(keep, clear, wall, alone = []) {
   skybreakReady = false;
-  peakRuns.length = peaks.length = edges.length = coastline.length = 0;
+  peakRuns.length = peaks.length = coastline.length = 0;
   buildIsles();
   // What stands on an isle needs no protection from the sea: the isle is dry land wherever the coast runs.
   keep = keep.filter((o) => o.coast === false || !onIsle(o.x, o.y));
@@ -641,7 +624,7 @@ export function buildRelief(keep, clear, wall, alone = []) {
         y2: Math.max(...alone.map((b) => b.y + b.h)),
       }
     : null;
-  buildShore(keep, edges, coastline);
+  buildShore(keep, coastline);
   for (const [idx, line] of mountains.entries()) {
     let run;
     for (let i = 1; i < line.length; i++) {
@@ -654,7 +637,7 @@ export function buildRelief(keep, clear, wall, alone = []) {
         const x = x1 + ((x2 - x1) * m) / n + 65 * Math.sin(m * 0.9),
           y = y1 + ((y2 - y1) * m) / n + 67 * Math.sin(m * 1.45);
         if (
-          regionAt(x,y).id==='abyss' || // Keep the Crimson-Frost shelf open on the atlas and in collision.
+          regionAt(x, y).id === 'abyss' || // Keep the Crimson-Frost shelf open on the atlas and in collision.
           atSea(x, y, r + 420) || // a walkable strip of shore between the mountains and the sea
           !clear(x, y, r) ||
           nearChasm(x, y, r + 113) ||
@@ -693,11 +676,9 @@ export function planFaces(wall) {
     for (let i = 1; i < run.length; i++) {
       const a = run[i - 1],
         b = run[i];
-      if (faceOf.get(a) === faceOf.get(b) || faceOf.get(a).w <= 550 || faceOf.get(b).w <= 550) continue;
-      const dx = b.x - a.x,
-        dy = b.y - a.y,
-        k = a.r / (a.r + b.r) - (0.1 * dy) / Math.max(Math.hypot(dx, dy), 1),
-        joint = { x: a.x + dx * k, y: a.y + dy * k, r: Math.min(a.r, b.r) * 0.6 };
+      if (!joined(faceOf.get(a), faceOf.get(b))) continue;
+      const joint = jointBetween(a, b);
+      joint.r *= 0.6;
       peakJoints.push(joint);
       wall({ x: joint.x - 2, y: joint.y, x2: joint.x + 2, y2: joint.y, r: joint.r });
     }

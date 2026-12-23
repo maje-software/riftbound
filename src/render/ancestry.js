@@ -1,4 +1,6 @@
 // Ancestry portraits and field models share the same face, hair and expression under every hood.
+import { outline } from './outlines.js';
+
 const ink = '#171125',
   cream = '#fff2d3',
   gold = '#ffdf87';
@@ -9,14 +11,8 @@ export const bodies = {
   stonekin: [1.22, 0.85],
   tidekin: [0.94, 1.035],
 };
-// The art below uses only static paths. Cache their curves once, even with four heroes on screen.
-const outlines = new Map();
 function path(g, d, fill, edge = ink, width = 1.1) {
-  let shape = outlines.get(d);
-  if (!shape) {
-    shape = new Path2D(d);
-    outlines.set(d, shape);
-  }
+  const shape = outline(d);
   g.fillStyle = fill;
   g.fill(shape);
   if (edge) {
@@ -543,19 +539,12 @@ function crown(g, b, v, helm) {
 }
 // The silhouette follows training. The material, facings and inlay follow
 // the item, so changing an equipped piece is visible from either direction.
-function helmet(g, b, v, helm) {
+function helmet(g, b, v) {
   const { p, oval, ramp, jewel } = b;
   const { mage, ranger, warrior, hemo, necro, stalker, fem, back, t, race, run } = v;
-  const item = v.kit?.head;
-  const rank = item?.rank ?? 2,
-    variant = item?.variant ?? 0;
-  const base = item?.base || helm,
-    shade = item?.shade || ink,
-    light = item?.light || v.glint,
-    rim = item?.rim || v.trim,
-    gem = item?.gem || v.c;
-  const plate = item ? item.material === 'plate' : warrior;
-  const soft = item?.material === 'hide' || item?.material === 'leather';
+  const { rank, variant, base, shade, light, rim, gem, material } = v.kit.head;
+  const plate = material === 'plate';
+  const soft = material === 'hide' || material === 'leather';
   const sway = Math.sin(t * 3) * 0.8 - v.rig.wind * 2 + run * 1.6 * Math.sin(v.rig.phase - 0.85);
   const rich = rank >= 3,
     ornate = rank >= 4,
@@ -733,14 +722,14 @@ export function faceArt(g, b, v, helm) {
   if (!back) {
     path(g, profile, b.ramp(-6, -9, 9, 21, '#fff3c764', '#ffc06b0d', '#53163051'), null);
     g.save();
-    g.clip(outlines.get(profile));
+    g.clip(outline(profile));
     path(g, 'M-16 -8Q-9 -20 14 -13L13 -2Q10 -8 5 -6L2 -8Q-3 -4 -10 -4L-13 3Z', '#38153453', null);
     path(g, 'M-14 0Q-10 10 1 12Q10 10 12 3L15 0L11 14L-3 17L-13 10Z', '#4514334a', null);
     path(g, 'M-10 2L-6 4L-8 7L-11 4Z', '#fff5c436', null);
     g.restore();
     expression(g, b, v);
   }
-  if (helm) helmet(g, b, v, helm);
+  if (helm) helmet(g, b, v);
   else fringe(g, b, v);
   crown(g, b, v, helm);
   // The clasp sits on the nape. A braided cord hangs below an enclosed helmet

@@ -1,11 +1,12 @@
 // Profiled masonry, stepped approaches and pierced natural arches. Both road levels use the simulation's support heights.
-import { spans, spanAt, riseAt } from '../world/spans.js';
+import { spans, spanAlong, riseAt } from '../world/spans.js';
 import { terrainZ } from '../world/elevation.js';
 import { state, player } from '../core/state.js';
 import { hash2 } from '../core/math.js';
 import { still } from './battlePaint.js';
 import { ctx, W, H, cam } from './canvas.js';
 import { orb } from './gradients.js';
+import { groundLift } from './depth.js';
 
 // Six tones of each stone, and the light of its lamps from the flame out.
 const material = (ink, shade, stone, face, edge, flame) => ({
@@ -302,8 +303,8 @@ const above = []; // who walks on a span this frame: drawn after it
 // add(y, paint, thing): the depth queue. heading: how much the actor goes along the span; offset: beside its middle.
 export function onSpan(add, paint, actor, heading, offset) {
   const { x, y } = actor,
-    span = Math.abs(heading) > 0.85 && spanAt(x, y, 64);
-  if (!span) return add(y, paint, actor);
+    span = spanAlong(x, y, heading, 64);
+  if (!span) return add(y, paint, actor, groundLift(x, y));
   const share = Math.min(1, Math.max(0, (span.len + 64 - Math.abs(x - span.cx)) / 112)),
     foot = y + (span.cy + offset - y) * share;
   above.push({ foot, paint, actor, lift: y - foot + terrainZ(x, foot) + riseAt(span, x) });

@@ -1,7 +1,8 @@
 // Falling clinker. The descending core, cast shadow and impact all meet the same target on h.wait.
 import { ctx as g } from './canvas.js';
 import { state } from '../core/state.js';
-import { art, circle, line, shine } from './battlePaint.js';
+import { art, circle, line, still } from './battlePaint.js';
+import { glow } from './landscape.js';
 import { keep } from './gradients.js';
 const { sin, cos, PI, abs, min, max, sqrt } = Math;
 function clinker(x, y, scale, roll) {
@@ -9,6 +10,10 @@ function clinker(x, y, scale, roll) {
   g.translate(x, y);
   g.rotate(roll);
   g.scale(scale, scale);
+  still('clinker', 48, 48, 24, lump);
+  g.restore();
+}
+function lump() {
   // A liquid interior shows between the plates. Keep a dark silhouette against the fire.
   art('M-19 -6L-12 -18L-2 -21L14 -16L20 -4L17 12L4 20L-12 17L-20 6Z', '#ff8420', '#59131a', 3);
   art('M-19 -6L-12 -18L-1 -20L-5 -9L-1 -4L-8 3L-18 0Z', '#241527');
@@ -21,7 +26,6 @@ function clinker(x, y, scale, roll) {
   line('#fff489', 1.5, -18, 1, -8, 4, -2, -2, 6, 0, 11, -6, 17, -6);
   line('#ffc73d', 1.6, -4, -7, 0, -1, -1, 5);
   line('#fff98a', 1.3, 10, 7, 3, 13, 3, 18);
-  g.restore();
 }
 function wake(t, seed) {
   // Flame lobes taper along the velocity, with successive folds lit from inside.
@@ -49,12 +53,14 @@ function wake(t, seed) {
     line(i % 3 ? '#ff9034' : '#ffeda0', 1.1 + (i % 3), x, -u * 116, x + 2 * sin(i), -u * 131 - 3);
   }
 }
+const seedOf = (h) => h.x * 0.017 + h.y * 0.042 + h.wait * 13;
+// Where it will strike: the field first, its edge and the burst (edge) above whoever stands there.
 export function meteor(h, edge) {
   const f = max(0, min(1, h.age / h.wait)),
     age = h.age - h.wait;
   const r = h.r,
     t = state.time,
-    seed = h.x * 0.017 + h.y * 0.042 + h.wait * 13;
+    seed = seedOf(h);
   const live = age >= 0,
     k = max(0, min(1, age / h.life));
   if (!edge) {
@@ -101,29 +107,10 @@ export function meteor(h, edge) {
       art('M3 -7L-9 0L3 7L0 0Z', '#fff8c7', '#d73e24', 1.5);
       g.restore();
     }
-    if (!live) {
-      const height = (1 - f) * (1 + 0.55 * f);
-      const drift = 0.44 + 0.18 * sin(seed),
-        size = (0.56 + 0.5 * f) * min(1.28, r / 77);
-      g.save();
-      g.translate(height * 290 * drift, -height * 290);
-      g.rotate(Math.atan(drift));
-      g.scale(size, size);
-      shine(0, -12, 82, '#ff6b15', 0.63);
-      wake(t, seed);
-      clinker(0, 0, 1, t * 3.4 + seed);
-      for (let j = 0; j < 4; j++)
-        clinker(
-          (j % 2 ? -1 : 1) * (24 + sin(j + t * 7) * 9),
-          -21 - j * 19 + 5 * cos(t * 8 + j),
-          0.16 + 0.1 * sin(j * 12.7 + seed),
-          j + t * 7,
-        );
-      g.restore();
-    } else {
+    if (live) {
       const u = sqrt(k);
       circle(0, 0, r * u, r * u, null, 0, '#fff99e', max(1, 9 * (1 - k)));
-      shine(0, 0, r * 1.17, '#ff8028', 1 - k);
+      glow(0, 0, r * 1.17, '#ff8028', 1 - k);
       for (let i = 0; i < 17; i++) {
         const a = i * 2.4 + seed,
           v = (0.44 + 0.53 * abs(sin(i * 45))) * u * r;
@@ -134,4 +121,29 @@ export function meteor(h, edge) {
       }
     }
   }
+}
+// The rock itself on its way down, and what breaks off it.
+export function coal(h) {
+  const f = max(0, min(1, h.age / h.wait)),
+    t = state.time,
+    seed = seedOf(h);
+  const height = (1 - f) * (1 + 0.55 * f);
+  const drift = 0.44 + 0.18 * sin(seed),
+    size = (0.56 + 0.5 * f) * min(1.28, h.r / 77);
+  g.save();
+  g.globalAlpha *= 0.83;
+  g.translate(h.x + height * 290 * drift, h.y - height * 290);
+  g.rotate(Math.atan(drift));
+  g.scale(size, size);
+  glow(0, -12, 82, '#ff6b15', 0.63);
+  wake(t, seed);
+  clinker(0, 0, 1, t * 3.4 + seed);
+  for (let j = 0; j < 4; j++)
+    clinker(
+      (j % 2 ? -1 : 1) * (24 + sin(j + t * 7) * 9),
+      -21 - j * 19 + 5 * cos(t * 8 + j),
+      0.16 + 0.1 * sin(j * 12.7 + seed),
+      j + t * 7,
+    );
+  g.restore();
 }

@@ -124,7 +124,7 @@ export function cottage(g, w, h, i, roof = 0) {
   oval(-2, -15, 2, 2, honey);
   tile('#987869', [-23, -3, 6, -3, 13, 5, -29, 5]);
   line('#e6c49d', 2, -24, 0, 6, 0);
-  // Chimneys are paired with the moving smoke in city and emberwatch.
+  // The chimney. flueOf() says where it ends.
   const y0 = variant === 1 ? -112 : -105;
   block(24, y0, 15, 40, '#765058');
   block(25, y0 + 2, 8, 35, '#b87b58', null);
@@ -203,6 +203,21 @@ export function cottage(g, w, h, i, roof = 0) {
   }
   g.restore();
 }
+// Where the chimney of a cottage ends that was painted `w` wide and `h` high with its front step at (x, y).
+export const flueOf = ({ x, y, w, h }) => [x + w * 0.246, y - h * 1.07 - 4];
+// Smoke rising from the mouth of a chimney at (x, y). `seed` keeps the breaths of two of them apart.
+export function chimneySmoke(g, x, y, seed, time, colour = '#d6d4ce') {
+  const was = g.globalAlpha;
+  g.fillStyle = colour;
+  for (let k = 0; k < 4; k++) {
+    const age = (time * 0.22 + k / 4 + seed * 0.13) % 1;
+    g.globalAlpha = was * 0.26 * (1 - age);
+    g.beginPath();
+    g.arc(x + Math.sin(age * 5 + seed) * 7 + age * 16, y - age * 58, 4 + age * 11, 0, 6.283);
+    g.fill();
+  }
+  g.globalAlpha = was;
+}
 
 const lamps = { leaf: '#c5ff7a', stone: '#67dfff', tent: '#ff5827', lodge: '#ffba42', stilt: '#67f4ec' };
 // The roof of each kind of hut: its shade, its colour, its light and its height.
@@ -213,12 +228,10 @@ const roofs = {
   tent: ['#502337', '#a23332', '#f79338', 86],
   stilt: ['#80512a', '#db9c44', '#fff199', 89],
 };
-const HALL = 104, // the width of an elder's hall
-  WORKSHOP = 112;
 const chimney = (seed) => (seed > 0.5 ? -28 : 25);
 // Give each starting settlement its own trade and architecture. Use the actual hut width for anchor alignment.
 // Nothing here moves: render/homelands.js keeps it as a picture, and hutLife() goes over that.
-export function hutTrade(g, { kind, w, seed }) {
+export function hutTrade(g, { kind, role, w, seed }) {
   g.save();
   g.scale(w / 106, w / 106);
   g.lineJoin = 'round';
@@ -256,7 +269,7 @@ export function hutTrade(g, { kind, w, seed }) {
     line(ink, 5, -51, -39, -30, -68, 30, -68, 51, -39);
     line('#ffcf64', 2, -51, -39, -30, -68, 30, -68, 51, -39);
   }
-  roofline(g, kind, w, seed);
+  roofline(g, kind, role, seed);
   const d = seed > 0.5 ? -1 : 1;
   line(ink, 3, 38 * d, -28, 51 * d, -27, 51 * d, -13);
   oval(51 * d, -14, 6, 8, ink);
@@ -264,14 +277,14 @@ export function hutTrade(g, { kind, w, seed }) {
   g.restore();
 }
 // What moves on a hut: the flag of the hall, the smoke of the workshop, the light of the lantern and the crates before it.
-export function hutLife(g, { kind, w, seed }, time) {
+export function hutLife(g, { kind, role, w, seed }, time) {
   g.save();
   g.scale(w / 106, w / 106);
   g.lineJoin = 'round';
   const { block, tile, line, oval, light, ink, honey } = atelier(g),
     [, lit, shine, high] = roofs[kind],
     d = seed > 0.5 ? -1 : 1;
-  if (w === HALL) {
+  if (role === 'hall') {
     // A forked silk tail follows the wind.
     const y = -high - 32,
       wave = Math.sin(time * 2.3 + seed) * 4;
@@ -279,7 +292,7 @@ export function hutLife(g, { kind, w, seed }, time) {
     line(shine, 2, 1, y + 5, 17, y + 7, 39, y + 5 + wave);
     tile(honey, [8, y + 13, 15, y + 7, 22, y + 14, 15, y + 19], null);
     tile(honey, [-5, y + 1, 0, y - 9, 5, y + 1, 0, y + 7]);
-  } else if (w === WORKSHOP && kind !== 'tent') {
+  } else if (role === 'workshop' && kind !== 'tent') {
     const x = chimney(seed);
     for (let j = 0; j < 5; j++) {
       const u = (time * 0.33 + j * 0.2 + seed) % 1;
@@ -312,13 +325,12 @@ function chimneyTop(g, kind, seed) {
   line(light, 2, x - 9, -high + 8, x + 7, -high + 8);
 }
 
-// The rear hall has a finial, the inn an upper storey, the workshop a chimney.
-// Width distinguishes the existing lots without moving the foundations or doorway.
-function roofline(g, kind, w, seed) {
+// The rear hall has a finial, the inn an upper storey, the workshop a chimney. Which one it is, world/homelands.js says.
+function roofline(g, kind, role, seed) {
   const { tile, line, block, window, ink, honey, oval, flowers } = atelier(g);
   const [roof, lit, light, high] = roofs[kind];
   const timber = '#502c2d';
-  if (w === HALL) {
+  if (role === 'hall') {
     // The standard of the elder's hall.
     const y = -high - 32;
     line(ink, 6, 0, y, 0, -high + 18);
@@ -331,7 +343,7 @@ function roofline(g, kind, w, seed) {
     }
   } else if (kind === 'tent') {
     // The Ashfall structures are hides. Lash bone, banners and shields to their poles.
-    if (w === 128) {
+    if (role === 'inn') {
       for (const side of [-1, 1]) {
         g.save();
         g.scale(side, 1);
@@ -351,7 +363,7 @@ function roofline(g, kind, w, seed) {
       tile('#f3dbb6', [-4, -72, 4, -72, 8, -64, 2, -55, -2, -55, -8, -64], null);
       oval(-3, -64, 2, 3, ink);
       oval(3, -64, 2, 3, ink);
-    } else if (w === 112) {
+    } else if (role === 'workshop') {
       for (const d of [-1, 1]) {
         line(ink, 5, 30 * d, -2, 39 * d, -65);
         tile('#de9760', [33 * d, -61, 39 * d, -74, 44 * d, -59]);
@@ -374,7 +386,7 @@ function roofline(g, kind, w, seed) {
         oval(x - 1, y - 1, 3, 3, honey);
       }
     }
-  } else if (w === 128) {
+  } else if (role === 'inn') {
     // Small overhanging dormer.
     const y = -47;
     block(-21, y - 29, 41, 29, timber);
@@ -385,7 +397,7 @@ function roofline(g, kind, w, seed) {
     line(light, 2, -26, y - 23, -4, y - 46, 10, y - 36);
     block(-23, y - 3, 46, 5, timber);
     flowers(0, y, 1.17);
-  } else if (w === WORKSHOP) {
+  } else if (role === 'workshop') {
     const x = chimney(seed);
     block(x - 7, -high + 8, 16, 43, timber);
     for (let j = 0; j < 6; j++) block(x - 5, -high + j * 6 + 11, 13, 5, j % 2 ? lit : roof);

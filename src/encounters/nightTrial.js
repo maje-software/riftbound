@@ -18,12 +18,12 @@ export function fighters() {
 }
 export const KNIGHT = 5;
 export const arenaTypes = [
-  { kind: 'Marrow Jackal', color: '#85ffbf', hp: 50, speed: 165, r: 17, dmg: 12, reach: 180, cool: 1.36 },
-  { kind: 'Toll Widow', color: '#e59aff', hp: 68, speed: 105, r: 21, dmg: 15, reach: 490, cool: 2.66 },
-  { kind: 'Wick Reaper', color: '#ffb166', hp: 112, speed: 137, r: 22, dmg: 18, reach: 127, cool: 1.85 },
-  { kind: 'The Kiln Gaoler', color: '#ff7756', hp: 205, speed: 84, r: 31, dmg: 24, reach: 330, cool: 2.66 },
-  { kind: 'Ivory Arbalist', color: '#fbdf97', hp: 85, speed: 110, r: 18, dmg: 16, reach: 515, cool: 2.35 },
-  { kind: 'Sir Veyr, Death Knight', color: '#92faff', hp: 501, speed: 158, r: 19, dmg: 25, reach: 720, cool: 1.58 },
+  { kind: 'Marrow Jackal', color: '#85ffbf', school: 'thorn', hp: 50, speed: 165, r: 17, dmg: 12, reach: 180, cool: 1.36 },
+  { kind: 'Toll Widow', color: '#e59aff', school: 'void', hp: 68, speed: 105, r: 21, dmg: 15, reach: 490, cool: 2.66 },
+  { kind: 'Wick Reaper', color: '#ffb166', school: 'lantern', hp: 112, speed: 137, r: 22, dmg: 18, reach: 127, cool: 1.85 },
+  { kind: 'The Kiln Gaoler', color: '#ff7756', school: 'kiln', hp: 205, speed: 84, r: 31, dmg: 24, reach: 330, cool: 2.66 },
+  { kind: 'Ivory Arbalist', color: '#fbdf97', school: 'dawn', hp: 85, speed: 110, r: 18, dmg: 16, reach: 515, cool: 2.35 },
+  { kind: 'Sir Veyr, Death Knight', color: '#92faff', school: 'winter', hp: 501, speed: 158, r: 19, dmg: 25, cool: 1.58 },
 ];
 
 // Each act tests a different dodge. Later cycles mix in the tools learned on previous floors.
@@ -34,9 +34,12 @@ const acts = [
   ['The kiln', [3, 0, 2, 4, 1]],
   ['Death Knight', [KNIGHT]],
 ];
+// The last act of every cycle is the duel with Veyr.
+export const ACTS = acts.length;
+export const isDuel = (w) => w > 0 && w % ACTS === 0;
 export function formation(w) {
-  const [name, base] = acts[(w - 1) % 5],
-    cycle = Math.floor((w - 1) / 5),
+  const [name, base] = acts[(w - 1) % ACTS],
+    cycle = Math.floor((w - 1) / ACTS),
     squad = base.slice();
   if (base[0] === KNIGHT) {
     if (cycle > 0) squad.push((cycle - 1) % 5);
@@ -46,10 +49,13 @@ export function formation(w) {
   }
   return { name, squad };
 }
-const frost = '#76e5ff',
-  blood = '#ff627e';
+const blood = '#ff627e',
+  BLOOD = { color: blood, school: 'blood' },
+  FROST = { color: '#76e5ff', school: 'winter' };
+// How far Veyr's four moves carry, in the order he makes them.
+const KNIGHT_REACH = [1170, 147, 388, 1170];
 function glyph(e, kind, delay, detail, scale = 1) {
-  const color = e.enraged ? blood : arenaTypes[e.arenaType].color;
+  const { color, school } = e.enraged ? BLOOD : arenaTypes[e.arenaType];
   shape({
     kind,
     x: e.x,
@@ -57,6 +63,7 @@ function glyph(e, kind, delay, detail, scale = 1) {
     court: e.mark,
     delay,
     color,
+    school,
     label: e.name + ' · ' + e.move,
     damage: Math.round(e.damage * scale),
     shake: e.boss ? 9 : 4,
@@ -85,21 +92,21 @@ function challenge(e, t) {
     case 0: {
       wind(e, 'Grave rush', swift ? 0.63 : 0.81);
       charge(e, t, 544, 39);
-      glyph(e, 'circle', e.cast + 0.54, { x: e.landX, y: e.landY, r: 101, color: blood }, 0.78);
+      glyph(e, 'circle', e.cast + 0.54, { x: e.landX, y: e.landY, r: 101, ...BLOOD }, 0.78);
       e.cue = 'Sidestep, then clear the landing';
       break;
     }
     case 1: {
       wind(e, 'Twin sentence', swift ? 0.53 : 0.71);
       glyph(e, 'cone', e.cast, { a: e.aim, w: 1.32, r: 181 });
-      glyph(e, 'cone', e.cast + 0.69, { a: e.aim + Math.PI, w: 1.32, r: 184, color: blood });
+      glyph(e, 'cone', e.cast + 0.69, { a: e.aim + Math.PI, w: 1.32, r: 184, ...BLOOD });
       e.cue = 'Dodge the cleave, then its backswing';
       break;
     }
     case 2: {
       wind(e, 'Winter court', swift ? 1.26 : 1.55);
-      glyph(e, 'donut', e.cast, { r0: 129, r: 565, color: frost }, 1.23);
-      if (swift) glyph(e, 'circle', e.cast + 0.93, { r: 114, color: blood }, 0.85);
+      glyph(e, 'donut', e.cast, { r0: 129, r: 565, ...FROST }, 1.23);
+      if (swift) glyph(e, 'circle', e.cast + 0.93, { r: 114, ...BLOOD }, 0.85);
       e.cue = swift ? 'Stand close, then get out' : 'Stand inside the eye or beyond the frost';
       break;
     }
@@ -111,14 +118,14 @@ function challenge(e, t) {
           e,
           'circle',
           e.cast + j * 0.14,
-          { x: t.x + Math.cos(d) * j * 119, y: t.y + Math.sin(d) * j * 119, r: 84, color: blood },
+          { x: t.x + Math.cos(d) * j * 119, y: t.y + Math.sin(d) * j * 119, r: 84, ...BLOOD },
           0.85,
         );
       glyph(
         e,
         'wave',
         e.cast + 0.44,
-        { speed: 245, width: 20, until: 780, gaps: [e.aim + 0.62, e.aim + Math.PI + 0.62], gap: 0.43, color: frost },
+        { speed: 245, width: 20, until: 780, gaps: [e.aim + 0.62, e.aim + Math.PI + 0.62], gap: 0.43, ...FROST },
         0.86,
       );
       e.cue = 'Cross the marks, then pass through a gap';
@@ -176,8 +183,6 @@ function inside(e, x, y) {
 }
 
 export function updateArenaMob(e, dt) {
-  e.hit = Math.max(0, e.hit - dt);
-  e.slow = Math.max(0, e.slow - dt);
   e.recoil = Math.max(0, e.recoil - dt);
   e.anim += dt;
   if (e.arrival > 0) {
@@ -223,10 +228,10 @@ export function updateArenaMob(e, dt) {
   // Don't chase a distant ranger indefinitely with a short melee or frost cast queued.
   // At long range the knight has to commit to a dodgeable rush or the marked procession.
   if (knight && e.attackIn < -0.85) {
-    if (e.turn % 4 === 1 && d > 147) e.turn++;
-    if (e.turn % 4 === 2 && d > 388) e.turn++;
+    if (e.turn % 4 === 1 && d > KNIGHT_REACH[1]) e.turn++;
+    if (e.turn % 4 === 2 && d > KNIGHT_REACH[2]) e.turn++;
   }
-  const attackRange = knight ? [1170, 147, 388, 1170][e.turn % 4] : t.reach;
+  const attackRange = knight ? KNIGHT_REACH[e.turn % 4] : t.reach;
   if (e.attackIn <= 0 && d <= attackRange && canReach(e, player, 'spell')) {
     cast(e);
     return;

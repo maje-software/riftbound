@@ -60,10 +60,25 @@ export function provincialBorders(g) {
 
 // Hide minor settlements at continent scale and show the actual local service on detailed city charts.
 // All pin coordinates remain the real doorway even where the pictogram stands in for a whole capital.
-const keys = new Map();
+// From which scale on each of these is shown.
+const FROM = {
+  townNames: 0.019,
+  villages: 0.021,
+  palace: 0.04, // and the offices of the war, instead of one seal for the whole capital
+  doors: 0.092, // a town's mark stands at its service
+  services: 0.11,
+  offices: 0.115,
+  officeNames: 0.15,
+};
+const kept = new Map(); // which of them are shown, as one number -> the marks
 export function provinceMarks(k, small) {
-  const key = (small ? 16 : 0) + [0.019, 0.021, 0.04, 0.092, 0.11, 0.115, 0.15].filter((v) => k >= v).length;
-  if (keys.has(key)) return keys.get(key);
+  const shown = {};
+  let key = small ? 1 : 0;
+  for (const what in FROM) {
+    shown[what] = k >= FROM[what];
+    key = 2 * key + Number(shown[what]);
+  }
+  if (kept.has(key)) return kept.get(key);
   const marks = [];
   function add(at, kind, label, caption, size, shift) {
     marks.push({ at, kind, label, caption, size: small ? Math.min(size, 7) : size, shift });
@@ -71,34 +86,32 @@ export function provinceMarks(k, small) {
   for (const side of ['sun', 'moon']) {
     const door = palaceDoor(side),
       f = FACTIONS[side];
-    if (k < 0.04) add(door, 'seal', f.hold.name + ' · ' + f.name + ' · ' + door.name, f.hold.name, 13, -24);
+    if (!shown.palace) add(door, 'seal', f.hold.name + ' · ' + f.name + ' · ' + door.name, f.hold.name, 13, -24);
     else {
       add(door, 'court', door.name + ' · Royal audience', door.name, 10, -21);
       for (const o of offices) {
-        if (o.side !== side || o.kind === 'palace' || (!o.zone && k < 0.115)) continue;
+        if (o.side !== side || o.kind === 'palace' || !(o.zone || shown.offices)) continue;
         if (o.zone) add(o, 'battle', o.name + ' · ' + (o.zone === 'isle' ? 'Barracks' : 'Armoury'), o.name, 9, 0);
-        else add(o, 'lore', o.name, k >= 0.15 ? o.name : null, 7, 18);
+        else add(o, 'lore', o.name, shown.officeNames ? o.name : null, 7, 18);
       }
     }
   }
   for (const p of provinces) {
-    if (k < 0.021 && p.kind !== 'town') continue;
-    const at = k >= 0.092 ? p.service : p;
+    if (!shown.villages && p.kind !== 'town') continue;
+    const at = shown.doors ? p.service : p;
     add(
       at,
       p.kind,
       p.name + ' · ' + FACTIONS[p.side].short + ' ' + p.kind + ' · ' + p.service.name,
-      k >= 0.11 ? p.name + ' · ' + p.service.name : k >= 0.019 ? p.name : null,
+      shown.services ? p.name + ' · ' + p.service.name : shown.townNames ? p.name : null,
       8,
       -19,
     );
   }
-  keys.set(key, marks);
+  kept.set(key, marks);
   return marks;
 }
-export function drawProvinceMarks(g, marks, put, known) {
-  for (const { at, kind, label, size } of marks) {
-    if (!known(at.x, at.y)) continue;
+export function drawProvinceMarks(g, marks, put) {
+  for (const { at, kind, label, size } of marks)
     put(at.x, at.y, label, (x, y) => stateMark(g, x, y, at.side, kind, size), { landmark: at });
-  }
 }

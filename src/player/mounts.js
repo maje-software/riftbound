@@ -2,18 +2,18 @@
 import { pocketAt } from '../core/constants.js';
 import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
 import { curSlot, player, state } from '../core/state.js';
-import { blood } from '../encounters/blood.js';
 import { engaged } from '../encounters/rules.js';
 import { faithGives } from './faith.js';
 import { airborne } from './flight.js';
 import { progress } from './progress.js';
+import { present } from './ready.js';
 import { onGround } from '../world/layers.js';
 
 // speed: percent faster than walking. look: render/horses.js.
 export const MOUNTS = {
   glasswing: { name: 'Tavi’s Glasswing', look: 'glasswing', speed: 65, from: 'Tavi Reed in Moonglass Reach · The Second Moon' },
-  boar: { name: 'Briarback Tusker', look: 'boar', speed: 56, from: 'Farrier Dunstan · 110 gold' },
-  lynx: { name: 'Nightglass Lynx', look: 'lynx', speed: 76, from: 'Farrier Dunstan · 770 gold' },
+  boar: { name: 'Briarback Tusker', look: 'boar', speed: 56, from: 'Farrier Dunstan' },
+  lynx: { name: 'Nightglass Lynx', look: 'lynx', speed: 76, from: 'Farrier Dunstan' },
   courser: { name: 'Hearthmere Courser', look: 'courser', speed: 45, from: 'Farrier Dunstan in Hearthmere' },
   ember: { name: 'Cinder, the Ember Mare', look: 'ember', speed: 65, from: 'the story of the Kingdom of Valedorn, chapter 5' },
   veil: { name: 'Left Ear, the Veil Hart', look: 'veil', speed: 65, from: 'the story of the Principality of Caelune, chapter 5' },
@@ -26,8 +26,8 @@ export const MOUNTS = {
     from: 'Squire Anselm, in the Deathless March',
   },
 };
-const CAST = 1.1, // seconds standing still to get on
-  CALM = 5; // seconds without a fight
+export const CAST = 1.1; // seconds standing still to get on
+const CALM = 5; // seconds without a fight
 export const stable = () => (progress().stable ??= { have: [], use: null, shoes: 0 });
 export function learnMount(id) {
   const s = stable();
@@ -38,19 +38,17 @@ export function learnMount(id) {
   burst(player.x, player.y, '#ffe08a', 40);
   uiChanged('frontRefresh');
 }
-export const riding = (p = player) => !!p.mount;
 export const fought = () => (player.foughtAt = state.time);
 const inFight = () => state.time - (player.foughtAt ?? -99) < CALM || engaged();
 function cannot() {
   if (!stable().use) return 'YOU HAVE NO MOUNT YET · ASK FARRIER DUNSTAN IN HEARTHMERE';
   if (pocketAt(player.x, player.y)) return 'NO MOUNT WILL FOLLOW YOU IN HERE';
   if (!onGround(player) || airborne()) return 'MOUNTS STAY ON THE GROUND';
-  if (blood.state === 'summoning') return 'NOT NOW';
   if (inFight()) return 'YOU CANNOT MOUNT DURING A FIGHT';
   return '';
 }
 export function toggleMount() {
-  if (state.dead || state.talentsPaused) return;
+  if (!present()) return;
   if (player.mount || player.mounting > 0) return dismount();
   const why = cannot();
   if (why) return toast(why);

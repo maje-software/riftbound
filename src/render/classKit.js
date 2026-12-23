@@ -1,15 +1,16 @@
 // Small, layered weapon and cloth illustrations for the player rigs, in grip-local coordinates.
+import { along } from './gradients.js';
+import { outline } from './outlines.js';
+
 const ink = '#130e25';
-const shapes = new Map();
-function shape(g, path, colour, rim = ink, width = 1.3) {
-  if (!shapes.has(path)) shapes.set(path, new Path2D(path));
-  const outline = shapes.get(path);
+function shape(g, d, colour, rim = ink, width = 1.3) {
+  const path = outline(d);
   g.fillStyle = colour;
-  g.fill(outline);
+  g.fill(path);
   if (rim) {
     g.strokeStyle = rim;
     g.lineWidth = width;
-    g.stroke(outline);
+    g.stroke(path);
   }
 }
 function shine(g, x, y, size, angle) {
@@ -21,17 +22,9 @@ function shine(g, x, y, size, angle) {
   shape(g, 'M-1 0Q0 0 0 -1.4Q0 0 1 0Q0 0 0 1.4Q0 0 -1 0', '#fffcec', null);
   g.restore();
 }
-// Some old saves and the creation preview have no main-hand descriptor.
-// They get the same plain tools as a new character, without changing the saved item.
-export function weaponFinish(v) {
-  const item = v.a.look?.mainhand;
-  if (v.kit?.weapon) return v.kit.weapon;
-  const rank =
-    !item || item.id?.startsWith('gear_origin_')
-      ? 0
-      : ({ Poor: 0, Common: 1, Uncommon: 2, Rare: 3, Epic: 4, Legendary: 5 }[item.rarity] ?? 1);
-  return { rank, variant: 0, shade: ink, base: v.steel, light: v.glint, rim: rank ? v.trim : '#a88b6f', gem: v.c };
-}
+// Some old saves and the creation preview have no main-hand item. They get the same plain tools as a new character.
+export const weaponFinish = (v) =>
+  v.kit?.weapon || { rank: 0, variant: 0, shade: ink, base: v.steel, light: v.glint, rim: '#a88b6f', gem: v.c };
 
 // The forward and reverse grips share a profile and sit against opposite palms.
 export function fang(g, b, v, magic, w = weaponFinish(v)) {
@@ -155,9 +148,10 @@ export function focusStaff(g, b, v, magic, w = weaponFinish(v), necro = v.necro)
 }
 // A tapered pair of ribbons with a delayed travelling wave. Stitching follows
 // the same cubic, avoiding detached highlights at the extremes of the stride.
-export function streamers(g, b, v) {
+const ribbons = {}; // the class's light colour -> its shades along the ribbon
+export function streamers(g, v) {
   const { rig, t, ranger, run, light } = v;
-  const { ramp } = b;
+  const dyes = (ribbons[light] ??= [light, ranger ? '#314728' : '#301450', light]);
   const wave = t * 4.8;
   for (const i of [1, 0]) {
     const wind = run + 0.62 * rig.focus,
@@ -176,8 +170,7 @@ export function streamers(g, b, v) {
     g.lineTo(-length + 1, y + tip);
     g.bezierCurveTo(-length + 15, fold + tip, -11, bend + tip, 2, 4);
     g.closePath();
-    g.fillStyle = ramp(-length, y, length, -y, light, ranger ? '#314728' : '#301450', light);
-    g.fill();
+    along(g, -length, y, 0, 0, dyes);
     g.strokeStyle = ink;
     g.lineWidth = 1.3;
     g.stroke();

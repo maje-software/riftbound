@@ -2,20 +2,19 @@
 import { drawTravellers } from './war.js';
 import { roadLife } from './caravan.js';
 import { gates, nightRoad } from './veil.js';
-import { paintSummit } from './highlands.js';
+import { crag, rockAt } from './crags.js';
 import { groundRanges } from './ranges.js';
-import { W, H, cam, ctx } from './canvas.js';
+import { W, H, cam, ctx, inView } from './canvas.js';
 import { light } from './gradients.js';
 import { world, OVERWORLD_WIDTH as width } from '../core/constants.js';
 import { hash2 } from '../core/math.js';
 import { drawShore, seaChart } from './tidewater.js';
 import { peakRuns, districts, districtAt } from '../world/relief.js';
 import { state } from '../core/state.js';
-import { frontSettings } from '../ui/frontierPanel.js';
 import { glow } from './landscape.js';
 import { depthSource } from './depth.js';
 import { drawIsleLand } from './homelands.js';
-const visible = (x, y, r) => x + r > cam.x && x - r < cam.x + W && y + r > cam.y && y - r < cam.y + H;
+import { frontSettings } from '../save/settings.js';
 // Where things grow in a district: [x, y, number]. That never changes, and most of the 460 tries fall outside it.
 const growth = new Map();
 function growthOf(o) {
@@ -33,13 +32,13 @@ function growthOf(o) {
 function district(g, o, map) {
   if (o.id === 'ember' && !map) return; // the starting area has its own looks (render/emberwatch.js)
   if (o.home) return; // the homelands' camps look like the regions around them (the Southern Reaches)
-  if (!map && !visible(o.x, o.y, o.rx * 1.3)) return;
+  if (!map && !inView(o.x, o.y, o.rx * 1.3)) return;
   const color = o.id === 'reach' ? '#654692' : o.id === 'fen' ? '#bf6b24' : o.id === 'ember' ? '#d9a04a' : '#409999',
     r = o.rx * 1.14;
   light(g, o.x, o.y, r, color + (map ? 'c4' : '62'), o.ry / o.rx, 10 / r);
   if (map) return;
   for (const [x, y, j] of growthOf(o)) {
-    if (!visible(x, y, 22)) continue;
+    if (!inView(x, y, 22)) continue;
     const b = o.id === 'fen';
     if (j % 3) {
       g.save();
@@ -108,7 +107,7 @@ export function reliefAtlas(g, land) {
   seaChart(g);
   drawIsleLand(g, land);
 }
-const drawPeak = (p) => paintSummit(ctx, p);
+const drawPeak = (p) => crag(rockAt(p.x, p.y), p.x, p.y, p.r * 1.08); // until its sheet is there
 // Runs once at startup, called by main.js: mountains are drawn in the depth-sorted pass (render/depth.js), by their foot.
 // Each painted formation shares the elevation and draw order of its foot.
 export function setupWilds() {
@@ -142,7 +141,7 @@ export function forEachFlock(cell, chance, fn, t = state.time) {
         span = cell * 1.6;
       const x = mx + Math.cos(a) * span * (p - 0.5),
         y = my + Math.sin(a) * span * (p - 0.5);
-      if (visible(x, y, 260)) fn(x, y, a, seed, p);
+      if (inView(x, y, 260)) fn(x, y, a, seed, p);
     }
 }
 export function wildlife() {

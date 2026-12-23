@@ -161,8 +161,6 @@ function move(e, dir, pace) {
 }
 
 function updateMob(e, dt) {
-  e.hit = Math.max(0, e.hit - dt);
-  e.slow = Math.max(0, e.slow - dt);
   e.cool = Math.max(0, e.cool - dt);
   e.recover = Math.max(0, e.recover - dt);
   if (e.wind > 0) {

@@ -5,104 +5,110 @@ import { shadowBorder } from '../core/constants.js';
 import { hash2 } from '../core/math.js';
 import { state } from '../core/state.js';
 import { worldBloodAmount } from '../encounters/blood.js';
-import { H, W, cam, ctx } from './canvas.js';
+import { still } from './battlePaint.js';
+import { ctx, inView } from './canvas.js';
 import { orb } from './gradients.js';
 import { roadLanterns, roads } from '../world/city.js';
-import { regionWeights } from '../world/regions.js';
-import { bridges, rivers, inWater } from '../world/rivers.js';
+import { regionWeights, regions } from '../world/regions.js';
+import { bridges, rivers, inWater, tidalSpans } from '../world/rivers.js';
 
-// Per region (order of world/regions.js): bank, shallow water, deep water, glint.
-const WATER = [
-  [
+// Per region: bank, shallow water, deep water, glint.
+const WATER = {
+  plains: [
     [92, 80, 54],
     [86, 146, 148],
     [44, 101, 124],
     [214, 240, 236],
-  ], // plains
-  [
+  ],
+  forest: [
     [25, 31, 40],
     [48, 92, 112],
     [23, 56, 80],
     [160, 214, 228],
-  ], // forest
-  [
+  ],
+  abyss: [
     [38, 24, 42],
     [92, 92, 158],
     [47, 40, 98],
     [186, 196, 255],
-  ], // abyss
-  [
+  ],
+  shadow: [
     [22, 16, 36],
     [74, 50, 122],
     [34, 22, 70],
     [190, 160, 250],
-  ], // shadow
-  [
+  ],
+  pale: [
     [158, 172, 196],
     [150, 200, 226],
     [88, 146, 190],
     [250, 254, 255],
-  ], // pale
-  [
+  ],
+  spore: [
     [14, 48, 48],
     [52, 164, 142],
     [20, 92, 92],
     [190, 255, 226],
-  ], // spore
-  [
+  ],
+  glass: [
     [104, 76, 62],
     [196, 150, 116],
     [116, 84, 96],
     [255, 232, 196],
-  ], // glass
-  [
+  ],
+  // lava
+  cinder: [
     [30, 17, 21],
     [206, 66, 26],
     [255, 142, 48],
     [255, 226, 150],
-  ], // cinder: lava
-  [
+  ],
+  march: [
     [40, 48, 54],
     [86, 148, 140],
     [38, 74, 78],
     [190, 255, 236],
-  ], // march
-  [
+  ],
+  // clear sea-green water over sand
+  isle: [
     [180, 160, 112],
     [72, 170, 168],
     [30, 110, 132],
     [228, 255, 246],
-  ], // isle: clear sea-green water over sand
-  [
+  ],
+  // the Rimeflow still runs as lava
+  ashfall: [
     [34, 22, 22],
     [210, 72, 28],
     [255, 140, 44],
     [255, 222, 140],
-  ], // ashfall: the Rimeflow still runs as lava
-  [
+  ],
+  // peaty moor water
+  cairn: [
     [70, 60, 46],
     [92, 112, 96],
     [44, 58, 54],
     [200, 216, 198],
-  ], // cairn: peaty moor water
-  [
+  ],
+  // dark forest water
+  glade: [
     [30, 40, 24],
     [52, 112, 84],
     [22, 66, 50],
     [180, 236, 196],
-  ], // glade: dark forest water
-  [
+  ],
+  claw: [
     [92, 60, 34],
     [96, 140, 120],
     [48, 84, 80],
     [255, 226, 170],
-  ], // claw
-];
+  ],
+};
 function waterColors(x, y) {
   const weights = regionWeights(x, y),
     sum = weights.reduce((a, b) => a + b) || 1;
   return [0, 1, 2, 3].map((part) =>
-    [0, 1, 2].map((c) => Math.round(weights.reduce((v, w, i) => v + w * WATER[i][part][c], 0) / sum)),
+    [0, 1, 2].map((c) => Math.round(weights.reduce((v, w, i) => v + w * WATER[regions[i].id][part][c], 0) / sum)),
   );
 }
 const rgb = (c, light = 1) => `rgb(${c.map((v) => Math.min(255, Math.round(v * light))).join(',')})`;
@@ -320,28 +326,36 @@ export function embankments(g, x, y, w, h) {
   g.restore();
 }
 
-const visible = (x, y, pad) => x > cam.x - pad && x < cam.x + W + pad && y > cam.y - pad && y < cam.y + H + pad;
-// Two ribbons of meltwater and molten rock braid through the mixing zone.
-// Endpoints are shared between consecutive samples, keeping the flow continuous on bends.
-function confluence(a, b, i, t) {
+// The Rimeflow runs hot from y 19140 to 24260. Two ribbons of meltwater and molten rock braid through that zone.
+const inMixing = (p) => p.x < 24800 && p.y > 19140 && p.y < 24260;
+// Bands of a ribbon: its share of the width, its opacity, its colour in the meltwater and in the rock.
+const BANDS = [
+  [1.35, 0.21, '#38ccea', '#ff682d'],
+  [0.71, 0.48, '#38ccea', '#ff682d'],
+  [0.24, 0.74, '#d2ffff', '#fff5b4'],
+];
+// pieces: the numbers of the points in view, each with the next one. A band is one path, so its pieces meet without a seam.
+function confluence(points, pieces, t) {
   for (const side of [-1, 1]) {
-    const point = (p, j) => {
-      const phase = j * 0.235 - t * 1.18;
-      const offset = p.w * (side * 0.32 * Math.sin(phase) + 0.085 * Math.cos(phase * 2.8));
-      const fade = Math.max(0, Math.min(1, (p.y - 19140) / 380, (24260 - p.y) / 390));
-      const width = fade * (14 + 6 * Math.sin(phase * 0.72 + side * 0.9));
+    const edge = (i) => {
+      const p = points[i],
+        phase = i * 0.235 - t * 1.18,
+        offset = p.w * (side * 0.32 * Math.sin(phase) + 0.085 * Math.cos(phase * 2.8)),
+        fade = Math.max(0, Math.min(1, (p.y - 19140) / 380, (24260 - p.y) / 390)),
+        width = fade * (14 + 6 * Math.sin(phase * 0.72 + side * 0.9));
       return { x: p.x - p.dy * offset, y: p.y + p.dx * offset, dx: -p.dy * width, dy: p.dx * width };
     };
-    const u = point(a, i),
-      v = point(b, i + 1);
-    for (const band of [1.35, 0.71, 0.24]) {
-      ctx.fillStyle = side === 1 ? (band === 0.24 ? '#fff5b4' : '#ff682d') : band === 0.24 ? '#d2ffff' : '#38ccea';
-      ctx.globalAlpha = band > 1 ? 0.21 : band > 0.4 ? 0.48 : 0.74;
+    const ends = pieces.map((i) => [edge(i), edge(i + 1)]);
+    for (const [share, alpha, cold, hot] of BANDS) {
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = side === 1 ? hot : cold;
       ctx.beginPath();
-      ctx.moveTo(u.x - u.dx * band, u.y - u.dy * band);
-      ctx.lineTo(u.x + u.dx * band, u.y + u.dy * band);
-      ctx.lineTo(v.x + v.dx * band, v.y + v.dy * band);
-      ctx.lineTo(v.x - v.dx * band, v.y - v.dy * band);
+      for (const [a, b] of ends) {
+        ctx.moveTo(a.x - a.dx * share, a.y - a.dy * share);
+        ctx.lineTo(a.x + a.dx * share, a.y + a.dy * share);
+        ctx.lineTo(b.x + b.dx * share, b.y + b.dy * share);
+        ctx.lineTo(b.x - b.dx * share, b.y - b.dy * share);
+      }
       ctx.fill();
     }
   }
@@ -353,9 +367,12 @@ function drawFlow() {
     blood = worldBloodAmount();
   ctx.lineCap = 'round';
   ctx.lineWidth = 2;
-  for (const { points } of rivers)
-    for (let i = 1; i < points.length - 2; i++) {
-      if (!visible(points[i].x, points[i].y, 90)) continue;
+  for (const { points } of rivers) {
+    const seen = [];
+    for (let i = 1; i < points.length - 2; i++) if (inView(points[i].x, points[i].y, 90)) seen.push(i);
+    const mixed = seen.filter((i) => inMixing(points[i]));
+    if (mixed.length) confluence(points, mixed, t);
+    for (const i of seen) {
       const lane = hash2(i, 51) * 1.6 - 0.8,
         life = (t * 0.32 + hash2(i, 52)) % 1,
         a = points[i],
@@ -363,17 +380,12 @@ function drawFlow() {
         x = a.x + (b.x - a.x) * life * 2.2 - a.dy * a.w * lane,
         y = a.y + (b.y - a.y) * life * 2.2 + a.dx * a.w * lane,
         long = 9 + hash2(i, 53) * 13;
-      if (a.x < 24800 && a.y > 19140 && a.y < 24260) {
-        ctx.save();
-        confluence(a, b, i, t);
-        if (i % 3 === 0) {
-          ctx.globalAlpha = 0.19 * (1 - life);
-          ctx.fillStyle = '#eee2c7';
-          ctx.beginPath();
-          ctx.arc(x, y - life * 42, 6 + life * 13, 0, 6.29);
-          ctx.fill();
-        }
-        ctx.restore();
+      if (i % 3 === 0 && inMixing(a)) {
+        ctx.globalAlpha = 0.19 * (1 - life);
+        ctx.fillStyle = '#eee2c7';
+        ctx.beginPath();
+        ctx.arc(x, y - life * 42, 6 + life * 13, 0, 6.29);
+        ctx.fill();
       }
       ctx.globalAlpha = Math.sin(life * Math.PI) * 0.5;
       ctx.strokeStyle = blood > 0.5 ? '#ff7d92' : a.glint;
@@ -382,24 +394,30 @@ function drawFlow() {
       ctx.quadraticCurveTo(x - a.dy * 4, y + a.dx * 4, x + a.dx * long, y + a.dy * long);
       ctx.stroke();
     }
+  }
   ctx.globalAlpha = 1;
 }
 function drawBridge(b) {
-  const stone = b.x > shadowBorder, // timber in the west, stone in the cold east
-    [beam, plank, light, dark] = stone
-      ? ['#3b4152', '#7f8799', '#b4bccb', '#555d70']
-      : ['#2e1f17', '#84603f', '#b48a5c', '#59402b'],
-    { long, wide } = b,
-    step = stone ? 26 : 13;
+  const { long, wide } = b,
+    stone = b.x > shadowBorder; // timber in the west, stone in the cold east
   ctx.save();
   ctx.translate(b.x, b.y);
-  ctx.fillStyle = '#04080f66'; // shadow on the water, straight below
   ctx.save();
   ctx.translate(0, 13);
   ctx.transform(b.ax, b.ay, -b.ay, b.ax, 0, 0);
+  ctx.fillStyle = '#04080f66'; // shadow on the water, straight below
   ctx.fillRect(-long, -wide - 3, long * 2, wide * 2 + 6);
   ctx.restore();
   ctx.transform(b.ax, b.ay, -b.ay, b.ax, 0, 0);
+  still(`bridge ${stone} ${long} ${wide}`, long * 2 + 20, wide * 2 + 20, wide + 10, () => deck(stone, long, wide));
+  ctx.restore();
+}
+// A bridge that runs to the right, around its middle.
+function deck(stone, long, wide) {
+  const [beam, plank, light, dark] = stone
+      ? ['#3b4152', '#7f8799', '#b4bccb', '#555d70']
+      : ['#2e1f17', '#84603f', '#b48a5c', '#59402b'],
+    step = stone ? 26 : 13;
   ctx.fillStyle = beam;
   ctx.fillRect(-long, -wide - 5, long * 2, wide * 2 + 10);
   for (let x = -long, i = 0; x < long - 1; x += step, i++) {
@@ -436,7 +454,6 @@ function drawBridge(b) {
       ctx.fillRect(x - 5, side * wide - 7, 10, 10);
     }
   }
-  ctx.restore();
 }
 const LANTERN_LIGHT = [
   [2 / 62, 'rgba(255,190,96,0.42)'],
@@ -444,7 +461,7 @@ const LANTERN_LIGHT = [
 ];
 export function drawLantern(x, y, seed = 0) {
   const power = 1 - sunlight();
-  if (power > 0.05) addLamp(x,y);
+  if (power > 0.05) addLamp(x, y);
   const glow = power * (0.8 + 0.12 * Math.sin(state.time * 5 + seed) + 0.08 * Math.sin(state.time * 13 + seed * 3));
   ctx.save();
   ctx.translate(x, y);
@@ -476,29 +493,40 @@ export function drawLantern(x, y, seed = 0) {
 export function drawRivers() {
   ctx.save();
   drawFlow();
-  for (const b of bridges) if (b.x<40000 && visible(b.x, b.y, 200)) drawBridge(b);
-  roadLanterns.forEach((l, i) => visible(l.x, l.y, 120) && drawLantern(l.x, l.y, i));
+  for (const b of bridges) if (!b.tidal && inView(b.x, b.y, 200)) drawBridge(b);
+  roadLanterns.forEach((l, i) => inView(l.x, l.y, 120) && drawLantern(l.x, l.y, i));
   ctx.restore();
 }
 
+// The five stone piers under a long span, with a light on each.
+function piers(long, wide) {
+  for (let i = -2; i <= 2; i++) {
+    const x = (long * i) / 2.65;
+    ctx.fillStyle = '#14213688';
+    ctx.fillRect(x - 30, -wide - 38, 66, wide * 2 + 96);
+    for (const side of [-1, 1]) {
+      const y = side * (wide + 10);
+      ctx.fillStyle = '#282b40';
+      ctx.fillRect(x - 22, y - 24, 44, 56);
+      ctx.fillStyle = '#706e83';
+      ctx.fillRect(x - 18, y - 23, 36, 44);
+      ctx.fillStyle = '#e3d7b6';
+      ctx.fillRect(x - 21, y - 22, 42, 9);
+      ctx.fillStyle = '#b3faff';
+      ctx.fillRect(x - 4, y - 7, 8, 15);
+    }
+  }
+}
 // The sound covers the old riverbed. Lay the causeways back over the water, including the long-span stone piers.
-export function drawTidalSpans(){
-  for(const b of bridges){
-    if(b.x<40000||!visible(b.x,b.y,b.long+140))continue;
-    if(b.long>250){
-      ctx.save();ctx.translate(b.x,b.y);
-      ctx.transform(b.ax,b.ay,-b.ay,b.ax,0,0);
-      for(let i=-2;i<=2;i++){
-        const x=b.long*i/2.65;
-        ctx.fillStyle='#14213688';ctx.fillRect(x-30,-b.wide-38,66,b.wide*2+96);
-        for(const s of [-1,1]){
-          const y=s*(b.wide+10);
-          ctx.fillStyle='#282b40';ctx.fillRect(x-22,y-24,44,56);
-          ctx.fillStyle='#706e83';ctx.fillRect(x-18,y-23,36,44);
-          ctx.fillStyle='#e3d7b6';ctx.fillRect(x-21,y-22,42,9);
-          ctx.fillStyle='#b3faff';ctx.fillRect(x-4,y-7,8,15);
-        }
-      }
+export function drawTidalSpans() {
+  for (const b of tidalSpans) {
+    const { long, wide } = b;
+    if (!inView(b.x, b.y, long + 140)) continue;
+    if (long > 250) {
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.transform(b.ax, b.ay, -b.ay, b.ax, 0, 0);
+      still(`piers ${long} ${wide}`, long * 2, wide * 2 + 100, wide + 40, () => piers(long, wide));
       ctx.restore();
     }
     drawBridge(b);

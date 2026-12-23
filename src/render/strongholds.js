@@ -1,15 +1,13 @@
 // Highcrown and Lumenfall. Static architecture, streets and inlays share a cached ground layer.
-import { backdrop } from './viewCache.js';
 import { pavement, avenuesOf, streetBounds } from './wardStreets.js';
 import { bounds } from '../world/wards.js';
 import { drawMillSails, paintGrand } from './townhouses.js';
 import { ramparts, towerPeak } from './battlements.js';
-import { elevation, awake } from './statehouses.js';
-import { materials, gem, line } from './masonry.js';
+import { elevation, awake, hasChimney } from './statehouses.js';
+import { box, gem, line, materials, oval, poly } from './masonry.js';
 import { seal } from './heraldry.js';
 // Everything that stands still is painted once into a picture, a piece per frame while you come closer.
-import { H, W, cam, ctx } from './canvas.js';
-import { terrainCanvas } from './ground.js';
+import { ctx, inView } from './canvas.js';
 import { paintHorse } from './horses.js';
 import { paintSight } from './sights.js';
 import { brazier, flag, label } from './war.js';
@@ -17,6 +15,8 @@ import { hash2 } from '../core/math.js';
 import { state } from '../core/state.js';
 import { FACTIONS, HOLD_R } from '../world/front.js';
 import { strongholds } from '../world/strongholds.js';
+import { bigPicture } from './bigPicture.js';
+import { chimneySmoke } from './hamlets.js';
 
 const frames = { sun: streetBounds('sun'), moon: streetBounds('moon') };
 const SCALE = 1.05,
@@ -28,8 +28,6 @@ const STYLE = {
     grass: '#71864a',
     pave: [203, 179, 139],
     gap: '#957853',
-    wall: '#cfae7c',
-    dark: '#97764d',
     light: '#ecd3a0',
     beam: '#6d4a2c',
     stone: '#a98a62',
@@ -42,8 +40,6 @@ const STYLE = {
     grass: '#286470',
     pave: [133, 158, 181],
     gap: '#3b536d',
-    wall: '#7d9fb5',
-    dark: '#405b79',
     light: '#b8dfdf',
     beam: '#182641',
     stone: '#677f97',
@@ -52,28 +48,6 @@ const STYLE = {
     water: '#20a6b4',
   },
 };
-export const poly = (g, color, points, line) => {
-  g.fillStyle = color;
-  g.beginPath();
-  for (const [x, y] of points) g.lineTo(x, y);
-  g.closePath();
-  g.fill();
-  if (!line) return;
-  g.strokeStyle = line;
-  g.lineWidth = 1.5;
-  g.stroke();
-};
-export const oval = (g, x, y, rx, ry, color) => {
-  g.fillStyle = color;
-  g.beginPath();
-  g.ellipse(x, y, rx, ry, 0, 0, 6.283);
-  g.fill();
-};
-export const box = (g, x, y, w, h, color) => {
-  g.fillStyle = color;
-  g.fillRect(x, y, w, h);
-};
-
 // ---- Ground ---------------------------------------------------------------------------------------------------------------
 // 2 the plaza and the streets, 1 the lanes along the houses, 0 gardens and earth. Not mirrored: x is already the plan's.
 function paved(x, y) {
@@ -231,21 +205,15 @@ function paintBuilding(g, s, st, b, n) {
   else elevation(g, b, s.side, n);
   g.restore();
 }
-const pictures = new Map(); // stronghold -> { canvas, jobs }
-function startPicture(s) {
+const own = (s) => s.buildings.filter((b) => !b.ward); // render/wardArt.js draws the houses of the outer wards
+function jobsFor(g, s) {
   const st = STYLE[s.side],
-    { x, y, w, h } = frames[s.side],
-    c = terrainCanvas(Math.ceil(w * SCALE), Math.ceil(h * SCALE)),
-    g = c.getContext('2d');
-  g.scale(SCALE, SCALE);
-  g.translate(-x, -y);
-  g.lineJoin = 'round';
-  const jobs = [
-    () => {
-      pavement(g, s.side);
-      paintBase(g, s, st);
-    },
-  ];
+    jobs = [
+      () => {
+        pavement(g, s.side);
+        paintBase(g, s, st);
+      },
+    ];
   for (let y = -HOLD_R - 48; y < HOLD_R + 48; y += 24 * 12) jobs.push(() => paintGround(g, s, st, y, y + 24 * 12));
   jobs.push(
     () => avenuesOf(g, s.side, s),
@@ -255,37 +223,27 @@ function startPicture(s) {
   for (const o of s.sights) if (o.r === 0 || o.kind === 'pond') jobs.push(() => paintSight(g, s, st, o));
   // From north to south, so that what stands in front covers what is behind.
   const things = [
-    ...s.buildings.filter((b) => !b.ward).map((b, n) => [b.y, () => paintBuilding(g, s, st, b, n)]),
+    ...own(s).map((b, n) => [b.y, () => paintBuilding(g, s, st, b, n)]),
     ...s.sights.filter((o) => o.r && o.kind !== 'pond').map((o) => [o.y, () => paintSight(g, s, st, o)]),
   ].sort((a, b) => a[0] - b[0]);
   for (let i = 0; i < things.length; i += 8) jobs.push(() => things.slice(i, i + 8).forEach(([, paint]) => paint()));
-  return { canvas: c, jobs, w, h, x: s.x + x, y: s.y + y, stamp: {} };
+  return jobs;
 }
-const away = (s) => {
-  const { x, y, w, h } = frames[s.side];
-  return Math.max(s.x + x - cam.x - W, cam.x - s.x - x - w, s.y + y - cam.y - H, cam.y - s.y - y - h);
-};
-export function drawStrongholds(inView) {
-  for (const s of strongholds) {
-    const far = away(s);
-    if (far > 900) {
-      // Big pictures: forget them when far away.
-      if (far > 6000) pictures.delete(s);
-      continue;
-    }
-    let p = pictures.get(s);
-    if (!p) pictures.set(s, (p = startPicture(s)));
-    for (let n = far < 60 ? p.jobs.length : 1; n > 0 && p.jobs.length; n--) p.jobs.shift()();
-    if (far > 60) continue;
-    const paint = (g) => g.drawImage(p.canvas, p.x, p.y, p.w, p.h);
-    if (p.jobs.length) paint(ctx);
-    else backdrop(ctx, p.stamp, paint);
+// Each with its picture and the chimneys that smoke: [x, y, seed].
+const holds = strongholds.map((s) => ({
+  s,
+  show: bigPicture(s, frames[s.side], SCALE, (g) => jobsFor(g, s)),
+  flues: own(s).flatMap((b, n) => (hasChimney(b, n) ? [[b.x + b.w * 0.24, b.y - b.h - 8, n]] : [])),
+}));
+export function drawStrongholds() {
+  for (const { s, show, flues } of holds) {
+    if (!show()) continue;
     ramparts(s);
-    drawAlive(s, inView);
+    drawAlive(s, flues);
   }
 }
 // What moves: fire, water, flags, smoke, ducks, Biscuit.
-function drawAlive(s, inView) {
+function drawAlive(s, flues) {
   const t = state.time,
     f = FACTIONS[s.side];
   for (const [x, y] of [
@@ -303,7 +261,7 @@ function drawAlive(s, inView) {
     const p = s.at(x, y);
     if (inView(p.x, p.y, 90)) brazier(p.x, p.y, s.side === 'sun' ? '#ff9a3c' : '#66eff0');
   }
-  for (const [i, b] of s.buildings.entries()) {
+  for (const b of s.buildings) {
     if (!inView(b.x, b.y - b.h / 2, b.h)) continue;
     if (b.kind === 'windmill') drawMillSails(b);
 
@@ -319,17 +277,11 @@ function drawAlive(s, inView) {
         }
       }
     }
-    if ((b.kind === 'house' && i % 3 === 0) || b.kind === 'smithy' || b.kind === 'tavern')
-      for (let k = 0; k < 4; k++) {
-        const age = (t * 0.2 + k / 4 + i * 0.13) % 1;
-        ctx.fillStyle = `rgba(${s.side === 'sun' ? '220,210,196' : '160,160,206'},${0.24 * (1 - age)})`;
-        ctx.beginPath();
-        ctx.arc(b.x + b.w * 0.24 + Math.sin(age * 5 + i) * 7 + age * 16, b.y - b.h - 8 - age * 58, 4 + age * 12, 0, 6.283);
-        ctx.fill();
-      }
   }
+  for (const [x, y, seed] of flues)
+    if (inView(x + 8, y - 30, 45)) chimneySmoke(ctx, x, y, seed, t, s.side === 'sun' ? '#dcd2c4' : '#a0a0ce');
   for (const [i, w] of s.towers.entries())
-    if (w.gate && inView(w.x,w.y-325,85)) {
+    if (w.gate && inView(w.x, w.y - 325, 85)) {
       const y = w.y - towerPeak(s.side, true) - 40;
       box(ctx, w.x - 1.5, y, 3, 44, '#4b3a30');
       flag(w.x + 1, y, 34, 19, f, i);

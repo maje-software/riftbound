@@ -4,25 +4,42 @@ import { restoreRoutes, saveRoutes } from '../world/prosperity.js';
 import { readDay, writeDay } from '../world/day.js';
 import { readSnowstorm, writeSnowstorm } from '../world/snowstorm.js';
 import { sceneryData, restoreScenery } from '../world/breakables.js';
-import { validStyle } from '../player/appearance.js';
-import { meltOldWallet } from '../items/loot.js';
 import { worldSeed } from '../core/seed.js';
-import { JOIN_ROOM, NET, NET_PARAMS, manualMode } from '../core/session.js';
-import { bag, gear, localSlot, lootState, player, skills, state } from '../core/state.js';
+import { JOIN_ROOM, NET, NET_PARAMS, manualMode, terrainLab } from '../core/session.js';
+import { player, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { voidEncounter } from '../encounters/null.js';
 import { ritual } from '../encounters/ritual.js';
-import { nameSkills, refreshAppearance } from '../player/origins.js';
-import { newProgress } from '../core/progress.js';
-import { applyTalents } from '../player/talents.js';
-import { observeSlot, protectSlot, readSlot, writeSlot } from './archive.js';
+import { observeSlot, protectSlot, readSlot, resumeSlot, saveProblem, writeSlot } from './archive.js';
 import { atlasData, restoreAtlas } from '../render/survey.js';
-import { updateSkillHud } from '../ui/hud.js';
+import { showToast, updateSkillHud } from '../ui/hud.js';
 import { renderBag, renderGear } from '../ui/panels.js';
 import { chests, markChestOpened } from '../world/chests.js';
 import { arena } from '../world/map.js';
+import { heroData, restoreCheckpoint, restoreHero, migrateHero } from './hero.js';
 
-import { heroData, restoreCheckpoint, migrateHero } from './hero.js';
+// A new campaign beside a saved one: the page is built once more, for a world of its own, and goes straight into the game.
+// The note is good for one page only and not in the address: a reload must not begin yet another campaign, because the first
+// save of a new one turns the old one into the only backup.
+const BEGIN = 'riftbound.begin';
+export const beginning = (() => {
+  try {
+    const note = sessionStorage.getItem(BEGIN);
+    sessionStorage.removeItem(BEGIN);
+    return !!note;
+  } catch {
+    return false;
+  }
+})();
+export function beginElsewhere() {
+  try {
+    sessionStorage.setItem(BEGIN, '1');
+  } catch {
+    return false;
+  }
+  location.reload();
+  return true;
+}
 export let arrival = '';
 export function campaignData() {
   return {
@@ -43,57 +60,50 @@ export function saveCampaign() {
   if (NET.role === 'guest') return false;
   try {
     return writeSlot(JSON.stringify(campaignData()));
-  } catch {
+  } catch (e) {
+    console.error('The campaign could not be saved', e);
     return false;
   }
 }
+// Called with every frame of the loop, also with those that draw nothing: a host whose window is hidden still runs the world.
+const AUTOSAVE = 15;
+let unsaved = 0,
+  warned = false;
+export function autosave(dt) {
+  if (!state.started || NET.role === 'guest' || manualMode) return;
+  unsaved += dt;
+  if (unsaved < AUTOSAVE) return;
+  unsaved = 0;
+  if (saveCampaign()) warned = false;
+  else if (!warned) {
+    warned = true;
+    showToast(saveProblem || 'Autosave failed. Export a copy in Options.');
+  }
+}
+// The seed of the saved campaign, for a game that goes on with it, and for the title of one player who has a save: they can go
+// on without waiting for a second world (ui/campaigns.js). A new campaign gets a world of its own.
 export function resumeSeed() {
-  if (!NET_PARAMS.has('resume') || JOIN_ROOM) return null;
+  if (JOIN_ROOM) return null;
+  const asked = NET_PARAMS.has('resume');
+  if (!asked && (beginning || terrainLab || NET_PARAMS.has('mp') || NET_PARAMS.has('seed'))) return null;
   return readSlot()?.seed ?? null;
 }
-export function restoreSavedCampaign() {
-  if (!NET_PARAMS.has('resume') || NET.role === 'guest') return;
+// now: from the title. Otherwise only when the address asks for it.
+export function restoreSavedCampaign(now = false) {
+  if (!(now || NET_PARAMS.has('resume')) || NET.role === 'guest') return;
   try {
-    const d = readSlot();
+    const d = resumeSlot();
     if (!d || d.seed !== worldSeed) throw Error('Invalid campaign');
-    migrateHero(d);
-    for (const k of [
-      'level',
-      'xp',
-      'nextXp',
-      'max',
-      'shotDamage',
-      'bloodWeapon',
-      'classId',
-      'raceId',
-      'bodyId',
-      'originLocked',
-      'talentRanks',
-      'talentHp',
-    ])
-      if (d.avatar[k] !== undefined) player[k] = d.avatar[k];
-    if (d.avatar.styleCode !== undefined) player.styleCode = validStyle(d.avatar.styleCode);
-    player.hp = player.max;
-    Object.assign(gear, d.gear);
-    bag.splice(0, bag.length, ...d.bag);
-    d.skills.forEach((sk, i) => Object.assign(skills[i], sk));
-    Object.assign(lootState, d.lootState);
-    localSlot.progress = { ...newProgress(), ...d.progress };
+    restoreHero(migrateHero(d));
     arrival = restoreCheckpoint(d.checkpoint);
     if (d.geography === 2 && d.atlas) restoreAtlas(d.atlas);
-    meltOldWallet(d.progress.war);
     for (const i of d.chests || []) {
       const c = chests.find((c) => c.legacyId === i);
       if (c) markChestOpened(c);
     }
-    if (player.classId) {
-      player.originLocked = true;
-      nameSkills();
-      applyTalents(); // also turns the old per-ability talents of earlier saves back into points
-      refreshAppearance();
-      // Preserve the animated preview. Existing heroes can change cosmetics without rerolling stats.
+    // Preserve the animated preview. Existing heroes can change cosmetics without rerolling stats.
+    if (player.classId)
       document.getElementById('originPicker')?.dispatchEvent(new CustomEvent('campaignRestored', { detail: player }));
-    }
     if (d.blood) blood.state = 'defeated';
     returnSpoils();
     if (d.horror) ritual.state = 'defeated';

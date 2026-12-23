@@ -25,10 +25,10 @@ import {
   MAX_SLOPE,
 } from '../world/elevation.js';
 import { terrainLab, NET } from '../core/session.js';
-import { dungeonTeleport } from '../encounters/dungeon.js';
+import { teleportTo } from '../player/teleport.js';
 import { arena } from '../world/map.js';
 import { startArena } from '../encounters/arena.js';
-import { encounterActive } from '../encounters/rules.js';
+import { encounterActive, fightBusyToast } from '../encounters/rules.js';
 import { mouths } from '../world/caves.js';
 import { bridges } from '../world/rivers.js';
 import { toast } from '../core/events.js';
@@ -86,10 +86,10 @@ function nextLookout(living=false) {
         u = x + r * Math.cos(angle),
         v = y + r * Math.sin(angle);
       if (collides(u, v, player.r)) continue;
-      dungeonTeleport(u, v);
+      teleportTo(u, v);
       state.moveTarget = null;
       player.fallT=player.edgeT=player.dash=0;
-      toast(name + (living?'  ·  F10 NEXT':'  ·  F7 NEXT  ·  F8 SURVEY'));
+      toast(name + (living ? '  ·  F10 NEXT' : '  ·  F7 NEXT  ·  F8 SURVEY'));
       return;
     }
   }
@@ -99,7 +99,6 @@ function playing() {
   return (
     state.started &&
     !state.dead &&
-    !state.won &&
     !state.shopOpen &&
     !state.talentsPaused &&
     !activePanel &&
@@ -129,9 +128,9 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'skybreak') {
     else if (e.code === 'F7') nextLookout();
     else if (e.code === 'F10') nextLookout(true);
     else if (e.code === 'F9') {
-      if (encounterActive()) return toast('FINISH THE ACTIVE ENCOUNTER FIRST');
+      if (encounterActive()) return fightBusyToast();
       packTargets();
-      dungeonTeleport(arena.x, arena.y);
+      teleportTo(arena.x, arena.y);
       state.moveTarget = null;
       startArena(4);
     } else void globalThis.debug.elevation;

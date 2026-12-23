@@ -1,14 +1,23 @@
 // One depth-sorted pass for all upright scenery on the ground (trees, wild decor, mountains, Emberwatch's houses…):
+// whatever stands lower on the screen (a larger y at its foot) is drawn over what stands behind it, whatever kind it is.
+// A source registers once, in its setup…(): depthSource((add) => { for each thing in view: add(footY, paint, thing, lift) }).
+// paint(thing) draws it, `lift` higher than the map says: the height of the ground there, from groundLift() or, for something
+// that never moves, liftOf(). A painter that raises itself gives none.
+// People, creatures and players are drawn after this pass, so they are always on top.
 import { canopyLife } from './townsfolk.js';
 import { shadowPass } from './sunlight.js';
 import { shelfZ } from '../world/scarps.js';
-// whatever stands lower on the screen (a larger y at its foot) is drawn over what stands behind it, whatever kind it is.
-// A source registers once, in its setup…(): depthSource((add) => { for each thing in view: add(footY, paint, thing) }).
-// paint(thing) draws it. People, creatures and players are drawn after this pass, so they are always on top.
 import { ctx, onSurface } from './canvas.js';
 import { debugOn } from '../debug/console.js';
 import { beginSprites, flushSprites, recorder, replayLater } from './spriteGl.js';
 import { landZ } from '../world/landforms.js';
+export const groundLift = (x, y) => shelfZ(x, y, landZ(x, y));
+const lifts = new WeakMap();
+export function liftOf(thing, foot = thing.y) {
+  let z = lifts.get(thing);
+  if (z === undefined) lifts.set(thing, (z = groundLift(thing.x, foot)));
+  return z;
+}
 const sources = [];
 const byFoot = (a, b) => a[0] - b[0] || a[3] - b[3];
 // What is to be drawn, sorted by its foot. Both lists and their entries serve every frame: a wide view holds hundreds.
@@ -18,13 +27,14 @@ function queue() {
   let count = 0;
   return {
     size: () => count,
-    // Opt in to batches at submission. Production minification changes painter names.
-    add(y, paint, thing, batchable = false) {
+    // batchable: only pictures, see drawBatched().
+    add(y, paint, thing, lift = 0, batchable = false) {
       const it = items[count] || (items[count] = [0, null, null, 0, 0, false]);
       it[0] = y;
       it[1] = paint;
       it[2] = thing;
       it[3] = count++; // equal feet keep the order they were added in
+      it[4] = lift;
       it[5] = batchable;
     },
     sorted() {
@@ -54,11 +64,6 @@ export function drawDepth() {
   scenery.reset();
   for (const fn of sources) fn(scenery.add);
   const list = scenery.sorted();
-  for (const item of list) {
-    const x = item[2]?.x,
-      y = item[0];
-    item[4] = Number.isFinite(x) ? shelfZ(x, y, landZ(x, y)) : 0;
-  }
   shadowPass(list);
   if (debugOn.glsprites && beginSprites(ctx)) drawBatched(list);
   else

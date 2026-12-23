@@ -31,9 +31,9 @@ export const VEIL = [
     intro: [
       'Good evening. You’ll have to forgive me for not introducing myself. Somebody has stolen my name.',
       'I mean that quite literally. A moth the size of a pony came in through that window, took the name out of my mouth and flew off with it. I can’t remember it, and neither can anyone who knew me. It’s even gone from my letters.',
-      'The moth has been seen in the Shadow Wastes, where it’s going around using my name. I believe I’ll get it back if you kill the creature. I’d go myself, but I’m eighty-one and it has teeth.',
+      'The moth has been seen in the Twilight Marches, where it’s going around using my name. I believe I’ll get it back if you kill the creature. I’d go myself, but I’m eighty-one and it has teeth.',
     ],
-    steps: [{ type: 'slay', foe: 'moththief', at: [far(8600), far(3900)], text: 'Catch the thief in the Shadow Wastes' }],
+    steps: [{ type: 'slay', foe: 'moththief', at: [far(8600), far(3900)], text: 'Catch the thief in the Twilight Marches' }],
     outro: [
       'Wait, it’s coming back. Wilhelmina! My name is Wilhelmina. I’d been hoping for something shorter, but I’m very glad to have it.',
       'There’s something that worries me, though. The moth hadn’t eaten my name. It was carrying it north, which means that somebody sent it. I’ve read every book in this building and I can’t think who would want to collect names.',
@@ -163,7 +163,7 @@ export const VEIL = [
     level: 32,
     intro: [
       'It’s Wilhelmina now, if you don’t mind. I’m still getting used to hearing it.',
-      'I’ve found out whom that moth was working for. The creature behind the door keeps the voices of everyone it eats, and it uses them to write to us and to sing. Its singers are called cantors. One of them is floating around east of the Lantern Cathedral.',
+      'I’ve found out whom that moth was working for. The creature behind the door keeps the voices of everyone it eats, and it uses them to write to us and to sing. Its singers are called cantors. One of them is floating around north of the Lantern Cathedral.',
       'Destroy it, please, and collect the voices that come out, five if you can. Without them it can’t go on pretending to be our families.',
     ],
     steps: [
@@ -171,7 +171,7 @@ export const VEIL = [
         type: 'slay',
         foe: 'lightborn',
         at: [far(14150), far(2700)],
-        text: 'Destroy the Lightborn Cantor east of the Lantern Cathedral',
+        text: 'Destroy the Lightborn Cantor north of the Lantern Cathedral',
       },
       { type: 'gather', at: [far(14150), far(2700)], spread: 260, count: 5, look: 'mote', text: 'Collect the stolen voices' },
     ],

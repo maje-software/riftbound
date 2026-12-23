@@ -1,26 +1,9 @@
 // The shoals of Bellwake and the cliff-lined mill races of the Glass Weir share the collision shorelines.
-import { ctx as g, cam, W, H, stillCanvas, onSurface } from './canvas.js';
+import { ctx as g, cam, W, H, stillCanvas, onSurface, inView } from './canvas.js';
 import { state } from '../core/state.js';
 import { bridgeOpen } from '../world/disputes.js';
-import {
-  at,
-  art,
-  box,
-  bronze,
-  circle,
-  dusk,
-  fade,
-  line,
-  lords,
-  pearl,
-  seal,
-  seeded,
-  shine,
-  still,
-  tau,
-  trace,
-  view,
-} from './battlePaint.js';
+import { at, art, box, bronze, circle, dusk, fade, line, lords, pearl, seal, shine, still, tau, trace } from './battlePaint.js';
+import { seeded } from '../core/math.js';
 
 const { sin, cos } = Math;
 const span = 3980,
@@ -372,9 +355,28 @@ function terrain(field, isle) {
       }
     }
     g.restore();
-    return canvas;
   });
-  return { canvas, id: field.id };
+  return { canvas, id: field.id, land: landMask(canvas) };
+}
+// Where the plate is solid, in squares of 40 units: no wave is drawn under it.
+const SQUARE = 40,
+  squares = Math.ceil(span / SQUARE);
+function landMask(plate) {
+  const small = stillCanvas(squares, squares),
+    c = small.getContext('2d');
+  c.drawImage(plate, 0, 0, squares, squares);
+  const { data } = c.getImageData(0, 0, squares, squares);
+  return Uint8Array.from({ length: squares * squares }, (_, i) => (data[i * 4 + 3] > 250 ? 1 : 0));
+}
+// A wave reaches some 45 units around (x, y).
+function covered(land, x, y) {
+  for (let v = -60; v <= 60; v += 40)
+    for (let u = -60; u <= 60; u += 40) {
+      const i = Math.floor((x + u + half) / SQUARE),
+        j = Math.floor((y + v + half) / SQUARE);
+      if (i < 0 || j < 0 || i >= squares || j >= squares || !land[j * squares + i]) return false;
+    }
+  return true;
 }
 function seaTexture(field, isle, t) {
   const x = cam.x - field.x,
@@ -387,28 +389,43 @@ function seaTexture(field, isle, t) {
     isle ? fade(0, -1930, 0, 1900, '#103550', '#126483', '#0e455f') : fade(0, -1990, 0, 1910, '#143048', '#1b6371', '#0f2842'),
   );
   const drift = isle ? 0 : t * 132,
-    start = Math.floor((y - drift) / 76) - 2;
+    start = Math.floor((y - drift) / 76) - 2,
+    [broad, crest, shade, foam] = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
   for (let j = start; j * 76 + drift < y + H + 104; j++) {
     for (let i = Math.floor(x / 108) - 1; i * 108 < x + W + 64; i++) {
       const r = (Math.imul(i, 2377) ^ Math.imul(j, 1771)) % 113,
         xx = i * 108 + r * 0.71,
         yy = j * 76 + r * 0.4 + drift;
+      if (covered(plate.land, xx, yy)) continue;
       if (isle) {
         const w = 26 + sin(r + t) * 17;
         const lift = sin(t * 1.6 + r) * 4;
-        line('#99ffe539', 2, xx - w, yy + lift, xx, yy + lift - 4, xx + w, yy + lift + 2);
-        line('#cffbff69', 1.8, xx - w * 0.64, yy + lift + 2, xx, yy + lift - 1);
-        circle(xx + 5, yy + 10, w * 0.43, 1.4, '#072b485e');
+        run(broad, xx - w, yy + lift, xx, yy + lift - 4, xx + w, yy + lift + 2);
+        run(crest, xx - w * 0.64, yy + lift + 2, xx, yy + lift - 1);
+        blot(shade, xx + 5, yy + 10, w * 0.43, 1.4);
       } else {
         const px = xx + sin(j + t) * 6;
         const len = 15 + Math.abs(r) * 0.34;
-        circle(px + 12, yy, 15, len + 15, '#09364b2d', 0.09);
-        line('#a6fff532', 3, px, yy - len, px + 4, yy, px - 3, yy + len);
-        line('#e4f5ff60', 1.5, px - 5, yy - len, px + 1, yy);
-        circle(px, yy, 2, 4, '#9dfad8a9');
+        blot(shade, px + 12, yy, 15, len + 15, 0.09);
+        run(broad, px, yy - len, px + 4, yy, px - 3, yy + len);
+        run(crest, px - 5, yy - len, px + 1, yy);
+        blot(foam, px, yy, 2, 4);
       }
     }
   }
+  // One path per colour: there are up to five hundred waves in view.
+  trace(shade, isle ? '#072b485e' : '#09364b2d');
+  trace(broad, null, isle ? '#99ffe539' : '#a6fff532', isle ? 2 : 3);
+  trace(crest, null, isle ? '#cffbff69' : '#e4f5ff60', isle ? 1.8 : 1.5);
+  if (!isle) trace(foam, '#9dfad8a9');
+}
+function run(path, x, y, ...on) {
+  path.moveTo(x, y);
+  for (let i = 0; i < on.length; i += 2) path.lineTo(on[i], on[i + 1]);
+}
+function blot(path, x, y, w, h, turn = 0) {
+  path.moveTo(x + w * cos(turn), y + w * sin(turn));
+  path.ellipse(x, y, w, h, turn, 0, tau);
 }
 function spanDeck() {
   box(-460, -125, 920, 250, fade(0, -125, 0, 125, '#674955', '#a78d73', '#a69874', '#8e7656', '#60516a'));
@@ -452,7 +469,7 @@ function spanDeck() {
 function cables(field) {
   // The four counterweights brace only the central lock. Its two outriggers flood in turn.
   for (const { x, y } of field.obstacles.slice(4)) {
-    if (!view(x, y, 320)) continue;
+    if (!inView(x, y, 320)) continue;
     const far = y < field.y;
     const east = x > field.x;
     at(x, y, 1, 0, () => {
@@ -543,8 +560,8 @@ export function battleLand(field) {
   g.lineJoin = 'round';
   g.lineCap = 'round';
   g.translate(field.x, field.y);
-  seaTexture(field, isle, t);
   if (plate?.id !== field.id) plate = terrain(field, isle);
+  seaTexture(field, isle, t);
   g.drawImage(plate.canvas, -half, -half, span, span);
   for (const side of [-1, 1]) {
     g.save();
@@ -559,7 +576,7 @@ export function battleLand(field) {
         [315, -948],
         [1310, -502],
       ]) {
-        if (!view(field.x + side * x, field.y + y, 92)) continue;
+        if (!inView(field.x + side * x, field.y + y, 92)) continue;
         at(x, y, 0.84, sin(x + y), () => {
           circle(0, 1, 43, 15, '#261e2f55');
           art('M-27 -5L-41 -30L-18 -23L-21 -38L-2 -31L17 -40L24 -23L45 -19L26 -4Z', '#2b4a36', dusk, 3);
@@ -571,6 +588,6 @@ export function battleLand(field) {
     g.restore();
   }
   g.restore();
-  for (const b of field.bridges) if (view(b.x, b.y, 480)) crossing(b, t);
+  for (const b of field.bridges) if (inView(b.x, b.y, 480)) crossing(b, t);
   if (!isle) cables(field);
 }

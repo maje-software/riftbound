@@ -1,7 +1,7 @@
 // A player in the war: pledging to a side, orders from its commander, ranks, the stores, the envoy in Hearthmere.
-import { gameSfx, toast, uiChanged } from '../core/events.js';
+import { emit, gameSfx, toast, uiChanged } from '../core/events.js';
 import { player, slots } from '../core/state.js';
-import { callEscort } from '../encounters/war.js';
+import { callEscort, freeSoldiers } from '../encounters/war.js';
 import { addRelic } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { gainXp, progress } from './progress.js';
@@ -66,11 +66,12 @@ const ORDERS = [
 ];
 const LOOP = 3;
 
-// A player's service record. ask: what the next E confirms.
-export const serviceOf = (p) =>
-  (p.war ??= { side: null, marks: 0, renown: 0, step: 0, have: 0, active: false, ask: null, gear: [] });
+// A player's service record.
+export const serviceOf = (p) => (p.war ??= { side: null, marks: 0, renown: 0, step: 0, have: 0, active: false, gear: [] });
 const mine = () => serviceOf(progress());
 export const rankOf = (renown) => RANKS.filter((r) => renown >= r.from).pop();
+// A ware for those of a rank: why it can't be bought yet, or ''.
+export const lacksRank = (name) => (mine().renown < RANKS.find((r) => r.name === name).from ? 'For the rank of ' + name : '');
 function orderAt(step) {
   const n = step < ORDERS.length ? step : LOOP + ((step - ORDERS.length) % (ORDERS.length - LOOP)),
     again = step < ORDERS.length ? 0 : 1 + Math.floor((step - ORDERS.length) / (ORDERS.length - LOOP)),
@@ -86,8 +87,9 @@ export function currentOrder() {
   return { ...orderAt(w.step), have: w.have };
 }
 function renown(n) {
-  const w = mine(),
-    before = rankOf(w.renown);
+  const w = mine();
+  if (!w.side) return; // an old task, handed in after leaving the army
+  const before = rankOf(w.renown);
   w.renown += n;
   const now = rankOf(w.renown);
   if (now !== before) {
@@ -130,18 +132,19 @@ export function joinText(side) {
         'If you join us, the Crown will treat you as an enemy and Highcrown will be closed to you. So please don’t say yes just to be polite.',
       ];
 }
-// The whole party serves the same side.
+// The whole party serves the same side, so wherever they are, everybody hears of it.
+const tellAll = (text) => emit({ type: 'toast', text, pid: 0 });
 export function pledge(side) {
-  for (const s of slots) Object.assign(serviceOf(s.progress), { side, ask: null, step: 0, have: 0, active: false });
-  toast(`PLEDGED TO ${FACTIONS[side].name.toUpperCase()} · ${FACTIONS[otherSide(side)].short} SOLDIERS ARE NOW YOUR ENEMIES`);
-  gameSfx(side==='sun'?'oathSun':'oathMoon');
+  for (const s of slots) Object.assign(serviceOf(s.progress), { side, step: 0, have: 0, active: false });
+  tellAll(`PLEDGED TO ${FACTIONS[side].name.toUpperCase()} · ${FACTIONS[otherSide(side)].short} SOLDIERS ARE NOW YOUR ENEMIES`);
+  gameSfx(side === 'sun' ? 'oathSun' : 'oathMoon');
 }
 export function envoyOp() {
   for (const s of slots) {
     const q = serviceOf(s.progress);
-    Object.assign(q, { side: null, ask: null, active: false, have: 0, step: 0, renown: Math.floor(q.renown / 2) });
+    Object.assign(q, { side: null, active: false, have: 0, step: 0, renown: Math.floor(q.renown / 2) });
   }
-  toast('YOU SERVE NOBODY NOW · BOTH ARMIES WILL LET YOU PASS');
+  tellAll('YOU SERVE NOBODY NOW · BOTH ARMIES WILL LET YOU PASS');
 }
 // Reports the order that is done, if there is one, and reads out the next.
 export function ordersTalk() {
@@ -155,11 +158,10 @@ export function ordersTalk() {
     w.active = false;
     w.step++;
     w.have = 0;
-    grantCurrency('marks', pay);
-    grantCurrency('coin', 20 + pay);
+    const gold = grantCurrency('marks', pay) + grantCurrency('coin', 20 + pay);
     gainXp(xp);
     renown(10);
-    toast(`ORDER COMPLETE · +${20 + 9 * pay} GOLD · +${xp} XP`);
+    toast(`ORDER COMPLETE · +${gold} GOLD · +${xp} XP`);
     gameSfx('victory');
     pages.push('I heard. Good work. Here’s your pay.');
   }
@@ -180,7 +182,7 @@ export function storesTalk() {
     due = RANKS.find((r) => r.slot && w.renown >= r.from && !w.gear.includes(w.side + r.name)),
     next = RANKS.find((r) => r.from > w.renown);
   if (!w.side)
-    return ['I can only hand things out to people who’ve joined us. Talk to the commander first, in front of the keep.'];
+    return ['I can only hand things out to people who’ve joined us. Talk to our ruler first, on the throne inside the palace.'];
   if (!due)
     return [
       `(${rankOf(w.renown).name} · ${w.renown} renown.)`,
@@ -199,11 +201,13 @@ export function storesTalk() {
   toast(`${name.toUpperCase()} · EARNED AS ${due.name.toUpperCase()}`);
   return [`Congratulations, you’re a ${due.name} now. This comes with the rank. Try it on, it should fit.`];
 }
+// The escort in the stores: three soldiers, who must be free and close by before anything is paid.
+export const lacksHelp = () =>
+  !mine().side ? 'Only for those who have joined us' : freeSoldiers().length < 3 ? 'Everyone is at the front' : '';
 export function callHelp() {
-  const men = callEscort(180);
-  toast(men ? `${men} SOLDIERS ESCORT YOU FOR THREE MINUTES` : 'EVERYONE IS AT THE FRONT · COME BACK LATER');
-  if (men) gameSfx('horn');
-  else grantCurrency('marks', 4);
+  callEscort(180);
+  toast('THREE SOLDIERS ESCORT YOU FOR THREE MINUTES');
+  gameSfx('horn');
 }
 export function serviceJournal() {
   const w = progress().war;

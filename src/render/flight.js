@@ -1,17 +1,17 @@
 // A player in the air: shadow on the ground, and the camera that zooms out with the height.
 import { audience } from '../world/bloodCourt.js';
-import { titanWeight } from '../core/camera.js';
+import { easeFraming, titanWeight } from '../core/camera.js';
 import { keepWeight } from '../world/citadel.js';
-import { liftOf, FALL_TIME, flipTime } from '../world/air.js';
+import { liftOf, FALL_TIME, LAND_TIME, flipTime } from '../world/air.js';
 import {chasmOutline} from './chasms.js';
 import {inChasm} from '../world/chasms.js';
-import { frontSettings } from '../ui/frontierPanel.js';
 // Draws the current player with paint(), lifted to its height.
 import { pocketAt } from '../core/constants.js';
 import { wreck } from '../world/tide.js';
 import { input, player, state } from '../core/state.js';
 import { ctx, H, setZoom, zoom } from './canvas.js';
 import { layerOf } from '../world/layers.js';
+import { frontSettings, ZOOM, withinZoom } from '../save/settings.js';
 
 const {sin, cos, PI, min, max} = Math;
 const tau = PI * 2;
@@ -115,7 +115,7 @@ function springBody(paint) {
 export function drawInFlight(paint) {
   if (player.fallT) return fallingBody(paint);
   if (player.jumpT) return springBody(paint);
-  if (player.landT) dust(player.x, player.y + 11, max(0, 1 - player.landT / 0.19), 12, false);
+  if (player.landT) dust(player.x, player.y + 11, max(0, 1 - player.landT / LAND_TIME), 12, false);
   const alt = player.alt || 0;
   if (!alt) {
     paint();
@@ -142,11 +142,12 @@ export function drawInFlight(paint) {
 }
 // Called once per frame: the higher you fly, the more of the world you see.
 export function updateZoom(dt) {
+  easeFraming(dt);
   const alt = player.alt || 0,
     layer = layerOf(player.y),
-    base = Math.max(0.8, Math.min(1.7, Number(frontSettings.cameraZoom) || 1)),
+    base = withinZoom(frontSettings.cameraZoom),
     // The user's selected zoom returns automatically when the titan moves away.
-    framed = base - titanWeight(player) * Math.max(0, base - Math.max(0.8, (H * zoom) / 630)),
+    framed = base - titanWeight(player) * Math.max(0, base - Math.max(ZOOM.least, (H * zoom) / 630)),
     area = pocketAt(player.x,player.y),
     stance = area==='hemon'&&audience()?Math.min(.83,Math.max(.52,H*zoom/1410)/framed): layer === 'deep' ? 1 - keepWeight(player)*.26 : area === 'maw' || area === 'verdant' ? .77 : area && (area!=='tide' || wreck(player)) ? .83 : 1,
     want = state.dead ? 1 : framed * stance * (layer === 'sky' ? 0.72 : layer === 'deep' ? 1 - alt * 0.2 : 1 - alt * 0.3),

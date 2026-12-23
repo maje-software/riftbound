@@ -3,22 +3,15 @@ import { port } from './tide.js';
 import { far, marchBorder, pocketAt } from '../core/constants.js';
 import { player, state } from '../core/state.js';
 import { frontierSites } from '../encounters/frontier.js';
-import { encounterActive } from '../encounters/rules.js';
+import { engaged } from '../encounters/rules.js';
 import { progress } from '../player/progress.js';
 import { cityWaypoint } from './city.js';
 import { collides } from './collision.js';
-import { arena, enemies, respawnPoint } from './map.js';
+import { arena, respawnPoint } from './map.js';
 
 export let waypoints;
 export function safeTravel() {
-  return (
-    !pocketAt(player.x, player.y) &&
-    state.started &&
-    !state.dead &&
-    !player.fallT &&
-    !encounterActive() &&
-    !enemies.some((e) => e.hp > 0 && e.ai?.state === 'combat' && Math.hypot(e.x - player.x, e.y - player.y) < 500)
-  );
+  return !pocketAt(player.x, player.y) && state.started && !state.dead && !player.fallT && !engaged();
 }
 export function atForge() {
   if (!safeTravel()) return false;

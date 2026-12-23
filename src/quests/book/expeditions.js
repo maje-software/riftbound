@@ -7,7 +7,7 @@ const job = (id, title, giver, level, speech, step, end, xp, coin, extra = {}) =
   intro: [speech, step.text + '.'],
   steps: [step],
   outro: [end],
-  reward: { xp, coin, expedition: true, ...extra },
+  reward: { xp, coin, ...extra },
 });
 const boss = (boss, text) => ({ type: 'boss', boss, text });
 const deed = (deed, text, count = 1) => ({ type: 'deed', deed, text, count });

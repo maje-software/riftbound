@@ -6,7 +6,7 @@ import { glow, plaque } from '../render/landscape.js';
 import { line as l, shape as p, oval as o } from '../render/horses.js';
 import { sea, rooms } from '../world/tide.js';
 import { state, slots, player } from '../core/state.js';
-import { sealSites } from './oaths.js';
+import { OATH, inHall, sealSites } from './oaths.js';
 const tau = Math.PI * 2,
   black = '#100f20',
   bronze = '#b87b4a',
@@ -252,11 +252,11 @@ export function drawOath() {
   if (!sea.oath || !h) return;
   g.save();
   if (sea.oath === 'scatter') {
-    o(h.x, h.y, 174, 174, '#f0396050');
-    arc(h.x, h.y, 174, '#ff8780', 4);
+    o(h.x, h.y, OATH.crown, OATH.crown, '#f0396050');
+    arc(h.x, h.y, OATH.crown, '#ff8780', 4);
     for (const a of slots) {
       const u = a.avatar;
-      if (!a.sim.dead && Math.hypot(u.x - h.x, u.y - h.y) < 720) arc(u.x, u.y, 97, sea.charge ? mint : '#ffe6a6', 3);
+      if (!a.sim.dead && inHall(u, h)) arc(u.x, u.y, OATH.apart / 2, sea.charge ? mint : '#ffe6a6', 3);
     }
   } else if (sea.oath !== 'exposed') {
     const points = sealSites();
@@ -266,7 +266,7 @@ export function drawOath() {
         on = pair ? sea.marks & (1 << i) : i < sea.steps,
         active = pair || i === sea.steps;
       const c = on ? mint : active ? '#ffcd56' : '#7da4b1',
-        r = pair ? 89 : 85;
+        r = pair ? OATH.hold : OATH.bell;
       if (active && !on) {
         const a = Math.atan2(y - player.y, x - player.x),
           u = player.x + 86 * Math.cos(a),
@@ -282,7 +282,7 @@ export function drawOath() {
       o(x, y, r, r, c + '33');
       arc(x, y, r, c, 4);
       arc(x, y, 68 + Math.sin(t * 6) * 7, c + '98', 2);
-      if (sea.charge) arc(x, y, r - 9, ivory, 7, Math.min(1, sea.charge / 0.65));
+      if (sea.charge) arc(x, y, r - 9, ivory, 7, Math.min(1, sea.charge / OATH.charge));
       plaque(on ? 'LIT' : pair ? 'HOLD' : String(i + 1), x, y, c);
     });
   }

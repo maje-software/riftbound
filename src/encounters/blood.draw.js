@@ -4,11 +4,11 @@ import { beam, front } from '../render/spellfront.js';
 import { reapers } from '../render/regalia.js';
 import { seal } from '../render/landscape.js';
 import { clamp, hash2 } from '../core/math.js';
-import { state } from '../core/state.js';
-import { beamSegments, blood, eclipseGap, eclipseRadius, worldBloodAmount } from './blood.js';
-import { H, W, cam, ctx } from '../render/canvas.js';
-import { paintAmathis } from './amathis.draw.js';
-import { terrainCanvas } from '../render/ground.js';
+import { state, player } from '../core/state.js';
+import { AFTERMATH, BEAM, ECLIPSE, beamSegments, blood, eclipseGap, eclipseRadius } from './blood.js';
+import { nearBloodAltar, worldBloodAmount } from './blood.js';
+import { H, W, cam, ctx, stillCanvas } from '../render/canvas.js';
+import { paintAmathis, stampMirror } from './amathis.draw.js';
 import { shadowSprite } from '../render/trees.js';
 
 // The pool of a blood mark at radius 1: [waiting, burst].
@@ -23,28 +23,45 @@ function pool(hit) {
   }
   return pools[i];
 }
+// Four rings run outwards from where he fell.
+function lastBreath() {
+  const { deathX: x, deathY: y, after } = blood;
+  ctx.save();
+  ctx.translate(x, y - terrainZ(x, y));
+  ctx.globalAlpha = Math.min(1, after / 3);
+  ctx.strokeStyle = '#e24d7577';
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.arc(0, 0, (AFTERMATH - after) * 70 + i * 32, 0, 6.283);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 export function drawBloodMechanics() {
+  if (blood.state === 'defeated' && blood.after > 0) lastBreath();
   ctx.save();
   // On a guest the beam can arrive a moment before the one who casts it.
   if (blood.beam && blood.entity) {
     const b = blood.beam,
-      active = b.age >= 1.35,
+      active = b.age >= BEAM.fires,
       segments = beamSegments(b);
     ctx.lineCap = 'round';
     for (const [x, y, xx, yy] of segments) {
       const dx = xx - x,
-        dy = yy - terrainZ(xx,yy) - y + terrainZ(x,y),
+        dy = yy - terrainZ(xx, yy) - y + terrainZ(x, y),
         len = Math.hypot(dx, dy);
       ctx.save();
-      ctx.translate(x,y-terrainZ(x,y));ctx.rotate(Math.atan2(dy,dx));
-      beam('blood',0,len,13,Math.min(1,b.age/1.35),active);
+      ctx.translate(x, y - terrainZ(x, y));
+      ctx.rotate(Math.atan2(dy, dx));
+      beam('blood', 0, len, BEAM.half, Math.min(1, b.age / BEAM.fires), active);
       ctx.restore();
     }
   }
   if (blood.special) {
     const q = blood.special,
-      active = q.age >= 2;
-    ctx.translate(q.x, q.y-terrainZ(q.x,q.y));
+      active = q.age >= ECLIPSE.bursts;
+    ctx.translate(q.x, q.y - terrainZ(q.x, q.y));
     ctx.fillStyle = 'rgba(32,0,8,.52)';
     ctx.beginPath();
     ctx.arc(0, 0, 65, 0, 6.283);
@@ -52,8 +69,17 @@ export function drawBloodMechanics() {
     for (let k = 0; k < 3; k++) {
       const r = eclipseRadius(q, k),
         a = eclipseGap(q, k);
-      for(const u of [a,a+Math.PI])
-        front('blood',r,u+.55,u+Math.PI-.55,active?23:6+6*q.age,active,Math.min(1,q.age/2),u);
+      for (const u of [a, a + Math.PI])
+        front(
+          'blood',
+          r,
+          u + ECLIPSE.gap,
+          u + Math.PI - ECLIPSE.gap,
+          active ? ECLIPSE.half : 6 + 6 * q.age,
+          active,
+          Math.min(1, q.age / ECLIPSE.bursts),
+          u,
+        );
       for (let i = 0; i < 6; i++) {
         const aa = a + 0.75 + i * (Math.PI / 3),
           sx = Math.cos(aa) * r,
@@ -80,10 +106,11 @@ export function drawBloodMechanics() {
   ctx.restore();
 }
 export function drawBloodGround() {
+  fetchMoons();
   const a = blood.altar;
   if (a && Math.abs(a.x - cam.x - W / 2) < W / 2 + 100 && Math.abs(a.y - cam.y - H / 2) < H / 2 + 100) {
     ctx.save();
-    ctx.translate(a.x, a.y-terrainZ(a.x,a.y));
+    ctx.translate(a.x, a.y - terrainZ(a.x, a.y));
     if (!seal(blood.state === 'hidden')) {
       ctx.fillStyle = '#150a13';
       ctx.strokeStyle = '#643044';
@@ -132,7 +159,7 @@ export function drawBloodGround() {
     if (m.x + m.r < cam.x || m.x - m.r > cam.x + W || m.y + m.r < cam.y || m.y - m.r > cam.y + H) continue;
     const prog = clamp(1 - m.left / m.total, 0, 1);
     ctx.save();
-    ctx.translate(m.x, m.y-terrainZ(m.x,m.y));
+    ctx.translate(m.x, m.y - terrainZ(m.x, m.y));
     ctx.beginPath();
     ctx.arc(0, 0, m.r, 0, Math.PI * 2);
     ctx.save();
@@ -170,7 +197,7 @@ export function drawBloodGround() {
 let trueBloodSprite = null;
 function getTrueBloodSprite() {
   if (trueBloodSprite) return trueBloodSprite;
-  const c = terrainCanvas(560, 600),
+  const c = stillCanvas(560, 600),
     g = c.getContext('2d');
   g.translate(280, 285);
   g.lineCap = 'round';
@@ -342,7 +369,9 @@ export function drawBloodEntity(e) {
   ctx.ellipse(0, -35, 110, 104, 0, state.time * 0.8 + e.seed, state.time * 0.8 + e.seed + 4.7);
   ctx.stroke();
   ctx.scale(0.82, 0.82);
-  paintAmathis(state.time + e.seed, { pale: mir, rage: e.windup > 0 || blood.beam ? 1 : 0 });
+  const rage = blood.beam ? 1 : 0;
+  if (mir) stampMirror(e.orbitSlot || 0, rage);
+  else paintAmathis(state.time + e.seed, { rage });
   ctx.restore();
   if (mir) {
     if (e.grace > 0) {
@@ -360,8 +389,16 @@ export function drawBloodEntity(e) {
     ctx.fillRect(e.x - 24, e.y - 110, (48 * e.hp) / e.max, 4);
   }
 }
+// The moons of her entrance and of the fight, fetched only by those who come close to the altar.
 const moonPale = new Image(),
   moonRed = new Image();
+let moons = false;
+function fetchMoons() {
+  if (moons || !nearBloodAltar(player)) return;
+  moons = true;
+  moonPale.src = globalThis.__riftArt?.['moon-pale'] || 'assets/moon-pale.webp';
+  moonRed.src = globalThis.__riftArt?.['moon-red'] || 'assets/moon-red.webp';
+}
 export function drawBloodScreen() {
   const s = blood.state;
   ctx.save();
@@ -466,10 +503,4 @@ export function drawBloodScreen() {
     ctx.fillText(blood.voice, W / 2, H * 0.76);
   }
   ctx.restore();
-}
-
-// Runs once at startup, called by main.js.
-export function setupBloodDraw() {
-  moonPale.src = globalThis.__riftArt?.['moon-pale'] || 'assets/moon-pale.webp';
-  moonRed.src = globalThis.__riftArt?.['moon-red'] || 'assets/moon-red.webp';
 }

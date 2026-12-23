@@ -1,7 +1,6 @@
 // Simulate a roaming pull, party scaling, shield counterplay, client hit checks, death and expiry.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1280, height: 800 } });
 try {
   const p = await browser.newPage(),
@@ -48,7 +47,7 @@ try {
     D.zoomNow();
     D.step(1 / 60, 1);
     check(f.bar() && t.mode === 'hunt', 'approach to challenge');
-    const { frontSettings } = await import('/src/ui/frontierPanel.js');
+    const { frontSettings } = await import('/src/save/settings.js');
     const { cameraFor } = await import('/src/core/camera.js');
     const display = await import('/src/render/canvas.js');
     const preferred = frontSettings.cameraZoom;

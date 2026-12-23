@@ -20,6 +20,7 @@ import { harbourGround } from './harbours.js';
 import { arch, ruins, throne } from './umbrage.js';
 import { citizens, cityTrader, landClear } from './city.js';
 
+// Up to `trees`, every place is in the numbers of the first map, 4800 wide: setupMap() moves them to where they are today.
 export const enemies = [
   { x: 730, y: 550, hp: 42, max: 42, r: 15, speed: 70, kind: 'stalker', hit: 0 },
   { x: 870, y: 1140, hp: 44, max: 44, r: 15, speed: 76, kind: 'prairieProwler', hit: 0, aggroRadius: 360, leashDistance: 560 },
@@ -31,8 +32,8 @@ export const enemies = [
   { x: 1580, y: 250, hp: 38, max: 38, r: 14, speed: 42, kind: 'archer', range: 275, shotCd: 1.6, hit: 0 },
   { x: 1810, y: 470, hp: 48, max: 48, r: 15, speed: 40, kind: 'skeletonArcher', range: 310, shotCd: 1.9, hit: 0 },
   { x: 1920, y: 1110, hp: 68, max: 68, r: 18, speed: 58, kind: 'boneguard', hit: 0 },
-  { x: 760, y: 2050, hp: 82, max: 82, r: 19, speed: 48, kind: 'rareBrute', rare: true, hit: 0, rareRespawn: 45 },
-  { x: 4080, y: 2860, hp: 62, max: 62, r: 16, speed: 62, kind: 'rareStalker', rare: true, hit: 0, rareRespawn: 45 },
+  { x: 760, y: 2050, hp: 82, max: 82, r: 19, speed: 48, kind: 'rareBrute', rare: true, hit: 0 },
+  { x: 4080, y: 2860, hp: 62, max: 62, r: 16, speed: 62, kind: 'rareStalker', rare: true, hit: 0 },
   {
     x: 1840,
     y: 570,
@@ -50,6 +51,14 @@ export const enemies = [
     patrolIndex: 0,
     hit: 0,
   },
+  { x: 3740, y: 560, hp: 48, max: 48, r: 15, speed: 70, kind: 'stalker', hit: 0 },
+  { x: 4010, y: 720, hp: 44, max: 44, r: 14, speed: 42, kind: 'archer', range: 290, shotCd: 1.8, hit: 0 },
+  { x: 3810, y: 1850, hp: 72, max: 72, r: 18, speed: 52, kind: 'boneguard', hit: 0 },
+  { x: 3970, y: 1740, hp: 48, max: 48, r: 15, speed: 75, kind: 'stalker', hit: 0 },
+  { x: 870, y: 2670, hp: 46, max: 46, r: 15, speed: 68, kind: 'stalker', hit: 0 },
+  { x: 1030, y: 2590, hp: 42, max: 42, r: 14, speed: 42, kind: 'skeletonArcher', range: 310, shotCd: 1.9, hit: 0 },
+  { x: 4360, y: 2440, hp: 70, max: 70, r: 18, speed: 54, kind: 'boneguard', hit: 0 },
+  { x: 4200, y: 2300, hp: 50, max: 50, r: 15, speed: 72, kind: 'stalker', hit: 0 },
 ];
 export const structures = [
   // Emberfall: broad eastern city quarter with generous streets and plazas.
@@ -96,10 +105,11 @@ export const cows = [
   goalX: c.x,
   goalY: c.y,
   roamTimer: 1 + (i % 4) * 0.7,
-  walkPhase: 0,
   speed: 18 + (i % 3) * 5,
 }));
 export const trees = [];
+// How large a tree stands, from the radius of its trunk: its drawing, its shadow and how much it takes to fell it.
+export const treeScale = (t) => 0.6 + t.r / 38;
 // Takes the trees that the test picks out of the list, in one pass, and collects them. Their collision goes separately, with
 // forgetTrees() in world/collision.js: whatever is placed in between still keeps clear of them.
 export function fellTrees(test, gone = new Set()) {
@@ -141,15 +151,28 @@ export const mobAt = (kind, x, y, hp, extra, ai) => ({
 });
 // The weak beasts around the places where a hero begins.
 export const easyMob = (kind, x, y) =>
-  mobAt(
-    kind,
-    x,
-    y,
-    37,
-    { r: 14, speed: 74, respawnDelay: 27 },
-    { aggroRadius: 185, leashDistance: 340, combatSpeed: 1.32 },
-  );
+  mobAt(kind, x, y, 37, { r: 14, speed: 74, respawnDelay: 27 }, { aggroRadius: 185, leashDistance: 340, combatSpeed: 1.32 });
+// The plains in the west: numbers of the map with the western strip (render/ground.js moves the plants south itself).
 export const plainsPlants = [];
+const plainsCows = [
+  { x: 210, y: 380, phase: 0.2 },
+  { x: 480, y: 720, phase: 1.1 },
+  { x: 830, y: 460, phase: 2.4 },
+  { x: 1120, y: 980, phase: 3.2 },
+  { x: 330, y: 1510, phase: 4.3 },
+  { x: 760, y: 2140, phase: 5.1 },
+  { x: 1260, y: 2860, phase: 2.8 },
+  { x: 390, y: 3220, phase: 1.8 },
+  { x: 620, y: 1120, phase: 5.7 },
+  { x: 1040, y: 1900, phase: 1.9 },
+  { x: 180, y: 2570, phase: 3.8 },
+];
+const plainsProwlers = [
+  [980, 1320],
+  [1260, 2460],
+  [430, 2650],
+];
+// In the numbers of the map with both strips added, before stretchMap().
 const demonSpawns = [
   [1850, 260, 'demon'],
   [2250, 790, 'demon'],
@@ -164,12 +187,15 @@ const demonSpawns = [
   [1450, 780, 'demon'],
   [3500, 560, 'demonArcher'],
 ];
+// From here on, today's numbers.
 export let respawnPoint;
 export let startingBloodAltar;
 export const sealSite = { x: 18700, y: 12940 };
 export let merchant;
 export let traders;
 export const arena = { x: far(7750), y: far(2550), r: 535, state: 'idle', wave: 0, best: 0, wait: 0, run: 0 };
+// Close enough to the ring of the Black Death to count as fighting in it.
+export const inRing = (p) => Math.hypot(p.x - arena.x, p.y - arena.y) <= arena.r + 50;
 
 // The snow mountain (drawn by render/mountain.js). Solid outline: boxes stacked from the foot to the peak.
 export const mountain = { name: 'MOUNT HOARFROST', x: far(11500), y: far(2600), w: 1900, h: 1370 };
@@ -220,20 +246,19 @@ const gateTrees = [
 const inKeep = (x, y) =>
   structures.some((b) => b.type === 'keep' && Math.abs(x - b.x - 140) < 590 && Math.abs(y - b.y - 305) < 620);
 // Trees placed at random sometimes stood almost on one spot, their crowns piled into one: two trunks must be at least
-// TREE_GAP × (their scales added) apart (scale = 0.6 + r / 38, as render/trees.js draws them). The earlier one stays.
+// TREE_GAP × (their scales added) apart. The earlier one stays.
 // Runs before the dungeon gate's own trees are planted, which stand close together on purpose.
 const TREE_GAP = 37;
 function spaceTrees() {
   const cell = 256,
-    grid = new Map(),
-    scale = (t) => 0.6 + t.r / 38;
+    grid = new Map();
   const kept = trees.filter((t) => {
     const cx = Math.floor(t.x / cell),
       cy = Math.floor(t.y / cell);
     for (let i = cx - 1; i <= cx + 1; i++)
       for (let j = cy - 1; j <= cy + 1; j++)
         for (const o of grid.get(i * 65536 + j) || [])
-          if (Math.hypot(o.x - t.x, o.y - t.y) < TREE_GAP * (scale(o) + scale(t))) return false;
+          if (Math.hypot(o.x - t.x, o.y - t.y) < TREE_GAP * (treeScale(o) + treeScale(t))) return false;
     const k = cx * 65536 + cy;
     if (!grid.has(k)) grid.set(k, []);
     grid.get(k).push(t);
@@ -305,38 +330,32 @@ export function wildGround(x, y, pad) {
     return false;
   return !clearings.some((p) => Math.abs(x - p.x) < p.r + pad && Math.hypot(x - p.x, y - p.y) < p.r + pad);
 }
-// Runs once at startup, called by main.js.
-export function setupMap() {
-  enemies.push(
-    { x: 3740, y: 560, hp: 48, max: 48, r: 15, speed: 70, kind: 'stalker', hit: 0 },
-    { x: 4010, y: 720, hp: 44, max: 44, r: 14, speed: 42, kind: 'archer', range: 290, shotCd: 1.8, hit: 0 },
-    { x: 3810, y: 1850, hp: 72, max: 72, r: 18, speed: 52, kind: 'boneguard', hit: 0 },
-    { x: 3970, y: 1740, hp: 48, max: 48, r: 15, speed: 75, kind: 'stalker', hit: 0 },
-    { x: 870, y: 2670, hp: 46, max: 46, r: 15, speed: 68, kind: 'stalker', hit: 0 },
-    { x: 1030, y: 2590, hp: 42, max: 42, r: 14, speed: 42, kind: 'skeletonArcher', range: 310, shotCd: 1.9, hit: 0 },
-    { x: 4360, y: 2440, hp: 70, max: 70, r: 18, speed: 54, kind: 'boneguard', hit: 0 },
-    { x: 4200, y: 2300, hp: 50, max: 50, r: 15, speed: 72, kind: 'stalker', hit: 0 },
-  );
-  enemies.forEach((e) => {
-    e.homeX = e.x;
-    e.homeY = e.y;
-    e.respawn = 0;
-    e.respawnDelay = e.rare ? e.rareRespawn || 45 : 9;
+// ---- The steps of setupMap(), in the order in which the map grew ----------------------------------------------------------------
+function wakeFirstMobs() {
+  for (const e of enemies) {
+    Object.assign(e, { homeX: e.x, homeY: e.y, respawn: 0, respawnDelay: e.rare ? 45 : 9, homePatrolIndex: e.patrolIndex || 0 });
     e.ai = {
       state: 'idle',
       returnX: null,
       returnY: null,
       aggroRadius: e.aggroRadius || 430,
       leashDistance: e.leashDistance || 620,
-      combatSpeed: e.combatSpeed || 1.35,
-      returnSpeed: e.returnSpeed || 1.55,
+      combatSpeed: 1.35,
+      returnSpeed: 1.55,
     };
-    e.homePatrolIndex = e.patrolIndex || 0;
+  }
+}
+// Filters a list in place: other modules hold on to it.
+function keepOnly(list, test) {
+  let kept = 0;
+  list.forEach((o, i) => {
+    if (test(o, i)) list[kept++] = o;
   });
-  // Flying monuments have no invisible ground collision; the keep walls stay solid.
-  buildingSolids = structures.filter((b) => b.type === 'wall');
+  list.length = kept;
+}
+function scatterRocks() {
   for (let i = 0; i < 1560; i++) {
-    let x = 80 + rockRng() * (4800 - 160),
+    const x = 80 + rockRng() * (4800 - 160),
       y = 70 + rockRng() * (ORIGINAL_WORLD_H - 140);
     if (
       Math.hypot(x - 280, y - 810) > 170 &&
@@ -347,10 +366,11 @@ export function setupMap() {
     )
       rock(x, y, 10 + rockRng() * 19);
   }
-  // Thin the original random rock population by exactly half before baking terrain.
-  for (let i = obstacles.length - 1; i >= 0; i--) if (i % 2 === 1) obstacles.splice(i, 1);
+  keepOnly(obstacles, (_, i) => i % 2 === 0); // thinned by exactly half; twice as many are drawn from the seeded stream
+}
+function scatterTrees() {
   for (let i = 0; i < 2280; i++) {
-    let x = 40 + treeRng() * (4800 - 80),
+    const x = 40 + treeRng() * (4800 - 80),
       y = 40 + treeRng() * (ORIGINAL_WORLD_H - 80);
     if (
       Math.hypot(x - 280, y - 810) > 150 &&
@@ -365,166 +385,127 @@ export function setupMap() {
     )
       trees.push({ x, y, r: 15 + treeRng() * 13 });
   }
-  for (const obj of [player, ...enemies, ...structures, ...obstacles, ...cows, ...trees]) {
-    if (!obj) continue;
-    for (const key of ['x', 'homeX', 'goalX']) if (Number.isFinite(obj[key])) obj[key] += WEST_EXPANSION;
-    for (const point of obj.patrol || []) point.x += WEST_EXPANSION;
+}
+// Moves everything placed so far, when the map grows by a strip on its west or its north side.
+function growBy(axis, strip) {
+  const keys = axis === 'x' ? ['x', 'homeX', 'goalX'] : ['y', 'homeY', 'goalY'];
+  for (const o of [player, ...enemies, ...structures, ...obstacles, ...cows, ...trees]) {
+    for (const key of keys) if (Number.isFinite(o[key])) o[key] += strip;
+    for (const point of o.patrol || []) point[axis] += strip;
   }
-  // New plains wildlife and creatures occupy the added land, not the former starting area.
-  [
-    { x: 210, y: 380, phase: 0.2 },
-    { x: 480, y: 720, phase: 1.1 },
-    { x: 830, y: 460, phase: 2.4 },
-    { x: 1120, y: 980, phase: 3.2 },
-    { x: 330, y: 1510, phase: 4.3 },
-    { x: 760, y: 2140, phase: 5.1 },
-    { x: 1260, y: 2860, phase: 2.8 },
-    { x: 390, y: 3220, phase: 1.8 },
-    { x: 620, y: 1120, phase: 5.7 },
-    { x: 1040, y: 1900, phase: 1.9 },
-    { x: 180, y: 2570, phase: 3.8 },
-  ].forEach((c, i) =>
+}
+function settlePlains() {
+  plainsCows.forEach(({ x, y, phase }, i) =>
     cows.push({
-      ...c,
-      homeX: c.x,
-      homeY: c.y,
-      goalX: c.x,
-      goalY: c.y,
+      x,
+      y,
+      phase,
+      homeX: x,
+      homeY: y,
+      goalX: x,
+      goalY: y,
       roamTimer: 0.5 + (i % 5) * 0.8,
-      walkPhase: 0,
       speed: 19 + (i % 4) * 4,
     }),
   );
   for (const cow of cows) {
-    cow.r = 13;
-    cow.hp = cow.hp ?? 38;
-    cow.max = cow.max ?? 38;
-    cow.respawn = 0;
-    cow.respawnDelay = 18;
-    cow.ai = { state: 'neutral', returnX: null, returnY: null, aggroRadius: 0, leashDistance: 300, combatSpeed: 1.15 };
-    cow.homeX = cow.homeX ?? cow.x;
-    cow.homeY = cow.homeY ?? cow.y;
-    cow.goalX = cow.goalX ?? cow.x;
-    cow.goalY = cow.goalY ?? cow.y;
-    cow.roamRadius = 120;
-    cow.roamTimer = cow.roamTimer ?? 1;
-    cow.walkPhase = cow.walkPhase ?? 0;
-    cow.speed = cow.speed ?? 22;
-    cow.facing = cow.facing ?? 0;
-    cow.hit = 0;
-    cow.interactPulse = 0;
-  }
-  for (const [x, y] of [
-    [980, 1320],
-    [1260, 2460],
-    [430, 2650],
-  ]) {
-    const mob = {
-      x,
-      y,
-      hp: 52,
-      max: 52,
-      r: 16,
-      speed: 78,
-      kind: 'prairieProwler',
-      hit: 0,
-      aggroRadius: 380,
-      leashDistance: 590,
-      ai: {
-        state: 'idle',
-        returnX: null,
-        returnY: null,
-        aggroRadius: 380,
-        leashDistance: 590,
-        combatSpeed: 1.42,
-        returnSpeed: 1.55,
-      },
-      homeX: x,
-      homeY: y,
-      homePatrolIndex: 0,
+    Object.assign(cow, {
+      r: 13,
+      hp: 38,
+      max: 38,
       respawn: 0,
-      respawnDelay: 9,
-    };
-    enemies.push(mob);
+      respawnDelay: 18,
+      roamRadius: 120,
+      facing: 0,
+      hit: 0,
+      interactPulse: 0,
+    });
+    cow.ai = { state: 'neutral', returnX: null, returnY: null, aggroRadius: 0, leashDistance: 300, combatSpeed: 1.15 };
   }
+  for (const [x, y] of plainsProwlers)
+    enemies.push(
+      mobAt(
+        'prairieProwler',
+        x,
+        y,
+        52,
+        { r: 16, speed: 78, respawnDelay: 9 },
+        { aggroRadius: 380, leashDistance: 590, combatSpeed: 1.42 },
+      ),
+    );
   for (let i = 0; i < 1560; i++) {
     const x = 35 + ((i * 137) % far(1410)),
       y = 35 + ((i * 251) % far(3530));
     plainsPlants.push({ x, y, type: i % 5, scale: 0.65 + ((i * 17) % 45) / 100, phase: (i % 11) * 0.4 });
   }
-  // Move every existing world object south, making room for the new northern biome.
-  for (const obj of [player, ...enemies, ...structures, ...obstacles, ...cows, ...trees]) {
-    if (!obj) continue;
-    for (const key of ['y', 'homeY', 'goalY']) if (Number.isFinite(obj[key])) obj[key] += NORTH_EXPANSION;
-    if (Array.isArray(obj.patrol)) for (const point of obj.patrol) if (Number.isFinite(point.y)) point.y += NORTH_EXPANSION;
-  }
+}
+function settleAbyss() {
   for (const [x, y, kind] of demonSpawns) {
-    const ranged = kind === 'demonArcher',
-      hp = ranged ? 78 : 105;
-    enemies.push({
-      x,
-      y,
-      hp,
-      max: hp,
-      r: ranged ? 18 : 21,
-      speed: ranged ? 47 : 66,
-      kind,
-      range: ranged ? 340 : undefined,
-      shotCd: ranged ? 1.4 : 0,
-      hit: 0,
-      aggroRadius: 470,
-      leashDistance: 700,
-      homeX: x,
-      homeY: y,
-      homePatrolIndex: 0,
-      respawn: 0,
-      respawnDelay: 14,
-      ai: {
-        state: 'idle',
-        returnX: null,
-        returnY: null,
-        aggroRadius: 470,
-        leashDistance: 700,
-        combatSpeed: 1.38,
-        returnSpeed: 1.55,
-      },
-    });
+    const looks = kind === 'demonArcher' ? { r: 18, speed: 47, range: 340, shotCd: 1.4 } : { r: 21, speed: 66, shotCd: 0 };
+    enemies.push(
+      mobAt(
+        kind,
+        x,
+        y,
+        kind === 'demonArcher' ? 78 : 105,
+        { ...looks, respawnDelay: 14 },
+        { aggroRadius: 470, leashDistance: 700, combatSpeed: 1.38 },
+      ),
+    );
   }
-  stretchMap();
+}
+// The clearing where one wakes, with its trader, and the first blood altar.
+function settleStart() {
   // Both god sites lie outside the Emberwatch district.
   respawnPoint = { x: player.x, y: player.y };
   startingBloodAltar = { x: 15680, y: 7580 };
   merchant = { x: player.x - 125, y: player.y + 75 };
-  fellTrees((t) => Math.hypot(t.x - merchant.x, t.y - merchant.y) < 110);
-  for (let i = obstacles.length - 1; i >= 0; i--)
-    if (Math.hypot(obstacles[i].x - merchant.x, obstacles[i].y - merchant.y) < 65) obstacles.splice(i, 1);
-  fellTrees((t) => Math.hypot(t.x - startingBloodAltar.x, t.y - startingBloodAltar.y) < 155);
-  for (let i = obstacles.length - 1; i >= 0; i--)
-    if (Math.hypot(obstacles[i].x - startingBloodAltar.x, obstacles[i].y - startingBloodAltar.y) < 62) obstacles.splice(i, 1);
+  traders = [{ ...merchant, name: 'VESPER' }, cityTrader];
+  for (const [site, noTrees, noRocks] of [
+    [merchant, 110, 65],
+    [startingBloodAltar, 155, 62],
+  ]) {
+    fellTrees((t) => Math.hypot(t.x - site.x, t.y - site.y) < noTrees);
+    keepOnly(obstacles, (o) => Math.hypot(o.x - site.x, o.y - site.y) >= noRocks);
+  }
   clearings.push({ ...respawnPoint, r: 560 }, { ...startingBloodAltar, r: 430 });
-  sowWilds(trees, rock);
+}
+// Takes away what the wilds have grown over everything that was built.
+function thinWilds() {
   const residents = [...enemies, ...cows];
-  trees.splice(
-    0,
-    trees.length,
-    ...trees
-      .filter(keepTree)
-      .filter(
-        (t) =>
-          wildGround(t.x, t.y, 111) &&
-          landClear(t.x, t.y, 32, true) &&
-          !inKeep(t.x, t.y) &&
-          !residents.some((a) => Math.abs(t.x - a.x) < 70 && Math.abs(t.y - a.y) < 80),
-      ),
+  keepOnly(trees, keepTree);
+  keepOnly(
+    trees,
+    (t) =>
+      wildGround(t.x, t.y, 111) &&
+      landClear(t.x, t.y, 32, true) &&
+      !inKeep(t.x, t.y) &&
+      !residents.some((a) => Math.abs(t.x - a.x) < 70 && Math.abs(t.y - a.y) < 80),
   );
   spaceTrees();
-  obstacles.splice(
-    0,
-    obstacles.length,
-    ...obstacles.filter((o) => wildGround(o.x, o.y, o.r + 22) && landClear(o.x, o.y, o.r + 4)),
-  );
+  keepOnly(obstacles, (o) => wildGround(o.x, o.y, o.r + 22) && landClear(o.x, o.y, o.r + 4));
+}
+// Runs once at startup, called by main.js. The map has grown three times since its first creatures were placed: by a strip in the
+// west, by one in the north, and then everything moved apart (stretchMap). Each list is written in the numbers of its own time, so
+// the order of these steps is fixed. Rocks and trees also draw from two seeded streams on the way: one more or fewer would
+// change the world of every saved game. So add nothing here: new things are placed in today's numbers by a module of their own,
+// which runs after this one.
+export function setupMap() {
+  wakeFirstMobs();
+  buildingSolids = structures.filter((b) => b.type === 'wall'); // the monuments hover: only the keep's walls are solid
+  scatterRocks();
+  scatterTrees();
+  growBy('x', WEST_EXPANSION);
+  settlePlains();
+  growBy('y', NORTH_EXPANSION);
+  settleAbyss();
+  stretchMap();
+  settleStart();
+  sowWilds(trees, rock);
+  thinWilds();
   setupGateGrounds();
-  // Hearthmere's people, and its own trader next to Vesper.
+  // From the back to the front. world/breakables.js numbers what can be broken in this order, and saves hold the numbers.
+  for (const t of trees) t.scale = treeScale(t);
+  trees.sort((a, b) => a.y - b.y);
   npcs.push(...citizens);
-  traders = [{ ...merchant, name: 'VESPER' }, cityTrader];
 }

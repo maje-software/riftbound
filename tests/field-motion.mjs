@@ -1,7 +1,6 @@
 // Draw the same replicated actors through combat, including a gate sentry without host-only home coordinates.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1160, height: 740 } });
 try {
   const p = await browser.newPage(),
@@ -55,17 +54,17 @@ try {
     check(nullPose(e, v).grasp > 0.97 && !nullPose(e, v).charge, 'hole preparation');
     v.nextPulse = 0.04;
     v.nextHole = 2;
-    v.holes = [{ age: 0.13 }];
+    v.holes = [{ age: 0.065 }];
     check(nullPose(e, v).hole > 0.95 && nullPose(e, v).charge > 0.97, 'overlap');
-    for (const age of [0, 0.64]) {
-      v.rings = [{ age: age + 0.13 }, { age: age - 0.51 }];
+    for (const age of [0, 0.32]) {
+      v.rings = [{ age: age + 0.065 }, { age: age - 0.255 }];
       check(nullPose(e, v).pulse > 0.98, 'double pulse');
     }
-    for (const age of [1.285, 1.925]) {
-      v.rings = [{ age }, { age: age - 0.64 }];
+    for (const age of [0.6425, 0.9625]) {
+      v.rings = [{ age }, { age: age - 0.32 }];
       check(nullPose(e, v).fracture > 0.98, 'ring activation');
     }
-    v.rings = [{ age: 1.17 }, { age: 0.53 }];
+    v.rings = [{ age: 0.585 }, { age: 0.265 }];
     check(nullPose(e, v).fracture === 0, 'premature contact');
     const cases = [];
     function add(key, render, o = {}) {
@@ -126,6 +125,7 @@ try {
           attackIn: i < 10 ? (10 - i) * 0.05 : 1.6 - (i - 10) * 0.05,
           hit: i === 14 ? 0.12 : 0,
           shotCd: i < 10 ? (10 - i) * 0.05 : 1.75 - (i - 10) * 0.05,
+          shotAt: state.time - (i < 10 ? 9 : (i - 10) * 0.05),
           pattern: i < 10 ? 0 : 1,
           windup: i < 10 ? (10 - i) * 0.05 : 0,
           x: a.x + 2,
@@ -133,8 +133,8 @@ try {
         v.phase = a.phase;
         v.nextPulse = a.attackIn;
         v.nextHole = a.shotCd;
-        v.rings = i < 10 ? [] : [{ age: (i - 10) * 0.1 }];
-        v.holes = i < 10 ? [] : [{ age: (i - 10) * 0.1 }];
+        v.rings = i < 10 ? [] : [{ age: (i - 10) * 0.05 }];
+        v.holes = i < 10 ? [] : [{ age: (i - 10) * 0.05 }];
         const before = JSON.stringify(a);
         g.resetTransform();
         g.fillStyle = '#1a2030';

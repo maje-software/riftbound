@@ -33,6 +33,20 @@ function explored(id, zone) {
   }
   return cells;
 }
+// What walking one cell clears: a soft spot, its middle in the middle of a pixel like that of a cell.
+const SPOT = 3 * units;
+let spot;
+function clearing() {
+  if (spot) return spot;
+  spot = stillCanvas(SPOT, SPOT);
+  const ink = spot.getContext('2d'),
+    mist = ink.createRadialGradient(SPOT / 2, SPOT / 2, units * 0.32, SPOT / 2, SPOT / 2, units * 1.32);
+  mist.addColorStop(0, '#000');
+  mist.addColorStop(1, '#0000');
+  ink.fillStyle = mist;
+  ink.fillRect(0, 0, SPOT, SPOT);
+  return spot;
+}
 function shade(frame, cells, zone, reset = true) {
   let { mask } = frame;
   if (!mask) {
@@ -57,18 +71,40 @@ function shade(frame, cells, zone, reset = true) {
   for (const k of cells) {
     const j = Math.floor((k + margin) / stride),
       i = k - j * stride;
-    const x = (i + margin + 0.5) * units,
-      y = (j + margin + 0.5) * units;
-    const mist = ink.createRadialGradient(x, y, units * 0.32, x, y, units * 1.32);
-    mist.addColorStop(0, '#000');
-    mist.addColorStop(1, '#0000');
-    ink.fillStyle = mist;
-    ink.fillRect(x - units * 2, y - units * 2, units * 4, units * 4);
+    ink.drawImage(clearing(), (i + margin - 1) * units, (j + margin - 1) * units);
   }
 }
 
 const layers = ['ground', 'sky', 'deep', 'tide'];
 const charts = new Map(); // id -> { cells: all that were walked, fresh: those the mask does not show yet, last }
+// The charts of other worlds stay for a return visit, but the browser gives the whole site about five million characters
+// and the saved game needs its part: beyond this many they go, the world played longest ago first.
+const ROOM = 1.5e6,
+  WORLDS = 'rift.worlds'; // the seeds in the order they were played
+function forgetOldWorlds() {
+  try {
+    const here = String(worldSeed),
+      played = JSON.parse(localStorage.getItem(WORLDS) || '[]').filter((seed) => seed !== here),
+      sizes = new Map(); // seed -> characters
+    let all = 0;
+    for (const key of Object.keys(localStorage)) {
+      const seed = /^rift\.survey\.[23]\.([^.]+)\./.exec(key)?.[1];
+      if (!seed) continue;
+      const size = key.length + localStorage.getItem(key).length;
+      sizes.set(seed, (sizes.get(seed) || 0) + size);
+      all += size;
+    }
+    const oldest = [...sizes.keys()].filter((seed) => seed !== here).sort((a, b) => played.indexOf(a) - played.indexOf(b));
+    for (const seed of oldest) {
+      if (all <= ROOM) break;
+      all -= sizes.get(seed);
+      for (const key of Object.keys(localStorage))
+        if (key.startsWith(`rift.survey.3.${seed}.`) || key.startsWith(`rift.survey.2.${seed}.`)) localStorage.removeItem(key);
+    }
+    localStorage.setItem(WORLDS, JSON.stringify([...played.slice(-60), here]));
+  } catch {}
+}
+let tidied = false;
 function chartId(z) {
   // Keep local charts of migrated heroes separate from humans of the same class and seed.
   const origin = progress().homeDistrict === 'claw' ? 'vulpin' : player.raceId;
@@ -76,6 +112,10 @@ function chartId(z) {
 }
 function chartOf(z) {
   const id = chartId(z);
+  if (!tidied) {
+    tidied = true;
+    forgetOldWorlds();
+  }
   if (!charts.has(id)) {
     let cells;
     try {
@@ -148,8 +188,8 @@ export function fog(g, w, h, view, named, z = chartKey()) {
     { cells: charted, fresh } = chartOf(z);
   let frame = frames.get(id);
   if (!frame) {
-    // Both shores can be on one map, each with its own mask.
-    if (frames.size >= 3) frames.delete(frames.keys().next().value);
+    // One for each layer; both shores can be on one map.
+    if (frames.size >= layers.length) frames.delete(frames.keys().next().value);
     frames.set(id, (frame = {}));
     shade(frame, charted, z);
   } else if (fresh.length) shade(frame, fresh, z, false);

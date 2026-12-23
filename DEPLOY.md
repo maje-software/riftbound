@@ -9,7 +9,8 @@ The static client and WebSocket relay deploy separately. A relay restart disconn
 1. Check the target app in `fly.toml`. For a new installation, use `fly apps create <name>` and match the configuration.
 2. Set `ALLOWED_ORIGINS` to comma-separated client origins without paths. For this Pages site use `fly secrets set ALLOWED_ORIGINS=https://maje-software.github.io`. An empty setting allows all origins.
 3. Run `fly deploy --ha=false` from the root and check `fly status` for one machine. Update the server lockfile with its package manifest.
-4. Verify the HTTPS root responds with `riftbound relay ok`. Use the corresponding `wss://` address for the client.
+4. Optional: `MAX_PER_ADDRESS` limits connections from one address (default 40, since several households can share one). One address can also open 40 new rooms and try 60 wrong codes within ten minutes. The simulated delay of the tests works only on a relay started with `--lag`, as `npm run relay` does. Never deploy it that way.
+5. Verify the HTTPS root responds with `riftbound relay ok`. Use the corresponding `wss://` address for the client.
 
 ## GitHub Pages
 

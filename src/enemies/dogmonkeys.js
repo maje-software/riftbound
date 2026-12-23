@@ -1,10 +1,10 @@
 // Possessed Dogmonkey waves.
 import { canReach, spaceDistance } from '../combat/altitude.js';
 import { PLAYER_WALK_SPEED, world } from '../core/constants.js';
-import { burst, gameSfx, toast } from '../core/events.js';
+import { announce, burst, gameSfx } from '../core/events.js';
 import { clamp } from '../core/math.js';
 import { simRng } from '../core/seed.js';
-import { curSlot, player, state } from '../core/state.js';
+import { curSlot, player } from '../core/state.js';
 import { ritual } from '../encounters/ritual.js';
 import { hurtPlayer } from '../player/damage.js';
 import { inCity } from '../world/city.js';
@@ -16,7 +16,6 @@ import { approach } from './mobs.js';
 import { collides, moveEntity } from '../world/collision.js';
 
 export const dogmonkeyConfig = {
-  firstWave: 12,
   interval: 10,
   waveSize: 3,
   maxAlive: 6,
@@ -77,12 +76,12 @@ export function spawnDogmonkeyWave() {
     burst(x, y, '#ed557c', 7);
   }
   if (!came) return;
-  toast('POSSESSED DOGMONKEYS · INCOMING');
+  announce('POSSESSED DOGMONKEYS · INCOMING');
   gameSfx('wave');
 }
+// Whoever is this close to its middle when it snaps is bitten. Its warning ring is drawn that large (render/creatures.js).
+export const biteReach = (e, hero) => e.r + hero.r + 12;
 export function updateDogmonkey(e, dt) {
-  e.hit = Math.max(0, e.hit - dt);
-  e.slow = Math.max(0, e.slow - dt);
   e.attackIn = Math.max(0, e.attackIn - dt);
   if (e.arrival > 0) {
     e.arrival = Math.max(0, e.arrival - dt);
@@ -96,7 +95,7 @@ export function updateDogmonkey(e, dt) {
     e.windup = Math.max(0, e.windup - dt);
     if (e.windup === 0) {
       e.attackIn = 1.25;
-      if (d < e.r + player.r + 12 && player.inv <= 0 && canReach(e, player, 'melee')) {
+      if (d < biteReach(e, player) && player.inv <= 0 && canReach(e, player, 'melee')) {
         hurtPlayer(dogmonkeyConfig.damage, 0.55, 5, 'DOGMONKEY BITE');
       }
     }
@@ -114,9 +113,4 @@ export function updateDogmonkey(e, dt) {
     if (free(x, e.y) || !free(e.x, e.y)) e.x = x;
     if (free(e.x, y) || !free(e.x, e.y)) e.y = y;
   } else if (e.attackIn <= 0 && canReach(e, player, 'melee')) e.windup = 0.32;
-}
-
-// Runs once at startup, called by main.js.
-export function setupDogmonkeys() {
-  state.dogmonkeyWaveIn = dogmonkeyConfig.firstWave;
 }

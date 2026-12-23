@@ -1,24 +1,21 @@
 // Going down, revive, respawn, team wipe, resetting the world.
 import { crossings, palaceDoor } from '../world/states.js';
-import {atCourt,ruby,audience} from '../world/bloodCourt.js';
-import {citadel} from '../world/citadel.js';
+import { atCourt, ruby, audience } from '../world/bloodCourt.js';
+import { citadel } from '../world/citadel.js';
 import { archiveDoor, inArchive } from '../world/archive.js';
 import { wayhouses } from '../world/wayhouses.js';
-import { denAt } from '../world/aerie.js';
+import { denAt } from '../world/bellCaves.js';
 import { closeEnough } from '../combat/altitude.js';
-import { setSupport } from '../world/elevation.js';
 import { port } from '../world/tide.js';
 import { clearControls } from '../core/actions.js';
-import { followPlayer } from '../core/camera.js';
-import { DOWNED_DURATION, REVIVE_RANGE, REVIVE_TIME, pocketAt, DUNGEON_GATE, MAW_GATE } from '../core/constants.js';
-import { burst, emit, setShake, toast, uiChanged } from '../core/events.js';
+import { DOWNED_DURATION, REVIVE_RANGE, REVIVE_TIME, SKY, pocketAt, DUNGEON_GATE, MAW_GATE } from '../core/constants.js';
+import { burst, emit, reporting, setShake, toast, uiChanged } from '../core/events.js';
 import { alivePlayers, everyoneDown } from '../core/party.js';
 import {
   asPlayer,
   curSlot,
   enemyShots,
   frostNovaFx,
-  localSlot,
   minions,
   player,
   projectiles,
@@ -27,20 +24,23 @@ import {
   stormZones,
 } from '../core/state.js';
 import { fightOf, fights } from '../encounters/fights.js';
-import { ritual } from '../encounters/ritual.js';
 import { cows, enemies, respawnPoint } from '../world/map.js';
 import { groundY } from '../world/layers.js';
 import { waypoints } from '../world/waypoints.js';
 import { collides } from '../world/collision.js';
+import { putHome } from '../enemies/mobs.js';
+import { endBuffs } from './buffs.js';
+import { protect } from './damage.js';
 import { progress } from './progress.js';
 import { belfryGate } from '../world/relief.js';
 import { warrenGate } from '../world/warren.js';
 import { hatch } from '../world/works.js';
+import { resetCrimson } from './abilities/hemomancer.js';
+import { endField } from './ultimates.js';
+import { teleportTo } from './teleport.js';
 
 // A player's death sequence finished. Team wipe (nobody alive): the world resets and everyone respawns.
 // Otherwise (a downed co-op player whose time ran out) only this player respawns.
-import { resetCrimson } from './abilities/hemomancer.js';
-import { endField } from './ultimates.js';
 export function respawnPlayer() {
   if (!state.dead) return;
   if (!everyoneDown()) {
@@ -53,19 +53,18 @@ export function respawnPlayer() {
   for (const s of slots) if (s !== me && s.sim.dead) asPlayer(s, resetPlayerAtSpawn);
 }
 function resetWorldAfterWipe() {
-  for (const f of fights()) f.reset();
+  for (const f of fights()) reporting(f, null, () => f.reset());
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
-    if (e.kind === 'dogmonkey' || (fightOf(e) && !e.wild)) {
+    const fight = fightOf(e);
+    if (e.kind === 'dogmonkey' || (fight && !fight.keepsMobs && !e.survivesWipe)) {
       enemies.splice(i, 1);
       continue;
     }
-    if (e.hp > 0 && !e.practice) {
-      e.ai.state = 'idle';
-      e.ai.returnX = null;
-      e.ai.returnY = null;
-      e.hit = 0;
-    }
+    if (!(e.hp > 0) || e.practice) continue;
+    if (!fight && e.ai.state !== 'idle') putHome(e);
+    Object.assign(e.ai, { state: 'idle', returnX: null, returnY: null });
+    e.hit = 0;
   }
   for (const c of cows)
     if (c.hp > 0) {
@@ -74,19 +73,17 @@ function resetWorldAfterWipe() {
       c.ai.returnY = null;
       c.roamTimer = 0;
     }
-  if (ritual.state !== 'defeated') state.dogmonkeyWaveIn = 12;
   for (const a of [projectiles, enemyShots, frostNovaFx, stormZones, minions]) a.length = 0;
 }
-// Share the same entrance and faction rules for deaths and campaign checkpoints.
-export function returnStone() {
-  const p = progress(),
-    side = p.war?.side,
-    from = pocketAt(player.x, player.y);
-  if(!from&&player.y<60000&&p.bloodHome&&p.bosses.includes('hemon')&&!audience())return {...ruby(0,295),name:'The Blood Court'};
-  const gate = {
-    highcourt:palaceDoor('sun'), mooncourt:palaceDoor('moon'),
-    isle:crossings.find(c=>c.side===(side||p.arrival||'sun')&&c.zone==='isle'),
-    weir:crossings.find(c=>c.side===(side||p.arrival||'sun')&&c.zone==='weir'),
+// The door of the place beside the map that the current player is in: distances out in the world count from there.
+function doorOf(pocket) {
+  const { war, arrival } = progress(),
+    bank = (zone) => crossings.find((c) => c.side === (war?.side || arrival || 'sun') && c.zone === zone);
+  return {
+    highcourt: palaceDoor('sun'),
+    mooncourt: palaceDoor('moon'),
+    isle: bank('isle'),
+    weir: bank('weir'),
     tide: port,
     rift: port,
     verdant: DUNGEON_GATE,
@@ -97,78 +94,73 @@ export function returnStone() {
     mine: hatch,
     aerie: denAt(player.x, player.y)?.gate,
     maw: MAW_GATE,
-  }[from];
-  const pos = gate || { x: player.x, y: groundY(player.y) };
-  const eligible = waypoints.filter(
-    (w) =>
-      (p.waypoints.includes(w.id) || w.id === 'hold-' + side) &&
-      (!side || !w.id.startsWith('hold-') || w.id === 'hold-' + side) &&
-      !collides(w.x, w.y, player.r),
-  );
-  const distance = (w) => Math.hypot(w.x - pos.x, w.y - pos.y);
-  return eligible.sort((a, b) => distance(a) - distance(b))[0] || respawnPoint;
+    hemon: citadel,
+    archive: archiveDoor,
+  }[pocket];
 }
-function clearFall() {
+// May the current player wake at this waystone? One they know or their own hold, never the other side's, nor a blocked one.
+export function mayWake(w) {
+  const { waypoints: known, war } = progress(),
+    hold = 'hold-' + war?.side;
+  return (
+    (known.includes(w.id) || w.id === hold) &&
+    (!war?.side || !w.id.startsWith('hold-') || w.id === hold) &&
+    !collides(w.x, w.y, player.r)
+  );
+}
+export function nearestStone() {
+  const at = doorOf(pocketAt(player.x, player.y)) || { x: player.x, y: groundY(player.y) };
+  const distance = (w) => Math.hypot(w.x - at.x, w.y - groundY(at.y));
+  return waypoints.filter(mayWake).sort((a, b) => distance(a) - distance(b))[0];
+}
+// Where the current player wakes after a death.
+export function returnStone() {
+  const p = progress();
+  if (atCourt(player)) return { x: citadel.x, y: citadel.y + 74, name: 'Blackwake Hold' };
+  if (inArchive(player)) return { ...archiveDoor, y: archiveDoor.y + 74, name: 'Salt Cathedral' };
+  const outside = !pocketAt(player.x, player.y) && player.y < SKY;
+  if (outside && p.bloodHome && p.bosses.includes('hemon') && !audience()) return { ...ruby(0, 295), name: 'The Blood Court' };
+  return nearestStone() || respawnPoint;
+}
+// What the last fight left behind for the recap of the next death, and the stances that belonged to it.
+function clearCombatNotes() {
   curSlot.lastHits = [];
   curSlot.blockedCast = null;
   player.parryUntil = player.riposteUntil = player.ambushRest = 0;
 }
 function resetPlayerAtSpawn() {
-  clearFall();
+  clearCombatNotes();
   resetCrimson();
   endField();
-  if (curSlot.remote) player.tp = (player.tp || 0) + 1; // tells a network guest to accept this teleport
   state.downed = false;
   state.downedAge = 0;
   state.reviveProgress = 0;
-  clearControls();
   state.dead = false;
   state.deathSequence = false;
   state.deathAge = 0;
-  delete player.bloodDaze;
-  const home = atCourt(player)
-    ? { x: citadel.x, y: citadel.y + 74, name: 'Blackwake Hold' }
-    : inArchive(player) ? { ...archiveDoor, y: archiveDoor.y + 74, name: 'Salt Cathedral' } : returnStone();
-  player.x = home.x;
-  player.y = home.y;
-  setSupport(player);
-  player.flying = false;
-  player.jumpT = player.flipAt = player.landT = 0;
-  player.fallLocked = false;
-  player.fallT = player.edgeT = player.holdFly = player.airVX = player.airVY = player.bank = 0;
-  player.landing = null;
+  const home = returnStone();
+  teleportTo(home.x, home.y);
   player.hp = player.max;
   player.energy = 100;
-  player.inv = 3;
-  player.dash = 0;
-  player.dashCd = 0;
-  player.emberRegenBuff = 0;
-  player.guardUntil = 0;
-  player.bannerUntil = 0;
-  player.stealthUntil = 0;
-  player.frenzyUntil = 0;
-  player.barrier = 0;
-  player.opener = false;
-  player.leechUntil = 0;
-  player.swordSwing = 0;
-  if (player.classId === 'shadowstalker') {
-    player.edges = player.edgeUntil = player.smokeRush = 0;
-  }
-  if (player.classId === 'warrior') player.combo = player.comboUntil = 0;
-  player.bladeDrill = 0;
-  player.bladeTick = 0;
-  player.walkBlend = 0;
+  player.dashCd = player.walkBlend = 0;
+  endBuffs(player);
+  curSlot.drawnArrow = curSlot.minionFocus = null;
+  protect(3);
   state.skillCooldowns.fill(0);
   setShake(0);
   state.rockHop = 0;
   state.talentsPaused = false;
   state.shopOpen = false;
   state.shopSide = null;
-  player.alt = 0;
-  if (curSlot === localSlot) followPlayer();
   emit({ type: 'respawn' });
   toast('REBORN · ' + (home.name || 'Emberwatch').toUpperCase() + ' · PROGRESS KEPT');
   uiChanged('skills');
+}
+// Nobody is left who could help: the ordinary end of a whole party follows (core/update.js).
+export function endDowned() {
+  state.downed = false;
+  state.deathAge = 0;
+  emit({ type: 'death' });
 }
 export function updateDowned(dt) {
   state.downedAge += dt;
@@ -180,9 +172,9 @@ export function updateDowned(dt) {
     state.deathSequence = false;
     state.deathAge = 0;
     state.reviveProgress = 0;
-    clearFall();
+    clearCombatNotes();
     player.hp = Math.round(player.max * 0.3);
-    player.inv = 2;
+    protect(2);
     toast('REVIVED');
     burst(player.x, player.y, '#8bffbd', 18);
     return;
@@ -193,8 +185,8 @@ export function endScreen() {
   if (state.deathSequence) return;
   curSlot.recap = {
     at: state.time,
-    hits: (curSlot.lastHits || []).map(h => ({ ...h })),
-    home: atCourt(player)?'Blackwake Hold':inArchive(player) ? 'Salt Cathedral' : returnStone().name || 'Emberwatch',
+    hits: (curSlot.lastHits || []).map((h) => ({ ...h })),
+    home: returnStone().name || 'Emberwatch',
     cast: state.time - curSlot.blockedCast?.at < 6 ? curSlot.blockedCast.reason : null,
   };
   state.deathSequence = true;
@@ -205,6 +197,7 @@ export function endScreen() {
   clearControls();
   state.deathAge = 0;
   setShake(10);
+  for (const f of fights()) if (f.fallen && f.busy() && f.joins(curSlot)) reporting(f, null, f.fallen);
   // Co-op: while a teammate is alive you are only down and can be revived.
   if (!player.fallT && alivePlayers().length > 0) {
     state.downed = true;

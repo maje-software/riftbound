@@ -1,8 +1,7 @@
 // Auras use the local character, including heals from nearby allies. Their timers ignore real elapsed time.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 
-const base = process.argv.find((arg) => arg.startsWith('http')) || 'http://localhost:5173/';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1366, height: 768 } });
 try {
   const page = await browser.newPage(),

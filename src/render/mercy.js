@@ -5,9 +5,10 @@ import { keep } from './gradients.js';
 import { shape as p, line as l, oval as o } from './horses.js';
 import { glow, plaque } from './landscape.js';
 import { state } from '../core/state.js';
-import { decks, sea, chapelPools } from '../world/tide.js';
+import { decks, ship, chapelPools } from '../world/tide.js';
 import { terrainZ } from '../world/elevation.js';
 import { hash2 as h } from '../core/math.js';
+import { withKeys } from '../ui/bindings.js';
 
 const ink = '#140f21',
   brass = '#d59c54',
@@ -75,27 +76,65 @@ function streaks() {
   g.stroke();
   for (const at of currents) at.length = 0;
 }
-// Reef shelves, current streaks and shoals move below the ship.
-export function wreckSea() {
-  const t = state.time;
-  rect(cam.x, cam.y, W, H, keep('sea around the Mercy', deepWater));
+const ROCKS = 6, // on each shelf
+  rocks = []; // x, y and half the width of those in view, shelf by shelf
+// The first rock of every shelf in one path for each colour, then the second of every shelf, and so on: within a shelf they
+// overlap in their order.
+function reef() {
+  rocks.length = 0;
   for (let i = Math.floor(cam.x / 246) - 1; i <= (cam.x + W) / 246 + 1; i++) {
     const x = i * 246;
     for (const side of [-1, 1]) {
       const y = decks[0].y + side * (510 + h(i, side) * 170);
       if (y < cam.y - 280 || y > cam.y + H + 240) continue;
       o(x, y, 205, 98, '#3ac3c91b', h(i, 2));
-      for (let j = 0; j < 6; j++) {
-        const a = x + h(i, j) * 198 - 80,
-          b = y - 38 + h(i + 5, j) * 117,
-          w = 19 + h(i * side, j) * 57;
-        o(a, b, w * 1.2, w * 0.58, '#0816249d');
-        p('#11192b', [a - w, b], [a - w * 0.42, b - w], [a + w * 0.28, b - w * 0.76], [a + w, b], [a + 6, b + w * 0.14]);
-        p('#264358', [a - w, b], [a - w * 0.42, b - w], [a + w * 0.16, b - w * 0.76], [a - w * 0.26, b - w * 0.34]);
-        curve('#8cd5d685', 2, [a - w - 3, b], [a - 8, b + w * 0.57], [a + w, b - 5]);
-      }
+      for (let j = 0; j < ROCKS; j++) rocks.push(x + h(i, j) * 198 - 80, y - 38 + h(i + 5, j) * 117, 19 + h(i * side, j) * 57);
     }
   }
+  for (let j = 0; j < ROCKS; j++) {
+    const trace = (rock) => {
+      g.beginPath();
+      for (let n = j * 3; n < rocks.length; n += ROCKS * 3) rock(rocks[n], rocks[n + 1], rocks[n + 2]);
+    };
+    const facet = (colour, rest) => {
+      trace((a, b, w) => {
+        g.moveTo(a - w, b);
+        g.lineTo(a - w * 0.42, b - w);
+        rest(a, b, w);
+        g.closePath();
+      });
+      g.fillStyle = colour;
+      g.fill();
+    };
+    trace((a, b, w) => {
+      g.moveTo(a + w * 1.2, b);
+      g.ellipse(a, b, w * 1.2, w * 0.58, 0, 0, tau);
+    });
+    g.fillStyle = '#0816249d';
+    g.fill();
+    facet('#11192b', (a, b, w) => {
+      g.lineTo(a + w * 0.28, b - w * 0.76);
+      g.lineTo(a + w, b);
+      g.lineTo(a + 6, b + w * 0.14);
+    });
+    facet('#264358', (a, b, w) => {
+      g.lineTo(a + w * 0.16, b - w * 0.76);
+      g.lineTo(a - w * 0.26, b - w * 0.34);
+    });
+    trace((a, b, w) => {
+      g.moveTo(a - w - 3, b);
+      g.quadraticCurveTo(a - 8, b + w * 0.57, a + w, b - 5);
+    });
+    g.strokeStyle = '#8cd5d685';
+    g.lineWidth = 2;
+    g.stroke();
+  }
+}
+// Reef shelves, current streaks and shoals move below the ship.
+export function wreckSea() {
+  const t = state.time;
+  rect(cam.x, cam.y, W, H, keep('sea around the Mercy', deepWater));
+  reef();
   for (let i = Math.floor(cam.x / 124); i <= (cam.x + W) / 124 + 1; i++)
     for (let j = Math.floor(cam.y / 67) - 1; j <= (cam.y + H) / 67 + 1; j++) {
       const s = h(i, j);
@@ -367,9 +406,9 @@ export function deckPaint(hull, i) {
   });
   LIGHTS[i]?.(t);
   plaque(hull.name.toUpperCase(), 0, -184, sun);
-  if (i === 2 && sea.crossing === 'clear') {
+  if (i === 2 && ship.crossing === 'clear') {
     glow(0, 0, 96, foam, 0.68);
-    plaque('E · BELLHAVEN', 0, 62, foam);
+    plaque(withKeys('E · BELLHAVEN'), 0, 62, foam);
   }
   g.restore();
 }

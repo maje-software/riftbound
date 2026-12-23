@@ -109,10 +109,13 @@ export const attunements = {
 };
 export const patternSlots = ['hands', 'legs', 'head', 'chest'];
 export const patternPrice = [18, 32, 95, 220];
-export const victories = (p) =>
-  ['belfry', 'mine', 'warren', 'verdant', 'blood', 'horror', 'matriarch', 'void', 'maw', 'nhal'].filter((id) =>
-    p.bosses?.includes(id),
-  ).length;
+// Every dungeon and world boss. bossFell() (items/gear.js) records one under its id and complains about an id missing here.
+// (The same record also holds other things done once: vows, letters, pennants.)
+export const bossIds = [
+  ...['belfry', 'mine', 'warren', 'verdant', 'blood', 'horror', 'matriarch', 'void', 'maw', 'nhal'],
+  ...['orun', 'orryx', 'hemon', 'greenbell', 'bluebell', 'vaelrath', 'vorrakai', 'beacon', 'briar'],
+];
+export const victories = (p) => bossIds.filter((id) => p.bosses?.includes(id)).length;
 export function patternLock(slot, p, level) {
   const wins = victories(p);
   if (slot === 'legs' && !wins && p.chests < 2 && level < 3) return 'Open 2 chests or reach level 3';

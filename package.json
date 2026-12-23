@@ -7,7 +7,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "smoke": "node tests/smoke.mjs",
-    "relay": "node server/relay.js",
+    "relay": "node server/relay.js --lag",
     "dev:lan": "vite --host",
     "test:world": "node tests/world-determinism.mjs",
     "test:replay": "node tests/replay.mjs",

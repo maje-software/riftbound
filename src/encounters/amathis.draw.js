@@ -1,6 +1,8 @@
 // The Blood God Amathis and its mirrors, animated: beating wings, writhing tendrils, a heart behind the ribs, a crown.
-import { ctx } from '../render/canvas.js';
+import { poly } from '../render/battlePaint.js';
+import { ctx, liveCanvas, onSurface } from '../render/canvas.js';
 import { linear, orb } from '../render/gradients.js';
+import { state } from '../core/state.js';
 
 const ink = '#12030a';
 const BONES = [
@@ -22,18 +24,7 @@ const HEART = [
     [0, '#ffffff'],
     [1, '#ff3a5c00'],
   ];
-function path(pts, fill, edge = ink, width = 2) {
-  ctx.beginPath();
-  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-  ctx.closePath();
-  ctx.fillStyle = fill;
-  ctx.fill();
-  if (edge) {
-    ctx.strokeStyle = edge;
-    ctx.lineWidth = width;
-    ctx.stroke();
-  }
-}
+const path = (points, fill, edge = ink, width = 2) => poly(points, fill, edge, width);
 // One torn wing, its root at (0, 0), spreading to the right; open: 0 folded to 1 spread.
 function wing(t, open, pale) {
   ctx.save();
@@ -262,4 +253,23 @@ export function paintAmathis(t, { pale = false, rage = 0 } = {}) {
     ctx.ellipse(Math.cos(a) * 46, -150 + Math.sin(a) * 10, 3, 4, 0, 0, 6.283);
     ctx.fill();
   }
+}
+// Up to twelve mirrors fly at once, and they look alike. So the pale figure is painted at most three times a frame, each time
+// at another moment of its dance, and every mirror shows one of these.
+const DANCERS = 3,
+  FIGURE = { x: 272, y: 294, w: 544, h: 546, scale: 0.75 }, // its middle on the sheet, the size of the sheet, pixels per unit
+  sheets = [];
+export function stampMirror(n, rage) {
+  const i = n % DANCERS,
+    { x, y, w, h, scale } = FIGURE;
+  const sheet = (sheets[i] ??= { canvas: liveCanvas(Math.ceil(w * scale), Math.ceil(h * scale)), at: -1 });
+  if (sheet.at !== state.time) {
+    sheet.at = state.time;
+    const g = sheet.canvas.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, sheet.canvas.width, sheet.canvas.height);
+    g.setTransform(scale, 0, 0, scale, x * scale, y * scale);
+    onSurface(g, () => paintAmathis(state.time + i * 2.1, { pale: true, rage }));
+  }
+  ctx.drawImage(sheet.canvas, -x, -y, w, h);
 }

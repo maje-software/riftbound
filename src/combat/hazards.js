@@ -5,8 +5,9 @@ import { MAX_STEP } from '../world/elevation.js';
 import { pocketAt } from '../core/constants.js';
 import { burst } from '../core/events.js';
 import { clamp, segmentHitsCircle } from '../core/math.js';
-import { hittablePlayers } from '../core/party.js';
-import { asPlayer, curSlot, enemyShots, player, state } from '../core/state.js';
+import { forEachHittable } from '../core/party.js';
+import { NET } from '../core/session.js';
+import { curSlot, enemyShots, player, state } from '../core/state.js';
 import { hurtPlayer } from '../player/damage.js';
 
 // ---- Hazards: everything that can hit a player -----------------------------------------------------------
@@ -28,12 +29,12 @@ export function spawnHazard(h) {
   // Persistent telegraphs stay on the floor they were cast on. Player shots set their own launch height.
   if (h.z == null && h.vx == null && Number.isFinite(h.x) && Number.isFinite(h.y)) Object.assign(h, groundPoint(h.x, h.y, h));
   h.hid = nextHazardId++;
-  h.born = state.time;
+  h.born = state.time - (h.age || 0); // a negative age: it waits first
   return h;
 }
-// Keep long boss casts on the shared game clock even when a guest renders fewer frames.
-// Never rewind an impact or advance knockback a second time after a clock correction.
-export function advanceMark(h, dt, guest) {
+// Every warning and blow of a fight ages through here. It keeps them on the shared game clock even when a guest renders fewer
+// frames, and never rewinds an impact or advances a knockback a second time after a clock correction.
+export function advanceMark(h, dt, guest = NET.role === 'guest') {
   const before = h.age;
   if (!guest || !Number.isFinite(h.born)) {
     h.age += dt;
@@ -60,7 +61,8 @@ export function groundWave(origin, target) {
 // Host chooses the pitch once. Spread attacks sample along each ray at the target's distance.
 // Vectors are normalised in 3D so an uphill bolt travels the same total distance as a flat one.
 export function enemyShot(h, source, target) {
-  if (!source.boss && !source.dungeonBoss && ['archer', 'skeletonArcher', 'demonArcher'].includes(source.kind)) h.chipsWood = true;
+  if (!source.boss && !source.dungeonBoss && ['archer', 'skeletonArcher', 'demonArcher'].includes(source.kind))
+    h.chipsWood = true;
   h.label ||= source.name || source.type || source.kind;
   h.z = heightOf(source);
   if (source.surfaceId) h.surfaceId = source.surfaceId;
@@ -85,19 +87,18 @@ function contact(p, ox, oy, oz) {
   const t = clamp(((player.x - ox) * dx + (player.y - oy) * dy) / (dx * dx + dy * dy || 1), 0, 1);
   return Math.abs(oz + (p.z - oz) * t - heightOf(player)) <= 26 + p.r;
 }
-// The shot being tried against each player in turn, and where it was at the start of the tick.
+// The shot being tried against each player in turn until it hits one, and where it was at the start of the tick.
 let shot = null,
   fromX = 0,
   fromY = 0,
   fromZ = 0;
 function strike() {
-  if (player.inv > 0 || !contact(shot, fromX, fromY, fromZ)) return;
+  if (shot.life <= 0 || player.inv > 0 || !contact(shot, fromX, fromY, fromZ)) return;
   shot.life = 0;
-  hurtPlayer((shot.damage || 14) + (shot.share || 0) * player.max, 0.6, 7, shot.label || (shot.blood ? 'Crimson bolt' : shot.horror ? 'Horror' : 'Hostile bolt'), false);
+  const label = shot.label || (shot.blood ? 'Crimson bolt' : shot.horror ? 'Horror' : 'Hostile bolt');
+  hurtPlayer((shot.damage || 14) + (shot.share || 0) * player.max, 0.6, 7, label, false);
 }
 export function tickEnemyShots(dt) {
-  if (!enemyShots.length) return;
-  const targets = hittablePlayers();
   for (const p of enemyShots) {
     const ox = p.x,
       oy = p.y,
@@ -122,10 +123,7 @@ export function tickEnemyShots(dt) {
     fromX = ox;
     fromY = oy;
     fromZ = oz;
-    for (const s of targets) {
-      if (p.life <= 0) break;
-      if (!s.sim.dead) asPlayer(s, strike); // an earlier shot of this tick may have killed them
-    }
+    forEachHittable(strike);
   }
   for (let i = enemyShots.length - 1; i >= 0; i--) if (enemyShots[i].life <= 0) enemyShots.splice(i, 1);
 }

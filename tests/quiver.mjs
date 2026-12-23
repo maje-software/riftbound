@@ -1,7 +1,6 @@
 // Ranger forge permissions, ranged rigs, ammo, legendary arts and dual accessory saves.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 const b = await puppeteer.launch({ headless: true, defaultViewport: { width: 1366, height: 768 } });
 try {
   const page = await b.newPage(),
@@ -20,8 +19,7 @@ try {
     const { frontAction } = await import('/src/items/forge.js');
     const { weapons, weaponBase, useArt, weaponArt } = await import('/src/player/armory.js');
     const { grantCurrency } = await import('/src/items/loot.js');
-    const { heroData } = await import('/src/save/hero.js');
-    const { decodeCampaign } = await import('/src/save/archive.js');
+    const { heroData, readHero } = await import('/src/save/hero.js');
     const { waypoints, atForge } = await import('/src/world/waypoints.js');
     const { ranged, wears } = await import('/src/items/loadout.js');
     const { spellbook } = await import('/src/ui/spellbook.js');
@@ -90,7 +88,7 @@ try {
           const fired = projectiles.slice(before);
           check(fired.length === n && fired.every((s) => (s.ammo || 'arrow') === ammo), 'Legendary ' + id + ' ' + fired.length);
           D.render();
-          result.push([id, gear.mainhand.name, weaponArt()[0]]);
+          result.push([id, gear.mainhand.name, weaponArt().name]);
         }
       }
     }
@@ -113,20 +111,20 @@ try {
         gear[slot].effect === 'test1' && gear[slot + '2'].effect === 'test3' && player.max === base + 20,
         'Alternative ' + slot,
       );
-      const restored = decodeCampaign(JSON.stringify(heroData()));
+      const restored = readHero(JSON.stringify(heroData()));
       check(restored?.gear[slot + '2'].effect === 'test3', 'Save ' + slot);
       removeAccessory(slot + '2');
       check(bag.at(-1).equipSlot === slot && player.max === base + 5, 'Removal ' + slot);
     }
     const save = JSON.parse(JSON.stringify(heroData()));
     save.gear.mainhand = { ...axe, gem: 'ruby', enchant: 2 };
-    const old = decodeCampaign(JSON.stringify(save));
+    const old = readHero(JSON.stringify(save));
     check(
       ranged(old?.gear.mainhand.weapon) && old.bag.some((it) => it.weapon === 'axe' && it.gem === 'ruby' && it.enchant === 2),
       'Legacy gear lost',
     );
     save.bag = [];
-    check(decodeCampaign(JSON.stringify(save))?.gear.mainhand.weapon === 'bow', 'No fallback');
+    check(readHero(JSON.stringify(save))?.gear.mainhand.weapon === 'bow', 'No fallback');
     return result;
   });
   assert.deepEqual(errors, []);

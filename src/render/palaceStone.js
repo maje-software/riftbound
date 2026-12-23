@@ -79,7 +79,7 @@ function marbleInlay(b, p, x, y, w, h) {
   g.restore();
 }
 function promenade(b, p, w, h) {
-  const { g, rect, band, bar, line, facet, star, light, shape } = b;
+  const { g, rect, band, bar, line, facet, star, shape } = b;
   const r = p.sun ? 104 : 133;
   g.save();
   rect('#2715258c', -r - 7, -h, 2 * r + 14, 2 * h);

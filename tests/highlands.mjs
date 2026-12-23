@@ -1,10 +1,9 @@
 // Exercise the real view and pointer projection in every renderer, including the standalone dungeon scene.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base, startCampaign, takePicture, wantsPictures } from './browser.mjs';
 const b = await puppeteer.launch({
   headless: true,
-  fullGround: !!process.env.SUMMIT_SHOTS,
+  fullGround: wantsPictures,
   defaultViewport: { width: 1366, height: 768 },
 });
 try {
@@ -88,11 +87,11 @@ try {
       x,
       y,
       name,
-      !!process.env.SUMMIT_SHOTS,
+      wantsPictures,
     );
-    if (process.env.SUMMIT_SHOTS) {
+    if (wantsPictures) {
       console.log(name, x, y, JSON.stringify(a).slice(0, 195));
-      await page.screenshot({ path: '/tmp/summit-' + name + '.jpg', quality: 94 });
+      await takePicture(page, 'summit-' + name);
     }
     assert.equal(a.z, a.ground, name);
     assert.ok(a.offset < 0.06, name + ' picking error ' + a.offset);

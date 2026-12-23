@@ -1,22 +1,21 @@
 // The Ancient One: the Matriarch's death scene and the last phase, a spectral polar bear fought at a distance.
-import {ledgeRisk} from '../player/precipice.js';
+import { ledgeRisk } from '../player/precipice.js';
 import { canReach, spaceDistance } from '../combat/altitude.js';
-import { adjustDen, openDen, denFactor, firstSide, gapLine } from './den.js';
-export const RIME_HALF = 0.24;
-export const rimeRadius = (h) => 54 + (h.age - h.wait) * 275;
-import { groundWave, hitOnce, spawnHazard } from '../combat/hazards.js';
+import { act, adjustDen, bulk, denFactor, deserted, firstSide, gapLine, keepInArena, openDen, walk } from './den.js';
+import { advanceMark, groundWave, hitOnce, spawnHazard } from '../combat/hazards.js';
 import { BOSS_DAMAGE, MATRIARCH_DEN, PLAYER_WALK_SPEED } from '../core/constants.js';
-import { burst, gameSfx, shakeAtLeast, toast } from '../core/events.js';
-import { alivePlayers, forEachHittable, nearestAlive, participants } from '../core/party.js';
+import { announce, burst, gameSfx, quake, toast } from '../core/events.js';
+import { count } from '../core/math.js';
+import { alivePlayers, around, forEachHittable, nearestAlive, participants } from '../core/party.js';
 import { simRng } from '../core/seed.js';
 import { asPlayer, player, slotById, state } from '../core/state.js';
-import { act, keepInArena, matriarchLeaves, walk } from './matriarch.js';
+import { matriarchLeaves } from './matriarch.js';
 import { ahead, watchPlayers } from './predict.js';
 import { encounterActive, fightBusyToast } from './rules.js';
 import { bossRelic } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { hurtPlayer } from '../player/damage.js';
-import { gainXp, progress } from '../player/progress.js';
+import { killXp, progress } from '../player/progress.js';
 import { moveEntity } from '../world/collision.js';
 import { enemies } from '../world/map.js';
 
@@ -31,9 +30,12 @@ export const SHARD_SPEED = 640,
   PHANTOM = { speed: 950, half: 34, warn: 1.5 },
   CHAIN = { catches: 125, breaks: 290, lasts: 5, slowTo: 0.5 },
   HOWL = { near: 195, reach: 245, wait: 0.72 },
-  FREEZE = { wait: 4.4, safe: 55 };
+  // Frozen Time: warning, radius of a safe place, and how far it reaches: the hit, the ice and the safe places agree on it.
+  FREEZE = { wait: 4.4, safe: 55, reach: MATRIARCH_DEN.r + 45 };
+export const RIME_HALF = 0.24;
+export const rimeRadius = (h) => 54 + (h.age - h.wait) * 275;
 // quiet > farewell (the scene) > fighting > quiet. Losing: waiting (challenge it again), then quiet.
-export const ancient = { state: 'quiet', t: 0, left: 0, outside: 0, body: null, cubs: [], hazards: [] };
+export const ancient = { state: 'quiet', t: 0, left: 0, body: null, cubs: [], hazards: [] };
 const spirit = () => enemies.find((e) => e.kind === 'ancientOne' && e.hp > 0);
 
 // `mother` just lost her last health; `cubs` still live. Cubs that died come back as spirits to say goodbye.
@@ -47,14 +49,13 @@ export function beginFarewell(mother, cubs) {
   Object.assign(ancient, {
     state: 'farewell',
     t: 0,
-    outside: 0,
     body: { x: mother.x, y: mother.y, face: mother.face },
     cubs: all,
   });
   ancient.hazards.length = 0;
-  shakeAtLeast(30);
+  quake(30);
   gameSfx('bearRoar');
-  toast('THE ARMORED MATRIARCH FALLS');
+  announce('THE ARMORED MATRIARCH FALLS');
 }
 function updateFarewell(dt) {
   const m = ancient,
@@ -63,7 +64,7 @@ function updateFarewell(dt) {
   m.t += dt;
   if (passed(0.9)) gameSfx('bearMourn');
   if (passed(SCENE.roar + 0.5)) {
-    shakeAtLeast(26);
+    quake(26);
     gameSfx('slam');
     burst(m.body.x, m.body.y, '#f4fbff', 34);
   }
@@ -74,9 +75,9 @@ function updateFarewell(dt) {
       c.face = c.crying ? Math.atan2(m.body.y - c.y, m.body.x - c.x) : Math.atan2(spot.y - c.y, spot.x - c.x);
     });
   if (passed(4.2) || passed(5.8) || passed(7.2)) gameSfx('cubCry');
-  if (passed(SCENE.glow)) toast('SOMETHING OLD STIRS INSIDE HER');
+  if (passed(SCENE.glow)) announce('SOMETHING OLD STIRS INSIDE HER');
   if (passed(SCENE.rise)) {
-    shakeAtLeast(18);
+    quake(18);
     gameSfx('spiritRise');
   }
   if (m.t >= SCENE.end) awaken();
@@ -92,7 +93,6 @@ function awaken(retry = false) {
     hp = Math.round(HEALTH * (retry ? openDen() : denFactor()));
   ancient.state = 'fighting';
   ancient.t = SCENE.end;
-  ancient.outside = 0;
   const e = {
     ...{ kind: 'ancientOne', ancientMob: true, x: body.x, y: body.y, hp, max: hp, r: 56, hit: 0, slow: 0, anim: 0 },
     ...{ face: body.face, takes: [1, 1.2, 1.35][ancient.cubs.filter((c) => c.ghost).length], act: 'walk', actT: 0 },
@@ -100,9 +100,9 @@ function awaken(retry = false) {
   };
   keepInArena(e, 130);
   enemies.push(e);
-  shakeAtLeast(28);
+  quake(28);
   gameSfx('spiritRoar');
-  toast('THE ANCIENT ONE · KEEP YOUR DISTANCE');
+  announce('THE ANCIENT ONE · KEEP YOUR DISTANCE');
 }
 
 // ---- Hazards: every player's own browser checks these ----------------------------------------------------
@@ -118,7 +118,7 @@ function hit(h, label, inv = 0.65) {
       ? groundWave(h, player)
       : canReach(h, player, h.kind === 'shard' ? 'shot' : 'area'));
   if (!reaches || !hitOnce(h)) return false;
-  hurtPlayer(h.dmg * Math.max(1, player.max / 150), inv, 12, label, true, 'atLeast');
+  hurtPlayer(h.dmg * bulk(), inv, 12, label, true, 'atLeast');
   return true;
 }
 // Makes the current player walk slower for a moment (player/movement.js).
@@ -133,17 +133,17 @@ export const runAlong = (h, t) => ({
 const SOUNDS = { rime: 'frost', shard: 'iceSpike', freeze: 'deepFreeze', phantom: 'dash', chain: 'chain', howl: 'spiritRoar' };
 // How long each lasts after it strikes; a phantom runs its own length.
 const LASTS = { rime: 4.5, shard: 2.4, freeze: 1.1, howl: 0.5, chain: CHAIN.lasts + 0.6 };
-export function tickAncientHazards(dt) {
+function tickAncientHazards(dt) {
   const list = ancient.hazards;
   for (let i = list.length - 1; i >= 0; i--) {
     const h = list[i],
       waiting = h.age < h.wait;
-    h.age += dt;
+    advanceMark(h, dt);
     const t = h.age - h.wait;
     if (t < 0) continue;
     if (waiting) {
       gameSfx(SOUNDS[h.kind]);
-      if (h.kind === 'freeze' || h.kind === 'howl') shakeAtLeast(16);
+      if (h.kind === 'freeze' || h.kind === 'howl') quake(16);
     }
     let over = t > (h.kind === 'phantom' ? (h.len || 0) / PHANTOM.speed + 0.35 : LASTS[h.kind]);
     if (h.kind === 'chain') over ||= tickChain(h, t, waiting);
@@ -151,7 +151,7 @@ export function tickAncientHazards(dt) {
       forEachHittable(() => {
         const d = Math.hypot(player.x - h.x, player.y - h.y);
         if (h.kind === 'freeze') {
-          if (!waiting || Math.hypot(player.x - den.x, player.y - den.y) > den.r + 200) return;
+          if (!waiting || Math.hypot(player.x - den.x, player.y - den.y) > FREEZE.reach) return;
           if (h.safe.some((s) => Math.hypot(player.x - s.x, player.y - s.y) < s.r + player.r * 0.5)) return;
           if (hit(h, 'FROZEN SOLID')) slowPlayer(0.3, 1.4);
           return;
@@ -184,7 +184,7 @@ export function tickAncientHazards(dt) {
 // Pushed in small steps, so nobody ends up behind a wall.
 function moveEntityBy(dx, dy, distance) {
   for (let i = 0; i < 10; i++) {
-    if(ledgeRisk(0,dx,dy,true))break;
+    if (ledgeRisk(0, dx, dy, true)) break;
     moveEntity(player, (dx * distance) / 10, (dy * distance) / 10);
   }
 }
@@ -212,7 +212,7 @@ function addHazard(kind, x, y, wait, extra) {
 }
 
 // ---- The fight -------------------------------------------------------------------------------------------
-export function updateAncient(dt) {
+function updateAncient(dt) {
   const m = ancient;
   if (m.state === 'waiting' && (m.left -= dt) <= 0) {
     m.state = 'quiet';
@@ -228,14 +228,12 @@ export function updateAncient(dt) {
     // The living cubs flee into the cave.
     for (const c of m.cubs) if (!c.ghost && !c.gone) c.gone = walk(c, den.x, den.y - den.r - 10, 230, dt);
   }
-  const someone = alivePlayers().some((s) => Math.hypot(s.avatar.x - den.x, s.avatar.y - den.y) < den.r + 260);
-  m.outside = someone ? 0 : m.outside + dt;
-  if (m.outside > 3) {
+  if (deserted(dt)) {
     resetAncient();
-    toast('THE ANCIENT ONE WAITS BESIDE HER BODY');
+    announce('THE ANCIENT ONE WAITS BESIDE HER BODY');
   }
 }
-export function resetAncient() {
+function resetAncient() {
   for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].ancientMob) enemies.splice(i, 1);
   ancient.hazards.length = 0;
   if (ancient.state !== 'farewell' && ancient.state !== 'fighting') return;
@@ -256,7 +254,7 @@ function ancientKill(e) {
   for (const winner of winners)
     asPlayer(winner, () => {
       bossRelic('matriarch', e);
-      gainXp(75);
+      killXp(e, 75);
       grantCurrency('coin', 45);
       grantCurrency('frostCrystal', 16);
       const first = !progress().skyborne;
@@ -265,18 +263,16 @@ function ancientKill(e) {
       toast(first ? 'BREATH OF THE ANCIENT ONE · WINGS UNLOCKED · SEE FLIGHT CONTROLS' : 'THE ANCIENT ONE RESTS');
     });
   burst(e.x, e.y, '#8fd8ff', 60);
-  shakeAtLeast(26);
+  quake(26);
   gameSfx('victory');
 }
-export function updateAncientMob(e, dt) {
+function updateAncientMob(e, dt) {
   const ai = e.ai,
     target = nearestAlive(e).avatar,
     d = Math.hypot(target.x - e.x, target.y - e.y),
     angle = Math.atan2(target.y - e.y, target.x - e.x),
     weak = e.hp < e.max * 0.45,
     tempo = weak ? 1.25 : 1;
-  e.hit = Math.max(0, e.hit - dt);
-  e.slow = Math.max(0, e.slow - dt);
   e.actT += dt;
   for (const k of ['shards', 'chains', 'freeze', 'phantoms', 'howl', 'rime']) ai[k] -= dt * tempo;
   // The proximity check also runs during long casts. Leave an already announced ice pattern intact.
@@ -319,7 +315,7 @@ export function updateAncientMob(e, dt) {
     ai.phantoms = Math.max(ai.phantoms, 6);
     act(e, 'call', 3.4);
     gameSfx('warning');
-    toast('RIME TIDE · STRAFE THROUGH THE GREEN GAPS');
+    announce('RIME TIDE · STRAFE THROUGH THE GREEN GAPS');
     return;
   }
   if (ai.shards <= 0) iceShards(e, target, tempo);
@@ -364,7 +360,7 @@ function frozenTime(e, weak) {
   };
   for (const s of alivePlayers()) {
     const p = s.avatar;
-    if (Math.hypot(p.x - den.x, p.y - den.y) > den.r + 45) continue;
+    if (Math.hypot(p.x - den.x, p.y - den.y) > FREEZE.reach) continue;
     if (safe.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < REACHABLE)) continue;
     if (place(p, 170, REACHABLE)) continue;
     // A player pinned between spirit and rim needs a pocket reachable even while chained.
@@ -379,7 +375,7 @@ function frozenTime(e, weak) {
     }
   }
   while (safe.length < 2 && place(den, 0, den.r - 100));
-  // Somebody in a corner with no room nearby: the point of the ice closest to them that is clear.
+  // No room anywhere: one place on the side of the centre away from the spirit.
   if (!safe.length) safe.push({ x: den.x + (den.x > e.x ? 1 : -1) * 400, y: den.y, r: FREEZE.safe });
   e.ai.freeze = 17;
   addHazard('freeze', den.x, den.y, FREEZE.wait, { safe });
@@ -389,7 +385,7 @@ function frozenTime(e, weak) {
   }
   act(e, 'freeze', FREEZE.wait);
   gameSfx('timeStops');
-  toast('FROZEN TIME · REACH THE LIGHT');
+  announce('FROZEN TIME · REACH THE LIGHT');
 }
 // Two spirits, one path each, crossing near a player and never touching a safe zone. On the way each throws two ice
 // shards at random places.
@@ -443,6 +439,7 @@ function fromPath(p, o) {
 export const ancientFight = {
   id: 'ancient',
   busy: () => ancient.state === 'farewell' || ancient.state === 'fighting',
+  joins: around(() => den),
   reset: resetAncient,
   update: updateAncient,
   owns: (e) => !!e.ancientMob,
@@ -465,7 +462,7 @@ export const ancientFight = {
     return e
       ? {
           title: 'THE ANCIENT ONE',
-          status: `${e.hp < e.max * 0.45 ? 'THE LAST WINTER' : 'SPIRIT OF THE FIRST BEAR'} · ${Math.ceil(e.hp).toLocaleString()} / ${e.max.toLocaleString()} HP · TAKES ${Math.round(e.takes * 100)}%${ancient.hazards.some((h) => h.kind === 'howl' && h.age < h.wait) ? ' · MOVE OUT' : ''}`,
+          status: `${e.hp < e.max * 0.45 ? 'THE LAST WINTER' : 'SPIRIT OF THE FIRST BEAR'} · ${count(e.hp)} / ${count(e.max)} HP · TAKES ${Math.round(e.takes * 100)}%${ancient.hazards.some((h) => h.kind === 'howl' && h.age < h.wait) ? ' · MOVE OUT' : ''}`,
           share: e.hp / e.max,
           spirit: true,
         }

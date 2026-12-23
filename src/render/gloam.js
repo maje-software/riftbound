@@ -1,15 +1,15 @@
 // The Gloamspine: angular basalt, pools of ultraviolet light and two lantern roads, painted from the collision traces.
-import { ridge, ridgeCount } from './strata.js';
 import { spines, passes } from '../world/gloam.js';
 import { groundRanges, cloudRanges } from './ranges.js';
 import { arch } from '../world/umbrage.js';
-import { ctx, cam, W, H, stillCanvas } from './canvas.js';
+import { ctx, cam, W, H } from './canvas.js';
 import { SKY } from '../core/constants.js';
 import { state } from '../core/state.js';
 import { glow, plaque } from './landscape.js';
+import { liftOf } from './depth.js';
+import { crag } from './crags.js';
 const ink = '#110f26',
-  gold = '#ffca6e',
-  tiles = [];
+  gold = '#ffca6e';
 function shape(g, c, ...pts) {
   g.beginPath();
   for (let i = 0; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
@@ -30,249 +30,9 @@ function lake(g, c, x, y, w, h) {
   g.fillStyle = c;
   g.fill();
 }
-// Eighteen painted spires and nine eroded rock forms. Keep the top edge well inside the sprite even on the longest spear.
-function tile(n) {
-  const canvas = stillCanvas(396, 600);
-  const g = canvas.getContext('2d');
-  g.translate(198, 438);
-  g.scale(1.18, 1.18);
-  const p = (c, ...q) => shape(g, c, ...q),
-    l = (c, w, ...q) => line(g, c, w, ...q);
-  let i = 0;
-  const rand = () => 0.5 + 0.5 * Math.sin(++i * 2.355 + n * 23.957);
-  const [dark, mid, lit, light, fire] = [
-    ['#241c3d', '#49345e', '#765281', '#bc89b7', '#d263ee'],
-    ['#1b1b3b', '#392d57', '#5e5290', '#9d98cc', '#ab80fa'],
-    ['#242241', '#43416c', '#79699d', '#dab1dd', '#ea75cf'],
-  ][n % 3];
-  const mist = g.createRadialGradient(0, 0, 12, 0, 0, 163);
-  mist.addColorStop(0, '#0d0b1df0');
-  mist.addColorStop(0.63, '#110a22dc');
-  mist.addColorStop(1, '#190a2400');
-  g.save();
-  g.scale(1, 0.81);
-  lake(g, mist, 0, 0, 164, 164);
-  g.restore();
-  g.lineJoin = 'round';
-  g.lineCap = 'round';
-  p(ink, -139, 3, -110, -75, -20, -134, 99, -81, 133, 10, 107, 47, 34, 79, -67, 75, -118, 48);
-  function stone(x, y, w, h, top, slope, vein) {
-    g.save();
-    g.translate(x, y);
-    g.scale(w / 100, h / 180);
-    const d = top,
-      t = -184 + rand() * 10,
-      s = slope;
-    p(
-      ink,
-      -106,
-      -13,
-      -83,
-      -91,
-      -66,
-      -102,
-      s - d,
-      t + 15,
-      s + d * 0.6,
-      t,
-      s + d + 12,
-      t + 11,
-      73,
-      -81,
-      79,
-      -75,
-      110,
-      -15,
-      62,
-      16,
-      15,
-      32,
-      -61,
-      16,
-    );
-    p(
-      dark,
-      -98,
-      -12,
-      -79,
-      -88,
-      -62,
-      -99,
-      s - d + 3,
-      t + 19,
-      s + d * 0.6 - 2,
-      t + 5,
-      s + d + 8,
-      t + 15,
-      68,
-      -77,
-      77,
-      -71,
-      100,
-      -17,
-      62,
-      12,
-      16,
-      26,
-      -60,
-      11,
-    );
-    p(
-      mid,
-      -98,
-      -12,
-      -77,
-      -86,
-      -62,
-      -98,
-      s - d + 3,
-      t + 19,
-      s + d * 0.6 - 2,
-      t + 5,
-      s - 6,
-      -116,
-      5,
-      -87,
-      -8,
-      -56,
-      -9,
-      15,
-      -61,
-      11,
-    );
-    p(
-      lit,
-      -98,
-      -12,
-      -78,
-      -86,
-      -62,
-      -98,
-      s - d + 3,
-      t + 19,
-      s + d * 0.6 - 2,
-      t + 5,
-      s - 20,
-      -118,
-      -26,
-      -68,
-      -41,
-      -44,
-      -53,
-      -6,
-      -53,
-      -62,
-      -64,
-      -31,
-      -73,
-      -37,
-    );
-    p(light, s - d + 2, t + 19, s + d * 0.6 - 2, t + 5, s + d + 8, t + 15, s + 1, t + 21, s - 17, -132, s - 21, -151, -57, -100);
-    p(ink, s + 10, -94, s + 22, -141, 39, -96, 32, -92, 56, -36, 78, -17, 46, -23, 23, -73);
-    p(mid, s + 25, -132, 54, -84, 49, -75, 66, -43, 37, -81);
-    p(light, -94, -15, -78, -86, -62, -98, -75, -71);
-    p(dark, -57, -12, -41, -37, -29, -68, -20, -74, -29, -19, -1, -2, -34, 8);
-    if (vein) {
-      const side = rand() * 15;
-      l('#5b1b73', 9, s - 5, -145, side, -94, -5, -77, 13, -43, 18, -5);
-      l(fire, 3, s - 5, -145, side, -94, -5, -77, 13, -43, 18, -5);
-      l('#ffdefd', 1.2, side, -94, -5, -77, 12, -45);
-      l(fire, 1.9, 9, -57, 29, -63, 39, -48);
-    }
-    g.restore();
-  }
-  const tall = 190 + rand() * 109;
-  if (n >= 18) {
-    g.save();
-    g.scale(1.05, 1.46);
-    ridge(g, n - 18, [ink, dark, mid, lit, light, fire, '#ffe1ff'], 'gloam', rand, {
-      fill: p,
-      trail: l,
-      oval: (c, x, y, w, h) => lake(g, c, x, y, w, h),
-    });
-    g.restore();
-  } else
-    switch (n % 5) {
-      case 0:
-        stone(-33, 2, 86, tall, 5, -12, true);
-        stone(62, 8, 63, 176, 25, 12, false);
-        break;
-      case 1:
-        stone(46, -21, 68, 220, 22, 10, false);
-        stone(-30, -4, 89, 174, 50, 6, true);
-        break;
-      case 2:
-        stone(-42, -17, 68, 148, 31, -17, false);
-        stone(18, 0, 76, tall, 17, -8, true);
-        break;
-      case 3:
-        stone(5, -4, 108, tall * 0.74, 47, -14, false);
-        break;
-      default:
-        for (const j of [-1, 1, 0]) stone(j * 60, -6, 52, 200 + (j ? rand() * 54 : 99), 10, j * 22, !j);
-    }
-  for (let k = 0; k < 8; k++) {
-    const x = k * 30 - 105,
-      y = 61 - 0.0033 * x * x + rand() * 8;
-    stone(x, y, 25 + rand() * 14, 42 + rand() * 72, 12 + rand() * 31, rand() * 38 - 19, k === 5 && n % 2);
-  }
-  // A shelf of talus, black spruce and lavender crystal at the snow line.
-  for (let k = 0; k < 29; k++) {
-    const a = k * 0.099 + 0.18,
-      x = Math.cos(a) * 128,
-      y = 81 * Math.sin(a) + rand() * 11,
-      w = 4 + rand() * 12;
-    lake(g, '#130a23a8', x, y, w * 1.48, w * 0.49);
-    p(dark, x - w, y, x - w * 0.4, y - w, x + w * 0.7, y - w * 0.9, x + w, y + 1, x, y + w * 0.2);
-    p(mid, x - w, y, x - w * 0.4, y - w, x + w * 0.7, y - w * 0.9, x, y - w * 0.32);
-    p(lit, x - w + 1, y, x - w * 0.4, y - w, x + w * 0.5, y - w * 0.9, x - w * 0.5, y - w * 0.55);
-  }
-  for (let j = 0; j < 5; j++) {
-    const x = (n % 2 ? 1 : -1) * (53 + j * 18),
-      y = 72 - j * 11 + rand() * 16;
-    g.save();
-    g.translate(x, y);
-    const h = 18 + rand() * 41;
-    if (n % 3 === 0) {
-      p(ink, -9, 0, -5, -h * 0.87, 5, -h, 11, -h * 0.21, 0, 5);
-      p(fire, -6, -3, -4, -h * 0.79, 4, -h * 0.92, 1, -5);
-      p('#ffe3ff', -4, -h * 0.79, 4, -h * 0.92, -3, -h * 0.5);
-    } else {
-      g.scale(h / 65, h / 65);
-      l(ink, 6, 0, -1, 0, -37);
-      for (let u = 0; u < 3; u++) {
-        const w = 16 - u * 3,
-          v = -7 - u * 16;
-        p(ink, -w, v, 0, v - 34, w, v, 7, v - 4, 0, v + 3, -8, v - 4);
-        p(mid, -w + 3, v - 4, 0, v - 34, -2, v - 10);
-      }
-    }
-    g.restore();
-  }
-  return canvas;
-}
 // Bodies, map glyphs and flight warnings share the same footprint.
 function vista(x, y) {
   return x > cam.x - 290 && x < cam.x + W + 290 && y > cam.y - 220 && y < cam.y + H + 730;
-}
-const variant = (p) => Math.floor(p.seed * (18 + ridgeCount));
-function peak(g, p, y, t, air) {
-  const n = variant(p),
-    s = p.r / 116;
-  tiles[n] ??= tile(n);
-  g.drawImage(tiles[n], p.x - 168 * s, y - 371 * s, 336 * s, 508 * s);
-  if (Math.sin(p.x * 0.867 + p.y * 0.3) < 0.81) return;
-  const u = p.x - 51 * s,
-    v = y - (236 + 70 * p.seed) * s + 6 * Math.sin(t * 1.83 + p.x);
-  const c = air ? '#80eeff' : '#c965f4';
-  glow(u, v, 46, c, 0.56 + 0.24 * Math.cos(t * 2 + p.y));
-  shape(g, ink, u - 12, v - 2, u + 5, v - 33, u + 12, v, u - 5, v + 24);
-  shape(g, c, u - 9, v - 1, u + 4, v - 26, u + 9, v, u - 5, v + 19);
-  shape(g, '#ffe8fe', u - 9, v - 1, u + 4, v - 26, u - 2, v + 4);
-  for (let k = 0; k < 3; k++) {
-    const a = k * 2.09 + t * 1.05;
-    lake(g, '#ffe3ff', u + Math.cos(a) * 19, v + 5 * Math.sin(a), 1.7, 1.7);
-  }
 }
 function markers(g, q, t) {
   // Tattered pennants are mounted off both verges, clear of mounts on the road.
@@ -312,13 +72,13 @@ function markers(g, q, t) {
   }
   plaque(q.name.toUpperCase(), q.x, q.y - 118, gold);
 }
-const rock = (p) => peak(ctx, p, p.y, state.time, false);
+const rock = (p) => crag('gloam', p.x, p.y, p.r);
 const pennants = (q) => markers(ctx, q, state.time);
 // Ground scenery stands square on its local elevation. Only the sky version uses the storm layer.
 export function groundSpine(add) {
   if (cam.x + W < 21600 || cam.x > 38200 || cam.y + H < 1500 || cam.y > 34000) return;
   groundRanges(add, spines, rock);
-  for (const q of passes) if (vista(q.x, q.y)) add(q.y, pennants, q);
+  for (const q of passes) if (vista(q.x, q.y)) add(q.y, pennants, q, liftOf(q));
 }
 // The crests that stand out of the clouds.
 export function drawGloam() {
@@ -327,7 +87,7 @@ export function drawGloam() {
   const t = state.time;
   ctx.save();
   ctx.lineJoin = 'round';
-  cloudRanges(spines, z, (p) => peak(ctx, p, p.y + z, t, true));
+  cloudRanges(spines, z, (p) => crag('gloam', p.x, p.y + z, p.r));
   // A moving band of stormlight remains visible on the other side of a cloud transition.
   for (const arm of spines)
     for (let i = 1; i < arm.length; i++) {

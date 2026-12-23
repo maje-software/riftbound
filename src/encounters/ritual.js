@@ -1,20 +1,24 @@
 // N'Zhaloth, the God Beneath: kill counter, summon, phases, rewards.
 import { canReach, spaceDistance } from '../combat/altitude.js';
-import { enemyShot, spawnHazard } from '../combat/hazards.js';
+import { advanceMark, enemyShot, spawnHazard } from '../combat/hazards.js';
 import { BOSS_DAMAGE, BOSS_SHOT_SPEED, whiteBorder, world } from '../core/constants.js';
-import { burst, gameSfx, setShake, shakeAtLeast, toast } from '../core/events.js';
+import { announce, burst, fightSfx, gameSfx, quake, toast } from '../core/events.js';
 import { clamp } from '../core/math.js';
-import { alivePlayers, asNearest, forEachHittable, forEachParticipant, nearestAlive, partyScale } from '../core/party.js';
+import { alivePlayers, around, asNearest, forEachHittable } from '../core/party.js';
+import { forEachParticipant, nearestAlive, partyScale } from '../core/party.js';
 import { asPlayer, curSlot, enemyShots, pickups, player, state } from '../core/state.js';
 import { dungeon } from './dungeon.js';
-import { encounterActive } from './rules.js';
+import { encounterActive, fightBusyToast } from './rules.js';
 import { bossRelic } from '../items/gear.js';
-import { hurtPlayer } from '../player/damage.js';
+import { hurtPlayer, protect } from '../player/damage.js';
+import { receiveHealing } from '../player/healing.js';
 import { killXp } from '../player/progress.js';
 import { enemies, sealSite } from '../world/map.js';
 
 // One-time optional world boss.
-export const nearSeal = (a = player, r = 620) => Math.hypot(a.x - sealSite.x, a.y - sealSite.y) < r;
+export const RITE_REACH = 620; // the violet ring around the seal: outside it the rite pauses
+export const nearSeal = (a = player, r = RITE_REACH) => Math.hypot(a.x - sealSite.x, a.y - sealSite.y) < r;
+const FIRST_WAVE = 1.4; // seconds until the first hounds come
 export const PAUSES = [0, 2.8, 2.25, 1.8]; // seconds between attacks, by phase (its pose reads them too: render/abyssal.js)
 export const ritual = {
   awake: false,
@@ -41,11 +45,11 @@ export function recordMonkeyKill(increment = true) {
   ritual.x = clamp(player.x + Math.cos(a) * 180, 90, world.w - 90);
   ritual.y = clamp(player.y + Math.sin(a) * 180, 90, world.h - 90);
   forEachParticipant(ritual, () => {
-    player.inv = Math.max(player.inv, 4.6);
+    protect(4.6); // longer than the summoning
     player.energy = 100;
-    player.hp = Math.min(player.max, player.hp + 35);
+    receiveHealing(35);
   });
-  toast('TEN SOULS · THE GOD BENEATH AWAKENS');
+  announce('TEN SOULS · THE GOD BENEATH AWAKENS');
   gameSfx('summon');
 }
 function updateRitual(dt) {
@@ -54,8 +58,7 @@ function updateRitual(dt) {
   if (ritual.state === 'summoning') {
     const before = ritual.age;
     ritual.age += dt;
-    player.inv = Math.max(player.inv, 0.25);
-    shakeAtLeast(8 + ritual.age * 7);
+    quake(8 + ritual.age * 7);
     if (before < 2.3 && ritual.age >= 2.3) {
       ritual.flash = 0.75;
       gameSfx('summonRise');
@@ -80,26 +83,24 @@ function updateRitual(dt) {
       ritual.state = 'fighting';
       enemies.push(e);
       ritual.flash = 0.95;
-      setShake(35);
-      player.inv = Math.max(player.inv, 1.2);
+      quake(35);
+      forEachParticipant(ritual, () => protect(1.2));
       burst(e.x, e.y, '#e758c9', 32);
-      toast('N’ZHALOTH · THE GOD BENEATH');
+      announce('N’ZHALOTH · THE GOD BENEATH');
       gameSfx('roar');
     }
   }
   tickRitualMarks(dt);
 }
 function updateHorror(e, dt) {
-  e.hit = Math.max(0, e.hit - dt);
-  e.slow = Math.max(0, e.slow - dt);
   const phase = e.hp / e.max <= 0.3 ? 3 : e.hp / e.max <= 0.65 ? 2 : 1;
   if (phase !== e.phase) {
     e.phase = phase;
     ritual.flash = 0.6;
-    setShake(25);
+    quake(25);
     e.attackIn = 0.9;
     gameSfx('roar');
-    toast(phase === 2 ? 'THE THOUSAND EYES OPEN' : 'REALITY IS UNRAVELLING');
+    announce(phase === 2 ? 'THE THOUSAND EYES OPEN' : 'REALITY IS UNRAVELLING');
   }
   const dx = player.x - e.x,
     dy = player.y - e.y,
@@ -123,6 +124,7 @@ function updateHorror(e, dt) {
             x: clamp(player.x + Math.cos(a) * rad, 0, world.w),
             y: clamp(player.y + Math.sin(a) * rad, 0, world.h),
             r: i ? 44 : 68,
+            age: 0,
             left: 1.12,
             total: 1.12,
             damage: (15 + phase * 2) * BOSS_DAMAGE,
@@ -165,7 +167,7 @@ function finishHorror(e) {
   ritual.marks.length = 0;
   ritual.after = 3;
   ritual.flash = 0.7;
-  setShake(30);
+  quake(30);
   for (let i = enemyShots.length - 1; i >= 0; i--) if (enemyShots[i].horror) enemyShots.splice(i, 1);
   forEachParticipant(e, () => {
     bossRelic('horror', e);
@@ -183,9 +185,8 @@ function finishHorror(e) {
     killXp(e, 13);
   });
   burst(e.x, e.y, '#f2a1ff', 36);
-  toast('N’ZHALOTH BANISHED · THE WORLD REMEMBERS');
+  announce('N’ZHALOTH BANISHED · THE WORLD REMEMBERS');
   gameSfx('victory');
-  state.dogmonkeyWaveIn = Infinity;
   for (const m of enemies)
     if (m.kind === 'dogmonkey' && m.hp > 0) {
       m.hp = 0;
@@ -193,13 +194,12 @@ function finishHorror(e) {
       burst(m.x, m.y, '#8b3856', 5);
     }
 }
-// ---- Hazard ticks (Phase 4): one function per hazard kind, each checks only the players this machine is
-// responsible for (hittablePlayers). The host runs them inside the encounter updates; a network guest runs
-// the same functions for its own player.
+// The host runs this inside updateRitual(), a guest for their own player (forEachHittable).
 function tickRitualMarks(dt) {
   for (let i = ritual.marks.length - 1; i >= 0; i--) {
     const m = ritual.marks[i];
-    m.left -= dt;
+    advanceMark(m, dt);
+    m.left = m.total - m.age;
     if (m.left <= 0) {
       if (!m.hit) {
         m.hit = true;
@@ -220,17 +220,29 @@ export const ritualFight = {
   hint: () =>
     ritual.state === 'hunting' && !ritual.awake && nearSeal(player, 85) ? 'E · BEGIN THE FORBIDDEN RITE · TEN HOUNDS' : '',
   start() {
-    if (encounterActive() || !nearSeal(player, 85) || ritual.state !== 'hunting') return;
+    if (!nearSeal(player, 85) || ritual.state !== 'hunting') return;
+    if (encounterActive()) return fightBusyToast();
     ritual.awake = true;
-    state.dogmonkeyWaveIn = 1.4;
-    toast('STAY WITHIN THE VIOLET SEAL · KILL TEN HOUNDS');
-    gameSfx('horn');
+    state.dogmonkeyWaveIn = FIRST_WAVE;
+    announce('STAY WITHIN THE VIOLET SEAL · KILL TEN HOUNDS');
+    fightSfx('horn');
   },
   journal: () => ({
     title: 'The Violet Seal',
     text: 'Captain Elira in Hearthmere knows the way. Press E at the seal and hunt ten hounds nearby to bring out N’Zhaloth. Leave to stop the waves. Return and press E to resume.',
   }),
   busy: () => ritual.state === 'summoning' || ritual.state === 'fighting',
+  bar() {
+    const e = ritual.state === 'fighting' && ritual.entity;
+    if (!e) return null;
+    return {
+      title: 'N’ZHALOTH · THE GOD BENEATH',
+      status: ['', 'I · THE AWAKENING', 'II · THE THOUSAND EYES', 'III · THE END OF ALL THINGS'][e.phase],
+      share: e.hp / e.max,
+      angry: true,
+    };
+  },
+  joins: around(() => ritual.entity || (ritual.state === 'hunting' ? sealSite : ritual)),
   reset() {
     ritual.awake = false;
     if (!ritualFight.busy()) return;
@@ -246,7 +258,7 @@ export const ritualFight = {
     if (ritual.state === 'hunting' && ritual.awake && !alivePlayers().some((s) => nearSeal(s.avatar))) {
       ritual.awake = false;
       for (const e of enemies) if (e.kind === 'dogmonkey') e.hp = 0;
-      toast('RITE PAUSED · RETURN TO THE SEAL TO RESUME');
+      asPlayer(nearestAlive(sealSite), () => toast('RITE PAUSED · RETURN TO THE SEAL TO RESUME'));
     }
     if (dungeon.active) return;
     // Ten souls were collected while another fight was going on: summon it as soon as possible.

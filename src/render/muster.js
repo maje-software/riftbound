@@ -3,20 +3,19 @@ import { ctx as g } from './canvas.js';
 import { drawSoldier, label, flag } from './war.js';
 import { drawResident } from './townsfolk.js';
 import { shape, oval, line } from './horses.js';
-import { frontSettings } from '../ui/frontierPanel.js';
 import { state } from '../core/state.js';
-import { muster } from '../encounters/muster.js';
+import { GREEN, HOLD, muster } from '../encounters/muster.js';
 import { provinces } from '../world/provinces.js';
 import { FACTIONS } from '../world/front.js';
 import { terrainZ } from '../world/elevation.js';
+import { frontSettings } from '../save/settings.js';
 
 function mob(e) {
   if (e.role === 'traveller' && !frontSettings.scenery) return;
   const uniform = ['archer', 'knight', 'captain'].includes(e.role);
   if (uniform) drawSoldier(e);
   if (e.coat) drawResident(e);
-  const y =
-    e.y - (e.role === 'official' ? 87 : e.role === 'traveller' ? 73 : uniform ? (e.role === 'captain' ? 91 : 68) : 58);
+  const y = e.y - (e.role === 'official' ? 87 : e.role === 'traveller' ? 73 : uniform ? (e.role === 'captain' ? 91 : 68) : 58);
   if (e.hit > 0) oval(e.x, e.y + 2, 21, 6, '#ff64305a');
   const color = e.friend ? '#89d7a2' : '#ff6149';
   g.fillStyle = '#160f1dd9';
@@ -96,16 +95,16 @@ function above() {
     g.save();
     g.translate(p.x, p.y - terrainZ(p.x, p.y));
     if (!c.left) {
-      oval(0, 0, 88, 86, '#eab84b20');
+      oval(0, 0, GREEN, GREEN - 2, '#eab84b20');
       g.strokeStyle = '#e4ba6a';
       g.lineWidth = 2;
       g.beginPath();
-      g.arc(0, 0, 88, 0, Math.PI * 2);
+      g.arc(0, 0, GREEN, 0, Math.PI * 2);
       g.stroke();
       g.strokeStyle = '#fff3a6';
       g.lineWidth = 6;
       g.beginPath();
-      g.arc(0, 0, 88, -Math.PI / 2, (c.hold / 3) * 2 * Math.PI - Math.PI / 2);
+      g.arc(0, 0, GREEN, -Math.PI / 2, (c.hold / HOLD) * 2 * Math.PI - Math.PI / 2);
       g.stroke();
       label('HOLD THE GREEN', 0, -101, '#ffe4a9', 14);
     }

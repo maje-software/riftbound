@@ -3,9 +3,9 @@ import { seal } from '../render/heraldry.js';
 import { greet, hush, murmur, talkingMouth } from '../audio/voices.js';
 import { actionKey } from './bindings.js';
 // Also the lines that bosses say across the screen. What is said: quests/talk.js.
-import { questById, rewardText } from '../quests/journey.js';
+import { ALLY_REP, questById, rewardText } from '../quests/journey.js';
 import { clearInput, queueAction } from '../core/actions.js';
-import { state } from '../core/state.js';
+import { player, state } from '../core/state.js';
 import { paintPortrait } from '../render/people.js';
 
 const LETTERS = 46; // per second: the pace of the voice
@@ -23,7 +23,6 @@ export function openDialogue(e) {
   talk = { who: e.who, options: e.options || [], full, said: 0, syllable: 0.25, silent: note || !!e.who.inscription };
   waiting = 0;
   box.style.display = 'flex';
-  box.classList.remove('leaving');
   name.textContent = e.who.name;
   title.textContent = e.who.title || '';
   clearInput();
@@ -36,14 +35,14 @@ export function openDialogue(e) {
   box.classList.toggle('contract', !!q);
   if (q) {
     name.textContent = q.title;
-    title.textContent = e.who.name + ' · Recommended ' + (q.level || 1);
+    title.textContent = `${e.who.name} · Recommended ${q.level || 1}${player.level < q.level ? ' · This will be hard' : ''}`;
     const head = document.createElement('h3');
     head.textContent = 'Objectives';
     details.append(head);
     for (const s of q.steps) {
       const li = document.createElement('div');
       li.className = 'questStep';
-      li.textContent = (s.routes ? '◆  ' : '◇  ') + s.text + (s.routes ? ' · Choose a community for +175 standing' : '');
+      li.textContent = (s.routes ? '◆  ' : '◇  ') + s.text + (s.routes ? ` · Choose a community for +${ALLY_REP} standing` : '');
       details.append(li);
     }
     const reward = document.createElement('h3');
@@ -135,7 +134,6 @@ export function showSpeech(e) {
   lineLeft = e.clip ? 3 + e.text.length * 0.09 : 2.6 + e.text.length * 0.055; // a recorded line is spoken slowly
 }
 
-// Every frame, whether the game is paused or not.
 // A treasury label is read in silence. The side's stamped brass or silver seal replaces the speaker.
 function paintTablet(g,side,t){
   const west=side==='sun',ink=west?'#e5b66c':'#b3e3e9';
@@ -154,6 +152,7 @@ function paintTablet(g,side,t){
   seal(g,side,0,0,130,ink);
   g.restore();
 }
+// Every frame, whether the game is paused or not.
 export function dialogueFrame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
@@ -185,8 +184,10 @@ export function setupDialogue() {
     'keydown',
     (e) => {
       if (!talk && waiting <= 0) return;
-      const k = e.key === 'Escape' ? 'escape' : actionKey(e);
-      if (k === 'm') return;
+      // The digit printed on the answer, on either block of digits, whatever the player has put on that key.
+      const digit = /^(?:Digit|Numpad)([1-9])$/.exec(e.code || '')?.[1],
+        k = e.key === 'Escape' ? 'escape' : digit || actionKey(e);
+      if (k === 'n') return; // mute works here too
       e.preventDefault();
       e.stopImmediatePropagation();
       if (e.repeat || !talk) return;

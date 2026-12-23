@@ -1,21 +1,33 @@
 // Private charts for royal residences and the two disputed crossings. These draw from the live room
 // plans and bridge state, so a closed sluice can never be mistaken for a passable span on the map.
-import {progress} from '../player/progress.js';
-import {player} from '../core/state.js';
-import {hallAt,stairOpen,court,servants,bridgeEnd,throne,mirror,audience} from '../world/bloodCourt.js';
-import { archive,archiveHall, archiveExit, archiveSeals } from '../world/archive.js';
+import { progress } from '../player/progress.js';
+import { player } from '../core/state.js';
+import { hallAt, stairOpen, court, servants, bridgeEnd, throne, mirror, bridgeOut } from '../world/bloodCourt.js';
+import { archive, archiveHall, archiveExit, archiveSeals } from '../world/archive.js';
 import { wayhouses } from '../world/wayhouses.js';
 import { excursion } from '../encounters/refuges.js';
 import { palaces } from '../world/palaces.js';
 import { bridgeOpen, disputes, disputeState } from '../world/disputes.js';
 import { FACTIONS } from '../world/front.js';
 import { seal, herald } from './heraldry.js';
+import { sign } from './mapSigns.js';
 
-const archivePlan={...archiveHall,id:'archive',name:'The Hollow Archive',legend:'Read the west and east volumes, then summon Orryx at the book. The south gate leads to Salt Cathedral.',bounds:{left:archiveHall.x-1350,right:archiveHall.x+1350,top:archiveHall.y-1050,bottom:archiveHall.y+1860}};
-const plans = { hemon:court,archive:archivePlan, ...wayhouses, highcourt: palaces.sun, mooncourt: palaces.moon, ...disputes };
-export const statePlan = (id) => id==='hemon' ? hallAt(player) || court : plans[id];
+const archivePlan = {
+  ...archiveHall,
+  id: 'archive',
+  name: 'The Hollow Archive',
+  legend: 'Read the west and east volumes, then summon Orryx at the book. The south gate leads to Salt Cathedral.',
+  bounds: {
+    left: archiveHall.x - 1350,
+    right: archiveHall.x + 1350,
+    top: archiveHall.y - 1050,
+    bottom: archiveHall.y + 1860,
+  },
+};
+const plans = { hemon: court, archive: archivePlan, ...wayhouses, highcourt: palaces.sun, mooncourt: palaces.moon, ...disputes };
+export const statePlan = (id) => (id === 'hemon' ? hallAt(player) || court : plans[id]);
 export const tint = { sun: '#ffdb88', moon: '#aef2ef', free: '#fff0bc' };
-export const cloth = { sun: '#992e38', moon: '#116077', free: '#714056' };
+const cloth = { sun: '#992e38', moon: '#116077', free: '#714056' };
 
 // Engraved signs share a narrow outline to keep their shape against snow, torchlight and water.
 const emblems = {
@@ -194,82 +206,111 @@ function frontPlan(g, p) {
   g.restore();
 }
 
-export function drawStatePlan(g, p, X, Y, k, put, names, small, sign) {
-  const extent = (p.bounds.right - p.bounds.left) * k,
-    size = small ? 6 : extent < 420 ? 8 : 10;
-  g.save();
-  g.translate(X(p.x), Y(p.y));
-  g.scale(k, k);
-  g.translate(-p.x, -p.y);
-  if(p.id==='hemon' && p.stairs){
-    g.fillStyle='#522237';g.strokeStyle='#e0a274';g.lineWidth=11;
-    g.fillRect(p.x-p.width,p.y-p.height,p.width*2,p.height*2);
-    g.strokeRect(p.x-p.width,p.y-p.height,p.width*2,p.height*2);
-    g.fillStyle='#87253d';g.fillRect(p.x-97,p.y-p.height,194,p.height*2);
-    g.fillStyle=stairOpen(p)?'#83ecd0':'#be5d57';
-    for(let i=0;i<8;i++)g.fillRect(p.x-110,p.y-514-i*19,220,12);
-  }else if(p.id==='hemon'){
-    g.fillStyle='#6e1c33';g.strokeStyle='#f3b582';g.lineWidth=14;
-    if(!audience()){g.fillRect(p.x-108,p.y+420,216,537);g.beginPath();g.arc(p.x,p.y+907,161,0,Math.PI*2);g.fill();}
-    g.beginPath();g.arc(p.x,p.y,p.r,0,Math.PI*2);g.fill();g.stroke();
-  }else if (p.id==='archive'){
-    g.translate(p.x,p.y);g.beginPath();
-    for(const [x,y] of p.outline)g.lineTo(x,y);
-    g.closePath();g.fillStyle='#40365b';g.fill();g.lineWidth=14;g.strokeStyle='#ead099';g.stroke();
-    for(const [x,y] of p.pillars){g.beginPath();g.arc(x,y,62,0,2*Math.PI);g.fillStyle='#101422';g.fill();g.stroke();}
-  } else if (wayhouses[p.id]) {
-    g.beginPath();
-    for (const b of p.floor) g.roundRect(b.x-b.rx,b.y-b.ry,b.rx*2,b.ry*2,b.r);
-    g.strokeStyle = p.colour;
-    g.lineWidth = 12;
-    g.stroke();
-    g.fillStyle = p.tower ? '#305366' : '#34554e';
-    g.fill();
-  } else if (p.side) floorPlan(g, p);
-  else frontPlan(g, p);
-  g.restore();
-  // Keep signs readable above the troop dots. Player and party arrows remain on top.
-  return () => {
-    function mark(at, label, side, kind, dy = 0) {
-      put(
-        at.x,
-        at.y,
-        label,
-        (x, y) => {
-          stateMark(g, x, y, side, kind, size);
-          if (names && dy) sign(g, x, y + dy, label, tint[side], extent < 440 ? 10 : 12);
-        },
-        { landmark: at },
-      );
-    }
-    if(p.id==='hemon' && p.stairs){
-      mark(p.stairs,stairOpen(p)?'Ascend':'Sealed stair','free','court',-20);
-      mark(p.exit,'Blackwake','free','exit',18);
-    }else if(p.id==='hemon'){
-      if(!audience())mark(bridgeEnd,'Blackwake','free','exit',18);
-      mark(throne,'Throne','free','court',-18);
-      if(!audience() && progress().bosses.includes('hemon')){
-        mark(mirror,'Hemon’s Echo','free','battle',18);
-        for(const n of servants)mark(n,n.name,'free','aid',17);
+// Each kind of place: floor() paints it in world units, marks() puts the signs on it, in pixels. on: the arguments of
+// drawStatePlan(), with p, extent (its width in pixels) and mark(at, label, side, kind, dy): dy moves the name off the sign.
+const KINDS = {
+  // A hall of the Blood Court, with the stair at its end.
+  hall: {
+    floor(g, p) {
+      g.fillStyle = '#522237';
+      g.strokeStyle = '#e0a274';
+      g.lineWidth = 11;
+      g.fillRect(p.x - p.width, p.y - p.height, p.width * 2, p.height * 2);
+      g.strokeRect(p.x - p.width, p.y - p.height, p.width * 2, p.height * 2);
+      g.fillStyle = '#87253d';
+      g.fillRect(p.x - 97, p.y - p.height, 194, p.height * 2);
+      g.fillStyle = stairOpen(p) ? '#83ecd0' : '#be5d57';
+      for (let i = 0; i < 8; i++) g.fillRect(p.x - 110, p.y - 514 - i * 19, 220, 12);
+    },
+    marks({ p, mark }) {
+      mark(p.stairs, stairOpen(p) ? 'Ascend' : 'Sealed stair', 'free', 'court', -20);
+      mark(p.exit, 'Blackwake', 'free', 'exit', 18);
+    },
+  },
+  throneRoom: {
+    floor(g, p) {
+      g.fillStyle = '#6e1c33';
+      g.strokeStyle = '#f3b582';
+      g.lineWidth = 14;
+      if (!bridgeOut()) {
+        g.fillRect(p.x - 108, p.y + 420, 216, 537);
+        g.beginPath();
+        g.arc(p.x, p.y + 907, 161, 0, Math.PI * 2);
+        g.fill();
       }
-      else mark(p,'Hemon','free','battle',18);
-    }else if(p.id==='archive'){
-      mark(archiveExit,'Salt Cathedral','free','exit',20);
-      mark(archiveHall,'The Last Witness','free','battle',-19);
-      archiveSeals.forEach((at,i)=>mark(at,(i?'Last Hour':'First Hour')+(archive.seals&(1<<i)?' ✓':''),'free','lore',18));
-    }else if (wayhouses[p.id]) {
-      mark(p.exit,p.exit.name,'free','exit',20);
-      mark(p.arena,excursion.stage==='clear'?'Return':p.boss,'free',excursion.stage==='clear'?'exit':'battle',-22);
-      for (const [i,d] of p.devices.entries()) mark(d,d.name+(excursion.lit&(1<<i)?' ✓':''),'free','lore',19);
-    } else if (p.side) {
-      const side = p.side;
+      g.beginPath();
+      g.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+    },
+    marks({ p, mark }) {
+      if (!bridgeOut()) mark(bridgeEnd, 'Blackwake', 'free', 'exit', 18);
+      mark(throne, 'Throne', 'free', 'court', -18);
+      if (!bridgeOut() && progress().bosses.includes('hemon')) {
+        mark(mirror, 'Hemon’s Echo', 'free', 'battle', 18);
+        for (const n of servants) mark(n, n.name, 'free', 'aid', 17);
+      } else mark(p, 'Hemon', 'free', 'battle', 18);
+    },
+  },
+  archive: {
+    floor(g, p) {
+      g.translate(p.x, p.y);
+      g.beginPath();
+      for (const [x, y] of p.outline) g.lineTo(x, y);
+      g.closePath();
+      g.fillStyle = '#40365b';
+      g.fill();
+      g.lineWidth = 14;
+      g.strokeStyle = '#ead099';
+      g.stroke();
+      g.fillStyle = '#101422';
+      for (const [x, y] of p.pillars) {
+        g.beginPath();
+        g.arc(x, y, 62, 0, 2 * Math.PI);
+        g.fill();
+        g.stroke();
+      }
+    },
+    marks({ mark }) {
+      mark(archiveExit, 'Salt Cathedral', 'free', 'exit', 20);
+      mark(archiveHall, 'The Last Witness', 'free', 'battle', -19);
+      for (const [i, at] of archiveSeals.entries())
+        mark(at, (i ? 'Last Hour' : 'First Hour') + (archive.seals & (1 << i) ? ' ✓' : ''), 'free', 'lore', 18);
+    },
+  },
+  wayhouse: {
+    floor(g, p) {
+      g.beginPath();
+      for (const b of p.floor) g.roundRect(b.x - b.rx, b.y - b.ry, b.rx * 2, b.ry * 2, b.r);
+      g.strokeStyle = p.colour;
+      g.lineWidth = 12;
+      g.stroke();
+      g.fillStyle = p.tower ? '#305366' : '#34554e';
+      g.fill();
+    },
+    marks({ p, mark }) {
+      const clear = excursion.stage === 'clear';
+      mark(p.exit, p.exit.name, 'free', 'exit', 20);
+      mark(p.arena, clear ? 'Return' : p.boss, 'free', clear ? 'exit' : 'battle', -22);
+      for (const [i, d] of p.devices.entries()) mark(d, d.name + (excursion.lit & (1 << i) ? ' ✓' : ''), 'free', 'lore', 19);
+    },
+  },
+  palace: {
+    floor: floorPlan,
+    marks({ g, p, X, Y, names, extent, mark }) {
+      const { side } = p;
       if (names && extent > 430)
         for (const r of p.rooms) sign(g, X(r.x), Y(r.y) - 33, r.name, tint[side], extent < 620 ? 11 : 13);
       mark(p.throne, 'Audience', side, 'court', 18);
       mark(p.exit, 'Return to ' + FACTIONS[side].hold.name, 'free', 'exit', -21);
       for (const f of p.features) mark(f, f.name, 'free', 'lore', extent > 570 ? 19 : 0);
-    } else {
-      const { owner, meter } = disputeState[p.id];
+    },
+  },
+  front: {
+    floor: frontPlan,
+    marks(on) {
+      const { p, extent, mark } = on,
+        { owner } = disputeState[p.id];
       for (const side of ['sun', 'moon']) mark(p.exits[side], FACTIONS[side].short, side, 'exit', 21);
       for (const [i, o] of p.sites.entries()) {
         if (i >= 5) {
@@ -279,39 +320,61 @@ export function drawStatePlan(g, p, X, Y, k, put, names, small, sign) {
         const side = i ? (i % 2 ? 'sun' : 'moon') : owner || 'free';
         mark(o, o.name, side, i > 2 ? 'aid' : i === 0 ? 'battle' : 'site', i < 3 ? -21 : extent > 265 ? 21 : 0);
       }
-      if (names) {
-        for (const b of p.bridges)
-          if (b.index !== 1)
-            sign(
-              g,
-              X(b.x),
-              Y(b.y) + (b.index === 0 ? -26 : 46),
-              bridgeOpen(b.index) ? 'Escort Seal' : 'Flooded',
-              bridgeOpen(b.index) ? '#ffdc96' : '#ffb295',
-              11,
-            );
-        // Match the west/east positions of the two landing parties. A positive meter belongs to the west.
-        const x = X(p.x),
-          y = Y(p.y - 2090),
-          r = Math.min(106, extent * 0.31);
-        const side = meter > 0 ? 'sun' : meter < 0 ? 'moon' : 'free';
-        stateMark(g, x - r - 13, y, 'sun', 'seal', 10);
-        stateMark(g, x + r + 13, y, 'moon', 'seal', 10);
-        g.fillStyle = '#3a4a55';
-        g.fillRect(x - r, y - 2, r * 2, 4);
-        g.fillStyle = tint[side];
-        g.fillRect(x, y - 2, -meter * r, 4);
-        g.fillStyle = tint.free;
-        g.fillRect(x - 1, y - 4, 2, 8);
-        sign(
-          g,
-          x,
-          y - 12,
-          owner ? FACTIONS[owner].short + ' holds' : Math.round(Math.abs(meter) * 100) + '% · Contested',
-          tint[side],
-          11,
-        );
-      }
+      if (on.names) contest(on);
+    },
+  },
+};
+// Who holds a war front, and which of its bridges stand.
+function contest({ g, p, X, Y, extent }) {
+  const { owner, meter } = disputeState[p.id];
+  for (const b of p.bridges) {
+    if (b.index === 1) continue;
+    const open = bridgeOpen(b.index);
+    sign(g, X(b.x), Y(b.y) + (b.index === 0 ? -26 : 46), open ? 'Escort Seal' : 'Flooded', open ? '#ffdc96' : '#ffb295', 11);
+  }
+  // Match the west/east positions of the two landing parties. A positive meter belongs to the west.
+  const x = X(p.x),
+    y = Y(p.y - 2090),
+    r = Math.min(106, extent * 0.31),
+    side = meter > 0 ? 'sun' : meter < 0 ? 'moon' : 'free';
+  stateMark(g, x - r - 13, y, 'sun', 'seal', 10);
+  stateMark(g, x + r + 13, y, 'moon', 'seal', 10);
+  g.fillStyle = '#3a4a55';
+  g.fillRect(x - r, y - 2, r * 2, 4);
+  g.fillStyle = tint[side];
+  g.fillRect(x, y - 2, -meter * r, 4);
+  g.fillStyle = tint.free;
+  g.fillRect(x - 1, y - 4, 2, 8);
+  const label = owner ? FACTIONS[owner].short + ' holds' : Math.round(Math.abs(meter) * 100) + '% · Contested';
+  sign(g, x, y - 12, label, tint[side], 11);
+}
+function kindOf(p) {
+  if (p.id === 'hemon') return p.stairs ? KINDS.hall : KINDS.throneRoom;
+  if (p.id === 'archive') return KINDS.archive;
+  if (wayhouses[p.id]) return KINDS.wayhouse;
+  return p.side ? KINDS.palace : p.banks && KINDS.front;
+}
+// Paints the floor of p (from statePlan()) and returns a function that puts the signs on it, to be called after the dots of
+// the troops: signs(put). X, Y, scale, names, small and put: see paintMap() in minimap.js.
+export function drawStatePlan(g, p, { X, Y, scale, names, small }) {
+  const kind = kindOf(p),
+    extent = (p.bounds.right - p.bounds.left) * scale,
+    size = small ? 6 : extent < 420 ? 8 : 10;
+  if (!kind) return () => {};
+  g.save();
+  g.translate(X(p.x), Y(p.y));
+  g.scale(scale, scale);
+  g.translate(-p.x, -p.y);
+  kind.floor(g, p);
+  g.restore();
+  return (put) => {
+    function mark(at, label, side, emblem, dy = 0) {
+      const draw = (x, y) => {
+        stateMark(g, x, y, side, emblem, size);
+        if (names && dy) sign(g, x, y + dy, label, tint[side], extent < 440 ? 10 : 12);
+      };
+      put(at.x, at.y, label, draw, { landmark: at });
     }
+    kind.marks({ g, p, X, Y, names, extent, mark });
   };
 }

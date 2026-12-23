@@ -1,7 +1,7 @@
 // A planted warning keeps its exact footprint until the thorns, petals or lightning erupt.
 // The toll in the Belfry shares this clock, but can have a safe hollow centre.
-import { ctx as g } from './canvas.js';
-import { at, art, line, circle, shine, sat, view, tau } from './battlePaint.js';
+import { ctx as g, inView } from './canvas.js';
+import { at, art, line, circle, shine, sat, tau } from './battlePaint.js';
 const { sin, cos, PI } = Math;
 const colours = {
   storm: ['#162f5988', '#7bd9ff', '#e2ffff'],
@@ -81,14 +81,13 @@ function toll(p, r, inner) {
     line('#85fff5', 2, x, y, x + cos(a) * 4, y - p * (12 + (i % 3) * 17));
   }
 }
-export function eruption(h, bell = false) {
+// A circle of the Verdant Covenant or a peal of the belfry: warns for h.wait seconds, strikes, fades for h.life.
+export function eruption(h) {
   const r = h.r,
     inner = h.inner || 0;
-  if (!view(h.x, h.y, r + 190)) return;
-  const kind = bell ? 'bell' : h.kind,
+  if (!inView(h.x, h.y, r + 190)) return;
+  const { kind, wait, life } = h,
     [fill, edge, light] = colours[kind] || colours.root;
-  const wait = bell ? h.wait : 1.15,
-    life = bell ? 0.34 : 0.6;
   const f = sat(h.age / wait),
     p = sat((h.age - wait) / life);
   at(h.x, h.y, 1, 0, () => {
@@ -108,7 +107,7 @@ export function eruption(h, bell = false) {
     circle(0, 0, d, d, null, 0, light, 1.3 + 1.6 * f);
     if (!h.hit) {
       for (let i = 0; i < 8; i++) {
-        const a = (i * PI) / 4 + f * (bell ? 0.42 : 1);
+        const a = (i * PI) / 4 + f * (kind === 'bell' ? 0.42 : 1);
         at(cos(a) * r, sin(a) * r, 1, a, () => {
           art('M6 0L0 -4L-6 0L0 4Z', light, fill, 1);
         });
@@ -120,7 +119,7 @@ export function eruption(h, bell = false) {
       }
       return;
     }
-    if (bell) {
+    if (kind === 'bell') {
       toll(p, r, inner);
       return;
     }

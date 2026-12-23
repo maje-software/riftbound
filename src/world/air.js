@@ -1,11 +1,13 @@
 // Vertical displacement is shared by the renderer and combat. Support Z remains the floor below the actor.
 import { pocketAt } from '../core/constants.js';
 import { wreck } from './tide.js';
-import { drumAt } from './disputes.js';
+import { DRUM_HEIGHT, drumAt } from './disputes.js';
+import { CLASS_DEFS } from '../player/classes.js';
 export const FALL_TIME = 1.15;
 // One ballistic arc in world units. Keep support untouched for ledges, upper decks and target picking.
-export const canFlip = (a) => !a.mount && (a.classId === 'ranger' || a.classId === 'shadowstalker');
+export const canFlip = (a) => !a.mount && !!CLASS_DEFS[a.classId]?.flips;
 export const JUMP_TIME = 0.58;
+export const LAND_TIME = 0.19; // the knees give way for this long after a jump
 // Start on the accepted floor, never on a height reported by another client.
 // Stacked decks and authored encounter jumps keep their own support rules.
 export const MAX_JUMP_TIME = 0.86;
@@ -30,13 +32,18 @@ export function jumpHeight(a) {
   const height = 164 * f * (1 - f);
   // Blend takeoff and landing heights over the whole leap. Support changes
   // instantly at the rim, so subtract the floor already supplied by terrainZ.
-  if (a.drumLaunch) return height + (drumAt(a.x, a.y) ? 0 : 45 * (1 - f));
-  if (drumAt(a.x, a.y)) return height - 45 * (1 - f);
+  if (a.drumLaunch) return height + (drumAt(a.x, a.y) ? 0 : DRUM_HEIGHT * (1 - f));
+  if (drumAt(a.x, a.y)) return height - DRUM_HEIGHT * (1 - f);
   return height;
 }
+// High enough for whatever runs along the floor to pass underneath: one height for every wave, pulse and trap in the game.
+export const leaps = (a) => jumpHeight(a) > 16;
+// How high wings carry somebody at a flying height of 0 to 1. They leave the ground quickly, then climb.
+const wingLift = (alt) => 126 * alt + 16 * Math.min(1, alt * 5);
+// The other way round: the flying height at which somebody that far above the ground goes on without a jolt.
+export const altAt = (lift) => (lift >= wingLift(0.2) ? (lift - 16) / 126 : lift / 206);
 export function liftOf(a) {
   if (a.fallT > 0) return -116 * Math.min(1, a.fallT / FALL_TIME) ** 2;
   if (a.jumpT > 0) return jumpHeight(a);
-  const h = a.alt || 0;
-  return 126 * h + 16 * Math.min(1, h * 5);
+  return wingLift(a.alt || 0);
 }

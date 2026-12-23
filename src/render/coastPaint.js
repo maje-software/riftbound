@@ -1,9 +1,9 @@
 // Vesperra. Saltwater washes, sandbars and graded paths sit beneath independent upright silhouettes.
-import {islandWater} from './littoral.js';
+import { islandWater } from './littoral.js';
 import { drawChasms } from './chasms.js';
 import { nearChasm } from '../world/chasms.js';
 import { drawBanks } from './terraceArt.js';
-import { ctx as g, cam, W, H, stillCanvas } from './canvas.js';
+import { ctx as g, cam, inView, W, H, stillCanvas } from './canvas.js';
 import { hash2, terrainNoise as noise, terrainHash as grain, terrainSmooth as smooth } from '../core/math.js';
 import { state } from '../core/state.js';
 import { land, gate, inlandDistance, coast } from '../world/tide.js';
@@ -14,11 +14,11 @@ import { drawGrove } from './coastGroves.js';
 import { drawScarps } from './scarps.js';
 import { drawPilots } from './pilots.js';
 import { harbourGround } from '../world/harbours.js';
-import { outposts, patrols } from '../world/pilots.js';
+import { patrols, stations } from '../world/pilots.js';
 import { illuminate } from './hills.js';
+import { tileStore } from './tiles.js';
 
-const tiles = new Map(),
-  span = 480,
+const span = 480,
   pitch = 3,
   size = span / pitch;
 const soil = [
@@ -32,7 +32,7 @@ const soil = [
 
 // A small bleed keeps the tiles continuous at fractional zoom. Blend neighbouring watersheds
 // inland, but trace the actual walkable shoreline for the surf and sand.
-function paint(tx, ty) {
+function* paint(tx, ty) {
   const tile = stillCanvas(size + 2, size + 2);
   const c = tile.getContext('2d'),
     im = c.createImageData(size + 2, size + 2);
@@ -43,7 +43,16 @@ function paint(tx, ty) {
         Math.abs(h.x - span * (tx + 0.5)) < h.rx * 1.2 + span / 2 + 420 &&
         Math.abs(h.y - span * (ty + 0.5)) < h.ry * 1.2 + span / 2 + 420,
     );
-  for (let row = -1, k = 0; row <= size; row++) {
+  for (let row = -1; row <= size; row += SHARE) {
+    if (row > 0) yield;
+    paintRows(im.data, lobes, tx, ty, row, Math.min(size, row + SHARE - 1));
+  }
+  c.putImageData(im, 0, 0);
+  return tile;
+}
+const SHARE = 16; // rows of pixels, a millisecond or two
+function paintRows(out, lobes, tx, ty, from, to) {
+  for (let row = from, k = (from + 1) * (size + 2) * 4; row <= to; row++) {
     const y = ty * span + (row + 0.5) * pitch;
     for (let col = -1; col <= size; col++, k += 4) {
       const x = tx * span + (col + 0.5) * pitch;
@@ -93,27 +102,17 @@ function paint(tx, ty) {
           wet * 47 +
           Math.max(0, detail + broad * 0.6 - 0.25) * 21;
       }
-      im.data[k] = r + t;
-      im.data[k + 1] = a + t;
-      im.data[k + 2] = b + t * 0.78;
-      im.data[k + 3] = 255;
+      out[k] = r + t;
+      out[k + 1] = a + t;
+      out[k + 2] = b + t * 0.78;
+      out[k + 3] = 255;
     }
   }
-  c.putImageData(im, 0, 0);
-  return tile;
 }
+const tiles = tileStore(span, 72, paint);
 function seabed() {
-  for (let j = Math.floor(cam.y / span); j <= (cam.y + H) / span; j++)
-    for (let i = Math.floor(cam.x / span); i <= (cam.x + W) / span; i++) {
-      const key = j * 1024 + i;
-      let tile = tiles.get(key);
-      if (!tile) {
-        tile = paint(i, j);
-        if (tiles.size >= 72) tiles.delete(tiles.keys().next().value);
-        tiles.set(key, tile);
-      }
-      g.drawImage(tile, 1, 1, size, size, i * span, j * span, span, span);
-    }
+  tiles.draw((tile, x, y) => g.drawImage(tile, 1, 1, size, size, x, y, span, span));
+  tiles.ahead();
 }
 let paths;
 // Exclude the same roadside strip as before without scanning the whole island's
@@ -134,9 +133,6 @@ function buildTrails() {
   );
 }
 const onTrack = (x, y) => trailCells.get(keyAt(x, y))?.some((p) => Math.abs(p.x - x) < 49 && Math.abs(p.y - y) < 49);
-function visible(x, y, r) {
-  return x + r >= cam.x && x - r <= cam.x + W && y + r >= cam.y && y - r <= cam.y + H;
-}
 // The layers of a trail: [width, colour, how far beside its middle].
 const LAYERS = [
   [86, '#3423371c', 0],
@@ -151,7 +147,7 @@ function stretches(path) {
   const runs = [];
   let from = -1;
   for (let i = 0; i <= path.length; i++) {
-    const seen = i < path.length && visible(path[i].x, path[i].z, 80);
+    const seen = i < path.length && inView(path[i].x, path[i].z, 80);
     if (seen && from < 0) from = i;
     else if (!seen && from >= 0) {
       runs.push([Math.max(0, from - 1), Math.min(path.length - 1, i)]);
@@ -304,7 +300,7 @@ function plan(i, j) {
   const h = coast(x, y);
   if (!h) return seed > 0.57 ? null : { wave: true, x, y, seed };
   if (rockFace(x, y, 18) || nearPath(x, y, 6) || nearChasm(x, y, 34) || onTrack(x, y)) return null;
-  if (harbourGround(x, y, 45) || outposts.some((v) => Math.hypot(v.x - x, v.y - y) < 249)) return null;
+  if (harbourGround(x, y, 45) || stations.some((v) => Math.hypot(v.x - x, v.y - y) < 249)) return null;
   const k = land.indexOf(h),
     z = y - terrainZ(x, y);
   const cluster = noise(x, y, 193, 112);
@@ -389,8 +385,8 @@ function scatter() {
 export function drawCoast() {
   paths ??= buildTrails();
   seabed();
-  islandWater(g,state.time);
-  drawBanks(0, true);
+  islandWater(state.time);
+  drawBanks(g, cam.x, cam.y, W, H, 0, true);
   trails();
   illuminate(g);
   drawScarps(true);

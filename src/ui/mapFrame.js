@@ -2,8 +2,8 @@
 import { updateSignal } from './signal.js';
 import { surfaceKey, projectCoast, unprojectCoast, fitSurface, worldChart } from '../render/worldChart.js';
 import { statePlan } from '../render/stateCharts.js';
-import { west } from '../world/tide.js';
-import { dial, phase, cycleLength } from '../world/day.js';
+import { west, westChart } from '../world/tide.js';
+import { dial } from '../world/day.js';
 import { stillContext } from '../render/canvas.js';
 import { NET } from '../core/session.js';
 import { showToast } from './hud.js';
@@ -14,14 +14,7 @@ import { westLanding } from '../render/skybreakChart.js';
 import { mountTrails } from './itineraries.js';
 import { look, focus, chartKey, survey } from '../core/scout.js';
 import { chartTarget, records, showTarget } from './tracker.js';
-import {
-  closeFrontPanel,
-  frontSettings,
-  openFrontPanel,
-  persistFrontSettings,
-  persistSoon,
-  renderFrontPanel,
-} from './frontierPanel.js';
+import { closeFrontPanel, openFrontPanel, renderFrontPanel } from './frontierPanel.js';
 import { queueAction } from '../core/actions.js';
 import { OVERWORLD_WIDTH, world } from '../core/constants.js';
 import { groundY, layerTop } from '../world/layers.js';
@@ -30,6 +23,7 @@ import { player, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { fitView, mapCentre, onAtlas, onMap, paintMap, pin } from '../render/minimap.js';
 import { chartWalk, saveWalk } from '../render/survey.js';
+import { frontSettings, persistFrontSettings, persistSoon } from '../save/settings.js';
 
 const frame = document.createElement('div');
 let canvas,
@@ -70,10 +64,7 @@ export function mapFrame() {
   if (atlasButton.title !== tip) atlasButton.title = tip;
   const clock = frame.querySelector('.dial');
   const time = dial();
-  if (clock.textContent !== time) {
-    clock.textContent = time;
-    clock.title = phase() + ' · ' + cycleLength() + ' min per day';
-  }
+  if (clock.textContent !== time) clock.textContent = time;
   const far = frame.querySelector('.pinned');
   // At an intermediate ferry the giver is still on the other shore.
   if (pin.at && !pin.at.task && !pin.at.signal) {
@@ -112,7 +103,8 @@ function validAtlasPoint(at) {
   return (
     at.x >= 0 &&
     at.y >= 0 &&
-    ((at.x < OVERWORLD_WIDTH && at.y <= world.h) || (at.x >= west && at.x <= west + 19100 && at.y < 20000))
+    ((at.x < OVERWORLD_WIDTH && at.y <= world.h) ||
+      (at.x >= westChart.left && at.x <= westChart.right && at.y <= westChart.bottom))
   );
 }
 function jumpTo(at) {

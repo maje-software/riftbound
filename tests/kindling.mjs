@@ -1,8 +1,7 @@
 // Solo scenery: queued primary casts, torch timing, campaign reload and safe regrowth at an occupied stump.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 
-const base = process.argv.find((s) => s.startsWith('http')) || 'http://localhost:5173/';
 const browser = await puppeteer.launch({ headless: true });
 try {
   const page = await browser.newPage(),

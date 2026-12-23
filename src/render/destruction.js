@@ -1,11 +1,12 @@
 // Breakable stores, fire spreading through a canopy, flying splinters and regrowth. All motion is derived from world time.
 import { ctx as g, stillCanvas } from './canvas.js';
-import { BLAST_RADIUS, fuse } from '../world/breakables.js';
-import { drawWeirdTree } from './trees.js';
+import { BLAST_RADIUS, fuse, SPROUT } from '../world/breakables.js';
+import { drawTree } from './trees.js';
 import { glow, shade } from './landscape.js';
 import { line as l, oval as o, shape as p } from './horses.js';
 import { clamp, hash2 } from '../core/math.js';
 import { state } from '../core/state.js';
+import { gather, trace } from './battlePaint.js';
 
 const ink = '#211726',
   brass = '#eca953',
@@ -185,29 +186,26 @@ function stump(burnt, age, side) {
     g.restore();
   }
 }
-// Three nested curls share the same moving tip, so the core stays inside its outer flame.
+// Three nested curls share the same moving tip, so the core stays inside its outer flame. Every curl of a colour is one path.
+const CURLS = [
+  ['#e73719', 1],
+  ['#ff9821', 0.78],
+  ['#fff5a1', 0.47],
+];
+function curl(path, x, y, a, b, bend) {
+  path.moveTo(x - b, y);
+  path.bezierCurveTo(x - b * 1.34, y - a * 0.46, x + b * 0.1, y - a * 0.5, x - b * 0.62, y - a * 0.77);
+  path.quadraticCurveTo(x - b * 0.23, y - a * 0.7, x, y - a * 0.53);
+  path.quadraticCurveTo(x + b * 0.65, y - a * 0.72, x + bend, y - a);
+  path.bezierCurveTo(x + b * 1.65, y - a * 0.48, x + b * 0.65, y - a * 0.35, x + b, y);
+  path.quadraticCurveTo(x, y + b * 0.62, x - b, y);
+}
 function tongue(x, y, w, h, phase) {
-  g.save();
-  g.translate(x, y);
-  const bend = Math.sin(phase) * w * 0.85;
-  for (const [col, s] of [
-    ['#e73719', 1],
-    ['#ff9821', 0.78],
-    ['#fff5a1', 0.47],
-  ]) {
-    const a = h * s,
-      b = w * s;
-    g.fillStyle = col;
-    g.beginPath();
-    g.moveTo(-b, 0);
-    g.bezierCurveTo(-b * 1.34, -a * 0.46, b * 0.1, -a * 0.5, -b * 0.62, -a * 0.77);
-    g.quadraticCurveTo(-b * 0.23, -a * 0.7, 0, -a * 0.53);
-    g.quadraticCurveTo(b * 0.65, -a * 0.72, bend * s, -a);
-    g.bezierCurveTo(b * 1.65, -a * 0.48, b * 0.65, -a * 0.35, b, 0);
-    g.quadraticCurveTo(0, b * 0.62, -b, 0);
-    g.fill();
+  for (const [colour, s] of CURLS) {
+    const path = new Path2D();
+    curl(path, x, y, h * s, w * s, Math.sin(phase) * w * 0.85 * s);
+    trace(path, colour);
   }
-  g.restore();
 }
 function fire(obj, age, fallen, tree) {
   const t = state.time + obj.id * 1.13,
@@ -220,32 +218,44 @@ function fire(obj, age, fallen, tree) {
   g.save();
   g.globalAlpha *= strength;
   glow(0, -height * 0.49, tree ? 82 + height * 0.37 : 52, '#ff701e', 0.47 + 0.11 * Math.sin(t * 9));
+  // Smoke of three densities, each one path of dark and one of light.
+  const smoke = [gather(), gather(), gather()];
   for (let k = 0; k < (tree ? 10 : 5); k++) {
     const f = (t * 0.79 + k * 0.287) % 1,
       x = Math.sin(k * 71 + t * 0.61) * (6 + f * 12) + f * f * 33,
       y = -height * 0.8 - f * (tree ? 104 : 65);
-    const r = (tree ? 9 : 5) + f * 12;
-    g.save();
-    g.globalAlpha *= Math.sin(f * Math.PI) * 0.42;
-    o(x, y, r, r * 0.88, '#34323d');
-    o(x + r * 0.31, y - r * 0.25, r * 0.71, r * 0.66, '#746773');
-    g.restore();
+    const r = (tree ? 9 : 5) + f * 12,
+      puffs = smoke[Math.min(2, Math.floor(Math.sin(f * Math.PI) * 3))];
+    puffs.drop('#34323d', x, y, r, r * 0.88);
+    puffs.drop('#746773', x + r * 0.31, y - r * 0.25, r * 0.71, r * 0.66);
   }
+  const alpha = g.globalAlpha;
+  for (const [n, puffs] of smoke.entries()) {
+    g.globalAlpha = alpha * 0.14 * (n + 0.5);
+    puffs.draw();
+  }
+  g.globalAlpha = alpha;
+  const flames = CURLS.map(() => new Path2D());
   for (let i = 0; i < count; i++) {
     const q = ((i * 37) % count) / count,
       phase = t * 8 + i * 1.71;
     const wave = 0.77 + 0.21 * Math.sin(phase) + 0.12 * Math.sin(phase * 0.64);
     const v = tree ? height * q : height * q * 0.65;
     const x = Math.sin(i * 7.5) * ((tree ? 16 : 12) + v * 0.16) + 3 * Math.cos(t * 4 + i);
-    const h = (tree ? 44 : 32) * wave * (0.45 + strength * 0.55);
-    tongue(x, -5 - v + Math.sin(phase) * 3, tree ? 8.5 : 6.5, h, phase);
+    const h = (tree ? 44 : 32) * wave * (0.45 + strength * 0.55),
+      w = tree ? 8.5 : 6.5,
+      bend = Math.sin(phase) * w * 0.85;
+    for (const [n, [, s]] of CURLS.entries()) curl(flames[n], x, -5 - v + Math.sin(phase) * 3, h * s, w * s, bend * s);
   }
+  for (const [n, [colour]] of CURLS.entries()) trace(flames[n], colour);
+  const sparks = gather();
   for (let k = 0; k < count * 2; k++) {
     const f = (t * 0.93 + k * 0.173) % 1,
       x = Math.sin(k * 7 + t * 4) * (12 + f * 13) + 22 * f,
       y = -f * (65 + height);
-    o(x, y, 1.6 * (1 - f), 3.4 * (1 - f), k % 2 ? '#ff9233' : '#ffef8d', 0.42);
+    sparks.drop(k % 2 ? '#ff9233' : '#ffef8d', x, y, 1.6 * (1 - f), 3.4 * (1 - f), 0.42);
   }
+  sparks.draw();
   g.restore();
 }
 // The same chips travel through the impact, a short second bounce and a persistent debris pile.
@@ -314,7 +324,7 @@ function crown(obj, amount, rotation, alpha, flatten = 1) {
   g.scale(amount, amount * flatten);
   g.rotate(rotation);
   g.translate(-obj.x, -obj.y);
-  drawWeirdTree(obj.tree);
+  drawTree(obj.tree);
   g.restore();
 }
 // Radius stays fixed through the arming sequence. The inner ring and burning
@@ -381,10 +391,10 @@ export function drawScenery(obj) {
     age = dead ? Math.max(0, now - obj.down) : 0;
   const since = obj.hit ? Math.max(0, now - obj.hit) : Infinity;
   if (tree && !dead && !obj.burn && since > (obj.wet ? 0.96 : 0.52)) {
-    drawWeirdTree(obj.tree);
+    drawTree(obj.tree);
     return;
   }
-  const growth = dead && obj.until ? 1 - ease((obj.until - now) / (tree ? 2.7 : 0.78)) : 0;
+  const growth = dead && obj.until ? 1 - ease((obj.until - now) / (tree ? SPROUT : 0.78)) : 0;
   if (!tree && dead && age >= 11 && growth === 0) return;
   const side = obj.side || 1,
     kick = since < 0.27 ? Math.sin(since * 27) * Math.pow(1 - since / 0.27, 2) : 0;

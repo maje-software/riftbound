@@ -2,6 +2,10 @@
 import { activated, openTo, wings } from '../world/annexes.js';
 import { gameSfx, burst, toast } from '../core/events.js';
 import { player } from '../core/state.js';
+import { receiveHealing } from '../player/healing.js';
+
+export const BELL_WEAKENS = 8; // percent less damage from the peals for each choir that rings
+export const VALVE_WIDENS = 22; // how much each valve adds to the blue circle on the molten floor
 
 const verbs = {
   free: 'RELEASE THE SILKMOTH · WIDER GEAR GAPS',
@@ -31,13 +35,13 @@ export function sideAction(key, run, each) {
   const n = strength(key, run);
   const message = {
     rest: 'PARTY RESTORED · 30% HEALTH',
-    ring: 'CHOIR ' + n + '/3 · PEAL DAMAGE −' + n * 8 + '%',
+    ring: 'CHOIR ' + n + '/3 · PEAL DAMAGE −' + n * BELL_WEAKENS + '%',
     free: 'MOTH ' + n + '/3 · GEAR GAPS WIDEN',
-    vent: 'PRESSURE ' + n + '/2 · BLUE CIRCLE +' + 22 * n,
+    vent: 'PRESSURE ' + n + '/2 · BLUE CIRCLE +' + n * VALVE_WIDENS,
   };
   burst(b.x, b.y, '#9cffed', 29);
   each(() => {
-    if (b.use === 'rest') player.hp = Math.min(player.max, player.hp + Math.ceil(player.max * 0.3));
+    if (b.use === 'rest') receiveHealing(Math.ceil(player.max * 0.3));
     gameSfx('heal');
     toast(message[b.use]);
   });

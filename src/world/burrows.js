@@ -100,9 +100,7 @@ function hide(i, delay = 0) {
 }
 
 function graze(c, h, dt, dark) {
-  c.hit = Math.max(0, c.hit - dt);
   c.interactPulse = Math.max(0, c.interactPulse - dt);
-  c.slow = Math.max(0, (c.slow || 0) - dt);
   const run = dark || c.ai.state === 'combat';
   // Like every other creature: a stunned rabbit stays where it is and a slowed one runs at half speed.
   if (c.stun > 0 || (!run && (c.interactPulse || (c.rest -= dt) > 0))) {

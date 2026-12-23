@@ -19,18 +19,18 @@ import { citadel } from '../world/citadel.js';
 import { enemies, respawnPoint } from '../world/map.js';
 import { player, slots, state, asPlayer, curSlot } from '../core/state.js';
 import { forEachHittable } from '../core/party.js';
-import { gameSfx, burst, toast, shakeAtLeast, uiChanged } from '../core/events.js';
-import { progress, gainXp } from '../player/progress.js';
+import { announce, burst, fightSfx, gameSfx, quake, toast, uiChanged } from '../core/events.js';
+import { killXp, progress } from '../player/progress.js';
 import { grantCurrency } from '../items/loot.js';
-import { dropPattern } from '../items/gear.js';
-import { dismount } from '../player/mounts.js';
-import { jumpHeight } from '../world/air.js';
+import { bossFell, dropPattern } from '../items/gear.js';
+import { leaps } from '../world/air.js';
 import { airborne } from '../player/flight.js';
 import { moveEntity } from '../world/collision.js';
 import { safeTravel } from '../world/waypoints.js';
 import { hurtPlayer } from '../player/damage.js';
-import { dungeonTeleport } from './dungeon.js';
+import { teleportTo } from '../player/teleport.js';
 import { encounterActive, fightBusyToast } from './rules.js';
+import { fitted } from './mythic.js';
 import { watchPlayers, ahead } from './predict.js';
 import { advanceMark, spawnHazard, hitOnce } from '../combat/hazards.js';
 import { simRng } from '../core/seed.js';
@@ -52,7 +52,9 @@ const door = { x: citadel.x, y: citadel.y + 74 };
 const names = ['', 'The first vein', 'The royal debt', 'The empty crown'];
 const channels = ['Drink deep · Run out of the vortex', 'Severance · Jump the outward blast', 'Coronation · Move to a dark ring'];
 export const tempo = 1.5;
-export const reformation = 2.72;
+export const reformation = 2.72; // seconds until he stands again after his first heart,
+export const RISES = 1.64; // after the second,
+export const CORONATION = 3.25; // and how long the court kneels after the third
 
 const refuge = () => servants.find((n) => d(n) < 90);
 const history = new Map();
@@ -62,9 +64,8 @@ function reset() {
   Object.assign(c, { mode: 'empty', text: '', phase: 0, clock: 0, elapsed: 0, marks: [], ringAt: null });
 }
 function go(p) {
-  dismount();
-  Object.assign(player, { flying: false, alt: 0, jumpT: 0, holdFly: 0, flipAt: 0, landT: 0, bloodDaze: 0 });
-  dungeonTeleport(p.x, p.y);
+  player.bloodDaze = 0;
+  teleportTo(p.x, p.y);
   gameSfx('archiveDoor');
 }
 function enter(home = false) {
@@ -88,81 +89,55 @@ export function recallCourt() {
     return toast('RETURN HOME FROM SAFE GROUND');
   enter(true);
 }
-function hint() {
-  if (airborne() || player.jumpT) return '';
-  if (d(citadel) < 108 && progress().blackwake)
-    return ascentRoom()
-      ? 'E · ENTER THE BLOOD COURT · JOIN PARTY'
-      : hasCrown()
-        ? here().length
-          ? 'E · RETURN TO YOUR BLOOD COURT'
-          : 'E · REPLAY THE PALACE ASCENT'
-        : 'E · ENTER THE BLOOD COURT';
-  if (!atCourt(player) || audience() || c.mode === 'coronation') return '';
-  const room = hallAt(player);
-  if (room) {
-    if (d(room.exit) < 114) return 'E · RETURN TO BLACKWAKE HOLD';
-    if (room === ascentRoom() && c.cleared && d(room.stairs) < 89 && player.y < room.y - 529)
-      return 'E · ASCEND TO ' + nextLanding(room).toUpperCase();
-    return '';
+// The party climbs the north stair of a cleared floor.
+function climb() {
+  const room = ascentRoom(),
+    team = partyIn(room),
+    next = ascent[room.index + 1];
+  if (next) beginRoom(next.index, spawn);
+  else {
+    reset();
+    c.mode = 'ready';
   }
-  if (d(bridgeEnd) < 138) return 'E · RETURN TO BLACKWAKE HOLD';
-  if (hasCrown()) {
-    if (!ascentRoom() && d(mirror) < 83) return 'E · CHALLENGE HEMON’S ECHO · NO REPEAT LOOT';
-    const n = refuge();
-    if (n) return 'E · ' + n.name.toUpperCase() + ' · ' + n.service;
-    if (d(throne) < 105) return 'E · ' + (progress().bloodHome ? 'RELEASE YOUR HEARTH' : 'BIND YOUR HEARTH TO THE THRONE');
-  } else if (!ascentRoom() && progress().courtSteps === 3 && d(court) < 113) return 'E · DRINK FROM THE CHALICE · SUMMON HEMON';
-  return '';
+  for (const [j, s] of team.entries())
+    asPlayer(s, () => {
+      const dx = (j - (team.length - 1) * 0.5) * 72;
+      progress().courtSteps = max(progress().courtSteps || 0, room.index + 1);
+      go(next ? { x: next.x + dx, y: next.y + 392 } : ruby(dx, 843));
+    });
 }
-function start() {
-  if (!hint()) return;
-  if (!atCourt(player)) return enter();
-  const room = hallAt(player);
-  if (room) {
-    if (d(room.exit) < 114) return go(door);
-    if (room !== ascentRoom() || !c.cleared) return;
-    const team = partyIn(room);
-    const next = ascent[room.index + 1];
-    if (next) beginRoom(next.index, spawn);
-    else {
-      reset();
-      c.mode = 'ready';
-    }
-    for (const [j, s] of team.entries())
-      asPlayer(s, () => {
-        const dx = (j - (team.length - 1) * 0.5) * 72;
-        progress().courtSteps = max(progress().courtSteps || 0, room.index + 1);
-        go(next ? { x: next.x + dx, y: next.y + 392 } : ruby(dx, 843));
-      });
-    return;
+// Those who bent the knee serve the new crown.
+function serve() {
+  const n = refuge();
+  if (n === servants[2]) return go(respawnPoint);
+  if (n === servants[0]) {
+    player.hp = player.max;
+    player.energy = 100;
+    toast('VEYRA · THE CUP IS FULL');
+  } else {
+    player.artReady = player.sigReady = player.ultReady = player.dashCd = 0;
+    state.skillCooldowns.fill(0);
+    toast('CORVIN · YOUR ARMS ARE READY');
   }
-  if (d(bridgeEnd) < 138) return go(door);
-  if (hasCrown() && d(mirror) >= 83) {
-    const n = refuge();
-    if (n === servants[0]) {
-      player.hp = player.max;
-      player.energy = 100;
-      toast('VEYRA · THE CUP IS FULL');
-    } else if (n === servants[1]) {
-      player.artReady = player.sigReady = player.ultReady = player.dashCd = 0;
-      state.skillCooldowns.fill(0);
-      toast('CORVIN · YOUR ARMS ARE READY');
-    } else if (n === servants[2]) return go(respawnPoint);
-    else if (d(throne) < 105) {
-      const p = progress();
-      p.bloodHome = !p.bloodHome;
-      toast(p.bloodHome ? 'YOU WILL AWAKEN HERE AFTER A SURFACE DEATH' : 'YOU WILL AWAKEN AT THE NEAREST WAYSTONE');
-    }
-    gameSfx('heal');
-    burst(player.x, player.y, '#ffc091', 18);
-    return;
-  }
-  if (encounterActive('hemon') || audience() || ascentRoom()) return fightBusyToast();
+  granted();
+}
+function bindHearth() {
+  const p = progress();
+  p.bloodHome = !p.bloodHome;
+  toast(p.bloodHome ? 'YOU WILL AWAKEN HERE AFTER A SURFACE DEATH' : 'YOU WILL AWAKEN AT THE NEAREST WAYSTONE');
+  granted();
+}
+function granted() {
+  gameSfx('heal');
+  burst(player.x, player.y, '#ffc091', 18);
+}
+const HEMON = { health: 28700, perLevel: 490, perFriend: 0.8, power: { front: 0.64, strike: 0.85, heal: 0.29 } };
+function summon() {
+  if (encounterActive('hemon')) return fightBusyToast();
   const team = living();
   if (!team.length) return;
-  const level = max(55, ...team.map((s) => s.avatar.level));
-  const defence = team.reduce((t, s) => t + ({ warrior: 0.64, hemomancer: 0.29 }[s.avatar.classId] ?? 0.85), 0) / team.length;
+  const { hp, armour } = fitted(team, HEMON);
+  history.clear(); // the last fight may have ended on this very dais
   Object.assign(c, {
     mode: 'fight',
     phase: 1,
@@ -171,14 +146,65 @@ function start() {
     clock: 0,
     cycle: 0,
     deadline: 192,
-    level,
-    vitae: Math.round((28700 + min(30, level - 55) * 490) * (1 + 0.8 * (team.length - 1))),
-    armour: 1 / (1 + Math.sqrt(min(69, level - 10)) * defence),
+    vitae: hp,
+    armour,
     marks: [],
   });
   for (const [j, s] of team.entries()) asPlayer(s, () => go(ruby((j - (team.length - 1) * 0.5) * 96, 248)));
   raise();
 }
+// What E does at the court's gate, on its floors and on the dais, first match first.
+const calm = () => atCourt(player) && !audience() && c.mode !== 'coronation';
+const onFloor = () => (calm() && hallAt(player)) || null;
+const onStone = () => calm() && !hallAt(player);
+const LEAVE = 'E · RETURN TO BLACKWAKE HOLD';
+const USES = [
+  {
+    find: () => d(citadel) < 108 && progress().blackwake,
+    hint: () =>
+      ascentRoom()
+        ? 'E · ENTER THE BLOOD COURT · JOIN PARTY'
+        : !hasCrown()
+          ? 'E · ENTER THE BLOOD COURT'
+          : here().length
+            ? 'E · RETURN TO YOUR BLOOD COURT'
+            : 'E · REPLAY THE PALACE ASCENT',
+    use: () => enter(),
+  },
+  { find: () => onFloor() && d(onFloor().exit) < 114, hint: () => LEAVE, use: () => go(door) },
+  {
+    find() {
+      const room = onFloor();
+      return room && room === ascentRoom() && c.cleared && d(room.stairs) < 89 && player.y < room.y - 529;
+    },
+    hint: () => 'E · ASCEND TO ' + nextLanding(ascentRoom()).toUpperCase(),
+    use: climb,
+  },
+  { find: () => onStone() && d(bridgeEnd) < 138, hint: () => LEAVE, use: () => go(door) },
+  {
+    find: () => onStone() && hasCrown() && !ascentRoom() && d(mirror) < 83,
+    hint: () => 'E · CHALLENGE HEMON’S ECHO · NO REPEAT LOOT',
+    use: summon,
+  },
+  {
+    find: () => onStone() && hasCrown() && refuge(),
+    hint: () => 'E · ' + refuge().name.toUpperCase() + ' · ' + refuge().service,
+    use: serve,
+  },
+  {
+    find: () => onStone() && hasCrown() && d(throne) < 105,
+    hint: () => 'E · ' + (progress().bloodHome ? 'RELEASE YOUR HEARTH' : 'BIND YOUR HEARTH TO THE THRONE'),
+    use: bindHearth,
+  },
+  {
+    find: () => onStone() && !hasCrown() && !ascentRoom() && progress().courtSteps === 3 && d(court) < 113,
+    hint: () => 'E · DRINK FROM THE CHALICE · SUMMON HEMON',
+    use: summon,
+  },
+];
+const useHere = () => (airborne() || player.jumpT ? undefined : USES.find((u) => u.find()));
+const hint = () => useHere()?.hint() ?? '';
+const start = () => useHere()?.use();
 function spawn(kind, name, p, hp, r) {
   const e = {
     kind,
@@ -222,10 +248,8 @@ function raise() {
     e.takes = c.armour * 0.08;
     c.text = 'Blood pact · Kill the royal guard to break his armour';
   }
-  each(() => {
-    gameSfx('archiveEye');
-    shakeAtLeast(4);
-  });
+  fightSfx('archiveEye');
+  quake(4);
 }
 function kill(e) {
   if (sentinel(e)) return guardDeath(e);
@@ -235,54 +259,46 @@ function kill(e) {
     if (!bloodbound().length) {
       const b = getKing();
       if (b) b.takes = c.armour;
-      each(() => {
-        toast('THE PACT BREAKS · STRIKE THE KING');
-        gameSfx('archiveBreak');
-      });
+      announce('THE PACT BREAKS · STRIKE THE KING');
+      fightSfx('archiveBreak');
     }
     return;
   }
   for (const f of bloodbound()) f.hp = 0;
   c.marks.length = 0;
-  c.clock = c.phase === 1 ? reformation : 1.64;
+  c.clock = c.phase === 1 ? reformation : RISES;
   c.ringAt = state.time;
   c.fallen = { x: e.x, y: e.y };
   each(() => {
-    gameSfx('kilnBreak');
-    shakeAtLeast(7);
     player.bloodDaze = 0;
   });
+  fightSfx('kilnBreak');
+  quake(7);
   if (c.phase < 3) {
     c.text = c.phase === 1 ? 'The blood coils · Hemon reforms' : 'Another heart beats · The guard answers';
     return;
   }
   c.mode = 'coronation';
-  c.clock = 3.25;
+  c.clock = CORONATION;
   c.text = 'The court kneels';
-  for (const s of here())
-    asPlayer(s, () => {
-      const p = progress();
-      if (hasCrown()) return;
-      p.bosses.push('hemon');
-      (p.titles ??= []).push('Sovereign of Blackwake');
-      grantCurrency('coin', 300);
-      gainXp(1250);
-      dropPattern(
-        court,
-        {
-          equipSlot: 'ring',
-          name: 'The Vein of Office',
-          icon: '♛',
-          stats: { damage: 12, vitality: 46, haste: 10, leech: 4 },
-          lore: 'Three hearts went still. The fourth is yours.',
-        },
-        'Legendary',
-      );
-      uiChanged('bag');
-      uiChanged('frontRefresh');
-      toast('BLACKWAKE IS YOURS · HOME TO RETURN FROM SAFE GROUND');
-    });
+  each(() => {
+    if (!bossFell('hemon')) return;
+    (progress().titles ??= []).push('Sovereign of Blackwake');
+    grantCurrency('coin', 300);
+    killXp(e, 1250, 0.8);
+    dropPattern(court, relic, 'Legendary');
+    uiChanged('bag');
+    uiChanged('frontRefresh');
+    toast('BLACKWAKE IS YOURS · HOME TO RETURN FROM SAFE GROUND');
+  });
 }
+const relic = {
+  equipSlot: 'ring',
+  name: 'The Vein of Office',
+  icon: '♛',
+  stats: { damage: 12, vitality: 46, haste: 10, leech: 4 },
+  lore: 'Three hearts went still. The fourth is yours.',
+};
 function warn(type, p, wait, life, damage, props = {}) {
   c.marks.push(spawnHazard({ type, x: p.x, y: p.y, age: 0, wait: wait / tempo, life: life / tempo, damage, r: 0, ...props }));
 }
@@ -341,7 +357,7 @@ function plan(e, party) {
     wind(e, cast, windup, 1.84);
     for (let j = 0; j < phase + 1; j++) warn(cast, e, windup + j * 0.51, 0.22, 76, { angle: angle + (j * sign * PI) / 4 });
   }
-  each(() => gameSfx(cast === 'draw' ? 'nullCharge' : cast === 'rings' ? 'bell1' : 'warning'));
+  fightSfx(cast === 'draw' ? 'nullCharge' : cast === 'rings' ? 'bell1' : 'warning');
 }
 function guard(e, p, dt) {
   const melee = e.kind === 'redMarshal';
@@ -367,21 +383,23 @@ function act(e, dt) {
   e.anim += dt;
   e.wind = max(0, e.wind - dt);
   if (!sentinel(e) || c.alert) e.clock -= dt;
-  e.hit = max(0, e.hit - dt);
   if (sentinel(e)) return command(e, dt, warn, wind, tempo);
   const party = living();
   if (!party.length || !audience()) return;
   const nearest = party.reduce((p, s) => (d(s.avatar, e) < d(p, e) ? s.avatar : p), party[0].avatar);
   e.face = atan2(nearest.y - e.y, nearest.x - e.x);
   if (!king(e)) return guard(e, nearest, dt);
-  if (c.elapsed >= c.deadline && e.cast !== 'end') {
+  // Out of time: Extinction, again and again, should somebody survive it.
+  if (c.elapsed >= c.deadline && (e.cast !== 'end' || e.clock <= 0)) {
     c.marks.length = 0;
     c.text = 'Extinction · Finish him now';
     wind(e, 'end', 1.5, 1);
     warn('end', court, 1.5, 1, 2000);
-  } else if (e.clock <= 0 && e.cast !== 'end') plan(e, party);
+  } else if (e.clock <= 0) plan(e, party);
 }
 export const ringWidth = court.r / 5;
+export const BLADE = 37, // half as wide as a blade
+  WAVE = 24; // and as a wave
 // before: the age one step earlier. A guest's slow frame can carry a wave right over somebody: they stood in between.
 export function touches(h, p, age, before = age) {
   const r = d(p, h),
@@ -392,11 +410,11 @@ export function touches(h, p, age, before = age) {
     return u >= 0 && u <= h.length && abs(x * sin(h.angle) - y * cos(h.angle)) <= h.r;
   }
   if (h.type === 'rings') return Math.floor(r / ringWidth) % 2 === h.parity;
-  if (h.type === 'blade') return min(abs(x * cos(h.angle) + y * sin(h.angle)), abs(x * sin(h.angle) - y * cos(h.angle))) < 37;
+  if (h.type === 'blade') return min(abs(x * cos(h.angle) + y * sin(h.angle)), abs(x * sin(h.angle) - y * cos(h.angle))) < BLADE;
   if (h.type === 'wave') {
     const front = age * tempo * h.speed,
       back = before * tempo * h.speed;
-    return (abs(r - front) < 24 || (r > back && r < front)) && jumpHeight(p) < 18;
+    return r > back - WAVE && r < front + WAVE && !leaps(p);
   }
   if (h.type === 'writ') return r > h.r;
   if (h.type === 'end' || h.type === 'shove') return true;
@@ -406,11 +424,11 @@ function force(p, h, strength) {
   const u = d(p, h) || 1;
   moveEntity(p, ((p.x - h.x) / u) * strength, ((p.y - h.y) / u) * strength);
 }
-function hazards(step, guest = false) {
+function hazards(step) {
   const affected = () => (ascentRoom() ? hallAt(player) === ascentRoom() : audience() && onDais(player));
   for (let i = c.marks.length - 1; i >= 0; i--) {
     const h = c.marks[i];
-    const dt = advanceMark(h, step, guest);
+    const dt = advanceMark(h, step);
     const t = h.age - h.wait;
     if (t < 0) continue;
     // Only integrate the part of this frame inside a pull or push. A slow frame must not launch a hero further.
@@ -421,9 +439,9 @@ function hazards(step, guest = false) {
       // Unless its whole life went by in this one step (a guest's slow frame): then it strikes now.
       if (impulse <= 0 || (!lands && h.type !== 'draw' && h.type !== 'shove')) continue;
     }
-    if (lands && affected()) {
-      gameSfx(h.type === 'draw' ? 'nullCharge' : h.type === 'wave' ? 'ashTide' : 'slam');
-      if (h.type === 'shove') shakeAtLeast(5);
+    if (lands) {
+      fightSfx(h.type === 'draw' ? 'nullCharge' : h.type === 'wave' ? 'ashTide' : 'slam');
+      if (h.type === 'shove') quake(5);
     }
     forEachHittable(() => {
       if (player.fallT || !affected()) return;
@@ -433,7 +451,7 @@ function hazards(step, guest = false) {
       }
       if (h.type === 'shove') {
         const id = 'brace' + curSlot.id;
-        if (h[id] == null) h[id] = jumpHeight(player) >= 16 || player.inv > 0;
+        if (h[id] == null) h[id] = leaps(player) || player.inv > 0;
         if (h[id]) return;
         force(player, h, ((185 + 30 * c.phase) * impulse) / h.life);
       }
@@ -463,7 +481,7 @@ function update(dt) {
   if (c.mode === 'coronation') {
     if ((c.clock -= dt) <= 0) {
       c.mode = 'ready';
-      each(() => gameSfx('victory'));
+      fightSfx('victory');
     }
     return;
   }
@@ -501,9 +519,11 @@ export const hemonFight = {
   start,
   everywhere: true,
   busy: () => audience() || c.mode === 'coronation' || !!ascentRoom(),
+  joins: (s) => (ascentRoom() ? hallAt(s.avatar) === ascentRoom() : onDais(s.avatar)),
+  loud: () => audience() || (!!ascentRoom() && c.alert && !c.cleared),
   hazards: () => [['Royal', c.marks]],
   syncSkip: ['marks'],
-  guestTick: (dt) => hazards(dt, true),
+  guestTick: hazards,
   bar() {
     const room = hallAt(player);
     if (room && room === ascentRoom() && !c.cleared && c.alert) return guardBar(room);

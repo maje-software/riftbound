@@ -1,7 +1,6 @@
 // Full combat ledger, one-time starter rewards, travel and both phases of the rotating road encounter.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((s) => s.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base, startCampaign, takePicture } from './browser.mjs';
 const b = await puppeteer.launch({ headless: true, defaultViewport: { width: 1366, height: 768 } });
 try {
   const p = await b.newPage(),
@@ -12,9 +11,7 @@ try {
   await p.click('[data-race=human]');
   await p.click('[data-class=warrior]');
   await startCampaign(p);
-  const snap = async (id) => {
-    if (process.env.SHOTS) await p.screenshot({ path: '/tmp/xr-' + id + '.jpg', quality: 93 });
-  };
+  const snap = (id) => takePicture(p, 'xr-' + id);
   const log = await p.evaluate(async () => {
     const D = window.__riftboundDebug;
     const { state, localSlot: s, player: a, slots } = await import('/src/core/state.js');
@@ -22,11 +19,11 @@ try {
     const { enemies } = await import('/src/world/map.js');
     const { setSupport } = await import('/src/world/elevation.js');
     const { waypoints } = await import('/src/world/waypoints.js');
-    const { frontierInteract } = await import('/src/encounters/frontier.js');
+    const { attune } = await import('/src/encounters/frontier.js');
     const { cast } = await import('/src/player/spells.js');
     const { hurtPlayer } = await import('/src/player/damage.js');
     const { road, roadFight: f } = await import('/src/encounters/roadwatch.js');
-    const { interact, expansionHint } = await import('/src/player/interact.js');
+    const { interact, interactHint } = await import('/src/player/interact.js');
     const { closeShop, buyOffer } = await import('/src/items/shop.js');
     const { defeatEnemy } = await import('/src/player/combat.js');
     const { followPlayer } = await import('/src/core/camera.js');
@@ -61,7 +58,7 @@ try {
         f,
         view,
         interact,
-        expansionHint,
+        interactHint,
         closeShop,
         buyOffer,
         check,
@@ -73,11 +70,11 @@ try {
     });
     D.step(1 / 60, 3);
     const start = { x: a.x, y: a.y };
-    shape({ ...start, kind: 'circle', maw: true, r: 58, delay: 0.65, damage: 42 });
+    shape({ ...start, kind: 'circle', warns: true, r: 58, delay: 0.65, damage: 42 });
     check(incomingShape()?.left === 0.65, 'No personal raid warning');
     view(a.x, a.y);
     shapes.length = 0;
-    shape({ ...start, kind: 'donut', maw: true, r0: 80, r: 170, delay: 0.6, damage: 37 });
+    shape({ ...start, kind: 'donut', warns: true, r0: 80, r: 170, delay: 0.6, damage: 37 });
     check(!incomingShape(), 'Warning inside a safe centre');
     shapes.length = 0;
     const starters = BOOK.filter((q) => q.reward?.firstWeapon);
@@ -89,7 +86,7 @@ try {
     check(s.bag.filter((i) => i.name === 'Watchman’s Hew' && i.bound === 'warrior').length === 1, 'Wrong starter reward');
     for (const w of waypoints.filter((w) => !s.progress.waypoints.includes(w.id)).slice(0, 2)) {
       D.teleport(w.x, w.y);
-      frontierInteract();
+      attune(w);
     }
     check(s.bag.filter((i) => i.name === 'Waystone Compass').length === 1, 'Waypoint bonus');
     D.teleport(start.x, start.y);
@@ -101,9 +98,7 @@ try {
     cast(0);
     check(a.riposteUntil > state.time, 'miss consumed riposte');
     state.skillCooldowns[0] = 0;
-    enemies.push(
-      setSupport({ x: a.x + 58, y: a.y, hp: 1e5, max: 1e5, kind: 'practice', practice: true, received: 0, r: 20 }),
-    );
+    enemies.push(setSupport({ x: a.x + 58, y: a.y, hp: 1e5, max: 1e5, kind: 'practice', practice: true, received: 0, r: 20 }));
     cast(0);
     check(!a.riposteUntil && s.breakdown.counter > 0 && a.combatTotal === s.breakdown.counter, 'riposte accounting');
     refreshMeter({ meter: true });
@@ -115,7 +110,7 @@ try {
     f.update(1 / 60);
     check(road.phase === 'offer', 'First visit failed ' + JSON.stringify(road));
     view(road.cartX, road.cartY + 57);
-    return [a.classId, road.place, road.x, road.y, road.cartX, road.cartY, expansionHint()];
+    return [a.classId, road.place, road.x, road.y, road.cartX, road.cartY, interactHint()];
   });
   console.log(log);
   await p.evaluate(() => {

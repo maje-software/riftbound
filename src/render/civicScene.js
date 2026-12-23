@@ -1,18 +1,18 @@
 // Palace interiors are continuous street-scale rooms, sharing the normal camera, avatars, dialogue and party depth.
 import { war } from '../encounters/war.js';
 import { seal } from './heraldry.js';
-import { cameraImpact, shake } from './effects.js';
+import { openView } from './effects.js';
 import { pocketAt } from '../core/constants.js';
 import { slots, state } from '../core/state.js';
 import { courtSide } from '../world/states.js';
 import { palaces } from '../world/palaces.js';
-import { ctx, cam, W, H } from './canvas.js';
+import { ctx, inView } from './canvas.js';
+import { drawBloodMagic, drawSworn } from './crimson.js';
 import { drawLocalDepth } from './depth.js';
-import { drawCombat, drawParty } from './actors.js';
+import { drawCombat, drawMember, drawParty } from './actors.js';
 import { drawPeople } from './quests.js';
 import { palaceFloor, palaceObjects } from './palace.js';
 import { disputeGround, disputeObjects } from './disputes.js';
-const visible = (x, y, r = 120) => x + r >= cam.x && y + r >= cam.y && x - r <= cam.x + W && y - r <= cam.y + H;
 export const civicScene = (id) => courtSide(id) || id === 'isle' || id === 'weir';
 function glints(side) {
   const hall = palaces[side],
@@ -20,7 +20,7 @@ function glints(side) {
   ctx.save();
   ctx.fillStyle = side === 'sun' ? '#fff0a6' : '#acfdfd';
   for (const o of hall.features) {
-    if (!visible(o.x, o.y)) continue;
+    if (!inView(o.x, o.y)) continue;
     const x = o.x,
       y = o.y - 44 + Math.sin(t * 2.5) * 3;
     ctx.shadowColor = ctx.fillStyle;
@@ -72,20 +72,20 @@ function audience(side) {
 }
 export function drawCivicScene(realm) {
   const side = courtSide(realm);
-  ctx.save();
-  if (!side && shake > 0) cameraImpact(ctx);
-  ctx.translate(-cam.x, -cam.y);
+  openView(ctx);
   if (side) palaceFloor(side);
   else disputeGround(realm);
+  if (side) drawSworn();
   drawLocalDepth((enqueue) => {
     if (side) {
       palaceObjects(side, enqueue);
       enqueue(palaces[side].throne.y, () => drawPeople());
-      for (const s of slots) if (pocketAt(s.avatar.x, s.avatar.y) === realm) enqueue(s.avatar.y, () => drawParty(false, s));
+      for (const s of slots) if (pocketAt(s.avatar.x, s.avatar.y) === realm) enqueue(s.avatar.y, drawMember, s);
     } else disputeObjects(realm, enqueue);
   });
-  drawCombat(visible);
+  drawCombat(inView);
   if (side) {
+    drawBloodMagic();
     glints(side);
     audience(side);
   } else drawParty();

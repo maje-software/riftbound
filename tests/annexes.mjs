@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { closed, rooms, wings, passages } from '../src/world/annexes.js';
 import { pocketAt, OVERWORLD_WIDTH as W } from '../src/core/constants.js';
-import puppeteer, { startCampaign } from './browser.mjs';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 
 const old = { belfry: [445, 445, 535], warren: [430, 430, 520], mine: [438, 490] };
 for (const key of Object.keys(rooms)) {
@@ -30,7 +30,7 @@ try {
   const p = await browser.newPage(),
     errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
-  await p.goto((process.argv[2] || 'http://localhost:5173/') + '?manual=1&seed=12345');
+  await p.goto(base + '?manual=1&seed=12345');
   await p.waitForSelector('[data-class=warrior]');
   await p.click('[data-class=warrior]');
   await startCampaign(p);

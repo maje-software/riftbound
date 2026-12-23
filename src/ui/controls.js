@@ -1,12 +1,11 @@
 // Keyboard, mouse and touch input.
-import { addRecapButton } from './recap.js';
 import { pointer, trackPointer, leavePointer } from '../render/pointer.js';
 import { bridges } from '../world/rivers.js';
 import { setSupport } from '../world/elevation.js';
 import { beforeAdventure } from './prologue.js';
 import { focus, survey } from '../core/scout.js';
 import { actionKey, relayPointer, trackShiftDash } from './bindings.js';
-import { arrival, saveCampaign } from '../save/campaign.js';
+import { arrival } from '../save/campaign.js';
 import { quickHeal } from './ribbon.js';
 import { initAudio, toggleGameAudio } from '../audio/audio.js';
 import { clearInput, queueAction } from '../core/actions.js';
@@ -15,15 +14,18 @@ import { pickGround } from '../core/projection.js';
 import { toast } from '../core/events.js';
 import { clamp } from '../core/math.js';
 import { terrainLab, NET } from '../core/session.js';
-import { input, mouseWorld, player, slots, state } from '../core/state.js';
+import { input, mouseWorld, player, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { chooseOrigin } from '../player/origins.js';
+import { present } from '../player/ready.js';
 import { cam, canvas, zoom } from '../render/canvas.js';
-import { openPausedOptions, frontSettings, persistSoon } from './frontierPanel.js';
 import { profile } from './lobby.js';
 import { waitingForMenu, activePanel, renderBag, renderGear, togglePanel } from './panels.js';
 import { clampY } from '../world/layers.js';
 import { wakeLine } from '../world/homelands.js';
+import { zoomBy } from '../save/settings.js';
+import { openPauseMenu, showCard } from './pauseMenu.js';
+import { startsElsewhere } from './campaigns.js';
 
 export const start = () => {
   if (!profile) return;
@@ -31,11 +33,11 @@ export const start = () => {
   if (NET.role === 'guest' && NET.myId == null) return; // not joined yet
   // A network guest may already be "started" by the host; the title screen still has to close.
   if (state.started && opening.style.display === 'none') return;
-  if (!state.started && !terrainLab && !player.originLocked && beforeAdventure(profile, enterWorld)) return;
+  if (!state.started && startsElsewhere()) return;
+  if (!state.started && !terrainLab && !player.originLocked && beforeAdventure(enterWorld)) return;
   enterWorld();
 };
 function enterWorld() {
-  const opening = document.getElementById('overlay');
   if (!player.originLocked) {
     if (NET.role === 'guest')
       queueAction({
@@ -58,8 +60,7 @@ function enterWorld() {
   if (!workshopStart) setSupport(player, player.surfaceId);
   state.started = true;
   initAudio();
-  opening.style.display = 'none';
-  opening.setAttribute('aria-hidden', 'true');
+  showCard(false);
   toast(NET.returnHero ? 'REJOINING WITH YOUR SAVED HERO' : workshopStart ? 'F6 TARGETS  ·  F7 TOUR  ·  F8 SURVEY  ·  F9 DUEL  ·  F10 WINGS' : arrival ? 'WELCOME BACK  ·  ' + arrival.toUpperCase() : wakeLine(player.raceId));
 }
 const startButton = document.getElementById('start');
@@ -82,159 +83,139 @@ const dropInput = () => {
   queueAction({ type: 'moveTo', x: null });
 };
 
+const walkToCursor = () =>
+  queueAction({ type: 'moveTo', x: clamp(mouseWorld.x, player.r, world.w - player.r), y: clampY(mouseWorld.y, player.r) });
+// Jump, and a dash when it is pressed twice.
+let jumpAt = -Infinity,
+  jumpTime = -Infinity;
+function travel(k, stamp, physicalShift = false) {
+  if (k === 'shift' || blood.state === 'summoning') {
+    jumpAt = -Infinity;
+    const action = { type: 'dash', allowSkip: k === ' ' };
+    if (physicalShift) trackShiftDash(action);
+    queueAction(action);
+  } else if (stamp >= jumpAt && stamp - jumpAt <= 300 && state.time - jumpTime <= 0.32) {
+    jumpAt = -Infinity;
+    queueAction({ type: 'dash', allowSkip: false });
+  } else {
+    jumpAt = stamp;
+    jumpTime = state.time;
+    queueAction({ type: 'jump' });
+  }
+}
+const send = (type) => () => queueAction({ type });
+const cast = (slot) => () => queueAction({ type: 'cast', slot });
+const travels = (e, k) => travel(k, e.timeStamp, !e.riftAction && e.key === 'Shift');
+// What a key does in the world, once per press. Walking is read from input.keys by the simulation. The atlas, the journal and the
+// other pages of the big panel have their keys in frontierPanel.js.
+const PRESS = {
+  1: cast(0),
+  2: cast(1),
+  3: cast(2),
+  4: cast(3),
+  5: cast(4),
+  ' ': travels,
+  shift: travels,
+  e: send('interact'),
+  enter: send('interact'),
+  tab: send('focus'),
+  u: send('ultimate'),
+  v: send('signature'),
+  x: send('weapon'),
+  z: send('mount'),
+  i: send('torch'),
+  home: send('recallCourt'),
+  r: () => quickHeal(),
+  c: () => togglePanel('characterPanel'),
+  b: () => togglePanel('bagPanel'),
+  mouse0: () => (input.holdAttack = true),
+  mouse2: walkToCursor,
+  k: send('godMode'), // debug (player/cheats.js): no damage
+  escape() {
+    dropInput();
+    openPauseMenu();
+  },
+};
+// These also answer to the repeats of a key that is held down.
+const HOLD = {
+  j: send('attack'),
+  l: () => queueAction({ type: 'debugStrike', x: mouseWorld.x, y: mouseWorld.y }), // debug: 8% of the target's health
+  '=': () => zoomBy(1),
+  '-': () => zoomBy(-1),
+};
+// Keys that would scroll the page or leave it.
+const SCROLLS = [' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'home', '1', '2', '3', '4', '5'];
+const byId = (id) => document.getElementById(id);
+// The title, the character creation and the pause menu: Enter goes on, Escape goes back.
+function titleKey(e, k) {
+  if (e.target.tagName === 'BUTTON' && k !== 'escape') return;
+  if (e.repeat || !['enter', ' ', 'escape'].includes(k)) return;
+  e.preventDefault();
+  const resume = byId('resume'),
+    accept = byId('acceptOrigin'),
+    back = byId('backOrigin');
+  if (resume) resume.click();
+  else if (k === 'escape') {
+    if (back && !back.hidden) back.click();
+  } else if (accept && !accept.hidden) accept.click();
+  else if (!startButton.hidden && !startButton.disabled) startButton.click();
+}
+// A shop or the talents are open (or about to be): true when the key goes no further.
+function windowKey(e, k) {
+  if (state.shopOpen) {
+    if ((k === 'escape' || k === 'e') && !e.repeat) queueAction({ type: 'closeShop' });
+    return true;
+  }
+  if (k === 't') {
+    if (!e.repeat) queueAction({ type: waitingForMenu() ? 'closeTalents' : 'openTalents' });
+    return true;
+  }
+  if (!waitingForMenu()) return false;
+  if (k === 'escape') {
+    e.preventDefault();
+    queueAction({ type: 'closeTalents' });
+  }
+  return true;
+}
+// Three more modules hear the keys before this one, all in the capture phase: bindings.js (a key being bound, a held modifier),
+// frontierPanel.js (its pages, the bag and the hero while they are open) and dialogue.js (a conversation).
+function keyDown(e) {
+  if (e.target?.tagName === 'INPUT') return;
+  const overlay = byId('overlay'),
+    titled = overlay.style.display !== 'none';
+  if (overlay.classList.contains('watchingPrologue')) return;
+  // A host can already be playing while a guest is creating their hero. Keep native Tab and buttons working.
+  const forButtons = e.key === 'Tab' || (e.target.tagName === 'BUTTON' && e.key !== 'Escape');
+  if (titled && !overlay.classList.contains('paused') && forButtons) return;
+  const k = actionKey(e);
+  if (state.started && k === ' ' && focus()) {
+    e.preventDefault();
+    jumpAt = -Infinity;
+    survey.focus = null;
+    return;
+  }
+  if (k === 'unbound') return;
+  if (state.started && ['tab', ' ', 'arrowup', 'arrowdown', 'arrowright', 'arrowleft', 'enter'].includes(e.key.toLowerCase()))
+    e.preventDefault();
+  if (state.started && (e.ctrlKey || e.altKey || e.metaKey || e.key.startsWith('F'))) e.preventDefault();
+  if (titled) return titleKey(e, k);
+  if (k === 'n' && !e.repeat) return toggleGameAudio();
+  if (state.dead || activePanel || windowKey(e, k)) return;
+  if (!state.started && (k === 'enter' || k === ' ')) {
+    e.preventDefault();
+    return start();
+  }
+  if (SCROLLS.includes(k)) e.preventDefault();
+  if (!e.repeat && pointer.inside) aimAt(pointer.x, pointer.y);
+  input.keys[k] = true;
+  if (HOLD[k]) HOLD[k]();
+  else if (!e.repeat) PRESS[k]?.(e, k);
+}
+
 // Runs once at startup, called by main.js.
 export function setupControls() {
   startButton.addEventListener('click', start);
-  let jumpAt = -Infinity,
-    jumpTime = -Infinity;
-  function travel(k, stamp, physicalShift = false) {
-    if (k === 'shift' || blood.state === 'summoning') {
-      jumpAt = -Infinity;
-      const action = { type: 'dash', allowSkip: k === ' ' };
-      if (physicalShift) trackShiftDash(action);
-      queueAction(action);
-    } else if (stamp >= jumpAt && stamp - jumpAt <= 300 && state.time - jumpTime <= 0.32) {
-      jumpAt = -Infinity;
-      queueAction({ type: 'dash', allowSkip: false });
-    } else {
-      jumpAt = stamp;
-      jumpTime = state.time;
-      queueAction({ type: 'jump' });
-    }
-  }
-  addEventListener('keydown', (e) => {
-    if (e.target && e.target.tagName === 'INPUT') return;
-    const overlay = document.getElementById('overlay');
-    if (overlay.classList.contains('watchingPrologue')) return;
-    // A host can already be playing while a guest is creating their hero. Keep native Tab and buttons working.
-    if (
-      overlay.style.display !== 'none' &&
-      !overlay.classList.contains('paused') &&
-      (e.key === 'Tab' || (e.target.tagName === 'BUTTON' && e.key !== 'Escape'))
-    )
-      return;
-    let k = actionKey(e);
-    if (state.started && k === ' ' && focus()) {
-      e.preventDefault();
-      jumpAt = -Infinity;
-      survey.focus = null;
-      return;
-    }
-    if (k === 'unbound') return;
-    if (state.started && ['tab', ' ', 'arrowup', 'arrowdown', 'arrowright', 'arrowleft', 'enter'].includes(e.key.toLowerCase()))
-      e.preventDefault();
-    if (state.started && (e.ctrlKey || e.altKey || e.metaKey || e.key.startsWith('F'))) e.preventDefault();
-    if (document.getElementById('overlay').style.display !== 'none') {
-      if (e.target.tagName === 'BUTTON' && k !== 'escape') return;
-      if (!e.repeat && (k === 'enter' || k === ' ' || k === 'escape')) {
-        e.preventDefault();
-        const resume = document.getElementById('resume');
-        const accept = document.getElementById('acceptOrigin'),
-          back = document.getElementById('backOrigin');
-        if (resume) resume.click();
-        else if (k === 'escape') {
-          if (back && !back.hidden) back.click();
-        } else if (accept && !accept.hidden) accept.click();
-        else if (!startButton.hidden && !startButton.disabled) startButton.click();
-      }
-      return;
-    }
-    if (k === 'n' && !e.repeat) {
-      toggleGameAudio();
-      return;
-    }
-    if (state.dead || state.won || activePanel) return;
-    if (state.shopOpen) {
-      if (k === 'escape' || k === 'e') {
-        if (!e.repeat) queueAction({ type: 'closeShop' });
-      }
-      return;
-    }
-    if (k === 't') {
-      if (!e.repeat) queueAction({ type: waitingForMenu() ? 'closeTalents' : 'openTalents' });
-      return;
-    }
-    if (waitingForMenu()) {
-      if (k === 'escape') {
-        e.preventDefault();
-        queueAction({ type: 'closeTalents' });
-      }
-      return;
-    }
-    if (!state.started && (k === 'enter' || k === ' ')) {
-      e.preventDefault();
-      start();
-      return;
-    }
-    if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
-    if (k === '=' || k === '-') {
-      frontSettings.cameraZoom = clamp(Math.round((frontSettings.cameraZoom + (k === '=' ? 0.08 : -0.08)) * 100) / 100, 0.8, 1.7);
-      persistSoon();
-      return;
-    }
-    if (!e.repeat && pointer.inside) aimAt(pointer.x, pointer.y);
-    input.keys[k] = true;
-    if ((k === ' ' || k === 'shift') && !e.repeat) travel(k, e.timeStamp, !e.riftAction && e.key === 'Shift');
-    if (k >= '1' && k <= '5') {
-      e.preventDefault();
-      if (!e.repeat) queueAction({ type: 'cast', slot: Number(k) - 1 });
-      return;
-    }
-    if(k==='home'&&!e.repeat){e.preventDefault();queueAction({type:'recallCourt'});return;}
-    if (k === 'j') queueAction({ type: 'attack' });
-    if (k === 'i' && !e.repeat) queueAction({ type: 'torch' });
-    // Debug keys (player/cheats.js): L takes 8% of the target's health, K makes you immune to damage.
-    if (k === 'l') queueAction({ type: 'debugStrike', x: mouseWorld.x, y: mouseWorld.y });
-    if (k === 'k' && !e.repeat) queueAction({ type: 'godMode' });
-    if ((k === 'e' || k === 'enter') && !e.repeat) queueAction({ type: 'interact' });
-    if (k === 'mouse0') input.holdAttack = true;
-    if (k === 'mouse2' && !e.repeat)
-      queueAction({ type: 'moveTo', x: clamp(mouseWorld.x, player.r, world.w - player.r), y: clampY(mouseWorld.y, player.r) });
-    if (!e.repeat && k === 'tab') queueAction({ type: 'focus' });
-    if (!e.repeat && k === 'u') queueAction({ type: 'ultimate' });
-    if (!e.repeat && k === 'v') queueAction({ type: 'signature' });
-    if (!e.repeat && k === 'x') queueAction({ type: 'weapon' });
-    if (!e.repeat && k === 'r') quickHeal();
-    if (!e.repeat && k === 'z') queueAction({ type: 'mount' });
-    if (!e.repeat && k === 'c') {
-      togglePanel('characterPanel');
-    }
-    if (!e.repeat && k === 'b') {
-      togglePanel('bagPanel');
-    }
-    if (k === 'escape' && state.started && !e.repeat) {
-      document.getElementById('overlay').classList.add('paused');
-      dropInput();
-      if (NET.role === 'solo' && slots.length === 1) state.started = false;
-      document.getElementById('overlay').removeAttribute('aria-hidden');
-      document.getElementById('overlay').style.display = 'grid';
-      document.getElementById('card').innerHTML =
-        `<div class="eyebrow">${state.started ? 'IN GAME' : 'PAUSED'}</div><h1>RIFT<span>BOUND</span></h1><p>${state.started ? 'Your party is still in the world.' : 'Autosave every 15 seconds · Export in Options'}</p><button id="resume">RESUME ADVENTURE</button><button id="pauseOptions">OPTIONS</button>${NET.role !== 'guest' ? '<button id="quickSave">SAVE CAMPAIGN</button>' : ''}` +
-        (NET.role !== 'solo'
-          ? '<div style="margin-top:12px"><button id="leaveGame" class="secondary" type="button">LEAVE GAME</button></div>'
-          : '');
-      document.getElementById('pauseOptions').onclick = openPausedOptions;
-      addRecapButton();
-      const save = document.getElementById('quickSave');
-      if (save)
-        save.onclick = () => {
-          save.textContent = saveCampaign() ? 'Campaign saved' : 'Could not save';
-          save.blur();
-        };
-      const lv = document.getElementById('leaveGame');
-      if (lv)
-        lv.onclick = () => {
-          location.href = location.pathname;
-        };
-      document.getElementById('resume').onclick = () => {
-        state.started = true;
-        document.getElementById('overlay').classList.remove('paused');
-        initAudio();
-        document.getElementById('overlay').setAttribute('aria-hidden', 'true');
-        document.getElementById('overlay').style.display = 'none';
-      };
-    }
-  });
+  addEventListener('keydown', keyDown);
   addEventListener('keyup', (e) => {
     const k = actionKey(e);
     input.keys[k] = false;
@@ -289,8 +270,7 @@ export function setupControls() {
       if (!state.started || state.talentsPaused || e.ctrlKey || state.dead) return;
       e.preventDefault();
       updateAim(e);
-      frontSettings.cameraZoom = clamp(Math.round((frontSettings.cameraZoom - 0.08 * Math.sign(e.deltaY)) * 100) / 100, 0.8, 1.7);
-      persistSoon();
+      zoomBy(-Math.sign(e.deltaY));
     },
     { passive: false },
   );
@@ -315,18 +295,15 @@ export function setupControls() {
     if (document.hidden) dropInput();
   });
   canvas.addEventListener('pointerdown', (e) => {
-    if (!state.started || state.talentsPaused || state.dead || state.won || blood.state === 'summoning') return;
+    if (!present()) return;
     updateAim(e);
-    const sx = mouseWorld.x,
-      sy = mouseWorld.y;
     e.preventDefault();
     const key = actionKey(e);
     mouseKeys.set(e.button, key);
-    if (key === 'mouse2') {
-      queueAction({ type: 'moveTo', x: clamp(sx, player.r, world.w - player.r), y: clampY(sy, player.r) });
-    } else if (key === 'mouse0') {
+    if (key === 'mouse2') walkToCursor();
+    else if (key === 'mouse0') {
       input.holdAttack = true;
-      queueAction({ type: 'attack', aim: { x: sx, y: sy } });
+      queueAction({ type: 'attack', aim: { x: mouseWorld.x, y: mouseWorld.y } });
     } else if (key !== 'unbound') relayPointer(key, true);
   });
 }

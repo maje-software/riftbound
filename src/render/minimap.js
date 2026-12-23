@@ -4,10 +4,11 @@ import { expeditions, entranceAt } from '../world/expeditions.js';
 import { expeditionPins } from './expeditionPins.js';
 import { aeris, launchPad } from '../world/sky.js';
 import { halls } from '../world/caves.js';
-import { denAt } from '../world/aerie.js';
+import { denAt } from '../world/bellCaves.js';
 import { drawProvinceMarks, provincialBorders, provinceMarks } from './provinceChart.js';
 import { tint, drawStatePlan, statePlan } from './stateCharts.js';
 import { inkRanges, printCliffs, printRanges } from './reliefInk.js';
+import { dashes } from './dashes.js';
 import { arrow, campSign, diamond, dot, sign } from './mapSigns.js';
 import { drawPocketPlan } from './pocketPlans.js';
 import { surfaceKey } from './worldChart.js';
@@ -38,14 +39,14 @@ import { fights } from '../encounters/fights.js';
 import { progress } from '../player/progress.js';
 import { people } from '../quests/people.js';
 import { markOf } from '../quests/talk.js';
-import { CITY, buildings, cityWalls, roads, gates, gateTowers } from '../world/city.js';
+import { CITY, buildings, cityTowers, cityWalls, roads, gates } from '../world/city.js';
 import { groundY, layerOf, layerTop } from '../world/layers.js';
 import { enemies, traders } from '../world/map.js';
 import { rivers } from '../world/rivers.js';
 import { strongholds } from '../world/strongholds.js';
 import { waypoints } from '../world/waypoints.js';
-import { H, W, cam, ctx, zoom } from './canvas.js';
-import { groundTextures, terrainCanvas, terrainStep } from './ground.js';
+import { H, W, cam, ctx, zoom, stillCanvas } from './canvas.js';
+import { mainland } from './ground.js';
 import { weather } from './weather.js';
 import { outposts as camps } from '../world/outposts.js';
 
@@ -61,7 +62,7 @@ let hillshade;
 function printRelief() {
   const w = 560,
     h = Math.ceil((w * world.h) / OVERWORLD_WIDTH);
-  const tile = terrainCanvas(w, h),
+  const tile = stillCanvas(w, h),
     c = tile.getContext('2d'),
     im = c.createImageData(w, h);
   const stride = OVERWORLD_WIDTH / w;
@@ -84,17 +85,8 @@ function sheetLand(g) {
   g.save();
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.filter = 'brightness(1.45) saturate(0.78) contrast(0.84) blur(1.85px)';
-  g.drawImage(
-    groundTextures[0],
-    0,
-    0,
-    OVERWORLD_WIDTH / terrainStep,
-    groundTextures[0].height,
-    0,
-    0,
-    g.canvas.width,
-    g.canvas.height,
-  );
+  const { canvas: land, step } = mainland;
+  g.drawImage(land, 0, 0, OVERWORLD_WIDTH / step, land.height, 0, 0, g.canvas.width, g.canvas.height);
   g.filter = 'none';
   // The snow would outshine every sign on it.
   g.globalCompositeOperation = 'multiply';
@@ -105,7 +97,7 @@ function sheetLand(g) {
   g.restore();
 }
 function makeSheet() {
-  const c = terrainCanvas(SHEET, Math.round((SHEET * world.h) / OVERWORLD_WIDTH)),
+  const c = stillCanvas(SHEET, Math.round((SHEET * world.h) / OVERWORLD_WIDTH)),
     g = c.getContext('2d'),
     k = SHEET / OVERWORLD_WIDTH;
   sheetLand(g);
@@ -140,28 +132,48 @@ function makeSheet() {
   return c;
 }
 
-// Redraw the same plan in vector detail when a traveller zooms into a city.
-let towns;
-const cities = () =>
-  (towns ??= [...strongholds, { ...CITY, buildings, walls: cityWalls, gates, towers: gateTowers, side: 'home' }]);
-function paintCities(g, X, Y, k, seen) {
-  for (const p of provinces) {
-    if (!seen(X(p.x), Y(p.y), p.r * k)) continue;
-    g.save();
-    g.translate(X(p.x), Y(p.y));
-    g.scale(k, k);
-    g.translate(-p.x, -p.y);
-    atlasHamlet(g, p);
-    g.restore();
-  }
-  for (const s of cities()) {
-    if (!seen(X(s.x), Y(s.y), 3200 * k)) continue;
-    g.save();
-    g.translate(X(s.x), Y(s.y));
-    g.scale(k, k);
-    g.translate(-s.x, -s.y);
-    atlasTown(g, s, outlines[s.side]);
-    g.restore();
+const cities = () => [...strongholds, { ...CITY, buildings, walls: cityWalls, gates, towers: cityTowers, side: 'home' }];
+// The plans of the towns over the sheet, once a traveller looks closely. Up to the largest scale of the small map each is a
+// picture, painted once; the atlas goes closer and draws the shapes themselves.
+const PLAN_SCALE = 0.16;
+let plans; // { x, y, r: how far it reaches from there, paint(g), picture }
+function townPlans() {
+  if (plans) return plans;
+  const most = (list, far) => Math.max(...list.map(far));
+  plans = [
+    ...provinces.map((p) => ({
+      ...{ x: p.x, y: p.y, paint: (g) => atlasHamlet(g, p) },
+      r: 20 + most(p.buildings, (b) => Math.max(Math.abs(b.x - p.x) + b.w / 2, Math.abs(b.y - p.y) + (b.h ?? b.d))),
+    })),
+    ...cities().map((s) => ({
+      ...{ x: s.x, y: s.y, paint: (g) => atlasTown(g, s, outlines[s.side]) },
+      r: 100 + most(outlines[s.side], ([u, v]) => Math.max(Math.abs(u), Math.abs(v))),
+    })),
+  ];
+  return plans;
+}
+function paintTowns({ g, X, Y, scale, seen }) {
+  for (const t of townPlans()) {
+    const r = t.r * scale;
+    if (!seen(X(t.x), Y(t.y), r)) continue;
+    if (scale > PLAN_SCALE) {
+      g.save();
+      g.translate(X(t.x), Y(t.y));
+      g.scale(scale, scale);
+      g.translate(-t.x, -t.y);
+      t.paint(g);
+      g.restore();
+      continue;
+    }
+    if (!t.picture) {
+      const side = Math.ceil(2 * t.r * PLAN_SCALE);
+      t.picture = stillCanvas(side, side);
+      const p = t.picture.getContext('2d');
+      p.scale(side / (2 * t.r), side / (2 * t.r));
+      p.translate(t.r - t.x, t.r - t.y);
+      t.paint(p);
+    }
+    g.drawImage(t.picture, X(t.x) - r, Y(t.y) - r, 2 * r, 2 * r);
   }
 }
 
@@ -187,34 +199,20 @@ function questGivers() {
 }
 
 // Paints the part of the world around (view.x, view.y), view.scale pixels per unit of the world, w × h pixels big.
-// Returns the signs with a name, for pointing at them: [{ x, y, name, waypoint }].
+// names: the large chart, with everything written on it · small: the one in the corner · surface: 'ground' or 'tide' for the
+// continent on the other side of the sea. Returns the signs with a name, for pointing at them: [{ x, y, name, waypoint }].
 export function paintMap(g, w, h, view, { names = false, small = false, surface = null } = {}) {
   const here = chartKey();
   if (!surfaceKey(here)) surface = null;
-  const chart = surface || here,
+  const { scale } = view,
+    chart = surface || here,
     named = [],
     offset = layerTop(player.y),
-    X = (x) => w / 2 + (x - view.x) * view.scale,
-    Y = (y) => h / 2 + (y - offset - view.y) * view.scale,
+    X = (x) => w / 2 + (x - view.x) * scale,
+    Y = (y) => h / 2 + (y - offset - view.y) * scale,
     seen = (x, y, pad = 12) => x > -pad && y > -pad && x < w + pad && y < h + pad,
-    layer = layerOf(player.y),
-    pocket = surface ? (surface === 'ground' ? '' : 'tide') : pocketAt(player.x, player.y),
-    plan = statePlan(pocket),
-    local = here === chart,
-    charters = chart === 'ground' ? provinceMarks(view.scale, small) : [],
-    captions = names && !pocket && layer === 'ground' ? layCaptions(g, X, Y, view.scale, charters) : [],
-    // Draws the names of one kind that are at least partly in view; the places' names also answer to the pointer.
-    caption = (kind) => {
-      for (const o of captions) {
-        if (o.kind !== kind || !known(o.ax, o.ay)) continue;
-        if (o.y !== null && o.x + o.half > 0 && o.x - o.half < w && o.y + o.size > 0 && o.y - o.size < h)
-          sign(g, o.x, o.y, o.text, o.color, o.size);
-        if (kind !== 'zone' && kind !== 'charter' && seen(o.ax, o.ay)) named.push({ x: o.ax, y: o.ay, name: o.text });
-      }
-    };
-  g.save();
-  g.fillStyle = pocket && pocket !== 'tide' ? '#0b1520' : '#102c41';
-  g.fillRect(0, 0, w, h);
+    pocket = surface ? (surface === 'ground' ? '' : 'tide') : pocketAt(player.x, player.y);
+  // draw(x, y) paints a sign at this place of the world, if it is on this chart and in view.
   const put = (x, y, name, draw, extra) => {
     if (!onSheet(x, y, chart)) return;
     const px = X(x),
@@ -223,202 +221,224 @@ export function paintMap(g, w, h, view, { names = false, small = false, surface 
     draw(px, py);
     if (name) named.push({ x: px, y: py, name, ...extra });
   };
-  if (chart === 'ground') {
-    // Made once, from the ground as it is then: making it again when the finer ground arrived froze play for a
-    // quarter of a second, for a picture so blurred that the coarse ground serves it as well.
-    sheet ??= makeSheet();
-    const k = SHEET / OVERWORLD_WIDTH;
-    g.imageSmoothingEnabled = true;
-    // Only the part in view: enlarging the whole sheet every frame is what made the atlas stutter.
-    const left = Math.max(0, Math.floor((view.x - w / 2 / view.scale) * k) - 1),
-      top = Math.max(0, Math.floor((view.y - h / 2 / view.scale) * k) - 1),
-      wide = Math.min(sheet.width - left, Math.ceil((w / view.scale) * k) + 3),
-      high = Math.min(sheet.height - top, Math.ceil((h / view.scale) * k) + 3);
-    if (wide > 0 && high > 0)
-      g.drawImage(
-        sheet,
-        left,
-        top,
-        wide,
-        high,
-        X(left / k),
-        h / 2 + (top / k - view.y) * view.scale,
-        (wide / k) * view.scale,
-        (high / k) * view.scale,
-      );
-    inkRanges(g, X, Y, view.scale, w, h);
-    skybreakChart(g, X, Y, view.scale, w, h);
-    const blood = worldBloodAmount();
-    if (blood > 0) {
-      g.fillStyle = `rgba(120,0,24,${blood * 0.4})`;
-      g.fillRect(0, 0, w, h);
-    }
+  const m = {
+    ...{ g, w, h, view, scale, names, small, surface, chart, pocket, named, offset, X, Y, seen, put },
+    local: here === chart,
+    layer: layerOf(player.y),
+    plan: statePlan(pocket),
+  };
+  g.save();
+  const later = underMist(m);
+  // The mist hides what is painted so far and takes back the names of undiscovered places.
+  overMist(m, fog(g, w, h, view, named, surface || undefined), later);
+  g.restore();
+  return named;
+}
+// Everything that the mist may cover. Returns what is written above it later on: { realmNames(known), planSigns(put) }.
+function underMist(m) {
+  const { g, w, h, X, Y, scale, chart, pocket, plan, layer } = m,
+    later = {};
+  g.fillStyle = pocket && pocket !== 'tide' ? '#0b1520' : '#102c41';
+  g.fillRect(0, 0, w, h);
+  if (chart === 'ground') paintLand(m);
+  if (!pocket && layer !== 'ground') later.realmNames = realmChart(g, w, h, X, Y, scale, layer, m.names);
+  if (plan) later.planSigns = drawStatePlan(g, plan, m);
+  else if (pocket) drawPocketPlan(g, pocket, m);
+  if (chart === 'ground' && scale > 0.045) paintTowns(m);
+  markPlaces(m);
+  markFolk(m);
+  if (!pocket || pocket === 'tide' || plan) markTasks(m);
+  // What the screen shows.
+  if (m.local && (!m.names || scale > 0.03)) {
+    g.strokeStyle = '#ffffff88';
+    g.lineWidth = 1.2;
+    g.strokeRect(X(cam.x), Y(cam.y), W * scale, H * scale);
   }
-  const realmNames = !pocket && layer !== 'ground' ? realmChart(g, w, h, X, Y, view.scale, layer, names) : null;
-  let planSigns;
-  if (pocket) {
-    if (plan) planSigns = drawStatePlan(g, plan, X, Y, view.scale, put, names, small, sign);
-    else drawPocketPlan(g, pocket, { X, Y, scale: view.scale, put, names, small, surface });
+  return later;
+}
+function paintLand({ g, w, h, view, scale, X, Y }) {
+  // Made once, which takes a quarter of a second.
+  sheet ??= makeSheet();
+  const k = SHEET / OVERWORLD_WIDTH;
+  g.imageSmoothingEnabled = true;
+  // Only the part in view: enlarging the whole sheet every frame is what made the atlas stutter.
+  const left = Math.max(0, Math.floor((view.x - w / 2 / scale) * k) - 1),
+    top = Math.max(0, Math.floor((view.y - h / 2 / scale) * k) - 1),
+    wide = Math.min(sheet.width - left, Math.ceil((w / scale) * k) + 3),
+    high = Math.min(sheet.height - top, Math.ceil((h / scale) * k) + 3);
+  if (wide > 0 && high > 0) {
+    const y = h / 2 + (top / k - view.y) * scale;
+    g.drawImage(sheet, left, top, wide, high, X(left / k), y, (wide / k) * scale, (high / k) * scale);
   }
-  if (chart === 'ground' && view.scale > 0.045) paintCities(g, X, Y, view.scale, seen);
+  inkRanges(g, X, Y, scale, w, h);
+  skybreakChart(g, X, Y, scale, w, h);
+  const blood = worldBloodAmount();
+  if (blood > 0) {
+    g.fillStyle = `rgba(120,0,24,${blood * 0.4})`;
+    g.fillRect(0, 0, w, h);
+  }
+}
+// Waypoints, shops, lifts and passes.
+function markPlaces({ g, scale, small, chart, pocket, put }) {
+  const mark = (at, name, text, colour, size) => put(at.x, at.y, name, (x, y) => sign(g, x, y, text, colour, size));
   if (!pocket)
-    for (const p of waypoints)
-      put(
-        p.x,
-        p.y,
-        p.name,
-        (x, y) =>
-          diamond(g, x, y, small || view.scale < 0.017 ? 3.8 : 6, progress().waypoints.includes(p.id) ? '#8dffe0' : '#8a93a0'),
-        { waypoint: p.id },
-      );
+    for (const p of waypoints) {
+      const size = small || scale < 0.017 ? 3.8 : 6,
+        colour = progress().waypoints.includes(p.id) ? '#8dffe0' : '#8a93a0';
+      put(p.x, p.y, p.name, (x, y) => diamond(g, x, y, size, colour), { waypoint: p.id });
+    }
   if (chart === 'ground') {
-    if (view.scale > 0.05)
-      for (const t of traders) put(t.x, t.y, t.name + ' · trader', (x, y) => sign(g, x, y, '◈', '#ffd477', 13));
+    if (scale > 0.05) for (const t of traders) mark(t, t.name + ' · trader', '◈', '#ffd477', 13);
     // Shopkeepers and priests, when one looks closely enough.
-    if (view.scale > 0.085)
+    if (scale > 0.085)
       for (const p of people)
         if (!p.secret && (p.vendor || p.faith))
-          put(p.x, p.y, `${p.name} · ${p.title}`, (x, y) =>
-            sign(g, x, y, p.vendor ? '◈' : '✦', p.vendor ? '#ffd477' : '#d8ccff', 13),
-          );
+          mark(p, `${p.name} · ${p.title}`, p.vendor ? '◈' : '✦', p.vendor ? '#ffd477' : '#d8ccff', 13);
+    for (const q of passes) put(q.x, q.y, q.name + ' · Gloamspine crossing', (x, y) => passIcon(g, x, y, q, small ? 0.76 : 1.04));
   }
-  if (chart === 'sky' && view.scale >= 0.075) {
-    put(aeris.x, aeris.y, aeris.name, (x, y) => sign(g, x, y, '✦', '#c2f6ff', 14));
-    put(launchPad.x, launchPad.y, 'Sky Relay', (x, y) => sign(g, x, y, '⚑', '#fff2a0', 14));
+  if (chart === 'sky' && scale >= 0.075) {
+    mark(aeris, aeris.name, '✦', '#c2f6ff', 14);
+    mark(launchPad, 'Sky Relay', '⚑', '#fff2a0', 14);
   }
   if (chart === 'deep')
     for (const hall of halls)
-      if (hall.kind === 'entrance')
-        put(hall.x, hall.y, hall.name + ' · Lift to surface', (x, y) => sign(g, x, y, '↑', '#a0f7da', small ? 13 : 16));
-  if (chart === 'ground')
-    for (const q of passes) put(q.x, q.y, q.name + ' · Gloamspine crossing', (x, y) => passIcon(g, x, y, q, small ? 0.76 : 1.04));
+      if (hall.kind === 'entrance') mark(hall, hall.name + ' · Lift to surface', '↑', '#a0f7da', small ? 13 : 16);
+}
+// Fights, people with something to say and, close up, foes and soldiers.
+function markFolk({ g, scale, small, pocket, plan, layer, put }) {
+  const largest = scale < 0.016 ? 3 : 12;
   for (const f of fights())
-    for (const [x, y, color, r = 3, mark, label = ''] of f.marks?.() || [])
+    for (const [x, y, colour, r = 3, mark, label = ''] of f.marks?.() || [])
       if (!entranceAt(x, y))
         put(x, y, label, (px, py) =>
           mark
-            ? sign(g, px, py, mark, color, view.scale < 0.02 ? 14 : 19)
-            : dot(g, px, py, Math.min(r + (small ? 0 : 1), view.scale < 0.016 ? 3 : 12), color),
+            ? sign(g, px, py, mark, colour, scale < 0.02 ? 14 : 19)
+            : dot(g, px, py, Math.min(r + (small ? 0 : 1), largest), colour),
         );
-  if ((!pocket || pocket === 'tide' || plan) && layer === 'ground') {
+  if ((!pocket || pocket === 'tide' || plan) && layer === 'ground')
     for (const [p, m] of questGivers()) put(p.x, p.y, p.name, (x, y) => sign(g, x, y, m, '#ffd23c', small ? 16 : 20));
-  }
-  // Foes and soldiers, close up only.
-  if (view.scale > 0.045)
+  if (scale > 0.045)
     for (const e of enemies)
       if (e.hp > 0 && Math.abs(e.x - player.x) < 1500 && Math.abs(e.y - player.y) < 1200)
         put(e.x, e.y, '', (x, y) =>
           dot(g, x, y, e.kind === 'elite' ? 3.4 : 2.2, e.friend ? (e.side === 'sun' ? '#ffcc73' : '#95ede9') : '#ff4a5c'),
         );
-  if (!pocket || pocket === 'tide' || plan) {
-    const drawn = [];
-    for (const r of records()
-      .slice()
-      .sort((a, b) => Number(b.active) - Number(a.active))) {
-      for (const o of r.points) {
-        if (!onSheet(o.x, o.y, chart)) continue;
-        const px = X(o.x),
-          py = Y(o.y);
-        if (!seen(px, py) || drawn.some((p) => Math.hypot(px - p.x, py - p.y) < (p.id === r.num ? 14 : 9))) continue;
-        drawn.push({ x: px, y: py, id: r.num });
-        const color = r.active ? '#9bffe4' : '#ffe58c';
-        const rad = small ? 6 : 9;
-        g.lineWidth = r.active ? 2.5 : 1.6;
-        g.strokeStyle = color;
-        g.fillStyle = r.active ? '#083e3a' : '#49301c';
-        g.beginPath();
-        g.arc(px, py, rad, 0, Math.PI * 2);
-        g.fill();
-        g.stroke();
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillStyle = color;
-        g.font = 'bold ' + (small ? 10 : 12) + 'px sans-serif';
-        g.fillText(String(r.num), px, py + 0.5);
-        named.push({ x: px, y: py, task: r.q.id, name: r.q.title + ' · ' + r.text });
-      }
+}
+// Where the tasks lead, by their number in the list. The active one goes first, others keep clear of it.
+function markTasks({ g, X, Y, small, chart, seen, named }) {
+  const drawn = [];
+  for (const r of records()
+    .slice()
+    .sort((a, b) => Number(b.active) - Number(a.active))) {
+    for (const o of r.points) {
+      if (!onSheet(o.x, o.y, chart)) continue;
+      const px = X(o.x),
+        py = Y(o.y);
+      if (!seen(px, py) || drawn.some((p) => Math.hypot(px - p.x, py - p.y) < (p.id === r.num ? 14 : 9))) continue;
+      drawn.push({ x: px, y: py, id: r.num });
+      const color = r.active ? '#9bffe4' : '#ffe58c';
+      g.lineWidth = r.active ? 2.5 : 1.6;
+      g.strokeStyle = color;
+      g.fillStyle = r.active ? '#083e3a' : '#49301c';
+      g.beginPath();
+      g.arc(px, py, small ? 6 : 9, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = color;
+      g.font = 'bold ' + (small ? 10 : 12) + 'px sans-serif';
+      g.fillText(String(r.num), px, py + 0.5);
+      named.push({ x: px, y: py, task: r.q.id, name: r.q.title + ' · ' + r.text });
     }
   }
-  // What the screen shows.
-  if (local && (!names || view.scale > 0.03)) {
-    g.strokeStyle = '#ffffff88';
-    g.lineWidth = 1.2;
-    g.strokeRect(X(cam.x), Y(cam.y), W * view.scale, H * view.scale);
-  }
-  const known = fog(g, w, h, view, named, surface || undefined);
-  if (surfaceKey(chart) && view.scale >= 0.033)
-    for (const o of camps) {
-      const x = X(o.x),
-        y = Y(o.y);
-      if (!seen(x, y) || !onSheet(o.x, o.y, chart) || !known(x, y)) continue;
-      const top = y - Math.min(small ? 15 : 24, 7 + 76 * view.scale);
-      campSign(g, x, top, o.fort, small);
-      if (names) named.push({ x, y: top, name: o.fort ? 'Enemy stronghold' : 'Enemy camp', camp: o });
-    }
+}
+// Everything above the mist. known(x, y), in pixels: has this place been discovered?
+function overMist(m, known, { realmNames, planSigns }) {
+  const { g, X, Y, scale, names, small, chart, pocket, plan, layer } = m;
+  // Whatever is put here shows only where the land is known.
+  const put = (x, y, ...rest) => known(X(x), Y(y)) && m.put(x, y, ...rest);
+  if (surfaceKey(chart) && scale >= 0.033) markCamps(m, known);
   realmNames?.(known);
-  planSigns?.();
-  drawProvinceMarks(g, charters, put, (x, y) => known(X(x), Y(y)));
-  caption('zone');
-  caption('place');
-  caption('city');
-  caption('charter');
-  expeditionPins(g, chart, known, X, Y, put, small, view.scale);
-  if (names && !surface && !plan) {
-    const message =
-      NET.role !== 'solo' && !NET.testing
-        ? 'Room testing is off'
-        : prettyKey('reveal') + (survey.debug ? '   ·   Full reveal ON' : '   ·   Reveal entire map');
-    g.font = 'bold 12px Georgia';
-    g.fillStyle = '#09131fde';
-    g.fillRect(6, h - 25, Math.ceil(g.measureText(message).width) + 15, 21);
-    g.textAlign = 'left';
-    g.fillStyle = '#ffe5a0';
-    g.fillText(message, 12, h - 10);
-  }
-  const targetHere = pin.at && onSheet(pin.at.x, pin.at.y, chart);
-  const transit = local && pin.at && !targetHere && surfaceKey(chart) && onAtlas(pin.at);
-  if (transit) {
-    const landing = chartTarget(pin.at);
-    g.save();
-    g.strokeStyle = '#ffd578';
-    g.setLineDash([5, 5]);
-    g.lineWidth = 2;
-    g.beginPath();
-    g.moveTo(X(player.x), Y(player.y));
-    g.lineTo(X(landing.x), Y(landing.y));
-    g.stroke();
-    g.restore();
-  }
-  if (!local && targetHere) dot(g, X(pin.at.x), Y(pin.at.y), 6, '#ff9cf0');
-  if (local && targetHere && (!pocket || pocket === 'tide' || plan)) {
-    g.strokeStyle = pin.at.task ? '#bffff0' : '#ff9cf0';
-    g.lineWidth = 2;
-    g.setLineDash([5, 5]);
-    g.beginPath();
-    g.moveTo(X(player.x), Y(player.y));
-    if (!pocket && layer !== 'deep') {
-      const from = { x: player.x, y: groundY(player.y) },
-        to = { x: pin.at.x, y: groundY(pin.at.y) },
-        bends = layer === 'ground' ? landingTrail(from, to, roads) : [],
-        route = spineRoute(from, bends[0] || to, layer === 'sky' || !watch.open);
-      for (const q of route) g.lineTo(X(q.x), Y(q.y + offset));
-      // The range may stop the guide at a locked gate. Only continue when it actually reaches the Claw.
-      const end = route.at(-1);
-      if (bends.length && end?.x === bends[0].x && end.y === bends[0].y) {
-        for (const q of bends.slice(1)) g.lineTo(X(q.x), Y(q.y));
-        g.lineTo(X(to.x), Y(to.y));
-      }
-    } else g.lineTo(X(pin.at.x), Y(pin.at.y));
-    g.stroke();
-    g.setLineDash([]);
-    if (!pin.at.task) dot(g, X(pin.at.x), Y(pin.at.y), 5 + Math.sin(performance.now() / 200), '#ff9cf0');
-  }
+  planSigns?.(put);
+  const charters = chart === 'ground' ? provinceMarks(scale, small) : [];
+  drawProvinceMarks(g, charters, put);
+  if (names && !pocket && layer === 'ground') writeNames(m, charters, known);
+  expeditionPins(g, chart, put, small, scale);
+  if (names && !m.surface && !plan) revealHint(m);
+  guide(m);
+  // The party and oneself show in the mist as well.
   for (const s of slots)
     if (s !== localSlot && !s.sim.dead)
-      put(s.avatar.x, s.avatar.y, s.name, (x, y) => arrow(g, x, y, s.avatar.face || 0, s.color, 6));
-  if (local) put(player.x, player.y, '', (x, y) => arrow(g, x, y, player.face || 0, '#ffffff'));
-  g.restore();
-  return named;
+      m.put(s.avatar.x, s.avatar.y, s.name, (x, y) => arrow(g, x, y, s.avatar.face || 0, s.color, 6));
+  if (m.local) m.put(player.x, player.y, '', (x, y) => arrow(g, x, y, player.face || 0, '#ffffff'));
+}
+function markCamps({ g, X, Y, scale, small, names, chart, seen, named }, known) {
+  for (const o of camps) {
+    const x = X(o.x),
+      y = Y(o.y);
+    if (!seen(x, y) || !onSheet(o.x, o.y, chart) || !known(x, y)) continue;
+    const top = y - Math.min(small ? 15 : 24, 7 + 76 * scale);
+    campSign(g, x, top, o.fort, small);
+    if (names) named.push({ x, y: top, name: o.fort ? 'Enemy stronghold' : 'Enemy camp', camp: o });
+  }
+}
+// The names that are at least partly in view. Those of places also answer to the pointer.
+function writeNames({ g, w, h, X, Y, scale, seen, named }, charters, known) {
+  const captions = layCaptions(g, X, Y, scale, charters);
+  for (const kind of ['zone', 'place', 'city', 'charter'])
+    for (const o of captions) {
+      if (o.kind !== kind || !known(o.ax, o.ay)) continue;
+      if (o.y !== null && o.x + o.half > 0 && o.x - o.half < w && o.y + o.size > 0 && o.y - o.size < h)
+        sign(g, o.x, o.y, o.text, o.color, o.size);
+      if (kind !== 'zone' && kind !== 'charter' && seen(o.ax, o.ay)) named.push({ x: o.ax, y: o.ay, name: o.text });
+    }
+}
+function revealHint({ g, h }) {
+  const message =
+    NET.role !== 'solo' && !NET.testing
+      ? 'Room testing is off'
+      : prettyKey('reveal') + (survey.debug ? '   ·   Full reveal ON' : '   ·   Reveal entire map');
+  g.font = 'bold 12px Georgia';
+  g.fillStyle = '#09131fde';
+  g.fillRect(6, h - 25, Math.ceil(g.measureText(message).width) + 15, 21);
+  g.textAlign = 'left';
+  g.fillStyle = '#ffe5a0';
+  g.fillText(message, 12, h - 10);
+}
+// The pin of the player and the way to it: through the passes and along the roads, or to the pier if it is overseas.
+function guide({ g, X, Y, chart, local, pocket, plan, layer, offset }) {
+  const at = pin.at;
+  if (!at) return;
+  const here = onSheet(at.x, at.y, chart);
+  if (!local) {
+    if (here) dot(g, X(at.x), Y(at.y), 6, '#ff9cf0');
+    return;
+  }
+  const lead = (colour, stops) => {
+    g.strokeStyle = colour;
+    g.lineWidth = 2;
+    const line = [player, ...stops].map((p) => [X(p.x), Y(p.y)]);
+    g.stroke(dashes(line, [5, 5]));
+  };
+  if (!here) {
+    if (surfaceKey(chart) && onAtlas(at)) lead('#ffd578', [chartTarget(at)]);
+    return;
+  }
+  if (pocket && pocket !== 'tide' && !plan) return;
+  let stops = [at];
+  if (!pocket && layer !== 'deep') {
+    const from = { x: player.x, y: groundY(player.y) },
+      to = { x: at.x, y: groundY(at.y) },
+      bends = layer === 'ground' ? landingTrail(from, to, roads) : [];
+    stops = [...spineRoute(from, bends[0] || to, layer === 'sky' || !watch.open)];
+    // The range may stop the guide at a locked gate. Only continue when it actually reaches the Claw.
+    const end = stops.at(-1);
+    if (bends.length && end?.x === bends[0].x && end.y === bends[0].y) stops.push(...bends.slice(1), to);
+    stops = stops.map(({ x, y }) => ({ x, y: y + offset }));
+  }
+  lead(at.task ? '#bffff0' : '#ff9cf0', stops);
+  if (!at.task) dot(g, X(at.x), Y(at.y), 5 + Math.sin(performance.now() / 200), '#ff9cf0');
 }
 const regionNames = () => [
   [6880, 4020, 'EMBERWATCH', '#ffe79c'],
@@ -595,7 +615,7 @@ export function drawVignette() {
   const w = innerWidth,
     h = innerHeight;
   if (!vignetteCache || vignetteCache.w !== w || vignetteCache.h !== h) {
-    const c = terrainCanvas(384, Math.max(1, Math.round((384 * h) / w))),
+    const c = stillCanvas(384, Math.max(1, Math.round((384 * h) / w))),
       g = c.getContext('2d'),
       gr = g.createRadialGradient(
         c.width / 2,

@@ -11,7 +11,7 @@ export const WANDERERS = [
     x: 18620,
     y: 14820,
     voice: 'woman-low',
-    look: { hat: 'hood', coat: '#325274', trim: '#77ffe6', hair: '#e9d8be', face: 'scar' },
+    look: { hat: 'hood', coat: '#325274', trim: '#77ffe6', hair: '#e9d8be', face: 'scar', carries: 'lens' },
     lines: [['I used to count the moths on the glass. Now they count us.']],
   },
   {
@@ -41,7 +41,7 @@ export const WANDERERS = [
     x: CX - 325,
     y: CY + 20,
     voice: 'man-old',
-    look: { coat: '#503d89', trim: '#83eaea', face: 'glasses', beard: '#c0b2a2', hat: 'wide' },
+    look: { coat: '#503d89', trim: '#83eaea', face: 'glasses', beard: '#c0b2a2', hat: 'wide', carries: 'crook' },
     lines: [['I’ve a map for the caves and another for the sky. I keep them in different pockets.']],
   },
   {
@@ -51,7 +51,7 @@ export const WANDERERS = [
     x: CX - 462,
     y: CY - 10,
     voice: 'woman',
-    look: { coat: '#226651', trim: '#b4f293', hat: 'flower', hair: '#b45926', style: 'braids' },
+    look: { coat: '#226651', trim: '#b4f293', hat: 'flower', hair: '#b45926', style: 'braids', carries: 'lantern' },
     lines: [['The people here used to pay me in apples. Lately I’d settle for the pips.']],
   },
 
@@ -61,9 +61,8 @@ export const WANDERERS = [
     title: 'Keeper of the ferry',
     x: far(1780) + 218,
     y: far(2010) + 53,
-    job: 'ferryman',
     voice: 'man-old',
-    look: { hat: 'wide', coat: '#225972', trim: '#eab879', hair: '#9b8565', beard: '#ceb298' },
+    look: { hat: 'wide', coat: '#225972', trim: '#eab879', hair: '#9b8565', beard: '#ceb298', carries: 'lantern' },
     lines: [['When the tide comes in, the old church bell rings under the water. We used to set our watches by it.']],
   },
   // The first person everybody meets: she keeps the fire at Emberwatch (placed by world/emberwatch.js).
@@ -71,12 +70,9 @@ export const WANDERERS = [
     id: 'hale',
     name: 'Warden Hale',
     title: 'Keeps the fire at Emberwatch',
-    x: far(1780) - 168,
-    y: far(2010) - 152,
-    job: 'warden',
     voice: 'woman-low',
     vendor: 'wardens',
-    look: { style: 'braids', hat: 'cap', coat: '#7a4a2a', trim: '#f0c46a', hair: '#5a3a24' },
+    look: { style: 'braids', hat: 'cap', coat: '#7a4a2a', trim: '#f0c46a', hair: '#5a3a24', carries: 'flag', brooch: '#ffc15b' },
     after: {
       ember3: [
         ['Sorrel will have told you about the two cities by now. Whatever you pick, come back and sit by the fire sometimes.'],
@@ -96,7 +92,7 @@ export const WANDERERS = [
     job: 'envoy',
     voice: 'man',
     vendor: 'hearth',
-    look: { coat: '#5f7f5a', trim: '#f0e0b0', hair: '#7a4a2c', beard: '#7a4a2c' },
+    look: { coat: '#5f7f5a', trim: '#f0e0b0', hair: '#7a4a2c', beard: '#7a4a2c', tool: 'scroll' },
     after: {
       dawn8: [['They’re writing to each other directly now, so I’m out of work. I’ve never been so pleased about anything.']],
       veil8: [['They’re writing to each other directly now, so I’m out of work. I’ve never been so pleased about anything.']],
@@ -242,7 +238,6 @@ export const WANDERERS = [
     x: far(16800) - 190,
     y: far(2260) + 150,
     vendor: 'maw',
-    job: 'doorkeeper',
     voice: 'man-low',
     look: { coat: '#5a5348', trim: '#fff0b0', hair: '#3c352c', hat: 'hood', hatColor: '#4a4338', face: 'mask', aura: '#ffe9a0' },
     lines: [

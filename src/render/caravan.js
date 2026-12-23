@@ -8,7 +8,8 @@ import { state } from '../core/state.js';
 import { ctx as g, cam, W, H } from './canvas.js';
 import { line as l, shape as p, oval as o, paintHorse } from './horses.js';
 import { glow, shade } from './landscape.js';
-import { frontSettings } from '../ui/frontierPanel.js';
+import { groundLift } from './depth.js';
+import { frontSettings } from '../save/settings.js';
 const colours = ['#e6aa3f', '#a53b53', '#2b8c85', '#955abb', '#5179b2'],
   ink = '#281b31',
   gold = '#ffcd72';
@@ -203,7 +204,7 @@ export function roadLife(add) {
       const a = t * 0.51 + i * 1.77 + c.x;
       const x = c.x + Math.sin(a) * (34 + i * 13) + i * 19,
         y = c.y + 29 + i * 12 + Math.cos(a * 0.8) * 11;
-      add(y, chicken, { x, y, t: t + i, d: Math.cos(a) < 0 ? -1 : 1, i });
+      add(y, chicken, { x, y, t: t + i, d: Math.cos(a) < 0 ? -1 : 1, i }, groundLift(x, y));
     }
   }
 }

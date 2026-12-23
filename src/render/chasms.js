@@ -4,7 +4,7 @@ import { cavePitAt, chasms } from '../world/chasms.js';
 import { terrainZ } from '../world/elevation.js';
 import { hash2, terrainHash } from '../core/math.js';
 import { state } from '../core/state.js';
-import { ctx, cam, W, H, stillCanvas } from './canvas.js';
+import { ctx, cam, W, H, stillCanvas, inView } from './canvas.js';
 import { tinted } from './gradients.js';
 import { box, gem, plane, spot, stroke, tint } from './travertine.js';
 
@@ -330,18 +330,31 @@ function bake(c) {
   if (c.bridge) walkway(g, art);
   return art;
 }
+function diamond(path, x, y, w, h) {
+  path.moveTo(x, y - h);
+  path.lineTo(x + w, y);
+  path.lineTo(x, y + h);
+  path.lineTo(x - w, y);
+  path.closePath();
+}
 function shimmer(g, art, t) {
   const { stars, springs, c } = art;
   const [, , , , , flow, spark] = palette[c.zone];
   if (stars.length) {
-    g.save();
-    g.clip(art.path);
+    const bright = new Path2D(),
+      dim = new Path2D();
     for (const [x, y, seed] of stars) {
       const v = (t * 0.23 + seed) % 1;
       const h = 1.7 * Math.sin(v * Math.PI),
         u = x + 6 * Math.sin(t * 1.6 + seed * 75);
-      gem(g, u, y + 24 - 70 * v, h, h * 1.78, seed < 0.56 ? spark : flow);
+      if (inView(u, y + 24 - 70 * v, 170)) diamond(seed < 0.56 ? bright : dim, u, y + 24 - 70 * v, h, h * 1.78);
     }
+    g.save();
+    g.clip(art.path);
+    g.fillStyle = spark;
+    g.fill(bright);
+    g.fillStyle = flow;
+    g.fill(dim);
     g.restore();
   }
   for (const { x, y, h, w } of springs) {
@@ -415,7 +428,7 @@ export function chartChasms(g, coastal = false) {
 // A visible fracture builds for two beats before each impact. The flash and the hurt area share the same floor.
 function warning(g,f){
   if(!f)return;
-  const {x,y,age:a,kind,active,r}=f;
+  const { x, y, age: a, warn, kind, active, r, w, h } = f;
   const time=state.time;
   g.save();g.translate(x,y-terrainZ(x,y));
   if(kind==='planks'){
@@ -424,11 +437,12 @@ function warning(g,f){
       plane(g,'#bc3527',s*55,15,s*55-10,32,s*55+10,32);
       stroke(g,2,'#ffed93',s*55,20,s*55,28);
     }
-    for(let j=0;j<6;j++){
-      const v=j*16-46;
-      if(active){
-        box(g,-64,v,128,17,'#0a0917');
-        const shrink=Math.max(0,1-(a-4)*2.8+j*.065);
+    const row = h / 3; // six planks from edge to edge of the gap
+    for (let j = 0; j < 6; j++) {
+      const v = j * row - h;
+      if (active) {
+        box(g, -w, v, 2 * w, row + 1, '#0a0917');
+        const shrink = Math.max(0, 1 - (a - warn) * 2.8 + j * 0.065);
         if(shrink>0)stroke(g,7*shrink,'#b68352',-52*shrink,v+28*(1-shrink),54*shrink,v+20*(1-shrink));
       }else{
         const k=hash2(j,x)*72-36;
@@ -438,7 +452,7 @@ function warning(g,f){
     }
     if(f.warning || active){
       g.textAlign='center';g.font='bold 14px Georgia';g.lineWidth=4;g.strokeStyle='#1b0d18';
-      const msg=active?'BROKEN CROSSING':'GIVING WAY · '+Math.ceil(4-a);
+      const msg=active?'BROKEN CROSSING':'GIVING WAY · '+Math.ceil(warn-a);
       g.strokeText(msg,0,-72);g.fillStyle='#ffdb76';g.fillText(msg,0,-72);
     }
   }else{
@@ -450,9 +464,9 @@ function warning(g,f){
     }
     if(f.warning||active){
       g.lineWidth=3;g.strokeStyle=colour;g.fillStyle=colour+'50';g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.stroke();g.fill();
-      g.beginPath();g.arc(0,0,r*Math.min(1,a/2),0,Math.PI*2);g.stroke();
+      g.beginPath();g.arc(0,0,r*Math.min(1,a/warn),0,Math.PI*2);g.stroke();
       if(kind==='stone'){
-        const dy=-290*(1-Math.min(1,a*a/4));
+        const dy=-290*(1-Math.min(1,(a/warn)**2));
         gem(g,0,dy-21,28,29,'#382c3f');gem(g,-7,dy-29,15,18,'#ac9492');
       }
       if(active)for(let j=0;j<24;j++){

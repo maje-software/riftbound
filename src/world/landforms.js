@@ -4,7 +4,18 @@ import { terraces, terraceWeight } from './terraces.js';
 import { scarps, lip, nearbyRims } from './scarps.js';
 import { provinces } from './provinces.js';
 import { villages } from './coast.js';
-import { DEEP, HEARTHMERE, SKY, OVERWORLD_WIDTH as W, SOUTHLANDS, far, world, pocketAt } from '../core/constants.js';
+import {
+  DEEP,
+  FAR_ROOMS,
+  HEARTHMERE,
+  OVERWORLD_WIDTH as W,
+  POCKETS,
+  SKY,
+  SOUTHLANDS,
+  far,
+  pocketAt,
+  world,
+} from '../core/constants.js';
 import { clamp, terrainNoise as noise, terrainSmooth as smooth } from '../core/math.js';
 import { crags } from './gloam.js';
 import { rivers, bridges } from './rivers.js';
@@ -65,14 +76,15 @@ function worn(x, y, layer) {
 }
 
 // Long ramps between the built floors keep rooms clear for the bosses' warned attacks.
-// The two flights of the Maw run north. The other galleries run west to east.
+// The two flights of the Maw run north. The other galleries run west to east. The rock between two rooms gets the floor of one
+// of them, so that the smoothed height field has no step at a wall.
 function interior(x, y, z) {
   const dx = x - W;
   let floor;
-  if (dx < 4850) {
-    if (y > 17200 && y < 24000 && dx > 450 && dx < 4290) return 28;
-    if (y < 1800) floor = 12 + 78 * smooth(1750, 2540, dx);
-    else if (y < 5900) floor = 12 + 46 * smooth(1480, 2030, dx) + 47 * smooth(2620, 3160, dx);
+  if (x < FAR_ROOMS) {
+    if (pocketAt(x, y) === 'aerie') return 28;
+    if (y < POCKETS.mine.bottom) floor = 12 + 78 * smooth(1750, 2540, dx);
+    else if (y < POCKETS.verdant.bottom) floor = 12 + 46 * smooth(1480, 2030, dx) + 47 * smooth(2620, 3160, dx);
     else if (y < 11100) floor = 12 + 39 * smooth(0, 640, 10050 - y) + 54 * smooth(0, 485, 8760 - y);
     else if (y < 14300) floor = 10 + 35 * smooth(1420, 2050, dx) + 46 * smooth(2510, 3200, dx);
     else floor = 84 - 56 * smooth(1490, 2100, dx) + 83 * smooth(2590, 3270, dx);
@@ -274,14 +286,22 @@ function row(f, i, u) {
   return (a + 4 * b + c + u * (3 * (c - a) + u * (3 * (a - 2 * b + c) + u * (d - a + 3 * (b - c))))) / 6;
 }
 
+// The heights of the sky and of the caves are asked for by whoever first goes there, and working them out takes a tenth of a
+// second each. main.js calls this when nothing else is going on: it prepares one that is missing, and says whether it did.
+export function prepareHeights() {
+  const layer = layerY.findIndex((_, i) => !fields[i]);
+  if (layer < 0) return false;
+  fields[layer] = build(layer);
+  return true;
+}
 // Single-valued base terrain. The deck and slopes of Skybreak are resolved separately by elevation.js.
 export function landZ(x, y) {
-  if (x > W + 4850 && y >= 24400 && y <= 47200) {
+  if (x > FAR_ROOMS && y >= POCKETS.archive.top && y <= POCKETS.hemon.bottom) {
     const room = pocketAt(x, y);
     if (room === 'beacon' || room === 'briar' || room === 'archive' || room === 'hemon') return 0;
   }
   // These are level interior floors and hand-built water levels, outside the mainland height field.
-  if(x>W&&x<=W+4850&&y>24500&&y<world.h)return 0;
+  if (x > W && x <= FAR_ROOMS && y > POCKETS.highcourt.top && y < POCKETS.weir.bottom) return 0;
   const layer = y < SKY - 1200 ? 0 : y < DEEP - 1200 ? 1 : 2;
   const f = (fields[layer] ??= build(layer));
   const u = clamp(x / cell, 0, cols - 5),
@@ -298,6 +318,7 @@ export function landZ(x, y) {
   return (a + 4 * b + c + s * (3 * (c - a) + s * (3 * (a - 2 * b + c) + s * (d - a + 3 * (b - c))))) / 6;
 }
 
+// By pocket (core/constants.js pocketAt()).
 const names = {
   verdant: 'Root stair',
   belfry: 'Bell walk',
@@ -310,6 +331,10 @@ const names = {
   beacon: 'Gullwatch Lantern',
   briar: 'Dewthorn Grotto',
   rift: 'Crown descent',
+  highcourt: 'Stagheart Palace',
+  mooncourt: 'Palace of Tides',
+  isle: 'Bellwake Isle',
+  weir: 'The Glass Weir',
 };
 export function landName(x, y) {
   const rim = nearbyRims(x, y)?.find((s) => Math.abs(x - s.x) < s.span && Math.abs(y - lip(s, x)) < 320);

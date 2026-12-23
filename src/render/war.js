@@ -2,21 +2,21 @@
 import { onSpan } from './spans.js';
 import { motion, piece, boots, longbow, weapon, ink, ivory } from './foeRig.js';
 import { traveller } from './wayfarers.js';
-import { frontSettings } from '../ui/frontierPanel.js';
 import { line } from './horses.js';
 import { dashedRing } from './dashes.js';
 import { heightOf } from '../combat/altitude.js';
 import { clamp } from '../core/math.js';
 import { state } from '../core/state.js';
 import { war } from '../encounters/war.js';
+import { SWING } from '../enemies/soldiers.js';
 import { passers } from '../world/passers.js';
 import { BANNERS, BANNER_R, FACTIONS } from '../world/front.js';
-import { H, W, cam, ctx } from './canvas.js';
+import { ctx, inView } from './canvas.js';
 import { light } from './gradients.js';
 import { seal } from './heraldry.js';
 import { drawStrongholds } from './strongholds.js';
+import { frontSettings } from '../save/settings.js';
 
-const inView = (x, y, pad = 80) => x + pad >= cam.x && x - pad <= cam.x + W && y + pad >= cam.y && y - pad <= cam.y + H;
 const oval = (x, y, rx, ry, color, rot = 0) => {
   ctx.fillStyle = color;
   ctx.beginPath();
@@ -127,7 +127,7 @@ export function drawSoldier(e) {
     archer = e.role === 'archer',
     size = captain ? 1.5 : 1,
     a = motion(e, Math.cos(e.face)),
-    swing = 1 - (e.swing || 0) / 0.28,
+    swing = 1 - (e.swing || 0) / SWING,
     dawn = e.side === 'sun',
     highlight = dawn ? '#ffe79a' : '#c1f4ff',
     plate = dawn ? '#343240' : '#4f869f',
@@ -251,6 +251,6 @@ export function drawTravellers(add) {
   for (const n of passers(state.time, (x, y) => inView(x, y, 310))) onSpan(add, traveller, n, n.dx, n.dx * 16);
 }
 export function drawFront() {
-  drawStrongholds(inView);
+  drawStrongholds();
   war.banners.forEach(drawBanner);
 }

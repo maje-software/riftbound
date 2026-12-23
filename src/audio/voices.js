@@ -1,6 +1,6 @@
 // The wordless voice of conversations: one short blip per syllable in the speaker's register, and a chime as a talk opens.
-import { audio, audioMuted } from './audio.js';
-import { frontSettings } from '../ui/frontierPanel.js';
+import { audible, audio } from './audio.js';
+import { frontSettings } from '../save/settings.js';
 
 // The blip's frequency for every kind of person. No spoken words, no recorded greetings.
 const TONES = {
@@ -25,7 +25,7 @@ const VOWELS = [
   [440, 1020],
 ];
 // The blips go through the voice channel (audio/audio.js), whose volume is the Voices setting.
-const heard = () => !!audio && !audioMuted && !!frontSettings.voices && !!frontSettings.master;
+const heard = () => audible() && !!frontSettings.voices && !!frontSettings.master;
 let spoke = null, // the last blip: { at, len, power }, for the portrait's mouth
   hello = 0;
 

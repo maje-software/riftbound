@@ -1,7 +1,6 @@
 // The Verdant Covenant's three blessings and the Maw's four optional vigils. Test site access, party effects and resets.
-import puppeteer, { startCampaign } from './browser.mjs';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 import assert from 'node:assert/strict';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
 const b = await puppeteer.launch({ headless: true, defaultViewport: { width: 1344, height: 756 } });
 try {
   const p = await b.newPage(),
@@ -57,6 +56,7 @@ try {
       const boss = enemies.find((e) => e.dungeonMob && e.hp > 0 && e.dungeonBoss);
       check(boss?.wing === i, 'boss ' + i);
       for (let k = 0; k < 3; k++) {
+        d.dungeon.hazards.length = 0; // only what this attack marks counts
         boss.arrival = 0;
         boss.attackIn = 0.01;
         boss.hp = boss.max * (1 - k * 0.35);

@@ -44,26 +44,28 @@ function tower() {
   for (let j = 0; j < 3; j++) l('#132339', 4, [-48 + j * 12, -113 - j * 34], [0, -96 - j * 39], [48 - j * 12, -113 - j * 34]);
   o(0, -268, 7, 15, '#84bdb0');
 }
+const LIT = 4; // towers with different windows, at each distance
 function pillar(x, y, w, t, i, alpha) {
-  const wave = Math.sin(0.6 * t + i) * 5;
+  const wave = Math.sin(0.6 * t + i) * 5,
+    lit = i & (LIT - 1);
   g.save();
   g.translate(x, y);
   g.scale(w, w);
   // The stones show through one another in the haze, so their alpha is part of the picture.
-  still('drowned tower ' + alpha, 180, 620, 290, () => {
+  still(`drowned tower ${alpha} ${lit}`, 180, 620, 290, () => {
     g.globalAlpha = alpha;
     tower();
+    for (let j = 0; j < 4; j++)
+      for (let k = -1; k <= 1; k++) {
+        if (hash(j * 4 + k, lit) < 0.44) continue;
+        const u = k * 32,
+          v = j * 91 - 54;
+        rect(u - 4, v + 28, 7, 34, '#41b8bb');
+        glow(u, v + 39, 27, seafoam, 0.28);
+      }
   });
   g.globalAlpha = alpha;
-  // Which windows are lit, and the banner of every third one, belong to each tower.
-  for (let j = 0; j < 4; j++)
-    for (let k = -1; k <= 1; k++) {
-      if (hash(j * 4 + k, i) < 0.44) continue;
-      const u = k * 32,
-        v = j * 91 - 54;
-      rect(u - 4, v + 28, 7, 34, '#41b8bb');
-      glow(u, v + 39, 27, seafoam, 0.28);
-    }
+  // Every third one still flies its banner.
   if (i % 3 === 0) {
     l('#6ebfca86', 3, [0, -260], [109, -250 + wave], [204, -277]);
     p('#642f56', [0, -260], [85, -252 + wave], [157, -244 + wave], [77, -232 + wave], [0, -225]);
@@ -156,6 +158,29 @@ function reliquary(v, a) {
   plaque(taken ? 'VOW RECOVERED' : v.name.toUpperCase(), x, y + 61, c);
 }
 const brassColor = (i, c) => (i % 3 ? gilt : c);
+// The stone teeth of the arcade under a hall, around its middle: [colour, path].
+const arcades = [];
+function arcade(r) {
+  const outer = new Path2D(),
+    face = new Path2D(),
+    tooth = (path, u, v, ...points) => {
+      path.moveTo(u + points[0], v + points[1]);
+      for (let i = 2; i < points.length; i += 2) path.lineTo(u + points[i], v + points[i + 1]);
+      path.closePath();
+    };
+  for (let j = 1; j < 22; j++) {
+    if (Math.abs(j - 11) <= 1) continue;
+    const angle = (j * Math.PI) / 22,
+      u = r * Math.cos(angle),
+      v = r * Math.sin(angle);
+    tooth(outer, u, v, -22, -12, 22, -11, 15, 60, 0, 84, -22, 55);
+    tooth(face, u, v, -13, 0, 13, 0, 7, 48, 0, 61, -10, 45);
+  }
+  return [
+    [ink, outer],
+    ['#9a6350', face],
+  ];
+}
 export function outerCourt() {
   for (const v of vaults)
     if (v.stage <= sea.stage && Math.abs(v.x - cam.x - W / 2) < W / 2 + 350 && Math.abs(v.y - cam.y - H / 2) < H / 2 + 602)
@@ -172,14 +197,13 @@ export function outerCourt() {
       [12, '#d9b278'],
     ])
       o(x, y + k, r, r, c);
-    for (let j = 1; j < 22; j++) {
-      if (Math.abs(j - 11) <= 1) continue;
-      const angle = (j * Math.PI) / 22,
-        u = x + r * Math.cos(angle),
-        v = y + r * Math.sin(angle);
-      p(ink, [u - 22, v - 12], [u + 22, v - 11], [u + 15, v + 60], [u, v + 84], [u - 22, v + 55]);
-      p('#9a6350', [u - 13, v], [u + 13, v], [u + 7, v + 48], [u, v + 61], [u - 10, v + 45]);
+    g.save();
+    g.translate(x, y);
+    for (const [colour, path] of (arcades[i] ??= arcade(r))) {
+      g.fillStyle = colour;
+      g.fill(path);
     }
+    g.restore();
   }
 }
 // The pattern round each hall: per colour its line width (0 fills), and one of its 56 pieces, y at the outer edge.

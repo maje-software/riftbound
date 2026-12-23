@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { passes, spines, crags, spineRoute, onSpine } from '../src/world/gloam.js';
 import { rimWall } from '../src/world/umbrage.js';
 import { sea } from '../src/world/tide.js';
-import puppeteer from './browser.mjs';
+import puppeteer, { base } from './browser.mjs';
 for (const arm of spines)
   for (let i = 1; i < arm.length; i++) {
     const a = arm[i - 1],
@@ -19,8 +19,7 @@ for (let y = 23910; y <= 26100; y += 8) {
     left = Math.max(...westWall.filter(intersects).map((p) => p.x)),
     right = Math.min(...westLip.filter(intersects).map((p) => p.x));
   assert.ok(Number.isFinite(left) && Number.isFinite(right), `missing west wall at ${y}`);
-  for (let x = left; x < right; x += 4)
-    assert.ok(onSpine(x, y, 0), `open seam southwest of Nightgate at ${x},${y}`);
+  for (let x = left; x < right; x += 4) assert.ok(onSpine(x, y, 0), `open seam southwest of Nightgate at ${x},${y}`);
 }
 assert.ok(!onSpine(25898, 23678, 60), 'west saddle closed off the approach');
 // Temporarily seal the two marked passes. On a 20 unit flood fill, an adventurer must now be unable to exit.
@@ -87,7 +86,7 @@ for (const [i, start] of [
 const browser = await puppeteer.launch({ headless: true });
 try {
   const page = await browser.newPage();
-  await page.goto((process.argv[2] || 'http://localhost:5173/') + '?seed=4242&manual=1');
+  await page.goto(base + '?seed=4242&manual=1');
   await page.waitForFunction(() => !!window.__riftboundDebug);
   const { course, bad } = await page.evaluate(async () => {
     const D = window.__riftboundDebug,

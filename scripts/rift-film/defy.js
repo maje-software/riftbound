@@ -1,107 +1,11 @@
-// Defiance. Plate, cloth and particle motion sampled from a shared six-and-a-half second fight clock.
+// Defiance. Plate, cloth and particle motion sampled from one fight clock. rift.js shows its first 5.625 seconds.
 (() => {
   let g;
-  const { cos, sin, PI, abs, max, min, pow } = Math,
-    tau = 2 * PI,
-    clamp = (a) => min(1, max(0, a)),
-    E = (a, b, x) => {
-      let k = clamp((x - a) / (b - a));
-      return k * k * (3 - 2 * k);
-    },
-    R = (i) => {
-      let n = sin(293.41 * i + 82) * 73420.15;
-      return n - Math.floor(n);
-    };
-  const at = (x, y, r = 0, s = 1, j = s) => {
-      g.save();
-      g.translate(x, y);
-      if (r) g.rotate(r);
-      if (s !== 1 || j !== 1) g.scale(s, j);
-    },
-    pop = () => g.restore(),
-    A = (a) => {
-      g.globalAlpha *= clamp(a);
-    },
-    box = (c, x = 0, y = 0, w = 1280, h = 720) => {
-      g.fillStyle = c;
-      g.fillRect(x, y, w, h);
-    };
-  function P(c, d, k, w = 1) {
-    const p = typeof d === 'string' ? new Path2D(d) : new Path2D();
-    if (Array.isArray(d)) {
-      for (let i = 0; i < d.length; i += 2) p.lineTo(d[i], d[i + 1]);
-      if (c) p.closePath();
-    }
-    if (c) {
-      g.fillStyle = c;
-      g.fill(p);
-    }
-    if (k) {
-      g.strokeStyle = k;
-      g.lineWidth = w;
-      g.stroke(p);
-    }
-  }
-  const L = (c, d, w = 1) => P(null, d, c, w);
-  function O(c, x, y, a, b = a, r = 0) {
-    g.fillStyle = c;
-    g.beginPath();
-    g.ellipse(x, y, a, b, r, 0, tau);
-    g.fill();
-  }
-  const grad = (x, y, u, v, ...C) => {
-    let m = g.createLinearGradient(x, y, u, v);
-    C.forEach((c, i) => m.addColorStop(i / (C.length - 1), c));
-    return m;
-  };
-  function glow(x, y, r, c, a = 1, sy = 1) {
-    if (a <= 0) return;
-    at(x, y, 0, 1, sy);
-    A(a);
-    let m = g.createRadialGradient(0, 0, 0, 0, 0, r);
-    m.addColorStop(0, c);
-    m.addColorStop(0.48, c + '70');
-    m.addColorStop(1, c + '00');
-    box(m, -r, -r, 2 * r, 2 * r);
-    pop();
-  }
-  const midnight = '#0b0d20',
-    ink = '#121429',
-    plum = '#392c4b',
-    violet = '#846198',
-    pink = '#ffbd9e',
-    honey = '#ffd58c',
-    white = '#fff5cc';
-  let tooth;
-  function grain() {
-    if (!tooth) {
-      const c = document.createElement('canvas');
-      c.width = 512;
-      c.height = 512;
-      const a = c.getContext('2d');
-      for (let i = 0; i < 29500; i++) {
-        a.fillStyle = R(i) > 0.5 ? '#110e2260' : '#ffe6da48';
-        a.fillRect(R(i + 0.2) * 512, R(i + 0.4) * 512, 0.4 + R(i + 0.8) * 2.2, 0.7 + R(i + 0.1) * 2.2);
-      }
-      for (let i = 0; i < 440; i++) {
-        a.fillStyle = i % 2 ? '#13163230' : '#ffe1a321';
-        a.save();
-        a.translate(R(i + 0.3) * 512, R(i + 0.39) * 512);
-        a.rotate(0.38 * R(i - 0.46) - 0.16);
-        a.fillRect(0, 0, 6 + 34 * R(i + 0.7), 1 + R(i - 0.2) * 3);
-        a.restore();
-      }
-      tooth = c;
-    }
-    at(0, 0);
-    A(0.22);
-    box(g.createPattern(tooth, 'repeat'));
-    pop();
-  }
+  const { use, cos, sin, PI, abs, max, tau, clamp, E, R, at, pop, A, box, P, L, O, grad, glow, grain, ink, honey, white } =
+    window.filmKit;
   const dark = '#09091a',
     steel = '#3e405d',
     cool = '#91a3c0',
-    red = '#b51838',
     pale = '#eee2ff',
     ember = '#ff9955';
   const mix = (a, b, t) => a + (b - a) * t;
@@ -282,8 +186,7 @@
         l = 0.65 + 0.35 * R(0.2 + j),
         p = [],
         q = [],
-        u = [],
-        v = [];
+        u = [];
       for (let a = 0; a <= 24; a++) {
         const x = (a * l) / 24,
           tip = E(0.76, 1, a / 24);
@@ -330,7 +233,7 @@
       P(gilt(3, 20, 53, 50), 'M4 79 Q39 71 60 25 Q54 71 13 94 L3 115 L9 66 L42 29 L30 59Z');
       P('#f1ab70', [4, -95, 32, -108, 7, -112, 8, -126, 3, -121]);
       L(line, 'M6 -142 Q39 -105 87 -112 Q91 49 31 98', 2.5);
-      for (let j = 0; j < 5; j++) rivet(91 - 50 * pow(j / 4, 4), -95 + 49 * j, 3.2);
+      for (let j = 0; j < 5; j++) rivet(91 - 50 * (j / 4) ** 4, -95 + 49 * j, 3.2);
       pop();
     }
     P(gilt(-17, 0, 16, 0), [0, -153, 13, -82, 5, -28, 11, 26, 0, 142, -12, 21, -6, -17, -14, -84], ink, 1.3);
@@ -625,7 +528,7 @@
     P('#48405e', [-0.24, -0.27, 0.49, -0.58, 0.92, 0.21, 0.43, 0.5]);
     pop();
   }
-  function bridge(t) {
+  function bridge() {
     P(
       grad(0, 546, 0, 717, '#615078', '#201b3a', '#0a0a21', '#191834'),
       [
@@ -1056,7 +959,7 @@
     camera(t, p);
     const [x, y] = off(t, p);
     glow(x, y, 485, '#c666ff', fire * 0.55);
-    bridge(t);
+    bridge();
     glow(x, 608, 426, '#bd65f9', fire * 0.36, 0.19);
     glow(911, 615, 567, '#ffac44', sun * 0.41, 0.11);
     scratch(t, p);
@@ -1068,16 +971,6 @@
     reverseBlast(t, x, y);
     burst(t);
     ash(t);
-    if (t > 5.78) {
-      const f = E(5.81, 6.42, t),
-        x = p.ux + cos(p.angle) * (74 + f * 269),
-        y = p.uy + sin(p.angle) * (74 + f * 269);
-      at(x, y, 0.51 + f * 0.94);
-      A(sin(f * PI) * 0.88);
-      glow(0, 0, 52, '#ffb94c', 0.81);
-      star(0, 0, 27, white);
-      pop();
-    }
     pop();
     const hit = (a, d) => E(a - 0.03, a, t) * (1 - E(a, a + d, t));
     at(0, 0);
@@ -1087,7 +980,7 @@
   }
   // The same defender stands on the left span before it tears away.
   window.guard = (ctx, t) => {
-    g = ctx;
+    g = use(ctx);
     g.save();
     fire = E(0.96, 1.5, t) * 0.43;
     sun = 0.34;
@@ -1119,7 +1012,7 @@
     g.restore();
   };
   window.defy = (ctx, t) => {
-    g = ctx;
+    g = use(ctx);
     g.save();
     g.lineJoin = 'round';
     g.lineCap = 'round';

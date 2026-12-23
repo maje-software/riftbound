@@ -3,14 +3,14 @@ import { OVERWORLD_WIDTH, pocketAt, world } from '../core/constants.js';
 import { burst, gameSfx, toast } from '../core/events.js';
 import { player, state } from '../core/state.js';
 import { chartKey } from '../core/scout.js';
-import { denAt } from '../world/aerie.js';
+import { denAt } from '../world/bellCaves.js';
 import { riskyDeck } from '../world/faults.js';
 import { collides } from '../world/collision.js';
 import { layerTop, layerOf } from '../world/layers.js';
-import { dungeonTeleport } from '../encounters/dungeon.js';
+import { teleportTo } from './teleport.js';
 
 export function mapJump(action) {
-  if (!state.started || state.dead || state.won || player.hp <= 0) return;
+  if (!state.started || state.dead || player.hp <= 0) return;
   const { x, y, chart } = action;
   if (!Number.isFinite(x) || !Number.isFinite(y) || chart !== chartKey()) return;
   const offset = layerTop(player.y),
@@ -38,7 +38,7 @@ export function mapJump(action) {
       if (!valid(u, v)) continue;
       burst(player.x, player.y, '#ceb3f3', 12);
       Object.assign(player, { alt: 0, boost: 0, holdFly: 0, flying: false, jumpT: 0, landT: 0, flipAt: 0 });
-      dungeonTeleport(u, v + offset);
+      teleportTo(u, v + offset);
       burst(u, v + offset, '#84ffeb', 24);
       gameSfx('spiritRise');
       toast(d ? 'DEBUG · NEAREST SAFE GROUND' : 'DEBUG · MAP JUMP');

@@ -2,8 +2,7 @@
 // here as the action { type: 'talk', npc, op, id } and are checked again, because online they come from another machine.
 import { civicAnswer } from '../player/civic.js';
 import { closeEnough, spaceDistance } from '../combat/altitude.js';
-import { shoreHint, shoreAction, resetWreck, updateWreck, mercyBar } from './shipwreck.js';
-import { sea } from '../world/tide.js';
+import { shoreHint, shoreAction, updateShore } from './shipwreck.js';
 import { emit, gameSfx, toast } from '../core/events.js';
 import { curSlot, player, state } from '../core/state.js';
 import { rareNews } from '../enemies/rares.js';
@@ -20,18 +19,15 @@ import { onGround } from '../world/layers.js';
 import { npcs } from '../world/map.js';
 import { curioHere, useCurio } from './curios.js';
 import {
+  ALLY_REP,
   BOOK,
   accept,
   available,
   finish,
-  gatherSpots,
   isActive,
-  nearThing,
-  pickThing,
   questById,
   questPlaces,
   ready,
-  rewardText,
   stepOf,
   story,
   talkStep,
@@ -39,7 +35,7 @@ import {
   updateJourneys,
 } from './journey.js';
 import { absent } from '../encounters/muster.js';
-import { people, personById, secrets, townPerson } from './people.js';
+import { people, secrets, townPerson } from './people.js';
 
 const REACH = 76;
 export function personHere() {
@@ -161,7 +157,7 @@ function speakTo(p) {
         id: q.id,
         label,
         tone: 'quest',
-        note: 'On return · +175 standing with ' + clans[id].name,
+        note: `On return · +${ALLY_REP} standing with ${clans[id].name}`,
       })),
     );
   }
@@ -172,20 +168,7 @@ function speakTo(p) {
 const OPS = {
   hear(p, q) {
     if (!q || q.giver !== p.id || !available(q)) return;
-    const low = player.level < (q.level || 1);
-    show(
-      p,
-      [...q.intro],
-      [
-        {
-          op: 'accept',
-          id: q.id,
-          label: 'I’ll do it',
-          tone: 'quest',
-          note: `${q.steps.map((s) => s.text).join(' · then: ')}\nReward: ${rewardText(q.reward)}${low ? `\nRecommended level ${q.level}: this will be hard` : ''}`,
-        },
-      ],
-    );
+    show(p, [...q.intro], [{ op: 'accept', id: q.id, tone: 'quest' }]); // ui/dialogue.js makes a contract of it
   },
   accept: (p, q) => q && q.giver === p.id && accept(q),
   remind(p, q) {
@@ -259,7 +242,7 @@ const OPS = {
       p,
       [
         'You want out? I can arrange that. I’ll have your name taken off their lists, and after that both armies will leave you alone.',
-        'You’d lose half of the renown you’ve earned, and you can’t go on with their story until you join them again. Are you sure?',
+        'You’d lose half of the renown you’ve earned, and you can’t go on with their story until you join them again. The same goes for everybody who travels with you. Are you sure?',
       ],
       [{ op: 'leave', label: 'Do it', tone: 'danger' }],
     ),
@@ -276,7 +259,7 @@ for (const op of ['convert', 'pray', 'offer'])
   };
 export function chooseInTalk(a) {
   if (!state.started || state.dead) return;
-  if(a.op==="civic")return civicAnswer(a);
+  if (a.op === 'civic') return civicAnswer(a);
   const p = personHere();
   if (!p || p.id !== a.npc || hostile(p)) return;
   if (Object.hasOwn(OPS, a.op)) OPS[a.op](p, questById(a.id), a.id);
@@ -293,15 +276,14 @@ function nearest() {
 // The E key, the marks on the maps, the journal (an entry of encounters/fights.js).
 export const talkFight = {
   id: 'talk',
-  busy: () => sea.crossing !== 'idle',
-  reset: resetWreck,
-  bar: mercyBar,
+  busy: () => false,
+  reset() {},
   update(dt) {
     updateJourneys(dt);
-    updateWreck();
+    updateShore();
   },
+  // What a task wants from the ground comes before all fights (player/interact.js, ui/hud.js).
   hint() {
-    if (nearThing()) return 'E · TAKE IT';
     const shore = shoreHint();
     if (shore) return shore;
     const { p, c } = nearest();
@@ -309,8 +291,6 @@ export const talkFight = {
     return c ? 'E · ' + c.hint : '';
   },
   start() {
-    const thing = nearThing();
-    if (thing) return pickThing(thing);
     if (shoreHint()) return shoreAction();
     const { p, c } = nearest();
     if (p) return speakTo(p);
@@ -321,4 +301,3 @@ export const talkFight = {
       ? questPlaces().map(([x, y, , person]) => [x, y, person ? '#ffd23c' : '#ffef9a', 4, person ? '?' : '!'])
       : [],
 };
-export { gatherSpots, personById };

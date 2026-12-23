@@ -4,17 +4,17 @@ import { cloak } from './cloaks.js';
 import { pinions } from './pinions.js';
 import { gesture } from './gesture.js';
 import { fang, streamers, fingers, bloodMantle } from './classKit.js';
-import { weapon } from './heldWeapons.js';
+import { offhand, weapon } from './heldWeapons.js';
 import { attire } from './livery.js';
 import { outfit, pauldron } from './wardrobe.js';
 import { sleeve, boots } from './limbs.js';
 import { appearance } from '../player/appearance.js';
 import { faceArt, bodies } from './ancestry.js';
-import { CLASS_DEFS } from '../player/origins.js';
+import { CLASS_DEFS } from '../player/classes.js';
+import { linear } from './gradients.js';
 
 const ink = '#100e1b',
-  gold = '#ffd47a',
-  silver = '#e4f5ff';
+  gold = '#ffd47a';
 const styles = {
   warrior: ['#9a1930', '#ff5842', '#425679', '#dceaf2', gold],
   mage: ['#213fa3', '#3d9df2', '#24429e', '#77befc', gold],
@@ -43,11 +43,8 @@ function brushes(g) {
     g.ellipse(x, y, w, h, 0, 0, 2 * Math.PI);
     g.fill();
   }
-  function ramp(x, y, w, h, ...colors) {
-    const f = g.createLinearGradient(x, y, x + w, y + h);
-    colors.forEach((c, i) => f.addColorStop(i / (colors.length - 1), c));
-    return f;
-  }
+  // Kept between frames: only for ends that stand still in the space being drawn in.
+  const ramp = (x, y, w, h, ...colors) => linear(x, y, x + w, y + h, ...colors);
   function jewel(x, y, r, c) {
     p(c, [x, y - r * 1.32, x + r, y, x, y + r * 1.32, x - r, y], ink, 1);
     p('#fffc', [x - r * 0.7, y, x, y - r, x + 0.2 * r, y], null);
@@ -130,27 +127,8 @@ export function paintHero(g, a, time, pose, dead = false, cue = null, award = 0,
     [base, light, steel, glint, trim] = styles[id] || styles.warrior;
   const rig = gesture(a, time, pose, dead, cue);
   const kit = attire(id, a.look);
-  const lastFight = Math.max(a.foughtAt ?? -Infinity, a.bowAt ?? -Infinity);
-  const stored = !a.posedForPortrait && !a.portraitStill && !dead && !a.fallT &&
-    !cue && !rig.focus && !(a.swordSwing > 0) && (a.mount || time - lastFight > 4.3);
-  if (id === 'ranger' && !stored) {
-    const stock = ['gun', 'crossbow'].includes(a.look?.mainhand?.weapon);
-    const bow = rig.bow;
-    // Keep both palms on the weapon between casts. Release the string only for the recoil.
-    if (stock && !rig.drawing) Object.assign(bow, { grip: 18, hand: 3, reload: 0 });
-    else if (!stock && !rig.drawing) bow.hand = bow.grip + bow.string;
-    if (!rig.drawing || stock || bow.burst === undefined || bow.hold < 0.01) bow.hold = 1;
-    rig.drawing = true;
-    rig.reach = 0;
-  }
-  // Preserve the foot contact and hitbox. Raise the belt to make space for the cuirass.
   const fem = a.bodyId === 'female';
-  const lift = a.raceId === 'stonekin' ? 1.3 : fem ? 3 : 2.3;
-  rig.y -= lift;
-  rig.lift -= lift;
-  const across = a.raceId === 'stonekin' ? 1.4 : a.raceId === 'dreadborn' ? 1.15 : a.raceId === 'sylvan' ? -0.8 : 0;
-  if (!rig.twoHanded && !rig.drawing) rig.freeX -= 1.8 + across;
-  const { face, dir, run, step, swing, angle, drawing, breath, rest } = rig,
+  const { face, dir, run, step, swing, angle, drawing, breath, rest, stored } = rig,
     turn = Math.abs(Math.cos(face)),
     back = Math.sin(face) < -0.55,
     t = time,
@@ -185,7 +163,7 @@ export function paintHero(g, a, time, pose, dead = false, cue = null, award = 0,
     ...appearance(a),
   };
   const b = brushes(g),
-    { p, ramp, oval, jewel } = b;
+    { p, oval, jewel } = b;
 
   g.save();
   g.lineJoin = 'round';
@@ -270,7 +248,7 @@ export function paintHero(g, a, time, pose, dead = false, cue = null, award = 0,
       if (profile > 0.04) {
         g.save();
         g.globalAlpha *= profile;
-        streamers(g, b, v);
+        streamers(g, v);
         g.restore();
       }
     }
@@ -372,74 +350,7 @@ export function paintHero(g, a, time, pose, dead = false, cue = null, award = 0,
   faceArt(g, b, v, kit.head?.base || null);
   g.restore();
   pauldron(g, b, v, -1, leftCap);
-  const off = kit.offhand;
-  if (!stored && (v.mage || v.necro) && off && !a.portraitStill) {
-    g.save();
-    g.translate(guard.x - 4, guard.y - 5 + Math.sin(t * 3) * 1.6);
-    g.rotate(0.16 * Math.sin(t * 1.9) - 0.25 * strike);
-    p(trim, [-7, -6, 3, -8, 7, -5, 7, 6, -5, 8, -7, 5]);
-    p(off.base, [-7, -6, 3, -8, 4, 4, -6, 6], ink, 0.92);
-    p(silver, [-5, 6, 4, 4, 7, 4, 5, 6, -4, 7], null);
-    jewel(-1, -1, 3.1, off.gem);
-    g.restore();
-  } else if (v.warrior && (!stored || back) && !gripping && off && !a.portraitStill) {
-    const face = off.base;
-    g.save();
-    g.translate(stored ? 0 : guard.x - (back ? 6 : 3), stored ? -9 : guard.y);
-    g.rotate(stored ? 0 : (back ? 0.2 : -0.17) + step * 0.15);
-    if (!stored) g.scale(back ? 0.38 : 1 - 0.44 * turn, 1);
-    if (back && !stored) {
-      p(off.rim, [-10,-9,0,-12,10,-9,9,6,0,14,-9,6]);
-      p(off.shade || ink, [-8,-7,0,-9,8,-7,7,5,0,11,-7,5]);
-      p('#a47754', [-9,-2,9,-2,9,2,-9,2]);
-      g.restore();
-    } else {
-    const rim = ramp(-8, -11, 12, 21, '#fff9b7', off.rim, '#9d5323');
-    const edge = ramp(-6, -8, 10, 18, off.light, face, ink);
-    if (off.family === 'death') {
-      p(rim, [-11, -12, -4, -8, 0, -13, 4, -8, 11, -12, 8, 3, 11, 5, 0, 15, -11, 5, -8, 3]);
-      p(edge, [-8, -8, 0, -5, 8, -8, 6, 4, 0, 12, -7, 4]);
-      p(off.rim, [-8, -6, 0, -1, 8, -6, 5, 1, 0, 7, -5, 1], null);
-      jewel(0, 0, 3.7, off.gem);
-    } else if (v.fem) {
-      p(rim, [-11, -10, -4, -8, 0, -13, 5, -8, 11, -10, 8, 4, 0, 14, -8, 4]);
-      p(edge, [-8, -7, -3, -5, 0, -9, 4, -5, 8, -7, 5, 3, 0, 10, -5, 3]);
-      p(trim, [-6, -4, 0, -1, 6, -4, 0, 5], null);
-      jewel(0, -1, 3.2, off.gem);
-    } else {
-      p(rim, [-10, -7, 0, -11, 10, -7, 8, 5, 0, 14, -8, 6]);
-      p(edge, [-8, -5, 0, -8, 7, -5, 6, 4, 0, 10, -6, 5]);
-      jewel(0, 0, 4, off.gem);
-    }
-    g.restore();
-    }
-  } else if (!stored && v.ranger && !drawing && off && !a.portraitStill) {
-    g.save();
-    g.translate(guard.x, guard.y - 3);
-    p(off.rim, [-6, -6, 0, -3, 6, -6, 5, 1, 0, 4, -5, 1]);
-    jewel(0, -1, 3, off.gem);
-    g.restore();
-  } else if (!stored && v.stalker && !a.fallT && !dead && !a.portraitStill) {
-    g.save();
-    g.translate(guard.x, guard.y);
-    g.rotate(2.98 - 4.51 * rig.second + step * 0.18 - lean);
-    g.scale(0.81, -0.8);
-    if (rig.offFlash > 0.02) {
-      g.save();
-      g.globalAlpha *= rig.offFlash;
-      g.lineWidth = 5;
-      g.beginPath();
-      g.arc(0, 0, 33, -1.86, -0.27);
-      g.strokeStyle = '#cf90ff';
-      g.stroke();
-      g.lineWidth = 1.8;
-      g.strokeStyle = '#fff1ff';
-      g.stroke();
-      g.restore();
-    }
-    fang(g, b, v, off?.gem || c, off || undefined);
-    g.restore();
-  }
+  if (!a.portraitStill) offhand(g, b, v, guard, lean, gripping, dead);
   g.restore();
   if (back) carried();
   if (!behind) sword();

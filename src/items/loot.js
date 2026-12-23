@@ -7,17 +7,17 @@ import { simRng } from '../core/seed.js';
 import { bag, curSlot, lootState, pickups, player, state } from '../core/state.js';
 import { receiveHealing } from '../player/healing.js';
 
+// kind: material and coin become gold. message: the others say what they did. (A potion never lies here: leaveDraught().)
 export const lootItems = {
   ember: { name: 'Ember Mote', icon: '✧', color: '#74fff0', kind: 'ember', message: 'Vitality & charge restored' },
-  potion: { name: 'Minor Healing Draught', icon: '♥', color: '#ff718d', kind: 'potion', message: 'Restored 30 vitality' },
-  coin: { name: 'Gold', icon: '◈', color: '#f5ce70', kind: 'coin', message: '+1 coin' },
-  bone: { name: 'Demon Bone', icon: '♢', color: '#e3d8c6', kind: 'material', message: '+1 material' },
-  hide: { name: 'Beast Hide', icon: '◇', color: '#c89b68', kind: 'material', message: '+1 material' },
+  coin: { name: 'Gold', icon: '◈', color: '#f5ce70', kind: 'coin' },
+  bone: { name: 'Demon Bone', icon: '♢', color: '#e3d8c6', kind: 'material' },
+  hide: { name: 'Beast Hide', icon: '◇', color: '#c89b68', kind: 'material' },
   demonCore: { name: 'Demon Core', icon: '✹', color: '#ff536e', kind: 'core', message: 'Vitality & ember charge restored' },
-  frostCrystal: { name: 'Frostbound Crystal', icon: '❄', color: '#79dfff', kind: 'material', message: '+1 material' },
-  graveDust: { name: 'Grave Dust', icon: '☠', color: '#9fe8d8', kind: 'material', message: '+1 material' },
-  lightMote: { name: 'Mote of Cleansed Light', icon: '✺', color: '#fff3b0', kind: 'material', message: '+1 material' },
-  trophy: { name: 'Hunter’s Trophy', icon: '♛', color: '#ffb45c', kind: 'material', message: '+1 material' },
+  frostCrystal: { name: 'Frostbound Crystal', icon: '❄', color: '#79dfff', kind: 'material' },
+  graveDust: { name: 'Grave Dust', icon: '☠', color: '#9fe8d8', kind: 'material' },
+  lightMote: { name: 'Mote of Cleansed Light', icon: '✺', color: '#fff3b0', kind: 'material' },
+  trophy: { name: 'Hunter’s Trophy', icon: '♛', color: '#ffb45c', kind: 'material' },
   bloodChainWeapon: {
     name: 'Hemorrhage Scepter',
     icon: '⚚',
@@ -129,7 +129,10 @@ export function spawnLoot(mob) {
     const drop = { ...groundPoint(mob.x, mob.y, mob), r: 4 };
     tryMove(drop, mob.x + Math.cos(angle) * dist, mob.y + Math.sin(angle) * dist);
     const bob = simRng() * 6;
-    if (id === 'potion') { leaveDraught(mob); continue; }
+    if (id === 'potion') {
+      leaveDraught(mob);
+      continue;
+    }
     pickups.push({
       ...drop,
       pid: curSlot.id,
@@ -185,8 +188,7 @@ export function collectLoot(item) {
   if (data.kind === 'ember') {
     player.energy = Math.min(100, player.energy + 28);
     receiveHealing(8);
-  } else if (data.kind === 'potion') receiveHealing(30);
-  else if (data.kind === 'core') {
+  } else if (data.kind === 'core') {
     player.energy = Math.min(100, player.energy + 35);
     receiveHealing(15);
   } else if (data.kind === 'weapon' && !player.bloodWeapon) {
@@ -207,9 +209,12 @@ export function pickupGold(item) {
 export function goldPrice(cost = {}) {
   return Object.entries(cost).reduce((s, [k, v]) => s + (value[k] ?? 1) * v, 0);
 }
+// Everything of value is paid in gold. Returns how much it was, for the message on screen.
 export function grantCurrency(type, n) {
-  lootState.coins += goldPrice({ [type]: n });
+  const gold = goldPrice({ [type]: n });
+  lootState.coins += gold;
   uiChanged('bag');
+  return gold;
 }
 export const canPay = (cost) => lootState.coins >= goldPrice(cost);
 export function pay(cost) {

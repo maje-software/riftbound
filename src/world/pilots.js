@@ -1,18 +1,18 @@
-// Fixed landmarks on the cable road. The same coordinates drive scenery, E prompts, the atlas and quests.
+// Fixed landmarks on the cable road. The same coordinates drive scenery (render/pilots.js), E prompts, the atlas and quests.
 import { west, dock } from './tide.js';
 const point = (x, y, name) => ({ x: west + 2 * x, y: 2 * y, name });
 export const lineHouse = { x: dock.x + 255, y: dock.y + 85, name: 'Bellhaven winch' };
-export const outposts = [
+export const stations = [
   point(2570, 5030, 'The Honey Exchange'),
   point(4470, 4050, 'Kite Hill'),
   point(3740, 7130, 'The Old Ropewalk'),
   point(6210, 5430, 'Glassworks No. 4'),
   point(8450, 5670, 'Greyhook Point'),
 ];
-export const station = (i, dx, dy, name) => ({ x: outposts[i].x + dx, y: outposts[i].y + dy, name });
-export const lifts = outposts.map((s, i) => station(i, -152, 141, s.name));
+export const station = (i, dx, dy, name) => ({ x: stations[i].x + dx, y: stations[i].y + dy, name });
+export const lifts = stations.map((s, i) => station(i, -152, 141, s.name));
 
-export const lines = [
+const lines = [
   [station(0, 0, 0, 'Lower the flour sacks')],
   [station(1, -160, -43, 'West kite'), station(1, 163, -47, 'East kite'), station(1, 5, -125, 'North kite')],
   [station(2, -128, -32, 'Loosen the brake'), station(2, 118, 25, 'Raise the diving bell')],

@@ -1,15 +1,12 @@
 // Walk the western coast, solve Bellhaven's chimes and board the Mercy.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base, startCampaign, takePicture } from './browser.mjs';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1366, height: 768 } });
 try {
   const p = await browser.newPage();
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
-  const picture = async (name) => {
-    if (process.env.FILM) await p.screenshot({ path: '/tmp/vesperra-' + name + '.jpg', quality: 89 });
-  };
+  const picture = (name) => takePicture(p, 'vesperra-' + name);
   await p.goto(base + '?seed=12345&manual');
   await startCampaign(p);
   const routes = await p.evaluate(async () => {
@@ -107,7 +104,7 @@ try {
       D.step(1 / 60, 92);
       D.render();
       const foe = P.enemies.filter((e) => e.mercy && e.hp > 0);
-      return [foe.length, T.sea.deck, T.sea.crossing, j === 2 || D.collides(h.x + h.rx + 74, h.y, 16)];
+      return [foe.length, T.ship.deck, T.ship.crossing, j === 2 || D.collides(h.x + h.rx + 74, h.y, 16)];
     }, j);
     await picture('deck' + j);
     console.log(check);
@@ -123,7 +120,7 @@ try {
       D.step(1 / 60, 3);
       if (j === 2)
         return (
-          T.sea.crossing === 'clear' &&
+          T.ship.crossing === 'clear' &&
           P.slots[0].progress.bosses.includes('mercy') &&
           P.bag.some((i) => i.name.includes('Compass'))
         );
@@ -136,7 +133,7 @@ try {
     await p.evaluate(() => {
       const { P, T, use } = window.isles;
       use(T.decks[2]);
-      return !T.wreck(P.player) && T.sea.crossing === 'idle';
+      return !T.wreck(P.player) && T.ship.crossing === 'idle';
     }),
   );
   assert.deepEqual(errors, []);

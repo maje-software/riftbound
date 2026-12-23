@@ -17,11 +17,11 @@ const t = (name, ranks, text, gives) => ({ name, ranks, text, gives });
 const tal = (i, slot) => ({ tal: [i, slot] });
 const path = (i, n) => ({ path: [i, n] });
 
-const tree = (id, name, role, color, icon, tiers) => ({ id, name, role, color, icon, tiers });
+const tree = (id, name, role, color, tiers) => ({ id, name, role, color, tiers });
 
 export const TREES = {
   warrior: [
-    tree('arms', 'Arms', 'Heavy blows, bleeding wounds and the killing stroke.', '#e0a15a', 0, [
+    tree('arms', 'Arms', 'Heavy blows, bleeding wounds and the killing stroke.', '#e0a15a', [
       [t('Honed Edge', 3, 'Cleave deals +7 damage.', tal(0, 0)), t('Weapon Mastery', 5, '+2% damage.', { dmg: 2 })],
       [
         t('Deep Wounds', 3, 'Critical hits leave a bleed for 8% of the hit over 4 s.', { bleed: 8 }),
@@ -44,7 +44,7 @@ export const TREES = {
       ],
       [t('Mortal Edge', 1, '+10% damage and +5 critical chance.', { dmg: 10, crit: 5 })],
     ]),
-    tree('fury', 'Fury', 'Speed, rage and lifesteal behind a war banner.', '#ff6a4d', 2, [
+    tree('fury', 'Fury', 'Speed, rage and lifesteal behind a war banner.', '#ff6a4d', [
       [
         t('Battle Trance', 5, '+2% haste for attacks and ability recovery.', { haste: 2 }),
         t('Bloodthirst', 3, '1% of the damage you deal heals you.', { leech: 1 }),
@@ -70,8 +70,8 @@ export const TREES = {
       ],
       [t('Berserker', 1, '+12% haste and +5% walking speed.', { haste: 12, move: 5 })],
     ]),
-    tree('guardian', 'Guardian', 'Armour, health and a wall the party stands behind.', '#7fb6e6', 3, [
-      [t('Toughness', 5, '+3 defense.', { defense: 3 }), t('Iron Body', 5, '+2% max health.', { hp: 2 })],
+    tree('guardian', 'Guardian', 'Armour, health and a wall the party stands behind.', '#7fb6e6', [
+      [t('Toughness', 5, '+3 armour.', { defense: 3 }), t('Iron Body', 5, '+2% max health.', { hp: 2 })],
       [t('Second Wind', 3, '+12 base healing.', tal(3, 0)), t('Hold the Line', 3, 'Take 2% less damage.', { taken: 2 })],
       [
         t('Last Stand', 3, 'Below 35% health, take 5% less damage.', { lowTaken: 5 }),
@@ -85,14 +85,14 @@ export const TREES = {
       ],
       [
         t('Shockwave', 1, 'Charge stuns foes where you set off.', path(4, 1)),
-        t('Stoneskin', 3, '+4 defense and 2% more healing.', { defense: 4, heal: 2 }),
+        t('Stoneskin', 3, '+4 armour and 2% more healing.', { defense: 4, heal: 2 }),
         t('Guarded', 2, 'Second Wind’s cooldown is 10% shorter.', { cd3: 10 }),
       ],
       [t('Bulwark', 1, '+10% max health and 5% less damage taken.', { hp: 10, taken: 5 })],
     ]),
   ],
   necromancer: [
-    tree('death', 'Death', 'Soulbolts, rot and plague that spreads.', '#9be37a', 0, [
+    tree('death', 'Death', 'Soulbolts, rot and plague that spreads.', '#9be37a', [
       [t('Soul Fire', 3, 'Soulbolt deals +7 damage.', tal(0, 0)), t('Grave Chill', 5, '+2% damage.', { dmg: 2 })],
       [
         t('Rot', 3, 'Critical hits rot for 8% of the hit over 4 s.', { bleed: 8 }),
@@ -118,7 +118,7 @@ export const TREES = {
       ],
       [t('Lord of Rot', 1, '+10% damage and poison and rot deal 20% more.', { dmg: 10, poison: 20 })],
     ]),
-    tree('legion', 'Legion', 'An army of skeletons and wraiths.', '#c3d6a8', 2, [
+    tree('legion', 'Legion', 'An army of skeletons and wraiths.', '#c3d6a8', [
       [
         t('Bone Lords', 5, 'Minions deal 4% more.', { minion: 4 }),
         t('Long Service', 3, 'Skeletons stay +5 s longer.', tal(2, 0)),
@@ -137,16 +137,16 @@ export const TREES = {
       [
         t('Grave Haste', 2, 'Raise Dead’s cooldown is 10% shorter.', { cd2: 10 }),
         t('Grave Knell', 1, 'Grave Pact stuns nearby foes for 1 s.', path(4, 1)),
-        t('Grim Resolve', 3, '+3 defense.', { defense: 3 }),
+        t('Grim Resolve', 3, '+3 armour.', { defense: 3 }),
       ],
       [t('Army of the Dead', 1, 'Minions deal 20% more and Raise Dead costs 20% less.', { minion: 20, cost2: 20 })],
     ]),
-    tree('blood', 'Blood', 'Drain life, outlast everything.', '#e0546a', 3, [
+    tree('blood', 'Blood', 'Drain life, outlast everything.', '#e0546a', [
       [
         t('Vampiric Touch', 3, '1% of the damage you deal heals you.', { leech: 1 }),
         t('Thick Blood', 5, '+2% max health.', { hp: 2 }),
       ],
-      [t('Harvest', 3, '+12 base healing.', tal(3, 0)), t('Pale Skin', 5, '+2 defense.', { defense: 2 })],
+      [t('Harvest', 3, '+12 base healing.', tal(3, 0)), t('Pale Skin', 5, '+2 armour.', { defense: 2 })],
       [
         t('Bloodsoaked', 3, 'Soul Harvest heals 20% more.', tal(3, 2)),
         t('Undying', 3, 'Below 35% health, take 5% less damage.', { lowTaken: 5 }),
@@ -169,7 +169,7 @@ export const TREES = {
     ]),
   ],
   mage: [
-    tree('arcane', 'Arcane', 'Endless bolts and a mind that never runs dry.', '#b98cff', 0, [
+    tree('arcane', 'Arcane', 'Endless bolts and a mind that never runs dry.', '#b98cff', [
       [
         t('Arcane Focus', 3, 'Arcane Bolt deals +7 damage.', tal(0, 0)),
         t('Arcane Mind', 5, '+5% Ember regeneration.', { regen: 5 }),
@@ -191,7 +191,7 @@ export const TREES = {
       ],
       [t('Archmage', 1, '+10% damage and +10% Ember regeneration.', { dmg: 10, regen: 10 })],
     ]),
-    tree('fire', 'Fire', 'Meteors, burning crits and ash.', '#ff8a3d', 2, [
+    tree('fire', 'Fire', 'Meteors, burning crits and ash.', '#ff8a3d', [
       [t('Molten Rock', 3, 'Meteor deals +15 damage.', tal(2, 1)), t('Searing Heat', 5, '+2 critical chance.', { crit: 2 })],
       [
         t('Ignite', 3, 'Critical hits burn for 8% of the hit over 4 s.', { bleed: 8 }),
@@ -213,8 +213,8 @@ export const TREES = {
       ],
       [t('Phoenix Flame', 1, '+8 critical chance and critical hits deal +20% more.', { crit: 8, critDmg: 20 })],
     ]),
-    tree('frost', 'Frost', 'Freeze them, shatter them, never be caught.', '#7fd6ff', 1, [
-      [t('Ice Shards', 3, 'Deep Freeze deals +8 damage.', tal(1, 1)), t('Frost Armor', 5, '+3 defense.', { defense: 3 })],
+    tree('frost', 'Frost', 'Freeze them, shatter them, never be caught.', '#7fd6ff', [
+      [t('Ice Shards', 3, 'Deep Freeze deals +8 damage.', tal(1, 1)), t('Frost Armor', 5, '+3 armour.', { defense: 3 })],
       [t('Bitter Cold', 3, '+32.5 radius.', tal(1, 0)), t('Shatter', 3, '+8% damage to frozen or slowed foes.', { stunned: 8 })],
       [
         t('Permafrost', 3, '+0.25 s freeze and +0.5 s slow.', tal(1, 2)),
@@ -223,7 +223,7 @@ export const TREES = {
       ],
       [
         t('Frost Burst', 3, 'Blink’s frost burst deals +8 damage.', tal(4, 2)),
-        t('Cold Snap', 1, 'Deep Freeze also chills foes for 2 s.', path(1, 1)),
+        t('Cold Snap', 1, 'Deep Freeze also freezes foes just outside it, and holds all of them for 2.4 s.', path(1, 1)),
       ],
       [
         t('Ice Trail', 1, 'Blink stuns foes where you set off.', path(4, 1)),
@@ -238,7 +238,7 @@ export const TREES = {
     ]),
   ],
   shadowstalker: [
-    tree('assassination', 'Assassination', 'Poison on every blade.', '#8fe36b', 2, [
+    tree('assassination', 'Assassination', 'Poison on every blade.', '#8fe36b', [
       [t('Venom', 3, 'Fan of Knives poisons +1 s longer.', tal(2, 0)), t('Lethality', 5, '+2 critical chance.', { crit: 2 })],
       [
         t('Deadly Poison', 5, 'Poison deals 6% more.', { poison: 6 }),
@@ -259,7 +259,7 @@ export const TREES = {
       ],
       [t('Kingsbane', 1, 'Poison deals 25% more and +8% damage.', { poison: 25, dmg: 8 })],
     ]),
-    tree('subtlety', 'Subtlety', 'Strike from the smoke, step through shadows.', '#b48cff', 1, [
+    tree('subtlety', 'Subtlety', 'Strike from the smoke, step through shadows.', '#b48cff', [
       [t('Shadow Smoke', 3, '+25 smoke radius.', tal(1, 0)), t('Opportunity', 5, 'Critical hits deal +4% more.', { critDmg: 4 })],
       [t('Choking Smoke', 3, 'Smoke Bomb deals +3 damage.', tal(1, 1)), t('Death Mark Range', 3, '+50 mark range.', tal(4, 0))],
       [
@@ -281,7 +281,7 @@ export const TREES = {
       ],
       [t('Shadow Dance', 1, 'Critical hits deal +25% more and +5 critical chance.', { critDmg: 25, crit: 5 })],
     ]),
-    tree('duelist', 'Duelist', 'Fast hands, stolen health and never standing still.', '#ffb347', 3, [
+    tree('duelist', 'Duelist', 'Fast hands, stolen health and never standing still.', '#ffb347', [
       [t('Lightning Reflexes', 5, '+2% haste for attacks and ability recovery.', { haste: 2 }), t('Quick Knives', 2, '+45 projectile speed.', tal(0, 1))],
       [t('Frenzy', 3, '+12 base healing.', tal(3, 0)), t('Bloodlust', 3, '1% of the damage you deal heals you.', { leech: 1 })],
       [
@@ -303,7 +303,7 @@ export const TREES = {
     ]),
   ],
   hemomancer: [
-    tree('pulse', 'Pulse', 'Direct healing and regeneration.', '#ff7799', 0, [
+    tree('pulse', 'Pulse', 'Direct healing and regeneration.', '#ff7799', [
       [t('Vital Thread', 3, '+3% healing.', { heal: 3 }), t('Deep Wells', 3, '+2 Orb healing.', { orb: 2 })],
       [t('Red Current', 3, '+1 Stream healing per tick.', { stream: 1 }), t('Flow', 3, '+5% lower Stream cost.', { cost1: 5 })],
       [
@@ -315,8 +315,8 @@ export const TREES = {
       [t('Surge', 3, '+1 Stream healing per tick.', { stream: 1 }), t('Vital Wave', 3, '+2% shorter cooldowns.', { cdAll: 2 })],
       [t('Lifebloom', 1, '+25% healing.', { heal: 25 })],
     ]),
-    tree('aegis', 'Bloodguard', 'Longer shields, protection and stored healing.', '#ffc299', 2, [
-      [t('Harden', 3, '+2% more of target health shielded.', { shell: 2 }), t('Runic Mantle', 3, '+2 defense.', { defense: 2 })],
+    tree('aegis', 'Bloodguard', 'Longer shields, protection and stored healing.', '#ffc299', [
+      [t('Harden', 3, '+2% more of target health shielded.', { shell: 2 }), t('Runic Mantle', 3, '+2 armour.', { defense: 2 })],
       [t('Vessel', 3, '+6% more health stored.', { capacity: 6 }), t('Ember Ward', 3, '+5% lower Shell cost.', { cost2: 5 })],
       [
         t('Enduring Shell', 3, '+1s shield duration.', { shellTime: 1 }),
@@ -330,7 +330,7 @@ export const TREES = {
       ],
       [t('Crimson Keep', 1, '+30% companion health or party shield strength.', { sworn: 30 })],
     ]),
-    tree('covenant', 'Covenant', 'Stronger allies and shared healing.', '#db88ff', 3, [
+    tree('covenant', 'Covenant', 'Stronger allies and shared healing.', '#db88ff', [
       [
         t('Oath', 3, '+4% companion health or party shield strength.', { sworn: 4 }),
         t('Sympathy', 3, '+2% more shared healing.', { link: 2 }),
@@ -350,7 +350,7 @@ export const TREES = {
     ]),
   ],
   ranger: [
-    tree('marksmanship', 'Marksmanship', 'One arrow, perfectly placed.', '#c7e86b', 0, [
+    tree('marksmanship', 'Marksmanship', 'One arrow, perfectly placed.', '#c7e86b', [
       [t('Lethal Shots', 5, '+2 critical chance.', { crit: 2 }), t('Improved Aim', 3, 'Aimed Shot deals +7 damage.', tal(0, 0))],
       [
         t('Swift Flight', 2, '+45 projectile speed.', tal(0, 1)),
@@ -375,7 +375,7 @@ export const TREES = {
       ],
       [t('Trueshot', 1, '+10% damage and critical hits deal +15% more.', { dmg: 10, critDmg: 15 })],
     ]),
-    tree('beastmastery', 'Beast Mastery', 'Fight as a pack.', '#e8a95a', 2, [
+    tree('beastmastery', 'Beast Mastery', 'Fight as a pack.', '#e8a95a', [
       [
         t('Kindred Spirits', 5, 'Your wolf deals 4% more.', { minion: 4 }),
         t('Endurance Training', 3, 'Your wolf stays +10 s longer.', tal(2, 0)),
@@ -388,7 +388,7 @@ export const TREES = {
       [
         t('Second Wolf', 1, 'Call Wolf brings two wolves.', tal(2, 2)),
         t('Ferocity', 3, 'Your wolf deals 5% more.', { minion: 5 }),
-        t('Thick Hide', 3, '+3 defense.', { defense: 3 }),
+        t('Thick Hide', 3, '+3 armour.', { defense: 3 }),
       ],
       [
         t('Convergence', 1, 'Call Wolf also sends two seeking arrows.', path(2, 1)),
@@ -400,7 +400,7 @@ export const TREES = {
       ],
       [t('Pack Leader', 1, 'Your wolves deal 25% more and Call Wolf costs 25% less.', { minion: 25, cost2: 25 })],
     ]),
-    tree('survival', 'Survival', 'Never caught, never still.', '#7fd8b0', 4, [
+    tree('survival', 'Survival', 'Never caught, never still.', '#7fd8b0', [
       [t('Pathfinding', 3, '+2% walking speed.', { move: 2 }), t('Survivalist', 5, '+2% max health.', { hp: 2 })],
       [t('Wider Net', 3, '+24 volley radius.', tal(4, 0)), t('Mend Wounds', 3, '+12 base healing.', tal(3, 0))],
       [
@@ -427,14 +427,17 @@ export const TREES = {
 };
 
 // Every talent gets an id (class.tree.name) and its tier; done the first time a class's trees are asked for.
+// Heroes are saved with these ids. After renaming a talent, add its old id to `renamed` in save/hero.js: otherwise every saved
+// hero loses the points in it.
 export function treesOf(cls) {
   if (!Object.hasOwn(TREES, cls)) cls = 'warrior'; // no class chosen yet: the warrior's trees
   const trees = TREES[cls];
   for (const tr of trees)
     tr.talents ??= tr.tiers.flatMap((row, tier) =>
-      row.map((x, col) =>
-        Object.assign(x, { id: `${cls}.${tr.id}.${x.name.toLowerCase().replace(/[^a-z]+/g, '-')}`, tier, col, tree: tr.id }),
-      ),
+      row.map((x) => {
+        const slug = x.name.toLowerCase().replace(/[^a-z]+/g, '-');
+        return Object.assign(x, { id: `${cls}.${tr.id}.${slug}`, tier, tree: tr.id });
+      }),
     );
   return trees;
 }

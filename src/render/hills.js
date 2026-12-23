@@ -8,11 +8,11 @@ import { layerOf } from '../world/layers.js';
 import { pocketAt } from '../core/constants.js';
 import { debugOn } from '../debug/console.js';
 import { drapeGl } from './drapeGl.js';
+import { tileStore } from './tiles.js';
 
 function landZ(x, y) {
   return shelfZ(x, y, ground(x, y), true);
 }
-const tiles = new Map();
 const pitch = 9,
   size = 64,
   span = size * pitch;
@@ -26,8 +26,6 @@ const local = 3,
 // A cached sunlight pass follows the actual surface normal. Cool hollows and warm crests are
 // painted under the silhouettes so hero colours stay readable on both sides of a ridge.
 function lightTile(tx, ty) {
-  const key = tx + 512 * ty;
-  if (tiles.has(key)) return tiles.get(key);
   const tile = stillCanvas(size + 2, size + 2);
   const west = stillCanvas(size + 2, size + 2);
   const c = tile.getContext('2d'),
@@ -63,12 +61,12 @@ function lightTile(tx, ty) {
       pixel(second.data, i, evening * 1.03 + broadWest * 0.57 + ao);
     }
   c.putImageData(im, 0, 0);
-  if (tiles.size >= 140) tiles.delete(tiles.keys().next().value);
   west.getContext('2d').putImageData(second, 0, 0);
-  const pair = [tile, west];
-  tiles.set(key, pair);
-  return pair;
+  return [tile, west];
 }
+const lights = tileStore(span, 140, function* (tx, ty) {
+  return lightTile(tx, ty); // about a millisecond
+});
 const lightView = viewCache();
 export function illuminate(g) {
   const zone = layerOf(cam.y);
@@ -80,28 +78,27 @@ export function illuminate(g) {
   const mix = underground ? 0 : Math.max(0, Math.min(1, 0.5 + direction * 0.93));
   // In full daylight a single fixed tile set can stay in use for many frames.
   // During a blend, keep both original draws and their continuously varying opacity.
-  if (k === 1 && (mix === 0 || mix === 1) && g === layer)
-    lightView(g, mix, (target) => paintLight(target, k, mix));
+  if (k === 1 && (mix === 0 || mix === 1) && g === layer) lightView(g, mix, (target) => paintLight(target, k, mix));
   else paintLight(g, k, mix);
+  lights.ahead();
 }
 function paintLight(g, k, mix) {
   g.save();
-  for (let iy = Math.floor(cam.y / span); iy <= (cam.y + H) / span; iy++)
-    for (let ix = Math.floor(cam.x / span); ix <= (cam.x + W) / span; ix++) {
-      const [dawn, dusk] = lightTile(ix, iy);
-      if (mix < 0.99) {
-        g.globalAlpha = k * (1 - mix);
-        g.drawImage(dawn, 1, 1, size, size, ix * span, iy * span, span, span);
-      }
-      if (mix > 0.01) {
-        g.globalAlpha = k * mix;
-        g.drawImage(dusk, 1, 1, size, size, ix * span, iy * span, span, span);
-      }
+  lights.draw(([dawn, dusk], x, y) => {
+    if (mix < 0.99) {
+      g.globalAlpha = k * (1 - mix);
+      g.drawImage(dawn, 1, 1, size, size, x, y, span, span);
     }
+    if (mix > 0.01) {
+      g.globalAlpha = k * mix;
+      g.drawImage(dusk, 1, 1, size, size, x, y, span, span);
+    }
+  });
   g.restore();
 }
 let sheet,
   layer,
+  extended = 0, // the rows of the sheet in use. It only grows: at another zoom it needs a few more or fewer
   active = false;
 const overscan = 235;
 export function beginLandscape() {
@@ -112,8 +109,8 @@ export function beginLandscape() {
   const w = canvas.width,
     h = canvas.height,
     s = w / W; // one scale for both directions: setZoom() in render/canvas.js
-  const extended = h + Math.ceil(overscan * s);
-  if (sheet.width !== w || sheet.height !== extended) {
+  extended = h + Math.ceil(overscan * s);
+  if (sheet.width !== w || sheet.height < extended) {
     sheet.width = w;
     sheet.height = extended;
   }
@@ -124,9 +121,11 @@ export function beginLandscape() {
   active = true;
   beginGround(layer, overscan);
 }
+// For a painter that failed before it had projected its ground: what it left on the sheet (save()s, a clip, an opacity) goes
+// with a new size, or the ground would stay broken.
 export function recoverLandscape() {
   if (!active) return;
-  layer.restore();
+  sheet.width = 1;
   finishGround();
   active = false;
 }
@@ -136,38 +135,42 @@ export function recoverLandscape() {
 let patch;
 function heightPatch(col, north, cell, cols, rows) {
   if (
-    patch && patch.cell === cell && col >= patch.col && north >= patch.north &&
-    col + cols <= patch.col + patch.cols && north + rows * cell <= patch.north + patch.rows * cell
-  ) return patch;
+    patch &&
+    patch.cell === cell &&
+    col >= patch.col &&
+    north >= patch.north &&
+    col + cols <= patch.col + patch.cols &&
+    north + rows * cell <= patch.north + patch.rows * cell
+  )
+    return patch;
   const pad = 6;
   col -= pad;
   north -= pad * cell;
   cols += 2 * pad;
   rows += 2 * pad;
   const values = new Float64Array((cols + 1) * (rows + 1));
-  for (let j = 0, i = 0; j <= rows; j++)
-    for (let k = 0; k <= cols; k++) values[i++] = landZ((col + k) * cell, north + j * cell);
+  for (let j = 0, i = 0; j <= rows; j++) for (let k = 0; k <= cols; k++) values[i++] = landZ((col + k) * cell, north + j * cell);
   return (patch = { col, north, cell, cols, rows, values });
 }
 let previous = new Float32Array(0),
   row = new Float32Array(0);
+// A wide view has more cells: 3,300 copies a frame at the widest, a fifth of the frame. It gets a lattice half as fine, and
+// under half the copies. By the width of the view in map units, not by the pixels: a large screen at full quality shows as
+// much map as a small one and has as many cells.
+const latticeCell = () => (W > 1800 ? 51 : 34);
 // Each cell shares corner heights with its neighbours. Its transform is the local tangent
 // plane. The overlap bound follows the difference of opposing slopes, avoiding hairline gaps.
 function drape(g) {
   const w = canvas.width,
-    h = sheet.height,
+    h = extended,
     sx = w / W,
     sy = sx;
   // Sample a fixed lattice in map units. Screen-relative cells slide over a slope
   // as the camera pans, making textures and the crest of the cliff undulate.
-  // A wide view has more cells: 3,300 copies a frame at the widest, a fifth of the frame. It gets a lattice half as
-  // fine, and under half the copies. By the width of the view in map units, not by the pixels: a large screen at full
-  // quality shows as much map as a small one and has as many cells.
-  // There a merged run may also leave the surface by two pixels instead of half a one: that halves the copies again
-  // (1,280 to 600 in hilly country, a sixth of the frame), and no seam shows, not even on snow.
-  const wide = W > 1800,
-    cell = wide ? 51 : 34,
-    fit = wide ? 2 : Math.max(0.36 * sy, 0.5); // how far a merged run may leave the surface, in pixels
+  // On the coarser lattice a merged run may also leave the surface by two pixels instead of half a one: that halves the
+  // copies again (1,280 to 600 in hilly country, a sixth of the frame), and no seam shows, not even on snow.
+  const cell = latticeCell(),
+    fit = cell > 34 ? 2 : Math.max(0.36 * sy, 0.5); // how far a merged run may leave the surface, in pixels
   const col = Math.floor(cam.x / cell),
     north = Math.floor(cam.y / cell) * cell;
   const left = (col * cell - cam.x) * sx,
@@ -245,10 +248,11 @@ export function projectLandscape() {
   const matrix = layer.getTransform();
   illuminate(layer);
   layer.restore();
-  recoverLandscape();
+  layer.restore();
+  finishGround();
+  active = false;
   ctx.save();
   const s = canvas.width / W;
-  if (!debugOn.gldrape || !drapeGl(ctx, sheet, canvas.width, canvas.height, cam.x, cam.y, s, W > 1800 ? 51 : 34, landZ))
-    drape(ctx);
+  if (!debugOn.gldrape || !drapeGl(ctx, sheet, canvas.width, canvas.height, cam.x, cam.y, s, latticeCell(), landZ)) drape(ctx);
   ctx.setTransform(matrix);
 }

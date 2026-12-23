@@ -1,8 +1,7 @@
 // Emberwatch, the starting area around the clearing where every hero wakes: cottages, a palisade, a campfire, a warden.
 import { personById } from '../quests/people.js';
-import { freeSpot } from '../quests/journey.js';
 import { landClear } from './city.js';
-import { addWall, collides, forgetTrees } from './collision.js';
+import { addWall, collides, forgetTrees, freeSpot } from './collision.js';
 import { respawnPoint, easyMob, enemies, fellTrees, npcs, traders } from './map.js';
 import { districts } from './relief.js';
 
@@ -12,14 +11,14 @@ export const cottages = [],
   stakes = [],
   towers = [];
 export const campfire = { x: 0, y: 0 };
-// Offsets from the clearing: [dx, dy, width, height, roof colour].
+// Offsets from the clearing: [dx, dy, width, height].
 const PLAN = [
-  [-390, -200, 130, 108, 0],
-  [-250, -340, 118, 100, 1],
-  [250, -300, 136, 112, 2],
-  [430, -120, 112, 96, 1],
-  [-450, 90, 120, 100, 2],
-  [350, 210, 128, 104, 0],
+  [-390, -200, 130, 108],
+  [-250, -340, 118, 100],
+  [250, -300, 136, 112],
+  [430, -120, 112, 96],
+  [-450, 90, 120, 100],
+  [350, 210, 128, 104],
 ];
 export function setupEmberwatch() {
   const gone = new Set();
@@ -33,11 +32,11 @@ export function setupEmberwatch() {
   Object.assign(campfire, freeSpot(sx - 170, sy - 150, 40));
   clearTrees(campfire.x, campfire.y, 90);
   addWall({ x: campfire.x - 6, y: campfire.y, x2: campfire.x + 6, y2: campfire.y, r: 22, vault: 34 });
-  for (const [dx, dy, w, h, roof] of PLAN) {
+  for (const [dx, dy, w, h] of PLAN) {
     const x = sx + dx,
       y = sy + dy;
     if (!landClear(x, y - 30, w / 2 + 20, true) || collides(x, y - 20, w / 2)) continue;
-    cottages.push({ x, y, w, h, roof, smoke: cottages.length % 2 === 0 });
+    cottages.push({ x, y, w, h, smoke: cottages.length % 2 === 0 });
     clearTrees(x, y - h / 2, w * 0.8);
     addWall({ x: x - w / 2 + 10, y: y - 24, x2: x + w / 2 - 10, y2: y - 24, r: 24 });
   }
@@ -47,7 +46,7 @@ export function setupEmberwatch() {
     const x = sx + Math.cos(a) * 760,
       y = sy - 60 + Math.sin(a) * 600;
     if (!landClear(x, y, 34, true) || collides(x, y, 14)) continue;
-    stakes.push({ x, y, h: 30 + (Math.round(a * 100) % 3) * 4 });
+    stakes.push({ x, y, h: 30 + (Math.round(-a * 100) % 3) * 4 }); // 30, 34 or 38
     clearTrees(x, y, 50);
     lastStake = { x: x - 4, y, x2: x + 4, y2: y, r: 13, vault: stakes.length === 1 ? 0 : stakes.at(-1).h };
     addWall(lastStake);

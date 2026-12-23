@@ -1,34 +1,8 @@
 // Real guest talent choice and weapon art, shared Belfry doors, encounter scaling and loot.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
-const i = process.argv.indexOf('--relay'),
-  relay = i < 0 ? '' : '&relay=' + encodeURIComponent(process.argv[i + 1]);
-const startBrowser = () =>
-  puppeteer.launch({
-    headless: true,
-    defaultViewport: { width: 1280, height: 800 },
-    args: [
-      '--disable-background-timer-throttling',
-      '--disable-renderer-backgrounding',
-      '--disable-backgrounding-occluded-windows',
-    ],
-  });
-const errors = [];
-const hostBrowser = await startBrowser(),
-  guestBrowser = await startBrowser();
-async function enter(b, mp) {
-  const p = await b.newPage();
-  p.on('pageerror', (e) => errors.push(e.message));
-  await p.goto(base + '?mp=' + mp + '&seed=12345' + relay);
-  await p.waitForSelector('#roomInfo .code');
-  await startCampaign(p);
-  await p.waitForFunction(() => document.querySelector('#overlay').style.display === 'none');
-  return p;
-}
+import { openPair } from './browser.mjs';
+const { host, guest, errors, close } = await openPair();
 try {
-  const host = await enter(hostBrowser, 'new');
-  const guest = await enter(guestBrowser, await host.$eval('#roomInfo .code', (e) => e.textContent));
   await host.waitForFunction(() => __riftboundDebug.peek().slots.length === 2);
   await guest.waitForFunction(
     () => __riftboundDebug.net().players.length === 2 && document.querySelector('#potionCount').textContent === '1',
@@ -36,7 +10,7 @@ try {
   await host.evaluate(() => {
     const P = __riftboundDebug.peek();
     const guest = P.slots.find((s) => s.remote);
-    guest.avatar.level=25; // One point per level, including the first.
+    guest.avatar.level = 25; // One point per level, including the first.
   });
   await guest.waitForFunction(() => document.getElementById('unspent').textContent === '25');
   await guest.keyboard.press('t');
@@ -66,8 +40,10 @@ try {
   await guest.keyboard.press('Escape');
   await guest.waitForFunction(() => document.getElementById('talents').style.display === 'none');
   await guest.keyboard.press('x');
-  assert.ok(await guest.$eval('#weaponArt',b=>b.hidden));
-  await host.evaluate(()=>{for(const s of __riftboundDebug.peek().slots)s.progress.bellRuns=19});
+  assert.ok(await guest.$eval('#weaponArt', (b) => b.hidden));
+  await host.evaluate(() => {
+    for (const s of __riftboundDebug.peek().slots) s.progress.bellRuns = 19;
+  });
   await host.evaluate(() => {
     const P = __riftboundDebug.peek();
     for (const s of P.slots)
@@ -118,8 +94,8 @@ try {
     await guest.waitForFunction((i) => __riftboundDebug.peek().belfry.stage === i + 1, {}, i);
   }
   // Personal drops land at the keeper's feet. Confirm each player has to claim the hammer.
-  for(const page of [host,guest]){
-    await page.waitForFunction(()=>__riftboundDebug.peek().progress.unclaimed?.some(d=>d.item?.weapon==='hammer'));
+  for (const page of [host, guest]) {
+    await page.waitForFunction(() => __riftboundDebug.peek().progress.unclaimed?.some((d) => d.item?.weapon === 'hammer'));
     await page.keyboard.press('e');
   }
   await Promise.all(
@@ -130,13 +106,13 @@ try {
     D.act({ type: 'equip', index: D.peek().bag.findIndex((o) => o.weapon === 'hammer') });
   });
   await guest.waitForFunction(() => document.getElementById('weaponArt').dataset.name === 'Death knell');
-  assert.ok(await host.evaluate(()=>!__riftboundDebug.peek().slots.find(s=>s.remote).avatar.artReady));
+  assert.ok(await host.evaluate(() => !__riftboundDebug.peek().slots.find((s) => s.remote).avatar.artReady));
   await guest.keyboard.press('x');
-  await host.waitForFunction(()=>__riftboundDebug.peek().slots.find(s=>s.remote).avatar.artReady>0);
-  await Promise.all([host,guest].map(p=>p.keyboard.press('e')));
-  await host.waitForFunction(()=>__riftboundDebug.peek().belfry.mode==='idle');
+  await host.waitForFunction(() => __riftboundDebug.peek().slots.find((s) => s.remote).avatar.artReady > 0);
+  await Promise.all([host, guest].map((p) => p.keyboard.press('e')));
+  await host.waitForFunction(() => __riftboundDebug.peek().belfry.mode === 'idle');
   assert.deepEqual(errors, []);
   console.log('Talent prerequisites, guest weapon art, three rooms, shared clear and individual rewards passed.');
 } finally {
-  await Promise.all([guestBrowser.close(), hostBrowser.close()]);
+  await close();
 }

@@ -1,7 +1,7 @@
 // Saltwind shipyard and the bastion of Bellhaven. Anchor each facade separately to keep its roof and doors upright.
 import { ctx as g, W, H, cam, stillCanvas } from './canvas.js';
 import { player, state } from '../core/state.js';
-import { harbours } from '../world/harbours.js';
+import { BASIN, PIER, harbours } from '../world/harbours.js';
 import { terrainZ } from '../world/elevation.js';
 import { hash2 as h } from '../core/math.js';
 import { shape as p, line as l, oval as o } from './horses.js';
@@ -10,6 +10,7 @@ import { landing } from './packet.js';
 import { dockHouse } from './dockyards.js';
 import { still } from './battlePaint.js';
 import { keep } from './gradients.js';
+import { shelf } from './pictures.js';
 
 const ink = '#17152c',
   blue = '#41446a',
@@ -33,13 +34,47 @@ function waves() {
     f.addColorStop(1, '#2f9498');
     return f;
   });
-  box(depth, -636, -323, 740, 488);
-  for (let i = 0; i < 147; i++) {
-    const x = -515 + h(i, 158) * 573 + 8 * Math.sin(t + i),
-      y = -311 + 459 * h(451, i) + Math.sin(t * 1.35 + i) * 4;
-    const size = h(i, 41) * 42 + 7;
-    l(i % 3 ? '#bae7cf3b' : '#0d2b4550', i % 3 ? 1.5 : 4, [x - size, y], [x - size * 0.51, y - 2], [x, y + 1]);
+  const { right, top, bottom } = BASIN;
+  box(depth, -636, top, right + 636, bottom - top); // it fades out beyond its western edge
+  // The wavelets, a third of them dark and broad.
+  for (const dark of [true, false]) {
+    g.beginPath();
+    for (let i = 0; i < 147; i++) {
+      if ((i % 3 === 0) !== dark) continue;
+      const x = -515 + h(i, 158) * 573 + 8 * Math.sin(t + i),
+        y = -311 + 459 * h(451, i) + Math.sin(t * 1.35 + i) * 4,
+        size = h(i, 41) * 42 + 7;
+      g.moveTo(x - size, y);
+      g.lineTo(x - size * 0.51, y - 2);
+      g.lineTo(x, y + 1);
+    }
+    g.strokeStyle = dark ? '#0d2b4550' : '#bae7cf3b';
+    g.lineWidth = dark ? 4 : 1.5;
+    g.stroke();
   }
+  g.translate(-207, 0);
+  still('harbour walls', 690, 540, 345, () => {
+    g.translate(207, 0);
+    basinWalls();
+  });
+  g.translate(207, 0);
+  // Foam where the water beats against them.
+  g.beginPath();
+  for (let j = -14; j <= 2; j += 2)
+    for (const [y, f] of [
+      [-332, -1],
+      [151, 1],
+    ]) {
+      const x = j * 35;
+      g.moveTo(x, y - f * 24);
+      g.lineTo(x + 15, y - f * (25 + Math.sin(t * 1.8 + j) * 9));
+      g.lineTo(x + 31, y - f * 20);
+    }
+  g.strokeStyle = '#9bf8e4b0';
+  g.lineWidth = 2;
+  g.stroke();
+}
+function basinWalls() {
   // The vertical quays throw a blue shadow and a thin line of white foam.
   for (const [c, w] of [
     ['#03142988', 32],
@@ -50,18 +85,11 @@ function waves() {
   }
   for (let j = -14; j <= 2; j++) {
     const x = j * 35;
-    for (const [y, f] of [
-      [-332, -1],
-      [151, 1],
-    ]) {
+    for (const y of [-332, 151]) {
       box(ink, x, y, 37, 33);
       box(blue, x + 1, y + 2, 34, 27);
       box(stone, x + 2, y + 2, 30, 12);
       box('#ddc793', x + 2, y + 1, 28, 3);
-      if (j % 2 === 0) {
-        const w = Math.sin(t * 1.8 + j) * 9;
-        l('#9bf8e4b0', 2, [x, y - f * 24], [x + 15, y - f * (25 + w)], [x + 31, y - f * 20]);
-      }
     }
   }
   // Worn breakwaters disappear into the surf beneath the quay.
@@ -515,7 +543,7 @@ function masonry(x1, y1, x2, y2) {
     }
   }
 }
-const floors = [];
+const floors = shelf();
 export function drawHarbour(coastal = false) {
   const city = harbours[+coastal],
     f = city.ferry;
@@ -525,12 +553,12 @@ export function drawHarbour(coastal = false) {
   )
     return;
   const z = terrainZ(city.x, city.y);
-  const { tile, left } = (floors[+coastal] ??= pavement(city, coastal));
+  const { tile, left } = floors.keep(coastal, () => pavement(city, coastal));
   g.save();
   g.lineJoin = g.lineCap = 'round';
   g.drawImage(tile, city.x + left, city.y - z - 822);
   if (coastal) for (const wall of city.lines) curtain(wall);
-  if (visible(f.x - 230, f.y, 760)) {
+  if (visible(f.x - 226, f.y, 420)) {
     g.save();
     g.translate(f.x, f.y - terrainZ(f.x, f.y));
     waves();
@@ -622,22 +650,22 @@ export function drawHarbour(coastal = false) {
       [-354, 552],
     ])
       if (near(x, y)) lamp(x, y);
-    pennants(-489, -180, -130, '#dd415c');
-    pennants(114, 360, -134, '#dd415c');
-    porter(-436, 27, 57, '#228a9f', true);
-    porter(328, 263, 48, '#953359', false);
-    plaque('BELLHAVEN QUAY', 0, -306, '#ffe6a4');
+    if (near(-335, -130, 190)) pennants(-489, -180, -130, '#dd415c');
+    if (near(237, -134, 160)) pennants(114, 360, -134, '#dd415c');
+    if (near(-436, 27)) porter(-436, 27, 57, '#228a9f', true);
+    if (near(328, 263)) porter(328, 263, 48, '#953359', false);
+    if (near(0, -306, 160)) plaque('BELLHAVEN QUAY', 0, -306, '#ffe6a4');
   } else {
     for (const x of [614, 951]) if (near(x, -289)) standard(x, -289, '#197e76');
     for (const x of [185, 484, 631, 981, 1186, 1331]) if (near(x, -64)) lamp(x, -64);
     for (const x of [204, 597, 971, 1220]) if (near(x, 129)) lamp(x, 129);
-    pennants(185, 484, -159, '#f0683b');
-    pennants(631, 981, -137, '#ff6343');
-    porter(35, 209, 118, '#ab4826', true);
-    porter(517, -86, 88, '#218a77', false);
-    porter(1136, -250, 151, '#ba6241', true);
-    plaque('SALTWIND CITY', 800, -115, gold);
-    plaque('SUNFIN SHIPYARD', 43, 205, milk);
+    if (near(335, -159, 190)) pennants(185, 484, -159, '#f0683b');
+    if (near(806, -137, 210)) pennants(631, 981, -137, '#ff6343');
+    if (near(35, 209, 170)) porter(35, 209, 118, '#ab4826', true);
+    if (near(517, -86, 140)) porter(517, -86, 88, '#218a77', false);
+    if (near(1136, -250, 200)) porter(1136, -250, 151, '#ba6241', true);
+    if (near(800, -115, 160)) plaque('SALTWIND CITY', 800, -115, gold);
+    if (near(43, 205, 160)) plaque('SUNFIN SHIPYARD', 43, 205, milk);
   }
   g.restore();
   g.restore();
@@ -648,9 +676,9 @@ export function chartHarbours(c, coastal = false) {
   c.save();
   c.lineCap = 'round';
   c.fillStyle = '#163c51';
-  c.fillRect(f.x - 500, f.y - 323, 604, 488);
+  c.fillRect(f.x + BASIN.left - 12, f.y + BASIN.top, BASIN.right - BASIN.left + 12, BASIN.bottom - BASIN.top);
   c.fillStyle = '#ad724e';
-  c.fillRect(f.x - 295, f.y - 63, 446, 126);
+  c.fillRect(f.x + PIER.left, f.y - PIER.half + 5, 446, 2 * PIER.half - 10);
   c.translate(city.x, city.y);
   for (const lane of lanes[+coastal]) path(c, 49, '#eac88f', ...lane);
   c.translate(-city.x, -city.y);

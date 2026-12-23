@@ -11,6 +11,7 @@ Run from the repository root after `npm ci`. Pick checks that exercise the chang
 | Multiplayer rewards | `npm test -- "reward ownership"` covers guest disconnects, pickup expiry, reconnects, instance boundaries and the Ancient One retry. |
 | Persistence | `npm test -- "dungeon, saving"` or `npm test -- "returning guest"`. Include older records for migrations. |
 | Protocol | `node tests/delta.mjs` and `npm test -- "host + guest via relay"`. For session changes use `npm test -- "network: four players"`. |
+| Server | `npm test -- "network: four players"` starts its own relay. |
 | Packaging | Build the affected output. Test portable play with just `dist/` and `play.cjs`. Open Solo independently with the server stopped. |
 
 ## Running suites
@@ -19,8 +20,10 @@ Run from the repository root after `npm ci`. Pick checks that exercise the chang
 
 Install Chrome, Chromium or Edge. Set `CHROME_PATH` to its executable if discovery fails. Direct browser scripts generally expect `npm run dev` on port 5173. Use `node tests/look.mjs out.png --class ranger` for a screenshot. Most tests skip the opening movie and reduce ground resolution.
 
+Suites with several parts take `--only <part>` and name the parts when they do not know one. `SHOTS=1` puts the pictures some suites can take into the temporary folder of the system, `SHOTS=<folder>` into that folder. Start new browser tests with `openGame` or `openPair` from [tests/browser.mjs](tests/browser.mjs) and wait for a state with `waitForFunction`, never for a fixed time.
+
 ## Replays
 
-Compare the first mismatch with a clean copy of the starting revision. Solo writes ignored `tests/golden/replay.full.json` and retains the previous local run, which may differ from the committed baseline.
+Compare the first mismatch with a clean copy of the starting revision. A run that matches its recording leaves the full snapshots on this machine (`tests/golden/replay.full*.json`, ignored by Git). When a later run differs, the message names the first fields that changed against them.
 
 For an intentional simulation change, review the differences before recording the affected scenario with `npm run test:replay -- --record` or `npm run test:coop -- --record` against the running dev server. Check the resulting diff and replay it. The co-op replay uses simulated inputs. Exercise real networking separately. Reserve soak tests for suspected long-session problems.

@@ -8,8 +8,9 @@ import { attributes } from '../items/attributes.js';
 import { clearControls } from '../core/actions.js';
 import { addDamageNumber, burst, toast, uiChanged } from '../core/events.js';
 import { baseStats, curSlot, gear, player, skills, state } from '../core/state.js';
-import { blood } from '../encounters/blood.js';
 import { frontierSites } from '../encounters/frontier.js';
+import { sceneRunning } from '../encounters/rules.js';
+import { RATES } from './buffs.js';
 import { tonicGives } from '../items/tonics.js';
 import { discovered } from '../world/discoveries.js';
 import { regionAt, regions } from '../world/regions.js';
@@ -70,7 +71,7 @@ export function rawCooldown(i, haste, weapon = gear.mainhand?.weapon) {
   if (skills[i].path === 2 && i === 2) return base * 0.75;
   if (skills[i].path === 2 && i === 4) return base * 0.7;
   if (i !== 0) return base;
-  const frenzy = player.frenzyUntil > state.time ? 0.7 : 1;
+  const frenzy = player.frenzyUntil > state.time ? RATES.frenzy : 1;
   const pace = player.classId === 'ranger' ? loadShot(weapon).interval : 1;
   const interval = (base * frenzy * pace) / (1 + attackSpeedFromLevel() / 100);
   // Preserve the impact and recovery of the weapon pose even on a full haste build.
@@ -93,32 +94,6 @@ export function sheetTotals(swap = null) {
   total.healing = round((100 + total.healing) * (1 + talentGives('heal') / 100) - 100);
   return total;
 }
-export function statLine(stats) {
-  const labels = {
-    strength: 'Strength',
-    agility: 'Agility',
-    intellect: 'Intellect',
-    spirit: 'Spirit',
-    damage: 'Damage',
-    healing: 'Healing power',
-    reduction: 'Damage reduction',
-    leech: 'Lifesteal',
-    vitality: 'Vitality',
-    attack: 'Attack',
-    defense: 'Defense',
-    haste: 'Haste',
-    crit: 'Critical chance',
-  };
-  return (
-    Object.entries(stats || {})
-      .filter(([, v]) => v)
-      .map(
-        ([k, v]) =>
-          `+${v}${['damage', 'healing', 'reduction', 'leech', 'haste', 'crit'].includes(k) ? '%' : ''} ${labels[k] || k}`,
-      )
-      .join(' · ') || 'No stat bonuses'
-  );
-}
 // Every kill gives experience directly (it is not loot): tougher enemies give more.
 // Later elite health scales with the party. Keep trivial camps and the starter curve unchanged.
 export function huntXp(en, amount, level = player.level) {
@@ -126,9 +101,10 @@ export function huntXp(en, amount, level = player.level) {
   if (!target || target.level < 15 || level <= 15) return amount;
   return Math.round(amount * (1 + Math.min(40, level - 15, target.level) / 40));
 }
-export function killXp(en, amount = Math.min(8, 1 + Math.floor((en.max || 0) / 70))) {
+// share: the largest part of a level that one kill may give (more for the first victory in a raid).
+export function killXp(en, amount = Math.min(8, 1 + Math.floor((en.max || 0) / 70)), share = 0.35) {
   amount = huntXp(en, amount);
-  amount = Math.min(amount, Math.ceil(player.nextXp * 0.35));
+  amount = Math.min(amount, Math.ceil(player.nextXp * share));
   gainXp(amount);
   addDamageNumber({
     x: en.x + 16,
@@ -151,7 +127,7 @@ export function gainXp(amount) {
     player.level++;
     player.nextXp = xpToNext(player.level);
     player.max += 8;
-    player.hp = Math.min(player.max, player.hp + 28);
+    if (player.hp > 0) player.hp = Math.min(player.max, player.hp + 28); // the fallen are paid too, but stay down
     player.shotDamage += 4;
     player.energy = 100;
     applyTalents();
@@ -160,10 +136,15 @@ export function gainXp(amount) {
     burst(player.x, player.y, '#ffe08a', 24);
   }
 }
-// Before there is a slot: an empty record. Frozen, so that writing to it fails at once instead of getting lost.
+// Before there is a slot: an empty record. Frozen with everything in it, so that writing to it fails at once instead of getting
+// lost.
 let nobody;
+const frozen = (o) => {
+  for (const v of Object.values(o)) if (v && typeof v === 'object') frozen(v);
+  return Object.freeze(o);
+};
 export function progress() {
-  return curSlot?.progress || (nobody ??= Object.freeze(newProgress()));
+  return curSlot?.progress || (nobody ??= frozen(newProgress()));
 }
 export function discoverRegion() {
   const r = regionAt(player.x, player.y),
@@ -305,7 +286,7 @@ export function setupProgress() {
 }
 
 export function openTalents() {
-  if (state.shopOpen || !state.started || state.dead || state.won || blood.state === 'summoning') return;
+  if (state.shopOpen || !state.started || state.dead || sceneRunning()) return;
   state.talentsPaused = true;
   talentPause(true);
   clearControls();

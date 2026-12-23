@@ -3,16 +3,16 @@ import { front } from '../render/spellfront.js';
 import { singularity } from '../render/singularity.js';
 import { MATRIARCH_DEN, SOUTHLANDS, TRANSITION, sporeBorder, whiteBorder } from '../core/constants.js';
 import { state } from '../core/state.js';
-import { voidEncounter, voidFight, voidRingGap, voidRingRadius } from './null.js';
-import { H, W, cam, ctx } from '../render/canvas.js';
-import { terrainCanvas } from '../render/ground.js';
+import { HOLE, RING, voidEncounter, voidFight, voidRingGap, voidRingRadius } from './null.js';
+import { H, W, cam, ctx, stillCanvas } from '../render/canvas.js';
+import { dashedRing } from '../render/dashes.js';
 import { landClear } from '../world/city.js';
 
 let voidHoleSprite;
 export function drawVoidEntity(e) {
   singularity(e, voidEncounter);
 }
-let paleDecor;
+let paleDecor, altarRings; // the dashes around the altar
 export function drawPaleLand() {
   if (cam.x + W < whiteBorder - TRANSITION || cam.x > sporeBorder + TRANSITION) return;
   const v = voidEncounter;
@@ -47,12 +47,7 @@ export function drawPaleLand() {
     ctx.fill();
     ctx.strokeStyle = '#60566c';
     ctx.lineWidth = 2;
-    ctx.setLineDash([5, 10]);
-    ctx.beginPath();
-    ctx.arc(0, 0, 105, 0, 6.283);
-    ctx.arc(0, 0, 235, 0, 6.283);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.stroke((altarRings ??= dashedRing(0, 0, 235, 235, [5, 10], 0, 0, 6.283, dashedRing(0, 0, 105, 105, [5, 10]))));
     ctx.strokeStyle = '#383040';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -109,6 +104,16 @@ export function drawPaleLand() {
   }
   ctx.restore();
 }
+// The dashed edge of a hole's pull. The holes come in a few sizes, and each keeps its own.
+const pullRings = new Map();
+function pullRing(r) {
+  let ring = pullRings.get(r);
+  if (!ring) {
+    if (pullRings.size > 40) pullRings.clear();
+    pullRings.set(r, (ring = dashedRing(0, 0, r, r, [8, 12])));
+  }
+  return ring;
+}
 export function drawVoidHazards() {
   const v = voidEncounter;
   ctx.save();
@@ -117,15 +122,11 @@ export function drawVoidHazards() {
       continue;
     ctx.save();
     ctx.translate(h.x, h.y);
-    const live = h.age >= 1.5,
-      collapse = h.age >= 6.8;
+    const live = h.age >= HOLE.opens,
+      collapse = h.age >= HOLE.shuts;
     ctx.strokeStyle = live ? '#3c2b5770' : '#684e83';
     ctx.lineWidth = 2;
-    ctx.setLineDash([8, 12]);
-    ctx.beginPath();
-    ctx.arc(0, 0, h.r * 2.25, 0, 6.283);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.stroke(pullRing(h.r * HOLE.pull));
     if (!live) {
       ctx.fillStyle = '#160a2920';
       ctx.beginPath();
@@ -134,11 +135,11 @@ export function drawVoidHazards() {
       ctx.strokeStyle = '#4d2b74';
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(0, 0, h.r, -Math.PI / 2, -Math.PI / 2 + (6.283 * h.age) / 1.5);
+      ctx.arc(0, 0, h.r, -Math.PI / 2, -Math.PI / 2 + (6.283 * h.age) / HOLE.opens);
       ctx.stroke();
     } else {
       const r = h.r * (collapse ? 1.35 : 1);
-      ctx.globalAlpha = collapse ? Math.max(0, 1 - (h.age - 6.8) / 0.4) : 1;
+      ctx.globalAlpha = collapse ? Math.max(0, 1 - (h.age - HOLE.shuts) / (HOLE.gone - HOLE.shuts)) : 1;
       ctx.drawImage(voidHoleSprite, -r, -r, r * 2, r * 2);
       for (let i = 0; i < 3; i++) {
         ctx.strokeStyle = i === 0 ? '#21172d' : '#8b65bc';
@@ -149,7 +150,7 @@ export function drawVoidHazards() {
       }
       ctx.fillStyle = '#050309';
       ctx.beginPath();
-      ctx.arc(0, 0, h.r * 0.48, 0, 6.283);
+      ctx.arc(0, 0, h.r * HOLE.core, 0, 6.283);
       ctx.fill();
     }
     ctx.restore();
@@ -159,15 +160,18 @@ export function drawVoidHazards() {
     const r = voidRingRadius(q),
       a = voidRingGap(q);
     ctx.save();
-    ctx.translate(q.x,q.y);
-    const live=q.age>=1.2, f=Math.min(1,q.age/1.2);
-    for(const angle of [a,a+Math.PI]){
+    ctx.translate(q.x, q.y);
+    const live = q.age >= RING.waits,
+      f = Math.min(1, q.age / RING.waits);
+    for (const angle of [a, a + Math.PI]) {
       // The two portals turn with the wave. Keep them clear right down to the hit test.
-      front('void',r,angle+.49,angle+Math.PI-.49,live?23:5+16*f,live,f,angle);
-      if(!live){
+      front('void', r, angle + RING.gap, angle + Math.PI - RING.gap, live ? RING.half : 5 + 16 * f, live, f, angle);
+      if (!live) {
         ctx.beginPath();
-        ctx.arc(0,0,r+87*(1-f),angle+.49,angle+Math.PI-.49);
-        ctx.lineWidth=2.6;ctx.strokeStyle='#492373';ctx.stroke();
+        ctx.arc(0, 0, r + 87 * (1 - f), angle + RING.gap, angle + Math.PI - RING.gap);
+        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = '#492373';
+        ctx.stroke();
       }
     }
     ctx.restore();
@@ -199,7 +203,7 @@ export function drawVoidScreen() {
 // Runs once at startup, called by main.js.
 export function setupNullDraw() {
   // Cached singularity art. Rotating accretion rings and animated tendrils are layered on top.
-  voidHoleSprite = terrainCanvas(192, 192);
+  voidHoleSprite = stillCanvas(192, 192);
   {
     const g = voidHoleSprite.getContext('2d'),
       gr = g.createRadialGradient(96, 96, 12, 96, 96, 95);

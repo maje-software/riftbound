@@ -1,6 +1,6 @@
 // How the warning shapes on the ground look: they fill up, then flash. What they do: combat/shapes.js.
-import { beam, front, shapeSchool } from './spellfront.js';
-import { incomingShape, beamAngle, shapes, waveRadius } from '../combat/shapes.js';
+import { beam, front } from './spellfront.js';
+import { AFTERGLOW, FLASH, incomingShape, beamAngle, shapes, waveRadius } from '../combat/shapes.js';
 import { player, state } from '../core/state.js';
 import { terrainZ } from '../world/elevation.js';
 import { ctx } from './canvas.js';
@@ -19,14 +19,13 @@ function outline(s, grow = 1) {
     ctx.arc(0, 0, s.r0, 0, 6.283);
   } else ctx.arc(0, 0, s.r * grow, 0, 6.283);
 }
-// Keep the outside edge fixed. The inner, pale line counts down to the hit.
-function warningEdge(s, wait) {
-  ctx.globalAlpha = 0.58 + 0.36 * wait;
+// Along the current path: the colour of the shape on a dark line, so that it shows on any ground.
+function edge(colour) {
   ctx.lineWidth = 5;
   ctx.strokeStyle = '#230f28';
   ctx.stroke();
   ctx.lineWidth = 2.6;
-  ctx.strokeStyle = s.color;
+  ctx.strokeStyle = colour;
   ctx.stroke();
 }
 function drawArea(s, wait, at) {
@@ -41,8 +40,10 @@ function drawArea(s, wait, at) {
     ctx.lineWidth = 1.6;
     ctx.strokeStyle = '#ffebcb';
     ctx.stroke();
+    // The outside edge stays where it is; the inner, pale line counts down to the hit.
     outline(s);
-    warningEdge(s, wait);
+    ctx.globalAlpha = 0.58 + 0.36 * wait;
+    edge(s.color);
     return;
   }
   ctx.globalAlpha = Math.max(0, 0.85 - at * 2.2);
@@ -58,7 +59,7 @@ function drawPool(s, wait, at) {
   outline(s);
   ctx.fill();
   ctx.globalAlpha = at >= 0 ? 0.8 * fade : 0.5;
-  ctx.stroke();
+  edge(s.color);
   if (at < 0) return;
   for (let i = 0; i < 6; i++) {
     const k = (state.time * 0.9 + i / 6) % 1,
@@ -71,7 +72,7 @@ function drawPool(s, wait, at) {
 }
 function drawLine(s, wait, at) {
   ctx.rotate(s.a);
-  beam(shapeSchool(s),0,s.len,s.half,wait,at>=0,1-Math.max(0,at-.16)/.3);
+  beam(s.school, 0, s.len, s.half, wait, at >= 0, 1 - Math.max(0, at - FLASH) / AFTERGLOW);
 }
 function drawBeam(s, wait, at) {
   ctx.rotate(beamAngle(s));
@@ -84,14 +85,14 @@ function drawBeam(s, wait, at) {
     ctx.stroke();
     ctx.restore();
   }
-  beam(shapeSchool(s),0,s.len,s.half,wait,at>=0,1-Math.max(0,at-s.lasts)/.3);
+  beam(s.school, 0, s.len, s.half, wait, at >= 0, 1 - Math.max(0, at - s.lasts) / AFTERGLOW);
 }
 function drawWave(s, wait, at) {
   const r=at<0 ? (s.from||0)+22 : waveRadius(s);
   if(r>s.until)return;
   const tau=Math.PI*2;
   const gaps=(s.gaps||[]).map(x=>(x%tau+tau)%tau).sort((a,b)=>a-b);
-  const arc=(a,b)=>front(shapeSchool(s),r,a,b,s.width*.5,at>=0,wait);
+  const arc = (a, b) => front(s.school, r, a, b, s.width * 0.5, at >= 0, wait);
   if(!gaps.length)arc(0,tau);
   gaps.forEach((a,i)=>arc(a+s.gap,(gaps[i+1]??gaps[0]+tau)-s.gap));
 }
@@ -104,24 +105,20 @@ const PAINT = {
   beam: drawBeam,
   wave: drawWave,
 };
-// `light`: on bright floors the warnings need a dark edge.
-export function drawShapes(inView, light = false, anchored = false) {
+// anchored: the floor is painted flat and laid on the hills afterwards, so the shapes start at its height.
+export function drawShapes(inView, anchored = false) {
   for (const s of shapes) {
     if (!inView(s.x, s.y, (s.r || s.len || s.until || 100) + 60)) continue;
     ctx.save();
     ctx.translate(s.x, s.y - (anchored ? terrainZ(s.x,s.y) : 0));
     ctx.lineWidth = 2.5;
     ctx.strokeStyle = ctx.fillStyle = s.color;
-    if (light) {
-      ctx.shadowColor = '#3a1c08';
-      ctx.shadowBlur = 6;
-    }
     PAINT[s.kind](s, Math.min(1, s.age / s.delay), s.age - s.delay);
     ctx.restore();
   }
 }
 
-// High-contrast countdown over party spell effects. Leave the actual safe areas visible.
+// High-contrast countdown round the player at this screen, over party spell effects: drawParty() ends with it.
 export function drawDanger() {
   if (!shapes.length) return;
   const warning = incomingShape();

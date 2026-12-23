@@ -24,7 +24,7 @@ export const necromancer = [
     addZone('graves', at.x, at.y, 100 + tal[0] * 22, 2.6 + tal[2] * 0.5, { damage: (8 + tal[1] * 4) * power });
   },
   function raiseDead({ tal, power }) {
-    summon('skeleton', 2, 25 + tal[0] * 5, minionDamage(tal, power), 3 + tal[2]);
+    summon('skeleton', 'dead', 2 + tal[2], 25 + tal[0] * 5, minionDamage(tal, power), 3 + tal[2]);
     flashFx('raise', player.x, player.y, 80, 0.7);
   },
   function soulHarvest({ heal, power }) {
@@ -36,7 +36,7 @@ export const necromancer = [
   },
   function pact({ tal, power, at }) {
     const { x, y } = at;
-    summon('wraith', 1, 6 + tal[2] * 2, minionDamage(skills[2].talents, power) * 1.1, 2, x, y);
+    summon('wraith', 'pact', 1, 6 + tal[2] * 2, minionDamage(skills[2].talents, power) * 1.1, 2, x, y);
     quenchArea(at, 148);
     for (const e of foesNear(x, y, 148, false, at)) {
       slow(e, 3 + tal[1]);

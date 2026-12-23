@@ -1,8 +1,7 @@
 // Open the real atlas during a fatal descent. Visiting a waypoint must never cancel the fall.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 
-const base = process.argv.find((s) => s.startsWith('http')) || 'http://localhost:5173/';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1280, height: 760 } });
 try {
   const p = await browser.newPage();

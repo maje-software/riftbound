@@ -1,7 +1,6 @@
 // Exercise the actual pointer handlers, terrain validation, scouting and shared seal phases.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base, startCampaign, takePicture } from './browser.mjs';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1366, height: 768 } });
 const page = await browser.newPage(),
   errors = [];
@@ -61,7 +60,7 @@ try {
   await step();
   await wait();
   assert.match(await page.$eval('.atlasTrails span', (e) => e.textContent), /Bone Market/);
-  if (process.env.FILM) await page.screenshot({ path: '/tmp/hchart.jpg', quality: 87 });
+  await takePicture(page, 'hchart');
   const turn = await aim(big, 0.55, true, true);
   assert.equal(turn[2], b[2]);
   await wait();
@@ -100,7 +99,7 @@ try {
     await page.select('.atlasTrails select', '0');
     await step();
     await wait();
-    if (process.env.FILM) await page.screenshot({ path: '/tmp/hchart-' + layer + '.jpg', quality: 88 });
+    await takePicture(page, 'hchart-' + layer);
     const after = await aim(big, 0.5, true);
     assert.equal(after[2], arrived[2] + 1, layer);
     assert.ok(!after[3] && Math.abs(after[1] - target.y) < 600, layer + ' safe landing');
@@ -176,7 +175,7 @@ try {
     assert.equal((await raidStep(i === 0 ? 'enter' : 'fight')).i, i);
     const rite = await raidStep('trigger');
     assert.equal(rite.name, ['mooring', 'bells', 'scatter', 'mooring'][i]);
-    if (process.env.FILM) await page.screenshot({ path: '/tmp/captain' + i + '.jpg', quality: 89 });
+    await takePicture(page, 'captain' + i);
     const result = await raidStep(i === 3 ? 'fail' : 'pass');
     if (i === 3) {
       assert.ok(result.waves);

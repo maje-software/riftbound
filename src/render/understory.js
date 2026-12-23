@@ -100,7 +100,7 @@ function bush(b, f, flowers) {
   blades(b, 40, 7, f, 0.6);
 }
 function reedbed(b, f, sage) {
-  const { g, p, l, dot, at } = b;
+  const { p, l, dot, at } = b;
   for (let j = -4; j <= 4; j++) {
     let h = 92 + Math.cos(j * 5 + 2) * 18 - Math.abs(j) * 7;
     at(j * 9, 0, h / 100, j * 0.085 + 0.13 * Math.cos(j), () => {
@@ -121,7 +121,7 @@ function reedbed(b, f, sage) {
   for (let j = -2; j < 3; j++) blades(b, j * 18, 9 - Math.abs(j) * 3, f, 0.75 + 0.3 * Math.cos(j * 5));
 }
 function stool(b, x, y, s, t, intense = false) {
-  const { at, g, grad, p, l, dot, halo } = b;
+  const { at, grad, p, l, dot, halo } = b;
   at(x, y, s, t, () => {
     p('M-22 3Q-3 -16 -8 -63L9 -63Q19 -33 9 -16L24 1L7 -2L-4 7L-11 0Z', grad(-62, 4, '#102338', '#4a9690', '#244c58'), ink, 3);
     p('M-19 1Q-3 -18 -7 -46L-2 -46L-2 -17L-6 -6', intense ? '#86eece' : '#ebbc73');
@@ -180,7 +180,7 @@ function oldwood(b, f, snow = false) {
   blades(b, 32, 2, f, 0.46);
 }
 function wheel(b, rust) {
-  const { at, l, p, dot } = b;
+  const { at, l, dot } = b;
   at(-8, -30, 1, 0.22, () => {
     for (let i = 0; i < 8; i++)
       at(0, 0, 1, (i * Math.PI) / 4, () => {
@@ -204,7 +204,7 @@ function wheel(b, rust) {
   blades(b, 12, 7, rust, 0.48);
 }
 function hanging(b, ghost) {
-  const { p, l, dot, at, halo } = b;
+  const { p, l, at, halo } = b;
   const color = ghost ? '#c885ff' : '#ff8a36',
     wood = ghost ? '#47365c' : '#714132';
   p('M-33 4L-21 -28L-23 -105L-29 -139L-12 -129L-6 -145L-2 -87L31 -117L35 -103L-3 -64L2 -6L14 2L-13 -3Z', wood, ink, 4);
@@ -248,7 +248,7 @@ function antlers(b, f) {
   blades(b, 28, 1, f, 0.47);
 }
 function shards(b, f, large) {
-  const { at, p, l, g, halo } = b;
+  const { at, p, l, halo } = b;
   const list = large
     ? [
         [0, 0, 1.3, 0.17],
@@ -276,7 +276,7 @@ function shards(b, f, large) {
   halo(0, -12, 56, f[2]);
 }
 function marker(b, f, large) {
-  const { at, p, l, g, halo, dot, grad } = b;
+  const { at, p, l, halo, grad } = b;
   at(0, 0, large ? 1.05 : 0.83, large ? 0.04 : -0.24, () => {
     p(
       'M-30 0L-23 -33L-29 -49L-22 -106L-8 -122L11 -116L25 -99L29 -73L20 -63L28 -53L31 3Z',
@@ -302,7 +302,7 @@ function marker(b, f, large) {
   blades(b, 42, 3, f, 0.41);
 }
 function helix(b) {
-  const { p, at, g, l, dot, halo } = b;
+  const { at, l, dot, halo } = b;
   for (let i = 0; i < 3; i++)
     at((i - 1) * 21, 0, i === 1 ? 1 : 0.63, (i - 1) * 0.55, () => {
       for (const [c, w] of [
@@ -319,7 +319,7 @@ function helix(b) {
     });
 }
 function parasol(b) {
-  const { p, l, g, at, dot, grad, halo } = b;
+  const { p, l, at, dot, grad, halo } = b;
   p(
     'M-30 4Q0 -19 -3 -53L-14 -111L1 -122L17 -81Q6 -16 28 0L8 -3L1 5L-6 0Z',
     grad(-121, 4, '#401f50', '#9a5e88', '#2a3c57'),
@@ -351,7 +351,7 @@ function parasol(b) {
   blades(b, 20, 2, mist, 0.69);
 }
 function camp(b, fiery) {
-  const { at, p, l, g, dot, halo } = b;
+  const { at, p, l, halo } = b;
   for (let i = 0; i < 8; i++)
     at(34 * Math.cos((i * Math.PI) / 4), 7 * Math.sin((i * Math.PI) / 4) - 7, 0.8 + 0.1 * Math.cos(i), 0, () => {
       p('M-17 2L-10 -9L1 -15L14 -9L17 3L0 7Z', '#4c3b4b', ink, 2);
@@ -373,7 +373,7 @@ function camp(b, fiery) {
   }
 }
 function sword(b, bronze) {
-  const { at, p, l, dot, g, halo } = b;
+  const { at, p, l, dot, halo } = b;
   at(-4, 0, 0.94, bronze ? 0.34 : -0.25, () => {
     p('M-6 -6L-10 -97L-17 -109L-5 -113L-5 -145L4 -145L5 -112L18 -109L11 -98L7 -7Z', '#748094', ink, 3);
     p('M-5 -10L-7 -99L0 -107L0 -41', '#ecf5de');
@@ -388,7 +388,7 @@ function sword(b, bronze) {
   campBase(b, bronze);
 }
 function campBase(b, bronze) {
-  const { p, l, dot } = b;
+  const { p, l } = b;
   p('M-54 0L-38 -19L-21 -33L3 -30L18 -39L42 -25L53 -4L21 7L-3 3L-28 8Z', bronze ? '#924a3e' : '#374259', ink, 3);
   p('M-47 -4L-22 -31L0 -29L15 -36L36 -24L20 -18L-11 -17L-29 -21L-34 -7', bronze ? '#dc8959' : '#799197');
   l('M-25 -26L-3 -26L3 -12L10 -13L7 2', ink, 3);
@@ -437,7 +437,7 @@ function kiln(b) {
   halo(0, -111, 39, '#ff7140');
 }
 function dream(b, f) {
-  const { at, p, l, dot, halo } = b;
+  const { at, p, l, halo } = b;
   for (const side of [-1, 1])
     at(0, 0, 1, 0, () => {
       b.g.scale(side, 1);
@@ -453,7 +453,7 @@ function dream(b, f) {
   blades(b, 0, 5, f, 0.93);
 }
 function beacon(b) {
-  const { p, l, dot, halo, at } = b;
+  const { p, l, halo, at } = b;
   p('M-35 0L-21 -26L-23 -43L-36 -55L-30 -72L-4 -69L1 -97L9 -82L9 -69L32 -75L24 -54L14 -43L21 -22L41 0L10 7Z', '#513c3c', ink, 3);
   p('M-28 -4L-16 -32L-20 -51L-30 -63L-20 -64L-7 -53L-9 -10', '#bd794a');
   l('M-23 -28L14 -32M-22 -35L14 -39M-21 -43L16 -45', '#c2a278', 4);
@@ -591,7 +591,7 @@ export function paintUnderstory(g, id, v) {
   }
   return true;
 }
-// Overlay shapes are drawn in the same transform as their cached sprite. No per-frame canvases or paths.
+// What moves on a plant, in the same transform as its cached sprite: each frame at most five small ellipses, no new canvas.
 export function drift(g, id, v, t, phase) {
   const name = sets[id]?.[v];
   if (!name) return;

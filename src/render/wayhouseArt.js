@@ -1,7 +1,7 @@
 // Salt on the lens gallery and a drowned garden. One shared footprint drives the wall, floor and atlas edges.
 import { state } from '../core/state.js';
-import { ctx as g, cam, W, H } from './canvas.js';
-import { art, at, box, circle, fade, floor, line, plate, shine, still, tau, trace, view, dusk } from './battlePaint.js';
+import { ctx as g, cam, W, H, inView, stillCanvas } from './canvas.js';
+import { art, at, box, circle, fade, floor, line, plate, shine, still, tau, trace, dusk } from './battlePaint.js';
 const { sin, cos, PI } = Math;
 const rand = (n) => {
   const u = sin(n * 41.01384) * 87653;
@@ -73,7 +73,7 @@ function undertow(site, t) {
   for (let j = 0; j < 12; j++) {
     const u = site.x + Math.sign((j % 2) - 0.5) * (610 + 370 * rand(j * 2 + 1)),
       v = site.y - 1220 + 228 * j;
-    if (!view(u, v, 270)) continue;
+    if (!inView(u, v, 270)) continue;
     at(u, v, 1, 0, () => {
       for (let i = 0; i < 4; i++) circle(0, 4, 44 + i * 16 + 5 * sin(i + t), 19 + i * 6, null, 0, '#81d6cc4e', 2);
       for (let i = -2; i <= 1; i++) rock(i * 29, 12 * sin(i), 0.95 + rand(i), -1);
@@ -93,45 +93,60 @@ function undertow(site, t) {
     });
   }
 }
-function undergrowth(site, t) {
+const PILLARS = 4; // with different crystals at their feet
+function paintPillar() {
+  art(
+    'M-77 10L-55 -194L-20 -222L-25 -436L0 -557L13 -467L28 -205L68 -111L91 18L19 32Z',
+    fade(0, -550, 0, 0, '#152136', '#254451', '#102332'),
+    '#112037',
+    3,
+  );
+  art('M-20 -222L-25 -436L-2 -551L5 -171L-48 -56Z', '#3060684a');
+}
+function pillarFoot(shape) {
+  rock(4, -11, 1.48, 1);
+  for (let d = -1; d <= 1; d++) crystal(d * 20, 2, 0.36 + rand(shape * 5 + d), d * 0.3);
+}
+function undergrowth(t) {
   const x = cam.x,
     y = cam.y;
   depths('#101629', '#103446', '#123843', '#08101d');
-  for (let i = Math.floor(x / 130); i * 130 < x + W + 150; i++) {
+  for (let i = Math.floor(x / 130); i * 130 < x + W + 77; i++) {
     const u = i * 130;
-    for (let j = Math.floor(y / 580) - 1; j * 580 < y + H + 500; j++) {
+    for (let j = Math.floor(y / 580); j * 580 < y + H + 562; j++) {
       const v = j * 580 + 289 * rand(i + j);
+      if (!inView(u + 7, v - 262, 84, 300)) continue;
+      const shape = Math.floor(rand(i * 3 + j) * PILLARS);
       at(u, v, 1, 0, () => {
-        still('grotto pillar', 190, 600, 562, () => {
-          art(
-            'M-77 10L-55 -194L-20 -222L-25 -436L0 -557L13 -467L28 -205L68 -111L91 18L19 32Z',
-            fade(0, -550, 0, 0, '#152136', '#254451', '#102332'),
-            '#112037',
-            3,
-          );
-          art('M-20 -222L-25 -436L-2 -551L5 -171L-48 -56Z', '#3060684a');
-        });
-        if (i % 4 === 0) {
-          box(-18, -390, 36, 376, fade(-18, 0, 18, 0, '#30d8c600', '#62efe778', '#30d8c600'));
-          g.beginPath();
-          for (let k = 0; k < 12; k++) {
-            const a = rand(k) * 29 - 13,
-              b = -380 + ((t * 182 + rand(k + 10) * 326) % 345);
-            g.moveTo(a, b);
-            g.lineTo(a - 1, b + 45);
-          }
-          g.lineWidth = 1;
-          g.strokeStyle = '#89e2da99';
-          g.stroke();
-          shine(0, -12, 113, '#65e3c282', 0.24);
+        if (i % 4) {
+          still('grotto pillar ' + shape, 190, 600, 562, () => {
+            paintPillar();
+            pillarFoot(shape);
+          });
+          return;
         }
-        rock(4, -11, 1.48, 1);
-        for (let d = -1; d <= 1; d++) crystal(d * 20, 2, 0.36 + rand(i + j + d), d * 0.3);
+        // Water runs down every fourth one, behind the rock at its foot.
+        still('grotto pillar', 190, 600, 562, paintPillar);
+        box(-18, -390, 36, 376, fade(-18, 0, 18, 0, '#30d8c600', '#62efe778', '#30d8c600'));
+        g.beginPath();
+        for (let k = 0; k < 12; k++) {
+          const a = rand(k) * 29 - 13,
+            b = -380 + ((t * 182 + rand(k + 10) * 326) % 345);
+          g.moveTo(a, b);
+          g.lineTo(a - 1, b + 45);
+        }
+        g.lineWidth = 1;
+        g.strokeStyle = '#89e2da99';
+        g.stroke();
+        shine(0, -12, 113, '#65e3c282', 0.24);
+        pillarFoot(shape);
       });
     }
   }
 }
-// What stays the same in each wayhouse: its outline, how far it reaches and, in the garden, where the flowers grow.
+// What stays the same in each wayhouse: its outline, how far it reaches and, in the garden, where the flowers grow: those that
+// stand wholly on the floor and not in the creek.
+const CREEK = 'M124 1230Q174 718 -118 656Q-317 520 59 362Q242 266 218 -20Q175 -220 411 -340Q624 -525 292 -914';
 const plans = new Map();
 function planOf(site) {
   let plan = plans.get(site);
@@ -146,12 +161,19 @@ function planOf(site) {
     y1: Math.max(...site.floor.map((b) => b.y + b.ry)),
     flowers: [], // [x, y, size, pink]
   };
-  if (!site.tower)
+  if (!site.tower) {
+    const probe = stillCanvas(1, 1).getContext('2d'),
+      creek = new Path2D(CREEK);
     eachPatch(plan, (x, y, k) => {
       if (rand(k + 19) <= 0.73 || rand(k + 20) <= 0.57) return;
-      if (site.floor.some((b) => Math.abs(x + 13 - b.x) < b.rx + 12 && Math.abs(y - b.y) < b.ry + 12))
-        plan.flowers.push([x + 13, y, rand(k + 6) * 0.38 + 0.19, k % 2 !== 0]);
+      const u = x + 13,
+        size = rand(k + 6) * 0.38 + 0.19,
+        r = 18 * size;
+      if (![-r, r].every((d) => probe.isPointInPath(shape, u + d, y) && probe.isPointInPath(shape, u, y + d))) return;
+      probe.lineWidth = 76 + 2 * r;
+      if (!probe.isPointInStroke(creek, u - site.x, y - site.y)) plan.flowers.push([u, y, size, k % 2 !== 0]);
     });
+  }
   plans.set(site, plan);
   return plan;
 }
@@ -200,43 +222,73 @@ function paving(site, { x0, x1, y0, y1 }) {
     }
   });
 }
-// The floor inside the walls: one picture, with the turning beams, or the flowers and the creek, over it.
+// The floor, its rim and the shadow under it: one picture, with the turning beams or the flowers over it.
+const RIM = 60; // the shadow and the rim reach so far around the floor
+function paintGround(site, plan) {
+  const path = plan.shape;
+  at(0, 49, 1, 0, () => {
+    g.lineWidth = 18;
+    g.strokeStyle = '#0d1928';
+    g.stroke(path);
+    g.fillStyle = '#101a26';
+    g.fill(path);
+  });
+  const rims = site.tower
+    ? ['#f3ba72', '#6a3d32', '#a47347', '#51373a', '#322f37', '#4b4448']
+    : ['#96bd70', '#4c8965', '#3a684f', '#235250', '#1f393e', '#1d2637'];
+  for (let i = 5; i >= 0; i--)
+    at(0, i * 7, 1, 0, () => {
+      g.lineWidth = 8;
+      g.strokeStyle = rims[i];
+      g.stroke(path);
+    });
+  g.save();
+  g.clip(path);
+  g.fillStyle = site.tower ? '#223644' : '#345849';
+  g.fill(path);
+  if (site.tower) paving(site, plan);
+  else {
+    soil(plan);
+    at(site.x, site.y, 1, 0, () => {
+      for (const [c, w] of [
+        ['#243a38', 76],
+        ['#699476', 65],
+        ['#20586a', 59],
+        ['#28767a', 43],
+        ['#89dcca66', 3],
+      ])
+        art(CREEK, null, c, w);
+    });
+  }
+  g.restore();
+}
 function ground(site, plan, t) {
   const x = (plan.x0 + plan.x1) / 2,
     y = (plan.y0 + plan.y1) / 2;
   at(x, y, 1, 0, () =>
-    floor('wayhouse ' + site.id, plan.x1 - plan.x0, plan.y1 - plan.y0, () => {
+    floor('wayhouse ' + site.id, plan.x1 - plan.x0 + 2 * RIM, plan.y1 - plan.y0 + 2 * RIM, () => {
       g.translate(-x, -y);
-      if (site.tower) paving(site, plan);
-      else soil(plan);
+      paintGround(site, plan);
     }),
   );
-  if (site.tower) {
-    for (const turn of [PI, 0])
-      at(site.arena.x, site.arena.y, 1, t * 0.32 + turn, () =>
-        art('M0 0L640 -124V124Z', fade(0, 0, 604, 0, '#72fff035', '#ccfff321', '#bbfbfa00')),
-      );
+  if (!site.tower) {
+    for (const [u, v, k, pink] of plan.flowers) if (inView(u, v, 15)) blossom(u, v, k, t, pink);
     return;
   }
-  for (const [u, v, k, pink] of plan.flowers) if (view(u, v, 15)) blossom(u, v, k, t, pink);
-  at(site.x, site.y, 1, 0, () => {
-    const creek = 'M124 1230Q174 718 -118 656Q-317 520 59 362Q242 266 218 -20Q175 -220 411 -340Q624 -525 292 -914';
-    for (const [c, w] of [
-      ['#243a38', 76],
-      ['#699476', 65],
-      ['#20586a', 59],
-      ['#28767a', 43],
-      ['#89dcca66', 3],
-    ])
-      art(creek, null, c, w);
-  });
+  g.save();
+  g.clip(plan.shape);
+  for (const turn of [PI, 0])
+    at(site.arena.x, site.arena.y, 1, t * 0.32 + turn, () =>
+      art('M0 0L640 -124V124Z', fade(0, 0, 604, 0, '#72fff035', '#ccfff321', '#bbfbfa00')),
+    );
+  g.restore();
 }
 function lamps(site, t) {
   for (const b of site.floor) {
     for (const s of [-1, 1]) {
       const x = b.x + s * (b.rx * 0.73),
         y = b.y - b.ry * 0.81;
-      if (!view(x, y, 190)) continue;
+      if (!inView(x, y, 190)) continue;
       if (site.tower) {
         if (b.rx < 200) continue;
         at(x, y, 1, 0, () => {
@@ -290,7 +342,7 @@ function device(d, site, lit, t, index) {
   });
 }
 function portal(o, name, c, t) {
-  if (!view(o.x, o.y, 160)) return;
+  if (!inView(o.x, o.y, 160)) return;
   at(o.x, o.y, 1, 0, () => {
     circle(0, 0, 47, 19, '#0e344b', 0, c, 3);
     circle(0, -40, 28, 45, '#1d5269ba', 0, c, 4);
@@ -301,37 +353,15 @@ function portal(o, name, c, t) {
 }
 export function wayhouseFloor(site, run) {
   const t = state.time,
-    b = site.tower,
-    plan = planOf(site),
-    path = plan.shape;
+    b = site.tower;
   if (b) undertow(site, t);
-  else undergrowth(site, t);
-  at(0, 49, 1, 0, () => {
-    g.lineWidth = 18;
-    g.strokeStyle = '#0d1928';
-    g.stroke(path);
-    g.fillStyle = '#101a26';
-    g.fill(path);
-  });
-  for (let i = 5; i >= 0; i--)
-    at(0, i * 7, 1, 0, () => {
-      g.lineWidth = 8;
-      g.strokeStyle = b
-        ? ['#f3ba72', '#6a3d32', '#a47347', '#51373a', '#322f37', '#4b4448'][i]
-        : ['#96bd70', '#4c8965', '#3a684f', '#235250', '#1f393e', '#1d2637'][i];
-      g.stroke(path);
-    });
-  g.save();
-  g.clip(path);
-  g.fillStyle = b ? '#223644' : '#345849';
-  g.fill(path);
-  ground(site, plan, t);
-  g.restore();
+  else undergrowth(t);
+  ground(site, planOf(site), t);
   lamps(site, t);
   for (let j = 0; j < site.devices.length; j++) {
     const d = site.devices[j],
       lit = run.lit & (1 << j);
-    if (view(d.x, d.y, 220)) device(d, site, lit, t, j);
+    if (inView(d.x, d.y, 220)) device(d, site, lit, t, j);
     if (lit && b) {
       let x = d.x,
         y = d.y - 65;
@@ -373,6 +403,7 @@ export function wayhouseFloor(site, run) {
           p = ((i + t * 0.83) % 6) / 6;
         const a = site.x + x * (1 - p) + u * p + sin(i + t) * 8,
           q = site.y + y * (1 - p) + v * p + cos(t * 3 + i) * 6;
+        if (!inView(a, q, 14)) continue;
         circle(a, q, 2.5, 2.5, '#fffab1');
         shine(a, q, 12, '#ffdf4e9b');
       }
@@ -380,7 +411,7 @@ export function wayhouseFloor(site, run) {
   portal(site.exit, 'Exit', site.colour, t);
   const a = site.arena;
   if (run.stage === 'clear') portal(a, 'Return', fern, t);
-  else if (view(a.x, a.y, 550)) {
+  else if (inView(a.x, a.y, 550)) {
     circle(a.x, a.y, a.r, a.r, null, 0, site.colour + '8c', 2);
     if (run.stage === 'search')
       at(a.x, a.y, 1, 0, () => {

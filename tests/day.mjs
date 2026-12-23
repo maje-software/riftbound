@@ -1,7 +1,6 @@
 // Clock upgrades, save/resume, host-only nights, cave isolation, roosts and lunar road events in real game code.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((s) => s.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base, startCampaign, takePicture } from './browser.mjs';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1366, height: 768 } });
 try {
   const p = await browser.newPage(),
@@ -23,7 +22,7 @@ try {
   assert.equal(await p.$eval('[data-day]', (e) => e.value), '60');
   await p.select('[data-day]', '15');
   await p.select('[data-hour]', '22');
-  if (process.env.SHOTS) await p.screenshot({ path: '/tmp/day-settings.jpg' });
+  await takePicture(p, 'day-settings');
   assert.deepEqual(await p.evaluate(() => [sun.hour(), sun.cycleLength(), sun.isNight()]), [22, 15, true]);
   await p.evaluate(async () => {
     const check = (ok, msg) => {
@@ -70,9 +69,9 @@ try {
       D.render();
     }
     if (audio) {
-      audio.garden.checkAt = 0;
+      audio.score.checkAt = 0;
       updateAudio();
-      check(audio.garden.moon === 1, 'Night audio did not follow the clock');
+      check(audio.score.dark === 1, 'Night audio did not follow the clock');
     }
     const start = { x: player.x, y: player.y };
     const mob = enemies.find(
@@ -111,7 +110,7 @@ try {
     D.render();
     return [day.dial(), day.cycleLength(), boss.type, road.vendor];
   });
-  if (process.env.SHOTS) await p.screenshot({ path: '/tmp/day-hunt.jpg' });
+  await takePicture(p, 'day-hunt');
   assert.deepEqual(errors, []);
   console.log('Living World passed', result);
 } finally {

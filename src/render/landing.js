@@ -1,5 +1,5 @@
 // The two expeditionary fleets, their pontoons and the arrival arches of the flood valley.
-import { ctx as g } from './canvas.js';
+import { ctx as g, inView } from './canvas.js';
 import { state } from '../core/state.js';
 import {
   at,
@@ -17,7 +17,6 @@ import {
   seal,
   shine,
   still,
-  view,
 } from './battlePaint.js';
 
 function rig(side, x, y, size) {
@@ -111,7 +110,7 @@ function broadside(side) {
   seal(side, -112, -22, 1);
 }
 function ship(side, x, y, size, fire) {
-  if (!view(x, y, 295 * size)) return;
+  if (!inView(x, y, 295 * size)) return;
   const t = state.time + 0.073 * x;
   at(x, y, size, 0, () => {
     if (side === 'moon') g.scale(-1, 1);
@@ -137,7 +136,7 @@ function ship(side, x, y, size, fire) {
 }
 
 function pier(side, x, y) {
-  if (!view(x, y, 360)) return;
+  if (!inView(x, y, 360)) return;
   at(x, y, 1, 0, () => {
     if (side === 'sun') g.scale(-1, 1);
     still('dock', 760, 184, 92, () => {

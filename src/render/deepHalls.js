@@ -1,14 +1,14 @@
 // Behind the walkable floors: a drowned cathedral, a cavern in an ancient root and a working furnace.
-import { ctx as g, cam, W, H } from './canvas.js';
+import { ctx as g, cam, W, H, inView } from './canvas.js';
 import { line as l, shape as p, oval as o } from './horses.js';
 import { glow } from './landscape.js';
 import { hash2 as rand } from '../core/math.js';
 import { state } from '../core/state.js';
 import { rooms, wings } from '../world/annexes.js';
+import { gather, still } from './battlePaint.js';
 const tau = Math.PI * 2,
   ink = '#101122',
   light = '#ffdb90';
-export const inView = (x, y, r) => x > cam.x - r && x < cam.x + W + r && y > cam.y - r && y < cam.y + H + r;
 function stroke(c, w, x, y, r) {
   g.beginPath();
   g.arc(x, y, r, 0, tau);
@@ -24,13 +24,37 @@ function bezier(c, w, ...a) {
   g.lineWidth = w;
   g.stroke();
 }
+const trim = '#49727e',
+  aqua = '#55dbce',
+  bronze = '#a97749';
+// What stands still is a kept picture. Only the bell, the light in the windows and the ripples at its foot move.
 function bellTower(x, y, s, variant, t) {
+  if (!inView(x, y - 165 * s, 175 * s, 200 * s)) return;
+  const belled = variant % 3 === 0;
   g.save();
   g.translate(x, y);
   g.scale(s, s);
-  const trim = '#49727e',
-    aqua = '#55dbce',
-    bronze = '#a97749';
+  still('deep:tower ' + belled, 270, 390, 362, () => towerStone(belled));
+  if (belled) {
+    g.save();
+    g.translate(0, -161);
+    g.rotate(Math.sin(t * 0.9 + x) * 0.19);
+    still('deep:bell', 104, 96, 4, () => {
+      p('#664232', [-44, 68], [-29, 47], [-24, 18], [-10, 7], [10, 7], [24, 18], [29, 47], [44, 68]);
+      p('#cc9058', [-29, 61], [-18, 19], [0, 10], [-2, 42], [20, 61]);
+      l(light, 6, [-45, 67], [44, 67]);
+      o(0, 77, 10, 10, bronze);
+    });
+    g.restore();
+    glow(0, -88, 67, '#fff2a1', 0.26);
+  } else glow(0, -135, 155, aqua, 0.28 + 0.06 * Math.sin(t + x));
+  const ripples = gather();
+  for (let j = 0; j < 5; j++) ripples.line('#79d7d979', 2, -102 + j * 12, 6 + j * 6, 41 + Math.sin(t + j) * 35, 6 + j * 6);
+  ripples.draw();
+  g.restore();
+}
+function towerStone(belled) {
+  g.lineCap = 'butt';
   // Half-submerged stepped foundations and twin buttresses.
   for (let k = 0; k < 3; k++) {
     const w = 128 - 12 * k,
@@ -56,18 +80,8 @@ function bellTower(x, y, s, variant, t) {
   p('#284559', [-100, -153], [0, -296], [109, -151], [0, -263]);
   l(trim, 4, [0, -276], [0, -344]);
   o(0, -346, 8, 10, bronze);
-  if (variant % 3 === 0) {
-    l('#b08350', 5, [0, -224], [0, -142]);
-    g.save();
-    g.translate(0, -161);
-    g.rotate(Math.sin(t * 0.9 + x) * 0.19);
-    p('#664232', [-44, 68], [-29, 47], [-24, 18], [-10, 7], [10, 7], [24, 18], [29, 47], [44, 68]);
-    p('#cc9058', [-29, 61], [-18, 19], [0, 10], [-2, 42], [20, 61]);
-    l(light, 6, [-45, 67], [44, 67]);
-    o(0, 77, 10, 10, bronze);
-    g.restore();
-    glow(0, -88, 67, '#fff2a1', 0.26);
-  } else {
+  if (belled) l('#b08350', 5, [0, -224], [0, -142]);
+  else {
     for (let j = -2; j <= 2; j++) {
       const u = j * 18,
         v = -151 + Math.abs(j) * 9;
@@ -82,85 +96,106 @@ function bellTower(x, y, s, variant, t) {
       o(Math.cos(a) * 18, -180 + Math.sin(a) * 18, 11, 6, j % 2 ? aqua : '#4694cb', a);
     }
     o(0, -180, 7, 7, light);
-    glow(0, -135, 155, aqua, 0.28 + 0.06 * Math.sin(t + x));
   }
-  for (let j = 0; j < 5; j++) l('#79d7d979', 2, [-102 + j * 12, 6 + j * 6], [41 + Math.sin(t + j) * 35, 6 + j * 6]);
-  g.restore();
 }
 function undersea(x, y, t) {
   // Long arches stagger across the water, sinking into reflection.
   for (let i = -3; i <= 3; i++) {
     const u = x + i * 303,
       v = y - 218 + (i % 2) * 47;
-    if (!inView(u, v, 430)) continue;
-    for (const [color, w] of [
-      ['#081725', 48],
-      ['#315166', 28],
-      ['#0b3247', 12],
-    ])
-      bezier(color, w, u - 152, v + 48, u - 120, v - 196, u + 120, v - 196, u + 152, v + 48);
+    if (inView(u, v - 45, 180, 125)) {
+      g.save();
+      g.translate(u, v);
+      still('deep:arch', 360, 250, 170, () => {
+        g.lineCap = 'butt';
+        for (const [color, w] of [
+          ['#081725', 48],
+          ['#315166', 28],
+          ['#0b3247', 12],
+        ])
+          bezier(color, w, -152, 48, -120, -196, 120, -196, 152, 48);
+      });
+      g.restore();
+    }
     if (i % 2 === 0) bellTower(u, v + 28, 0.69, i + 6, t);
   }
+  // Broken pillars: far enough apart to share one path per colour.
+  const pillars = gather();
   for (let k = 0; k < 13; k++) {
     const u = x - 770 + k * 138,
-      v = y + 381 + rand(x, k) * 187;
-    if (!inView(u, v, 220)) continue;
-    const h = 100 + rand(k, x) * 155;
-    p('#0a1f34', [u - 38, v], [u - 23, v - h], [u + 11, v - h - 22], [u + 39, v]);
-    l('#2e5065', 9, [u + 12, v - 9], [u + 11, v - h - 18], [u - 18, v - h]);
-    l('#6ea296', 4, [u - 26, v - h + 9], [u + 15, v - h - 4]);
-    for (let j = 0; j < 5; j++) l('#9bffe94d', 2, [u - 54 + Math.sin(t + j) * 18, v + j * 7], [u + 45, v + j * 7]);
+      v = y + 381 + rand(x, k) * 187,
+      h = 100 + rand(k, x) * 155;
+    if (!inView(u, v - h / 2, 75, h / 2 + 40)) continue;
+    pillars.patch('#0a1f34', u - 38, v, u - 23, v - h, u + 11, v - h - 22, u + 39, v);
+    pillars.line('#2e5065', 9, u + 12, v - 9, u + 11, v - h - 18, u - 18, v - h);
+    pillars.line('#6ea296', 4, u - 26, v - h + 9, u + 15, v - h - 4);
+    for (let j = 0; j < 5; j++) pillars.line('#9bffe94d', 2, u - 54 + Math.sin(t + j) * 18, v + j * 7, u + 45, v + j * 7);
   }
+  pillars.draw();
 }
+// The lamps are drawn up to twice their size, so the picture is twice as fine.
+const FINE = 2;
 function bulb(x, y, s, k, t) {
+  if (!inView(x, y, 100 * s)) return;
+  const fire = k % 3 ? '#ff992d' : '#46ffcf';
   g.save();
   g.translate(x, y);
-  g.scale(s, s);
+  g.scale(s / FINE, s / FINE);
   g.rotate(0.14 * Math.sin(t * 1.6 + k));
-  l('#42283b', 4, [0, -90], [0, -29]);
-  l('#bf7e52', 1, [2, -82], [2, -31]);
-  for (let j = 0; j < 3; j++) stroke('#96604b', 2, 0, -67 + 12 * j, 5);
-  const fire = k % 3 ? '#ff992d' : '#46ffcf';
-  glow(0, 0, 93, fire, 0.63);
-  p('#6b3234', [-28, -20], [0, -38], [27, -20], [19, 19], [0, 32], [-19, 19]);
-  p(fire, [-22, -19], [0, -26], [21, -19], [14, 16], [0, 25], [-14, 16]);
-  p('#fff9c8', [0, -26], [10, -12], [6, 15], [0, 24], [-8, 9], [-6, -18]);
-  l('#401a29', 4, [-24, -6], [0, 6], [24, -6]);
-  l('#401a29', 3, [0, -21], [0, 22]);
-  p('#643234', [-32, -17], [-16, -32], [0, -43], [16, -32], [32, -17]);
-  l(light, 3, [-30, -18], [0, -28], [30, -18]);
-  o(0, 31, 9, 6, '#a04c3b');
-  l('#ce6b42', 6, [0, 34], [0, 50]);
+  still('deep:lamp ' + fire, 192 * FINE, 192 * FINE, 96 * FINE, () => {
+    g.scale(FINE, FINE);
+    g.lineCap = 'butt';
+    l('#42283b', 4, [0, -90], [0, -29]);
+    l('#bf7e52', 1, [2, -82], [2, -31]);
+    for (let j = 0; j < 3; j++) stroke('#96604b', 2, 0, -67 + 12 * j, 5);
+    glow(0, 0, 93, fire, 0.63);
+    p('#6b3234', [-28, -20], [0, -38], [27, -20], [19, 19], [0, 32], [-19, 19]);
+    p(fire, [-22, -19], [0, -26], [21, -19], [14, 16], [0, 25], [-14, 16]);
+    p('#fff9c8', [0, -26], [10, -12], [6, 15], [0, 24], [-8, 9], [-6, -18]);
+    l('#401a29', 4, [-24, -6], [0, 6], [24, -6]);
+    l('#401a29', 3, [0, -21], [0, 22]);
+    p('#643234', [-32, -17], [-16, -32], [0, -43], [16, -32], [32, -17]);
+    l(light, 3, [-30, -18], [0, -28], [30, -18]);
+    o(0, 31, 9, 6, '#a04c3b');
+    l('#ce6b42', 6, [0, 34], [0, 50]);
+  });
   g.restore();
 }
 function roots(x, y, t) {
   for (let i = -4; i <= 4; i++) {
     const u = x + i * 221,
-      v = y + 78 * Math.sin(i * 4);
-    if (!inView(u, v, 720)) continue;
-    const d = i % 2 ? 1 : -1;
-    for (const [col, w, off] of [
-      ['#120f21', 129, 0],
-      ['#472139', 104, 0],
-      ['#744139', 39, -17],
-      ['#ae6141', 7, -32],
-      ['#23152a', 12, 19],
-    ]) {
-      bezier(col, w, u + off, v - 582, u + off - d * 107, v - 155, u + off + d * 237, v - 92, u + off + d * 105, v + 495);
-    }
-    for (let k = 0; k < 10; k++) {
-      const z = u + d * (k * 10 - 45),
-        b = v - k * 35 - 70;
-      p(k % 2 ? '#345b48' : '#618354', [z, b], [z + 27 * d, b - 31], [z + 47 * d, b - 40], [z + 25 * d, b - 2]);
-      l('#a6b668', 1, [z, b], [z + 37 * d, b - 31]);
+      v = y + 78 * Math.sin(i * 4),
+      d = i % 2 ? 1 : -1;
+    if (inView(u + 50 * d, v - 43, 190, 545)) {
+      g.save();
+      g.translate(u, v);
+      still('deep:root ' + d, 460, 1078, 582, () => root(d));
+      g.restore();
     }
     if (i % 3 !== 0) bulb(u - 70, v - 115 + rand(i, x) * 170, 1 + rand(x, i) * 0.85, i + 9, t);
+  }
+}
+function root(d) {
+  g.lineCap = 'butt';
+  for (const [col, w, off] of [
+    ['#120f21', 129, 0],
+    ['#472139', 104, 0],
+    ['#744139', 39, -17],
+    ['#ae6141', 7, -32],
+    ['#23152a', 12, 19],
+  ])
+    bezier(col, w, off, -582, off - d * 107, -155, off + d * 237, -92, off + d * 105, 495);
+  for (let k = 0; k < 10; k++) {
+    const z = d * (k * 10 - 45),
+      b = -k * 35 - 70;
+    p(k % 2 ? '#345b48' : '#618354', [z, b], [z + 27 * d, b - 31], [z + 47 * d, b - 40], [z + 25 * d, b - 2]);
+    l('#a6b668', 1, [z, b], [z + 37 * d, b - 31]);
   }
 }
 function flume(x, y, t) {
   for (let j = 0; j < 4; j++) {
     const v = y - 340 + 220 * j;
-    if (!inView(x, v, 950)) continue;
+    if (!inView(x, v, 750, 145)) continue;
     for (const [tint, w] of [
       ['#0c0b18', 113],
       ['#7e3532', 79],
@@ -171,42 +206,67 @@ function flume(x, y, t) {
     }
     for (let k = 0; k < 14; k++) {
       const u = x - 650 + 100 * k;
+      if (!inView(u, v - 40, 35, 105)) continue;
       g.save();
       g.translate(u, v);
       g.rotate(0.14 * Math.sin(u + j));
-      g.fillStyle = ink;
-      g.fillRect(-8, -138, 16, 197);
-      l('#704042', 6, [-1, -128], [-1, 62]);
-      for (let n = 0; n < 4; n++) o(-1, -110 + n * 46, 4, 4, '#ad6861');
+      still('deep:post', 20, 204, 140, () => {
+        g.lineCap = 'butt';
+        g.fillStyle = ink;
+        g.fillRect(-8, -138, 16, 197);
+        l('#704042', 6, [-1, -128], [-1, 62]);
+        for (let n = 0; n < 4; n++) o(-1, -110 + n * 46, 4, 4, '#ad6861');
+      });
       g.restore();
     }
   }
   for (let k = -2; k <= 2; k++) {
     const u = x + k * 388,
       v = y + 285 * Math.cos(k * 2);
-    if (!inView(u, v, 510)) continue;
-    const shift = 22 * Math.sin(t * 1.8 + u);
+    if (inView(u - 30, v - 60, 220, 240)) press(u, v, 22 * Math.sin(t * 1.8 + u));
+  }
+}
+// A gantry with its bellows: only their top edge moves, `shift` down.
+function press(x, y, shift) {
+  g.save();
+  g.translate(x, y);
+  still('deep:gantry', 400, 420, 296, () => {
+    g.lineCap = 'butt';
     for (const [c, w] of [
       [ink, 62],
       ['#713737', 48],
       ['#cd703b', 9],
     ])
-      l(c, w, [u - 190, v - 260], [u, v - 260], [u, v + 118]);
+      l(c, w, [-190, -260], [0, -260], [0, 118]);
     for (let i = 0; i < 5; i++) {
-      l(ink, 13, [u - 36, v - 240 + i * 56], [u + 36, v - 240 + i * 56]);
-      l('#a05b40', 5, [u - 36, v - 245 + i * 56], [u + 36, v - 245 + i * 56]);
+      l(ink, 13, [-36, -240 + i * 56], [36, -240 + i * 56]);
+      l('#a05b40', 5, [-36, -245 + i * 56], [36, -245 + i * 56]);
     }
-    p('#392331', [u - 125, v + 102], [u - 109, v - 116 + shift], [u + 105, v - 116 + shift], [u + 127, v + 103]);
-    l('#ad6747', 6, [u - 123, v + 101], [u - 106, v - 113 + shift], [u + 106, v - 113 + shift], [u + 123, v + 101]);
-    for (let i = -3; i <= 3; i++) {
-      const v1 = v - 51 + shift,
-        v2 = v + 56;
-      l(ink, 19, [u + 26 * i, v1], [u + 26 * i, v2]);
-      l('#ff711d', 10, [u + 26 * i, v1 + 6], [u + 26 * i, v2 - 4]);
-      l('#fff988', 7, [u + 26 * i, v1 + 29], [u + 26 * i, v2 - 4]);
-    }
-    glow(u, v + 15, 189, '#f45413', 0.48);
+  });
+  p('#392331', [-125, 102], [-109, -116 + shift], [105, -116 + shift], [127, 103]);
+  l('#ad6747', 6, [-123, 101], [-106, -113 + shift], [106, -113 + shift], [123, 101]);
+  const bars = gather();
+  for (let i = -3; i <= 3; i++) {
+    bars.line(ink, 19, 26 * i, -51 + shift, 26 * i, 56);
+    bars.line('#ff711d', 10, 26 * i, -45 + shift, 26 * i, 52);
+    bars.line('#fff988', 7, 26 * i, -22 + shift, 26 * i, 52);
   }
+  bars.draw();
+  glow(0, 15, 189, '#f45413', 0.48);
+  g.restore();
+}
+function mushroom(x, y, wide) {
+  g.save();
+  g.translate(x, y);
+  g.scale(wide / 16, 1);
+  still('deep:mushroom', 40, 56, 48, () => {
+    g.lineCap = 'butt';
+    l('#8574aa', 6, [0, 0], [3, -22]);
+    o(0, -27, 16, 12, '#745dc6');
+    o(0, -22, 17, 5, '#b69be6');
+    o(-5, -29, 5, 3, '#dcfff7');
+  });
+  g.restore();
 }
 export function depths(key) {
   const t = state.time;
@@ -261,12 +321,7 @@ export function depths(key) {
         if (a < 0.39) {
           glow(x, y, 84, '#7f50c5', 0.38);
           for (let k = 0; k < 5; k++) {
-            const u = x + rand(i, k) * 63 - 20,
-              v = y + rand(j, k) * 42;
-            l('#8574aa', 6, [u, v], [u + 3, v - 22]);
-            o(u, v - 27, 11 + a * 22, 12, '#745dc6');
-            o(u, v - 22, 12 + a * 22, 5, '#b69be6');
-            o(u - 5, v - 29, 5, 3, '#dcfff7');
+            mushroom(x + rand(i, k) * 63 - 20, y + rand(j, k) * 42, 11 + a * 22);
           }
         }
       } else {

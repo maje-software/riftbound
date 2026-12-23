@@ -1,5 +1,5 @@
 // Guest: applying snapshots, own movement and hit checks, sending input.
-import {upper} from '../world/spans.js';
+import { upper } from '../world/spans.js';
 import { readDay } from '../world/day.js';
 import { hearSnowstorm } from '../world/snowstorm.js';
 import { survey } from '../core/scout.js';
@@ -8,9 +8,11 @@ import { restoreScenery } from '../world/breakables.js';
 import { debugOn, dlog } from '../debug/console.js';
 import { readMagic } from '../player/abilities/hemomancer.js';
 import { tickEnemyShots } from '../combat/hazards.js';
+import { aims, guestMay, stopped } from '../core/actions.js';
 import { followPlayer } from '../core/camera.js';
 import { pickGround } from '../core/projection.js';
 import { setEmitMuted } from '../core/events.js';
+import { clamp } from '../core/math.js';
 import { worldSeed } from '../core/seed.js';
 import { NET } from '../core/session.js';
 import {
@@ -31,21 +33,27 @@ import {
   state,
   stormZones,
 } from '../core/state.js';
-import { blood } from '../encounters/blood.js';
 import { fights } from '../encounters/fights.js';
+import { sceneRunning } from '../encounters/rules.js';
 import { worldRevision } from './joinSeed.js';
 import { seatKey, visitorKey } from './seat.js';
-import { GUEST_ACTIONS, HAZARD_LISTS, netBadge } from './replication.js';
-import { Interp, applyRemovals } from './sync.js';
+import { HAZARD_LISTS, THINGS, netBadge } from './replication.js';
+import { Interp, applyRemovals, readList } from './sync.js';
+import { airborne } from '../player/flight.js';
 import { jump } from '../player/jump.js';
 import { abilityMove, dash, tickPlayerTimers, updateLocalPlayer } from '../player/movement.js';
+import { charging } from '../player/onslaught.js';
+import { rawCooldown } from '../player/progress.js';
+import { mayAct } from '../player/ready.js';
 import { advanceProjectile } from '../player/spells.js';
+import { costFactor } from '../player/talents.js';
 import { cam } from '../render/canvas.js';
-import { applyEvent } from '../ui/applyEvents.js';
+import { applyEvents } from '../ui/applyEvents.js';
 import { applyProfile, lobbyStartButton, profile, showRoomInfo } from '../ui/lobby.js';
 import { chests } from '../world/chests.js';
 import { isDeck, isTrial, setSupport, syncSupport } from '../world/elevation.js';
 import { cows, enemies } from '../world/map.js';
+import { classOf } from '../player/origins.js';
 
 // ---- Guest side ----
 const introduce = () =>
@@ -157,6 +165,8 @@ export function netGuestReceive(d) {
 function forgetWorld() {
   NET.ents.clear();
   NET.interps.clear();
+  NET.bagEntries = [];
+  NET.siteEntries = [];
   for (const [, list] of HAZARD_LISTS()) list.length = 0;
 }
 function guestInterp(key) {
@@ -167,11 +177,14 @@ function guestInterp(key) {
   }
   return i;
 }
-// Changing layers (or any other big jump) is shown at once instead of sliding across the map.
+// Changing layers (or any other big jump) is shown at once instead of sliding across the map. Whatever stood still for a
+// while has not been heard of meanwhile: it still stood there one packet ago, or its first step would be shown in one leap.
 function moveShown(interp, now, x, y, jumped, surface) {
-  const last = interp.buf.at(-1);
-  if (jumped || (last && Math.hypot(x - last[1], y - last[2]) > 900)) interp.reset(now, x, y, surface);
-  else interp.push(now, x, y, surface);
+  const last = interp.buf.at(-1),
+    step = 1000 / NET.SEND_HZ;
+  if (jumped || (last && Math.hypot(x - last[1], y - last[2]) > 900)) return interp.reset(now, x, y, surface);
+  if (last && now - last[0] > 2 * step) interp.push(now - step, last[1], last[2], last[3]);
+  interp.push(now, x, y, surface);
 }
 // Interpolate on the ground plane and sample the ground beneath the displayed
 // feet. Interpolating Z itself cuts through hill crests and through stair treads.
@@ -184,15 +197,86 @@ function showOnGround(actor, point) {
   actor.surfaceId = id;
   syncSupport(actor);
 }
+// My private data.
+function applyOwn(d, full) {
+  const me = localSlot;
+  if ('nextLoot' in d) state.nextLootItemId = d.nextLoot;
+  if ('nextGear' in d) state.expansionItemId = d.nextGear;
+  if ('testing' in d) {
+    NET.testing = !!d.testing;
+    if (!NET.testing) survey.debug = false;
+  }
+  if ('visitorState' in d) NET.visitorState = d.visitorState;
+  if ('recap' in d) me.recap = d.recap;
+  if (d.breakdown) me.breakdown = d.breakdown;
+  if (d.sim) Object.assign(me.sim, d.sim);
+  if (d.progress && full) me.progress = d.progress;
+  else if (d.progress) {
+    applyRemovals(me.progress, d.progress);
+    Object.assign(me.progress, d.progress);
+  }
+  if (d.skills) d.skills.forEach((k, i) => Object.assign(me.skills[i], k));
+  if (d.gear) {
+    for (const k of Object.keys(me.gear)) if (!(k in d.gear)) delete me.gear[k];
+    Object.assign(me.gear, d.gear);
+  }
+  if (d.bag) me.bag.splice(0, me.bag.length, ...readList(NET.bagEntries, d.bag));
+  if (d.loot) Object.assign(me.lootState, d.loot);
+}
+// Everything that stands or moves in the world, known by its number: a snapshot carries what changed about it, and the
+// numbers of all that are there. What walks is shown a little in the past (netInterpolate); the rest stays where it is put.
+function applyThings(sent, now) {
+  const alive = new Set();
+  for (const key in THINGS) {
+    const { ids = [], d = [] } = sent[key] || {},
+      { walks } = THINGS[key],
+      list = THINGS[key].list();
+    for (const patch of d) {
+      const { eid } = patch;
+      let o = NET.ents.get(eid);
+      const fresh = !o;
+      if (fresh) NET.ents.set(eid, (o = { eid }));
+      applyRemovals(o, patch);
+      if (!walks) {
+        Object.assign(o, patch);
+        continue;
+      }
+      const { x, y, surfaceId, ...rest } = patch;
+      Object.assign(o, rest);
+      if (x === undefined && y === undefined && surfaceId === undefined) continue;
+      const i = guestInterp('e' + eid),
+        last = i.buf.at(-1);
+      // A delta's missing axis belongs to the last received position. The
+      // current on-screen actor may still be a few steps behind it.
+      moveShown(i, now, x ?? last?.[1], y ?? last?.[2], fresh, surfaceId ?? last?.[3]);
+      if (fresh) showOnGround(o, i.sample(now));
+    }
+    list.length = 0;
+    for (const eid of ids) {
+      alive.add(eid);
+      const o = NET.ents.get(eid);
+      if (o) list.push(o);
+    }
+  }
+  for (const eid of NET.ents.keys())
+    if (!alive.has(eid)) {
+      NET.ents.delete(eid);
+      NET.interps.delete('e' + eid);
+    }
+}
 function netGuestApply(m) {
   const now = performance.now();
   state.started = m.st;
-  state.won = m.won;
   state.ritualRetryAt = m.rr;
-  if (m.sites) restoreScenery(m.sites);
+  if (m.sites) restoreScenery(readList(NET.siteEntries, m.sites));
   readDay(m.sun);
   hearSnowstorm(m.sw);
-  state.time = Math.abs(m.t - state.time) > 1 ? m.t : state.time + (m.t - state.time) * 0.2;
+  // Far off (the first packet, or after a pause): take the host's clock. Otherwise the next ticks make up for it (runClock).
+  lag = m.t - state.time;
+  if (Math.abs(lag) > 1) {
+    state.time = m.t;
+    lag = 0;
+  }
   // Players.
   const seen = new Set([localSlot.id]);
   for (const p of m.pl) {
@@ -230,7 +314,10 @@ function netGuestApply(m) {
           setSupport(s.avatar, s.hostSurface);
           via.length = 0;
           state.moveTarget = null;
+          state.skillCooldowns[4] = 0; // the host may have refused the leap; if not, its number follows with this packet
         }
+        // Protection that the host has granted counts here too: this machine judges the shots.
+        if (p.a.safeUntil > state.time) player.inv = Math.max(player.inv, p.a.safeUntil - state.time);
       } else if (jumped || p.a.x !== undefined || p.a.y !== undefined || p.a.surfaceId !== undefined) {
         const i = guestInterp('p' + s.id);
         moveShown(i, now, s.hostX ?? s.avatar.x, s.hostY ?? s.avatar.y, jumped, s.hostSurface);
@@ -245,77 +332,18 @@ function netGuestApply(m) {
   }
   // Resolve references after all party avatars exist, including on reconnection.
   for (const p of m.pl) if (p.magic) readMagic(slotById(p.id), p.magic);
-  // My private data.
-  if (m.me) {
-    const me = localSlot,
-      d = m.me;
-    if ('nextLoot' in d) state.nextLootItemId = d.nextLoot;
-    if ('nextGear' in d) state.expansionItemId = d.nextGear;
-    if ('testing' in d) {
-      NET.testing = !!d.testing;
-      if (!NET.testing) survey.debug = false;
-    }
-    if ('visitorState' in d) NET.visitorState = d.visitorState;
-    if ('recap' in d) me.recap = d.recap;
-    if (d.breakdown) me.breakdown = d.breakdown;
-    if (d.sim) Object.assign(me.sim, d.sim);
-    if (d.progress) me.progress = d.progress;
-    if (d.skills) d.skills.forEach((k, i) => Object.assign(me.skills[i], k));
-    if (d.gear) {
-      for (const k of Object.keys(me.gear)) if (!(k in d.gear)) delete me.gear[k];
-      Object.assign(me.gear, d.gear);
-    }
-    if (d.bag) {
-      me.bag.length = 0;
-      me.bag.push(...d.bag);
-    }
-    if (d.loot) Object.assign(me.lootState, d.loot);
-    if (d.chests) {
-      const opened = new Set(d.chests);
-      for (const c of chests) c.opened = opened.has(c.legacyId);
-    }
+  if (m.me) applyOwn(m.me, m.full);
+  if (m.chests) {
+    const opened = new Set(m.chests);
+    for (const c of chests) c.opened = opened.has(c.legacyId);
   }
-  // Enemies and cows.
-  const applyEnts = (list, ids, arr, prefix) => {
-    for (const d of list) {
-      let o = NET.ents.get(d.id);
-      const fresh = !o;
-      if (fresh) {
-        o = { eid: d.id };
-        NET.ents.set(d.id, o);
-      }
-      applyRemovals(o, d);
-      for (const k in d) if (k !== 'id' && k !== 'x' && k !== 'y' && k !== 'surfaceId') o[k] = d[k];
-      if (d.x !== undefined || d.y !== undefined || d.surfaceId !== undefined) {
-        const i = guestInterp(prefix + d.id),
-          last = i.buf.at(-1);
-        // A delta's missing axis belongs to the last received position. The
-        // current on-screen actor may still be a few steps behind it.
-        moveShown(i, now, d.x ?? last?.[1], d.y ?? last?.[2], fresh, d.surfaceId ?? last?.[3]);
-        if (fresh) showOnGround(o, i.sample(now));
-      }
-    }
-    arr.length = 0;
-    for (const id of ids) {
-      const o = NET.ents.get(id);
-      if (o) arr.push(o);
-    }
-  };
-  applyEnts(m.e, m.ids, enemies, 'e');
-  applyEnts(m.c, m.cids, cows, 'e');
-  const alive = new Set([...m.ids, ...m.cids]);
-  for (const id of NET.ents.keys())
-    if (!alive.has(id)) {
-      NET.ents.delete(id);
-      NET.interps.delete('e' + id);
-    }
+  applyThings(m.o, now);
   // Boss fights; entity references point at our copies of those enemies.
   const ref = (v) => (v && typeof v === 'object' && v.$e !== undefined ? NET.ents.get(v.$e) || null : v);
   for (const f of fights()) {
     const sent = m.enc?.[f.id];
     applyRemovals(f.state, sent);
     for (const k in sent) f.state[k] = ref(sent[k]);
-    if (f.state?.entity?.$e !== undefined) f.state.entity = ref(f.state.entity);
   }
   // Hazards: add new ones, remove announced ones. We simulate them ourselves from here on.
   const lists = Object.fromEntries(HAZARD_LISTS());
@@ -324,66 +352,60 @@ function netGuestApply(m) {
     const gone = new Set(m.dp);
     for (const arr of Object.values(lists)) for (let i = arr.length - 1; i >= 0; i--) if (gone.has(arr[i].hid)) arr.splice(i, 1);
   }
-  pickups.length = 0;
-  for (const p of m.pk) {
-    p.surfaceId ??= '';
-    if (p.z == null) syncSupport(p);
-    p.pid = localSlot.id;
-    pickups.push(p);
-  }
-  stormZones.length = 0;
-  stormZones.push(...m.fx.storm);
-  frostNovaFx.length = 0;
-  frostNovaFx.push(...m.fx.nova);
-  // Every summoned creature has a new number: forget where the ones that are gone have been.
-  for (const q of minions) if (!m.fx.minions.some((o) => o.id === q.id)) NET.interps.delete('m' + q.id);
-  minions.length = 0;
-  for (const q of m.fx.minions) {
-    moveShown(guestInterp('m' + q.id), now, q.x, q.y, false, q.surfaceId);
-    minions.push(q);
-  }
-  for (const e of m.ev) applyEvent(e);
+  applyEvents(m.ev);
 }
 // Smooth display of everything the host moves: render NET.INTERP_MS in the past.
 function netInterpolate() {
   const t = performance.now() - NET.INTERP_MS;
-  for (const list of [enemies, cows]) {
-    for (const o of list) showOnGround(o, NET.interps.get('e' + o.eid)?.sample(t));
-  }
+  for (const list of [enemies, cows, minions]) for (const o of list) showOnGround(o, NET.interps.get('e' + o.eid)?.sample(t));
   for (const s of slots) if (s !== localSlot) showOnGround(s.avatar, NET.interps.get('p' + s.id)?.sample(t));
-  for (const q of minions) showOnGround(q, NET.interps.get('m' + q.id)?.sample(t));
 }
 function aimWorldNow() {
   return pickGround(input.aimX + cam.x, input.aimY + cam.y, player);
 }
+// Charge and Blink move the hero at the press. The host is told where that led; it decides about everything else.
+function leap() {
+  if (!classOf().leap || !mayAct() || charging() || airborne()) return undefined;
+  if (state.skillCooldowns[4] > 0 || player.energy < skills[4].cost * costFactor(4)) return undefined;
+  const { x, y } = player;
+  abilityMove(Math.cos(player.face), Math.sin(player.face));
+  if (!charging() && x === player.x && y === player.y) return undefined; // nobody to charge at
+  state.skillCooldowns[4] = rawCooldown(4);
+  return { x: player.x, y: player.y };
+}
 // Guest: my own actions. Movement-type actions happen here immediately; everything is also sent to the host.
 function guestAction(a) {
-  if(player.bloodDaze>state.time&&['jump','dash','cast','attack','ultimate','signature','weapon'].includes(a.type))return;
+  if (stopped(a.type)) return;
   if (a.type === 'moveTo') {
     state.moveTarget = a.x == null ? null : { x: a.x, y: a.y };
     return;
   }
   // Jump is a movement sample like wing flight. Only its dash follow-up spends resources on the host.
   if (a.type === 'jump') return jump();
-  if (!GUEST_ACTIONS.has(a.type)) return;
-  if (a.type === 'dash' && blood.state !== 'summoning') dash(a.allowSkip !== false);
-  if (['cast', 'attack', 'ultimate', 'signature', 'weapon', 'torch'].includes(a.type)) {
+  if (!guestMay(a.type)) return;
+  if (a.type === 'dash' && !sceneRunning()) dash(a.allowSkip !== false);
+  if (aims(a.type)) {
     a = { ...a, aim: a.aim || aimWorldNow() };
     player.face = Math.atan2(a.aim.y - player.y, a.aim.x - player.x);
     Object.assign(mouseWorld, a.aim, { known: true });
   }
-  if (
-    a.type === 'cast' &&
-    a.slot === 4 &&
-    ['warrior', 'mage'].includes(player.classId) &&
-    state.started &&
-    !state.dead &&
-    !state.talentsPaused &&
-    state.skillCooldowns[4] <= 0 &&
-    player.energy >= skills[4].cost
-  )
-    abilityMove(Math.cos(player.face), Math.sin(player.face));
+  if (a.type === 'cast' && a.slot === 4) a = { ...a, moved: leap() };
   NET.conn.send({ k: 'act', a }, 'host');
+}
+let lag = 0; // how far the host's clock was ahead at the last snapshot, less what has been made up since
+// Follows the host's clock a little faster or slower, but never stands still or steps back: whatever is drawn from the time
+// that has passed (strides, cloaks, wind-ups) would start again.
+function runClock(dt) {
+  const share = clamp(lag * 0.07, -dt / 2, dt / 2);
+  lag -= share;
+  state.time += dt + share;
+}
+// What runs by itself between two snapshots. It waits at its end until the host takes it away.
+function runOn(dt) {
+  for (const f of frostNovaFx) f.age = Math.min(f.age + dt, f.duration);
+  for (const z of stormZones) z.age = Math.min(z.age + dt, z.duration);
+  for (const m of minions) m.life -= dt;
+  for (const it of pickups) it.bob = (it.bob || 0) + dt * 5;
 }
 // Guest tick: my own player and the hazards that can hit me; everything else comes from the host.
 export function guestUpdate(dt) {
@@ -396,16 +418,16 @@ export function guestUpdate(dt) {
     state.input = { keys: { ...me.live.keys }, holdAttack: me.live.holdAttack, aimX: me.live.aimX, aimY: me.live.aimY };
     for (const a of me.actions.splice(0)) guestAction(a);
   });
-  state.time += dt;
+  runClock(dt);
   netInterpolate();
   for (const p of projectiles) advanceProjectile(p, dt);
   for (let i = projectiles.length - 1; i >= 0; i--) if (projectiles[i].life <= 0) projectiles.splice(i, 1);
-  for (const it of pickups) it.bob = (it.bob || 0) + dt * 5;
-  if (!state.started || state.won) return;
+  runOn(dt);
+  if (!state.started) return;
   if (!state.dead) {
     tickPlayerTimers(dt);
     updateLocalPlayer(dt);
-    if (isTrial(player.x, player.y, 2)||upper(player.surfaceId)) {
+    if (isTrial(player.x, player.y, 2) || upper(player.surfaceId)) {
       const last = via.at(-1);
       if (!last || last[0] !== player.x || last[1] !== player.y) via.push([player.x, player.y]);
     }
@@ -426,7 +448,7 @@ export function guestUpdate(dt) {
 export function netGuestSend(dt) {
   NET.sendAcc += dt;
   if (NET.sendAcc < 1 / NET.SEND_HZ || !NET.joined) return;
-  NET.sendAcc = 0;
+  NET.sendAcc %= 1 / NET.SEND_HZ; // what is over counts for the next one
   const a = localSlot.avatar,
     trial = isTrial(a.x, a.y, 2),
     aim = aimWorldNow();
@@ -451,7 +473,7 @@ export function netGuestSend(dt) {
       jl: a.landT ? +a.landT.toFixed(3) : undefined,
       ds: a.dash > 0 ? +a.dash.toFixed(3) : undefined,
       ft: a.fallT ? +a.fallT.toFixed(3) : undefined,
-      bank: a.alt ? +(a.bank||0).toFixed(2) : undefined,
+      bank: a.alt ? +(a.bank || 0).toFixed(2) : undefined,
       hold: !!input.holdAttack,
       aim: { x: Math.round(aim.x), y: Math.round(aim.y) },
     },

@@ -1,39 +1,22 @@
 // Live character creation. The preview and ancestry portraits use the same rigs as the adventure.
 import './atelier.css';
 import { gear } from '../core/state.js';
-import { CLASS_DEFS, RACE_DEFS, BODY_DEFS, validClass, validRace, validBody } from '../player/origins.js';
-import { part, alter, styleCount, swatches, validStyle } from '../player/appearance.js';
+import { CLASS_DEFS, RACE_DEFS, BODY_DEFS, validClass, validRace, validBody } from '../player/classes.js';
+import { part, alter, hues, styleCount, swatches, validStyle } from '../player/appearance.js';
 import { treesOf } from '../player/talentTrees.js';
 import { paintHero } from '../render/hero.js';
 import { bodies } from '../render/ancestry.js';
 import { emblem, medallion } from './medallions.js';
-const hues = {
-  skin: ['Sunlit', 'Ivory', 'Dusk', 'Ember', 'Smoke', 'Midnight'],
-  hair: ['Ancestral', 'Raven', 'Chestnut', 'Honey', 'Moonlight', 'Violet'],
-  eye: ['Jade', 'Sky', 'Leaf', 'Amber', 'Amethyst', 'Ruby'],
-  dye: ['Hearth', 'Poppy', 'Sage', 'Lagoon', 'Iris', 'Mulberry'],
-};
-const roles = {
-  warrior: 'Vanguard',
-  mage: 'Spellcaster',
-  shadowstalker: 'Assassin',
-  ranger: 'Marksman',
-  hemomancer: 'Healer',
-  necromancer: 'Summoner',
-};
-const roots = {
-  human: 'Emberwatch',
-  sylvan: 'Thornglade',
-  stonekin: 'Cairnmoor',
-  dreadborn: 'Ashfall Vale',
-  tidekin: 'Gullrest Isle',
-};
+import { statLine } from '../items/attributes.js';
 const button = (attrs, content) => '<button type="button" ' + attrs + '>' + content + '</button>';
+// '+5 Health · +2% Critical chance': what a race adds to every hero of it.
+const gifts = (r) => statLine({ vitality: r.hp, attack: r.atk, defense: r.def, crit: r.crit });
+const kin = (r) => r.desc + ' · ' + gifts(r) + ' · Home: ' + r.land;
 const option = (key, list) =>
   Object.entries(list)
     .map(([id, d]) =>
       button(
-        'data-' + key + '="' + id + '" title="' + (d.desc || d.name) + '"',
+        'data-' + key + '="' + id + '" title="' + (d.home ? kin(d) : d.desc || d.name) + '"',
         (key === 'body' ? '' : '<i aria-hidden="true"></i>') + '<span>' + d.name + '</span>',
       ),
     )
@@ -159,7 +142,7 @@ function pedestal(g, time, accent) {
   }
   g.globalAlpha = 1;
 }
-export function setupAtelier(root, profile, save, traits) {
+export function setupAtelier(root, profile, save) {
   const overlay = document.getElementById('overlay');
   overlay.classList.add('atForge');
   root.innerHTML = markup();
@@ -182,6 +165,7 @@ export function setupAtelier(root, profile, save, traits) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let facing = 1.15,
     resumed = null,
+    savedLook = null, // { bodyId, styleCode } of a resumed hero, for Reset
     walking = false,
     grabbed = null,
     idle = 0;
@@ -237,15 +221,14 @@ export function setupAtelier(root, profile, save, traits) {
     }
     for (const b of root.querySelectorAll('[data-read]'))
       b.textContent = palette[b.dataset.read][part(styleCode, b.dataset.read)];
-    query('.where').innerHTML = '<span>Starting lands</span>' + roots[race];
+    query('.where').innerHTML = '<span>Starting lands</span>' + ancestry.land;
     query('.loomHeadline strong').textContent = ancestry.name + ' ' + job.name;
-    query('.loomCalling').textContent = resumed ? 'Resuming · Level ' + resumed.level : roles[id];
-    query('.raceGifts').textContent = ancestry.desc.split(' · ')[1];
-    query('.careerGifts').textContent = traits[id];
+    query('.loomCalling').textContent = resumed ? 'Resuming · Level ' + resumed.level : job.role;
+    query('.raceGifts').textContent = gifts(ancestry);
+    query('.careerGifts').textContent = job.trait;
     query('.specialties').textContent = treesOf(id)
       .map((tree) => tree.name)
       .join(' · ');
-    query('.mannequin').style.setProperty('--tint', job.color);
     Object.assign(model, { classId: id, raceId: race, styleCode, bodyId });
   }
   function draw(ms) {
@@ -280,6 +263,11 @@ export function setupAtelier(root, profile, save, traits) {
     g.scale(scale, scale);
     paintHero(g, model, t, left ? Math.PI - angle : angle);
   }
+  // The choice `dir` further on, round and round.
+  const turned = (key, dir) => {
+    const n = swatches(profile.raceId)[key].length;
+    return (part(profile.styleCode, key) + dir + n) % n;
+  };
   root.addEventListener('campaignRestored', ({ detail: hero }) => {
     resumed = hero;
     // Restored campaigns have an equipped render look. Never dress a returning guest
@@ -289,6 +277,7 @@ export function setupAtelier(root, profile, save, traits) {
     profile.raceId = validRace(hero.raceId);
     profile.bodyId = validBody(hero.bodyId);
     profile.styleCode = validStyle(hero.styleCode);
+    savedLook = { bodyId: profile.bodyId, styleCode: profile.styleCode };
     for (const b of root.querySelectorAll('[data-race],[data-class]')) b.disabled = true;
     query('.loomPath').hidden = true;
     query('.tailor h2').textContent = 'Restyle your hero';
@@ -325,11 +314,10 @@ export function setupAtelier(root, profile, save, traits) {
     if (d.race) profile.raceId = validRace(d.race);
     if (d.body) profile.bodyId = validBody(d.body);
     if (d.paint) profile.styleCode = alter(profile.styleCode, d.paint, +d.tone);
-    if (d.step) profile.styleCode = alter(profile.styleCode, d.step, (part(profile.styleCode, d.step) + Number(d.dir) + 5) % 5);
+    if (d.step) profile.styleCode = alter(profile.styleCode, d.step, turned(d.step, Number(d.dir)));
     if (d.roll !== undefined) profile.styleCode = Math.floor(Math.random() * styleCount);
     if (d.reset !== undefined) {
-      profile.styleCode = 0;
-      profile.bodyId = 'male';
+      Object.assign(profile, savedLook || { bodyId: 'male', styleCode: 0 });
       facing = 1.15;
     }
     if (resumed) {

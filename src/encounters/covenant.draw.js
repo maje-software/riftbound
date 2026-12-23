@@ -1,15 +1,15 @@
 // The orchard under the roots. The three sacred groves, walking trails and branch shrines have separate silhouettes.
-import { ctx as g, onSurface } from '../render/canvas.js';
+import { ctx as g, onSurface, inView, stillCanvas } from '../render/canvas.js';
 import { floor, still } from '../render/battlePaint.js';
 import { elderCanopy, keeperClearing } from '../render/underhall.js';
 import { turnstones } from '../render/turnstones.js';
-import { terrainCanvas } from '../render/ground.js';
 import { DUNGEON_BOUNDS as b } from '../core/constants.js';
-import { hash2, terrainNoise, terrainHash } from '../core/math.js';
+import { clamp, hash2, terrainNoise, terrainHash } from '../core/math.js';
 import { state, player } from '../core/state.js';
 import { terrainZ } from '../world/elevation.js';
 import { oval } from '../render/horses.js';
 import { label } from '../render/war.js';
+import { withKeys } from '../ui/bindings.js';
 import {
   dungeonStart as start,
   dungeonRooms as rooms,
@@ -17,15 +17,17 @@ import {
   dungeonTrails as tracks,
   dungeon,
 } from './dungeon.js';
-import { ink, tau, place, pair, shape, plate, trace, rim, lens, light, visible } from './ornament.draw.js';
+import { ink, tau, place, pair, shape, plate, trace, rim, lens, light } from './ornament.draw.js';
+import { shelf } from '../render/pictures.js';
 
 const bank = '#132632',
   gold = '#ffcf83';
 const trees = [];
-let ground;
+let ground, // the finished picture of the floor
+  laying; // the work on it, while it goes on
 export function setGroves() {
   trees.length = 0;
-  ground = null;
+  ground = laying = null;
   // Curved routes retain space to fight. In the gaps between groves, fill deep woodland with hanging gardens.
   const pointsOfInterest = [start, ...rooms, ...shrines];
   for (let i = 0; i < 39; i++)
@@ -49,29 +51,53 @@ export function setGroves() {
   trees.sort((l, r) => l.y - r.y);
 }
 const biome = (x, y) => (y < 3360 ? 1 : x > b.left + 2410 ? 2 : 0);
-function makeGround() {
+// The floor takes a tenth of a second or more. Whoever stands at the gate has it laid a piece per frame, so nobody waits on
+// the way in; what is missing then is done at once.
+export function prepareGroves() {
+  if (ground) return;
+  laying ??= layGround();
+  const step = laying.next();
+  if (step.done) {
+    ground = step.value;
+    laying = null;
+  }
+}
+const STRIP = 48; // rows of pixels in a piece
+function* layGround() {
   const w = b.right - b.left,
     h = b.bottom - b.top;
-  const image = terrainCanvas(Math.ceil(w / 3), Math.ceil(h / 3)),
+  const image = stillCanvas(Math.ceil(w / 3), Math.ceil(h / 3)),
     c = image.getContext('2d');
-  const data = c.createImageData(image.width, image.height),
-    p = data.data;
-  for (let row = 0, k = 0; row < image.height; row++)
-    for (let col = 0; col < image.width; col++, k += 4) {
-      const x = col * 3,
-        y = row * 3;
-      const n =
-        (terrainNoise(x, y, 165, 91) - 0.5) * 39 +
-        (terrainNoise(x, y, 44, 519) - 0.5) * 22 +
-        (terrainHash(col, row, 1) - 0.5) * 15;
-      const blue = Math.min(1, Math.max(0, (1600 - y) / 645 + 0.22 * Math.sin(x / 533)));
-      const amber = Math.min(1, Math.max(0, (x - 1780) / 1270 + 0.19 * Math.cos(y / 431))) * (1 - blue);
-      p[k] = 30 + n * 0.72 + amber * 61;
-      p[k + 1] = 77 + n + amber * 6 - blue * 13;
-      p[k + 2] = 60 + n * 0.72 + blue * 33 - amber * 14;
-      p[k + 3] = 255;
+  const data = c.createImageData(image.width, STRIP),
+    p = data.data,
+    half = Math.ceil(image.width / 2);
+  // The wide patches are the same for each two by two pixels; only the grain belongs to one.
+  const patch = new Float32Array(half),
+    cold = new Float32Array(half),
+    warm = new Float32Array(half);
+  for (let top = 0; top < image.height; top += STRIP) {
+    for (let row = top, k = 0; row < top + STRIP; row++) {
+      const y = row * 3;
+      if (row % 2 === 0)
+        for (let i = 0; i < half; i++) {
+          const x = i * 6;
+          patch[i] = (terrainNoise(x, y, 165, 91) - 0.5) * 39 + (terrainNoise(x, y, 44, 519) - 0.5) * 22;
+          cold[i] = clamp((1600 - y) / 645 + 0.22 * Math.sin(x / 533), 0, 1);
+          warm[i] = clamp((x - 1780) / 1270 + 0.19 * Math.cos(y / 431), 0, 1) * (1 - cold[i]);
+        }
+      for (let col = 0; col < image.width; col++, k += 4) {
+        const n = patch[col >> 1] + (terrainHash(col, row, 1) - 0.5) * 15,
+          blue = cold[col >> 1],
+          amber = warm[col >> 1];
+        p[k] = 30 + n * 0.72 + amber * 61;
+        p[k + 1] = 77 + n + amber * 6 - blue * 13;
+        p[k + 2] = 60 + n * 0.72 + blue * 33 - amber * 14;
+        p[k + 3] = 255;
+      }
     }
-  c.putImageData(data, 0, 0);
+    c.putImageData(data, 0, top);
+    yield;
+  }
   c.scale(1 / 3, 1 / 3);
   c.translate(-b.left, -b.top);
   c.lineCap = 'round';
@@ -114,7 +140,9 @@ function makeGround() {
       c.restore();
     }
   }
+  yield;
   for (let i = 0; i < 24000; i++) {
+    if (i % 2000 === 1999) yield;
     const x = b.left + w * hash2(i, 3),
       y = b.top + h * hash2(i, 32),
       q = hash2(i, 9);
@@ -234,9 +262,9 @@ const growth = [
   [knotwood, ruin, lanternBloom, knotwood],
 ];
 // These silhouettes are static: each is painted once, with its foot 30 pixels above the bottom edge.
-const foliage = new Map();
+const foliage = shelf();
 function rasterise(w, h, paint) {
-  const image = terrainCanvas(w, h);
+  const image = stillCanvas(w, h);
   onSurface(image.getContext('2d'), () => {
     g.translate(w / 2, h - 30);
     g.lineCap = g.lineJoin = 'round';
@@ -245,32 +273,25 @@ function rasterise(w, h, paint) {
   return image;
 }
 // One of the props around a room's circle.
-const props = new Map();
-function ringProp(i, k) {
-  const key = i * 16 + k;
-  if (!props.has(key)) props.set(key, rasterise(170, 203, () => [ruin, crystal, lanternBloom][i](k, i)));
-  return props.get(key);
-}
+const props = shelf();
+const ringProp = (i, k) => props.keep(i * 16 + k, () => rasterise(170, 203, () => [ruin, crystal, lanternBloom][i](k, i)));
 function plant(n, zone) {
   const species = Math.floor(n) % 4;
   const variant = Math.floor((n % 1) * 8);
   const key = zone * 32 + species + 4 * variant;
-  if (!foliage.has(key)) {
+  return foliage.keep(key, () => {
     const paint = growth[zone][species];
     const large = paint === knotwood;
-    foliage.set(
-      key,
-      rasterise(large ? 326 : 170, large ? 445 : 203, () => {
-        oval(0, 3, 68, 23, '#090e2099');
-        paint(key + hash2(key, 196), zone);
-      }),
-    );
-  }
-  return foliage.get(key);
+    return rasterise(large ? 326 : 170, large ? 445 : 203, () => {
+      oval(0, 3, 68, 23, '#090e2099');
+      paint(key + hash2(key, 196), zone);
+    });
+  });
 }
 function flora() {
   for (const { x, y, n, zone, scale } of trees) {
-    if (!visible(x, y, 490)) continue;
+    // By its picture, not by its foot: the tallest crowns, on the highest ground, reach 860 above it.
+    if (!inView(x, y - 400, 330, 460)) continue;
     place(x, y - terrainZ(x, y), 0, scale);
     const blocked = player.y < y + 24 && y - player.y < 300 * scale && Math.abs(player.x - x) < 100 * scale;
     if (blocked) g.globalAlpha = 0.3;
@@ -365,13 +386,13 @@ function paintFloor(i) {
   for (const r of [369, 345, 160, 108, 98]) rim(c + '5c', 3, 0, 0, r);
 }
 export function groveFloor() {
-  ground ??= makeGround();
+  while (!ground) prepareGroves();
   g.drawImage(ground, b.left, b.top, b.right - b.left, b.bottom - b.top);
   g.strokeStyle = '#254641';
   g.lineWidth = 30;
   g.strokeRect(b.left, b.top, b.right - b.left, b.bottom - b.top);
   elderCanopy(rooms);
-  for (let i = 0; i < 3; i++) if (visible(rooms[i].x, rooms[i].y, 755)) mosaic(i, state.time);
+  for (let i = 0; i < 3; i++) if (inView(rooms[i].x, rooms[i].y, 755)) mosaic(i, state.time);
   turnstones('grove', rooms[2], 367, dungeon.tiled);
   // A glimmer along the main route points toward the current wing.
   const t = state.time;
@@ -380,7 +401,7 @@ export function groveFloor() {
     for (let j = 0; j < path.length; j++) {
       const [x, y] = path[j],
         glow = (1 + Math.cos(j * 0.44 - t * 3)) * 0.5;
-      if (visible(x, y, 246)) {
+      if (inView(x, y, 246)) {
         oval(x, y, 2 + 3 * glow, 2 + 3 * glow, gold);
         light(x, y, 19, gold, glow * 0.58);
       }
@@ -467,8 +488,7 @@ function paintSentinel() {
     shape('#9f6239', 53, -6, 118, -101, 185, -156, 135, -83, 98, -16);
     trace('#c7a364', 5, 67, -17, 108, -69, 119, -101);
     canopy(127, -162, 11, 0, 1.2);
-    for (let j = 0; j < 4; j++)
-      trace('#2e612d', 7, 133 + j * 12, -178, 160 + j * 12, -107 - 15 * Math.sin(j), 162 + j * 12, -60);
+    for (let j = 0; j < 4; j++) trace('#2e612d', 7, 133 + j * 12, -178, 160 + j * 12, -107 - 15 * Math.sin(j), 162 + j * 12, -60);
     lens(76, -48, 11, 21, gold);
   });
   plate('#7b8e5a', -62, -8, -51, -103, 0, -153, 51, -103, 62, -8, 0, 10);
@@ -477,18 +497,18 @@ function paintSentinel() {
 }
 export function groveLandmarks() {
   flora();
-  if (visible(start.x, start.y, 422)) bower(start.x, start.y);
+  if (inView(start.x, start.y, 422)) bower(start.x, start.y);
   for (let i = 0; i < 3; i++) {
     const r = rooms[i],
       q = shrines[i],
       c = r.color;
-    if (visible(q.x, q.y, 320)) shrine(q, i);
-    if (!visible(r.x, r.y, 650)) continue;
+    if (inView(q.x, q.y, 320)) shrine(q, i);
+    if (!inView(r.x, r.y, 650)) continue;
     const y = r.y - terrainZ(r.x, r.y);
     sentinel(r, i);
     if (dungeon.stage === i && dungeon.mode === 'ready') {
       label(r.name.toUpperCase(), r.x, y - 83, '#ffedb8', 18);
-      label('E · AWAKEN', r.x, y + 69, c, 14);
+      label(withKeys('E · AWAKEN'), r.x, y + 69, c, 14);
     }
     for (let k = 0; k < 14; k++) {
       const a = (k * tau) / 14 + (i + 1) * 1.22,

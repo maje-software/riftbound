@@ -1,18 +1,19 @@
 // Orun roams the surface. The host chooses casts and breaks terrain, each client resolves its own dodges.
 import { canReach, groundPoint } from '../combat/altitude.js';
 import { soak } from '../combat/elements.js';
-import { groundWave, hitOnce, spawnHazard } from '../combat/hazards.js';
+import { advanceMark, groundWave, hitOnce, spawnHazard } from '../combat/hazards.js';
 import { pocketAt, world, OVERWORLD_WIDTH } from '../core/constants.js';
-import { burst, gameSfx, shakeAtLeast, toast, uiChanged } from '../core/events.js';
-import { alivePlayers, forEachHittable } from '../core/party.js';
+import { burst, fightSfx, quake, toast, uiChanged } from '../core/events.js';
+import { count } from '../core/math.js';
+import { alivePlayers, anyoneOutside, forEachHittable } from '../core/party.js';
 import { worldSeed } from '../core/seed.js';
-import { asPlayer, curSlot, player } from '../core/state.js';
-import { dropPattern } from '../items/gear.js';
+import { asPlayer, curSlot, player, slots } from '../core/state.js';
+import { bossFell, dropPattern } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { hurtPlayer } from '../player/damage.js';
-import { killXp, progress } from '../player/progress.js';
+import { killXp } from '../player/progress.js';
 import { createRng, deriveSeed } from '../rng.js';
-import { jumpHeight } from '../world/air.js';
+import { leaps } from '../world/air.js';
 import { smashGround } from '../world/breakables.js';
 import { collides, tryMove } from '../world/collision.js';
 import { setSupport } from '../world/elevation.js';
@@ -26,12 +27,18 @@ const radius = 53;
 const shield = 0.68;
 const exposed = 1.7;
 const range = 880;
+// Seconds, for the drawing too (titan.draw.js): how long he takes to fall apart, to recover from a blow, and how long his
+// shield stays broken.
+export const COLLAPSE = 2.5,
+  RECOVERY = 0.44,
+  BROKEN = 4;
 const colour = '#78edff';
 const tau = Math.PI * 2;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const surface = (a) => onGround(a) && !pocketAt(a.x, a.y);
 const vulnerable = (a) => surface(a) && !(a.fallT > 0 || a.alt > 0.3 || refugeAt(a.x, a.y));
 const active = () => titan.mode === 'roam' || titan.mode === 'hunt';
+const near = (s) => surface(s.avatar) && distance(titan, s.avatar) < range + 180;
 const baseHp = (level) => Math.round(820 + level * 101 + level * level * 0.66);
 export const titan = {
   mode: 'idle',
@@ -53,6 +60,8 @@ let sequence, pause, absent, size, secondFist;
 const fighters = new Set();
 const support = new Map();
 
+// Orun himself, as he stands on this machine: a guest has him among the creatures the host sends.
+export const titanBody = () => (body?.hp > 0 ? body : enemies.find((e) => e.kind === 'riftTitan'));
 function mirror(e) {
   const { x, y, z, hp, max, phase, open } = e;
   Object.assign(titan, { x, y, z, hp, max, phase, open });
@@ -74,7 +83,7 @@ function findSite(x, y) {
 }
 
 export function startTitan(x, y, level = 1) {
-  if (x >= OVERWORLD_WIDTH || !onGround({x,y}) || active() || !Number.isFinite(x + y + level)) return null;
+  if (x >= OVERWORLD_WIDTH || !onGround({ x, y }) || active() || !Number.isFinite(x + y + level)) return null;
   const site = findSite(x, y);
   if (!site) return null;
   origin = site;
@@ -84,8 +93,7 @@ export function startTitan(x, y, level = 1) {
     ...site,
     kind: 'riftTitan',
     boss: true,
-    wild: true,
-    everywhere: true,
+    restless: true,
     name,
     level: titan.level,
     r: radius,
@@ -94,8 +102,6 @@ export function startTitan(x, y, level = 1) {
     face: rng() * tau,
     hand: 1,
     ai: { state: 'idle' },
-    targetX: site.x,
-    targetY: site.y,
   });
   enemies.push(body);
   reset();
@@ -176,18 +182,17 @@ function kill(e) {
   if (e !== body || !active()) return;
   mirror(e);
   titan.marks.length = 0;
-  Object.assign(titan, { mode: 'slain', hp: 0, clock: 2.5, text: 'The storm breaks' });
+  Object.assign(titan, { mode: 'slain', hp: 0, clock: COLLAPSE, text: 'The storm breaks' });
   burst(e.x, e.y, colour, 58);
-  let announced = false;
-  for (const s of alivePlayers()) {
-    if (!fighters.has(s) || !surface(s.avatar) || distance(e, s.avatar) > range + 180) continue;
+  fightSfx('victory');
+  for (const s of slots) {
+    if (!fighters.has(s) || !near(s)) continue;
     asPlayer(s, () => {
-      const first = !progress().bosses.includes('orun');
+      const first = bossFell('orun');
       const gold = 24 + Math.ceil(e.level * 1.3);
       grantCurrency('coin', gold);
       killXp(e, Math.round(21 + 1.5 * e.level));
-      if (first) {
-        progress().bosses.push('orun');
+      if (first)
         dropPattern(
           e,
           {
@@ -199,10 +204,7 @@ function kill(e) {
           },
           'Rare',
         );
-      }
       toast('ORUN FALLS · +' + gold + ' GOLD' + (first ? ' · PICK UP STORMBREAKER’S COIL' : ''));
-      if (!announced) gameSfx('victory');
-      announced = true;
       uiChanged('bag');
       uiChanged('frontRefresh');
     });
@@ -219,7 +221,8 @@ function move(e, goal, speed, dt) {
     const a = angle + turn,
       x = e.x + step * Math.cos(a),
       y = e.y + step * Math.sin(a);
-    if (x + radius >= OVERWORLD_WIDTH || Math.hypot(x - origin.x, y - origin.y) > 1400 || refugeAt(x, y, 120) || tryMove(e, x, y)) continue;
+    if (x + radius >= OVERWORLD_WIDTH || Math.hypot(x - origin.x, y - origin.y) > 1400 || refugeAt(x, y, 120) || tryMove(e, x, y))
+      continue;
     e.face = a;
     e.stride += step / 18;
     e.moving = true;
@@ -264,8 +267,6 @@ function attack(e, target) {
   const point = aim(e, target, 0.23);
   const a = Math.atan2(point.y - e.y, point.x - e.x);
   e.face = a;
-  e.targetX = point.x;
-  e.targetY = point.y;
   if (kind === 'fist' && distance(e, point) <= 380) {
     e.hand *= -1;
     cast(e, 'fist', 0.94 - 0.105 * (phase - 1));
@@ -308,8 +309,6 @@ function commitBolts(e, local) {
 function act(e, dt) {
   if (e !== body) return;
   e.anim += dt;
-  e.hit = Math.max(0, e.hit - dt);
-  e.slow = Math.max(0, e.slow - dt);
   e.moving = false;
   e.recover = Math.max(0, e.recover - dt);
   e.open = Math.max(0, e.open - dt);
@@ -334,7 +333,7 @@ function act(e, dt) {
     e.wind = Math.max(0, e.wind - dt);
     if (e.cast === 'storm' && prev > 0.94 && e.wind <= 0.94) commitBolts(e, local);
     if (e.wind <= 0) {
-      e.recover = 0.44;
+      e.recover = RECOVERY;
       pause = secondFist ? 0.12 : 0.96 - 0.17 * (e.phase - 1);
       e.cast = 'idle';
     }
@@ -354,9 +353,9 @@ function impact(h) {
     if (e.hp <= 0 || e.practice || e.friend || distance(e, h) > h.r + (e.r || 0) * 0.5 || !canReach(e, h, 'area')) continue;
     soak(e);
     if (e !== body || e.open > 0) continue;
-    e.open = 4;
+    e.open = BROKEN;
     e.takes = exposed;
-    cast(e, 'stagger', 4);
+    cast(e, 'stagger', BROKEN);
     e.recover = 0;
     titan.text = 'Shield shattered · Strike the core!';
     burst(e.x, e.y, colour, 36);
@@ -366,7 +365,7 @@ function impact(h) {
 function touching(h, age) {
   if (h.type === 'pulse') {
     const d = distance(h, player);
-    return Math.abs(d - (h.r + h.speed * age)) <= h.wide && jumpHeight(player) <= 14 && groundWave(h, player);
+    return Math.abs(d - (h.r + h.speed * age)) <= h.wide && !leaps(player) && groundWave(h, player);
   }
   if (h.type === 'cleave') {
     const dx = player.x - h.x,
@@ -386,7 +385,7 @@ function tickMarks(dt, host) {
   let sounded = false;
   for (let i = titan.marks.length - 1; i >= 0; i--) {
     const h = titan.marks[i];
-    h.age += dt;
+    advanceMark(h, dt);
     const age = h.age - h.wait;
     if (age < 0) continue;
     if (age >= h.life) {
@@ -398,15 +397,9 @@ function tickMarks(dt, host) {
     h.hit = true;
     if (just && host) {
       impact(h);
-      // Audio propagates from one witness, but shake is local to each nearby player.
-      for (const s of alivePlayers()) {
-        if (distance(s.avatar, h) > 950 || !surface(s.avatar)) continue;
-        asPlayer(s, () => {
-          if (!sounded) gameSfx(h.type === 'storm' || h.type === 'cleave' ? 'storm' : 'slam');
-          sounded = true;
-          shakeAtLeast(h.type === 'fist' ? 6 : 3);
-        });
-      }
+      if (!sounded) fightSfx(h.type === 'storm' || h.type === 'cleave' ? 'storm' : 'slam');
+      sounded = true; // once for all that strike together
+      quake(h.type === 'fist' ? 6 : 3);
     }
     forEachHittable(() => {
       if (player.inv > 0 || !vulnerable(player) || !touching(h, age) || !hitOnce(h)) return;
@@ -419,15 +412,17 @@ export const titanFight = {
   id: 'titan',
   state: titan,
   busy: () => false,
+  joins: (s) => (titan.mode === 'hunt' || titan.mode === 'slain') && near(s),
   owns: (e) => e.kind === 'riftTitan',
   reset,
+  keepsMobs: true, // a wipe re-arms him where he stands
   kill,
   syncSkip: ['marks'],
   hazards: () => [['Orun', titan.marks]],
   update(dt) {
     tickMarks(dt, true);
     // Even if the whole party is in an instance, the roaming event continues.
-    if (body && !alivePlayers().some((s) => !pocketAt(s.avatar.x, s.avatar.y))) {
+    if (body && !anyoneOutside()) {
       act(body, dt);
       mirror(body);
     }
@@ -440,10 +435,10 @@ export const titanFight = {
   guestTick: (dt) => tickMarks(dt, false),
   bar() {
     if (titan.mode !== 'hunt' || !surface(player) || distance(player, titan) > range + 130) return null;
-    const core = titan.open > 0 ? 'CORE ×1.7 · ' + Math.ceil(titan.open) + 's' : 'SHIELD −32%';
+    const core = titan.open > 0 ? `CORE ×${exposed} · ${Math.ceil(titan.open)}s` : `SHIELD −${Math.round((1 - shield) * 100)}%`;
     return {
       title: 'ORUN · ' + ['', 'I', 'II', 'III'][titan.phase] + ' · ' + core,
-      status: titan.text + ' · ' + Math.ceil(titan.hp) + ' HP',
+      status: titan.text + ' · ' + count(titan.hp) + ' HP',
       share: titan.hp / titan.max,
       angry: titan.phase === 3,
       spirit: titan.open > 0,
@@ -453,6 +448,9 @@ export const titanFight = {
   names: () => (active() && surface(player) ? [[titan.x, titan.y, 'ORUN · STORM TITAN', colour]] : []),
   journal: () => ({
     title: 'Orun, the Stormbreaker',
-    text: 'Follow the lightning mark while the titan roams. Lure a descending bolt onto his shell, leave the circle before it strikes and punish the exposed core for four seconds. Jump the fault wave, step between the storm lances and beware his fists. Your first victory leaves a personal Stormbreaker’s Coil on the ground.',
+    text:
+      'Follow the lightning mark while the titan roams. Lure a descending bolt onto his shell, leave the circle before it strikes and punish the exposed core for ' +
+      BROKEN +
+      ' seconds. Jump the fault wave, step between the storm lances and beware his fists. Your first victory leaves a personal Stormbreaker’s Coil on the ground.',
   }),
 };

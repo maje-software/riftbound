@@ -1,19 +1,16 @@
 // How Hearthmere looks: cobbles, walls, houses, fountain, people. Where everything stands: world/city.js.
 import { pavement, avenuesOf, streetBounds } from './wardStreets.js';
 import { building, realmReady } from './landscape.js';
-import { GRAND, drawMillSails, paintGrand } from './townhouses.js';
+import { GRAND, paintGrand } from './townhouses.js';
 import { hash2 } from '../core/math.js';
 import { state } from '../core/state.js';
 import { worldBloodAmount } from '../encounters/blood.js';
-import { H, W, cam, ctx } from './canvas.js';
-import { terrainCanvas } from './ground.js';
+import { ctx, inView } from './canvas.js';
 import { drawLantern } from './rivers.js';
-import { CITY, WALL_HEIGHT, buildings, cityWalls, fountain, gateTowers, gates } from '../world/city.js';
+import { CITY, WALL_HEIGHT, buildings, cityTowers, cityWalls, fountain, gates } from '../world/city.js';
 
 const SCALE = 1.12,
   frame = streetBounds('home');
-let picture = null,
-  painted = false;
 
 function polygon(g, points, color, line) {
   g.fillStyle = color;
@@ -26,60 +23,72 @@ function polygon(g, points, color, line) {
   g.lineWidth = 1.5;
   g.stroke();
 }
-function paintGround(g) {
-  const { r } = CITY;
-  const grass = g.createRadialGradient(0, 0, r * 0.5, 0, 0, r + 30);
-  grass.addColorStop(0, '#75805a');
-  grass.addColorStop(0.9, '#5d6b49');
-  grass.addColorStop(1, '#5d6b4900');
-  g.fillStyle = grass;
-  g.beginPath();
-  g.arc(0, 0, r + 30, 0, 6.283);
-  g.fill();
-  for (let i = 0; i < 900; i++) {
-    const a = hash2(i, 1) * 6.283,
-      d = Math.sqrt(hash2(i, 2)) * (r - 20),
-      x = Math.cos(a) * d,
-      y = Math.sin(a) * d;
-    g.strokeStyle = i % 3 ? '#4f5f3b88' : '#93a06a88';
-    g.lineWidth = 1.5;
-    g.beginPath();
-    g.moveTo(x, y);
-    g.lineTo(x - 2, y - 6);
-    g.moveTo(x, y);
-    g.lineTo(x + 3, y - 5);
-    g.stroke();
-  }
-  // Cobbled square and the streets to the four gates.
+// The ground, as a list of jobs of about the same length.
+function groundJobs(g) {
+  const { r } = CITY,
+    rows = Math.ceil((2 * r + 40) / 13),
+    half = Math.ceil(rows / 2);
   const paved = (x, y, pad = 0) =>
     Math.hypot(x, y) < 158 + pad || (Math.hypot(x, y) < r + 24 && Math.min(Math.abs(x), Math.abs(y)) < 44 + pad);
-  g.fillStyle = '#4d4842';
-  g.beginPath();
-  g.arc(0, 0, 164, 0, 6.283);
-  g.fill();
-  g.fillRect(-r - 24, -48, 2 * r + 48, 96);
-  g.fillRect(-48, -r - 24, 96, 2 * r + 48);
-  for (let row = 0, y = -r - 18; y < r + 22; y += 13, row++)
-    for (let x = -r - 18 + (row % 2) * 9; x < r + 22; x += 18) {
-      if (!paved(x, y)) continue;
-      const tone = 104 + hash2(x + 900, y + 900) * 46;
-      g.fillStyle = `rgb(${tone + 8},${tone},${tone - 14})`;
+  function grass() {
+    const green = g.createRadialGradient(0, 0, r * 0.5, 0, 0, r + 30);
+    green.addColorStop(0, '#75805a');
+    green.addColorStop(0.9, '#5d6b49');
+    green.addColorStop(1, '#5d6b4900');
+    g.fillStyle = green;
+    g.beginPath();
+    g.arc(0, 0, r + 30, 0, 6.283);
+    g.fill();
+    for (let i = 0; i < 900; i++) {
+      const a = hash2(i, 1) * 6.283,
+        d = Math.sqrt(hash2(i, 2)) * (r - 20),
+        x = Math.cos(a) * d,
+        y = Math.sin(a) * d;
+      g.strokeStyle = i % 3 ? '#4f5f3b88' : '#93a06a88';
+      g.lineWidth = 1.5;
       g.beginPath();
-      g.roundRect(x - 8 + hash2(x, y) * 2, y - 5.5, 15, 11, 4);
+      g.moveTo(x, y);
+      g.lineTo(x - 2, y - 6);
+      g.moveTo(x, y);
+      g.lineTo(x + 3, y - 5);
+      g.stroke();
+    }
+    // The square and the streets to the four gates.
+    g.fillStyle = '#4d4842';
+    g.beginPath();
+    g.arc(0, 0, 164, 0, 6.283);
+    g.fill();
+    g.fillRect(-r - 24, -48, 2 * r + 48, 96);
+    g.fillRect(-48, -r - 24, 96, 2 * r + 48);
+  }
+  function cobbles(from, to) {
+    for (let row = from; row < to; row++) {
+      const y = -r - 18 + row * 13;
+      for (let x = -r - 18 + (row % 2) * 9; x < r + 22; x += 18) {
+        if (!paved(x, y)) continue;
+        const tone = 104 + hash2(x + 900, y + 900) * 46;
+        g.fillStyle = `rgb(${tone + 8},${tone},${tone - 14})`;
+        g.beginPath();
+        g.roundRect(x - 8 + hash2(x, y) * 2, y - 5.5, 15, 11, 4);
+        g.fill();
+      }
+    }
+  }
+  // Flower beds around the square.
+  function beds() {
+    for (let i = 0; i < 130; i++) {
+      const a = hash2(i, 5) * 6.283,
+        d = 172 + hash2(i, 6) * 18,
+        x = Math.cos(a) * d,
+        y = Math.sin(a) * d;
+      if (paved(x, y, 8)) continue;
+      g.fillStyle = ['#e8c15a', '#d9738a', '#c9d6f2', '#b184d6'][i % 4];
+      g.beginPath();
+      g.arc(x, y, 2.6, 0, 6.283);
       g.fill();
     }
-  // Flower beds around the square.
-  for (let i = 0; i < 130; i++) {
-    const a = hash2(i, 5) * 6.283,
-      d = 172 + hash2(i, 6) * 18,
-      x = Math.cos(a) * d,
-      y = Math.sin(a) * d;
-    if (paved(x, y, 8)) continue;
-    g.fillStyle = ['#e8c15a', '#d9738a', '#c9d6f2', '#b184d6'][i % 4];
-    g.beginPath();
-    g.arc(x, y, 2.6, 0, 6.283);
-    g.fill();
   }
+  return [grass, () => cobbles(0, half), () => cobbles(half, rows), beds];
 }
 const WALL_COLORS = ['#d9c7a2', '#c9b69a', '#d3bda6', '#cdb892'],
   ROOF_COLORS = [
@@ -88,7 +97,9 @@ const WALL_COLORS = ['#d9c7a2', '#c9b69a', '#d3bda6', '#cdb892'],
     ['#8a6d43', '#684f2f'],
     ['#6f4a78', '#523358'],
   ];
-import { cottage } from './hamlets.js';
+import { cottage, chimneySmoke, flueOf } from './hamlets.js';
+import { bigPicture } from './bigPicture.js';
+import { outlines } from '../world/wards.js';
 function innSign(g, y) {
   g.fillStyle = '#3a2619';
   g.fillRect(-54, y - 4, 108, 19);
@@ -97,13 +108,14 @@ function innSign(g, y) {
   g.textAlign = 'center';
   g.fillText('LANTERN & LADLE', 0, y + 9);
 }
+const isCottage = (b, n) => n % 3 !== 0 || b.kind === 'inn';
 function paintHouse(g, b, n) {
   const { w, h } = b,
     front = Math.min(62, h * 0.46), // height of the front wall
     [lit, shade] = ROOF_COLORS[b.roof];
   g.save();
   g.translate(b.x - CITY.x, b.y - CITY.y);
-  if (n % 3 !== 0 || b.kind === 'inn') {
+  if (isCottage(b, n)) {
     cottage(g, w, h, n, (n + b.roof + 1) % 6);
     if (b.kind === 'inn') innSign(g, -front);
     g.restore();
@@ -351,20 +363,11 @@ function paintTower(g, t) {
     '#415672',
   );
 }
-function bakeCity() {
-  const c = terrainCanvas(Math.ceil(frame.w * SCALE), Math.ceil(frame.h * SCALE)),
-    g = c.getContext('2d');
-  g.scale(SCALE, SCALE);
-  g.translate(-frame.x, -frame.y);
-  g.lineJoin = 'round';
-  pavement(g, 'home');
-  paintGround(g);
-  avenuesOf(g, 'home', { ...CITY, buildings });
+const own = buildings.filter((b) => !b.ward); // render/wardArt.js draws the houses of the outer wards
+function cityJobs(g) {
   // From north to south, so that what stands in front covers what is behind.
   const things = [
-    ...buildings
-      .filter((b) => !b.ward)
-      .map((b, i) => [
+      ...own.map((b, i) => [
         b.y,
         () =>
           b.kind === 'stall'
@@ -373,12 +376,20 @@ function bakeCity() {
               ? paintGrand(g, { ...b, x: b.x - CITY.x, y: b.y - CITY.y }, i)
               : paintHouse(g, b, i),
       ]),
-    ...cityWalls.map((w) => [(w.y + w.y2) / 2, () => paintWall(g, w)]),
-    ...gateTowers.map((t) => [t.y + 8, () => paintTower(g, t)]),
-  ];
-  for (const [, paint] of things.sort((a, b) => a[0] - b[0])) paint();
-  return c;
+      ...cityWalls.map((w) => [(w.y + w.y2) / 2, () => paintWall(g, w)]),
+      ...cityTowers.map((t) => [t.y + 8, () => paintTower(g, t)]),
+    ].sort((a, b) => a[0] - b[0]),
+    jobs = [() => pavement(g, 'home'), ...groundJobs(g), () => avenuesOf(g, 'home', { ...CITY, buildings })];
+  for (let i = 0; i < things.length; i += 5) jobs.push(() => things.slice(i, i + 5).forEach(([, paint]) => paint()));
+  return jobs;
 }
+const showCity = bigPicture(CITY, frame, SCALE, cityJobs, () => realmReady);
+// Every second house has a fire going: [x, y, seed] of the mouth of its chimney.
+const flues = own.flatMap((b, n) => {
+  if (n % 2 || !['house', 'inn', 'townhouse'].includes(b.kind)) return [];
+  if (b.kind === 'townhouse') return [[b.x + b.w * 0.26 + 7, b.y - b.h - 8, n]];
+  return [[...(isCottage(b, n) ? flueOf(b) : [b.x + b.w * 0.24 + 8, b.y - b.h - 8]), n]];
+});
 function drawFountain() {
   const { x, y, r } = fountain,
     t = state.time,
@@ -435,38 +446,21 @@ const LANTERNS = [
   [64, 420],
 ];
 export function drawCity() {
-  const left = CITY.x + frame.x,
-    top = CITY.y + frame.y;
-  if (left > cam.x + W || left + frame.w < cam.x || top > cam.y + H || top + frame.h < cam.y) return;
-  if (!picture || painted !== realmReady) {
-    picture = bakeCity();
-    painted = realmReady;
-  }
-  ctx.drawImage(picture, left, top, frame.w, frame.h);
+  if (!showCity()) return;
   const blood = worldBloodAmount(),
     t = state.time;
   if (blood > 0) {
     ctx.fillStyle = `rgba(90,0,18,${blood * 0.45})`;
     ctx.beginPath();
-    ctx.arc(CITY.x, CITY.y, CITY.r + 20, 0, 6.283);
+    for (const [x, y] of outlines.home) ctx.lineTo(CITY.x + x, CITY.y + y);
     ctx.fill();
   }
-  drawFountain();
-  // Smoke from the chimneys
-  for (const [i, b] of buildings.entries()) {
-    if (b.kind === 'windmill') drawMillSails(b);
-    if (!['house', 'inn', 'townhouse', 'manor'].includes(b.kind) || i % 2) continue;
-    for (let k = 0; k < 4; k++) {
-      const age = (t * 0.22 + k / 4 + i * 0.13) % 1;
-      ctx.fillStyle = `rgba(214,212,206,${0.26 * (1 - age)})`;
-      ctx.beginPath();
-      ctx.arc(b.x + b.w * 0.24 + 8 + Math.sin(age * 5 + i) * 7 + age * 16, b.y - b.h - 8 - age * 58, 4 + age * 11, 0, 6.283);
-      ctx.fill();
-    }
-  }
-  for (const [dx, dy] of LANTERNS) drawLantern(CITY.x + dx, CITY.y + dy, dx);
+  if (inView(fountain.x, fountain.y, fountain.r + 40)) drawFountain();
+  for (const [x, y, seed] of flues) if (inView(x + 8, y - 30, 45)) chimneySmoke(ctx, x, y, seed, t);
+  for (const [dx, dy] of LANTERNS) if (inView(CITY.x + dx, CITY.y + dy, 130)) drawLantern(CITY.x + dx, CITY.y + dy, dx);
   // Banners on the gate towers
-  for (const [i, { x, y }] of gateTowers.entries()) {
+  for (const [i, { x, y, gate }] of cityTowers.entries()) {
+    if (!gate || !inView(x, y - 125, 40)) continue;
     const wave = Math.sin(t * 4 + i);
     ctx.fillStyle = '#c9a24e';
     ctx.beginPath();
@@ -477,13 +471,14 @@ export function drawCity() {
     ctx.fillStyle = '#3b332c';
     ctx.fillRect(x - 1, y - 140, 2, 30);
   }
+  const north = gates[3];
+  if (!inView(north.x, north.y - 92, 200)) return;
   ctx.save();
   ctx.textAlign = 'center';
   ctx.font = 'bold 22px Georgia';
   ctx.lineWidth = 4;
   ctx.strokeStyle = '#1b1712cc';
   ctx.fillStyle = '#f5d492';
-  const north = gates[3];
   ctx.strokeText(CITY.name, north.x, north.y - 92);
   ctx.fillText(CITY.name, north.x, north.y - 92);
   ctx.restore();

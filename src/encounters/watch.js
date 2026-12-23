@@ -1,9 +1,11 @@
 // Watchmen defend a road, not the entire zone. Only the host applies damage. Short-lived volleys are replicated.
 import { presentGuard } from './muster.js';
 import { state, slots } from '../core/state.js';
+import { ordinary } from '../enemies/kinds.js';
+import { awake } from '../enemies/rest.js';
 import { burst } from '../core/events.js';
 import { grantCurrency } from '../items/loot.js';
-import { steerMob } from '../enemies/mobs.js';
+import { respawnOf, steerMob } from '../enemies/mobs.js';
 import { collides } from '../world/collision.js';
 import { setSupport } from '../world/elevation.js';
 import { provinces } from '../world/provinces.js';
@@ -35,7 +37,7 @@ export function roadPatrol(p) {
       along = inner + (outer - inner) * (0.5 + sign * Math.sin(phase) * 0.5),
       cross = 17 * sign,
       outward = sign * Math.cos(phase) > 0 ? 1 : -1;
-    const n = (patrol[i] ??= { id: p.id + '-patrol-' + i, side: p.side });
+    const n = (patrol[i] ??= { id: p.id + '-patrol-' + i, side: p.side, patrol: true });
     n.x = p.x + dx * along - dy * cross;
     n.y = p.y + dy * along + dx * cross;
     n.face = Math.atan2(outward * dy, outward * dx);
@@ -81,8 +83,6 @@ function raidMob(e, dt) {
     return;
   }
   const g = a.g;
-  e.slow = Math.max(0, e.slow - dt);
-  e.hit = Math.max(0, e.hit - dt);
   e.face = Math.atan2(g.y - e.y, g.x - e.x);
   if (distance(g, e) > 48) {
     const step = (e.slow ? 39 : e.speed) * dt;
@@ -97,31 +97,14 @@ function raidMob(e, dt) {
   }
 }
 function defend(p, g) {
-  if(!presentGuard(g.id))return;
+  if (!presentGuard(g.id)) return;
   let c = shots.get(g.id);
   if (!c) shots.set(g.id, (c = { next: 0 }));
   if (state.time < c.next) return;
   let enemy,
     reach = 340;
-  for (const e of enemies) {
-    if (
-      Math.abs(e.x - g.x) > reach ||
-      Math.abs(e.y - g.y) > reach ||
-      e.hp <= 0 ||
-      e.side ||
-      e.boss ||
-      e.practice ||
-      e.quest ||
-      e.friend ||
-      e.kind === 'elite' ||
-      e.kind === 'company' ||
-      e.kind === 'soldier' ||
-      e.guardId ||
-      e.cacheGuard ||
-      e.outpost ||
-      !e.ai
-    )
-      continue;
+  for (const e of awake()) {
+    if (Math.abs(e.x - g.x) > reach || Math.abs(e.y - g.y) > reach || !(e.raidPost ? e.hp > 0 : ordinary(e))) continue;
     const d = distance(g, e);
     if (d < reach && distance(e, p) < p.r + 185) {
       enemy = e;
@@ -134,12 +117,12 @@ function defend(p, g) {
   }
   c.next = state.time + 1.16;
   watch.volleys.push({ guard: g.id, post: p.id, x: enemy.x, y: enemy.y, at: state.time });
-  // Watch kills grant neither quest credit nor loot. Leave bosses, escorted chests and scripted enemies alone.
+  // Watch kills grant neither quest credit nor loot.
   enemy.hit = 0.17;
   enemy.hp = Math.max(0, enemy.hp - Math.max(8, Math.ceil(enemy.max * 0.24)));
   if (!enemy.hp) {
     enemy.rewarded = true;
-    enemy.respawn = enemy.respawnDelay || 12;
+    enemy.respawn = respawnOf(enemy);
     burst(enemy.x, enemy.y, '#efa85a', 6);
   }
 }
@@ -152,7 +135,7 @@ function update() {
       if (next === undefined) raids.set(p.id, state.time + 3);
       else if (state.time >= next) {
         raids.set(p.id, state.time + 68);
-        raid(p);
+        if (presentGuard(p.guards[0].id)) raid(p); // nobody storms an empty post
       }
     }
     for (const g of p.guards) defend(p, g);

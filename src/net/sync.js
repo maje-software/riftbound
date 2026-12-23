@@ -14,6 +14,18 @@ export function compact(v) {
   return o;
 }
 
+// Everything that other machines send passes here before the game reads it. Names, titles and colours can end up in the markup
+// of the page: the characters that could open a tag or end an attribute become look-alikes.
+export function plain(v) {
+  if (typeof v === 'string') return /[<"]/.test(v) ? v.replaceAll('<', '‹').replaceAll('"', '”') : v;
+  if (v === null || typeof v !== 'object') return v;
+  for (const k of Object.keys(v)) {
+    if (!Array.isArray(v) && /[<"]|^__proto__$/.test(k)) delete v[k];
+    else if (typeof v[k] === 'string' || typeof v[k] === 'object') v[k] = plain(v[k]);
+  }
+  return v;
+}
+
 export function applyRemovals(target, patch) {
   if (!patch?.$unset) return;
   for (const key of patch.$unset) delete target[key];
@@ -34,10 +46,11 @@ export class DeltaEncoder {
     }
     let out = null;
     for (const k in obj) {
-      const j = JSON.stringify(obj[k]);
-      if (prev.get(k) !== j) {
-        prev.set(k, j);
-        (out ??= {})[k] = obj[k];
+      const v = obj[k],
+        seen = v !== null && typeof v === 'object' ? JSON.stringify(v) : v;
+      if (prev.get(k) !== seen) {
+        prev.set(k, seen);
+        (out ??= {})[k] = v;
       }
     }
     // Only complete records imply deletion. Private inventory patches deliberately omit unchanged fields.
@@ -54,6 +67,32 @@ export class DeltaEncoder {
   forget(key) {
     this.last.delete(key);
   }
+}
+
+// A long list of which little changes (a bag, the state of the scenery): the receiver gets each different entry once and from
+// then on its number. One per receiving player and list; the other end is readList().
+export class ListEncoder {
+  constructor() {
+    this.numbers = new Map(); // an entry as text -> its number
+  }
+  pack(list) {
+    const fresh = [];
+    const order = list.map((entry) => {
+      const text = JSON.stringify(entry);
+      let n = this.numbers.get(text);
+      if (n === undefined) {
+        this.numbers.set(text, (n = this.numbers.size));
+        fresh.push(entry);
+      }
+      return n;
+    });
+    return { order, fresh };
+  }
+}
+// known: everything received so far, by number. Every entry is a copy of its own, also where two are alike.
+export function readList(known, { order, fresh }) {
+  known.push(...fresh);
+  return order.map((n) => structuredClone(known[n]));
 }
 
 // Position history for smooth display of things another machine moves: render them slightly in the past

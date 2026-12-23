@@ -1,21 +1,21 @@
 // Two small expeditions. The party may solve a room together and fight its keeper once the north dais wakes.
 import { pocketAt } from '../core/constants.js';
-import { asPlayer, slots, player } from '../core/state.js';
-import { forEachHittable } from '../core/party.js';
-import { burst, toast, gameSfx, uiChanged } from '../core/events.js';
+import { clamp, count } from '../core/math.js';
+import { slots, player } from '../core/state.js';
+import { forEachHittable, forEachInside, roomOf } from '../core/party.js';
+import { announce, burst, fightSfx, gameSfx, toast, uiChanged } from '../core/events.js';
 import { canReach } from '../combat/altitude.js';
-import { spawnHazard } from '../combat/hazards.js';
+import { advanceMark, spawnHazard } from '../combat/hazards.js';
 import { addWall, collides } from '../world/collision.js';
 import { wayhouses, wayhouseList } from '../world/wayhouses.js';
 import { camps } from '../world/homelands.js';
 import { enemies } from '../world/map.js';
 import { airborne } from '../player/flight.js';
 import { hurtPlayer } from '../player/damage.js';
-import { dismount } from '../player/mounts.js';
-import { killXp, progress } from '../player/progress.js';
-import { dropPattern } from '../items/gear.js';
+import { killXp } from '../player/progress.js';
+import { bossFell, dropPattern } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
-import { dungeonTeleport } from './dungeon.js';
+import { teleportTo } from '../player/teleport.js';
 import { ahead, watchPlayers } from './predict.js';
 import { encounterActive, fightBusyToast } from './rules.js';
 
@@ -28,9 +28,7 @@ export const excursion = empty(),
   runMarks = [];
 const visitors = () => slots.filter((s) => !s.sim.dead && excursion.id && realm(s.avatar) === excursion.id);
 const fighters = (site) => visitors().filter((s) => gap(site.arena, s.avatar) <= site.arena.r + 8);
-const speak = (msg) => {
-  for (const s of visitors()) asPlayer(s, () => toast(msg));
-};
+export const AFTERGLOW = 0.32; // seconds that a mark still glows after it struck
 const ready = () => (excursion.id === 'beacon' ? excursion.lit === 3 : !!(excursion.lit & 1));
 
 // Resolve after trees, roads, caves and homesteads have been placed for this seed.
@@ -114,13 +112,12 @@ function start() {
     if (encounterActive('refuges') || (excursion.id && excursion.id !== site.id)) return fightBusyToast();
     if (excursion.stage === 'clear') return toast('WAIT FOR THE PARTY TO LEAVE');
     if (!excursion.id) Object.assign(excursion, { id: site.id, stage: 'search' });
-    dismount();
-    dungeonTeleport(site.exit.x, site.exit.y - 62);
+    teleportTo(site.exit.x, site.exit.y - 62);
     gameSfx(site.tower ? 'palaceDoor' : 'courtHarp');
     return toast(site.name.toUpperCase() + ' · ' + status());
   }
   if (op === 'exit') {
-    dungeonTeleport(site.gate.x, site.gate.y);
+    teleportTo(site.gate.x, site.gate.y);
     if (!visitors().length) reset();
     return;
   }
@@ -129,7 +126,7 @@ function start() {
     const p = site.devices[i];
     burst(p.x, p.y, site.colour, 32);
     gameSfx(site.tower ? 'courtGlass' : 'courtHarp');
-    return speak(status());
+    return announce(status());
   }
   const members = visitors();
   const level = Math.min(75, Math.max(1, ...members.map((s) => s.avatar.level)));
@@ -159,8 +156,8 @@ function start() {
     cast: 0,
     wind: 0,
   });
-  gameSfx('horn');
-  speak(site.boss.toUpperCase());
+  fightSfx('horn');
+  announce(site.boss.toUpperCase());
 }
 function mark(at, r, wait, dmg, kind, angle = 0, span = 0) {
   runMarks.push(
@@ -179,27 +176,30 @@ function mark(at, r, wait, dmg, kind, angle = 0, span = 0) {
     }),
   );
 }
+// The Hart's vault: it crouches for the first quarter of the windup, then crosses to the landing place. 0..1.
+export const vaulted = (e) => (e.leap ? clamp((1 - e.wind / e.windMax - 0.23) / 0.77, 0, 1) : 0);
 function act(e, dt) {
   const site = wayhouses[e.site],
     f = site.arena,
     group = fighters(site);
   if (!group.length) return;
   const target = group.reduce((a, b) => (gap(a.avatar, e) < gap(b.avatar, e) ? a : b)).avatar;
-  const hard = e.hp < e.max * 0.46;
+  const hard = (e.raging = e.hp < e.max * 0.46);
   e.anim += dt;
-  e.hit = Math.max(0, e.hit - dt);
-  e.slow = Math.max(0, e.slow - dt);
   e.clock -= dt;
   const winding = e.wind > 0;
   e.wind = Math.max(0, e.wind - dt);
   if (winding) {
-    if (!e.wind && e.leap) {
-      burst(e.x, e.y, site.colour, 14);
-      e.x = e.leap.x;
-      e.y = e.leap.y;
-      e.leap = null;
-      burst(e.x, e.y, site.colour, 18);
-      gameSfx('slam');
+    if (e.leap) {
+      const way = vaulted(e),
+        { x, y, fromX, fromY } = e.leap;
+      e.x = fromX + (x - fromX) * way;
+      e.y = fromY + (y - fromY) * way;
+      if (!e.wind) {
+        e.leap = null;
+        burst(e.x, e.y, site.colour, 24);
+        gameSfx('slam');
+      }
     }
     return;
   }
@@ -239,7 +239,7 @@ function act(e, dt) {
     }
   } else if (!cast) {
     excursion.order = 'Antler vault · Clear the landing';
-    e.leap = p;
+    e.leap = { ...p, fromX: e.x, fromY: e.y };
     mark(p, 135, e.wind, 27, 'root');
   } else if (cast === 1) {
     excursion.order = 'Rootfall · The grove remembers your trail';
@@ -256,21 +256,22 @@ function act(e, dt) {
 function tick(dt) {
   for (let i = runMarks.length - 1; i >= 0; i--) {
     const h = runMarks[i];
-    h.age += dt;
+    advanceMark(h, dt);
     if (h.age >= h.wait && !h.hit) {
       h.hit = true;
       forEachHittable(() => {
         if (realm() !== h.site || player.inv > 0 || !canReach(h, player, 'area')) return;
         const x = player.x - h.x,
-          y = player.y - h.y;
+          y = player.y - h.y,
+          reach = h.r + player.r * 0.6;
         const hit = h.span
-          ? Math.abs(x * Math.sin(h.angle) - y * Math.cos(h.angle)) < h.r + 5 &&
+          ? Math.abs(x * Math.sin(h.angle) - y * Math.cos(h.angle)) < reach &&
             Math.abs(x * Math.cos(h.angle) + y * Math.sin(h.angle)) < h.span
-          : Math.hypot(x, y) < h.r + 5;
+          : Math.hypot(x, y) < reach;
         if (hit) hurtPlayer(h.damage, 0.57, 5, wayhouses[h.site].boss);
       });
     }
-    if (h.age > h.wait + 0.32) runMarks.splice(i, 1);
+    if (h.age > h.wait + AFTERGLOW) runMarks.splice(i, 1);
   }
 }
 function update(dt) {
@@ -307,19 +308,15 @@ function kill(e) {
   const site = wayhouses[e.site];
   excursion.stage = 'clear';
   runMarks.length = 0;
-  gameSfx('victory');
+  fightSfx('victory');
   burst(e.x, e.y, site.colour, 42);
-  for (const s of fighters(site))
-    asPlayer(s, () => {
-      killXp(e, site.tower ? 22 : 28);
-      grantCurrency('coin', site.tower ? 11 : 14);
-      if (!progress().bosses.includes(e.site)) {
-        progress().bosses.push(e.site);
-        const reward = dropPattern(e, relics[e.site], 'Rare');
-        toast('RARE · ' + reward.name.toUpperCase());
-      } else toast(site.tower ? 'KEEPER DEFEATED · 11 GOLD' : 'KEEPER DEFEATED · 14 GOLD');
-      uiChanged('frontRefresh');
-    });
+  forEachInside(site.id, () => {
+    killXp(e, site.tower ? 22 : 28);
+    const gold = grantCurrency('coin', site.tower ? 11 : 14);
+    if (bossFell(site.id)) toast('RARE · ' + dropPattern(e, relics[site.id], 'Rare').name.toUpperCase());
+    else toast(`KEEPER DEFEATED · ${gold} GOLD`);
+    uiChanged('frontRefresh');
+  });
 }
 export const refugeFight = {
   id: 'refuges',
@@ -332,6 +329,8 @@ export const refugeFight = {
   status,
   start,
   busy: () => !!excursion.id,
+  joins: (s) => !!excursion.id && roomOf(s) === excursion.id,
+  loud: () => excursion.stage === 'battle',
   hazards: () => [['Way', runMarks]],
   guestTick: tick,
   hint: () => {
@@ -345,9 +344,9 @@ export const refugeFight = {
     return e
       ? {
           title: e.name.toUpperCase(),
-          status: excursion.order + ' · ' + Math.ceil(e.hp) + ' HP',
+          status: excursion.order + ' · ' + count(e.hp) + ' HP',
           share: e.hp / e.max,
-          angry: e.hp < e.max * 0.46,
+          angry: e.raging,
         }
       : null;
   },

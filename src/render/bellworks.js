@@ -3,8 +3,9 @@ import { state } from '../core/state.js';
 import { prettyKey } from '../ui/bindings.js';
 import { progress } from '../player/progress.js';
 import { hash2 } from '../core/math.js';
-import { enemies } from '../world/map.js';
 import { belfries, noteColors, pitches, tune, hallEdge, inCave } from '../world/caves.js';
+import { warded } from '../world/resonance.js';
+import { still } from './battlePaint.js';
 import { ctx as g } from './canvas.js';
 import { glow, plaque } from './landscape.js';
 import { oval as o, shape as p, line as l } from './horses.js';
@@ -147,6 +148,16 @@ function silk(h, col) {
   g.save();
   g.translate(0, -h.r * 0.43);
   g.scale(1, 0.79);
+  still('silk web', 472, 472, 236, web);
+  glow(0, 0, 200, col, 0.5);
+  moth(0, 0, 2.6, col, t);
+  g.restore();
+  for (let j = 0; j < 8; j++) {
+    const a = t * (0.3 + j * 0.02) + j * 0.787;
+    moth(Math.cos(a) * h.r * 0.61, Math.sin(a) * h.r * 0.53, 0.27 + 0.09 * (j % 3), j % 2 ? col : '#98ebff', t * 1.7 + j * 4);
+  }
+}
+function web() {
   for (let j = 0; j < 13; j++) {
     g.rotate(tau / 13);
     l('#efd7fe70', 2, [0, 0], [0, -231]);
@@ -160,13 +171,6 @@ function silk(h, col) {
       g.stroke();
     }
   }
-  glow(0, 0, 200, col, 0.5);
-  moth(0, 0, 2.6, col, t);
-  g.restore();
-  for (let j = 0; j < 8; j++) {
-    const a = t * (0.3 + j * 0.02) + j * 0.787;
-    moth(Math.cos(a) * h.r * 0.61, Math.sin(a) * h.r * 0.53, 0.27 + 0.09 * (j % 3), j % 2 ? col : '#98ebff', t * 1.7 + j * 4);
-  }
 }
 function altar(b) {
   const pgr = progress(),
@@ -174,7 +178,6 @@ function altar(b) {
     keys = pgr.resonators || [];
   const c = noteColors[b.note],
     lit = b.play ? pgr.choir || keys.length === 3 : keys.includes(b.note);
-  const guarded = !b.play && enemies.some((e) => e.bellNote === b.note && e.hp > 0);
   g.save();
   g.translate(b.x, b.y);
   o(0, 9, 63, 23, '#130d23b0');
@@ -197,7 +200,7 @@ function altar(b) {
   star(2, 55, 14, c);
   g.restore();
   glow(0, -62, lit ? 104 : 65, c, lit ? 0.63 : 0.37);
-  plaque(guarded ? 'WARDED' : pitches[b.note].toUpperCase() + '  ·  ' + (lit && !b.play ? 'AWAKE' : prettyKey('e')), 0, 31, c);
+  plaque(warded(b) ? 'WARDED' : pitches[b.note].toUpperCase() + '  ·  ' + (lit && !b.play ? 'AWAKE' : prettyKey('e')), 0, 31, c);
   g.restore();
 }
 function score(h) {
@@ -305,7 +308,7 @@ export function bellHall(h) {
   } else if (h.kind === 'vault') {
     for (let i = 0; i < 33; i++) o(Math.sin(i * 7) * 96, 15 + Math.cos(i * 4) * 36, 8, 4, i % 3 ? brass : ivory);
     eye(0, -106, 0.36, c);
-  } else if (h.name === 'Gallery of Teeth') {
+  } else if (h.decor === 'jaw') {
     // A giant fossil enclosing a bed of trembling glowworms.
     for (const d of [-1, 1]) {
       const jaw = [
@@ -338,11 +341,11 @@ export function bellHall(h) {
       glow(x, y, 17, '#e6e471', 0.48);
       o(x, y, 2, 3, '#fffeae');
     }
-  } else if (h.name === 'The Bone Market') {
+  } else if (h.decor === 'market') {
     pipes(0, -108, 0.64, c);
-    plaque('↓  BELLFOUNDRY  ·  SOUTH TUNNEL', 0, 93);
-  } else if (h.name === 'Salt Cathedral' || h.name === 'Choir of Crystals') pipes(0, -h.r * 0.46, 1, c);
-  else if (h.name === 'The Copper Steps' || h.name === 'The Lantern Exchange') {
+    plaque(h.sign, 0, 93);
+  } else if (h.decor === 'organ') pipes(0, -h.r * 0.46, 1, c);
+  else if (h.decor === 'cogs') {
     for (const d of [-1, 1]) {
       cog(d * h.r * 0.41, -h.r * 0.41, 61, -d * 0.37);
       chain(d * h.r * 0.41, -h.r * 0.41, 0, -h.r * 0.68, 20);
@@ -357,7 +360,7 @@ export function deepLake(h) {
   const t = state.time;
   g.save();
   g.translate(h.x, h.y);
-  if (h.name === 'Inkheart Reservoir' || h.name === 'Mirror of the Deep') {
+  if (h.decor === 'eye') {
     for (let i = 0; i < 9; i++) {
       const a = (tau * i) / 9 + t * 0.09;
       g.save();
@@ -376,7 +379,7 @@ export function deepLake(h) {
       g.restore();
     }
     eye(0, 0, 0.72, '#7ffaff');
-    if (h.name === 'Mirror of the Deep') plaque('↓  PEARL OSSUARY  ·  SOUTH TUNNEL', 0, h.r * 0.68);
+    if (h.sign) plaque(h.sign, 0, h.r * 0.68);
   } else {
     for (let i = 0; i < 6; i++) {
       const a = i * 1.07 + t * 0.25;

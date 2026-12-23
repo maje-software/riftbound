@@ -2,8 +2,9 @@
 import { ctx, cam, W, H } from './canvas.js';
 import { planRanges } from '../world/ridgePlan.js';
 import { hasFace, paintFace, warmFace } from './ridgeArt.js';
+import { cutaways, drawLedges, groupJoints, paintOpened, windowsIn } from './ridgeDepth.js';
+import { liftOf } from './depth.js';
 
-import { cutaways, windowAt, maskedFace, groupJoints, drawLedges } from './ridgeDepth.js';
 const plans = new WeakMap();
 function ranges(runs) {
   let plan = plans.get(runs);
@@ -14,40 +15,53 @@ function ranges(runs) {
   }
   return plan.groups;
 }
-function visible(p, offset) {
-  const dx = p.w * 0.5 + 92;
+const AHEAD = 880; // how far outside the view the picture of a face is asked for
+// Whether a face is in view. One that is, or nearly, also gets its picture fetched and painted (ridgeArt.js).
+function prepareVisible(site, offset) {
+  const dx = site.w * 0.5 + 92;
   // Leave room for a long sunrise shadow beyond an off-screen summit.
-  const extent = offset ? dx : dx + p.h * 1.2;
-  const margin = 880;
-  if (p.x + extent < cam.x - margin || p.x - extent > cam.x + W + margin) return false;
-  const tilt = Math.abs(p.slope) * dx;
-  const y = p.y + p.toe + offset;
+  const extent = offset ? dx : dx + site.h * 1.2;
+  if (site.x + extent < cam.x - AHEAD || site.x - extent > cam.x + W + AHEAD) return false;
+  const tilt = Math.abs(site.slope) * dx;
+  const y = site.y + site.toe + offset;
   // Include the highest possible terrain lift as well as the painted crest.
-  const bottom = y + tilt + 235 + p.h * 0.4,
-    top = y - p.h - tilt - 420;
-  if (bottom < cam.y - margin || top >= cam.y + H + margin) return false;
-  if (!hasFace(p.face)) warmFace(p.face);
-  return p.x + extent >= cam.x && p.x - extent <= cam.x + W && bottom >= cam.y && top < cam.y + H;
+  const bottom = y + tilt + 235 + site.h * 0.4,
+    top = y - site.h - tilt - 420;
+  if (bottom < cam.y - AHEAD || top >= cam.y + H + AHEAD) return false;
+  if (!hasFace(site.face)) warmFace(site.face);
+  return site.x + extent >= cam.x && site.x - extent <= cam.x + W && bottom >= cam.y && top < cam.y + H;
 }
-function paint(p) {
-  paintFace(ctx, p.face, p.x, p.y + p.toe, p.w, p.h, p.flip, p.slope);
+function paint(site, g = ctx) {
+  paintFace(g, site.face, site.x, site.y + site.toe, site.w, site.h, site.flip, site.slope);
 }
+// site.windows: written by groundRanges() for the frame that is being drawn.
 function paintOutcrop(site) {
-  site.windows ? maskedFace(ctx, site) : paint(site);
+  if (site.windows) paintOpened(ctx, site.windows, (g) => paint(site, g));
+  else paint(site);
 }
+// fallback(foot): draws one foot of a range whose picture is not there yet.
 export function groundRanges(add, runs, fallback) {
-  let r;
-  for (let i of ranges(runs))
-    if (visible(i, 0)) {
-      if (hasFace(i.face))
-        ((i.windows = windowAt(i, (r ??= cutaways()))), drawLedges(ctx, i, 0, i.windows), add(i.y, paintOutcrop, i, true));
-      else for (let t of i.feet) add(t.y, fallback, t);
+  let actors;
+  for (const site of ranges(runs)) {
+    if (!prepareVisible(site, 0)) continue;
+    if (!hasFace(site.face)) {
+      for (const foot of site.feet) add(foot.y, fallback, foot, liftOf(foot));
+      continue;
     }
+    actors ??= cutaways();
+    site.windows = windowsIn(site, actors);
+    drawLedges(ctx, site, 0, site.windows);
+    add(site.y, paintOutcrop, site, liftOf(site), !site.windows);
+  }
 }
 export function cloudRanges(runs, offset, fallback) {
-  let r = ranges(runs).filter((e) => visible(e, offset));
-  for (let e of r) hasFace(e.face) && drawLedges(ctx, e, offset);
-  for (let e of r)
-    if (hasFace(e.face)) (ctx.save(), ctx.translate(0, offset), paint(e), ctx.restore());
-    else for (let t of e.feet) fallback(t);
+  const seen = ranges(runs).filter((site) => prepareVisible(site, offset));
+  for (const site of seen) if (hasFace(site.face)) drawLedges(ctx, site, offset);
+  for (const site of seen)
+    if (hasFace(site.face)) {
+      ctx.save();
+      ctx.translate(0, offset);
+      paint(site);
+      ctx.restore();
+    } else for (const foot of site.feet) fallback(foot);
 }

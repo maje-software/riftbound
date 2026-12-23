@@ -6,15 +6,14 @@ import { playSfx } from '../audio/audio.js';
 import { pocketAt } from '../core/constants.js';
 import { field, flake } from './drift.js';
 import { hash2 } from '../core/math.js';
-import { player, state } from '../core/state.js';
+import { player, state, worldPaused } from '../core/state.js';
 import { worldBloodAmount } from '../encounters/blood.js';
 import { fights } from '../encounters/fights.js';
-import { H, W, ctx } from './canvas.js';
-import { terrainCanvas } from './ground.js';
-import { frontSettings } from '../ui/frontierPanel.js';
+import { H, W, ctx, stillCanvas } from './canvas.js';
 import { onGround } from '../world/layers.js';
 import { regionWeights, regions } from '../world/regions.js';
 import { snowstorm } from '../world/snowstorm.js';
+import { frontSettings } from '../save/settings.js';
 
 const BIOME_WEATHER = {
   plains: { sun: 1 },
@@ -75,15 +74,17 @@ const windNow = () => 0.6 + 0.75 * gust();
 let blow = 0,
   drift = 0,
   blownAt = 0;
+// How hard a snowstorm blows, seen and heard (audio/gale.js): the Pale Exile's own, or more softly that of a boss.
+export const stormStrength = () => Math.max(weather.gale, weather.blizzard * 0.6);
 export function updateWeather(dt) {
-  if (state.talentsPaused) return;
+  if (worldPaused()) return;
   const target = targetWeather(),
     damping = 1 - Math.exp(-dt * 1.1);
   for (const k in weather) weather[k] += ((target[k] || 0) - weather[k]) * damping;
   const step = Math.min(0.1, Math.max(0, state.time - blownAt));
   blownAt = state.time;
   blow += step * windNow();
-  drift += step * windNow() * 250 * Math.max(weather.gale, weather.blizzard * 0.6);
+  drift += step * windNow() * 250 * stormStrength();
   flash = Math.max(0, flash - dt * 1.5);
   if (!state.started || state.dead) return;
   if (thunderIn > 0 && (thunderIn -= dt) <= 0) playSfx('thunder');
@@ -99,7 +100,7 @@ export function updateWeather(dt) {
 let cloud = null,
   powder = null;
 function makeCloud() {
-  const c = terrainCanvas(256, 160),
+  const c = stillCanvas(256, 160),
     g = c.getContext('2d');
   for (let i = 0; i < 14; i++) {
     const x = 65 + hash2(i, 3) * 125,
@@ -114,7 +115,7 @@ function makeCloud() {
   return c;
 }
 function makePowder() {
-  const c = terrainCanvas(320, 100),
+  const c = stillCanvas(320, 100),
     g = c.getContext('2d');
   g.scale(3.2, 1);
   const puff = g.createRadialGradient(50, 50, 4, 50, 50, 50);
@@ -237,7 +238,7 @@ function drawBlizzard(amount, color) {
 // swells and slackens with the gusts. Thin where the hero stands: an attack's warning must stay plain to see.
 let haze = null;
 function makeHaze() {
-  const c = terrainCanvas(256, 160),
+  const c = stillCanvas(256, 160),
     g = c.getContext('2d');
   g.scale(1.6, 1);
   const fog = g.createRadialGradient(80, 80, 34, 80, 80, 104);
@@ -296,14 +297,7 @@ function drawSnowstorm(amount, color) {
         size = flakes.size[i] * length;
       dx = speed * wind * size;
       dy = fall * size;
-      flake(
-        i,
-        197,
-        139,
-        flakes.x[i] - blow * speed * pace,
-        flakes.y[i] + t * fall * pace + Math.sin(t * 1.3 + i) * 18,
-        streak,
-      );
+      flake(i, 197, 139, flakes.x[i] - blow * speed * pace, flakes.y[i] + t * fall * pace + Math.sin(t * 1.3 + i) * 18, streak);
     }
     // A blue edge first, then the white flake on it: white alone is lost on the snow.
     ctx.globalAlpha = amount * plain * 0.55;

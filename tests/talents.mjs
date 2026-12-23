@@ -4,9 +4,45 @@
 import assert from 'node:assert/strict';
 import { TREES, treesOf } from '../src/player/talentTrees.js';
 
-const KEYS = new Set(['orb','stream','memory','shell','capacity','shellTime','overflow','reach','sworn','link','linkTime','orbDmg','affinity','swornDmg','crit', 'haste', 'defense', 'hp', 'dmg', 'critDmg', 'heal', 'healOthers', 'leech', 'taken', 'lowTaken', 'move', 'regen',
-  'stunned', 'bleed', 'poison', 'minion', 'cdAll', 'costAll', 'tal', 'path', ...[0, 1, 2, 3, 4].flatMap((i) => ['cd' + i, 'cost' + i])]);
-const TIER = 5, ids = new Set();
+const KEYS = new Set([
+  'orb',
+  'stream',
+  'memory',
+  'shell',
+  'capacity',
+  'shellTime',
+  'overflow',
+  'reach',
+  'sworn',
+  'link',
+  'linkTime',
+  'orbDmg',
+  'affinity',
+  'swornDmg',
+  'crit',
+  'haste',
+  'defense',
+  'hp',
+  'dmg',
+  'critDmg',
+  'heal',
+  'leech',
+  'taken',
+  'lowTaken',
+  'move',
+  'regen',
+  'stunned',
+  'bleed',
+  'poison',
+  'minion',
+  'cdAll',
+  'costAll',
+  'tal',
+  'path',
+  ...[0, 1, 2, 3, 4].flatMap((i) => ['cd' + i, 'cost' + i]),
+]);
+const TIER = 5,
+  ids = new Set();
 let count = 0;
 for (const cls of Object.keys(TREES)) {
   const trees = treesOf(cls);
@@ -27,7 +63,8 @@ for (const cls of Object.keys(TREES)) {
       assert.ok(x.text.endsWith('.'), `${x.id}: its text is a sentence`);
       for (const k of Object.keys(x.gives)) assert.ok(KEYS.has(k), `${x.id}: unknown effect ${k}`);
       if (x.gives.tal) assert.ok(x.gives.tal[0] < 5 && x.gives.tal[1] < 3, `${x.id}: ability upgrade out of range`);
-      if (x.gives.path) assert.ok(x.ranks === 1 && x.gives.path[0] < 5 && [1, 2].includes(x.gives.path[1]), `${x.id}: final branch`);
+      if (x.gives.path)
+        assert.ok(x.ranks === 1 && x.gives.path[0] < 5 && [1, 2].includes(x.gives.path[1]), `${x.id}: final branch`);
     }
     const total = tr.talents.reduce((s, x) => s + x.ranks, 0);
     assert.ok(total >= 35 && total <= 50, `${cls}.${tr.id}: ${total} points in the tree (35 to 50 expected)`);

@@ -2,11 +2,11 @@
 import { wingSigil } from '../player/appearance.js';
 import { medallion, crest } from './medallions.js';
 import { refreshMeter } from './meter.js';
-import { prettyKey } from './bindings.js';
-import { ultimates } from '../player/ultimates.js';
+import { keyHtml, prettyKey } from './bindings.js';
+import { ULTIMATE_CD, ultimates } from '../player/ultimates.js';
 import { crimson, isHemo, mastered, team, allyName, healBlock } from '../player/abilities/hemomancer.js';
-import { signature } from '../player/signatures.js';
-import { weaponArt } from '../player/armory.js';
+import { SIGNATURE, signature } from '../player/signatures.js';
+import { ART_COST, weaponArt } from '../player/armory.js';
 import { itemArt } from './icons.js';
 import { tracking, showTarget, records, markGiver, chartTarget } from './tracker.js';
 import { blessings, trial } from '../encounters/boons.js';
@@ -20,9 +20,11 @@ import { personById } from '../quests/people.js';
 import { bodies } from '../render/ancestry.js';
 import { paintHero } from '../render/hero.js';
 import { pin, onMap } from '../render/minimap.js';
-import { frontSettings, frontTab } from './frontierPanel.js';
+import { frontTab } from './frontierPanel.js';
 import { waitingForMenu, activePanel, togglePanel } from './panels.js';
 import { showToast } from './hud.js';
+import { DASH } from '../player/movement.js';
+import { frontSettings } from '../save/settings.js';
 
 const el = (id) => document.getElementById(id);
 const write = (id, value) => {
@@ -31,7 +33,7 @@ const write = (id, value) => {
 };
 const potion = (it) => it.id === 'item_potion_001';
 export function quickHeal() {
-  if (!state.started || state.dead || state.won || state.talentsPaused || state.shopOpen) return;
+  if (!state.started || state.dead || state.talentsPaused || state.shopOpen) return;
   const index = bag.findIndex(potion);
   if (index < 0) return showToast('No healing potions left');
   if (player.hp >= player.max) return showToast('Already at full vitality');
@@ -157,25 +159,24 @@ export function updateRibbon() {
   refreshMeter(frontSettings);
   updateBoonPanel();
   const portrait = el('heroPortrait').firstElementChild;
-  if (portrait.dataset.hero !== player.classId) portrait.dataset.hero = player.classId || 'warrior';
   medallion(portrait, player, player.classId || 'warrior');
   write('heroName', localSlot.name);
   write('heroClass', classOf().name);
   write('potionCount', bag.filter(potion).length);
   updateCrimsonPanel();
-  const haste = 1 + Math.min(0.65, statTotals().haste / 100);
+  const haste = 1 + statTotals().haste / 100;
   const seconds = (n) => Math.round((n * 100) / haste) / 100;
   const remaining = (ready) => ((ready || 0) - state.time) / haste;
   const stamp = [player.classId, player.raceId, player.bodyId, haste].join(':');
   const ult = el('ultimate'),
-    [name, description, , color] = ultimates[player.classId] || ultimates.warrior,
+    { name, text, color } = ultimates[player.classId] || ultimates.warrior,
     rem = remaining(player.ultReady);
   if (ult.dataset.stamp !== stamp) {
     ult.dataset.stamp = stamp;
     ult.dataset.name = name;
-    ult.dataset.tip = name + ' · Ultimate · ' + seconds(60) + 's · ' + description;
+    ult.dataset.tip = name + ' · Ultimate · ' + seconds(ULTIMATE_CD) + 's · ' + text;
     ult.setAttribute('aria-label', ult.dataset.tip);
-    ult.innerHTML = crest(5) + '<em id="ultCount"></em><kbd>' + prettyKey('u') + '</kbd>';
+    ult.innerHTML = crest(5) + '<em id="ultCount"></em><kbd>' + keyHtml('u') + '</kbd>';
     ult.style.setProperty('--tone', color);
   }
   ult.classList.toggle('spent', rem > 0);
@@ -186,38 +187,37 @@ export function updateRibbon() {
   const id = stamp + (focus ? focus.id + focus.cd : 'blank') + prettyKey('t') + prettyKey('v');
   if (slot.dataset.name !== id) {
     slot.dataset.name = id;
-    slot.innerHTML =
-      (focus ? crest(focus.id, focus.color) : crest(6)) + '<em id="sigCount"></em><kbd>' + prettyKey('v') + '</kbd>';
+    slot.innerHTML = (focus ? crest(focus.id, focus.color) : crest(6)) + '<em id="sigCount"></em><kbd>' + keyHtml('v') + '</kbd>';
     slot.dataset.tip = focus
-      ? focus.art[0] + ' · ' + focus.name + ' · 18 Ember · ' + seconds(focus.cd) + 's · ' + focus.art[1]
+      ? `${focus.art.name} · ${focus.name} · ${SIGNATURE.cost} Ember · ${seconds(focus.cd)}s · ${focus.art.text}`
       : 'Open talents with ' + prettyKey('t') + ' and spend a point to unlock your ' + prettyKey('v') + ' ability.';
     slot.style.setProperty('--tone', focus?.color || '#82745a');
     slot.setAttribute('aria-label', slot.dataset.tip);
   }
-  slot.classList.toggle('spent', !focus || wait > 0 || player.energy < 18);
+  slot.classList.toggle('spent', !focus || wait > 0 || player.energy < SIGNATURE.cost);
   write('sigCount', !focus ? prettyKey('t') : wait > 0 ? wait.toFixed(1) : '');
   const b = el('weaponArt'),
     artInfo = weaponArt();
   b.hidden = !artInfo;
   if (artInfo) {
-    const [art, desc, , cd] = artInfo;
+    const { name: art, text: desc, cd } = artInfo;
     const itemKey = gear.mainhand.id + '/' + gear.mainhand.name;
     if (b.dataset.name !== art || b.dataset.stamp !== stamp || b.dataset.itemKey !== itemKey) {
       b.dataset.itemKey = itemKey;
       b.dataset.stamp = stamp;
       b.dataset.name = art;
-      b.innerHTML = itemArt(gear.mainhand, 'mainhand') + '<em id="artCount"></em><kbd>' + prettyKey('x') + '</kbd>';
-      b.dataset.tip = art + ' · 14 Ember · ' + seconds(cd) + 's · ' + desc;
+      b.innerHTML = itemArt(gear.mainhand, 'mainhand') + '<em id="artCount"></em><kbd>' + keyHtml('x') + '</kbd>';
+      b.dataset.tip = `${art} · ${ART_COST} Ember · ${seconds(cd)}s · ${desc}`;
       b.setAttribute('aria-label', b.dataset.tip);
     }
     const left = remaining(player.artReady);
-    b.classList.toggle('spent', left > 0 || player.energy < 14);
+    b.classList.toggle('spent', left > 0 || player.energy < ART_COST);
     write('artCount', left > 0 ? left.toFixed(1) : '');
   }
   const points = unspent();
   write('unspent', points > 0 ? points : '');
   el('quickHeal').classList.toggle('spent', !bag.some(potion));
-  el('quickDash').classList.toggle('spent', player.dashCd > 0 || player.alt > 0 || player.energy < 12);
+  el('quickDash').classList.toggle('spent', player.dashCd > 0 || player.alt > 0 || player.energy < DASH.cost);
   write('dashCount', player.dashCd > 0 ? player.dashCd.toFixed(1) : '');
   el('top').classList.toggle('danger', player.hp < player.max * 0.28 && !state.dead);
   const bearing = el('bearing');
@@ -337,6 +337,7 @@ export function setupRibbon() {
   el('signature').onclick = () => queueAction({ type: signature() ? 'signature' : 'openTalents' });
   el('weaponArt').onclick = () => queueAction({ type: 'weapon' });
   el('quickHeal').onclick = quickHeal;
+  el('quickDash').dataset.tip = `Dash · ${DASH.cost} Ember · ${DASH.wait}s`;
   el('quickDash').onclick = () => queueAction({ type: 'dash' });
   el('interactMobile').onclick = () => queueAction({ type: 'interact' });
   el('heroPortrait').dataset.ui = 'characterPanel';
@@ -354,7 +355,7 @@ export function setupRibbon() {
 function updateCrimsonPanel() {
   const view = el('sworn'),
     c = isHemo() ? crimson() : null;
-  view.hidden = !isHemo() || !state.started || state.dead || state.won;
+  view.hidden = !isHemo() || !state.started || state.dead;
   if (view.hidden) return;
   const group = team();
   if (!view.firstChild || view.querySelectorAll('button').length !== group.length + 1)

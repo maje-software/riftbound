@@ -1,10 +1,10 @@
 // Personal log and map targets. Follow live enemies locally and use hunting grounds beyond replication range.
 import { safe } from './html.js';
 import { campaignHome, ferries } from '../world/homelands.js';
-import { onIsle, belfryGate, districtAt } from '../world/relief.js';
-import { bells } from '../world/coast.js';
+import { onIsle, belfryGate, districtAt, districts } from '../world/relief.js';
+import { bells, harbourTune } from '../world/coast.js';
 import { pilotMark } from '../world/pilots.js';
-import { dock, coast, wreck, decks, sea, landing, anchorage, port, gate, shrines } from '../world/tide.js';
+import { dock, coast, wreck, decks, ship, landing, anchorage, port, gate, shrines } from '../world/tide.js';
 import { arch, throne, watch } from '../world/umbrage.js';
 import { halls as lower, mouths, veins } from '../world/caves.js';
 import { icon, itemArt } from './icons.js';
@@ -21,13 +21,17 @@ import { regionAt } from '../world/regions.js';
 import { progress } from '../player/progress.js';
 import { voidEncounter } from '../encounters/null.js';
 import { frontierSites } from '../encounters/frontier.js';
-import { exploring } from '../world/exploring.js';
+import { grown } from '../world/exploring.js';
 import { layerOf } from '../world/layers.js';
 import { windRings } from '../world/sky.js';
 import { hatch } from '../world/works.js';
+import { palaceDoor, courtSide, courtName } from '../world/states.js';
+import { palaces } from '../world/palaces.js';
+import { disputes } from '../world/disputes.js';
 
 export const tracking = { id: '', next: 0, records: [] };
 const distance = (o) => Math.hypot(o.x - player.x, o.y - player.y);
+// Where a hunt is good in a region too large for its centre to help.
 const grounds = { march: [68960, 15040], cinder: [9860, 26600], pale: [38240, 14560] };
 // The HUD, journal and starter pin agree on which campaign chapter matters here.
 export function campaignLead() {
@@ -37,15 +41,14 @@ export function campaignLead() {
     (q) => (side ? q.side === side && q.chapter : q.prologue && (q.homeland || 'ember') === home) && !story().done[q.id],
   );
 }
-import { palaceDoor, courtSide, courtName } from '../world/states.js';
-import { palaces } from '../world/palaces.js';
-import { disputes } from '../world/disputes.js';
 export function chartTarget(o) {
-  const zoneId=pocketAt(player.x,player.y),court=courtSide(zoneId);
-  if(o&&pocketAt(o.x,o.y)!==zoneId){
-    if(court)return {...palaces[court].exit,name:'Palace doors'};
-    if(disputes[zoneId])return {...disputes[zoneId].exits[progress().arrival||progress().war?.side||'sun'], name:'Return to the capital'};
-    if(o.job==='commander')o=palaceDoor(o.side);
+  const zoneId = pocketAt(player.x, player.y),
+    court = courtSide(zoneId);
+  if (o && pocketAt(o.x, o.y) !== zoneId) {
+    if (court) return { ...palaces[court].exit, name: 'Palace doors' };
+    if (disputes[zoneId])
+      return { ...disputes[zoneId].exits[progress().arrival || progress().war?.side || 'sun'], name: 'Return to the capital' };
+    if (o.job === 'commander') o = palaceDoor(o.side);
   }
   if (!o || layerOf(o.y) !== layerOf(player.y)) return o;
   const away = pocketAt(o.x, o.y) === 'tide',
@@ -61,67 +64,78 @@ export function chartTarget(o) {
   if (here && !wreck(player) && wreck(o)) return anchorage;
   return o;
 }
-function locate(q, s, items) {
-  const line = s?.boss && pilotMark(s.boss);
-  if (line) return [line.points[line.order[story().on[q.id]?.pulled || 0]]];
-  if (s?.boss === 'threebells') return [bells[[2, 0, 1][progress().chime || 0]]];
-  if (s?.boss === 'mercy') return [wreck(player) ? decks[sea.deck] : anchorage];
-  if (s?.type === 'slay' && pocketAt(...s.at) === 'tide') {
-    const e = enemies.find((e) => e.type === s.foe && e.hp > 0);
-    return [e || { x: s.at[0], y: s.at[1] }];
+// The n nearest that fit, in one pass: some of these lists have thousands of entries.
+function nearest(list, n, fits) {
+  const best = [];
+  for (const o of list) {
+    const d = (o.x - player.x) ** 2 + (o.y - player.y) ** 2;
+    if ((best.length === n && d >= best[n - 1].d) || !fits(o)) continue;
+    let i = best.length;
+    while (i && best[i - 1].d > d) i--;
+    best.splice(i, 0, { o, d });
+    if (best.length > n) best.pop();
   }
-  if (!s || s.type === 'talk') return [personById(s?.who || q.giver)];
-  if (s.type === 'gather') return items.filter((o) => o.q === q);
-  if (s.boss === 'pearlVault') {
+  return best.map((b) => b.o);
+}
+const seal = (id) => () => frontierSites.filter((o) => o.id === id);
+// Where a boss waits or a deed is done, by the id in the quest. An id that is missing here has no marker.
+const PLACES = {
+  blood: () => [startingBloodAltar],
+  horror: () => [sealSite],
+  verdant: () => [DUNGEON_GATE],
+  void: () => [voidEncounter],
+  matriarch: () => [MATRIARCH_DEN],
+  mine: () => [hatch],
+  belfry: () => [belfryGate],
+  warren: () => [warrenGate],
+  maw: () => [MAW_GATE],
+  nhal: () => [watch.open ? throne : arch],
+  mercy: () => [wreck(player) ? decks[ship.deck] : anchorage],
+  threebells: () => [bells[harbourTune[progress().chime || 0]]],
+  pearlVault() {
     if (pocketAt(player.x, player.y) !== 'tide') return [port];
     const unlit = shrines.filter((_, j) => !progress().bosses.includes('beacon' + j));
     return unlit.length ? unlit : [gate];
-  }
-  if (s.deed === 'cathedral') {
+  },
+  cathedral() {
+    if (layerOf(player.y) !== 'deep') return mouths.filter((m) => m.name === 'Hollowroot Descent');
     const h = lower.find((a) => a.name === 'Salt Cathedral');
-    return layerOf(player.y) === 'deep'
-      ? veins.filter((v) => !exploring.mined[v.id] && Math.hypot(h.x - v.x, h.y - v.y) < h.r + 50)
-      : mouths.filter((m) => m.name === 'Hollowroot Descent');
+    return veins.filter((v) => grown(v) && Math.hypot(h.x - v.x, h.y - v.y) < h.r + 50);
+  },
+  vein: () => (layerOf(player.y) === 'deep' ? veins.filter(grown) : mouths),
+  ring() {
+    const taken = new Set(progress().rings);
+    return nearest(windRings, 3, (o) => !taken.has(o.id));
+  },
+  banner: () => BANNERS.filter((b, i) => war.banners[i]?.owner !== progress().war?.side),
+  spore: seal('spore'),
+  glass: seal('glass'),
+  cinder: seal('cinder'),
+  rare: () => preyNear((e) => e.rare),
+};
+const preyNear = (fits) => nearest(enemies, 10, (e) => e.hp > 0 && !e.friend && e.y <= world.h && !pocketAt(e.x, e.y) && fits(e));
+// The living ones the player knows of, or else the ground where they are found. (A guest knows only those near by.)
+function huntingGround({ match, at }) {
+  if (match === 'soldier') {
+    const live = preyNear((e) => e.kind === 'soldier' && e.side !== progress().war?.side);
+    return live.length ? live : BANNERS;
   }
-  if (s.boss === 'nhal') return [watch.open ? throne : arch];
-
-  if (s.deed === 'vein') return layerOf(player.y) === 'deep' ? veins.filter((v) => !exploring.mined[v.id]) : [...mouths];
-  if (s.deed === 'ring')
-    return windRings
-      .filter((o) => !(progress().rings || []).includes(o.id))
-      .sort((a, b) => distance(a) - distance(b))
-      .slice(0, 3);
-  const post = frontierSites.find((o) => o.id === s.deed);
-  if (post) return [post];
-  if (s.type === 'boss') {
-    const site = {
-      blood: startingBloodAltar,
-      horror: sealSite,
-      verdant: DUNGEON_GATE,
-      void: voidEncounter,
-      matriarch: MATRIARCH_DEN,
-    }[s.boss];
-    if (site) return [site];
-  }
-  if (s.type === 'boss')
-    return [s.boss === 'mine' ? hatch : s.boss === 'belfry' ? belfryGate : s.boss === 'warren' ? warrenGate : MAW_GATE];
-  const banners = () => BANNERS.filter((b, i) => war.banners[i]?.owner !== progress().war?.side);
-  if (s.deed === 'banner') return banners();
-  const live = enemies
-    .filter((e) => {
-      if (e.hp <= 0 || e.friend || e.y > world.h || pocketAt(e.x, e.y)) return false;
-      if (s.type === 'slay') return e.kind === 'elite' && e.type === s.foe;
-      if (s.deed === 'rare') return e.rare;
-      if (s.match === 'soldier') return e.kind === 'soldier' && e.side !== progress().war?.side;
-      return huntTarget(s.match, e);
-    })
-    .sort((a, b) => distance(a) - distance(b))
-    .slice(0, 10);
+  const live = preyNear((e) => huntTarget(match, e));
   if (live.length) return live;
-  if (s.match === 'soldier') return BANNERS;
-  if (s.match === 'ember') return [personById('hale')].filter(Boolean);
-  const at = s.at || grounds[s.match];
-  return at ? [{ x: at[0], y: at[1] }] : [];
+  if (match === 'ember') return [personById('hale')];
+  const home = districts.find((d) => d.id === match),
+    [x, y] = at || grounds[match] || (home ? [home.x, home.y] : []);
+  return x === undefined ? [] : [{ x, y }];
+}
+// The places of the step s of a quest, or of its giver once everything is done.
+function locate(q, s, items) {
+  if (!s || s.type === 'talk') return [personById(s?.who || q.giver)];
+  if (s.type === 'gather') return items.filter((o) => o.q === q);
+  if (s.type === 'kill') return huntingGround(s);
+  if (s.type === 'slay') return [nearest(enemies, 1, (e) => e.type === s.foe && e.hp > 0)[0] || { x: s.at[0], y: s.at[1] }];
+  const line = pilotMark(s.boss);
+  if (line) return [line.points[line.order[story().on[q.id]?.pulled || 0]]];
+  return PLACES[s.boss || s.deed]?.() || [];
 }
 export function records(force = false) {
   const chart = chartKey();
@@ -135,6 +149,7 @@ export function records(force = false) {
       points = Array.from(
         new Map(
           locate(q, s, items)
+            .filter(Boolean)
             .map(chartTarget)
             .map((o) => [o.x + '-' + o.y, o]),
         ).values(),
@@ -175,8 +190,8 @@ export function browseQuest(id) {
   selected = id;
 }
 function zone(o) {
-  const court=courtSide(pocketAt(o.x,o.y));
-  if(court)return courtName[court];
+  const court = courtSide(pocketAt(o.x, o.y));
+  if (court) return courtName[court];
   if (wreck(o)) return 'The Stranded Mercy';
   if (pocketAt(o.x, o.y) === 'tide') return coast(o.x, o.y)?.name || 'Vesperra';
   if (layerOf(o.y) === 'deep') return 'Underroads';

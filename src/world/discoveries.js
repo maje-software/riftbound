@@ -20,7 +20,7 @@ import { loreRng, simRng, terrainSeed } from '../core/seed.js';
 import { player } from '../core/state.js';
 import { frontierSites, newFrontMob } from '../encounters/frontier.js';
 import { voidEncounter } from '../encounters/null.js';
-import { encounterActive } from '../encounters/rules.js';
+import { engaged } from '../encounters/rules.js';
 import { addRelic, equipmentBases } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { pleases } from '../player/faith.js';
@@ -156,11 +156,7 @@ export function discoveryInteract() {
     toast(o.name.toUpperCase() + ' · ' + o.lore);
     return true;
   }
-  if (
-    enemies.some((e) => e.hp > 0 && e.cacheGuard === o.id) ||
-    encounterActive() ||
-    enemies.some((e) => e.hp > 0 && e.ai?.state === 'combat' && Math.hypot(e.x - player.x, e.y - player.y) < 250)
-  ) {
+  if (engaged(250, 250) || enemies.some((e) => e.hp > 0 && e.cacheGuard === o.id)) {
     toast('THE RELIC IS UNSTABLE · CLEAR NEARBY ENEMIES');
     return true;
   }
@@ -183,48 +179,54 @@ export function discoveryInteract() {
   return true;
 }
 
+// Tries random points until one is clear, and puts something there. Every try draws from the seeded stream: the number of
+// tries and the order of the calls belong to the world of every saved game.
+function place(tries, point, fits, add) {
+  for (let j = 0; j < tries; j++) {
+    const q = point();
+    if (fits(q)) return add(q);
+  }
+}
+// A random point within bounds [x0, x1, y0, y1], `margin` away from their edges.
+const within =
+  ([x0, x1, y0, y1], margin) =>
+  () => ({
+    x: x0 + margin + loreRng() * (x1 - x0 - 2 * margin),
+    y: y0 + margin + loreRng() * (y1 - y0 - 2 * margin),
+  });
+const LORE_KINDS = ['memory', 'cache', 'sanctuary'],
+  REST_NAMES = ['Crossroads', 'Far Watch', 'Last Rest'];
+
 // Runs once at startup, called by main.js.
 export function setupDiscoveries() {
   for (let r = 0; r < NORTHERN; r++) {
     const reg = regions[r],
-      b = regionBounds[r];
-    const point = () => ({ x: b[0] + 70 + loreRng() * (b[1] - b[0] - 140), y: b[2] + 70 + loreRng() * (b[3] - b[2] - 140) });
-    for (let i = 0; i < 3; i++) {
-      for (let j = 0; j < 240; j++) {
-        const q = point();
-        if (regionAt(q.x, q.y).id !== reg.id || !worldClear(q.x, q.y, 420)) continue;
+      b = regionBounds[r],
+      point = within(b, 70),
+      clearHere = (clearance) => (q) => regionAt(q.x, q.y).id === reg.id && worldClear(q.x, q.y, clearance);
+    for (let i = 0; i < 3; i++)
+      place(240, point, clearHere(420), (q) =>
         discoveries.push({
           ...q,
           id: reg.id + '-' + i,
           region: reg.id,
           name: loreNames[r][i],
           lore: loreText[r][i],
-          kind: i === 0 ? 'memory' : i === 1 ? 'cache' : 'sanctuary',
+          kind: LORE_KINDS[i],
           color: reg.color,
-        });
-        break;
-      }
-    }
-    for (let i = 0; i < 3; i++) {
-      for (let j = 0; j < 120; j++) {
-        const q = point();
-        if (regionAt(q.x, q.y).id !== reg.id || !worldClear(q.x, q.y, 350)) continue;
-        waypoints.push({
-          ...q,
-          id: reg.id + '-outpost-' + i,
-          name: reg.name + ' · ' + ['Crossroads', 'Far Watch', 'Last Rest'][i],
-        });
-        break;
-      }
-    }
-    for (let i = 0; i < 12; i++) {
-      for (let j = 0; j < 80; j++) {
-        const q = point();
-        if (!worldClear(q.x, q.y, 150)) continue;
-        chests.push({ ...q, rarity: rollRarity(loreRng), opened: false });
-        break;
-      }
-    }
+        }),
+      );
+    for (let i = 0; i < 3; i++)
+      place(120, point, clearHere(350), (q) =>
+        waypoints.push({ ...q, id: reg.id + '-outpost-' + i, name: reg.name + ' · ' + REST_NAMES[i] }),
+      );
+    for (let i = 0; i < 12; i++)
+      place(
+        80,
+        point,
+        (q) => worldClear(q.x, q.y, 150),
+        (q) => chests.push({ ...q, rarity: rollRarity(loreRng), opened: false }),
+      );
     // Environmental objects are visual only and use deterministic placement. Mix shapes in transition belts.
     for (let i = 0; i < Math.round(((b[1] - b[0]) * (b[3] - b[2])) / 55000); i++) {
       const q = point();
@@ -242,40 +244,34 @@ export function setupDiscoveries() {
   }
   wildDecor.splice(0, wildDecor.length, ...wildDecor.filter(keepTree));
   for (const site of frontierSites) {
-    const r = regions.findIndex((q) => q.id === site.id),
-      b = regionBounds[r];
-    for (let i = 0; i < FRONTIER_WILD; i++) {
-      for (let j = 0; j < 60; j++) {
-        const x = b[0] + 150 + loreRng() * (b[1] - b[0] - 300),
-          y = b[2] + 150 + loreRng() * (b[3] - b[2] - 300);
-        if (!worldClear(x, y, 230) || occupied(enemies, x, y, 250)) continue;
+    const point = within(regionBounds[regions.findIndex((q) => q.id === site.id)], 150),
+      fits = ({ x, y }) => worldClear(x, y, 230) && !occupied(enemies, x, y, 250);
+    for (let i = 0; i < FRONTIER_WILD; i++)
+      place(60, point, fits, ({ x, y }) =>
         enemies.push(
           newFrontMob(site, x, y, Math.round(site.hp * 0.85), {
-            wild: true,
+            wild: true, // wildlife rather than part of an attack (encounters/frontier.js)
+            survivesWipe: true,
             homeX: x,
             homeY: y,
             arrival: 0,
             seed: i * 2.39996,
             ai: { state: 'idle' },
           }),
-        );
-        break;
-      }
-    }
+        ),
+      );
   }
   for (let r = 0; r < 5; r++) {
-    const b = regionBounds[r],
-      types = wildernessTypes[r];
+    const point = within(regionBounds[r], 100),
+      types = wildernessTypes[r],
+      fits = ({ x, y }) =>
+        worldClear(x, y, 180) && Math.hypot(x - respawnPoint.x, y - respawnPoint.y) >= 650 && !occupied(enemies, x, y, 270);
     for (let i = 0; i < WILDERNESS; i++) {
-      for (let j = 0; j < 90; j++) {
-        const x = b[0] + 100 + loreRng() * (b[1] - b[0] - 200),
-          y = b[2] + 100 + loreRng() * (b[3] - b[2] - 200);
-        if (!worldClear(x, y, 180) || Math.hypot(x - respawnPoint.x, y - respawnPoint.y) < 650 || occupied(enemies, x, y, 270))
-          continue;
-        const kind = types[i % types.length],
-          ranged = kind.toLowerCase().includes('archer'),
-          hp = [46, 62, 90, 120, 155][r] + (i % 4) * 8,
-          rare = kind.startsWith('rare');
+      const kind = types[i % types.length],
+        ranged = kind.toLowerCase().includes('archer'),
+        hp = [46, 62, 90, 120, 155][r] + (i % 4) * 8,
+        rare = kind.startsWith('rare');
+      place(90, point, fits, ({ x, y }) => {
         const extra = {
           r: rare ? 21 : 17,
           speed: [76, 70, 83, 92, 94][r],
@@ -285,8 +281,7 @@ export function setupDiscoveries() {
           respawnDelay: rare ? 45 : 22,
         };
         enemies.push(mobAt(kind, x, y, hp, extra, { leashDistance: 570 }));
-        break;
-      }
+      });
     }
   }
 }

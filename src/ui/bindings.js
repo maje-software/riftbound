@@ -9,7 +9,7 @@ const actions = {
   s: 'Move down',
   d: 'Move right',
   ' ': 'Jump / double-tap to dash / hold to fly',
-  '6': 'Hold to ascend to Skyreach',
+  6: 'Hold to ascend to Skyreach',
   z: 'Mount',
   e: 'Interact / talk',
   home: 'Return to the Blood Court',
@@ -98,6 +98,8 @@ export function prettyKey(id) {
     )
     .join('+');
 }
+// Texts name the default keys ('E · OPEN'). Shows the ones that the player has chosen in their place.
+export const withKeys = (text) => (text || '').replace(/\b[EFTQMZ]\b/g, (key) => prettyKey(key.toLowerCase()));
 // The same for use inside HTML: a key can be & or <.
 export const keyHtml = (id) => safe(prettyKey(id));
 export function actionKey(e) {
@@ -155,6 +157,13 @@ function assign(e) {
   waiting = null;
   held.clear();
   for (const btn of document.querySelectorAll('[data-setkey]')) btn.lastElementChild.textContent = prettyKey(btn.dataset.setkey);
+}
+// The page with the bindings closes, or the window loses the keys: the next key belongs to the game again.
+export function cancelCapture() {
+  if (!waiting) return;
+  waiting.classList.remove('listening');
+  waiting.lastElementChild.textContent = prettyKey(waiting.dataset.setkey);
+  waiting = null;
 }
 // While moving, a bare Shift reaches the controls immediately. An explicit chord
 // can still claim that exact press until the next simulation tick consumes it.
@@ -241,7 +250,8 @@ export function initBindings(settings, persist) {
   window.addEventListener(
     'pointerdown',
     (e) => {
-      if (e.shiftKey && (e.target.closest?.('#mapFrame, #atlas') || Object.values(config.bindings).includes(chord(e)))) claimShift();
+      if (e.shiftKey && (e.target.closest?.('#mapFrame, #atlas') || Object.values(config.bindings).includes(chord(e))))
+        claimShift();
       delayed.clear();
     },
     true,
@@ -253,6 +263,7 @@ export function initBindings(settings, persist) {
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-setkey]');
     if (!btn) return;
+    cancelCapture();
     waiting = btn;
     btn.blur();
     btn.classList.add('listening');
@@ -261,11 +272,7 @@ export function initBindings(settings, persist) {
   for (const type of ['keydown', 'keyup', 'pointerdown']) window.addEventListener(type, assign, true);
   window.addEventListener('blur', () => {
     held.clear();
-    if (waiting) {
-      waiting.classList.remove('listening');
-      waiting.lastElementChild.textContent = prettyKey(waiting.dataset.setkey);
-      waiting = null;
-    }
+    cancelCapture();
   });
   window.addEventListener('contextmenu', (e) => {
     if (e.target.closest('.bindings')) e.preventDefault();

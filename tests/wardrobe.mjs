@@ -1,8 +1,7 @@
 // Real menu clicks, campaign upgrades, cloth movement and host-side validation of guest requests.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1366, height: 768 } });
 try {
   const p = await browser.newPage();
@@ -42,8 +41,7 @@ try {
       { player: a } = D.peek();
     const { gear, bag } = await import('/src/core/state.js');
     const { grantPattern } = await import('/src/items/gear.js');
-    const { heroData } = await import('/src/save/hero.js');
-    const { decodeCampaign } = await import('/src/save/archive.js');
+    const { heroData, readHero } = await import('/src/save/hero.js');
     const { cloakShape, cloakMotif } = await import('/src/render/cloaks.js');
     function check(c, m) {
       if (!c) throw Error(m);
@@ -62,7 +60,7 @@ try {
       a.max === max + 19 && a.shotDamage === dmg + 8 && chest === gear.chest && cloakMotif(a.look.cloak) === 'wyrm',
       'Cloak bonuses or appearance',
     );
-    const restore = (data) => decodeCampaign(JSON.stringify(data));
+    const restore = (data) => readHero(JSON.stringify(data));
     const data = restore(heroData());
     check(data.gear.cloak.name === mantle.name, 'Cloak save');
     delete data.gear.cloak;
@@ -98,7 +96,8 @@ try {
     const { gesture } = await import('/src/render/gesture.js');
     const { paintHero } = await import('/src/render/hero.js');
     const run = { ...a, classId: 'ranger', look: { cloak: mantle }, walkBlend: 1, face: 0 };
-    const canvas = document.createElement('canvas'), g = canvas.getContext('2d');
+    const canvas = document.createElement('canvas'),
+      g = canvas.getContext('2d');
     const move = g.moveTo.bind(g);
     // The cloak outline starts at its left clasp. Its local x axis must stay horizontal
     // and its centre must not inherit the torso's stride roll.
@@ -111,7 +110,12 @@ try {
     run.x += 4;
     const east = gesture(run, 1.02, 0, false, null);
     check(!east.northbound, 'Sideways cloak locked');
-    for (const [time, dy, aim] of [[1.04, -4, 0], [1.06, -4, -1.6], [1.45, -94, Math.PI], [1.49, 0, 0]]) {
+    for (const [time, dy, aim] of [
+      [1.04, -4, 0],
+      [1.06, -4, -1.6],
+      [1.45, -94, Math.PI],
+      [1.49, 0, 0],
+    ]) {
       run.y += dy;
       run.walkCycle += 0.95;
       const cast = { age: 0.12, slot: 0, aim };
@@ -120,8 +124,10 @@ try {
       check(pose.northbound && !cloth.weight && !cloth.drift, 'Turn, shot or missed frame shifted cloth');
       anchor = null;
       paintHero(g, run, time, aim, false, cast);
-      check(anchor && Math.abs(anchor.e) < 0.001 && Math.abs(anchor.b) < 0.001,
-        'Cloak inherited lateral body motion ' + [time, anchor?.e, anchor?.b]);
+      check(
+        anchor && Math.abs(anchor.e) < 0.001 && Math.abs(anchor.b) < 0.001,
+        'Cloak inherited lateral body motion ' + [time, anchor?.e, anchor?.b],
+      );
     }
     run.x += 4;
     check(!gesture(run, 1.51, 0, false, null).northbound, 'Cloak stayed locked after turning east');
@@ -200,13 +206,13 @@ try {
     check(rankOf(edge) === 1 && summary().includes('Leave combat'), 'Frozen enemy let a refund through');
     D.peek().enemies.pop();
     act('closeTalents');
-    const { GUEST_ACTIONS } = await import('/src/net/replication.js');
+    const { guestMay } = await import('/src/core/actions.js');
     const { queueAction, applyActions } = await import('/src/core/actions.js');
     const guest = addPlayer('Guest');
     guest.remote = true;
     asPlayer(guest, () => {
       const send = (type, id) => {
-        check(GUEST_ACTIONS.has(type), 'Guest action unavailable');
+        check(guestMay(type), 'Guest action unavailable');
         queueAction({ type, id, classId: 'warrior' }, guest);
         applyActions();
       };

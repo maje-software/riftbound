@@ -2,9 +2,19 @@
 import { sea, rooms } from '../world/tide.js';
 import { clearShapes, shape } from '../combat/shapes.js';
 import { asPlayer } from '../core/state.js';
-import { burst, gameSfx, toast } from '../core/events.js';
+import { announce, burst, fightSfx, gameSfx } from '../core/events.js';
 
 const near = (a, b, r) => Math.hypot(a.x - b.x, a.y - b.y) <= r;
+// What each oath asks for, in units and seconds. The picture on the floor reads the same numbers.
+export const OATH = {
+  room: 70, // whoever is this far outside the hall still counts
+  crown: 174, // spread apart: the circle in the middle to leave
+  apart: 194, // and the room between two players
+  hold: 89, // the gold circles
+  bell: 85, // the lights to touch in order
+  charge: 0.65, // how long the circles must be held
+};
+export const inHall = (a, room) => near(a, room, room.r + OATH.room);
 export function clearOath() {
   Object.assign(sea, { oath: '', clock: 0, charge: 0, marks: 0, steps: 0, need: 0 });
 }
@@ -34,16 +44,13 @@ export function sealSites() {
           : [];
   return points.map(([a, b]) => ({ x: x + a, y: y + b }));
 }
-function status(party, msg, sound) {
-  for (const o of party)
-    asPlayer(o, () => {
-      toast(msg);
-      gameSfx(sound);
-    });
+function status(msg, sound) {
+  announce(msg);
+  fightSfx(sound);
 }
 export function tickOath(b, party, dt) {
   const room = rooms[sea.stage];
-  const alive = party.filter((o) => near(o.avatar, room, room.r + 70));
+  const alive = party.filter((o) => inHall(o.avatar, room));
   if (!alive.length) return false;
   if (!sea.oath) {
     const health = b.hp / b.max;
@@ -65,10 +72,9 @@ export function tickOath(b, party, dt) {
     sea.need = Math.min(2, alive.length);
     sea.clock = next === 'scatter' ? 6 : 9;
     b.takes = 0.36;
-    b.wind = 0;
+    b.wind = b.hold = 0;
     b.clock = 1.4;
     status(
-      alive,
       {
         mooring: 'HOLD THE GOLD CIRCLES',
         bells: 'RING THE BELLS IN ORDER',
@@ -93,22 +99,24 @@ export function tickOath(b, party, dt) {
   let done = false;
   if (sea.oath === 'scatter') {
     const ok = alive.every(
-      (o) => !near(o.avatar, room, 174) && alive.every((other) => other === o || !near(o.avatar, other.avatar, 194)),
+      (o) =>
+        !near(o.avatar, room, OATH.crown) && alive.every((other) => other === o || !near(o.avatar, other.avatar, OATH.apart)),
     );
     sea.charge = ok ? sea.charge + dt : 0;
     done = sea.charge >= 0.7;
     sea.text = 'Leave the centre · spread apart';
   } else if (sea.oath === 'mooring') {
-    sea.marks = points.reduce((mask, h, i) => (alive.some((o) => near(o.avatar, h, 89)) ? mask | (1 << i) : mask), 0);
+    sea.marks = points.reduce((mask, h, i) => (alive.some((o) => near(o.avatar, h, OATH.hold)) ? mask | (1 << i) : mask), 0);
     sea.charge = sea.marks === (1 << points.length) - 1 ? sea.charge + dt : 0;
-    done = sea.charge >= 0.65;
+    done = sea.charge >= OATH.charge;
     sea.text = points.length === 1 ? 'Hold the gold circle' : 'Hold both circles together';
   } else {
     const h = points[sea.steps];
-    if (alive.some((o) => near(o.avatar, h, 85))) {
+    const by = alive.find((o) => near(o.avatar, h, OATH.bell));
+    if (by) {
       sea.steps++;
       burst(h.x, h.y, '#96ffe4', 18);
-      gameSfx('heal');
+      asPlayer(by, () => gameSfx('heal'));
     }
     done = sea.steps === points.length;
     sea.text = 'Touch the lights in order · ' + sea.steps + ' / ' + points.length;
@@ -120,7 +128,7 @@ export function tickOath(b, party, dt) {
     sea.oath = 'exposed';
     b.takes = 1.5;
     burst(b.x, b.y, '#8cfdec', 34);
-    status(alive, 'OATH BROKEN · +50% DAMAGE', 'victory');
+    status('OATH BROKEN · +50% DAMAGE', 'victory');
   } else if (sea.clock <= 0) {
     // Failure leaves a final dodge window. Every player sees the same telegraphs before impact.
     clearOath();
@@ -138,10 +146,12 @@ export function tickOath(b, party, dt) {
         damage: 32,
         share: 0.13,
         tide: 'rift',
+        warns: true,
+        school: 'abyss',
         color: '#ff6479',
         label: 'RIPTIDE',
       });
-    status(alive, sea.text.toUpperCase(), 'horn');
+    status(sea.text.toUpperCase(), 'horn');
   }
   return true;
 }

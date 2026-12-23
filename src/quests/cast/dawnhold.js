@@ -6,9 +6,7 @@ export const DAWNHOLD = [
     id: 'edda',
     name: 'Queen Edda Voss',
     title: 'Queen of Valedorn',
-    x: -20,
-    y: -352,
-    job: 'commander',
+    job: 'commander', // on the throne of the palace (world/palaces.js)
     voice: 'woman-low',
     look: {
       ...gold,
@@ -17,9 +15,11 @@ export const DAWNHOLD = [
       style: 'braids',
       face: 'scar',
       plate: true,
-      hat:'crown',
+      hat: 'crown',
       hatColor: '#d9a441',
       eyes: '#4d6f8a',
+      royal: 'sun',
+      tool: 'shield',
     },
     after: {
       dawn5: [
@@ -54,7 +54,7 @@ export const DAWNHOLD = [
     job: 'stores',
     vendor: 'stores',
     voice: 'man-old',
-    look: { coat: '#8a6a3a', trim: '#e8d9b4', hair: '#cfc8bb', beard: '#d8d2c6', style: 'bald', longBeard: true },
+    look: { coat: '#8a6a3a', trim: '#e8d9b4', hair: '#cfc8bb', beard: '#d8d2c6', style: 'bald', longBeard: true, tool: 'shield' },
     lines: [
       ['Need boots? Everybody asks me for swords, and then they walk to the front with holes in their shoes.'],
       ['I count everything on these shelves twice a day. If something goes missing, I’ll know about it.'],
@@ -68,7 +68,7 @@ export const DAWNHOLD = [
     y: -296,
     faith: 'ember',
     voice: 'woman',
-    look: { coat: '#c25a2c', trim: '#fff0c0', hair: '#c0562a', style: 'long', aura: '#ff9a3c', hat: 'flower' },
+    look: { coat: '#c25a2c', trim: '#fff0c0', hair: '#c0562a', style: 'long', aura: '#ff9a3c', hat: 'flower', tool: 'bell' },
     after: {
       dawn5: [['We still sing, but we sing with the fires low now. It sounds better, to be honest. You can hear everybody.']],
     },
@@ -87,7 +87,7 @@ export const DAWNHOLD = [
     y: -48,
     vendor: 'books',
     voice: 'man-old',
-    look: { coat: '#4a4e6b', trim: '#d8c48a', hair: '#e4e0d4', face: 'glasses', style: 'wild', beard: '#e4e0d4' },
+    look: { coat: '#4a4e6b', trim: '#d8c48a', hair: '#e4e0d4', face: 'glasses', style: 'wild', beard: '#e4e0d4', tool: 'scroll' },
     after: {
       dawn7: [
         [
@@ -112,7 +112,7 @@ export const DAWNHOLD = [
     y: -50,
     vendor: 'smith',
     voice: 'woman-low',
-    look: { coat: '#5c3a2a', trim: '#e0913c', hair: '#2a1c18', skin: '#9a6a48', style: 'bun' },
+    look: { coat: '#5c3a2a', trim: '#e0913c', hair: '#2a1c18', skin: '#9a6a48', style: 'bun', tool: 'hammer' },
     lines: [
       ['If something’s broken, leave it on the bench. If you want something new, the prices are on the board. I don’t haggle.'],
       [
@@ -128,7 +128,15 @@ export const DAWNHOLD = [
     y: -50,
     vendor: 'stable',
     voice: 'man',
-    look: { coat: '#6a5230', trim: '#c9a24e', hair: '#6a3a1c', hat: 'wide', hatColor: '#5a4426', beard: '#6a3a1c' },
+    look: {
+      coat: '#6a5230',
+      trim: '#c9a24e',
+      hair: '#6a3a1c',
+      hat: 'wide',
+      hatColor: '#5a4426',
+      beard: '#6a3a1c',
+      tool: 'satchel',
+    },
     lines: [
       ['That’s Biscuit. He’ll eat your sleeve if you stand there.'],
       ['Don’t try to ride into a fight. A horse will throw you off as soon as something hits it, and you can’t really blame it.'],
@@ -141,7 +149,7 @@ export const DAWNHOLD = [
     x: 640,
     y: 282,
     voice: 'man-high',
-    look: { coat: '#2f4a3e', trim: '#f2c84e', hair: '#1f1a18', face: 'glasses', hat: 'cap' },
+    look: { coat: '#2f4a3e', trim: '#f2c84e', hair: '#1f1a18', face: 'glasses', hat: 'cap', tool: 'scroll' },
     lines: [['The only path into the Shadow Wastes leads south through the Nightgate. Listen for the three stones.']],
   },
   {
@@ -170,7 +178,7 @@ export const DAWNHOLD = [
     y: 296,
     vendor: 'alchemist',
     voice: 'man-high',
-    look: { coat: '#4d6a3a', trim: '#b6ff7a', hair: '#8ad06a', style: 'wild', face: 'glasses', aura: '#9aff8a' },
+    look: { coat: '#4d6a3a', trim: '#b6ff7a', hair: '#8ad06a', style: 'wild', face: 'glasses', aura: '#9aff8a', tool: 'potion' },
     lines: [['Drink it all in one go, and then put the bottle down. They do burst sometimes. It’s rare! It’s fairly rare.']],
   },
   {
@@ -237,7 +245,7 @@ export const DAWNHOLD = [
     y: 60,
     small: true,
     voice: 'child',
-    look: { coat: '#c8862c', trim: '#fff', hair: '#a5561c', hat: 'cap', hatColor: '#8f3420' },
+    look: { coat: '#c8862c', trim: '#fff', hair: '#a5561c', hat: 'cap', hatColor: '#8f3420', tool: 'scroll' },
     lines: [
       ['I’m the fastest messenger in the whole city! Only Biscuit’s faster, and he’s a horse, so that doesn’t count.'],
       ['The statue in the square moves at night. I stayed up and watched it! Nobody believes me.'],
@@ -303,7 +311,7 @@ export const DAWNHOLD = [
     x: 410,
     y: 361,
     voice: 'woman-old',
-    look: { coat: '#a8564a', trim: '#fff0d8', hair: '#efe9de', style: 'bun' },
+    look: { coat: '#a8564a', trim: '#fff0d8', hair: '#efe9de', style: 'bun', tool: 'bread' },
     lines: [['Meat pies, love, fresh this morning. It’s beef. I don’t know why everyone keeps asking.']],
   },
   {

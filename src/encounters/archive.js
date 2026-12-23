@@ -1,7 +1,7 @@
 // Orryx, the last witness. The host writes each chapter. Each peer reads its own feet against the same score.
 import { player, slots, asPlayer } from '../core/state.js';
 import { forEachHittable } from '../core/party.js';
-import { bossSay, gameSfx, burst, shakeAtLeast, toast, uiChanged } from '../core/events.js';
+import { announce, bossSay, burst, fightSfx, gameSfx, quake, toast, uiChanged } from '../core/events.js';
 import { advanceMark, alreadyHit, hitOnce, spawnHazard } from '../combat/hazards.js';
 import { enemies } from '../world/map.js';
 import {
@@ -13,15 +13,16 @@ import {
   inArchive,
   archiveHall as room,
 } from '../world/archive.js';
-import { jumpHeight } from '../world/air.js';
+import { leaps } from '../world/air.js';
 import { airborne } from '../player/flight.js';
 import { dismount } from '../player/mounts.js';
 import { hurtPlayer } from '../player/damage.js';
-import { progress, gainXp } from '../player/progress.js';
-import { dropPattern } from '../items/gear.js';
+import { killXp, progress } from '../player/progress.js';
+import { bossFell, dropPattern } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
-import { dungeonTeleport } from './dungeon.js';
+import { teleportTo } from '../player/teleport.js';
 import { encounterActive, fightBusyToast } from './rules.js';
+import { fitted } from './mythic.js';
 import { watchPlayers, ahead } from './predict.js';
 
 const { cos, sin, PI, hypot, min, max, abs } = Math;
@@ -33,6 +34,8 @@ const each = (fn) => {
   for (const s of present()) asPlayer(s, fn);
 };
 const boss = () => enemies.find((e) => owns(e) && e.hp > 0);
+export const TURN = 1.35, // seconds: a page turns between two chapters
+  FALL = 3.2; // and Orryx falls at the end of the third
 const initial = () => ({
   mode: 'empty',
   seals: 0,
@@ -54,8 +57,12 @@ const altar = archivePoint(0, 20);
 const down = archivePoint(0, 1450);
 const stage = () => a.mode === 'fight' || a.mode === 'turn';
 // Orryx's recorded lines (assets/voice/orryx-*.mp3), for everybody in the hall, alive or not.
-let standing = 0; // fighters alive a tick ago
-const say = (clip, text) => each(() => bossSay('ORRYX', text, 'orryx-' + clip));
+const say = (clip, text) => bossSay('ORRYX', text, 'orryx-' + clip);
+function fallen() {
+  if (!stage()) return;
+  if (participants().length) say('kind', 'You were brave. Braver than you know. Come. The hard part is over.');
+  else say('farewell', 'Rest now. I will take it from here.');
+}
 function reset() {
   Object.assign(a, initial());
   for (let i = enemies.length - 1; i >= 0; i--) if (owns(enemies[i])) enemies.splice(i, 1);
@@ -73,9 +80,7 @@ function hint() {
   return '';
 }
 function travel(p) {
-  dismount();
-  Object.assign(player, { alt: 0, flying: false, holdFly: 0, jumpT: 0, flipAt: 0, landT: 0 });
-  dungeonTeleport(p.x, p.y);
+  teleportTo(p.x, p.y);
   gameSfx('archiveDoor');
 }
 function start() {
@@ -109,52 +114,40 @@ function start() {
         : i
           ? 'Read the west volume'
           : 'Read the east volume';
-    gameSfx(i ? 'bell2' : 'bell0');
+    fightSfx(i ? 'bell2' : 'bell0');
     burst(player.x, player.y, '#94f8ce', 18);
-    each(() => toast(i ? 'THE LAST HOUR · SHELTER BEHIND A PILLAR WHEN THE EYE OPENS' : 'THE FIRST HOUR · JUMP THE AMBER RINGS'));
+    announce(i ? 'THE LAST HOUR · SHELTER BEHIND A PILLAR WHEN THE EYE OPENS' : 'THE FIRST HOUR · JUMP THE AMBER RINGS');
     return;
   }
   if (a.seals !== 3) return toast('OPEN THE TWO VOLUMES FIRST');
   const team = participants();
-  a.mode = 'fight';
-  a.phase = 1;
-  a.elapsed = 0;
-  a.partySize = team.length;
+  Object.assign(a, { mode: 'fight', phase: 1, elapsed: 0, partySize: team.length });
+  Object.assign(a, fitted(team, ORRYX));
   for (const s of team)
     asPlayer(s, () => {
       dismount();
       if (distance(room) > 560 || player.y > room.y + 430)
         travel(archivePoint((team.indexOf(s) - (team.length - 1) / 2) * 85, 325));
     });
-  awaken(team);
+  awaken();
 }
-function awaken(team) {
-  const level = max(55, ...team.map((s) => s.avatar.level));
-  // At the pull account for time a warrior spends running back from shelter and a healer's lower damage.
-  // Freeze the average for all three chapters. Downing a party member must never soften the armour.
-  if (a.phase === 1) {
-    const scale = { warrior: 0.6, hemomancer: 0.26 };
-    a.resistance = team.reduce((sum, s) => sum + (scale[s.avatar.classId] ?? 0.84), 0) / team.length;
-    a.level = level;
-  }
-  const hp = Math.round((29200 + min(30, a.level - 55) * 474) * (1 + 0.78 * (a.partySize - 1)));
-  const armour = 1 / (1 + Math.sqrt(min(69, a.level - 10)) * a.resistance);
+const ORRYX = { health: 29200, perLevel: 474, perFriend: 0.78, power: { front: 0.6, strike: 0.84, heal: 0.26 } };
+function awaken() {
   const e = {
     kind: 'orryx',
     name: title,
     x: room.x,
     y: room.y - 112,
     r: 62,
-    hp,
-    max: hp,
+    hp: a.hp,
+    max: a.hp,
     boss: true,
     dungeonBoss: true,
     ai: { state: 'combat' },
     face: PI / 2,
     hit: 0,
     slow: 0,
-    armour,
-    takes: armour,
+    takes: a.armour,
     anim: 0,
     phase: a.phase,
     cast: '',
@@ -166,13 +159,13 @@ function awaken(team) {
   a.cycle = 0;
   if (a.phase === 1) {
     tell(e, 'wake', 'The book opens · Jump amber, dodge crimson', 2.8, 0.35);
-    gameSfx('archiveDoor');
+    fightSfx('archiveDoor');
     say('greet', 'Do not be afraid. I am not here to hurt you. I am only here... to walk with you.');
   } else {
     // An unobstructed centre and four pillars. The boundary of each shadow uses the same two tangents as the art.
     tell(e, 'eye', 'The eye opens · Hide behind a pillar', 5.65, 1);
     mark('eye', e, 5.65, 215, { life: 0.75 });
-    each(() => toast('CHAPTER ' + (a.phase === 2 ? 'II' : 'III') + ' · BREAK LINE OF SIGHT'));
+    announce('CHAPTER ' + (a.phase === 2 ? 'II' : 'III') + ' · BREAK LINE OF SIGHT');
     if (a.phase === 2) say('stern', 'No. No bargains. No games. I have heard them all, and I have never lost.');
     else say('angry', 'You cannot cheat me! Every door you run through... leads to me!');
   }
@@ -183,38 +176,31 @@ function kill(e) {
   a.deathX = e.x;
   a.deathY = e.y;
   a.mode = a.phase < 3 ? 'turn' : 'fall';
-  a.clock = a.phase < 3 ? 1.35 : 3.2;
+  a.clock = a.phase < 3 ? TURN : FALL;
   a.text = a.phase < 3 ? 'The page turns · Find a pillar' : 'The final name is restored';
-  each(() => {
-    gameSfx('archiveBreak');
-    shakeAtLeast(8);
-  });
+  fightSfx('archiveBreak');
+  quake(8);
   if (a.phase < 3) return;
-  for (const s of present())
-    asPlayer(s, () => {
-      const p = progress();
-      grantCurrency('coin', 160);
-      if (!p.bosses.includes('orryx')) {
-        p.bosses.push('orryx');
-        (p.titles ??= []).push('Keeper of the Last Hour');
-        dropPattern(e,
-          {
-            equipSlot: 'trinket',
-            name: 'The Thirteenth Hour',
-            icon: '✧',
-            stats: { vitality: 45, haste: 12, crit: 8, damage: 10, reduction: 5 },
-            effect: 'hourglass',
-            lore: 'Every thirteenth hit restores 1.3 seconds of signature cooldown and shields 10% of maximum health for 3 seconds. Once every 13 seconds.',
-          },
-          'Legendary',
-        );
-        gainXp(960);
-        toast('LEGENDARY · THE THIRTEENTH HOUR');
-      } else toast('THE LAST WITNESS FALLS · +160 GOLD');
-      uiChanged('bag');
-      uiChanged('frontRefresh');
-    });
+  each(() => {
+    const gold = grantCurrency('coin', 160);
+    if (bossFell('orryx')) {
+      (progress().titles ??= []).push('Keeper of the Last Hour');
+      dropPattern(e, relic, 'Legendary');
+      killXp(e, 960, 0.8);
+      toast('LEGENDARY · THE THIRTEENTH HOUR');
+    } else toast(`THE LAST WITNESS FALLS · +${gold} GOLD`);
+    uiChanged('bag');
+    uiChanged('frontRefresh');
+  });
 }
+const relic = {
+  equipSlot: 'trinket',
+  name: 'The Thirteenth Hour',
+  icon: '✧',
+  stats: { vitality: 45, haste: 12, crit: 8, damage: 10, reduction: 5 },
+  effect: 'hourglass',
+  lore: 'Every thirteenth hit restores 1.3 seconds of signature cooldown and shields 10% of maximum health for 3 seconds. Once every 13 seconds.',
+};
 function mark(type, p, wait, damage, extra = {}) {
   a.marks.push(spawnHazard({ type, x: p.x, y: p.y, wait, damage, life: 0.35, r: 0, age: 0, ...extra }));
 }
@@ -222,7 +208,7 @@ function tell(e, cast, text, duration, recover) {
   a.cast = cast;
   a.text = text;
   Object.assign(e, { cast, wind: duration, pace: duration, recover, clock: duration + recover });
-  if (cast !== 'wake') each(() => gameSfx(cast === 'eye' ? 'archiveEye' : cast === 'rewrite' ? 'timeStops' : 'warning'));
+  if (cast !== 'wake') fightSfx(cast === 'eye' ? 'archiveEye' : cast === 'rewrite' ? 'timeStops' : 'warning');
 }
 
 export function sheltered(h, p) {
@@ -234,14 +220,19 @@ export function sheltered(h, p) {
     const u = room.x + x - h.x,
       v = room.y + y - h.y,
       t = (u * dx + v * dy) / d2;
-    return t > 0 && t < 1 && (u - dx * t) ** 2 + (v - dy * t) ** 2 < 62 ** 2;
+    return t > 0 && t < 1 && (u - dx * t) ** 2 + (v - dy * t) ** 2 < room.pillarR ** 2;
   });
 }
 // The joints on the actual paving run through the room's origin.
 export const tilePitch = 120, tileHeight = 80;
 export const tileDelay = (h, col) => h.wait + (10 + h.dir * col) * 0.102;
 export const strokeAngle = (h, t) => h.angle + h.spin * max(0, t);
-export function strikes(h, p, t) {
+export const HUB = 68; // no minute hand reaches closer to its centre
+export const FAN = { inner: 86, edge: 0.56 }; // the blade choir: free within `inner`, a blade spans asin(edge) to each side
+export const TOLL = 24; // half as wide as a ring
+// Does it hit this player t seconds after it began to strike? before: the same a step earlier. A guest's slow frame can carry a
+// ring right over somebody: they stood in between.
+export function strikes(h, p, t, before = t) {
   const x = p.x - h.x,
     y = p.y - h.y,
     r = hypot(x, y),
@@ -258,22 +249,22 @@ export function strikes(h, p, t) {
     case 'ward':
       return r > h.r;
     case 'wave':
-      return abs(r - t * h.speed) < 24 && jumpHeight(p) < 19;
+      return r > before * h.speed - TOLL && r < t * h.speed + TOLL && !leaps(p);
     case 'blades':
-      return r > 86 && abs(sin((angle - h.angle) * h.count * 0.5)) < 0.56;
+      return r > FAN.inner && abs(sin((angle - h.angle) * h.count * 0.5)) < FAN.edge;
     case 'stroke':
       return abs(x * sin(h.angle) - y * cos(h.angle)) < h.r;
     case 'hands': {
       const theta = angle - strokeAngle(h, t);
-      return r > 68 && min(abs(sin(theta) * r), abs(cos(theta) * r)) < h.r;
+      return r > HUB && min(abs(sin(theta) * r), abs(cos(theta) * r)) < h.r;
     }
     case 'margin':
       return abs(h.vertical ? x : y) > h.r;
     case 'tiles': {
       const col = Math.floor(x / tilePitch),
         row = Math.floor(y / tileHeight);
-      const dt = h.age - tileDelay(h, col);
-      return dt >= 0 && dt < 0.34 && (col + row + h.parity) % 2 === 0 && jumpHeight(p) < 19;
+      const since = h.age - tileDelay(h, col);
+      return since >= 0 && since < 0.34 + t - before && (col + row + h.parity) % 2 === 0 && !leaps(p);
     }
   }
   return false;
@@ -291,26 +282,29 @@ const labels = {
   tiles: 'THE FLOOR TURNS',
   margin: 'REDACTED',
 };
-function hazards(step, guest = false) {
+const SOUND = { wave: 'bell1', eye: 'archiveBreak', tiles: 'iceSlide' };
+function hazards(step) {
   for (let i = a.marks.length - 1; i >= 0; i--) {
     const h = a.marks[i];
-    const dt = advanceMark(h, step, guest);
+    const dt = advanceMark(h, step);
     const t = h.age - h.wait;
+    if (t < 0) continue;
+    const lands = t < dt;
     if (t > h.life) {
       a.marks.splice(i, 1);
-      continue;
+      // Unless its whole life went by in this one step (a guest's slow frame): then it strikes now.
+      if (!lands) continue;
     }
-    if (t < 0) continue;
-    if (t < dt && inArchive(player)) {
-      gameSfx(h.type === 'wave' ? 'bell1' : h.type === 'eye' ? 'archiveBreak' : h.type === 'tiles' ? 'iceSlide' : 'slam');
-      if (['eye', 'impact', 'erase'].includes(h.type)) shakeAtLeast(7);
+    if (lands) {
+      fightSfx(SOUND[h.type] || 'slam');
+      if (['eye', 'impact', 'erase'].includes(h.type)) quake(7);
     }
     forEachHittable(() => {
       if (!inArchive(player) || alreadyHit(h)) return;
       const judgement = ['eye', 'ward', 'erase'].includes(h.type);
       // A successful cover check is final, even while the flare fades out.
       if (judgement) hitOnce(h);
-      if (!strikes(h, player, t) || (!judgement && player.inv > 0)) return;
+      if (!strikes(h, player, min(t, h.life), max(0, t - dt)) || (!judgement && player.inv > 0)) return;
       hitOnce(h);
       hurtPlayer(Math.ceil((player.max * h.damage) / 100), 0.43, 5, labels[h.type]);
     });
@@ -417,7 +411,6 @@ function plan(e, party) {
   }
 }
 function act(e, dt) {
-  e.hit = max(0, e.hit - dt);
   e.anim += dt;
   e.clock -= dt;
   e.wind = max(0, e.wind - dt);
@@ -437,27 +430,20 @@ function act(e, dt) {
 }
 function update(dt) {
   if (a.mode === 'empty') return;
-  const party = participants();
-  // A fighter died in the hall: the last one, or one of several.
-  if (stage() && party.length < standing && present().some((s) => s.sim.dead)) {
-    if (party.length) say('kind', 'You were brave. Braver than you know. Come. The hard part is over.');
-    else say('farewell', 'Rest now. I will take it from here.');
-  }
-  standing = party.length;
-  if (!party.length) return reset();
+  if (!participants().length) return reset();
   if (stage()) {
     a.elapsed += dt;
     watchPlayers(dt);
     if (a.mode === 'turn' && (a.clock -= dt) <= 0) {
       a.mode = 'fight';
       a.phase++;
-      awaken(party);
+      awaken();
     }
   } else if (a.mode === 'fall' && (a.clock -= dt) <= 0) {
     a.mode = 'cleared';
     a.phase = 4;
     a.text = 'The names are free · Leave by the central book or south gate';
-    each(() => gameSfx('victory'));
+    fightSfx('victory');
   }
   hazards(dt);
 }
@@ -465,7 +451,10 @@ export const archiveFight = {
   id: 'archive',
   state: a,
   busy: () => a.mode !== 'empty',
+  joins: (s) => inArchive(s.avatar),
+  loud: stage,
   owns,
+  fallen,
   reset,
   kill,
   updateMob: act,
@@ -474,7 +463,7 @@ export const archiveFight = {
   start,
   hazards: () => [['Ink', a.marks]],
   syncSkip: ['marks'],
-  guestTick: (dt) => hazards(dt, true),
+  guestTick: hazards,
   everywhere: true,
   bar() {
     if (!inArchive(player) || !stage()) return null;

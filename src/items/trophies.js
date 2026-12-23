@@ -10,9 +10,8 @@ import { pleases } from '../player/faith.js';
 import { progress } from '../player/progress.js';
 import { didDeed, killCounts } from '../quests/journey.js';
 
-function dropRelic(e, rarity, name) {
+function randomRelic(e, rarity) {
   const it = addRelic(equipmentBases[Math.floor(simRng() * equipmentBases.length)], rarity, e);
-  if (name) it.name = name;
   toast(`${rarity.toUpperCase()} · ${it.name.toUpperCase()}`);
 }
 // Runs for everybody who took part.
@@ -38,12 +37,12 @@ export function eliteDrops(e, data) {
     didDeed('rare');
     pleases('rare');
     grantCurrency('trophy', data.level >= 50 ? 3 : data.level >= 20 ? 2 : 1);
-    dropRelic(e, simRng() < 0.06 ? 'Epic' : 'Rare');
+    randomRelic(e, simRng() < 0.06 ? 'Epic' : 'Rare');
   } else if (e.side) {
     grantCurrency('trophy', data.level >= 45 ? 3 : 1);
-    if (simRng() < (data.level >= 45 ? 0.15 : 0.04)) dropRelic(e, 'Rare');
+    if (simRng() < (data.level >= 45 ? 0.15 : 0.04)) randomRelic(e, 'Rare');
   } else if (grave) {
     grantCurrency('graveDust', data.xp >= 20 ? 2 : 1);
-    if (simRng() < 0.006) dropRelic(e, 'Epic');
+    if (simRng() < 0.006) randomRelic(e, 'Epic');
   }
 }

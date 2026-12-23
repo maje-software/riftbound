@@ -1,11 +1,11 @@
 // Orun's charge, breakable shield and lightning. The underlying ground paint uses combat dimensions.
 import { state } from '../core/state.js';
-import { ctx as g } from '../render/canvas.js';
-import { view, circle, sat, tau } from '../render/battlePaint.js';
+import { ctx as g, inView } from '../render/canvas.js';
+import { circle, sat, tau } from '../render/battlePaint.js';
 import { countdown, ease } from '../render/choreography.js';
 import { plaque, shade, glow } from '../render/landscape.js';
 import { armour } from '../render/stormwright.js';
-import { titan } from './titan.js';
+import { BROKEN, COLLAPSE, RECOVERY, titan, titanBody } from './titan.js';
 
 const { PI, cos, sin, max, min, abs } = Math,
   sides = [-1, 1],
@@ -79,11 +79,13 @@ function hail(t, r, hue) {
   }
 }
 export function drawTitanGround() {
-  if (titan.mode === 'idle' || titan.mode === 'gone' || !view(titan.x, titan.y, 660)) return;
+  // Under his feet while he lives: he is drawn between two ticks, titan.x and titan.y are the last one.
+  const at = (titan.mode !== 'slain' && titanBody()) || titan;
+  if (titan.mode === 'idle' || titan.mode === 'gone' || !inView(at.x, at.y, 660)) return;
   g.save();
-  g.translate(titan.x, titan.y - (titan.z || 0));
+  g.translate(at.x, at.y - (at.z || 0));
   if (titan.mode === 'slain') {
-    const k = sat(1 - titan.clock / 2.5);
+    const k = sat(1 - titan.clock / COLLAPSE);
     glow(0, 0, 288, cyan, (1 - k) * 0.86);
     shatter(0, 0, 216, k, cyan);
     if (k < 0.5) {
@@ -171,7 +173,7 @@ function seal(h, age, k) {
 }
 export function drawTitanHazards() {
   for (const h of titan.marks) {
-    if (!view(h.x, h.y, h.len || 750)) continue;
+    if (!inView(h.x, h.y, h.len || 750)) continue;
     const age = h.age - h.wait,
       k = sat(h.age / h.wait);
     g.save();
@@ -394,7 +396,7 @@ function upperVfx(e) {
 }
 export function drawTitan(e) {
   // The server sets idle on release. Finish the previous motion against its live marks.
-  const release = e.recover > 0 ? ease(countdown(e, 'recover') / 0.44) : 0;
+  const release = e.recover > 0 ? ease(countdown(e, 'recover') / RECOVERY) : 0;
   const recoil = release > 0 && e.cast === 'idle' && titan.marks.findLast((h) => h.age >= h.wait);
   const t = state.time,
     kind = recoil ? recoil.type : e.cast || 'idle',
@@ -405,7 +407,7 @@ export function drawTitan(e) {
   const winding = e.wind > 0 ? ease((1 - tWind / pace) / 0.83) : ease((release - 0.21) / 0.79);
   const charge = ['storm', 'pulse', 'cleave', 'fist'].includes(kind) ? winding : 0;
   const open = max(0, e.open || 0),
-    broken = ease((4 - open) / 0.19) * ease(open / 0.46);
+    broken = ease((BROKEN - open) / 0.19) * ease(open / 0.46);
   const rise = kind === 'rise' ? ease((1 - tWind / pace) * 1.22) : 1;
   const look = cos(e.face ?? PI * 0.5),
     gait = e.moving ? sin(e.stride || 0) : 0;
@@ -448,8 +450,8 @@ export function drawTitan(e) {
   for (const side of sides) glow(side * 12, 2, 22, hue, 0.49 + charge * 0.47);
   g.restore();
   if (open > 0) {
-    shatter(0, 0, 126, (4 - open) / 0.71, ember);
-    arc(0, 0, 33, 3.5, ember, -PI * 0.5, (tau * open) / 4 - PI * 0.5);
+    shatter(0, 0, 126, (BROKEN - open) / 0.71, ember);
+    arc(0, 0, 33, 3.5, ember, -PI * 0.5, (tau * open) / BROKEN - PI * 0.5);
   }
   if (e.hit > 0) glow(0, 0, 94, flash, min(1, e.hit * 5));
   g.restore();

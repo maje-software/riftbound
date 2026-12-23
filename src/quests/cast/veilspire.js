@@ -5,11 +5,19 @@ export const VEILSPIRE = [
     id: 'ysolde',
     name: 'Princess Ysolde',
     title: 'Sovereign of Caelune',
-    x: -20,
-    y: -352,
-    job: 'commander',
+    job: 'commander', // on the throne of the palace (world/palaces.js)
     voice: 'woman',
-    look: { ...night, skin: '#cdb6c8', hair: '#f0ecff', style: 'long', hat: 'crown', eyes: '#8a6ae0', aura: '#a695ff' },
+    look: {
+      ...night,
+      skin: '#cdb6c8',
+      hair: '#f0ecff',
+      style: 'long',
+      hat: 'crown',
+      eyes: '#8a6ae0',
+      aura: '#62e1eb',
+      royal: 'moon',
+      tool: 'bell',
+    },
     after: {
       veil4: [
         ['There’s a letter on the table that I haven’t opened. I know who it isn’t from, and I still can’t throw it away.'],
@@ -53,7 +61,15 @@ export const VEILSPIRE = [
     y: -296,
     faith: 'mother',
     voice: 'woman-old',
-    look: { coat: '#dcd4ea', trim: '#8a7ad0', hair: '#ffffff', hat: 'hood', hatColor: '#efeaf8', aura: '#d8d0ff' },
+    look: {
+      coat: '#dcd4ea',
+      trim: '#8a7ad0',
+      hair: '#ffffff',
+      hat: 'hood',
+      hatColor: '#efeaf8',
+      aura: '#d8d0ff',
+      tool: 'beacon',
+    },
     after: { veil5: [['Keep your voice down, dear, they’re still eating. I’ve had to borrow chairs from all over the city.']] },
     lines: [
       [

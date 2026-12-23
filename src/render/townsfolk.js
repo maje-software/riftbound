@@ -5,7 +5,7 @@ import { pool } from './sunlight.js';
 import { sunlight } from '../world/day.js';
 import { terrainSmooth } from '../core/math.js';
 import { state, slots } from '../core/state.js';
-import { frontSettings } from '../ui/frontierPanel.js';
+import { frontSettings } from '../save/settings.js';
 
 const ink = '#231925',
   gold = '#e4ae50',

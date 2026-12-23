@@ -2,8 +2,9 @@
 import { burst, gameSfx, toast } from '../core/events.js';
 import { worldSeed } from '../core/seed.js';
 import { curSlot, player, state } from '../core/state.js';
+import { receiveHealing } from '../player/healing.js';
 import { createRng, deriveSeed } from '../rng.js';
-import { arena } from '../world/map.js';
+import { arena, inRing } from '../world/map.js';
 
 export const blessings = {
   wrath: { name: 'War cry', text: '+16% damage', limit: 6, icon: 0 },
@@ -17,18 +18,14 @@ export const blessings = {
   sacrifice: { name: 'Glass edge', text: '+30% damage, take 10% more', icon: 16 },
   moon: { name: 'Moonwell', text: 'Fill Ember and heal 20% now', icon: 12 },
 };
-function heal(fraction) {
-  player.hp = Math.min(player.max, player.hp + Math.ceil(player.max * fraction));
-}
-function inRing() {
-  return arena.state !== 'idle' && Math.hypot(player.x - arena.x, player.y - arena.y) <= arena.r + 50;
-}
+const heal = (fraction) => receiveHealing(Math.ceil(player.max * fraction));
+const fighting = () => arena.state !== 'idle' && inRing(player);
 export function trial() {
   const data = curSlot?.sim.trial;
-  return data && data.run === arena.run && inRing() ? data : null;
+  return data && data.run === arena.run && fighting() ? data : null;
 }
 export function awardChoice() {
-  if (!inRing() || state.dead) return;
+  if (!fighting() || state.dead) return;
   const ranks = trial()?.ranks || {};
   if (ranks.seed) heal(0.12 * ranks.seed);
   // Drawing a reward must not advance the combat or loot random stream.
@@ -64,7 +61,7 @@ export function trialStrike(target, amount) {
     (target.hp < target.max * 0.4 ? 0.4 * (r.finish || 0) : 0) +
     (player.hp < player.max * 0.5 ? 0.35 * (r.fury || 0) : 0);
   const total = amount * multiplier;
-  if (r.drain) player.hp = Math.min(player.max, player.hp + 0.04 * r.drain * Math.max(0, Math.min(total, target.hp)));
+  if (r.drain) receiveHealing(0.04 * r.drain * Math.max(0, Math.min(total, target.hp)));
   return total;
 }
 export function trialDefense(amount) {

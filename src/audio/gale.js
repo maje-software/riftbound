@@ -4,7 +4,7 @@
 const LEVEL = 0.17;
 let wind = null;
 // A low roar, a howl above it and a thin whistle: each a filter on the same noise, with a level of its own.
-export function windVoice(ac, buffer, to) {
+function windVoice(ac, buffer, to) {
   const source = ac.createBufferSource(),
     out = ac.createGain();
   source.buffer = buffer;

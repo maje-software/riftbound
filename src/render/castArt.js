@@ -1,6 +1,6 @@
 // Visual-only timing curves and class silhouettes for attacks, impacts and ultimates.
 import { moonKnife } from './shadowArts.js';
-import { ultimates } from '../player/ultimates.js';
+import { shots } from '../items/loadout.js';
 const tau = Math.PI * 2;
 const ice = '#edffff';
 const clamp = (v) => Math.max(0, Math.min(1, v));
@@ -31,12 +31,13 @@ function filament(g, colour, width, x, y, u, v, h, k) {
   g.quadraticCurveTo(u, v, h, k);
   g.stroke();
 }
-// Release time matches player/abilities/ranger.js. The grip and string are
+// The string is let go in the moment the arrow leaves. The grip and string are
 // computed once for the bow, free hand, nock and both bending limbs.
+export const LOOSE = shots.bow.wind;
 export function bowFrame(age) {
-  const fired = age >= 0.12,
-    elapsed = age - 0.12;
-  const pull = age < 0 ? 0 : fired ? Math.exp(-elapsed * 33) * Math.cos(elapsed * 80) : ease(clamp(age / 0.12));
+  const fired = age >= LOOSE,
+    elapsed = age - LOOSE;
+  const pull = age < 0 ? 0 : fired ? Math.exp(-elapsed * 33) * Math.cos(elapsed * 80) : ease(clamp(age / LOOSE));
   const recoil = fired ? Math.sin(elapsed * 44) * Math.exp(-elapsed * 16) : 0;
   const grip = 24 + pull * 3.6 - recoil * 3.8;
   const draw = fired ? ease(clamp((elapsed - 0.026) / 0.144)) : 0;
@@ -227,20 +228,10 @@ export function fallingStone(g, x, y, k, r) {
   }
   g.restore();
 }
-// One silhouette per field. These are short, sparse bursts, keeping hostile
-// warning circles visible under the effects of a full party.
-export function ultimateMark(g, f, u, rad) {
-  const key = f.color;
-  const spikes = key === ultimates.warrior[3],
-    wings = key === ultimates.ranger[3],
-    icy = key === ultimates.mage[3];
-  const fangs = key === ultimates.necromancer[3],
-    shade = key === ultimates.shadowstalker[3],
-    blood = key === ultimates.hemomancer[3];
-  if (!(spikes || wings || icy || fangs || shade || blood)) return false;
-  g.save();
-  g.globalAlpha *= 0.83;
-  if (spikes) {
+// The sign of each class's ultimate: g around (0, 0), u: how far it has got (0 to 1), rad: the field's radius now.
+// These are short, sparse bursts, keeping hostile warning circles visible under the effects of a full party.
+export const ultimateMarks = {
+  warrior(g, u, rad, colour) {
     for (let i = 0; i < 12; i++) {
       g.rotate(tau / 12);
       g.beginPath();
@@ -255,9 +246,10 @@ export function ultimateMark(g, f, u, rad) {
       g.strokeStyle = '#ffcd72';
       g.lineWidth = 2.5;
       g.stroke();
-      fleck(g, rad * 0.68, -17 * Math.sin(u * Math.PI), 10, key, 0.65 * i);
+      fleck(g, rad * 0.68, -17 * Math.sin(u * Math.PI), 10, colour, 0.65 * i);
     }
-  } else if (wings) {
+  },
+  ranger(g, u, rad) {
     for (let j = 0; j < 8; j++) {
       const x = (j % 2 ? -1 : 1) * (25 + Math.floor(j * 0.5) * 0.2 * rad),
         y = -135 * (1 - u) + j * 9;
@@ -265,7 +257,8 @@ export function ultimateMark(g, f, u, rad) {
       filament(g, '#d9ff9c', 1.9, x + spread, y - 46, x + spread * 0.5, y - 22, x, y);
       fleck(g, x, y, 10, ice, 1.57 + Math.atan2(spread, 50));
     }
-  } else if (icy) {
+  },
+  mage(g, u, rad) {
     for (let j = 0; j < 3; j++) {
       g.rotate(tau / 3 + u * 0.3);
       g.strokeStyle = '#a8fcff';
@@ -276,7 +269,8 @@ export function ultimateMark(g, f, u, rad) {
       const a = u * 9;
       glimmer(g, Math.cos(a) * rad * 0.69, Math.sin(a) * rad * 0.22, 14, ice);
     }
-  } else if (shade) {
+  },
+  shadowstalker(g, u, rad, colour) {
     for (let j = 0; j < 6; j++) {
       const a = (tau * j) / 6 + u * 2.2;
       const x = rad * 0.57 * Math.cos(a),
@@ -298,23 +292,25 @@ export function ultimateMark(g, f, u, rad) {
       g.rotate(1.85);
       moonKnife(1.26);
       g.restore();
-      glimmer(g, x, y, 7, key);
+      glimmer(g, x, y, 7, colour);
     }
-  } else {
-    for (let j = 0; j < 9; j++) {
-      const a = (tau * j) / 9 + u * 0.4;
-      const x = rad * 0.62 * Math.cos(a),
-        y = rad * 0.59 * Math.sin(a);
-      if (blood) {
-        filament(g, key, 3, x, y, x - 21, y - 51 * u, x, y - 90 * u);
-        glimmer(g, x, y - 90 * u, 10, '#ffb7b1');
-      } else {
-        const v = 50 * Math.sin(u * Math.PI);
-        for (let d = -1; d <= 1; d++)
-          filament(g, d === 0 ? '#e4ffd3' : key, 3, x, y, x + d * 7, y - v * 0.75, x + d * 10, y - v + Math.abs(d) * 9);
-      }
-    }
+  },
+  hemomancer: (g, u, rad, colour) =>
+    nine(u, rad, (x, y) => {
+      filament(g, colour, 3, x, y, x - 21, y - 51 * u, x, y - 90 * u);
+      glimmer(g, x, y - 90 * u, 10, '#ffb7b1');
+    }),
+  necromancer: (g, u, rad, colour) =>
+    nine(u, rad, (x, y) => {
+      const v = 50 * Math.sin(u * Math.PI);
+      for (let d = -1; d <= 1; d++)
+        filament(g, d ? colour : '#e4ffd3', 3, x, y, x + d * 7, y - v * 0.75, x + d * 10, y - v + Math.abs(d) * 9);
+    }),
+};
+// Nine places on a slowly turning ring.
+function nine(u, rad, paint) {
+  for (let j = 0; j < 9; j++) {
+    const a = (tau * j) / 9 + u * 0.4;
+    paint(rad * 0.62 * Math.cos(a), rad * 0.59 * Math.sin(a));
   }
-  g.restore();
-  return true;
 }

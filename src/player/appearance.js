@@ -17,6 +17,13 @@ export const trims = ['#b48752', '#e04937', '#589b4a', '#39acb1', '#6557be', '#d
 export const coiffures = ['Wind-swept', 'Long plait', 'Topknot', 'Ridge', 'Page cut'];
 export const brands = ['Bare', 'Warpaint', 'Star dust', 'Moon seal', 'Hunt stripes'];
 export const iris = ['#3bb3a0', '#7aacff', '#b3d758', '#ff9a34', '#df7aff', '#fa4859'];
+// What the character creation calls the colours, in the order of the palettes.
+export const hues = {
+  skin: ['Sunlit', 'Ivory', 'Dusk', 'Ember', 'Smoke', 'Midnight'],
+  hair: ['Ancestral', 'Raven', 'Chestnut', 'Honey', 'Moonlight', 'Violet'],
+  eye: ['Jade', 'Sky', 'Leaf', 'Amber', 'Amethyst', 'Ruby'],
+  dye: ['Hearth', 'Poppy', 'Sage', 'Lagoon', 'Iris', 'Mulberry'],
+};
 export function swatches(race) {
   return {
     skin: tones[race] || tones.human,
@@ -27,11 +34,19 @@ export function swatches(race) {
     mark: brands,
   };
 }
-const factors = { skin: 1, hair: 6, eye: 36, dye: 216, cut: 1296, mark: 6480 };
-export const styleCount = 32400;
+// A look is one number, in which each part is a digit with as many values as it has choices. Saves hold that number: neither
+// the order nor a count may change.
+const counts = { skin: 6, hair: 6, eye: 6, dye: 6, cut: 5, mark: 5 };
+const factors = {};
+let looks = 1;
+for (const key in counts) {
+  factors[key] = looks;
+  looks *= counts[key];
+}
+export const styleCount = looks;
 export const validStyle = (code) => (Number.isInteger(code) && code >= 0 && code < styleCount ? code : 0);
 export function part(code, key) {
-  return Math.floor(validStyle(code) / factors[key]) % (['mark', 'cut'].includes(key) ? 5 : 6);
+  return Math.floor(validStyle(code) / factors[key]) % counts[key];
 }
 export function alter(code, key, n) {
   return validStyle(code) + (n - part(code, key)) * factors[key];

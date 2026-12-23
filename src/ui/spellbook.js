@@ -6,13 +6,17 @@ import { classOf } from '../player/origins.js';
 import { chargeRange } from '../player/onslaught.js';
 import { costFactor, myTrees, pathTalent } from '../player/talents.js';
 import { attackSpeedFromLevel, recoveryTime, statTotals } from '../player/progress.js';
-import { arts, signature } from '../player/signatures.js';
-import { ultimates } from '../player/ultimates.js';
-import { weaponArt } from '../player/armory.js';
+import { SIGNATURE, arts, signature } from '../player/signatures.js';
+import { ULTIMATE_CD, ultimates } from '../player/ultimates.js';
+import { ART_COST, weaponArt } from '../player/armory.js';
 import { mastered, releaseReady } from '../player/abilities/hemomancer.js';
 import { itemArt } from './icons.js';
 import { keyHtml as key } from './bindings.js';
 
+const aimed = (ammo, power) =>
+  `Fire ${ammo} for ${Math.round(power * 100)}% of attack damage and direct your wolf. Shatter Rime from frost magic for 35% more damage.`;
+const rain = (ammo) =>
+  `Rain ${ammo} up to 560 units away for 3s, extinguishing fires and drenching enemies for 4s. Follow with Storm of Talons to chain lightning.`;
 const notes = {
   warrior: [
     'Swing in front of you. Chain three attacks within 3s of each other for a full circle smash at 174% damage. Secondary targets take 66%. A connecting finisher staggers foes and restores 6 Ember.',
@@ -43,8 +47,8 @@ const notes = {
     'Strike a foe in sight and vanish. Spend up to five Edges for +36% attack damage each. Deal 85% more below 35% health. Shatter Rime for 35% more damage. A kill resets Smoke Bomb and returns 12 Ember.',
   ],
   ranger: [
-    'Fire an arrow for 116% of attack damage and direct your wolf. Shatter Rime from frost magic for 35% more damage.',
-    'Rain arrows up to 560 units away for 3s, extinguishing fires and drenching enemies for 4s. Follow with Storm of Talons to chain lightning.',
+    'Fire an arrow.', // skillCard() writes this one for the weapon in hand
+    rain('arrows'),
     'Call a wolf for 40s. Your shots guide its attacks. Recast to refresh your pack and grant it 50% faster movement and attacks for 4s.',
     'Heal yourself and move 25% faster for 4s. Use the speed to open a shooting lane.',
     'Pin enemies in a circle up to 530 units away. The volley stuns for 1.4s and slows for 4s.',
@@ -62,23 +66,19 @@ export function skillCard(cl, i) {
   const id = player.classId,
     weapon = gear.mainhand?.weapon;
   const card = { name: cl.names[i], label: cl.labels[i], note: notes[id]?.[i] || cl.labels[i], icon: i };
-  if (id !== 'ranger' || i > 1 || !['gun', 'crossbow'].includes(weapon)) return card;
+  if (id !== 'ranger' || i > 1) return card;
   const { ammo, power } = loadShot(weapon);
+  if (i === 0) card.note = aimed((ammo === 'arrow' ? 'an ' : 'a ') + ammo, power);
+  if (ammo === 'arrow') return card;
   const rifle = weapon === 'gun';
   if (i === 0) {
     card.icon = weapon;
     card.label = 'Aimed Shot · ' + (rifle ? 'a fast rifle shot' : 'a heavy piercing bolt');
-    card.note =
-      'Fire a ' +
-      ammo +
-      ' for ' +
-      Math.round(power * 100) +
-      '% of attack damage and direct your wolf. Shatter Rime from frost magic for 35% more damage.';
   } else {
     card.name = rifle ? 'Lead Rain' : 'Bolt Storm';
     card.icon = rifle ? 'bulletRain' : 'boltRain';
     card.label = card.name + ' · ' + ammo + 's fall at the cursor';
-    card.note = card.note.replace('Rain arrows', 'Rain ' + ammo + 's');
+    card.note = rain(ammo + 's');
   }
   return card;
 }
@@ -87,9 +87,9 @@ export function spellbook() {
   const id = player.classId || 'warrior',
     cl = classOf(),
     spec = signature(),
-    [name, info] = ultimates[id],
+    { name, text: info } = ultimates[id],
     w = weaponArt();
-  const haste = 1 + Math.min(0.65, statTotals().haste / 100);
+  const haste = 1 + statTotals().haste / 100;
   const entry = (pic, binding, title, meta, desc, extra = '') =>
     '<article>' +
     pic +
@@ -135,8 +135,10 @@ export function spellbook() {
         );
       })
       .join('') +
-    entry(crest(5), 'u', name, 'Ultimate · ' + num(60 / haste) + 's · Free', info) +
-    (w ? entry(itemArt(gear.mainhand, 'mainhand'), 'x', w[0], 'Legendary · ' + num(w[3] / haste) + 's · 14 Ember', w[1]) : '') +
+    entry(crest(5), 'u', name, 'Ultimate · ' + num(ULTIMATE_CD / haste) + 's · Free', info) +
+    (w
+      ? entry(itemArt(gear.mainhand, 'mainhand'), 'x', w.name, `Legendary · ${num(w.cd / haste)}s · ${ART_COST} Ember`, w.text)
+      : '') +
     '</section><h3>Specialisations</h3><p>Spend points with ' +
     key('t') +
     '. Your leading tree grants one active skill. Ties favour the leftmost tree.</p><section>' +
@@ -146,12 +148,12 @@ export function spellbook() {
         return entry(
           crest(t.id, t.color),
           'v',
-          a[0],
+          a.name,
           t.name +
             ' · ' +
-            (spec?.id === t.id ? 'Active · ' + num(spec.cd / haste) + 's' : num(18 / haste) + 's before tree bonuses') +
-            ' · 18 Ember',
-          a[1],
+            (spec?.id === t.id ? 'Active · ' + num(spec.cd / haste) + 's' : num(SIGNATURE.cd / haste) + 's before tree bonuses') +
+            ` · ${SIGNATURE.cost} Ember`,
+          a.text,
         );
       })
       .join('') +

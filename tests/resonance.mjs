@@ -1,7 +1,6 @@
 // Personal relay timing, buried bells and one-time exploration rewards.
-import puppeteer, { startCampaign } from './browser.mjs';
+import puppeteer, { base, startCampaign, takePicture, wantsPictures } from './browser.mjs';
 import assert from 'node:assert/strict';
-const base = process.argv.find((s) => s.startsWith('http')) || 'http://localhost:5173/';
 const b = await puppeteer.launch({ headless: true, defaultViewport: { width: 1440, height: 860 } });
 try {
   const p = await b.newPage(),
@@ -51,7 +50,7 @@ try {
     const gear = (name) => P.bag.filter((i) => i.name.endsWith(name)).length;
     window.j = { D, P, me, belfries, tune, inCave, launchPad, sailCourse, defeatEnemy, pr, tick, place, use, draw, gear };
   });
-  if (process.env.FILM) {
+  if (wantsPictures) {
     for (const name of [
       'sanctum',
       'storm',
@@ -72,7 +71,7 @@ try {
         place(P.islands.find((q) => q.kind === n) || P.halls.find((q) => q.name === n), 80);
         draw();
       }, name);
-      await p.screenshot({ path: '/tmp/realm-' + name.replaceAll(' ', '') + '.jpg', quality: 90 });
+      await takePicture(p, 'realm-' + name);
     }
   }
   const result = await p.evaluate(() => {

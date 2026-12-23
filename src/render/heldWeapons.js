@@ -173,6 +173,83 @@ export function weapon(g, b, v) {
   } else sword(g, b, v, w);
 }
 
+// What the other hand holds, inside the leaning torso. guard: where that hand is; gripping: it helps to hold the weapon.
+export function offhand(g, b, v, guard, lean, gripping, dead) {
+  const { a, rig, back } = v,
+    off = v.kit.offhand;
+  g.save();
+  if (rig.stored) {
+    // Only a shield can be seen, on the back.
+    if (v.warrior && back && off && !gripping) {
+      g.translate(0, -9);
+      shield(b, v, off);
+    }
+  } else if ((v.mage || v.necro) && off) {
+    g.translate(guard.x - 4, guard.y - 5 + Math.sin(v.t * 3) * 1.6);
+    g.rotate(0.16 * Math.sin(v.t * 1.9) - 0.25 * rig.focus);
+    tome(b, v, off);
+  } else if (v.warrior && off && !gripping) {
+    g.translate(guard.x - (back ? 6 : 3), guard.y);
+    g.rotate((back ? 0.2 : -0.17) + rig.step * 0.15);
+    g.scale(back ? 0.38 : 1 - 0.44 * v.turn, 1);
+    if (back) shieldInside(b, off);
+    else shield(b, v, off);
+  } else if (v.ranger && off && !rig.drawing) {
+    g.translate(guard.x, guard.y - 3);
+    b.p(off.rim, [-6, -6, 0, -3, 6, -6, 5, 1, 0, 4, -5, 1]);
+    b.jewel(0, -1, 3, off.gem);
+  } else if (v.stalker && !a.fallT && !dead) {
+    g.translate(guard.x, guard.y);
+    g.rotate(2.98 - 4.51 * rig.second + rig.step * 0.18 - lean);
+    g.scale(0.81, -0.81);
+    if (rig.offFlash > 0.02) {
+      g.save();
+      g.globalAlpha *= rig.offFlash;
+      g.lineWidth = 5;
+      g.beginPath();
+      g.arc(0, 0, 33, -1.86, -0.27);
+      g.strokeStyle = '#cf90ff';
+      g.stroke();
+      g.lineWidth = 1.8;
+      g.strokeStyle = '#fff1ff';
+      g.stroke();
+      g.restore();
+    }
+    fang(g, b, v, off?.gem || v.c, off || undefined);
+  }
+  g.restore();
+}
+function tome({ p, jewel }, v, off) {
+  p(v.trim, [-7, -6, 3, -8, 7, -5, 7, 6, -5, 8, -7, 5]);
+  p(off.base, [-7, -6, 3, -8, 4, 4, -6, 6], ink, 0.92);
+  p(silver, [-5, 6, 4, 4, 7, 4, 5, 6, -4, 7], null);
+  jewel(-1, -1, 3.1, off.gem);
+}
+function shieldInside({ p }, off) {
+  p(off.rim, [-10, -9, 0, -12, 10, -9, 9, 6, 0, 14, -9, 6]);
+  p(off.shade || ink, [-8, -7, 0, -9, 8, -7, 7, 5, 0, 11, -7, 5]);
+  p('#a47754', [-9, -2, 9, -2, 9, 2, -9, 2]);
+}
+function shield({ p, ramp, jewel }, v, off) {
+  const rim = ramp(-8, -11, 12, 21, '#fff9b7', off.rim, '#9d5323');
+  const edge = ramp(-6, -8, 10, 18, off.light, off.base, ink);
+  if (off.family === 'death') {
+    p(rim, [-11, -12, -4, -8, 0, -13, 4, -8, 11, -12, 8, 3, 11, 5, 0, 15, -11, 5, -8, 3]);
+    p(edge, [-8, -8, 0, -5, 8, -8, 6, 4, 0, 12, -7, 4]);
+    p(off.rim, [-8, -6, 0, -1, 8, -6, 5, 1, 0, 7, -5, 1], null);
+    jewel(0, 0, 3.7, off.gem);
+  } else if (v.fem) {
+    p(rim, [-11, -10, -4, -8, 0, -13, 5, -8, 11, -10, 8, 4, 0, 14, -8, 4]);
+    p(edge, [-8, -7, -3, -5, 0, -9, 4, -5, 8, -7, 5, 3, 0, 10, -5, 3]);
+    p(v.trim, [-6, -4, 0, -1, 6, -4, 0, 5], null);
+    jewel(0, -1, 3.2, off.gem);
+  } else {
+    p(rim, [-10, -7, 0, -11, 10, -7, 8, 5, 0, 14, -8, 6]);
+    p(edge, [-8, -5, 0, -8, 7, -5, 6, 4, 0, 10, -6, 5]);
+    jewel(0, 0, 4, off.gem);
+  }
+}
+
 // Both stocks are braced at the forward grip. The free hand cycles a lever after firing.
 function longarm(g, b, v, w, rifle) {
   const { p, ramp, oval } = b,

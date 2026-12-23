@@ -8,90 +8,116 @@ import { toast, burst } from '../core/events.js';
 import { specOf, spentIn, talentGives } from './talents.js';
 import { aimPoint, foesNear, flashFx, slow, stun, poison, push } from './strike.js';
 import { dismount } from './mounts.js';
+import { protect } from './damage.js';
 import { airborne } from './flight.js';
+import { receiveHealing } from './healing.js';
+import { mayAct } from './ready.js';
 import { bloodArt } from './abilities/hemomancer.js';
 import { summon } from './minions.js';
-import { blood } from '../encounters/blood.js';
-import { voidEncounter } from '../encounters/null.js';
 
+// What one costs, and how long it takes to come back before the points in its tree shorten that.
+export const SIGNATURE = { cost: 18, cd: 18 };
+// radius: around the hero, or (aimed) around the cursor.
 export const arts = {
-  arms: ['Sundering Arc', 'Cleave nearby enemies. Double damage below 35% health.', 6, 180],
-  fury: ['Battle Trance', 'Strike nearby enemies. Cleave recovers in 30% less time for 7s.', 5, 160],
-  guardian: ['Iron Bastion', 'Stun nearby enemies and take 22% less damage for 6s.', 1, 158],
-  death: ['Soul Harvest', 'Rot enemies under the cursor for 5s and recover up to 25 Ember.', 11, 150, true],
-  legion: ['Grave Call', 'Raise two wraiths for 7s and slow foes at your cursor.', 19, 110, true],
-  blood: ['Red Tithe', 'Drain enemies around you, healing 6% per enemy, up to 24%.', 8, 200],
-  arcane: [
-    'Star Chain',
-    'Lightning hits up to five enemies and arcs between wet foes. Recover 2s of spell cooldowns.',
-    7,
-    206,
-    true,
-  ],
-  fire: ['Sunfall', 'Blast a group for double damage at the center. Rime erupts into steam.', 15, 154, true],
-  frost: ['Winterglass', 'Freeze for 2s, slow for 5s and leave Rime. Hot foes burst into steam.', 14, 175, true],
-  assassination: ['Widow’s Kiss', 'Poison a group at the cursor for 6s. Poisoned enemies take a heavier strike.', 8, 145, true],
-  subtlety: ['Vanish', 'Stun nearby foes, enter stealth for 4s and prepare an opener.', 18, 174],
-  duelist: ['Riposte', 'Cut down nearby foes, dodge for 1s and refresh dash.', 5, 156],
-  pulse: ['Heart Song', 'Heal allies in sight within 570 for 12% of maximum health.', 12, 200],
-  aegis: ['Ruby Mantle', 'Shield allies in sight within 570 for 20% of maximum health.', 4, 207],
-  covenant: ['Full Heart', 'Fill Blood Energy and grant 6s of Blood Memory to allies in sight within 570.', 8, 170],
-  marksmanship: ['Heartseeker', 'Hit the enemy nearest your cursor for four times attack damage. Shatters Rime.', 9, 125, true],
-  beastmastery: ['Wild Hunt', 'Call a pair of spirit wolves for 10s and slow their prey.', 23, 180, true],
-  survival: ['Briar Burst', 'Stun nearby enemies, shove them away and refresh dash.', 20, 177],
+  arms: { name: 'Sundering Arc', text: 'Cleave nearby enemies. Double damage below 35% health.', radius: 180 },
+  fury: { name: 'Battle Trance', text: 'Strike nearby enemies. Cleave recovers in 30% less time for 7s.', radius: 160 },
+  guardian: { name: 'Iron Bastion', text: 'Stun nearby enemies and take 22% less damage for 6s.', radius: 158 },
+  death: {
+    name: 'Soul Harvest',
+    text: 'Rot enemies under the cursor for 5s and recover up to 25 Ember.',
+    radius: 150,
+    aimed: true,
+  },
+  legion: { name: 'Grave Call', text: 'Raise two wraiths for 7s and slow foes at your cursor.', radius: 110, aimed: true },
+  blood: { name: 'Red Tithe', text: 'Drain enemies around you, healing 6% per enemy, up to 24%.', radius: 200 },
+  arcane: {
+    name: 'Star Chain',
+    text: 'Lightning hits up to five enemies and arcs between wet foes. Recover 2s of spell cooldowns.',
+    radius: 206,
+    aimed: true,
+  },
+  fire: {
+    name: 'Sunfall',
+    text: 'Blast a group for double damage at the center. Rime erupts into steam.',
+    radius: 154,
+    aimed: true,
+  },
+  frost: {
+    name: 'Winterglass',
+    text: 'Freeze for 2s, slow for 5s and leave Rime. Hot foes burst into steam.',
+    radius: 175,
+    aimed: true,
+  },
+  assassination: {
+    name: 'Widow’s Kiss',
+    text: 'Poison a group at the cursor for 6s. Poisoned enemies take a heavier strike.',
+    radius: 145,
+    aimed: true,
+  },
+  subtlety: { name: 'Vanish', text: 'Stun nearby foes, enter stealth for 4s and prepare an opener.', radius: 174 },
+  duelist: { name: 'Riposte', text: 'Cut down nearby foes, dodge for 1s and refresh dash.', radius: 156 },
+  pulse: { name: 'Heart Song', text: 'Heal allies in sight within 570 for 12% of maximum health.', radius: 200 },
+  aegis: { name: 'Ruby Mantle', text: 'Shield allies in sight within 570 for 20% of maximum health.', radius: 207 },
+  covenant: {
+    name: 'Full Heart',
+    text: 'Fill Blood Energy and grant 6s of Blood Memory to allies in sight within 570.',
+    radius: 170,
+  },
+  marksmanship: {
+    name: 'Heartseeker',
+    text: 'Hit the enemy nearest your cursor for four times attack damage. Shatters Rime.',
+    radius: 125,
+    aimed: true,
+  },
+  beastmastery: {
+    name: 'Wild Hunt',
+    text: 'Call a pair of spirit wolves for 10s and slow their prey.',
+    radius: 180,
+    aimed: true,
+  },
+  survival: { name: 'Briar Burst', text: 'Stun nearby enemies, shove them away and refresh dash.', radius: 177 },
 };
 export function signature() {
   const tree = specOf();
-  return tree ? { ...tree, art: arts[tree.id], cd: 18 - Math.min(6, Math.floor(spentIn(tree) / 5)) } : null;
+  return tree ? { ...tree, art: arts[tree.id], cd: SIGNATURE.cd - Math.min(6, Math.floor(spentIn(tree) / 5)) } : null;
 }
 export function unleash() {
-  if (
-    state.dead ||
-    state.won ||
-    state.shopOpen ||
-    !state.started ||
-    state.talentsPaused ||
-    airborne() ||
-    blood.state === 'summoning' ||
-    voidEncounter.state === 'summoning'
-  )
-    return;
+  if (!mayAct() || airborne()) return;
   const skill = signature();
   if (!skill) return toast('PRESS T · LEARN A TALENT FIRST');
   if ((a.sigReady || 0) > state.time) return;
-  if (a.energy < 18) return toast('NEED 18 EMBER');
+  if (a.energy < SIGNATURE.cost) return toast(`NEED ${SIGNATURE.cost} EMBER`);
   const {
       id,
       color,
-      art: [name, , , r, target],
+      art: { name, radius: r, aimed },
       cd,
     } = skill,
-    centre = target ? aimPoint(530) : a,
+    centre = aimed ? aimPoint(530) : a,
     { x, y } = centre,
     power = a.shotDamage;
-  if (target && !canReach(a, centre)) return toast('TERRAIN BLOCKS THE CAST');
+  if (aimed && !canReach(a, centre)) return toast('TERRAIN BLOCKS THE CAST');
   if (id === 'fire') smashArea(centre, r, 2, true);
   if (id === 'frost') quenchArea(centre, r);
   let group = foesNear(x, y, r, false, centre);
   if (id === 'marksmanship' || id === 'arcane') group = group.filter((t) => canReach(a, t));
   if (id === 'marksmanship' && !group.length) return toast('AIM NEAR A FOE');
   if (a.mount || a.mounting > 0) dismount();
-  a.energy -= 18;
+  a.energy -= SIGNATURE.cost;
   a.sigReady = state.time + cd;
   a.swordSwing = 0.24;
-  a.swordAim = Math.atan2(y - a.y, x - a.x);
+  a.swordAim = aimed ? Math.atan2(y - a.y, x - a.x) : a.face;
   a.foughtAt = state.time;
   if (id === 'guardian') a.guardUntil = Math.max(state.time + 6, a.guardUntil || 0);
   if (id === 'fury') a.frenzyUntil = state.time + 7;
-  if (id === 'legion') summon('wraith', 2, 7, power * 0.2, 4, a.x, a.y);
-  if (id === 'beastmastery') summon('wolf', 2, 10, power * 0.22, 4, a.x, a.y);
+  if (id === 'legion') summon('wraith', 'call', 2, 7, power * 0.2, 4);
+  if (id === 'beastmastery') summon('wolf', 'hunt', 2, 10, power * 0.22, 4);
   if (id === 'death') a.energy = Math.min(100, a.energy + Math.min(5, group.length) * 5);
   if (a.classId === 'hemomancer') bloodArt(id);
-  if (id === 'blood')
-    a.hp = Math.min(a.max, a.hp + a.max * 0.06 * Math.min(4, group.length) * (1 + talentGives('heal') / 100));
+  if (id === 'blood') receiveHealing(a.max * 0.06 * Math.min(4, group.length) * (1 + talentGives('heal') / 100));
   if (id === 'arcane') state.skillCooldowns.forEach((v, i) => (state.skillCooldowns[i] = Math.max(0, v - 2)));
   if (id === 'duelist' || id === 'survival') a.dashCd = 0;
-  if (id === 'duelist') a.inv = Math.max(a.inv, 1);
+  if (id === 'duelist') protect(1);
   if (id === 'subtlety') {
     a.stealthUntil = state.time + 4;
     a.opener = true;

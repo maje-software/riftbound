@@ -1,7 +1,6 @@
 // Audiences, oath validation, services and settlement defence with the real host interaction path.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 const b = await puppeteer.launch({ headless: true, defaultViewport: { width: 1280, height: 800 } });
 try {
   const page = await b.newPage(),
@@ -20,8 +19,9 @@ try {
     const { watch } = await import('/src/encounters/watch.js');
     const { themeAt } = await import('/src/audio/music.js');
     const { chartTarget } = await import('/src/ui/tracker.js');
-    const { interact, expansionHint } = await import('/src/player/interact.js');
-    const { personById, chooseInTalk } = await import('/src/quests/talk.js');
+    const { interact, interactHint } = await import('/src/player/interact.js');
+    const { chooseInTalk } = await import('/src/quests/talk.js'),
+      { personById } = await import('/src/quests/people.js');
     const { envoyOp } = await import('/src/player/service.js');
     const { simEvents } = await import('/src/core/events.js');
     const { progress } = await import('/src/player/progress.js');
@@ -59,7 +59,7 @@ try {
       for (let y = hall.spawn.y; y >= hall.throne.y; y -= 8) check(!D.collides(hall.x, y, 16), 'aisle obstruction');
       for (const o of hall.features) {
         jump(o);
-        check(expansionHint().includes(o.name.toUpperCase()), o.name);
+        check(interactHint().includes(o.name.toUpperCase()), o.name);
         interact();
         check(dialogue()?.pages.includes(o.text), 'exhibit prompt ' + o.name);
         exhibits.push(o.id);

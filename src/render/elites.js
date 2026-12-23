@@ -9,10 +9,11 @@ import { clamp } from '../core/math.js';
 import { state } from '../core/state.js';
 import { drawnAim } from './pointer.js';
 import { monsterPose, paintGolem, paintDemon, paintWyrm } from './colossi.js';
-import { colorOf, MOVES } from '../enemies/elites.js';
+import { colorOf, MOVES, JAB } from '../enemies/elites.js';
 import { ROSTER } from '../enemies/roster.js';
 import { ctx } from './canvas.js';
 import { glowing, line, oval, paintHorse, shape } from './horses.js';
+import { still } from './battlePaint.js';
 
 // plate: armour, dark: its shadow side, trim: edges, cloth: cape, glow: eyes and weapon
 const K = (plate, dark, trim, cloth, glow, crest, weapon, more) => ({ plate, dark, trim, cloth, glow, crest, weapon, ...more });
@@ -26,6 +27,12 @@ const KNIGHTS = {
   light: K('#e9e2cf', '#a89b80', '#fffbe6', '#f7f0d8', '#fff3b8', 'halo', 'sword', { hollow: true }),
   saint: K('#e6efe8', '#7e9590', '#ffe9a6', '#f0e9d2', '#aafff0', 'halo', 'lance', { bone: true }),
 };
+// What shines, as a picture with its blurred light, at (x, y). name: with everything that changes its look but the light.
+function glowed(name, w, h, foot, colour, blur, paint, x = 0, y = 0) {
+  ctx.translate(x, y);
+  still('elite ' + name + ' ' + colour, w, h, foot, () => glowing(colour, blur, paint));
+  ctx.translate(-x, -y);
+}
 function paintCrest(c) {
   if (c.crest === 'hart' || c.crest === 'hartlord') {
     for (const q of [-1, 1]) {
@@ -51,7 +58,7 @@ function paintCrest(c) {
     if (c.crest === 'mothlord') herald(ctx, 'M-8 -41Q0 -29 8 -41Q9 -22 -8 -41Z', c.trim, c.dark);
   }
   if (c.crest === 'halo')
-    glowing(c.glow, 14, () => {
+    glowed('halo', 60, 44, 58, c.glow, 14, () => {
       ctx.strokeStyle = c.glow;
       ctx.lineWidth = 2.2;
       ctx.beginPath();
@@ -71,7 +78,7 @@ function paintCrest(c) {
 function paintWeapon(c) {
   if (c.weapon === 'spear' || c.weapon === 'lance') {
     line('#5d432c', 3, [-16, 0], [34, 0]);
-    glowing(c.glow, 8, () => shape(c.trim, [32, -4.5], [50, 0], [32, 4.5], [35, 0]));
+    glowed('spear ' + c.trim, 128, 32, 16, c.glow, 8, () => shape(c.trim, [32, -4.5], [50, 0], [32, 4.5], [35, 0]));
   } else if (c.weapon === 'glaive') {
     line('#2a2430', 3, [-18, 0], [26, 0]);
     herald(ctx, 'M21 -2C38 -24 45 -9 53 -21Q48 -3 35 -1L26 6Z', c.trim, '#152541', 1.5);
@@ -80,9 +87,11 @@ function paintWeapon(c) {
     shape(c.trim, [-18, -2], [-27, -8], [-24, 4]);
   } else if (c.weapon === 'axe') {
     line('#3c2a22', 3.4, [-8, 0], [28, 0]);
-    glowing(c.glow, 8, () => shape(c.trim, [20, -2], [17, -15], [34, -13], [31, 0], [34, 13], [17, 15], [20, 2]));
+    glowed('axe ' + c.trim, 96, 56, 28, c.glow, 8, () =>
+      shape(c.trim, [20, -2], [17, -15], [34, -13], [31, 0], [34, 13], [17, 15], [20, 2]),
+    );
   } else {
-    glowing(c.glow, 8, () => shape(c.trim, [3, -3], [34, -2], [42, 0], [34, 2], [3, 3]));
+    glowed('sword ' + c.trim, 112, 30, 15, c.glow, 8, () => shape(c.trim, [3, -3], [34, -2], [42, 0], [34, 2], [3, 3]));
     ctx.fillStyle = c.dark;
     ctx.fillRect(0, -7, 3.4, 14);
   }
@@ -113,7 +122,7 @@ function paintKnight(style, t, hit, act, m = {}) {
   shape(c.dark, [2, 9], [4, -13], [12, -10], [11, 6]);
   line(c.trim, 1.6, [-11, 6], [0, 10], [11, 6]);
   line(c.trim, 1.6, [-8, -9], [0, -3], [8, -9]);
-  glowing(c.glow, 9, () => oval(0, -3, 2.6, 2.6, c.glow));
+  glowed('gem', 32, 32, 19, c.glow, 9, () => oval(0, -3, 2.6, 2.6, c.glow));
   oval(-11, -10, 8, 6.5, '#211828', -0.4);
   oval(11, -10, 8, 6.5, '#211828', 0.4);
   oval(-11, -10, 6.5, 5, plate, -0.4);
@@ -125,7 +134,10 @@ function paintKnight(style, t, hit, act, m = {}) {
     shape('#e4ddc8', [-4, -15], [4, -15], [3, -10], [-3, -10]);
     oval(-2.5, -20, 2.2, 2.6, '#10191b');
     oval(3.5, -20, 2.2, 2.6, '#10191b');
-    glowing(c.glow, 8, () => [oval(-2.3, -20, 1.1, 1.3, c.glow), oval(3.7, -20, 1.1, 1.3, c.glow)]);
+    glowed('skull eyes', 40, 28, 34, c.glow, 8, () => {
+      oval(-2.3, -20, 1.1, 1.3, c.glow);
+      oval(3.7, -20, 1.1, 1.3, c.glow);
+    });
     ctx.fillStyle = plate;
     ctx.beginPath();
     ctx.arc(0, -22, 8.4, Math.PI, 6.283);
@@ -139,7 +151,7 @@ function paintKnight(style, t, hit, act, m = {}) {
     ctx.fillStyle = c.hollow ? '#fffbe0' : '#120d14';
     ctx.fillRect(-5.5, -21, 12, 3.4);
     ctx.fillRect(-0.8, -19, 2.4, 7);
-    glowing(c.glow, 8, () => {
+    glowed('visor', 40, 28, 34, c.glow, 8, () => {
       ctx.fillStyle = c.glow;
       ctx.fillRect(-4, -20.4, 3, 2);
       ctx.fillRect(2.5, -20.4, 3, 2);
@@ -226,23 +238,35 @@ function paintWraith(style, t, hit, act, { wind = act ? 0.75 : 0, strike = 0, fl
   shape(c.glow, [-3, -4], [0, -9], [3, -4], [0, 0]);
   oval(0, -20, 10, 11, hit ? '#fff' : c.robe);
   oval(1.5, -19, 6.6, 8, c.face);
-  glowing(c.glow, 10, () => [oval(-1, -20, 1.8, 2.4, c.eyes || c.glow), oval(4.6, -20, 1.8, 2.4, c.eyes || c.glow)]);
+  glowed('wraith eyes', 48, 40, 40, c.glow, 10, () => {
+    oval(-1, -20, 1.8, 2.4, c.eyes || c.glow);
+    oval(4.6, -20, 1.8, 2.4, c.eyes || c.glow);
+  });
   shape(c.dark, [-12, -20], [0, -39], [12, -20], [0, -27]);
   line(c.glow, 1.3, [-11, -20], [0, -27], [11, -20]);
   shape(c.glow, [-2, -29], [0, -34], [2, -29], [0, -25]);
   line(c.robe, 5, [-9, -9], [-16, -2 + reach]);
   line(c.robe, 5, [9, -9], [17, -4 + reach]);
-  glowing(c.glow, 14, () => {
-    oval(-17, -2 + reach, 3.4, 3.4, c.glow);
-    if (c.held === 'scythe') {
-      line('#5a5044', 2.6, [18, 18 + reach], [18, -34 + reach]);
-      shape(c.glow, [18, -34 + reach], [40, -30 + reach], [46, -16 + reach], [34, -25 + reach], [18, -28 + reach]);
-    } else if (c.held === 'censer') {
-      const x = 20 + Math.sin(t * 3) * 6;
-      line('#8a6a3c', 1.4, [17, -4 + reach], [x, 12 + reach]);
-      oval(x, 14 + reach, 5, 5, c.glow);
-    } else oval(18, -4 + reach, 3.4, 3.4, c.glow);
-  });
+  const hand = (x, y, r) => glowed('hand ' + r, 48, 48, 24, c.glow, 14, () => oval(0, 0, r, r, c.glow), x, y);
+  hand(-17, -2 + reach, 3.4);
+  if (c.held === 'scythe') {
+    line('#5a5044', 2.6, [18, 18 + reach], [18, -34 + reach]);
+    glowed(
+      'scythe',
+      80,
+      56,
+      26,
+      c.glow,
+      14,
+      () => shape(c.glow, [-14, -9], [8, -5], [14, 9], [2, 0], [-14, -3]),
+      32,
+      -25 + reach,
+    );
+  } else if (c.held === 'censer') {
+    const x = 20 + Math.sin(t * 3) * 6;
+    line('#8a6a3c', 1.4, [17, -4 + reach], [x, 12 + reach]);
+    hand(x, 14 + reach, 5);
+  } else hand(18, -4 + reach, 3.4);
 }
 function paintRider(style, t, hit, act, motion) {
   ctx.save();
@@ -301,13 +325,13 @@ export function drawElite(e) {
   ctx.lineCap = ctx.lineJoin = 'round';
   ctx.save();
   ctx.scale(Math.cos(e.face) < 0 ? -s : s, s);
-  const jab=e.act==='jab', duration = jab?.23:MOVES[e.act]?.wait || 0.3;
-  const left = jab ? Math.max(.01,e.jabUntil-state.time) : e.act ? clamp((e.cool ?? duration) - d.every * (e.hp < e.max * 0.35 ? 0.7 : 1), 0.01, duration) : 0;
+  const duration = e.act === 'jab' ? JAB : MOVES[e.act]?.wait || 0.3,
+    left = e.act ? clamp((e.strikeAt || 0) - state.time, 0.01, duration) : 0;
   const motion = monsterPose(e, left, duration);
   PAINT[d.look](d.style, t, e.hit > 0, e.act, motion, e.type);
   ctx.restore();
   if(e.jabUntil && e.jabUntil>state.time-.14){
-    const u=clamp((state.time-e.jabUntil+.23)/.37,0,1);
+    const u = clamp((state.time - e.jabUntil + JAB) / (JAB + 0.14), 0, 1);
     ctx.save();ctx.rotate(e.face);ctx.globalAlpha=Math.sin(u*Math.PI);
     ctx.beginPath();ctx.arc(0,0,e.r+23,-1.6+1.9*u,-1.23+2.5*u);
     ctx.strokeStyle=color;ctx.lineWidth=6;ctx.stroke();ctx.strokeStyle='#fff9d0';ctx.lineWidth=2;ctx.stroke();ctx.restore();

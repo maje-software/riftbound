@@ -1,20 +1,21 @@
 // Soldiers of the two factions: marching along the front road, finding somebody to fight, fighting, escorting a player.
-import { canReach, spaceDistance } from '../combat/altitude.js';
+import { sees, spaceDistance } from '../combat/altitude.js';
 import { enemyShot } from '../combat/hazards.js';
 import { burst } from '../core/events.js';
-import { alivePlayers } from '../core/party.js';
+import { clamp } from '../core/math.js';
+import { alivePlayers, levelNear } from '../core/party.js';
 import { simRng } from '../core/seed.js';
-import { asPlayer, enemyShots, localSlot, slotById, state } from '../core/state.js';
+import { asPlayer, enemyShots, localSlot, player, slotById, state } from '../core/state.js';
 import { fightOf } from '../encounters/fights.js';
-import { orderFor, soldierFell } from '../encounters/war.js';
+import { orderFor, soldierFell, soldiers } from '../encounters/war.js';
 import { setSupport } from '../world/elevation.js';
 import { approach, steerMob } from './mobs.js';
+import { awake, outOfSight } from './rest.js';
 import { defeatEnemy } from '../player/combat.js';
 import { hurtPlayer } from '../player/damage.js';
 import { unreachable } from '../player/flight.js';
 import { frontRoad, inCity } from '../world/city.js';
 import { onGround } from '../world/layers.js';
-import { enemies } from '../world/map.js';
 import { wayTo } from '../world/rivers.js';
 
 export const ROLES = {
@@ -24,13 +25,19 @@ export const ROLES = {
 };
 const SEES = 300, // how far a soldier looks for enemies
   STRAYS = 420, // how far from the road it follows one
-  AMONG_THEMSELVES = 2; // soldiers hurt each other this much more than they hurt players
+  AMONG_THEMSELVES = 2, // soldiers hurt each other this much more than they hurt players
+  UNSEEN = 0.1; // seconds between two steps of a soldier whom nobody can see
+export const SWING = 0.28; // seconds of a swing or a drawn bow, for the towns' guards too (and for the pictures of both)
 
-// What a soldier is thinking is never sent to guests: entity -> { target, slot, think, at, still }.
+// What a soldier is thinking is never sent to guests: entity -> { target, slot, think, at, still, owed }.
 const minds = new WeakMap();
 const mindOf = (e) => {
   let m = minds.get(e);
-  if (!m) minds.set(e, (m = { target: null, slot: null, think: simRng() * 0.4, at: nearestStep(e), still: 0 }));
+  if (!m) {
+    // owed: time that has not been played yet. Not the same for everybody, or all of them would step in one tick.
+    m = { target: null, slot: null, think: simRng() * 0.4, at: nearestStep(e), still: 0, owed: ((e.n + e.squad * 4) % 6) / 60 };
+    minds.set(e, m);
+  }
   return m;
 };
 export const road = frontRoad.points;
@@ -55,7 +62,28 @@ export function makeSoldier(side, role, squad, n, x, y) {
   };
 }
 
-// Who to fight: the nearest enemy soldier or hostile player. An escort also takes on whatever is near its player.
+// A blow or an arrow at a player: soldiers, companies and the towns' guards. shot: { speed, life, glow }; without one it is a blow.
+export function strikePlayer(e, slot, shot, { stagger = 0.65, push = 5, name = e.name } = {}) {
+  const foe = slot.avatar;
+  if (!shot) {
+    asPlayer(slot, () => {
+      if (player.inv <= 0) hurtPlayer(e.damage, stagger, push, name, false);
+    });
+    return;
+  }
+  const { speed, ...rest } = shot,
+    d = Math.hypot(foe.x - e.x, foe.y - e.y) || 1;
+  enemyShots.push(
+    enemyShot(
+      { x: e.x, y: e.y, vx: ((foe.x - e.x) / d) * speed, vy: ((foe.y - e.y) / d) * speed, r: 6, damage: e.damage, ...rest },
+      e,
+      foe,
+    ),
+  );
+}
+
+// Who to fight: the nearest enemy soldier or hostile player. An escort also takes on whatever is near its player, except the
+// creatures of a boss or an event.
 function findFoe(e, m) {
   let best = SEES;
   m.target = m.slot = null;
@@ -65,7 +93,7 @@ function findFoe(e, m) {
     best = d;
     return true;
   };
-  for (const o of enemies) {
+  for (const o of e.escort === undefined ? soldiers() : awake()) {
     if (o.hp <= 0 || o === e || Math.abs(o.x - e.x) > SEES || Math.abs(o.y - e.y) > SEES) continue;
     const foe =
       o.kind === 'soldier' ? o.side !== e.side : e.escort !== undefined && !o.friend && !o.practice && !fightOf(o) && onGround(o);
@@ -84,25 +112,11 @@ function findFoe(e, m) {
 function attack(e, m, foe) {
   const role = ROLES[e.role];
   e.cool = role.every;
-  e.swing = 0.28;
+  e.swing = SWING;
   e.tx = Math.round(foe.x);
   e.ty = Math.round(foe.y);
-  if (m.slot) {
-    if (e.role === 'archer') {
-      const d = Math.hypot(foe.x - e.x, foe.y - e.y) || 1;
-      enemyShots.push(
-        enemyShot(
-          {
-            ...{ x: e.x, y: e.y, vx: ((foe.x - e.x) / d) * 270, vy: ((foe.y - e.y) / d) * 270 },
-            ...{ life: 1.6, r: 6, damage: e.damage },
-          },
-          e,
-          foe,
-        ),
-      );
-    } else if (foe.inv <= 0) asPlayer(m.slot, () => hurtPlayer(e.damage, 0.65, 6, e.name || 'Guard strike', false));
-    return;
-  }
+  if (m.slot)
+    return strikePlayer(e, m.slot, e.role === 'archer' && { speed: 270, life: 1.6 }, { push: 6, name: e.name || 'Guard strike' });
   foe.hp -= e.damage * AMONG_THEMSELVES;
   foe.hit = 0.16;
   if (alivePlayers().some((s) => Math.hypot(s.avatar.x - foe.x, s.avatar.y - foe.y) < 700)) burst(foe.x, foe.y - 6, '#ffe3a8', 3);
@@ -145,12 +159,17 @@ function march(e, m, goal, dt) {
 export function updateSoldier(e, dt) {
   const m = mindOf(e),
     role = ROLES[e.role];
-  e.hit = Math.max(0, e.hit - dt);
-  e.slow = Math.max(0, e.slow - dt);
+  // The front is far away most of the time, and its battles go on: in fewer, longer steps.
+  dt += m.owed;
+  m.owed = 0;
+  if (dt < UNSEEN && outOfSight(e)) {
+    m.owed = dt;
+    return;
+  }
   e.cool = Math.max(0, e.cool - dt);
   e.swing = Math.max(0, e.swing - dt);
   if ((m.think -= dt) <= 0) {
-    const levels = Math.max(0, Math.min(50, localSlot.avatar.level - 10));
+    const levels = clamp(levelNear(e) - 10, 0, 50);
     const max = Math.round(role.hp * (1 + levels * 0.041));
     if (max !== e.max) {
       e.hp = (e.hp * max) / e.max;
@@ -171,7 +190,7 @@ export function updateSoldier(e, dt) {
       anchor = leader ? leader.avatar : road[m.at];
     if (Math.hypot(anchor.x - e.x, anchor.y - e.y) < STRAYS) {
       const reach = role.reach + (e.role === 'archer' ? 0 : e.r + (foe.r || 17));
-      const inReach = d <= reach && canReach(e, foe, e.role === 'archer' ? 'shot' : 'melee');
+      const inReach = d <= reach && sees(e, foe, e.role === 'archer' ? 'shot' : 'melee');
       if (d > reach * 0.9 || !inReach) {
         const goal = approach(e, foe);
         walk(e, goal.x, goal.y, e.speed, dt);

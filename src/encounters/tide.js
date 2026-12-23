@@ -6,9 +6,9 @@ import { chasmRoute } from '../world/chasms.js';
 import { passRoute } from '../world/scarps.js';
 import { didDeed } from '../quests/journey.js';
 import { player, slots, asPlayer, state } from '../core/state.js';
-import { forEachParticipant, nearestAlive } from '../core/party.js';
+import { forEachInside, forEachParticipant, inRoom, nearestAlive } from '../core/party.js';
 import { pocketAt } from '../core/constants.js';
-import { emit, toast, burst, gameSfx, uiChanged } from '../core/events.js';
+import { announce, burst, emit, fightSfx, gameSfx, toast, uiChanged } from '../core/events.js';
 import { enemies } from '../world/map.js';
 import {
   port,
@@ -24,15 +24,14 @@ import {
   gyreGates,
   gyrePair,
 } from '../world/tide.js';
-import { dungeonTeleport } from './dungeon.js';
+import { teleportTo } from '../player/teleport.js';
 import { encounterActive, fightBusyToast } from './rules.js';
-import { dismount } from '../player/mounts.js';
 import { gainXp, killXp, progress } from '../player/progress.js';
-import { addRelic, dropRelic } from '../items/gear.js';
+import { addRelic, bossFell, dropRelic } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { shape, clearShapes } from '../combat/shapes.js';
 import { watchPlayers, ahead } from './predict.js';
-export const titles = ['Varric the Breakwater', 'Sister of the Gyre', 'The Coral Regent', 'Nhal, the Sea Below'];
+const titles = ['Varric the Breakwater', 'Sister of the Gyre', 'The Coral Regent', 'Nhal, the Sea Below'];
 const zone = (p = player) => pocketAt(p.x, p.y);
 const distance = (a, b = player) => Math.hypot(a.x - b.x, a.y - b.y);
 const team = (z) => slots.filter((o) => zone(o.avatar) === z && !o.sim.dead);
@@ -48,129 +47,118 @@ function clean(z) {
   if (z === 'rift') {
     clearOath();
     clearGyre();
-    Object.assign(s, { stage: 0, mode: 'idle', text: '', breakTime: 0, crownWaveAt: null });
+    Object.assign(s, { stage: 0, mode: 'idle', text: '', breakTime: 0, broken: false, crownWaveAt: null });
   }
 }
 function travel(h, msg) {
-  dismount();
-  player.alt = 0;
-  dungeonTeleport(h.x, h.y);
+  teleportTo(h.x, h.y);
   if (h === port || h === dock) emit({ type: 'passage', westbound: h === dock });
   toast(msg);
 }
-const beacon = () => shrines.findIndex((h) => distance(h) < 108);
+const beacon = () => (zone() === 'tide' ? shrines.findIndex((h) => distance(h) < 108) : -1);
+const ruin = () => ruins.findIndex((h) => distance(h) < 95);
 const reliquary = () =>
+  zone() === 'rift' &&
   vaults.find((v) => v.stage <= s.stage && distance(v) < 110 && !progress().bosses.includes('votive' + v.stage));
-function hint() {
-  if (zone() === 'rift' && reliquary()) return 'E · RECOVER A DIVER’S VOW';
-  if (distance(throne) < 135) return 'E · RAID · THE SUNKEN CROWN';
-  if (ruins.some((h) => distance(h) < 95)) return 'E · LISTEN TO THE STONE';
-  if (distance(port) < 119) return 'E · FERRY TO VESPERRA';
-  if (zone() === 'tide') {
-    if (distance(dock) < 120) return 'E · FERRY TO SALTWIND';
-    if (distance(gate) < 140) return 'E · OPEN THE PEARL VAULT';
-    if (beacon() >= 0) return 'E · LIGHT THE BEACON';
-  }
-  if (zone() === 'rift' && (distance(stairs) < 105 || (s.mode === 'clear' && distance(last) < 160)))
-    return crownSealed() ? 'STAIRS SEALED · BOSS ACTIVE' : 'E · RETURN TO THE WASTES';
-  return '';
-}
-function start() {
-  if (!hint()) return;
-  if (zone() === 'rift') {
-    const v = reliquary();
-    if (!v) {
-      if (crownSealed()) return toast('THE SEA HOLDS THE STAIRS SHUT');
-      return travel(throne, 'SHADOW WASTES');
-    }
-    const log = progress().bosses;
-    log.push('votive' + v.stage);
-    burst(v.x, v.y, '#ffd892', 28);
-    gameSfx('loot');
-    const n = vaults.filter((site) => log.includes('votive' + site.stage)).length;
-    if (n === 3) {
-      addRelic(
-        {
-          name: 'Oath of the Last Diver',
-          equipSlot: 'ring',
-          icon: '◌',
-          stats: { haste: 6, leech: 4, damage: 5 },
-          lore: 'The last name on the bell was yours.',
-        },
-        'Epic',
-      );
-      uiChanged('bag');
-      return toast('THREE VOWS · OATH OF THE LAST DIVER');
-    }
-    grantCurrency('coin', 24);
-    return toast(
-      'DIVER’S VOW ' + n + '/3 · ' + ['THE BELL STILL TOLLS', 'IT CALLS FROM BELOW', 'THE FOURTH ONE ANSWERS'][v.stage],
-    );
-  }
-  const idx = ruins.findIndex((h) => distance(h) < 95);
-  const b = progress().bosses;
-  if (idx >= 0) {
-    if (!b.includes('echo' + idx)) b.push('echo' + idx);
-    const count = ruins.filter((_, i) => b.includes('echo' + i)).length;
-    if (count === 3 && !b.includes('echoReward')) {
-      b.push('echoReward');
-      addRelic({ equipSlot: 'ring', icon: '◌', name: 'Loop of the Nameless', stats: { leech: 3, damage: 4 } }, 'Rare');
-      gameSfx('victory');
-      return toast('A RING FALLS FROM THE STONE');
-    }
-    return toast(
-      ['WEST · SOMEONE IS KNOCKING FROM BELOW', 'EAST · THE CROWN WAS A LID', 'SOUTH · THERE WERE FOUR OF US'][idx] +
-        ' · ' +
-        count +
-        '/3',
-    );
-  }
-  if (zone() === 'tide' && distance(gate) < 140) {
-    if (!b.includes('signal')) return toast('LIGHT ALL THREE BEACONS FIRST');
-    if (b.includes('pearlVault')) return toast('THE VAULT IS EMPTY');
-    b.push('pearlVault');
-    didDeed('pearlVault');
+// Every place where E does something: the words at the key, and the deed.
+const USES = [
+  { at: reliquary, hint: 'E · RECOVER A DIVER’S VOW', use: recoverVow },
+  {
+    at: () => zone() === 'rift' && (distance(stairs) < 105 || (s.mode === 'clear' && distance(last) < 160)),
+    hint: () => (crownSealed() ? 'STAIRS SEALED · BOSS ACTIVE' : 'E · RETURN TO THE WASTES'),
+    use: () => (crownSealed() ? toast('THE SEA HOLDS THE STAIRS SHUT') : travel(throne, 'SHADOW WASTES')),
+  },
+  { at: () => distance(throne) < 135, hint: 'E · RAID · THE SUNKEN CROWN', use: descend },
+  { at: () => ruin() >= 0, hint: 'E · LISTEN TO THE STONE', use: listen },
+  {
+    at: () => distance(port) < 119,
+    hint: 'E · FERRY TO VESPERRA',
+    use: () => travel(dock, 'VESPERRA · THREE BEACONS GUARD THE CROWN'),
+  },
+  { at: () => distance(dock) < 120, hint: 'E · FERRY TO SALTWIND', use: () => travel(port, 'SALTWIND STRAND') },
+  { at: () => distance(gate) < 140, hint: 'E · OPEN THE PEARL VAULT', use: openVault },
+  { at: () => beacon() >= 0, hint: 'E · LIGHT THE BEACON', use: lightBeacon },
+];
+const useHere = () => USES.find((u) => u.at());
+function recoverVow() {
+  const v = reliquary(),
+    log = progress().bosses;
+  log.push('votive' + v.stage);
+  burst(v.x, v.y, '#ffd892', 28);
+  gameSfx('loot');
+  const n = vaults.filter((site) => log.includes('votive' + site.stage)).length;
+  if (n === 3) {
     addRelic(
-      { equipSlot: 'trinket', name: 'Beacon of the Exiles', icon: '✦', stats: { damage: 5, healing: 8, haste: 3 } },
-      'Rare',
+      {
+        name: 'Oath of the Last Diver',
+        equipSlot: 'ring',
+        icon: '◌',
+        stats: { haste: 6, leech: 4, damage: 5 },
+        lore: 'The last name on the bell was yours.',
+      },
+      'Epic',
     );
-    return toast('BEACON OF THE EXILES · RARE TRINKET');
+    uiChanged('bag');
+    return toast('THREE VOWS · OATH OF THE LAST DIVER');
   }
-  if (distance(throne) < 135) {
-    if (encounterActive('tide')) return fightBusyToast();
-    if (s.mode === 'clear') return toast('WAIT FOR THE RAID TO LEAVE');
-    travel(stairs, 'THE SUNKEN CROWN · CROSS THE THREE SEALS');
-    if (s.mode === 'idle') {
-      s.stage = 0;
-      s.mode = 'approach';
-      s.text = 'East · Break the shield line';
-    }
-    return;
+  grantCurrency('coin', 24);
+  toast('DIVER’S VOW ' + n + '/3 · ' + ['THE BELL STILL TOLLS', 'IT CALLS FROM BELOW', 'THE FOURTH ONE ANSWERS'][v.stage]);
+}
+function listen() {
+  const i = ruin(),
+    log = progress().bosses;
+  if (!log.includes('echo' + i)) log.push('echo' + i);
+  const heard = ruins.filter((_, j) => log.includes('echo' + j)).length;
+  if (heard === 3 && !log.includes('echoReward')) {
+    log.push('echoReward');
+    addRelic({ equipSlot: 'ring', icon: '◌', name: 'Loop of the Nameless', stats: { leech: 3, damage: 4 } }, 'Rare');
+    gameSfx('victory');
+    return toast('A RING FALLS FROM THE STONE');
   }
-  if (zone() !== 'tide') return travel(dock, 'VESPERRA · THREE BEACONS GUARD THE CROWN');
-  if (distance(dock) < 120) return travel(port, 'SALTWIND STRAND');
-  const n = beacon();
-  if (n >= 0) {
-    if (living().some((e) => distance(e, shrines[n]) < 720)) return toast('DEFEAT THE BEACON GUARD');
-    const log = progress().bosses,
-      id = 'beacon' + n;
-    if (!log.includes(id)) {
-      log.push(id);
-      grantCurrency('frostCrystal', 2);
-      gainXp(16);
-      gameSfx('victory');
-    }
-    const count = shrines.filter((_, j) => log.includes('beacon' + j)).length;
-    if (count === 3 && !log.includes('signal')) log.push('signal');
-    return toast(count === 3 ? 'THE PEARL VAULT OPENS · NORTHEAST' : count + ' / 3 BEACONS LIT');
+  const says = ['WEST · SOMEONE IS KNOCKING FROM BELOW', 'EAST · THE CROWN WAS A LID', 'SOUTH · THERE WERE FOUR OF US'][i];
+  toast(says + ' · ' + heard + '/3');
+}
+function openVault() {
+  const log = progress().bosses;
+  if (!log.includes('signal')) return toast('LIGHT ALL THREE BEACONS FIRST');
+  if (log.includes('pearlVault')) return toast('THE VAULT IS EMPTY');
+  log.push('pearlVault');
+  didDeed('pearlVault');
+  addRelic({ equipSlot: 'trinket', name: 'Beacon of the Exiles', icon: '✦', stats: { damage: 5, healing: 8, haste: 3 } }, 'Rare');
+  toast('BEACON OF THE EXILES · RARE TRINKET');
+}
+function descend() {
+  if (encounterActive('tide')) return fightBusyToast();
+  if (s.mode === 'clear') return toast('WAIT FOR THE RAID TO LEAVE');
+  travel(stairs, 'THE SUNKEN CROWN · CROSS THE THREE SEALS');
+  if (s.mode !== 'idle') return;
+  s.stage = 0;
+  s.mode = 'approach';
+  s.text = 'East · Break the shield line';
+}
+function lightBeacon() {
+  const n = beacon(),
+    log = progress().bosses;
+  if (living().some((e) => distance(e, shrines[n]) < 720)) return toast('DEFEAT THE BEACON GUARD');
+  if (!log.includes('beacon' + n)) {
+    log.push('beacon' + n);
+    grantCurrency('frostCrystal', 2);
+    gainXp(16);
+    gameSfx('victory');
   }
+  const lit = shrines.filter((_, j) => log.includes('beacon' + j)).length;
+  if (lit === 3 && !log.includes('signal')) log.push('signal');
+  toast(lit === 3 ? 'THE PEARL VAULT OPENS · NORTHEAST' : lit + ' / 3 BEACONS LIT');
 }
 function spawn(h, index, dx, dy, role, region) {
-  const party = team(region),
+  // In the open country only whoever comes to the Nightgate counts, not friends on the other side of the world.
+  const party = region ? team(region) : team('').filter((o) => distance(o.avatar, h) < 1500),
     level = Math.max(region === 'tide' ? 1 : 60, ...party.map((a) => a.avatar.level)),
     boss = index >= 0;
   const hp = Math.round(
-    (boss ? [1050, 1350, 1680, 2150][index] : role ? 102 : 152) * (1 + 0.112 * (level - 1)) * (1 + 0.62 * (party.length - 1)),
+    (boss ? [1050, 1350, 1680, 2150][index] : role ? 102 : 152) *
+      (1 + 0.112 * (level - 1)) *
+      (1 + 0.62 * Math.max(0, party.length - 1)),
   );
   enemies.push({
     x: h.x + dx,
@@ -191,7 +179,8 @@ function spawn(h, index, dx, dy, role, region) {
     slow: 0,
     clock: 1 + Math.abs(dy) / 260,
     turn: 0,
-    wind: 0,
+    wind: 0, // until its blow lands: the arms go up
+    hold: 0, // until it walks again
     anim: 0,
   });
   return enemies.at(-1);
@@ -229,7 +218,7 @@ function gates() {
     e.r = 16;
     burst(e.x, e.y, '#64dfee', 14);
   }
-  each('rift', () => gameSfx('wave'));
+  fightSfx('wave');
 }
 
 // A timed hop clears the low crests. Flank one player's predicted position, taking turns around the party.
@@ -249,6 +238,8 @@ function undertow(b) {
       y: p.y,
       tide: 'rift',
       lowPulse: true,
+      warns: true,
+      school: 'abyss',
       label: 'UNDERTOW · JUMP',
       color: '#ff867c',
       damage: 12 * (1 + 0.052 * (b.level - 1)),
@@ -274,6 +265,7 @@ function undertow(b) {
 }
 function summon(i) {
   s.mode = 'battle';
+  s.broken = i === 3;
   s.text = titles[i];
   s.crownWaveAt = state.time;
   const boss = spawn(rooms[Math.min(2, i)], i, 110, 0, 0, 'rift');
@@ -284,10 +276,8 @@ function summon(i) {
     boss.pulseTurn = 0;
     s.text = 'Jump the undertow · Watch the twelve gates';
   }
-  each('rift', () => {
-    toast(titles[i].toUpperCase());
-    gameSfx('horn');
-  });
+  announce(titles[i].toUpperCase());
+  fightSfx('horn');
 }
 let populated = false;
 function update(dt) {
@@ -329,124 +319,104 @@ function update(dt) {
   if (s.mode === 'battle' && s.stage === 1) gates();
   if (s.mode === 'break' && (s.breakTime -= dt) <= 0) summon(3);
 }
+// Walks towards the player, or back to its own ground when they have left it. True: nothing is between the two.
+function approach(e, target, near, h, dt) {
+  const next = zone(e) === 'tide' ? passRoute(e, chasmRoute(e, target)) : target,
+    angle = Math.atan2(next.y - e.y, next.x - e.x),
+    direct = next === target;
+  e.face = angle;
+  if (e.hold > 0 || (direct && distance(target, e) <= near)) return direct;
+  const step = dt * (e.index >= 0 ? 119 : e.gyreGate !== undefined ? 171 : 139) * (e.slow ? 0.55 : 1),
+    x = e.x + step * Math.cos(angle),
+    y = e.y + step * Math.sin(angle);
+  if (distance({ x, y }, h) < h.r - 40) tryMove(e, x, y);
+  return direct;
+}
+// What they do. `cast` lays a warning on the floor; a: towards where the player will be; odd: every other time.
+// Each answers with what differs from { wind: until the blow, hold: stands still, rest: until the next one }.
+function herald(e, cast, a) {
+  cast('cone', {
+    ...{ a, r: 171, w: 0.8, delay: 0.84, gyreGate: e.gyreGate, label: 'Herald’s hook', color: '#cc91ff' },
+    ...{ damage: 0.26 * e.level + 5, share: 0.019 },
+  });
+  return { wind: 0.84 };
+}
+function raider(e, cast, a, d) {
+  if (e.role) cast('line', { a, len: 700, half: 29 });
+  else if (d < 196) cast('cone', { a, r: 204, w: 0.89 });
+  else return { wind: 0, hold: 0, rest: 0 };
+}
+const captains = [
+  function varric(cast, a) {
+    s.text = 'Broadside · sidestep the spears';
+    for (const j of [-1, 0, 1]) cast('line', { a: a + j * 0.54, len: 2070, half: 44, delay: 1.18 + Math.abs(j) * 0.35 });
+    return { wind: 1.18 };
+  },
+  function sister(cast, a, odd) {
+    s.text = 'Follow the lanterns · Jump the red pools';
+    for (const j of [0, Math.PI]) cast('beam', { a: a + j, spin: odd ? 1.27 : -1.27, half: 29, len: 2050, lasts: 1.7 });
+    return { hold: 2.8, rest: 3.45 };
+  },
+  function regent(cast, a, odd) {
+    s.text = odd ? 'Leave the throne' : 'Shelter inside the crown';
+    if (odd) cast('circle', { r: 252, delay: 1.63 });
+    else cast('donut', { r0: 304, r: 2160, delay: 3.35 });
+    return odd ? { wind: 1.63, hold: 2.5, rest: 3.4 } : { wind: 3.35, hold: 3.4, rest: 4.2 };
+  },
+  function nhal(cast, a, odd, low) {
+    s.text = 'Slip through the breaks in the tide';
+    for (let j = 0; j < (low ? 3 : 2); j++) {
+      const turn = 0.34 - (j % 2) * 0.65;
+      cast('wave', { speed: 244, width: 36, until: 1960, delay: 1 + j * 1.18, gaps: [a + turn, a + 2.8 + turn], gap: 0.42 });
+    }
+    return { wind: 1, rest: 3.65 };
+  },
+];
 function act(e, dt) {
   const z = zone(e),
     p = nearestAlive(e).avatar,
     d = distance(p, e),
     boss = e.index >= 0;
   if (zone(p) !== z) return;
-  e.hit = Math.max(0, e.hit - dt);
-  e.slow = Math.max(0, e.slow - dt);
   e.wind = Math.max(0, e.wind - dt);
+  e.hold = Math.max(0, (e.hold || 0) - dt);
   if (boss && z === 'rift' && tickOath(e, team('rift'), dt)) {
     if (e.index === 1) e.pulseAt = state.time + 1.4;
     return;
   }
-  const herald = e.gyreGate !== undefined;
-  if (herald && (state.time - e.born < 0.52 || s.oath === 'bells')) return;
-  if (e.stun > 0) {
-    e.stun -= dt;
-    return;
-  }
+  const risen = e.gyreGate !== undefined;
+  if (risen && (state.time - e.born < 0.52 || s.oath === 'bells')) return;
   if (e.index === 1) undertow(e);
-  const h = z === 'rift' ? rooms[s.stage] : { x: e.hx, y: e.hy, r: 475 };
-  const home = distance(p, h) > h.r + 180;
-  const target = home ? h : p,
-    next = z === 'tide' ? passRoute(e, chasmRoute(e, target)) : target,
-    angle = Math.atan2(next.y - e.y, next.x - e.x);
-  e.face = angle;
-  if (!e.wind && (next !== target || distance(target, e) > (home ? 20 : e.role ? 246 : 78))) {
-    const step = dt * (boss ? 119 : herald ? 171 : 139) * (e.slow ? 0.55 : 1),
-      x = e.x + step * Math.cos(angle),
-      y = e.y + step * Math.sin(angle);
-    if (distance({ x, y }, h) < h.r - 40) tryMove(e, x, y);
-  }
-  if (home || d > 950 || (e.clock -= dt) > 0 || next !== target || (herald && d >= 153)) return;
+  const h = z === 'rift' ? rooms[s.stage] : { x: e.hx, y: e.hy, r: 475 },
+    left = distance(p, h) > h.r + 180;
+  const direct = approach(e, left ? h : p, left ? 20 : e.role ? 246 : 78, h, dt);
+  if (left || d > 950 || (e.clock -= dt) > 0 || !direct || (risen && d >= 153)) return;
   const q = ahead(p, 0.37, h),
     a = Math.atan2(q.y - e.y, q.x - e.x),
-    k = e.turn++ % 2;
+    odd = e.turn++ % 2 === 1,
+    low = e.hp < e.max * 0.35;
   const cast = (kind, data) =>
     shape({
-      kind,
-      x: e.x,
-      y: e.y,
-      delay: 1.13,
+      ...{ kind, x: e.x, y: e.y, delay: 1.13, tide: z, warns: z === 'rift', school: z === 'rift' ? 'abyss' : 'tide' },
       damage: (boss ? 17 : 6) * (1 + 0.052 * (e.level - 1)),
       share: boss ? 0.09 : 0.024,
-      tide: z,
-      label: (boss ? titles[e.index] || 'Reef lord' : 'Saltwind raider') + ' · ' + kind,
+      label: (boss ? titles[e.index] : 'Saltwind raider') + ' · ' + kind,
       color: boss ? '#ff9664' : '#ffdc90',
       ...data,
     });
-  e.wind = 0.84;
-  e.clock = boss ? (e.hp < e.max * 0.4 ? 2.05 : 2.6) : 2.9;
-  if (!boss) {
-    if (herald) {
-      cast('cone', {
-        a,
-        r: 171,
-        w: 0.8,
-        delay: 0.84,
-        gyreGate: e.gyreGate,
-        label: 'Herald’s hook',
-        color: '#cc91ff',
-        damage: 0.26 * e.level + 5,
-        share: 0.019,
-      });
-      return;
-    }
-    if (e.role) cast('line', { a, len: 700, half: 29 });
-    else if (d < 196) cast('cone', { a, r: 204, w: 0.89 });
-    else e.clock = e.wind = 0;
-    return;
-  }
-  each(z, () => gameSfx('undertow'));
-  if (k && e.index !== 1) {
-    for (const u of team(z)) {
-      const t = ahead(u.avatar, 0.46, h);
-      cast('circle', { ...t, r: 109, label: 'UNDERTOW' });
+  if (boss) {
+    fightSfx('undertow');
+    if (odd && e.index !== 1) for (const u of team(z)) cast('circle', { ...ahead(u.avatar, 0.46, h), r: 109, label: 'UNDERTOW' });
+    if (odd && low && e.index !== 3) {
+      const gaps = [a - 0.42, a + Math.PI * 0.6, a - Math.PI * 0.6];
+      for (let n = 0; n < (e.index === 1 ? 2 : 1); n++)
+        cast('wave', { speed: 190, width: 27, until: 1050, delay: 1.68 + n * 1.27, gaps, gap: 0.58 });
     }
   }
-  const low = e.hp < e.max * 0.35;
-  if (low && k && e.index !== 3) {
-    const crests = e.index === 1 ? 2 : 1;
-    for (let n = 0; n < crests; n++)
-      cast('wave', {
-        speed: 190,
-        width: 27,
-        until: 1050,
-        delay: 1.68 + n * 1.27,
-        gaps: [a - 0.42, a + Math.PI * 0.6, a - Math.PI * 0.6],
-        gap: 0.58,
-      });
-  }
-  if (e.index === 0) {
-    s.text = 'Broadside · sidestep the spears';
-    for (const j of [-1, 0, 1]) cast('line', { a: a + j * 0.54, len: 2070, half: 44, delay: 1.18 + Math.abs(j) * 0.35 });
-  } else if (e.index === 1) {
-    s.text = 'Follow the lanterns · Jump the red pools';
-    for (const j of [0, Math.PI]) cast('beam', { a: a + j, spin: k ? 1.27 : -1.27, half: 29, len: 2050, lasts: 1.7 });
-    e.wind = 2.8;
-    e.clock = 3.45;
-  } else if (e.index === 2) {
-    s.text = k ? 'Leave the throne' : 'Shelter inside the crown';
-    if (k) cast('circle', { r: 252, delay: 1.63 });
-    else cast('donut', { r0: 304, r: 2160, delay: 3.35 });
-    e.wind = k ? 2.5 : 3.4;
-    e.clock = k ? 3.4 : 4.2;
-  } else {
-    s.text = 'Slip through the breaks in the tide';
-    for (let j = 0; j < (low ? 3 : 2); j++)
-      cast('wave', {
-        speed: 244,
-        width: 36,
-        until: 1960,
-        delay: 1 + j * 1.18,
-        gaps: [a + 0.34 - (j % 2) * 0.65, a + 3.14 - (j % 2) * 0.65],
-        gap: 0.42,
-      });
-    e.clock = 3.65;
-  }
+  const own = boss ? captains[e.index](cast, a, odd, low) : risen ? herald(e, cast, a) : raider(e, cast, a, d);
+  e.wind = own?.wind ?? 1.13;
+  e.hold = own?.hold ?? 0.84;
+  e.clock = own?.rest ?? (boss ? (e.hp < e.max * 0.4 ? 2.05 : 2.6) : 2.9);
 }
 function kill(e) {
   const z = zone(e);
@@ -462,7 +432,7 @@ function kill(e) {
     grantCurrency('coin', e.index < 0 ? 1 : 14);
   };
   // Out in the open only whoever is near took part. A raid pays everybody inside.
-  if (z === 'rift') each(z, pay);
+  if (z === 'rift') forEachInside(z, pay);
   else forEachParticipant(e, pay);
   if (!z) {
     if (!living().some((u) => !zone(u))) {
@@ -478,12 +448,13 @@ function kill(e) {
   if (e.index < 0) return summon(s.stage);
   clearOath();
   if (e.index < 3)
-    each('rift', () => {
+    forEachInside('rift', () => {
       const id = 'crown' + e.index,
         b = progress().bosses;
       if (b.includes(id)) return;
       b.push(id);
-      dropRelic(e,
+      dropRelic(
+        e,
         [
           {
             equipSlot: 'shoulders',
@@ -527,30 +498,26 @@ function kill(e) {
     s.mode = 'clear';
     s.text = 'E · Return at the shattered throne';
   }
-  each('rift', () => {
-    gameSfx('victory');
-    toast(s.text.toUpperCase());
-    if (e.index === 3) {
-      didDeed('nhal');
-      const log = progress().bosses;
-      if (!log.includes('nhal')) {
-        log.push('nhal');
-        const it = dropRelic(e,
-          {
-            equipSlot: 'trinket',
-            icon: '◈',
-            effect: 'eclipse',
-            name: 'The Hollow Pearl',
-            lore: 'Every eighth strike adds 60% damage and restores 6% maximum health.',
-            stats: { leech: 3, damage: 5, healing: 8 },
-          },
-          'Epic',
-        );
-        it.name = 'The Hollow Pearl';
-        toast('EPIC · THE HOLLOW PEARL');
-      } else grantCurrency('frostCrystal', 5);
-      uiChanged('bag');
-    }
+  fightSfx('victory');
+  announce(s.text.toUpperCase());
+  if (e.index < 3) return;
+  forEachInside('rift', () => {
+    if (!bossFell('nhal')) return grantCurrency('frostCrystal', 5);
+    const pearl = dropRelic(
+      e,
+      {
+        equipSlot: 'trinket',
+        icon: '◈',
+        effect: 'eclipse',
+        name: 'The Hollow Pearl',
+        lore: 'Every eighth strike adds 60% damage and restores 6% maximum health.',
+        stats: { leech: 3, damage: 5, healing: 8 },
+      },
+      'Epic',
+    );
+    pearl.name = 'The Hollow Pearl';
+    toast('EPIC · THE HOLLOW PEARL');
+    uiChanged('bag');
   });
 }
 export const tideFight = {
@@ -565,11 +532,17 @@ export const tideFight = {
     populated = false;
   },
   busy: () => s.mode !== 'idle',
+  loud: () => ['guard', 'battle', 'break'].includes(s.mode),
+  joins: inRoom('rift'),
+  everywhere: (e) => e.index >= 0, // the halls are wider than what a guest is sent
   update,
   updateMob: act,
   kill,
-  hint,
-  start,
+  hint() {
+    const text = useHere()?.hint;
+    return typeof text === 'function' ? text() : text || '';
+  },
+  start: () => useHere()?.use(),
   bar() {
     if (zone() !== 'rift') return null;
     const b = living().find((e) => e.index >= 0);

@@ -9,23 +9,21 @@ import { clamp, hash2 } from '../core/math.js';
 import { player, state } from '../core/state.js';
 import { progress } from '../player/progress.js';
 import { drawCombat, drawParty, drawTradersAndChests } from './actors.js';
-import { H, W, cam, ctx, zoom } from './canvas.js';
+import { cam, ctx, zoom, inView, stillCanvas, W, H } from './canvas.js';
 import { drawPerson } from './people.js';
-import { cameraImpact, shake } from './effects.js';
+import { openView } from './effects.js';
 import { linear } from './gradients.js';
-import { terrainCanvas } from './ground.js';
 import { drawLantern } from './rivers.js';
 import { layerOf } from '../world/layers.js';
-import { aeris, islandEdge, islands, windRings } from '../world/sky.js';
+import { SANCTUM, aeris, islandEdge, islands, launchPad, windRings } from '../world/sky.js';
 import { waypoints } from '../world/waypoints.js';
 import { forEachFlock } from './wilds.js';
 
-const inView = (x, y, pad = 80) => x + pad >= cam.x && x - pad <= cam.x + W && y + pad >= cam.y && y - pad <= cam.y + H;
 import { field } from './drift.js';
 let clouds = null;
 function makeClouds() {
   return [0, 1, 2].map((n) => {
-    const c = terrainCanvas(640, 360),
+    const c = stillCanvas(640, 360),
       g = c.getContext('2d');
     // Blue-grey undersides first, then white tops.
     for (const [dy, color] of [
@@ -75,7 +73,7 @@ function bakeIsland(o) {
   const pad = 60,
     w = o.r * 2 + pad * 2,
     h = o.r * 2 + pad * 2 + o.r * 1.1,
-    c = terrainCanvas(w * BAKE, h * BAKE),
+    c = stillCanvas(w * BAKE, h * BAKE),
     g = c.getContext('2d'),
     p = PALETTE[o.kind],
     shape = (grow, dy, squash = 1) => {
@@ -234,7 +232,7 @@ function bakeIsland(o) {
     return { x: Math.cos(a) * r, y: Math.sin(a) * r, i };
   }).sort((a, b) => a.y - b.y);
   for (const t of things) {
-    if (o.kind === 'sanctum' && (t.y < -40 || Math.hypot(t.x - 210, t.y) < 83)) continue;
+    if (o.kind === 'sanctum' && (t.y < -40 || Math.hypot(t.x - (launchPad.x - SANCTUM.x), t.y) < 83)) continue;
     const tall = 34 + hash2(t.i, o.seed + 9) * 34;
     dot(t.x + 4, t.y + 4, 18, 7, '#16243a44');
     if (o.kind === 'crystal' || o.kind === 'storm') {
@@ -467,9 +465,7 @@ function drawBirds() {
   });
 }
 export function drawSkyScene() {
-  ctx.save();
-  if (shake > 0) cameraImpact(ctx);
-  ctx.translate(-cam.x, -cam.y);
+  openView(ctx);
   lightsForView(true);
   firmament();
   cloudLayer(12, 0.52, 1.75, 0.45, 9, 40);
@@ -479,7 +475,7 @@ export function drawSkyScene() {
   drawGloam();
   const passed = progress().rings || [];
   for (const o of islands) drawIsland(o);
-  drawBanks(1);
+  drawBanks(ctx, cam.x, cam.y, W, H, 1);
   for (const q of windRings) if (inView(q.x, q.y, 90)) drawRing(q, passed.includes(q.id));
   for (const w of waypoints) if (layerOf(w.y) === 'sky' && inView(w.x, w.y)) drawLantern(w.x, w.y, 3);
   if (inView(aeris.x, aeris.y)) drawPerson(aeris);

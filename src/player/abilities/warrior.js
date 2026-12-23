@@ -1,5 +1,6 @@
 // Warrior: fights up close. Cleave (with a close finisher every third swing), Earthshatter, War Banner, Second Wind, Charge.
 import { smashArea } from '../../world/breakables.js';
+import { RATES } from '../buffs.js';
 import { cue, wielded } from '../cues.js';
 import { startCharge } from '../onslaught.js';
 import { burst } from '../../core/events.js';
@@ -13,7 +14,7 @@ export const warrior = [
     const riposte = player.riposteUntil > state.time;
     const finisher = count === 2 || riposte,
       radius = finisher ? 150 + tal[1] * 10 : 115;
-    const damage = (player.shotDamage + tal[0] * 7 + tal[2] * 5) * (finisher ? 1.74 : 0.86);
+    const damage = (player.shotDamage + tal[0] * 7 + tal[2] * 5) * (finisher ? RATES.finisher : 0.86);
     player.bladeTick = Math.max(player.bladeTick || 0, state.skillCooldowns[0] + 0.05);
     cue(0, { finisher });
     smashArea(player, radius, finisher ? 3 : wielded() === 'axe' ? 2 : 1, false, finisher ? null : player.face);
@@ -21,7 +22,7 @@ export const warrior = [
     for (const t of foesNear(player.x, player.y, radius, true, player, 'melee')) {
       const offset = Math.atan2(t.y - player.y, t.x - player.x) - player.face;
       if (!finisher && Math.cos(offset) < 0.14) continue;
-      strike(t, riposte ? damage * 1.68 : damage * (hit ? 0.66 : 1), 0, riposte ? 'counter' : 0);
+      strike(t, riposte ? damage * RATES.riposte : damage * (hit ? 0.66 : 1), 0, riposte ? 'counter' : 0);
       hit = true;
       if (finisher && t.hp > 0) stun(t, 0.38);
     }

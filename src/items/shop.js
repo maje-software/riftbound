@@ -3,12 +3,30 @@ import { marketDiscount } from '../world/prosperity.js';
 import { clearControls } from '../core/actions.js';
 import { gameSfx, toast, uiChanged } from '../core/events.js';
 import { state } from '../core/state.js';
-import { encounterActive } from '../encounters/rules.js';
-import { addRelic, equipmentBases } from './gear.js';
+import { inFight } from '../encounters/rules.js';
+import { present } from '../player/ready.js';
+import { addRelic, equipmentBases, POWER } from './gear.js';
 import { goldPrice, pay } from './loot.js';
 import { VENDORS } from './vendors.js';
 
-export let offers;
+// What the wandering traders sell: rare pieces of ordinary gear.
+const rare = (slot, gold) => ({
+  cost: { coin: gold },
+  rarity: 'Rare',
+  get base() {
+    return equipmentBases.find((b) => b.equipSlot === slot);
+  },
+  get name() {
+    return 'Rare ' + this.base.name;
+  },
+  get desc() {
+    const stats = Object.entries(this.base.stats).map(
+      ([k, v]) => `+${Math.round(v * POWER.Rare)} ${k[0].toUpperCase()}${k.slice(1)}`,
+    );
+    return stats.join(', ') + ' (approx. before class bonuses)';
+  },
+});
+export const offers = [rare('legs', 24), rare('hands', 26), rare('chest', 31), rare('offhand', 36), rare('mainhand', 44)];
 export function costText(c) {
   return goldPrice(c) + ' gold';
 }
@@ -19,12 +37,12 @@ export function shopDiscount() {
 }
 export function shopPrice(cost) {
   const gold = goldPrice(cost);
-  return gold - Math.round(gold * shopDiscount() / 100);
+  return gold - Math.round((gold * shopDiscount()) / 100);
 }
 // vendor: a name from items/vendors.js, or 'vesper' for the traders who sell the offers below.
 export function openShop(vendor = 'vesper', side = null) {
-  if (!state.started || state.dead || state.won || state.talentsPaused) return;
-  if (encounterActive('dungeon')) return toast('THE TRADER WILL NOT DEAL DURING AN ENCOUNTER');
+  if (!present()) return;
+  if (inFight()) return toast('THE TRADER WILL NOT DEAL DURING AN ENCOUNTER');
   state.shopOpen = vendor;
   state.shopSide = vendor === 'gambler' ? null : side;
   state.talentsPaused = true;
@@ -52,7 +70,7 @@ export function buyOffer(i, quote) {
   }
   if (vendor) return buyWare(o, cost);
   if (!pay(cost)) return;
-  addRelic(equipmentBases[o.base], o.rarity);
+  addRelic(o.base, o.rarity);
   gameSfx('loot');
   toast('PURCHASED · ' + o.name);
   uiChanged('shop');
@@ -65,45 +83,4 @@ function buyWare(w, cost) {
   w.give();
   gameSfx('loot');
   uiChanged('shop');
-}
-
-// Runs once at startup, called by main.js.
-export function setupShop() {
-  offers = [
-    {
-      name: 'Rare Gravewalker Greaves',
-      desc: '+12 Vitality, +5 Attack (approx. before class bonuses)',
-      cost: { coin: 24 },
-      base: 7,
-      rarity: 'Rare',
-    },
-    {
-      name: 'Rare Nightreaver Gauntlets',
-      desc: '+6 Vitality, +8 Attack (approx. before class bonuses)',
-      cost: { coin: 26 },
-      base: 6,
-      rarity: 'Rare',
-    },
-    {
-      name: 'Rare Black Death Cuirass',
-      desc: '+21 Vitality, +3 Attack (approx. before class bonuses)',
-      cost: { coin: 31 },
-      base: 5,
-      rarity: 'Rare',
-    },
-    {
-      name: 'Rare Obsidian Heart',
-      desc: '+15 Vitality, +6 Attack (approx. before class bonuses)',
-      cost: { coin: 36 },
-      base: 8,
-      rarity: 'Rare',
-    },
-    {
-      name: 'Rare Voidforged Hellfrost',
-      desc: '+5 Vitality, +18 Attack (approx. before class bonuses)',
-      cost: { coin: 44 },
-      base: 9,
-      rarity: 'Rare',
-    },
-  ]; // talent points come only from levels (player/talents.js)
 }

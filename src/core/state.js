@@ -3,10 +3,10 @@ import { newProgress } from './progress.js';
 
 // Game state shared by the simulation (Phase 2). See MULTIPLAYER_PLAN.md.
 export const state = {};
-// Simulation -> presentation events. Game logic never touches the DOM, audio, particles or screen shake
-// directly: it emits events and the client applies them in flushEvents(). In multiplayer the host sends these to guests.
-// Player slots (Phase 3), declared early because emit() and the event code use them. See "Players" below.
+// Everybody who plays, see "Players" below.
 export const slots = [];
+// An open window stops the world only in a game for one. In co-op it goes on, and with it whatever can hit the reader.
+export const worldPaused = () => slots.length === 1 && state.talentsPaused;
 export let curSlot = null,
   localSlot = null;
 // Player input. The client keeps the live input; each tick the simulation works on a copy (state.input).
@@ -27,7 +27,6 @@ export let player = {
   inv: 0,
   dash: 0,
   dashCd: 0,
-  attackCd: 0,
   level: 1,
   xp: 0,
   nextXp: 72, // xpToNext(1) in player/progress.js
@@ -43,11 +42,11 @@ export let player = {
   bladeDrill: 0,
 };
 export let skills = [
-  { name: 'Ember', label: 'Ember Slash', xp: 0, level: 1, next: 8, points: 0, talents: [0, 0, 0], cost: 6.5, cd: 0.84 },
-  { name: 'Frost', label: 'Frost Nova', xp: 0, level: 1, next: 8, points: 0, talents: [0, 0, 0], cost: 10, cd: 1.8 },
-  { name: 'Storm', label: 'Storm Chain', xp: 0, level: 1, next: 8, points: 0, talents: [0, 0, 0], cost: 11, cd: 6.5 },
-  { name: 'Life', label: 'Verdant Mend', xp: 0, level: 1, next: 8, points: 0, talents: [0, 0, 0], cost: 12.5, cd: 5.5 },
-  { name: 'Void', label: 'Riftstep', xp: 0, level: 1, next: 8, points: 0, talents: [0, 0, 0], cost: 9, cd: 3.0 },
+  { name: 'Ember', label: 'Ember Slash', talents: [0, 0, 0], cost: 6.5, cd: 0.84 },
+  { name: 'Frost', label: 'Frost Nova', talents: [0, 0, 0], cost: 10, cd: 1.8 },
+  { name: 'Storm', label: 'Storm Chain', talents: [0, 0, 0], cost: 11, cd: 6.5 },
+  { name: 'Life', label: 'Verdant Mend', talents: [0, 0, 0], cost: 12.5, cd: 5.5 },
+  { name: 'Void', label: 'Riftstep', talents: [0, 0, 0], cost: 9, cd: 3.0 },
 ];
 state.selectedSkill = 0;
 state.skillCooldowns = [0, 0, 0, 0, 0];
@@ -90,11 +89,10 @@ export let bag = [
   },
 ];
 state.started = false;
-state.won = false;
 state.dead = false;
 state.time = 0;
 state.moveTarget = null;
-state.talentsPaused = false;
+state.talentsPaused = false; // the current player has a window open
 state.rockHop = 0;
 state.rockHopPhase = 0;
 export let lootState = { coins: 0, materials: 0, counts: {} };
@@ -112,7 +110,8 @@ export let mouseWorld = { x: 0, y: 0, known: false };
 state.deathAge = 0;
 state.deathSequence = false;
 state.ritualRetryAt = 0;
-// BLACK DEATH EXPANSION — bounded waves, permanent chest rewards and a real currency sink.
+state.dogmonkeyWaveIn = 0; // until the next hounds of the violet seal
+// The open shop window and whose it is, and the number of the last item made.
 state.shopOpen = false;
 state.shopSide = null;
 state.expansionItemId = 0;
@@ -150,14 +149,17 @@ function setContext(slot) {
   lootState = slot.lootState;
   mouseWorld = slot.mouseWorld;
 }
+let named = 0; // how deep inside asPlayer(): outside of it the current player is only the default, nobody was meant
+export const inPlayer = () => named > 0;
 export function asPlayer(slot, fn) {
   const prev = curSlot;
-  if (prev === slot) return fn();
-  setContext(slot);
+  named++;
+  if (prev !== slot) setContext(slot);
   try {
     return fn();
   } finally {
-    setContext(prev);
+    named--;
+    if (prev !== slot) setContext(prev);
   }
 }
 export function slotById(id) {
@@ -192,7 +194,7 @@ let lastId = 1; // never given twice: guests and those who lost their connection
 export function addPlayer(name) {
   const t = structuredClone(newPlayerTemplate),
     id = (lastId = Math.max(lastId, ...slots.map((s) => s.id)) + 1);
-  t.avatar.x = respawnPoint.x + 40 * id;
+  t.avatar.x = respawnPoint.x + 40 * (slots.length + 1); // beside those who are here
   t.avatar.y = respawnPoint.y + 30;
   return makeSlot(id, name || 'Player ' + id, {
     ...t,

@@ -9,11 +9,8 @@ export function alivePlayers() {
   return slots.filter((s) => !s.sim.dead);
 }
 // Players whose hits this machine decides: everyone except network players (their own client decides).
-export function hittablePlayers() {
-  return slots.filter((s) => !s.sim.dead && !s.remote);
-}
 export function forEachHittable(fn) {
-  for (const s of hittablePlayers()) asPlayer(s, fn);
+  for (const s of slots) if (!s.sim.dead && !s.remote) asPlayer(s, fn);
 }
 export function everyoneDown() {
   return slots.every((s) => s.sim.dead);
@@ -56,10 +53,33 @@ export function participants(center) {
   const room = pocketAt(center.x, center.y);
   return a.filter(({ avatar }) => pocketAt(avatar.x, avatar.y) === room && spaceDistance(avatar, center) < PARTICIPANT_RANGE);
 }
-// Co-op scaling for boss and arena health: x1 solo, x1.75 for two players, x2.5 for three...
-export function partyScale(center) {
-  return 1 + 0.75 * (Math.max(1, participants(center).length) - 1);
+// For joins() in encounters/fights.js: whoever is in this instance, or within range of a place in the open world.
+export const roomOf = (s) => pocketAt(s.avatar.x, s.avatar.y);
+export const inRoom = (room) => (s) => roomOf(s) === room;
+export const around =
+  (place, range = 1400) =>
+  (s) => {
+    const at = place();
+    return !!at && !roomOf(s) && Math.hypot(s.avatar.x - at.x, s.avatar.y - at.y) < range;
+  };
+// While everybody alive is in some instance the open world stands still (core/update.js).
+export const anyoneOutside = () => slots.some((s) => !s.sim.dead && !roomOf(s));
+// How strong the opponents at a place should be: the highest level among the living players near it, or the host's.
+export function levelNear(o, range = 1400) {
+  const room = pocketAt(o.x, o.y);
+  let level = 0;
+  for (const s of slots)
+    if (!s.sim.dead && s.avatar.level > level && roomOf(s) === room && Math.hypot(s.avatar.x - o.x, s.avatar.y - o.y) < range)
+      level = s.avatar.level;
+  return level || slots[0].avatar.level;
 }
+// Everybody inside is paid when the boss of an instance falls, the fallen too.
+export function forEachInside(room, fn) {
+  for (const s of slots) if (roomOf(s) === room) asPlayer(s, fn);
+}
+// Co-op scaling for boss and arena health: x1 solo, x1.75 for two players, x2.5 for three...
+export const scaleFor = (players) => 1 + 0.75 * (Math.max(1, players) - 1);
+export const partyScale = (center) => scaleFor(participants(center).length);
 export function forEachParticipant(center, fn) {
   for (const s of participants(center)) asPlayer(s, fn);
 }

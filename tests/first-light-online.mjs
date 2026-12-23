@@ -1,35 +1,8 @@
 // Verify guest healing, party DPS, specialisation and dungeon ownership through the relay.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
-const i = process.argv.indexOf('--relay'),
-  relay = i < 0 ? '' : '&relay=' + encodeURIComponent(process.argv[i + 1]);
-const startBrowser = () =>
-  puppeteer.launch({
-    headless: true,
-    defaultViewport: { width: 1280, height: 800 },
-    args: [
-      '--disable-background-timer-throttling',
-      '--disable-renderer-backgrounding',
-      '--disable-backgrounding-occluded-windows',
-    ],
-  });
-const errors = [];
-const hostBrowser = await startBrowser(),
-  guestBrowser = await startBrowser();
-async function enter(b, mp) {
-  const p = await b.newPage();
-  p.on('pageerror', (e) => errors.push(e.message));
-  await p.goto(base + '?mp=' + mp + '&seed=12345' + relay);
-  await p.waitForSelector('#roomInfo .code');
-  if (mp !== 'new') await p.click('[data-class=hemomancer]');
-  await startCampaign(p);
-  await p.waitForFunction(() => document.querySelector('#overlay').style.display === 'none');
-  return p;
-}
+import { openPair } from './browser.mjs';
+const { host, guest, errors, close } = await openPair({ classes: [null, 'hemomancer'] });
 try {
-  const host = await enter(hostBrowser, 'new');
-  const guest = await enter(guestBrowser, await host.$eval('#roomInfo .code', (e) => e.textContent));
   await host.waitForFunction(() => __riftboundDebug.peek().slots.some((s) => s.remote && s.avatar.classId === 'hemomancer'));
   await guest.waitForSelector('#sworn [data-ally="1"]', { visible: true });
   // Grounded teammates see the reward and both trims. They never inherit flight.
@@ -104,5 +77,5 @@ try {
   assert.deepEqual(errors, []);
   console.log('Guest entry, shared Works state and party scaling passed');
 } finally {
-  await Promise.all([guestBrowser.close(), hostBrowser.close()]);
+  await close();
 }

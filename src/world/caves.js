@@ -29,16 +29,17 @@ const MOUTHS = [
   ['Sporefall', 14100, 6600],
   ['The Singing Crack', 16700, 4700],
 ];
+// The last two say what stands in it (render/bellworks.js) and what a sign there reads.
 const HALLS = [
-  ['grotto', 'The Copper Steps', 4800, 4200, 445],
-  ['lake', 'Inkheart Reservoir', 6500, 3750, 530],
-  ['grotto', 'The Lantern Exchange', 7900, 3200, 400],
-  ['grotto', 'Salt Cathedral', 9250, 4050, 470],
-  ['grotto', 'Gallery of Teeth', 3400, 5000, 300],
+  ['grotto', 'The Copper Steps', 4800, 4200, 445, 'cogs'],
+  ['lake', 'Inkheart Reservoir', 6500, 3750, 530, 'eye'],
+  ['grotto', 'The Lantern Exchange', 7900, 3200, 400, 'cogs'],
+  ['grotto', 'Salt Cathedral', 9250, 4050, 470, 'organ'],
+  ['grotto', 'Gallery of Teeth', 3400, 5000, 300, 'jaw'],
   ['lake', 'The Sunless Lake', 6300, 6100, 430],
-  ['grotto', 'The Bone Market', 9300, 7100, 320],
-  ['lake', 'Mirror of the Deep', 12300, 7300, 400],
-  ['grotto', 'Choir of Crystals', 15500, 6000, 330],
+  ['grotto', 'The Bone Market', 9300, 7100, 320, 'market', '↓  BELLFOUNDRY  ·  SOUTH TUNNEL'],
+  ['lake', 'Mirror of the Deep', 12300, 7300, 400, 'eye', '↓  PEARL OSSUARY  ·  SOUTH TUNNEL'],
+  ['grotto', 'Choir of Crystals', 15500, 6000, 330, 'organ'],
 ];
 // Which halls a tunnel joins, by name.
 const JOINS = [
@@ -98,7 +99,7 @@ export function inCave(x, y, r = 0, flying = false, jumping = false) {
   }
   return false;
 }
-export const hallAt = (x, y) => blackwakeAt(x,y) || halls.find((h) => Math.hypot(x - h.x, y - h.y) < h.r);
+export const hallAt = (x, y) => blackwakeAt(x, y) || halls.find((h) => Math.hypot(x - h.x, y - h.y) < h.r);
 function dig(a, b, half, rng, wild) {
   const through = [[a.x, a.y]],
     d = Math.hypot(b.x - a.x, b.y - a.y),
@@ -126,12 +127,12 @@ function dig(a, b, half, rng, wild) {
 export function setupCaves() {
   const rng = createRng(deriveSeed(worldSeed, 'caves'));
   for (const [name, x, y] of MOUTHS) {
-    const spot = freeSpot(far(x), far(y), 80, (u, v, r) => !harbourGround(u, v, r));
+    const spot = clearSpot(far(x), far(y), 80, (u, v, r) => !harbourGround(u, v, r));
     mouths.push({ name, ...spot });
     halls.push({ x: spot.x, y: spot.y + DEEP, r: 230, seed: rng() * 99, kind: 'entrance', name });
   }
-  for (const [kind, name, x, y, r] of HALLS)
-    halls.push({ x: far(x), y: far(y) + DEEP, r: Math.round(r * 1.3), seed: rng() * 99, kind, name });
+  for (const [kind, name, x, y, r, decor, sign] of HALLS)
+    halls.push({ x: far(x), y: far(y) + DEEP, r: Math.round(r * 1.3), seed: rng() * 99, kind, name, decor, sign });
   const named = (name) => halls.find((h) => h.name === name);
   for (const [a, b] of JOINS) dig(named(a), named(b), 88, rng, 330);
   for (const [name, from, angle] of VAULTS) {
@@ -232,7 +233,7 @@ function occupied(list, x, y, radius) {
   return false;
 }
 // The nearest place to (x, y) with nothing within `pad`: no tree, water, road, landmark or enemy camp.
-export function freeSpot(x, y, pad, allowed = null) {
+export function clearSpot(x, y, pad, allowed = null) {
   for (let i = 0; i < 2500; i++) {
     const a = i * 2.39996,
       r = Math.sqrt(i) * 34,

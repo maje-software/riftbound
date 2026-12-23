@@ -1,18 +1,17 @@
 // Expeditions at the three frontier sites, their waves and rewards.
 import { grantPattern, dropRelic, equipmentBases } from '../items/gear.js';
 import { canReach, spaceDistance } from '../combat/altitude.js';
-import { enemyShot, hitOnce, spawnHazard } from '../combat/hazards.js';
+import { advanceMark, enemyShot, hitOnce, spawnHazard } from '../combat/hazards.js';
 import { far } from '../core/constants.js';
-import { burst, gameSfx, toast } from '../core/events.js';
-import { asNearest, forEachHittable, forEachParticipant, nearestAlive, partyScale } from '../core/party.js';
+import { announce, burst, fightSfx, toast } from '../core/events.js';
+import { around, asNearest, forEachHittable, forEachParticipant, nearestAlive, partyScale } from '../core/party.js';
 import { simRng } from '../core/seed.js';
 import { asPlayer, enemyShots, player, state } from '../core/state.js';
-import { encounterActive } from './rules.js';
+import { encounterActive, fightBusyToast } from './rules.js';
 import { grantCurrency, spawnLoot } from '../items/loot.js';
 import { hurtPlayer } from '../player/damage.js';
-import { gainXp, killXp, progress } from '../player/progress.js';
+import { killXp, progress } from '../player/progress.js';
 import { moveEntity } from '../world/collision.js';
-import { discoveryInteract } from '../world/discoveries.js';
 import { enemies } from '../world/map.js';
 import { safeTravel, waypoints } from '../world/waypoints.js';
 import { didDeed } from '../quests/journey.js';
@@ -68,31 +67,37 @@ export const frontierEncounter = {
   hazardIn: 6,
 };
 export const frontierHazards = [];
-export function frontierInteract() {
-  if (discoveryInteract()) return true;
-  const w = waypoints.find((w) => Math.hypot(w.x - player.x, w.y - player.y) < 58 && !progress().waypoints.includes(w.id));
-  if (w) {
-    progress().waypoints.push(w.id);
-    if (!progress().roadCharm) {
-      progress().roadCharm = true;
-      grantPattern({ name:'Waystone Compass', icon:'✥', equipSlot:'trinket', stats:{haste:2,vitality:4},
-        lore:'Its needle points to the first fire you remember.' }, 'Common');
-      toast('ATTUNED · ' + w.name + ' · WAYSTONE COMPASS IN YOUR BAG');
-    } else toast('WAYPOINT ATTUNED · ' + w.name);
-    return true;
-  }
-  const site = frontierSites.find((s) => Math.hypot(s.x - player.x, s.y - player.y) < 85);
-  if (site) {
-    if (!safeTravel()) {
-      toast('FINISH THE ACTIVE ENCOUNTER FIRST');
-      return true;
-    }
-    Object.assign(frontierEncounter, { active: true, site: site.id, wave: 0, mode: 'rest', timer: 2, hazardIn: 6 });
-    toast(site.title.toUpperCase() + ' · THE SEAL OPENS');
-    gameSfx('wave');
-    return true;
-  }
-  return false;
+const siteOf = (id) => frontierSites.find((s) => s.id === id);
+// The blows, and so the warnings that show them (frontierFoes.draw.js, frontier.draw.js).
+export const WINDUP = 0.65, // seconds
+  FAN = 0.22, // the angle between the three bolts of a seraph
+  reachOf = (site) => (site === 'cinder' ? 110 : 68), // of all the others
+  RUPTURE = { warns: 1.1, lasts: 0.5 }; // seconds
+export const waystoneNear = () => waypoints.find((w) => Math.hypot(w.x - player.x, w.y - player.y) < 58);
+export const attuned = (w) => progress().waypoints.includes(w.id);
+export function attune(w) {
+  progress().waypoints.push(w.id);
+  if (progress().roadCharm) return toast('WAYPOINT ATTUNED · ' + w.name);
+  progress().roadCharm = true;
+  grantPattern(
+    {
+      name: 'Waystone Compass',
+      icon: '✥',
+      equipSlot: 'trinket',
+      stats: { haste: 2, vitality: 4 },
+      lore: 'Its needle points to the first fire you remember.',
+    },
+    'Common',
+  );
+  toast('ATTUNED · ' + w.name + ' · WAYSTONE COMPASS IN YOUR BAG');
+}
+export const sealNear = () => frontierSites.find((s) => Math.hypot(s.x - player.x, s.y - player.y) < 85);
+export function openSeal(site) {
+  if (encounterActive()) return fightBusyToast();
+  if (!safeTravel()) return toast('CREATURES ARE TOO CLOSE');
+  Object.assign(frontierEncounter, { active: true, site: site.id, wave: 0, mode: 'rest', timer: 2, hazardIn: 6 });
+  announce(site.title.toUpperCase() + ' · THE SEAL OPENS');
+  fightSfx('wave');
 }
 function resetFrontierEvent() {
   Object.assign(frontierEncounter, { active: false, site: null, wave: 0, mode: 'rest' });
@@ -101,6 +106,7 @@ function resetFrontierEvent() {
   for (let i = enemyShots.length - 1; i >= 0; i--) if (enemyShots[i].frontierShot) enemyShots.splice(i, 1);
 }
 function frontierKill(e) {
+  Object.assign(e, { windup: 0, attackIn: 1.6, arrival: 1.6 }); // for a wild one that comes back
   killXp(e, e.xpReward || 2);
   spawnLoot(e);
 }
@@ -145,78 +151,76 @@ function spawnFrontierWave(f, s) {
       }),
     );
   }
-  toast(s.title.toUpperCase() + ' · WAVE ' + f.wave + '/3');
-  gameSfx('wave');
+  announce(s.title.toUpperCase() + ' · WAVE ' + f.wave + '/3');
+  fightSfx('wave');
 }
-function updateFrontierMob(e, dt) {
-  const s = frontierSites.find((s) => s.id === e.site),
-    dx = player.x - e.x,
-    dy = player.y - e.y,
-    d = spaceDistance(e, player) || 1,
-    a = Math.atan2(dy, dx),
-    ranged = e.site === 'glass';
-  e.hit = Math.max(0, e.hit - dt);
-  e.slow = Math.max(0, e.slow - dt);
-  if (e.wild && d > 500) {
-    e.ai.state = 'idle';
-    const hx = e.homeX - e.x,
-      hy = e.homeY - e.y,
-      hd = Math.hypot(hx, hy);
-    if (hd > 8 && d < 1600) moveEntity(e, (hx / hd) * e.speed * dt, (hy / hd) * e.speed * dt);
+// Has a seraph a clear line? The ground in between is looked at four times a second.
+const lines = new WeakMap();
+function clearLine(e) {
+  let line = lines.get(e);
+  if (!line) lines.set(e, (line = { clear: false, until: -1 }));
+  if (state.time >= line.until || state.time < line.until - 0.25) {
+    line.clear = canReach(e, player, 'shot');
+    line.until = state.time + 0.25;
+  }
+  return line.clear;
+}
+function goHome(e, d, dt) {
+  Object.assign(e, { windup: 0, attackIn: 1.6 });
+  e.ai.state = 'idle';
+  const hx = e.homeX - e.x,
+    hy = e.homeY - e.y,
+    hd = Math.hypot(hx, hy);
+  if (hd > 8 && d < 1600) moveEntity(e, (hx / hd) * e.speed * dt, (hy / hd) * e.speed * dt);
+}
+function strike(e, s, d) {
+  e.attackIn = 1.6;
+  burst(e.x, e.y, s.color, 8);
+  if (s.id !== 'glass') {
+    if (d < reachOf(s.id) && player.inv <= 0 && canReach(e, player, 'melee')) hurtPlayer(e.damage, 0.64, 8, s.mob);
     return;
   }
-  e.ai.state = 'combat';
+  for (let j = -1; j <= 1 && enemyShots.length < 150; j++) {
+    const a = e.aim + j * FAN,
+      shot = { vx: Math.cos(a) * 280, vy: Math.sin(a) * 280, life: 2.2, r: 8, damage: e.damage, frontierShot: true };
+    enemyShots.push(enemyShot({ x: e.x, y: e.y, ...shot }, e, player));
+  }
+}
+function updateFrontierMob(e, dt) {
+  const s = siteOf(e.site),
+    d = spaceDistance(e, player) || 1,
+    hidden = player.stealthUntil > state.time,
+    ranged = e.site === 'glass';
   e.arrival = Math.max(0, e.arrival - dt);
-  if (e.arrival > 0) return;
+  if (e.wild && (d > 500 || hidden)) return goHome(e, d, dt);
+  e.ai.state = 'combat';
+  if (hidden) e.windup = 0; // the blow has lost its target
+  if (hidden || e.arrival > 0) return;
   e.attackIn -= dt;
   if (e.windup > 0) {
     e.windup = Math.max(0, e.windup - dt);
-    if (!e.windup) {
-      if (ranged) {
-        for (let j = -1; j <= 1; j++) {
-          const t = e.aim + j * 0.22;
-          if (enemyShots.length < 150)
-            enemyShots.push(
-              enemyShot(
-                {
-                  x: e.x,
-                  y: e.y,
-                  vx: Math.cos(t) * 280,
-                  vy: Math.sin(t) * 280,
-                  life: 2.2,
-                  r: 8,
-                  damage: e.damage,
-                  frontierShot: true,
-                },
-                e,
-                player,
-              ),
-            );
-        }
-      } else if (d < (e.site === 'cinder' ? 110 : 68) && player.inv <= 0 && canReach(e, player, 'melee'))
-        hurtPlayer(e.damage, 0.64, 8, s.mob);
-      e.attackIn = 1.6;
-      burst(e.x, e.y, s.color, 8);
-    }
+    if (!e.windup) strike(e, s, d);
     return;
   }
-  const firingLane = ranged && (d > 520 || canReach(e, player, 'shot')),
+  const a = Math.atan2(player.y - e.y, player.x - e.x),
+    firingLane = ranged && (d > 520 || clearLine(e)),
     desired = firingLane ? 240 : 48,
     step = e.speed * dt * (e.slow > 0 ? 0.48 : 1) * (d < desired && firingLane ? -0.65 : 1);
   if (d > desired || (firingLane && d < 175)) {
     const ang = a + Math.sin(state.time * 2 + e.seed) * 0.23;
     moveEntity(e, Math.cos(ang) * step, Math.sin(ang) * step);
   }
-  if (e.attackIn <= 0 && (!ranged || firingLane) && d < (ranged ? 520 : e.site === 'cinder' ? 104 : 65)) {
-    e.windup = 0.65;
+  if (e.attackIn <= 0 && (!ranged || firingLane) && d < (ranged ? 520 : reachOf(e.site) - 5)) {
+    e.windup = WINDUP;
     e.aim = a;
   }
 }
 function tickFrontierHazards(dt) {
   for (let i = frontierHazards.length - 1; i >= 0; i--) {
     const h = frontierHazards[i];
-    h.age += dt;
-    if (h.age >= 1.1 && h.age < 1.6) {
+    advanceMark(h, dt);
+    if (h.age >= RUPTURE.warns + RUPTURE.lasts) frontierHazards.splice(i, 1);
+    else if (h.age >= RUPTURE.warns)
       forEachHittable(() => {
         if (
           player.inv <= 0 &&
@@ -226,17 +230,15 @@ function tickFrontierHazards(dt) {
         )
           hurtPlayer(h.damage, 0.65, 10, 'FRONTIER RUPTURE');
       });
-      h.hit = true;
-    }
-    if (h.age >= 1.6) frontierHazards.splice(i, 1);
   }
 }
 function updateFrontiers(dt) {
   const f = frontierEncounter;
   if (!f.active) return;
-  const s = frontierSites.find((s) => s.id === f.site),
+  const s = siteOf(f.site),
     slot = nearestAlive(s);
   if (!slot || Math.hypot(slot.avatar.x - s.x, slot.avatar.y - s.y) > 600 || encounterActive('frontier')) {
+    announce(s.title.toUpperCase() + ' · EXPEDITION ABANDONED');
     resetFrontierEvent();
     return;
   }
@@ -255,7 +257,6 @@ function updateFrontiers(dt) {
               y: player.y + Math.sin(a) * r,
               r: s.id === 'cinder' ? 85 : 60,
               age: 0,
-              hit: false,
               color: s.color,
               damage: s.damage + 5,
             }),
@@ -267,7 +268,7 @@ function updateFrontiers(dt) {
           forEachParticipant(s, () => {
             progress().events[s.id]++;
             didDeed(s.id);
-            gainXp(20);
+            killXp(player, 20);
             grantCurrency('coin', 16);
             grantCurrency(s.material, 5);
             dropRelic(s, equipmentBases[Math.floor(simRng() * equipmentBases.length)], 'Rare');
@@ -288,6 +289,8 @@ function updateFrontiers(dt) {
 export const frontierFight = {
   id: 'frontier',
   busy: () => frontierEncounter.active,
+  joins: around(() => siteOf(frontierEncounter.site)),
+  loud: () => frontierEncounter.mode === 'fight',
   reset: resetFrontierEvent,
   update: updateFrontiers,
   owns: (e) => !!e.frontierMob,
@@ -295,6 +298,7 @@ export const frontierFight = {
     if (!e.wild || Math.hypot(e.x - player.x, e.y - player.y) < 1650) updateFrontierMob(e, dt); // far wildlife rests
   }),
   kill: frontierKill,
+  returns: (e) => (e.wild ? 45 : 0),
   state: frontierEncounter,
   hazards: () => [['F', frontierHazards]],
   guestTick: tickFrontierHazards,

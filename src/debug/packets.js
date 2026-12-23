@@ -77,8 +77,15 @@ export function packetOut(d, to, bytes) {
 export function packetIn(kind, from, bytes, d) {
   if (!debugOn.packets) return;
   count(inn, kind, bytes);
-  if (kind === 'snap' && d?.full) dlog('packets', `← ${from}: FULL snapshot #${d.n} ${kb(bytes)}`);
-  else if (!STEADY.has(kind)) dlog('packets', `← ${from ?? 'relay'}: ${kind} ${kb(bytes)}${words(d)}`);
+  arrived(kind, from, kb(bytes), d);
+}
+// A message put together from pieces, of `length` characters. Its bytes were counted as they came in, piece by piece.
+export function packetWhole(from, length, d) {
+  if (debugOn.packets) arrived(kindOf(d), from, kb(length) + ' in pieces', d);
+}
+function arrived(kind, from, size, d) {
+  if (kind === 'snap' && d?.full) dlog('packets', `← ${from}: FULL snapshot #${d.n} ${size}`);
+  else if (!STEADY.has(kind)) dlog('packets', `← ${from ?? 'relay'}: ${kind} ${size}${words(d)}`);
 }
 // The transport hands over its connection, so the report can show the ping and the queue.
 export function watchLine(conn, queued) {

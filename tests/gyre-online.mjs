@@ -1,29 +1,16 @@
-// Real relay raid. A guest tries the stairs mid-fight, sees the portals, then jumps off a shared bridge.
+// Real relayQuery raid. A guest tries the stairs mid-fight, sees the portals, then jumps off a shared bridge.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
-const ri = process.argv.indexOf('--relay');
-const relay = ri < 0 ? '' : '&relay=' + encodeURIComponent(process.argv[ri + 1]);
-const errors = [];
-async function enter(browser, mp) {
-  const p = await browser.newPage();
-  p.on('pageerror', (e) => {
-    errors.push(e.message);
-    console.error(e.message);
-  });
-  await p.goto(base + '?manual&seed=12345&mp=' + mp + relay);
-  await p.waitForSelector('#roomInfo .code');
-  await p.click('[data-class=ranger]');
-  await startCampaign(p);
-  await p.evaluate(async () => {
-    const { netFrame } = await import('/src/net/replication.js');
+import { openPair } from './browser.mjs';
+// Runs in both pages before the clock starts.
+const setup = (page) =>
+  page.evaluate(async () => {
     const { asPlayer, player, slots, state } = await import('/src/core/state.js');
     const { throne } = await import('/src/world/umbrage.js');
     const { sea, rooms, stairs } = await import('/src/world/tide.js');
     const { tideFight } = await import('/src/encounters/tide.js');
     const { enemies } = await import('/src/world/map.js');
     const { shapes } = await import('/src/combat/shapes.js');
-    const { dungeonTeleport } = await import('/src/encounters/dungeon.js');
+    const { teleportTo } = await import('/src/player/teleport.js');
     const { defeatEnemy } = await import('/src/player/combat.js');
     const units = () => enemies.filter((e) => e.kind === 'brine' && e.hp > 0 && e.y > 20000 && e.x > stairs.x - 880);
     const slay = () => {
@@ -33,7 +20,7 @@ async function enter(browser, mp) {
       }
     };
     const remote = () => slots.find((o) => o.remote);
-    const warp = (s, at) => asPlayer(s, () => dungeonTeleport(at.x, at.y));
+    const warp = (s, at) => asPlayer(s, () => teleportTo(at.x, at.y));
     const bridge = { x: (rooms[0].x + rooms[1].x) / 2, y: rooms[0].y + 85 };
     window.G = {
       asPlayer,
@@ -52,29 +39,9 @@ async function enter(browser, mp) {
       warp,
       bridge,
     };
-    setInterval(() => {
-      __riftboundDebug.step(0.03);
-      netFrame(0.03);
-    }, 38);
   });
-  await p.waitForFunction(() => document.querySelector('#overlay').style.display === 'none');
-  return p;
-}
-const open = () =>
-  puppeteer.launch({
-    headless: true,
-    defaultViewport: { width: 1280, height: 800 },
-    args: [
-      '--disable-background-timer-throttling',
-      '--disable-renderer-backgrounding',
-      '--disable-backgrounding-occluded-windows',
-    ],
-  });
-const h = await open(),
-  g = await open();
+const { host, guest, errors, close } = await openPair({ classes: ['ranger', 'ranger'], driven: 38, setup });
 try {
-  const host = await enter(h, 'new');
-  const guest = await enter(g, await host.$eval('#roomInfo .code', (el) => el.textContent));
   await host.waitForFunction(() => G.remote()?.avatar.classId === 'ranger');
   await host.evaluate(() => {
     for (const s of G.slots)
@@ -124,6 +91,5 @@ try {
   assert.deepEqual(errors, []);
   console.log('Host lock, shared gates and pulses, guest bridge fall and independent respawn passed.');
 } finally {
-  await g.close();
-  await h.close();
+  await close();
 }

@@ -1,17 +1,17 @@
 // The E key: what is nearby, its hint text, and what happens.
-import { takeNearby } from '../items/field.js';
-import { civicInteract,civicHint } from './civic.js';
+import { lootHint, takeNearby } from '../items/field.js';
+import { civicHere, civicHint, civicInteract } from './civic.js';
 import { closeEnough, spaceDistance } from '../combat/altitude.js';
-import { burst, toast } from '../core/events.js';
+import { burst, reporting, toast } from '../core/events.js';
 import { curSlot, player, state } from '../core/state.js';
-import { blood } from '../encounters/blood.js';
-import { dungeonInside, dungeonInteract } from '../encounters/dungeon.js';
+import { dungeonHint, dungeonInside, dungeonInteract } from '../encounters/dungeon.js';
 import { fights } from '../encounters/fights.js';
-import { frontierInteract } from '../encounters/frontier.js';
-import { voidEncounter } from '../encounters/null.js';
+import { attune, attuned, frontierEncounter, openSeal, sealNear, waystoneNear } from '../encounters/frontier.js';
+import { present } from './ready.js';
 import { openShop } from '../items/shop.js';
 import { pleases } from './faith.js';
 import { chestGuardCount, chestName, nearestChest, openChest } from '../world/chests.js';
+import { discovered, discoveryInteract, discoveryNear } from '../world/discoveries.js';
 import { cows, traders } from '../world/map.js';
 import { ferryNear, sail } from '../world/homelands.js';
 import { nearThing, pickThing } from '../quests/journey.js';
@@ -26,24 +26,7 @@ function befriend(cow) {
   since[curSlot.id] = state.time;
   pleases('cow');
 }
-export function interact(receipt) {
-  if (
-    state.talentsPaused ||
-    !state.started ||
-    state.dead ||
-    state.won ||
-    blood.state === 'summoning' ||
-    voidEncounter.state === 'summoning'
-  )
-    return;
-  // Quest items can share a pickup radius with a procedural chest or discovery.
-  // Consume the active objective first. E reaches the ordinary object on the next press.
-  const objective = nearThing();
-  if (objective) return pickThing(objective);
-  if (takeNearby()) return;
-  if (civicInteract() || dungeonInteract() || dungeonInside(player.x, player.y) || frontierInteract() || tryExpansionInteract(receipt)) return;
-  const animal = nearbyGrazer();
-  if (!animal) return;
+function greet(animal) {
   if (animal.kind === 'rabbit') {
     if (animal.ai.state === 'combat') return;
     animal.interactPulse = 1.2;
@@ -71,8 +54,43 @@ export function nearbyGrazer() {
   return cow;
 }
 const nearTrader = () => traders.find((t) => closeEnough(player, t, 78));
-// What E does, first match first. The hint and the key read the same list, so they always mean the same thing.
+const inDungeon = () => dungeonInside(player.x, player.y);
+// What E does, first match first. The hint and the key read the same list, so they always mean the same thing. Each entry finds
+// something near the current player, says what E would do with it, and does it. (Written as calls: the modules import each other,
+// so an imported name may not exist yet while this list is made.)
 const USES = [
+  // Quest items can share a pickup radius with a chest or a discovery. The active objective goes first, E reaches the ordinary
+  // object on the next press.
+  { find: () => nearThing(), hint: () => 'E · TAKE IT', use: (thing) => pickThing(thing) },
+  { find: () => lootHint(), hint: (text) => text, use: () => takeNearby() },
+  // Doors, guards and services. Townsfolk talk like everybody else, further down.
+  {
+    find() {
+      const o = civicHere();
+      return o && o.role !== 'citizen' && o;
+    },
+    hint: (o) => civicHint(o),
+    use: () => civicInteract(),
+  },
+  { find: () => inDungeon() || dungeonHint(), hint: () => dungeonHint(), use: () => dungeonInteract() },
+  {
+    find: () => discoveryNear(),
+    hint: (o) => 'E · ' + (discovered().includes(o.id) ? 'READ ' : 'DISCOVER ') + o.name,
+    use: () => discoveryInteract(),
+  },
+  {
+    find() {
+      const w = waystoneNear();
+      return w && !attuned(w) && w;
+    },
+    hint: (w) => 'E · ATTUNE ' + w.name,
+    use: (w) => attune(w),
+  },
+  {
+    find: () => sealNear(),
+    hint: (site) => (frontierEncounter.active ? '' : 'E · BEGIN ' + site.title.toUpperCase()),
+    use: (site) => openSeal(site),
+  },
   { find: nearTrader, hint: (t) => 'E · TRADE WITH ' + t.name, use: () => openShop() },
   {
     find: () => ferryNear(),
@@ -99,24 +117,23 @@ const USES = [
       }
     },
     hint: (o) => o.text,
-    use: (o) => o.f.start(),
+    use: ({ f }) => reporting(f, null, () => f.start()),
   },
+  { find: nearbyGrazer, hint: (animal) => 'Press E to greet the ' + (animal.kind === 'rabbit' ? 'rabbit' : 'cow'), use: greet },
+  // Nothing for E: what else an attuned waystone is good for.
+  { find: () => waystoneNear(), hint: () => 'M · ATLAS / F · FORGE' },
 ];
-export function expansionHint() {
-  const civic = civicHint();
-  if (civic) return civic;
+export function interactHint() {
   for (const u of USES) {
     const it = u.find();
     if (it) return u.hint(it);
   }
   return '';
 }
-function tryExpansionInteract(receipt) {
+export function interact(receipt) {
+  if (!present()) return;
   for (const u of USES) {
-    const it = u.find();
-    if (!it) continue;
-    u.use(it, receipt);
-    return true;
+    const it = u.use && u.find();
+    if (it) return u.use(it, receipt);
   }
-  return false;
 }

@@ -51,7 +51,7 @@ export const HOMELAND_TASKS = [
     needs: ['glade1'],
     intro: [
       'Wildheart grows where the roots come up to breathe. We brew it for anyone who leaves the glade, so they find their way back.',
-      'There’s a patch east of the camp. Bring me five sprigs, and pick them from the top, not the root.',
+      'There’s a patch north of the camp. Bring me five sprigs, and pick them from the top, not the root.',
     ],
     steps: [{ type: 'gather', at: [43800, 38300], spread: 240, count: 5, look: 'herb', text: 'Pick five sprigs of wildheart' }],
     outro: ['From the top. You listened. Most people don’t.', 'Take this. It was carved from a branch that fell on its own.'],
@@ -96,7 +96,7 @@ export const HOMELAND_TASKS = [
     needs: ['cairn1'],
     intro: [
       'Hearthstone holds heat all night. We put a piece in every bed in winter.',
-      'The outcrop to the north-east is full of it. Five good pieces. Grey with the red vein, not the plain grey.',
+      'The outcrop to the east is full of it. Five good pieces. Grey with the red vein, not the plain grey.',
     ],
     steps: [{ type: 'gather', at: [31400, 37400], spread: 250, count: 5, look: 'ore', text: 'Bring five pieces of hearthstone' }],
     outro: ['Red vein, every one of them. You’ll do.', 'Here, my old gauntlets. They’ve outlived two of my brothers.'],
@@ -140,7 +140,7 @@ export const HOMELAND_TASKS = [
     level: 2,
     needs: ['ash1'],
     intro: [
-      'Our forge eats more than we can feed it. There are coals still glowing in the old lava cracks south-east of here.',
+      'Our forge eats more than we can feed it. There are coals still glowing in the old lava cracks east of here.',
       'Bring me five. Use the tongs from the rack, unless you like having fingers less than I think you do.',
     ],
     steps: [{ type: 'gather', at: [18800, 40200], spread: 250, count: 5, look: 'cinder', text: 'Bring five glowing coals' }],

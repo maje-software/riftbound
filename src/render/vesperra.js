@@ -2,12 +2,13 @@
 import { ctx as g, W, H, cam } from './canvas.js';
 import { field } from './drift.js';
 import { oval as o, line as l, shape as p } from './horses.js';
+import { still } from './battlePaint.js';
 import { glow, shade, plaque } from './landscape.js';
 import { deckPaint } from './mercy.js';
 import { state } from '../core/state.js';
 import { progress } from '../player/progress.js';
-import { villages, bells, secrets } from '../world/coast.js';
-import { decks, sea, landing, anchorage, land, coast } from '../world/tide.js';
+import { bells, secrets, villageWall, villages } from '../world/coast.js';
+import { decks, ship, landing, anchorage, land, coast } from '../world/tide.js';
 import { terrainZ } from '../world/elevation.js';
 const ink = '#211a29',
   pale = '#ffeeae',
@@ -43,28 +44,24 @@ function lantern(x, y) {
   rect(x - 4, y - 5, 5, 9, '#fff1b6');
   p(ink, [x - 10, y - 8], [x, y - 17], [x + 10, y - 8]);
 }
-function house(x, y, i, scale, feature = false) {
-  const [dark, tile, hi] = [
-    ['#1b3645', '#2b788a', '#8fd8c2'],
-    ['#7c3231', '#c25435', '#ffc775'],
-    ['#173e39', '#397964', '#c0dc9c'],
-    ['#354365', '#556ead', '#d0e2ed'],
-    ['#733749', '#bb405b', '#ffab7d'],
-    ['#452f53', '#785482', '#ceaced'],
-  ][i];
-  g.save();
-  g.translate(x, y);
-  g.scale(scale, scale);
+// The tiles of each village: dark, plain and lit. Bellhaven has houses of its own (render/harbours.js).
+const TILES = [
+  null,
+  ['#7c3231', '#c25435', '#ffc775'],
+  ['#173e39', '#397964', '#c0dc9c'],
+  ['#354365', '#556ead', '#d0e2ed'],
+  ['#733749', '#bb405b', '#ffab7d'],
+  ['#452f53', '#785482', '#ceaced'],
+];
+const hasTower = (i) => i % 2 === 1;
+// What of a village's house never moves: painted once.
+function paintHouse(i) {
+  const [dark, tile, hi] = TILES[i],
+    top = hasTower(i) ? -141 : -72;
   shade(9, 2, 96, 22);
-  const tower = feature && (i === 3 || i === 1 || i === 5);
-  const top = tower ? -141 : -72;
-  if (feature && i === 4) {
+  if (i === 4) {
     rect(-57, -145, 35, 85, ink);
     rect(-52, -145, 25, 82, '#834745');
-    for (let s = 0; s < 8; s++) {
-      const y = (state.time * 40 + s * 12) % 96;
-      o(-40 + Math.sin(y / 25) * 18, -145 - y, 7 + y * 0.14, 5 + y * 0.12, '#e8e0c52b');
-    }
   }
   p(ink, [-75, 5], [-67, top], [67, top], [75, 5]);
   p('#b67649', [-70, 1], [-62, top + 4], [62, top + 4], [70, 1]);
@@ -150,26 +147,44 @@ function house(x, y, i, scale, feature = false) {
     l(brass, 4, [-88, top + 10], [88, top + 10]);
     l(ink, 7, [0, top - 75], [0, top - 106]);
     ring(0, top - 108, 9, brass);
-  } else if (feature) flag(-12, top - 58, tile);
-  if (feature && i === 1) {
-    g.translate(0, -102);
-    g.rotate(state.time * 0.44);
-    for (let j = 0; j < 4; j++) {
-      g.rotate(Math.PI / 2);
-      l(ink, 7, [0, 0], [0, -89]);
-      p(ink, [-2, -90], [25, -86], [15, -25], [-2, -13]);
-      p('#f0d49a', [3, -86], [21, -82], [11, -27], [3, -22]);
-      for (let y = 32; y < 88; y += 12) l('#b17447', 2, [0, -y], [y * 0.23, -y]);
-    }
-    o(0, 0, 10, 10, ink);
-    o(0, 0, 6, 6, brass);
-  } else if (tower) {
+  }
+  if (i === 3 || i === 5) {
+    // The lamp room.
     rect(-47, -128, 94, 39, ink);
     rect(-42, -125, 84, 32, i === 3 ? '#c7fff9' : '#fceaaa');
     for (let a = -24; a <= 24; a += 24) rect(a, -125, 5, 36, ink);
     glow(0, -110, 105, i === 3 ? '#7febf1' : '#fea83c', 0.82);
   }
-  g.restore();
+}
+function house(i) {
+  const scale = i === 2 ? 1.42 : 1.16; // the tar shed is a barn
+  still('vesperra house ' + i, 244 * scale, 296 * scale, 266 * scale, () => {
+    g.scale(scale, scale);
+    paintHouse(i);
+  });
+  g.scale(scale, scale);
+  if (i === 1 || i === 3) flag(-12, -199, TILES[i][1]);
+  if (i === 1) {
+    // The sails of the mill.
+    g.translate(0, -102);
+    g.rotate(state.time * 0.44);
+    still('vesperra sails', 192, 192, 96, () => {
+      for (let j = 0; j < 4; j++) {
+        g.rotate(Math.PI / 2);
+        l(ink, 7, [0, 0], [0, -89]);
+        p(ink, [-2, -90], [25, -86], [15, -25], [-2, -13]);
+        p('#f0d49a', [3, -86], [21, -82], [11, -27], [3, -22]);
+        for (let y = 32; y < 88; y += 12) l('#b17447', 2, [0, -y], [y * 0.23, -y]);
+      }
+      o(0, 0, 10, 10, ink);
+      o(0, 0, 6, 6, brass);
+    });
+  }
+  if (i === 4)
+    for (let s = 0; s < 8; s++) {
+      const y = (state.time * 40 + s * 12) % 96;
+      o(-40 + Math.sin(y / 25) * 18, -145 - y, 7 + y * 0.14, 5 + y * 0.12, '#e8e0c52b');
+    }
 }
 function berth(h, side) {
   const y = groundY(h);
@@ -199,12 +214,8 @@ function berth(h, side) {
   g.restore();
   plaque(side ? 'RETURN · BELLHAVEN' : 'DUNGEON · THE STRANDED MERCY', h.x, y + 41, seafoam);
 }
-// A work yard on the other side of each village green. Local coordinates keep
-// the machinery on one foundation, even when the road below it slopes.
-function tradeYard(i) {
-  const t = state.time;
-  g.save();
-  g.translate(152, -86);
+// The work yard of each village: what of it never moves.
+function paintYard(i) {
   shade(0, 10, 133, 32);
   if (i === 1) {
     // Honeywell's apiary and open-sided honey stall.
@@ -234,10 +245,9 @@ function tradeYard(i) {
         o(x - 8, 6 - j * 8, 18 - j * 2, 5, '#ffe390');
       }
       o(x, -1, 8, 7, ink);
-      for (let j = 0; j < 4; j++) o(x + Math.sin(t * 3 + j * 2) * 27, -47 - 7 * j + Math.sin(4 * t + j) * 7, 3, 2, pale);
     }
   } else if (i === 2) {
-    // Pine pitch drains into a suspended iron vat.
+    // The frame that a vat of pine pitch hangs from.
     for (const [a, b] of [
       [
         [-86, 5],
@@ -260,18 +270,7 @@ function tradeYard(i) {
       l('#945539', 15, a, b);
       l('#d49655', 4, a, b);
     }
-    const y = -51 + 8 * Math.sin(1.5 * t);
     ring(85, -188, 13, brass, 4);
-    l(ink, 5, [85, -190], [85, y - 45], [37, y]);
-    l(ink, 4, [85, y - 45], [129, y]);
-    o(85, y + 7, 48, 37, ink);
-    o(85, y + 6, 42, 32, '#424250');
-    o(85, y, 52, 17, '#e2803a');
-    o(85, y, 46, 13, ink);
-    for (let j = 0; j < 12; j++) {
-      const v = (t * 0.38 + j / 12) % 1;
-      o(84 + Math.sin(6 * v + j) * 25, y - 116 * v, 6 + 16 * v, 6 + 9 * v, '#b6caae38');
-    }
     for (let j = 0; j < 5; j++) {
       const x = -123 + j * 17;
       l(ink, 19, [x, -32], [x + 69, 10]);
@@ -279,7 +278,19 @@ function tradeYard(i) {
       o(x + 69, 10, 6, 6, '#ffc67f');
     }
   } else if (i === 3) {
-    // Gull Tower's brass glass follows the sky.
+    // The observatory sits on a piled deck at the cliff edge.
+    for (const x of [-73, 10, 85]) {
+      o(x, 82, 22, 6, '#e7f8ff55');
+      l(ink, 15, [x, -5], [x, 80]);
+      l('#ad7142', 9, [x, 1], [x, 76]);
+    }
+    for (let x = -125; x < 122; x += 18) {
+      rect(x, -80, 18, 125, ink);
+      rect(x + 1, -77, 16, 117, (x + 125) % 72 === 54 ? '#906044' : '#af7450');
+      rect(x + 2, -76, 14, 3, '#f7bf80');
+      o(x + 10, 33, 2, 2, ink);
+    }
+    l(ink, 7, [-126, 42], [125, 42]);
     for (let j = 0; j < 4; j++) {
       o(0, 6 - j * 12, 114 - j * 7, 33, ink);
       o(0, 2 - j * 12, 111 - j * 7, 31, '#59688b');
@@ -289,24 +300,8 @@ function tradeYard(i) {
       l(ink, 15, [x, -29], [0, -103]);
       l('#ad724d', 9, [x, -29], [0, -103]);
     }
-    g.translate(0, -104);
-    g.rotate(-0.56 + 0.22 * Math.cos(0.85 * t));
-    for (let j = 0; j < 4; j++) {
-      const x = -75 + j * 47,
-        r = 14 + j * 6;
-      rect(x, -r, 49, r * 2, ink);
-      rect(x + 2, -r + 4, 44, r * 2 - 8, '#22516a');
-      rect(x + 2, -r + 4, 44, 6, '#5fbebf');
-      rect(x, -r - 2, 8, 2 * r + 4, brass);
-    }
-    o(114, 0, 17, 35, ink);
-    o(114, 0, 13, 31, brass);
-    o(117, 0, 10, 26, '#2284a4');
-    o(120, -9, 6, 13, '#abffff');
-    o(0, 0, 16, 16, ink);
-    o(0, 0, 11, 11, brass);
   } else if (i === 4) {
-    // A kiln, a blowing iron and a row of bottles.
+    // A kiln and a row of bottles.
     rect(-127, -148, 37, 123, ink);
     rect(-122, -142, 27, 118, '#953e42');
     rect(-128, -51, 110, 61, ink);
@@ -322,10 +317,6 @@ function tradeYard(i) {
     o(-71, -33, 47, 48, ink);
     o(-71, -32, 41, 41, '#ff6a17');
     glow(-71, -36, 123, '#ff782a', 0.7);
-    for (let j = 0; j < 7; j++) o(-101 + j * 10, -23, 9, 14 + 10 * Math.sin(j + 8 * t), '#fff2a3');
-    l(ink, 8, [-48, -41], [84, -104]);
-    l(brass, 3, [-48, -42], [84, -105]);
-    o(-49, -40, 16, 16, pale);
     rect(6, -22, 137, 37, ink);
     rect(10, -17, 129, 22, '#864832');
     for (let j = 0; j < 5; j++) {
@@ -368,7 +359,54 @@ function tradeYard(i) {
     glow(0, -132, 60, '#ce7afe', 0.84);
     o(0, -131, 10, 12, '#ffeaf9');
   }
-  g.restore();
+}
+function paintTelescope() {
+  for (let j = 0; j < 4; j++) {
+    const x = -75 + j * 47,
+      r = 14 + j * 6;
+    rect(x, -r, 49, r * 2, ink);
+    rect(x + 2, -r + 4, 44, r * 2 - 8, '#22516a');
+    rect(x + 2, -r + 4, 44, 6, '#5fbebf');
+    rect(x, -r - 2, 8, 2 * r + 4, brass);
+  }
+  o(114, 0, 17, 35, ink);
+  o(114, 0, 13, 31, brass);
+  o(117, 0, 10, 26, '#2284a4');
+  o(120, -9, 6, 13, '#abffff');
+  o(0, 0, 16, 16, ink);
+  o(0, 0, 11, 11, brass);
+}
+function yard(i) {
+  const t = state.time;
+  still('vesperra yard ' + i, 350, 310, 218, () => paintYard(i));
+  if (i === 1) {
+    for (const x of [-136, 136])
+      for (let j = 0; j < 4; j++) o(x + Math.sin(t * 3 + j * 2) * 27, -47 - 7 * j + Math.sin(4 * t + j) * 7, 3, 2, pale); // bees
+  } else if (i === 2) {
+    // Pine pitch drains into a suspended iron vat.
+    const y = -51 + 8 * Math.sin(1.5 * t);
+    l(ink, 5, [85, -190], [85, y - 45], [37, y]);
+    l(ink, 4, [85, y - 45], [129, y]);
+    o(85, y + 7, 48, 37, ink);
+    o(85, y + 6, 42, 32, '#424250');
+    o(85, y, 52, 17, '#e2803a');
+    o(85, y, 46, 13, ink);
+    for (let j = 0; j < 12; j++) {
+      const v = (t * 0.38 + j / 12) % 1;
+      o(84 + Math.sin(6 * v + j) * 25, y - 116 * v, 6 + 16 * v, 6 + 9 * v, '#b6caae38');
+    }
+  } else if (i === 3) {
+    // Gull Tower's brass glass follows the sky.
+    g.translate(0, -104);
+    g.rotate(-0.56 + 0.22 * Math.cos(0.85 * t));
+    still('vesperra telescope', 268, 74, 37, paintTelescope);
+  } else if (i === 4) {
+    // The fire and a blowing iron in it.
+    for (let j = 0; j < 7; j++) o(-101 + j * 10, -23, 9, 14 + 10 * Math.sin(j + 8 * t), '#fff2a3');
+    l(ink, 8, [-48, -41], [84, -104]);
+    l(brass, 3, [-48, -42], [84, -105]);
+    o(-49, -40, 16, 16, pale);
+  }
 }
 // The cobbles of each village: their shadows and the two shades of stone, as one path each. None overlaps another.
 const cobbles = new Map();
@@ -390,6 +428,12 @@ function layCobbles(h, i) {
     ['#be93795f', dark],
   ];
 }
+// A lamp post of the square, its foot at (0, 0).
+function paintLamp() {
+  l(ink, 9, [0, 0], [0, -95]);
+  l('#aa704a', 4, [0, -4], [0, -95]);
+  lantern(0, -70);
+}
 function town(h, i) {
   if (!visible(h, 670)) return;
   g.save();
@@ -400,36 +444,29 @@ function town(h, i) {
     g.fillStyle = colour;
     g.fill(path);
   }
-  house(-139, -91, i, i === 2 ? 1.42 : 1.16, true);
-  if (i === 3) {
-    // The observatory sits on a piled deck at the cliff edge.
-    for (const x of [79, 162, 237]) {
-      o(x, -4, 22, 6, '#e7f8ff55');
-      l(ink, 15, [x, -91], [x, -6]);
-      l('#ad7142', 9, [x, -85], [x, -10]);
-    }
-    for (let x = 27; x < 274; x += 18) {
-      rect(x, -166, 18, 125, ink);
-      rect(x + 1, -163, 16, 117, x % 4 === 1 ? '#906044' : '#af7450');
-      rect(x + 2, -162, 14, 3, '#f7bf80');
-      o(x + 10, -53, 2, 2, ink);
-    }
-    l(ink, 7, [26, -44], [277, -44]);
-  }
-  tradeYard(i);
-  for (const s of [-1, 1]) {
-    const x = s * 330;
-    if (!coast(h.x + x, h.y, 42)) continue;
-    l(ink, 9, [x, 12], [x, -83]);
-    l('#aa704a', 4, [x, 8], [x, -83]);
-    lantern(x, -58);
-    if (s === -1) flag(x, -82, ['', '#c6503d', '#307561', '#2b788a', '#ee7257', '#7563a5'][i]);
-  }
-  plaque(h.name.toUpperCase(), 0, -396);
   g.restore();
+  for (const [place, paint] of [
+    [h.house, house],
+    [h.yard, yard],
+  ]) {
+    g.save();
+    g.translate(place.x, groundY(place));
+    paint(i);
+    g.restore();
+  }
+  for (const s of [-1, 1]) {
+    const post = { x: h.x + s * 330, y: h.y + 12 };
+    if (!coast(post.x, h.y, 42) || villageWall(post.x, post.y)) continue;
+    g.save();
+    g.translate(post.x, groundY(h) + 12);
+    still('vesperra lamp', 100, 124, 120, paintLamp);
+    if (s === -1) flag(0, -94, ['', '#c6503d', '#307561', '#2b788a', '#ee7257', '#7563a5'][i]);
+    g.restore();
+  }
+  plaque(h.name.toUpperCase(), h.x, Math.min(groundY(h) - 396, groundY(h.house) - 320));
 }
 function gangway(h, i) {
-  if (!i || sea.deck < i) return;
+  if (!i || ship.deck < i) return;
   const prev = decks[i - 1];
   // Extend the boards under both curved rims. The centreline follows the same grade as the walkable floor.
   const start = prev.x + prev.rx - 64,
@@ -526,7 +563,7 @@ export function chartWreck(c, X, Y, scale, names) {
   c.save();
   c.strokeStyle = '#f6be7a';
   c.lineWidth = 1.4;
-  for (let i = 1; i < decks.length && i <= sea.deck; i++) {
+  for (let i = 1; i < decks.length && i <= ship.deck; i++) {
     c.beginPath();
     c.moveTo(X(decks[i - 1].x), Y(decks[i - 1].y));
     c.lineTo(X(decks[i].x), Y(decks[i].y));

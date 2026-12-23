@@ -1,20 +1,20 @@
 // Shared footfalls, recovery, weapons and cloth for travelling combatants. Pose memory lives only in the renderer.
 import { state } from '../core/state.js';
+import { SWING } from '../enemies/soldiers.js';
 import { ctx as g } from './canvas.js';
 import { linear } from './gradients.js';
 import { line, oval, shape } from './horses.js';
+import { outline } from './outlines.js';
 
 export const ink = '#1a1427',
   ivory = '#fff2ce',
   gold = '#ffbe56';
-const silhouettes = new Map(),
-  poses = new WeakMap();
+const poses = new WeakMap();
 const sat = (v) => Math.max(0, Math.min(1, v));
 export const gradient = (x, y, dx, dy, ...colours) => linear(x, y, x + dx, y + dy, ...colours);
 export function piece(d, fill, weight = 1.55, edge = ink) {
   // Static artwork only. All moving joints use the context transform, never animated path strings.
-  let p = silhouettes.get(d);
-  if (!p) silhouettes.set(d, (p = new Path2D(d)));
+  const p = outline(d);
   g.fillStyle = fill;
   g.fill(p);
   if (weight) {
@@ -80,7 +80,7 @@ export function motion(e, look, target) {
   p.strike = contact && d < reach + 7 && target.inv <= 0.66 ? sat(((target.inv || 0) - 0.4) / 0.25) : 0;
   if (e.kind === 'soldier') {
     p.wind = e.cool > 0 ? sat(1 - e.cool / 0.3) : 0;
-    p.strike = sat((e.swing || 0) / 0.28);
+    p.strike = sat((e.swing || 0) / SWING);
   }
   // Pass through the arc from the final wind-up to the swing even on the contact frame.
   if (p.strike && oldWind && dt > 0) {

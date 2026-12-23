@@ -1,7 +1,8 @@
 // Hemomancy, two sworn companions, smart or explicit focus and delayed healing. No additional player slots.
 import { soak } from '../../combat/elements.js';
 import { quenchArea } from '../../world/breakables.js';
-import { applyShell, eclipseActive, linked } from '../healing.js';
+import { RATES } from '../buffs.js';
+import { applyShell, eachBond, eclipseActive, linked, surge } from '../healing.js';
 import { statTotals } from '../progress.js';
 import { player as a, state, mouseWorld, slots, curSlot, slotById } from '../../core/state.js';
 import { burst, gameSfx, toast, addDamageNumber } from '../../core/events.js';
@@ -13,19 +14,20 @@ import { canReach, closeEnough, groundPoint, heightOf, spaceDistance, traceShot 
 import { setSupport } from '../../world/elevation.js';
 import { onGround } from '../../world/layers.js';
 
-export const crimson = (slot = curSlot) =>
-  (slot.crimson ??= {
-    allies: [],
-    orbs: [],
-    focus: -1,
-    affinity: 0,
-    casts: 0,
-    stream: null,
-    bond: null,
-    bank: null,
-    eclipse: 0,
-    beat: 0,
-  });
+const fresh = () => ({
+  allies: [],
+  orbs: [],
+  near: null, // foes around, looked up ten times a second
+  command: null, // the creature aimed at last: { e, end }
+  focus: -1,
+  affinity: 0,
+  casts: 0,
+  stream: null,
+  bond: null,
+  bank: null,
+  eclipse: 0,
+});
+export const crimson = (slot = curSlot) => (slot.crimson ??= fresh());
 export function healBlock(p) {
   if (spaceDistance(a, p) >= 560) return 'Out of range';
   return p === a || canReach(a, p, 'heal') ? '' : 'Line blocked';
@@ -65,20 +67,7 @@ const ward = (p, value, max = 0.16) => {
   p.shellEnd = state.time + 6 + perk('shellTime');
 };
 export function resetCrimson() {
-  const c = crimson();
-  Object.assign(c, {
-    near: null,
-    command: null,
-    focus: -1,
-    affinity: 0,
-    casts: 0,
-    stream: null,
-    bond: null,
-    bank: null,
-    eclipse: 0,
-    beat: 0,
-  });
-  c.orbs.length = c.allies.length = 0;
+  Object.assign(crimson(), fresh());
   a.shell = 0;
   a.memory = 0;
   a.circulation = 0;
@@ -145,7 +134,7 @@ function recover(p, value, source = 'spell', origin = a) {
       : value *
         (1 + statTotals().healing / 100) *
         (1 + perk('heal') / 100) *
-        (eclipseActive(p) ? 1.45 : 1) *
+        surge(p) *
         (1 + Math.max(0, team().filter((q) => q.hp > 0 && linked(p, q, 245)).length - 1) * 0.08);
   const actual = Math.min(amount, p.max - p.hp),
     excess = amount - actual;
@@ -166,10 +155,7 @@ function recover(p, value, source = 'spell', origin = a) {
       color: '#7effb7',
       flash: 0,
     });
-    if (source !== 'echo' && c.bond?.end > state.time) {
-      const other = c.bond.p === p ? c.bond.q : c.bond.q === p ? c.bond.p : null;
-      if (other) recover(other, actual * c.bond.share, 'echo', p);
-    }
+    if (source !== 'echo') eachBond(p, (other, share) => recover(other, actual * share, 'echo', p));
   }
   if (excess > 0) {
     ward(p, excess * (0.34 + perk('overflow') / 100));
@@ -297,6 +283,11 @@ export function startEclipse() {
   c.eclipse = state.time + 9;
   c.rain = 0;
 }
+// The creature the companions were sent after, for as long as the order holds.
+function ordered() {
+  const { command } = crimson();
+  return command?.end > state.time ? command.e : null;
+}
 function follower(p, dt) {
   const c = crimson();
   const i = p.role,
@@ -318,7 +309,7 @@ function follower(p, dt) {
     }
     return;
   }
-  const order = c.command?.end > state.time ? c.command.e : null;
+  const order = ordered();
   const prey =
     order?.hp > 0 && closeEnough(a, order, 530, 'spell')
       ? order
@@ -330,7 +321,7 @@ function follower(p, dt) {
   p.swing = Math.max(0, p.swing - dt);
   p.cd -= dt;
   if (d > (i || !prey ? 8 : 46)) {
-    const move = Math.min(d, dt * (spaceDistance(a, p) > 230 ? 370 : 223) * (p.circulation > state.time ? 1.2 : 1));
+    const move = Math.min(d, dt * (spaceDistance(a, p) > 230 ? 370 : 223) * (p.circulation > state.time ? RATES.circulation : 1));
     if (onGround(a) && !a.flying) moveEntity(p, ((target.x - p.x) * move) / d, ((target.y - p.y) * move) / d);
     else {
       p.x += ((target.x - p.x) * move) / d;
@@ -360,7 +351,7 @@ function follower(p, dt) {
     p.warn = 0;
     p.alert = i ? 3.6 : 2.2;
     const maxHit = prey.boss || prey.dungeonBoss ? 0.24 : 0.135;
-    const hit = applyShell(p, p.max * maxHit * (eclipseActive(p) ? 0.7 : 1));
+    const hit = applyShell(p, p.max * maxHit * (eclipseActive(p) ? RATES.eclipseTakes : 1));
     p.hp = Math.max(0, p.hp - hit);
     burst(p.x, p.y, '#ff3759', 9);
     if (!p.hp) {
@@ -399,8 +390,7 @@ export function tickCrimson(dt) {
     if (d < 10 && f.age > 0.19) {
       recover(p, f.amount);
       const victim =
-        foesNear(p.x, p.y, 240, false, p, 'spell').find((t) => t.ai?.state === 'combat' || t.boss || t.dungeonBoss) ||
-        c.command?.e;
+        foesNear(p.x, p.y, 240, false, p, 'spell').find((t) => t.ai?.state === 'combat' || t.boss || t.dungeonBoss) || ordered();
       if (victim?.hp > 0 && spaceDistance(a, victim) < 585 && canReach(p, victim, 'spell')) {
         flashFx('fork', p.x, p.y, 700, 0.25, { dx: victim.x - p.x, dy: victim.y - p.y, color: '#fc295b' });
         strike(victim, a.shotDamage * (0.58 + perk('orbDmg') / 100) * (slots.length > 1 ? 1 + perk('swornDmg') / 100 : 1), 0);
@@ -421,24 +411,22 @@ export function tickCrimson(dt) {
   for (const p of active()) {
     if (p.shellEnd <= state.time) p.shell = 0;
     if (p.memory > state.time && p.hp < p.max && p.memoryOwner === curSlot.id) {
-      const recovered = Math.min(p.max - p.hp, p.max * (0.009 + perk('memory') / 1000) * dt * (eclipseActive(p) ? 1.45 : 1));
+      const recovered = Math.min(p.max - p.hp, p.max * (0.009 + perk('memory') / 1000) * dt * surge(p));
       p.hp += recovered;
-      const partner = c.bond?.p === p ? c.bond.q : c.bond?.q === p ? c.bond.p : null;
-      if (partner && partner.hp > 0 && linked(p, partner))
-        partner.hp = Math.min(partner.max, partner.hp + recovered * c.bond.share);
+      eachBond(p, (other, share) => (other.hp = Math.min(other.max, other.hp + recovered * share)));
     }
   }
   if (c.eclipse > 0) {
     const done = c.eclipse <= state.time;
     if (done || (c.rain -= dt) <= 0) {
-      quenchArea(a, 430);
-      for (const e of foesNear(a.x, a.y, 430, false)) soak(e);
-      for (const p of active()) if (linked(a, p, 430)) recover(p, p.max * (done ? 0.32 : 0.037));
+      quenchArea(a, RATES.eclipseReach);
+      for (const e of foesNear(a.x, a.y, RATES.eclipseReach, false)) soak(e);
+      for (const p of active()) if (linked(a, p, RATES.eclipseReach)) recover(p, p.max * (done ? 0.32 : 0.037));
       c.rain = 0.65;
     }
     if (done) {
       c.eclipse = 0;
-      flashFx('crest', a.x, a.y, 430, 0.92, { arms: 15, color: '#ff214a' });
+      flashFx('crest', a.x, a.y, RATES.eclipseReach, 0.92, { arms: 15, color: '#ff214a' });
       gameSfx('heal');
     }
   }

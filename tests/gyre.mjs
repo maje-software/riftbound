@@ -1,7 +1,6 @@
 // Raid lock, waves, gates, boss cleanup, timed jumps and fatal landings on all three types of Crown platform.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1280, height: 800 } });
 try {
   const p = await browser.newPage(),

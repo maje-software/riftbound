@@ -2,7 +2,7 @@
 // The brighter centre arrives at zero on the combat timer, then the material disintegrates.
 import { ctx as g } from './canvas.js';
 import { state } from '../core/state.js';
-const { sin, cos, PI, max, min, ceil, abs } = Math;
+const { sin, cos, PI, max, min, ceil, floor, abs, sqrt } = Math;
 const themes = {
   void: ['#090719', '#362275', '#8746ef', '#55eaff', '#f3e3ff'],
   kiln: ['#270f1c', '#971c14', '#ff5216', '#ffb531', '#fff7b7'],
@@ -18,13 +18,46 @@ const themes = {
   winter: ['#0c183a', '#22448f', '#43aeff', '#83faff', '#fcfeff'],
   thorn: ['#192023', '#365443', '#88bc39', '#d1fc73', '#ffffc5'],
 };
-export function shapeSchool(s) {
-  if (s.maw) return s.color === '#ff9aa8' ? 'rose' : 'dawn';
-  if (s.warren) return 'lantern';
-  if (s.tide) return s.tide === 'rift' ? 'abyss' : 'tide';
-  if (s.court) return s.color?.startsWith('#ff') ? 'blood' : 'winter';
-  if (s.school) return s.school;
-  return 'void';
+// Only what crosses the screen is worked out: most of a long beam or a wide ring lies outside it.
+// The stretch of a strip along the x axis, `r` to each side: [from, to] or null.
+function stretchInView(length, r) {
+  const m = g.getTransform(),
+    pad = (r + 8) * Math.hypot(m.a, m.b);
+  let from = 0,
+    to = length;
+  for (const [step, at, size] of [
+    [m.a, m.e, g.canvas.width],
+    [m.b, m.f, g.canvas.height],
+  ]) {
+    if (abs(step) < 1e-6) {
+      if (at < -pad || at > size + pad) return null;
+      continue;
+    }
+    const p = (-pad - at) / step,
+      q = (size + pad - at) / step;
+    from = max(from, min(p, q));
+    to = min(to, max(p, q));
+  }
+  return to > from ? [from, to] : null;
+}
+// The part of an arc from angle 0 to `span`: [from, to] or null. pad: how far its picture reaches past the line.
+function arcInView(r, span, pad) {
+  const m = g.getTransform(),
+    { width, height } = g.canvas,
+    edge = (pad + 45) * Math.hypot(m.a, m.b),
+    n = max(4, ceil((r * span) / 90)); // looked at every 90 units
+  let first = -1,
+    last = -1;
+  for (let i = 0; i <= n; i++) {
+    const x = r * cos((span * i) / n),
+      y = r * sin((span * i) / n),
+      px = m.a * x + m.c * y + m.e,
+      py = m.b * x + m.d * y + m.f;
+    if (px < -edge || py < -edge || px > width + edge || py > height + edge) continue;
+    if (first < 0) first = i;
+    last = i;
+  }
+  return first < 0 ? null : [(max(0, first - 1) * span) / n, (min(n, last + 1) * span) / n];
 }
 function stroke(colour, w) {
   g.lineWidth = w;
@@ -108,6 +141,19 @@ function seal(kind, x, r, t, c) {
   }
   g.restore();
 }
+// Where a strip through (x, y) at angle `a`, `r` to each side, crosses a round floor: [start, length], for beam().
+export function acrossFloor(x, y, a, r, floor) {
+  const dx = floor.x - x,
+    dy = floor.y - y,
+    along = dx * cos(a) + dy * sin(a),
+    off = max(0, abs(dy * cos(a) - dx * sin(a)) - r),
+    half = sqrt(max(0, floor.r * floor.r - off * off));
+  return [along - half, 2 * half];
+}
+// The heights of one strand, for its edge and for the way back along it; and the directions of the points of an arc.
+const crest = new Float32Array(216),
+  dirX = new Float32Array(216),
+  dirY = new Float32Array(216);
 // The caller supplies the local left edge, exact length and HALF width of the damaging strip.
 export function beam(kind, x, length, r, f, live, fade = 1) {
   if (!(length > 0 && r > 0 && fade > 0)) return;
@@ -116,9 +162,14 @@ export function beam(kind, x, length, r, f, live, fade = 1) {
     t = state.time;
   g.save();
   g.translate(x, 0);
+  const view = stretchInView(length, r);
+  if (!view) {
+    g.restore();
+    return;
+  }
+  const [from, to] = view;
   g.shadowBlur = 0;
   g.lineCap = 'butt';
-  g.setLineDash([]);
   const alpha = g.globalAlpha * min(1, fade);
   const flame = kind === 'kiln' || kind === 'magma',
     tide = kind === 'tide' || kind === 'abyss',
@@ -143,7 +194,9 @@ export function beam(kind, x, length, r, f, live, fade = 1) {
   g.beginPath();
   g.rect(0, -r, length, 2 * r);
   g.clip();
-  const count = min(210, ceil(length / (flame ? 10 : 16)));
+  const count = min(210, ceil(length / (flame ? 10 : 16))),
+    first = floor((from * count) / length),
+    last = min(count, ceil((to * count) / length));
   for (let j = 0; j < (live ? 4 : 2); j++) {
     const side = j % 2 ? 1 : -1,
       p = j * 4.7;
@@ -153,17 +206,15 @@ export function beam(kind, x, length, r, f, live, fade = 1) {
     };
     // Curl breaking foam, whips of blood, spines of fire and straight shafts of light.
     g.beginPath();
-    for (let i = 0; i <= count; i++) {
+    for (let i = first; i <= last; i++) {
       const u = (i * length) / count,
         v = y(u);
+      crest[i] = v;
       const k = flame ? 0.22 + 0.68 * abs(v) : organic || tide ? 0.43 + 0.34 * v : 0.44 + 0.14 * v;
       g.lineTo(u, r * side * (j >= 2 ? k * 0.42 : k) * (live ? 1 : 0.7 + 0.24 * f));
     }
     if (flame || tide) {
-      for (let i = count; i >= 0; i--) {
-        const u = (i * length) / count;
-        g.lineTo(u - 5, r * side * (0.17 + y(u) * 0.12));
-      }
+      for (let i = last; i >= first; i--) g.lineTo((i * length) / count - 5, r * side * (0.17 + crest[i] * 0.12));
       g.fillStyle = j < 2 ? light : white;
       g.globalAlpha = alpha * (live ? 0.65 : 0.12 + 0.19 * f);
       g.fill();
@@ -178,12 +229,13 @@ export function beam(kind, x, length, r, f, live, fade = 1) {
     g.fillRect(0, -r * 0.064, length, r * 0.128);
     for (let j = 0; j < length / 48; j++) {
       const u = (j * 53 + t * speed * 1.72) % length;
+      if (u < from - 14 || u > to + 14) continue;
       diamond(u, r * 0.81 * sin(j * 15.4 + t * 3), 5 + (j % 9), 1.6, j % 3 ? light : white);
     }
   }
   const spacing = flame ? 92 : tide ? 114 : 128;
   g.globalAlpha = alpha * (live ? 0.78 : 0.56 + 0.37 * f);
-  for (let u = (t * speed) % spacing; u < length; u += spacing) seal(kind, u, r, t, c);
+  for (let u = (t * speed) % spacing; u < length; u += spacing) if (u > from - 40 && u < to + 40) seal(kind, u, r, t, c);
   for (const s of [-1, 1]) {
     g.globalAlpha = alpha;
     g.fillStyle = ink;
@@ -201,18 +253,19 @@ export function beam(kind, x, length, r, f, live, fade = 1) {
 
 // A trail of curling spray behind a void front. Clip by angle, so wisps never
 // invade a dodge window. Hard contact stays on the two continuous rails.
-function breakers(r, span, w, t, phase, hue, shine, deep) {
+function breakers(r, span, from, to, w, t, phase, hue, shine, deep) {
   const reach = min(w * 1.52, (r - w) * 0.81);
   if (reach < 5) return;
   g.save();
   g.beginPath();
-  g.arc(0, 0, r + w, 0, span);
-  g.arc(0, 0, r - w - reach, span, 0, true);
+  g.arc(0, 0, r + w, from, to);
+  g.arc(0, 0, r - w - reach, to, from, true);
   g.closePath();
   g.clip();
   const n = min(60, ceil((r * span) / 42));
   for (let i = 0; i < n; i++) {
     const a = ((i + 0.5 + 0.19 * sin(3.95 * i - 4.5 * t)) * span) / n;
+    if (a < from || a > to) continue;
     const b = i * 2.4 + t * 6 + phase;
     const l = reach * (0.63 + 0.26 * sin(b) + 0.11 * cos(t * 9 + i * 3));
     g.save();
@@ -247,14 +300,19 @@ export function front(kind, r, start, end, half, live = true, charge = 1, phase 
     w = min(half, r * 0.85);
   g.save();
   g.rotate(start);
+  const view = arcInView(r, span, w * 2.6 + 32);
+  if (!view) {
+    g.restore();
+    return;
+  }
+  const [from, to] = view;
   g.lineCap = 'butt';
   g.lineJoin = 'round';
   g.shadowBlur = 0;
-  g.setLineDash([]);
   const alpha = g.globalAlpha,
     a = live ? 1 : 0.4 + charge * 0.4;
   g.globalAlpha = alpha * a;
-  if (live && kind === 'void') breakers(r, span, w, t, phase, hue, shine, deep);
+  if (live && kind === 'void') breakers(r, span, from, to, w, t, phase, hue, shine, deep);
   const gradient = g.createRadialGradient(0, 0, r - w, 0, 0, r + w);
   for (const [p, c] of [
     [0, ink + '88'],
@@ -269,28 +327,34 @@ export function front(kind, r, start, end, half, live = true, charge = 1, phase 
   ])
     gradient.addColorStop(p, c);
   g.beginPath();
-  g.arc(0, 0, r, 0, span);
+  g.arc(0, 0, r, from, to);
   stroke(ink + '87', w * 2 + 3);
-  stroke(gradient, w * 2);
-  const resolution = min(215, max(22, ceil((r * span) / 6)));
-  const band = kind === 'void' || kind === 'abyss';
+  // The ring as a filled shape: a stroke with a gradient is painted by the processor in Firefox (render/canvas.js).
+  g.beginPath();
+  g.arc(0, 0, r + w, from, to);
+  g.arc(0, 0, r - w, to, from, true);
+  g.closePath();
+  g.fillStyle = gradient;
+  g.fill();
+  g.clip();
+  const band = kind === 'void' || kind === 'abyss',
+    points = min(215, max(22, ceil((r * (to - from)) / 8))),
+    angle = (i) => from + ((to - from) * i) / points;
+  for (let i = 0; i <= points; i++) {
+    dirX[i] = cos(angle(i));
+    dirY[i] = sin(angle(i));
+  }
   // Pairs of tips roll over each other as the wave travels. The violet backwash
   // and leading cyan lip run in counterpoint on the two sides of the portal.
-  g.beginPath();
-  g.arc(0, 0, r + w, 0, span);
-  g.arc(0, 0, r - w, span, 0, true);
-  g.closePath();
-  g.clip();
   for (let k = 0; k < 4; k++) {
     const dir = k % 2 ? -1 : 1,
       b = k * 1.82 + phase;
     g.beginPath();
-    for (let i = 0; i <= resolution; i++) {
-      const theta = (span * i) / resolution,
-        s = theta * (r + 34) * 0.049;
+    for (let i = 0; i <= points; i++) {
+      const s = angle(i) * (r + 34) * 0.049;
       const swell = sin(s + dir * t * 5 + b) + 0.45 * sin(2.67 * s - t * 9.4 + b) + 0.19 * cos(5.77 * s + t * 12 + b);
       const v = r + w * (0.19 * dir + 0.33 * swell + sin(s * 0.41 + dir * t * 3 + b) * 0.19);
-      g.lineTo(cos(theta) * v, sin(theta) * v);
+      g.lineTo(dirX[i] * v, dirY[i] * v);
     }
     g.globalAlpha = alpha * a * (k < 2 ? 0.57 : 0.87);
     stroke(k < 2 ? hue : k === 2 ? shine : white, k < 2 ? w * 0.24 : k === 2 ? 1.95 : 1.1);
@@ -298,31 +362,33 @@ export function front(kind, r, start, end, half, live = true, charge = 1, phase 
   if (band) {
     const n = min(46, ceil((r * span) / 80));
     for (let i = 0; i < n; i++) {
-      const u = (i + 0.41) / n,
-        theta = u * span;
+      const theta = ((i + 0.41) * span) / n;
+      if (theta < from || theta > to) continue;
+      const k = t * 3.8 + i * 2.4,
+        x = w / 20,
+        y = ((1.4 + sin(k) * 0.57) * w) / 30;
       g.save();
       g.rotate(theta);
       g.translate(r, 0);
-      const k = t * 3.8 + i * 2.4;
-      const j = 1.4 + sin(k) * 0.57;
       g.globalAlpha = alpha * a;
       g.rotate(0.2 * cos(k));
-      g.scale(w / 20, (j * w) / 30);
+      // Stretched point by point: a stroke under an uneven scale is painted by the processor in Firefox.
       g.beginPath();
-      g.moveTo(-16, -22);
-      g.bezierCurveTo(-21, 8, 18, -19, 11, 19);
-      g.quadraticCurveTo(16, -9, 4, -9);
-      g.quadraticCurveTo(-13, -7, -16, -22);
+      g.moveTo(-16 * x, -22 * y);
+      g.bezierCurveTo(-21 * x, 8 * y, 18 * x, -19 * y, 11 * x, 19 * y);
+      g.quadraticCurveTo(16 * x, -9 * y, 4 * x, -9 * y);
+      g.quadraticCurveTo(-13 * x, -7 * y, -16 * x, -22 * y);
       g.fillStyle = ink;
       g.fill();
-      stroke(hue, 1.2);
-      diamond(-5, 0, 4, 6, shine, deep);
+      stroke(hue, 1.2 * sqrt(x * y));
+      diamond(-5 * x, 0, 4 * x, 6 * y, shine, deep);
       g.restore();
     }
   }
   for (let i = 0, n = min(72, ceil((r * span) / 26)); i < n; i++) {
     const p = (i * 0.75488 + t * 0.94) % 1,
       theta = ((i + 0.5) * span) / n;
+    if (theta < from || theta > to) continue;
     const dist = r + (p - 0.5) * w * 1.93;
     g.globalAlpha = alpha * a * sin(p * PI);
     diamond(cos(theta) * dist, sin(theta) * dist, 1 + (i % 4), 1.5 + (i % 3), i % 2 ? white : shine, hue);

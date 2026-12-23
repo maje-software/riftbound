@@ -9,17 +9,15 @@ import { hash2 } from '../core/math.js';
 import { enemyShots, localSlot, projectiles, slots, state } from '../core/state.js';
 import { drawArchiveDoor } from '../encounters/archive.draw.js';
 import { drawCombat, drawParty, drawTradersAndChests } from './actors.js';
-import { H, W, cam, ctx } from './canvas.js';
-import { cameraImpact, shake } from './effects.js';
+import { H, W, cam, ctx, inView, stillCanvas } from './canvas.js';
+import { openView } from './effects.js';
 import { light, orb } from './gradients.js';
-import { terrainCanvas } from './ground.js';
 import { ribbon } from './ribbon.js';
 import { LAKE, chasms, hallAt, hallEdge, halls, tunnels, veins } from '../world/caves.js';
 import { chests } from '../world/chests.js';
-import { exploring } from '../world/exploring.js';
+import { grown } from '../world/exploring.js';
 
 const tau = 2 * Math.PI;
-const inView = (x, y, pad = 80) => x + pad >= cam.x && x - pad <= cam.x + W && y + pad >= cam.y && y - pad <= cam.y + H;
 const oval = (x, y, rx, ry, color, rot = 0) => {
   ctx.fillStyle = color;
   ctx.beginPath();
@@ -29,7 +27,7 @@ const oval = (x, y, rx, ry, color, rot = 0) => {
 let rock = null,
   floor = null;
 function pattern(base, light, dark, seed) {
-  const c = terrainCanvas(256, 256),
+  const c = stillCanvas(256, 256),
     g = c.getContext('2d');
   g.fillStyle = base;
   g.fillRect(0, 0, 256, 256);
@@ -85,11 +83,11 @@ function openGround(color, more, dy = 0) {
   ctx.restore();
 }
 export function drawMushroom(x, y, size, hue, i) {
-  const glow = 0.6 + 0.4 * Math.sin(state.time * 1.6 + i);
+  const pulse = 0.6 + 0.4 * Math.sin(state.time * 1.6 + i);
   oval(x, y + 2, 9 * size, 3.5 * size, '#0007');
   ctx.fillStyle = '#d8d2c0';
   ctx.fillRect(x - 2.5 * size, y - 15 * size, 5 * size, 17 * size);
-  ctx.fillStyle = `hsl(${hue} 75% ${48 + glow * 16}%)`;
+  ctx.fillStyle = `hsl(${hue} 75% ${48 + pulse * 16}%)`;
   ctx.beginPath();
   ctx.ellipse(x, y - 15 * size, 13 * size, 9 * size, 0, Math.PI, 6.283);
   ctx.fill();
@@ -138,7 +136,7 @@ function drawDarkness() {
   const q = 0.25,
     w = Math.ceil(W * q),
     h = Math.ceil(H * q);
-  dark ??= terrainCanvas(1, 1);
+  dark ??= stillCanvas(1, 1);
   if (dark.width !== w || dark.height !== h) {
     dark.width = w;
     dark.height = h;
@@ -161,9 +159,7 @@ export function drawDeepScene() {
   rock ??= pattern('#1b1a29', '#2a283d', '#100f1a', 3);
   floor ??= pattern('#423753', '#725a78', '#201c3a', 9);
   lights = [];
-  ctx.save();
-  if (shake > 0) cameraImpact(ctx);
-  ctx.translate(-cam.x, -cam.y);
+  openView(ctx);
   ctx.fillStyle = rock;
   ctx.fillRect(cam.x - 30, cam.y - 30, W + 60, H + 60);
   ctx.lineCap = ctx.lineJoin = 'round';
@@ -171,15 +167,16 @@ export function drawDeepScene() {
   openGround('#2c2837', 16, -20); // the wall behind, seen from above
   openGround(floor, 0);
   blackwakeFloor(lights);
-  drawBanks(2);
+  drawBanks(ctx, cam.x, cam.y, W, H, 2);
+  // The pits first: in the halls of the haul shafts the arch of the way out stands at the edge of one.
+  for (const c of chasms) if (inView(c.x, c.y, c.r + 60)) drawChasm(c);
   for (const h of halls) {
     if (inView(h.x, h.y, Math.max(h.r + 150, h.r * 1.48) + RISE)) lightHall(h);
     if (inView(h.x, h.y, h.r + 60)) drawHall(h);
   }
-  for (const c of chasms) if (inView(c.x, c.y, c.r + 60)) drawChasm(c);
   drawTunnelPlants();
   for (const v of veins) {
-    const empty = exploring.mined[v.id] > 0;
+    const empty = !grown(v);
     if (!empty) shed(v.x, v.y - 12, 120);
     if (!inView(v.x, v.y)) continue;
     drawCrystals(v.x, v.y, 0.92, 190, empty);
@@ -305,22 +302,25 @@ function drawLake(h) {
 }
 function drawChasm(c) {
   // The haul shafts have amber masonry, the older vault throats expose violet stone.
-  const r = c.r, light = c.shaft ? '#ffc079' : '#98bcff';
+  const r = c.r,
+    rim = c.shaft ? '#ffc079' : '#98bcff';
   ctx.save();
   oval(c.x, c.y, r + 11, r + 11, '#100d1e');
   ctx.translate(c.x, c.y);
-  const n = c.shaft ? 32 : 24, step = tau / n;
+  const n = c.shaft ? 32 : 24,
+    step = tau / n;
   for (let i = 0; i < n; i++) {
-    const a = step * i, thickness = 8 + 9 * hash2(i, c.x);
+    const a = step * i,
+      thickness = 8 + 9 * hash2(i, c.x);
     ctx.beginPath();
     ctx.arc(0, 0, r + thickness, a, a + step - 0.014);
     ctx.arc(0, 0, r - 1, a + step - 0.014, a, true);
-    ctx.fillStyle = c.shaft ? (i % 4 ? '#705246' : '#b88454') : (i % 3 ? '#504166' : '#6c6791');
+    ctx.fillStyle = c.shaft ? (i % 4 ? '#705246' : '#b88454') : i % 3 ? '#504166' : '#6c6791';
     ctx.fill();
   }
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, tau);
-  ctx.strokeStyle = light;
+  ctx.strokeStyle = rim;
   ctx.lineWidth = 2;
   ctx.stroke();
   ctx.clip();
@@ -343,7 +343,7 @@ function drawChasm(c) {
     const f = (state.time * 0.32 + i / 6) % 1;
     ctx.beginPath();
     ctx.ellipse(c.x, c.y, r * 0.94 * f, r * 0.7 * f, 0.28 * state.time + f, 0, tau);
-    ctx.strokeStyle = 'rgba(120,93,245,' + (0.49 * (1 - f)) + ')';
+    ctx.strokeStyle = 'rgba(120,93,245,' + 0.49 * (1 - f) + ')';
     ctx.lineWidth = 3;
     ctx.stroke();
   }

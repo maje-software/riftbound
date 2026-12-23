@@ -5,7 +5,7 @@ import { burst, gameSfx, shakeAtLeast } from '../core/events.js';
 import { alivePlayers, ownerOf } from '../core/party.js';
 import { closeEnough, canReach, groundPoint } from '../combat/altitude.js';
 import { asPlayer, curSlot, player, state, stormZones } from '../core/state.js';
-import { eidOf } from '../net/replication.js';
+import { eidOf } from '../core/ids.js';
 import { foesNear, push, slow, strike, stun } from './strike.js';
 
 export function addZone(style, x, y, radius, duration, extra) {
@@ -14,10 +14,10 @@ export function addZone(style, x, y, radius, duration, extra) {
   stormZones.push({ pid: curSlot.id, style, ...point, radius, duration, age: 0, tickIn: 0, ...extra });
 }
 const ZONES = {
-  // Five eruptions running away from the warrior.
+  // Eruptions running away from the warrior, one every 64 units as far as it reaches.
   quake(z) {
     const cast = {};
-    while (!z.stopped && (z.done + 1) * 64 <= (z.reach || 320) && z.age >= 0.06 + z.done * 0.09) {
+    while (!z.stopped && (z.done + 1) * 64 <= z.reach && z.age >= 0.06 + z.done * 0.09) {
       const n = z.done + 1,
         x = z.x + z.dx * n * 64,
         y = z.y + z.dy * n * 64,

@@ -6,16 +6,17 @@ import { SOUTHLANDS, TRANSITION, shadowBorder, whiteBorder } from '../core/const
 import { shapes } from '../combat/shapes.js';
 import { state } from '../core/state.js';
 import { worldBloodAmount } from './blood.js';
-import { H, W, cam, ctx } from '../render/canvas.js';
-import { terrainCanvas } from '../render/ground.js';
+import { ACTS } from './nightTrial.js';
+import { H, W, cam, ctx, stillCanvas } from '../render/canvas.js';
 import { arena } from '../world/map.js';
 import { regionWeights } from '../world/regions.js';
+import { shelf } from '../render/pictures.js';
 
 // The arena floor is a single cached mosaic. The rim lights and the runes move independently.
-let floorPlate;
+const plates = shelf(); // the floor and the stands
 function mosaic() {
   const n = arena.r + 15,
-    c = terrainCanvas(2 * n, 2 * n),
+    c = stillCanvas(2 * n, 2 * n),
     g = c.getContext('2d');
   g.translate(n, n);
   const fill = g.createRadialGradient(0, 0, 20, 0, 0, n);
@@ -135,10 +136,11 @@ function seal(g) {
   g.restore();
 }
 
-const watchfires = [];
+const watchfires = []; // where the fires of the stands burn: found while they are painted
 function gallery() {
+  watchfires.length = 0;
   const n = arena.r + 290,
-    c = terrainCanvas(n * 2, n + 2);
+    c = stillCanvas(n * 2, n + 2);
   const g = c.getContext('2d');
   g.translate(n, n);
   const rand = (i) => {
@@ -226,17 +228,14 @@ function gallery() {
   p('#553552', 0, -709, 10, -700, 0, -691, -10, -700);
   return c;
 }
-let stands;
 function runeFloor() {
   const t = state.time,
     busy = arena.state !== 'idle',
     w = arena.wave + (arena.state === 'rest' ? 1 : 0),
-    trial = (Math.max(1, w) - 1) % 5;
+    trial = (Math.max(1, w) - 1) % ACTS;
   const color = busy ? ['#74ffce', '#ffc26d', '#d799ff', '#ff6653', '#72faff'][trial] : '#bca2ff';
-  floorPlate ??= mosaic();
-  stands ??= gallery();
-  ctx.drawImage(floorPlate, -arena.r - 15, -arena.r - 15);
-  ctx.drawImage(stands, -arena.r - 290, -arena.r - 290);
+  ctx.drawImage(plates.keep('floor', mosaic), -arena.r - 15, -arena.r - 15);
+  ctx.drawImage(plates.keep('stands', gallery), -arena.r - 290, -arena.r - 290);
   for (let i = 0; i < watchfires.length; i++) {
     const [x, y] = watchfires[i],
       f = Math.sin(t * 7 + i) * 5,
@@ -348,7 +347,7 @@ export function drawShadowFog() {
 // Runs once at startup, called by main.js.
 export function setupArenaDraw() {
   // Cached fog and terrain adornments; combat art is deliberately inexpensive.
-  arenaFog = terrainCanvas(256, 128);
+  arenaFog = stillCanvas(256, 128);
   {
     const g = arenaFog.getContext('2d');
     g.save();

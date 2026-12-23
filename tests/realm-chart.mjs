@@ -1,7 +1,6 @@
 // The three stacked realms share projected coordinates but never symbols, targets or fog.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const url = process.argv.find((arg) => arg.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base as url, startCampaign } from './browser.mjs';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1366, height: 860 } });
 try {
   const page = await browser.newPage();
@@ -23,7 +22,7 @@ try {
     const { fights } = await import('/src/encounters/fights.js');
     const { story } = await import('/src/quests/journey.js');
     const { passes } = await import('/src/world/gloam.js');
-    const { dens } = await import('/src/world/aerie.js');
+    const { dens } = await import('/src/world/bellCaves.js');
     const { SANCTUM } = await import('/src/world/sky.js');
     const { outposts } = await import('/src/world/outposts.js');
     const { dock } = await import('/src/world/tide.js');

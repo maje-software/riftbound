@@ -1,7 +1,11 @@
 // Title and Options share one import, recovery and reload flow.
 import { decodeCampaign, readSlot, protectSlot, writeSlot, saveProblem } from '../save/archive.js';
-import { CLASS_DEFS } from '../player/origins.js';
-import { NET, NET_PARAMS } from '../core/session.js';
+import { CLASS_DEFS } from '../player/classes.js';
+import { NET, NET_PARAMS, terrainLab } from '../core/session.js';
+import { worldSeed } from '../core/seed.js';
+import { player } from '../core/state.js';
+import { beginElsewhere, beginning, restoreSavedCampaign } from '../save/campaign.js';
+import { applyProfile, welcomeBack } from './lobby.js';
 
 export function heroLabel(d) {
   const a = d.avatar;
@@ -16,6 +20,28 @@ export function loadCampaign() {
   location.search = q.toString();
   return true;
 }
+const inItsWorld = () => readSlot()?.seed === worldSeed;
+// The title already stands in the world of the saved campaign (resumeSeed(), save/campaign.js), so the hero comes back right
+// here. A save that another tab has changed meanwhile gets a page of its own.
+export function continueCampaign() {
+  if (!inItsWorld()) return loadCampaign();
+  const q = new URLSearchParams(location.search);
+  q.set('resume', '1');
+  q.delete('seed');
+  history.replaceState(null, '', '?' + q);
+  welcomeBack(readSlot());
+  applyProfile();
+  restoreSavedCampaign(true);
+}
+// PLAY SOLO beside a save. True: the page is on its way to a world of its own.
+export const startsElsewhere = () =>
+  NET.role === 'solo' &&
+  !player.originLocked &&
+  !NET_PARAMS.has('seed') &&
+  !terrainLab &&
+  !beginning &&
+  inItsWorld() &&
+  beginElsewhere();
 function replace(d, status, recover) {
   if (!d) throw Error('Invalid or incomplete campaign. Your local save is unchanged.');
   const current = readSlot();

@@ -1,43 +1,24 @@
 // The Verdant Covenant dungeon: portal, wings, bosses, rewards, warning circles.
 import { canReach, spaceDistance } from '../combat/altitude.js';
-import { setSupport } from '../world/elevation.js';
-import { enemyShot, spawnHazard } from '../combat/hazards.js';
-import { clearControls } from '../core/actions.js';
-import { followPlayer } from '../core/camera.js';
-import { BOSS_DAMAGE, BOSS_SHOT_SPEED, DUNGEON_BOUNDS, DUNGEON_GATE, OVERWORLD_WIDTH, pocketAt } from '../core/constants.js';
-import { emit, gameSfx, toast, uiChanged } from '../core/events.js';
-import { clamp } from '../core/math.js';
-import { forEachHittable } from '../core/party.js';
+import { advanceMark, enemyShot, spawnHazard } from '../combat/hazards.js';
+import { BOSS_DAMAGE, BOSS_SHOT_SPEED, DUNGEON_BOUNDS, DUNGEON_GATE, pocketAt } from '../core/constants.js';
+import { announce, fightSfx, natureSay, reporting, toast, uiChanged } from '../core/events.js';
+import { forEachHittable, forEachInside, inRoom } from '../core/party.js';
 import { simRng } from '../core/seed.js';
-import {
-  asPlayer,
-  curSlot,
-  enemyShots,
-  localSlot,
-  pickups,
-  player,
-  projectiles,
-  slots,
-  state,
-  stormZones,
-} from '../core/state.js';
-import { encounterActive } from './rules.js';
-import { dropRelic } from '../items/gear.js';
+import { asPlayer, enemyShots, pickups, player, projectiles, slots, state, stormZones } from '../core/state.js';
+import { ahead, watchPlayers } from './predict.js';
+import { encounterActive, fightBusyToast } from './rules.js';
+import { bossFell, dropRelic } from '../items/gear.js';
 import { grantCurrency, spawnLoot } from '../items/loot.js';
 import { hurtPlayer } from '../player/damage.js';
-import { gainXp, killXp, progress } from '../player/progress.js';
+import { receiveHealing } from '../player/healing.js';
+import { killXp, progress } from '../player/progress.js';
+import { teleportTo } from '../player/teleport.js';
 import { moveEntity } from '../world/collision.js';
 import { enemies } from '../world/map.js';
 import { waypoints } from '../world/waypoints.js';
-import { didDeed } from '../quests/journey.js';
+import { classOf } from '../player/origins.js';
 
-export function cameraRight() {
-  return player.x > OVERWORLD_WIDTH + 4850
-    ? OVERWORLD_WIDTH + 24600
-    : pocketAt(player.x, player.y)
-      ? DUNGEON_BOUNDS.right
-      : OVERWORLD_WIDTH;
-}
 export function dungeonInside(x, y) {
   return pocketAt(x, y) === 'verdant';
 }
@@ -106,49 +87,29 @@ const shrineAt = () =>
   dungeon.mode === 'ready'
     ? dungeonShrines.findIndex((q, i) => !(dungeon.seeds & (1 << i)) && Math.hypot(player.x - q.x, player.y - q.y) < 136)
     : -1;
-export const dungeon = {
-  seeds: 0,
+const fresh = () => ({
   active: false,
-  stage: 0,
-  mode: 'idle',
+  mode: 'idle', // ready: E opens the next wing · trash · boss · complete
+  stage: 0, // the wing
+  scale: 1, // health for a party
+  seeds: 0, // the shrines that blessed this run, one bit each
   hazards: [],
-  empty: 0,
-  scale: 1,
+  empty: 0, // seconds since the last player left
+  tiled: null, // Auralon turns the stones of his glade: { at, speed, phase }
   subtitle: '',
   subtitleUntil: 0,
-};
-const inside = (s) => dungeonInside(s.avatar.x, s.avatar.y);
+});
+export const dungeon = fresh();
+const inside = inRoom('verdant');
 const standing = (s) => !s.sim.dead && inside(s);
 function dungeonPortalNear() {
   return Math.hypot(player.x - dungeonEntrance.x, player.y - dungeonEntrance.y) < 100;
-}
-export function dungeonTeleport(x, y) {
-  clearControls();
-  for (const arr of [projectiles, stormZones])
-    for (let i = arr.length - 1; i >= 0; i--) if (arr[i].pid === curSlot.id) arr.splice(i, 1);
-  player.x = x;
-  player.y = y;
-  setSupport(player);
-  player.tp = (player.tp || 0) + 1;
-  player.dash = 0;
-  player.inv = Math.max(player.inv, 2);
-  if (curSlot === localSlot) followPlayer();
 }
 export function dungeonReset() {
   for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].dungeonMob) enemies.splice(i, 1);
   for (const arr of [projectiles, enemyShots, stormZones, pickups])
     for (let i = arr.length - 1; i >= 0; i--) if (dungeonInside(arr[i].x, arr[i].y)) arr.splice(i, 1);
-  Object.assign(dungeon, {
-    active: false,
-    tiled: null,
-    seeds: 0,
-    stage: 0,
-    mode: 'idle',
-    hazards: [],
-    empty: 0,
-    subtitle: '',
-    subtitleUntil: 0,
-  });
+  Object.assign(dungeon, fresh());
 }
 // Four Covenant Wardens stand outside the gate: two with spears in front, two archers behind them.
 export function placeGateGuards() {
@@ -191,11 +152,13 @@ export function placeGateGuards() {
     });
   }
 }
-export function dungeonInteract() {
+// E at the portal, a shrine or a closed glade. True if there was something to do.
+export const dungeonInteract = () => reporting(dungeonFight, null, useDungeon);
+function useDungeon() {
   if (!dungeonInside(player.x, player.y) && !dungeonPortalNear()) return false;
   if (!dungeonInside(player.x, player.y)) {
-    if (!dungeon.active && encounterActive()) {
-      toast('FINISH THE ACTIVE WORLD ENCOUNTER FIRST');
+    if (encounterActive('dungeon')) {
+      fightBusyToast();
       return true;
     }
     if (!dungeon.active) {
@@ -207,7 +170,7 @@ export function dungeonInteract() {
       toast('THIS RUN IS COMPLETE · WAIT UNTIL EVERYONE EXITS');
       return true;
     }
-    dungeonTeleport(dungeonStart.x, dungeonStart.y);
+    teleportTo(dungeonStart.x, dungeonStart.y);
     progress().waypoints.includes('verdant') || progress().waypoints.push('verdant');
     toast('FOLLOW THE IVY NORTH · FIND THREE OPTIONAL GROVE BLESSINGS');
     return true;
@@ -217,7 +180,7 @@ export function dungeonInteract() {
     (dungeon.mode === 'complete' && Math.hypot(player.x - dungeonRooms[2].x, player.y - dungeonRooms[2].y) < 180)
   ) {
     const wp = waypoints.find((w) => w.id === 'verdant');
-    dungeonTeleport(wp.x, wp.y);
+    teleportTo(wp.x, wp.y);
     toast('RETURNED TO THE HOLLOW');
     if (!slots.some(inside)) dungeonReset();
     return true;
@@ -227,7 +190,7 @@ export function dungeonInteract() {
     const q = dungeonShrines[index];
     dungeon.seeds |= 1 << index;
     dungeonBroadcast(q.name.toUpperCase() + ' · PARTY ' + q.gift.toUpperCase());
-    for (const s of slots) if (inside(s)) asPlayer(s, () => emit({ type: 'sfx', name: 'heal' }));
+    fightSfx('heal');
     return true;
   }
   const r = dungeonRooms[dungeon.stage];
@@ -254,6 +217,7 @@ function dungeonMob(x, y, type, room, boss = false) {
     hp = Math.round((boss ? room.hp : type === 1 ? 260 : 330) * scale);
   return {
     kind: boss ? 'covenantBoss' : 'covenantTrash',
+    name: boss ? room.boss : 'Grove Guardian',
     dungeonMob: true,
     dungeonBoss: boss,
     wing: dungeon.stage,
@@ -295,16 +259,13 @@ const natureLines = [
 function dungeonBroadcast(text, voice = -1) {
   dungeon.subtitle = voice >= 0 ? 'Auralon: ' + natureLines[voice] : text;
   dungeon.subtitleUntil = state.time + (voice >= 0 ? 9 : 5);
-  for (const s of slots)
-    if (inside(s))
-      asPlayer(s, () => {
-        toast(text);
-        if (voice >= 0) emit({ type: 'natureVoice', i: voice });
-      });
+  announce(text);
+  if (voice >= 0) natureSay(voice);
 }
 export function dungeonMark(x, y, r, damage, kind) {
   if (dungeon.hazards.length >= 30) return;
-  dungeon.hazards.push(spawnHazard({ x, y, r, damage: dungeon.seeds & 1 ? damage * 0.7 : damage, kind, age: 0, hit: false }));
+  if (dungeon.seeds & 1) damage *= 0.7;
+  dungeon.hazards.push(spawnHazard({ x, y, r, damage, kind, wait: 1.15, life: 0.6, age: 0, hit: false }));
 }
 function dungeonShot(e, a, v, damage) {
   if (dungeon.seeds & 2) v *= 0.78;
@@ -327,14 +288,17 @@ function dungeonShot(e, a, v, damage) {
       ),
     );
 }
-// The player a creature goes for: the nearest, but warriors draw attention and shadowstalkers in stealth avoid it.
-function preyOf(e) {
+// How far a creature's bolt (variant 1) and its roots (variant 2) reach.
+export const REACHES = { bolt: 550, roots: 260 };
+// The player a creature goes for, or null: the nearest, but whoever fights in front draws attention and stealth avoids it.
+// Its drawing leans and winds up towards the same one.
+export function preyOf(e) {
   let prey = null,
     least = Infinity;
   for (const s of slots) {
     if (!standing(s)) continue;
     const a = s.avatar,
-      far = spaceDistance(e, a) * (a.classId === 'warrior' ? 0.78 : 1) * (a.stealthUntil > state.time ? 2.5 : 1);
+      far = spaceDistance(e, a) * (classOf(a).duty === 'front' ? 0.78 : 1) * (a.stealthUntil > state.time ? 2.5 : 1);
     if (far <= least) [prey, least] = [s, far];
   }
   return prey;
@@ -350,8 +314,6 @@ function updateDungeonMob(e, dt) {
       dd = spaceDistance(e, player) || 1,
       a = Math.atan2(dy, dx),
       ranged = !e.dungeonBoss && e.variant === 1;
-    e.hit = Math.max(0, e.hit - dt);
-    e.slow = Math.max(0, e.slow - dt);
     e.arrival = Math.max(0, e.arrival - dt);
     if (e.arrival > 0) return;
     const speed = e.speed * (e.slow > 0 ? 0.55 : 1),
@@ -363,8 +325,8 @@ function updateDungeonMob(e, dt) {
     if (e.attackIn > 0) return;
     if (!e.dungeonBoss) {
       e.attackIn = 2.8 + simRng();
-      if (ranged && dd < 550) dungeonShot(e, a, 250, 18 + e.wing * 5);
-      else if (e.variant === 2 && dd < 260) dungeonMark(player.x, player.y, 53, 24 + e.wing * 4, 'root');
+      if (ranged && dd < REACHES.bolt) dungeonShot(e, a, 250, 18 + e.wing * 5);
+      else if (e.variant === 2 && dd < REACHES.roots) dungeonMark(player.x, player.y, 53, 24 + e.wing * 4, 'root');
       return;
     }
     const phase = e.hp / e.max < 0.35 ? 3 : e.hp / e.max < 0.7 ? 2 : 1;
@@ -380,12 +342,7 @@ function updateDungeonMob(e, dt) {
       }
     }
     e.attackIn = 3.7 - phase * 0.45;
-    const px = clamp(
-        player.x + Math.cos(player.face) * player.walkBlend * 72,
-        DUNGEON_BOUNDS.left + 30,
-        DUNGEON_BOUNDS.right - 30,
-      ),
-      py = clamp(player.y + Math.sin(player.face) * player.walkBlend * 72, DUNGEON_BOUNDS.top + 30, DUNGEON_BOUNDS.bottom - 30);
+    const { x: px, y: py } = ahead(player, 0.4);
     e.pattern = (e.pattern || 0) + 1;
     if (e.wing === 0 && e.pattern % 2 === 0) {
       // Root fork. Step across one of the gaps opening between the prongs.
@@ -423,6 +380,12 @@ function updateDungeonMob(e, dt) {
     }
   });
 }
+// What the boss of each wing leaves behind.
+const relics = [
+  { equipSlot: 'chest', name: 'Thornmaw Carapace', icon: '⬟', stats: { vitality: 35, defense: 10 } },
+  { equipSlot: 'offhand', name: 'Veyra’s Elemental Heart', icon: '◆', stats: { attack: 15, haste: 8 } },
+  { equipSlot: 'mainhand', name: 'Auralon’s Elderbranch', icon: '⚔', stats: { attack: 28, crit: 8 } },
+];
 function dungeonKill(e) {
   e.respawn = 0;
   if (!e.dungeonBoss) {
@@ -430,26 +393,15 @@ function dungeonKill(e) {
     spawnLoot(e);
     return;
   }
-  const earners = slots.filter((s) => standing(s) && Math.hypot(s.avatar.x - e.x, s.avatar.y - e.y) <= 1400);
-  for (const s of earners)
-    asPlayer(s, () => {
-      if (dungeon.seeds & 4) player.hp = Math.min(player.max, player.hp + player.max * 0.25);
-      gainXp(30 + e.wing * 15);
-      grantCurrency('coin', 12 + e.wing * 6);
-      grantCurrency('hide', 4 + e.wing);
-      const base = {
-        equipSlot: ['chest', 'offhand', 'mainhand'][e.wing],
-        name: ['Thornmaw Carapace', 'Veyra’s Elemental Heart', 'Auralon’s Elderbranch'][e.wing],
-        icon: ['⬟', '◆', '⚔'][e.wing],
-        stats: [
-          { vitality: 35, defense: 10 },
-          { attack: 15, haste: 8 },
-          { attack: 28, crit: 8 },
-        ][e.wing],
-      };
-      dropRelic(e, base, e.wing === 2 && simRng() < 0.095 ? 'Epic' : 'Rare');
-      uiChanged('bag');
-    });
+  forEachInside('verdant', () => {
+    if (dungeon.seeds & 4) receiveHealing(player.max * 0.25);
+    killXp(e, 30 + e.wing * 15);
+    grantCurrency('coin', 12 + e.wing * 6);
+    grantCurrency('hide', 4 + e.wing);
+    dropRelic(e, relics[e.wing], e.wing === 2 && simRng() < 0.095 ? 'Epic' : 'Rare');
+    if (e.wing === 2) bossFell('verdant');
+    uiChanged('bag');
+  });
   dungeon.hazards = [];
   for (const m of enemies)
     if (m.dungeonMob && !m.dungeonBoss && m.hp > 0) {
@@ -459,11 +411,6 @@ function dungeonKill(e) {
   for (let i = enemyShots.length - 1; i >= 0; i--) if (enemyShots[i].natureShot) enemyShots.splice(i, 1);
   if (e.wing === 2) {
     dungeon.mode = 'complete';
-    for (const s of earners)
-      asPlayer(s, () => {
-        if (!progress().bosses.includes('verdant')) progress().bosses.push('verdant');
-        didDeed('verdant');
-      });
     dungeonBroadcast('AURALON FALLS · THE COVENANT IS RESTORED', 3);
   } else {
     dungeon.stage++;
@@ -480,6 +427,7 @@ function updateDungeon(dt) {
   }
   dungeon.empty = 0;
   if (!slots.some(standing)) return;
+  watchPlayers(dt);
   if (dungeon.mode === 'trash' && !enemies.some((e) => e.dungeonMob && e.hp > 0)) {
     const r = dungeonRooms[dungeon.stage];
     dungeon.mode = 'boss';
@@ -489,25 +437,30 @@ function updateDungeon(dt) {
   tickDungeonHazards(dt);
 }
 // Warning circles: sent to guests once (spawnHazard); each player's own client decides whether it was hit.
+const BURST = { storm: 'stormBurst', bloom: 'flowerBurst', root: 'thornBurst' };
 function tickDungeonHazards(dt) {
+  const heard = new Set(); // a dozen of them burst at once: one sound for each kind
   for (let i = dungeon.hazards.length - 1; i >= 0; i--) {
     const h = dungeon.hazards[i];
-    h.age += dt;
-    if (h.age >= 1.15 && !h.hit) {
+    advanceMark(h, dt);
+    if (h.age >= h.wait && !h.hit) {
       h.hit = true;
-      gameSfx(h.kind === 'storm' ? 'stormBurst' : h.kind === 'bloom' ? 'flowerBurst' : 'thornBurst');
+      heard.add(BURST[h.kind]);
       forEachHittable(() => {
-        if (player.inv <= 0 && Math.hypot(player.x - h.x, player.y - h.y) < h.r + player.r && canReach(h, player, 'area'))
+        if (player.inv <= 0 && Math.hypot(player.x - h.x, player.y - h.y) < h.r + player.r * 0.6 && canReach(h, player, 'area'))
           hurtPlayer(h.damage, 0.7, 12, 'NATURE · ' + h.kind.toUpperCase());
       });
     }
-    if (h.age > 1.75) dungeon.hazards.splice(i, 1);
+    if (h.age > h.wait + h.life) dungeon.hazards.splice(i, 1);
   }
+  for (const name of heard) fightSfx(name);
 }
 
 export const dungeonFight = {
   id: 'dungeon',
   busy: () => dungeon.active,
+  joins: inside,
+  loud: () => dungeon.mode === 'trash' || dungeon.mode === 'boss',
   reset: dungeonReset,
   update: updateDungeon,
   owns: (e) => !!e.dungeonMob,

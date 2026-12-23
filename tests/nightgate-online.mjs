@@ -1,35 +1,8 @@
 // A remote player must see the passage, collapsed floor and personal rewards.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
-const i = process.argv.indexOf('--relay'),
-  relay = i < 0 ? '' : '&relay=' + encodeURIComponent(process.argv[i + 1]);
-const startBrowser = () =>
-  puppeteer.launch({
-    headless: true,
-    defaultViewport: { width: 1280, height: 800 },
-    args: [
-      '--disable-background-timer-throttling',
-      '--disable-renderer-backgrounding',
-      '--disable-backgrounding-occluded-windows',
-    ],
-  });
-const errors = [];
-const hostBrowser = await startBrowser(),
-  guestBrowser = await startBrowser();
-async function enter(b, mp) {
-  const p = await b.newPage();
-  p.on('pageerror', (e) => errors.push(e.message));
-  await p.goto(base + '?mp=' + mp + '&seed=12345' + relay);
-  await p.waitForSelector('#roomInfo .code');
-  if (mp !== 'new') await p.click('[data-class=hemomancer]');
-  await startCampaign(p);
-  await p.waitForFunction(() => document.querySelector('#overlay').style.display === 'none');
-  return p;
-}
+import { openPair } from './browser.mjs';
+const { host, guest, errors, close } = await openPair({ classes: [null, 'hemomancer'] });
 try {
-  const host = await enter(hostBrowser, 'new');
-  const guest = await enter(guestBrowser, await host.$eval('#roomInfo .code', (e) => e.textContent));
   await host.waitForFunction(() => __riftboundDebug.peek().slots.some((s) => s.remote && s.avatar.classId === 'hemomancer'));
   await guest.waitForSelector('#sworn [data-ally="1"]', { visible: true });
   // Real rooms start with map jumps off. Exercise the same opt-in available to a host.
@@ -68,8 +41,8 @@ try {
   for (const [i, n] of [4, 5, 1].entries()) {
     await guest.waitForFunction(
       async (i) => {
-        const { sea } = await import('/src/world/tide.js');
-        return sea.deck === i && sea.crossing === 'battle';
+        const { ship } = await import('/src/world/tide.js');
+        return ship.deck === i && ship.crossing === 'battle';
       },
       { timeout: 12000 },
       i,
@@ -87,12 +60,12 @@ try {
       n,
     );
     if (i < 2) {
-      await guest.waitForFunction(async (i) => (await import('/src/world/tide.js')).sea.deck === i + 1, { timeout: 12000 }, i);
+      await guest.waitForFunction(async (i) => (await import('/src/world/tide.js')).ship.deck === i + 1, { timeout: 12000 }, i);
       await host.evaluate(async (i) => {
         const { slots, asPlayer } = await import('/src/core/state.js'),
           { decks } = await import('/src/world/tide.js'),
-          { dungeonTeleport } = await import('/src/encounters/dungeon.js');
-        for (const s of slots) asPlayer(s, () => dungeonTeleport(decks[i + 1].x, decks[i + 1].y));
+          { teleportTo } = await import('/src/player/teleport.js');
+        for (const s of slots) asPlayer(s, () => teleportTo(decks[i + 1].x, decks[i + 1].y));
       }, i);
     }
   }
@@ -104,9 +77,9 @@ try {
       { shoreAction } = await import('/src/quests/shipwreck.js');
     for (const s of slots) asPlayer(s, () => shoreAction());
     const { arch } = await import('/src/world/umbrage.js');
-    const { dungeonTeleport } = await import('/src/encounters/dungeon.js');
+    const { teleportTo } = await import('/src/player/teleport.js');
     // Bring both travellers back to the mainland so the Vesperra beacon guards despawn.
-    for (const s of slots) asPlayer(s, () => dungeonTeleport(arch.x, arch.y - 350));
+    for (const s of slots) asPlayer(s, () => teleportTo(arch.x, arch.y - 350));
   });
   await host.waitForFunction(() => __riftboundDebug.peek().enemies.filter((o) => o.kind === 'brine' && o.hp > 0).length === 5);
   await host.evaluate(async () => {
@@ -186,9 +159,9 @@ try {
       await host.evaluate(async () => {
         const { slots, asPlayer } = await import('/src/core/state.js'),
           { sealSites } = await import('/src/encounters/oaths.js'),
-          { dungeonTeleport } = await import('/src/encounters/dungeon.js'),
+          { teleportTo } = await import('/src/player/teleport.js'),
           pads = sealSites();
-        slots.forEach((s, i) => asPlayer(s, () => dungeonTeleport(pads[i].x, pads[i].y)));
+        slots.forEach((s, i) => asPlayer(s, () => teleportTo(pads[i].x, pads[i].y)));
       });
       await guest.waitForFunction(async () => (await import('/src/world/tide.js')).sea.oath === 'exposed', { timeout: 10000 });
       console.log('The host and guest held the two seals and exposed the captain.');
@@ -204,8 +177,8 @@ try {
       if (i === 1 || i === 3) {
         const { rooms } = await import('/src/world/tide.js'),
           h = rooms[(i + 1) / 2];
-        const { dungeonTeleport } = await import('/src/encounters/dungeon.js');
-        dungeonTeleport(h.x - 280, h.y);
+        const { teleportTo } = await import('/src/player/teleport.js');
+        teleportTo(h.x - 280, h.y);
       }
       return units.length;
     }, j);
@@ -221,10 +194,10 @@ try {
   );
   await host.evaluate(async () => {
     const { slots, asPlayer } = await import('/src/core/state.js');
-    const { dungeonTeleport } = await import('/src/encounters/dungeon.js');
+    const { teleportTo } = await import('/src/player/teleport.js');
     const guest = slots.find((s) => s.remote);
     const pearl = guest.progress.unclaimed.find((d) => d.item?.effect === 'eclipse');
-    asPlayer(guest, () => dungeonTeleport(pearl.x, pearl.y));
+    asPlayer(guest, () => teleportTo(pearl.x, pearl.y));
   });
   await guest.waitForFunction(async () => (await import('/src/items/field.js')).lootHint().includes('Hollow Pearl'));
   await guest.keyboard.press('e');
@@ -241,5 +214,5 @@ try {
   assert.deepEqual(errors, []);
   console.log('All packs, collapse, hidden boss and guest loot passed.');
 } finally {
-  await Promise.all([hostBrowser.close(), guestBrowser.close()]);
+  await close();
 }

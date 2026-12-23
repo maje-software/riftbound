@@ -10,26 +10,25 @@ import { toast, burst } from '../core/events.js';
 import { airborne } from './flight.js';
 import { receiveHealing } from './healing.js';
 import { dismount } from './mounts.js';
-import { flashFx, foesNear, shoot, strike, stun, slow } from './strike.js';
-import { blood } from '../encounters/blood.js';
-import { voidEncounter } from '../encounters/null.js';
+import { flashFx, foesNear, shoot, strike, stun } from './strike.js';
+import { mayAct } from './ready.js';
 
 export const weapons = [
-  { id: 'axe', name: 'Coalbreaker', art: 6, stats: { attack: 12, vitality: 6 }, rarity: 'Rare', cost: { coin: 24 } },
-  { id: 'bow', name: 'Galestring', art: 9, stats: { attack: 10, crit: 6 }, rarity: 'Rare', cost: { coin: 24 } },
+  { id: 'axe', name: 'Coalbreaker', stats: { attack: 12, vitality: 6 }, rarity: 'Rare', cost: { coin: 24 } },
+  { id: 'bow', name: 'Galestring', stats: { attack: 10, crit: 6 }, rarity: 'Rare', cost: { coin: 24 } },
   {
     id: 'crossbow',
     name: 'Thornlock',
-    art: 9,
+
     stats: { attack: 13, crit: 3 },
     rarity: 'Rare',
     cost: { coin: 26 },
   },
-  { id: 'gun', name: 'Ashwick Rifle', art: 9, stats: { attack: 9, haste: 6 }, rarity: 'Rare', cost: { coin: 28 } },
+  { id: 'gun', name: 'Ashwick Rifle', stats: { attack: 9, haste: 6 }, rarity: 'Rare', cost: { coin: 28 } },
   {
     id: 'staff',
     name: 'Tideglass Spire',
-    art: 7,
+
     stats: { attack: 13, haste: 5 },
     rarity: 'Rare',
     cost: { coin: 16, frostCrystal: 2 },
@@ -37,26 +36,28 @@ export const weapons = [
   {
     id: 'knives',
     name: 'Blackthorn Twins',
-    art: 8,
+
     stats: { attack: 11, crit: 7 },
     rarity: 'Rare',
     cost: { coin: 16, bone: 5, hide: 3 },
   },
-  { id: 'skull', name: 'Lantern of Ash', art: 11, stats: { attack: 9, spirit: 2 }, rarity: 'Rare', cost: { coin: 28 } },
-  { id: 'chalice', name: 'Rosewater Cup', art: 11, stats: { attack: 7, healing: 6 }, rarity: 'Rare', cost: { coin: 28 } },
-  { id: 'hammer', name: 'Bell of the Drowned', art: 10, stats: { attack: 16, vitality: 12, defense: 5 }, rarity: 'Legendary' },
+  { id: 'skull', name: 'Lantern of Ash', stats: { attack: 9, spirit: 2 }, rarity: 'Rare', cost: { coin: 28 } },
+  { id: 'chalice', name: 'Rosewater Cup', stats: { attack: 7, healing: 6 }, rarity: 'Rare', cost: { coin: 28 } },
+  { id: 'hammer', name: 'Bell of the Drowned', stats: { attack: 16, vitality: 12, defense: 5 }, rarity: 'Legendary' },
 ];
+// The special attack of a Legendary weapon: Ember, and seconds of recovery per art.
+export const ART_COST = 14;
 export const arts = {
-  chalice: ['Crimson volley', 'Launch three seeking bolts that poison foes for 3s.', 11, 6],
-  sword: ['Rift cut', 'Fire a cutting wave that bursts on hit.', 5, 5],
-  axe: ['Furnace spin', 'Smash every foe within 165 and stun for 1 s.', 6, 7],
-  crossbow: ['Shatterbolts', 'Three heavy bolts burst into splinters on impact.', 9, 7],
-  gun: ['Scattershot', 'Blast seven rounds in a wide fan.', 9, 6],
-  bow: ['Gale volley', 'Loose five arrows in a tight fan.', 9, 6],
-  staff: ['Starfall', 'Three seeking orbs explode in a 92 radius.', 7, 8],
-  knives: ['Night venom', 'Throw seven poisoned knives in a wide arc.', 8, 7],
-  hammer: ['Death knell', 'Slam a 220 radius. Stun foes and recover up to 18% health.', 10, 10],
-  skull: ['Soul flare', 'Fire a seeking bolt that poisons its target.', 11, 5],
+  chalice: { name: 'Crimson volley', text: 'Launch three seeking bolts that poison foes for 3s.', cd: 6 },
+  sword: { name: 'Rift cut', text: 'Fire a cutting wave that bursts on hit.', cd: 5 },
+  axe: { name: 'Furnace spin', text: 'Smash every foe within 165 and stun for 1 s.', cd: 7 },
+  crossbow: { name: 'Shatterbolts', text: 'Three heavy bolts burst into splinters on impact.', cd: 7 },
+  gun: { name: 'Scattershot', text: 'Blast seven rounds in a wide fan.', cd: 6 },
+  bow: { name: 'Gale volley', text: 'Loose five arrows in a tight fan.', cd: 6 },
+  staff: { name: 'Starfall', text: 'Three seeking orbs explode in a 92 radius.', cd: 8 },
+  knives: { name: 'Night venom', text: 'Throw seven poisoned knives in a wide arc.', cd: 7 },
+  hammer: { name: 'Death knell', text: 'Slam a 220 radius. Stun foes and recover up to 18% health.', cd: 10 },
+  skull: { name: 'Soul flare', text: 'Fire a seeking bolt that poisons its target.', cd: 5 },
 };
 export const weaponType = (it) =>
   Object.hasOwn(arts, it?.weapon)
@@ -71,26 +72,15 @@ export const weaponType = (it) =>
 export const weaponArt = () => (gear.mainhand?.rarity === 'Legendary' ? arts[weaponType(gear.mainhand)] : null);
 export const weaponBase = (w) => ({ equipSlot: 'mainhand', weapon: w.id, icon: '⚔', name: w.name, stats: w.stats });
 export function useArt() {
-  if (
-    !state.started ||
-    state.dead ||
-    state.won ||
-    state.shopOpen ||
-    state.talentsPaused ||
-    airborne() ||
-    blood.state === 'summoning' ||
-    voidEncounter.state === 'summoning'
-  )
-    return;
-  if (!weaponArt()) return;
+  if (!mayAct() || airborne() || !weaponArt()) return;
   const k = weaponType(gear.mainhand),
-    [name, , , cd] = arts[k];
+    { name, cd } = arts[k];
   if ((player.artReady || 0) > state.time) return;
-  if (player.energy < 14) return toast('NEED 14 EMBER');
+  if (player.energy < ART_COST) return toast(`NEED ${ART_COST} EMBER`);
   if (player.mount || player.mounting > 0) dismount();
   player.artReady = state.time + cd;
   cue(5);
-  player.energy -= 14;
+  player.energy -= ART_COST;
   player.swordSwing = 0.24;
   player.swordAim = player.face;
   player.swingSide *= -1;
@@ -167,7 +157,7 @@ export function primaryEcho() {
     player.barrier = Math.max(player.barrierUntil > state.time ? player.barrier || 0 : 0, player.max * 0.1);
     player.barrierUntil = Math.max(player.barrierUntil || 0, state.time + 4);
     flashFx('shout', player.x, player.y, 78, 0.48);
-  } else if (w === 'skull') summon('wraith', 1, 5, d * 0.17, 4, player.x, player.y);
+  } else if (w === 'skull') summon('wraith', 'skull', 1, 5, d * 0.17, 4);
   else if (w === 'chalice') {
     const caster = player;
     for (const slot of slots)
@@ -202,7 +192,7 @@ export function extraCast(i, path, from) {
   }
   if (i === 1) {
     for (const t of foesNear(x, y, 180, false, from))
-      if (path === 1) slow(t, 2);
+      if (path === 1) stun(t, 2.4);
       else strike(t, player.shotDamage * 0.45, 1);
     flashFx('arcane', x, y, 180, 0.29);
   }

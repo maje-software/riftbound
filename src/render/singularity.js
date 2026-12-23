@@ -1,7 +1,9 @@
 // NULL. Fingers close on a gravity well while the shutters around its core forecast each pulse.
 import { state } from '../core/state.js';
+import { HOLE, RING } from '../encounters/null.js';
 import { ctx as g } from './canvas.js';
 import { piece } from './foeRig.js';
+import { still } from './battlePaint.js';
 import { line, oval, shape } from './horses.js';
 import { countdown, ease, impact, gaze, light, tau } from './choreography.js';
 import { riftBlades } from './regalia.js';
@@ -23,18 +25,18 @@ export function nullPose(e, v) {
     fracture = 0,
     drawBack = 0,
     extend = 0;
-  // Hazard ages advance at double speed. Continue the windup across the spawn frame.
+  // Continue the windup across the spawn frame.
   // The hands respond to the warning, the reactor pulses again as the ring becomes dangerous.
   for (const h of v.holes) {
-    drawBack = Math.max(drawBack, 1 - ease(h.age / 0.31));
-    hole = Math.max(hole, impact(h.age, 0.92));
-    close = Math.max(close, impact(h.age - 6.65, 0.55));
+    drawBack = Math.max(drawBack, 1 - ease(h.age / 0.155));
+    hole = Math.max(hole, impact(h.age, 0.46));
+    close = Math.max(close, impact(h.age - HOLE.shuts + 0.075, 0.275));
   }
   for (const r of v.rings) {
     if (r.age < 0) continue;
-    if (r.age < 0.27 && v.nextPulse > 1.9) extend = Math.max(extend, 1 - ease(r.age / 0.27));
-    pulse = Math.max(pulse, impact(r.age, 0.86));
-    fracture = Math.max(fracture, impact(r.age - 1.2, 0.56));
+    if (r.age < 0.135 && v.nextPulse > 1.9) extend = Math.max(extend, 1 - ease(r.age / 0.135));
+    pulse = Math.max(pulse, impact(r.age, 0.43));
+    fracture = Math.max(fracture, impact(r.age - RING.waits, 0.28));
   }
   const charge = Math.max(extend, v.rings.length < 8 ? ease(1 - countdown(v, 'nextPulse') / 0.72) : 0);
   const grasp = Math.max(drawBack, v.holes.length < 14 ? ease(1 - countdown(v, 'nextHole') / 0.66) : 0);
@@ -55,18 +57,35 @@ function pin(x, y, r, c) {
   oval(x, y, r - 3, r - 3, shade);
   diamond(x, y, r * 0.48, c);
 }
-function segment(x, y, u, v, w, c) {
-  const d = Math.hypot(u - x, v - y);
-  g.save();
-  g.translate(x, y);
-  g.rotate(Math.atan2(v - y, u - x));
-  g.scale(d / 75, w / 19);
+// Limbs, fingers and blades are stretched in one direction. A stroke under such a scale is slow in Firefox (render/canvas.js),
+// a picture is not: each is painted once and stretched as that.
+function limb(c) {
   piece('M-7 -7L9 -19L45 -17L68 -8L77 1L61 14L22 16L-7 7Z', dark, 3, ink);
   piece('M1 0L29 -10L66 -7L54 9L21 15Z', shade, 0);
   piece('M12 -17L49 -16L62 -11L31 -10L8 -4Z', edge, 0);
   line(c, 2.6, [15, 1], [34, -5], [55, -4]);
   piece('M58 -18L68 -8L59 9L38 18L49 2Z', gold, 2, ink);
   piece('M58 -16L65 -8L54 -1Z', white, 0);
+}
+function knuckle() {
+  piece('M-8 -6L7 -11L26 -7L29 4L6 10L-6 5Z', dark, 3, ink);
+  piece('M0 -5L7 -9L24 -6L6 -3Z', bone, 0);
+}
+function talon() {
+  piece('M-6 -6L8 -10L24 -4L34 8L15 3L-5 6Z', edge, 3, ink);
+  piece('M-4 -5L8 -9L23 -3L33 7L10 -2Z', bone, 0);
+}
+function blade() {
+  piece('M-8 3L0 -49L5 -35L10 -12L5 7L0 13Z', dark, 2.4, ink);
+  piece('M-6 2L0 -47L1 -9Z', bone, 0);
+}
+function segment(x, y, u, v, w, c) {
+  const d = Math.hypot(u - x, v - y);
+  g.save();
+  g.translate(x, y);
+  g.rotate(Math.atan2(v - y, u - x));
+  g.scale(d / 75, w / 19);
+  still('null limb ' + c, 160, 44, 23, () => limb(c));
   g.restore();
 }
 // The fingertips inherit elbow, wrist and knuckle rotations in order.
@@ -94,12 +113,10 @@ function claw(q, s, c) {
     const flex = grasp * 0.98 + close * 0.42 + Math.sin(3 * t + s) * 0.07;
     g.rotate(d * (0.56 - flex * 0.62 + 0.31 * hole));
     if (!d) g.scale(1.12, 1);
-    piece('M-8 -6L7 -11L26 -7L29 4L6 10L-6 5Z', dark, 3, ink);
-    piece('M0 -5L7 -9L24 -6L6 -3Z', bone, 0);
+    still('null knuckle', 64, 28, 14, knuckle);
     g.translate(24, 0);
     g.rotate(-(d || 0.45) * (0.68 + flex * 0.83 - 0.51 * hole));
-    piece('M-6 -6L8 -10L24 -4L34 8L15 3L-5 6Z', edge, 3, ink);
-    piece('M-4 -5L8 -9L23 -3L33 7L10 -2Z', bone, 0);
+    still('null talon', 74, 26, 13, talon);
     diamond(0, 0, 5, c);
     g.restore();
   }
@@ -147,8 +164,7 @@ function hinge(q, s, c) {
     g.translate(16 + i * 11, -36 - i * 6);
     g.rotate(0.08 + 0.18 * i + 0.1 * Math.sin(2 * t + i + s) + pulse * 0.33);
     g.scale(0.76, 1 - i * 0.15 + charge * 0.2);
-    piece('M-8 3L0 -49L5 -35L10 -12L5 7L0 13Z', dark, 2.4, ink);
-    piece('M-6 2L0 -47L1 -9Z', bone, 0);
+    still('null blade', 26, 70, 53, blade);
     diamond(1, -7, 4, c);
     g.restore();
   }

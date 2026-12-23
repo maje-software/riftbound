@@ -1,12 +1,11 @@
 // Where the elites of the world stand: ten rare beasts that come back after a while, the guards of the two cities, and the
 // ranks of the Deathless March. How they fight: enemies/elites.js.
-import { freeSpot } from '../quests/journey.js';
 import { districtAt, reach } from '../world/relief.js';
 import { MATRIARCH_DEN, far } from '../core/constants.js';
 import { gameSfx, toast } from '../core/events.js';
 import { simRng, worldSeed } from '../core/seed.js';
 import { asPlayer, player, slots, state } from '../core/state.js';
-import { war } from '../encounters/war.js';
+import { friendly, war } from '../encounters/war.js';
 import { makeElite } from './elites.js';
 import { ROSTER } from './roster.js';
 import { pay } from '../items/loot.js';
@@ -14,8 +13,7 @@ import { progress } from '../player/progress.js';
 import { createRng, deriveSeed } from '../rng.js';
 import { nearChasm } from '../world/chasms.js';
 import { landClear } from '../world/city.js';
-import { collides } from '../world/collision.js';
-import { otherSide } from '../world/front.js';
+import { collides, freeSpot } from '../world/collision.js';
 import { onGround } from '../world/layers.js';
 import { enemies } from '../world/map.js';
 import { strongholds } from '../world/strongholds.js';
@@ -69,7 +67,8 @@ const HAUNTS = {
 };
 const FIRST = 40,
   BACK = [260, 420]; // seconds
-export const rares = {}; // type -> { left, x, y } (left: seconds until it comes back, 0 while it is here)
+export const rares = {}; // type -> { backAt, x, y } (backAt: when it comes back, 0 while it is here)
+export const roams = (type) => !!rares[type] && !rares[type].backAt;
 let rng;
 export const rareTypes = Object.keys(HAUNTS);
 function clearSpot(x, y, r) {
@@ -82,13 +81,11 @@ function clearSpot(x, y, r) {
   }
   return { x, y };
 }
-function updateRares(dt) {
+function updateRares() {
   for (const type of rareTypes) {
-    const q = (rares[type] ??= { left: FIRST + rareTypes.indexOf(type) * 12, x: 0, y: 0 });
-    if (q.left <= 0) continue;
-    q.left -= dt;
-    if (q.left > 0) continue;
-    q.left = 0;
+    const q = (rares[type] ??= { backAt: state.time + FIRST + rareTypes.indexOf(type) * 12, x: 0, y: 0 });
+    if (!q.backAt || state.time < q.backAt) continue;
+    q.backAt = 0;
     // A seeded grove can occupy the whole first haunt. A rumour must always point to dry land.
     const haunts = HAUNTS[type],
       start = Math.floor(simRng() * haunts.length),
@@ -103,7 +100,7 @@ function updateRares(dt) {
       }
     }
     if (!at) {
-      q.left = 30;
+      q.backAt = state.time + 30;
       continue;
     }
     Object.assign(q, at);
@@ -111,7 +108,7 @@ function updateRares(dt) {
       makeElite(type, at.x, at.y, {
         rare: true,
         onDeath() {
-          q.left = BACK[0] + simRng() * (BACK[1] - BACK[0]);
+          q.backAt = state.time + BACK[0] + simRng() * (BACK[1] - BACK[0]);
         },
       }),
     );
@@ -126,7 +123,7 @@ function updateRares(dt) {
 // What a tavern knows: marks one living rare on the map for a while.
 export function rareNews() {
   if (!pay({ coin: 3 })) return ['It’s three coins, and you haven’t got them.'];
-  const here = rareTypes.filter((t) => rares[t] && !rares[t].left),
+  const here = rareTypes.filter(roams),
     told = (progress().rumours ??= {}),
     next = here.find((t) => !(told[t] > state.time)) || here[0];
   if (!next) return ['I haven’t heard a thing today, sorry. Have a drink for your money.'];
@@ -147,7 +144,7 @@ function setupGuards() {
         const make = () =>
           makeElite(type, x, y, {
             side: s.side,
-            friend: war.pledge !== otherSide(s.side), // changes with the pledge: updateWar() in encounters/war.js
+            friend: friendly(s.side), // changes with the pledge: updateWar() in encounters/war.js
             home: s.side,
             ...extra,
             onDeath: () => missing.push({ left: GUARD_BACK, side: s.side, make }),
@@ -277,7 +274,7 @@ export const rareFight = {
   busy: () => false,
   reset() {},
   update(dt) {
-    updateRares(dt);
+    updateRares();
     updateGuards(dt);
   },
   state: rares,
@@ -285,10 +282,7 @@ export const rareFight = {
     if (!onGround(player)) return [];
     const told = progress().rumours || {};
     return rareTypes
-      .filter(
-        (t) =>
-          rares[t] && !rares[t].left && (told[t] > state.time || Math.hypot(rares[t].x - player.x, rares[t].y - player.y) < 2600),
-      )
+      .filter((t) => roams(t) && (told[t] > state.time || Math.hypot(rares[t].x - player.x, rares[t].y - player.y) < 2600))
       .map((t) => [rares[t].x, rares[t].y, '#ff9a3c', 4]);
   },
 };

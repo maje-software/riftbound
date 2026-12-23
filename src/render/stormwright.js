@@ -1,5 +1,7 @@
 // The storm giant's articulated stone and bronze plates, cut once at double resolution.
+import { both } from './battlePaint.js';
 import { stillCanvas, ctx } from './canvas.js';
+import { seeded } from '../core/math.js';
 
 const ink = '#100f24',
   dark = '#211c3a',
@@ -47,20 +49,11 @@ function prism(g, x, y, r, c = blue) {
   cut(g, 'M0 .3L.68 0L0 1.1Z', '#36238c99');
   g.restore();
 }
-function halves(g, draw) {
-  for (const sign of [-1, 1]) {
-    g.save();
-    g.scale(sign, 1);
-    draw();
-    g.restore();
-  }
-}
 // Stone cracks, stippling and short metallic nicks stay fixed in the face as it turns.
 function weather(g) {
   g.save();
   g.globalCompositeOperation = 'source-atop';
-  let seed = 47;
-  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const random = seeded(47);
   for (let k = 0; k < 500; k++) {
     const x = random() * 156 - 78,
       y = random() * 152 - 76;
@@ -76,7 +69,7 @@ function weather(g) {
 // Recessed core socket and the plates beneath the movable storm seal.
 function chest(g) {
   shape(g, 'M-61 -38Q0 -54 61 -38L51 4L33 41L0 62L-33 41L-51 4Z', granite(g, -46, 87), ink, 4);
-  halves(g, () => {
+  both(() => {
     for (let i = 0; i < 3; i++) {
       g.save();
       g.translate(0, 15 * i);
@@ -86,7 +79,7 @@ function chest(g) {
       line(g, 'M1 30L27 23L41 13', i === 2 ? gold : '#387caa', 2);
       g.restore();
     }
-  });
+  }, g);
   shape(g, 'M-40 -26L-14 -41L14 -41L40 -26L38 14L0 43L-38 14Z', ink, '#9f775c', 2);
   for (let j = 0; j < 12; j++) {
     g.save();
@@ -112,13 +105,13 @@ function rib(g) {
 }
 // A forked crown around two eyes, with a weathered stone jaw.
 function mask(g) {
-  halves(g, () => {
+  both(() => {
     shape(g, 'M12 -10L36 -24L48 -54L55 -41L50 -23L44 -22L45 -16L23 8Z', granite(g, -45, 48), ink, 3);
     cut(g, 'M20 -7L39 -22L48 -54L48 -29L41 -19Z', ivory);
     shape(g, 'M28 -9L43 -22L49 -17L42 -6L32 0Z', enamel(g, -20, 24));
-  });
+  }, g);
   shape(g, 'M-26 -18L0 -39L26 -18L21 15L11 27L0 34L-11 27L-21 15Z', granite(g, -24, 56), ink, 3.5);
-  halves(g, () => {
+  both(() => {
     shape(g, 'M0 3L29 -14L19 8L7 16L3 10Z', ink);
     cut(g, 'M4 3L23 -6L14 4L6 5Z', blue);
     cut(g, 'M5 3L18 -3L13 2L7 4Z', '#ffffff');
@@ -128,7 +121,7 @@ function mask(g) {
     cut(g, 'M12 10L24 -2L20 8L15 13Z', '#aebddb');
     shape(g, 'M0 6L7 8L11 25L4 33L0 29Z', enamel(g, 7, 26));
     line(g, 'M7 13L8 24L5 28', ink);
-  });
+  }, g);
   shape(g, 'M0 -46L10 -25L5 -9L4 6L0 13L-4 6L-5 -9L-10 -25Z', enamel(g, -38, 49));
   cut(g, 'M0 -45L-6 -24L0 -10L3 5L4 -13L10 -25Z', gold);
   prism(g, 0, -21, 6);

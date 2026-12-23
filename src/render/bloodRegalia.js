@@ -1,6 +1,6 @@
 // Hemon, the Marshal and the Heart Abbess. Articulated weapons, mantles and blood suspended in orbit.
 import { ctx as g } from './canvas.js';
-import { at, art, circle, fade, line, shine, tau, sat, still } from './battlePaint.js';
+import { at, art, both, circle, fade, line, shine, tau, sat, still } from './battlePaint.js';
 import { state, player } from '../core/state.js';
 const ink = '#100e20',
   shadow = '#341631',
@@ -10,14 +10,6 @@ const ink = '#100e20',
 const { sin, cos, PI } = Math;
 const steel = (s = 1) => fade(-38 * s, -48, 43 * s, 36, '#16152b', '#695674', '#28223b', '#121323', '#503547');
 const red = () => fade(-44, -58, 40, 80, '#4b1230', '#d91b46', '#7b0a30', '#341123');
-function mirror(fn) {
-  for (const s of [-1, 1]) {
-    g.save();
-    g.scale(s, 1);
-    fn(s);
-    g.restore();
-  }
-}
 function heart(x, y, scale, t) {
   at(x, y, scale, 0, () => {
     shine(0, 0, 38, '#ff082baf');
@@ -89,7 +81,7 @@ function monarch(e, t, k) {
       }
     });
   }
-  mirror((s) => {
+  both((s) => {
     at(0, -135, 1, -0.08 * flutter * s - k * 0.17, () => {
       art('M14 -17C92 -34 127 16 124 74Q142 132 192 124L167 152L128 139L148 177Q76 159 42 126L11 142Z', red(), ink, 5);
       art('M54 2Q112 9 111 82L134 133L90 99L117 148Q77 128 71 72Z', '#670d2a');
@@ -100,7 +92,7 @@ function monarch(e, t, k) {
   at(0, -67, 1, 0, () => {
     art('M-54 -38H50L72 53L29 44L0 74L-29 41L-69 54Z', steel(), ink, 4);
     art('M-31 -31H32L15 40L0 62L-17 40Z', red(), gold, 2.8);
-    mirror((s) => {
+    both((s) => {
       for (let i = 0; i < 3; i++)
         at(30 + i * 3, 2 + i * 13, 0.83, 0, () => art('M-8 -12L25 -15L43 8L17 4L-9 13Z', steel(), gold, 2));
     });
@@ -108,7 +100,7 @@ function monarch(e, t, k) {
   });
   at(0, -133, 1, 0, () => {
     art('M-73 -39L0 -70L76 -38L46 8L30 54L0 73L-32 54L-48 8Z', steel(), ink, 4);
-    mirror((s) => {
+    both((s) => {
       for (let j = 0; j < 3; j++) at(0, j * 18, 0.98 - 0.1 * j, 0, () => art('M0 -13L57 -42L44 -25L0 1L15 -13Z', gold, ink, 2.4));
       at(63, 0, 1, -0.46 * k, () => {
         art('M-4 -4L32 -7L45 47L27 77L-2 65L13 35Z', steel(), gold, 3);
@@ -137,7 +129,7 @@ function monarch(e, t, k) {
 }
 function marshal(t, k) {
   const iron = steel(2);
-  mirror((s) => {
+  both((s) => {
     at(37, -33, 1, 0, () => {
       art('M-23 -21L15 -18L35 22L-7 26L-23 15Z', iron, ink, 4);
       line(gold, 3, -15, 8, 26, 5);
@@ -158,7 +150,7 @@ function marshal(t, k) {
   heart(0, -66, 1, t);
 }
 function abbess(t, k) {
-  mirror((s) => {
+  both((s) => {
     at(10, -100, 1, -k * 0.28, () => {
       art('M0 0Q41 -31 106 -97Q96 -37 59 -21L89 -32Q63 18 22 49Z', fade(0, 0, 72, -90, '#540c2b', '#f36c76', '#ede3d3'), ink, 4);
       for (let j = 0; j < 4; j++) line('#951733', 2, 14, 7 + j * 6, 86 - j * 4, -66 + j * 16);
@@ -199,7 +191,7 @@ export function courtFigure(e, death = 0) {
 // A fluted visor and a tower shield distinguish the oathblades from the king's gauntleted marshal.
 function oathblade(t, k) {
   const plate = steel();
-  mirror((s) =>
+  both((s) =>
     at(20, -16, 0.88, 0, () => {
       art('M-13 -32L11 -29L21 8L-13 10Z', plate, ink, 3);
       line(gold, 2, -12, -10, 15, -14);
@@ -258,7 +250,7 @@ function cantor(t, k) {
     ink,
     4,
   );
-  mirror(() => {
+  both(() => {
     art('M7 -80L20 -140L38 -151L27 -113L38 -99L21 -80Z', gold, ink, 3);
     at(33, -73, 1, -k * 0.93, () => art('M-19 -14L14 -7L27 -25L47 15L24 28L-12 17Z', red(), gold, 3));
   });
@@ -267,7 +259,7 @@ function cantor(t, k) {
   line('#ff6e94', 4, -12, -105, 0, -100, 12, -105);
   at(0, -48 - 17 * k, 1, 0.08 * v, () => {
     shine(0, 0, 60, '#fc126273');
-    mirror(() => {
+    both(() => {
       art('M0 -12L31 -23L44 7L0 20Z', '#ffdfae', ink, 3);
       for (let i = 0; i < 3; i++) line('#ad534c', 2, 5, -5 + 7 * i, 31, -13 + 7 * i);
     });

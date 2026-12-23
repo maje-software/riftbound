@@ -8,6 +8,7 @@ import { player } from '../core/state.js';
 import { spawnLoot } from '../items/loot.js';
 import { criticalDamage } from '../player/combat.js';
 import { hurtPlayer } from '../player/damage.js';
+import { receiveHealing } from '../player/healing.js';
 import { killXp } from '../player/progress.js';
 import { setSupport } from '../world/elevation.js';
 import { collides, moveEntity } from '../world/collision.js';
@@ -43,7 +44,7 @@ export function damageCow(cow, amount) {
       cow.rewarded = true;
       killXp(cow);
       spawnLoot({ kind: 'prairieProwler', x: cow.x, y: cow.y });
-      player.hp = Math.min(player.max, player.hp + 5);
+      receiveHealing(5);
       burst(player.x, player.y, '#8bffbd', 7);
     }
     cow.respawn = cow.respawnDelay;
@@ -78,9 +79,10 @@ function pickGoal(cow) {
   cow.goalX = cow.x;
   cow.goalY = cow.y;
 }
+// Whoever is this close to its middle when it kicks is hit. Its warning ring is drawn that large (render/creatures.js).
+export const kickReach = (cow, hero) => cow.r + hero.r + 18;
 export function updateCow(cow, dt) {
   if (cow.kind === 'rabbit') return; // tickBurrows manages neutral rabbits as groups.
-  cow.hit = Math.max(0, (cow.hit || 0) - dt);
   cow.interactPulse = Math.max(0, (cow.interactPulse || 0) - dt);
   if (cow.hp <= 0) {
     if (cow.respawn > 0) {
@@ -108,7 +110,6 @@ export function updateCow(cow, dt) {
   const d = spaceDistance(cow, player),
     ai = cow.ai,
     pace = cow.slow > 0 ? 0.5 : 1;
-  if (cow.slow > 0) cow.slow = Math.max(0, cow.slow - dt);
   cow.kickCd = Math.max(0, (cow.kickCd || 0) - dt);
   if (
     ai.state === 'combat' &&
@@ -124,9 +125,13 @@ export function updateCow(cow, dt) {
       ai.returnX = null;
       ai.returnY = null;
       cow.roamTimer = 1.5;
-    } else moveEntity(cow, ((rx - cow.x) / (rd || 1)) * cow.speed * 1.4 * dt, ((ry - cow.y) / (rd || 1)) * cow.speed * 1.4 * dt);
+    } else {
+      const step = cow.speed * 1.4 * pace * dt;
+      cow.facing = Math.atan2(ry - cow.y, rx - cow.x);
+      moveEntity(cow, ((rx - cow.x) / rd) * step, ((ry - cow.y) / rd) * step);
+    }
   } else if (ai.state === 'combat') {
-    const reach = cow.r + player.r + 10;
+    const reach = cow.r + player.r + 10; // so close it comes before it rears
     cow.facing = Math.atan2(player.y - cow.y, player.x - cow.x);
     if (cow.windup > 0) {
       // It rears for a moment (drawn with a red ring), then kicks whoever is still in reach.
@@ -134,7 +139,7 @@ export function updateCow(cow, dt) {
       if (cow.windup <= 0) {
         cow.windup = 0;
         cow.kickCd = 1.5;
-        if (d < reach + 8 && player.inv <= 0 && canReach(cow, player, 'melee'))
+        if (d < kickReach(cow, player) && player.inv <= 0 && canReach(cow, player, 'melee'))
           hurtPlayer(9, 0.55, 7, 'THE COW KICKS BACK', false);
       }
     } else if (d > reach || !canReach(cow, player, 'melee')) {
@@ -143,7 +148,6 @@ export function updateCow(cow, dt) {
         ((player.x - cow.x) / (d || 1)) * cow.speed * ai.combatSpeed * pace * dt,
         ((player.y - cow.y) / (d || 1)) * cow.speed * ai.combatSpeed * pace * dt,
       );
-      cow.walkPhase += dt * ((cow.speed * ai.combatSpeed * pace) / 8);
     } else if (cow.kickCd <= 0) cow.windup = 0.45;
   } else {
     cow.roamTimer -= dt;
@@ -165,10 +169,7 @@ export function updateCow(cow, dt) {
         by = cow.y;
       moveEntity(cow, vx, vy);
       const moved = Math.hypot(cow.x - bx, cow.y - by);
-      if (moved > 0.1) {
-        cow.walkPhase += dt * (cow.speed / 8);
-        cow.facing = Math.atan2(cow.y - by, cow.x - bx);
-      }
+      if (moved > 0.1) cow.facing = Math.atan2(cow.y - by, cow.x - bx);
       if (moved < step * 0.45) {
         cow.roamTimer = 0.5 + simRng();
         cow.goalX = cow.x;

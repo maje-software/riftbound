@@ -1,10 +1,10 @@
 // The war between the two factions: five banners to take, reinforcements, orders, the siege of a stronghold.
 // It goes on by itself. Whoever pledges to a side (player/service.js) makes the other side an enemy.
-import { burst, gameSfx, toast } from '../core/events.js';
+import { announce, burst, emit, gameSfx } from '../core/events.js';
 import { clamp } from '../core/math.js';
-import { alivePlayers } from '../core/party.js';
+import { alivePlayers, anyoneOutside } from '../core/party.js';
 import { worldSeed } from '../core/seed.js';
-import { asPlayer, curSlot, player, slotById, slots } from '../core/state.js';
+import { asPlayer, curSlot, player, slotById, slots, state } from '../core/state.js';
 import { fightOf } from './fights.js';
 import { makeSoldier, nearestStep, road, updateSoldier, ROLES } from '../enemies/soldiers.js';
 import { grantCurrency } from '../items/loot.js';
@@ -12,7 +12,7 @@ import { pleases } from '../player/faith.js';
 import { airborne } from '../player/flight.js';
 import { killXp } from '../player/progress.js';
 import { currentOrder, didService, serviceJournal, serviceOf } from '../player/service.js';
-import { didDeed, killCounts } from '../quests/journey.js';
+import { didDeed } from '../quests/journey.js';
 import { createRng, deriveSeed } from '../rng.js';
 import { BANNERS, BANNER_R, FACTIONS, frontClear, otherSide } from '../world/front.js';
 import { routes, routeSeconds, secureRoute } from '../world/prosperity.js';
@@ -35,21 +35,41 @@ export const war = {
 export const plan = { fallen: [], orders: { sun: [], moon: [] }, next: 0 }; // only the host knows
 let rng,
   bannerSteps = [];
-const soldiers = () => enemies.filter((e) => e.kind === 'soldier' && e.hp > 0);
+// The soldiers of both armies, the fallen of this second too. They are asked for all the time, by every one of them, and there
+// are some 40 among thousands of creatures: looked for again when somebody came or went, and once a second.
+let men = [],
+  known = -1,
+  last = null,
+  until = 0;
+export function soldiers() {
+  if (enemies.length !== known || enemies[known - 1] !== last || !(state.time < until && state.time > until - 1.01)) {
+    men = enemies.filter((e) => e.kind === 'soldier');
+    known = enemies.length;
+    last = enemies[known - 1];
+    until = state.time + 1;
+  }
+  return men;
+}
+const captainOf = (side) => soldiers().some((e) => e.hp > 0 && e.side === side && e.role === 'captain');
 const bannersOf = (side) => war.banners.filter((b) => b.owner === side).length;
+// Whoever has not sworn to the other side is a friend. What counts is the host's oath: war.pledge is its copy for the guests.
+export const friendly = (side) => {
+  const oath = slots[0].progress.war?.side;
+  return !side || !oath || oath === side;
+};
 
-// Tell everybody who serves, or stands close enough to see it.
+// Tell everybody who serves, or stands close enough to see it: one message for all of them.
 function herald(text, at, sound = 'horn') {
-  for (const s of slots)
-    if (s.progress.war?.side || Math.hypot(s.avatar.x - at.x, s.avatar.y - at.y) < 1100)
-      asPlayer(s, () => {
-        toast(text);
-        gameSfx(sound);
-      });
+  const to = slots
+    .filter((s) => s.progress.war?.side || Math.hypot(s.avatar.x - at.x, s.avatar.y - at.y) < 1100)
+    .map((s) => s.id);
+  if (!to.length) return;
+  emit({ type: 'toast', text, to });
+  emit({ type: 'sfx', name: sound, to });
 }
 function enlist(side, role, squad, n, x, y) {
   const e = makeSoldier(side, role, squad, n, x, y);
-  e.friend = war.pledge !== otherSide(side);
+  e.friend = friendly(side);
   enemies.push(e);
 }
 function resetBanners() {
@@ -87,13 +107,13 @@ function giveOrders(side) {
 
 // ---- Every tick, on the host ---------------------------------------------------------------------------------
 function updateBanners(dt) {
-  const men = soldiers(),
+  const all = soldiers(),
     afoot = war.pledge ? alivePlayers().filter((s) => !airborne(s.avatar)) : [];
   war.banners.forEach((b, i) => {
     const at = BANNERS[i],
       close = (o) => Math.hypot(o.x - at.x, o.y - at.y) < BANNER_R;
     let push = 0;
-    for (const e of men) if (close(e)) push += e.side === 'sun' ? 1 : -1;
+    for (const e of all) if (e.hp > 0 && close(e)) push += e.side === 'sun' ? 1 : -1;
     const helpers = afoot.filter((s) => close(s.avatar));
     push += helpers.length * 2 * (war.pledge === 'sun' ? 1 : -1);
     if (!push) return;
@@ -127,7 +147,7 @@ function updateSiege(dt) {
     // Their captain makes a last stand at home.
     const waiting = plan.fallen.findIndex((f) => f.side === side && f.role === 'captain');
     if (waiting >= 0) plan.fallen.splice(waiting, 1);
-    if (!soldiers().some((e) => e.side === side && e.role === 'captain')) enlist(side, 'captain', 0, 0, hold.x, hold.y - 40);
+    if (!captainOf(side)) enlist(side, 'captain', 0, 0, hold.x, hold.y - 40);
     herald(`SIEGE OF ${hold.name} · ${captain.toUpperCase()} MAKES A LAST STAND`, hold);
     return;
   }
@@ -174,7 +194,14 @@ function updateEscorts(dt) {
     const e = escorts[i],
       s = slotById(e.escort);
     e.escortFor -= dt;
-    if (e.hp > 0 && e.escortFor > 0 && s && !s.sim.dead && onGround(s.avatar) && Math.hypot(s.avatar.x - e.x, s.avatar.y - e.y) <= 1400)
+    if (
+      e.hp > 0 &&
+      e.escortFor > 0 &&
+      s &&
+      !s.sim.dead &&
+      onGround(s.avatar) &&
+      Math.hypot(s.avatar.x - e.x, s.avatar.y - e.y) <= 1400
+    )
       continue;
     delete e.escort;
     escorts.splice(i, 1);
@@ -187,7 +214,7 @@ export function updateWar(dt) {
   for (const s of slots) if ((s.progress.war?.side || null) !== war.pledge) serviceOf(s.progress).side = war.pledge;
   if (war.pledge !== sworn) {
     sworn = war.pledge;
-    for (const e of enemies) if (e.side && (e.kind === 'soldier' || e.kind === 'elite')) e.friend = sworn !== otherSide(e.side);
+    for (const e of enemies) if (e.side && (e.kind === 'soldier' || e.kind === 'elite')) e.friend = friendly(e.side);
   }
   updateEscorts(dt);
   for (let i = plan.fallen.length - 1; i >= 0; i--) {
@@ -197,8 +224,11 @@ export function updateWar(dt) {
     plan.fallen.splice(i, 1);
     enlist(f.side, f.role, f.squad, f.n, hold.x + (f.n - 1.5) * 26, hold.y - 20);
   }
-  updateBanners(dt);
-  updateSiege(dt);
+  // The armies stand still while nobody is outside: then the banners and a siege wait as well.
+  if (anyoneOutside()) {
+    updateBanners(dt);
+    updateSiege(dt);
+  }
   if ((plan.next -= dt) <= 0) {
     plan.next = 18 + rng() * 16;
     giveOrders('sun');
@@ -210,23 +240,26 @@ export function soldierFell(e) {
   plan.fallen.push({ side: e.side, role: e.role, squad: e.squad, n: e.n, left: REGROUP[e.role] });
   if (e.role === 'captain' && war.siege && war.siege.by !== e.side) winWar(war.siege.by);
 }
-// Three soldiers of the party's side go with the current player for a while.
+// Soldiers of the own side who could come along with the current player, the nearest first.
+export function freeSoldiers() {
+  const far = (e) => Math.hypot(e.x - player.x, e.y - player.y);
+  return soldiers()
+    .filter((e) => e.hp > 0 && e.side === war.pledge && e.role !== 'captain' && e.escort === undefined && far(e) < 1200)
+    .sort((a, b) => far(a) - far(b));
+}
+// Three of them go with the player for a while.
 export function callEscort(seconds) {
-  const men = soldiers().filter((e) => e.side === war.pledge && e.role !== 'captain' && e.escort === undefined);
-  men.sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y));
-  const chosen = men.slice(0, 3).filter((e) => Math.hypot(e.x - player.x, e.y - player.y) < 1200);
+  const chosen = freeSoldiers().slice(0, 3);
   for (const e of chosen) Object.assign(e, { escort: curSlot.id, escortFor: seconds });
   escorts.push(...chosen);
-  return chosen.length;
 }
 function killedByPlayer(e) {
   killXp(e, e.role === 'captain' ? 30 : 5);
-  killCounts(e);
   grantCurrency('coin', e.role === 'captain' ? 8 : 1);
   burst(e.x, e.y, FACTIONS[e.side].color, 14);
   gameSfx('kill');
   didService(e.role === 'captain' ? 'captain' : 'kill');
-  if (e.role === 'captain') toast(FACTIONS[e.side].captain.toUpperCase() + ' HAS FALLEN');
+  if (e.role === 'captain') announce(FACTIONS[e.side].captain.toUpperCase() + ' HAS FALLEN');
   soldierFell(e);
 }
 
@@ -265,6 +298,7 @@ export const warFight = {
   id: 'war',
   busy: () => false,
   reset() {}, // a war doesn't stop because somebody died
+  keepsMobs: true, // and neither army goes home
   update: updateWar,
   owns: (e) => e.kind === 'soldier',
   updateMob: updateSoldier,

@@ -1,25 +1,14 @@
 // The faction cities, the stories, the gods, the shops, mounts, secrets and rare beasts: every quest is played from start to
 // finish. Needs `npm run dev` and `npm run relay`.
 //   node tests/factions.mjs [baseUrl] [--relay ws://...] [--only solo|online]
-import puppeteer, { startCampaign } from './browser.mjs';
+import puppeteer, { base, relayQuery, runParts, startCampaign, wait } from './browser.mjs';
 
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
-const ri = process.argv.indexOf('--relay'),
-  relayQ = ri >= 0 ? `&relay=${encodeURIComponent(process.argv[ri + 1])}` : '';
-const oi = process.argv.indexOf('--only'),
-  only = oi >= 0 ? process.argv[oi + 1] : null;
 const launch = () =>
   puppeteer.launch({
     headless: 'new',
     defaultViewport: { width: 1280, height: 800 },
     protocolTimeout: 240000,
-    args: [
-      '--disable-renderer-backgrounding',
-      '--disable-background-timer-throttling',
-      '--disable-backgrounding-occluded-windows',
-    ],
   });
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const problems = [],
   check = (c, m) => {
     if (!c) problems.push(m);
@@ -127,7 +116,7 @@ async function open(b, query) {
                   : s.match === 'march'
                     ? e.march
                     : e.kind !== 'soldier' &&
-                      (e.kind !== 'elite' || s.match==='reach') &&
+                      (e.kind !== 'elite' || s.match === 'reach') &&
                       e.y < D.worldDetails().height &&
                       (H.region(e) === s.match || D.districtAt(e.x, e.y)?.id === s.match));
               // A small place whose foes calm() took away (it clears around every quest giver): bring one creature in.
@@ -237,7 +226,8 @@ async function solo() {
       return false;
     };
     out.closed = P.people.filter((p) => !reach(p)).map((p) => p.id);
-    // Travelling stalls have a live world encounter instead of a permanent NPC. Exercise both in crossroads.mjs.
+    // Travelling stalls have a live world encounter instead of a permanent NPC. crossroads.mjs plays Bram's; Ada's cart
+    // is switched off.
     out.shops = Object.keys(P.VENDORS).filter((v) => !P.VENDORS[v].travelling && !P.people.some((p) => p.vendor === v));
     // Both stories and everything on the roads.
     const all = P.quests.BOOK,
@@ -299,13 +289,21 @@ async function solo() {
         D.step(dt);
       }
     out.curios = [Object.keys(prog.curios || {}).length, seen.size];
-    // Shops: with a full purse everything on the shelves can be bought.
+    // Shops: each opens at its own keeper, and a full purse buys every ware that has no objection.
     out.unsold = [];
     for (const p of P.people.filter((p) => p.vendor && p.side !== 'sun')) {
       T.visit(p.id);
       T.say(p.id, 'shop');
-      Object.assign(purse, { coins: 1e6, materials: 1e6 });
-      if (P.slots[0].state?.shopOpen === null) out.unsold.push(p.id);
+      if (P.slots[0].sim.shopOpen !== p.vendor) out.unsold.push(`${p.id} opened ${P.slots[0].sim.shopOpen}`);
+      else
+        P.VENDORS[p.vendor].wares.forEach((ware, index) => {
+          if (ware.can?.()) return;
+          P.bag.length = 0; // room for it
+          purse.coins = 1e6;
+          D.act({ type: 'buy', index });
+          D.step(dt);
+          if (purse.coins === 1e6) out.unsold.push(`${p.id}: ${ware.name}`);
+        });
       D.closeShop();
       D.step(dt);
     }
@@ -389,6 +387,7 @@ async function solo() {
     `too few elite guards: ${r.guards}`,
   );
   check(!r.shops.length, `shops without a keeper: ${r.shops}`);
+  check(!r.unsold.length, `shops that did not open or sell: ${r.unsold.join(', ')}`);
   check(r.pledgedsun && r.pledgedmoon && r.left, 'pledging or leaving does not work');
   for (const k of ['sun', 'moon', 'roads']) check(r[k][0] === r[k][1], `${k}: only ${r[k]} quests can be finished`);
   check(!r.bad.length, r.bad.join('; '));
@@ -401,10 +400,10 @@ async function solo() {
 }
 async function online() {
   const [b1, b2] = [await launch(), await launch()];
-  const host = await open(b1, `?mp=new&seed=12345&name=Anna${relayQ}`);
+  const host = await open(b1, `?mp=new&seed=12345&name=Anna${relayQuery}`);
   await host.waitForFunction(() => window.__riftboundDebug.net().status === 'hosting', { timeout: 30000 });
   const room = await host.evaluate(() => window.__riftboundDebug.net().room),
-    guest = await open(b2, `?mp=${room}&name=Ben${relayQ}`);
+    guest = await open(b2, `?mp=${room}&name=Ben${relayQuery}`);
   await guest.waitForFunction(() => window.__riftboundDebug.net().status === 'connected', { timeout: 40000 });
   for (const p of [host, guest]) await startCampaign(p);
   await wait(500);
@@ -503,8 +502,7 @@ async function online() {
   await b2.close();
   console.log(JSON.stringify({ talks, told, rides, hit, inside, choir, sees, hurt }));
 }
-const tests = { solo, online };
-for (const [name, t] of Object.entries(tests)) if (!only || only === name) await t();
+await runParts({ solo, online }, (name, part) => part());
 if (problems.length) {
   console.error('FAILED\n- ' + problems.join('\n- '));
   process.exit(1);

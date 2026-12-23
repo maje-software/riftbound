@@ -1,38 +1,15 @@
 // A guest calls the King, both players break the pact and claim individual thrones.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
-const ri = process.argv.indexOf('--relay');
-const relay = ri < 0 ? '' : '&relay=' + encodeURIComponent(process.argv[ri + 1]);
-const errors = [];
-const open = () =>
-  puppeteer.launch({
-    headless: true,
-    defaultViewport: { width: 1280, height: 800 },
-    args: [
-      '--disable-background-timer-throttling',
-      '--disable-renderer-backgrounding',
-      '--disable-backgrounding-occluded-windows',
-    ],
-  });
-async function enter(browser, mp) {
-  const page = await browser.newPage();
-  page.on('pageerror', (e) => {
-    errors.push(e.message);
-    console.error(e.message);
-  });
-  await page.goto(base + '?manual&seed=12345&mp=' + mp + relay);
-  await page.waitForSelector('#roomInfo .code');
-  await page.click('[data-class=ranger]');
-  await startCampaign(page);
-  await page.evaluate(async () => {
-    const { netFrame } = await import('/src/net/replication.js');
+import { openPair } from './browser.mjs';
+// Runs in both pages before the clock starts.
+const setup = (page) =>
+  page.evaluate(async () => {
     const { asPlayer, player, state, slots, localSlot: me } = await import('/src/core/state.js');
 
     const { citadel } = await import('/src/world/citadel.js');
     const { ascent, hallAt, court: r, crown: c, atCourt, ruby, bridgeEnd } = await import('/src/world/bloodCourt.js');
     const { hemonFight: f } = await import('/src/encounters/hemon.js');
-    const { dungeonTeleport } = await import('/src/encounters/dungeon.js');
+    const { teleportTo } = await import('/src/player/teleport.js');
     const { enemies } = await import('/src/world/map.js');
     const { hurtPlayer } = await import('/src/player/damage.js');
     const { respawnPlayer } = await import('/src/player/death.js');
@@ -43,7 +20,7 @@ async function enter(browser, mp) {
       e.hp = 0;
       defeatEnemy(e);
     };
-    const warp = (s, at) => asPlayer(s, () => dungeonTeleport(at.x, at.y));
+    const warp = (s, at) => asPlayer(s, () => teleportTo(at.x, at.y));
     window.A = {
       player,
       hurtPlayer,
@@ -65,20 +42,9 @@ async function enter(browser, mp) {
       bridgeEnd,
       snapshot: () => [player.x, player.y, c.mode, c.phase, me.progress.bosses, f.hint(), c.marks.map((m) => m.type)],
     };
-    setInterval(() => {
-      __riftboundDebug.step(0.03);
-      netFrame(0.03);
-    }, 28);
   });
-  await page.waitForFunction(() => document.querySelector('#overlay').style.display === 'none');
-  return page;
-}
-const h = await open(),
-  g = await open();
-let host, guest;
+const { host, guest, errors, close } = await openPair({ classes: ['ranger', 'ranger'], driven: 28, setup });
 try {
-  host = await enter(h, 'new');
-  guest = await enter(g, await host.$eval('#roomInfo .code', (el) => el.textContent));
   const both = (fn) => Promise.all([host, guest].map((p) => p.waitForFunction(fn)));
   const read = (p) => p.keyboard.press('e');
 
@@ -209,6 +175,5 @@ try {
   for (const p of [host, guest]) if (p) console.error(await p.evaluate(() => window.A?.snapshot()).catch(() => null));
   throw e;
 } finally {
-  await g.close();
-  await h.close();
+  await close();
 }

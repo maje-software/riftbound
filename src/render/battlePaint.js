@@ -1,7 +1,9 @@
 // Lighting, insignia and world-space brushes shared by the two contested provinces.
-import { ctx as g, cam, W, H, stillCanvas, onSurface } from './canvas.js';
+import { ctx as g, stillCanvas, onSurface } from './canvas.js';
 import { state } from '../core/state.js';
 import { light, linear } from './gradients.js';
+import { outline } from './outlines.js';
+import { shelf } from './pictures.js';
 
 export const dusk = '#17192a',
   pearl = '#fff0c7',
@@ -36,12 +38,8 @@ export const lords = {
     light: '#a99c97',
   },
 };
-export const view = (x, y, r = 90) => x + r > cam.x && y + r > cam.y && x - r < cam.x + W && y - r < cam.y + H;
 export const sat = (n) => Math.min(1, Math.max(0, n));
 export const tau = Math.PI * 2;
-export function seeded(seed) {
-  return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-}
 export function at(x, y, s, turn, draw) {
   g.save();
   g.translate(x, y);
@@ -50,11 +48,33 @@ export function at(x, y, s, turn, draw) {
   draw();
   g.restore();
 }
+// The same on both sides: draw(-1) with left and right swapped, then draw(1). on: the context, if it is not the shared one.
+export function both(draw, on = g) {
+  for (const side of [-1, 1]) {
+    on.save();
+    on.scale(side, 1);
+    draw(side);
+    on.restore();
+  }
+}
 export function box(x, y, w, h, c) {
   g.fillStyle = c;
   g.fillRect(x, y, w, h);
 }
 export const fade = linear;
+// points: a list of [x, y].
+export function poly(points, c, edge = null, width = 1) {
+  g.beginPath();
+  for (const [x, y] of points) g.lineTo(x, y);
+  g.closePath();
+  g.fillStyle = c;
+  g.fill();
+  if (edge) {
+    g.strokeStyle = edge;
+    g.lineWidth = width;
+    g.stroke();
+  }
+}
 export function circle(x, y, r, h, c, rot = 0, edge = null, width = 1) {
   g.beginPath();
   g.ellipse(x, y, r, h, rot, 0, tau);
@@ -82,11 +102,8 @@ export function trace(p, c, border, width = 1.8) {
     g.stroke(p);
   }
 }
-const templates = new Map();
 export function art(d, c, border, width = 1.8) {
-  let p = templates.get(d);
-  if (!p) templates.set(d, (p = new Path2D(d)));
-  trace(p, c, border, width);
+  trace(outline(d), c, border, width);
 }
 export function line(c, w, ...pairs) {
   g.beginPath();
@@ -95,12 +112,44 @@ export function line(c, w, ...pairs) {
   g.lineWidth = w;
   g.stroke();
 }
-const pictures = new Map();
+// Many small marks in a few colours: collected first, then drawn as one path for each colour and width. The fills come first.
+// Where two drops of one colour overlap they do not add up.
+export function gather() {
+  const fills = new Map(), // colour -> path
+    lines = new Map(); // colour -> { width: path }
+  return {
+    line(c, w, x, y, ...on) {
+      let set = lines.get(c);
+      if (!set) lines.set(c, (set = {}));
+      const p = (set[w] ??= new Path2D());
+      p.moveTo(x, y);
+      for (let i = 0; i < on.length; i += 2) p.lineTo(on[i], on[i + 1]);
+    },
+    // A closed shape through these points.
+    patch(c, x, y, ...on) {
+      let p = fills.get(c);
+      if (!p) fills.set(c, (p = new Path2D()));
+      p.moveTo(x, y);
+      for (let i = 0; i < on.length; i += 2) p.lineTo(on[i], on[i + 1]);
+      p.closePath();
+    },
+    drop(c, x, y, r, h = r, turn = 0) {
+      let p = fills.get(c);
+      if (!p) fills.set(c, (p = new Path2D()));
+      p.moveTo(x + r * Math.cos(turn), y + r * Math.sin(turn));
+      p.ellipse(x, y, r, h, turn, 0, tau);
+    },
+    draw() {
+      for (const [c, p] of fills) trace(p, c);
+      for (const [c, set] of lines) for (const w in set) trace(set[w], null, c, +w);
+    },
+  };
+}
+const pictures = shelf();
 // Cache only immutable architecture and ships. The foot positions and game-scale
 // extents below are fixed. A single broadside therefore uses just one drawing.
 export function still(key, w, h, foot, paint) {
-  let frame = pictures.get(key);
-  if (!frame) {
+  const picture = pictures.keep(key, () => {
     const canvas = stillCanvas(Math.ceil(w * 1.5), Math.ceil(h * 1.5));
     onSurface(canvas.getContext('2d'), () => {
       g.scale(1.5, 1.5);
@@ -108,10 +157,9 @@ export function still(key, w, h, foot, paint) {
       g.lineJoin = g.lineCap = 'round';
       paint();
     });
-    frame = canvas;
-    pictures.set(key, canvas);
-  }
-  g.drawImage(frame, -w / 2, -foot, w, h);
+    return canvas;
+  });
+  g.drawImage(picture, -w / 2, -foot, w, h);
 }
 // A whole floor that never changes, around (0, 0), one pixel to a unit unless its details need a larger scale. The last few
 // used are kept: one can take twenty megabytes.
@@ -203,18 +251,13 @@ export function plate(name, x, y, colour = pearl) {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.font = '700 15px Cinzel, Georgia, serif';
-  const w = g.measureText(name).width * 0.5 + 12;
-  box(
-    x - w - 8,
-    y - 13,
-    2 * w + 16,
-    25,
-    fade(x - w - 8, y, x + w + 8, y, '#0d152100', '#0d1521be', '#0d1521e6', '#0d1521be', '#0d152100'),
-  );
+  g.translate(x, y); // some plates follow the player: the gradient's ends stay where they are
+  const w = g.measureText(name).width * 0.5 + 20;
+  box(-w, -13, 2 * w, 25, fade(-w, 0, w, 0, '#0d152100', '#0d1521be', '#0d1521e6', '#0d1521be', '#0d152100'));
   g.strokeStyle = '#161321';
   g.lineWidth = 3.8;
-  g.strokeText(name, x, y);
+  g.strokeText(name, 0, 0);
   g.fillStyle = colour;
-  g.fillText(name, x, y);
+  g.fillText(name, 0, 0);
   g.restore();
 }

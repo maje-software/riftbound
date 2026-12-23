@@ -3,26 +3,24 @@
 import { canReach, spaceDistance } from '../combat/altitude.js';
 import { enemyShot } from '../combat/hazards.js';
 import { shape, clearShapes } from '../combat/shapes.js';
-import { clearControls } from '../core/actions.js';
-import { followPlayer } from '../core/camera.js';
 import { MAW_GATE, pocketAt } from '../core/constants.js';
-import { burst, emit, gameSfx, setShake, shakeAtLeast, toast, uiChanged } from '../core/events.js';
-import { clamp } from '../core/math.js';
-import { forEachHittable } from '../core/party.js';
+import { announce, bossSay, burst, fightSfx, gameSfx, quake, setShake, toast, uiChanged } from '../core/events.js';
+import { clamp, count } from '../core/math.js';
+import { forEachHittable, forEachInside, inRoom } from '../core/party.js';
 import { simRng } from '../core/seed.js';
-import { asPlayer, curSlot, enemyShots, localSlot, player, projectiles, slots, state, stormZones } from '../core/state.js';
-import { encounterActive } from './rules.js';
+import { asPlayer, curSlot, enemyShots, player, slots, state } from '../core/state.js';
+import { ahead, watchPlayers } from './predict.js';
+import { encounterActive, fightBusyToast } from './rules.js';
 import { LEVEL_CAP, healthFor } from '../enemies/elites.js';
 import { dropRelic, bossRelic } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { hurtPlayer } from '../player/damage.js';
-import { pleases } from '../player/faith.js';
+import { receiveHealing } from '../player/healing.js';
 import { killXp, progress } from '../player/progress.js';
-import { didDeed } from '../quests/journey.js';
+import { teleportTo } from '../player/teleport.js';
 import { moveEntity } from '../world/collision.js';
 import { enemies } from '../world/map.js';
-import { setSupport } from '../world/elevation.js';
-import { MAW_ARENA, MAW_CHOIR, MAW_START, MAW_CHAPELS, mawDoor, mawState } from '../world/sanctuary.js';
+import { MAW_ARENA, MAW_CHOIR, MAW_START, MAW_CHAPELS, mawState, sealedRoom } from '../world/sanctuary.js';
 
 // No level is required to enter (only recommended): the raid scales to the party's level.
 const RECOMMENDED_LEVEL = 60;
@@ -32,10 +30,11 @@ const GOLD = '#ffd76a',
   PILLAR_R = 46,
   ENRAGE = 840, // seconds until the light loses its patience
   SENTENCE = 75; // seconds of the last phase: then it finishes the sentence
-export const maw = Object.assign(mawState,{
+export const BRAND = { lasts: 4, near: 96, far: 230 }; // seconds until the chosen one burns, and between which circles
+const fresh = () => ({
   mode: 'idle', // idle, ready, choir, hall, waking, fight, dead
-  vigil: -1,
-  seals: 0,
+  vigil: -1, // the chapel somebody fights in
+  seals: 0, // broken ones, one bit each
   level: 1,
   scale: 1,
   phase: 0,
@@ -48,117 +47,70 @@ export const maw = Object.assign(mawState,{
   sentence: 0,
   brand: null, // { id, left }: somebody it has chosen
   boss: null,
+  tiled: null, // the last wave between two phases also turns the stones of the floor
 });
+export const maw = Object.assign(mawState, fresh());
+// What Seraphel does beside its patterns: seconds until the next time, and what it has already said. New for every fight.
+const newClock = () => ({ swallow: 24, brand: 14, echoes: 5, cross: 0, greeted: false, named: false, finished: false });
+let clock = newClock();
 const SENTENCE_WORDS = ['YOU', 'ARE', 'FORGIVEN', 'FOR', 'EVERYTHING', 'THAT', 'YOU', 'EVER'];
-const inMaw = (s) => pocketAt(s.avatar.x, s.avatar.y) === 'maw';
+const inMaw = inRoom('maw');
 const mawParty = () => slots.filter(inMaw);
 const living = () => mawParty().filter((s) => !s.sim.dead);
 const hit = (k) => k * (110 + 9.5 * maw.level); // before defense
 
+// Spoken to everybody inside: [recorded line (assets/voice/seraphel-*.mp3), words].
 const LINES = {
-  enter: 'Ask your question, child. But ask it carefully... the wind is listening.',
-  choir: 'Sing with us. You’ll like it here.',
-  hall: 'Two doors stand before you. Behind one is everything you want. Behind the other... everything you need.',
-  wake: ['I see a thread of gold... running through a very dark cloth. That thread is you.'],
-  phase2: 'She is at peace. She asked me to tell you... the garden is in bloom.',
-  phase3: 'Do not test me, little king. I was old... when your crown was still in the ground.',
-  phase4: 'You already know the answer. You came here... hoping I would say something else.',
-  swallow: [
-    'Do not weep, little one. What is lost... is only waiting.',
-    'Every road you did not take... still remembers your name.',
-    'You have come far, seeker. Farther than you know.',
-  ],
-  brand: 'A storm is coming from the east. It has a name... and it knows yours.',
-  wipe: 'Go now. The dawn is near... and it does not wait for anyone.',
-  dead: 'We will not meet again. Not in this life.',
+  enter: ['seek', 'Ask your question, child. But ask it carefully... the wind is listening.'],
+  hall: ['choice', 'Two doors stand before you. Behind one is everything you want. Behind the other... everything you need.'],
+  wake: ['thread', 'I see a thread of gold... running through a very dark cloth. That thread is you.'],
+  phase2: ['grief', 'She is at peace. She asked me to tell you... the garden is in bloom.'],
+  phase3: ['anger', 'Do not test me, little king. I was old... when your crown was still in the ground.'],
+  phase4: ['truth', 'You already know the answer. You came here... hoping I would say something else.'],
+  brand: ['storm', 'A storm is coming from the east. It has a name... and it knows yours.'],
+  wipe: ['dawn', 'Go now. The dawn is near... and it does not wait for anyone.'],
+  dead: ['farewell', 'We will not meet again. Not in this life.'],
 };
-// Spoken to everybody inside: subtitle and voice.
-// The recorded line for each of these (assets/voice/seraphel-*.mp3); the choir's is only read.
-const CLIPS = {
-  enter: 'seek',
-  hall: 'choice',
-  wake: ['thread'],
-  phase2: 'grief',
-  phase3: 'anger',
-  phase4: 'truth',
-  swallow: ['comfort', 'fate', 'greet'],
-  brand: 'storm',
-  wipe: 'dawn',
-  dead: 'farewell',
-};
-function speak(text, who = 'SERAPHEL') {
-  const key = Object.keys(CLIPS).find((k) => [LINES[k]].flat().includes(text)),
-    name = key && [CLIPS[key]].flat()[[LINES[key]].flat().indexOf(text)],
-    clip = name && 'seraphel-' + name;
-  for (const s of mawParty()) asPlayer(s, () => emit({ type: 'speech', text, who, voice: 'seraph', clip }));
+const BREATHS = [
+  ['comfort', 'Do not weep, little one. What is lost... is only waiting.'],
+  ['fate', 'Every road you did not take... still remembers your name.'],
+  ['greet', 'You have come far, seeker. Farther than you know.'],
+];
+const speak = ([clip, text]) => bossSay('SERAPHEL', text, 'seraphel-' + clip);
+function tell(text, sfx) {
+  announce(text);
+  if (sfx) fightSfx(sfx);
 }
-const tell = (text, sfx) => {
-  for (const s of mawParty())
-    asPlayer(s, () => {
-      toast(text);
-      if (sfx) gameSfx(sfx);
-    });
-};
 
 // ---- In and out ---------------------------------------------------------------------------------------------------------
 const atGate = () => Math.hypot(player.x - MAW_GATE.x, player.y - MAW_GATE.y) < 120;
 const atStart = () => Math.hypot(player.x - MAW_START.x, player.y - MAW_START.y) < 110;
 const atEnd = () => maw.mode === 'dead' && Math.hypot(player.x - MAW_ARENA.x, player.y - MAW_ARENA.y) < 170;
-function travel(x, y) {
-  clearControls();
-  for (const arr of [projectiles, stormZones])
-    for (let i = arr.length - 1; i >= 0; i--) if (arr[i].pid === curSlot.id) arr.splice(i, 1);
-  player.x = x;
-  player.y = y;
-  player.tp = (player.tp || 0) + 1;
-  player.dash = 0;
-  player.alt = 0;
-  player.mount = null;
-  setSupport(player);
-  player.inv = Math.max(player.inv, 2);
-  if (curSlot === localSlot) followPlayer();
-}
 function enter() {
-  if (maw.mode === 'idle' && encounterActive()) return toast('FINISH THE OTHER FIGHT FIRST');
-  if (maw.vigil >= 0 || ['choir', 'waking', 'fight'].includes(maw.mode))
-    return toast('THE DOOR IS SHUT · THERE IS SINGING BEHIND IT');
+  if (encounterActive('maw')) return fightBusyToast();
+  if (sealedRoom()) return toast('THE DOOR IS SHUT · THERE IS SINGING BEHIND IT');
   if (maw.mode === 'idle') {
     clearMaw();
     maw.mode = 'ready';
   }
-  travel(MAW_START.x + (curSlot.id % 3) * 40 - 40, MAW_START.y);
-  const p = progress();
-  if (!p.mawSeen) p.mawSeen = true;
+  teleportTo(MAW_START.x + (curSlot.id % 3) * 40 - 40, MAW_START.y);
+  progress().mawSeen = true;
   gameSfx('spiritRise');
   speak(LINES.enter);
 }
 function leave() {
-  travel(MAW_GATE.x + 30, MAW_GATE.y + 130);
+  teleportTo(MAW_GATE.x + 30, MAW_GATE.y + 130);
   toast('THE AIR OUTSIDE IS COLD, AND WONDERFUL');
   if (!mawParty().length) clearMaw();
 }
-function clearMaw() {
-  for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].maw) enemies.splice(i, 1);
+function clearShots() {
   clearShapes((s) => s.maw);
   for (let i = enemyShots.length - 1; i >= 0; i--) if (enemyShots[i].maw) enemyShots.splice(i, 1);
-  mawDoor.open = true;
-  Object.assign(maw, {
-    mode: 'idle',
-    tiled: null,
-    vigil: -1,
-    seals: 0,
-    phase: 0,
-    age: 0,
-    wake: 0,
-    pillars: [],
-    swallow: 0,
-    breath: 0,
-    edge: MAW_ARENA.r,
-    sentence: 0,
-    brand: null,
-    boss: null,
-    level: 1,
-  });
+}
+function clearMaw() {
+  for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].maw) enemies.splice(i, 1);
+  clearShots();
+  Object.assign(maw, fresh());
 }
 const partyLevel = () => clamp(Math.max(1, ...living().map((s) => s.avatar.level)), 1, LEVEL_CAP);
 function measure() {
@@ -176,10 +128,12 @@ const foe = (kind, x, y, r, hp, extra) => {
 };
 
 // ---- What it throws -------------------------------------------------------------------------------------------------------
-const put = (kind, o) => shape({
-  kind, maw: true, color: GOLD, damage: hit(0.8),
-  label: maw.boss?.act ? 'Seraphel · ' + maw.boss.act : 'Cleansing Maw · ' + kind, ...o,
-});
+const put = (kind, o) =>
+  shape({
+    ...{ kind, maw: true, warns: true, color: GOLD, school: 'dawn', damage: hit(0.8) },
+    label: maw.boss?.act ? 'Seraphel · ' + maw.boss.act : 'Cleansing Maw · ' + kind,
+    ...o,
+  });
 const bolt = (x, y, a, v, o = {}) =>
   enemyShots.length < 260 &&
   enemyShots.push(
@@ -200,10 +154,8 @@ const bolt = (x, y, a, v, o = {}) =>
     ),
   );
 const random = (list) => list[Math.floor(simRng() * list.length)];
-const ahead = (p, k = 70) => ({
-  x: p.x + Math.cos(p.face) * k * (p.walkBlend || 0),
-  y: p.y + Math.sin(p.face) * k * (p.walkBlend || 0),
-});
+// Where they will be, but never outside the room that is shut.
+const lead = (p, seconds = 0.32) => ahead(p, seconds, sealedRoom());
 
 // ---- The two cantors --------------------------------------------------------------------------------------------------------
 // They carry each other: one alone rises again after a while, unless the other has fallen too.
@@ -211,14 +163,12 @@ const RISES = 14;
 function startChoir() {
   measure();
   maw.mode = 'choir';
-  speak(LINES.choir, 'THE CHOIR');
+  bossSay('THE CHOIR', 'Sing with us. You’ll like it here.');
   const hp = Math.round(healthFor(maw.level, 70) * maw.scale);
   foe('mawCantor', MAW_CHOIR.x - 250, MAW_CHOIR.y - 190, 34, hp, { name: 'Aurel, Who Sang First', low: false, cool: 2 });
   foe('mawCantor', MAW_CHOIR.x + 250, MAW_CHOIR.y - 190, 34, hp, { name: 'Vesper, Who Sang Last', low: true, cool: 3.4 });
 }
 function updateCantor(e, dt) {
-  e.hit = Math.max(0, e.hit - dt);
-  e.slow = Math.max(0, e.slow - dt);
   const party = living();
   if (!party.length) return;
   const other = enemies.find((o) => o.kind === 'mawCantor' && o !== e);
@@ -245,7 +195,7 @@ function updateCantor(e, dt) {
   e.face = a;
   if ((e.cool -= dt) > 0) return;
   const alone = !other || other.asleep > 0,
-    at = ahead(p);
+    at = lead(p);
   e.turn++;
   e.cool = alone ? 1.7 : 2.7;
   e.still = 0.9;
@@ -284,10 +234,11 @@ function updateCantor(e, dt) {
           delay: 1.1,
           lasts: 2,
           color: ROSE,
+          school: 'rose',
         });
       else put('donut', { x: p.x, y: p.y, r0: 78, r: 300, delay: 1.15, color: ROSE });
   }
-  gameSfx(e.low ? 'void' : 'frost');
+  fightSfx(e.low ? 'void' : 'frost');
 }
 function cantorFell(e) {
   const other = enemies.find((o) => o.kind === 'mawCantor' && o !== e && !(o.asleep > 0) && o.hp > 0);
@@ -303,13 +254,12 @@ function cantorFell(e) {
   for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].kind === 'mawCantor') enemies[i].hp = 0;
   clearShapes((s) => s.maw);
   maw.mode = 'hall';
-  for (const s of mawParty())
-    asPlayer(s, () => {
-      killXp(e, 180);
-      grantCurrency('lightMote', 2);
-      player.hp = Math.min(player.max, player.hp + player.max * 0.5);
-      gameSfx('victory');
-    });
+  forEachInside('maw', () => {
+    killXp(e, 180);
+    grantCurrency('lightMote', 2);
+    receiveHealing(player.max * 0.5);
+  });
+  fightSfx('victory');
   speak(LINES.hall);
 }
 
@@ -326,13 +276,11 @@ function wake() {
   measure();
   maw.mode = 'waking';
   maw.wake = 8.5;
-  mawDoor.open = false;
   raisePillars(5);
   const hp = Math.round(healthFor(maw.level, 400) * maw.scale);
-  maw.boss = foe('maw', A.x, A.y - 60, 78, hp, { name: 'Seraphel', everywhere: true, cool: 1.5, friend: true });
+  maw.boss = foe('maw', A.x, A.y - 60, 78, hp, { name: 'Seraphel', restless: true, cool: 1.5, friend: true });
   maw.phase = 1;
-  LINES.wake.forEach((text, i) => (maw['say' + i] = false));
-  named = false;
+  clock = newClock();
   tell('THE DOOR CLOSES BEHIND YOU', 'void');
 }
 function changePhase(n) {
@@ -340,30 +288,16 @@ function changePhase(n) {
   clearShapes((s) => s.maw);
   raisePillars(n >= 3 ? 4 : 5);
   maw.swallow = 0;
-  swallowIn = 16;
+  clock.swallow = 16;
   maw.boss.cool = 3;
-  for (const s of living())
-    asPlayer(s, () => {
-      shakeAtLeast(22);
-      gameSfx('impact');
-    });
+  quake(22);
+  fightSfx('impact');
   speak(LINES['phase' + n]);
   const wave = { x: A.x, y: A.y, speed: 380, width: 50, until: A.r, gaps: [0.4, 2.5, 4.6], gap: 0.5, delay: 1.6 };
   maw.tiled = { ...wave, at: state.time + wave.delay, phase: n - 1 };
-  put('wave', wave);
-  if (n === 2) echoesIn = 5;
-  if (n === 4) {
-    maw.sentence = SENTENCE;
-    crossIn = 0;
-    finished = false;
-  }
+  put('wave', { ...wave, label: 'Seraphel · the floor turns' });
+  if (n === 4) maw.sentence = SENTENCE;
 }
-let named = false, // it has spoken to somebody it chose, once a fight
-  swallowIn = 24,
-  echoesIn = 0,
-  brandIn = 14,
-  crossIn = 0,
-  finished = false; // it has spoken the end of its sentence
 // The great swallow: it draws everybody in, and then everything that is not behind a pillar burns.
 export function hiddenBehind(x, y, b = maw.boss) {
   return maw.pillars.find((p) => {
@@ -389,7 +323,7 @@ function swallowNow() {
   for (const p of used) p.whole = false;
   if (!used.size) for (const p of maw.pillars.filter((q) => q.whole).slice(0, 1)) p.whole = false;
   burst(maw.boss.x, maw.boss.y, WHITE, 60);
-  for (const s of mawParty()) asPlayer(s, () => gameSfx('meteor'));
+  fightSfx('meteor');
   if (!maw.pillars.some((p) => p.whole)) raisePillars(maw.phase >= 3 ? 4 : 5);
 }
 const PATTERNS = {
@@ -417,7 +351,7 @@ const PATTERNS = {
   lances(b, n) {
     for (const s of living())
       for (let i = 0; i < 3 + n; i++) {
-        const p = ahead(s.avatar, 30 + i * 26),
+        const p = lead(s.avatar, 0.14 + i * 0.12),
           a = simRng() * 3.14;
         put('line', { x: p.x - Math.cos(a) * 460, y: p.y - Math.sin(a) * 460, a, len: 920, half: 22, delay: 0.95 + i * 0.42 });
       }
@@ -459,6 +393,7 @@ const PATTERNS = {
       gap = 190 - n * 10;
     for (const turn of n > 1 ? [0, 1.5708] : [0])
       for (let k = -7; k <= 7; k++) {
+        if (Math.abs(k) * gap > A.r) continue; // passes beside the floor
         const x = A.x + Math.cos(a + turn + 1.5708) * k * gap - Math.cos(a + turn) * 1120,
           y = A.y + Math.sin(a + turn + 1.5708) * k * gap - Math.sin(a + turn) * 1120;
         put('line', { x, y, a: a + turn, len: 2240, half: 34, delay: 1.35 + (turn ? 0.95 : 0), damage: hit(0.7) });
@@ -475,8 +410,9 @@ const PATTERNS = {
   tears(b, n) {
     for (const s of living())
       for (let i = 0; i < 2 + n; i++) {
-        const p = ahead(s.avatar, 40);
+        const p = lead(s.avatar, 0.18);
         put('pool', {
+          label: 'Seraphel · tears',
           x: p.x + Math.cos(i * 2.4) * i * 78,
           y: p.y + Math.sin(i * 2.4) * i * 78,
           r: 84,
@@ -497,21 +433,16 @@ const ORDER = [
   ['embrace', 'cross', 'halo', 'lances', 'feathers', 'gaze'],
 ];
 function updateSeraphel(b, dt) {
-  b.hit = Math.max(0, b.hit - dt);
   b.slow = 0;
   if (maw.mode === 'waking') {
     maw.wake -= dt;
-    LINES.wake.forEach((text, i) => {
-      if (!maw['say' + i] && maw.wake < 7.6 - i * 2.5) {
-        maw['say' + i] = true;
-        speak(text);
-      }
-    });
+    if (!clock.greeted && maw.wake < 7.6) {
+      clock.greeted = true;
+      speak(LINES.wake);
+    }
     if (maw.wake > 0) return;
     maw.mode = 'fight';
     b.friend = false;
-    swallowIn = 24;
-    brandIn = 14;
     tell('SERAPHEL · THE MERCY THAT DEVOURS', 'horn');
     return;
   }
@@ -548,38 +479,47 @@ function updateSeraphel(b, dt) {
     b.cool = 2.2;
     return;
   }
-  if (n < 4 && (swallowIn -= dt) <= 0) {
-    swallowIn = n === 3 ? 34 : 42;
+  if (n < 4 && (clock.swallow -= dt) <= 0) {
+    clock.swallow = n === 3 ? 34 : 42;
     maw.swallow = maw.breath = n === 3 ? 4.6 : 5.4;
     clearShapes((s) => s.maw && s.kind !== 'pool');
-    speak(random(LINES.swallow));
+    speak(random(BREATHS));
     tell('IT DRAWS BREATH · HIDE BEHIND A PILLAR', 'wind');
     return;
   }
   // The brand: leave it far from your friends, and from the pillars.
-  if ((brandIn -= dt) <= 0 && !maw.brand) {
+  if ((clock.brand -= dt) <= 0 && !maw.brand) {
     const s = random(party);
-    maw.brand = { id: s.id, left: 4 };
+    maw.brand = { id: s.id, left: BRAND.lasts };
     asPlayer(s, () => toast('YOU ARE CHOSEN · GET AWAY FROM FRIENDS AND PILLARS'));
-    if (!named) speak(LINES.brand);
-    named = true;
-    brandIn = 19 - n * 2;
+    if (!clock.named) speak(LINES.brand);
+    clock.named = true;
+    clock.brand = 19 - n * 2;
   }
   if (maw.brand && (maw.brand.left -= dt) <= 0) {
     const s = party.find((q) => q.id === maw.brand.id);
     maw.brand = null;
     if (s) {
       const { x, y } = s.avatar;
-      put('donut', { x, y, r0: 96, r: 230, delay: 0.75, color: ROSE, damage: hit(1.1) });
+      put('donut', {
+        x,
+        y,
+        r0: BRAND.near,
+        r: BRAND.far,
+        delay: 0.75,
+        color: ROSE,
+        damage: hit(1.1),
+        label: 'Seraphel · the chosen one',
+      });
       for (const p of maw.pillars) if (p.whole && Math.hypot(p.x - x, p.y - y) < 190) p.whole = false;
     }
   }
   // Echoes of the lost walk into its mouth, and it heals.
-  if (n >= 2 && n < 4 && (echoesIn -= dt) <= 0) {
-    echoesIn = 38;
-    const count = 3 + Math.min(3, party.length);
-    for (let i = 0; i < count; i++) {
-      const a = (i / count) * 6.283 + simRng();
+  if (n >= 2 && n < 4 && (clock.echoes -= dt) <= 0) {
+    clock.echoes = 38;
+    const many = 3 + Math.min(3, party.length);
+    for (let i = 0; i < many; i++) {
+      const a = (i / many) * 6.283 + simRng();
       foe(
         'mawEcho',
         A.x + Math.cos(a) * (maw.edge - 60),
@@ -593,13 +533,13 @@ function updateSeraphel(b, dt) {
   }
   if (n === 4) {
     maw.sentence = Math.max(0, maw.sentence - dt);
-    if ((crossIn -= dt) <= 0) {
-      crossIn = 6.5;
+    if ((clock.cross -= dt) <= 0) {
+      clock.cross = 6.5;
       PATTERNS.tears(b, 1);
     }
     if (!maw.sentence) {
-      if (!finished) speak(SENTENCE_WORDS.join(' ').toLowerCase() + ' were.');
-      finished = true;
+      if (!clock.finished) bossSay('SERAPHEL', SENTENCE_WORDS.join(' ').toLowerCase() + ' were.');
+      clock.finished = true;
       for (const s of party)
         asPlayer(s, () => {
           player.inv = 0;
@@ -614,12 +554,10 @@ function updateSeraphel(b, dt) {
   b.act = name;
   const busy = PATTERNS[name](b, n);
   b.cool = busy * (maw.age > ENRAGE ? 0.45 : n === 4 ? 0.62 : n === 3 ? 0.78 : 1) + 0.5;
-  for (const s of party) asPlayer(s, () => gameSfx(name === 'gaze' ? 'sanctify' : name === 'feathers' ? 'frost' : 'ember'));
+  fightSfx(name === 'gaze' ? 'sanctify' : name === 'feathers' ? 'frost' : 'ember');
 }
 function updateEcho(e, dt) {
   const b = maw.boss;
-  e.hit = Math.max(0, e.hit - dt);
-  e.slow = Math.max(0, e.slow - dt);
   if (!b || b.hp <= 0) return;
   const d = Math.hypot(b.x - e.x, b.y - e.y) || 1,
     v = e.speed * (e.slow > 0 ? 0.5 : 1);
@@ -633,31 +571,24 @@ function updateEcho(e, dt) {
   tell('SERAPHEL HAS EATEN A SOUL', 'heal');
 }
 function seraphelFell(b) {
-  clearShapes((s) => s.maw);
+  clearShots();
   for (const e of enemies) if (e.kind === 'mawEcho') e.hp = 0;
-  for (let i = enemyShots.length - 1; i >= 0; i--) if (enemyShots[i].maw) enemyShots.splice(i, 1);
-  maw.mode = 'dead';
-  Object.assign(maw, { swallow: 0, sentence: 0, brand: null, edge: A.r });
-  mawDoor.open = true;
+  Object.assign(maw, { mode: 'dead', swallow: 0, sentence: 0, brand: null, edge: A.r });
   speak(LINES.dead);
-  for (const s of mawParty())
-    asPlayer(s, () => {
-      const p = progress(),
-        first = !p.bosses.includes('maw');
-      bossRelic('maw', b);
-      p.mawWins = (p.mawWins || 0) + 1;
-      p.mawBest = Math.max(p.mawBest || 0, maw.level);
-      grantCurrency('lightMote', first ? 14 : 9);
-      grantCurrency('coin', 200);
-      dropRelic(b, random(LIGHT_LOOT), simRng() < 0.04 ? 'Legendary' : simRng() < 0.2 ? 'Epic' : 'Rare');
-      killXp(b, first ? 900 : 500);
-      didDeed('maw');
-      pleases('boss');
-      setShake(30);
-      gameSfx('victory');
-      toast('THE LIGHT GOES OUT · SERAPHEL IS DEAD');
-      uiChanged('bag');
-    });
+  forEachInside('maw', () => {
+    const p = progress(),
+      first = !p.bosses.includes('maw');
+    bossRelic('maw', b);
+    p.mawWins = (p.mawWins || 0) + 1;
+    p.mawBest = Math.max(p.mawBest || 0, maw.level);
+    grantCurrency('lightMote', first ? 14 : 9);
+    grantCurrency('coin', 200);
+    dropRelic(b, random(LIGHT_LOOT), simRng() < 0.04 ? 'Legendary' : simRng() < 0.2 ? 'Epic' : 'Rare');
+    killXp(b, first ? 900 : 500);
+    uiChanged('bag');
+  });
+  quake(30);
+  tell('THE LIGHT GOES OUT · SERAPHEL IS DEAD', 'victory');
 }
 const LIGHT_LOOT = [
   { equipSlot: 'head', name: 'Halo, Broken', icon: '♜', stats: { vitality: 16, attack: 7, crit: 3 } },
@@ -688,15 +619,13 @@ function challenge(i) {
 function updateKnight(e, dt) {
   const party = living(),
     q = MAW_CHAPELS[e.variant];
-  e.hit = Math.max(0, e.hit - dt);
-  e.slow = Math.max(0, e.slow - dt);
   if (!party.length) return;
   const p = party.reduce((a, b) => (spaceDistance(a.avatar, e) < spaceDistance(b.avatar, e) ? a : b)).avatar;
   const d = spaceDistance(e, p),
     a = (e.face = Math.atan2(p.y - e.y, p.x - e.x));
   if (d > 95 && e.cool > 0.6) moveEntity(e, Math.cos(a) * 90 * dt, Math.sin(a) * 90 * dt);
   if ((e.cool -= dt) > 0) return;
-  const at = ahead(p, 95),
+  const at = lead(p, 0.43),
     color = q.color;
   const mark = (kind, o) => put(kind, { x: e.x, y: e.y, delay: 1.12, damage: hit(0.46), color, ...o });
   if (e.turn++ % 2) mark('circle', { ...at, r: 128 });
@@ -714,19 +643,19 @@ function sealBroken(e) {
   maw.seals |= 1 << e.variant;
   maw.vigil = -1;
   clearShapes((s) => s.maw);
-  for (const s of living())
-    asPlayer(s, () => {
-      grantCurrency('coin', 28);
-      player.hp = Math.min(player.max, player.hp + player.max * 0.25);
-    });
-  const count = MAW_CHAPELS.filter((q, i) => maw.seals & (1 << i)).length;
-  tell(count + '/4 SEALS · ' + (count % 2 ? 'BREAK ONE MORE FOR AN EXTRA PILLAR' : 'AN EXTRA PILLAR WILL RISE'), 'victory');
+  forEachInside('maw', () => {
+    grantCurrency('coin', 28);
+    receiveHealing(player.max * 0.25);
+  });
+  const broken = MAW_CHAPELS.filter((q, i) => maw.seals & (1 << i)).length;
+  tell(broken + '/4 SEALS · ' + (broken % 2 ? 'BREAK ONE MORE FOR AN EXTRA PILLAR' : 'AN EXTRA PILLAR WILL RISE'), 'victory');
 }
-function updateMaw() {
+function updateMaw(dt) {
   if (maw.mode === 'idle') return;
   if (!mawParty().length) return clearMaw();
   const party = living();
   if (!party.length) return;
+  if (sealedRoom()) watchPlayers(dt);
   if (
     maw.vigil < 0 &&
     maw.mode === 'ready' &&
@@ -756,13 +685,14 @@ function mawGround(dt) {
 }
 export const mawFight = {
   id: 'maw',
-  busy: () => maw.vigil >= 0 || ['choir', 'waking', 'fight'].includes(maw.mode),
+  busy: () => !!sealedRoom(),
+  joins: inMaw,
   reset() {
     if (maw.mode !== 'idle' && maw.mode !== 'dead') speak(LINES.wipe);
     clearMaw();
   },
   update(dt) {
-    updateMaw();
+    updateMaw(dt);
     mawGround(dt);
   },
   owns: (e) => !!e.maw,
@@ -779,14 +709,7 @@ export const mawFight = {
     else burst(e.x, e.y, WHITE, 18);
   },
   // The doors shut behind whoever walks in.
-  cage: () =>
-    maw.vigil >= 0
-      ? MAW_CHAPELS[maw.vigil]
-      : maw.mode === 'choir'
-        ? MAW_CHOIR
-        : ['waking', 'fight'].includes(maw.mode)
-          ? MAW_ARENA
-          : null,
+  cage: sealedRoom,
   state: maw,
   everywhere: true,
   guestTick: mawGround, // the shapes themselves are ticked by enemies/elites.js
@@ -834,7 +757,7 @@ export const mawFight = {
             ? `IT DRAWS BREATH · ${maw.swallow.toFixed(1)}`
             : maw.phase === 4
               ? '“' + SENTENCE_WORDS.slice(0, Math.ceil((1 - maw.sentence / SENTENCE) * SENTENCE_WORDS.length)).join(' ') + '…”'
-              : `${['', 'I · THE WELCOME', 'II · THE KEPT ONES', 'III · THE MOUTH OPENS'][maw.phase]} · ${Math.ceil(b.hp).toLocaleString('en')} / ${b.max.toLocaleString('en')} · LEVEL ${maw.level}`,
+              : `${['', 'I · THE WELCOME', 'II · THE KEPT ONES', 'III · THE MOUTH OPENS'][maw.phase]} · ${count(b.hp)} / ${count(b.max)} · LEVEL ${maw.level}`,
       share: b.hp / b.max,
       angry: maw.phase >= 3,
       spirit: maw.phase < 3,

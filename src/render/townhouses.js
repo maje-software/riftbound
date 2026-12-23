@@ -1,10 +1,10 @@
-// Hearthmere's grander buildings, painted into the city's baked picture (render/city.js): two-storey townhouses with
-// balconies, round tower houses, the chapel with its bell tower, the granary, the manor with its wings and the windmill
-// (whose sails turn: drawMillSails). Each paints at the middle of its front edge; w and h are its size on the map.
+// The grander buildings of the cities, painted into their baked pictures (render/city.js, render/strongholds.js): two-storey
+// townhouses with balconies, round tower houses, the granary, the manor with its wings and the windmill (whose sails turn:
+// drawMillSails). Each paints at the middle of its front edge; w and h are its size on the map.
 import { ctx } from './canvas.js';
 import { state } from '../core/state.js';
 
-export const GRAND = ['townhouse', 'towerhouse', 'chapel', 'granary', 'manor', 'windmill'];
+export const GRAND = ['townhouse', 'towerhouse', 'granary', 'manor', 'windmill'];
 const EDGE = '#2d1d1b';
 function poly(g, fill, pts, edge = EDGE, width = 2) {
   g.beginPath();
@@ -168,71 +168,6 @@ const PAINT = {
       ],
       null,
     );
-  },
-  // The chapel: a nave with tall windows of coloured glass, a rose window, and a bell tower.
-  chapel(g, w, h) {
-    const nave = -h * 0.5;
-    poly(g, '#e8dfcb', [
-      [-w / 2, 0],
-      [-w / 2, nave],
-      [w * 0.15, nave],
-      [w * 0.15, 0],
-    ]);
-    for (const [i, x] of [-w * 0.4, -w * 0.22, -w * 0.04].entries()) {
-      g.fillStyle = '#3e2a1e';
-      g.beginPath();
-      g.roundRect(x - 7, nave * 0.85, 14, -nave * 0.6, [7, 7, 0, 0]);
-      g.fill();
-      for (let k = 0; k < 4; k++) {
-        g.fillStyle = ['#e0566a', '#6fb0ff', '#f3d36a', '#7fe09a'][(k + i) % 4];
-        g.fillRect(x - 5, nave * 0.82 + k * 8, 10, 7);
-      }
-    }
-    poly(g, '#8a4a3a', [
-      [-w / 2 - 6, nave + 6],
-      [-w / 2 + 10, -h * 0.82],
-      [w * 0.15 - 4, -h * 0.82],
-      [w * 0.15 + 6, nave + 6],
-    ]);
-    // The tower, with its bell.
-    const tx = w * 0.32;
-    poly(g, '#ded4bf', [
-      [tx - 24, 0],
-      [tx - 24, -h * 0.92],
-      [tx + 24, -h * 0.92],
-      [tx + 24, 0],
-    ]);
-    door(g, tx, 22, 40);
-    g.fillStyle = '#2a1e18';
-    g.beginPath();
-    g.roundRect(tx - 12, -h * 0.86, 24, 28, [12, 12, 0, 0]);
-    g.fill();
-    g.fillStyle = '#d9a83a';
-    g.beginPath();
-    g.moveTo(tx - 8, -h * 0.62);
-    g.quadraticCurveTo(tx - 8, -h * 0.8, tx, -h * 0.8);
-    g.quadraticCurveTo(tx + 8, -h * 0.8, tx + 8, -h * 0.62);
-    g.fill();
-    poly(g, '#5a6a7a', [
-      [tx - 30, -h * 0.9],
-      [tx, -h - 30],
-      [tx + 30, -h * 0.9],
-    ]);
-    g.fillStyle = '#f3d36a';
-    g.fillRect(tx - 1.5, -h - 50, 3, 22);
-    g.fillRect(tx - 8, -h - 43, 16, 3);
-    // The rose window over the door.
-    g.fillStyle = '#3e2a1e';
-    g.beginPath();
-    g.arc(-w * 0.17, nave * 0.4 + 4, 11, 0, 6.283);
-    g.fill();
-    for (let k = 0; k < 8; k++) {
-      g.fillStyle = k % 2 ? '#6fb0ff' : '#e0566a';
-      g.beginPath();
-      g.moveTo(-w * 0.17, nave * 0.4 + 4);
-      g.arc(-w * 0.17, nave * 0.4 + 4, 9, (k * Math.PI) / 4, ((k + 1) * Math.PI) / 4);
-      g.fill();
-    }
   },
   // The granary: a barn of red planks with a hay loft, sacks and a cart by the door.
   granary(g, w, h) {

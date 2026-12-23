@@ -49,7 +49,7 @@ export const ranger = [
   },
   function callWolf({ tal, power }) {
     // Refresh the permanent pack in place. Short-lived wolves from Storm of Talons keep their own timers.
-    const pack = minions.filter((m) => m.pid === curSlot.id && m.companion && m.life > 0);
+    const pack = minions.filter((m) => m.pid === curSlot.id && m.source === 'pack' && m.life > 0);
     const life = 40 + tal[0] * 10,
       damage = wolfDamage(tal, power),
       count = 1 + tal[2];
@@ -60,13 +60,11 @@ export const ranger = [
       m.hunt = 4;
       flashFx('crest', m.x, m.y, 67, 0.46, { color: '#b9ff8d', arms: 6, z: m.z });
     }
-    const start = minions.length;
-    if (pack.length < count) summon('wolf', count - pack.length, life, damage, 4);
-    for (let i = start; i < minions.length; i++) minions[i].companion = true;
+    if (pack.length < count) summon('wolf', 'pack', count - pack.length, life, damage, 4);
   },
   function survivalInstinct({ heal }) {
     heal(0.9);
-    player.instinctUntil = state.time + 4; // runs 25 % faster (player/movement.js)
+    player.instinctUntil = state.time + 4; // runs faster (player/buffs.js)
   },
   function briar({ tal, power, at }) {
     const { x, y } = at;

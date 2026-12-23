@@ -3,17 +3,16 @@ import { elementHit } from '../combat/elements.js';
 import { pickedSite, scenery as sites, chop } from '../world/breakables.js';
 import { bladeHit, markTarget, shadowstalker } from './abilities/shadowstalker.js';
 import { cue } from './cues.js';
-import { canReach, heightOf, traceShot } from '../combat/altitude.js';
+import { canReach, groundPoint, heightOf, traceShot } from '../combat/altitude.js';
 import { rawCooldown, statTotals } from './progress.js';
 import { extraCast, primaryEcho } from './armory.js';
 import { pocketAt } from '../core/constants.js';
-import { pickGround } from '../core/projection.js';
 import { burst, toast, uiChanged } from '../core/events.js';
 import { clamp, segmentHitsCircle } from '../core/math.js';
 import { ownerOf } from '../core/party.js';
 import { asPlayer, curSlot, localSlot, mouseWorld, player, projectiles, skills, state } from '../core/state.js';
-import { blood, bloodchainStrike } from '../encounters/blood.js';
-import { voidEncounter } from '../encounters/null.js';
+import { bloodchainStrike } from '../encounters/blood.js';
+import { awake } from '../enemies/rest.js';
 import { damageCow } from '../enemies/cows.js';
 import { mage } from './abilities/mage.js';
 import { necromancer } from './abilities/necromancer.js';
@@ -24,29 +23,31 @@ import { canHit } from './combat.js';
 import { airborne } from './flight.js';
 import { dismount } from './mounts.js';
 import { charging, nearestCharge } from './onslaught.js';
-import { abilityMove } from './movement.js';
+import { receiveHealing } from './healing.js';
+import { abilityMove, cursorPoint } from './movement.js';
+import { mayAct } from './ready.js';
 import { classOf } from './origins.js';
 import { costFactor, talentGives } from './talents.js';
-import { aimPoint, flashFx, foesNear, poison, shotHeight, strike, stun } from './strike.js';
-import { cam } from '../render/canvas.js';
-import { cows, enemies } from '../world/map.js';
+import { aimPoint, flashFx, foesNear, nearestFoe, poison, shotHeight, strike, stun } from './strike.js';
+import { cows } from '../world/map.js';
 
-export function castSlot(index) {
-  if (!Number.isInteger(index) || index < 0 || index >= skills.length) return;
-  if (!state.started || state.dead || state.won || state.talentsPaused || blood.state === 'summoning') return;
+// How far the strength of the weapon carries over to the abilities.
+export const spellPower = () => Math.max(1, Math.pow(player.shotDamage / 35, 0.65));
+
+// moved: a network guest has already moved itself (Charge, Blink) and says where to.
+export function castSlot(index, moved = null) {
+  if (!Number.isInteger(index) || index < 0 || index >= skills.length || !mayAct()) return;
   state.selectedSkill = index;
   // Remote aims have already been unprojected on the sender's camera. A guest who sent none keeps the last one: this camera
   // is only that of the player at this machine (also while they scout with the map).
-  const target =
-    state.input.aimWorld ||
-    (mouseWorld.known && curSlot === localSlot && pickGround(state.input.aimX + cam.x, state.input.aimY + cam.y, player));
+  const target = state.input.aimWorld || (mouseWorld.known && curSlot === localSlot && cursorPoint());
   if (target) {
     mouseWorld.x = target.x;
     mouseWorld.y = target.y;
     mouseWorld.known = true;
     player.face = Math.atan2(mouseWorld.y - player.y, mouseWorld.x - player.x);
   }
-  cast(index);
+  cast(index, moved);
   uiChanged('skills');
 }
 // Only ground-targeted casts need a clear line to the cursor before spending Ember.
@@ -57,29 +58,19 @@ function castRange(origin, i, tal) {
   if (origin === 'necromancer') return i === 1 ? 430 : i === 4 ? 470 + tal[0] * 40 : 0;
   return 0;
 }
-export function cast(index = 0) {
-  if (
-    state.talentsPaused ||
-    !state.started ||
-    state.dead ||
-    state.won ||
-    blood.state === 'summoning' ||
-    voidEncounter.state === 'summoning' ||
-    charging() ||
-    airborne() // both hands full of wind
-  )
-    return;
+export function cast(index = 0, moved = null) {
+  if (!mayAct() || charging() || airborne()) return; // airborne: both hands full of wind
   const i = index,
     sk = skills[i],
     tal = sk.talents,
     origin = player.classId || 'warrior',
-    power = Math.max(1, Math.pow(player.shotDamage / 35, 0.65));
+    power = spellPower();
   if (!player.originLocked && curSlot.remote) player.originLocked = true;
   if (isHemo() && !prepareBlood(i)) return;
   const cost = sk.cost * costFactor(i) * (mastered() ? 0.5 : 1);
   function blocked(reason, notify = true) {
-    // Cancel a guest's predicted rush if the host saw the target move out of reach, or refused the cost.
-    if (curSlot.remote && origin === 'warrior' && i === 4) player.tp = (player.tp || 0) + 1;
+    // Call back a guest who has already moved: the host saw the target step out of reach, or refused the cost.
+    if (curSlot.remote && moved) player.tp = (player.tp || 0) + 1;
     if (i !== 0 || notify) curSlot.blockedCast = { at: state.time, reason: sk.name + ' · ' + reason };
     if (notify) toast(reason);
   }
@@ -95,7 +86,7 @@ export function cast(index = 0) {
   if (i && curSlot.blockedCast?.reason.startsWith(sk.name + ' · ')) curSlot.blockedCast = null;
   const site = i === 0 ? pickedSite() : null;
   const scenery =
-    site && !enemies.some((e) => canHit(e) && Math.hypot(e.x - mouseWorld.x, e.y - mouseWorld.y) < (e.r || 18) + 15)
+    site && !awake().some((e) => canHit(e) && Math.hypot(e.x - mouseWorld.x, e.y - mouseWorld.y) < (e.r || 18) + 15)
       ? site
       : null;
   if (scenery) {
@@ -133,10 +124,18 @@ export function cast(index = 0) {
     rush,
     scenery,
     heal: (share, extra = 0) => mend(share, extra, tal),
-    // A network player moves itself (net/guest.js runs the same abilityMove).
-    move: () => {
-      if (!curSlot.remote) abilityMove(dx, dy);
-      else player.inv = Math.max(player.inv, 0.35 + tal[1] * 0.15);
+    // Moves the hero and tells where it arrives. A network player has moved itself (net/guest.js runs the same abilityMove)
+    // and the host learns the new place with the next packet: until then its word counts, as far as the ability reaches.
+    move() {
+      if (!curSlot.remote) {
+        abilityMove(dx, dy);
+        return player;
+      }
+      player.inv = Math.max(player.inv, 0.35 + tal[1] * 0.15);
+      const reach = 1.15 * (145 + tal[0] * 35) + 60;
+      return moved && Math.hypot(moved.x - player.x, moved.y - player.y) <= reach
+        ? groundPoint(moved.x, moved.y, player)
+        : player;
     },
   });
   extraCast(i, sk.path, originPoint);
@@ -150,8 +149,7 @@ function mend(share, extra, tal) {
       (((24 + tal[0] * 12) * (1 + tal[2] * 0.2) + 5) * share * Math.max(1, Math.pow(player.max / 130, 0.35)) + extra) *
       (1 + talentGives('heal') / 100) *
       (1 + statTotals().healing / 100),
-    restored = Math.min(heal, Math.max(0, player.max - player.hp));
-  player.hp += restored;
+    restored = receiveHealing(heal);
   player.emberRegenBuff = Math.max(player.emberRegenBuff, 8);
   player.energy = Math.min(100, player.energy + tal[1] * 5);
   burst(player.x, player.y, '#8bffbd', 22);
@@ -161,7 +159,7 @@ function mend(share, extra, tal) {
 function steerProjectile(p, dt, z) {
   if (!p.homing) return;
   const from = { x: p.x, y: p.y, z, surfaceId: p.surfaceId };
-  const t = foesNear(p.x, p.y, 260, false, from, 'shot')[0];
+  const t = nearestFoe(p.x, p.y, 260, from, 'shot');
   if (!t) return;
   const speed = Math.hypot(p.vx, p.vy),
     now = Math.atan2(p.vy, p.vx),
@@ -209,15 +207,15 @@ export function stepProjectiles(dt) {
   }
 }
 function shotTargets(volley, x, y, endX, endY, radius) {
-  if (!volley) return enemies;
+  if (!volley) return awake();
   const span = 512;
   const extent = Math.max(Math.abs(endX - x), Math.abs(endY - y)) + radius;
-  if (extent > span) return enemies;
+  if (extent > span) return awake();
   if (!volley.valid || Math.max(Math.abs(x - volley.x), Math.abs(y - volley.y)) + extent > span) {
     volley.x = x;
     volley.y = y;
     volley.targets.length = 0;
-    for (const e of enemies) {
+    for (const e of awake()) {
       const reach = span + (e.r || 24);
       if (Math.abs(e.x - x) <= reach && Math.abs(e.y - y) <= reach) volley.targets.push(e);
     }
@@ -284,7 +282,7 @@ export function updateProjectile(p, dt, volley = null) {
       }
       if (p.skill === 0) {
         curSlot.minionFocus = en;
-        if (player.bloodWeapon && (p.bloodBlade || !p.knife)) bloodchainStrike(at, en, p.damage * 0.68, 0);
+        if (player.bloodWeapon && (p.bloodBlade || !p.knife)) bloodchainStrike(en, p.damage * 0.68);
       }
       break;
     }

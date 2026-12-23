@@ -1,9 +1,8 @@
 // The sights of the two faction cities: fountains, statues, gardens, graves, the pond, the paddock and other curiosities.
 import { FACTIONS } from '../world/front.js';
-import { materials, line, gem, pier, wash } from './masonry.js';
+import { box, gem, line, materials, oval, pier, poly, wash } from './masonry.js';
 import { herald, seal } from './heraldry.js';
 import { hash2 } from '../core/math.js';
-import { box, oval, poly } from './strongholds.js';
 
 // ---- Curiosities ----------------------------------------------------------------------------------------------------------------
 export function paintSight(g, s, st, o) {

@@ -1,6 +1,6 @@
 // Vesperra chart and terrain share this coastline.
 import { terrainSmooth as smooth } from '../core/math.js';
-import { outposts, townPaths } from './pilots.js';
+import { stations, townPaths } from './pilots.js';
 import { scarps } from './scarps.js';
 import { land, shore, dock, gate, anchorage, inlandDistance } from './tide.js';
 export function outline(g, h) {
@@ -50,7 +50,29 @@ export const villages = [
   { ...site(4, 455, 670, 'Glassblower’s Row'), grade: 35 },
   { ...site(5, -350, -440, 'Widows’ Watch'), grade: 57 },
 ];
+// The house and the work yard of each village but Bellhaven: where they stand, from the middle of the square, and the ground they
+// cover as seen from the front, so that nobody walks over a roof: [left, top, right, bottom] around their foot. No trail leads
+// through them. render/vesperra.js paints them.
+const TOWER = [-100, -235, 100, 6];
+const built = [
+  null,
+  { house: [-142, -90, TOWER], yard: [248, -86, [-112, -150, 112, 6], [-170, -38, -102, 22], [102, -38, 170, 22]] },
+  { house: [-274, -6, [-120, -195, 120, 7]], yard: [284, 30, [-130, -60, 134, 18], [-78, -195, 110, -60]] },
+  { house: [-76, -210, TOWER], yard: [152, -84, [-125, -170, 125, 82]] },
+  { house: [-262, -30, [-100, -162, 100, 6]], yard: [152, -84, [-150, -140, -15, 16], [-15, -80, 145, 16]] },
+  { house: [-142, -90, TOWER], yard: [152, -84, [-165, -75, 165, 18], [-95, -206, 95, -75]] },
+];
+const walls = [];
+for (const [i, v] of villages.entries())
+  for (const part in built[i]) {
+    const [dx, dy, ...covers] = built[i][part],
+      foot = (v[part] = { x: v.x + dx, y: v.y + dy });
+    for (const [l, t, r, b] of covers) walls.push([foot.x + l, foot.y + t, foot.x + r, foot.y + b]);
+  }
+export const villageWall = (x, y, r = 0) =>
+  walls.some(([left, top, right, bottom]) => x + r > left && x - r < right && y + r > top && y - r < bottom);
 export const bells = [site(0, 330, 533, 'Wave'), site(0, -60, 690, 'Keel'), site(0, 440, 190, 'Gull')];
+export const harbourTune = [2, 0, 1]; // the order in which they are rung: "A gull rides a wave under the keel"
 // The love letters. next: what the one found here says about another.
 export const secrets = [
   { ...site(1, -350, -930, 'Reed boat'), next: 'LOOK BELOW SALTPINE' },
@@ -68,7 +90,7 @@ export const townGround = (x, y) =>
 // One path for the painter and for contact sounds, before projecting each point onto the slopes.
 const routes = roads.concat(
   villages.map((h, i) => [h, land[i]]),
-  townPaths.map(([i, k]) => [villages[k], outposts[i]]),
+  townPaths.map(([i, k]) => [villages[k], stations[i]]),
 );
 let paths;
 export function coastTrails() {

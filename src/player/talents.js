@@ -118,8 +118,10 @@ function cannotRefund(verb) {
   return '';
 }
 export function refundTalent(id) {
-  if (typeof id !== 'string' || state.dead || state.downed || state.won) return;
-  const x = myTrees().flatMap((tr) => tr.talents).find((node) => node.id === id);
+  if (typeof id !== 'string' || state.dead || state.downed) return;
+  const x = myTrees()
+    .flatMap((tr) => tr.talents)
+    .find((node) => node.id === id);
   if (!x || !rankOf(x.id)) return;
   const busy = cannotRefund('REFUND');
   if (busy) return toast(busy);

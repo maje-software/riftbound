@@ -10,6 +10,9 @@ import { piece, motion, ink, ivory } from './foeRig.js';
 import { line, oval } from './horses.js';
 import { drawRealmMob } from './realmMobs.js';
 import { shadowSprite } from './trees.js';
+import { kickReach } from '../enemies/cows.js';
+import { biteReach } from '../enemies/dogmonkeys.js';
+import { player } from '../core/state.js';
 
 // A cow: outlined like the other creatures, spotted by its own seed, grazing, walking, flicking ears and tail,
 // rearing before it kicks (cow.windup) and flashing when hit.
@@ -253,7 +256,7 @@ export function drawCow(cow) {
     ctx.strokeStyle = '#ff435f';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(cow.x, cow.y + 8, 34, 15, 0, 0, 6.283);
+    ctx.arc(cow.x, cow.y, kickReach(cow, player), 0, 6.283);
     ctx.stroke();
   }
   // Health bar like other creatures, red once it fights back.
@@ -279,7 +282,7 @@ function drawDogmonkey(e) {
     ctx.strokeStyle = e.arrival > 0 ? '#c74e80' : '#ff435f';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(e.x, e.y, 24 + 24 * call, 0, Math.PI * 2);
+    ctx.arc(e.x, e.y, e.arrival > 0 ? 24 + 24 * call : biteReach(e, player), 0, Math.PI * 2);
     ctx.stroke();
   }
   ctx.save();

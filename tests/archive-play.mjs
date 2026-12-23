@@ -1,15 +1,27 @@
 // End-to-end balance check. Warp between books before the pull, then normal input at 10 decisions per second.
-// Run with --matrix for the six classes and a stationary control. No invulnerability or direct damage.
+// Run with --matrix for the six classes and a stationary control, or --classes=mage,warrior for some of them.
+// No invulnerability or direct damage.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((s) => s.startsWith('http')) || 'http://localhost:5173/';
-const matrix = process.argv.includes('--matrix');
-const cases = matrix ? ['ranger', 'warrior', 'mage', 'shadowstalker', 'necromancer', 'hemomancer', 'stationary'] : ['ranger'];
+import puppeteer, { base, startCampaign } from './browser.mjs';
+// What each scenario must do. The five other classes are printed for reading the balance; whether they win is not required.
+const scenarios = {
+  ranger: 'win',
+  warrior: 'any',
+  mage: 'any',
+  shadowstalker: 'any',
+  necromancer: 'any',
+  hemomancer: 'any',
+  stationary: 'die',
+};
+const asked = process.argv
+  .find((v) => v.startsWith('--classes='))
+  ?.slice(10)
+  .split(',');
+const cases = asked || (process.argv.includes('--matrix') ? Object.keys(scenarios) : ['ranger']);
+for (const name of cases) assert(scenarios[name], `No scenario "${name}". There are: ${Object.keys(scenarios).join(', ')}`);
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1200, height: 800 } });
 try {
   for (const scenario of cases) {
-    const selection = process.argv.find((v) => v.startsWith('--classes='));
-    if (selection && !selection.slice(10).split(',').includes(scenario)) continue;
     const p = await browser.newPage(),
       faults = [];
     p.on('pageerror', (e) => faults.push(e.message));
@@ -286,13 +298,13 @@ try {
     }, still);
     console.log(scenario, run);
     assert.deepEqual(faults, []);
-    if (scenario === 'ranger') {
+    if (scenarios[scenario] === 'win') {
       assert(run.won && run.reward && !run.dead && !run.godMode, 'Ranger should clear all chapters with live damage');
       assert.deepEqual(run.phases, [1, 2, 3]);
       assert(run.seconds > 60 && run.seconds < 210);
       for (const cast of ['tiles', 'eye', 'hands', 'wave', 'rewrite']) assert(run.casts.includes(cast), cast);
     }
-    if (still) assert(run.dead && !run.won);
+    if (scenarios[scenario] === 'die') assert(run.dead && !run.won, 'Standing still should be deadly');
     await p.close();
   }
 } finally {

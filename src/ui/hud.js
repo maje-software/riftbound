@@ -1,122 +1,78 @@
 // The HUD, derived from state about 10 times a second.
-import { hallAt as blackwakeRoom } from '../world/bloodCourt.js';
-import { lootHint } from '../items/field.js';
-import { wayhouses } from '../world/wayhouses.js';
-import { aerie, denAt } from '../world/aerie.js';
-import { prettyKey } from './bindings.js';
+import { placeHere } from './places.js';
+import { prettyKey, withKeys } from './bindings.js';
 import { safe } from './html.js';
 import { incomingShape } from '../combat/shapes.js';
 import { playSfx as alertSound } from '../audio/audio.js';
 import { renderRecap } from './recap.js';
-import { landName } from '../world/landforms.js';
-import { terraces } from '../world/terraces.js';
 import { updateStatusEffects } from './effects.js';
 import { spaceDistance } from '../combat/altitude.js';
-import { depth } from '../world/umbrage.js';
-import { secrets } from '../world/coast.js';
-import { sea, coast, decks, wreck } from '../world/tide.js';
-import { rawCooldown, statTotals, progress } from '../player/progress.js';
+import { rawCooldown, recoveryTime, statTotals, progress } from '../player/progress.js';
+import { classOf } from '../player/origins.js';
 import { mastered, releaseReady } from '../player/abilities/hemomancer.js';
 
-import { belfry } from '../encounters/belfry.js';
-import { bells } from '../world/belfry.js';
-import { halls } from '../world/warren.js';
-import { warren } from '../encounters/warren.js';
-import { districtAt, districts } from '../world/relief.js';
+import { districts } from '../world/relief.js';
 import { campaignHome } from '../world/homelands.js';
-const districtName = (id) => districts.find((o) => o.id === id)?.name || id;
 import { tracking, follow, campaignLead } from './tracker.js';
 import { pin } from '../render/minimap.js';
 import { setupRibbon, updateRibbon, destinations, refreshKeys } from './ribbon.js';
-import { DOWNED_DURATION, REVIVE_TIME, SOUTHLANDS, pocketAt, shadowBorder, sporeBorder, whiteBorder } from '../core/constants.js';
+import { DOWNED_DURATION, REVIVE_TIME, SOUTHLANDS, shadowBorder, sporeBorder, whiteBorder } from '../core/constants.js';
+import { clamp, count } from '../core/math.js';
 import { freeFlight } from '../core/session.js';
-import { localSlot, lootState, player, skills, slots, state } from '../core/state.js';
-import { costFactor } from '../player/talents.js';
+import { gear, localSlot, lootState, player, skills, slots, state, worldPaused } from '../core/state.js';
+import { costFactor, pathTalent, spentTotal } from '../player/talents.js';
 import { blood } from '../encounters/blood.js';
-import { dungeon, dungeonHint, dungeonInside, dungeonRooms } from '../encounters/dungeon.js';
+import { dungeon, dungeonInside, dungeonRooms } from '../encounters/dungeon.js';
 import { fights } from '../encounters/fights.js';
-import { frontierEncounter, frontierSites } from '../encounters/frontier.js';
-import { voidEncounter } from '../encounters/null.js';
+import { CIRCLED, voidEncounter } from '../encounters/null.js';
+import { ACTS, isDuel } from '../encounters/nightTrial.js';
 import { ritual } from '../encounters/ritual.js';
-import { expansionHint, nearbyGrazer } from '../player/interact.js';
-import { activeQuests, nearThing, ready, stepOf, story } from '../quests/journey.js';
+import { interactHint } from '../player/interact.js';
+import { activeQuests, ready, stepOf, story } from '../quests/journey.js';
 import { personById } from '../quests/people.js';
-import { hallAt } from '../world/caves.js';
-import { harbourGround } from '../world/harbours.js';
-import { strongholdAt } from '../world/strongholds.js';
-import { CITY, inCity } from '../world/city.js';
-import { layerOf } from '../world/layers.js';
 import { arena, enemies } from '../world/map.js';
-import { regionAt, regionWeights, regions } from '../world/regions.js';
-import { islandAt, windRings } from '../world/sky.js';
-import { frontierHint, openFrontPanel } from './frontierPanel.js';
-import { syncClassHud } from './lobby.js';
+import { openFrontPanel } from './frontierPanel.js';
+import { emblem } from './medallions.js';
+import { skillCard } from './spellbook.js';
 import { arenaHud, refreshShop } from './panels.js';
-import { works } from '../world/works.js';
 
+// A bar always has its full length and is drawn shorter: that costs the browser no layout while it glides.
+export const fillBar = (el, share) => (el.style.transform = `scaleX(${clamp(share, 0, 1)})`);
 function updateDungeonHud() {
   const el = document.getElementById('dungeonHud'),
     inside = dungeonInside(player.x, player.y);
-  el.style.display = inside ? 'block' : 'none';
+  el.hidden = !inside;
   if (!inside) return;
   const r = dungeonRooms[dungeon.stage],
     e = enemies.find((e) => e.dungeonBoss && e.hp > 0);
   el.querySelector('b').textContent = dungeon.mode === 'complete' ? 'THE COVENANT RESTORED' : r.name.toUpperCase();
   el.querySelector('small').textContent = e
-    ? r.title + ' · ' + Math.ceil(e.hp) + ' / ' + e.max + ' HP'
+    ? r.title + ' · ' + count(e.hp) + ' / ' + count(e.max) + ' HP'
     : dungeon.mode === 'trash'
       ? 'Guardians remaining: ' + enemies.filter((e) => e.dungeonMob && e.hp > 0).length
       : dungeon.mode === 'complete'
         ? 'Return through the portal'
-        : 'Approach the marked circle and press E';
-  el.querySelector('.fill').style.width = e ? (100 * e.hp) / e.max + '%' : '0%';
+        : withKeys('Approach the marked circle and press E');
+  fillBar(el.querySelector('.fill'), e ? e.hp / e.max : 0);
   el.querySelector('em').textContent = dungeon.subtitleUntil > state.time ? dungeon.subtitle : '';
 }
-export let toastTimer = 0;
+let toastLeft = 0; // seconds
 export function showToast(t) {
   const el = document.getElementById('toast');
   el.textContent = t;
   el.classList.add('show');
-  toastTimer = 2.1;
+  toastLeft = 2.1;
+}
+// Runs with every picture.
+export function toastFrame(dt) {
+  if (!(toastLeft > 0)) return;
+  toastLeft -= dt;
+  if (toastLeft <= 0) document.getElementById('toast').classList.remove('show');
 }
 // YOUR PURPOSE: the main story. First choosing a side, then its chapters one after the other.
 const purposeTitle = document.getElementById('qtitle'),
   purposeText = document.getElementById('qdesc');
-function mainGoal() {
-  const realm=pocketAt(player.x, player.y), audience=courtSide(realm);
-  if (audience&&!progress().war?.side) return ['A royal audience',
-    'Follow the carpet north to '+(audience==='sun'?'Queen Edda Voss':'Princess Ysolde')+'. Ask about the war before you swear.'];
-  if(realm==='hemon')return [blackwakeRoom(player)?.name || 'The Blood Court',fights().find(f=>f.id==='hemon').status()];
-  if (realm==='archive') return ['The Hollow Archive',fights().find(f=>f.id==='archive').status()||'Find the two volumes'];
-  if (wayhouses[realm]) return [wayhouses[realm].name, fights().find(f => f.id === 'refuges').status() || wayhouses[realm].legend];
-  if(disputes[realm]){
-    if(!progress().war?.side)return ['Neutral passage','Scout either front. Return at a landing and swear your oath in the palace to take command.'];
-    const ds = disputeState[realm], side = progress().war.side;
-    if (ds.escortUntil) return ['Guard the convoy', 'Keep someone on foot at the standard for ' + Math.max(0, Math.ceil(ds.escortUntil - state.time)) + 's.'];
-    if (ds.owner === side && routeSeconds(realm, side) <= 120)
-      return ['Protect a shipment', 'Rally at the ' + (realm === 'isle' ? 'Storm Bell' : 'Regulator') + ' and guard the post for 10s to supply the capital.'];
-    if (routeSeconds(realm, side)) return [routes[realm].cargo + ' · ' + routeClock(realm, side),
-      'Capital shops offer ' + marketDiscount(side) + '% off. Return at either landing or keep fighting.'];
-    return realm==='isle'?['Fleet orders','Fire your battery north of the landing, then rally the marines at the Storm Bell.']:
-     ['River orders','Use your sluice to drain a bridge. Call an escort from the exposed seal, then hold the Regulator.'];
-  }
-  const tracked = follow(pin);
-  if (tracked) return [tracked.num + ' · ' + tracked.q.title, tracked.text];
-  if (player.surfaceId) {
-    const route = {
-      causeway: ['Skybreak Isle', 'Cross east on foot. Follow the turquoise arrows up the ramp.'],
-      ramp: ['The west ramp', 'Climb east to the western terrace. The deck joins the two summits.'],
-      west: ['West terrace', 'Walk east over the arch or descend the grassy slope to the south.'],
-      bridge: ['High crossing', 'Continue east. Use the south stairs to reach the lower road.'],
-      east: ['East terrace', 'Descend south by the steps or take the steeper slope east. Red scree is impassable.'],
-      stairs: ['The south stairs', 'At the foot, head west and follow the green path north under the bridge.'],
-      steep: ['Steep trail', 'Climb west. The red scree beside this trail is too steep to cross.'],
-      hill: ['Sunward hill', 'Climb north to the western terrace or head south to the shore.'],
-    };
-    return route[player.surfaceId] || (player.x<66970 && Math.abs(player.y-39400)<200
-      ? ['Skybreak Isle', 'Walk east up the ramp. Return west across the causeway to Foxholt.']
-      : ['Lower road', 'Walk beneath the central arch. Take the grassy hill or the stone stairs to climb.']);
-  }
+function campaignGoal() {
   const side = progress().war?.side;
   // The starting area first: the tasks of one's own homeland (Warden Hale's at Emberwatch for humans, quests/book/homelands.js
   // for the other races) lead to Hearthmere and the choice of a side.
@@ -127,7 +83,7 @@ function mainGoal() {
       giver = personById(first.giver).name;
     if (step) return [first.title, step.text + (step.count > 1 ? ` · ${story().on[first.id].have || 0}/${step.count}` : '')];
     if (ready(first)) return [first.title, `Done. Go back to ${giver}.`];
-    return [first.title, `Talk to ${giver} by the campfire at ${home === 'ember' ? 'Emberwatch' : districtName(home)}.`];
+    return [first.title, `Talk to ${giver} by the campfire at ${home === 'ember' ? 'Emberwatch' : districts.find((o) => o.id === home)?.name || home}.`];
   }
   if (!side)
     return [
@@ -148,11 +104,11 @@ function mainGoal() {
     `Talk to ${giver} in ${side === 'sun' ? 'Highcrown' : 'Lumenfall'}.${player.level < (q.level || 1) ? ` Suggested Lv ${q.level}. Ask your commander for orders or open ${prettyKey('q')} for expeditions.` : ''}`,
   ];
 }
-function sayPurpose() {
-  const [head, words] = mainGoal();
-  const place=pocketAt(player.x,player.y);
-  const localGoal = place === 'hemon' || place === 'archive' || wayhouses[place] || disputes[place];
-  destinations(player.surfaceId || localGoal || (courtSide(place) && !progress().war?.side) ? null : campaignLead());
+function sayPurpose({ goal, advice }) {
+  const tracked = follow(pin), // before anything else: the pin follows its quest wherever the hero is
+    quest = tracked && [tracked.num + ' · ' + tracked.q.title, tracked.text];
+  const [head, words] = goal || quest || advice || campaignGoal();
+  destinations(goal || advice ? null : campaignLead());
   if (purposeTitle.textContent !== head) purposeTitle.textContent = head;
   if (purposeText.textContent !== words) purposeText.textContent = words;
 }
@@ -166,7 +122,25 @@ export const skillUI = Array.from(document.querySelectorAll('.skill-slot'), (b, 
   lastShade: '',
   lastXp: '',
   flashUntil: 0,
+  dress: '',
 }));
+// Name, picture and tooltip of a slot. The cost and the recovery are part of the key, so whatever changes them renews the text.
+function dressSlot(u, i, cost, recovery) {
+  const path = skills[i].path || 0,
+    { classId, raceId, bodyId } = player;
+  const dress = [classId, raceId, bodyId, gear.mainhand?.weapon, spentTotal(), path, cost, recovery].join(':');
+  if (u.dress === dress) return;
+  u.dress = dress;
+  const { b } = u,
+    card = skillCard(classOf(), i);
+  b.classList.toggle('specialised', !!path);
+  b.querySelector('b').textContent = card.name;
+  b.querySelector(':scope > span:not(.skill-art)').textContent = card.label.split(' · ')[1];
+  b.querySelector('.skill-art').style.setProperty('background', emblem(card.icon) + ' center/cover', 'important');
+  b.setAttribute('aria-label', card.label);
+  const branch = path ? ` · ${pathTalent(i).name} · ${pathTalent(i).text}` : '';
+  b.dataset.tip = `${card.name} · ${card.note}  •  ${cost} Ember  •  ${recovery}s${branch}`;
+}
 // The brass rail shrinks on the simulation clock, so it pauses and expires with the combo.
 const gauge = document.getElementById('classGauge');
 let lastGauge = '';
@@ -177,14 +151,14 @@ function updateGauge() {
   if (!visible) return;
   const limit = shadow ? 5 : 2;
   const left = (shadow ? player.edgeUntil : player.comboUntil) - state.time;
-  const count = left > 0 ? (shadow ? player.edges : player.combo) || 0 : 0;
+  const points = left > 0 ? (shadow ? player.edges : player.combo) || 0 : 0;
   const ambush = shadow && player.opener && player.stealthUntil > state.time;
-  const full = count === limit;
+  const full = points === limit;
   const action = ambush ? 'Nightblades ×2.5' : !full ? '' : shadow ? 'Death Mark' : '360° Smash';
   const skill = shadow && !ambush ? 4 : 0;
   const ready = !!action && skillUI[skill].state === 'ready';
   const hint = ready ? action + ' · ' + prettyKey(String(skill + 1)) : action;
-  const stamp = [limit, count, hint, ready].join('/');
+  const stamp = [limit, points, hint, ready].join('/');
   if (lastGauge !== stamp) {
     lastGauge = stamp;
     const label = shadow ? 'Edges' : 'Combo';
@@ -192,22 +166,23 @@ function updateGauge() {
     gauge.lastElementChild.textContent = hint;
     gauge.classList.toggle('shadow', shadow);
     gauge.classList.toggle('charged', ready);
-    gauge.setAttribute('aria-label', label + ' ' + count + ' / ' + limit + (hint ? ' · ' + hint : ''));
-    gauge.querySelectorAll('i').forEach((gem, i) => gem.classList.toggle('lit', i < count));
+    gauge.setAttribute('aria-label', label + ' ' + points + ' / ' + limit + (hint ? ' · ' + hint : ''));
+    gauge.querySelectorAll('i').forEach((gem, i) => gem.classList.toggle('lit', i < points));
   }
-  gauge.style.setProperty('--remaining', count ? Math.min(1, left / (shadow ? 10 : 3)).toFixed(3) : '0');
+  gauge.style.setProperty('--remaining', points ? Math.min(1, left / (shadow ? 10 : 3)).toFixed(3) : '0');
 }
 export function updateSkillHud() {
   const haste = 1 + statTotals().haste / 100,
     half = mastered() ? 0.5 : 1;
-  syncClassHud(haste);
   refreshKeys(skillUI);
   skills.forEach((sk, i) => {
     const u = skillUI[i],
       cd = state.skillCooldowns[i],
       burst = releaseReady(i),
       cost = sk.cost * costFactor(i) * half,
+      shown = Math.round(cost * 10) / 10,
       slotState = burst ? 'ready' : cd > 0 ? 'cooling' : player.energy < cost ? 'no-energy' : 'ready';
+    dressSlot(u, i, shown, Math.round(recoveryTime(i, haste) * 100) / 100);
     if (slotState !== u.state) {
       const flash = u.state !== '' && slotState === 'ready';
       u.b.classList.remove('cooling', 'no-energy', 'ready', 'ready-flash');
@@ -238,7 +213,7 @@ export function updateSkillHud() {
       u.shade.style.transform = shade;
       u.lastShade = shade;
     }
-    const xp = burst ? 'Release' : Math.round(cost * 10) / 10 + ' Ember';
+    const xp = burst ? 'Release' : shown + ' Ember';
     if (xp !== u.lastXp) {
       u.xp.textContent = xp;
       u.lastXp = xp;
@@ -247,28 +222,22 @@ export function updateSkillHud() {
   });
   updateGauge();
 }
-const ritualCount = document.getElementById('ritualCount'),
-  horrorBar = document.getElementById('horrorbar'),
-  horrorFill = document.getElementById('horrorfill'),
-  horrorPhase = document.getElementById('horrorphase');
-const bloodBar = document.getElementById('bloodbar'),
-  bloodFill = document.getElementById('bloodfill'),
-  bloodPhase = document.getElementById('bloodphase');
+const ritualCount = document.getElementById('ritualCount');
 function updateExpansionHud() {
   const inZone = player.x > shadowBorder - 100 && player.x < whiteBorder && player.y < SOUTHLANDS;
-  arenaHud.style.display = inZone || arena.state !== 'idle' ? 'block' : 'none';
-  if (inZone || arena.state !== 'idle') {
+  arenaHud.hidden = !inZone && arena.state === 'idle';
+  if (!arenaHud.hidden) {
     const resting = arena.state === 'rest', active = arena.state !== 'idle';
     const wave = arena.wave + Number(resting);
     document.getElementById('shadowStatus').textContent = active
       ? 'WAVE ' + wave + ' · ' + (arena.trialName || 'Black Death').toUpperCase()
       : 'THE SHADOW WASTES';
     document.getElementById('shadowInfo').textContent = !active
-      ? 'Arena altar · Death Knight on wave 5 · Best ' + arena.best
+      ? 'Arena altar · Death Knight on wave ' + ACTS + ' · Best ' + arena.best
       : resting
         ? 'Next wave in ' + Math.ceil(arena.wait) + 's · Leave to retreat'
         : enemies.filter((e) => e.arenaMob && e.hp > 0).length + ' left · ' +
-          (wave % 5 ? 'Champion on wave ' + (wave + 5 - wave % 5) : 'Best cleared ' + arena.best);
+          (isDuel(wave) ? 'Best cleared ' + arena.best : 'Champion on wave ' + (wave + ACTS - wave % ACTS));
   }
   const el = document.getElementById('walletHud');
   if (el) el.textContent = `◈ ${lootState.coins} gold`;
@@ -280,13 +249,13 @@ const bossCard = document.getElementById('bossCard');
 function updateBossCard() {
   let bar = null;
   for (const f of fights()) bar ||= f.bar?.();
-  bossCard.style.display = bar ? 'block' : 'none';
+  bossCard.hidden = !bar;
   if (!bar) return;
   bossCard.classList.toggle('angry', !!bar.angry);
   bossCard.classList.toggle('spirit', !!bar.spirit);
   bossCard.querySelector('.kicker').textContent = bar.title;
   bossCard.querySelector('.status').textContent = bar.status;
-  bossCard.querySelector('.fill').style.width = 100 * bar.share + '%';
+  fillBar(bossCard.querySelector('.fill'), bar.share);
   const parts = bar.parts || [],
     box = bossCard.querySelector('.parts');
   while (box.children.length > parts.length) box.lastChild.remove();
@@ -295,37 +264,24 @@ function updateBossCard() {
     const el = box.children[i];
     el.classList.toggle('dead', p.share <= 0);
     el.querySelector('em').textContent = p.name;
-    el.querySelector('b').style.width = 100 * p.share + '%';
+    fillBar(el.querySelector('b'), p.share);
     el.querySelector('b').style.background = p.color || '';
   });
 }
-const voidBar = document.getElementById('voidbar'),
-  voidFill = document.getElementById('voidfill'),
-  voidStatus = document.getElementById('voidstatus'),
-  paleHud = document.getElementById('paleHud');
+const paleHud = document.getElementById('paleHud');
 function updatePaleHud() {
   const v = voidEncounter;
   const show = player.x >= whiteBorder && player.x < sporeBorder && player.y < SOUTHLANDS;
-  paleHud.style.display = show ? 'block' : 'none';
+  paleHud.hidden = !show;
   if (!show) return;
   document.getElementById('paleInfo').textContent =
     v.state === 'dormant'
-      ? 'Circle the black altar · ' + Math.min(100, Math.round((Math.abs(v.orbit) / 6.238) * 100)) + '%'
+      ? 'Circle the black altar · ' + Math.min(100, Math.round((Math.abs(v.orbit) / CIRCLED) * 100)) + '%'
       : v.state === 'recovering'
-        ? 'Evolution ' + (v.victories + 1) + ' · ' + Math.ceil(v.returnIn) + 's · ' + v.profile.hp.toLocaleString() + ' HP'
+        ? 'Evolution ' + (v.victories + 1) + ' · ' + Math.ceil(v.returnIn) + 's · ' + count(v.profile.hp) + ' HP'
         : v.state === 'summoning'
           ? 'The circle is complete'
           : 'Escape the gravity wells · Dodge the rings';
-}
-// What can be done here. The hints name the default keys, and the keys that the player chose take their place.
-const greeting = (animal) => (animal ? 'Press E to greet the ' + (animal.kind === 'rabbit' ? 'rabbit' : 'cow') : '');
-function hintText() {
-  const text = nearThing()
-    ? 'E · TAKE IT'
-    : lootHint() ||
-      dungeonHint() ||
-      (dungeonInside(player.x, player.y) ? '' : frontierHint() || expansionHint() || greeting(nearbyGrazer()));
-  return (text || '').replace(/\b[EFTQMZ]\b/g, (key) => prettyKey(key.toLowerCase()));
 }
 // The whole HUD is derived from the state, ~10 times per second.
 let hudNextAt = 0;
@@ -342,29 +298,13 @@ export function renderHud() {
   updateTracker();
   updateDungeonHud();
   document.getElementById('hud').style.visibility = blood.state === 'summoning' ? 'hidden' : '';
-  sayPurpose();
-  // Blood God Amathis.
-  const be = blood.state === 'fighting' && blood.entity;
-  bloodBar.style.display = be ? 'block' : 'none';
-  if (be) {
-    const e = blood.entity;
-    bloodFill.style.width = (100 * e.hp) / e.max + '%';
-    bloodPhase.textContent =
-      ['', 'I · THE BLOOD COVENANT', 'II · THE FRACTURED GOD', 'III · THE ENDLESS REFLECTION', 'IV · ALL IS BLOOD'][blood.phase] +
-      ` · ${Math.ceil(e.hp).toLocaleString()} / ${e.max.toLocaleString()} HP · ${enemies.filter((x) => x.kind === 'bloodMirror' && x.hp > 0).length} MIRRORS`;
-  }
-  // N'Zhaloth and the ritual counter.
-  const he = ritual.state === 'fighting' && ritual.entity;
-  horrorBar.style.display = he ? 'block' : 'none';
-  if (he) {
-    const e = ritual.entity;
-    horrorFill.style.width = (e.hp / e.max) * 100 + '%';
-    horrorPhase.textContent = ['', 'I · THE AWAKENING', 'II · THE THOUSAND EYES', 'III · THE END OF ALL THINGS'][e.phase];
-  }
-  ritualCount.parentElement.style.display =
-    ritual.state === 'fighting' || ritual.state === 'summoning' || (ritual.awake && ritual.state === 'hunting')
-      ? 'block'
-      : 'none';
+  const place = placeHere();
+  sayPurpose(place);
+  ritualCount.parentElement.hidden = !(
+    ritual.state === 'fighting' ||
+    ritual.state === 'summoning' ||
+    (ritual.awake && ritual.state === 'hunting')
+  );
   ritualCount.textContent =
     ritual.state === 'summoning'
       ? 'The seal is broken…'
@@ -376,45 +316,30 @@ export function renderHud() {
             ? 'The God Beneath will return'
             : `Dogmonkeys slain: ${ritual.kills} / 10`;
   updateBossCard();
-  // NULL.
-  const v = voidEncounter,
-    ve = v.state === 'fighting' && v.entity;
-  voidBar.style.display = ve ? 'block' : 'none';
-  if (ve) {
-    const e = v.entity;
-    voidFill.style.width = (100 * e.hp) / e.max + '%';
-    voidStatus.textContent =
-      ['', 'I · THE FACELESS', 'II · EVENT HORIZON', 'III · REALITY ENDS'][v.phase] +
-      ' · ' +
-      Math.ceil(e.hp).toLocaleString() +
-      ' / ' +
-      e.max.toLocaleString() +
-      ' HP · EVO ' +
-      (v.victories + 1);
-  }
   if (state.downed) {
     document.getElementById('hptext').textContent = `0 / ${player.max}`;
-    document.getElementById('health').style.width = '0%';
+    fillBar(document.getElementById('health'), 0);
     document.getElementById('hint').classList.remove('show');
   }
-  if (!state.started || state.dead || state.won || state.talentsPaused) return;
+  if (!state.started || state.dead || worldPaused()) return;
   updateExpansionHud();
   updatePaleHud();
-  updateFrontierHud();
-  // Player stats, interaction hint. Who is down can do nothing.
-  const hint = state.downed ? '' : hintText();
+  announceZone(place.zone);
+  updateFlyHint();
+  // Player stats, interaction hint. In co-op the world goes on behind an open window, where E answers something else.
+  const hint = state.talentsPaused ? '' : withKeys(interactHint());
   document.getElementById('hint').textContent = hint;
   document.getElementById('hint').classList.toggle('show', !!hint);
   document.getElementById('hptext').textContent = `${Math.ceil(player.hp)} / ${player.max}`;
-  document.getElementById('health').style.width = (100 * player.hp) / player.max + '%';
+  fillBar(document.getElementById('health'), player.hp / player.max);
   document.getElementById('enText').textContent = Math.floor(player.energy) + '%';
   const emberLabel = document.getElementById('emberLabel');
   emberLabel.textContent = player.emberRegenBuff > 0 ? `EMBER +20% · ${Math.ceil(player.emberRegenBuff)}s` : 'EMBER CHARGE';
   emberLabel.style.color = player.emberRegenBuff > 0 ? '#a5ffb9' : '';
-  document.getElementById('energy').style.width = player.energy + '%';
+  fillBar(document.getElementById('energy'), player.energy / 100);
   document.getElementById('levelText').textContent = player.level;
   document.getElementById('xpText').textContent = `${player.xp} / ${player.nextXp} XP`;
-  document.getElementById('xpbar').style.width = (player.xp / player.nextXp) * 100 + '%';
+  fillBar(document.getElementById('xpbar'), player.xp / player.nextXp);
 }
 // The tasks that are going on, below the main purpose.
 const tracker = document.createElement('div');
@@ -434,30 +359,13 @@ function updateTracker() {
   if (html !== tracked) tracker.innerHTML = tracked = html;
 }
 const frontHud = document.createElement('div');
-const ISLAND_NAMES = {
-  sanctum: 'The Sanctum',
-  meadow: 'Drifting meadow',
-  ruin: 'Fallen colonnade',
-  crystal: 'Crystal garden',
-  storm: 'Storm island',
-};
-const formations = new Set(terraces.map(t=>t.name));
-function localContour() {
-  if (harbourGround(player.x,player.y) || inCity(player.x,player.y) || strongholdAt(player.x,player.y) || player.surfaceId) return '';
-  const name = landName(player.x,player.y);
-  return formations.has(name) ? name : '';
-}
-let lastZone = '', arrivalFade;
-import { courtSide, courtName, stateAt } from '../world/states.js';
-import { provinceAt } from '../world/provinces.js';
-import { disputes, disputeState } from '../world/disputes.js';
-import { marketDiscount, routeClock, routeSeconds, routes } from '../world/prosperity.js';
-import { palaces } from '../world/palaces.js';
-import { FACTIONS } from '../world/front.js';
-function announceZone(title, detail = '', live = false) {
+let lastZone = '',
+  arrivalFade;
+function announceZone([title, line = '', live = false]) {
   const arrival = document.getElementById('frontArrival'),
     region = document.getElementById('frontRegion'),
-    event = document.getElementById('frontEvent');
+    event = document.getElementById('frontEvent'),
+    detail = withKeys(line);
   if (region.textContent !== title) region.textContent = title;
   if (event.textContent !== detail) event.textContent = detail;
   // A wave timer, raid instruction or war order must outlast the arrival card.
@@ -478,103 +386,13 @@ function announceZone(title, detail = '', live = false) {
     arrivalFade = null;
   };
 }
-function updateFrontierHud() {
-  const region = pocketAt(player.x, player.y);
-  const court=courtSide(region);
-  if(court){
-    const d=o=>Math.hypot(o.x-player.x,o.y-player.y);
-    const room=palaces[court].rooms.reduce((a,b)=>d(a)<d(b)?a:b);
-    return announceZone(courtName[court].toUpperCase()+' · '+room.name.toUpperCase(), 'Audience to the north · Palace doors to the south');
-  }
-  if(region==='hemon')return announceZone('THE BLOOD COURT','Blackwake Hold');
-  if(region==='archive')return announceZone('THE HOLLOW ARCHIVE','Mythic · The Last Witness');
-  if(wayhouses[region])return announceZone(wayhouses[region].name.toUpperCase(),'M · View the chamber map');
-  if(disputes[region])return announceZone(disputes[region].name.toUpperCase(),fights().find(f=>f.id==='disputes')?.status?.()||'Return at either landing',true);
-  if (depth(player.x, player.y) < 1)
-    return announceZone('SHADOW WASTES · 60+', 'Find three whispering stones and the buried throne');
-  if (region === 'aerie') {
-    const room = denAt(player.x, player.y);
-    return announceZone(room?.name.toUpperCase() || 'THE DEEP VENTS', aerie.text, true);
-  }
-  if (region === 'tide' && wreck(player)) {
-    const order = sea.crossing === 'clear' ? 'E at the compass to return' :
-      sea.crossing === 'cross' ? 'Cross the gangplank east' : sea.deck === 2 ? 'Free Captain Roan' : 'Clear the deck';
-    return announceZone('THE STRANDED MERCY', decks[sea.deck].name + ' · ' + order, true);
-  }
-  if (region === 'rift') return announceZone('THE SUNKEN CROWN', sea.text, true);
-  if (region === 'tide') {
-    const name = harbourGround(player.x, player.y) ? 'BELLHAVEN FORTRESS' : coast(player.x, player.y)?.name || 'Coast';
-    const order =
-      !progress().bosses.includes('signal') ? 'M · Light three beacons and open the Pearl Vault' :
-      !progress().bosses.includes('pearlVault') ? 'Open the Pearl Vault in the Last Harbour' :
-      !progress().bosses.includes('mercy') ? 'A skiff south of Bellhaven leads to the wreck' :
-      'Vesperra · ' + progress().bosses.filter(k => String(k).startsWith('drift')).length + '/' + secrets.length + ' lost letters';
-    return announceZone('VESPERRA · ' + name, order);
-  }
-  if (region === 'mine') {
-    const order = {
-      first: 'Approach the brass dial to the east',
-      levers: 'Power the north and south dynamos · E',
-      second: 'Cross the bridge to the east',
-      cleared: 'Return through the central lift · E',
-      battle: works.text,
-    }[works.mode];
-    return announceZone('CINDERCLOCK WORKS', order, true);
-  }
-  if (region === 'belfry') {
-    const order = belfry.mode === 'cleared'
-      ? 'Return through the last bell'
-      : belfry.mode === 'ready'
-        ? 'Head east · ' + bells[belfry.stage].name
-        : 'Keep clear of the red rings';
-    return announceZone('THE DROWNED BELFRY', order, true);
-  }
-  if (region === 'warren') {
-    const order = warren.mode === 'cleared'
-      ? 'Climb out from the last hall'
-      : warren.mode === 'ready'
-        ? 'Head east · ' + halls[warren.stage].name
-        : 'Read the warnings on the ground';
-    return announceZone('THE LANTERN WARREN', order, true);
-  }
-  if (dungeonInside(player.x, player.y)) return announceZone('THE VERDANT COVENANT', 'Dungeon · Scales with you');
-  if (region === 'maw') {
-    const order = fights().map((f) => f.status?.()).find(Boolean);
-    return announceZone('THE CLEANSING MAW', order || 'Raid · Scales with you', !!order);
-  }
-  const hint = document.getElementById('flyHint');
-  if (progress().skyborne || freeFlight) {
-    const help = ' · Hold ' + prettyKey(' ') + ' to fly · Hold ' + prettyKey('6') + ' to ascend';
-    if (hint.textContent !== help) hint.textContent = help;
-  }
-  hint.hidden = !progress().skyborne && !freeFlight;
-  const layer = layerOf(player.y);
-  if (layer === 'sky') {
-    const place = islandAt(player.x, player.y);
-    return announceZone('THE SKYREACH',
-      `${ISLAND_NAMES[place?.kind] || 'Open sky'} · ${(progress().rings || []).length}/${windRings.length} wind rings`);
-  }
-  if (layer !== 'ground') return announceZone('THE UNDERROADS', hallAt(player.x, player.y)?.name || 'Between the halls');
-  const settlement=provinceAt(player.x,player.y);
-  if(settlement)return announceZone(settlement.name.toUpperCase(), FACTIONS[settlement.side].name+' · '+settlement.service.name);
-  const r = regionAt(player.x, player.y),
-    f = frontierEncounter;
-  const weights = regionWeights(player.x, player.y),
-    order = weights.map((w, i) => ({ w, i })).sort((a, b) => b.w - a.w);
-  const title =
-    (harbourGround(player.x,player.y) ? 'SALTWIND CITY' : '') ||
-    strongholdAt(player.x,player.y)?.name.toUpperCase() ||
-    districtAt(player.x, player.y)?.name.toUpperCase() ||
-    (inCity(player.x, player.y)
-      ? CITY.name + ' · SAFE'
-      : order[1].w > 0.22
-        ? regions[order[0].i].name.toUpperCase() + ' / ' + regions[order[1].i].name.toUpperCase()
-        : r.name.toUpperCase());
-  const live = f.active
-    ? `${frontierSites.find((s) => s.id === f.site)?.title} · Wave ${f.wave}/3`
-    : fights().map((f) => f.status?.()).find(Boolean);
-  const realm=FACTIONS[stateAt(player.x,player.y)];
-  announceZone(title, live || [realm?.name,localContour()].filter(Boolean).join(' · '), !!live);
+function updateFlyHint() {
+  const hint = document.getElementById('flyHint'),
+    flies = progress().skyborne || freeFlight;
+  hint.hidden = !flies;
+  if (!flies) return;
+  const help = ' · Hold ' + prettyKey(' ') + ' to fly · Hold ' + prettyKey('6') + ' to ascend';
+  if (hint.textContent !== help) hint.textContent = help;
 }
 let partyEl = null;
 function renderPartyFrames() {
@@ -606,17 +424,14 @@ function renderPartyFrames() {
             : 'Down · ' + Math.max(0, Math.ceil(DOWNED_DURATION - s.sim.downedAge)) + 's'
           : s.sim.dead
             ? 'Fallen'
-            : Math.ceil(a.hp) + ' / ' + a.max + ' · Lv ' + a.level;
-        return `<div class="partyMember" style="margin-top:6px"><div style="display:flex;justify-content:space-between"><b style="color:${s.color}">${safe(s.name)}</b><span>${status}</span></div><div class="bar" style="margin:3px 0 0;height:5px"><div class="fill" style="width:${hp * 100}%;background:${s.sim.downed ? '#a33' : s.color}"></div></div><small>${direction}  ${Math.round(spaceDistance(a, player) / 10)} m${s.sim.downed ? ' · Stand nearby to revive' : ''}</small></div>`;
+            : Math.ceil(a.hp) + ' / ' + safe(a.max) + ' · Lv ' + safe(a.level);
+        return `<div class="partyMember" style="margin-top:6px"><div style="display:flex;justify-content:space-between"><b style="color:${safe(s.color)}">${safe(s.name)}</b><span>${status}</span></div><div class="bar" style="margin:3px 0 0;height:5px"><div class="fill" style="width:${hp * 100}%;background:${s.sim.downed ? '#a33' : safe(s.color)}"></div></div><small>${direction}  ${Math.round(spaceDistance(a, player) / 10)} m${s.sim.downed ? ' · Stand nearby to revive' : ''}</small></div>`;
       })
       .join('');
   if (partyEl.dataset.last !== html) {
     partyEl.innerHTML = html;
     partyEl.dataset.last = html;
   }
-}
-export function setToastTimer(v) {
-  return (toastTimer = v);
 }
 export function setHudNextAt(v) {
   return (hudNextAt = v);

@@ -1,13 +1,13 @@
 // Exercise all nine vault bosses and both diver variants against their actual encounter clocks.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 
 const browser = await puppeteer.launch({ headless: true });
 try {
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto((process.argv[2] || 'http://localhost:5173/') + '?manual=1&seed=12345');
+  await page.goto(base + '?manual=1&seed=12345');
   await startCampaign(page);
   const results = await page.evaluate(async () => {
     const { rooms } = await import('/src/world/annexes.js');
@@ -115,8 +115,8 @@ try {
         max: 50,
         casts: 1,
         twin,
-        doubleCast: true,
         wind: 1,
+        beats: { lock: 1, hits: twin ? [1, 1.25] : [1, 1.3] },
       });
       vaultPose(e, 0);
       e.wind = 0;

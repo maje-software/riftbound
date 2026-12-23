@@ -14,6 +14,7 @@ export function impact(age, duration = 0.42) {
   return ease(p / 0.15) * ease((1 - p) / 0.85);
 }
 const clocks = new WeakMap();
+// A timer of the game, smooth between two of its steps. One that does not change stands still (a stunned foe).
 export function countdown(owner, key) {
   const v = owner[key];
   if (!Number.isFinite(v)) return Infinity;
@@ -21,7 +22,7 @@ export function countdown(owner, key) {
   let lookup = clocks.get(owner);
   if (!lookup) clocks.set(owner, (lookup = Object.create(null)));
   let prev = lookup[key];
-  if (!prev || prev.value !== v || prev.time > now || now - prev.time > 0.35) {
+  if (!prev || prev.value !== v || prev.time > now) {
     if (!prev) lookup[key] = prev = {};
     prev.time = now;
     prev.value = v;

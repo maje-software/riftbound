@@ -1,12 +1,13 @@
 // Host-only fort tactics. Orders carry a visible destination, never an entity reference, across the network.
 import { enemyShots, player, state } from '../core/state.js';
 import { burst, emit } from '../core/events.js';
-import { canReach, heightOf, spaceDistance } from '../combat/altitude.js';
+import { canReach, heightOf, sees, spaceDistance } from '../combat/altitude.js';
 import { enemyShot } from '../combat/hazards.js';
 
 const squadOf = new WeakMap();
 const casting = new Set();
-const times = { guard: 2.8, mender: 1.45, flank: 0.61 };
+const times = { guard: 2.8, mender: 1.45, flank: 0.61 },
+  reach = { guard: 108, mender: 246 }; // how far a shield and a heal go: to choose somebody, to hold it and to take the blow
 export function postSquad(team, fort) {
   if (fort) {
     team[0].duty = 'guard';
@@ -57,16 +58,20 @@ function partner(e) {
   const t = squadOf.get(e)?.[e.ai.partner];
   return t?.hp > 0 && t.ai.state === 'combat' ? t : null;
 }
+// A guard's shield stops what comes from its front: up to where the cosine of the angle falls below this. Drawn as wide as it
+// covers (render/tactics.js).
+export const GUARD_COVER = 0.45;
 export function defendSquad(t, amount, source) {
   if (t.hp <= 0 || amount <= 0 || source === 'dot') return amount;
   if (t.duty === 'mender' && t.order) interrupt(t);
   const g = squadOf.get(t)?.[0],
     o = g?.order;
-  if (!o || g.stun > 0 || g.hp <= 0 || o.until <= state.time || partner(g) !== t || spaceDistance(g, t) > 108) return amount;
+  if (!o || g.stun > 0 || g.hp <= 0 || o.until <= state.time || partner(g) !== t || spaceDistance(g, t) > reach.guard)
+    return amount;
   // The bearing locks on raise. A second attacker can circle behind, and the guard never protects himself.
   const dx = player.x - t.x,
     dy = player.y - t.y;
-  if (dx * Math.cos(o.face) + dy * Math.sin(o.face) < 0.45 * Math.hypot(dx, dy) || !canReach(g, t)) return amount;
+  if (dx * Math.cos(o.face) + dy * Math.sin(o.face) < GUARD_COVER * Math.hypot(dx, dy) || !canReach(g, t)) return amount;
   const saved = Math.min(o.left, amount * 0.55);
   o.left -= saved;
   o.hit = state.time;
@@ -81,7 +86,7 @@ function choose(e, guard) {
   for (const t of squadOf.get(e)) {
     if (t === e || t.hp <= 0 || t.ai.state !== 'combat' || (!guard && t.hp > 0.78 * t.max)) continue;
     const ratio = t.hp / t.max - (guard && t.duty === 'mender' ? 0.25 : 0);
-    if (ratio >= score || spaceDistance(e, t) > (guard ? 108 : 246) || !canReach(e, t)) continue;
+    if (ratio >= score || spaceDistance(e, t) > reach[e.duty] || !canReach(e, t)) continue;
     best = t;
     score = ratio;
   }
@@ -104,7 +109,7 @@ function support(e, step, steer) {
   }
   const t = partner(e),
     o = e.order;
-  if (!t || spaceDistance(e, t) > (guard ? 108 : 246) || !canReach(e, t)) {
+  if (!t || spaceDistance(e, t) > reach[e.duty] || !sees(e, t)) {
     finish(e, 1);
     return false;
   }
@@ -137,11 +142,12 @@ function flank(e, d, dt, step, steer, chase) {
       enemyShot({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 2.25, r: 6, damage: e.damage }, e, o),
     );
     e.ai.side = -e.ai.side;
+    e.shotAt = state.time; // for its drawing
     finish(e, e.kind === 'skeletonArcher' ? 1.54 : 1.14);
     return;
   }
   e.shotCd = Math.max(0, e.shotCd - dt);
-  if (d > e.range + 55 || !canReach(e, player, 'shot')) return chase(e, player, step);
+  if (d > e.range + 55 || !sees(e, player, 'shot')) return chase(e, player, step);
   e.ai.side ??= e.outpost % 2 ? 1 : -1;
   if (e.shotCd <= 0) {
     start(e, player);

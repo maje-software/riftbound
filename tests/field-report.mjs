@@ -1,7 +1,6 @@
 // Optional balance probe. Use fresh level-one humans, one practice target, a 30-second attack window and one second for shots to land.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((s) => s.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 const matrix = process.argv.includes('--matrix');
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1366, height: 768 } });
 try {

@@ -1,6 +1,7 @@
 // Fort insignia and live orders, projected at the actual height of both the caster and the target.
 import { heightOf } from '../combat/altitude.js';
 import { state } from '../core/state.js';
+import { GUARD_COVER } from '../enemies/tactics.js';
 import { ctx } from './canvas.js';
 import { piece, ink, ivory } from './foeRig.js';
 import { line, oval } from './horses.js';
@@ -73,14 +74,15 @@ function bond(x, y, guard, o) {
   ctx.translate(x, y);
   ctx.rotate(o.face);
   ctx.beginPath();
-  ctx.arc(0, 0, 32, -1.104, 1.104);
+  const half = Math.acos(GUARD_COVER);
+  ctx.arc(0, 0, 32, -half, half);
   ctx.strokeStyle = '#18385dce';
   ctx.lineWidth = 7;
   ctx.stroke();
   ctx.strokeStyle = state.time - o.hit < 0.16 ? ivory : blue;
   ctx.lineWidth = 3.2;
   ctx.stroke();
-  for (const side of [-1, 1]) oval(14.4, side * 28.6, 3.5, 2, ivory);
+  for (const side of [-1, 1]) oval(32 * GUARD_COVER, side * 32 * Math.sin(half), 3.5, 2, ivory);
   ctx.restore();
 }
 function lantern(active) {

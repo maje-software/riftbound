@@ -1,20 +1,12 @@
 // Colossal silhouettes beyond the fight. Baked feathers, fins and bark stay still in their own joint spaces.
-import { ctx as g } from './canvas.js';
+import { ctx as g, inView } from './canvas.js';
 import { state } from '../core/state.js';
-import { at, art, circle, fade, line, shine, still, tau, view } from './battlePaint.js';
+import { at, art, both, circle, fade, line, shine, still, tau } from './battlePaint.js';
 
 const { sin, cos } = Math;
 const dark = '#111329',
   gold = '#cf9359',
   bone = '#ffe4aa';
-function pair(draw) {
-  for (const d of [-1, 1]) {
-    g.save();
-    g.scale(d, 1);
-    draw(d);
-    g.restore();
-  }
-}
 function iris(ink, edge, light, t) {
   const close = Math.max(0, Math.cos(t * 0.75) * 28 - 27);
   const open = 1 - 0.95 * close;
@@ -82,7 +74,7 @@ function angel(t, rank, eclipse) {
   shine(0, 0, 440, '#e9715260');
   at(0, -18, 1, t * 0.092, halo);
   if (rank === 3) at(0, -18, 1.39, -t * 0.14, halo);
-  pair(() => {
+  both(() => {
     for (let n = rank - 1; n >= 0; n--) {
       const fan = (n - (rank - 1) / 2) * 0.85;
       const beat = sin(t * 1.04 - n * 0.54) * (eclipse ? 0.26 : 0.17);
@@ -95,7 +87,7 @@ function angel(t, rank, eclipse) {
       art('M0 -103L54 -36L49 42L0 117L-49 42L-54 -36Z', fade(-32, 0, 52, 8, '#c67155', '#ffe5a2', '#7e4d54'), dark, 4);
       art('M0 -80L46 -21L27 53L0 81L-29 53L-46 -21Z', dark);
       art('M-14 -116L0 -172L14 -116L0 -79Z', bone, gold, 3);
-      pair(() => {
+      both(() => {
         line(gold, 3, 29, 69, 16, 105, 12, 134);
         line(gold, 2, 44, 61, 28, 119);
       });
@@ -116,7 +108,7 @@ export function heavens(x, phase) {
     [-1152, 9400, 0.76, 9],
     [1170, 9423, 0.87, 2],
   ]) {
-    if (!view(x + u, y, 540 * s)) continue;
+    if (!inView(x + u, y, 540 * s)) continue;
     at(x + u, y + 27 * sin(t * 0.5 + j), s, 0, () => {
       g.globalAlpha = 1;
       angel(t + j, s < 0.75 ? 2 : 3, phase >= 3);
@@ -198,7 +190,7 @@ export function trenches(rooms) {
     const gap = k === 0 ? rooms[0].x - 1240 : k === 3 ? rooms[2].x + 1300 : (rooms[k].x + rooms[k - 1].x) / 2;
     const x = gap + side * (-111 + 116 * sin(0.33 * t + k)),
       y = rooms[0].y - 243 + 65 * sin(0.7 * t + k);
-    if (!view(gap, y, 992)) continue;
+    if (!inView(gap, y, 992)) continue;
     at(x, y, 1, 0, () => {
       g.scale(side, 1);
       leviathan(t + k * 2);

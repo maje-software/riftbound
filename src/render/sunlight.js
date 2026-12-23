@@ -16,29 +16,30 @@ import { strongholds } from '../world/strongholds.js';
 import { bounds } from '../world/wards.js';
 import { campfire, cottages } from '../world/emberwatch.js';
 import { camps } from '../world/homelands.js';
-import { regionWeights } from '../world/regions.js';
+import { regionWeights, regions } from '../world/regions.js';
 import { worldBloodAmount } from '../encounters/blood.js';
-import { frontSettings } from '../ui/frontierPanel.js';
 import { waypoints } from '../world/waypoints.js';
 import { depth } from '../world/umbrage.js';
+import { frontSettings } from '../save/settings.js';
 
-// Each palette mixes a bounce colour, the night blue and the direction of the local key.
-const palettes = [
-  [255, 220, 136, 19, 38, 90, 0.08],
-  [119, 185, 190, 12, 30, 64, -0.09],
-  [243, 119, 174, 37, 16, 59, -0.06],
-  [114, 75, 191, 27, 13, 56, -0.2],
-  [167, 215, 254, 21, 47, 110, 0.14],
-  [108, 224, 179, 26, 25, 68, 0.1],
-  [247, 182, 141, 38, 23, 77, -0.06],
-  [255, 127, 56, 67, 18, 34, 0.05],
-  [97, 176, 142, 12, 37, 49, -0.12],
-  [156, 223, 234, 19, 52, 87, 0],
-  [244, 116, 61, 52, 22, 40, 0.06],
-  [160, 182, 208, 19, 40, 83, -0.09],
-  [198, 223, 113, 22, 43, 64, 0.14],
-  [253, 157, 83, 38, 24, 73, 0.2],
-];
+// The light of each region: a bounce colour, the night blue and the direction of the local key.
+const LIGHT = {
+  plains: [255, 220, 136, 19, 38, 90, 0.08],
+  forest: [119, 185, 190, 12, 30, 64, -0.09],
+  abyss: [243, 119, 174, 37, 16, 59, -0.06],
+  shadow: [114, 75, 191, 27, 13, 56, -0.2],
+  pale: [167, 215, 254, 21, 47, 110, 0.14],
+  spore: [108, 224, 179, 26, 25, 68, 0.1],
+  glass: [247, 182, 141, 38, 23, 77, -0.06],
+  cinder: [255, 127, 56, 67, 18, 34, 0.05],
+  march: [97, 176, 142, 12, 37, 49, -0.12],
+  isle: [156, 223, 234, 19, 52, 87, 0],
+  ashfall: [244, 116, 61, 52, 22, 40, 0.06],
+  cairn: [160, 182, 208, 19, 40, 83, -0.09],
+  glade: [198, 223, 113, 22, 43, 64, 0.14],
+  claw: [253, 157, 83, 38, 24, 73, 0.2],
+};
+const palettes = regions.map((r) => LIGHT[r.id]);
 const visible = (p, size) => p.x > cam.x - size && p.y > cam.y - size && p.x < cam.x + W + size && p.y < cam.y + H + size + 225;
 // Whether any of a stronghold is near the view. Its buildings stand within its outline.
 const near = ({ x, y, side }) => {
@@ -132,7 +133,7 @@ function mask(kind) {
 }
 function canopyShadow(tree, y) {
   const { seed, variant } = canopyInfo(tree);
-  const id = canopyModel(tree,tree.crown??variant);
+  const id = canopyModel(tree, tree.crown ?? variant);
   const image = sprite(
     'tree' + id + '_' + (Math.floor(seed * 31) % 5),
     (c) => {

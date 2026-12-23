@@ -1,16 +1,18 @@
 // The three bell caves and the last furnace. Warnings use exactly the simulation origins, arcs and delays.
 import { throatMark, vorrakai } from '../render/throats.js';
 import { descent } from '../render/kiln.js';
-import { meteor } from '../render/ashfall.js';
-import { beam, front } from '../render/spellfront.js';
-import { cam, ctx as g, W, H } from '../render/canvas.js';
+import { coal, meteor } from '../render/ashfall.js';
+import { acrossFloor, beam, front } from '../render/spellfront.js';
+import { ctx as g, inView } from '../render/canvas.js';
 import { state, player } from '../core/state.js';
-import { aerie as w, denAt, rune, shelter } from '../world/aerie.js';
+import { COLLAPSE, QUENCH, TIDE, TOPPLE, aerie as w, denAt, rune, shelter } from '../world/bellCaves.js';
 import { drawParty, drawCombat } from '../render/actors.js';
+import { openView } from '../render/effects.js';
 import { glow, plaque } from '../render/landscape.js';
 import { projectLandscape } from '../render/hills.js';
 import { cavePlate, bellGate } from '../render/bellCaves.js';
 import { vaelrath } from '../render/furnace.js';
+import { withKeys } from '../ui/bindings.js';
 export { drawDens } from '../render/bellCaves.js';
 const { sin, cos, PI, hypot, min, max, abs } = Math,
   tau = PI * 2;
@@ -18,7 +20,6 @@ const mint = '#60ffcd',
   crimson = '#ff5a46',
   ivory = '#fff4bb',
   fire = '#ff8b26';
-const visible = (x, y, r = 100) => x + r > cam.x && x - r < cam.x + W && y + r > cam.y && y - r < cam.y + H;
 function circle(x, y, r, w, c, f = null) {
   g.beginPath();
   g.arc(x, y, r, 0, tau);
@@ -74,8 +75,9 @@ function flames(from, width, age) {
     glow(cos(a) * far, sin(a) * far, 12 + 28 * k, i % 2 ? fire : crimson, 0.8);
   }
 }
+const stoneOf = (d) => ['thorn', 'winter', 'kiln'][d.index];
 function attack(h, d, edge) {
-  if (h.head != null) return throatMark(h, edge);
+  if (h.head != null) return throatMark(h, d, edge);
   const age = h.age - h.wait,
     f = min(1, h.age / h.wait),
     burst = age >= 0,
@@ -94,12 +96,16 @@ function attack(h, d, edge) {
     return;
   }
   if (h.type === 'wave') {
-    const v = r + max(0, age) * 360;
+    const v = r + max(0, age) * TIDE.speed;
+    if (v - TIDE.half > d.r + hypot(h.x - d.x, h.y - d.y)) {
+      g.restore(); // it has left the floor
+      return;
+    }
     for (let i = 0; i < 2; i++) {
       const u = a + i * PI;
       if (!edge) {
         for (const s of [-1, 1]) ray(u + s * tip, r, 1100, mint + '85', 2);
-        front(d.index === 0 ? 'thorn' : d.index === 1 ? 'winter' : 'kiln', v, u + tip, u + PI - tip, 23, burst, f, u);
+        front(stoneOf(d), v, u + tip, u + PI - tip, TIDE.half, burst, f, u);
         if (!burst) {
           g.beginPath();
           g.moveTo(0, 0);
@@ -134,11 +140,11 @@ function attack(h, d, edge) {
     const count = h.type === 'wheel' ? 3 : 2;
     g.rotate(a);
     for (let i = 0; i < count; i++) {
-      if (!edge) {
-        beam(d.index === 0 ? 'thorn' : d.index === 1 ? 'winter' : 'kiln', -1100, 2200, r, f, burst);
-      } else {
+      const [start, length] = acrossFloor(h.x, h.y, a + (i * PI) / count, r, d);
+      if (!edge) beam(stoneOf(d), start, length, r, f, burst);
+      else {
         g.fillStyle = burst ? ivory : fire;
-        for (const s of [-1, 1]) g.fillRect(-1100, s * r - 1.1, 2200, 2.2);
+        for (const s of [-1, 1]) g.fillRect(start, s * r - 1.1, length, 2.2);
       }
       g.rotate(PI / count);
     }
@@ -187,6 +193,8 @@ function marks(d, edge = false) {
   g.clip();
   for (const h of w.marks) attack(h, d, edge);
   g.restore();
+  // Coals fall from above: the rim of the floor does not cut them off.
+  if (edge) for (const h of w.marks) if (h.type === 'meteor' && h.age < h.wait) coal(h);
 }
 function bell(d, j) {
   const p = rune(d, j),
@@ -232,8 +240,7 @@ export function drawAerie() {
     return;
   }
   const t = state.time;
-  g.save();
-  g.translate(-cam.x, -cam.y);
+  openView(g);
   cavePlate(d);
   if (d.index === 2) {
     g.save();
@@ -248,11 +255,11 @@ export function drawAerie() {
   g.translate(0, -28);
   if (w.mode !== 'fall' && w.mode !== 'dead') {
     bellGate(d.start.x, d.start.y, d.colour, t);
-    plaque('EXIT · E', d.start.x, d.start.y + 33, ivory);
+    plaque(withKeys('EXIT · E'), d.start.x, d.start.y + 33, ivory);
   }
   if (w.mode === 'clear') {
     bellGate(d.x, d.y, mint, t);
-    plaque('RETURN · E', d.x, d.y + 39, mint);
+    plaque(withKeys('RETURN · E'), d.x, d.y + 39, mint);
   } else if (d.index === 2) {
     if (w.mode === 'ready' && w.below) {
       vorrakai({ x: d.x, y: d.y - 28, anim: 1 }, 0, true);
@@ -262,14 +269,14 @@ export function drawAerie() {
       plaque('VAELRATH · THE LAST FURNACE', d.x, d.y + 66, d.colour);
       plaque('APPROACH TO CHALLENGE', d.x, d.y + 89, ivory);
     }
-    if (w.mode === 'quench') vorrakai({ x: w.deathX, y: w.deathY, anim: 1 }, 1 - w.clock / 1.7);
+    if (w.mode === 'quench') vorrakai({ x: w.deathX, y: w.deathY, anim: 1 }, 1 - w.clock / QUENCH);
     if (w.mode === 'hunt' || w.mode === 'hydra') {
       circle(d.x, d.y, d.r - 4, 4, crimson);
       for (let i = 0; i < 15; i++)
         glow(d.x - 73 + i * 10, d.y + d.r - 18 * sin((PI * i) / 14), 24, fire, 0.39 + 0.26 * sin(t * 4 + i));
     }
     if (w.mode === 'dead') {
-      const k = min(1, (5.15 - w.clock) / 2.15);
+      const k = min(1, (COLLAPSE - w.clock) / TOPPLE);
       vaelrath({ x: w.deathX, y: w.deathY, face: w.deathFace }, k);
       for (let j = 0; j < 84; j++) {
         const u = j * 17.74,
@@ -279,7 +286,7 @@ export function drawAerie() {
     }
   } else for (let j = 0; j < 3; j++) bell(d, j);
   g.restore();
-  drawCombat(visible);
+  drawCombat(inView);
   g.save();
   g.translate(0, -28);
   marks(d, true);

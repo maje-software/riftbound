@@ -1,6 +1,7 @@
 // Behind the floor, cold springs drain into a buried city. Every layer travels at its own depth.
 import { sides } from './palaceCraft.js';
-import { dark, high, place, dice } from './archiveCraft.js';
+import { dark, high, place } from './archiveCraft.js';
+import { seeded } from '../core/math.js';
 
 const { cos, sin } = Math;
 const water = '#6af3ec',
@@ -33,7 +34,7 @@ function city(b, x, y, w, h, r, shade) {
 
 // The wall drops away into darkness. Distant ledges and windows give the cave its scale.
 export function farVault(b) {
-  const r = dice(1523);
+  const r = seeded(1523);
   b.band(-1130, -1360, 2260, 2720, '#15142b', '#31355b', '#19475e', '#332c55', '#13243d', '#0a1023');
   b.light(-235, 118, 996, '#2a899cb7', 1.14);
   b.light(475, -223, 540, '#825cc889');
@@ -171,7 +172,7 @@ function rock(b, x, y, w, h, r) {
 
 // A tessellated rim extends past the walls into the hillside. Irregular stone leaves gaps on the sides.
 export function burialCliff(b) {
-  const r = dice(1693);
+  const r = seeded(1693);
   for (const s of sides) {
     b.g.save();
     b.g.scale(s, 1);

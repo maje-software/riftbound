@@ -2,8 +2,8 @@
 import { state } from '../core/state.js';
 import { burrows } from '../world/burrows.js';
 import { drawBank } from '../render/hares.js';
-import { ctx as g } from '../render/canvas.js';
-import { view, art, at, circle, fade, line, shine, sat } from '../render/battlePaint.js';
+import { ctx as g, inView } from '../render/canvas.js';
+import { art, at, circle, fade, line, shine, sat } from '../render/battlePaint.js';
 
 const { sin, cos } = Math;
 const ink = '#141427',
@@ -11,7 +11,7 @@ const ink = '#141427',
 const tones = { widow: '#72ead8', hart: '#98c8ff', strix: '#ff8c7e' };
 
 export function drawBurrows() {
-  for (const h of burrows) if (view(h.x, h.y - h.z, 66)) drawBank(h);
+  for (const h of burrows) if (inView(h.x, h.y - h.z, 66)) drawBank(h);
 }
 
 function lantern(x, y, t, charge) {

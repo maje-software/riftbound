@@ -8,7 +8,7 @@ import { warren } from '../encounters/warren.js';
 import { halls as warrenHalls, burrowStairs, warrenGate } from '../world/warren.js';
 import { bells, stairs } from '../world/belfry.js';
 import { ferries } from '../world/homelands.js';
-import { atSea, districtAt, districts, edges, peaks, belfryGate, onPeak } from '../world/relief.js';
+import { atSea, districtAt, districts, peaks, belfryGate, onPeak } from '../world/relief.js';
 import { spawnHazard } from '../combat/hazards.js';
 import { shapes } from '../combat/shapes.js';
 import { queueAction } from '../core/actions.js';
@@ -113,7 +113,8 @@ function simSnapshot() {
     seen.add(v);
     if (Array.isArray(v)) return v.map(ser);
     const o = {};
-    for (const k of Object.keys(v)) {
+    // In alphabetical order: when a clean-up only creates the fields in another order, the replays stay the same.
+    for (const k of Object.keys(v).sort()) {
       if (SNAPSHOT_SKIP.has(k) || typeof v[k] === 'function') continue;
       const s = ser(v[k]);
       if (s !== undefined) o[k] = s;
@@ -141,7 +142,6 @@ function simSnapshot() {
     frontierEncounter,
     time: state.time,
     dead: state.dead,
-    won: state.won,
     started: state.started,
     deathAge: state.deathAge,
     deathSequence: state.deathSequence,
@@ -180,28 +180,6 @@ const dbgS = () => dbgSlot || localSlot;
 
 // Runs once at startup, called by main.js.
 export function setupTestHook() {
-  // Register the shared game objects in `state`, so the complete simulation state is reachable from one object.
-  // (Code still uses the direct names; these are the same objects, always mutated in place, never reassigned.)
-  Object.assign(state, {
-    player,
-    skills,
-    gear,
-    bag,
-    lootState,
-    enemies,
-    cows,
-    projectiles,
-    enemyShots,
-    pickups,
-    frostNovaFx,
-    stormZones,
-    minions,
-    ritual,
-    blood,
-    arena,
-    voidEncounter,
-    chests,
-  });
   window.__riftboundDebug = {
     ...(import.meta.env.DEV
       ? {
@@ -414,16 +392,11 @@ export function setupTestHook() {
         get dead() {
           return state.dead;
         },
-        get won() {
-          return state.won;
-        },
         get time() {
           return state.time;
         },
       };
     },
-    // Sets the clock (for pictures at night: the day is eight minutes, midnight at 302 s).
-    setTime: (t) => (state.time = t),
     // The campaign's hour of the day, 0 to 24 (world/day.js): 23 for pictures at night.
     setHour,
     hour,
@@ -488,7 +461,6 @@ export function setupTestHook() {
       const d = districts.find((o) => o.id === id);
       return d && { x: d.camp?.[0] ?? d.x, y: d.camp?.[1] ?? d.y };
     },
-    coastDepth: (edge, at) => edges[edge]?.[Math.round(at / 55)],
     talentGives: (key) => talentGives(key),
     snapshot: simSnapshot,
   };

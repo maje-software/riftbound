@@ -1,9 +1,9 @@
 // The plate under the mouse: name and health of whatever creature you point at (every enemy, boss, cow and beast alike).
-import { pickedSite, fuse, damp } from '../world/breakables.js';
+import { TORCH_REACH, pickedSite, fuse, damp } from '../world/breakables.js';
 import { prettyKey } from '../ui/bindings.js';
 import { heightOf, canReach, spaceDistance } from '../combat/altitude.js';
 import { player, state } from '../core/state.js';
-import { clamp } from '../core/math.js';
+import { clamp, count } from '../core/math.js';
 import { isHeavy } from '../player/strike.js';
 import { frameEnemies } from './frameEnemies.js';
 import { cows } from '../world/map.js';
@@ -48,13 +48,13 @@ function anchor(w, h) {
   ];
 }
 function drawPlate(e) {
-  const boss = isHeavy(e),
+  const boss = !e.rare && e.kind !== 'elite' && isHeavy(e),
     friend = e.friend || cows.includes(e),
     name = e.practice ? 'Practice knight' : cows.includes(e) ? e.name || 'Cow' : creatureName(e),
-    tag = boss ? 'Boss' : e.rare ? 'Rare' : e.elite ? 'Elite' : '',
+    tag = e.rare ? 'Rare' : e.kind === 'elite' ? 'Elite' : boss ? 'Boss' : '',
     hp = Math.max(0, Math.ceil(e.hp)),
     max = Math.max(1, Math.round(e.max || e.hp)),
-    text = e.practice ? Math.round(e.received) + ' damage dealt' : hp.toLocaleString('en') + ' / ' + max.toLocaleString('en');
+    text = e.practice ? Math.round(e.received) + ' damage dealt' : count(hp) + ' / ' + count(max);
   ctx.save();
   ctx.font = '700 13px Barlow, sans-serif';
   const dz = (heightOf(e) - heightOf(player)) / 10;
@@ -114,7 +114,7 @@ function drawSiteLabel() {
   else if (!canReach(player, o)) verb = 'Behind cover';
   else if (o.powder) verb = 'Strike to blast and stun nearby foes';
   else if (o.kind === 'urn') verb = 'Attack to smash';
-  else if (spaceDistance(o, player) <= 185) verb = 'Attack  ·  ' + prettyKey('i') + ' ignite';
+  else if (spaceDistance(o, player) <= TORCH_REACH) verb = 'Attack  ·  ' + prettyKey('i') + ' ignite';
   else verb = 'Attack  ·  Move closer to ignite';
   ctx.save();
   ctx.font = 'bold 12px Barlow, sans-serif';

@@ -8,7 +8,7 @@ import { FRONT_ROAD, SIDE_ROADS, frontClear } from './front.js';
 import { bridgeEnds, bridges, inWater, smoothLine } from './rivers.js';
 
 export const CITY = { name: 'HEARTHMERE', ...HEARTHMERE, r: 1420 };
-const { x: CX, y: CY, r: CR } = CITY;
+const { x: CX, y: CY } = CITY;
 // Inside the walls: enemies lose interest, and wounds heal.
 export function inCity(x, y, pad = 0) {
   return insideWard('home', x - CX, y - CY, 30 + pad);
@@ -33,69 +33,93 @@ export const buildings = [
   [446, 190, 120, 112, 'house', 1],
   [165, 140, 100, 66, 'stall', 0],
   [300, 140, 100, 66, 'stall', 1],
+  // The outer ring, between the old houses and the wall: Hearthmere's grander buildings (render/townhouses.js).
+  [520, 386, 160, 130, 'granary', 1],
+  [247, 592, 130, 170, 'townhouse', 3],
+  [-247, 592, 230, 170, 'manor', 0],
+  [-575, 212, 100, 175, 'towerhouse', 3],
+  [-494, -199, 130, 170, 'townhouse', 0],
+  [-199, -494, 130, 170, 'townhouse', 3],
+  [203, -503, 160, 130, 'granary', 0],
 ].map(place);
-// The outer ring, between the old houses and the wall: Hearthmere's grander buildings (render/townhouses.js). A place is
-// left empty where it would touch a person, a street through a gate, or a building already there.
-const GRAND_SIZES = {
-  townhouse: [130, 170],
-  towerhouse: [100, 175],
-  chapel: [190, 190],
-  granary: [160, 130],
-  manor: [230, 170],
-  windmill: [110, 190],
-};
-// prettier-ignore
-const RING = ['townhouse', 'granary', 'towerhouse', 'townhouse', 'manor', 'townhouse', 'chapel', 'towerhouse', 'townhouse', 'towerhouse', 'windmill', 'townhouse', 'granary', 'townhouse', 'towerhouse', 'manor'];
-RING.forEach((kind, i) => {
-  const quarter = Math.floor(i / 4),
-    a = ((quarter * 90 + [22, 38, 53, 68][i % 4]) * Math.PI) / 180,
-    north = Math.sin(a) < 0,
-    [w, h] = GRAND_SIZES[kind],
-    r = north ? 575 - h * 0.25 : 660 - (Math.abs(Math.cos(a)) > 0.9 ? 40 : 0),
-    x = CX + Math.cos(a) * r,
-    y = CY + Math.sin(a) * r + (north ? 0 : -20);
-  const clashes =
-    buildings.some((b) => Math.abs(b.x - x) < (b.w + w) / 2 + 14 && b.y - b.h < y + 14 && y - h < b.y + 14) ||
-    WANDERERS.some((p) => Math.hypot(p.x - x, p.y - y + h / 3) < Math.max(w, h) / 2 + 60) ||
-    Math.abs(x - CX) < w / 2 + 70 ||
-    Math.abs(y - CY) < 70 ||
-    (y - h < CY && y + 30 > CY);
-  if (!clashes) buildings.push({ x, y, w, h, kind, roof: i % 4 });
-});
 export const fountain = { x: CX, y: CY, r: 50 };
 
 export const WALL_HEIGHT = 44;
-export const { gates, walls: cityWalls, towers: gateTowers } = curtain('home', CX, CY);
+export const { gates, walls: cityWalls, towers: cityTowers } = curtain('home', CX, CY);
+const [eastGate, southGate, westGate, northGate] = gates;
 buildings.push(...wardPlots('home', CX, CY));
 // What you bump into. The walls and towers are as deep as they are drawn high.
 export const citySolids = [
   ...buildings.map((b) => ({ x: b.x - b.w / 2, y: b.y - b.h + 8, w: b.w, h: b.h - 4 })),
   ...cityWalls.flatMap((w) => [0, WALL_HEIGHT / 2, WALL_HEIGHT - 8].map((up) => ({ ...w, y: w.y - up, y2: w.y2 - up }))),
-  ...gateTowers.map((t) => ({ x: t.x - 30, y: t.y - 74, w: 60, h: 88 })),
+  ...cityTowers.map((t) => ({ x: t.x - 30, y: t.y - 74, w: 60, h: 88 })),
   fountain,
 ];
 
 export const cityTrader = { x: CX + 165, y: CY + 194, name: 'MARLO' };
 export const cityWaypoint = { x: CX - 64, y: CY + 122 };
-const person = ([x, y, name, role, line, color, guard]) => ({ x: CX + x, y: CY + y, name, role, line, color, guard });
+const person = ([x, y, name, role, voice, line, color, guard]) => ({
+  x: CX + x,
+  y: CY + y,
+  name,
+  role,
+  voice,
+  line,
+  color,
+  guard,
+});
+const by = (gate, x, y) => [gate.x - CX + x, gate.y - CY + y]; // a guard's post beside a gate
 export const citizens = [
-  [-62, -1100 - 28, 'Guard Linn', 'Gate Guard', 'Nothing with claws gets past these gates. Rest easy.', '#3c5f86', true],
-  [CR + 55, 62, 'Guard Yrsa', 'Gate Guard', 'The east road leads over the bridge to the Verdant Covenant.', '#3c5f86', true],
-  [62, 1550 + 40, 'Guard Tobin', 'Gate Guard', 'South lies the Cinder Sea. The river itself burns down there.', '#3c5f86', true],
-  [-1360 - 55, 62, 'Guard Maren', 'Gate Guard', 'Only cows out west. Good cows, though.', '#3c5f86', true],
-  [95, -75, 'Mayor Odalys', 'Mayor', 'Welcome to Hearthmere! Stay within our walls and your wounds will mend.', '#8a3f55'],
-  [-96, 92, 'Fenna', 'Baker', 'Fresh bread at dawn, gossip all day long.', '#b98a4a'],
-  [300, 176, 'Jorun', 'Fishmonger', 'Never swim in the rivers, friend. The bridges are there for a reason.', '#4c8577'],
-  [240, 398, 'Innkeeper Brannoc', 'Innkeeper', 'The Lantern and Ladle never closes. Pull up a chair!', '#7d5436'],
+  [
+    ...by(northGate, -62, -28),
+    'Guard Linn',
+    'Gate Guard',
+    'woman-high',
+    'Nothing with claws gets past these gates. Rest easy.',
+    '#3c5f86',
+    true,
+  ],
+  [
+    ...by(eastGate, 55, 62),
+    'Guard Yrsa',
+    'Gate Guard',
+    'woman',
+    'The east road leads over the bridge to the Verdant Covenant.',
+    '#3c5f86',
+    true,
+  ],
+  [
+    ...by(southGate, 62, 40),
+    'Guard Tobin',
+    'Gate Guard',
+    'man',
+    'South lies the Cinder Sea. The river itself burns down there.',
+    '#3c5f86',
+    true,
+  ],
+  [...by(westGate, -55, 62), 'Guard Maren', 'Gate Guard', 'woman-low', 'Only cows out west. Good cows, though.', '#3c5f86', true],
+  [
+    95,
+    -75,
+    'Mayor Odalys',
+    'Mayor',
+    'woman-low',
+    'Welcome to Hearthmere! Stay within our walls and your wounds will mend.',
+    '#8a3f55',
+  ],
+  [-96, 92, 'Fenna', 'Baker', 'woman', 'Fresh bread at dawn, gossip all day long.', '#b98a4a'],
+  [300, 176, 'Jorun', 'Fishmonger', 'man', 'Never swim in the rivers, friend. The bridges are there for a reason.', '#4c8577'],
+  [240, 398, 'Innkeeper Brannoc', 'Innkeeper', 'man-low', 'The Lantern and Ladle never closes. Pull up a chair!', '#7d5436'],
   [
     -84,
     300,
     'Old Pim',
     'Storyteller',
+    'man-old',
     'A mother bear in iron plate, up in the snow... I saw her once. Once was enough.',
     '#6a5a86',
   ],
-  [-30, -240, 'Little Wren', 'Child', 'Bet I can run to the bridge and back before you can say Amathis!', '#c96f5a'],
+  [-30, -240, 'Little Wren', 'Child', 'child', 'Bet I can run to the bridge and back before you can say Amathis!', '#c96f5a'],
 ].map(person);
 
 // Roads: lines through points; a number is a bridge to walk over (index in `bridges`).
@@ -104,22 +128,22 @@ export const roads = [
   // Start clearing, over the Hearthwater to the north gate, the square and the south gate, down to the Cinder Sea.
   [
     ...at([1770, 2030], [1660, 2500], [1500, 3050], [1260, 3600], [1040, 3950], 5),
-    [CX, CY - 1100],
+    [northGate.x, northGate.y],
     [CX, CY - 242],
     [CX - 74, CY - 62],
     [CX - 84, CY + 48],
     [CX, CY + 234],
-    [CX, CY + 1550],
+    [southGate.x, southGate.y],
     ...at([1120, 6250], [1700, 6900], [2600, 7350], [3720, 7640]),
   ],
   // West gate, the square, the east gate, the Ashen Keep, the dungeon entrance and the Shadow Wastes.
   [
-    [CX - 1480, CY],
+    [westGate.x - 120, westGate.y],
     [CX - 222, CY],
     [CX - 48, CY + 92],
     [CX + 58, CY + 87],
     [CX + 242, CY],
-    [CX + CR, CY],
+    [eastGate.x, eastGate.y],
     ...at([2000, 5010], [2330, 4800], 6, [2800, 4080], [3600, 3850]),
     [far(4440) + 5, far(3095) + 585],
     ...at([4780, 4100], [4880, 4700], [5200, 5010], [5650, 5010], 2, [6850, 4600], [7130, 3700], [7420, 3430]),
@@ -238,7 +262,13 @@ export const roads = [
 export const frontRoad = roads[roads.length - 1 - SIDE_ROADS.length];
 // Append the turnoffs after resolving the campaign road. They share paving, footfalls and the road index.
 for (const { x, y, spur } of provinces) {
-  roads.push({ w: 26, points: smoothLine([[spur.x, spur.y], [x, y]]) });
+  roads.push({
+    w: 26,
+    points: smoothLine([
+      [spur.x, spur.y],
+      [x, y],
+    ]),
+  });
 }
 // Lanterns along the roads near the city, on alternating sides.
 export const roadLanterns = roads

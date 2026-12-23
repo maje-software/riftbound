@@ -1,6 +1,6 @@
 // Validate campaigns before touching live state, keep one rollback slot and guard against stale autosaves.
-import { fitRanger } from '../items/loadout.js';
-import { campaignKey, NET, NET_PARAMS } from '../core/session.js';
+// What older records need to be brought up to date is in migrateHero(), save/hero.js.
+import { campaignKey, NET } from '../core/session.js';
 
 const backupKey = campaignKey + '.previous';
 const record = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
@@ -14,14 +14,7 @@ const item = (o) =>
   (o.qty == null || nonnegative(o.qty));
 const list = (l, test) => Array.isArray(l) && l.every(test);
 const ids = (l) => list(l, (v) => typeof v === 'string' || Number.isSafeInteger(v));
-const skill = (s) =>
-  record(s) &&
-  nonnegative(s.level) &&
-  nonnegative(s.xp) &&
-  nonnegative(s.next) &&
-  nonnegative(s.cd) &&
-  nonnegative(s.cost) &&
-  (s.talents == null || list(s.talents, nonnegative));
+const skill = (s) => record(s) && nonnegative(s.cd) && nonnegative(s.cost) && (s.talents == null || list(s.talents, nonnegative));
 function fields(o, depth = 0) {
   if (depth > 24) return false;
   if (typeof o === 'string') return !/<[a-z!/]/i.test(o);
@@ -31,6 +24,8 @@ function fields(o, depth = 0) {
     if (['__proto__', 'prototype', 'constructor'].includes(k) || k.includes('<') || !fields(o[k], depth + 1)) return false;
   return true;
 }
+// The record in this text, or null if it is damaged. Solo saves and the records kept by hosts all pass here before anything
+// reads them.
 export function decodeCampaign(raw) {
   if (!raw) return null;
   let d;
@@ -77,32 +72,11 @@ export function decodeCampaign(raw) {
         Object.values(p.story.on).some((s) => !record(s) || !Number.isSafeInteger(s.step) || s.step < 0)))
   )
     return null;
-  // Solo saves and records kept by hosts pass here before the roster, map and HUD read them.
-  // Previously Warriors had +5 class attack baked into shotDamage. Keep all weapon, race and level bonuses.
-  if (a.classId === 'warrior' && d.warriorBase == null) {
-    a.shotDamage = Math.max(1, a.shotDamage - 5);
-    d.warriorBase = 2;
-  }
-  // Max health and attack include the old racial bonuses. Swap just those once, without rerolling the hero.
-  if (a.raceId === 'vulpin') {
-    a.raceId = 'human';
-    a.max += 5;
-    a.shotDamage = Math.max(1, a.shotDamage - 1);
-    p.homeDistrict = 'claw';
-  }
-  // Early campaigns treated capes as chest pieces. Move the actual item, including its
-  // gem and enchantment. Saved health and attack already include the equipped bonuses.
-  const oldCape = (it) => ['Copperleaf Cloak', 'Mantle of the Unburnt', 'Amathis’s Crimson Mantle'].includes(it?.name);
-  if (!Object.hasOwn(d.gear, 'cloak') && oldCape(d.gear.chest)) {
-    d.gear.cloak = { ...d.gear.chest, equipSlot: 'cloak' };
-    d.gear.chest = null;
-  }
-  for (const it of d.bag) if (oldCape(it) && it.equipSlot === 'chest') it.equipSlot = 'cloak';
-  fitRanger(a, d.gear, d.bag);
   return d;
 }
 
 let expected,
+  resumed = false, // the game that is being played came out of this slot: its first save replaces it without a backup
   firstWrite = true,
   changing = false;
 export let saveProblem = '';
@@ -112,6 +86,13 @@ export function observeSlot() {
   } catch {
     saveProblem = 'Browser storage unavailable. Export a copy in Options.';
   }
+}
+// The campaign to go on with. What it was read from is also what the next save expects to find.
+export function resumeSlot() {
+  observeSlot();
+  const d = readSlot();
+  resumed = !!d;
+  return d;
 }
 export function readSlot(previous = false) {
   try {
@@ -138,7 +119,7 @@ export function writeSlot(raw, replace = false) {
       saveProblem = 'Could not verify this campaign. The previous save is intact.';
       return false;
     }
-    if (old && (replace || (firstWrite && !NET_PARAMS.has('resume')))) {
+    if (old && (replace || (firstWrite && !resumed))) {
       // Never let a bad file evict the last good recovery copy.
       if (decodeCampaign(old)) {
         previous = localStorage.getItem(backupKey);

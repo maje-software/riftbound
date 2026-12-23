@@ -2,12 +2,13 @@
 import { closeEnough } from '../combat/altitude.js';
 import { burst } from '../core/events.js';
 import { player, slots, state } from '../core/state.js';
+import { RATES } from './buffs.js';
 
 // Near enough, and with a clear line between them, for a heal to pass from one to the other.
 export const linked = (from, to, radius = 610) => from === to || closeEnough(from, to, radius, 'heal');
 // Does a hemomancer's Vital Surge reach this player?
 export function eclipseActive(recipient = player) {
-  return slots.some((s) => !s.sim.dead && s.crimson?.eclipse > state.time && linked(s.avatar, recipient, 430));
+  return slots.some((s) => !s.sim.dead && s.crimson?.eclipse > state.time && linked(s.avatar, recipient, RATES.eclipseReach));
 }
 // A shell takes the damage first. Returns what is left of it.
 export function applyShell(p, damage) {
@@ -19,15 +20,23 @@ export function applyShell(p, damage) {
   }
   return damage;
 }
-// Equipment, draughts and regeneration also benefit from Vital Surge and a live Bond.
-export function receiveHealing(value) {
-  const actual = Math.min(Math.max(0, player.max - player.hp), value * (eclipseActive() ? 1.45 : 1));
-  player.hp += actual;
-  if (!(actual > 0)) return;
+// How much more a heal does to somebody within reach of a Vital Surge.
+export const surge = (p) => (eclipseActive(p) ? RATES.eclipseHeals : 1);
+// Hemorrhagic Bonds pass a share of every heal on: each(other, share, bond's owner) for everybody bound to p.
+export function eachBond(p, each) {
   for (const s of slots) {
-    if (s.sim.dead || !(s.crimson?.bond?.end > state.time)) continue;
-    const link = s.crimson.bond;
-    const other = link.p === player ? link.q : link.q === player ? link.p : null;
-    if (other && other.hp > 0 && linked(player, other)) other.hp = Math.min(other.max, other.hp + actual * link.share);
+    const link = s.crimson?.bond;
+    if (s.sim.dead || !(link?.end > state.time)) continue;
+    const other = link.p === p ? link.q : link.q === p ? link.p : null;
+    if (other && other.hp > 0 && linked(p, other)) each(other, link.share, s);
   }
+}
+// Every heal of the current player goes through here, so all of them profit from a Vital Surge and a live Bond. Returns what
+// was really restored: nothing for somebody who is down.
+export function receiveHealing(value) {
+  const actual = Math.min(Math.max(0, player.max - player.hp), value * surge(player));
+  if (!(actual > 0) || player.hp <= 0) return 0;
+  player.hp += actual;
+  eachBond(player, (other, share) => (other.hp = Math.min(other.max, other.hp + actual * share)));
+  return actual;
 }

@@ -1,6 +1,6 @@
 // Returning guests choose a saved hero before customisation. The host only receives the chosen ID and cosmetics.
 import { NET } from '../core/session.js';
-import { CLASS_DEFS, RACE_DEFS } from '../player/origins.js';
+import { CLASS_DEFS, RACE_DEFS } from '../player/classes.js';
 
 export function offerVisitors(heroes) {
   document.getElementById('visitorRoster')?.remove();

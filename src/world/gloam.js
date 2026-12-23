@@ -3,6 +3,10 @@ export const passes = [
   { name: 'Rookfall Pass', x: 23620, y: 16100, a: -0.43 },
   { name: 'Lumenfall Cut', x: 33150, y: 16760, a: -1.36 },
 ];
+// The Nightgate in the basin's northern lip: its middle, half the width of its wall and half its opening (world/umbrage.js).
+export const arch = { x: 28800, y: 23120 },
+  ARCH_WALL = 225,
+  ARCH_OPENING = 132;
 export const basin = { x: 28800, y: 27000 },
   rx = 4260,
   ry = 3880;
@@ -193,8 +197,8 @@ const stations = [
     [30400, 33860],
     [26400, 32860],
     [22900, 27480],
-    [28800, 21800],
-    [28800, 24230],
+    [arch.x, arch.y - 1320],
+    [arch.x, arch.y + 1110],
     [28800, 27200],
     [29560, 29500],
     [31220, 26200],
@@ -208,8 +212,8 @@ function visible(a, b, locked) {
     const x = a.x + ((b.x - a.x) * j) / count,
       y = a.y + ((b.y - a.y) * j) / count;
     if (onSpine(x, y, 24)) return false;
-    const dx = Math.abs(x - 28800);
-    if (dx < 270 && Math.abs(y - 23120) < 168 && (locked || dx > 103)) return false;
+    const dx = Math.abs(x - arch.x);
+    if (dx < ARCH_WALL + 45 && Math.abs(y - arch.y) < 168 && (locked || dx > ARCH_OPENING - 29)) return false;
   }
   return true;
 }
@@ -235,7 +239,7 @@ export function spineRoute(from, goal, locked) {
   }
   let to = goal;
   // A sealed Nightgate is the useful destination if the objective is still locked behind it.
-  if (locked && inside(to) !== home) to = { x: 28800, y: home ? 23460 : 22760 };
+  if (locked && inside(to) !== home) to = { x: arch.x, y: arch.y + (home ? 340 : -360) };
   const path = [to];
   last = { locked, home, start: { ...from }, at: { ...from }, end: { ...goal }, path };
   if (visible(from, to, locked)) return path;

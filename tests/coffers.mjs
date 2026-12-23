@@ -1,8 +1,7 @@
 // Regional chest craftsmanship, stats, shared guard seals, exclusive loot, and the moving lid.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 
-const base = process.argv.find((s) => s.startsWith('http')) || 'http://localhost:5173/';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1280, height: 800 } });
 try {
   const p = await browser.newPage(),
@@ -15,7 +14,7 @@ try {
   const report = await p.evaluate(async () => {
     const { chestTier, chests, chestOpened, chestGuardCount, openChest, finishChests, chestName } =
       await import('/src/world/chests.js');
-    const { expansionHint } = await import('/src/player/interact.js');
+    const { interactHint } = await import('/src/player/interact.js');
     const { OVERWORLD_WIDTH, SKY, DEEP } = await import('/src/core/constants.js');
     const D = window.__riftboundDebug,
       P = D.peek();
@@ -54,11 +53,11 @@ try {
     check(chestGuardCount(cold) === 6, 'distant outpost lost its guard seal');
     D.teleport(locked.x + 14, locked.y);
     const name = chestName(locked).toUpperCase();
-    check(expansionHint().includes(name), 'missing coffer name in guard hint');
+    check(interactHint().includes(name), 'missing coffer name in guard hint');
     openChest(locked);
     check(!chestOpened(locked), 'bypassed live guard');
     for (const e of P.enemies) if (e.guardId === locked.legacyId) e.hp = 0;
-    check(expansionHint() === 'E · OPEN ' + name, 'unsealed chest hint');
+    check(interactHint() === 'E · OPEN ' + name, 'unsealed chest hint');
     const goldBefore = lootState.coins;
     openChest(locked);
     const received = lootState.coins;

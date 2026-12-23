@@ -4,24 +4,13 @@
 import { moonKnife } from './shadowArts.js';
 import { state } from '../core/state.js';
 import { shotHeight } from '../player/strike.js';
-import { CLASS_DEFS } from '../player/origins.js';
+import { CLASS_DEFS } from '../player/classes.js';
 import { project } from '../core/projection.js';
+import { poly } from './battlePaint.js';
 import { ctx } from './canvas.js';
 import { linear } from './gradients.js';
 import { glow } from './landscape.js';
 
-function poly(pts, fill, stroke, width = 1) {
-  ctx.beginPath();
-  for (const [x, y] of pts) ctx.lineTo(x, y);
-  ctx.closePath();
-  ctx.fillStyle = fill;
-  ctx.fill();
-  if (stroke) {
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = width;
-    ctx.stroke();
-  }
-}
 const dot = (x, y, r, c) => {
   ctx.fillStyle = c;
   ctx.beginPath();

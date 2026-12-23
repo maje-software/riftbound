@@ -1,39 +1,34 @@
-// Frame loop: fixed ticks, interpolation between ticks, background ticking, adaptive quality.
+// Frame loop: fixed ticks, interpolation between ticks, background ticking.
 import { supportHeight } from './projection.js';
 import { updateAudio } from '../audio/audio.js';
 import { followPlayer } from './camera.js';
 import { MAX_TICKS_PER_FRAME, TICK } from './constants.js';
+import { report } from './failures.js';
 import { NET, NET_PARAMS, manualMode } from './session.js';
-import { enemyShots, pickups, projectiles, slots, state } from './state.js';
+import { enemyShots, minions, pickups, projectiles, slots, state } from './state.js';
 import { update } from './update.js';
 import { driveBots } from '../debug/bots.js';
 import { debugOn } from '../debug/console.js';
 import { frameEnd, frameStart, lap, setFpsExtra } from '../debug/fps.js';
 import { netFrame } from '../net/replication.js';
 import { guestMotionAt } from '../net/sync.js';
-import { H, W, cam, renderQuality, resize, setRenderQuality } from '../render/canvas.js';
+import { H, W, blank, cam, renderQuality, resize, showsField } from '../render/canvas.js';
 import { updateEffects } from '../render/effects.js';
 import { updateZoom } from '../render/flight.js';
+import { measureQuality } from '../render/quality.js';
 import { draw } from '../render/scene.js';
 import { depthCount } from '../render/depth.js';
 import { flushEvents } from '../ui/applyEvents.js';
 import { dialogueFrame } from '../ui/dialogue.js';
-import { frontSettings, frontierFrame, frontTab } from '../ui/frontierPanel.js';
-import { renderHud, updateSkillHud } from '../ui/hud.js';
+import { frontierFrame, frontTab } from '../ui/frontierPanel.js';
+import { renderHud, toastFrame, updateSkillHud } from '../ui/hud.js';
 import { horizonFrame } from '../ui/armillary.js';
 import { mapFrame } from '../ui/mapFrame.js';
 import { cows, enemies } from '../world/map.js';
+import { frontSettings } from '../save/settings.js';
+import { autosave } from '../save/campaign.js';
 
 let last = 0,
-  qualityTime = 0,
-  qualitySum = 0,
-  qualityFrames = 0,
-  qualitySlow = 0, // slow measurements in a row
-  qualityCooldown = 8000, // the first seconds of play paint the sprites and the map: they say nothing about the machine
-  qualityCeiling = 1,
-  qualityFutile = false,
-  descent = null, // where a run of steps down began: { from, ceiling, ms }
-  qualityClimbed = Infinity, // ms since the picture last got finer
   lastSkillPaint = -100;
 let tickAcc = 0;
 const prevPos = new WeakMap();
@@ -45,7 +40,7 @@ function eachMoving(fn) {
     t = cam.y - MARGIN,
     b = cam.y + H + MARGIN;
   for (const s of slots) fn(s.avatar, true, s);
-  for (const list of [enemies, cows, projectiles, enemyShots, pickups])
+  for (const list of [enemies, cows, minions, projectiles, enemyShots, pickups])
     for (const o of list) if (o.x > l && o.x < r && o.y > t && o.y < b) fn(o, list !== projectiles && list !== enemyShots);
 }
 function remember(o) {
@@ -124,6 +119,7 @@ export function drawInterpolated(alpha) {
     drawFailed = true;
     draw();
     drawFailed = false;
+    showsField();
   } finally {
     for (let i = 0; i < guests.length; i += 2) Object.assign(guests[i], guests[i + 1]);
     for (let i = 0; i < poses.length; i += 4) {
@@ -162,6 +158,14 @@ export function loop(ts, background = false) {
     if (!background) requestAnimationFrame(loop);
   }
 }
+// Something broken in the game must not keep the others from their snapshots, nor the picture from being drawn.
+function attempt(what, run) {
+  try {
+    run();
+  } catch (error) {
+    report(what, error);
+  }
+}
 function frame(ts, background) {
   // Time never runs backwards here. Frames come from requestAnimationFrame, stamped when the frame was due, and online
   // also from the worker timer below (performance.now()): a late frame can carry an earlier time than the timer's last.
@@ -175,14 +179,15 @@ function frame(ts, background) {
   driveBots(dt);
   while (tickAcc >= TICK && ticks < MAX_TICKS_PER_FRAME) {
     rememberPositions();
-    update(TICK);
-    flushEvents();
+    attempt('the game step', () => update(TICK));
+    attempt('showing what happened', flushEvents);
     tickAcc -= TICK;
     ticks++;
   }
   if (ticks === MAX_TICKS_PER_FRAME) tickAcc = Math.min(tickAcc, TICK);
   lap('update');
   netFrame(dt);
+  autosave(dt);
   lap('net');
   if (background) return frameEnd(elapsed, ticks);
   updateEffects(dt);
@@ -190,6 +195,7 @@ function frame(ts, background) {
   horizonFrame(dt);
   lap('effects');
   renderHud();
+  toastFrame(dt);
   lap('hud');
   mapFrame();
   lap('minimap');
@@ -201,66 +207,16 @@ function frame(ts, background) {
   lap('hud');
   updateAudio();
   lap('audio');
-  // Behind the atlas the world is hardly visible: drawing it rarely keeps the map smooth.
-  if (
-    !debugOn.noworld &&
-    overlay.style.display === 'none' &&
-    (frontTab !== 'map' || frames++ % 10 === 0)
-  )
-    drawInterpolated(tickAcc / TICK);
+  // Behind the atlas the world is hardly visible: drawing it rarely keeps the map smooth. Nothing is drawn behind the title and
+  // the death screen; the pause menu shows the last picture, which has to be painted again when the canvas was emptied.
+  const open = overlay.style.display === 'none',
+    draws = open ? frontTab !== 'map' || frames++ % 10 === 0 : blank && overlay.classList.contains('paused');
+  if (draws && !debugOn.noworld) drawInterpolated(tickAcc / TICK);
   lap('draw.rest');
   frontierFrame(elapsed);
   lap('panels');
-  // Adjust only after sustained slow frames, not isolated spikes. CSS HUD remains full resolution.
-  // Resizing clears the canvas, so it is repainted at once (no black frame), and quality only climbs back after a long,
-  // clearly fast stretch: going up and down again and again is what made the screen flicker.
-  if (state.started && !state.talentsPaused && !state.dead && !state.won && !document.hidden) {
-    qualityTime += elapsed;
-    // One long frame (the sprites of a new region, the map's sheet) counts as a slow frame, not as a slow stretch: on its
-    // own it took the picture down a step, and with the rule on climbing back for good.
-    qualitySum += Math.min(elapsed, 100);
-    qualityFrames++;
-    qualityCooldown = Math.max(0, qualityCooldown - elapsed);
-    qualityClimbed += elapsed;
-    if (qualityTime >= 1600) {
-      const ms = qualitySum / qualityFrames,
-        slow = ms > 20.5,
-        fast = ms < 17.4,
-        auto = frontSettings.quality === 'auto' && qualityCooldown === 0;
-      let next = renderQuality;
-      qualitySlow = slow ? qualitySlow + 1 : 0;
-      if (fast) qualityFutile = false;
-      if (frontSettings.quality !== 'auto' || !slow) descent = null;
-      // Two slow measurements in a row: arriving somewhere new is slow for a second or two, while its sprites are painted.
-      if (auto && qualitySlow > 1 && renderQuality > 0.6 && !qualityFutile) {
-        descent ??= { from: renderQuality, ceiling: qualityCeiling, ms };
-        next = Math.max(0.6, Math.round(renderQuality * 10 - 1) / 10);
-      } else if (auto && slow && descent) {
-        // At the coarsest and not a fifth faster than at the start: pixels are not what is slow here (a crowd in Firefox,
-        // which draws every shape of every person by itself). Back to the picture it had, until frames are fast again.
-        if (ms > descent.ms * 0.8) {
-          next = descent.from;
-          qualityCeiling = descent.ceiling;
-          qualityFutile = true;
-        }
-        descent = null;
-      } else if (auto && fast && renderQuality < qualityCeiling)
-        next = Math.min(qualityCeiling, Math.round(renderQuality * 10 + 1) / 10);
-      if (next !== renderQuality) {
-        const up = next > renderQuality;
-        // Climbing back made it slow again: stay at the level that held. (Slow a minute or more later is another place.)
-        if (!up && qualityClimbed < 60000) qualityCeiling = next;
-        qualityClimbed = up && !qualityFutile ? 0 : Infinity;
-        setRenderQuality(next);
-        resize();
-        drawInterpolated(tickAcc / TICK);
-        qualityCooldown = up ? 30000 : 4000;
-      }
-      qualityTime = 0;
-      qualitySum = 0;
-      qualityFrames = 0;
-    }
-  }
+  const measured = open && frontTab !== 'map' && state.started && !state.talentsPaused && !state.dead && !document.hidden;
+  if (measured && measureQuality(elapsed, frontSettings.quality === 'auto')) drawInterpolated(tickAcc / TICK);
   frameEnd(elapsed, ticks);
 }
 

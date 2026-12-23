@@ -1,5 +1,5 @@
 // Inlaid cathedral stone, a burrow woven from glowing silk, and brass pressure plates over molten slag.
-import { ctx as g, cam, stillCanvas } from './canvas.js';
+import { ctx as g, stillCanvas, inView } from './canvas.js';
 import { line as l, shape as p, oval as o } from './horses.js';
 import { glow, plaque } from './landscape.js';
 import { hash2 as rand } from '../core/math.js';
@@ -7,8 +7,10 @@ import { state } from '../core/state.js';
 import { openTo, activated, rooms, wings, passages } from '../world/annexes.js';
 import { depthsBeyond } from './underhall.js';
 import { turnstones } from './turnstones.js';
-import { depths, inView, monument } from './deepHalls.js';
+import { depths, monument } from './deepHalls.js';
 import { keep } from './gradients.js';
+import { prettyKey } from '../ui/bindings.js';
+import { gather, still } from './battlePaint.js';
 const tau = Math.PI * 2,
   ink = '#151526',
   gold = '#ffce71',
@@ -346,33 +348,75 @@ function floor(key, h, stage) {
   if (h.i > stage) o(0, 0, h.r, h.r, '#09061bc3');
   g.restore();
 }
+// A bridge never changes: one path for each of its colours, in its own coordinates, along x from the middle of its first hall.
+const crossings = new WeakMap(); // link -> [[path, colour, width of the line or 0 for a fill], …]
+function bridgeOf(key, link) {
+  let layers = crossings.get(link);
+  if (layers) return layers;
+  const { a, b, len, r } = link,
+    [dark, base, trim, lit] = palette[key],
+    start = a.r * 0.6,
+    end = len - b.r * 0.41,
+    spacing = key === 'belfry' ? 44 : 28;
+  const [bed, planks, boards, edges, signs, beams, rivets, studs] = Array.from({ length: 8 }, () => new Path2D());
+  bed.rect(start, -r - 9, end - start, 2 * r + 18);
+  for (let u = start, j = 0; u < end; u += spacing, j++) {
+    (j % 2 ? planks : boards).rect(u, -r, spacing - 2, r * 2);
+    edges.rect(u, -r, 3, r * 2);
+    if (key === 'mine' && j % 2 === 0) {
+      signs.moveTo(u - 31, -18);
+      signs.lineTo(u, -1);
+      signs.lineTo(u - 31, 18);
+    }
+    if (key === 'belfry') {
+      signs.moveTo(u, -16);
+      signs.lineTo(u + 21, 0);
+      signs.lineTo(u, 16);
+      signs.lineTo(u - 21, 0);
+      signs.closePath();
+    }
+  }
+  for (const d of [-1, 1]) {
+    beams.moveTo(start, r * d);
+    beams.lineTo(end, r * d);
+    for (let u = start; u < end; u += spacing * 2)
+      for (const [path, size] of [
+        [rivets, 6],
+        [studs, 3.5],
+      ]) {
+        path.moveTo(u + size, d * (r - 12));
+        path.arc(u, d * (r - 12), size, 0, tau);
+      }
+  }
+  layers = [
+    [bed, ink, 0],
+    [planks, base, 0],
+    [boards, dark, 0],
+    [edges, '#ffffff21', 0],
+    key === 'belfry' ? [signs, '#7eafa149', 0] : [signs, '#f7ce6699', 7],
+    [beams, ink, 11],
+    [beams, trim, 4],
+    [rivets, ink, 0],
+    [studs, lit, 0],
+  ];
+  crossings.set(link, layers);
+  return layers;
+}
 function bridge(key, link, stage) {
   if (link.i > stage) return;
-  const { a, b, len, angle, r } = link;
+  const { a, b, len, angle } = link;
   if (!inView((a.x + b.x) / 2, (a.y + b.y) / 2, len / 2 + 160)) return;
-  const [dark, base, trim, lit] = palette[key];
   g.save();
   g.translate(a.x, a.y);
   g.rotate(angle);
-  const start = a.r * 0.6,
-    end = len - b.r * 0.41;
-  g.fillStyle = ink;
-  g.fillRect(start, -r - 9, end - start, 2 * r + 18);
-  const spacing = key === 'belfry' ? 44 : 28;
-  for (let u = start, j = 0; u < end; u += spacing, j++) {
-    g.fillStyle = j % 2 ? base : dark;
-    g.fillRect(u, -r, spacing - 2, r * 2);
-    g.fillStyle = '#ffffff21';
-    g.fillRect(u, -r, 3, r * 2);
-    if (key === 'mine' && j % 2 === 0) l('#f7ce6699', 7, [u - 31, -18], [u, -1], [u - 31, 18]);
-    if (key === 'belfry') p('#7eafa149', [u, -16], [u + 21, 0], [u, 16], [u - 21, 0]);
-  }
-  for (const d of [-1, 1]) {
-    l(ink, 11, [start, r * d], [end, r * d]);
-    l(trim, 4, [start, r * d], [end, r * d]);
-    for (let u = start; u < end; u += spacing * 2) {
-      o(u, d * (r - 12), 6, 6, ink);
-      o(u, d * (r - 12), 3.5, 3.5, lit);
+  for (const [path, colour, width] of bridgeOf(key, link)) {
+    if (width) {
+      g.strokeStyle = colour;
+      g.lineWidth = width;
+      g.stroke(path);
+    } else {
+      g.fillStyle = colour;
+      g.fill(path);
     }
   }
   g.restore();
@@ -461,7 +505,7 @@ function emblem(key, h, run) {
     }
   }
   g.restore();
-  plaque(done ? '✓ ' + h.name : 'E · ' + h.name, h.x, h.y - 131, c);
+  plaque(done ? '✓ ' + h.name : prettyKey('e') + ' · ' + h.name, h.x, h.y - 131, c);
 }
 // The posts round the rim of a room, as [number, angle, x, y]: none where a passage leads out.
 const posts = new WeakMap();
@@ -483,6 +527,40 @@ function postsOf(key, h) {
   }
   return list;
 }
+// In the warren: four mushrooms (or candles, in the first room) between eight tufts of leaves. [x, y of the cap, colour of its light]
+const caps = new Map();
+function growthOf(n, i) {
+  const key = i * 32 + n;
+  let list = caps.get(key);
+  if (!list) {
+    const c = i === 0 ? '#ffa558' : i === 1 ? '#cf9fff' : '#ffde6a';
+    list = Array.from({ length: 4 }, (_, j) => {
+      const [a, b] = tuft(n, i, j);
+      return [a, b - 18 - 28 * rand(n, j), c];
+    });
+    caps.set(key, list);
+  }
+  return list;
+}
+const tuft = (n, i, j) => [28 - rand(j + i, n) * 69, 9 - rand(n, j) * 24];
+function mossOf(n, i, caps) {
+  for (let j = 0; j < 8; j++) {
+    const [a, b] = tuft(n, i, j),
+      m = rand(j + i, n);
+    p('#376243', [a - 9, b + 5], [a - 6, b - 8], [a - 19, b - 22 - m * 11], [a + 5, b - 8], [a + 13, b - 18], [a + 9, b + 2]);
+    if (j > 3) continue;
+    const [, z, c] = caps[j];
+    o(a, b, 14, 7, '#1a0d274d');
+    l(ink, 12, [a, b], [a + 2, z]);
+    l('#f3d3aa', 8, [a, b], [a + 2, z]);
+    if (i === 0) o(a + 2, z, 7, 4, '#f7ba73');
+    else {
+      o(a + 3, z, 16, 14, i === 1 ? '#6f4da8' : '#bf5a26');
+      o(a + 3, z + 4, 17, 7, c);
+      o(a - 1, z - 7, 4, 3, '#fff5c9');
+    }
+  }
+}
 // Room-specific dressing is painted below all hostile warning decals.
 function borderDetail(key, h) {
   const { x, y, r, i } = h;
@@ -496,57 +574,52 @@ function borderDetail(key, h) {
     g.translate(u, v);
     const f = rand(n, i + 9);
     if (key === 'belfry') {
-      o(3, 3, 52, 19, '#03142772');
-      p(ink, [-30, 4], [-23, -42], [0, -62], [25, -41], [32, 4], [0, 13]);
-      p('#3c626d', [-28, 3], [-18, -42], [0, -54], [2, 11]);
-      l('#ac8858', 4, [-25, -38], [0, -28], [26, -39]);
+      still('delve:pier', 116, 92, 66, () => {
+        g.lineCap = 'butt';
+        o(3, 3, 52, 19, '#03142772');
+        p(ink, [-30, 4], [-23, -42], [0, -62], [25, -41], [32, 4], [0, 13]);
+        p('#3c626d', [-28, 3], [-18, -42], [0, -54], [2, 11]);
+        l('#ac8858', 4, [-25, -38], [0, -28], [26, -39]);
+      });
       if (f < 0.62) {
         const b = Math.cos(t * 3 + n) * 6;
         p('#67ecdf', [-14, -53], [b, -109 - f * 47], [14, -54], [0, -40]);
         p('#c5ffec', [-4, -51], [b, -113 - f * 47], [1, -43]);
         glow(0, -61, 74, '#3de8ff', 0.49);
       } else {
+        const coral = gather();
         for (let j = 0; j < 3; j++) {
           const w = 13 * j - 10;
-          l('#9f5549', 5, [w, -40], [w + 3, -56], [w - 4, -76 - f * 28]);
-          l('#daa389', 3, [w + 4, -61], [w + 14, -73 - f * 26]);
+          coral.line('#9f5549', 5, w, -40, w + 3, -56, w - 4, -76 - f * 28);
+          coral.line('#daa389', 3, w + 4, -61, w + 14, -73 - f * 26);
         }
+        coral.draw();
       }
     } else if (key === 'warren') {
-      for (let j = 0; j < 8; j++) {
-        const k = rand(n, j),
-          m = rand(j + i, n),
-          a = 28 - m * 69,
-          b = 9 - k * 24;
-        const c = i === 0 ? '#ffa558' : i === 1 ? '#cf9fff' : '#ffde6a';
-        p('#376243', [a - 9, b + 5], [a - 6, b - 8], [a - 19, b - 22 - m * 11], [a + 5, b - 8], [a + 13, b - 18], [a + 9, b + 2]);
-        if (j > 3) continue;
-        o(a, b, 14, 7, '#1a0d274d');
-        const z = b - 18 - 28 * k;
-        l(ink, 12, [a, b], [a + 2, z]);
-        l('#f3d3aa', 8, [a, b], [a + 2, z]);
-        if (i === 0) {
-          o(a + 2, z, 7, 4, '#f7ba73');
-          o(a + 2, z - 9, 4.2, 7 + Math.cos(t * 5 + j) * 2, '#fff6ad');
-        } else {
-          o(a + 3, z, 16, 14, i === 1 ? '#6f4da8' : '#bf5a26');
-          o(a + 3, z + 4, 17, 7, c);
-          o(a - 1, z - 7, 4, 3, '#fff5c9');
-        }
+      const caps = growthOf(n, i);
+      still('delve:moss ' + i + ' ' + n, 130, 100, 80, () => {
+        g.lineCap = 'butt';
+        mossOf(n, i, caps);
+      });
+      for (const [j, [a, z, c]] of caps.entries()) {
+        if (i === 0) o(a + 2, z - 9, 4.2, 7 + Math.cos(t * 5 + j) * 2, '#fff6ad');
         glow(a, z, 37, c, 0.45);
       }
     } else {
       g.rotate(a);
-      p('#151522', [-106, -36], [22, -31], [26, 28], [-99, 34]);
-      for (let j = 0; j < 6; j++) {
-        const s = -92 + j * 18;
-        l('#a54721', 11, [s, -28], [s, 27]);
-        l('#ec6f1a', 8, [s, -23], [s, 24]);
-        l('#ffd754', 3, [s, -9], [s, 17]);
-      }
+      still('delve:vent', 230, 84, 44, () => {
+        g.lineCap = 'butt';
+        p('#151522', [-106, -36], [22, -31], [26, 28], [-99, 34]);
+        for (let j = 0; j < 6; j++) {
+          const s = -92 + j * 18;
+          l('#a54721', 11, [s, -28], [s, 27]);
+          l('#ec6f1a', 8, [s, -23], [s, 24]);
+          l('#ffd754', 3, [s, -9], [s, 17]);
+        }
+        l('#9a6a46', 4, [-102, -29], [14, -27]);
+        l('#9a6a46', 4, [-102, 29], [14, 27]);
+      });
       glow(-41, 0, 104, '#ff4c12', 0.49 + 0.2 * Math.cos(t * 5 + n));
-      l('#9a6a46', 4, [-102, -29], [14, -27]);
-      l('#9a6a46', 4, [-102, 29], [14, 27]);
     }
     g.restore();
   }
@@ -567,6 +640,7 @@ function borderDetail(key, h) {
       g.restore();
     }
   }
+  const sparks = gather();
   for (let j = 0; j < 49; j++) {
     const a = rand(j, i) * tau,
       dist = 160 + (r - 186) * rand(j + 22, i * 3);
@@ -574,31 +648,39 @@ function borderDetail(key, h) {
       v = Math.sin(a) * dist + Math.cos(t * 2 + j) * 13;
     if (!inView(x + u, y + v, 14)) continue;
     const s = 0.5 + 0.5 * Math.sin(t * 1.91 + j * 2);
-    if (key === 'mine') {
-      l('#ffb45b9c', 1.6, [u, v], [u - 2, v + s * 7]);
-    } else {
+    if (key === 'mine') sparks.line('#ffb45b9c', 1.6, u, v, u - 2, v + s * 7);
+    else {
       const c = key === 'belfry' ? '#bcfaff' : '#fff6a2';
       glow(u, v, 12, c, s * 0.4);
-      o(u, v, s * 2, s * 2, c);
+      sparks.drop(c, u, v, s * 2);
     }
   }
+  sparks.draw();
   g.restore();
 }
 
+// Inside openView().
 export function drawDelve(key, run) {
   const stage = openTo(key, run);
   g.save();
-  g.translate(-cam.x, -cam.y);
   g.lineJoin = 'round';
   depths(key);
   depthsBeyond(key, rooms[key]);
   const all = [...rooms[key], ...wings[key]];
   for (const h of all) {
     if (!inView(h.x, h.y, h.r + 184)) continue;
-    for (let j = 5; j >= 1; j--) {
-      o(h.x, h.y + 18 * j, h.r + 11, h.r + 11, ink);
-      o(h.x, h.y + 18 * j - 4, h.r + 8, h.r + 8, palette[key][0]);
-    }
+    // Five steps down. Of each only the lower rim shows below the one above it, so only that is drawn.
+    g.lineWidth = 24;
+    for (let j = 5; j >= 1; j--)
+      for (const [y, r, colour] of [
+        [h.y + 18 * j, h.r - 1, ink],
+        [h.y + 18 * j - 4, h.r - 4, palette[key][0]],
+      ]) {
+        g.beginPath();
+        g.arc(h.x, y, r, -0.2, Math.PI + 0.2);
+        g.strokeStyle = colour;
+        g.stroke();
+      }
   }
   for (const link of passages[key]) bridge(key, link, stage);
   for (const h of all) floor(key, h, stage);

@@ -5,14 +5,17 @@ import { isNight } from '../world/day.js';
 import { mantle, diadem } from './royalRegalia.js';
 import { ctx } from './canvas.js';
 import { light } from './gradients.js';
+import { word } from './words.js';
 
 // look: { skin, hair, style, coat, trim, beard, hat, face, aura }
 //   style: short long bun braids bald wild · hat: helm hood wide crown horns halo flower cap
-//   face: glasses patch scar mask skull moth cow · aura: colour of a glow
-const BASE = { skin: '#e0bb8f', hair: '#4a3324', style: 'short', coat: '#4f6478', trim: '#e8d9b4' };
+//   face: glasses patch scar mask skull moth cow · aura: colour of a glow · brooch: its colour · royal: sun moon (a crown)
+//   carries: crook lens lantern flag · tool: what they work with (render/bestiary.js) · crest: leaves flames fins
+//   tells: talks with its hands
+const BASE = { skin: '#e0bb8f', hair: '#4a3324', style: 'short', coat: '#4f6478', trim: '#e8d9b4', brooch: '#67cdda' };
 // The old city cast uses roles on the street and titles in the conversation portrait.
 const localDress = {
-  Storyteller: { face: 'glasses', hair: '#c3b7a2', style: 'bun', trim: '#f3bc78' },
+  Storyteller: { face: 'glasses', hair: '#c3b7a2', style: 'bun', trim: '#f3bc78', tells: true },
   Innkeeper: { hair: '#59332b', beard: '#8e4b36', style: 'bald' },
   Mayor: { hair: '#362131', style: 'braids', trim: '#ffce77', hat: 'cap' },
   Child: { hair: '#df8946', style: 'braids' },
@@ -31,7 +34,6 @@ export function lookOf(p) {
         ...(p.color ? { coat: p.color } : {}),
         ...(p.guard ? { hat: 'helm' } : {}),
         ...p.look,
-        ...(p.id === 'edda' ? { royal: 'sun' } : p.id === 'ysolde' ? { royal: 'moon', aura: '#62e1eb' } : {}),
       }),
     );
   return l;
@@ -51,16 +53,13 @@ const poly = (g, color, ...at) => {
   g.fill();
 };
 
-const STAFF = new Set(['mira', 'oren', 'tavi', 'hale', 'nels']); // who carries one
 // Keep the second hand and its burden on one wrist, even when a visitor interrupts.
 function supportHand(n, l, bob, t, visitor) {
   const side = n.guard ? 1 : -1,
-    k = n.id;
-  const staff = STAFF.has(k);
-  const story = n.role === 'Storyteller' || k === 'russet';
+    story = l.tells;
   const beat = 0.5 + 0.5 * Math.sin(t * 4.3 + n.y);
   const greeting = visitor * (0.65 + 0.35 * beat);
-  const carry = staff || n.guard;
+  const carry = l.carries || n.guard;
   const lift = carry ? 3 + 3 * greeting : story ? 3 + 6 * beat + 6 * greeting : occupation(n) ? 13 * greeting : 2 * beat;
   const wrist = [(carry ? 15 + visitor * 1.6 : 12 + 4 * greeting) + 1.3 * beat, bob - lift];
   const elbow = [14 + 1.3 * beat, Math.max(-6, wrist[1] * 0.43)];
@@ -83,15 +82,15 @@ function supportHand(n, l, bob, t, visitor) {
       poly(ctx, '#d4f2ff', 0, -11, 4, 1, 0, 3, -4, 1);
       poly(ctx, '#798fbd', 0, -11, 4, 1, 0, 3);
       line(ctx, '#f7c168', 2, -2, 5, 2, 5);
-    } else if (k === 'oren') {
+    } else if (l.carries === 'crook') {
       line(ctx, '#412432', 5, -7, 3, 0, -1, 6, 2, 9, 6);
       line(ctx, '#b4dbef', 3, -7, 3, 0, -1, 6, 2, 9, 6);
-    } else if (k === 'tavi') {
+    } else if (l.carries === 'lens') {
       oval(ctx, 0, -1, 6, 6, '#563343');
       oval(ctx, 0, -1, 4, 4, '#85edeb');
       oval(ctx, 1, -2, 1, 1, '#fff');
-    } else if (k === 'mira' || k === 'nels') {
-      const flame = (k === 'nels' ? 4 : 3) + 0.3 * Math.sin(t * 14);
+    } else if (l.carries === 'lantern') {
+      const flame = 3.5 + 0.3 * Math.sin(t * 14);
       ctx.rotate(0.16 * Math.sin(t * 2.8));
       line(ctx, '#ffdc94', 1.3, -5, 1, 0, -5, 5, 1);
       oval(ctx, 0, 5, 10 + flame, 10 + flame, '#ffac2629');
@@ -99,7 +98,7 @@ function supportHand(n, l, bob, t, visitor) {
       oval(ctx, 0, 5, flame, 4, '#ffb331');
       oval(ctx, 0, 5, 1.7, 3, '#fff4aa');
       line(ctx, '#ffc065', 1.4, -5, 0, 5, 0);
-    } else {
+    } else if (l.carries === 'flag') {
       const fold = Math.sin(t * 5.8) * 2.2;
       poly(ctx, '#a22f20', 0, 0, 16, 2 + fold, 10, 7, 16, 11 + fold, 0, 10);
       poly(ctx, '#fdad35', 0, 0, 16, 2 + fold, 0, 3);
@@ -118,6 +117,8 @@ function supportHand(n, l, bob, t, visitor) {
 }
 
 // ---- On the map -----------------------------------------------------------------------------------------------------
+const NAME = { font: '700 13px Barlow, sans-serif', size: 13, edge: '#0d0f14bb', width: 3 },
+  MARK = { font: 'bold 26px Georgia', size: 26, edge: '#2a1a06', width: 5 };
 // mark: '!' (has a task), '?' (waits for your report), '…' (a task is going on), '' (nothing)
 export function drawPerson(n, mark = '') {
   const l = lookOf(n),
@@ -126,8 +127,7 @@ export function drawPerson(n, mark = '') {
     near = Math.max(0, 1 - Math.hypot(n.x - player.x, n.y - player.y) / 153),
     visitor = near * near * (3 - 2 * near),
     watch = Math.tanh((player.x - n.x) / 33) * visitor,
-    tell = n.role === 'Storyteller' || n.id === 'russet',
-    nod = Math.sin(t * 5.1 + n.x) * (0.8 * visitor + (tell ? 0.8 : 0)),
+    nod = Math.sin(t * 5.1 + n.x) * (0.8 * visitor + (l.tells ? 0.8 : 0)),
     bob = Math.sin(t * (night ? 1.73 : 2.2) + n.x) * 1.02 + 0.82 * visitor * Math.sin(t * 3),
     size = l.royal ? 1.72 : n.small || n.role === 'Child' ? 0.94 : n.tall ? 1.57 : n.id ? 1.31 : 1.14;
   ctx.save();
@@ -182,7 +182,7 @@ export function drawPerson(n, mark = '') {
       ctx.restore();
     }
     poly(ctx, '#43232c', 0, -7 + bob, 4, -4 + bob, 0, 0 + bob, -4, -4 + bob);
-    poly(ctx, n.id === 'hale' ? '#ffc15b' : '#67cdda', 0, -6 + bob, 2, -4 + bob, 0, -2 + bob, -2, -4 + bob);
+    poly(ctx, l.brooch, 0, -6 + bob, 2, -4 + bob, 0, -2 + bob, -2, -4 + bob);
     if (l.royal) {
       ctx.save();
       ctx.translate(0, bob - 19);
@@ -196,7 +196,31 @@ export function drawPerson(n, mark = '') {
     ctx.translate(0, 14 - bob);
     oval(ctx, 0, -16 + bob, 8, 8, '#1d1522');
     oval(ctx, 0, -16 + bob, 7, 7, l.face === 'skull' ? '#e4ddc8' : l.skin);
-    if (l.face === 'skull' || l.face === 'mask') {
+    const masked = l.face === 'mask' || l.face === 'moth';
+    if (l.face === 'skull' || masked) {
+      if (masked) {
+        const y = bob - 15;
+        poly(
+          ctx,
+          l.trim,
+          -6.5,
+          y - 3.6,
+          0,
+          y - 2.5,
+          6.5,
+          y - 3.6,
+          5.4,
+          y + 1.1,
+          1.8,
+          y + 1.8,
+          0,
+          y + 0.4,
+          -1.8,
+          y + 1.8,
+          -5.4,
+          y + 1.1,
+        );
+      }
       oval(ctx, -2.6, -16 + bob, 1.8, 2.2, '#15181c');
       oval(ctx, 2.6, -16 + bob, 1.8, 2.2, '#15181c');
     } else {
@@ -207,7 +231,7 @@ export function drawPerson(n, mark = '') {
         oval(ctx, s * 3, -18 + bob, 2, 0.6, l.hair, s * 0.18);
       }
     }
-    if (l.face !== 'mask' && l.face !== 'skull') {
+    if (l.face !== 'skull' && !masked) {
       if (l.face === 'glasses') {
         for (const s of [-1, 1]) {
           ctx.strokeStyle = '#452c36';
@@ -222,7 +246,7 @@ export function drawPerson(n, mark = '') {
         line(ctx, '#342332', 1.3, 0, -17 + bob, 7, -19 + bob);
         oval(ctx, 3, -15.5 + bob, 2.5, 2.3, '#342332');
       }
-      const chatter = tell || visitor > 0.26 ? 0.5 + 0.5 * Math.sin(t * 15 + n.x) : 0;
+      const chatter = l.tells || visitor > 0.26 ? 0.5 + 0.5 * Math.sin(t * 15 + n.x) : 0;
       oval(ctx, 0, -12.2 + bob, 1.62, 0.46 + chatter * 1.2, '#723639');
     }
     if (l.beard) {
@@ -256,21 +280,24 @@ export function drawPerson(n, mark = '') {
       diadem(ctx, l.royal, t);
       ctx.restore();
     } else drawSmallHat(l, bob);
+    if (l.face === 'moth')
+      for (const s of [-1, 1])
+        line(ctx, l.trim, 1, s * 1.5, -23 + bob, s * 4, -28 + bob, s * 6.5, -29 + bob + 0.5 * Math.sin(t * 3));
     // The southern elders carry their homeland's silhouette even at map scale.
-    if (n.id === 'thessaly' || n.id === 'veshka' || n.id === 'maren')
+    if (l.crest)
       for (const d of [-1, 1]) {
         ctx.save();
         ctx.scale(d, 1);
         ctx.translate(0, bob);
-        if (n.id === 'thessaly') {
+        if (l.crest === 'leaves') {
           poly(ctx, '#edcca1', 5, -17, 17, -23, 9, -14, 6, -14);
           oval(ctx, 9, -16, 1, 2, '#fcba58');
         }
-        if (n.id === 'veshka') {
+        if (l.crest === 'flames') {
           poly(ctx, '#e2914e', 5, -20, 12, -22, 13, -31, 7, -26, 3, -24);
           poly(ctx, '#ffe87a', 8, -22, 12, -29, 11, -24);
         }
-        if (n.id === 'maren') {
+        if (l.crest === 'fins') {
           poly(ctx, '#68decd', 7, -12, 15, -17, 11, -18, 14, -22, 5, -19);
           oval(ctx, 8, -16, 2, 2, '#ffde91');
         }
@@ -281,22 +308,8 @@ export function drawPerson(n, mark = '') {
     trade(n, t, bob, l, visitor, night);
   }
   ctx.globalAlpha = 1;
-  ctx.textAlign = 'center';
-  ctx.font = '700 13px Barlow, sans-serif';
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = '#0d0f14bb';
-  ctx.fillStyle = n.vendor ? '#f5ce70' : '#f0e2c0';
-  ctx.strokeText(n.name, 0, l.royal ? -40 : -36);
-  ctx.fillText(n.name, 0, l.royal ? -40 : -36);
-  if (mark) {
-    const y = -54 + Math.sin(t * 3) * 3;
-    ctx.font = 'bold 26px Georgia';
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = '#2a1a06';
-    ctx.fillStyle = mark === '…' ? '#b9bec8' : '#ffd23c';
-    ctx.strokeText(mark, 0, y);
-    ctx.fillText(mark, 0, y);
-  }
+  if (n.name) word(n.name, 0, l.royal ? -40 : -36, NAME, n.vendor ? '#f5ce70' : '#f0e2c0');
+  if (mark) word(mark, 0, -54 + Math.sin(t * 3) * 3, MARK, mark === '…' ? '#b9bec8' : '#ffd23c');
   ctx.restore();
 }
 function drawSmallHat(l, bob) {

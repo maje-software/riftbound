@@ -44,6 +44,8 @@ export const archiveHall = {
     [-694, 258],
     [694, 258],
   ],
+  pillarR: 62,
+  seal: 776, // no way south of this line while Orryx lives
 };
 export const archivePoint = (x, y) => ({ x: archiveHall.x + x, y: archiveHall.y + y });
 export const archiveDoor = { x: far(9250), y: far(4050) + DEEP - 215 };
@@ -53,8 +55,8 @@ export const inArchive = (p) => Math.abs(p.x - archiveHall.x) < 1920 && Math.abs
 export function archiveWall(x, y, r = 0) {
   x -= archiveHall.x;
   y -= archiveHall.y;
-  if ((archive.mode === 'fight' || archive.mode === 'turn') && y > 776 - r) return true;
-  if (archiveHall.pillars.some(([a, b]) => (a - x) ** 2 + (b - y) ** 2 < (62 + r) ** 2)) return true;
+  if ((archive.mode === 'fight' || archive.mode === 'turn') && y > archiveHall.seal - r) return true;
+  if (archiveHall.pillars.some(([a, b]) => (a - x) ** 2 + (b - y) ** 2 < (archiveHall.pillarR + r) ** 2)) return true;
   const v = archiveHall.outline;
   let inside = false;
   for (let i = 0, j = v.length - 1; i < v.length; j = i++) {

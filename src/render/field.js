@@ -24,16 +24,28 @@ function flag(x, y, t) {
   post(x, y, 85);
   g.save();
   g.translate(x, y - 77);
-  for (let i = 0; i < 45; i++) {
-    let v = Math.sin(i * 0.14 - t * 4) * i * 0.11,
-      h = 29 - Math.max(0, i - 29) * 0.58;
-    g.fillStyle = i < 4 ? '#ffd477' : v < 0 ? '#90223b' : '#bf3742';
-    g.fillRect(i, v, 1.35, h);
-    g.fillStyle = '#ffcc61';
-    g.fillRect(i, v, 1.35, 1.4);
-    g.fillRect(i, v + h - 1, 1.35, 1.3);
-    if (Math.abs(i - 18) < 10) g.fillRect(i, v + 14 - (10 - Math.abs(i - 18)) * 0.9, 1.5, (10 - Math.abs(i - 18)) * 1.8);
+  // Its upper edge waves, and it narrows towards its end. strip: from one distance to another, between two curves below it.
+  const wave = (i) => Math.sin(i * 0.14 - t * 4) * i * 0.11,
+    high = (i) => 29 - Math.max(0, i - 29) * 0.58,
+    half = Math.PI / 0.14; // half a wave
+  function strip(colour, from, to, top, bottom) {
+    if (to <= from) return;
+    const n = Math.ceil((to - from) / 2),
+      at = (k) => from + ((to - from) * k) / n;
+    g.beginPath();
+    for (let k = 0; k <= n; k++) g.lineTo(at(k), wave(at(k)) + top(at(k)));
+    for (let k = n; k >= 0; k--) g.lineTo(at(k), wave(at(k)) + bottom(at(k)));
+    g.fillStyle = colour;
+    g.fill();
   }
+  strip('#bf3742', 4, 45.4, () => 0, high);
+  // The folds that turn away from the light.
+  for (let from = (((t * 4) / 0.14 + half) % (2 * half)) - 2 * half; from < 45; from += 2 * half)
+    strip('#90223b', Math.max(4, from), Math.min(45.4, from + half), () => 0, high);
+  strip('#ffd477', 0, 4, () => 0, high);
+  strip('#ffcc61', 0, 45.4, () => 0, () => 1.4);
+  strip('#ffcc61', 0, 45.4, (i) => high(i) - 1, (i) => high(i) + 0.3);
+  strip('#ffcc61', 8, 28, (i) => 5 + Math.abs(i - 18) * 0.9, (i) => 23 - Math.abs(i - 18) * 0.9);
   p('#ffb950', [-5, -8], [0, -20], [6, -8], [0, -2]);
   g.restore();
 }
@@ -67,7 +79,7 @@ export function details() {
     }
   }
   for (const spot of placements()) {
-    const { i, j, seed, x, y, id, scale, pick } = spot;
+    const { seed, x, y, id, scale } = spot;
     g.save();
     g.translate(x, y);
     g.scale(scale * (seed < 0.61 ? -1 : 1), scale);
@@ -76,7 +88,10 @@ export function details() {
       g.drawImage(atlas, tile.u, tile.v, tileW, tileH, -REACH, -RISE, tileW / fine, tileH / fine);
       if (tile.moves === 'vent') vent(t, seed, x);
       else if (tile.moves === 'orb') orb(t, seed, x);
-    } else paint(id, i, j, seed, pick, t, x, false);
+    } else {
+      const look = lookOf(spot);
+      paint(id, look.i, look.j, look.seed, look.pick, t, x, false);
+    }
     g.restore();
   }
 }
@@ -298,7 +313,13 @@ let atlas = null,
   fine = 0, // pixels per map unit on the sheet
   tileW = 0,
   tileH = 0;
-const tiles = new Map(); // a spot's `tile` (region id, kind and look) -> { u, v, moves }
+const tiles = new Map(), // a spot's `tile` (region id, kind and look) -> { u, v, moves }
+  looks = new Map(); // `tile` -> the first spot that asked for it: they all look like that one, on every sheet
+function lookOf(spot) {
+  let look = looks.get(spot.tile);
+  if (!look) looks.set(spot.tile, (look = spot));
+  return look;
+}
 function restart(scale) {
   fine = scale;
   tileW = Math.ceil(2 * REACH * fine);
@@ -307,7 +328,8 @@ function restart(scale) {
   tiles.clear();
   atlas?.getContext('2d').clearRect(0, 0, SHEET, SHEET);
 }
-function tileFor({ id, i, j, seed, pick, x, tile: key }) {
+function tileFor(spot) {
+  const key = spot.tile;
   let tile = tiles.get(key);
   if (tile !== undefined) return tile;
   const across = Math.floor(SHEET / tileW);
@@ -321,6 +343,7 @@ function tileFor({ id, i, j, seed, pick, x, tile: key }) {
   sheet.rect(tile.u, tile.v, tileW, tileH);
   sheet.clip();
   sheet.setTransform(fine, 0, 0, fine, tile.u + REACH * fine, tile.v + RISE * fine);
+  const { id, i, j, seed, pick, x } = lookOf(spot);
   onSurface(sheet, () => (tile.moves = paint(id, i, j, seed, pick, 0, x, true)));
   sheet.restore();
   tiles.set(key, tile);

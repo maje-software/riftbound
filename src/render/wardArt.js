@@ -9,56 +9,45 @@ import { materials, dome as cupola, sign } from './masonry.js';
 import { seal } from './heraldry.js';
 import { glow } from './landscape.js';
 
-const colors = {
-  home: [
-    '#251d2e',
-    '#50333a',
-    '#916044',
-    '#c59260',
-    '#f3d596',
-    '#233a51',
-    '#23616c',
-    '#3e9a9b',
-    '#86c5b2',
-    '#e1a246',
-    '#fff9b5',
-    '#f18334',
-  ],
-  sun: [
-    '#0d0e16',
-    '#1a1a25',
-    '#242534',
-    '#414351',
-    '#9d906e',
-    '#0f111b',
-    '#10111b',
-    '#272938',
-    '#afa173',
-    '#efae4b',
-    '#fff1bd',
-    '#fc540e',
-  ],
-  moon: [
-    '#111935',
-    '#2b4160',
-    '#506987',
-    '#829eb5',
-    '#bbd9df',
-    '#182343',
-    '#125369',
-    '#187895',
-    '#43b3b6',
-    '#84d7d3',
-    '#e9ffff',
-    '#71fafa',
-  ],
+// The colours of a ward: those of its capital's masonry, and what only stands here.
+const wardColours = (m, own) => ({
+  ink: m.ink,
+  line: m.joint,
+  shade: m.shade,
+  stone: m.stone,
+  lit: m.light,
+  tileDark: m.slate,
+  tileL: m.cloth,
+  tile: m.tile,
+  tileH: m.lip,
+  gold: m.metal,
+  glass: m.white,
+  ...own,
+});
+const colours = {
+  home: {
+    ink: '#251d2e',
+    line: '#50333a',
+    shade: '#916044',
+    stone: '#c59260',
+    lit: '#f3d596',
+    tileDark: '#233a51',
+    tileL: '#23616c',
+    tile: '#3e9a9b',
+    tileH: '#86c5b2',
+    gold: '#e1a246',
+    glass: '#fff9b5',
+    flame: '#f18334',
+  },
+  sun: wardColours(materials.sun, { gold: '#efae4b', flame: '#fc540e' }),
+  moon: wardColours(materials.moon, { tileL: '#125369', flame: '#71fafa' }),
 };
 const images = new Map();
 function painter(g, b) {
   const { ward: side, w, h, ordinal: id, kind } = b,
     moon = side === 'moon',
     sun = side === 'sun';
-  const [ink, line, shade, stone, lit, tileDark, tileL, tile, tileH, gold, glass, flame] = colors[side];
+  const { ink, line, shade, stone, lit, tileDark, tileL, tile, tileH, gold, glass, flame } = colours[side];
   const rand = (i) => hash2(id + 4, i * 137 + side.length);
   function shape(c, edge, ...pts) {
     g.fillStyle = c;
@@ -388,13 +377,7 @@ function painter(g, b) {
       for (let i = 0; i < 220; i++) {
         const r = Math.sqrt(rand(i)),
           a = i * 2.41;
-        oval(
-          i % 2 ? '#653c2f4d' : '#fff2b56d',
-          r * 209 * Math.cos(a),
-          -187 + r * 87 * Math.sin(a),
-          1 + rand(i + 240) * 3,
-          1,
-        );
+        oval(i % 2 ? '#653c2f4d' : '#fff2b56d', r * 209 * Math.cos(a), -187 + r * 87 * Math.sin(a), 1 + rand(i + 240) * 3, 1);
       }
       for (const r of [60, 75, 193]) sweep(r, r * 0.445, -188, 0, Math.PI * 2, '#f8d691', 2);
       g.save();

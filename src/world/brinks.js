@@ -1,13 +1,13 @@
 // A solid floor for monsters and loot, a fall for heroes. Use the actual room and passage outlines on both peers.
 import { OVERWORLD_WIDTH as W, pocketAt } from '../core/constants.js';
 import { court, audience, hallAt } from './bloodCourt.js';
-import { aerie, dens } from './aerie.js';
+import { aerie, dens } from './bellCaves.js';
 import { belfry } from './belfry.js';
 import { warren } from './warren.js';
 import { works } from './works.js';
 import { closed, rooms, openTo } from './annexes.js';
 import { sea, crownBounds, tideWall } from './tide.js';
-import { mawState, raidWall, MAW_ARENA, MAW_CHAPELS, MAW_CHOIR } from './sanctuary.js';
+import { raidWall, sealedRoom } from './sanctuary.js';
 import { archive, archiveHall, archiveWall } from './archive.js';
 
 const distance = (x, y, d) => Math.hypot(x - d.x, y - d.y);
@@ -22,7 +22,7 @@ export function openLip(x, y, margin = 0) {
       dy < 733 - margin &&
       Math.abs(dx) < 1260 &&
       dy > -948 &&
-      !archiveHall.pillars.some(([u, v]) => Math.hypot(dx - u, dy - v) < 63 + margin) &&
+      !archiveHall.pillars.some(([u, v]) => Math.hypot(dx - u, dy - v) < archiveHall.pillarR + 1 + margin) &&
       archiveWall(x, y, margin)
     );
   }
@@ -31,14 +31,7 @@ export function openLip(x, y, margin = 0) {
   if (id === 'hemon' && audience() && !hallAt({ x, y })) d = court;
   if (id === 'aerie' && ['hunt', 'hydra'].includes(aerie.mode)) d = dens[aerie.den];
   if (id === 'maw') {
-    d =
-      mawState.vigil >= 0
-        ? MAW_CHAPELS[mawState.vigil]
-        : mawState.mode === 'choir'
-          ? MAW_CHOIR
-          : mawState.mode === 'fight'
-            ? MAW_ARENA
-            : null;
+    d = sealedRoom();
     if (!raidWall(x, y, margin)) return false;
   }
   if (id === 'warren') run = warren;

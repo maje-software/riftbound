@@ -2,7 +2,9 @@
 // the world point under the mouse, and a teleport line to paste back. debug.here() prints it once, on demand.
 import { channel, debugOn, dlog } from './console.js';
 import { pocketAt } from '../core/constants.js';
-import { mouseWorld, player } from '../core/state.js';
+import { pickGround } from '../core/projection.js';
+import { input, mouseWorld, player } from '../core/state.js';
+import { cam } from '../render/canvas.js';
 import { layerOf, groundY } from '../world/layers.js';
 import { regionAt } from '../world/regions.js';
 import { districtAt, onPeak } from '../world/relief.js';
@@ -16,7 +18,8 @@ function describe() {
     layer = layerOf(y),
     gy = groundY(y),
     pocket = pocketAt(x, y),
-    { x: mx, y: my } = mouseWorld; // the ground under the mouse, as the game aims (ui/controls.js)
+    // The ground under the mouse now: mouseWorld is where it was when it last moved.
+    { x: mx, y: my } = pickGround(input.aimX + cam.x, input.aimY + cam.y, player);
   const where = pocket
     ? `instance ${pocket}`
     : [layer, regionAt(x, gy)?.name, districtAt(x, gy)?.name, onPeak(x, gy) ? 'ON A MOUNTAIN' : ''].filter(Boolean).join(' · ');

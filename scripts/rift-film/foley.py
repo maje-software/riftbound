@@ -8,8 +8,12 @@ import numpy as np
 from scipy import signal as sig
 from scipy.io import wavfile
 import subprocess, re
-rng=np.random.default_rng(83103)
-R=rng.uniform
+rng=None
+def R(*a):return rng.uniform(*a)
+def section(k):
+ # Every stretch of the film draws from a generator of its own: a change in one leaves the sound of the others as it is.
+ global rng
+ rng=np.random.default_rng([83103,k])
 S=48000
 N=52*S
 mix=np.zeros((N,2),'f')
@@ -177,6 +181,7 @@ def leather(w,d,db,p):
  for j in range(8):
   tap(w+R(.12,.75)*d,db-R(8,13),R(147,437),p,.058,.26,.64)
 
+section(1)
 # 0–5s. Near shore, dark lake. Birds scatter as the water lifts.
 air(0,5.61,-41,73,368,.12,.18)
 air(.32,5.06,-49,288,888,.34,.33)
@@ -195,6 +200,7 @@ for p in (-.73,.72):
  swish(3.59,1.66,-37,(p,0),.77,.52)
 layer(2.49,2.7,-36,[(0,118),(.6,169),(1,321)],(-.42,.4),.58,wobble=.018,fuzz=.54)
 layer(2.94,2.13,-29,[(0,33),(.59,43),(1,50)],0,.42,[(0,0),(.81,1),(1,0)],.008,.12)
+section(2)
 # 5–9s. The stone span breaks and the Rift races across the sky.
 air(4.52,5.25,-41,55,298,.28,.25)
 rumble(5.72,-29,3.12,-.18)
@@ -212,6 +218,7 @@ for z,f in [(7.1,138),(7.126,96),(7.196,257),(7.358,141),(7.661,219)]:
  puff(z,.49,-34,151,1270,R(-.58,.53),.009,2.4,34,.57)
 rocks(7.14,1.86,-32,64,.06)
 swish(8.32,1.39,-28,(.69,-.49),.71,.22)
+section(3)
 # 9–14s. Rubble shears past us and space folds into a rotating vortex.
 air(8.74,5.49,-37,88,561,.12,.12)
 rocks(8.87,1.89,-31,27,.04)
@@ -334,6 +341,7 @@ def falling(w,d,db,p):
   grit(z,.42,db-6,182,pos,842,4344,.74,1.66)
  air(w+.08,d,db-12,196,819,.17,.34)
 
+section(4)
 # 14–19.75. The membrane splits. Staggered flocks of chittering demons.
 air(13.97,5.94,-42,67,392,.08,.11)
 bow(14.04,2.54,-29,42,94,-.08)
@@ -365,6 +373,7 @@ flightpass(19.264,.81,-24,-.96,.69)
 batten(19.174,.54,-29,.64)
 puff(19.469,.446,-32,60,178,.72,.24,3,17,.39)
 
+section(5)
 # 19.75–25.75. A moment of open air over the lake. Spectral calls cross the water.
 air(19.65,6.87,-42,86,483,.08,.13)
 lap(19.753,1.69,-42,-.61)
@@ -374,6 +383,7 @@ phantom(20.218,1.771,-28,(.41,-.16),613)
 phantom(20.612,1.39,-36,(.73,-.49),423)
 phantom(20.742,1.083,-39,(.32,-.61),942)
 flightpass(21.548,.867,-32,.77,.85)
+section(6)
 # Breath freezes the air into shards, then strikes the rooftops.
 for p in (-.8,.8):
  swish(21.698,.939,-31,(p,-.38),1.31,.72)
@@ -397,6 +407,7 @@ scatter(24.356,.67,14,-36)
 batten(24.86,.78,-32,.69)
 demon(24.82,1.07,-36,(.61,-.54),276)
 
+section(7)
 # 25.75–32. The red drake. A coarse trumpeting growl, then a jet
 # of flame and three distinctly placed explosions among the towers.
 air(25.36,6.72,-42,64,337,.067,.154)
@@ -420,6 +431,7 @@ fire(29.654,2.55,-40,-.54)
 falling(30.113,1.742,-22.6,.19)
 demon(31.328,.633,-39,(-.61,.49),282)
 
+section(8)
 # 32–36.5. Black dragon. Heavier wings and more resonant bass than the drake.
 air(31.876,4.967,-41,68,331,.11,.23)
 for p in (-.84,.84):
@@ -450,6 +462,7 @@ fire(36.201,1.777,-28,(.63,-.32))
 beast(36.281,1.168,-31,.31,.63,True)
 swish(36.846,.896,-30,(.75,-.33),.73,.45)
 
+section(9)
 # 36.5–42.125. The shield takes the flame. The sword turns it back.
 clang(37.5,-25,-.27,2.22,238)
 rumble(37.5,-26,1.471,-.15)
@@ -478,6 +491,7 @@ for p in (-.82,.84):
  scatter(41.86,1.009,22,-32)
 fire(41.83,1.34,-32,.05)
 clang(41.816,-32,.25,1.17,332)
+section(10)
 # Sympathetic resonance of the shield and the vault of flame.
 for p in (-.69,.69):
  layer(35.31,1.33,-34,[(0,386),(.67,474),(.94,815),(1,517)],(p,0),.84,wobble=.017,fuzz=.46)
@@ -486,6 +500,7 @@ for p in (-.69,.69):
  layer(37.91,2.37,-39,[(0,679),(.29,642),(.76,648),(1,786)],p,.76,wobble=.003,fuzz=.2)
  for j in range(4):
   glass(37.64+j*.59+R(0,.19),-39,R(823,1721),p,R(.44,1.24))
+section(11)
 # The city is still burning behind the defenders.
 for p in [-.72,.72]:
  fire(31.61,10.417,-45,p)
@@ -493,6 +508,7 @@ for p in [-.72,.72]:
  scatter(36.046,5.5,22,-45)
 phantom(38.27,1.43,-46,.71,506)
 bell(39.704,-46,-.66,239)
+section(12)
 # 42.125–44. Golden reflections decay across the city and lake.
 for j in range(4):
  p=(-1)**j*.79
@@ -503,6 +519,7 @@ for j in range(4):
 bow(42.256,1.659,-30,86,36)
 for p in (-.88,.88):
  swish(42.516,1.121,-34,(.05*p,p),.49,.68)
+section(13)
 # 44–47. Fires under the last bells. Cold ripples in the foreground.
 air(43.384,3.788,-42,96,492,.28,.18)
 air(43.74,3.327,-49,361,914,.21,.29)
@@ -515,6 +532,7 @@ bell(45.531,-38,-.23,194)
 lap(44.327,1.886,-42,.86)
 lap(45.417,1.502,-40,-.38)
 beads(45.712,1.131,-45,.08,1.17,.78)
+section(14)
 # The title and a return to the lake.
 swish(46.771,1.013,-33,(-.73,.64),.52,.41)
 rumble(47.5,-25,2.571,0)
@@ -526,19 +544,20 @@ air(48.12,3.86,-48,96,446,.42,.24)
 lap(48.42,2.57,-41,.67)
 lap(49.292,2.41,-39,-.58)
 beads(49.74,2.04,-42,.18,1.24,.76)
-# Preserve the hall response when adding independent foreground details.
-hall_seed=rng.bit_generator.state
+section(15)
 # Several pieces of close masonry strike the pavement as the tower settles.
 for z,f,q in [(30.57,149,.42),(30.741,229,.61),(30.947,187,.08),(31.101,389,-.33),(31.392,417,-.24),(31.66,278,.24)]:
  tap(z,-28,f,q,.147,.51,.69)
  tap(z+.049,-34,f*1.06,q,.103,.39,.78)
  grit(z,.313,-33,116,q,776,4562,.64)
  puff(z,.24,-34,593,2563,q,.033,2.62,70,.54)
+section(16)
 # A suspended clapper taps the bell as it rocks back out of the smoke.
 for w,p,f in [(44.213,.34,238),(45.531,-.23,194)]:
  tap(w,-40,f*1.52,p,.228,.59,.67)
  for r in [2.67,3.92,5.256]:
   ring(w+.007,1.46,-43,r*f,p,.96,.002,.005)
+section(17)
 # The fissure flares in alternating directions, illuminating each incoming wave.
 for j,z in enumerate([14.61,15.13,15.32,16.82,17.65,18.37]):
  p=(-1)**(j+1)*.83
@@ -552,7 +571,14 @@ for z,p in [(23.47,-.25),(23.94,-.31),(24.50,-.75)]:
  swish(z-.33,.45,-39,(.16,p),1.21,.41)
  puff(z,.364,-35,117,744,p,.013,2.62,17,.5)
 fire(23.832,1.532,-39,(.08,-.68))
-rng.bit_generator.state=hall_seed
+section(18)
+# Small isolated stone impacts pan outwards with the blocks.
+for w,p,fr in [(9.62,-.78,308),(9.69,-.61,196),(10.528,.54,156),(11.83,-.31,233),(12.572,.76,218)]:
+ tap(w,-31,fr,p,.19,.64,.39)
+ grit(w,.23,-36,56,p,1147,5807,.8,1.7)
+chirr(.59,1387,-.67)
+chirr(1.78,1246,.16)
+section(19)
 # Damped early reflections and stereo diffuse tail.
 for k in range(2):
  t=clock(2.36)
@@ -562,12 +588,6 @@ for k in range(2):
   h[int(S*(m+R(-.004,.004)))]+=.23
  r=sig.oaconvolve(room[:,k]*.76+room[:,1-k]*.24,h)[:N]
  mix[:,k]+=r
-# Small isolated stone impacts pan outwards with the blocks.
-for w,p,fr in [(9.62,-.78,308),(9.69,-.61,196),(10.528,.54,156),(11.83,-.31,233),(12.572,.76,218)]:
- tap(w,-31,fr,p,.19,.64,.39)
- grit(w,.23,-36,56,p,1147,5807,.8,1.7)
-chirr(.59,1387,-.67)
-chirr(1.78,1246,.16)
 mix=sig.sosfilt(filt(30,12300),mix,axis=0)
 mix=np.tanh(mix*2.48)/2.48
 mix[-S:]*=np.linspace(1,0,S)[:,None]
@@ -576,7 +596,7 @@ def loud(x):
  return log,float(re.search(r'I:\s+(-?[0-9.]+) LUFS',log).group(1))
 log,L=loud(mix)
 print(log)
-mix*=gain(-19-L)
+mix*=gain(-16.6-L) # as loud as it is heard: the encoders add nothing, so the check below holds for the film
 print(loud(mix)[0])
 print('Peak per second, dBFS')
 print(np.round(20*np.log10(np.max(np.abs(mix).reshape(52,-1),axis=1)+1e-7)).reshape(-1,13))

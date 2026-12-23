@@ -1,14 +1,13 @@
 // How Emberwatch looks: thatched cottages, the palisade and its watchtowers, the campfire, smoke and lantern light.
-import { cottage as paintHome } from './hamlets.js';
+import { chimneySmoke, cottage as paintHome, flueOf } from './hamlets.js';
 import { state } from '../core/state.js';
 import { EMBERWATCH, campfire, cottages, stakes, towers } from '../world/emberwatch.js';
-import { H, W, cam, ctx } from './canvas.js';
+import { ctx, inView } from './canvas.js';
 import { drawSprite, finishSprite, startSprite } from './sprites.js';
-import { depthSource } from './depth.js';
+import { depthSource, liftOf } from './depth.js';
 import { keep, light } from './gradients.js';
 
 const ink = '#1d1427';
-const seen = (x, y, pad) => x + pad > cam.x && x - pad < cam.x + W && y + pad > cam.y && y - pad < cam.y + H;
 function poly(g, pts, fill, edge = ink, width = 1.6) {
   g.beginPath();
   pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
@@ -77,8 +76,10 @@ function bakeCottage(c, i) {
   } else paintHome(g, w, h, i, (i + 3) % 6);
   return finishSprite();
 }
-function bakeStake(h) {
-  const g = startSprite();
+// As high as the feet have to be to clear it (`vault`, world/emberwatch.js), its point included.
+function bakeStake(high) {
+  const g = startSprite(),
+    h = high - 9;
   poly(
     g,
     [
@@ -148,10 +149,11 @@ function bakeTower() {
 }
 let art = null;
 function bake() {
-  art = {
-    cottages: cottages.map(bakeCottage),
-    stakes: [26, 30, 34].map(bakeStake),
+  return {
+    cottages: new Map(cottages.map((c, i) => [c, bakeCottage(c, i)])),
+    stakes: new Map([...new Set(stakes.map((o) => o.h))].map((h) => [h, bakeStake(h)])),
     tower: bakeTower(),
+    smoking: new Map(cottages.flatMap((c, i) => (c.smoke ? [[c, i]] : []))),
   };
 }
 // Ground: a trodden yard of earth around the fire.
@@ -206,38 +208,26 @@ function drawFire() {
     ctx.fillRect(x + Math.sin(i * 5 + t * 2) * 10 * q, y - 24 - q * 70, 2, 2);
   }
 }
-function drawSmoke(c, i) {
-  const t = state.time;
-  for (let k = 0; k < 4; k++) {
-    const age = (t * 0.22 + k / 4 + i * 0.13) % 1;
-    ctx.fillStyle = `rgba(214,212,206,${0.26 * (1 - age)})`;
-    ctx.beginPath();
-    ctx.arc(c.x + c.w * 0.22 + 6 + Math.sin(age * 5 + i) * 7 + age * 16, c.y - c.h - 14 - age * 58, 4 + age * 11, 0, 6.283);
-    ctx.fill();
-  }
-}
-// Drawn with the ground layer, like Hearthmere: the yard, the cottages, the palisade, the fire.
+// With the ground, like the streets of Hearthmere: only the trodden yard.
 export function drawEmberwatch() {
-  if (!cottages.length && !stakes.length) return;
-  if (!seen(EMBERWATCH.x, EMBERWATCH.y, 1760)) return;
-  if (!art) bake();
-  if (seen(campfire.x, campfire.y, 280)) drawYard();
+  if (cottages.length && inView(campfire.x, campfire.y, 280)) drawYard();
 }
 
-// Runs once at startup, called by main.js: the cottages, the palisade's stakes and the watchtowers stand in the
+// Runs once at startup, called by main.js: the cottages, the palisade, its watchtowers and the fire stand in the
 // depth-sorted pass (render/depth.js), so a tree in front of a cottage covers it and one behind it doesn't.
 export function setupEmberwatchLooks() {
   const cottage = (c) => {
-      drawSprite(art.cottages[c.i], c.x, c.y);
-      if (c.smoke) drawSmoke(c, c.i);
+      drawSprite(art.cottages.get(c), c.x, c.y);
+      if (art.smoking.has(c)) chimneySmoke(ctx, ...flueOf(c), art.smoking.get(c), state.time);
     },
-    stake = (o) => drawSprite(art.stakes[o.i % 3], o.x, o.y),
+    stake = (o) => drawSprite(art.stakes.get(o.h), o.x, o.y),
     tower = (o) => drawSprite(art.tower, o.x, o.y);
   depthSource((add) => {
-    if (!art || !seen(EMBERWATCH.x, EMBERWATCH.y, 1760)) return;
-    cottages.forEach((c, i) => seen(c.x, c.y, 340) && add(c.y, cottage, ((c.i = i), c)));
-    stakes.forEach((o, i) => seen(o.x, o.y, 60) && add(o.y, stake, ((o.i = i), o)));
-    for (const o of towers) if (seen(o.x, o.y, 140)) add(o.y, tower, o);
-    if (seen(campfire.x, campfire.y, 200)) add(campfire.y, drawFire, campfire);
+    if (!inView(EMBERWATCH.x, EMBERWATCH.y, 1760)) return;
+    art ??= bake();
+    for (const c of cottages) if (inView(c.x, c.y, 340)) add(c.y, cottage, c, liftOf(c));
+    for (const o of stakes) if (inView(o.x, o.y, 60)) add(o.y, stake, o, liftOf(o));
+    for (const o of towers) if (inView(o.x, o.y, 140)) add(o.y, tower, o, liftOf(o));
+    if (inView(campfire.x, campfire.y, 200)) add(campfire.y, drawFire, campfire, liftOf(campfire));
   });
 }

@@ -1,16 +1,17 @@
 // The expeditionary companies fight each other on both fronts. Only the host keeps their orders and targets.
-import { canReach, spaceDistance } from '../combat/altitude.js';
-import { enemyShot } from '../combat/hazards.js';
+import { sees, spaceDistance } from '../combat/altitude.js';
 import { burst, emit } from '../core/events.js';
-import { asPlayer, enemyShots, slots, state } from '../core/state.js';
-import { hurtPlayer } from '../player/damage.js';
+import { levelNear } from '../core/party.js';
+import { asPlayer, state } from '../core/state.js';
+import { friendly } from '../encounters/war.js';
 import { unreachable } from '../player/flight.js';
 import { disputeSolid, disputes } from '../world/disputes.js';
 import { setSupport, syncSupport } from '../world/elevation.js';
 import { enemies } from '../world/map.js';
-import { makeSoldier, ROLES } from './soldiers.js';
+import { makeSoldier, ROLES, strikePlayer } from './soldiers.js';
 
 const minds = new WeakMap();
+export const SWING = 0.34; // seconds of a swing or a drawn bow (render/disputes.js draws along it)
 export const fronts = {
   isle: { id: 'isle', troops: [], visitors: [], wave: 0, next: 0 },
   weir: { id: 'weir', troops: [], visitors: [], wave: 0, next: 0 },
@@ -21,13 +22,12 @@ const marchingNames = {
   weir: { knight: 'Lock guard', archer: 'Sentry', captain: 'Seal keeper' },
 };
 export const sign = (side) => (side === 'sun' ? 1 : -1);
-const friendly = (side) => !slots[0].progress.war?.side || slots[0].progress.war.side === side;
 
 // Regulars enter at the side they hold. A seal squad flanks the regulator from the far bank.
 function dispatch(front, side, role, n, offset, y, flank = false) {
   const { x: cx, y: cy } = disputes[front.id];
   const e = makeSoldier(side, role, 0, n, cx + offset, cy + y);
-  const level = Math.min(65, Math.max(1, ...front.visitors.map((s) => s.avatar.level)));
+  const level = Math.min(65, levelNear(disputes[front.id], 4000)); // of whoever is anywhere on this front
   const max = Math.round((role === 'captain' ? 350 : e.max * 0.57) * (1 + level * 0.064));
   const damage = Math.round((role === 'captain' ? 15 : e.damage * 0.6) * (1 + level * 0.04));
   Object.assign(e, {
@@ -122,31 +122,11 @@ function attack(e, m) {
     battleCue(m.front, bow ? e : foe, bow ? 'draw' : e.role === 'captain' ? 'hit' : 'enemyHit');
     m.front.nextClash = state.time + (bow ? 0.83 : 0.55);
   }
-  e.swing = 0.34;
+  e.swing = SWING;
   e.shootingPlayer = !!m.slot;
   e.tx = Math.round(foe.x);
   e.ty = Math.round(foe.y);
-  if (m.slot) {
-    if (e.role === 'archer') {
-      const d = Math.hypot(foe.x - e.x, foe.y - e.y) || 1;
-      enemyShots.push(
-        enemyShot(
-          {
-            x: e.x,
-            y: e.y,
-            vx: ((foe.x - e.x) * 290) / d,
-            vy: ((foe.y - e.y) * 290) / d,
-            life: 1.4,
-            r: 6,
-            damage: e.damage,
-          },
-          e,
-          foe,
-        ),
-      );
-    } else if (foe.inv <= 0) asPlayer(m.slot, () => hurtPlayer(e.damage, 0.65, 5, e.name, false));
-    return;
-  }
+  if (m.slot) return strikePlayer(e, m.slot, e.role === 'archer' && { speed: 290, life: 1.4 });
   foe.hit = 0.16;
   foe.hp = Math.max(0, foe.hp - e.damage * 2.2);
   burst(foe.x, foe.y - 6, '#ffe3a8', foe.hp ? 2 : 8);
@@ -222,8 +202,6 @@ function step(e, m, t, dt) {
 export function moveCompany(e, dt) {
   const m = minds.get(e);
   if (!m) return;
-  e.hit = Math.max(0, e.hit - dt);
-  e.slow = Math.max(0, e.slow - dt);
   e.cool = Math.max(0, e.cool - dt);
   e.swing = Math.max(0, e.swing - dt);
   if ((m.think -= dt) <= 0) {
@@ -236,9 +214,7 @@ export function moveCompany(e, dt) {
     y = e.y;
   const archer = e.role === 'archer';
   const inReach =
-    foe &&
-    spaceDistance(e, foe) <= ROLES[e.role].reach + (archer ? 0 : e.r + foe.r) &&
-    canReach(e, foe, archer ? 'shot' : 'melee');
+    foe && spaceDistance(e, foe) <= ROLES[e.role].reach + (archer ? 0 : e.r + foe.r) && sees(e, foe, archer ? 'shot' : 'melee');
   e.ai.state = foe ? 'combat' : 'march';
   if (inReach && e.cool <= 0) attack(e, m);
   step(e, m, inReach ? e : foe || march(e, m), dt);

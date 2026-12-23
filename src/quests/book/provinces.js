@@ -85,7 +85,7 @@ export const CIVIL_TASKS = [
         spread: 96,
         count: 3,
         at: [10829, 21610],
-        text: 'Collect three windfalls southeast of the Pear Hollow inn',
+        text: 'Collect three windfalls south of the Pear Hollow inn',
       },
     ],
     outro: ['Hear that little clunk? Every dog in Bellfoundry has just run to the door. Give them an apple each.'],

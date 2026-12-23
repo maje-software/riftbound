@@ -1,7 +1,8 @@
 // Pose tracks for the six hero rigs. Local +x faces the target. All clocks are in simulation seconds.
+import { GAIT } from '../core/constants.js';
 import { loadShot } from '../items/loadout.js';
-import { bowFrame } from './castArt.js';
-import { movement, balance } from './kinematics.js';
+import { LOOSE, bowFrame } from './castArt.js';
+import { balance, breathing, movement } from './kinematics.js';
 
 const tracks = {
   warrior: ['cleave', 'crush', 'rally', 'brace', 'rush', 'cleave', 'rally', 'crush'],
@@ -63,13 +64,13 @@ export function gesture(a, t, pose, dead, cue) {
     local = Math.atan2(Math.sin(face), Math.abs(Math.cos(face))),
     speed = dead ? 0 : Math.min(1, a.walkBlend || 0),
     run = a.mount || a.fallT ? 0 : speed * (1 - ease(a.alt || 0, 0, 0.3)) * (1 - drift.dash),
-    // RIDER_UP already follows the actual spine. Only the upper body counters the canter.
+    // The seat (drawMount) already follows the actual spine. Only the upper body counters the canter.
     saddle = a.mount ? -Math.sin((a.walkCycle || 0) * 0.5 - 0.56) * 0.61 * speed : 0,
-    phase = (a.walkCycle || 0) * 0.52,
+    phase = (a.walkCycle || 0) * GAIT,
     step = run * Math.cos(phase),
     dx = dir * drift.dx,
     dy = drift.dy,
-    breath = Math.sin(t * (a.bodyId === 'female' ? 2.96 : 2.52));
+    breath = breathing(a, t);
   // At each contact the mass settles over the support foot, then rises into passing.
   const settle = Math.cos(2 * phase - 0.74) * run,
     bob = run * 0.94 - settle * 1.66,
@@ -105,7 +106,6 @@ export function gesture(a, t, pose, dead, cue) {
     angle: dir === 1 ? pose : Math.PI - pose,
     flash: 0,
     twoHanded: warrior && ['hammer', 'axe'].includes(a.look?.mainhand?.weapon) && !a.look?.offhand,
-    classId: id,
     cast: move,
     offFlash: 0,
     chop: cue?.finisher || move === 'crush',
@@ -122,7 +122,7 @@ export function gesture(a, t, pose, dead, cue) {
     rig.spread = 1.9;
   }
   if (ranger) rig.bow = bowFrame(10);
-  if (!focus || !move) return balance(a, t, rig, drift, dead, portrait);
+  if (!focus || !move) return finish(a, t, rig, drift, dead, portrait, cue);
   // Anticipation, impulse and overshoot are separate channels. The wrists follow
   // the weapon track; the pelvis and the second hand can lead or lag that motion.
   let target = rig.angle,
@@ -225,7 +225,7 @@ export function gesture(a, t, pose, dead, cue) {
       rig.lift = -2.4 * pull - (high ? 11 * ease(cast, 0, 0.123) : 0);
       rig.spread = 3.3 * pull;
       weight = -0.78 * pull + 0.72 * kick;
-      const release = Math.sin(Math.PI * ease(draw, 0.12, 0.24));
+      const release = Math.sin(Math.PI * ease(draw, LOOSE, 2 * LOOSE));
       sink = pull * 2.1 - release * 1.42;
       rig.lean -= 0.063 * pull;
       rig.reach += 3.2 * release;
@@ -357,5 +357,29 @@ export function gesture(a, t, pose, dead, cue) {
   rig.second *= focus;
   rig.reach *= focus;
   rig.lift *= focus;
-  return balance(a, t, rig, drift, dead, portrait);
+  return finish(a, t, rig, drift, dead, portrait, cue);
+}
+// What every pose gets at the end, whichever track it came from: balance, the grip of weapons at rest, room for the build.
+function finish(a, t, rig, drift, dead, portrait, cue) {
+  balance(a, t, rig, drift, dead, portrait);
+  const lastFight = Math.max(a.foughtAt ?? -Infinity, a.bowAt ?? -Infinity);
+  // Put away: carried on the back or at the belt.
+  rig.stored = !portrait && !dead && !a.fallT && !cue && !rig.focus && !(a.swordSwing > 0) && !!(a.mount || t - lastFight > 4.3);
+  if (rig.bow && !rig.stored) {
+    const { bow } = rig,
+      stock = ['gun', 'crossbow'].includes(a.look?.mainhand?.weapon);
+    // Keep both palms on the weapon between casts. Release the string only for the recoil.
+    if (stock && !rig.drawing) Object.assign(bow, { grip: 18, hand: 3, reload: 0 });
+    else if (!stock && !rig.drawing) bow.hand = bow.grip + bow.string;
+    if (!rig.drawing || stock || bow.burst === undefined || bow.hold < 0.01) bow.hold = 1;
+    rig.drawing = true;
+    rig.reach = 0;
+  }
+  // Preserve the foot contact and hitbox. Raise the belt to make space for the cuirass.
+  const lift = a.raceId === 'stonekin' ? 1.3 : a.bodyId === 'female' ? 3 : 2.3;
+  rig.y -= lift;
+  rig.lift -= lift;
+  const across = a.raceId === 'stonekin' ? 1.4 : a.raceId === 'dreadborn' ? 1.15 : a.raceId === 'sylvan' ? -0.8 : 0;
+  if (!rig.twoHanded && !rig.drawing) rig.freeX -= 1.8 + across;
+  return rig;
 }

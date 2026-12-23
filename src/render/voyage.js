@@ -5,7 +5,7 @@ import {audio} from '../audio/audio.js';
 import {hash2 as hash,clamp} from '../core/math.js';
 import {player,state} from '../core/state.js';
 import {hour,isNight} from '../world/day.js';
-import {frontSettings} from '../ui/frontierPanel.js';
+import { frontSettings } from '../save/settings.js';
 const {sin,cos,PI}=Math, tau=2*PI, sea=421;
 const mod=(u,w)=>u-w*Math.floor(u/w);
 function oval(g,x,y,w,h,c){

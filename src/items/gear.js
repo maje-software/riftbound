@@ -3,9 +3,11 @@ import { leaveEquipment } from './field.js';
 import { canWield, destination, paired, family, fitDrop } from './loadout.js';
 import { affinity } from './attributes.js';
 import { gameSfx, toast, uiChanged } from '../core/events.js';
+import { report } from '../core/failures.js';
 import { clamp } from '../core/math.js';
 import { simRng } from '../core/seed.js';
 import { bag, gear, player, state } from '../core/state.js';
+import { bossIds } from './regalia.js';
 import { drink } from './tonics.js';
 import { pleases } from '../player/faith.js';
 import { refreshAppearance } from '../player/origins.js';
@@ -29,8 +31,9 @@ export const equipmentBases = [
   { equipSlot: 'mainhand', name: 'Voidforged Hellfrost', icon: '⚔', stats: { vitality: 3, attack: 12 } },
   { equipSlot: 'cloak', name: 'Starweave Cloak', icon: '◈', stats: { vitality: 5, haste: 2 } },
 ];
+export const POWER = { Common: 1, Rare: 1.5, Epic: 2.1, Legendary: 3 }; // times the stats above
 function makeRelic(base, rarity) {
-  const mult = { Common: 1, Rare: 1.5, Epic: 2.1, Legendary: 3 }[rarity];
+  const mult = POWER[rarity];
   return {
     ...base,
     id: 'shadow_relic_' + ++state.expansionItemId,
@@ -72,7 +75,7 @@ export const dropRelic = (at, base, rarity) => addRelic(base, rarity, at);
 export const dropPattern = (at, base, rarity, temporary) => grantPattern(base, rarity, at, temporary);
 export function equipRelic(i, other = false) {
   const it = bag[i];
-  if (!it?.equipSlot || !Number.isInteger(i) || !Object.hasOwn(gear, it.equipSlot) || state.dead || state.downed || state.won) return;
+  if (!it?.equipSlot || !Number.isInteger(i) || !Object.hasOwn(gear, it.equipSlot) || state.dead || state.downed) return;
   if (it.order && it.order !== player.classId) return toast('WRONG ARMOUR CLASS');
   if (it.bound && it.bound !== player.classId) return toast('REQUIRES ' + it.bound.toUpperCase());
   if (it.equipSlot === 'mainhand' && !canWield(player.classId, it.weapon)) return toast('RANGER · BOW, CROSSBOW OR GUN ONLY');
@@ -86,29 +89,32 @@ export function equipRelic(i, other = false) {
 // The empty slot stays empty on the host, joining guests and restored campaigns.
 export function removeCloak() {
   const it = gear.cloak;
-  if (!it || state.dead || state.downed || state.won) return;
+  if (!it || state.dead || state.downed) return;
   replaceGear('cloak', null);
   bag.push({ ...it, equipSlot: 'cloak' });
   notifyKit('IN YOUR BAG · ' + it.name);
 }
 export function removeAccessory(slot) {
-  if (!paired(family(slot)) || !gear[slot] || state.dead || state.downed || state.won) return;
+  if (!paired(family(slot)) || !gear[slot] || state.dead || state.downed) return;
   const it = gear[slot];
   replaceGear(slot, null);
   bag.push({ ...it, equipSlot: family(slot) });
   notifyKit('IN YOUR BAG · ' + it.name);
 }
-function replaceGear(slot, it) {
-  const old = gear[slot];
-  const da = (it?.stats?.attack || 0) - (old?.stats?.attack || 0),
-    dv = (it?.stats?.vitality || 0) - (old?.stats?.vitality || 0);
-  player.shotDamage = Math.max(1, player.shotDamage + da);
-  player.max = Math.max(1, player.max + dv);
+// Attack and vitality of what is worn count into the hero's own numbers (which are saved). Call it whenever they change.
+export function wornStats(attack, vitality) {
+  player.shotDamage = Math.max(1, player.shotDamage + attack);
+  player.max = Math.max(1, player.max + vitality);
   player.hp = clamp(player.hp, 0, player.max);
-  gear[slot] = it;
-  if (slot === 'mainhand' && player.awakeCasts) player.awakeCasts = 0;
   applyTalents(); // health talents count a share of the new max health
   refreshAppearance();
+}
+function replaceGear(slot, it) {
+  const old = gear[slot],
+    gain = (stat) => (it?.stats?.[stat] || 0) - (old?.stats?.[stat] || 0);
+  gear[slot] = it;
+  if (slot === 'mainhand' && player.awakeCasts) player.awakeCasts = 0;
+  wornStats(gain('attack'), gain('vitality'));
 }
 function notifyKit(message) {
   uiChanged('hideTooltip');
@@ -148,14 +154,24 @@ const namedRelics = {
   },
   void: { equipSlot: 'mainhand', name: 'Singularity Edge', icon: '⚔', stats: { attack: 20, haste: 9 }, rarity: 'Legendary' },
 };
+// A dungeon or world boss has fallen: goes into the current player's record, counts for quests and pleases the gods.
+// True if it is their first time.
+export function bossFell(id) {
+  const { bosses } = progress(),
+    first = !bosses.includes(id);
+  if (!bossIds.includes(id)) report('record of ' + id, new Error('not in bossIds (items/regalia.js)'));
+  if (first) bosses.push(id);
+  didDeed(id);
+  pleases('boss');
+  return first;
+}
+// The same for the five that leave a relic with a name of its own.
 export function bossRelic(id, from = player) {
   const p = progress(),
     base = namedRelics[id];
   if (id === 'void') p.voidWins++;
-  didDeed(id);
-  pleases('boss');
-  if (p.bosses.includes(id) && id !== 'void') return;
-  if (!p.bosses.includes(id)) p.bosses.push(id);
+  const first = bossFell(id);
+  if (!first && id !== 'void') return;
   if (id === 'void' && p.edgeWon) return;
   if (id === 'void' && p.voidWins < 12 && simRng() >= 0.025) {
     if (p.voidWins === 1) dropRelic(from, base, 'Rare');

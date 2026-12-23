@@ -1,7 +1,6 @@
 // The Orison Wyrm. Its ghost and its bones follow the same travelling curve.
 (() => {
-  const { PI, abs, sin, cos, atan2, sqrt, min, max } = Math,
-    TAU = 2 * PI;
+  const { PI, sin, cos, atan2, min, max } = Math;
   const saturate = (x) => min(1, max(0, x)),
     smooth = (x) => ((x = saturate(x)), x * x * (3 - 2 * x)),
     rand = (i) => {
@@ -14,8 +13,7 @@
     sea = '#11657b',
     jade = '#31bcb9',
     ice = '#8dfdf6',
-    white = '#e0ffff',
-    gold = '#ffe6a2';
+    white = '#e0ffff';
   let c, T, t, detail;
   // Reuse engraved contours across every dragon. Only fixed path strings are cached.
   const contours = new Map(),
@@ -506,8 +504,7 @@
     t = seconds + phase / 2.83;
     T = 5.5 * t;
     detail = scale > 0.52;
-    push(x, y, 0, scale * dir, scale);
-    c.rotate(bank);
+    push(x, y, bank, scale * dir, scale); // turned first, then mirrored, as in drake.js: bank means the same for both
     c.lineJoin = 'round';
     c.lineCap = 'round';
     glow(56, -21, 372, '#0cffed', 0.25, 0.47);
@@ -544,6 +541,6 @@
       my = 7 + 24 * b;
     const u = hx + mx * cos(ar) - my * sin(ar),
       v = hy + mx * sin(ar) + my * cos(ar);
-    return { x: x + scale * dir * (u * cos(bank) - v * sin(bank)), y: y + scale * (u * sin(bank) + v * cos(bank)) };
+    return { x: x + scale * (dir * u * cos(bank) - v * sin(bank)), y: y + scale * (dir * u * sin(bank) + v * cos(bank)) };
   };
 })();

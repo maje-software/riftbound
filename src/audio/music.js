@@ -343,18 +343,6 @@ const THEMES = {
     density: 0.5,
     high: 12,
   },
-  warren: {
-    key: 43,
-    mode: 'dorian',
-    prog: [0, 3, 4, 0],
-    step: 0.28,
-    lead: 'harp',
-    pad: 'mist',
-    bass: 'drone',
-    drums: 'k...s.k.k...s...',
-    density: 0.5,
-    high: 12,
-  },
   belfry: {
     key: 39,
     mode: 'phrygian',
@@ -400,6 +388,7 @@ const THEMES = {
     high: 12,
   },
 };
+THEMES.warren = THEMES.mine;
 
 const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
 const degree = (theme, d) => {
@@ -731,8 +720,11 @@ export function themeAt(x, y, intense) {
   if (pocket === 'rift') return 'maw';
   if (pocket === 'archive') return archive.mode === 'fight' || archive.mode === 'turn' ? 'witness' : 'archive';
   if (pocket === 'aerie') return intense ? 'battle' : 'deep';
-  if (pocket === 'mine') return pocket;
-  if (pocket) return pocket in THEMES ? pocket : 'verdant';
+  if (pocket === 'hemon') return intense ? 'battle' : 'maw';
+  if (pocket) {
+    if (!(pocket in THEMES) && import.meta.env?.DEV) console.warn('No music for ' + pocket);
+    return pocket in THEMES ? pocket : 'verdant';
+  }
   if (intense) return 'battle';
   const layer = layerOf(y);
   if (layer === 'sky') return 'sky';
@@ -772,6 +764,9 @@ export const followedTheme = () => follow.theme;
 // ---- The player ----------------------------------------------------------------------------------------------------------------
 const music = { theme: null, step: 0, motif: [] };
 
+// After a pause it starts anew with the theme of the place, instead of finishing a phrase of somewhere else.
+export const forgetTheme = () => (music.theme = null);
+
 // A melody of 16 eighth notes for one bar: steps up and down the scale, mostly landing on the chord.
 function makeMotif(theme) {
   const out = [];
@@ -799,13 +794,8 @@ export function playMusicStep(audio, when, want, intense) {
   // A new place (or a fight starting) changes the theme at the next bar: fights may cut in, places wait for the phrase.
   // Crossing a palace threshold or disembarking is an abrupt change of acoustic space.
   const passage = immediateThemes.has(want) || immediateThemes.has(music.theme);
-  if (!music.theme || (want !== music.theme && (passage || (music.step % 16 === 0 && (want === 'battle' || music.step % 64 === 0))))) {
-    if (want !== music.theme) {
-      music.theme = want;
-      music.step = 0;
-      music.motif = [];
-    }
-  }
+  if (!music.theme || (want !== music.theme && (passage || (music.step % 16 === 0 && (want === 'battle' || music.step % 64 === 0)))))
+    Object.assign(music, { theme: want, step: 0, motif: [] });
   const theme = THEMES[music.theme],
     s = music.step % 16,
     bar = Math.floor(music.step / 16) % 4,
@@ -824,7 +814,7 @@ export function playMusicStep(audio, when, want, intense) {
     note(audio, hz(degree(theme, chord + m.d + variation) + theme.high), when, theme.step * m.hold, 0.07, LEADS[theme.lead]);
   }
   // In outdoor night arrangements a descending celesta answers each phrase, while the drums draw back.
-  const moon = intense ? 0 : audio.garden?.moon || 0;
+  const moon = intense ? 0 : audio.score?.dark || 0;
   if (moon > 0.04 && (s === 3 || s === 10 || s === 13)) {
     const answer = degree(theme, chord + (s === 3 ? 6 : s === 10 ? 4 : 2));
     note(audio, hz(answer+12), when, theme.step*2.8, moon*0.038, LEADS.celesta);

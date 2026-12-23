@@ -1,7 +1,7 @@
 // Bellwake's artillery and the Glass Weir's floodgates. Both front lines run on the host, even when no player is there.
-import { burst, gameSfx, toast } from '../core/events.js';
+import { burst, emit, gameSfx, toast } from '../core/events.js';
 import { alivePlayers, forEachHittable } from '../core/party.js';
-import { asPlayer, lootState, player, slots, state } from '../core/state.js';
+import { asPlayer, lootState, player, state } from '../core/state.js';
 import { battleCue, fronts, moveCompany, muster, sealCompany, sign } from '../enemies/companies.js';
 import { grantCurrency } from '../items/loot.js';
 import { receiveHealing } from '../player/healing.js';
@@ -10,10 +10,23 @@ import { airborne } from '../player/flight.js';
 import { killXp } from '../player/progress.js';
 import { didService } from '../player/service.js';
 import { didDeed } from '../quests/journey.js';
-import { bridgeOpen, disputeAt, disputeSolid, disputes, disputeState, highTide } from '../world/disputes.js';
+import {
+  BURST,
+  DEPARTS,
+  ESCORT,
+  FLIGHT,
+  RALLY,
+  bridgeOpen,
+  captureRadius,
+  disputeAt,
+  disputeSolid,
+  disputes,
+  disputeState,
+  highTide,
+} from '../world/disputes.js';
 import { setSupport } from '../world/elevation.js';
 import { FACTIONS } from '../world/front.js';
-import { routeSeconds, routes, secureRoute, supplyDuration } from '../world/prosperity.js';
+import { needsShipment, routes, secureRoute, supplyDuration } from '../world/prosperity.js';
 import { war } from './war.js';
 
 const here = () => disputeAt(player.x, player.y);
@@ -21,19 +34,22 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const wait = (at) => Math.max(0, Math.ceil(at - state.time));
 const assistance = new WeakMap();
 const frontList = [fronts.isle, fronts.weir];
-const captureRadius = 175;
-const escortSeconds = 10;
 const guarding = (s, id) => !airborne(s.avatar) && distance(s.avatar, disputes[id]) <= captureRadius;
+// A line and a sound for everybody on this front, once.
+function tell(front, text, sound) {
+  const to = front.visitors.map((s) => s.id);
+  emit({ type: 'toast', text, to });
+  if (sound) emit({ type: 'sfx', name: sound, to });
+}
 
-function delivery(id, side, rewarded = new Map()) {
+// The news is for everybody, wherever they are. Whoever helped reads the same line with what they earned.
+function delivery(id, side, paid = new Map()) {
   secureRoute(id, side);
-  if (rewarded.size) disputeState[id].convoy = { side, at: state.time, defence: false };
+  if (paid.size) disputeState[id].convoy = { side, at: state.time, defence: false };
   const notice = routes[id].name.toUpperCase() + ' · ' + routes[id].discount + '% OFF FOR ' + supplyDuration / 60 + ' MIN';
-  for (const s of slots)
-    asPlayer(s, () => {
-      gameSfx('horn');
-      toast(notice + (rewarded.has(s) ? ' · +' + rewarded.get(s) + ' GOLD' : ''));
-    });
+  emit({ type: 'toast', text: notice, pid: 0 });
+  emit({ type: 'sfx', name: 'horn', pid: 0 });
+  for (const [s, gold] of paid) asPlayer(s, () => toast(notice + ' · +' + gold + ' GOLD'));
 }
 
 // A party arriving after its army has taken the post can protect a shipment instead.
@@ -44,7 +60,7 @@ function escort(front) {
   if (!ds.owner || ds.owner !== war.pledge || ds.planted !== ds.owner || !front.visitors.some((s) => guarding(s, front.id))) {
     ds.escortUntil = 0;
     ds.convoy = null;
-    for (const s of front.visitors) asPlayer(s, () => toast('CONVOY WITHDREW · RALLY AGAIN AT THE STANDARD'));
+    tell(front, 'CONVOY WITHDREW · RALLY AGAIN AT THE STANDARD');
   } else if (state.time >= ds.escortUntil) {
     ds.escortUntil = 0;
     delivery(front.id, ds.owner);
@@ -71,25 +87,26 @@ function capture(front, push, seconds) {
   if (ds.owner && sign(ds.owner) * ds.meter <= 0) ds.owner = null;
   if (ds.owner || Math.abs(ds.meter) < 1) return;
   ds.owner = ds.meter === 1 ? 'sun' : 'moon';
-  const rewarded = new Map();
+  const paid = new Map();
   for (const s of front.visitors)
     asPlayer(s, () => {
       const credit = assistance.get(player);
       const helped = credit?.id === front.id && credit.side === ds.owner && credit.until > state.time;
       if (ds.owner === war.pledge && (helped || guarding(s, front.id))) {
         const before = lootState.coins;
-        didService('banner');
-        didDeed('banner');
         grantCurrency('coin', 8);
-        rewarded.set(s, lootState.coins - before);
+        paid.set(s, lootState.coins - before);
         assistance.delete(player);
       }
     });
-  if (rewarded.size) return delivery(front.id, ds.owner, rewarded);
-  for (const s of front.visitors)
+  if (!paid.size)
+    return tell(front, FACTIONS[ds.owner].short + ' TOOK ' + disputes[front.id].sites[0].name.toUpperCase(), 'horn');
+  delivery(front.id, ds.owner, paid);
+  // Last, because only the latest line stays on screen: an order fulfilled, a new rank, the next step of a quest.
+  for (const s of paid.keys())
     asPlayer(s, () => {
-      gameSfx('horn');
-      toast(FACTIONS[ds.owner].short + ' TOOK ' + disputes[front.id].sites[0].name.toUpperCase());
+      didService('banner');
+      didDeed('banner');
     });
 }
 
@@ -120,7 +137,7 @@ function broadside(side, manual = false) {
       x: Math.round(target.x),
       y: Math.round(target.y),
       side,
-      at: state.time + 1.9 + i * 0.82,
+      at: state.time + FLIGHT + i * 0.82,
       r: manual ? 174 : 144,
       from: side === 'sun' ? 1 : 2,
       manual,
@@ -144,8 +161,8 @@ function checkArtillery() {
 function fireBatteries(front, advantage) {
   const ds = disputeState.isle;
   if (!front.volley || front.volley <= state.time) {
-    const side = (front.barrage = (front.barrage || 0) + 1);
-    broadside(side % 3 === 0 ? advantage : side % 2 === 0 ? 'sun' : 'moon');
+    const volley = (front.barrage = (front.barrage || 0) + 1);
+    broadside(volley % 3 === 0 ? advantage : volley % 2 === 0 ? 'sun' : 'moon');
     front.volley = state.time + 5.6;
   }
   for (const q of ds.rounds) {
@@ -160,18 +177,14 @@ function fireBatteries(front, advantage) {
     battleCue(front, q, 'slam');
   }
   checkArtillery();
-  for (let i = ds.rounds.length - 1; i >= 0; i--) if (state.time > ds.rounds[i].at + 0.65) ds.rounds.splice(i, 1);
+  for (let i = ds.rounds.length - 1; i >= 0; i--) if (state.time > ds.rounds[i].at + BURST) ds.rounds.splice(i, 1);
 }
 
 function reverseFlow() {
   const ds = disputeState.weir;
   ds.flow = 2 - ds.flow;
   ds.flowUntil = state.time + 36;
-  for (const s of fronts.weir.visitors)
-    asPlayer(s, () => {
-      gameSfx('wave');
-      toast((ds.flow === 0 ? 'NORTH' : 'SOUTH') + ' SPAN DRAINED · ACTIVATE ITS ESCORT SEAL');
-    });
+  tell(fronts.weir, (ds.flow === 0 ? 'NORTH' : 'SOUTH') + ' SPAN DRAINED · ACTIVATE ITS ESCORT SEAL', 'wave');
 }
 
 // The raised bridge is always safe. A flood carries stragglers back to dry land.
@@ -207,7 +220,7 @@ function updateDisputes(dt) {
     const advantage = (isle ? highTide(state.time) : ds.flow === 0) ? 'sun' : 'moon';
     const visitors = alive.filter((s) => disputeAt(s.avatar.x, s.avatar.y) === id);
     if (own.planted && own.plantUntil <= state.time) own.planted = null;
-    if (!visitors.length || (own.convoy && state.time - own.convoy.at > 11)) own.convoy = null;
+    if (!visitors.length || (own.convoy && state.time - own.convoy.at > DEPARTS)) own.convoy = null;
     if (!visitors.length) {
       own.escortUntil = 0;
       if (front.visitors.length) {
@@ -241,25 +254,25 @@ function action(i, id, side) {
     isle = id === 'isle';
   if (!side) return { message: 'Pledge to a ruler to fight here' };
   if (i === 0) {
-    const defend = ds.owner === side && routeSeconds(id, side) <= 120;
+    const defend = ds.owner === side && needsShipment(id, side);
     if (ds.escortUntil) return { message: 'Guard the convoy · Stay here for ' + wait(ds.escortUntil) + 's' };
     return {
       label: defend
-        ? 'Rally and guard a convoy · ' + escortSeconds + 's'
+        ? 'Rally and guard a convoy · ' + ESCORT + 's'
         : isle
           ? 'Ring the Storm Bell · Rally marines'
           : 'Prime the Regulator · Rally guards',
       delay: wait(ds.plantUntil),
       perform() {
         ds.planted = side;
-        ds.plantUntil = state.time + 12;
+        ds.plantUntil = state.time + RALLY;
         contribute(id);
         gameSfx('horn');
         if (defend) {
-          ds.escortUntil = state.time + escortSeconds;
+          ds.escortUntil = state.time + ESCORT;
           ds.convoy = { side, at: ds.escortUntil, defence: true };
         }
-        toast(defend ? 'GUARD THE CONVOY · STAY BY THE STANDARD' : 'HOLD THE STANDARD · REINFORCED FOR 12s');
+        toast(defend ? 'GUARD THE CONVOY · STAY BY THE STANDARD' : 'HOLD THE STANDARD · REINFORCED FOR ' + RALLY + 's');
       },
     };
   }
@@ -338,6 +351,7 @@ function status() {
 export const disputeFight = {
   id: 'disputes',
   busy: () => false,
+  joins: (s) => !!disputeAt(s.avatar.x, s.avatar.y),
   reset() {},
   state: disputeState,
   owns: (e) => e.kind === 'company',

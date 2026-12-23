@@ -3,7 +3,8 @@ import { species } from './heath.js';
 import { grove } from './highlands.js';
 import { hash2 } from '../core/math.js';
 import { W, canvas, stillCanvas } from './canvas.js';
-const cache = new Map();
+import { shelf } from './pictures.js';
+const crowns = shelf();
 const inks = [
   ['#172727', '#234236', '#416732', '#679138', '#a5bf48', '#e2db69'],
   ['#11202a', '#15373a', '#1e5350', '#32765d', '#66a568', '#ace293'],
@@ -16,7 +17,8 @@ const inks = [
   ['#120c0d', '#26130f', '#3f1a12', '#5f2414', '#a8421c', '#ff9a45'], // 8: Ashfall Vale, charred and ember-lit
   ['#0c1a12', '#123020', '#1c4a2a', '#2c6b34', '#5a9a3c', '#b6e07a'], // 9: Thornglade, deep old green
 ];
-function build(id, v) {
+// One species and version at full size. tests/scenery.mjs checks that nothing reaches the edge of this picture.
+export function bigCrown(id, v) {
   const c = stillCanvas(410, 410);
   const g = c.getContext('2d');
   g.scale(2.05, 2.05);
@@ -187,15 +189,12 @@ function shrink(src, n) {
   g.drawImage(src, 0, 0, n, n);
   return c;
 }
+// Made from the next size up, so each step shrinks by less than half (sharper than one big step).
+const sized = (id, v, i) =>
+  crowns.keep((id * 10 + v) * 3 + i, () => (i === SIZES.length - 1 ? bigCrown(id, v) : shrink(sized(id, v, i + 1), SIZES[i])));
 function crown(id, v, px) {
-  const k = id * 10 + v;
-  let tiers = cache.get(k);
-  if (!tiers) cache.set(k, (tiers = [null, null, build(id, v)]));
-  let i = SIZES.findIndex((n) => n >= px);
-  if (i < 0) i = SIZES.length - 1;
-  // Made from the next size up, so each step shrinks by less than half (sharper than one big step).
-  for (let j = SIZES.length - 2; j >= i; j--) tiers[j] ??= shrink(tiers[j + 1], SIZES[j]);
-  return tiers[i];
+  const i = SIZES.findIndex((n) => n >= px);
+  return sized(id, v, i < 0 ? SIZES.length - 1 : i);
 }
 export function paintCrown(g, id, seed, h) {
   const v = Math.floor(seed * 31) % 5,

@@ -1,20 +1,21 @@
 // Surface entrances, interior layer order and the two keepers' telegraphs.
-import {beam} from '../render/spellfront.js';
-import {forecourt} from '../render/doorways.js';
+import { beam } from '../render/spellfront.js';
+import { forecourt } from '../render/doorways.js';
 import { state } from '../core/state.js';
 import { terrainZ } from '../world/elevation.js';
 import { wayhouseList } from '../world/wayhouses.js';
-import { ctx as g, cam } from '../render/canvas.js';
-import { art, at, circle, plate, line, view, tau, sat } from '../render/battlePaint.js';
+import { ctx as g, inView } from '../render/canvas.js';
+import { art, at, circle, plate, line, tau, sat } from '../render/battlePaint.js';
 import { drawCombat, drawParty } from '../render/actors.js';
+import { openView } from '../render/effects.js';
 import { wayhouseFloor, outsideMouth, outsideLantern } from '../render/wayhouseArt.js';
-import { runMarks, excursion } from './refuges.js';
+import { AFTERGLOW, runMarks, excursion } from './refuges.js';
 export { refugeKeeper } from '../render/waykeepers.js';
 
 export function refugeGates() {
   for (const { gate, colour } of wayhouseList) {
-    if (!view(gate.x, gate.y, 220)) continue;
-    at(gate.x, gate.y-terrainZ(gate.x,gate.y), 1, 0, () => {
+    if (!inView(gate.x, gate.y, 220)) continue;
+    at(gate.x, gate.y - terrainZ(gate.x, gate.y), 1, 0, () => {
       circle(0, 0, 50, 22, colour + '34', 0, colour, 1.8);
       circle(0, 0, 43, 18, null, 0, colour + '9f', 1.4);
       for (let i = 0; i < 8; i++) {
@@ -26,9 +27,9 @@ export function refugeGates() {
 }
 export function outsideWayhouses() {
   for (const { gate, name, tower, colour } of wayhouseList) {
-    if (!view(gate.x, gate.y, 430)) continue;
+    if (!inView(gate.x, gate.y, 430)) continue;
     at(0, -terrainZ(gate.x, gate.y), 1, 0, () => {
-      at(gate.x,gate.y,1,0,()=>forecourt(tower?'beacon':'briar',294,colour));
+      at(gate.x, gate.y, 1, 0, () => forecourt(tower ? 'beacon' : 'briar', 294, colour));
       if (tower) outsideLantern(gate, state.time);
       else outsideMouth(gate, state.time);
       plate(name, gate.x, gate.y + (tower ? 52 : -175), colour);
@@ -43,9 +44,9 @@ function telegraph(h) {
     r = h.r,
     s = h.span;
   at(h.x, h.y, 1, h.angle, () => {
-    if (hot) g.globalAlpha *= sat(1 - (h.age - h.wait) / 0.32);
+    if (hot) g.globalAlpha *= sat(1 - (h.age - h.wait) / AFTERGLOW);
     if (s) {
-      beam(star?'tide':'thorn',-s,2*s,r,f,hot);
+      beam(star ? 'tide' : 'thorn', -s, 2 * s, r, f, hot);
     } else {
       circle(0, 0, r, r, hot ? '#fbffbe8a' : '#ff532345', 0, c, 3);
       circle(0, 0, Math.max(2, r * (1 - f)), Math.max(2, r * (1 - f)), null, 0, '#fff4c7', 2);
@@ -68,12 +69,11 @@ function telegraph(h) {
   });
 }
 export function drawRefuge(site) {
-  g.save();
-  g.translate(-cam.x, -cam.y);
+  openView(g);
   g.lineCap = g.lineJoin = 'round';
   wayhouseFloor(site, excursion);
   for (const h of runMarks) if (h.site === site.id) telegraph(h);
-  drawCombat(view);
+  drawCombat(inView);
   drawParty();
   g.restore();
 }

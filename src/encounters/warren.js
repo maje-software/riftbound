@@ -2,33 +2,24 @@
 // moths Lumen and Dusksilk pair a cone with a ring (kill one and the other hurries), and the Brass Kestrel dives, sends out a
 // ring of gears with one gap, and at half health sweeps a turning beam.
 import { sideHint, sideAction, strength } from './annexes.js';
-import { shape, clearShapes } from '../combat/shapes.js';
-import { BOSS_DAMAGE, pocketAt } from '../core/constants.js';
-import { gameSfx, toast, uiChanged, burst } from '../core/events.js';
-import { asPlayer, player, slots, state } from '../core/state.js';
-import { nearestAlive } from '../core/party.js';
+import { clearShapes, shape, shapes } from '../combat/shapes.js';
+import { BOSS_DAMAGE } from '../core/constants.js';
+import { announce, burst, fightSfx, toast, uiChanged } from '../core/events.js';
+import { state } from '../core/state.js';
+import { forEachInside, inRoom, nearestAlive } from '../core/party.js';
 import { simRng } from '../core/seed.js';
 import { enemies } from '../world/map.js';
 import { warrenGate, halls, burrowStairs, warren } from '../world/warren.js';
-import { encounterActive, fightBusyToast } from './rules.js';
-import { dungeonTeleport } from './dungeon.js';
 import { ahead, watchPlayers } from './predict.js';
-import { dropRelic } from '../items/gear.js';
+import { dungeonOf, near, setBeats } from './rooms.js';
+import { bossFell, dropRelic } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
-import { gainXp, progress } from '../player/progress.js';
-import { dismount } from '../player/mounts.js';
-import { didDeed } from '../quests/journey.js';
+import { killXp } from '../player/progress.js';
 
 export { warren };
 const ORRERY = { equipSlot: 'offhand', name: 'Kestrel’s Orrery', icon: '◆', stats: { vitality: 14, attack: 9, haste: 4 } };
-const inside = (p) => pocketAt(p.x, p.y) === 'warren';
-const party = () => slots.filter((s) => inside(s.avatar) && !s.sim.dead);
-const near = (o, d, p = player) => Math.hypot(p.x - o.x, p.y - o.y) < d;
 const unit = (e) => e.kind === 'lanternling';
 const alive = () => enemies.filter((e) => unit(e) && e.hp > 0);
-const each = (fn) => {
-  for (const s of party()) asPlayer(s, fn);
-};
 // Who fights in each hall: [name, size, base health, speed].
 const ROSTER = [
   [['Tallow Wickthief', 25, 520, 150]],
@@ -38,40 +29,25 @@ const ROSTER = [
   ],
   [['The Brass Kestrel', 33, 1500, 135]],
 ];
-const reset = () => {
+function reset() {
   Object.assign(warren, { recovered: 0, tiled: null, mode: 'idle', stage: 0 });
   clearShapes((s) => s.warren);
   for (let j = enemies.length - 1; j >= 0; j--) if (unit(enemies[j])) enemies.splice(j, 1);
-};
+}
+const { inside, party, each, empty, enter, leave, measure, bar } = dungeonOf('warren', warren, reset);
+const atExit = () => near(burrowStairs, 92) || (warren.mode === 'cleared' && near(halls[2], 225));
 function interact() {
-  if (!inside(player)) {
-    if (!near(warrenGate, 100)) return;
-    if (encounterActive('warren')) return fightBusyToast();
-    if (warren.mode === 'cleared') return toast('WAIT FOR THE PARTY TO LEAVE');
-    if (warren.mode === 'idle') {
-      reset();
-      warren.run++;
-      warren.mode = 'ready';
-    }
-    if (player.mount || player.mounting > 0) dismount();
-    player.alt = 0;
-    dungeonTeleport(burrowStairs.x, burrowStairs.y);
-    toast('HEAD EAST · RESCUE MOTHS IN THE SIDE TUNNELS');
-  } else if (sideAction('warren', warren, each)) return;
-  else if (near(burrowStairs, 92) || (warren.mode === 'cleared' && near(halls[2], 225))) {
-    dungeonTeleport(warrenGate.x, warrenGate.y + 50);
-    if (!party().length) reset();
-  }
+  if (!inside()) {
+    if (near(warrenGate, 100)) enter(burrowStairs, 'ready', 'HEAD EAST · RESCUE MOTHS IN THE SIDE TUNNELS');
+  } else if (!sideAction('warren', warren, each) && atExit()) leave(warrenGate.x, warrenGate.y + 50);
 }
 function awaken(group) {
   const i = warren.stage,
     h = halls[i];
-  const lv = Math.min(50, Math.round(group.reduce((a, s) => a + s.avatar.level, 0) / group.length));
-  warren.level = lv;
-  warren.scale = 1 + 0.64 * (group.length - 1);
+  measure(group, 50);
   warren.mode = 'battle';
   ROSTER[i].forEach(([name, r, base, speed], k) => {
-    const hp = Math.round(base * (1 + (lv - 1) * 0.108) * warren.scale);
+    const hp = Math.round(base * (1 + (warren.level - 1) * 0.108) * warren.scale);
     enemies.push({
       kind: 'lanternling',
       name,
@@ -95,14 +71,18 @@ function awaken(group) {
       hop: null,
     });
   });
-  each(() => {
-    toast(ROSTER[i].map((o) => o[0].toUpperCase()).join(' · '));
-    gameSfx('horn');
-  });
+  announce(ROSTER[i].map((o) => o[0].toUpperCase()).join(' · '));
+  fightSfx('horn');
 }
 // How hard a blow hits at this level.
 const hurt = (base) => base * (1 + 0.057 * (warren.level - 1)) * BOSS_DAMAGE;
-const mark = (o) => shape({ warren: true, ...o });
+const mark = (o) => shape({ warren: true, warns: true, school: 'lantern', ...o });
+// The place itself, or the nearest one that leaves the whole creature inside its hall.
+function within(hall, e, x, y) {
+  const most = hall.r - e.r - 10,
+    d = Math.hypot(x - hall.x, y - hall.y);
+  return d > most ? { x: hall.x + ((x - hall.x) * most) / d, y: hall.y + ((y - hall.y) * most) / d } : { x, y };
+}
 function act(e, dt) {
   if (!party().length) return;
   const p = nearestAlive(e).avatar,
@@ -110,13 +90,11 @@ function act(e, dt) {
     dx = p.x - e.x,
     dy = p.y - e.y,
     d = Math.hypot(dx, dy) || 1;
-  e.hit = Math.max(0, e.hit - dt);
-  e.slow = Math.max(0, e.slow - dt);
   e.wind = Math.max(0, (e.wind || 0) - dt);
-  // A hop or a dive in flight: glide to where the warning was.
+  // A hop or a dive in flight: glide to where the warning was, there when the time is up.
   if (e.hop) {
+    const k = Math.min(1, dt / e.hop.t);
     e.hop.t -= dt;
-    const k = Math.min(1, dt / Math.max(dt, e.hop.t + 0.12));
     e.x += (e.hop.x - e.x) * k;
     e.y += (e.hop.y - e.y) * k;
     if (e.hop.t <= 0) {
@@ -143,22 +121,19 @@ function act(e, dt) {
     e.x += (dx / d) * step;
     e.y += (dy / d) * step;
   }
-  // Stay inside the hall.
-  const hd = Math.hypot(e.x - hall.x, e.y - hall.y);
-  if (hd > hall.r - e.r - 10) {
-    e.x = hall.x + ((e.x - hall.x) * (hall.r - e.r - 10)) / hd;
-    e.y = hall.y + ((e.y - hall.y) * (hall.r - e.r - 10)) / hd;
-  }
+  Object.assign(e, within(hall, e, e.x, e.y));
   const lonely = alive().length === 1 && ROSTER[e.role].length > 1; // a twin whose partner fell
   if ((e.attackIn -= dt * (lonely ? 1.6 : 1)) > 0) return;
   e.casts++;
-  const half = e.hp < e.max * 0.5,
+  const before = shapes.length,
+    half = e.hp < e.max * 0.5,
     at = ahead(p, 0.9, hall);
   if (e.role === 0) {
     if (e.casts % 3) {
       // Hop: a ring where it will land, then a fire on the spot.
-      mark({ kind: 'circle', x: at.x, y: at.y, r: 78, delay: 0.95, damage: hurt(16), color: '#ffb347', label: 'TALLOW LANDS' });
-      e.hop = { x: at.x, y: at.y, t: 0.95, fire: true };
+      const spot = within(hall, e, at.x, at.y);
+      mark({ kind: 'circle', ...spot, r: 78, delay: 0.95, damage: hurt(16), color: '#ffb347', label: 'TALLOW LANDS' });
+      e.hop = { ...spot, t: 0.95, fire: true };
       e.attackIn = half ? 1.5 : 2.1;
     } else {
       // A fan of sparks.
@@ -178,8 +153,6 @@ function act(e, dt) {
       e.attackIn = 2.2;
     }
   } else if (e.role === 1) {
-    // Remember which cast was made even if the other moth dies while the warnings are up.
-    e.doubleCast = lonely;
     if (e.twin === 0) {
       // Lumen: a cone of light at you, and when alone, a second one behind.
       mark({
@@ -241,15 +214,20 @@ function act(e, dt) {
         color: '#ffcf6b',
         label: 'THE KESTREL DIVES',
       });
-      e.hop = { x: e.x + Math.cos(a) * (len - 30), y: e.y + Math.sin(a) * (len - 30), t: 1.05 };
+      e.hop = { ...within(hall, e, e.x + Math.cos(a) * (len - 30), e.y + Math.sin(a) * (len - 30)), t: 1.05 };
       e.attackIn = half ? 1.7 : 2.3;
     } else if (turn === 2) {
       // A ring of gears runs outwards; one gap to stand in.
       const gap = simRng() * 6.283;
       const wave = {
-        x: e.x, y: e.y, speed: 300, width: 34, until: hall.r * 1.9,
+        x: e.x,
+        y: e.y,
+        speed: 300,
+        width: 34,
+        until: hall.r * 1.9,
         gaps: strength('warren', warren) === 3 ? [gap, gap + Math.PI] : [gap],
-        gap: 0.32 + strength('warren', warren) * 0.065, delay: 0.9,
+        gap: 0.32 + strength('warren', warren) * 0.065,
+        delay: 0.9,
       };
       warren.tiled = { ...wave, at: state.time + wave.delay, phase: (warren.tiled?.phase || 0) + 1 };
       mark({
@@ -296,10 +274,14 @@ function act(e, dt) {
       e.attackIn = 2.2;
     }
   }
+  const fresh = shapes.slice(before);
+  if (e.hop) setBeats(e, fresh, { flight: e.hop.t, dive: e.role === 2 });
+  else if (e.wind) setBeats(e, fresh, { lock: e.wind, beam: fresh.some((s) => s.kind === 'beam') });
+  else setBeats(e, fresh, { delay: e.attackIn });
 }
 function update(dt) {
   if (warren.mode === 'idle') return;
-  if (!slots.some((s) => inside(s.avatar))) return reset();
+  if (empty()) return reset();
   watchPlayers(dt);
   const group = party();
   if (warren.mode === 'ready' && group.some((s) => near(halls[warren.stage], 300, s.avatar))) awaken(group);
@@ -308,31 +290,21 @@ function kill(e) {
   burst(e.x, e.y, '#ffd37a', 18);
   if (alive().length) return;
   clearShapes((s) => s.warren);
-  const last = warren.stage === 2,
-    gold = last ? 16 : 5;
+  const last = warren.stage === 2;
   warren.stage++;
   warren.mode = last ? 'cleared' : 'ready';
-  each(() => {
-    gainXp(last ? 28 : 8);
-    grantCurrency('coin', gold);
-    if (!last) {
-      toast('THE TUNNEL OPENS · CONTINUE EAST');
-      gameSfx('heal');
-      return;
-    }
-    const p = progress();
-    didDeed('warren');
-    if (!p.bosses.includes('warren')) {
-      p.bosses.push('warren');
+  fightSfx(last ? 'victory' : 'heal');
+  if (!last) announce('THE TUNNEL OPENS · CONTINUE EAST');
+  forEachInside('warren', () => {
+    killXp(e, last ? 28 : 8);
+    const gold = grantCurrency('coin', last ? 16 : 5);
+    if (!last) return;
+    if (bossFell('warren')) {
       const it = dropRelic(e, ORRERY, 'Rare');
       it.name = ORRERY.name; // without the word for its rarity
       it.lore = 'A brass bird’s clockwork heart. It still ticks when danger is near.';
       toast('RARE · KESTREL’S ORRERY');
-    } else {
-      grantCurrency('frostCrystal', 3);
-      toast(`WARREN CLEARED · ${gold} GOLD`);
-    }
-    gameSfx('victory');
+    } else toast(`WARREN CLEARED · ${gold + grantCurrency('frostCrystal', 3)} GOLD`);
     uiChanged('bag');
     uiChanged('frontRefresh');
   });
@@ -340,6 +312,8 @@ function kill(e) {
 export const warrenFight = {
   id: 'warren',
   busy: () => warren.mode !== 'idle',
+  joins: inRoom('warren'),
+  loud: () => warren.mode === 'battle',
   state: warren,
   reset,
   update,
@@ -347,27 +321,19 @@ export const warrenFight = {
   updateMob: act,
   kill,
   hint() {
-    if (!inside(player)) return near(warrenGate, 100) ? 'E · ENTER THE LANTERN WARREN · SCALES WITH PARTY' : '';
-    const side = sideHint('warren', warren);
-    if (side) return side;
-    return near(burrowStairs, 92) || (warren.mode === 'cleared' && near(halls[2], 225)) ? 'E · CLIMB BACK TO BRIARFALL' : '';
+    if (!inside()) return near(warrenGate, 100) ? 'E · ENTER THE LANTERN WARREN · SCALES WITH PARTY' : '';
+    return sideHint('warren', warren) || (atExit() ? 'E · CLIMB BACK TO BRIARFALL' : '');
   },
   start: interact,
   bar() {
-    if (!inside(player) || warren.mode !== 'battle') return null;
-    const list = alive();
+    const list = inside() && warren.mode === 'battle' ? alive() : [],
+      crew = ROSTER[warren.stage];
     if (!list.length) return null;
-    const hp = list.reduce((sum, o) => sum + o.hp, 0),
-      max = list[0].max * ROSTER[warren.stage].length;
-    return {
-      title: ROSTER[warren.stage].map((o) => o[0].toUpperCase()).join(' & '),
-      status: 'HALL ' + (warren.stage + 1) + ' / 3 · ' + Math.ceil(hp) + ' HP',
-      share: hp / max,
-      angry: '#ffb347',
-    };
+    const title = crew.map((o) => o[0].toUpperCase()).join(' & ');
+    return { ...bar(title, `HALL ${warren.stage + 1} / 3`, list, crew.length), angry: '#ffb347' };
   },
   marks: () =>
-    inside(player)
+    inside()
       ? [[burrowStairs.x, burrowStairs.y, '#ffd966', 5], ...halls.map((o) => [o.x, o.y, '#ffbf5e', 4])]
       : [[warrenGate.x, warrenGate.y, '#ffbf5e', 5]],
   names: () => [[warrenGate.x, warrenGate.y, 'LANTERN WARREN', '#ffcf7a']],

@@ -20,46 +20,61 @@ export const OVERWORLD_WIDTH = marchBorder + 11200;
 export const SOUTHLANDS = far(9600),
   SOUTH_BAND = 15200;
 export const world = { w: OVERWORLD_WIDTH, h: SOUTHLANDS + SOUTH_BAND };
-// Instances: places of their own beside the map, shared by everybody in the room. They never overlap the overworld.
-export const DUNGEON_BOUNDS = { left: OVERWORLD_WIDTH + 150, right: OVERWORLD_WIDTH + 4650, top: 1900, bottom: 5900 };
+// Instances: places of their own beside the map, shared by everybody in the room. They never overlap the overworld. The near
+// column holds the halls, the far one the islands of Vesperra ('tide'), the rift under them and the late halls. This is the
+// one table of where each lies: the walls (world/collision.js) and the floors (world/landforms.js) go by it.
+export const FAR_ROOMS = OVERWORLD_WIDTH + 4850;
+const room = (left, right, top, bottom) => ({ left: OVERWORLD_WIDTH + left, right: OVERWORLD_WIDTH + right, top, bottom });
+export const POCKETS = {
+  mine: room(0, 4650, 0, 1800),
+  verdant: room(150, 4650, 1900, 5900), // the Verdant Covenant
+  maw: room(150, 4550, 6100, 11450), // the Cleansing Maw
+  belfry: room(500, 4200, 12100, 14500),
+  warren: room(500, 4200, 14800, 16500),
+  aerie: room(410, 4260, 17200, 24000),
+  highcourt: room(0, 4850, 24500, 29400),
+  mooncourt: room(0, 4850, 29400, 34200),
+  isle: room(0, 4850, 34200, 40400),
+  weir: room(0, 4850, 40400, world.h),
+  archive: room(5400, 9600, 24400, 31700),
+  beacon: room(5400, 9600, 32000, 36000),
+  briar: room(5400, 9600, 37000, 41000),
+  hemon: room(5400, 9600, 41600, 47200),
+};
+export const DUNGEON_BOUNDS = POCKETS.verdant,
+  RAID_BOUNDS = POCKETS.maw;
 export const MAW_GATE = { x: far(16800), y: far(2260) }; // the door of the raid, outside
-export const BELFRY_BOUNDS = { left: OVERWORLD_WIDTH + 500, right: OVERWORLD_WIDTH + 4200, top: 12100, bottom: 14500 };
-export const WARREN_BOUNDS = { left: OVERWORLD_WIDTH + 500, right: OVERWORLD_WIDTH + 4200, top: 14800, bottom: 16500 };
-export const RAID_BOUNDS = { left: OVERWORLD_WIDTH + 150, right: OVERWORLD_WIDTH + 4550, top: 6100, bottom: 11450 };
 const inside = (b, x, y) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
-// Which instance is this? '' is the open world. 'verdant' (the Verdant Covenant), 'maw' (the Cleansing Maw), 'mine', 'belfry',
-// 'warren', 'aerie', 'highcourt', 'mooncourt', 'isle', 'weir', 'tide', 'rift', and the late ones: 'hemon', 'archive', 'beacon', 'briar'.
-export const pocketAt = (x, y) =>
-  x <= OVERWORLD_WIDTH
-    ? ''
-    : x > OVERWORLD_WIDTH + 4850
-      ? x >= OVERWORLD_WIDTH + 5400 && x <= OVERWORLD_WIDTH + 9600 && y >= 41600 && y <= 47200 ? 'hemon'
-      : x >= OVERWORLD_WIDTH + 5400 && x <= OVERWORLD_WIDTH + 9600 && y >= 24400 && y <= 31700 ? 'archive'
-      : x >= OVERWORLD_WIDTH + 5400 && x <= OVERWORLD_WIDTH + 9600 && y >= 32000 && y <= 36000 ? 'beacon'
-      : x >= OVERWORLD_WIDTH + 5400 && x <= OVERWORLD_WIDTH + 9600 && y >= 37000 && y <= 41000 ? 'briar'
-      : y < 20000
-        ? 'tide'
-        : 'rift'
-      : y>24500 && y<world.h
-        ? y<29400?'highcourt':y<34200?'mooncourt':y<40400?'isle':'weir'
-      : y > 0 && y < 1800 && x < DUNGEON_BOUNDS.right
-        ? 'mine'
-        : inside(DUNGEON_BOUNDS, x, y)
-          ? 'verdant'
-          : inside(RAID_BOUNDS, x, y)
-            ? 'maw'
-            : inside(BELFRY_BOUNDS, x, y)
-              ? 'belfry'
-              : inside(WARREN_BOUNDS, x, y)
-                ? 'warren'
-                : y > 17200 && y < 24000 && x > OVERWORLD_WIDTH + 410 && x < OVERWORLD_WIDTH + 4260
-                  ? 'aerie'
-                  : '';
+const { mine, verdant, maw, belfry, warren, aerie, highcourt, mooncourt, isle, weir, archive, beacon, briar, hemon } = POCKETS;
+// Which instance is this? '' is the open world, or the rock between two rooms. A plain function rather than a walk through the
+// table: it runs thousands of times per tick.
+export function pocketAt(x, y) {
+  if (x <= OVERWORLD_WIDTH) return '';
+  if (x > FAR_ROOMS) {
+    if (inside(hemon, x, y)) return 'hemon';
+    if (inside(archive, x, y)) return 'archive';
+    if (inside(beacon, x, y)) return 'beacon';
+    if (inside(briar, x, y)) return 'briar';
+    return y < 20000 ? 'tide' : 'rift';
+  }
+  if (y > highcourt.top && y < weir.bottom)
+    return y < mooncourt.top ? 'highcourt' : y < isle.top ? 'mooncourt' : y < weir.top ? 'isle' : 'weir';
+  if (y > mine.top && y < mine.bottom && x < mine.right) return 'mine';
+  if (inside(verdant, x, y)) return 'verdant';
+  if (inside(maw, x, y)) return 'maw';
+  if (inside(belfry, x, y)) return 'belfry';
+  if (inside(warren, x, y)) return 'warren';
+  return y > aerie.top && y < aerie.bottom && x > aerie.left && x < aerie.right ? 'aerie' : '';
+}
 // The sky and the caves lie over and under the same map, but far away in coordinates: sky y = ground y + SKY. So nothing
 // on one layer can ever touch something on another (world/layers.js).
 export const SKY = 60000,
   DEEP = 120000;
 export const PLAYER_WALK_SPEED = 220;
+// How far a hero's walkCycle goes on per unit walked, and how far the legs swing per walkCycle: a foot stands still on the
+// ground, and its prints and sounds fall with it, only as long as all who draw or play them take these two.
+export const STRIDE = 0.14,
+  GAIT = 0.52;
 export const PLAYER_DASH_SPEED = 610 * 1.25,
   PLAYER_DASH_DURATION = 0.17;
 // Expand west without moving the original region relative to itself.
@@ -70,7 +85,9 @@ export const collisionCell = 128,
 export const gridKey = (cx, cy) => cy * 1024 + cx;
 // Contact melee is separate from ranged casting and needs no Ember.
 export const BLADE_HIT_INTERVAL = 0.5;
-// Difficulty of every boss in one place: how fast their projectiles fly and how hard they hit.
+// How fast the projectiles of the first bosses fly and how hard they hit: the Null Horror, Amathis, the Verdant Covenant and the
+// violet seal; for the damage also the Ancient One, the Matriarch and the Warren. Every later fight has numbers of its own,
+// mostly shares of the victim's health.
 export const BOSS_SHOT_SPEED = 1.2,
   BOSS_DAMAGE = 1.2;
 // The Verdant Covenant's entrance never moves, and nothing random is placed within `clear` of it.

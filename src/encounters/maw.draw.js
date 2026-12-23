@@ -1,7 +1,7 @@
 // How the Cleansing Maw looks: its gate in the Shattered Meridian, the white halls, the cantors, the echoes, and Seraphel.
 import { terrainZ } from '../world/elevation.js';
 import { seraphGale } from '../render/omens.js';
-import { depthSource } from '../render/depth.js';
+import { depthSource, liftOf } from '../render/depth.js';
 import { sunlight } from '../world/day.js';
 import { heightOf } from '../combat/altitude.js';
 import { projectLandscape } from '../render/hills.js';
@@ -9,16 +9,17 @@ import { sanctuaryFloor, sanctuarySpires } from './sanctum.draw.js';
 import { ink, tau, place, pair, shape as p, plate, trace, rim, lens, light } from './ornament.draw.js';
 import { MAW_GATE } from '../core/constants.js';
 import { player, slots, state } from '../core/state.js';
-import { hiddenBehind, maw } from './maw.js';
+import { BRAND, hiddenBehind, maw } from './maw.js';
 import { drawCombat, drawParty } from '../render/actors.js';
-import { H, W, cam, ctx, stillCanvas } from '../render/canvas.js';
+import { H, W, cam, ctx, stillCanvas, inView } from '../render/canvas.js';
 import { still } from '../render/battlePaint.js';
-import { cameraImpact, shake } from '../render/effects.js';
+import { dashedRing } from '../render/dashes.js';
+import { openView } from '../render/effects.js';
 import { keep } from '../render/gradients.js';
 import { glowing, line, oval, shape } from '../render/horses.js';
 import { drawShapes } from '../render/shapes.js';
 import { label } from '../render/war.js';
-import { MAW_ARENA, mawDoor, MAW_CHAPELS } from '../world/sanctuary.js';
+import { MAW_ARENA, MAW_CHAPELS } from '../world/sanctuary.js';
 
 // ---- The gate, outside ---------------------------------------------------------------------------------------------------------
 // Ascendant's exterior is a handful of flat scenery plates. Project the plaza with the terrain;
@@ -67,7 +68,7 @@ function prepareGate() {
   }
   depthSource((add) => {
     if (!nearEntrance(620) || !gateArt.has('choir-nave')) return;
-    for (const o of entrance) if (gateArt.has(o.key)) add(o.y, paintEntrance, o);
+    for (const o of entrance) if (gateArt.has(o.key)) add(o.y, paintEntrance, o, liftOf(o));
   });
 }
 // Reuse light and shadow stamps each frame. Only their positions, size and intensity change.
@@ -115,11 +116,14 @@ function paintEntrance({ key, x, y, w, flip, ax, ay }) {
   if (main) {
     stain(0, -260 * 0.749, 260 * 0.32, 260 * 0.33, '#ffb376', 0.18 + 0.06 * Math.sin(2 * t));
     for (const d of [-1, 1]) stain(d * 260 * 0.376, -4, 260 * 0.15, 260 * 0.112, '#ff8f4b', 0.22 + 0.04 * Math.cos(6 * t + d));
-    for(const side of [-1,1])for(let j=0;j<12;j++){
-      const f=(j*.083333+t*.064)%1, dx=side*(125-85*f+8*Math.sin(f*9+side)),dy=275-270*f;
-      stain(dx,dy,18,5,'#ffb847',.55*Math.sin(f*Math.PI));
-      stain(dx,dy-12,7,20,'#fff5bb',.88*Math.sin(f*Math.PI));
-    }
+    for (const side of [-1, 1])
+      for (let j = 0; j < 12; j++) {
+        const f = (j * 0.083333 + t * 0.064) % 1,
+          dx = side * (125 - 85 * f + 8 * Math.sin(f * 9 + side)),
+          dy = 275 - 270 * f;
+        stain(dx, dy, 18, 5, '#ffb847', 0.55 * Math.sin(f * Math.PI));
+        stain(dx, dy - 12, 7, 20, '#fff5bb', 0.88 * Math.sin(f * Math.PI));
+      }
     label('THE CLEANSING MAW', 0, -260 * 0.58, '#fff0b0', 18);
     label('RAID · SCALES WITH YOU', 0, -260 * 0.51, '#e8d7a8', 11);
   }
@@ -170,14 +174,14 @@ function portal(w, t) {
   }
   g.restore();
 }
-export function drawMawGate(){
-  if(!nearEntrance(1600))return;
+export function drawMawGate() {
+  if (!nearEntrance(1600)) return;
   ctx.save();
-  ctx.translate(0,-terrainZ(MAW_GATE.x,MAW_GATE.y));
+  ctx.translate(0, -terrainZ(MAW_GATE.x, MAW_GATE.y));
   drawPlaza();
   ctx.restore();
 }
-function drawPlaza(){
+function drawPlaza() {
   if (!approaching) prepareGate();
   if (gateArt.has('choir-nave')) {
     const plaza = gateArt.get('maw-plaza');
@@ -211,7 +215,8 @@ function drawPlaza(){
     shape('#efe4c6', [s * 84, -20], [s * 122, -20], [s * 116, -210], [s * 90, -210]);
     shape('#b8a67c', [s * 108, -20], [s * 122, -20], [s * 116, -210], [s * 108, -210]);
     shape('#fff8e0', [s * 78, -206], [s * 128, -206], [s * 124, -224], [s * 82, -224]);
-    glowing('#ffe08a', 24, () => shape('#fff6d0', [s * 103, -224], [s * 92, -262], [s * 103, -290], [s * 114, -262]));
+    light(s * 103, -256, 52, '#ffe08a', 0.72);
+    shape('#fff6d0', [s * 103, -224], [s * 92, -262], [s * 103, -290], [s * 114, -262]);
   }
   ctx.fillStyle = '#f3e8cb';
   ctx.beginPath();
@@ -261,7 +266,6 @@ function drawPlaza(){
 }
 
 // ---- The inside ---------------------------------------------------------------------------------------------------------------------
-const inView = (x, y, pad = 90) => x + pad >= cam.x && x - pad <= cam.x + W && y + pad >= cam.y && y - pad <= cam.y + H;
 // Standing or broken: two pictures, each painted once.
 function drawColumn(x, y, whole) {
   if (!inView(x, y - 100, 240)) return;
@@ -310,12 +314,10 @@ export function drawMawScene() {
   const t = state.time;
   ctx.fillStyle = '#5c4a42';
   ctx.fillRect(0, 0, W, H);
-  ctx.save();
-  if (shake > 0) cameraImpact(ctx);
-  ctx.translate(-cam.x, -cam.y);
+  openView(ctx);
   sanctuaryFloor(maw);
   drawArenaFloor(t);
-  drawShapes(inView, true);
+  drawShapes(inView);
   // Pillars behind the players first; those in front of them are drawn later.
   const pillars = maw.pillars || [],
     me = player.y;
@@ -369,7 +371,7 @@ function drawArenaFloor(t) {
     ctx.arc(x, y, maw.edge, 0, 6.283);
     ctx.stroke();
   }
-  if (!mawDoor.open || (maw.mode === 'fight' && maw.boss)) {
+  if (maw.mode === 'waking' || maw.mode === 'fight') {
     ctx.save();
     ctx.translate(x, y + r - 8);
     still('maw-bars', 330, 190, 156, () =>
@@ -385,14 +387,10 @@ function drawBrand() {
   if (!s || s.sim.dead) return;
   const x = s.avatar.x,
     y = s.avatar.y - heightOf(s.avatar),
-    k = Math.max(0, maw.brand.left / 4);
+    r = BRAND.near + (BRAND.far - BRAND.near) * Math.max(0, maw.brand.left / BRAND.lasts);
   ctx.strokeStyle = '#e0304a';
   ctx.lineWidth = 5;
-  ctx.setLineDash([18, 12]);
-  ctx.beginPath();
-  ctx.arc(x, y, 96 + k * 134, state.time, state.time + 6.283);
-  ctx.stroke();
-  ctx.setLineDash([]);
+  ctx.stroke(dashedRing(x, y, r, r, [18, 12], 0, state.time));
   label('CHOSEN · ' + maw.brand.left.toFixed(1), x, y - 78, '#ff9aa8', 15);
 }
 
@@ -406,10 +404,9 @@ export function drawMawMob(e) {
     // Somebody whom you know, made of light.
     ctx.globalAlpha = 0.72;
     oval(0, 16, 15, 5, '#8a6a3a66');
-    glowing('#ffe9a0', 18, () => {
-      shape(e.hit > 0 ? '#fff' : '#fff6d8', [-11, 14], [-9, -10], [9, -10], [11, 14]);
-      oval(0, -18, 8, 8.5, '#fffbe9');
-    });
+    light(0, -6, 34, '#ffe9a0', 0.8);
+    shape(e.hit > 0 ? '#fff' : '#fff6d8', [-11, 14], [-9, -10], [9, -10], [11, 14]);
+    oval(0, -18, 8, 8.5, '#fffbe9');
     oval(-3, -18, 1.6, 2.4, '#7a5a3a');
     oval(3, -18, 1.6, 2.4, '#7a5a3a');
     line('#fff6d8', 5, [-8, -4], [-4 + Math.cos(e.face) * 16, -6 + Math.sin(t * 3) * 3]);
@@ -491,8 +488,7 @@ function cantor(e, t) {
   const mute = e.asleep > 0,
     c = e.low ? rose : gold,
     glow = e.low ? '#ffbed6' : bone;
-  const beat = Math.sin(t * (e.low ? 2.5 : 3.3)),
-    side = e.low ? -1 : 1;
+  const beat = Math.sin(t * (e.low ? 2.5 : 3.3));
   if (mute) ctx.globalAlpha = 0.44;
   oval(0, 8, 48, 15, '#190d26a5');
   place(0, -62 + beat * 5 + (mute ? 45 : 0), mute ? 1.34 : 0);

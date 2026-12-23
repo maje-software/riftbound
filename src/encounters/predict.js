@@ -1,5 +1,6 @@
 // Movement prediction for bosses: where will this player be in a moment, if they keep going? Only on the host.
-import { PLAYER_WALK_SPEED } from '../core/constants.js';
+import { PLAYER_WALK_SPEED, world } from '../core/constants.js';
+import { clamp } from '../core/math.js';
 import { alivePlayers } from '../core/party.js';
 import { state } from '../core/state.js';
 
@@ -28,12 +29,14 @@ export function watchPlayers(dt) {
     Object.assign(w, { fromX: a.x, fromY: a.y, t: 0 });
   }
 }
-// Never outside the arena: nobody can run through its wall.
+// Never outside the arena, if there is one: nobody can run through its wall. Nor over the edge of the open world, which ends
+// where the instances begin.
 export function ahead(a, seconds, arena) {
   const w = seen.get(a),
     x = a.x + (w?.vx || 0) * seconds,
-    y = a.y + (w?.vy || 0) * seconds,
-    d = Math.hypot(x - arena.x, y - arena.y),
+    y = a.y + (w?.vy || 0) * seconds;
+  if (!arena) return a.x > world.w ? { x, y } : { x: clamp(x, 20, world.w - 20), y: clamp(y, 20, world.h - 20) };
+  const d = Math.hypot(x - arena.x, y - arena.y),
     k = Math.min(1, Math.max(arena.r - 25, Math.hypot(a.x - arena.x, a.y - arena.y)) / (d || 1));
   return { x: arena.x + (x - arena.x) * k, y: arena.y + (y - arena.y) * k };
 }

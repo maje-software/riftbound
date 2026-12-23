@@ -32,7 +32,7 @@ const LEVEL = 0.4, // every song's volume on the music channel
   FADE_IN = 0.8, // time constants in seconds (about three times as long to the end)
   FADE_OUT = 0.5,
   STOP_AFTER = 2.5, // seconds after leaving until a song stops; back before that, it carries on where it was
-  HOLD_AFTER = 1, // seconds of silence (dead, muted, window hidden) until a song is paused where it is
+  HOLD_AFTER = 1, // seconds of silence (dead, muted) until a song is paused where it is
   WAIT = 2; // seconds the generated theme rests while a song loads
 
 const songs = new Map(); // file -> { el, gain, ready, failed, from, leaving, holding, restart, retryAt }
@@ -66,13 +66,24 @@ function load(audio, file) {
   songs.set(file, s);
   return s;
 }
-// Once a frame. theme: where the player is; silent: no sound right now (dead, muted, the window hidden).
+// The window is hidden: no frame will come to pause them later (HOLD_AFTER). They keep their place.
+export function holdSongs() {
+  for (const s of songs.values()) {
+    s.el.pause();
+    s.holding = s.leaving = 0;
+  }
+}
+// Once a frame. theme: where the player is; silent: no music right now (dead, muted, the Music volume at 0).
 // Returns true while a song is heard (or about to be), so the generated music rests.
 export function updateSongs(audio, theme, silent) {
   const want = SONGS[theme] || null,
     t = audio.ac.currentTime;
   for (const [file, s] of songs) {
     if (file === want) continue;
+    if (s.failed) {
+      songs.delete(file); // perhaps only the network: the next visit asks again
+      continue;
+    }
     s.restart = true; // left (also while paused, e.g. respawned elsewhere): the next visit starts from the beginning
     if (s.el.paused) continue;
     if (!s.leaving) {
@@ -83,7 +94,7 @@ export function updateSongs(audio, theme, silent) {
       s.leaving = 0;
     }
   }
-  if (!want) return false;
+  if (!want || (silent && !songs.has(want))) return false; // several megabytes: not for somebody who hears nothing
   const s = load(audio, want);
   if (s.failed) return false;
   if (silent) {

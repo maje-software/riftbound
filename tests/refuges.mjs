@@ -1,6 +1,5 @@
 // Exercise both side expeditions through their actual E prompts, including collision, loot and reset.
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1280, height: 768 } });
 try {
   const p = await browser.newPage(),
@@ -97,7 +96,7 @@ try {
       step();
       d.render();
       check(excursion.stage === 'clear' && !runMarks.length && progress().bosses.includes(id), id + ' clear');
-      check(bag.length===old, 'gear collected before interaction');
+      check(bag.length === old, 'gear collected before interaction');
       (await import('/tests/collect.mjs')).collect();
       check(bag.length === old + 1 && bag[old].equipSlot === (s.tower ? 'trinket' : 'ring'), id + ' first loot');
       use(arena);

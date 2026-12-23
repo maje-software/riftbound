@@ -1,6 +1,6 @@
 // The frame aim must stay under a stationary mouse as it crosses physically different ground surfaces.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 const browser = await puppeteer.launch({
   headless: true,
   defaultViewport: { width: 1147, height: 701, deviceScaleFactor: 1.25 },
@@ -9,7 +9,7 @@ try {
   const p = await browser.newPage(),
     errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
-  await p.goto((process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/') + '?manual=1&seed=12345');
+  await p.goto(base + '?manual=1&seed=12345');
   await startCampaign(p);
   const n = await p.evaluate(async () => {
     const D = window.__riftboundDebug,

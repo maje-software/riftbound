@@ -1,29 +1,35 @@
 // NULL: summoning circle, black holes, rings, evolution.
 import { canReach } from '../combat/altitude.js';
-import { groundWave, alreadyHit, hitOnce, spawnHazard } from '../combat/hazards.js';
+import { advanceMark, groundWave, alreadyHit, hitOnce, spawnHazard } from '../combat/hazards.js';
 import { clearControls } from '../core/actions.js';
 import { BOSS_DAMAGE, BOSS_SHOT_SPEED, SOUTHLANDS, far, sporeBorder, whiteBorder, world } from '../core/constants.js';
-import { bossSay, burst, gameSfx, setShake, shakeAtLeast, toast } from '../core/events.js';
-import { clamp } from '../core/math.js';
-import { asNearest, forEachHittable, forEachParticipant, nearestAlive, partyScale } from '../core/party.js';
+import { announce, bossSay, burst, gameSfx, quake } from '../core/events.js';
+import { clamp, count } from '../core/math.js';
+import { alivePlayers, around, asNearest, forEachHittable } from '../core/party.js';
+import { forEachParticipant, nearestAlive, partyScale } from '../core/party.js';
 import { simRng } from '../core/seed.js';
 import { asPlayer, curSlot, pickups, player, skills, state } from '../core/state.js';
-import { bloodPredict } from './blood.js';
 import { dungeon } from './dungeon.js';
+import { ahead, watchPlayers } from './predict.js';
 import { encounterActive, fightBusyToast } from './rules.js';
 import { bossRelic } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
-import { hurtPlayer } from '../player/damage.js';
+import { hurtPlayer, protect } from '../player/damage.js';
 import { killXp, statTotals } from '../player/progress.js';
 import { moveEntity } from '../world/collision.js';
 import { enemies } from '../world/map.js';
 
+// Its two hazards, in seconds since they appeared. null.draw.js paints them from the same numbers.
+// A hole: opens, shuts, is gone; it pulls within `pull` radii, hurts in its core and bursts just past its rim.
+export const HOLE = { opens: 0.75, shuts: 3.4, gone: 3.6, pull: 2.25, core: 0.48, burst: 1.05 };
+// A ring: waits, runs outwards, is gone; two openings of `gap` radians to either side, `half` as wide as it is painted.
+export const RING = { waits: 0.6, gone: 2.35, gap: 0.49, half: 23 };
 function tickVoidHoles(dt, phase) {
   const v = voidEncounter;
   for (let i = v.holes.length - 1; i >= 0; i--) {
     const h = v.holes[i];
-    h.age += dt * 2;
-    const collapsing = h.age >= 6.8 && !h.collapse;
+    advanceMark(h, dt);
+    const collapsing = h.age >= HOLE.shuts && !h.collapse;
     if (collapsing) {
       h.collapse = true;
       gameSfx('nullCollapse');
@@ -31,46 +37,47 @@ function tickVoidHoles(dt, phase) {
     forEachHittable(() => {
       const dx = h.x - player.x,
         dy = h.y - player.y,
-        d = Math.hypot(dx, dy) || 0.01;
-      if (d < h.r * 2.25 + player.r && !canReach(h, player, 'area')) return;
-      if (h.age >= 1.5 && h.age < 6.8) {
-        const reach = h.r * 2.25;
+        d = Math.hypot(dx, dy) || 0.01,
+        reach = h.r * HOLE.pull;
+      if (d >= reach + player.r || !canReach(h, player, 'area')) return;
+      if (h.age >= HOLE.opens && h.age < HOLE.shuts) {
         if (d < reach) {
           const pull = (65 + phase * 24) * (1 - d / reach);
           moveEntity(player, (dx / d) * pull * dt, (dy / d) * pull * dt);
         }
-        if (d < h.r * 0.48 + player.r) voidDamage(20 + phase * 5, 'NULL · EVENT HORIZON');
+        if (d < h.r * HOLE.core + player.r) voidDamage(20 + phase * 5, 'NULL · EVENT HORIZON');
       }
-      if (collapsing && d < h.r * 1.05 + player.r) voidDamage(35 + phase * 7, 'NULL · SINGULARITY COLLAPSE');
+      if (collapsing && d < h.r * HOLE.burst + player.r) voidDamage(35 + phase * 7, 'NULL · SINGULARITY COLLAPSE');
     });
-    if (collapsing) shakeAtLeast(12);
-    if (h.age > 7.2) v.holes.splice(i, 1);
+    if (collapsing) quake(12);
+    if (h.age > HOLE.gone) v.holes.splice(i, 1);
   }
 }
 function tickVoidRings(dt, phase) {
   const v = voidEncounter;
   for (let i = v.rings.length - 1; i >= 0; i--) {
-    const q = v.rings[i];
-    if (q.age <= 1.2 && q.age + dt * 2 > 1.2) gameSfx('nullSurge');
-    q.age += dt * 2;
+    const q = v.rings[i],
+      before = q.age;
+    advanceMark(q, dt);
+    if (before <= RING.waits && q.age > RING.waits) gameSfx('nullSurge');
     const r = voidRingRadius(q),
       gap = voidRingGap(q);
     forEachHittable(() => {
       const d = Math.hypot(player.x - q.x, player.y - q.y),
         a = Math.atan2(player.y - q.y, player.x - q.x);
       if (
-        q.age > 1.2 &&
+        q.age > RING.waits &&
         !alreadyHit(q) &&
-        Math.abs(d - r) < 23 + player.r &&
-        Math.cos(a - gap) < Math.cos(0.49) &&
-        Math.cos(a - gap - Math.PI) < Math.cos(0.49) &&
+        Math.abs(d - r) < RING.half + player.r &&
+        Math.cos(a - gap) < Math.cos(RING.gap) &&
+        Math.cos(a - gap - Math.PI) < Math.cos(RING.gap) &&
         groundWave(q, player)
       ) {
         hitOnce(q);
         voidDamage(28 + phase * 6, 'NULL · REALITY FRACTURE');
       }
     });
-    if (q.age > 4.7) v.rings.splice(i, 1);
+    if (q.age > RING.gone) v.rings.splice(i, 1);
   }
 }
 export const voidEncounter = {
@@ -78,9 +85,8 @@ export const voidEncounter = {
   x: far(11400),
   y: far(3540),
   entity: null,
-  orbit: 0,
+  orbit: 0, // how far round the altar whoever has come furthest is, and where they stand (for the panel and the floor)
   lastAngle: null,
-  outside: 0,
   age: 0,
   phase: 1,
   holes: [],
@@ -92,26 +98,57 @@ export const voidEncounter = {
   returnIn: 0,
   profile: null,
 };
+// Each player walks their own circle: { turn (radians so far), angle (null: off the path), off (seconds) }, by slot id.
+const walks = new Map();
 function resetVoidOrbit() {
+  walks.clear();
   voidEncounter.orbit = 0;
   voidEncounter.lastAngle = null;
-  voidEncounter.outside = 0;
 }
+const FULL_CIRCLE = Math.PI * 2;
+export const CIRCLED = FULL_CIRCLE - 0.045; // this much of a walk round the altar calls NULL
+function tickWalks(dt) {
+  const v = voidEncounter,
+    busy = encounterActive();
+  let leader = null,
+    best = null;
+  for (const s of alivePlayers()) {
+    const dx = s.avatar.x - v.x,
+      dy = s.avatar.y - v.y,
+      d = Math.hypot(dx, dy);
+    let w = walks.get(s.id);
+    if (busy && d < 240) asPlayer(s, fightBusyToast);
+    if (busy || d < 105 || d > 235) {
+      if (!w) continue;
+      w.angle = null;
+      w.off += dt;
+      if (busy || w.off > 0.65) {
+        walks.delete(s.id);
+        continue;
+      }
+    } else {
+      if (!w) walks.set(s.id, (w = { turn: 0, angle: null, off: 0 }));
+      const a = Math.atan2(dy, dx),
+        step = w.angle === null ? 0 : Math.atan2(Math.sin(a - w.angle), Math.cos(a - w.angle));
+      w.turn = Math.abs(step) < 0.35 ? clamp(w.turn + step, -FULL_CIRCLE, FULL_CIRCLE) : 0;
+      w.angle = a;
+      w.off = 0;
+    }
+    if (best && Math.abs(w.turn) <= Math.abs(best.turn)) continue;
+    best = w;
+    leader = s;
+  }
+  v.orbit = best?.turn || 0;
+  v.lastAngle = best?.angle ?? null;
+  if (Math.abs(v.orbit) >= CIRCLED) asPlayer(leader, beginVoidSummon);
+}
+const paleLand = (p, margin = 0) => p.x >= whiteBorder - margin && p.x <= sporeBorder + margin && p.y < SOUTHLANDS + margin;
 // Snapshot real character progression, not missing HP, to avoid rewarding deliberate self-damage.
 function voidProfile() {
-  const stats = statTotals(),
-    level = player.level,
-    maxHP = player.max,
-    weapon = player.shotDamage,
-    mastery = skills.reduce((n, k) => n + k.level - 1 + k.talents.reduce((a, b) => a + b, 0), 0),
+  const mastery = skills.reduce((n, k) => n + k.talents.reduce((a, b) => a + b, 0), 0),
     wins = voidEncounter.victories;
-  const base = Math.max(10000, weapon * 200 + maxHP * 20 + level * 150 + mastery * 100);
+  const base = Math.max(10000, player.shotDamage * 200 + player.max * 20 + player.level * 150 + mastery * 100);
   return {
-    level,
-    maxHP,
-    weapon,
-    mastery,
-    defense: stats.defense || 0,
     hp: Math.round(base * (1 + wins * 0.12) * partyScale(voidEncounter)),
     rage: 1 + Math.min(0.35, wins * 0.035),
   };
@@ -140,11 +177,11 @@ function beginVoidSummon() {
   forEachParticipant(v, () => {
     clearControls();
     player.dash = 0;
-    player.inv = 4;
+    protect(4);
   });
-  setShake(24);
+  quake(24);
   gameSfx('summon');
-  toast('THE CIRCLE IS COMPLETE · SOMETHING IS COMING');
+  announce('THE CIRCLE IS COMPLETE · SOMETHING IS COMING');
   say([
     ['greet', 'You are not alone in here. You never were.'],
     ['before', 'We were here before the light. We will be here after.'],
@@ -173,47 +210,14 @@ function updateVoidEncounter(dt) {
     if (v.returnIn === 0) {
       v.state = 'dormant';
       resetVoidOrbit();
-      if (
-        !encounterActive() &&
-        player.x >= whiteBorder &&
-        player.x < sporeBorder &&
-        player.y < SOUTHLANDS &&
-        Math.hypot(player.x - v.x, player.y - v.y) < 850
-      )
-        beginVoidSummon();
-      else toast('NULL HAS EVOLVED · CIRCLE THE ALTAR TO SUMMON AGAIN');
+      if (!encounterActive() && paleLand(player) && Math.hypot(player.x - v.x, player.y - v.y) < 850) beginVoidSummon();
+      else announce('NULL HAS EVOLVED · CIRCLE THE ALTAR TO SUMMON AGAIN');
     }
     return;
   }
-  if (v.state === 'dormant') {
-    if (encounterActive() || player.x < whiteBorder || player.x >= sporeBorder || player.y > SOUTHLANDS) {
-      if (player.x >= whiteBorder && Math.hypot(player.x - v.x, player.y - v.y) < 240) fightBusyToast();
-      resetVoidOrbit();
-      return;
-    }
-    const dx = player.x - v.x,
-      dy = player.y - v.y,
-      d = Math.hypot(dx, dy);
-    if (d < 105 || d > 235) {
-      v.lastAngle = null;
-      v.outside += dt;
-      if (v.outside > 0.65) resetVoidOrbit();
-      return;
-    }
-    v.outside = 0;
-    const a = Math.atan2(dy, dx);
-    if (v.lastAngle !== null) {
-      const delta = Math.atan2(Math.sin(a - v.lastAngle), Math.cos(a - v.lastAngle));
-      if (Math.abs(delta) < 0.35) v.orbit = clamp(v.orbit + delta, -Math.PI * 2, Math.PI * 2);
-      else resetVoidOrbit();
-    }
-    v.lastAngle = a;
-    if (Math.abs(v.orbit) >= Math.PI * 2 - 0.045) beginVoidSummon();
-    return;
-  }
+  if (v.state === 'dormant') return tickWalks(dt);
   if (v.state === 'summoning') {
     v.age += dt;
-    player.inv = Math.max(player.inv, 0.3);
     if (v.age >= 3.2) {
       v.entity = {
         kind: 'voidEntity',
@@ -234,38 +238,39 @@ function updateVoidEncounter(dt) {
       v.nextHole = 0.6;
       v.nextPulse = 2;
       v.flash = 1;
-      setShake(30);
+      quake(30);
       gameSfx('roar');
-      toast('NULL · EVOLUTION ' + (v.victories + 1));
+      announce('NULL · EVOLUTION ' + (v.victories + 1));
     }
     return;
   }
   if (v.state !== 'fighting') return;
   const e = v.entity;
   if (!e || e.hp <= 0) return;
-  if (player.x < whiteBorder - 60 || player.x > sporeBorder + 60) {
+  if (!alivePlayers().some((s) => paleLand(s.avatar, 60))) {
     resetVoidFight();
-    toast('NULL WITHDRAWS INTO THE ALTAR');
+    announce('NULL WITHDRAWS INTO THE ALTAR');
     say([
       ['plea', 'Do not leave us. Please. It is so cold where the light does not reach.'],
       ['patient', 'We can wait. The sun always sets. It always sets.'],
     ]);
     return;
   }
+  watchPlayers(dt);
   const phase = e.hp / e.max <= 0.3 ? 3 : e.hp / e.max <= 0.65 ? 2 : 1;
   if (phase !== v.phase) {
     v.phase = phase;
     v.flash = 0.85;
-    setShake(22);
+    quake(22);
     v.nextHole = 0.175;
     gameSfx('roar');
-    toast(phase === 2 ? 'NULL · EVENT HORIZON' : 'NULL · THE LAST SINGULARITY');
+    announce(phase === 2 ? 'NULL · EVENT HORIZON' : 'NULL · THE LAST SINGULARITY');
     if (phase === 2) say('triumph', 'The night is ours! Every window, every door, every dream! Ours!');
     else say('grief', 'We had names once. We had faces. Give them back! Give them back!');
   }
   if ((v.nextHole -= dt) <= 0) {
     v.nextHole = [0, 5.4, 4.3, 3.3][phase] / 2;
-    const p = bloodPredict(0.65),
+    const p = ahead(player, 0.65),
       a = Math.atan2(player.y - e.y, player.x - e.x) + Math.PI / 2;
     addVoidHole(p.x, p.y, phase === 3 ? 142 : 120);
     addVoidHole(p.x + Math.cos(a) * 240, p.y + Math.sin(a) * 240, phase === 3 ? 142 : 120);
@@ -289,24 +294,22 @@ function updateVoidEncounter(dt) {
     v.nextPulse = [0, 6.2, 5.1, 4.2][phase] / 2;
     const seed = Math.atan2(player.y - e.y, player.x - e.x);
     for (let n = 0; n < 2 && v.rings.length < 8; n++)
-      v.rings.push(spawnHazard({ x: e.x, y: e.y, age: -n * 0.64, seed: seed + n * 0.95 }));
+      v.rings.push(spawnHazard({ x: e.x, y: e.y, age: -n * 0.32, seed: seed + n * 0.95 }));
     gameSfx('nullCharge');
   }
   tickVoidHoles(dt, phase);
   tickVoidRings(dt, phase);
 }
 export function voidRingRadius(q) {
-  return 65 + Math.max(0, q.age - 1.2) * 235 * BOSS_SHOT_SPEED;
+  return 65 + Math.max(0, q.age - RING.waits) * 470 * BOSS_SHOT_SPEED;
 }
 export function voidRingGap(q) {
-  return q.seed + Math.max(0, q.age - 1.2) * 0.44;
+  return q.seed + Math.max(0, q.age - RING.waits) * 0.88;
 }
 function updateVoidEntity(e, dt) {
   const v = voidEncounter;
   e.anim = (e.anim || 0) + dt * 4;
   e.spin = ((e.spin || 0) + dt * 4 * (1.15 + (v.phase - 1) * 0.14)) % (Math.PI * 2);
-  e.hit = Math.max(0, e.hit - dt);
-  e.slow = Math.max(0, e.slow - dt);
   const dx = player.x - e.x,
     dy = player.y - e.y,
     d = Math.hypot(dx, dy) || 1,
@@ -332,11 +335,12 @@ function finishVoid(e) {
   v.state = 'recovering';
   v.entity = null;
   v.victories++;
+  v.profile = voidProfile(); // the panel already names the next one's health
   v.returnIn = 12;
   v.holes.length = 0;
   v.rings.length = 0;
   v.flash = 1;
-  setShake(35);
+  quake(35);
   forEachParticipant(e, () => {
     bossRelic('void', e);
     killXp(e, 101);
@@ -356,7 +360,7 @@ function finishVoid(e) {
   });
   burst(e.x, e.y, '#b7a1ef', 40);
   gameSfx('victory');
-  toast('NULL SHATTERED · EVOLUTION ' + (v.victories + 1) + ' · RETURNS IN 12s');
+  announce('NULL SHATTERED · EVOLUTION ' + (v.victories + 1) + ' · RETURNS IN 12s');
   say([
     ['despair', 'No. Not the sunrise. Not again. Not again!'],
     ['death', 'You cannot kill the dark. You can only... light another candle.'],
@@ -366,6 +370,7 @@ function finishVoid(e) {
 export const voidFight = {
   id: 'void',
   busy: () => voidEncounter.state === 'summoning' || voidEncounter.state === 'fighting',
+  joins: around(() => voidEncounter.entity || voidEncounter),
   reset() {
     if (!voidFight.busy()) return resetVoidOrbit();
     if (voidEncounter.state === 'fighting') say('glee', 'The last candle is dying. Oh, we have waited so long for this.');
@@ -389,6 +394,18 @@ export const voidFight = {
     tickVoidRings(dt, voidEncounter.phase || 1);
   },
   everywhere: true,
+  bar() {
+    const v = voidEncounter,
+      e = v.state === 'fighting' && v.entity;
+    if (!e) return null;
+    const phase = ['', 'I · THE FACELESS', 'II · EVENT HORIZON', 'III · REALITY ENDS'][v.phase];
+    return {
+      title: 'NULL · THE THING BETWEEN WORLDS',
+      status: `${phase} · ${count(e.hp)} / ${count(e.max)} HP · EVO ${v.victories + 1}`,
+      share: e.hp / e.max,
+      spirit: true,
+    };
+  },
   marks() {
     const v = voidEncounter,
       altar = [v.x, v.y, '#d8d2e6', 4];

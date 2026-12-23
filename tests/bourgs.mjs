@@ -1,7 +1,6 @@
 // Compare enclosed area with the old city radii, then actually walk from the squares to each new doorstep and gate.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1320, height: 760 } });
 try {
   const page = await browser.newPage(),

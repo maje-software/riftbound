@@ -1,6 +1,7 @@
 // Articulated expedition keepers. The captain rides his own wake and the Hart tucks its legs for a vault.
+import { vaulted } from '../encounters/refuges.js';
 import { ctx as g } from './canvas.js';
-import { art, at, circle, dusk, fade, line, shine, sat, tau } from './battlePaint.js';
+import { art, at, circle, dusk, fade, line, shine, tau } from './battlePaint.js';
 const { sin, cos, PI } = Math;
 const sun = '#ffe6a0',
   brass = '#bc7c45',
@@ -208,13 +209,10 @@ function hart(t, wind, hot, jump) {
 }
 export function refugeKeeper(e) {
   const t = e.anim,
-    a = e.wind > 0 ? 1 - e.wind / e.windMax : 0;
-  const loft = e.leap ? sat((a - 0.23) / 0.77) : 0;
-  const x = e.x + (e.leap ? e.leap.x - e.x : 0) * loft,
-    y = e.y + (e.leap ? e.leap.y - e.y : 0) * loft;
-  const jump = sin(loft * PI),
-    hot = e.hp < e.max * 0.46;
-  at(x, y, 1, 0, () => {
+    a = e.wind > 0 ? 1 - e.wind / e.windMax : 0,
+    jump = sin(vaulted(e) * PI),
+    hot = e.raging;
+  at(e.x, e.y, 1, 0, () => {
     g.lineCap = g.lineJoin = 'round';
     circle(0, 0, 52 - jump * 12, 14, '#060e1cb3');
     g.scale(cos(e.face) < 0 ? -1 : 1, 1);

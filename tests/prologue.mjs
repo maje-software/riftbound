@@ -1,13 +1,12 @@
 // Exercise the same cut, controls and hero handoff on Vite, the portable server and offline HTML.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
+import puppeteer, { base, startCampaign, takePicture, wantsPictures } from './browser.mjs';
 import { chapters, captions } from '../src/ui/riftFilm.js';
-const base = process.argv.find((a) => /^(https?|file):/.test(a)) || 'http://localhost:5173/';
 const offline = base.startsWith('file:');
 const browser = await puppeteer.launch({
   headless: true,
   skipPrologue: false,
-  fullGround: !!process.env.FILM,
+  fullGround: wantsPictures,
   defaultViewport: { width: 1366, height: 768 },
 });
 try {
@@ -17,9 +16,7 @@ try {
     console.log('Page error', e.message);
     errors.push(e.message);
   });
-  const film = async (name) => {
-    if (process.env.FILM) await p.screenshot({ path: '/tmp/rift-' + name + '.jpg', quality: 90 });
-  };
+  const film = (name) => takePicture(p, 'rift-' + name);
   const sel = '#prologue[open]',
     movie = sel + ' video';
   const paused = () => p.$eval(movie, (v) => v.paused);

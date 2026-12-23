@@ -2,27 +2,30 @@
 import { castOff } from '../render/voyage.js';
 import { receiveCast } from '../render/performance.js';
 import { hitSparks, showNumber, torchTrail } from '../render/contact.js';
-import {
-  bloodVoiceSource,
-  playBloodScreech,
-  playBloodVoiceNow,
-  playNatureVoice,
-  playSfx,
-  setBloodVoiceSource,
-} from '../audio/audio.js';
-import { playBossVoice } from '../audio/bossVoices.js';
+import { playBloodScreech, playBloodVoiceNow, playNatureVoice, playSfx } from '../audio/audio.js';
+import { playBossVoice, hushVoice } from '../audio/bossVoices.js';
 import { clearInput } from '../core/actions.js';
-import { simEvents } from '../core/events.js';
+import { eventVisibleTo, simEvents } from '../core/events.js';
 import { project, supportAt } from '../core/projection.js';
 import { NET } from '../core/session.js';
 import { bloodArcFx, damageNumbers, localSlot, particles, player, slotById } from '../core/state.js';
-import { eventVisibleTo } from '../net/replication.js';
 import { compact } from '../net/sync.js';
 import { setShakeValue, shake, spawnBurst } from '../render/effects.js';
 import { closeDialogue, openDialogue, showSpeech } from './dialogue.js';
 import { closeFrontPanel, frontTab, renderFrontPanel } from './frontierPanel.js';
-import { setHudNextAt, showToast, updateSkillHud } from './hud.js';
-import { itemHoverTip, merchantPanel, renderBag, renderGear, renderShop, renderTalents, renderTalentStatus, setActivePanel } from './panels.js';
+import { fillBar, setHudNextAt, showToast, updateSkillHud } from './hud.js';
+import { showCard } from './pauseMenu.js';
+import {
+  activePanel,
+  itemHoverTip,
+  merchantPanel,
+  renderBag,
+  renderGear,
+  renderShop,
+  renderTalents,
+  renderTalentStatus,
+  setActivePanel,
+} from './panels.js';
 
 // ---- Client presentation layer --------------------------------------------------------------------------
 // Applies simulation events, runs visual-only effects and renders the HUD from the state.
@@ -31,11 +34,16 @@ export function flushEvents() {
   // Out of the queue before anything is shown: an event that fails must not come back, or go to the guests, every frame.
   const batch = simEvents.splice(0);
   if (NET.role === 'host') for (const e of batch) NET.outEvents.push(compact(e));
-  for (const e of batch) applyEvent(e);
+  applyEvents(batch);
 }
-// Screen shake, panels and death/respawn screens only apply to the local player's own events.
-export const LOCAL_ONLY_EVENTS = new Set(['passage','shake', 'ui', 'death', 'respawn', 'voiceStop', 'dialogue']);
-export function applyEvent(e) {
+// The windows that the events changed are drawn once, at the end: a chest with five things in it draws the bag once.
+const stale = new Set();
+export function applyEvents(list) {
+  for (const e of list) applyEvent(e);
+  for (const draw of stale) draw();
+  stale.clear();
+}
+function applyEvent(e) {
   if (e.type === 'clearInput') {
     clearInput(slotById(e.pid) || localSlot);
     return;
@@ -69,12 +77,7 @@ export function applyEvent(e) {
       if (e.clip) playBossVoice(e.clip);
       break;
     case 'voiceStop':
-      if (bloodVoiceSource) {
-        try {
-          bloodVoiceSource.stop();
-        } catch (_) {}
-        setBloodVoiceSource(null);
-      }
+      hushVoice('blood');
       break;
     case 'tinder':
       torchTrail(e);
@@ -115,8 +118,9 @@ export function applyEvent(e) {
   }
 }
 function applyUiChange(what) {
-  if (what === 'bag') renderBag();
-  else if (what === 'gear') renderGear();
+  if (what === 'bag') {
+    if (activePanel === 'bagPanel') stale.add(renderBag); // it is drawn anew whenever it opens
+  } else if (what === 'gear') stale.add(renderGear);
   else if (what === 'skills') updateSkillHud();
   else if (what === 'hideTooltip') itemHoverTip.style.display = 'none';
   else if (what === 'openShop') {
@@ -138,7 +142,7 @@ function onDeath() {
   closeFrontPanel(false);
   setActivePanel(null);
   document.getElementById('hptext').textContent = `0 / ${player.max}`;
-  document.getElementById('health').style.width = '0%';
+  fillBar(document.getElementById('health'), 0);
   document.getElementById('hint').classList.remove('show');
   document.getElementById('toast').classList.remove('show');
   document.getElementById('hud').style.visibility = '';
@@ -151,6 +155,6 @@ function onRespawn() {
   bloodArcFx.length = 0;
   setActivePanel(null);
   merchantPanel.style.display = 'none';
-  document.getElementById('overlay').style.display = 'none';
+  showCard(false);
   setHudNextAt(0);
 }

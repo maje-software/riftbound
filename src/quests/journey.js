@@ -8,7 +8,7 @@ import { goldPrice, grantCurrency } from '../items/loot.js';
 // The tasks themselves are only data, in quests/book/. One task:
 //   { id, title, giver (a person's id), side?, chapter?, prologue?, level?, needs? [ids], intro [pages], steps, outro [pages], reward }
 //   prologue: a starting area's tasks; YOUR PURPOSE shows them before the choice of a side, those of one's own homeland.
-//   homeland: the district id of that starting area (none: Emberwatch). opens: its talk opens the capitals' waystones.
+//   homeland: the district id of that starting area (none: Emberwatch). opens: its talk opens the waystones of the capitals.
 //   attune: [waypoint ids] whose waystones wake when the task is accepted (a far homeland's road to Hearthmere).
 //   Chapters of one side follow each other by themselves.
 // Steps, done one after the other:
@@ -28,7 +28,7 @@ import { DAWN } from './book/dawn.js';
 import { ROADS } from './book/roads.js';
 import { VEIL } from './book/veil.js';
 import { personById } from './people.js';
-import { collides } from '../world/collision.js';
+import { freeSpot } from '../world/collision.js';
 import { onGround } from '../world/layers.js';
 import { enemies } from '../world/map.js';
 import { regionAt } from '../world/regions.js';
@@ -41,7 +41,18 @@ import { palaceDoor } from '../world/states.js';
 
 import { CIVIL_TASKS } from './book/provinces.js';
 import { FINDS } from './book/finds.js';
-export const BOOK = [...FINDS, ...DAWN, ...VEIL, ...HOMELAND_TASKS, ...ROADS, ...EXPEDITIONS, ...LETTERS, ...CROSSROADS,...CIVIL_TASKS];
+import { classOf } from '../player/origins.js';
+export const BOOK = [
+  ...FINDS,
+  ...DAWN,
+  ...VEIL,
+  ...HOMELAND_TASKS,
+  ...ROADS,
+  ...EXPEDITIONS,
+  ...LETTERS,
+  ...CROSSROADS,
+  ...CIVIL_TASKS,
+];
 const byId = new Map(BOOK.map((q) => [q.id, q]));
 export const questById = (id) => byId.get(id);
 // A player's part: done { id: 1 }, on { id: { step, have, got } } (got: which things on the ground are already taken).
@@ -77,16 +88,6 @@ export function gatherSpots(q, n) {
     spots.set(key, list);
   }
   return spots.get(key);
-}
-export function freeSpot(x, y, r = 26) {
-  for (let k = 0; k < 400; k++) {
-    const a = k * 2.4,
-      d = 14 * Math.sqrt(k) * 1.6,
-      px = x + Math.cos(a) * d,
-      py = y + Math.sin(a) * d;
-    if (!collides(px, py, r)) return { x: px, y: py };
-  }
-  return { x, y };
 }
 // What lies there for the current player: [{ q, i, x, y, look }]
 export function thingsHere() {
@@ -135,29 +136,34 @@ const each = (type, test) => {
     if (step?.type === type && test(step)) count(q);
   }
 };
+// Dungeons and Vesperra lie beside the map, where a region still answers: what dies there helps no hunter.
+const inTheOpen = (e) => onGround(e) && !pocketAt(e.x, e.y);
+// In which region and district a creature stands, remembered until it moves: the quest tracker asks for every one of them
+// several times a second, and most of them rest.
+const lands = new WeakMap();
+function landOf(e) {
+  let land = lands.get(e);
+  if (land?.x !== e.x || land.y !== e.y)
+    lands.set(e, (land = { x: e.x, y: e.y, region: regionAt(e.x, e.y).id, district: districtAt(e.x, e.y)?.id }));
+  return land;
+}
 // The Saltwind boundary can cut through the western pack. Beasts close to Hale
 // count on either side of that border, both for quest markers and for credit.
 export function huntTarget(match, e) {
-  if (!match || e.kind === 'soldier' || !onGround(e)) return false;
+  if (!match || e.kind === 'soldier' || !inTheOpen(e)) return false;
   if (match === 'ember') {
     const hale = personById('hale');
     if (hale && Math.hypot(e.x - hale.x, e.y - hale.y) <= 840) return true;
   }
-  return regionAt(e.x, e.y).id === match || districtAt(e.x, e.y)?.id === match;
+  const { region, district } = landOf(e);
+  return region === match || district === match;
 }
 // The current player took part in killing e.
 export function killCounts(e) {
-  if (pocketAt(e.x, e.y) === 'tide') {
-    if (e.kind === 'elite') each('slay', (s) => s.foe === e.type);
-    return;
-  }
-  const here = onGround(e) ? regionAt(e.x, e.y).id : '',
-    district = onGround(e) ? districtAt(e.x, e.y)?.id : '';
+  pleases('kill');
   // A homeland's faction thanks its hunters anywhere in its region of the Southern Reaches, not only near the camp.
-  if (district || here) repForKill(district || here);
-  each('kill', (s) =>
-    s.match === 'soldier' ? e.kind === 'soldier' : huntTarget(s.match, e),
-  );
+  if (inTheOpen(e)) repForKill(districtAt(e.x, e.y)?.id || regionAt(e.x, e.y).id);
+  each('kill', (s) => (s.match === 'soldier' ? e.kind === 'soldier' : huntTarget(s.match, e)));
   if (e.kind === 'elite') each('slay', (s) => s.foe === e.type);
 }
 // The current player did something notable: banner, rare, boss names...
@@ -170,7 +176,7 @@ export const talkStep = (id) => activeQuests().find((q) => stepOf(q)?.type === '
 export function talked(q, route = 0) {
   const answer = stepOf(q)?.routes?.[route];
   if (answer) (story().choices ??= {})[q.id] = answer[1];
-  if (q.id === 'ember3' || q.opens)
+  if (q.opens)
     for (const id of ['city', 'hold-sun', 'hold-moon']) if (!progress().waypoints.includes(id)) progress().waypoints.push(id);
   count(q);
 }
@@ -190,6 +196,7 @@ export function accept(q) {
   uiChanged('frontRefresh');
   return true;
 }
+export const ALLY_REP = 175; // the standing with the community that was chosen in a task
 export function finish(q) {
   if (!ready(q)) return false;
   delete story().on[q.id];
@@ -220,7 +227,7 @@ export function finish(q) {
   if (r.marks) addMarks(r.marks);
   if (r.rep) addRep(...r.rep);
   const ally = story().choices?.[q.id];
-  if (ally && HOME_FACTIONS[ally]) addRep(ally, 175);
+  if (ally && HOME_FACTIONS[ally]) addRep(ally, ALLY_REP);
   // The townsfolk of Hearthmere hear about everything done for anyone in their city.
   const giver = personById(q.giver);
   if (giver && inCity(giver.x, giver.y, 100)) addRep('hearth', 120);
@@ -258,17 +265,10 @@ const rewardGold = (r) =>
     trophy: r.trophy || 0,
     frostCrystal: r.crystal || 0,
   });
-const tools = {
-  warrior: ['Watchman’s Hew', 'axe', '⚒', {vitality:5}],
-  shadowstalker: ['Saltsteel Twins', 'knives', '✧', {crit:2}],
-  ranger: ['Hazel Longbow', 'bow', '➶', {haste:2}],
-  necromancer: ['Ossuary Bell', 'skull', '☠', {spirit:2}],
-  mage: ['Hearthglass Rod', 'staff', '✦', {haste:2}],
-  hemomancer: ['Copper Grail', 'chalice', '♦', {healing:4}],
-};
 function firstWeapon() {
-  const [name,weapon,icon,bonus]=tools[player.classId] || tools.warrior;
-  return {name,weapon,icon,equipSlot:'mainhand',stats:{attack:4,...bonus},lore:'The first weapon you earned. Six notches are cut into the grip.'};
+  const { name, weapon, icon, bonus } = classOf().earned,
+    lore = 'The first weapon you earned. Six notches are cut into the grip.';
+  return { name, weapon, icon, equipSlot: 'mainhand', stats: { attack: 4, ...bonus }, lore };
 }
 export function rewardText(r) {
   const n = (v, word) => v && `${v} ${word}`;

@@ -1,8 +1,7 @@
 // Check regional sprite diversity and the crown cache for clipping without changing a seeded game.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 
-const base = process.argv.find((arg) => arg.startsWith('http')) || 'http://localhost:5173/';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1250, height: 750 } });
 try {
   const page = await browser.newPage(),
@@ -14,9 +13,8 @@ try {
   await startCampaign(page);
   const report = await page.evaluate(async () => {
     const D = __riftboundDebug,
-      { deepSprites } = await import('/src/encounters/frontier.draw.js'),
-      { species } = await import('/src/render/heath.js'),
-      { hash2 } = await import('/src/core/math.js');
+      { deepSprites } = await import('/src/render/wildDecor.js'),
+      { bigCrown } = await import('/src/render/pines.js');
     D.step(1 / 60, 3);
     D.render();
     const groups = [],
@@ -33,24 +31,17 @@ try {
       }
       groups.push([id, group.size]);
     }
-    // Repeat the transformations from pines.js for each of the five new species and its five versions.
-    const c = document.createElement('canvas');
-    c.width = c.height = 410;
-    const g = c.getContext('2d', { willReadFrequently: true });
+    // No crown of the newer species may touch the edge of the picture that pines.js paints it into.
     for (let id = 15; id < 20; id++)
       for (let v = 0; v < 5; v++) {
-        let i = 1;
-        g.reset();
-        g.scale(2.05, 2.05);
-        g.translate(100, 193);
-        species(g, id, v, () => hash2(17 + v * 47, i++));
-        const d = g.getImageData(0, 0, 410, 410).data;
-        for (let k = 0; k < 410; k++) {
-          if ([k, 409 * 410 + k, k * 410, k * 410 + 409].some((t) => d[t * 4 + 3] > 0)) {
+        const c = bigCrown(id, v),
+          d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data,
+          inked = (x, y) => d[(y * c.width + x) * 4 + 3] > 0;
+        for (let k = 0; k < c.width; k++)
+          if (inked(k, 0) || inked(k, c.height - 1) || inked(0, k) || inked(c.width - 1, k)) {
             clipped.push([id, v]);
             break;
           }
-        }
       }
     const hash = D.worldHash();
     for (let i = 0; i < 4; i++) D.render();

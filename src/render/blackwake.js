@@ -1,29 +1,36 @@
 // The vaulted basin. Ground markings follow the terrain, then the fortress, flames and moving banners rise at their own feet.
-import { H, W, cam, ctx as g, onSurface, stillCanvas } from './canvas.js';
+import { H, W, cam, ctx as g, onSurface, stillCanvas, inView } from './canvas.js';
 import { ribbon } from './ribbon.js';
 import { state } from '../core/state.js';
 import { hash2 } from '../core/math.js';
 import { progress } from '../player/progress.js';
 import { terrainZ } from '../world/elevation.js';
 import { drawRoyalRamp } from './blackwakeRamp.js';
-import { basinOutline, citadel, wards, ways, lava, watch, ramp } from '../world/citadel.js';
+import { basinOutline, citadel, wards, ways, lava, watch, ramp, inBasin, sideDoors } from '../world/citadel.js';
 import { paintKeep, effigy, turret, aura, gradient, peak, poly, chain } from './ironwork.js';
+import { shelf } from './pictures.js';
 const { x: X, y: Y } = citadel,
   { sin, cos, PI, abs } = Math,
   tau = PI * 2;
-const visible = (x, y, r) => x + X > cam.x - r && x + X < cam.x + W + r && y + Y > cam.y - r && y + Y < cam.y + H + r;
+const visible = (x, y, r) => inView(x + X, y + Y, r);
+// Everything stands higher on the screen than on the map, by the height of the ground: up to this much.
+const LIFT = 150;
+// A hole of radius r in the dark, `up` above its foot at (x, y). It is looked for with its own reach.
+function shed(lights, x, y, r, up = 0) {
+  if (visible(x, y - up, r + LIFT)) lights.push([X + x, Y + y - up, r]);
+}
 const outline = basinOutline();
-const sprites = {};
+const sprites = shelf();
 function plate(id, w, h, y, paint, scale = 1.5) {
-  if (!sprites[id]) {
+  const picture = sprites.keep(id, () => {
     const canvas = stillCanvas(w * scale, h * scale);
     const b = canvas.getContext('2d');
     b.scale(scale, scale);
     b.translate(w / 2, y);
     paint(b);
-    sprites[id] = canvas;
-  }
-  g.drawImage(sprites[id], -w * 0.5, -y, w, h);
+    return canvas;
+  });
+  g.drawImage(picture, -w * 0.5, -y, w, h);
 }
 function floorTile(road) {
   const tile = stillCanvas(512, 512);
@@ -81,16 +88,23 @@ function path(points, ink, w) {
   g.stroke();
 }
 let bed, stones;
+const boxes = ways.map((line) => [0, 1].map((k) => line.map((p) => p[k])).map((v) => [Math.min(...v) - 95, Math.max(...v) + 95]));
+const crosses = ([[left, right], [top, bottom]]) =>
+  right > cam.x - X && left < cam.x - X + W && bottom > cam.y - Y && top < cam.y - Y + H;
 function cobbles() {
   bed ??= floorTile(false);
   stones ??= floorTile(true);
-  g.beginPath();
-  for (const [x, y] of outline) g.lineTo(x, y);
-  g.closePath();
   g.fillStyle = bed;
-  g.fill();
-  g.clip();
-  for (const line of ways) {
+  // Its points are some 110 apart. Away from the rim nothing has to be cut off.
+  if (outline.some(([x, y]) => visible(x, y, 200))) {
+    g.beginPath();
+    for (const [x, y] of outline) g.lineTo(x, y);
+    g.closePath();
+    g.fill();
+    g.clip();
+  } else if (inBasin(cam.x + W / 2, cam.y + H / 2)) g.fillRect(cam.x - X - 30, cam.y - Y - 30, W + 60, H + 60);
+  for (const [i, line] of ways.entries()) {
+    if (!crosses(boxes[i])) continue;
     path(line, '#110b1a2a', 181);
     path(line, '#0d0b1894', 137);
     path(line, '#9c6d56', 125);
@@ -103,6 +117,7 @@ function cobbles() {
   for (const q of wards) {
     const x = q.x - X,
       y = q.y - Y;
+    if (!visible(x, y, 340)) continue;
     oval(x, y, 271, 197, stones);
     for (const size of [270, 254, 165, 78]) {
       oval(x, y, size, size * 0.73, '#160e22b8', 7);
@@ -116,6 +131,7 @@ function cobbles() {
     }
     aura(g, x, y, 333, 234, q.colour + '20');
   }
+  if (!visible(0, -185, 570)) return;
   oval(0, -185, 562, 395, stones);
   for (const r of [562, 541, 501, 360, 216]) {
     oval(0, -185, r, r * 0.7, '#170e23', 9);
@@ -135,7 +151,7 @@ function cobbles() {
     }
 }
 // For plate(): something that draws with the shared context `g`.
-const once = (paint) => (b) =>
+const shared = (paint) => (b) =>
   onSurface(b, () => {
     g.lineCap = g.lineJoin = 'round';
     paint();
@@ -242,18 +258,19 @@ function vent(o, t) {
   // Whole pictures of a pixel and a quarter to a unit: ten pits, up to 900 units long.
   const w = 8 * Math.ceil((1.1 * o.w + 30) / 4),
     h = 4 * Math.ceil((1.1 * o.h + 75) / 4);
-  plate('pit' + o.x, w, 2 * h, h, once(() => pit(o)), 1.25);
+  plate(
+    'pit' + o.x,
+    w,
+    2 * h,
+    h,
+    shared(() => pit(o)),
+    1.25,
+  );
   for (let j = 2; j < 31; j += 5) {
     const a = j * 2.4,
       u = (t * 0.57 + j * 0.13) % 1;
     g.globalAlpha = sin(u * PI);
-    oval(
-      o.w * cos(a) + sin(t * 5 + j) * 10,
-      o.h * sin(a) - (9 + hash2(j, o.x) * 61) - u * 49,
-      2 - u,
-      4 - 2 * u,
-      '#ffe66d',
-    );
+    oval(o.w * cos(a) + sin(t * 5 + j) * 10, o.h * sin(a) - (9 + hash2(j, o.x) * 61) - u * 49, 2 - u, 4 - 2 * u, '#ffe66d');
   }
   for (let i = 0; i < 21; i++) {
     const a = i * 5.8,
@@ -272,13 +289,7 @@ export function blackwakeFloor(lights) {
   // A ring of steep talus. Where the mine roads enter, leave the original passage floor visible.
   for (let i = 0; i < outline.length - 1; i++) {
     const [x, y] = outline[i];
-    if (
-      !visible(x, y, 240) ||
-      Math.hypot(x + 1790, y + 2270) < 560 ||
-      Math.hypot(x - 2270, y - 1590) < 580 ||
-      Math.hypot(x + 2920, y + 100) < 580
-    )
-      continue;
+    if (!visible(x, y, 240) || sideDoors.some(({ mouth: [u, v, r] }) => Math.hypot(x - u, y - v) < r)) continue;
     const [u, v] = outline[i + 1];
     for (const [k, c] of [
       [1.05, '#110f1f'],
@@ -290,7 +301,7 @@ export function blackwakeFloor(lights) {
   cobbles();
   for (const o of lava) {
     vent(o, state.time);
-    if (visible(o.x, o.y, 800)) lights.push([X + o.x, Y + o.y, Math.max(o.w, o.h) * 1.64]);
+    shed(lights, o.x, o.y, Math.max(o.w, o.h) * 1.64);
   }
   for (let i = 0; i < 240; i++) {
     const x = 3000 * (hash2(i, 6) * 2 - 1),
@@ -399,7 +410,7 @@ function seal(x, y, s, c, t) {
   g.restore();
 }
 function crown(t, p) {
-  plate('doorstep', 380, 290, 72, once(doorstep));
+  plate('doorstep', 380, 290, 72, shared(doorstep));
   const complete = p.brands === 7,
     colour = p.blackwake ? '#8cf3fb' : complete ? '#ffcf58' : '#ff5820';
   aura(g, 0, -200, 770, 441, '#fc260c60');
@@ -409,7 +420,7 @@ function crown(t, p) {
     aura(g, (i - 5) * 93 + u * 91, -133 - u * 270, 156, 112, '#e2391b2a');
   }
   oval(0, -34, 548, 66, '#0a071a73');
-  plate('keep', 1080, 523, 483, paintKeep);
+  plate('keep', 1080, 563, 523, paintKeep);
   aura(g, 0, -34, 465, 77, '#00041670');
   for (const s of [-1, 1]) {
     banner(221 * s, -188, s, 93, t);
@@ -516,24 +527,22 @@ export function blackwakeSkyline(lights) {
   const t = state.time,
     p = progress();
   if (visible(0, 428, 675)) anchor(X, Y, () => drawRoyalRamp(lights, t, fire));
-  if (visible(0, 0, 770)) {
-    for (const dx of [-370, 0, 370]) lights.push([X + dx, Y - 184, 574]);
-    anchor(X, Y, () => crown(t, p));
-  }
+  for (const dx of [-370, 0, 370]) shed(lights, dx, 0, 574, 184);
+  if (visible(0, 0, 770)) anchor(X, Y, () => crown(t, p));
   for (const [x, y, k] of watch) {
-    if (!visible(x, y, 270)) continue;
+    shed(lights, x, y, 255, 58);
+    if (!visible(x, y, 167 * k + LIFT)) continue;
     anchor(X + x, Y + y, () => {
       g.scale(k, k);
       oval(0, 0, 64, 24, '#120b1e99');
       plate('turret', 132, 177, 167, turret);
       fire(0, -100, 27, '#ff6a23', t + x * 0.1);
     });
-    lights.push([X + x, Y + y - 58, 255]);
   }
   for (const q of wards) {
+    shed(lights, q.x - X, q.y - Y, 510, 30);
     if (!visible(q.x - X, q.y - Y, 545)) continue;
     anchor(q.x, q.y, () => stand(q, t, p.brands & q.bit));
-    lights.push([q.x, q.y - 30, 510]);
   }
   // Brass waylights join the roads through the basin. Less important than the hero's lantern.
   for (const path of ways)
@@ -544,9 +553,9 @@ export function blackwakeSkyline(lights) {
       for (let n = 0; n < count; n++) {
         const h = x + ((a - x) * n) / count,
           v = y + ((b - y) * n) / count;
-        if (!visible(h, v, 300) || (abs(h) < 520 && abs(v) < 280)) continue;
-        lights.push([h + X, v + Y, 286]);
-        if (!visible(h, v, 68) || wards.some((q) => Math.hypot(h + X - q.x, v + Y - q.y) < 152)) continue;
+        if (abs(h) < 520 && abs(v) < 280) continue;
+        shed(lights, h, v, 286);
+        if (!visible(h, v, 270) || wards.some((q) => Math.hypot(h + X - q.x, v + Y - q.y) < 152)) continue;
         const dir = Math.atan2(v - b, h - a) - PI * 0.5;
         if (abs(h) < 315 && v >= 280 && v < ramp.apron + 110) continue;
         const offset = 72;

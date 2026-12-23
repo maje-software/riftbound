@@ -1,6 +1,6 @@
 // Exercise accepted guest packets and the host's actual drawing pass on a deterministic 60 Hz clock.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 import { recordGuestMotion, guestMotionAt } from '../src/net/sync.js';
 
 // Jitter bunches updates on either side of a reversal. Keep moving between arrivals and
@@ -26,7 +26,6 @@ assert(movingFrames >= 50 && last === actor.x);
 actor.surfaceId = 'bridge';
 assert.equal(guestMotionAt(actor, 1010), null);
 
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1024, height: 720 } });
 try {
   const page = await browser.newPage(),

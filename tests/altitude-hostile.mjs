@@ -1,7 +1,6 @@
 // Hostile combat in a real solo simulation. Pitched arrows, solid cover, pursuit and two floors sharing one X/Y.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((x) => x.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 const browser = await puppeteer.launch({ headless: true });
 try {
   const page = await browser.newPage();

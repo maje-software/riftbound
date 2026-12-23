@@ -2,7 +2,9 @@
 import { elementHit } from '../../combat/elements.js';
 import { heightOf } from '../../combat/altitude.js';
 import { player as a, state } from '../../core/state.js';
+import { RATES } from '../buffs.js';
 import { cue } from '../cues.js';
+import { protect } from '../damage.js';
 import { foeAtCursor, shoot, strike, stun, foesNear, flashFx, poison } from '../strike.js';
 import { addZone } from '../zones.js';
 
@@ -40,7 +42,7 @@ export const shadowstalker = [
     if (ambush) a.ambushRest = state.time + 9;
     // Active twin cuts replace incidental blade contact on this swing.
     a.bladeTick = Math.max(a.bladeTick || 0, state.skillCooldowns[0] + 0.05);
-    const d = (a.shotDamage + tal[0] * 7 + tal[2] * 5) * (ambush ? 2.5 : empowered ? 1.2 : 1);
+    const d = (a.shotDamage + tal[0] * 7 + tal[2] * 5) * (ambush ? 2.5 : empowered ? RATES.opener : 1);
     if (victim && !scenery) {
       const face = Math.atan2(victim.y - a.y, victim.x - a.x);
       cue(0, { aim: face, close: true });
@@ -66,7 +68,7 @@ export const shadowstalker = [
   },
   function smokeBomb({ tal, power }) {
     addZone('smoke', a.x, a.y, 120 + tal[0] * 25, 3.5 + tal[2] * 0.5, { damage: (6 + tal[1] * 3) * power });
-    a.inv = Math.max(a.inv, 0.65);
+    protect(0.65);
     a.smokeRush = state.time + 1.75;
     vanish(3);
   },
@@ -111,7 +113,7 @@ export const shadowstalker = [
       execute = e.hp / e.max < 0.35;
     const face = Math.atan2(e.y - a.y, e.x - a.x);
     flashFx('reap', e.x, e.y, 115, 0.82, { face, points, execute, z: heightOf(e) });
-    flashFx('fork', a.x, a.y, 640, 0.32, { dx: e.x - a.x, dy: e.y - a.y, endZ: heightOf(e), color: '#cd76ff' });
+    flashFx('fork', a.x, a.y, 640, 0.32, { dx: e.x - a.x, dy: e.y - a.y, endZ: heightOf(e), color: '#cd76ff', look: 'shade' });
     a.edges = 0;
     a.edgeUntil = 0;
     elementHit(e, ((23 + tal[2] * 8) * power + points * a.shotDamage * 0.36) * (execute ? 1.85 : 1), 4, 'impact');

@@ -57,6 +57,13 @@ export function shape(g, col, edge, ...points) {
   g.closePath();
   paint(g, col, edge);
 }
+// A polygon from a list of points.
+export function poly(g, col, points, edge) {
+  g.beginPath();
+  for (const [x, y] of points) g.lineTo(x, y);
+  g.closePath();
+  paint(g, col, edge, 1.5);
+}
 export function line(g, c, w, ...points) {
   g.beginPath();
   for (let i = 0; i < points.length; i += 2) g.lineTo(points[i], points[i + 1]);

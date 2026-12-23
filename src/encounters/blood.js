@@ -1,34 +1,24 @@
 // Blood God Amathis: altar, phases, mirrors, beam, eclipse, rewards.
 import { leaveSceptre } from '../items/field.js';
 import { canReach, spaceDistance } from '../combat/altitude.js';
-import { groundWave, enemyShot, spawnHazard } from '../combat/hazards.js';
+import { advanceMark, groundWave, enemyShot, spawnHazard } from '../combat/hazards.js';
 import { BOSS_DAMAGE, BOSS_SHOT_SPEED, world } from '../core/constants.js';
-import {
-  addDamageNumber,
-  bloodScreech,
-  bloodVoice,
-  burst,
-  emit,
-  gameSfx,
-  playBloodVoice,
-  setShake,
-  shakeAtLeast,
-  spawnBloodArc,
-  toast,
-} from '../core/events.js';
-import { clamp, segmentHitsCircle } from '../core/math.js';
-import { asNearest, forEachHittable, forEachParticipant, nearestAlive, partyScale } from '../core/party.js';
+import { addDamageNumber, announce, burst, emit, gameSfx, quake } from '../core/events.js';
+import { clamp, segmentHitsCircle, count } from '../core/math.js';
+import { around, asNearest, forEachHittable, forEachParticipant, nearestAlive, partyScale } from '../core/party.js';
 import { simRng } from '../core/seed.js';
 import { asPlayer, curSlot, enemyShots, pickups, player, state } from '../core/state.js';
 import { bossRelic } from '../items/gear.js';
 import { dealSpellDamage, defeatEnemy } from '../player/combat.js';
-import { hurtPlayer } from '../player/damage.js';
-import { gainXp, killXp } from '../player/progress.js';
+import { hurtPlayer, protect } from '../player/damage.js';
+import { killXp } from '../player/progress.js';
 import { enemies, startingBloodAltar } from '../world/map.js';
 import { dungeon } from './dungeon.js';
+import { ahead, watchPlayers } from './predict.js';
 import { encounterActive, fightBusyToast } from './rules.js';
 
 // Blood God Amathis: a separate, optional altar encounter.
+export const AFTERMATH = 6; // seconds that the world stays red after the fall of Amathis
 export const blood = {
   state: 'hidden',
   altar: null,
@@ -52,7 +42,33 @@ export const blood = {
   deathY: 0,
 };
 export const isBlood = (e) => e.kind === 'amathis' || e.kind === 'bloodMirror';
-export function bloodHurt(dmg, label) {
+// The living mirrors. The list of enemies is long, so it is searched once per tick.
+let found = [],
+  lookedAt = -1;
+function mirrors() {
+  if (lookedAt !== state.time) {
+    found = enemies.filter((e) => e.kind === 'bloodMirror');
+    lookedAt = state.time;
+  }
+  return found.filter((e) => e.hp > 0);
+}
+// Amathis has eight voices (audio/audio.js). The first five also show their words on the screen.
+const lines = [
+  'VRAKTHÛR... ZHÂL MORVEK.',
+  'KRAZH VEL... NARÛM AKH.',
+  'THRÂK ZHUR... VEKH AMATHIS.',
+  'DRAKHÛM... VOR ZHAL KETH.',
+  'MORVAK... KHAL ZHÛR NATH.',
+];
+const playBloodVoice = (i) => emit({ type: 'voice', i });
+function bloodVoice(n) {
+  blood.voice = lines[n];
+  blood.voiceTime = 3.5;
+  playBloodVoice(n);
+}
+const spawnBloodArc = (x1, y1, x2, y2, power = 1) =>
+  emit({ type: 'bloodArc', fx: { x1, y1, x2, y2, life: 0.22, max: 0.22, power } });
+function bloodHurt(dmg, label) {
   if (player.inv > 0 || state.dead) return;
   hurtPlayer(dmg, 0.64, 16, label, true, 'atLeast');
 }
@@ -78,32 +94,33 @@ function bloodEntity(x, y, mirror = false) {
 function splitBlood(silent = false) {
   const e = blood.entity;
   if (!e || e.hp <= 0) return;
-  const live = enemies.filter((e) => e.kind === 'bloodMirror' && e.hp > 0).length,
-    n = Math.min(2 + blood.phase, 12 - live);
+  const live = mirrors(),
+    n = Math.min(2 + blood.phase, 12 - live.length);
   if (n <= 0) return;
-  const sources = [e, ...enemies.filter((e) => e.kind === 'bloodMirror' && e.hp > 0)];
+  const sources = [e, ...live],
+    used = new Set(live.map((m) => m.orbitSlot));
   for (let i = 0; i < n; i++) {
     const s = sources[i % sources.length],
       a = i * 2.39996 + blood.pattern,
       x = clamp(s.x + Math.cos(a) * (170 + i * 28), 45, world.w - 45),
       y = clamp(s.y + Math.sin(a) * (170 + i * 28), 45, world.h - 45);
     const m = bloodEntity(x, y, true);
-    const used = new Set(enemies.filter((q) => q.kind === 'bloodMirror' && q.hp > 0).map((q) => q.orbitSlot));
     let slot = 0;
     while (used.has(slot)) slot++;
-    m.orbitSlot = slot;
+    used.add((m.orbitSlot = slot));
     enemies.push(m);
+    found.push(m);
     burst(x, y, '#ff3265', 7);
   }
   blood.flash = 0.42;
-  shakeAtLeast(15);
+  quake(15);
   if (!silent) gameSfx('void');
 }
 function bloodMark(x, y, r, delay, damage) {
   if (blood.marks.length >= 32) return;
   damage *= BOSS_DAMAGE;
   blood.marks.push(
-    spawnHazard({ x: clamp(x, 0, world.w), y: clamp(y, 0, world.h), r, left: delay, total: delay, damage, hit: false }),
+    spawnHazard({ x: clamp(x, 0, world.w), y: clamp(y, 0, world.h), r, age: 0, left: delay, total: delay, damage, hit: false }),
   );
 }
 function bloodVolley(e, n, speed, damage, aim = 0, spread = Math.PI * 2) {
@@ -123,23 +140,8 @@ function bloodVolley(e, n, speed, damage, aim = 0, spread = Math.PI * 2) {
     );
   }
 }
-// How fast each player is moving, smoothed over a tenth of a second or so: Amathis, its mirrors and NULL aim ahead with it.
-const pace = new WeakMap(); // avatar -> { x, y }
-// The current player just moved from (fromX, fromY); once per tick, on the host (player/movement.js).
-export function trackPace(dt, fromX, fromY) {
-  let v = pace.get(player);
-  if (!v) pace.set(player, (v = { x: 0, y: 0 }));
-  v.x += (clamp((player.x - fromX) / Math.max(dt, 0.001), -320, 320) - v.x) * Math.min(1, dt * 12);
-  v.y += (clamp((player.y - fromY) / Math.max(dt, 0.001), -320, 320) - v.y) * Math.min(1, dt * 12);
-}
-export function bloodPredict(t) {
-  const v = pace.get(player);
-  return {
-    x: clamp(player.x + (v ? v.x * t : 0), 20, world.w - 20),
-    y: clamp(player.y + (v ? v.y * t : 0), 20, world.h - 20),
-  };
-}
-export function bloodchainStrike(origin, target, damage, skillIndex = 0) {
+// The sceptre of Amathis: a basic shot leaps on from the one it hit, up to four times.
+export function bloodchainStrike(target, damage) {
   if (!player.bloodWeapon || !target) return;
   const taken = new Set([target]);
   let from = target,
@@ -149,7 +151,8 @@ export function bloodchainStrike(origin, target, damage, skillIndex = 0) {
     let best = null,
       bestD = 235;
     for (const c of enemies) {
-      if (c.hp <= 0 || taken.has(c)) continue;
+      // The map first: how high each creature of the whole world stands is far more work to find out.
+      if (Math.abs(c.x - from.x) > bestD || Math.abs(c.y - from.y) > bestD || c.hp <= 0 || taken.has(c)) continue;
       const dd = spaceDistance(c, from);
       if (dd < bestD && canReach(from, c)) {
         bestD = dd;
@@ -160,7 +163,7 @@ export function bloodchainStrike(origin, target, damage, skillIndex = 0) {
     if (!current) break;
     taken.add(current);
     spawnBloodArc(from.x, from.y, current.x, current.y, 1 - hop * 0.12);
-    dealSpellDamage(current, Math.round(dmg), skillIndex);
+    dealSpellDamage(current, Math.round(dmg), 0);
     current.hit = 0.16;
     if (current.hp <= 0) defeatEnemy(current);
     burst(current.x, current.y, '#ff4767', 5);
@@ -168,6 +171,10 @@ export function bloodchainStrike(origin, target, damage, skillIndex = 0) {
     dmg *= 0.76;
   }
 }
+// Its two great attacks, in seconds since they began. blood.draw.js paints them from the same numbers.
+// half: half as wide as what hurts is painted; gap: the half opening, in radians, to either side of each ring.
+export const BEAM = { fires: 1.35, gone: 6.35, half: 13 };
+export const ECLIPSE = { bursts: 2, spent: 8, gone: 8.3, gap: 0.55, half: 23 };
 export function beamSegments(b) {
   const e = blood.entity,
     a = b.angle,
@@ -185,51 +192,53 @@ function updateBloodMechanics(dt) {
   if (blood.beam) {
     const b = blood.beam;
     b.age += dt;
-    if (b.age >= 1.35) {
+    if (b.age >= BEAM.fires) {
       if (!b.fired) {
         b.fired = true;
         gameSfx('bloodSurge');
-        shakeAtLeast(14);
+        quake(14);
       }
       b.angle += b.dir * (0.56 + blood.phase * 0.085) * dt;
       beamHitCheck(b);
     }
-    if (b.age > 6.35) {
+    if (b.age > BEAM.gone) {
       blood.beam = null;
       blood.beamIn = 7 + simRng() * 4;
     }
   } else if (!blood.special && (blood.beamIn -= dt) <= 0) {
-    const p = bloodPredict(0.65);
+    const p = ahead(player, 0.65);
     blood.beam = spawnHazard({ age: 0, angle: Math.atan2(p.y - e.y, p.x - e.x), dir: simRng() < 0.5 ? -1 : 1, fired: false });
-    toast('FRACTURED RAY · MOVE AROUND THE GOD');
+    announce('FRACTURED RAY · MOVE AROUND THE GOD');
     gameSfx('warning');
   }
   blood.specialIn -= dt;
   if (!blood.special && blood.specialIn <= 0) {
-    const p = bloodPredict(0.8);
+    const p = ahead(player, 0.8);
     blood.special = spawnHazard({ x: p.x, y: p.y, age: 0, seed: simRng() * 6.28, hit: false });
     blood.specialIn = 15 + simRng() * 30;
     blood.beam = null;
     blood.beamIn = 6;
     blood.flash = 0.7;
-    setShake(28);
+    quake(28);
     playBloodVoice(2);
-    toast('BLOOD ECLIPSE · FIND THE GAPS');
+    announce('BLOOD ECLIPSE · FIND THE GAPS');
   }
   tickEclipse(dt);
 }
 export function eclipseRadius(q, k) {
-  return 95 + k * 112 + Math.max(0, q.age - 2) * 48;
+  return 95 + k * 112 + Math.max(0, q.age - ECLIPSE.bursts) * 48;
 }
 export function eclipseGap(q, k) {
-  return q.seed + k * 1.2 + (k % 2 ? -1 : 1) * Math.max(0, q.age - 2) * 0.72;
+  return q.seed + k * 1.2 + (k % 2 ? -1 : 1) * Math.max(0, q.age - ECLIPSE.bursts) * 0.72;
 }
 export function completeBloodSummon(skip = false) {
   if (blood.state !== 'summoning') return false;
   if (skip) emit({ type: 'voiceStop' });
   const a = blood.altar,
     // Its health follows the player it is after, also when somebody else skips the scene.
-    e = asPlayer(bloodFocus || curSlot, () => bloodEntity(clamp(a.x + 150, 70, world.w - 70), clamp(a.y - 100, 70, world.h - 70)));
+    e = asPlayer(bloodFocus || curSlot, () =>
+      bloodEntity(clamp(a.x + 150, 70, world.w - 70), clamp(a.y - 100, 70, world.h - 70)),
+    );
   blood.entity = e;
   enemies.push(e);
   blood.state = 'fighting';
@@ -238,13 +247,13 @@ export function completeBloodSummon(skip = false) {
   blood.beamIn = 7;
   blood.specialIn = 15 + simRng() * 30;
   blood.flash = 0.8;
-  setShake(35);
-  forEachParticipant(a, () => (player.inv = 1.8)); // everybody: the scene had shielded them all for longer
+  quake(35);
+  forEachParticipant(a, () => protect(1.8));
   splitBlood(true);
   blood.age = 6.2;
   return true;
 }
-export function updateBlood(dt) {
+function updateBlood(dt) {
   blood.altar ||= { ...startingBloodAltar };
   blood.flash = Math.max(0, blood.flash - dt * 1.7);
   blood.voiceTime = Math.max(0, blood.voiceTime - dt);
@@ -255,22 +264,19 @@ export function updateBlood(dt) {
     blood.age = 0;
     forEachParticipant(blood.altar, () => {
       state.moveTarget = null;
-      player.inv = 8;
       player.hp = player.max;
       player.energy = 100;
     });
     playBloodVoice(7);
-    toast('THE BLOOD ALTAR HAS BEEN DESECRATED');
+    announce('THE BLOOD ALTAR HAS BEEN DESECRATED');
   }
   if (blood.state === 'summoning') {
     const old = blood.age;
     blood.age += dt;
-    forEachParticipant(blood.altar, () => {
-      player.inv = Math.max(player.inv, 0.3);
-    });
+    forEachParticipant(blood.altar, () => protect(0.3));
     if (old < 3.25 && blood.age >= 3.25) {
       blood.flash = 0.9;
-      setShake(40);
+      quake(40);
     }
     if (blood.age >= 6.2) completeBloodSummon();
     return;
@@ -278,12 +284,13 @@ export function updateBlood(dt) {
   if (blood.state !== 'fighting') return;
   const e = blood.entity;
   if (!e || e.hp <= 0) return;
+  watchPlayers(dt);
   const ph = e.hp / e.max <= 0.2 ? 4 : e.hp / e.max <= 0.45 ? 3 : e.hp / e.max <= 0.75 ? 2 : 1;
   if (ph !== blood.phase) {
     blood.phase = ph;
     bloodVoice(Math.min(4, ph));
     blood.flash = 0.75;
-    setShake(32);
+    quake(32);
     splitBlood();
     blood.attackIn = 0.9;
     if (ph === 4) {
@@ -291,8 +298,8 @@ export function updateBlood(dt) {
       e.r = 82;
       blood.beam = null;
       blood.beamIn = 3;
-      bloodScreech();
-      toast('AMATHIS · THE TRUE FORM UNFOLDS');
+      gameSfx('bloodScreech');
+      announce('AMATHIS · THE TRUE FORM UNFOLDS');
     }
   }
   blood.transform = Math.max(0, blood.transform - dt);
@@ -308,7 +315,7 @@ export function updateBlood(dt) {
     blood.attackIn = [0, 2.8, 2.4, 2.05, 1.65][ph];
     blood.pattern++;
     const p = blood.pattern % 4,
-      aim = bloodPredict(0.72),
+      aim = ahead(player, 0.72),
       ang = Math.atan2(aim.y - e.y, aim.x - e.x);
     if (p === 0) {
       for (let i = 0; i < 3 + ph * 2; i++) {
@@ -328,17 +335,14 @@ export function updateBlood(dt) {
       gameSfx('warning');
     } else {
       bloodVolley(e, 7 + ph * 2, 290 + ph * 22, 20 + ph * 2, ang, 1.45);
-      const mirrors = enemies.filter((e) => e.kind === 'bloodMirror' && e.hp > 0);
-      for (const m of mirrors.filter((m) => m.grace <= 0).slice(0, 4))
-        bloodVolley(m, 3, 220, 12, Math.atan2(aim.y - m.y, aim.x - m.x), 0.5);
+      const ready = mirrors().filter((m) => m.grace <= 0);
+      for (const m of ready.slice(0, 4)) bloodVolley(m, 3, 220, 12, Math.atan2(aim.y - m.y, aim.x - m.x), 0.5);
       gameSfx('storm');
     }
   }
   tickBloodMarks(dt);
 }
-export function updateBloodEntity(e, dt) {
-  e.hit = Math.max(0, e.hit - dt);
-  e.slow = Math.max(0, e.slow - dt);
+function updateBloodEntity(e, dt) {
   const mirror = e.kind === 'bloodMirror',
     dx = player.x - e.x,
     dy = player.y - e.y,
@@ -355,8 +359,8 @@ export function updateBloodEntity(e, dt) {
       ty = player.y + Math.sin(a) * reach;
     let vx = tx - e.x,
       vy = ty - e.y;
-    for (const m of enemies) {
-      if (m === e || m.kind !== 'bloodMirror' || m.hp <= 0) continue;
+    for (const m of mirrors()) {
+      if (m === e) continue;
       const sx = e.x - m.x,
         sy = e.y - m.y,
         sd = Math.hypot(sx, sy);
@@ -383,13 +387,13 @@ export function updateBloodEntity(e, dt) {
     if (e.attackIn <= 0) {
       e.attackIn = 3.6 - ph * 0.28 + e.seed * 0.12;
       if (d < 600) {
-        const at = bloodPredict(0.38);
+        const at = ahead(player, 0.38);
         bloodVolley(e, 1, 200 + ph * 20, 10 + ph, Math.atan2(at.y - e.y, at.x - e.x));
       }
     }
   }
 }
-export function finishBlood(e) {
+function finishBlood(e) {
   if (e.kind === 'bloodMirror') {
     burst(e.x, e.y, '#ff395f', 10);
     const god = blood.entity;
@@ -409,12 +413,12 @@ export function finishBlood(e) {
       spawnBloodArc(e.x, e.y, god.x, god.y, 1.3);
       blood.flash = Math.max(blood.flash, 0.28);
       if (god.hp <= 0) defeatEnemy(god);
-      else toast('MIRROR SHATTERED · AMATHIS LOSES 3% MAX HP');
+      else announce('MIRROR SHATTERED · AMATHIS LOSES 3% MAX HP');
     }
     return;
   }
   blood.state = 'defeated';
-  blood.after = 6;
+  blood.after = AFTERMATH;
   blood.deathX = e.x;
   blood.deathY = e.y;
   blood.flash = 0.9;
@@ -442,15 +446,16 @@ export function finishBlood(e) {
       });
     }
     leaveSceptre(e);
-    gainXp(28);
+    killXp(e, 28);
   });
-  setShake(35);
-  toast('AMATHIS SHATTERED · THE BLOOD MOON FADES');
+  quake(35);
+  announce('AMATHIS SHATTERED · THE BLOOD MOON FADES');
 }
 function tickBloodMarks(dt) {
   for (let i = blood.marks.length - 1; i >= 0; i--) {
     const m = blood.marks[i];
-    m.left -= dt;
+    advanceMark(m, dt);
+    m.left = m.total - m.age;
     if (m.left <= 0 && !m.hit) {
       m.hit = true;
       forEachHittable(() => {
@@ -464,7 +469,7 @@ function tickBloodMarks(dt) {
 function beamHitCheck(b) {
   forEachHittable(() => {
     for (const l of beamSegments(b))
-      if (segmentHitsCircle(...l, player.x, player.y, player.r + 13) && canReach(blood.entity, player, 'spell')) {
+      if (segmentHitsCircle(...l, player.x, player.y, player.r + BEAM.half) && canReach(blood.entity, player, 'spell')) {
         bloodHurt((23 + blood.phase * 4) * BOSS_DAMAGE, 'AMATHIS · FRACTURED RAY');
         break;
       }
@@ -473,12 +478,12 @@ function beamHitCheck(b) {
 function tickEclipse(dt) {
   if (blood.special) {
     const q = blood.special;
-    q.age += dt;
-    if (q.age >= 2 && q.age < 8) {
+    advanceMark(q, dt);
+    if (q.age >= ECLIPSE.bursts && q.age < ECLIPSE.spent) {
       if (!q.hit) {
         q.hit = true;
-        bloodScreech();
-        setShake(30);
+        gameSfx('bloodScreech');
+        quake(30);
       }
       forEachHittable(() => {
         const d = Math.hypot(player.x - q.x, player.y - q.y),
@@ -487,22 +492,22 @@ function tickEclipse(dt) {
           const r = eclipseRadius(q, k),
             a = eclipseGap(q, k);
           if (
-            Math.abs(d - r) < 23 + player.r &&
-            Math.cos(ang - a) < Math.cos(0.55) &&
-            Math.cos(ang - a - Math.PI) < Math.cos(0.55) &&
+            Math.abs(d - r) < ECLIPSE.half + player.r &&
+            Math.cos(ang - a) < Math.cos(ECLIPSE.gap) &&
+            Math.cos(ang - a - Math.PI) < Math.cos(ECLIPSE.gap) &&
             groundWave(q, player)
           )
             bloodHurt((36 + blood.phase * 3) * BOSS_DAMAGE, 'BLOOD ECLIPSE');
         }
       });
     }
-    if (q.age >= 8.3) blood.special = null;
+    if (q.age >= ECLIPSE.gone) blood.special = null;
   }
 }
 // ---- Multiplayer helpers for the tick ----
 let bloodFocus = null; // the player Amathis is after this tick
 export function worldBloodAmount() {
-  return blood.state === 'fighting' ? 1 : blood.state === 'defeated' ? clamp(blood.after / 6, 0, 1) : 0;
+  return blood.state === 'fighting' ? 1 : blood.state === 'defeated' ? clamp(blood.after / AFTERMATH, 0, 1) : 0;
 }
 
 function resetBlood() {
@@ -522,6 +527,8 @@ function resetBlood() {
   blood.voiceTime = 0;
   emit({ type: 'voiceStop' });
 }
+// Close enough that her voice and her moon may be needed soon (audio/audio.js, blood.draw.js).
+export const nearBloodAltar = (p) => Math.hypot(p.x - startingBloodAltar.x, p.y - startingBloodAltar.y) < 2600;
 export const bloodFight = {
   id: 'blood',
   hint: () =>
@@ -537,6 +544,7 @@ export const bloodFight = {
     text: 'Bram in Hearthmere can mark the altar. Press E on its seal to call Amathis. Break the mirrors before the beam crosses them.',
   }),
   busy: () => blood.state === 'summoning' || blood.state === 'fighting',
+  joins: around(() => blood.entity || blood.altar),
   reset: resetBlood,
   update(dt) {
     bloodFocus = nearestAlive(blood.entity || blood.altar || startingBloodAltar);
@@ -549,12 +557,26 @@ export const bloodFight = {
     if (e.kind === 'bloodMirror') killXp(e, 1);
     finishBlood(e);
   },
+  bar() {
+    const e = blood.state === 'fighting' && blood.entity;
+    if (!e) return null;
+    const phase = ['', 'I · THE BLOOD COVENANT', 'II · THE FRACTURED GOD', 'III · THE ENDLESS REFLECTION', 'IV · ALL IS BLOOD'][
+        blood.phase
+      ],
+      mirrors = enemies.filter((o) => o.kind === 'bloodMirror' && o.hp > 0).length;
+    return {
+      title: 'BLOOD GOD AMATHIS',
+      status: `${phase} · ${count(e.hp)} / ${count(e.max)} HP · ${mirrors} MIRRORS`,
+      share: e.hp / e.max,
+      angry: true,
+    };
+  },
   state: blood,
   syncSkip: ['marks'],
   hazards: () => [['B', blood.marks]],
   guestTick(dt) {
     tickBloodMarks(dt);
-    if (blood.beam && blood.beam.age >= 1.35 && blood.entity) beamHitCheck(blood.beam);
+    if (blood.beam && blood.beam.age >= BEAM.fires && blood.entity) beamHitCheck(blood.beam);
     if (blood.special) tickEclipse(dt);
   },
   everywhere: true,

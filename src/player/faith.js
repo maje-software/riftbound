@@ -3,7 +3,7 @@
 import { closeEnough } from '../combat/altitude.js';
 import { burst, gameSfx, toast } from '../core/events.js';
 import { player, slots, state } from '../core/state.js';
-import { canPay, lootItems, pay } from '../items/loot.js';
+import { canPay, goldPrice, pay } from '../items/loot.js';
 import { progress } from './progress.js';
 
 // gives: per rank (1 to 5), always. prayer: for ten minutes after praying. likes: deeds that please it (devotion each).
@@ -195,7 +195,7 @@ export function faithTalk(p) {
       note: `For ten minutes: ${FAITHS[f.god].gift}. Once every four minutes.`,
     });
     const item = FAITHS[f.god].loves;
-    options.push({ op: 'offer', id: item, label: `Offer 5 × ${lootItems[item].name}`, note: '+15 devotion' });
+    options.push({ op: 'offer', id: item, label: `Offer ${goldPrice({ [item]: 5 })} gold`, note: '+15 devotion' });
   }
   for (const id of gods)
     if (id !== f.god)
@@ -251,7 +251,7 @@ export function faithOp(op, id, p) {
       if (s.avatar !== player && !s.sim.dead && closeEnough(player, s.avatar, 400, 'heal')) s.avatar.hp = s.avatar.max;
     return ['(Your wounds close. The blessing lasts for ten minutes.)'];
   }
-  if (!canPay({ [g.loves]: 5 })) return ['You’d need five of them for an offering. Come back when you have enough.'];
+  if (!canPay({ [g.loves]: 5 })) return [`An offering is ${goldPrice({ [g.loves]: 5 })} gold. Come back when you can spare it.`];
   pay({ [g.loves]: 5 });
   addDevotion(15);
   burst(player.x, player.y - 20, g.color, 20);

@@ -1,11 +1,12 @@
 // Shared host and client rules for reach, terrain cover, the Skybreak span and projectile travel.
-import {spanAt,upper,riseAt} from '../world/spans.js';
-import {liftOf} from '../world/air.js';
+import { spanAt, upper, riseAt } from '../world/spans.js';
+import { liftOf } from '../world/air.js';
 import { pocketAt } from '../core/constants.js';
 import { layerOf } from '../world/layers.js';
 import { onSpine } from '../world/gloam.js';
 import { rockAt } from '../world/relief.js';
 import { contains, inTrialBounds, surfaceAt, surfaceZ, surfaces, walls, terrainZ } from '../world/elevation.js';
+import { state } from '../core/state.js';
 
 const deck = surfaces.find((s) => s.kind === 'bridge');
 const EYE = 26;
@@ -16,7 +17,7 @@ export function heightOf(a) {
 export function groundPoint(x, y, from) {
   // Picking a point under an arch from below must always choose the lower path.
   const onTop = from && (from.surfaceId === 'bridge' || (inTrialBounds(from.x, from.y) && heightOf(from) >= deck.z - 1));
-  const s = surfaceAt(x, y, upper(from?.surfaceId)?from.surfaceId:onTop ? 'bridge' : '');
+  const s = surfaceAt(x, y, upper(from?.surfaceId) ? from.surfaceId : onTop ? 'bridge' : '');
   const id = s?.id || (contains(deck, x, y) ? 'strand' : '');
   return { x, y, z: surfaceZ(s, x, y), surfaceId: id };
 }
@@ -24,15 +25,15 @@ export function spaceDistance(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y, heightOf(a) - heightOf(b));
 }
 function obstructed(x, y, ray) {
-  if (!inTrialBounds(x, y)){
-    const z=terrainZ(x,y);
+  if (!inTrialBounds(x, y)) {
+    const z = terrainZ(x, y);
     // A mountain is cover at any height: the Gloamspine, the feet of the other ranges and Mount Hoarfrost (shots flew
     // through the last two, which were only walls for walking).
-    if (z>ray || onSpine(x,y,0) || rockAt(x,y))return true;
-    const span=spanAt(x,y);
-    if(!span)return false;
-    const top=z+riseAt(span,x);
-    return ray>top-17 && ray<top+1;
+    if (z > ray || onSpine(x, y, 0) || rockAt(x, y)) return true;
+    const span = spanAt(x, y);
+    if (!span) return false;
+    const top = z + riseAt(span, x);
+    return ray > top - 17 && ray < top + 1;
   }
   // The arch is a slab. A ray below the soffit can pass through its opening.
   if (contains(deck, x, y) && ray > deck.z - 18 && ray < deck.z + 1) return true;
@@ -61,6 +62,20 @@ export function canReach(a, b, mode = 'spell') {
   if (mode === 'melee' && Math.abs(za - zb) > 32) return false;
   const clearance = mode === 'area' ? 15 : mode === 'melee' ? 19 : EYE;
   return !covered(a.x, a.y, za, b.x, b.y, zb, clearance);
+}
+// The same for a creature that asks on every tick whether it can reach its foe: it looks again ten times a second.
+const sights = new WeakMap(); // creature -> { target, mode, at, clear }
+export function sees(e, target, mode = 'spell') {
+  let s = sights.get(e);
+  if (!s) sights.set(e, (s = { target: null, mode: '', at: 0, clear: false }));
+  const age = state.time - s.at;
+  if (s.target !== target || s.mode !== mode || !(age >= 0 && age < 0.1)) {
+    s.target = target;
+    s.mode = mode;
+    s.at = state.time;
+    s.clear = canReach(e, target, mode);
+  }
+  return s.clear;
 }
 export function closeEnough(a, b, range, mode = 'melee') {
   return Math.abs(a.x - b.x) < range && Math.abs(a.y - b.y) < range && spaceDistance(a, b) < range && canReach(a, b, mode);

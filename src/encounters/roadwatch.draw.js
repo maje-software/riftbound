@@ -3,7 +3,8 @@ import { traderAtCart } from '../render/wayfarers.js';
 import { state } from '../core/state.js';
 import { ctx } from '../render/canvas.js';
 import { drawElite } from '../render/elites.js';
-import { glowing, line, oval, shape } from '../render/horses.js';
+import { light } from '../render/gradients.js';
+import { line, oval, shape } from '../render/horses.js';
 import { terrainZ } from '../world/elevation.js';
 import { road } from './roadwatch.js';
 
@@ -37,7 +38,8 @@ function lantern(x, y, t) {
   ctx.rotate(0.14 * Math.sin(t * 2.8));
   line(ink, 2, [0, -3], [0, 10]);
   shape(ink, [0, 5], [8, 10], [6, 22], [0, 25], [-6, 22], [-8, 10]);
-  glowing('#ffa934', 13, () => shape('#ffdf72', [-5, 11], [5, 11], [4, 20], [-4, 20]));
+  light(ctx, 0, 15, 21, '#ffa934b0');
+  shape('#ffdf72', [-5, 11], [5, 11], [4, 20], [-4, 20]);
   line('#fffcbd', 2, [0, 11], [0, 19]);
   ctx.restore();
 }
@@ -113,7 +115,11 @@ function bell(t) {
   line('#ffe49b', 3, [-8, 29], [-6, 14], [-2, 12]);
   line(rim, 3, [-17, 36], [17, 36]);
   ctx.restore();
-  if (!won) glowing(tint, 12, () => name(active ? '◆' : '!', -102 + 3 * Math.sin(t * 3), tint));
+  if (!won) {
+    const y = -102 + 3 * Math.sin(t * 3);
+    light(ctx, 0, y - 5, 22, tint + '90');
+    name(active ? '◆' : '!', y, tint);
+  }
   name(won ? 'Safe passage' : active ? 'Wave ' + road.wave + ' / 3' : 'Alarm bell', -128, won ? tint : '#ffde9e');
 }
 export function drawRoadStop(inView) {

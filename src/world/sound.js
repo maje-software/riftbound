@@ -1,5 +1,5 @@
 // The Narrows. Measured west and east banks follow the old Pale Run shipping lane. Each knot is a cape or backwater.
-import { rivers, bridges } from './rivers.js';
+import { rivers, tidalSpans } from './rivers.js';
 import { chasms } from './chasms.js';
 import { terrainNoise } from '../core/math.js';
 
@@ -63,8 +63,7 @@ const banks = [
   [47700, 2940, 2630],
   [49200, 2900, 2900],
 ];
-const lane = rivers[2].points;
-export const tidalSpans = bridges.filter((b) => b.x > 40000);
+const lane = rivers.find((r) => r.tidal).points;
 export function channelX(y) {
   let l = 0,
     r = lane.length - 1;

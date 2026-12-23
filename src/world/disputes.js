@@ -1,5 +1,6 @@
 // World-space shores, ferry berths and floodgates shared by movement, combat, scenery and the atlas.
 import { OVERWORLD_WIDTH } from '../core/constants.js';
+import { insideOutline } from '../core/math.js';
 
 const center = OVERWORLD_WIDTH + 2400;
 const island = [
@@ -197,9 +198,10 @@ function field(id, y, shape) {
   };
 }
 export const disputes = { isle: field('isle', 37200, [island]), weir: field('weir', 43600, [west, east]) };
+const fields = [disputes.isle, disputes.weir];
 export function disputeAt(x, y) {
-  if (Math.abs(x - center) > 2020) return '';
-  return Math.abs(y - 37200) <= 2430 ? 'isle' : Math.abs(y - 43600) <= 2430 ? 'weir' : '';
+  for (const { id, bounds: b } of fields) if (x >= b.left && x <= b.right && y >= b.top && y <= b.bottom) return id;
+  return '';
 }
 const initial = () => ({
   supplies: { sun: 0, moon: 0 },
@@ -217,35 +219,32 @@ const initial = () => ({
 });
 export const disputeState = { isle: initial(), weir: initial() };
 export const bridgeOpen = (index) => index === 1 || index === disputeState.weir.flow;
-function dry(polygon, x, y, r) {
-  let inside = false;
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-    const [ax, ay] = polygon[j],
-      [bx, by] = polygon[i];
-    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
-    if (!r || x < Math.min(ax, bx) - r || x > Math.max(ax, bx) + r || y < Math.min(ay, by) - r || y > Math.max(ay, by) + r)
-      continue;
-    const dx = bx - ax,
-      dy = by - ay;
-    const u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
-    if ((ax + dx * u - x) ** 2 + (ay + dy * u - y) ** 2 < r * r) return false;
-  }
-  return inside;
-}
 // Only the two broken southern drums have an intact walkable floor.
 // Use their projected masonry footprint, not the full radius of the painted shadow.
+export const DRUM_HEIGHT = 45;
+const DRUM_X = 66,
+  DRUM_Y = 31;
+const drums = disputes.isle.obstacles.filter((o) => o.low);
 export function drumAt(x, y, pad = 0) {
-  if (Math.abs(y - 37458) > 100 + pad || Math.abs(x - center) > 400 + pad) return;
-  return disputes.isle.obstacles.find(o=>o.low && ((x-o.x)/(66+pad))**2+((y-o.y)/(31+pad))**2 <= 1);
+  if (Math.abs(y - drums[0].y) > DRUM_Y + pad) return; // both stand on one line: this runs for every step taken anywhere
+  return drums.find((o) => ((x - o.x) / (DRUM_X + pad)) ** 2 + ((y - o.y) / (DRUM_Y + pad)) ** 2 <= 1);
 }
 export function disputeSolid(id, x, y, r = 0, vaulted = false) {
   const field = disputes[id];
   if (!field || disputeAt(x, y) !== id) return true;
-  for (const o of field.obstacles) if (o.low ? !vaulted && drumAt(x,y,r) : (x - o.x) ** 2 + (y - o.y) ** 2 < (r + o.r) ** 2) return true;
-  if (id === 'isle') return !dry(field.banks[0], x, y, r);
+  for (const o of field.obstacles)
+    if (o.low ? !vaulted && drumAt(x, y, r) : (x - o.x) ** 2 + (y - o.y) ** 2 < (r + o.r) ** 2) return true;
+  if (id === 'isle') return !insideOutline(field.banks[0], x, y, r);
   for (const b of field.bridges)
     if (bridgeOpen(b.index) && Math.abs(x - b.x) <= b.w / 2 - r && Math.abs(y - b.y) <= b.h / 2 - r) return false;
-  return !dry(field.banks[Number(x > field.x)], x, y, r);
+  return !insideOutline(field.banks[Number(x > field.x)], x, y, r);
 }
 
 export const highTide = (time) => time % 96 < 48;
+// Numbers of the fight (encounters/disputes.js) that its pictures and the orders on screen show as well.
+export const captureRadius = 175; // whoever stands so close to the middle holds it
+export const FLIGHT = 1.9, // seconds that a shell is on its way
+  BURST = 0.65; // and that its impact stays
+export const ESCORT = 10, // seconds that somebody has to guard a convoy before it leaves
+  RALLY = ESCORT + 2, // the standard stays up a little longer than that
+  DEPARTS = ESCORT + 1; // the carts are gone so long after they left

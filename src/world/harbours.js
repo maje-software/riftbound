@@ -78,6 +78,9 @@ export const harbours = [
   harbour(port.x, port.y, 1100, 795, 'Saltwind City', port, yard),
   harbour(land[0].x - 70, land[0].y - 40, 947, 801, 'Bellhaven Fortress', dock, fortress, wards),
 ];
+// Both around the ferry's boarding point: the dredged basin, and the pier across it (half: to each side). The pictures use them too.
+export const BASIN = { left: -488, right: 104, top: -323, bottom: 165 };
+export const PIER = { left: -295, right: 184, half: 68 };
 // Saltwind reaches inland to the eastern customs gate. The offshore side is the dock basin.
 export function harbourGround(x, y, r = 0) {
   const h = harbours[1];
@@ -87,10 +90,11 @@ export function harbourGround(x, y, r = 0) {
   );
 }
 export function harbourPier(x, y, r = 0) {
-  return harbours.some(({ ferry: f }) => x >= f.x - 295 + r && x <= f.x + 184 && Math.abs(y - f.y) <= 68 - r);
+  return harbours.some(({ ferry: f }) => x >= f.x + PIER.left + r && x <= f.x + PIER.right && Math.abs(y - f.y) <= PIER.half - r);
 }
 function harbourBay(x, y, r = 0) {
-  return harbours.some(({ ferry: f }) => x > f.x - 488 - r && x < f.x + 104 + r && y > f.y - 323 - r && y < f.y + 165 + r);
+  const { left, right, top, bottom } = BASIN;
+  return harbours.some(({ ferry: f }) => x > f.x + left - r && x < f.x + right + r && y > f.y + top - r && y < f.y + bottom + r);
 }
 export function harbourWall(x, y, r = 0) {
   if (!harbourGround(x, y, r + 300)) return false;

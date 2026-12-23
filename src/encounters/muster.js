@@ -1,10 +1,13 @@
 // Host-owned residents and town garrisons. Only a pledged enemy can sack a settlement.
-import { asPlayer, player, slots, state, enemyShots } from '../core/state.js';
-import { alivePlayers } from '../core/party.js';
-import { burst, toast, gameSfx } from '../core/events.js';
-import { canReach, spaceDistance } from '../combat/altitude.js';
-import { enemyShot } from '../combat/hazards.js';
-import { hurtPlayer } from '../player/damage.js';
+import { asPlayer, player, slots, state } from '../core/state.js';
+import { alivePlayers, levelNear } from '../core/party.js';
+import { burst, emit, toast } from '../core/events.js';
+import { canReach, sees, spaceDistance } from '../combat/altitude.js';
+import { ordinary } from '../enemies/kinds.js';
+import { respawnOf } from '../enemies/mobs.js';
+import { awake } from '../enemies/rest.js';
+import { SWING, strikePlayer } from '../enemies/soldiers.js';
+import { pleases } from '../player/faith.js';
 import { unreachable, airborne } from '../player/flight.js';
 import { grantCurrency } from '../items/loot.js';
 import { dropPattern } from '../items/gear.js';
@@ -20,17 +23,23 @@ import { camps } from '../world/homelands.js';
 import { hour } from '../world/day.js';
 import { collides, tryMove } from '../world/collision.js';
 import { setSupport } from '../world/elevation.js';
+import { spanAlong } from '../world/spans.js';
 import { people } from '../quests/people.js';
+import { friendly } from './war.js';
 import { roadPatrol } from './watch.js';
 
-export const muster = { campaigns: [], fallen: [], shots: [] };
-const active = new Map(),
-  due = new Map(),
-  plans = new Map();
+export const GREEN = 88, // whoever stands so close to the middle of a beaten settlement takes it
+  HOLD = 3; // in so many seconds
+const AWAY = { raid: 600, defender: 75, resident: 60 }; // seconds until a fallen one is replaced
+// missing: the ids of those who have fallen and are not back yet. Their places are empty for everybody, guests too.
+export const muster = { campaigns: [], fallen: [], shots: [], missing: [] };
+const active = new Map(), // id -> its body in the world
+  due = new Map(), // id of a fallen one -> { until, post, defender }
+  plans = new Map(); // id -> who it is and where it belongs
 const length = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const within = (x, y, r) => slots.some((s) => Math.abs(s.avatar.x - x) < r && Math.abs(s.avatar.y - y) < r);
 const nearby = (p, r) => within(p.x, p.y, r);
-const hostile = (side) => !!(side && slots[0].progress.war?.side && slots[0].progress.war.side !== side);
+const hostile = (side) => !friendly(side);
 const roster = (p) =>
   p.kind === 'town'
     ? ['captain', 'knight', 'archer', 'archer', 'knight']
@@ -123,27 +132,34 @@ function soldiers(p) {
 }
 const known = new Map();
 function provinceOf(id) {
-  if (!known.has(id)) known.set(id, provinces.find((p) => p.id === id));
+  if (!known.has(id))
+    known.set(
+      id,
+      provinces.find((p) => p.id === id),
+    );
   return known.get(id);
 }
+// Whoever walks by the clock stands where the timetable says: on a bridge up on the deck, where it is drawn (render/spans.js).
+function follow(e, n) {
+  plans.set(e.civic, n);
+  e.x = n.x;
+  e.y = n.y;
+  e.face = n.face || 0;
+  setSupport(e, spanAlong(n.x, n.y, n.dx || 0)?.id);
+}
 function put(n, role, post = '') {
-  const key = n.id;
-  const ally = !hostile(n.side) || !!n.protected;
-  if (active.has(key)) {
-    const e = active.get(key);
-    e.friend = ally;
-    if (n.patrol || role === 'traveller') {
-      plans.set(key, n);
-      e.x = n.x;
-      e.y = n.y;
-      e.face = n.face || 0;
-      setSupport(e);
-    }
+  const key = n.id,
+    ally = !hostile(n.side) || !!n.protected,
+    walks = n.patrol || role === 'traveller',
+    there = active.get(key);
+  if (there) {
+    there.friend = ally;
+    if (walks) follow(there, n);
     return;
   }
-  if (due.get(key) > state.time || (post && roles[role] && campaign(post)?.cool)) return;
+  if (due.get(key)?.until > state.time || (post && roles[role] && campaign(post)?.cool)) return;
   const [name, hp, damage, reach] = roles[role] || ['Resident', 54, 0, 0];
-  const factor = 1 + Math.max(0, slots[0].avatar.level - 1) * 0.071;
+  const factor = 1 + Math.max(0, levelNear(n, 2700) - 1) * 0.071;
   const max = Math.round(hp * factor);
   let x = n.x,
     y = n.y;
@@ -164,7 +180,6 @@ function put(n, role, post = '') {
     face: n.face || 0,
     name: n.name || name,
     friend: ally,
-    wild: true,
     defender: !!roles[role],
     x,
     y,
@@ -183,10 +198,12 @@ function put(n, role, post = '') {
   };
   setSupport(e);
   plans.set(key, n);
+  if (walks) follow(e, n);
   active.set(key, e);
   enemies.push(e);
 }
-function traffic() {
+// Travellers, caravans and the relief archers go by the clock. On every tick: in steps of an eighth of a second they would hop.
+function timetables() {
   const seen = new Set();
   for (const route of [passers(state.time, (x, y) => within(x, y, 1960)), convoy(state.time)]) {
     for (const n of route)
@@ -196,19 +213,20 @@ function traffic() {
       }
   }
   for (const [id, e] of active) if (e.role === 'traveller' && !seen.has(id)) remove(id, e);
+  for (const p of provinces) if (nearby(p, 2050)) for (const n of roadPatrol(p)) put(n, 'sentry', p.id);
 }
-function patrols() {
+const SHIFTS = { lute: [17, 23], wood: [6, 18] }; // the hours of the bards and the woodsmen; everybody else is always there
+function offDuty(n, h) {
+  const shift = SHIFTS[n.role];
+  return !!shift && (h < shift[0] || h > shift[1]);
+}
+function patrols(h) {
   census();
-  const h = hour();
-  for (const n of streets) {
-    if ((n.role === 'lute' && (h < 17 || h > 23)) || (n.role === 'wood' && (h < 6 || h > 18)) || !nearby(n, 2350)) continue;
-    put(n, n.role);
-  }
+  for (const n of streets) if (!offDuty(n, h) && nearby(n, 2350)) put(n, n.role);
   for (const n of people) {
     if (n.provinceId || !nearby(n, 1910) || n.job === 'commander') continue;
     put({ id: n.id, x: n.x, y: n.y, name: n.name, side: n.side, protected: true }, 'official');
   }
-  traffic();
   for (const [i, n] of traders.entries()) {
     if (nearby(n, 1910)) put({ id: 'trader-' + i, x: n.x, y: n.y, name: n.name, protected: true }, 'official');
   }
@@ -219,7 +237,6 @@ function patrols() {
 function mobilise(p) {
   for (const n of p.citizens) put(n, 'citizen', p.id);
   for (const n of p.guards) put(n, 'sentry', p.id);
-  for (const n of roadPatrol(p)) put({ ...n, patrol: true }, 'sentry', p.id);
   roster(p).forEach((role, i) => {
     const [x, y] = posts[i];
     put({ id: p.id + '-line-' + i, x: p.x + x, y: p.y + y, side: p.side, mobile: true }, role, p.id);
@@ -231,33 +248,27 @@ function remove(key, e) {
   if (i >= 0) enemies.splice(i, 1);
 }
 function refresh() {
-  const h = hour(),
-    roads = new Map(), // province -> who patrols its road right now
-    onRoad = (id, key) => {
-      if (!roads.has(id)) roads.set(id, roadPatrol(provinceOf(id)));
-      return roads.get(id).some((o) => o.id === key);
-    };
+  const h = hour();
   for (const [key, e] of active) {
     const n = plans.get(key);
-    if (
-      !nearby(n, 2700) ||
-      (n.role === 'lute' && (h < 17 || h > 23)) ||
-      (n.role === 'wood' && (h < 6 || h > 18)) ||
-      (n.patrol && !onRoad(e.post, key))
-    )
-      remove(key, e);
+    if (!nearby(n, 2700) || offDuty(n, h) || (n.patrol && !roadPatrol(provinceOf(e.post)).includes(n))) remove(key, e);
     else e.friend = !hostile(e.side) || !!n.protected;
   }
-  patrols();
+  patrols(h);
   for (const p of provinces) if (nearby(p, 2050)) mobilise(p);
+  for (const [id, d] of due) if (!(d.until > state.time)) due.delete(id);
+  const missing = [...due.keys()].filter((id) => !active.has(id));
+  if (missing.join() !== muster.missing.join()) muster.missing = missing;
 }
-function participants(p) {
+// Who takes part in the raid on a settlement.
+function raiders(p) {
   return alivePlayers().filter((s) => length(p, s.avatar) < p.r + 92 && !airborne(s.avatar));
 }
 function defeat(p, c) {
   c.cool = state.time + 300;
-  for (const s of participants(p)) {
-    if (!c.present.includes(s.id)) continue;
+  const winners = raiders(p);
+  emit({ type: 'sfx', name: 'victory', to: winners.map((s) => s.id) });
+  for (const s of winners)
     asPlayer(s, () => {
       const amount = { village: 48, town: 95, outpost: 72 }[p.kind];
       grantCurrency('coin', amount);
@@ -281,22 +292,23 @@ function defeat(p, c) {
         );
       }
       toast(p.name.toUpperCase() + ' TAKEN · +' + amount + ' GOLD' + (fresh ? ' · SIGNET DROPPED' : ''));
-      gameSfx('victory');
     });
-  }
 }
 function tick(p, dt) {
-  const members = participants(p);
+  const members = raiders(p);
   let c = campaign(p.id);
   if (!c && hostile(p.side) && members.length) {
-    c = { id: p.id, left: 0, total: 0, hold: 0, present: [], cool: 0, last: state.time };
+    c = { id: p.id, left: 0, total: 0, hold: 0, cool: 0, last: state.time };
     mobilise(p); // never a raid on an empty green
     muster.campaigns.push(c);
+    // Whoever was shot from the road before it began stays away as long as those who fall in it.
+    for (const d of due.values())
+      if (d.post === p.id && d.defender && d.until > state.time) d.until = Math.max(d.until, state.time + AWAY.raid);
   }
   if (!c) return;
   if (c.cool || !hostile(p.side) || (!members.length && state.time - c.last > 25)) {
     if (c.cool > state.time) return;
-    for (const [key, n] of plans) if (n.id.startsWith(p.id + '-')) due.delete(key);
+    for (const [key, d] of due) if (d.post === p.id) due.delete(key);
     for (const e of soldiers(p)) e.hp = e.max;
     muster.campaigns.splice(muster.campaigns.indexOf(c), 1);
     mobilise(p);
@@ -305,10 +317,9 @@ function tick(p, dt) {
   c.left = soldiers(p).length;
   c.total = Math.max(c.total, c.left);
   if (members.length) c.last = state.time;
-  for (const s of members) if (!c.present.includes(s.id)) c.present.push(s.id);
-  if (!c.left && c.total > 0 && members.some((s) => length(s.avatar, p) < 88)) c.hold += dt;
+  if (!c.left && c.total > 0 && members.some((s) => length(s.avatar, p) < GREEN)) c.hold += dt;
   else c.hold = 0;
-  if (c.hold >= 3) defeat(p, c);
+  if (c.hold >= HOLD) defeat(p, c);
 }
 let next = 0;
 // Intercept ordinary invaders before the sanctuary boundary sends them home.
@@ -316,25 +327,8 @@ const intercept = new WeakMap();
 function sentinel(e) {
   return e.hp > 0 && ((e.kind === 'elite' && e.side) || (e.kind === 'resident' && e.role === 'guard'));
 }
-export function answerBreach(o, guards = enemies) {
-  if (
-    !o.ai ||
-    o.hp <= 0 ||
-    o.boss ||
-    o.practice ||
-    o.side ||
-    o.friend ||
-    o.quest ||
-    o.guardId ||
-    o.cacheGuard ||
-    o.outpost != null ||
-    o.kind === 'elite' ||
-    o.kind === 'resident' ||
-    o.raidPost ||
-    o.kind === 'company' ||
-    o.kind === 'soldier'
-  )
-    return;
+export function answerBreach(o, guards = awake()) {
+  if (!ordinary(o)) return;
   for (const e of guards) {
     if (
       !sentinel(e) ||
@@ -350,26 +344,28 @@ export function answerBreach(o, guards = enemies) {
     e.face = Math.atan2(o.y - e.y, o.x - e.x);
     e.tx = o.x;
     e.ty = o.y;
-    e.swing = 0.28;
+    e.swing = SWING;
     muster.shots.push({ x: e.x, y: e.y, tx: o.x, ty: o.y, side: e.side, at: state.time });
     o.hit = 0.18;
     o.hp = Math.max(0, o.hp - Math.max(28, Math.ceil(o.max * 0.44)));
     burst(o.x, o.y - 10, '#ffcb66', 5);
     if (!o.hp) {
       o.rewarded = true;
-      o.respawn = o.respawnDelay || 12;
+      o.respawn = respawnOf(o);
       break;
     }
   }
 }
 function relief() {
-  const guards = enemies.filter((e) => sentinel(e) && nearby(e, 1320));
+  const guards = awake().filter((e) => sentinel(e) && nearby(e, 1320));
   if (!guards.length) return;
-  for (const o of enemies) if (nearby(o, 1730)) answerBreach(o, guards);
+  for (const o of awake()) if (nearby(o, 1730)) answerBreach(o, guards);
 }
 function update(dt) {
-  if (state.time >= next || state.time < next - 0.3) {
-    refresh();
+  const look = state.time >= next || state.time < next - 0.3;
+  if (look) refresh();
+  timetables();
+  if (look) {
     relief();
     next = state.time + 0.125;
   }
@@ -382,9 +378,11 @@ function update(dt) {
   while (muster.fallen.length && state.time - muster.fallen[0].at > 2.15) muster.fallen.shift();
 }
 function kill(e) {
-  const c = campaign(e.post);
-  due.set(e.civic, state.time + (e.defender ? (c ? 600 : 75) : 60));
+  const away = !e.defender ? AWAY.resident : campaign(e.post) ? AWAY.raid : AWAY.defender;
+  due.set(e.civic, { until: state.time + away, post: e.post, defender: e.defender });
   active.delete(e.civic);
+  muster.missing = [...muster.missing, e.civic];
+  pleases('kill');
   const fire = e.emberUntil > state.time || e.scorched > state.time;
   muster.fallen.push({
     x: e.x,
@@ -398,9 +396,8 @@ function kill(e) {
   if (muster.fallen.length > 18) muster.fallen.shift();
   burst(e.x, e.y - 18, fire ? '#ff9221' : '#e3b262', 9);
 }
-export function absent(id) {
-  return due.get(id) > state.time && !active.has(id);
-}
+// Has this resident fallen, and nobody has taken their place yet?
+export const absent = (id) => muster.missing.includes(id);
 export function presentGuard(id) {
   return !absent(id) && !muster.campaigns.some((c) => id.startsWith(c.id + '-') && c.cool > state.time);
 }
@@ -410,7 +407,7 @@ export function safeStride(e, x, y) {
     Math.abs(n.y - y) < r &&
     (n.x - x) ** 2 + (n.y - y) ** 2 < r * r &&
     Math.hypot(n.x - e.x, n.y - e.y) > Math.hypot(n.x - x, n.y - y);
-  for (const n of people) if (!absent(n.id) && avoid(n, 42)) return false;
+  for (const n of people) if (avoid(n, 42) && !absent(n.id)) return false;
   for (const n of npcs) if (avoid(n, 40)) return false;
   for (const other of active.values()) if (other !== e && other.hp > 0 && avoid(other, 39)) return false;
   return true;
@@ -431,9 +428,7 @@ function walk(e, target, dt, speed) {
   }
 }
 function move(e, dt) {
-  e.hit = Math.max(0, e.hit - dt);
   e.swing = Math.max(0, e.swing - dt);
-  e.slow = Math.max(0, e.slow - dt);
   e.cool = Math.max(0, e.cool - dt);
   const n = plans.get(e.civic);
   if (!n || !e.defender) return;
@@ -456,7 +451,7 @@ function move(e, dt) {
     const t = target.avatar,
       close = range < 56;
     const shoot = !close && e.reach > 100;
-    if (range > e.reach || !canReach(e, t, shoot ? 'shot' : 'melee')) {
+    if (range > e.reach || !sees(e, t, shoot ? 'shot' : 'melee')) {
       if (mobile) walk(e, t, dt, 114);
       return;
     }
@@ -464,30 +459,10 @@ function move(e, dt) {
     if (e.cool > 0) return;
     e.tx = t.x;
     e.ty = t.y;
-    e.swing = 0.28;
+    e.swing = SWING;
     e.cool = shoot ? 1.63 : e.role === 'captain' ? 0.91 : 1.21;
-    if (shoot)
-      enemyShots.push(
-        enemyShot(
-          {
-            x: e.x,
-            y: e.y,
-            vx: Math.cos(e.face) * 320,
-            vy: Math.sin(e.face) * 320,
-            life: 1.28,
-            r: 6,
-            damage: e.damage,
-            glow: e.side === 'sun' ? '#ffb548' : '#7afaff',
-          },
-          e,
-          t,
-        ),
-      );
-    else
-      asPlayer(target, () => {
-        if (t.inv <= 0) hurtPlayer(e.damage, 0.38, 4, e.name, false);
-      });
-    return;
+    const arrow = shoot && { speed: 320, life: 1.28, glow: e.side === 'sun' ? '#ffb548' : '#7afaff' };
+    return strikePlayer(e, target, arrow, { stagger: 0.38, push: 4 });
   }
   if (n.ex !== undefined) {
     const goal = e.ai.back ? n : { x: n.ex, y: n.ey };
@@ -516,6 +491,7 @@ export const musterFight = {
     for (let i = muster.campaigns.length - 1; i >= 0; i--)
       if (!(muster.campaigns[i].cool > state.time)) muster.campaigns.splice(i, 1);
     muster.fallen.length = muster.shots.length = 0;
+    muster.missing = [];
     next = 0;
   },
   marks() {
@@ -533,8 +509,8 @@ export const musterFight = {
       title: p.name.toUpperCase() + ' · TOWN RAID',
       status: c.left
         ? 'Defeat the watch · ' + c.left + ' standing'
-        : 'Hold the green · ' + Math.max(0, 3 - c.hold).toFixed(1) + ' s',
-      share: c.left ? c.left / Math.max(1, c.total) : c.hold / 3,
+        : 'Hold the green · ' + Math.max(0, HOLD - c.hold).toFixed(1) + ' s',
+      share: c.left ? c.left / Math.max(1, c.total) : c.hold / HOLD,
     };
   },
 };

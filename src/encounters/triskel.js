@@ -1,9 +1,10 @@
 // Schedule overlapping head attacks only when each participant has an escape route.
 import { spawnHazard } from '../combat/hazards.js';
-import { gameSfx, shakeAtLeast } from '../core/events.js';
+import { PLAYER_WALK_SPEED } from '../core/constants.js';
+import { fightSfx, quake } from '../core/events.js';
 import { simRng } from '../core/seed.js';
 import { ahead } from './predict.js';
-import { aerie, dens } from '../world/aerie.js';
+import { aerie, dens } from '../world/bellCaves.js';
 
 const kiln=dens[2];
 const {sin,cos,hypot,abs,PI,min,max}=Math;
@@ -25,13 +26,13 @@ export function clearance(mark,x,y) {
 }
 // Keep a reaction allowance and test positions at each impact along a single straight escape.
 export function reachable(player,marks){
-  const radius=max(0,max(...marks.map(m=>m.wait-m.age))-.085)*220;
+  const radius=max(0,max(...marks.map(m=>m.wait-m.age))-.085)*PLAYER_WALK_SPEED;
   for(let i=-1;i<72;i++){
     const angle=(i%24)*PI/12, length=i<0?0:radius*(1-Math.floor(i/24)*.31);
     const dx=cos(angle)*length,dy=sin(angle)*length;
     if(hypot(player.x+dx-kiln.x,player.y+dy-kiln.y)>kiln.r-player.r-2)continue;
     if(marks.every(m=>{
-      const fraction=min(1,max(0,(m.wait-m.age-.085)*220)/(length||1));
+      const fraction=min(1,max(0,(m.wait-m.age-.085)*PLAYER_WALK_SPEED)/(length||1));
       return clearance(m,player.x+dx*fraction,player.y+dy*fraction)>7;
     }))return {x:player.x+dx,y:player.y+dy};
   }
@@ -89,11 +90,10 @@ export function triskel(dt,team){
   }
   if(!chosen.length)return;
   aerie.marks.push(...chosen.map(m=>spawnHazard(m)));
-  aerie.count+=chosen.length;
   if(combo){
     aerie.step=3+Math.floor(simRng()*4);
-    gameSfx('threeThroats');
-    shakeAtLeast(3);
+    fightSfx('threeThroats');
+    quake(3);
   }else aerie.step--;
   const hits=chosen.filter(m=>!m.echo);
   aerie.text=hits.length===1?tells[hits[0].type]:(hits.length===3?'Triple strike':'Twin strike')+' · '+hits.map(m=>m.type).join(' + ');

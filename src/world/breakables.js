@@ -3,6 +3,7 @@ import { NET } from '../core/session.js';
 import { clamp, segmentHitsCircle } from '../core/math.js';
 import { pocketAt } from '../core/constants.js';
 import { foesNear, isHeavy, strike, stun } from '../player/strike.js';
+import { serves } from '../enemies/kinds.js';
 import { onGround } from './layers.js';
 import { refugeAt } from './refuges.js';
 import { worldSeed } from '../core/seed.js';
@@ -26,12 +27,12 @@ import { islands } from './sky.js';
 import { chests } from './chests.js';
 import { camps, isleProps } from './homelands.js';
 import { EMBERWATCH } from './emberwatch.js';
+import { isLedgeChest } from './ledges.js';
 import { halls as burrows } from './warren.js';
 import { floors } from './works.js';
 import { bells } from './belfry.js';
 import { dock, rooms } from './tide.js';
-import { blood } from '../encounters/blood.js';
-import { voidEncounter } from '../encounters/null.js';
+import { present } from '../player/ready.js';
 
 export const scenery = [],
   supplies = [],
@@ -43,6 +44,7 @@ export let sceneryRevision = 0;
 const cell = (x, y) => Math.floor(x / 400) * 1024 + Math.floor(y / 400);
 const regrow = (o) => (o.tree ? 210 : 95);
 export const BLAST_RADIUS = 185;
+export const TORCH_REACH = 185; // how near something must be to be set alight
 export const fuse = (o) => (o.tree ? 3.2 : o.powder ? 1.25 : 1.6);
 function add(kind, x, y, r, tree = null) {
   const max = tree ? (tree.scale > 1.22 ? 5 : 4) : kind === 'crate' ? 2 : 1;
@@ -140,7 +142,7 @@ export function setupBreakables() {
   cache(EMBERWATCH, 257, 3, 0.53);
   for (const p of camps) cache(p, 272, 3, 0.74);
   for (const p of [...burrows, ...bells, ...floors, ...rooms, ...islands, ...halls, dock]) cache(p, 205, 3);
-  for (const p of chests) if (roll() < 0.61 && !(p.legacyId >= 3000 && p.legacyId < 3012)) cache(p, 112, roll() > 0.6 ? 2 : 1);
+  for (const p of chests) if (roll() < 0.61 && !isLedgeChest(p)) cache(p, 112, roll() > 0.6 ? 2 : 1);
   // Most wilderness supplies cluster beside expedition gear.
   placeCampsites();
   for (const p of campsites)
@@ -167,7 +169,7 @@ function dirty(o) {
 }
 function clear(o) {
   if (o.tree) felled.delete(o.tree);
-  Object.assign(o, { hp: o.max, hit: 0, down: 0, burn: 0, until: 0, side: 1, litBy: 0, hops: 0, wet: 0 });
+  Object.assign(o, { hp: o.max, hit: 0, down: 0, burn: 0, until: 0, side: 1, litBy: 0, hops: 0, wet: 0, sprouts: false });
   active.delete(o);
 }
 function collapse(o) {
@@ -242,17 +244,7 @@ function discharge(o) {
   if (o.powder && owner?.avatar.hp > 0 && spaceDistance(owner.avatar, o) < 900) {
     asPlayer(owner, () => {
       for (const e of foesNear(o.x, o.y, BLAST_RADIUS, false, o)) {
-        if (
-          isHeavy(e) ||
-          e.practice ||
-          e.quest ||
-          e.side ||
-          e.raidPost ||
-          e.kind === 'soldier' ||
-          e.kind === 'company' ||
-          !exposed(e)
-        )
-          continue;
+        if (isHeavy(e) || serves(e) || !exposed(e)) continue;
         // Ordinary damage rules award aggro, kills and XP to whoever first lit the chain.
         strike(e, Math.max(1, (e.max || e.hp) * 0.32), 0, 'Powder keg');
         if (e.hp > 0) stun(e, 1.15);
@@ -346,21 +338,11 @@ export function pickedSite(cursor = mouseWorld) {
   return best;
 }
 export function torch() {
-  if (
-    !state.started ||
-    state.dead ||
-    state.shopOpen ||
-    state.talentsPaused ||
-    state.won ||
-    player.alt > 0 ||
-    blood.state === 'summoning' ||
-    voidEncounter.state === 'summoning'
-  )
-    return;
+  if (!present() || player.alt > 0) return;
   let site = pickedSite();
   if (!site) {
-    let d = 185;
-    around(player.x, player.y, 185, (o) => {
+    let d = TORCH_REACH;
+    around(player.x, player.y, TORCH_REACH, (o) => {
       if (!fuel(o)) return;
       const next = spaceDistance(player, o);
       if (next < d && canReach(player, o)) {
@@ -369,7 +351,7 @@ export function torch() {
       }
     });
   }
-  if (!site || spaceDistance(player, site) > 185) return toast('TORCH · APPROACH A TREE, CRATE OR CASK');
+  if (!site || spaceDistance(player, site) > TORCH_REACH) return toast('TORCH · APPROACH A TREE, CRATE OR CASK');
   if (site.kind === 'urn') return toast('CLAY DOES NOT BURN · STRIKE IT');
   if (site.burn || NET.role === 'guest') return;
   if (damp(site)) return toast('DAMP · FLAME CANNOT CATCH');
@@ -380,6 +362,7 @@ export function torch() {
   burn(site, player);
   emit({ type: 'tinder', x: player.x, y: player.y, z: heightOf(player), tx: site.x, ty: site.y, tz: heightOf(site) });
 }
+export const SPROUT = 2.7; // seconds the crown of a felled tree needs to grow back
 const standsAt = (a, o) => {
   const gap = (a.r || 15) + o.r + 32;
   return (a.hp > 0 || a.life > 0) && Math.abs(a.x - o.x) < gap && Math.hypot(a.x - o.x, a.y - o.y) < gap;
@@ -391,13 +374,20 @@ export function tickScenery() {
   const t = state.time;
   for (const o of active) {
     if (o.down) {
-      if (t < o.until) continue;
-      // A tree cannot become solid around a player, pet or enemy.
-      if (o.tree && beset(o)) {
-        o.until = t + 5;
-        sceneryRevision++;
-        continue;
+      if (o.tree) {
+        // Its crown grows back during the last seconds, and only where nobody stands when that begins.
+        if (!o.sprouts && t >= o.until - SPROUT) {
+          if (beset(o)) {
+            o.until = t + SPROUT + 5;
+            sceneryRevision++;
+            continue;
+          }
+          o.sprouts = true;
+        }
+        // Whoever came since then is not walled in: it stays full-grown, but passable, until they have left.
+        if (t >= o.until && beset(o)) continue;
       }
+      if (t < o.until) continue;
     } else if (o.burn) {
       if (t - o.burn >= fuse(o)) collapse(o);
       else if (Math.floor((t - o.burn) * 1.2) > Math.floor((t - o.burn - 1 / 60) * 1.2)) audible(o, 'crackle');

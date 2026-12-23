@@ -1,19 +1,14 @@
 // Two independent browser stores, two rooms and a changed seed through the real relay.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
-const idx = process.argv.indexOf('--relay');
+import puppeteer, { base, relayQuery, startCampaign, takePicture } from './browser.mjs';
 const url = (code, seed = 12345) =>
-  base + '?mp=' + code + '&seed=' + seed + (idx < 0 ? '' : '&relay=' + encodeURIComponent(process.argv[idx + 1]));
+  base + '?mp=' + code + '&seed=' + seed + relayQuery;
 const browser = await puppeteer.launch({
   headless: true,
   defaultViewport: { width: 1280, height: 800 },
-  args: ['--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'],
 });
 const errors = [];
-const shot = async (page, id) => {
-  if (process.env.SHOTS) await page.screenshot({ path: '/tmp/vis-' + id + '.jpg', quality: 91 });
-};
+const shot = (page, id) => takePicture(page, 'vis-' + id);
 try {
   const visitors = await browser.createBrowserContext();
   function observe(p) {

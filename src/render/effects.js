@@ -1,13 +1,20 @@
-// Visual-only effects: particles, shake, lightning, damage numbers, storm.
+// What flies off and fades: particles, damage numbers, arcs of blood, footprints, and the shake of the view.
 import { stepFX } from './contact.js';
-import { bloodArcFx, damageNumbers, particles, state } from '../core/state.js';
+import { bloodArcFx, damageNumbers, particles, state, worldPaused } from '../core/state.js';
+import { cam } from './canvas.js';
 import { updateWeather } from './weather.js';
-import { setToastTimer, toastTimer } from '../ui/hud.js';
 
 export let shake = 0;
 let impactAge = 0;
+// Every scene begins with this and ends with g.restore(): in between, g paints in the coordinates of the world, moved by the
+// knock of the last blow.
+export function openView(g) {
+  g.save();
+  if (shake > 0) cameraImpact(g);
+  g.translate(-cam.x, -cam.y);
+}
 // A single damped knock shared by every scene. Advance in seconds, even if rendering at 144 Hz.
-export function cameraImpact(ctx) {
+function cameraImpact(ctx) {
   const u = impactAge * 48;
   const strength = Math.min(18, shake);
   ctx.translate(strength * 0.31 * Math.sin(u), -strength * 0.48 * Math.cos(1.36 * u));
@@ -37,14 +44,7 @@ export function updateEffects(dt) {
     impactAge += dt;
     shake = Math.max(0, shake - dt * (28 + shake * 2.1));
   }
-  if (state.talentsPaused) return;
-  if (!state.dead) {
-    if (toastTimer > 0) {
-      setToastTimer(toastTimer - dt);
-      if (toastTimer <= 0) document.getElementById('toast').classList.remove('show');
-    }
-  }
-  if (!state.started || state.dead || state.won) return;
+  if (!state.started || worldPaused()) return;
   stepFX();
   for (let i = damageNumbers.length - 1; i >= 0; i--) {
     const n = damageNumbers[i];

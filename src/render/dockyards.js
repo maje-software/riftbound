@@ -4,6 +4,7 @@ import { hash2 as h } from '../core/math.js';
 import { state } from '../core/state.js';
 import { glow } from './landscape.js';
 import { buildingStocks } from './packet.js';
+import { still } from './battlePaint.js';
 
 const ink = '#1a1526',
   shade = '#342138',
@@ -330,10 +331,12 @@ function building(b) {
   const P = roof[style],
     H = floors * 63 + 24;
   const col = wall ? granite : plaster;
+  let flue = null; // [x, y] of the mouth of the chimney
   if (k === 'forge' || k === 'foundry' || k === 'works' || k === 'inn') {
     const x = w * 0.26;
     stone(x, -H, 30, top + 31);
     cornice(x, -H - top - 32, 39);
+    flue = [x, -H - top - 40];
   }
   stone(0, -4, w, H, col);
   for (let f = 0; f < floors; f++) {
@@ -385,6 +388,7 @@ function building(b) {
       }
     }
   lantern(w * 0.5 - 4, -49);
+  return flue;
 }
 function crane() {
   for (const x of [-31, 24]) inset(oak, x, -78, 11, 74);
@@ -420,6 +424,7 @@ function sprite(b) {
   g.scale(1.25, 1.25);
   g.translate(dx, H);
   g.lineJoin = g.lineCap = 'round';
+  let flue = null;
   switch (b.kind) {
     case 'watch':
       turret(0, 1, b.w * 0.76, 166, 92, roof.blue, true);
@@ -465,15 +470,15 @@ function sprite(b) {
         }
       break;
     default:
-      building(b);
+      flue = building(b);
   }
   g = null;
-  return { c, dx, H };
+  return { c, dx, H, flue };
 }
 export function dockHouse(b) {
   const d = display;
   if (b.kind === 'slip') {
-    buildingStocks();
+    still('building stocks', 400, 235, 220, buildingStocks);
     return;
   }
   let r = sprites.get(b);
@@ -485,18 +490,16 @@ export function dockHouse(b) {
   d.drawImage(r.c, -r.dx, -r.H, r.c.width / 1.25, r.c.height / 1.25);
   if (b.kind === 'beacon' || b.kind === 'signal' || b.kind === 'bellhall')
     glow(0, b.kind === 'signal' ? -188 : b.kind === 'bellhall' ? -152 : -144, 54, lemon, 0.2 + 0.09 * Math.sin(state.time * 2.1));
-  if (['forge', 'foundry', 'works', 'inn'].includes(b.kind))
-    for (let i = 0; i < 7; i++) {
-      const k = (state.time * 0.43 + i / 7) % 1;
-      d.fillStyle = 'rgba(232,221,203,' + 0.39 * (1 - k) + ')';
-      d.beginPath();
-      d.arc(
-        b.w * 0.26 + 27 * k + Math.sin(i + state.time) * 5,
-        -(b.kind === 'inn' ? 262 : b.kind === 'works' ? 222 : 164) - k * 107,
-        7 + k * 17,
-        0,
-        2 * Math.PI,
-      );
-      d.fill();
-    }
+  if (!r.flue) return;
+  const [x, y] = r.flue,
+    alpha = d.globalAlpha;
+  d.fillStyle = '#e8ddcb';
+  for (let i = 0; i < 7; i++) {
+    const k = (state.time * 0.43 + i / 7) % 1;
+    d.globalAlpha = alpha * 0.39 * (1 - k);
+    d.beginPath();
+    d.arc(x + 27 * k + Math.sin(i + state.time) * 5, y - 4 - k * 107, 7 + k * 17, 0, 2 * Math.PI);
+    d.fill();
+  }
+  d.globalAlpha = alpha;
 }

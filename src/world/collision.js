@@ -1,24 +1,24 @@
 // Solid objects grid, rock lookup, moving with collision.
 import { footBlocks, onPeak, atSea, skybreakReady } from './relief.js';
 import { onSpine } from './gloam.js';
-import {courtWall} from './bloodCourt.js';
-import {openLip} from './brinks.js';
+import { courtWall } from './bloodCourt.js';
+import { openLip } from './brinks.js';
 import { archiveWall } from './archive.js';
 import { wayhouses, wayhouseWall } from './wayhouses.js';
 import { palaceSolid } from './palaces.js';
 import { disputeSolid, drumAt } from './disputes.js';
 import { provinceSolid } from './provinces.js';
 import {
-  pocketAt,
-  DUNGEON_BOUNDS,
+  FAR_ROOMS,
   OVERWORLD_WIDTH,
-  RAID_BOUNDS,
+  POCKETS,
+  pocketAt,
   collisionCell,
   collisionGrid,
   gridKey,
   world,
 } from '../core/constants.js';
-import { aerieWall } from './aerie.js';
+import { aerieWall } from './bellCaves.js';
 import { spanAt, upper, crossStep, riseAt } from './spans.js';
 import { inChasm } from './chasms.js';
 import { harbourWall, harbourGround, harbourPier } from './harbours.js';
@@ -26,6 +26,7 @@ import { arcZ } from './air.js';
 import { lip, rockFace } from './scarps.js';
 import { arch, rimWall } from './umbrage.js';
 import { crownBounds, tideWall } from './tide.js';
+import { villageWall } from './coast.js';
 import { belfryWall } from './belfry.js';
 import { warrenWall } from './warren.js';
 import { setSupport, terrainZ, MAX_STEP, blockedAt, inTrialBounds, isTrial, recordStep, stepSupport } from './elevation.js';
@@ -82,12 +83,38 @@ let scarpsReady = false;
 export function openScarps() {
   scarpsReady = true;
 }
+// The walls of the rooms in the near column. Between two of them there is only rock.
+function roomWall(room, x, y, r, overGap) {
+  switch (room) {
+    case 'mine':
+      return metalWall(x, y, r);
+    case 'verdant':
+      return outOf(POCKETS.verdant, x, y, r);
+    case 'maw':
+      return raidWall(x, y, r) || outOf(POCKETS.maw, x, y, r);
+    case 'belfry':
+      return belfryWall(x, y, r);
+    case 'warren':
+      return warrenWall(x, y, r);
+    case 'aerie':
+      return aerieWall(x, y, r);
+    case 'highcourt':
+      return palaceSolid('sun', x, y, r);
+    case 'mooncourt':
+      return palaceSolid('moon', x, y, r);
+    case 'isle':
+    case 'weir':
+      return disputeSolid(room, x, y, r, overGap);
+  }
+  return true;
+}
+const outOf = (b, x, y, r) => x - r < b.left || x + r > b.right || y - r < b.top || y + r > b.bottom;
 export function collides(x, y, r, surfaceId = '', overGap = false, feet = -Infinity) {
-  if(x>OVERWORLD_WIDTH+4850 && pocketAt(x,y)==='hemon')return courtWall(x,y,r);
-  if (x > OVERWORLD_WIDTH + 4850 && pocketAt(x, y) === 'archive') return archiveWall(x, y, r);
-  if (x > OVERWORLD_WIDTH + 4850 && y >= 32000) {
-    const site = wayhouses[pocketAt(x, y)];
-    if (site) return wayhouseWall(site, x, y, r);
+  if (x > FAR_ROOMS) {
+    const room = pocketAt(x, y);
+    if (room === 'hemon') return courtWall(x, y, r);
+    if (room === 'archive') return archiveWall(x, y, r);
+    if (wayhouses[room]) return wayhouseWall(wayhouses[room], x, y, r);
   }
   if (harbourGround(x, y, r + 260)) {
     if (harbourWall(x, y, r)) return true;
@@ -107,19 +134,8 @@ export function collides(x, y, r, surfaceId = '', overGap = false, feet = -Infin
     return layer === 'sky' ? rimWall(x, groundY(y), r, true) || !islandAt(x, y, r) : !inCave(x, y, r, false, overGap);
   if (x < r || y < r || x > world.w - r || y > world.h - r) return true;
   if (x + r > OVERWORLD_WIDTH) {
-    if (x > OVERWORLD_WIDTH + 4850) return overGap && crownBounds(x, y) ? false : tideWall(x, y, r);
-    if (y > 24500) {
-      const realm = pocketAt(x, y);
-      if (realm === 'highcourt' || realm === 'mooncourt') return palaceSolid(realm === 'highcourt' ? 'sun' : 'moon', x, y, r);
-      return realm === 'isle' || realm === 'weir' ? disputeSolid(realm, x, y, r, overGap) : true;
-    }
-    if (y > 17200) return aerieWall(x, y, r);
-    if (y > 14650) return warrenWall(x, y, r);
-    if (y < 1800) return metalWall(x, y, r);
-    if (y > 11500) return belfryWall(x, y, r);
-    const b = y < RAID_BOUNDS.top - 200 ? DUNGEON_BOUNDS : RAID_BOUNDS;
-    if (b === RAID_BOUNDS && raidWall(x, y, r)) return true;
-    return x - r < b.left || x + r > b.right || y - r < b.top || y + r > b.bottom;
+    if (x > FAR_ROOMS) return overGap && crownBounds(x, y) ? false : tideWall(x, y, r) || villageWall(x, y, r);
+    return roomWall(pocketAt(x, y), x, y, r, overGap);
   }
   if (skybreakReady && isTrial(x, y) && blockedAt(x, y, r, surfaceId)) return true;
   if (provinceSolid(x, y, r) || rimWall(x, y, r)) return true;
@@ -179,14 +195,16 @@ export function tryMove(e, x, y) {
         v = e.y + ((y - e.y) * i) / n;
       const span = spanAt(u, v, 16);
       if (span || upper(id)) {
-        id = crossStep(span, id, px, py, u, v, e.r || 12);
+        id = crossStep(span, id, px, u, v, e.r || 12);
         if (id === null) return 'bridge rail';
       }
-      const drum = drumAt(u,v), jump=e.jumpT>0;
-      const walkingDeck=drum && drum===drumAt(px,py);
-      if (!upper(id) && !walkingDeck && collides(u, v, e.r || 12, '', jump, feet) && !(e===player && openLip(u,v,e.r||12))) return 'obstacle';
+      const drum = drumAt(u, v),
+        jump = e.jumpT > 0;
+      const walkingDeck = drum && drum === drumAt(px, py);
+      if (!upper(id) && !walkingDeck && collides(u, v, e.r || 12, '', jump, feet) && !(e === player && openLip(u, v, e.r || 12)))
+        return 'obstacle';
       const next = terrainZ(u, v) + (upper(id) ? riseAt(span, u) : 0);
-      if (Math.abs(next - z) > MAX_STEP && !(jump && (drum || drumAt(px,py)))) {
+      if (Math.abs(next - z) > MAX_STEP && !(jump && (drum || drumAt(px, py)))) {
         const rim = Number.isFinite(feet) && (rockFace(u, v, e.r || 12) || rockFace(px, py, e.r || 12));
         if (!rim || next > feet) return 'step';
       }
@@ -240,14 +258,14 @@ export function moveEntity(e, dx, dy, slide = false) {
     recordStep(e, z, x !== e.x || y !== e.y, blockedX || blockedY, surfaceId);
     return;
   }
-  const { x, y } = e;
-  const avatar = e.surfaceId !== undefined;
+  const { x, y, surfaceId } = e;
+  const avatar = surfaceId !== undefined;
   const z = avatar ? (e.z ?? terrainZ(x, y)) : 0;
   const blockedX = dx && tryMove(e, x + dx, y);
   const blockedY = dy && tryMove(e, e.x, y + dy);
   const blocked = blockedX || blockedY;
   const moved = slide && blocked === 'obstacle' && x === e.x && y === e.y && slideRidge(e, dx, dy);
-  if (avatar) recordStep(e, z, e.x !== x || e.y !== y, moved ? '' : blocked, e.surfaceId);
+  if (avatar) recordStep(e, z, e.x !== x || e.y !== y, moved ? '' : blocked, surfaceId);
 }
 
 // Runs once at startup, called by main.js.
@@ -290,4 +308,15 @@ export function clearFooting(a) {
       return;
     }
   }
+}
+// The nearest place around (x, y) where something of radius r can stand: a quest item, a camp, somebody who just arrived.
+export function freeSpot(x, y, r = 26) {
+  for (let k = 0; k < 400; k++) {
+    const a = k * 2.4,
+      d = 14 * Math.sqrt(k) * 1.6,
+      px = x + Math.cos(a) * d,
+      py = y + Math.sin(a) * d;
+    if (!collides(px, py, r)) return { x: px, y: py };
+  }
+  return { x, y };
 }

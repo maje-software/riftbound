@@ -1,20 +1,12 @@
 // The unmapped depths beyond the four dungeons. No joints or moving pieces obscure a playable bridge.
-import { ctx as g } from './canvas.js';
+import { ctx as g, inView } from './canvas.js';
 import { state } from '../core/state.js';
-import { art, at, circle, fade, line, shine, still, tau, view } from './battlePaint.js';
+import { art, at, both, circle, fade, line, shine, still, tau } from './battlePaint.js';
 
 const { sin, cos } = Math;
 const night = '#141126',
   pale = '#faca89',
   aqua = '#58dccf';
-function both(draw) {
-  for (const side of [-1, 1]) {
-    g.save();
-    g.scale(side, 1);
-    draw(side);
-    g.restore();
-  }
-}
 function strand(c, w, x, y, a, b, u, v, i, j) {
   g.beginPath();
   g.moveTo(x, y);
@@ -25,7 +17,7 @@ function strand(c, w, x, y, a, b, u, v, i, j) {
 }
 
 // A bell-shaped medusa swims between the submerged towers.
-function saint(t, s) {
+function saint(t) {
   const q = cos(t * 1.54);
   for (let j = -5; j <= 5; j++) {
     const u = j * 23,
@@ -38,39 +30,39 @@ function saint(t, s) {
     if (j % 2 === 0) shine(x, w, 24, '#34e5f4ad');
   }
   shine(0, 60, 290, '#356ed35c');
-  at(0, 0, s, 0, () => {
-    g.scale(1 + q * 0.053, 1 - q * 0.12);
-    still('bell:saint', 390, 290, 158, () => {
-      art(
-        'M-179 22C-177 -155 42 -208 139 -75Q171 -34 176 22Q36 120 -179 22Z',
-        fade(0, -130, 0, 58, '#5abfbd', '#375791', '#2d285b', '#182348'),
-        night,
-        4,
-      );
-      circle(0, 22, 167, 49, '#132550', 0, '#44788a', 5);
-      for (let j = -5; j <= 5; j++) {
-        const x = j * 31,
-          y = 64 - x * x * 0.0017;
-        strand('#266390', 6, 0, -121, x * 0.57, -121, x * 1.02, -49, x, y);
-        strand('#8bfce492', 2, 0, -123, x * 0.57, -115, x * 1.11, -45, x, y);
-        circle(x, y, 9, 9, '#195977', 0, aqua, 3);
-      }
-      both(() => {
-        art('M17 -116C108 -116 132 -62 153 -18Q123 -91 17 -116Z', '#d4ffea8f');
-        line('#9effe1', 3, 1, -100, 39, -57, 24, -12, 0, 10);
-        line('#ddfeff', 2, 0, -87, 26, -57, 14, -22, 0, -8);
-        for (let j = 0; j < 9; j++) circle(23 + j * 14, 9 + 18 * sin(j * 0.44), 3, 4, '#b5fff6');
-      });
-      circle(0, -52, 10, 24, '#98f8ce');
-    });
+  g.save();
+  g.scale(1 + q * 0.053, 1 - q * 0.12);
+  still('bell:saint', 390, 290, 158, () => {
+    art(
+      'M-179 22C-177 -155 42 -208 139 -75Q171 -34 176 22Q36 120 -179 22Z',
+      fade(0, -130, 0, 58, '#5abfbd', '#375791', '#2d285b', '#182348'),
+      night,
+      4,
+    );
+    circle(0, 22, 167, 49, '#132550', 0, '#44788a', 5);
     for (let j = -5; j <= 5; j++) {
       const x = j * 31,
         y = 64 - x * x * 0.0017;
-      circle(x, y, 5, 5, '#dfffea');
-      shine(x, y, 26 + 9 * cos(t * 2 + j), '#89ffee94');
+      strand('#266390', 6, 0, -121, x * 0.57, -121, x * 1.02, -49, x, y);
+      strand('#8bfce492', 2, 0, -123, x * 0.57, -115, x * 1.11, -45, x, y);
+      circle(x, y, 9, 9, '#195977', 0, aqua, 3);
     }
-    shine(0, -42, 99 + 19 * q, '#3fd7f66b');
+    both(() => {
+      art('M17 -116C108 -116 132 -62 153 -18Q123 -91 17 -116Z', '#d4ffea8f');
+      line('#9effe1', 3, 1, -100, 39, -57, 24, -12, 0, 10);
+      line('#ddfeff', 2, 0, -87, 26, -57, 14, -22, 0, -8);
+      for (let j = 0; j < 9; j++) circle(23 + j * 14, 9 + 18 * sin(j * 0.44), 3, 4, '#b5fff6');
+    });
+    circle(0, -52, 10, 24, '#98f8ce');
   });
+  for (let j = -5; j <= 5; j++) {
+    const x = j * 31,
+      y = 64 - x * x * 0.0017;
+    circle(x, y, 5, 5, '#dfffea');
+    shine(x, y, 26 + 9 * cos(t * 2 + j), '#89ffee94');
+  }
+  shine(0, -42, 99 + 19 * q, '#3fd7f66b');
+  g.restore();
 }
 
 function wing() {
@@ -212,7 +204,7 @@ export function depthsBeyond(key, rooms) {
       [-665, -26, 0.77],
       [2701, 10, 0.68],
     ]) {
-      if (!view(a.x + dx, a.y + dy, 558)) continue;
+      if (!inView(a.x + dx, a.y + dy, 558)) continue;
       at(a.x + dx, a.y + dy, s, 0, () => mill(t + dx * 0.18));
     }
   } else if (key === 'warren') {
@@ -224,7 +216,7 @@ export function depthsBeyond(key, rooms) {
     ]) {
       const h = rooms[i],
         u = t + dx;
-      if (!view(h.x + dx, h.y + dy, 437)) continue;
+      if (!inView(h.x + dx, h.y + dy, 437)) continue;
       at(h.x + dx + 74 * sin(0.46 * u), h.y + dy + 48 * cos(0.94 * u), s, 0.47 * sin(0.5 * u), () => moth(u));
     }
   } else {
@@ -237,8 +229,8 @@ export function depthsBeyond(key, rooms) {
     ]) {
       const h = rooms[i],
         u = t * 0.85 + dx;
-      if (!view(h.x + dx, h.y + dy, 566)) continue;
-      at(h.x + dx + 69 * sin(u * 0.29), h.y + dy + 104 * sin(0.44 * u), s, 0.14 * cos(u * 0.51), () => saint(u, 1));
+      if (!inView(h.x + dx, h.y + dy, 566)) continue;
+      at(h.x + dx + 69 * sin(u * 0.29), h.y + dy + 104 * sin(0.44 * u), s, 0.14 * cos(u * 0.51), () => saint(u));
     }
   }
   g.restore();
@@ -332,6 +324,6 @@ export function elderCanopy(rooms) {
   rooms.forEach((r, i) => {
     const x = r.x + faces[i][0],
       y = r.y + faces[i][1];
-    if (view(x, y, 315)) at(x, y, 1, 0, () => spirit(i, state.time + i));
+    if (inView(x, y, 315)) at(x, y, 1, 0, () => spirit(i, state.time + i));
   });
 }

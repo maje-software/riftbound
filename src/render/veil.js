@@ -1,5 +1,5 @@
 // Nightgate, basalt rim, and local weather.
-import {paintGate} from './doorways.js';
+import { paintGate } from './doorways.js';
 import { flake } from './drift.js';
 import { ctx as g, cam, W, H } from './canvas.js';
 import { shape as p, oval as o, line as l } from './horses.js';
@@ -7,38 +7,39 @@ import { arch, watch, depth, throne, ruins } from '../world/umbrage.js';
 import { state, player } from '../core/state.js';
 import { groundSpine } from './gloam.js';
 import { glow, plaque } from './landscape.js';
+import { liftOf } from './depth.js';
+import { still } from './battlePaint.js';
 const see = (h) => h.x > cam.x - 350 && h.x < cam.x + W + 350 && h.y > cam.y - 210 && h.y < cam.y + H + 650;
-export function nightRoad() {
-  if (Math.abs(cam.x + W / 2 - arch.x) < W / 2 + 130 && Math.abs(cam.y + H / 2 - arch.y) < H / 2 + 980) {
-    g.save();
-    g.translate(arch.x, arch.y);
-    for (let i = -13; i < 22; i++) {
-      const y = i * 42;
-      g.globalAlpha = Math.min(1, (i + 14) * 0.17, (22 - i) * 0.17);
-      g.fillStyle = '#221832';
-      g.fillRect(-104, y, 208, 42);
-      for (let j = 0; j < 3; j++) {
-        g.fillStyle = (i + j) % 2 ? '#514460' : '#413952';
-        g.fillRect(j * 68 - 100, y + 2, 65, 38);
-      }
-      for (const d of [-1, 1]) {
-        g.fillStyle = i % 3 ? '#a79370' : '#ecb97a';
-        g.fillRect(d * 94 - 2, y, 4, 39);
-      }
+function paintRoad() {
+  for (let i = -13; i < 22; i++) {
+    const y = i * 42;
+    g.globalAlpha = Math.min(1, (i + 14) * 0.17, (22 - i) * 0.17);
+    g.fillStyle = '#221832';
+    g.fillRect(-104, y, 208, 42);
+    for (let j = 0; j < 3; j++) {
+      g.fillStyle = (i + j) % 2 ? '#514460' : '#413952';
+      g.fillRect(j * 68 - 100, y + 2, 65, 38);
     }
-    g.restore();
+    for (const d of [-1, 1]) {
+      g.fillStyle = i % 3 ? '#a79370' : '#ecb97a';
+      g.fillRect(d * 94 - 2, y, 4, 39);
+    }
   }
+}
+export function nightRoad() {
+  if (Math.abs(cam.x + W / 2 - arch.x) > W / 2 + 130 || Math.abs(cam.y + H / 2 - arch.y) > H / 2 + 980) return;
+  g.save();
+  g.translate(arch.x, arch.y);
+  still('night road', 208, 1470, 546, paintRoad);
+  g.restore();
 }
 export function gates(add) {
   groundSpine(add);
-  if (see(arch)) add(arch.y, gatehouse, arch);
-  for (const h of ruins) if (see(h)) add(h.y, shrine, h);
-  if (see(throne)) add(throne.y, shrine, throne);
+  if (see(arch)) add(arch.y, gatehouse, arch, liftOf(arch));
+  for (const h of ruins) if (see(h)) add(h.y, shrine, h, liftOf(h));
+  if (see(throne)) add(throne.y, shrine, throne, liftOf(throne));
 }
-function gatehouse() {
-  const t = state.time;
-  g.save();
-  g.translate(arch.x, arch.y);
+function paintGatehouse() {
   for (const d of [-1, 1]) {
     const x = d * 176;
     const ink = '#141322',
@@ -74,7 +75,6 @@ function gatehouse() {
     ]) {
       p(c, [x, -86 - size * 1.65], [x - size, -86], [x, -86 + size * 1.65], [x + size, -86]);
     }
-    glow(x, -86, 70, watch.open ? '#67f5b4' : '#ec67f5', 0.64 + 0.18 * Math.sin(2 * t));
     l(ink, 9, [x, -24], [x, 39]);
     l(gold, 2, [x, -22], [x, 39]);
   }
@@ -94,10 +94,17 @@ function gatehouse() {
       l('#b07369', 3, [-128, y - 4], [128, y - 4]);
     }
   }
-  // A slit pupil tracks the traveller. The watch closes its eye when defeated.
   o(0, -181, 41, 34, '#151124');
   o(0, -181, 35, 26, '#efaa70');
   o(0, -181, 32, 23, '#482456');
+}
+function gatehouse() {
+  const t = state.time;
+  g.save();
+  g.translate(arch.x, arch.y);
+  still(watch.open ? 'nightgate open' : 'nightgate shut', 516, 390, 270, paintGatehouse);
+  for (const x of [-176, 176]) glow(x, -86, 70, watch.open ? '#67f5b4' : '#ec67f5', 0.64 + 0.18 * Math.sin(2 * t));
+  // A slit pupil tracks the traveller. The watch closes its eye when defeated.
   const h = watch.open ? 1 : 13 + 3 * Math.cos(t * 2);
   p('#ffc8ff', [-31, -181], [0, -181 - h], [31, -181], [0, -181 + h]);
   if (!watch.open) o(10 * Math.tanh((player.x - arch.x) / 125), -181, 4, h, '#330f38');
@@ -105,7 +112,7 @@ function gatehouse() {
   g.restore();
 }
 function shrine(h) {
-  if(h===throne&&paintGate('crown',h))return;
+  if (h === throne && paintGate('crown', h)) return;
   const t = state.time;
   g.save();
   g.translate(h.x, h.y);

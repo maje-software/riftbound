@@ -1,10 +1,11 @@
 // Battlefields, military companies, tactical signals and the timed flight of enemy broadsides.
 import { state } from '../core/state.js';
 import { war } from '../encounters/war.js';
-import { bridgeOpen, disputes, disputeState, highTide } from '../world/disputes.js';
-import { ctx as g } from './canvas.js';
+import { SWING } from '../enemies/companies.js';
+import { BURST, FLIGHT, bridgeOpen, captureRadius, disputes, disputeState, highTide } from '../world/disputes.js';
+import { ctx as g, inView } from './canvas.js';
 import { motion, boots, longbow } from './foeRig.js';
-import { at, art, box, circle, dusk, fade, line, lords, pearl, plate, sat, seal, shine, tau, view } from './battlePaint.js';
+import { at, art, box, circle, dusk, fade, line, lords, pearl, plate, sat, seal, shine, tau } from './battlePaint.js';
 import { battleLand } from './bellwake.js';
 import { convoyCarts } from './convoy.js';
 import { invasion } from './landing.js';
@@ -25,20 +26,21 @@ function focus(field, ds) {
     g.rect(-220, -124, 440, 248);
     g.clip();
   }
-  circle(0, 0, 175, 175, f.shade + '24', 0, '#261d3285', 6);
-  circle(0, 0, 175, 175, null, 0, f.edge + 'ce', 2.5);
-  circle(0, 0, 165, 165, null, 0, f.bright + '85', 1);
+  const r = captureRadius;
+  circle(0, 0, r, r, f.shade + '24', 0, '#261d3285', 6);
+  circle(0, 0, r, r, null, 0, f.edge + 'ce', 2.5);
+  circle(0, 0, r - 10, r - 10, null, 0, f.bright + '85', 1);
   for (let k = 0; k < 32; k++) {
     g.rotate(tau / 32);
-    if (!(k % 4)) art('M0 157L7 171L0 184L-7 171Z', f.cloth, f.bright, 1.8);
-    else line(f.edge, 2, 0, 165, 0, 173);
+    if (!(k % 4)) at(0, r, 1, 0, () => art('M0 -18L7 -4L0 9L-7 -4Z', f.cloth, f.bright, 1.8));
+    else line(f.edge, 2, 0, r - 10, 0, r - 2);
   }
   circle(0, 0, 27, 26, '#1f203454', 0, f.edge + '99', 2);
   seal(side, 0, 0, 1.35, f.bright + '9c');
   if (ds.planted) {
     const span = (state.time * 0.57) % 1;
     g.globalAlpha *= 1 - span;
-    circle(0, 0, 27 + span * 148, 27 + span * 148, null, 0, f.bright, 4);
+    circle(0, 0, 27 + span * (r - 27), 27 + span * (r - 27), null, 0, f.bright, 4);
   }
   g.restore();
 }
@@ -70,8 +72,8 @@ function escortSeal(b, ds) {
 }
 
 function impactZone(q) {
-  const u = 1 - (q.at - state.time) / 1.9;
-  if (u < 0 || u > 1 || !view(q.x, q.y, q.r + 24)) return;
+  const u = 1 - (q.at - state.time) / FLIGHT;
+  if (u < 0 || u > 1 || !inView(q.x, q.y, q.r + 24)) return;
   const threat = war.pledge && q.side !== war.pledge,
     c = threat ? '#ff522d' : '#79f8ef';
   at(q.x, q.y, 1, 0, () => {
@@ -89,7 +91,7 @@ function impactZone(q) {
   });
 }
 function broadside(q, field) {
-  const u = 1 - (q.at - state.time) / 1.9,
+  const u = 1 - (q.at - state.time) / FLIGHT,
     s = field.sites[q.from];
   if (u < 0) return;
   if (u <= 1) {
@@ -106,7 +108,7 @@ function broadside(q, field) {
         circle(x0 + sin(k * 7) * 160 * u, y0 + cos(k * 7) * 130 * u, 6 + u * 54, 5 + u * 56, k % 2 ? '#ffdc8a' : '#5142557a');
       g.restore();
     }
-    if (!view(x, y, 140)) return;
+    if (!inView(x, y, 140)) return;
     for (let i = 9; i > 0; i--) {
       const v = Math.max(0, u - i * 0.009);
       circle(x0 + (q.x - x0) * v, arc(v), 9 - i * 0.83, 9 - i * 0.83, i % 2 ? '#ffc066af' : '#e847278a');
@@ -114,8 +116,8 @@ function broadside(q, field) {
     shine(x, y, 39, '#ff7924ba');
     circle(x, y, 8, 8, dusk, 0, '#ffb43f', 2);
     circle(x - 3, y - 3, 3, 2, '#d9a190');
-  } else if (view(q.x, q.y, 220)) {
-    const p = sat((state.time - q.at) / 0.65);
+  } else if (inView(q.x, q.y, 220)) {
+    const p = sat((state.time - q.at) / BURST);
     at(q.x, q.y, 1, 0, () => {
       g.globalAlpha *= 1 - p;
       shine(0, 0, q.r * (0.62 + p), '#ff8d29ea');
@@ -139,8 +141,8 @@ export function disputeGround(id) {
   if (!field) return;
   battleLand(field);
   if (id === 'isle') invasion(field);
-  else for (const b of field.bridges) if (b.index !== 1 && view(b.x, b.y, 280)) escortSeal(b, ds);
-  if (view(field.x, field.y, 255)) focus(field, ds);
+  else for (const b of field.bridges) if (b.index !== 1 && inView(b.x, b.y, 280)) escortSeal(b, ds);
+  if (inView(field.x, field.y, 255)) focus(field, ds);
 }
 
 export function disputeObjects(id, enqueue) {
@@ -149,7 +151,7 @@ export function disputeObjects(id, enqueue) {
     isle = id === 'isle';
   if (!field) return;
   const place = (x, y, draw) => {
-    if (view(x, y, 242))
+    if (inView(x, y, 242))
       enqueue(y, () =>
         at(x, y, 1, 0, () => {
           g.lineJoin = g.lineCap = 'round';
@@ -263,7 +265,7 @@ function glaive(side, a, captain) {
   });
 }
 function archerShot(e, f) {
-  const u = 1 - e.swing / 0.34,
+  const u = 1 - e.swing / SWING,
     dx = e.tx - e.x,
     dy = e.ty - e.y;
   if (e.shootingPlayer || u >= 1 || !Number.isFinite(dx + dy)) return;
@@ -280,7 +282,7 @@ export function disputeSoldier(e) {
     archer = e.role === 'archer',
     size = captain ? 1.32 : 1;
   const a = motion(e, Math.cos(e.face));
-  a.strike = sat((e.swing || 0) / 0.34);
+  a.strike = sat((e.swing || 0) / SWING);
   a.wind = e.ai?.state === 'combat' && e.cool > 0 ? sat(1 - e.cool / (archer ? 0.55 : 0.28)) : 0;
   if (archer && a.strike > 0) archerShot(e, f);
   at(e.x, e.y, size, 0, () => {

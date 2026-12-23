@@ -1,43 +1,22 @@
 // Guest ignites a specific tree. Both clients must lose and regain the same physical obstacle, even after a full resend.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
+import { openPair } from './browser.mjs';
 
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
-const ri = process.argv.indexOf('--relay');
-const relay = ri < 0 ? '' : '&relay=' + encodeURIComponent(process.argv[ri + 1]);
-const open = () =>
-  puppeteer.launch({
-    headless: true,
-    defaultViewport: { width: 1200, height: 720 },
-    args: [
-      '--disable-background-timer-throttling',
-      '--disable-renderer-backgrounding',
-      '--disable-backgrounding-occluded-windows',
-    ],
-  });
-const errors = [];
-async function join(browser, room) {
-  const page = await browser.newPage();
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => {
-    if (m.type() === 'error' && m.text().startsWith('snapshot')) errors.push(m.text());
-  });
-  await page.goto(base + '?mp=' + room + '&seed=12345&lag=16&jitter=8' + relay);
-  await page.waitForSelector('#roomInfo .code');
-  await page.click('[data-class=warrior]');
-  await startCampaign(page);
-  await page.waitForFunction(() => document.querySelector('#overlay').style.display === 'none');
-  await page.evaluate(async () => {
+// Runs in both pages before the clock starts.
+const setup = (page) =>
+  page.evaluate(async () => {
     window.sites = await import('/src/world/breakables.js');
     window.session = (await import('/src/core/session.js')).NET;
     window.D = __riftboundDebug;
   });
-  return page;
-}
-const [hostBrowser, guestBrowser] = await Promise.all([open(), open()]);
+const { host, guest, errors, close } = await openPair({
+  classes: ['warrior', 'warrior'],
+  query: '&seed=12345&lag=16&jitter=8',
+  width: 1200,
+  height: 720,
+  setup,
+});
 try {
-  const host = await join(hostBrowser, 'new');
-  const guest = await join(guestBrowser, await host.$eval('#roomInfo .code', (el) => el.textContent));
   await host.waitForFunction(() => __riftboundDebug.peek().slots.some((s) => s.remote && s.avatar.originLocked));
   const both = (fn, arg) => Promise.all([host, guest].map((page) => page.waitForFunction(fn, {}, arg)));
   // Choose a tree with a clear lane on both sides and a second, closer object. Picking the nearest instead of aiming would fail.
@@ -150,5 +129,5 @@ try {
   assert.deepEqual(errors, []);
   console.log('Kindling co-op passed: guest targeting, ignition, fall, full resend, crossing and regrowth.', target.id);
 } finally {
-  await Promise.all([hostBrowser.close(), guestBrowser.close()]);
+  await close();
 }

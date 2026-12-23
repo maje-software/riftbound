@@ -32,13 +32,13 @@ export const SOUTH_SPLITS = [10600, 23600, 36400, 50000],
   SOUTH_EDGE_BLEND = 1400,
   SOUTH_SPLIT_BLEND = 1800;
 export const SOUTH_WARP = 0.4; // of regionWarp()
-export const southWarp = (x, y) => SOUTH_WARP * regionWarp(x, y);
 export function regionWeights(x, y) {
   y = groundY(y); // the sky and the caves belong to the land below or above them
-  const xx = x + regionWarp(x, y),
+  const warp = regionWarp(x, y),
+    xx = x + warp,
     yy = y + crossWarp(x);
   const band = terrainSmooth(SOUTHLANDS - SOUTH_EDGE_BLEND, SOUTHLANDS + SOUTH_EDGE_BLEND, yy),
-    xs = x + southWarp(x, y),
+    xs = x + SOUTH_WARP * warp,
     [s0, s1, s2, s3] = SOUTH_SPLITS.map((b) => terrainSmooth(b - SOUTH_SPLIT_BLEND, b + SOUTH_SPLIT_BLEND, xs)),
     old = 1 - band;
   const a = terrainSmooth(shadowBorder - TRANSITION, shadowBorder + TRANSITION, xx),
@@ -100,7 +100,7 @@ export function regionAt(x, y) {
   let xs = x;
   if (bordersLive) {
     const dx = regionWarp(x, y);
-    xs = x + southWarp(x, y);
+    xs = x + SOUTH_WARP * dx;
     y += crossWarp(x);
     x += dx;
   }

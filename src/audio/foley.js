@@ -1,7 +1,7 @@
 // Instrument recipes for weapon contacts, casting, footsteps and breaking scenery. One cached PCM source per cue.
-import {cue, spells} from './foleyKeys.js';
-import {bossCues,bossSound} from './encounterCues.js';
-import {kilnSound} from './kiln.js';
+import { cue, spells } from './foleyKeys.js';
+import { bossCues, bossSound } from './encounterCues.js';
+import { kilnSound } from './kiln.js';
 import { bowDraw, bowRelease, bowImpact } from './bow.js';
 import { makeStep, stepLevel, caveReturn } from './steps.js';
 const rate = 24000;
@@ -199,16 +199,16 @@ function sample(ac, key) {
         ring(t + 0.084, 217, 0.47, 0.52 * g);
         break;
       case 'gun':
-        air(t,.18,8200,190,.95*g,.0005);
-        mode(t,.26,250,45,.87*g,.001);
-        air(t+.018,.32,1250,135,.47*g,.005);
-        ring(t+.106,1840,.09,.24*g);
+        air(t, 0.18, 8200, 190, 0.95 * g, 0.0005);
+        mode(t, 0.26, 250, 45, 0.87 * g, 0.001);
+        air(t + 0.018, 0.32, 1250, 135, 0.47 * g, 0.005);
+        ring(t + 0.106, 1840, 0.09, 0.24 * g);
         break;
       case 'crossbow':
-        wood(t,1.5,.9*g);
-        mode(t,.09,815,218,.35*g);
-        air(t+.009,.16,5700,640,.75*g,.004);
-        ring(t+.025,1340,.16,.33*g);
+        wood(t, 1.5, 0.9 * g);
+        mode(t, 0.09, 815, 218, 0.35 * g);
+        air(t + 0.009, 0.16, 5700, 640, 0.75 * g, 0.004);
+        ring(t + 0.025, 1340, 0.16, 0.33 * g);
         break;
       case 'bow':
         looseArrow(t, 1, g);
@@ -235,7 +235,7 @@ function sample(ac, key) {
     if (w !== 'bow') thud(t, heavy ? 0.74 : w === 'knives' ? 1.68 : 1, 1);
     switch (w) {
       case 'gun':
-        debris(t,3,1.5,.4,.08);
+        debris(t, 3, 1.5, 0.4, 0.08);
         break;
       case 'crossbow':
       case 'bow':
@@ -417,8 +417,8 @@ function sample(ac, key) {
       sparks(0.01, 0.578, 0.77, 12);
       break;
     case 'cock':
-      wood(0,1.9,.38);
-      ring(.019,1690,.045,.18);
+      wood(0, 1.9, 0.38);
+      ring(0.019, 1690, 0.045, 0.18);
       break;
     case 'draw':
       bowDraw(air);
@@ -455,7 +455,6 @@ function sample(ac, key) {
       if (type === 'beast') roar(0.012, 1, 0.65, 0.31);
       if (type === 'bone') debris(0.015, 5, 1.56, 0.73, 0.21);
       if (type === 'iron') ring(0.033, 417, 0.45, 0.67);
-      if (type === 'shade') swell(0.012, 113, 0.82, 0.39);
       break;
     case 'instinct':
       heart(0, 0.64);
@@ -621,10 +620,6 @@ function sample(ac, key) {
     case 'chain':
       for (let j = 0; j < 5; j++) ring(j * 0.053, 887 + random() * 826, 0.169, 0.74);
       break;
-    case 'grind':
-      air(0, 0.19, 1790, 381, 1.32, 0.039);
-      debris(0.036, 4, 1.4, 0.43, 0.114, true);
-      break;
     case 'wyrmRoar':
       // A pair of staggered throats against pitched stone reflections.
       thud(0, 0.57, 0.6);
@@ -644,7 +639,7 @@ function sample(ac, key) {
     case 'rockBreak':
     case 'lash':
     case 'threeThroats':
-      kilnSound(key,{debris,thud,air,mode,roar,sparks});
+      kilnSound(key, { debris, thud, air, mode, roar, sparks });
       break;
     case 'wyrmDeath':
       roar(0, 0.73, 1.07, 1.05);
@@ -711,7 +706,11 @@ function rack(ac, fx) {
 }
 
 const volume = {
-  starDive: 0.46, cursePulse: 0.56, stormBurst: 0.59, thornBurst: 0.62, flowerBurst: 0.63,
+  starDive: 0.46,
+  cursePulse: 0.56,
+  stormBurst: 0.59,
+  thornBurst: 0.62,
+  flowerBurst: 0.63,
   draw: 0.181,
   chop: 0.64,
   shatter: 0.71,
@@ -727,7 +726,7 @@ const volume = {
   legendary: 1,
 };
 const interval = {
-  ...Object.fromEntries(Object.keys(bossCues).map(name => [name, 0.15])),
+  ...Object.fromEntries(Object.keys(bossCues).map((name) => [name, 0.15])),
   footstep: 0.074,
   impact: 0.059,
   hit: 0.079,
@@ -747,12 +746,11 @@ function delta(a, b) {
 }
 
 function clip(ac, mix, key) {
-  let buffer = mix.clips.get(key);
-  if (!buffer) {
-    buffer = sample(ac, key);
-    if (mix.clips.size >= 88) mix.clips.delete(mix.clips.keys().next().value);
-    mix.clips.set(key, buffer);
-  }
+  const buffer = mix.clips.get(key) || sample(ac, key);
+  // The one that has not been used for longest stands first, and goes when there are too many.
+  mix.clips.delete(key);
+  if (mix.clips.size >= 88) mix.clips.delete(mix.clips.keys().next().value);
+  mix.clips.set(key, buffer);
   return buffer;
 }
 
@@ -776,14 +774,14 @@ export function prepareFoley(audio, classId) {
   if (weapon === 'bow') keys.push('cock', 'swing.crossbow', 'swing.gun', 'hit.crossbow', 'hit.gun');
   if (weapon === 'sword') keys.push('finish.sword', 'ram');
   for (let slot = 1; slot <= 7; slot++) keys.push(cue('cast', { classId, slot }));
-  let attempts = 80;
+  let brief = 0; // idle moments in a row that were too short. At 144 Hz they all are: then one clip every few seconds.
   function prepare(deadline) {
-    if (--attempts <= 0 || fx.gain.value === 0 || ac.state === 'closed') return;
-    if (deadline.timeRemaining() >= 6) {
-      const mix = (audio.foley ??= rack(ac, fx));
-      clip(ac, mix, keys.shift());
-    }
-    if (keys.length) requestIdleCallback(prepare);
+    if (!keys.length || ac.state === 'closed') return;
+    if (fx.gain.value && (deadline.timeRemaining() >= 6 || ++brief > 12)) {
+      brief = 0;
+      clip(ac, (audio.foley ??= rack(ac, fx)), keys.shift());
+      requestIdleCallback(prepare);
+    } else setTimeout(() => requestIdleCallback(prepare), fx.gain.value ? 250 : 3000);
   }
   requestIdleCallback(prepare);
 }

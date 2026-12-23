@@ -7,6 +7,7 @@ import { land, west, dock, port } from '../world/tide.js';
 import { outline, roads } from '../world/coast.js';
 import { chartHarbours } from './harbours.js';
 import { chartChasms } from './chasms.js';
+import { printCliffs } from './reliefInk.js';
 import { ship } from './cartography.js';
 import { survey } from '../core/scout.js';
 
@@ -78,12 +79,12 @@ export function mistCoast(g, zone, coastline, isles, shore) {
 
 // Merged shore strokes are drawn before the islands, so region joins do not look like beaches.
 let plate;
-function westernSheet(printCliffs) {
-  const img = stillCanvas(1090, 690),
-    s = 1 / 20;
-  const g = img.getContext('2d');
-  g.scale(s, s);
-  g.translate(-west + 1200, -5800);
+const FRAME = { x: west - 1200, y: 5800, w: 1090, h: 690, unit: 20 }; // its corner in the world, its size, units to a pixel
+function westernSheet() {
+  const img = stillCanvas(FRAME.w, FRAME.h),
+    g = img.getContext('2d');
+  g.scale(1 / FRAME.unit, 1 / FRAME.unit);
+  g.translate(-FRAME.x, -FRAME.y);
   g.lineCap = g.lineJoin = 'round';
   for (const [w, c] of [
     [1000, '#17415a'],
@@ -150,11 +151,11 @@ function westernSheet(printCliffs) {
   chartHarbours(g, true);
   return img;
 }
-export function westernLand(g, X, Y, scale, printCliffs) {
-  plate ??= westernSheet(printCliffs);
-  const x = X(west - 1200),
-    y = Y(5800),
-    k = 20 * scale;
+export function westernLand(g, X, Y, scale) {
+  plate ??= westernSheet();
+  const x = X(FRAME.x),
+    y = Y(FRAME.y),
+    k = FRAME.unit * scale;
   const i = Math.max(0, -x / k - 1),
     j = Math.max(0, -y / k - 1);
   const w = Math.min(plate.width - i, g.canvas.width / k + 2),
@@ -214,7 +215,7 @@ function passage(g, X, Y, k, named) {
   }
   g.restore();
 }
-export const currentPort = () => (pocketAt(player.x, player.y) === 'tide' ? dock : port);
+const currentPort = () => (pocketAt(player.x, player.y) === 'tide' ? dock : port);
 function waters(g, X, Y, k, w, h, named) {
   g.save();
   // A restrained chart grid in the open western sea, varying smoothly with the zoom.

@@ -6,19 +6,23 @@ import { findEvidence } from '../items/field.js';
 import { wielded } from './cues.js';
 import { heightOf, canReach, closeEnough } from '../combat/altitude.js';
 import { gear, asPlayer, curSlot, player, skills, slots, state } from '../core/state.js';
+import { FLASH, HOURGLASS, RATES } from './buffs.js';
+import { mayAct } from './ready.js';
+import { poison } from './strike.js';
+import { awake } from '../enemies/rest.js';
 import { trialStrike } from '../encounters/boons.js';
 import { BLADE_HIT_INTERVAL } from '../core/constants.js';
-import { addDamageNumber, burst, gameSfx } from '../core/events.js';
+import { addDamageNumber, burst, gameSfx, reporting } from '../core/events.js';
 import { segmentHitsCircle } from '../core/math.js';
 import { alivePlayers } from '../core/party.js';
 import { simRng } from '../core/seed.js';
-import { blood } from '../encounters/blood.js';
 import { fightOf } from '../encounters/fights.js';
 import { recordMonkeyKill, ritual } from '../encounters/ritual.js';
 import { rally } from '../enemies/garrisons.js';
+import { respawnOf } from '../enemies/mobs.js';
 import { damageCow } from '../enemies/cows.js';
 import { spawnLoot } from '../items/loot.js';
-import { faithGives, pleases } from './faith.js';
+import { faithGives } from './faith.js';
 import { airborne } from './flight.js';
 import { receiveHealing } from './healing.js';
 import { fought } from './mounts.js';
@@ -26,35 +30,33 @@ import { classOf } from './origins.js';
 import { combatPower, killXp, recoveryTime, statTotals } from './progress.js';
 import { talentGives } from './talents.js';
 import { killCounts } from '../quests/journey.js';
-import { dens, onBellFloor } from '../world/aerie.js';
-import { cows, enemies } from '../world/map.js';
+import { dens, onBellFloor } from '../world/bellCaves.js';
+import { cows } from '../world/map.js';
 
 // Test the owner at impact too. A projectile, companion or lingering field can
 // reach into the arena while its player is still safe on the entrance stair.
 const inFight = (e, avatar) => e.kind !== 'hearthwyrm' || onBellFloor(dens[2], avatar);
 
-// A kill counts for the tasks and the god of everybody who is near. (Soldiers and elites: their own files do it.)
+// A kill counts for the tasks and the god of everybody who is near. (Elites and residents: their own files do it.)
 function countKill(en) {
   for (const s of alivePlayers())
     if (inFight(en, s.avatar) && (s === curSlot || Math.hypot(s.avatar.x - en.x, s.avatar.y - en.y) < 900))
       asPlayer(s, () => {
         killCounts(en);
         findEvidence(en);
-        pleases('kill');
       });
 }
 export function defeatEnemy(en) {
   if (en.hp <= 0 && !en.rewarded) {
     en.hp = 0;
     en.rewarded = true;
-    if (en.kind !== 'soldier' && en.kind !== 'elite' && en.kind !== 'resident') countKill(en);
+    if (en.kind !== 'elite' && en.kind !== 'resident') countKill(en);
+    en.respawn = respawnOf(en);
     const fight = fightOf(en);
     if (fight) {
-      en.respawn = 0;
-      fight.kill(en);
+      reporting(fight, en, () => fight.kill(en));
       return;
     }
-    en.respawn = en.kind === 'dogmonkey' ? 0 : en.respawnDelay || 9;
     killXp(en);
     spawnLoot(en);
     burst(en.x, en.y, '#a8fff0', 12);
@@ -76,20 +78,15 @@ function bladeContactDamage(count) {
   return count > 0 ? ((player.shotDamage + t[0] * 7 + t[2] * 5) * (1 + 0.2 * (count - 1))) / count : 0;
 }
 export function updateBladeContact(dt) {
-  if (player.bloodDaze > state.time || player.fallT) return;
-  if (!classOf().melee) return;
+  if (!classOf().melee || player.fallT) return;
   player.bladeTick = Math.max(0, player.bladeTick - dt);
   player.bladeDrill = Math.max(0, player.bladeDrill - dt);
   if (
     player.bladeTick > 0 ||
     (player.classId === 'shadowstalker' && player.stealthUntil > state.time) ||
     airborne() ||
-    state.dead ||
-    state.won ||
-    !state.started ||
-    state.talentsPaused ||
-    blood.state === 'summoning' ||
-    ritual.state === 'summoning'
+    !mayAct() ||
+    ritual.state === 'summoning' // the god beneath is only just rising
   )
     return;
   const pose = bladePose(),
@@ -106,7 +103,7 @@ export function updateBladeContact(dt) {
     if (Math.abs(e.x - x) > 150 || Math.abs(e.y - y) > 150 || !canHit(e)) return;
     if (segmentHitsCircle(ax, ay, bx, by, e.x, e.y, (e.r || 25) + 5) && canReach(player, e, 'melee')) hits.push(e);
   }
-  for (const e of enemies) check(e);
+  for (const e of awake()) check(e);
   for (const cow of cows) check(cow);
   if (!hits.length) {
     player.bladeTick = 0.055;
@@ -145,12 +142,12 @@ const everyHit = (name, n) => !(player[name] = ((player[name] || 0) + 1) % n);
 function trinketHits(target) {
   if (player.hp <= 0) return;
   if (wears(gear, 'ring', 'gyre') && everyHit('gyreHits', 5)) {
-    player.gyreUntil = state.time + 0.78;
+    player.gyreUntil = state.time + FLASH.gyre;
     for (let j = 1; j < 5; j++) state.skillCooldowns[j] = Math.max(0, (state.skillCooldowns[j] || 0) - 1);
     burst(player.x, player.y, '#8adcf8', 10);
   }
   if (wears(gear, 'trinket', 'hourglass') && !target.practice && everyHit('hourHits', 13) && !(player.hourReady > state.time)) {
-    player.hourReady = state.time + 13;
+    player.hourReady = state.time + HOURGLASS;
     if (player.sigReady > state.time) player.sigReady = Math.max(state.time, player.sigReady - 1.3);
     player.barrier = Math.max(player.barrierUntil > state.time ? player.barrier || 0 : 0, player.max * 0.1);
     player.barrierUntil = Math.max(player.barrierUntil || 0, state.time + 3);
@@ -159,7 +156,7 @@ function trinketHits(target) {
   }
   if (wears(gear, 'trinket', 'coral') && everyHit('coralHits', 10)) {
     const origin = player;
-    origin.coralUntil = state.time + 1;
+    origin.coralUntil = state.time + FLASH.coral;
     for (const slot of slots)
       if (slot.avatar.hp > 0 && closeEnough(origin, slot.avatar, 320, 'heal'))
         asPlayer(slot, () => {
@@ -209,7 +206,7 @@ export function dealSpellDamage(target, amount, skillIndex, source = skillIndex)
   if (player.hp > 0 && bonuses.leech > 0) receiveHealing((dealt * bonuses.leech) / 100);
   trinketHits(target);
   if (pulse && player.hp > 0) {
-    player.pearlUntil = state.time + 0.92;
+    player.pearlUntil = state.time + FLASH.pearl;
     receiveHealing(player.max * 0.06);
     burst(player.x, player.y, '#9ffbef', 33);
     gameSfx('heal');
@@ -219,15 +216,12 @@ export function dealSpellDamage(target, amount, skillIndex, source = skillIndex)
   fought();
   const thirst = faithGives('leech');
   if (thirst) receiveHealing(Math.min(player.max * 0.01, (dealt * thirst) / 100));
-  if (player.leechUntil > state.time) receiveHealing(Math.min(10, dealt * 0.09));
+  if (player.leechUntil > state.time) receiveHealing(Math.min(RATES.leechMost, dealt * RATES.leech));
   const leech = talentGives('leech');
   if (leech) receiveHealing(Math.min(player.max * 0.02, (dealt * leech) / 100));
   // Talents: a critical hit leaves a bleed (rot, burn) over 4 s, unless something stronger already eats at it.
   const bleed = crit && talentGives('bleed');
-  if (bleed && target.hp > 0) {
-    const dps = (dealt * bleed) / 100 / 4;
-    if (!target.poison || target.poison.dps < dps) target.poison = { pid: curSlot.id, dps, left: 4, tick: 1 };
-  }
+  if (bleed && target.hp > 0) poison(target, (dealt * bleed) / 100 / 4, 4);
   addDamageNumber({
     x: target.x,
     y: target.y - (target.r || 18) - 5,
@@ -250,7 +244,7 @@ export function dealSpellDamage(target, amount, skillIndex, source = skillIndex)
 let lastCrit = false; // whether the last criticalDamage() was a critical hit
 export function criticalDamage(d, bonuses = statTotals()) {
   d *= 1 + combatPower() / 100;
-  if (player.bannerUntil > state.time) d *= 1.2; // standing in a War Banner
+  if (player.bannerUntil > state.time) d *= RATES.bannerDeals; // standing in a War Banner
   lastCrit = simRng() < Math.min(0.65, Math.max(0, bonuses.crit / 100));
   return lastCrit ? d * (1.6 + talentGives('critDmg') / 100) : d;
 }

@@ -4,22 +4,20 @@ import { NET } from '../core/session.js';
 import { asPlayer, newPlayerTemplate, player, slots, state } from '../core/state.js';
 import { toast, uiChanged } from '../core/events.js';
 import { newKey } from '../net/seat.js';
-import { nameSkills, equippedLook, refreshAppearance, validBody, chooseOrigin } from '../player/origins.js';
+import { equippedLook, validBody, chooseOrigin } from '../player/origins.js';
 import { validStyle } from '../player/appearance.js';
-import { applyTalents } from '../player/talents.js';
-import { newProgress } from '../core/progress.js';
 import { setSupport } from '../world/elevation.js';
 import { decodeCampaign } from './archive.js';
-import { heroData, restoreCheckpoint, migrateHero } from './hero.js';
+import { heroData, readHero, restoreCheckpoint, restoreHero } from './hero.js';
 
 const prefix = (s) => 'riftbound.visitor.v1.' + s.visitor + '.';
 const active = (s, id) => slots.some((o) => o !== s && o.visitor === s.visitor && o.heroId === id);
 function record(s, id) {
   if (!s.visitor || typeof id !== 'string' || !/^[0-9a-f]{24}$/.test(id)) return null;
   try {
-    const data = decodeCampaign(localStorage.getItem(prefix(s) + id));
-    return data && migrateHero(data);
-  } catch {
+    return readHero(localStorage.getItem(prefix(s) + id));
+  } catch (e) {
+    console.error('A guest’s hero could not be read', e);
     return null;
   }
 }
@@ -38,7 +36,8 @@ export function guestRoster(s) {
       heroes.push({ id, level, classId, raceId, bodyId, styleCode, look, name: d.heroName, at: d.at });
     }
     return heroes.sort((a, b) => b.at - a.at);
-  } catch {
+  } catch (e) {
+    console.error('The heroes of a guest could not be listed', e);
     return [];
   }
 }
@@ -59,7 +58,8 @@ export function saveVisitor(s) {
     localStorage.setItem(key, raw);
     s.heroRevision = revision;
     s.visitorState = 'saved';
-  } catch {
+  } catch (e) {
+    console.error('A guest’s hero could not be saved', e);
     warn(s);
   }
 }
@@ -75,27 +75,16 @@ export function enterVisitor(s, action) {
     } else {
       s.heroId = action.hero;
       s.heroRevision = d.revision;
-      Object.assign(player, d.avatar, {
-        originLocked: true,
-        bodyId: validBody(action.bodyId),
-        styleCode: validStyle(action.styleCode),
-      });
-      Object.assign(s.gear, d.gear);
-      s.bag.splice(0, s.bag.length, ...d.bag);
-      Object.assign(s.lootState, d.lootState);
-      d.skills.forEach((o, i) => Object.assign(s.skills[i], o));
-      s.progress = { ...newProgress(), ...d.progress };
+      restoreHero(d);
+      player.bodyId = validBody(action.bodyId); // looks can be changed at the door
+      player.styleCode = validStyle(action.styleCode);
       if (s.progress.war) s.progress.war.side = slots[0].progress.war?.side || null;
-      nameSkills();
-      applyTalents();
-      refreshAppearance();
       state.nextLootItemId = Math.max(state.nextLootItemId || 1, d.nextLootItemId || 1);
       state.expansionItemId = Math.max(state.expansionItemId || 0, d.expansionItemId || 0);
       // Never import chest locks from a guest's old campaign, even on a matching seed.
       // The host restores the world's opened chest IDs when loading its own save.
       const where = restoreCheckpoint(d.checkpoint);
       returnSpoils();
-      player.hp = player.max;
       player.energy = 100;
       player.tp = (player.tp || 0) + 1;
       toast('WELCOME BACK · ' + where.toUpperCase());

@@ -1,21 +1,9 @@
-// The scenery of the Southern Reaches, baked into sprites by encounters/frontier.draw.js (four of each): sea-worn rocks,
+// The scenery of the Southern Reaches, baked into sprites by render/wildDecor.js (four of each): sea-worn rocks,
 // driftwood, beacons and dune grass on Gullrest Isle; charred snags, basalt, ember-cracked boulders and vents in Ashfall
 // Vale; standing stones, cairns, gorse and lichen boulders on Cairnmoor; brambles, ferns, mossy stumps and root arches in
 // Thornglade; autumn shrubs, fallen logs, fox dens and toadstools on the Crooked Claw. Drawn around a foot at (0, 0).
-import { paintBasalt } from './outcrops.js';
+import { along, cane, halo, paintBasalt, poly } from './outcrops.js';
 
-function poly(g, fill, pts, edge, width = 1.5) {
-  g.beginPath();
-  for (const [x, y] of pts) g.lineTo(x, y);
-  g.closePath();
-  g.fillStyle = fill;
-  g.fill();
-  if (edge) {
-    g.strokeStyle = edge;
-    g.lineWidth = width;
-    g.stroke();
-  }
-}
 function oval(g, fill, x, y, rx, ry, rot = 0) {
   g.fillStyle = fill;
   g.beginPath();
@@ -31,13 +19,6 @@ function curve(g, color, width, pts) {
   else if (pts.length === 4) g.bezierCurveTo(...pts[1], ...pts[2], ...pts[3]);
   else for (const p of pts.slice(1)) g.lineTo(...p);
   g.stroke();
-}
-function halo(g, x, y, r, color) {
-  const grd = g.createRadialGradient(x, y, 1, x, y, r);
-  grd.addColorStop(0, color + 'aa');
-  grd.addColorStop(1, color + '00');
-  g.fillStyle = grd;
-  g.fillRect(x - r, y - r, r * 2, r * 2);
 }
 // A rounded rock: dark body, a lighter lit top, a few cracks.
 function rock(g, x, y, w, h, [dark, mid, light], rand) {
@@ -341,28 +322,11 @@ function glade(g, v, rand) {
         root = (rand() - 0.5) * 40,
         h = 50 + rand() * 80,
         reach = side * (30 + rand() * 54),
-        tipX = root + reach,
-        tipY = -h * (0.3 + rand() * 0.3);
-      curve(g, '#1d2a16', 6, [
-        [root, 0],
-        [root - side * 10, -h * 0.8],
-        [root + reach * 0.6, -h],
-        [tipX, tipY],
-      ]);
-      curve(g, '#4a6a2a', 2, [
-        [root, 0],
-        [root - side * 10, -h * 0.8],
-        [root + reach * 0.6, -h],
-        [tipX, tipY],
-      ]);
+        curved = cane(root, side, h, reach, -h * (0.3 + rand() * 0.3));
+      curve(g, '#1d2a16', 6, curved);
+      curve(g, '#4a6a2a', 2, curved);
       for (let k = 1; k < 7; k++) {
-        const u = k / 7,
-          mx =
-            (1 - u) ** 3 * root +
-            3 * (1 - u) ** 2 * u * (root - side * 10) +
-            3 * (1 - u) * u * u * (root + reach * 0.6) +
-            u ** 3 * tipX,
-          my = 3 * (1 - u) ** 2 * u * (-h * 0.8) + 3 * (1 - u) * u * u * -h + u ** 3 * tipY;
+        const [mx, my] = along(curved, k / 7);
         poly(g, '#14200f', [
           [mx - 2, my],
           [mx + side * 3, my - 8],

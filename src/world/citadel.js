@@ -8,16 +8,19 @@ export const citadel = { name: 'Blackwake Hold', x: 18360, y: DEEP + 17990 };
 // as the ward roads. The transverse road remains open above the first pair.
 export const ramp = { head: 288, foot: 752, apron: 816, rim: 61, pylons: [302, 515, 732] };
 export const rampWidth = (y) => 158 + 78 * clamp((y - ramp.head) / (ramp.foot - ramp.head), 0, 1);
+export const pylonX = (y) => rampWidth(y) + 34; // how far from the middle the buttresses stand
 const site = (x, y, name, bit, colour) => ({ x: citadel.x + x, y: citadel.y + y, name, bit, colour });
+// way: where each lies, as seen from the hold (for the hints).
 export const wards = [
-  site(-1610, 210, 'Cinder Kiln', 1, '#ffa143'),
-  site(1340, -795, 'The Silent Cage', 2, '#7ae6f8'),
-  site(735, 1490, 'Well of Names', 4, '#e994ff'),
+  { ...site(-1610, 210, 'Cinder Kiln', 1, '#ffa143'), way: 'WEST' },
+  { ...site(1340, -795, 'The Silent Cage', 2, '#7ae6f8'), way: 'NORTHEAST' },
+  { ...site(735, 1490, 'Well of Names', 4, '#e994ff'), way: 'SOUTH' },
 ];
+// The mine roads. mouth: where each comes through the rim of the basin, and how wide it stays free of talus.
 export const sideDoors = [
-  site(-1210, -1580, 'The Copper Steps'),
-  site(2140, 1540, 'The Sunless Lake'),
-  site(-2170, -100, 'Gallery of Teeth'),
+  { ...site(-1210, -1580, 'The Copper Steps'), mouth: [-1790, -2270, 560] },
+  { ...site(2140, 1540, 'The Sunless Lake'), mouth: [2270, 1590, 580] },
+  { ...site(-2170, -100, 'Gallery of Teeth'), mouth: [-2920, -100, 580] },
 ];
 function basinEdge(a) {
   return 2870 + 155 * sin(3 * a - 0.6) + 161 * cos(5 * a + 0.76) + 61 * sin(12 * a) + 44 * cos(19 * a);
@@ -128,7 +131,7 @@ export function keepWall(x, y, r, flying) {
   // Flanking towers and their parapets end before the two side roads join.
   if (y >= ramp.head - 54 - r && y <= ramp.foot + 50 + r) {
     const u = abs(x);
-    for (const py of ramp.pylons) if (hypot(u - rampWidth(py) - 34, (y - py) * 1.46) < 53 + r) return true;
+    for (const py of ramp.pylons) if (hypot(u - pylonX(py), (y - py) * 1.46) < 53 + r) return true;
     if (!flying && y >= ramp.head - r && y <= ramp.foot + r && u >= rampWidth(y) - r && u <= rampWidth(y) + ramp.rim + r)
       return true;
   }
@@ -141,11 +144,11 @@ export function keepWall(x, y, r, flying) {
   }
   return false;
 }
-export function basinOutline(pad = 0) {
+export function basinOutline() {
   const outline = [];
   for (let i = 0; i <= 160; i++) {
     const a = (i * PI) / 80,
-      r = basinEdge(a) + pad;
+      r = basinEdge(a);
     outline.push([r * cos(a), 0.855 * r * sin(a)]);
   }
   return outline;

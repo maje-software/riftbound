@@ -1,5 +1,5 @@
 // Reputation with the homeland factions (beside the war's two sides): standing ranks, earning it, the quartermasters' locks.
-import { gameSfx, toast, uiChanged } from '../core/events.js';
+import { gameSfx, toast } from '../core/events.js';
 import { progress } from './progress.js';
 
 // home: the district (world/relief.js) where the faction lives; its quartermaster stands at that camp.
@@ -48,7 +48,7 @@ export const HOME_FACTIONS = {
   },
 };
 // The ranks, from the reputation they start at.
-export const RANKS = [
+const RANKS = [
   { at: 0, name: 'Neutral' },
   { at: 300, name: 'Friendly' },
   { at: 1000, name: 'Honored' },
@@ -57,14 +57,14 @@ export const RANKS = [
 ];
 // Kills alone lift a faction's opinion only so far: the rest takes deeds (quests).
 const KILL_CAP = 1000;
-export const reputation = () => (progress().rep ??= {});
+const reputation = () => (progress().rep ??= {});
 export function standing(id) {
   const value = reputation()[id] || 0;
   let i = 0;
   while (i + 1 < RANKS.length && value >= RANKS[i + 1].at) i++;
   return { value, rank: i, name: RANKS[i].name, next: RANKS[i + 1] || null };
 }
-export const factionOfHome = (home) => Object.keys(HOME_FACTIONS).find((id) => HOME_FACTIONS[id].home === home);
+const factionOfHome = (home) => Object.keys(HOME_FACTIONS).find((id) => HOME_FACTIONS[id].home === home);
 export function addRep(id, n) {
   if (!HOME_FACTIONS[id] || !n) return;
   const before = standing(id).rank;
@@ -74,7 +74,6 @@ export function addRep(id, n) {
     toast(`${HOME_FACTIONS[id].name.toUpperCase()} · YOU ARE NOW ${after.name.toUpperCase()}`);
     gameSfx('victory');
   }
-  uiChanged('bag');
 }
 // A foe killed in a homeland: its people are glad of it (up to Honored).
 export function repForKill(district) {

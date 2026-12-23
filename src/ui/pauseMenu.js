@@ -1,0 +1,46 @@
+// The pause menu: the title card with other buttons. In a game for one the world stops behind it, in co-op it goes on.
+import { addRecapButton } from './recap.js';
+import { openPausedOptions } from './frontierPanel.js';
+import { initAudio } from '../audio/audio.js';
+import { NET } from '../core/session.js';
+import { slots, state } from '../core/state.js';
+import { saveCampaign } from '../save/campaign.js';
+
+// The title and the pause menu share one card. While it is closed the page is marked as "playing" (for tapestry.css).
+export function showCard(on) {
+  const overlay = document.getElementById('overlay');
+  overlay.style.display = on ? 'grid' : 'none';
+  if (on) overlay.removeAttribute('aria-hidden');
+  else overlay.setAttribute('aria-hidden', 'true');
+  document.body.classList.toggle('playing', !on);
+}
+export function openPauseMenu() {
+  if (!state.started) return;
+  if (NET.role === 'solo' && slots.length === 1) state.started = false;
+  const overlay = document.getElementById('overlay'),
+    runs = state.started;
+  overlay.classList.add('paused');
+  showCard(true);
+  document.getElementById('card').innerHTML =
+    `<div class="eyebrow">${runs ? 'IN GAME' : 'PAUSED'}</div><h1>RIFT<span>BOUND</span></h1>` +
+    `<p>${runs ? 'Your party is still in the world.' : 'Autosave every 15 seconds · Export in Options'}</p>` +
+    '<button id="resume">RESUME ADVENTURE</button><button id="pauseOptions">OPTIONS</button>' +
+    (NET.role !== 'guest' ? '<button id="quickSave">SAVE CAMPAIGN</button>' : '') +
+    (NET.role !== 'solo'
+      ? '<div style="margin-top:12px"><button id="leaveGame" class="secondary" type="button">LEAVE GAME</button></div>'
+      : '');
+  const on = (id, run) => document.getElementById(id)?.addEventListener('click', run);
+  on('resume', () => {
+    state.started = true;
+    overlay.classList.remove('paused');
+    showCard(false);
+    initAudio();
+  });
+  on('pauseOptions', openPausedOptions);
+  on('quickSave', ({ currentTarget: save }) => {
+    save.textContent = saveCampaign() ? 'Campaign saved' : 'Could not save';
+    save.blur();
+  });
+  on('leaveGame', () => (location.href = location.pathname));
+  addRecapButton();
+}

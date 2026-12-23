@@ -1,6 +1,7 @@
 // Glass Weir sacks and Bellwake freight stay inside the regular shop footprint. Bake still goods with the facade.
 import { routeSeconds } from '../world/prosperity.js';
 import { box, gem, line, oval, shape, wash } from './masonry.js';
+import { stockOf } from './provincialArt.js';
 
 export function cargoAt(side) {
   return { grain: routeSeconds('weir', side) > 0, sea: routeSeconds('isle', side) > 0 };
@@ -98,8 +99,7 @@ function freight(g, m, military) {
 }
 
 export function deliveries(g, m, b, cargo) {
-  // The stall painter selects the shopkeeper’s normal stock with the same seed.
-  const wares = b.type === 'stall' ? ['bottles', 'silk', 'fruit'][b.seed % 3] : null;
+  const wares = b.type === 'stall' ? stockOf(b.seed) : null;
   const small = b.type === 'stall' || b.type === 'supply';
   const x = b.w / 2 - (small ? 6 : 13);
   const y = small ? 14 : 10;

@@ -5,11 +5,22 @@ import { pocketAt } from '../core/constants.js';
 import { burst, emit, gameSfx, toast } from '../core/events.js';
 import { curSlot, localSlot, player } from '../core/state.js';
 import { setSupport } from '../world/elevation.js';
-import { disputes, disputeState } from '../world/disputes.js';
-import { marketDiscount, prosperityLevel, prosperityNames, routeClock, routeSeconds, routes } from '../world/prosperity.js';
+import { ESCORT, disputes, disputeState } from '../world/disputes.js';
+import {
+  marketDiscount,
+  needsShipment,
+  prosperityLevel,
+  prosperityNames,
+  routeClock,
+  routeSeconds,
+  routes,
+  supplyDuration,
+} from '../world/prosperity.js';
 import { FACTIONS } from '../world/front.js';
 import { palaces } from '../world/palaces.js';
 import { provinceAt } from '../world/provinces.js';
+import { absent } from '../encounters/muster.js';
+import { fightBusyToast } from '../encounters/rules.js';
 import { offices, palaceDoor, courtSide, courtName, crossings } from '../world/states.js';
 import { safeTravel, waypoints } from '../world/waypoints.js';
 import { airborne } from './flight.js';
@@ -48,7 +59,9 @@ export function civicHere() {
   if (door) return door;
   const p = provinceAt(player.x, player.y, 60);
   if (!p) return;
-  return closer(p.guards, closer(p.citizens, range(p.service) < 68 ? p.service : undefined));
+  // Nobody answers for the fallen.
+  const here = (list) => list.filter((n) => !absent(n.id));
+  return closer(here(p.guards), closer(here(p.citizens), range(p.service) < 68 ? p.service : undefined));
 }
 export function civicHint(o = civicHere()) {
   if (!o) return '';
@@ -156,11 +169,10 @@ export function civicInteract() {
         report(o.zone) +
         ' ' +
         (progress().war?.side
-          ? routeSeconds(o.zone, side) > 120
+          ? !needsShipment(o.zone, side)
             ? routes[o.zone].cargo + ' in stock for ' + routeClock(o.zone, side) + '.'
-            : 'Take the post or rally at our flag and guard it for 10 seconds. The shipment cuts city prices by ' +
-              routes[o.zone].discount +
-              '% for 12 minutes.'
+            : `Take the post or rally at our flag and guard it for ${ESCORT} seconds. The shipment cuts city prices by ` +
+              `${routes[o.zone].discount}% for ${supplyDuration / 60} minutes.`
           : 'You may scout as a neutral. Swear an oath in the palace to fight.'),
       [reply(o.zone === 'isle' ? 'Sail with the fleet' : 'Ride to the weir', 'deploy')],
     );
@@ -211,7 +223,7 @@ export function civicAnswer(a) {
   const o = civicHere();
   if (!o || 'civic-' + o.id !== a.npc || (unwelcome(o) && o.kind !== 'inn')) return;
   if (a.id === 'reports' && ['library', 'watch', 'post'].includes(o.kind)) return show(o, dispatches(o.side));
-  if (!safeTravel()) return toast('FINISH THE FIGHT FIRST');
+  if (!safeTravel()) return fightBusyToast();
   if (o.zone && a.id === 'deploy' && crossings.includes(o)) {
     progress().arrival = o.side;
     travel(disputes[o.zone].landings[o.side], o.name.toUpperCase() + ' · ' + FACTIONS[o.side].short, 'horn');

@@ -12,7 +12,6 @@ export const FACTIONS = {
     cloth: '#11121b',
     hold: { name: 'HIGHCROWN', x: 15980, y: 22060 },
     captain: 'Hartguard Theron',
-    cause: 'THE RIFT TOOK OUR HOMES. WE WILL BURN THE HOLLOW CLEAN WITH THE EMBER.',
   },
   moon: {
     name: 'The Principality of Caelune',
@@ -23,7 +22,6 @@ export const FACTIONS = {
     cloth: '#12637a',
     hold: { name: 'LUMENFALL', x: 33380, y: 11280 },
     captain: 'Nightwarden Sael',
-    cause: 'OUR DEAD LIVE ON BEHIND THE RIFT. WHOEVER SEALS IT KILLS THEM TWICE.',
   },
 };
 export const otherSide = (side) => (side === 'sun' ? 'moon' : 'sun');

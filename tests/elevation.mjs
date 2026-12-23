@@ -1,8 +1,7 @@
 // Skybreak in a real browser. Teleport only to set up walks; all crossings use player controls and full simulation ticks.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
+import puppeteer, { base, startCampaign, takePicture, wantsPictures } from './browser.mjs';
 
-const base = process.argv.find((x) => x.startsWith('http')) || 'http://localhost:5173/';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1366, height: 768 } });
 try {
   const page = await browser.newPage(),
@@ -132,16 +131,16 @@ try {
     // Foxholt is now a neutral camp. Start the walk beside its fire and cross the entire trail on foot.
     place(55360, 44610);
     const { strand } = await import('/src/world/landforms.js');
-    for (const [x, y] of strand.slice(0,-1)) {
+    for (const [x, y] of strand.slice(0, -1)) {
       D.moveTo(x, y);
       step(Math.ceil(Math.hypot(x - p.x, y - p.y) / 3) + 20);
       if (Math.hypot(x - p.x, y - p.y) > 8 || p.z) fail('Foxholt trail to ' + [x, y]);
     }
   });
   const shot = async (name) => {
-    if (!process.env.ELEVATION_SHOTS) return;
+    if (!wantsPictures) return;
     await page.evaluate(() => walks.D.render());
-    await page.screenshot({ path: '/tmp/strata-' + name + '.jpg', quality: 95 });
+    await takePicture(page, 'strata-' + name);
   };
 
   await page.keyboard.down('d');

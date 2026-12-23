@@ -1,12 +1,12 @@
 // Run against the local Vite development server so the checks can inspect game state between frames.
-import puppeteer, { startCampaign } from './browser.mjs';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 const browser = await puppeteer.launch({ headless: true });
 try {
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', (err) => errors.push(String(err)));
   for (const suite of ['Hemomancer', 'Prologue', 'Classes', 'Entrances', 'Cinderclock']) {
-    await page.goto((process.argv[2] || 'http://localhost:5173/') + '?manual&seed=12345', { waitUntil: 'load' });
+    await page.goto(base + '?manual&seed=12345', { waitUntil: 'load' });
     await page.waitForFunction(() => !!window.__riftboundDebug?.peek);
     await page.click(suite === 'Hemomancer' ? '[data-class=hemomancer]' : '[data-class=warrior]');
     await startCampaign(page);

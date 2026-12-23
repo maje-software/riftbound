@@ -1,4 +1,5 @@
 // Local hit-stop accents, step placement and brief motion echoes. No particle or pose feeds back into the simulation.
+import { GAIT } from '../core/constants.js';
 import { state, damageNumbers, localSlot, slots } from '../core/state.js';
 import { footing } from '../world/footing.js';
 import { playSfx } from '../audio/audio.js';
@@ -73,7 +74,7 @@ export function stepFX() {
   prune(trail, 0.24, t);
   for (const s of slots) {
     const a = s.avatar;
-    const phase = Math.floor((a.walkCycle * 0.52) / Math.PI),
+    const phase = Math.floor((a.walkCycle * GAIT) / Math.PI),
       prev = feet.get(a);
     const f = { x: a.x, y: a.y, phase, at: prev?.at ?? 0, tp: a.tp };
     feet.set(a, f);
@@ -129,6 +130,7 @@ export function drawTracks(inView) {
     if (!inView(m.x, m.y, 50)) continue;
     const f = Math.max(0, (t - m.at) / 1.12),
       color = dust[m.ground];
+    if (f >= 1) continue;
     g.save();
     g.translate(m.x, m.y);
     g.rotate(Math.atan2(m.b, m.c));

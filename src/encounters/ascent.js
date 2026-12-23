@@ -1,8 +1,8 @@
 // Three Blackwake guard detachments. The host locks their charge paths and schedules the same warnings on every client.
-import { ascent, crown as c, hallAt, ascentRoom } from '../world/bloodCourt.js';
-import { asPlayer, player, slots, state } from '../core/state.js';
+import { ascent, crown as c, hallAt, ascentRoom, ALERT_LINE } from '../world/bloodCourt.js';
+import { asPlayer, player, slots } from '../core/state.js';
 import { enemies } from '../world/map.js';
-import { gameSfx, toast, burst } from '../core/events.js';
+import { announce, burst, fightSfx } from '../core/events.js';
 import { progress } from '../player/progress.js';
 import { receiveHealing } from '../player/healing.js';
 import { ahead, watchPlayers } from './predict.js';
@@ -33,8 +33,11 @@ const garrisons = [
     ['scarHound', 67, 56],
   ],
 ];
+const WARD = 0.22; // what still gets through the gold ward of an Oathblade
+const EACH = 0.76; // health for every further hero
 export const sentinel = (e) => Object.hasOwn(kinds, e.kind);
-export const guards = () => enemies.filter((e) => sentinel(e) && e.hp > 0);
+let troop = []; // who guards this floor; only the host has them in a list
+const guards = () => troop.filter((e) => e.hp > 0);
 export const partyIn = (room) => slots.filter((s) => hallAt(s.avatar) === room && !s.sim.dead && !s.avatar.fallT);
 const number = ['I', 'II', 'III'];
 const floorName = (room) => number[room.index] + ' · ' + room.name.toUpperCase();
@@ -44,6 +47,7 @@ function removeGuards() {
 }
 export function beginRoom(index, spawn) {
   removeGuards();
+  troop = [];
   const room = ascent[index];
   Object.assign(c, {
     mode: 'ascent',
@@ -64,8 +68,9 @@ export function beginRoom(index, spawn) {
     const e = spawn(kind, name, { x: room.x + x, y: room.y + y }, hp, r);
     if (kind === 'oathblade') {
       e.guarding = true;
-      e.takes = c.armour * 0.22;
+      e.takes = c.armour * WARD;
     }
+    troop.push(e);
     Object.assign(e, { cast: 'watch', wind: 0, turn: i, clock: 0.34 + i * 0.29 });
   }
 }
@@ -82,50 +87,44 @@ export function guardDeath(e) {
       const p = progress();
       p.courtSteps = max(p.courtSteps || 0, room.index + 1);
       player.bloodDaze = 0;
-      if (!state.downed) {
-        receiveHealing(player.max * 0.26);
-        player.energy = min(100, player.energy + 25);
-        burst(player.x, player.y, '#fca896', 10);
-      }
-      gameSfx('archiveBreak');
-      toast('STAIR UNSEALED · ' + nextLanding(room).toUpperCase());
+      receiveHealing(player.max * 0.26);
+      player.energy = min(100, player.energy + 25);
+      burst(player.x, player.y, '#fca896', 10);
     });
+  fightSfx('archiveBreak');
+  announce('STAIR UNSEALED · ' + nextLanding(room).toUpperCase());
 }
 export function runRoom(dt, reset, hazards) {
   const room = ascentRoom(),
     team = partyIn(room);
   if (!team.length) return reset();
   if (c.cleared) return;
-  const troop = guards();
+  const left = guards();
   if (team.length > c.company) {
     // Late arrivals scale only remaining health, without healing wounded guards.
-    const rate = (1 + (team.length - 1) * 0.76) / (1 + (c.company - 1) * 0.76);
-    for (const e of troop) {
+    const rate = (1 + (team.length - 1) * EACH) / (1 + (c.company - 1) * EACH);
+    for (const e of left) {
       e.hp = Math.ceil(e.hp * rate);
       e.max = Math.ceil(e.max * rate);
     }
     c.company = team.length;
   }
   if (!c.alert) {
-    if (
-      !team.some((s) => s.avatar.y < room.y + 295) &&
-      !troop.some((e) => e.hp < e.max) &&
-      troop.length === garrisons[c.floor].length
-    )
+    if (!team.some((s) => s.avatar.y < room.y + ALERT_LINE) && !left.some((e) => e.hp < e.max) && left.length === troop.length)
       return;
     c.alert = true;
-    for (const s of team) asPlayer(s, () => gameSfx('bell1'));
+    fightSfx('bell1');
   }
   c.elapsed += dt;
   watchPlayers(dt);
   hazards(dt);
 }
 export function guardBar(room) {
-  const troop = guards();
+  const left = enemies.filter((e) => sentinel(e) && e.hp > 0); // also on a guest's screen
   return {
     title: floorName(room),
-    status: c.cleared ? c.text : troop.length + ' guards · ' + room.brief,
-    share: troop.reduce((n, e) => n + e.hp / e.max, 0) / garrisons[room.index].length,
+    status: c.cleared ? c.text : left.length + ' guards · ' + room.brief,
+    share: left.reduce((n, e) => n + e.hp / e.max, 0) / garrisons[room.index].length,
   };
 }
 function confine(e, room) {
@@ -139,7 +138,7 @@ export function command(e, dt, warn, wind, tempo) {
   // Its open recovery starts on impact, rewarding a sidestep and counterattack.
   if (e.kind === 'oathblade') {
     e.guarding = e.wind > 0 || e.clock <= 0;
-    e.takes = c.armour * (e.guarding ? 0.22 : 1.25);
+    e.takes = c.armour * (e.guarding ? WARD : 1.25);
   }
   if (e.rush) {
     const rush = e.rush;

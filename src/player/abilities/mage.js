@@ -1,4 +1,5 @@
 // Mage: area magic from a distance. Arcane Bolt (splash), Deep Freeze, Meteor, Arcane Ward (shield), Blink.
+import { heightOf } from '../../combat/altitude.js';
 import { elementHit } from '../../combat/elements.js';
 import { quenchArea } from '../../world/breakables.js';
 import { player, state } from '../../core/state.js';
@@ -40,17 +41,16 @@ export const mage = [
     player.barrierUntil = state.time + 10;
   },
   function blink({ tal, power, move }) {
-    const blast = () => {
+    const blast = (at) => {
       const radius = 85 + tal[2] * 10;
-      quenchArea(player, radius);
-      for (const t of foesNear(player.x, player.y, radius)) {
+      quenchArea(at, radius);
+      for (const t of foesNear(at.x, at.y, radius, true, at)) {
         elementHit(t, (15 + tal[2] * 8) * power, 4, 'frost');
         slow(t, 2);
       }
-      flashFx('frost', player.x, player.y, radius, 0.4);
+      flashFx('frost', at.x, at.y, radius, 0.4, { z: heightOf(at) });
     };
-    blast(); // a burst of frost where you were, and another where you appear
-    move();
-    blast();
+    blast(player); // a burst of frost where you were, and another where you appear
+    blast(move());
   },
 ];

@@ -1,7 +1,6 @@
 // Camera, weather anchoring, phase dial and two-way crossings in the campaign.
-import puppeteer, { startCampaign } from './browser.mjs';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 import assert from 'node:assert/strict';
-const base = process.argv[2] || 'http://localhost:5173/';
 const b = await puppeteer.launch({
   headless: true,
   fullGround: !!process.env.HORIZON,
@@ -25,7 +24,7 @@ try {
     const { horizonFrame } = await import('/src/ui/armillary.js');
     const { field } = await import('/src/render/drift.js');
     const { port, dock } = await import('/src/world/tide.js');
-    const { frontSettings } = await import('/src/ui/frontierPanel.js');
+    const { frontSettings } = await import('/src/save/settings.js');
     const { focus } = await import('/src/core/scout.js');
     const { pointer } = await import('/src/render/pointer.js');
     const D = __riftboundDebug,

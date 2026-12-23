@@ -1,6 +1,6 @@
 // Carved court fittings, their moving light and the household around the monarch.
 import { arms, sides } from './palaceCraft.js';
-import { treasure, waterworks } from './palaceTreasures.js';
+import { treasure, treasureRise, waterworks } from './palaceTreasures.js';
 export { attendant } from './palaceRetinue.js';
 
 // A turned piece of metal or stone. The upper elliptical lip catches the window light.
@@ -174,6 +174,9 @@ function luminary(b, p, large) {
     }
   }
 }
+// How far each reaches above the ground it stands on: its picture is that high (palace.js).
+const RISE = { column: 267, spire: 309, banner: 248, throne: 258, lamp: 165, brazier: 165 };
+export const riseOf = (kind) => RISE[kind] ?? treasureRise(kind);
 export function paintFitting(b, p, o) {
   switch (o.kind) {
     case 'column':
@@ -191,22 +194,15 @@ export function paintFitting(b, p, o) {
       return treasure(b, p, o);
   }
 }
-function flame(b, p, t, x, y, s) {
-  const { g, shape } = b;
+// One tongue of fire, standing on (x, y). w and h: how much of its 34 × 55 units.
+function tongue({ g, shape }, p, phase, x, y, w, h) {
   g.save();
   g.translate(x, y);
-  g.scale(s, s);
-  for (let i = -1; i <= 1; i++) {
-    const phase = t * 6 + 3.8 * i;
-    g.save();
-    g.translate(12 * i, 0);
-    g.rotate(Math.sin(phase) * 0.14);
-    g.scale(0.92, (i === 0 ? 1 : 0.71) + 0.14 * Math.cos(phase * 1.37));
-    shape(p.sun ? '#f37532' : '#4b9eee', 'M0 3C-22 2 -5 -19 -9 -31Q-3 -30 -3 -25Q-7 -37 3 -52Q3 -39 9 -29C19 -10 13 3 0 3Z');
-    shape(p.wax, 'M0 3C-10 0 -5 -16 -1 -22L1 -36Q8 -21 6 -11L9 -19Q10 3 0 3Z');
-    shape(p.white, 'M0 1Q-5 -5 0 -17Q7 -3 0 1Z');
-    g.restore();
-  }
+  g.rotate(Math.sin(phase) * 0.14);
+  g.scale(w, h);
+  shape(p.sun ? '#f37532' : '#4b9eee', 'M0 3C-22 2 -5 -19 -9 -31Q-3 -30 -3 -25Q-7 -37 3 -52Q3 -39 9 -29C19 -10 13 3 0 3Z');
+  shape(p.wax, 'M0 3C-10 0 -5 -16 -1 -22L1 -36Q8 -21 6 -11L9 -19Q10 3 0 3Z');
+  shape(p.white, 'M0 1Q-5 -5 0 -17Q7 -3 0 1Z');
   g.restore();
 }
 export function motion(b, p, o, t) {
@@ -214,14 +210,20 @@ export function motion(b, p, o, t) {
   t += o.x * 0.01 + o.y * 0.024;
   if (o.kind === 'brazier') {
     light(0, -96, 101 + 9 * Math.cos(t * 6), p.glass + '85', 1.14);
-    flame(b, p, t, 0, -75, 1.05);
+    for (const i of [-1, 0, 1]) {
+      const phase = t * 6 + 3.8 * i;
+      tongue(b, p, phase, 12.6 * i, -75, 0.97, 1.05 * ((i ? 0.71 : 1) + 0.14 * Math.cos(phase * 1.37)));
+    }
     for (let i = 0; i < 10; i++) {
       const u = (t * 0.69 + i / 10) % 1;
       oval(p.glint, 18 * Math.sin(i * 7 + 1.89 * u), -85 - u * 59, 1.41 - u, 2.8 - u * 2.55);
     }
   } else if (o.kind === 'lamp') {
     light(0, -91, 65 + 6 * Math.sin(t * 9), p.sky + '7f');
-    for (const i of [-1, 0, 1]) flame(b, p, t + i, 19 * i, i ? -78 : -93, 0.26);
+    for (const i of [-1, 0, 1]) {
+      const phase = (t + i) * 6;
+      tongue(b, p, phase, 19 * i, i ? -78 : -93, 0.38, 0.26 + 0.036 * Math.cos(phase * 1.37));
+    }
   } else if (o.kind === 'spire') {
     light(0, -241, 76 + 7 * Math.cos(t * 2.2), p.sky + '57');
     star(p.white, 0, -241, 17 + 4 * Math.cos(t * 1.44), 4, 0.18);

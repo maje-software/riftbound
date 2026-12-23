@@ -172,7 +172,7 @@ export function talentWindow() {
             );
           })
           .join('');
-      return `<section class="specTree ${spec === tr ? 'main' : ''}" style="--spec:${tr.color}"><header>${crest(tr.id, tr.color)}<div><h3>${tr.name}</h3><small>${tr.role}</small><div class="sigLine" data-tooltip="${safe(sigArts[tr.id][1])}">${safe(prettyKey('v'))} · ${sigArts[tr.id][0]}</div></div><b>${spent}</b></header>${tiers}</section>`;
+      return `<section class="specTree ${spec === tr ? 'main' : ''}" style="--spec:${tr.color}"><header>${crest(tr.id, tr.color)}<div><h3>${tr.name}</h3><small>${tr.role}</small><div class="sigLine" data-tooltip="${safe(sigArts[tr.id].text)}">${safe(prettyKey('v'))} · ${sigArts[tr.id].name}</div></div><b>${spent}</b></header>${tiers}</section>`;
     })
     .join('');
 }

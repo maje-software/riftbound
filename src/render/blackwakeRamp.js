@@ -1,9 +1,11 @@
 // The royal causeway. Project stone courses from their real height once, then animate the fire and blood flowing uphill.
 import { ctx, stillCanvas } from './canvas.js';
+import { both } from './battlePaint.js';
 import { aura, chain, gradient, poly } from './ironwork.js';
 import { hash2 } from '../core/math.js';
-import { citadel, ramp, rampWidth } from '../world/citadel.js';
+import { citadel, pylonX, ramp, rampWidth } from '../world/citadel.js';
 import { terrainZ } from '../world/elevation.js';
+import { shelf } from './pictures.js';
 
 const night = '#080a16',
   gold = '#b88152',
@@ -21,14 +23,6 @@ function line(g, colour, width, ...points) {
 }
 function lozenge(g, x, y, w, h, c) {
   poly(g, c, x - w, y, x, y - h, x + w, y, x, y + h);
-}
-function mirror(g, paint) {
-  for (const s of sides) {
-    g.save();
-    g.scale(s, 1);
-    paint(s);
-    g.restore();
-  }
 }
 
 // Broken joints, light on the uphill lips and broad slabs narrowing towards the gate.
@@ -85,7 +79,7 @@ function paving(g) {
     }
   }
   const last = yAt(foot);
-  mirror(g, () => {
+  both(() => {
     line(g, night, 23, 122, start, bottom - 23, last);
     line(g, '#675242', 19, 122, start, bottom - 23, last);
     line(g, '#161829', 15, 122, start, bottom - 23, last);
@@ -128,7 +122,7 @@ function sigil(g) {
     [43, 228, '#28293d'],
   ])
     lozenge(g, 0, 43, w, h, c);
-  mirror(g, () => {
+  both(() => {
     poly(g, '#64667e', 0, -178, 12, -64, 0, 218);
     poly(g, '#232034', 0, -162, 7, -64, 0, 175);
     line(g, gold, 2, 0, 309, 19, 257, 15, 109);
@@ -152,7 +146,7 @@ function sigil(g) {
     g.rotate(Math.PI / 12);
     lozenge(g, 0, 77, 2, 4, j % 3 ? '#7c5a4e' : '#d2a469');
   }
-  mirror(g, () => {
+  both(() => {
     poly(g, night, 0, 63, 44, 15, 60, -40, 35, -17, 30, -42, 14, -16, 0, -61);
     poly(g, n, 0, 57, 37, 16, 53, -27, 30, -4, 27, -26, 12, -3, 0, -47);
     poly(g, '#171625', 0, 41, 28, 12, 38, -3, 23, 6, 20, -4, 10, 8, 0, -24);
@@ -217,7 +211,7 @@ function parapet(g) {
 
 // A split iron crown holds each brazier above its buttress.
 function pylon(g, i) {
-  const x = rampWidth(pylons[i]) + 34,
+  const x = pylonX(pylons[i]),
     y = yAt(pylons[i]);
   g.save();
   g.translate(x, y);
@@ -234,7 +228,7 @@ function pylon(g, i) {
   }
   poly(g, night, -50, -11, -41, -95, 0, -159, 41, -95, 50, -11);
   poly(g, metal, -43, -15, -33, -96, 0, -123, 34, -96, 44, -15);
-  mirror(g, () => {
+  both(() => {
     poly(g, '#0f1120', 0, -12, 0, -115, 20, -93, 29, -15);
     poly(g, '#333751', 25, -19, 22, -82, 34, -91, 42, -18);
     line(g, steel, 2, 24, -77, 30, -18);
@@ -264,7 +258,8 @@ function pylon(g, i) {
   g.restore();
 }
 
-let masonry, feet, middle; // the picture, and the heights of the pylons and of the sigil on it
+const masonry = shelf();
+let feet, middle; // the heights of the pylons and of the sigil on it
 const size = 1000,
   scale = 1.5;
 function bake() {
@@ -275,7 +270,7 @@ function bake() {
   g.lineJoin = g.lineCap = 'round';
   paving(g);
   sigil(g);
-  mirror(g, () => {
+  both(() => {
     parapet(g);
     for (let i = 1; i < pylons.length; i++) {
       const a = pylons[i - 1],
@@ -288,16 +283,15 @@ function bake() {
 }
 
 export function drawRoyalRamp(lights, t, fire) {
-  masonry ??= bake();
   feet ??= pylons.map(yAt);
   middle ??= yAt(444);
-  ctx.drawImage(masonry, -size / 2, 0, size, size);
+  ctx.drawImage(masonry.keep('ramp', bake), -size / 2, 0, size, size);
   aura(ctx, 0, middle, 58, 69, '#fd251f45');
   aura(ctx, 0, middle - 2, 22, 36, '#ff793986');
   for (const s of sides) {
     for (let i = 0; i < pylons.length; i++) {
       const y = pylons[i],
-        x = s * (rampWidth(y) + 34),
+        x = s * pylonX(y),
         r = 0.85 + i * 0.095;
       fire(x, feet[i] - 101 * r, 44 * r, '#ff501f', t + i + s);
       lights.push([citadel.x + x, citadel.y + y - 78, 376]);

@@ -3,7 +3,18 @@ import './armours.css';
 import { bag, gear, lootState, player } from '../core/state.js';
 import { canPay } from '../items/loot.js';
 import { costText } from '../items/shop.js';
-import { ownedMasterwork, forgeCosts, hasPattern, enchantCost, salvageGold } from '../items/forge.js';
+import {
+  ENCHANT,
+  MOST_ENCHANTS,
+  canSalvage,
+  craftLock,
+  enchantCost,
+  enchantLock,
+  forgeCosts,
+  hasPattern,
+  masterworkLock,
+  salvageGold,
+} from '../items/forge.js';
 import { rarityColors } from '../items/gear.js';
 import {
   orders,
@@ -23,7 +34,8 @@ import { canWield } from '../items/loadout.js';
 import { patternsFor, lensCost } from '../items/reach.js';
 import { weapons, arts } from '../player/armory.js';
 import { classOf } from '../player/origins.js';
-import { progress, statLine } from '../player/progress.js';
+import { statLine } from '../items/attributes.js';
+import { progress } from '../player/progress.js';
 import { specOf } from '../player/talents.js';
 import { atForge } from '../world/waypoints.js';
 import { itemArt } from './icons.js';
@@ -187,13 +199,13 @@ export function forgeView(btn) {
             ' · ' +
             prettyKey('x') +
             ' · ' +
-            arts[w.weapon][0] +
+            arts[w.weapon].name +
             ' · ' +
-            arts[w.weapon][1],
+            arts[w.weapon].text,
           'masterwork',
           w.weapon,
           lensCost,
-          ownedMasterwork(w) ? 'Owned' : p.story?.done?.secondmoon ? '' : 'Quest required',
+          masterworkLock(w, p),
         ),
       )
       .join('');
@@ -209,24 +221,24 @@ export function forgeView(btn) {
             'craft',
             i,
             cost,
-            i === 2 && !victories(p) ? 'Clear a dungeon or boss' : '',
+            craftLock(i, p),
             'Craft',
           ),
         )
         .join('');
   if (current === 'enchant')
     body =
-      '<p>Add 3 attack and 4 health to an equipped item. Each item may be enchanted three times.</p>' +
+      `<p>Each enchantment adds ${statLine(ENCHANT)} to an equipped item. An item takes up to ${MOST_ENCHANTS}.</p>` +
       Object.entries(gear)
         .filter(([, it]) => it)
         .map(([slot, it]) =>
           card(
             { ...it, equipSlot: slot },
-            'Enchantments · ' + (it.enchant || 0) + '/3',
+            'Enchantments · ' + (it.enchant || 0) + '/' + MOST_ENCHANTS,
             'enchant',
             slot,
             enchantCost(it),
-            it.enchant >= 3 ? 'Fully enchanted' : '',
+            enchantLock(it),
             'Enchant',
           ),
         )
@@ -235,7 +247,7 @@ export function forgeView(btn) {
     body =
       '<p>Salvage permanently removes an item from your bag. Legendary items, set pieces and special effects are protected.</p>' +
       (bag
-        .filter((it) => it.equipSlot && salvageGold(it) && !it.order && !it.set && !it.effect)
+        .filter(canSalvage)
         .map(
           (it) =>
             '<article class="forgeItem">' +

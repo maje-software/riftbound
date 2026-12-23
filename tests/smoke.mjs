@@ -2,18 +2,10 @@
 // Usage: npm run dev   (in another terminal)
 //        npm run smoke [-- <url>]          default url: http://localhost:5173/
 // Env:   CHROME_PATH  path to Chrome/Edge (defaults to the standard Windows Chrome install)
-//        SHOTS_DIR    if set, screenshots are written there
-import puppeteer, { startCampaign } from './browser.mjs'; // finds Chrome on any OS
-import fs from 'node:fs';
-import path from 'node:path';
-
-const url = process.argv[2] || 'http://localhost:5173/';
-const chrome = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const shotsDir = process.env.SHOTS_DIR;
-if (shotsDir) fs.mkdirSync(shotsDir, { recursive: true });
+//        SHOTS        1 or a folder: takes pictures (see browser.mjs)
+import puppeteer, { base as url, startCampaign, takePicture, wait } from './browser.mjs';
 
 const browser = await puppeteer.launch({
-  executablePath: chrome,
   headless: 'new',
   fullGround: true, // exercise the full terrain and title video as a returning player
   args: ['--autoplay-policy=no-user-gesture-required'],
@@ -35,10 +27,7 @@ page.on('response', (r) => {
   if (r.status() >= 400) problems.push(`HTTP ${r.status()}: ${r.url()}`);
 });
 
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const shot = async (name) => {
-  if (shotsDir) await page.screenshot({ path: path.join(shotsDir, name + '.png') });
-};
+const shot = (name) => takePicture(page, 'smoke-' + name);
 const text = (id) => page.$eval('#' + id, (el) => el.textContent);
 const display = (id) => page.$eval('#' + id, (el) => getComputedStyle(el).display);
 const check = (cond, msg) => {
@@ -96,17 +85,25 @@ await page.evaluateOnNewDocument(() => {
   globalThis.__fastGround = true;
 });
 
+// The first campaign has been saved by now, so the title stands in its world. A new one gets a page and a world of its own.
+async function startAgain() {
+  await startCampaign(page);
+  await page.waitForFunction(() => document.getElementById('overlay')?.style.display === 'none', { timeout: 60000 });
+}
 // 3. Shop: Vesper stands at spawn + (-125, 75). Walk there, open with E, close with Escape.
 await page.goto(url, { waitUntil: 'load' });
 await wait(400);
-await startCampaign(page);
+await startAgain();
 await wait(900);
 await page.mouse.click(640 - 115, 400 + 70, { button: 'right' });
 // Under load several seconds can pass while the engine has simulated just a few frames.
-await page.waitForFunction(() => {
-  const { player, merchant } = window.__riftboundDebug.peek();
-  return Math.hypot(player.x - merchant.x, player.y - merchant.y) < 76;
-}, { timeout: 9000 });
+await page.waitForFunction(
+  () => {
+    const { player, merchant } = window.__riftboundDebug.peek();
+    return Math.hypot(player.x - merchant.x, player.y - merchant.y) < 76;
+  },
+  { timeout: 9000 },
+);
 await page.keyboard.press('e');
 await page.waitForSelector('#merchantPanel', { visible: true, timeout: 5000 });
 check((await display('merchantPanel')) !== 'none', 'shop opens with E next to Vesper');
@@ -118,7 +115,7 @@ check((await display('merchantPanel')) === 'none', 'shop closes with Escape');
 // 4. Only deliberate interaction at the distant altar should start the encounter.
 await page.goto(url, { waitUntil: 'load' });
 await wait(400);
-await startCampaign(page);
+await startAgain();
 await wait(900);
 await page.evaluate(() => {
   const d = window.__riftboundDebug,
@@ -135,12 +132,12 @@ await page.keyboard.press(' ');
 await wait(2000);
 await page.waitForFunction(() => __riftboundDebug.peek().blood.state === 'fighting', { timeout: 22000 });
 await shot('4-blood-fight');
-check((await display('bloodbar')) !== 'none', 'Blood God health bar shows');
-check((await text('bloodphase')).includes('BLOOD COVENANT'), 'Blood God is in phase I');
+check((await display('bossCard')) !== 'none', 'Blood God health bar shows');
+check((await text('bossCard')).includes('BLOOD COVENANT'), 'Blood God is in phase I');
 
 await browser.close();
 if (problems.length) {
   console.error('SMOKE TEST FAILED\n- ' + problems.join('\n- '));
   process.exit(1);
 }
-console.log('Smoke test passed' + (shotsDir ? ` (screenshots in ${shotsDir})` : ''));
+console.log('Smoke test passed');

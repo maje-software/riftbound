@@ -59,8 +59,7 @@
   align-items: center;
   gap: var(--space);
 }
-#overlay.atForge #lobby [hidden],
-#overlay[data-creation='origin'] .saveWarning {
+#overlay.atForge #lobby [hidden] {
   display: none;
 }
 #originPicker .loomPath {
@@ -559,7 +558,7 @@
 #overlay.atForge #sub {
   margin-top: 8px;
 }
-body:has(#overlay.atForge:not(.paused):not([style*='none'])) #netBadge {
+body:not(.playing):has(#overlay.atForge:not(.paused)) #netBadge {
   left: 45% !important;
   transform: translateX(-50%) !important;
   right: auto !important;

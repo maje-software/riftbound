@@ -4,7 +4,7 @@ import { palaces } from '../world/palaces.js';
 import { ctx, cam, W, H, stillCanvas } from './canvas.js';
 import { brass, craft } from './palaceCraft.js';
 import { buildHall } from './palaceStone.js';
-import { paintFitting, motion, attendant } from './palaceLife.js';
+import { paintFitting, motion, attendant, riseOf } from './palaceLife.js';
 
 let cache;
 function image(w, h, x, y, paint, scale = 1) {
@@ -54,28 +54,10 @@ function expire() {
   setTimeout(expire, 8000);
 }
 // Fixed art bounds keep the depth queue small. The light cast by a flame is wider than its bowl.
-const overhead = {
-  column: 267,
-  spire: 309,
-  banner: 248,
-  throne: 258,
-  orange: 173,
-  shelf: 195,
-  armour: 113,
-  chest: 80,
-  lotus: 117,
-  settee: 74,
-  pew: 74,
-  fountain: 145,
-  chart: 110,
-  feast: 110,
-  mail: 110,
-};
 function fitting(o) {
-  const shared = ['banner', 'orange', 'lotus', 'feast'].includes(o.kind) ? o.variant : 0;
-  const key = o.kind + '_' + o.w + '_' + o.d + '_' + shared;
+  const key = [o.kind, o.w, o.d, o.variant].join('_');
   const w = o.w + 55,
-    top = o.d + (overhead[o.kind] || 165),
+    top = o.d + riseOf(o.kind),
     bottom = o.d + 41;
   const reach = o.kind === 'brazier' ? 134 : w;
   return {
@@ -113,6 +95,12 @@ function current(side) {
 }
 function blit(sprite, x, y) {
   ctx.drawImage(sprite.art, x - sprite.x, y - sprite.y, sprite.w, sprite.h);
+}
+// The picture of this name, w × h units with (0, 0) at (x, y) in it, painted once for as long as the palace is kept.
+function picture({ sprites }, key, w, h, x, y, paint) {
+  let sprite = sprites.get(key);
+  if (!sprite) sprites.set(key, (sprite = image(w, h, x, y, paint, 1.5)));
+  return sprite;
 }
 const present = (o, r) => o.x + r >= cam.x && o.x - r <= cam.x + W && o.y + r >= cam.y && o.y - r <= cam.y + H;
 export function palaceFloor(side) {
@@ -154,12 +142,8 @@ export function palaceFloor(side) {
   ctx.restore();
 }
 function furnishing({ o, key, w, top, bottom }, c, brush) {
-  const { p, sprites } = c;
-  let sprite = sprites.get(key);
-  if (!sprite) {
-    sprite = image(w * 2, top + bottom, w, top, (b) => paintFitting(b, p, o), 1.5);
-    sprites.set(key, sprite);
-  }
+  const { p } = c,
+    sprite = picture(c, key, w * 2, top + bottom, w, top, (b) => paintFitting(b, p, o));
   ctx.save();
   ctx.translate(o.x, o.y);
   // Cut away only a blocking foreground object. Keep its foot and shadow legible.
@@ -175,7 +159,8 @@ function furnishing({ o, key, w, top, bottom }, c, brush) {
 }
 export function palaceObjects(side, enqueue) {
   const c = current(side);
-  const brush = craft(ctx);
+  const brush = craft(ctx),
+    stamp = (key, w, h, x, y, paint) => blit(picture(c, key, w, h, x, y, paint), 0, 0);
   for (const item of c.furniture) {
     if (item.right < cam.x || item.left > cam.x + W || item.north > cam.y + H || item.south < cam.y) continue;
     enqueue(item.o.y + item.o.d * 0.51, () => furnishing(item, c, brush));
@@ -186,7 +171,7 @@ export function palaceObjects(side, enqueue) {
       ctx.save();
       ctx.translate(n.x, n.y);
       ctx.lineJoin = ctx.lineCap = 'round';
-      attendant(brush, c.p, n, state.time, player.x - n.x, player.y - n.y, Math.sign(c.plan.x - n.x) || 1);
+      attendant(brush, stamp, c.p, n, state.time, player.x - n.x, player.y - n.y, Math.sign(c.plan.x - n.x) || 1);
       ctx.restore();
     });
   }

@@ -4,7 +4,7 @@ The finished movie is stored in numbered files under `media/`. Starting Vite for
 
 ## Render
 
-Install the game dependencies in the repository root. Rendering also uses Python 3 with NumPy and SciPy, an FFmpeg build with libvpx, Opus, libx264 and ffprobe, and a Chromium browser. Set CHROME_PATH if browser discovery fails. Install Cormorant Garamond Bold for the original title. Use a Bash shell from this folder.
+Install the game dependencies in the repository root. Rendering also uses Python 3 with NumPy and SciPy, an FFmpeg build with libvpx, Opus, libx264 and ffprobe, and a Chromium browser. Set CHROME_PATH if browser discovery fails. Install Cormorant Garamond Bold for the original title: `capture.mjs` stops at the title without it. Use a Bash shell from this folder.
 
 ```sh
 node capture.mjs 5.2 18.5 22.9 30.4 37.6
@@ -20,6 +20,9 @@ The first command renders sample JPEGs. To redraw a section, pass its start and 
 
 - `rift.js` sets the timeline and stages the lake, freefall, portal, flight paths, tower collapse, counterattack and title.
 - `demon.js`, `wyrm.js` and `drake.js` draw the void horde, ethereal dragons and fire drakes. Their positions and attack cues come from the main timeline.
+- `kit.js` holds the drawing tools of `bridge.js`, `defy.js` and `demon.js`.
 - `bridge.js` breaks the span. `defy.js` draws the defender in both shots.
 - `foley.py` places the effects and renders the stereo track.
-- Keep the chapters and sound captions in `src/ui/riftFilm.js` aligned with the final cut. The web player and the offline build share these cues.
+- Keep the chapters and sound captions in `src/ui/riftFilm.js` aligned with the final cut. The web player and the offline build share these cues, and `encode.sh` sets its key frames from the chapters.
+
+The finished film dates from 20 December. Since then the sources have changed without a new render: the houses right of the breach are lit from the left, six rings travel along the dragon's breath, every section of the sound has its own random numbers, and `encode.sh` runs two passes with a ceiling of 8 Mbit/s. Look at these after the next render.

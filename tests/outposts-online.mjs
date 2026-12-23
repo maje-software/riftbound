@@ -1,46 +1,8 @@
 // Verify shared camp layout, authoritative guards and exclusive chest claims over the relay.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
-const i = process.argv.indexOf('--relay'),
-  relay = i < 0 ? '' : '&relay=' + encodeURIComponent(process.argv[i + 1]);
-const startBrowser = () =>
-  puppeteer.launch({
-    headless: true,
-    defaultViewport: { width: 1280, height: 800 },
-    args: [
-      '--disable-gpu',
-      '--disable-background-timer-throttling',
-      '--disable-renderer-backgrounding',
-      '--disable-backgrounding-occluded-windows',
-    ],
-  });
-const errors = [];
-const hostBrowser = await startBrowser(),
-  guestBrowser = await startBrowser();
-async function enter(b, mp) {
-  const p = await b.newPage();
-  p.on('pageerror', (e) => errors.push(e.message));
-  await p.goto(base + '?manual&mp=' + mp + '&seed=12345' + relay);
-  await p.waitForSelector('#roomInfo .code');
-  if (mp !== 'new') await p.click('[data-class=hemomancer]');
-  await startCampaign(p);
-  await p.evaluate(async () => {
-    const { netFrame } = await import('/src/net/replication.js');
-    const D = __riftboundDebug;
-    setInterval(() => {
-      if (window.pauseStep) return;
-      D.step(0.03);
-      netFrame(0.03);
-    }, 40);
-  });
-  await p.waitForFunction(() => document.querySelector('#overlay').style.display === 'none');
-  return p;
-}
+import { openPair } from './browser.mjs';
+const { host, guest, code, errors, enter, close } = await openPair({ classes: [null, 'hemomancer'], driven: 40 });
 try {
-  const host = await enter(hostBrowser, 'new');
-  const code = await host.$eval('#roomInfo .code', (e) => e.textContent);
-  const guest = await enter(guestBrowser, code);
   await host.waitForFunction(() =>
     __riftboundDebug.peek().slots.some((s) => s.remote && s.avatar.originLocked && s.avatar.classId === 'hemomancer'),
   );
@@ -172,7 +134,7 @@ try {
   await guest.waitForFunction((slot) => __riftboundDebug.peek().chests[slot].opened, { timeout: 9000 }, next.slot);
   await guest.close();
   await host.waitForFunction(() => __riftboundDebug.peek().slots.length === 1, { timeout: 15000 });
-  const back = await enter(guestBrowser, code);
+  const back = await enter(code, 'hemomancer');
   await back.waitForFunction(
     (ids) => {
       const p = __riftboundDebug.peek();
@@ -184,6 +146,5 @@ try {
   assert.deepEqual(errors, []);
   console.log('Guard locks, same-tick races in both orders, single payout, host save and rejoin passed.');
 } finally {
-  await guestBrowser.close();
-  await hostBrowser.close();
+  await close();
 }

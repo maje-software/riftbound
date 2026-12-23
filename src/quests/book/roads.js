@@ -37,13 +37,21 @@ export const ROADS = [
       'There are bundles of kindling under the tarps by the old woodcutter’s stumps, east of the camp. Bring me five.',
     ],
     steps: [
-      { type: 'gather', at: [far(1780) + 617, far(2010) - 62], spread: 260, count: 5, look: 'kindling', text: 'Bring five bundles of dry kindling' },
+      {
+        type: 'gather',
+        at: [far(1780) + 617, far(2010) - 62],
+        spread: 260,
+        count: 5,
+        look: 'kindling',
+        text: 'Bring five bundles of dry kindling',
+      },
     ],
     outro: ['That will last us the week. Thank you.', 'Here, this was my husband’s. It’s better used than hanging on a nail.'],
     reward: { xp: 12, coin: 6, relic: ['offhand', 'Hale’s Old Lantern', 'Common'], rep: ['wardens', 150] },
   },
   {
     id: 'ember3',
+    opens: true,
     title: 'The Road to Hearthmere',
     giver: 'hale',
     prologue: true,

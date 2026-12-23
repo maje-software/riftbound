@@ -1,7 +1,8 @@
 // Display-only inertia, anatomical posture and leg chains, sampled independently for each on-screen actor.
 import { supportHeight } from '../core/projection.js';
-import { SEAL_FALL, aerie, dens, onBellFloor } from '../world/aerie.js';
-import { JUMP_TIME, flipTime } from '../world/air.js';
+import { LANDING, SEAL_FALL, aerie, dens, onBellFloor } from '../world/bellCaves.js';
+import { JUMP_TIME, LAND_TIME, flipTime } from '../world/air.js';
+import { GAIT, STRIDE } from '../core/constants.js';
 const memory = new WeakMap();
 const sat = (x) => Math.max(0, Math.min(1, x));
 const clip = (x, r) => Math.max(-r, Math.min(r, x));
@@ -78,22 +79,26 @@ export function movement(a, t, face, aiming, portrait) {
   return m;
 }
 
+// From -1 to 1. Every race breathes at its own pace, and hands, head and chest together.
+export function breathing(a, t) {
+  const tempo = (profiles[a.raceId] || profiles.human)[3];
+  return Math.sin(t * tempo * (a.bodyId === 'female' ? 1.07 : 1));
+}
 export function balance(a, t, r, m, dead, portrait) {
-  const [bounce, pitch, stance, tempo, weight] = profiles[a.raceId] || profiles.human;
+  const [bounce, pitch, stance, , weight] = profiles[a.raceId] || profiles.human;
   const fem = a.bodyId === 'female';
   const light = fem ? 0.93 : 1;
-  const breathe = Math.sin(t * tempo * (fem ? 1.07 : 1));
   const flight = smooth((a.alt || 0) / 0.62);
-  const descent = aerie.mode === 'fall' && !portrait && onBellFloor(dens[2], a)
-    ? smooth((SEAL_FALL - aerie.clock) / 0.31) * smooth((aerie.clock - 0.46) / 0.41)
-    : 0;
+  const descent =
+    aerie.mode === 'fall' && !portrait && onBellFloor(dens[2], a)
+      ? smooth((SEAL_FALL - aerie.clock) / 0.31) * smooth((aerie.clock - LANDING) / 0.41)
+      : 0;
   const falling = Math.max(descent, smooth((a.fallT || 0) / 0.17));
   const speed = r.run;
   const cycle = r.phase;
   const shift = Math.sin(cycle - 0.35) * speed;
   const look = portrait || dead ? 0 : Math.sin(t * 1.32 + 0.9) * Math.sin(t * 0.74) ** 6 * r.rest;
   // Movement of the hips leads the turn, shoulder and cloak by several frames.
-  r.breath = breathe;
   r.flight = flight;
   r.glide = m.glide;
   r.northbound = m.northbound;
@@ -139,7 +144,7 @@ export function balance(a, t, r, m, dead, portrait) {
   const q = portrait || dead ? 0 : sat((a.jumpT || 0) / JUMP_TIME);
   r.spring = q ? Math.sin(Math.PI * q) : 0;
   r.tuck = a.flipAt && q ? Math.sin(Math.PI * sat((a.jumpT - a.flipAt) / (flipTime(a) - a.flipAt))) : 0;
-  const impact = dead || portrait ? 0 : Math.sin(Math.PI * sat((a.landT || 0) / 0.19));
+  const impact = dead || portrait ? 0 : Math.sin(Math.PI * sat((a.landT || 0) / LAND_TIME));
   if (r.spring || impact) {
     const open = r.spring * (1 - r.tuck);
     r.run *= 1 - smooth(q / 0.18);
@@ -172,7 +177,7 @@ export function balance(a, t, r, m, dead, portrait) {
   return r;
 }
 // Contact distance is tied to the simulation's walk cycle, also used for the footfall audio.
-const contact = Math.PI / (2 * 0.14 * 0.52);
+const contact = Math.PI / (2 * STRIDE * GAIT);
 export function legChain(v, s) {
   const { a, rig: r, fem, turn } = v;
   const run = r.run,

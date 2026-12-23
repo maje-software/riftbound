@@ -1,99 +1,172 @@
-// Provincial rolls. Each local has a place in the day's work and a reason to know this road.
+// Provincial rolls: name, trade, voice (audio/voices.js) and line. Each local has a place in the day's work and a reason to know
+// this road.
 const rolls = {
   barley: [
     [
       'Kitt',
       'Miller',
+      'man-high',
       'Leave the sacks by the steps. The wind’s due to turn and I want to get the last of this flour to Hearthmere by dark.',
     ],
-    ['Meg', 'Baker', 'The inn will let you sleep upstairs. Wake me if you smell anything burning. I’ve got a new oven.'],
+    ['Meg', 'Baker', 'woman', 'The inn will let you sleep upstairs. Wake me if you smell anything burning. I’ve got a new oven.'],
   ],
   reed: [
-    ['Aven', 'Ferryman', 'There were boats tied to those steps when I was small. The water’s gone back half a mile since then.'],
-    ['Fen', 'Ink seller', 'I boil the reeds for ink. All those orders you see nailed up in Highcrown came out of my pot.'],
-    ['Col', 'Post rider', 'In a hurry? Ask at the post house. They keep a change of horses there.'],
+    [
+      'Aven',
+      'Ferryman',
+      'man-low',
+      'There were boats tied to those steps when I was small. The water’s gone back half a mile since then.',
+    ],
+    [
+      'Fen',
+      'Ink seller',
+      'woman-low',
+      'I boil the reeds for ink. All those orders you see nailed up in Highcrown came out of my pot.',
+    ],
+    ['Col', 'Post rider', 'man', 'In a hurry? Ask at the post house. They keep a change of horses there.'],
   ],
   alder: [
-    ['Tess', 'Herbalist', 'In a wet year the alder bark peels off in one piece. We dry it under the eaves for fever tea.'],
+    [
+      'Tess',
+      'Herbalist',
+      'woman-high',
+      'In a wet year the alder bark peels off in one piece. We dry it under the eaves for fever tea.',
+    ],
     [
       'Brid',
       'Carpenter',
+      'woman-low',
       'My boy’s out mending the roof again. He’s been up there for an hour with the wrong end of the hammer.',
     ],
   ],
   wick: [
-    ['Hobb', 'Lamp keeper', 'We fit a shutter on every lamp. I can signal the next watch from here without a rider getting wet.'],
+    [
+      'Hobb',
+      'Lamp keeper',
+      'man-old',
+      'We fit a shutter on every lamp. I can signal the next watch from here without a rider getting wet.',
+    ],
   ],
   toll: [
     [
       'Ness',
       'Quartermaster',
+      'man-low',
       'The toll’s been lifted. The palace wants the wagons through before the light goes. Leave a name if you’ve lost anyone.',
     ],
   ],
   orchard: [
-    ['Len', 'Cooper', 'The first barrels of cider go to the kitchens in Highcrown. What’s left we sell by the mug at the inn.'],
+    [
+      'Len',
+      'Cooper',
+      'man',
+      'The first barrels of cider go to the kitchens in Highcrown. What’s left we sell by the mug at the inn.',
+    ],
     [
       'Ina',
       'Orchard keeper',
+      'woman',
       'My sister sent me a cutting from the plains. I grafted it onto an old pear tree and now we’ve got two kinds of pear.',
     ],
   ],
-  ash: [['Venn', 'Armourer', 'I sew wet felt inside those helmets. Ask anyone who’s stood an afternoon watch near the lava.']],
+  ash: [
+    [
+      'Venn',
+      'Armourer',
+      'man-low',
+      'I sew wet felt inside those helmets. Ask anyone who’s stood an afternoon watch near the lava.',
+    ],
+  ],
   copper: [
-    ['Pella', 'Bellfounder', 'Each district of Highcrown has its own bell. If you hear them all at once, get inside the walls.'],
-    ['Odo', 'Carter', 'Mind the marks on the road. A loaded copper wagon takes the whole width on the turn.'],
-    ['Merel', 'Clerk', 'I had a letter for a man who died last winter. His old dog still comes to meet the post.'],
+    [
+      'Pella',
+      'Bellfounder',
+      'woman-low',
+      'Each district of Highcrown has its own bell. If you hear them all at once, get inside the walls.',
+    ],
+    ['Odo', 'Carter', 'man', 'Mind the marks on the road. A loaded copper wagon takes the whole width on the turn.'],
+    ['Merel', 'Clerk', 'woman', 'I had a letter for a man who died last winter. His old dog still comes to meet the post.'],
   ],
   sleet: [
-    ['Irsa', 'Trail warden', 'See that blue sign on the way in? We raised it twice last winter to get it clear of the snow.'],
+    [
+      'Irsa',
+      'Trail warden',
+      'man-high',
+      'See that blue sign on the way in? We raised it twice last winter to get it clear of the snow.',
+    ],
   ],
   rime: [
     [
       'Ruan',
       'Lens grinder',
+      'man-old',
       'Those lenses start out as grey lumps of river sand. I do the last polish myself, with the soft side of a glove.',
     ],
-    ['Alla', 'Astronomer', 'We used to set our clocks by the tower at Lumenfall. Now they send a rider to set theirs by ours.'],
-    ['Finnet', 'Post rider', 'My mare knows every turn of the western road. She’ll take you straight to the oat bin.'],
+    [
+      'Alla',
+      'Astronomer',
+      'woman-old',
+      'We used to set our clocks by the tower at Lumenfall. Now they send a rider to set theirs by ours.',
+    ],
+    [
+      'Finnet',
+      'Post rider',
+      'man-high',
+      'My mare knows every turn of the western road. She’ll take you straight to the oat bin.',
+    ],
   ],
   silk: [
-    ['Tali', 'Weaver', 'Wait for the moths to come out before you boil the silk. My mother never had to tell me twice.'],
-    ['Oriel', 'Dyer', 'The blue comes from a fungus that grows under the roots. It stains my hands for weeks.'],
+    ['Tali', 'Weaver', 'woman', 'Wait for the moths to come out before you boil the silk. My mother never had to tell me twice.'],
+    ['Oriel', 'Dyer', 'man-high', 'The blue comes from a fungus that grows under the roots. It stains my hands for weeks.'],
   ],
   moss: [
     [
       'Anet',
       'Apothecary',
+      'man-old',
       'We take the caps off at night. By morning they’re too dry to give much light. You can see the fresh ones in the inn windows.',
     ],
-    ['Issa', 'Gatherer', 'Leave a few roots in the soil when you pull those up. We’ll need another crop in spring.'],
+    ['Issa', 'Gatherer', 'man', 'Leave a few roots in the soil when you pull those up. We’ll need another crop in spring.'],
   ],
   opal: [
     [
       'Basil',
       'Glassblower',
+      'man-old',
       'My grandfather blew the little glass panes in the post house. Look close and you’ll see his thumbprint in one.',
     ],
     [
       'Mari',
       'Letter writer',
+      'woman-old',
       'I write for the people who can’t. The letters to the dead take longest. Nobody knows how to start.',
     ],
-    ['Tev', 'Lamp fitter', 'The brass goes green here in a fortnight. I tried polishing it once and half the town complained.'],
+    [
+      'Tev',
+      'Lamp fitter',
+      'man-high',
+      'The brass goes green here in a fortnight. I tried polishing it once and half the town complained.',
+    ],
   ],
   needle: [
     [
       'Perrin',
       'Surveyor',
+      'man',
       'The stone splits lengthwise if you strike it right. We set the tall pieces upright so riders can see the pass.',
     ],
   ],
   shard: [
-    ['Brin', 'Mason', 'I put a bead of blue glass in the lintel of every house I build. My girl can point out all of them.'],
+    [
+      'Brin',
+      'Mason',
+      'man-low',
+      'I put a bead of blue glass in the lintel of every house I build. My girl can point out all of them.',
+    ],
     [
       'Dell',
       'Innkeeper',
+      'woman-low',
       'I keep a bed free for folk coming back from the March. You’d be surprised how few can sleep the first night.',
     ],
   ],
@@ -101,6 +174,7 @@ const rolls = {
     [
       'Nim',
       'Field surgeon',
+      'woman',
       'If you hear marching beyond the sentries, keep to the road. Some of the dead still step aside for a litter.',
     ],
   ],
@@ -141,13 +215,14 @@ export function provincialLife(p, plots, patrols) {
   const identity = { provinceId: p.id, side: p.side };
   const point = ([x, y]) => ({ x: p.x + x, y: p.y + y });
   const index = Math.abs(p.x - p.y + rolls[p.id][0][0].charCodeAt(0));
-  const citizens = rolls[p.id].map(([name, title, line], i) => ({
+  const citizens = rolls[p.id].map(([name, title, voice, line], i) => ({
     ...identity,
     ...point(plots[i]),
     id: p.id + '-local-' + i,
     role: 'citizen',
     name,
     title,
+    voice,
     line,
     look: clothes[(index + i * 3) % clothes.length],
   }));

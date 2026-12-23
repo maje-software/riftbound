@@ -1,8 +1,7 @@
 // Exercise live party abilities on both levels of one span, across a solid wall and along an open slope.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 
-const base = process.argv.find((arg) => arg.startsWith('http')) || 'http://localhost:5173/';
 const browser = await puppeteer.launch({ headless: true });
 try {
   const page = await browser.newPage();

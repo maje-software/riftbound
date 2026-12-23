@@ -1,8 +1,8 @@
-// The big scenery of the harsh regions, baked into sprites by encounters/frontier.draw.js: basalt columns with magma seams
+// The big scenery of the harsh regions, baked into sprites by render/wildDecor.js: basalt columns with magma seams
 // (Cinder Sea), frost-rimed thorn brambles (Crimson-Frost Abyss) and broken colonnades (Shattered Meridian). These replaced
 // most of the old crystal spikes; one variant in four of the Abyss is still crystal.
 
-function poly(g, fill, pts, edge, width = 1.5) {
+export function poly(g, fill, pts, edge, width = 1.5) {
   g.beginPath();
   for (const [x, y] of pts) g.lineTo(x, y);
   g.closePath();
@@ -14,7 +14,7 @@ function poly(g, fill, pts, edge, width = 1.5) {
     g.stroke();
   }
 }
-function halo(g, x, y, r, color) {
+export function halo(g, x, y, r, color) {
   const grd = g.createRadialGradient(x, y, 1, x, y, r);
   grd.addColorStop(0, color + 'aa');
   grd.addColorStop(1, color + '00');
@@ -101,6 +101,18 @@ export function paintBasalt(g, v, rand) {
   }
 }
 
+// A cane that arches out of the ground at (root, 0) to one side, h high, and hangs down to tipY: the four points of its curve,
+// and the place at a share u of it.
+export const cane = (root, side, h, reach, tipY) => [
+  [root, 0],
+  [root - side * 10, -h * 0.8],
+  [root + reach * 0.6, -h],
+  [root + reach, tipY],
+];
+export function along([a, b, c, d], u) {
+  const v = 1 - u;
+  return [0, 1].map((k) => v ** 3 * a[k] + 3 * v * v * u * b[k] + 3 * v * u * u * c[k] + u ** 3 * d[k]);
+}
 // Crimson-Frost Abyss: black thorn canes arching out of the ground, red leaves and frost on their backs.
 export function paintThorns(g, v, rand) {
   const canes = 6 + v;
@@ -110,25 +122,20 @@ export function paintThorns(g, v, rand) {
       h = 60 + rand() * 110,
       reach = side * (30 + rand() * 60),
       tipX = root + reach,
-      tipY = -h * (0.35 + rand() * 0.3);
+      tipY = -h * (0.35 + rand() * 0.3),
+      curve = cane(root, side, h, reach, tipY);
     g.strokeStyle = '#140a10';
     g.lineWidth = 7 - j * 0.35;
     g.beginPath();
-    g.moveTo(root, 0);
-    g.bezierCurveTo(root - side * 10, -h * 0.8, root + reach * 0.6, -h, tipX, tipY);
+    g.moveTo(...curve[0]);
+    g.bezierCurveTo(...curve[1], ...curve[2], ...curve[3]);
     g.stroke();
     g.strokeStyle = '#4a1a2a';
     g.lineWidth = 2.6 - j * 0.12;
     g.stroke();
     // Thorns and leaves along the cane, with rime on the upper side.
     for (let k = 1; k < 8; k++) {
-      const u = k / 8,
-        mx =
-          (1 - u) ** 3 * root +
-          3 * (1 - u) ** 2 * u * (root - side * 10) +
-          3 * (1 - u) * u * u * (root + reach * 0.6) +
-          u ** 3 * tipX,
-        my = 3 * (1 - u) ** 2 * u * (-h * 0.8) + 3 * (1 - u) * u * u * -h + u ** 3 * tipY;
+      const [mx, my] = along(curve, k / 8);
       poly(g, '#0e070b', [
         [mx - 2, my],
         [mx + side * 3, my - 9],

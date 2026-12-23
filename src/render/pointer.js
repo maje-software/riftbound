@@ -17,7 +17,7 @@ export function leavePointer() {
 }
 export function locatePointer() {
   // Never write this sample into a player's input. A remote cast may still be using that slot.
-  drawnAim.known = pointer.inside && state.started && !state.dead && !state.won && !state.talentsPaused && !state.shopOpen;
+  drawnAim.known = pointer.inside && state.started && !state.dead && !state.talentsPaused && !state.shopOpen;
   if (!drawnAim.known) {
     if (canvas.style.cursor) canvas.style.cursor = '';
     return;

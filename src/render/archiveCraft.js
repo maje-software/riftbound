@@ -1,5 +1,6 @@
 // Carved basalt, funerary brass and vellum shared by the fittings of the Hollow Archive.
 import { sides } from './palaceCraft.js';
+import { seeded } from '../core/math.js';
 
 export const dark = '#0b1124',
   edge = '#314361',
@@ -8,9 +9,9 @@ export const dark = '#0b1124',
   brass = '#ac7945',
   gold = '#e8b76a',
   white = '#fff0b8',
-  shadow = '#412840',
   lilac = '#aa88e8',
   ice = '#9ff8e9';
+const shadow = '#412840';
 const metal = [shadow, brass, white, gold, '#80533f', shadow, brass];
 const basalt = [dark, edge, stone, '#273353', '#18203e', '#242945', '#101328'];
 const { sin, cos } = Math;
@@ -23,10 +24,6 @@ export function place(b, x, y, s, angle, paint) {
   paint(b);
   b.g.restore();
 }
-export function dice(seed) {
-  return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-}
-
 function ledge(b, w, y, h, fine = false) {
   b.rect(dark, -w - 1, y - 1, 2 * w + 2, h + 4);
   b.bar(-w, y, w * 2, h, ...(fine ? metal : basalt));
@@ -105,7 +102,7 @@ function shelf(b, y, seed, r) {
 }
 
 export function stacks(b, seed) {
-  const r = dice(seed * 7169 + 18823);
+  const r = seeded(seed * 7169 + 18823);
   const { shape, shade, mirror, line, facet, rect, bar } = b;
   rect(dark, -106, -378, 212, 378);
   ledge(b, 104, -19, 16);
@@ -142,7 +139,7 @@ export function stacks(b, seed) {
 }
 
 // A relief of folded wings over the brass counterweight, with a locked water clock between them.
-export function funeraryWing(b) {
+function funeraryWing(b) {
   const { shape, line, shade, facet } = b;
   shape(
     shade(0, -220, 0, 340, high, edge, shadow, dark),
@@ -243,7 +240,7 @@ export function chain(b, x1, y1, x2, y2, drop, sz) {
 }
 
 export function candles(b, n) {
-  const r = dice(212 + 45 * n);
+  const r = seeded(212 + 45 * n);
   for (let i = 0; i < n; i++) {
     const x = (i - n * 0.5) * 10,
       y = (r() - 0.5) * 10,

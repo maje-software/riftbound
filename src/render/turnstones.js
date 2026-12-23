@@ -2,7 +2,7 @@
 import { ctx as g, cam, W, H } from './canvas.js';
 import { state } from '../core/state.js';
 import { at, circle, sat, tau, trace } from './battlePaint.js';
-import { frontSettings } from '../ui/frontierPanel.js';
+import { frontSettings } from '../save/settings.js';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const colours = {

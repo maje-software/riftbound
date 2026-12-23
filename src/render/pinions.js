@@ -1,15 +1,15 @@
 // Five articulated wing rewards. Origin is the moving shoulder girdle, all outlines are shared static paths.
-const shapes = new Map();
+import { outline } from './outlines.js';
+
 const ink = '#140f29';
-function part(g, path, fill, outline = ink, width = 1.6) {
-  let p = shapes.get(path);
-  if (!p) shapes.set(path, (p = new Path2D(path)));
+function part(g, d, fill, edge = ink, width = 1.6) {
+  const p = outline(d);
   if (fill) {
     g.fillStyle = fill;
     g.fill(p);
   }
-  if (outline) {
-    g.strokeStyle = outline;
+  if (edge) {
+    g.strokeStyle = edge;
     g.lineWidth = width;
     g.stroke(p);
   }

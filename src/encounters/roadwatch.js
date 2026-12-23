@@ -3,9 +3,10 @@ import { isNight } from '../world/day.js';
 import { closeEnough, canReach } from '../combat/altitude.js';
 import { clearShapes } from '../combat/shapes.js';
 import { pocketAt } from '../core/constants.js';
-import { burst, gameSfx, toast } from '../core/events.js';
-import { alivePlayers, forEachParticipant } from '../core/party.js';
-import { asPlayer, player, slots, state } from '../core/state.js';
+import { announce, burst, fightSfx, toast } from '../core/events.js';
+import { eidOf } from '../core/ids.js';
+import { alivePlayers, around, forEachParticipant } from '../core/party.js';
+import { player, slots, state } from '../core/state.js';
 import { makeElite, updateElite } from '../enemies/elites.js';
 import { ROSTER } from '../enemies/roster.js';
 import { dropPattern } from '../items/gear.js';
@@ -19,7 +20,7 @@ import { enemies, traders } from '../world/map.js';
 import { chests } from '../world/chests.js';
 import { people } from '../quests/people.js';
 import { waypoints } from '../world/waypoints.js';
-import { encounterActive } from './rules.js';
+import { encounterActive, fightBusyToast } from './rules.js';
 
 export const road = {
   turn: 0,
@@ -82,9 +83,6 @@ function spot(root, angle, radius, r) {
     if (clear) return at;
   }
 }
-function announce(text) {
-  for (const s of slots) if (distance(s.avatar, road) < 2400) asPlayer(s, () => toast(text));
-}
 function visit() {
   road.next = state.time + 8;
   const party = alivePlayers().filter((s) => s.avatar.originLocked && surface(s.avatar) && !s.avatar.flying);
@@ -138,7 +136,7 @@ function visit() {
   announce((hunt ? moon ? 'NIGHTGLASS HUNTS' : 'THE TOLLKEEPER RIDES' : 'RING THE BELL TO DEFEND') + ' · ' + road.place.toUpperCase());
 }
 function spawn(type, p, extra = {}) {
-  const mob = makeElite(type, p.x, p.y, { roadwatch: true, wild: false, name: ROSTER[type].name, ...extra });
+  const mob = makeElite(type, p.x, p.y, { roadwatch: true, survivesWipe: false, name: ROSTER[type].name, ...extra });
   setSupport(mob);
   enemies.push(mob);
   road.left++;
@@ -160,7 +158,7 @@ function nextWave() {
     return;
   }
   announce('DEFEND ' + road.place.toUpperCase() + ' · WAVE ' + road.wave + '/3');
-  gameSfx('iceSpike');
+  fightSfx('iceSpike');
   burst(road.x, road.y, '#ffc56f', 20);
 }
 function reward(e) {
@@ -184,7 +182,7 @@ function reward(e) {
   toast('ROAD SECURED · +' + gold + ' GOLD' + (first ? ' · BELLKEEPER’S KNOT DROPPED' : ''));
 }
 function clear(e) {
-  if (e.eid) clearShapes((s) => s.owner === e.eid);
+  clearShapes((s) => s.owner === eidOf(e));
 }
 function kill(e) {
   clear(e);
@@ -197,7 +195,7 @@ function kill(e) {
   }
   road.phase = 'won';
   road.deadline = state.time + 50;
-  gameSfx('victory');
+  fightSfx('victory');
   forEachParticipant(e, () => reward(e));
 }
 function reset() {
@@ -247,7 +245,7 @@ function hint() {
 function start() {
   if (!hint()) return;
   if (road.vendor && closeEnough(player, cart(), 98)) return openShop(road.vendor);
-  if (encounterActive()) return toast('FINISH YOUR ENCOUNTER FIRST');
+  if (encounterActive()) return fightBusyToast();
   road.phase = 'live';
   road.deadline = state.time + 150;
   nextWave();
@@ -263,6 +261,7 @@ export const roadFight = {
   id: 'roadwatch',
   state: road,
   busy: () => false,
+  joins: around(() => present() && road, 2400),
   reset,
   update,
   hint,

@@ -1,8 +1,9 @@
 // Independent local camera target for click scouting.
 import { OVERWORLD_WIDTH, world, pocketAt } from './constants.js';
+import { clamp } from './math.js';
 import { player } from './state.js';
 import { layerOf } from '../world/layers.js';
-import { west } from '../world/tide.js';
+import { westChart } from '../world/tide.js';
 export const survey = { debug: false, focus: null };
 // Keep absolute coordinates until a marker has been assigned to a chart.
 // Skyreach, the Underroads and the mainland overlap after projection.
@@ -10,11 +11,11 @@ export const chartAt = (x, y) => pocketAt(x, y) || layerOf(y);
 export const chartKey = () => chartAt(player.x, player.y);
 export function look(at, bounds) {
   const z = chartKey(),
-    off = z === 'tide' ? west : 0;
-  const stop = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+    { left, right, top, bottom } =
+      bounds || (z === 'tide' ? westChart : { left: 0, right: OVERWORLD_WIDTH, top: 0, bottom: world.h });
   survey.focus = {
-    x: stop(at.x, bounds?.left ?? off, bounds?.right ?? off + (off ? 19100 : OVERWORLD_WIDTH)),
-    y: stop(at.y, bounds?.top ?? (off ? 6200 : 0), bounds?.bottom ?? (off ? 19200 : world.h)),
+    x: clamp(at.x, left, right),
+    y: clamp(at.y, top, bottom),
     z,
     tp: player.tp,
   };

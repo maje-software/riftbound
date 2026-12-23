@@ -1,14 +1,31 @@
-// Loot attunes to the finder. Previews and combat use the same conversions.
-const schools = {
-  warrior: 'strength',
-  shadowstalker: 'agility',
-  ranger: 'agility',
-  mage: 'intellect',
-  necromancer: 'intellect',
-  hemomancer: 'spirit',
+// What the attributes of gear are called and do. Loot attunes to the finder; previews and combat use the same conversions.
+import { CLASS_DEFS } from '../player/classes.js';
+
+// The names that every menu, item and shop uses, in the order in which they are listed.
+export const STATS = {
+  vitality: 'Health',
+  attack: 'Attack',
+  defense: 'Armour',
+  strength: 'Strength',
+  agility: 'Agility',
+  intellect: 'Intellect',
+  spirit: 'Spirit',
+  crit: 'Critical chance',
+  haste: 'Haste',
+  leech: 'Lifesteal',
+  damage: 'Damage',
+  healing: 'Healing power',
+  reduction: 'Damage reduction',
 };
+const percent = new Set(['crit', 'haste', 'leech', 'damage', 'healing', 'reduction']);
+export const statUnit = (key) => (percent.has(key) ? '%' : '');
+// '+5 Health · +2% Critical chance'
+export function statLine(stats, empty = 'No stat bonuses') {
+  const lines = Object.entries(stats || {}).filter(([, v]) => v);
+  return lines.map(([k, v]) => `+${v}${statUnit(k)} ${STATS[k] || k}`).join(' · ') || empty;
+}
 export function affinity(it, id) {
-  const k = schools[id];
+  const k = CLASS_DEFS[id]?.primary;
   if (!k) return;
   const n = { Common: 1, Rare: 3, Epic: 5, Legendary: 7 }[it.rarity] || 1;
   it.primary = k;
@@ -18,7 +35,7 @@ export function affinity(it, id) {
   if (id === 'hemomancer' && it.equipSlot === 'offhand') it.stats.intellect = n;
 }
 export function attributes(t, id) {
-  const k = schools[id] || 'strength',
+  const k = CLASS_DEFS[id]?.primary || 'strength',
     n = t[k] || 0;
   t[k] = n;
   t.damage = (t.damage || 0) + n + (id === 'hemomancer' ? t.intellect || 0 : 0);

@@ -1,4 +1,4 @@
-// Off-thread terrain refinement. The player can already play on a preview of the same seeded map.
+// A band of the ground, or the blood world, painted off the main thread (render/ground.js).
 import { paintTerrain, paintCorruption } from './terrain.js';
 self.onmessage = ({ data }) => {
   if (data.blood) paintCorruption(data);

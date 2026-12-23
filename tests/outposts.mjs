@@ -1,7 +1,6 @@
 // Seeded camp distribution, live AoE and group aggro, shared caches, distant sleep and respawns.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1344, height: 800 } });
 try {
   const page = await browser.newPage(),
@@ -39,10 +38,7 @@ try {
       for (let i = 0; i < s.count; i++) {
         const a = s.theta + (2 * Math.PI * i) / s.count,
           r = i % 2 ? 73 : 52;
-        check(
-          !collides(s.x + Math.round(r * Math.cos(a)), s.y + Math.round(r * Math.sin(a)), 21),
-          'guard in solid ' + s.id,
-        );
+        check(!collides(s.x + Math.round(r * Math.cos(a)), s.y + Math.round(r * Math.sin(a)), 21), 'guard in solid ' + s.id);
       }
     }
     const fort = forts.find((s) => s.chest && s.tier === 0);

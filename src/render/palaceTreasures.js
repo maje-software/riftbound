@@ -64,7 +64,7 @@ function shrub(b, p, o) {
 }
 function waters(b, p, o) {
   if (o.kind === 'rill') b.g.scale(o.variant, 1);
-  const { g, oval, bar, band, shade, rect, shape, poly, facet } = b;
+  const { oval, bar, band, shade, rect, shape, poly, facet } = b;
   const w = o.w,
     d = o.d;
   const water = shade(0, -d, 0, 2 * d, p.ink, '#155687', '#118493', '#265fa0', p.dark);
@@ -258,9 +258,8 @@ function instrument(b, p) {
   oval(p.glint, 47, -126, 7, 8, p.crack);
 }
 
-function banquet(b, p, y, variant) {
-  const { g, shade, oval, line } = b;
-  g.translate(0, y);
+function banquet(b, p, variant) {
+  const { shade, oval, line } = b;
   for (const x of [-173, -132, -91, -50, 47, 88, 129, 170]) {
     for (const s of sides) {
       const v = 24 * s;
@@ -320,7 +319,7 @@ function desk(b, p, o) {
     band(-w - 6, -d, w * 2 + 12, d * 2 + 16, p.ecru, p.white, p.ecru, p.rock, p.trim);
     rect(p.cloth, -w - 6, -13, w * 2 + 12, 26);
     braid(b, p, -w, 4, w * 2, 12);
-    banquet(b, p, 0, o.variant);
+    banquet(b, p, o.variant);
   } else if (o.kind === 'chart') {
     rect(p.ecru, -w + 14, 9 - d, w * 2 - 28, d * 2 - 18);
     rect('#79a6ab', -w + 23, 14 - d, w * 2 - 46, d * 2 - 28);
@@ -395,6 +394,21 @@ function astrolabe(b, p) {
   oval(shade(-24, -155, 54, 76, '#d6e6fa', '#e3c48c', '#a97148', '#513550'), 0, -103, 33, 34, p.ink, 2);
   oval('#fffccc', -9, -118, 7, 5);
 }
+// How far each reaches above its foot (see RISE in palaceLife.js); the others stay below 165.
+const RISE = {
+  orange: 173,
+  lotus: 117,
+  shelf: 195,
+  armour: 113,
+  chest: 80,
+  settee: 74,
+  pew: 74,
+  fountain: 145,
+  chart: 110,
+  feast: 110,
+  mail: 110,
+};
+export const treasureRise = (kind) => RISE[kind] ?? 165;
 export function treasure(b, p, o) {
   switch (o.kind) {
     case 'orange':

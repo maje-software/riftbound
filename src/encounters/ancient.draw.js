@@ -1,16 +1,27 @@
 // The Ancient One: drawing of the Matriarch's death scene, the spirit bear and its attacks.
 import { spectral } from '../render/regalia.js';
-import { RIME_HALF, rimeRadius, CHAIN, HOWL, PHANTOM, SCENE, SHARD_R, SHARD_SPEED, ancient, runAlong } from './ancient.js';
+import {
+  RIME_HALF,
+  rimeRadius,
+  CHAIN,
+  FREEZE,
+  HOWL,
+  PHANTOM,
+  SCENE,
+  SHARD_R,
+  SHARD_SPEED,
+  ancient,
+  runAlong,
+} from './ancient.js';
 import { MATRIARCH_DEN } from '../core/constants.js';
 import { clamp, hash2 } from '../core/math.js';
 import { slotById, state } from '../core/state.js';
-import { LOOKS, drawBear } from './matriarch.draw.js';
-import { H, W, cam, ctx } from '../render/canvas.js';
-import { light } from '../render/gradients.js';
-import { oval } from '../render/horses.js';
+import { LOOKS, drawBear, oval } from './matriarch.draw.js';
+import { ctx, inView } from '../render/canvas.js';
+import { dashedRing, dashes } from '../render/dashes.js';
+import { light, linear } from '../render/gradients.js';
 
 const den = MATRIARCH_DEN;
-const inSight = (x, y, pad) => x > cam.x - pad && x < cam.x + W + pad && y > cam.y - pad && y < cam.y + H + pad;
 function halo(x, y, r, color, alpha) {
   ctx.save();
   ctx.globalAlpha = clamp(alpha, 0, 1);
@@ -21,7 +32,7 @@ function halo(x, y, r, color, alpha) {
 // ---- The scene -------------------------------------------------------------------------------------------
 export function drawAncientGround() {
   const { state: now, body, t } = ancient;
-  if (now === 'quiet' || !body || !inSight(den.x, den.y, den.r + 300)) return;
+  if (now === 'quiet' || !body || !inView(den.x, den.y, den.r + 300)) return;
   const scene = now === 'farewell',
     age = scene ? t : SCENE.end,
     fall = clamp((age - SCENE.roar) / 0.6, 0, 1),
@@ -203,19 +214,18 @@ function drawWarnings() {
       ctx.strokeStyle = '#2f6fd0';
       ctx.fillStyle = '#2f6fd033';
       ctx.lineWidth = 3;
-      ctx.setLineDash([14, 8]);
-      ctx.lineDashOffset = -state.time * 50;
+      const r = CHAIN.catches * (1.15 - k * 0.15);
       ctx.beginPath();
-      ctx.arc(0, 0, CHAIN.catches * (1.15 - k * 0.15), 0, 6.283);
+      ctx.arc(0, 0, r, 0, 6.283);
       ctx.fill();
-      ctx.stroke();
+      ctx.stroke(dashedRing(0, 0, r, r, [14, 8], -state.time * 50));
     }
     ctx.restore();
   }
 }
 function drawFrozenGround(h, k, t) {
   ctx.beginPath();
-  ctx.arc(den.x, den.y, den.r + 40, 0, 6.283);
+  ctx.arc(den.x, den.y, FREEZE.reach, 0, 6.283);
   // Each safe place is a circle of its own, which fill('evenodd') leaves open. (Drawn backwards from 0 to 6.283 it was a
   // sliver of an arc, and the ice covered the safe places as well.)
   for (const s of h.safe) {
@@ -255,19 +265,49 @@ function drawTrail(h, k, t) {
   ctx.fillRect(0, -PHANTOM.half, h.len * k, PHANTOM.half * 2);
   ctx.strokeStyle = color;
   ctx.lineWidth = 2.5;
-  ctx.setLineDash([22, 12]);
-  ctx.lineDashOffset = -state.time * 120;
-  for (const side of [-1, 1]) {
-    ctx.beginPath();
-    ctx.moveTo(0, side * PHANTOM.half);
-    ctx.lineTo(h.len, side * PHANTOM.half);
-    ctx.stroke();
-  }
+  const edges = new Path2D();
+  for (const y of [-PHANTOM.half, PHANTOM.half])
+    dashes(
+      [
+        [0, y],
+        [h.len, y],
+      ],
+      [22, 12],
+      -state.time * 120,
+      edges,
+    );
+  ctx.stroke(edges);
   for (let x = 24, i = 0; x < h.len; x += 46, i++) {
     const y = i % 2 ? 10 : -10;
     oval(ctx, x, y, 8, 7, color);
     for (const q of [-1, 0, 1]) oval(ctx, x + 11, y + q * 6, 3, 2.6, color);
   }
+}
+// The outline of a bear seen from above, in the space of drawBear(): x, y, half length, half width of each part.
+const OUTLINE = [
+  [-84, 0, 14, 13],
+  [-34, 0, 55, 48],
+  [17, 0, 50, 46],
+  [66, 0, 32, 30],
+  [-52, -41, 25, 19],
+  [-52, 41, 25, 19],
+  [57, -40, 20, 18],
+  [57, 40, 20, 18],
+];
+// What a running spirit cub leaves behind for a moment: its shape in one colour.
+function drawEcho({ x, y }, angle) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.scale(0.5, 0.5);
+  ctx.fillStyle = LOOKS.spirit.fur;
+  ctx.beginPath();
+  for (const [px, py, rx, ry] of OUTLINE) {
+    ctx.moveTo(px + rx, py);
+    ctx.ellipse(px, py, rx, ry, 0, 0, 6.283);
+  }
+  ctx.fill();
+  ctx.restore();
 }
 export function drawAncientHazards() {
   for (const h of ancient.hazards) {
@@ -280,11 +320,12 @@ export function drawAncientHazards() {
         const at = runAlong(h, t);
         ctx.globalAlpha = 0.8;
         halo(at.x, at.y, 80, h.gift === 'fury' ? '#ff5a7c' : '#3f9dff', 0.7);
-        for (const back of [0.06, 0.03, 0]) {
-          const p = runAlong(h, Math.max(0, t - back));
+        for (const back of [0.06, 0.03]) {
           ctx.globalAlpha = 0.85 - back * 9;
-          drawBear({ x: p.x, y: p.y, face: h.angle, act: 'walk', actT: 0, anim: state.time * 9 }, 0.5, LOOKS.spirit);
+          drawEcho(runAlong(h, Math.max(0, t - back)), h.angle);
         }
+        ctx.globalAlpha = 0.85;
+        drawBear({ x: at.x, y: at.y, face: h.angle, act: 'walk', actT: 0, anim: state.time * 9 }, 0.5, LOOKS.spirit);
       }
     } else if (t >= 0 && h.kind === 'howl') {
       ctx.translate(h.x, h.y);
@@ -300,18 +341,18 @@ export function drawAncientHazards() {
     ctx.restore();
   }
 }
+const AIM = 720; // how far ahead of a shard its line shows
 function drawShard(h, t) {
-  const fly = Math.max(0, t) * SHARD_SPEED;
-  ctx.translate(h.x + Math.cos(h.angle) * fly, h.y + Math.sin(h.angle) * fly);
+  const fly = Math.max(0, t) * SHARD_SPEED,
+    x = h.x + Math.cos(h.angle) * fly,
+    y = h.y + Math.sin(h.angle) * fly,
+    // It forms during the last half second.
+    size = clamp(1 + t * 2, 0, 1) * (SHARD_R / 13);
+  if (!size || !inView(x, y, t > 0 ? 130 : AIM + 40)) return;
+  ctx.translate(x, y);
   ctx.rotate(h.angle);
-  // It forms during the last half second.
-  const size = clamp(1 + t * 2, 0, 1) * (SHARD_R / 13);
-  if (!size) return;
   if (t > 0) {
-    const g = ctx.createLinearGradient(-110, 0, 0, 0);
-    g.addColorStop(0, '#3f9dff00');
-    g.addColorStop(1, '#3f9dffaa');
-    ctx.fillStyle = g;
+    ctx.fillStyle = linear(-110, 0, 0, 0, '#3f9dff00', '#3f9dffaa');
     ctx.beginPath();
     ctx.moveTo(-110, 0);
     ctx.lineTo(0, -10);
@@ -323,12 +364,11 @@ function drawShard(h, t) {
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(30, 0);
-    ctx.lineTo(720, 0);
+    ctx.lineTo(AIM, 0);
     ctx.stroke();
   }
   ctx.scale(size, size);
-  ctx.shadowColor = '#2f8dff';
-  ctx.shadowBlur = 14;
+  light(ctx, 4, 0, 46, '#2f8dffb0', 0.6, 0.3);
   ctx.fillStyle = '#dff6ff';
   ctx.strokeStyle = '#1f55b8';
   ctx.lineWidth = 2.5;
@@ -340,7 +380,6 @@ function drawShard(h, t) {
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
-  ctx.shadowBlur = 0;
   ctx.beginPath();
   ctx.moveTo(32, 0);
   ctx.lineTo(-24, 0);
@@ -370,7 +409,7 @@ function drawFallingIce(h, t) {
     fade = t < 0 ? clamp(1 - up / 700, 0, 0.9) : clamp(1.1 - t, 0, 1);
   if (!fade) return;
   for (const { i, x, y, tall, lean } of iceOf(h)) {
-    if (!inSight(x, y, 60)) continue;
+    if (!inView(x, y, 60)) continue;
     ctx.globalAlpha = fade * 0.5;
     oval(ctx, x, y + 3, 12, 5, '#123a7c');
     ctx.globalAlpha = fade;
@@ -401,11 +440,7 @@ function drawChain(h, t) {
   // How far to run.
   ctx.strokeStyle = `rgba(47,111,208,${0.25 + strain * 0.45})`;
   ctx.lineWidth = 2;
-  ctx.setLineDash([6, 12]);
-  ctx.beginPath();
-  ctx.arc(h.x, h.y, CHAIN.breaks, 0, 6.283);
-  ctx.stroke();
-  ctx.setLineDash([]);
+  ctx.stroke(dashedRing(h.x, h.y, CHAIN.breaks, CHAIN.breaks, [6, 12]));
   oval(ctx, h.x, h.y, 34, 18, '#eef8ff');
   oval(ctx, h.x, h.y, 20, 10, '#2c5fae');
   for (const side of [-1, 0, 1]) {

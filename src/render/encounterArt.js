@@ -10,24 +10,26 @@ import { dragon, drawDens } from '../encounters/wyrm.draw.js';
 import { drawRoadFoe } from '../encounters/roadwatch.draw.js';
 import { tideMob } from '../encounters/tide.draw.js';
 import { drawBelfryGate, drawBellGuard } from '../encounters/belfry.draw.js';
+import { drawNatureMob } from '../encounters/wardens.draw.js';
 import { drawLanternling, drawWarrenGate } from '../encounters/warren.draw.js';
 import { drawAncientGround, drawAncientHazards, drawAncientMob } from '../encounters/ancient.draw.js';
 import { drawArenaMob, drawShadowFog, drawShadowLand } from '../encounters/arena.draw.js';
 import { drawBloodEntity, drawBloodGround, drawBloodMechanics, drawBloodScreen } from '../encounters/blood.draw.js';
 import { drawFrontierHazards, drawFrontierLand, drawFrontierMob } from '../encounters/frontier.draw.js';
-import { drawMatriarchGround, drawMatriarchHazards, drawMatriarchMob } from '../encounters/matriarch.draw.js';
+import { drawMatriarchFront, drawMatriarchGround, drawMatriarchHazards, drawMatriarchMob } from '../encounters/matriarch.draw.js';
 import { drawMawGate, drawMawMob } from '../encounters/maw.draw.js';
 import { drawPaleLand, drawVoidEntity, drawVoidHazards, drawVoidScreen } from '../encounters/null.draw.js';
 import { drawHorror, drawRitualGround, drawRitualScreen } from '../encounters/ritual.draw.js';
-import { H, W, cam } from './canvas.js';
+import { inView } from './canvas.js';
 import { residentArt } from './muster.js';
 import { drawElite } from './elites.js';
 import { drawShapes } from './shapes.js';
 import { drawFront, drawSoldier } from './war.js';
 import { clockmaker, foundryGate } from '../encounters/works.draw.js';
 
-// ground: below everyone · mob(e): its enemies (reach: how far they stick out) · above: over everyone · screen: over the view
-const onScreen = (x, y, pad = 100) => x + pad >= cam.x && x - pad <= cam.x + W && y + pad >= cam.y && y - pad <= cam.y + H;
+// ground: the floor of the fight · above: its warnings and blows, over the ground of every fight. Both lie under everyone and
+//   are laid over the hills with the ground; those of a rigid fight are drawn after that and raise themselves.
+// mob(e): its enemies (reach: how far they stick out) · front: over everyone; it raises itself · screen: over the view
 let art = null; // filled on first use, because the drawing modules also import each other
 export function encounterArt() {
   return (art ??= {
@@ -42,6 +44,7 @@ export function encounterArt() {
     tide: { mob: tideMob, reach: 200 },
     wyrm: { ground: drawDens, mob: dragon, reach: 540 },
     mine: { ground: foundryGate, mob: clockmaker, reach: 230 },
+    dungeon: { mob: drawNatureMob, reach: 310 },
     belfry: { ground: drawBelfryGate, mob: drawBellGuard, reach: 230 },
     warren: { ground: drawWarrenGate, mob: drawLanternling, reach: 230 },
     war: { ground: drawFront, mob: drawSoldier },
@@ -49,9 +52,15 @@ export function encounterArt() {
     // The arena paving must go underneath the shared telegraphs.
     arena: { ground: drawShadowLand, mob: drawArenaMob, above: drawShadowFog, reach: 148 },
     roadwatch: { mob: drawRoadFoe, reach: 198 },
-    elites: { ground: () => drawShapes(onScreen), mob: drawElite, reach: 170 },
+    elites: { ground: () => drawShapes(inView), mob: drawElite, reach: 170 },
     void: { ground: drawPaleLand, mob: drawVoidEntity, above: drawVoidHazards, screen: drawVoidScreen, reach: 380 },
-    matriarch: { ground: drawMatriarchGround, mob: drawMatriarchMob, above: drawMatriarchHazards, reach: 90 },
+    matriarch: {
+      ground: drawMatriarchGround,
+      mob: drawMatriarchMob,
+      above: drawMatriarchHazards,
+      front: drawMatriarchFront,
+      reach: 90,
+    },
     ancient: { ground: drawAncientGround, mob: drawAncientMob, above: drawAncientHazards, reach: 170 },
     frontier: { rigid:true, ground: drawFrontierLand, mob: drawFrontierMob, above: drawFrontierHazards, reach: 236 },
     ritual: { rigid:true, ground: drawRitualGround, mob: drawHorror, screen: drawRitualScreen, reach: 248 },

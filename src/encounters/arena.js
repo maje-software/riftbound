@@ -1,18 +1,18 @@
 // The Black Death. Each five-wave act ends in a duel with the Black Court's Death Knight.
 import { awardChoice } from './boons.js';
-import { burst, gameSfx, shakeAtLeast, toast } from '../core/events.js';
-import { alivePlayers, nearestAlive } from '../core/party.js';
+import { announce, burst, fightSfx, gameSfx, shakeAtLeast, toast } from '../core/events.js';
+import { alivePlayers, nearestAlive, scaleFor } from '../core/party.js';
 import { simRng } from '../core/seed.js';
 import { asPlayer, player, slots } from '../core/state.js';
-import { encounterActive } from './rules.js';
+import { encounterActive, fightBusyToast } from './rules.js';
 import { dropRelic } from '../items/gear.js';
 import { grantCurrency, spawnLoot } from '../items/loot.js';
+import { receiveHealing } from '../player/healing.js';
 import { gainXp, killXp, progress } from '../player/progress.js';
-import { arena, enemies } from '../world/map.js';
+import { arena, enemies, inRing } from '../world/map.js';
 import { watchPlayers } from './predict.js';
-import { KNIGHT, arenaTypes, clearTrialMarks, fighters, formation, updateArenaMob } from './nightTrial.js';
+import { ACTS, KNIGHT, arenaTypes, clearTrialMarks, fighters, formation, isDuel, updateArenaMob } from './nightTrial.js';
 
-const inRing = (p) => Math.hypot(p.x - arena.x, p.y - arena.y) <= arena.r + 50;
 const crew = () => alivePlayers().filter((s) => inRing(s.avatar));
 const prizes = [
   {
@@ -50,15 +50,12 @@ function prepare(wait) {
   arena.trialName = formation(arena.wave + 1).name;
 }
 export function startArena(cleared = 0) {
-  if (encounterActive()) {
-    toast('FINISH THE ACTIVE BOSS ENCOUNTER FIRST');
-    return;
-  }
+  if (encounterActive()) return fightBusyToast();
   arena.run++;
-  arena.wave = cleared === 4 ? 4 : 0;
+  arena.wave = cleared === ACTS - 1 ? cleared : 0;
   prepare(1.65);
-  toast(arena.wave ? 'DUEL · SIR VEYR THE DEATH KNIGHT' : 'THE BLACK DEATH · SURVIVE FOUR WAVES TO FACE VEYR');
-  gameSfx('wave');
+  announce(arena.wave ? 'DUEL · SIR VEYR THE DEATH KNIGHT' : 'THE BLACK DEATH · SURVIVE FOUR WAVES TO FACE VEYR');
+  fightSfx('wave');
 }
 
 function arenaSpawn(group) {
@@ -68,7 +65,7 @@ function arenaSpawn(group) {
   arena.trialName = name;
   // Only fighters in the ring affect a new wave. A traveller elsewhere in the world never changes the difficulty.
   const level = Math.max(1, ...group.map((s) => s.avatar.level || 1));
-  const scale = (1 + 0.135 * (w - 1) + 0.011 * (w - 1) ** 2) * (1 + 0.088 * (level - 1)) * (1 + 0.75 * (group.length - 1));
+  const scale = (1 + 0.135 * (w - 1) + 0.011 * (w - 1) ** 2) * (1 + 0.088 * (level - 1)) * scaleFor(group.length);
   const offset = simRng() * Math.PI * 2;
   squad.forEach((type, i) => {
     const t = arenaTypes[type],
@@ -80,7 +77,6 @@ function arenaSpawn(group) {
       kind: 'arena' + type,
       name: t.kind,
       arenaMob: true,
-      arenaRun: arena.run,
       arenaType: type,
       mark: i + 1,
       level,
@@ -109,10 +105,10 @@ function arenaSpawn(group) {
   });
   for (const s of group)
     asPlayer(s, () => {
-      toast(w % 5 === 0 ? 'SIR VEYR · DEATH KNIGHT' : 'WAVE ' + w + ' · ' + name.toUpperCase());
-      shakeAtLeast(w % 5 === 0 ? 9 : 4);
+      toast(isDuel(w) ? 'SIR VEYR · DEATH KNIGHT' : 'WAVE ' + w + ' · ' + name.toUpperCase());
+      shakeAtLeast(isDuel(w) ? 9 : 4);
     });
-  gameSfx(w % 5 === 0 ? 'horn' : 'wave');
+  fightSfx(isDuel(w) ? 'horn' : 'wave');
 }
 function arenaKill(e) {
   clearTrialMarks(e);
@@ -128,13 +124,14 @@ function clearArena() {
 function reward(w) {
   awardChoice();
   progress().arenaBest = Math.max(progress().arenaBest, w);
-  grantCurrency('coin', Math.min(45, 3 + w * 2) + (w % 5 === 0 ? 13 : 0));
+  grantCurrency('coin', Math.min(45, 3 + w * 2) + (isDuel(w) ? 13 : 0));
   gainXp(Math.min(22, w * 2));
-  player.hp = Math.min(player.max, player.hp + Math.ceil(player.max * 0.12));
+  receiveHealing(Math.ceil(player.max * 0.12));
   player.energy = Math.min(100, player.energy + 25);
-  if (w % 5 === 0) {
-    const tier = w % 25 === 0 ? 'Epic' : 'Rare';
-    const loot = dropRelic(arena, prizes[(w / 5 - 1) % prizes.length], tier);
+  if (isDuel(w)) {
+    const cycle = w / ACTS,
+      tier = cycle % 5 === 0 ? 'Epic' : 'Rare';
+    const loot = dropRelic(arena, prizes[(cycle - 1) % prizes.length], tier);
     toast('CHAMPION FALLEN · ' + loot.name.toUpperCase());
   } else toast('WAVE ' + w + ' CLEARED · CHOOSE A BOON');
 }
@@ -156,7 +153,7 @@ function updateArena(dt) {
   if (fighters().some((e) => e.hp > 0)) return;
   clearArena();
   arena.best = Math.max(arena.best, arena.wave);
-  prepare(arena.wave % 5 === 0 ? 8 : 5.5);
+  prepare(isDuel(arena.wave) ? 8 : 5.5);
   for (const s of group) asPlayer(s, () => reward(arena.wave));
   gameSfx('victory');
 }
@@ -164,6 +161,7 @@ function updateArena(dt) {
 export const arenaFight = {
   id: 'arena',
   busy: () => arena.state !== 'idle',
+  joins: (s) => inRing(s.avatar),
   reset() {
     if (!arenaFight.busy()) return;
     clearArena();
@@ -190,7 +188,7 @@ export const arenaFight = {
     return arena;
   },
   bar() {
-    if (arena.state !== 'fighting' || arena.wave % 5 || !inRing(player)) return null;
+    if (arena.state !== 'fighting' || !isDuel(arena.wave) || !inRing(player)) return null;
     const knight = fighters().find((e) => e.boss && e.hp > 0);
     if (!knight) return null;
     const action =

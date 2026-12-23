@@ -1,7 +1,6 @@
 // Zone announcements and bird motion across zoom changes. No waiting for the day cycle.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const url = process.argv[2] || 'http://localhost:5173/';
+import puppeteer, { base as url, startCampaign, takePicture, wantsPictures } from './browser.mjs';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1440, height: 900 } });
 try {
   const page = await browser.newPage();
@@ -39,9 +38,9 @@ try {
   const initial = await enter(null, 9);
   assert(!initial[0] && initial[1] && initial[2].includes('09:00'), 'expected heading and time on first entry');
   const snap = async (name) => {
-    if (!process.env.SKY_SHOTS) return;
+    if (!wantsPictures) return;
     await page.evaluate(() => __riftboundDebug.render());
-    await page.screenshot({ path: process.env.SKY_SHOTS + name + '.jpg', quality: 93 });
+    await takePicture(page, 'sky-' + name);
   };
   await snap('entry');
   const fade = await page.evaluate(() => {
@@ -121,7 +120,7 @@ try {
   const nearby = await page.evaluate(async () => {
     const { canopyLife } = await import('/src/render/townsfolk.js');
     const { ctx: g } = await import('/src/render/canvas.js');
-    const { frontSettings } = await import('/src/ui/frontierPanel.js');
+    const { frontSettings } = await import('/src/save/settings.js');
     const hero = __riftboundDebug.peek().player;
     frontSettings.scenery = true;
     const trees = Array.from({ length: 6 }, (_, i) => [0, null, {

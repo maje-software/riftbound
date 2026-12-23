@@ -1,7 +1,6 @@
 // Walk the nave, resolve the real telegraph boundaries and force each chapter to test reset, rewards and enrage.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((x) => x.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1280, height: 720 } });
 try {
   const page = await browser.newPage(),
@@ -110,8 +109,11 @@ try {
       !strikes({ ...room, type: 'ward', r: 100 }, pt(98, 0), 0) && strikes({ ...room, type: 'ward', r: 100 }, pt(105, 0), 0),
       'Ward',
     );
-    const margin={...room,type:'margin',vertical:true,r:96};
-    check(strikes(margin,pt(97,0),0)&&!strikes(margin,pt(-94,430),0)&&strikes({...margin,vertical:false},pt(0,99),0),'Folding pages');
+    const margin = { ...room, type: 'margin', vertical: true, r: 96 };
+    check(
+      strikes(margin, pt(97, 0), 0) && !strikes(margin, pt(-94, 430), 0) && strikes({ ...margin, vertical: false }, pt(0, 99), 0),
+      'Folding pages',
+    );
     p.godMode = true;
     for (let i = 1; i <= 3; i++) {
       const e = enemy();

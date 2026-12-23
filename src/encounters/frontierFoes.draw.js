@@ -6,6 +6,7 @@ import { piece, ink, ivory } from '../render/foeRig.js';
 import { line, oval, shape } from '../render/horses.js';
 import { monsterPose } from '../render/colossi.js';
 import { countdown, gaze, light, tau, ease } from '../render/choreography.js';
+import { FAN, WINDUP, reachOf } from './frontier.js';
 
 function boots({ step, lift }, rock) {
   for (const side of [-1, 1]) {
@@ -161,12 +162,12 @@ function imp(t, m, look) {
 }
 
 function warning(site, left, angle, c) {
-  const ready = ease(1 - left / 0.65);
+  const ready = ease(1 - left / WINDUP);
   g.save();
   g.globalAlpha *= 0.46 + 0.5 * ready;
   if (site === 'glass') {
     g.rotate(angle);
-    for (const a of [-0.22, 0, 0.22]) {
+    for (const a of [-FAN, 0, FAN]) {
       g.save();
       g.rotate(a);
       line(linear(22, 0, 235, 0, c, c + '00'), 2 + ready, [25, 0], [235, 0]);
@@ -175,7 +176,7 @@ function warning(site, left, angle, c) {
       g.restore();
     }
   } else {
-    const r = site === 'cinder' ? 110 : 68;
+    const r = reachOf(site);
     oval(0, 0, r, r, c + '1c');
     g.strokeStyle = c + '99';
     g.lineWidth = 1.5;
@@ -192,7 +193,7 @@ function warning(site, left, angle, c) {
 }
 export function paintExpeditionFoe(e, color) {
   const left = e.windup > 0 ? Math.max(0.001, countdown(e, 'windup')) : 0;
-  const m = monsterPose(e, left, 0.65);
+  const m = monsterPose(e, left, WINDUP);
   const [x, y] = gaze(e),
     t = state.time + (e.seed || 0);
   const aim = Number.isFinite(e.aim) && (left || m.strike) ? e.aim : Math.atan2(y, x);

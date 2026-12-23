@@ -11,17 +11,16 @@ import {
 } from './regalia.js';
 import { canWield } from './loadout.js';
 import { moonPool, lensCost, patternsFor } from './reach.js';
-import { applyTalents } from '../player/talents.js';
 import { refreshAppearance } from '../player/origins.js';
 import { weapons, weaponBase } from '../player/armory.js';
-import { clearControls } from '../core/actions.js';
 import { toast, uiChanged } from '../core/events.js';
 import { simRng } from '../core/seed.js';
 import { bag, gear, player, state } from '../core/state.js';
-import { addRelic, grantPattern, equipmentBases } from './gear.js';
+import { addRelic, grantPattern, equipmentBases, wornStats } from './gear.js';
 import { grantCurrency, pay } from './loot.js';
 import { frontQuests, milestoneXP, gainXp, progress } from '../player/progress.js';
 import { atForge, safeTravel, waypoints } from '../world/waypoints.js';
+import { teleportTo } from '../player/teleport.js';
 
 export const forgeCosts = [
   { coin: 8, bone: 2, hide: 2 },
@@ -36,6 +35,15 @@ export const hasPattern = (slot) =>
   [gear[slot], ...bag].some((it) => it?.order && it.order === player.classId && it.equipSlot === slot);
 export const ownedMasterwork = (pattern) =>
   [gear.mainhand, ...bag].some((it) => it?.rarity === 'Legendary' && it.name === pattern.name && it.weapon === pattern.weapon);
+// Each gem of an enchantment adds this, so many times per item.
+export const ENCHANT = { attack: 3, vitality: 4 };
+export const MOST_ENCHANTS = 3;
+// Why the forge refuses, or ''. The buttons show it (ui/armours.js), and frontAction() asks the same.
+export const masterworkLock = (pattern, p) =>
+  ownedMasterwork(pattern) ? 'Owned' : p.story?.done?.secondmoon ? '' : 'Quest required';
+export const craftLock = (tier, p) => (tier === 2 && !victories(p) ? 'Clear a dungeon or boss' : '');
+export const enchantLock = (it) => ((it.enchant || 0) >= MOST_ENCHANTS ? 'Fully enchanted' : '');
+export const canSalvage = (it) => !!it.equipSlot && salvageGold(it) > 0 && !it.effect && !it.order && !it.set;
 export function frontAction(a) {
   if (!state.started || state.dead) return;
   const p = progress();
@@ -43,13 +51,7 @@ export function frontAction(a) {
     case 'travel': {
       const w = waypoints.find((w) => w.id === a.id);
       if (!w || !p.waypoints.includes(w.id) || !safeTravel()) return;
-      clearControls();
-      player.x = w.x;
-      player.y = w.y;
-      player.tp = (player.tp || 0) + 1;
-      player.inv = 2;
-      player.dash = 0;
-      player.alt = 0;
+      teleportTo(w.x, w.y);
       state.talentsPaused = false;
       uiChanged('frontClose');
       toast('WAYPOINT · ' + w.name);
@@ -90,7 +92,7 @@ export function frontAction(a) {
     }
     case 'masterwork': {
       const work = patternsFor(player.classId).find((w) => w.weapon === a.id);
-      if (!work || ownedMasterwork(work) || !p.story?.done?.secondmoon || !atForge() || !pay(lensCost)) return;
+      if (!work || masterworkLock(work, p) || !atForge() || !pay(lensCost)) return;
       const reward = grantPattern(work, 'Legendary');
       reward.lore = 'A white spark from the Maw, sealed beneath Moonglass.';
       toast('LEGENDARY · ' + work.name.toUpperCase());
@@ -106,7 +108,7 @@ export function frontAction(a) {
     }
     case 'craft': {
       const i = a.tier;
-      if (!atForge() || !Number.isInteger(i) || !forgeCosts[i] || (i === 2 && !victories(p)) || !pay(forgeCosts[i])) return;
+      if (!atForge() || !Number.isInteger(i) || !forgeCosts[i] || craftLock(i, p) || !pay(forgeCosts[i])) return;
       const pool = [...equipmentBases, ...moonPool(player.classId)].filter(
         (it) => it.equipSlot !== 'mainhand' || !it.weapon || canWield(player.classId, it.weapon),
       );
@@ -115,8 +117,8 @@ export function frontAction(a) {
     }
     case 'salvage': {
       if (!atForge()) return;
-      const i = bag.findIndex((it) => it.id === a.id && it.equipSlot);
-      if (i < 0 || !salvageGold(bag[i]) || bag[i].effect || bag[i].order || bag[i].set) return;
+      const i = bag.findIndex((it) => it.id === a.id && canSalvage(it));
+      if (i < 0) return;
       const it = bag.splice(i, 1)[0];
       grantCurrency('coin', salvageGold(it));
       break;
@@ -124,14 +126,10 @@ export function frontAction(a) {
     case 'enchant': {
       if (!atForge() || !Object.hasOwn(gear, a.id)) return;
       const it = gear[a.id];
-      if (!it || (it.enchant || 0) >= 3 || !pay(enchantCost(it))) return;
+      if (!it || enchantLock(it) || !pay(enchantCost(it))) return;
       it.enchant = (it.enchant || 0) + 1;
-      it.stats.attack = (it.stats.attack || 0) + 3;
-      it.stats.vitality = (it.stats.vitality || 0) + 4;
-      player.shotDamage += 3;
-      player.max += 4;
-      applyTalents();
-      refreshAppearance();
+      for (const k in ENCHANT) it.stats[k] = (it.stats[k] || 0) + ENCHANT[k];
+      wornStats(ENCHANT.attack, ENCHANT.vitality);
       uiChanged('gear');
       break;
     }

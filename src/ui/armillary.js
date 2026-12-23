@@ -1,5 +1,5 @@
 // Live brass horizon beside the zone name. Use the same game clock that wakes creatures and lights the ground.
-import { hour, phase, isNight, cycleLength } from '../world/day.js';
+import { hour, phase, isNight, cycleLength, SUNRISE, SUNSET } from '../world/day.js';
 import { pointer } from '../render/pointer.js';
 import { W, H, cam, zoom } from '../render/canvas.js';
 import { state, player, input } from '../core/state.js';
@@ -7,8 +7,9 @@ import { groundY } from '../world/layers.js';
 import { chartKey, look, survey, focus } from '../core/scout.js';
 import { prettyKey } from './bindings.js';
 import { clamp } from '../core/math.js';
-import { frontSettings, frontTab } from './frontierPanel.js';
-import { OVERWORLD_WIDTH, RAID_BOUNDS, DUNGEON_BOUNDS, BELFRY_BOUNDS, WARREN_BOUNDS } from '../core/constants.js';
+import { frontTab } from './frontierPanel.js';
+import { OVERWORLD_WIDTH, POCKETS } from '../core/constants.js';
+import { frontSettings } from '../save/settings.js';
 const tau = 2 * Math.PI;
 function globe(g, at) {
   const night = isNight(),
@@ -66,7 +67,8 @@ function globe(g, at) {
   g.fillStyle = sky;
   g.fillRect(-24, -24, 48, 48);
   if (night) for (let j = 0; j < 22; j++) ring(((j * 27) % 43) - 21, 5 - ((j * 19) % 29), j % 4 ? 0.4 : 0.77, '#fcf8db');
-  const progress = night ? ((at + 4.5) % 24) / 10.5 : (at - 6) / 13.5;
+  const daylight = SUNSET - SUNRISE;
+  const progress = night ? ((at - SUNSET + 24) % 24) / (24 - daylight) : (at - SUNRISE) / daylight;
   const x = (progress - 0.5) * 24,
     y = 4 - 13 * Math.sin(progress * Math.PI),
     radius = night ? 7 : 7.7;
@@ -146,7 +148,8 @@ function attach() {
 let edgeTime = 0,
   lastFocus = null,
   locked = false;
-const chambers = { verdant: DUNGEON_BOUNDS, maw: RAID_BOUNDS, belfry: BELFRY_BOUNDS, warren: WARREN_BOUNDS };
+const { verdant, maw, belfry, warren } = POCKETS,
+  chambers = { verdant, maw, belfry, warren };
 function edge(dt, here, blocked) {
   const dir = (v, size) => Math.min(1, Math.max(0, (v - size + 20) / 15)) - Math.min(1, Math.max(0, (20 - v) / 15));
   const x = dir(pointer.x, innerWidth),
@@ -178,9 +181,8 @@ export function horizonFrame(dt) {
     minute = Math.floor(time * 60);
   if (!dial.parentElement.hidden && minute !== last) {
     last = minute;
-    const label = time >= 4.7 && time < 6.4 ? 'Sunrise' : phase();
     const value = String(Math.floor(time)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0');
-    const msg = label + ' · ' + value;
+    const msg = phase() + ' · ' + value;
     globe(dial.firstChild.getContext('2d'), time);
     readout.textContent = msg;
     dial.title = msg + ' · ' + cycleLength() + ' min per day';
@@ -190,7 +192,6 @@ export function horizonFrame(dt) {
     state.talentsPaused ||
     state.shopOpen ||
     state.dead ||
-    state.won ||
     frontTab ||
     document.hidden ||
     document.getElementById('overlay').style.display !== 'none'

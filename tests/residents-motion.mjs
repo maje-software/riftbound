@@ -1,7 +1,6 @@
 // Render the full quest cast, market staff, moving civilians and summon attacks on the campaign canvas.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1280, height: 720 } });
 try {
   const page = await browser.newPage();
@@ -23,7 +22,7 @@ try {
     const { drawMinions } = await import('/src/render/abilities.js');
     const { roadLife } = await import('/src/render/caravan.js');
     const { roads } = await import('/src/world/city.js');
-    const { frontSettings } = await import('/src/ui/frontierPanel.js');
+    const { frontSettings } = await import('/src/save/settings.js');
     const { cam } = await import('/src/render/canvas.js');
     const { drawSoldier, drawTravellers } = await import('/src/render/war.js');
     const { traveller, traderAtCart } = await import('/src/render/wayfarers.js');

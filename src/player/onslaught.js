@@ -3,7 +3,7 @@ import { canReach, spaceDistance } from '../combat/altitude.js';
 import { emit, shakeAtLeast } from '../core/events.js';
 import { NET } from '../core/session.js';
 import { curSlot, player, state, frostNovaFx } from '../core/state.js';
-import { JUMP_TIME } from '../world/air.js';
+import { JUMP_TIME, LAND_TIME } from '../world/air.js';
 import { inChasm } from '../world/chasms.js';
 import { tryMove } from '../world/collision.js';
 import { riskyDeck } from '../world/faults.js';
@@ -120,7 +120,7 @@ function stop(q, hit) {
   live.delete(player);
   if (hit && player.jumpT) {
     player.jumpT = 0;
-    player.landT = 0.19;
+    player.landT = LAND_TIME;
   }
   if (q.predicted) return;
   // A guest predicts movement, then accepts the host's final support once. Late input cannot
@@ -157,7 +157,7 @@ export function advanceCharge(dt, confine) {
   if (q.descendFrom && player.jumpT) {
     if (q.elapsed >= q.landAfter) {
       player.jumpT = 0;
-      player.landT = 0.19;
+      player.landT = LAND_TIME;
     } else player.jumpT = q.descendFrom + (JUMP_TIME - q.descendFrom) * (q.elapsed / q.landAfter);
   }
   if (q.elapsed <= preparation) return true;

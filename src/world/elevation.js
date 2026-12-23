@@ -1,6 +1,6 @@
 // Ground-plane support geometry. Heights are in world units, independent of the camera and of flight altitude.
-import { drumAt } from './disputes.js';
-import {spanAt,upper,riseAt} from './spans.js';
+import { DRUM_HEIGHT, drumAt } from './disputes.js';
+import { spanAt, upper, riseAt } from './spans.js';
 import { shelfZ, rockFace } from './scarps.js';
 import { landZ } from './landforms.js';
 
@@ -20,7 +20,7 @@ export function ledgeAt(x, y) {
   if (bucket) for (const o of bucket) if ((x - o.x) ** 2 + (y - o.y) ** 2 < o.r ** 2) return o;
 }
 export function terrainZ(x, y) {
-  if (drumAt(x,y)) return 45;
+  if (drumAt(x, y)) return DRUM_HEIGHT;
   return ledgeAt(x, y)?.z ?? shelfZ(x, y, landZ(x, y));
 }
 export const MAX_SLOPE = 0.45,
@@ -87,7 +87,21 @@ export const surfaces = [
   surface('scree', 'scree', 68770, 39560, 150, 150, 'W'),
 ];
 const byId = new Map(surfaces.map((s) => [s.id, s]));
-export const isDeck = (id) => id === 'bridge'||upper(id);
+// The boxes around the raised surfaces and around the whole isle with its causeway, for cheap first questions.
+const boxOf = (points) => {
+  const xs = points.map(([x]) => x),
+    ys = points.map(([, y]) => y);
+  return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+};
+const corners = ({ x, y, w, h }) => [
+  [x, y],
+  [x + w, y + h],
+];
+const isle = boxOf(shore),
+  raised = boxOf(surfaces.flatMap(corners)),
+  trial = boxOf([...shore, ...corners(causeway)]);
+const SEAWARD = causeway.x + 100; // from here on the causeway has left the mainland
+export const isDeck = (id) => id === 'bridge' || upper(id);
 function wall(id, x, y, w, h, z, height) {
   return { id, x, y, w, h, z, height };
 }
@@ -112,12 +126,12 @@ function segmentSq(x, y, ax, ay, bx, by) {
 }
 // A broad phase avoids searching the coastline elsewhere in the world. Positive margin expands the footprint.
 export function inTrialBounds(x, y, pad = 0) {
-  return x >= 65800 - pad && x <= 69250 + pad && y >= 38500 - pad && y <= 41500 + pad;
+  return x >= trial.left - pad && x <= trial.right + pad && y >= trial.top - pad && y <= trial.bottom + pad;
 }
 export function isTrial(x, y, pad = 0) {
   if (!inTrialBounds(x, y, pad)) return false;
   if (contains(causeway, x, y, pad)) return true;
-  if (x < 66800 - pad) return false;
+  if (x < isle.left - pad) return false;
   let inside = false;
   for (let i = 0, j = shore.length - 1; i < shore.length; j = i++) {
     const [ax, ay] = shore[j],
@@ -129,20 +143,20 @@ export function isTrial(x, y, pad = 0) {
 }
 export function surfaceZ(s, x, y) {
   if (!s) return terrainZ(x, y);
-  if(s.kind==='viaduct')return terrainZ(x,y)+riseAt(s,x);
+  if (s.kind === 'viaduct') return terrainZ(x, y) + riseAt(s, x);
   if (!s.axis) return s.z;
   const t = clamp(s.axis === 'N' ? 1 - (y - s.y) / s.h : s.axis === 'E' ? (x - s.x) / s.w : 1 - (x - s.x) / s.w);
   return s.z * (s.steps ? Math.round(t * s.steps) / s.steps : t);
 }
 // Bridge deck and strand are distinct even when their X/Y positions coincide.
 export function surfaceAt(x, y, id = '') {
-  if(upper(id)){
-    const span=spanAt(x,y);
-    if(span?.id===id)return span;
+  if (upper(id)) {
+    const span = spanAt(x, y);
+    if (span?.id === id) return span;
   }
   const preferred = byId.get(id);
   if (preferred && contains(preferred, x, y)) return preferred;
-  if (x < 66970 || x > 69070 || y < 39150 || y > 40600) return null;
+  if (x < raised.left || x > raised.right || y < raised.top || y > raised.bottom) return null;
   return surfaces.find((s) => s.kind !== 'bridge' && contains(s, x, y)) || null;
 }
 function support(x, y, id) {
@@ -151,7 +165,7 @@ function support(x, y, id) {
     x,
     y,
     z: surfaceZ(s, x, y),
-    surfaceId: s?.id || (contains(causeway, x, y) && x < 66850 ? 'causeway' : isTrial(x, y) ? 'strand' : ''),
+    surfaceId: s?.id || (contains(causeway, x, y) && x < isle.left + 50 ? 'causeway' : isTrial(x, y) ? 'strand' : ''),
   };
 }
 const last = new WeakMap();
@@ -231,7 +245,7 @@ function obstruction(p, r) {
   if (rockFace(x, y, r)) return 'cliff';
   const s = byId.get(id);
   if (s && s.slope > MAX_SLOPE) return 'slope';
-  if (id && x >= 65900 && !isTrial(x, y, -r)) return 'shore';
+  if (id && x >= SEAWARD && !isTrial(x, y, -r)) return 'shore';
   for (const wall of walls) {
     if (z >= wall.z + wall.height || z + BODY_HEIGHT <= wall.z) continue;
     const dx = x - clamp(x, wall.x, wall.x + wall.w),
@@ -254,14 +268,14 @@ function sample(prev, x, y, r) {
   let id = prev.surfaceId;
   if ((id === 'west' || id === 'east') && contains(byId.get('bridge'), x, y)) id = 'bridge';
   const dest = support(x, y, id);
-  if (!dest.surfaceId && prev.surfaceId && x >= 65900) return 'shore';
+  if (!dest.surfaceId && prev.surfaceId && x >= SEAWARD) return 'shore';
   const a = prev.surfaceId,
     b = dest.surfaceId;
   if (a !== b) {
     if (byId.has(a) || byId.has(b)) {
       if (!gates.some((g) => ((g.a === a && g.b === b) || (g.a === b && g.b === a)) && touches(g, x, y, STRIDE + 0.01)))
         return 'cliff';
-    } else if ((!a || !b) && x >= 65900) return 'shore';
+    } else if ((!a || !b) && x >= SEAWARD) return 'shore';
   }
   const stop = obstruction(dest, r);
   if (stop) return stop;
@@ -299,11 +313,7 @@ export function terrainState(a) {
   const p = support(a.x, a.y, a.surfaceId);
   const { dz = 0, walked, collision, from, to } = last.get(a) || {};
   const change =
-    from !== to
-      ? label(from) + ' → ' + label(to)
-      : Math.abs(dz) > 0.0001
-        ? (dz > 0 ? '+' : '') + dz.toFixed(2) + ' Z'
-        : 'level';
+    from !== to ? label(from) + ' → ' + label(to) : Math.abs(dz) > 0.0001 ? (dz > 0 ? '+' : '') + dz.toFixed(2) + ' Z' : 'level';
   return {
     motion: !walked ? 'idle' : Math.abs(dz) < 1e-6 ? 'walking' : dz > 0 ? 'climbing' : 'descending',
     transition: collision && !walked ? 'blocked' : change,

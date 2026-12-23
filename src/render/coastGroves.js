@@ -1,8 +1,9 @@
 // Vesperra's shore flora. Paint each silhouette once at double resolution and anchor it by the roots.
 import { hash2 } from '../core/math.js';
 import { ctx, stillCanvas } from './canvas.js';
+import { shelf } from './pictures.js';
 
-const sprites = new Map();
+const sprites = shelf();
 const marsh = ['#132832', '#15404c', '#216863', '#36915d', '#88bc5c', '#d7e384'];
 const amber = ['#351e2a', '#63242a', '#9a3823', '#ce6322', '#f8a334', '#ffe489'];
 const spruce = ['#101e2d', '#133346', '#15515a', '#227772', '#44a988', '#a0e3a0'];
@@ -822,12 +823,7 @@ function paint(zone, variant) {
 export function drawGrove(index, seed, x, y, littoral = false) {
   const s = seed - Math.floor(seed);
   const v = littoral ? 26 + Math.floor(s * 6) : Math.floor(s * 26);
-  const key = index * 32 + v;
-  let sprite = sprites.get(key);
-  if (!sprite) {
-    sprite = paint(index, v);
-    sprites.set(key, sprite);
-  }
+  const sprite = sprites.keep(index * 32 + v, () => paint(index, v));
   const scale = 0.89 + 0.64 * hash2(s, 561) + (v === 16 ? 0.21 : 0),
     w = 152 * scale,
     h = 168 * scale;

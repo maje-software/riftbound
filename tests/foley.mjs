@@ -1,8 +1,7 @@
 // Render real Web Audio in Chromium. Inspect the dry instrument bank as well as the busy, spatialized FX bus.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1200, height: 720 } });
 try {
   const page = await browser.newPage();
@@ -91,7 +90,7 @@ try {
     for (const ground of ['grass', 'sand', 'water', 'wood', 'stone', 'snow', 'path', 'cobble', 'metal']) {
       for (const mount of [false, true]) instrument('footstep', { ground, mount });
     }
-    for (const kind of ['wolf', 'skeleton', 'guard', 'ghost']) {
+    for (const kind of ['wolf', 'skeleton', 'guard']) {
       instrument('enemyAttack', { kind });
       instrument('enemyHit', { kind });
     }
@@ -99,7 +98,7 @@ try {
       instrument('chop', { kind });
       instrument(kind === 'tree' ? 'fell' : 'shatter', { kind });
     }
-    for (const name of ['ignite', 'crackle', 'heal', 'bearRoar', 'iceSpike', 'icegrind', 'deepFreeze', 'chain']) instrument(name);
+    for (const name of ['ignite', 'crackle', 'heal', 'bearRoar', 'iceSpike', 'deepFreeze', 'chain']) instrument(name);
 
     // Compare actual mixer levels after normalisation, including the delayed cave tail.
     const { footing } = await import('/src/world/footing.js');
@@ -147,7 +146,7 @@ try {
     const { murmur, talkingMouth } = await import('/src/audio/voices.js');
     const { openDialogue, closeDialogue } = await import('/src/ui/dialogue.js');
     const { personById } = await import('/src/quests/people.js');
-    const { frontSettings } = await import('/src/ui/frontierPanel.js');
+    const { frontSettings } = await import('/src/save/settings.js');
     const speaker = personById('mira');
     const greeting = { who: speaker, pages: ['Hello there?'] };
     const beforeVolume = frontSettings.voices;

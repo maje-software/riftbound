@@ -1,44 +1,53 @@
 // Permanent hero fields and safe entrances shared by campaign exports and hosted guest records.
 import { worldSeed } from '../core/seed.js';
 import { bag, gear, curSlot, lootState, player, skills, state } from '../core/state.js';
-import { classOf } from '../player/origins.js';
+import { newProgress } from '../core/progress.js';
+import { pocketAt } from '../core/constants.js';
+import { fitRanger } from '../items/loadout.js';
+import { meltOldWallet } from '../items/loot.js';
+import { validStyle } from '../player/appearance.js';
+import { mayWake, nearestStone } from '../player/death.js';
+import { classOf, nameSkills, refreshAppearance } from '../player/origins.js';
 import { progress, xpToNext } from '../player/progress.js';
-import { returnStone } from '../player/death.js';
+import { applyTalents } from '../player/talents.js';
 import { startAtHomeland, homeCamp } from '../world/homelands.js';
 import { waypoints } from '../world/waypoints.js';
 import { dock } from '../world/tide.js';
-import { pocketAt } from '../core/constants.js';
 import { chestOpened, chests } from '../world/chests.js';
-import { clearFooting, collides } from '../world/collision.js';
+import { clearFooting } from '../world/collision.js';
+import { decodeCampaign } from './archive.js';
+
+// What belongs to the hero for good. (Health, places and timers start anew with every session.)
+const AVATAR = [
+  'level',
+  'xp',
+  'nextXp',
+  'max',
+  'shotDamage',
+  'bloodWeapon',
+  'classId',
+  'raceId',
+  'bodyId',
+  'styleCode',
+  'originLocked',
+  'talentRanks',
+  'talentHp',
+];
+// The id of the place where this hero resumes. (Where they would wake after a death can be the Blood Court: no place for that.)
 function checkpoint() {
   const pocket = pocketAt(player.x, player.y);
   if (pocket === 'tide' || pocket === 'rift') return 'bellhaven-dock';
-  return returnStone().id || 'home';
+  return nearestStone()?.id || 'home';
 }
+// Never accept raw coordinates from a file or resume inside a live encounter.
 export function restoreCheckpoint(key) {
-  const p = progress(),
-    side = p.war?.side;
-  // Never accept raw coordinates from a file or resume inside a live encounter.
-  const w =
-    key === 'bellhaven-dock'
-      ? { ...dock, name: 'Bellhaven' }
-      : waypoints.find(
-          (o) =>
-            o.id === key &&
-            (p.waypoints.includes(o.id) || o.id === 'hold-' + side) &&
-            (!side || !o.id.startsWith('hold-') || o.id === 'hold-' + side) &&
-            !collides(o.x, o.y, player.r),
-        );
+  const w = key === 'bellhaven-dock' ? { ...dock, name: 'Bellhaven' } : waypoints.find((o) => o.id === key && mayWake(o));
   if (w) {
     player.x = w.x;
     player.y = w.y;
-    clearFooting(player);
-    return w.name;
-  } else {
-    startAtHomeland();
-    clearFooting(player);
-    return homeCamp()?.name || 'Emberwatch';
-  }
+  } else startAtHomeland();
+  clearFooting(player);
+  return w?.name || (!w && homeCamp()?.name) || 'Emberwatch';
 }
 export function heroData() {
   return {
@@ -51,17 +60,7 @@ export function heroData() {
     nextLootItemId: state.nextLootItemId,
     expansionItemId: state.expansionItemId,
     avatar: {
-      level: player.level,
-      xp: player.xp,
-      nextXp: player.nextXp,
-      max: player.max,
-      shotDamage: player.shotDamage,
-      bloodWeapon: player.bloodWeapon,
-      classId: player.classId,
-      raceId: player.raceId,
-      bodyId: player.bodyId,
-      styleCode: player.styleCode,
-      originLocked: player.originLocked,
+      ...Object.fromEntries(AVATAR.map((k) => [k, player[k]])),
       talentRanks: player.talentRanks || {},
       talentHp: player.talentHp || 0,
     },
@@ -71,9 +70,30 @@ export function heroData() {
     lootState,
     clock: +state.time.toFixed(2), // what the times in `progress` count on: see carryTimers()
     progress: progress(),
-    chestLayout: 'covenant',
     chests: chests.filter((c) => chestOpened(c)).map((c) => c.legacyId),
   };
+}
+// Reads a saved record: nothing if it is damaged, otherwise brought up to date.
+export function readHero(raw) {
+  const d = decodeCampaign(raw);
+  return d && migrateHero(d);
+}
+// Everything that heroData() says about the hero goes back onto the current player. Their abilities follow from class and talents.
+export function restoreHero(d) {
+  for (const k of AVATAR) if (d.avatar[k] !== undefined) player[k] = d.avatar[k];
+  player.styleCode = validStyle(player.styleCode);
+  Object.assign(gear, d.gear);
+  bag.splice(0, bag.length, ...d.bag);
+  Object.assign(lootState, d.lootState);
+  curSlot.progress = { ...newProgress(), ...d.progress };
+  meltOldWallet(curSlot.progress.war);
+  if (player.classId) {
+    player.originLocked = true;
+    nameSkills();
+    applyTalents();
+    refreshAppearance();
+  }
+  player.hp = player.max;
 }
 
 // Blessings, tonics and rumours end at a time on the world's clock. That starts anew with every session, and a guest lives by
@@ -90,20 +110,39 @@ function carryTimers(d) {
   for (const timers of [tonics, rumours])
     for (const id in timers) if (!((timers[id] = carry(timers[id], 0)) > state.time)) delete timers[id];
 }
-// Upgrade decoded hero data before either restore path applies talents.
+// Upgrade decoded hero data before either restore path applies talents. Safe to repeat.
 export function migrateHero(d) {
   const player = d.avatar;
+  // Previously Warriors had +5 class attack baked into shotDamage. Keep all weapon, race and level bonuses.
+  if (player.classId === 'warrior' && d.warriorBase == null) {
+    player.shotDamage = Math.max(1, player.shotDamage - 5);
+    d.warriorBase = 2;
+  }
+  // Max health and attack include the old racial bonuses. Swap just those once, without rerolling the hero.
+  if (player.raceId === 'vulpin') {
+    player.raceId = 'human';
+    player.max += 5;
+    player.shotDamage = Math.max(1, player.shotDamage - 1);
+    d.progress.homeDistrict = 'claw';
+  }
+  // Early campaigns treated capes as chest pieces. Move the actual item, including its
+  // gem and enchantment. Saved health and attack already include the equipped bonuses.
+  const oldCape = (it) => ['Copperleaf Cloak', 'Mantle of the Unburnt', 'Amathis’s Crimson Mantle'].includes(it?.name);
+  if (!Object.hasOwn(d.gear, 'cloak') && oldCape(d.gear.chest)) {
+    d.gear.cloak = { ...d.gear.chest, equipSlot: 'cloak' };
+    d.gear.chest = null;
+  }
+  for (const it of d.bag) if (oldCape(it) && it.equipSlot === 'chest') it.equipSlot = 'cloak';
+  fitRanger(player, d.gear, d.bag);
   carryTimers(d);
   // Old saves used a flatter XP curve: keep the level, measure the next one by today's curve.
   player.xp = Math.floor((player.xp * xpToNext(player.level)) / Math.max(1, player.nextXp));
   player.nextXp = xpToNext(player.level);
   player.xp = Math.min(player.xp, player.nextXp - 1);
-  player.hp = player.max;
   if (player.classId === 'lightwarden') {
     player.classId = 'hemomancer';
     player.talentRanks = {};
     player.max = Math.max(1, player.max - 10);
-    player.hp = player.max;
     player.shotDamage = Math.max(1, player.shotDamage - 2);
     for (const gearItem of [...d.bag, d.gear.mainhand])
       if (gearItem?.id === 'gear_origin_lightwarden')

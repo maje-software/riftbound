@@ -1,12 +1,12 @@
 // Bag, gear, character, talents and shop panels, tooltips.
 import { destination, family, paired, canWield } from '../items/loadout.js';
 import { talentPauseHint } from '../player/talents.js';
-import { prettyKey } from './bindings.js';
+import { prettyKey, withKeys } from './bindings.js';
 import { itemArt, talentSummary, talentWindow } from './icons.js';
 import { arts, weaponType } from '../player/armory.js';
 import { clearInput, queueAction } from '../core/actions.js';
 import { bag, gear, lootState, player, state, localSlot, slots } from '../core/state.js';
-import { rarityColors, equipmentBases } from '../items/gear.js';
+import { rarityColors } from '../items/gear.js';
 import './shop.css';
 import { canPay, goldPrice } from '../items/loot.js';
 import { offers, shopDiscount, shopPrice } from '../items/shop.js';
@@ -14,8 +14,11 @@ import { routeClock, routeSeconds, routes } from '../world/prosperity.js';
 import { VENDORS } from '../items/vendors.js';
 import { classOf, raceOf } from '../player/origins.js';
 import { collection } from './armours.js';
-import { attackSpeedFromLevel, recoveryTime, statLine, sheetTotals as statTotals } from '../player/progress.js';
+import { STATS, statLine, statUnit } from '../items/attributes.js';
+import { MOST_ENCHANTS } from '../items/forge.js';
+import { attackSpeedFromLevel, recoveryTime, sheetTotals } from '../player/progress.js';
 import { frontTab } from './frontierPanel.js';
+import { safe } from './html.js';
 
 export let activePanel = null;
 // Let rapid menu changes take effect even if the close action is still waiting for the next tick.
@@ -66,29 +69,15 @@ const labels = {
   mainhand: 'Main hand',
   offhand: 'Off hand',
 };
-const title = {
-  interval: 'Attack interval',
-  vitality: 'Health',
-  attack: 'Attack',
-  defense: 'Armour',
-  strength: 'Strength',
-  agility: 'Agility',
-  intellect: 'Intellect',
-  spirit: 'Spirit',
-  crit: 'Critical chance',
-  haste: 'Haste',
-  leech: 'Lifesteal',
-  damage: 'Damage',
-  healing: 'Healing power',
-  reduction: 'Damage reduction',
-};
+const title = { interval: 'Attack interval', ...STATS };
+const unit = (key) => (key === 'interval' ? ' s' : statUnit(key));
 function itemExtras(it, worn) {
   const set = it.order && it.order === player.classId && collection(worn ? gear : { ...gear, [it.equipSlot]: it });
   const lines = [];
   if (it.equipSlot === 'mainhand' && it.weapon)
     lines.push({ bow: 'Bow · Arrows', gun: 'Gun · Bullets', crossbow: 'Crossbow · Bolts' }[it.weapon] || it.weapon);
   if (it.rarity === 'Legendary' && it.equipSlot === 'mainhand')
-    lines.push(prettyKey('x') + ' · ' + arts[weaponType(it)].slice(0, 2).join(' · '));
+    lines.push(prettyKey('x') + ' · ' + arts[weaponType(it)].name + ' · ' + arts[weaponType(it)].text);
   if (it.qty > 1) lines.push('Quantity: ' + it.qty);
   if (set) {
     lines.push(
@@ -99,7 +88,7 @@ function itemExtras(it, worn) {
     );
   } else if (it.set) lines.push(it.set);
   if (it.gem) lines.push('Gem · ' + it.gem);
-  if (it.enchant) lines.push('Enchanted · ' + it.enchant + '/3');
+  if (it.enchant) lines.push('Enchanted · ' + it.enchant + '/' + MOST_ENCHANTS);
   if (it.lore) lines.push(it.lore);
   return lines;
 }
@@ -116,7 +105,6 @@ function itemTooltip(it, slotLabel) {
 }
 
 export const itemHoverTip = document.getElementById('itemHoverTip');
-const percentages = new Set(['crit', 'haste', 'damage', 'reduction', 'healing', 'leech']);
 const diff = (a, b, key) => Number(((b?.[key] ?? 0) - (a?.[key] ?? 0)).toFixed(2));
 function comparisonRows(table, columns, keys, before, after) {
   const body = table.createTBody();
@@ -128,14 +116,13 @@ function comparisonRows(table, columns, keys, before, after) {
   }
   for (const key of keys) {
     const row = body.insertRow();
-    const unit = percentages.has(key) ? '%' : key === 'interval' ? ' s' : '';
     const delta = diff(before, after, key);
     row.dataset.stat = key;
     row.insertCell().textContent = title[key] || key;
-    row.insertCell().textContent = (before?.[key] ?? 0) + unit;
-    row.insertCell().textContent = (after?.[key] ?? 0) + unit;
+    row.insertCell().textContent = (before?.[key] ?? 0) + unit(key);
+    row.insertCell().textContent = (after?.[key] ?? 0) + unit(key);
     const change = row.insertCell();
-    change.textContent = delta ? (delta > 0 ? '+' : '') + delta + unit : '—';
+    change.textContent = delta ? (delta > 0 ? '+' : '') + delta + unit(key) : '—';
     if (delta) {
       const gain = key === 'interval' ? delta < 0 : delta > 0;
       row.className = gain ? 'statGain' : 'statLoss';
@@ -171,8 +158,8 @@ function compareGear(it, other = false) {
     foot.className = 'statLoss';
     foot.textContent = 'Requires ' + classOf({ classId: restricted }).name;
   } else {
-    const before = statTotals(),
-      after = statTotals({ ...it, equipSlot: slot });
+    const before = sheetTotals(),
+      after = sheetTotals({ ...it, equipSlot: slot });
     for (const sheet of [before, after])
       sheet.interval = Number(
         recoveryTime(0, 1 + sheet.haste / 100, sheet === after && slot === 'mainhand' ? it.weapon : undefined).toFixed(2),
@@ -244,15 +231,27 @@ export function renderBag() {
     return;
   }
   const slots = Array.from({ length: Math.max(8, indices.length) }, (_, j) => indices[j] || null);
-  document.getElementById('bagItems').innerHTML = slots
-    .map((entry, j) => {
-      const it = entry?.it,
-        i = entry?.i ?? j;
-      return it
-        ? `<div class="bag-item" ${it.equipSlot ? `data-equip="${i}" style="--rarity:${rarityColors[it.rarity] || '#bcb1e6'}"` : ''} ${it.id === 'item_potion_001' || it.tonic ? `data-use="${i}"` : ``} data-tooltip="${(it.equipSlot ? it.name : itemTooltip(it)).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/\n/g, '&#10;')}" aria-label="${it.name}"><span class="slot-number">${i + 1}</span><span class="item-icon">${itemArt(it)}</span><b>${it.name}${it.qty > 1 ? ` ×${it.qty}` : ``}</b>${it.id === 'item_potion_001' ? `<small>CLICK TO HEAL</small>` : it.tonic ? `<small>CLICK TO ${it.tonic === 'apple' ? 'EAT' : 'DRINK'}</small>` : ``}${it.equipSlot ? `<small>${it.rarity || 'Common'} · EQUIP</small>` : ``}</div>`
-        : `<div class="bag-item empty" aria-label="Empty bag slot"><span class="slot-number">${i + 1}</span><span class="item-icon">＋</span><small>Empty</small></div>`;
-    })
-    .join('');
+  document.getElementById('bagItems').innerHTML = slots.map((entry, j) => (entry ? bagTile(entry) : emptyTile(j))).join('');
+}
+const emptyTile = (i) =>
+  `<div class="bag-item empty" aria-label="Empty bag slot"><span class="slot-number">${i + 1}</span><span class="item-icon">＋</span><small>Empty</small></div>`;
+// A guest gets its bag from the host's machine, so names and rarity go through safe().
+function bagTile({ it, i }) {
+  const name = safe(it.name),
+    potion = it.id === 'item_potion_001',
+    rarity = it.rarity || 'Common';
+  const what = it.equipSlot
+    ? `data-equip="${i}" style="--rarity:${rarityColors[rarity] || '#bcb1e6'}"`
+    : potion || it.tonic
+      ? `data-use="${i}"`
+      : '';
+  const note = potion
+    ? 'CLICK TO HEAL'
+    : it.tonic
+      ? `CLICK TO ${it.tonic === 'apple' ? 'EAT' : 'DRINK'}`
+      : it.equipSlot && `${safe(rarity)} · EQUIP`;
+  const tip = safe(it.equipSlot ? it.name : itemTooltip(it)).replace(/\n/g, '&#10;');
+  return `<div class="bag-item" ${what} data-tooltip="${tip}" aria-label="${name}"><span class="slot-number">${i + 1}</span><span class="item-icon">${itemArt(it)}</span><b>${name}${it.qty > 1 ? ` ×${Number(it.qty)}` : ''}</b>${note ? `<small>${note}</small>` : ''}</div>`;
 }
 export function renderGear() {
   document.getElementById('kitName').textContent = localSlot?.name || 'Wanderer';
@@ -279,7 +278,7 @@ export function renderGear() {
     el.style.setProperty('--gear-rim', rarityColors[it?.rarity] || '#526278');
   });
   document.getElementById('itemHoverTip').style.display = 'none';
-  const totals = statTotals();
+  const totals = sheetTotals();
   totals.interval = recoveryTime(0, 1 + totals.haste / 100).toFixed(2);
   const details = {
     interval: `Seconds between primary attacks. A shorter interval means faster attacks. Level ${player.level} grants +${attackSpeedFromLevel()}% attack speed. Levels 2–60 each add 1%. Haste and talents stack. Minimum 0.24 s.`,
@@ -298,18 +297,18 @@ export function renderGear() {
       'Mage and Necromancer • +1% damage per point and +1% haste for every 4 points. Hemomancer gains +1% damage per point.',
     spirit: '+2% healing per point. Hemomancer also gains +1% damage per point, Necromancer gains +1% lifesteal.',
   };
-  function section(heading, keys, unit = '') {
+  function section(heading, keys) {
     const rows = keys
       .filter((k) => k in totals)
       .map(
         (k) =>
-          `<button class="char-stat" data-stat="${k}" data-tooltip="${title[k]} · ${details[k]}"><span>${title[k]}</span><b>${totals[k]}${k === 'interval' ? ' s' : unit}</b></button>`,
+          `<button class="char-stat" data-stat="${k}" data-tooltip="${title[k]} · ${details[k]}"><span>${title[k]}</span><b>${totals[k]}${unit(k)}</b></button>`,
       );
     return `<section><h3>${heading}</h3>${rows.join('')}</section>`;
   }
   document.getElementById('characterStats').innerHTML =
     section('Attributes', ['vitality', 'attack', 'defense', 'strength', 'agility', 'intellect', 'spirit']) +
-    section('Combat', ['interval', 'crit', 'haste', 'leech', 'damage', 'healing', 'reduction'], '%');
+    section('Combat', ['interval', 'crit', 'haste', 'leech', 'damage', 'healing', 'reduction']);
   const set = collection();
   const bonus = document.getElementById('kitBonus');
   bonus.innerHTML = set?.n
@@ -373,16 +372,18 @@ export function renderShop() {
         original = goldPrice(w.cost),
         was = price < original ? `<s>${original} gold</s>` : '',
         label = no ? no.toUpperCase() : poor ? (v ? 'TOO EXPENSIVE' : 'NOT ENOUGH GOLD') : 'BUY',
-        item = v ? w : { ...equipmentBases[w.base], rarity: w.rarity },
+        item = v ? w : { ...w.base, rarity: w.rarity },
         hue = rarityColors[w.rarity] || '#efd49b';
       return `<div class="shopOffer" style="--quality:${hue}">
         <span class="item-icon">${itemArt(item)}</span>
-        <div><b>${w.name}</b><p>${typeof w.desc === 'function' ? w.desc() : w.desc}</p></div>
+        <div><b>${w.name}</b><p>${w.desc}</p></div>
         <div class="shopTerms"><span>${was}${price} gold</span>
         <button data-buy="${i}" data-price="${price}" ${no || poor ? 'disabled' : ''} aria-label="${label} · ${w.name} · ${price} gold">${label}</button></div>
       </div>`;
     })
     .join('');
+  if (v?.hint)
+    document.getElementById('shopOffers').insertAdjacentHTML('beforeend', `<p class="shopHint">${safe(withKeys(v.hint))}</p>`);
 }
 export function setActivePanel(v) {
   return (activePanel = v);
@@ -439,13 +440,15 @@ export function setupPanels() {
   kit.addEventListener('focusout', () => (itemHoverTip.style.display = 'none'));
   document.getElementById('kitBag').onclick = () => togglePanel('bagPanel');
   document.getElementById('bagItems').addEventListener('click', (e) => {
+    // Its place and its id: before the host answers, a second click may hit a bag that has moved on.
+    const named = (i) => ({ index: Number(i), id: bag[i]?.id });
     const use = e.target.closest('[data-use]');
     if (use) {
-      queueAction({ type: 'usePotion', index: Number(use.dataset.use) });
+      queueAction({ type: 'usePotion', ...named(use.dataset.use) });
       return;
     }
     const el = e.target.closest('[data-equip]');
-    if (el && !state.dead && !state.won) queueAction({ type: 'equip', index: Number(el.dataset.equip), other: e.shiftKey });
+    if (el && !state.dead) queueAction({ type: 'equip', ...named(el.dataset.equip), other: e.shiftKey });
   });
   document.getElementById('closeShop').onclick = () => queueAction({ type: 'closeShop' });
   merchantPanel.addEventListener('click', (e) => {

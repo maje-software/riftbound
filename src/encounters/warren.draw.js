@@ -1,19 +1,20 @@
 // The Lantern Warren: a burrow of roots and hanging lanterns, its mouth in Briarfall, and its three small bosses.
 
-import {submitGate} from '../render/doorways.js';
+import { submitGate } from '../render/doorways.js';
 import { drawDelve } from '../render/delveArt.js';
 import { projectLandscape } from '../render/hills.js';
-import { cam, ctx as g, W, H } from '../render/canvas.js';
+import { ctx as g, inView } from '../render/canvas.js';
 import { glow, plaque } from '../render/landscape.js';
 import { drawCombat, drawParty } from '../render/actors.js';
+import { openView } from '../render/effects.js';
 import { drawShapes } from '../render/shapes.js';
+import { withKeys } from '../ui/bindings.js';
 import { warrenGate, halls, burrowStairs } from '../world/warren.js';
 import { warren } from './warren.js';
 import { state } from '../core/state.js';
 const tau = Math.PI * 2,
   ink = '#1a0f08',
   amber = '#ffbf5e';
-const visible = (x, y, r = 70) => x + r > cam.x && y + r > cam.y && x - r < cam.x + W && y - r < cam.y + H;
 function poly(c, pts, edge = ink, w = 1.6) {
   g.beginPath();
   for (let i = 0; i < pts.length; i += 2) (i ? g.lineTo : g.moveTo).call(g, pts[i], pts[i + 1]);
@@ -85,13 +86,12 @@ function mouth(x, y) {
   lantern(x + 70, y - 30, 1, 2);
 }
 export function drawWarrenGate() {
- if(submitGate('lamp',warrenGate))return;
-  if (visible(warrenGate.x, warrenGate.y, 200)) mouth(warrenGate.x, warrenGate.y);
+  if (submitGate('lamp', warrenGate)) return;
+  if (inView(warrenGate.x, warrenGate.y, 200)) mouth(warrenGate.x, warrenGate.y);
 }
 export function drawWarren() {
+  openView(g);
   drawDelve('warren', warren);
-  g.save();
-  g.translate(-cam.x, -cam.y);
   // The ladder out.
   g.fillStyle = '#6a4a2a';
   for (let k = 0; k < 6; k++) g.fillRect(burrowStairs.x - 22, burrowStairs.y - 50 + k * 18, 44, 5);
@@ -103,10 +103,10 @@ export function drawWarren() {
     const h = halls[warren.stage];
     plaque('◆ ' + h.name.toUpperCase(), h.x, h.y - 120, amber);
   }
-  if (warren.mode === 'cleared') plaque('E · CLIMB BACK TO BRIARFALL', halls[2].x, halls[2].y + 60, '#ffe6a4');
-  drawShapes(visible);
+  if (warren.mode === 'cleared') plaque(withKeys('E · CLIMB BACK TO BRIARFALL'), halls[2].x, halls[2].y + 60, '#ffe6a4');
+  drawShapes(inView);
   projectLandscape();
-  drawCombat(visible);
+  drawCombat(inView);
   drawParty();
   g.restore();
 }

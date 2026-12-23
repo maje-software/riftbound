@@ -9,9 +9,11 @@
 // how long coming back took, and whether the relay itself has started anew meanwhile (its `boot` in the welcome).
 
 import { clock } from '../debug/console.js';
-import { closing, kindOf, lineNote, packetIn, packetOut, watchLine } from '../debug/packets.js';
+import { closing, kindOf, lineNote, packetIn, packetOut, packetWhole, watchLine } from '../debug/packets.js';
+import { plain } from './sync.js';
 
 const PIECE = 45000; // the relay refuses messages over 64 KB: longer ones travel in pieces
+const MOST_PIECES = 64; // nothing the game sends is longer than that
 const SILENT = 8; // seconds without any answer: the line is dead, even if the browser hasn't noticed
 const GIVE_UP = 90; // seconds of trying before an answer like "no such room" is believed
 const ago = (at) => ((Date.now() - at) / 1000).toFixed(1) + ' s';
@@ -34,7 +36,7 @@ export function connectRelay(opts) {
     pieceId = 0,
     since = 0, // when this connection came into the room
     boot = null; // when the relay we were last on started, by its own clock
-  const pieces = new Map(); // sender -> { id, parts }
+  const pieces = new Map(); // sender -> { id, of, parts, have }
   const t = {
     id: null,
     room: null,
@@ -115,14 +117,22 @@ export function connectRelay(opts) {
     opts.onError?.(reason);
     opts.onClose?.();
   }
+  // Puts a long message together again; undefined while pieces are missing. The numbers come from other people's machines.
   function whole(d, from) {
     if (!d || d.piece === undefined) return d;
+    const { piece, i, of, s } = d;
+    if (!Number.isInteger(i) || !Number.isInteger(of) || i < 0 || i >= of || of > MOST_PIECES || typeof s !== 'string')
+      return undefined;
     let p = pieces.get(from);
-    if (p?.id !== d.piece) pieces.set(from, (p = { id: d.piece, parts: [] }));
-    p.parts[d.i] = d.s;
-    if (p.parts.filter((s) => s !== undefined).length < d.of) return undefined;
+    if (p?.id !== piece || p.of !== of) pieces.set(from, (p = { id: piece, of, parts: [], have: 0 }));
+    if (p.parts[i] === undefined) p.have++;
+    p.parts[i] = s;
+    if (p.have < of) return undefined;
     pieces.delete(from);
-    return JSON.parse(p.parts.join(''));
+    const text = p.parts.join(''),
+      message = JSON.parse(text);
+    packetWhole(from, text.length, message);
+    return message;
   }
   function open() {
     const q = new URLSearchParams(),
@@ -169,13 +179,9 @@ export function connectRelay(opts) {
         }
         case 'msg': {
           const d = whole(m.d, m.from);
-          if (d !== undefined && m.d?.piece !== undefined) packetIn(kindOf(d) + ' (from pieces)', m.from, 0, d);
-          if (d !== undefined) opts.onMessage?.(d, m.from);
+          if (d !== undefined) opts.onMessage?.(plain(d), m.from);
           break;
         }
-        case 'peer-join':
-          opts.onPeerJoin?.(m.id, m.name);
-          break;
         case 'peer-leave':
           pieces.delete(m.id);
           opts.onPeerLeave?.(m.id);

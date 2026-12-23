@@ -1,11 +1,27 @@
 // Atlas silhouettes use the same tunnel widths and island contours as movement.
-import { basinOutline, citadel, wards, watch, ways, lava, ramp, rampWidth } from '../world/citadel.js';
+import { basinOutline, citadel, wards, watch, ways, lava, pylonX, ramp, rampWidth } from '../world/citadel.js';
 import { halls, hallEdge, chasms, tunnels, belfries, LAKE, noteColors } from '../world/caves.js';
 import { islands, islandEdge, sailCourse, launchPad } from '../world/sky.js';
 import { player } from '../core/state.js';
 import { progress } from '../player/progress.js';
 import { picked } from '../world/resonance.js';
 
+// The outline of an island or a hall: thirty points x, y around its middle. The sky alone has over four hundred.
+const outlines = new WeakMap();
+function outlineOf(q, edge) {
+  let points = outlines.get(q);
+  if (!points) {
+    points = new Float32Array(60);
+    for (let j = 0; j < 30; j++) {
+      const a = (j * Math.PI) / 15,
+        d = edge(q, a);
+      points[2 * j] = d * Math.cos(a);
+      points[2 * j + 1] = d * Math.sin(a);
+    }
+    outlines.set(q, points);
+  }
+  return points;
+}
 export function realmChart(g, w, h, X, Y, s, layer, names) {
   const deep = layer === 'deep',
     labels = [];
@@ -69,11 +85,8 @@ export function realmChart(g, w, h, X, Y, s, layer, names) {
     g.strokeStyle = '#d4cdb899';
     g.lineWidth = 1;
     g.beginPath();
-    for (let j = 0; j < 30; j++) {
-      const a = (j * Math.PI) / 15,
-        d = s * (deep ? hallEdge(q, a) : islandEdge(q, a));
-      g.lineTo(x + d * Math.cos(a), y + d * Math.sin(a));
-    }
+    const edge = outlineOf(q, deep ? hallEdge : islandEdge);
+    for (let j = 0; j < 60; j += 2) g.lineTo(x + s * edge[j], y + s * edge[j + 1]);
     g.closePath();
     g.fill();
     g.stroke();
@@ -126,8 +139,7 @@ export function realmChart(g, w, h, X, Y, s, layer, names) {
         g.strokeStyle = '#d6ac7a';
         g.lineWidth = 1;
         g.stroke();
-        for (const y of ramp.pylons)
-          for (const d of [-1, 1]) stone(citadel.x + d * (rampWidth(y) + 34), citadel.y + y, 42, 42, '#de5832');
+        for (const y of ramp.pylons) for (const d of [-1, 1]) stone(citadel.x + d * pylonX(y), citadel.y + y, 42, 42, '#de5832');
       }
       if (s > 0.052) for (const [x, y] of watch) stone(x + citadel.x, y + citadel.y, 50, 50, '#191627');
       const size = Math.max(9, Math.min(60, s * 490));

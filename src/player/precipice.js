@@ -1,5 +1,5 @@
 // Deliberate ledge crossings, a short wing rescue and environmental damage. Driven by the moving client.
-import {openLip} from '../world/brinks.js';
+import { openLip } from '../world/brinks.js';
 import { faultAt } from '../world/faults.js';
 import { pocketAt } from '../core/constants.js';
 import { cavePitAt, chasms, inChasm, nearChasm } from '../world/chasms.js';
@@ -9,11 +9,11 @@ import { freeFlight } from '../core/session.js';
 import { progress } from './progress.js';
 import { FALL_TIME } from '../world/air.js';
 import { hurtPlayer } from './damage.js';
-import { encounterActive } from '../encounters/rules.js';
+import { inFight } from '../encounters/rules.js';
 import { dismount } from './mounts.js';
 
 function canCatch() {
-  return (progress().skyborne || freeFlight) && !pocketAt(player.x, player.y) && !encounterActive();
+  return (progress().skyborne || freeFlight) && !pocketAt(player.x, player.y) && !inFight();
 }
 // A short wing catch is possible at the lip. Once a glider has sunk below the lip, there is no floor to land on.
 export function slip(x, y, fromFlight = false) {
@@ -45,7 +45,14 @@ export function slip(x, y, fromFlight = false) {
 // Click routing and a brush with the rim never kill a player. A dash, forced shove or sustained walk can go over.
 export function ledgeRisk(dt, mx, my, forced = false) {
   // Arena lips are handled at the player's feet in falling(). The Crown's approach still has rails.
-  if (player.jumpT || player.alt || player.fallT || pocketAt(player.x, player.y) === 'rift' || !inChasm(player.x, player.y, player.r + 14) || (!mx && !my)) {
+  if (
+    player.jumpT ||
+    player.alt ||
+    player.fallT ||
+    pocketAt(player.x, player.y) === 'rift' ||
+    !inChasm(player.x, player.y, player.r + 14) ||
+    (!mx && !my)
+  ) {
     player.edgeT = 0;
     return false;
   }
@@ -69,7 +76,7 @@ export function falling(dt) {
   if (!player.fallT && !player.alt && !player.jumpT) {
     const { x, y } = player;
     const hazard = nearChasm(x, y, 210) ? faultAt(x, y, state.time) : null;
-    if(openLip(x,y))slip(x,y,true);
+    if (openLip(x, y)) slip(x, y, true);
     else if (inChasm(x, y) || (hazard?.active && hazard.kind === 'planks')) slip(x, y);
     else if (hazard?.active && !player.inv && !(player.faultUntil > state.time)) {
       player.faultUntil = state.time + 1.7;
@@ -97,7 +104,8 @@ export function falling(dt) {
     if (player.fallT >= FALL_TIME) {
       // Small sinkholes and broken timber spans have a floor. The great rifts swallow the final sound.
       const hole = chasms.find((c) => Math.abs(player.x - c.x) <= c.rx && Math.abs(player.y - c.y) <= c.ry + 90);
-      if (cavePitAt(player.x, player.y)?.shaft || (hole && (hole.pit || hole.bridge || hole.zone === 'cairn'))) gameSfx('abyssFloor');
+      if (cavePitAt(player.x, player.y)?.shaft || (hole && (hole.pit || hole.bridge || hole.zone === 'cairn')))
+        gameSfx('abyssFloor');
       hurtPlayer(player.hp, 0, 4, 'Fell into the abyss', false, 'set', true);
     }
   }

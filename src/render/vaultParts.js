@@ -2,6 +2,7 @@
 import { ctx as g } from './canvas.js';
 import { oval as o, line as l, shape as p } from './horses.js';
 import { glow } from './landscape.js';
+import { still } from './battlePaint.js';
 const tau = Math.PI * 2,
   ink = '#141028',
   deep = '#392236',
@@ -35,19 +36,24 @@ function lens(x, y, r, c) {
   round(x, y, r, c);
   o(x - r * 0.28, y - r * 0.31, r * 0.36, r * 0.31, '#fff');
 }
+// A gear is a picture that turns. Only the light in its middle changes.
+function gear(r) {
+  round(0, 0, r, bronze, ink, 3);
+  for (let k = 0; k < 12; k++) {
+    g.rotate(tau / 12);
+    p(gold, [-r * 0.14, -r * 0.82], [-r * 0.16, -r * 1.13], [r * 0.16, -r * 1.13], [r * 0.13, -r * 0.82]);
+    l(bright, 1, [-r * 0.14, -r * 1.1], [r * 0.11, -r * 1.1]);
+  }
+  round(0, 0, r * 0.78, ink, gold);
+  for (let k = 0; k < 4; k++) {
+    g.rotate(tau / 4);
+    l(bronze, 2, [0, 0], [r * 0.68, 0]);
+  }
+}
 function clock(x, y, r, t, c) {
+  const size = 2.4 * r + 6;
   at(x, y, t, 1, 1, () => {
-    round(0, 0, r, bronze, ink, 3);
-    for (let k = 0; k < 12; k++) {
-      g.rotate(tau / 12);
-      p(gold, [-r * 0.14, -r * 0.82], [-r * 0.16, -r * 1.13], [r * 0.16, -r * 1.13], [r * 0.13, -r * 0.82]);
-      l(bright, 1, [-r * 0.14, -r * 1.1], [r * 0.11, -r * 1.1]);
-    }
-    round(0, 0, r * 0.78, ink, gold);
-    for (let k = 0; k < 4; k++) {
-      g.rotate(tau / 4);
-      l(bronze, 2, [0, 0], [r * 0.68, 0]);
-    }
+    still('vault gear ' + r, size, size, size / 2, () => gear(r));
     lens(0, 0, r * 0.39, c);
   });
 }

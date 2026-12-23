@@ -1,8 +1,7 @@
 // Supply eligibility, defence, capital sieges, local services, expiry and campaign round trips.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
 const b = await puppeteer.launch({ headless: true, defaultViewport: { width: 1280, height: 800 } });
 try {
   const p = await b.newPage(),
@@ -129,13 +128,13 @@ try {
     if (el.scrollWidth > el.clientWidth + 1) throw Error('overflow');
     disputeState.isle.supplies.sun = state.time;
     frontierFrame(1000);
-    const partial = document.querySelector('[data-realm="sun"]').textContent.includes('5% off');
+    const partial = document.querySelector('[data-realm="sun"] .reportHead strong').textContent;
     const weir = marketDiscount('sun');
     state.time += 721;
     frontierFrame(1000);
     return [partial, weir, marketDiscount('sun'), document.querySelectorAll('.consignment.stocked').length];
   }, left);
-  assert.deepEqual(answer, [true, 5, 0, 0]);
+  assert.deepEqual(answer, ['5% off', 5, 0, 0]);
   assert.deepEqual(errors, []);
   console.log('Passed shipments, counterattack, defence, local services, siege, guide, save and expiry.');
 } finally {

@@ -3,12 +3,13 @@ import { clamp, terrainHash, segmentHitsCircle } from '../core/math.js';
 import { crownBounds, tideWall } from './tide.js';
 import { DEEP, OVERWORLD_WIDTH } from '../core/constants.js';
 
-// x, y, horizontal and vertical reach, suspension crossing. Sites are surveyed away from the roads, towns and caves.
+// x, y, horizontal and vertical reach, suspension crossing (1; 2: its planks give way from time to time, world/faults.js).
+// Sites are surveyed away from the roads, towns and caves.
 // Geometry is independent of the campaign seed, like mountain passes. A new character sees the same crossings.
 const sites = {
   forest: [
     [15020, 5700, 960, 330, 1],
-    [15630, 14900, 670, 270, 1],
+    [15630, 14900, 670, 270, 2],
     [23630, 9700, 670, 270, 0],
     [8020, 11650, 475, 270, 0],
     [26520, 6720, 475, 270, 0],
@@ -24,7 +25,7 @@ const sites = {
     [20120, 19680, 255, 167, 0],
   ],
   claw: [
-    [50510, 32690, 960, 330, 1],
+    [50510, 32690, 960, 330, 2],
     [62230, 37570, 670, 270, 1],
     [63500, 42520, 159, 109, 0],
     [57090, 43900, 161, 111, 0],
@@ -50,7 +51,7 @@ const sites = {
     [32160, 2030, 223, 148, 0],
   ],
   ashfall: [
-    [10940, 34980, 960, 330, 1],
+    [10940, 34980, 960, 330, 2],
     [21740, 37140, 670, 270, 1],
     [18940, 33630, 670, 270, 0],
     [13270, 37380, 475, 270, 0],
@@ -85,7 +86,7 @@ const sites = {
   ],
   pale: [
     [41970, 3810, 960, 330, 1],
-    [42900, 17010, 670, 270, 1],
+    [42900, 17010, 670, 270, 2],
     [37270, 4140, 670, 270, 0],
     [40650, 15380, 475, 270, 0],
     [35260, 29630, 475, 270, 0],
@@ -102,7 +103,7 @@ const sites = {
   ],
   abyss: [
     [2050, 3720, 960, 330, 1],
-    [20740, 2580, 670, 270, 1],
+    [20740, 2580, 670, 270, 2],
     [10280, 5880, 670, 270, 0],
     [23440, 4800, 276, 180, 0],
     [9910, 1200, 209, 139, 0],
@@ -162,7 +163,7 @@ const sites = {
   ],
   spore: [
     [50520, 19900, 960, 330, 1],
-    [51100, 10710, 670, 270, 1],
+    [51100, 10710, 670, 270, 2],
     [42050, 29250, 670, 270, 0],
     [46830, 20620, 475, 270, 0],
     [54230, 18150, 475, 270, 0],
@@ -196,7 +197,7 @@ const sites = {
   ],
   march: [
     [62300, 26630, 960, 330, 1],
-    [71460, 13720, 670, 270, 1],
+    [71460, 13720, 670, 270, 2],
     [65510, 16310, 670, 270, 0],
     [63160, 2470, 475, 270, 0],
     [68260, 28310, 475, 270, 0],
@@ -267,7 +268,7 @@ function fracture(zone, [x, y, rx, ry, span]) {
     const bank = north.filter(([u]) => Math.abs(u - x) < 115).map(([, v]) => v);
     const toe = south.filter(([u]) => Math.abs(u - x) < 115).map(([, v]) => v);
     const material = ['cinder', 'shadow', 'ashfall', 'march', 'abyss', 'cairn', 'glass'].includes(zone) ? 'cobble' : 'wood';
-    bridge = { x, material, top: Math.min(...bank) - 62, bottom: Math.max(...toe) + 62, wide: 64 };
+    bridge = { x, material, top: Math.min(...bank) - 62, bottom: Math.max(...toe) + 62, wide: 64, fragile: span === 2 };
   }
   return { x, y, rx, ry, zone, bridge, points, north, south, n, step, seed, pit, ridge, coastal: x > OVERWORLD_WIDTH };
 }

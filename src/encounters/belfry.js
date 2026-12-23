@@ -1,72 +1,45 @@
 // The Drowned Belfry. A shared courtyard, twin wardens, then the keeper's alternating peals.
-import { sideHint, sideAction, strength } from './annexes.js';
+import { BELL_WEAKENS, sideHint, sideAction, strength } from './annexes.js';
 import { canReach } from '../combat/altitude.js';
 import { simRng } from '../core/seed.js';
-import { spawnHazard } from '../combat/hazards.js';
-import { pocketAt } from '../core/constants.js';
-import { gameSfx, toast, uiChanged, burst } from '../core/events.js';
-import { asPlayer, player, slots, state } from '../core/state.js';
-import { forEachHittable, nearestAlive } from '../core/party.js';
+import { advanceMark, spawnHazard } from '../combat/hazards.js';
+import { announce, burst, fightSfx, toast, uiChanged } from '../core/events.js';
+import { player, state } from '../core/state.js';
+import { forEachHittable, forEachInside, inRoom, nearestAlive } from '../core/party.js';
 import { enemies } from '../world/map.js';
 import { belfryGate } from '../world/relief.js';
-import { bellDoor, bells, stairs, belfry } from '../world/belfry.js';
+import { bells, stairs, belfry } from '../world/belfry.js';
 import { moveEntity } from '../world/collision.js';
-import { encounterActive, fightBusyToast } from './rules.js';
-import { dungeonTeleport } from './dungeon.js';
-import { dropRelic } from '../items/gear.js';
+import { bossFell, dropRelic } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { weapons, weaponBase } from '../player/armory.js';
 import { hurtPlayer } from '../player/damage.js';
-import { gainXp, progress } from '../player/progress.js';
-import { dismount } from '../player/mounts.js';
-import { didDeed } from '../quests/journey.js';
+import { killXp, progress } from '../player/progress.js';
+import { dungeonOf, near, setBeats } from './rooms.js';
 
 export { belfry };
-const inside = (p) => pocketAt(p.x, p.y) === 'belfry';
-const party = () => slots.filter((s) => inside(s.avatar) && !s.sim.dead);
-const near = (o, d, p = player) => Math.hypot(p.x - o.x, p.y - o.y) < d;
+const CROWD = [4, 2, 1]; // how many fight in each room
 const unit = (e) => e.kind === 'bellguard';
 const alive = () => enemies.filter((e) => unit(e) && e.hp > 0);
-const each = (fn) => {
-  for (const s of party()) asPlayer(s, fn);
-};
-const say = (msg) => each(() => toast(msg));
-const reset = () => {
+function reset() {
   Object.assign(belfry, { recovered: 0, tiled: null, mode: 'idle', stage: 0 });
-  bellDoor.open = 0;
   belfry.hazards.length = 0;
   for (let j = enemies.length - 1; j >= 0; j--) if (unit(enemies[j])) enemies.splice(j, 1);
-};
+}
+const { inside, party, each, empty, enter, leave, measure, bar } = dungeonOf('belfry', belfry, reset);
+const atExit = () => near(stairs, 92) || (belfry.mode === 'cleared' && near(bells[2], 225));
 function interact() {
-  if (!inside(player)) {
-    if (!near(belfryGate, 100)) return;
-    if (encounterActive('belfry')) return fightBusyToast();
-    if (belfry.mode === 'cleared') return toast('WAIT FOR THE PARTY TO LEAVE');
-    if (belfry.mode === 'idle') {
-      reset();
-      belfry.run++;
-      belfry.mode = 'ready';
-    }
-    if (player.mount || player.mounting > 0) dismount();
-    player.alt = 0;
-    dungeonTeleport(stairs.x, stairs.y);
-    toast('EAST TO THE NAVE · RING SIDE CHOIRS TO WEAKEN PEALS');
-  } else if (sideAction('belfry', belfry, each)) return;
-  else if (near(stairs, 92) || (belfry.mode === 'cleared' && near(bells[2], 225))) {
-    dungeonTeleport(belfryGate.x, belfryGate.y + 42);
-    if (!party().length) reset();
-  }
+  if (!inside()) {
+    if (near(belfryGate, 100)) enter(stairs, 'ready', 'EAST TO THE NAVE · RING SIDE CHOIRS TO WEAKEN PEALS');
+  } else if (!sideAction('belfry', belfry, each) && atExit()) leave(belfryGate.x, belfryGate.y + 42);
 }
 function awaken(group) {
   const i = belfry.stage,
-    b = bells[i],
-    n = [4, 2, 1][i];
-  const lv = Math.min(50, Math.round(group.reduce((a, s) => a + s.avatar.level, 0) / group.length));
-  belfry.level = lv;
-  belfry.scale = 1 + 0.64 * (group.length - 1);
-  const hp = Math.round([76, 242, 875][i] * (1 + (lv - 1) * 0.108) * belfry.scale);
+    b = bells[i];
+  measure(group, 50);
+  const hp = Math.round([76, 242, 875][i] * (1 + (belfry.level - 1) * 0.108) * belfry.scale);
   belfry.mode = 'battle';
-  for (let k = 0; k < n; k++) {
+  for (let k = 0; k < CROWD[i]; k++) {
     const x = b.x + 98 + Math.cos(k * 1.57) * (i === 0 ? 128 : 0),
       y = b.y + (i === 0 ? Math.sin(k * 1.57) * 145 : i === 1 ? (k ? 165 : -165) : 0);
     enemies.push({
@@ -87,10 +60,8 @@ function awaken(group) {
       face: 3.14,
     });
   }
-  each(() => {
-    toast(i === 2 ? 'ORREN · THE KEEPER BELOW' : b.name.toUpperCase());
-    gameSfx('horn');
-  });
+  announce(i === 2 ? 'ORREN · THE KEEPER BELOW' : b.name.toUpperCase());
+  fightSfx('horn');
 }
 function warn(x, y, r, inner, wait, base) {
   belfry.hazards.push(
@@ -100,8 +71,10 @@ function warn(x, y, r, inner, wait, base) {
       r,
       inner,
       wait,
+      life: 0.34,
+      kind: 'bell',
       age: 0,
-      damage: base * (1 - 0.08 * strength('belfry', belfry)) * (1 + 0.057 * (belfry.level - 1)),
+      damage: base * (1 - (BELL_WEAKENS / 100) * strength('belfry', belfry)) * (1 + 0.057 * (belfry.level - 1)),
     }),
   );
 }
@@ -111,8 +84,6 @@ function act(e, dt) {
     dx = p.x - e.x,
     dy = p.y - e.y,
     d = Math.hypot(dx, dy) || 1;
-  e.hit = Math.max(0, e.hit - dt);
-  e.slow = Math.max(0, e.slow - dt);
   e.face = Math.atan2(dy, dx);
   e.wind = Math.max(0, (e.wind || 0) - dt);
   if (!e.wind && d > [38, 168, 119][e.role]) {
@@ -120,6 +91,7 @@ function act(e, dt) {
     moveEntity(e, (dx * speed) / d, (dy * speed) / d);
   }
   if ((e.attackIn -= dt) > 0) return;
+  const before = belfry.hazards.length;
   e.casts++;
   e.wind = 0.82;
   if (e.role === 0) {
@@ -137,7 +109,7 @@ function act(e, dt) {
       warn(e.x, e.y, 760, 160, 2.52, 37);
       e.wind = 2.65;
       e.attackIn = hard ? 3.06 : 3.7;
-      say('DOUBLE PEAL · OUT, THEN IN');
+      announce('DOUBLE PEAL · OUT, THEN IN');
     } else if (e.casts % 3 === 2) {
       for (const s of party()) warn(s.avatar.x, s.avatar.y, 112, 0, 1.14, 32);
       e.attackIn = hard ? 1.55 : 2.12;
@@ -150,33 +122,33 @@ function act(e, dt) {
       e.attackIn = 2.26;
     }
   }
+  setBeats(e, belfry.hazards.slice(before), { lock: e.wind });
 }
 function tick(dt) {
-  bellDoor.open = belfry.stage;
   for (let j = belfry.hazards.length - 1; j >= 0; j--) {
     const h = belfry.hazards[j];
-    h.age += dt;
+    advanceMark(h, dt);
     if (!h.hit && h.age >= h.wait) {
       h.hit = true;
-      gameSfx('lastBell');
+      fightSfx('lastBell');
       forEachHittable(() => {
         const d = Math.hypot(player.x - h.x, player.y - h.y);
         if (
-          inside(player) &&
+          inside() &&
           player.inv <= 0 &&
-          d < h.r + player.r * 0.5 &&
-          (!h.inner || d > h.inner - player.r * 0.5) &&
+          d < h.r + player.r * 0.6 &&
+          (!h.inner || d > h.inner - player.r * 0.4) &&
           canReach(h, player, 'area')
         )
           hurtPlayer(h.damage, 0.65, 8, 'THE BELL TOLLS');
       });
     }
-    if (h.age > h.wait + 0.34) belfry.hazards.splice(j, 1);
+    if (h.age > h.wait + h.life) belfry.hazards.splice(j, 1);
   }
 }
 function update(dt) {
   if (belfry.mode === 'idle') return;
-  if (!slots.some((s) => inside(s.avatar))) return reset();
+  if (empty()) return reset();
   const group = party();
   if (belfry.mode === 'ready' && group.some((s) => near(bells[belfry.stage], 290, s.avatar))) awaken(group);
   tick(dt);
@@ -187,20 +159,15 @@ function kill(e) {
   belfry.hazards.length = 0;
   const last = belfry.stage === 2;
   belfry.stage++;
-  bellDoor.open = belfry.stage;
   belfry.mode = last ? 'cleared' : 'ready';
-  const gold = last ? 14 : 4;
-  each(() => {
-    gainXp(last ? 24 : 6);
-    grantCurrency('coin', gold);
-    if (!last) {
-      toast('THE BRIDGE RISES · CONTINUE EAST');
-      gameSfx('heal');
-      return;
-    }
+  fightSfx(last ? 'victory' : 'heal');
+  if (!last) announce('THE BRIDGE RISES · CONTINUE EAST');
+  forEachInside('belfry', () => {
+    killXp(e, last ? 24 : 6);
+    const gold = grantCurrency('coin', last ? 14 : 4);
+    if (!last) return;
+    bossFell('belfry');
     const p = progress();
-    didDeed('belfry');
-    if (!p.bosses.includes('belfry')) p.bosses.push('belfry');
     p.bellRuns = (p.bellRuns || 0) + 1;
     if (!p.bellWon && (p.bellRuns >= 20 || simRng() < 0.03)) {
       p.bellWon = true;
@@ -209,11 +176,7 @@ function kill(e) {
       item.name = w.name;
       item.lore = 'For nine years it rang under the tide.';
       toast('LEGENDARY · BELL OF THE DROWNED · ' + gold + ' GOLD');
-    } else {
-      grantCurrency('frostCrystal', 3); // worth 4 gold each (items/loot.js)
-      toast(gold + 12 + ' GOLD' + (p.bellWon ? '' : ' · BELL ' + p.bellRuns + '/20'));
-    }
-    gameSfx('victory');
+    } else toast(gold + grantCurrency('frostCrystal', 3) + ' GOLD' + (p.bellWon ? '' : ' · BELL ' + p.bellRuns + '/20'));
     uiChanged('bag');
     uiChanged('frontRefresh');
   });
@@ -221,6 +184,8 @@ function kill(e) {
 export const belfryFight = {
   id: 'belfry',
   busy: () => belfry.mode !== 'idle',
+  joins: inRoom('belfry'),
+  loud: () => belfry.mode === 'battle',
   state: belfry,
   reset,
   update,
@@ -231,26 +196,19 @@ export const belfryFight = {
   hazards: () => [['Be', belfry.hazards]],
   guestTick: tick,
   hint() {
-    if (!inside(player)) return near(belfryGate, 100) ? 'E · ENTER THE DROWNED BELFRY · SCALES WITH PARTY' : '';
-    const side = sideHint('belfry', belfry);
-    if (side) return side;
-    return near(stairs, 92) || (belfry.mode === 'cleared' && near(bells[2], 225)) ? 'E · RETURN TO SALTWIND STRAND' : '';
+    if (!inside()) return near(belfryGate, 100) ? 'E · ENTER THE DROWNED BELFRY · SCALES WITH PARTY' : '';
+    return sideHint('belfry', belfry) || (atExit() ? 'E · RETURN TO SALTWIND STRAND' : '');
   },
   start: interact,
   bar() {
-    if (!inside(player) || belfry.mode !== 'battle') return null;
-    const list = alive();
+    const list = inside() && belfry.mode === 'battle' ? alive() : [],
+      i = belfry.stage;
     if (!list.length) return null;
-    const hp = list.reduce((sum, o) => sum + o.hp, 0);
-    return {
-      title: belfry.stage === 2 ? 'ORREN, THE KEEPER BELOW' : bells[belfry.stage].name.toUpperCase(),
-      status: 'ROOM ' + (belfry.stage + 1) + ' / 3 · ' + Math.ceil(hp) + ' HP',
-      share: hp / (list[0].max * [4, 2, 1][belfry.stage]),
-      spirit: true,
-    };
+    const title = i === 2 ? 'ORREN, THE KEEPER BELOW' : bells[i].name.toUpperCase();
+    return { ...bar(title, `ROOM ${i + 1} / 3`, list, CROWD[i]), spirit: true };
   },
   marks: () =>
-    inside(player)
+    inside()
       ? [[stairs.x, stairs.y, '#ffd966', 5], ...bells.map((o) => [o.x, o.y, '#9af2ed', 4])]
       : [[belfryGate.x, belfryGate.y, '#85fff1', 5]],
   names: () => [[belfryGate.x, belfryGate.y, 'DROWNED BELFRY', '#88f6f1']],

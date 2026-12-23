@@ -1,64 +1,17 @@
 // Title screen: name, colour, host/join, origin picker.
 import { readSlot } from '../save/archive.js';
-import { loadCampaign, heroLabel, titleSaves } from './campaigns.js';
-import { emblem } from './medallions.js';
-import { mastered } from '../player/abilities/hemomancer.js';
-import { recoveryTime } from '../player/progress.js';
-import { skillCard } from './spellbook.js';
+import { continueCampaign, heroLabel, titleSaves } from './campaigns.js';
 import { validStyle } from '../player/appearance.js';
-import { costFactor, pathTalent, spentTotal } from '../player/talents.js';
 import { clamp } from '../core/math.js';
 import { terrainLab, NET, NET_PARAMS } from '../core/session.js';
-import { gear, PLAYER_COLORS, localSlot, player, skills, slots, state } from '../core/state.js';
-import { CLASS_DEFS, classOf, validBody, validClass, validRace } from '../player/origins.js';
-import { skillUI } from './hud.js';
+import { PLAYER_COLORS, localSlot, slots } from '../core/state.js';
+import { validBody, validClass, validRace } from '../player/classes.js';
 import { setupAtelier } from './atelier.js';
 
-const traits = {
-  warrior: 'Cleave through packs, charge into battle and fight under your War Banner.',
-  necromancer: 'Command a skeletal army, trap your enemies in bone and harvest their souls.',
-  mage: 'Freeze a crowd, call down meteors and blink out of danger.',
-  shadowstalker: 'Build Edges with knives, drain poisoned foes and spend your Edges to execute and vanish.',
-  hemomancer: 'Heal your party, or Rook and Linnet when solo. Link wounds and call a Blood Eclipse.',
-  ranger: 'Hunt with a bow, crossbow or gun. Your wolf attacks the targets you mark.',
-};
-export function syncClassHud(haste) {
-  const d = classOf();
-  const build = [player.raceId, player.bodyId, gear.mainhand?.weapon, spentTotal(), haste, mastered()].join(':');
-  const primary = player.level + ':' + (player.frenzyUntil > state.time);
-  for (let i = 0; i < 5; i++) {
-    const b = skillUI[i].b;
-    const path = skills[i].path || 0,
-      key = build + ':' + path + (i === 0 ? ':' + primary : '');
-    if (b.dataset.origin === player.classId && b.dataset.pathId === key) continue;
-    b.dataset.pathId = key;
-    const card = skillCard(d, i);
-    b.classList.toggle('specialised', !!path);
-    b.dataset.origin = player.classId || 'legacy';
-    b.querySelector('b').textContent = card.name;
-    b.querySelector(':scope > span:not(.skill-art)').textContent = card.label.split(' · ')[1];
-    b.querySelector('.skill-art').style.setProperty('--spell-color', d.color);
-    const row = Object.keys(CLASS_DEFS).indexOf(player.classId);
-    b.style.setProperty('--row', Math.max(0, row));
-    b.style.setProperty('--column', i);
-    b.querySelector('.skill-art').style.setProperty('background', emblem(card.icon) + ' center/cover', 'important');
-    b.setAttribute('aria-label', card.label);
-    b.dataset.tip =
-      card.name +
-      ' · ' +
-      card.note +
-      '  •  ' +
-      Math.round(skills[i].cost * costFactor(i) * (mastered() ? 5 : 10)) / 10 +
-      ' Ember  •  ' +
-      Math.round(recoveryTime(i, haste) * 100) / 100 +
-      's' +
-      (path ? ' · ' + pathTalent(i).name + ' · ' + pathTalent(i).text : '');
-  }
-}
 export function setupOrigins() {
   const root = document.getElementById('originPicker');
   if (!root) return;
-  setupAtelier(root, profile, saveProfile, traits);
+  setupAtelier(root, profile, saveProfile);
 }
 // ---- Lobby (Phase 5): name, colour, solo / host / join --------------------------------------------------
 // The profile is remembered in this browser. Host and Join navigate to ?mp=new or ?mp=CODE (the game has to
@@ -187,6 +140,13 @@ function fitTitle() {
   new MutationObserver(later).observe(overlay, { attributes: true, attributeFilter: ['style', 'class'] });
   fit();
 }
+// The title for a hero who goes on with a saved campaign.
+export function welcomeBack(d) {
+  const nameEl = document.getElementById('playerName');
+  lobbyStartButton(true, 'CONTINUE ADVENTURE');
+  document.getElementById('sub').textContent = '';
+  if (typeof d.heroName === 'string' && !NET_PARAMS.get('name')) nameEl.value = profile.name = d.heroName.slice(0, 16);
+}
 export function setupLobby() {
   titleVideo();
   fitTitle();
@@ -242,14 +202,11 @@ export function setupLobby() {
     resume.id = 'continueGame';
     resume.className = 'secondary';
     resume.textContent = 'Continue  ·  ' + heroLabel(d);
-    resume.onclick = loadCampaign;
+    resume.onclick = continueCampaign;
     document.getElementById('start').before(resume);
     document.getElementById('sub').textContent = 'A new campaign keeps your current save as a backup.';
   }
-  if (NET_PARAMS.has('resume') && d) {
-    lobbyStartButton(true, 'CONTINUE ADVENTURE');
-    if (typeof d.heroName === 'string' && !NET_PARAMS.get('name')) nameEl.value = profile.name = d.heroName.slice(0, 16);
-  }
+  if (NET_PARAMS.has('resume') && d) welcomeBack(d);
   titleSaves();
   if (globalThis.__riftArt) {
     document.getElementById('onlineMenu').style.display = 'none';

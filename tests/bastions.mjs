@@ -1,7 +1,6 @@
 // Breakable contact, grounded jumps and faction ownership on the shared simulation.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 const browser = await puppeteer.launch({ headless: true });
 try {
   const page = await browser.newPage(),

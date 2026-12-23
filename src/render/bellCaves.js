@@ -1,11 +1,11 @@
 // Hand built bell vaults. The active cave keeps one stonework plate; only heat, water, bells and combat move.
 import { paintGate } from './doorways.js';
-import { kilnFloor } from './kiln.js';
+import { forgetKiln, kilnFloor } from './kiln.js';
 import { ctx as g, W, H, cam, stillCanvas } from './canvas.js';
-import { depthSource } from './depth.js';
+import { depthSource, liftOf } from './depth.js';
 import { state, player } from '../core/state.js';
 import { glow, shade, plaque } from './landscape.js';
-import { dens } from '../world/aerie.js';
+import { dens } from '../world/bellCaves.js';
 const { sin, cos, PI, min, abs, hypot } = Math;
 const tau = PI * 2,
   pair = [-1, 1],
@@ -420,13 +420,14 @@ export function drawDens() {
   if (plate) {
     plate.width = 0;
     plate = which = undefined;
+    forgetKiln();
   }
   if (hooked) return;
   hooked = true;
   depthSource((add) => {
     for (const d of dens) {
       const { x, y } = d.gate;
-      if (x > cam.x - 430 && x < cam.x + W + 430 && y > cam.y - 270 && y < cam.y + H + 620) add(y, () => mouth(d), d.gate);
+      if (x > cam.x - 430 && x < cam.x + W + 430 && y > cam.y - 270 && y < cam.y + H + 620) add(y, mouth, d, liftOf(d.gate));
     }
   });
 }

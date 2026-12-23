@@ -2,9 +2,10 @@
 import { campsites } from '../world/copses.js';
 import { state } from '../core/state.js';
 import { cam, ctx, W, H, stillCanvas } from './canvas.js';
-import { depthSource } from './depth.js';
+import { depthSource, liftOf } from './depth.js';
 import { brush } from './understory.js';
 import { glow, shade } from './landscape.js';
+import { shelf } from './pictures.js';
 
 const ink = '#181728',
   cream = '#ffeeb0',
@@ -193,24 +194,20 @@ function loom(b, v, [shade, cloth, light]) {
   brass(b, 57, -112, 6);
 }
 
-const tiles = new Map(),
+const tiles = shelf(),
   drawings = { bivouac, apiary, mill, bones, furnace, astrolabe, loom, sail, dial };
 function image(kind, v) {
-  const key = kind + v;
-  if (!tiles.has(key)) {
-    const moving = kind === 'sail' || kind === 'dial';
-    const canvas = stillCanvas(moving ? 304 : kind === 'bones' ? 540 : 464, moving ? 304 : 376);
-    const g = canvas.getContext('2d');
-    g.scale(2, 2);
-    const foot = moving ? 76 : 158;
-    g.translate(canvas.width / 4, foot);
-    drawings[kind](brush(g), v, colours[v]);
-    tiles.set(key, { canvas, foot });
-  }
-  return tiles.get(key);
+  const moving = kind === 'sail' || kind === 'dial';
+  const canvas = stillCanvas(moving ? 304 : kind === 'bones' ? 540 : 464, moving ? 304 : 376);
+  const g = canvas.getContext('2d');
+  g.scale(2, 2);
+  const foot = moving ? 76 : 158;
+  g.translate(canvas.width / 4, foot);
+  drawings[kind](brush(g), v, colours[v]);
+  return { canvas, foot };
 }
 function place(kind, v) {
-  const { canvas, foot } = image(kind, v);
+  const { canvas, foot } = tiles.keep(kind + v, () => image(kind, v));
   ctx.drawImage(canvas, -canvas.width / 4, -foot, canvas.width / 2, canvas.height / 2);
 }
 function fire(t) {
@@ -279,6 +276,6 @@ function paint(o) {
 export function setupCampsites() {
   depthSource((add) => {
     for (const p of campsites)
-      if (p.x > cam.x - 155 && p.x < cam.x + W + 155 && p.y > cam.y - 93 && p.y < cam.y + H + 425) add(p.y, paint, p);
+      if (p.x > cam.x - 155 && p.x < cam.x + W + 155 && p.y > cam.y - 93 && p.y < cam.y + H + 425) add(p.y, paint, p, liftOf(p));
   });
 }

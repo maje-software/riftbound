@@ -2,27 +2,53 @@
 // huts, fires, docks and plants, drawn in the depth-sorted pass (render/depth.js).
 import { clipOcean, drawSkerry } from './tidewater.js';
 import { W, H, cam, ctx } from './canvas.js';
-import { dashes } from './dashes.js';
-import { depthSource } from './depth.js';
+import { depthSource, liftOf } from './depth.js';
 import { drawContinuousGround } from './ground.js';
 import { still } from './battlePaint.js';
 import { canopy, glow, shade } from './landscape.js';
 import { isles } from '../world/relief.js';
 import { camps, ferries, isleProps } from '../world/homelands.js';
-import { hash2 } from '../core/math.js';
+import { hash2, insideOutline } from '../core/math.js';
 import { state } from '../core/state.js';
 
-// The outline of an isle: closed, so there is never an exposed end cap, as a path and as points. It never changes.
-const shores = new WeakMap();
+// The outline of an isle: closed, so there is never an exposed end cap, as one path and cut into pieces with their boxes.
+// It never changes. rim: the pieces near the view when it was last drawn, as one path.
+const shores = new WeakMap(),
+  PIECE = 12, // points to a piece
+  REACH = 230; // the shallows reach this far to each side of it
 function shoreOf(o) {
   let shore = shores.get(o);
-  if (!shore) {
-    const path = new Path2D();
-    for (const [x, y] of o.pts) path.lineTo(x, y);
-    path.closePath();
-    shores.set(o, (shore = { path, ring: [...o.pts, o.pts[0]] }));
+  if (shore) return shore;
+  const path = new Path2D(),
+    ring = [...o.pts, o.pts[0]],
+    pieces = [];
+  for (const [x, y] of o.pts) path.lineTo(x, y);
+  path.closePath();
+  for (let i = 0; i < o.pts.length; i += PIECE) {
+    const points = ring.slice(i, i + PIECE + 1), // ends where the next one begins
+      xs = points.map((p) => p[0]),
+      ys = points.map((p) => p[1]);
+    pieces.push({ points, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), near: false });
   }
+  shores.set(o, (shore = { path, pieces, rim: null }));
   return shore;
+}
+// The part of its shore in or near the view, or null.
+function rimInView(shore) {
+  let any = false,
+    same = !!shore.rim;
+  for (const p of shore.pieces) {
+    const near = p.x1 > cam.x - REACH && p.x0 < cam.x + W + REACH && p.y1 > cam.y - REACH && p.y0 < cam.y + H + REACH;
+    if (near !== p.near) same = false;
+    if (near) any = true;
+    p.near = near;
+  }
+  if (!any) return (shore.rim = null);
+  if (same) return shore.rim;
+  shore.rim = new Path2D();
+  for (const { near, points } of shore.pieces)
+    if (near) points.forEach(([x, y], i) => (i ? shore.rim.lineTo(x, y) : shore.rim.moveTo(x, y)));
+  return shore.rim;
 }
 function stroke(g, path, width, color) {
   g.lineWidth = width;
@@ -44,9 +70,10 @@ export function drawIsleLand(g, map = null) {
       g.restore();
       continue;
     }
-    const { path, ring } = shoreOf(o);
+    const shore = shoreOf(o),
+      { path } = shore;
     // The Claw's shallows end at the mainland's own shore, like the surf beside them.
-    if (o.id === 'claw') clipOcean(g);
+    if (o.id === 'claw') clipOcean(g, !!map);
     if (map) {
       stroke(g, path, 436, '#1f596b');
       stroke(g, path, 262, '#3d9094');
@@ -59,29 +86,27 @@ export function drawIsleLand(g, map = null) {
       g.restore();
       continue;
     }
-    for (const [w, c] of [
-      [420, '#1c4b6188'],
-      [270, '#1a687c'],
-      [170, '#258293'],
-      [110, '#5eb3b1'],
-    ])
-      stroke(g, path, w, c);
+    const rim = rimInView(shore);
+    if (!rim) {
+      // No shore in sight: all of the view is land, or none of it.
+      if (insideOutline(o.pts, cam.x + W / 2, cam.y + H / 2)) drawContinuousGround();
+      g.restore();
+      continue;
+    }
+    stroke(g, rim, 420, '#1c4b6188');
+    stroke(g, rim, 270, '#1a687c');
+    stroke(g, rim, 170, '#258293');
+    stroke(g, rim, 110, '#5eb3b1');
     // Surf that comes and goes: only its seaward fringe shows past the beach drawn over it.
-    g.save();
     g.globalAlpha = 0.55 + 0.3 * Math.sin(t * 1.3);
-    g.strokeStyle = '#e8fff6';
-    g.lineWidth = 122 + 8 * Math.sin(t * 0.9);
-    g.stroke(dashes(ring, [30, 14], -t * 14));
-    g.restore();
+    stroke(g, rim, 122 + 8 * Math.sin(t * 0.9), '#e8fff6');
+    g.globalAlpha = 1;
     g.save();
     g.clip(path);
     drawContinuousGround();
     g.restore();
-    for (const [w, c] of [
-      [96, '#c4a164'],
-      [64, '#e5c78a'],
-    ])
-      stroke(g, path, w, c);
+    stroke(g, rim, 96, '#c4a164');
+    stroke(g, rim, 64, '#e5c78a');
     g.restore();
   }
 }
@@ -164,8 +189,7 @@ const HUT = {
     poly('#3a1820', [-w * 0.5, 0, 0, -h, w * 0.5, 0]);
     poly('#5a2430', [0, -h, w * 0.5, 0, w * 0.12, 0], null);
     poly('#160a0e', [-w * 0.14, 0, 0, -h * 0.5, w * 0.14, 0]);
-    for (const d of [-1, 1])
-      poly('#e8dcc4', [d * 2, -h + 4, d * 16, -h - 22, d * 19, -h - 20, d * 5, -h + 6], '#3a2a2a', 1.4);
+    for (const d of [-1, 1]) poly('#e8dcc4', [d * 2, -h + 4, d * 16, -h - 22, d * 19, -h - 20, d * 5, -h + 6], '#3a2a2a', 1.4);
     for (let i = 0; i < 3; i++)
       poly('#a8413a', [-w * 0.36 + i * 10, -h * 0.22, -w * 0.3 + i * 10, -h * 0.4, -w * 0.25 + i * 10, -h * 0.22], null);
   },
@@ -248,151 +272,166 @@ function drawFire(o) {
     oval(x + Math.sin(t * 2 + i) * 8, y - 30 - k * 60, 1.6, 1.6, `rgba(255,190,90,${1 - k})`);
   }
 }
-// A wooden jetty out over the water, with the ferry boat rocking at its end.
+// A wooden jetty out over the water, with the ferry boat rocking upright at its end.
 function drawJetty(f) {
-  const t = state.time;
+  const t = state.time,
+    turn = f.angle + Math.PI / 2;
   ctx.save();
   ctx.translate(f.x, f.y);
-  ctx.rotate(f.angle + Math.PI / 2);
-  for (let i = 0; i < 9; i++)
-    poly(i % 2 ? '#8a6238' : '#7a5530', [-26, -i * 22, 26, -i * 22, 26, -i * 22 - 20, -26, -i * 22 - 20], '#2a1a10', 1.5);
-  for (const x of [-28, 28]) for (let i = 0; i < 4; i++) oval(x, -i * 60 - 10, 5, 5, '#4a3020');
-  ctx.translate(0, -230 + Math.sin(t * 1.4) * 3);
-  ctx.rotate(Math.sin(t * 1.1) * 0.04);
-  poly('#5a3a24', [-34, -10, 34, -10, 26, 14, -26, 14]);
-  poly('#8a6238', [-30, -8, 30, -8, 24, 8, -24, 8], null);
-  poly('#e9e2cf', [2, -12, 2, -62, 30, -16]);
+  ctx.rotate(turn);
+  still('jetty', 80, 210, 204, () => {
+    for (let i = 0; i < 9; i++)
+      poly(i % 2 ? '#8a6238' : '#7a5530', [-26, -i * 22, 26, -i * 22, 26, -i * 22 - 20, -26, -i * 22 - 20], '#2a1a10', 1.5);
+    for (const x of [-28, 28]) for (let i = 0; i < 4; i++) oval(x, -i * 60 - 10, 5, 5, '#4a3020');
+  });
+  ctx.translate(0, -230);
+  ctx.rotate(Math.sin(t * 1.1) * 0.04 - turn);
+  ctx.translate(0, Math.sin(t * 1.4) * 3);
+  still('ferry boat', 80, 86, 68, () => {
+    poly('#5a3a24', [-34, -10, 34, -10, 26, 14, -26, 14]);
+    poly('#8a6238', [-30, -8, 30, -8, 24, 8, -24, 8], null);
+    poly('#e9e2cf', [2, -12, 2, -62, 30, -16]);
+  });
   ctx.restore();
+}
+// What grows and lies on the isles: pictures of one size, stretched to that of each piece. Only the palms sway.
+function piece(o, name, w, h, foot, paint, turn = 0) {
+  ctx.save();
+  ctx.translate(o.x, o.y);
+  ctx.rotate(turn);
+  ctx.scale(o.scale, o.scale);
+  still('isle ' + name, w, h, foot, paint);
+  ctx.restore();
+}
+function palmTrunk(lean) {
+  shade(0, 0, 34, 10);
+  for (const [w, c] of [
+    [11, '#2a1a10'],
+    [8, '#9a7246'],
+  ]) {
+    ctx.strokeStyle = c;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(lean * 0.2, -80, lean, -150);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#6e4e2c';
+  ctx.lineWidth = 2;
+  for (let i = 1; i < 9; i++) {
+    const u = i / 9,
+      x = lean * u * u,
+      y = -150 * u;
+    ctx.beginPath();
+    ctx.moveTo(x - 4, y);
+    ctx.lineTo(x + 4, y + 2);
+    ctx.stroke();
+  }
+}
+function palmCrown() {
+  for (let i = 0; i < 7; i++) {
+    const a = -Math.PI / 2 + (i - 3) * 0.55,
+      L = 62 + (i % 2) * 14,
+      ex = Math.cos(a) * L,
+      ey = Math.sin(a) * L * 0.6 + Math.abs(i - 3) * 9;
+    ctx.fillStyle = i % 2 ? '#3f8a3a' : '#5fae48';
+    ctx.strokeStyle = '#13240f';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(ex * 0.5, ey * 0.5 - 22, ex, ey);
+    ctx.quadraticCurveTo(ex * 0.5, ey * 0.5 - 6, 0, 0);
+    ctx.fill();
+    ctx.stroke();
+  }
+  for (const [x, y] of [
+    [-5, 5],
+    [5, 6],
+    [0, 10],
+  ])
+    oval(x, y, 5, 5, '#6a4a22');
 }
 const PROP = {
   palm(o) {
     const t = state.time,
-      q = o.scale,
-      lean = (o.seed - 0.5) * 50 * q + Math.sin(t * 1.2 + o.seed * 9) * 3;
-    shade(o.x, o.y, 34 * q, 10 * q);
+      bend = Math.round((o.seed - 0.5) * 6), // seven ways to lean
+      lean = bend * 8;
     ctx.save();
     ctx.translate(o.x, o.y);
-    ctx.strokeStyle = '#2a1a10';
-    ctx.lineWidth = 11 * q;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(lean * 0.2, -80 * q, lean, -150 * q);
-    ctx.stroke();
-    ctx.strokeStyle = '#9a7246';
-    ctx.lineWidth = 8 * q;
-    ctx.stroke();
-    ctx.strokeStyle = '#6e4e2c';
-    ctx.lineWidth = 2;
-    for (let i = 1; i < 9; i++) {
-      const u = i / 9,
-        x = lean * u * u,
-        y = -150 * q * u;
-      ctx.beginPath();
-      ctx.moveTo(x - 4 * q, y);
-      ctx.lineTo(x + 4 * q, y + 2);
-      ctx.stroke();
-    }
-    ctx.translate(lean, -150 * q);
-    for (let i = 0; i < 7; i++) {
-      const a = -Math.PI / 2 + (i - 3) * 0.55 + Math.sin(t * 1.6 + i + o.seed * 5) * 0.06,
-        L = (62 + (i % 2) * 14) * q,
-        ex = Math.cos(a) * L,
-        ey = Math.sin(a) * L * 0.6 + Math.abs(i - 3) * 9 * q;
-      ctx.fillStyle = i % 2 ? '#3f8a3a' : '#5fae48';
-      ctx.strokeStyle = '#13240f';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.quadraticCurveTo(ex * 0.5, ey * 0.5 - 22 * q, ex, ey);
-      ctx.quadraticCurveTo(ex * 0.5, ey * 0.5 - 6 * q, 0, 0);
-      ctx.fill();
-      ctx.stroke();
-    }
-    for (const [x, y] of [
-      [-5, 5],
-      [5, 6],
-      [0, 10],
-    ])
-      oval(x * q, y * q, 5 * q, 5 * q, '#6a4a22');
+    ctx.scale(o.scale, o.scale);
+    ctx.rotate(0.02 * Math.sin(t * 1.2 + o.seed * 9));
+    still('isle palm ' + bend, 90, 186, 166, () => palmTrunk(lean));
+    ctx.translate(lean, -150);
+    ctx.rotate(0.05 * Math.sin(t * 1.6 + o.seed * 5));
+    still('isle palm crown', 160, 100, 66, palmCrown);
     ctx.restore();
   },
   tree: (o) => canopy(o, o.scale * 0.95, 'forest', o.biome === 'claw' ? 7 : o.seed > 0.5 ? 3 : 4),
   bush(o) {
-    const q = o.scale,
-      autumn = o.biome === 'claw';
-    shade(o.x, o.y, 24 * q, 7 * q);
-    for (let i = 0; i < 5; i++)
-      oval(
-        o.x + (i - 2) * 9 * q,
-        o.y - 12 * q - (i % 2) * 7 * q,
-        13 * q,
-        11 * q,
-        autumn ? ['#b4542a', '#d9822e', '#8a3a1e'][i % 3] : ['#2f6a2a', '#4f8f3a', '#3f7a33'][i % 3],
-      );
-    for (let i = 0; i < 4; i++)
-      oval(o.x + (i - 1.5) * 9 * q, o.y - 14 * q - (i % 2) * 6, 2.4, 2.4, autumn ? '#ffd36a' : '#f05a6a');
+    const autumn = o.biome === 'claw';
+    piece(o, autumn ? 'autumn bush' : 'bush', 76, 52, 38, () => {
+      shade(0, 0, 24, 7);
+      for (let i = 0; i < 5; i++)
+        oval(
+          (i - 2) * 9,
+          -12 - (i % 2) * 7,
+          13,
+          11,
+          (autumn ? ['#b4542a', '#d9822e', '#8a3a1e'] : ['#2f6a2a', '#4f8f3a', '#3f7a33'])[i % 3],
+        );
+      for (let i = 0; i < 4; i++) oval((i - 1.5) * 9, -14 - (i % 2) * 6, 2.4, 2.4, autumn ? '#ffd36a' : '#f05a6a');
+    });
   },
   rock(o) {
-    const q = o.scale;
-    shade(o.x, o.y + 2, 22 * q, 6 * q);
-    poly('#6e6a72', [
-      o.x - 20 * q,
-      o.y,
-      o.x - 14 * q,
-      o.y - 16 * q,
-      o.x + 4 * q,
-      o.y - 20 * q,
-      o.x + 20 * q,
-      o.y - 6 * q,
-      o.x + 16 * q,
-      o.y + 2,
-    ]);
-    poly(
-      '#9a96a0',
-      [o.x - 12 * q, o.y - 14 * q, o.x + 3 * q, o.y - 18 * q, o.x + 6 * q, o.y - 10 * q, o.x - 8 * q, o.y - 8 * q],
-      null,
-    );
+    piece(o, 'rock', 60, 38, 26, () => {
+      shade(0, 2, 22, 6);
+      poly('#6e6a72', [-20, 0, -14, -16, 4, -20, 20, -6, 16, 2]);
+      poly('#9a96a0', [-12, -14, 3, -18, 6, -10, -8, -8], null);
+    });
   },
+  // Four ways to lie on the beach.
   shells(o) {
-    for (let i = 0; i < 3; i++) {
-      const x = o.x + (hash2(i, o.seed * 99) - 0.5) * 40,
-        y = o.y + (hash2(o.seed * 99, i) - 0.5) * 20;
-      poly(['#f3d9c4', '#f6b8a8', '#e9e2cf'][i], [x - 6, y + 3, x, y - 6, x + 6, y + 3], '#7a5a48', 1);
-    }
+    const lie = Math.floor(o.seed * 4);
+    piece(o, 'shells ' + lie, 60, 40, 22, () => {
+      for (let i = 0; i < 3; i++) {
+        const x = (hash2(i, lie * 25 + 9) - 0.5) * 40,
+          y = (hash2(lie * 25 + 9, i) - 0.5) * 20;
+        poly(['#f3d9c4', '#f6b8a8', '#e9e2cf'][i], [x - 6, y + 3, x, y - 6, x + 6, y + 3], '#7a5a48', 1);
+      }
+    });
   },
   driftwood(o) {
-    const q = o.scale;
-    ctx.save();
-    ctx.translate(o.x, o.y);
-    ctx.rotate(o.seed * 3);
-    poly('#cdbfa4', [-32 * q, -4, 30 * q, -6, 34 * q, 3, -30 * q, 5], '#5a4a38', 1.5);
-    poly('#cdbfa4', [10 * q, -4, 22 * q, -16, 26 * q, -14, 16 * q, -2], '#5a4a38', 1.2);
-    ctx.restore();
+    const paint = () => {
+      poly('#cdbfa4', [-32, -4, 30, -6, 34, 3, -30, 5], '#5a4a38', 1.5);
+      poly('#cdbfa4', [10, -4, 22, -16, 26, -14, 16, -2], '#5a4a38', 1.2);
+    };
+    piece(o, 'driftwood', 74, 30, 20, paint, o.seed * 3);
   },
   toadstool(o) {
-    const q = o.scale;
-    for (let i = 0; i < 3; i++) {
-      const x = o.x + (i - 1) * 14 * q,
-        h = (14 + i * 5) * q;
-      poly('#efe6d2', [x - 3, o.y, x - 2, o.y - h, x + 2, o.y - h, x + 3, o.y], '#4a3a30', 1);
-      ctx.fillStyle = '#c4302a';
-      ctx.strokeStyle = '#3a1010';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.ellipse(x, o.y - h, 10 * q, 7 * q, 0, Math.PI, 0);
-      ctx.fill();
-      ctx.stroke();
-      oval(x - 3 * q, o.y - h - 3 * q, 1.6, 1.6, '#fff');
-      oval(x + 4 * q, o.y - h - 2 * q, 1.3, 1.3, '#fff');
-    }
+    piece(o, 'toadstools', 56, 40, 34, () => {
+      for (let i = 0; i < 3; i++) {
+        const x = (i - 1) * 14,
+          h = 14 + i * 5;
+        poly('#efe6d2', [x - 3, 0, x - 2, -h, x + 2, -h, x + 3, 0], '#4a3a30', 1);
+        ctx.fillStyle = '#c4302a';
+        ctx.strokeStyle = '#3a1010';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.ellipse(x, -h, 10, 7, 0, Math.PI, 0);
+        ctx.fill();
+        ctx.stroke();
+        oval(x - 3, -h - 3, 1.6, 1.6, '#fff');
+        oval(x + 4, -h - 2, 1.3, 1.3, '#fff');
+      }
+    });
   },
   log(o) {
-    const q = o.scale;
-    shade(o.x, o.y + 3, 40 * q, 8 * q);
-    poly('#5e3a1e', [-38 * q + o.x, o.y - 14 * q, 36 * q + o.x, o.y - 16 * q, 38 * q + o.x, o.y, -36 * q + o.x, o.y + 2]);
-    oval(o.x + 37 * q, o.y - 8 * q, 7 * q, 8 * q, '#a0703e');
-    oval(o.x - 10 * q, o.y - 15 * q, 16 * q, 4 * q, '#5e7a2e');
+    piece(o, 'log', 96, 44, 26, () => {
+      shade(0, 3, 40, 8);
+      poly('#5e3a1e', [-38, -14, 36, -16, 38, 0, -36, 2]);
+      oval(37, -8, 7, 8, '#a0703e');
+      oval(-10, -15, 16, 4, '#5e7a2e');
+    });
   },
 };
 const drawProp = (o) => PROP[o.kind](o);
@@ -401,10 +440,10 @@ export function setupHomelandLooks() {
   depthSource((add) => {
     for (const c of camps) {
       if (!seen(c.x, c.y, 700)) continue;
-      for (const h of c.huts) if (seen(h.x, h.y, 160)) add(h.y, drawHut, h);
-      if (seen(c.fire.x, c.fire.y, 120)) add(c.fire.y, drawFire, c.fire);
+      for (const h of c.huts) if (seen(h.x, h.y, 160)) add(h.y, drawHut, h, liftOf(h));
+      if (seen(c.fire.x, c.fire.y, 120)) add(c.fire.y, drawFire, c.fire, liftOf(c.fire));
     }
-    for (const f of ferries) if (seen(f.x, f.y, 320)) add(f.y - 300, drawJetty, f);
-    for (const o of isleProps) if (seen(o.x, o.y, 220)) add(o.y, drawProp, o);
+    for (const f of ferries) if (seen(f.x, f.y, 320)) add(f.y - 300, drawJetty, f, liftOf(f, f.y - 300));
+    for (const o of isleProps) if (seen(o.x, o.y, 220)) add(o.y, drawProp, o, liftOf(o));
   });
 }

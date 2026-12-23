@@ -1,5 +1,6 @@
 // A pair of runners ferrying supplies across the post. Their route is visual, so they cannot block the span.
 import { state, player } from '../core/state.js';
+import { DEPARTS, ESCORT } from '../world/disputes.js';
 import { ctx as g } from './canvas.js';
 import { art, at, box, circle, dusk, fade, line, lords, pennant, sat, seal, tau } from './battlePaint.js';
 
@@ -85,7 +86,7 @@ export function convoyCarts(field, convoy, place) {
   const run = sat(t);
   // Start near the standard after a capture. On a friendly defence, first jog across the marked circle.
   const dist = (convoy.defence ? 173 : 35) + t * 33 + 92 * (t <= 0 ? 0 : t < 1 ? (t * t) / 2 : t - 0.5);
-  const opacity = Math.min(sat((t + (convoy.defence ? 10 : 0)) * 3), sat(10 - t));
+  const opacity = Math.min(sat((t + (convoy.defence ? ESCORT : 0)) * 3), sat(DEPARTS - 1 - t));
   for (let i = 0; i < 2; i++) {
     const x = field.x + dir * (dist - i * 119),
       y = field.y + 99 - i * 11;

@@ -1,34 +1,8 @@
 // Two real browser sessions. The host adjudicates both the consumable and the per-player arena draft.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
-const i = process.argv.indexOf('--relay'),
-  relay = i < 0 ? '' : '&relay=' + encodeURIComponent(process.argv[i + 1]);
-const startBrowser = () =>
-  puppeteer.launch({
-    headless: true,
-    defaultViewport: { width: 1280, height: 800 },
-    args: [
-      '--disable-background-timer-throttling',
-      '--disable-renderer-backgrounding',
-      '--disable-backgrounding-occluded-windows',
-    ],
-  });
-const errors = [];
-const hostBrowser = await startBrowser(),
-  guestBrowser = await startBrowser();
-async function enter(b, mp) {
-  const p = await b.newPage();
-  p.on('pageerror', (e) => errors.push(e.message));
-  await p.goto(base + '?mp=' + mp + '&seed=12345' + relay);
-  await p.waitForSelector('#roomInfo .code');
-  await startCampaign(p);
-  await p.waitForFunction(() => document.querySelector('#overlay').style.display === 'none');
-  return p;
-}
+import { openPair } from './browser.mjs';
+const { host, guest, errors, close } = await openPair();
 try {
-  const host = await enter(hostBrowser, 'new');
-  const guest = await enter(guestBrowser, await host.$eval('#roomInfo .code', (e) => e.textContent));
   await host.waitForFunction(() => __riftboundDebug.peek().slots.length === 2);
   await guest.waitForFunction(
     () => __riftboundDebug.net().players.length === 2 && document.querySelector('#potionCount').textContent === '1',
@@ -90,5 +64,5 @@ try {
   assert.deepEqual(errors, []);
   console.log('Guest healing, wave rewards, stale and duplicate choices, retreat passed');
 } finally {
-  await Promise.all([guestBrowser.close(), hostBrowser.close()]);
+  await close();
 }

@@ -1,10 +1,11 @@
 // The blade hall, library and chapel use a single cached masonry layer. The braziers, relics and stairs live above it.
-import { ctx as g, cam, W, H, stillCanvas, onSurface } from './canvas.js';
-import { at, art, box, circle, fade, line, shine, seeded, plate, blaze } from './battlePaint.js';
+import { ctx as g, cam, W, H, stillCanvas, onSurface, inView } from './canvas.js';
+import { at, art, box, circle, fade, line, shine, plate, blaze } from './battlePaint.js';
 import { state } from '../core/state.js';
-import { stairOpen, crown } from '../world/bloodCourt.js';
+import { stairOpen, crown, ALERT_LINE } from '../world/bloodCourt.js';
 import { prettyKey } from '../ui/bindings.js';
 import { lancet } from './crimsonHall.js';
+import { seeded } from '../core/math.js';
 const ink = '#100e1b',
   brass = '#bf8054',
   wax = '#ffdb95',
@@ -234,7 +235,7 @@ function wall(room, p) {
         if (room.index === 1) at(52, 82, 0.89, 0, () => shelf(j + 15 * s));
         if (room.index === 2) at(61, 67, 0.91, 0, lancet);
       });
-    for (const y of [-503, -178, 149, 490]) {
+    for (const y of POSTS) {
       box(-12, y - 26, 141, 48, fade(0, y - 26, 0, y + 21, brass, '#6d4252', '#201227', ink));
       circle(26, y - 7, 24, 18, ink, 0, brass, 2);
     }
@@ -286,6 +287,7 @@ function masonry(room, p) {
   layer = { room, img };
   return img;
 }
+const POSTS = [-503, -178, 149, 490]; // how far below the middle of a room the four fires of a long wall stand
 function brazier(x, y, k) {
   at(x, y, 1, 0, () => {
     art('M-35 -37H35L15 -8L25 9H-25L-15 -8Z', fade(-32, 0, 32, 0, ink, '#78424b', ink, '#b3764a'), ink, 3);
@@ -313,17 +315,18 @@ function chainedHeart(x, y, t, s) {
 export function drawRoom(room) {
   const t = state.time,
     p = schemes[room.index],
-    w = room.width;
+    w = room.width,
+    fire = (x, y, k) => inView(room.x + x, room.y + y - 60, 160) && brazier(x, y, k);
   box(cam.x - 40, cam.y - 40, W + 80, H + 80, '#100d1c');
   at(room.x, room.y, 1, 0, () => {
     g.drawImage(masonry(room, p), -1160, -1010);
     for (const s of sides) {
-      for (const [k, y] of [-503, -178, 149, 490].entries()) {
+      for (const [k, y] of POSTS.entries()) {
         const x = (w + 25) * s;
-        shine(x, y - 27, 220, p.glow + '4d');
-        brazier(x, y, k);
+        if (inView(room.x + x, room.y + y - 27, 220)) shine(x, y - 27, 220, p.glow + '4d');
+        fire(x, y, k);
       }
-      for (const x of [160, w - 130]) brazier(x * s, -531, x);
+      for (const x of [160, w - 130]) fire(x * s, -531, x);
       if (room.index === 1) {
         for (const j of [-1, 1])
           at((w + 82) * s, j * 285 - 21 + 9 * sin(t * 2 + s * j), 0.59, 0.15 * sin(t + s), () => {
@@ -334,7 +337,7 @@ export function drawRoom(room) {
         chainedHeart(458 * s, -659, t, s);
         chainedHeart((w + 110) * s, 37, t, -s);
       }
-      brazier(s * 140, 551, s + 1);
+      fire(s * 140, 551, s + 1);
     }
     const open = stairOpen(room);
     if (!open) {
@@ -353,8 +356,8 @@ export function drawRoom(room) {
       }
     }
     if (!crown.alert) {
-      line('#ebbd6ac2', 2, -w + 16, 295, w - 16, 295);
-      for (let j = -2; j <= 2; j++) diamond(176 * j, 295, 0.6, wax);
+      line('#ebbd6ac2', 2, -w + 16, ALERT_LINE, w - 16, ALERT_LINE);
+      for (let j = -2; j <= 2; j++) diamond(176 * j, ALERT_LINE, 0.6, wax);
     }
     plate(open ? 'ASCEND · ' + prettyKey('e') : 'STAIR SEALED', 0, -696, open ? '#9bffdc' : wax);
     plate('BLACKWAKE HOLD', 0, 561, wax);

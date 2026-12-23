@@ -72,13 +72,15 @@ export function spanAt(x, y, pad = 0) {
   const near = grid.get(index(x, y));
   if (near) for (const s of near) if (Math.abs(x - s.cx) <= s.len + pad && Math.abs(y - s.cy) <= s.h * 0.5 + pad) return s;
 }
+// The span that somebody with this heading walks along, or nothing for the road that passes underneath.
+export const spanAlong = (x, y, heading, pad = 0) => (Math.abs(heading) > 0.85 ? spanAt(x, y, pad) : undefined);
 export const upper = (id) => typeof id === 'string' && id.startsWith('arch');
 export function riseAt(s, x) {
   const f = Math.min(1, Math.max(0, (s.len - Math.abs(x - s.cx)) / (s.len - s.half)));
   return s.rise * f;
 }
 // Crossing the short end on foot commits to the ramp. Crossing a long edge stays below. Rails block lateral exit.
-export function crossStep(s, id, px, py, x, y, r) {
+export function crossStep(s, id, px, x, y, r) {
   if (!s) return '';
   const side = Math.abs(y - s.cy),
     along = Math.abs(x - s.cx);

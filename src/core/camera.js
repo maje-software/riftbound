@@ -1,51 +1,84 @@
 // Where the camera stands for a player, and moving it there.
 import { court, audience, hallAt } from '../world/bloodCourt.js';
-import { titan } from '../encounters/titan.js';
+import { titan, titanBody } from '../encounters/titan.js';
 import { palaces } from '../world/palaces.js';
 import { courtSide } from '../world/states.js';
 import { keepWeight } from '../world/citadel.js';
 import { liftOf } from '../world/air.js';
 import { focus } from './scout.js';
-import { world, pocketAt, MAW_GATE } from './constants.js';
+import { DUNGEON_BOUNDS, FAR_ROOMS, MAW_GATE, OVERWORLD_WIDTH, pocketAt, world } from './constants.js';
 import { clamp, terrainSmooth } from './math.js';
 import { player } from './state.js';
-import { cameraRight } from '../encounters/dungeon.js';
 import { H, W, cam } from '../render/canvas.js';
 import { layerTop } from '../world/layers.js';
 
-// Leave room for Orun’s raised arms on short windows. Ease out before the hero leaves the fight.
-export function titanWeight(p) {
-  if (p !== player || (titan.mode !== 'hunt' && titan.mode !== 'roam')) return 0;
-  return 1 - terrainSmooth(220, 520, Math.hypot(p.x - titan.x, p.y - titan.y));
+// How far east the picture may go. The rooms of the instances lie beyond the edge of the world.
+export function cameraRight() {
+  if (player.x > FAR_ROOMS) return OVERWORLD_WIDTH + 24600;
+  return pocketAt(player.x, player.y) ? DUNGEON_BOUNDS.right : OVERWORLD_WIDTH;
 }
-export function cameraFor(p) {
+// Two bosses are framed: Orun gets room for his raised arms on short windows, Hemon's court is held in the middle. How much
+// of each counts moves gently, once per frame, so that neither their arrival nor their fall shifts the picture in one jump.
+const framing = { titan: 0, court: 0 };
+const giant = { x: 0, y: 0, z: 0 }; // where Orun was last drawn
+const towards = (value, goal, dt) => {
+  const next = goal + (value - goal) * Math.exp(-3.2 * dt);
+  return Math.abs(next - goal) < 0.002 ? goal : next;
+};
+const orunStands = () => titan.mode === 'hunt' || titan.mode === 'roam';
+export function easeFraming(dt) {
+  const atCourt = pocketAt(player.x, player.y) === 'hemon';
+  framing.titan = towards(framing.titan, orunStands() ? 1 : 0, dt);
+  framing.court = atCourt ? towards(framing.court, audience() ? 1 : 0, dt) : 0;
+}
+// Ease out before the hero leaves the fight.
+export function titanWeight(p) {
+  if (p !== player || !framing.titan) return 0;
+  const body = orunStands() && titanBody();
+  if (body) Object.assign(giant, { x: body.x, y: body.y, z: body.z || 0 });
+  return framing.titan * (1 - terrainSmooth(220, 520, Math.hypot(p.x - giant.x, p.y - giant.y)));
+}
+// The middle of the court stays in the middle, as far as the window shows all of it.
+function courtView(p) {
+  const rx = Math.max(0, court.r + 94 - W / 2),
+    ry = Math.max(0, court.r + 116 - H / 2);
+  return { x: court.x + clamp(p.x - court.x, -rx, rx) - W / 2, y: court.y + clamp(p.y - court.y, -ry, ry) - H / 2 };
+}
+function hallView(p, hall) {
+  const rx = Math.max(0, hall.width + 322 - W / 2),
+    ry = Math.max(0, hall.height + 398 - H / 2);
+  return { x: clamp(p.x, hall.x - rx, hall.x + rx) - W / 2, y: clamp(p.y - 70, hall.y - ry, hall.y + ry) - H / 2 };
+}
+function openView(p, realm) {
   const top = layerTop(p.y);
   // Track projected feet, including the entire jump and flight arc. Leave the camera
   // on the last floor for a plunge into the abyss. Scout targets have no height.
   const height = (p.z || 0) + (p.fallT ? 0 : liftOf(p));
-  // Leave room for the bosses' silhouettes and overhead warnings without changing the map scout's centre.
-  const realm = p===player && pocketAt(p.x,p.y);
-  if(realm==='hemon'&&audience()){
-    const rx=Math.max(0,court.r+94-W/2),ry=Math.max(0,court.r+116-H/2);
-    return {x:court.x+clamp(p.x-court.x,-rx,rx)-W/2,y:court.y+clamp(p.y-court.y,-ry,ry)-H/2};
+  const roof = realm && realm !== 'tide' ? Math.min(H * 0.15, 86) : 0;
+  let gate = 0,
+    hold = 0,
+    lift = 0;
+  if (p === player) {
+    // Raise the view smoothly on the Maw plateau so the spires and labels clear the HUD at the door.
+    if (Math.abs(p.x - MAW_GATE.x) < 900)
+      gate = (1 - terrainSmooth(240, 900, Math.hypot(p.x - MAW_GATE.x, p.y - MAW_GATE.y))) * H * 0.054;
+    hold = keepWeight(p) * Math.min(H * 0.14, 78);
+    const weight = titanWeight(p);
+    if (weight) lift = weight * clamp(p.y - height - giant.y + giant.z + 275 - H * 0.38, 0, H * 0.17);
   }
-  const hall=realm==='hemon'?hallAt(p):palaces[courtSide(pocketAt(p.x,p.y))];
-  if(hall){
-    const rx=Math.max(0,hall.width+322-W/2),ry=Math.max(0,hall.height+398-H/2);
-    return {x:clamp(p.x,hall.x-rx,hall.x+rx)-W/2,y:clamp(p.y-70,hall.y-ry,hall.y+ry)-H/2};
-  }
-  const framing = realm && realm !== 'tide' ? Math.min(H * 0.15, 86) : 0;
-  // Raise the view smoothly on the Maw plateau so the spires and labels clear the HUD at the door.
-  const approach = p === player && Math.abs(p.x - MAW_GATE.x) < 900
-    ? 1 - terrainSmooth(240, 900, Math.hypot(p.x - MAW_GATE.x, p.y - MAW_GATE.y))
-    : 0;
-  const hold = p === player ? keepWeight(p) * Math.min(H * 0.14, 78) : 0;
-  const liftForTitan = titanWeight(p) * clamp(p.y - height - titan.y + titan.z + 275 - H * 0.38, 0, H * 0.17);
-  const gate = approach * H * 0.054;
   return {
     x: clamp(p.x - W / 2, 0, Math.max(0, cameraRight() - W)),
-    y: clamp(p.y - H / 2 - height - Math.max(framing, gate, hold, liftForTitan), top, top + Math.max(0, world.h - H)),
+    y: clamp(p.y - H / 2 - height - Math.max(roof, gate, hold, lift), top, top + Math.max(0, world.h - H)),
   };
+}
+export function cameraFor(p) {
+  // Leave room for the bosses' silhouettes and overhead warnings without changing the map scout's centre.
+  const realm = p === player && pocketAt(p.x, p.y),
+    hall = realm === 'hemon' ? hallAt(p) : palaces[courtSide(pocketAt(p.x, p.y))],
+    view = hall ? hallView(p, hall) : openView(p, realm);
+  if (realm !== 'hemon' || !framing.court) return view;
+  const middle = courtView(p);
+  return { x: view.x + (middle.x - view.x) * framing.court, y: view.y + (middle.y - view.y) * framing.court };
 }
 export function followPlayer() {
   const a = focus();

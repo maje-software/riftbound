@@ -1,90 +1,57 @@
 // Sound channels, synthesized cues, mute and music scheduling.
 import {breakers} from './surf.js';
-import { garden, evening } from './evening.js';
+import { nightScore, evening } from './evening.js';
 import { prettyKey } from '../ui/bindings.js';
 import { playFoley, prepareFoley } from './foley.js';
 import { player, state, localSlot, slotById } from '../core/state.js';
 import { descentCue } from './descent.js';
-import { blood } from '../encounters/blood.js';
-import { dungeon, dungeonInside } from '../encounters/dungeon.js';
-import { encounterActive } from '../encounters/rules.js';
-import { gust, weather } from '../render/weather.js';
+import { nearBloodAltar } from '../encounters/blood.js';
+import { dungeonInside } from '../encounters/dungeon.js';
+import { inBattle } from '../encounters/rules.js';
+import { gust, stormStrength, weather } from '../render/weather.js';
 import { gale } from './gale.js';
-import { frontSettings } from '../ui/frontierPanel.js';
-import { musicTheme, playMusicStep } from './music.js';
-import { updateSongs } from './tracks.js';
+import { firstCoin } from './firstCoin.js';
+import { forgetTheme, musicTheme, playMusicStep } from './music.js';
+import { holdSongs, updateSongs } from './tracks.js';
+import { lineReady, prepareLines, say } from './bossVoices.js';
+import { frontSettings } from '../save/settings.js';
 
-let natureVoiceAudio = null;
-export function playNatureVoice(i) {
-  if (audioMuted) return;
-  try {
-    if (natureVoiceAudio) natureVoiceAudio.pause();
-    natureVoiceAudio = new Audio(
-      globalThis.__riftArt?.['nature-voice-' + i] || (import.meta.env?.BASE_URL || './') + 'assets/nature-voice-' + i + '.mp3',
-    );
-    natureVoiceAudio.volume = Math.min(1, frontSettings.master * frontSettings.voices * 0.7);
-    natureVoiceAudio.play().catch(() => {});
-  } catch (_) {}
+// Can anything be heard at all? In a hidden window the clock of the sound stands still (setupAudio()): whatever started there
+// would be heard all at once on the way back.
+export const audible = () => !!audio && !audioMuted && !document.hidden;
+
+// Auralon's recorded lines, and those of the Blood God. If one of hers is not here yet, noise has to do.
+const AURALON = 'nature-voice-',
+  AMATHIS = 'blood-voice-',
+  SCREECH = 5;
+export const playNatureVoice = (i) => say('nature', AURALON + i, 1.08);
+export function playBloodVoiceNow(i) {
+  const level = i === 7 ? 0.735 : i === 6 ? 0.665 : 0.546;
+  if (lineReady(AMATHIS + i)) say(i === SCREECH ? 'screech' : 'blood', AMATHIS + i, level);
+  else if (i === 7) {
+    noise(2.2, 0.2, 140);
+    tone(48, 29, 1.6, 0.13, 'sine');
+  } else playSfx('roar');
 }
 export function playBloodScreech() {
-  playBloodVoiceNow(5);
+  playBloodVoiceNow(SCREECH);
   noise(1.4, 0.14, 950);
   tone(58, 29, 1.5, 0.18, 'sine');
 }
-const bloodVoiceData = Array.from(
-  { length: 8 },
-  (_, i) => globalThis.__riftArt?.['blood-voice-' + i] || `assets/blood-voice-${i}.mp3`,
-);
-const bloodVoiceBuffers = [];
-let bloodVoiceLoading = false;
-export let bloodVoiceSource = null;
-function loadBloodVoices() {
-  if (!audio || bloodVoiceLoading) return;
-  bloodVoiceLoading = true;
-  bloodVoiceData.forEach((url, i) => {
-    fetch(url)
-      .then((r) => r.arrayBuffer())
-      .then((buf) => audio.ac.decodeAudioData(buf))
-      .then((b) => (bloodVoiceBuffers[i] = b))
-      .catch(() => {});
-  });
-}
-export function playBloodVoiceNow(i) {
-  if (!audio || audioMuted) return;
-  const b = bloodVoiceBuffers[i];
-  if (!b) {
-    if (i === 7) {
-      noise(2.2, 0.2, 140);
-      tone(48, 29, 1.6, 0.13, 'sine');
-    } else playSfx('roar');
-    return;
-  }
-  const s = audio.ac.createBufferSource(),
-    g = audio.ac.createGain();
-  if (i !== 5) {
-    if (bloodVoiceSource)
-      try {
-        bloodVoiceSource.stop();
-      } catch (_) {}
-    bloodVoiceSource = s;
-  }
-  s.buffer = b;
-  g.gain.value = (i === 7 ? 1.05 : i === 6 ? 0.95 : 0.78) * 0.7;
-  s.connect(g);
-  g.connect(audio.voice);
-  s.onended = () => {
-    if (bloodVoiceSource === s) bloodVoiceSource = null;
-    s.disconnect();
-    g.disconnect();
-  };
-  s.start();
+// Both are fetched only by those who come close: her first line sounds the moment she is called.
+let aheadAt = 0;
+function fetchAhead(now) {
+  if (now < aheadAt) return;
+  aheadAt = now + 4;
+  if (dungeonInside(player.x, player.y)) prepareLines(AURALON, 4);
+  else if (nearBloodAltar(player)) prepareLines(AMATHIS, 8);
 }
 // Procedural soundtrack and short synthesized effects (recorded songs: audio/tracks.js).
 const MASTER = 0.65; // the master volume at 100 %
 export let audio = null,
-  audioMuted = false,
-  voices = 0;
-let nextMusic = 0;
+  audioMuted = false;
+let voices = 0, // synthesized sounds that are being heard
+  nextMusic = 0;
 const audioButton = document.getElementById('soundToggle');
 export function initAudio() {
   try {
@@ -105,7 +72,7 @@ export function initAudio() {
       voice.gain.value = frontSettings.voices;
       ambience.gain.value = frontSettings.ambience;
       rainGain.gain.value = 0;
-      const acoustics = garden(ac, music, master);
+      const score = nightScore(ac, music, master);
       fx.connect(master);
       voice.connect(master);
       ambience.connect(master);
@@ -127,9 +94,8 @@ export function initAudio() {
       rain.connect(f);
       f.connect(rainGain);
       rain.start();
-      audio = { ac, master, music, fx, voice, ambience, rainGain, buffer, garden: acoustics };
+      audio = { ac, master, music, fx, voice, ambience, rainGain, buffer, score };
       prepareFoley(audio, (localSlot?.avatar || player).classId);
-      loadBloodVoices();
       nextMusic = ac.currentTime + 0.03;
     }
     if (audio.ac.state === 'suspended') audio.ac.resume().catch(() => {});
@@ -140,13 +106,11 @@ export function initAudio() {
 export function toggleGameAudio() {
   audioMuted = !audioMuted;
   audioButton.setAttribute('aria-pressed', String(!audioMuted));
-  if (audioMuted && natureVoiceAudio) natureVoiceAudio.pause();
   if (!audioMuted) initAudio();
   audioButton.textContent = (audioMuted ? '♪ AUDIO OFF · ' : '♪ AUDIO ON · ') + prettyKey('n');
-  if (audio) audio.master.gain.setTargetAtTime(audioMuted ? 0 : MASTER * frontSettings.master, audio.ac.currentTime, 0.035);
 }
 function tone(freq, end, dur, vol, type = 'sine', bus = 'fx', when = 0, attack = 0.025) {
-  if (!audio || audioMuted || voices + (audio.foley?.active || 0) >= 40) return;
+  if (!audible() || voices + (audio.foley?.active || 0) >= 40) return;
   const { ac } = audio,
     t = ac.currentTime + when,
     o = ac.createOscillator(),
@@ -169,7 +133,7 @@ function tone(freq, end, dur, vol, type = 'sine', bus = 'fx', when = 0, attack =
   o.stop(t + dur + 0.02);
 }
 function noise(dur, vol, cutoff = 500, when = 0, bus = 'fx') {
-  if (!audio || audioMuted || voices + (audio.foley?.active || 0) >= 40) return;
+  if (!audible() || voices + (audio.foley?.active || 0) >= 40) return;
   const { ac } = audio,
     t = ac.currentTime + when,
     b = ac.createBufferSource(),
@@ -195,11 +159,19 @@ function noise(dur, vol, cutoff = 500, when = 0, bus = 'fx') {
   b.start(t);
   b.stop(t + dur + 0.01);
 }
-import { firstCoin } from './firstCoin.js';
+// Sounds of one actor. All the others belong to a moment, and in a party one moment can be reported once per member: equal
+// copies on top of each other would only be louder.
+const PER_ACTOR = new Set(['springOff', 'touchdown', 'abyssFloor', 'abyssCatch', 'abyssFall']);
+const heardAt = new Map(); // cue -> when it last started
 export function playSfx(k, e = {}) {
-  if (!audio || audioMuted) return;
+  if (!audible()) return;
   const remote = e.pid != null && e.pid !== localSlot?.id;
   if (playFoley(audio, k, e, localSlot?.avatar || player, 40 - voices, remote)) return;
+  if (!PER_ACTOR.has(k)) {
+    const now = audio.ac.currentTime;
+    if (now - (heardAt.get(k) ?? -1) < 0.15) return;
+    heardAt.set(k, now);
+  }
   switch (k) {
     case 'archiveDoor':
       tone(55,37,2.8,.16,'sine'); tone(220,110,2.6,.075,'triangle'); tone(330,325,2.35,.044,'sine','fx',.32);
@@ -318,52 +290,65 @@ export function updateAudio() {
   if (!audio) return;
   const { ac } = audio,
     // Menus, conversations and the pause screen keep the sound on (the volumes can be tried out in Options, and people
-    // murmur as they talk); death, the end and a hidden window silence it. (audio exists only once a game has started.)
-    playing = !state.dead && !state.won && !document.hidden;
-  const target = playing && !audioMuted ? MASTER * frontSettings.master : 0;
-  if (audio.target !== target) {
-    audio.target = target;
-    audio.master.gain.setTargetAtTime(target, ac.currentTime, 0.12);
-  }
-  audio.music.gain.value = frontSettings.music;
-  audio.fx.gain.value = frontSettings.fx;
-  audio.voice.gain.value = frontSettings.voices;
-  audio.ambience.gain.value = frontSettings.ambience;
+    // murmur as they talk). Death silences the world, but not what a boss has to say about it: the voice channel stays. A
+    // hidden window is silent (followWindow()). audio exists only once a game has started.
+    alive = !state.dead,
+    set = (node, level) => {
+      if (node.level === level) return;
+      node.level = level;
+      node.gain.setTargetAtTime(level, ac.currentTime, 0.12);
+    };
+  set(audio.master, audible() ? MASTER * frontSettings.master : 0);
+  set(audio.voice, frontSettings.voices);
+  set(audio.music, alive ? frontSettings.music : 0);
+  set(audio.fx, alive ? frontSettings.fx : 0);
+  set(audio.ambience, alive ? frontSettings.ambience : 0);
   // Known before the silence below: a fight's song keeps its place while nothing is heard.
-  const bloodIntense = blood.state === 'summoning' || blood.state === 'fighting',
-    intense =
-      bloodIntense ||
-      (dungeonInside(player.x, player.y) && ['trash', 'boss'].includes(dungeon.mode)) ||
-      encounterActive('blood', 'dungeon');
-  if (!playing || audioMuted) {
-    updateSongs(audio, musicTheme(player.x, player.y, intense, ac.currentTime), true);
-    nextMusic = ac.currentTime + 0.04;
-    return;
+  const intense = inBattle(localSlot),
+    theme = musicTheme(player.x, player.y, intense, ac.currentTime);
+  if (!alive || !audible()) {
+    updateSongs(audio, theme, true);
+    return restMusic();
   }
+  fetchAhead(ac.currentTime);
   // Rain is heard where it rains (0.035: about 10 dB under the old 0.119, which sounds half as loud).
   audio.rainGain.gain.setTargetAtTime(weather.rain * 0.035, ac.currentTime, 0.4);
   // The wind of the Pale Exile's snowstorms, and more softly of a boss's blizzard.
-  gale(audio, Math.max(weather.gale, weather.blizzard * 0.6), gust());
+  gale(audio, stormStrength(), gust());
   // The place's music, once it is yours (musicTheme(): a short way over a border it waits). A recorded song for it
   // (audio/tracks.js) replaces the generated theme while it plays.
   evening(audio, player, tone, noise, intense);
   breakers(audio,player,tone,noise);
-  const theme = musicTheme(player.x, player.y, intense, ac.currentTime);
-  if (updateSongs(audio, theme, false)) {
-    nextMusic = ac.currentTime + 0.04;
-    return;
-  }
+  const unheard = !frontSettings.music;
+  if (updateSongs(audio, theme, unheard) || unheard) return restMusic();
   // Schedule a little ahead, one eighth note at a time; the themes themselves are in audio/music.js.
   if (nextMusic < ac.currentTime - 0.25) nextMusic = ac.currentTime + 0.02;
   while (nextMusic < ac.currentTime + 0.12)
     nextMusic += playMusicStep(audio, Math.max(0, nextMusic - ac.currentTime), theme, intense);
 }
-export function setBloodVoiceSource(v) {
-  return (bloodVoiceSource = v);
+// The generated music pauses: a song plays, or nothing is heard. It comes back with the theme of wherever the player is then.
+function restMusic() {
+  nextMusic = audio.ac.currentTime + 0.04;
+  forgetTheme();
+}
+// Nobody listens to a hidden window, and the frames that would wind the sound down do not come there.
+let winding = 0;
+function followWindow() {
+  if (!audio) return;
+  const { ac, master } = audio;
+  clearTimeout(winding);
+  if (!document.hidden) return void ac.resume().catch(() => {});
+  master.level = 0;
+  master.gain.setTargetAtTime(0, ac.currentTime, 0.04);
+  winding = setTimeout(() => {
+    holdSongs();
+    ac.suspend().catch(() => {});
+  }, 200);
 }
 
 // Runs once at startup, called by main.js.
 export function setupAudio() {
   audioButton.addEventListener('pointerdown', (e) => e.stopPropagation());
   audioButton.addEventListener('click', toggleGameAudio);
+  document.addEventListener('visibilitychange', followWindow);
 }

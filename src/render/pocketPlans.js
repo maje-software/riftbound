@@ -3,14 +3,13 @@ import { DUNGEON_BOUNDS } from '../core/constants.js';
 import { player } from '../core/state.js';
 import { dungeon, dungeonRooms, dungeonShrines, dungeonStart, dungeonTrails } from '../encounters/dungeon.js';
 import { progress } from '../player/progress.js';
-import { denAt } from '../world/aerie.js';
-import { lineHouse, outposts } from '../world/pilots.js';
+import { denAt } from '../world/bellCaves.js';
+import { lineHouse, stations } from '../world/pilots.js';
 import { MAW_ARENA, MAW_CHAPELS, MAW_CHOIR, MAW_HALLS, MAW_START } from '../world/sanctuary.js';
 import { dock, gate as vault, gyreGates, gyrePair, land as isles, rooms as seaRooms, sea, vaults } from '../world/tide.js';
 import { drawAnnexChart } from './annexChart.js';
 import { keep } from './gradients.js';
 import { diamond, sign } from './mapSigns.js';
-import { printCliffs } from './reliefInk.js';
 import { chartWreck } from './vesperra.js';
 import { westernLand } from './worldChart.js';
 
@@ -21,9 +20,9 @@ function disc(g, x, y, r) {
 }
 // The sea of the western isles, seen from there or (surface) from the other continent.
 function westernIsles(g, { X, Y, scale, put, names, surface, mark }) {
-  westernLand(g, X, Y, scale, printCliffs);
+  westernLand(g, X, Y, scale);
   if (scale > 0.024) chartWreck(g, X, Y, scale, names);
-  if (scale > 0.032) for (const station of [lineHouse, ...outposts]) mark(station, '#fca34e', scale > 0.15);
+  if (scale > 0.032) for (const station of [lineHouse, ...stations]) mark(station, '#fca34e', scale > 0.15);
   for (const h of [dock, ...isles, vault]) {
     if (h === dock && surface) continue;
     const label = h.name || (h === dock ? 'Ferry' : 'Pearl Vault');
@@ -98,7 +97,10 @@ function sunkenHalls(g, { X, Y, scale, mark }) {
     g.stroke();
   }
 }
-const annex = (key) => (g, { X, Y, scale, names }) => drawAnnexChart(g, key, X, Y, scale, names);
+const annex =
+  (key) =>
+  (g, { X, Y, scale, names }) =>
+    drawAnnexChart(g, key, X, Y, scale, names);
 function maw(g, { X, Y, scale, mark }) {
   g.fillStyle = '#d9c79a';
   for (const [l, t, r, b] of MAW_HALLS) g.fillRect(X(MAW_ARENA.x + l), Y(t), (r - l) * scale, (b - t) * scale);

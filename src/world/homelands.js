@@ -6,14 +6,15 @@ import { strand } from './landforms.js';
 import { closeEnough } from '../combat/altitude.js';
 import { hash2, segmentHitsCircle } from '../core/math.js';
 import { player } from '../core/state.js';
-import { RACE_DEFS } from '../player/origins.js';
+import { RACE_DEFS } from '../player/classes.js';
+import { teleportTo } from '../player/teleport.js';
 import { progress } from '../player/progress.js';
-import { freeSpot } from '../quests/journey.js';
+import { HOMELAND_TASKS } from '../quests/book/homelands.js';
 import { personById } from '../quests/people.js';
 import { nearChasm } from './chasms.js';
 import { nearPath, rockFace } from './scarps.js';
 import { landClear } from './city.js';
-import { addWall, collides, forgetTrees } from './collision.js';
+import { addWall, collides, forgetTrees, freeSpot } from './collision.js';
 import { wildDecor } from './discoveries.js';
 import { easyMob, enemies, fellTrees } from './map.js';
 import { atSea, districtAt, districts, isles, onIsle } from './relief.js';
@@ -41,17 +42,17 @@ function buildCamp(d) {
   }
   addWall({ x: camp.fire.x - 6, y: camp.fire.y, x2: camp.fire.x + 6, y2: camp.fire.y, r: 22, vault: 34 });
   const narrow = d.id === 'claw';
-  for (const [dx, dy, w] of [
-    [-250, -150, 120],
-    [230, -170, 128],
-    [-240, 160, 112],
-    [270, 150, 120],
-    [0, -290, 104],
+  for (const [dx, dy, w, role] of [
+    [-250, -150, 120, 'home'],
+    [230, -170, 128, 'inn'],
+    [-240, 160, 112, 'workshop'],
+    [270, 150, 120, 'home'],
+    [0, -290, 104, 'hall'],
   ]) {
     const hx = x + dx * (narrow ? 0.55 : 1),
       hy = y + dy * (narrow ? 0.9 : 1);
     if (!inside(hx, hy) || !landClear(hx, hy - 30, w / 2 + 10, true) || collides(hx, hy - 20, w / 2)) continue;
-    camp.huts.push({ x: hx, y: hy, w, kind: HUTS[d.id], seed: hash2(hx, hy) });
+    camp.huts.push({ x: hx, y: hy, w, role, kind: HUTS[d.id], seed: hash2(hx, hy) });
     addWall({ x: hx - w / 2 + 12, y: hy - 22, x2: hx + w / 2 - 12, y2: hy - 22, r: 22 });
   }
   camps.push(camp);
@@ -85,13 +86,10 @@ const GROWTH = {
     ['log', 0.18],
   ],
 };
-const KEEP_CLEAR = [
-  [6600, 41700, 340], // the shells of 'isle2'
-  [59100, 40300, 230], // the acorns of 'claw2'
-];
 function plant(o) {
   const camp = camps.find((c) => c.home === o.id),
     kinds = GROWTH[o.ground],
+    errands = HOMELAND_TASKS.flatMap((q) => q.steps).filter((s) => s.at), // nothing may grow over what one gathers there
     spots = [];
   for (let k = 0; k < 3600 && spots.length < (o.id === 'isle' ? 380 : 280); k++) {
     const x = o.x0 + hash2(k, 401 + o.x0) * (o.x1 - o.x0),
@@ -101,7 +99,7 @@ function plant(o) {
     if (!onIsle(x, y, beach ? 25 : 150)) continue;
     if (camp && Math.hypot(x - camp.x, y - camp.y) < 360) continue;
     if (ferries.some((f) => Math.hypot(x - f.x, y - f.y) < 200)) continue;
-    if (KEEP_CLEAR.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r)) continue;
+    if (errands.some((s) => Math.hypot(x - s.at[0], y - s.at[1]) < s.spread + 80)) continue;
     let kind;
     if (beach) kind = o.ground === 'isle' ? (seed < 0.5 ? 'shells' : 'driftwood') : 'rock';
     else {
@@ -199,7 +197,6 @@ export function wakeLine(raceId) {
 // The ferry within reach of the current player, if any.
 export const ferryNear = () => ferries.find((f) => closeEnough(player, f, 90));
 export function sail(f) {
-  Object.assign(player, freeSpot(f.to.x, f.to.y, player.r || 14));
-  player.tp = (player.tp || 0) + 1;
-  player.flying = false;
+  const shore = freeSpot(f.to.x, f.to.y, player.r);
+  teleportTo(shore.x, shore.y);
 }

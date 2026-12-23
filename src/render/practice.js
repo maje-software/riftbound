@@ -1,5 +1,6 @@
 // Straw-and-wood practice knights. Their shields kick back and their plumage wobbles after each hit.
 import { ctx as g } from './canvas.js';
+import { count } from '../core/math.js';
 import { state } from '../core/state.js';
 
 const line = '#211726';
@@ -37,7 +38,7 @@ const labels = new WeakMap(); // target -> the damage it has taken and how that 
 function damageText(o) {
   const taken = Math.round(o.received);
   let label = labels.get(o);
-  if (label?.taken !== taken) labels.set(o, (label = { taken, text: taken.toLocaleString('en') + ' DMG' }));
+  if (label?.taken !== taken) labels.set(o, (label = { taken, text: count(taken) + ' DMG' }));
   return label.text;
 }
 export function drawTarget(o) {

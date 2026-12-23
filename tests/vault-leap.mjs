@@ -1,8 +1,7 @@
 // Game keys, jump movement, folded wings over holes, and synthesised audio envelopes.
 import assert from 'node:assert/strict';
-import puppeteer, { startCampaign } from './browser.mjs';
+import puppeteer, { base, startCampaign } from './browser.mjs';
 
-const base = process.argv.find((a) => a.startsWith('http')) || 'http://localhost:5173/';
 const browser = await puppeteer.launch({ headless: true, defaultViewport: { width: 1200, height: 760 } });
 try {
   const p = await browser.newPage(), errors = [];
@@ -15,6 +14,7 @@ try {
       { state, player: a, localSlot } = await import('/src/core/state.js'),
       { heightOf } = await import('/src/combat/altitude.js'),
       { chasms, inChasm } = await import('/src/world/chasms.js'),
+      { fault } = await import('/src/world/faults.js'),
       { progress } = await import('/src/player/progress.js');
     D.peek().enemies.length = 0;
     window.queuedDashes = () => localSlot.actions.filter((a) => a.type === 'dash').length;
@@ -27,8 +27,9 @@ try {
       };
     };
     window.cross = () => {
+      // The next moment at which the planks of a crumbling bridge are gone (world/faults.js knows its clock).
       const b = chasms.find((v) => v.x === 15630);
-      state.time += (((26.1 - (b.seed % 29) - state.time) % 29) + 29) % 29;
+      while (!fault(b, state.time).active) state.time += 0.1;
       D.teleport(b.x, b.y - 58);
       D.keys({ s: true });
       D.act({ type: 'jump' });
@@ -89,7 +90,7 @@ try {
   assert.equal(await pending(), 0);
   // Rebound movement still triggers a dash. A matching modifier chord wins over a movement key.
   await p.evaluate(async () => {
-    const { bindings } = (await import('/src/ui/frontierPanel.js')).frontSettings;
+    const { bindings } = (await import('/src/save/settings.js')).frontSettings;
     bindings.a = 'w';
     bindings.w = 'a';
     bindings.reveal = 'shift+w';
@@ -107,7 +108,7 @@ try {
   assert(left.dash && left.dashX === -1, JSON.stringify(left));
   await step(60);
   await p.evaluate(async () => {
-    const { bindings } = (await import('/src/ui/frontierPanel.js')).frontSettings;
+    const { bindings } = (await import('/src/save/settings.js')).frontSettings;
     bindings.a = 'a';
     bindings.w = 'w';
     bindings.reveal = 'shift+m';
@@ -160,7 +161,7 @@ try {
   assert(reset.hp > 0 && !reset.dead && !reset.gap && !reset.fall && !reset.jump, JSON.stringify(reset));
 
   await p.evaluate(async () => {
-    const { frontSettings } = await import('/src/ui/frontierPanel.js');
+    const { frontSettings } = await import('/src/save/settings.js');
     frontSettings.bindings[' '] = ',';
     frontSettings.bindings.shift = '.';
     const { mapFrame } = await import('/src/ui/mapFrame.js');

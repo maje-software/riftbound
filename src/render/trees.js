@@ -1,32 +1,19 @@
-// Trees, monuments and their cached sprites.
-import { setupCampsites } from './campsites.js';
+// The map's trees and their other look in the Blood God's world, the floating monuments, and the round shadow under both.
 import { canopy } from './landscape.js';
-import { terrainHash } from '../core/math.js';
+import { terrainHash, seeded } from '../core/math.js';
 import { terrainSeed } from '../core/seed.js';
 import { state } from '../core/state.js';
 import { worldBloodAmount } from '../encounters/blood.js';
-import { ctx } from './canvas.js';
-import { terrainCanvas } from './ground.js';
+import { ctx, stillCanvas } from './canvas.js';
 import { drawSprite, finishSprite, startSprite } from './sprites.js';
-import { structures, trees } from '../world/map.js';
+import { structures } from '../world/map.js';
+import { takeShare } from './tiles.js';
 
-// Strange trees: cached hand-shaped procedural silhouettes, roots, bark, hanging tendrils.
-const treePalettes = [
-  ['#202e38', '#364b59', '#648698'],
-  ['#2d203b', '#573450', '#a16c9b'],
-  ['#34232c', '#633541', '#b66b70'],
-  ['#172e2e', '#27594e', '#5d9b88'],
-  ['#202940', '#3d4d79', '#768ac4'],
-  ['#393026', '#675139', '#ae9360'],
-];
-function makeTreeSprite(shape, palette) {
-  const g = startSprite('tree'),
-    cols = treePalettes[palette];
-  let seed = shape * 19319 + 82411;
-  const rng = () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) | 0;
-    return (seed >>> 0) / 4294967296;
-  };
+// Blood trees: twelve procedural silhouettes with roots, bark and hanging tendrils.
+const cols = ['#280912', '#75112b', '#e64b62'];
+function makeBloodTree(shape) {
+  const g = startSprite('tree');
+  const rng = seeded(shape * 19319 + 82411);
   const height = 134 + rng() * 55,
     lean = (rng() - 0.5) * 48,
     spread = 28 + rng() * 21,
@@ -145,28 +132,28 @@ function makeTreeSprite(shape, palette) {
   g.globalAlpha = 1;
   return finishSprite();
 }
-let treeSprites;
-let bloodTreeSprites;
+const bloodTrees = [];
 export let shadowSprite;
-// A tree steps through the palettes of its shape, one sprite at a time, with a phase and speed of its own.
-export function drawWeirdTree(t) {
-  const q = t.scale * 1.22,
-    phase = t.huePhase + state.time * t.hueSpeed,
-    frames = treeSprites[t.style],
-    idx = Math.floor(phase) % frames.length;
-  const corruption = worldBloodAmount(),
-    x = t.x + Math.sin(state.time * 0.75 + t.huePhase) * 1.4;
-  if (corruption < 1 && !canopy(t, t.scale, undefined, t.crown)) drawSprite(frames[idx], x, t.y, q);
-  if (corruption > 0) {
-    ctx.save();
-    ctx.globalAlpha = corruption;
-    drawSprite(bloodTreeSprites[t.style], x, t.y, q);
-    ctx.restore();
-  }
+// Painted the first time one is needed: one a frame while the corruption rises, all at once when it is complete.
+function bloodTree(style, all) {
+  if (!bloodTrees[style] && (all || takeShare())) bloodTrees[style] = makeBloodTree(style);
+  return bloodTrees[style];
+}
+export function drawTree(t) {
+  const corruption = worldBloodAmount();
+  if (corruption < 1) canopy(t, t.scale, undefined, t.crown);
+  if (corruption <= 0) return;
+  const n = terrainHash(Math.floor(t.x), Math.floor(t.y), terrainSeed),
+    picture = bloodTree(Math.floor(n * 12), corruption >= 1);
+  if (!picture) return;
+  ctx.save();
+  ctx.globalAlpha = corruption;
+  drawSprite(picture, t.x + Math.sin(state.time * 0.75 + n * 47) * 1.4, t.y, t.scale * 1.22);
+  ctx.restore();
 }
 // Floating necropolis: detailed sprites with independent hovering motion.
 function makeMonument(kind, variant) {
-  const c = terrainCanvas(320, 320),
+  const c = stillCanvas(320, 320),
     g = c.getContext('2d');
   g.translate(160, 156);
   g.lineJoin = 'round';
@@ -410,41 +397,23 @@ export function drawFloatingMonument(b) {
   }
 }
 
-// Runs once at startup, called by main.js.
-export function setupTrees() {
-  treeSprites = Array.from({ length: 12 }, (_, i) => treePalettes.map((_, j) => makeTreeSprite(i, j)));
-  treePalettes.push(['#280912', '#75112b', '#e64b62']);
-  bloodTreeSprites = Array.from({ length: 12 }, (_, i) => makeTreeSprite(i, 6));
-  for (const t of trees) {
-    const n = terrainHash(Math.floor(t.x), Math.floor(t.y), terrainSeed);
-    t.style = Math.floor(n * 12);
-    t.scale = 0.6 + t.r / 38;
-    t.huePhase = n * 47;
-    t.hueSpeed = 0.12 + terrainHash(Math.floor(t.x), Math.floor(t.y), terrainSeed + 22) * 0.13;
-  }
-  trees.sort((a, b) => a.y - b.y);
-  shadowSprite = terrainCanvas(128, 128);
-  {
-    const g = shadowSprite.getContext('2d'),
-      grad = g.createRadialGradient(64, 64, 3, 64, 64, 64);
-    grad.addColorStop(0, 'rgba(2,5,9,.74)');
-    grad.addColorStop(0.38, 'rgba(2,5,9,.4)');
-    grad.addColorStop(1, 'rgba(2,5,9,0)');
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 128, 128);
-  }
-}
-
-// Runs once at startup, called by main.js.
-export function setupTreeCycles() {
-  setupCampsites();
+// Runs once at startup, called by main.js: before the ground bakes the shadows into its details.
+export function setupMonuments() {
+  shadowSprite = stillCanvas(128, 128);
+  const g = shadowSprite.getContext('2d'),
+    grad = g.createRadialGradient(64, 64, 3, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(2,5,9,.74)');
+  grad.addColorStop(0.38, 'rgba(2,5,9,.4)');
+  grad.addColorStop(1, 'rgba(2,5,9,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
   monumentSprites = {
     skull: [makeMonument('skull', 0), makeMonument('skull', 1)],
     ziggurat: [makeMonument('ziggurat', 0), makeMonument('ziggurat', 1)],
   };
   for (const kind of Object.keys(monumentSprites)) {
     bloodMonumentSprites[kind] = monumentSprites[kind].map((src) => {
-      const c = terrainCanvas(src.width, src.height),
+      const c = stillCanvas(src.width, src.height),
         g = c.getContext('2d');
       g.drawImage(src, 0, 0);
       const im = g.getImageData(0, 0, c.width, c.height),

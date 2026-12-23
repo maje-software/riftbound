@@ -1,6 +1,7 @@
 // Group adjacent collision footprints into continuous, sloping rock faces.
 import { hash2 } from '../core/math.js';
 import { regionAt } from './regions.js';
+import { FACE_ROCK } from './ridgeProfiles.js';
 
 const geology = {
   plains: `pine`,
@@ -144,6 +145,23 @@ function place(sites) {
       if (nearest === FAR) break;
     }
   }
+}
+// Two rules that the painted range (render/ridgeDepth.js) and what blocks under it (footBlocks() and planFaces() in relief.js)
+// share: one sees a way through exactly where there is one.
+// Which column of its picture's outline stands at x, or -1 beside the picture.
+export function columnAt(site, x) {
+  const n = FACE_ROCK[site.face][0].length,
+    i = Math.floor((((x - site.x) / site.w) * (site.flip ? -1 : 1) + 0.5) * n);
+  return i >= 0 && i < n ? i : -1;
+}
+// The rock between two neighbouring feet of a run: nearer to the smaller one, r as large as that. Where two wide faces meet
+// (joined) it closes the range; a narrow face stands free.
+export const joined = (one, other) => one !== other && one.w > 550 && other.w > 550;
+export function jointBetween(a, b) {
+  const dx = b.x - a.x,
+    dy = b.y - a.y,
+    k = a.r / (a.r + b.r) - (0.1 * dy) / Math.max(Math.hypot(dx, dy), 1);
+  return { x: a.x + dx * k, y: a.y + dy * k, r: Math.min(a.r, b.r) };
 }
 export function planRanges(runs) {
   const sites = [];

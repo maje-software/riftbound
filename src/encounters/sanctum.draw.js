@@ -1,5 +1,5 @@
 // The Choir of the Unfinished hangs between evening and night. Glasswork, clocks and four votive chapels mark the walkable floor.
-import { ctx as g, cam, W, H } from '../render/canvas.js';
+import { ctx as g, cam, W, H, inView } from '../render/canvas.js';
 import { floor, still } from '../render/battlePaint.js';
 import { keep } from '../render/gradients.js';
 import { heavens } from '../render/watchers.js';
@@ -9,14 +9,16 @@ import { state } from '../core/state.js';
 import { terrainZ } from '../world/elevation.js';
 import { oval } from '../render/horses.js';
 import { label } from '../render/war.js';
+import { withKeys } from '../ui/bindings.js';
 import {
   MAW_START as door,
   MAW_CHOIR as choir,
   MAW_ARENA as arena,
   MAW_CHAPELS as chapels,
+  MAW_CROSSINGS as crossings,
   MAW_HALLS as halls,
 } from '../world/sanctuary.js';
-import { ink, tau, place, pair, shape, plate, trace, rim, lens, light, visible } from './ornament.draw.js';
+import { ink, tau, place, pair, shape, plate, trace, rim, lens, light } from './ornament.draw.js';
 
 const base = '#141933',
   slate = '#323952',
@@ -25,6 +27,8 @@ const base = '#141933',
   white = '#fff6b7',
   turquoise = '#8bdffc';
 const X = door.x;
+// Whether something can be seen that stands at (x, y), reaches `wide` to each side, `tall` up and `below` down from there.
+const stands = (x, y, wide, tall, below = 30) => inView(x, y + (below - tall) / 2, wide, (below + tall) / 2);
 // The far towers come in a few builds. n: 0 (small) to 1 (broad and tall, with a rosette).
 const SPIRES = 8;
 function spire(n) {
@@ -95,18 +99,36 @@ function skyline(t) {
     oval(x, y, r, r, i % 4 ? '#fcceac77' : white);
   }
 }
+// A hall is one stretch of two rows of slabs, with a diamond on its carpet, again and again: a picture for each width.
+const STRETCH = 138;
 function bridge([left, top, right, bottom]) {
-  const dx = right - left,
-    dy = bottom - top;
-  if (!visible(X + (left + right) / 2, (top + bottom) / 2, Math.max(dx, dy) / 2 + 240)) return;
-  const w = Math.min(dx, dy),
-    h = Math.max(dx, dy);
-  place(X + (left + right) / 2, (top + bottom) / 2, dx > dy ? Math.PI / 2 : 0);
+  const across = right - left > bottom - top, // from west to east
+    w = Math.min(right - left, bottom - top),
+    h = Math.max(right - left, bottom - top),
+    x = X + (left + right) / 2,
+    y = (top + bottom) / 2;
+  if (!inView(x, y, (right - left) / 2, (bottom - top) / 2)) return;
+  place(x, y, across ? Math.PI / 2 : 0);
+  g.beginPath();
+  g.rect(-w / 2, -h / 2, w, h);
+  g.clip();
+  // Only what is on the screen, measured along the hall. Turned, it runs from east to west.
+  const from = (across ? x - cam.x - W : cam.y - y) + h / 2,
+    to = Math.min(h, from + (across ? W : H));
+  for (let j = Math.max(0, Math.floor(from / STRETCH)); j * STRETCH < to; j++) {
+    place(0, (j + 0.5) * STRETCH - h / 2);
+    still('choir hall ' + w, w, STRETCH + 2, STRETCH / 2 + 1, () => stretch(w));
+    g.restore();
+  }
+  g.restore();
+}
+// Around (0, 0), and one unit longer at both ends, so that no seam shows.
+function stretch(w) {
+  const end = STRETCH / 2 + 1;
   g.fillStyle = base;
-  g.fillRect(-w / 2, -h / 2, w, h);
-  for (let j = 0; j < Math.ceil(h / 69); j++) {
-    const y = -h / 2 + j * 69;
-    if (y + 69 > h / 2) continue;
+  g.fillRect(-w / 2, -end, w, 2 * end);
+  for (let j = 0; j < 2; j++) {
+    const y = (j - 1) * 69;
     for (let i = 0; i < 4; i++) {
       const u = -w / 2 + 5 + (i * (w - 10)) / 4;
       g.fillStyle = (i + j) % 2 ? '#46516c' : '#4c5871';
@@ -115,18 +137,15 @@ function bridge([left, top, right, bottom]) {
     }
   }
   g.fillStyle = '#561f45';
-  g.fillRect(-w * 0.19, -h / 2, w * 0.38, h);
+  g.fillRect(-w * 0.19, -end, w * 0.38, 2 * end);
   g.fillStyle = '#842b4a';
-  g.fillRect(-w * 0.16, -h / 2, w * 0.32, h);
+  g.fillRect(-w * 0.16, -end, w * 0.32, 2 * end);
   pair(() => {
-    trace(trim, 10, w / 2 - 6, -h / 2, w / 2 - 6, h / 2);
-    for (const a of [0.495, 0.44, 0.17]) trace(gold, 2, w * a, -h / 2, w * a, h / 2);
+    trace(trim, 10, w / 2 - 6, -end, w / 2 - 6, end);
+    for (const a of [0.495, 0.44, 0.17]) trace(gold, 2, w * a, -end, w * a, end);
   });
-  for (let j = 90 - h / 2; j < h / 2 - 35; j += 133) {
-    trace('#cf804e', 3, 0, j - 28, 21, j, 0, j + 28, -21, j, 0, j - 28);
-    lens(0, j, 6, 11, gold);
-  }
-  g.restore();
+  trace('#cf804e', 3, 0, -28, 21, 0, 0, 28, -21, 0, 0, -28);
+  lens(0, 0, 6, 11, gold);
 }
 // A room's floor with whatever lies still on it: painted once (floor() in render/battlePaint.js).
 const disc = (key, r, paint) => floor(key, 2 * r + 28, 2 * r + 100, paint);
@@ -244,42 +263,47 @@ function seal(q, i, done) {
   }
   for (const r of [65, 110, 318, 389]) rim(c + '80', 3, 0, 0, r);
 }
+// Half of the chain under a cross hall, drawn 680 to the left of where it hangs.
+function chain() {
+  for (let k = 0; k < 30; k++) {
+    const u = k / 29,
+      v = u * Math.PI,
+      x = u * 1000 - 500,
+      q = 66 + Math.sin(v) * 272,
+      a = Math.atan(Math.cos(v) * 0.85),
+      thick = k % 2 ? 15 : 7;
+    rim('#100f27', 11, x, q, 27, thick, a);
+    rim(k % 2 ? '#88738b' : '#503b61', 5, x, q, 27, thick, a);
+    rim('#ffcfa866', 2, x, q - 2, 27, thick, a, 3.27, 5.8);
+  }
+}
 export function sanctuaryFloor(maw) {
   const t = state.time;
   skyline(t);
   heavens(X, maw.phase);
   // Immense chains hang beneath the two bridges. The outer links vanish into the fog.
-  for (const y of [8600, 10570])
-    if (visible(X, y, W + 190)) {
+  for (const y of crossings)
+    if (inView(X, y + 200, 1230, 190))
       for (const side of [-1, 1]) {
         place(X, y, 0, side, 1);
-        for (let k = 0; k < 30; k++) {
-          const u = k / 29,
-            v = u * Math.PI,
-            x = 180 + u * 1000,
-            q = 66 + Math.sin(v) * 272;
-          const a = Math.atan(Math.cos(v) * 0.85);
-          rim('#100f27', 11, x, q, 27, k % 2 ? 15 : 7, a);
-          rim(k % 2 ? '#88738b' : '#503b61', 5, x, q, 27, k % 2 ? 15 : 7, a);
-          rim('#ffcfa866', 2, x, q - 2, 27, k % 2 ? 15 : 7, a, 3.27, 5.8);
-        }
+        g.translate(680, 0);
+        still('choir chain', 1080, 370, -15, chain);
         g.restore();
       }
-    }
   for (const h of halls) bridge(h);
-  if (visible(X, choir.y, 1120)) {
+  if (inView(X, choir.y, 1120)) {
     place(X, choir.y);
     organ(t);
     g.restore();
   }
-  if (visible(X, arena.y, 1420)) {
+  if (inView(X, arena.y, 1420)) {
     place(X, arena.y);
     dial(t, maw.phase >= 3 ? '#ff7054' : gold, maw.phase >= 3);
     g.restore();
   }
   turnstones('maw', arena, arena.r - 70, maw.tiled);
   chapels.forEach((q, i) => {
-    if (!visible(q.x, q.y, 812)) return;
+    if (!inView(q.x, q.y, 812)) return;
     place(q.x, q.y);
     const done = !!(maw.seals & (1 << i));
     disc('choir-chapel' + i + done, q.r, () => seal(q, i, done));
@@ -293,6 +317,10 @@ export function sanctuaryFloor(maw) {
 // Etched glass rosettes. The dark tracery interleaves alternating cold and warm panes.
 function windowGlass(x, y, r, c, n) {
   place(x, y, 0, r / 100);
+  still('choir window ' + c + n, 234, 234, 117, () => paintWindow(c, n));
+  g.restore();
+}
+function paintWindow(c, n) {
   oval(0, 0, 110, 110, base);
   rim(trim, 8, 0, 0, 105);
   rim(gold, 2, 0, 0, 109);
@@ -307,9 +335,12 @@ function windowGlass(x, y, r, c, n) {
   }
   lens(0, 0, 18, 23, c);
   light(0, 0, 96, c, 0.28);
-  g.restore();
 }
+// A tower of glass, h high up to its window: a picture for each height, colour and number of panes.
 function lancet(h, c, n) {
+  still(`choir lancet ${h} ${c} ${n}`, 132, h + 164, h + 140, () => paintLancet(h, c, n));
+}
+function paintLancet(h, c, n) {
   plate(base, -56, 0, -56, -h, -30, -h - 55, 0, -h - 104, 32, -h - 55, 56, -h, 56, 0, 0, 14);
   shape('#435272', -50, -8, -50, -h, -8, -h - 71, -19, -h + 3, -19, -7);
   trace(gold, 3, -49, -h + 9, -16, -h - 54, 0, -h - 98, 16, -h - 54, 49, -h + 9);
@@ -373,17 +404,18 @@ function altar(q, i, done, closed) {
   light(0, 0, 91, c, 0.44);
   g.restore();
   label(q.name.toUpperCase(), 0, -196, c, 17);
-  label(done ? 'SEAL BROKEN' : closed ? 'SILENCE THE CHOIR FIRST' : 'E · OPTIONAL VIGIL', 0, 57, white, 14);
+  label(done ? 'SEAL BROKEN' : closed ? 'SILENCE THE CHOIR FIRST' : withKeys('E · OPTIONAL VIGIL'), 0, 57, white, 14);
   g.restore();
 }
 export function sanctuarySpires(maw) {
-  if (visible(X, door.y, 562)) gateway(X, door.y);
+  const [lower, upper] = crossings;
+  if (stands(X, door.y, 360, 420, 80)) gateway(X, door.y);
   for (let i = 0; i < 12; i++) {
     const a = (tau * i) / 12 + 0.25,
       r = i % 2 ? 944 : 985;
     const x = X + Math.cos(a) * r,
       y = choir.y + Math.sin(a) * r;
-    if (Math.abs(x - X) < 347 || !visible(x, y, 534) || Math.abs(y - 8600) < 225 || Math.abs(y - 10570) < 180) continue;
+    if (!stands(x, y, 100, 500) || Math.abs(x - X) < 347 || Math.abs(y - upper) < 225 || Math.abs(y - lower) < 180) continue;
     place(x, y - terrainZ(x, y), 0, 0.82 + hash2(i, 38) * 0.32);
     lancet(232 + 61 * Math.cos(i * 3), i % 2 ? gold : '#fc80aa', i % 2 ? 8 : 10);
     g.restore();
@@ -392,7 +424,7 @@ export function sanctuarySpires(maw) {
     const a = (tau * i) / 16 + 0.196,
       x = X + Math.cos(a) * 1202,
       y = arena.y + Math.sin(a) * 1202;
-    if (!visible(x, y, 563) || y > 8300) continue;
+    if (!stands(x, y, 130, 670, 170) || y > upper - 300) continue;
     place(x, y - terrainZ(x, y), 0, 1 + hash2(i, 33) * 0.47);
     if (i % 2) lancet(305, gold, 9);
     else {
@@ -404,25 +436,26 @@ export function sanctuarySpires(maw) {
     g.restore();
   }
   chapels.forEach((q, i) => {
-    if (!visible(q.x, q.y, 860)) return;
+    if (!inView(q.x, q.y, 860)) return;
     for (let j = -1; j <= 1; j++) {
       const x = q.x + j * 185,
         y = q.y - q.r - 52 + Math.abs(j) * 23;
+      if (!stands(x, y, 130, 310, 90)) continue;
       place(x, y - terrainZ(x, y));
       if (j) lancet(166, q.color, 6 + i);
       else windowGlass(0, -42, 107, q.color, 5 + i * 2);
       g.restore();
     }
-    if (maw.vigil !== i) altar(q, i, maw.seals & (1 << i), i >= 2 && maw.mode === 'ready');
+    if (maw.vigil !== i && stands(q.x, q.y, 240, 230, 80)) altar(q, i, maw.seals & (1 << i), i >= 2 && maw.mode === 'ready');
   });
-  for (const y of [10570, 8600]) {
-    if (!visible(X, y, 340)) continue;
+  crossings.forEach((y, n) => {
+    if (!inView(X, y, 340)) return;
     const v = y - terrainZ(X, y),
-      j = y === 10570 ? 0 : 2;
+      j = 2 * n;
     for (const s of [-1, 1]) {
       const q = chapels[j + (s === 1 ? 1 : 0)];
       label((s < 0 ? '‹ ' : '') + q.name + (s === 1 ? ' ›' : ''), X + s * 255, v - 9, q.color, 14);
     }
-    label(j === 0 ? '↑   THE CHOIR' : '↑   SERAPHEL', X, v - 14, white, 14);
-  }
+    label(n ? '↑   SERAPHEL' : '↑   THE CHOIR', X, v - 14, white, 14);
+  });
 }

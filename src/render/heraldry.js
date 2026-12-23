@@ -1,8 +1,8 @@
 // The royal seals are cut in stone, embroidered on standards and painted on shields.
-const shapes = new Map();
+import { outline } from './outlines.js';
+
 export function herald(g, d, color, edge, weight = 1.6) {
-  let p = shapes.get(d);
-  if (!p) shapes.set(d, (p = new Path2D(d)));
+  const p = outline(d);
   g.fillStyle = color;
   g.fill(p);
   if (edge) {

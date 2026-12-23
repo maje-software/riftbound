@@ -1,9 +1,9 @@
 // The Shattering. The host opens one travelling crisis at a time. Guests only resolve their own dodges.
 import { canReach } from '../combat/altitude.js';
 import { soak } from '../combat/elements.js';
-import { spawnHazard } from '../combat/hazards.js';
+import { advanceMark, spawnHazard } from '../combat/hazards.js';
 import { world, OVERWORLD_WIDTH } from '../core/constants.js';
-import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
+import { burst, fightSfx, gameSfx, toast, uiChanged } from '../core/events.js';
 import { alivePlayers, forEachHittable } from '../core/party.js';
 import { worldSeed } from '../core/seed.js';
 import { asPlayer, curSlot, player, state } from '../core/state.js';
@@ -12,7 +12,7 @@ import { grantCurrency } from '../items/loot.js';
 import { hurtPlayer } from '../player/damage.js';
 import { killXp, progress } from '../player/progress.js';
 import { createRng, deriveSeed } from '../rng.js';
-import { jumpHeight } from '../world/air.js';
+import { leaps } from '../world/air.js';
 import { around, igniteGround, quenchArea } from '../world/breakables.js';
 import { nearChasm } from '../world/chasms.js';
 import { collides } from '../world/collision.js';
@@ -30,6 +30,7 @@ export const crises = {
   fire: { name: 'Cinderwake', colour: '#ffae64', icon: '♨', seconds: 76 },
   storm: { name: 'The Stormbreaker', colour: '#7eeaff', icon: 'ϟ', seconds: 300 },
 };
+export const WARNING = 18; // seconds between the first sign and the outbreak
 export const breach = {
   mode: 'idle',
   type: 'rift',
@@ -52,7 +53,7 @@ const people = new Map();
 const owns = (e) => e.kind === 'riftWraith' || e.kind === 'emberWraith';
 const distance = (a, c) => Math.hypot(a.x - c.x, a.y - c.y);
 export const onFront = (p) => onGround(p) && p.x > 0 && p.x < OVERWORLD_WIDTH;
-const grounded = (p) => onFront(p) && !(p.fallT > 0 || p.alt > 0.3 || jumpHeight(p) > 10);
+const grounded = (p) => onFront(p) && !(p.fallT > 0 || p.alt > 0.3 || leaps(p));
 const open = () => b.mode === 'warning' || b.mode === 'active';
 let nextCast = 0,
   spawn = 0,
@@ -61,7 +62,8 @@ let nextCast = 0,
   retry = 0,
   followUp = 0;
 const here = (r) => alivePlayers().filter((s) => onFront(s.avatar) && distance(s.avatar, b) < r);
-const clear = (x, y, r) => x > r && x < OVERWORLD_WIDTH - r && y > r && y < world.h - r && !collides(x, y, r) && !nearChasm(x, y, r);
+const clear = (x, y, r) =>
+  x > r && x < OVERWORLD_WIDTH - r && y > r && y < world.h - r && !collides(x, y, r) && !nearChasm(x, y, r);
 
 // A tree in front would hide this spot.
 function occluded(x, y) {
@@ -127,9 +129,8 @@ function prepare() {
   people.clear();
   retry = 0;
   Object.assign(b, site, { type, level: anchor.level || 1, serial: b.serial + 1, wave: 0 });
-  phase('warning', 18);
-  for (const s of here(2400))
-    asPlayer(s, () => gameSfx(type === 'storm' ? 'storm' : type === 'fire' ? 'kilnBreak' : 'nullCharge'));
+  phase('warning', WARNING);
+  fightSfx(type === 'storm' ? 'storm' : type === 'fire' ? 'kilnBreak' : 'nullCharge');
 }
 
 function start() {
@@ -223,15 +224,12 @@ function sendSpirit(i) {
       slow: 0,
       stun: 0,
       ai: { state: 'combat' },
-      everywhere: true,
       pace: fire ? 30 : 20 + b.wave * 2,
     }),
   );
 }
 function advance(e, dt) {
   if (!open() || !b.nodes.length) return;
-  e.hit = Math.max(0, e.hit - dt);
-  e.slow = Math.max(0, e.slow - dt);
   e.anim += dt * 4;
   const n = b.nodes[e.lane];
   const d = distance(n, e),
@@ -258,15 +256,15 @@ function cast(at, r) {
 function tickMarks(dt, host) {
   for (let i = b.marks.length - 1; i >= 0; i--) {
     const h = b.marks[i];
-    h.age += dt;
+    advanceMark(h, dt);
     if (!h.hit && h.age >= h.wait) {
       h.hit = true;
       const fire = b.type === 'fire';
       if (fire && host) igniteGround(h.x, h.y, h.r + 35);
+      const witness = host && alivePlayers().find((s) => onFront(s.avatar) && distance(s.avatar, h) < 630);
+      if (witness) asPlayer(witness, () => gameSfx(fire ? 'kilnBreak' : 'starImpact'));
       forEachHittable(() => {
-        const d = distance(h, player);
-        if (d < 630) gameSfx(fire ? 'kilnBreak' : 'starImpact');
-        if (d <= h.r && grounded(player) && player.inv <= 0 && canReach(h, player, 'area')) {
+        if (distance(h, player) <= h.r && grounded(player) && player.inv <= 0 && canReach(h, player, 'area')) {
           hurtPlayer(Math.ceil(player.max * (fire ? 0.19 : 0.14)), 0.35, 4, fire ? 'CINDERWAKE' : 'RIFT PULSE');
         }
       });
@@ -371,6 +369,7 @@ export const breachFight = {
   id: 'breach',
   state: b,
   busy: () => false,
+  joins: (s) => b.mode !== 'idle' && onFront(s.avatar) && distance(s.avatar, b) < 2400,
   owns,
   update,
   updateMob: advance,

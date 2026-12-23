@@ -1,7 +1,11 @@
 // The creatures, star dial and roadside lanterns of Moonglass Reach. Local drawing coordinates face east.
-import { ctx as g, cam, W, H } from './canvas.js';
+import { ctx as g, inView } from './canvas.js';
+import { still } from './battlePaint.js';
+import { light } from './gradients.js';
 import { herald } from './heraldry.js';
-import { glowing, line, oval, shape } from './horses.js';
+import { line, oval, shape } from './horses.js';
+import { freeSpot } from '../world/collision.js';
+import { reach } from '../world/relief.js';
 const night = '#201b39',
   teal = '#74ede2',
   brass = '#f3bb65',
@@ -34,7 +38,8 @@ export function moth(_, t, hit, act) {
   for (const d of [-1, 1]) line(brass, 1.4, [0, -14], [d * 9, -25], [d * 13, -24]);
   oval(1, -11, 10, 8, night);
   oval(6, -12, 4, 2, teal);
-  glowing(teal, 10, () => gem(0, 7, 5, teal));
+  light(g, 0, 7, 17, teal + '99');
+  gem(0, 7, 5, teal);
 }
 export function mirrorback(_, t, hit, act) {
   for (let i = 0; i < 6; i++) {
@@ -53,7 +58,7 @@ export function mirrorback(_, t, hit, act) {
   line(sky, 3, [20, 4], [31, 6], [35, -2]);
 }
 export function orris(_, t, hit, act) {
-  const light = act ? '#ff9752' : teal;
+  const lit = act ? '#ff9752' : teal;
   g.translate(0, -13 + Math.cos(t * 3) * 3);
   for (const d of [-1, 1]) {
     g.save();
@@ -63,7 +68,7 @@ export function orris(_, t, hit, act) {
     g.beginPath();
     g.ellipse(0, -1, 27, 19, 0, 0, 6.29);
     g.stroke();
-    gem(27, 0, 4, light);
+    gem(27, 0, 4, lit);
     gem(-27, 0, 3, brass);
     g.restore();
   }
@@ -72,15 +77,16 @@ export function orris(_, t, hit, act) {
     shape(night, [d * 3, -3], [d * 18, -4], [d * 13, 14], [d * 21, 28 + y], [d * 2, 22]);
     shape('#734b8a', [d * 5, -2], [d * 16, 2], [d * 10, 13], [d * 17, 24 + y], [d * 6, 17]);
     shape(brass, [d * 8, -12], [d * 24, -18 + y], [d * 20, -3], [d * 12, 2]);
-    gem(24 * d, 6 - y, 6, light);
+    gem(24 * d, 6 - y, 6, lit);
   }
   oval(0, -12, 14, 16, night);
   oval(0, -13, 11, 12, brass);
   oval(0, -13, 9, 10, '#234755');
-  glowing(light, 14, () => oval(1, -13, 8, 8, hit ? 'white' : light));
+  light(g, 1, -13, 23, lit + '99');
+  oval(1, -13, 8, 8, hit ? 'white' : lit);
   oval(3, -13, 2.4, 7, night);
   shape(brass, [-10, -23], [-12, -35], [-5, -30], [0, -42], [6, -30], [13, -35], [10, -23]);
-  gem(0, 5, 6, light);
+  gem(0, 5, 6, lit);
 }
 // A tusker carries its weight across the withers. The cat and silkmoth
 // lead with their shoulders and flex their toes on the recovery stride.
@@ -184,13 +190,7 @@ export function exotic(kind, t, gait, hit, stride) {
       g.save();
       g.translate(...toe);
       g.rotate(up * 0.5);
-      herald(
-        g,
-        boar ? 'M-5 1L-4 -3L1 -4L5 0L5 2H-5Z' : 'M-5 0Q-4 -6 3 -4Q7 -4 7 1H-5Z',
-        boar ? '#473037' : fur,
-        night,
-        1.25,
-      );
+      herald(g, boar ? 'M-5 1L-4 -3L1 -4L5 0L5 2H-5Z' : 'M-5 0Q-4 -6 3 -4Q7 -4 7 1H-5Z', boar ? '#473037' : fur, night, 1.25);
       if (!far) {
         line(brass, 1.7, [-6, -5], [1, -6]);
         line(boar ? '#bf8361' : light, 1, [1, 0], [2, -2]);
@@ -238,10 +238,7 @@ export function exotic(kind, t, gait, hit, stride) {
   g.restore();
   return bob;
 }
-export function observatory(t) {
-  if (cam.x > 12500 || cam.x + W < 8900 || cam.y > 8050 || cam.y + H < 6610) return;
-  g.save();
-  g.translate(11830, 7520);
+function dial() {
   g.scale(1, 0.63);
   for (const r of [186, 178, 125, 50]) {
     g.strokeStyle = r === 178 ? '#ffdc8eaa' : '#41335d99';
@@ -255,21 +252,44 @@ export function observatory(t) {
     line(brass, 2, [132, 0], [i % 4 ? 142 : 170, 0]);
     if (i % 4 === 0) gem(152, 0, 8, teal);
   }
-  g.rotate(t * 0.16);
-  for (let i = 0; i < 8; i++) {
-    g.rotate(Math.PI / 4);
-    shape('#a7fdf68a', [0, 17], [104, 0], [0, -17]);
-  }
-  g.restore();
-  for (const x of [9240, 9480, 9820, 10260, 10680, 11100, 11510, 11960]) {
-    const y = 7380 + Math.sin(x) * 68;
+}
+function lantern() {
+  oval(0, 0, 25, 8, '#131a2f6e');
+  shape(night, [-16, 0], [-9, -12], [-5, -48], [6, -48], [9, -12], [16, 0]);
+  line(brass, 3, [-9, -12], [9, -12]);
+  for (const d of [-1, 1]) line(brass, 3, [0, -36], [d * 14, -52], [d * 14, -69]);
+}
+// The lantern road leads east through the Reach, from Tavi (quests/cast/wanderers.js) to the dial where Orris waits
+// (quests/book/expeditions.js). Each lantern stands on the nearest open ground.
+let road;
+const lanterns = () =>
+  (road ??= [-2560, -2080, -1400, -520, 320, 1160, 1980, 2880].map((x, i) =>
+    freeSpot(reach.x + x, reach.y - 60 + 136 * Math.sin(i * 2.3), 24),
+  ));
+export function observatory(t) {
+  const x = reach.x + 2620,
+    y = reach.y + 220;
+  if (inView(x, y, 200)) {
     g.save();
     g.translate(x, y);
-    oval(0, 0, 25, 8, '#131a2f6e');
-    shape(night, [-16, 0], [-9, -12], [-5, -48], [6, -48], [9, -12], [16, 0]);
-    line(brass, 3, [-9, -12], [9, -12]);
-    for (const d of [-1, 1]) line(brass, 3, [0, -36], [d * 14, -52], [d * 14, -69]);
-    glowing(teal, 16, () => gem(0, -58 + Math.sin(t * 2 + x) * 4, 9, teal));
+    still('star dial', 390, 250, 125, dial);
+    g.scale(1, 0.63);
+    g.rotate(t * 0.16);
+    for (let i = 0; i < 8; i++) {
+      g.rotate(Math.PI / 4);
+      shape('#a7fdf68a', [0, 17], [104, 0], [0, -17]);
+    }
+    g.restore();
+  }
+  if (!inView(reach.x, reach.y, 3000, 300)) return;
+  for (const post of lanterns()) {
+    if (!inView(post.x, post.y, 90)) continue;
+    const bob = -58 + Math.sin(t * 2 + post.x) * 4;
+    g.save();
+    g.translate(post.x, post.y);
+    still('road lantern', 56, 92, 78, lantern);
+    light(g, 0, bob, 27, teal + 'aa');
+    gem(0, bob, 9, teal);
     g.restore();
   }
 }

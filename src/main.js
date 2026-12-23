@@ -2,7 +2,7 @@
 import { setupVisitors } from './save/visitors.js';
 import { setupBreakables } from './world/breakables.js';
 import { setupReach, setupElites } from './enemies/rares.js';
-import { setupPasses } from './world/passes.js';
+import { clearGateways, setupPasses } from './world/passes.js';
 import { setupLandscape } from './render/landscape.js';
 import { setupAudio } from './audio/audio.js';
 import { loop, setupLoop } from './core/loop.js';
@@ -18,31 +18,31 @@ import { setupFpsDebug } from './debug/fps.js';
 import { setupPacketDebug } from './debug/packets.js';
 import { setupTestHook } from './debug/testHook.js';
 import { setupArenaDraw } from './encounters/arena.draw.js';
-import { setupBloodDraw } from './encounters/blood.draw.js';
 import { setupDungeonDraw } from './encounters/dungeon.draw.js';
 import { setupFrontierDraw } from './encounters/frontier.draw.js';
 import { setupNullDraw } from './encounters/null.draw.js';
 import { setupWar } from './encounters/war.js';
-import { setupDogmonkeys } from './enemies/dogmonkeys.js';
-import { setupShop } from './items/shop.js';
 import { netStart } from './net/replication.js';
 import { setupProgress } from './player/progress.js';
 import { setupCanvas } from './render/canvas.js';
 import { setupCreatures } from './render/creatures.js';
 import { groundReady, setupGround, setupGroundDetails } from './render/ground.js';
-import { setupTreeCycles, setupTrees } from './render/trees.js';
+import { setupMonuments } from './render/trees.js';
+import { setupCampsites } from './render/campsites.js';
 import { setupScene } from './render/scene.js';
+import { setupWildDecor } from './render/wildDecor.js';
 import { setupWilds } from './render/wilds.js';
 import { setupEmberwatchLooks } from './render/emberwatch.js';
 import { setupHomelands } from './world/homelands.js';
+import { prepareHeights } from './world/landforms.js';
 import { setupSouthlands } from './world/southlands.js';
 import { setupHomelandLooks } from './render/homelands.js';
-import { resumeSeed, restoreSavedCampaign, setupCampaign } from './save/campaign.js';
-import { setupControls } from './ui/controls.js';
+import { resumeSeed, restoreSavedCampaign, setupCampaign, beginning } from './save/campaign.js';
+import { setupControls, start } from './ui/controls.js';
 import { setupDialogue } from './ui/dialogue.js';
 import { setupFrontierPanel } from './ui/frontierPanel.js';
 import { setupHud } from './ui/hud.js';
-import { applyProfile, freeColor, profile, setupLobby, setupOrigins, setupProfile } from './ui/lobby.js';
+import { applyProfile, freeColor, setupLobby, setupOrigins, setupProfile } from './ui/lobby.js';
 import { setupPrologue } from './ui/prologue.js';
 import { setupMapFrame } from './ui/mapFrame.js';
 import { setupPanels } from './ui/panels.js';
@@ -56,9 +56,12 @@ import { respawnPoint, setupMap } from './world/map.js';
 import { setupSky } from './world/sky.js';
 import { setupWaypoints } from './world/waypoints.js';
 
-import {setupCuttings} from './world/cuttings.js';
+import { setupCuttings } from './world/cuttings.js';
 import { setupDens } from './encounters/wyrm.js';
 import { setupOutposts } from './world/outposts.js';
+import { setupBurrows } from './world/burrows.js';
+import { setupRefuges } from './world/refuges.js';
+import { setupWayhouses } from './encounters/refuges.js';
 // Debug channels first, so `debug.packets` also sees the first messages (joining, the seed).
 setupDebugConsole();
 setupFpsDebug();
@@ -77,7 +80,7 @@ async function buildStage(text, fraction) {
   loading.querySelector('.realmBar div').style.transform = 'scaleX(' + fraction + ')';
   if (!globalThis.__fastGround) await new Promise((resolve) => setTimeout(resolve, 20));
 }
-if (new URLSearchParams(location.search).has('mp')) loading.querySelector('strong').textContent='Connecting to the party';
+if (new URLSearchParams(location.search).has('mp')) loading.querySelector('strong').textContent = 'Connecting to the party';
 await askHostForSeed();
 await buildStage('Charting the coast', 0.12);
 setupCanvas();
@@ -91,23 +94,20 @@ setupCollision();
 
 // Input, audio and waves.
 setupControls();
-setupBloodDraw();
 setupAudio();
-setupDogmonkeys();
 
 // Baked art: terrain, trees, creatures, boss scenery.
 await buildStage('Carving the valleys', 0.28);
 setupGround();
 await buildStage('Growing the wilds', 0.52);
-setupTrees();
+setupMonuments();
 setupGroundDetails();
-setupTreeCycles();
+setupCampsites();
 setupScene();
 setupWilds();
 setupEmberwatchLooks();
 setupHomelandLooks();
 setupCreatures();
-setupShop();
 setupArenaDraw();
 setupNullDraw();
 
@@ -117,6 +117,7 @@ setupProgress();
 setupChests();
 setupDiscoveries();
 await buildStage('Raising the strongholds', 0.72);
+setupWildDecor();
 setupFrontierDraw();
 await buildStage('Lighting the waystones', 0.93);
 
@@ -150,19 +151,17 @@ setupBreakables();
 setupCuttings();
 setupDens();
 setupOutposts();
-import { setupRefuges } from './world/refuges.js';
 setupRefuges();
-import { setupWayhouses } from './encounters/refuges.js';
 setupWayhouses();
-import { setupBurrows } from './world/burrows.js';
 setupBurrows();
 finishChests();
+clearGateways();
 await buildStage('Painting the ground', 0.97);
 await groundReady();
 loading.remove();
 setupLobby();
 setupOrigins();
-setupPrologue(profile);
+setupPrologue();
 applyProfile();
 for (const s of slots) if (s.bot) s.color = PLAYER_COLORS[freeColor(s.id - 1, s)];
 setupVisitors();
@@ -171,4 +170,10 @@ netStart();
 // Go.
 setupLoop();
 restoreSavedCampaign();
+if (beginning) start();
 requestAnimationFrame(loop);
+// While the title is up: the heights of the sky and the caves, or the first trip there would stop the game for a moment.
+const whenIdle = globalThis.requestIdleCallback ?? ((fn) => setTimeout(fn, 1500));
+whenIdle(function next() {
+  if (prepareHeights()) whenIdle(next);
+});

@@ -1,7 +1,7 @@
 // Ruby warnings stop at the lip. Gold arcs can be jumped, mint glass is shelter.
-import { ctx as g, cam } from '../render/canvas.js';
-import { shake, cameraImpact } from '../render/effects.js';
-import { at, circle, line, shine, tau, sat, plate, art, box, view } from '../render/battlePaint.js';
+import { ctx as g, inView } from '../render/canvas.js';
+import { openView } from '../render/effects.js';
+import { at, circle, line, shine, tau, sat, plate, art, box } from '../render/battlePaint.js';
 import { drawHall } from '../render/crimsonHall.js';
 import { drawRoom } from '../render/blackwakeRooms.js';
 import { vortex } from '../render/bloodVortex.js';
@@ -10,7 +10,7 @@ import { courtFigure, palaceGuard } from '../render/bloodRegalia.js';
 import { drawParty, drawCombat } from '../render/actors.js';
 import { state, player } from '../core/state.js';
 import { court, crown as c, hallAt } from '../world/bloodCourt.js';
-import { tempo, ringWidth, reformation } from './hemon.js';
+import { BLADE, CORONATION, RISES, WAVE, reformation, ringWidth, tempo } from './hemon.js';
 import { progress } from '../player/progress.js';
 
 export const drawCourtFoe = (e) => (sentinel(e) ? palaceGuard(e) : courtFigure(e));
@@ -54,12 +54,12 @@ function blast(h) {
       }
     } else if (h.type === 'wave') {
       const r = hit ? -wait * tempo * h.speed : 42 * f;
-      band(r, 48, '#fcb3486e', amber);
+      band(r, WAVE * 2, '#fcb3486e', amber);
     } else if (h.type === 'blade') {
       for (let j = 0; j < 4; j++)
         at(0, 0, 1, h.angle + (j * PI) / 2, () => {
-          box(0, -37, 1370, 74, fill);
-          for (const s of [-1, 1]) line(col, 2, 0, 37 * s, 1360, 37 * s);
+          box(0, -BLADE, 1370, BLADE * 2, fill);
+          for (const s of [-1, 1]) line(col, 2, 0, BLADE * s, 1360, BLADE * s);
           line(hit ? ivory : '#fe607277', hit ? 8 : 2, 0, 0, 1350, 0);
           for (let i = 56; i < 1190; i += 105) {
             const x = i + f * 76;
@@ -82,7 +82,7 @@ function blast(h) {
       if (!pull) band(hit ? (-wait / h.life) * 1150 : 53 + 167 * (1 - f), 18, '#ffc43877', amber);
       else if (wait > 0) circle(0, 0, h.r, h.r, '#df083b32', 0, red, 3);
     } else if (h.type === 'end') {
-      circle(0, 0, 548, 548, '#cc083866', 0, ivory, 6);
+      circle(0, 0, court.r, court.r, '#cc083866', 0, ivory, 6);
     } else {
       const safe = h.type === 'writ',
         r = h.r,
@@ -101,7 +101,7 @@ function blast(h) {
   });
 }
 function kneel() {
-  const u = sat(1 - c.clock / 3.25);
+  const u = sat(1 - c.clock / CORONATION);
   for (let i = 0; i < 56; i++) {
     const r = (1 - u) ** 2 * 343,
       a = i * 2.4 + u * 5;
@@ -114,9 +114,7 @@ function kneel() {
   });
 }
 export function drawBloodCourt() {
-  g.save();
-  if (shake > 0) cameraImpact(g);
-  g.translate(-cam.x, -cam.y);
+  openView(g);
   const room = hallAt(player);
   if (room) drawRoom(room);
   else drawHall(progress().bosses.includes('hemon'));
@@ -127,13 +125,16 @@ export function drawBloodCourt() {
   g.clip();
   for (const h of c.marks) blast(h);
   g.restore();
-  if (!room && c.clock > 0 && c.fallen && c.phase === 1) vortex(c.fallen, sat(1 - c.clock / reformation));
+  if (!room && c.clock > 0 && c.fallen && c.phase === 1) vortex(c.fallen, sat(1 - c.clock / reformation), reformation);
   else if (c.clock > 0 && c.fallen) {
     const end = c.mode === 'coronation';
-    courtFigure({ ...c.fallen, phase: c.phase, face: PI / 2, r: 59, kind: 'hemon' }, sat(((end ? 3.25 : 1.64) - c.clock) / 1.1));
+    courtFigure(
+      { ...c.fallen, phase: c.phase, face: PI / 2, r: 59, kind: 'hemon' },
+      sat(((end ? CORONATION : RISES) - c.clock) / 1.1),
+    );
     if (end) kneel();
   }
-  drawCombat((x, y, r) => view(x, y, r) && hallAt({ x, y }) === room);
+  drawCombat((x, y, r) => inView(x, y, r) && hallAt({ x, y }) === room);
   drawParty();
   if (player.bloodDaze > state.time) plate('STUNNED', player.x, player.y - 92, amber);
   g.restore();

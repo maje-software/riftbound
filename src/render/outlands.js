@@ -1,7 +1,7 @@
 // On the ground map: cave mouths and the high ledges.
 import { hash2 } from '../core/math.js';
 import { state } from '../core/state.js';
-import { H, W, cam, ctx, stillCanvas } from './canvas.js';
+import { ctx, stillCanvas, inView } from './canvas.js';
 import { drawMushroom } from './caves.js';
 import { still } from './battlePaint.js';
 import { light } from './gradients.js';
@@ -9,8 +9,8 @@ import { mouths } from '../world/caves.js';
 import { terrainZ } from '../world/elevation.js';
 import { ledges } from '../world/ledges.js';
 import { regionAt } from '../world/regions.js';
+import { shelf } from './pictures.js';
 
-const inView = (x, y, pad = 80) => x + pad >= cam.x && x - pad <= cam.x + W && y + pad >= cam.y && y - pad <= cam.y + H;
 const oval = (x, y, rx, ry, color) => {
   ctx.fillStyle = color;
   ctx.beginPath();
@@ -64,7 +64,7 @@ const crownTones = {
   glass: ['#b58a52', '#856347', '#ecd77d', '#45313e', '#725150', '#a67b5c', '#e9bd7e', '#ffe49d'],
   cinder: ['#885038', '#593139', '#ce8050', '#241d2a', '#463140', '#75504a', '#b08169', '#ffb134'],
 };
-const crowns = new WeakMap();
+const crowns = shelf();
 function paintCrown(o) {
   const canvas = stillCanvas(500, 540);
   const g = canvas.getContext('2d');
@@ -201,8 +201,11 @@ export function drawLedges() {
   for (const o of ledges) {
     const top = o.y - terrainZ(o.x, o.y);
     if (!inView(o.x, top + 60, 300)) continue;
-    if (!crowns.has(o)) crowns.set(o, paintCrown(o));
-    ctx.drawImage(crowns.get(o), o.x - 225, top - 205);
+    ctx.drawImage(
+      crowns.keep(o, () => paintCrown(o)),
+      o.x - 225,
+      top - 205,
+    );
   }
 }
 

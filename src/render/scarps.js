@@ -191,19 +191,19 @@ function footpath(s, c, g) {
   }
 }
 // Cache short strips rather than a canvas the size of the continent. Never resample upright geometry with the ground.
+const SCALE = 1.12; // pixels to a unit of the world
 function strip(s) {
   const left = Math.floor(s.x - s.span - 80),
     top = Math.floor(s.y - 495),
     w = s.span * 2 + 160,
     h = 820;
-  const scale = 1.12;
-  const tile = stillCanvas(Math.ceil(w * scale), Math.ceil(h * scale));
+  const tile = stillCanvas(Math.ceil(w * SCALE), Math.ceil(h * SCALE));
   const ctx = tile.getContext('2d');
-  ctx.scale(scale, scale);
+  ctx.scale(SCALE, SCALE);
   ctx.translate(-left, -top);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  return { tile, ctx, left, top, w, h };
+  return { tile, ctx, left, top };
 }
 export function drawScarps(coastal = false) {
   for (const s of scarps) {
@@ -225,6 +225,6 @@ export function drawScarps(coastal = false) {
       if (cache.size >= 4) cache.delete(cache.keys().next().value);
       cache.set(s, entry);
     }
-    g.drawImage(entry.tile, entry.left, entry.top, entry.tile.width / 1.12, entry.tile.height / 1.12);
+    g.drawImage(entry.tile, entry.left, entry.top, entry.tile.width / SCALE, entry.tile.height / SCALE);
   }
 }

@@ -1,6 +1,6 @@
 // Permanent borders follow the two ridgelines. Victory on the banner road never annexes a homeland.
 import { HEARTHMERE, OVERWORLD_WIDTH, SOUTHLANDS } from '../core/constants.js';
-import { spines } from './gloam.js';
+import { passes, spines } from './gloam.js';
 import { strongholds } from './strongholds.js';
 
 const rows = [];
@@ -13,10 +13,7 @@ for (const line of spines.slice(0, 2))
     }
   }
 // Continue each lip under its gate even when the crag samples leave a gap at a pass.
-for (const [x, y] of [
-  [23620, 16100],
-  [33150, 16760],
-]) {
+for (const { x, y } of passes) {
   const column = x < 28000 ? 0 : 1;
   for (let i = (y - 510) >> 7; i <= (y + 510) >> 7; i++) {
     const pair = (rows[i] ??= [Infinity, 0]);
@@ -34,15 +31,19 @@ export function stateAt(x, y) {
 }
 export const courtSide = (realm) => (realm === 'highcourt' ? 'sun' : realm === 'mooncourt' ? 'moon' : '');
 export const courtName = { sun: 'Stagheart Palace', moon: 'Palace of Tides' };
-export const offices = strongholds.flatMap(({ side, at }) => {
+// Every door stands a little in front of its building. sign: what tells two buildings of one kind apart.
+export const offices = strongholds.flatMap(({ side, buildings }) => {
   const sun = side === 'sun';
-  const door = (kind, name, u, v, zone) => ({ id: side + '-' + kind, kind, name, side, ...at(u, v), zone });
+  const door = (kind, name, building, sign, zone) => {
+    const { x, y } = buildings.find((b) => b.kind === building && b.sign === sign);
+    return { id: side + '-' + kind, kind, name, side, x, y: y + 40, zone };
+  };
   return [
-    door('palace', courtName[side], -70, -360),
-    door('temple', sun ? 'Saint Orra’s' : 'House of Rain', -560, -290),
-    door('library', sun ? 'Crown Archive' : 'The Letter House', -440, -38),
-    door('barracks', 'Bellwake Isle', -790, -42, 'isle'),
-    door('armoury', 'The Glass Weir', -720, 600, 'weir'),
+    door('palace', courtName[side], 'keep'),
+    door('temple', sun ? 'Saint Orra’s' : 'House of Rain', 'temple'),
+    door('library', sun ? 'Crown Archive' : 'The Letter House', 'library', 'LIBRARY'),
+    door('barracks', 'Bellwake Isle', 'barracks', 'BARRACKS', 'isle'),
+    door('armoury', 'The Glass Weir', 'barracks', 'ARMOURY', 'weir'),
   ];
 });
 export const crossings = offices.filter((o) => o.zone);

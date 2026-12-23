@@ -1,81 +1,14 @@
 // The Cinder Choir | shared wing joints, drag, finger curl and a hinged mask. Draws only the creature.
 (() => {
   let g;
-  const { cos, sin, PI, abs, max, min, pow } = Math,
-    tau = 2 * PI,
-    clamp = (a) => min(1, max(0, a)),
-    E = (a, b, x) => {
-      let k = clamp((x - a) / (b - a));
-      return k * k * (3 - 2 * k);
-    },
-    R = (i) => {
-      let n = sin(293.41 * i + 82) * 73420.15;
-      return n - Math.floor(n);
-    };
-  const at = (x, y, r = 0, s = 1, j = s) => {
-      g.save();
-      g.translate(x, y);
-      if (r) g.rotate(r);
-      if (s !== 1 || j !== 1) g.scale(s, j);
-    },
-    pop = () => g.restore(),
-    A = (a) => {
-      g.globalAlpha *= clamp(a);
-    },
-    box = (c, x = 0, y = 0, w = 1280, h = 720) => {
-      g.fillStyle = c;
-      g.fillRect(x, y, w, h);
-    };
-  function P(c, d, k, w = 1) {
-    const p = typeof d === 'string' ? new Path2D(d) : new Path2D();
-    if (Array.isArray(d)) {
-      for (let i = 0; i < d.length; i += 2) p.lineTo(d[i], d[i + 1]);
-      if (c) p.closePath();
-    }
-    if (c) {
-      g.fillStyle = c;
-      g.fill(p);
-    }
-    if (k) {
-      g.strokeStyle = k;
-      g.lineWidth = w;
-      g.stroke(p);
-    }
-  }
-  const L = (c, d, w = 1) => P(null, d, c, w);
-  function O(c, x, y, a, b = a, r = 0) {
-    g.fillStyle = c;
-    g.beginPath();
-    g.ellipse(x, y, a, b, r, 0, tau);
-    g.fill();
-  }
-  const grad = (x, y, u, v, ...C) => {
-    let m = g.createLinearGradient(x, y, u, v);
-    C.forEach((c, i) => m.addColorStop(i / (C.length - 1), c));
-    return m;
-  };
-  function glow(x, y, r, c, a = 1, sy = 1) {
-    if (a <= 0) return;
-    at(x, y, 0, 1, sy);
-    A(a);
-    let m = g.createRadialGradient(0, 0, 0, 0, 0, r);
-    m.addColorStop(0, c);
-    m.addColorStop(0.48, c + '70');
-    m.addColorStop(1, c + '00');
-    box(m, -r, -r, 2 * r, 2 * r);
-    pop();
-  }
+  const { use, cos, sin, PI, abs, max, min, clamp, E, R, at, pop, A, P, L, O, grad, glow } = window.filmKit;
   const ink = '#070718',
     outer = '#140f2c',
-    shadow = '#211539',
-    dusky = '#38274a',
     metal = '#57436a',
     lilac = '#b186cf',
-    violet = '#9853d3',
     rose = '#ff729c',
     white = '#fff1e5',
     blue = '#7ea6e9',
-    aqua = '#7bede8',
     hot = '#ff3b89',
     bone = '#e1bad1',
     coal = '#0e0b21';
@@ -88,15 +21,10 @@
   const frac = (x) => x - Math.floor(x);
   const iron = (a, b, c, d) => grad(a, b, c, d, ink, '#1a1430', '#403357', '#2d2344', '#80628b', '#bb92ac');
   const boneG = (a, b, c, d) => grad(a, b, c, d, '#261831', '#795067', '#a47c8b', '#e6babe', '#ffe6cb');
-  function gem(x, y, s, c, rot = 0) {
-    at(x, y, rot, s);
+  function gem(x, y, s, c) {
+    at(x, y, 0, s);
     P(c, [0, -1, 0.48, 0.05, 0, 1, -0.48, 0.05]);
     P('#fffbe79a', [0, -0.98, 0.3, 0.05, 0, 0.58]);
-    pop();
-  }
-  function star(x, y, r, c) {
-    at(x, y, 0, r);
-    P(c, [0, -1, 0.12, -0.1, 0.6, 0, 0.12, 0.1, 0, 1, -0.12, 0.1, -0.6, 0, -0.12, -0.1]);
     pop();
   }
   function ripple(t, x, j = 0) {
@@ -136,30 +64,27 @@
         }
       }
     }
-    g.fillStyle = detail ? grad(2, 0, 49, 56, '#100b24', '#2c133b', '#752361', '#301944') : '#281235';
+    g.fillStyle = grad(2, 0, 49, 56, '#100b24', '#2c133b', '#752361', '#301944');
     g.fill(shape, 'evenodd');
-    if (detail) {
-      g.clip(shape, 'evenodd');
-      for (let i = 0; i < 6; i++) {
-        const s = i / 6,
-          r = R(i + seed);
-        const p = 100 * (1 - s),
-          q = 100 * s;
-        P(i % 2 ? '#08052163' : '#a54a921c', [0, 0, p, q, p - 7, q + 7, p * 0.36 - 1, q * 0.39 + 3]);
-        if (detail > 1) {
-          const e = p * 0.45,
-            f = q * 0.4;
-          L(i % 4 ? '#180f3476' : '#9a4b8c54', [0, 0, e, f, p * 0.54 + 1, q * 0.52 + 2, p * 0.7 - 1, q * 0.68, p, q], 0.8);
-          L('#0d0a1c78', [e, f, e * 0.98 - 4, f + 8, p * 0.75 - 8, q * 0.7 + 17], 0.55);
-          for (let k = 0; k < 4; k++) {
-            const x = R(k + i * 0.2 + seed) * 72,
-              y = R(k * 0.64 + seed + i) * 40;
-            P('#170a324d', [x, y, x * 1.38, y * 1.38, x - 1, y + 1]);
-          }
+    g.clip(shape, 'evenodd');
+    for (let i = 0; i < 6; i++) {
+      const s = i / 6;
+      const p = 100 * (1 - s),
+        q = 100 * s;
+      P(i % 2 ? '#08052163' : '#a54a921c', [0, 0, p, q, p - 7, q + 7, p * 0.36 - 1, q * 0.39 + 3]);
+      if (detail > 1) {
+        const e = p * 0.45,
+          f = q * 0.4;
+        L(i % 4 ? '#180f3476' : '#9a4b8c54', [0, 0, e, f, p * 0.54 + 1, q * 0.52 + 2, p * 0.7 - 1, q * 0.68, p, q], 0.8);
+        L('#0d0a1c78', [e, f, e * 0.98 - 4, f + 8, p * 0.75 - 8, q * 0.7 + 17], 0.55);
+        for (let k = 0; k < 4; k++) {
+          const x = R(k + i * 0.2 + seed) * 72,
+            y = R(k * 0.64 + seed + i) * 40;
+          P('#170a324d', [x, y, x * 1.38, y * 1.38, x - 1, y + 1]);
         }
       }
-      L('#ff87d058', points.slice(2), 1.6);
     }
+    L('#ff87d058', points.slice(2), 1.6);
     pop();
   }
   function wing(side) {
@@ -577,11 +502,25 @@
       }
     }
   }
+  // Where a hand is and how it turns, and the head's place: the same for the simple far drawing and the full one.
+  const handOf = (s, phase) => [
+    68 + 17 * sin(phase - 0.3) + 41 * dive + 9 * s * turn,
+    55 + 10 * sin(phase - 0.08) - 59 * dive + 8 * s * turn,
+  ];
+  const twist = (phase) => -0.12 - 0.31 * dive + 0.21 * cos(phase);
+  const atHead = () =>
+    at(
+      9 * turn,
+      -40 + 3 * sin(u - 0.31) + 13 * dive,
+      0.055 * sin(0.54 * u) - 0.08 * turn,
+      1 + 0.16 * dive - 0.07 * abs(turn),
+      1 + 0.16 * dive,
+    );
   function arm(s, phase) {
     const shoulder = [43, -5 + 4 * sin(phase + 0.68)],
       reach = 0.79 * dive + 0.21 * sin(phase + 0.8);
     const elbow = [67 + 11 * cos(phase) - 5 * dive, 26 + 12 * sin(phase + 0.9) - 11 * dive];
-    const hand = [68 + 17 * sin(phase - 0.3) + 41 * dive + 9 * s * turn, 55 + 10 * sin(phase - 0.08) - 59 * dive + 8 * s * turn];
+    const hand = handOf(s, phase);
     at(0, 0, 0, s * (1 - s * turn * 0.16), 1);
     limb(shoulder, elbow, 1.12, false);
     P(
@@ -592,7 +531,7 @@
     );
     limb(elbow, hand, 1.13 + reach * 0.2, true);
     mantle(...shoulder, 1, -0.14 - 0.19 * dive + 0.09 * cos(phase));
-    at(...hand, -0.12 - 0.31 * dive + 0.21 * cos(phase), 1.03 + reach * 0.57);
+    at(...hand, twist(phase), 1.03 + reach * 0.57);
     fist(s);
     pop();
     pop();
@@ -602,27 +541,18 @@
     P(ink, [-52, -18, -7, -30, 48, -23, 61, 10, 32, 11, 17, 44, -18, 43, -27, 19, -54, 8]);
     for (let s of [-1, 1]) {
       const phase = u + s * 0.66;
-      const hand = [
-        68 + 17 * sin(phase - 0.3) + 41 * dive + 9 * s * turn,
-        55 + 10 * sin(phase - 0.08) - 59 * dive + 8 * s * turn,
-      ];
+      const hand = handOf(s, phase);
       at(0, 0, 0, s * (1 - s * turn * 0.16), 1);
       L(ink, [32, -10, 66 + 11 * cos(phase), 26 + 12 * sin(phase + 0.9) - 11 * dive, ...hand], 24);
       P(ink, [45, 9, 29, -35, 53, -24, 67, -35, 65, 2]);
-      at(...hand, -0.12 - 0.31 * dive + 0.21 * cos(phase), 1 + 0.47 * dive);
+      at(...hand, twist(phase), 1 + 0.47 * dive);
       P(coal, [-16, -6, 14, -11, 24, 28, 18, 43, 15, 28, 7, 55, 4, 31, -7, 52, -7, 27, -23, 41, -16, 9, -31, 20]);
       O(hot, 0, 7, 4);
       pop();
       P(bone, [8, 8, 32, -4, 8, 17, 24, 12, 7, 26]);
       pop();
     }
-    at(
-      9 * turn,
-      -40 + 3 * sin(u - 0.31) + 13 * dive,
-      0.055 * sin(0.54 * u) - 0.08 * turn,
-      1 + 0.16 * dive - 0.07 * abs(turn),
-      1 + 0.16 * dive,
-    );
+    atHead();
     for (let s of [-1, 1]) {
       at(0, 0, 0, s, 1);
       P(ink, [0, 29, 0, -64, 12, -14, 29, -29, 20, -7, 39, -15, 25, 12, 11, 25, 7, 17]);
@@ -638,7 +568,7 @@
   }
   window.fiend = (ctx, t, x, y, scale, opts = {}) => {
     if (!Number.isFinite(scale) || scale <= 0) return;
-    g = ctx;
+    g = use(ctx);
     clock = t + (opts.phase || 0) / 7.8;
     u = 7.8 * clock;
     dive = clamp(opts.lunge || 0);
@@ -656,13 +586,7 @@
     else {
       cuirass();
       for (let s of [-1, 1]) arm(s, u + s * 0.66);
-      at(
-        9 * turn,
-        -40 + 3 * sin(u - 0.31) + 13 * dive,
-        0.055 * sin(0.54 * u) - 0.08 * turn,
-        1 + 0.16 * dive - 0.07 * abs(turn),
-        1 + 0.16 * dive,
-      );
+      atHead();
       mask();
       pop();
     }

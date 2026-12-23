@@ -187,6 +187,8 @@ function sanctuary(g, m) {
     seal(g, m.side, 0, -190, 62, m.deep);
   }
 }
+// Which houses of a stronghold have a chimney, and so smoke (render/strongholds.js). n: the number that elevation() gets.
+export const hasChimney = ({ kind }, n) => (kind === 'house' && n % 3 === 0) || kind === 'smithy' || kind === 'tavern';
 function town(g, m, b, n) {
   const { w, h, kind } = b,
     civic = active(b),
@@ -225,7 +227,7 @@ function town(g, m, b, n) {
       light(g, m, x, -front - 4, 4, 12, true);
     }
   }
-  if ((kind === 'house' && n % 3 === 0) || kind === 'smithy' || kind === 'tavern') {
+  if (hasChimney(b, n)) {
     box(g, w * 0.24 - 7, -h, 14, 32, m.shade, m.ink);
     ledge(g, m, w * 0.24, -h, 19);
   }

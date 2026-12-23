@@ -3,13 +3,13 @@ import './prologue.css';
 import { captions, chapters } from './riftFilm.js';
 import { audioMuted } from '../audio/audio.js';
 import { NET, NET_PARAMS } from '../core/session.js';
-import { frontSettings } from './frontierPanel.js';
+import { frontSettings } from '../save/settings.js';
 
 const key = 'riftbound.prologue.seen.v3';
 let open = false,
   seen = false;
 
-export function beforeAdventure(_hero, enter) {
+export function beforeAdventure(enter) {
   if (open) return true;
   if (seen || NET.role !== 'solo' || NET_PARAMS.has('mp') || NET_PARAMS.has('resume')) return false;
   try {

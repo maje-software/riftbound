@@ -11,7 +11,7 @@ const [tag, timer, title, hint, route] = ['.signalTag', 'time', 'strong', '.sign
   card.querySelector(s),
 );
 const bars = card.querySelectorAll('.signalBar i');
-const visible = () => onFront(player) && state.started && !state.dead && !state.won && b.mode !== 'idle';
+const visible = () => onFront(player) && state.started && !state.dead && b.mode !== 'idle';
 const live = () => b.mode === 'active' || b.mode === 'warning';
 const tracking = () => pin.at?.signal === b.serial;
 const facing = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];

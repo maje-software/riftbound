@@ -30,7 +30,6 @@ const aliases = {
   meteor: 'meteor',
   iceSpike: 'spike',
   deepFreeze: 'freeze',
-  icegrind: 'grind',
   chain: 'chain',
   roar: 'roar',
   wyrmRoar: 'wyrmRoar',
@@ -44,7 +43,6 @@ const aliases = {
 function enemy(kind = '') {
   if (/guard|knight|soldier|armor|sentinel|warden/i.test(kind)) return 'iron';
   if (/bone|undead|skeleton|lich|skull/i.test(kind)) return 'bone';
-  if (/wisp|mage|spirit|shade|ghost|spect/i.test(kind)) return 'shade';
   return 'beast';
 }
 export function cue(name, e) {

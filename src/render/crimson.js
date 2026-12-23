@@ -1,8 +1,10 @@
 // The sworn pair and blood magic: hanging droplets, braided tethers, shells, the heart and an eclipsed sun.
 import { supportAt } from '../core/projection.js';
 import { heightOf } from '../combat/altitude.js';
-import { ctx as g, cam, W, H } from './canvas.js';
+import { ctx as g, cam, W, H, inView } from './canvas.js';
 import { player as a, state, curSlot, localSlot, slots, asPlayer } from '../core/state.js';
+import { STRIDE } from '../core/constants.js';
+import { RATES } from '../player/buffs.js';
 import { crimson, team, isHemo } from '../player/abilities/hemomancer.js';
 import { shape as p, oval as o, line as l } from './horses.js';
 import { glow, shade } from './landscape.js';
@@ -79,15 +81,15 @@ function groundOf(a) {
   let ground = grounds.get(a);
   if (ground && ground.x === a.x && ground.y === a.y && ground.z === a.z) return ground;
   const drops = Array.from({ length: 70 }, (_, i) => {
-    const r = 421 * Math.sqrt((i + 0.5) / 70),
+    const r = (RATES.eclipseReach - 9) * Math.sqrt((i + 0.5) / 70),
       x = a.x + Math.cos(i * 2.39996) * r,
       y = a.y + Math.sin(i * 2.39996) * r;
     return [x, y - supportAt(x, y, a)];
   });
   const rim = new Path2D();
   for (let i = 0; i < 72; i++) {
-    const x = a.x + 430 * Math.cos((i * tau) / 72),
-      y = a.y + 430 * Math.sin((i * tau) / 72);
+    const x = a.x + RATES.eclipseReach * Math.cos((i * tau) / 72),
+      y = a.y + RATES.eclipseReach * Math.sin((i * tau) / 72);
     rim.lineTo(x, y - supportAt(x, y, a));
   }
   rim.closePath();
@@ -105,7 +107,26 @@ function drawEach(draw) {
       asPlayer(s, draw);
 }
 export const drawSworn = () => drawEach(sworn);
-export const drawBloodMagic = () => drawEach(bloodMagic);
+export function drawBloodMagic() {
+  drawEach(bloodMagic);
+  // A shell and the drops of a remembered healing belong to whoever carries them, wherever the healer is. Without a healer in
+  // the party a shell comes from a piece of armour, and there is no blood in it.
+  const healers = slots.filter((s) => s.avatar.classId === 'hemomancer');
+  if (!healers.length) return;
+  for (const s of slots) drawShell(s.avatar, healers.includes(s) ? 39 : 31);
+  for (const s of healers) for (const ally of crimson(s).allies) drawShell(ally, 31);
+}
+function drawShell(p, r) {
+  const t = state.time;
+  if (p.hp <= 0 || !(p.shell > 0 || p.memory > t)) return;
+  const y = p.y - heightOf(p);
+  if (!inView(p.x, y)) return;
+  if (p.shell > 0) {
+    o(p.x, y - 11, 32, 36, '#ff164426');
+    rune(p.x, y - 11, r, t * 0.5);
+  }
+  if (p.memory > t) for (let j = 0; j < 4; j++) o(p.x - 18 + 12 * j, y - 45 * ((t * 0.56 + j * 0.3) % 1), 1.6, 2.8, '#f792a3');
+}
 function sworn() {
   const c = crimson();
   if (!isHemo()) return;
@@ -220,7 +241,7 @@ function sworn() {
       d = Math.hypot(dx, dy);
     if (dt > 0 && dt < 0.4 && d < 120) {
       actor.walkBlend += (Math.min(1, d / (dt * 194)) - actor.walkBlend) * (1 - Math.exp(-dt * 14));
-      actor.walkCycle += d * 0.14;
+      actor.walkCycle += d * STRIDE;
       if (d > 0.05) actor.face = Math.atan2(dy, dx);
     }
     if (v.swing > 0) actor.face = v.face || 0;
@@ -245,27 +266,16 @@ function bloodMagic() {
   if (!isHemo()) return;
   const t = state.time;
   g.save();
-  for (const [i, p] of team().entries()) {
-    if (p.hp <= 0) continue;
-    g.save();
-    g.translate(0, -heightOf(p));
-    if (curSlot === localSlot && i === c.focus) {
-      g.strokeStyle = '#ffda78';
-      g.lineWidth = 2;
-      g.beginPath();
-      g.ellipse(p.x, p.y + 12, 33, 12, 0, 0, tau);
-      g.stroke();
-    }
-    if (p.shell > 0) {
-      o(p.x, p.y - 11, 32, 36, '#ff164426');
-      rune(p.x, p.y - 11, i ? 31 : 39, t * 0.5);
-    }
-    if (p.memory > t)
-      for (let j = 0; j < 4; j++) o(p.x - 18 + 12 * j, p.y - 45 * ((t * 0.56 + j * 0.3) % 1), 1.6, 2.8, '#f792a3');
-    g.restore();
+  const chosen = curSlot === localSlot && team()[c.focus];
+  if (chosen && chosen.hp > 0) {
+    g.strokeStyle = '#ffda78';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.ellipse(chosen.x, chosen.y - heightOf(chosen) + 12, 33, 12, 0, 0, tau);
+    g.stroke();
   }
   for (const f of c.orbs) orb(f.x, f.y - heightOf(f) - 12, 9);
-  g.translate(0, -a.z);
+  g.translate(0, -heightOf(a));
   if (c.affinity >= 100) {
     const r = 1 + 0.09 * Math.sin(t * 6);
     g.translate(a.x, a.y - 75);

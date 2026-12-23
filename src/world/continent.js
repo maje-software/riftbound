@@ -431,11 +431,11 @@ function trace() {
   }
   return loops;
 }
-export function buildShore(keep, edges, loops) {
+export function buildShore(keep, loops) {
   const path = shoreline(mainland);
   distances(path);
   protect(keep, path);
-  cutSound(depth,cols,rows,step,keep);
+  cutSound(depth, cols, rows, step, keep);
   // The road and the pier protect nearby dry land. Reopen the tapered shipping channel
   // after that pass, up to the outer end of the fixed waterfront.
   for (let j = Math.floor(9720 / step); j <= Math.ceil(10960 / step); j++) {
@@ -453,17 +453,4 @@ export function buildShore(keep, edges, loops) {
     for (let i = 1, k = j * cols + 1; i < cols - 1; i++, k++)
       depth[k] = (4 * field[k] + field[k + 1] + field[k - 1] + field[k + cols] + field[k - cols]) / 8;
   loops.push(...trace());
-  // Retain the four outer soundings exposed to the debug tools.
-  for (let j = 0; j < 4; j++) {
-    const length = j < 2 ? width : world.h,
-      limit = j < 2 ? world.h : width,
-      samples = [];
-    for (let t = 0; t <= length + 55; t += 55) {
-      const q = Math.min(t, length);
-      let d = 0;
-      while (d < limit && shoal(j < 2 ? q : j === 2 ? d : width - d, j < 2 ? (j === 0 ? d : world.h - d) : q) < 0) d += step;
-      samples.push(d);
-    }
-    edges.push(samples);
-  }
 }

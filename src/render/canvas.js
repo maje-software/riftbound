@@ -31,7 +31,11 @@ export let W = innerWidth,
   renderQuality = 1,
   zoom = 1;
 let DPR = 1;
+// Resizing empties the canvas. The next frame has to paint it, also behind a menu that lets the field shine through.
+export let blank = true;
+export const showsField = () => (blank = false);
 export function resize() {
+  blank = true;
   // Auto paints at most about 1080p worth of pixels (more costs every frame on laptops with 125–150 % scaling).
   // High also supports 4K / Retina, with a bounded backing store.
   const budget = ultra ? 8400000 : 2100000;
@@ -63,6 +67,8 @@ export function applyResolution(preset) {
   resize();
 }
 export let cam = { x: 0, y: 0 };
+// Whether something that reaches r to the sides of (x, y) and h up and down can be seen, in the coordinates of the world.
+export const inView = (x, y, r = 100, h = r) => x + r >= cam.x && x - r <= cam.x + W && y + h >= cam.y && y - h <= cam.y + H;
 export function setRenderQuality(v) {
   return (renderQuality = v);
 }

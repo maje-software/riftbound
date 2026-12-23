@@ -11,75 +11,31 @@ import { forgeView, setShelf } from './armours.js';
 import { spellbook } from './spellbook.js';
 import { clearInput, queueAction } from '../core/actions.js';
 import { heightOf } from '../combat/altitude.js';
-import { NET, manualMode } from '../core/session.js';
+import { NET } from '../core/session.js';
 import { player, slots, state } from '../core/state.js';
-import { blood } from '../encounters/blood.js';
+import { sceneRunning } from '../encounters/rules.js';
 import { fights } from '../encounters/fights.js';
-import { frontierEncounter, frontierSites } from '../encounters/frontier.js';
 import { frontQuests, milestoneXP, progress } from '../player/progress.js';
 import { markGiver, browseQuest, taskBook, records, showTarget } from './tracker.js';
 import { onAtlas, pin } from '../render/minimap.js';
 import { renderQuality, applyResolution } from '../render/canvas.js';
+import { resetQuality } from '../render/quality.js';
 import { setShakeValue } from '../render/effects.js';
 import { campaignData, saveCampaign } from '../save/campaign.js';
-import { discovered, discoveries, discoveryNear } from '../world/discoveries.js';
-import { waypoints } from '../world/waypoints.js';
+import { discovered, discoveries } from '../world/discoveries.js';
 import { refreshDispatches } from './dispatches.js';
 import { guideHtml, setGuidePage } from './guide.js';
 import { focusAtlas, mountAtlas } from './mapFrame.js';
 import { waitingForMenu, activePanel, togglePanel } from './panels.js';
 import { safe } from './html.js';
 
-export function frontierHint() {
-  const o = discoveryNear();
-  if (o) return 'E · ' + (discovered().includes(o.id) ? 'READ ' : 'DISCOVER ') + o.name;
-  const w = waypoints.find((w) => Math.hypot(w.x - player.x, w.y - player.y) < 58);
-  if (w) return progress().waypoints.includes(w.id) ? 'M · ATLAS / F · FORGE' : 'E · ATTUNE ' + w.name;
-  const site = frontierSites.find((s) => Math.hypot(s.x - player.x, s.y - player.y) < 85);
-  if (site && !frontierEncounter.active) return 'E · BEGIN ' + site.title.toUpperCase();
-  return '';
-}
 // ---- Frontier client UI (host validates every mutation) ----
-let warned = false;
 export let frontTab = null;
-let frontSaveAt = 0,
-  frontFrameTime = 0,
+let frontFrameTime = 0,
   frontFrames = 0;
-import { bindingList, initBindings, defaults as defaultBindings, actionKey, prettyKey } from './bindings.js';
+import { bindingList, initBindings, cancelCapture, defaults as defaultBindings, actionKey, keyHtml, prettyKey } from './bindings.js';
 import { classOf } from '../player/origins.js';
-export const frontSettings = {
-  quality: 'auto',
-  cameraZoom: 1.18,
-  edgeScroll:true,
-  panSpeed:760,
-  crossings:true,
-  cycle: true,
-  master: 1, // the sound channels (audio/audio.js)
-  music: 0.38,
-  fx: 0.56,
-  voices: 0.8,
-  ambience: 0.56,
-  mapSize: 250,
-  mapZoom: 1,
-  shake: true,
-  scenery: true,
-  wings: true,
-  flashes: true,
-  fps: false,
-  meter: true,
-  bindings: { ...defaultBindings },
-};
-export function persistFrontSettings() {
-  try {
-    localStorage.setItem('riftbound-firstlight-settings', JSON.stringify(frontSettings));
-  } catch (_) {}
-}
-// For what changes many times a second, like a zoom with the wheel: written once it has come to rest.
-let resting = 0;
-export function persistSoon() {
-  clearTimeout(resting);
-  resting = setTimeout(persistFrontSettings, 300);
-}
+import { frontSettings, loadFrontSettings, persistFrontSettings, ZOOM } from '../save/settings.js';
 const frontPanel = document.createElement('div');
 const TABS = { map: 'm', quests: 'q', forge: 'f', guide: 'h', spells: 'p', settings: 'o' }, // tab -> the action that opens it
   tabOf = { g: 'map', ...Object.fromEntries(Object.entries(TABS).map(([tab, k]) => [k, tab])) },
@@ -124,10 +80,12 @@ function optionsHtml() {
     slider('Effects', 'fx', 0, 1, 0.02) +
     slider('Voices', 'voices', 0, 1, 0.02) +
     slider('Weather', 'ambience', 0, 1, 0.02) +
-    '<p class="optionsNote">Effects include footsteps, combat and menus. Voices control questgiver chatter and boss scenes. Weather controls rain, thunder and wildlife. N toggles all sound.</p>' +
+    '<p class="optionsNote">Effects include footsteps, combat and menus. Voices control questgiver chatter and boss scenes. Weather controls rain, thunder and wildlife. ' +
+    keyHtml('n') +
+    ' toggles all sound.</p>' +
     '<h3>Interface</h3>' +
     slider('Minimap', 'mapSize', 150, 620, 10) +
-    slider('Zoom', 'cameraZoom', 0.8, 1.7, 0.02) +
+    slider('Zoom', 'cameraZoom', ZOOM.least, ZOOM.most, 0.02) +
     toggle('edgeScroll','Pan at screen edges') +
     toggle('crossings','Ferry animation') +
     slider('Pan speed','panSpeed',300,1600,20) +
@@ -163,7 +121,7 @@ export function openFrontPanel(tab) {
     state.dead ||
     state.shopOpen ||
     activePanel ||
-    blood.state === 'summoning' ||
+    sceneRunning() ||
     (!frontTab && waitingForMenu())
   )
     return;
@@ -178,6 +136,7 @@ export function openFrontPanel(tab) {
 export function closeFrontPanel(send = true) {
   if (!frontTab) return;
   frontTab = null;
+  cancelCapture();
   frontPanel.style.display = 'none';
   if (pausedOptions) {
     pausedOptions = false;
@@ -263,7 +222,7 @@ export function renderFrontPanel() {
           .map(
             (o) => `<article><div><b style="color:${o.color}">${safe(o.name)}</b><p>${safe(o.lore)}</p></div></article>`,
           )
-          .join('') || '<p>Discover ancient relics with E to record their stories here.</p>'
+          .join('') || `<p>Discover ancient relics with ${keyHtml('e')} to record their stories here.</p>`
       }`;
   if (frontTab === 'forge') el.innerHTML = forgeView(btn);
   labelTabs();
@@ -274,17 +233,6 @@ export function renderFrontPanel() {
       `<button data-resetbind="1">RESET KEYS</button><hr><p>${NET.role === 'guest' ? (NET.visitorState === 'saved' ? 'Your host saves this hero separately. Rejoin the same host using these browsers, or export to play solo.' : 'Guest save unavailable or pending. Export a copy to keep this hero for solo play.') : 'Autosave every 15 seconds in this browser. Continue at a nearby attuned waystone or Bellhaven docks. Export to move your hero and explored map to another file. Recover the previous campaign from the title.'}</p>${NET.role !== 'guest' ? '<button data-save="1">SAVE CAMPAIGN</button> <button data-resume="1">RELOAD SAVED CAMPAIGN</button> <button data-export="1">EXPORT SAVE</button> <label>IMPORT SAVE <input type="file" accept=".json,application/json" data-import="1"></label>' : '<button data-export="1">EXPORT SOLO COPY</button>'}<p id="saveStatus"></p>`;
 }
 export function frontierFrame(elapsed) {
-  if (state.started && NET.role !== 'guest' && !manualMode) {
-    frontSaveAt += Math.min(elapsed, 250);
-    if (frontSaveAt >= 15000) {
-      frontSaveAt = 0;
-      if (saveCampaign()) warned = false;
-      else if (!warned) {
-        warned = true;
-        notifySave(saveProblem || 'Autosave failed. Export a copy in Options.');
-      }
-    }
-  }
   if (!frontSettings.shake) setShakeValue(0);
   frontFrameTime += elapsed;
   frontFrames++;
@@ -309,9 +257,7 @@ let fpsText = '',
 // Runs once at startup, called by main.js.
 export function setupFrontierPanel() {
   document.getElementById('openBook').onclick = () => openFrontPanel('spells');
-  try {
-    Object.assign(frontSettings, JSON.parse(localStorage.getItem('riftbound-firstlight-settings') || '{}'));
-  } catch (_) {}
+  loadFrontSettings();
   // Keep a custom Shift+M from an older profile. A new key must not steal a spell.
   const legacy = frontSettings.bindings;
   if (legacy && !legacy.reveal && Object.values(legacy).includes('shift+m')) {
@@ -421,6 +367,7 @@ export function setupFrontierPanel() {
       e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'range' ? Number(e.target.value) : e.target.value;
     if (e.target.type === 'range') e.target.nextElementSibling.textContent = formatValue(k, frontSettings[k]);
     if (k === 'quality') {
+      resetQuality();
       applyResolution(frontSettings.quality);
     }
     persistFrontSettings();

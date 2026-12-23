@@ -128,6 +128,7 @@ const suites = [
   ['Moonglass items, stats, damage, spellbook and bow','tests/moonglass.mjs'],
   ['First Light healer and Works online','tests/first-light-online.mjs',relayArgs],
   ['Guest seat ownership between tabs', 'tests/seats.mjs'],
+  ['network: local characters and hosting', 'tests/characters.mjs', relayArgs],
   ['network: Crossroads returning guest', 'tests/visitors.mjs', relayArgs],
   ['network: four players, bad lines, coming back', 'tests/reconnect.mjs'],
   ['network: host + guest via relay', 'tests/net-test.mjs', [...relayArgs, '--only', 'play']],

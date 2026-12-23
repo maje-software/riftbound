@@ -45,6 +45,16 @@ try {
     return tick(2).energy;
   });
   const step = (n) => p.evaluate((n) => tick(n), n);
+  // Exercise a successful cosmetic roll on both dash bindings.
+  const flipStep = (n) => p.evaluate((n) => {
+    const random = Math.random;
+    try {
+      Math.random = () => 0.2;
+      return tick(n);
+    } finally {
+      Math.random = random;
+    }
+  }, n);
   await p.keyboard.press('Space');
   const apex = await step(17);
   assert(apex.jump && apex.lift > 40 && !apex.dash && apex.energy >= energy, JSON.stringify(apex));
@@ -137,7 +147,7 @@ try {
       for (const type of ['keydown', 'keyup'])
         document.body.dispatchEvent(new KeyboardEvent(type, { key: ' ', code: 'Space', bubbles: true }));
   });
-  const flip = await step(7);
+  const flip = await flipStep(7);
   assert(flip.flip && flip.dash && flip.lift > 0, JSON.stringify(flip));
   await step(10);
   assert.equal((await step(48)).flip, 0);
@@ -174,7 +184,7 @@ try {
   await p.keyboard.press(',');
   assert((await step(6)).jump);
   await p.keyboard.press('.');
-  assert((await step(2)).flip);
+  assert((await flipStep(2)).flip);
   const checks = await p.evaluate(async () => {
     const { descentPCM } = await import('/src/audio/descent.js');
     const rms = (a) => Math.sqrt(a.reduce((sum, v) => sum + v * v, 0) / a.length);

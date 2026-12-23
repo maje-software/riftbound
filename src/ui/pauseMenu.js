@@ -4,6 +4,7 @@ import { openPausedOptions } from './frontierPanel.js';
 import { initAudio } from '../audio/audio.js';
 import { NET } from '../core/session.js';
 import { slots, state } from '../core/state.js';
+import { saveProblem } from '../save/archive.js';
 import { saveCampaign } from '../save/campaign.js';
 
 // The title and the pause menu share one card. While it is closed the page is marked as "playing" (for tapestry.css).
@@ -28,7 +29,7 @@ export function openPauseMenu() {
     (NET.role !== 'guest' ? '<button id="quickSave">SAVE CAMPAIGN</button>' : '') +
     (NET.role !== 'solo'
       ? '<div style="margin-top:12px"><button id="leaveGame" class="secondary" type="button">LEAVE GAME</button></div>'
-      : '');
+      : '<button id="switchHero" type="button" class="secondary">SAVE &amp; SWITCH CHARACTER</button><p id="switchStatus" role="status"></p>');
   const on = (id, run) => document.getElementById(id)?.addEventListener('click', run);
   on('resume', () => {
     state.started = true;
@@ -40,6 +41,10 @@ export function openPauseMenu() {
   on('quickSave', ({ currentTarget: save }) => {
     save.textContent = saveCampaign() ? 'Campaign saved' : 'Could not save';
     save.blur();
+  });
+  on('switchHero', () => {
+    if (saveCampaign()) location.href = location.pathname;
+    else document.getElementById('switchStatus').textContent = saveProblem || 'Could not save. Export a copy in Options.';
   });
   on('leaveGame', () => (location.href = location.pathname));
   addRecapButton();

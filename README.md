@@ -21,7 +21,8 @@ The client defaults to the page hostname on port 8787, using secure WebSockets o
 
 Use WASD to move, left click or J to attack, 1–5 for abilities, Space to jump, Shift to dash and E to interact. H opens the guide, M the atlas and O the options and key bindings.
 
-- Solo and host campaigns autosave in the browser around every 15 seconds during play. **Continue** resumes a campaign. **Recover** can restore the previous one after replacement.
+- Choose a hero under **Saved characters** and select **Continue** or **Host saved hero**. **Create new hero** starts a separate campaign. In solo play, press Escape and use **Save & Switch Character** to return to the picker.
+- Solo and host campaigns autosave in this browser about every 15 seconds. Importing from the title adds a character. Importing in Options replaces the current campaign after confirmation. **Recover** on the title restores the selected character’s previous save.
 - The host browser saves guest heroes separately. Return using the same host, site and browser profiles. A seat identifies a reconnecting player within a room.
 - Export before changing sites, browsers or builds. Use **Export Save** or **Export Solo Copy** in Options, then **Import save** on the title screen.
 

@@ -12,7 +12,7 @@ try {
     await p.waitForSelector('[data-class=ranger]');
   };
   const key = 'riftbound-firstlight-v1';
-  const saved = () => p.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
+  const saved = (slot = key) => p.evaluate((slot) => JSON.parse(localStorage.getItem(slot)), slot);
   const tick = () =>
     p.evaluate(async () => {
       const d = __riftboundDebug;
@@ -120,8 +120,28 @@ try {
   assert.equal(await p.evaluate(async () => (await import('/src/ui/tracker.js')).tracking.id), 'ember1');
   await write();
   await write();
-  const two = await saved();
+  const second = key + '.hero.' + (await p.evaluate(async () => (await import('/src/save/archive.js')).slotId));
+  const two = await saved(second);
+  assert.deepEqual(await saved(), converted, 'Starting a new character must leave the old one intact');
+  assert.equal(await saved(second + '.previous'), null, 'A new hero starts without a backup');
   assert.equal(two.seed, 12345);
+  await p.keyboard.press('o');
+  await p.waitForSelector('[data-import]');
+  const importSave = (raw) =>
+    p.evaluate((raw) => {
+      const inp = document.querySelector('[data-import]'),
+        dt = new DataTransfer();
+      dt.items.add(new File([raw], 'campaign.json', { type: 'application/json' }));
+      inp.files = dt.files;
+      inp.dispatchEvent(new Event('change', { bubbles: true }));
+    }, raw);
+  await importSave('{"version":1}');
+  await p.waitForFunction(() => document.querySelector('#saveStatus').textContent.includes('unchanged'));
+  assert.deepEqual(await saved(second), two);
+  // Only an explicit replacement from Options should rotate this character's backup.
+  await Promise.all([p.waitForNavigation({ waitUntil: 'load' }), importSave(JSON.stringify(converted))]);
+  assert.equal((await saved(second)).seed, one.seed);
+  assert.deepEqual(await saved(second + '.previous'), two);
   const corrupt = await p.evaluate(async (key) => {
     const { writeSlot, readSlot } = await import('/src/save/archive.js');
     const d = readSlot(),
@@ -136,31 +156,21 @@ try {
     ];
     const bad = cases.some((obj) => writeSlot(JSON.stringify({ ...d, ...obj }), true));
     return [bad, localStorage.getItem(key) === before, readSlot(true)?.seed];
-  }, key);
-  assert.deepEqual(corrupt, [false, true, 321031]);
-  await p.keyboard.press('o');
-  await p.waitForSelector('[data-import]');
-  await p.evaluate(() => {
-    const inp = document.querySelector('[data-import]'),
-      dt = new DataTransfer();
-    dt.items.add(new File(['{"version":1}'], 'broken.json', { type: 'application/json' }));
-    inp.files = dt.files;
-    inp.dispatchEvent(new Event('change', { bubbles: true }));
-  });
-  await p.waitForFunction(() => document.querySelector('#saveStatus').textContent.includes('unchanged'));
-  assert.deepEqual(await saved(), two);
+  }, second);
+  assert.deepEqual(corrupt, [false, true, two.seed]);
   await title(18350);
   await p.waitForSelector('#recoverSave');
   await Promise.all([p.waitForNavigation({ waitUntil: 'load' }), p.click('#recoverSave')]);
   await startCampaign(p, { resume: true });
-  assert.equal((await saved()).seed, one.seed);
-  assert.equal(await p.evaluate((key) => JSON.parse(localStorage.getItem(key + '.previous')).seed, key), two.seed);
+  assert.equal((await saved(second)).seed, two.seed);
+  assert.equal((await saved(second + '.previous')).seed, one.seed);
+  assert.deepEqual(await saved(), converted);
   const race = await p.evaluate(async (key) => {
     const { saveCampaign } = await import('/src/save/campaign.js');
     localStorage.setItem(key, localStorage.getItem(key + '.previous'));
     return [saveCampaign(), JSON.parse(localStorage.getItem(key)).seed];
-  }, key);
-  assert.deepEqual(race, [false, two.seed]);
+  }, second);
+  assert.deepEqual(race, [false, one.seed]);
   assert.deepEqual(errors, []);
   console.log('Campaign integrity, rollback, stale tab, atlas, lead and Shift+M passed.');
 } finally {

@@ -1,6 +1,6 @@
 // Title screen: name, colour, host/join, origin picker.
-import { readSlot } from '../save/archive.js';
-import { continueCampaign, heroLabel, titleSaves } from './campaigns.js';
+import { readSlot, slotId } from '../save/archive.js';
+import { titleSaves } from './campaigns.js';
 import { validStyle } from '../player/appearance.js';
 import { clamp } from '../core/math.js';
 import { terrainLab, NET, NET_PARAMS } from '../core/session.js';
@@ -144,6 +144,7 @@ function fitTitle() {
 export function welcomeBack(d) {
   const nameEl = document.getElementById('playerName');
   lobbyStartButton(true, 'CONTINUE ADVENTURE');
+  document.getElementById('hostBtn').textContent = 'Host this hero';
   document.getElementById('sub').textContent = '';
   if (typeof d.heroName === 'string' && !NET_PARAMS.get('name')) nameEl.value = profile.name = d.heroName.slice(0, 16);
 }
@@ -196,17 +197,10 @@ export function setupLobby() {
     return;
   }
   lobbyStartButton(true, terrainLab ? 'TEST LIVING WORLD' : 'PLAY SOLO');
-  const d = readSlot();
-  if (d && !NET_PARAMS.has('resume')) {
-    const resume = document.createElement('button');
-    resume.id = 'continueGame';
-    resume.className = 'secondary';
-    resume.textContent = 'Continue  ·  ' + heroLabel(d);
-    resume.onclick = continueCampaign;
-    document.getElementById('start').before(resume);
-    document.getElementById('sub').textContent = 'A new campaign keeps your current save as a backup.';
+  if (NET_PARAMS.has('resume')) {
+    const d = readSlot();
+    if (d) welcomeBack(d);
   }
-  if (NET_PARAMS.has('resume') && d) welcomeBack(d);
   titleSaves();
   if (globalThis.__riftArt) {
     document.getElementById('onlineMenu').style.display = 'none';
@@ -237,7 +231,17 @@ export function setupLobby() {
   };
   document.getElementById('hostBtn').onclick = (e) => {
     e.stopPropagation();
-    go({ mp: 'new' });
+    const picker = document.getElementById('savedHeroes');
+    const selected = picker && !picker.hidden;
+    if (selected) {
+      const hero = readSlot();
+      if (!hero) {
+        err.textContent = 'Recover this character before hosting.';
+        return;
+      }
+      if (typeof hero.heroName === 'string') profile.name = hero.heroName.slice(0, 16);
+    }
+    go(selected || localSlot.avatar.originLocked ? { mp: 'new', resume: '1', hero: slotId } : { mp: 'new' });
   };
   document.getElementById('joinBtn').onclick = (e) => {
     e.stopPropagation();

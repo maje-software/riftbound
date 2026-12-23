@@ -45,6 +45,8 @@ The [opening sounds](../src/audio/voices.js) for Ferrix, Odo, Lady of the Reeds,
 
 Give the campaign consistent priority across tracker, journal and route markers. Preserve fog of war across saves and keep debug reveal temporary. In hosted games the host's Room testing switch controls test shortcuts. A Shift+M chord should leave the separate dash available.
 
+Rangers and Shadowstalkers have a 30% chance to flip on an eligible unmounted jump. Movement and a midair dash share one roll. The result changes the animation only. Travel direction, flight controls and landing timing stay the same.
+
 Use [bindings](../src/ui/bindings.js) for defaults and remapping, including modified chords. Keep prompts aligned with the active binding.
 
 | Intent | Default controls |

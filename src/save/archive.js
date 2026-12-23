@@ -1,8 +1,45 @@
 // Validate campaigns before touching live state, keep one rollback slot and guard against stale autosaves.
 // What older records need to be brought up to date is in migrateHero(), save/hero.js.
-import { campaignKey, NET } from '../core/session.js';
+import { campaignKey, NET, NET_PARAMS } from '../core/session.js';
+import { newKey } from '../net/seat.js';
 
-const backupKey = campaignKey + '.previous';
+// Keep the original campaign and its recovery copy in place. Names and classes can repeat.
+const prefix = campaignKey + '.hero.';
+const validId = (id) => id === 'first' || /^[0-9a-f]{24}$/.test(id);
+const keyOf = (id) => (id === 'first' ? campaignKey : prefix + id);
+export let slotId = 'first';
+export let titleHeroes = [];
+function localHeroes() {
+  const heroes = [];
+  try {
+    const ids = new Set(['first']);
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith(prefix)) continue;
+      const id = key.slice(prefix.length).replace(/\.previous$/, '');
+      if (validId(id)) ids.add(id);
+    }
+    for (const id of ids) {
+      const current = readSlot(false, id);
+      const d = current || readSlot(true, id);
+      if (!d) continue;
+      const { level, raceId, classId } = d.avatar;
+      heroes.push({
+        id,
+        heroName: typeof d.heroName === 'string' ? d.heroName.slice(0, 16) : '',
+        avatar: { level, raceId, classId },
+        at: Number.isFinite(d.savedAt) ? d.savedAt : 0,
+        recovery: !current,
+      });
+    }
+  } catch {}
+  return heroes.sort((a, b) => Number(a.recovery) - Number(b.recovery) || b.at - a.at);
+}
+export function setupSlot() {
+  const id = NET_PARAMS.has('resume') && NET_PARAMS.get('hero');
+  if (!id) titleHeroes = localHeroes();
+  observeSlot(id || titleHeroes[0]?.id || 'first');
+}
+
 const record = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
 const nonnegative = (n) => Number.isFinite(n) && n >= 0;
 const numbers = (o) => record(o) && Object.values(o).every(Number.isFinite);
@@ -76,27 +113,31 @@ export function decodeCampaign(raw) {
 }
 
 let expected,
-  resumed = false, // the game that is being played came out of this slot: its first save replaces it without a backup
-  firstWrite = true,
   changing = false;
 export let saveProblem = '';
-export function observeSlot() {
+export function observeSlot(id) {
+  slotId = validId(id) ? id : null;
+  expected = undefined;
   try {
-    expected = localStorage.getItem(campaignKey);
+    if (slotId) expected = localStorage.getItem(keyOf(slotId));
   } catch {
     saveProblem = 'Browser storage unavailable. Export a copy in Options.';
   }
 }
-// The campaign to go on with. What it was read from is also what the next save expects to find.
-export function resumeSlot() {
-  observeSlot();
-  const d = readSlot();
-  resumed = !!d;
-  return d;
+export function newSlot() {
+  if (changing) return;
+  // A fresh campaign must never adopt a record written while the title was open.
+  if (expected !== null || slotId !== 'first' || readSlot(true) || readSlot()) slotId = newKey();
+  expected = null;
 }
-export function readSlot(previous = false) {
+export function resumeSlot() {
+  observeSlot(slotId);
+  return decodeCampaign(expected);
+}
+export function readSlot(previous = false, id = slotId) {
+  if (!validId(id)) return null;
   try {
-    return decodeCampaign(localStorage.getItem(previous ? backupKey : campaignKey));
+    return decodeCampaign(localStorage.getItem(keyOf(id) + (previous ? '.previous' : '')));
   } catch {
     return null;
   }
@@ -106,11 +147,13 @@ export function protectSlot(reason) {
   saveProblem = reason;
 }
 export function writeSlot(raw, replace = false) {
-  if (NET.role === 'guest' || changing) return false;
+  if (NET.role === 'guest' || changing || !slotId) return false;
+  const key = keyOf(slotId),
+    backupKey = key + '.previous';
   let previous,
     rotating = false;
   try {
-    const old = localStorage.getItem(campaignKey);
+    const old = localStorage.getItem(key);
     if (old !== expected) {
       saveProblem = 'Save changed in another tab. Export this hero before reloading.';
       return false;
@@ -119,17 +162,16 @@ export function writeSlot(raw, replace = false) {
       saveProblem = 'Could not verify this campaign. The previous save is intact.';
       return false;
     }
-    if (old && (replace || (firstWrite && !resumed))) {
+    if (old && replace) {
       // Never let a bad file evict the last good recovery copy.
       if (decodeCampaign(old)) {
         previous = localStorage.getItem(backupKey);
         localStorage.setItem(backupKey, old);
         rotating = true;
-      } else localStorage.setItem(campaignKey + '.unreadable', old);
+      } else localStorage.setItem(key + '.unreadable', old);
     }
-    localStorage.setItem(campaignKey, raw);
+    localStorage.setItem(key, raw);
     expected = raw;
-    firstWrite = false;
     saveProblem = '';
     return true;
   } catch {

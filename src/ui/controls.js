@@ -25,6 +25,7 @@ import { clampY } from '../world/layers.js';
 import { wakeLine } from '../world/homelands.js';
 import { zoomBy } from '../save/settings.js';
 import { openPauseMenu, showCard } from './pauseMenu.js';
+import { newSlot } from '../save/archive.js';
 import { startsElsewhere } from './campaigns.js';
 
 export const start = () => {
@@ -48,7 +49,10 @@ function enterWorld() {
         bodyId: profile.bodyId,
         styleCode: profile.styleCode,
       });
-    else chooseOrigin(profile.classId, profile.raceId, true, profile.bodyId, profile.styleCode);
+    else {
+      newSlot();
+      chooseOrigin(profile.classId, profile.raceId, true, profile.bodyId, profile.styleCode);
+    }
   }
   const workshopStart = terrainLab && !state.started && NET.role === 'solo';
   if (workshopStart) {
@@ -180,7 +184,7 @@ function windowKey(e, k) {
 // Three more modules hear the keys before this one, all in the capture phase: bindings.js (a key being bound, a held modifier),
 // frontierPanel.js (its pages, the bag and the hero while they are open) and dialogue.js (a conversation).
 function keyDown(e) {
-  if (e.target?.tagName === 'INPUT') return;
+  if (e.target?.tagName === 'INPUT' || e.target?.tagName === 'SELECT') return;
   const overlay = byId('overlay'),
     titled = overlay.style.display !== 'none';
   if (overlay.classList.contains('watchingPrologue')) return;

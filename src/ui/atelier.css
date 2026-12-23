@@ -827,6 +827,28 @@ body:not(.playing):has(#overlay.atForge:not(.paused)) #netBadge {
     }
   }
 }
+#savedHeroes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 5px 8px;
+}
+#savedHeroes label {
+  grid-column: 1 / -1;
+  font: 700 13px var(--label);
+  color: #f2d395;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+#overlay.atForge #lobby #hostBtn {
+  padding-inline: 5px;
+  letter-spacing: 0.04em;
+}
+#overlay.atForge #lobby #continueGame {
+  padding-inline: 9px;
+  margin: 0;
+}
+#heroRoster,
 #visitorRoster {
   display: block;
   box-sizing: border-box;
@@ -839,4 +861,10 @@ body:not(.playing):has(#overlay.atForge:not(.paused)) #netBadge {
   font:
     bold 14px Georgia,
     serif;
+}
+
+#heroRoster {
+  margin: 0;
+  min-width: 0;
+  text-overflow: ellipsis;
 }

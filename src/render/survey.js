@@ -1,4 +1,5 @@
 // The mist over the atlas. Only walking changes the chart (chartWalk). Panning does not count.
+import { slotId } from '../save/archive.js';
 import { worldSeed } from '../core/seed.js';
 import { stillCanvas } from './canvas.js';
 import { player } from '../core/state.js';
@@ -108,7 +109,9 @@ let tidied = false;
 function chartId(z) {
   // Keep local charts of migrated heroes separate from humans of the same class and seed.
   const origin = progress().homeDistrict === 'claw' ? 'vulpin' : player.raceId;
-  return 'rift.survey.3.' + worldSeed + '.' + origin + '.' + player.classId + '.' + z;
+  // The first character still reads legacy charts. Two heroes can share a seed, race and class.
+  const hero = slotId === 'first' ? '' : slotId + '.';
+  return 'rift.survey.3.' + worldSeed + '.' + hero + origin + '.' + player.classId + '.' + z;
 }
 function chartOf(z) {
   const id = chartId(z);

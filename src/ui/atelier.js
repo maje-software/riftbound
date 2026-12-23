@@ -148,7 +148,7 @@ export function setupAtelier(root, profile, save) {
   root.innerHTML = markup();
   const query = (s) => root.querySelector(s);
   const start = document.getElementById('start'),
-    resume = document.getElementById('continueGame'),
+    resume = document.getElementById('savedHeroes'),
     name = document.getElementById('playerName');
   // Move the existing Play button, keeping the lobby's network state and event handlers intact.
   const actions = document.createElement('div');
@@ -160,6 +160,10 @@ export function setupAtelier(root, profile, save) {
   actions.append(start);
   const accept = actions.querySelector('#acceptOrigin'),
     back = actions.querySelector('#backOrigin');
+  if (resume) {
+    accept.textContent = 'Create new hero';
+    accept.setAttribute('aria-label', 'Create new hero');
+  }
   const stage = query('.turntable'),
     g = stage.getContext('2d');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -180,7 +184,10 @@ export function setupAtelier(root, profile, save) {
       step.setAttribute('aria-current', step.dataset.page === page ? 'step' : 'false');
     accept.hidden = editing;
     back.hidden = start.hidden = !editing;
-    if (resume) resume.hidden = editing;
+    if (resume) {
+      resume.hidden = editing;
+      document.getElementById('hostBtn').textContent = !editing ? 'Host saved hero' : resumed ? 'Host this hero' : 'Host new hero';
+    }
     const saves = document.querySelector('.titleSaves');
     if (saves) saves.hidden = editing;
     if (focus) {

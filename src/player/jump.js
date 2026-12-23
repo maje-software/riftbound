@@ -6,7 +6,7 @@ import { gameSfx } from '../core/events.js';
 import { drumAt } from '../world/disputes.js';
 import { setSupport, terrainZ } from '../world/elevation.js';
 import { lip, rockFace } from '../world/scarps.js';
-import { arcZ, launchJump, JUMP_TIME, LAND_TIME, MAX_JUMP_TIME } from '../world/air.js';
+import { arcZ, canFlip, launchJump, JUMP_TIME, LAND_TIME, MAX_JUMP_TIME } from '../world/air.js';
 import { inChasm } from '../world/chasms.js';
 import { collides } from '../world/collision.js';
 import { fragileGap } from '../world/faults.js';
@@ -18,8 +18,19 @@ export function jump() {
   player.jumpT = 0.001;
   player.drumLaunch = !!drumAt(player.x, player.y);
   player.flipAt = 0;
+  player.flipRolled = false;
   state.rockHop = 0;
   gameSfx('springOff');
+}
+
+// Both travel and a midair dash commit the same jump. Only the animation is random.
+export function tryFlip(dx) {
+  if (player.flipRolled || !canFlip(player)) return;
+  player.flipRolled = true;
+  if (Math.random() < 0.3) {
+    player.flipAt = player.jumpT;
+    player.flipDir = dx < 0 ? -1 : 1;
+  }
 }
 
 // One boot over the lip is safe. Centre the stance nearby so the collision circle cannot stick to the rim.

@@ -1,7 +1,7 @@
 // Own player: timers, walking, dash, Riftstep, held attack.
 import { emberRate, frostRate } from '../enemies/auras.js';
 import { riskyDeck } from '../world/faults.js';
-import { advanceJump } from './jump.js';
+import { advanceJump, tryFlip } from './jump.js';
 import {openLip} from '../world/brinks.js';
 import {falling,ledgeRisk} from './precipice.js';
 import { pickGround } from '../core/projection.js';
@@ -18,7 +18,6 @@ import { fights } from '../encounters/fights.js';
 import { inFight } from '../encounters/rules.js';
 import { tonicGives } from '../items/tonics.js';
 import { faithGives } from './faith.js';
-import { canFlip } from '../world/air.js';
 import { airborne, canFly, updateFlight } from './flight.js';
 import { receiveHealing } from './healing.js';
 import { rideFactor, tickMount } from './mounts.js';
@@ -95,10 +94,7 @@ export function dash(allowSkip = true) {
     dy = Math.sin(player.face);
   }
   const length = Math.hypot(dx, dy) || 1;
-  if (canFlip(player) && !player.flipAt && player.jumpT && player.jumpT <= 0.31) {
-    player.flipAt = player.jumpT;
-    player.flipDir = dx < 0 ? -1 : 1;
-  }
+  if (player.jumpT && player.jumpT <= 0.31) tryFlip(dx);
   player.dashX = dx / length;
   player.dashY = dy / length;
 }
@@ -267,10 +263,7 @@ export function updateLocalPlayer(dt) {
   const walked = Math.hypot(player.x - fromX, player.y - fromY);
   // Lock the somersault to travel at takeoff. An archer may aim the opposite way midair.
   const gliding = (state.input.keys[' '] || state.input.keys['6']) && canFly();
-  if (canFlip(player) && player.jumpT && player.jumpT < 0.25 && !player.flipAt && walked > 0 && !gliding) {
-    player.flipAt = player.jumpT;
-    player.flipDir = player.x < fromX ? -1 : 1;
-  }
+  if (player.jumpT && player.jumpT < 0.25 && walked > 0 && !gliding) tryFlip(player.x - fromX);
   player.walkCycle += walked * STRIDE;
   player.walkBlend += (Math.min(1, walked / Math.max(0.001, dt) / PLAYER_WALK_SPEED) - player.walkBlend) * Math.min(1, dt * 14);
   afterMove();

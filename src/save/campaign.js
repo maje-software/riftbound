@@ -10,7 +10,7 @@ import { player, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { voidEncounter } from '../encounters/null.js';
 import { ritual } from '../encounters/ritual.js';
-import { observeSlot, protectSlot, readSlot, resumeSlot, saveProblem, writeSlot } from './archive.js';
+import { setupSlot, protectSlot, readSlot, resumeSlot, saveProblem, writeSlot } from './archive.js';
 import { atlasData, restoreAtlas } from '../render/survey.js';
 import { showToast, updateSkillHud } from '../ui/hud.js';
 import { renderBag, renderGear } from '../ui/panels.js';
@@ -19,8 +19,7 @@ import { arena } from '../world/map.js';
 import { heroData, restoreCheckpoint, restoreHero, migrateHero } from './hero.js';
 
 // A new campaign beside a saved one: the page is built once more, for a world of its own, and goes straight into the game.
-// The note is good for one page only and not in the address: a reload must not begin yet another campaign, because the first
-// save of a new one turns the old one into the only backup.
+// The note is good for one page only and not in the address: a reload must not begin yet another campaign, or create another hero.
 const BEGIN = 'riftbound.begin';
 export const beginning = (() => {
   try {
@@ -43,6 +42,7 @@ export function beginElsewhere() {
 export let arrival = '';
 export function campaignData() {
   return {
+    savedAt: Date.now(),
     sun: writeDay(),
     snow: writeSnowstorm(),
     supplies: saveRoutes(),
@@ -82,11 +82,14 @@ export function autosave(dt) {
 }
 // The seed of the saved campaign, for a game that goes on with it, and for the title of one player who has a save: they can go
 // on without waiting for a second world (ui/campaigns.js). A new campaign gets a world of its own.
+export let titleSeed = null;
 export function resumeSeed() {
   if (JOIN_ROOM) return null;
+  setupSlot();
   const asked = NET_PARAMS.has('resume');
   if (!asked && (beginning || terrainLab || NET_PARAMS.has('mp') || NET_PARAMS.has('seed'))) return null;
-  return readSlot()?.seed ?? null;
+  titleSeed = readSlot()?.seed ?? null;
+  return titleSeed;
 }
 // now: from the title. Otherwise only when the address asks for it.
 export function restoreSavedCampaign(now = false) {
@@ -130,7 +133,6 @@ export function restoreSavedCampaign(now = false) {
 
 // Runs once at startup, called by main.js.
 export function setupCampaign() {
-  observeSlot();
   const flush = () => {
     if ((state.started || document.getElementById('overlay').classList.contains('paused')) && NET.role !== 'guest' && !manualMode)
       saveCampaign();

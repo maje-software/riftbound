@@ -130,7 +130,8 @@ function wingsOut(dt, held, was) {
   const grounded = held && (isTrial(player.x, player.y, player.r) || (!was && !!spanAt(player.x, player.y)));
   if (grounded && player.holdFly >= FLIGHT.holdFor && player.holdFly - dt < FLIGHT.holdFor && canFly())
     toast('CROSS ON FOOT · TAKE OFF BEYOND THE ARCH');
-  if (!held || player.flipAt || grounded || !canFly()) return false;
+  // A committed acrobatic jump has the same takeoff lock even when the flip animation was skipped.
+  if (!held || (player.jumpT && player.flipRolled) || grounded || !canFly()) return false;
   return was > 0 || (player.holdFly > FLIGHT.holdFor && !(player.slowFor > 0));
 }
 function takeOff() {

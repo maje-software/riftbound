@@ -24,6 +24,15 @@ try {
     };
     const tick = (n) => D.step(1 / 60, n);
     const angles = [];
+    const withRoll = (roll, n) => {
+      const original = Math.random;
+      try {
+        Math.random = () => roll;
+        tick(n);
+      } finally {
+        Math.random = original;
+      }
+    };
     // An empty, level stretch of stone, free of slopes, hazards and incidental enemies.
     const pad = rooms[0];
     const reset = () => D.teleport(pad.x, pad.y);
@@ -35,7 +44,7 @@ try {
         tick(4);
         const x = player.x;
         D.act({ type: 'jump' });
-        tick(9);
+        withRoll(0.29999, 9);
         check(player.jumpT > 0 && Math.sign(player.x - x) === dir, id + ' did not jump as intended');
         D.aim(player.x - dir * 300, player.y);
         tick(2);
@@ -55,6 +64,18 @@ try {
         D.keys({});
         tick(40);
         check(!player.jumpT && !player.flipAt, id + ' did not land');
+        if (expected) {
+          reset();
+          D.keys(dir < 0 ? { a: true } : { d: true });
+          D.act({ type: 'jump' });
+          withRoll(0.3, 3);
+          check(player.jumpT && !player.flipAt && player.flipRolled, id + ' should miss at 30%');
+          D.act({ type: 'dash' });
+          withRoll(0.01, 6);
+          check(player.dash && !player.flipAt, id + ' rerolled during movement or dash');
+          D.keys({});
+          tick(52);
+        }
       }
     }
     reset();

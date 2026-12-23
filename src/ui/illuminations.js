@@ -453,6 +453,8 @@ export function miniature(i, id, tint, trim, body, badge) {
   const c = tint || accents[id]?.[i] || '#b686dd';
   const gem = body === 'female' ? 'M7 2L13 8L7 16L2 8Z' : 'M1 2H14L13 11L7 15L2 11Z';
   const shine = repeat(7, (j) => shade('M0 50L' + (j * 10 - 1) + ' 0H' + (j * 10 + 6) + 'Z', j % 2 ? '#fff9ed17' : '#180f271f'));
+  const inventory = badge === 'merchandise';
+  const corners = inventory && repeat(4, (j) => at(32, 32, 1, shade('M2 2H9L4 4L2 9ZM5 6L6 5L7 6L6 7Z', '#ffde9e'), j * 90));
   const trimMark = badge
     ? orb(11, 12, 10, trim, ink) + at(11, 12, 0.31, badge === 'faction' ? cross : set[badge]?.[0] || spark)
     : p(gem, trim, ink, 1.4) + shade('M4 7L8 4L6 9Z', white);
@@ -468,12 +470,14 @@ export function miniature(i, id, tint, trim, body, badge) {
     '"/><stop offset=".55" stop-color="' +
     pale +
     '"/><stop offset="1" stop-color="#445278"/></linearGradient></defs><rect width="64" height="64" fill="url(#rim)"/>' +
-    shine +
-    stars +
-    at(32, 32, 0.94, art) +
+    (inventory
+      ? shade('M0 0H64V64H0Z', '#0c0a1b44') +
+        repeat(16, (j) => orb(32 + Math.cos(j * 2.4) * 26, 32 + Math.sin(j * 2.4) * 26, j % 3 ? 0.46 : 0.85, '#fff8df96'))
+      : shine + stars) +
+    at(32, 32, inventory ? 0.89 : 0.94, art) +
     line('M1 61V2H61', '#fff8d25c', 1.5) +
     line('M1 63H63V1', '#110d2090', 2) +
-    trimMark +
+    (inventory ? line('M2 2H62V62H2Z', c, 0.8) + corners : trimMark) +
     '</svg>'
   );
 }

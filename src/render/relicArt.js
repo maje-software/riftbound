@@ -1,6 +1,7 @@
 // Named equipment. The inventory, the landing sprite and the hero use the same cut and enamel work.
 import { stillCanvas } from './canvas.js';
 import { path, disk, star, ink, ivory, white, gold } from './enamel.js';
+import { headpieces } from './headpieces.js';
 import { greatHelms } from './greatHelms.js';
 import { shelf } from './pictures.js';
 import { linear } from './gradients.js';
@@ -380,7 +381,7 @@ const designs = {
     ['Ramhide Mantle', hide],
     ['Pauldrons of the Widow', widow],
   ]),
-  head: new Map([['Crown of the Thousand Eyes', eyes]]),
+  head: new Map([...headpieces, ['Crown of the Thousand Eyes', eyes]]),
   cloak: new Map([['Wyrmheart Mantle', wyrm]]),
 };
 export function relicDesign(item, slot, classId) {
@@ -442,7 +443,7 @@ export function miniatureRelic(g, design, size, t, paint = paintRelic) {
 }
 
 // A smooth, high-density inventory tile, shared by the shop, forge, bag, equipment and tooltips.
-const tiles = new Map();
+const tiles = new WeakMap();
 export function relicIcon(design) {
   if (tiles.has(design)) return tiles.get(design);
   const canvas = stillCanvas(256, 256);

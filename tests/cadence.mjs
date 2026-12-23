@@ -53,7 +53,7 @@ try {
     }
     for (const [id, seconds] of Object.entries({
       mage: 0.74 / 1.08,
-      ranger: 0.76 / 1.05,
+      ranger: 0.6 / 1.05,
       necromancer: 0.9 / 1.04,
       hemomancer: 0.92 / 1.02,
       shadowstalker: 0.62 / 1.05,
@@ -62,6 +62,22 @@ try {
       a.originLocked = false;
       chooseOrigin(id, 'human');
       measure(id, seconds);
+      if (id === 'ranger') {
+        for (const [weapon, base, floor] of [
+          ['bow', 0.6, 0.24],
+          ['gun', 0.5, 0.2],
+          ['crossbow', 0.75, 0.3],
+        ]) {
+          gear.mainhand.weapon = weapon;
+          measure(weapon, base / 1.05);
+          a.level = 60;
+          gear.neck = { stats: { haste: 65 } };
+          measure(weapon + ' capped', floor);
+          check(samples[weapon + ' capped'] === Math.ceil(floor / dt), 'late reload ' + weapon);
+          a.level = 1;
+          gear.neck = null;
+        }
+      }
     }
     const normal = rawCooldown(1);
     gainXp(a.nextXp - a.xp);

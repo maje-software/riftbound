@@ -1,5 +1,6 @@
 // XP, levels, talents, stats, quests and per-player progress.
 import { newProgress } from '../core/progress.js';
+import { UNBURNT, ABYSS, abyssTiers, unburntTiers, unburntPower } from '../items/sets.js';
 import { loadShot } from '../items/loadout.js';
 import { orders, pieceCount, attunements } from '../items/regalia.js';
 import { specOf, talentPause, applyTalents, cooldownFactor, talentGives } from './talents.js';
@@ -17,14 +18,20 @@ import { regionAt, regions } from '../world/regions.js';
 import { faithGives, pleases } from './faith.js';
 import { classOf, raceOf } from './origins.js';
 
-export const UNBURNT = 'Vestments of the Unburnt';
-// How many worn pieces something is true of.
-function count(items, test) {
+export { UNBURNT };
+// Only paired slots can hold a second copy of a set piece. Avoid allocating a Set in the combat loop.
+export function setPieces(name, items = gear) {
   let n = 0;
-  for (const slot in items) if (items[slot] && test(items[slot])) n++;
+  for (const slot in items) if (items[slot]?.set === name) n++;
+  if (name === UNBURNT && n >= 2) {
+    for (const key of ['ring', 'trinket']) {
+      const first = items[key],
+        second = items[key + '2'];
+      if (first?.set === name && second?.set === name && first.name === second.name) n--;
+    }
+  }
   return n;
 }
-export const setPieces = (name, items = gear) => count(items, (it) => it.set === name);
 // A preview uses the same bonuses as a real swap. Attack and health already include the worn items.
 export function statTotals(swap = null) {
   const worn = swap ? { ...gear, [swap.equipSlot]: swap } : gear;
@@ -46,15 +53,10 @@ export function statTotals(swap = null) {
     add(orders[player.classId]?.pair);
     if (n >= 4) add(attunements[specOf()?.id]);
   }
-  const abyss = setPieces('Covenant of the Abyss', worn),
-    unburnt = setPieces(UNBURNT, worn); // six pieces: +15% damage (player/combat.js)
-  if (abyss >= 2) total.defense += 10;
-  if (abyss >= 4) total.haste += 12;
-  if (unburnt >= 2) total.defense += 14;
-  if (unburnt >= 4) {
-    total.haste += 15;
-    total.crit += 8;
-  }
+  const abyss = setPieces(ABYSS, worn),
+    unburnt = setPieces(UNBURNT, worn);
+  if (abyss) for (const tier of abyssTiers) if (abyss >= tier.pieces) add(tier.stats);
+  if (unburnt) for (const tier of unburntTiers) if (tier.stats && unburnt >= tier.pieces) add(tier.stats);
   for (const k of ['defense', 'haste', 'crit']) total[k] += faithGives(k) + tonicGives(k) + talentGives(k);
   const base = player.max - (player.talentHp || 0) + change('vitality');
   total.vitality = swap ? Math.max(1, base + Math.round((base * talentGives('hp')) / 100)) : player.max;
@@ -65,6 +67,7 @@ export function statTotals(swap = null) {
 // The first attack remains immediate. Only the recovery between primary attacks
 // benefits from levels. Haste counts down the raw timer in movement.js, once.
 export const attackSpeedFromLevel = () => Math.min(59, Math.max(0, (player.level || 1) - 1));
+export const attackFloor = (weapon = gear.mainhand?.weapon) => (player.classId === 'ranger' ? loadShot(weapon).floor : 0.24);
 export function rawCooldown(i, haste, weapon = gear.mainhand?.weapon) {
   const base = skills[i].cd * cooldownFactor(i);
   // Final branches use the same recovery for the cast, tooltip and HUD.
@@ -75,14 +78,19 @@ export function rawCooldown(i, haste, weapon = gear.mainhand?.weapon) {
   const pace = player.classId === 'ranger' ? loadShot(weapon).interval : 1;
   const interval = (base * frenzy * pace) / (1 + attackSpeedFromLevel() / 100);
   // Preserve the impact and recovery of the weapon pose even on a full haste build.
-  return Math.max(interval, 0.24 * (haste ?? 1 + statTotals().haste / 100));
+  return Math.max(interval, attackFloor(weapon) * (haste ?? 1 + statTotals().haste / 100));
 }
 export function recoveryTime(i, haste = 1 + statTotals().haste / 100, weapon) {
   return rawCooldown(i, haste, weapon) / haste;
 }
 // These modifiers multiply equipment damage. Use the same calculation for combat and the comparison sheet.
 export function combatPower(worn = gear) {
-  return faithGives('attack') + tonicGives('attack') + talentGives('dmg') + (setPieces(UNBURNT, worn) >= 6 ? 15 : 0);
+  return (
+    faithGives('attack') +
+    tonicGives('attack') +
+    talentGives('dmg') +
+    (setPieces(UNBURNT, worn) >= unburntPower.pieces ? unburntPower.power : 0)
+  );
 }
 export function sheetTotals(swap = null) {
   const total = statTotals(swap),
@@ -158,7 +166,9 @@ export function discoverRegion() {
   }
 }
 export function legendaryRegen() {
-  return Math.min(0.24, count(gear, (it) => it.rarity === 'Legendary') * 0.04);
+  let legendary = 0;
+  for (const slot in gear) if (gear[slot]?.rarity === 'Legendary') legendary++;
+  return Math.min(0.24, legendary * 0.04);
 }
 export let frontQuests;
 

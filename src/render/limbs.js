@@ -1,4 +1,5 @@
 // Greaves, feet and vambraces are attached to the same joints that solve for the terrain and weapon grip.
+import { guardPlate } from './goldwork.js';
 import { legChain } from './kinematics.js';
 const ink = '#160f20';
 const sides = [-1, 1],
@@ -54,6 +55,15 @@ export function boots(g, b, v) {
       p('#fbebb945', [-2, -5, 4, -6, 7, -4, 2, -4], null);
       p(rim, [-5, -8, 5, -7, 5, -5, -5, -6], ink, 0.6);
     }
+    if (rank >= 3) {
+      const edge = greave.family === 'unburnt' || greave.variant === 1;
+      p(rim, edge ? [-5, -5, 1, -3, 11, -6, 9, -2, 3, 0, -5, -3] : [-6, -5, -1, -3, 8, -4, 10, -2, 2, -1, -6, -3], ink, 0.68);
+      if (rank >= 4) {
+        p(boot, [-3, -4, -9, -7, -6, -8, -10, -12, -3, -10, 0, -5], ink, 1);
+        p(rim, [-4, -6, -8, -10, -3, -8, 0, -5], null);
+        if (rank === 5) jewel(-3.5, -5, 1.6, greave.gem);
+      }
+    }
     if (rig.ride) {
       // Leather stirrup strap and brass tread wrap around the near boot.
       p('#512e2b', [-4, -21, 0, -21, 4, -6, 1, -5], ink, 1);
@@ -67,21 +77,16 @@ export function boots(g, b, v) {
       g.translate(kneeX, kneeY);
       g.rotate(Math.atan2(kneeX - dx, Math.max(2, dy - kneeY)));
       g.scale(size * s, 1);
-      const guard = ramp(-5, -2, 8, 5, greave.shade, shine, hide, greave.shade);
-      p(guard, plate ? [-5, 2, -5, -2, 0, -5, 6, -3, 5, 3, 0, 6] : [-5, -3, 3, -1, 6, -5, 5, 2, -1, 4, -5, 2], ink, 1);
-      p(rim, [-5, -2, 1, 0, 5, -3, 5, -1, 1, 2, -5, 0], null);
-      if (rank >= 3 || greave.socket) jewel(0, 0, 1.9, greave.gem);
+      guardPlate(g, greave);
       g.restore();
     }
   }
 }
 
 export function sleeve(g, b, v, s, hand, elbowX, elbowY) {
-  const { p, ramp, oval, jewel } = b;
+  const { p, ramp } = b;
   const { fem, kit, race } = v;
-  const cuff = kit.hands,
-    stone = race === 'stonekin',
-    web = race === 'tidekin';
+  const stone = race === 'stonekin';
   const size = (fem ? 0.82 : 1) * (stone ? 1.11 : race === 'sylvan' ? 0.93 : 1);
   const width = 7.6 * size;
   g.lineCap = 'round';
@@ -107,8 +112,16 @@ export function sleeve(g, b, v, s, hand, elbowX, elbowY) {
   g.translate(hand.x, hand.y);
   g.rotate(Math.atan2(elbowX - hand.x, hand.y - elbowY));
   g.scale(s * size, 1);
+  gauntlet(g, b, v, s, Math.max(4, Math.min(15, Math.hypot(elbowX - hand.x, hand.y - elbowY))));
+}
+
+export function gauntlet(g, b, v, s, length) {
+  const { p, ramp, oval, jewel } = b,
+    { kit, race, fem } = v;
+  const cuff = kit.hands,
+    stone = race === 'stonekin',
+    web = race === 'tidekin';
   const leather = cuff?.base || v.skin;
-  const length = Math.max(4, Math.min(15, Math.hypot(elbowX - hand.x, hand.y - elbowY)));
   if (!cuff) {
     g.strokeStyle = v.skin;
     g.lineWidth = 6.5;
@@ -124,8 +137,9 @@ export function sleeve(g, b, v, s, hand, elbowX, elbowY) {
     g.scale(1, length / 12);
     const steel = ramp(-5, -9, 10, 6, cuff.shade, leather, cuff.light, leather, cuff.shade);
     p(steel, metal ? [-5, -3, -6, -12, 0, -10, 6, -14, 5, -3, 0, -1] : [-4, -2, -6, -10, 1, -9, 6, -12, 5, -2], ink, 1.14);
-    p(cuff.rim, [-6, -11, 0, -9, 6, -12, 5, -9, 1, -6, -5, -8], ink, 0.72);
-    if (cuff.rank >= 3 || cuff.socket) jewel(0.2, -6, 2.1, cuff.gem);
+    g.translate(0, -7);
+    g.scale(0.85, 0.89);
+    guardPlate(g, cuff);
     g.restore();
   }
   if (web || race === 'sylvan') {
@@ -138,5 +152,16 @@ export function sleeve(g, b, v, s, hand, elbowX, elbowY) {
   p(leather, [-4, -3, -6, -2, -6, 1, -3, 2, -1, 0], ink, 0.85);
   p('#fff4d183', [-3, -3, 0, -4, 3, -3, 4, -1, 0.5, -2, -3, -1], null);
   for (const k of [0, 2.5]) oval(k, 2.8, 0.47, 1.5, ink);
-  if (s < 0 && kit.ring) jewel(1.2, 0.6, 1.8, kit.ring.gem);
+  if (cuff?.rank >= 3) {
+    p(cuff.rim, [-5, -3, 0, -1, 5, -3, 4, 0, 0, 1, -4, 0], ink, 0.74);
+    if (cuff.rank >= 4) {
+      for (let i = -1; i <= 1; i++) {
+        const x = i * 2.8;
+        p(cuff.light, [x - 1.3, 1, x + 1, 0, x + 1, 4, x, cuff.family === 'death' ? 8 : 5.4, x - 1, 4], ink, 0.6);
+      }
+    }
+    if (cuff.rank === 5) jewel(0, -1, 1.5, cuff.gem);
+  }
+  const band = s < 0 ? kit.ring : kit.ring2;
+  if (band) jewel(1.2, 0.6, 1.8, band.gem);
 }

@@ -1,5 +1,6 @@
 // Tangible loot at the actual landing point. Keep labels sparse during a fight.
-import { relicDesign, miniatureRelic } from './relicArt.js';
+import { equipmentModel, consumable } from './catalogue.js';
+import { miniatureRelic } from './relicArt.js';
 import { ctx as g } from './canvas.js';
 import { keep } from './gradients.js';
 import { outline } from './outlines.js';
@@ -37,6 +38,8 @@ const fall = (key, x0, y0, x1, y1, stops) =>
     for (const [at, colour] of stops) f.addColorStop(at, colour);
     return f;
   });
+// One lookup per drop and local class. Field loot keeps the same appearance until collection.
+const models = new WeakMap();
 function token(d, c, t) {
   if (d.quest) {
     g.rotate(-0.18);
@@ -54,7 +57,12 @@ function token(d, c, t) {
     paint('M-4 -19Q-3 -24 2 -23L-2 -19L-2 -10Z', '#ffffdf', null);
     return;
   }
-  const design = relicDesign(d.item, d.item?.equipSlot, player.classId);
+  let picture = models.get(d.item);
+  if (d.item && (!picture || picture.id !== player.classId)) {
+    picture = { id: player.classId, design: equipmentModel(d.item, d.item.equipSlot, player.classId) || consumable(d.item) };
+    models.set(d.item, picture);
+  }
+  const design = picture?.design;
   if (design) {
     g.translate(0, -6);
     miniatureRelic(g, design, 37, t);

@@ -18,6 +18,10 @@ const finishes = {
   frost: ['plate', '#497c9c', '#1c314b', '#c1f9ff', '#efffff', '#65e4ff'],
   ram: ['hide', '#915530', '#432636', '#d9954d', '#ffdfaa', '#f87e41'],
   death: ['plate', '#4c4671', '#18132c', '#a390d6', '#dacfee', '#81f6cc'],
+  unburnt: ['plate', '#802c36', '#240e29', '#ff9051', '#ffd478', '#ff8425'],
+  dawn: ['plate', '#866347', '#351831', '#fff3ce', '#fff2a6', '#fff69e'],
+  verdigris: ['hide', '#317169', '#0c283b', '#81dbc0', '#e5b076', '#58fdbb'],
+  dusk: ['leather', '#60348a', '#1d1638', '#d8a7ff', '#edd6a9', '#fc69fc'],
   ember: ['plate', '#753737', '#2c1830', '#cc6855', '#f5ba62', '#ff722e'],
   sea: ['plate', '#28798d', '#152e4a', '#6de1dc', '#f9ca71', '#9fffe8'],
   cairn: ['plate', '#69677e', '#2b293d', '#bbb2b1', '#f6bc6a', '#ff8b34'],
@@ -38,6 +42,14 @@ const stones = {
 };
 const material = { Plate: 'plate', Silk: 'cloth', Bone: 'hide', Leather: 'leather', Scale: 'hide', Velvet: 'cloth' };
 const named = [
+  [/Deathless|Never Stopped|Ten Beasts|Claws|Death|Reaver/i, 'death'],
+  [/Riveted|Ironcap|Long-Road|Bulwark|Thimble|Roadworn|Ropeworker/i, 'cairn'],
+  [/Torchbearer|Ember|Coalheart|Warlord|Veshka|Hearthstone/i, 'ember'],
+  [/Unburnt|Seraphel’s Last Tooth|The Unfinished Sentence/i, 'unburnt'],
+  [/Dawn|Glow|Light|Lantern|Sun|Oath|Bell|Halo|Goldhorn|Freeholder|Fountain/i, 'dawn'],
+  [/Hemorrhage|Rose|Crimson|Blood|Scarlet|Ashwick|Fire|Red|Ruby/i, 'ember'],
+  [/Glade|Thorn|Willow|Green|Wild|Moss|Gale|Briar|Leaf/i, 'verdigris'],
+  [/Night|Shade|Shadow|Violet|Twilight|Rift|Evensong|Stranger|Aurora/i, 'dusk'],
   [/Rimeplate|Frost|Icebound|Winter|Snow/i, 'frost'],
   [/Ramhide/i, 'ram'],
   [/Cairnstone|Hearthstone|Moorwalker/i, 'cairn'],
@@ -49,6 +61,13 @@ const named = [
 // A host replaces look on equip. Creation can also pass live gear, so compare the
 // fields of each item, never the identity of a slot or a rolled loot serial alone.
 const painted = new WeakMap();
+const settings = new Map([
+  ['Censer of the Unburnt', 3],
+  ['Last Spark of the Unburnt', 0],
+  ['Dawn Signet of the Unburnt', 3],
+  ['Ash Band of the Unburnt', 2],
+  ['Bottled Aurora', 2],
+]);
 function finish(classId, item, slot) {
   if (!item || typeof item !== 'object') return null;
   const { name, id, weapon, awakened, rarity, gem, material: source, enchant = 0 } = item;
@@ -80,18 +99,21 @@ function finish(classId, item, slot) {
       : named.find(([re]) => re.test(label))?.[1] || classId;
   const [kind, base, shade, light, binding, colour] = finishes[family] || finishes.warrior;
   const rim = rank === 5 ? '#ffdb7b' : rank === 1 ? '#bf9572' : binding;
+  const shape = hashString(label);
   const art = {
     design: relicDesign(item, slot, classId),
     signature: slot === 'mainhand' ? weaponSignature(item, classId) : undefined,
     rank,
-    variant: hashString(label) % 3,
+    label,
+    variant: label.startsWith('Dawn Signet') ? 1 : label.startsWith('Ash Band') ? 0 : shape % 3,
+    cut: settings.get(label) ?? shape % 4,
     family,
     material: material[source] || kind,
     base,
     shade,
     light,
     rim,
-    gem: stones[gem] || colour,
+    gem: stones[gem] || (/Dawn Signet|Last Spark/.test(label) ? '#fff574' : colour),
     socket: !!gem,
     enchant,
   };
@@ -111,6 +133,8 @@ export function attire(classId, look = {}) {
     neck: get('neck'),
     cloak: get('cloak'),
     ring: get('ring'),
-    trinket: get('trinket') || get('trinket2'),
+    ring2: get('ring2'),
+    trinket: get('trinket'),
+    trinket2: get('trinket2'),
   };
 }

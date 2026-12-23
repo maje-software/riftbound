@@ -60,7 +60,7 @@ const ACTIONS = {
   mapJump: { run: mapJump, travels: true, testing: true },
   talk: { run: chooseInTalk, travels: (a) => a.op === 'civic' && (a.id === 'ride' || a.id === 'deploy') },
   frontAction: { run: frontAction, travels: (a) => a.op === 'travel' },
-  equip: { run: (a) => state.dead || equipRelic(inBag(a), !!a.other) },
+  equip: { run: (a) => state.dead || equipRelic(inBag(a), !!a.other, a.slot) },
   removeCloak: { run: () => removeCloak() },
   removeAccessory: { run: (a) => removeAccessory(a.slot) },
   usePotion: { run: (a) => usePotion(inBag(a)) },

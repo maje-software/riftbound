@@ -7,6 +7,7 @@ import { report } from '../core/failures.js';
 import { clamp } from '../core/math.js';
 import { simRng } from '../core/seed.js';
 import { bag, gear, player, state } from '../core/state.js';
+import { ABYSS } from './sets.js';
 import { bossIds } from './regalia.js';
 import { drink } from './tonics.js';
 import { pleases } from '../player/faith.js';
@@ -73,13 +74,13 @@ export function grantPattern(base, rarity, from = null, temporary = false) {
 }
 export const dropRelic = (at, base, rarity) => addRelic(base, rarity, at);
 export const dropPattern = (at, base, rarity, temporary) => grantPattern(base, rarity, at, temporary);
-export function equipRelic(i, other = false) {
+export function equipRelic(i, other = false, target) {
   const it = bag[i];
   if (!it?.equipSlot || !Number.isInteger(i) || !Object.hasOwn(gear, it.equipSlot) || state.dead || state.downed) return;
   if (it.order && it.order !== player.classId) return toast('WRONG ARMOUR CLASS');
   if (it.bound && it.bound !== player.classId) return toast('REQUIRES ' + it.bound.toUpperCase());
   if (it.equipSlot === 'mainhand' && !canWield(player.classId, it.weapon)) return toast('RANGER · BOW, CROSSBOW OR GUN ONLY');
-  const slot = destination(gear, it.equipSlot, other);
+  const slot = destination(gear, it.equipSlot, other, target);
   const old = gear[slot];
   replaceGear(slot, it);
   if (old) bag.splice(i, 1, { ...old, equipSlot: it.equipSlot, rarity: old.rarity || 'Common' });
@@ -180,7 +181,7 @@ export function bossRelic(id, from = player) {
   if (id === 'void') p.edgeWon = true;
   const it = dropRelic(from, base, base.rarity);
   it.name = base.name;
-  it.set = 'Covenant of the Abyss';
+  it.set = ABYSS;
   it.lore = 'A unique relic claimed from a world boss.';
 }
 export function usePotion(i) {

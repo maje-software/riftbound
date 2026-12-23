@@ -1,4 +1,5 @@
 // Garment construction, class regalia and articulated layered shoulder pieces.
+import { breastplate, pendant, charm, plume } from './goldwork.js';
 import { paintRelic } from './relicArt.js';
 import { outline } from './outlines.js';
 
@@ -154,10 +155,15 @@ function chest(g, b, v, c) {
     }
   }
   if (!back) {
+    if (rank >= 2) breastplate(g, c);
     if (v.kit.neck) {
       const link = v.kit.neck;
       draw(g, 'M-9 -14Q-5 -6 0 -6Q6 -8 9 -14L8 -10L0 -4L-7 -9Z', link.rim, ink, 0.6);
-      jewel(0, -7, 3.2, link.gem);
+      g.save();
+      g.translate(0, -7);
+      g.scale(0.39, 0.39);
+      pendant(g, link, v.t);
+      g.restore();
     } else if (c.socket || rank >= 3) jewel(0, -8, 2.75, gem);
     else if (mage || hemo || v.necro) jewel(0, -9, 2.2, v.light);
   }
@@ -180,12 +186,21 @@ function belt(g, b, v, c) {
     p('#522c27', [-1.9, -1.2, 2.1, -1.2, 2.1, 1, -1.9, 1], null);
   }
   if (!back) {
-    if (kit.trinket || v.hemo) {
-      const trinket = kit.trinket;
-      draw(g, 'M-9 -1L-5 0L-6 2L-4 5Q-5 9 -10 7L-11 4L-9 2Z', trinket?.rim || brass);
-      oval(-7.6, 5, 2.1, 2.15, trinket?.gem || '#d72047');
+    for (const side of sides) {
+      const trinket = side < 0 ? kit.trinket : kit.trinket2;
+      if (!trinket) continue;
+      g.save();
+      g.translate(side * 8, 4);
+      g.rotate(0.14 * Math.sin(v.t * 3 + side) + v.rig.step * 0.18);
+      g.scale(0.32, 0.32);
+      charm(g, trinket, v.t);
+      g.restore();
+    }
+    if (!kit.trinket && v.hemo) {
+      draw(g, 'M-9 -1L-5 0L-6 2L-4 5Q-5 9 -10 7L-11 4L-9 2Z', brass);
+      oval(-7.6, 5, 2.1, 2.15, '#d72047');
       oval(-8.3, 4, 0.65, 0.7, '#fffbe2');
-    } else {
+    } else if (!kit.trinket) {
       draw(g, 'M-11 -2L-6 -1L-6 4Q-10 6 -12 3Z', '#835036', ink, 0.9);
       p('#b87b52', [-12, -1, -6, 0, -9, 2, -12, 1], null);
     }
@@ -214,7 +229,8 @@ export function pauldron(g, b, v, s, x) {
   if (a.design) {
     paintRelic(g, a.design, v.t, rig.flash, s);
     if (a.socket) b.jewel(4, 6, 2.35, a.gem);
-  } else classPauldron(g, b, v, a);
+  } else if (a.family === 'unburnt') plume(g, a);
+  else classPauldron(g, b, v, a);
   if (rank === 5 || a.enchant) {
     const glint = Math.sin(v.t * 2.1 + s) ** 8;
     const r = glint * (2 + a.enchant * 0.6);

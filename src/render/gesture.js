@@ -214,9 +214,11 @@ export function gesture(a, t, pose, dead, cue, ride) {
       const kind = a.look?.mainhand?.weapon;
       if (kind === 'crossbow' || kind === 'gun') {
         const gun = kind === 'gun',
-          fired = draw - loadShot(kind).wind;
+          { wind, floor } = loadShot(kind),
+          fired = draw - wind;
         const kick = ease(fired, 0, 0.025) * (1 - ease(fired, 0.025, 0.16));
-        const reload = Math.sin(Math.PI * ease(fired, 0.065, 0.245));
+        // Finish the reload before even the fastest hasted follow-up.
+        const reload = Math.sin(Math.PI * ease(fired, 0.045, floor - wind));
         const grip = 18 - kick * (gun ? 7 : 4);
         rig.bow = { grip, hand: grip - 15 + 6 * reload, hold: 1 - ease(draw, 0.25, 0.33), fired, kick, reload };
         rig.drawing = draw >= 0 && draw < 0.33;

@@ -1,16 +1,18 @@
 // Shared slot, weapon and projectile rules for the host, previews and older campaigns.
 export const paired = (s) => s === 'ring' || s === 'trinket';
 export const family = (s) => (s === 'ring2' ? 'ring' : s === 'trinket2' ? 'trinket' : s);
-export function destination(worn, s, other = false) {
+export function destination(worn, s, other = false, target) {
   if (!paired(s)) return s;
+  // Explicit character picks stay on the selected finger even if the other slot changes in transit.
+  if (target === s || target === s + '2') return target;
   const second = !!worn[s] && !worn[s + '2'];
   return second !== other ? s + '2' : s;
 }
 export const wears = (worn, s, effect) => worn[s]?.effect === effect || worn[s + '2']?.effect === effect;
 export const shots = {
-  bow: { ammo: 'arrow', wind: 0.12, velocity: 820, power: 1.16, interval: 1 },
-  crossbow: { ammo: 'bolt', wind: 0.085, velocity: 970, power: 1.45, interval: 1.24 },
-  gun: { ammo: 'bullet', wind: 0.052, velocity: 1160, power: 0.99, interval: 0.85 },
+  bow: { ammo: 'arrow', wind: 0.12, velocity: 820, power: 1.16, interval: 1, floor: 0.24 },
+  crossbow: { ammo: 'bolt', wind: 0.085, velocity: 970, power: 1.45, interval: 1.25, floor: 0.3 },
+  gun: { ammo: 'bullet', wind: 0.052, velocity: 1160, power: 0.99, interval: 5 / 6, floor: 0.2 },
 };
 export const ranged = (w) => Object.hasOwn(shots, w);
 export const canWield = (id, w) => id !== 'ranger' || ranged(w);
@@ -77,6 +79,7 @@ const tones = {
   axe: 'fire',
 };
 const forged = new Map([
+  ['Seraphel’s Last Tooth', 'fire'],
   ['Moonpiercer', 'moon'],
   ['Waxwing', 'sun'],
   ['Evensong', 'sun'],

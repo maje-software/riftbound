@@ -540,7 +540,7 @@ function crown(g, b, v, helm) {
 }
 // The silhouette follows training. The material, facings and inlay follow
 // the item, so changing an equipped piece is visible from either direction.
-function helmet(g, b, v) {
+export function helmet(g, b, v) {
   const { p, oval, ramp, jewel } = b;
   const { mage, ranger, warrior, hemo, necro, stalker, fem, back, t, race, run } = v;
   const { rank, variant, base, shade, light, rim, gem, material } = v.kit.head;

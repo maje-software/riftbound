@@ -141,6 +141,8 @@ export function tickPlayerTimers(dt) {
   const haste = 1 + statTotals().haste / 100;
   const waits = state.skillCooldowns;
   for (let i = 0; i < waits.length; i++) waits[i] = Math.max(0, waits[i] - dt * haste);
+  // Exact 12- and 18-frame reloads can otherwise leave a positive floating-point remainder.
+  if (player.classId === 'ranger' && waits[0] < 1e-9) waits[0] = 0;
   // Absolute timers already lose dt as the world clock advances.
   const bonus = (haste - 1) * dt;
   if (bonus > 0) {

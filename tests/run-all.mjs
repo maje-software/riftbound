@@ -26,6 +26,7 @@ const suites = [
   ['network delta resets and protocol limits', 'tests/delta.mjs'],
   ['Blackwake court, coronation and lethal edges','tests/hemon.mjs'],
   ['Ranger arsenal and paired jewellery', 'tests/quiver.mjs'],
+  ['Unburnt set and guest equipment picker', 'tests/vestments.mjs', relayArgs],
   ['Blood King level 60 trial', 'tests/hemon-play.mjs'],
   ['Blackwake court multiplayer', 'tests/hemon-online.mjs',relayArgs],
   ['Hollow Archive chapters and cover', 'tests/archive.mjs'],

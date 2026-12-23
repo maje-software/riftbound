@@ -249,7 +249,8 @@ export function fingers(g, b, v, colour, grip = v.bow?.grip ?? 15) {
   p('#160d316e', [-3, 1, 2, 0, 2, 1, -3, 2], null);
   p(hide, [1, -3, 3, -4, 4, -2, 3, 1, 1, 0], ink, 0.72);
   if (glove?.rank >= 2) p(glove.rim, [-4, -2, -3, -3, -2, 3, -3, 3], null);
-  if (glove?.rank >= 4) b.oval(-2, 0, 1, 1, glove.gem);
+  if (v.kit.ring2 && grip === (v.bow?.grip ?? 15)) b.jewel(-2, 0, 1.7, v.kit.ring2.gem);
+  else if (glove?.rank >= 4) b.oval(-2, 0, 1, 1, glove.gem);
   p('#ffe8c997', [-3, -2, -1, -3, 1, -2, 0, -1], null);
   g.restore();
 }

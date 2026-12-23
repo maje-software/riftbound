@@ -174,6 +174,16 @@ export function cloak(g, b, v) {
     g.save();
     g.translate(drift * 0.5, -0.25 + (end - 13) * 0.32);
     g.transform(1, 0, drift / 38, 1, 0, 0);
+    if (motif === 'halo') {
+      for (const side of signs) {
+        g.save();
+        g.scale(side, 1);
+        p('#702838', [0, 8, 4, -2, 15, -7, 11, -2, 14, -2, 8, 5, 10, 6, 0, 11], dark, 1.24);
+        p(metal, [0, 8, 6, -1, 13, -5, 7, 1, 11, 0, 5, 5, 8, 5, 0, 10], null);
+        g.restore();
+      }
+      b.jewel(0, 8, 3.2, '#ff6a28');
+    }
     if (v.kit?.cloak?.design) furnaceSeal(g, t);
     else badge(g, b, motif, metal, t);
     if (v.kit?.cloak?.socket) b.jewel(0, -8, 2.65, v.kit.cloak.gem);

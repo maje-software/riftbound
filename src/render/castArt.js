@@ -112,6 +112,11 @@ export function heldBow(g, b, v, w) {
       if (rank >= 4) {
         p(base, [4, 9, 9, 6, 8, 11, 12, 10, 7, 16, 1, 17], ink, 1);
         p(gem, [3, 15, 9, 11, 6, 15], null);
+        if (rank === 5) {
+          p(horn, [2, 10, 10, 1, 9, 7, 15, 4, 9, 13, 6, 10, 3, 16], ink, 1);
+          p(gem, [6, 9, 9, 5, 8, 9, 12, 7, 9, 11], null);
+          jewel(3, 11, 2.5, gem);
+        }
       }
     } else {
       // Sinew lashings on the bent starter bow.

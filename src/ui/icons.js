@@ -1,12 +1,11 @@
 // Inventory art, and the talent window: three spec trees whose ability talents show that ability's picture.
-import { relicDesign, relicIcon } from '../render/relicArt.js';
+import { equipmentModel, consumable } from '../render/catalogue.js';
+import { relicIcon } from '../render/relicArt.js';
 import { family } from '../items/loadout.js';
-import { cloakMotif, cloakTint } from '../render/cloaks.js';
 import { crest } from './medallions.js';
 import { prettyKey } from './bindings.js';
 import { safe } from './html.js';
 import { arts as sigArts } from '../player/signatures.js';
-import { weaponType } from '../player/armory.js';
 import { player } from '../core/state.js';
 import { TIER_POINTS, blockedBy, refundBlock, myTrees, rankOf, specOf, spentIn, spentTotal, unspent } from '../player/talents.js';
 import { classOf } from '../player/origins.js';
@@ -20,16 +19,6 @@ export const icon = (n, hue = 0) =>
   (hue ? ';filter:hue-rotate(' + hue + 'deg)' : '') +
   '"></i>';
 // Use the same miniature after purchase. The gem cut follows the socket it fits.
-const bottles = {
-  heal: '#eb2850',
-  bigheal: '#c51653',
-  fury: '#f26e23',
-  stone: '#778fa2',
-  swift: '#12b7be',
-  wisdom: '#a24ef4',
-  apple: '#bb2140',
-  milk: '#5595c7',
-};
 const cuts = {
   mainhand: ['gemRose', '#ed1846'],
   offhand: ['gemStar', '#60bad6'],
@@ -55,59 +44,19 @@ const trade = {
   boar: '#af6536',
   lynx: '#56659d',
 };
-const named = {
-  'Suspicious Cow Mask': 'cowMask',
-  'Cairnstone Pauldrons': 'shoulders',
-  'Moorwalker Boots': 'boot',
-  'Boots That Never Stopped': 'boot',
-  'Copperleaf Cloak': 'cloak',
-  'Mantle of the Unburnt': 'cloak',
-  'Fountain Charm': 'neck',
-  'Fox-Ear Circlet': 'diadem',
-  'Two-Bend Knife': 'knives',
-  Tidecaller: 'tidalBlade',
-  'Horn-Crowned Helm': 'horns',
-  'Thornweave Hood': 'cowl',
-  'Oathkeeper’s Signet': 'ring',
-  'The Freeholder’s Crown': 'diadem',
-  'Crown of Goldhorn': 'diadem',
-  'Crown of the Unburnt': 'diadem',
-  'Lantern of the Standard-Bearer': 'lamp',
-  'Obsidian Heart': 'darkHeart',
-  'Glade-Heart Charm': 'neck',
-  'Beacon Lens': 'gemEye',
-  Wyrmtooth: 'tooth',
-  'Seraphel’s Last Tooth': 'tooth',
-  'The Unfinished Sentence': 'riftbook',
-  'Lanternjaw Claws': 'talons',
-};
 export function itemArt(it, slot = it.equipSlot) {
   slot = family(slot);
-  if (it.tonic && Object.hasOwn(bottles, it.tonic)) return crest('flask_' + it.tonic, bottles[it.tonic]);
-  if (it.cut && Object.hasOwn(cuts, it.cut)) return crest(...cuts[it.cut]);
-  if (it.art && Object.hasOwn(trade, it.art)) return crest(it.art, trade[it.art]);
-  const design = relicDesign(it, slot, player.classId);
+  if (it.cut && Object.hasOwn(cuts, it.cut)) return crest(...cuts[it.cut], 'merchandise');
+  if (it.art && Object.hasOwn(trade, it.art)) return crest(it.art, trade[it.art], 'merchandise');
+  const design = consumable(it) || equipmentModel(it, slot, player.classId);
   if (design)
     return (
       '<i class="treeSpell relicIcon" aria-hidden="true" style="background:url(' +
       relicIcon(design) +
       ') center/cover!important"></i>'
     );
-  if (slot === 'cloak') {
-    const motif = cloakMotif(it);
-    return crest(['tower', 'wyrm', 'halo', 'star'].includes(motif) ? 'cloak_' + motif : 'cloak', cloakTint(motif));
-  }
-  if (slot) {
-    // Generated relics have a rarity prefix. Fixed patterns retain their short name.
-    const name = it.name?.replace(/^(Rare|Epic|Legendary) /, '');
-    return crest(
-      Object.hasOwn(named, name) ? named[name] : slot === 'mainhand' ? weaponType(it) : slot,
-      { Poor: '#89827a', Common: '#72b563', Rare: '#368aed', Epic: '#b662fe', Legendary: '#ff9828' }[it.rarity] || '#86aea3',
-      it.order || (it.set ? 'faction' : null),
-    );
-  }
-  if (it.tonic || it.id === 'item_potion_001') return crest('tonic', it.tonic ? '#4facba' : '#d62354');
-  return icon(it.type === 'Currency' ? 14 : 13);
+  if (slot) return crest(slot, '#89827a');
+  return crest(it.type === 'Currency' ? 'coffer' : 'satchel', '#be813d', 'merchandise');
 }
 // ---- The talent window (T): three spec trees side by side, seven tiers each ------------------------------------------------
 // Ability upgrades use the spell that they change. Shared passives use the same stat glyph in each class.

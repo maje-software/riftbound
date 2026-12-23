@@ -197,7 +197,7 @@ export const CLASS_DEFS = {
     ],
     sounds: ['iceslash', 'storm', 'raise', 'heal', 'dash'],
     cost: [5.5, 11, 12, 12, 8],
-    cd: [0.76, 6, 9, 6, 3],
+    cd: [0.6, 6, 9, 6, 3],
   },
 };
 // Each race has its own looks (render/hero.js: hair, ears, horns, fins…) and its own homeland, where a new

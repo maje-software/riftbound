@@ -1,4 +1,5 @@
 // Class weapons and their item finishes, painted in the animated grip's local frame.
+import { plume, pendant } from './goldwork.js';
 import { weaponGlow, weaponLight } from './weaponEffects.js';
 import { paintRelic } from './relicArt.js';
 import { bladeTrail, fang, fingers, focusStaff, weaponFinish } from './classKit.js';
@@ -37,6 +38,14 @@ function sword(g, b, v, w) {
   p(base, [25, -4, 46, -11, 33, -5, 31, -6, 28, -3], null);
   if (rank >= 3) {
     p(gem, [24, -5, 37, -9, 36, -7, 49, -12, 34, -5, 34, -7, 26, -3], null);
+    if (rank >= 4) {
+      p(steel, [25, -9, 35, -19, 34, -14, 49, -20, 42, -12, 30, -10], ink, 1.15);
+      p(light, [27, -10, 34, -17, 32, -13, 47, -19, 39, -14], null);
+      if (rank === 5) {
+        p(hilt, [27, 0, 37, -4, 34, 1, 45, -4, 34, 6], ink, 1.2);
+        p(gem, [29, 0, 35, -2, 33, 1, 39, 0, 34, 4], null);
+      }
+    }
     p(hilt, [19, -8, 16, -16, 23, -12, 29, -13, 26, -8, 21, -6], ink, 1);
     p(hilt, [21, -1, 29, 0, 33, 4, 27, 3, 24, 8], ink, 1);
   }
@@ -197,16 +206,23 @@ export function offhand(g, b, v, guard, lean, gripping, dead) {
     g.translate(guard.x - 4, guard.y - 5 + Math.sin(v.t * 3) * 1.6);
     g.rotate(0.16 * Math.sin(v.t * 1.9) - 0.25 * rig.focus);
     tome(b, v, off);
+    g.scale(0.4, 0.45);
+    pendant(g, off, v.t);
   } else if (v.warrior && off && !gripping) {
     g.translate(guard.x - (back ? 6 : 3), guard.y);
     g.rotate((back ? 0.2 : -0.17) + rig.step * 0.15);
     g.scale(back ? 0.38 : 1 - 0.44 * v.turn, 1);
     if (back) shieldInside(b, off);
-    else shield(b, v, off);
-  } else if (v.ranger && off && !rig.drawing) {
+    else {
+      shield(b, v, off);
+      g.scale(0.58, 0.58);
+      pendant(g, off, v.t);
+    }
+  } else if (v.ranger && off) {
     g.translate(guard.x, guard.y - 3);
-    b.p(off.rim, [-6, -6, 0, -3, 6, -6, 5, 1, 0, 4, -5, 1]);
-    b.jewel(0, -1, 3, off.gem);
+    if (rig.drawing) g.scale(0.77, 0.77);
+    g.scale(0.52, 0.52);
+    pendant(g, off, v.t);
   } else if (v.stalker && !a.fallT && !dead) {
     g.translate(guard.x, guard.y);
     g.rotate(3.32 - 4.85 * rig.second + rig.step * 0.1 - lean);
@@ -226,7 +242,7 @@ export function offhand(g, b, v, guard, lean, gripping, dead) {
     }
     fang(g, b, v, off?.gem || v.c, off || undefined);
     if (v.rig.form === 'knives') weaponGlow(g, v, 'knives', true);
-    fingers(g, b, v, v.skin, 0);
+    if (!a.portraitStill) fingers(g, b, v, v.skin, 0);
     if (v.kit.ring) b.jewel(0, 0, 1.6, v.kit.ring.gem);
   }
   g.restore();
@@ -266,6 +282,16 @@ function shield({ p, ramp, jewel }, v, off) {
 function longarm(g, b, v, w, rifle) {
   const { p, ramp, oval } = b,
     { rim, shade, light, gem, base } = w;
+  if (w.rank >= 3) {
+    g.save();
+    g.translate(15, -5);
+    g.scale(-0.78, 0.69);
+    if (w.family === 'unburnt') plume(g, w);
+    else if (w.variant === 0) p(rim, [0, 0, 8, -13, 8, -7, 16, -10, 12, -3, 20, -3, 12, 3]);
+    else if (w.variant === 1) p(base, [0, 1, 3, -9, 9, -4, 17, -12, 13, -1, 17, 2, 8, 4]);
+    else p(rim, [0, 1, 3, -6, 15, -7, 11, -1, 19, 1, 6, 4]);
+    g.restore();
+  }
   const { fired = 2, kick = 0, reload = 0 } = v.bow || {};
   const steel = ramp(0, -9, 0, 12, light, base, shade, ink),
     wood = ramp(0, -5, 2, 13, '#e49a52', '#853826', '#431e25');
@@ -283,6 +309,13 @@ function longarm(g, b, v, w, rifle) {
     oval(29, -11.5, 2.3, 3.3, gem);
     for (const x of [31, 42]) p(rim, [x - 2, -9, x + 2, -10, x + 3, 1, x, 2], ink, 1);
     p(steel, [43, -10, 51, -12, 51, 2, 44, 1]);
+    if (w.rank >= 4) {
+      // Vent fins hang below the barrel and follow the same recoil as the sight.
+      p(steel, [25, -2, 43, -4, 48, 5, 42, 3, 40, 8, 34, 3, 31, 6], ink, 1.1);
+      p(rim, [28, -1, 44, -2, 46, 1, 38, 0, 39, 5, 35, 1, 32, 3], ink, 0.76);
+      for (let x = 27; x < 41; x += 5) p(gem, [x, -8, x + 2, -11, x + 4, -11, x + 2, -8], ink, 0.7);
+      if (w.rank === 5) p(rim, [44, -9, 41, -16, 49, -12, 52, -14, 51, -9], ink, 1.1);
+    }
     oval(51, -5, 2.4, 6, ink);
     if (fired >= 0 && fired < 0.2) {
       g.save();
@@ -316,6 +349,13 @@ function longarm(g, b, v, w, rifle) {
       g.stroke();
       p(steel, [27, 0, 38, 0, 35, 13, tip, 27, tip - 5, 25, 27, 11]);
       p(rim, [29, 3, 34, 5, tip, 24, 31, 11], null);
+      if (w.rank >= 4) {
+        // The forward hooks travel with the limb tips, clear of the string.
+        p(steel, [34, 3, 43, 8, 38, 10, 41, 15, tip + 1, 25, 34, 11], ink, 1.25);
+        p(rim, [35, 5, 40, 8, 36, 9, 39, 14, tip + 3, 22, 35, 13], null);
+        p(gem, [34, 7, 37, 13, tip + 6, 19, 34, 13], null);
+        if (w.rank === 5) b.jewel(36, 10, 2.6, gem);
+      }
       oval(tip, 24, 3, 3, ink);
       oval(tip, 24, 1.8, 1.8, gem);
       g.restore();

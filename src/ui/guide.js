@@ -87,7 +87,7 @@ const PAGES = {
       ) +
       article(
         'Cloaks · ' + key('c'),
-        'Select Turn to inspect the back of your hero. Click the cloak slot to browse your bag or right-click it to take off your cloak. Smiths sell a blue Stormwatch Cloak.',
+        'Select Turn to inspect the back of your hero. Select any slot to see matching gear in your bag. Right-click a cloak, ring or trinket to take it off. Smiths sell a blue Stormwatch Cloak.',
       ) +
       article(
         'Legendary arts · ' + key('x'),
@@ -425,7 +425,7 @@ const PAGES = {
       ) +
       article('III · The Mouth Opens', 'The safe part of the floor gets smaller and smaller.') +
       article('IV · The Sentence', 'It speaks one sentence, word by word. Kill it before it gets to the end.') +
-      `<p>Reward: Gold for the Vestments of the Unburnt. 2 pieces: +14 armour. 4 pieces: +15 haste, +8% critical hits. 6 pieces: +15% damage. Victories: ${progress().mawWins || 0}.</p>`,
+      `<p>Reward: Gold for the Vestments of the Unburnt. Wear distinct pieces for +14 armour at 2, +15% haste and +8% critical chance at 4, +15% damage at 6, +5% lifesteal at 9 and +6% damage reduction at 13. Victories: ${progress().mawWins || 0}.</p>`,
   ],
   trial: [
     'Arena',

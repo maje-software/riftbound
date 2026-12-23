@@ -2,6 +2,7 @@
 import { toast, uiChanged } from '../core/events.js';
 import { simRng } from '../core/seed.js';
 import { gear } from '../core/state.js';
+import { UNBURNT, vestments } from './sets.js';
 import { victories } from './regalia.js';
 import { addRelic, grantPattern, equipmentBases, wornStats } from './gear.js';
 import { grantCurrency } from './loot.js';
@@ -59,9 +60,6 @@ function gamble(weights) {
   const it = addRelic(equipmentBases[Math.floor(simRng() * equipmentBases.length)], RARITIES[k]);
   toast(`${RARITIES[k].toUpperCase()} · ${it.name.toUpperCase()}`);
 }
-const MAW_SET = 'Vestments of the Unburnt';
-const maw = (slot, name, stats, cost) =>
-  relic(slot, name, 'Legendary', stats, cost, MAW_SET, 'Sewn from what the light could not digest.');
 const SMITH = [
   relic('mainhand', 'Soldier’s Edge', 'Rare', { attack: 20, vitality: 5 }, { coin: 30, bone: 6 }),
   relic('chest', 'Riveted Hauberk', 'Rare', { vitality: 26, defense: 5 }, { coin: 30, bone: 6 }),
@@ -352,16 +350,12 @@ export const VENDORS = {
   },
   maw: {
     title: 'WHAT THE LIGHT COULD NOT EAT',
-    line: 'Defeat Seraphel in the Cleansing Maw. Wear 2, 4 or 6 pieces for set bonuses.',
+    line: 'Defeat Seraphel in the Cleansing Maw. Collect all 13 pieces of the Vestments.',
     ask: 'Show me the Vestments of the Unburnt',
-    wares: [
-      maw('head', 'Crown of the Unburnt', { vitality: 60, attack: 24, crit: 8 }, { lightMote: 36 }),
-      maw('cloak', 'Mantle of the Unburnt', { vitality: 92, attack: 14, defense: 18 }, { lightMote: 48 }),
-      maw('hands', 'Hands of the Unburnt', { attack: 42, haste: 12 }, { lightMote: 36 }),
-      maw('legs', 'Stride of the Unburnt', { vitality: 60, attack: 18, haste: 16 }, { lightMote: 36 }),
-      maw('offhand', 'The Unfinished Sentence', { vitality: 50, attack: 32, defense: 12 }, { lightMote: 42 }),
-      maw('mainhand', 'Seraphel’s Last Tooth', { attack: 74, crit: 14, haste: 8 }, { lightMote: 66 }),
-    ].map((w) => ({ ...w, can: () => (progress().bosses.includes('maw') ? '' : 'Defeat Seraphel') })),
+    wares: vestments.map(([slot, name, stats, lightMote]) => ({
+      ...relic(slot, name, 'Legendary', stats, { lightMote }, UNBURNT, 'Sewn from what the light could not digest.'),
+      can: () => (progress().bosses.includes('maw') ? '' : 'Defeat Seraphel'),
+    })),
   },
   cow: {
     title: 'CONTRABAND',

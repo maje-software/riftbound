@@ -14,6 +14,22 @@ try {
     const { offers, buyOffer, costText } = await import('/src/items/shop.js');
     const { renderShop, merchantPanel } = await import('/src/ui/panels.js');
     const { itemArt } = await import('/src/ui/icons.js');
+    const { equipmentModel } = await import('/src/render/catalogue.js');
+    const { miniatureRelic } = await import('/src/render/relicArt.js');
+    const { orders } = await import('/src/items/regalia.js');
+    // A framed tile can look populated even if a class pose hid the entire item. Check the unframed models.
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.translate(32, 32);
+    for (const id of Object.keys(orders)) {
+      for (const it of VENDORS.maw.wares) {
+        ctx.clearRect(-32, -32, 64, 64);
+        miniatureRelic(ctx, equipmentModel(it, it.equipSlot, id), 48, 1);
+        if (!ctx.getImageData(0, 0, 64, 64).data.some((c, i) => i % 4 === 3 && c > 60))
+          throw Error('Missing model for ' + id + ' · ' + it.name);
+      }
+    }
     const inventories = { ...VENDORS, vesper: { wares: offers } };
     const urls = new Set();
     let count = 0;

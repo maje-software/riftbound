@@ -5,7 +5,7 @@ import { gear, player, skills } from '../core/state.js';
 import { classOf } from '../player/origins.js';
 import { chargeRange } from '../player/onslaught.js';
 import { costFactor, myTrees, pathTalent } from '../player/talents.js';
-import { attackSpeedFromLevel, recoveryTime, statTotals } from '../player/progress.js';
+import { attackFloor, attackSpeedFromLevel, recoveryTime, statTotals } from '../player/progress.js';
 import { SIGNATURE, arts, signature } from '../player/signatures.js';
 import { ULTIMATE_CD, ultimates } from '../player/ultimates.js';
 import { ART_COST, weaponArt } from '../player/armory.js';
@@ -117,7 +117,9 @@ export function spellbook() {
     key('mouse0') +
     ' to repeat your first ability. Levels 2–60 each add 1% primary attack speed (now +' +
     attackSpeedFromLevel() +
-    '%). Haste and talents stack with this bonus. Minimum interval 0.24s. Costs and recovery reflect your build. Heavy enemies resist stuns and pushes.</p><section>' +
+    '%). Haste and talents stack with this bonus. Minimum interval ' +
+    attackFloor().toFixed(2) +
+    's. Costs and recovery reflect your build. Heavy enemies resist stuns and pushes.</p><section>' +
     skills
       .map((sk, i) => {
         const p = pathTalent(i),

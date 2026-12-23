@@ -25,7 +25,7 @@ const styles = {
   hemomancer: ['#390d29', '#e5254b', '#331932', '#eb8c85', '#ffbb87'],
   ranger: ['#2f4a24', '#7fbf4f', '#5a4630', '#c4b48a', '#e7c98b'],
 };
-function brushes(g) {
+export function brushes(g) {
   function p(fill, pts, edge = ink, width = 1.35) {
     g.beginPath();
     g.moveTo(pts[0], pts[1]);

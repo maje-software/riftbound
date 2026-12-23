@@ -16,7 +16,8 @@ import { classOf, raceOf } from '../player/origins.js';
 import { collection } from './armours.js';
 import { STATS, statLine, statUnit } from '../items/attributes.js';
 import { MOST_ENCHANTS } from '../items/forge.js';
-import { attackSpeedFromLevel, recoveryTime, sheetTotals } from '../player/progress.js';
+import { ABYSS, UNBURNT, vestments, unburntTiers, abyssTiers } from '../items/sets.js';
+import { attackFloor, setPieces, attackSpeedFromLevel, recoveryTime, sheetTotals } from '../player/progress.js';
 import { frontTab } from './frontierPanel.js';
 import { safe } from './html.js';
 
@@ -26,15 +27,7 @@ export function waitingForMenu() {
   return state.talentsPaused && !localSlot.actions.some((a) => a.type === 'menuPause' && !a.open);
 }
 export function togglePanel(which) {
-  // Browsing from a slot shouldn't leave the bag filtered the next time it opens.
-  if (activePanel === 'bagPanel' && cloakSearch) {
-    const field = document.getElementById('bagSearch');
-    if (field.value === 'cloak' && bagFilter === 'Gear') {
-      field.value = cloakSearch.query;
-      document.getElementById('bagFilter').value = bagFilter = cloakSearch.filter;
-    }
-    cloakSearch = null;
-  }
+  if (activePanel === 'bagPanel') endBrowse();
   const el = document.getElementById(which);
   if (which === 'characterPanel') renderGear();
   if (which === 'bagPanel') renderBag();
@@ -71,11 +64,32 @@ const labels = {
 };
 const title = { interval: 'Attack interval', ...STATS };
 const unit = (key) => (key === 'interval' ? ' s' : statUnit(key));
+// All names, counts and descriptions below come from the same authored tiers as combat.
+function tierNote(name, preview = gear) {
+  const current = setPieces(name),
+    after = preview === gear ? current : setPieces(name, preview);
+  const max = name === UNBURNT ? vestments.length : 5;
+  const tiers = name === UNBURNT ? unburntTiers : abyssTiers;
+  const count = after === current ? current + '/' + max + ' equipped' : current + ' → ' + after + '/' + max + ' after swap';
+  const rows = tiers.map(({ pieces, stats, power }) => {
+    const active = current >= pieces,
+      next = after >= pieces;
+    const state = next ? (active ? 'active' : 'gained') : active ? 'lost' : 'locked';
+    const mark = { active: '✓', gained: '+', lost: '−', locked: '◇' }[state];
+    const effect = power ? '+' + power + '% Damage' : statLine(stats);
+    return `<span class="${state}"><b>${mark} ${pieces} pieces</b> ${effect}</span>`;
+  });
+  return `<section class="tierNote"><strong>${name}<em>${count}</em></strong>${rows.join('')}</section>`;
+}
 function itemExtras(it, worn) {
   const set = it.order && it.order === player.classId && collection(worn ? gear : { ...gear, [it.equipSlot]: it });
   const lines = [];
   if (it.equipSlot === 'mainhand' && it.weapon)
     lines.push({ bow: 'Bow · Arrows', gun: 'Gun · Bullets', crossbow: 'Crossbow · Bolts' }[it.weapon] || it.weapon);
+  if (it.equipSlot === 'mainhand' && player.classId === 'ranger' && canWield('ranger', it.weapon)) {
+    const haste = sheetTotals(worn ? null : it).haste;
+    lines.push(recoveryTime(0, 1 + haste / 100, it.weapon).toFixed(2) + ' s between shots' + (worn ? '' : ' after swap'));
+  }
   if (it.rarity === 'Legendary' && it.equipSlot === 'mainhand')
     lines.push(prettyKey('x') + ' · ' + arts[weaponType(it)].name + ' · ' + arts[weaponType(it)].text);
   if (it.qty > 1) lines.push('Quantity: ' + it.qty);
@@ -86,7 +100,7 @@ function itemExtras(it, worn) {
       '4 · ' + set.full,
       set.echo,
     );
-  } else if (it.set) lines.push(it.set);
+  } else if (it.set && it.set !== UNBURNT && it.set !== ABYSS) lines.push(it.set);
   if (it.gem) lines.push('Gem · ' + it.gem);
   if (it.enchant) lines.push('Enchanted · ' + it.enchant + '/' + MOST_ENCHANTS);
   if (it.lore) lines.push(it.lore);
@@ -131,7 +145,7 @@ function comparisonRows(table, columns, keys, before, after) {
 }
 // Compare the pieces first. A cap, set bonus or class conversion can make the actual character change different.
 function compareGear(it, other = false) {
-  const slot = destination(gear, it.equipSlot, other);
+  const slot = destination(gear, it.equipSlot, other, browse?.slot);
   const old = gear[slot];
   const restricted = it.order || it.bound;
   const locked = restricted && restricted !== player.classId;
@@ -171,10 +185,13 @@ function compareGear(it, other = false) {
   const notes = document.createElement('div');
   notes.className = 'compareNotes';
   const notesList = itemExtras(it, false);
-  if (paired(it.equipSlot))
+  if (!browse && paired(it.equipSlot))
     notesList.unshift('Click · ' + labels[slot] + '    Shift-click · ' + labels[destination(gear, it.equipSlot, !other)]);
   notes.textContent = notesList.join('\n');
   itemHoverTip.replaceChildren(header, equipped, table, foot, notes);
+  const preview = foot.className === 'statLoss' ? gear : { ...gear, [slot]: it };
+  for (const set of new Set([it.set, old?.set]))
+    if (set === UNBURNT || set === ABYSS) itemHoverTip.insertAdjacentHTML('beforeend', tierNote(set, preview));
 }
 let tooltipTarget, tooltipOther, tooltipAt;
 function showItemTooltip(el, x, y, other = false) {
@@ -183,14 +200,22 @@ function showItemTooltip(el, x, y, other = false) {
     const it = el.hasAttribute('data-equip') && bag[Number(el.dataset.equip)];
     itemHoverTip.classList.toggle('comparison', !!it?.equipSlot);
     if (it?.equipSlot) compareGear(it, other);
-    else itemHoverTip.textContent = el.dataset.tooltip;
+    else {
+      itemHoverTip.textContent = el.dataset.tooltip;
+      const set = gear[el.dataset.slot]?.set;
+      if (set === UNBURNT || set === ABYSS) itemHoverTip.insertAdjacentHTML('beforeend', tierNote(set));
+    }
     itemHoverTip.style.display = 'block';
+    itemHoverTip.style.zoom = '';
+    // Long comparisons can include both a lost tier and a new set. Keep the last row on screen.
+    const height = itemHoverTip.offsetHeight;
+    if (height > innerHeight - 24) itemHoverTip.style.zoom = (innerHeight - 24) / height;
     tooltipTarget = el;
     tooltipOther = other;
   }
   const pad = 12,
-    w = itemHoverTip.offsetWidth,
-    h = itemHoverTip.offsetHeight;
+    { width: w, height: h } = itemHoverTip.getBoundingClientRect(),
+    zoom = Number(itemHoverTip.style.zoom) || 1;
   let left = x + 16,
     top = y + 16;
   if (left + w > innerWidth - pad) left = x - w - 16;
@@ -201,11 +226,29 @@ function showItemTooltip(el, x, y, other = false) {
     left = card.left - w - pad;
     top = card.top;
   }
-  itemHoverTip.style.left = Math.max(pad, Math.min(innerWidth - w - pad, left)) + 'px';
-  itemHoverTip.style.top = Math.max(pad, Math.min(innerHeight - h - pad, top)) + 'px';
+  itemHoverTip.style.left = Math.max(pad, Math.min(innerWidth - w - pad, left)) / zoom + 'px';
+  itemHoverTip.style.top = Math.max(pad, Math.min(innerHeight - h - pad, top)) / zoom + 'px';
 }
 let bagFilter = 'All',
-  cloakSearch;
+  browse;
+function endBrowse() {
+  if (!browse) return;
+  document.getElementById('bagSearch').value = browse.query;
+  browse = null;
+  document.getElementById('bagPicker').hidden = true;
+  document.getElementById('bagFilter').parentElement.hidden = false;
+  document.querySelector('#bagPanel h2').textContent = 'Adventurer’s Bag';
+}
+function browseSlot(slot) {
+  const field = document.getElementById('bagSearch');
+  browse = { slot, query: field.value };
+  field.value = '';
+  document.getElementById('bagPicker').hidden = false;
+  document.getElementById('bagFilter').parentElement.hidden = true;
+  document.querySelector('#bagPanel h2').textContent = labels[slot] + ' · Bag';
+  togglePanel('bagPanel');
+  document.querySelector('#bagPanel .inventory-card').scrollTop = 0;
+}
 export function renderBag() {
   if (activePanel === 'bagPanel') itemHoverTip.style.display = 'none';
   const query = document.getElementById('bagSearch').value.trim().toLowerCase();
@@ -219,18 +262,23 @@ export function renderBag() {
           .toLowerCase()
           .includes(query),
     )
-    .filter(({ it }) => bagFilter === 'All' || (bagFilter === 'Gear' ? !!it.equipSlot : !it.equipSlot))
+    .filter(({ it }) =>
+      browse
+        ? it.equipSlot === family(browse.slot)
+        : bagFilter === 'All' || (bagFilter === 'Gear' ? !!it.equipSlot : !it.equipSlot),
+    )
     .sort(
       (a, b) =>
         ['Legendary', 'Epic', 'Rare', 'Common', 'Poor'].indexOf(a.it.rarity || 'Common') -
         ['Legendary', 'Epic', 'Rare', 'Common', 'Poor'].indexOf(b.it.rarity || 'Common'),
     );
   document.getElementById('bagWallet').textContent = `◈ ${lootState.coins} gold`;
-  if (!indices.length && query) {
-    document.getElementById('bagItems').innerHTML = '<p class="muted" style="grid-column:1/-1">No matching items</p>';
+  if (!indices.length && (browse || query)) {
+    const empty = query ? 'No matching items' : 'No other gear for ' + labels[browse.slot] + ' in your bag.';
+    document.getElementById('bagItems').innerHTML = '<p class="muted" style="grid-column:1/-1">' + empty + '</p>';
     return;
   }
-  const slots = Array.from({ length: Math.max(8, indices.length) }, (_, j) => indices[j] || null);
+  const slots = Array.from({ length: browse ? indices.length : Math.max(8, indices.length) }, (_, j) => indices[j] || null);
   document.getElementById('bagItems').innerHTML = slots.map((entry, j) => (entry ? bagTile(entry) : emptyTile(j))).join('');
 }
 const emptyTile = (i) =>
@@ -240,8 +288,12 @@ function bagTile({ it, i }) {
   const name = safe(it.name),
     potion = it.id === 'item_potion_001',
     rarity = it.rarity || 'Common';
+  const locked =
+    (it.order && it.order !== player.classId) ||
+    (it.bound && it.bound !== player.classId) ||
+    (it.equipSlot === 'mainhand' && !canWield(player.classId, it.weapon));
   const what = it.equipSlot
-    ? `data-equip="${i}" style="--rarity:${rarityColors[rarity] || '#bcb1e6'}"`
+    ? `data-equip="${i}" ${locked ? 'aria-disabled="true"' : ''} style="--rarity:${rarityColors[rarity] || '#bcb1e6'}"`
     : potion || it.tonic
       ? `data-use="${i}"`
       : '';
@@ -249,7 +301,7 @@ function bagTile({ it, i }) {
     ? 'CLICK TO HEAL'
     : it.tonic
       ? `CLICK TO ${it.tonic === 'apple' ? 'EAT' : 'DRINK'}`
-      : it.equipSlot && `${safe(rarity)} · EQUIP`;
+      : it.equipSlot && (locked ? 'CANNOT EQUIP' : `${safe(rarity)} · EQUIP`);
   const tip = safe(it.equipSlot ? it.name : itemTooltip(it)).replace(/\n/g, '&#10;');
   return `<div class="bag-item" ${what} data-tooltip="${tip}" aria-label="${name}"><span class="slot-number">${i + 1}</span><span class="item-icon">${itemArt(it)}</span><b>${name}${it.qty > 1 ? ` ×${Number(it.qty)}` : ''}</b>${note ? `<small>${note}</small>` : ''}</div>`;
 }
@@ -270,7 +322,8 @@ export function renderGear() {
     const detail =
       itemTooltip(it && { ...it, equipSlot: slot }, labels[slot]) +
       (it && paired(family(slot)) ? '\nRight-click to return to your bag.' : '') +
-      (slot === 'cloak' ? (it ? '\nRight-click to return this cloak to your bag.' : '') + '\nClick to browse cloaks.' : '');
+      (slot === 'cloak' && it ? '\nRight-click to return this cloak to your bag.' : '') +
+      '\nClick to browse matching gear.';
     el.classList.toggle('empty', !it);
     el.dataset.tooltip = detail;
     el.setAttribute('aria-label', detail.replace(/\n/g, ' '));
@@ -281,7 +334,7 @@ export function renderGear() {
   const totals = sheetTotals();
   totals.interval = recoveryTime(0, 1 + totals.haste / 100).toFixed(2);
   const details = {
-    interval: `Seconds between primary attacks. A shorter interval means faster attacks. Level ${player.level} grants +${attackSpeedFromLevel()}% attack speed. Levels 2–60 each add 1%. Haste and talents stack. Minimum 0.24 s.`,
+    interval: `Seconds between primary attacks. A shorter interval means faster attacks. Level ${player.level} grants +${attackSpeedFromLevel()}% attack speed. Levels 2–60 each add 1%. Haste and talents stack. Minimum ${attackFloor().toFixed(2)} s.`,
     vitality: 'Maximum health, including equipment and talents.',
     attack: 'Base damage before ability multipliers, damage bonuses and critical hits.',
     crit: 'Chance to land a critical hit. Base critical damage is 160%. Chance caps at 65%.',
@@ -318,6 +371,7 @@ export function renderGear() {
       <span class="${set.n >= 4 ? 'unlocked' : ''}">4 pieces · ${set.full}</span>
     </div>`
     : '';
+  for (const set of [UNBURNT, ABYSS]) if (setPieces(set)) bonus.insertAdjacentHTML('beforeend', tierNote(set));
 }
 export function renderTalents() {
   itemHoverTip.style.display = 'none';
@@ -374,14 +428,27 @@ export function renderShop() {
         label = no ? no.toUpperCase() : poor ? (v ? 'TOO EXPENSIVE' : 'NOT ENOUGH GOLD') : 'BUY',
         item = v ? w : { ...w.base, rarity: w.rarity },
         hue = rarityColors[w.rarity] || '#efd49b';
+      const status =
+        w.set === UNBURNT
+          ? Object.values(gear).some((it) => it?.name === w.name)
+            ? 'Equipped'
+            : bag.some((it) => it.name === w.name)
+              ? 'In bag'
+              : ''
+          : '';
+      const slot =
+        w.set === UNBURNT
+          ? `<small>${paired(w.equipSlot) ? w.equipSlot : labels[w.equipSlot]}${status ? ' · ' + status : ''}</small>`
+          : '';
       return `<div class="shopOffer" style="--quality:${hue}">
         <span class="item-icon">${itemArt(item)}</span>
-        <div><b>${w.name}</b><p>${w.desc}</p></div>
+        <div>${slot}<b>${w.name}</b><p>${w.desc}</p></div>
         <div class="shopTerms"><span>${was}${price} gold</span>
         <button data-buy="${i}" data-price="${price}" ${no || poor ? 'disabled' : ''} aria-label="${label} · ${w.name} · ${price} gold">${label}</button></div>
       </div>`;
     })
     .join('');
+  if (state.shopOpen === 'maw') document.getElementById('shopOffers').insertAdjacentHTML('afterbegin', tierNote(UNBURNT));
   if (v?.hint)
     document.getElementById('shopOffers').insertAdjacentHTML('beforeend', `<p class="shopHint">${safe(withKeys(v.hint))}</p>`);
 }
@@ -430,13 +497,17 @@ export function setupPanels() {
     e.preventDefault();
     if (gear.cloak) queueAction({ type: 'removeCloak' });
   });
-  cloak.addEventListener('click', () => {
-    const field = document.getElementById('bagSearch');
-    cloakSearch = { query: field.value, filter: bagFilter };
-    field.value = 'cloak';
-    document.getElementById('bagFilter').value = bagFilter = 'Gear';
-    togglePanel('bagPanel');
+  kit.addEventListener('click', (e) => {
+    const slot = e.target.closest('[data-slot]')?.dataset.slot;
+    if (slot) browseSlot(slot);
   });
+  document.getElementById('backToKit').onclick = () => togglePanel('characterPanel');
+  document.getElementById('showAllItems').onclick = () => {
+    endBrowse();
+    document.getElementById('bagFilter').value = bagFilter = 'All';
+    document.getElementById('bagSearch').value = '';
+    renderBag();
+  };
   kit.addEventListener('focusout', () => (itemHoverTip.style.display = 'none'));
   document.getElementById('kitBag').onclick = () => togglePanel('bagPanel');
   document.getElementById('bagItems').addEventListener('click', (e) => {
@@ -448,7 +519,8 @@ export function setupPanels() {
       return;
     }
     const el = e.target.closest('[data-equip]');
-    if (el && !state.dead) queueAction({ type: 'equip', ...named(el.dataset.equip), other: e.shiftKey });
+    if (el && !el.hasAttribute('aria-disabled') && !state.dead)
+      queueAction({ type: 'equip', ...named(el.dataset.equip), other: e.shiftKey, slot: browse?.slot });
   });
   document.getElementById('closeShop').onclick = () => queueAction({ type: 'closeShop' });
   merchantPanel.addEventListener('click', (e) => {

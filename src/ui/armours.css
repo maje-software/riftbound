@@ -320,14 +320,11 @@
     0 0 0 2px #0d121b,
     inset 0 0 0 1px #070e19,
     0 2px 14px -4px var(--gear-rim);
-  cursor: help;
+  cursor: pointer;
   transition: box-shadow 0.15s;
 }
 #gearLayout .left-gear {
   --socket: min(clamp(35px, 8.6vh, 64px), calc(var(--chamber) / 5 - 21px), 12vw);
-}
-.gear-slot[data-slot='cloak'] {
-  cursor: pointer;
 }
 .gear-slot:is(:hover, :focus-visible) {
   box-shadow: 0 0 12px #efbd68;
@@ -622,4 +619,101 @@
   .comparison .compareNotes:not(:empty) {
     font-size: 11px;
   }
+}
+
+#bagPicker:not([hidden]) {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+#bagPicker button {
+  flex: 1;
+  padding: 6px;
+  font: 700 14px var(--label);
+}
+.tierNote {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr));
+  gap: 4px 12px;
+  margin-top: 10px;
+  padding: 10px 14px;
+  background: linear-gradient(115deg, #38292b, #162335 65%);
+  border: 1px solid #b7874a85;
+  border-radius: 4px;
+  color: #b1bbcb;
+  font:
+    13px/1.3 Georgia,
+    serif;
+  white-space: normal;
+}
+.tierNote strong {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  align-items: center;
+  justify-content: space-between;
+  font: 700 16px/1.2 var(--title);
+  color: #ffda87;
+  border-bottom: 1px solid #c8995657;
+  padding-bottom: 5px;
+  margin-bottom: 2px;
+}
+.tierNote em,
+.tierNote b,
+#shopOffers .shopOffer small {
+  font: 700 13px var(--label);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.tierNote b {
+  display: inline-block;
+  min-width: 81px;
+}
+.tierNote .active,
+#shopOffers .shopOffer small {
+  color: #9eeaa8;
+}
+.tierNote .gained {
+  color: #77f8ed;
+}
+.tierNote .lost {
+  color: #ff9e87;
+}
+#shopOffers .shopOffer small {
+  display: block;
+  margin-bottom: 4px;
+}
+#itemHoverTip .tierNote {
+  padding: 7px 0 0;
+  border: none;
+  border-radius: 0;
+  border-top: 1px solid #9879478c;
+  background: none;
+  font-size: 12px;
+}
+#itemHoverTip .tierNote strong {
+  font-size: 14px;
+}
+#itemHoverTip .tierNote b {
+  font-size: 12px;
+  min-width: 70px;
+}
+@media (max-height: 575px) {
+  #itemHoverTip .tierNote {
+    gap: 1px;
+    margin-top: 4px;
+    font-size: 11px;
+  }
+}
+#bagItems .bag-item[aria-disabled='true'] {
+  cursor: help;
+  border-color: #94605a;
+}
+#bagItems .bag-item[aria-disabled='true'] small {
+  color: #ffaea0;
+}
+#shopOffers .tierNote b {
+  font-size: 13px;
 }

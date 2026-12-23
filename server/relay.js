@@ -20,7 +20,7 @@
 //   {t:'peer-join', id, name}   {t:'peer-leave', id}
 //   {t:'host-away'}             the host's connection broke; the room waits for it ({t:'host-back'})
 //   {t:'host-left'}             the room is closed: the host left, or didn't come back
-//   {t:'error', reason, up}     then the socket closes ('room-not-found' | 'room-full' | 'replaced' | 'flood')
+//   {t:'error', reason, up}     then the socket closes ('room-not-found' | 'room-full' | 'server-full' | 'replaced' | 'flood')
 //   {t:'pong', c}
 // Told to stop (SIGINT, SIGTERM: a deploy, or the host's own limits) it closes every connection with code 1012.
 //
@@ -53,7 +53,7 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '').split(',').map(s => 
 const MAX_ROOMS = Number(process.env.MAX_ROOMS) || 200;
 const MAX_CONNECTIONS = Number(process.env.MAX_CONNECTIONS) || 800;
 const MAX_PER_ADDRESS = Number(process.env.MAX_PER_ADDRESS) || 40;
-const MOST_NEW_ROOMS = 40, MOST_WRONG_CODES = 60, WHILE = 10 * 60000; // from one address within ten minutes
+const MOST_NEW_ROOMS = 40, MOST_WRONG_CODES = 200, WHILE = 10 * 60000; // from one address within ten minutes
 const SLOWS_DOWN = process.argv.includes('--lag');
 
 const rooms = new Map(); // code -> {code, hostId, peers: Map<id, conn>}
@@ -199,7 +199,9 @@ wss.on('connection', (ws, req) => {
     rooms.set(room.code, room);
     if (wanted) how = ' · the room was gone and is made again for its host';
   } else {
-    if (!room) return refuse(caller && ++caller.wrong > MOST_WRONG_CODES ? 'server-full' : 'room-not-found');
+    // After that many wrong codes the right one doesn't help either, or strangers could go on guessing.
+    if (!asHost && caller?.wrong >= MOST_WRONG_CODES) return refuse('server-full');
+    if (!room) { if (caller) caller.wrong++; return refuse('room-not-found'); }
     // The same player again: the old connection is dead, or about to be.
     if (conn.key) for (const p of [...room.peers.values()]) if (p.key === conn.key) replace(p);
     if (asHost) { clearTimeout(room.grace); room.grace = null; room.hostId = conn.id; how = ' · the host is back'; }
@@ -238,7 +240,7 @@ function receive(conn, raw) {
 }
 function handle(conn, raw) {
   const room = conn.room;
-  if (!room || !rooms.has(room.code) || conn.gone) return;
+  if (!room || rooms.get(room.code) !== room || conn.gone) return;
   let msg;
   try { msg = JSON.parse(raw); } catch { send(conn, { t: 'error', reason: 'bad-message' }); return; }
   if (!msg || typeof msg !== 'object') return; // "null" is JSON too, and reading its type stopped the relay
@@ -262,6 +264,7 @@ function replace(old) {
   if (old.id !== old.room.hostId) for (const p of old.room.peers.values()) send(p, { t: 'peer-leave', id: old.id });
 }
 function closeRoom(room, why) {
+  if (rooms.get(room.code) !== room) return; // closed before. Its host may have opened a new one under the same code since
   for (const p of room.peers.values()) { send(p, { t: 'host-left' }); p.outbound(() => p.ws.close()); }
   rooms.delete(room.code);
   log(`room ${room.code} closed (${why})`);

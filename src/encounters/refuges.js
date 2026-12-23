@@ -104,6 +104,15 @@ function status() {
         : 'Light the west lens';
   return 'Follow the golden fireflies east to the moonseed';
 }
+function goOut(site) {
+  teleportTo(site.gate.x, site.gate.y);
+  if (!visitors().length) reset();
+}
+// The entrance from inside, for player/doorways.js.
+function exit() {
+  const site = wayhouses[realm()];
+  return site && site.id === excursion.id && { ...site.exit, leave: () => goOut(site) };
+}
 function start() {
   const option = near();
   if (!option) return;
@@ -116,11 +125,7 @@ function start() {
     gameSfx(site.tower ? 'palaceDoor' : 'courtHarp');
     return toast(site.name.toUpperCase() + ' · ' + status());
   }
-  if (op === 'exit') {
-    teleportTo(site.gate.x, site.gate.y);
-    if (!visitors().length) reset();
-    return;
-  }
+  if (op === 'exit') return goOut(site);
   if (op === 'activate') {
     excursion.lit |= 1 << i;
     const p = site.devices[i];
@@ -328,6 +333,7 @@ export const refugeFight = {
   kill,
   status,
   start,
+  exit,
   busy: () => !!excursion.id,
   joins: (s) => !!excursion.id && roomOf(s) === excursion.id,
   loud: () => excursion.stage === 'battle',

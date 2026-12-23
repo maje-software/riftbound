@@ -126,7 +126,7 @@ function raid() {
   }
   drawTidegates(inView);
   const sealed = crownSealed();
-  plaque(sealed ? 'SEALED · BOSS ACTIVE' : withKeys('E · EXIT'), stairs.x, stairs.y + 42, sealed ? '#ff927f' : gold);
+  plaque(sealed ? 'SEALED · BOSS ACTIVE' : 'EXIT', stairs.x, stairs.y + 42, sealed ? '#ff927f' : gold);
   ring(stairs.x, stairs.y, 40, sealed ? '#e46d73' : aqua);
   if (sealed) {
     for (const d of [-1, 1]) {

@@ -34,6 +34,11 @@ function closer(list, best) {
   return best;
 }
 const courtExit = (side) => ({ ...palaces[side].exit, id: 'out-' + side, kind: 'exit', name: FACTIONS[side].hold.name, side });
+// The whole width of the steps down to the street, for player/doorways.js.
+export function courtDoor() {
+  const side = courtSide(pocketAt(player.x, player.y));
+  return side && { ...palaces[side].exit, r: 34, half: 76, leave: () => leaveCourt(side) };
+}
 export function civicHere() {
   if (airborne()) return;
   const realm = pocketAt(player.x, player.y),
@@ -85,6 +90,10 @@ function travel(o, name, sound) {
   if (curSlot === localSlot) followPlayer();
   gameSfx(sound);
   toast(name);
+}
+function leaveCourt(side) {
+  const d = palaceDoor(side);
+  travel({ ...d, y: d.y + 38 }, FACTIONS[side].hold.name, 'palaceDoor');
 }
 function report(id) {
   const front = disputeState[id];
@@ -138,10 +147,8 @@ export function civicInteract() {
   const { kind, side } = o,
     sun = side === 'sun',
     resident = FACTIONS[side];
-  if (kind === 'exit') {
-    const d = palaceDoor(side);
-    travel({ ...d, y: d.y + 38 }, resident.hold.name, 'palaceDoor');
-  } else if (kind === 'return') {
+  if (kind === 'exit') leaveCourt(side);
+  else if (kind === 'return') {
     const back = progress().arrival || progress().war?.side || side;
     travel(
       crossings.find((c) => c.zone === o.zone && c.side === back),

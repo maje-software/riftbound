@@ -136,6 +136,15 @@ function hint() {
   if (distance(d.start) < 89 || (w.mode === 'clear' && distance(d) < 114)) return 'E · RETURN TO SURFACE';
   return '';
 }
+function surface(d) {
+  teleportTo(d.gate.x, d.gate.y + 62);
+  if (!slots.some((s) => current(s.avatar))) reset();
+}
+// The entrance from inside, for player/doorways.js.
+function exit() {
+  const d = current();
+  return d && { ...d.start, leave: () => surface(d) };
+}
 function start() {
   const d = current();
   if (!d) {
@@ -160,9 +169,7 @@ function start() {
     toast(site.name.toUpperCase() + (site.index === 2 ? ' · NO MERCY' : ' · THREE BELLS'));
     return;
   }
-  if (!hint()) return;
-  teleportTo(d.gate.x, d.gate.y + 62);
-  if (!slots.some((s) => current(s.avatar))) reset();
+  if (hint()) surface(d);
 }
 // The spoils of a cave, for everybody who stood on its floor, the fallen too.
 function reward(d, id, source = d) {
@@ -641,6 +648,7 @@ export const wyrmFight = {
   kill,
   hint,
   start,
+  exit,
   syncSkip: ['marks'],
   hazards: () => [['Wyr', w.marks]],
   guestTick,

@@ -203,7 +203,8 @@ try {
       tick(phase === 1 ? 170 : phase === 2 ? 110 : 210);
     }
     check(pr.unclaimed.length === rewardCount && pr.bosses.filter((k) => k === 'hemon').length === 1, 'Duplicate reward');
-    go(bridgeEnd);
+    warp(bridgeEnd);
+    check(!atCourt(a), 'The bridge leads out without a key');
     go(citadel);
     check(hallAt(a) === ascent[0] && pr.courtSteps === 3, 'Sovereign replay gate');
     return 'Epitaph, trial, lethal walk and knockback, two retries, daze, adds, coronation, servants, home, Orun exclusion';

@@ -83,6 +83,7 @@ function travel(p) {
   teleportTo(p.x, p.y);
   gameSfx('archiveDoor');
 }
+const goOut = () => travel({ ...archiveDoor, y: archiveDoor.y + 74 });
 function start() {
   if (!hint()) return;
   if (!inArchive(player)) {
@@ -99,7 +100,7 @@ function start() {
     return;
   }
   if (stage()) return toast('NO EXIT UNTIL THE LAST PAGE');
-  if (distance(archiveExit) < 106 || a.mode === 'cleared') return travel({ ...archiveDoor, y: archiveDoor.y + 74 });
+  if (distance(archiveExit) < 106 || a.mode === 'cleared') return goOut();
   if (a.mode !== 'ready') return;
   const i = archiveSeals.findIndex((p) => distance(p) < 106);
   if (i >= 0) {
@@ -461,6 +462,7 @@ export const archiveFight = {
   update,
   hint,
   start,
+  exit: () => inArchive(player) && !stage() && { ...archiveExit, leave: goOut },
   hazards: () => [['Ink', a.marks]],
   syncSkip: ['marks'],
   guestTick: hazards,

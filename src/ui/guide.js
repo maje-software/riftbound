@@ -178,6 +178,10 @@ const PAGES = {
         'The smaller shelves and gravel banks are walkable. Follow their gentle side to reach a summit or descend into a hollow. The triangle on the minimap gives your height. Point at it to check the name of the ground beneath you.',
       ) +
       article(
+        'The way out',
+        `Walk back into the entrance to leave a palace, dungeon or raid. With enemies upon you it takes ${key('e')}, so a step back in a fight never throws you out. The way back behind a fallen boss always takes ${key('e')}.`,
+      ) +
+      article(
         'The old mine lifts',
         `Choose a lift in Find a landmark on the atlas. Approach the lantern at the rim, press ${key('e')} to ride down and climb back by the same light. The Rootwell leads to the Copper Steps, the Rime Cage to the Ember Loom and the Glowspindle to the Choir of Crystals.`,
       ) +

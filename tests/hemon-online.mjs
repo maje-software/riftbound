@@ -162,9 +162,7 @@ try {
   await host.evaluate(() => {
     for (const s of A.slots) A.warp(s, A.bridgeEnd);
   });
-  await both(() => A.f.hint().includes('RETURN TO BLACKWAKE'));
-  await read(guest);
-  await read(host);
+  // The end of the bridge leads both out without a key.
   await both(() => !A.atCourt(A.player));
   await guest.keyboard.press('Home');
   await guest.waitForFunction(() => A.atCourt(A.player));

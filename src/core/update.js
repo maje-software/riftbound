@@ -31,6 +31,7 @@ import { guestUpdate } from '../net/guest.js';
 import { updateBladeContact } from '../player/combat.js';
 import { endDowned, respawnPlayer, updateDowned } from '../player/death.js';
 import { updateMinions } from '../player/minions.js';
+import { tickDoorway } from '../player/doorways.js';
 import { holdAttack, tickPlayerTimers, updateLocalPlayer } from '../player/movement.js';
 import { discoverRegion, frontQuests, progress, milestoneXP } from '../player/progress.js';
 import { stepProjectiles } from '../player/spells.js';
@@ -188,6 +189,7 @@ function tickPlayers(dt) {
       else updateLocalPlayer(dt);
     });
   for (const s of alivePlayers()) asPlayer(s, () => updateBladeContact(dt));
+  for (const s of alivePlayers()) asPlayer(s, tickDoorway);
 }
 // Creatures far away from everybody rest: the world is much larger than anybody can see. One that fails stands still.
 function tickCreatures(dt) {

@@ -262,7 +262,7 @@ export function drawAerie() {
   g.translate(0, -28);
   if (w.mode !== 'fall' && w.mode !== 'dead') {
     bellGate(d.start.x, d.start.y, d.colour, t);
-    plaque(withKeys('EXIT · E'), d.start.x, d.start.y + 33, ivory);
+    plaque('EXIT', d.start.x, d.start.y + 33, ivory);
   }
   if (w.mode === 'clear') {
     bellGate(d.x, d.y, mint, t);

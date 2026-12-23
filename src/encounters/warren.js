@@ -35,11 +35,12 @@ function reset() {
   for (let j = enemies.length - 1; j >= 0; j--) if (unit(enemies[j])) enemies.splice(j, 1);
 }
 const { inside, party, each, empty, enter, leave, measure, bar } = dungeonOf('warren', warren, reset);
+const goOut = () => leave(warrenGate.x, warrenGate.y + 50);
 const atExit = () => near(burrowStairs, 92) || (warren.mode === 'cleared' && near(halls[2], 225));
 function interact() {
   if (!inside()) {
     if (near(warrenGate, 100)) enter(burrowStairs, 'ready', 'HEAD EAST · RESCUE MOTHS IN THE SIDE TUNNELS');
-  } else if (!sideAction('warren', warren, each) && atExit()) leave(warrenGate.x, warrenGate.y + 50);
+  } else if (!sideAction('warren', warren, each) && atExit()) goOut();
 }
 function awaken(group) {
   const i = warren.stage,
@@ -325,6 +326,7 @@ export const warrenFight = {
     return sideHint('warren', warren) || (atExit() ? 'E · CLIMB BACK TO BRIARFALL' : '');
   },
   start: interact,
+  exit: () => inside() && { ...burrowStairs, leave: goOut },
   bar() {
     const list = inside() && warren.mode === 'battle' ? alive() : [],
       crew = ROSTER[warren.stage];

@@ -158,6 +158,13 @@ const calm = () => atCourt(player) && !audience() && c.mode !== 'coronation';
 const onFloor = () => (calm() && hallAt(player)) || null;
 const onStone = () => calm() && !hallAt(player);
 const LEAVE = 'E · RETURN TO BLACKWAKE HOLD';
+const goOut = () => go(door);
+// The southern doorway of a floor, or the end of the bridge, for player/doorways.js.
+function exit() {
+  if (!calm()) return;
+  const room = hallAt(player);
+  return room ? { ...room.exit, r: 26, half: 72, leave: goOut } : { ...bridgeEnd, r: 56, leave: goOut };
+}
 const USES = [
   {
     find: () => d(citadel) < 108 && progress().blackwake,
@@ -171,7 +178,7 @@ const USES = [
             : 'E · REPLAY THE PALACE ASCENT',
     use: () => enter(),
   },
-  { find: () => onFloor() && d(onFloor().exit) < 114, hint: () => LEAVE, use: () => go(door) },
+  { find: () => onFloor() && d(onFloor().exit) < 114, hint: () => LEAVE, use: goOut },
   {
     find() {
       const room = onFloor();
@@ -180,7 +187,7 @@ const USES = [
     hint: () => 'E · ASCEND TO ' + nextLanding(ascentRoom()).toUpperCase(),
     use: climb,
   },
-  { find: () => onStone() && d(bridgeEnd) < 138, hint: () => LEAVE, use: () => go(door) },
+  { find: () => onStone() && d(bridgeEnd) < 138, hint: () => LEAVE, use: goOut },
   {
     find: () => onStone() && hasCrown() && !ascentRoom() && d(mirror) < 83,
     hint: () => 'E · CHALLENGE HEMON’S ECHO · NO REPEAT LOOT',
@@ -517,6 +524,7 @@ export const hemonFight = {
   kill,
   hint,
   start,
+  exit,
   everywhere: true,
   busy: () => audience() || c.mode === 'coronation' || !!ascentRoom(),
   joins: (s) => (ascentRoom() ? hallAt(s.avatar) === ascentRoom() : onDais(s.avatar)),

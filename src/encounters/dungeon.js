@@ -153,6 +153,12 @@ export function placeGateGuards() {
     });
   }
 }
+function goOut() {
+  const wp = waypoints.find((w) => w.id === 'verdant');
+  teleportTo(wp.x, wp.y);
+  toast('RETURNED TO THE HOLLOW');
+  if (!slots.some(inside)) dungeonReset();
+}
 // E at the portal, a shrine or a closed glade. True if there was something to do.
 export const dungeonInteract = () => reporting(dungeonFight, null, useDungeon);
 function useDungeon() {
@@ -180,10 +186,7 @@ function useDungeon() {
     Math.hypot(player.x - dungeonStart.x, player.y - dungeonStart.y) < 100 ||
     (dungeon.mode === 'complete' && Math.hypot(player.x - dungeonRooms[2].x, player.y - dungeonRooms[2].y) < 180)
   ) {
-    const wp = waypoints.find((w) => w.id === 'verdant');
-    teleportTo(wp.x, wp.y);
-    toast('RETURNED TO THE HOLLOW');
-    if (!slots.some(inside)) dungeonReset();
+    goOut();
     return true;
   }
   const index = shrineAt();
@@ -474,5 +477,6 @@ export const dungeonFight = {
   syncSkip: ['hazards'],
   hazards: () => [['D', dungeon.hazards]],
   guestTick: tickDungeonHazards,
+  exit: () => dungeonInside(player.x, player.y) && { ...dungeonStart, leave: goOut },
   marks: () => [[dungeonEntrance.x, dungeonEntrance.y, '#9cf4a9', 4]],
 };

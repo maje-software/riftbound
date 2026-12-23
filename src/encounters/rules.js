@@ -14,12 +14,15 @@ export const sceneRunning = () => fights().some((f) => f.freezes?.());
 export const inFight = (slot = curSlot) => fights().some((f) => f.busy() && (f.joins?.(slot) ?? true));
 // Has it come to blows for this player? (Not while the boss is still being looked for. For the music.)
 export const inBattle = (slot = curSlot) => fights().some((f) => (f.loud ?? f.busy)() && (f.joins?.(slot) ?? true));
-// Is the current player held by a fight: a big one, or something close by that has turned on somebody?
-export const engaged = (rx = 520, ry = 420) =>
-  inFight() ||
+// Has something within this distance turned on somebody?
+const hunted = (rx, ry) =>
   awake().some(
     (e) => e.hp > 0 && !e.friend && e.ai?.state === 'combat' && Math.abs(e.x - player.x) < rx && Math.abs(e.y - player.y) < ry,
   );
+// Is the current player held by a fight: a big one, or something close by that has turned on somebody?
+export const engaged = (rx = 520, ry = 420) => inFight() || hunted(rx, ry);
+// Has it come to blows for the current player with one of those they fight in the same room? (For player/doorways.js.)
+export const pressed = () => inBattle() && hunted(1000, 1000);
 let lastBusyToast = -99;
 export function fightBusyToast() {
   if (state.time - lastBusyToast < 4) return;

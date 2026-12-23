@@ -122,7 +122,8 @@ try {
       (await import('/tests/collect.mjs')).collect(other);
       check(other.bag.length === before + 1 && bag.length === old + 1, id + ' first reward per player');
       guestUse(arena);
-      use(exit);
+      visit(exit);
+      check(!pocketAt(player.x, player.y) && !excursion.id, id + ' entrance leads out without a key');
       notes.push(boss.name + ' dropped ' + bag[old].name);
     }
     return notes;

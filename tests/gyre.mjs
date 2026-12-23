@@ -120,7 +120,6 @@ try {
       !units().length && !sea.gyreMask && !sea.gyreAt && !shapes.some((h) => h.tide === 'rift') && sea.stage === 2,
       'cleanup on victory',
     );
-    visit(stairs);
     visit(rooms[2]);
     for (const e of units()) kill(e);
     check(sea.mode === 'battle' && units()[0]?.index === 2, 'Regent missing');
@@ -138,6 +137,7 @@ try {
     kill(units()[0]);
     check(sea.mode === 'clear' && tideFight.hint().includes('RETURN'), 'exit remained sealed');
     tick(2);
+    check(near(player, stairs), 'thrown out by the breaking seal');
     player.godMode = false;
     player.inv = 0;
     const pulse = () =>

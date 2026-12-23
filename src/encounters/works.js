@@ -24,6 +24,7 @@ function reset() {
   for (let j = enemies.length - 1; j >= 0; j--) if (owns(enemies[j])) enemies.splice(j, 1);
 }
 const { inside, party, each, empty, enter, leave, measure, bar } = dungeonOf('mine', w, reset);
+const goOut = () => leave(hatch.x, hatch.y);
 const atExit = () => dist(lift) < 78 || (w.mode === 'cleared' && dist(floors[1]) < 124);
 function lever() {
   return switches.findIndex((s, i) => dist(s) < 82 && !(w.power & (1 << i)));
@@ -40,7 +41,7 @@ function start() {
     if (dist(hatch) < 105) enter(lift, 'first', 'CINDERCLOCK WORKS · APPROACH THE BRASS DIAL');
     return;
   }
-  if (atExit()) return leave(hatch.x, hatch.y);
+  if (atExit()) return goOut();
   if (sideAction('mine', w, each)) return;
   const i = lever();
   if (w.mode === 'levers' && i >= 0) {
@@ -232,6 +233,7 @@ export const worksFight = {
   kill,
   hint,
   start,
+  exit: () => inside() && { ...lift, leave: goOut },
   syncSkip: ['hazards'],
   hazards: () => [['Ck', w.hazards]],
   guestTick: tick,

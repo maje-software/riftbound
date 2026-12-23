@@ -726,6 +726,7 @@ export const mawFight = {
     else if (chapelAt() >= 0) challenge(chapelAt());
     else if ((atStart() && !mawFight.busy()) || atEnd()) leave();
   },
+  exit: () => pocketAt(player.x, player.y) === 'maw' && !mawFight.busy() && { ...MAW_START, r: 64, leave },
   bar() {
     if (maw.vigil >= 0) {
       const v = enemies.find((e) => e.kind === 'mawKnight' && e.hp > 0),

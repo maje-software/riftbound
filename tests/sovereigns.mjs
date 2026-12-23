@@ -84,8 +84,7 @@ try {
       audience.push(ruler.name);
       close();
       D.render();
-      jump(hall.exit);
-      interact();
+      jump(hall.exit); // the steps to the street take no key
       check(!at(), 'exit');
       jump(palaceDoor(side === 'sun' ? 'moon' : 'sun'));
       interact();

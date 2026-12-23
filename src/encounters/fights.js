@@ -52,6 +52,8 @@ import { worksFight } from './works.js';
 //   suspended()     true: the current player hangs in the air and cannot move (player/movement.js)
 //   everywhere      guests always receive its enemies, however far away they are (true, or a function of the enemy)
 //   hint(), start() text at the E key (empty = not here), and what E does
+//   exit()          its entrance, for the current player inside: { x, y, leave } or nothing while it is shut. Whoever walks into
+//                   it leaves without E (player/doorways.js; r: its size, half: how far a wide one goes on to both sides)
 //   bar()           health bar: { title, status, share, angry, spirit, parts: [{ name, share, color }] } or null (angry, spirit: its colours)
 //   status()        one line for the corner of the screen, or ''; journal(): { title, text } for the journal (Q)
 //   names()         names on the atlas (G): [[x, y, text, colour]]

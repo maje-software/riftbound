@@ -39,6 +39,10 @@ export function shoreHint() {
   if (stash >= 0 && !log().includes('drift' + stash)) return 'E · SEARCH THE ' + secrets[stash].name.toUpperCase();
   return '';
 }
+function disembark() {
+  teleportTo(anchorage.x + 74, anchorage.y + 24);
+  toast('BELLHAVEN QUAY');
+}
 export function shoreAction() {
   if (pilotHint()) return pilotAction();
   if (near(anchorage, 105)) {
@@ -48,11 +52,7 @@ export function shoreAction() {
     toast('THE STRANDED MERCY · CLEAR THE HOLD');
     return;
   }
-  if (wreck(player)) {
-    teleportTo(anchorage.x + 74, anchorage.y + 24);
-    toast('BELLHAVEN QUAY');
-    return;
-  }
+  if (wreck(player)) return disembark();
   const n = bells.findIndex((o) => near(o, 76));
   if (n >= 0) {
     const b = bells[n];
@@ -219,6 +219,7 @@ export const mercyFight = {
   busy: () => ship.crossing !== 'idle',
   loud: () => ship.crossing === 'battle',
   joins: (slot) => wreck(slot.avatar),
+  exit: () => wreck(player) && { ...landing, leave: disembark },
   reset: resetWreck,
   update: updateWreck,
   bar: mercyBar,

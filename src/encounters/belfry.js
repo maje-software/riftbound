@@ -27,11 +27,12 @@ function reset() {
   for (let j = enemies.length - 1; j >= 0; j--) if (unit(enemies[j])) enemies.splice(j, 1);
 }
 const { inside, party, each, empty, enter, leave, measure, bar } = dungeonOf('belfry', belfry, reset);
+const goOut = () => leave(belfryGate.x, belfryGate.y + 42);
 const atExit = () => near(stairs, 92) || (belfry.mode === 'cleared' && near(bells[2], 225));
 function interact() {
   if (!inside()) {
     if (near(belfryGate, 100)) enter(stairs, 'ready', 'EAST TO THE NAVE · RING SIDE CHOIRS TO WEAKEN PEALS');
-  } else if (!sideAction('belfry', belfry, each) && atExit()) leave(belfryGate.x, belfryGate.y + 42);
+  } else if (!sideAction('belfry', belfry, each) && atExit()) goOut();
 }
 function awaken(group) {
   const i = belfry.stage,
@@ -200,6 +201,7 @@ export const belfryFight = {
     return sideHint('belfry', belfry) || (atExit() ? 'E · RETURN TO SALTWIND STRAND' : '');
   },
   start: interact,
+  exit: () => inside() && { ...stairs, leave: goOut },
   bar() {
     const list = inside() && belfry.mode === 'battle' ? alive() : [],
       i = belfry.stage;

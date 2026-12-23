@@ -55,6 +55,7 @@ function travel(h, msg) {
   if (h === port || h === dock) emit({ type: 'passage', westbound: h === dock });
   toast(msg);
 }
+const ascend = () => travel(throne, 'SHADOW WASTES');
 const beacon = () => (zone() === 'tide' ? shrines.findIndex((h) => distance(h) < 108) : -1);
 const ruin = () => ruins.findIndex((h) => distance(h) < 95);
 const reliquary = () =>
@@ -66,7 +67,7 @@ const USES = [
   {
     at: () => zone() === 'rift' && (distance(stairs) < 105 || (s.mode === 'clear' && distance(last) < 160)),
     hint: () => (crownSealed() ? 'STAIRS SEALED · BOSS ACTIVE' : 'E · RETURN TO THE WASTES'),
-    use: () => (crownSealed() ? toast('THE SEA HOLDS THE STAIRS SHUT') : travel(throne, 'SHADOW WASTES')),
+    use: () => (crownSealed() ? toast('THE SEA HOLDS THE STAIRS SHUT') : ascend()),
   },
   { at: () => distance(throne) < 135, hint: 'E · RAID · THE SUNKEN CROWN', use: descend },
   { at: () => ruin() >= 0, hint: 'E · LISTEN TO THE STONE', use: listen },
@@ -543,6 +544,7 @@ export const tideFight = {
     return typeof text === 'function' ? text() : text || '';
   },
   start: () => useHere()?.use(),
+  exit: () => zone() === 'rift' && !crownSealed() && { ...stairs, leave: ascend },
   bar() {
     if (zone() !== 'rift') return null;
     const b = living().find((e) => e.index >= 0);

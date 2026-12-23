@@ -101,7 +101,7 @@ function paving(g) {
     for (const c of [night, '#a98560', '#211f30']) {
       line(g, c, c === night ? 11 : c === '#a98560' ? 7 : 4, 57, 201, 79, 352, 144, 484, 92, 612, 115, last);
     }
-  });
+  }, g);
   for (const y of [start, yAt(head) - 10, last - 3]) {
     const w = width(y === start ? start : y === last - 3 ? foot : head);
     g.fillStyle = night;
@@ -128,7 +128,7 @@ function sigil(g) {
     line(g, gold, 2, 0, 309, 19, 257, 15, 109);
     poly(g, '#171527', 0, 321, 11, 277, 0, 176);
     poly(g, '#a8855b', 0, 303, 5, 270, 0, 232);
-  });
+  }, g);
   const n = gradient(g, -82, 151, '#d2b590', '#7e5b49', '#2b1b2b', '#ba8458');
   for (const [w, h, c] of [
     [90, 91, night],
@@ -151,7 +151,7 @@ function sigil(g) {
     poly(g, n, 0, 57, 37, 16, 53, -27, 30, -4, 27, -26, 12, -3, 0, -47);
     poly(g, '#171625', 0, 41, 28, 12, 38, -3, 23, 6, 20, -4, 10, 8, 0, -24);
     line(g, '#c18d62', 2, 0, 47, 30, 18, 46, -11);
-  });
+  }, g);
   lozenge(g, 0, 2, 16, 32, '#e89d69');
   lozenge(g, 0, 2, 13, 28, '#b5263a');
   poly(g, '#ff754e', 0, -26, 0, 4, -13, 2);
@@ -238,7 +238,7 @@ function pylon(g, i) {
     poly(g, '#1e2035', 40, -90, 58, -127, 46, -159, 65, -133, 52, -93, 2, -60);
     line(g, '#bea582', 2, 45, -161, 55, -130, 33, -91);
     line(g, '#de7147', 2, 58, -103, 53, -89, 21, -68);
-  });
+  }, g);
   // One long flared blade on the outer side, facing away from the player.
   const h = 175 + 20 * i;
   poly(g, night, 29, -33, 59, -95, 93, -h, 91, -98, 66, -39, 60, -12);
@@ -278,7 +278,7 @@ function bake() {
       chain(g, rampWidth(a) + 76, yAt(a) - 56, rampWidth(b) + 81, yAt(b) - 87, 29, 12);
     }
     for (let i = 0; i < pylons.length; i++) pylon(g, i);
-  });
+  }, g);
   return c;
 }
 

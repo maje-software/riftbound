@@ -111,7 +111,9 @@ function paintRows(out, lobes, tx, ty, from, to) {
 }
 const tiles = tileStore(span, 72, paint);
 function seabed() {
-  tiles.draw((tile, x, y) => g.drawImage(tile, 1, 1, size, size, x, y, span, span));
+  // Each reaches half a dot under the next one. Edge to edge the background shone through as a thin line.
+  const more = 0.5;
+  tiles.draw((tile, x, y) => g.drawImage(tile, 1, 1, size + more, size + more, x, y, span + more * pitch, span + more * pitch));
   tiles.ahead();
 }
 let paths;
@@ -120,27 +122,35 @@ let paths;
 const trailCells = new Map();
 const keyAt = (x, y) => (x >> 7) + 1024 * (y >> 7);
 function buildTrails() {
-  return coastTrails().map((path) =>
-    path.map((p) => {
+  return coastTrails().map((path) => {
+    const points = path.map((p) => {
       for (let i = (p.x - 49) >> 7; i <= (p.x + 49) >> 7; i++)
         for (let j = (p.y - 49) >> 7; j <= (p.y + 49) >> 7; j++) {
           const key = i + 1024 * j;
           if (!trailCells.has(key)) trailCells.set(key, []);
           trailCells.get(key).push(p);
         }
-      return { ...p, z: p.y - terrainZ(p.x, p.y) };
-    }),
-  );
+      return { x: p.x, z: p.y - terrainZ(p.x, p.y) };
+    });
+    // (nx, nz) points across the trail, as it is seen on the slope.
+    for (const [i, p] of points.entries()) {
+      const a = points[Math.max(0, i - 1)],
+        b = points[Math.min(points.length - 1, i + 1)],
+        len = Math.hypot(b.x - a.x, b.z - a.z);
+      p.nx = (a.z - b.z) / len;
+      p.nz = (b.x - a.x) / len;
+    }
+    return points;
+  });
 }
 const onTrack = (x, y) => trailCells.get(keyAt(x, y))?.some((p) => Math.abs(p.x - x) < 49 && Math.abs(p.y - y) < 49);
-// The layers of a trail: [width, colour, how far beside its middle].
+// The layers of a trail: [width, colour]. Each is one shape for all trails in view. Where two meet their colours do not add up, so
+// a path opens into the road instead of lying across it.
 const LAYERS = [
-  [86, '#3423371c', 0],
-  [72, '#62453176', 0],
-  [60, '#c9915587', 0],
-  [46, '#d9ab6a72', 0],
-  [5, '#74513442', -13],
-  [5, '#74513442', 13],
+  [86, '#3423371c'],
+  [72, '#62453176'],
+  [60, '#c9915587'],
+  [46, '#d9ab6a72'],
 ];
 // The parts of a trail in view, [first, last], each with a point outside at both ends.
 function stretches(path) {
@@ -158,8 +168,8 @@ function stretches(path) {
 }
 // The grit on sixteen points of a trail as two paths, a dark and a pale one.
 const grit = new Map();
-function gritOf(id, path, part, scale) {
-  const key = id * 1024 + part;
+function gritOf(key, path, part, scale) {
+  const id = key >> 10;
   let paths = grit.get(key);
   if (paths) return paths;
   grit.set(key, (paths = [new Path2D(), new Path2D()]));
@@ -168,8 +178,8 @@ function gritOf(id, path, part, scale) {
     for (let j = 0; j < 8; j++) {
       const side = (hash2(i + j * 777, id) - 0.5) * 86 * scale,
         along = (hash2(id + i, j) - 0.5) * 25,
-        x = p.x + side * p.nx + along * p.ny,
-        y = p.z + side * p.ny - along * p.nx,
+        x = p.x + side * p.nx + along * p.nz,
+        y = p.z + side * p.nz - along * p.nx,
         r = 1 + hash2(j, i) * 4,
         turn = 0.3 * side;
       paths[(j + 1) % 2].moveTo(x + r * Math.cos(turn), y + r * Math.sin(turn));
@@ -178,39 +188,58 @@ function gritOf(id, path, part, scale) {
   }
   return paths;
 }
+// Adds the outline of a stretch of trail to the path: `half` to either side of its middle, round at both ends. All of them turn the
+// same way round, so that shapes that overlap fill as one.
+function ribbon(points, from, to, half) {
+  const { atan2, PI } = Math,
+    a = points[from],
+    b = points[to],
+    start = atan2(a.nz, a.nx),
+    end = atan2(b.nz, b.nx);
+  g.moveTo(a.x + a.nx * half, a.z + a.nz * half);
+  for (let i = from + 1; i <= to; i++) g.lineTo(points[i].x + points[i].nx * half, points[i].z + points[i].nz * half);
+  g.arc(b.x, b.z, half, end, end - PI, true);
+  for (let i = to - 1; i >= from; i--) g.lineTo(points[i].x - points[i].nx * half, points[i].z - points[i].nz * half);
+  g.arc(a.x, a.z, half, start + PI, start, true);
+}
 function trails() {
+  const seen = []; // [number, points, scale, first, last]
+  for (const [id, points] of paths.entries())
+    for (const run of stretches(points)) seen.push([id, points, id < roads.length ? 1 : 0.62, ...run]);
+  if (!seen.length) return;
+  for (const [width, colour] of LAYERS) {
+    g.beginPath();
+    for (const [, points, scale, from, to] of seen) ribbon(points, from, to, (width * scale) / 2);
+    g.fillStyle = colour;
+    g.fill();
+  }
+  // Two wheel ruts.
+  g.beginPath();
+  for (const [, points, scale, from, to] of seen)
+    for (const off of [-13 * scale, 13 * scale])
+      for (let i = from; i <= to; i++) {
+        const { x, z, nx, nz } = points[i];
+        if (i === from) g.moveTo(x + nx * off, z + nz * off);
+        else g.lineTo(x + nx * off, z + nz * off);
+      }
   g.save();
   g.lineCap = g.lineJoin = 'round';
-  for (const [id, path] of paths.entries()) {
-    const runs = stretches(path);
-    if (!runs.length) continue;
-    const scale = id < roads.length ? 1 : 0.62;
-    for (const [w, col, offset] of LAYERS) {
-      g.beginPath();
-      g.strokeStyle = col;
-      g.lineWidth = w * scale;
-      for (const [from, to] of runs)
-        for (let i = from; i <= to; i++) {
-          const p = path[i],
-            x = p.x + p.nx * offset * scale,
-            y = p.z + p.ny * offset * scale;
-          if (i === from) g.moveTo(x, y);
-          else g.lineTo(x, y);
-        }
-      g.stroke();
-    }
-    let done = -1;
-    for (const [from, to] of runs)
-      for (let part = Math.max(done + 1, from >> 4); part <= to >> 4; part++) {
-        const [dark, pale] = gritOf(id, path, part, scale);
-        g.fillStyle = '#43273642';
-        g.fill(dark);
-        g.fillStyle = '#fee39278';
-        g.fill(pale);
-        done = part;
-      }
-  }
+  g.strokeStyle = '#74513442';
+  g.lineWidth = 4;
+  g.stroke();
   g.restore();
+  let done = -1; // two stretches of one trail can share a part
+  for (const [id, points, scale, from, to] of seen)
+    for (let part = from >> 4; part <= to >> 4; part++) {
+      const key = id * 1024 + part;
+      if (key <= done) continue;
+      done = key;
+      const [dark, pale] = gritOf(key, points, part, scale);
+      g.fillStyle = '#43273642';
+      g.fill(dark);
+      g.fillStyle = '#fee39278';
+      g.fill(pale);
+    }
 }
 const groundCover = new Map();
 function undergrowth(k, x, y, i, j) {

@@ -47,10 +47,12 @@ export const patrols = [
   dy,
   id,
 }));
+// The paths to the stations: [station, the village it starts in, whether the road lies between the two]. Across the road the path
+// goes on from where the village's own comes out (world/coast.js).
 export const townPaths = [
   [0, 1],
   [1, 3],
   [2, 2],
-  [3, 4],
-  [4, 5],
+  [3, 4, true],
+  [4, 5, true],
 ];

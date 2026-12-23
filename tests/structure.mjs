@@ -12,6 +12,40 @@ const ALLOWED = ['render/canvas.js', 'core/seed.js net/joinSeed.js', 'core/updat
 // The largest group of modules that import each other in circles. It works as long as none of them reads another one while it
 // loads. Lower this number whenever the group gets smaller.
 const MAX_KNOT = 111;
+// Names the browser has as well. A parameter that was called like one of them and then forgotten is no error anywhere: the wings of
+// Vaelrath reached for `open`, got window.open and were not drawn. Whoever means the browser's writes window.open.
+const TAKEN = new Set(
+  'blur close closed event external find focus frames length name open opener origin parent print screen scroll status stop top'.split(
+    ' ',
+  ),
+);
+const KEYS = { ImportSpecifier: 'imported', ExportSpecifier: 'exported', MemberExpression: 'property' }; // no use of a name
+const inside = (node) => Object.values(node).flatMap((v) => (Array.isArray(v) ? v.filter((c) => c?.type) : v?.type ? [v] : []));
+// Adds the names that a pattern (a parameter, what a declaration gives a value to) introduces.
+function introduce(known, p) {
+  if (p?.type === 'Identifier') known.add(p.name);
+  else if (p) for (const q of p.properties ?? p.elements ?? [p.value ?? p.argument ?? p.left]) introduce(known, q);
+}
+function declare(known, node) {
+  for (const part of inside(node)) {
+    if (/Declarat(or|ion)$|^Import.*Specifier$/.test(part.type)) introduce(known, part.id ?? part.local);
+    if (part.type === 'CatchClause') introduce(known, part.param);
+    if (!/Function/.test(part.type)) declare(known, part);
+  }
+}
+function forgotten(node, known = new Set(), found = new Set()) {
+  if (node.type === 'Program' || /Function/.test(node.type)) {
+    known = new Set(known);
+    for (const p of node.params ?? []) introduce(known, p);
+    declare(known, node);
+  }
+  const key = node.computed ? null : node[KEYS[node.type] ?? 'key'];
+  for (const part of inside(node)) {
+    if (part.type !== 'Identifier') forgotten(part, known, found);
+    else if (part !== key && TAKEN.has(part.name) && !known.has(part.name)) found.add(part.name);
+  }
+  return found;
+}
 const files = fs
   .readdirSync('src', { recursive: true })
   .map((f) => f.replace(/\\/g, '/'))
@@ -24,8 +58,9 @@ for (const f of files) {
   const text = fs.readFileSync('src/' + f, 'utf8'),
     lines = text.split('\n').length;
   if (process.argv.includes('--list')) console.log(f, text.split('\n', 1)[0].slice(2).trim());
-  const { module: mod, errors } = parseSync(f, text);
+  const { module: mod, program, errors } = parseSync(f, text);
   for (const error of errors) problems.push(f + ' ' + error.message);
+  for (const name of forgotten(program)) problems.push(`${f}: "${name}" is declared nowhere, so it is the browser's`);
   const requests = [
     ...mod.staticImports.map((i) => i.moduleRequest.value),
     ...mod.staticExports.flatMap((e) => e.entries.map((i) => i.moduleRequest?.value)),

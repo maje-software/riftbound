@@ -220,13 +220,13 @@ function pinion(s, p, t, open, beat, bend, root, lit, sky) {
   g.translate(...root);
   g.scale(s, 1);
   bent(0.31 + 0.69 * open, 0.4 + 0.6 * open, -0.235 * beat + (sky?.bank || 0) * s * 0.3, () =>
-    wing(p, t, beat, bend, lit, sky?.flex || 0),
+    wing(p, t, open, beat, bend, lit, sky?.flex || 0),
   );
   g.restore();
 }
-// lag: how far the tips trail behind the beat.
-function wing({ flame, fire, low, mix }, t, beat, bend, lit, lag) {
-  const wrist = [97 + 14 * open - 21 * beat, -73 - 46 * beat + 10 * bend],
+// spread: how far it is opened, 0 to 1. lag: how far the tips trail behind the beat.
+function wing({ flame, fire, low, mix }, t, spread, beat, bend, lit, lag) {
+  const wrist = [97 + 14 * spread - 21 * beat, -73 - 46 * beat + 10 * bend],
     elbow = [51 - 7 * beat, -13 - 25 * beat + 9 * bend];
   const ends = [
     [249, -99],

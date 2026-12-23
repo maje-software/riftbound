@@ -87,34 +87,40 @@ export const townGround = (x, y) =>
   Math.hypot(x - dock.x, y - dock.y) < 180 ||
   Math.hypot(x - anchorage.x, y - anchorage.y) < 160;
 
-// One path for the painter and for contact sounds, before projecting each point onto the slopes.
-const routes = roads.concat(
-  villages.map((h, i) => [h, land[i]]),
-  townPaths.map(([i, k]) => [villages[k], stations[i]]),
-);
+// One path for the painter and for contact sounds, before projecting each point onto the slopes: the roads, then a path from each
+// village to the road past its land's middle, then those to the stations. A path that meets a road ends on it, wherever it winds.
 let paths;
 export function coastTrails() {
-  return (paths ??= routes.map(([a, b], n) => {
-    const dx = b.x - a.x,
-      dy = b.y - a.y,
-      len = Math.hypot(dx, dy),
-      steps = Math.ceil(len / 24);
-    return Array.from({ length: steps + 1 }, (_, i) => {
-      const t = i / steps;
-      const wiggle = Math.sin(Math.PI * t) * Math.sin(6 * t + n) * Math.min(52, len * 0.075);
-      let x = a.x + dx * t - (dy / len) * wiggle,
-        y = a.y + dy * t + (dx / len) * wiggle;
-      // Turn into each cut before climbing. The stone treads on both approaches follow this centreline.
-      const pass = a.pass ? a : b.pass ? b : null;
-      if (pass) {
-        const u = a.pass ? t : 1 - t,
-          slope = Math.sign((a.pass ? b : a).y - pass.y);
-        const bend = smooth(0, 0.58, u),
-          run = len * 0.73 * u;
-        x += (pass.x + Math.sin((slope * run) / 80 + pass.seed) * 12 - x) * (1 - bend);
-        y += (pass.y + slope * run - y) * (1 - bend);
-      }
-      return { x, y, nx: -dy / len, ny: dx / len };
-    });
-  }));
+  if (paths) return paths;
+  paths = roads.map(trail);
+  const onRoad = paths.flat(),
+    away = (p, h) => Math.hypot(p.x - h.x, p.y - h.y),
+    exits = land.map((h) => onRoad.reduce((a, b) => (away(b, h) < away(a, h) ? b : a)));
+  for (const [i, v] of villages.entries()) paths.push(trail([v, exits[i]], paths.length));
+  for (const [i, k, across] of townPaths) paths.push(trail([across ? exits[k] : villages[k], stations[i]], paths.length));
+  return paths;
+}
+// n: the number of the trail, which sets how it winds.
+function trail([a, b], n) {
+  const dx = b.x - a.x,
+    dy = b.y - a.y,
+    len = Math.hypot(dx, dy),
+    steps = Math.ceil(len / 24);
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps;
+    const wiggle = Math.sin(Math.PI * t) * Math.sin(6 * t + n) * Math.min(52, len * 0.075);
+    let x = a.x + dx * t - (dy / len) * wiggle,
+      y = a.y + dy * t + (dx / len) * wiggle;
+    // Turn into each cut before climbing. The stone treads on both approaches follow this centreline.
+    const pass = a.pass ? a : b.pass ? b : null;
+    if (pass) {
+      const u = a.pass ? t : 1 - t,
+        slope = Math.sign((a.pass ? b : a).y - pass.y);
+      const bend = smooth(0, 0.58, u),
+        run = len * 0.73 * u;
+      x += (pass.x + Math.sin((slope * run) / 80 + pass.seed) * 12 - x) * (1 - bend);
+      y += (pass.y + slope * run - y) * (1 - bend);
+    }
+    return { x, y };
+  });
 }

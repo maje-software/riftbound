@@ -12,7 +12,8 @@ try {
   await startCampaign(p);
   await p.evaluate(async () => {
     const D = window.__riftboundDebug;
-    const { breach: b, breachFight: f } = await import('/src/encounters/breach.js');
+    const { breach: b, breachFight: f, readSeal, writeSeal } = await import('/src/encounters/breach.js');
+    const { campaignData } = await import('/src/save/campaign.js');
     const { titan: t } = await import('/src/encounters/titan.js');
     const { state, player } = await import('/src/core/state.js');
     const { enemies } = await import('/src/world/map.js');
@@ -49,12 +50,22 @@ try {
     };
     step(2);
     check(card.hidden, 'card before warning');
+    // The Broken Seal rests for 45 minutes of play, also at the start of a new world. Its turn stays empty.
     state.time = 50;
+    step();
+    check(b.mode === 'idle' && b.serial === 1 && b.next > state.time + 120, 'the Broken Seal opened a new world');
+    for (const junk of [undefined, null, -1, '0', 1e9]) {
+      readSeal(junk);
+      check(writeSeal() === 45 * 60, 'no full rest after ' + junk);
+    }
+    readSeal(0);
+    Object.assign(b, { serial: 0, next: state.time });
     for (let i = 0; i < 12 && b.mode === 'idle'; i++) {
       step();
       state.time += 3;
     }
     check(b.mode === 'warning' && b.nodes.length === 3 && b.type === 'rift', 'first event');
+    check(campaignData().seal === 45 * 60, 'the save does not know about the Broken Seal');
     step(2);
     D.render();
     updateSignal();
@@ -95,6 +106,7 @@ try {
         updateSignal,
         dealSpellDamage,
         defeatEnemy,
+        readSeal,
       },
     });
   });
@@ -119,6 +131,7 @@ try {
       updateSignal,
       dealSpellDamage,
       defeatEnemy,
+      readSeal,
     } = scenario;
     const kill = () => {
       for (const e of wave()) {
@@ -172,6 +185,12 @@ try {
     check(b.mode === 'won' && !pin.at && fieldLoot().some((d) => d.item?.name === "Stormbreaker's Coil"), 'titan result');
     f.update(10);
     D.teleport(start.x, start.y);
+    const turn = b.serial;
+    b.next = state.time;
+    step();
+    check(b.mode === 'idle' && b.serial === turn + 1, 'the Broken Seal came again within its rest');
+    b.serial = turn;
+    readSeal(0);
     next('rift');
     for (let i = 0; i < 120 && b.mode === 'active'; i++) {
       f.update(0.5);

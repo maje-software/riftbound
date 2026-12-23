@@ -31,6 +31,8 @@ export const crises = {
   storm: { name: 'The Stormbreaker', colour: '#7eeaff', icon: 'ϟ', seconds: 300 },
 };
 export const WARNING = 18; // seconds between the first sign and the outbreak
+const OUTCOME = 9, // seconds for which the end of an event is shown
+  PAUSE = 42; // and from there to the next one
 export const breach = {
   mode: 'idle',
   type: 'rift',
@@ -61,6 +63,15 @@ let nextCast = 0,
   rng,
   retry = 0,
   followUp = 0;
+// The Broken Seal comes at most once in 45 minutes of play. A new campaign waits as long for its first one: otherwise it
+// would open every new world. For the campaign: the seconds that are left (save/campaign.js).
+const SEAL_REST = 45 * 60;
+let sealRest = SEAL_REST;
+export const writeSeal = () => Math.ceil(sealRest);
+// An older save doesn't say when the last one was: a full rest.
+export function readSeal(left) {
+  sealRest = Number.isFinite(left) && left >= 0 ? Math.min(left, SEAL_REST) : SEAL_REST;
+}
 const here = (r) => alivePlayers().filter((s) => onFront(s.avatar) && distance(s.avatar, b) < r);
 const clear = (x, y, r) =>
   x > r && x < OVERWORLD_WIDTH - r && y > r && y < world.h - r && !collides(x, y, r) && !nearChasm(x, y, r);
@@ -122,6 +133,12 @@ function prepare() {
   b.next = state.time + 3;
   if (!eligible.length || titan.mode === 'hunt' || titan.mode === 'roam') return;
   const type = cycle[b.serial % cycle.length];
+  if (type === 'rift' && sealRest) {
+    // Not yet. Its turn stays empty, so that the other two come as often as before.
+    b.serial++;
+    b.next = state.time + WARNING + crises.rift.seconds + OUTCOME + PAUSE;
+    return;
+  }
   rng = createRng(deriveSeed(worldSeed, 'breach:' + b.serial + ':' + retry++));
   const anchor = eligible[Math.floor(eligible.length * rng())].avatar;
   const site = findSite(anchor, type);
@@ -130,6 +147,7 @@ function prepare() {
   retry = 0;
   Object.assign(b, site, { type, level: anchor.level || 1, serial: b.serial + 1, wave: 0 });
   phase('warning', WARNING);
+  if (type === 'rift') sealRest = SEAL_REST;
   fightSfx(type === 'storm' ? 'storm' : type === 'fire' ? 'kilnBreak' : 'nullCharge');
 }
 
@@ -188,7 +206,7 @@ function dismiss() {
 function finish(won) {
   if (!open()) return;
   dismiss();
-  phase(won ? 'won' : 'lost', 9);
+  phase(won ? 'won' : 'lost', OUTCOME);
   if (b.type === 'storm') {
     if (!won) endTitan();
   } else if (won) {
@@ -346,6 +364,7 @@ function field(dt) {
 }
 
 function update(dt) {
+  sealRest = Math.max(0, sealRest - dt);
   if (b.mode === 'idle') {
     if (state.time >= b.next) prepare();
     return;
@@ -362,7 +381,7 @@ function update(dt) {
     if (b.type === 'storm' && titan.mode === 'slain') endTitan();
     b.nodes = [];
     phase('idle', 0);
-    b.next = state.time + 42;
+    b.next = state.time + PAUSE;
   }
 }
 export const breachFight = {

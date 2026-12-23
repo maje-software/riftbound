@@ -8,6 +8,7 @@ import { worldSeed } from '../core/seed.js';
 import { JOIN_ROOM, NET, NET_PARAMS, manualMode, terrainLab } from '../core/session.js';
 import { player, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
+import { readSeal, writeSeal } from '../encounters/breach.js';
 import { voidEncounter } from '../encounters/null.js';
 import { ritual } from '../encounters/ritual.js';
 import { setupSlot, protectSlot, readSlot, resumeSlot, saveProblem, writeSlot } from './archive.js';
@@ -45,6 +46,7 @@ export function campaignData() {
     savedAt: Date.now(),
     sun: writeDay(),
     snow: writeSnowstorm(),
+    seal: writeSeal(),
     supplies: saveRoutes(),
     atlas: atlasData(),
     scenery: sceneryData(state.time),
@@ -118,6 +120,7 @@ export function restoreSavedCampaign(now = false) {
     // Trees have new locations and ids. Never transfer an old fire to an unrelated grove.
     readDay(d.sun);
     readSnowstorm(d.snow);
+    readSeal(d.seal);
     restoreRoutes(d.supplies);
     if (d.geography === 2) restoreScenery(d.scenery, state.time);
     renderBag();

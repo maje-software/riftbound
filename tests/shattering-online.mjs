@@ -8,7 +8,7 @@ try {
   );
   for (const p of [host, guest])
     await p.evaluate(async () => {
-      const { breach: b, breachFight: f } = await import('/src/encounters/breach.js');
+      const { breach: b, breachFight: f, readSeal } = await import('/src/encounters/breach.js');
       const { titan: t } = await import('/src/encounters/titan.js');
       const { slots, state } = await import('/src/core/state.js');
       const { pin } = await import('/src/render/minimap.js');
@@ -18,6 +18,7 @@ try {
       const { enemies } = await import('/src/world/map.js');
       const { dealSpellDamage, defeatEnemy } = await import('/src/player/combat.js');
       const summon = () => {
+        readSeal(0); // the Broken Seal would rest for 45 minutes
         for (let i = 0; i < 40 && b.mode === 'idle'; i++) {
           b.next = state.time;
           f.update(0.01);

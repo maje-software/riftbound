@@ -119,7 +119,7 @@ const PAGES = {
       ) +
       article(
         'The Broken Seal',
-        'Intercept the spirits streaming from the tear. Each one that reaches a seal takes a quarter of its strength. Keep one of the three seals alive through four waves to earn the Last Keeper’s Signet.',
+        'The seal breaks at most once every 45 minutes. Intercept the spirits streaming from the tear. Each one that reaches a seal takes a quarter of its strength. Keep one of the three seals alive through four waves to earn the Last Keeper’s Signet.',
       ) +
       article(
         'Cinderwake',

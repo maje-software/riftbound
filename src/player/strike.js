@@ -33,7 +33,7 @@ export function foesNear(x, y, r, withCows = true, source = player, mode = 'area
 }
 // Damage any target as the current player (crits, numbers, aggro, mastery XP and kills included).
 export function strike(t, amount, skill, source = skill) {
-  if (cows.includes(t)) damageCow(t, amount, skill);
+  if (cows.includes(t)) damageCow(t, amount);
   else {
     dealSpellDamage(t, amount, skill, source);
     if (t.hp <= 0) defeatEnemy(t);
@@ -52,8 +52,12 @@ export function push(t, fromX, fromY, distance) {
   const d = Math.hypot(t.x - fromX, t.y - fromY) || 1;
   moveEntity(t, ((t.x - fromX) / d) * distance, ((t.y - fromY) / d) * distance);
 }
+// One poison at a time: a stronger one stays, whoever it is from (like the bleed of a critical hit in player/combat.js). A new
+// one keeps the beat of the old, or poisoning faster than once a second would never let it bite.
 export function poison(t, damagePerSecond, seconds) {
-  if (t.hp > 0) t.poison = { pid: curSlot.id, dps: damagePerSecond, left: seconds, tick: 1 };
+  const old = t.poison;
+  if (t.hp <= 0 || old?.dps > damagePerSecond) return;
+  t.poison = { pid: curSlot.id, dps: damagePerSecond, left: seconds, tick: old ? old.tick : 1 };
 }
 // Once per tick on the host: stuns run out, poison bites once a second (as the player who applied it).
 // A kill can end a fight that then removes its creatures, so the list is copied first (into one reused array).

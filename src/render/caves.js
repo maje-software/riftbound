@@ -11,7 +11,9 @@ import { drawArchiveDoor } from '../encounters/archive.draw.js';
 import { drawCombat, drawParty, drawTradersAndChests } from './actors.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { cameraImpact, shake } from './effects.js';
+import { light, orb } from './gradients.js';
 import { terrainCanvas } from './ground.js';
+import { ribbon } from './ribbon.js';
 import { LAKE, chasms, hallAt, hallEdge, halls, tunnels, veins } from '../world/caves.js';
 import { chests } from '../world/chests.js';
 import { exploring } from '../world/exploring.js';
@@ -55,52 +57,32 @@ function pattern(base, light, dark, seed) {
   }
   return ctx.createPattern(c, 'repeat');
 }
-const tunnelInView = (t) =>
-  t.box[2] > cam.x - 60 && t.box[0] < cam.x + W + 60 && t.box[3] > cam.y - 60 && t.box[1] < cam.y + H + 60;
-// Adds to the current path the outline of `line` drawn `half` wide to each side with round ends and corners: every piece of
-// it as a box with a disc at both ends, all running the same way round, so that filled they are one shape. A tunnel is
-// filled, not stroked: a stroke with a pattern (the floor) is one of the things Firefox cannot hand to the graphics card,
-// and it then paints the whole cave with the processor.
-function ribbon(line, half, dy) {
-  let px, py;
-  for (const [x, y0] of line) {
-    const y = y0 + dy;
-    ctx.moveTo(x + half, y);
-    ctx.arc(x, y, half, 0, tau);
-    const d = px === undefined ? 0 : Math.hypot(x - px, y - py);
-    if (d) {
-      const nx = ((y - py) / d) * half,
-        ny = ((px - x) / d) * half;
-      ctx.moveTo(px + nx, py + ny);
-      ctx.lineTo(x + nx, y + ny);
-      ctx.lineTo(x - nx, y - ny);
-      ctx.lineTo(px - nx, py - ny);
-      ctx.closePath();
+const tunnelInView = (t, pad = 60) =>
+  t.box[2] > cam.x - pad && t.box[0] < cam.x + W + pad && t.box[3] > cam.y - pad && t.box[1] < cam.y + H + pad;
+// The outline of a tunnel or a hall, `more` wider than it is. None of them ever changes, so each is made once.
+const outlines = new WeakMap(); // tunnel or hall -> { more: Path2D }
+function outlineOf(o, more) {
+  let all = outlines.get(o);
+  if (!all) outlines.set(o, (all = {}));
+  if (all[more]) return all[more];
+  const p = (all[more] = new Path2D());
+  if (o.line) ribbon(p, o.line, o.half + more);
+  else
+    for (let i = 0; i <= 64; i++) {
+      const a = (i * 6.283) / 64,
+        e = hallEdge(o, a) + more;
+      p.lineTo(o.x + Math.cos(a) * e, o.y + Math.sin(a) * e);
     }
-    px = x;
-    py = y;
-  }
+  return p;
 }
 // All open ground as one shape, grown by `more` and moved down by `dy`.
 function openGround(color, more, dy = 0) {
-  ctx.strokeStyle = ctx.fillStyle = color;
-  ctx.lineCap = ctx.lineJoin = 'round';
-  for (const t of tunnels)
-    if (tunnelInView(t)) {
-      ctx.beginPath();
-      ribbon(t.line, t.half + more, dy);
-      ctx.fill();
-    }
-  for (const h of halls) {
-    if (!inView(h.x, h.y, h.r + 80)) continue;
-    ctx.beginPath();
-    for (let i = 0; i <= 64; i++) {
-      const a = (i * 6.283) / 64,
-        e = hallEdge(h, a) + more;
-      ctx.lineTo(h.x + Math.cos(a) * e, h.y + Math.sin(a) * e + dy);
-    }
-    ctx.fill();
-  }
+  ctx.save();
+  ctx.translate(0, dy);
+  ctx.fillStyle = color;
+  for (const t of tunnels) if (tunnelInView(t)) ctx.fill(outlineOf(t, more));
+  for (const h of halls) if (inView(h.x, h.y, h.r + 80)) ctx.fill(outlineOf(h, more));
+  ctx.restore();
 }
 export function drawMushroom(x, y, size, hue, i) {
   const glow = 0.6 + 0.4 * Math.sin(state.time * 1.6 + i);
@@ -140,6 +122,17 @@ function drawCrystals(x, y, size, hue, dull = false) {
 
 // ---- Darkness --------------------------------------------------------------------------------------------
 let lights = []; // [x, y, radius], collected while drawing, then cut out of the darkness
+// A light reaches further than the thing that gives it, so it is looked at with a radius of its own, or holes in the dark
+// would open and close at the edge of the view. drawDarkness() looks again, at the height the light really has.
+const RISE = 100;
+function shed(x, y, r) {
+  if (inView(x, y, r + RISE)) lights.push([x, y, r]);
+}
+const HOLE = [
+  [0.15, 'rgba(0,0,0,1)'],
+  [0.6175, 'rgba(0,0,0,.6)'],
+  [1, 'rgba(0,0,0,0)'],
+];
 let dark = null;
 function drawDarkness() {
   const q = 0.25,
@@ -156,16 +149,9 @@ function drawDarkness() {
   g.fillStyle = 'rgba(7,6,21,.84)';
   g.fillRect(0, 0, w, h);
   g.globalCompositeOperation = 'destination-out';
-  for (const [lx, ly, lr] of lights) {
-    const x = (lx - cam.x) * q,
-      y = (ly - terrainZ(lx,ly) - cam.y) * q,
-      r = lr * q,
-      hole = g.createRadialGradient(x, y, r * 0.15, x, y, r);
-    hole.addColorStop(0, 'rgba(0,0,0,1)');
-    hole.addColorStop(0.55, 'rgba(0,0,0,.6)');
-    hole.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = hole;
-    g.fillRect(x - r, y - r, r * 2, r * 2);
+  for (const [x, ground, r] of lights) {
+    const y = ground - terrainZ(x, ground);
+    if (inView(x, y, r)) orb(g, (x - cam.x) * q, (y - cam.y) * q, r * q, HOLE);
   }
   ctx.drawImage(dark, 0, 0, W, H);
 }
@@ -180,35 +166,40 @@ export function drawDeepScene() {
   ctx.translate(-cam.x, -cam.y);
   ctx.fillStyle = rock;
   ctx.fillRect(cam.x - 30, cam.y - 30, W + 60, H + 60);
+  ctx.lineCap = ctx.lineJoin = 'round';
   openGround('#0b0a13', 30, -14);
   openGround('#2c2837', 16, -20); // the wall behind, seen from above
   openGround(floor, 0);
   blackwakeFloor(lights);
   drawBanks(2);
-  for (const h of halls) if (inView(h.x, h.y, h.r + 60)) drawHall(h);
+  for (const h of halls) {
+    if (inView(h.x, h.y, Math.max(h.r + 150, h.r * 1.48) + RISE)) lightHall(h);
+    if (inView(h.x, h.y, h.r + 60)) drawHall(h);
+  }
   for (const c of chasms) if (inView(c.x, c.y, c.r + 60)) drawChasm(c);
   drawTunnelPlants();
-  for (const v of veins)
-    if (inView(v.x, v.y)) {
-      const empty = exploring.mined[v.id] > 0;
-      drawCrystals(v.x, v.y, 0.92, 190, empty);
-      if (!empty) {
-        glow(v.x, v.y - 18, 62, '#3ee8ff', 0.53);
-        const pulse = (state.time * 0.54 + v.x * 0.12) % 1;
-        oval(v.x + 7 * Math.cos(pulse * 6), v.y - 31 - pulse * 29, 1.8, 2.7, '#9bfff9');
-      }
-      if (!empty) lights.push([v.x, v.y - 12, 120]);
+  for (const v of veins) {
+    const empty = exploring.mined[v.id] > 0;
+    if (!empty) shed(v.x, v.y - 12, 120);
+    if (!inView(v.x, v.y)) continue;
+    drawCrystals(v.x, v.y, 0.92, 190, empty);
+    if (!empty) {
+      glow(v.x, v.y - 18, 62, '#3ee8ff', 0.53);
+      const pulse = (state.time * 0.54 + v.x * 0.12) % 1;
+      oval(v.x + 7 * Math.cos(pulse * 6), v.y - 31 - pulse * 29, 1.8, 2.7, '#9bfff9');
     }
+  }
   projectLandscape();
   blackwakeSkyline(lights);
   drawArchiveDoor();
   drawTradersAndChests(inView);
-  for (const c of chests) if (inView(c.x, c.y)) lights.push([c.x, c.y, 130]);
+  for (const c of chests) shed(c.x, c.y, 130);
   drawCombat(inView);
   drawParty();
   ctx.restore();
   for (const s of slots) lights.push([s.avatar.x, s.avatar.y - 10, s === localSlot ? 430 : 300]);
-  for (const p of [...projectiles, ...enemyShots]) if (inView(p.x, p.y)) lights.push([p.x, p.y, 110]);
+  for (const p of projectiles) shed(p.x, p.y, 110);
+  for (const p of enemyShots) shed(p.x, p.y, 110);
   drawDarkness();
   // Dust in the light.
   ctx.fillStyle = '#bfe8ff';
@@ -218,35 +209,58 @@ export function drawDeepScene() {
   }
   ctx.globalAlpha = 1;
 }
+// The mushrooms along the walls of a tunnel, where no hall and no chasm is: [x, y, i]
+const growth = new WeakMap();
+function plantsOf(t) {
+  let list = growth.get(t);
+  if (list) return list;
+  growth.set(t, (list = []));
+  for (let i = 2; i < t.line.length - 1; i += 2) {
+    const [x, y] = t.line[i],
+      [px, py] = t.line[i - 1],
+      a = Math.atan2(y - py, x - px) + (i % 4 ? 1.57 : -1.57),
+      mx = x + Math.cos(a) * (t.half - 14),
+      my = y + Math.sin(a) * (t.half - 14);
+    if (!hallAt(mx, my) && !chasms.some((c) => Math.hypot(c.x - mx, c.y - my) < c.r + 20)) list.push([mx, my, i]);
+  }
+  return list;
+}
 function drawTunnelPlants() {
   for (const [n, t] of tunnels.entries()) {
-    if (!tunnelInView(t)) continue;
-    for (let i = 2; i < t.line.length - 1; i += 2) {
-      const [x, y] = t.line[i],
-        [px, py] = t.line[i - 1],
-        a = Math.atan2(y - py, x - px) + (i % 4 ? 1.57 : -1.57),
-        mx = x + Math.cos(a) * (t.half - 14),
-        my = y + Math.sin(a) * (t.half - 14);
-      if (!inView(mx, my) || hallAt(mx, my) || chasms.some((c) => Math.hypot(c.x - mx, c.y - my) < c.r + 20)) continue;
-      drawMushroom(mx, my, 0.8 + hash2(i, n) * 0.7, 160 + ((n * 47) % 150), i);
-      if (i % 4 === 0) lights.push([mx, my - 10, 150]);
+    if (!tunnelInView(t, 150 + RISE)) continue;
+    for (const [x, y, i] of plantsOf(t)) {
+      if (inView(x, y)) drawMushroom(x, y, 0.8 + hash2(i, n) * 0.7, 160 + ((n * 47) % 150), i);
+      if (i % 4 === 0) shed(x, y - 10, 150);
     }
   }
 }
+// The nine places at the wall of a hall where mushrooms and crystals grow.
+const rims = new WeakMap();
+function rimOf(h) {
+  let rim = rims.get(h);
+  if (!rim) {
+    rim = Array.from({ length: 9 }, (_, i) => {
+      const a = i * 2.4 + h.seed,
+        r = hallEdge(h, a) - 20;
+      return [h.x + Math.cos(a) * r, h.y + Math.sin(a) * r];
+    });
+    rims.set(h, rim);
+  }
+  return rim;
+}
+function lightHall(h) {
+  for (const [x, y] of rimOf(h)) lights.push([x, y - 12, 170]);
+  if (h.style) lights.push([h.x, h.y, h.r * 1.48], [h.x, h.y - h.r * 0.51, 385]);
+  lights.push([h.x, h.y, h.kind === 'entrance' ? 340 : h.kind === 'lake' ? h.r * LAKE * 1.5 : h.r * 0.9]);
+}
 function drawHall(h) {
-  for (let i = 0; i < 9; i++) {
-    const a = i * 2.4 + h.seed,
-      r = hallEdge(h, a) - 20,
-      x = h.x + Math.cos(a) * r,
-      y = h.y + Math.sin(a) * r;
+  rimOf(h).forEach(([x, y], i) => {
     if (i % 3) drawMushroom(x, y, 1 + hash2(i, 4), h.kind === 'vault' ? 44 : 170 + (h.seed % 110), i);
     else drawCrystals(x, y, 1.1, h.kind === 'vault' ? 44 : 260);
-    lights.push([x, y - 12, 170]);
-  }
-  bellHall(h, lights);
+  });
+  bellHall(h);
   if (h.kind === 'entrance') drawDaylight(h);
   else if (h.kind === 'lake') drawLake(h);
-  else lights.push([h.x, h.y, h.r * 0.9]);
   ctx.textAlign = 'center';
   ctx.font = 'bold 16px Georgia';
   ctx.fillStyle = '#ffe6be';
@@ -257,11 +271,7 @@ function drawHall(h) {
 }
 // Daylight falls through the mouth above.
 function drawDaylight(h) {
-  const g = ctx.createRadialGradient(h.x, h.y, 10, h.x, h.y, 135);
-  g.addColorStop(0, '#fff2c4aa');
-  g.addColorStop(1, '#fff2c400');
-  ctx.fillStyle = g;
-  ctx.fillRect(h.x - 135, h.y - 135, 270, 270);
+  light(ctx, h.x, h.y, 135, '#fff2c4aa', 1, 10 / 135);
   ctx.fillStyle = '#fff6d422';
   ctx.beginPath();
   ctx.moveTo(h.x - 30, h.y - 420);
@@ -269,7 +279,6 @@ function drawDaylight(h) {
   ctx.lineTo(h.x + 96, h.y + 10);
   ctx.lineTo(h.x - 96, h.y + 10);
   ctx.fill();
-  lights.push([h.x, h.y, 340]);
 }
 function drawLake(h) {
   const rx = h.r * LAKE,
@@ -293,7 +302,6 @@ function drawLake(h) {
     oval(h.x + Math.cos(a) * rx * 0.6, h.y + Math.sin(a) * ry * 0.6, 11, 4, '#b7fff0cc', a + 1.57);
   }
   deepLake(h);
-  lights.push([h.x, h.y, rx * 1.5]);
 }
 function drawChasm(c) {
   // The haul shafts have amber masonry, the older vault throats expose violet stone.

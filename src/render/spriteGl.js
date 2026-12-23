@@ -1,5 +1,5 @@
 // EXPERIMENT (debug.glsprites): pictures drawn as batched quads on the graphics card (WebGL) instead of one drawImage each.
-// `recorder` stands in for the 2D context while a painter runs (paintOn() in render/canvas.js): it follows the same
+// `recorder` stands in for the 2D context while a painter runs (onSurface() in render/canvas.js): it follows the same
 // transforms and records every drawImage as a quad; small pictures share sheets, so that many quads are one draw.
 // flushSprites() draws them and copies the result onto the screen. What a painter does besides (paths, strokes,
 // gradients: a firefly over a bush) is kept as a list of 2D commands and carried out by replayLater(), over the pictures.
@@ -27,8 +27,6 @@ const batches = []; // { texture, lighter, first, count }
 const textures = new WeakMap(); // picture -> { texture, u, v, us, vs, w, h } (us, vs: its share of the texture)
 const sheets = []; // { texture, x, y, row }: where the next picture goes
 const later = []; // 2D commands to carry out after the pictures: [name, args] or [name, value, true]
-// What the last frame did, for measuring: quads drawn, draw calls, copies onto the screen, painters with 2D work.
-export const spriteStats = { quads: 0, calls: 0, flushes: 0, mixed: 0, live: 0 };
 let box = [0, 0, 0, 0]; // the screen rectangle the recorded quads cover
 
 function start() {
@@ -96,7 +94,6 @@ function textureOf(picture) {
     copy.h = picture.height;
     gl.bindTexture(gl.TEXTURE_2D, copy.texture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
-    spriteStats.live++;
     return copy;
   }
   const w = picture.naturalWidth || picture.width,
@@ -177,14 +174,18 @@ class Recorder {
     if (this.deferring) return;
     this.deferring = true;
     this.depth = 0;
-    spriteStats.mixed++;
-    later.push(['save', []], ['setTransform', this.m.slice()]);
+    later.push(['save', []]);
+    this.restate(this.props);
+  }
+  // Puts the 2D work into the recorder's state. props: which of the other properties to set.
+  restate(props) {
     later.push(
+      ['setTransform', this.m.slice()],
       ['globalAlpha', this.alpha, true],
       ['fillStyle', this.paint, true],
       ['globalCompositeOperation', this.blend, true],
     );
-    for (const k in this.props) later.push([k, this.props[k], true]);
+    for (const k in props) later.push([k, k in this.props ? this.props[k] : real[k], true]);
   }
   // Called when a painter is done.
   settle() {
@@ -201,13 +202,16 @@ class Recorder {
   restore() {
     const s = this.stack;
     if (s.length < 10) return;
+    const dropped = this.props;
     this.props = s.pop();
     this.blend = s.pop();
     this.paint = s.pop();
     this.alpha = s.pop();
     const m = this.m;
     for (let i = 5; i >= 0; i--) m[i] = s.pop();
-    if (this.deferring && this.depth > 0) (this.depth--, later.push(['restore', []]));
+    if (!this.deferring) return;
+    if (this.depth > 0) (this.depth--, later.push(['restore', []]));
+    else this.restate(dropped); // back to a save() from before the 2D work began, which knows nothing of it
   }
   transform(a, b, c, d, e, f) {
     const m = this.m,
@@ -355,7 +359,6 @@ export function beginSprites(g) {
   count = batches.length = later.length = 0;
   for (const entry of lives) entry.used = 0;
   box = [Infinity, Infinity, -Infinity, -Infinity];
-  spriteStats.quads = spriteStats.calls = spriteStats.flushes = spriteStats.mixed = spriteStats.live = 0;
   return true;
 }
 // Draws what was recorded and copies it onto `g`, over what is there. The recording starts empty again, in the same place.
@@ -388,9 +391,6 @@ export function flushSprites(g) {
     g.globalCompositeOperation = 'source-over';
     g.drawImage(surface, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
     g.restore();
-    spriteStats.flushes++;
-    spriteStats.calls += batches.length;
-    spriteStats.quads += count;
   }
   count = batches.length = 0;
   box = [Infinity, Infinity, -Infinity, -Infinity];

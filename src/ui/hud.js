@@ -4,6 +4,7 @@ import { lootHint } from '../items/field.js';
 import { wayhouses } from '../world/wayhouses.js';
 import { aerie, denAt } from '../world/aerie.js';
 import { prettyKey } from './bindings.js';
+import { safe } from './html.js';
 import { incomingShape } from '../combat/shapes.js';
 import { playSfx as alertSound } from '../audio/audio.js';
 import { renderRecap } from './recap.js';
@@ -12,6 +13,7 @@ import { terraces } from '../world/terraces.js';
 import { updateStatusEffects } from './effects.js';
 import { spaceDistance } from '../combat/altitude.js';
 import { depth } from '../world/umbrage.js';
+import { secrets } from '../world/coast.js';
 import { sea, coast, decks, wreck } from '../world/tide.js';
 import { rawCooldown, statTotals, progress } from '../player/progress.js';
 import { mastered, releaseReady } from '../player/abilities/hemomancer.js';
@@ -71,7 +73,6 @@ function updateDungeonHud() {
   el.querySelector('em').textContent = dungeon.subtitleUntil > state.time ? dungeon.subtitle : '';
 }
 export let toastTimer = 0;
-let near = null;
 export function showToast(t) {
   const el = document.getElementById('toast');
   el.textContent = t;
@@ -197,19 +198,16 @@ function updateGauge() {
   gauge.style.setProperty('--remaining', count ? Math.min(1, left / (shadow ? 10 : 3)).toFixed(3) : '0');
 }
 export function updateSkillHud() {
-  syncClassHud();
+  const haste = 1 + statTotals().haste / 100,
+    half = mastered() ? 0.5 : 1;
+  syncClassHud(haste);
   refreshKeys(skillUI);
-  const haste = 1 + statTotals().haste / 100;
   skills.forEach((sk, i) => {
     const u = skillUI[i],
       cd = state.skillCooldowns[i],
-      slotState = releaseReady(i)
-        ? 'ready'
-        : cd > 0
-          ? 'cooling'
-          : player.energy < sk.cost * costFactor(i) * (mastered() ? 0.5 : 1)
-            ? 'no-energy'
-            : 'ready';
+      burst = releaseReady(i),
+      cost = sk.cost * costFactor(i) * half,
+      slotState = burst ? 'ready' : cd > 0 ? 'cooling' : player.energy < cost ? 'no-energy' : 'ready';
     if (slotState !== u.state) {
       const flash = u.state !== '' && slotState === 'ready';
       u.b.classList.remove('cooling', 'no-energy', 'ready', 'ready-flash');
@@ -224,7 +222,7 @@ export function updateSkillHud() {
       u.b.classList.remove('ready-flash');
       u.flashUntil = 0;
     }
-    const num = releaseReady(i)
+    const num = burst
       ? 'BURST'
       : cd > 0
         ? (Math.ceil((cd * 10) / haste) / 10).toFixed(1)
@@ -235,13 +233,12 @@ export function updateSkillHud() {
       u.number.textContent = num;
       u.lastNumber = num;
     }
-    const shade =
-      !releaseReady(i) && cd > 0 ? `scaleY(${Math.ceil(Math.min(1, cd / rawCooldown(i, haste)) * 20) / 20})` : 'scaleY(0)';
+    const shade = !burst && cd > 0 ? `scaleY(${Math.ceil(Math.min(1, cd / rawCooldown(i, haste)) * 20) / 20})` : 'scaleY(0)';
     if (shade !== u.lastShade) {
       u.shade.style.transform = shade;
       u.lastShade = shade;
     }
-    const xp = releaseReady(i) ? 'Release' : Math.round(sk.cost * costFactor(i) * (mastered() ? 0.5 : 1) * 10) / 10 + ' Ember';
+    const xp = burst ? 'Release' : Math.round(cost * 10) / 10 + ' Ember';
     if (xp !== u.lastXp) {
       u.xp.textContent = xp;
       u.lastXp = xp;
@@ -320,6 +317,16 @@ function updatePaleHud() {
           ? 'The circle is complete'
           : 'Escape the gravity wells · Dodge the rings';
 }
+// What can be done here. The hints name the default keys, and the keys that the player chose take their place.
+const greeting = (animal) => (animal ? 'Press E to greet the ' + (animal.kind === 'rabbit' ? 'rabbit' : 'cow') : '');
+function hintText() {
+  const text = nearThing()
+    ? 'E · TAKE IT'
+    : lootHint() ||
+      dungeonHint() ||
+      (dungeonInside(player.x, player.y) ? '' : frontierHint() || expansionHint() || greeting(nearbyGrazer()));
+  return (text || '').replace(/\b[EFTQMZ]\b/g, (key) => prettyKey(key.toLowerCase()));
+}
 // The whole HUD is derived from the state, ~10 times per second.
 let hudNextAt = 0;
 export function renderHud() {
@@ -391,18 +398,13 @@ export function renderHud() {
     document.getElementById('hint').classList.remove('show');
   }
   if (!state.started || state.dead || state.won || state.talentsPaused) return;
-  // Player stats, interaction hint.
-  const animal = nearbyGrazer();
-  near = animal ? 'Press ' + prettyKey('e') + ' to greet the ' + (animal.kind === 'rabbit' ? 'rabbit' : 'cow') : '';
-  near = nearThing()
-    ? 'E · TAKE IT'
-    : lootHint() || dungeonHint() || (dungeonInside(player.x, player.y) ? '' : frontierHint() || expansionHint() || near);
   updateExpansionHud();
   updatePaleHud();
   updateFrontierHud();
-  updateDungeonHud();
-  document.getElementById('hint').textContent = (near || '').replace(/\b[EFTQMZ]\b/g, (key) => prettyKey(key.toLowerCase()));
-  document.getElementById('hint').classList.toggle('show', !!near);
+  // Player stats, interaction hint. Who is down can do nothing.
+  const hint = state.downed ? '' : hintText();
+  document.getElementById('hint').textContent = hint;
+  document.getElementById('hint').classList.toggle('show', !!hint);
   document.getElementById('hptext').textContent = `${Math.ceil(player.hp)} / ${player.max}`;
   document.getElementById('health').style.width = (100 * player.hp) / player.max + '%';
   document.getElementById('enText').textContent = Math.floor(player.energy) + '%';
@@ -506,7 +508,7 @@ function updateFrontierHud() {
       !progress().bosses.includes('signal') ? 'M · Light three beacons and open the Pearl Vault' :
       !progress().bosses.includes('pearlVault') ? 'Open the Pearl Vault in the Last Harbour' :
       !progress().bosses.includes('mercy') ? 'A skiff south of Bellhaven leads to the wreck' :
-      'Vesperra · ' + progress().bosses.filter(k => String(k).startsWith('drift')).length + '/4 lost letters';
+      'Vesperra · ' + progress().bosses.filter(k => String(k).startsWith('drift')).length + '/' + secrets.length + ' lost letters';
     return announceZone('VESPERRA · ' + name, order);
   }
   if (region === 'mine') {
@@ -605,7 +607,7 @@ function renderPartyFrames() {
           : s.sim.dead
             ? 'Fallen'
             : Math.ceil(a.hp) + ' / ' + a.max + ' · Lv ' + a.level;
-        return `<div class="partyMember" style="margin-top:6px"><div style="display:flex;justify-content:space-between"><b style="color:${s.color}">${s.name.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])}</b><span>${status}</span></div><div class="bar" style="margin:3px 0 0;height:5px"><div class="fill" style="width:${hp * 100}%;background:${s.sim.downed ? '#a33' : s.color}"></div></div><small>${direction}  ${Math.round(spaceDistance(a, player) / 10)} m${s.sim.downed ? ' · Stand nearby to revive' : ''}</small></div>`;
+        return `<div class="partyMember" style="margin-top:6px"><div style="display:flex;justify-content:space-between"><b style="color:${s.color}">${safe(s.name)}</b><span>${status}</span></div><div class="bar" style="margin:3px 0 0;height:5px"><div class="fill" style="width:${hp * 100}%;background:${s.sim.downed ? '#a33' : s.color}"></div></div><small>${direction}  ${Math.round(spaceDistance(a, player) / 10)} m${s.sim.downed ? ' · Stand nearby to revive' : ''}</small></div>`;
       })
       .join('');
   if (partyEl.dataset.last !== html) {

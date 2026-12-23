@@ -89,6 +89,14 @@ const WALL_COLORS = ['#d9c7a2', '#c9b69a', '#d3bda6', '#cdb892'],
     ['#6f4a78', '#523358'],
   ];
 import { cottage } from './hamlets.js';
+function innSign(g, y) {
+  g.fillStyle = '#3a2619';
+  g.fillRect(-54, y - 4, 108, 19);
+  g.fillStyle = '#f3cf83';
+  g.font = 'bold 10px Georgia';
+  g.textAlign = 'center';
+  g.fillText('LANTERN & LADLE', 0, y + 9);
+}
 function paintHouse(g, b, n) {
   const { w, h } = b,
     front = Math.min(62, h * 0.46), // height of the front wall
@@ -97,6 +105,7 @@ function paintHouse(g, b, n) {
   g.translate(b.x - CITY.x, b.y - CITY.y);
   if (n % 3 !== 0 || b.kind === 'inn') {
     cottage(g, w, h, n, (n + b.roof + 1) % 6);
+    if (b.kind === 'inn') innSign(g, -front);
     g.restore();
     return;
   }
@@ -195,14 +204,6 @@ function paintHouse(g, b, n) {
   g.fillRect(w * 0.24, -h - 2, 16, 24);
   g.fillStyle = '#45403d';
   g.fillRect(w * 0.24 - 2, -h - 5, 20, 5);
-  if (b.kind === 'inn') {
-    g.fillStyle = '#3a2619';
-    g.fillRect(-54, -front - 4, 108, 19);
-    g.fillStyle = '#f3cf83';
-    g.font = 'bold 10px Georgia';
-    g.textAlign = 'center';
-    g.fillText('LANTERN & LADLE', 0, -front + 9);
-  }
   g.restore();
 }
 function paintStall(g, b) {

@@ -32,7 +32,7 @@ import { progress } from '../player/progress.js';
 import { landClear } from './city.js';
 import { collides } from './collision.js';
 import { discoveries } from './discoveries.js';
-import { arena, enemies, merchant, respawnPoint, startingBloodAltar } from './map.js';
+import { arena, enemies, merchant, mobAt, respawnPoint, startingBloodAltar } from './map.js';
 import { regionAt, regions } from './regions.js';
 import { waypoints } from './waypoints.js';
 
@@ -116,43 +116,8 @@ export function initCovenantWorld() {
         }
       }
       if (!p) continue;
-      const kind = [
-          'prairieProwler',
-          'stalker',
-          'demon',
-          'boneguard',
-          'rareBrute',
-          'stalker',
-          'skeletonArcher',
-          'brute',
-          'boneguard',
-        ][reg],
-        hp = (55 + reg * 25 + i * 8) * (reg === 8 ? 6 : 1);
-      enemies.push({
-        kind,
-        ...p,
-        homeX: p.x,
-        homeY: p.y,
-        hp,
-        max: hp,
-        r: 18,
-        speed: 80 + reg * 5,
-        hit: 0,
-        slow: 0,
-        guardId: c.legacyId,
-        respawn: 0,
-        respawnDelay: 90,
-        homePatrolIndex: 0,
-        ai: {
-          state: 'idle',
-          returnX: null,
-          returnY: null,
-          aggroRadius: 340,
-          leashDistance: 480,
-          combatSpeed: 1.2,
-          returnSpeed: 1.55,
-        },
-      });
+      const hp = (55 + reg * 25 + i * 8) * (reg === MARCH ? 6 : 1);
+      enemies.push(mobAt(guardKinds[reg], p.x, p.y, hp, { speed: 80 + reg * 5, guardId: c.legacyId }));
     }
   }
   for (const o of discoveries.filter((o) => o.kind === 'cache')) {
@@ -169,32 +134,8 @@ export function initCovenantWorld() {
         }
       }
       if (!p) continue;
-      const hp = 70 + ri * 25;
-      enemies.push({
-        kind: ri === 2 ? 'demon' : ri >= 3 ? 'boneguard' : 'stalker',
-        ...p,
-        homeX: p.x,
-        homeY: p.y,
-        hp,
-        max: hp,
-        r: 18,
-        speed: 82 + ri * 4,
-        hit: 0,
-        slow: 0,
-        cacheGuard: o.id,
-        respawn: 0,
-        respawnDelay: 90,
-        homePatrolIndex: 0,
-        ai: {
-          state: 'idle',
-          returnX: null,
-          returnY: null,
-          aggroRadius: 340,
-          leashDistance: 480,
-          combatSpeed: 1.2,
-          returnSpeed: 1.55,
-        },
-      });
+      const kind = ri === 2 ? 'demon' : ri >= 3 ? 'boneguard' : 'stalker';
+      enemies.push(mobAt(kind, p.x, p.y, 70 + ri * 25, { speed: 82 + ri * 4, cacheGuard: o.id }));
     }
   }
   // South of the gate, outside the guards' reach.
@@ -204,7 +145,9 @@ export function initCovenantWorld() {
 }
 export function chestGuardCount(c) {
   if (c.outpost && !c.awake) return c.defenders;
-  return enemies.filter((e) => e.guardId === c.legacyId && e.hp > 0).length;
+  let n = 0; // counted for every chest in view, every frame
+  for (const e of enemies) if (e.guardId === c.legacyId && e.hp > 0) n++;
+  return n;
 }
 const chestRarities = [
   ['Common', 0.84],
@@ -317,6 +260,19 @@ export function markChestOpened(c) {
 export function nearestChest() {
   return chests.find((c) => !chestOpened(c) && closeEnough(player, c, 62));
 }
+// Who guards the chests of the old continent, in the order of `regions`. Those of the last one have six times the health.
+export const guardKinds = [
+  'prairieProwler',
+  'stalker',
+  'demon',
+  'boneguard',
+  'rareBrute',
+  'stalker',
+  'skeletonArcher',
+  'brute',
+  'boneguard',
+];
+export const MARCH = 8;
 // deterministic additional guardians and chests, built identically by every peer
 const legacySites = { spore: { x: 11920, y: 2250 }, glass: { x: 13850, y: 3700 }, cinder: { x: 4250, y: 5750 } };
 
@@ -338,18 +294,18 @@ export function setupChests() {
       break;
     }
   }
-  const localId = chests.length;
   // One accessible introductory chest, with a random reward, near the starting route.
+  let local = null;
   for (let i = 0; i < 24; i++) {
     const a = i * 2.4,
       x = merchant.x - 105 + Math.cos(a) * i * 6,
       y = merchant.y + Math.sin(a) * i * 6;
     if (!collides(x, y, 25) && Math.hypot(x - merchant.x, y - merchant.y) > 65) {
-      chests.push({ x, y, rarity: rollRarity(chestRng), opened: false });
+      local = { x, y, rarity: rollRarity(chestRng), opened: false };
+      chests.push(local);
       break;
     }
   }
-  const local = chests[localId]; // Merchant-relative points are already in current map coordinates.
   for (const site of frontierSites) {
     const old = legacySites[site.id];
     for (let i = 0; i < 8; i++) {
@@ -364,5 +320,5 @@ export function setupChests() {
         chests.push({ x, y, rarity: rollRarity(frontWorldRng), opened: false });
     }
   }
-  for (const c of chests) if (c !== local) migrateChest(c);
+  for (const c of chests) if (c !== local) migrateChest(c); // that one is already in current map coordinates
 }

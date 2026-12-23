@@ -28,7 +28,8 @@ const active = new Map(),
   due = new Map(),
   plans = new Map();
 const length = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const nearby = (p, r) => slots.some((s) => Math.abs(s.avatar.x - p.x) < r && Math.abs(s.avatar.y - p.y) < r);
+const within = (x, y, r) => slots.some((s) => Math.abs(s.avatar.x - x) < r && Math.abs(s.avatar.y - y) < r);
+const nearby = (p, r) => within(p.x, p.y, r);
 const hostile = (side) => !!(side && slots[0].progress.war?.side && slots[0].progress.war.side !== side);
 const roster = (p) =>
   p.kind === 'town'
@@ -115,7 +116,16 @@ function census() {
   }
 }
 const campaign = (id) => muster.campaigns.find((c) => c.id === id);
-const soldiers = (p) => [...active.values()].filter((e) => e.post === p.id && e.defender && e.hp > 0);
+function soldiers(p) {
+  const list = [];
+  for (const e of active.values()) if (e.post === p.id && e.defender && e.hp > 0) list.push(e);
+  return list;
+}
+const known = new Map();
+function provinceOf(id) {
+  if (!known.has(id)) known.set(id, provinces.find((p) => p.id === id));
+  return known.get(id);
+}
 function put(n, role, post = '') {
   const key = n.id;
   const ally = !hostile(n.side) || !!n.protected;
@@ -178,7 +188,7 @@ function put(n, role, post = '') {
 }
 function traffic() {
   const seen = new Set();
-  for (const route of [passers(state.time), convoy(state.time)]) {
+  for (const route of [passers(state.time, (x, y) => within(x, y, 1960)), convoy(state.time)]) {
     for (const n of route)
       if (nearby(n, 1960)) {
         seen.add(n.id);
@@ -221,14 +231,19 @@ function remove(key, e) {
   if (i >= 0) enemies.splice(i, 1);
 }
 function refresh() {
+  const h = hour(),
+    roads = new Map(), // province -> who patrols its road right now
+    onRoad = (id, key) => {
+      if (!roads.has(id)) roads.set(id, roadPatrol(provinceOf(id)));
+      return roads.get(id).some((o) => o.id === key);
+    };
   for (const [key, e] of active) {
-    const n = plans.get(key),
-      h = hour();
+    const n = plans.get(key);
     if (
       !nearby(n, 2700) ||
       (n.role === 'lute' && (h < 17 || h > 23)) ||
       (n.role === 'wood' && (h < 6 || h > 18)) ||
-      (n.patrol && !roadPatrol(provinces.find((p) => p.id === e.post)).some((o) => o.id === key))
+      (n.patrol && !onRoad(e.post, key))
     )
       remove(key, e);
     else e.friend = !hostile(e.side) || !!n.protected;
@@ -275,6 +290,7 @@ function tick(p, dt) {
   let c = campaign(p.id);
   if (!c && hostile(p.side) && members.length) {
     c = { id: p.id, left: 0, total: 0, hold: 0, present: [], cool: 0, last: state.time };
+    mobilise(p); // never a raid on an empty green
     muster.campaigns.push(c);
   }
   if (!c) return;
@@ -361,7 +377,6 @@ function update(dt) {
     muster.shots = muster.shots.filter((t) => state.time - t.at < 0.35);
   for (const p of provinces) {
     if (!campaign(p.id) && (!nearby(p, p.r + 95) || !hostile(p.side))) continue;
-    if (!campaign(p.id)) mobilise(p);
     tick(p, dt);
   }
   while (muster.fallen.length && state.time - muster.fallen[0].at > 2.15) muster.fallen.shift();
@@ -423,7 +438,7 @@ function move(e, dt) {
   const n = plans.get(e.civic);
   if (!n || !e.defender) return;
   e.walkBlend = 0;
-  const p = e.post && provinces.find((o) => o.id === e.post);
+  const p = e.post && provinceOf(e.post);
   const mobile = n.mobile || n.ex !== undefined;
   let target = null,
     range = p && campaign(p.id) ? p.r * 2 + 180 : 335;

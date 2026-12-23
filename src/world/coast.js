@@ -41,24 +41,27 @@ export const roads = [
 
 // The settlements stand just outside the beacons' guard patrols.
 const site = (i, dx, dy, name) => ({ x: land[i].x + dx * (i ? 2 : 1), y: land[i].y + dy * (i ? 2 : 1), name });
+// grade: how high their streets lie (world/landforms.js levels the ground there).
 export const villages = [
-  site(0, -70, -40, 'Bellhaven Quay'),
-  site(1, -730, -280, 'Honeywell Mill'),
-  site(2, -530, 550, 'The Tar Kiln'),
-  site(3, 600, -130, 'The Gull Tower'),
-  site(4, 455, 670, 'Glassblower’s Row'),
-  site(5, -350, -440, 'Widows’ Watch'),
+  { ...site(0, -70, -40, 'Bellhaven Quay'), grade: 17 },
+  { ...site(1, -730, -280, 'Honeywell Mill'), grade: 26 },
+  { ...site(2, -530, 550, 'The Tar Kiln'), grade: 19 },
+  { ...site(3, 600, -130, 'The Gull Tower'), grade: 55 },
+  { ...site(4, 455, 670, 'Glassblower’s Row'), grade: 35 },
+  { ...site(5, -350, -440, 'Widows’ Watch'), grade: 57 },
 ];
 export const bells = [site(0, 330, 533, 'Wave'), site(0, -60, 690, 'Keel'), site(0, 440, 190, 'Gull')];
+// The love letters. next: what the one found here says about another.
 export const secrets = [
-  site(1, -350, -930, 'Reed boat'),
-  site(2, 280, 1020, 'Tar barrel'),
-  site(3, -570, -385, 'Kite spool'),
-  site(4, 1030, -130, 'Wine bottle'),
+  { ...site(1, -350, -930, 'Reed boat'), next: 'LOOK BELOW SALTPINE' },
+  { ...site(2, 280, 1020, 'Tar barrel'), next: 'LOOK WEST OF GULLSPIRE' },
+  { ...site(3, -570, -385, 'Kite spool'), next: 'LOOK EAST OF REDGLASS' },
+  { ...site(4, 1030, -130, 'Wine bottle'), next: 'LOOK ABOVE HONEYWELL' },
 ];
+const marks = [...bells, ...secrets];
 export const townGround = (x, y) =>
   villages.some((h, i) => Math.abs(h.x - x) < (i === 0 ? 510 : 421) && Math.abs(h.y - y) < 286) ||
-  [...bells, ...secrets].some((h) => Math.hypot(x - h.x, y - h.y) < 104) ||
+  marks.some((h) => Math.hypot(x - h.x, y - h.y) < 104) ||
   Math.hypot(x - dock.x, y - dock.y) < 180 ||
   Math.hypot(x - anchorage.x, y - anchorage.y) < 160;
 

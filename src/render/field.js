@@ -3,12 +3,12 @@ import { addLamp } from './sunlight.js';
 import { sunlight } from '../world/day.js';
 // All decoration is anchored to the map.
 import { observatory } from './moonglass.js';
-import { ctx as g, W, H, cam, paintOn, stillCanvas } from './canvas.js';
+import { ctx as g, W, H, cam, onSurface, stillCanvas } from './canvas.js';
 import { shade, glow } from './landscape.js';
 import { shape as p, line as l, oval as o } from './horses.js';
 import { state } from '../core/state.js';
 import { hash2 } from '../core/math.js';
-import { districtAt, atSea, mainSea, onPeak, onIsle } from '../world/relief.js';
+import { districtAt, atSea, mainSea, onPeak, onIsle, skybreakReady } from '../world/relief.js';
 import { regionAt } from '../world/regions.js';
 import { inWater, onBridge } from '../world/rivers.js';
 import { respawnPoint } from '../world/map.js';
@@ -66,11 +66,12 @@ export function details() {
       brazier(sx + s * 224, sy + 182, t + s);
     }
   }
-  for (const { i, j, seed, x, y, id, scale, pick } of placements()) {
+  for (const spot of placements()) {
+    const { i, j, seed, x, y, id, scale, pick } = spot;
     g.save();
     g.translate(x, y);
     g.scale(scale * (seed < 0.61 ? -1 : 1), scale);
-    const tile = sharp ? null : tileFor(id, i, j, seed, pick, x);
+    const tile = sharp ? null : tileFor(spot);
     if (tile) {
       g.drawImage(atlas, tile.u, tile.v, tileW, tileH, -REACH, -RISE, tileW / fine, tileH / fine);
       if (tile.moves === 'vent') vent(t, seed, x);
@@ -82,35 +83,59 @@ export function details() {
 
 // The map and the order in which details enter the atlas are fixed. Reuse only
 // the current view's placements. Animation and atlas selection still run live.
-let field;
+let field, trial;
+const spots = new Map(); // cell -> its detail, or null; a view that moves on by one cell asks for a dozen new ones
+function spotAt(i, j) {
+  const key = i * 65536 + j;
+  let spot = spots.get(key);
+  if (spot !== undefined) return spot;
+  const seed = hash2(i, j),
+    x = (i + hash2(j, i)) * 168,
+    y = (j + hash2(i + 569, j - 231)) * 168;
+  if (
+    seed < 0.37 ||
+    atSea(x, y, 12) ||
+    inWater(x, y, 7) ||
+    onBridge(x, y, -9) ||
+    onPeak(x, y, 8) ||
+    (mainSea(x, y, 0) && !onIsle(x, y, 60)) || // an isle's beach and shallows (its land has details like any other)
+    Math.hypot(x - respawnPoint.x, y - respawnPoint.y) < 218
+  )
+    spot = null;
+  else {
+    const id = districtAt(x, y)?.id || regionAt(x, y).id,
+      pick = hash2(j - 71, i + 159),
+      // pick: a sixth each (paint() and patch() turn at 0.16, 0.32, 0.5, 0.75 and 0.8); seed: where paint() turns, which
+      // only matters beside a patch; and one of two looks.
+      kind = Math.floor(pick * 6),
+      turn = kind < 3 ? 0 : seed < 0.84 ? 1 : seed < 0.97 ? 2 : 3,
+      look = hash2(i * 7 + 3, j * 5 + 1) < 0.5 ? 'a' : 'b';
+    spot = { i, j, seed, x, y, id, scale: 0.59 + hash2(i + 19, j) * 0.62, pick, tile: id + kind + turn + look };
+  }
+  spots.set(key, spot);
+  return spot;
+}
 function placements() {
   const left = Math.floor(cam.x / 168) - 1,
     top = Math.floor(cam.y / 168) - 1,
     right = Math.floor((cam.x + W) / 168),
     bottom = Math.floor((cam.y + H) / 168);
+  if (trial !== skybreakReady) {
+    // The trial grounds join the map later (world/relief.js).
+    trial = skybreakReady;
+    spots.clear();
+    field = null;
+  }
   if (field && field.left === left && field.top === top && field.right === right && field.bottom === bottom)
     return field.spots;
-  const spots = [];
+  const shown = [];
   for (let i = left; i <= right; i++)
     for (let j = top; j <= bottom; j++) {
-      const seed = hash2(i, j),
-        x = (i + hash2(j, i)) * 168,
-        y = (j + hash2(i + 569, j - 231)) * 168;
-      if (
-        seed < 0.37 ||
-        atSea(x, y, 12) ||
-        inWater(x, y, 7) ||
-        onBridge(x, y, -9) ||
-        onPeak(x, y, 8) ||
-        (mainSea(x, y, 0) && !onIsle(x, y, 60)) || // an isle's beach and shallows (its land has details like any other)
-        Math.hypot(x - respawnPoint.x, y - respawnPoint.y) < 218
-      )
-        continue;
-      const id = districtAt(x, y)?.id || regionAt(x, y).id;
-      spots.push({ i, j, seed, x, y, id, scale: 0.59 + hash2(i + 19, j) * 0.62, pick: hash2(j - 71, i + 159) });
+      const spot = spotAt(i, j);
+      if (spot) shown.push(spot);
     }
-  field = { left, top, right, bottom, spots };
-  return spots;
+  field = { left, top, right, bottom, spots: shown };
+  return shown;
 }
 
 // ---- One detail. Most of the time it comes from a picture made once (below): then `still` leaves out what moves, and the
@@ -273,7 +298,7 @@ let atlas = null,
   fine = 0, // pixels per map unit on the sheet
   tileW = 0,
   tileH = 0;
-const tiles = new Map(); // region id, kind and look -> { u, v, moves }
+const tiles = new Map(); // a spot's `tile` (region id, kind and look) -> { u, v, moves }
 function restart(scale) {
   fine = scale;
   tileW = Math.ceil(2 * REACH * fine);
@@ -282,11 +307,7 @@ function restart(scale) {
   tiles.clear();
   atlas?.getContext('2d').clearRect(0, 0, SHEET, SHEET);
 }
-function tileFor(id, i, j, seed, pick, x) {
-  // pick: a sixth each (paint() and patch() turn at 0.16, 0.32, 0.5, 0.75 and 0.8); seed: where paint() turns, which
-  // only matters beside a patch; and one of two looks.
-  const kind = Math.floor(pick * 6),
-    key = id + kind + (kind < 3 ? 0 : seed < 0.84 ? 1 : seed < 0.97 ? 2 : 3) + (hash2(i * 7 + 3, j * 5 + 1) < 0.5 ? 'a' : 'b');
+function tileFor({ id, i, j, seed, pick, x, tile: key }) {
   let tile = tiles.get(key);
   if (tile !== undefined) return tile;
   const across = Math.floor(SHEET / tileW);
@@ -300,7 +321,7 @@ function tileFor(id, i, j, seed, pick, x) {
   sheet.rect(tile.u, tile.v, tileW, tileH);
   sheet.clip();
   sheet.setTransform(fine, 0, 0, fine, tile.u + REACH * fine, tile.v + RISE * fine);
-  paintOn(sheet, () => (tile.moves = paint(id, i, j, seed, pick, 0, x, true)));
+  onSurface(sheet, () => (tile.moves = paint(id, i, j, seed, pick, 0, x, true)));
   sheet.restore();
   tiles.set(key, tile);
   return tile;

@@ -467,7 +467,6 @@ function sample(ac, key) {
       swell(0.003, 196, 1, 0.82);
       air(0.033, 0.63, 440, 2160, 1.11, 0.12);
       break;
-    case 'wave':
     case 'banner':
       thud(0, 0.73);
       air(0.04, 0.62, 240, 955, 1.6, 0.15);

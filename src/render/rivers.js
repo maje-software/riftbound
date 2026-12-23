@@ -6,6 +6,7 @@ import { hash2 } from '../core/math.js';
 import { state } from '../core/state.js';
 import { worldBloodAmount } from '../encounters/blood.js';
 import { H, W, cam, ctx } from './canvas.js';
+import { orb } from './gradients.js';
 import { roadLanterns, roads } from '../world/city.js';
 import { regionWeights } from '../world/regions.js';
 import { bridges, rivers, inWater } from '../world/rivers.js';
@@ -122,10 +123,8 @@ export function paintRoadMask(g) {
     }
   g.restore();
 }
-// The rivers and the stones along the roads, painted once into the ground.
-export function paintRivers(g) {
-  g.save();
-  g.lineCap = 'round';
+// The stones along the roads, painted once into the ground.
+export function paintRoadStones(g) {
   for (const road of roads)
     road.points.forEach((p, i) => {
       for (const side of [-1, 1]) {
@@ -137,7 +136,16 @@ export function paintRivers(g) {
         g.fill();
       }
     });
-  for (const river of rivers) for (const p of river.points) p.colors = waterColors(p.x, p.y);
+}
+// The rivers, painted once into the ground.
+export function paintRivers(g) {
+  g.save();
+  g.lineCap = 'round';
+  for (const river of rivers)
+    for (const p of river.points) {
+      p.colors = waterColors(p.x, p.y);
+      p.glint = rgb(p.colors[3]);
+    }
   // Wide to narrow: wet bank, shallows, deep water.
   const layers = [
     [(p, i) => p.w + 15 + hash2(i, 21) * 12, ([bank]) => rgb(bank, 0.8)],
@@ -368,7 +376,7 @@ function drawFlow() {
         ctx.restore();
       }
       ctx.globalAlpha = Math.sin(life * Math.PI) * 0.5;
-      ctx.strokeStyle = blood > 0.5 ? '#ff7d92' : rgb(a.colors[3]);
+      ctx.strokeStyle = blood > 0.5 ? '#ff7d92' : a.glint;
       ctx.beginPath();
       ctx.moveTo(x - a.dx * long, y - a.dy * long);
       ctx.quadraticCurveTo(x - a.dy * 4, y + a.dx * 4, x + a.dx * long, y + a.dy * long);
@@ -430,6 +438,10 @@ function drawBridge(b) {
   }
   ctx.restore();
 }
+const LANTERN_LIGHT = [
+  [2 / 62, 'rgba(255,190,96,0.42)'],
+  [1, 'rgba(255,150,60,0)'],
+];
 export function drawLantern(x, y, seed = 0) {
   const power = 1 - sunlight();
   if (power > 0.05) addLamp(x,y);
@@ -443,13 +455,13 @@ export function drawLantern(x, y, seed = 0) {
   ctx.fillStyle = '#2b231f';
   ctx.fillRect(-2.5, -50, 5, 51);
   ctx.fillRect(-7, -66, 14, 3);
-  ctx.globalCompositeOperation = 'lighter';
-  const light = ctx.createRadialGradient(0, -56, 2, 0, -56, 62);
-  light.addColorStop(0, `rgba(255,190,96,${0.42 * glow})`);
-  light.addColorStop(1, 'rgba(255,150,60,0)');
-  ctx.fillStyle = light;
-  ctx.fillRect(-62, -118, 124, 124);
-  ctx.globalCompositeOperation = 'source-over';
+  if (glow > 0.02) {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = Math.min(1, glow);
+    orb(ctx, 0, -56, 62, LANTERN_LIGHT);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
   ctx.fillStyle = '#7f7962';
   ctx.fillRect(-4.5, -63, 9, 13);
   ctx.globalAlpha = power;

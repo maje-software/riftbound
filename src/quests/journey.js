@@ -36,8 +36,9 @@ import { regionAt } from '../world/regions.js';
 import { districtAt } from '../world/relief.js';
 import { EXPEDITIONS } from './book/expeditions.js';
 import { HOMELAND_TASKS } from './book/homelands.js';
-import { FACTIONS, addRep, repForKill } from '../player/standing.js';
+import { HOME_FACTIONS, addRep, repForKill } from '../player/standing.js';
 import { inCity } from '../world/city.js';
+import { palaceDoor } from '../world/states.js';
 
 import { CIVIL_TASKS } from './book/provinces.js';
 import { FINDS } from './book/finds.js';
@@ -91,12 +92,14 @@ export function freeSpot(x, y, r = 26) {
 // What lies there for the current player: [{ q, i, x, y, look }]
 export function thingsHere() {
   const list = [];
-  for (const q of activeQuests()) {
-    const step = stepOf(q);
+  const { on } = story();
+  for (const id in on) {
+    const q = questById(id),
+      step = q && stepOf(q);
     if (step?.type !== 'gather') continue;
-    const at = story().on[q.id];
-    gatherSpots(q, at.step).forEach((p, i) => {
-      if (!(at.got || []).includes(i)) list.push({ q, i, ...p, look: step.look });
+    const { step: n, got } = on[id];
+    gatherSpots(q, n).forEach(({ x, y }, i) => {
+      if (!got?.includes(i)) list.push({ q, i, x, y, look: step.look });
     });
   }
   return list;
@@ -179,9 +182,10 @@ export function accept(q) {
   const first = q.steps[0],
     p = progress();
   for (const id of q.attune || []) if (!p.waypoints.includes(id)) p.waypoints.push(id);
-  if ((first.type === 'boss' && p.bosses.includes(first.boss)) || (first.type === 'deed' && p.events?.[first.deed] > 0)) count(q);
+  // What was done before counts. Whoever knows three wind rings may find no three new ones, so that is enough.
   if (first.deed === 'ring' && (p.rings || []).length >= 3) count(q, 3);
-
+  else if ((first.type === 'boss' && p.bosses.includes(first.boss)) || (first.type === 'deed' && p.events?.[first.deed] > 0))
+    count(q);
   toast('NEW TASK · ' + q.title.toUpperCase());
   gameSfx('ui');
   uiChanged('frontRefresh');
@@ -217,7 +221,7 @@ export function finish(q) {
   if (r.marks) addMarks(r.marks);
   if (r.rep) addRep(...r.rep);
   const ally = story().choices?.[q.id];
-  if (ally && FACTIONS[ally]) addRep(ally, 175);
+  if (ally && HOME_FACTIONS[ally]) addRep(ally, 175);
   // The townsfolk of Hearthmere hear about everything done for anyone in their city.
   const giver = personById(q.giver);
   if (giver && inCity(giver.x, giver.y, 100)) addRep('hearth', 120);
@@ -276,14 +280,17 @@ export function rewardText(r) {
     r.relic && r.relic[1],
     r.mount && 'a mount',
     r.title && `the title “${r.title}”`,
-    r.rep && `${r.rep[1]} reputation with ${FACTIONS[r.rep[0]].name}`,
+    r.rep && `${r.rep[1]} reputation with ${HOME_FACTIONS[r.rep[0]].name}`,
   ]
     .filter(Boolean)
     .join(' · ');
 }
 
 // ---- Foes of a step appear when somebody on that task comes close ------------------------------------------------------------
-export function updateJourneys() {
+let untilLook = 0;
+export function updateJourneys(dt) {
+  if ((untilLook -= dt) > 0) return;
+  untilLook = 0.25;
   for (const s of alivePlayers())
     asPlayer(s, () => {
       if (!onGround(player)) return;
@@ -302,10 +309,9 @@ export function updateJourneys() {
     });
 }
 // Where to go next: [x, y, quest] for the map.
-import { palaceDoor } from '../world/states.js';
-function destination(id){
- const p=personById(id);
- return p.job==='commander'&&pocketAt(player.x,player.y)!==pocketAt(p.x,p.y)?palaceDoor(p.side):p;
+function destination(id) {
+  const p = personById(id);
+  return p.job === 'commander' && pocketAt(player.x, player.y) !== pocketAt(p.x, p.y) ? palaceDoor(p.side) : p;
 }
 export function questPlaces() {
   const list = [];

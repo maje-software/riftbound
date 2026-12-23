@@ -5,6 +5,7 @@ import { gates, nightRoad } from './veil.js';
 import { paintSummit } from './highlands.js';
 import { groundRanges } from './ranges.js';
 import { W, H, cam, ctx } from './canvas.js';
+import { light } from './gradients.js';
 import { world, OVERWORLD_WIDTH as width } from '../core/constants.js';
 import { hash2 } from '../core/math.js';
 import { drawShore, seaChart } from './tidewater.js';
@@ -15,25 +16,30 @@ import { glow } from './landscape.js';
 import { depthSource } from './depth.js';
 import { drawIsleLand } from './homelands.js';
 const visible = (x, y, r) => x + r > cam.x && x - r < cam.x + W && y + r > cam.y && y - r < cam.y + H;
+// Where things grow in a district: [x, y, number]. That never changes, and most of the 460 tries fall outside it.
+const growth = new Map();
+function growthOf(o) {
+  let list = growth.get(o);
+  if (list) return list;
+  list = [];
+  for (let j = 0; j < 460; j++) {
+    const x = o.x + (hash2(j, 9) - 0.5) * 2 * o.rx,
+      y = o.y + (hash2(4, j) - 0.5) * 2 * o.ry;
+    if (districtAt(x, y)?.id === o.id) list.push([x, y, j]);
+  }
+  growth.set(o, list);
+  return list;
+}
 function district(g, o, map) {
   if (o.id === 'ember' && !map) return; // the starting area has its own looks (render/emberwatch.js)
   if (o.home) return; // the homelands' camps look like the regions around them (the Southern Reaches)
   if (!map && !visible(o.x, o.y, o.rx * 1.3)) return;
-  g.save();
-  g.translate(o.x, o.y);
-  g.scale(1, o.ry / o.rx);
   const color = o.id === 'reach' ? '#654692' : o.id === 'fen' ? '#bf6b24' : o.id === 'ember' ? '#d9a04a' : '#409999',
-    grad = g.createRadialGradient(0, 0, 10, 0, 0, o.rx * 1.14);
-  grad.addColorStop(0, color + (map ? 'c4' : '62'));
-  grad.addColorStop(1, color + '00');
-  g.fillStyle = grad;
-  g.fillRect(-o.rx * 1.2, -o.rx * 1.2, o.rx * 2.4, o.rx * 2.4);
-  g.restore();
+    r = o.rx * 1.14;
+  light(g, o.x, o.y, r, color + (map ? 'c4' : '62'), o.ry / o.rx, 10 / r);
   if (map) return;
-  for (let j = 0; j < 460; j++) {
-    const x = o.x + (hash2(j, 9) - 0.5) * 2 * o.rx,
-      y = o.y + (hash2(4, j) - 0.5) * 2 * o.ry;
-    if (!visible(x, y, 22) || districtAt(x, y)?.id !== o.id) continue;
+  for (const [x, y, j] of growthOf(o)) {
+    if (!visible(x, y, 22)) continue;
     const b = o.id === 'fen';
     if (j % 3) {
       g.save();

@@ -1,6 +1,8 @@
 // N’Zhaloth. Spined tendrils coil for a ground seal. A radial posture announces a volley.
 import { state } from '../core/state.js';
+import { PAUSES } from '../encounters/ritual.js';
 import { ctx as g } from './canvas.js';
+import { keep } from './gradients.js';
 import { piece } from './foeRig.js';
 import { line, oval, shape } from './horses.js';
 import { ease, impact, countdown, gaze, light, tau } from './choreography.js';
@@ -13,12 +15,24 @@ const colours = [
   ['#221331', '#51236b', '#9b4cdc', '#ffb5ff', '#dc2f86', '#fcd26f'],
   ['#2d1028', '#742043', '#c63954', '#ff9d75', '#ff316b', '#ffea8e'],
 ];
+// Where they are and how large. A later phase opens more of them.
+const EYES = [
+  [0, -5, 19],
+  [-33, -21, 9],
+  [33, -21, 9],
+  [-40, 4, 7],
+  [40, 4, 7],
+  [-13, -39, 6],
+  [13, -39, 6],
+  [-28, 16, 5],
+  [28, 16, 5],
+];
 export function horrorPose(e, marks) {
   const phase = e.phase || 1,
     t = state.time,
     left = countdown(e, 'attackIn'),
     n = e.pattern || 0;
-  const timeSince = [0, 2.8, 2.25, 1.8][phase] - left;
+  const timeSince = PAUSES[phase] - left;
   const charge = ease(1 - left / 0.84);
   const open = n % 2 === 1,
     fired = n > 0 && timeSince >= 0 && timeSince < 0.65;
@@ -211,11 +225,15 @@ export function abyssal(e, marks) {
   g.translate(look[0] * 6, headY);
   g.rotate(0.08 * look[0] + 0.08 * hit);
   crest(q, c);
-  const skin = g.createRadialGradient(-14, -30, 2, 0, -3, 74);
-  skin.addColorStop(0, hit > 0.65 ? '#ffe0db' : c[3]);
-  skin.addColorStop(0.49, c[2]);
-  skin.addColorStop(0.86, c[1]);
-  skin.addColorStop(1, c[0]);
+  const struck = hit > 0.65;
+  const skin = keep('horror ' + phase + struck, () => {
+    const s = g.createRadialGradient(-14, -30, 2, 0, -3, 74);
+    s.addColorStop(0, struck ? '#ffe0db' : c[3]);
+    s.addColorStop(0.49, c[2]);
+    s.addColorStop(0.86, c[1]);
+    s.addColorStop(1, c[0]);
+    return s;
+  });
   piece('M-55 17Q-80 -39 -38 -54Q-17 -48 0 -68Q21 -48 38 -54Q84 -34 54 22L42 47L17 59L0 57L-27 54L-51 41Z', skin, 4, ink);
   for (const s of [-1, 1]) {
     g.save();
@@ -225,18 +243,7 @@ export function abyssal(e, marks) {
     for (let j = 0; j < 3; j++) line(c[0], 3, [44, -8 + j * 12], [57, -22 + j * 12], [59, -33 + j * 12]);
     g.restore();
   }
-  const eyes = [
-    [0, -5, 19],
-    [-33, -21, 9],
-    [33, -21, 9],
-    [-40, 4, 7],
-    [40, 4, 7],
-    [-13, -39, 6],
-    [13, -39, 6],
-    [-28, 16, 5],
-    [28, 16, 5],
-  ];
-  for (let i = 0; i < 3 + phase * 2; i++) eye(...eyes[i], i, q, c);
+  for (let i = 0; i < 3 + phase * 2; i++) eye(...EYES[i], i, q, c);
   mouth(q, c);
   g.restore();
   for (const s of [-1, 1]) {

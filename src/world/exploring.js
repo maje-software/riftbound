@@ -1,6 +1,6 @@
 // What you do on the other layers: going in and out of caves, mining, wind rings, talking to Aeris. (Written as an entry
-import {upper} from './spans.js';
 // of encounters/fights.js, so hints, the E key, minimap and online sync work by themselves.)
+import { upper } from './spans.js';
 import { clearControls } from '../core/actions.js';
 import { followPlayer } from '../core/camera.js';
 import { DEEP } from '../core/constants.js';

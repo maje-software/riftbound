@@ -77,19 +77,6 @@ export const structures = [
 export let buildingSolids;
 export const npcs = [];
 export const obstacles = [];
-const distantLandmarks = [
-  { x: 3910, y: 620, label: 'THE SUNKEN OBSERVATORY' },
-  { x: 900, y: 3150, label: 'ASHEN WILDS' },
-  { x: 4250, y: 3200, label: 'THE FORGOTTEN SHRINE' },
-  { x: 3900, y: 1760, label: 'THE BLACKSTONE CAMP' },
-  { x: 900, y: 2650, label: 'CINDERWATCH RUINS' },
-  { x: 4380, y: 2380, label: 'THE SHATTERED CAUSEWAY' },
-];
-const frontierCamps = [
-  { x: 3900, y: 1760, r: 155, label: 'Blackstone Camp' },
-  { x: 900, y: 2650, r: 130, label: 'Cinderwatch Ruins' },
-  { x: 4380, y: 2380, r: 145, label: 'Shattered Causeway' },
-];
 function rock(x, y, r) {
   obstacles.push({ x, y, r, type: 'rock' });
 }
@@ -113,6 +100,55 @@ export const cows = [
   speed: 18 + (i % 3) * 5,
 }));
 export const trees = [];
+// Takes the trees that the test picks out of the list, in one pass, and collects them. Their collision goes separately, with
+// forgetTrees() in world/collision.js: whatever is placed in between still keeps clear of them.
+export function fellTrees(test, gone = new Set()) {
+  let kept = 0;
+  for (const t of trees) {
+    if (test(t)) gone.add(t);
+    else trees[kept++] = t;
+  }
+  trees.length = kept;
+  return gone;
+}
+// The record of a creature at its post. extra and ai take the place of the usual numbers.
+export const mobAt = (kind, x, y, hp, extra, ai) => ({
+  kind,
+  x,
+  y,
+  homeX: x,
+  homeY: y,
+  hp,
+  max: hp,
+  r: 18,
+  speed: 80,
+  hit: 0,
+  slow: 0,
+  respawn: 0,
+  respawnDelay: 90,
+  homePatrolIndex: 0,
+  ai: {
+    state: 'idle',
+    returnX: null,
+    returnY: null,
+    aggroRadius: 340,
+    leashDistance: 480,
+    combatSpeed: 1.2,
+    returnSpeed: 1.55,
+    ...ai,
+  },
+  ...extra,
+});
+// The weak beasts around the places where a hero begins.
+export const easyMob = (kind, x, y) =>
+  mobAt(
+    kind,
+    x,
+    y,
+    37,
+    { r: 14, speed: 74, respawnDelay: 27 },
+    { aggroRadius: 185, leashDistance: 340, combatSpeed: 1.32 },
+  );
 export const plainsPlants = [];
 const demonSpawns = [
   [1850, 260, 'demon'],
@@ -235,7 +271,6 @@ function stretchMap() {
       }
     };
   for (const b of structures) move(b, ['wall', 'keep', 'gate'].includes(b.type) ? keep : town);
-  for (const n of npcs) move(n, keep);
   for (const o of [player, ...enemies, ...obstacles, ...cows, ...trees]) move(o, { x: o.x, y: o.y });
   // More herds of cows for the wider plains.
   for (const c of [...cows])
@@ -330,22 +365,11 @@ export function setupMap() {
     )
       trees.push({ x, y, r: 15 + treeRng() * 13 });
   }
-  for (const obj of [
-    player,
-    ...enemies,
-    ...structures,
-    ...npcs,
-    ...obstacles,
-    ...distantLandmarks,
-    ...frontierCamps,
-    ...cows,
-    ...trees,
-  ]) {
+  for (const obj of [player, ...enemies, ...structures, ...obstacles, ...cows, ...trees]) {
     if (!obj) continue;
     for (const key of ['x', 'homeX', 'goalX']) if (Number.isFinite(obj[key])) obj[key] += WEST_EXPANSION;
     for (const point of obj.patrol || []) point.x += WEST_EXPANSION;
   }
-  player.x += 0; // original spawn is now safely inside the expanded map
   // New plains wildlife and creatures occupy the added land, not the former starting area.
   [
     { x: 210, y: 380, phase: 0.2 },
@@ -429,21 +453,10 @@ export function setupMap() {
     plainsPlants.push({ x, y, type: i % 5, scale: 0.65 + ((i * 17) % 45) / 100, phase: (i % 11) * 0.4 });
   }
   // Move every existing world object south, making room for the new northern biome.
-  for (const obj of [
-    player,
-    ...enemies,
-    ...structures,
-    ...npcs,
-    ...obstacles,
-    ...distantLandmarks,
-    ...frontierCamps,
-    ...cows,
-    ...trees,
-  ]) {
+  for (const obj of [player, ...enemies, ...structures, ...obstacles, ...cows, ...trees]) {
     if (!obj) continue;
-    for (const key of ['y', 'homeY', 'goalY', 'returnY']) if (Number.isFinite(obj[key])) obj[key] += NORTH_EXPANSION;
+    for (const key of ['y', 'homeY', 'goalY']) if (Number.isFinite(obj[key])) obj[key] += NORTH_EXPANSION;
     if (Array.isArray(obj.patrol)) for (const point of obj.patrol) if (Number.isFinite(point.y)) point.y += NORTH_EXPANSION;
-    if (obj.ai && Number.isFinite(obj.ai.returnY)) obj.ai.returnY += NORTH_EXPANSION;
   }
   for (const [x, y, kind] of demonSpawns) {
     const ranged = kind === 'demonArcher',
@@ -482,12 +495,10 @@ export function setupMap() {
   respawnPoint = { x: player.x, y: player.y };
   startingBloodAltar = { x: 15680, y: 7580 };
   merchant = { x: player.x - 125, y: player.y + 75 };
-  for (let i = trees.length - 1; i >= 0; i--)
-    if (Math.hypot(trees[i].x - merchant.x, trees[i].y - merchant.y) < 110) trees.splice(i, 1);
+  fellTrees((t) => Math.hypot(t.x - merchant.x, t.y - merchant.y) < 110);
   for (let i = obstacles.length - 1; i >= 0; i--)
     if (Math.hypot(obstacles[i].x - merchant.x, obstacles[i].y - merchant.y) < 65) obstacles.splice(i, 1);
-  for (let i = trees.length - 1; i >= 0; i--)
-    if (Math.hypot(trees[i].x - startingBloodAltar.x, trees[i].y - startingBloodAltar.y) < 155) trees.splice(i, 1);
+  fellTrees((t) => Math.hypot(t.x - startingBloodAltar.x, t.y - startingBloodAltar.y) < 155);
   for (let i = obstacles.length - 1; i >= 0; i--)
     if (Math.hypot(obstacles[i].x - startingBloodAltar.x, obstacles[i].y - startingBloodAltar.y) < 62) obstacles.splice(i, 1);
   clearings.push({ ...respawnPoint, r: 560 }, { ...startingBloodAltar, r: 430 });

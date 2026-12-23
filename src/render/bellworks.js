@@ -220,20 +220,28 @@ function score(h) {
   }
   g.restore();
 }
-export function bellHall(h, lights) {
+// The rim of a hall in 34 places, [i, x, y, chance]: free where a tunnel opens, so that no spire stands in its mouth.
+const rims = new WeakMap();
+function rimOf(h) {
+  let rim = rims.get(h);
+  if (rim) return rim;
+  rims.set(h, (rim = []));
+  for (let i = 0; i < 34; i++) {
+    const a = (tau * i) / 34,
+      d = hallEdge(h, a) + 30,
+      x = d * Math.cos(a),
+      y = d * Math.sin(a);
+    if (!inCave(h.x + x, h.y + y, -18, true)) rim.push([i, x, y, hash2(i, h.seed)]);
+  }
+  return rim;
+}
+export function bellHall(h) {
   const t = state.time,
     c = colors[h.style] || (h.kind === 'vault' ? '#ffc661' : h.kind === 'lake' ? '#3ad9cb' : '#937af5');
   g.save();
   g.translate(h.x, h.y);
   glow(0, 0, h.r, c, 0.21);
-  for (let i = 0; i < 34; i++) {
-    const a = (tau * i) / 34,
-      d = hallEdge(h, a) + 30,
-      x = d * Math.cos(a),
-      y = d * Math.sin(a),
-      v = hash2(i, h.seed);
-    // Leave tunnel mouths free of decorative spires.
-    if (inCave(h.x + x, h.y + y, -18, true)) continue;
+  for (const [i, x, y, v] of rimOf(h)) {
     if (i % 4 === 1) {
       const dy = (t * 0.16 + v) % 1;
       star(x * 0.93 + 18 * Math.sin(dy * 6), y * 0.93 - dy * 60, 3 + v * 6, c);
@@ -244,8 +252,6 @@ export function bellHall(h, lights) {
     p('#352844', [x + 5, y - 43 - v * 47], [x + 27, y + 1], [x + 9, y + 6]);
   }
   if (h.style) {
-    lights.push([h.x, h.y, h.r * 1.48]);
-    lights.push([h.x, h.y - h.r * 0.51, 385]);
     ring(0, 0, h.r * 0.68, h.r * 0.68, c + '47', 4);
     ring(0, 0, h.r * 0.64, h.r * 0.64, c + '49', 2);
     for (let i = 0; i < 32; i++) {

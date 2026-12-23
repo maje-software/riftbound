@@ -92,6 +92,7 @@ function bankArt(field, path, rand, isle) {
             const w = dx / count,
               h = dy / count;
             const p = new Path2D();
+            p.moveTo(0, 0);
             p.lineTo(w, h);
             p.lineTo(w - 6, h + 45);
             p.lineTo(w + 6, h + 118);
@@ -510,11 +511,12 @@ function crossing(b, t) {
     }
   } else {
     box(-336, -125, 672, 250, '#061c3aa8');
+    const water = fade(0, -117, 0, 122, '#bbfff5be', '#35728c84', '#7bdee2a2');
     for (let i = 0; i < 34; i++) {
       const u = (t * 1.9 + i * 0.46) % 1,
         x = -268 + i * 16;
       const y = 100 * u + sin(t * 2 + i) * 7;
-      box(x, -119, 16.6, 220, fade(0, -117, 0, 122, '#bbfff5be', '#35728c84', '#7bdee2a2'));
+      box(x, -119, 16.6, 220, water);
       line('#bcf8ffc2', 3, x, -119 + y, x - 3, -88 + y, x + 1, -45 + y);
       circle(x, 100 + sin(4 * i + t) * 11, 27, 13 + 9 * sin(i + t), '#85e0d6a8');
       circle(x, 100 + sin(7 * i + t) * 12, 15, 3, '#c0fffaa0');

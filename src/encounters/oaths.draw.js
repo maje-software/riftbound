@@ -1,5 +1,7 @@
 // Inlaid tidal halls, captain silhouettes and high-contrast previews of the co-op seals.
 import { ctx as g, cam, W, H } from '../render/canvas.js';
+import { floor } from '../render/battlePaint.js';
+import { keep } from '../render/gradients.js';
 import { glow, plaque } from '../render/landscape.js';
 import { line as l, shape as p, oval as o } from '../render/horses.js';
 import { sea, rooms } from '../world/tide.js';
@@ -24,11 +26,13 @@ function arc(x, y, r, c, w = 2, f = 1) {
 }
 export function deepWater() {
   const t = state.time;
-  const gradient = g.createLinearGradient(0, 0, W, H);
-  gradient.addColorStop(0, '#0c1226');
-  gradient.addColorStop(0.58, '#1c2943');
-  gradient.addColorStop(1, '#090919');
-  g.fillStyle = gradient;
+  g.fillStyle = keep('deep water ' + W + ' ' + H, () => {
+    const gradient = g.createLinearGradient(0, 0, W, H);
+    gradient.addColorStop(0, '#0c1226');
+    gradient.addColorStop(0.58, '#1c2943');
+    gradient.addColorStop(1, '#090919');
+    return gradient;
+  });
   g.fillRect(0, 0, W, H);
   for (let i = 0; i < 64; i++) {
     const d = i % 4,
@@ -46,93 +50,88 @@ export function causeways() {
       right = b.x - b.r + 32,
       span = right - left;
     if (right < cam.x || left > cam.x + W || a.y + 164 < cam.y || a.y - 122 > cam.y + H) continue;
-    const edge = motifs[i][2],
-      tile = span / 10;
+    const edge = motifs[i][2];
     g.save();
-    g.translate(left, a.y);
-    g.lineJoin = 'round';
-    const strip = (y, h, colour) => {
-      g.fillStyle = colour;
-      g.fillRect(0, y, span, h);
-    };
-    // The dark fascia and short buttresses hang over open water along the near edge.
-    strip(-116, 258, '#090f20');
-    strip(118, 17, '#263048');
-    strip(118, 6, '#1a2034');
-    for (let j = 1; j < 10; j++) {
-      const x = tile * j;
-      p(black, [x - 12, 113], [x + 12, 113], [x + 10, 143], [x, 159], [x - 10, 143]);
-      p('#604356', [x - 8, 115], [x + 8, 115], [x + 5, 141], [x, 149], [x - 5, 141]);
-      p('#c68d59', [x, 125], [x + 3, 132], [x, 138], [x - 3, 132]);
-    }
-    // Bevels and thin brass inlays follow the long axis. Keep the central lane clear of combat-like glows.
-    for (let j = 0; j < 10; j++) {
-      const x = tile * j;
-      g.fillStyle = j % 2 ? '#45445a' : '#494961';
-      g.fillRect(x + 1, -113, tile - 2, 226);
-      l('#797486', 2, [x + 3, -112], [x + 3, 111]);
-      l('#292338', 3, [x + tile - 3, -112], [x + tile - 3, 111]);
-      for (const d of [-1, 1]) {
-        p('#2c3148', [x + 6, 89 * d], [x + tile / 2, 67 * d], [x + tile - 6, 89 * d]);
-        l('#a1775c', 2, [x + 6, 89 * d], [x + tile / 2, 67 * d], [x + tile - 6, 89 * d]);
-      }
-    }
-    for (const d of [-1, 1]) {
-      g.save();
-      g.scale(1, d);
-      strip(92, 24, '#111b32');
-      strip(94, 3, bronze);
-      strip(108, 7, '#96604a');
-      strip(109, 2, ivory);
-      for (let j = 1; j < 10; j++) {
-        const x = j * tile;
-        l(edge + '73', 1.5, [x - 22, 102], [x + 22, 102]);
-        p(black, [x - 17, 103], [x, 88], [x + 17, 103], [x, 117]);
-        p('#cf9964', [x - 12, 103], [x, 92], [x + 12, 103], [x, 114]);
-        p(black, [x - 9, 103], [x, 96], [x + 9, 103], [x, 110]);
-        o(x, 103, 4, 4, edge);
-        if (j % 2) glow(x, 103, 20, edge, 0.4 + 0.13 * Math.sin(state.time * 2 - j));
-      }
-      g.restore();
-    }
-    // Contact shadows land on the deck, never on the mosaics painted afterwards.
-    const shadow = g.createLinearGradient(0, 0, span, 0);
-    for (const [pos, c] of [
-      [0, '#040719f2'],
-      [0.07, '#040719a0'],
-      [0.17, '#04071900'],
-      [0.83, '#04071900'],
-      [0.93, '#040719a0'],
-      [1, '#040719f2'],
-    ])
-      shadow.addColorStop(pos, c);
-    strip(-116, 258, shadow);
+    g.translate(left + span / 2, a.y);
+    floor('causeway' + i, span, 330, () => {
+      g.translate(-span / 2, 0);
+      paintCauseway(span, edge);
+    });
+    // Five lanterns a side. The first and the last stand in the shadow of a hall.
+    for (const d of [-1, 1])
+      for (let j = 1; j < 10; j += 2)
+        glow((j / 10 - 0.5) * span, 103 * d, 20, edge, (0.4 + 0.13 * Math.sin(state.time * 2 - j)) * (j % 8 === 1 ? 0.6 : 1));
     g.restore();
   }
+}
+function paintCauseway(span, edge) {
+  g.lineCap = 'butt';
+  const tile = span / 10;
+  const strip = (y, h, colour) => {
+    g.fillStyle = colour;
+    g.fillRect(0, y, span, h);
+  };
+  // The dark fascia and short buttresses hang over open water along the near edge.
+  strip(-116, 258, '#090f20');
+  strip(118, 17, '#263048');
+  strip(118, 6, '#1a2034');
+  for (let j = 1; j < 10; j++) {
+    const x = tile * j;
+    p(black, [x - 12, 113], [x + 12, 113], [x + 10, 143], [x, 159], [x - 10, 143]);
+    p('#604356', [x - 8, 115], [x + 8, 115], [x + 5, 141], [x, 149], [x - 5, 141]);
+    p('#c68d59', [x, 125], [x + 3, 132], [x, 138], [x - 3, 132]);
+  }
+  // Bevels and thin brass inlays follow the long axis. Keep the central lane clear of combat-like glows.
+  for (let j = 0; j < 10; j++) {
+    const x = tile * j;
+    g.fillStyle = j % 2 ? '#45445a' : '#494961';
+    g.fillRect(x + 1, -113, tile - 2, 226);
+    l('#797486', 2, [x + 3, -112], [x + 3, 111]);
+    l('#292338', 3, [x + tile - 3, -112], [x + tile - 3, 111]);
+    for (const d of [-1, 1]) {
+      p('#2c3148', [x + 6, 89 * d], [x + tile / 2, 67 * d], [x + tile - 6, 89 * d]);
+      l('#a1775c', 2, [x + 6, 89 * d], [x + tile / 2, 67 * d], [x + tile - 6, 89 * d]);
+    }
+  }
+  for (const d of [-1, 1]) {
+    g.save();
+    g.scale(1, d);
+    strip(92, 24, '#111b32');
+    strip(94, 3, bronze);
+    strip(108, 7, '#96604a');
+    strip(109, 2, ivory);
+    for (let j = 1; j < 10; j++) {
+      const x = j * tile;
+      l(edge + '73', 1.5, [x - 22, 102], [x + 22, 102]);
+      p(black, [x - 17, 103], [x, 88], [x + 17, 103], [x, 117]);
+      p('#cf9964', [x - 12, 103], [x, 92], [x + 12, 103], [x, 114]);
+      p(black, [x - 9, 103], [x, 96], [x + 9, 103], [x, 110]);
+      o(x, 103, 4, 4, edge);
+    }
+    g.restore();
+  }
+  // Contact shadows land on the deck, never on the mosaics painted afterwards.
+  const shadow = g.createLinearGradient(0, 0, span, 0);
+  for (const [pos, c] of [
+    [0, '#040719f2'],
+    [0.07, '#040719a0'],
+    [0.17, '#04071900'],
+    [0.83, '#04071900'],
+    [0.93, '#040719a0'],
+    [1, '#040719f2'],
+  ])
+    shadow.addColorStop(pos, c);
+  strip(-116, 258, shadow);
 }
 export function mosaic(i, h) {
   const [a, b, c] = motifs[i];
   g.save();
   g.translate(h.x, h.y);
-  g.scale(h.r/650,h.r/650);
-  const grad = g.createRadialGradient(0, 0, 42, 0, 0, 650);
-  grad.addColorStop(0, a);
-  grad.addColorStop(0.9, b);
-  grad.addColorStop(1, a);
-  o(0, 0, 647, 647, grad);
-  for (let k = 0; k < 24; k++) {
-    g.rotate(tau / 24);
-    const tint = k % 2 ? c + '12' : '#0d0b231c';
-    p(tint, [0, 0], [-77, -588], [77, -588]);
-    p(c + '32', [0, -539], [-24, -505], [0, -588], [24, -505]);
-    p(b, [0, -565], [-8, -538], [0, -547], [8, -538]);
-    if (k % 3 === 0) {
-      l(c + '45', 2, [-70, -319], [0, -476], [70, -319]);
-      p(c + '28', [0, -458], [-39, -295], [0, -206], [39, -295]);
-      p(b, [0, -420], [-21, -278], [0, -302], [21, -278]);
-    }
-  }
-  for (const r of [120, 130, 204, 322, 506, 517, 585, 625, 642]) arc(0, 0, r, c + (r > 580 ? '99' : '38'), r === 130 ? 5 : 2);
+  floor('crown-hall' + i, 2 * h.r, 2 * h.r, () => {
+    g.scale(h.r / 650, h.r / 650);
+    paintHall(a, b, c);
+  });
+  g.scale(h.r / 650, h.r / 650);
   g.save();
   g.rotate(Math.sin(state.time * 0.31) * 0.16);
   for (let a = 0; a < 8; a++) {
@@ -163,6 +162,28 @@ export function mosaic(i, h) {
     for (const s of [-1, 1]) l(c + '70', 9, [s * 54, 48], [s * 77, -38], [s * 31, -8], [0, -66], [0, 46], [s * 54, 48]);
   }
   g.restore();
+}
+function paintHall(a, b, c) {
+  g.lineCap = 'butt';
+  g.lineJoin = 'miter';
+  const grad = g.createRadialGradient(0, 0, 42, 0, 0, 650);
+  grad.addColorStop(0, a);
+  grad.addColorStop(0.9, b);
+  grad.addColorStop(1, a);
+  o(0, 0, 647, 647, grad);
+  for (let k = 0; k < 24; k++) {
+    g.rotate(tau / 24);
+    const tint = k % 2 ? c + '12' : '#0d0b231c';
+    p(tint, [0, 0], [-77, -588], [77, -588]);
+    p(c + '32', [0, -539], [-24, -505], [0, -588], [24, -505]);
+    p(b, [0, -565], [-8, -538], [0, -547], [8, -538]);
+    if (k % 3 === 0) {
+      l(c + '45', 2, [-70, -319], [0, -476], [70, -319]);
+      p(c + '28', [0, -458], [-39, -295], [0, -206], [39, -295]);
+      p(b, [0, -420], [-21, -278], [0, -302], [21, -278]);
+    }
+  }
+  for (const r of [120, 130, 204, 322, 506, 517, 585, 625, 642]) arc(0, 0, r, c + (r > 580 ? '99' : '38'), r === 130 ? 5 : 2);
 }
 export function embellish(i, t, c, raised) {
   if (i === 0) {

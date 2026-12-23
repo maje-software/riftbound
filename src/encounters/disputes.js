@@ -4,7 +4,7 @@ import { alivePlayers, forEachHittable } from '../core/party.js';
 import { asPlayer, lootState, player, slots, state } from '../core/state.js';
 import { battleCue, fronts, moveCompany, muster, sealCompany, sign } from '../enemies/companies.js';
 import { grantCurrency } from '../items/loot.js';
-import { receiveHealing } from '../player/abilities/hemomancer.js';
+import { receiveHealing } from '../player/healing.js';
 import { hurtPlayer } from '../player/damage.js';
 import { airborne } from '../player/flight.js';
 import { killXp } from '../player/progress.js';
@@ -19,7 +19,6 @@ import { war } from './war.js';
 const here = () => disputeAt(player.x, player.y);
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const wait = (at) => Math.max(0, Math.ceil(at - state.time));
-const faction = () => slots[0]?.progress.war?.side;
 const assistance = new WeakMap();
 const frontList = [fronts.isle, fronts.weir];
 const captureRadius = 175;
@@ -42,7 +41,7 @@ function delivery(id, side, rewarded = new Map()) {
 function escort(front) {
   const ds = disputeState[front.id];
   if (!ds.escortUntil) return;
-  if (!ds.owner || ds.owner !== faction() || ds.planted !== ds.owner || !front.visitors.some((s) => guarding(s, front.id))) {
+  if (!ds.owner || ds.owner !== war.pledge || ds.planted !== ds.owner || !front.visitors.some((s) => guarding(s, front.id))) {
     ds.escortUntil = 0;
     ds.convoy = null;
     for (const s of front.visitors) asPlayer(s, () => toast('CONVOY WITHDREW · RALLY AGAIN AT THE STANDARD'));
@@ -63,7 +62,7 @@ function slain(e) {
 }
 
 function contribute(id) {
-  assistance.set(player, { id, side: faction(), until: state.time + 23 });
+  assistance.set(player, { id, side: war.pledge, until: state.time + 23 });
 }
 
 function capture(front, push, seconds) {
@@ -77,7 +76,7 @@ function capture(front, push, seconds) {
     asPlayer(s, () => {
       const credit = assistance.get(player);
       const helped = credit?.id === front.id && credit.side === ds.owner && credit.until > state.time;
-      if (ds.owner === faction() && (helped || guarding(s, front.id))) {
+      if (ds.owner === war.pledge && (helped || guarding(s, front.id))) {
         const before = lootState.coins;
         didService('banner');
         didDeed('banner');
@@ -99,11 +98,11 @@ function capture(front, push, seconds) {
 function contest(front, advantage, seconds) {
   const f = disputes[front.id],
     ds = disputeState[front.id];
-  const players = faction() ? front.visitors.filter((s) => guarding(s, front.id)) : [];
+  const players = war.pledge ? front.visitors.filter((s) => guarding(s, front.id)) : [];
   let push = 0;
   for (const e of front.troops)
     if (e.hp > 0 && distance(e, f) <= captureRadius) push += sign(e.side) * (e.role === 'captain' ? 2 : 1);
-  if (players.length) push += sign(faction()) * (2 + players.length);
+  if (players.length) push += sign(war.pledge) * (2 + players.length);
   if (ds.planted) push += sign(ds.planted) * 3;
   capture(front, Math.max(-5, Math.min(5, push + sign(advantage) * 0.4)) / 29, seconds);
 }
@@ -112,7 +111,7 @@ function contest(front, advantage, seconds) {
 function broadside(side, manual = false) {
   const front = fronts.isle;
   const targets = front.troops.filter((e) => e.side !== side && e.hp > 0);
-  if (!manual && faction() && side !== faction())
+  if (!manual && war.pledge && side !== war.pledge)
     for (const s of front.visitors) if (distance(s.avatar, disputes.isle) < 370 && !airborne(s.avatar)) targets.push(s.avatar);
   targets.sort((a, b) => distance(disputes.isle, a) - distance(disputes.isle, b));
   for (let i = 0; i < (manual ? 2 : 1); i++) {
@@ -319,7 +318,7 @@ function hint() {
 function start() {
   const i = atSite();
   if (i < 0) return;
-  const a = action(i, here(), faction());
+  const a = action(i, here(), war.pledge);
   if (a.message || a.delay) return toast(a.message || 'READY IN ' + a.delay + 's');
   a.perform();
 }

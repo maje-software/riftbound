@@ -47,16 +47,11 @@ export const blood = {
   beamIn: 8,
   special: null,
   specialIn: 25,
-  vx: 0,
-  vy: 0,
   transform: 0,
   deathX: 0,
   deathY: 0,
 };
 export const isBlood = (e) => e.kind === 'amathis' || e.kind === 'bloodMirror';
-function findBloodAltar() {
-  return { ...startingBloodAltar };
-}
 export function bloodHurt(dmg, label) {
   if (player.inv > 0 || state.dead) return;
   hurtPlayer(dmg, 0.64, 16, label, true, 'atLeast');
@@ -128,10 +123,21 @@ function bloodVolley(e, n, speed, damage, aim = 0, spread = Math.PI * 2) {
     );
   }
 }
+// How fast each player is moving, smoothed over a tenth of a second or so: Amathis, its mirrors and NULL aim ahead with it.
+const pace = new WeakMap(); // avatar -> { x, y }
+// The current player just moved from (fromX, fromY); once per tick, on the host (player/movement.js).
+export function trackPace(dt, fromX, fromY) {
+  let v = pace.get(player);
+  if (!v) pace.set(player, (v = { x: 0, y: 0 }));
+  v.x += (clamp((player.x - fromX) / Math.max(dt, 0.001), -320, 320) - v.x) * Math.min(1, dt * 12);
+  v.y += (clamp((player.y - fromY) / Math.max(dt, 0.001), -320, 320) - v.y) * Math.min(1, dt * 12);
+}
 export function bloodPredict(t) {
-  const dx = blood.vx * t,
-    dy = blood.vy * t;
-  return { x: clamp(player.x + dx, 20, world.w - 20), y: clamp(player.y + dy, 20, world.h - 20) };
+  const v = pace.get(player);
+  return {
+    x: clamp(player.x + (v ? v.x * t : 0), 20, world.w - 20),
+    y: clamp(player.y + (v ? v.y * t : 0), 20, world.h - 20),
+  };
 }
 export function bloodchainStrike(origin, target, damage, skillIndex = 0) {
   if (!player.bloodWeapon || !target) return;
@@ -222,7 +228,8 @@ export function completeBloodSummon(skip = false) {
   if (blood.state !== 'summoning') return false;
   if (skip) emit({ type: 'voiceStop' });
   const a = blood.altar,
-    e = bloodEntity(clamp(a.x + 150, 70, world.w - 70), clamp(a.y - 100, 70, world.h - 70));
+    // Its health follows the player it is after, also when somebody else skips the scene.
+    e = asPlayer(bloodFocus || curSlot, () => bloodEntity(clamp(a.x + 150, 70, world.w - 70), clamp(a.y - 100, 70, world.h - 70)));
   blood.entity = e;
   enemies.push(e);
   blood.state = 'fighting';
@@ -232,13 +239,13 @@ export function completeBloodSummon(skip = false) {
   blood.specialIn = 15 + simRng() * 30;
   blood.flash = 0.8;
   setShake(35);
-  player.inv = 1.8;
+  forEachParticipant(a, () => (player.inv = 1.8)); // everybody: the scene had shielded them all for longer
   splitBlood(true);
   blood.age = 6.2;
   return true;
 }
 export function updateBlood(dt) {
-  if (!blood.altar) blood.altar = findBloodAltar();
+  blood.altar ||= { ...startingBloodAltar };
   blood.flash = Math.max(0, blood.flash - dt * 1.7);
   blood.voiceTime = Math.max(0, blood.voiceTime - dt);
   blood.after = Math.max(0, blood.after - dt);
@@ -375,7 +382,10 @@ export function updateBloodEntity(e, dt) {
     e.attackIn -= dt;
     if (e.attackIn <= 0) {
       e.attackIn = 3.6 - ph * 0.28 + e.seed * 0.12;
-      if (d < 600) bloodVolley(e, 1, 200 + ph * 20, 10 + ph, Math.atan2(bloodPredict(0.38).y - e.y, bloodPredict(0.38).x - e.x));
+      if (d < 600) {
+        const at = bloodPredict(0.38);
+        bloodVolley(e, 1, 200 + ph * 20, 10 + ph, Math.atan2(at.y - e.y, at.x - e.x));
+      }
     }
   }
 }
@@ -437,7 +447,7 @@ export function finishBlood(e) {
   setShake(35);
   toast('AMATHIS SHATTERED · THE BLOOD MOON FADES');
 }
-export function tickBloodMarks(dt) {
+function tickBloodMarks(dt) {
   for (let i = blood.marks.length - 1; i >= 0; i--) {
     const m = blood.marks[i];
     m.left -= dt;
@@ -451,7 +461,7 @@ export function tickBloodMarks(dt) {
     if (m.left < -0.28) blood.marks.splice(i, 1);
   }
 }
-export function beamHitCheck(b) {
+function beamHitCheck(b) {
   forEachHittable(() => {
     for (const l of beamSegments(b))
       if (segmentHitsCircle(...l, player.x, player.y, player.r + 13) && canReach(blood.entity, player, 'spell')) {
@@ -460,7 +470,7 @@ export function beamHitCheck(b) {
       }
   });
 }
-export function tickEclipse(dt) {
+function tickEclipse(dt) {
   if (blood.special) {
     const q = blood.special;
     q.age += dt;
@@ -490,12 +500,9 @@ export function tickEclipse(dt) {
   }
 }
 // ---- Multiplayer helpers for the tick ----
-export let bloodFocus = null; // the player Amathis is focused on this tick (its velocity feeds blood.vx/vy)
+let bloodFocus = null; // the player Amathis is after this tick
 export function worldBloodAmount() {
   return blood.state === 'fighting' ? 1 : blood.state === 'defeated' ? clamp(blood.after / 6, 0, 1) : 0;
-}
-export function setBloodFocus(v) {
-  return (bloodFocus = v);
 }
 
 function resetBlood() {
@@ -504,6 +511,9 @@ function resetBlood() {
   blood.entity = null;
   blood.phase = 1;
   blood.age = 0;
+  blood.transform = 0;
+  blood.pattern = 0;
+  blood.invoke = false;
   blood.marks.length = 0;
   blood.beam = null;
   blood.special = null;
@@ -529,7 +539,7 @@ export const bloodFight = {
   busy: () => blood.state === 'summoning' || blood.state === 'fighting',
   reset: resetBlood,
   update(dt) {
-    setBloodFocus(nearestAlive(blood.entity || blood.altar || startingBloodAltar));
+    bloodFocus = nearestAlive(blood.entity || blood.altar || startingBloodAltar);
     if (!dungeon.active) asPlayer(bloodFocus, () => updateBlood(dt));
   },
   freezes: () => blood.state === 'summoning',
@@ -540,7 +550,7 @@ export const bloodFight = {
     finishBlood(e);
   },
   state: blood,
-  syncSkip: ['marks', 'vx', 'vy'],
+  syncSkip: ['marks'],
   hazards: () => [['B', blood.marks]],
   guestTick(dt) {
     tickBloodMarks(dt);

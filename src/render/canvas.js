@@ -15,8 +15,9 @@ export function finishGround() {
   ctx = display;
   H = originalHeight;
 }
-// Draw on another canvas for a moment with everything that draws on `ctx` (a picture made once from shapes).
-export function paintOn(target, paint) {
+// Draw on another canvas for a moment with everything that draws on `ctx` (a picture made once from shapes). The world's
+// own context comes back even if a painter fails.
+export function onSurface(target, paint) {
   const was = ctx;
   ctx = target;
   try {
@@ -27,9 +28,9 @@ export function paintOn(target, paint) {
 }
 export let W = innerWidth,
   H = innerHeight,
-  DPR = 1,
   renderQuality = 1,
   zoom = 1;
+let DPR = 1;
 export function resize() {
   // Auto paints at most about 1080p worth of pixels (more costs every frame on laptops with 125–150 % scaling).
   // High also supports 4K / Retina, with a bounded backing store.
@@ -257,9 +258,3 @@ function goodFrame() {
   else knocking = false;
 }
 if (GECKO) tend(canvas, display);
-
-// Use a private target for a synchronous sprite pass, restoring the world context even if a draw fails.
-export function onSurface(g,draw) {
-  const original = ctx;
-  try {ctx=g;draw()} finally {ctx=original}
-}

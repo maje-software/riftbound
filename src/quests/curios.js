@@ -27,7 +27,7 @@ const GRAVES = {
   ],
 };
 const KINDS = {
-  fountain: { r: 96, hint: 'THROW IN ONE GOLD AND MAKE A WISH' },
+  fountain: { r: 96, hint: 'THROW IN ONE GOLD AND MAKE A WISH', price: 1 },
   statue: { r: 84, hint: 'LOOK THE STATUE IN THE EYE' },
   well: { r: 70, hint: 'SHOUT INTO THE WELL' },
   graves: { r: 110, hint: 'READ A GRAVESTONE' },
@@ -44,7 +44,6 @@ export const curioHere = () => onGround(player) && curios.find((o) => closeEnoug
 
 const ACTS = {
   fountain(o, n) {
-    if (!pay({ coin: 1 })) return toast('YOU WISH THAT YOU HAD ONE GOLD');
     if (n === 12) {
       grantCurrency('coin', 100);
       return toast('THIRTEEN WISHES · THE FOUNTAIN SIGHS, AND GIVES THEM ALL BACK · +100 GOLD');
@@ -102,9 +101,11 @@ const ACTS = {
 export function useCurio(o) {
   const seen = (progress().curios ??= {}),
     key = o.side + o.kind,
-    n = seen[key] || 0;
+    n = seen[key] || 0,
+    { price } = KINDS[o.kind];
+  gameSfx('ui');
+  if (price && !pay({ coin: price })) return toast('YOU WISH THAT YOU HAD ONE GOLD'); // and it does not count as a wish
   seen[key] = n + 1;
   if (!n) gainXp(5);
-  gameSfx('ui');
   ACTS[o.kind](o, n);
 }

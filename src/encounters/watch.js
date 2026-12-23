@@ -11,33 +11,34 @@ import { prosperityLevel } from '../world/prosperity.js';
 import { enemies } from '../world/map.js';
 
 export const watch = { volleys: [] };
-const clocks = new Map(),
-  target = new WeakMap();
+const shots = new Map(), // guard -> { next }: when it may shoot again
+  raids = new Map(), // outpost -> when the next raiders come. A wipe does not bring them sooner: the last ones may still be there.
+  target = new WeakMap(),
+  walkers = new Map(); // province -> its patrol. The same objects every time: asked for on every tick and every frame.
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 // The two relief archers walk opposite sides of the open lane from the gate to the highway.
 // Both machines know the clock and the route count. Only the host calls defend() on their behalf.
 export function roadPatrol(p) {
   const level = prosperityLevel(p.side);
-  if (!level) return [];
+  let patrol = walkers.get(p.id);
+  if (!patrol) walkers.set(p.id, (patrol = []));
+  patrol.length = Math.min(patrol.length, level);
+  if (!level) return patrol;
   const dx = Math.sign(p.spur.x - p.x),
     dy = Math.sign(p.spur.y - p.y),
     length = distance(p, p.spur),
     outer = length - 14,
     inner = p.r - 55,
     phase = state.time * 0.58 + p.x * 0.12;
-  const patrol = [];
   for (let i = 0; i < level; i++) {
     const sign = i ? 1 : -1,
       along = inner + (outer - inner) * (0.5 + sign * Math.sin(phase) * 0.5),
       cross = 17 * sign,
       outward = sign * Math.cos(phase) > 0 ? 1 : -1;
-    patrol.push({
-      id: p.id + '-patrol-' + i,
-      side: p.side,
-      x: p.x + dx * along - dy * cross,
-      y: p.y + dy * along + dx * cross,
-      face: Math.atan2(outward * dy, outward * dx),
-    });
+    const n = (patrol[i] ??= { id: p.id + '-patrol-' + i, side: p.side });
+    n.x = p.x + dx * along - dy * cross;
+    n.y = p.y + dy * along + dx * cross;
+    n.face = Math.atan2(outward * dy, outward * dx);
   }
   return patrol;
 }
@@ -91,17 +92,14 @@ function raidMob(e, dt) {
     watch.volleys.push({ guard: g.id, post: g.provinceId, x: e.x, y: e.y, hit: true, at: state.time });
     burst(g.x, g.y - 13, '#ff9f66', 4);
     // Getting hit interrupts a shot. The other sentry keeps covering the road.
-    const c = clocks.get(g.id);
+    const c = shots.get(g.id);
     if (c) c.next = Math.max(c.next, state.time + 0.54);
   }
 }
 function defend(p, g) {
   if(!presentGuard(g.id))return;
-  let c = clocks.get(g.id);
-  if (!c) {
-    c = { next: 0 };
-    clocks.set(g.id, c);
-  }
+  let c = shots.get(g.id);
+  if (!c) shots.set(g.id, (c = { next: 0 }));
   if (state.time < c.next) return;
   let enemy,
     reach = 340;
@@ -150,10 +148,10 @@ function update() {
   for (const p of provinces) {
     if (!slots.some((s) => Math.abs(s.avatar.x - p.x) < 1300 && Math.abs(s.avatar.y - p.y) < 1300)) continue;
     if (p.kind === 'outpost') {
-      const next = clocks.get(p.id);
-      if (next === undefined) clocks.set(p.id, state.time + 3);
+      const next = raids.get(p.id);
+      if (next === undefined) raids.set(p.id, state.time + 3);
       else if (state.time >= next) {
-        clocks.set(p.id, state.time + 68);
+        raids.set(p.id, state.time + 68);
         raid(p);
       }
     }
@@ -173,7 +171,7 @@ export const watchFight = {
     burst(e.x, e.y, '#ffb857', 8);
   },
   reset() {
-    clocks.clear();
+    shots.clear();
     watch.volleys.length = 0;
   },
 };

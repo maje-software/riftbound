@@ -1,6 +1,7 @@
 // Shared footfalls, recovery, weapons and cloth for travelling combatants. Pose memory lives only in the renderer.
 import { state } from '../core/state.js';
 import { ctx as g } from './canvas.js';
+import { linear } from './gradients.js';
 import { line, oval, shape } from './horses.js';
 
 export const ink = '#1a1427',
@@ -9,11 +10,7 @@ export const ink = '#1a1427',
 const silhouettes = new Map(),
   poses = new WeakMap();
 const sat = (v) => Math.max(0, Math.min(1, v));
-export function gradient(x, y, dx, dy, ...colours) {
-  const grad = g.createLinearGradient(x, y, x + dx, y + dy);
-  for (let i = 0; i < colours.length; i++) grad.addColorStop(i / (colours.length - 1), colours[i]);
-  return grad;
-}
+export const gradient = (x, y, dx, dy, ...colours) => linear(x, y, x + dx, y + dy, ...colours);
 export function piece(d, fill, weight = 1.55, edge = ink) {
   // Static artwork only. All moving joints use the context transform, never animated path strings.
   let p = silhouettes.get(d);

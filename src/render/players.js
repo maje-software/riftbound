@@ -66,12 +66,14 @@ export function drawOrigin() {
   }
   if (a.bannerUntil > t) {
     ctx.strokeStyle = '#ffb36b';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.ellipse(0, 10, 25, 11, 0, 0, 6.283);
     ctx.stroke();
   }
   if (a.emberRegenBuff > 0) {
     ctx.strokeStyle = '#8effad';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.ellipse(0, 8, 22 + Math.sin(t * 5) * 2, 9, 0, 0, 6.283);
     ctx.stroke();
@@ -92,6 +94,7 @@ export function drawOrigin() {
   if (death > 0) {
     ctx.globalAlpha = 1 - death;
     ctx.strokeStyle = d.color;
+    ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.ellipse(0, 7, 15 + death * 45, 7 + death * 20, 0, 0, 6.283);
     ctx.stroke();

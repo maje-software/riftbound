@@ -10,11 +10,12 @@ import { dungeon } from './dungeon.js';
 import { encounterActive } from './rules.js';
 import { bossRelic } from '../items/gear.js';
 import { hurtPlayer } from '../player/damage.js';
-import { gainXp } from '../player/progress.js';
+import { killXp } from '../player/progress.js';
 import { enemies, sealSite } from '../world/map.js';
 
 // One-time optional world boss.
 export const nearSeal = (a = player, r = 620) => Math.hypot(a.x - sealSite.x, a.y - sealSite.y) < r;
+export const PAUSES = [0, 2.8, 2.25, 1.8]; // seconds between attacks, by phase (its pose reads them too: render/abyssal.js)
 export const ritual = {
   awake: false,
   kills: 0,
@@ -47,7 +48,7 @@ export function recordMonkeyKill(increment = true) {
   toast('TEN SOULS · THE GOD BENEATH AWAKENS');
   gameSfx('summon');
 }
-export function updateRitual(dt) {
+function updateRitual(dt) {
   ritual.flash = Math.max(0, ritual.flash - dt * 1.5);
   ritual.after = Math.max(0, ritual.after - dt);
   if (ritual.state === 'summoning') {
@@ -88,7 +89,7 @@ export function updateRitual(dt) {
   }
   tickRitualMarks(dt);
 }
-export function updateHorror(e, dt) {
+function updateHorror(e, dt) {
   e.hit = Math.max(0, e.hit - dt);
   e.slow = Math.max(0, e.slow - dt);
   const phase = e.hp / e.max <= 0.3 ? 3 : e.hp / e.max <= 0.65 ? 2 : 1;
@@ -111,7 +112,7 @@ export function updateHorror(e, dt) {
   e.attackIn -= dt;
   if (e.attackIn <= 0) {
     e.pattern++;
-    e.attackIn = [0, 2.8, 2.25, 1.8][phase];
+    e.attackIn = PAUSES[phase];
     if (e.pattern % 2 === 1) {
       const n = phase === 1 ? 1 : phase === 2 ? 3 : 5;
       for (let i = 0; i < n; i++) {
@@ -159,7 +160,7 @@ export function updateHorror(e, dt) {
     hurtPlayer(16 * BOSS_DAMAGE, 0.75, 12, 'Abyssal Horror');
   }
 }
-export function finishHorror(e) {
+function finishHorror(e) {
   ritual.state = 'defeated';
   ritual.marks.length = 0;
   ritual.after = 3;
@@ -179,7 +180,7 @@ export function finishHorror(e) {
         bob: i,
       });
     }
-    gainXp(13);
+    killXp(e, 13);
   });
   burst(e.x, e.y, '#f2a1ff', 36);
   toast('N’ZHALOTH BANISHED · THE WORLD REMEMBERS');
@@ -195,7 +196,7 @@ export function finishHorror(e) {
 // ---- Hazard ticks (Phase 4): one function per hazard kind, each checks only the players this machine is
 // responsible for (hittablePlayers). The host runs them inside the encounter updates; a network guest runs
 // the same functions for its own player.
-export function tickRitualMarks(dt) {
+function tickRitualMarks(dt) {
   for (let i = ritual.marks.length - 1; i >= 0; i--) {
     const m = ritual.marks[i];
     m.left -= dt;

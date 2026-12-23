@@ -1,4 +1,4 @@
-// Ground effects of abilities: Earthshatter, War Banner, Bone Graves, Consecration, Rain of Arrows, Meteor, Smoke Bomb.
+// Ground effects of abilities: Earthshatter, War Banner, Bone Graves, Rain of Arrows, Meteor, Smoke Bomb.
 import { elementHit } from '../combat/elements.js';
 import { quenchArea, smashArea } from '../world/breakables.js';
 import { burst, gameSfx, shakeAtLeast } from '../core/events.js';

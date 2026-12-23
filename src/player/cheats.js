@@ -5,7 +5,7 @@ import { player, state } from '../core/state.js';
 import { canHit, defeatEnemy } from './combat.js';
 import { enemies } from '../world/map.js';
 
-export const STRIKE_SHARE = 0.08,
+const STRIKE_SHARE = 0.08,
   STRIKE_COOLDOWN = 0.3;
 
 // The target: the creature at (x, y) (where the mouse is), else the biggest foe within 900 of you.
@@ -31,7 +31,7 @@ export function debugStrike(x, y) {
   addDamageNumber({
     x: t.x,
     y: t.y - (t.r || 18) - 5,
-    text: Math.round(dealt) + ' (8%)',
+    text: `${Math.round(dealt)} (${Math.round(STRIKE_SHARE * 100)}%)`,
     life: 0.8,
     max: 0.8,
     vy: -42,

@@ -115,7 +115,7 @@ function waves(g,t,x,y,w,night){
  g.globalAlpha=1;
 }
 let ship;
-export function drawPassage(g,westbound,p,night=isNight()){
+function drawPassage(g,westbound,p,night=isNight()){
  const t=p*4.8;
  g.save();g.setTransform(g.canvas.width/1280,0,0,g.canvas.height/720,0,0);
  // The packet sprite faces right. Mirror the ship, wake and headlands en route to the western isles.

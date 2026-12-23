@@ -1,8 +1,7 @@
 // The guide (H): what the currencies are for, the factions, the gods, mounts, shops, rare beasts, the raid, the keys.
 import { ultimates } from '../player/ultimates.js';
 import { CLASS_DEFS } from '../player/origins.js';
-import { prettyKey } from './bindings.js';
-const key = (id) => prettyKey(id).replaceAll('&', '&amp;').replaceAll('<', '&lt;');
+import { keyHtml as key } from './bindings.js';
 const keys = (ids) => ids.map(key).join(' · ');
 import { blessings } from '../encounters/boons.js';
 import { lootState, state } from '../core/state.js';
@@ -10,7 +9,7 @@ import { rares, rareTypes } from '../enemies/rares.js';
 import { ROSTER } from '../enemies/roster.js';
 import { VENDORS } from '../items/vendors.js';
 import { FAITHS, FAITH_RANKS, faithOf, faithRank, graceReadyIn, likesText } from '../player/faith.js';
-import { FACTIONS as STANDING, standing } from '../player/standing.js';
+import { HOME_FACTIONS as STANDING, standing } from '../player/standing.js';
 import { lootItems } from '../items/loot.js';
 import { inCity } from '../world/city.js';
 import { districtAt, districts } from '../world/relief.js';
@@ -115,7 +114,7 @@ const PAGES = {
       ) +
       article(
         'The old mine lifts',
-        'Choose a lift in Find a landmark on the atlas. Approach the lantern at the rim, press E to ride down and climb back by the same light. The Rootwell leads to the Copper Steps, the Rime Cage to the Ember Loom and the Glowspindle to the Choir of Crystals.',
+        `Choose a lift in Find a landmark on the atlas. Approach the lantern at the rim, press ${key('e')} to ride down and climb back by the same light. The Rootwell leads to the Copper Steps, the Rime Cage to the Ember Loom and the Glowspindle to the Choir of Crystals.`,
       ) +
       article(
         'Swing speed and effects',
@@ -135,7 +134,7 @@ const PAGES = {
       ) +
       article(
         'Felling trees and breaking supplies',
-        'Target a trunk, crate, cask or urn and hold your primary attack. Axes cut deeper. Press I near wood to set it alight, or use a Meteor. Clay must be smashed. The path opens when a tree falls. Stumps regrow in three and a half minutes if the ground is clear.',
+        `Target a trunk, crate, cask or urn and hold your primary attack. Axes cut deeper. Press ${key('i')} near wood to set it alight, or use a Meteor. Clay must be smashed. The path opens when a tree falls. Stumps regrow in three and a half minutes if the ground is clear.`,
       ) +
       article(
         'Fighting on slopes',
@@ -175,11 +174,11 @@ const PAGES = {
       ) +
       article(
         'Blackwake Hold · The Blood Court',
-        'Seize the three brands and return to the gate. Take the Shroud and press E again to enter. Clear three floors to reach the throne. Each victory restores some health and Ember. Climb the north stair and press E to move your party up together. Cleared floors stay unlocked. Drink from the chalice to summon Blood King Hemon. Resist the pull, jump the blast and leave the red seal before returning to its mint centre. Kill the Marshal and Abbess to break the pact. Watch the rim. On exposed boss platforms, falling is fatal.',
+        `Seize the three brands and return to the gate. Take the Shroud and press ${key('e')} again to enter. Clear three floors to reach the throne. Each victory restores some health and Ember. Climb the north stair and press ${key('e')} to move your party up together. Cleared floors stay unlocked. Drink from the chalice to summon Blood King Hemon. Resist the pull, jump the blast and leave the red seal before returning to its mint centre. Kill the Marshal and Abbess to break the pact. Watch the rim. On exposed boss platforms, falling is fatal.`,
       ) +
       article(
         'A throne of your own',
-        'After the coronation press Home on safe ground to return. Use E at the throne to choose where you wake after dying on the surface. Veyra restores health and ember. Corvin renews abilities. Sable sends you to Emberwatch. For a rematch, use the echo below the throne. Return to the outer gate to replay all three floors. The crown and its rewards can only be claimed once.',
+        `After the coronation press ${key('home')} on safe ground to return. Use ${key('e')} at the throne to choose where you wake after dying on the surface. Veyra restores health and ember. Corvin renews abilities. Sable sends you to Emberwatch. For a rematch, use the echo below the throne. Return to the outer gate to replay all three floors. The crown and its rewards can only be claimed once.`,
       ) +
       article(
         'The Hollow Archive · Mythic',
@@ -237,7 +236,7 @@ const PAGES = {
       ) +
       article(
         'The Drowned Belfry',
-        'Enter the brass arch on Saltwind Strand with E. Walk east to wake each room. When Orren rings twice, leave the inner circle, then run back in. Claim your hammer on the first clear and gold on later runs.',
+        `Enter the brass arch on Saltwind Strand with ${key('e')}. Walk east to wake each room. When Orren rings twice, leave the inner circle, then run back in. Claim your hammer on the first clear and gold on later runs.`,
       ) +
       article(
         'Armored Matriarch',
@@ -288,7 +287,7 @@ const PAGES = {
             return `<tr><td><b style="color:${f.color}">${f.name}</b><br><small>${f.desc}</small></td><td>${home}</td><td><b>${r.name}</b><br><small>${r.value}${r.next ? ` / ${r.next.at} for ${r.next.name}` : ''}</small></td><td><small>${sellers(id)}</small></td></tr>`;
           })
           .join('')}</table>` +
-        '<h3>The two courts</h3><p>North of the main square, enter Stagheart Palace in Highcrown or the Palace of Tides in Lumenfall. Follow the central aisle to the throne. Ask the ruler what they fight for, then swear fealty. The whole party then serves the same side, and the other side’s soldiers and elite guards attack you on sight. The guards are far above ordinary soldiers: learn their marked attacks, and do not come alone below level 25. Leaving: Envoy Sorrel in Hearthmere, for half of your renown.</p><p><b>What to do:</b> follow the chapters of the story (the gold signs), take orders, stand at banners until they are yours. When all five are yours, the enemy’s city is under siege.</p><h3>The disputed territories</h3><p>Visit the barracks for Bellwake Isle. Command your battery and hold the Storm Bell. Jump onto either ruined south tower with Space, then jump again to leave from the other side. At the armoury join the expedition to the Glass Weir, where sluices flood the side bridges. Escort seals on the dry crossing summon a flanking column. Either landing returns you to your departure city. You can scout both fronts before pledging.</p><h3>On the road</h3><p>Innkeepers and temples restore health. Royal Post riders carry travellers to the capital. Royal Posts, watch houses and archives carry dispatches about both fronts and shipments. Frontier sentries engage raiders at the gates.</p><h3>Raiding settlements</h3><p>After pledging, enter a rival village, outpost or town. Defeat its defenders, then hold the circle at the standard for three seconds. Follow the red dots on the map to find the remaining watch. Civilians do not count towards victory.</p><p>Surviving party members in the settlement earn 48 gold in a village, 72 at an outpost or 95 in a town. Your first win at each settlement drops a rare signet. Press E beside the ring to take it. The watch returns after five minutes.</p>'
+        `<h3>The two courts</h3><p>North of the main square, enter Stagheart Palace in Highcrown or the Palace of Tides in Lumenfall. Follow the central aisle to the throne. Ask the ruler what they fight for, then swear fealty. The whole party then serves the same side, and the other side’s soldiers and elite guards attack you on sight. The guards are far above ordinary soldiers: learn their marked attacks, and do not come alone below level 25. Leaving: Envoy Sorrel in Hearthmere, for half of your renown.</p><p><b>What to do:</b> follow the chapters of the story (the gold signs), take orders, stand at banners until they are yours. When all five are yours, the enemy’s city is under siege.</p><h3>The disputed territories</h3><p>Visit the barracks for Bellwake Isle. Command your battery and hold the Storm Bell. Jump onto either ruined south tower with ${key(' ')}, then jump again to leave from the other side. At the armoury join the expedition to the Glass Weir, where sluices flood the side bridges. Escort seals on the dry crossing summon a flanking column. Either landing returns you to your departure city. You can scout both fronts before pledging.</p><h3>On the road</h3><p>Innkeepers and temples restore health. Royal Post riders carry travellers to the capital. Royal Posts, watch houses and archives carry dispatches about both fronts and shipments. Frontier sentries engage raiders at the gates.</p><h3>Raiding settlements</h3><p>After pledging, enter a rival village, outpost or town. Defeat its defenders, then hold the circle at the standard for three seconds. Follow the red dots on the map to find the remaining watch. Civilians do not count towards victory.</p><p>Surviving party members in the settlement earn 48 gold in a village, 72 at an outpost or 95 in a town. Your first win at each settlement drops a rare signet. Press ${key('e')} beside the ring to take it. The watch returns after five minutes.</p>`
       );
     },
   ],
@@ -341,7 +340,7 @@ const PAGES = {
     () => {
       const s = stable();
       return (
-        '<p><b>Z</b> to get on, <b>Z</b> to get off. Not during a fight, not in the air, not in dungeons. A hit throws you off; casting dismounts you.</p>' +
+        `<p><b>${key('z')}</b> to get on, <b>${key('z')}</b> to get off. Not during a fight, not in the air, not in dungeons. A hit throws you off; casting dismounts you.</p>` +
         Object.entries(MOUNTS)
           .map(([id, m]) => {
             const have = s.have.includes(id);
@@ -414,7 +413,7 @@ const PAGES = {
     () =>
       article(
         'The Black Death',
-        'Cross the Shadow Wastes to the arena altar. Press E to start. Choose a boon after each wave. Dodge the jackals sideways, leave the Widow’s mark and step through the Gaoler’s gaps. Every fifth wave brings Sir Veyr, a Death Knight. Evade his rush and backswing, then move inside his frost ring. Leave the arena to retreat.',
+        `Cross the Shadow Wastes to the arena altar. Press ${key('e')} to start. Choose a boon after each wave. Dodge the jackals sideways, leave the Widow’s mark and step through the Gaoler’s gaps. Every fifth wave brings Sir Veyr, a Death Knight. Evade his rush and backswing, then move inside his frost ring. Leave the arena to retreat.`,
       ) +
       article(
         'Choose a boon',
@@ -520,7 +519,7 @@ const PAGES = {
           )
           .join('') +
         (progress().titles?.length ? `<h3>Your titles</h3><p>${progress().titles.join(' · ')}</p>` : '') +
-        `<p>Fountains, wells, graves, statues and ducks: press E and see what happens.</p>`
+        `<p>Fountains, wells, graves, statues and ducks: press ${key('e')} and see what happens.</p>`
       );
     },
   ],
@@ -528,8 +527,6 @@ const PAGES = {
 let page = 'shattering';
 export const setGuidePage = (p) => PAGES[p] && (page = p);
 export const guideHtml = () =>
-  state.started || page
-    ? `<nav class="guideTabs">${Object.entries(PAGES)
-        .map(([id, [title]]) => `<button data-guide="${id}" class="${id === page ? 'on' : ''}">${title}</button>`)
-        .join('')}</nav><div class="guidePage">${PAGES[page][1]()}</div>`
-    : '';
+  `<nav class="guideTabs">${Object.entries(PAGES)
+    .map(([id, [title]]) => `<button data-guide="${id}" class="${id === page ? 'on' : ''}">${title}</button>`)
+    .join('')}</nav><div class="guidePage">${PAGES[page][1]()}</div>`;

@@ -148,15 +148,12 @@ function makeTreeSprite(shape, palette) {
 let treeSprites;
 let bloodTreeSprites;
 export let shadowSprite;
-// A precomposited color-cycle atlas: one sprite draw per visible tree, not two.
-// Each shape has its own palette sequence, while each tree keeps independent phase and speed.
-const treeCycleSteps = 1;
-let treeCycles;
+// A tree steps through the palettes of its shape, one sprite at a time, with a phase and speed of its own.
 export function drawWeirdTree(t) {
   const q = t.scale * 1.22,
     phase = t.huePhase + state.time * t.hueSpeed,
-    frames = treeCycles[t.style],
-    idx = Math.floor(phase * treeCycleSteps) % frames.length;
+    frames = treeSprites[t.style],
+    idx = Math.floor(phase) % frames.length;
   const corruption = worldBloodAmount(),
     x = t.x + Math.sin(state.time * 0.75 + t.huePhase) * 1.4;
   if (corruption < 1 && !canopy(t, t.scale, undefined, t.crown)) drawSprite(frames[idx], x, t.y, q);
@@ -422,12 +419,8 @@ export function setupTrees() {
     const n = terrainHash(Math.floor(t.x), Math.floor(t.y), terrainSeed);
     t.style = Math.floor(n * 12);
     t.scale = 0.6 + t.r / 38;
-    t.lean = (terrainHash(Math.floor(t.y), Math.floor(t.x), terrainSeed + 17) - 0.5) * 0.12;
     t.huePhase = n * 47;
     t.hueSpeed = 0.12 + terrainHash(Math.floor(t.x), Math.floor(t.y), terrainSeed + 22) * 0.13;
-    t.colorOrder = Array.from({ length: 6 }, (_, i) => i).sort(
-      (a, b) => terrainHash(a, Math.floor(t.x), terrainSeed) - terrainHash(b, Math.floor(t.x), terrainSeed),
-    );
   }
   trees.sort((a, b) => a.y - b.y);
   shadowSprite = terrainCanvas(128, 128);
@@ -445,7 +438,6 @@ export function setupTrees() {
 // Runs once at startup, called by main.js.
 export function setupTreeCycles() {
   setupCampsites();
-  treeCycles = treeSprites;
   monumentSprites = {
     skull: [makeMonument('skull', 0), makeMonument('skull', 1)],
     ziggurat: [makeMonument('ziggurat', 0), makeMonument('ziggurat', 1)],

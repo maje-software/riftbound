@@ -7,7 +7,7 @@ import { nearChasm } from './chasms.js';
 import { inTrialBounds, setSupport } from './elevation.js';
 import { harbourGround } from './harbours.js';
 import { wildDecor } from './discoveries.js';
-import { trees, cows, enemies } from './map.js';
+import { fellTrees, cows, enemies } from './map.js';
 import { chests } from './chests.js';
 import { people } from '../quests/people.js';
 import { waypoints } from './waypoints.js';
@@ -38,20 +38,16 @@ function settlePasture(a, pad, used) {
 export function setupCuttings() {
   openScarps();
 
-  const gone = new Set();
-  for (let i = trees.length - 1; i >= 0; i--) {
-    const t = trees[i];
-    if (
+  const gone = fellTrees(
+    (t) =>
       reservedCrossing(t.x, t.y, 65) ||
       atSea(t.x, t.y, 42) ||
       inTrialBounds(t.x, t.y, 90) ||
       nearChasm(t.x, t.y, 108) ||
       harbourGround(t.x, t.y, 38) ||
       rockFace(t.x, t.y, t.r * 0.6 + 108) ||
-      nearPath(t.x, t.y, 32)
-    )
-      gone.add(trees.splice(i, 1)[0]);
-  }
+      nearPath(t.x, t.y, 32),
+  );
   forgetTrees(gone);
   // The decor index holds references created before this pass. Mark those references
   // hidden, preserving the stable indices consumed by the southern scenery pass.

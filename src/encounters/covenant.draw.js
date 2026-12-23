@@ -1,5 +1,6 @@
 // The orchard under the roots. The three sacred groves, walking trails and branch shrines have separate silhouettes.
-import { ctx as g, beginGround, finishGround } from '../render/canvas.js';
+import { ctx as g, onSurface } from '../render/canvas.js';
+import { floor, still } from '../render/battlePaint.js';
 import { elderCanopy, keeperClearing } from '../render/underhall.js';
 import { turnstones } from '../render/turnstones.js';
 import { terrainCanvas } from '../render/ground.js';
@@ -232,9 +233,24 @@ const growth = [
   [crystal, knotwood, lanternBloom, ruin],
   [knotwood, ruin, lanternBloom, knotwood],
 ];
-// These silhouettes are static. Rasterise them once after projectLandscape has restored
-// the display, keeping the clear-out around the player independent of the ground pass.
+// These silhouettes are static: each is painted once, with its foot 30 pixels above the bottom edge.
 const foliage = new Map();
+function rasterise(w, h, paint) {
+  const image = terrainCanvas(w, h);
+  onSurface(image.getContext('2d'), () => {
+    g.translate(w / 2, h - 30);
+    g.lineCap = g.lineJoin = 'round';
+    paint();
+  });
+  return image;
+}
+// One of the props around a room's circle.
+const props = new Map();
+function ringProp(i, k) {
+  const key = i * 16 + k;
+  if (!props.has(key)) props.set(key, rasterise(170, 203, () => [ruin, crystal, lanternBloom][i](k, i)));
+  return props.get(key);
+}
 function plant(n, zone) {
   const species = Math.floor(n) % 4;
   const variant = Math.floor((n % 1) * 8);
@@ -242,17 +258,13 @@ function plant(n, zone) {
   if (!foliage.has(key)) {
     const paint = growth[zone][species];
     const large = paint === knotwood;
-    const image = terrainCanvas(large ? 326 : 170, large ? 445 : 203);
-    beginGround(image.getContext('2d'), 0);
-    try {
-      g.translate(image.width / 2, image.height - 30);
-      g.lineCap = g.lineJoin = 'round';
-      oval(0, 3, 68, 23, '#090e2099');
-      paint(key + hash2(key, 196), zone);
-    } finally {
-      finishGround();
-    }
-    foliage.set(key, image);
+    foliage.set(
+      key,
+      rasterise(large ? 326 : 170, large ? 445 : 203, () => {
+        oval(0, 3, 68, 23, '#090e2099');
+        paint(key + hash2(key, 196), zone);
+      }),
+    );
   }
   return foliage.get(key);
 }
@@ -271,13 +283,15 @@ function shrine(q, i) {
   const active = !!(dungeon.seeds & (1 << i));
   place(q.x, q.y - terrainZ(q.x, q.y));
   const c = active ? '#999ca0' : q.color;
-  oval(0, 3, 85, 37, '#0b0f2077');
-  for (let j = 0; j < 3; j++) {
-    const w = 71 - j * 11,
-      u = -10 * j;
-    plate('#264550', -w, u - 7, 0, u - 28, w, u - 7, w, u + 4, 0, u + 21, -w, u + 3);
-    trace('#c8af69', 3, -w + 2, u - 7, 0, u + 8, w - 2, u - 7);
-  }
+  still('grove-steps', 180, 104, 58, () => {
+    oval(0, 3, 85, 37, '#0b0f2077');
+    for (let j = 0; j < 3; j++) {
+      const w = 71 - j * 11,
+        u = -10 * j;
+      plate('#264550', -w, u - 7, 0, u - 28, w, u - 7, w, u + 4, 0, u + 21, -w, u + 3);
+      trace('#c8af69', 3, -w + 2, u - 7, 0, u + 8, w - 2, u - 7);
+    }
+  });
   const rise = active ? 0 : 7 * Math.sin(state.time * 2.8);
   place(0, -79 + rise);
   for (let k = 0; k < 6; k++) {
@@ -295,10 +309,23 @@ function shrine(q, i) {
   g.restore();
 }
 function mosaic(i, t) {
+  const room = rooms[i];
+  place(room.x, room.y);
+  floor('grove' + i, 940, 940, () => paintFloor(i));
+  if (i === dungeon.stage && dungeon.mode === 'ready') {
+    for (let j = 0; j < 7; j++) {
+      place(0, 0, (j * tau) / 7 + t * 0.26);
+      lens(0, -103, 6, 16, room.color);
+      g.restore();
+    }
+    light(0, 0, 116, room.color, 0.4);
+  }
+  g.restore();
+}
+function paintFloor(i) {
   const room = rooms[i],
     c = room.color;
   const fill = ['#254840', '#1e344e', '#644037'][i];
-  place(room.x, room.y);
   oval(0, 0, 462, 462, bank);
   for (let j = 0; j < 42; j++) {
     place(0, 0, (j * tau) / 42);
@@ -336,15 +363,6 @@ function mosaic(i, t) {
     g.restore();
   }
   for (const r of [369, 345, 160, 108, 98]) rim(c + '5c', 3, 0, 0, r);
-  if (i === dungeon.stage && dungeon.mode === 'ready') {
-    for (let j = 0; j < 7; j++) {
-      place(0, 0, (j * tau) / 7 + t * 0.26);
-      lens(0, -103, 6, 16, c);
-      g.restore();
-    }
-    light(0, 0, 116, c, 0.4);
-  }
-  g.restore();
 }
 export function groveFloor() {
   ground ??= makeGround();
@@ -371,6 +389,11 @@ export function groveFloor() {
 }
 function bower(x, y) {
   place(x, y - terrainZ(x, y));
+  still('grove-bower', 420, 410, 365, paintBower);
+  label('THE VERDANT COVENANT', 0, -179, '#f5edb0', 18);
+  g.restore();
+}
+function paintBower() {
   pair((s) => {
     trace(ink, 55, 129, 0, 145, -122, 102, -222, 14, -272);
     trace('#603835', 48, 129, 0, 145, -122, 102, -222, 14, -272);
@@ -389,8 +412,6 @@ function bower(x, y) {
   });
   lens(0, -230, 23, 35, '#acfa86');
   light(0, -230, 71, '#9effa2', 0.64);
-  label('THE VERDANT COVENANT', 0, -179, '#f5edb0', 18);
-  g.restore();
 }
 function sentinel(q, i) {
   const t = state.time,
@@ -398,25 +419,17 @@ function sentinel(q, i) {
     y = q.y - 391;
   place(x, y - terrainZ(x, y));
   // Three distinct monuments face the circles. The wing towers remain outside combat space.
-  if (i === 0) {
-    pair(() => {
-      plate('#593831', 17, 6, 74, -75, 96, -140, 206, -181, 153, -104, 123, -36, 175, 10, 94, -5, 75, 20);
-      shape('#9f6239', 53, -6, 118, -101, 185, -156, 135, -83, 98, -16);
-      trace('#c7a364', 5, 67, -17, 108, -69, 119, -101);
-      canopy(127, -162, 11, 0, 1.2);
-      for (let j = 0; j < 4; j++)
-        trace('#2e612d', 7, 133 + j * 12, -178, 160 + j * 12, -107 - 15 * Math.sin(j), 162 + j * 12, -60);
-      lens(76, -48, 11, 21, gold);
+  if (i === 0) still('grove-sentinel', 500, 310, 278, paintSentinel);
+  else if (i === 1) {
+    still('spring-sentinel', 240, 200, 180, () => {
+      for (let j = 0; j < 3; j++) {
+        rim('#345a84', 13, 0, -57 - j * 42, 100 - j * 21, 23);
+        rim('#8dd4fd', 3, 0, -57 - j * 42, 100 - j * 21, 24);
+      }
     });
-    plate('#7b8e5a', -62, -8, -51, -103, 0, -153, 51, -103, 62, -8, 0, 10);
-    lens(0, -78, 31, 51, '#89d653');
-    light(0, -77, 90, '#a6eb49', 0.55);
-  } else if (i === 1) {
     for (let j = 0; j < 3; j++) {
       const radius = 100 - j * 21,
         cy = -57 - j * 42;
-      rim('#345a84', 13, 0, cy, radius, 23);
-      rim('#8dd4fd', 3, 0, cy, radius, 24);
       for (let k = 0; k < 8; k++) {
         const a = (k * tau) / 8 + t * (j % 2 ? 1 : -1);
         lens(radius * Math.cos(a), cy + 23 * Math.sin(a), 5, 9, '#aaeafa');
@@ -425,18 +438,20 @@ function sentinel(q, i) {
     lens(0, -89 + 7 * Math.sin(t * 2), 22, 75, '#79e7ff');
     light(0, -94, 130, '#4bc8f6', 0.57);
   } else {
-    pair(() => {
-      for (const [w, c] of [
-        [23, ink],
-        [17, '#922f24'],
-        [5, gold],
-      ]) {
-        trace(c, w, 0, 8, 82, -19, 146, -62, 159, -124, 188, -173);
-        trace(c, w * 0.8, 108, -35, 103, -93, 76, -133, 76, -170);
-        trace(c, w * 0.7, 145, -62, 207, -73, 229, -109);
-      }
-      for (let j = 0; j < 3; j++) lens([188, 76, 229][j], [-173, -170, -109][j], 11, 20, gold);
-    });
+    still('ember-sentinel', 520, 240, 215, () =>
+      pair(() => {
+        for (const [w, c] of [
+          [23, ink],
+          [17, '#922f24'],
+          [5, gold],
+        ]) {
+          trace(c, w, 0, 8, 82, -19, 146, -62, 159, -124, 188, -173);
+          trace(c, w * 0.8, 108, -35, 103, -93, 76, -133, 76, -170);
+          trace(c, w * 0.7, 145, -62, 207, -73, 229, -109);
+        }
+        for (let j = 0; j < 3; j++) lens([188, 76, 229][j], [-173, -170, -109][j], 11, 20, gold);
+      }),
+    );
     for (let k = 0; k < 10; k++) {
       place(0, -67, (k * tau) / 10 + t * 0.22);
       lens(0, 60, 12, 25, gold);
@@ -445,6 +460,20 @@ function sentinel(q, i) {
     light(0, -72, 87, gold, 0.68);
   }
   g.restore();
+}
+function paintSentinel() {
+  pair(() => {
+    plate('#593831', 17, 6, 74, -75, 96, -140, 206, -181, 153, -104, 123, -36, 175, 10, 94, -5, 75, 20);
+    shape('#9f6239', 53, -6, 118, -101, 185, -156, 135, -83, 98, -16);
+    trace('#c7a364', 5, 67, -17, 108, -69, 119, -101);
+    canopy(127, -162, 11, 0, 1.2);
+    for (let j = 0; j < 4; j++)
+      trace('#2e612d', 7, 133 + j * 12, -178, 160 + j * 12, -107 - 15 * Math.sin(j), 162 + j * 12, -60);
+    lens(76, -48, 11, 21, gold);
+  });
+  plate('#7b8e5a', -62, -8, -51, -103, 0, -153, 51, -103, 62, -8, 0, 10);
+  lens(0, -78, 31, 51, '#89d653');
+  light(0, -77, 90, '#a6eb49', 0.55);
 }
 export function groveLandmarks() {
   flora();
@@ -467,9 +496,8 @@ export function groveLandmarks() {
         u = r.y + Math.sin(a) * 427;
       if (Math.sin(a) < -0.77 || k % 4 === 0) continue;
       place(x, u - terrainZ(x, u), 0, 0.55 + 0.35 * hash2(i, k));
-      if (i === 0) ruin(k, i);
-      else if (i === 1) crystal(k, 1);
-      else lanternBloom(k, 2);
+      const image = ringProp(i, k);
+      g.drawImage(image, -image.width / 2, 30 - image.height);
       g.restore();
     }
   }

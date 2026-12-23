@@ -14,11 +14,11 @@ import { encounterActive, fightBusyToast } from './rules.js';
 import { bossRelic } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { hurtPlayer } from '../player/damage.js';
-import { gainXp, statTotals } from '../player/progress.js';
+import { killXp, statTotals } from '../player/progress.js';
 import { moveEntity } from '../world/collision.js';
 import { enemies } from '../world/map.js';
 
-export function tickVoidHoles(dt, phase) {
+function tickVoidHoles(dt, phase) {
   const v = voidEncounter;
   for (let i = v.holes.length - 1; i >= 0; i--) {
     const h = v.holes[i];
@@ -47,7 +47,7 @@ export function tickVoidHoles(dt, phase) {
     if (h.age > 7.2) v.holes.splice(i, 1);
   }
 }
-export function tickVoidRings(dt, phase) {
+function tickVoidRings(dt, phase) {
   const v = voidEncounter;
   for (let i = v.rings.length - 1; i >= 0; i--) {
     const q = v.rings[i];
@@ -67,7 +67,6 @@ export function tickVoidRings(dt, phase) {
         groundWave(q, player)
       ) {
         hitOnce(q);
-        q.hit = true;
         voidDamage(28 + phase * 6, 'NULL · REALITY FRACTURE');
       }
     });
@@ -93,7 +92,7 @@ export const voidEncounter = {
   returnIn: 0,
   profile: null,
 };
-export function resetVoidOrbit() {
+function resetVoidOrbit() {
   voidEncounter.orbit = 0;
   voidEncounter.lastAngle = null;
   voidEncounter.outside = 0;
@@ -114,8 +113,7 @@ function voidProfile() {
     mastery,
     defense: stats.defense || 0,
     hp: Math.round(base * (1 + wins * 0.12) * partyScale(voidEncounter)),
-    damageScale:
-      Math.max(1, maxHP / 100) * (1 + Math.min(0.4, (stats.defense || 0) * 0.008)) * (1 + Math.min(0.35, wins * 0.035)),
+    rage: 1 + Math.min(0.35, wins * 0.035),
   };
 }
 // NULL's recorded lines (assets/voice/null-*.mp3): the many voices inside it.
@@ -129,8 +127,9 @@ function say(clip, text) {
 }
 function voidDamage(dmg, label) {
   if (state.dead || player.inv > 0) return;
-  dmg = Math.round(dmg * (voidEncounter.profile?.damageScale || 1));
-  hurtPlayer(dmg * BOSS_DAMAGE, 0.65, 11, label, true, 'atLeast');
+  // Measured against whoever is hit: the one who called it may be far stronger than their friends.
+  const bulk = Math.max(1, player.max / 100) * (1 + Math.min(0.4, (statTotals().defense || 0) * 0.008));
+  hurtPlayer(Math.round(dmg * bulk * (voidEncounter.profile?.rage || 1)) * BOSS_DAMAGE, 0.65, 11, label, true, 'atLeast');
 }
 function beginVoidSummon() {
   const v = voidEncounter;
@@ -166,7 +165,7 @@ function addVoidHole(x, y, r) {
     }),
   );
 }
-export function updateVoidEncounter(dt) {
+function updateVoidEncounter(dt) {
   const v = voidEncounter;
   v.flash = Math.max(0, v.flash - dt * 0.65);
   if (v.state === 'recovering') {
@@ -290,7 +289,7 @@ export function updateVoidEncounter(dt) {
     v.nextPulse = [0, 6.2, 5.1, 4.2][phase] / 2;
     const seed = Math.atan2(player.y - e.y, player.x - e.x);
     for (let n = 0; n < 2 && v.rings.length < 8; n++)
-      v.rings.push(spawnHazard({ x: e.x, y: e.y, age: -n * 0.64, seed: seed + n * 0.95, hit: false }));
+      v.rings.push(spawnHazard({ x: e.x, y: e.y, age: -n * 0.64, seed: seed + n * 0.95 }));
     gameSfx('nullCharge');
   }
   tickVoidHoles(dt, phase);
@@ -302,7 +301,7 @@ export function voidRingRadius(q) {
 export function voidRingGap(q) {
   return q.seed + Math.max(0, q.age - 1.2) * 0.44;
 }
-export function updateVoidEntity(e, dt) {
+function updateVoidEntity(e, dt) {
   const v = voidEncounter;
   e.anim = (e.anim || 0) + dt * 4;
   e.spin = ((e.spin || 0) + dt * 4 * (1.15 + (v.phase - 1) * 0.14)) % (Math.PI * 2);
@@ -318,7 +317,7 @@ export function updateVoidEntity(e, dt) {
   }
   if (d < e.r + player.r + 8) voidDamage(26 + v.phase * 6, 'NULL · THE EMPTY TOUCH');
 }
-export function resetVoidFight() {
+function resetVoidFight() {
   const v = voidEncounter;
   for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].kind === 'voidEntity') enemies.splice(i, 1);
   v.state = 'dormant';
@@ -328,7 +327,7 @@ export function resetVoidFight() {
   v.flash = 0;
   resetVoidOrbit();
 }
-export function finishVoid(e) {
+function finishVoid(e) {
   const v = voidEncounter;
   v.state = 'recovering';
   v.entity = null;
@@ -340,7 +339,7 @@ export function finishVoid(e) {
   setShake(35);
   forEachParticipant(e, () => {
     bossRelic('void', e);
-    gainXp(101);
+    killXp(e, 101);
     grantCurrency('coin', 35);
     grantCurrency('frostCrystal', 12);
     for (let i = 0; i < 12; i++) {
@@ -357,7 +356,6 @@ export function finishVoid(e) {
   });
   burst(e.x, e.y, '#b7a1ef', 40);
   gameSfx('victory');
-  v.profile = voidProfile();
   toast('NULL SHATTERED · EVOLUTION ' + (v.victories + 1) + ' · RETURNS IN 12s');
   say([
     ['despair', 'No. Not the sunrise. Not again. Not again!'],

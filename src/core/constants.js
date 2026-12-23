@@ -27,7 +27,8 @@ export const BELFRY_BOUNDS = { left: OVERWORLD_WIDTH + 500, right: OVERWORLD_WID
 export const WARREN_BOUNDS = { left: OVERWORLD_WIDTH + 500, right: OVERWORLD_WIDTH + 4200, top: 14800, bottom: 16500 };
 export const RAID_BOUNDS = { left: OVERWORLD_WIDTH + 150, right: OVERWORLD_WIDTH + 4550, top: 6100, bottom: 11450 };
 const inside = (b, x, y) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
-// Which instance is this? 'verdant' (the Verdant Covenant), 'maw' (the Cleansing Maw), 'belfry', 'warren' or '' (the open world).
+// Which instance is this? '' is the open world. 'verdant' (the Verdant Covenant), 'maw' (the Cleansing Maw), 'mine', 'belfry',
+// 'warren', 'aerie', 'highcourt', 'mooncourt', 'isle', 'weir', 'tide', 'rift', and the late ones: 'hemon', 'archive', 'beacon', 'briar'.
 export const pocketAt = (x, y) =>
   x <= OVERWORLD_WIDTH
     ? ''
@@ -74,6 +75,7 @@ export const BOSS_SHOT_SPEED = 1.2,
   BOSS_DAMAGE = 1.2;
 // The Verdant Covenant's entrance never moves, and nothing random is placed within `clear` of it.
 export const DUNGEON_GATE = { x: far(5500), y: far(4550), clear: 470 };
+export const HEARTHMERE = { x: far(1000), y: far(5060) }; // the middle of the friendly city (world/city.js)
 // The Armored Matriarch's den in the Pale Exile: the round arena she fights in (r = its radius).
 export const MATRIARCH_DEN = { x: far(11450), y: far(5150), r: 620 };
 // How many of the trees that could grow do: forest trees (world/map.js), scenery (world/discoveries.js).

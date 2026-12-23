@@ -1,6 +1,6 @@
 // Display-only inertia, anatomical posture and leg chains, sampled independently for each on-screen actor.
 import { supportHeight } from '../core/projection.js';
-import { aerie, dens, onBellFloor } from '../world/aerie.js';
+import { SEAL_FALL, aerie, dens, onBellFloor } from '../world/aerie.js';
 import { JUMP_TIME, flipTime } from '../world/air.js';
 const memory = new WeakMap();
 const sat = (x) => Math.max(0, Math.min(1, x));
@@ -85,7 +85,7 @@ export function balance(a, t, r, m, dead, portrait) {
   const breathe = Math.sin(t * tempo * (fem ? 1.07 : 1));
   const flight = smooth((a.alt || 0) / 0.62);
   const descent = aerie.mode === 'fall' && !portrait && onBellFloor(dens[2], a)
-    ? smooth((2.65 - aerie.clock) / 0.31) * smooth((aerie.clock - 0.46) / 0.41)
+    ? smooth((SEAL_FALL - aerie.clock) / 0.31) * smooth((aerie.clock - 0.46) / 0.41)
     : 0;
   const falling = Math.max(descent, smooth((a.fallT || 0) / 0.17));
   const speed = r.run;

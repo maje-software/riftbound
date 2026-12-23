@@ -25,7 +25,7 @@ import { setSupport } from '../world/elevation.js';
 import { MAW_ARENA, MAW_CHOIR, MAW_START, MAW_CHAPELS, mawDoor, mawState } from '../world/sanctuary.js';
 
 // No level is required to enter (only recommended): the raid scales to the party's level.
-export const RECOMMENDED_LEVEL = 60;
+const RECOMMENDED_LEVEL = 60;
 const GOLD = '#ffd76a',
   WHITE = '#fff6d0',
   ROSE = '#ff9aa8',
@@ -49,9 +49,9 @@ export const maw = Object.assign(mawState,{
   brand: null, // { id, left }: somebody it has chosen
   boss: null,
 });
-export const SENTENCE_WORDS = ['YOU', 'ARE', 'FORGIVEN', 'FOR', 'EVERYTHING', 'THAT', 'YOU', 'EVER'];
+const SENTENCE_WORDS = ['YOU', 'ARE', 'FORGIVEN', 'FOR', 'EVERYTHING', 'THAT', 'YOU', 'EVER'];
 const inMaw = (s) => pocketAt(s.avatar.x, s.avatar.y) === 'maw';
-export const mawParty = () => slots.filter(inMaw);
+const mawParty = () => slots.filter(inMaw);
 const living = () => mawParty().filter((s) => !s.sim.dead);
 const hit = (k) => k * (110 + 9.5 * maw.level); // before defense
 
@@ -352,13 +352,18 @@ function changePhase(n) {
   maw.tiled = { ...wave, at: state.time + wave.delay, phase: n - 1 };
   put('wave', wave);
   if (n === 2) echoesIn = 5;
-  if (n === 4) maw.sentence = SENTENCE;
+  if (n === 4) {
+    maw.sentence = SENTENCE;
+    crossIn = 0;
+    finished = false;
+  }
 }
 let named = false, // it has spoken to somebody it chose, once a fight
   swallowIn = 24,
   echoesIn = 0,
   brandIn = 14,
-  crossIn = 0;
+  crossIn = 0,
+  finished = false; // it has spoken the end of its sentence
 // The great swallow: it draws everybody in, and then everything that is not behind a pillar burns.
 export function hiddenBehind(x, y, b = maw.boss) {
   return maw.pillars.find((p) => {
@@ -593,7 +598,8 @@ function updateSeraphel(b, dt) {
       PATTERNS.tears(b, 1);
     }
     if (!maw.sentence) {
-      speak(SENTENCE_WORDS.join(' ').toLowerCase() + ' were.');
+      if (!finished) speak(SENTENCE_WORDS.join(' ').toLowerCase() + ' were.');
+      finished = true;
       for (const s of party)
         asPlayer(s, () => {
           player.inv = 0;
@@ -756,7 +762,7 @@ export const mawFight = {
     clearMaw();
   },
   update(dt) {
-    updateMaw(dt);
+    updateMaw();
     mawGround(dt);
   },
   owns: (e) => !!e.maw,

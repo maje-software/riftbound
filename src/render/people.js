@@ -4,6 +4,7 @@ import { state, player } from '../core/state.js';
 import { isNight } from '../world/day.js';
 import { mantle, diadem } from './royalRegalia.js';
 import { ctx } from './canvas.js';
+import { light } from './gradients.js';
 
 // look: { skin, hair, style, coat, trim, beard, hat, face, aura }
 //   style: short long bun braids bald wild · hat: helm hood wide crown horns halo flower cap
@@ -41,19 +42,21 @@ const oval = (g, x, y, rx, ry, color, rot = 0) => {
   g.ellipse(x, y, rx, ry, rot, 0, 6.283);
   g.fill();
 };
-const poly = (g, color, ...points) => {
+// poly() and line() take x, y, x, y, … : a list for every point adds up with a street full of people.
+const poly = (g, color, ...at) => {
   g.fillStyle = color;
   g.beginPath();
-  for (const [x, y] of points) g.lineTo(x, y);
+  for (let i = 0; i < at.length; i += 2) g.lineTo(at[i], at[i + 1]);
   g.closePath();
   g.fill();
 };
 
+const STAFF = new Set(['mira', 'oren', 'tavi', 'hale', 'nels']); // who carries one
 // Keep the second hand and its burden on one wrist, even when a visitor interrupts.
 function supportHand(n, l, bob, t, visitor) {
   const side = n.guard ? 1 : -1,
     k = n.id;
-  const staff = ['mira', 'oren', 'tavi', 'hale', 'nels'].includes(k);
+  const staff = STAFF.has(k);
   const story = n.role === 'Storyteller' || k === 'russet';
   const beat = 0.5 + 0.5 * Math.sin(t * 4.3 + n.y);
   const greeting = visitor * (0.65 + 0.35 * beat);
@@ -64,25 +67,25 @@ function supportHand(n, l, bob, t, visitor) {
   ctx.save();
   ctx.scale(side, 1);
   ctx.lineCap = ctx.lineJoin = 'round';
-  line(ctx, '#1c1421', 7, [9, bob - 9], elbow, wrist);
-  line(ctx, l.coat, 4.7, [9, bob - 9], elbow, wrist);
-  line(ctx, l.trim, 2, [elbow[0] - 1.7, elbow[1]], [elbow[0] + 1.7, elbow[1]]);
+  line(ctx, '#1c1421', 7, 9, bob - 9, ...elbow, ...wrist);
+  line(ctx, l.coat, 4.7, 9, bob - 9, ...elbow, ...wrist);
+  line(ctx, l.trim, 2, elbow[0] - 1.7, elbow[1], elbow[0] + 1.7, elbow[1]);
   ctx.translate(...wrist);
   if (carry) {
     ctx.save();
     ctx.rotate(0.09 * Math.sin(t * 2 + n.y) + 0.12 * visitor);
     const h = n.guard ? -29 : -20;
-    line(ctx, '#251320', 4, [0, 12 - wrist[1]], [0, h]);
-    line(ctx, '#9e623c', 2, [0, 11 - wrist[1]], [0, h]);
+    line(ctx, '#251320', 4, 0, 12 - wrist[1], 0, h);
+    line(ctx, '#9e623c', 2, 0, 11 - wrist[1], 0, h);
     ctx.translate(0, h);
     if (n.guard) {
-      poly(ctx, '#291f35', [0, -13], [6, 1], [0, 5], [-6, 1]);
-      poly(ctx, '#d4f2ff', [0, -11], [4, 1], [0, 3], [-4, 1]);
-      poly(ctx, '#798fbd', [0, -11], [4, 1], [0, 3]);
-      line(ctx, '#f7c168', 2, [-2, 5], [2, 5]);
+      poly(ctx, '#291f35', 0, -13, 6, 1, 0, 5, -6, 1);
+      poly(ctx, '#d4f2ff', 0, -11, 4, 1, 0, 3, -4, 1);
+      poly(ctx, '#798fbd', 0, -11, 4, 1, 0, 3);
+      line(ctx, '#f7c168', 2, -2, 5, 2, 5);
     } else if (k === 'oren') {
-      line(ctx, '#412432', 5, [-7, 3], [0, -1], [6, 2], [9, 6]);
-      line(ctx, '#b4dbef', 3, [-7, 3], [0, -1], [6, 2], [9, 6]);
+      line(ctx, '#412432', 5, -7, 3, 0, -1, 6, 2, 9, 6);
+      line(ctx, '#b4dbef', 3, -7, 3, 0, -1, 6, 2, 9, 6);
     } else if (k === 'tavi') {
       oval(ctx, 0, -1, 6, 6, '#563343');
       oval(ctx, 0, -1, 4, 4, '#85edeb');
@@ -90,17 +93,17 @@ function supportHand(n, l, bob, t, visitor) {
     } else if (k === 'mira' || k === 'nels') {
       const flame = (k === 'nels' ? 4 : 3) + 0.3 * Math.sin(t * 14);
       ctx.rotate(0.16 * Math.sin(t * 2.8));
-      line(ctx, '#ffdc94', 1.3, [-5, 1], [0, -5], [5, 1]);
+      line(ctx, '#ffdc94', 1.3, -5, 1, 0, -5, 5, 1);
       oval(ctx, 0, 5, 10 + flame, 10 + flame, '#ffac2629');
-      poly(ctx, '#52303a', [-7, 0], [0, -3], [7, 0], [5, 10], [0, 12], [-5, 10]);
+      poly(ctx, '#52303a', -7, 0, 0, -3, 7, 0, 5, 10, 0, 12, -5, 10);
       oval(ctx, 0, 5, flame, 4, '#ffb331');
       oval(ctx, 0, 5, 1.7, 3, '#fff4aa');
-      line(ctx, '#ffc065', 1.4, [-5, 0], [5, 0]);
+      line(ctx, '#ffc065', 1.4, -5, 0, 5, 0);
     } else {
       const fold = Math.sin(t * 5.8) * 2.2;
-      poly(ctx, '#a22f20', [0, 0], [16, 2 + fold], [10, 7], [16, 11 + fold], [0, 10]);
-      poly(ctx, '#fdad35', [0, 0], [16, 2 + fold], [0, 3]);
-      poly(ctx, '#ffe6a1', [3, 5], [6, 2], [9, 5], [6, 8]);
+      poly(ctx, '#a22f20', 0, 0, 16, 2 + fold, 10, 7, 16, 11 + fold, 0, 10);
+      poly(ctx, '#fdad35', 0, 0, 16, 2 + fold, 0, 3);
+      poly(ctx, '#ffe6a1', 3, 5, 6, 2, 9, 5, 6, 8);
       oval(ctx, 0, -2, 2, 3, '#ffda80');
     }
     ctx.restore();
@@ -108,8 +111,8 @@ function supportHand(n, l, bob, t, visitor) {
   oval(ctx, 0, 0, 3.5, 3.5, '#261727');
   oval(ctx, 0, -0.3, 2.65, 2.55, l.skin);
   if (story) {
-    line(ctx, '#2a1627', 3.6, [1, -1], [4, -3 - 3 * beat]);
-    line(ctx, l.skin, 1.9, [1, -1], [4, -3 - 3 * beat]);
+    line(ctx, '#2a1627', 3.6, 1, -1, 4, -3 - 3 * beat);
+    line(ctx, l.skin, 1.9, 1, -1, 4, -3 - 3 * beat);
   } else if (!carry && greeting > 0.17) oval(ctx, -2, -2, 1.3, 2.5 * greeting, l.skin, -0.6);
   ctx.restore();
 }
@@ -130,13 +133,7 @@ export function drawPerson(n, mark = '') {
   ctx.save();
   ctx.translate(n.x, n.y);
   ctx.scale(size, size);
-  if (l.aura) {
-    const glow = ctx.createRadialGradient(0, -8, 4, 0, -8, 44);
-    glow.addColorStop(0, l.aura + '88');
-    glow.addColorStop(1, l.aura + '00');
-    ctx.fillStyle = glow;
-    ctx.fillRect(-44, -52, 88, 88);
-  }
+  if (l.aura) light(ctx, 0, -8, 44, l.aura + '88', 1, 4 / 44);
   if (n.ghost) ctx.globalAlpha = 0.6 + 0.15 * Math.sin(t * 2);
   oval(ctx, 0, 11, 13, 5, '#0006');
   if (l.face === 'cow') {
@@ -146,9 +143,9 @@ export function drawPerson(n, mark = '') {
     for (const side of [-1, 1]) {
       ctx.save();
       ctx.scale(side, 1);
-      poly(ctx, '#171322', [1, -14 + bob], [11, -11 + bob], [17 + wind * side, 13], [6, 9], [0, 15]);
-      poly(ctx, l.coat, [0, -11 + bob], [10, -10], [15 + wind * side, 10], [4, 6], [0, 12]);
-      poly(ctx, '#160a2377', [6, -5], [10, -11], [16 + wind * side, 12], [8, 7]);
+      poly(ctx, '#171322', 1, -14 + bob, 11, -11 + bob, 17 + wind * side, 13, 6, 9, 0, 15);
+      poly(ctx, l.coat, 0, -11 + bob, 10, -10, 15 + wind * side, 10, 4, 6, 0, 12);
+      poly(ctx, '#160a2377', 6, -5, 10, -11, 16 + wind * side, 12, 8, 7);
       ctx.restore();
     }
     for (const s of [-1, 1]) {
@@ -169,23 +166,23 @@ export function drawPerson(n, mark = '') {
     ctx.fillStyle = l.trim;
     ctx.fillRect(-10, 2, 20, 3);
     ctx.fillRect(-1.5, -9 + bob, 3, 19 - bob);
-    poly(ctx, '#110e2066', [-9, 1], [-1, -5], [7, 10], [-10, 10]);
+    poly(ctx, '#110e2066', -9, 1, -1, -5, 7, 10, -10, 10);
     oval(ctx, 0, 3, 3.5, 2.8, '#4d2b22');
     oval(ctx, 0, 2, 2.5, 2, l.trim);
     for (const side of [-1, 1]) {
       ctx.save();
       ctx.translate(0, bob);
       ctx.scale(side, 1);
-      poly(ctx, '#221626', [2, -12], [10, -15], [16, -11], [17, -6], [11, -4], [5, -6]);
-      poly(ctx, l.trim, [3, -12], [10, -14], [15, -10], [16, -7], [11, -5], [6, -7]);
-      poly(ctx, l.coat, [4, -11], [10, -13], [14, -10], [15, -8], [10, -7], [6, -8]);
-      poly(ctx, '#fff6', [4, -11], [10, -13], [14, -10], [9, -11]);
-      poly(ctx, '#0c0b204f', [6, -6], [12, -7], [9, 1], [2, 4]);
-      poly(ctx, l.trim, [0, -5], [9, -11], [6, -5], [0, -2]);
+      poly(ctx, '#221626', 2, -12, 10, -15, 16, -11, 17, -6, 11, -4, 5, -6);
+      poly(ctx, l.trim, 3, -12, 10, -14, 15, -10, 16, -7, 11, -5, 6, -7);
+      poly(ctx, l.coat, 4, -11, 10, -13, 14, -10, 15, -8, 10, -7, 6, -8);
+      poly(ctx, '#fff6', 4, -11, 10, -13, 14, -10, 9, -11);
+      poly(ctx, '#0c0b204f', 6, -6, 12, -7, 9, 1, 2, 4);
+      poly(ctx, l.trim, 0, -5, 9, -11, 6, -5, 0, -2);
       ctx.restore();
     }
-    poly(ctx, '#43232c', [0, -7 + bob], [4, -4 + bob], [0, 0 + bob], [-4, -4 + bob]);
-    poly(ctx, n.id === 'hale' ? '#ffc15b' : '#67cdda', [0, -6 + bob], [2, -4 + bob], [0, -2 + bob], [-2, -4 + bob]);
+    poly(ctx, '#43232c', 0, -7 + bob, 4, -4 + bob, 0, 0 + bob, -4, -4 + bob);
+    poly(ctx, n.id === 'hale' ? '#ffc15b' : '#67cdda', 0, -6 + bob, 2, -4 + bob, 0, -2 + bob, -2, -4 + bob);
     if (l.royal) {
       ctx.save();
       ctx.translate(0, bob - 19);
@@ -210,7 +207,7 @@ export function drawPerson(n, mark = '') {
         oval(ctx, s * 3, -18 + bob, 2, 0.6, l.hair, s * 0.18);
       }
     }
-    if (!['mask', 'skull'].includes(l.face)) {
+    if (l.face !== 'mask' && l.face !== 'skull') {
       if (l.face === 'glasses') {
         for (const s of [-1, 1]) {
           ctx.strokeStyle = '#452c36';
@@ -219,10 +216,10 @@ export function drawPerson(n, mark = '') {
           ctx.arc(3.1 * s, -15.7 + bob, 2.53, 0, Math.PI * 2);
           ctx.stroke();
         }
-        line(ctx, '#452c36', 1, [-1, -16 + bob], [1, -16 + bob]);
+        line(ctx, '#452c36', 1, -1, -16 + bob, 1, -16 + bob);
       }
       if (l.face === 'patch') {
-        line(ctx, '#342332', 1.3, [0, -17 + bob], [7, -19 + bob]);
+        line(ctx, '#342332', 1.3, 0, -17 + bob, 7, -19 + bob);
         oval(ctx, 3, -15.5 + bob, 2.5, 2.3, '#342332');
       }
       const chatter = tell || visitor > 0.26 ? 0.5 + 0.5 * Math.sin(t * 15 + n.x) : 0;
@@ -230,8 +227,8 @@ export function drawPerson(n, mark = '') {
     }
     if (l.beard) {
       const flutter = Math.sin(t * 3 + n.x) * 1.5;
-      poly(ctx, l.beard, [-6, -14 + bob], [0, -12 + bob], [6, -14 + bob], [4, -8 + bob], [flutter, -4 + bob], [-4, -8 + bob]);
-      poly(ctx, '#ffffff42', [-5, -13 + bob], [-2, -11 + bob], [flutter, -6 + bob], [-4, -10 + bob]);
+      poly(ctx, l.beard, -6, -14 + bob, 0, -12 + bob, 6, -14 + bob, 4, -8 + bob, flutter, -4 + bob, -4, -8 + bob);
+      poly(ctx, '#ffffff42', -5, -13 + bob, -2, -11 + bob, flutter, -6 + bob, -4, -10 + bob);
     }
     if (l.style !== 'bald') {
       ctx.fillStyle = l.hair;
@@ -239,8 +236,8 @@ export function drawPerson(n, mark = '') {
       ctx.arc(0, -18 + bob, 7.5, Math.PI, 6.283);
       ctx.fill();
       for (const s of [-1, 1]) {
-        poly(ctx, l.hair, [s * 7, -21 + bob], [s * 8, -14 + bob], [s * 5, -17 + bob], [0, -21 + bob]);
-        poly(ctx, '#ffffff39', [s * 6, -21 + bob], [s * 4, -21 + bob], [0, -23 + bob], [s * 3, -23 + bob]);
+        poly(ctx, l.hair, s * 7, -21 + bob, s * 8, -14 + bob, s * 5, -17 + bob, 0, -21 + bob);
+        poly(ctx, '#ffffff39', s * 6, -21 + bob, s * 4, -21 + bob, 0, -23 + bob, s * 3, -23 + bob);
       }
       if (l.style === 'bun') oval(ctx, 0, -27 + bob, 4, 4, l.hair);
     }
@@ -266,15 +263,15 @@ export function drawPerson(n, mark = '') {
         ctx.scale(d, 1);
         ctx.translate(0, bob);
         if (n.id === 'thessaly') {
-          poly(ctx, '#edcca1', [5, -17], [17, -23], [9, -14], [6, -14]);
+          poly(ctx, '#edcca1', 5, -17, 17, -23, 9, -14, 6, -14);
           oval(ctx, 9, -16, 1, 2, '#fcba58');
         }
         if (n.id === 'veshka') {
-          poly(ctx, '#e2914e', [5, -20], [12, -22], [13, -31], [7, -26], [3, -24]);
-          poly(ctx, '#ffe87a', [8, -22], [12, -29], [11, -24]);
+          poly(ctx, '#e2914e', 5, -20, 12, -22, 13, -31, 7, -26, 3, -24);
+          poly(ctx, '#ffe87a', 8, -22, 12, -29, 11, -24);
         }
         if (n.id === 'maren') {
-          poly(ctx, '#68decd', [7, -12], [15, -17], [11, -18], [14, -22], [5, -19]);
+          poly(ctx, '#68decd', 7, -12, 15, -17, 11, -18, 14, -22, 5, -19);
           oval(ctx, 8, -16, 2, 2, '#ffde91');
         }
         ctx.restore();
@@ -312,29 +309,29 @@ function drawSmallHat(l, bob) {
       ctx.arc(0, y, 8.4, Math.PI, 6.283);
       ctx.fill();
       ctx.fillRect(-1.4, y, 2.8, 6);
-      poly(ctx, '#e8f3ff', [-7, y - 1], [-4, y - 6], [1, y - 8], [-3, y - 2]);
-      line(ctx, '#352d46', 3, [-8, y], [0, y - 1], [8, y]);
-      line(ctx, l.trim, 1.3, [-8, y], [0, y - 1], [8, y]);
+      poly(ctx, '#e8f3ff', -7, y - 1, -4, y - 6, 1, y - 8, -3, y - 2);
+      line(ctx, '#352d46', 3, -8, y, 0, y - 1, 8, y);
+      line(ctx, l.trim, 1.3, -8, y, 0, y - 1, 8, y);
       break;
     case 'hood':
-      poly(ctx, c, [-9, y + 7], [-9, y - 4], [0, y - 13], [9, y - 4], [9, y + 7], [5, y - 1], [-5, y - 1]);
+      poly(ctx, c, -9, y + 7, -9, y - 4, 0, y - 13, 9, y - 4, 9, y + 7, 5, y - 1, -5, y - 1);
       break;
     case 'wide':
       oval(ctx, 0, y - 2, 14.5, 4.4, '#231a30');
       oval(ctx, 0, y - 2.6, 13.6, 3.5, c);
-      poly(ctx, '#231a30', [-8, y - 3], [-4.8, y - 15], [5, y - 15], [8, y - 3]);
-      poly(ctx, c, [-7, y - 3], [-4, y - 14], [4, y - 14], [7, y - 3]);
-      poly(ctx, '#ffffff39', [-5, y - 8], [-3.5, y - 13], [3, y - 13], [0, y - 11]);
-      line(ctx, l.trim, 2.1, [-6, y - 5], [0, y - 4], [6, y - 5]);
+      poly(ctx, '#231a30', -8, y - 3, -4.8, y - 15, 5, y - 15, 8, y - 3);
+      poly(ctx, c, -7, y - 3, -4, y - 14, 4, y - 14, 7, y - 3);
+      poly(ctx, '#ffffff39', -5, y - 8, -3.5, y - 13, 3, y - 13, 0, y - 11);
+      line(ctx, l.trim, 2.1, -6, y - 5, 0, y - 4, 6, y - 5);
       oval(ctx, -5, y - 5, 2, 2.3, '#c58035');
       oval(ctx, -5.4, y - 5.6, 1, 1.27, '#fff7ae');
       break;
     case 'crown':
-      poly(ctx, '#f2c84e', [-7, y - 4], [-8, y - 12], [-3, y - 8], [0, y - 14], [3, y - 8], [8, y - 12], [7, y - 4]);
+      poly(ctx, '#f2c84e', -7, y - 4, -8, y - 12, -3, y - 8, 0, y - 14, 3, y - 8, 8, y - 12, 7, y - 4);
       break;
     case 'horns':
-      poly(ctx, l.trim, [-6, y - 4], [-13, y - 14], [-9, y - 2]);
-      poly(ctx, l.trim, [6, y - 4], [13, y - 14], [9, y - 2]);
+      poly(ctx, l.trim, -6, y - 4, -13, y - 14, -9, y - 2);
+      poly(ctx, l.trim, 6, y - 4, 13, y - 14, 9, y - 2);
       break;
     case 'halo':
       ctx.strokeStyle = '#ffe9a0';
@@ -349,7 +346,7 @@ function drawSmallHat(l, bob) {
     case 'cap':
       oval(ctx, 1, y - 4, 9.8, 5.8, '#291f35');
       oval(ctx, 1, y - 4, 9, 5, c);
-      line(ctx, l.trim, 1.7, [-7, y - 2.5], [0, y - 1.5], [8, y - 2.8]);
+      line(ctx, l.trim, 1.7, -7, y - 2.5, 0, y - 1.5, 8, y - 2.8);
       oval(ctx, -2, y - 6, 3, 1.2, '#ffffff50', -0.35);
       break;
   }
@@ -358,8 +355,8 @@ function drawCowFolk(l, bob, t, watch) {
   const hide = '#f0eadb',
     ink = '#2c2127';
   const tail = -18 + Math.sin(t * 4.8) * 3;
-  line(ctx, ink, 3, [-7, -4], [tail, -2], [tail - 1, 5]);
-  line(ctx, hide, 1.5, [-7, -4], [tail, -2], [tail - 1, 5]);
+  line(ctx, ink, 3, -7, -4, tail, -2, tail - 1, 5);
+  line(ctx, hide, 1.5, -7, -4, tail, -2, tail - 1, 5);
   oval(ctx, tail, 6, 2.3, 3, ink, 0.22);
   for (const side of [-1, 1]) {
     oval(ctx, side * 6, 8, 4.5, 5.6, ink);
@@ -368,7 +365,7 @@ function drawCowFolk(l, bob, t, watch) {
   oval(ctx, 0, 0, 13, 11.5, ink);
   oval(ctx, 0, 0, 11.5, 10 + 0.39 * bob, hide);
   oval(ctx, -5, 2, 4.5, 5, '#51483f');
-  line(ctx, '#ba4325', 3, [-9, -8], [0, -6], [9, -8]);
+  line(ctx, '#ba4325', 3, -9, -8, 0, -6, 9, -8);
   oval(ctx, 0, -4, 3, 3.6, l.trim);
   oval(ctx, 0, -5, 2.2, 2.1, '#ffc24e');
   ctx.save();
@@ -378,7 +375,7 @@ function drawCowFolk(l, bob, t, watch) {
     const tilt = s * (0.14 + 0.3 * Math.sin(t * 3 + s));
     oval(ctx, s * 10, -15, 6.7, 3, ink, tilt);
     oval(ctx, s * 10, -15, 4.8, 1.8, '#ea9d8b', tilt);
-    poly(ctx, '#e8dcc0', [s * 7, -20], [s * 11, -27], [s * 4, -22]);
+    poly(ctx, '#e8dcc0', s * 7, -20, s * 11, -27, s * 4, -22);
   }
   oval(ctx, 0, -15, 10, 9, ink);
   oval(ctx, 0, -15, 9, 8, hide);
@@ -391,13 +388,13 @@ function drawCowFolk(l, bob, t, watch) {
     oval(ctx, s * 3, -17, 2.4, 2.5, hide);
     oval(ctx, s * 3 + watch, -17, 1.35, Math.sin(t * 2) > 0.99 ? 0.25 : 1.75, ink);
   }
-  line(ctx, '#50933d', 1.7, [5, -10], [12, -6 + chew * 4], [17, -8 + chew * 4]);
+  line(ctx, '#50933d', 1.7, 5, -10, 12, -6 + chew * 4, 17, -8 + chew * 4);
   drawSmallHat(l, -4);
   ctx.restore();
 }
 
 // ---- The portrait in a conversation -----------------------------------------------------------------------------------
-// Fills a box of w by h. mouth: 0 closed to 1 wide open. seed: so that not everybody blinks together.
+// Fills a box of w by h. mouth: 0 closed to 1 wide open. The length of the name sets when each one blinks.
 export function paintPortrait(g, p, t, mouth, w, h) {
   const l = lookOf(p),
     s = w / 200,
@@ -426,7 +423,7 @@ export function paintPortrait(g, p, t, mouth, w, h) {
       oval(g, 0, 8 + nod, l.style === 'wild' ? 58 : 50, 66, l.hair);
       if (l.style === 'wild')
         for (let i = 0; i < 9; i++)
-          poly(g, l.hair, [-50 + i * 12, -30 + nod], [-62 + i * 15, -66 + nod - (i % 3) * 8], [-36 + i * 12, -38 + nod]);
+          poly(g, l.hair, -50 + i * 12, -30 + nod, -62 + i * 15, -66 + nod - (i % 3) * 8, -36 + i * 12, -38 + nod);
     }
     if (l.style === 'braids')
       for (const q of [-1, 1]) for (let i = 0; i < 6; i++) oval(g, q * (41 + i), 4 + i * 15 + nod, 9, 9, i % 2 ? l.hair : l.trim);
@@ -448,7 +445,7 @@ export function paintPortrait(g, p, t, mouth, w, h) {
 }
 function paintShoulders(g, l, t) {
   const breath = Math.sin(t * 1.7) * 1.5;
-  poly(g, l.skin, [-15, 30], [15, 30], [18, 66], [-18, 66]);
+  poly(g, l.skin, -15, 30, 15, 30, 18, 66, -18, 66);
   g.fillStyle = l.coat;
   g.beginPath();
   g.moveTo(-98, 120);
@@ -544,7 +541,7 @@ function paintHead(g, l, t, mouth, blink) {
     g.quadraticCurveTo(x, -22 - mouth * 2.5, x + 10, -17 - q * 1.5 - mouth * 2);
     g.stroke();
   }
-  if (skull) poly(g, '#14181c', [-4, 14], [0, 5], [4, 14]);
+  if (skull) poly(g, '#14181c', -4, 14, 0, 5, 4, 14);
   else {
     g.strokeStyle = '#0000003a';
     g.lineWidth = 2.5;
@@ -602,20 +599,20 @@ function paintHead(g, l, t, mouth, blink) {
     g.stroke();
   }
   if (l.face === 'mask' || l.face === 'moth') {
-    poly(g, l.trim, [-36, -20], [0, -14], [36, -20], [30, 6], [10, 10], [0, 2], [-10, 10], [-30, 6]);
+    poly(g, l.trim, -36, -20, 0, -14, 36, -20, 30, 6, 10, 10, 0, 2, -10, 10, -30, 6);
     for (const q of [-1, 1]) oval(g, q * 15, -5, 7, blink ? 1 : 4.6, '#181420', q * 0.2);
     if (l.face === 'moth')
-      for (const q of [-1, 1]) line(g, l.trim, 3, [q * 8, -44], [q * 22, -72], [q * 36, -78 + Math.sin(t * 3) * 3]);
+      for (const q of [-1, 1]) line(g, l.trim, 3, q * 8, -44, q * 22, -72, q * 36, -78 + Math.sin(t * 3) * 3);
   }
   paintHair(g, l);
   if (l.royal) diadem(g, l.royal, t);
   else paintHat(g, l, t);
 }
-function line(g, color, width, ...points) {
+function line(g, color, width, ...at) {
   g.strokeStyle = color;
   g.lineWidth = width;
   g.beginPath();
-  for (const [x, y] of points) g.lineTo(x, y);
+  for (let i = 0; i < at.length; i += 2) g.lineTo(at[i], at[i + 1]);
   g.stroke();
 }
 function paintHair(g, l) {
@@ -629,7 +626,7 @@ function paintHair(g, l) {
   g.quadraticCurveTo(-36, -16, -39, -4);
   g.fill();
   if (l.style === 'bun') oval(g, 0, -62, 17, 15, l.hair);
-  line(g, '#ffffff22', 4, [-24, -42], [-4, -50], [18, -46]);
+  line(g, '#ffffff22', 4, -24, -42, -4, -50, 18, -46);
 }
 function paintHat(g, l, t) {
   const c = l.hatColor || l.coat;
@@ -644,9 +641,9 @@ function paintHat(g, l, t) {
     g.quadraticCurveTo(-28, -26, -31, -2);
     g.closePath();
     g.fill();
-    poly(g, m, [-5, -28], [5, -28], [4, 8], [-4, 8]);
-    line(g, '#ffffff55', 4, [-26, -42], [-6, -54]);
-    poly(g, l.coat, [-6, -56], [0, -86], [30, -70], [10, -54]);
+    poly(g, m, -5, -28, 5, -28, 4, 8, -4, 8);
+    line(g, '#ffffff55', 4, -26, -42, -6, -54);
+    poly(g, l.coat, -6, -56, 0, -86, 30, -70, 10, -54);
   }
   if (l.hat === 'hood') {
     g.fillStyle = c;
@@ -669,19 +666,19 @@ function paintHat(g, l, t) {
   }
   if (l.hat === 'wide') {
     oval(g, 0, -34, 70, 13, c);
-    poly(g, c, [-34, -36], [-24, -82], [26, -82], [34, -36]);
-    poly(g, l.trim, [-33, -42], [-31, -52], [31, -52], [33, -42]);
+    poly(g, c, -34, -36, -24, -82, 26, -82, 34, -36);
+    poly(g, l.trim, -33, -42, -31, -52, 31, -52, 33, -42);
   }
   if (l.hat === 'cap') {
     oval(g, 4, -44, 44, 19, c, -0.12);
-    poly(g, l.trim, [24, -56], [58, -86], [38, -48]);
+    poly(g, l.trim, 24, -56, 58, -86, 38, -48);
   }
   if (l.hat === 'crown') {
-    poly(g, '#f2c84e', [-36, -34], [-42, -70], [-20, -52], [0, -80], [20, -52], [42, -70], [36, -34]);
+    poly(g, '#f2c84e', -36, -34, -42, -70, -20, -52, 0, -80, 20, -52, 42, -70, 36, -34);
     for (const x of [-22, 0, 22]) oval(g, x, -42, 4, 5, '#d8415a');
   }
   if (l.hat === 'horns')
-    for (const q of [-1, 1]) poly(g, l.trim, [q * 24, -42], [q * 46, -62], [q * 50, -98], [q * 62, -58], [q * 38, -30]);
+    for (const q of [-1, 1]) poly(g, l.trim, q * 24, -42, q * 46, -62, q * 50, -98, q * 62, -58, q * 38, -30);
   if (l.hat === 'halo') {
     g.shadowColor = '#ffe9a0';
     g.shadowBlur = 18;
@@ -706,7 +703,7 @@ function paintCow(g, t, mouth, nod, blink, l) {
   g.translate(0, nod);
   for (const q of [-1, 1]) {
     oval(g, q * 56, -14, 22, 11, '#51483f', q * 0.4 + Math.sin(t * 3) * 0.1);
-    poly(g, '#e8dcc0', [q * 26, -44], [q * 46, -84], [q * 40, -40]);
+    poly(g, '#e8dcc0', q * 26, -44, q * 46, -84, q * 40, -40);
   }
   oval(g, 0, -6, 46, 48, '#f0eadb');
   oval(g, 20, -20, 20, 24, '#51483f');

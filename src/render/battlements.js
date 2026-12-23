@@ -3,7 +3,8 @@ import { materials, wash, line, shape, box, gem, light, ledge, facade, pennon, r
 import { seal } from './heraldry.js';
 import { stillCanvas, liveCanvas, ctx, cam, W, H } from './canvas.js';
 import { slots } from '../core/state.js';
-import { enemies } from '../world/map.js';
+import { frameEnemies } from './frameEnemies.js';
+import { light as halo } from './gradients.js';
 import { WALL_UP } from '../world/strongholds.js';
 
 export function paintWall(g, s, p, m = materials[s.side]) {
@@ -238,7 +239,7 @@ function obscured(s, a) {
 export function ramparts(s) {
   const cuts = [];
   for (const { avatar: a } of slots) if (obscured(s, a)) cuts.push([a.x, a.y - 18, 128]);
-  for (const e of enemies)
+  for (const e of frameEnemies())
     if (
       e.hp > 0 &&
       e.x >= cam.x - 75 &&
@@ -266,11 +267,7 @@ export function ramparts(s) {
           g.drawImage(sheet, 0, 0);
           g.globalCompositeOperation = 'destination-out';
         }
-        const grad = g.createRadialGradient(px, py, r * 0.36, px, py, r);
-        grad.addColorStop(0, '#000e');
-        grad.addColorStop(1, '#0000');
-        g.fillStyle = grad;
-        g.fillRect(px - r, py - r, 2 * r, 2 * r);
+        halo(g, px, py, r, '#000000ee', 1, 0.36);
       }
       ctx.drawImage(g ? mask : sheet, x, y);
     }

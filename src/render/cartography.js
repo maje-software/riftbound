@@ -117,6 +117,8 @@ export function atlasRiver(g, course) {
     const p = course.points[i];
     g.lineTo(p.x, p.y);
   }
+  const mouth = course.points.at(-1);
+  g.lineTo(mouth.x, mouth.y);
   for (const [w, col] of [
     [course.w * 3.1, '#3525396b'],
     [course.w * 2.4, '#133550'],

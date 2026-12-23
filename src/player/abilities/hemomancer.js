@@ -1,6 +1,7 @@
 // Hemomancy, two sworn companions, smart or explicit focus and delayed healing. No additional player slots.
 import { soak } from '../../combat/elements.js';
 import { quenchArea } from '../../world/breakables.js';
+import { applyShell, eclipseActive, linked } from '../healing.js';
 import { statTotals } from '../progress.js';
 import { player as a, state, mouseWorld, slots, curSlot, slotById } from '../../core/state.js';
 import { burst, gameSfx, toast, addDamageNumber } from '../../core/events.js';
@@ -25,7 +26,6 @@ export const crimson = (slot = curSlot) =>
     eclipse: 0,
     beat: 0,
   });
-const linked = (from, to, radius = 610) => from === to || closeEnough(from, to, radius, 'heal');
 export function healBlock(p) {
   if (spaceDistance(a, p) >= 560) return 'Out of range';
   return p === a || canReach(a, p, 'heal') ? '' : 'Line blocked';
@@ -86,12 +86,9 @@ export function resetCrimson() {
 export function formParty() {
   const c = crimson();
   if (!isHemo()) return;
-  const names = slots
-    .map((s) => s.id)
-    .sort()
-    .join(',');
-  if (c.membership !== names) {
-    c.membership = names;
+  // Somebody came or left: old targets, bonds and companions no longer fit.
+  if (c.members?.length !== slots.length || slots.some((s, i) => s.id !== c.members[i])) {
+    c.members = slots.map((s) => s.id);
     c.focus = -1;
     c.stream = null;
     c.bond = null;
@@ -125,7 +122,7 @@ export function focusAlly(index) {
   const who = team()[c.focus];
   toast('HEAL TARGET · ' + (who === a ? 'SELF' : who ? allyName(who).toUpperCase() : 'SMART'));
 }
-export function healingTarget() {
+function healingTarget() {
   formParty();
   const selected = team()[crimson().focus];
   if (selected?.hp > 0 && !healBlock(selected)) return selected;
@@ -138,30 +135,6 @@ export function healingTarget() {
     if (hover) return hover;
   }
   return group.sort((a, b) => a.hp / a.max - b.hp / b.max)[0] || a;
-}
-export function eclipseActive(recipient = a) {
-  return slots.some((s) => !s.sim.dead && s.crimson?.eclipse > state.time && linked(s.avatar, recipient, 430));
-}
-export function applyShell(p, damage) {
-  if (p.shellEnd > state.time && p.shell > 0) {
-    const soak = Math.min(p.shell, damage);
-    p.shell -= soak;
-    damage -= soak;
-    if (soak > 0) burst(p.x, p.y, '#ff4273', 4);
-  }
-  return damage;
-}
-// Equipment, draughts and regeneration also benefit from Vital Surge and a live Bond.
-export function receiveHealing(value) {
-  const actual = Math.min(Math.max(0, a.max - a.hp), value * (eclipseActive() ? 1.45 : 1));
-  a.hp += actual;
-  if (!(actual > 0)) return;
-  for (const s of slots) {
-    if (s.sim.dead || !(s.crimson?.bond?.end > state.time)) continue;
-    const link = s.crimson.bond;
-    const other = link.p === a ? link.q : link.q === a ? link.p : null;
-    if (other && other.hp > 0 && linked(a, other)) other.hp = Math.min(other.max, other.hp + actual * link.share);
-  }
 }
 function recover(p, value, source = 'spell', origin = a) {
   const c = crimson();

@@ -1,5 +1,6 @@
 // Religion: four gods of the old world, two of the homelands, one that moos. Who you follow, devotion, prayers, offerings,
 // the grace that catches a killing blow, and what they give in return. Explained to players in the guide (H → Gods).
+import { closeEnough } from '../combat/altitude.js';
 import { burst, gameSfx, toast } from '../core/events.js';
 import { player, slots, state } from '../core/state.js';
 import { canPay, lootItems, pay } from '../items/loot.js';
@@ -149,7 +150,11 @@ export const graceReadyIn = (f = faithOf()) =>
 const PRAYER_FOR = 600,
   PRAYER_EVERY = 240;
 export const faithOf = (p = progress()) => (p.faith ??= { god: null, devotion: 0, prayed: -9999, ends: 0 });
-export const faithRank = (f = faithOf()) => FAITH_RANKS.filter(([, from]) => f.devotion >= from).length;
+export function faithRank(f = faithOf()) {
+  let n = 0;
+  for (const rank of FAITH_RANKS) if (f.devotion >= rank[1]) n++;
+  return n;
+}
 // What the current player's god gives, for one thing: attack, crit, haste, defense, regen, leech, ride.
 export function faithGives(what) {
   const f = progress().faith;
@@ -243,7 +248,7 @@ export function faithOp(op, id, p) {
     gameSfx('heal');
     // Those who stand with you are blessed as well.
     for (const s of slots)
-      if (s.avatar !== player && Math.hypot(s.avatar.x - player.x, s.avatar.y - player.y) < 400) s.avatar.hp = s.avatar.max;
+      if (s.avatar !== player && !s.sim.dead && closeEnough(player, s.avatar, 400, 'heal')) s.avatar.hp = s.avatar.max;
     return ['(Your wounds close. The blessing lasts for ten minutes.)'];
   }
   if (!canPay({ [g.loves]: 5 })) return ['You’d need five of them for an offering. Come back when you have enough.'];

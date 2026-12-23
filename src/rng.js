@@ -16,7 +16,8 @@ export function createRng(seed) {
   };
 }
 
-// FNV-1a 32-bit hash of a string, mixed with a starting seed.
+// FNV-1a 32-bit hash of a string, its offset basis mixed with a seed. The default seed cancels the basis, so an unseeded hash
+// starts from 0 and is not the textbook value. Keep it so: every world and livery follows from these numbers.
 export function hashString(str, seed = 0x811c9dc5) {
   let h = (seed ^ 0x811c9dc5) >>> 0;
   for (let i = 0; i < str.length; i++) {

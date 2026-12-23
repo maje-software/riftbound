@@ -5,6 +5,7 @@ import { enemyShots, localSlot, projectiles, slotById, slots } from '../core/sta
 import { fights } from '../encounters/fights.js';
 import { linkLost, netGuestReceive, netGuestSend, watchHost } from './guest.js';
 import { netHostPeerLeft, netHostReceive, netHostReturned, netHostSend } from './host.js';
+import { REFUSED } from './joinSeed.js';
 import { newKey, seatKey } from './seat.js';
 import { compact } from './sync.js';
 import { connectRelay } from './transport.js';
@@ -151,13 +152,16 @@ export function netStart() {
       netBadge();
     },
     onClose: () => {
-      if (NET.status !== 'host left') NET.status = NET.status === 'error: replaced' ? 'opened in another window' : 'disconnected';
+      // Right after onError(), which said why: keep that.
+      const refused = REFUSED[NET.status.replace('error: ', '')];
+      if (NET.status === 'error: replaced') NET.status = 'opened in another window';
+      else if (NET.status !== 'host left' && !refused) NET.status = 'disconnected';
       NET.lost =
         NET.status === 'host left'
           ? 'THE HOST LEFT · THE SESSION IS OVER'
-          : NET.status === 'disconnected'
-            ? 'CONNECTION LOST · RELOAD THE PAGE TO COME BACK'
-            : 'THIS GAME IS OPEN IN ANOTHER WINDOW';
+          : NET.status === 'opened in another window'
+            ? 'THIS GAME IS OPEN IN ANOTHER WINDOW'
+            : refused?.toUpperCase() || 'CONNECTION LOST · RELOAD THE PAGE TO COME BACK';
       netBadge();
     },
   };
@@ -196,7 +200,7 @@ export function netStart() {
       ...common,
       room: NET.room,
       name: localSlot.name,
-      key: seatKey(NET.room),
+      key: seatKey(),
       onLost: () => {
         NET.status = 'reconnecting…';
         linkLost('CONNECTION LOST · RECONNECTING…');
@@ -240,7 +244,8 @@ export function pruneEnc(o, skip) {
     if (skip.includes(k)) continue;
     const v = o[k];
     if (typeof v === 'function' || v === undefined) continue;
-    r[k] = v && typeof v === 'object' && enemies.includes(v) ? { $e: eidOf(v) } : compact(v);
+    // Only something with health can be in the list of enemies, which is long.
+    r[k] = v && typeof v === 'object' && v.hp !== undefined && enemies.includes(v) ? { $e: eidOf(v) } : compact(v);
   }
   return r;
 }

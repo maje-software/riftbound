@@ -1,5 +1,6 @@
 // Rebind every gameplay action with conflict swapping. Capture modified chords by physical press and release.
 import { input, localSlot, state } from '../core/state.js';
+import { safe } from './html.js';
 
 const movement = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
 const actions = {
@@ -55,8 +56,13 @@ let config,
   swallowUntil = 0;
 const held = new Map(),
   mods = ['shift', 'control', 'alt', 'meta'];
+// Autofill and some input methods send key events without a key. They match no binding, not even an empty one.
 const normal = (e) =>
-  e.type.startsWith('pointer') ? 'mouse' + e.button : e.code?.startsWith('Numpad') ? e.code.toLowerCase() : e.key.toLowerCase();
+  e.type.startsWith('pointer')
+    ? 'mouse' + e.button
+    : e.code?.startsWith('Numpad')
+      ? e.code.toLowerCase()
+      : (e.key || 'unidentified').toLowerCase();
 function chord(e) {
   const k = normal(e);
   return [
@@ -92,6 +98,8 @@ export function prettyKey(id) {
     )
     .join('+');
 }
+// The same for use inside HTML: a key can be & or <.
+export const keyHtml = (id) => safe(prettyKey(id));
 export function actionKey(e) {
   if (e.riftAction) return e.riftAction;
   const raw = normal(e),
@@ -108,7 +116,7 @@ export function actionKey(e) {
   if (e.type === 'keydown') held.set(code, action);
   return action;
 }
-export function bindingList(names, esc) {
+export function bindingList(names) {
   return (
     '<h3>Key bindings</h3><p>Click a key, then press a key, a combination or a mouse button. Used bindings swap places. Escape cancels capture. Release a modifier on its own to bind it.</p><div class="bindings">' +
     Object.keys(defaults)
@@ -117,9 +125,9 @@ export function bindingList(names, esc) {
           '<button data-setkey="' +
           k +
           '"><span>' +
-          esc(actions[k] || names[Number(k) - 1]) +
+          safe(actions[k] || names[Number(k) - 1]) +
           '</span><b>' +
-          esc(prettyKey(k)) +
+          keyHtml(k) +
           '</b></button>',
       )
       .join('') +

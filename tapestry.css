@@ -533,7 +533,6 @@ header+.tier:before{display:none}
 #dialogue .parchment h3{color:#742c19;letter-spacing:.03em;margin:11px 0 6px;text-shadow:none;border-top:1px solid #b28149;padding-top:10px}
 #dialogue .parchment h3:first-child{margin-top:0;border-top:0}
 #dialogue .questStep{padding-inline-start:1.1em;text-indent:-1.1em}
-#dialogue .more{display:none}
 #dialogue .answers{margin-top:14px;max-height:none;overflow:visible}
 #dialogue .answer{background:linear-gradient(#49322a,#28191b);border:1px solid #ac7137;color:#ffedbd;font-size:15px}
 #dialogue .answer.quest{background:linear-gradient(#7b3427,#501918);color:#ffe291}

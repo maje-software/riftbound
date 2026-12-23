@@ -6,7 +6,7 @@ import { state } from '../core/state.js';
 import { encounterActive } from '../encounters/rules.js';
 import { addRelic, equipmentBases } from './gear.js';
 import { goldPrice, pay } from './loot.js';
-import { VENDORS, spend } from './vendors.js';
+import { VENDORS } from './vendors.js';
 
 export let offers;
 export function costText(c) {
@@ -23,10 +23,8 @@ export function shopPrice(cost) {
 }
 // vendor: a name from items/vendors.js, or 'vesper' for the traders who sell the offers below.
 export function openShop(vendor = 'vesper', side = null) {
-  if (!state.started || state.dead || state.won || state.talentsPaused || encounterActive('dungeon')) {
-    toast('THE TRADER WILL NOT DEAL DURING AN ENCOUNTER');
-    return;
-  }
+  if (!state.started || state.dead || state.won || state.talentsPaused) return;
+  if (encounterActive('dungeon')) return toast('THE TRADER WILL NOT DEAL DURING AN ENCOUNTER');
   state.shopOpen = vendor;
   state.shopSide = vendor === 'gambler' ? null : side;
   state.talentsPaused = true;
@@ -63,7 +61,7 @@ export function buyOffer(i, quote) {
 function buyWare(w, cost) {
   const no = w.can?.();
   if (no) return toast(no.toUpperCase());
-  if (!spend(cost)) return toast('YOU CANNOT AFFORD THAT');
+  if (!pay(cost)) return toast('YOU CANNOT AFFORD THAT');
   w.give();
   gameSfx('loot');
   uiChanged('shop');

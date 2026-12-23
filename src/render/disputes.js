@@ -205,7 +205,6 @@ export function disputeObjects(id, enqueue) {
 function helm(side, captain, archer, a) {
   const f = lords[side],
     sun = side === 'sun';
-  const shell = fade(-11, 0, 10, -4, f.steel, f.light, f.bright, f.steel);
   if (archer) {
     art('M-11 6Q-14 -7 -3 -15L9 -7L12 5L3 11L-8 9Z', f.shade, dusk);
     art('M-11 6L-8 -6L-3 -14Q11 -6 11 7L3 -4L-4 0Z', f.cloth, dusk, 1.4);
@@ -216,6 +215,7 @@ function helm(side, captain, archer, a) {
     art('M-7 4L4 6L10 4L7 10L0 12Z', f.cloth, dusk, 1.2);
     return;
   }
+  const shell = fade(-11, 0, 10, -4, f.steel, f.light, f.bright, f.steel);
   at(-1, -7, 1, 0.12 * a.breath + 0.28 * a.sway, () => {
     if (!captain) {
       art(sun ? 'M-3 0Q-12 -9 -20 0Q-18 -17 4 -6L3 2Z' : 'M-4 3L-24 -6L-13 -8L-18 -15Q2 -9 3 -3L5 2Z', f.cloth, dusk);

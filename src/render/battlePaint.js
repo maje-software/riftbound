@@ -1,6 +1,7 @@
 // Lighting, insignia and world-space brushes shared by the two contested provinces.
 import { ctx as g, cam, W, H, stillCanvas, onSurface } from './canvas.js';
 import { state } from '../core/state.js';
+import { light, linear } from './gradients.js';
 
 export const dusk = '#17192a',
   pearl = '#fff0c7',
@@ -53,11 +54,7 @@ export function box(x, y, w, h, c) {
   g.fillStyle = c;
   g.fillRect(x, y, w, h);
 }
-export function fade(x, y, x2, y2, ...colours) {
-  const p = g.createLinearGradient(x, y, x2, y2);
-  colours.forEach((c, i) => p.addColorStop(i / (colours.length - 1), c));
-  return p;
-}
+export const fade = linear;
 export function circle(x, y, r, h, c, rot = 0, edge = null, width = 1) {
   g.beginPath();
   g.ellipse(x, y, r, h, rot, 0, tau);
@@ -72,14 +69,7 @@ export function circle(x, y, r, h, c, rot = 0, edge = null, width = 1) {
   }
 }
 export function shine(x, y, r, c, depth = 1) {
-  g.save();
-  g.translate(x, y);
-  g.scale(1, depth);
-  const p = g.createRadialGradient(0, 0, 0, 0, 0, r);
-  p.addColorStop(0, c);
-  p.addColorStop(1, c.slice(0, 7) + '00');
-  box(-r, -r, r * 2, r * 2, p);
-  g.restore();
+  light(g, x, y, r, c, depth);
 }
 export function trace(p, c, border, width = 1.8) {
   if (c) {
@@ -123,6 +113,32 @@ export function still(key, w, h, foot, paint) {
   }
   g.drawImage(frame, -w / 2, -foot, w, h);
 }
+// A whole floor that never changes, around (0, 0), one pixel to a unit unless its details need a larger scale. The last few
+// used are kept: one can take twenty megabytes.
+const floors = new Map(),
+  FLOOR_ROOM = 14e6; // pixels in all: the largest raid hall with every room beside it
+export function floor(key, w, h, paint, scale = 1) {
+  let c = floors.get(key);
+  if (c) floors.delete(key);
+  else {
+    c = stillCanvas(Math.ceil(w * scale), Math.ceil(h * scale));
+    onSurface(c.getContext('2d'), () => {
+      g.scale(scale, scale);
+      g.translate(w / 2, h / 2);
+      g.lineJoin = g.lineCap = 'round';
+      paint();
+    });
+    let all = c.width * c.height;
+    for (const f of floors.values()) all += f.width * f.height;
+    for (const [k, f] of floors) {
+      if (all <= FLOOR_ROOM) break;
+      all -= f.width * f.height;
+      floors.delete(k);
+    }
+  }
+  floors.set(key, c); // the one used last goes last
+  g.drawImage(c, -w / 2, -h / 2, w, h);
+}
 export function seal(side, x, y, size, ink = lords[side].bright) {
   at(x, y, size, 0, () => {
     if (side === 'sun') {
@@ -140,17 +156,21 @@ export function pennant(x, y, side, size = 1, reverse = false) {
   g.save();
   g.translate(x, y);
   g.scale(reverse ? -size : size, size);
-  const flag = new Path2D();
+  g.beginPath();
   for (let i = 0; i <= 12; i++) {
     const u = i / 12;
-    flag.lineTo(53 * u, 4 * u * Math.sin(t - 4 * u) + u * 3);
+    g.lineTo(53 * u, 4 * u * Math.sin(t - 4 * u) + u * 3);
   }
   for (let i = 12; i >= 0; i--) {
     const u = i / 12;
-    flag.lineTo(53 * u, 4 * u * Math.sin(t - 4 * u) + u * 3 + 30 - 9 * u);
+    g.lineTo(53 * u, 4 * u * Math.sin(t - 4 * u) + u * 3 + 30 - 9 * u);
   }
-  flag.closePath();
-  trace(flag, fade(0, 0, 50, 10, f.shade, f.cloth, f.cloth, f.shade), f.edge, 1.6);
+  g.closePath();
+  g.fillStyle = fade(0, 0, 50, 10, f.shade, f.cloth, f.cloth, f.shade);
+  g.fill();
+  g.strokeStyle = f.edge;
+  g.lineWidth = 1.6;
+  g.stroke();
   seal(side, 19, 14 + Math.sin(t - 1.5) * 2, 0.77);
   g.restore();
 }

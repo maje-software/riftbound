@@ -380,6 +380,12 @@ export function torch() {
   burn(site, player);
   emit({ type: 'tinder', x: player.x, y: player.y, z: heightOf(player), tx: site.x, ty: site.y, tz: heightOf(site) });
 }
+const standsAt = (a, o) => {
+  const gap = (a.r || 15) + o.r + 32;
+  return (a.hp > 0 || a.life > 0) && Math.abs(a.x - o.x) < gap && Math.hypot(a.x - o.x, a.y - o.y) < gap;
+};
+const beset = (o) =>
+  slots.some((s) => standsAt(s.avatar, o)) || enemies.some((e) => standsAt(e, o)) || minions.some((m) => standsAt(m, o));
 export function tickScenery() {
   if (NET.role === 'guest') return;
   const t = state.time;
@@ -387,12 +393,7 @@ export function tickScenery() {
     if (o.down) {
       if (t < o.until) continue;
       // A tree cannot become solid around a player, pet or enemy.
-      if (
-        o.tree &&
-        [...slots.map((s) => s.avatar), ...enemies, ...minions].some(
-          (a) => (a.hp > 0 || a.life > 0) && Math.hypot(a.x - o.x, a.y - o.y) < (a.r || 15) + o.r + 32,
-        )
-      ) {
+      if (o.tree && beset(o)) {
         o.until = t + 5;
         sceneryRevision++;
         continue;

@@ -41,6 +41,11 @@ const COLORS = {
   ...{ maw: '#ffd76a', stag: '#bfe9ff', spore: '#7dffb8', glass: '#ffca80', ember: '#ff7a3c', grave: '#8fffe0', bone: '#9ffbe4' },
   ...{ bonehound: '#8fffe0', light: '#fff0b0', lion: '#ff9a3c', bear: '#a8dcff', saint: '#dffff4' },
 };
+// What the blows of each style are made of (the look of their warnings).
+const SCHOOLS = {
+  ...{ ember: 'kiln', lion: 'kiln', twin: 'magma', sun: 'dawn', sunlord: 'dawn', bull: 'dawn', glass: 'rose', maw: 'lantern' },
+  ...{ bog: 'thorn', spore: 'thorn', stag: 'winter', bear: 'winter', grave: 'abyss', bone: 'abyss' },
+};
 export const colorOf = (e) => COLORS[ROSTER[e.type].style] || '#ffd27a';
 
 export function makeElite(type, x, y, extra = {}) {
@@ -71,8 +76,7 @@ const blow = (e, o) =>
     share: ROSTER[e.type].share,
     color: colorOf(e),
     owner: e.eid ?? 0,
-    school: ({ember:'kiln',lion:'kiln',twin:'magma',sun:'dawn',sunlord:'dawn',bull:'dawn',glass:'rose',
-      maw:'lantern',bog:'thorn',spore:'thorn',stag:'winter',bear:'winter',grave:'abyss',bone:'abyss'})[ROSTER[e.type].style] || 'void',
+    school: SCHOOLS[ROSTER[e.type].style] || 'void',
     label: ROSTER[e.type].name + ' · ' + (e.act || o.kind),
     ...o,
   });
@@ -282,13 +286,14 @@ function findFoe(e, m) {
     }
 }
 // Wakes its companions when somebody attacks.
+// A blow, or a companion's call, puts it in combat before it gets here: only `ready` tells that it has been measured.
 function engage(e, m) {
-  if (e.ai.state === 'combat') return;
+  if (e.ready && e.ai.state === 'combat') return;
   e.ai.state = 'combat';
-  const d = ROSTER[e.type];
-  if (!e.ready && m.slot) {
+  if (!e.ready) {
     // Its strength follows whoever comes for it.
-    const hp = Math.round(healthFor(Math.max(d.level, m.slot.avatar.level), d.seconds) * partyScale(e)),
+    const d = ROSTER[e.type],
+      hp = Math.round(healthFor(Math.max(d.level, m.slot.avatar.level), d.seconds) * partyScale(e)),
       share = e.hp / e.max;
     e.max = hp;
     e.hp = Math.max(1, Math.round(hp * share));
@@ -296,19 +301,20 @@ function engage(e, m) {
   }
   if (e.pack)
     for (const o of enemies)
-      if (o !== e && o.pack === e.pack && o.hp > 0 && Math.hypot(o.x - e.x, o.y - e.y) < 480) {
+      if (o !== e && o.pack === e.pack && o.hp > 0 && o.ai.state !== 'combat' && Math.hypot(o.x - e.x, o.y - e.y) < 480) {
         mindOf(o).slot = m.slot;
         mindOf(o).think = 0.5;
         o.ai.state = 'combat';
       }
 }
+const TURNS = [0, 0.65, -0.65, 1.3, -1.3, 1.56, -1.56]; // how far a city guard turns aside for something in its way
 function walk(e, x, y, speed, dt) {
   const d = Math.hypot(x - e.x, y - e.y);
   if (d < 5) return d;
   const step = Math.min(d, speed * (e.slow > 0 ? 0.6 : 1) * dt);
   e.face = Math.atan2(y - e.y, x - e.x);
   if(e.side){
-    for(const turn of [0,.65,-.65,1.3,-1.3,1.56,-1.56]){
+    for(const turn of TURNS){
       const a=e.face+turn,u=e.x+step*Math.cos(a),v=e.y+step*Math.sin(a);
       if(safeStride(e,u,v)&&!tryMove(e,u,v))return d;
     }

@@ -26,7 +26,7 @@ const note = (id) => {
   uiChanged('frontRefresh');
   return true;
 };
-export const tune = [2, 0, 1];
+const tune = [2, 0, 1];
 const bellsHeard = () => log().includes('threebells');
 export function shoreHint() {
   if (pocketAt(player.x, player.y) !== 'tide') return '';
@@ -76,7 +76,7 @@ export function shoreAction() {
   grantCurrency('coin', 9);
   gameSfx('loot');
   const k = secrets.filter((o, j) => log().includes('drift' + j)).length;
-  if (k === 4) {
+  if (k === secrets.length) {
     addRelic(
       {
         name: 'A Letter in a Bottle',
@@ -88,17 +88,12 @@ export function shoreAction() {
       'Rare',
     );
     gameSfx('victory');
-    return toast('ALL FOUR LOVE LETTERS · A RING INSIDE THE LAST');
+    return toast('ALL THE LOVE LETTERS · A RING INSIDE THE LAST');
   }
-  toast(
-    'LOVE LETTER ' +
-      k +
-      '/4 · +9 GOLD · ' +
-      ['LOOK BELOW SALTPINE', 'LOOK WEST OF GULLSPIRE', 'LOOK EAST OF REDGLASS', 'LOOK ABOVE HONEYWELL'][i],
-  );
+  toast(`LOVE LETTER ${k}/${secrets.length} · +9 GOLD · ${secrets[i].next}`);
 }
 const afloat = () => alivePlayers().filter((s) => wreck(s.avatar));
-const boarders = () => enemies.filter((e) => e.mercy && e.hp > 0);
+const boarder = (e) => e.mercy && e.hp > 0;
 const cheer = (message) => {
   for (const slot of afloat()) asPlayer(slot, () => toast(message));
 };
@@ -180,7 +175,7 @@ export function updateWreck() {
     if (group.some((s) => spaceDistance(h, s.avatar) < h.rx - 106)) wave(h, packs[sea.deck]);
     return;
   }
-  if (boarders().length) return;
+  if (enemies.some(boarder)) return;
   clearShapes((o) => wreck(o));
   gameSfx('victory');
   if (sea.deck < 2) {
@@ -208,7 +203,7 @@ export function updateWreck() {
 }
 export function mercyBar() {
   if (!wreck(player)) return null;
-  const captain = boarders().find((e) => e.type === 'captainRoan');
+  const captain = enemies.find((e) => e.type === 'captainRoan' && boarder(e));
   return captain
     ? {
         title: 'Captain Roan',

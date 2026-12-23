@@ -104,7 +104,8 @@ function graze(c, h, dt, dark) {
   c.interactPulse = Math.max(0, c.interactPulse - dt);
   c.slow = Math.max(0, (c.slow || 0) - dt);
   const run = dark || c.ai.state === 'combat';
-  if (!run && (c.stun > 0 || c.interactPulse || (c.rest -= dt) > 0)) {
+  // Like every other creature: a stunned rabbit stays where it is and a slowed one runs at half speed.
+  if (c.stun > 0 || (!run && (c.interactPulse || (c.rest -= dt) > 0))) {
     c.hop = 0;
     return false;
   }
@@ -121,7 +122,7 @@ function graze(c, h, dt, dark) {
   c.facing = Math.atan2(dy, dx);
   c.stride = (c.stride + dt * (run ? 4.6 : 3.15 + 0.23 * c.kit)) % 1;
   c.hop = Math.sin(Math.PI * c.stride);
-  const speed = (run ? 187 : c.slow ? 45 : 88) * (0.32 + c.hop);
+  const speed = (run ? 187 : 88) * (c.slow ? 0.51 : 1) * (0.32 + c.hop);
   const ratio = Math.min(1, (speed * dt) / dist);
   if (tryMove(c, c.x + dx * ratio, c.y + dy * ratio)) {
     // Ability displacement can leave a rabbit outside its original open pasture.

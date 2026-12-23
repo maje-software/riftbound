@@ -1,4 +1,5 @@
-// The western ferry is the only entrance. Coasts are sampled identically by the atlas, renderer and movement.
+// Vesperra, reached only by the western ferry: its lands and coasts (one measure for the atlas, the renderer and movement), the
+// Crown arena with its vaults and tidegates, and the wreck of the Mercy.
 import { OVERWORLD_WIDTH as W } from '../core/constants.js';
 export const port = { x: 1700, y: 10400 };
 export const west = W + 5600;
@@ -20,7 +21,6 @@ export const sea = {
   stage: 0,
   breakTime: 0,
   text: '',
-  level: 1,
   crownWaveAt: null,
   gyreAt: 0,
   gyreWave: 0,
@@ -35,7 +35,6 @@ export const vaults = ['The First Bell', 'The Counterweight', 'The Broken Oath']
   r: 272,
   stage: i,
 }));
-// Only an unbroken deck or its connector supports a landing. Do not treat unrelated pockets as open water.
 export const crownBounds = (x, y) => Math.abs(x - arena.x) < 4750 && Math.abs(y - arena.y) < 2250;
 export const crownSealed = () => sea.mode === 'battle' || sea.mode === 'break';
 // The Gyre raises twelve tidegates. Pairs on opposite shores wake in an alternating spiral.
@@ -76,7 +75,7 @@ export function coast(x, y, r = 0) {
   return region;
 }
 export function tideWall(x, y, r) {
-  if (wreck({ x, y })) return !atDeck(x, y, r);
+  if (wreckAt(x, y)) return !atDeck(x, y, r);
   if (y < 20000) return !coast(x, y, r);
   if (
     vaults.some(
@@ -104,9 +103,11 @@ export const decks = ['Cargo hold', 'The flooded chapel', 'The quarterdeck'].map
   name,
 }));
 export const landing = { x: decks[0].x - 558, y: decks[0].y, name: 'Skiff to Bellhaven' };
-export const wreck = (p) =>
-  p.x > decks[0].x - 750 && p.x < decks[2].x + 810 && p.y > decks[0].y - 560 && p.y < decks[0].y + 630 && !coast(p.x, p.y);
-export const atDeck = (x, y, r = 0) =>
+export const wreckAt = (x, y) =>
+  x > decks[0].x - 750 && x < decks[2].x + 810 && y > decks[0].y - 560 && y < decks[0].y + 630 && !coast(x, y);
+export const wreck = (p) => wreckAt(p.x, p.y);
+// Only an unbroken deck or its connector supports a landing. Do not treat unrelated pockets as open water.
+const atDeck = (x, y, r = 0) =>
   decks.some(
     (h, i) =>
       Math.hypot((x - h.x) / h.rx, (y - h.y) / h.ry) < 1 - r / h.ry ||

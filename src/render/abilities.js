@@ -8,6 +8,7 @@ import { project, supportAt, supportHeight } from '../core/projection.js';
 import { frostNovaFx, minions, state, stormZones } from '../core/state.js';
 import { glow } from './landscape.js';
 import { ctx } from './canvas.js';
+import { keep } from './gradients.js';
 import { originPoly } from './players.js';
 import { drawSummon } from './retinue.js';
 
@@ -26,14 +27,70 @@ function floorY(z, x, y) {
   // Keep an effect on the caster's level when its outline crosses a sheer drop.
   return y + (Math.abs(delta) > 12 + 0.46 * Math.hypot(x, y) ? 0 : delta);
 }
-function perimeter(z, r, color, fill, width = 2, marks = true) {
+// Where a ring meets the ground, at 48 points. A zone stays where it is, so a ring that keeps its size is measured once.
+const RIM = 48,
+  measured = new WeakMap(), // zone -> { radius: heights }
+  growing = new Float64Array(RIM);
+function rim(z, r, still) {
+  let rings = still && measured.get(z);
+  if (rings?.[r]) return rings[r];
+  if (still && !rings) measured.set(z, (rings = {}));
+  const ys = still ? (rings[r] = new Float64Array(RIM)) : growing;
+  for (let i = 0; i < RIM; i++) ys[i] = floorY(z, Math.cos((tau * i) / RIM) * r, Math.sin((tau * i) / RIM) * r);
+  return ys;
+}
+// Shapes that never change.
+const MARK = [
+    [-8, 0],
+    [0, -4],
+    [6, 0],
+    [0, 4],
+  ],
+  FINIAL = [
+    [-6, -92],
+    [0, -109],
+    [6, -92],
+    [0, -85],
+  ],
+  CREST = [
+    [-14, -11],
+    [-5, -6],
+    [0, -15],
+    [5, -6],
+    [14, -11],
+    [8, 4],
+    [0, 13],
+    [-8, 4],
+  ],
+  CREST_HEART = [
+    [-6, -4],
+    [0, 1],
+    [6, -4],
+    [0, 8],
+  ],
+  FOREARM = [
+    [-5, 1],
+    [-2, -16],
+    [-5, -19],
+    [4, -18],
+    [2, -15],
+    [4, 1],
+  ],
+  PALM = [
+    [-3, -17],
+    [-7, -25],
+    [-5, -29],
+    [7, -28],
+    [5, -18],
+  ],
+  SIDES = [-1, 1],
+  FLAMES = [1, 0.53]; // the outer one and its bright heart
+// still: the ring keeps its size.
+function perimeter(z, r, color, fill, width = 2, marks = true, still = marks) {
+  const ys = rim(z, r, still);
   ctx.save();
   ctx.beginPath();
-  for (let i = 0; i < 48; i++) {
-    const a = (tau * i) / 48,
-      x = Math.cos(a) * r;
-    ctx.lineTo(x, floorY(z, x, Math.sin(a) * r));
-  }
+  for (let i = 0; i < RIM; i++) ctx.lineTo(Math.cos((tau * i) / RIM) * r, ys[i]);
   ctx.closePath();
   if (fill) {
     ctx.fillStyle = fill;
@@ -50,17 +107,7 @@ function perimeter(z, r, color, fill, width = 2, marks = true) {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(a);
-      originPoly(
-        [
-          [-8, 0],
-          [0, -4],
-          [6, 0],
-          [0, 4],
-        ],
-        '#24182d',
-        color,
-        1.6,
-      );
+      originPoly(MARK, '#24182d', color, 1.6);
       ctx.fillStyle = '#fff8d8';
       ctx.fillRect(-1.5, -1.5, 3, 3);
       ctx.restore();
@@ -154,43 +201,10 @@ const ZONE_ART = {
       '#ffd28c',
       2,
     );
-    originPoly(
-      [
-        [-6, -92],
-        [0, -109],
-        [6, -92],
-        [0, -85],
-      ],
-      '#ffc360',
-      '#603323',
-      2,
-    );
+    originPoly(FINIAL, '#ffc360', '#603323', 2);
     ctx.translate(21, -65 + wave(1) * 0.5);
-    originPoly(
-      [
-        [-14, -11],
-        [-5, -6],
-        [0, -15],
-        [5, -6],
-        [14, -11],
-        [8, 4],
-        [0, 13],
-        [-8, 4],
-      ],
-      '#ffc65d',
-      '#71201f',
-      2,
-    );
-    originPoly(
-      [
-        [-6, -4],
-        [0, 1],
-        [6, -4],
-        [0, 8],
-      ],
-      '#9c2930',
-      null,
-    );
+    originPoly(CREST, '#ffc65d', '#71201f', 2);
+    originPoly(CREST_HEART, '#9c2930', null);
   },
   graves(z) {
     const up = Math.min(1, z.age * 4) * Math.min(1, (z.duration - z.age) * 3);
@@ -211,31 +225,8 @@ const ZONE_ART = {
       ctx.lineJoin = ctx.lineCap = 'round';
       const bone = '#ebedd3',
         ink = '#12342d';
-      originPoly(
-        [
-          [-5, 1],
-          [-2, -16],
-          [-5, -19],
-          [4, -18],
-          [2, -15],
-          [4, 1],
-        ],
-        bone,
-        ink,
-        1.8,
-      );
-      originPoly(
-        [
-          [-3, -17],
-          [-7, -25],
-          [-5, -29],
-          [7, -28],
-          [5, -18],
-        ],
-        '#c3d9bb',
-        ink,
-        1.5,
-      );
+      originPoly(FOREARM, bone, ink, 1.8);
+      originPoly(PALM, '#c3d9bb', ink, 1.5);
       ctx.beginPath();
       ctx.moveTo(-5, -21);
       ctx.lineTo(-11, -26);
@@ -255,41 +246,6 @@ const ZONE_ART = {
       ctx.strokeStyle = bone;
       ctx.stroke();
       ctx.restore();
-    }
-  },
-  // Hallowed ground: a golden ring with runes that turn, light rising from the ground.
-  consecrate(z) {
-    const t = state.time,
-      fade = Math.min(1, z.age * 4, (z.duration - z.age) * 2);
-    ctx.globalAlpha = fade * 0.2;
-    ctx.fillStyle = '#ffd86b';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, z.radius, z.radius * 0.8, 0, 0, 6.283);
-    ctx.fill();
-    ctx.globalAlpha = fade;
-    circle(0, 0, z.radius, '#ffe9a0', 3, 0.8);
-    circle(0, 0, z.radius * 0.72, '#ffe9a088', 1.5, 0.8);
-    for (let i = 0; i < 10; i++) {
-      const a = t * 0.5 + (i * Math.PI) / 5;
-      originPoly(
-        [
-          [Math.cos(a) * z.radius * 0.86 - 4, Math.sin(a) * z.radius * 0.69],
-          [Math.cos(a) * z.radius * 0.86, Math.sin(a) * z.radius * 0.69 - 6],
-          [Math.cos(a) * z.radius * 0.86 + 4, Math.sin(a) * z.radius * 0.69],
-          [Math.cos(a) * z.radius * 0.86, Math.sin(a) * z.radius * 0.69 + 6],
-        ],
-        '#fff6c8',
-        null,
-      );
-    }
-    // Motes of light rising and fading.
-    for (let i = 0; i < 14; i++) {
-      const k = (t * 0.6 + hash2(i, 3)) % 1,
-        a = hash2(i, 7) * 6.283,
-        r = Math.sqrt(hash2(i, 9)) * z.radius * 0.9;
-      ctx.globalAlpha = fade * (1 - k) * 0.8;
-      ctx.fillStyle = '#fff3b8';
-      ctx.fillRect(Math.cos(a) * r - 1.5, Math.sin(a) * r * 0.8 - k * 46, 3, 7);
     }
   },
   // Rain of Arrows: shafts streak down all over the circle and stick in the ground.
@@ -358,7 +314,7 @@ const ZONE_ART = {
           const rise = 12 * Math.sin(settle * Math.PI), spread = 13 * (1 - settle);
           circle(x, y, spread + 2, '#80ebff', 2 * settle, 0.45);
           ctx.fillStyle = '#b0fbff';
-          for (const side of [-1, 1]) ctx.fillRect(x + side * spread, y - rise - 2, 2, 4 * settle);
+          for (const side of SIDES) ctx.fillRect(x + side * spread, y - rise - 2, 2, 4 * settle);
         }
         if (z.ammo==='bullet') continue;
         // stuck in the ground
@@ -409,7 +365,7 @@ const ZONE_ART = {
     }
     const heat = Math.min(1, z.duration - z.age);
     ctx.globalAlpha = heat;
-    perimeter(z, z.radius * 0.75, '#ff7543ad', '#2a0f0c99', 2, false);
+    perimeter(z, z.radius * 0.75, '#ff7543ad', '#2a0f0c99', 2, false, true);
     const blast = Math.max(0, (z.age - z.delay) * 3.2);
     if (blast < 1) {
       perimeter(z, z.radius * Math.sqrt(blast), '#fff6b4', null, 11 * (1 - blast) + 1, false);
@@ -445,7 +401,7 @@ const ZONE_ART = {
       const dx = Math.sin(state.time * 7 + i) * 8,
         h = 15 + f * 23;
       glow(x, y - 6, 22, '#ff620b', 0.66);
-      for (const scale of [1, 0.53]) {
+      for (const scale of FLAMES) {
         ctx.save();
         ctx.translate(x, y);
         ctx.scale(scale, scale);
@@ -618,11 +574,13 @@ export function drawAbilityFx(visible) {
       ctx.arc(0, 0, r, from, to, f.side < 0);
       ctx.arc(0, 0, r * 0.5, to, from, f.side > 0);
       ctx.closePath();
-      const heat = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, r);
-      heat.addColorStop(0, '#e93f1200');
-      heat.addColorStop(0.74, '#ff723499');
-      heat.addColorStop(1, '#ffe4a9');
-      ctx.fillStyle = heat;
+      ctx.fillStyle = keep('cleave ' + r, () => {
+        const heat = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, r);
+        heat.addColorStop(0, '#e93f1200');
+        heat.addColorStop(0.74, '#ff723499');
+        heat.addColorStop(1, '#ffe4a9');
+        return heat;
+      });
       ctx.fill();
       ctx.strokeStyle = '#fff0d8';
       ctx.lineWidth = 4;
@@ -676,7 +634,7 @@ export function drawAbilityFx(visible) {
         spire(x, y, (18 + hash2(j, 3) * 44) * lift, Math.cos(a) * lift * 22, true);
       }
     } else {
-      const color = f.holy ? '#fff0a8' : { arcane: '#8fdcff', raise: '#83e9a1', shout: '#ffd08a' }[f.style] || '#ffffff';
+      const color = { arcane: '#8fdcff', raise: '#83e9a1', shout: '#ffd08a' }[f.style] || '#ffffff';
       circle(0, 0, r * (0.3 + 0.7 * k), color, 5 * (1 - k) + 1);
       circle(0, 0, r * k * 0.7, color + '88', 2);
       if (['raise', 'arcane', 'shout'].includes(f.style)) {
@@ -733,15 +691,6 @@ export function drawAbilityFx(visible) {
           }
           ctx.restore();
         }
-      }
-      if (f.holy) {
-        // Holy Light: a pillar of light and rays falling on the caster.
-        ctx.globalAlpha = (1 - k) * 0.55;
-        const beam = ctx.createLinearGradient(0, -220, 0, 0);
-        beam.addColorStop(0, '#fff7d000');
-        beam.addColorStop(1, '#fff7d0');
-        ctx.fillStyle = beam;
-        ctx.fillRect(-22 * (1 - k * 0.5), -220, 44 * (1 - k * 0.5), 220);
       }
     }
     ctx.restore();

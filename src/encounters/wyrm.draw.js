@@ -45,6 +45,35 @@ function arc(r, a, b, c, w) {
   g.lineWidth = w;
   g.stroke();
 }
+// The burst of a breath: 93 tongues of flame. Filled as two shapes, one per colour, instead of one stroke for each.
+function flames(from, width, age) {
+  const at = (i) => {
+    const k = (i * 0.214 + age * 1.9) % 1;
+    return { a: from + width * ((0.381966 * i) % 1), k, far: (18 + k * 640) * min(1, age * 14) };
+  };
+  for (const pale of [true, false]) {
+    g.beginPath();
+    for (let i = 0; i < 93; i++) {
+      if ((i % 3 === 0) !== pale) continue;
+      const { a, k, far } = at(i),
+        x = cos(a),
+        y = sin(a),
+        w = 2 + k * 11,
+        near = far * 0.53;
+      g.moveTo(x * near - y * w, y * near + x * w);
+      g.lineTo(x * far - y * w, y * far + x * w);
+      g.lineTo(x * far + y * w, y * far - x * w);
+      g.lineTo(x * near + y * w, y * near - x * w);
+      g.closePath();
+    }
+    g.fillStyle = pale ? ivory + 'aa' : fire + 'bf';
+    g.fill();
+  }
+  for (let i = 0; i < 93; i++) {
+    const { a, k, far } = at(i);
+    glow(cos(a) * far, sin(a) * far, 12 + 28 * k, i % 2 ? fire : crimson, 0.8);
+  }
+}
 function attack(h, d, edge) {
   if (h.head != null) return throatMark(h, edge);
   const age = h.age - h.wait,
@@ -95,15 +124,7 @@ function attack(h, d, edge) {
       g.fillStyle = base;
       g.fill();
       for (let i = 0; i < 2; i++) arc(min(r, 65 + ((state.time * 215 + i * 98) % 196)), ar, br, fire + '8f', 3);
-      if (burst) {
-        for (let i = 0; i < 93; i++) {
-          const theta = ar + tip * 2 * ((0.381966 * i) % 1);
-          const k = (i * 0.214 + age * 1.9) % 1,
-            dist = (18 + k * 640) * min(1, age * 14);
-          ray(theta, dist * 0.53, dist, i % 3 ? fire + 'bf' : ivory + 'aa', 4 + k * 22);
-          glow(cos(theta) * dist, sin(theta) * dist, 12 + 28 * k, i % 2 ? fire : crimson, 0.8);
-        }
-      }
+      if (burst) flames(ar, tip * 2, age);
     }
     for (const s of [-1, 1]) {
       ray(a + s * tip, 0, r, c, 3.7);

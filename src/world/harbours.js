@@ -89,7 +89,7 @@ export function harbourGround(x, y, r = 0) {
 export function harbourPier(x, y, r = 0) {
   return harbours.some(({ ferry: f }) => x >= f.x - 295 + r && x <= f.x + 184 && Math.abs(y - f.y) <= 68 - r);
 }
-export function harbourBay(x, y, r = 0) {
+function harbourBay(x, y, r = 0) {
   return harbours.some(({ ferry: f }) => x > f.x - 488 - r && x < f.x + 104 + r && y > f.y - 323 - r && y < f.y + 165 + r);
 }
 export function harbourWall(x, y, r = 0) {

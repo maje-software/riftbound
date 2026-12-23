@@ -529,18 +529,25 @@ function painter(g, b) {
   }
   return render;
 }
+// The pictures drawn last are kept: fifteen of them, or as many as are on the screen together.
 function image(b) {
-  let c = images.get(b);
-  if (c) return c;
-  const k = 1.35;
-  c = stillCanvas(Math.ceil((b.w + 50) * k), Math.ceil((b.h + 48) * k));
+  const frame = images.get(b);
+  if (frame) {
+    images.delete(b);
+    images.set(b, frame);
+    frame.at = state.time;
+    return frame.canvas;
+  }
+  const k = 1.35,
+    c = stillCanvas(Math.ceil((b.w + 50) * k), Math.ceil((b.h + 48) * k));
   const g = c.getContext('2d');
   g.scale(k, k);
   g.translate(b.w / 2 + 25, b.h + 20);
   g.lineJoin = g.lineCap = 'round';
   painter(g, b)();
-  if (images.size > 14) images.delete(images.keys().next().value);
-  images.set(b, c);
+  const [oldest, last] = images.entries().next().value || [];
+  if (images.size > 14 && Math.abs(state.time - last.at) > 1) images.delete(oldest);
+  images.set(b, { canvas: c, at: state.time });
   return c;
 }
 function move(b) {
@@ -616,36 +623,32 @@ function move(b) {
     }
   }
 }
+let landmarks; // the buildings of all three wards
+const widths = new Map(); // of the signs in the home ward
 export function drawWardLandmarks() {
-  for (const list of [buildings, ...strongholds.map((s) => s.buildings)])
-    for (const b of list) {
-      if (
-        !b.ward ||
-        b.x + b.w * 0.55 < cam.x ||
-        b.x - b.w * 0.55 > cam.x + W ||
-        b.y + 64 < cam.y ||
-        b.y - b.h - 300 > cam.y + H
-      )
-        continue;
-      ctx.save();
-      ctx.translate(b.x, b.y - terrainZ(b.x, b.y));
-      ctx.drawImage(image(b), -b.w / 2 - 25, -b.h - 20, b.w + 50, b.h + 48);
-      move(b);
-      if (b.sign && b.ward !== 'home') sign(ctx, materials[b.ward], 0, -47, b.sign);
-      else if (b.sign) {
-        ctx.textAlign = 'center';
-        ctx.font = 'bold 13px Georgia';
-        const width = ctx.measureText(b.sign).width + 27;
-        ctx.fillStyle = '#271c2dee';
-        ctx.strokeStyle = '#edae53';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.roundRect(-width / 2, -57, width, 20, 4);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#ffdfa3';
-        ctx.fillText(b.sign, 0, -42);
-      }
-      ctx.restore();
+  landmarks ??= [buildings, ...strongholds.map((s) => s.buildings)].flat().filter((b) => b.ward);
+  for (const b of landmarks) {
+    if (b.x + b.w * 0.55 < cam.x || b.x - b.w * 0.55 > cam.x + W || b.y + 64 < cam.y || b.y - b.h - 300 > cam.y + H) continue;
+    ctx.save();
+    ctx.translate(b.x, b.y - terrainZ(b.x, b.y));
+    ctx.drawImage(image(b), -b.w / 2 - 25, -b.h - 20, b.w + 50, b.h + 48);
+    move(b);
+    if (b.sign && b.ward !== 'home') sign(ctx, materials[b.ward], 0, -47, b.sign);
+    else if (b.sign) {
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 13px Georgia';
+      let width = widths.get(b.sign);
+      if (!width) widths.set(b.sign, (width = ctx.measureText(b.sign).width + 27));
+      ctx.fillStyle = '#271c2dee';
+      ctx.strokeStyle = '#edae53';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(-width / 2, -57, width, 20, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffdfa3';
+      ctx.fillText(b.sign, 0, -42);
     }
+    ctx.restore();
+  }
 }

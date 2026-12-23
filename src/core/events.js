@@ -3,7 +3,7 @@ import { curSlot } from './state.js';
 import { blood } from '../encounters/blood.js';
 import { refreshAppearance } from '../player/origins.js';
 
-// Networking state (Phase 4); see "Networking" near the end of the file.
+// Muted while a guest runs its copy of the simulation: the host's events are the ones that count (net/guest.js).
 export let emitMuted = false;
 export const simEvents = [];
 export function emit(e) {

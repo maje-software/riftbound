@@ -9,6 +9,7 @@ import { bag, gear, player, state } from '../core/state.js';
 import { drink } from './tonics.js';
 import { pleases } from '../player/faith.js';
 import { refreshAppearance } from '../player/origins.js';
+import { receiveHealing } from '../player/healing.js';
 import { applyTalents } from '../player/talents.js';
 import { progress } from '../player/progress.js';
 import { didDeed } from '../quests/journey.js';
@@ -71,7 +72,7 @@ export const dropRelic = (at, base, rarity) => addRelic(base, rarity, at);
 export const dropPattern = (at, base, rarity, temporary) => grantPattern(base, rarity, at, temporary);
 export function equipRelic(i, other = false) {
   const it = bag[i];
-  if (!it?.equipSlot || !Number.isInteger(i) || !Object.hasOwn(gear, it.equipSlot) || state.dead || state.won) return;
+  if (!it?.equipSlot || !Number.isInteger(i) || !Object.hasOwn(gear, it.equipSlot) || state.dead || state.downed || state.won) return;
   if (it.order && it.order !== player.classId) return toast('WRONG ARMOUR CLASS');
   if (it.bound && it.bound !== player.classId) return toast('REQUIRES ' + it.bound.toUpperCase());
   if (it.equipSlot === 'mainhand' && !canWield(player.classId, it.weapon)) return toast('RANGER · BOW, CROSSBOW OR GUN ONLY');
@@ -174,5 +175,3 @@ export function usePotion(i) {
   uiChanged('bag');
   gameSfx('heal');
 }
-
-import { receiveHealing } from '../player/abilities/hemomancer.js';

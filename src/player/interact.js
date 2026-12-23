@@ -3,7 +3,7 @@ import { takeNearby } from '../items/field.js';
 import { civicInteract,civicHint } from './civic.js';
 import { closeEnough, spaceDistance } from '../combat/altitude.js';
 import { burst, toast } from '../core/events.js';
-import { player, state } from '../core/state.js';
+import { curSlot, player, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { dungeonInside, dungeonInteract } from '../encounters/dungeon.js';
 import { fights } from '../encounters/fights.js';
@@ -16,6 +16,16 @@ import { cows, traders } from '../world/map.js';
 import { ferryNear, sail } from '../world/homelands.js';
 import { nearThing, pickThing } from '../quests/journey.js';
 
+// The same cow counts as a new friend again after as long as a god waits between two prayers.
+const FRIENDS_FOR = 240,
+  friends = new WeakMap(); // cow -> { seat: when that player last petted it }
+function befriend(cow) {
+  const since = friends.get(cow) || {};
+  friends.set(cow, since);
+  if (state.time - since[curSlot.id] < FRIENDS_FOR) return;
+  since[curSlot.id] = state.time;
+  pleases('cow');
+}
 export function interact(receipt) {
   if (
     state.talentsPaused ||
@@ -42,7 +52,7 @@ export function interact(receipt) {
     return;
   }
   animal.interactPulse = 0.7;
-  pleases('cow');
+  befriend(animal);
   animal.roamTimer = 0;
   toast('MOO! · THE COW NUDGES YOUR HAND');
   burst(animal.x, animal.y - 12, '#f4e5c7', 5);
@@ -61,40 +71,51 @@ export function nearbyGrazer() {
   return cow;
 }
 const nearTrader = () => traders.find((t) => closeEnough(player, t, 78));
+// What E does, first match first. The hint and the key read the same list, so they always mean the same thing.
+const USES = [
+  { find: nearTrader, hint: (t) => 'E · TRADE WITH ' + t.name, use: () => openShop() },
+  {
+    find: () => ferryNear(),
+    hint: (f) => 'E · TAKE THE FERRY TO ' + f.to.name,
+    use(f) {
+      sail(f);
+      toast('THE FERRY CROSSES THE BAY · ' + f.to.name);
+    },
+  },
+  {
+    find: () => nearestChest(),
+    hint(c) {
+      const guards = chestGuardCount(c),
+        name = chestName(c).toUpperCase();
+      return guards ? name + ' · ' + guards + (guards === 1 ? ' GUARD REMAINS' : ' GUARDS REMAIN') : 'E · OPEN ' + name;
+    },
+    use: (c, receipt) => openChest(c, receipt),
+  },
+  {
+    find() {
+      for (const f of fights()) {
+        const text = f.hint?.();
+        if (text) return { f, text };
+      }
+    },
+    hint: (o) => o.text,
+    use: (o) => o.f.start(),
+  },
+];
 export function expansionHint() {
-  const civic=civicHint(); if(civic)return civic;
-  const trader = nearTrader();
-  if (trader) return 'E · TRADE WITH ' + trader.name;
-  const ferry = ferryNear();
-  if (ferry) return 'E · TAKE THE FERRY TO ' + ferry.to.name;
-  const c = nearestChest();
-  if (c) {
-    const guards = chestGuardCount(c),
-      name = chestName(c).toUpperCase();
-    return guards ? name + ' · ' + guards + (guards === 1 ? ' GUARD REMAINS' : ' GUARDS REMAIN') : 'E · OPEN ' + name;
+  const civic = civicHint();
+  if (civic) return civic;
+  for (const u of USES) {
+    const it = u.find();
+    if (it) return u.hint(it);
   }
-  for (const f of fights()) if (f.hint?.()) return f.hint();
   return '';
 }
 function tryExpansionInteract(receipt) {
-  const ferry = ferryNear();
-  if (ferry) {
-    sail(ferry);
-    toast('THE FERRY CROSSES THE BAY · ' + ferry.to.name);
-    return true;
-  }
-  if (nearTrader()) {
-    openShop();
-    return true;
-  }
-  const c = nearestChest();
-  if (c) {
-    openChest(c, receipt);
-    return true;
-  }
-  const f = fights().find((f) => f.hint?.());
-  if (f) {
-    f.start();
+  for (const u of USES) {
+    const it = u.find();
+    if (!it) continue;
+    u.use(it, receipt);
     return true;
   }
   return false;

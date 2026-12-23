@@ -14,7 +14,14 @@ import { westLanding } from '../render/skybreakChart.js';
 import { mountTrails } from './itineraries.js';
 import { look, focus, chartKey, survey } from '../core/scout.js';
 import { chartTarget, records, showTarget } from './tracker.js';
-import { closeFrontPanel, frontSettings, openFrontPanel, persistFrontSettings, renderFrontPanel } from './frontierPanel.js';
+import {
+  closeFrontPanel,
+  frontSettings,
+  openFrontPanel,
+  persistFrontSettings,
+  persistSoon,
+  renderFrontPanel,
+} from './frontierPanel.js';
 import { queueAction } from '../core/actions.js';
 import { OVERWORLD_WIDTH, world } from '../core/constants.js';
 import { groundY, layerTop } from '../world/layers.js';
@@ -22,6 +29,7 @@ import { clamp } from '../core/math.js';
 import { player, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { fitView, mapCentre, onAtlas, onMap, paintMap, pin } from '../render/minimap.js';
+import { chartWalk, saveWalk } from '../render/survey.js';
 
 const frame = document.createElement('div');
 let canvas,
@@ -43,6 +51,7 @@ export function mapFrame() {
   updateSignal();
   frame.style.display = state.started && blood.state !== 'summoning' && !state.dead ? 'block' : 'none';
   if (frame.style.display === 'none') return;
+  chartWalk();
   const chart = chartKey();
   if (view.chart === chart && beat++ % 2) return;
   view.chart = chart; // redraw immediately on a layer change, even while the rest of the HUD is throttled
@@ -74,21 +83,21 @@ export function mapFrame() {
   const cross = pin.at && surfaceKey(chart) && !onMap() && onAtlas(pin.at);
   const target = cross ? chartTarget(pin.at) : pin.at;
   const pinned = target && (cross || onMap());
-  far.textContent = pinned
+  const reading = pinned
     ? `◎ ${Math.round(Math.hypot(target.x - player.x, target.y - player.y) / 10)} m`
     : focus()
       ? ''
       : `▲ ${((player.z || 0) / 10).toFixed(1)} m`;
-  far.style.color = pinned ? '' : '#ffe4ac';
-  far.title = pinned
-    ? cross
-      ? target.name
-      : 'Distance to pin'
-    : landName(player.x, player.y) + ' · Ground elevation at your feet';
+  if (far.textContent !== reading) {
+    far.textContent = reading;
+    far.style.color = pinned ? '' : '#ffe4ac';
+  }
+  pinTitle = pinned ? (cross ? target.name : 'Distance to pin') : '';
 }
+let pinTitle = ''; // what the distance is to, or empty while the height is shown
 const zoomBy = (n) => {
   frontSettings.mapZoom = clamp((frontSettings.mapZoom ?? 1) + n, 0, ZOOMS.length - 1);
-  persistFrontSettings();
+  persistSoon();
 };
 const placeAt = (e, el, v) => {
   const r = el.getBoundingClientRect();
@@ -214,6 +223,7 @@ export function mountAtlas(el, travel) {
     lastTime = now;
     if (
       !edge ||
+      !atlas.scale || // a reveal that begins or ends now: fit() is about to choose the scale
       drag ||
       atlas.zoom ||
       !document.hasFocus() ||
@@ -391,6 +401,13 @@ export function setupMapFrame() {
   frame.append(document.getElementById('damageMeter'));
   canvas = frame.querySelector('canvas');
   g = stillContext(canvas);
+  frame.querySelector('.pinned').addEventListener('pointerenter', (e) => {
+    e.target.title = pinTitle || landName(player.x, player.y) + ' · Ground elevation at your feet';
+  });
+  addEventListener('pagehide', saveWalk);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) saveWalk();
+  });
   frame.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (b?.dataset.z) zoomBy(Number(b.dataset.z));
@@ -430,7 +447,8 @@ export function setupMapFrame() {
     grip.setPointerCapture(e.pointerId);
     grip.onpointermove = (m) =>
       (frontSettings.mapSize = clamp(from.w + Math.max(from.x - m.clientX, (from.y - m.clientY) / 0.68), 150, 620));
-    grip.onpointerup = () => {
+    // Also after a cancelled drag, or when another window took the pointer.
+    grip.onlostpointercapture = () => {
       grip.onpointermove = null;
       persistFrontSettings();
     };

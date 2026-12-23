@@ -8,7 +8,7 @@ import { endScreen } from './death.js';
 import { unreachable } from './flight.js';
 import { dismount, fought } from './mounts.js';
 import { statTotals } from './progress.js';
-import { eclipseActive, applyShell } from './abilities/hemomancer.js';
+import { eclipseActive, applyShell } from './healing.js';
 import { talentGives } from './talents.js';
 import { graceSaves } from './faith.js';
 

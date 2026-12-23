@@ -1,6 +1,13 @@
 // Hand-painted market cottages with stepped slate roofs, thatch, tavern signs and flower boxes.
 // All coordinates are relative to a building’s front step, including the live lights.
+import { light as halo } from './gradients.js';
+const kits = new WeakMap(); // 2D context -> the tools that paint on it
 function atelier(g) {
+  let kit = kits.get(g);
+  if (!kit) kits.set(g, (kit = toolsFor(g)));
+  return kit;
+}
+function toolsFor(g) {
   const ink = '#21192c',
     honey = '#ffcd68';
   function block(x, y, w, h, c, edge = ink) {
@@ -37,13 +44,7 @@ function atelier(g) {
     g.ellipse(x, y, w, h, 0, 0, Math.PI * 2);
     g.fill();
   }
-  function light(x, y, r, c = '#ffab35') {
-    const a = g.createRadialGradient(x, y, r * 0.1, x, y, r);
-    a.addColorStop(0, c + 'ba');
-    a.addColorStop(1, c + '00');
-    g.fillStyle = a;
-    g.fillRect(x - r, y - r, r * 2, r * 2);
-  }
+  const light = (x, y, r, c = '#ffab35') => halo(g, x, y, r, c + 'ba', 1, 0.1);
   function window(x, y, s) {
     g.save();
     g.translate(x, y);
@@ -203,14 +204,26 @@ export function cottage(g, w, h, i, roof = 0) {
   g.restore();
 }
 
+const lamps = { leaf: '#c5ff7a', stone: '#67dfff', tent: '#ff5827', lodge: '#ffba42', stilt: '#67f4ec' };
+// The roof of each kind of hut: its shade, its colour, its light and its height.
+const roofs = {
+  leaf: ['#235345', '#50a25c', '#b8eb6d', 88],
+  stone: ['#34354e', '#666b8d', '#b3d9ea', 102],
+  lodge: ['#692d2b', '#df7131', '#ffd859', 74],
+  tent: ['#502337', '#a23332', '#f79338', 86],
+  stilt: ['#80512a', '#db9c44', '#fff199', 89],
+};
+const HALL = 104, // the width of an elder's hall
+  WORKSHOP = 112;
+const chimney = (seed) => (seed > 0.5 ? -28 : 25);
 // Give each starting settlement its own trade and architecture. Use the actual hut width for anchor alignment.
-export function hutTrade(g, hut, time) {
-  const { kind, w, seed } = hut;
+// Nothing here moves: render/homelands.js keeps it as a picture, and hutLife() goes over that.
+export function hutTrade(g, { kind, w, seed }) {
   g.save();
   g.scale(w / 106, w / 106);
   g.lineJoin = 'round';
-  const { block, tile, line, oval, light, window, flowers, ink, honey } = atelier(g);
-  const glow = { leaf: '#c5ff7a', stone: '#67dfff', tent: '#ff5827', lodge: '#ffba42', stilt: '#67f4ec' }[kind];
+  const { tile, line, oval, window, flowers, ink, honey } = atelier(g);
+  const glow = lamps[kind];
   if (kind === 'leaf') {
     for (const d of [-1, 1]) {
       line(ink, 4, 35 * d, -37, 29 * d, -7, 19 * d, 2);
@@ -243,12 +256,44 @@ export function hutTrade(g, hut, time) {
     line(ink, 5, -51, -39, -30, -68, 30, -68, 51, -39);
     line('#ffcf64', 2, -51, -39, -30, -68, 30, -68, 51, -39);
   }
-  roofline(g, kind, w, seed, time);
+  roofline(g, kind, w, seed);
   const d = seed > 0.5 ? -1 : 1;
   line(ink, 3, 38 * d, -28, 51 * d, -27, 51 * d, -13);
   oval(51 * d, -14, 6, 8, ink);
   oval(51 * d, -14, 4, 6, glow);
-  light(51 * d, -14, 19 + Math.sin(time * 2.5 + seed) * 3, glow);
+  g.restore();
+}
+// What moves on a hut: the flag of the hall, the smoke of the workshop, the light of the lantern and the crates before it.
+export function hutLife(g, { kind, w, seed }, time) {
+  g.save();
+  g.scale(w / 106, w / 106);
+  g.lineJoin = 'round';
+  const { block, tile, line, oval, light, ink, honey } = atelier(g),
+    [, lit, shine, high] = roofs[kind],
+    d = seed > 0.5 ? -1 : 1;
+  if (w === HALL) {
+    // A forked silk tail follows the wind.
+    const y = -high - 32,
+      wave = Math.sin(time * 2.3 + seed) * 4;
+    tile(lit, [1, y + 3, 17, y + 5, 42, y + 3 + wave, 31, y + 13 + wave, 40, y + 23 + wave, 16, y + 21, 1, y + 21], ink, 2);
+    line(shine, 2, 1, y + 5, 17, y + 7, 39, y + 5 + wave);
+    tile(honey, [8, y + 13, 15, y + 7, 22, y + 14, 15, y + 19], null);
+    tile(honey, [-5, y + 1, 0, y - 9, 5, y + 1, 0, y + 7]);
+  } else if (w === WORKSHOP && kind !== 'tent') {
+    const x = chimney(seed);
+    for (let j = 0; j < 5; j++) {
+      const u = (time * 0.33 + j * 0.2 + seed) % 1;
+      oval(
+        x + u * 21 + Math.sin(5 * u + time) * 4,
+        -high + 10 - u * 65,
+        5 + u * 12,
+        5 + u * 7,
+        'rgba(209,194,180,' + 0.32 * (1 - u) + ')',
+      );
+    }
+    chimneyTop(g, kind, seed); // it stands before the smoke
+  }
+  light(51 * d, -14, 19 + Math.sin(time * 2.5 + seed) * 3, lamps[kind]);
   if (seed > 0.58) {
     for (let j = 0; j < 2; j++) {
       const x = d * (39 + j * 14);
@@ -259,28 +304,25 @@ export function hutTrade(g, hut, time) {
   g.restore();
 }
 
+function chimneyTop(g, kind, seed) {
+  const { block, line } = atelier(g),
+    [, lit, light, high] = roofs[kind],
+    x = chimney(seed);
+  block(x - 10, -high + 6, 21, 7, lit);
+  line(light, 2, x - 9, -high + 8, x + 7, -high + 8);
+}
+
 // The rear hall has a finial, the inn an upper storey, the workshop a chimney.
 // Width distinguishes the existing lots without moving the foundations or doorway.
-function roofline(g, kind, w, seed, time) {
+function roofline(g, kind, w, seed) {
   const { tile, line, block, window, ink, honey, oval, flowers } = atelier(g);
-  const [roof, lit, light, high] = {
-    leaf: ['#235345', '#50a25c', '#b8eb6d', 88],
-    stone: ['#34354e', '#666b8d', '#b3d9ea', 102],
-    lodge: ['#692d2b', '#df7131', '#ffd859', 74],
-    tent: ['#502337', '#a23332', '#f79338', 86],
-    stilt: ['#80512a', '#db9c44', '#fff199', 89],
-  }[kind];
+  const [roof, lit, light, high] = roofs[kind];
   const timber = '#502c2d';
-  if (w === 104) {
-    // Standard of the elder's hall. A forked silk tail follows the wind.
+  if (w === HALL) {
+    // The standard of the elder's hall.
     const y = -high - 32;
     line(ink, 6, 0, y, 0, -high + 18);
     line('#9c6238', 3, 0, y, 0, -high + 19);
-    const wave = Math.sin(time * 2.3 + seed) * 4;
-    tile(lit, [1, y + 3, 17, y + 5, 42, y + 3 + wave, 31, y + 13 + wave, 40, y + 23 + wave, 16, y + 21, 1, y + 21], ink, 2);
-    line(light, 2, 1, y + 5, 17, y + 7, 39, y + 5 + wave);
-    tile(honey, [8, y + 13, 15, y + 7, 22, y + 14, 15, y + 19], null);
-    tile(honey, [-5, y + 1, 0, y - 9, 5, y + 1, 0, y + 7]);
     for (let i = 3; i >= 0; i--) {
       const k = i * 5,
         h = -high + 9 + i * 6;
@@ -343,22 +385,11 @@ function roofline(g, kind, w, seed, time) {
     line(light, 2, -26, y - 23, -4, y - 46, 10, y - 36);
     block(-23, y - 3, 46, 5, timber);
     flowers(0, y, 1.17);
-  } else if (w === 112) {
-    const x = seed > 0.5 ? -28 : 25;
-    for (let j = 0; j < 5; j++) {
-      const u = (time * 0.33 + j * 0.2 + seed) % 1;
-      oval(
-        x + u * 21 + Math.sin(5 * u + time) * 4,
-        -high + 10 - u * 65,
-        5 + u * 12,
-        5 + u * 7,
-        'rgba(209,194,180,' + 0.32 * (1 - u) + ')',
-      );
-    }
+  } else if (w === WORKSHOP) {
+    const x = chimney(seed);
     block(x - 7, -high + 8, 16, 43, timber);
     for (let j = 0; j < 6; j++) block(x - 5, -high + j * 6 + 11, 13, 5, j % 2 ? lit : roof);
-    block(x - 10, -high + 6, 21, 7, lit);
-    line(light, 2, x - 9, -high + 8, x + 7, -high + 8);
+    chimneyTop(g, kind, seed);
   } else if (kind === 'leaf' || kind === 'stilt') {
     // Laddered fronds, an extra canopy and a pair of seedpods.
     for (let i = 0; i < 4; i++) {

@@ -1,5 +1,5 @@
 // Permanent borders follow the two ridgelines. Victory on the banner road never annexes a homeland.
-import { OVERWORLD_WIDTH, SOUTHLANDS, far } from '../core/constants.js';
+import { HEARTHMERE, OVERWORLD_WIDTH, SOUTHLANDS } from '../core/constants.js';
 import { spines } from './gloam.js';
 import { strongholds } from './strongholds.js';
 
@@ -26,7 +26,7 @@ for (const [x, y] of [
 export function stateAt(x, y) {
   const bank = SOUTHLANDS - 790 + Math.cos(x / 1910) * 438 + Math.sin(x / 726) * 227;
   if (x < 0 || x >= OVERWORLD_WIDTH || y < 0 || y >= bank) return '';
-  if (Math.hypot(x - far(1000), y - far(5060)) < 2420) return '';
+  if (Math.hypot(x - HEARTHMERE.x, y - HEARTHMERE.y) < 2420) return '';
   const ridge = rows[y >> 7];
   if (x < (ridge?.[0] ?? (y < 4000 ? 30000 : 28200)) - 140) return 'sun';
   if (x > (ridge?.[1] ?? (y < 4000 ? 32700 : 30300)) + 140) return 'moon';

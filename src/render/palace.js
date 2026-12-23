@@ -73,7 +73,7 @@ const overhead = {
 };
 function fitting(o) {
   const shared = ['banner', 'orange', 'lotus', 'feast'].includes(o.kind) ? o.variant : 0;
-  const key = o.kind + '_' + o.w + '_' + shared;
+  const key = o.kind + '_' + o.w + '_' + o.d + '_' + shared;
   const w = o.w + 55,
     top = o.d + (overhead[o.kind] || 165),
     bottom = o.d + 41;

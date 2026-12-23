@@ -215,22 +215,26 @@ export function springsBehind(b, t, dx, dy, visible) {
       const x = s * u + dx,
         y = y0 + dy;
       if (!visible(x - w * 2, y, x + w * 2, y + h + 90)) continue;
-      light(x, y + h * 0.52, w * 2, '#28ccd42e', h / (w * 2));
-      bar(x - w * 0.5, y, w, h, '#3574ab44', '#5bdcc56e', '#9ce4ea52', '#2d8ca350', '#8ef3ef77', '#7895b500');
-      band(x - w * 0.5, y, w, h, '#0a1629', '#54f8ec1e', '#59c7e542', '#86b8fc2f', '#201b4600');
+      // Around its own top, so that the gradients stay the same while the view moves.
+      b.g.save();
+      b.g.translate(x, y);
+      light(0, h * 0.52, w * 2, '#28ccd42e', h / (w * 2));
+      bar(-w * 0.5, 0, w, h, '#3574ab44', '#5bdcc56e', '#9ce4ea52', '#2d8ca350', '#8ef3ef77', '#7895b500');
+      band(-w * 0.5, 0, w, h, '#0a1629', '#54f8ec1e', '#59c7e542', '#86b8fc2f', '#201b4600');
       for (let j = 0; j < 31; j++) {
         const k = j * 37 + u,
-          xpos = x + w * (sin(k * 0.88) * 0.5);
+          xpos = w * (sin(k * 0.88) * 0.5);
         const offset = ((1 + sin(k)) * 0.48 + (t * (135 + sin(k * 0.24) * 65)) / h) % 1;
         const wave = h * offset;
-        rect(j % 4 === 0 ? '#5fd4e27c' : '#bbfff546', xpos, y + wave, 1 + (j % 3), Math.min(58 + 35 * cos(k), h - wave));
-        if (j % 3 === 0) rect(froth, xpos, y + wave, 2, 3);
+        rect(j % 4 === 0 ? '#5fd4e27c' : '#bbfff546', xpos, wave, 1 + (j % 3), Math.min(58 + 35 * cos(k), h - wave));
+        if (j % 3 === 0) rect(froth, xpos, wave, 2, 3);
       }
-      light(x, y + h, w * 1.9, '#52d4d153', 0.66);
+      light(0, h, w * 1.9, '#52d4d153', 0.66);
       for (let j = 0; j < 11; j++) {
         const a = t * 0.88 + j * 7.52;
-        oval('#a6e0f02b', x + w * 0.76 * cos(a), y + h - 37 * sin(a * 1.23), w * 0.3, 24);
+        oval('#a6e0f02b', w * 0.76 * cos(a), h - 37 * sin(a * 1.23), w * 0.3, 24);
       }
+      b.g.restore();
     }
   }
 }

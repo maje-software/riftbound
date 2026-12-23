@@ -1,4 +1,4 @@
-// Saving, loading, export and import of a campaign.
+// Builds, saves and restores the campaign record. Export and import are in ui/frontierPanel.js and ui/campaigns.js.
 import { returnSpoils } from '../items/field.js';
 import { restoreRoutes, saveRoutes } from '../world/prosperity.js';
 import { readDay, writeDay } from '../world/day.js';

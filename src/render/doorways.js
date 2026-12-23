@@ -2,6 +2,8 @@
 import { hash2 } from '../core/math.js';
 import { player, state } from '../core/state.js';
 import { H, W, cam, ctx } from './canvas.js';
+import { still } from './battlePaint.js';
+import { keep } from './gradients.js';
 import { glow, plaque } from './landscape.js';
 import { expeditions } from '../world/expeditions.js';
 
@@ -45,15 +47,16 @@ export function atGate(x, y) {
   });
 }
 const turn = Math.PI * 2;
-function oval(x, y, width, height, seed, fill, edge) {
+// A flat stone: its side in the colour `base`, and its face, four higher, in `face`. The seed gives it its corners.
+function slab(x, y, width, height, face, base, seed) {
   ctx.beginPath();
   for (let i = 0; i < 7; i++) {
-    let a = (i * turn) / 7,
-      s = 0.74 + 0.32 * hash2(edge, i);
-    ctx.lineTo(x + width * s * Math.cos(a), y + height * s * Math.sin(a));
+    const angle = (i * turn) / 7,
+      reach = 0.74 + 0.32 * hash2(seed, i);
+    ctx.lineTo(x + width * reach * Math.cos(angle), y + height * reach * Math.sin(angle));
   }
   ctx.closePath();
-  ctx.fillStyle = fill;
+  ctx.fillStyle = base;
   ctx.fill();
   ctx.save();
   ctx.translate(0, -4);
@@ -65,88 +68,114 @@ function oval(x, y, width, height, seed, fill, edge) {
   ctx.lineTo(x + width * 0.42, y + height * 0.56);
   ctx.lineTo(x - width * 0.55, y + height * 0.65);
   ctx.closePath();
-  ctx.fillStyle = seed;
+  ctx.fillStyle = face;
   ctx.fill();
   ctx.lineWidth = 1;
   ctx.strokeStyle = `#ffe3ae31`;
   ctx.stroke();
   ctx.restore();
 }
+// The ground before a gate: dark earth, scattered stones and a path of eight rows. The stones are pictures; what glows or
+// spreads over the ground is drawn live, in the order it lies in.
 export function forecourt(id, width, colour) {
-  let r = state.time,
-    i = id === `kiln` || id === `gear`,
-    a = [`pearl`, `bell`, `glass`, `beacon`].includes(id),
-    o = i ? `#251524` : a ? `#092832` : id === `crown` ? `#20112e` : `#101721`,
-    s = i ? `#5b3740` : a ? `#305062` : id === `mirror` ? `#7496b1` : id === `crown` ? `#483969` : `#44463d`;
+  const time = state.time,
+    hot = id === `kiln` || id === `gear`,
+    wet = [`pearl`, `bell`, `glass`, `beacon`].includes(id),
+    base = hot ? `#251524` : wet ? `#092832` : id === `crown` ? `#20112e` : `#101721`,
+    face = hot ? `#5b3740` : wet ? `#305062` : id === `mirror` ? `#7496b1` : id === `crown` ? `#483969` : `#44463d`,
+    s = width / 406,
+    name = `forecourt ` + id + ` ` + width + ` `;
   ctx.save();
-  ctx.scale(width / 406, width / 406);
-  ctx.save();
-  ctx.scale(1, 0.55);
-  let c = ctx.createRadialGradient(0, -18, 20, 0, 0, 261);
-  c.addColorStop(0, o);
-  c.addColorStop(0.55, o + `cb`);
-  c.addColorStop(1, o + `00`);
-  ctx.fillStyle = c;
+  ctx.scale(s, s * 0.55);
+  ctx.fillStyle = keep(`forecourt ` + base, () => {
+    const earth = ctx.createRadialGradient(0, -18, 20, 0, 0, 261);
+    earth.addColorStop(0, base);
+    earth.addColorStop(0.55, base + `cb`);
+    earth.addColorStop(1, base + `00`);
+    return earth;
+  });
   ctx.fillRect(-280, -280, 560, 560);
-  if (a)
-    for (let e = 0; e < 5; e++) {
-      let t = (e * 0.2 + r * 0.14) % 1;
-      ((ctx.strokeStyle = colour),
-        (ctx.globalAlpha = 0.42 * (1 - t)),
-        (ctx.lineWidth = 1.6),
-        ctx.beginPath(),
-        ctx.arc(0, -7, 68 + 188 * t, 0.35 + 2 * e, 2.82 + 2 * e),
-        ctx.stroke());
+  if (wet)
+    for (let i = 0; i < 5; i++) {
+      const age = (i * 0.2 + time * 0.14) % 1;
+      ctx.strokeStyle = colour;
+      ctx.globalAlpha = 0.42 * (1 - age);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, -7, 68 + 188 * age, 0.35 + 2 * i, 2.82 + 2 * i);
+      ctx.stroke();
     }
   ctx.restore();
-  for (let e = 0; e < 44; e++) {
-    let r = hash2(e, width),
-      a = e * 2.399,
-      c = 130 + 111 * r,
-      l = Math.cos(a) * c,
-      u = Math.sin(a) * c * 0.44;
-    (u > 30 && Math.abs(l) < 64) ||
-      ((ctx.globalAlpha = 1 - 0.73 * r),
-      i && e % 3 == 0 && glow(l, u, 26, colour, 0.63),
-      oval(l, u, 6 + 20 * hash2(width, e), 5 + 7 * r, s, o, e));
-  }
-  for (let t = 0; t < 8; t++) {
-    ctx.globalAlpha = 1 - 0.108 * t;
-    let a = 10 + t * 18,
-      c = Math.sin(t * 0.72) * 7;
-    for (let l of [-1, 1]) {
-      let u = 26 + t * 1.6;
-      oval(c + l * u, a, 1.22 * u, 15, s, o, 55 + t * l);
-      (i || id === `crown`) && glow(c + l * u * 2, a - 3, 14, colour, 0.36 + 0.25 * Math.sin(4 * r + t));
+  still(name + `stones`, 560 * s, 290 * s, 145 * s, () => {
+    ctx.scale(s, s);
+    for (let i = 0; i < 44; i++) {
+      const far = hash2(i, width),
+        angle = i * 2.399,
+        reach = 130 + 111 * far,
+        x = Math.cos(angle) * reach,
+        y = Math.sin(angle) * reach * 0.44;
+      if (y > 30 && Math.abs(x) < 64) continue; // the path
+      ctx.globalAlpha = 1 - 0.73 * far;
+      if (hot && i % 3 === 0) glow(x, y, 26, colour, 0.63);
+      slab(x, y, 6 + 20 * hash2(width, i), 5 + 7 * far, face, base, i);
     }
+  });
+  for (let row = 0; row < 8; row++) {
+    const y = 10 + row * 18,
+      bend = Math.sin(row * 0.72) * 7,
+      half = 26 + row * 1.6;
+    ctx.save();
+    ctx.translate(0, y * s);
+    still(name + row, 210 * s, 44 * s, 24 * s, () => {
+      ctx.scale(s, s);
+      ctx.globalAlpha = 1 - 0.108 * row;
+      for (const side of [-1, 1]) slab(bend + side * half, 0, 1.22 * half, 15, face, base, 55 + row * side);
+    });
+    if (hot || id === `crown`) {
+      ctx.globalAlpha = 1 - 0.108 * row;
+      for (const side of [-1, 1])
+        glow((bend + side * half * 2) * s, -3 * s, 14 * s, colour, 0.36 + 0.25 * Math.sin(4 * time + row));
+    }
+    ctx.restore();
   }
-  ctx.restore();
+}
+// The four cracks beside the kiln's gate, as { path, heat }. They glow and fade, but never move.
+let cracks;
+function crack(n) {
+  const path = new Path2D();
+  let x = 178,
+    y = 0;
+  path.moveTo(x, y);
+  for (let i = 0; i < 9; i++) {
+    x += (n - 1.15) * 9 + (hash2(i, n) - 0.48) * 30;
+    y += 7 + hash2(i, 22 + n) * 11;
+    path.lineTo(x, y);
+  }
+  const heat = ctx.createLinearGradient(0, 0, 0, y);
+  heat.addColorStop(0, `#ffce52`);
+  heat.addColorStop(0.43, `#ff5b16`);
+  heat.addColorStop(1, `#fa321200`);
+  return { path, heat };
 }
 function lamps(id, width, colour, time) {
   ctx.save();
   ctx.lineCap = `round`;
-  if (id === `kiln`)
-    for (let e of [-1, 1]) {
-      (ctx.save(), ctx.scale(e, 1));
-      for (let e = 0; e < 4; e++) {
-        (ctx.beginPath(), ctx.moveTo(178, 0));
-        let t = 178,
-          n = 0;
-        for (let r = 0; r < 9; r++)
-          ((t += (e - 1.15) * 9 + (hash2(r, e) - 0.48) * 30), (n += 7 + hash2(r, 22 + e) * 11), ctx.lineTo(t, n));
-        let i = ctx.createLinearGradient(0, 0, 0, n);
-        (i.addColorStop(0, `#ffce52`),
-          i.addColorStop(0.43, `#ff5b16`),
-          i.addColorStop(1, `#fa321200`),
-          (ctx.strokeStyle = `#250e2683`),
-          (ctx.lineWidth = 6),
-          ctx.stroke(),
-          (ctx.strokeStyle = i),
-          (ctx.lineWidth = 1.6 + Math.sin(time * 3 + e) * 0.7),
-          ctx.stroke());
+  if (id === `kiln`) {
+    cracks ??= [0, 1, 2, 3].map(crack);
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.scale(side, 1);
+      for (const [n, { path, heat }] of cracks.entries()) {
+        ctx.strokeStyle = `#250e2683`;
+        ctx.lineWidth = 6;
+        ctx.stroke(path);
+        ctx.strokeStyle = heat;
+        ctx.lineWidth = 1.6 + Math.sin(time * 3 + n) * 0.7;
+        ctx.stroke(path);
       }
       ctx.restore();
     }
+  }
   else if (id === `crown` || id === `gear`)
     for (let i of [-1, 1]) {
       (ctx.save(), ctx.scale(i, 1));

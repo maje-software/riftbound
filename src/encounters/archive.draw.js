@@ -13,7 +13,7 @@ import { drawCombat, drawParty } from '../render/actors.js';
 import { drawArchiveFloor, archiveObjects } from '../render/archiveHall.js';
 import { drawWitness } from '../render/witness.js';
 
-const { sin, cos, PI, hypot, atan2, asin, min, max } = Math;
+const { sin, cos, PI, hypot, atan2, asin } = Math;
 const mint = '#6afee6',
   gold = '#f6bd64',
   danger = '#ff5e63',

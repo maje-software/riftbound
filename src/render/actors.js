@@ -38,6 +38,7 @@ import { chestGuardCount, chestOpened, chests } from '../world/chests.js';
 import { frameEnemies } from './frameEnemies.js';
 import { cows, traders } from '../world/map.js';
 import { drawTactics } from './tactics.js';
+import { still } from './battlePaint.js';
 import { drawAbilityFx, drawAfflictions, drawMinions, drawZones } from './abilities.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { drawCow, drawCreature } from './creatures.js';
@@ -53,6 +54,21 @@ function inCamera(query, pad) {
   // The outdoor view rounds its origin down by up to 64 and adds another 64.
   const margin = pad + 128;
   return query(cam.x - margin, cam.y - margin, cam.x + W + margin, cam.y + H + margin);
+}
+
+// A drop's orb in its own light. Blurred light costs too much to make for every drop in every frame, so it is painted once.
+function drawOrb(color, r, big) {
+  const size = big ? 10 : 6;
+  ctx.save();
+  ctx.scale(r / size, r / size);
+  still('drop ' + color + size, 120, 120, 60, () => {
+    ctx.shadowBlur = 1.5 * (big ? 26 : 18); // still() has one and a half pixels to a unit
+    ctx.shadowColor = ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(0, 0, size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.restore();
 }
 
 export function drawCombat(inView) {
@@ -94,23 +110,18 @@ export function drawCombat(inView) {
     if (inView(at.x, at.y, 40)) drawClassShot(p, at);
   }
   for (const shot of enemyShots) {
-    if (!inView(shot.x, shot.y, 210)) continue;
-    const p = { ...shot, y: shot.y - heightOf(shot) };
-    drawHostileShot(p);
+    if (inView(shot.x, shot.y, 210)) drawHostileShot(shot, heightOf(shot));
   }
-  for (const a of bloodArcFx) {
-    const caster = slots.find((s) => s.id === a.pid)?.avatar ?? player;
-    const arc = { ...a, y1: a.y1 - supportAt(a.x1, a.y1, caster), y2: a.y2 - supportAt(a.x2, a.y2, caster) };
-    if (
-      Math.max(arc.x1, arc.x2) < cam.x - 40 ||
-      Math.min(arc.x1, arc.x2) > cam.x + W + 40 ||
-      Math.max(arc.y1, arc.y2) < cam.y - 40 ||
-      Math.min(arc.y1, arc.y2) > cam.y + H + 40
-    )
-      continue;
+  for (const arc of bloodArcFx) {
+    const { x1, x2 } = arc;
+    if (Math.max(x1, x2) < cam.x - 40 || Math.min(x1, x2) > cam.x + W + 40) continue;
+    const caster = slots.find((s) => s.id === arc.pid)?.avatar ?? player,
+      y1 = arc.y1 - supportAt(x1, arc.y1, caster),
+      y2 = arc.y2 - supportAt(x2, arc.y2, caster);
+    if (Math.max(y1, y2) < cam.y - 40 || Math.min(y1, y2) > cam.y + H + 40) continue;
     const alpha = Math.max(0, arc.life / arc.max);
-    const dx = arc.x2 - arc.x1,
-      dy = arc.y2 - arc.y1,
+    const dx = x2 - x1,
+      dy = y2 - y1,
       len = Math.hypot(dx, dy) || 1,
       nx = -dy / len,
       ny = dx / len;
@@ -120,11 +131,11 @@ export function drawCombat(inView) {
     ctx.strokeStyle = 'rgba(92,0,20,.85)';
     ctx.lineWidth = 6 * arc.power;
     ctx.beginPath();
-    ctx.moveTo(arc.x1, arc.y1);
+    ctx.moveTo(x1, y1);
     for (let s = 1; s <= 4; s++) {
       const t = s / 4,
         j = Math.sin(state.time * 35 + s + arc.jitter) * 10 * arc.power;
-      ctx.lineTo(arc.x1 + dx * t + nx * j, arc.y1 + dy * t + ny * j);
+      ctx.lineTo(x1 + dx * t + nx * j, y1 + dy * t + ny * j);
     }
     ctx.stroke();
     ctx.strokeStyle = 'rgba(255,63,98,.95)';
@@ -145,12 +156,7 @@ export function drawCombat(inView) {
     ctx.save();
     ctx.translate(item.x, item.y - heightOf(item) + Math.sin(state.time * 5 + (item.bob || 0)) * 2);
     const rr = item.type === 'bloodChainWeapon' ? 10 : 6 + Math.sin(state.time * 8 + (item.bob || 0)) * 1.2;
-    ctx.shadowBlur = item.type === 'bloodChainWeapon' ? 26 : 18;
-    ctx.shadowColor = data.color;
-    ctx.fillStyle = data.color;
-    ctx.beginPath();
-    ctx.arc(0, 0, rr, 0, Math.PI * 2);
-    ctx.fill();
+    drawOrb(data.color, rr, item.type === 'bloodChainWeapon');
     if (item.type === 'bloodChainWeapon') {
       ctx.strokeStyle = '#ffd2da';
       ctx.lineWidth = 2;
@@ -158,7 +164,6 @@ export function drawCombat(inView) {
       ctx.arc(0, 0, rr + 4 + Math.sin(state.time * 6) * 1.5, 0, Math.PI * 2);
       ctx.stroke();
     }
-    ctx.shadowBlur = 0;
     ctx.fillStyle = '#1c1b29';
     ctx.font = item.type === 'bloodChainWeapon' ? 'bold 12px system-ui' : 'bold 9px system-ui';
     ctx.textAlign = 'center';

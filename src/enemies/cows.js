@@ -12,7 +12,7 @@ import { killXp } from '../player/progress.js';
 import { setSupport } from '../world/elevation.js';
 import { collides, moveEntity } from '../world/collision.js';
 
-export function damageCow(cow, amount, skillIndex = 0) {
+export function damageCow(cow, amount) {
   if (cow.hp <= 0) return;
   amount = criticalDamage(amount);
   const dealt = Math.max(0, Math.min(cow.hp, amount));
@@ -52,6 +52,31 @@ export function damageCow(cow, amount, skillIndex = 0) {
     cow.ai.returnY = null;
     toast('COW DOWN · +5 VITALITY (UP TO MAX)');
   }
+}
+// Somewhere near home that it can walk to in a straight line.
+function pickGoal(cow) {
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const a = simRng() * Math.PI * 2,
+      range = 30 + simRng() * cow.roamRadius;
+    const gx = clamp(cow.homeX + Math.cos(a) * range, cow.r + 2, world.w - cow.r - 2);
+    const gy = clamp(cow.homeY + Math.sin(a) * range, cow.r + 2, world.h - cow.r - 2);
+    let clear = true,
+      steps = Math.max(2, Math.ceil(Math.hypot(gx - cow.x, gy - cow.y) / 12));
+    for (let n = 1; n <= steps; n++) {
+      const f = n / steps;
+      if (collides(cow.x + (gx - cow.x) * f, cow.y + (gy - cow.y) * f, cow.r)) {
+        clear = false;
+        break;
+      }
+    }
+    if (clear) {
+      cow.goalX = gx;
+      cow.goalY = gy;
+      return;
+    }
+  }
+  cow.goalX = cow.x;
+  cow.goalY = cow.y;
 }
 export function updateCow(cow, dt) {
   if (cow.kind === 'rabbit') return; // tickBurrows manages neutral rabbits as groups.
@@ -125,32 +150,8 @@ export function updateCow(cow, dt) {
     let dx = cow.goalX - cow.x,
       dy = cow.goalY - cow.y,
       distGoal = Math.hypot(dx, dy);
-    const pickCowGoal = () => {
-      for (let attempt = 0; attempt < 12; attempt++) {
-        const a = simRng() * Math.PI * 2,
-          range = 30 + simRng() * cow.roamRadius;
-        const gx = clamp(cow.homeX + Math.cos(a) * range, cow.r + 2, world.w - cow.r - 2);
-        const gy = clamp(cow.homeY + Math.sin(a) * range, cow.r + 2, world.h - cow.r - 2);
-        let clear = true,
-          steps = Math.max(2, Math.ceil(Math.hypot(gx - cow.x, gy - cow.y) / 12));
-        for (let n = 1; n <= steps; n++) {
-          const f = n / steps;
-          if (collides(cow.x + (gx - cow.x) * f, cow.y + (gy - cow.y) * f, cow.r)) {
-            clear = false;
-            break;
-          }
-        }
-        if (clear) {
-          cow.goalX = gx;
-          cow.goalY = gy;
-          return;
-        }
-      }
-      cow.goalX = cow.x;
-      cow.goalY = cow.y;
-    };
     if (cow.roamTimer <= 0) {
-      pickCowGoal();
+      pickGoal(cow);
       cow.roamTimer = 2.5 + simRng() * 4;
       dx = cow.goalX - cow.x;
       dy = cow.goalY - cow.y;

@@ -1,7 +1,7 @@
 // The Lantern Warren under Briarfall: three small bosses with big tricks. Tallow the candle imp hops and sets fires, the twin
-import { sideHint, sideAction, strength } from './annexes.js';
 // moths Lumen and Dusksilk pair a cone with a ring (kill one and the other hurries), and the Brass Kestrel dives, sends out a
 // ring of gears with one gap, and at half health sweeps a turning beam.
+import { sideHint, sideAction, strength } from './annexes.js';
 import { shape, clearShapes } from '../combat/shapes.js';
 import { BOSS_DAMAGE, pocketAt } from '../core/constants.js';
 import { gameSfx, toast, uiChanged, burst } from '../core/events.js';
@@ -20,6 +20,7 @@ import { dismount } from '../player/mounts.js';
 import { didDeed } from '../quests/journey.js';
 
 export { warren };
+const ORRERY = { equipSlot: 'offhand', name: 'Kestrel’s Orrery', icon: '◆', stats: { vitality: 14, attack: 9, haste: 4 } };
 const inside = (p) => pocketAt(p.x, p.y) === 'warren';
 const party = () => slots.filter((s) => inside(s.avatar) && !s.sim.dead);
 const near = (o, d, p = player) => Math.hypot(p.x - o.x, p.y - o.y) < d;
@@ -112,10 +113,6 @@ function act(e, dt) {
   e.hit = Math.max(0, e.hit - dt);
   e.slow = Math.max(0, e.slow - dt);
   e.wind = Math.max(0, (e.wind || 0) - dt);
-  if (e.stun > 0) {
-    e.stun -= dt;
-    return;
-  }
   // A hop or a dive in flight: glide to where the warning was.
   if (e.hop) {
     e.hop.t -= dt;
@@ -311,12 +308,13 @@ function kill(e) {
   burst(e.x, e.y, '#ffd37a', 18);
   if (alive().length) return;
   clearShapes((s) => s.warren);
-  const last = warren.stage === 2;
+  const last = warren.stage === 2,
+    gold = last ? 16 : 5;
   warren.stage++;
   warren.mode = last ? 'cleared' : 'ready';
   each(() => {
     gainXp(last ? 28 : 8);
-    grantCurrency('coin', last ? 16 : 5);
+    grantCurrency('coin', gold);
     if (!last) {
       toast('THE TUNNEL OPENS · CONTINUE EAST');
       gameSfx('heal');
@@ -326,16 +324,13 @@ function kill(e) {
     didDeed('warren');
     if (!p.bosses.includes('warren')) {
       p.bosses.push('warren');
-      const it = dropRelic(e,
-        { equipSlot: 'offhand', name: 'Kestrel’s Orrery', icon: '◆', stats: { vitality: 14, attack: 9, haste: 4 } },
-        'Rare',
-      );
-      it.name = 'Kestrel’s Orrery';
+      const it = dropRelic(e, ORRERY, 'Rare');
+      it.name = ORRERY.name; // without the word for its rarity
       it.lore = 'A brass bird’s clockwork heart. It still ticks when danger is near.';
       toast('RARE · KESTREL’S ORRERY');
     } else {
       grantCurrency('frostCrystal', 3);
-      toast('WARREN CLEARED · 12 GOLD');
+      toast(`WARREN CLEARED · ${gold} GOLD`);
     }
     gameSfx('victory');
     uiChanged('bag');
@@ -353,7 +348,8 @@ export const warrenFight = {
   kill,
   hint() {
     if (!inside(player)) return near(warrenGate, 100) ? 'E · ENTER THE LANTERN WARREN · SCALES WITH PARTY' : '';
-    if (sideHint('warren', warren)) return sideHint('warren', warren);
+    const side = sideHint('warren', warren);
+    if (side) return side;
     return near(burrowStairs, 92) || (warren.mode === 'cleared' && near(halls[2], 225)) ? 'E · CLIMB BACK TO BRIARFALL' : '';
   },
   start: interact,

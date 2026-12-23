@@ -52,7 +52,7 @@ const introduce = () =>
   NET.conn.send(
     {
       k: 'hello',
-      key: seatKey(NET.room),
+      key: seatKey(),
       visitor: visitorKey,
       name: localSlot.name,
       color: profile.color,
@@ -65,7 +65,8 @@ const introduce = () =>
     },
     'host',
   );
-let askedAt = 0;
+let askedAt = 0,
+  torn = false; // a snapshot could only be applied in part
 // Per-tick waypoints since the preceding 20 Hz send. Only used on Skybreak.
 const via = [];
 function askResync() {
@@ -83,11 +84,11 @@ export function linkLost(why) {
 // Once a second: is the host still sending?
 export function watchHost() {
   if (!NET.joined || !NET.snapAt) return;
-  const quiet = performance.now() - NET.snapAt;
-  if (quiet > 3000) {
+  const now = performance.now();
+  if (now - NET.snapAt > 3000) {
     NET.lost ||= 'WAITING FOR THE HOST';
     askResync();
-  }
+  } else if (torn && now - askedAt > 5000) askResync();
 }
 export function netGuestReceive(d) {
   if (!d || typeof d !== 'object') return;
@@ -116,12 +117,7 @@ export function netGuestReceive(d) {
     netBadge();
     showRoomInfo();
     applyProfile();
-    const b = document.getElementById('start');
-    if (b) {
-      b.disabled = false;
-      b.style.opacity = '';
-      b.textContent = 'ENTER THE HOLLOW';
-    }
+    lobbyStartButton(true, 'ENTER THE HOLLOW');
     const sub = document.getElementById('sub');
     if (sub) sub.textContent = 'CONNECTED · RIGHT CLICK MOVE · 1–5 CAST · HOLD LEFT CLICK ATTACK · SPACE RETURN';
     return;
@@ -147,9 +143,12 @@ export function netGuestReceive(d) {
   try {
     if (d.full) forgetWorld();
     netGuestApply(d);
+    if (d.full) torn = false;
   } catch (err) {
     console.error('snapshot', err);
+    torn = true;
     if (performance.now() - askedAt > 5000) return askResync();
+    // The full one failed as well: go on with what arrived, rather than stand still. watchHost() asks again a little later.
   }
   NET.snapN = d.n;
   NET.lost = '';
@@ -160,7 +159,7 @@ function forgetWorld() {
   NET.interps.clear();
   for (const [, list] of HAZARD_LISTS()) list.length = 0;
 }
-function guestInterp(o, key) {
+function guestInterp(key) {
   let i = NET.interps.get(key);
   if (!i) {
     i = new Interp();
@@ -233,13 +232,17 @@ function netGuestApply(m) {
           state.moveTarget = null;
         }
       } else if (jumped || p.a.x !== undefined || p.a.y !== undefined || p.a.surfaceId !== undefined) {
-        const i = guestInterp(s, 'p' + s.id);
+        const i = guestInterp('p' + s.id);
         moveShown(i, now, s.hostX ?? s.avatar.x, s.hostY ?? s.avatar.y, jumped, s.hostSurface);
         if (jumped || m.full) showOnGround(s.avatar, i.sample(now));
       }
     }
   }
-  for (let i = slots.length - 1; i >= 0; i--) if (!seen.has(slots[i].id)) slots.splice(i, 1);
+  for (let i = slots.length - 1; i >= 0; i--) {
+    if (seen.has(slots[i].id)) continue;
+    NET.interps.delete('p' + slots[i].id);
+    slots.splice(i, 1);
+  }
   // Resolve references after all party avatars exist, including on reconnection.
   for (const p of m.pl) if (p.magic) readMagic(slotById(p.id), p.magic);
   // My private data.
@@ -284,7 +287,7 @@ function netGuestApply(m) {
       applyRemovals(o, d);
       for (const k in d) if (k !== 'id' && k !== 'x' && k !== 'y' && k !== 'surfaceId') o[k] = d[k];
       if (d.x !== undefined || d.y !== undefined || d.surfaceId !== undefined) {
-        const i = guestInterp(o, prefix + d.id),
+        const i = guestInterp(prefix + d.id),
           last = i.buf.at(-1);
         // A delta's missing axis belongs to the last received position. The
         // current on-screen actor may still be a few steps behind it.
@@ -332,9 +335,11 @@ function netGuestApply(m) {
   stormZones.push(...m.fx.storm);
   frostNovaFx.length = 0;
   frostNovaFx.push(...m.fx.nova);
+  // Every summoned creature has a new number: forget where the ones that are gone have been.
+  for (const q of minions) if (!m.fx.minions.some((o) => o.id === q.id)) NET.interps.delete('m' + q.id);
   minions.length = 0;
   for (const q of m.fx.minions) {
-    moveShown(guestInterp(q, 'm' + q.id), now, q.x, q.y, false, q.surfaceId);
+    moveShown(guestInterp('m' + q.id), now, q.x, q.y, false, q.surfaceId);
     minions.push(q);
   }
   for (const e of m.ev) applyEvent(e);

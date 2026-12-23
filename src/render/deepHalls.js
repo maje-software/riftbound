@@ -4,7 +4,7 @@ import { line as l, shape as p, oval as o } from './horses.js';
 import { glow } from './landscape.js';
 import { hash2 as rand } from '../core/math.js';
 import { state } from '../core/state.js';
-import { rooms } from '../world/annexes.js';
+import { rooms, wings } from '../world/annexes.js';
 const tau = Math.PI * 2,
   ink = '#101122',
   light = '#ffdb90';
@@ -228,24 +228,33 @@ export function depths(key) {
       flume(x, y + 737, t);
     }
   }
+  // The floors are painted next. What would lie wholly under one is left out; the rest of a colour is one stroke.
+  const floors = [...rooms[key], ...wings[key]].filter((h) => inView(h.x, h.y, h.r)),
+    marks = [new Path2D(), new Path2D()],
+    fish = new Path2D();
   for (let i = Math.floor((cam.x - 90) / 96); i < (cam.x + W + 90) / 96; i++) {
     for (let j = Math.floor((cam.y - 148) / 120); j < (cam.y + H + 148) / 120; j++) {
       const x = i * 96 + rand(i, j) * 96,
         y = j * 120 + rand(j, i) * 120;
+      if (floors.some((h) => Math.hypot(x + 20 - h.x, y + 10 - h.y) < h.r - 132)) continue;
       const a = rand(i + j, j),
         q = t * 1.3 + a * tau;
       if (key === 'belfry') {
         for (let k = 0; k < 7; k++) {
           const u = x + rand(i + k, j) * 82,
             v = y + k * 7;
-          l(k % 2 ? '#52e8cc39' : '#248fdc49', 2, [u + Math.sin(q + k) * 13, v], [u + 17 + rand(i, k) * 21, v]);
+          marks[k % 2].moveTo(u + Math.sin(q + k) * 13, v);
+          marks[k % 2].lineTo(u + 17 + rand(i, k) * 21, v);
         }
         if (a < 0.18)
           for (let n = 0; n < 3; n++) {
             const u = x + Math.sin(q * 0.6) * 41 + n * 12,
               v = y + n * 13;
-            o(u, v, 13, 5, '#051a2a');
-            p('#051a2a', [u + 7, v], [u + 23, v - 6], [u + 22, v + 6]);
+            fish.moveTo(u + 13, v);
+            fish.ellipse(u, v, 13, 5, 0, 0, tau);
+            fish.moveTo(u + 7, v);
+            fish.lineTo(u + 23, v - 6);
+            fish.lineTo(u + 22, v + 6);
           }
       } else if (key === 'warren') {
         if (a > 0.72) bulb(x, y, 0.77 + a * 0.29, i + j, t);
@@ -261,10 +270,21 @@ export function depths(key) {
           }
         }
       } else {
-        const h = (t * 52 + rand(i + j, j) * 122) % 122;
-        l(a < 0.5 ? '#ff7216' : '#ffda5e', 1.5, [x, y + 70 - h], [x + 2, y + 62 - h]);
+        const h = (t * 52 + rand(i + j, j) * 122) % 122,
+          sparks = marks[a < 0.5 ? 0 : 1];
+        sparks.moveTo(x, y + 70 - h);
+        sparks.lineTo(x + 2, y + 62 - h);
       }
     }
+  }
+  if (key !== 'warren') {
+    g.lineWidth = key === 'belfry' ? 2 : 1.5;
+    for (const [n, colour] of (key === 'belfry' ? ['#248fdc49', '#52e8cc39'] : ['#ff7216', '#ffda5e']).entries()) {
+      g.strokeStyle = colour;
+      g.stroke(marks[n]);
+    }
+    g.fillStyle = '#051a2a';
+    g.fill(fish);
   }
   g.restore();
 }

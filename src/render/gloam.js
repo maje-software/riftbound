@@ -320,39 +320,38 @@ export function groundSpine(add) {
   groundRanges(add, spines, rock);
   for (const q of passes) if (vista(q.x, q.y)) add(q.y, pennants, q);
 }
-export function drawGloam(air = false) {
-  const z = air ? SKY : 0;
+// The crests that stand out of the clouds.
+export function drawGloam() {
+  const z = SKY;
   if (cam.x + W < 21600 || cam.x > 38200 || cam.y + H < z + 1500 || cam.y > z + 34000) return;
   const t = state.time;
   ctx.save();
   ctx.lineJoin = 'round';
-  cloudRanges(spines, z, (p) => peak(ctx, p, p.y + z, t, air));
-  if (air) {
-    // A moving band of stormlight remains visible on the other side of a cloud transition.
-    for (const arm of spines)
-      for (let i = 1; i < arm.length; i++) {
-        const p = arm[i],
-          q = arm[i - 1];
-        if (!vista(p.x, p.y + z)) continue;
-        // A dry crest poking out above the clouds, with lightning running across its base.
-        const y = p.y + z - 43,
-          sway = 19 * Math.sin(t + 2 * i),
-          u = (p.x + q.x) * 0.5;
-        ctx.save();
-        ctx.translate(p.x + sway, y + 119);
-        ctx.scale(1, 0.6);
-        glow(0, 0, 236, '#788cce', 0.85);
-        glow(46, 6, 115, '#deedff', 0.72);
-        glow(-56, 38, 122, '#b9cfed', 0.76);
-        ctx.restore();
-        const v = (y + q.y + z - 43) * 0.5;
-        const light = [p.x, y, u + 7, v + sway, u - 8, v - sway * 0.25, q.x, q.y + z - 43];
-        line(ctx, '#7a94ff44', 8, ...light);
-        line(ctx, '#cdf7ffba', 2, ...light);
-        glow(p.x, y, 49, '#87e5ff', 0.5 + 0.28 * Math.sin(t * 3 + i * 0.5));
-      }
-    if (vista(arch.x, arch.y + z)) line(ctx, '#abdfff', 7, arch.x - 245, arch.y + z - 51, arch.x + 245, arch.y + z - 51);
-  } else for (const p of passes) if (vista(p.x, p.y)) markers(ctx, p, t);
+  cloudRanges(spines, z, (p) => peak(ctx, p, p.y + z, t, true));
+  // A moving band of stormlight remains visible on the other side of a cloud transition.
+  for (const arm of spines)
+    for (let i = 1; i < arm.length; i++) {
+      const p = arm[i],
+        q = arm[i - 1];
+      if (!vista(p.x, p.y + z)) continue;
+      // A dry crest poking out above the clouds, with lightning running across its base.
+      const y = p.y + z - 43,
+        sway = 19 * Math.sin(t + 2 * i),
+        u = (p.x + q.x) * 0.5;
+      ctx.save();
+      ctx.translate(p.x + sway, y + 119);
+      ctx.scale(1, 0.6);
+      glow(0, 0, 236, '#788cce', 0.85);
+      glow(46, 6, 115, '#deedff', 0.72);
+      glow(-56, 38, 122, '#b9cfed', 0.76);
+      ctx.restore();
+      const v = (y + q.y + z - 43) * 0.5;
+      const light = [p.x, y, u + 7, v + sway, u - 8, v - sway * 0.25, q.x, q.y + z - 43];
+      line(ctx, '#7a94ff44', 8, ...light);
+      line(ctx, '#cdf7ffba', 2, ...light);
+      glow(p.x, y, 49, '#87e5ff', 0.5 + 0.28 * Math.sin(t * 3 + i * 0.5));
+    }
+  if (vista(arch.x, arch.y + z)) line(ctx, '#abdfff', 7, arch.x - 245, arch.y + z - 51, arch.x + 245, arch.y + z - 51);
   ctx.restore();
 }
 export function passIcon(g, x, y, q, k) {

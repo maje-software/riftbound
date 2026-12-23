@@ -6,7 +6,7 @@ import { depthSource } from './depth.js';
 import { state, player } from '../core/state.js';
 import { glow, shade, plaque } from './landscape.js';
 import { dens } from '../world/aerie.js';
-const { sin, cos, PI, min, max, abs, hypot } = Math;
+const { sin, cos, PI, min, abs, hypot } = Math;
 const tau = PI * 2,
   pair = [-1, 1],
   ink = '#100c19',

@@ -1,5 +1,6 @@
 // The drowned palace seen through the Crown, with three optional galleries projected from the raid floor.
 import { ctx as g, cam, W, H } from './canvas.js';
+import { still } from './battlePaint.js';
 import { glow, plaque } from './landscape.js';
 import { line as l, shape as p, oval as o } from './horses.js';
 import { hash2 as hash } from '../core/math.js';
@@ -22,12 +23,8 @@ function arc(x, y, r, c, w) {
   g.lineWidth = w;
   g.stroke();
 }
-function pillar(x, y, w, t, i) {
-  const wave = Math.sin(0.6 * t + i) * 5;
-  g.save();
-  g.translate(x, y);
-  g.scale(w, w);
-  // Dark barnacled towers with copper roof scales and luminous slit windows.
+// Dark barnacled towers with copper roof scales and slit windows, the same stones for every one of them.
+function tower() {
   p('#101e32', [-68, 322], [-57, -90], [54, -68], [82, 325]);
   p('#224258', [-58, 320], [-46, -90], [1, -85], [4, 320]);
   for (let j = 0; j < 4; j++) {
@@ -37,9 +34,6 @@ function pillar(x, y, w, t, i) {
     for (let k = -1; k <= 1; k++) {
       const u = k * 32;
       p(ink, [u - 12, v + 67], [u - 10, v + 22], [u, v + 5], [u + 11, v + 24], [u + 12, v + 67]);
-      if (hash(j * 4 + k, i) < 0.44) continue;
-      rect(u - 4, v + 28, 7, 34, '#41b8bb');
-      glow(u, v + 39, 27, seafoam, 0.28);
     }
   }
   p(ink, [-84, -70], [-44, -127], [0, -285], [34, -134], [84, -70], [0, -54]);
@@ -49,6 +43,27 @@ function pillar(x, y, w, t, i) {
   l('#579698', 3, [0, -266], [0, -65]);
   for (let j = 0; j < 3; j++) l('#132339', 4, [-48 + j * 12, -113 - j * 34], [0, -96 - j * 39], [48 - j * 12, -113 - j * 34]);
   o(0, -268, 7, 15, '#84bdb0');
+}
+function pillar(x, y, w, t, i, alpha) {
+  const wave = Math.sin(0.6 * t + i) * 5;
+  g.save();
+  g.translate(x, y);
+  g.scale(w, w);
+  // The stones show through one another in the haze, so their alpha is part of the picture.
+  still('drowned tower ' + alpha, 180, 620, 290, () => {
+    g.globalAlpha = alpha;
+    tower();
+  });
+  g.globalAlpha = alpha;
+  // Which windows are lit, and the banner of every third one, belong to each tower.
+  for (let j = 0; j < 4; j++)
+    for (let k = -1; k <= 1; k++) {
+      if (hash(j * 4 + k, i) < 0.44) continue;
+      const u = k * 32,
+        v = j * 91 - 54;
+      rect(u - 4, v + 28, 7, 34, '#41b8bb');
+      glow(u, v + 39, 27, seafoam, 0.28);
+    }
   if (i % 3 === 0) {
     l('#6ebfca86', 3, [0, -260], [109, -250 + wave], [204, -277]);
     p('#642f56', [0, -260], [85, -252 + wave], [157, -244 + wave], [77, -232 + wave], [0, -225]);
@@ -62,20 +77,22 @@ export function cathedral() {
   for (let j = 0; j < 2; j++) {
     const u = cam.x * (j ? 0.37 : 0.14),
       v = cam.y * (j ? 0.26 : 0.09);
-    const step = j ? 325 : 201;
-    g.globalAlpha = j ? 0.84 : 0.39;
+    const step = j ? 325 : 201,
+      alpha = j ? 0.84 : 0.39;
     for (let i = Math.floor(u / step) - 1; i <= (u + W) / step + 1; i++) {
       const x = i * step - u + cam.x,
         y = cam.y + H * 0.52 + (hash(i, j) - 0.5) * 520 + Math.sin(v / 215 + i) * 104;
       const size = (0.56 + hash(i * 23, 5) * 0.73) * (j ? 1.35 : 0.85);
       if (j) {
+        g.globalAlpha = alpha;
         g.strokeStyle = '#122639';
         g.lineWidth = 33;
         g.beginPath();
         g.arc(x + step / 2, y + 152, step / 2, Math.PI, 2 * Math.PI);
         g.stroke();
+        g.globalAlpha = 1;
       }
-      pillar(x, y, size, t, i);
+      pillar(x, y, size, t, i, alpha);
     }
   }
   g.globalAlpha = 1;
@@ -165,6 +182,33 @@ export function outerCourt() {
     }
   }
 }
+// The pattern round each hall: per colour its line width (0 fills), and one of its 56 pieces, y at the outer edge.
+const MOTIFS = [
+  [
+    ['#16152c77', 0, (y) => `M-61 ${y + 67}L-46 ${y}L49 ${y}L53 ${y + 85}L0 ${y + 123}Z`],
+    ['#cda86069', 4, (y) => `M-50 ${y + 12}L0 ${y + 92}L48 ${y + 17}`],
+    ['#fdd79082', 2, (y) => `M0 ${y + 16}V${y + 71}`],
+  ],
+  [
+    ['#74e7df4d', 4, (y) => `M0 ${y}C136 ${y + 81} 170 ${y + 268} 340 ${y + 322}`],
+    ['#75ffff8a', 0, (y) => `M-9 ${y}A9 12 0 0 1 9 ${y}A9 12 0 0 1 -9 ${y}Z`],
+  ],
+  [
+    ['#ab294836', 0, (y, lobe) => `M-32 ${y}L0 ${y + 69 + lobe}L57 ${y + 26}L21 ${y - 38}Z`],
+    ['#f7846957', 3, (y, lobe) => `M0 ${y}L5 ${y + 48}L37 ${y + 69}L43 ${y + 115 + lobe}`],
+  ],
+];
+const patterns = []; // hall -> [colour, width, all 56 pieces as one path]
+const pattern = (i, r) =>
+  MOTIFS[i].map(([colour, width, piece]) => {
+    const whole = new Path2D();
+    for (let j = 0; j < 56; j++)
+      whole.addPath(
+        new Path2D(piece(-r + 119 + hash(j, i) * 16, hash(j, 30) * 120)),
+        new DOMMatrix().rotateSelf(((j + 1) * 360) / 56),
+      );
+    return [colour, width, whole];
+  });
 export function inlay(i, h) {
   const { x, y, r } = h,
     t = state.time;
@@ -172,26 +216,11 @@ export function inlay(i, h) {
   g.translate(x, y);
   g.lineJoin = 'round';
   g.lineCap = 'round';
-  for (let j = 0; j < 56; j++) {
-    g.rotate(tau / 56);
-    const y = -r + 119 + hash(j, i) * 16;
-    if (i === 0) {
-      p('#16152c77', [-61, y + 67], [-46, y], [49, y], [53, y + 85], [0, y + 123]);
-      l('#cda86069', 4, [-50, y + 12], [0, y + 92], [48, y + 17]);
-      l('#fdd79082', 2, [0, y + 16], [0, y + 71]);
-    } else if (i === 1) {
-      g.strokeStyle = '#74e7df4d';
-      g.lineWidth = 4;
-      g.beginPath();
-      g.moveTo(0, y);
-      g.bezierCurveTo(136, y + 81, 170, y + 268, 340, y + 322);
-      g.stroke();
-      o(0, y, 9, 12, '#75ffff8a');
-    } else {
-      const lobe = hash(j, 30) * 120;
-      p('#ab294836', [-32, y], [0, y + 69 + lobe], [57, y + 26], [21, y - 38]);
-      l('#f7846957', 3, [0, y], [5, y + 48], [37, y + 69], [43, y + 115 + lobe]);
-    }
+  for (const [colour, width, whole] of (patterns[i] ??= pattern(i, r))) {
+    g.fillStyle = g.strokeStyle = colour;
+    g.lineWidth = width;
+    if (width) g.stroke(whole);
+    else g.fill(whole);
   }
   for (let j = 0; j < 12; j++) {
     const a = t * 0.24 + (j * tau) / 12;

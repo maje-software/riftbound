@@ -36,11 +36,13 @@ function paint(tx, ty) {
   const tile = stillCanvas(size + 2, size + 2);
   const c = tile.getContext('2d'),
     im = c.createImageData(size + 2, size + 2);
-  const lobes = land.filter(
-    (h) =>
-      Math.abs(h.x - span * (tx + 0.5)) < h.rx * 1.2 + span / 2 + 420 &&
-      Math.abs(h.y - span * (ty + 0.5)) < h.ry * 1.2 + span / 2 + 420,
-  );
+  const lobes = land
+    .map((h, i) => [h, soil[i]])
+    .filter(
+      ([h]) =>
+        Math.abs(h.x - span * (tx + 0.5)) < h.rx * 1.2 + span / 2 + 420 &&
+        Math.abs(h.y - span * (ty + 0.5)) < h.ry * 1.2 + span / 2 + 420,
+    );
   for (let row = -1, k = 0; row <= size; row++) {
     const y = ty * span + (row + 0.5) * pitch;
     for (let col = -1; col <= size; col++, k += 4) {
@@ -50,12 +52,11 @@ function paint(tx, ty) {
         b = 0,
         a = 0,
         weight = 0;
-      for (const h of lobes) {
+      for (const [h, p] of lobes) {
         const margin = inlandDistance(h, x, y);
         depth = Math.max(depth, margin);
         if (margin < -35) continue;
-        const w = (35 + margin) ** 2,
-          p = soil[land.indexOf(h)];
+        const w = (35 + margin) ** 2;
         r += p[0] * w;
         a += p[1] * w;
         b += p[2] * w;
@@ -136,39 +137,82 @@ const onTrack = (x, y) => trailCells.get(keyAt(x, y))?.some((p) => Math.abs(p.x 
 function visible(x, y, r) {
   return x + r >= cam.x && x - r <= cam.x + W && y + r >= cam.y && y - r <= cam.y + H;
 }
+// The layers of a trail: [width, colour, how far beside its middle].
+const LAYERS = [
+  [86, '#3423371c', 0],
+  [72, '#62453176', 0],
+  [60, '#c9915587', 0],
+  [46, '#d9ab6a72', 0],
+  [5, '#74513442', -13],
+  [5, '#74513442', 13],
+];
+// The parts of a trail in view, [first, last], each with a point outside at both ends.
+function stretches(path) {
+  const runs = [];
+  let from = -1;
+  for (let i = 0; i <= path.length; i++) {
+    const seen = i < path.length && visible(path[i].x, path[i].z, 80);
+    if (seen && from < 0) from = i;
+    else if (!seen && from >= 0) {
+      runs.push([Math.max(0, from - 1), Math.min(path.length - 1, i)]);
+      from = -1;
+    }
+  }
+  return runs;
+}
+// The grit on sixteen points of a trail as two paths, a dark and a pale one.
+const grit = new Map();
+function gritOf(id, path, part, scale) {
+  const key = id * 1024 + part;
+  let paths = grit.get(key);
+  if (paths) return paths;
+  grit.set(key, (paths = [new Path2D(), new Path2D()]));
+  for (let i = part * 16; i < Math.min(path.length, part * 16 + 16); i++) {
+    const p = path[i];
+    for (let j = 0; j < 8; j++) {
+      const side = (hash2(i + j * 777, id) - 0.5) * 86 * scale,
+        along = (hash2(id + i, j) - 0.5) * 25,
+        x = p.x + side * p.nx + along * p.ny,
+        y = p.z + side * p.ny - along * p.nx,
+        r = 1 + hash2(j, i) * 4,
+        turn = 0.3 * side;
+      paths[(j + 1) % 2].moveTo(x + r * Math.cos(turn), y + r * Math.sin(turn));
+      paths[(j + 1) % 2].ellipse(x, y, r, 1.6, turn, 0, Math.PI * 2);
+    }
+  }
+  return paths;
+}
 function trails() {
   g.save();
   g.lineCap = g.lineJoin = 'round';
   for (const [id, path] of paths.entries()) {
-    if (!path.some((p) => visible(p.x, p.z, 80))) continue;
+    const runs = stretches(path);
+    if (!runs.length) continue;
     const scale = id < roads.length ? 1 : 0.62;
-    for (const [w, col, offset] of [
-      [86, '#3423371c', 0],
-      [72, '#62453176', 0],
-      [60, '#c9915587', 0],
-      [46, '#d9ab6a72', 0],
-      [5, '#74513442', -13],
-      [5, '#74513442', 13],
-    ]) {
+    for (const [w, col, offset] of LAYERS) {
       g.beginPath();
       g.strokeStyle = col;
       g.lineWidth = w * scale;
-      for (const p of path) g.lineTo(p.x + p.nx * offset * scale, p.z + p.ny * offset * scale);
+      for (const [from, to] of runs)
+        for (let i = from; i <= to; i++) {
+          const p = path[i],
+            x = p.x + p.nx * offset * scale,
+            y = p.z + p.ny * offset * scale;
+          if (i === from) g.moveTo(x, y);
+          else g.lineTo(x, y);
+        }
       g.stroke();
     }
-    for (const [i, p] of path.entries()) {
-      if (!visible(p.x, p.z, 80)) continue;
-      for (let j = 0; j < 8; j++) {
-        const side = (hash2(i + j * 777, id) - 0.5) * 86 * scale,
-          along = (hash2(id + i, j) - 0.5) * 25;
-        const x = p.x + side * p.nx + along * p.ny,
-          y = p.z + side * p.ny - along * p.nx;
-        g.fillStyle = j % 2 ? '#43273642' : '#fee39278';
-        g.beginPath();
-        g.ellipse(x, y, 1 + hash2(j, i) * 4, 1.6, 0.3 * side, 0, Math.PI * 2);
-        g.fill();
+    let done = -1;
+    for (const [from, to] of runs)
+      for (let part = Math.max(done + 1, from >> 4); part <= to >> 4; part++) {
+        const [dark, pale] = gritOf(id, path, part, scale);
+        g.fillStyle = '#43273642';
+        g.fill(dark);
+        g.fillStyle = '#fee39278';
+        g.fill(pale);
+        done = part;
       }
-    }
   }
   g.restore();
 }
@@ -239,81 +283,108 @@ function isolated(i, j, seed) {
     }
   return true;
 }
+// What one cell of the grid holds. It never changes, so it is worked out once: null for nothing, { wave } on open water, or
+// what grows there: cover (undergrowth), groves ([variety, x, z, littoral]) and fly (the phase of a glowing insect).
+const GRID = 63,
+  CELLS = 12000; // a view shows about eight hundred
+const cells = new Map();
+function cellAt(i, j) {
+  const key = i * 65536 + j;
+  let cell = cells.get(key);
+  if (cell === undefined) {
+    if (cells.size >= CELLS) cells.clear();
+    cells.set(key, (cell = plan(i, j)));
+  }
+  return cell;
+}
+function plan(i, j) {
+  const x = (i + grain(i, j, 10)) * GRID,
+    y = (j + grain(i, j, 9)) * GRID,
+    seed = grain(i, j, 24);
+  const h = coast(x, y);
+  if (!h) return seed > 0.57 ? null : { wave: true, x, y, seed };
+  if (rockFace(x, y, 18) || nearPath(x, y, 6) || nearChasm(x, y, 34) || onTrack(x, y)) return null;
+  if (harbourGround(x, y, 45) || outposts.some((v) => Math.hypot(v.x - x, v.y - y) < 249)) return null;
+  const k = land.indexOf(h),
+    z = y - terrainZ(x, y);
+  const cluster = noise(x, y, 193, 112);
+  // The littoral has broken spars and weathered arches. Higher ground
+  // alternates between quiet clearings and stands of related trees.
+  const inlet = inlandDistance(h, x, y);
+  if (inlet > 43 && inlet < 124 && seed < 0.102 && isolated(i, j, seed) && !townGround(x, y) && !nearChasm(x, y, 78))
+    return { k, x, z, groves: [[grain(i, j, 142), x, z, true]] };
+  const cell = { k, x, z, cover: seed > 0.59 || cluster > 0.67, groves: [] };
+  if (
+    seed < 0.046 + 0.53 * cluster * cluster &&
+    !townGround(x, y) &&
+    !patrols.some((p) => Math.hypot(p.x - x, p.y - y) < 128) &&
+    !nearChasm(x, y, 87) &&
+    !rockFace(x, y, 76) &&
+    !nearPath(x, y, 44) &&
+    coast(x, y, 56) &&
+    !land.some((p) => Math.hypot(p.x - x, p.y - y) < 151) &&
+    Math.hypot(gate.x - x, gate.y - y) > 221
+  ) {
+    const woodland = cluster > 0.62;
+    const variety = grain(i, j, 146);
+    cell.groves.push([woodland && variety < 0.72 ? variety * 0.32 : variety, x, z]);
+    const xx = x + 61,
+      yy = y + 19;
+    if (
+      woodland &&
+      grain(i, j, 921) > 0.6 &&
+      coast(xx, yy, 65) &&
+      !onTrack(xx, yy) &&
+      !nearChasm(xx, yy, 85) &&
+      !rockFace(xx, yy, 68) &&
+      !townGround(xx, yy)
+    )
+      cell.groves.push([grain(i, j, 896), xx, yy - terrainZ(xx, yy)]);
+  } else if (seed > 0.82 && coast(x, y, 74)) cell.fly = grain(i, j, 516) * 7;
+  return cell.cover || cell.groves.length || cell.fly !== undefined ? cell : null;
+}
+// The glint on the water in eight strengths, so that all of one strength are one stroke: hundreds are in view at sea.
+const swell = Array.from({ length: 8 }, (_, n) => ({ ink: `rgba(148,238,248,${(0.05 + (0.22 * n) / 7).toFixed(3)})`, at: [] }));
 function scatter() {
-  const grid = 63;
-  for (let j = Math.floor((cam.y - 84) / grid); j <= (cam.y + H + 336) / grid; j++)
-    for (let i = Math.floor((cam.x - 102) / grid); i <= (cam.x + W + 102) / grid; i++) {
-      const x = (i + grain(i, j, 10)) * grid,
-        y = (j + grain(i, j, 9)) * grid,
-        seed = grain(i, j, 24);
-      const h = coast(x, y);
-      if (!h) {
-        if (seed > 0.57) continue;
-        const t = state.time * 1.24 + seed * 80;
-        const u = x + 5 * Math.sin(t);
-        g.strokeStyle = 'rgba(148,238,248,' + (0.16 + 0.11 * Math.sin(t)) + ')';
-        g.lineWidth = 2;
-        g.beginPath();
-        g.moveTo(u - 16, y);
-        g.quadraticCurveTo(u, y - 4, u + 6 + seed * 18, y);
-        g.stroke();
+  const grown = [];
+  for (let j = Math.floor((cam.y - 84) / GRID); j <= (cam.y + H + 336) / GRID; j++)
+    for (let i = Math.floor((cam.x - 102) / GRID); i <= (cam.x + W + 102) / GRID; i++) {
+      const cell = cellAt(i, j);
+      if (!cell) continue;
+      if (!cell.wave) {
+        grown.push(cell, i, j);
         continue;
       }
-      if (rockFace(x, y, 18) || nearPath(x, y, 6) || nearChasm(x, y, 34) || onTrack(x, y)) continue;
-      if (harbourGround(x, y, 45) || outposts.some((v) => Math.hypot(v.x - x, v.y - y) < 249)) continue;
-      const k = land.indexOf(h),
-        z = y - terrainZ(x, y);
-      const cluster = noise(x, y, 193, 112);
-      // The littoral has broken spars and weathered arches. Higher ground
-      // alternates between quiet clearings and stands of related trees.
-      const inlet = inlandDistance(h, x, y);
-      if (inlet > 43 && inlet < 124 && seed < 0.102 && isolated(i, j, seed) && !townGround(x, y) && !nearChasm(x, y, 78)) {
-        drawGrove(k, grain(i, j, 142), x, z, true);
-        continue;
-      }
-      if (seed > 0.59 || cluster > 0.67) undergrowth(k, x, z, i, j);
-      if (
-        seed < 0.046 + 0.53 * cluster * cluster &&
-        !townGround(x, y) &&
-        !patrols.some((p) => Math.hypot(p.x - x, p.y - y) < 128) &&
-        !nearChasm(x, y, 87) &&
-        !rockFace(x, y, 76) &&
-        !nearPath(x, y, 44) &&
-        coast(x, y, 56) &&
-        !land.some((p) => Math.hypot(p.x - x, p.y - y) < 151) &&
-        Math.hypot(gate.x - x, gate.y - y) > 221
-      ) {
-        const woodland = cluster > 0.62;
-        const variety = grain(i, j, 146);
-        drawGrove(k, woodland && variety < 0.72 ? variety * 0.32 : variety, x, z);
-        const xx = x + 61,
-          yy = y + 19;
-        if (
-          woodland &&
-          grain(i, j, 921) > 0.6 &&
-          coast(xx, yy, 65) &&
-          !onTrack(xx, yy) &&
-          !nearChasm(xx, yy, 85) &&
-          !rockFace(xx, yy, 68) &&
-          !townGround(xx, yy)
-        ) {
-          drawGrove(k, grain(i, j, 896), xx, yy - terrainZ(xx, yy));
-        }
-        continue;
-      }
-      if (!coast(x, y, 74) || seed < 0.42) continue;
-      if (seed > 0.82) {
-        const t = state.time * 0.6 + grain(i, j, 516) * 7;
-        const u = x + 18 * Math.sin(t),
-          v = z - 18 + 9 * Math.cos(t * 2.3);
-        g.globalAlpha = 0.4 + 0.29 * Math.sin(t);
-        g.fillStyle = vegetation[k];
-        g.beginPath();
-        g.ellipse(u, v, 2, 2.1, 0, 0, 6.283);
-        g.fill();
-        g.globalAlpha = 1;
-      }
+      const wave = Math.sin(state.time * 1.24 + cell.seed * 80);
+      swell[Math.round((wave + 1) * 3.5)].at.push(cell.x + 5 * wave, cell.y, cell.seed);
     }
+  g.lineWidth = 2;
+  for (const { ink, at } of swell) {
+    if (!at.length) continue;
+    g.strokeStyle = ink;
+    g.beginPath();
+    for (let n = 0; n < at.length; n += 3) {
+      const u = at[n],
+        y = at[n + 1];
+      g.moveTo(u - 16, y);
+      g.quadraticCurveTo(u, y - 4, u + 6 + at[n + 2] * 18, y);
+    }
+    g.stroke();
+    at.length = 0;
+  }
+  for (let n = 0; n < grown.length; n += 3) {
+    const { k, x, z, cover, groves, fly } = grown[n];
+    if (cover) undergrowth(k, x, z, grown[n + 1], grown[n + 2]);
+    for (const [variety, u, v, littoral] of groves) drawGrove(k, variety, u, v, littoral);
+    if (fly === undefined) continue;
+    const t = state.time * 0.6 + fly;
+    g.globalAlpha = 0.4 + 0.29 * Math.sin(t);
+    g.fillStyle = vegetation[k];
+    g.beginPath();
+    g.ellipse(x + 18 * Math.sin(t), z - 18 + 9 * Math.cos(t * 2.3), 2, 2.1, 0, 0, 6.283);
+    g.fill();
+    g.globalAlpha = 1;
+  }
 }
 export function drawCoast() {
   paths ??= buildTrails();

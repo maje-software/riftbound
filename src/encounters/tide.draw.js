@@ -160,14 +160,13 @@ export function tideScene() {
   drawParty();
   g.restore();
 }
-// Each regent carries a different relic. The shoulders pull back through the actual cast, then follow through.
+// The Sea Below (i 3) and the lesser reef guards (i -1); the other three captains have drawings of their own.
+// The shoulders pull back through the actual cast, then follow through.
 function tideRaiment(i, t, c, m) {
   const { step, lift, wind, strike, flinch } = m,
-    deep = i === 3,
-    coral = i === 2,
-    masked = i === 1;
-  const plate = deep ? '#7e2756' : coral ? '#914443' : '#245475',
-    edge = deep ? '#ffb99c' : coral ? '#ffd391' : '#b1ffed';
+    deep = i === 3;
+  const plate = deep ? '#7e2756' : '#245475',
+    edge = deep ? '#ffb99c' : '#b1ffed';
   const rise = wind * 23 - strike * 11;
   for (const side of [-1, 1]) {
     g.save();
@@ -258,7 +257,7 @@ function tideRaiment(i, t, c, m) {
   o(0, 3, 14, 17, ink);
   p(c, [0, -12], [-10, 3], [0, 18], [10, 3]);
   p(edge, [0, -10], [-8, 3], [0, 13]);
-  if (!masked && !deep) {
+  if (!deep) {
     g.translate(0, -36 - wind * 3);
     p(ink, [-23, -14], [0, -29], [23, -14], [19, 10], [0, 25], [-19, 10]);
     for (const d of [-1, 1]) {

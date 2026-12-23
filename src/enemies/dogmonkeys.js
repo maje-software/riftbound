@@ -30,16 +30,21 @@ export function spawnDogmonkeyWave() {
     count = Math.min(dogmonkeyConfig.waveSize, dogmonkeyConfig.maxAlive - live);
   if (count <= 0) return;
   const angle = simRng() * Math.PI * 2;
+  let came = 0;
   for (let i = 0; i < count; i++) {
     const a = angle + (i * Math.PI * 2) / count,
       dist = 380 + simRng() * 140;
-    let x, y;
-    // Walk around the player until the spot is on dry land.
-    for (let k = 0; k < 16; k++) {
+    let x,
+      y,
+      dry = false;
+    // Walk around the player until the spot is on dry land. If there is none, this one stays away.
+    for (let k = 0; k < 16 && !dry; k++) {
       x = clamp(player.x + Math.cos(a + k * 0.4) * dist, 26, world.w - 26);
       y = clamp(player.y + Math.sin(a + k * 0.4) * dist, 26, world.h - 26);
-      if (!collides(x, y, 18) && !inWater(x, y, 18) && !inCity(x, y)) break;
+      dry = !collides(x, y, 18) && !inWater(x, y, 18) && !inCity(x, y);
     }
+    if (!dry) continue;
+    came++;
     const en = {
       kind: 'dogmonkey',
       pid: curSlot.id,
@@ -71,6 +76,7 @@ export function spawnDogmonkeyWave() {
     enemies.push(en);
     burst(x, y, '#ed557c', 7);
   }
+  if (!came) return;
   toast('POSSESSED DOGMONKEYS · INCOMING');
   gameSfx('wave');
 }

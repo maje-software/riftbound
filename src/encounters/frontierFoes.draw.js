@@ -1,6 +1,7 @@
 // Expedition encounters. The feet and hit warnings stay in world space while the upper body anticipates and releases.
 import { state } from '../core/state.js';
 import { ctx as g } from '../render/canvas.js';
+import { linear } from '../render/gradients.js';
 import { piece, ink, ivory } from '../render/foeRig.js';
 import { line, oval, shape } from '../render/horses.js';
 import { monsterPose } from '../render/colossi.js';
@@ -168,10 +169,7 @@ function warning(site, left, angle, c) {
     for (const a of [-0.22, 0, 0.22]) {
       g.save();
       g.rotate(a);
-      const fade = g.createLinearGradient(22, 0, 235, 0);
-      fade.addColorStop(0, c);
-      fade.addColorStop(1, c + '00');
-      line(fade, 2 + ready, [25, 0], [235, 0]);
+      line(linear(22, 0, 235, 0, c, c + '00'), 2 + ready, [25, 0], [235, 0]);
       g.translate(38 + 44 * ready, 0);
       line(c, 2, [-5, -4], [0, 0], [-5, 4]);
       g.restore();

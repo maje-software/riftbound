@@ -65,7 +65,6 @@ export const frontierEncounter = {
   wave: 0,
   mode: 'rest',
   timer: 0,
-  kills: 0,
   hazardIn: 6,
 };
 export const frontierHazards = [];
@@ -88,23 +87,22 @@ export function frontierInteract() {
       toast('FINISH THE ACTIVE ENCOUNTER FIRST');
       return true;
     }
-    Object.assign(frontierEncounter, { active: true, site: site.id, wave: 0, mode: 'rest', timer: 2, kills: 0, hazardIn: 6 });
+    Object.assign(frontierEncounter, { active: true, site: site.id, wave: 0, mode: 'rest', timer: 2, hazardIn: 6 });
     toast(site.title.toUpperCase() + ' · THE SEAL OPENS');
     gameSfx('wave');
     return true;
   }
   return false;
 }
-export function resetFrontierEvent() {
+function resetFrontierEvent() {
   Object.assign(frontierEncounter, { active: false, site: null, wave: 0, mode: 'rest' });
   frontierHazards.length = 0;
   for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].frontierMob && !enemies[i].wild) enemies.splice(i, 1);
   for (let i = enemyShots.length - 1; i >= 0; i--) if (enemyShots[i].frontierShot) enemyShots.splice(i, 1);
 }
-export function frontierKill(e) {
+function frontierKill(e) {
   killXp(e, e.xpReward || 2);
   spawnLoot(e);
-  if (!e.wild) frontierEncounter.kills++;
 }
 export function newFrontMob(s, x, y, hp, extra = {}) {
   return {
@@ -150,13 +148,15 @@ function spawnFrontierWave(f, s) {
   toast(s.title.toUpperCase() + ' · WAVE ' + f.wave + '/3');
   gameSfx('wave');
 }
-export function updateFrontierMob(e, dt) {
+function updateFrontierMob(e, dt) {
   const s = frontierSites.find((s) => s.id === e.site),
     dx = player.x - e.x,
     dy = player.y - e.y,
     d = spaceDistance(e, player) || 1,
     a = Math.atan2(dy, dx),
     ranged = e.site === 'glass';
+  e.hit = Math.max(0, e.hit - dt);
+  e.slow = Math.max(0, e.slow - dt);
   if (e.wild && d > 500) {
     e.ai.state = 'idle';
     const hx = e.homeX - e.x,
@@ -166,8 +166,6 @@ export function updateFrontierMob(e, dt) {
     return;
   }
   e.ai.state = 'combat';
-  e.hit = Math.max(0, e.hit - dt);
-  e.slow = Math.max(0, e.slow - dt);
   e.arrival = Math.max(0, e.arrival - dt);
   if (e.arrival > 0) return;
   e.attackIn -= dt;
@@ -214,7 +212,7 @@ export function updateFrontierMob(e, dt) {
     e.aim = a;
   }
 }
-export function tickFrontierHazards(dt) {
+function tickFrontierHazards(dt) {
   for (let i = frontierHazards.length - 1; i >= 0; i--) {
     const h = frontierHazards[i];
     h.age += dt;
@@ -233,7 +231,7 @@ export function tickFrontierHazards(dt) {
     if (h.age >= 1.6) frontierHazards.splice(i, 1);
   }
 }
-export function updateFrontiers(dt) {
+function updateFrontiers(dt) {
   const f = frontierEncounter;
   if (!f.active) return;
   const s = frontierSites.find((s) => s.id === f.site),

@@ -25,7 +25,7 @@ import { enemies } from '../world/map.js';
 import { groveFloor, groveLandmarks, setGroves } from './covenant.draw.js';
 import { drawNatureMob } from './wardens.draw.js';
 
-export function drawPortal(x, y, exit = false) {
+function drawPortal(x, y) {
   ctx.save();
   ctx.translate(x, y);
   ctx.fillStyle = '#061d14';
@@ -52,7 +52,7 @@ export function drawPortal(x, y, exit = false) {
   ctx.globalAlpha = 1;
   ctx.font = 'bold 11px Georgia';
   ctx.textAlign = 'center';
-  ctx.fillText(exit ? 'RETURN PORTAL' : 'THE VERDANT COVENANT', 0, 40);
+  ctx.fillText('RETURN PORTAL', 0, 40);
   ctx.restore();
 }
 export function drawDungeonScene() {
@@ -65,7 +65,7 @@ export function drawDungeonScene() {
   projectLandscape();
   groveLandmarks();
   for (const p of [dungeonStart, ...(dungeon.mode === 'complete' ? [dungeonRooms[2]] : [])]) {
-    if (Math.abs(p.x - player.x) < W && Math.abs(p.y - player.y) < H) drawPortal(p.x, p.y - heightOf(p), true);
+    if (Math.abs(p.x - player.x) < W && Math.abs(p.y - player.y) < H) drawPortal(p.x, p.y - heightOf(p));
   }
   for (const e of enemies)
     if (e.dungeonMob && e.hp > 0 && Math.abs(e.x - player.x) < W + 300 && Math.abs(e.y - player.y) < H + 300) {

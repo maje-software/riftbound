@@ -75,20 +75,21 @@ function orbit(t, k, palette) {
   for (let i = 0; i < 6; i++) {
     const angle = t * (i % 2 ? 1.8 : -1.1) + i * 2.14;
     const r = 65 + sin(t * 1.3 + i) * 11 + i * 4;
-    const ribbon = new Path2D();
+    g.beginPath();
     for (let j = 0; j <= 22; j++) {
       const f = j / 22,
         a = angle + f * 3.66,
         dist = r + 49 * (1 - f);
-      ribbon.lineTo(cos(a) * dist, sin(a) * dist);
+      g.lineTo(cos(a) * dist, sin(a) * dist);
     }
     for (let j = 22; j >= 0; j--) {
       const f = j / 22,
         a = angle + f * 3.66,
         dist = r + 49 * (1 - f) - (i % 2 ? 18 : 9) * sin(f * PI) * k;
-      ribbon.lineTo(cos(a) * dist, sin(a) * dist);
+      g.lineTo(cos(a) * dist, sin(a) * dist);
     }
-    trace(ribbon, [edge + 'a1', light + 'b6', core + 'bd'][i % 3]);
+    g.fillStyle = i % 3 === 0 ? edge + 'a1' : i % 3 === 1 ? light + 'b6' : core + 'bd';
+    g.fill();
   }
   g.restore();
 }
@@ -127,11 +128,15 @@ function rift(t, k) {
   for (let i = 0; i < 7; i++) {
     const phase = t * 2.9 + i * 0.93;
     const x = sin(phase) * 12;
-    const plume = new Path2D();
-    plume.moveTo(0, 81);
-    plume.bezierCurveTo(-112 + x, 44, -19 + x, -50, x * 1.6, -127 + sin(phase * 2) * 9);
-    plume.bezierCurveTo(x, -54, 126 + x, 28, 0, 81);
-    trace(plume, i < 6 ? '#be6dff30' : '#10092a', i < 6 ? '#e39aff9d' : '#fbe8ff', i < 6 ? 1.4 : 3);
+    g.beginPath();
+    g.moveTo(0, 81);
+    g.bezierCurveTo(-112 + x, 44, -19 + x, -50, x * 1.6, -127 + sin(phase * 2) * 9);
+    g.bezierCurveTo(x, -54, 126 + x, 28, 0, 81);
+    g.fillStyle = i < 6 ? '#be6dff30' : '#10092a';
+    g.fill();
+    g.strokeStyle = i < 6 ? '#e39aff9d' : '#fbe8ff';
+    g.lineWidth = i < 6 ? 1.4 : 3;
+    g.stroke();
   }
   g.rotate(0.14 * sin(t));
   for (let i = 0; i < 5; i++) {
@@ -177,15 +182,21 @@ function inferno(t, k) {
     const h = 42 + 54 * v,
       r = (13 + 20 * w) * (0.48 + 0.52 * d);
     const lean = sin(phase + 2.45) * r * 1.92 + age * 24;
-    const f = new Path2D();
-    f.moveTo(x - r, y);
-    f.quadraticCurveTo(x - r * 1.8, y - h * 0.34, x + lean, y - h);
-    f.bezierCurveTo(x + lean * 0.36, y - h * 0.54, x + r * 1.7, y - h * 0.41, x + r, y);
-    f.quadraticCurveTo(x, y + r, x - r, y);
-    const heat = i % 3 === 0 ? '#fff593' : i % 3 === 1 ? '#ff5403' : '#ffac09';
+    g.beginPath();
+    g.moveTo(x - r, y);
+    g.quadraticCurveTo(x - r * 1.8, y - h * 0.34, x + lean, y - h);
+    g.bezierCurveTo(x + lean * 0.36, y - h * 0.54, x + r * 1.7, y - h * 0.41, x + r, y);
+    g.quadraticCurveTo(x, y + r, x - r, y);
+    const heat = i % 3 === 0 ? '#fff593' : i % 3 === 1 ? '#ff5403' : '#ffac09',
+      tall = Math.hypot(lean, h);
     g.save();
     g.globalAlpha *= sin(PI * age);
-    trace(f, fade(x, y, x + lean, y - h, heat + '08', heat, heat + '24'));
+    // One gradient per heat, of length 1 straight up: turned and stretched from this flame's foot to its tip.
+    g.translate(x, y);
+    g.rotate(Math.atan2(lean, h));
+    g.scale(tall, tall);
+    g.fillStyle = fade(0, 0, 0, -1, heat + '08', heat, heat + '24');
+    g.fill();
     g.restore();
   }
   glow(0, -22, 89, '#ff9517', 0.74);
@@ -217,7 +228,8 @@ function motes(t, p, k) {
 }
 
 // The bright perimeter is the interaction radius. A second, inset arc shows held health or water collected.
-function seal(node, index, t) {
+// y: where its ground stands on the screen, as the terrain lifts each seal by itself.
+function seal(node, y, index, t) {
   const r = node.r,
     quench = breach.type === 'fire',
     f = sat(node.charge);
@@ -225,7 +237,7 @@ function seal(node, index, t) {
     win = node.sealed && !broken;
   const light = broken ? '#ff7364' : win ? '#64ffd0' : quench ? '#5ae8ff' : '#81cfff';
   g.save();
-  g.translate(node.x, node.y);
+  g.translate(node.x, y);
   g.lineJoin = 'round';
   glow(0, 0, r * 1.72, light, 0.27);
   still('shattering-well', 154, 154, 77, () => {
@@ -275,10 +287,10 @@ function seal(node, index, t) {
   g.restore();
 }
 
-function connection(node, t) {
+function connection(node, y, t) {
   if (!node.charge && breach.type === 'rift') return;
   const dx = node.x - breach.x,
-    dy = node.y - breach.y,
+    dy = y - breach.y,
     len = Math.hypot(dx, dy);
   if (len < node.r + 80) return;
   const angle = Math.atan2(dy, dx);
@@ -302,7 +314,7 @@ function stormGate(t, k) {
   glow(0, -34, 116, p.light, 0.4 + 0.18 * sin(t * 5));
   for (let i = 0; i < 4; i++) {
     const x = sin(t * 2 + i * 3) * 42;
-    const shaft = fade(x, 26, x, -260, p.edge + 'a0', p.light + '28', p.light + '00');
+    const shaft = fade(0, 26, 0, -260, p.edge + 'a0', p.light + '28', p.light + '00');
     box(x - 6, -262, 12, 282, shaft);
   }
   at(0, -43 + sin(t * 2) * 7, 0.78 + k * 0.22, 0, () => {
@@ -330,18 +342,18 @@ export function drawBreachGround() {
   const z = terrainZ(breach.x,breach.y);
   g.translate(0,-z);
   // A connector joins two independently projected centres. Never shear the discs.
-  const nodes = breach.nodes.map(n=>({...n,y:n.y+z-terrainZ(n.x,n.y)}));
+  const lifted = (n) => n.y + z - terrainZ(n.x, n.y);
   if (breach.type === 'storm' && breach.mode === 'warning') at(breach.x, breach.y, 1, 0, () => stormGate(t, k));
   if (breach.type !== 'storm') {
     at(breach.x, breach.y, 1, 0, () => scar(breach.type, p));
-    for (const node of nodes) connection(node, t);
+    for (const node of breach.nodes) connection(node, lifted(node), t);
     if (k > 0.01)
       at(breach.x, breach.y, 1, 0, () => {
         if (breach.type === 'rift') rift(t, k);
         else inferno(t, k);
         motes(t, p, k);
       });
-    nodes.forEach((node, i) => seal(node, i, t));
+    breach.nodes.forEach((node, i) => seal(node, lifted(node), i, t));
   }
   if (done()) {
     const f = ease(breach.elapsed / 1.6),
@@ -353,8 +365,8 @@ export function drawBreachGround() {
   g.restore();
 }
 
-function impact(mark, t) {
-  const { x, y, r, age, wait } = mark;
+function impact(mark, y, t) {
+  const { x, r, age, wait } = mark;
   const hot = age >= wait;
   const k = sat(age / wait),
     cool = hot ? sat((age - wait) / mark.life) : 0;
@@ -396,7 +408,7 @@ function impact(mark, t) {
 }
 export function drawBreachHazards() {
   if (breach.mode !== 'active') return;
-  for (const mark of breach.marks) if (view(mark.x, mark.y, mark.r + 200)) impact({...mark,y:mark.y-terrainZ(mark.x,mark.y)}, state.time);
+  for (const mark of breach.marks) if (view(mark.x, mark.y, mark.r + 200)) impact(mark, mark.y - terrainZ(mark.x, mark.y), state.time);
 }
 
 // The invaders bob above a trailing mantle. The pale bone mask and burning split jaw

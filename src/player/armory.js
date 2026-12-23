@@ -8,6 +8,7 @@ import { specOf } from './talents.js';
 import { asPlayer, gear, player, slots, state } from '../core/state.js';
 import { toast, burst } from '../core/events.js';
 import { airborne } from './flight.js';
+import { receiveHealing } from './healing.js';
 import { dismount } from './mounts.js';
 import { flashFx, foesNear, shoot, strike, stun, slow } from './strike.js';
 import { blood } from '../encounters/blood.js';
@@ -214,5 +215,3 @@ export function extraCast(i, path, from) {
     flashFx('arcane', x, y, 108, 0.35, { z });
   }
 }
-
-import { receiveHealing } from '../player/abilities/hemomancer.js';

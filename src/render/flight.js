@@ -125,17 +125,17 @@ export function drawInFlight(paint) {
     size = 1 + alt * 0.22,
     { x, y } = player;
   // The shadow stays below and fades.
+  const alpha = ctx.globalAlpha;
   ctx.save();
-  ctx.globalAlpha = 0.42 * (1 - alt * 0.6);
+  ctx.globalAlpha = alpha * 0.42 * (1 - alt * 0.6);
   ctx.fillStyle = '#05070d';
   ctx.beginPath();
   ctx.ellipse(x + 23 * alt, y + 11 + alt * 8, 19 * (1 - alt * 0.35), 8 * (1 - alt * 0.35), 0, 0, 6.283);
   ctx.fill();
-  ctx.globalAlpha = 0.96;
+  ctx.globalAlpha = alpha;
   ctx.translate(x, y - lift);
   ctx.rotate((player.bank||0)*0.22);
   ctx.scale(size, size);
-  ctx.globalAlpha = 1;
   ctx.translate(-x, -y);
   paint();
   ctx.restore();

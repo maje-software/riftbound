@@ -45,7 +45,10 @@ function blockedInAir(x, y) {
   return layerOf(y) === 'deep' && !inCave(x, y, player.r, true);
 }
 // The nearest place to stand, searched in growing circles.
+const retryAt = new WeakMap(); // glider -> when to look again: a search that finds nothing tries thousands of places
 function landingSpot() {
+  const wait = retryAt.get(player) - state.time;
+  if (wait > 0 && wait <= 0.5) return null;
   // A glider can descend over deep water far beyond the southern coast.
   // Keep the precise near search, then widen the rings without crossing into the next layer.
   const layer = layerOf(player.y),
@@ -69,6 +72,7 @@ function landingSpot() {
           }
       if (clear) return { x, y };
     }
+  retryAt.set(player, state.time + 0.5);
   return null;
 }
 function changeLayer(top, alt, text) {

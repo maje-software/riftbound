@@ -1,8 +1,8 @@
 // The homelands where the other races begin: a camp with huts, a fire and an elder in each, low-level packs around it,
-import {channelX} from './sound.js';
-import { strand } from './landforms.js';
 // the ferry between Gullrest Isle and the mainland, the isles' own trees and plants, and placing a new hero at home.
 // The districts and the isles' outlines: world/relief.js. Looks: render/homelands.js. Tasks: quests/book/homelands.js.
+import { channelX } from './sound.js';
+import { strand } from './landforms.js';
 import { closeEnough } from '../combat/altitude.js';
 import { hash2, segmentHitsCircle } from '../core/math.js';
 import { player } from '../core/state.js';
@@ -15,7 +15,7 @@ import { nearPath, rockFace } from './scarps.js';
 import { landClear } from './city.js';
 import { addWall, collides, forgetTrees } from './collision.js';
 import { wildDecor } from './discoveries.js';
-import { enemies, trees } from './map.js';
+import { easyMob, enemies, fellTrees } from './map.js';
 import { atSea, districtAt, districts, isles, onIsle } from './relief.js';
 import { waypoints } from './waypoints.js';
 
@@ -26,11 +26,7 @@ const ELDERS = { glade: 'thessaly', cairn: 'brannoc', ashfall: 'veshka', isle: '
 const HUTS = { glade: 'leaf', cairn: 'stone', ashfall: 'tent', isle: 'stilt', claw: 'lodge' };
 const FOES = { glade: 'mossStalker', cairn: 'moorStalker', ashfall: 'ashStalker', isle: 'duneProwler', claw: 'lynxProwler' };
 
-function clearTrees(x, y, r) {
-  const gone = new Set();
-  for (let i = trees.length - 1; i >= 0; i--) if (Math.hypot(trees[i].x - x, trees[i].y - y) < r) gone.add(trees.splice(i, 1)[0]);
-  forgetTrees(gone);
-}
+const clearTrees = (x, y, r) => forgetTrees(fellTrees((t) => Math.hypot(t.x - x, t.y - y) < r));
 const own = (home) => (x, y) => districtAt(x, y)?.id === home && !atSea(x, y, 40);
 
 function buildCamp(d) {
@@ -70,29 +66,7 @@ function buildCamp(d) {
       ey = y + Math.sin(a) * r * (narrow ? 1.6 : 0.9);
     if (!inside(ex, ey) || collides(ex, ey, 24)) continue;
     n++;
-    enemies.push({
-      x: ex,
-      y: ey,
-      homeX: ex,
-      homeY: ey,
-      hp: 37,
-      max: 37,
-      r: 14,
-      speed: 74,
-      kind: FOES[d.id],
-      hit: 0,
-      respawn: 0,
-      respawnDelay: 27,
-      ai: {
-        state: 'idle',
-        returnX: null,
-        returnY: null,
-        aggroRadius: 185,
-        leashDistance: 340,
-        combatSpeed: 1.32,
-        returnSpeed: 1.55,
-      },
-    });
+    enemies.push(easyMob(FOES[d.id], ex, ey));
   }
 }
 
@@ -183,9 +157,7 @@ function buildFerry() {
 // Runs once at startup, called by main.js (after world/passes.js has shaped the coast).
 export function setupHomelands() {
   // The isles keep nothing of the land the sea took: no trees, no decor, no creatures of the biome underneath.
-  const gone = new Set();
-  for (let i = trees.length - 1; i >= 0; i--) if (onIsle(trees[i].x, trees[i].y, -60)) gone.add(trees.splice(i, 1)[0]);
-  forgetTrees(gone);
+  forgetTrees(fellTrees((t) => onIsle(t.x, t.y, -60)));
   for (const o of wildDecor) if (onIsle(o.x, o.y, -40)) o.hidden = true;
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
@@ -221,9 +193,8 @@ export function startAtHomeland() {
 export function wakeLine(raceId) {
   const c = homeCamp(raceId),
     elder = c && personById(ELDERS[c.home]);
-  return c
-    ? `${c.name.toUpperCase()} · FIND ${elder.name.toUpperCase()} BY THE FIRE`
-    : 'EMBERWATCH · MEET WARDEN HALE AT THE FIRE';
+  if (!c) return 'EMBERWATCH · MEET WARDEN HALE AT THE FIRE';
+  return c.name.toUpperCase() + (elder ? ` · FIND ${elder.name.toUpperCase()} BY THE FIRE` : '');
 }
 // The ferry within reach of the current player, if any.
 export const ferryNear = () => ferries.find((f) => closeEnough(player, f, 90));

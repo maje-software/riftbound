@@ -13,6 +13,7 @@ import { heightOf } from '../combat/altitude.js';
 import { terrainZ } from '../world/elevation.js';
 import { buildings, CITY } from '../world/city.js';
 import { strongholds } from '../world/strongholds.js';
+import { bounds } from '../world/wards.js';
 import { campfire, cottages } from '../world/emberwatch.js';
 import { camps } from '../world/homelands.js';
 import { regionWeights } from '../world/regions.js';
@@ -39,6 +40,12 @@ const palettes = [
   [253, 157, 83, 38, 24, 73, 0.2],
 ];
 const visible = (p, size) => p.x > cam.x - size && p.y > cam.y - size && p.x < cam.x + W + size && p.y < cam.y + H + size + 225;
+// Whether any of a stronghold is near the view. Its buildings stand within its outline.
+const near = ({ x, y, side }) => {
+  const { x0, x1, y0, y1 } = bounds[side],
+    pad = 700;
+  return x + x1 > cam.x - pad && x + x0 < cam.x + W + pad && y + y1 > cam.y - pad && y + y0 < cam.y + H + pad;
+};
 const colours = new Float32Array(7);
 let day = 1,
   amber = 0,
@@ -214,17 +221,20 @@ export function shadowPass(list) {
       g.restore();
     } else if ((site.drawn || site.inner !== undefined) && site.r > 20) cast(x, v, site.r * 2.16, site.r * 2.7, 'peak', 1.24);
   }
-  for (const houses of [cottages, buildings, ...strongholds.map((s) => s.buildings)]) {
-    for (const b of houses) {
-      if (!visible(b, b.w + b.h)) continue;
-      const { x, y, w, h } = b,
-        v = y - terrainZ(x, y);
-      cast(x, v, w, h * 0.89, 'house', 0.85);
-      g.globalAlpha = 0.33;
-      g.drawImage(spotTexture('#151129'), x - w * 0.7, v - 26, w * 1.4, 52);
-    }
-  }
+  shadeHomes(cottages);
+  shadeHomes(buildings);
+  for (const s of strongholds) if (near(s)) shadeHomes(s.buildings);
   g.restore();
+}
+function shadeHomes(houses) {
+  for (const b of houses) {
+    if (!visible(b, b.w + b.h)) continue;
+    const { x, y, w, h } = b,
+      v = y - terrainZ(x, y);
+    cast(x, v, w, h * 0.89, 'house', 0.85);
+    g.globalAlpha = 0.33;
+    g.drawImage(spotTexture('#151129'), x - w * 0.7, v - 26, w * 1.4, 52);
+  }
 }
 // Lamp origins are recorded during drawing, after culling and before the night pass.
 export function addLamp(x, y) {
@@ -313,7 +323,7 @@ function localSources(coast) {
     if (night > 0.04) {
       lightHomes(cottages, true);
       lightHomes(buildings, false);
-      for (const s of strongholds) lightHomes(s.buildings, false);
+      for (const s of strongholds) if (near(s)) lightHomes(s.buildings, false);
     }
   }
   for (const h of harbours)

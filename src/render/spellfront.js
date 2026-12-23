@@ -76,8 +76,8 @@ function seal(kind, x, r, t, c) {
       stroke(white, 1.8);
     }
   } else if (kind === 'dawn' || kind === 'rose') {
-    for (let i = -1; i <= 1; i += 2) {
-      g.scale(1, i);
+    for (let i = 0; i < 2; i++) {
+      g.scale(1, -1);
       for (let j = 0; j < 3; j++) diamond(-j * 4 - 3, 4 + j * 2, 7 - j * 1.3, 1.65, shine, white);
     }
     diamond(0, 0, 4, 12, white, shine);

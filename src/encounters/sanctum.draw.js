@@ -1,5 +1,7 @@
 // The Choir of the Unfinished hangs between evening and night. Glasswork, clocks and four votive chapels mark the walkable floor.
 import { ctx as g, cam, W, H } from '../render/canvas.js';
+import { floor, still } from '../render/battlePaint.js';
+import { keep } from '../render/gradients.js';
 import { heavens } from '../render/watchers.js';
 import { turnstones } from '../render/turnstones.js';
 import { hash2 } from '../core/math.js';
@@ -23,13 +25,38 @@ const base = '#141933',
   white = '#fff6b7',
   turquoise = '#8bdffc';
 const X = door.x;
+// The far towers come in a few builds. n: 0 (small) to 1 (broad and tall, with a rosette).
+const SPIRES = 8;
+function spire(n) {
+  const w = 43 + n * 39,
+    peak = -205 - n * 100;
+  g.globalAlpha = 0.45;
+  shape('#0b1536', -w, -130, -9, peak + 68, 0, peak, 9, peak + 68, w, -130, w, 192, -w, 192);
+  shape('#384877', 0, peak + 42, w, -130, 0, -109);
+  shape('#161c49', -w, -129, 0, -102, 0, 192, -w, 197);
+  trace('#d29399', 3, -w, -131, 0, -111, w, -130);
+  for (let k = 0; k < 6; k++)
+    for (const s of [-1, 1]) {
+      g.fillStyle = hash2(k + n, s) > 0.6 ? '#ffb3a2' : '#626394';
+      g.fillRect(s * w * 0.51 - 6, 49 * k - 90, 12, 23);
+    }
+  if (n > 0.48) {
+    rim('#835f9a', 4, 0, peak, 34, 34);
+    lens(0, peak, 6, 12, gold);
+  }
+}
 function skyline(t) {
-  const fog = g.createLinearGradient(0, cam.y, 0, cam.y + H);
-  fog.addColorStop(0, '#141734');
-  fog.addColorStop(0.56, '#554077');
-  fog.addColorStop(1, '#ac5776');
-  g.fillStyle = fog;
-  g.fillRect(cam.x - 55, cam.y - 55, W + 110, H + 370);
+  g.save();
+  g.translate(cam.x, cam.y);
+  g.fillStyle = keep('choir fog ' + H, () => {
+    const fog = g.createLinearGradient(0, 0, 0, H);
+    fog.addColorStop(0, '#141734');
+    fog.addColorStop(0.56, '#554077');
+    fog.addColorStop(1, '#ac5776');
+    return fog;
+  });
+  g.fillRect(-55, -55, W + 110, H + 370);
+  g.restore();
   const ox = cam.x * 0.7,
     oy = cam.y * 0.79;
   // A lunar transit beyond the far transept. Sails of coloured light drift behind the towers.
@@ -48,26 +75,9 @@ function skyline(t) {
   for (let i = Math.floor((cam.x - ox) / 182) - 2; i <= (cam.x + W - ox) / 182 + 1; i++) {
     for (let j = Math.floor((cam.y - oy) / 710) - 1; j <= (cam.y - oy + H + 920) / 710; j++) {
       const n = hash2(i, j),
-        w = 43 + n * 39,
-        x = ox + i * 182 + n * 88,
-        y = oy + j * 710 + n * 462;
-      place(x, y, 0, 0.6 + n * 0.6);
-      g.globalAlpha = 0.45;
-      const peak = -205 - n * 100;
-      shape('#0b1536', -w, -130, -9, peak + 68, 0, peak, 9, peak + 68, w, -130, w, 192, -w, 192);
-      shape('#384877', 0, peak + 42, w, -130, 0, -109);
-      shape('#161c49', -w, -129, 0, -102, 0, 192, -w, 197);
-      trace('#d29399', 3, -w, -131, 0, -111, w, -130);
-      for (let k = 0; k < 6; k++)
-        for (const s of [-1, 1]) {
-          const h = 49 * k - 90;
-          g.fillStyle = hash2(k + n, s) > 0.6 ? '#ffb3a2' : '#626394';
-          g.fillRect(s * w * 0.51 - 6, h, 12, 23);
-        }
-      if (n > 0.48) {
-        rim('#835f9a', 4, 0, peak, 34, 34);
-        lens(0, peak, 6, 12, gold);
-      }
+        kind = Math.floor(n * SPIRES);
+      place(ox + i * 182 + n * 88, oy + j * 710 + n * 462, 0, 0.6 + n * 0.6);
+      still('choir-spire' + kind, 172, 544, 343, () => spire((kind + 0.5) / SPIRES));
       g.restore();
     }
   }
@@ -118,6 +128,8 @@ function bridge([left, top, right, bottom]) {
   }
   g.restore();
 }
+// A room's floor with whatever lies still on it: painted once (floor() in render/battlePaint.js).
+const disc = (key, r, paint) => floor(key, 2 * r + 28, 2 * r + 100, paint);
 function frame(r, color, shade) {
   // A dentilled bronze rim, raised above the sea of clouds.
   oval(0, 39, r + 13, r + 10, '#060823a0');
@@ -155,19 +167,21 @@ function frame(r, color, shade) {
   }
 }
 function dial(t, color, cracked) {
-  frame(arena.r, color, '#737485');
-  for (let j = 0; j < 24; j++) {
-    const a = (tau * j) / 24;
-    place(0, 0, a);
-    const h = j % 3 ? 335 : 490;
-    shape(j % 3 ? '#d59f4c26' : '#ffd97d33', -20, -79, 0, -h, 21, -79);
-    trace('#ffc76c56', 2, -22, -76, 0, -h, 23, -76);
-    trace('#d1974b8c', 5, -8, -554, 0, -708, 9, -554);
-    trace('#bc8a566e', 5, -74, -790, 0, -927, 74, -790, 0, -703, -74, -790);
-    if (j % 3 === 0) lens(0, -859, 18, 32, color);
-    g.restore();
-  }
-  for (const r of [80, 169, 176, 357, 428, 434, 511, 627, 791, 922, 940]) rim('#f6be6c69', r % 2 ? 2 : 5, 0, 0, r);
+  disc('choir-dial' + color, arena.r, () => {
+    frame(arena.r, color, '#737485');
+    for (let j = 0; j < 24; j++) {
+      const a = (tau * j) / 24;
+      place(0, 0, a);
+      const h = j % 3 ? 335 : 490;
+      shape(j % 3 ? '#d59f4c26' : '#ffd97d33', -20, -79, 0, -h, 21, -79);
+      trace('#ffc76c56', 2, -22, -76, 0, -h, 23, -76);
+      trace('#d1974b8c', 5, -8, -554, 0, -708, 9, -554);
+      trace('#bc8a566e', 5, -74, -790, 0, -927, 74, -790, 0, -703, -74, -790);
+      if (j % 3 === 0) lens(0, -859, 18, 32, color);
+      g.restore();
+    }
+    for (const r of [80, 169, 176, 357, 428, 434, 511, 627, 791, 922, 940]) rim('#f6be6c69', r % 2 ? 2 : 5, 0, 0, r);
+  });
   for (let k = 0; k < 3; k++) {
     const r = [253, 531, 720][k];
     place(0, 0, (k % 2 ? -1 : 1) * t * 0.036 + k);
@@ -189,6 +203,14 @@ function dial(t, color, cracked) {
     }
 }
 function organ(t) {
+  disc('choir-organ', choir.r, paintOrgan);
+  for (let j = 0; j < 12; j++) {
+    place(0, 0, (j * tau) / 12 + t * 0.035);
+    trace('#ffe1af75', 4, 0, -158, 37, -68, 0, -26, -37, -68, 0, -158);
+    g.restore();
+  }
+}
+function paintOrgan() {
   frame(choir.r, gold, '#60486c');
   // Double fan of organ pipes cast into the two halves of the choir.
   for (const s of [-1, 1]) {
@@ -205,11 +227,6 @@ function organ(t) {
     g.restore();
   }
   for (const r of [117, 173, 329, 644, 664]) rim('#f0c88199', 4, 0, 0, r);
-  for (let j = 0; j < 12; j++) {
-    place(0, 0, (j * tau) / 12 + t * 0.035);
-    trace('#ffe1af75', 4, 0, -158, 37, -68, 0, -26, -37, -68, 0, -158);
-    g.restore();
-  }
 }
 function seal(q, i, done) {
   const c = done ? '#85ecab' : q.color;
@@ -264,7 +281,8 @@ export function sanctuaryFloor(maw) {
   chapels.forEach((q, i) => {
     if (!visible(q.x, q.y, 812)) return;
     place(q.x, q.y);
-    seal(q, i, maw.seals & (1 << i));
+    const done = !!(maw.seals & (1 << i));
+    disc('choir-chapel' + i + done, q.r, () => seal(q, i, done));
     g.restore();
   });
   place(X, door.y);

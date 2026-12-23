@@ -5,6 +5,7 @@ import { EMBERWATCH, campfire, cottages, stakes, towers } from '../world/emberwa
 import { H, W, cam, ctx } from './canvas.js';
 import { drawSprite, finishSprite, startSprite } from './sprites.js';
 import { depthSource } from './depth.js';
+import { keep, light } from './gradients.js';
 
 const ink = '#1d1427';
 const seen = (x, y, pad) => x + pad > cam.x && x - pad < cam.x + W && y + pad > cam.y && y - pad < cam.y + H;
@@ -155,11 +156,13 @@ function bake() {
 }
 // Ground: a trodden yard of earth around the fire.
 function drawYard() {
-  const g = ctx.createRadialGradient(campfire.x, campfire.y, 20, campfire.x, campfire.y, 260);
-  g.addColorStop(0, '#6b5134cc');
-  g.addColorStop(0.6, '#6b513455');
-  g.addColorStop(1, '#6b513400');
-  ctx.fillStyle = g;
+  ctx.fillStyle = keep('emberwatch yard', () => {
+    const g = ctx.createRadialGradient(campfire.x, campfire.y, 20, campfire.x, campfire.y, 260);
+    g.addColorStop(0, '#6b5134cc');
+    g.addColorStop(0.6, '#6b513455');
+    g.addColorStop(1, '#6b513400');
+    return g;
+  });
   ctx.beginPath();
   ctx.ellipse(campfire.x, campfire.y, 260, 190, 0, 0, 6.283);
   ctx.fill();
@@ -167,11 +170,7 @@ function drawYard() {
 function drawFire() {
   const { x, y } = campfire,
     t = state.time;
-  const glow = ctx.createRadialGradient(x, y - 10, 4, x, y - 10, 150 + Math.sin(t * 7) * 8);
-  glow.addColorStop(0, '#ffb24a66');
-  glow.addColorStop(1, '#ffb24a00');
-  ctx.fillStyle = glow;
-  ctx.fillRect(x - 170, y - 180, 340, 340);
+  light(ctx, x, y - 10, 150 + Math.sin(t * 7) * 8, '#ffb24a66', 1, 0.027);
   // Stones and logs.
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * 6.283;

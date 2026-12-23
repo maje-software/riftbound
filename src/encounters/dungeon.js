@@ -109,7 +109,6 @@ const shrineAt = () =>
 export const dungeon = {
   seeds: 0,
   active: false,
-  run: 0,
   stage: 0,
   mode: 'idle',
   hazards: [],
@@ -117,14 +116,9 @@ export const dungeon = {
   scale: 1,
   subtitle: '',
   subtitleUntil: 0,
-  cleared: 0,
 };
-export function dungeonParty() {
-  return slots.filter((s) => dungeonInside(s.avatar.x, s.avatar.y));
-}
-function dungeonLiving() {
-  return dungeonParty().filter((s) => !s.sim.dead);
-}
+const inside = (s) => dungeonInside(s.avatar.x, s.avatar.y);
+const standing = (s) => !s.sim.dead && inside(s);
 function dungeonPortalNear() {
   return Math.hypot(player.x - dungeonEntrance.x, player.y - dungeonEntrance.y) < 100;
 }
@@ -207,7 +201,6 @@ export function dungeonInteract() {
     if (!dungeon.active) {
       dungeonReset();
       dungeon.active = true;
-      dungeon.run++;
       dungeon.mode = 'ready';
     }
     if (dungeon.mode === 'complete') {
@@ -226,7 +219,7 @@ export function dungeonInteract() {
     const wp = waypoints.find((w) => w.id === 'verdant');
     dungeonTeleport(wp.x, wp.y);
     toast('RETURNED TO THE HOLLOW');
-    if (!dungeonParty().length) dungeonReset();
+    if (!slots.some(inside)) dungeonReset();
     return true;
   }
   const index = shrineAt();
@@ -234,7 +227,7 @@ export function dungeonInteract() {
     const q = dungeonShrines[index];
     dungeon.seeds |= 1 << index;
     dungeonBroadcast(q.name.toUpperCase() + ' · PARTY ' + q.gift.toUpperCase());
-    for (const s of dungeonParty()) asPlayer(s, () => emit({ type: 'sfx', name: 'heal' }));
+    for (const s of slots) if (inside(s)) asPlayer(s, () => emit({ type: 'sfx', name: 'heal' }));
     return true;
   }
   const r = dungeonRooms[dungeon.stage];
@@ -284,7 +277,7 @@ function dungeonMob(x, y, type, room, boss = false) {
 }
 function startDungeonWing() {
   const r = dungeonRooms[dungeon.stage];
-  dungeon.scale = 1 + 0.64 * Math.max(0, dungeonLiving().length - 1);
+  dungeon.scale = 1 + 0.64 * Math.max(0, slots.filter(standing).length - 1);
   dungeon.mode = 'trash';
   dungeon.hazards = [];
   for (let i = 0; i < 6 + dungeon.stage * 2; i++) {
@@ -302,11 +295,12 @@ const natureLines = [
 function dungeonBroadcast(text, voice = -1) {
   dungeon.subtitle = voice >= 0 ? 'Auralon: ' + natureLines[voice] : text;
   dungeon.subtitleUntil = state.time + (voice >= 0 ? 9 : 5);
-  for (const s of dungeonParty())
-    asPlayer(s, () => {
-      toast(text);
-      if (voice >= 0) emit({ type: 'natureVoice', i: voice });
-    });
+  for (const s of slots)
+    if (inside(s))
+      asPlayer(s, () => {
+        toast(text);
+        if (voice >= 0) emit({ type: 'natureVoice', i: voice });
+      });
 }
 export function dungeonMark(x, y, r, damage, kind) {
   if (dungeon.hazards.length >= 30) return;
@@ -333,13 +327,21 @@ function dungeonShot(e, a, v, damage) {
       ),
     );
 }
-export function updateDungeonMob(e, dt) {
-  const party = dungeonLiving();
-  if (!party.length || e.hp <= 0) return;
-  // Warriors draw attention, shadowstalkers in stealth avoid it.
-  const threat = (s) =>
-    spaceDistance(e, s.avatar) * (s.avatar.classId === 'warrior' ? 0.78 : 1) * (s.avatar.stealthUntil > state.time ? 2.5 : 1);
-  const s = party.reduce((a, b) => (threat(a) < threat(b) ? a : b));
+// The player a creature goes for: the nearest, but warriors draw attention and shadowstalkers in stealth avoid it.
+function preyOf(e) {
+  let prey = null,
+    least = Infinity;
+  for (const s of slots) {
+    if (!standing(s)) continue;
+    const a = s.avatar,
+      far = spaceDistance(e, a) * (a.classId === 'warrior' ? 0.78 : 1) * (a.stealthUntil > state.time ? 2.5 : 1);
+    if (far <= least) [prey, least] = [s, far];
+  }
+  return prey;
+}
+function updateDungeonMob(e, dt) {
+  const s = e.hp > 0 && preyOf(e);
+  if (!s) return;
   asPlayer(s, () => {
     const r = dungeonRooms[e.wing],
       damage = r.damage * BOSS_DAMAGE,
@@ -421,16 +423,16 @@ export function updateDungeonMob(e, dt) {
     }
   });
 }
-export function dungeonKill(e) {
+function dungeonKill(e) {
   e.respawn = 0;
   if (!e.dungeonBoss) {
     killXp(e, 5 + e.wing * 3);
     spawnLoot(e);
     return;
   }
-  for (const s of dungeonParty())
+  const earners = slots.filter((s) => standing(s) && Math.hypot(s.avatar.x - e.x, s.avatar.y - e.y) <= 1400);
+  for (const s of earners)
     asPlayer(s, () => {
-      if (state.dead || Math.hypot(player.x - e.x, player.y - e.y) > 1400) return;
       if (dungeon.seeds & 4) player.hp = Math.min(player.max, player.hp + player.max * 0.25);
       gainXp(30 + e.wing * 15);
       grantCurrency('coin', 12 + e.wing * 6);
@@ -457,12 +459,10 @@ export function dungeonKill(e) {
   for (let i = enemyShots.length - 1; i >= 0; i--) if (enemyShots[i].natureShot) enemyShots.splice(i, 1);
   if (e.wing === 2) {
     dungeon.mode = 'complete';
-    dungeon.cleared++;
-    for (const s of dungeonParty())
+    for (const s of earners)
       asPlayer(s, () => {
-        if (Math.hypot(player.x - e.x, player.y - e.y) < 1400 && !state.dead && !progress().bosses.includes('verdant'))
-          progress().bosses.push('verdant');
-        if (Math.hypot(player.x - e.x, player.y - e.y) < 1400 && !state.dead) didDeed('verdant');
+        if (!progress().bosses.includes('verdant')) progress().bosses.push('verdant');
+        didDeed('verdant');
       });
     dungeonBroadcast('AURALON FALLS · THE COVENANT IS RESTORED', 3);
   } else {
@@ -471,15 +471,15 @@ export function dungeonKill(e) {
     dungeonBroadcast('THE PATH OPENS · PROCEED TO ' + dungeonRooms[dungeon.stage].name.toUpperCase());
   }
 }
-export function updateDungeon(dt) {
+function updateDungeon(dt) {
   if (!dungeon.active) return;
-  if (!dungeonParty().length) {
+  if (!slots.some(inside)) {
     dungeon.empty += dt;
     if (dungeon.empty > 2) dungeonReset();
     return;
   }
   dungeon.empty = 0;
-  if (!dungeonLiving().length) return;
+  if (!slots.some(standing)) return;
   if (dungeon.mode === 'trash' && !enemies.some((e) => e.dungeonMob && e.hp > 0)) {
     const r = dungeonRooms[dungeon.stage];
     dungeon.mode = 'boss';
@@ -489,7 +489,7 @@ export function updateDungeon(dt) {
   tickDungeonHazards(dt);
 }
 // Warning circles: sent to guests once (spawnHazard); each player's own client decides whether it was hit.
-export function tickDungeonHazards(dt) {
+function tickDungeonHazards(dt) {
   for (let i = dungeon.hazards.length - 1; i >= 0; i--) {
     const h = dungeon.hazards[i];
     h.age += dt;

@@ -12,7 +12,9 @@ import { player, slots, state } from '../core/state.js';
 import { hiddenBehind, maw } from './maw.js';
 import { drawCombat, drawParty } from '../render/actors.js';
 import { H, W, cam, ctx, stillCanvas } from '../render/canvas.js';
+import { still } from '../render/battlePaint.js';
 import { cameraImpact, shake } from '../render/effects.js';
+import { keep } from '../render/gradients.js';
 import { glowing, line, oval, shape } from '../render/horses.js';
 import { drawShapes } from '../render/shapes.js';
 import { label } from '../render/war.js';
@@ -128,17 +130,19 @@ function portal(w, t) {
   g.save();
   g.scale(w / 290, w / 290);
   g.translate(0, -64);
-  const light = g.createRadialGradient(0, 0, 1, 0, 0, 94);
-  for (const [i, c] of [
-    [0, '#08040e'],
-    [0.43, '#20112c'],
-    [0.66, '#883b38'],
-    [0.78, '#ec9949'],
-    [0.91, '#482038'],
-    [1, '#181527'],
-  ])
-    light.addColorStop(i, c);
-  g.fillStyle = light;
+  g.fillStyle = keep('maw portal', () => {
+    const deep = g.createRadialGradient(0, 0, 1, 0, 0, 94);
+    for (const [i, c] of [
+      [0, '#08040e'],
+      [0.43, '#20112c'],
+      [0.66, '#883b38'],
+      [0.78, '#ec9949'],
+      [0.91, '#482038'],
+      [1, '#181527'],
+    ])
+      deep.addColorStop(i, c);
+    return deep;
+  });
   g.beginPath();
   g.moveTo(-60, 59);
   g.lineTo(-60, -13);
@@ -245,7 +249,7 @@ function drawPlaza(){
   }
   ctx.restore();
   for (let i = 0; i < 16; i++) {
-    const k = (t * 0.16 * (breath > 0.5 ? 1 : 1) + i / 16) % 1,
+    const k = (t * 0.16 + i / 16) % 1,
       a = i * 2.4;
     ctx.globalAlpha = Math.sin(k * 3.14) * 0.8;
     oval(Math.cos(a) * 200 * (1 - k), -118 + Math.sin(a) * 100 * (1 - k), 3, 3, '#fff3b0');
@@ -258,7 +262,19 @@ function drawPlaza(){
 
 // ---- The inside ---------------------------------------------------------------------------------------------------------------------
 const inView = (x, y, pad = 90) => x + pad >= cam.x && x - pad <= cam.x + W && y + pad >= cam.y && y - pad <= cam.y + H;
-function drawColumn(x, y, whole = true, up = 190) {
+// Standing or broken: two pictures, each painted once.
+function drawColumn(x, y, whole) {
+  if (!inView(x, y - 100, 240)) return;
+  ctx.save();
+  ctx.translate(x, y);
+  if (whole) still('maw-column', 124, 324, 290, () => paintColumn(true));
+  else still('maw-stump', 132, 90, 56, () => paintColumn(false));
+  ctx.restore();
+}
+function paintColumn(whole) {
+  const x = 0,
+    y = 0,
+    up = 190;
   oval(x + 8, y + 8, 50, 24, '#4a382066');
   oval(x, y + 2, 46, 26, '#b9a67e');
   oval(x, y - 6, 46, 26, '#f6edd4');
@@ -325,10 +341,13 @@ export function drawMawScene() {
     ctx.fillStyle = `rgba(255,252,236,${0.5 * (1 - maw.swallow / Math.max(0.1, maw.breath))})`;
     ctx.fillRect(0, 0, W, H);
   }
-  const edge = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
-  edge.addColorStop(0, '#fff0');
-  edge.addColorStop(1, maw.phase >= 3 ? '#8c1c2066' : '#8a5a2055');
-  ctx.fillStyle = edge;
+  const edge = maw.phase >= 3 ? '#8c1c2066' : '#8a5a2055';
+  ctx.fillStyle = keep('maw edge ' + W + ' ' + H + edge, () => {
+    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
+    g.addColorStop(0, '#fff0');
+    g.addColorStop(1, edge);
+    return g;
+  });
   ctx.fillRect(0, 0, W, H);
 }
 function drawArenaFloor(t) {
@@ -351,11 +370,14 @@ function drawArenaFloor(t) {
     ctx.stroke();
   }
   if (!mawDoor.open || (maw.mode === 'fight' && maw.boss)) {
-    for (let i = -3; i < 4; i++) {
-      const px = x + i * 44,
-        py = y + r - 8;
-      glowing('#ffd76a', 18, () => line('#fff6d0', 9, [px, py], [px, py - 120]));
-    }
+    ctx.save();
+    ctx.translate(x, y + r - 8);
+    still('maw-bars', 330, 190, 156, () =>
+      glowing('#ffd76a', 27, () => {
+        for (let i = -3; i < 4; i++) line('#fff6d0', 9, [i * 44, 0], [i * 44, -120]);
+      }),
+    );
+    ctx.restore();
   }
 }
 function drawBrand() {

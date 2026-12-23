@@ -8,6 +8,7 @@ import { openTo, activated, rooms, wings, passages } from '../world/annexes.js';
 import { depthsBeyond } from './underhall.js';
 import { turnstones } from './turnstones.js';
 import { depths, inView, monument } from './deepHalls.js';
+import { keep } from './gradients.js';
 const tau = Math.PI * 2,
   ink = '#151526',
   gold = '#ffce71',
@@ -462,6 +463,26 @@ function emblem(key, h, run) {
   g.restore();
   plaque(done ? '✓ ' + h.name : 'E · ' + h.name, h.x, h.y - 131, c);
 }
+// The posts round the rim of a room, as [number, angle, x, y]: none where a passage leads out.
+const posts = new WeakMap();
+function postsOf(key, h) {
+  let list = posts.get(h);
+  if (list) return list;
+  posts.set(h, (list = []));
+  for (let n = 0; n < 22; n++) {
+    const a = (tau * n) / 22,
+      dx = Math.cos(a),
+      dy = Math.sin(a);
+    if (Math.abs(dy) < 0.25) continue;
+    if (
+      !passages[key].some(
+        (link) => link.a === h && link.b.use && Math.abs(Math.atan2(Math.sin(a - link.angle), Math.cos(a - link.angle))) < 0.49,
+      )
+    )
+      list.push([n, a, dx * (h.r - 32), dy * (h.r - 32)]);
+  }
+  return list;
+}
 // Room-specific dressing is painted below all hostile warning decals.
 function borderDetail(key, h) {
   const { x, y, r, i } = h;
@@ -469,19 +490,7 @@ function borderDetail(key, h) {
   const t = state.time;
   g.save();
   g.translate(x, y);
-  for (let n = 0; n < 22; n++) {
-    const a = (tau * n) / 22,
-      dx = Math.cos(a),
-      dy = Math.sin(a);
-    if (Math.abs(dy) < 0.25) continue;
-    if (
-      passages[key].some(
-        (link) => link.a === h && link.b.use && Math.abs(Math.atan2(Math.sin(a - link.angle), Math.cos(a - link.angle))) < 0.49,
-      )
-    )
-      continue;
-    const u = dx * (r - 32),
-      v = dy * (r - 32);
+  for (const [n, a, u, v] of postsOf(key, h)) {
     if (!inView(x + u, y + v, 180)) continue;
     g.save();
     g.translate(u, v);
@@ -543,17 +552,19 @@ function borderDetail(key, h) {
   }
   if (key === 'belfry') {
     // Sun shafts refract through the rose windows and break into suspended silt.
+    const beam = keep('belfry beam ' + r, () => {
+      const f = g.createLinearGradient(120, -r, -160, r * 0.64);
+      f.addColorStop(0, '#88fde716');
+      f.addColorStop(0.68, '#95d8ff08');
+      f.addColorStop(1, '#66aaef00');
+      return f;
+    });
     for (let j = -1; j <= 1; j++) {
-      const u = 251 * j + Math.sin(t * 0.62 + i) * 22;
-      const beam = g.createLinearGradient(u + 120, -r, u - 160, r * 0.64);
-      beam.addColorStop(0, '#88fde716');
-      beam.addColorStop(0.68, '#95d8ff08');
-      beam.addColorStop(1, '#66aaef00');
-      for (let k = 0; k < 3; k++) {
-        const b = u + 51 * k;
-        p(beam, [b + 81, -r + 71], [b + 105, -r + 71], [b - 109, 346], [b - 177, 336]);
-      }
-      glow(u - 51, 171, 109, '#53b7c3', 0.1);
+      g.save();
+      g.translate(251 * j + Math.sin(t * 0.62 + i) * 22, 0);
+      for (let b = 0; b <= 102; b += 51) p(beam, [b + 81, -r + 71], [b + 105, -r + 71], [b - 109, 346], [b - 177, 336]);
+      glow(-51, 171, 109, '#53b7c3', 0.1);
+      g.restore();
     }
   }
   for (let j = 0; j < 49; j++) {
@@ -561,6 +572,7 @@ function borderDetail(key, h) {
       dist = 160 + (r - 186) * rand(j + 22, i * 3);
     const u = Math.cos(a) * dist + Math.sin(t + j) * 7,
       v = Math.sin(a) * dist + Math.cos(t * 2 + j) * 13;
+    if (!inView(x + u, y + v, 14)) continue;
     const s = 0.5 + 0.5 * Math.sin(t * 1.91 + j * 2);
     if (key === 'mine') {
       l('#ffb45b9c', 1.6, [u, v], [u - 2, v + s * 7]);

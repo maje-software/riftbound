@@ -213,25 +213,33 @@ function visible(a, b, locked) {
   }
   return true;
 }
-const graphs = [];
-let last;
+const inside = ({ x, y }) => {
+  const a = (x - basin.x) / rx,
+    b = (y - basin.y) / ry;
+  return Math.hypot(a, b) < border(Math.atan2(b, a));
+};
+const graphs = [[], []]; // how far each station is from the others in sight, found when a search reaches it
+const SERVES = 700; // how far a found route is followed before the whole range is searched again
+let last; // the route in use: its goal, where it was found (start) and where it was last looked at (at)
 export function spineRoute(from, goal, locked) {
-  if (last && last.locked === locked && last.end.x === goal.x && last.end.y === goal.y && distance(last.start, from) < 70)
-    return last.path;
+  const home = inside(from);
+  if (last && last.locked === locked && last.home === home && last.end.x === goal.x && last.end.y === goal.y) {
+    const { path } = last;
+    if (distance(last.at, from) < 70) return path;
+    if (path.length && distance(last.start, from) < SERVES && visible(from, path[0], locked)) {
+      // Leave out a bend as soon as what follows it is in sight.
+      while (path.length > 1 && visible(from, path[1], locked)) path.shift();
+      last.at = { ...from };
+      return path;
+    }
+  }
   let to = goal;
   // A sealed Nightgate is the useful destination if the objective is still locked behind it.
-  const inside = ({ x, y }) => {
-    const a = (x - basin.x) / rx,
-      b = (y - basin.y) / ry;
-    return Math.hypot(a, b) < border(Math.atan2(b, a));
-  };
-  if (locked && inside(to) !== inside(from)) to = { x: 28800, y: inside(from) ? 23460 : 22760 };
+  if (locked && inside(to) !== home) to = { x: 28800, y: home ? 23460 : 22760 };
   const path = [to];
-  last = { locked, start: { ...from }, end: { ...goal }, path };
+  last = { locked, home, start: { ...from }, at: { ...from }, end: { ...goal }, path };
   if (visible(from, to, locked)) return path;
-  const graph = (graphs[Number(locked)] ??= stations.map((a) =>
-    stations.map((b) => (visible(a, b, locked) ? distance(a, b) : Infinity)),
-  ));
+  const graph = graphs[Number(locked)];
   const scores = stations.map((p) => (visible(from, p, locked) ? distance(from, p) : Infinity));
   const prev = new Int16Array(stations.length).fill(-1),
     done = new Set();
@@ -253,9 +261,10 @@ export function spineRoute(from, goal, locked) {
       best = cost + d;
       end = i;
     }
+    const reach = (graph[i] ??= stations.map((b) => (visible(p, b, locked) ? distance(p, b) : Infinity)));
     for (let j = 0; j < stations.length; j++)
-      if (cost + graph[i][j] < scores[j]) {
-        scores[j] = cost + graph[i][j];
+      if (cost + reach[j] < scores[j]) {
+        scores[j] = cost + reach[j];
         prev[j] = i;
       }
   }

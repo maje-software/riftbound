@@ -2,6 +2,7 @@
 import { ctx as g } from './canvas.js';
 import { state } from '../core/state.js';
 import { art, circle, line, shine } from './battlePaint.js';
+import { keep } from './gradients.js';
 const { sin, cos, PI, abs, min, max, sqrt } = Math;
 function clinker(x, y, scale, roll) {
   g.save();
@@ -57,10 +58,13 @@ export function meteor(h, edge) {
   const live = age >= 0,
     k = max(0, min(1, age / h.life));
   if (!edge) {
-    const field = g.createRadialGradient(0, 0, 0, 0, 0, r);
-    field.addColorStop(0, live ? '#fffca6' : '#38081933');
-    field.addColorStop(0.63, live ? '#ff952f' : '#d1291530');
-    field.addColorStop(1, live ? '#ca2011' : '#fc381870');
+    const field = keep('meteor ' + r + live, () => {
+      const c = g.createRadialGradient(0, 0, 0, 0, 0, r);
+      c.addColorStop(0, live ? '#fffca6' : '#38081933');
+      c.addColorStop(0.63, live ? '#ff952f' : '#d1291530');
+      c.addColorStop(1, live ? '#ca2011' : '#fc381870');
+      return c;
+    });
     circle(0, 0, r, r, field);
     if (!live) {
       const under = r * (1 - f);

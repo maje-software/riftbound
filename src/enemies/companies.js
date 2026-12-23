@@ -152,6 +152,15 @@ function attack(e, m) {
   burst(foe.x, foe.y - 6, '#ffe3a8', foe.hp ? 2 : 8);
 }
 
+// Everybody's place in their own line: shields first, then bows, so that the next one fills a fallen shield's place.
+// Worked out once per tick, when the first of them asks.
+function lineUp(front) {
+  if (front.linedUp === state.time) return;
+  front.linedUp = state.time;
+  const next = { sun: 0, moon: 0 };
+  for (const bows of [false, true])
+    for (const o of front.troops) if (o.hp > 0 && (o.role === 'archer') === bows) minds.get(o).place = next[o.side]++;
+}
 function march(e, m) {
   const field = disputes[m.front.id];
   const dx = e.x - field.x,
@@ -169,11 +178,9 @@ function march(e, m) {
       return { x: field.x + Math.sign(dx) * 420, y: e.y };
     return { x: e.x, y: field.y };
   }
-  // File into ranks facing the enemy bank. Fill a fallen shield's place first.
-  const line = m.front.troops
-    .filter((o) => o.hp > 0 && o.side === e.side)
-    .sort((a, b) => Number(a.role === 'archer') - Number(b.role === 'archer'));
-  const slot = Math.max(0, line.indexOf(e)),
+  // File into ranks facing the enemy bank.
+  lineUp(m.front);
+  const slot = m.place ?? 0,
     row = Math.floor(slot / 3);
   return { x: field.x + sign(e.side) * (47 - row * 74), y: field.y + [0, -72, 72][slot % 3] };
 }

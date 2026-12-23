@@ -10,6 +10,8 @@ import { hash2 } from '../core/math.js';
 import { SANCTUM, sailCourse, launchPad } from '../world/sky.js';
 import { picked } from '../world/resonance.js';
 import { glow, plaque } from './landscape.js';
+import { still } from './battlePaint.js';
+import { keep } from './gradients.js';
 import { line as l, shape as p, oval as o } from './horses.js';
 
 const tau = Math.PI * 2,
@@ -24,29 +26,51 @@ function ring(x, y, w, h, col, thick = 2, tilt = 0) {
   g.lineWidth = thick;
   g.stroke();
 }
+function starPath(x, y, s) {
+  g.moveTo(x, y - s);
+  g.lineTo(x + s * 0.22, y - s * 0.2);
+  g.lineTo(x + s * 0.75, y);
+  g.lineTo(x + s * 0.22, y + s * 0.2);
+  g.lineTo(x, y + s);
+  g.lineTo(x - s * 0.22, y + s * 0.2);
+  g.lineTo(x - s * 0.75, y);
+  g.lineTo(x - s * 0.22, y - s * 0.2);
+  g.closePath();
+}
 function star(x, y, s, col = cream) {
-  p(
-    col,
-    [x, y - s],
-    [x + s * 0.22, y - s * 0.2],
-    [x + s * 0.75, y],
-    [x + s * 0.22, y + s * 0.2],
-    [x, y + s],
-    [x - s * 0.22, y + s * 0.2],
-    [x - s * 0.75, y],
-    [x - s * 0.22, y - s * 0.2],
-  );
+  g.beginPath();
+  starPath(x, y, s);
+  g.fillStyle = col;
+  g.fill();
+}
+// The stars of the sky, [x, y, size], and the far islands, [x, y], each in the period of its field.
+const STARS = Array.from({ length: 95 }, (_, i) => [hash2(i, 30) * 1580, hash2(i, 29) * 910, 2 + 5 * (i % 11 === 0)]),
+  ISLES = Array.from({ length: 11 }, (_, i) => [hash2(i, 50) * 2120, hash2(i, 51) * 1400]);
+let twinkle = 1;
+const addStar = (x, y) => starPath(x, y, twinkle);
+function isle() {
+  g.lineJoin = 'miter';
+  g.lineCap = 'butt';
+  p('#20215f5e', [-146, -5], [108, -8], [40, 152], [2, 127], [-39, 196]);
+  o(-13, -9, 137, 42, '#8ac2ec55');
+  for (const m of [-1, 0, 1]) {
+    const dy = m ? -68 : -136;
+    p('#3546798a', [m * 61 - 22, 0], [m * 61 - 16, dy], [m * 61, dy - 60], [m * 61 + 26, dy + 6], [m * 61 + 26, 0]);
+    l('#edc4fc66', 6, [m * 61 - 17, -20], [m * 61 - 17, dy], [m * 61, dy - 60]);
+  }
 }
 export function firmament() {
   const t = state.time;
   g.save();
   g.translate(cam.x, cam.y);
-  const v = g.createLinearGradient(0, 0, W * 0.26, H);
-  v.addColorStop(0, '#252458');
-  v.addColorStop(0.44, '#345490');
-  v.addColorStop(0.84, '#4a9bac');
-  v.addColorStop(1, '#ebb59d');
-  g.fillStyle = v;
+  g.fillStyle = keep('firmament ' + W + ' ' + H, () => {
+    const v = g.createLinearGradient(0, 0, W * 0.26, H);
+    v.addColorStop(0, '#252458');
+    v.addColorStop(0.44, '#345490');
+    v.addColorStop(0.84, '#4a9bac');
+    v.addColorStop(1, '#ebb59d');
+    return v;
+  });
   g.fillRect(-60, -60, W + 120, H + 120);
   const night = 1 - sunlight(),
     h = hour(),
@@ -58,11 +82,13 @@ export function firmament() {
   g.fillStyle = '#100e37';
   g.fillRect(-60, -60, W + 120, H + 120);
   g.globalAlpha = 0.18 + 0.82 * night;
-  for (let i = 0; i < 95; i++) {
-    field(hash2(i, 30) * 1580, hash2(i, 29) * 910, 0.095, 1580, 910, 9, 9, (x, y) => {
-      star(x, y, (2 + 5 * (i % 11 === 0)) * (0.9 + Math.sin(i + t * 2) * 0.22), '#fffbcab3');
-    });
-  }
+  g.beginPath();
+  STARS.forEach(([x, y, size], i) => {
+    twinkle = size * (0.9 + Math.sin(i + t * 2) * 0.22);
+    field(x, y, 0.095, 1580, 910, 9, 9, addStar);
+  });
+  g.fillStyle = '#fffbcab3';
+  g.fill();
   g.globalAlpha = 1;
   const x = W * (0.32 + 0.14 * Math.sin(((h - 6) * Math.PI) / 12)) - cam.x * 0.0011 + 60,
     y = H * (0.23 + 0.08 * twilight) - (cam.y - SKY) * 0.0017,
@@ -90,22 +116,16 @@ export function firmament() {
     g.lineWidth = i * 2 + 12;
     g.stroke();
   }
-  for (let i = 0; i < 11; i++) {
+  ISLES.forEach(([u, w], i) => {
     const k = 0.26 + i / 26;
-    field(hash2(i, 50) * 2120, hash2(i, 51) * 1400, k, 2120, 1400, 171, 216, (a, b) => {
+    field(u, w, k, 2120, 1400, 171, 216, (a, b) => {
       g.save();
       g.translate(a, b + Math.sin(t * 0.56 + i) * 7);
       g.scale(k, k);
-      p('#20215f5e', [-146, -5], [108, -8], [40, 152], [2, 127], [-39, 196]);
-      o(-13, -9, 137, 42, '#8ac2ec55');
-      for (const m of [-1, 0, 1]) {
-        const dy = m ? -68 : -136;
-        p('#3546798a', [m * 61 - 22, 0], [m * 61 - 16, dy], [m * 61, dy - 60], [m * 61 + 26, dy + 6], [m * 61 + 26, 0]);
-        l('#edc4fc66', 6, [m * 61 - 17, -20], [m * 61 - 17, dy], [m * 61, dy - 60]);
-      }
+      still('sky isle', 310, 410, 205, isle);
       g.restore();
     });
-  }
+  });
   g.restore();
 }
 export function airship() {
@@ -280,7 +300,7 @@ export function navigation() {
     plaque('GATE ' + (player.sailLeg + 1), 0, -162);
     g.restore();
     plaque(
-      'SKY RELAY   ' + player.sailLeg + ' / 8     ' + (player.sailUntil - t).toFixed(1) + 's',
+      'SKY RELAY   ' + player.sailLeg + ' / ' + sailCourse.length + '     ' + (player.sailUntil - t).toFixed(1) + 's',
       cam.x + W / 2,
       cam.y + H * 0.18,
     );

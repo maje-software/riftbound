@@ -7,37 +7,26 @@ import { halls } from '../world/caves.js';
 import { denAt } from '../world/aerie.js';
 import { drawProvinceMarks, provincialBorders, provinceMarks } from './provinceChart.js';
 import { tint, drawStatePlan, statePlan } from './stateCharts.js';
-import { inkRanges, printRanges } from './reliefInk.js';
-import { surfaceKey, westernLand } from './worldChart.js';
+import { inkRanges, printCliffs, printRanges } from './reliefInk.js';
+import { arrow, campSign, diamond, dot, sign } from './mapSigns.js';
+import { drawPocketPlan } from './pocketPlans.js';
+import { surfaceKey } from './worldChart.js';
+import { west } from '../world/tide.js';
 import { NET } from '../core/session.js';
 import { prettyKey } from '../ui/bindings.js';
 import { chartChasms } from './chasms.js';
 import { landZ as bed } from '../world/landforms.js';
-import { scarps, lip, shelfZ } from '../world/scarps.js';
+import { shelfZ } from '../world/scarps.js';
 import { provinces } from '../world/provinces.js';
 import { atlasRelief, atlasHamlet, atlasTown, atlasRiver, atlasCrossings, atlasVoyages } from './cartography.js';
 import { skybreakChart, foxholtTrail, landingTrail } from './skybreakChart.js';
 import { chartHarbours } from './harbours.js';
-import { chartWreck } from './vesperra.js';
 import { realmChart } from './realmChart.js';
 import { fog } from './survey.js';
 import { chartAt, chartKey, survey } from '../core/scout.js';
-import {
-  west,
-  land as islesWest,
-  gate as vault,
-  dock,
-  rooms as seaRooms,
-  sea,
-  gyreGates,
-  gyrePair,
-  vaults,
-} from '../world/tide.js';
-
 import { watch } from '../world/umbrage.js';
 import { passes, spineRoute } from '../world/gloam.js';
 import { passIcon } from './gloam.js';
-import { drawAnnexChart } from './annexChart.js';
 import { outlines } from '../world/wards.js';
 import { reliefAtlas } from './wilds.js';
 import { records, chartTarget } from '../ui/tracker.js';
@@ -53,15 +42,12 @@ import { CITY, buildings, cityWalls, roads, gates, gateTowers } from '../world/c
 import { groundY, layerOf, layerTop } from '../world/layers.js';
 import { enemies, traders } from '../world/map.js';
 import { rivers } from '../world/rivers.js';
-import { MAW_START, MAW_ARENA, MAW_CHOIR, MAW_HALLS, MAW_CHAPELS } from '../world/sanctuary.js';
 import { strongholds } from '../world/strongholds.js';
 import { waypoints } from '../world/waypoints.js';
 import { H, W, cam, ctx, zoom } from './canvas.js';
 import { groundTextures, terrainCanvas, terrainStep } from './ground.js';
 import { weather } from './weather.js';
-import { outposts, lineHouse } from '../world/pilots.js';
 import { outposts as camps } from '../world/outposts.js';
-import { dungeonShrines, dungeonRooms, dungeonTrails, dungeonStart, dungeon } from '../encounters/dungeon.js';
 
 // ---- The sheet: terrain, rivers, roads and walls, painted once -------------------------------------------------------------
 let sheet = null;
@@ -118,30 +104,6 @@ function sheetLand(g) {
   g.drawImage((hillshade ??= printRelief()), 0, 0, g.canvas.width, g.canvas.height);
   g.restore();
 }
-// Broken ink lines show the steep sides, leaving the actual openings blank.
-function printCliffs(g, coastal) {
-  g.save();
-  g.lineJoin = 'round';
-  for (const s of scarps) {
-    if (s.coastal !== coastal) continue;
-    for (const side of [-1, 1]) {
-      for (const [offset, col, w] of [
-        [12, '#16162caa', 53],
-        [-13, '#ffebb696', 23],
-      ]) {
-        g.beginPath();
-        g.strokeStyle = col;
-        g.lineWidth = w;
-        for (let u = s.pass + 44; u < s.span - 30; u += 32) {
-          const x = s.x + side * u;
-          g.lineTo(x, lip(s, x) + offset);
-        }
-        g.stroke();
-      }
-    }
-  }
-  g.restore();
-}
 function makeSheet() {
   const c = terrainCanvas(SHEET, Math.round((SHEET * world.h) / OVERWORLD_WIDTH)),
     g = c.getContext('2d'),
@@ -179,9 +141,9 @@ function makeSheet() {
 }
 
 // Redraw the same plan in vector detail when a traveller zooms into a city.
-function cities() {
-  return [...strongholds, { ...CITY, buildings, walls: cityWalls, gates, towers: gateTowers, side: 'home' }];
-}
+let towns;
+const cities = () =>
+  (towns ??= [...strongholds, { ...CITY, buildings, walls: cityWalls, gates, towers: gateTowers, side: 'home' }]);
 function paintCities(g, X, Y, k, seen) {
   for (const p of provinces) {
     if (!seen(X(p.x), Y(p.y), p.r * k)) continue;
@@ -203,100 +165,6 @@ function paintCities(g, X, Y, k, seen) {
   }
 }
 
-// ---- Signs -------------------------------------------------------------------------------------------------------------------
-const dot = (g, x, y, r, color) => {
-  g.fillStyle = color;
-  g.strokeStyle = '#0a0c12';
-  g.lineWidth = 1.2;
-  g.beginPath();
-  g.arc(x, y, r, 0, 6.283);
-  g.fill();
-  g.stroke();
-};
-function sign(g, x, y, text, color, size = 15) {
-  g.font = `900 ${size}px Georgia`;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.lineJoin = 'round';
-  g.lineWidth = text.length > 1 ? 3 : 4;
-  g.strokeStyle = '#15111cf5';
-  g.strokeText(text, x, y);
-  g.fillStyle = color;
-  g.fillText(text, x, y);
-}
-function diamond(g, x, y, r, color) {
-  g.fillStyle = color;
-  g.strokeStyle = '#0a0c12';
-  g.lineWidth = 1.2;
-  g.beginPath();
-  g.moveTo(x, y - r);
-  g.lineTo(x + r, y);
-  g.lineTo(x, y + r);
-  g.lineTo(x - r, y);
-  g.closePath();
-  g.fill();
-  g.stroke();
-}
-// A tent or a crenellated keep above the defenders. No loot information.
-function campSign(g, x, y, fort, small) {
-  g.save();
-  g.translate(x, y);
-  if (small) g.scale(0.76, 0.76);
-  g.lineJoin = 'round';
-  g.lineWidth = 2;
-  g.strokeStyle = '#23121b';
-  g.fillStyle = fort ? '#ff9775' : '#f3bc73';
-  g.beginPath();
-  const shape = fort
-    ? [
-        [-7, -6],
-        [-4, -6],
-        [-4, -3],
-        [-1.5, -3],
-        [-1.5, -6],
-        [1.5, -6],
-        [1.5, -3],
-        [4, -3],
-        [4, -6],
-        [7, -6],
-        [6, 6],
-        [-6, 6],
-      ]
-    : [
-        [0, -6],
-        [8, 5],
-        [-8, 5],
-      ];
-  for (const [u, v] of shape) g.lineTo(u, v);
-  g.closePath();
-  g.fill();
-  g.stroke();
-  g.fillStyle = g.strokeStyle;
-  g.beginPath();
-  g.moveTo(-2.5, 6);
-  if (fort) g.arc(0, 2, 2.5, Math.PI, 2 * Math.PI);
-  else g.lineTo(0, -1);
-  g.lineTo(2.5, 6);
-  g.fill();
-  g.restore();
-}
-function arrow(g, x, y, a, color, r = 7) {
-  g.save();
-  g.translate(x, y);
-  g.rotate(a);
-  g.fillStyle = color;
-  g.strokeStyle = '#0a0c12';
-  g.lineWidth = 1.5;
-  g.beginPath();
-  g.moveTo(r * 1.35, 0);
-  g.lineTo(-r, r * 0.85);
-  g.lineTo(-r * 0.45, 0);
-  g.lineTo(-r, -r * 0.85);
-  g.closePath();
-  g.fill();
-  g.stroke();
-  g.restore();
-}
 // Each bell cave shares a pocket key but has its own chart. The two surface
 // continents share the large atlas only, never the local minimap.
 function onSheet(x, y, chart) {
@@ -389,158 +257,8 @@ export function paintMap(g, w, h, view, { names = false, small = false, surface 
   const realmNames = !pocket && layer !== 'ground' ? realmChart(g, w, h, X, Y, view.scale, layer, names) : null;
   let planSigns;
   if (pocket) {
-    const markSite = (site, c, labelled = true) => {
-      const x = X(site.x),
-        y = Y(site.y);
-      diamond(g, x, y, small ? 3 : 5, c);
-      if (names && labelled && !small) {
-        g.save();
-        g.font = 'bold 12px Georgia';
-        g.textAlign = 'center';
-        g.strokeStyle = '#121021';
-        g.lineWidth = 3;
-        g.strokeText(site.name, x, y + 19);
-        g.fillStyle = '#ffecb5';
-        g.fillText(site.name, x, y + 19);
-        g.restore();
-      }
-    };
-    // A simple plan of the halls inside.
-    g.fillStyle = pocket === 'maw' ? '#d9c79a' : '#2f5b41';
     if (plan) planSigns = drawStatePlan(g, plan, X, Y, view.scale, put, names, small, sign);
-    else if (pocket === 'tide') {
-      westernLand(g, X, Y, view.scale, printCliffs);
-      if (view.scale > 0.024) chartWreck(g, X, Y, view.scale, names);
-      for (const station of [lineHouse, ...outposts]) if (view.scale > 0.032) markSite(station, '#fca34e', view.scale > 0.15);
-      for (const h of [dock, ...islesWest, vault]) {
-        if (h === dock && surface) continue;
-        const label = h.name || (h === dock ? 'Ferry' : 'Pearl Vault');
-        put(h.x, h.y, label, (x, y) => {
-          diamond(g, x, y, view.scale < 0.02 ? 3 : 5, '#ffe594');
-          if (names && (view.scale > 0.027 || h === islesWest[0] || h === vault))
-            sign(g, x, y + (h === islesWest[5] ? 16 : -15), label, '#fff6ce', view.scale < 0.02 ? 11 : 13);
-        });
-      }
-    } else if (pocket === 'aerie') {
-      const den = denAt(player.x, player.y);
-      if (den) {
-        const k = view.scale;
-        g.save();
-        g.translate(X(den.x), Y(den.y));
-        g.scale(k, k);
-        g.strokeStyle = den.colour;
-        g.lineWidth = 6;
-        const glow = g.createRadialGradient(0, 0, 0, 0, 0, den.r);
-        glow.addColorStop(0, den.colour + '40');
-        glow.addColorStop(0.82, '#1c1b2e');
-        glow.addColorStop(1, den.colour + '86');
-        g.fillStyle = glow;
-        g.beginPath();
-        g.arc(0, 0, den.r, 0, Math.PI * 2);
-        g.fill();
-        g.stroke();
-        g.fillStyle = '#403344';
-        g.fillRect(-75, den.r - 50, 150, 172);
-        g.beginPath();
-        g.arc(0, den.r + 120, 90, 0, Math.PI * 2);
-        g.fill();
-        g.stroke();
-        g.strokeStyle = den.colour + '61';
-        g.lineWidth = 2;
-        for (const r of [0.43, 0.86]) {
-          g.beginPath();
-          g.arc(0, 0, den.r * r, 0, Math.PI * 2);
-          g.stroke();
-        }
-        g.restore();
-        markSite({ ...den.start, name: 'Exit' }, '#8effd5');
-        if (names) sign(g, X(den.x), Y(den.y - den.r * 0.72), den.name, den.colour, 14);
-      }
-    } else if (pocket === 'rift') {
-      // Only cleared spans are walkable. Paint them behind the hall circles as in the world.
-      g.fillStyle = '#bc925e';
-      for (let i = 1; i < seaRooms.length && i <= sea.stage; i++) {
-        const a = seaRooms[i - 1],
-          b = seaRooms[i];
-        g.fillRect(X(a.x), Y(a.y - 116), X(b.x) - X(a.x), 232 * view.scale);
-      }
-      for (const v of vaults) {
-        const a = seaRooms[v.stage];
-        g.fillStyle = v.stage <= sea.stage ? '#865878' : '#242136';
-        g.fillRect(X(v.x - 95), Y(Math.min(v.y, a.y)), 190 * view.scale, Math.abs(v.y - a.y) * view.scale);
-        g.beginPath();
-        g.arc(X(v.x), Y(v.y), v.r * view.scale, 0, Math.PI * 2);
-        g.fill();
-        markSite(v, progress().bosses.includes('votive' + v.stage) ? '#79e2ce' : '#ffbd60');
-      }
-      for (let i = 0; i < seaRooms.length; i++) {
-        const a = seaRooms[i];
-        g.fillStyle = i <= sea.stage ? '#815571' : '#292235';
-        g.beginPath();
-        g.arc(X(a.x), Y(a.y), a.r * view.scale, 0, 6.29);
-        g.fill();
-      }
-      if (sea.stage === 1 && sea.mode === 'battle') {
-        const active = sea.oath ? 0 : gyrePair() & ~sea.gyreMask;
-        g.save();
-        for (const gate of gyreGates) {
-          const waking = active & (1 << gate.i);
-          g.strokeStyle = waking ? '#ffc4fb' : '#78ece8';
-          g.lineWidth = waking ? 1.8 : 1;
-          g.beginPath();
-          g.arc(X(gate.x), Y(gate.y), waking ? 2.8 : 1.65, 0, 2 * Math.PI);
-          g.stroke();
-        }
-        g.restore();
-      }
-    } else if (['mine', 'belfry', 'warren'].includes(pocket)) {
-      drawAnnexChart(g, pocket, X, Y, view.scale, names);
-    } else if (pocket === 'maw') {
-      for (const [l, t, r, b] of MAW_HALLS) g.fillRect(X(MAW_ARENA.x + l), Y(t), (r - l) * view.scale, (b - t) * view.scale);
-      for (const room of [MAW_CHOIR, MAW_ARENA, ...MAW_CHAPELS]) {
-        g.fillStyle = room.color ? room.color + 'ac' : '#d9c79a';
-        g.beginPath();
-        g.arc(X(room.x), Y(room.y), room.r * view.scale, 0, Math.PI * 2);
-        g.fill();
-        g.strokeStyle = room.color || '#ffefc0';
-        g.lineWidth = 1.2;
-        g.stroke();
-      }
-      for (const site of MAW_CHAPELS) markSite(site, site.color);
-      markSite({ ...MAW_START, name: 'Return' }, '#93f9e5');
-      markSite({ ...MAW_CHOIR, name: 'Choir' }, '#e76988');
-      markSite({ ...MAW_ARENA, name: 'Seraphel' }, '#e76988');
-    } else if (pocket === 'verdant') {
-      const bounds = DUNGEON_BOUNDS;
-      g.fillRect(
-        X(bounds.left),
-        Y(bounds.top),
-        (bounds.right - bounds.left) * view.scale,
-        (bounds.bottom - bounds.top) * view.scale,
-      );
-      g.save();
-      g.lineJoin = g.lineCap = 'round';
-      for (const [i, trail] of dungeonTrails.entries()) {
-        g.beginPath();
-        for (const [x, y] of trail.pts) g.lineTo(X(x), Y(y));
-        g.lineWidth = Math.max(1.5, view.scale * (trail.detour ? 49 : 108));
-        g.strokeStyle = trail.detour ? '#7fb993' : i === dungeon.stage * 2 ? '#ffda87' : '#aa966b';
-        g.stroke();
-      }
-      for (const room of dungeonRooms) {
-        g.fillStyle = '#182436';
-        g.strokeStyle = room.color;
-        g.lineWidth = 1.5;
-        g.beginPath();
-        g.arc(X(room.x), Y(room.y), 457 * view.scale, 0, Math.PI * 2);
-        g.fill();
-        g.stroke();
-      }
-      g.restore();
-      markSite({ ...dungeonStart, name: 'Return' }, '#93f9e5');
-      for (const [i, site] of dungeonShrines.entries()) markSite(site, dungeon.seeds & (1 << i) ? '#9eaea9' : site.color);
-      for (const [i, room] of dungeonRooms.entries()) markSite(room, i < dungeon.stage ? '#93f9e5' : '#ffbe60');
-    }
+    else drawPocketPlan(g, pocket, { X, Y, scale: view.scale, put, names, small, surface });
   }
   if (chart === 'ground' && view.scale > 0.045) paintCities(g, X, Y, view.scale, seen);
   if (!pocket)
@@ -726,79 +444,93 @@ const regionNames = () => [
 // in the world and never from the part in view, so a dragged map carries them along; only zooming can make one step up or
 // down out of another's way (y is null where none has room). Names near the edge of the world are kept inside it (and so,
 // zoomed out, on the screen).
+let laid = { key: '', charters: null, captions: [] }; // the last layout, measured from the world's upper left corner
 function layCaptions(g, X, Y, scale, charters) {
-  const list = [
-      ...charters
-        .filter((m) => m.caption)
-        .map(({ at, caption, size, shift }) => [
-          'charter',
-          at.x,
-          at.y,
-          caption,
-          tint[at.side],
-          size > 10 ? 13 : 12,
-          shift,
-          at.zone ? (at.side === 'sun' ? -1 : 1) : 0,
-        ]),
-      ...(scale < 0.021
-        ? [
-            ['zone', 13800, 17600, 'VALEDORN', tint.sun, 15, 0],
-            ['zone', 52600, 12000, 'CAELUNE', tint.moon, 15, 0],
-          ]
-        : []),
-      ...regionNames()
-        .filter(([x, y]) => scale > 0.014 || x > 21000 || y > 24000 || y < 5300)
-        .map(([x, y, text, color]) => ['zone', x, y, text, color, clamp(scale * 470, 11, 19), 0]),
-      ['zone', 68020, 39025, 'SKYBREAK ISLE', '#fff1af', clamp(scale * 435, 11, 18), scale > 0.065 ? -12 : -23],
-      ...(scale > 0.09
-        ? [
-            ['place', 66355, 39400, 'CAUSEWAY', '#ffe4a9', 11, -24],
-            ['place', 68060, 39400, 'HIGH BRIDGE', '#ffdda4', 11, -24],
-            ['place', 68060, 39920, 'UNDERPASS', '#abffe7', 11, 1],
-            ['place', 67570, 40600, 'GENTLE HILL', '#dbffc3', 11, 16],
-            ['place', 68545, 40030, 'STAIRS', '#fff3ca', 11, 16],
-            ['place', 68915, 39635, 'SCREE · BLOCKED', '#ffc6a5', 11, 27],
-          ]
-        : []),
-      ...(scale > 0.14
-        ? [
-            ['place', 67160, 39400, 'RAMP', '#fff3ca', 11, -32],
-            ['place', 68920, 39400, 'STEEP SLOPE', '#ffda9c', 11, -32],
-          ]
-        : []),
-      ...expeditions()
-        .filter(({ at }) => chartAt(at.x, at.y) === 'ground')
-        .map(({ at, kind, name }) => [
-          'place',
-          at.x,
-          at.y,
-          name.toUpperCase(),
-          kind === 'Raid' ? '#ffafba' : kind === 'Mythic' ? '#dcc3ff' : kind === 'Trial' ? '#a5faff' : '#ffdc94',
-          12,
-          -23,
-        ]),
-      ...fights()
-        .filter((f) => f.id !== 'war')
-        .flatMap((f) =>
-          (f.names?.() || [])
-            .filter(([x, y]) => chartAt(x, y) === 'ground' && !entranceAt(x, y))
-            .map(([x, y, text, color]) => ['place', x, y, text, color, 12, -13]),
-        ),
-      ...(scale > 0.05 ? passes.map((q) => ['place', q.x, q.y, q.name.toUpperCase(), '#ffe6a2', 12, -22]) : []),
-      ['city', CITY.x, CITY.y, CITY.name, '#f5d492', 12, -13],
-    ],
-    [left, right, top, bottom] = [X(0), X(OVERWORLD_WIDTH), Y(0), Y(world.h)],
+  const list = captionList(scale, charters),
+    key = scale + ' ' + list.join('|');
+  if (laid.key !== key || laid.charters !== charters) laid = { key, charters, captions: arrange(g, list, scale, charters) };
+  const [left, top] = [X(0), Y(0)];
+  return laid.captions.map((c) => ({ ...c, x: c.x + left, y: c.y === null ? null : c.y + top, ax: c.ax + left, ay: c.ay + top }));
+}
+// What may be written, the most important last: [kind, x, y, text, colour, size, rise, side].
+function captionList(scale, charters) {
+  return [
+    ...charters
+      .filter((m) => m.caption)
+      .map(({ at, caption, size, shift }) => [
+        'charter',
+        at.x,
+        at.y,
+        caption,
+        tint[at.side],
+        size > 10 ? 13 : 12,
+        shift,
+        at.zone ? (at.side === 'sun' ? -1 : 1) : 0,
+      ]),
+    ...(scale < 0.021
+      ? [
+          ['zone', 13800, 17600, 'VALEDORN', tint.sun, 15, 0],
+          ['zone', 52600, 12000, 'CAELUNE', tint.moon, 15, 0],
+        ]
+      : []),
+    ...regionNames()
+      .filter(([x, y]) => scale > 0.014 || x > 21000 || y > 24000 || y < 5300)
+      .map(([x, y, text, color]) => ['zone', x, y, text, color, clamp(scale * 470, 11, 19), 0]),
+    ['zone', 68020, 39025, 'SKYBREAK ISLE', '#fff1af', clamp(scale * 435, 11, 18), scale > 0.065 ? -12 : -23],
+    ...(scale > 0.09
+      ? [
+          ['place', 66355, 39400, 'CAUSEWAY', '#ffe4a9', 11, -24],
+          ['place', 68060, 39400, 'HIGH BRIDGE', '#ffdda4', 11, -24],
+          ['place', 68060, 39920, 'UNDERPASS', '#abffe7', 11, 1],
+          ['place', 67570, 40600, 'GENTLE HILL', '#dbffc3', 11, 16],
+          ['place', 68545, 40030, 'STAIRS', '#fff3ca', 11, 16],
+          ['place', 68915, 39635, 'SCREE · BLOCKED', '#ffc6a5', 11, 27],
+        ]
+      : []),
+    ...(scale > 0.14
+      ? [
+          ['place', 67160, 39400, 'RAMP', '#fff3ca', 11, -32],
+          ['place', 68920, 39400, 'STEEP SLOPE', '#ffda9c', 11, -32],
+        ]
+      : []),
+    ...expeditions()
+      .filter(({ at }) => chartAt(at.x, at.y) === 'ground')
+      .map(({ at, kind, name }) => [
+        'place',
+        at.x,
+        at.y,
+        name.toUpperCase(),
+        kind === 'Raid' ? '#ffafba' : kind === 'Mythic' ? '#dcc3ff' : kind === 'Trial' ? '#a5faff' : '#ffdc94',
+        12,
+        -23,
+      ]),
+    ...fights()
+      .filter((f) => f.id !== 'war')
+      .flatMap((f) =>
+        (f.names?.() || [])
+          .filter(([x, y]) => chartAt(x, y) === 'ground' && !entranceAt(x, y))
+          .map(([x, y, text, color]) => ['place', x, y, text, color, 12, -13]),
+      ),
+    ...(scale > 0.05 ? passes.map((q) => ['place', q.x, q.y, q.name.toUpperCase(), '#ffe6a2', 12, -22]) : []),
+    ['city', CITY.x, CITY.y, CITY.name, '#f5d492', 12, -13],
+  ];
+}
+function arrange(g, list, scale, charters) {
+  const right = OVERWORLD_WIDTH * scale,
+    bottom = world.h * scale,
     out = [];
   for (const [kind, wx, wy, text, color, size, rise, side = 0] of list) {
     g.font = '900 ' + size + 'px Georgia';
     const half = g.measureText(text).width * 0.5 + 5,
-      ax = X(wx),
-      ay = Y(wy),
-      x = clamp(ax + side * (half + 13), left + half + 2, right - half - 2),
+      ax = wx * scale,
+      ay = wy * scale,
+      x = clamp(ax + side * (half + 13), half + 2, right - half - 2),
       free = (y) =>
-        !expeditions().some(({ at }) => Math.abs(X(at.x) - x) < half + 11 && Math.abs(Y(at.y) - y) < size * 0.5 + 11) &&
-        !charters.some((m) => Math.abs(X(m.at.x) - x) < half + m.size && Math.abs(Y(m.at.y) - y) < size * 0.5 + m.size + 1) &&
-        y >= top + size &&
+        !expeditions().some(({ at }) => Math.abs(at.x * scale - x) < half + 11 && Math.abs(at.y * scale - y) < size * 0.5 + 11) &&
+        !charters.some(
+          (m) => Math.abs(m.at.x * scale - x) < half + m.size && Math.abs(m.at.y * scale - y) < size * 0.5 + m.size + 1,
+        ) &&
+        y >= size &&
         y <= bottom - size &&
         !out.some((q) => q.y !== null && Math.abs(y - q.y) < (size + q.size) * 0.5 + 4 && Math.abs(x - q.x) < half + q.half),
       y = [0, -17, 17, -34, 34, -51, 51, -68, 68].map((lift) => ay + rise + lift).find(free) ?? null;
@@ -845,7 +577,7 @@ export function fitView(view, w, h) {
   view.scale = clamp(view.scale, Math.min(w / OVERWORLD_WIDTH, h / world.h) * 0.94, 0.4); // zoomed out: the whole map
   const hw = w / 2 / view.scale,
     hh = h / 2 / view.scale;
-  if (!pocketAt(player.x, player.y)) {
+  if (!area) {
     view.x = hw * 2 > OVERWORLD_WIDTH ? OVERWORLD_WIDTH / 2 : clamp(view.x, hw, OVERWORLD_WIDTH - hw);
     view.y = hh * 2 > world.h ? world.h / 2 : clamp(view.y, hh, world.h - hh);
   }

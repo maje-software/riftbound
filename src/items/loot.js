@@ -5,6 +5,7 @@ import { tryMove } from '../world/collision.js';
 import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
 import { simRng } from '../core/seed.js';
 import { bag, curSlot, lootState, pickups, player, state } from '../core/state.js';
+import { receiveHealing } from '../player/healing.js';
 
 export const lootItems = {
   ember: { name: 'Ember Mote', icon: '✧', color: '#74fff0', kind: 'ember', message: 'Vitality & charge restored' },
@@ -152,45 +153,24 @@ export function attractLoot(item, dt) {
   const k = Math.min(1, (150 * dt) / d);
   tryMove(item, item.x + (player.x - item.x) * k, item.y + (player.y - item.y) * k);
 }
-function addLootToBag(data, lootType, refresh = true) {
-  if (['ember', 'potion', 'core'].includes(data.kind)) return;
-  const stackable = ['coin', 'material'].includes(data.kind);
-  const existing = stackable && bag.find((it) => it.lootType === lootType);
-  if (existing) {
-    existing.qty = (existing.qty || 1) + 1;
-    if (refresh) uiChanged('bag');
-    return;
-  }
-  const category =
-    data.kind === 'coin'
-      ? 'Currency'
-      : data.kind === 'material'
-        ? 'Material'
-        : data.kind === 'potion'
-          ? 'Consumable'
-          : data.kind === 'weapon'
-            ? 'Weapon'
-            : data.kind === 'core'
-              ? 'Essence'
-              : 'Loot';
+// The Hemorrhage Scepter is the only drop that goes into the bag. Gold and materials go to the purse, the rest works at once.
+function bagWeapon(data, lootType) {
   bag.push({
     id: `loot_${lootType}_${state.nextLootItemId++}`,
     name: data.name,
     lootType,
     qty: 1,
-    type: category,
+    type: 'Weapon',
     icon: data.icon,
     description: data.message,
-    lore: 'Recovered from a defeated creature in the Hollow. Each drop is kept as its own item.',
+    lore: 'Recovered from a defeated creature in the Hollow.',
     stats: {},
   });
   // Keep the visible bag in sync immediately, including when it is already open.
-  if (refresh) uiChanged('bag');
+  uiChanged('bag');
 }
 export function collectLoot(item) {
   const data = lootItems[item.type] || lootItems.ember;
-  // Every collected drop is recorded as an individual bag item as well as
-  // applying its gameplay effect. The bag has no hidden fixed-size cap.
   const amount = pickupGold(item);
   const first = amount && !curSlot.progress.firstCoin;
   gameSfx(first ? 'firstCoin' : 'loot');
@@ -201,7 +181,7 @@ export function collectLoot(item) {
     burst(item.x, item.y, '#c9eaff', 9);
     return;
   }
-  addLootToBag(data, item.type);
+  if (data.kind === 'weapon') bagWeapon(data, item.type);
   if (data.kind === 'ember') {
     player.energy = Math.min(100, player.energy + 28);
     receiveHealing(8);
@@ -246,5 +226,3 @@ export function meltOldWallet(war) {
   for (let j = bag.length - 1; j >= 0; j--)
     if (['Currency', 'Material'].includes(bag[j].type) || bag[j].lootType in value) bag.splice(j, 1);
 }
-
-import { receiveHealing } from '../player/abilities/hemomancer.js';

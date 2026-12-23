@@ -4,7 +4,7 @@ import { asPlayer, player, slots, state } from '../core/state.js';
 import { enemies } from '../world/map.js';
 import { gameSfx, toast, burst } from '../core/events.js';
 import { progress } from '../player/progress.js';
-import { receiveHealing } from '../player/abilities/hemomancer.js';
+import { receiveHealing } from '../player/healing.js';
 import { ahead, watchPlayers } from './predict.js';
 
 const { hypot, cos, sin, atan2, max, min, PI } = Math;

@@ -2,6 +2,7 @@
 import { exotic } from './moonglass.js';
 import { herald } from './heraldry.js';
 import { ctx } from './canvas.js';
+import { light } from './gradients.js';
 
 export const oval = (x, y, rx, ry, color, rot = 0) => {
   ctx.fillStyle = color;
@@ -23,6 +24,7 @@ export const line = (color, w, ...points) => {
   for (const [x, y] of points) ctx.lineTo(x, y);
   ctx.stroke();
 };
+// Blurs on every call: for a few shapes at a time. light() (render/gradients.js) under a plain shape costs far less.
 export const glowing = (color, blur, paint) => {
   ctx.shadowColor = color;
   ctx.shadowBlur = blur;
@@ -92,22 +94,24 @@ export function paintHorse(kind, t, gait, hit, stride) {
     [17, 2.7, false],
   ]) {
     const a = f + offset,
-      stride = Math.sin(a) * (heavy ? 7 : 11.5) * gait,
+      reach = Math.sin(a) * (heavy ? 7 : 11.5) * gait,
       lift = Math.max(0, Math.cos(a)) * gait,
       front = x > 0,
       foot = 19 + bob - lift * (heavy ? 5 : 8) - (far ? 2 : 0),
       width = c.bone ? 3.3 : heavy ? 6.5 : 4.6,
-      ankle = x + stride - 1,
+      ankle = x + reach - 1,
       limb = [
         [x, 0],
-        [x + stride * 0.36 + (front ? 1 : -1) * (1.4 + lift * 3), 8 - lift * 3],
+        [x + reach * 0.36 + (front ? 1 : -1) * (1.4 + lift * 3), 8 - lift * 3],
         [ankle, foot - 3],
         [ankle + 2, foot],
       ];
     line('#261c2c', width + 1.7, ...limb);
     line(far ? c.dark : coat, width, ...limb);
-    if (c.fire) glowing(c.fire, 7, () => oval(ankle + 2, foot, 4, 2.6, c.fire));
-    else {
+    if (c.fire) {
+      light(ctx, ankle + 2, foot, 9, c.fire + 'cc', 0.84);
+      oval(ankle + 2, foot, 4, 2.6, c.fire);
+    } else {
       oval(ankle + 2, foot, 4, 2.4, '#271d29', lift * 0.45);
       line(c.tack, 1.4, [ankle - 1.5, foot - 4], [ankle + 1.8, foot - 5]);
     }
@@ -207,14 +211,20 @@ export function paintHorse(kind, t, gait, hit, stride) {
   if (!c.bone) oval(hx + 2.4, hy - 1, 2.6, 2.3, ink);
   const lid = !c.bone && !gait && Math.cos(t * 1.59 + hx) > 0.996;
   if (lid) line('#201927', 1.4, [hx, hy - 1], [hx + 4, hy - 1]);
-  else glowing(c.fire || '#0000', c.fire ? 8 : 0, () => oval(hx + 2.4, hy - 1, 1.7, 1.7, c.eye));
+  else {
+    if (c.fire) light(ctx, hx + 2.4, hy - 1, 6.5, c.fire + '40');
+    oval(hx + 2.4, hy - 1, 1.7, 1.7, c.eye);
+  }
   if (!lid && !c.bone) oval(hx + 3, hy - 1.6, 0.8, 0.75, '#fff8cf');
   if (c.antlers)
-    glowing(c.antlers, 9, () => {
-      line(c.antlers, 2, [hx - 3, hy - 6], [hx - 1, hy - 22], [hx - 8, hy - 32]);
-      line(c.antlers, 2, [hx - 1, hy - 18], [hx + 10, hy - 28]);
-      line(c.antlers, 2, [hx - 3, hy - 14], [hx - 13, hy - 20]);
-    });
+    for (const [colour, width] of [
+      [c.antlers + '2e', 8],
+      [c.antlers, 2],
+    ]) {
+      line(colour, width, [hx - 3, hy - 6], [hx - 1, hy - 22], [hx - 8, hy - 32]);
+      line(colour, width, [hx - 1, hy - 18], [hx + 10, hy - 28]);
+      line(colour, width, [hx - 3, hy - 14], [hx - 13, hy - 20]);
+    }
   if (c.armour) {
     shape(
       c.armour,
@@ -232,7 +242,14 @@ export function paintHorse(kind, t, gait, hit, stride) {
     herald(ctx, 'M10 -4L23 -6L23 0L19 4L12 3Z M-24 -3L-12 -7L-11 4L-20 2Z', c.dark + '96');
     line(c.tack, 1.6, [8, -14], [10, 5], [23, 3]);
     line(c.tack, 1.6, [-10, -14], [-9, 6], [-21, 4]);
-    if (c.fire) glowing(c.fire, 10, () => [oval(16, -3, 2.4, 2.4, c.fire), oval(-16, -4, 2.4, 2.4, c.fire)]);
+    if (c.fire)
+      for (const [x, y] of [
+        [16, -3],
+        [-16, -4],
+      ]) {
+        light(ctx, x, y, 8, c.fire + '50');
+        oval(x, y, 2.4, 2.4, c.fire);
+      }
   }
   // Saddle and reins
   herald(ctx, 'M-13 -16L9 -16L11 1L0 8L-12 3Z', c.tack, ink, 1.5);
@@ -247,13 +264,13 @@ export function paintHorse(kind, t, gait, hit, stride) {
   line('#281f2b', 2.8, ...reins);
   line(c.tack, 1.3, ...reins);
   line('#f5cb7d', 1.25, [-9, -6], [-9, -1], [8, -1], [8, -6]);
-  if (c.halo)
-    glowing('#fff0a8', 16, () => {
-      ctx.strokeStyle = '#fff0a8';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.ellipse(hx - 4, hy - 20, 11, 4, 0, 0, 6.283);
-      ctx.stroke();
-    });
+  if (c.halo) {
+    light(ctx, hx - 4, hy - 20, 22, '#fff0a844', 0.65);
+    ctx.strokeStyle = '#fff0a8';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(hx - 4, hy - 20, 11, 4, 0, 0, 6.283);
+    ctx.stroke();
+  }
   return bob;
 }

@@ -1,7 +1,27 @@
 // The Blood God Amathis and its mirrors, animated: beating wings, writhing tendrils, a heart behind the ribs, a crown.
 import { ctx } from '../render/canvas.js';
+import { linear, orb } from '../render/gradients.js';
 
 const ink = '#12030a';
+const BONES = [
+  [150, -150],
+  [205, -70],
+  [190, 20],
+  [130, 80],
+];
+const HEART = [
+    [0.043, '#fff0d0'],
+    [0.283, '#ff3a5c'],
+    [1, '#ff3a5c00'],
+  ],
+  EYE = [
+    [0, '#ffd0dc'],
+    [1, '#ff3a5c00'],
+  ],
+  EYE_RAGE = [
+    [0, '#ffffff'],
+    [1, '#ff3a5c00'],
+  ];
 function path(pts, fill, edge = ink, width = 2) {
   ctx.beginPath();
   pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
@@ -14,35 +34,28 @@ function path(pts, fill, edge = ink, width = 2) {
     ctx.stroke();
   }
 }
-function lin(x0, y0, x1, y1, ...cs) {
-  const g = ctx.createLinearGradient(x0, y0, x1, y1);
-  cs.forEach((c, i) => g.addColorStop(i / (cs.length - 1), c));
-  return g;
-}
 // One torn wing, its root at (0, 0), spreading to the right; open: 0 folded to 1 spread.
 function wing(t, open, pale) {
-  const bones = [
-    [150, -150],
-    [205, -70],
-    [190, 20],
-    [130, 80],
-  ];
   ctx.save();
   ctx.rotate(-0.5 + open * 0.55);
   // Membrane between the bones, torn at the edge.
-  const pts = [[0, 0]];
-  bones.forEach(([x, y], i) => {
-    pts.push([x, y]);
-    if (i < bones.length - 1) {
-      const [nx, ny] = bones[i + 1];
-      pts.push([(x + nx) / 2 - 22 + Math.sin(t * 3 + i) * 5, (y + ny) / 2 - 6]);
-    }
-  });
-  pts.push([40, 40]);
-  path(pts, lin(0, -150, 200, 80, pale ? '#ff9ab688' : '#7a0f2ccc', pale ? '#c2406a55' : '#3a0716ee'), '#5c0a22', 1.6);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  for (let i = 0; i < BONES.length; i++) {
+    const [x, y] = BONES[i];
+    ctx.lineTo(x, y);
+    if (i < BONES.length - 1) ctx.lineTo((x + BONES[i + 1][0]) / 2 - 22 + Math.sin(t * 3 + i) * 5, (y + BONES[i + 1][1]) / 2 - 6);
+  }
+  ctx.lineTo(40, 40);
+  ctx.closePath();
+  ctx.fillStyle = linear(0, -150, 200, 80, pale ? '#ff9ab688' : '#7a0f2ccc', pale ? '#c2406a55' : '#3a0716ee');
+  ctx.fill();
+  ctx.strokeStyle = '#5c0a22';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
   // Bones of the wing.
   ctx.lineCap = 'round';
-  for (const [x, y] of bones) {
+  for (const [x, y] of BONES) {
     ctx.strokeStyle = ink;
     ctx.lineWidth = 7;
     ctx.beginPath();
@@ -65,7 +78,7 @@ function wing(t, open, pale) {
   }
   ctx.restore();
 }
-// q: size, pale: a mirror (lighter, see-through), rage: 0..1 when it is about to strike.
+// pale: a mirror (lighter, see-through), rage: 0..1 when it is about to strike.
 export function paintAmathis(t, { pale = false, rage = 0 } = {}) {
   const beat = Math.sin(t * 1.3),
     pulse = 1 + Math.max(0, Math.sin(t * 4.2)) ** 6 * 0.25;
@@ -89,7 +102,6 @@ export function paintAmathis(t, { pale = false, rage = 0 } = {}) {
     }
     const drip = (t * 0.9 + i * 0.37) % 1;
     ctx.fillStyle = pale ? '#ff9ab6' : '#c4183e';
-    ctx.globalAlpha *= 1;
     ctx.beginPath();
     ctx.ellipse(x0 + sway * 0.6 + (i - 4) * 10, 40 + len + drip * 40, 3, 4.5, 0, 0, 6.283);
     ctx.fill();
@@ -116,16 +128,11 @@ export function paintAmathis(t, { pale = false, rage = 0 } = {}) {
       [40, -100],
       [0, -118],
     ],
-    lin(0, -118, 0, 52, pale ? '#ffc2d2' : '#5a1428', pale ? '#c24a72' : '#2a0a16', pale ? '#7a1a3a' : '#12030a'),
+    linear(0, -118, 0, 52, pale ? '#ffc2d2' : '#5a1428', pale ? '#c24a72' : '#2a0a16', pale ? '#7a1a3a' : '#12030a'),
     ink,
     2.4,
   );
-  const heart = ctx.createRadialGradient(0, -48, 2, 0, -48, 46 * pulse);
-  heart.addColorStop(0, '#fff0d0');
-  heart.addColorStop(0.25, '#ff3a5c');
-  heart.addColorStop(1, '#ff3a5c00');
-  ctx.fillStyle = heart;
-  ctx.fillRect(-60, -110, 120, 120);
+  orb(ctx, 0, -48, 46 * pulse, HEART);
   ctx.save();
   ctx.translate(0, -48);
   ctx.scale(pulse, pulse);
@@ -207,7 +214,7 @@ export function paintAmathis(t, { pale = false, rage = 0 } = {}) {
         [i * 15 + i * 4, -16 - h],
         [i * 11 + 6, -16],
       ],
-      lin(0, -60, 0, -16, '#fff4dc', pale ? '#ffc0d0' : '#b8203e'),
+      linear(0, -60, 0, -16, '#fff4dc', pale ? '#ffc0d0' : '#b8203e'),
       ink,
       1.6,
     );
@@ -222,7 +229,7 @@ export function paintAmathis(t, { pale = false, rage = 0 } = {}) {
       [-12, 28],
       [-24, 4],
     ],
-    lin(0, -20, 0, 34, '#f4e6d0', pale ? '#e8b4c4' : '#b89a84'),
+    linear(0, -20, 0, 34, '#f4e6d0', pale ? '#e8b4c4' : '#b89a84'),
     ink,
     2,
   );
@@ -237,11 +244,7 @@ export function paintAmathis(t, { pale = false, rage = 0 } = {}) {
       ink,
       null,
     );
-    const glow = ctx.createRadialGradient(s * 11, -4, 0, s * 11, -4, 14);
-    glow.addColorStop(0, rage > 0.5 ? '#ffffff' : '#ffd0dc');
-    glow.addColorStop(1, '#ff3a5c00');
-    ctx.fillStyle = glow;
-    ctx.fillRect(s * 11 - 14, -18, 28, 28);
+    orb(ctx, s * 11, -4, 14, rage > 0.5 ? EYE_RAGE : EYE);
   }
   ctx.strokeStyle = ink;
   ctx.lineWidth = 1.6;

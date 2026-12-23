@@ -88,15 +88,8 @@ export function unleash() {
   if (id === 'death') a.energy = Math.min(100, a.energy + Math.min(5, group.length) * 5);
   if (a.classId === 'hemomancer') bloodArt(id);
   if (id === 'blood')
-    a.hp = Math.min(
-      a.max,
-      a.hp + a.max * (id === 'holy' ? 0.22 : 0.06 * Math.min(4, group.length)) * (1 + talentGives('heal') / 100),
-    );
+    a.hp = Math.min(a.max, a.hp + a.max * 0.06 * Math.min(4, group.length) * (1 + talentGives('heal') / 100));
   if (id === 'arcane') state.skillCooldowns.forEach((v, i) => (state.skillCooldowns[i] = Math.max(0, v - 2)));
-  if (id === 'protection') {
-    a.barrier = Math.max(a.barrierUntil > state.time ? a.barrier : 0, 0.25 * a.max);
-    a.barrierUntil = state.time + 8;
-  }
   if (id === 'duelist' || id === 'survival') a.dashCd = 0;
   if (id === 'duelist') a.inv = Math.max(a.inv, 1);
   if (id === 'subtlety') {
@@ -118,8 +111,7 @@ export function unleash() {
         m = 0.8;
         break;
       case 'survival':
-      case 'protection':
-        stun(e, id === 'survival' ? 1.8 : 0.3);
+        stun(e, 1.8);
         push(e, x, y, 95);
         m = 0.85;
         break;
@@ -140,9 +132,6 @@ export function unleash() {
       case 'arcane':
         m = 1.9;
         break;
-      case 'retribution':
-        m = 1.75 + Math.floor((1 - a.hp / a.max) * 10) * 0.25;
-        break;
       case 'marksmanship':
         m = 4;
         break;
@@ -158,7 +147,7 @@ export function unleash() {
     elementHit(e, power * m, 0, element, 0, cast);
     flashFx('fork', a.x, a.y, 775, 0.32, { color, dx: e.x - a.x, dy: e.y - a.y, endZ: heightOf(e) });
   }
-  flashFx('crest', x, y, r, 0.71, { color, arms: id === 'fire' ? 12 : id === 'frost' ? 6 : id === 'holy' ? 4 : 8 });
+  flashFx('crest', x, y, r, 0.71, { color, arms: id === 'fire' ? 12 : id === 'frost' ? 6 : 8 });
   burst(x, y, color, 21);
   cue(6);
   toast(name.toUpperCase());

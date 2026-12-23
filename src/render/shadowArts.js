@@ -93,7 +93,8 @@ function slice(a, r, u, bend, hot) {
 }
 
 export function ambush(f, u) {
-  const r = Math.max(28, Math.min(f.radius, 64)) * (f.empowered ? 1.3 : 1);
+  const r = Math.max(28, Math.min(f.radius, 64)) * (f.empowered ? 1.3 : 1),
+    alpha = g.globalAlpha; // of whoever draws this, for an effect that is seen dimmed
   g.save();
   g.rotate((f.face || 0) * 0.15);
   glow(0, -5, r * 1.5, '#7a23ec', 0.8 * (1 - u));
@@ -103,7 +104,7 @@ export function ambush(f, u) {
     for (let i = 0; i < 9; i++) {
       g.rotate(tau / 9);
       const travel = (1 - (1 - u) ** 3) * r;
-      g.globalAlpha = 1 - u;
+      g.globalAlpha = alpha * (1 - u);
       poly(i % 2 ? moon : lilac, [travel, -1, travel + 17 * (1 - u), 0, travel, 1, travel - 7, 0]);
     }
   }
@@ -146,7 +147,7 @@ function reap(f, u) {
   for (let i = 0; i < 5; i++) {
     g.save();
     g.rotate((tau * i) / 5 + 0.36 * u);
-    g.globalAlpha = (1 - explode) * unit(u * 10);
+    g.globalAlpha *= (1 - explode) * unit(u * 10);
     const a = r * 0.47 + r * 0.72 * (1 - (1 - explode) ** 3);
     g.translate(a, 0);
     g.rotate(explode * (i % 2 ? 1 : -1));
@@ -170,7 +171,7 @@ function reap(f, u) {
     const x = dx * dist,
       y = dy * dist * 0.81 - 12;
     g.save();
-    g.globalAlpha = Math.min(1, t * 8, (1 - t) * 3);
+    g.globalAlpha *= Math.min(1, t * 8, (1 - t) * 3);
     g.strokeStyle = col;
     g.lineWidth = 3;
     g.beginPath();
@@ -183,7 +184,7 @@ function reap(f, u) {
   }
   if (explode) {
     g.save();
-    g.globalAlpha = (1 - explode) ** 1.45;
+    g.globalAlpha *= (1 - explode) ** 1.45;
     glint(0, -6, (hot ? 78 : 49) * (1 - 0.74 * explode), col, 0.16);
     for (let i = 0; i < 15; i++) {
       g.rotate(2.4);
@@ -209,7 +210,7 @@ function siphon(f, u) {
       y = ty - f.y + (f.z || 0) - (tz ?? supportAt(tx, ty, f));
     }
     g.save();
-    g.globalAlpha = Math.min(1, t * 10, (1 - t) * 6);
+    g.globalAlpha *= Math.min(1, t * 10, (1 - t) * 6);
     g.rotate(Math.atan2(y, x));
     const length = Math.hypot(x, y);
     for (const [w, c] of [
@@ -234,7 +235,7 @@ function siphon(f, u) {
   if (u > 0.57) {
     const t = (u - 0.57) / 0.43;
     g.save();
-    g.globalAlpha = Math.sin(t * Math.PI);
+    g.globalAlpha *= Math.sin(t * Math.PI);
     glint(0, -12, 36, '#ff4987');
     g.strokeStyle = '#ff81cd';
     g.lineWidth = 3;

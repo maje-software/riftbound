@@ -189,9 +189,10 @@ function kill(e) {
   belfry.stage++;
   bellDoor.open = belfry.stage;
   belfry.mode = last ? 'cleared' : 'ready';
+  const gold = last ? 14 : 4;
   each(() => {
     gainXp(last ? 24 : 6);
-    grantCurrency('coin', last ? 14 : 4);
+    grantCurrency('coin', gold);
     if (!last) {
       toast('THE BRIDGE RISES · CONTINUE EAST');
       gameSfx('heal');
@@ -207,10 +208,10 @@ function kill(e) {
         item = dropRelic(e, weaponBase(w), w.rarity);
       item.name = w.name;
       item.lore = 'For nine years it rang under the tide.';
-      toast('LEGENDARY · BELL OF THE DROWNED');
+      toast('LEGENDARY · BELL OF THE DROWNED · ' + gold + ' GOLD');
     } else {
-      grantCurrency('frostCrystal', 3);
-      toast('12 GOLD' + (p.bellWon ? '' : ' · BELL ' + p.bellRuns + '/20'));
+      grantCurrency('frostCrystal', 3); // worth 4 gold each (items/loot.js)
+      toast(gold + 12 + ' GOLD' + (p.bellWon ? '' : ' · BELL ' + p.bellRuns + '/20'));
     }
     gameSfx('victory');
     uiChanged('bag');
@@ -231,7 +232,8 @@ export const belfryFight = {
   guestTick: tick,
   hint() {
     if (!inside(player)) return near(belfryGate, 100) ? 'E · ENTER THE DROWNED BELFRY · SCALES WITH PARTY' : '';
-    if (sideHint('belfry', belfry)) return sideHint('belfry', belfry);
+    const side = sideHint('belfry', belfry);
+    if (side) return side;
     return near(stairs, 92) || (belfry.mode === 'cleared' && near(bells[2], 225)) ? 'E · RETURN TO SALTWIND STRAND' : '';
   },
   start: interact,

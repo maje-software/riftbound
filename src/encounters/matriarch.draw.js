@@ -7,6 +7,7 @@ import { state } from '../core/state.js';
 import { ancientFight } from './ancient.js';
 import { ROAR, SWIPE, WAVE_GAP, matriarch, matriarchFight, waveRadius } from './matriarch.js';
 import { H, W, cam, ctx } from '../render/canvas.js';
+import { keep, light } from '../render/gradients.js';
 import { terrainCanvas } from '../render/ground.js';
 import { enemies } from '../world/map.js';
 
@@ -130,11 +131,16 @@ export function drawMatriarchGround() {
   drawWarnings();
 }
 // The ice wall around the arena during both phases. south: the half in front of everyone.
-let wallUp = 0;
+let wallUp = 0, // 0 to 1, in just over half a second
+  wallAt = 0;
 function drawIceWall(south) {
   if (!inSight(den.x, den.y, den.r + 240)) return;
   const closed = matriarchFight.cage() || ancientFight.cage();
-  if (!south) wallUp = clamp(wallUp + (closed ? 0.03 : -0.03), 0, 1);
+  if (!south) {
+    const passed = clamp(state.time - wallAt, 0, 0.1);
+    wallAt = state.time;
+    wallUp = clamp(wallUp + (closed ? 1.8 : -1.8) * passed, 0, 1);
+  }
   if (!wallUp) return;
   const n = 84;
   for (let k = 0; k < n / 2; k++) {
@@ -218,21 +224,23 @@ export function drawMatriarchMob(e) {
 }
 // Asleep behind a dome of ice, healing.
 function drawSlumber(e) {
-  const up = clamp(e.actT * 2, 0, 1),
-    g = ctx.createRadialGradient(e.x - 30, e.y - 50, 10, e.x, e.y, 128);
-  g.addColorStop(0, '#ffffff66');
-  g.addColorStop(0.75, '#7fc4ee55');
-  g.addColorStop(1, '#3f8fd0aa');
   ctx.save();
-  ctx.globalAlpha = up;
-  ctx.fillStyle = g;
+  ctx.translate(e.x, e.y);
+  ctx.globalAlpha = clamp(e.actT * 2, 0, 1);
+  ctx.fillStyle = keep('matriarch dome', () => {
+    const g = ctx.createRadialGradient(-30, -50, 10, 0, 0, 128);
+    g.addColorStop(0, '#ffffff66');
+    g.addColorStop(0.75, '#7fc4ee55');
+    g.addColorStop(1, '#3f8fd0aa');
+    return g;
+  });
   ctx.strokeStyle = '#eaf8ff';
   ctx.lineWidth = 3;
   ctx.beginPath();
   for (let i = 0; i <= 10; i++) {
     const a = (i * 6.283) / 10 + 0.2,
       r = 120 + (i % 2) * 10;
-    ctx.lineTo(e.x + Math.cos(a) * r, e.y + Math.sin(a) * r);
+    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
   }
   ctx.closePath();
   ctx.fill();
@@ -282,15 +290,7 @@ function drawBlessings(e) {
       ctx.stroke();
       ctx.restore();
     }
-  if (rage) {
-    const g = ctx.createRadialGradient(e.x, e.y, 30, e.x, e.y, 118 + power * 14);
-    g.addColorStop(0, '#ff3a1c77');
-    g.addColorStop(1, '#ff3a1c00');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(e.x, e.y, 150, 0, 6.283);
-    ctx.fill();
-  }
+  if (rage) light(ctx, e.x, e.y, 118 + power * 14, '#ff3a1c77', 1, 0.22);
   if (frost < 0.02) return;
   ctx.save();
   ctx.translate(e.x, e.y);
@@ -319,11 +319,7 @@ function drawBlessings(e) {
 function drawCubAura(c) {
   const t = state.time + (c.gift === 'fury' ? 3 : 0);
   if (c.gift === 'frost') {
-    const g = ctx.createRadialGradient(c.x, c.y, 8, c.x, c.y, 62);
-    g.addColorStop(0, '#2f7dff66');
-    g.addColorStop(1, '#2f7dff00');
-    ctx.fillStyle = g;
-    ctx.fillRect(c.x - 62, c.y - 62, 124, 124);
+    light(ctx, c.x, c.y, 62, '#2f7dff66', 1, 0.13);
     for (let i = 0; i < 6; i++) {
       const a = t * 0.9 + i * 1.05,
         r = 34 + Math.sin(t * 2 + i) * 6;
@@ -332,12 +328,7 @@ function drawCubAura(c) {
     return;
   }
   // Furious: red heat, and puffs of steam shooting from its ears.
-  const beat = 0.5 + 0.5 * Math.sin(t * 13),
-    g = ctx.createRadialGradient(c.x, c.y, 8, c.x, c.y, 60 + beat * 12);
-  g.addColorStop(0, '#ff2a0c99');
-  g.addColorStop(1, '#ff2a0c00');
-  ctx.fillStyle = g;
-  ctx.fillRect(c.x - 74, c.y - 74, 148, 148);
+  light(ctx, c.x, c.y, 66 + 6 * Math.sin(t * 13), '#ff2a0c99', 1, 0.12);
   for (let i = 0; i < 6; i++) {
     const k = (t * 1.5 + i / 6) % 1,
       side = i % 2 ? 1 : -1;
@@ -450,6 +441,20 @@ export function drawBear(e, scale, look) {
   if (armored || look.glow) frostRoar(ctx, state.time, paw, open, asleep);
   ctx.restore();
 }
+// The cracks in her armor after the first and after the second cub.
+const cracks = [];
+function crackPath(fury) {
+  if (!cracks[fury]) {
+    const path = (cracks[fury] = new Path2D());
+    for (let i = 0; i < 4 + fury * 4; i++) {
+      let x = -48 + hash2(i, 31) * 72,
+        y = (hash2(i, 32) - 0.5) * 40;
+      path.moveTo(x, y);
+      for (let k = 0; k < 3; k++) path.lineTo((x += (hash2(i, 33 + k) - 0.5) * 24), (y += (hash2(i, 37 + k) - 0.5) * 24));
+    }
+  }
+  return cracks[fury];
+}
 function drawArmor(fury) {
   // A rounded back shell with seams and studs, and two pauldrons; cracks spread and glow as her cubs die.
   const steel = ['#5f7b95', '#56697d', '#4a5765'][fury];
@@ -486,18 +491,24 @@ function drawArmor(fury) {
   }
   if (!fury) return;
   ctx.save();
-  ctx.strokeStyle = fury === 2 ? '#ff5a3c' : '#ff9b5c';
-  ctx.shadowColor = '#ff5a2c';
-  ctx.shadowBlur = 8 + Math.sin(state.time * 6) * 4;
-  ctx.lineWidth = fury + 1.2;
-  for (let i = 0; i < 4 + fury * 4; i++) {
-    let x = -48 + hash2(i, 31) * 72,
-      y = (hash2(i, 32) - 0.5) * 40;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    for (let k = 0; k < 3; k++) ctx.lineTo((x += (hash2(i, 33 + k) - 0.5) * 24), (y += (hash2(i, 37 + k) - 0.5) * 24));
-    ctx.stroke();
+  // Their glow is two wide faint strokes: a blurred shadow is among the slowest things a canvas can draw.
+  const path = crackPath(fury),
+    alpha = ctx.globalAlpha,
+    beat = 1 + Math.sin(state.time * 6) * 0.4;
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#ff5a2c';
+  for (const [wide, faint] of [
+    [11, 0.13],
+    [5, 0.24],
+  ]) {
+    ctx.globalAlpha = alpha * faint;
+    ctx.lineWidth = fury + 1.2 + wide * beat;
+    ctx.stroke(path);
   }
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = fury === 2 ? '#ff5a3c' : '#ff9b5c';
+  ctx.lineWidth = fury + 1.2;
+  ctx.stroke(path);
   ctx.restore();
 }
 // The frost cub: a ridge of ice crystals along its back.
@@ -588,18 +599,12 @@ function drawHead(e, fury, open, asleep, look, fur) {
       continue;
     }
     if (fury) {
-      ctx.save();
-      ctx.shadowColor = '#ff3b1f';
-      ctx.shadowBlur = 22;
+      light(ctx, 13, side * 13, 25, '#ff3b1f77');
       oval(ctx, 13, side * 13, 5 + fury, 4 + fury, fury === 2 ? '#ff3b1f' : '#ff8a3d');
       oval(ctx, 14, side * 13, 2.5, 2.5, '#fff3c9');
-      ctx.restore();
     } else {
-      ctx.save();
-      ctx.shadowColor = look.glow || look.bar || look.eyes;
-      ctx.shadowBlur = armored ? 0 : 16;
+      if (!armored) light(ctx, 13, side * 13, look.glow ? 18 : 26, (look.glow || look.bar || look.eyes) + '66');
       oval(ctx, 13, side * 13, armored ? 4 : 6, armored ? 4 : 5, look.eyes);
-      ctx.restore();
       if (look.mad) {
         // Brows pulled together, and a little vein of anger.
         ctx.strokeStyle = LINE;
@@ -679,6 +684,7 @@ function drawWarnings() {
 }
 export function drawMatriarchHazards() {
   drawIceWall(true);
+  if (!inSight(den.x, den.y, den.r + 900)) return; // as far as a wave gets
   for (const h of matriarch.hazards) {
     const t = h.age - h.wait;
     if (t < 0 && !(h.kind === 'plate' && h.age > h.flies)) continue;
@@ -741,16 +747,22 @@ function drawWave(h) {
 // Freezing wind: streaks and snow racing outwards inside the cone.
 function drawWind(h, t) {
   const fade = clamp(t < ROAR.blow ? t * 6 : 1 - (t - ROAR.blow) * 3.3, 0, 1);
+  const { reach } = h;
   ctx.rotate(h.angle);
-  const { reach } = h,
-    g = ctx.createRadialGradient(0, 0, 30, 0, 0, reach);
-  g.addColorStop(0.14, 'rgba(235,250,255,0)');
-  g.addColorStop(0.24, `rgba(235,250,255,${0.75 * fade})`);
-  g.addColorStop(0.7, `rgba(120,195,240,${0.45 * fade})`);
-  g.addColorStop(1, 'rgba(120,195,240,0)');
-  ctx.fillStyle = g;
   wedge(reach, ROAR.half);
+  ctx.save();
+  ctx.scale(reach, reach);
+  ctx.globalAlpha = fade;
+  ctx.fillStyle = keep('matriarch wind', () => {
+    const g = ctx.createRadialGradient(0, 0, 0.06, 0, 0, 1);
+    g.addColorStop(0.14, 'rgba(235,250,255,0)');
+    g.addColorStop(0.24, 'rgba(235,250,255,.75)');
+    g.addColorStop(0.7, 'rgba(120,195,240,.45)');
+    g.addColorStop(1, 'rgba(120,195,240,0)');
+    return g;
+  });
   ctx.fill();
+  ctx.restore();
   ctx.lineCap = 'round';
   for (let i = 0; i < 46; i++) {
     const a = (hash2(i, 11) - 0.5) * 2 * ROAR.half * 0.95,

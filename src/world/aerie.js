@@ -31,6 +31,7 @@ export function aerieWall(x, y, r) {
     !(Math.abs(x - d.x) < 75 - r && y > d.y + d.r - 85 && y <= d.start.y)
   );
 }
+export const SEAL_FALL = 2.65; // seconds between the breaking of the Kiln's floor and the landing below
 export const aerie = {
   mode: 'idle',
   below: false,

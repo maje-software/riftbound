@@ -19,7 +19,7 @@ import { input, mouseWorld, player, slots, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
 import { chooseOrigin } from '../player/origins.js';
 import { cam, canvas, zoom } from '../render/canvas.js';
-import { openPausedOptions, frontSettings, persistFrontSettings } from './frontierPanel.js';
+import { openPausedOptions, frontSettings, persistSoon } from './frontierPanel.js';
 import { profile } from './lobby.js';
 import { waitingForMenu, activePanel, renderBag, renderGear, togglePanel } from './panels.js';
 import { clampY } from '../world/layers.js';
@@ -85,13 +85,6 @@ const dropInput = () => {
 // Runs once at startup, called by main.js.
 export function setupControls() {
   startButton.addEventListener('click', start);
-  startButton.addEventListener('pointerup', (e) => {
-    e.preventDefault();
-    start();
-  });
-  document.getElementById('overlay').addEventListener('click', (e) => {
-    if (e.target === startButton || startButton.contains(e.target)) start();
-  });
   let jumpAt = -Infinity,
     jumpTime = -Infinity;
   function travel(k, stamp, physicalShift = false) {
@@ -176,7 +169,7 @@ export function setupControls() {
     if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
     if (k === '=' || k === '-') {
       frontSettings.cameraZoom = clamp(Math.round((frontSettings.cameraZoom + (k === '=' ? 0.08 : -0.08)) * 100) / 100, 0.8, 1.7);
-      persistFrontSettings();
+      persistSoon();
       return;
     }
     if (!e.repeat && pointer.inside) aimAt(pointer.x, pointer.y);
@@ -211,9 +204,7 @@ export function setupControls() {
     }
     if (k === 'escape' && state.started && !e.repeat) {
       document.getElementById('overlay').classList.add('paused');
-      leavePointer();
-      clearInput();
-      queueAction({ type: 'moveTo', x: null });
+      dropInput();
       if (NET.role === 'solo' && slots.length === 1) state.started = false;
       document.getElementById('overlay').removeAttribute('aria-hidden');
       document.getElementById('overlay').style.display = 'grid';
@@ -299,7 +290,7 @@ export function setupControls() {
       e.preventDefault();
       updateAim(e);
       frontSettings.cameraZoom = clamp(Math.round((frontSettings.cameraZoom - 0.08 * Math.sign(e.deltaY)) * 100) / 100, 0.8, 1.7);
-      persistFrontSettings();
+      persistSoon();
     },
     { passive: false },
   );

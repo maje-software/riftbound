@@ -3,6 +3,7 @@ import { ctx as g, cam, W, H } from './canvas.js';
 import { at, art, box, circle, fade, line, shine, still, tau, view, seeded, plate, blaze } from './battlePaint.js';
 import { state, player } from '../core/state.js';
 import { court, crown, throne, mirror, bridgeEnd, servants, audience } from '../world/bloodCourt.js';
+import { keep } from './gradients.js';
 import { turnstones } from './turnstones.js';
 
 const { sin, cos, PI } = Math,
@@ -10,11 +11,12 @@ const { sin, cos, PI } = Math,
   gold = '#ca8954',
   bone = '#ffe2a8',
   rose = '#f55066';
-function radial(x, y, r, ...colors) {
-  const fill = g.createRadialGradient(x, y, 0, x, y, r);
-  colors.forEach((col, i) => fill.addColorStop(i / (colors.length - 1), col));
-  return fill;
-}
+const radial = (x, y, r, ...colors) =>
+  keep('radial ' + x + ' ' + y + ' ' + r + colors.join(), () => {
+    const fill = g.createRadialGradient(x, y, 0, x, y, r);
+    colors.forEach((col, i) => fill.addColorStop(i / (colors.length - 1), col));
+    return fill;
+  });
 function jewel(x, y, s = 1) {
   at(x, y, s, 0, () => {
     art(
@@ -67,11 +69,11 @@ export function lancet() {
 }
 // A winding cataract drops from the basalt lip into the lake. The combs of
 // reflected light below each fall drift more slowly than the vertical jets.
-function cataract(x, y, width, height, t, mirror) {
+function cataract(x, y, width, height, t, flip) {
   if (!view(court.x + x, court.y + y - height * 0.35, height * 0.89 + width)) return;
   at(x, y, width / 240, 0, () => {
     const h = (height * 240) / width;
-    g.scale(mirror, 1);
+    g.scale(flip, 1);
     shine(0, 14, 284, '#e4193f78', 0.64);
     g.save();
     g.scale(1, h / 340);

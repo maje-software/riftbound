@@ -17,7 +17,13 @@ import { faithGives, pleases } from './faith.js';
 import { classOf, raceOf } from './origins.js';
 
 export const UNBURNT = 'Vestments of the Unburnt';
-export const setPieces = (name, items = gear) => Object.values(items).filter((i) => i?.set === name).length;
+// How many worn pieces something is true of.
+function count(items, test) {
+  let n = 0;
+  for (const slot in items) if (items[slot] && test(items[slot])) n++;
+  return n;
+}
+export const setPieces = (name, items = gear) => count(items, (it) => it.set === name);
 // A preview uses the same bonuses as a real swap. Attack and health already include the worn items.
 export function statTotals(swap = null) {
   const worn = swap ? { ...gear, [swap.equipSlot]: swap } : gear;
@@ -30,13 +36,14 @@ export function statTotals(swap = null) {
     total.haste += c.haste;
     total.crit += c.crit + r.crit;
   }
-  for (const item of Object.values(worn))
-    if (item && item.stats) for (const [k, v] of Object.entries(item.stats)) total[k] = (total[k] || 0) + v;
+  const add = (stats) => {
+    for (const k in stats) total[k] = (total[k] || 0) + stats[k];
+  };
+  for (const slot in worn) add(worn[slot]?.stats);
   const n = pieceCount(worn, player.classId);
   if (n >= 2) {
-    for (const bonus of [orders[player.classId]?.pair, n >= 4 && attunements[specOf()?.id]]) {
-      if (bonus) for (const [k, v] of Object.entries(bonus)) total[k] = (total[k] || 0) + v;
-    }
+    add(orders[player.classId]?.pair);
+    if (n >= 4) add(attunements[specOf()?.id]);
   }
   const abyss = setPieces('Covenant of the Abyss', worn),
     unburnt = setPieces(UNBURNT, worn); // six pieces: +15% damage (player/combat.js)
@@ -153,8 +160,10 @@ export function gainXp(amount) {
     burst(player.x, player.y, '#ffe08a', 24);
   }
 }
+// Before there is a slot: an empty record. Frozen, so that writing to it fails at once instead of getting lost.
+let nobody;
 export function progress() {
-  return curSlot?.progress || newProgress();
+  return curSlot?.progress || (nobody ??= Object.freeze(newProgress()));
 }
 export function discoverRegion() {
   const r = regionAt(player.x, player.y),
@@ -168,7 +177,7 @@ export function discoverRegion() {
   }
 }
 export function legendaryRegen() {
-  return Math.min(0.24, Object.values(gear).filter((it) => it?.rarity === 'Legendary').length * 0.04);
+  return Math.min(0.24, count(gear, (it) => it.rarity === 'Legendary') * 0.04);
 }
 export let frontQuests;
 

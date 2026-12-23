@@ -24,15 +24,14 @@ import { closeFrontPanel, frontTab, renderFrontPanel } from './frontierPanel.js'
 import { setHudNextAt, showToast, updateSkillHud } from './hud.js';
 import { itemHoverTip, merchantPanel, renderBag, renderGear, renderShop, renderTalents, renderTalentStatus, setActivePanel } from './panels.js';
 
-// Test/debug hook: fingerprint of the generated world (rocks, trees, chests, terrain seed).
-
 // ---- Client presentation layer --------------------------------------------------------------------------
 // Applies simulation events, runs visual-only effects and renders the HUD from the state.
 // Nothing here may change gameplay state.
 export function flushEvents() {
-  if (NET.role === 'host') for (const e of simEvents) NET.outEvents.push(compact(e));
-  for (let i = 0; i < simEvents.length; i++) applyEvent(simEvents[i]);
-  simEvents.length = 0;
+  // Out of the queue before anything is shown: an event that fails must not come back, or go to the guests, every frame.
+  const batch = simEvents.splice(0);
+  if (NET.role === 'host') for (const e of batch) NET.outEvents.push(compact(e));
+  for (const e of batch) applyEvent(e);
 }
 // Screen shake, panels and death/respawn screens only apply to the local player's own events.
 export const LOCAL_ONLY_EVENTS = new Set(['passage','shake', 'ui', 'death', 'respawn', 'voiceStop', 'dialogue']);

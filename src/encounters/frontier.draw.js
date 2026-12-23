@@ -40,8 +40,8 @@ import { worldBloodAmount } from './blood.js';
 import { frontierHazards, frontierSites } from './frontier.js';
 import { depthSource } from '../render/depth.js';
 
-function frontierSprite(id, variant) {
-  const g = startSprite('brush');
+// One of the five props of an expedition site.
+function paintProp(g, id, variant) {
   const r = () => frontArtRng();
   g.lineCap = 'round';
   g.lineJoin = 'round';
@@ -109,66 +109,7 @@ function frontierSprite(id, variant) {
       g.lineTo(x + w * 0.45, -h);
       g.stroke();
     }
-  } else if (id === 'cinder') {
-    for (let i = 0; i < 5; i++) {
-      const x = (i - 2) * 20,
-        h = 65 + r() * 95;
-      g.fillStyle = '#241b23';
-      g.strokeStyle = '#a34034';
-      g.lineWidth = 2;
-      g.beginPath();
-      g.moveTo(x - 16, 0);
-      g.lineTo(x - 10, -h * 0.6);
-      g.lineTo(x + 10, -h);
-      g.lineTo(x + 20, -h * 0.45);
-      g.lineTo(x + 12, 0);
-      g.closePath();
-      g.fill();
-      g.stroke();
-      g.strokeStyle = '#ff8a47';
-      g.lineWidth = 2;
-      g.beginPath();
-      g.moveTo(x, -8);
-      g.lineTo(x + 7, -h * 0.35);
-      g.lineTo(x + 2, -h * 0.58);
-      g.stroke();
-    }
-  } else {
-    const lean = (variant - 2) * 9;
-    g.strokeStyle = '#171e29';
-    g.lineWidth = 22;
-    g.beginPath();
-    g.moveTo(0, 0);
-    g.bezierCurveTo(-15, -56, lean + 12, -110, lean, -184);
-    g.stroke();
-    g.strokeStyle = '#3c5360';
-    g.lineWidth = 6;
-    g.stroke();
-    for (let i = 0; i < 8; i++) {
-      const side = i % 2 ? 1 : -1,
-        y = -48 - i * 17,
-        x = side * (35 + r() * 40);
-      g.strokeStyle = '#1a2936';
-      g.lineWidth = 10 - i * 0.6;
-      g.beginPath();
-      g.moveTo(lean * (i / 8), y);
-      g.quadraticCurveTo(x * 0.4, y - 12, x, y - 32 - r() * 20);
-      g.stroke();
-      g.strokeStyle = variant % 2 ? '#9269b2' : '#4f9e9d';
-      g.lineWidth = 2;
-      g.stroke();
-      g.fillStyle = variant % 2 ? '#7550a055' : '#3c7e8955';
-      g.beginPath();
-      g.ellipse(x, y - 35, 23, 13, side * 0.4, 0, 6.283);
-      g.fill();
-      g.strokeStyle = '#688d8e88';
-      g.beginPath();
-      g.moveTo(x, y - 32);
-      g.lineTo(x - 4, y + 8);
-      g.stroke();
-    }
   }
-  return finishSprite();
 }
 const frontierSprites = {};
 const landmarkSprites = {};
@@ -221,6 +162,22 @@ function* nearbyDecor() {
     for (let x = Math.floor((cam.x - 300) / decorCell); x <= Math.floor((cam.x + W + 300) / decorCell); x++)
       yield* decorBuckets.get(x + ',' + y) || [];
 }
+// What never changes about a piece of decor once the world is made: whether it stands in the sea or in a gate (then it is
+// not drawn), and which way it faces.
+const stands = new WeakMap();
+function standOf(o) {
+  let at = stands.get(o);
+  if (!at)
+    stands.set(
+      o,
+      (at = {
+        sea: atSea(o.x, o.y),
+        gate: atGate(o.x, o.y),
+        side: terrainHash(o.x, o.y, terrainSeed + 25) < 0.5 ? -1 : 1,
+      }),
+    );
+  return at;
+}
 // One tree, bush or rock of the wild decor (world/discoveries.js), drawn in the depth-sorted pass (render/depth.js).
 function drawDecor(o) {
   if(suppressed.has(o))return;
@@ -228,7 +185,8 @@ function drawDecor(o) {
     q = Math.min(o.scale, variant === 0 && wooded(o.region) ? 1.44 : 1.18),
     red = worldBloodAmount();
   const img = deepSprites[o.region][variant];
-  if (atSea(o.x, o.y)) return;
+  const { sea, side } = standOf(o);
+  if (sea) return;
   // A moving crown, another local species, then four different low silhouettes in each wood.
   const tree = wooded(o.region) && variant === 0;
   if (tree && red < 1) canopy(o, q, o.region, companions[o.region][Math.floor(o.x) % 3]);
@@ -238,7 +196,7 @@ function drawDecor(o) {
   const behind = o.y - player.y;
   if (behind > 10 && behind < img.footY * q && Math.abs(player.x - o.x) < img.w * 0.47 * q) ctx.globalAlpha *= 0.34;
   const opacity = ctx.globalAlpha;
-  ctx.scale(terrainHash(o.x, o.y, terrainSeed + 25) < 0.5 ? -q : q, q);
+  ctx.scale(side * q, q);
   if (wooded(o.region) && variant <= 1) ctx.rotate(Math.sin(state.time * 1.28 + o.phase) * 0.014);
   if (!tree && red < 1) {
     drawSprite(img, 0, 0, 1);
@@ -383,7 +341,6 @@ export function drawFrontierHazards() {
   }
 }
 
-// Runs once at startup, called by main.js.
 function drawSiteProp(o) {
   if(suppressed.has(o))return;
   o.hidden??=atGate(o.x,o.y)||onPeak(o.x,o.y,82)||onSpine(o.x,o.y,84)||reservedCrossing(o.x,o.y,40);
@@ -414,6 +371,7 @@ function reserve(o){
   if(!seenProps.has(key))seenProps.set(key,[]);
   seenProps.get(key).push({x:o.x,y:o.y,type,scale:o.scale});
 }
+// Runs once at startup, called by main.js.
 export function setupFrontierDraw() {
   // The wild decor and the props around the frontier sites stand in the depth-sorted pass with every other tree.
   // The southern props arrive after this setup. Pick in generation order, independent of camera movement.
@@ -427,12 +385,18 @@ export function setupFrontierDraw() {
     }
     for (const o of nearbyDecor())
       if (!o.hidden && o.x > cam.x - 300 && o.x < cam.x + W + 300 && o.y > cam.y - 100 && o.y < cam.y + H + 520)
-        if (!atGate(o.x, o.y)) add(o.y, drawDecor, o, true);
+        if (!standOf(o).gate) add(o.y, drawDecor, o, true);
     for (const o of frontierDecor)
       if (o.x > cam.x - 220 && o.x < cam.x + W + 220 && o.y > cam.y - 40 && o.y < cam.y + H + 340) add(o.y, drawSiteProp, o);
   });
-  for (const id of ['spore', 'glass', 'cinder', 'forest'])
-    frontierSprites[id] = Array.from({ length: 5 }, (_, i) => frontierSprite(id, i));
+  // The first three of each site give way to the region's own decor (o.local below), so only the last two are kept. All are
+  // painted, and the draws of a fourth set made: the places of the props come from the same stream of random numbers.
+  for (const id of ['spore', 'glass', 'cinder'])
+    frontierSprites[id] = Array.from({ length: 5 }, (_, i) => {
+      paintProp(startSprite('brush'), id, i);
+      return i < 3 ? null : finishSprite();
+    });
+  for (let i = 0; i < 80; i++) frontArtRng();
   for (const site of frontierSites) {
     const g = startSprite();
     g.lineJoin = 'round';

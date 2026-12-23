@@ -1,5 +1,6 @@
 // Small drawing primitives for faceted relief, outlined inlay, radial paint and articulated pieces.
 import { ctx as g, cam, W, H } from '../render/canvas.js';
+import { light as softLight } from '../render/gradients.js';
 export const ink = '#111424',
   tau = Math.PI * 2;
 export const visible = (x, y, pad = 100) => x > cam.x - pad && x < cam.x + W + pad && y > cam.y - pad && y < cam.y + H + pad;
@@ -50,12 +51,8 @@ export function lens(x, y, w, h, c, shine = '#fff7c7') {
   trace(shine, 1.6, x - w + 2, y, x, y - h + 2, x + 2, y - h + 6);
 }
 export function light(x, y, r, c, opacity) {
-  const halo = g.createRadialGradient(x, y, 0, x, y, r);
-  halo.addColorStop(0, c);
-  halo.addColorStop(1, c + '00');
-  g.save();
-  g.globalAlpha *= opacity;
-  g.fillStyle = halo;
-  g.fillRect(x - r, y - r, r * 2, r * 2);
-  g.restore();
+  const was = g.globalAlpha;
+  g.globalAlpha = was * opacity;
+  softLight(g, x, y, r, c);
+  g.globalAlpha = was;
 }

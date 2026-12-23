@@ -11,7 +11,7 @@ import { pickGround } from '../core/projection.js';
 import { burst, toast, uiChanged } from '../core/events.js';
 import { clamp, segmentHitsCircle } from '../core/math.js';
 import { ownerOf } from '../core/party.js';
-import { asPlayer, curSlot, mouseWorld, player, projectiles, skills, state } from '../core/state.js';
+import { asPlayer, curSlot, localSlot, mouseWorld, player, projectiles, skills, state } from '../core/state.js';
 import { blood, bloodchainStrike } from '../encounters/blood.js';
 import { voidEncounter } from '../encounters/null.js';
 import { damageCow } from '../enemies/cows.js';
@@ -35,9 +35,12 @@ export function castSlot(index) {
   if (!Number.isInteger(index) || index < 0 || index >= skills.length) return;
   if (!state.started || state.dead || state.won || state.talentsPaused || blood.state === 'summoning') return;
   state.selectedSkill = index;
-  if (state.input.aimWorld || mouseWorld.known) {
-    // Remote aims have already been unprojected on the sender's camera.
-    const target = state.input.aimWorld || pickGround(state.input.aimX + cam.x, state.input.aimY + cam.y, player);
+  // Remote aims have already been unprojected on the sender's camera. A guest who sent none keeps the last one: this camera
+  // is only that of the player at this machine (also while they scout with the map).
+  const target =
+    state.input.aimWorld ||
+    (mouseWorld.known && curSlot === localSlot && pickGround(state.input.aimX + cam.x, state.input.aimY + cam.y, player));
+  if (target) {
     mouseWorld.x = target.x;
     mouseWorld.y = target.y;
     mouseWorld.known = true;
@@ -259,7 +262,7 @@ export function updateProjectile(p, dt, volley = null) {
   for (const cow of cows) {
     if (cow.hp > 0 && intersects(cow, cow.kind === 'rabbit' ? cow.r : 24)) {
       if (volley) volley.valid = false;
-      damageCow(cow, p.damage, p.skill);
+      damageCow(cow, p.damage);
       p.life = 0;
       break;
     }

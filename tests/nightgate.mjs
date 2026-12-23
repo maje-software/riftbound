@@ -202,7 +202,8 @@ try {
     const D = __riftboundDebug,
       P = D.peek();
     const { rooms, sea, dock, port, shrines, gate } = await import('/src/world/tide.js');
-    const { ruins, throne, centre, rx, ry, border, rimWall } = await import('/src/world/umbrage.js');
+    const { ruins, throne, rimWall } = await import('/src/world/umbrage.js');
+    const { basin: centre, rx, ry, border } = await import('/src/world/gloam.js');
     const { defeatEnemy } = await import('/src/player/combat.js');
     const { tideFight } = await import('/src/encounters/tide.js');
     const { gear, bag } = await import('/src/core/state.js');

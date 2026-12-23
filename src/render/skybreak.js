@@ -5,13 +5,17 @@ import { localSlot, state } from '../core/state.js';
 import { shore, causeway, surfaces, walls, isDeck } from '../world/elevation.js';
 import { cam, W, H, ctx, stillCanvas } from './canvas.js';
 import { curve, dashes } from './dashes.js';
+import { linear, orb } from './gradients.js';
+import { viewCache } from './viewCache.js';
 import { tint, plane, stroke, box, spot, pebble, grass, gem, heather, pave, star, chevron, bluff } from './travertine.js';
 
 const { PI, sin, cos } = Math;
 const seen = (x, y, w, h, pad = 160) => x + w + pad > cam.x && y + h + pad > cam.y && x - pad < cam.x + W && y - pad < cam.y + H;
 const visible = () => seen(causeway.x, 38400, 3700, 3160, 300);
 const sheets = new Map();
-let rim, marks;
+const solids = [...surfaces, ...walls],
+  deck = surfaces.find((s) => isDeck(s.id)),
+  beach = [...shore, shore[0]];
 // The low road: the way down from the causeway, and its branch to the east.
 const ROAD = [
   [
@@ -51,12 +55,32 @@ function surf(g, path, size, color) {
   g.lineWidth = size;
   g.stroke(path);
 }
-function island(g) {
-  if (!rim) {
-    rim = new Path2D();
-    for (const [x, y] of shore) rim.lineTo(x, y);
-    rim.closePath();
+let lines; // the shore, the low road and its broken centre line
+function outline() {
+  const rim = new Path2D(),
+    road = new Path2D(),
+    marks = new Path2D();
+  for (const [x, y] of shore) rim.lineTo(x, y);
+  rim.closePath();
+  for (const way of ROAD) {
+    const points = [way[0]];
+    road.moveTo(...way[0]);
+    for (let i = 1; i < way.length; i += 3) {
+      road.bezierCurveTo(...way[i], ...way[i + 1], ...way[i + 2]);
+      points.push(...curve(way[i - 1], way[i], way[i + 1], way[i + 2], 32).slice(1));
+    }
+    dashes(points, [19, 14, 10, 18], 0, marks); // no setLineDash: see render/dashes.js
   }
+  return { rim, road, marks };
+}
+// Large soft patches of sunlight, shallow water and shade.
+const PATCHES = ['#ffe57150', '#63afbc4e', '#1428418a'].map((colour) => [
+  [0, colour],
+  [1, '#2c395300'],
+]);
+const standing = viewCache(); // the land, for as long as the camera rests
+function island(g) {
+  const { rim } = (lines ??= outline());
   g.save();
   g.lineJoin = 'round';
   surf(g, rim, 400, '#1b4f676e');
@@ -65,12 +89,20 @@ function island(g) {
   surf(g, rim, 124, '#51b2ae');
   g.save();
   g.globalAlpha = 0.7 + 0.22 * sin(state.time * 1.48);
-  surf(g, dashes([...shore, shore[0]], [24, 7, 3, 10], -state.time * 13), 93 + 12 * sin(state.time * 1.5), '#eaffde');
+  surf(g, dashes(beach, [24, 7, 3, 10], -state.time * 13), 93 + 12 * sin(state.time * 1.5), '#eaffde');
   g.restore();
+  g.restore();
+  standing(g, 'land', land);
+}
+// Everything above the surf stands still.
+function land(g) {
+  const { rim, road, marks } = lines;
+  g.save();
+  g.lineJoin = 'round';
   surf(g, rim, 68, '#b8eac3');
   surf(g, rim, 34, '#92735a');
   surf(g, rim, 24, '#f9df98');
-  g.fillStyle = tint(g, 66770, 38710, 68000, 41550, '#427964', '#648857', '#487761', '#39705f', '#4f8c76');
+  g.fillStyle = linear(66770, 38710, 68000, 41550, '#427964', '#648857', '#487761', '#39705f', '#4f8c76');
   g.fill(rim);
   g.clip(rim);
   surf(g, rim, 95, '#c69660');
@@ -81,14 +113,10 @@ function island(g) {
       y = 38400 + n(i, 94) * 3230,
       r = n(i, 321) * 205 + 60;
     if (!seen(x, y, 0, 0, r)) continue;
-    const v = g.createRadialGradient(x, y, 0, x, y, r);
-    v.addColorStop(0, ['#ffe57150', '#63afbc4e', '#1428418a'][i % 3]);
-    v.addColorStop(1, '#2c395300');
-    box(g, x - r, y - r, r * 2, r * 2, v);
+    orb(g, x, y, r, PATCHES[i % 3]);
   }
   g.fillStyle = heather(g);
   g.fill(rim);
-  const span = surfaces.find((s) => isDeck(s.id));
   // Weathered compass paving in the low cloister.
   if (seen(68290, 40635, 320, 250)) {
     g.save();
@@ -111,24 +139,10 @@ function island(g) {
     box(g, -145, -144, 290, 288, heather(g));
     g.restore();
   }
-  const road = new Path2D();
-  for (const way of ROAD) {
-    road.moveTo(...way[0]);
-    for (let i = 1; i < way.length; i += 3) road.bezierCurveTo(...way[i], ...way[i + 1], ...way[i + 2]);
-  }
   surf(g, road, 114, '#27373d33');
   surf(g, road, 101, '#508d79');
   surf(g, road, 85, '#8bab80');
   g.lineCap = 'round';
-  // Its broken centre line (no setLineDash: render/dashes.js).
-  if (!marks) {
-    marks = new Path2D();
-    for (const way of ROAD) {
-      const points = [way[0]];
-      for (let i = 1; i < way.length; i += 3) points.push(...curve(way[i - 1], way[i], way[i + 1], way[i + 2], 32).slice(1));
-      dashes(points, [19, 14, 10, 18], 0, marks);
-    }
-  }
   surf(g, marks, 39, '#efeaca3b');
   // The intermittent turquoise paving identifies the low route from a distance.
   for (let j = 0; j < 40; j++) {
@@ -140,13 +154,13 @@ function island(g) {
     gem(g, x, y - 2, 15, 8, '#c9dbab');
     gem(g, x, y - 2, 8, 5, '#2b7d7b');
   }
-  for (const s of [...surfaces, ...walls]) {
+  for (const s of solids) {
     if (!seen(s.x, s.y, s.w, s.h)) continue;
     const a = s.x,
       b = s.y + s.h,
       d = s.height ?? s.z;
-    if (s === span) {
-      box(g, a, s.y - 28, s.w, s.h + 54, tint(g, 0, s.y - 28, 0, b + 26, '#15132800', '#1116269f', '#0d1829b9', '#16203400'));
+    if (s === deck) {
+      box(g, a, s.y - 28, s.w, s.h + 54, linear(0, s.y - 28, 0, b + 26, '#15132800', '#1116269f', '#0d1829b9', '#16203400'));
     } else {
       const r = Math.min(46, d * 0.51);
       plane(
@@ -165,7 +179,7 @@ function island(g) {
         a,
         b,
       );
-      box(g, a, b - 2, s.w, r * 0.59, tint(g, 0, b, 0, b + r * 0.59, '#22203473', '#16192d00'));
+      box(g, a, b - 2, s.w, r * 0.59, linear(0, b, 0, b + r * 0.59, '#22203473', '#16192d00'));
     }
   }
   g.restore();
@@ -203,11 +217,7 @@ export function drawSkybreak() {
 }
 export function skybreakObjects(add) {
   if (!visible()) return;
-  queueObjects(add);
-}
-
-function queueObjects(add) {
-  for (const s of [...surfaces, ...walls]) {
+  for (const s of solids) {
     if (!seen(s.x, s.y, s.w, s.h, 230)) continue;
     if (isDeck(s.id)) {
       add(s.y + s.h, paint, s);
@@ -282,6 +292,10 @@ function paint(s) {
   );
   place(a, s, s.height || isDeck(s.id) ? s.y + s.h : s.y);
 }
+const BEACON = [
+  [0, '#ffcd47bc'],
+  [1, '#e3681500'],
+];
 function beacon({ x, y, tall }) {
   const g = ctx,
     t = state.time,
@@ -293,10 +307,7 @@ function beacon({ x, y, tall }) {
   box(g, x - 11, u - 5, 22, 9, '#493d49');
   box(g, x - 10, u - 4, 20, 4, '#ffc779');
   if (!tall) return;
-  const light = g.createRadialGradient(x, u - 14, 0, x, u - 14, 40);
-  light.addColorStop(0, '#ffcd47bc');
-  light.addColorStop(1, '#e3681500');
-  spot(g, x, u - 14, 40, 40, light);
+  orb(g, x, u - 14, 40, BEACON);
   box(g, x - 8, u - 26, 16, 22, '#321f34');
   box(g, x - 5, u - 24, 10, 17, '#ffce67');
   box(g, x - 4, u - 21 + sin(t * 6 + x), 5, 12, '#fff6b7');

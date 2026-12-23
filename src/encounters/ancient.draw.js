@@ -6,6 +6,7 @@ import { clamp, hash2 } from '../core/math.js';
 import { slotById, state } from '../core/state.js';
 import { LOOKS, drawBear } from './matriarch.draw.js';
 import { H, W, cam, ctx } from '../render/canvas.js';
+import { light } from '../render/gradients.js';
 import { oval } from '../render/horses.js';
 
 const den = MATRIARCH_DEN;
@@ -13,11 +14,7 @@ const inSight = (x, y, pad) => x > cam.x - pad && x < cam.x + W + pad && y > cam
 function halo(x, y, r, color, alpha) {
   ctx.save();
   ctx.globalAlpha = clamp(alpha, 0, 1);
-  const g = ctx.createRadialGradient(x, y, r * 0.1, x, y, r);
-  g.addColorStop(0, color);
-  g.addColorStop(1, color + '00');
-  ctx.fillStyle = g;
-  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  light(ctx, x, y, r, color, 1, 0.1);
   ctx.restore();
 }
 
@@ -122,11 +119,10 @@ function drawSpiritBear(e, scale, alpha) {
     ctx.lineTo(e.x + Math.cos(a) * (r + 24) + Math.sin(t * 4 + i) * 8, e.y + Math.sin(a) * (r + 24) + float - 10);
     ctx.stroke();
   }
+  // Its own light, close around the body. (A shadow would be blurred anew for each of the bear's sixty shapes.)
+  halo(e.x, e.y + float, 135 * scale, '#4fb0ff', 0.7 * alpha);
   ctx.globalAlpha = alpha * 0.9;
-  ctx.shadowColor = '#4fb0ff';
-  ctx.shadowBlur = 18;
   drawBear({ ...e, y: e.y + float, anim: t * 0.8 }, scale, LOOKS.spirit);
-  ctx.shadowBlur = 0;
   // Old runes burn along its back.
   ctx.translate(e.x, e.y + float);
   ctx.rotate(e.face);
@@ -350,18 +346,31 @@ function drawShard(h, t) {
   ctx.lineTo(-24, 0);
   ctx.stroke();
 }
-// The cold comes down as a sky full of ice; it lands exactly when the time is up.
+// The cold comes down as a sky full of ice; it lands exactly when the time is up. The places are always the same ones,
+// and a cast spares those on its safe circles, so each cast works its list out once.
+const icefalls = new WeakMap();
+function iceOf(h) {
+  let list = icefalls.get(h);
+  if (!list) {
+    list = [];
+    for (let i = 0; i < 70; i++) {
+      const a = hash2(i, 81) * 6.283,
+        r = Math.sqrt(hash2(i, 82)) * den.r,
+        x = den.x + Math.cos(a) * r,
+        y = den.y + Math.sin(a) * r;
+      if (!h.safe.some((s) => Math.hypot(x - s.x, y - s.y) < s.r + 14))
+        list.push({ i, x, y, tall: 30 + hash2(i, 83) * 44, lean: (hash2(i, 84) - 0.5) * 20 });
+    }
+    icefalls.set(h, list);
+  }
+  return list;
+}
 function drawFallingIce(h, t) {
-  const up = Math.max(0, -t) * 420;
-  for (let i = 0; i < 70; i++) {
-    const a = hash2(i, 81) * 6.283,
-      r = Math.sqrt(hash2(i, 82)) * den.r,
-      x = den.x + Math.cos(a) * r,
-      y = den.y + Math.sin(a) * r;
-    if (!inSight(x, y, 60) || h.safe.some((s) => Math.hypot(x - s.x, y - s.y) < s.r + 14)) continue;
-    const tall = 30 + hash2(i, 83) * 44,
-      fade = t < 0 ? clamp(1 - up / 700, 0, 0.9) : clamp(1.1 - t, 0, 1);
-    if (!fade) continue;
+  const up = Math.max(0, -t) * 420,
+    fade = t < 0 ? clamp(1 - up / 700, 0, 0.9) : clamp(1.1 - t, 0, 1);
+  if (!fade) return;
+  for (const { i, x, y, tall, lean } of iceOf(h)) {
+    if (!inSight(x, y, 60)) continue;
     ctx.globalAlpha = fade * 0.5;
     oval(ctx, x, y + 3, 12, 5, '#123a7c');
     ctx.globalAlpha = fade;
@@ -375,7 +384,7 @@ function drawFallingIce(h, t) {
       ctx.lineTo(x + 9, y - up - tall);
     } else {
       ctx.moveTo(x - 12, y + 4);
-      ctx.lineTo(x + (hash2(i, 84) - 0.5) * 20, y - tall);
+      ctx.lineTo(x + lean, y - tall);
       ctx.lineTo(x + 12, y + 4);
     }
     ctx.closePath();
@@ -399,22 +408,34 @@ function drawChain(h, t) {
   ctx.setLineDash([]);
   oval(ctx, h.x, h.y, 34, 18, '#eef8ff');
   oval(ctx, h.x, h.y, 20, 10, '#2c5fae');
-  ctx.shadowColor = '#4fb0ff';
-  ctx.shadowBlur = 10;
   for (const side of [-1, 0, 1]) {
     const sx = h.x + side * 26,
       sy = h.y + Math.abs(side) * 6,
       n = Math.max(5, Math.round(d / 17)),
-      shake = strain * 5 * Math.sin(state.time * 40 + side);
+      along = Math.atan2(a.y - sy, a.x - sx),
+      shake = strain * 5 * Math.sin(state.time * 40 + side),
+      bow = (34 * (1 - strain) + 6) * (side || 0.3);
+    const linkX = (k) => sx + (a.x - sx) * k + shake * Math.sin(k * 3.14),
+      linkY = (k) => sy + (a.y - sy) * k + bow * Math.sin(k * 3.14);
+    // The glow: one soft band under the whole chain, not a blur for each of its links.
+    ctx.strokeStyle = '#4fb0ff';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let i = 0; i <= n * up; i++) ctx.lineTo(linkX(i / n), linkY(i / n));
+    for (const [width, strength] of [
+      [28, 0.12],
+      [18, 0.16],
+    ]) {
+      ctx.globalAlpha = strength;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 3.5;
     for (let i = 0; i <= n * up; i++) {
-      const k = i / n,
-        sag = Math.sin(k * 3.14) * (34 * (1 - strain) + 6) * (side || 0.3),
-        x = sx + (a.x - sx) * k + shake * Math.sin(k * 3.14),
-        y = sy + (a.y - sy) * k + sag;
       ctx.strokeStyle = strain > 0.75 ? '#ffffff' : i % 2 ? '#a9e2ff' : '#3f86ee';
-      ctx.lineWidth = 3.5;
       ctx.beginPath();
-      ctx.ellipse(x, y, 9, i % 2 ? 3 : 6, Math.atan2(a.y - sy, a.x - sx), 0, 6.283);
+      ctx.ellipse(linkX(i / n), linkY(i / n), 9, i % 2 ? 3 : 6, along, 0, 6.283);
       ctx.stroke();
     }
   }

@@ -1,7 +1,7 @@
 // The Armored Matriarch: a mother bear and her two cubs in the Pale Exile. Attacks, cub behaviour, rewards.
 import { canReach, spaceDistance } from '../combat/altitude.js';
 import { adjustDen, openDen, denSize, firstSide, gapLine } from './den.js';
-import { groundWave, hitOnce, spawnHazard } from '../combat/hazards.js';
+import { advanceMark, groundWave, hitOnce, spawnHazard } from '../combat/hazards.js';
 import { BOSS_DAMAGE, MATRIARCH_DEN } from '../core/constants.js';
 import { burst, gameSfx, shakeAtLeast, toast } from '../core/events.js';
 import { clamp } from '../core/math.js';
@@ -18,7 +18,7 @@ import { enemies } from '../world/map.js';
 const den = MATRIARCH_DEN;
 // How she fights with 0, 1 and 2 dead cubs. Change her difficulty here. Opening armour stacks multiplicatively with the frost blessing.
 // `waves`: rings per groundbreaker, all released within `within` seconds.
-export const MATRIARCH_FURY = [
+const MATRIARCH_FURY = [
   { deals: 1, takes: 0.49, tempo: 1.2, waves: 1, within: 0 },
   { deals: 1.4, takes: 1.2, tempo: 1.36, waves: 4, within: 1.05 },
   { deals: 1.75, takes: 1.35, tempo: 1.52, waves: 5, within: 2.1 },
@@ -26,7 +26,7 @@ export const MATRIARCH_FURY = [
 // What her cubs give her while they live, at first; the gifts grow to `strongest` times that within `growsFor` seconds.
 //   frost cub: `less` damage taken, and armor (1 point = 1% more health) that builds up; both fade `fades` s after its death
 //   fury cub: `more` damage, shorter windups, a wider roar, and an echo of swipes and roars behind her; gone the moment it dies
-export const BLESSING = {
+const BLESSING = {
   bothAlive: 1.2, // her maximum health while she has both
   growsFor: 90,
   strongest: 1.75,
@@ -37,16 +37,16 @@ export const BLESSING = {
 const ECHO = { later: 0.6, share: 0.5 };
 // Everyone stays further away than `far` for `after` seconds: she slumbers behind ice, and she and her cubs heal (share of
 // maximum health per second), until somebody comes `close`.
-export const SLUMBER = { far: 425, after: 2.1, close: 330, heals: 0.012, takes: 0.5 };
+const SLUMBER = { far: 425, after: 2.1, close: 330, heals: 0.012, takes: 0.5 };
 const HEALTH = 16900,
   CUB_HEALTH = 3220,
   SCARED_BELOW = 0.4, // share of health at which a cub hides behind its mother
   RETURNS_AFTER = 300;
 // Base damage for a player with up to 150 health; it grows with more (see hit()).
 const DAMAGE = { wave: 52, roar: 30, spike: 26, swipe: 32, plate: 24, charge: 36, slide: 13 };
-export const WAVE_SPEED = 235, // just faster than walking: dash or teleport through it
-  WAVE_REACH = 900,
-  WAVE_GAP = 0.22, // half the width of the opening, in radians
+const WAVE_SPEED = 235, // just faster than walking: dash or teleport through it
+  WAVE_REACH = 900;
+export const WAVE_GAP = 0.22, // half the width of the opening, in radians
   ROAR = { half: 0.6, reach: 470, blow: 1.1 },
   SWIPE = { half: 0.95, reach: 185 };
 
@@ -56,8 +56,18 @@ export const matriarch = {
   ...{ state: 'asleep', fury: 0, returnIn: 0, outside: 0, hazards: [] },
   ...{ power: 1, frost: 0, armor: 0, rage: 0 },
 };
-const matriarchEntity = () => enemies.find((e) => e.kind === 'matriarch' && e.hp > 0);
-const matriarchCubs = () => enemies.filter((e) => e.kind === 'matriarchCub' && e.hp > 0);
+// The three of them are asked for many times a tick, and the list of enemies is long: it is searched once per tick.
+let family = [],
+  foundAt = -1;
+function bears() {
+  if (foundAt !== state.time) {
+    family = enemies.filter((e) => e.matriarchMob);
+    foundAt = state.time;
+  }
+  return family;
+}
+const matriarchEntity = () => bears().find((e) => e.kind === 'matriarch' && e.hp > 0);
+const matriarchCubs = () => bears().filter((e) => e.kind === 'matriarchCub' && e.hp > 0);
 const frostShield = () => BLESSING.frost.less * matriarch.power * matriarch.frost;
 const furyBonus = () => BLESSING.fury.more * matriarch.power * matriarch.rage;
 const dealsNow = () => MATRIARCH_FURY[matriarch.fury].deals * (1 + furyBonus());
@@ -86,7 +96,7 @@ function updateBlessings(dt) {
   mother.takes = takesNow() * (asleepNow(mother) ? SLUMBER.takes : 1);
 }
 
-export function startMatriarch() {
+function startMatriarch() {
   if (encounterActive()) {
     fightBusyToast();
     return;
@@ -124,6 +134,7 @@ export function startMatriarch() {
       buried: false,
       ai: { state: 'combat', trick: 4 + side * 1.5 + simRng() * 2, cower: 0, goal: null, hits: null },
     });
+  foundAt = -1;
   act(matriarchEntity(), 'wake', 1.7);
   shakeAtLeast(16);
   gameSfx('bearRoar');
@@ -141,17 +152,18 @@ function hit(h, label) {
   if (!reaches || !hitOnce(h)) return;
   hurtPlayer(h.dmg * Math.max(1, player.max / 150), 0.65, 12, label, true, 'atLeast');
 }
-export function tickMatriarchHazards(dt) {
+const SOUNDS = { wave: 'impact', roar: 'bearRoar', spike: 'iceSpike', swipe: 'slam', plate: 'iceSpike' },
+  LASTS = { roar: 1.4, spike: 0.8, plate: 0.6, swipe: 0.25 }; // seconds after it strikes; a wave ends at its reach
+function tickMatriarchHazards(dt, guest = false) {
   const list = matriarch.hazards;
   for (let i = list.length - 1; i >= 0; i--) {
     const h = list[i],
-      waiting = h.age < h.wait;
-    h.age += dt;
+      starts = h.age < h.wait;
+    advanceMark(h, dt, guest);
     const t = h.age - h.wait;
     if (t < 0) continue;
-    const starts = waiting;
     if (starts) {
-      gameSfx({ wave: 'impact', roar: 'bearRoar', spike: 'iceSpike', swipe: 'slam', plate: 'iceSpike' }[h.kind]);
+      gameSfx(SOUNDS[h.kind]);
       if (h.kind === 'wave') shakeAtLeast(14);
     }
     forEachHittable(() => {
@@ -168,8 +180,7 @@ export function tickMatriarchHazards(dt) {
         if (starts && d < h.r + player.r * 0.6) hit(h, 'FLYING ICE ARMOR');
       } else if (starts && d < SWIPE.reach + player.r && angleOff(a, h.angle) < SWIPE.half) hit(h, 'THE MATRIARCH SWIPES');
     });
-    if (h.kind === 'wave' ? waveRadius(h) > WAVE_REACH : t > { roar: 1.4, spike: 0.8, plate: 0.6, swipe: 0.25 }[h.kind])
-      list.splice(i, 1);
+    if (h.kind === 'wave' ? waveRadius(h) > WAVE_REACH : t > LASTS[h.kind]) list.splice(i, 1);
   }
 }
 function addHazard(kind, x, y, wait, extra, share = 1) {
@@ -179,7 +190,7 @@ function addHazard(kind, x, y, wait, extra, share = 1) {
 }
 
 // ---- The fight -------------------------------------------------------------------------------------------
-export function updateMatriarch(dt) {
+function updateMatriarch(dt) {
   const m = matriarch;
   if (m.state === 'away') {
     if ((m.returnIn -= dt) <= 0) m.state = 'asleep';
@@ -198,13 +209,14 @@ export function updateMatriarch(dt) {
     toast('THE MATRIARCH RETURNS TO HER DEN');
   }
 }
-export function resetMatriarch() {
+function resetMatriarch() {
+  foundAt = -1;
   for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].matriarchMob) enemies.splice(i, 1);
   matriarch.hazards.length = 0;
   matriarch.fury = 0;
   if (matriarch.state === 'fighting') matriarch.state = 'asleep';
 }
-export function matriarchKill(en) {
+function matriarchKill(en) {
   if (en.kind === 'matriarch') {
     finishMatriarch(en);
     return;
@@ -291,7 +303,7 @@ function bump(e, damage, label) {
       hurtPlayer(damage * BOSS_DAMAGE * dealsNow() * Math.max(1, player.max / 150), 0.65, 10, label);
     });
 }
-export function updateMatriarchMob(e, dt) {
+function updateMatriarchMob(e, dt) {
   e.hit = Math.max(0, e.hit - dt);
   e.slow = Math.max(0, e.slow - dt);
   e.actT += dt;
@@ -638,7 +650,7 @@ export const matriarchFight = {
   state: matriarch,
   syncSkip: ['hazards'],
   hazards: () => [['M', matriarch.hazards]],
-  guestTick: tickMatriarchHazards,
+  guestTick: (dt) => tickMatriarchHazards(dt, true),
   everywhere: true,
   storm: true,
   cage: () => (matriarch.state === 'fighting' ? den : null),

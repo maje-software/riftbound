@@ -4,11 +4,11 @@ import { terraces, terraceWeight } from './terraces.js';
 import { scarps, lip, nearbyRims } from './scarps.js';
 import { provinces } from './provinces.js';
 import { villages } from './coast.js';
-import { DEEP, SKY, OVERWORLD_WIDTH as W, SOUTHLANDS, far, world, pocketAt } from '../core/constants.js';
+import { DEEP, HEARTHMERE, SKY, OVERWORLD_WIDTH as W, SOUTHLANDS, far, world, pocketAt } from '../core/constants.js';
 import { clamp, terrainNoise as noise, terrainSmooth as smooth } from '../core/math.js';
 import { crags } from './gloam.js';
 import { rivers, bridges } from './rivers.js';
-import { coast, inlandDistance, land, west, decks, rooms, shore, wreck } from './tide.js';
+import { coast, inlandDistance, land, west, decks, rooms, shore, wreckAt } from './tide.js';
 import { FACTIONS, HOLD_R } from './front.js';
 
 // Values at lattice points are cubic B-spline controls. Every derivative along an axis is a
@@ -78,7 +78,7 @@ function interior(x, y, z) {
     else floor = 84 - 56 * smooth(1490, 2100, dx) + 83 * smooth(2590, 3270, dx);
   } else if (y > 20000) {
     floor = 106 - 42 * smooth(rooms[0].x + 948, rooms[1].x - 988, x) - 57 * smooth(rooms[1].x + 988, rooms[2].x - 1068, x);
-  } else if (wreck({ x, y })) {
+  } else if (wreckAt(x, y)) {
     floor = 5 + 32 * smooth(decks[0].x + 625, decks[1].x - 625, x) + 35 * smooth(decks[1].x + 625, decks[2].x - 625, x);
   } else {
     // Vesperra's headlands rise inland from each bay. Neighbouring islands can share a saddle.
@@ -167,7 +167,7 @@ function surfaceFeatures(field) {
   }
   for (const [i, v] of villages.entries()) {
     const r = i === 0 ? 995 : 280;
-    brush(field, v.x, v.y, r + 225, (z, d) => blend([17, 26, 19, 55, 35, 57][i], z, smooth(r - 60, r + 225, d)));
+    brush(field, v.x, v.y, r + 225, (z, d) => blend(v.grade, z, smooth(r - 60, r + 225, d)));
   }
   // Sheltered towns and clearings. The roads inherit the surrounding grade outside the gates.
   const settle = (x, y, r, target) =>
@@ -177,7 +177,7 @@ function surfaceFeatures(field) {
   for (const p of provinces) {
     brush(field, p.x, p.y, p.r + 175, (z, d) => blend(p.grade + 0.1 * z, z, smooth(p.r - 50, p.r + 175, d)));
   }
-  settle(far(1000), far(5060), 1450, 16);
+  settle(HEARTHMERE.x, HEARTHMERE.y, 1450, 16);
   settle(FACTIONS.sun.hold.x, FACTIONS.sun.hold.y, HOLD_R, 39);
   settle(FACTIONS.moon.hold.x, FACTIONS.moon.hold.y, HOLD_R, 78);
   settle(far(1780), far(2010), 320, 29);
@@ -228,8 +228,12 @@ function build(layer) {
     const y = j * cell - apron;
     for (let i = 0; i < cols; i++) {
       const x = i * cell - apron;
-      // Flight and cave maps end at the mainland. Skip unused controls beyond the apron.
-      if (layer && x > W + apron) break;
+      // Flight and cave maps end at the mainland. Beyond the apron the ground goes on level: left at 0, the slope limit
+      // below would pull the whole east rim down to it.
+      if (layer && x > W + apron) {
+        field.fill(field[j * cols + i - 1], j * cols + i, (j + 1) * cols);
+        break;
+      }
       const z = worn(x, y, layer);
       field[j * cols + i] = clamp(!layer && x > W ? interior(x, y, z) : z, 0, 150);
     }
@@ -321,7 +325,7 @@ export function landName(x, y) {
   if (y >= DEEP - 1200) return 'Underroads';
   if (y >= SKY - 1200) return 'Skyreach';
   const place = pocketAt(x, y);
-  if (place === 'tide') return wreck({ x, y }) ? 'Mercy decks' : 'Vesperra';
+  if (place === 'tide') return wreckAt(x, y) ? 'Mercy decks' : 'Vesperra';
   if (place) return names[place];
   if (z < 1) return 'Tidal shelf';
   if (z < 28) return 'Lowlands';

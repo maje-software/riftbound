@@ -284,22 +284,30 @@ export function stepSupport(a, x, y) {
   }
   return { ...pos, ok: true, reason: '' };
 }
+// What the last step of a body did, in numbers: every creature does this every tick. terrainState() puts it into words.
 export function recordStep(a, fromZ, walked, collision, fromId = a.surfaceId) {
-  const dz = (a.z || 0) - fromZ;
-  const motion = !walked ? 'idle' : Math.abs(dz) < 1e-6 ? 'walking' : dz > 0 ? 'climbing' : 'descending';
-  const label = (id) => id || 'ground';
+  let step = last.get(a);
+  if (!step) last.set(a, (step = { dz: 0, walked: false, collision: '', from: '', to: '' }));
+  step.dz = (a.z || 0) - fromZ;
+  step.walked = walked;
+  step.collision = collision;
+  step.from = fromId;
+  step.to = a.surfaceId;
+}
+const label = (id) => id || 'ground';
+export function terrainState(a) {
+  const p = support(a.x, a.y, a.surfaceId);
+  const { dz = 0, walked, collision, from, to } = last.get(a) || {};
   const change =
-    fromId !== a.surfaceId
-      ? label(fromId) + ' → ' + label(a.surfaceId)
+    from !== to
+      ? label(from) + ' → ' + label(to)
       : Math.abs(dz) > 0.0001
         ? (dz > 0 ? '+' : '') + dz.toFixed(2) + ' Z'
         : 'level';
-  last.set(a, { motion, transition: collision && !walked ? 'blocked' : change, collision: collision || 'clear' });
-}
-export function terrainState(a) {
-  const p = support(a.x, a.y, a.surfaceId);
   return {
-    ...(last.get(a) || { motion: 'idle', collision: 'clear', transition: 'level' }),
+    motion: !walked ? 'idle' : Math.abs(dz) < 1e-6 ? 'walking' : dz > 0 ? 'climbing' : 'descending',
+    transition: collision && !walked ? 'blocked' : change,
+    collision: collision || 'clear',
     valid: Math.abs((a.z || 0) - p.z) < 0.001 && !obstruction(p, a.r || 13),
   };
 }

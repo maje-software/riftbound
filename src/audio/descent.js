@@ -87,6 +87,18 @@ export function descentPCM(key) {
   return data;
 }
 
+const buffers = new Map(); // key -> the cue ready to play
+function descentBuffer(ac, key) {
+  let buffer = buffers.get(key);
+  if (!buffer) {
+    const data = descentPCM(key);
+    buffer = ac.createBuffer(1, data.length, fs);
+    buffer.getChannelData(0).set(data);
+    buffers.set(key, buffer);
+  }
+  return buffer;
+}
+
 export function descentCue(audio, name, actor, pid, remote) {
   const { ac, fx, voice } = audio;
   const tenor = actor?.bodyId === 'female' ? 'alto' : 'tenor';
@@ -98,13 +110,10 @@ export function descentCue(audio, name, actor, pid, remote) {
   const notes = [];
   const sounds = name === 'abyssFall' ? [tenor, 'wind'] : [name];
   for (const key of sounds) {
-    const data = descentPCM(key);
-    const buffer = ac.createBuffer(1, data.length, fs);
-    buffer.getChannelData(0).set(data);
     const source = ac.createBufferSource(),
       gain = ac.createGain();
     gain.gain.value = remote ? 0.26 : 1;
-    source.buffer = buffer;
+    source.buffer = descentBuffer(ac, key);
     if (key === tenor) source.playbackRate.value = actor?.raceId === 'stonekin' ? 0.88 : 1;
     source.connect(gain);
     gain.connect(key === tenor ? voice : fx);

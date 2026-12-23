@@ -1,14 +1,14 @@
 // Baked terrain, live scenery and blood world. Refine the preview without blocking character selection.
 import TerrainWorker from './terrain.worker.js?worker&inline';
 import { paintTerrain, paintCorruption } from './terrain.js';
-import { coverState, groundCover } from './landscape.js';
+import { groundCover } from './landscape.js';
 import { GROW, NORTH_EXPANSION, OVERWORLD_WIDTH, far, terrainStep as targetStep, world } from '../core/constants.js';
 import { terrainSmooth } from '../core/math.js';
 import { terrainSeed } from '../core/seed.js';
 import { state } from '../core/state.js';
 import { blood, worldBloodAmount } from '../encounters/blood.js';
 import { H, W, cam, canvas, ctx, liveCanvas, stillCanvas } from './canvas.js';
-import { paintRivers, paintRoadMask } from './rivers.js';
+import { paintRivers, paintRoadMask, paintRoadStones } from './rivers.js';
 import { shadowSprite } from './trees.js';
 import { obstacles, plainsPlants, trees } from '../world/map.js';
 export let terrainStep = Math.max(48, targetStep);
@@ -70,19 +70,20 @@ function texture({ width, height, pixels }) {
   return c;
 }
 export let groundTextures;
-// The ground under the view (terrain, detail veil, rocks) is painted once into a cache a little larger than the screen, at the
-// screen's resolution, and each frame copies its part of it: one image copy instead of a texture, a full-screen pattern and
-// every rock. It is painted again when the view nears its edge, the zoom or resolution changes, or what it shows changes.
+// The ground under the view (terrain, brush, banks) is painted once into a cache a little larger than the screen, at the
+// screen's resolution, and each frame copies its part of it: one image copy instead of a texture and every patch of brush. It
+// is painted again when the view nears its edge, the zoom or resolution changes, or a finer texture arrives. The blood world
+// has a cache of its own, which is laid over the first while it fades.
 const MARGIN = 320; // world units of ground painted beyond each edge of the view
-let cache = null; // { canvas, g, x, y, w, h, s, tex, cover }
-function paintCache(x, y, w, h, s) {
+const caches = { land: null, blood: null }; // { canvas, g, x, y, w, h, s, tex }
+function paintCache(name, tex, step, x, y, w, h, s) {
   const cx = Math.max(0, x - MARGIN),
     cy = Math.max(0, y - MARGIN),
     cw = Math.min(OVERWORLD_WIDTH, x + w + MARGIN) - cx,
     ch = Math.min(world.h, y + h + MARGIN) - cy,
     pw = Math.ceil(cw * s),
-    ph = Math.ceil(ch * s);
-  cache ??= { canvas: liveCanvas(1, 1, { alpha: false }) };
+    ph = Math.ceil(ch * s),
+    cache = (caches[name] ??= { canvas: liveCanvas(1, 1, { alpha: false }) });
   const c = cache.canvas;
   if (c.width !== pw || c.height !== ph) {
     c.width = pw;
@@ -93,9 +94,16 @@ function paintCache(x, y, w, h, s) {
   g.setTransform(s, 0, 0, s, -cx * s, -cy * s);
   g.imageSmoothingEnabled = true;
   g.imageSmoothingQuality = 'low';
-  g.drawImage(groundTextures[0], cx / terrainStep, cy / terrainStep, cw / terrainStep, ch / terrainStep, cx, cy, cw, ch);
+  g.drawImage(tex, cx / step, cy / step, cw / step, ch / step, cx, cy, cw, ch);
   groundCover(cx, cy, cw, ch, g);
-  Object.assign(cache, { x: cx, y: cy, w: cw, h: ch, s, tex: groundTextures[0], cover: coverState() });
+  return Object.assign(cache, { x: cx, y: cy, w: cw, h: ch, s, tex });
+}
+function layGround(name, tex, step, x, y, w, h) {
+  const s = canvas.width / W;
+  let c = caches[name];
+  if (!c?.g || c.s !== s || c.tex !== tex || x < c.x || y < c.y || x + w > c.x + c.w || y + h > c.y + c.h)
+    c = paintCache(name, tex, step, x, y, w, h, s);
+  ctx.drawImage(c.canvas, (x - c.x) * s, (y - c.y) * s, w * s, h * s, x, y, w, h);
 }
 export function drawContinuousGround() {
   const x = Math.max(0, cam.x - 24),
@@ -109,33 +117,13 @@ export function drawContinuousGround() {
     refineBlood = false;
     setTimeout(() => refine(true), 0);
   }
-  if (corruption === 0) {
-    const s = canvas.width / W;
-    if (
-      !cache?.g ||
-      cache.s !== s ||
-      cache.tex !== groundTextures[0] ||
-      cache.cover !== coverState() ||
-      x < cache.x ||
-      y < cache.y ||
-      x + w > cache.x + cache.w ||
-      y + h > cache.y + cache.h
-    )
-      paintCache(x, y, w, h, s);
-    ctx.drawImage(cache.canvas, (x - cache.x) * s, (y - cache.y) * s, w * s, h * s, x, y, w, h);
-    ctx.fillStyle = `rgba(78,85,148,${0.025 + 0.035 * (0.5 + 0.5 * Math.sin(state.time * 0.19))})`;
-    ctx.fillRect(x, y, w, h);
-    return;
-  }
-  // While the blood covers the world it fades in and out: painted live, as before.
-  if (corruption < 1)
-    ctx.drawImage(groundTextures[0], x / terrainStep, y / terrainStep, w / terrainStep, h / terrainStep, x, y, w, h);
+  if (corruption < 1) layGround('land', groundTextures[0], terrainStep, x, y, w, h);
   if (corruption > 0) {
     ctx.save();
     ctx.globalAlpha = corruption;
-    ctx.drawImage(bloodWorldTexture, x / bloodStep, y / bloodStep, w / bloodStep, h / bloodStep, x, y, w, h);
+    layGround('blood', bloodWorldTexture, bloodStep, x, y, w, h);
     ctx.restore();
-  }
+  } else caches.blood = null;
   if (corruption < 1) {
     ctx.fillStyle = `rgba(78,85,148,${(1 - corruption) * (0.025 + 0.035 * (0.5 + 0.5 * Math.sin(state.time * 0.19)))})`;
     ctx.fillRect(x, y, w, h);
@@ -206,6 +194,7 @@ function bakeGroundDetails() {
   }
 
   ctx.restore();
+  paintRoadStones(ctx);
   paintRivers(ctx);
   for (const t of trees) {
     const q = t.scale;

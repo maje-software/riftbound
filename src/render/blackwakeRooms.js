@@ -3,13 +3,14 @@ import { ctx as g, cam, W, H, stillCanvas, onSurface } from './canvas.js';
 import { at, art, box, circle, fade, line, shine, seeded, plate, blaze } from './battlePaint.js';
 import { state } from '../core/state.js';
 import { stairOpen, crown } from '../world/bloodCourt.js';
+import { prettyKey } from '../ui/bindings.js';
 import { lancet } from './crimsonHall.js';
 const ink = '#100e1b',
   brass = '#bf8054',
   wax = '#ffdb95',
   red = '#ed3356',
   sides = [-1, 1];
-const { sin, cos, PI } = Math;
+const { sin, PI } = Math;
 const schemes = [
   { stone: ['#362532', '#46313f', '#3b2a38', '#402b39'], inlay: '#b27751', ground: '#802337', cloth: '#a9233c', glow: '#ff8637' },
   { stone: ['#26243a', '#312c46', '#282a41', '#2f2b3c'], inlay: '#b98b68', ground: '#472757', cloth: '#65295f', glow: '#ed8cff' },
@@ -245,7 +246,7 @@ function wall(room, p) {
     for (let x = 126; x < w + 60; x += 84) {
       box(x, 512, 83, 103, fade(0, 512, 0, 618, '#78525a', ink, '#291326', ink));
       line(brass, 2, x, 516, x + 83, 516);
-      if (x % 3 === 0) diamond(x + 41, 560, 1.2, red);
+      diamond(x + 41, 560, 1.2, red);
     }
     line(brass, 3, 132, 525, w + 17, 525);
     g.restore();
@@ -355,7 +356,7 @@ export function drawRoom(room) {
       line('#ebbd6ac2', 2, -w + 16, 295, w - 16, 295);
       for (let j = -2; j <= 2; j++) diamond(176 * j, 295, 0.6, wax);
     }
-    plate(open ? 'ASCEND · E' : 'STAIR SEALED', 0, -696, open ? '#9bffdc' : wax);
+    plate(open ? 'ASCEND · ' + prettyKey('e') : 'STAIR SEALED', 0, -696, open ? '#9bffdc' : wax);
     plate('BLACKWAKE HOLD', 0, 561, wax);
     for (let i = 0; i < 56; i++) {
       const x = sin(41.53 * i) * w + sin(t + i) * 9,

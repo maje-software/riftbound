@@ -1,4 +1,4 @@
-// Only walking changes the chart. Panning does not count.
+// The mist over the atlas. Only walking changes the chart (chartWalk). Panning does not count.
 import { worldSeed } from '../core/seed.js';
 import { stillCanvas } from './canvas.js';
 import { player } from '../core/state.js';
@@ -68,13 +68,13 @@ function shade(frame, cells, zone, reset = true) {
 }
 
 const layers = ['ground', 'sky', 'deep', 'tide'];
-const charts = new Map();
+const charts = new Map(); // id -> { cells: all that were walked, fresh: those the mask does not show yet, last }
 function chartId(z) {
   // Keep local charts of migrated heroes separate from humans of the same class and seed.
   const origin = progress().homeDistrict === 'claw' ? 'vulpin' : player.raceId;
   return 'rift.survey.3.' + worldSeed + '.' + origin + '.' + player.classId + '.' + z;
 }
-function readCells(z) {
+function chartOf(z) {
   const id = chartId(z);
   if (!charts.has(id)) {
     let cells;
@@ -83,7 +83,7 @@ function readCells(z) {
     } catch {
       cells = new Set();
     }
-    charts.set(id, cells);
+    charts.set(id, { cells, fresh: [] });
   }
   return charts.get(id);
 }
@@ -93,22 +93,51 @@ export function visitedMainland({ x, y }) {
   return visitedOn({ x, y }, 'ground');
 }
 export function visitedOn({ x, y }, layer) {
-  return readCells(layer).has(Math.floor(x / cell) + stride * Math.floor(groundY(y) / cell));
+  return chartOf(layer).cells.has(Math.floor(x / cell) + stride * Math.floor(groundY(y) / cell));
 }
 // The portable campaign is a snapshot of walked cells. Debug reveal is never persisted.
 export function atlasData() {
-  return Object.fromEntries(layers.map((z) => [z, [...readCells(z)]]));
+  return Object.fromEntries(layers.map((z) => [z, [...chartOf(z).cells]]));
 }
 function persist(id, cells) {
   try {
     localStorage.setItem(id, JSON.stringify([...cells]));
   } catch {}
 }
+// Walked but not written down yet. A whole chart is thousands of numbers and a runner enters a new cell every second or
+// two, so after one is written the next waits a few seconds, or for the page to close (ui/mapFrame.js).
+const unsaved = new Set();
+let savedAt = -Infinity;
+export function saveWalk() {
+  if (!unsaved.size) return;
+  for (const id of unsaved) persist(id, charts.get(id).cells);
+  unsaved.clear();
+  savedAt = performance.now();
+}
+// Called every frame of play: the country around the hero is known from now on.
+export function chartWalk() {
+  if (unsaved.size && performance.now() - savedAt > 4000) saveWalk();
+  const z = chartKey();
+  if (!layers.includes(z)) return;
+  const chart = chartOf(z),
+    here = Math.floor(player.x / cell) + Math.floor(groundY(player.y) / cell) * stride;
+  if (chart.last === here) return;
+  chart.last = here;
+  const before = chart.fresh.length;
+  for (let i = -4; i <= 4; i++)
+    for (let j = -4; j <= 4; j++) {
+      const k = here + i + j * stride;
+      if (i * i + j * j > 17 || chart.cells.has(k)) continue;
+      chart.cells.add(k);
+      chart.fresh.push(k);
+    }
+  if (chart.fresh.length > before) unsaved.add(chartId(z));
+}
 export function restoreAtlas(data) {
   for (const z of layers) {
     if (!Array.isArray(data[z])) continue;
     const cells = new Set(data[z].filter((k) => Number.isSafeInteger(k) && k >= -25000 && k <= 172000));
-    charts.set(chartId(z), cells);
+    charts.set(chartId(z), { cells, fresh: [] });
     persist(chartId(z), cells);
   }
   frames.clear();
@@ -116,34 +145,15 @@ export function restoreAtlas(data) {
 export function fog(g, w, h, view, named, z = chartKey()) {
   if (!layers.includes(z)) return allVisible;
   const id = chartId(z),
-    charted = readCells(z);
-  const refresh = !frames.has(id);
-  if (refresh) {
-    // Two independent charts can be visible. Never let a distant shore count as a visit.
+    { cells: charted, fresh } = chartOf(z);
+  let frame = frames.get(id);
+  if (!frame) {
+    // Both shores can be on one map, each with its own mask.
     if (frames.size >= 3) frames.delete(frames.keys().next().value);
-    frames.set(id, {});
-  }
-  const frame = frames.get(id);
-  const cx = Math.floor(player.x / cell),
-    cy = Math.floor(groundY(player.y) / cell),
-    here = cx + cy * stride;
-  if (z === chartKey() && frame.last !== here) {
-    frame.last = here;
-    const fresh = [];
-    for (let i = -4; i <= 4; i++)
-      for (let j = -4; j <= 4; j++) {
-        const k = here + i + j * stride;
-        if (i * i + j * j <= 17 && !charted.has(k)) {
-          charted.add(k);
-          fresh.push(k);
-        }
-      }
-    if (fresh.length) {
-      if (!refresh) shade(frame, fresh, z, false);
-      persist(id, charted);
-    }
-  }
-  if (refresh) shade(frame, charted, z);
+    frames.set(id, (frame = {}));
+    shade(frame, charted, z);
+  } else if (fresh.length) shade(frame, fresh, z, false);
+  fresh.length = 0;
   const mask = frame.mask;
   if (survey.debug) return allVisible;
   const size = cell * view.scale,

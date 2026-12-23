@@ -5,7 +5,7 @@ import {progress} from '../player/progress.js';
 import { packTargets, toggleTargets } from './practice.js';
 import { channel, debugOn } from './console.js';
 import { player, state } from '../core/state.js';
-import { canvas, ctx as g, zoom, cam } from '../render/canvas.js';
+import { H, W, canvas, ctx as g, zoom, cam } from '../render/canvas.js';
 import { activePanel } from '../ui/panels.js';
 import { frontTab } from '../ui/frontierPanel.js';
 import { talking } from '../ui/dialogue.js';
@@ -78,9 +78,8 @@ function nextLookout(living=false) {
     [3440,16302,'DAWN MARKET'],
     ...spans.filter(s=>s.cave).map(s=>[s.cx,s.cy,'BENEATH '+s.name.toUpperCase()])
   ];
-  if(!living)stop = (stop + 1) % stops.length;
   if(living)progress().skyborne=true;
-  const [x, y, name] = living?tour[excursion++%tour.length]:stops[stop];
+  const [x, y, name] = living?tour[excursion++%tour.length]:stops[stop++ % stops.length];
   for (let r = 0; r <= 320; r += 32) {
     for (let i = 0; i < 16; i++) {
       const angle = (i * Math.PI) / 8,
@@ -223,7 +222,14 @@ function slopes() {
         tag(p.x, p.y, fmt(z), aqua);
     }
 }
+// Nothing of a box (a surface or a wall, up to its top) is in view.
+const unseen = (b, top) => b.x + b.w < cam.x || b.x > cam.x + W || b.y + b.h < cam.y || b.y - top > cam.y + H;
+let edgesOf = null; // surface id -> its solid edges
 function wireframe() {
+  if (!edgesOf) {
+    edgesOf = new Map();
+    for (const e of solidEdges) edgesOf.has(e.owner) ? edgesOf.get(e.owner).push(e) : edgesOf.set(e.owner, [e]);
+  }
   polygon(
     shore.map(([x, y]) => screen(x, y)),
     aqua,
@@ -232,6 +238,7 @@ function wireframe() {
   polygon(level(causeway), aqua, 0.07);
   label(causeway, 'CAUSEWAY  0', 0, aqua);
   for (const s of surfaces) {
+    if (unseen(s, 400)) continue;
     const walk = s.slope <= MAX_SLOPE;
     const color = walk ? aqua : coral;
     const foot = level(s);
@@ -240,8 +247,7 @@ function wireframe() {
     for (let i = 0; i < 4; i++) edge(foot[i], top[i], blue);
     polygon(top, color, player.surfaceId === s.id ? 0.18 : 0.08);
     // Only the solid portions are coral. Open intervals mark genuine connections to ramps or another surface.
-    for (const { owner, x1, y1, x2, y2 } of solidEdges) {
-      if (owner !== s.id) continue;
+    for (const { x1, y1, x2, y2 } of edgesOf.get(s.id) || []) {
       const z1 = surfaceZ(s, x1, y1),
         z2 = surfaceZ(s, x2, y2);
       edge(screen(x1, y1, z1), screen(x2, y2, z2), coral, 3);
@@ -262,6 +268,7 @@ function wireframe() {
     label(s, s.id.toUpperCase() + '  ' + (s.axis ? '0–' : '') + s.z, surfaceZ(s, s.x + s.w / 2, s.y + s.h / 2), color);
   }
   for (const wall of walls) {
+    if (unseen(wall, wall.z + wall.height + 400)) continue;
     const base = level(wall, wall.z);
     const top = level(wall, wall.z + wall.height);
     if (wall.z) polygon(level(wall), blue, 0, true);

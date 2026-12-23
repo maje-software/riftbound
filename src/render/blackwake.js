@@ -1,5 +1,6 @@
 // The vaulted basin. Ground markings follow the terrain, then the fortress, flames and moving banners rise at their own feet.
-import { H, W, cam, ctx as g, stillCanvas } from './canvas.js';
+import { H, W, cam, ctx as g, onSurface, stillCanvas } from './canvas.js';
+import { ribbon } from './ribbon.js';
 import { state } from '../core/state.js';
 import { hash2 } from '../core/math.js';
 import { progress } from '../player/progress.js';
@@ -94,7 +95,10 @@ function cobbles() {
     path(line, '#0d0b1894', 137);
     path(line, '#9c6d56', 125);
     path(line, '#2c212e', 120);
-    path(line, stones, 109);
+    g.beginPath();
+    ribbon(g, line, 54.5);
+    g.fillStyle = stones;
+    g.fill();
   }
   for (const q of wards) {
     const x = q.x - X,
@@ -130,6 +134,12 @@ function cobbles() {
       );
     }
 }
+// For plate(): something that draws with the shared context `g`.
+const once = (paint) => (b) =>
+  onSurface(b, () => {
+    g.lineCap = g.lineJoin = 'round';
+    paint();
+  });
 function doorstep() {
   for (let i = 0; i < 12; i++) {
     const y = -67 + i * 10.5,
@@ -158,12 +168,8 @@ function doorstep() {
   }
 }
 
-function vent(o, t) {
-  if (!visible(o.x, o.y, Math.max(o.w, o.h) + 134)) return;
-  g.save();
-  g.translate(o.x, o.y);
-  g.rotate(o.a);
-  aura(g, 0, 0, o.w * 1.78, o.h * 1.58, '#ff460665');
+// All of a lava pit that keeps still: its rims, the cracks in the cooling glass, the slag and the rocks around it.
+function pit(o) {
   for (const [scale, c] of [
     [1.065, '#170e1f'],
     [1.01, '#9f2824'],
@@ -225,12 +231,29 @@ function vent(o, t) {
     poly(g, '#1d1224', x - w, y, x - w * 0.67, y - h * 0.61, x + w * 0.33, y - h, x + w, y, x + w * 0.1, y + 5);
     poly(g, '#55313c', x - w, y, x - w * 0.67, y - h * 0.61, x + w * 0.33, y - h, x, y - 6);
     poly(g, '#a04532', x - w * 0.67, y - h * 0.61, x + w * 0.33, y - h, x - w * 0.41, y - h * 0.43);
-    if (j % 5 === 2) {
-      const u = (t * 0.57 + j * 0.13) % 1;
-      g.globalAlpha = sin(u * PI);
-      oval(x + sin(t * 5 + j) * 10, y - h - u * 49, 2 - u, 4 - 2 * u, '#ffe66d');
-      g.globalAlpha = 1;
-    }
+  }
+}
+function vent(o, t) {
+  if (!visible(o.x, o.y, Math.max(o.w, o.h) + 134)) return;
+  g.save();
+  g.translate(o.x, o.y);
+  g.rotate(o.a);
+  aura(g, 0, 0, o.w * 1.78, o.h * 1.58, '#ff460665');
+  // Whole pictures of a pixel and a quarter to a unit: ten pits, up to 900 units long.
+  const w = 8 * Math.ceil((1.1 * o.w + 30) / 4),
+    h = 4 * Math.ceil((1.1 * o.h + 75) / 4);
+  plate('pit' + o.x, w, 2 * h, h, once(() => pit(o)), 1.25);
+  for (let j = 2; j < 31; j += 5) {
+    const a = j * 2.4,
+      u = (t * 0.57 + j * 0.13) % 1;
+    g.globalAlpha = sin(u * PI);
+    oval(
+      o.w * cos(a) + sin(t * 5 + j) * 10,
+      o.h * sin(a) - (9 + hash2(j, o.x) * 61) - u * 49,
+      2 - u,
+      4 - 2 * u,
+      '#ffe66d',
+    );
   }
   for (let i = 0; i < 21; i++) {
     const a = i * 5.8,
@@ -376,7 +399,7 @@ function seal(x, y, s, c, t) {
   g.restore();
 }
 function crown(t, p) {
-  doorstep();
+  plate('doorstep', 380, 290, 72, once(doorstep));
   const complete = p.brands === 7,
     colour = p.blackwake ? '#8cf3fb' : complete ? '#ffcf58' : '#ff5820';
   aura(g, 0, -200, 770, 441, '#fc260c60');

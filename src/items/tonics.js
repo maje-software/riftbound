@@ -1,6 +1,7 @@
 // Draughts and elixirs: bought from vendors, kept in the bag, drunk with a click.
 import { gameSfx, toast, uiChanged } from '../core/events.js';
 import { bag, player, state } from '../core/state.js';
+import { receiveHealing } from '../player/healing.js';
 import { gainXp, progress } from '../player/progress.js';
 
 const MINUTES = 5;
@@ -78,5 +79,3 @@ export function tonicGives(what) {
   for (const id in on) if (on[id] > state.time && on[id] < state.time + MINUTES * 60 + 5) sum += TONICS[id]?.give?.[what] || 0;
   return sum;
 }
-
-import { receiveHealing } from '../player/abilities/hemomancer.js';

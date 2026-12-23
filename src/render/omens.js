@@ -1,5 +1,5 @@
 // Boss-local particle choreography. Drawn at the rig, independent of ground warnings and damage.
-const { sin, cos, PI, min, max } = Math;
+const { sin, cos, PI, min } = Math;
 const both = [-1, 1];
 const tau = PI * 2;
 

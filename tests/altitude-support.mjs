@@ -15,6 +15,7 @@ try {
   await page.evaluate(async () => {
     const C = await import('/src/core/state.js');
     const H = await import('/src/player/abilities/hemomancer.js');
+    const { eclipseActive, receiveHealing } = await import('/src/player/healing.js');
     const { setSupport } = await import('/src/world/elevation.js');
     const { updateDowned } = await import('/src/player/death.js');
     const { attractLoot } = await import('/src/items/loot.js');
@@ -60,7 +61,7 @@ try {
     check(a.hp > 15 && b.hp === 15, 'Healing pulse leaked onto the lower road');
     H.startEclipse();
     H.tickCrimson(1 / 60);
-    check(!H.eclipseActive(b) && b.hp === 15, 'Eclipse leaked onto the lower road');
+    check(!eclipseActive(b) && b.hp === 15, 'Eclipse leaked onto the lower road');
     c.eclipse = 0;
     const dropped = road({ life: 20, type: 'coin', gold: 1 });
     const coins = C.lootState.coins;
@@ -82,7 +83,7 @@ try {
     check(H.writeMagic(C.curSlot).orbs[0].z === 120, 'Network orb lost height');
     road(b);
     const before = b.hp;
-    H.receiveHealing(10);
+    receiveHealing(10);
     H.tickCrimson(1 / 60);
     check(!c.bond && !c.orbs.length && !c.stream && b.hp === before, 'Spells followed a floor change');
     Object.assign(C.mouseWorld, { known: true, x: a.x, y: a.y });

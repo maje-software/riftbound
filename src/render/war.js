@@ -12,6 +12,7 @@ import { war } from '../encounters/war.js';
 import { passers } from '../world/passers.js';
 import { BANNERS, BANNER_R, FACTIONS } from '../world/front.js';
 import { H, W, cam, ctx } from './canvas.js';
+import { light } from './gradients.js';
 import { seal } from './heraldry.js';
 import { drawStrongholds } from './strongholds.js';
 
@@ -79,11 +80,7 @@ export function brazier(x, y, color) {
     const h = 15 + Math.sin(state.time * 11 + i * 2 + x) * 5;
     shape(i % 2 ? '#fff0b0' : color, [x - 8 + i * 4, y - 22], [x - 4 + i * 3, y - 22 - h], [x + i * 3, y - 22]);
   }
-  const g = ctx.createRadialGradient(x, y - 24, 4, x, y - 24, 70);
-  g.addColorStop(0, color + '66');
-  g.addColorStop(1, color + '00');
-  ctx.fillStyle = g;
-  ctx.fillRect(x - 70, y - 94, 140, 140);
+  light(ctx, x, y - 24, 70, color + '66', 1, 4 / 70);
 }
 
 // ---- Banners -----------------------------------------------------------------------------------------------------
@@ -251,9 +248,7 @@ export function drawSoldier(e) {
 // ---- Travellers ---------------------------------------------------------------------------------------------------
 export function drawTravellers(add) {
   if (!frontSettings.scenery) return;
-  for (const n of passers(state.time)) {
-    if (inView(n.x, n.y, 310)) onSpan(add, traveller, n, n.dx, n.dx * 16);
-  }
+  for (const n of passers(state.time, (x, y) => inView(x, y, 310))) onSpan(add, traveller, n, n.dx, n.dx * 16);
 }
 export function drawFront() {
   drawStrongholds(inView);

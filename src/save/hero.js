@@ -69,15 +69,31 @@ export function heroData() {
     bag,
     skills,
     lootState,
+    clock: +state.time.toFixed(2), // what the times in `progress` count on: see carryTimers()
     progress: progress(),
     chestLayout: 'covenant',
     chests: chests.filter((c) => chestOpened(c)).map((c) => c.legacyId),
   };
 }
 
+// Blessings, tonics and rumours end at a time on the world's clock. That starts anew with every session, and a guest lives by
+// the host's: carry over what was left. Older records don't tell what time it was, so there they are simply over.
+function carryTimers(d) {
+  const { faith, tonics, rumours } = d.progress,
+    since = state.time - (d.clock ?? NaN),
+    carry = (t, over) => (Number.isFinite(t + since) ? t + since : over);
+  if (faith) {
+    faith.ends = carry(faith.ends, 0);
+    faith.prayed = carry(faith.prayed, -9999);
+    faith.grace = carry(faith.grace, -1e9);
+  }
+  for (const timers of [tonics, rumours])
+    for (const id in timers) if (!((timers[id] = carry(timers[id], 0)) > state.time)) delete timers[id];
+}
 // Upgrade decoded hero data before either restore path applies talents.
 export function migrateHero(d) {
   const player = d.avatar;
+  carryTimers(d);
   // Old saves used a flatter XP curve: keep the level, measure the next one by today's curve.
   player.xp = Math.floor((player.xp * xpToNext(player.level)) / Math.max(1, player.nextXp));
   player.nextXp = xpToNext(player.level);

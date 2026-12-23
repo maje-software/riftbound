@@ -136,8 +136,8 @@ export function setupCaves() {
   for (const [a, b] of JOINS) dig(named(a), named(b), 88, rng, 330);
   for (const [name, from, angle] of VAULTS) {
     const a = named(from),
-      far = a.r + 620,
-      h = { x: a.x + Math.cos(angle) * far, y: a.y + Math.sin(angle) * far, r: 210, seed: rng() * 99, kind: 'vault', name };
+      reach = a.r + 620,
+      h = { x: a.x + Math.cos(angle) * reach, y: a.y + Math.sin(angle) * reach, r: 210, seed: rng() * 99, kind: 'vault', name };
     halls.push(h);
     dig(a, h, 80, rng, 0);
     chasms.push({ x: a.x + Math.cos(angle) * (a.r + 200), y: a.y + Math.sin(angle) * (a.r + 200), r: 150 });
@@ -260,7 +260,7 @@ export function freeSpot(x, y, pad, allowed = null) {
 // The bell road branches south from the two central halls. Added after seeded
 // generation, so all old veins, chests and vault crossings stay put.
 export const belfries = [];
-export const lowerNames = ['Bellfoundry', 'The Ember Loom', 'Pearl Ossuary', 'Silkmoth Hollow', 'Sunken Choir'];
+const lowerNames = ['Bellfoundry', 'The Ember Loom', 'Pearl Ossuary', 'Silkmoth Hollow', 'Sunken Choir'];
 export const pitches = ['Dawn', 'Tide', 'Ash'];
 export const noteColors = ['#ffd16d', '#55fdeb', '#ff886d'];
 export const tune = [1, 2, 0, 1];

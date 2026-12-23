@@ -89,7 +89,7 @@ export function advanceJump(dt) {
     player.y = drum.y + dy / k;
     setSupport(player);
   }
-  settle(x, y, r, fieldJump);
+  settle(player.x, player.y, r, fieldJump);
   if (fieldJump) setSupport(player, player.surfaceId);
   player.landT = 0.19;
   gameSfx('touchdown');

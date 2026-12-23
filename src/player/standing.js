@@ -3,7 +3,7 @@ import { gameSfx, toast, uiChanged } from '../core/events.js';
 import { progress } from './progress.js';
 
 // home: the district (world/relief.js) where the faction lives; its quartermaster stands at that camp.
-export const FACTIONS = {
+export const HOME_FACTIONS = {
   wardens: {
     name: 'Emberwatch Wardens',
     home: 'ember',
@@ -64,14 +64,14 @@ export function standing(id) {
   while (i + 1 < RANKS.length && value >= RANKS[i + 1].at) i++;
   return { value, rank: i, name: RANKS[i].name, next: RANKS[i + 1] || null };
 }
-export const factionOfHome = (home) => Object.keys(FACTIONS).find((id) => FACTIONS[id].home === home);
+export const factionOfHome = (home) => Object.keys(HOME_FACTIONS).find((id) => HOME_FACTIONS[id].home === home);
 export function addRep(id, n) {
-  if (!FACTIONS[id] || !n) return;
+  if (!HOME_FACTIONS[id] || !n) return;
   const before = standing(id).rank;
   reputation()[id] = (reputation()[id] || 0) + n;
   const after = standing(id);
   if (after.rank > before) {
-    toast(`${FACTIONS[id].name.toUpperCase()} · YOU ARE NOW ${after.name.toUpperCase()}`);
+    toast(`${HOME_FACTIONS[id].name.toUpperCase()} · YOU ARE NOW ${after.name.toUpperCase()}`);
     gameSfx('victory');
   }
   uiChanged('bag');
@@ -83,4 +83,4 @@ export function repForKill(district) {
 }
 // A quartermaster's ware that needs a rank: why it can't be bought yet, or ''.
 export const lacksStanding = (id, rank) =>
-  standing(id).rank < RANKS.findIndex((r) => r.name === rank) ? `${FACTIONS[id].name}: ${rank} needed` : '';
+  standing(id).rank < RANKS.findIndex((r) => r.name === rank) ? `${HOME_FACTIONS[id].name}: ${rank} needed` : '';

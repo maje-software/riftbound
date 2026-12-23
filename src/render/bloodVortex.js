@@ -8,8 +8,8 @@ const ease = (u) => {
   return k * k * (3 - 2 * k);
 };
 
-// Draw the far and near faces of each winding separately, leaving real space for the figure between them.
-function coils(t, size, front, returning) {
+// Two strands of ninety pieces, [near, x, y, x2, y2, width]. Far and near ones are drawn apart, with the figure between them.
+function windings(t, size, returning) {
   const height = 344 * size,
     turn = returning ? -1 : 1;
   function point(u, k) {
@@ -17,32 +17,37 @@ function coils(t, size, front, returning) {
     const r = (12 + 149 * pow(u, 1.52) + 8 * sin(u * 26 - t * 8)) * size;
     return [cos(a) * r + sin(u * 9 + t * 6) * 17 * u, -height * u + sin(a) * r * 0.23, sin(a)];
   }
-  for (let k = 0; k < 2; k++) {
+  const pieces = [];
+  for (let k = 0; k < 2; k++)
     for (let i = 0; i < 90; i++) {
       const u = i / 90,
-        v = (i + 1.16) / 90;
-      const [x, y, z] = point(u, k),
-        [a, b] = point(v, k);
-      if (z > 0 !== front) continue;
-      const w = (12 + u * 37) * (1 + 0.2 * sin(27 * u - 17 * t)) * size;
-      const fill = fade(
-        0,
-        y - w * 0.54,
-        0,
-        y + w * 0.55,
-        ...(front ? ['#ff9a7b', '#ff1641', '#a20532', '#4a0629'] : ['#a20a37', '#500827', '#270d26']),
-      );
-      g.beginPath();
-      g.moveTo(x, y - w * 0.52);
-      g.lineTo(a, b - w * 0.52);
-      g.lineTo(a, b + w * 0.48);
-      g.lineTo(x, y + w * 0.48);
-      g.closePath();
-      g.fillStyle = fill;
-      g.fill();
-      line(front ? '#ffab8687' : '#ff394679', 1.8, x, y - w * 0.39, a, b - w * 0.39);
-      if (front) line('#57051d80', 2.8, x, y + w * 0.25, a, b + w * 0.25);
+        [x, y, z] = point(u, k),
+        [a, b] = point((i + 1.16) / 90, k);
+      pieces.push([z > 0, x, y, a, b, (12 + u * 37) * (1 + 0.2 * sin(27 * u - 17 * t)) * size]);
     }
+  return pieces;
+}
+function coils(pieces, front) {
+  // Around the middle of a piece and as wide as it is, so that one gradient does for all.
+  const fill = front
+    ? fade(0, -0.54, 0, 0.55, '#ff9a7b', '#ff1641', '#a20532', '#4a0629')
+    : fade(0, -0.54, 0, 0.55, '#a20a37', '#500827', '#270d26');
+  for (const [near, x, y, a, b, w] of pieces) {
+    if (near !== front) continue;
+    g.beginPath();
+    g.moveTo(x, y - w * 0.52);
+    g.lineTo(a, b - w * 0.52);
+    g.lineTo(a, b + w * 0.48);
+    g.lineTo(x, y + w * 0.48);
+    g.closePath();
+    g.save();
+    g.translate(0, y);
+    g.scale(1, w);
+    g.fillStyle = fill;
+    g.fill();
+    g.restore();
+    line(front ? '#ffab8687' : '#ff394679', 1.8, x, y - w * 0.39, a, b - w * 0.39);
+    if (front) line('#57051d80', 2.8, x, y + w * 0.25, a, b + w * 0.25);
   }
 }
 export function vortex(atKing, u) {
@@ -71,7 +76,8 @@ export function vortex(atKing, u) {
     shine(0, 0, 108, '#ff513edd', 0.42);
     circle(0, -3, 50 * waist, 19 * waist, '#240921', 0, '#ff9074', 3);
     g.restore();
-    if (volume > 0.008) coils(t, volume, false, forming);
+    const pieces = volume > 0.008 ? windings(t, volume, forming) : [];
+    coils(pieces, false);
     if (solid > 0) {
       // Unravel the mantle from the feet upward, with the crown disappearing last.
       g.save();
@@ -85,7 +91,7 @@ export function vortex(atKing, u) {
       courtFigure({ ...e, x: 0, y: 0 });
       g.restore();
     }
-    if (volume > 0.008) coils(t, volume, true, forming);
+    coils(pieces, true);
     g.save();
     g.globalAlpha *= lift;
     for (let i = 0; i < 87; i++) {

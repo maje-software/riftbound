@@ -348,6 +348,7 @@ export function vorrakai(boss, death = 0, idle = false) {
       ctx.restore());
   ctx.restore();
 }
+let broken; // the dashed ring of a mark, at radius 1
 function echo(mark, edge) {
   let n = unit(mark.age / mark.wait),
     r = mark.age >= mark.wait,
@@ -383,23 +384,32 @@ function echo(mark, edge) {
       }
     }
   }
-  r ||
-    ((ctx.lineCap = `butt`),
-    ctx.setLineDash([((mark.r * tau) / 18) * 0.71, ((mark.r * tau) / 18) * 0.29]),
-    ctx.beginPath(),
-    ctx.arc(0, 0, mark.r, 0, tau),
-    (ctx.strokeStyle = `#240f17`),
-    (ctx.lineWidth = 5),
-    ctx.stroke(),
-    (ctx.lineWidth = 2.5),
-    (ctx.strokeStyle = n > 0.81 ? `#fff5af` : `#ffb54e`),
-    ctx.stroke(),
-    ctx.setLineDash([]),
-    ctx.beginPath(),
-    ctx.arc(0, 0, mark.r - 6, -PI / 2, -PI / 2 + n * tau),
-    (ctx.strokeStyle = `#fff1a8`),
-    (ctx.lineWidth = 2),
-    ctx.stroke());
+  if (!r) {
+    // Eighteen dashes round the mark (no setLineDash: render/dashes.js), then how much of the warning has passed.
+    if (!broken) {
+      broken = new Path2D();
+      for (let i = 0; i < 18; i++) {
+        const from = (i * tau) / 18;
+        broken.moveTo(cos(from), sin(from));
+        broken.arc(0, 0, 1, from, from + (tau / 18) * 0.71);
+      }
+    }
+    ctx.lineCap = 'butt';
+    ctx.save();
+    ctx.scale(mark.r, mark.r);
+    ctx.strokeStyle = '#240f17';
+    ctx.lineWidth = 5 / mark.r;
+    ctx.stroke(broken);
+    ctx.lineWidth = 2.5 / mark.r;
+    ctx.strokeStyle = n > 0.81 ? '#fff5af' : '#ffb54e';
+    ctx.stroke(broken);
+    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(0, 0, mark.r - 6, -PI / 2, -PI / 2 + n * tau);
+    ctx.strokeStyle = '#fff1a8';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
   ctx.restore();
 }
 export function throatMark(mark, edge) {

@@ -141,6 +141,7 @@ export function setupFpsDebug() {
       observer?.disconnect();
       observer = null;
       sec = frame = null;
+      pingAt = 0; // one still on its way would keep every later one from being sent
     },
   });
 }

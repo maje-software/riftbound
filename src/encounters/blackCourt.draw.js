@@ -11,20 +11,19 @@ const ink = '#100f21',
   bone = '#b5876a',
   gold = '#ffba4f';
 
-function draw(c, w, ...pts) {
+function l(c, w, ...pts) {
   g.beginPath();
   for (let i = 0; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
-  if (!w) {
-    g.fillStyle = c;
-    g.fill();
-  } else {
-    g.strokeStyle = c;
-    g.lineWidth = w;
-    g.stroke();
-  }
+  g.strokeStyle = c;
+  g.lineWidth = w;
+  g.stroke();
 }
-const p = (c, ...pts) => draw(c, 0, ...pts);
-const l = draw;
+function p(c, ...pts) {
+  g.beginPath();
+  for (let i = 0; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
+  g.fillStyle = c;
+  g.fill();
+}
 function dot(c, x, y, r, h = r, angle = 0) {
   g.fillStyle = c;
   g.beginPath();

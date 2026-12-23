@@ -20,6 +20,7 @@ import { damageCow } from '../enemies/cows.js';
 import { spawnLoot } from '../items/loot.js';
 import { faithGives, pleases } from './faith.js';
 import { airborne } from './flight.js';
+import { receiveHealing } from './healing.js';
 import { fought } from './mounts.js';
 import { classOf } from './origins.js';
 import { combatPower, killXp, recoveryTime, statTotals } from './progress.js';
@@ -118,7 +119,7 @@ export function updateBladeContact(dt) {
   const damage = bladeContactDamage(hits.length) * classOf().melee;
   for (const e of hits) {
     if (e.hp <= 0) continue;
-    if (cows.includes(e)) damageCow(e, damage, 0);
+    if (cows.includes(e)) damageCow(e, damage);
     else {
       dealSpellDamage(e, damage, 0);
       if (e.hp <= 0) defeatEnemy(e);
@@ -138,70 +139,37 @@ function aggroMobOnDamage(target) {
     ai.returnPatrolIndex = target.patrolIndex ?? target.homePatrolIndex ?? 0;
   }
 }
-export function dealSpellDamage(target, amount, skillIndex, source = skillIndex) {
-  if (target.buried || target.friend || !inFight(target, player)) return 0;
-  // Talents: more against held foes (stunned, slowed or frozen).
-  if (target.stun > 0 || target.slow > 0) amount *= 1 + talentGives('stunned') / 100;
-  const bonuses = statTotals();
-  amount *= 1 + bonuses.damage / 100;
-  let pulse = false;
-  if (wears(gear, 'trinket', 'eclipse') && amount > 0) {
-    player.pearlHits = ((player.pearlHits || 0) + 1) % 8;
-    if (!player.pearlHits) {
-      pulse = true;
-      amount *= 1.6;
-    }
+// Counts the current player's hits under one name. True on every n-th.
+const everyHit = (name, n) => !(player[name] = ((player[name] || 0) + 1) % n);
+// Worn pieces that answer every so many hits.
+function trinketHits(target) {
+  if (player.hp <= 0) return;
+  if (wears(gear, 'ring', 'gyre') && everyHit('gyreHits', 5)) {
+    player.gyreUntil = state.time + 0.78;
+    for (let j = 1; j < 5; j++) state.skillCooldowns[j] = Math.max(0, (state.skillCooldowns[j] || 0) - 1);
+    burst(player.x, player.y, '#8adcf8', 10);
   }
-  amount = criticalDamage(amount, bonuses) * (target.takes || 1);
-  const crit = lastCrit;
-  if (target.arenaMob) amount = trialStrike(target, amount);
-  if (target.outpost != null && amount > 0) amount = defendSquad(target, amount, source);
-  const dealt = Math.max(0, target.practice ? amount : Math.min(amount, target.hp));
-  if (dealt <= 0) return 0;
-  aggroMobOnDamage(target);
-  if (target.practice) target.received += dealt;
-  else target.hp -= dealt;
-  if (target.kind === 'riftTitan') noteTitanHit(target);
-  if (player.hp > 0 && bonuses.leech > 0) receiveHealing((dealt * bonuses.leech) / 100);
-  if (wears(gear, 'ring', 'gyre') && player.hp > 0) {
-    player.gyreHits = ((player.gyreHits || 0) + 1) % 5;
-    if (!player.gyreHits) {
-      player.gyreUntil = state.time + 0.78;
-      for (let j = 1; j < 5; j++) state.skillCooldowns[j] = Math.max(0, (state.skillCooldowns[j] || 0) - 1);
-      burst(player.x, player.y, '#8adcf8', 10);
-    }
+  if (wears(gear, 'trinket', 'hourglass') && !target.practice && everyHit('hourHits', 13) && !(player.hourReady > state.time)) {
+    player.hourReady = state.time + 13;
+    if (player.sigReady > state.time) player.sigReady = Math.max(state.time, player.sigReady - 1.3);
+    player.barrier = Math.max(player.barrierUntil > state.time ? player.barrier || 0 : 0, player.max * 0.1);
+    player.barrierUntil = Math.max(player.barrierUntil || 0, state.time + 3);
+    gameSfx('bell2');
+    burst(player.x, player.y - 22, '#ffda89', 13);
   }
-  if (wears(gear, 'trinket', 'hourglass') && player.hp > 0 && !target.practice) {
-    player.hourHits = ((player.hourHits || 0) + 1) % 13;
-    if (!player.hourHits && !(player.hourReady > state.time)) {
-      player.hourReady = state.time + 13;
-      if (player.sigReady > state.time) player.sigReady = Math.max(state.time, player.sigReady - 1.3);
-      player.barrier = Math.max(player.barrierUntil > state.time ? player.barrier || 0 : 0, player.max * 0.1);
-      player.barrierUntil = Math.max(player.barrierUntil || 0, state.time + 3);
-      gameSfx('bell2');
-      burst(player.x, player.y - 22, '#ffda89', 13);
-    }
+  if (wears(gear, 'trinket', 'coral') && everyHit('coralHits', 10)) {
+    const origin = player;
+    origin.coralUntil = state.time + 1;
+    for (const slot of slots)
+      if (slot.avatar.hp > 0 && closeEnough(origin, slot.avatar, 320, 'heal'))
+        asPlayer(slot, () => {
+          receiveHealing(player.max * 0.05);
+          burst(player.x, player.y, '#ff9679', 13);
+        });
   }
-  if (wears(gear, 'trinket', 'coral') && player.hp > 0) {
-    player.coralHits = ((player.coralHits || 0) + 1) % 10;
-    if (!player.coralHits) {
-      const origin = player;
-      origin.coralUntil = state.time + 1;
-      for (const slot of slots)
-        if (slot.avatar.hp > 0 && closeEnough(origin, slot.avatar, 320, 'heal'))
-          asPlayer(slot, () => {
-            receiveHealing(player.max * 0.05);
-            burst(player.x, player.y, '#ff9679', 13);
-          });
-    }
-  }
-  if (pulse && player.hp > 0) {
-    player.pearlUntil = state.time + 0.92;
-    receiveHealing(player.max * 0.06);
-    burst(player.x, player.y, '#9ffbef', 33);
-    gameSfx('heal');
-  }
-
+}
+// The combat meter: everybody's damage since the party's fight began, and what the current player did it with.
+function noteDamage(dealt, source) {
   // Avatar fields are part of the authoritative delta stream, including the guest's own avatar.
   let latest = null;
   for (const { avatar } of slots) if (avatar.combatTotal && (!latest || avatar.combatLast > latest.combatLast)) latest = avatar;
@@ -216,6 +184,37 @@ export function dealSpellDamage(target, amount, skillIndex, source = skillIndex)
   const log = (curSlot.breakdown ??= {});
   const key = source ?? 'other';
   log[key] = (log[key] || 0) + dealt;
+}
+export function dealSpellDamage(target, amount, skillIndex, source = skillIndex) {
+  if (target.buried || target.friend || !inFight(target, player)) return 0;
+  // Talents: more against held foes (stunned, slowed or frozen).
+  if (target.stun > 0 || target.slow > 0) amount *= 1 + talentGives('stunned') / 100;
+  const bonuses = statTotals();
+  amount *= 1 + bonuses.damage / 100;
+  let pulse = false;
+  if (wears(gear, 'trinket', 'eclipse') && amount > 0 && everyHit('pearlHits', 8)) {
+    pulse = true;
+    amount *= 1.6;
+  }
+  amount = criticalDamage(amount, bonuses) * (target.takes || 1);
+  const crit = lastCrit;
+  if (target.arenaMob) amount = trialStrike(target, amount);
+  if (target.outpost != null && amount > 0) amount = defendSquad(target, amount, source);
+  const dealt = Math.max(0, target.practice ? amount : Math.min(amount, target.hp));
+  if (dealt <= 0) return 0;
+  aggroMobOnDamage(target);
+  if (target.practice) target.received += dealt;
+  else target.hp -= dealt;
+  if (target.kind === 'riftTitan') noteTitanHit(target);
+  if (player.hp > 0 && bonuses.leech > 0) receiveHealing((dealt * bonuses.leech) / 100);
+  trinketHits(target);
+  if (pulse && player.hp > 0) {
+    player.pearlUntil = state.time + 0.92;
+    receiveHealing(player.max * 0.06);
+    burst(player.x, player.y, '#9ffbef', 33);
+    gameSfx('heal');
+  }
+  noteDamage(dealt, source);
   target.hit = 0.16;
   fought();
   const thirst = faithGives('leech');
@@ -255,5 +254,3 @@ export function criticalDamage(d, bonuses = statTotals()) {
   lastCrit = simRng() < Math.min(0.65, Math.max(0, bonuses.crit / 100));
   return lastCrit ? d * (1.6 + talentGives('critDmg') / 100) : d;
 }
-
-import { receiveHealing } from '../player/abilities/hemomancer.js';

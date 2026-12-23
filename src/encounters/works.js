@@ -24,6 +24,7 @@ const each = (fn) => {
 };
 const dist = (o) => Math.hypot(o.x - player.x, o.y - player.y);
 const names = ['Flint, the Brass Fox', 'Orla, Keeper of Hours'];
+const HEART = { equipSlot: 'offhand', icon: '◈', name: 'Heart of the Works', stats: { crit: 6, haste: 9, defense: 4 } };
 const owns = (e) => e.kind === 'clockmaker';
 const active = () => enemies.find((e) => owns(e) && e.hp > 0);
 function reset() {
@@ -37,7 +38,8 @@ function lever() {
 function hint() {
   if (!inside()) return dist(hatch) < 105 ? 'E · CINDERCLOCK WORKS · OPEN AT ANY LEVEL' : '';
   if (dist(lift) < 78 || (w.mode === 'cleared' && dist(floors[1]) < 124)) return 'E · LEAVE THE WORKS';
-  if (sideHint('mine', w)) return sideHint('mine', w);
+  const side = sideHint('mine', w);
+  if (side) return side;
   return w.mode === 'levers' && lever() >= 0 ? 'E · POWER THE BRIDGE' : '';
 }
 function start() {
@@ -199,7 +201,8 @@ function tick(dt) {
           inside() &&
           player.inv <= 0 &&
           (h.angle === null || Math.abs((player.x - h.x) * Math.cos(h.angle) + (player.y - h.y) * Math.sin(h.angle)) < 960) &&
-          (h.safe ? d > h.r : d < h.r + 6 && canReach(h, player, 'area'))
+          // The molten floor is the second one: whoever is still at the lift or in a side tunnel does not stand on it.
+          (h.safe ? d > h.r && dist(floors[1]) < floors[1].r : d < h.r + 6 && canReach(h, player, 'area'))
         )
           hurtPlayer(h.damage, 0.5, 6, 'CLOCKWORK');
       });
@@ -237,11 +240,8 @@ function kill(e) {
     didDeed('mine');
     if (!progress().bosses.includes('mine')) {
       progress().bosses.push('mine');
-      const item = dropRelic(e,
-        { equipSlot: 'offhand', icon: '◈', name: 'Heart of the Works', stats: { crit: 6, haste: 9, defense: 4 } },
-        'Rare',
-      );
-      item.name = 'Heart of the Works';
+      const item = dropRelic(e, HEART, 'Rare');
+      item.name = HEART.name; // without the word for its rarity
       item.lore = 'Its second hand still points to the fire.';
       toast('RARE · HEART OF THE WORKS');
     } else {

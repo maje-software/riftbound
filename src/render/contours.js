@@ -5,101 +5,115 @@ import { landZ } from '../world/landforms.js';
 import { lip, nearbyRims } from '../world/scarps.js';
 import { terraceWeight, terraces } from '../world/terraces.js';
 
-const step = 24;
-const extra = 32;
-function sample(benches, x, y) {
-  let r = 0;
-  for (let i of benches) {
-    let e = terraceWeight(i, x, y);
-    if (e <= 0 || e >= 1) continue;
-    let a = Math.atan2(y - i.y, x - i.x) - i.angle,
-      o = 1 - terrainSmooth(0.76, 0.965, Math.cos(a - i.ramp));
-    r = Math.max(r, terrainSmooth(0, 0.15, Math.min(e, 1 - e)) * o);
+const TILE = 768,
+  STEP = 24, // between two samples of the height
+  SIDE = 35, // samples along a side: from one step before the tile to one after it
+  LEVELS = [44, 84, 124]; // the heights that get a line
+
+// How clearly a line shows here: on the slope of a terrace, away from its ramp and from any cliff, and only in patches.
+function clarity(benches, x, y) {
+  let slope = 0;
+  for (const bench of benches) {
+    const weight = terraceWeight(bench, x, y);
+    if (weight <= 0 || weight >= 1) continue;
+    const turn = Math.atan2(y - bench.y, x - bench.x) - bench.angle,
+      offRamp = 1 - terrainSmooth(0.76, 0.965, Math.cos(turn - bench.ramp));
+    slope = Math.max(slope, terrainSmooth(0, 0.15, Math.min(weight, 1 - weight)) * offRamp);
   }
-  if (!r) return 0;
-  for (let e of nearbyRims(x, y) || []) if (Math.abs(e.x - x) < e.span + 65 && Math.abs(y - lip(e, x)) < 155) return 0;
-  let i = 0.7 * terrainNoise(x, y, 145, 74) + 0.3 * terrainNoise(x, y, 57, 19);
-  return r * terrainSmooth(0.29, 0.68, i);
+  if (!slope) return 0;
+  for (const rim of nearbyRims(x, y) || [])
+    if (Math.abs(rim.x - x) < rim.span + 65 && Math.abs(y - lip(rim, x)) < 155) return 0;
+  const patch = 0.7 * terrainNoise(x, y, 145, 74) + 0.3 * terrainNoise(x, y, 57, 19);
+  return slope * terrainSmooth(0.29, 0.68, patch);
 }
-function gradient(benches, x, y, height, allow) {
-  let a = (landZ(x - step, y) - landZ(x + step, y)) / 48,
-    o = (landZ(x, y - step) - landZ(x, y + step)) / 48,
-    s = Math.hypot(a, o),
-    c = terrainSmooth(0.094, 0.226, s) * sample(benches, x, y);
-  return c < 0.015 || !allow(x, y) ? null : { x: x, y: y, z: height, nx: a / s, ny: o / s, strength: c };
+// A point of a line with the direction that leads downhill (nx, ny); null where the line does not show.
+function pointAt(benches, x, y, z, allow) {
+  const dx = (landZ(x - STEP, y) - landZ(x + STEP, y)) / (2 * STEP),
+    dy = (landZ(x, y - STEP) - landZ(x, y + STEP)) / (2 * STEP),
+    steep = Math.hypot(dx, dy),
+    strength = terrainSmooth(0.094, 0.226, steep) * clarity(benches, x, y);
+  return strength < 0.015 || !allow(x, y) ? null : { x, y, z, nx: dx / steep, ny: dy / steep, strength };
 }
-function crosses(from, to, level) {
-  return Math.min(from, to) < level && Math.max(from, to) >= level;
-}
+const crosses = (from, to, level) => Math.min(from, to) < level && Math.max(from, to) >= level;
+
+// The lines of one tile, each a list of points. allow(x, y): whether one may pass there.
 export function isolines(column, row, layer, coast, allow = () => true) {
-  let a = column * 768 - step,
-    o = row * 768 - step,
-    s = terraces.filter(
-      (e) =>
-        e.layer === layer &&
-        (coast ? e.x > OVERWORLD_WIDTH : e.x <= OVERWORLD_WIDTH) &&
-        e.x + e.radius >= a &&
-        e.x - e.radius <= a + 768 + 48 &&
-        e.y + e.radius >= o &&
-        e.y - e.radius <= o + 768 + 48,
-    );
-  if (!s.length) return [];
-  let c = new Float64Array(1225);
-  for (let e = 0; e < 35; e++) for (let t = 0; t < 35; t++) c[e * 35 + t] = landZ(a + t * step, o + e * step);
-  let l = new Map(),
-    u = new Map();
-  function d(e, t, n) {
-    let r = e * 2 + +(t === 35);
-    if (!l.has(r)) {
-      let u = (n - c[e]) / (c[e + t] - c[e]),
-        d = a + ((e % 35) + (t === 1 ? u : 0)) * step,
-        f = o + (Math.floor(e / 35) + (t === 35 ? u : 0)) * step;
-      l.set(r, gradient(s, d, f, n, allow));
+  const left = column * TILE - STEP,
+    top = row * TILE - STEP,
+    span = TILE + 2 * STEP;
+  const benches = terraces.filter(
+    (t) =>
+      t.layer === layer &&
+      (coast ? t.x > OVERWORLD_WIDTH : t.x <= OVERWORLD_WIDTH) &&
+      t.x + t.radius >= left &&
+      t.x - t.radius <= left + span &&
+      t.y + t.radius >= top &&
+      t.y - t.radius <= top + span,
+  );
+  if (!benches.length) return [];
+  const heights = new Float64Array(SIDE * SIDE);
+  for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) heights[j * SIDE + i] = landZ(left + i * STEP, top + j * STEP);
+
+  // Where a line crosses the edge from sample `n` to the next one: `along` is 1 to the right, SIDE downwards. Both cells at
+  // an edge get the same point, which is what joins their pieces.
+  const crossings = new Map();
+  function crossing(n, along, level) {
+    const key = n * 2 + +(along === SIDE);
+    if (!crossings.has(key)) {
+      const part = (level - heights[n]) / (heights[n + along] - heights[n]),
+        x = left + ((n % SIDE) + (along === 1 ? part : 0)) * STEP,
+        y = top + (Math.floor(n / SIDE) + (along === SIDE ? part : 0)) * STEP;
+      crossings.set(key, pointAt(benches, x, y, level, allow));
     }
-    return l.get(r);
+    return crossings.get(key);
   }
-  function f(e, t) {
-    u.has(e) || u.set(e, []);
-    u.get(e).push(t);
+  const joined = new Map(); // point -> the one or two points it is joined to
+  function join(from, to) {
+    if (!joined.has(from)) joined.set(from, []);
+    joined.get(from).push(to);
   }
-  for (let e = 0; e < 34; e++)
-    for (let t = 0; t < 34; t++) {
-      let n = e * 35 + t,
-        r = c[n],
-        i = c[n + 1],
-        a = c[n + 35],
-        o = c[n + 35 + 1],
-        s = Math.min(r, i, a, o);
-      if (s >= 124) continue;
-      let l = s < 44 ? 44 : s < 84 ? 84 : 124;
-      if (l > Math.max(r, i, a, o)) continue;
-      let u = [];
-      crosses(r, i, l) && u.push(d(n, 1, l));
-      crosses(a, o, l) && u.push(d(n + 35, 1, l));
-      crosses(r, a, l) && u.push(d(n, 35, l));
-      crosses(i, o, l) && u.push(d(n + 1, 35, l));
-      if (u.length === 2 && u[0] && u[1]) {
-        if (t === 0 || e === 0 || t > extra || e > extra) for (let e of u) e.continues = true;
-        else (f(u[0], u[1]), f(u[1], u[0]));
+  const last = SIDE - 2;
+  for (let j = 0; j <= last; j++)
+    for (let i = 0; i <= last; i++) {
+      const n = j * SIDE + i,
+        a = heights[n],
+        b = heights[n + 1],
+        c = heights[n + SIDE],
+        d = heights[n + SIDE + 1],
+        low = Math.min(a, b, c, d),
+        level = LEVELS.find((l) => low < l);
+      if (level === undefined || level > Math.max(a, b, c, d)) continue;
+      const ends = [];
+      if (crosses(a, b, level)) ends.push(crossing(n, 1, level));
+      if (crosses(c, d, level)) ends.push(crossing(n + SIDE, 1, level));
+      if (crosses(a, c, level)) ends.push(crossing(n, SIDE, level));
+      if (crosses(b, d, level)) ends.push(crossing(n + 1, SIDE, level));
+      if (ends.length !== 2 || !ends[0] || !ends[1]) continue;
+      // The cells around the tile belong to its neighbours: a line that reaches them goes on there.
+      if (i === 0 || j === 0 || i === last || j === last) for (const end of ends) end.continues = true;
+      else {
+        join(ends[0], ends[1]);
+        join(ends[1], ends[0]);
       }
     }
-  let p = [];
-  function m(e) {
-    let t,
-      n = e,
-      r = [];
-    for (; u.has(n);) {
-      r.push(n);
-      let [e, i] = u.get(n);
-      u.delete(n);
-      let a = e === t ? i : e;
-      t = n;
-      n = a;
+
+  const lines = [];
+  function follow(start) {
+    const line = [];
+    let before,
+      at = start;
+    while (joined.has(at)) {
+      line.push(at);
+      const [one, other] = joined.get(at);
+      joined.delete(at);
+      const next = one === before ? other : one;
+      before = at;
+      at = next;
     }
-    n === e && r.push(e);
-    p.push(r);
+    if (at === start) line.push(start); // a ring
+    lines.push(line);
   }
-  for (let [e, t] of u) t.length === 1 && m(e);
-  for (let e of u.keys()) m(e);
-  return p;
+  for (const [point, others] of joined) if (others.length === 1) follow(point);
+  for (const point of joined.keys()) follow(point);
+  return lines;
 }

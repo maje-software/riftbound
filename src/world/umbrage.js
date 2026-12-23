@@ -1,6 +1,5 @@
 // Nightgate seals the neck of the southern basin. The Gloamspine forms its lower walls.
 import { basin as centre, rx, ry, border, onSpine } from './gloam.js';
-export { centre, rx, ry, border };
 import { sea } from './tide.js';
 export const arch = { x: 28800, y: 23120 },
   throne = { x: 29000, y: 28340 },
@@ -26,4 +25,3 @@ export function rimWall(x, y, r = 16, air = false) {
   if (Math.abs(depth(x, y) - 1) > 0.0235 + r / 3700) return false;
   return air || !watch.open || Math.abs(x - arch.x) > 132 - r;
 }
-export { crags as ridges } from './gloam.js';

@@ -2,6 +2,7 @@
 import { state } from '../core/state.js';
 import { nearestAlive } from '../core/party.js';
 import { ctx as g } from './canvas.js';
+import { light as halo } from './gradients.js';
 
 export const tau = 2 * Math.PI;
 export function ease(v) {
@@ -36,12 +37,8 @@ export function gaze(e) {
 }
 export function light(x, y, r, hue, a) {
   if (a < 0.005) return;
-  g.save();
-  g.globalAlpha *= Math.min(1, a);
-  const halo = g.createRadialGradient(x, y, 0, x, y, r);
-  halo.addColorStop(0, hue);
-  halo.addColorStop(1, hue + '00');
-  g.fillStyle = halo;
-  g.fillRect(x - r, y - r, 2 * r, 2 * r);
-  g.restore();
+  const was = g.globalAlpha;
+  g.globalAlpha = was * Math.min(1, a);
+  halo(g, x, y, r, hue);
+  g.globalAlpha = was;
 }

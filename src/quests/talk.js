@@ -14,7 +14,7 @@ import { faithOp, faithTalk, pleases } from '../player/faith.js';
 import { airborne } from '../player/flight.js';
 import { gainXp, progress } from '../player/progress.js';
 import { envoyOp, joinText, ordersTalk, pledge, storesTalk, takeOrder } from '../player/service.js';
-import { FACTIONS as clans } from '../player/standing.js';
+import { HOME_FACTIONS as clans } from '../player/standing.js';
 import { FACTIONS } from '../world/front.js';
 import { onGround } from '../world/layers.js';
 import { npcs } from '../world/map.js';
@@ -57,18 +57,34 @@ export function personHere() {
   return n ? townPerson(n) : null;
 }
 const hostile = (p) => p.side && progress().war?.side && progress().war.side !== p.side;
-// The sign over somebody's head for the current player.
-export function markOf(p) {
-  if (hostile(p)) return '';
-  let mark = '';
-  for (const q of BOOK) {
-    if (q.giver === p.id) {
-      if (ready(q)) return '?';
-      if (available(q) && (p.shore || player.level >= (q.level || 1) - 6)) mark = '!';
-      else if (isActive(q) && !mark) mark = '…';
+// What the book has for one person: the tasks they give, and those with a step at their place. Most people have none.
+let parts;
+const NONE = { gives: [], hears: [] };
+function partOf(id) {
+  if (!parts) {
+    parts = new Map();
+    const add = (who, key, q) => {
+      if (!parts.has(who)) parts.set(who, { gives: [], hears: [] });
+      parts.get(who)[key].push(q);
+    };
+    for (const q of BOOK) {
+      add(q.giver, 'gives', q);
+      for (const s of q.steps) if (s.who) add(s.who, 'hears', q);
     }
-    if (isActive(q) && stepOf(q)?.who === p.id) return '?';
   }
+  return parts.get(id) || NONE;
+}
+// The sign over somebody's head for the current player. anyone: also when they belong to the other side.
+export function markOf(p, anyone = false) {
+  if (!anyone && hostile(p)) return '';
+  const { gives, hears } = partOf(p.id);
+  let mark = '';
+  for (const q of gives) {
+    if (ready(q)) return '?';
+    if (available(q) && (p.shore || player.level >= (q.level || 1) - 6)) mark = '!';
+    else if (isActive(q) && !mark) mark = '…';
+  }
+  for (const q of hears) if (isActive(q) && stepOf(q)?.who === p.id) return '?';
   return mark;
 }
 
@@ -83,8 +99,7 @@ const show = (p, pages, options = []) =>
   });
 function menu(p) {
   const options = [];
-  for (const q of BOOK) {
-    if (q.giver !== p.id) continue;
+  for (const q of partOf(p.id).gives) {
     if (ready(q)) options.push({ op: 'finish', id: q.id, label: `${q.title}: done!`, tone: 'quest' });
     else if (available(q))
       options.push({ op: 'hear', id: q.id, label: `${q.chapter ? `Chapter ${q.chapter}: ` : ''}${q.title}`, tone: 'quest' });
@@ -174,7 +189,7 @@ const OPS = {
   },
   accept: (p, q) => q && q.giver === p.id && accept(q),
   remind(p, q) {
-    const step = q && stepOf(q);
+    const step = q?.giver === p.id && stepOf(q);
     if (step)
       show(
         p,
@@ -286,9 +301,9 @@ export const talkFight = {
     updateWreck();
   },
   hint() {
-    const thing = nearThing();
-    if (thing) return 'E · TAKE IT';
-    if (shoreHint()) return shoreHint();
+    if (nearThing()) return 'E · TAKE IT';
+    const shore = shoreHint();
+    if (shore) return shore;
     const { p, c } = nearest();
     if (p) return `E · TALK TO ${p.name.toUpperCase()}`;
     return c ? 'E · ' + c.hint : '';

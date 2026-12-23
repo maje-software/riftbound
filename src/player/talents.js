@@ -2,9 +2,8 @@
 // The ranks live on the avatar (player.talentRanks, sent online and saved like the rest of it); everything they give is
 // recomputed from them, so learning, resetting and loading can never leave anything behind.
 import { toast, uiChanged } from '../core/events.js';
-import { enemies } from '../world/map.js';
 import { player, skills, slots, state } from '../core/state.js';
-import { encounterActive } from '../encounters/rules.js';
+import { engaged } from '../encounters/rules.js';
 import { treesOf } from './talentTrees.js';
 import { brandCost } from '../enemies/auras.js';
 
@@ -16,25 +15,28 @@ export const myTrees = (a = player) => treesOf(a.classId);
 export const spentIn = (tree, a = player) => tree.talents.reduce((s, x) => s + rankOf(x.id, a), 0);
 export const spentTotal = (a = player) => myTrees(a).reduce((s, tr) => s + spentIn(tr, a), 0);
 export const unspent = (a = player) => Math.max(0, talentPoints(a) - spentTotal(a));
-// The tree with the most points is your spec (none before the first point).
-export function specOf(a = player) {
-  let best = null,
-    most = 0;
-  for (const tr of myTrees(a)) if (spentIn(tr, a) > most) [best, most] = [tr, spentIn(tr, a)];
-  return best;
-}
-
-// What all learned talents give together, for one key (see the top of player/talentTrees.js).
-export function talentGives(key, a = player) {
+// The leading tree and everything the talents give together, added up once: both are asked for many times per tick and hit.
+// Kept with the ranks they were added up from. applyTalents() starts afresh, and a guest gets changed ranks as a new object.
+const sums = new WeakMap(); // ranks -> { classId, spec, gives: { key: sum } }
+function sumsOf(a) {
   const ranks = ranksOf(a);
-  let sum = 0;
-  for (const tr of myTrees(a))
-    for (const x of tr.talents) {
-      const r = ranks[x.id];
-      if (r && typeof x.gives[key] === 'number') sum += x.gives[key] * r;
-    }
-  return sum;
+  let s = sums.get(ranks);
+  if (s && s.classId === a.classId) return s;
+  sums.set(ranks, (s = { classId: a.classId, spec: null, gives: {} }));
+  let most = 0;
+  for (const tr of myTrees(a)) {
+    const spent = spentIn(tr, a);
+    if (spent > most) [s.spec, most] = [tr, spent];
+    for (const x of tr.talents)
+      for (const key in x.gives)
+        if (ranks[x.id] && typeof x.gives[key] === 'number') s.gives[key] = (s.gives[key] || 0) + x.gives[key] * ranks[x.id];
+  }
+  return s;
 }
+// The tree with the most points is your spec (none before the first point).
+export const specOf = (a = player) => sumsOf(a).spec;
+// What all learned talents give together, for one key (see the top of player/talentTrees.js).
+export const talentGives = (key, a = player) => sumsOf(a).gives[key] || 0;
 const pathTaken = (i, a, except) =>
   myTrees(a).some((tr) => tr.talents.some((x) => x !== except && x.gives.path?.[0] === i && rankOf(x.id, a) > 0));
 
@@ -80,11 +82,6 @@ export function refundBlock(x, a = player) {
 // Only the talent lockout can elapse during a solo talent pause. Never advance world
 // time or mutate foughtAt, which also controls mounting and other combat rules.
 const waits = new WeakMap();
-const engaged = () =>
-  encounterActive() ||
-  enemies.some(
-    (e) => e.hp > 0 && !e.friend && e.ai?.state === 'combat' && Math.abs(e.x - player.x) < 520 && Math.abs(e.y - player.y) < 420,
-  );
 function remaining(wait) {
   const credit = wait && wait.since === player.foughtAt ? wait.credit : 0;
   return Math.max(0, 6 - (state.time - (player.foughtAt ?? -99)) - credit - 1e-8);
@@ -149,7 +146,8 @@ export function resetTalents() {
 
 // Recomputes what the ranks give the current player: each ability's upgrades and final branch, and the health bonus.
 // Called after learning, resetting, levelling up, equipping and loading.
-export function applyTalents(a = player) {
+export function applyTalents() {
+  const a = player;
   for (const sk of skills) {
     sk.talents = [0, 0, 0];
     sk.path = 0;
@@ -159,6 +157,7 @@ export function applyTalents(a = player) {
   for (const id of Object.keys(ranksOf(a))) if (!known.has(id)) delete a.talentRanks[id];
   // More points spent than levels allow (an old save, a debug level change): start over.
   if (spentTotal(a) > talentPoints(a)) a.talentRanks = {};
+  sums.delete(ranksOf(a));
   for (const tr of myTrees(a))
     for (const x of tr.talents) {
       const r = rankOf(x.id, a);

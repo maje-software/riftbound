@@ -382,7 +382,8 @@ function act(e, dt) {
   } else if (e.clock <= 0 && e.cast !== 'end') plan(e, party);
 }
 export const ringWidth = court.r / 5;
-export function touches(h, p, age) {
+// before: the age one step earlier. A guest's slow frame can carry a wave right over somebody: they stood in between.
+export function touches(h, p, age, before = age) {
   const r = d(p, h),
     x = p.x - h.x,
     y = p.y - h.y;
@@ -392,7 +393,11 @@ export function touches(h, p, age) {
   }
   if (h.type === 'rings') return Math.floor(r / ringWidth) % 2 === h.parity;
   if (h.type === 'blade') return min(abs(x * cos(h.angle) + y * sin(h.angle)), abs(x * sin(h.angle) - y * cos(h.angle))) < 37;
-  if (h.type === 'wave') return abs(r - age * tempo * h.speed) < 24 && jumpHeight(p) < 18;
+  if (h.type === 'wave') {
+    const front = age * tempo * h.speed,
+      back = before * tempo * h.speed;
+    return (abs(r - front) < 24 || (r > back && r < front)) && jumpHeight(p) < 18;
+  }
   if (h.type === 'writ') return r > h.r;
   if (h.type === 'end' || h.type === 'shove') return true;
   return r < h.r;
@@ -410,11 +415,13 @@ function hazards(step, guest = false) {
     if (t < 0) continue;
     // Only integrate the part of this frame inside a pull or push. A slow frame must not launch a hero further.
     const impulse = min(t, h.life) - max(0, t - dt);
+    const lands = t < dt;
     if (t >= h.life) {
       c.marks.splice(i, 1);
-      if (impulse <= 0 || (h.type !== 'draw' && h.type !== 'shove')) continue;
+      // Unless its whole life went by in this one step (a guest's slow frame): then it strikes now.
+      if (impulse <= 0 || (!lands && h.type !== 'draw' && h.type !== 'shove')) continue;
     }
-    if (t < dt && affected()) {
+    if (lands && affected()) {
       gameSfx(h.type === 'draw' ? 'nullCharge' : h.type === 'wave' ? 'ashTide' : 'slam');
       if (h.type === 'shove') shakeAtLeast(5);
     }
@@ -430,7 +437,8 @@ function hazards(step, guest = false) {
         if (h[id]) return;
         force(player, h, ((185 + 30 * c.phase) * impulse) / h.life);
       }
-      if (!touches(h, player, t) || (h.type !== 'writ' && h.type !== 'end' && player.inv > 0) || !hitOnce(h)) return;
+      if (!touches(h, player, min(t, h.life), max(0, t - dt))) return;
+      if ((h.type !== 'writ' && h.type !== 'end' && player.inv > 0) || !hitOnce(h)) return;
       if (h.stun) {
         player.bloodDaze = state.time + h.stun;
         player.dash = 0;

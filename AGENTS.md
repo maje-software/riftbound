@@ -22,7 +22,7 @@ See [README.md](README.md) for setup and [TESTING.md](TESTING.md) for focused ch
 
 - Use named streams in `core/seed.js` for generation and `simRng()` for gameplay. Keep cosmetic randomness separate. Preserve seeded call order and stable IDs.
 - Use `pocketAt()` and `chartAt()` for separate spaces. Keep world coordinates distinct from pixels. Use `world/elevation.js` for support, `combat/altitude.js` for combat and `core/projection.js` for display. Distinguish decks from ground. Run `node scripts/ridge-profiles.mjs` after changing ridge sheets or cuts.
-- Restore simulation fields after interpolation even on draw failures. Cull offscreen work. Use `stillCanvas()` or `liveCanvas()` from `render/canvas.js` to manage canvas limits. Prefer cached art and `render/dashes.js` over costly per-frame strokes.
+- Restore simulation fields after interpolation even on draw failures. Cull offscreen work. Use `stillCanvas()` or `liveCanvas()` from `render/canvas.js` to manage canvas limits. Prefer cached art, `render/dashes.js` and `render/gradients.js` over costly per-frame strokes, gradients and blurred shadows.
 
 ## Networking and persistence
 

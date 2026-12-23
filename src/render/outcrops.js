@@ -250,7 +250,8 @@ export function paintRuin(g, v, rand) {
   });
   // A lintel across the two tallest neighbours, if they still stand high enough.
   if (v !== 3) {
-    const i = heights[0] > heights[1] ? 0 : 1,
+    const [a, b, c] = heights,
+      i = posts.length > 2 && Math.min(b, c) > Math.min(a, b) ? 1 : 0,
       x0 = posts[i] - 16,
       x1 = posts[i + 1] + 16,
       y = -Math.min(heights[i], heights[i + 1]) - 8;

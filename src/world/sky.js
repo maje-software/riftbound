@@ -5,7 +5,7 @@ import { worldSeed } from '../core/seed.js';
 import { createRng, deriveSeed } from '../rng.js';
 import { rimWall, depth } from './umbrage.js';
 import { chests } from './chests.js';
-import { enemies } from './map.js';
+import { enemies, mobAt } from './map.js';
 import { waypoints } from './waypoints.js';
 
 export const SANCTUM = { x: far(10550), y: far(4550) + SKY, r: 400 };
@@ -23,22 +23,21 @@ export function islandAt(x, y, r = 0) {
   for (const o of islands) {
     const dx = x - o.x,
       dy = y - o.y,
-      d = Math.hypot(dx, dy);
-    if (d < o.r * 1.05 && d < islandEdge(o, Math.atan2(dy, dx)) - r * 0.6) return o;
+      most = o.r * 1.05;
+    if (dx * dx + dy * dy >= most * most) continue; // nearly all of them: this runs for every step taken in the sky
+    if (Math.hypot(dx, dy) < islandEdge(o, Math.atan2(dy, dx)) - r * 0.6) return o;
   }
   return null;
 }
-export function guardMob(kind, x, y, hp, extra) {
-  return {
-    ...{ kind, x, y, homeX: x, homeY: y, hp, max: hp, r: 18, speed: 105, hit: 0, slow: 0 },
-    ...{ respawn: 0, respawnDelay: 120, homePatrolIndex: 0 },
-    ai: {
-      ...{ state: 'idle', returnX: null, returnY: null },
-      ...{ aggroRadius: 360, leashDistance: 560, combatSpeed: 1.2, returnSpeed: 1.5 },
-    },
-    ...extra,
-  };
-}
+export const guardMob = (kind, x, y, hp, extra) =>
+  mobAt(
+    kind,
+    x,
+    y,
+    hp,
+    { speed: 105, respawnDelay: 120, ...extra },
+    { aggroRadius: 360, leashDistance: 560, returnSpeed: 1.5 },
+  );
 
 // Runs once at startup, called by main.js.
 export function setupSky() {

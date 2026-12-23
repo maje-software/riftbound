@@ -47,6 +47,28 @@ function tongue(x, y, t, offset, base, height, trail) {
 }
 
 // A continuous chain gives the tail a delayed follow through. Only the tip rolls up as a cat runs.
+// Its eleven joints are laid anew for each tail that is drawn: middle, half width and the way across.
+const points = Array.from({ length: 11 }, () => ({ x: 0, y: 0, nx: 0, ny: 0 }));
+// Outline each strip just once, including the bright upper ridge and the pale brush at its tip.
+function strip(start, end, top, bottom, colour, weight = 0) {
+  g.beginPath();
+  for (let i = start; i <= end; i++) {
+    const v = points[i];
+    g.lineTo(v.x - top * v.nx, v.y - top * v.ny);
+  }
+  for (let i = end; i >= start; i--) {
+    const v = points[i];
+    g.lineTo(v.x + bottom * v.nx, v.y + bottom * v.ny);
+  }
+  g.closePath();
+  g.fillStyle = colour;
+  g.fill();
+  if (weight) {
+    g.strokeStyle = ink;
+    g.lineWidth = weight;
+    g.stroke();
+  }
+}
 function train(kind, a, p, twin = 0) {
   const [shadow, fur, high, pale] = p;
   const ash = kind === 'ashStalker',
@@ -56,7 +78,6 @@ function train(kind, a, p, twin = 0) {
     cat = kind === 'prairieProwler',
     pet = kind === 'companion';
   const tip = lynx ? 10 : cat || silky ? 27 : 24;
-  const points = [];
   let x = -12,
     y = -10;
   for (let j = 0; j <= 10; j++) {
@@ -72,29 +93,13 @@ function train(kind, a, p, twin = 0) {
       0.12 * a.strike +
       0.53 * twin;
     const r = (cat ? 1.55 : lynx ? 4.1 : silky ? 6.8 : 5.25) * (0.51 + 0.71 * sin(PI * u)) * (1 - u ** 7 * 0.85);
-    points.push({ x, y, r, nx: sin(angle) * r, ny: cos(angle) * r });
+    const joint = points[j];
+    joint.x = x;
+    joint.y = y;
+    joint.nx = sin(angle) * r;
+    joint.ny = cos(angle) * r;
     x -= tip * 0.1 * cos(angle);
     y += tip * 0.1 * sin(angle);
-  }
-  // Outline each strip just once, including the bright upper ridge and the pale brush at its tip.
-  function strip(start, end, top, bottom, colour, weight = 0) {
-    g.beginPath();
-    for (let i = start; i <= end; i++) {
-      const v = points[i];
-      g.lineTo(v.x - top * v.nx, v.y - top * v.ny);
-    }
-    for (let i = end; i >= start; i--) {
-      const v = points[i];
-      g.lineTo(v.x + bottom * v.nx, v.y + bottom * v.ny);
-    }
-    g.closePath();
-    g.fillStyle = colour;
-    g.fill();
-    if (weight) {
-      g.strokeStyle = ink;
-      g.lineWidth = weight;
-      g.stroke();
-    }
   }
   strip(0, 10, 1, 1, twin ? shadow : fur, 1.25);
   strip(0, 10, -0.12, 0.94, shadow);

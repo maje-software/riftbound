@@ -1,7 +1,7 @@
 // The rare quadrupeds. Feet follow the stride while the shoulder, neck, jaw and crown anticipate a strike.
 import { ctx as g } from './canvas.js';
 import { art as path, at, line, circle as oval, shine, fade } from './battlePaint.js';
-const { sin, cos, max, abs } = Math;
+const { sin, max, abs, PI } = Math;
 const ink = '#19162c',
   silver = '#fff9e6',
   gold = '#ffe079';
@@ -57,6 +57,14 @@ function feet(side, c, m, drop, hoof, heavy) {
     });
   }
 }
+// The lit points of an antler.
+const tines = [
+  [7, -36],
+  [21, -39],
+  [30, -38],
+  [33, -31],
+  [22, -18],
+];
 function antler(side, c, t) {
   at(side * 2, -5, side < 0 ? 0.81 : 1, side * 0.15, () => {
     g.scale(side, 1);
@@ -68,13 +76,7 @@ function antler(side, c, t) {
     line(c[0], 0.86, 14, -21, 12, -28, 9, -33);
     line(c[0], 0.85, 20, -24, 27, -26, 31, -29);
     path('M6 -12L0 -19L3 -12L7 -9Z', c[4], c[3], 0.7);
-    for (const [x, y] of [
-      [7, -36],
-      [21, -39],
-      [30, -38],
-      [33, -31],
-      [22, -18],
-    ]) {
+    for (const [x, y] of tines) {
       shine(x, y, 5 + sin(t * 4 + x) * 2, c[4] + '96');
       oval(x, y, 0.9, 0.9, c[0]);
     }
@@ -148,7 +150,6 @@ function stag(c, t, m, act) {
     g.restore();
   }
 }
-const { PI } = Math;
 function pathSpot(x, y, r, c) {
   oval(x, y, r, r * 0.7, c, -0.23);
 }

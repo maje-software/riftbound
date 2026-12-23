@@ -36,8 +36,8 @@ const bloodVoiceData = Array.from(
   (_, i) => globalThis.__riftArt?.['blood-voice-' + i] || `assets/blood-voice-${i}.mp3`,
 );
 const bloodVoiceBuffers = [];
-export let bloodVoiceLoading = false,
-  bloodVoiceSource = null;
+let bloodVoiceLoading = false;
+export let bloodVoiceSource = null;
 function loadBloodVoices() {
   if (!audio || bloodVoiceLoading) return;
   bloodVoiceLoading = true;
@@ -83,8 +83,8 @@ export function playBloodVoiceNow(i) {
 const MASTER = 0.65; // the master volume at 100 %
 export let audio = null,
   audioMuted = false,
-  nextMusic = 0,
   voices = 0;
+let nextMusic = 0;
 const audioButton = document.getElementById('soundToggle');
 export function initAudio() {
   try {
@@ -329,8 +329,14 @@ export function updateAudio() {
   audio.fx.gain.value = frontSettings.fx;
   audio.voice.gain.value = frontSettings.voices;
   audio.ambience.gain.value = frontSettings.ambience;
+  // Known before the silence below: a fight's song keeps its place while nothing is heard.
+  const bloodIntense = blood.state === 'summoning' || blood.state === 'fighting',
+    intense =
+      bloodIntense ||
+      (dungeonInside(player.x, player.y) && ['trash', 'boss'].includes(dungeon.mode)) ||
+      encounterActive('blood', 'dungeon');
   if (!playing || audioMuted) {
-    updateSongs(audio, musicTheme(player.x, player.y, false, ac.currentTime), true);
+    updateSongs(audio, musicTheme(player.x, player.y, intense, ac.currentTime), true);
     nextMusic = ac.currentTime + 0.04;
     return;
   }
@@ -338,11 +344,6 @@ export function updateAudio() {
   audio.rainGain.gain.setTargetAtTime(weather.rain * 0.035, ac.currentTime, 0.4);
   // The wind of the Pale Exile's snowstorms, and more softly of a boss's blizzard.
   gale(audio, Math.max(weather.gale, weather.blizzard * 0.6), gust());
-  const bloodIntense = blood.state === 'summoning' || blood.state === 'fighting',
-    intense =
-      bloodIntense ||
-      (dungeonInside(player.x, player.y) && ['trash', 'boss'].includes(dungeon.mode)) ||
-      encounterActive('blood', 'dungeon');
   // The place's music, once it is yours (musicTheme(): a short way over a border it waits). A recorded song for it
   // (audio/tracks.js) replaces the generated theme while it plays.
   evening(audio, player, tone, noise, intense);

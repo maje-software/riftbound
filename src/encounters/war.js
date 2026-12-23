@@ -87,13 +87,14 @@ function giveOrders(side) {
 
 // ---- Every tick, on the host ---------------------------------------------------------------------------------
 function updateBanners(dt) {
-  const men = soldiers();
+  const men = soldiers(),
+    afoot = war.pledge ? alivePlayers().filter((s) => !airborne(s.avatar)) : [];
   war.banners.forEach((b, i) => {
     const at = BANNERS[i],
       close = (o) => Math.hypot(o.x - at.x, o.y - at.y) < BANNER_R;
     let push = 0;
     for (const e of men) if (close(e)) push += e.side === 'sun' ? 1 : -1;
-    const helpers = war.pledge ? alivePlayers().filter((s) => close(s.avatar) && !asPlayer(s, () => airborne())) : [];
+    const helpers = afoot.filter((s) => close(s.avatar));
     push += helpers.length * 2 * (war.pledge === 'sun' ? 1 : -1);
     if (!push) return;
     b.hold = clamp(b.hold + (clamp(push, -4, 4) / TAKES) * dt, -1, 1);
@@ -126,11 +127,7 @@ function updateSiege(dt) {
     // Their captain makes a last stand at home.
     const waiting = plan.fallen.findIndex((f) => f.side === side && f.role === 'captain');
     if (waiting >= 0) plan.fallen.splice(waiting, 1);
-    let cap = soldiers().find((e) => e.side === side && e.role === 'captain');
-    if (!cap) {
-      enlist(side, 'captain', 0, 0, hold.x, hold.y - 40);
-      cap = enemies.at(-1);
-    }
+    if (!soldiers().some((e) => e.side === side && e.role === 'captain')) enlist(side, 'captain', 0, 0, hold.x, hold.y - 40);
     herald(`SIEGE OF ${hold.name} · ${captain.toUpperCase()} MAKES A LAST STAND`, hold);
     return;
   }
@@ -170,19 +167,29 @@ function winWar(by) {
         });
   resetBanners();
 }
+// Soldiers who walk with somebody, until their time is up or that somebody is gone.
+const escorts = [];
+function updateEscorts(dt) {
+  for (let i = escorts.length - 1; i >= 0; i--) {
+    const e = escorts[i],
+      s = slotById(e.escort);
+    e.escortFor -= dt;
+    if (e.hp > 0 && e.escortFor > 0 && s && !s.sim.dead && onGround(s.avatar) && Math.hypot(s.avatar.x - e.x, s.avatar.y - e.y) <= 1400)
+      continue;
+    delete e.escort;
+    escorts.splice(i, 1);
+  }
+}
+let sworn; // the pledge that every soldier and city guard was last told about. New ones are told when they are made.
 export function updateWar(dt) {
   // The host's pledge counts for the whole party, and is saved with its progress.
   war.pledge = slots[0].progress.war?.side || null;
   for (const s of slots) if ((s.progress.war?.side || null) !== war.pledge) serviceOf(s.progress).side = war.pledge;
-  for (const e of enemies)
-    if (e.kind === 'soldier') {
-      e.friend = war.pledge !== otherSide(e.side);
-      if (e.escort === undefined) continue;
-      const s = slotById(e.escort);
-      e.escortFor -= dt;
-      if (e.escortFor <= 0 || !s || s.sim.dead || !onGround(s.avatar) || Math.hypot(s.avatar.x - e.x, s.avatar.y - e.y) > 1400)
-        delete e.escort;
-    }
+  if (war.pledge !== sworn) {
+    sworn = war.pledge;
+    for (const e of enemies) if (e.side && (e.kind === 'soldier' || e.kind === 'elite')) e.friend = sworn !== otherSide(e.side);
+  }
+  updateEscorts(dt);
   for (let i = plan.fallen.length - 1; i >= 0; i--) {
     const f = plan.fallen[i],
       { hold } = FACTIONS[f.side];
@@ -209,6 +216,7 @@ export function callEscort(seconds) {
   men.sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y));
   const chosen = men.slice(0, 3).filter((e) => Math.hypot(e.x - player.x, e.y - player.y) < 1200);
   for (const e of chosen) Object.assign(e, { escort: curSlot.id, escortFor: seconds });
+  escorts.push(...chosen);
   return chosen.length;
 }
 function killedByPlayer(e) {

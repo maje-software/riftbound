@@ -12,6 +12,7 @@ import { drawCombat, drawParty, drawTradersAndChests } from './actors.js';
 import { H, W, cam, ctx, zoom } from './canvas.js';
 import { drawPerson } from './people.js';
 import { cameraImpact, shake } from './effects.js';
+import { linear } from './gradients.js';
 import { terrainCanvas } from './ground.js';
 import { drawLantern } from './rivers.js';
 import { layerOf } from '../world/layers.js';
@@ -321,11 +322,8 @@ function drawWaterfall(o) {
   const a = 1.2 + Math.sin(o.seed) * 0.4,
     e = islandEdge(o, a),
     x = o.x + Math.cos(a) * e,
-    y = o.y + Math.sin(a) * e - 4,
-    g = ctx.createLinearGradient(0, y, 0, y + 260);
-  g.addColorStop(0, '#dff6ffee');
-  g.addColorStop(1, '#dff6ff00');
-  ctx.fillStyle = g;
+    y = o.y + Math.sin(a) * e - 4;
+  ctx.fillStyle = linear(0, y, 0, y + 260, '#dff6ffee', '#dff6ff00');
   ctx.fillRect(x - 13, y, 26, 260);
   ctx.fillStyle = '#ffffffaa';
   for (let i = 0; i < 12; i++) {
@@ -355,7 +353,6 @@ function drawStorm(o) {
 
 // ---- Wind rings, whales, birds -----------------------------------------------------------------------------
 function drawRing(q, done) {
-  if (!inView(q.x, q.y, 90)) return;
   ctx.save();
   ctx.translate(q.x, q.y);
   ctx.rotate(q.angle);
@@ -479,11 +476,11 @@ export function drawSkyScene() {
   airship();
   cloudLayer(10, 0.83, 1.26, 0.62, 17, 60);
   for (let i = 0; i < 9; i++) drawWhale(i);
-  drawGloam(true);
-  const rings = new Set(progress().rings || []);
+  drawGloam();
+  const passed = progress().rings || [];
   for (const o of islands) drawIsland(o);
   drawBanks(1);
-  for (const q of windRings) drawRing(q, rings.has(q.id));
+  for (const q of windRings) if (inView(q.x, q.y, 90)) drawRing(q, passed.includes(q.id));
   for (const w of waypoints) if (layerOf(w.y) === 'sky' && inView(w.x, w.y)) drawLantern(w.x, w.y, 3);
   if (inView(aeris.x, aeris.y)) drawPerson(aeris);
   projectLandscape();

@@ -19,7 +19,7 @@ export const sideDoors = [
   site(2140, 1540, 'The Sunless Lake'),
   site(-2170, -100, 'Gallery of Teeth'),
 ];
-export function basinEdge(a) {
+function basinEdge(a) {
   return 2870 + 155 * sin(3 * a - 0.6) + 161 * cos(5 * a + 0.76) + 61 * sin(12 * a) + 44 * cos(19 * a);
 }
 export function inBasin(x, y, pad = 0) {

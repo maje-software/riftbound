@@ -1,5 +1,6 @@
 // The people on the map with the signs over their heads, things to pick up for a task, the mounts under the players.
 import { H, W, cam, ctx } from './canvas.js';
+import { light } from './gradients.js';
 import { line, oval, paintHorse, shape } from './horses.js';
 import { drawPerson } from './people.js';
 import { label } from './war.js';
@@ -50,18 +51,16 @@ function drawShrine(p) {
     x = p.x - 46,
     y = p.y - 8,
     t = state.time;
+  ctx.save();
   oval(x, y + 12, 22, 8, '#0006');
   shape('#8d8778', [x - 16, y + 12], [x - 12, y - 14], [x + 12, y - 14], [x + 16, y + 12]);
   shape('#b9b2a0', [x - 18, y - 12], [x - 15, y - 21], [x + 15, y - 21], [x + 18, y - 12]);
-  const g = ctx.createRadialGradient(x, y - 34, 2, x, y - 34, 40);
-  g.addColorStop(0, f.color + 'bb');
-  g.addColorStop(1, f.color + '00');
-  ctx.fillStyle = g;
-  ctx.fillRect(x - 42, y - 76, 84, 84);
+  light(ctx, x, y - 34, 40, f.color + 'bb', 1, 2 / 40);
   ctx.textAlign = 'center';
   ctx.font = '22px Georgia';
   ctx.fillStyle = f.color;
   ctx.fillText(f.sign, x, y - 28 + Math.sin(t * 2) * 2);
+  ctx.restore();
 }
 const THINGS = {
   letter(t) {
@@ -133,11 +132,7 @@ function drawThing(o) {
   ctx.save();
   ctx.translate(o.x, o.y);
   oval(0, 11, 14, 5, '#0006');
-  const g = ctx.createRadialGradient(0, -2, 2, 0, -2, 46);
-  g.addColorStop(0, '#ffe9a0aa');
-  g.addColorStop(1, '#ffe9a000');
-  ctx.fillStyle = g;
-  ctx.fillRect(-46, -48, 92, 92);
+  light(ctx, 0, -2, 46, '#ffe9a0aa', 1, 2 / 46);
   ctx.fillStyle = '#fff3c03a';
   ctx.fillRect(-3, -120, 6, 118);
   ctx.translate(0, -5 + Math.sin(t * 3 + o.x) * 3);
@@ -158,13 +153,7 @@ export function drawMount() {
   ctx.save();
   ctx.translate(player.x, player.y);
   oval(2, 23, 40, 8, '#0007');
-  if (m.look === 'saint') {
-    const g = ctx.createRadialGradient(0, -8, 6, 0, -8, 92);
-    g.addColorStop(0, '#fff0a866');
-    g.addColorStop(1, '#fff0a800');
-    ctx.fillStyle = g;
-    ctx.fillRect(-92, -100, 184, 184);
-  }
+  if (m.look === 'saint') light(ctx, 0, -8, 92, '#fff0a866', 1, 6 / 92);
   ctx.lineCap = ctx.lineJoin = 'round';
   const s = ['lynx','boar','glasswing'].includes(m.look) ? 1.2 : m.look === 'bear' || m.look === 'saint' ? 1.46 : 1.36;
   RIDER_UP=30;

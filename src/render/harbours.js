@@ -8,6 +8,8 @@ import { shape as p, line as l, oval as o } from './horses.js';
 import { plaque, shade, glow } from './landscape.js';
 import { landing } from './packet.js';
 import { dockHouse } from './dockyards.js';
+import { still } from './battlePaint.js';
+import { keep } from './gradients.js';
 
 const ink = '#17152c',
   blue = '#41446a',
@@ -23,11 +25,14 @@ const visible = (x, y, w = 300) => x + w > cam.x && x - w < cam.x + W && y + w >
 
 function waves() {
   const t = state.time;
-  const depth = g.createLinearGradient(-629, 0, 78, 0);
-  depth.addColorStop(0, '#12394a00');
-  depth.addColorStop(0.215, '#143f50');
-  depth.addColorStop(0.83, '#236379');
-  depth.addColorStop(1, '#2f9498');
+  const depth = keep('harbour water', () => {
+    const f = g.createLinearGradient(-629, 0, 78, 0);
+    f.addColorStop(0, '#12394a00');
+    f.addColorStop(0.215, '#143f50');
+    f.addColorStop(0.83, '#236379');
+    f.addColorStop(1, '#2f9498');
+    return f;
+  });
   box(depth, -636, -323, 740, 488);
   for (let i = 0; i < 147; i++) {
     const x = -515 + h(i, 158) * 573 + 8 * Math.sin(t + i),
@@ -95,9 +100,7 @@ function garden(x, y, width, coastal) {
     o(x + i - 1, v - 9, 2, 2, milk);
   }
 }
-function cargo(x, y, k) {
-  g.save();
-  g.translate(x, y);
+function cargo(k) {
   o(3, 2, 31, 8, '#20112b5e');
   for (let i = 0; i < k; i++) {
     const x = i * 29 - 12,
@@ -110,7 +113,6 @@ function cargo(x, y, k) {
     o(x, y - 27, 12, 5, '#e89846');
     o(x, y - 27, 9, 3, '#7a4526');
   }
-  g.restore();
 }
 // These porters stay on the work floor, distinct from quest NPCs on the street.
 function porter(x, y, walk, coat, payload) {
@@ -441,11 +443,26 @@ function pavement(harbour, coastal) {
   return { tile, left };
 }
 // The rampart follows the footprint exactly. Front blocks stand at the foot and the parapet recedes inland.
+const curtains = new WeakMap(); // wall -> the two heights it ends at and the frame of its picture
 function curtain(a) {
-  const x1 = a.x,
-    y1 = a.y - terrainZ(a.x, a.y),
-    x2 = a.x2,
-    y2 = a.y2 - terrainZ(a.x2, a.y2);
+  let c = curtains.get(a);
+  if (!c) {
+    const y1 = a.y - terrainZ(a.x, a.y),
+      y2 = a.y2 - terrainZ(a.x2, a.y2);
+    c = { y1, y2, x: (a.x + a.x2) / 2, w: Math.abs(a.x - a.x2) + 56, top: Math.min(y1, y2) - 120, bottom: Math.max(y1, y2) + 8 };
+    curtains.set(a, c);
+  }
+  const { y1, y2, x, w, top, bottom } = c;
+  if (x + w / 2 < cam.x || x - w / 2 > cam.x + W || bottom < cam.y || top > cam.y + H) return;
+  g.save();
+  g.translate(x, bottom);
+  still('bellhaven wall ' + a.x + ' ' + a.y, w, bottom - top, bottom - top, () => {
+    g.translate(-x, -bottom);
+    masonry(a.x, y1, a.x2, y2);
+  });
+  g.restore();
+}
+function masonry(x1, y1, x2, y2) {
   const n = Math.ceil(Math.hypot(x1 - x2, y1 - y2) / 22);
   if (Math.abs(x1 - x2) < 0.4 * Math.abs(y2 - y1)) {
     const A = Math.min(y1, y2),
@@ -521,6 +538,24 @@ export function drawHarbour(coastal = false) {
     g.restore();
   }
   // Back streets and the inner apartments are separated by low planted terraces.
+  const near = (x, y, r = 120) => visible(city.x + x, city.y - z + y, r);
+  const bed = (x, y, w) => {
+    if (!near(x, y)) return;
+    g.save();
+    g.translate(x, y);
+    still('garden ' + coastal + x + ' ' + y, w + 40, 84, 62, () => {
+      g.translate(-x, -y);
+      garden(x, y, w, coastal);
+    });
+    g.restore();
+  };
+  const stack = (x, y, k) => {
+    if (!near(x, y)) return;
+    g.save();
+    g.translate(x, y);
+    still('cargo ' + k, 160, 52, 38, () => cargo(k));
+    g.restore();
+  };
   g.save();
   g.translate(city.x, city.y - z);
   if (coastal) {
@@ -533,11 +568,11 @@ export function drawHarbour(coastal = false) {
       [631, 580, 161],
       [606, 136, 85],
     ])
-      garden(x, y, w, true);
-    cargo(-466, 74, 2);
-    cargo(-400, 89, 1);
-    cargo(299, -67, 2);
-    cargo(355, -159, 1);
+      bed(x, y, w);
+    stack(-466, 74, 2);
+    stack(-400, 89, 1);
+    stack(299, -67, 2);
+    stack(355, -159, 1);
   } else {
     for (const [x, y, w] of [
       [248, -66, 84],
@@ -548,15 +583,15 @@ export function drawHarbour(coastal = false) {
       [629, 378, 160],
       [237, 146, 73],
     ])
-      garden(x, y, w, false);
-    cargo(170, 76, 2);
-    cargo(172, 99, 1);
-    cargo(226, 80, 2);
-    cargo(556, 106, 3);
-    cargo(531, 121, 1);
-    cargo(185, -64, 2);
-    cargo(211, -259, 2);
-    cargo(390, 334, 2);
+      bed(x, y, w);
+    stack(170, 76, 2);
+    stack(172, 99, 1);
+    stack(226, 80, 2);
+    stack(556, 106, 3);
+    stack(531, 121, 1);
+    stack(185, -64, 2);
+    stack(211, -259, 2);
+    stack(390, 334, 2);
   }
   g.restore();
   for (const b of city.plots) {
@@ -573,8 +608,8 @@ export function drawHarbour(coastal = false) {
   g.save();
   g.translate(city.x, city.y - z);
   if (coastal) {
-    for (const x of [-136, 245]) standard(x, -366, '#b52b4b');
-    for (const x of [712, 865]) standard(x, -101, '#243e82');
+    for (const x of [-136, 245]) if (near(x, -366)) standard(x, -366, '#b52b4b');
+    for (const x of [712, 865]) if (near(x, -101)) standard(x, -101, '#243e82');
     for (const [x, y] of [
       [-489, -53],
       [-180, -53],
@@ -586,16 +621,16 @@ export function drawHarbour(coastal = false) {
       [477, 370],
       [-354, 552],
     ])
-      lamp(x, y);
+      if (near(x, y)) lamp(x, y);
     pennants(-489, -180, -130, '#dd415c');
     pennants(114, 360, -134, '#dd415c');
     porter(-436, 27, 57, '#228a9f', true);
     porter(328, 263, 48, '#953359', false);
     plaque('BELLHAVEN QUAY', 0, -306, '#ffe6a4');
   } else {
-    for (const x of [614, 951]) standard(x, -289, '#197e76');
-    for (const x of [185, 484, 631, 981, 1186, 1331]) lamp(x, -64);
-    for (const x of [204, 597, 971, 1220]) lamp(x, 129);
+    for (const x of [614, 951]) if (near(x, -289)) standard(x, -289, '#197e76');
+    for (const x of [185, 484, 631, 981, 1186, 1331]) if (near(x, -64)) lamp(x, -64);
+    for (const x of [204, 597, 971, 1220]) if (near(x, 129)) lamp(x, 129);
     pennants(185, 484, -159, '#f0683b');
     pennants(631, 981, -137, '#ff6343');
     porter(35, 209, 118, '#ab4826', true);

@@ -73,6 +73,27 @@ function rune(x, y, r, t) {
   }
   g.restore();
 }
+// Where the blood of an eclipse lands, and its rim, on the slopes around its caster. Kept while the caster stands still.
+const grounds = new WeakMap(); // avatar -> { x, y, z, drops: [[x, y]], rim: Path2D }
+function groundOf(a) {
+  let ground = grounds.get(a);
+  if (ground && ground.x === a.x && ground.y === a.y && ground.z === a.z) return ground;
+  const drops = Array.from({ length: 70 }, (_, i) => {
+    const r = 421 * Math.sqrt((i + 0.5) / 70),
+      x = a.x + Math.cos(i * 2.39996) * r,
+      y = a.y + Math.sin(i * 2.39996) * r;
+    return [x, y - supportAt(x, y, a)];
+  });
+  const rim = new Path2D();
+  for (let i = 0; i < 72; i++) {
+    const x = a.x + 430 * Math.cos((i * tau) / 72),
+      y = a.y + 430 * Math.sin((i * tau) / 72);
+    rim.lineTo(x, y - supportAt(x, y, a));
+  }
+  rim.closePath();
+  grounds.set(a, (ground = { x: a.x, y: a.y, z: a.z, drops, rim }));
+  return ground;
+}
 function drawEach(draw) {
   for (const s of slots)
     if (
@@ -123,17 +144,18 @@ function sworn() {
       if (i % 3 === 0) o(d + 9, 0, 4, 4, pearl);
     }
     g.restore();
-    for (let i = 0; i < 70; i++) {
-      const a0 = i * 2.39996,
-        r = 421 * Math.sqrt((i + 0.5) / 70);
-      const x = a.x + Math.cos(a0) * r,
-        ty = a.y + Math.sin(a0) * r;
-      const y = ty - supportAt(x, ty, a),
+    const { drops, rim } = groundOf(a),
+      trails = new Path2D(),
+      beads = new Path2D();
+    for (let i = 0; i < drops.length; i++) {
+      const [x, y] = drops[i],
         q = (i * 0.411 + t * 1.33) % 1;
       if (q < 0.83) {
         const h = (1 - (q / 0.83) ** 2) * 185;
-        l('#fd164693', 2, [x + 4, y - h - 21], [x, y - h]);
-        o(x, y - h, 1.8, 3.8, '#ff9179');
+        trails.moveTo(x + 4, y - h - 21);
+        trails.lineTo(x, y - h);
+        beads.moveTo(x + 1.8, y - h);
+        beads.ellipse(x, y - h, 1.8, 3.8, 0, 0, tau);
       } else {
         const w = (q - 0.83) / 0.17;
         g.save();
@@ -144,16 +166,14 @@ function sworn() {
         g.restore();
       }
     }
-    g.beginPath();
-    for (let i = 0; i < 72; i++) {
-      const x = a.x + 430 * Math.cos((i * tau) / 72),
-        y = a.y + 430 * Math.sin((i * tau) / 72);
-      g.lineTo(x, y - supportAt(x, y, a));
-    }
-    g.closePath();
+    g.strokeStyle = '#fd164693';
+    g.lineWidth = 2;
+    g.stroke(trails);
+    g.fillStyle = '#ff9179';
+    g.fill(beads);
     g.strokeStyle = '#ff20598a';
     g.lineWidth = 1.8 + 4 * end;
-    g.stroke();
+    g.stroke(rim);
   }
   if (c.bank) {
     const b = { ...c.bank, y: c.bank.y - heightOf(c.bank) },

@@ -21,13 +21,14 @@ import { reservedCrossing } from '../world/spans.js';
 
 const CELL = 760;
 // Which share of a zone's cells has its effect (the rest is quiet), and how many of the thing each such cell holds.
+// reach: how far outside its cell the thing can still be seen.
 const KINDS = {
-  shadow: { share: 0.5, n: 3, draw: creeper },
-  forest: { share: 0.55, n: 3, draw: mist },
+  shadow: { share: 0.5, n: 3, draw: creeper, reach: 750 },
+  forest: { share: 0.55, n: 3, draw: mist, reach: 610 },
   spore: { share: 0.6, n: 5, draw: jelly },
   glass: { share: 0.5, n: 6, draw: shard },
   cinder: { share: 0.45, n: 2, draw: jet },
-  march: { share: 0.5, n: 1, draw: procession },
+  march: { share: 0.5, n: 1, draw: procession, reach: 620 },
   plains: { share: 0.5, n: 4, draw: butterfly },
   glade: { share: 0.6, n: 7, draw: firefly },
   ashfall: { share: 0.55, n: 6, draw: cinder },
@@ -35,7 +36,10 @@ const KINDS = {
   claw: { share: 0.6, n: 5, draw: leaf },
   isle: { share: 0.5, n: 2, draw: gull },
 };
-const cells = new Map();
+const REACH = 320, // of the others: a Gullrest gull circles up to 280 units beyond its cell, its shadow 120 below it
+  FARTHEST = 750;
+const cells = new Map(),
+  vents = new Map(); // vent -> the height its mouth is drawn at, null where none can open
 function cellKind(i, j) {
   const key = i * 4096 + j;
   let k = cells.get(key);
@@ -44,7 +48,10 @@ function cellKind(i, j) {
       y = (j + 0.5) * CELL,
       id = regionAt(x, y).id;
     k = id && KINDS[id] && !atSea(x, y, 0) && hash2(i * 3 + 1, j * 7 + 2) < KINDS[id].share ? id : null;
-    if (cells.size > 6000) cells.clear();
+    if (cells.size > 6000) {
+      cells.clear();
+      vents.clear();
+    }
     cells.set(key, k);
   }
   return k;
@@ -55,16 +62,19 @@ export function drawAmbience() {
   if (pocketAt(player.x, player.y) || !onGround(player)) return;
   const t = state.time;
   ctx.save();
-  // A Gullrest gull can pass 280 units beyond its cell and its shadow follows 120 below it.
-  // Cull by the whole orbit so the bird never pops as a cell leaves the viewport.
-  for (let i = Math.floor((cam.x - 320) / CELL); i <= (cam.x + W + 320) / CELL; i++)
-    for (let j = Math.floor((cam.y - 240) / CELL); j <= (cam.y + H + 300) / CELL; j++) {
+  // Cull by all the way a thing can go, so that none pops as its cell leaves the view.
+  for (let i = Math.floor((cam.x - FARTHEST) / CELL); i <= (cam.x + W + FARTHEST) / CELL; i++)
+    for (let j = Math.floor((cam.y - FARTHEST) / CELL); j <= (cam.y + H + FARTHEST) / CELL; j++) {
       const id = cellKind(i, j);
       if (!id) continue;
-      const kind = KINDS[id];
+      const kind = KINDS[id],
+        x = i * CELL,
+        y = j * CELL,
+        r = kind.reach || REACH;
+      if (x + CELL + r < cam.x || x - r > cam.x + W || y + CELL + r < cam.y || y - r > cam.y + H) continue;
       for (let k = 0; k < kind.n; k++) {
         const seed = hash2(i * 13 + k, j * 17 - k);
-        kind.draw(i * CELL + hash2(i, j + k * 5) * CELL, j * CELL + hash2(j + k * 3, i) * CELL, t, seed, k);
+        kind.draw(x + hash2(i, j + k * 5) * CELL, y + hash2(j + k * 3, i) * CELL, t, seed, k, (i * 4096 + j) * 8 + k);
       }
     }
   ctx.restore();
@@ -233,11 +243,16 @@ function shard(bx, by, t, seed) {
 }
 
 // ---- Cinder Sea: now and then the ground splits and a jet of flame roars up.
-function jet(bx, by, t, seed) {
+function mouthOf(bx, by) {
+  if (atSea(bx, by, 24) || inWater(bx, by, 24) || reservedCrossing(bx, by, 20) || inChasm(bx, by, 22)) return null;
+  for (let y = by; y <= by + 520; y += 130) if (onPeak(bx, y, 48)) return null;
+  return by - terrainZ(bx, by);
+}
+function jet(bx, by, t, seed, k, vent) {
   if (bx < cam.x - 80 || bx > cam.x + W + 80 || by < cam.y - 60 || by > cam.y + H + 260) return;
-  if (atSea(bx, by, 24) || inWater(bx, by, 24) || reservedCrossing(bx, by, 20) || inChasm(bx, by, 22)) return;
-  for (let y = by; y <= by + 520; y += 130) if (onPeak(bx, y, 48)) return;
-  by -= terrainZ(bx, by);
+  if (!vents.has(vent)) vents.set(vent, mouthOf(bx, by));
+  by = vents.get(vent);
+  if (by === null) return;
   const period = 7 + seed * 6,
     u = ((t + seed * 30) % period) / period;
   // The vent: a cracked mouth glowing more as the jet nears.
@@ -263,8 +278,7 @@ function jet(bx, by, t, seed) {
   }
   ctx.restore();
   if (u > 0.16) return;
-  const k = u / 0.16,
-    h = 190 * Math.sin(k * Math.PI);
+  const h = 190 * Math.sin((u / 0.16) * Math.PI);
   for (let n = 0; n < 9; n++) {
     const f = n / 9,
       w = 18 * (1 - f) + 4;

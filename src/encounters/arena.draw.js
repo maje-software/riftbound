@@ -350,11 +350,7 @@ export function setupArenaDraw() {
   // Cached fog and terrain adornments; combat art is deliberately inexpensive.
   arenaFog = terrainCanvas(256, 128);
   {
-    const g = arenaFog.getContext('2d'),
-      grad = g.createRadialGradient(128, 64, 4, 128, 64, 64);
-    grad.addColorStop(0, '#a692c644');
-    grad.addColorStop(0.5, '#7e719f25');
-    grad.addColorStop(1, '#17102400');
+    const g = arenaFog.getContext('2d');
     g.save();
     g.scale(2, 1);
     const h = g.createRadialGradient(64, 64, 0, 64, 64, 64);

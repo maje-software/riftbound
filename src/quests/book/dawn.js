@@ -38,7 +38,7 @@ export const DAWN = [
       { type: 'gather', at: [far(4350) + 90, far(5500) + 60], count: 1, look: 'letter', text: 'Take the letter from his camp' },
     ],
     outro: [
-      'Let me see that letter. “Marshal, the Ember is feeding on us. I saw it take the night watch. I’m getting my men out before they’re next. Whatever anyone tells you, don’t light a ninth fire.”',
+      'Let me see that letter. “Majesty, the Ember is feeding on us. I saw it take the night watch. I’m getting my men out before they’re next. Whatever anyone tells you, don’t light a ninth fire.”',
       'We have eight Ember fires. I was there when every one of them was lit. I don’t know anything about a ninth.',
       'Keep this between the two of us for now. I’ll ask Corvin to look into it. He’s our archivist, and he’s been itching to study the Ember for years.',
     ],
@@ -103,7 +103,7 @@ export const DAWN = [
     giver: 'ilka',
     level: 20,
     intro: [
-      'The Marshal counted the fires last night. There were nine. The ninth one is burning out in the Cinder Sea, and nobody in this city lit it.',
+      'The Queen counted the fires last night. There were nine. The ninth one is burning out in the Cinder Sea, and nobody in this city lit it.',
       'There’s a man tending it. His name is Jory, and he used to sing tenor in my choir. He went south to preach two years ago and we stopped hearing from him. The scouts say he hasn’t got a mouth any more. He’s still preaching, and people are walking out there to listen.',
       'I taught him every hymn he knows, so I feel responsible. I don’t think there’s enough of Jory left to save. Please go and stop him, and put that fire out.',
     ],
@@ -171,7 +171,7 @@ export const DAWN = [
     giver: 'corvin',
     level: 32,
     intro: [
-      'She answered! The Marshal let me read it. “You pulled me out of that field and I never thanked you. Let’s go and kill this thing.” I must say, I’d expected something longer.',
+      'She answered! The Queen let me read it. “You pulled me out of that field and I never thanked you. Let’s go and kill this thing.” I must say, I’d expected something longer.',
       'Now, to work. The creature behind that door calls people by singing to them, and it does that through spirits it has half eaten. I call them cantors. One of them is floating around east of the Lantern Cathedral.',
       'Please destroy it and collect the lights that come loose, five if you can. If I’m right about what they are, they’ll protect you from the singing when you go through the door.',
     ],

@@ -4,7 +4,7 @@ import { slots, state } from '../core/state.js';
 import { drawParty } from './actors.js';
 import { H, W, cam, ctx, stillCanvas } from './canvas.js';
 import { glow } from './landscape.js';
-import { aerie, denAt, onBellFloor } from '../world/aerie.js';
+import { SEAL_FALL, aerie, denAt, onBellFloor } from '../world/aerie.js';
 
 const { cos, sin, PI, min, max, abs } = Math;
 const tau = PI * 2;
@@ -12,7 +12,7 @@ const unit = (e) => min(1, max(0, e));
 function ease(value) {
   return (value = unit(value)) * value * (3 - 2 * value);
 }
-const falling = () => (aerie.mode === `fall` ? 1 - aerie.clock / 2.65 : +!!aerie.below);
+const falling = () => (aerie.mode === `fall` ? 1 - aerie.clock / SEAL_FALL : +!!aerie.below);
 export const inKiln = (e) => denAt(e.x, e.y)?.index === 2;
 let lake;
 const falls = [
@@ -214,8 +214,9 @@ export function kilnFloor(den, stone, shades) {
   lakeOfFire(den, r, i);
   ctx.save();
   ctx.translate(den.x, den.y - 28);
+  // The chamber below is painted on the second frame in the Kiln, long before the floor breaks.
+  if (i > 0 || floor) upper ??= bake(den, false);
   if (i > 0) {
-    upper ??= bake(den, false);
     let t = ease((i - 0.26) / 0.56);
     (ctx.save(),
       (ctx.globalAlpha = ease((i - 0.21) / 0.41)),

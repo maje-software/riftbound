@@ -31,7 +31,8 @@ export const SOUTH_BLEND = 1800,
 export const SOUTH_SPLITS = [10600, 23600, 36400, 50000],
   SOUTH_EDGE_BLEND = 1400,
   SOUTH_SPLIT_BLEND = 1800;
-export const southWarp = (x, y) => 0.4 * regionWarp(x, y);
+export const SOUTH_WARP = 0.4; // of regionWarp()
+export const southWarp = (x, y) => SOUTH_WARP * regionWarp(x, y);
 export function regionWeights(x, y) {
   y = groundY(y); // the sky and the caves belong to the land below or above them
   const xx = x + regionWarp(x, y),
@@ -94,8 +95,8 @@ export function enableBorders() {
 // every frame (render/wildlings.js reads it).
 const highBasin = { ...regions[3], name: 'Shadow Wastes' };
 export function regionAt(x, y) {
+  y = groundY(y); // the sky and the caves belong to the land below or above them
   if (depth(x, y) < 1) return highBasin;
-  y = groundY(y);
   let xs = x;
   if (bordersLive) {
     const dx = regionWarp(x, y);

@@ -7,47 +7,49 @@ const crossings = [
   [`ash`, `Ashguard Causeway`, `basalt`, 266, 91],
   [`rime`, `Rimeglass Crossing`, `ice`, 302, 94],
   [`moss`, `Mosslight Bough`, `root`, 270, 90],
-].map(([e, t, n, r, i]) => {
-  let a = provinces.find((t) => t.id === e),
-    { x: o, y: s } = a.spur,
-    c = Math.sign(a.y - s);
+].map(([district, name, style, len, rise]) => {
+  const town = provinces.find((p) => p.id === district),
+    { x: cx, y: cy } = town.spur,
+    side = Math.sign(town.y - cy); // 1: the town lies south of the crossing
   return {
-    name: t,
-    district: e,
-    style: n,
-    rise: i,
+    name,
+    district,
+    style,
+    rise,
     lane: smoothLine([
-      [-r - 112, c > 0 ? -58 : 26],
-      [-r - 66, -c * 82],
-      [-r + 10, -c * 137],
-      [-145, -c * 174],
-      [-40, -c * 167],
-      [0, -c * 105],
+      [-len - 112, side > 0 ? -58 : 26],
+      [-len - 66, -side * 82],
+      [-len + 10, -side * 137],
+      [-145, -side * 174],
+      [-40, -side * 167],
+      [0, -side * 105],
       [0, 0],
-      [0, c * 154],
+      [0, side * 154],
     ]),
-    town: c,
-    id: `arch-` + e,
+    town: side,
+    id: `arch-` + district,
     kind: `viaduct`,
-    cx: o,
-    cy: s,
-    len: r,
+    cx,
+    cy,
+    len,
     half: 102,
-    x: o - r,
-    y: s - 68,
-    w: r * 2,
+    x: cx - len,
+    y: cy - 68,
+    w: len * 2,
     h: 136,
   };
 });
 export function reservedCrossing(x, y, pad = 0) {
   return crossings.some((r) => Math.abs(x - r.cx) < r.len + 125 + pad && Math.abs(y - r.cy) < 200 + pad);
 }
+// Whether roads meet both ends and the town's side, and the ground is clear under the deck, across it and along the lane.
 function surveyed(site, clear) {
-  let { cx: n, cy: r, len: i } = site;
-  if (!onRoad(n - i, r, 16) || !onRoad(n + i, r, 16) || !onRoad(n, r + site.town * 154)) return false;
-  for (let e = n - i - 96; e <= n + i + 96; e += 24) for (let n of [-46, 0, 46]) if (!clear(e, r + n, 29)) return false;
-  for (let e = r - 168; e <= r + 168; e += 24) for (let r of [-28, 0, 28]) if (!clear(n + r, e, 24)) return false;
-  return site.lane.every((e) => clear(n + e.x, r + e.y, 32));
+  const { cx, cy, len } = site;
+  if (!onRoad(cx - len, cy, 16) || !onRoad(cx + len, cy, 16) || !onRoad(cx, cy + site.town * 154)) return false;
+  for (let x = cx - len - 96; x <= cx + len + 96; x += 24)
+    for (const dy of [-46, 0, 46]) if (!clear(x, cy + dy, 29)) return false;
+  for (let y = cy - 168; y <= cy + 168; y += 24) for (const dx of [-28, 0, 28]) if (!clear(cx + dx, y, 24)) return false;
+  return site.lane.every((p) => clear(cx + p.x, cy + p.y, 32));
 }
 export const spans = [];
 const grid = new Map();
@@ -55,16 +57,16 @@ const index = (x, y) => (x >> 10) + (y >> 10) * 256;
 export function setupSpans(clear) {
   spans.length = 0;
   grid.clear();
-  for (let t of crossings)
-    if (surveyed(t, clear)) {
-      spans.push(t);
-      for (let e = (t.x - 320) >> 10; e <= (t.x + t.w + 320) >> 10; e++)
-        for (let n = (t.y - 320) >> 10; n <= (t.y + t.h + 320) >> 10; n++) {
-          let r = e + n * 256;
-          grid.has(r) || grid.set(r, []);
-          grid.get(r).push(t);
-        }
-    }
+  for (const site of crossings) {
+    if (!surveyed(site, clear)) continue;
+    spans.push(site);
+    for (let i = (site.x - 320) >> 10; i <= (site.x + site.w + 320) >> 10; i++)
+      for (let j = (site.y - 320) >> 10; j <= (site.y + site.h + 320) >> 10; j++) {
+        const cell = i + j * 256;
+        if (!grid.has(cell)) grid.set(cell, []);
+        grid.get(cell).push(site);
+      }
+  }
 }
 export function spanAt(x, y, pad = 0) {
   const near = grid.get(index(x, y));

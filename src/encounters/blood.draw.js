@@ -11,9 +11,22 @@ import { paintAmathis } from './amathis.draw.js';
 import { terrainCanvas } from '../render/ground.js';
 import { shadowSprite } from '../render/trees.js';
 
+// The pool of a blood mark at radius 1: [waiting, burst].
+const pools = [];
+function pool(hit) {
+  const i = hit ? 1 : 0;
+  if (!pools[i]) {
+    const g = (pools[i] = ctx.createRadialGradient(-0.2, -0.24, 0.05, 0, 0, 1));
+    g.addColorStop(0, hit ? '#ff9aab' : '#80142f');
+    g.addColorStop(0.58, hit ? '#cf143f' : '#4b0618');
+    g.addColorStop(1, 'rgba(20,0,6,.18)');
+  }
+  return pools[i];
+}
 export function drawBloodMechanics() {
   ctx.save();
-  if (blood.beam) {
+  // On a guest the beam can arrive a moment before the one who casts it.
+  if (blood.beam && blood.entity) {
     const b = blood.beam,
       active = b.age >= 1.35,
       segments = beamSegments(b);
@@ -120,14 +133,13 @@ export function drawBloodGround() {
     const prog = clamp(1 - m.left / m.total, 0, 1);
     ctx.save();
     ctx.translate(m.x, m.y-terrainZ(m.x,m.y));
-    const g = ctx.createRadialGradient(-m.r * 0.2, -m.r * 0.24, 4, 0, 0, m.r);
-    g.addColorStop(0, m.hit ? '#ff9aab' : '#80142f');
-    g.addColorStop(0.58, m.hit ? '#cf143f' : '#4b0618');
-    g.addColorStop(1, 'rgba(20,0,6,.18)');
-    ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(0, 0, m.r, 0, Math.PI * 2);
+    ctx.save();
+    ctx.scale(m.r, m.r);
+    ctx.fillStyle = pool(m.hit);
     ctx.fill();
+    ctx.restore();
     ctx.strokeStyle = m.hit ? '#ffd3d8' : '#ff476b';
     ctx.lineWidth = 3;
     ctx.stroke();

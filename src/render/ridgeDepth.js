@@ -220,7 +220,7 @@ export function drawLedges(g, site, offset, windows) {
       o = i.y;
     // Only what is on the screen: a face is drawn from far outside it (its shadow, its height), its feet need not be.
     if (a + 250 < cam.x || a - 250 > cam.x + W || o + offset + 250 < cam.y || o + offset - 600 > cam.y + H) continue;
-    let s = offset ? 0 : shelfZ(a, o, landZ(a, o)),
+    let s = offset ? 0 : (i.lift ??= shelfZ(a, o, landZ(a, o))),
       c = i.r * 1.23;
     // On the ground a foot lies on its slab (above the clouds only the soft transition is drawn).
     if (i.foot && !offset) {
@@ -230,12 +230,14 @@ export function drawLedges(g, site, offset, windows) {
         f = o - s - half;
       // Only in front of the picture's crest: behind a low or slanting face the stones lay in plain sight on the
       // ground beyond it, and the mountain looked as if it had slid off its bed.
+      if (!i.front) {
+        i.front = new Path2D();
+        i.front.moveTo(d, f + half * 2);
+        i.front.lineTo(d + half * 2, f + half * 2);
+        for (let x = d + half * 2; x >= d - 15; x -= 16) i.front.lineTo(x, crest(site, x, f));
+      }
       g.save();
-      g.beginPath();
-      g.moveTo(d, f + half * 2);
-      g.lineTo(d + half * 2, f + half * 2);
-      for (let x = d + half * 2; x >= d - 15; x -= 16) g.lineTo(x, crest(site, x, f));
-      g.clip();
+      g.clip(i.front);
       g.drawImage(slab, d, f, half * 2, half * 2); // nobody stands on it, so it needs no window
       g.restore();
       continue;

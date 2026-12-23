@@ -123,6 +123,14 @@ const wildScale = {
   glade: 1.25,
   claw: 1.25,
 };
+// Hidden from it, out of its reach or somewhere safe. Only asked about creatures that are near enough or already fighting.
+const unseenBy = (en) =>
+  player.stealthUntil > state.time ||
+  unreachable() ||
+  (!en.quest && refugeAt(player.x, player.y)) ||
+  inCity(player.x, player.y) ||
+  (player.x < 4000 && harbourGround(player.x, player.y) && !en.quest) ||
+  Math.hypot(player.x - campfire.x, player.y - campfire.y) < 218;
 export function updateMob(en, dt) {
   if (!en.fieldLevel && en.hp > 0 && !en.boss && !en.dungeonBoss && !en.rare && !en.guardId && !en.cacheGuard) {
     const hx = en.homeX ?? en.x,
@@ -170,14 +178,7 @@ export function updateMob(en, dt) {
   en.hit = Math.max(0, en.hit - dt);
   en.slow = Math.max(0, (en.slow || 0) - dt);
   const d = spaceDistance(en, player),
-    ai = en.ai,
-    unseen =
-      player.stealthUntil > state.time ||
-      unreachable() ||
-      (!en.quest && refugeAt(player.x,player.y)) ||
-      inCity(player.x, player.y) ||
-      (player.x < 4000 && harbourGround(player.x, player.y) && !en.quest) ||
-      Math.hypot(player.x - campfire.x, player.y - campfire.y) < 218;
+    ai = en.ai;
   // State transitions are shared by every mob type. Behaviour-specific movement
   // is kept below, so new mob archetypes can plug into the same leash lifecycle.
   // Only ordinary predators roost. A nearby stranger or any damage wakes them for the rest of this encounter.
@@ -187,7 +188,7 @@ export function updateMob(en, dt) {
       onGround(en) && !pocketAt(en.x, en.y));
     if (en.roost) return;
   }
-  if (ai.state === 'idle' && d < ai.aggroRadius && !unseen) {
+  if (ai.state === 'idle' && d < ai.aggroRadius && !unseenBy(en)) {
     ai.state = 'combat';
     ai.returnX = en.x;
     ai.returnY = en.y;
@@ -195,7 +196,7 @@ export function updateMob(en, dt) {
   }
   if (
     ai.state === 'combat' &&
-    (unseen || d > ai.leashDistance || Math.hypot(en.x - ai.returnX, en.y - ai.returnY) > ai.leashDistance * 1.25)
+    (d > ai.leashDistance || Math.hypot(en.x - ai.returnX, en.y - ai.returnY) > ai.leashDistance * 1.25 || unseenBy(en))
   ) {
     ai.state = 'return';
     resetDuty(en);

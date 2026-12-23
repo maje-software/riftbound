@@ -21,9 +21,9 @@ export function safeTravel() {
   );
 }
 export function atForge() {
-  return (
-    safeTravel() && waypoints.some((w) => progress().waypoints.includes(w.id) && Math.hypot(w.x - player.x, w.y - player.y) < 140)
-  );
+  if (!safeTravel()) return false;
+  const known = progress().waypoints;
+  return waypoints.some((w) => Math.hypot(w.x - player.x, w.y - player.y) < 140 && known.includes(w.id));
 }
 
 // Runs once at startup, called by main.js.

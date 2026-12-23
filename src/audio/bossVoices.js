@@ -14,13 +14,9 @@ function clip(key) {
       fetch(url(key))
         .then((r) => r.arrayBuffer())
         .then((data) => audio.ac.decodeAudioData(data))
-        .catch(() => null),
+        .catch(() => (clips.delete(key), null)), // a hiccup of the network: the next time asks again
     );
   return clips.get(key);
-}
-// Fetch a fight's lines ahead of its first word.
-export function prepareBossVoice(keys) {
-  if (audio) for (const key of keys) clip(key);
 }
 // key: a file in assets/voice, such as 'vaelrath-burn'. A new line cuts off the one before it.
 export function playBossVoice(key) {

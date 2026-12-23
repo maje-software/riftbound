@@ -2,6 +2,7 @@
 import { ctx as g } from './canvas.js';
 import { state } from '../core/state.js';
 import { hash2 } from '../core/math.js';
+import { art, still } from './battlePaint.js';
 import { shape as p, line as l, oval as o } from './horses.js';
 import { plaque, glow } from './landscape.js';
 
@@ -17,18 +18,7 @@ const box = (c, x, y, w, h) => {
   g.fillStyle = c;
   g.fillRect(x, y, w, h);
 };
-function path(fill, d, stroke = ink, w = 2) {
-  const a = new Path2D(d);
-  if (fill) {
-    g.fillStyle = fill;
-    g.fill(a);
-  }
-  if (stroke) {
-    g.strokeStyle = stroke;
-    g.lineWidth = w;
-    g.stroke(a);
-  }
-}
+const path = (fill, d, stroke = ink, w = 2) => art(d, fill, stroke, w);
 function wind(x, y, colour, k, t=state.time) {
   const f = Math.sin(t * 2.6 + k);
   p(
@@ -208,10 +198,9 @@ function bollard(x, y) {
   o(x, y - 18, 4, 2.6, oak);
   for (const n of [-11, -7]) l(pale, 2, [x - 8, y + n], [x + 8, y + n]);
 }
-export function landing(coastal) {
-  g.save();
-  const t = state.time;
-  // Quay stones and plank grain.
+// Planks with their grain, the edge of the quay and its bollards.
+function quay() {
+  g.translate(QUAY_X, 0);
   for (let u = -315; u < 160; u += 19) {
     timber(u, -63, 17, 130 + hash2(u, 23) * 6, hash2(u, 83) > 0.46 ? '#965236' : '#b66841');
     for (let i = 0; i < 5; i++) {
@@ -227,15 +216,19 @@ export function landing(coastal) {
     bollard(x, 69);
     if (j < 5) path(null, 'M' + x + ' 59q38 23 82 0', '#ebbc70', 3);
   }
-  for (let j = 0; j < 3; j++) {
-    const x = -289 + j * 75;
-    if (j !== 2) bollard(x, -53);
-    l(rope, 4, [x, -65], [x - 47, -113 + Math.sin(t) * 2]);
-  }
+  for (const x of [-289, -214]) bollard(x, -53);
   for (const x of [56, 108]) {
     bollard(x, -57);
     bollard(x, 57);
   }
+}
+const QUAY_X = 75; // the quay reaches further to the left of the ferry's sign than to the right
+export function landing(coastal) {
+  g.save();
+  g.translate(-QUAY_X, 0);
+  still('ferry quay', 510, 190, 86, quay);
+  g.translate(QUAY_X, 0);
+  for (let j = 0; j < 3; j++) l(rope, 4, [-289 + j * 75, -65], [-336 + j * 75, -113 + Math.sin(state.time) * 2]);
   packet(coastal);
   const x = 41;
   l(ink, 9, [x, -11], [x, -101]);

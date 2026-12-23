@@ -3,7 +3,7 @@ import { personById } from '../quests/people.js';
 import { freeSpot } from '../quests/journey.js';
 import { landClear } from './city.js';
 import { addWall, collides, forgetTrees } from './collision.js';
-import { respawnPoint, trees, enemies, npcs, traders } from './map.js';
+import { respawnPoint, easyMob, enemies, fellTrees, npcs, traders } from './map.js';
 import { districts } from './relief.js';
 
 // The district: its name shows on the screen and the map, and it has its own music (audio/music.js, theme 'ember').
@@ -23,11 +23,7 @@ const PLAN = [
 ];
 export function setupEmberwatch() {
   const gone = new Set();
-  function clearTrees(x, y, r) {
-    for (let i = trees.length - 1; i >= 0; i--) {
-      if (Math.hypot(trees[i].x - x, trees[i].y - y) < r) gone.add(trees.splice(i, 1)[0]);
-    }
-  }
+  const clearTrees = (x, y, r) => fellTrees((t) => Math.hypot(t.x - x, t.y - y) < r, gone);
   const { x: sx, y: sy } = respawnPoint;
   Object.assign(EMBERWATCH, { x: sx, y: sy - 60 });
   districts.push(EMBERWATCH);
@@ -51,7 +47,7 @@ export function setupEmberwatch() {
     const x = sx + Math.cos(a) * 760,
       y = sy - 60 + Math.sin(a) * 600;
     if (!landClear(x, y, 34, true) || collides(x, y, 14)) continue;
-    stakes.push({ x, y, h: 30 + ((a * 97) % 1) * 0 + (Math.round(a * 100) % 3) * 4 });
+    stakes.push({ x, y, h: 30 + (Math.round(a * 100) % 3) * 4 });
     clearTrees(x, y, 50);
     lastStake = { x: x - 4, y, x2: x + 4, y2: y, r: 13, vault: stakes.length === 1 ? 0 : stakes.at(-1).h };
     addWall(lastStake);
@@ -72,29 +68,7 @@ export function setupEmberwatch() {
   ]) {
     const { x, y } = freeSpot(sx + dx, sy + dy, 32);
     if (collides(x, y, 20)) continue;
-    enemies.push({
-      x,
-      y,
-      homeX: x,
-      homeY: y,
-      hp: 37,
-      max: 37,
-      r: 14,
-      speed: 74,
-      kind: 'stalker',
-      hit: 0,
-      respawn: 0,
-      respawnDelay: 27,
-      ai: {
-        state: 'idle',
-        returnX: null,
-        returnY: null,
-        aggroRadius: 185,
-        leashDistance: 340,
-        combatSpeed: 1.32,
-        returnSpeed: 1.55,
-      },
-    });
+    enemies.push(easyMob('stalker', x, y));
   }
   outerWatch(sx, sy);
   // Warden Hale stands by the fire.
@@ -134,10 +108,7 @@ function outerWatch(sx, sy) {
         continue;
       const house = { x, y, w, h, trade, smoke: trade === 'smith' };
       cottages.push(house);
-      for (let i = trees.length - 1; i >= 0; i--) {
-        const t = trees[i];
-        if (Math.abs(x - t.x) < w * 0.63 && Math.abs(y - h * 0.4 - t.y) < h * 0.89) gone.add(trees.splice(i, 1)[0]);
-      }
+      fellTrees((t) => Math.abs(x - t.x) < w * 0.63 && Math.abs(y - h * 0.4 - t.y) < h * 0.89, gone);
       addWall({ x: x - w / 2 + 21, y: y - 26, x2: x + w / 2 - 21, y2: y - 26, r: 24 });
       break;
     }

@@ -302,7 +302,7 @@ function stall(kind, w) {
   }
   lantern(-w * 0.44, -52);
 }
-function building(b, index) {
+function building(b) {
   const { kind: k, w } = b;
   const half = w / 2;
   const [style, floors, top, wall] = {
@@ -386,8 +386,7 @@ function building(b, index) {
     }
   lantern(w * 0.5 - 4, -49);
 }
-function crane(reverse) {
-  if (reverse) g.scale(-1, 1);
+function crane() {
   for (const x of [-31, 24]) inset(oak, x, -78, 11, 74);
   for (let j = 0; j < 4; j++) inset(copper, -46, -23 - j * 14, 98, 12, 1.6);
   line(ink, 24, 0, -26, 0, -216);
@@ -440,7 +439,7 @@ function sprite(b) {
       break;
     case 'crane':
     case 'derrick':
-      crane(false);
+      crane();
       break;
     case 'highkeep':
     case 'guild':

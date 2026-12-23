@@ -2,12 +2,12 @@
 import { provinces, provinceAt } from './provinces.js';
 import { port } from './tide.js';
 import { curtain, insideWard, wardPlots } from './wards.js';
-import { MAW_GATE, far } from '../core/constants.js';
+import { HEARTHMERE, MAW_GATE, far } from '../core/constants.js';
 import { WANDERERS } from '../quests/cast/wanderers.js';
 import { FRONT_ROAD, SIDE_ROADS, frontClear } from './front.js';
 import { bridgeEnds, bridges, inWater, smoothLine } from './rivers.js';
 
-export const CITY = { name: 'HEARTHMERE', x: far(1000), y: far(5060), r: 1420 };
+export const CITY = { name: 'HEARTHMERE', ...HEARTHMERE, r: 1420 };
 const { x: CX, y: CY, r: CR } = CITY;
 // Inside the walls: enemies lose interest, and wounds heal.
 export function inCity(x, y, pad = 0) {

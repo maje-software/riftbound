@@ -12,8 +12,8 @@ import { PLAYER_DASH_DURATION, PLAYER_DASH_SPEED, PLAYER_WALK_SPEED, world } fro
 import { gameSfx } from '../core/events.js';
 import { clamp } from '../core/math.js';
 import { NET } from '../core/session.js';
-import { curSlot, localSlot, mouseWorld, player, skills, state } from '../core/state.js';
-import { blood, bloodFocus, completeBloodSummon } from '../encounters/blood.js';
+import { curSlot, mouseWorld, player, skills, state } from '../core/state.js';
+import { blood, completeBloodSummon, trackPace } from '../encounters/blood.js';
 import { fights } from '../encounters/fights.js';
 import { voidEncounter } from '../encounters/null.js';
 import { encounterActive } from '../encounters/rules.js';
@@ -21,6 +21,7 @@ import { tonicGives } from '../items/tonics.js';
 import { faithGives } from './faith.js';
 import { canFlip } from '../world/air.js';
 import { airborne, canFly, updateFlight } from './flight.js';
+import { receiveHealing } from './healing.js';
 import { rideFactor, tickMount } from './mounts.js';
 import { classOf } from './origins.js';
 import { legendaryRegen, statTotals } from './progress.js';
@@ -83,7 +84,7 @@ export function dash(allowSkip = true) {
 
   player.dash = PLAYER_DASH_DURATION;
   player.dashCd = 0.75;
-  player.inv = 0.24;
+  player.inv = Math.max(player.inv, 0.24);
   let dx =
       (state.input.keys.d || state.input.keys.arrowright ? 1 : 0) - (state.input.keys.a || state.input.keys.arrowleft ? 1 : 0),
     dy = (state.input.keys.s || state.input.keys.arrowdown ? 1 : 0) - (state.input.keys.w || state.input.keys.arrowup ? 1 : 0);
@@ -103,7 +104,7 @@ export function dash(allowSkip = true) {
   player.dashX = dx / length;
   player.dashY = dy / length;
 }
-// After a player moved (or reported a new position): held basic attack, Amathis' velocity tracking.
+// After a player moved (or reported a new position): held basic attack, and how fast they go (for bosses that aim ahead).
 export function afterMove(dt, bloodPX, bloodPY) {
   if (NET.role === 'guest') return; // casting happens on the host
   if (state.input.holdAttack && !(player.bloodDaze>state.time) && !state.dead && !state.won) {
@@ -117,10 +118,7 @@ export function afterMove(dt, bloodPX, bloodPY) {
     player.face = Math.atan2(mouseWorld.y - player.y, mouseWorld.x - player.x);
     cast();
   }
-  if (curSlot === (bloodFocus || localSlot)) {
-    blood.vx += (clamp((player.x - bloodPX) / Math.max(dt, 0.001), -320, 320) - blood.vx) * Math.min(1, dt * 12);
-    blood.vy += (clamp((player.y - bloodPY) / Math.max(dt, 0.001), -320, 320) - blood.vy) * Math.min(1, dt * 12);
-  } // Amathis predicts the movement of the player it focuses on
+  trackPace(dt, bloodPX, bloodPY);
 }
 // ---- Own player (Phase 2 split) -------------------------------------------------------------------------
 // Runs on the player's own client in multiplayer: timers, input -> movement, dash, rock hopping, walk animation,
@@ -145,7 +143,8 @@ export function tickPlayerTimers(dt) {
   if (NET.role !== 'guest') tickMount(dt);
   if (curSlot.remote && NET.role === 'host') advanceCharge(dt, stayCaged);
   const haste = 1 + Math.min(0.65, statTotals().haste / 100);
-  state.skillCooldowns = state.skillCooldowns.map((v) => Math.max(0, v - dt * haste));
+  const waits = state.skillCooldowns;
+  for (let i = 0; i < waits.length; i++) waits[i] = Math.max(0, waits[i] - dt * haste);
   // Absolute timers already lose dt as the world clock advances.
   const bonus = (haste - 1) * dt;
   if (bonus > 0) {
@@ -157,9 +156,8 @@ export function tickPlayerTimers(dt) {
 // Some fights are walled in: you can come in, but not out, however you move.
 function stayCaged() {
   if (openLip(player.x,player.y,player.r))return;
-  const c = fights()
-    .map((f) => f.cage?.())
-    .find(Boolean);
+  let c;
+  for (const f of fights()) if ((c = f.cage?.())) break;
   if (!c) {
     if (player.caged) player.caged = false;
     return;
@@ -282,5 +280,3 @@ export function updateLocalPlayer(dt) {
   player.walkBlend += (Math.min(1, walked / Math.max(0.001, dt) / PLAYER_WALK_SPEED) - player.walkBlend) * Math.min(1, dt * 14);
   afterMove(dt, bloodPX, bloodPY);
 }
-
-import { receiveHealing } from '../player/abilities/hemomancer.js';

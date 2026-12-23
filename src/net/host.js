@@ -193,6 +193,8 @@ export function netHostReceive(d, from) {
       s.tpWrongAt = now;
       resync(s);
     }
+    s.live.holdAttack = !s.sim.talentsPaused && !s.sim.shopOpen && !!d.hold;
+    s.live.aimWorld = d.aim && Number.isFinite(d.aim.x) && Number.isFinite(d.aim.y) ? { x: d.aim.x, y: d.aim.y } : null;
     // While a charge is in flight the host advances it, then confirms the endpoint via tp.
     if (charging(a)) return;
     // Sanity check (catches bugs, not cheaters): ignore jumps no legal move could make (Riftstep + dash + walking).
@@ -251,8 +253,6 @@ export function netHostReceive(d, from) {
       s.sim.rockHop = +d.rh || 0;
       recordGuestMotion(a, now, 1000 / NET.SEND_HZ);
     }
-    s.live.holdAttack = !s.sim.talentsPaused && !s.sim.shopOpen && !!d.hold;
-    s.live.aimWorld = d.aim && Number.isFinite(d.aim.x) && Number.isFinite(d.aim.y) ? { x: d.aim.x, y: d.aim.y } : null;
   } else if (d.k === 'resync') {
     if (performance.now() - s.resyncAt > 800) resync(s);
   } else if (d.k === 'act' && d.a && GUEST_ACTIONS.has(d.a.type)) {
@@ -385,7 +385,6 @@ function buildSnapshot(g, events, shared) {
     testing: !!NET.testing,
     visitorState: g.visitorState || null,
     recap: g.recap || null,
-    breakdown: compact(g.breakdown || {}),
     sim: compact({
       selectedSkill: g.sim.selectedSkill,
       skillCooldowns: g.sim.skillCooldowns,
@@ -394,10 +393,14 @@ function buildSnapshot(g, events, shared) {
       shopSide: g.sim.shopSide,
       trial: g.sim.trial || null,
     }),
-    progress: compact(g.progress),
-    // The same world claims go to every guest, including late joins and full resyncs.
-    chests: shared.chests,
   };
+  // The quest log is as large as a save, and copying it cost more than all the rest here. Four times a second will do, and at
+  // once when the guest's own panels are told to look again. The same world claims go to every guest.
+  if (g.full || g.privDirty || g.seq % 5 === 0) {
+    mine.breakdown = compact(g.breakdown || {});
+    mine.progress = compact(g.progress);
+    mine.chests = shared.chests ??= chests.filter(chestOpened).map((c) => c.legacyId);
+  }
   if (g.privDirty) {
     g.privDirty = false;
     Object.assign(mine, { skills: compact(g.skills), gear: compact(g.gear), bag: compact(g.bag), loot: compact(g.lootState) });
@@ -497,7 +500,7 @@ export function netHostSend(dt) {
   if (NET.held.length || !NET.conn.open || NET.conn.busy()) return;
   const now = performance.now();
   if (!NET.peers.size) return;
-  const shared = { chests: chests.filter(chestOpened).map((c) => c.legacyId) };
+  const shared = {};
   if (NET.peers.size > 1) {
     shared.visible = visibleLists(NET.peers.values());
     shared.entities = new Map();

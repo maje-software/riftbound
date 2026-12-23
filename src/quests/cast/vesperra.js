@@ -64,7 +64,7 @@ export const ISLANDERS = [
     '#fbb885',
     'hood',
     'Sip it slowly. If it tastes like raspberries you’ve got the wrong bottle.',
-    { vendor: 'alchemist' },
+    { voice: 'woman', vendor: 'alchemist' },
   ),
   local(
     0,
@@ -90,6 +90,7 @@ export const ISLANDERS = [
     '#f2ce67',
     'cap',
     'If the flour smells sweet, the bees have found a way into the sacks again.',
+    { voice: 'man' },
   ),
   local(
     2,
@@ -127,7 +128,7 @@ export const ISLANDERS = [
     '#f49578',
     'cap',
     'Every window on this coast came out of my father’s kiln. His first few are a bit green.',
-    { vendor: 'gems' },
+    { voice: 'woman-high', vendor: 'gems' },
   ),
   local(
     5,
@@ -153,6 +154,6 @@ export const ISLANDERS = [
     '#a4f8ed',
     'cap',
     'I’ve been keeping the post dry. You’d think someone would ask whether I’m dry too.',
-    { secret: true },
+    { voice: 'man-old', secret: true },
   ),
 ];

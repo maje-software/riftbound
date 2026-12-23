@@ -1,16 +1,16 @@
 // What every vendor sells, for which currency. Buying itself: items/shop.js.
 import { applyTalents } from '../player/talents.js';
-import { gameSfx, toast, uiChanged } from '../core/events.js';
+import { toast, uiChanged } from '../core/events.js';
 import { simRng } from '../core/seed.js';
 import { gear, player } from '../core/state.js';
 import { victories } from './regalia.js';
 import { addRelic, grantPattern, equipmentBases } from './gear.js';
-import { canPay, grantCurrency, pay } from './loot.js';
+import { grantCurrency } from './loot.js';
 import { TONICS, giveTonic } from './tonics.js';
 import { stable, learnMount, MOUNTS } from '../player/mounts.js';
 import { gainXp, progress } from '../player/progress.js';
 import { callHelp, rankOf, serviceOf } from '../player/service.js';
-import { FACTIONS, lacksStanding } from '../player/standing.js';
+import { HOME_FACTIONS, lacksStanding } from '../player/standing.js';
 
 // A ware: { name, desc, cost: { currency: n }, give(), can?() }. Costs are converted to gold by goldPrice().
 const tonic = (id, cost) => ({
@@ -163,7 +163,7 @@ const QUARTERMASTERS = {
   ],
 };
 function quartermaster(id) {
-  const f = FACTIONS[id];
+  const f = HOME_FACTIONS[id];
   return {
     title: f.name.toUpperCase(),
     line: `${f.desc} Better pieces open as your standing with them grows (the guide, H, shows it).`,
@@ -327,15 +327,7 @@ export const VENDORS = {
         give: () => (stable().shoes = (stable().shoes || 0) + 1),
       },
       tonic('swift', { coin: 22, frostCrystal: 1 }),
-      {
-        tonic: 'apple',
-        name: 'Orchard Apple',
-        get desc() {
-          return TONICS.apple.desc;
-        },
-        cost: { coin: 2 },
-        give: () => giveTonic('apple'),
-      },
+      tonic('apple', { coin: 2 }),
       ...['boar', 'lynx'].map((id) => ({
         art: id,
         name: MOUNTS[id].name,
@@ -389,6 +381,3 @@ export const VENDORS = {
     ],
   },
 };
-export const canAfford = (cost) => canPay(cost);
-export const spend = (cost) => pay(cost);
-export const chime = () => gameSfx('loot');

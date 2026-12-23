@@ -6,6 +6,7 @@ import { clamp } from '../core/math.js';
 import { countdown, gaze } from './choreography.js';
 import { state } from '../core/state.js';
 import { ctx } from './canvas.js';
+import { linear as grad } from './gradients.js';
 
 const ink = '#141020';
 const oval = (x, y, rx, ry, color, rot = 0, edge = 0) => {
@@ -30,11 +31,6 @@ const poly = (color, pts, edge = 1.6) => {
     ctx.lineWidth = edge;
     ctx.stroke();
   }
-};
-const grad = (x0, y0, x1, y1, ...cs) => {
-  const g = ctx.createLinearGradient(x0, y0, x1, y1);
-  cs.forEach((c, i) => g.addColorStop(i / (cs.length - 1), c));
-  return g;
 };
 const flash = (e, c) => (e.hit > 0 ? '#ffffff' : c);
 // Each is painted around (0, 0), looking to the right.
@@ -299,12 +295,13 @@ const PAINT = {
     const look = Math.sin(t * 0.7) * 2 * (1 - wind) + wind * 3;
     oval(look, -13, 6 + Math.sin(t * 3) * 0.6, 5.4 + wind * 2 - strike * 3, '#c58bff');
     oval(look, -13, 2 + wind, 3.8 + wind - strike * 2, '#fff');
+    const alpha = ctx.globalAlpha;
     for (let i = 0; i < 3; i++) {
       const a = t * 1.8 + i * 2.1;
-      ctx.globalAlpha = 0.6 + 0.4 * Math.sin(a);
+      ctx.globalAlpha = alpha * (0.6 + 0.4 * Math.sin(a));
       oval(Math.cos(a) * 26, -8 + Math.sin(a) * 12, 4, 4, '#d9a8ff', 0, 1);
-      ctx.globalAlpha = 1;
     }
+    ctx.globalAlpha = alpha;
   },
   // A crystal golem: boulder plates over a glowing core, heavy fists, crystals growing from its back.
   crystalGolem(t, e, motion) {

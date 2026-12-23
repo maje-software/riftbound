@@ -206,12 +206,19 @@ export function shade(x, y, w, h, g = ctx) {
   g.ellipse(x, y, w * 0.62, h * 0.65, 0, 0, 6.284);
   g.fill();
 }
-// Soil follows the hill. A rock touches it at one point and retains its outline.
+// Brush and banks, for the caches of the ground (render/ground.js). Nothing here may change while playing.
 export function groundCover(x,y,w,h,g){
   groundBrush(g,x,y,w,h);
   embankments(g,x,y,w,h);
 }
+// Soil follows the hill. A rock touches it at one point and retains its outline.
 const outcrops=new Map();
+const settled = new WeakMap(); // rock -> what never changes about it, worked out when it is first drawn
+function settle(o) {
+  const spot = { py: o.y - terrainZ(o.x, o.y), n: hash2(o.x, o.y), region: regionAt(o.x, o.y).id };
+  settled.set(o, spot);
+  return spot;
+}
 let indexed=0;
 const cell=(x,y)=>x*4096+y;
 export function drawOutcrops(x,y,w,h){
@@ -229,16 +236,14 @@ export function drawOutcrops(x,y,w,h){
     for(let i=Math.floor((x-110)/512);i<=Math.floor((x+w+110)/512);i++){
       for(const o of outcrops.get(cell(i,j))||[]){
         if(o.x<x-100||o.x>x+w+100||o.y<y-100||o.y>y+h+400)continue;
-        const r=o.r,py=o.y-terrainZ(o.x,o.y);
+        const r = o.r,
+          { py, n, region } = settled.get(o) || settle(o);
         shade(o.x,py+3,r*1.12,r*.5);
-        const n=hash2(o.x,o.y),region=regionAt(o.x,o.y).id;
         if(sprites[6]&&region==='forest'&&n<.18)stamp(ctx,6,o.x,py+r*.5,r*2.15,r*1.72);
         else boulder(ctx,o.x,py,r,region,n);
       }
     }
 }
-// Invalidate terrain caches on atlas arrival and changes in corruption.
-export const coverState = () => (sprites[6] ? 2 : 0) + (worldBloodAmount() > 0.7 ? 4 : 0);
 const types = {
   plains: [0, 0, 3, 0, 1, 3],
   forest: [1, 1, 2, 1, 4, 0],
@@ -284,6 +289,7 @@ function rootedShade(x, y, w, seed) {
   ctx.drawImage(tile, x - w * 0.52, y - w * 0.346, w * 1.28, w * 0.64);
 }
 
+const LEAFY = new Set(['plains', 'forest', 'glade', 'isle', 'claw']); // where bushes grow at the foot of a tree
 // Cache the tree species and silhouette identity together. The shadow and the crown share the same model and wind.
 const treeInfo = new WeakMap();
 // Balance neighbouring trunks once in generation order. Both the midday shadow and the
@@ -325,7 +331,7 @@ export function canopyInfo(o, biome) {
   const id = (types[kind] || types.forest)[Math.floor(seed * 6) % 6];
   const area = districtAt(x, y);
   const variant = localCrown(area?.id, kind, id, hash2(Math.floor(y) + 31, Math.floor(x) - 28));
-  const info = { seed, kind, id, variant, biome };
+  const info = { seed, kind, id, variant, biome, leafy: LEAFY.has(kind) };
   treeInfo.set(o, info);
   return info;
 }
@@ -337,7 +343,7 @@ export function canopyWind(x, y, t) {
 export function canopy(o, scale, biome, crown) {
   const { x, y } = o;
   if (atSea(x, y)) return true;
-  const { seed, kind, id, variant } = canopyInfo(o, biome);
+  const { seed, id, variant, leafy } = canopyInfo(o, biome);
   const t = state.time;
   const h = (132 + seed * 58) * scale,
     w = h * (id <= 2 ? 0.64 + seed * 0.13 : 1);
@@ -349,7 +355,7 @@ export function canopy(o, scale, biome, crown) {
   if (Math.abs(x - player.x) < w * 0.5 && y - player.y > 12 && y - player.y < h) ctx.globalAlpha *= 0.4;
   paintCrown(ctx, canopyModel(o,crown??variant), seed, h);
   ctx.restore();
-  if (seed < 0.36 && ['plains', 'forest', 'glade', 'isle', 'claw'].includes(kind)) {
+  if (seed < 0.36 && leafy) {
     const d = scale * (14 + seed * 30);
     stamp(ctx, seed < 0.14 ? 8 : 7, x - w * 0.19, y + 9, d * 1.25, d);
   }
@@ -363,8 +369,9 @@ export function canopy(o, scale, biome, crown) {
   }
   return true;
 }
+const PAINTED = new Set(['house', 'inn', 'smithy', 'keep', 'alchemist']);
 export function building(g, b, side, n) {
-  if (!sprites[12] || !['house', 'inn', 'smithy', 'keep', 'alchemist'].includes(b.kind)) return false;
+  if (!sprites[12] || !PAINTED.has(b.kind)) return false;
   const moon = side === 'moon',
     keep = b.kind === 'keep';
   const id = keep

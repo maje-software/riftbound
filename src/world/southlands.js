@@ -7,13 +7,13 @@ import { BOOK } from '../quests/journey.js';
 import { people } from '../quests/people.js';
 import { createRng, deriveSeed } from '../rng.js';
 import { chasms } from './chasms.js';
-import { chests, rollRarity } from './chests.js';
+import { chests, guardKinds, MARCH, rollRarity } from './chests.js';
 import { collides } from './collision.js';
 import { discoveries, wildDecor, worldClear } from './discoveries.js';
 import { harbourGround } from './harbours.js';
 import { camps, ferries, isleProps } from './homelands.js';
 import { nearPath, rockFace } from './scarps.js';
-import { enemies } from './map.js';
+import { enemies, mobAt } from './map.js';
 import { regionAt, regions } from './regions.js';
 import { addSkerries, isles, onIsle, onPeak, openSkybreak } from './relief.js';
 import { waypoints } from './waypoints.js';
@@ -175,34 +175,15 @@ export function setupSouthlands() {
       const kind = o.beasts[i % o.beasts.length],
         ranged = kind === 'archer',
         hp = 44 + (i % 4) * 6 + (kind === 'brute' || kind === 'demon' ? 14 : 0);
-      enemies.push({
-        kind,
-        x: q.x,
-        y: q.y,
-        homeX: q.x,
-        homeY: q.y,
-        hp,
-        max: hp,
+      const extra = {
         r: kind === 'brute' ? 17 : 15,
         speed: ranged ? 66 : 74,
-        hit: 0,
-        slow: 0,
         range: ranged ? 290 : undefined,
         shotCd: 1.6,
-        respawn: 0,
         respawnDelay: 24,
-        homePatrolIndex: 0,
         seed: i * 2.39996,
-        ai: {
-          state: 'idle',
-          returnX: null,
-          returnY: null,
-          aggroRadius: 300,
-          leashDistance: 520,
-          combatSpeed: 1.25,
-          returnSpeed: 1.55,
-        },
-      });
+      };
+      enemies.push(mobAt(kind, q.x, q.y, hp, extra, { aggroRadius: 300, leashDistance: 520, combatSpeed: 1.25 }));
     }
     // The scenery: standing stones, brambles, basalt... (render/southlands.js), never on the isles' own plants.
     for (let i = 0; i < o.decor; i++) {
@@ -223,25 +204,14 @@ export function setupSouthlands() {
 // Try to fit one guarded supply cache beside a crossing in each mainland region.
 // This pass runs after the shore, camps and mountain walls have settled. IDs are per region,
 // so a seed with no open ground in one region can never shift the others' saved rewards.
-const sentries = [
-  'prairieProwler',
-  'stalker',
-  'demon',
-  'boneguard',
-  'rareBrute',
-  'stalker',
-  'skeletonArcher',
-  'brute',
-  'boneguard',
-];
 function provisionCrossings(tasks) {
   for (const [i, reg] of regions.entries()) {
     const span = chasms.find((c) => !c.coastal && c.zone === reg.id && c.bridge);
     if (!span) continue;
     const rng = createRng(deriveSeed(worldSeed, 'supply-' + reg.id)),
       legacyId = 5000 + i,
-      kind = sentries[i] ?? REACHES[reg.id].beasts[0],
-      hp = reg.south ? 48 : (60 + i * 25) * (reg.id === 'march' ? 6 : 1);
+      kind = guardKinds[i] ?? REACHES[reg.id].beasts[0],
+      hp = reg.south ? 48 : (60 + i * 25) * (i === MARCH ? 6 : 1);
     for (let j = 0; j < 24; j++) {
       const bank = rng() < 0.5 ? -1 : 1,
         side = rng() < 0.5 ? -1 : 1,
@@ -267,25 +237,14 @@ function provisionCrossings(tasks) {
       for (const dir of [-1, 1]) {
         const sx = x + side * (dir < 0 ? 48 : -52),
           sy = y + dir * 86;
-        enemies.push({
-          kind,
-          x: sx,
-          y: sy,
-          homeX: sx,
-          homeY: sy,
+        const extra = {
           r: 17,
-          hp,
-          max: hp,
           speed: 78 + (reg.south ? 0 : i * 4),
-          hit: 0,
-          slow: 0,
           range: kind === 'skeletonArcher' ? 260 : undefined,
           shotCd: 1.6,
           guardId: legacyId,
-          respawn: 0,
-          respawnDelay: 90,
-          ai: { state: 'idle', aggroRadius: 208, leashDistance: 420, combatSpeed: 1.2, returnSpeed: 1.55 },
-        });
+        };
+        enemies.push(mobAt(kind, sx, sy, hp, extra, { aggroRadius: 208, leashDistance: 420 }));
       }
       break;
     }

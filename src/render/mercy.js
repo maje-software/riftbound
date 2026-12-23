@@ -1,5 +1,7 @@
 // The Mercy's split hull. Each deck has its own carpentry, fixtures and silhouette above the reef.
 import { ctx as g, cam, W, H } from './canvas.js';
+import { floor } from './battlePaint.js';
+import { keep } from './gradients.js';
 import { shape as p, line as l, oval as o } from './horses.js';
 import { glow, plaque } from './landscape.js';
 import { state } from '../core/state.js';
@@ -41,14 +43,42 @@ function flame(x, y, f = 0) {
   o(x, y - 19, 6, light, foam);
   glow(x, y - 20, 53, foam, 0.56);
 }
-// Reef shelves, current streaks and shoals move below the ship.
-export function wreckSea() {
-  const t = state.time;
+function deepWater() {
   const blue = g.createLinearGradient(0, decks[0].y - 710, 0, decks[0].y + 710);
   blue.addColorStop(0, '#101728');
   blue.addColorStop(0.49, '#144657');
   blue.addColorStop(1, '#07192d');
-  rect(cam.x, cam.y, W, H, blue);
+  return blue;
+}
+const currents = Array.from({ length: 5 }, () => []); // x, y and strength of the streaks in view, weakest first
+function streaks() {
+  g.strokeStyle = '#94e4ef44';
+  for (const [k, at] of currents.entries()) {
+    g.beginPath();
+    for (let n = 0; n < at.length; n += 3) {
+      g.moveTo(at[n] - 50, at[n + 1]);
+      g.quadraticCurveTo(at[n], at[n + 1] - 9 * at[n + 2], at[n] + 45, at[n + 1] + 5);
+    }
+    g.lineWidth = 1.2 + k * 0.4;
+    g.stroke();
+  }
+  // A bright fleck under the stronger half.
+  g.beginPath();
+  for (const at of currents)
+    for (let n = 0; n < at.length; n += 3)
+      if (at[n + 2] > 0.5) {
+        g.moveTo(at[n] - 26, at[n + 1] + 6);
+        g.lineTo(at[n] + 2, at[n + 1] + 5);
+      }
+  g.strokeStyle = '#afffff50';
+  g.lineWidth = 1;
+  g.stroke();
+  for (const at of currents) at.length = 0;
+}
+// Reef shelves, current streaks and shoals move below the ship.
+export function wreckSea() {
+  const t = state.time;
+  rect(cam.x, cam.y, W, H, keep('sea around the Mercy', deepWater));
   for (let i = Math.floor(cam.x / 246) - 1; i <= (cam.x + W) / 246 + 1; i++) {
     const x = i * 246;
     for (const side of [-1, 1]) {
@@ -68,12 +98,10 @@ export function wreckSea() {
   }
   for (let i = Math.floor(cam.x / 124); i <= (cam.x + W) / 124 + 1; i++)
     for (let j = Math.floor(cam.y / 67) - 1; j <= (cam.y + H) / 67 + 1; j++) {
-      const s = h(i, j),
-        x = i * 124 + s * 70 + 12 * Math.sin(t * 1.7 + i),
-        y = j * 67 + h(j, i) * 59;
-      curve('#94e4ef44', 1 + s * 2, [x - 50, y], [x, y - 9 * s], [x + 45, y + 5]);
-      if (s > 0.5) l('#afffff50', 1, [x - 26, y + 6], [x + 2, y + 5]);
+      const s = h(i, j);
+      currents[Math.floor(s * 5)].push(i * 124 + s * 70 + 12 * Math.sin(t * 1.7 + i), j * 67 + h(j, i) * 59, s);
     }
+  streaks();
   for (let i = 0; i < 11; i++) {
     const x = decks[0].x - 860 + ((t * (36 + 5 * i) + 701 * i) % 5400),
       y = decks[0].y - 630 + (i % 2) * 1175 + 36 * Math.sin(t + i);
@@ -162,23 +190,24 @@ function hold() {
       o(0, 0, 10, 6, ink);
     });
 }
+// The light on a pool. The two pools that reach under a pew keep still: theirs is part of the picture.
+const besidePew = (i) => i === 1 || i === 3;
+const poolGlint = ({ x, y }, i, t) => l('#77ffe395', 1, [x - 44 + 9 * Math.sin(t + i), y], [x + 36, y - 6]);
+const pew = (d, i) => ({ x: d * (238 + 28 * Math.sin(i)), y: i * 102 - 148 });
 function chapel() {
-  const t = state.time;
-  for (const [i, { x, y }] of chapelPools.entries()) {
-    o(x, y, 94, 28, '#0a24399a', Math.sin(i) * 0.23);
-    o(x, y, 85, 23, '#26808455');
-    l('#77ffe395', 1, [x - 44 + 9 * Math.sin(t + i), y], [x + 36, y - 6]);
+  for (const [i, pool] of chapelPools.entries()) {
+    o(pool.x, pool.y, 94, 28, '#0a24399a', Math.sin(i) * 0.23);
+    o(pool.x, pool.y, 85, 23, '#26808455');
+    if (besidePew(i)) poolGlint(pool, i, 0);
   }
   for (const d of [-1, 1])
     for (let i = 0; i < 5; i++) {
-      const x = d * (238 + 28 * Math.sin(i)),
-        y = i * 102 - 148;
+      const { x, y } = pew(d, i);
       rect(x - 85, y - 4, 170, 19, '#26182983');
       rect(x - 86, y - 32, 172, 39, ink);
       rect(x - 80, y - 27, 161, 22, '#594151');
       rect(x - 83, y - 32, 166, 6, brass);
       for (const s of [-1, 1]) rect(x + s * 77 - 5, y - 39, 11, 51, '#32233a');
-      if (i % 2 === 0) flame(x + d * 74, y - 28, i);
     }
   // Broken triptych above the submerged altar. Distinct leaded-glass lancets.
   for (let i = -2; i <= 2; i++) {
@@ -199,6 +228,14 @@ function chapel() {
   rect(-142, -286, 284, 59, ink);
   rect(-135, -278, 270, 51, '#506b73');
   rect(-139, -282, 278, 11, brass);
+}
+function chapelLights(t) {
+  for (const [i, pool] of chapelPools.entries()) if (!besidePew(i)) poolGlint(pool, i, t);
+  for (const d of [-1, 1])
+    for (let i = 0; i < 5; i += 2) {
+      const { x, y } = pew(d, i);
+      flame(x + d * 74, y - 28, i);
+    }
   for (const x of [-108, -94, -69, 69, 101]) flame(x, -283, x);
   glow(0, -280, 65, foam, 0.5);
 }
@@ -221,13 +258,12 @@ function wheel(x, y, r, a) {
       g.arc(0, 0, n, 0, tau);
       g.stroke();
     }
-    o(0, 0, 17, ink);
-    o(0, 0, 12, brass);
-    o(0, 0, 6, sun);
+    o(0, 0, 17, 17, ink);
+    o(0, 0, 12, 12, brass);
+    o(0, 0, 6, 6, sun);
   });
 }
 function quarter() {
-  const t = state.time;
   for (let i = -4; i <= 4; i++) {
     const x = i * 74,
       y = -304 + Math.abs(i) * 9;
@@ -247,25 +283,23 @@ function quarter() {
   for (const d of [-1, 1]) {
     for (let i = 0; i < 3; i++) cannon(d * (408 + i * 87), -212 + i * 78, d * 1.34);
     for (let i = 0; i < 2; i++) cannon(d * (287 + 126 * i), 349 - i * 64, d * 1.98);
-    for (let i = 0; i < 3; i++) flame(d * (100 + i * 40), -248, i);
   }
   rect(-18, -336, 36, 129, ink);
   rect(-11, -336, 22, 129, oak);
+}
+function helm(t) {
+  for (const d of [-1, 1]) for (let i = 0; i < 3; i++) flame(d * (100 + i * 40), -248, i);
   wheel(0, -295, 74, Math.sin(t * 0.83) * 0.32);
 }
-export function deckPaint(hull, i) {
-  const { x, rx, ry } = hull,
-    y = hull.y - terrainZ(x, hull.y);
-  if (Math.abs(x - cam.x - W / 2) > W / 2 + rx + 140 || Math.abs(y - cam.y - H / 2) > H / 2 + ry + 226) return;
-  g.save();
-  g.translate(x, y);
-  g.lineJoin = 'round';
-  g.lineCap = 'round';
-  const t = state.time;
-  for (let j = 0; j < 4; j++) {
-    const r = j * 15 + Math.sin(t * 1.3 + i) * 7;
-    o(0, 24, rx + 24 + r, ry + 16 + r, '#74f3d915');
-  }
+// Posts along the edge of a hull; every third carries a lantern.
+function rails({ rx, ry }, paint) {
+  for (const d of [-1, 1]) for (let j = -8; j <= 8; j++) paint(Math.sin(j * 0.161) * rx, d * Math.cos(j * 0.161) * ry, j);
+}
+const FIXTURES = [hold, chapel, quarter],
+  LIGHTS = [null, chapelLights, helm];
+// Everything on a deck that never moves: about 2,500 shapes, painted once.
+function timber(hull, i) {
+  const { rx, ry } = hull;
   for (const [v, c] of [
     [62, ink],
     [50, '#482632'],
@@ -307,17 +341,31 @@ export function deckPaint(hull, i) {
   shade.addColorStop(1, '#150d23af');
   rect(-rx, -ry, rx * 2, ry * 2, shade);
   g.restore();
-  for (const d of [-1, 1])
-    for (let j = -8; j <= 8; j++) {
-      const a = j * 0.161,
-        u = Math.sin(a) * rx,
-        v = d * Math.cos(a) * ry;
-      rect(u - 10, v - 37, 20, 47, ink);
-      rect(u - 8, v - 34, 16, 36, '#815643');
-      rect(u - 10, v - 33, 20, 7, brass);
-      if (j % 3 === 0) flame(u, v - 36, j);
-    }
-  [hold, chapel, quarter][i]();
+  rails(hull, (u, v) => {
+    rect(u - 10, v - 37, 20, 47, ink);
+    rect(u - 8, v - 34, 16, 36, '#815643');
+    rect(u - 10, v - 33, 20, 7, brass);
+  });
+  FIXTURES[i]();
+}
+export function deckPaint(hull, i) {
+  const { x, rx, ry } = hull,
+    y = hull.y - terrainZ(x, hull.y);
+  if (Math.abs(x - cam.x - W / 2) > W / 2 + rx + 140 || Math.abs(y - cam.y - H / 2) > H / 2 + ry + 226) return;
+  g.save();
+  g.translate(x, y);
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  const t = state.time;
+  for (let j = 0; j < 4; j++) {
+    const r = j * 15 + Math.sin(t * 1.3 + i) * 7;
+    o(0, 24, rx + 24 + r, ry + 16 + r, '#74f3d915');
+  }
+  floor('deck of the Mercy ' + i, 1440, 1240, () => timber(hull, i), 1.25);
+  rails(hull, (u, v, j) => {
+    if (j % 3 === 0) flame(u, v - 36, j);
+  });
+  LIGHTS[i]?.(t);
   plaque(hull.name.toUpperCase(), 0, -184, sun);
   if (i === 2 && sea.crossing === 'clear') {
     glow(0, 0, 96, foam, 0.68);

@@ -74,11 +74,8 @@ export function pilotAction() {
   if (n >= 0 || near(lineHouse)) {
     const i = n >= 0 ? n : home();
     if (i < 0 || !onLine(i)) return toast('ASK ' + (i < 0 ? 'YARA' : actions[i].giver) + ' ABOUT REOPENING THIS LINE');
-    if (
-      !state.started ||
-      state.dead ||
-      enemies.some((e) => e.hp > 0 && e.ai?.state === 'combat' && Math.hypot(e.x - player.x, e.y - player.y) < 595)
-    )
+    if (!state.started || state.dead) return;
+    if (enemies.some((e) => e.hp > 0 && e.ai?.state === 'combat' && Math.hypot(e.x - player.x, e.y - player.y) < 595))
       return toast('LOSE YOUR PURSUERS BEFORE RIDING');
     const dest = n >= 0 ? lineHouse : lifts[i];
     progress().lastLine = i;
@@ -92,8 +89,8 @@ export function pilotAction() {
     const p = s.points.find(near);
     if (!p || onLine(s.i) || stepOf(questById(s.quest))?.boss !== s.id) continue;
     const a = story().on[s.quest];
+    if (next(s) !== p) a.pulled = 0; // from the beginning, for which this may be the right one
     if (next(s) !== p) {
-      a.pulled = 0;
       gameSfx('impact');
       burst(p.x, p.y, '#ed7858', 8);
       return toast(s.retry);

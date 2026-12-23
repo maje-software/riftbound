@@ -1,5 +1,6 @@
 // Tangible loot at the actual landing point. Keep labels sparse during a fight.
 import { ctx as g } from './canvas.js';
+import { keep } from './gradients.js';
 import { state, player } from '../core/state.js';
 import { heightOf } from '../combat/altitude.js';
 import { fieldLoot, labelFor, colourFor } from '../items/field.js';
@@ -30,6 +31,12 @@ const emblems = {
   trinket: 'M0 -16L5 -10L10 -8L7 -3L7 3L2 2L-3 6L-5 2L-10 0L-8 -5L-10 -11L-3 -10Z',
   ring: 'M0 -12A8 8 0 1 1 -.01 -12M0 -9A5 5 0 1 0 .01 -9',
 };
+const fall = (key, x0, y0, x1, y1, stops) =>
+  keep(key, () => {
+    const f = g.createLinearGradient(x0, y0, x1, y1);
+    for (const [at, colour] of stops) f.addColorStop(at, colour);
+    return f;
+  });
 function token(d, c, t) {
   if (d.quest) {
     g.rotate(-0.18);
@@ -38,10 +45,11 @@ function token(d, c, t) {
     paint('M-4 0L-2 -4H2L4 0L2 4H-3Z', '#c02932', '#672421');
     g.rotate(0.18);
     g.translate(0, -21 + sin(t * 3) * 3);
-    const gold = g.createLinearGradient(0, -24, 0, 6);
-    gold.addColorStop(0, '#fffed1');
-    gold.addColorStop(0.34, '#ffed5e');
-    gold.addColorStop(1, '#ff9e0c');
+    const gold = fall('quest gold', 0, -24, 0, 6, [
+      [0, '#fffed1'],
+      [0.34, '#ffed5e'],
+      [1, '#ff9e0c'],
+    ]);
     paint('M-4 -3L-6 -20Q-6 -25 0 -25Q6 -25 6 -20L3 -3Z M0 0A4 4 0 1 1 -.01 0', gold, '#301622', 5);
     paint('M-4 -19Q-3 -24 2 -23L-2 -19L-2 -10Z', '#ffffdf', null);
     return;
@@ -53,15 +61,13 @@ function token(d, c, t) {
     paint('M-7 -1Q-5 -6 0 -5L-5 0Z', '#fff1f7', null);
   } else {
     const p = d.item?.equipSlot;
-    const mat = g.createLinearGradient(-7, -14, 6, 5);
-    for (const [n, color] of [
+    const mat = fall('drop metal ' + c, -7, -14, 6, 5, [
       [0, '#ffffec'],
       [0.28, c],
       [0.61, '#5b617c'],
       [0.68, '#292639'],
       [1, c],
-    ])
-      mat.addColorStop(n, color);
+    ]);
     paint(emblems[p] || emblems.trinket, mat, '#100d1b', 3);
     if (p !== 'legs') paint('M0 -4L3 0L0 3L-3 0Z', c, '#ffdc83', 1);
   }
@@ -85,12 +91,12 @@ export function drawDrops(visible) {
     g.strokeStyle = c + 'ba';
     g.lineWidth = 1.2;
     g.stroke();
-    const tall = high ? 81 : 39,
-      grad = g.createLinearGradient(0, -tall, 0, 4);
-    grad.addColorStop(0, c + '00');
-    grad.addColorStop(0.88, c + '68');
-    grad.addColorStop(1, c + '1a');
-    g.fillStyle = grad;
+    const tall = high ? 81 : 39;
+    g.fillStyle = fall('drop beam ' + c + tall, 0, -tall, 0, 4, [
+      [0, c + '00'],
+      [0.88, c + '68'],
+      [1, c + '1a'],
+    ]);
     g.fillRect(-6, -tall, 12, tall);
     g.fillRect(-2, -tall, 4, tall);
     for (let j = 0; j < (high ? 7 : 3); j++) {
@@ -119,8 +125,10 @@ export function drawDrops(visible) {
       let y = 27;
       const hero = player.y - heightOf(player) - foot;
       if (Math.abs(player.x - d.x) < w * 0.5 + 22 && hero > 4 && hero < 110) y = hero + 24;
+      // Five below each other at most. The first place always counts, however far down the hero pushed it.
+      const lowest = Math.max(115, y + 1);
       while (labels.some((l) => Math.abs(d.x - l.x) < (l.w + w) * 0.5 && Math.abs(foot + y - l.y) < 20)) y += 20;
-      if (y < 115) {
+      if (y < lowest) {
         labels.push({ x: d.x, y: foot + y, w });
         g.fillStyle = '#100e1bec';
         g.strokeStyle = c + 'b0';

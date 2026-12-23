@@ -2,8 +2,7 @@
 // the world point under the mouse, and a teleport line to paste back. debug.here() prints it once, on demand.
 import { channel, debugOn, dlog } from './console.js';
 import { pocketAt } from '../core/constants.js';
-import { input, player } from '../core/state.js';
-import { cam } from '../render/canvas.js';
+import { mouseWorld, player } from '../core/state.js';
 import { layerOf, groundY } from '../world/layers.js';
 import { regionAt } from '../world/regions.js';
 import { districtAt, onPeak } from '../world/relief.js';
@@ -17,14 +16,13 @@ function describe() {
     layer = layerOf(y),
     gy = groundY(y),
     pocket = pocketAt(x, y),
-    mx = input.aimX + cam.x,
-    my = input.aimY + cam.y;
+    { x: mx, y: my } = mouseWorld; // the ground under the mouse, as the game aims (ui/controls.js)
   const where = pocket
     ? `instance ${pocket}`
     : [layer, regionAt(x, gy)?.name, districtAt(x, gy)?.name, onPeak(x, gy) ? 'ON A MOUNTAIN' : ''].filter(Boolean).join(' · ');
   return (
     `you ${r(x)}, ${r(y)} · ${where}` +
-    `\n   mouse ${r(mx)}, ${r(my)}${onPeak(mx, groundY(my)) ? ' (on a mountain)' : ''}` +
+    (mouseWorld.known ? `\n   mouse ${r(mx)}, ${r(my)}${onPeak(mx, groundY(my)) ? ' (on a mountain)' : ''}` : '') +
     `\n   back here: __riftboundDebug.teleport(${r(x)}, ${r(y)})`
   );
 }

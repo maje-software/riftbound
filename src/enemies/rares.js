@@ -1,7 +1,7 @@
 // Where the elites of the world stand: ten rare beasts that come back after a while, the guards of the two cities, and the
+// ranks of the Deathless March. How they fight: enemies/elites.js.
 import { freeSpot } from '../quests/journey.js';
 import { districtAt, reach } from '../world/relief.js';
-// ranks of the Deathless March. How they fight: enemies/elites.js.
 import { MATRIARCH_DEN, far } from '../core/constants.js';
 import { gameSfx, toast } from '../core/events.js';
 import { simRng, worldSeed } from '../core/seed.js';
@@ -147,7 +147,7 @@ function setupGuards() {
         const make = () =>
           makeElite(type, x, y, {
             side: s.side,
-            friend: true,
+            friend: war.pledge !== otherSide(s.side), // changes with the pledge: updateWar() in encounters/war.js
             home: s.side,
             ...extra,
             onDeath: () => missing.push({ left: GUARD_BACK, side: s.side, make }),
@@ -188,11 +188,10 @@ function setupGuards() {
   }
 }
 function updateGuards(dt) {
-  for (const e of enemies) if (e.kind === 'elite' && e.side) e.friend = war.pledge !== otherSide(e.side);
   for (let i = missing.length - 1; i >= 0; i--) {
     const m = missing[i];
-    // Nobody takes their place while the city is under siege.
-    if (war.siege && war.siege.by !== m.side) continue;
+    // Nobody takes a city guard's place while their city is under siege. (The March and the Reach belong to no side.)
+    if (m.side && war.siege && war.siege.by !== m.side) continue;
     if ((m.left -= dt) > 0) continue;
     missing.splice(i, 1);
     enemies.push(m.make());

@@ -20,20 +20,23 @@ import {
   SOUTH_EDGE_BLEND,
   SOUTH_SPLIT_BLEND,
   SOUTH_SPLITS,
+  SOUTH_WARP,
   regionWarp,
-  southWarp,
 } from '../world/regions.js';
 
 // Each pixel uses just its own road mask channels, so the buffer can be reused in place, and a band of rows can be
 // painted apart from the others (`row`: the map row its first row is; several workers share the fine ground).
 export function paintTerrain({ width: tw, height: th, step: terrainStep, seed: terrainSeed, pixels: roads, row = 0 }) {
-  const A = roads;
+  const A = roads,
+    crossed = Float64Array.from({ length: tw }, (_, i) => crossWarp(i * terrainStep)); // of each column
   for (let line = 0; line < th; line++)
     for (let i = 0; i < tw; i++) {
       const j = line + row,
         x = i * terrainStep,
         y = j * terrainStep,
-        idx = (line * tw + i) * 4;
+        idx = (line * tw + i) * 4,
+        region = regionWarp(x, y),
+        cross = crossed[i];
       const n = terrainNoise(x, y, 390, terrainSeed),
         m = terrainNoise(x, y, 135, terrainSeed + 23),
         f = terrainNoise(x, y, 39, terrainSeed + 37),
@@ -41,8 +44,8 @@ export function paintTerrain({ width: tw, height: th, step: terrainStep, seed: t
         grain = terrainHash(i, j, terrainSeed + 97) - 0.5;
       const warp = terrainNoise(x + 180 * m, y - 140 * n, 220, terrainSeed + 127),
         mix = 0.44 * n + 0.29 * m + 0.19 * f + 0.08 * d;
-      const forest = terrainSmooth(FOREST_FROM, FOREST_TO, x + regionWarp(x, y) + 180 * (n - 0.5));
-      const abyss = 1 - terrainSmooth(ABYSS_BORDER - NORTH_BLEND, ABYSS_BORDER + NORTH_BLEND, y + crossWarp(x) + 100 * (m - 0.5));
+      const forest = terrainSmooth(FOREST_FROM, FOREST_TO, x + region + 180 * (n - 0.5));
+      const abyss = 1 - terrainSmooth(ABYSS_BORDER - NORTH_BLEND, ABYSS_BORDER + NORTH_BLEND, y + cross + 100 * (m - 0.5));
       // Saturated earth, mineral blue pools and violet mud blend without boundaries.
       const wet = terrainSmooth(0.47, 0.72, 0.56 * warp + 0.3 * m + 0.14 * f),
         mud = terrainSmooth(0.3, 0.65, mix),
@@ -73,7 +76,7 @@ export function paintTerrain({ width: tw, height: th, step: terrainStep, seed: t
       r = r * (1 - abyss) + hr * abyss;
       g = g * (1 - abyss) + hg * abyss;
       bl = bl * (1 - abyss) + hb * abyss;
-      const xx = x + regionWarp(x, y) + 230 * (n - 0.5),
+      const xx = x + region + 230 * (n - 0.5),
         taint = terrainSmooth(shadowBorder - TRANSITION, shadowBorder + TRANSITION, xx),
         darkVein = Math.pow(Math.max(0, 1 - Math.abs(warp - 0.5) * 2), 13) * (0.4 + 0.6 * f);
       r = r * (1 - taint) + (12 + 16 * mix + darkVein * 23) * taint;
@@ -87,8 +90,7 @@ export function paintTerrain({ width: tw, height: th, step: terrainStep, seed: t
       bl = bl * (1 - pale) + (ash + 26 - 7 * rime) * pale;
       const sp = terrainSmooth(sporeBorder - TRANSITION, sporeBorder + TRANSITION, xx),
         gl = terrainSmooth(glassBorder - TRANSITION, glassBorder + TRANSITION, xx),
-        ci =
-          terrainSmooth(southBorder - SOUTH_BLEND, southBorder + SOUTH_BLEND, y + crossWarp(x) + 140 * (n - 0.5)) * (1 - taint);
+        ci = terrainSmooth(southBorder - SOUTH_BLEND, southBorder + SOUTH_BLEND, y + cross + 140 * (n - 0.5)) * (1 - taint);
       const vein2 = Math.pow(Math.max(0, 1 - Math.abs(warp - 0.5) * 2), 16),
         glassRidge = Math.pow(Math.max(0, 1 - Math.abs(m - 0.45) * 2), 20);
       r = r * (1 - sp) + (10 + 25 * mix + vein2 * 15) * sp;
@@ -105,27 +107,23 @@ export function paintTerrain({ width: tw, height: th, step: terrainStep, seed: t
       g = g * (1 - ci) + (20 + 23 * mix + vein2 * 30) * ci;
       bl = bl * (1 - ci) + (24 + 19 * mix) * ci;
       // The Southern Reaches: each homeland its own ground (the order of SOUTH_SPLITS, west to east).
-      const band = terrainSmooth(
-        SOUTHLANDS - SOUTH_EDGE_BLEND,
-        SOUTHLANDS + SOUTH_EDGE_BLEND,
-        y + crossWarp(x) + 150 * (n - 0.5),
-      );
+      const band = terrainSmooth(SOUTHLANDS - SOUTH_EDGE_BLEND, SOUTHLANDS + SOUTH_EDGE_BLEND, y + cross + 150 * (n - 0.5));
       if (band > 0) {
-        const xs = x + southWarp(x, y) + 200 * (m - 0.5),
-          [s0, s1, s2, s3] = SOUTH_SPLITS.map((b) => terrainSmooth(b - SOUTH_SPLIT_BLEND, b + SOUTH_SPLIT_BLEND, xs)),
-          share = [1 - s0, s0 * (1 - s1), s1 * (1 - s2), s2 * (1 - s3), s3];
-        const own = southGround(mix, n, m, f, d, warp, wet, mud, vein2);
-        let sr = 0,
-          sg = 0,
-          sb = 0;
-        for (let k = 0; k < 5; k++) {
-          sr += share[k] * own[k][0];
-          sg += share[k] * own[k][1];
-          sb += share[k] * own[k][2];
-        }
-        r = r * (1 - band) + sr * band;
-        g = g * (1 - band) + sg * band;
-        bl = bl * (1 - band) + sb * band;
+        const xs = x + SOUTH_WARP * region + 200 * (m - 0.5),
+          s0 = eastOf(0, xs),
+          s1 = eastOf(1, xs),
+          s2 = eastOf(2, xs),
+          s3 = eastOf(3, xs);
+        south.fill(0);
+        // At most two of them meet at a pixel.
+        if (s0 < 1) gullrest(1 - s0, mix, n, f, d, warp);
+        if (s0 > 0 && s1 < 1) ashfall(s0 * (1 - s1), mix, m, f, mud, vein2);
+        if (s1 > 0 && s2 < 1) cairnmoor(s1 * (1 - s2), mix, m, f, warp, wet);
+        if (s2 > 0 && s3 < 1) thornglade(s2 * (1 - s3), mix, n, f, mud);
+        if (s3 > 0) crookedClaw(s3, mix, n, f, d, warp);
+        r = r * (1 - band) + south[0] * band;
+        g = g * (1 - band) + south[1] * band;
+        bl = bl * (1 - band) + south[2] * band;
       }
       const north = 1 - band;
       const shelf = terrainNoise(x, y, 1100, terrainSeed + 321),
@@ -151,45 +149,69 @@ export function paintTerrain({ width: tw, height: th, step: terrainStep, seed: t
       A[idx + 3] = 255;
     }
 }
-// The ground of each homeland of the Southern Reaches, from the same noises as the rest of the map: [r, g, b] for Gullrest
-// Isle (sea meadow and sand), Ashfall Vale (grey ash, charcoal, ember veins), Cairnmoor (moor grass, heather and peat),
-// Thornglade (deep moss and loam) and the Crooked Claw (autumn leaves).
-function southGround(mix, n, m, f, d, warp, wet, mud, vein) {
-  const sand = terrainSmooth(0.6, 0.78, warp * 0.7 + f * 0.3),
-    isle = [
-      (66 + 44 * mix + 10 * f) * (1 - sand) + (196 + 22 * f) * sand,
-      (116 + 42 * mix + 12 * n) * (1 - sand) + (176 + 18 * f) * sand,
-      (50 + 20 * mix) * (1 - sand) + (126 + 16 * d) * sand,
-    ];
+// How far a place lies beyond the k-th border between the homelands of the Southern Reaches: 0 west of it, 1 east of it.
+const eastOf = (k, x) => terrainSmooth(SOUTH_SPLITS[k] - SOUTH_SPLIT_BLEND, SOUTH_SPLITS[k] + SOUTH_SPLIT_BLEND, x);
+// The ground of each homeland, from the same noises as the rest of the map. Each adds its share of a pixel's colour here
+// instead of returning it: paintTerrain() asks millions of times.
+const south = new Float64Array(3);
+function add(share, r, g, b) {
+  south[0] += share * r;
+  south[1] += share * g;
+  south[2] += share * b;
+}
+// Gullrest Isle: sea meadow and sand.
+function gullrest(share, mix, n, f, d, warp) {
+  const sand = terrainSmooth(0.6, 0.78, warp * 0.7 + f * 0.3);
+  add(
+    share,
+    (66 + 44 * mix + 10 * f) * (1 - sand) + (196 + 22 * f) * sand,
+    (116 + 42 * mix + 12 * n) * (1 - sand) + (176 + 18 * f) * sand,
+    (50 + 20 * mix) * (1 - sand) + (126 + 16 * d) * sand,
+  );
+}
+// Ashfall Vale: grey ash, charcoal, ember veins.
+function ashfall(share, mix, m, f, mud, vein) {
   const coal = terrainSmooth(0.38, 0.62, mud * 0.6 + m * 0.4),
-    ember = Math.pow(vein, 1.4),
-    ash = [
-      (88 + 34 * mix) * (1 - coal) + (40 + 14 * f) * coal + ember * 190,
-      (80 + 28 * mix) * (1 - coal) + (34 + 10 * f) * coal + ember * 60,
-      (78 + 24 * mix) * (1 - coal) + (38 + 10 * f) * coal + ember * 12,
-    ];
+    ember = Math.pow(vein, 1.4);
+  add(
+    share,
+    (88 + 34 * mix) * (1 - coal) + (40 + 14 * f) * coal + ember * 190,
+    (80 + 28 * mix) * (1 - coal) + (34 + 10 * f) * coal + ember * 60,
+    (78 + 24 * mix) * (1 - coal) + (38 + 10 * f) * coal + ember * 12,
+  );
+}
+// Cairnmoor: moor grass, heather and peat.
+function cairnmoor(share, mix, m, f, warp, wet) {
   const heather = terrainSmooth(0.52, 0.72, m * 0.55 + warp * 0.45),
-    peat = terrainSmooth(0.5, 0.75, wet),
-    moor = [
-      (92 + 30 * mix) * (1 - heather) + (112 + 26 * f) * heather - 34 * peat,
-      (100 + 26 * mix) * (1 - heather) + (70 + 14 * f) * heather - 40 * peat,
-      (62 + 16 * mix) * (1 - heather) + (98 + 20 * f) * heather - 28 * peat,
-    ];
+    peat = terrainSmooth(0.5, 0.75, wet);
+  add(
+    share,
+    (92 + 30 * mix) * (1 - heather) + (112 + 26 * f) * heather - 34 * peat,
+    (100 + 26 * mix) * (1 - heather) + (70 + 14 * f) * heather - 40 * peat,
+    (62 + 16 * mix) * (1 - heather) + (98 + 20 * f) * heather - 28 * peat,
+  );
+}
+// Thornglade: deep moss and loam.
+function thornglade(share, mix, n, f, mud) {
   const loam = terrainSmooth(0.35, 0.65, mud),
-    sun = terrainSmooth(0.62, 0.85, f * 0.6 + n * 0.4),
-    glade = [
-      (30 + 20 * mix) * (1 - loam) + (52 + 12 * f) * loam + 34 * sun,
-      (66 + 42 * mix) * (1 - loam) + (44 + 10 * f) * loam + 44 * sun,
-      (34 + 16 * mix) * (1 - loam) + (30 + 8 * f) * loam + 10 * sun,
-    ];
+    sun = terrainSmooth(0.62, 0.85, f * 0.6 + n * 0.4);
+  add(
+    share,
+    (30 + 20 * mix) * (1 - loam) + (52 + 12 * f) * loam + 34 * sun,
+    (66 + 42 * mix) * (1 - loam) + (44 + 10 * f) * loam + 44 * sun,
+    (34 + 16 * mix) * (1 - loam) + (30 + 8 * f) * loam + 10 * sun,
+  );
+}
+// The Crooked Claw: autumn leaves.
+function crookedClaw(share, mix, n, f, d, warp) {
   const gold = terrainSmooth(0.55, 0.75, warp * 0.5 + f * 0.5),
-    green = terrainSmooth(0.66, 0.82, n),
-    claw = [
-      (140 + 40 * mix) * (1 - gold) + (184 + 24 * f) * gold - 40 * green,
-      (76 + 26 * mix) * (1 - gold) + (132 + 20 * f) * gold + 14 * green,
-      (38 + 12 * mix) * (1 - gold) + (52 + 12 * d) * gold + 6 * green,
-    ];
-  return [isle, ash, moor, glade, claw];
+    green = terrainSmooth(0.66, 0.82, n);
+  add(
+    share,
+    (140 + 40 * mix) * (1 - gold) + (184 + 24 * f) * gold - 40 * green,
+    (76 + 26 * mix) * (1 - gold) + (132 + 20 * f) * gold + 14 * green,
+    (38 + 12 * mix) * (1 - gold) + (52 + 12 * d) * gold + 6 * green,
+  );
 }
 export function paintCorruption({ width: w, height: h, step: terrainStep, seed: terrainSeed, pixels: d }) {
   for (let y = 0; y < h; y++)

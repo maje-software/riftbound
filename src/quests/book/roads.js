@@ -1,8 +1,13 @@
 // Tasks outside the two storylines: the mounts, the hunters' contracts, the March, the secrets. See quests/journey.js.
 import { MATRIARCH_DEN, far } from '../../core/constants.js';
 
-const CX = far(1000),
-  CY = far(5060);
+// What Envoy Sorrel tells everybody who comes to Hearthmere (also in homelands.js), after a greeting of their own.
+export const twoCities = (greeting, more = '') => [
+  greeting,
+  'Highcrown wants to close the Rift and burn it shut. Lumenfall wants it kept open, because their dead write back to them. Both are sure the other is mad.',
+  'I’ve opened both capital waystones for you. Press M and choose Highcrown or Lumenfall. Hear both rulers out before you pledge.' +
+    more,
+];
 export const ROADS = [
   // ---- Emberwatch, the starting area: where to go first, and on to Hearthmere -------------------------------------------
   {
@@ -54,11 +59,10 @@ export const ROADS = [
         type: 'talk',
         who: 'sorrel',
         text: 'Find Envoy Sorrel at the fountain in Hearthmere',
-        pages: [
+        pages: twoCities(
           'Hale sent you? Then you already know more than most. Sit down, this takes a minute.',
-          'Highcrown wants to close the Rift and burn it shut. Lumenfall wants it kept open, because their dead write back to them. Both are sure the other is mad.',
-          'I’ve opened both capital waystones for you. Press M and choose Highcrown or Lumenfall. Hear both rulers out before you pledge. The survey patrol takes work here in town, too.',
-        ],
+          ' The survey patrol takes work here in town, too.',
+        ),
       },
     ],
     outro: ['Sorrel told you, then. I hope you choose well. Come back and tell me about it when you can.'],
@@ -387,4 +391,3 @@ export const ROADS = [
     reward: { xp: 45, coin: 30 },
   },
 ];
-export const HOME = { x: CX, y: CY };

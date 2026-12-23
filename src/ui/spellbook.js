@@ -11,9 +11,9 @@ import { ultimates } from '../player/ultimates.js';
 import { weaponArt } from '../player/armory.js';
 import { mastered, releaseReady } from '../player/abilities/hemomancer.js';
 import { itemArt } from './icons.js';
-import { prettyKey } from './bindings.js';
+import { keyHtml as key } from './bindings.js';
 
-export const notes = {
+const notes = {
   warrior: [
     'Swing in front of you. Chain three attacks within 3s of each other for a full circle smash at 174% damage. Secondary targets take 66%. A connecting finisher staggers foes and restores 6 Ember.',
     'Slam the ground twice in front of you, stunning enemies for 0.9s. Hits each foe once. Shatter Rime from frost magic for 35% more damage.',
@@ -83,7 +83,6 @@ export function skillCard(cl, i) {
   return card;
 }
 const num = (x) => Math.round(x * 100) / 100;
-const key = (k) => prettyKey(k).replaceAll('&', '&amp;').replaceAll('<', '&lt;');
 export function spellbook() {
   const id = player.classId || 'warrior',
     cl = classOf(),

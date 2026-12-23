@@ -3,6 +3,7 @@ import { family } from '../items/loadout.js';
 import { cloakMotif, cloakTint } from '../render/cloaks.js';
 import { crest } from './medallions.js';
 import { prettyKey } from './bindings.js';
+import { safe } from './html.js';
 import { arts as sigArts } from '../player/signatures.js';
 import { weaponType } from '../player/armory.js';
 import { player } from '../core/state.js';
@@ -101,7 +102,6 @@ export function itemArt(it, slot = it.equipSlot) {
   return icon(it.type === 'Currency' ? 14 : 13);
 }
 // ---- The talent window (T): three spec trees side by side, seven tiers each ------------------------------------------------
-const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 // Ability upgrades use the spell that they change. Shared passives use the same stat glyph in each class.
 function nodeIcon(x) {
   const ability =
@@ -165,14 +165,14 @@ export function talentWindow() {
                       (x.ranks > 1 ? `\n(${r ? 'Total for ' + r + ' ranks' : 'First rank'})` : '') +
                       (why && !full ? `\n\n${why}.` : full ? '' : '\n\nClick to learn.') +
                       (r ? `\n\n${refundBlock(x) || 'Right-click to refund one rank outside combat'}.` : '');
-                  return `<button class="node ${r ? 'lit' : ''} ${full ? 'full' : ''} ${x.gives.path ? 'final' : ''} ${t === 6 ? 'capstone' : ''}" data-learn="${esc(x.id)}" data-tooltip="${esc(tip)}" ${why ? 'aria-disabled="true"' : ''}>${nodeIcon(x)}<em>${r}/${x.ranks}</em><span>${esc(x.name)}</span></button>`;
+                  return `<button class="node ${r ? 'lit' : ''} ${full ? 'full' : ''} ${x.gives.path ? 'final' : ''} ${t === 6 ? 'capstone' : ''}" data-learn="${safe(x.id)}" data-tooltip="${safe(tip)}" ${why ? 'aria-disabled="true"' : ''}>${nodeIcon(x)}<em>${r}/${x.ranks}</em><span>${safe(x.name)}</span></button>`;
                 })
                 .join('') +
               '</div>'
             );
           })
           .join('');
-      return `<section class="specTree ${spec === tr ? 'main' : ''}" style="--spec:${tr.color}"><header>${crest(tr.id, tr.color)}<div><h3>${tr.name}</h3><small>${tr.role}</small><div class="sigLine" data-tooltip="${esc(sigArts[tr.id][1])}">${esc(prettyKey('v'))} · ${sigArts[tr.id][0]}</div></div><b>${spent}</b></header>${tiers}</section>`;
+      return `<section class="specTree ${spec === tr ? 'main' : ''}" style="--spec:${tr.color}"><header>${crest(tr.id, tr.color)}<div><h3>${tr.name}</h3><small>${tr.role}</small><div class="sigLine" data-tooltip="${safe(sigArts[tr.id][1])}">${safe(prettyKey('v'))} · ${sigArts[tr.id][0]}</div></div><b>${spent}</b></header>${tiers}</section>`;
     })
     .join('');
 }

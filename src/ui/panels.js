@@ -8,10 +8,10 @@ import { clearInput, queueAction } from '../core/actions.js';
 import { bag, gear, lootState, player, state, localSlot, slots } from '../core/state.js';
 import { rarityColors, equipmentBases } from '../items/gear.js';
 import './shop.css';
-import { goldPrice } from '../items/loot.js';
+import { canPay, goldPrice } from '../items/loot.js';
 import { offers, shopDiscount, shopPrice } from '../items/shop.js';
 import { routeClock, routeSeconds, routes } from '../world/prosperity.js';
-import { VENDORS, canAfford } from '../items/vendors.js';
+import { VENDORS } from '../items/vendors.js';
 import { classOf, raceOf } from '../player/origins.js';
 import { collection } from './armours.js';
 import { attackSpeedFromLevel, recoveryTime, statLine, sheetTotals as statTotals } from '../player/progress.js';
@@ -189,8 +189,9 @@ function compareGear(it, other = false) {
   notes.textContent = notesList.join('\n');
   itemHoverTip.replaceChildren(header, equipped, table, foot, notes);
 }
-let tooltipTarget, tooltipOther;
+let tooltipTarget, tooltipOther, tooltipAt;
 function showItemTooltip(el, x, y, other = false) {
+  tooltipAt = [x, y];
   if (tooltipTarget !== el || tooltipOther !== other || itemHoverTip.style.display !== 'block') {
     const it = el.hasAttribute('data-equip') && bag[Number(el.dataset.equip)];
     itemHoverTip.classList.toggle('comparison', !!it?.equipSlot);
@@ -368,7 +369,7 @@ export function renderShop() {
     .map((w, i) => {
       const no = w.can?.() || '',
         price = shopPrice(w.cost),
-        poor = !canAfford({ coin: price }),
+        poor = !canPay({ coin: price }),
         original = goldPrice(w.cost),
         was = price < original ? `<s>${original} gold</s>` : '',
         label = no ? no.toUpperCase() : poor ? (v ? 'TOO EXPENSIVE' : 'NOT ENOUGH GOLD') : 'BUY',
@@ -419,8 +420,9 @@ export function setupPanels() {
   });
   for (const type of ['keydown', 'keyup'])
     document.addEventListener(type, (e) => {
-      if (e.key !== 'Shift' || !tooltipTarget?.hasAttribute('data-equip') || itemHoverTip.style.display !== 'block') return;
-      showItemTooltip(tooltipTarget, parseFloat(itemHoverTip.style.left), parseFloat(itemHoverTip.style.top), e.shiftKey);
+      if (e.key !== 'Shift' || e.repeat) return;
+      if (!tooltipTarget?.hasAttribute('data-equip') || itemHoverTip.style.display !== 'block') return;
+      showItemTooltip(tooltipTarget, ...tooltipAt, e.shiftKey);
     });
   const cloak = kit.querySelector('[data-slot="cloak"]');
   cloak.addEventListener('contextmenu', (e) => {

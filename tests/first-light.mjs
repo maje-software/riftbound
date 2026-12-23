@@ -63,7 +63,7 @@ try {
           step(35);
           test(r.hp > 35 && l.hp > 53 && r.memory > C.state.time && r.circulation > C.state.time, 'healing');
           cast(2);
-          test(r.shell > 18 && H.applyShell(r, 10) === 0, 'shield');
+          test(r.shell > 18 && (await import('/src/player/healing.js')).applyShell(r, 10) === 0, 'shield');
           cast(1);
           step(30);
           test(c.stream && r.hp > 51 && H.mastered(), 'stream mastery');

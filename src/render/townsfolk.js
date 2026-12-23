@@ -3,7 +3,6 @@ import { ctx as g, W, H, cam } from './canvas.js';
 import { line, oval, shape } from './horses.js';
 import { pool } from './sunlight.js';
 import { sunlight } from '../world/day.js';
-import { terrainZ } from '../world/elevation.js';
 import { terrainSmooth } from '../core/math.js';
 import { state, slots } from '../core/state.js';
 import { frontSettings } from '../ui/frontierPanel.js';
@@ -68,35 +67,28 @@ function splitLog(t) {
     for (let i = 0; i < 4; i++) oval(27 + part * (i * 7 - 9), -13 - part * (10 + 13 * (i % 2)), 1.6, 1.1, '#f9d580', i);
   }
 }
-function resident(x, y, routine, coat, face, walk, alpha = 1, size = 1, embodied = false) {
-  if (alpha < 0.01 || !seen(x, y)) return;
-  const v = y - terrainZ(x, y),
+export function drawResident({ x, y, role: routine, coat, face: heading, walkBlend: walk = 0 }) {
+  if (!seen(x, y)) return;
+  const face = Math.cos(heading) < 0 ? -1 : 1,
     guard = routine === 'guard',
     bard = routine === 'lute',
     f = state.time,
     t = f + (guard ? 0 : x),
     step = walk * Math.sin(f * 8),
     crouch = bard ? 8 : routine === 'wood' ? 2 : 0;
-  // Clear foreground around heroes.
-  let opacity = alpha;
-  if (!embodied)
-    for (const s of slots) {
-      const d = Math.hypot(s.avatar.x - x, s.avatar.y - y);
-      if (d < 64) opacity *= 0.18 + 0.82 * terrainSmooth(15, 64, d);
-    }
   g.save();
   if (guard) {
-    const lit = (1 - sunlight()) * opacity;
+    const lit = 1 - sunlight();
     g.globalCompositeOperation = 'lighter';
-    pool(x + 17 * face, v - 20, 67, 63, '#ffb453', 0.43 * lit);
-    pool(x + 21 * face, v, 86, 39, '#ff9e3d', 0.28 * lit);
+    pool(x + 17 * face, y - 20, 67, 63, '#ffb453', 0.43 * lit);
+    pool(x + 21 * face, y, 86, 39, '#ff9e3d', 0.28 * lit);
     g.globalCompositeOperation = 'source-over';
   }
-  g.globalAlpha = opacity;
+  g.globalAlpha = 1;
   g.lineCap = 'round';
   g.lineJoin = 'round';
-  g.translate(x, v);
-  g.scale(size * face, size);
+  g.translate(x, y);
+  g.scale(face, 1);
   oval(0, 3, 18, 5, '#140e2382');
   for (const s of [-1, 1]) {
     const dx = s * (4 + step * 5),
@@ -171,13 +163,6 @@ function resident(x, y, routine, coat, face, walk, alpha = 1, size = 1, embodied
   }
   g.restore();
 }
-export function drawResident(e) {
-  g.save();
-  g.translate(0, terrainZ(e.x, e.y));
-  resident(e.x, e.y, e.role, e.coat, Math.cos(e.face) < 0 ? -1 : 1, e.walkBlend || 0, 1, 1, true);
-  g.restore();
-}
-
 // A pair of songbirds leaves a tree when a nearby character approaches. Night brings bats with a faster, irregular wingbeat.
 export function canopyLife(list) {
   if (!frontSettings.scenery || !list.length) return;

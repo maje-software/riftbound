@@ -6,7 +6,7 @@ import { summon } from '../minions.js';
 import { shoot, foesNear, strike, stun, slow, flashFx } from '../strike.js';
 import { addZone } from '../zones.js';
 
-export const wolfDamage = (tal, power) => (8 + tal[1] * 5) * power;
+const wolfDamage = (tal, power) => (8 + tal[1] * 5) * power;
 // Nock on the host. Keep facing fixed through release, including when the archer strafes.
 export function releaseArrow() {
   const q = curSlot.drawnArrow;

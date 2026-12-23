@@ -1,6 +1,6 @@
 // Charted headlands in world coordinates. A closed spline lets the coast double back
-import {cutSound} from './sound.js';
 // on itself, with fjords behind spits and narrow straits between neighbouring capes.
+import { cutSound } from './sound.js';
 import { OVERWORLD_WIDTH as width, world } from '../core/constants.js';
 import { hash2, terrainNoise } from '../core/math.js';
 const mainland = [

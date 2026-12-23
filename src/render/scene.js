@@ -1,4 +1,5 @@
 // draw(): the whole frame, in order. Minimap and vignette.
+import { drawAbyss } from './abyssGround.js';
 import { arrangeCanopies,drawOutcrops } from './landscape.js';
 import { atGate, drawQueuedGates } from './doorways.js';
 import { inKiln } from './kiln.js';
@@ -42,16 +43,15 @@ import { drawWarren } from '../encounters/warren.draw.js';
 import { warrenGate } from '../world/warren.js';
 import { drawRelief, wildlife } from './wilds.js';
 import { atSea, belfryGate } from '../world/relief.js';
-import { ABYSS_BORDER, far, pocketAt, world } from '../core/constants.js';
+import { pocketAt, world } from '../core/constants.js';
 import { withFrameEnemies } from './frameEnemies.js';
 import { indexSites } from '../world/siteIndex.js';
 import { player } from '../core/state.js';
-import { blood, worldBloodAmount } from '../encounters/blood.js';
+import { blood } from '../encounters/blood.js';
 import { drawDungeonScene } from '../encounters/dungeon.draw.js';
-import { dungeonEntrance, dungeonInside } from '../encounters/dungeon.js';
+import { dungeonEntrance } from '../encounters/dungeon.js';
 import { drawGate } from '../encounters/gate.draw.js';
 import { drawMawScene } from '../encounters/maw.draw.js';
-import { landClear } from '../world/city.js';
 import { layerOf } from '../world/layers.js';
 import { npcs, structures, trees } from '../world/map.js';
 import { drawCombat, drawCrossing, drawParty, drawTradersAndChests } from './actors.js';
@@ -95,81 +95,43 @@ function treesInView() {
     t.y - 335 * t.scale <= cam.y + H + 170
   );
 }
-// The Abyss's decorations stand where the land is clear; that never changes, so it is asked once per decoration.
-const abyssSpots = new Map();
-function abyssClear(i, x, y, r) {
-  let ok = abyssSpots.get(i);
-  if (ok === undefined) abyssSpots.set(i, (ok = !atGate(x, y) && landClear(x, y, r)));
-  return ok;
-}
+// Places apart from the open country and what paints each. flat: straight onto the screen, without a surface to lay on hills.
+const PLACES = {
+  hemon: { paint: () => drawBloodCourt(), flat: true },
+  archive: { paint: () => drawArchiveScene(), flat: true },
+  tide: { paint: () => tideScene(), flat: true },
+  rift: { paint: () => tideScene() },
+  aerie: { paint: () => drawAerie() },
+  mine: { paint: () => worksScene() },
+  belfry: { paint: () => drawBelfry() },
+  warren: { paint: () => drawWarren() },
+  maw: { paint: () => drawMawScene() },
+  verdant: { paint: () => drawDungeonScene(), bright: true }, // without the dark edges of the screen
+};
+const COURT = { paint: (realm) => drawCivicScene(realm), flat: true },
+  REFUGE = { paint: (realm) => drawRefuge(wayhouses[realm]), flat: true };
+const placeOf = (realm) => PLACES[realm] || (civicScene(realm) ? COURT : wayhouses[realm] ? REFUGE : undefined);
 export function draw() {
   withFrameEnemies(drawFrame);
 }
 function drawFrame() {
   locatePointer();
-  // On the islands, paint only the ground as a surface. Every structure stands at a single height.
-  const realm = pocketAt(player.x, player.y);
-  if (!inKiln(player) && realm !== 'hemon' && realm !== 'tide' && realm !== 'archive' && !civicScene(realm) && !wayhouses[realm])
-    beginLandscape();
+  const realm = pocketAt(player.x, player.y),
+    place = placeOf(realm);
+  if (!place?.flat && !inKiln(player)) beginLandscape();
   try {
-    scene();
+    scene(realm, place);
   } finally {
     recoverLandscape();
   }
   if (import.meta.env.DEV || import.meta.env.MODE === 'skybreak') drawElevationDebug();
   drawHover();
 }
-function scene() {
+function scene(realm, place) {
   lap('draw.prep');
-  const realm = pocketAt(player.x, player.y);
-  if(realm==='hemon'){drawBloodCourt();drawVignette();return;}
-  if (realm === 'archive') {
-    drawArchiveScene();
-    drawVignette();
-    return;
-  }
-  if (civicScene(realm)) {
-    drawCivicScene(realm);
-    drawVignette();
-    return;
-  }
-  if (['tide', 'rift'].includes(pocketAt(player.x, player.y))) {
-    tideScene();
-    drawVignette();
-    return;
-  }
-  if (wayhouses[realm]) {
-    drawRefuge(wayhouses[realm]);
-    drawVignette();
-    return;
-  }
-  if (pocketAt(player.x, player.y) === 'aerie') {
-    drawAerie();
-    drawVignette();
-    return;
-  }
-  if (pocketAt(player.x, player.y) === 'mine') {
-    worksScene();
-    drawVignette();
-    return;
-  }
-  if (pocketAt(player.x, player.y) === 'belfry') {
-    drawBelfry();
-    drawVignette();
-    return;
-  }
-  if (pocketAt(player.x, player.y) === 'warren') {
-    drawWarren();
-    drawVignette();
-    return;
-  }
-  if (dungeonInside(player.x, player.y)) {
-    drawDungeonScene();
-    return;
-  }
-  if (pocketAt(player.x, player.y) === 'maw') {
-    drawMawScene();
-    drawVignette();
+  if (place) {
+    place.paint(realm);
+    if (!place.bright) drawVignette();
     return;
   }
   const layer = layerOf(player.y);
@@ -209,66 +171,7 @@ function scene() {
   drawCaveMouths();
 
   lap('draw.landmarks');
-  // NEW NORTHERN BIOME: the Crimson-Frost Abyss, a scorched red-and-blue demon realm.
-  const hellTop = Math.max(0, cam.y - 40),
-    hellBottom = Math.min(ABYSS_BORDER, cam.y + H + 40);
-  if (hellBottom > hellTop) {
-    for (let i = 0; i < 78; i++) {
-      const x = 160 + ((i * 487) % far(6100)),
-        y = 80 + ((i * 173) % far(1040));
-      if (x < cam.x - 100 || x > cam.x + W + 100 || y < hellTop - 80 || y > hellBottom + 80 || !abyssClear(i, x, y, 50)) continue;
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate((i % 5) * 0.37);
-      ctx.strokeStyle = worldBloodAmount() > 0.5 ? '#f52c49' : i % 2 ? '#ff3e59' : '#48b9ff';
-      ctx.globalAlpha = 0.45;
-      ctx.lineWidth = 5 + (i % 3) * 2;
-      ctx.shadowBlur = 18;
-      ctx.shadowColor = ctx.strokeStyle;
-      ctx.beginPath();
-      ctx.moveTo(-54, 0);
-      ctx.lineTo(-18, -12);
-      ctx.lineTo(8, 10);
-      ctx.lineTo(48, -6);
-      ctx.stroke();
-      ctx.restore();
-    }
-    for (let i = 0; i < 126; i++) {
-      const x = 95 + ((i * 311) % far(6200)),
-        y = 55 + ((i * 251) % far(1090));
-      if (x < cam.x - 70 || x > cam.x + W + 70 || y < hellTop - 70 || y > hellBottom + 70 || !abyssClear(1000 + i, x, y, 25))
-        continue;
-      const r = 12 + ((i * 7) % 18);
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.fillStyle = worldBloodAmount() > 0.5 ? '#6f1428' : i % 3 === 0 ? '#3b9fc5' : '#261d35';
-      ctx.strokeStyle = worldBloodAmount() > 0.5 ? '#ef4964' : i % 3 === 0 ? '#83e3ff' : '#a83b50';
-      ctx.lineWidth = 2;
-      ctx.shadowBlur = 12;
-      ctx.shadowColor = ctx.strokeStyle;
-      ctx.beginPath();
-      ctx.moveTo(-r * 0.7, r * 0.65);
-      ctx.lineTo(-r * 0.28, -r * 0.7);
-      ctx.lineTo(0, -r * 1.35);
-      ctx.lineTo(r * 0.38, -r * 0.55);
-      ctx.lineTo(r * 0.8, r * 0.65);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    }
-    ctx.save();
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 25px Georgia';
-    ctx.fillStyle = '#ff8292';
-    ctx.shadowBlur = 18;
-    ctx.shadowColor = '#ff244c';
-    ctx.fillText('THE CRIMSON-FROST ABYSS', far(3150), 72);
-    ctx.font = 'bold 12px Georgia';
-    ctx.fillStyle = '#8fdfff';
-    ctx.fillText('WHERE EMBERS FREEZE AND DEMONS STIR', far(3150), 96);
-    ctx.restore();
-  }
+  drawAbyss();
   const viewL = Math.max(0, Math.floor(cam.x / 64) * 64 - 64),
     viewT = Math.max(0, Math.floor(cam.y / 64) * 64 - 64),
     viewR = Math.min(world.w, cam.x + W + 64),

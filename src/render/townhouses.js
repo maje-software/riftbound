@@ -97,8 +97,8 @@ const PAINT = {
       g.stroke();
     }
     g.fillRect(-w * 0.3, top * 0.45 - 20, w * 0.6, 3);
-    for (let x = -w * 0.28; x < w * 0.28; x += 9) {
-      g.fillStyle = (x / 9) % 2 ? '#e0566a' : '#f3d36a';
+    for (let x = -w * 0.28, i = 0; x < w * 0.28; x += 9, i++) {
+      g.fillStyle = i % 2 ? '#e0566a' : '#f3d36a';
       g.beginPath();
       g.arc(x + 4, top * 0.45 - 22, 3.4, 0, 6.283);
       g.fill();
@@ -178,13 +178,13 @@ const PAINT = {
       [w * 0.15, nave],
       [w * 0.15, 0],
     ]);
-    for (const x of [-w * 0.4, -w * 0.22, -w * 0.04]) {
+    for (const [i, x] of [-w * 0.4, -w * 0.22, -w * 0.04].entries()) {
       g.fillStyle = '#3e2a1e';
       g.beginPath();
       g.roundRect(x - 7, nave * 0.85, 14, -nave * 0.6, [7, 7, 0, 0]);
       g.fill();
       for (let k = 0; k < 4; k++) {
-        g.fillStyle = ['#e0566a', '#6fb0ff', '#f3d36a', '#7fe09a'][(k + Math.round(x)) % 4];
+        g.fillStyle = ['#e0566a', '#6fb0ff', '#f3d36a', '#7fe09a'][(k + i) % 4];
         g.fillRect(x - 5, nave * 0.82 + k * 8, 10, 7);
       }
     }

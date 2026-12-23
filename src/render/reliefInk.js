@@ -4,6 +4,7 @@ import { peaks } from '../world/relief.js';
 import { crags, passes } from '../world/gloam.js';
 import { hash2 } from '../core/math.js';
 import { regionAt } from '../world/regions.js';
+import { scarps, lip } from '../world/scarps.js';
 
 // Valley, lit rock, summit. The pass through Pale Exile reads differently from the black basalt of the Spine.
 const shadow = [
@@ -167,19 +168,49 @@ export function inkRanges(g, X, Y, k, w, h) {
   const alpha = sat((k - 0.102) * 18);
   g.save();
   g.globalAlpha = alpha;
+  let shown = 0,
+    fresh = 2; // pictures made in one go; until its turn comes a tile shows the coarse sheet below
   for (const t of tiles.values()) {
     const x = X(t.x),
       y = Y(t.y),
       r = k * span;
     if (x > w || y > h || x + r < 0 || y + r < 0) continue;
     let print = details.get(t);
-    if (!print) {
-      print = hillshade(t, 12);
-      // Recycle distant tiles, even after a long journey with a zoomed-in minimap.
-      if (details.size >= 32) details.delete(details.keys().next().value);
-    } else details.delete(t);
+    if (print) details.delete(t);
+    else if (fresh-- > 0) print = hillshade(t, 12);
+    else continue;
     details.set(t, print);
+    shown++;
     g.drawImage(print, x, y, r, r);
+  }
+  // Recycle distant tiles, even after a long journey with a zoomed-in minimap. The ones in view have all moved to the end.
+  for (const t of details.keys()) {
+    if (details.size <= Math.max(32, shown)) break;
+    details.delete(t);
+  }
+  g.restore();
+}
+// Broken ink lines show the steep sides, leaving the actual openings blank.
+export function printCliffs(g, coastal) {
+  g.save();
+  g.lineJoin = 'round';
+  for (const s of scarps) {
+    if (s.coastal !== coastal) continue;
+    for (const side of [-1, 1]) {
+      for (const [offset, col, w] of [
+        [12, '#16162caa', 53],
+        [-13, '#ffebb696', 23],
+      ]) {
+        g.beginPath();
+        g.strokeStyle = col;
+        g.lineWidth = w;
+        for (let u = s.pass + 44; u < s.span - 30; u += 32) {
+          const x = s.x + side * u;
+          g.lineTo(x, lip(s, x) + offset);
+        }
+        g.stroke();
+      }
+    }
   }
   g.restore();
 }

@@ -9,7 +9,7 @@ import { inCity, roads } from './city.js';
 import { strongholdAt } from './strongholds.js';
 import { harbourGround, harbourPier } from './harbours.js';
 import { roads as islandRoads, coastTrails, villages } from './coast.js';
-import { coast, inlandDistance, land, decks, chapelPools, wreck } from './tide.js';
+import { coast, inlandDistance, land, decks, chapelPools, wreckAt } from './tide.js';
 
 // Lookup by local segment rather than checking every point on every footfall.
 function pathIndex(lines) {
@@ -39,7 +39,7 @@ function pathIndex(lines) {
 }
 let road, trail;
 function island(x, y) {
-  if (wreck({ x, y })) {
+  if (wreckAt(x, y)) {
     const u = x - decks[1].x,
       v = y - decks[1].y;
     if (chapelPools.some((p) => ((p.x - u) / 85) ** 2 + ((p.y - v) / 23) ** 2 < 1)) return 'water';

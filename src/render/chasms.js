@@ -5,6 +5,7 @@ import { terrainZ } from '../world/elevation.js';
 import { hash2, terrainHash } from '../core/math.js';
 import { state } from '../core/state.js';
 import { ctx, cam, W, H, stillCanvas } from './canvas.js';
+import { tinted } from './gradients.js';
 import { box, gem, plane, spot, stroke, tint } from './travertine.js';
 
 // Turf, lip, sunward stone, shale, cold shadow, stream, sparks.
@@ -28,17 +29,12 @@ const night = '#151323';
 const point = ([x, y]) => [x, y - terrainZ(x, y)];
 const mix = ([x, y], [u, v], t) => [x + t * (u - x), y + t * (v - y)];
 const shift = ([x, y], u, v) => [x + u, y + v];
-function glow(g, x, y, w, h, c) {
-  g.save();
-  g.translate(x, y);
-  g.scale(w, h);
-  const halo = g.createRadialGradient(0, 0, 0, 0, 0, 1);
-  halo.addColorStop(0, c + '85');
-  halo.addColorStop(0.5, c + '33');
-  halo.addColorStop(1, c + '00');
-  box(g, -1, -1, 2, 2, halo);
-  g.restore();
-}
+const HALO = [
+  [0, '85'],
+  [0.5, '33'],
+  [1, '00'],
+];
+const glow = (g, x, y, w, h, c) => tinted(g, x, y, w, c, HALO, h / w);
 function outline(points) {
   const area = new Path2D();
   for (const [x, y] of points) area.lineTo(x, y);
@@ -291,13 +287,21 @@ function walkway(g, art) {
     }
   }
 }
+// Both edges of a chasm on their slopes, and the opening between them. Also needed where no picture of it was made.
+const openings = new WeakMap();
+function openingOf(c) {
+  let o = openings.get(c);
+  if (!o) {
+    const north = c.north.map(point),
+      south = c.south.map(point),
+      points = north.concat(south.slice().reverse());
+    openings.set(c, (o = { north, south, ys: points.map((p) => p[1]), path: outline(points) }));
+  }
+  return o;
+}
 function bake(c) {
-  const rnd = (i) => terrainHash(c.seed, i, 771);
-  const north = c.north.map(point),
-    south = c.south.map(point);
-  const outlinePoints = north.concat(south.slice().reverse()),
-    ys = outlinePoints.map((p) => p[1]);
-  const path = outline(outlinePoints);
+  const rnd = (i) => terrainHash(c.seed, i, 771),
+    { north, south, ys, path } = openingOf(c);
   const left = Math.floor(c.x - c.rx - 100),
     top = Math.floor(Math.min(...ys) - 224);
   const tile = stillCanvas(2 * c.rx + 200, Math.ceil(Math.max(...ys) + 175 - top));
@@ -352,7 +356,8 @@ function shimmer(g, art, t) {
   for (const [x, y, color = '#ffaf35'] of art.lamps)
     glow(g, x, y, 38 + 4 * Math.sin(t * 7 + x), 39 + 3 * Math.cos(t * 8 + y), color);
 }
-const cache = new Map();
+const cache = new Map(), // chasm -> its picture; the one drawn last comes last
+  SPARE = 3; // so many stay when fewer are in view: one can be 2100 pixels wide
 // The falling silhouette goes behind the actual foreground lip, including slopes on a tilted plateau.
 const shaftLips = new WeakMap();
 export function chasmOutline(x, y) {
@@ -367,24 +372,24 @@ export function chasmOutline(x, y) {
     }
     return shaftLips.get(pit);
   }
-  for (const [c, art] of cache) {
-    if (Math.abs(c.x - x) <= c.rx && Math.abs(c.y - y) <= c.ry + 50) return art.path;
-  }
+  const c = chasms.find((c) => Math.abs(c.x - x) <= c.rx && Math.abs(c.y - y) <= c.ry + 50);
+  return c && openingOf(c).path;
 }
 export function drawChasms() {
+  let shown = 0;
   for (const c of chasms) {
     if (c.x + c.rx + 100 < cam.x || c.x - c.rx - 100 > cam.x + W || c.y + c.ry + 205 < cam.y || c.y - c.ry - 500 > cam.y + H)
       continue;
-    let art = cache.get(c);
-    if (!art) {
-      art = bake(c);
-      if (cache.size >= 3) cache.delete(cache.keys().next().value);
-      cache.set(c, art);
-    }
+    const art = cache.get(c) || bake(c);
+    cache.delete(c);
+    cache.set(c, art);
+    shown++;
     ctx.drawImage(art.tile, art.left, art.top);
     shimmer(ctx, art, state.time);
     warning(ctx,fault(c,state.time));
   }
+  // Never one that is in view, or a wide view with four of them would paint them all anew in every frame.
+  while (cache.size > Math.max(SPARE, shown)) cache.delete(cache.keys().next().value);
 }
 export function chartChasms(g, coastal = false) {
   g.save();

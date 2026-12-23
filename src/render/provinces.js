@@ -155,19 +155,30 @@ export function provinceGround() {
 
 // Render the masonry only on first approach. A small set of sprites is shared by all villages on either side.
 const fronts = new Map();
-function paint(b, p, m, cargo) {
-  const key = [
-    p.side,
-    b.type,
-    b.w,
-    cargo?.grain,
-    cargo?.sea,
-    b.type === 'gardenPlot'
-      ? p.trade
-      : b.type === 'wall' || b.type === 'tower' || b.type === 'rampart' || b.type === 'bastion'
-        ? 0
-        : b.seed % 6,
-  ].join('/');
+const BARE = new Set(['wall', 'tower', 'rampart', 'bastion']); // these look the same everywhere on their side
+// What never changes about a building: where its foot is on the screen, its place in the depth order, and the names of its
+// pictures by the cargo that has arrived. No field here may be called x: the depth queue would lift the building once more.
+const sites = new WeakMap();
+function siteOf(b, p) {
+  let site = sites.get(b);
+  if (!site) {
+    const y = b.y - terrainZ(b.x, b.y),
+      look = [p.side, b.type, b.w, b.type === 'gardenPlot' ? p.trade : BARE.has(b.type) ? 0 : b.seed % 6].join('/');
+    site = {
+      building: b,
+      place: p,
+      foot: y,
+      // A corner tower faces the road over its adjoining curtains, even where the return wall runs south.
+      order: b.type === 'tower' || b.type === 'bastion' ? y + 10 : b.type === 'rampart' && b.y < p.y ? y - b.d : y,
+      market: publicDoor(b) || b.type === 'stall' || b.type === 'supply',
+      keys: [0, 1, 2, 3].map((cargo) => look + '/' + cargo),
+    };
+    sites.set(b, site);
+  }
+  return site;
+}
+function paint({ building: b, place: p, keys }, m, cargo) {
+  const key = keys[cargo ? (cargo.grain ? 1 : 0) + (cargo.sea ? 2 : 0) : 0];
   let tile = fronts.get(key);
   const w = b.w + 32,
     h = b.type === 'wall' || b.type === 'fence' || b.type === 'gardenPlot' ? 114 : 245;
@@ -203,6 +214,25 @@ function turnpike(p, m, enqueue) {
   });
 }
 
+function drawBuilding(site) {
+  const { building: b, place, foot, market } = site,
+    m = materials[place.side],
+    goods = cargoAt(place.side);
+  ctx.save();
+  ctx.translate(b.x, foot);
+  if (b.type !== 'gardenPlot') {
+    const dx = Math.max(0, Math.abs(player.x - b.x) - b.w * 0.5),
+      dy = b.y - player.y;
+    if (dx < 24 && dy > 0 && dy < 218) {
+      const fade = Math.min(1, (24 - dx) / 22, dy / 25, (218 - dy) / 38);
+      ctx.globalAlpha *= 1 - 0.62 * fade;
+    }
+  }
+  paint(site, m, market && (goods.grain || goods.sea) ? goods : null);
+  if (market && goods.grain && goods.sea && b.type !== 'supply') festival(ctx, m, b, state.time);
+  workday(ctx, m, b, state.time);
+  ctx.restore();
+}
 export function provinceObjects(enqueue) {
   for (const p of provinces)
     if (seen(p.x, p.y, p.r + 260)) {
@@ -211,27 +241,9 @@ export function provinceObjects(enqueue) {
       turnpike(p, m, enqueue);
       for (const b of p.buildings) {
         if (!seen(b.x, b.y, 260)) continue;
-        const y = b.y - terrainZ(b.x, b.y);
+        const site = siteOf(b, p);
         if (publicDoor(b) || b.type === 'forge' || (b.type === 'stall' && goods.grain && goods.sea)) addLamp(b.x, b.y);
-        // A corner tower faces the road over its adjoining curtains, even where the return wall runs south.
-        const sortY = b.type === 'tower' || b.type === 'bastion' ? y + 10 : b.type === 'rampart' && b.y < p.y ? y - b.d : y;
-        enqueue(sortY, () => {
-          ctx.save();
-          ctx.translate(b.x, y);
-          if (b.type !== 'gardenPlot') {
-            const dx = Math.max(0, Math.abs(player.x - b.x) - b.w * 0.5),
-              dy = b.y - player.y;
-            if (dx < 24 && dy > 0 && dy < 218) {
-              const fade = Math.min(1, (24 - dx) / 22, dy / 25, (218 - dy) / 38);
-              ctx.globalAlpha *= 1 - 0.62 * fade;
-            }
-          }
-          const market = publicDoor(b) || b.type === 'stall' || b.type === 'supply';
-          paint(b, p, m, market && (goods.grain || goods.sea) ? goods : null);
-          if (market && goods.grain && goods.sea && b.type !== 'supply') festival(ctx, m, b, state.time);
-          workday(ctx, m, b, state.time);
-          ctx.restore();
-        });
+        enqueue(site.order, drawBuilding, site);
       }
     }
 }
@@ -266,6 +278,7 @@ const figures = new Map();
 export function paintProvincial(n) {
   const guard = n.role === 'guard',
     m = materials[n.side];
+  // Everything drawPerson() reads except the position is fixed for an id, so only that follows the living person.
   let actor = figures.get(n.id);
   if (!actor) {
     actor = { ...n, role: n.title, vendor: guard ? '' : tools[n.title], name: '' };

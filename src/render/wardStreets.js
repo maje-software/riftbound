@@ -175,9 +175,11 @@ const colors = {
   sun: ['#79513e', '#ae8a63', '#f8d593', '#74823e', '#cfb358'],
   moon: ['#243e60', '#668698', '#b5dada', '#336377', '#63caca'],
 };
+// A ward is painted in two steps, always as a pair: pavement() lays the ground and leaves the ward's outline as the clip
+// for whatever its city paints next, and avenuesOf() adds the streets and gardens and then lifts the clip.
 export function pavement(g, side) {
   g.save();
-  const [edge, ash, gold, leaf, tips] = colors[side];
+  const [, ash, , leaf] = colors[side];
   g.beginPath();
   for (const [x, y] of outlines[side]) g.lineTo(x, y);
   g.closePath();
@@ -191,8 +193,6 @@ export function pavement(g, side) {
 }
 export function avenuesOf(g, side, plan) {
   const [edge, ash, gold, leaf, tips] = colors[side];
-  g.lineJoin = 'round';
-  g.lineCap = 'round';
   // Edge every street together so an adjoining road never leaves a round kerb
   // across a junction. Then lay the individual courses on the unified paving.
   g.beginPath();

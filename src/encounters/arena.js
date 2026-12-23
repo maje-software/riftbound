@@ -3,16 +3,15 @@ import { awardChoice } from './boons.js';
 import { burst, gameSfx, shakeAtLeast, toast } from '../core/events.js';
 import { alivePlayers, nearestAlive } from '../core/party.js';
 import { simRng } from '../core/seed.js';
-import { asPlayer, player } from '../core/state.js';
+import { asPlayer, player, slots } from '../core/state.js';
 import { encounterActive } from './rules.js';
 import { dropRelic } from '../items/gear.js';
 import { grantCurrency, spawnLoot } from '../items/loot.js';
 import { gainXp, killXp, progress } from '../player/progress.js';
 import { arena, enemies } from '../world/map.js';
 import { watchPlayers } from './predict.js';
-import { KNIGHT, arenaTypes, clearTrialMarks, formation, updateArenaMob } from './nightTrial.js';
+import { KNIGHT, arenaTypes, clearTrialMarks, fighters, formation, updateArenaMob } from './nightTrial.js';
 
-export { arenaTypes, updateArenaMob };
 const inRing = (p) => Math.hypot(p.x - arena.x, p.y - arena.y) <= arena.r + 50;
 const crew = () => alivePlayers().filter((s) => inRing(s.avatar));
 const prizes = [
@@ -115,14 +114,14 @@ function arenaSpawn(group) {
     });
   gameSfx(w % 5 === 0 ? 'horn' : 'wave');
 }
-export function arenaKill(e) {
+function arenaKill(e) {
   clearTrialMarks(e);
   killXp(e, e.xpReward);
   spawnLoot(e);
   burst(e.x, e.y, arenaTypes[e.arenaType].color, e.boss ? 32 : 9);
   gameSfx(e.boss ? 'spiritRise' : 'kill');
 }
-export function clearArena() {
+function clearArena() {
   for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].arenaMob) enemies.splice(i, 1);
   clearTrialMarks();
 }
@@ -139,7 +138,7 @@ function reward(w) {
     toast('CHAMPION FALLEN · ' + loot.name.toUpperCase());
   } else toast('WAVE ' + w + ' CLEARED · CHOOSE A BOON');
 }
-export function updateArena(dt) {
+function updateArena(dt) {
   if (arena.state === 'idle') return;
   const group = crew();
   if (!group.length) {
@@ -154,7 +153,7 @@ export function updateArena(dt) {
     if (arena.wait <= 0) arenaSpawn(group);
     return;
   }
-  if (enemies.some((e) => e.arenaMob && e.hp > 0)) return;
+  if (fighters().some((e) => e.hp > 0)) return;
   clearArena();
   arena.best = Math.max(arena.best, arena.wave);
   prepare(arena.wave % 5 === 0 ? 8 : 5.5);
@@ -176,7 +175,8 @@ export const arenaFight = {
   updateMob(e, dt) {
     let slot,
       best = Infinity;
-    for (const s of crew()) {
+    for (const s of slots) {
+      if (s.sim.dead || !inRing(s.avatar)) continue;
       const d = Math.hypot(s.avatar.x - e.x, s.avatar.y - e.y);
       if (d < best) {
         slot = s;
@@ -191,7 +191,7 @@ export const arenaFight = {
   },
   bar() {
     if (arena.state !== 'fighting' || arena.wave % 5 || !inRing(player)) return null;
-    const knight = enemies.find((e) => e.arenaMob && e.boss && e.hp > 0);
+    const knight = fighters().find((e) => e.boss && e.hp > 0);
     if (!knight) return null;
     const action =
       knight.windup > 0

@@ -28,6 +28,7 @@ import { refreshDispatches } from './dispatches.js';
 import { guideHtml, setGuidePage } from './guide.js';
 import { focusAtlas, mountAtlas } from './mapFrame.js';
 import { waitingForMenu, activePanel, togglePanel } from './panels.js';
+import { safe } from './html.js';
 
 export function frontierHint() {
   const o = discoveryNear();
@@ -40,8 +41,8 @@ export function frontierHint() {
 }
 // ---- Frontier client UI (host validates every mutation) ----
 let warned = false;
-export let frontTab = null,
-  frontSaveAt = 0,
+export let frontTab = null;
+let frontSaveAt = 0,
   frontFrameTime = 0,
   frontFrames = 0;
 import { bindingList, initBindings, defaults as defaultBindings, actionKey, prettyKey } from './bindings.js';
@@ -73,7 +74,22 @@ export function persistFrontSettings() {
     localStorage.setItem('riftbound-firstlight-settings', JSON.stringify(frontSettings));
   } catch (_) {}
 }
+// For what changes many times a second, like a zoom with the wheel: written once it has come to rest.
+let resting = 0;
+export function persistSoon() {
+  clearTimeout(resting);
+  resting = setTimeout(persistFrontSettings, 300);
+}
 const frontPanel = document.createElement('div');
+const TABS = { map: 'm', quests: 'q', forge: 'f', guide: 'h', spells: 'p', settings: 'o' }, // tab -> the action that opens it
+  tabOf = { g: 'map', ...Object.fromEntries(Object.entries(TABS).map(([tab, k]) => [k, tab])) },
+  tabNames = { settings: 'Options', map: 'Atlas' };
+function labelTabs() {
+  for (const t of frontPanel.querySelectorAll('nav [data-tab]')) {
+    const { tab } = t.dataset;
+    t.textContent = (tabNames[tab] || tab.toUpperCase()) + ' · ' + prettyKey(TABS[tab]);
+  }
+}
 let pausedOptions = false;
 export function openPausedOptions() {
   pausedOptions = true;
@@ -172,9 +188,6 @@ export function closeFrontPanel(send = true) {
   if (send) queueAction({ type: 'menuPause', open: false });
   clearInput();
 }
-function safeText(v) {
-  return String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-}
 export function renderFrontPanel() {
   if (!frontTab) return;
   for (const b of frontPanel.querySelectorAll('button[data-tab]')) b.classList.toggle('active', b.dataset.tab === frontTab);
@@ -199,7 +212,7 @@ export function renderFrontPanel() {
     spells: 'Spellbook',
   }[frontTab];
   const btn = (op, id, label, disabled = false) =>
-    `<button data-op="${op}" data-id="${safeText(id)}" ${disabled ? 'disabled' : ''}>${safeText(label)}</button>`;
+    `<button data-op="${op}" data-id="${safe(id)}" ${disabled ? 'disabled' : ''}>${safe(label)}</button>`;
   if (frontTab === 'map') {
     const legend = plan?.legend || (plan?.side
         ? 'Follow the carpet to the crown for a royal audience. Stars mark exhibits. The arrow leads back to the city.'
@@ -222,7 +235,7 @@ export function renderFrontPanel() {
       legend +
       (tasks.length ? ' Click a numbered objective to track it.' : '') +
       '</p><div class="atlasLog">' +
-      tasks.map((r) => '<button data-locate="' + r.q.id + '">' + r.num + ' · ' + safeText(r.q.title) + '</button>').join('') +
+      tasks.map((r) => '<button data-locate="' + r.q.id + '">' + r.num + ' · ' + safe(r.q.title) + '</button>').join('') +
       '</div>';
     mountAtlas(document.getElementById('atlas'), (id) => queueAction({ type: 'frontAction', op: 'travel', id }));
   }
@@ -230,12 +243,12 @@ export function renderFrontPanel() {
   if (frontTab === 'guide') el.innerHTML = guideHtml();
   if (frontTab === 'quests')
     el.innerHTML =
-      taskBook(safeText) +
+      taskBook() +
       `<h3>Encounter guide</h3><p>Ancient discoveries: ${discovered().length}/${discoveries.length} · Attune waypoints and survey each region for rewards.</p>` +
       fights()
         .map((f) => f.journal?.())
         .filter(Boolean)
-        .map((j) => `<article><div><b>${safeText(j.title)}</b><p>${safeText(j.text)}</p></div></article>`)
+        .map((j) => `<article><div><b>${safe(j.title)}</b><p>${safe(j.text)}</p></div></article>`)
         .join('') +
       '<h3>Exploration milestones</h3><p>Earn these bonuses automatically as you explore.</p>' +
       frontQuests
@@ -248,20 +261,16 @@ export function renderFrontPanel() {
         discoveries
           .filter((o) => discovered().includes(o.id))
           .map(
-            (o) => `<article><div><b style="color:${o.color}">${safeText(o.name)}</b><p>${safeText(o.lore)}</p></div></article>`,
+            (o) => `<article><div><b style="color:${o.color}">${safe(o.name)}</b><p>${safe(o.lore)}</p></div></article>`,
           )
           .join('') || '<p>Discover ancient relics with E to record their stories here.</p>'
       }`;
   if (frontTab === 'forge') el.innerHTML = forgeView(btn);
-  for (const t of frontPanel.querySelectorAll('nav [data-tab]'))
-    t.textContent =
-      ({ settings: 'Options', map: 'Atlas' }[t.dataset.tab] || t.dataset.tab.toUpperCase()) +
-      ' · ' +
-      prettyKey({ map: 'm', quests: 'q', forge: 'f', guide: 'h', spells: 'p', settings: 'o' }[t.dataset.tab]);
+  labelTabs();
   if (frontTab === 'settings')
     el.innerHTML =
       optionsHtml() +
-      bindingList(classOf().names, safeText) +
+      bindingList(classOf().names) +
       `<button data-resetbind="1">RESET KEYS</button><hr><p>${NET.role === 'guest' ? (NET.visitorState === 'saved' ? 'Your host saves this hero separately. Rejoin the same host using these browsers, or export to play solo.' : 'Guest save unavailable or pending. Export a copy to keep this hero for solo play.') : 'Autosave every 15 seconds in this browser. Continue at a nearby attuned waystone or Bellhaven docks. Export to move your hero and explored map to another file. Recover the previous campaign from the title.'}</p>${NET.role !== 'guest' ? '<button data-save="1">SAVE CAMPAIGN</button> <button data-resume="1">RELOAD SAVED CAMPAIGN</button> <button data-export="1">EXPORT SAVE</button> <label>IMPORT SAVE <input type="file" accept=".json,application/json" data-import="1"></label>' : '<button data-export="1">EXPORT SOLO COPY</button>'}<p id="saveStatus"></p>`;
 }
 export function frontierFrame(elapsed) {
@@ -313,11 +322,7 @@ export function setupFrontierPanel() {
   initBindings(frontSettings, () => {
     clearInput();
     persistFrontSettings();
-    for (const t of frontPanel.querySelectorAll('nav [data-tab]'))
-      t.textContent =
-        t.textContent.split(' · ')[0] +
-        ' · ' +
-        prettyKey({ map: 'm', quests: 'q', forge: 'f', guide: 'h', spells: 'p', settings: 'o' }[t.dataset.tab]);
+    labelTabs();
   });
   applyResolution(frontSettings.quality);
   frontPanel.id = 'frontPanel';
@@ -418,9 +423,7 @@ export function setupFrontierPanel() {
     if (k === 'quality') {
       applyResolution(frontSettings.quality);
     }
-    try {
-      localStorage.setItem('riftbound-firstlight-settings', JSON.stringify(frontSettings));
-    } catch (_) {}
+    persistFrontSettings();
   });
   frontPanel.addEventListener('change', async (e) => {
     if (e.target.dataset.import) await importFile(e.target, document.getElementById('saveStatus'));
@@ -436,7 +439,7 @@ export function setupFrontierPanel() {
         if (!e.repeat) survey.debug = !survey.debug;
         return;
       }
-      const tab = { g: 'map', m: 'map', q: 'quests', f: 'forge', o: 'settings', h: 'guide', p: 'spells' }[k];
+      const tab = tabOf[k];
       if (k === 'y' && !e.repeat && state.started && !frontTab && !pausedOptions && e.target.tagName !== 'INPUT') {
         frontSettings.meter = !frontSettings.meter;
         persistFrontSettings();

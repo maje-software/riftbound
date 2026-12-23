@@ -28,6 +28,7 @@ import { specOf } from '../player/talents.js';
 import { atForge } from '../world/waypoints.js';
 import { itemArt } from './icons.js';
 import { prettyKey } from './bindings.js';
+import { safe } from './html.js';
 
 const shelves = {
   order: 'Class armour',
@@ -41,8 +42,6 @@ let current = 'order';
 export function setShelf(key) {
   if (Object.hasOwn(shelves, key)) current = key;
 }
-const escape = (v) =>
-  String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export function collection(worn = gear) {
   const cls = player.classId,
     order = orders[cls],
@@ -110,11 +109,11 @@ export function forgeView(btn) {
       '</div><div><b style="color:' +
       (rarityColors[it.rarity] || '#efcf84') +
       '">' +
-      escape(it.name) +
+      safe(it.name) +
       '</b> <small>' +
-      escape(op === 'craft' ? '· any slot' : it.equipSlot ? '· ' + it.equipSlot : '') +
+      safe(op === 'craft' ? '· any slot' : it.equipSlot ? '· ' + it.equipSlot : '') +
       '</small><p>' +
-      escape(detail) +
+      safe(detail) +
       '</p><small>' +
       costText(cost) +
       '</small></div>' +
@@ -242,9 +241,9 @@ export function forgeView(btn) {
             '<article class="forgeItem">' +
             itemArt(it) +
             '<div><b>' +
-            escape(it.name) +
+            safe(it.name) +
             '</b><p>' +
-            escape(statLine(it.stats)) +
+            safe(statLine(it.stats)) +
             '</p></div>' +
             btn('salvage', it.id, 'Salvage · +' + salvageGold(it) + ' gold', !here) +
             '</article>',

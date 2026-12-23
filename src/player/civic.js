@@ -17,14 +17,18 @@ import { dismount } from './mounts.js';
 import { progress } from './progress.js';
 
 const range = (a) => Math.hypot(player.x - a.x, player.y - a.y);
+// Whoever in the list stands closer than `best` (or than 68, when there is nobody yet).
+function closer(list, best) {
+  for (const a of list) if (range(a) < (best ? range(best) : 68)) best = a;
+  return best;
+}
 const courtExit = (side) => ({ ...palaces[side].exit, id: 'out-' + side, kind: 'exit', name: FACTIONS[side].hold.name, side });
 export function civicHere() {
   if (airborne()) return;
   const realm = pocketAt(player.x, player.y),
     side = courtSide(realm);
   if (side) {
-    const exit = courtExit(side);
-    if (range(exit) < 84) return exit;
+    if (range(palaces[side].exit) < 84) return courtExit(side);
     const f = palaces[side].features.find((a) => range(a) < 84);
     return f && { ...f, side, kind: 'exhibit' };
   }
@@ -44,16 +48,7 @@ export function civicHere() {
   if (door) return door;
   const p = provinceAt(player.x, player.y, 60);
   if (!p) return;
-  let best,
-    d = 68;
-  for (const a of [p.service, ...p.citizens, ...p.guards]) {
-    const r = range(a);
-    if (r < d) {
-      best = a;
-      d = r;
-    }
-  }
-  return best;
+  return closer(p.guards, closer(p.citizens, range(p.service) < 68 ? p.service : undefined));
 }
 export function civicHint(o = civicHere()) {
   if (!o) return '';
@@ -144,7 +139,7 @@ export function civicInteract() {
   } else if (kind === 'exhibit') {
     gameSfx(sun ? 'courtHarp' : 'courtGlass');
     show({ ...o, title: courtName[side] }, o.text);
-  } else if (unwelcome(o) && kind !== 'inn' && o.role !== 'citizen') {
+  } else if (unwelcome(o) && kind !== 'inn') {
     toast('CLOSED TO SOLDIERS OF ' + FACTIONS[progress().war.side].name.toUpperCase());
   } else if (kind === 'palace') {
     if (!safeTravel()) toast('LOSE YOUR PURSUERS BEFORE ENTERING THE PALACE');

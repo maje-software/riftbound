@@ -26,7 +26,7 @@ const KNIGHTS = {
   light: K('#e9e2cf', '#a89b80', '#fffbe6', '#f7f0d8', '#fff3b8', 'halo', 'sword', { hollow: true }),
   saint: K('#e6efe8', '#7e9590', '#ffe9a6', '#f0e9d2', '#aafff0', 'halo', 'lance', { bone: true }),
 };
-function paintCrest(c, t) {
+function paintCrest(c) {
   if (c.crest === 'hart' || c.crest === 'hartlord') {
     for (const q of [-1, 1]) {
       ctx.save();
@@ -145,7 +145,7 @@ function paintKnight(style, t, hit, act, m = {}) {
       ctx.fillRect(2.5, -20.4, 3, 2);
     });
   }
-  paintCrest(c, t);
+  paintCrest(c);
   if (c.shield) {
     shape('#1c1422', [-22, -13], [-6, -17], [-4, 5], [-13, 15], [-22, 5]);
     shape(c.dark, [-20, -12], [-7, -15], [-6, 4], [-13, 13], [-20, 4]);
@@ -177,8 +177,6 @@ function paintKnight(style, t, hit, act, m = {}) {
 }
 
 const WRAITHS = {
-  weaver: { robe: '#385381', dark: '#141933', glow: '#93ebff', face: '#0e1538', wings: '#647ea2' },
-  reaper: { robe: '#85428e', dark: '#371a4d', glow: '#ff9ac8', face: '#f7ddeb', held: 'scythe' },
   bog: { robe: '#3a4a2c', dark: '#1c2716', glow: '#b6ff7a', face: '#7f9a5a' },
   grave: { robe: '#22383a', dark: '#101d20', glow: '#8fffe0', face: '#dcd6c0', held: 'scythe' },
   ember: { robe: '#4a1f18', dark: '#220e10', glow: '#ff8a3c', face: '#2c1512', held: 'censer' },

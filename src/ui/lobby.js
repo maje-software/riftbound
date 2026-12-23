@@ -3,7 +3,7 @@ import { readSlot } from '../save/archive.js';
 import { loadCampaign, heroLabel, titleSaves } from './campaigns.js';
 import { emblem } from './medallions.js';
 import { mastered } from '../player/abilities/hemomancer.js';
-import { recoveryTime, statTotals } from '../player/progress.js';
+import { recoveryTime } from '../player/progress.js';
 import { skillCard } from './spellbook.js';
 import { validStyle } from '../player/appearance.js';
 import { costFactor, pathTalent, spentTotal } from '../player/talents.js';
@@ -22,9 +22,8 @@ const traits = {
   hemomancer: 'Heal your party, or Rook and Linnet when solo. Link wounds and call a Blood Eclipse.',
   ranger: 'Hunt with a bow, crossbow or gun. Your wolf attacks the targets you mark.',
 };
-export function syncClassHud() {
+export function syncClassHud(haste) {
   const d = classOf();
-  const haste = 1 + statTotals().haste / 100;
   const build = [player.raceId, player.bodyId, gear.mainhand?.weapon, spentTotal(), haste, mastered()].join(':');
   const primary = player.level + ':' + (player.frenzyUntil > state.time);
   for (let i = 0; i < 5; i++) {

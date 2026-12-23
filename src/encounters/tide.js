@@ -6,7 +6,7 @@ import { chasmRoute } from '../world/chasms.js';
 import { passRoute } from '../world/scarps.js';
 import { didDeed } from '../quests/journey.js';
 import { player, slots, asPlayer, state } from '../core/state.js';
-import { nearestAlive } from '../core/party.js';
+import { forEachParticipant, nearestAlive } from '../core/party.js';
 import { pocketAt } from '../core/constants.js';
 import { emit, toast, burst, gameSfx, uiChanged } from '../core/events.js';
 import { enemies } from '../world/map.js';
@@ -27,7 +27,7 @@ import {
 import { dungeonTeleport } from './dungeon.js';
 import { encounterActive, fightBusyToast } from './rules.js';
 import { dismount } from '../player/mounts.js';
-import { gainXp, progress } from '../player/progress.js';
+import { gainXp, killXp, progress } from '../player/progress.js';
 import { addRelic, dropRelic } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
 import { shape, clearShapes } from '../combat/shapes.js';
@@ -292,7 +292,8 @@ function summon(i) {
 let populated = false;
 function update(dt) {
   if (!watch.open && slots[0]?.progress?.bosses?.includes('gateWatch')) s.unsealed = true;
-  if (!watch.open && team('').some((u) => distance(u.avatar, arch) < 1200) && !living().some((e) => zone(e) === '')) {
+  const atGate = watch.open ? Infinity : Math.min(...team('').map((u) => distance(u.avatar, arch)));
+  if (atGate < 1200 && !living().some((e) => zone(e) === '')) {
     for (const [dx, dy, r] of [
       [-130, -215, 0],
       [130, -215, 0],
@@ -313,11 +314,12 @@ function update(dt) {
     clean('tide');
     populated = false;
   }
+  // The packs of the isle and the guards of the Nightgate aim ahead too, not only the captains.
+  if (crew.length || party.length || atGate < 1500) watchPlayers(dt);
   if (!party.length) {
     if (s.mode !== 'idle') clean('rift');
     return;
   }
-  watchPlayers(dt);
   const h = rooms[s.stage];
   if (s.mode === 'approach' && party.some((a) => distance(h, a.avatar) < h.r - 106)) {
     s.mode = 'guard';
@@ -455,10 +457,13 @@ function kill(e) {
     return;
   }
   if (e.index === 1) clearGyre();
-  each(z, () => {
-    gainXp(e.index < 0 ? 3 : 28);
+  const pay = () => {
+    killXp(e, e.index < 0 ? 3 : 28);
     grantCurrency('coin', e.index < 0 ? 1 : 14);
-  });
+  };
+  // Out in the open only whoever is near took part. A raid pays everybody inside.
+  if (z === 'rift') each(z, pay);
+  else forEachParticipant(e, pay);
   if (!z) {
     if (!living().some((u) => !zone(u))) {
       s.unsealed = true;

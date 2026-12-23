@@ -89,11 +89,11 @@ export function frontAction(a) {
       break;
     }
     case 'masterwork': {
-      const pattern = patternsFor(player.classId).find((w) => w.weapon === a.id);
-      if (!pattern || ownedMasterwork(pattern) || !p.story?.done?.secondmoon || !atForge() || !pay(lensCost)) return;
-      const reward = grantPattern(pattern, 'Legendary');
+      const work = patternsFor(player.classId).find((w) => w.weapon === a.id);
+      if (!work || ownedMasterwork(work) || !p.story?.done?.secondmoon || !atForge() || !pay(lensCost)) return;
+      const reward = grantPattern(work, 'Legendary');
       reward.lore = 'A white spark from the Maw, sealed beneath Moonglass.';
-      toast('LEGENDARY · ' + pattern.name.toUpperCase());
+      toast('LEGENDARY · ' + work.name.toUpperCase());
       break;
     }
     case 'weapon': {

@@ -1,6 +1,6 @@
 // Hand-cut ironwork for Blackwake Hold. Slates, stone ribs and gilding are cached, while fire and cloth stay live.
 import { hash2 } from '../core/math.js';
-const { sin, cos, PI, abs } = Math;
+import { light } from './gradients.js';
 const sides = [-1, 1],
   night = '#090c18',
   shade = '#151629',
@@ -23,15 +23,7 @@ function thread(g, colour, l, ...p) {
   g.stroke();
 }
 export function aura(g, x, y, w, h, colour) {
-  g.save();
-  g.translate(x, y);
-  g.scale(w, h);
-  const l = g.createRadialGradient(0, 0, 0, 0, 0, 1);
-  l.addColorStop(0, colour);
-  l.addColorStop(1, colour.slice(0, 7) + '00');
-  g.fillStyle = l;
-  g.fillRect(-1, -1, 2, 2);
-  g.restore();
+  light(g, x, y, w, colour, h / w);
 }
 export function gradient(g, y, h, ...inks) {
   const l = g.createLinearGradient(0, y, 0, y + h);
@@ -160,7 +152,7 @@ export function chain(g, x, y, u, v, hang, step = 11) {
     g.translate(x + (u - x) * f, y + (v - y) * f + 4 * hang * f * (1 - f));
     g.rotate(Math.atan2(v - y + (4 - 8 * f) * hang, u - x));
     g.beginPath();
-    g.ellipse(0, 0, step * 0.68, step * (k % 2 ? 0.24 : 0.09), 0, 0, 2 * PI);
+    g.ellipse(0, 0, step * 0.68, step * (k % 2 ? 0.24 : 0.09), 0, 0, 2 * Math.PI);
     g.lineWidth = step * 0.29;
     g.strokeStyle = '#080811';
     g.stroke();
@@ -188,6 +180,7 @@ function portal(g) {
     barb(g, 65 * s, -109, -39 * s, 77, 7);
     for (let i = 0; i < 5; i++) barb(g, (19 + 12 * i) * s, -168 + 12 * i, 6 * s, 29, 6, i === 4);
   }
+  g.fillStyle = '#683523';
   for (let i = -3; i <= 3; i++) g.fillRect(i * 13 - 1.4, -97, 2.8, 94);
   thread(g, brass, 2, 0, -176, 0, -152);
   poly(g, glint, 0, -171, -5, -163, 0, -154, 5, -163);

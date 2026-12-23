@@ -7,6 +7,7 @@ import { coast } from '../world/tide.js';
 import { onIsle } from '../world/relief.js';
 import { frontSettings } from '../ui/frontierPanel.js';
 import { cam, W, H, stillCanvas } from './canvas.js';
+import { tinted } from './gradients.js';
 import { plane, stroke, spot, box, gem } from './travertine.js';
 
 const tones = [
@@ -69,13 +70,12 @@ export function oceanColour(g, x = cam.x, y = cam.y, w = W, h = H) {
     }
   g.restore();
 }
-function glow(g, x, y, r, c) {
-  const a = g.createRadialGradient(x, y, 0, x, y, r);
-  a.addColorStop(0, c + 'be');
-  a.addColorStop(0.35, c + '69');
-  a.addColorStop(1, c + '00');
-  box(g, x - r, y - r, 2 * r, 2 * r, a);
-}
+const HALO = [
+  [0, 'be'],
+  [0.35, '69'],
+  [1, '00'],
+];
+const glow = (g, x, y, r, c) => tinted(g, x, y, r, c, HALO);
 function flame(g, x, y, r, t, a, b) {
   const k = Math.cos(t * 5 + x) * r * 0.57;
   glow(g, x, y - r * 0.6, r * 2, a);
@@ -284,15 +284,20 @@ function seaLife(g, t) {
   spot(g, 1, -1, 16, 3, '#a4fff1');
   spot(g, 10, -2, 2, 2, '#172434');
 }
-function reflection(g, x, y, t, s) {
-  const d = sunlight(),
-    c = d > 0.4 ? '#ffeab296' : '#bcdeffab';
+// Seven wavelets that catch the light, added to the current path; glint() paints all of a path at once.
+function wavelets(g, x, y, t, s) {
   for (let k = 0; k < 7; k++) {
     const u = x + Math.cos(t * 1.9 + k * 8) * 12 + 5 * k,
       v = y + k * 7 + Math.sin(t * 2 + k) * 1.8;
     const w = (2 + 14 * hash2(k, s)) * Math.sin(k * 0.43 + 0.26);
-    stroke(g, 1.6, c, u - w, v, u + w, v - 1);
+    g.moveTo(u - w, v);
+    g.lineTo(u + w, v - 1);
   }
+}
+function glint(g) {
+  g.lineWidth = 1.6;
+  g.strokeStyle = sunlight() > 0.4 ? '#ffeab296' : '#bcdeffab';
+  g.stroke();
 }
 export function maritime(g, near, t) {
   const low = frontSettings.quality === 'low';
@@ -305,7 +310,11 @@ export function maritime(g, near, t) {
         b = y - Math.cos(angle) * d;
       if (!(p.open ??= shoal(u, b) <= -50 && !onIsle(u, b))) continue;
       const zone = (p.zone ??= regions[regionWeights(x, y).reduce((best, w, i, a) => (w > a[best] ? i : best), 0)].id);
-      if (!low && v > 0.81) reflection(g, u, b, t + x * 0.04, v);
+      if (!low && v > 0.81) {
+        g.beginPath();
+        wavelets(g, u, b, t + x * 0.04, v);
+        glint(g);
+      }
       if (!low && ['pale', 'shadow', 'abyss', 'march'].includes(zone) && seed > 0.54) {
         const cx = u + Math.sin(t * 0.31 + x) * 53,
           cy = b + Math.sin(t * 0.2 + y) * 12;
@@ -366,22 +375,27 @@ export function maritime(g, near, t) {
 }
 // Fixed ocean cells, outside the beaches, also give Vesperra its own night flotilla.
 export function islandWater(g, t) {
-  const night = 1 - sunlight();
+  const night = sunlight() < 0.5,
+    low = frontSettings.quality === 'low',
+    scenes = [];
+  g.beginPath();
   for (let i = (cam.x - 220) >> 7; i <= (cam.x + W + 220) >> 7; i++)
     for (let j = (cam.y - 100) >> 7; j <= (cam.y + H + 220) >> 7; j++) {
       const s = hash2(i, j),
         x = i * 128 + s * 100,
         y = j * 128 + hash2(j, i + 24) * 100;
       if (coast(x, y, -100)) continue;
-      reflection(g, x, y, t * 1.4 + s * 7, s);
-      if (s > 0.91 && !coast(x, y, -260)) {
-        g.save();
-        g.translate(x, y);
-        g.scale(0.56, 0.56);
-        if (s > 0.98) wreck(g, t, 'isle');
-        else if (night > 0.5) medusa(g, t, s);
-        else seaLife(g, t + i);
-        g.restore();
-      }
+      if (!low) wavelets(g, x, y, t * 1.4 + s * 7, s);
+      if (s > 0.91 && !coast(x, y, -260)) scenes.push([x, y, s, i]);
     }
+  glint(g);
+  for (const [x, y, s, i] of scenes) {
+    g.save();
+    g.translate(x, y);
+    g.scale(0.56, 0.56);
+    if (s > 0.98) wreck(g, t, 'isle');
+    else if (night) medusa(g, t, s);
+    else seaLife(g, t + i);
+    g.restore();
+  }
 }

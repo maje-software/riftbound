@@ -1,4 +1,5 @@
 // Personal log and map targets. Follow live enemies locally and use hunting grounds beyond replication range.
+import { safe } from './html.js';
 import { campaignHome, ferries } from '../world/homelands.js';
 import { onIsle, belfryGate, districtAt } from '../world/relief.js';
 import { bells } from '../world/coast.js';
@@ -182,7 +183,7 @@ function zone(o) {
   if (layerOf(o.y) === 'sky') return 'Skyreach';
   return (districtAt(o.x, o.y) || regionAt(o.x, o.y)).name;
 }
-export function taskBook(escape) {
+export function taskBook() {
   const list = records(true),
     done = BOOK.filter((q) => story().done[q.id]);
   const offered = BOOK.filter((q) => available(q) && !personById(q.giver)?.secret).sort(
@@ -201,10 +202,10 @@ export function taskBook(escape) {
     '"><i>' +
     mark +
     '</i><span>' +
-    escape(choice.title) +
+    safe(choice.title) +
     '<small>' +
     (choice === lead ? 'Campaign · ' : '') +
-    escape(detail) +
+    safe(detail) +
     '</small></span></button>';
   const left =
     '<div class="entries"><h4>Quest log · ' +
@@ -239,26 +240,26 @@ export function taskBook(escape) {
       : '<button data-lead="' + q.giver + '">Find giver</button>';
     sheet =
       '<div class="parchment"><span class="inkKicker">' +
-      escape(destination) +
+      safe(destination) +
       '</span><h3>' +
-      escape(q.title) +
+      safe(q.title) +
       '</h3><b>' +
-      escape(giver.name) +
+      safe(giver.name) +
       ' · Level ' +
       (q.level || 1) +
       '</b>' +
       '<p class="questStory">' +
-      escape(rec ? q.intro.at(-1) : q.intro[0]) +
+      safe(rec ? q.intro.at(-1) : q.intro[0]) +
       '</p><h5>' +
       (stage ? 'Objective ' + stage + ' of ' + q.steps.length : rec ? 'Complete' : 'New lead') +
       '</h5><p class="taskText">' +
-      escape(body) +
+      safe(body) +
       '</p>' +
       '<h5>Rewards</h5><div class="rewards">' +
       icon(14) +
       (prize ? itemArt({ equipSlot: prize[0], rarity: prize[2], name: prize[1] }) : '') +
       '<b>' +
-      escape(rewardText(q.reward)) +
+      safe(rewardText(q.reward)) +
       '</b></div><div class="questActions">' +
       actions +
       '</div></div>';
@@ -272,7 +273,7 @@ export function taskBook(escape) {
       ? '<details class="leads"><summary>Completed · ' +
         done.length +
         '</summary><p>' +
-        done.map((q) => '✓ ' + escape(q.title)).join('<br>') +
+        done.map((q) => '✓ ' + safe(q.title)).join('<br>') +
         '</p></details>'
       : '') +
     '<h3 class="logTitle">Expedition goals</h3>'

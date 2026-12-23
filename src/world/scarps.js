@@ -97,6 +97,16 @@ for (const s of scarps) {
     }
 }
 export const nearbyRims = (x, y) => grid.get(key(x, y));
+// Whether a cliff passes the test. The cells leave room for a radius of 120; a wider one asks the cells around as well.
+function someRim(x, y, r, test) {
+  if (r <= 120) return nearbyRims(x, y)?.find(test) || null;
+  for (let i = Math.floor((x - r) / 512); i <= Math.floor((x + r) / 512); i++)
+    for (let j = Math.floor((y - r) / 512); j <= Math.floor((y + r) / 512); j++) {
+      const s = grid.get(i + j * 256)?.find(test);
+      if (s) return s;
+    }
+  return null;
+}
 export function lip(s, x) {
   const u = x - s.x,
     t = s.seed;
@@ -128,13 +138,10 @@ function onFace(s, x, y, r) {
   return u >= s.pass + 43 - r && u <= s.span - 35 + r && Math.abs(y - lip(s, x)) <= 11 + r * 1.16;
 }
 export function rockFace(x, y, r = 0) {
-  const found = nearbyRims(x, y);
-  if (found) for (const s of found) if (onFace(s, x, y, r)) return s;
-  return null;
+  return someRim(x, y, r, (s) => onFace(s, x, y, r));
 }
 export function nearPath(x, y, r = 0) {
-  const found = nearbyRims(x, y);
-  return !!found && found.some((s) => Math.abs(x - s.x) < s.pass + r && Math.abs(y - lip(s, x)) < 310 + r);
+  return !!someRim(x, y, r, (s) => Math.abs(x - s.x) < s.pass + r && Math.abs(y - lip(s, x)) < 310 + r);
 }
 // Probe the curved wall itself. A line between the endpoint heights can clear
 // the opening while the actor's feet still clip its corner.

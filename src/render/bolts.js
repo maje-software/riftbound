@@ -1,5 +1,5 @@
 // How the playable classes' shots look in flight: the mage's arcane comet, the necromancer's howling soul-skull, the
-// warrior's sword wave, the shadowstalker's knives with afterimages, the ranger's arrows with wind lines, the holy star
+// warrior's sword wave, the shadowstalker's knives with afterimages, the ranger's arrows with wind lines
 // and the hemomancer's blood orb. Trails follow from the velocity and the time, so a shot needs no history. Looks only.
 import { moonKnife } from './shadowArts.js';
 import { state } from '../core/state.js';
@@ -7,6 +7,7 @@ import { shotHeight } from '../player/strike.js';
 import { CLASS_DEFS } from '../player/origins.js';
 import { project } from '../core/projection.js';
 import { ctx } from './canvas.js';
+import { linear } from './gradients.js';
 import { glow } from './landscape.js';
 
 function poly(pts, fill, stroke, width = 1) {
@@ -31,9 +32,7 @@ const dot = (x, y, r, c) => {
 // The shot is drawn pointing along +x (the canvas is turned to its heading before).
 const LOOKS = {
   bolt() {
-    const wake = ctx.createLinearGradient(-60, 0, 6, 0);
-    wake.addColorStop(0, '#42eeff00');
-    wake.addColorStop(1, '#abf7ff');
+    const wake = linear(-60, 0, 6, 0, '#42eeff00', '#abf7ff');
     poly(
       [
         [-64, -7],
@@ -83,9 +82,7 @@ const LOOKS = {
     ctx.fillRect(-24, -2, 26, 1.5);
   },
   bullet() {
-    const streak = ctx.createLinearGradient(-106, 0, 4, 0);
-    streak.addColorStop(0, '#e9492b00');
-    streak.addColorStop(1, '#ff9d26');
+    const streak = linear(-106, 0, 4, 0, '#e9492b00', '#ff9d26');
     poly(
       [
         [-106, 0],
@@ -252,9 +249,7 @@ const LOOKS = {
   // Arrow: shaft, steel head with a glint, fletching, and wind lines peeling away behind it.
   arrow(c, t, s) {
     // A compressed bow wave behind the arrowhead and feathered gradient tail.
-    const tail = ctx.createLinearGradient(-74, 0, 13, 0);
-    tail.addColorStop(0, '#b4fb9600');
-    tail.addColorStop(1, c);
+    const tail = linear(-74, 0, 13, 0, '#b4fb9600', c);
     ctx.globalAlpha = 0.74;
     poly(
       [
@@ -333,27 +328,6 @@ const LOOKS = {
       '#ffffff',
     );
   },
-  // Judgement: a spinning star of light in a halo, with rays that flicker.
-  holy(c, t) {
-    glow(0, 0, 30, '#fff1b0', 0.7);
-    ctx.save();
-    ctx.rotate(-t * 3);
-    ctx.strokeStyle = 'rgba(255,240,170,0.6)';
-    ctx.lineWidth = 1.5;
-    for (let k = 0; k < 12; k++) {
-      ctx.rotate(Math.PI / 6);
-      ctx.beginPath();
-      ctx.moveTo(15, 0);
-      ctx.lineTo(19 + 6 * Math.abs(Math.sin(t * 8 + k)), 0);
-      ctx.stroke();
-    }
-    ctx.restore();
-    ctx.rotate(t * 6);
-    const star = [];
-    for (let i = 0; i < 8; i++)
-      star.push([Math.cos((i * Math.PI) / 4) * (i % 2 ? 5 : 13), Math.sin((i * Math.PI) / 4) * (i % 2 ? 5 : 13)]);
-    poly(star, '#fffbe0', '#e0a63a', 1.4);
-  },
   // Blood orb: a dark red sphere with a bright heart, droplets circling it and a trail of drops falling away.
   hemomancer(c, t, s) {
     for (let k = 1; k <= 5; k++) {
@@ -394,7 +368,7 @@ export function drawClassShot(p, at = shotView(p)) {
   ctx.translate(at.x, at.y);
   ctx.rotate(Math.atan2(p.vy - (at.vz || 0), p.vx));
   ctx.lineJoin = 'round';
-  const look = p.knife ? 'knife' : p.arrow ? p.ammo || 'arrow' : p.holy ? 'holy' : LOOKS[id] ? id : 'warrior';
+  const look = p.knife ? 'knife' : p.arrow ? p.ammo || 'arrow' : LOOKS[id] ? id : 'warrior';
   if (p.poison) {
     ctx.strokeStyle = '#97db6788';
     ctx.lineWidth = 3;
@@ -406,10 +380,7 @@ export function drawClassShot(p, at = shotView(p)) {
   }
   // Draw the taper in projected velocity space. Stop short for slow shots.
   if (look !== 'ranger' && !p.arrow) {
-    const length = Math.min(74, 0.12 * Math.hypot(p.vx, p.vy - (at.vz || 0)));
-    const tail = ctx.createLinearGradient(-length, 0, 0, 0);
-    tail.addColorStop(0, 'transparent');
-    tail.addColorStop(1, c);
+    const length = Math.round(Math.min(74, 0.12 * Math.hypot(p.vx, p.vy - (at.vz || 0)))); // whole units: few gradients to keep
     ctx.globalAlpha = 0.67;
     ctx.beginPath();
     const wave = Math.sin(t * 18 + s) * 7;
@@ -417,7 +388,7 @@ export function drawClassShot(p, at = shotView(p)) {
     ctx.quadraticCurveTo(-length * 0.48, -wave - 4, 1, -9);
     ctx.lineTo(1, 9);
     ctx.quadraticCurveTo(-length * 0.48, -wave + 4, -length, wave);
-    ctx.fillStyle = tail;
+    ctx.fillStyle = linear(-length, 0, 0, 0, 'transparent', c);
     ctx.fill();
     ctx.globalAlpha = 1;
   }
@@ -426,58 +397,47 @@ export function drawClassShot(p, at = shotView(p)) {
 }
 
 // The solid head marks the collision centre. Dark edging keeps the shot legible
-// against both snow and fire. No shadowBlur passes in crowded bullet waves.
-export function drawHostileShot(p) {
+// against both snow and fire. No shadowBlur passes and no lists of points in crowded bullet waves. lift: how high it flies.
+const BARB = new Path2D('M.51 -.44L1.53 0L.47 .38Z'),
+  SHARD = new Path2D('M-.91 0L0 -.67L1.26 0L0 .67Z');
+export function drawHostileShot(p, lift = 0) {
   const c = p.glow || (p.arenaShot ? '#b17dff' : p.blood ? '#fc204b' : p.damage > 10 ? '#8ddfff' : '#ff657a');
   const r = p.r,
     t = state.time;
   ctx.save();
-  ctx.translate(p.x, p.y);
+  ctx.translate(p.x, p.y - lift);
   ctx.rotate(Math.atan2(p.vy - (p.vz || 0), p.vx));
   const length = Math.min(6 * r, Math.hypot(p.vx, p.vy - (p.vz || 0)) * 0.1);
   ctx.globalAlpha = 0.6;
-  poly(
-    [
-      [-length, 0],
-      [-length * 0.45, -0.37 * r],
-      [-length * 0.68, -r],
-      [0, -r * 0.72],
-      [0, r * 0.72],
-      [-length * 0.82, r],
-      [-length * 0.48, 0.28 * r],
-    ],
-    c,
-  );
+  ctx.fillStyle = c;
+  ctx.beginPath();
+  ctx.moveTo(-length, 0);
+  ctx.lineTo(-length * 0.45, -0.37 * r);
+  ctx.lineTo(-length * 0.68, -r);
+  ctx.lineTo(0, -r * 0.72);
+  ctx.lineTo(0, r * 0.72);
+  ctx.lineTo(-length * 0.82, r);
+  ctx.lineTo(-length * 0.48, 0.28 * r);
+  ctx.fill();
   ctx.globalAlpha = 1;
   dot(0, 0, r + 1.5, '#32112e');
   dot(0, 0, r, c);
   if (p.arenaShot) {
     ctx.rotate(t * 5);
+    ctx.scale(r, r);
+    ctx.fillStyle = '#f3d7ff';
     for (let i = 0; i < 4; i++) {
       ctx.rotate(Math.PI / 2);
-      poly(
-        [
-          [r * 0.51, -r * 0.44],
-          [r * 1.53, 0],
-          [r * 0.47, r * 0.38],
-        ],
-        '#f3d7ff',
-      );
+      ctx.fill(BARB);
     }
   } else if (p.blood) {
     dot(0, 1, r * 0.71, '#8b0f35');
     dot(r * 0.27, -r * 0.29, r * 0.32, '#ffe5da');
   } else {
-    poly(
-      [
-        [-r * 0.91, 0],
-        [0, -r * 0.67],
-        [r * 1.26, 0],
-        [0, r * 0.67],
-      ],
-      '#fffdf2',
-    );
-    dot(0, 0, r * 0.4, '#ffffff');
+    ctx.scale(r, r);
+    ctx.fillStyle = '#fffdf2';
+    ctx.fill(SHARD);
+    dot(0, 0, 0.4, '#ffffff');
   }
   ctx.restore();
 }

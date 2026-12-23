@@ -308,6 +308,8 @@ export function clipOcean(g) {
   prepare();
   g.clip(water, 'evenodd');
 }
+let nearby = [],
+  rim; // the pieces of coast drawn last, as one path
 export function drawShore(g) {
   if (!coastline.length) return;
   const t = state.time;
@@ -318,12 +320,12 @@ export function drawShore(g) {
   outsideClaw(g, true);
   g.lineCap = g.lineJoin = 'round';
   g.fillStyle = '#112e48';
-  const rim = new Path2D();
+  if (!rim || near.length !== nearby.length || near.some((q, i) => q !== nearby[i])) {
+    nearby = near;
+    rim = new Path2D();
+    for (const { pts } of near) for (const [i, [x, y]] of pts.entries()) i ? rim.lineTo(x, y) : rim.moveTo(x, y);
+  }
   if (near.length) {
-    for (const { pts } of near) {
-      rim.moveTo(...pts[0]);
-      for (const p of pts) rim.lineTo(...p);
-    }
     shoreBase(g);
     g.clip(water, 'evenodd');
   } else {
@@ -408,19 +410,34 @@ function palm(g, x, y, s) {
   }
   g.restore();
 }
+// The outline of each skerry, and the two colours of flecks on it.
+const outcrops = new WeakMap();
+function outcrop(o) {
+  let rock = outcrops.get(o);
+  if (rock) return rock;
+  rock = { land: new Path2D(), ring: [...o.pts, o.pts[0]], flecks: [new Path2D(), new Path2D()] };
+  for (const [x, y] of o.pts) rock.land.lineTo(x, y);
+  rock.land.closePath();
+  for (let k = 0; k < o.r * 0.47; k++) {
+    const x = o.x + o.r * (hash2(o.x, k) * 2 - 1),
+      y = o.y + o.r * (hash2(k, o.x) * 2 - 1),
+      rx = 7 + hash2(o.y, k) * 25;
+    rock.flecks[k % 2].moveTo(x + rx, y);
+    rock.flecks[k % 2].ellipse(x, y, rx, 4, 0, 0, tau);
+  }
+  outcrops.set(o, rock);
+  return rock;
+}
 export function drawSkerry(g, o, map) {
   const [shadow, base, top, lite] = stacks[o.ground],
-    land = new Path2D();
-  land.moveTo(...o.pts[0]);
-  for (const v of o.pts) land.lineTo(...v);
-  land.closePath();
+    { land, ring, flecks } = outcrop(o);
   bands(g, land, [
     [310, '#205b6d'],
     [207, '#328791'],
     [122, '#94d6bd'],
   ]);
   if (!map)
-    bands(g, dashes([...o.pts, o.pts[0]], [14, 8, 4, 12], -state.time * 11), [
+    bands(g, dashes(ring, [14, 8, 4, 12], -state.time * 11), [
       [129 + 13 * Math.sin(state.time * 1.3 + o.y), '#dcfff796'],
     ]);
   g.translate(0, 26);
@@ -437,14 +454,10 @@ export function drawSkerry(g, o, map) {
   if (map) return;
   g.save();
   g.clip(land);
-  for (let k = 0; k < o.r * 0.47; k++) {
-    const x = o.x + o.r * (hash2(o.x, k) * 2 - 1),
-      y = o.y + o.r * (hash2(k, o.x) * 2 - 1);
-    g.fillStyle = k % 2 ? lite + '60' : base + '84';
-    g.beginPath();
-    g.ellipse(x, y, 7 + hash2(o.y, k) * 25, 4, 0, 0, tau);
-    g.fill();
-  }
+  g.fillStyle = base + '84';
+  g.fill(flecks[0]);
+  g.fillStyle = lite + '60';
+  g.fill(flecks[1]);
   g.restore();
   for (let i = 0; i < 6; i++) {
     const a = i * 2.4 + o.r,

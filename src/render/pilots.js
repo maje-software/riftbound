@@ -5,7 +5,8 @@ import { progress } from '../player/progress.js';
 import { terrainZ } from '../world/elevation.js';
 import { actions, lineHouse, lifts, outposts, patrols } from '../world/pilots.js';
 import { hash2 as rand } from '../core/math.js';
-import { piece as piece, ink, ivory, gold } from './foeRig.js';
+import { still } from './battlePaint.js';
+import { piece, ink, ivory, gold } from './foeRig.js';
 import { oval as o, shape as p, line as l } from './horses.js';
 import { glow, plaque } from './landscape.js';
 const wood = '#894432',
@@ -82,7 +83,13 @@ export function drawLineHouse() {
     3,
   );
 }
+// The trodden ground under a work, painted once for each (j).
 function mat(x, y, w, h, c, j) {
+  const rx = w * 1.36 + 4,
+    ry = h * 1.36 + 4;
+  still('ground of the works ' + j, rx * 2, ry * 2, ry - y, () => ground(x, y, w, h, c, j));
+}
+function ground(x, y, w, h, c, j) {
   const angles = Array.from({ length: 42 }, (_, i) => (i * 6.283) / 42);
   const contour = (r) =>
     angles.map((a, i) => {
@@ -337,9 +344,9 @@ export function drawPilots() {
     g.save();
     g.lineJoin = g.lineCap = 'round';
     const s = actions[i],
-      p = progress(),
-      done = p.bosses.includes(s.id);
-    const job = p.story?.on?.[s.quest],
+      hero = progress(),
+      done = hero.bosses.includes(s.id);
+    const job = hero.story?.on?.[s.quest],
       a = job?.pulled || 0;
     const y = h.y - terrainZ(h.x, h.y);
     at(h.x, y, 0, () => places[i](t, done, a));

@@ -54,7 +54,7 @@ export function bowFrame(age) {
     burst: fired ? clamp(1 - elapsed / 0.13) : 0,
   };
 }
-export function bowString(g, b, c) {
+function bowString(g, b, c) {
   if (!b.burst) return;
   g.save();
   g.globalAlpha *= b.burst;

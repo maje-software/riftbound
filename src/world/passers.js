@@ -35,7 +35,10 @@ const TRADE = [
   [9, 0.12],
 ];
 
-export function* passers(t) {
+const NAMES = { mule: 'Pack merchant', messenger: 'Royal messenger', pilgrim: 'Pilgrim' };
+
+// Everybody on the roads at a time. wanted(x, y): those whom the caller has no use for are left out before the slow questions.
+export function* passers(t, wanted = () => true) {
   for (const [i, [r, start, speed, kind]] of TRAVELLERS.entries()) {
     const line = roads[r].points,
       n = line.length - 1,
@@ -47,13 +50,11 @@ export function* passers(t) {
       k = at % 1,
       x = p.x + (q.x - p.x) * k - p.dy * 16,
       y = p.y + (q.y - p.y) * k + p.dx * 16;
-    if (atSea(x, y, 4) || inChasm(x, y, 4)) continue;
+    if (!wanted(x, y) || atSea(x, y, 4) || inChasm(x, y, 4)) continue;
     const dir = (back ? -p.dx : p.dx) < 0 ? -1 : 1;
-
-    const name = { mule: 'Pack merchant', messenger: 'Royal messenger', pilgrim: 'Pilgrim' }[kind];
     yield {
       id: 'passer-' + i,
-      name,
+      name: NAMES[kind],
       kind,
       x,
       y,

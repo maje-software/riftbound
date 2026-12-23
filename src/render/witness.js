@@ -3,7 +3,7 @@ import { ctx as g } from './canvas.js';
 import { state } from '../core/state.js';
 import { at, art, line, circle, shine, fade, tau, sat, pearl } from './battlePaint.js';
 
-const { sin, cos, PI, max } = Math;
+const { sin, cos, PI } = Math;
 const night = '#090d21',
   bronze = '#9e5e31',
   light = '#fff0b2',

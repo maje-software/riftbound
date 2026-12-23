@@ -1,4 +1,4 @@
-// The conversation window: a portrait that talks, the text as it is spoken, SPACE for the next part, answers at the end.
+// The conversation window: a portrait that talks, the whole text at once with the voice walking through it, and the answers.
 import { seal } from '../render/heraldry.js';
 import { greet, hush, murmur, talkingMouth } from '../audio/voices.js';
 import { actionKey } from './bindings.js';
@@ -8,18 +8,19 @@ import { clearInput, queueAction } from '../core/actions.js';
 import { state } from '../core/state.js';
 import { paintPortrait } from '../render/people.js';
 
-const LETTERS = 46, // per second: the pace of the voice
-  FADE = 0.26;
-let talk = null, // { who, pages, options, page, shown, left (fading out), at }
+const LETTERS = 46; // per second: the pace of the voice
+let talk = null, // { who, options, full, said (how far the voice is), syllable (until the next blip), silent }
   waiting = 0, // an answer was sent: the window stays a moment for the reply
   last = 0;
 const box = document.createElement('div'),
   line = document.createElement('div');
-let face, text, name, title, more, choices;
+let face, text, name, title, choices;
 export const talking = () => !!talk || waiting > 0;
 
 export function openDialogue(e) {
-  talk = { who: e.who, pages: e.pages.flat(), options: e.options || [], page: 0 };
+  const full = e.pages.flat().join('\n\n') || '…',
+    note = full.startsWith('('); // notes in brackets and inscriptions are read in silence
+  talk = { who: e.who, options: e.options || [], full, said: 0, syllable: 0.25, silent: note || !!e.who.inscription };
   waiting = 0;
   box.style.display = 'flex';
   box.classList.remove('leaving');
@@ -55,30 +56,13 @@ export function openDialogue(e) {
     offer.label = 'Accept quest';
     talk.options.at(-1).label = 'Decline';
   }
-  talk.pages = [talk.pages.join('\n\n')];
   box.scrollTop = 0;
-  if (!e.who.inscription && !talk.pages[0].startsWith('(')) greet(e.who.voice);
-  startPage();
-}
-function startPage() {
-  const page = talk.pages[talk.page] || '…';
-  Object.assign(talk, { full: page, shown: 0, left: 0, said: 0, syllable: 0.25 });
-  text.textContent = '';
-  text.classList.remove('gone');
-  // The full quest is readable at once; the voice walks through it at its own pace (voiceOn).
-  // Notes in brackets and inscriptions are read in silence.
-  const note = page.startsWith('(');
+  text.textContent = full;
   text.classList.toggle('note', note);
-  talk.silent = note || !!talk.who.inscription;
   if (talk.silent) hush();
-  choices.innerHTML = '';
-  more.textContent = '';
-  talk.shown = page.length;
-  text.textContent = page;
+  else greet(e.who.voice);
   showChoices();
 }
-const finished = () => talk.shown >= talk.full.length;
-const isLast = () => talk.page >= talk.pages.length - 1;
 // After a comma or a full stop the speaker takes a breath.
 const breath = (ch) => (/[,;:—–]/.test(ch) ? 0.16 : /[.!?…\n]/.test(ch) ? 0.3 : 0);
 // One blip per syllable, following the text: a pause at commas and full stops, the pitch falls at a sentence's end
@@ -96,23 +80,12 @@ function voiceOn(dt) {
   talk.syllable = 0.1 + Math.random() * 0.04;
   murmur(talk.who.voice, { fall: end >= 0 && end < 10 ? 1 - end / 10 : 0, ask, stress: /[A-Z]/.test(talk.full[n]) });
 }
-// SPACE: first shows the whole text, then goes on.
+// SPACE or a click answers when there is only one thing to say.
 function next() {
-  if (!talk || talk.left > 0) return;
-  if (!finished()) {
-    talk.shown = talk.full.length;
-    return;
-  }
-  if (isLast()) {
-    if (talk.options.length === 1) choose(0);
-    return;
-  }
-
-  talk.left = FADE;
-  text.classList.add('gone');
+  if (talk?.options.length === 1) choose(0);
 }
 function showChoices() {
-  if (choices.childElementCount) return;
+  choices.innerHTML = '';
   talk.options.forEach((o, i) => {
     const b = document.createElement('button');
     b.className = 'answer ' + (o.tone || '');
@@ -188,15 +161,7 @@ export function dialogueFrame(now) {
   if (waiting > 0 && (waiting -= dt) <= 0 && !talk) box.style.display = 'none';
   if (!talk) return;
   if (state.dead || state.shopOpen) return closeDialogue();
-  if (talk.left > 0) {
-    if ((talk.left -= dt) <= 0) {
-      talk.page++;
-      startPage();
-    }
-  } else {
-    showChoices();
-    voiceOn(dt);
-  }
+  voiceOn(dt);
   const t = now / 1000,
     mouth = talkingMouth(),
     g = face.getContext('2d');
@@ -209,10 +174,9 @@ export function dialogueFrame(now) {
 export function setupDialogue() {
   box.id = 'dialogue';
   box.innerHTML =
-    '<canvas width="260" height="300"></canvas><div class="words"><header><b></b><small></small></header><p></p><section class="parchment"></section><div class="more"></div><div class="answers"></div></div>';
+    '<canvas width="260" height="300"></canvas><div class="words"><header><b></b><small></small></header><p></p><section class="parchment"></section><div class="answers"></div></div>';
   face = box.querySelector('canvas');
   [name, title, text] = ['b', 'small', 'p'].map((q) => box.querySelector(q));
-  more = box.querySelector('.more');
   choices = box.querySelector('.answers');
   line.id = 'speechLine';
   document.body.append(box, line);
@@ -227,7 +191,7 @@ export function setupDialogue() {
       e.stopImmediatePropagation();
       if (e.repeat || !talk) return;
       if (k === 'escape') closeDialogue();
-      else if (k >= '1' && k <= '9' && finished() && isLast()) choose(Number(k) - 1);
+      else if (k >= '1' && k <= '9') choose(Number(k) - 1);
       else if ([' ', 'e', 'enter'].includes(k)) next();
     },
     true,

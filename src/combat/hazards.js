@@ -85,7 +85,19 @@ function contact(p, ox, oy, oz) {
   const t = clamp(((player.x - ox) * dx + (player.y - oy) * dy) / (dx * dx + dy * dy || 1), 0, 1);
   return Math.abs(oz + (p.z - oz) * t - heightOf(player)) <= 26 + p.r;
 }
+// The shot being tried against each player in turn, and where it was at the start of the tick.
+let shot = null,
+  fromX = 0,
+  fromY = 0,
+  fromZ = 0;
+function strike() {
+  if (player.inv > 0 || !contact(shot, fromX, fromY, fromZ)) return;
+  shot.life = 0;
+  hurtPlayer((shot.damage || 14) + (shot.share || 0) * player.max, 0.6, 7, shot.label || (shot.blood ? 'Crimson bolt' : shot.horror ? 'Horror' : 'Hostile bolt'), false);
+}
 export function tickEnemyShots(dt) {
+  if (!enemyShots.length) return;
+  const targets = hittablePlayers();
   for (const p of enemyShots) {
     const ox = p.x,
       oy = p.y,
@@ -106,14 +118,13 @@ export function tickEnemyShots(dt) {
       if (broke) burst(ox, oy - 22, '#dfe7f3', 6);
       continue;
     }
-    for (const s of hittablePlayers()) {
+    shot = p;
+    fromX = ox;
+    fromY = oy;
+    fromZ = oz;
+    for (const s of targets) {
       if (p.life <= 0) break;
-      asPlayer(s, () => {
-        if (player.inv <= 0 && contact(p, ox, oy, oz)) {
-          p.life = 0;
-          hurtPlayer((p.damage || 14) + (p.share || 0) * player.max, 0.6, 7, p.label || (p.blood ? 'Crimson bolt' : p.horror ? 'Horror' : 'Hostile bolt'), false);
-        }
-      });
+      if (!s.sim.dead) asPlayer(s, strike); // an earlier shot of this tick may have killed them
     }
   }
   for (let i = enemyShots.length - 1; i >= 0; i--) if (enemyShots[i].life <= 0) enemyShots.splice(i, 1);

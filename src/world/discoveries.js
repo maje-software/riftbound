@@ -29,7 +29,7 @@ import { nearChasm } from './chasms.js';
 import { chests, rollRarity } from './chests.js';
 import { landClear } from './city.js';
 import { collides } from './collision.js';
-import { arena, enemies, mountain, respawnPoint, startingBloodAltar } from './map.js';
+import { arena, enemies, mobAt, mountain, respawnPoint, startingBloodAltar } from './map.js';
 import { NORTHERN, regionAt, regionWeights, regions } from './regions.js';
 import { waypoints } from './waypoints.js';
 
@@ -276,34 +276,15 @@ export function setupDiscoveries() {
           ranged = kind.toLowerCase().includes('archer'),
           hp = [46, 62, 90, 120, 155][r] + (i % 4) * 8,
           rare = kind.startsWith('rare');
-        enemies.push({
-          kind,
-          x,
-          y,
-          homeX: x,
-          homeY: y,
-          hp,
-          max: hp,
+        const extra = {
           r: rare ? 21 : 17,
           speed: [76, 70, 83, 92, 94][r],
-          hit: 0,
-          slow: 0,
           range: ranged ? 300 : undefined,
           shotCd: 1.6,
           rare,
-          respawn: 0,
           respawnDelay: rare ? 45 : 22,
-          homePatrolIndex: 0,
-          ai: {
-            state: 'idle',
-            returnX: null,
-            returnY: null,
-            aggroRadius: 340,
-            leashDistance: 570,
-            combatSpeed: 1.2,
-            returnSpeed: 1.55,
-          },
-        });
+        };
+        enemies.push(mobAt(kind, x, y, hp, extra, { leashDistance: 570 }));
         break;
       }
     }

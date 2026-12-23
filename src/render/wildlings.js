@@ -194,7 +194,7 @@ export function drawWildling(e) {
     const text = creatureName(e);
     ctx.lineWidth = 3.3;
     ctx.strokeStyle = ink;
-    ctx.fillStyle = e.rare ? '#ffdf83' : '#fff0d6';
+    ctx.fillStyle = '#ffdf83';
     ctx.strokeText(text, e.x, y - 6);
     ctx.fillText(text, e.x, y - 6);
     ctx.restore();

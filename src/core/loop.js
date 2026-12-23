@@ -147,7 +147,8 @@ export function drawInterpolated(alpha) {
 // the world for everyone (host) or stop your character (guest). A worker timer (not paused) keeps the
 // simulation and network running while hidden; it skips drawing.
 let lastRafAt = 0,
-  frames = 0;
+  frames = 0,
+  overlay = null; // the title and death screens: nothing is drawn behind them
 export function loop(ts, background = false) {
   if (manualMode) {
     if (!background) requestAnimationFrame(loop);
@@ -203,7 +204,7 @@ function frame(ts, background) {
   // Behind the atlas the world is hardly visible: drawing it rarely keeps the map smooth.
   if (
     !debugOn.noworld &&
-    document.getElementById('overlay').style.display === 'none' &&
+    overlay.style.display === 'none' &&
     (frontTab !== 'map' || frames++ % 10 === 0)
   )
     drawInterpolated(tickAcc / TICK);
@@ -265,6 +266,7 @@ function frame(ts, background) {
 
 // Runs once at startup, called by main.js.
 export function setupLoop() {
+  overlay = document.getElementById('overlay');
   updateSkillHud();
   setFpsExtra(() => ({
     quality: renderQuality,

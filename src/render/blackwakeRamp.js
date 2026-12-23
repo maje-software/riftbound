@@ -10,7 +10,8 @@ const night = '#080a16',
   steel = '#818aa0',
   sides = [-1, 1];
 const { head, foot, apron, pylons } = ramp;
-const yAt = (y) => y + terrainZ(citadel.x, citadel.y) - terrainZ(citadel.x, citadel.y + y);
+let gate; // the height there, asked when first drawn: the land is made after this file is read
+const yAt = (y) => y + (gate ??= terrainZ(citadel.x, citadel.y)) - terrainZ(citadel.x, citadel.y + y);
 function line(g, colour, width, ...points) {
   g.strokeStyle = colour;
   g.lineWidth = width;
@@ -263,7 +264,7 @@ function pylon(g, i) {
   g.restore();
 }
 
-let masonry;
+let masonry, feet, middle; // the picture, and the heights of the pylons and of the sigil on it
 const size = 1000,
   scale = 1.5;
 function bake() {
@@ -288,16 +289,17 @@ function bake() {
 
 export function drawRoyalRamp(lights, t, fire) {
   masonry ??= bake();
+  feet ??= pylons.map(yAt);
+  middle ??= yAt(444);
   ctx.drawImage(masonry, -size / 2, 0, size, size);
-  const mid = yAt(444);
-  aura(ctx, 0, mid, 58, 69, '#fd251f45');
-  aura(ctx, 0, mid - 2, 22, 36, '#ff793986');
+  aura(ctx, 0, middle, 58, 69, '#fd251f45');
+  aura(ctx, 0, middle - 2, 22, 36, '#ff793986');
   for (const s of sides) {
     for (let i = 0; i < pylons.length; i++) {
       const y = pylons[i],
         x = s * (rampWidth(y) + 34),
         r = 0.85 + i * 0.095;
-      fire(x, yAt(y) - 101 * r, 44 * r, '#ff501f', t + i + s);
+      fire(x, feet[i] - 101 * r, 44 * r, '#ff501f', t + i + s);
       lights.push([citadel.x + x, citadel.y + y - 78, 376]);
     }
     for (let j = 0; j < 16; j++) {

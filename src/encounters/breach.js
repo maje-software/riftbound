@@ -63,7 +63,7 @@ let nextCast = 0,
 const here = (r) => alivePlayers().filter((s) => onFront(s.avatar) && distance(s.avatar, b) < r);
 const clear = (x, y, r) => x > r && x < OVERWORLD_WIDTH - r && y > r && y < world.h - r && !collides(x, y, r) && !nearChasm(x, y, r);
 
-// Sample the three paths, not just the endpoints. Each rift spirit must have a clear run to its seal.
+// A tree in front would hide this spot.
 function occluded(x, y) {
   let covered = false;
   around(x, y, 174, (o) => {
@@ -101,6 +101,7 @@ function findSite(origin, type) {
         const n = setSupport({ x: x + dx, y: y + dy, r: 52, sealed: false, charge: type === 'rift' ? 1 : 0 });
         if (n.surfaceId || !clear(n.x, n.y, 47) || occluded(n.x, n.y) || refugeAt(n.x, n.y, 77) || !canReach(center, n, 'area'))
           break;
+        // Sample the three paths, not just the endpoints. Each rift spirit must have a clear run to its seal.
         let step = 1;
         while (step < 6 && clear(x + (dx * step) / 6, y + (dy * step) / 6, 25)) step++;
         if (step < 6) break;

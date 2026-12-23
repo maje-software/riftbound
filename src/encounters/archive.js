@@ -1,8 +1,8 @@
 // Orryx, the last witness. The host writes each chapter. Each peer reads its own feet against the same score.
-import { player, slots, asPlayer, state, curSlot } from '../core/state.js';
+import { player, slots, asPlayer } from '../core/state.js';
 import { forEachHittable } from '../core/party.js';
 import { bossSay, gameSfx, burst, shakeAtLeast, toast, uiChanged } from '../core/events.js';
-import { advanceMark, spawnHazard } from '../combat/hazards.js';
+import { advanceMark, alreadyHit, hitOnce, spawnHazard } from '../combat/hazards.js';
 import { enemies } from '../world/map.js';
 import {
   archive as a,
@@ -49,7 +49,7 @@ const initial = () => ({
 Object.assign(a, initial());
 export { a as archive };
 const title = 'Orryx, the Last Witness';
-export const titleParts = ['', 'The Scribe', 'The Many-Eyed', 'The Last Second'];
+const titleParts = ['', 'The Scribe', 'The Many-Eyed', 'The Last Second'];
 const altar = archivePoint(0, 20);
 const down = archivePoint(0, 1450);
 const stage = () => a.mode === 'fight' || a.mode === 'turn';
@@ -182,7 +182,6 @@ function kill(e) {
   a.marks.length = 0;
   a.deathX = e.x;
   a.deathY = e.y;
-  a.collapse = state.time;
   a.mode = a.phase < 3 ? 'turn' : 'fall';
   a.clock = a.phase < 3 ? 1.35 : 3.2;
   a.text = a.phase < 3 ? 'The page turns · Find a pillar' : 'The final name is restored';
@@ -307,12 +306,12 @@ function hazards(step, guest = false) {
       if (['eye', 'impact', 'erase'].includes(h.type)) shakeAtLeast(7);
     }
     forEachHittable(() => {
-      if (!inArchive(player) || h['struck' + curSlot.id]) return;
+      if (!inArchive(player) || alreadyHit(h)) return;
       const judgement = ['eye', 'ward', 'erase'].includes(h.type);
       // A successful cover check is final, even while the flare fades out.
-      if (judgement) h['struck' + curSlot.id] = true;
+      if (judgement) hitOnce(h);
       if (!strikes(h, player, t) || (!judgement && player.inv > 0)) return;
-      h['struck' + curSlot.id] = true;
+      hitOnce(h);
       hurtPlayer(Math.ceil((player.max * h.damage) / 100), 0.43, 5, labels[h.type]);
     });
   }

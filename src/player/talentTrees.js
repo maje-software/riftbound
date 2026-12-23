@@ -1,9 +1,13 @@
 // The talent trees: three specs per class, seven tiers each (a tier opens after 5 points in that tree), one point per level.
 // A talent's `gives` (per rank) is read by player/talents.js:
 //   stats: crit, haste, defense (points) · percentages: hp (max health), dmg (all damage), critDmg (crit multiplier),
-//   heal (healing you get), healOthers (your healing of allies), leech (damage dealt that heals you), taken (less damage taken), lowTaken (less, below 35 %
+//   heal (healing you do and get), leech (damage dealt that heals you), taken (less damage taken), lowTaken (less, below 35 %
 //   health), move (walking speed), regen (Ember), stunned (more damage to stunned or slowed foes), bleed (crits leave a
 //   bleed of that share over 4 s), poison (poison damage), minion (minion damage), cdAll / costAll (all abilities)
+//   only the hemomancer (player/abilities/hemomancer.js): orb, stream (healing of these), orbDmg (Orb strikes), memory
+//   (regeneration of Remembrance, in tenths of a percent), affinity (Blood Energy earned) · shell, shellTime, overflow (size and
+//   seconds of shields, excess healing that becomes one) · capacity, reach (Reservoir) · link, linkTime (share and seconds of a
+//   Bond) · sworn, swornDmg (companions; in a party: shields and Orb damage)
 //   ability i: cd<i> / cost<i> (% shorter / cheaper), tal: [i, slot] (one rank of that ability's upgrade, see
 //   player/abilities/*), path: [i, 1 | 2] (one of the ability's two final branches: player/armory.js extraCast; an ability
 //   takes only one of them).

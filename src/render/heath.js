@@ -38,7 +38,7 @@ function crown(b, x, y, k, f, r, flowers = false) {
   });
 }
 function oak(b, f, v, r) {
-  const { g, p, l, dot, at } = b;
+  const { g, p, l, dot } = b;
   const winter = f === leaves[3],
     apple = f === leaves[0] && v % 2;
   p(
@@ -77,7 +77,7 @@ function oak(b, f, v, r) {
   }
 }
 function thorn(b, r, v) {
-  const { at, g, p, l, dot, halo } = b;
+  const { g, p, l, dot, halo } = b;
   const f = leaves[2];
   p(
     'M-44 0L-16 -19L-3 -56L-20 -75L-11 -101L-23 -143L0 -110L0 -84L18 -66L8 -33L14 -24L10 -16L43 1L10 -6L-4 -2L-3 -17L-25 1Z',

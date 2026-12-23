@@ -130,6 +130,9 @@ export const runAlong = (h, t) => ({
   x: h.x + Math.cos(h.angle) * Math.min(h.len, t * PHANTOM.speed),
   y: h.y + Math.sin(h.angle) * Math.min(h.len, t * PHANTOM.speed),
 });
+const SOUNDS = { rime: 'frost', shard: 'iceSpike', freeze: 'deepFreeze', phantom: 'dash', chain: 'chain', howl: 'spiritRoar' };
+// How long each lasts after it strikes; a phantom runs its own length.
+const LASTS = { rime: 4.5, shard: 2.4, freeze: 1.1, howl: 0.5, chain: CHAIN.lasts + 0.6 };
 export function tickAncientHazards(dt) {
   const list = ancient.hazards;
   for (let i = list.length - 1; i >= 0; i--) {
@@ -139,16 +142,10 @@ export function tickAncientHazards(dt) {
     const t = h.age - h.wait;
     if (t < 0) continue;
     if (waiting) {
-      gameSfx(
-        { rime: 'frost', shard: 'iceSpike', freeze: 'deepFreeze', phantom: 'dash', chain: 'chain', howl: 'spiritRoar' }[h.kind],
-      );
+      gameSfx(SOUNDS[h.kind]);
       if (h.kind === 'freeze' || h.kind === 'howl') shakeAtLeast(16);
     }
-    let over =
-      t >
-      { rime: 4.5, shard: 2.4, freeze: 1.1, phantom: (h.len || 0) / PHANTOM.speed + 0.35, howl: 0.5, chain: CHAIN.lasts + 0.6 }[
-        h.kind
-      ];
+    let over = t > (h.kind === 'phantom' ? (h.len || 0) / PHANTOM.speed + 0.35 : LASTS[h.kind]);
     if (h.kind === 'chain') over ||= tickChain(h, t, waiting);
     else
       forEachHittable(() => {
@@ -436,7 +433,7 @@ function across(x, y, angle) {
     half = Math.sqrt(Math.max(0, den.r * den.r - aside * aside));
   return { x: x + dx * (along - half), y: y + dy * (along - half), angle, len: half * 2 };
 }
-export function fromPath(p, o) {
+function fromPath(p, o) {
   const dx = Math.cos(p.angle),
     dy = Math.sin(p.angle),
     t = Math.max(0, Math.min(p.len, (o.x - p.x) * dx + (o.y - p.y) * dy));

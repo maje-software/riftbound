@@ -2,10 +2,20 @@
 import { shape, clearShapes } from '../combat/shapes.js';
 import { canReach, spaceDistance } from '../combat/altitude.js';
 import { burst, gameSfx, shakeAtLeast } from '../core/events.js';
-import { player } from '../core/state.js';
+import { player, state } from '../core/state.js';
 import { arena, enemies } from '../world/map.js';
 import { ahead } from './predict.js';
 
+// Whoever fights in the ring. The list of enemies is long, so it is searched once per tick.
+let ring = [],
+  lookedAt = -1;
+export function fighters() {
+  if (lookedAt !== state.time) {
+    ring = enemies.filter((e) => e.arenaMob);
+    lookedAt = state.time;
+  }
+  return ring;
+}
 export const KNIGHT = 5;
 export const arenaTypes = [
   { kind: 'Marrow Jackal', color: '#85ffbf', hp: 50, speed: 165, r: 17, dmg: 12, reach: 180, cool: 1.36 },
@@ -237,8 +247,8 @@ export function updateArenaMob(e, dt) {
     y += Math.sin(angle) * stride;
   }
   // Keep the silhouettes and their telegraphs separated without forcing actors outside the ring.
-  for (const o of enemies) {
-    if (o === e || !o.arenaMob || o.hp <= 0) continue;
+  for (const o of fighters()) {
+    if (o === e || o.hp <= 0) continue;
     const dx = e.x - o.x,
       dy = e.y - o.y,
       dd = Math.hypot(dx, dy),

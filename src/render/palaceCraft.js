@@ -1,4 +1,6 @@
 // Small drawing vocabulary for the two royal residences, including their inlaid arms.
+import { light as halo, linear } from './gradients.js';
+
 const palettes = {
   sun: {
     sun: true,
@@ -53,16 +55,19 @@ const curves = new Map();
 export const brass = (side) => palettes[side];
 export const sides = [-1, 1];
 export const tau = Math.PI * 2;
+// The brushes of one canvas. Asking again for the same canvas gives the same set.
+const sets = new WeakMap();
 export function craft(g) {
+  let set = sets.get(g);
+  if (!set) sets.set(g, (set = brushes(g)));
+  return set;
+}
+function brushes(g) {
   const rect = (c, x, y, w, h) => {
     g.fillStyle = c;
     g.fillRect(x, y, w, h);
   };
-  const shade = (x, y, dx, dy, ...colors) => {
-    const f = g.createLinearGradient(x, y, x + dx, y + dy);
-    colors.forEach((c, i) => f.addColorStop(i / (colors.length - 1), c));
-    return f;
-  };
+  const shade = (x, y, dx, dy, ...colors) => linear(x, y, x + dx, y + dy, ...colors);
   const bar = (x, y, w, h, ...colors) => rect(shade(x, y, w, 0, ...colors), x, y, w, h);
   const band = (x, y, w, h, ...colors) => rect(shade(x, y, 0, h, ...colors), x, y, w, h);
   const finish = (c, e, t) => {
@@ -123,16 +128,7 @@ export function craft(g) {
     g.closePath();
     finish(c, e, t);
   };
-  const light = (x, y, r, c, scale = 1) => {
-    g.save();
-    g.translate(x, y);
-    g.scale(1, scale);
-    const f = g.createRadialGradient(0, 0, 0, 0, 0, r);
-    f.addColorStop(0, c);
-    f.addColorStop(1, c.slice(0, 7) + '00');
-    rect(f, -r, -r, r * 2, r * 2);
-    g.restore();
-  };
+  const light = (x, y, r, c, scale = 1) => halo(g, x, y, r, c, scale);
   const ring = (r, n, paint, turn = 0) => {
     g.save();
     g.rotate(turn);

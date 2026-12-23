@@ -18,7 +18,18 @@ import { CITY, landClear, roads } from './city.js';
 import { strongholds } from './strongholds.js';
 import { BANNERS, HOLD_R } from './front.js';
 import { bridges } from './rivers.js';
-import { arena, respawnPoint, cows, traders, npcs, enemies, trees, startingBloodAltar, sealSite, mountainSolids } from './map.js';
+import {
+  arena,
+  respawnPoint,
+  cows,
+  traders,
+  npcs,
+  enemies,
+  fellTrees,
+  startingBloodAltar,
+  sealSite,
+  mountainSolids,
+} from './map.js';
 import { atSea, buildRelief, belfryGate, districts, onPeak, planFaces } from './relief.js';
 import { warrenGate } from './warren.js';
 import { enableBorders } from './regions.js';
@@ -38,14 +49,11 @@ function ashore(o, r) {
 // No tree may stand on a gate or hide it behind its crown: a tree is drawn up to 335 × its scale above its foot and about
 // 150 × its scale to each side; the gate's picture and the place where one presses E are kept free.
 function clearTreesOver(g, halfW = 150, above = 140, below = 90) {
-  const gone = new Set();
-  for (let i = trees.length - 1; i >= 0; i--) {
-    const t = trees[i],
-      s = t.scale ?? 0.6 + t.r / 38;
-    const overlaps = Math.abs(t.x - g.x) < halfW + 150 * s && t.y - 335 * s < g.y + below && t.y + 20 > g.y - above;
-    if (overlaps) gone.add(trees.splice(i, 1)[0]);
-  }
-  forgetTrees(gone);
+  const overlaps = (t) => {
+    const s = t.scale ?? 0.6 + t.r / 38;
+    return Math.abs(t.x - g.x) < halfW + 150 * s && t.y - 335 * s < g.y + below && t.y + 20 > g.y - above;
+  };
+  forgetTrees(fellTrees(overlaps));
 }
 export function setupPasses() {
   // The fixed pier must meet the ship on both sides of the crossing.
@@ -103,10 +111,7 @@ export function setupPasses() {
   enableBorders();
   planFaces(addWall);
   // The mountains came last: no tree may grow out of one (only its trunk was solid, so they were placed on the slopes).
-  const onSlope = new Set();
-  for (let i = trees.length - 1; i >= 0; i--)
-    if (onPeak(trees[i].x, trees[i].y, 12) || onSpine(trees[i].x, trees[i].y, 50)) onSlope.add(trees.splice(i, 1)[0]);
-  forgetTrees(onSlope);
+  forgetTrees(fellTrees((t) => onPeak(t.x, t.y, 12) || onSpine(t.x, t.y, 50)));
   clearTreesOver(arch, 220, 545, 920);
   // Keep both lantern posts and their pennants visible, even in a dense Moonglass grove.
   for (const q of passes) {
@@ -139,8 +144,9 @@ export function setupPasses() {
       }
     }
     if (depth(o.x, o.y) < 1.13 && !(o.legacyId >= 3000 && o.legacyId < 3012)) {
+      const stone = waypoints.includes(o);
       for (let i = 0; i < 96; i++) {
-        const at = waypoints.includes(o)
+        const at = stone
           ? freeSpot(27000 + (i % 8) * 125, 17680 + ((o.y + i * 211) % 1300), 52)
           : freeSpot(23220 - (i % 8) * 115, 24400 + ((o.y + i * 211) % 2400), 52);
         if (landClear(at.x, at.y, 32) && !onSpine(at.x, at.y, 95) && !collides(at.x, at.y, 28)) {
@@ -155,8 +161,15 @@ export function setupPasses() {
       if (ledge) Object.assign(o, freeSpot(ledge.x + ledge.r + 125, ledge.y, 43));
     }
     if (dx === o.x && dy === o.y) continue;
+    // Its guards come along.
+    const guards = chests.includes(o)
+      ? (e) => e.guardId === o.legacyId
+      : discoveries.includes(o)
+        ? (e) => e.cacheGuard === o.id
+        : null;
+    if (!guards) continue;
     for (const e of enemies)
-      if ((chests.includes(o) && e.guardId === o.legacyId) || (discoveries.includes(o) && e.cacheGuard === o.id)) {
+      if (guards(e)) {
         const pos = freeSpot(o.x + e.x - dx, o.y + e.y - dy, 26);
         Object.assign(e, pos, { homeX: pos.x, homeY: pos.y });
       }

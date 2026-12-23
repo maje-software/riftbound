@@ -254,6 +254,15 @@ const DRIVEN = [
   [460, 590, 215, 2.2, 0.024, 0.8],
   [170, 850, 300, 3.7, 0.029, 0.95],
 ];
+// What sets each flake of a layer apart: how long it is and where it starts.
+const SCATTER = DRIVEN.map(([count, speed, , width]) => {
+  const list = (f) => Float64Array.from({ length: count }, (_, i) => f(i));
+  return {
+    size: list((i) => 0.6 + 0.8 * hash2(i, width)),
+    x: list((i) => hash2(i, speed) * 1490),
+    y: list((i) => hash2(speed, i) * 872),
+  };
+});
 function drawSnowstorm(amount, color) {
   const t = state.time,
     g = gust(),
@@ -271,7 +280,8 @@ function drawSnowstorm(amount, color) {
       ctx.drawImage(powder, x - 475, y - 150, 950, 300),
     );
   ctx.lineCap = 'round';
-  for (const [count, speed, fall, width, length, plain] of DRIVEN) {
+  for (const [layer, [count, speed, fall, width, length, plain]] of DRIVEN.entries()) {
+    const flakes = SCATTER[layer];
     // A flake's streak lies along its flight (flatter in a gust), and no two are as long or start in step: scattered
     // by a rule alone they stood in rows.
     let dx = 0,
@@ -281,17 +291,17 @@ function drawSnowstorm(amount, color) {
       ctx.moveTo(x, y);
       ctx.lineTo(x + dx, y - dy);
     };
-    for (let i = 0; i < count * amount; i++) {
+    for (let i = 0; i < count * Math.min(1, amount); i++) {
       const pace = 1 + (i % 5) * 0.08,
-        size = (0.6 + 0.8 * hash2(i, width)) * length;
+        size = flakes.size[i] * length;
       dx = speed * wind * size;
       dy = fall * size;
       flake(
         i,
         197,
         139,
-        hash2(i, speed) * 1490 - blow * speed * pace,
-        hash2(speed, i) * 872 + t * fall * pace + Math.sin(t * 1.3 + i) * 18,
+        flakes.x[i] - blow * speed * pace,
+        flakes.y[i] + t * fall * pace + Math.sin(t * 1.3 + i) * 18,
         streak,
       );
     }
@@ -307,18 +317,24 @@ function drawSnowstorm(amount, color) {
   }
 }
 function drawDrift(amount, color, count, vx, vy, size, glow) {
-  const t = state.time;
-  ctx.fillStyle = color;
+  const t = state.time,
+    paths = []; // by brightness in twentieths: one fill for each, not one for each particle
   for (let i = 0; i < count * amount; i++) {
-    const alpha = (glow ? 0.35 + 0.35 * Math.sin(t * 2 + i) : 0.4) * Math.min(1, amount * 1.5);
-    if (alpha < 0.03) continue;
-    ctx.globalAlpha = alpha;
-    const u = t * (0.6 + (i % 5) * 0.2);
+    const level = glow ? Math.round(7 + 7 * Math.sin(t * 2 + i)) : 8;
+    if (!level) continue;
+    const u = t * (0.6 + (i % 5) * 0.2),
+      r = i % 5 === 0 ? size * 1.8 : size,
+      path = (paths[level] ??= new Path2D());
     flake(i, 167, 113, u * vx + Math.sin(t + i) * 14, t * vy * (0.6 + (i % 4) * 0.25), (x, y) => {
-      ctx.beginPath();
-      ctx.arc(x, y, i % 5 === 0 ? size * 1.8 : size, 0, 6.283);
-      ctx.fill();
+      path.moveTo(x + r, y);
+      path.arc(x, y, r, 0, 6.283);
     });
+  }
+  ctx.fillStyle = color;
+  for (let level = 1; level < paths.length; level++) {
+    if (!paths[level]) continue;
+    ctx.globalAlpha = (level / 20) * Math.min(1, amount * 1.5);
+    ctx.fill(paths[level]);
   }
 }
 // Drawn over the world and under the interface, in screen coordinates.

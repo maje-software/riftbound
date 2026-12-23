@@ -69,9 +69,9 @@ function house(x, y, i, scale, feature = false) {
   p(ink, [-75, 5], [-67, top], [67, top], [75, 5]);
   p('#b67649', [-70, 1], [-62, top + 4], [62, top + 4], [70, 1]);
   p('#d7ad75', [-67, -7], [-62, top + 4], [51, top + 4], [22, -7]);
-  for (let j = top + 5; j < 0; j += 22) {
+  for (let j = top + 5, side = -1; j < 0; j += 22, side = -side) {
     l('#936049', 2, [-66, j], [64, j]);
-    rect((j % 44 === -1 ? 1 : -1) * 30, j, 2, 16, '#9a6342');
+    rect(side * 30, j, 2, 16, '#9a6342');
   }
   for (const s of [-1, 1]) {
     l(ink, 9, [s * 65, 2], [s * 60, top]);
@@ -370,26 +370,35 @@ function tradeYard(i) {
   }
   g.restore();
 }
-function town(h, i) {
-  if (!visible(h, 670)) return;
-  g.save();
-  g.translate(h.x, groundY(h));
+// The cobbles of each village: their shadows and the two shades of stone, as one path each. None overlaps another.
+const cobbles = new Map();
+function layCobbles(h, i) {
+  const [shadow, pale, dark] = [new Path2D(), new Path2D(), new Path2D()];
   for (let row = -6; row < 6; row++) {
     for (let col = -10; col <= 10; col++) {
       const seed = Math.sin(72 * row + 19 * col + i);
       const x = col * 39 + 19 * (row % 2),
         y = row * 23 - 20;
       if (Math.hypot(x / 410, y / 177) > 1 + seed * 0.1 || !coast(h.x + x, h.y + y, 38)) continue;
-      p('#35273452', [x - 18, y], [x - 11, y - 10], [x + 18, y - 9], [x + 17, y + 12], [x - 16, y + 12]);
-      p(
-        seed > 0.2 ? '#e9bb8c63' : '#be93795f',
-        [x - 18, y - 2],
-        [x - 11, y - 11],
-        [x + 18, y - 10],
-        [x + 17, y + 8],
-        [x - 16, y + 8],
-      );
+      shadow.addPath(new Path2D(`M${x - 18} ${y}l7 -10l29 1l-1 21h-33Z`));
+      (seed > 0.2 ? pale : dark).addPath(new Path2D(`M${x - 18} ${y - 2}l7 -9l29 1l-1 18h-33Z`));
     }
+  }
+  return [
+    ['#35273452', shadow],
+    ['#e9bb8c63', pale],
+    ['#be93795f', dark],
+  ];
+}
+function town(h, i) {
+  if (!visible(h, 670)) return;
+  g.save();
+  g.translate(h.x, groundY(h));
+  let stones = cobbles.get(i);
+  if (!stones) cobbles.set(i, (stones = layCobbles(h, i)));
+  for (const [colour, path] of stones) {
+    g.fillStyle = colour;
+    g.fill(path);
   }
   house(-139, -91, i, i === 2 ? 1.42 : 1.16, true);
   if (i === 3) {

@@ -3,12 +3,11 @@ import { pocketAt } from '../core/constants.js';
 import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
 import { curSlot, player, state } from '../core/state.js';
 import { blood } from '../encounters/blood.js';
-import { encounterActive } from '../encounters/rules.js';
+import { engaged } from '../encounters/rules.js';
 import { faithGives } from './faith.js';
 import { airborne } from './flight.js';
 import { progress } from './progress.js';
 import { onGround } from '../world/layers.js';
-import { enemies } from '../world/map.js';
 
 // speed: percent faster than walking. look: render/horses.js.
 export const MOUNTS = {
@@ -41,12 +40,7 @@ export function learnMount(id) {
 }
 export const riding = (p = player) => !!p.mount;
 export const fought = () => (player.foughtAt = state.time);
-const inFight = () =>
-  state.time - (player.foughtAt ?? -99) < CALM ||
-  encounterActive() ||
-  enemies.some(
-    (e) => e.hp > 0 && !e.friend && e.ai?.state === 'combat' && Math.abs(e.x - player.x) < 520 && Math.abs(e.y - player.y) < 420,
-  );
+const inFight = () => state.time - (player.foughtAt ?? -99) < CALM || engaged();
 function cannot() {
   if (!stable().use) return 'YOU HAVE NO MOUNT YET · ASK FARRIER DUNSTAN IN HEARTHMERE';
   if (pocketAt(player.x, player.y)) return 'NO MOUNT WILL FOLLOW YOU IN HERE';

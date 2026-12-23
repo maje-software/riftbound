@@ -10,7 +10,7 @@ import { grantCurrency } from '../items/loot.js';
 import { gainXp, progress } from '../player/progress.js';
 import { dismount } from '../player/mounts.js';
 import { enemies } from '../world/map.js';
-import { aerie as w, dens, denAt, onBellFloor, shelter, rune, gap } from '../world/aerie.js';
+import { SEAL_FALL, aerie as w, dens, denAt, onBellFloor, shelter, rune, gap } from '../world/aerie.js';
 import { collides } from '../world/collision.js';
 import { nearChasm } from '../world/chasms.js';
 import { waypoints } from '../world/waypoints.js';
@@ -210,6 +210,23 @@ export function scorched(h, p) {
   }
   return false;
 }
+const LABELS = {
+  eruption: 'VOLCANIC AFTERSHOCK',
+  maul: 'ANVIL · SKULL CRUSH',
+  moat: 'ANVIL · LAVA RING',
+  fissure: 'CROWN · SPLIT EARTH',
+  cleaver: 'LASH · SCYTHE',
+  fang: 'LASH · SNAP',
+  spit: 'CROWN · LIQUID FIRE',
+  fan: 'CINDER BREATH',
+  wave: 'ASH TIDE',
+  cross: 'FAULT LINES',
+  wheel: 'SUNDER',
+  meteor: 'FALLING COAL',
+  sanctum: 'WHITE HEAT',
+  tail: 'TAIL SCYTHE',
+  plunge: 'CRATER',
+};
 function tick(dt) {
   const d = dens[w.den];
   if (!d) return;
@@ -236,24 +253,7 @@ function tick(dt) {
         // An expanding wave only hurts on contact with its rim. Once it passes, closing in is safe.
         if (wave && abs(distance(h) - h.r - age * 360) > 23) return;
         const percent = (h.dmg / 100) * (w.total > furyTime() && d === den ? 2.8 : 1);
-        const labels = {
-          eruption: 'VOLCANIC AFTERSHOCK',
-          maul: 'ANVIL · SKULL CRUSH',
-          moat: 'ANVIL · LAVA RING',
-          fissure: 'CROWN · SPLIT EARTH',
-          cleaver: 'LASH · SCYTHE',
-          fang: 'LASH · SNAP',
-          spit: 'CROWN · LIQUID FIRE',
-          fan: 'CINDER BREATH',
-          wave: 'ASH TIDE',
-          cross: 'FAULT LINES',
-          wheel: 'SUNDER',
-          meteor: 'FALLING COAL',
-          sanctum: 'WHITE HEAT',
-          tail: 'TAIL SCYTHE',
-          plunge: 'CRATER',
-        };
-        hurtPlayer(Math.ceil(player.max * percent), h.head == null ? 0.43 : 0.16, 5, labels[h.type]);
+        hurtPlayer(Math.ceil(player.max * percent), h.head == null ? 0.43 : 0.16, 5, LABELS[h.type]);
       });
       if (!wave) h.hit = true;
     }
@@ -279,7 +279,7 @@ function bells(d, dt) {
   mark('meteor', ahead(target.avatar, 0.2, d), 1.36, 62, 25);
   w.clock = 2.28;
 }
-function fighterCount() {
+function fighters() {
   return party().filter((s) => onBellFloor(den, s.avatar));
 }
 // Late-game damage grows faster than base HP. Armour limits burst and the associated
@@ -292,7 +292,7 @@ function strength(team) {
   return { hp: w.below ? Math.round(hp * 1.12) : hp, takes: 1 / (1 + armour) };
 }
 function awaken() {
-  const { hp, takes } = strength(fighterCount());
+  const { hp, takes } = strength(fighters());
   w.mode = w.below ? 'hydra' : 'hunt';
   w.total = 0;
   w.count = 0;
@@ -429,7 +429,7 @@ function plan(e, target, team, shift) {
   }
 }
 function act(e, dt) {
-  const team = fighterCount();
+  const team = fighters();
   if (!team.length) return;
   // A fighter leaving the circle cannot weaken the boss for everyone else.
   const { hp, takes } = strength(team);
@@ -562,7 +562,7 @@ function update(dt) {
   // He falls in 2.15 seconds and lies there for three more; the floor cracks in the last 2.15.
   if (w.mode === 'dead' && w.clock > 2.15 && w.clock - dt <= 2.15) w.text = 'The floor is breaking!';
   if (w.mode === 'dead' && (w.clock -= dt) <= 0) {
-    Object.assign(w, { mode: 'fall', clock: 2.65, text: 'Hold on · The seal gives way' });
+    Object.assign(w, { mode: 'fall', clock: SEAL_FALL, text: 'Hold on · The seal gives way' });
     gameSfx('kilnBreak');
     shakeAtLeast(10);
   } else if (w.mode === 'fall') {
@@ -571,7 +571,7 @@ function update(dt) {
     if (prev > 0.47 && w.clock <= 0.47) {
       shakeAtLeast(14);
       gameSfx('rockBreak');
-      for (const slot of fighterCount())
+      for (const slot of fighters())
         asPlayer(slot, () => {
           burst(player.x, player.y, '#ffc658', 24);
           player.hp = player.max;

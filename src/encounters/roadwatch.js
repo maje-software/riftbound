@@ -252,7 +252,7 @@ function start() {
   road.deadline = state.time + 150;
   nextWave();
 }
-export function roadStatus() {
+function roadStatus() {
   if (!local()) return '';
   if (road.phase === 'won') return road.vendor ? vendorName() + ' · ' + directions(cart()) : '';
   if (road.mode === 'hunt') return (road.moon ? 'Nightglass · ' : 'Tollkeeper · ') + directions(target()) + ' · ' + seconds() + 's';

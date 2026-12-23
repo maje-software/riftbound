@@ -1,9 +1,8 @@
 // People outside the two faction cities: Hearthmere, the shrines, the March, and the ones nobody is supposed to find.
 // Places are on the map. secret: they count for the list of secrets, and have no mark on any map.
-import { far, MATRIARCH_DEN } from '../../core/constants.js';
+import { HEARTHMERE, far, MATRIARCH_DEN } from '../../core/constants.js';
 
-const CX = far(1000),
-  CY = far(5060);
+const { x: CX, y: CY } = HEARTHMERE;
 export const WANDERERS = [
   {
     id: 'tavi',

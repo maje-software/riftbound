@@ -5,24 +5,29 @@ import { W, H, cam, ctx } from './canvas.js';
 import { dashes } from './dashes.js';
 import { depthSource } from './depth.js';
 import { drawContinuousGround } from './ground.js';
+import { still } from './battlePaint.js';
 import { canopy, glow, shade } from './landscape.js';
 import { isles } from '../world/relief.js';
 import { camps, ferries, isleProps } from '../world/homelands.js';
 import { hash2 } from '../core/math.js';
 import { state } from '../core/state.js';
 
-function trace(g, pts) {
-  g.beginPath();
-  for (const [x, y] of pts) g.lineTo(x, y);
-  g.closePath();
+// The outline of an isle: closed, so there is never an exposed end cap, as a path and as points. It never changes.
+const shores = new WeakMap();
+function shoreOf(o) {
+  let shore = shores.get(o);
+  if (!shore) {
+    const path = new Path2D();
+    for (const [x, y] of o.pts) path.lineTo(x, y);
+    path.closePath();
+    shores.set(o, (shore = { path, ring: [...o.pts, o.pts[0]] }));
+  }
+  return shore;
 }
-// Clip the Claw to the same mainland outline as its neighbouring surf. A closed
-// path continues behind the mainland so there is never an exposed end cap.
-function strokeRuns(g, o, width, color) {
+function stroke(g, path, width, color) {
   g.lineWidth = width;
   g.strokeStyle = color;
-  trace(g, o.pts);
-  g.stroke();
+  g.stroke(path);
 }
 // Over the sea (render/wilds.js draws it first): the shallows, the land and the beach of every isle in view. The land is
 // the world's own ground, drawn once more inside the isle's outline: where the Claw leaves Thornglade's coast the two
@@ -39,17 +44,18 @@ export function drawIsleLand(g, map = null) {
       g.restore();
       continue;
     }
+    const { path, ring } = shoreOf(o);
+    // The Claw's shallows end at the mainland's own shore, like the surf beside them.
     if (o.id === 'claw') clipOcean(g);
     if (map) {
-      strokeRuns(g, o, 436, '#1f596b');
-      strokeRuns(g, o, 262, '#3d9094');
-      strokeRuns(g, o, 140, '#c0a26b');
+      stroke(g, path, 436, '#1f596b');
+      stroke(g, path, 262, '#3d9094');
+      stroke(g, path, 140, '#c0a26b');
       g.save();
-      trace(g, o.pts);
-      g.clip();
+      g.clip(path);
       map(g);
       g.restore();
-      strokeRuns(g, o, 44, '#d9d3a2');
+      stroke(g, path, 44, '#d9d3a2');
       g.restore();
       continue;
     }
@@ -59,24 +65,23 @@ export function drawIsleLand(g, map = null) {
       [170, '#258293'],
       [110, '#5eb3b1'],
     ])
-      strokeRuns(g, o, w, c);
+      stroke(g, path, w, c);
     // Surf that comes and goes: only its seaward fringe shows past the beach drawn over it.
     g.save();
     g.globalAlpha = 0.55 + 0.3 * Math.sin(t * 1.3);
     g.strokeStyle = '#e8fff6';
     g.lineWidth = 122 + 8 * Math.sin(t * 0.9);
-    g.stroke(dashes([...o.pts, o.pts[0]], [30, 14], -t * 14));
+    g.stroke(dashes(ring, [30, 14], -t * 14));
     g.restore();
     g.save();
-    trace(g, o.pts);
-    g.clip();
+    g.clip(path);
     drawContinuousGround();
     g.restore();
     for (const [w, c] of [
       [96, '#c4a164'],
       [64, '#e5c78a'],
     ])
-      strokeRuns(g, o, w, c);
+      stroke(g, path, w, c);
     g.restore();
   }
 }
@@ -153,13 +158,12 @@ const HUT = {
     poly('#5d6178', [0, -h * 1.45, w * 0.56, -h * 0.46, w * 0.2, -h * 0.5], null);
     poly('#8f8d99', [-w * 0.08, -h * 1.3, 0, -h * 1.55, w * 0.08, -h * 1.3]);
   },
-  // Dreadborn: a tent of dark hides over crossed bone poles, an ember glowing in its mouth.
-  tent(w, s) {
+  // Dreadborn: a tent of dark hides over crossed bone poles. drawHut() lights the ember in its mouth.
+  tent(w) {
     const h = w * 0.78;
     poly('#3a1820', [-w * 0.5, 0, 0, -h, w * 0.5, 0]);
     poly('#5a2430', [0, -h, w * 0.5, 0, w * 0.12, 0], null);
     poly('#160a0e', [-w * 0.14, 0, 0, -h * 0.5, w * 0.14, 0]);
-    glow(0, -h * 0.12, 26, '#ff7a3a', 0.6 + 0.2 * Math.sin(state.time * 5 + s * 9));
     for (const d of [-1, 1])
       poly('#e8dcc4', [d * 2, -h + 4, d * 16, -h - 22, d * 19, -h - 20, d * 5, -h + 6], '#3a2a2a', 1.4);
     for (let i = 0; i < 3; i++)
@@ -207,14 +211,19 @@ const HUT = {
     oval(w * 0.2, -h * 0.35, 4, 5, '#ffe7a0');
   },
 };
-import { hutTrade } from './hamlets.js';
+import { hutLife, hutTrade } from './hamlets.js';
 function drawHut(o) {
-  shade(o.x, o.y, o.w * 0.55, o.w * 0.14);
+  const { x, y, w, kind, seed } = o;
+  shade(x, y, w * 0.55, w * 0.14);
   ctx.save();
-  ctx.translate(o.x, o.y);
-  ctx.lineJoin = 'round';
-  HUT[o.kind](o.w, o.seed);
-  hutTrade(ctx, o, state.time);
+  ctx.translate(x, y);
+  still('hut ' + kind + w + ' ' + seed, w * 1.6 + 20, 176, 155, () => {
+    ctx.lineCap = 'butt';
+    HUT[kind](w, seed);
+    hutTrade(ctx, o);
+  });
+  if (kind === 'tent') glow(0, -w * 0.094, 26, '#ff7a3a', 0.6 + 0.2 * Math.sin(state.time * 5 + seed * 9)); // the ember in its mouth
+  hutLife(ctx, o, state.time);
   ctx.restore();
 }
 function drawFire(o) {

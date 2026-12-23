@@ -2,6 +2,7 @@
 import { ctx as g } from './canvas.js';
 import { state } from '../core/state.js';
 import { aerie } from '../world/aerie.js';
+import { along, tinted } from './gradients.js';
 const { sin, cos, PI, max, min, abs, atan2, hypot } = Math,
   tau = PI * 2,
   pair = [-1, 1];
@@ -16,17 +17,16 @@ const palettes = [
   ['#752134', '#a8232a', '#ee471c', '#ff9b3e', '#fff99a', '#8c1432', '#ea4a2c'],
   ['#4e1f63', '#8c1c55', '#ed354d', '#ffc35f', '#fffab9', '#641363', '#d51e5f'],
 ];
-function dye(a, b, ...cols) {
-  const p = g.createLinearGradient(...a, ...b);
-  cols.forEach((c, i) => p.addColorStop(i / (cols.length - 1), c));
-  return p;
-}
+// Colours that run from a to b. Both move with the pose: paint() lays a kept gradient between them.
+const dye = (a, b, ...cols) => ({ a, b, cols });
 function paint(fill, stroke = ink, width = 1.6) {
-  if (fill) {
+  if (fill?.cols) along(g, ...fill.a, ...fill.b, fill.cols);
+  else if (fill) {
     g.fillStyle = fill;
     g.fill();
   }
-  if (stroke) {
+  if (stroke?.cols) along(g, ...stroke.a, ...stroke.b, stroke.cols, width);
+  else if (stroke) {
     g.lineWidth = width;
     g.strokeStyle = stroke;
     g.stroke();
@@ -49,16 +49,16 @@ function oval(x, y, r, h, fill, border, width = 1.2, a = 0) {
   g.ellipse(x, y, r, h, a, 0, tau);
   paint(fill, border, width);
 }
+const EMBER = [
+  [0, 'ff'],
+  [0.36, '7d'],
+  [1, '00'],
+];
 function coal(x, y, r, c, alpha = 1) {
-  const light = g.createRadialGradient(x, y, 0, x, y, r);
-  light.addColorStop(0, c);
-  light.addColorStop(0.36, c + '7d');
-  light.addColorStop(1, c + '00');
-  g.save();
-  g.globalAlpha *= alpha;
-  g.fillStyle = light;
-  g.fillRect(x - r, y - r, 2 * r, 2 * r);
-  g.restore();
+  const was = g.globalAlpha;
+  g.globalAlpha = was * alpha;
+  tinted(g, x, y, r, c, EMBER);
+  g.globalAlpha = was;
 }
 function spur(x, y, tx, ty, r, arc = 0, c = horn) {
   const l = hypot(tx - x, ty - y) || 1,

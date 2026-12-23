@@ -137,7 +137,6 @@ function resetPlayerAtSpawn() {
   player.fallLocked = false;
   player.fallT = player.edgeT = player.holdFly = player.airVX = player.airVY = player.bank = 0;
   player.landing = null;
-  player.holdFly = 0;
   player.hp = player.max;
   player.energy = 100;
   player.inv = 3;
@@ -153,8 +152,7 @@ function resetPlayerAtSpawn() {
   player.leechUntil = 0;
   player.swordSwing = 0;
   if (player.classId === 'shadowstalker') {
-    player.edges = player.edgeUntil = player.stealthUntil = player.smokeRush = 0;
-    player.opener = false;
+    player.edges = player.edgeUntil = player.smokeRush = 0;
   }
   if (player.classId === 'warrior') player.combo = player.comboUntil = 0;
   player.bladeDrill = 0;

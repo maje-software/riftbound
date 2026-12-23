@@ -1,12 +1,16 @@
 // Movement prediction for bosses: where will this player be in a moment, if they keep going? Only on the host.
 import { PLAYER_WALK_SPEED } from '../core/constants.js';
 import { alivePlayers } from '../core/party.js';
+import { state } from '../core/state.js';
 
 const EVERY = 0.1; // seconds between two looks at a player
 const seen = new WeakMap(); // avatar -> { x, y (last tick), fromX, fromY, t, vx, vy }
 
-// Once per tick, from the update of a fight that uses ahead().
+// From the update of every fight that uses ahead(). Two of them may run in the same tick: only the first one counts.
+let watched = -1;
 export function watchPlayers(dt) {
+  if (watched === state.time) return;
+  watched = state.time;
   for (const { avatar: a } of alivePlayers()) {
     const w = seen.get(a);
     if (!w || Math.hypot(a.x - w.x, a.y - w.y) > 60) {

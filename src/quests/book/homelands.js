@@ -1,11 +1,11 @@
 // The five Southern Reaches quest chains are open to everyone. A hero's home district sets the suggested chain.
 // Foxholt is neutral, but returning heroes from the Crooked Claw still see Old Russet's tasks first.
 // The last task attunes Hearthmere. Speaking to Sorrel opens the two capitals, as Hale's last task does.
-const SORREL = [
+import { twoCities } from './roads.js';
+
+const SORREL = twoCities(
   'Another one from the edges of the map. Good, the cities could use people who didn’t grow up hating each other.',
-  'Highcrown wants to close the Rift and burn it shut. Lumenfall wants it kept open, because their dead write back to them. Both are sure the other is mad.',
-  'I’ve opened both capital waystones for you. Press M and choose Highcrown or Lumenfall. Hear both rulers out before you pledge.',
-];
+);
 const WAYSTONE =
   'The waystone by our fire knows Hearthmere’s now. Press M and choose it if you’d rather not walk. Walk if you can, though: the Reaches are worth seeing once.';
 const road = (id, giver, homeland, intro, outro, rep) => ({

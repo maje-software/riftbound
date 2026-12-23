@@ -110,6 +110,7 @@ function buildIsles() {
     ).filter((_, i) => i % 3 === 0),
   });
   for (const o of isles) indexIsle(o);
+  for (const o of districts) o.isle = !!o.camp && isles.some((i) => i.id === o.id); // see districtAt()
 }
 function indexIsle(o) {
   o.x0 = Math.min(...o.pts.map((q) => q[0]));
@@ -162,8 +163,9 @@ export function addSkerries() {
 }
 // Whether (x, y) is on one of the isles, at least r inside its shore (r < 0: up to -r outside it).
 export function onIsle(x, y, r = 0) {
+  const pad = Math.max(400, -r);
   for (const o of isles) {
-    if (x < o.x0 - 400 || x > o.x1 + 400 || y < o.y0 - 400 || y > o.y1 + 400) continue;
+    if (x < o.x0 - pad || x > o.x1 + pad || y < o.y0 - pad || y > o.y1 + pad) continue;
     if (!inside(o.pts, x, y)) {
       if (r < 0 && shoreDistance(o.pts, x, y) <= -r) return o;
       continue;
@@ -188,7 +190,7 @@ export const belfryGate = { x: 2240, y: 7780 };
 export function districtAt(x, y) {
   if (skybreakReady && isTrial(x, y)) return skybreak;
   for (const o of districts) {
-    if (o.camp && isles.some((i) => i.id === o.id)) {
+    if (o.isle) {
       // An isle's district is the isle itself, beach and shallows included.
       if (Math.abs(x - o.x) < 2 * o.rx && Math.abs(y - o.y) < 2 * o.ry && onIsle(x, y, -90)?.id === o.id) return o;
       continue;
@@ -519,8 +521,8 @@ export function mainSea(x, y, r = 0) {
 }
 // Clearance around each mountain foot. This stays independent of decorative ridges and snow caps.
 // v: the peak's seed, which moves its top. Nothing may stand inside it: onPeak() tells.
-export const PEAK_DRAWN = 1.1;
-export function peakOutline(v) {
+const PEAK_DRAWN = 1.1;
+function peakOutline(v) {
   const apex = (v - 0.5) * 0.53,
     top = -1.26 - v * 0.31;
   return [

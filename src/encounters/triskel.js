@@ -9,7 +9,7 @@ import { aerie, dens } from '../world/bellCaves.js';
 const kiln=dens[2];
 const {sin,cos,hypot,abs,PI,min,max}=Math;
 const tells={maul:`Anvil · Leave the impact`,moat:`Anvil · Inside the ring or out`,fissure:`Crown · Between the faults`,cleaver:`Lash · Sidestep the sweep`,spit:`Crown · Run out of the blast`,fang:`Lash · Dodge the bite`};
-export const strikeSounds={meteor:"starImpact",cross:"kilnCut",wheel:"kilnCut",wave:"ashTide",eruption:`lash`,maul:`rockBreak`,moat:`rockBreak`,fissure:`wyrmFire`,cleaver:`lash`,spit:`slam`,fang:`lash`};
+const warnings = ['kiln:anvil', 'kiln:crown', 'kiln:lash'];
 
 // Negative values are inside the actual mark. The renderer uses the same axes and radii.
 export function clearance(mark,x,y) {
@@ -92,10 +92,10 @@ export function triskel(dt,team){
   aerie.marks.push(...chosen.map(m=>spawnHazard(m)));
   if(combo){
     aerie.step=3+Math.floor(simRng()*4);
-    fightSfx('threeThroats');
     quake(3);
   }else aerie.step--;
   const hits=chosen.filter(m=>!m.echo);
+  for (const hit of hits) fightSfx(warnings[hit.head]);
   aerie.text=hits.length===1?tells[hits[0].type]:(hits.length===3?'Triple strike':'Twin strike')+' · '+hits.map(m=>m.type).join(' + ');
   aerie.clock=(final?.236:aerie.phase===2?.304:.445)+.102*simRng()+(combo?.072:0);
 }

@@ -1,5 +1,5 @@
 // The three bell caves. Host owns the schedule and quest rewards, peers resolve the animated marks against their own feet.
-import { clearance, strikeSounds, triskel } from './triskel.js';
+import { clearance, triskel } from './triskel.js';
 import { slots, asPlayer, player } from '../core/state.js';
 import { forEachHittable } from '../core/party.js';
 import { announce, bossSay, burst, fightSfx, quake, toast, uiChanged } from '../core/events.js';
@@ -12,6 +12,7 @@ import { killXp, progress } from '../player/progress.js';
 import { enemies } from '../world/map.js';
 import {
   COLLAPSE,
+  HEART_EXPOSED,
   CRACKS,
   LANDING,
   QUENCH,
@@ -167,7 +168,7 @@ function reward(d, id, source = d) {
   const final = id === 'vorrakai',
     major = final || id === 'vaelrath';
   w.marks.length = 0;
-  if (id !== 'vaelrath') fightSfx('victory');
+  if (!major) fightSfx('victory');
   burst(d.x, d.y, d.colour, 46);
   for (const s of slots) if (inside(s) && onBellFloor(d, s.avatar)) asPlayer(s, spoils);
   function spoils() {
@@ -187,7 +188,7 @@ function reward(d, id, source = d) {
   }
 }
 function kill(e) {
-  fightSfx('wyrmDeath');
+  fightSfx(w.mode === 'hydra' ? 'kiln:quench' : 'kiln:ember');
   if (w.mode === 'hydra') {
     reward(den, 'vorrakai', e);
     Object.assign(w, { mode: 'quench', clock: QUENCH, text: 'The lake falls silent', deathX: e.x, deathY: e.y });
@@ -251,6 +252,8 @@ const LABELS = {
   tail: 'TAIL SCYTHE',
   plunge: 'CRATER',
 };
+// The first two caves still use the shared instruments. In the Kiln, the main hits are in the cast recordings.
+const trialSounds = { cross: 'kilnCut', wave: 'ashTide', meteor: 'starImpact' };
 function tick(dt) {
   const d = dens[w.den];
   if (!d) return;
@@ -260,12 +263,12 @@ function tick(dt) {
     advanceMark(h, dt);
     const age = h.age - h.wait,
       wave = h.type === 'wave';
-    if (h.type === 'meteor' && prev < -0.43 && age >= -0.43) fightSfx('starDive');
+    if (d !== den && h.type === 'meteor' && prev < -0.43 && age >= -0.43) fightSfx('starDive');
     if (age >= 0 && !h.hit) {
       if (prev < 0) {
-        fightSfx(
-          strikeSounds[h.type] || (h.type === 'fan' ? 'wyrmFire' : h.type === 'sanctum' ? 'deepFreeze' : wave ? 'wind' : 'slam'),
-        );
+        if (d !== den) fightSfx(trialSounds[h.type]);
+        else if (h.head != null || wave || h.type === 'meteor' || (h.type === 'fan' && h.wait > FIRST_BREATH))
+          fightSfx('kiln:' + h.type);
         if (h.type === 'maul' || h.type === 'sanctum' || h.type === 'plunge') quake(6);
         if (h.type === 'fan') {
           const e = active();
@@ -352,11 +355,11 @@ function awaken() {
   });
   if (w.below) {
     w.clock = 0.88;
-    fightSfx('threeThroats');
+    fightSfx('kiln:rise');
     announce('VORRAKAI · STRIKE THE HEART');
     return;
   }
-  fightSfx('wyrmRoar');
+  fightSfx('kiln:awaken');
   announce('VAELRATH · RED IS DEATH · MINT IS SHELTER');
   if (beaten)
     say([
@@ -373,7 +376,7 @@ function awaken() {
 function tell(e, cast, text, duration, recover) {
   w.text = text;
   Object.assign(e, { cast, wind: duration, pace: duration, clock: duration + recover, recoil: 0 });
-  fightSfx(cast === 'plunge' || cast === 'sanctum' ? 'wyrmRoar' : 'warning');
+  if (cast !== 'ashfall' && cast !== 'wave') fightSfx('kiln:' + cast);
   if (w.total - spokeAt < 30) return;
   if (cast === 'breath')
     say([
@@ -392,6 +395,7 @@ function ashfall(team, hard) {
     for (let i = 0; i < (hard ? 3 : 2); i++) mark('meteor', ahead(p, 0.08 + i * 0.29, den), 0.95 + i * 0.52, hard ? 99 : 80, 51);
   }
 }
+const FIRST_BREATH = 1.31;
 const cycle = [
   ['breath', 'tail', 'ashfall', 'wave', 'plunge'],
   ['plunge', 'scissor', 'breath', 'sanctum', 'wave', 'ashfall'],
@@ -417,10 +421,10 @@ function plan(e, target, team, shift) {
       e,
       move,
       last ? 'Three breaths · Circle the jaws' : hard ? 'Twin breaths · Keep circling' : 'Breath · Step past the jaws',
-      1.31,
+      FIRST_BREATH,
       recovery + (hard ? 0.66 : 0) + (last ? 0.62 : 0),
     );
-    for (let j = 0; j < w.phase; j++) mark('fan', e, 1.31 + j * 0.64, 1060, 78, a + j * sign * 0.91, 0.56, 0.46);
+    for (let j = 0; j < w.phase; j++) mark('fan', e, FIRST_BREATH + j * 0.64, 1060, 78, a + j * sign * 0.91, 0.56, 0.46);
   } else if (move === 'tail') {
     tell(e, move, 'Tail · Stand under the chest or run out', 1.25, recovery);
     mark('tail', e, 1.25, 348, 63, 0, 99);
@@ -478,6 +482,7 @@ function act(e, dt) {
   }
   e.anim += dt;
   if (w.mode === 'hydra') {
+    if (e.anim >= HEART_EXPOSED && e.anim - dt < HEART_EXPOSED) fightSfx('kiln:heart');
     const phase = e.hp / e.max < 0.36 ? 3 : e.hp / e.max < 0.73 ? 2 : 1;
     if (phase > w.phase) {
       w.phase = phase;
@@ -576,17 +581,18 @@ function update(dt) {
     return;
   }
   if (w.mode === 'trial') bells(d, dt);
-  if (w.mode === 'dead' && w.clock > CRACKS && w.clock - dt <= CRACKS) w.text = 'The floor is breaking!';
+  if (w.mode === 'dead' && w.clock > CRACKS && w.clock - dt <= CRACKS) {
+    w.text = 'The floor is breaking!';
+    fightSfx('kiln:seal'); // The break and landing are already in this recording.
+  }
   if (w.mode === 'dead' && (w.clock -= dt) <= 0) {
     Object.assign(w, { mode: 'fall', clock: SEAL_FALL, text: 'Hold on · The seal gives way' });
-    fightSfx('kilnBreak');
     quake(10);
   } else if (w.mode === 'fall') {
     const prev = w.clock;
     w.clock -= dt;
     if (prev > LANDING && w.clock <= LANDING) {
       quake(14);
-      fightSfx('rockBreak');
       for (const slot of fighters())
         asPlayer(slot, () => {
           burst(player.x, player.y, '#ffc658', 24);

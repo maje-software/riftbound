@@ -133,16 +133,35 @@ try {
     Object.assign(ally.avatar, { x: d.x + 120, y: d.y + 164, inv: 1e5, godMode: true });
     step(12);
     check(e.max > solo * 1.7, 'party scaling');
+    const { simEvents } = await import('/src/core/events.js');
+    const cues = new Set();
+    // Check every tick against the actual marks, including stacked meteors, extra fans and delayed eruptions.
+    const rotate = (boss) => {
+      const dt = 1 / 60, start = simEvents.length, expected = [];
+      for (const h of w.marks) {
+        if (h.age >= h.wait || h.age + dt < h.wait) continue;
+        if (h.head != null || h.type === 'wave' || h.type === 'meteor' || (h.type === 'fan' && h.wait > 1.31))
+          expected.push('kiln:' + h.type);
+      }
+      const before = boss.anim;
+      wyrmFight.update(dt);
+      wyrmFight.updateMob(boss, dt);
+      if (w.mode === 'hydra') {
+        if (before < 0.93 && boss.anim >= 0.93) expected.push('kiln:heart');
+        for (const h of w.marks)
+          if (!h.age && !h.echo) expected.push(['kiln:anvil', 'kiln:crown', 'kiln:lash'][h.head]);
+      } else if (boss.wind === boss.pace && !['wave', 'ashfall'].includes(boss.cast)) expected.push('kiln:' + boss.cast);
+      const actual = simEvents.slice(start).filter((s) => s.type === 'sfx').map((s) => s.name);
+      check(actual.sort().join() === expected.sort().join(), 'expected ' + expected + ' heard ' + actual);
+      for (const name of actual) cues.add(name.slice(5));
+    };
     const seen = new Set(),
       types = new Set();
     for (const hp of [1, 0.6, 0.24]) {
       e.hp = e.max * hp;
       for (let i = 0; i < 110; i++) {
         // Run this encounter's rotation in isolation instead of ticking 83 seconds of unrelated world AI.
-        for (let j = 0; j < 15; j++) {
-          wyrmFight.update(1 / 60);
-          wyrmFight.updateMob(e, 1 / 60);
-        }
+        for (let j = 0; j < 15; j++) rotate(e);
         if (!seen.has(e.cast)) {
           seen.add(e.cast);
           D.render();
@@ -196,8 +215,7 @@ try {
     for (const phase of [1, 0.62, 0.2]) {
       hydra.hp = hydra.max * phase;
       for (let frame = 0; frame < 400; frame++) {
-        wyrmFight.update(1 / 60);
-        wyrmFight.updateMob(hydra, 1 / 60);
+        rotate(hydra);
         for (const h of w.marks) {
           if (!heads.has(h.head)) D.render();
           heads.add(h.head);
@@ -207,6 +225,12 @@ try {
       }
     }
     check(heads.size === 3 && echo && w.phase === 3, 'head rotation or aftershocks missing');
+    // Which attacks the heads choose is random. Allow up to another minute for all six variants.
+    for (let frame = 0; frame < 3600 && cues.size < 20; frame++) rotate(hydra);
+    for (const cue of [
+      'breath', 'fan', 'sanctum', 'tail', 'scissor', 'wheel', 'plunge', 'meteor', 'wave', 'heart',
+      'anvil', 'crown', 'lash', 'maul', 'moat', 'fissure', 'spit', 'cleaver', 'fang', 'eruption',
+    ]) check(cues.has(cue), 'missing cue ' + cue);
     strike(hydra, 999999, 0);
     step(6);
     D.render();

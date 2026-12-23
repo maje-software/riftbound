@@ -31,6 +31,14 @@ Preserve readable day/night transitions, the sun/moon indicator, local pools of 
 
 **Implemented audio direction.** Early requests for spoken greetings evolved into short, wordless character sounds and animated mouths. Keep dialogue readable without sound. Avoid speech synthesis and narrated quest text. See [voices](../src/audio/voices.js), [dialogue](../src/ui/dialogue.js) and [writing rules](../STORY.md). Differentiate draw, release, impact, casting and surface contact. [Steps](../src/audio/steps.js) distinguishes boots and hooves, materials and underground reflections. Change post-normalisation levels for loudness. [Regional songs](../src/audio/tracks.js) download on arrival with a generated theme during loading or failure. Respect music volume and mute.
 
+### Kiln of Kings and NPC greetings
+
+[The Black Procession](../public/assets/music/the-black-procession.wav) loops for Vaelrath during the hunt. Vorrakai keeps the existing battle theme. The [raid effects](../src/audio/raid.js) preload near the gate. The host reports casts and impacts through the existing fight events. Guest hazard prediction stays silent. The other bell caves and encounters keep their shared instruments.
+
+Vaelrath’s breath, White Heat, Skyfall, Tail Scythe, Rift and Sunder recordings include their main impacts. Extra fans, meteors and expanding tides play on their own impacts. Last Ember starts on defeat. Seal Fall starts at the first cracks, three seconds later, and includes the break and landing. Vorrakai’s heart beats once as the body finishes rising. Each marked head gives its own warning, then a strike and a delayed eruption. Quench plays on defeat. The [rotation check](../tests/wyrm.mjs) covers these attacks and the [two-player check](../tests/kiln-audio.mjs) follows both mixers across wipes and re-entry.
+
+The [opening sounds](../src/audio/voices.js) for Ferrix, Odo, Lady of the Reeds, Mister Hush, Grandfather Frost and The Ninth Bell play on the listener’s effects channel. A reply continues the same conversation. Dialogue text, animated portraits and the voice channel for syllables are unchanged.
+
 ## UI and item art
 
 **Established direction.** Preserve the opening film and left-centred two-stage race/class selection and appearance flow. Make origins and body options visibly different. Keep the world visible while reading compact panels. Give the journal, objectives, rewards, inventory, talent tree, character slots, action bars and persistent tracker real structure. Allow text padding, explicit numerical comparisons with green/red cues, visible buffs and debuffs, distinct shop and ability icons, and map markers that lead to reachable destinations. Preserve pan, return-to-hero and travel between chart views.

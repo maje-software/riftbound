@@ -59,7 +59,7 @@ export function openDialogue(e) {
   text.textContent = full;
   text.classList.toggle('note', note);
   if (talk.silent) hush();
-  else greet(e.who.voice);
+  else greet(e.who.voice, e.opening && e.who.id);
   showChoices();
 }
 // After a comma or a full stop the speaker takes a breath.

@@ -1,8 +1,9 @@
 // The wordless voice of conversations: one short blip per syllable in the speaker's register, and a chime as a talk opens.
+import { hushVoice, say } from './bossVoices.js';
 import { audible, audio } from './audio.js';
 import { frontSettings } from '../save/settings.js';
 
-// The blip's frequency for every kind of person. No spoken words, no recorded greetings.
+// The blip's frequency for every kind of person. The words themselves stay on screen.
 const TONES = {
   man: 185,
   'man-low': 130,
@@ -80,8 +81,13 @@ export function murmur(kindName, { fall = 0, ask = false, stress = false } = {})
   spoke = { at: t, len: len * 1.3, power: stress ? 1 : 0.8 };
 }
 
-// A small sound as a conversation starts: a soft two-note chime, then the speaker's “hm?” in their register.
-export function greet(kindName) {
+// These speakers have an opening sound of their own. Replies keep the normal chime and blips.
+const greetings = new Set(['ferrix', 'odo', 'drowned', 'hush', 'thirdcub', 'ninth']);
+export function greet(kindName, openingId) {
+  if (greetings.has(openingId)) {
+    if (frontSettings.fx && frontSettings.master) say('greeting', 'voice/npc-' + openingId, 1, 'fx');
+    return;
+  }
   if (!heard()) return;
   const { ac } = audio,
     t = ac.currentTime;
@@ -107,6 +113,7 @@ export function greet(kindName) {
 
 // The speaker falls silent (a blip is too short to need cutting off).
 export function hush() {
+  hushVoice('greeting');
   clearTimeout(hello);
   spoke = null;
 }

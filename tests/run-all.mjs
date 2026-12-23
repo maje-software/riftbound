@@ -55,6 +55,7 @@ const suites = [
   ['Frontier charts by realm','tests/realm-chart.mjs'],
   ['Frontier zone banner and birds','tests/sky-motion.mjs'],
   ['Emberfall caves and dragon', 'tests/wyrm.mjs'],
+  ['Kiln audio online', 'tests/kiln-audio.mjs', relayArgs],
   ['Emberfall geared dragon playthrough', 'tests/vaelrath-play.mjs'],
   ['Emberfall clock, scouting and ferry', 'tests/horizon.mjs'],
   ['Emberfall cloaks and talent refunds', 'tests/wardrobe.mjs'],

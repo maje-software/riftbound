@@ -1,6 +1,7 @@
 // Music that changes zone by zone: each biome, city, layer and instance has its own theme (scale, chords, instruments,
 // drums, tempo). The theme of the place you stand in leads once you are well inside it (musicTheme()); a new place takes
 // over at the end of a musical phrase.
+import { aerie, denAt } from '../world/bellCaves.js';
 import { archive } from '../world/archive.js';
 import { pocketAt } from '../core/constants.js';
 import { inCity } from '../world/city.js';
@@ -719,7 +720,10 @@ export function themeAt(x, y, intense) {
   if (pocket === 'tide') return 'salt';
   if (pocket === 'rift') return 'maw';
   if (pocket === 'archive') return archive.mode === 'fight' || archive.mode === 'turn' ? 'witness' : 'archive';
-  if (pocket === 'aerie') return intense ? 'battle' : 'deep';
+  if (pocket === 'aerie') {
+    if (aerie.mode === 'hunt' && denAt(x, y)?.index === 2) return 'vaelrath';
+    return intense ? 'battle' : 'deep';
+  }
   if (pocket === 'hemon') return intense ? 'battle' : 'maw';
   if (pocket) {
     if (!(pocket in THEMES) && import.meta.env?.DEV) console.warn('No music for ' + pocket);
@@ -752,7 +756,9 @@ export function musicTheme(x, y, intense, now) {
     jumped = Math.hypot(x - follow.x, y - follow.y) > JUMP;
   follow.x = x;
   follow.y = y;
-  if (!follow.theme || jumped || intense !== follow.intense || here === 'archive' || here === 'witness') Object.assign(follow, { theme: here, intense, next: null });
+  const raidChange = (here === 'vaelrath') !== (follow.theme === 'vaelrath');
+  if (!follow.theme || jumped || intense !== follow.intense || raidChange || here === 'archive' || here === 'witness')
+    Object.assign(follow, { theme: here, intense, next: null });
   else if (here === follow.theme) follow.next = null;
   else if (here !== follow.next) Object.assign(follow, { next: here, nx: x, ny: y, since: now });
   else if (Math.hypot(x - follow.nx, y - follow.ny) > SETTLE_DIST || now - follow.since > SETTLE_TIME)
@@ -790,6 +796,7 @@ function makeMotif(theme) {
 // until the one after.
 const immediateThemes = new Set(['highcourt', 'mooncourt', 'bellwake', 'weir', 'archive', 'witness']);
 export function playMusicStep(audio, when, want, intense) {
+  if (want === 'vaelrath') want = 'battle'; // Synthesised fallback if the recording is unavailable.
   ensureEcho(audio);
   // A new place (or a fight starting) changes the theme at the next bar: fights may cut in, places wait for the phrase.
   // Crossing a palace threshold or disembarking is an abrupt change of acoustic space.

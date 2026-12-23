@@ -37,6 +37,7 @@ export const TOPPLE = 2.15; // his fall: the first part of it
 export const CRACKS = 2.15; // the floor cracks: the last part of it
 export const SEAL_FALL = 2.65; // between the breaking of the floor and the end of the scene below
 export const LANDING = 0.47; // what is left of that when the feet touch the ground
+export const HEART_EXPOSED = 0.93; // Vorrakai finishes rising and exposes the heart
 export const QUENCH = 1.7; // the hydra sinks
 // A tide of ash: how fast it runs, and half the width of its crest.
 export const TIDE = { speed: 360, half: 23 };

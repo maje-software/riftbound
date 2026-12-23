@@ -86,9 +86,10 @@ export function markOf(p, anyone = false) {
 
 // ---- Building a conversation ------------------------------------------------------------------------------------------
 // pages: what is said, one after the other. options: [{ op, id, label, tone }] after the last page.
-const show = (p, pages, options = []) =>
+const show = (p, pages, options = [], opening = false) =>
   emit({
     type: 'dialogue',
+    opening,
     who: { id: p.id, name: p.name, title: p.title, look: p.look, color: p.color, guard: p.guard, ghost: p.ghost, voice: p.voice },
     pages,
     options: [...options, { op: 'bye', label: 'Goodbye' }],
@@ -137,9 +138,10 @@ function greet(p) {
   return lines[n % lines.length];
 }
 function speakTo(p) {
+  const open = (pages, options) => show(p, pages, options, true);
   gameSfx('ui');
   if (hostile(p))
-    return show(p, [
+    return open([
       p.job === 'commander'
         ? p.side === 'sun'
           ? 'You’ve got some nerve, walking in here in Caelune colours. Guards!'
@@ -149,8 +151,7 @@ function speakTo(p) {
   const q = talkStep(p.id);
   if (q && stepOf(q).routes) {
     const s = stepOf(q);
-    return show(
-      p,
+    return open(
       s.pages,
       s.routes.map(([label, id], i) => ({
         op: i ? 'alternate' : 'heard',
@@ -161,8 +162,8 @@ function speakTo(p) {
       })),
     );
   }
-  if (q) return show(p, stepOf(q).pages, [{ op: 'heard', id: q.id, label: 'All right', tone: 'quest' }]);
-  show(p, greet(p), menu(p));
+  if (q) return open(stepOf(q).pages, [{ op: 'heard', id: q.id, label: 'All right', tone: 'quest' }]);
+  open(greet(p), menu(p));
 }
 // What the player chose. Returns nothing; every answer opens the next page.
 const OPS = {

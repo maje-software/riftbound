@@ -12,6 +12,7 @@ import { gust, stormStrength, weather } from '../render/weather.js';
 import { gale } from './gale.js';
 import { firstCoin } from './firstCoin.js';
 import { forgetTheme, musicTheme, playMusicStep } from './music.js';
+import { playRaid, stopRaid, updateRaid } from './raid.js';
 import { holdSongs, updateSongs } from './tracks.js';
 import { lineReady, prepareLines, say } from './bossVoices.js';
 import { frontSettings } from '../save/settings.js';
@@ -165,6 +166,7 @@ const PER_ACTOR = new Set(['springOff', 'touchdown', 'abyssFloor', 'abyssCatch',
 const heardAt = new Map(); // cue -> when it last started
 export function playSfx(k, e = {}) {
   if (!audible()) return;
+  if (k.startsWith('kiln:')) return playRaid(audio, k.slice(5));
   const remote = e.pid != null && e.pid !== localSlot?.id;
   if (playFoley(audio, k, e, localSlot?.avatar || player, 40 - voices, remote)) return;
   if (!PER_ACTOR.has(k)) {
@@ -306,6 +308,7 @@ export function updateAudio() {
   // Known before the silence below: a fight's song keeps its place while nothing is heard.
   const intense = inBattle(localSlot),
     theme = musicTheme(player.x, player.y, intense, ac.currentTime);
+  updateRaid(player, alive && audible());
   if (!alive || !audible()) {
     updateSongs(audio, theme, true);
     return restMusic();
@@ -338,6 +341,7 @@ function followWindow() {
   const { ac, master } = audio;
   clearTimeout(winding);
   if (!document.hidden) return void ac.resume().catch(() => {});
+  stopRaid();
   master.level = 0;
   master.gain.setTargetAtTime(0, ac.currentTime, 0.04);
   winding = setTimeout(() => {

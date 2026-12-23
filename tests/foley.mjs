@@ -176,6 +176,68 @@ try {
       frontSettings.voices = beforeVolume;
     }
 
+    // Match the actual Web Audio buffer to each supplied clip, including a second visit after closing.
+    const { talkFight } = await import('/src/quests/talk.js');
+    const { flushEvents } = await import('/src/ui/applyEvents.js');
+    const { updateAudio } = await import('/src/audio/audio.js');
+    const ids = ['ferrix', 'odo', 'drowned', 'hush', 'thirdcub', 'ninth'];
+    const signature = (b) => metrics(b.getChannelData(0)).signature;
+    const greetings = new Map();
+    for (const id of ids) {
+      const response = await fetch('/assets/voice/npc-' + id + '.mp3');
+      greetings.set(signature(await audio.ac.decodeAudioData(await response.arrayBuffer())), id);
+    }
+    check(greetings.size === ids.length, 'Missing or duplicate NPC recording');
+    const heard = [];
+    const makeSource = audio.ac.createBufferSource.bind(audio.ac);
+    audio.ac.createBufferSource = () => {
+      const source = makeSource();
+      const play = source.start.bind(source);
+      source.start = (...args) => {
+        const id = source.buffer && greetings.get(signature(source.buffer));
+        if (id) heard.push(id);
+        play(...args);
+      };
+      return source;
+    };
+    const visit = (id) => {
+      const p = personById(id);
+      __riftboundDebug.teleport(p.x, p.y);
+      talkFight.start();
+      flushEvents();
+      check(document.querySelector('#dialogue p').textContent.length > 0, 'Missing dialogue for ' + id);
+    };
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const settings = { fx: frontSettings.fx, master: frontSettings.master };
+    try {
+      for (const id of [...ids, 'ferrix']) {
+        const n = heard.length;
+        visit(id);
+        for (let i = 0; i < 100 && heard.length === n; i++) await wait(20);
+        check(heard.length === n + 1 && heard[n] === id, 'Expected one greeting from ' + id + ', heard ' + heard);
+        openDialogue({ who: personById(id), pages: ['Reply'], opening: false });
+        await wait(25);
+        check(heard.length === n + 1, 'Repeated greeting on reply');
+        closeDialogue();
+      }
+      const n = heard.length;
+      for (const key of ['fx', 'master', 'mute']) {
+        if (key === 'mute') toggleGameAudio();
+        else frontSettings[key] = 0;
+        updateAudio();
+        visit('ferrix');
+        await wait(40);
+        check(heard.length === n, 'Greeting ignored ' + key);
+        closeDialogue();
+        if (key === 'mute') toggleGameAudio();
+        Object.assign(frontSettings, settings);
+      }
+    } finally {
+      audio.ac.createBufferSource = makeSource;
+      Object.assign(frontSettings, settings);
+      updateAudio();
+    }
+
     const bus = { ac, fx: ac.createGain() };
     bus.fx.connect(ac.destination);
     playFoley(bus, 'release', { x: 5, z: 1800 }, { x: 5, z: 10 });

@@ -4,7 +4,7 @@ import { player, state } from '../core/state.js';
 import { ctx, stillCanvas } from './canvas.js';
 import { glow, shade } from './landscape.js';
 import { acrossFloor, beam } from './spellfront.js';
-import { aerie } from '../world/bellCaves.js';
+import { aerie, HEART_EXPOSED } from '../world/bellCaves.js';
 
 const { cos, sin, PI, min, max, hypot, atan2, floor } = Math;
 const tau = PI * 2;
@@ -335,7 +335,7 @@ function heart(time, struck) {
 // death: 0 to 1 as it sinks; idle: it sleeps before the rematch.
 export function vorrakai(boss, death = 0, idle = false) {
   const t = state.time,
-    risen = (idle ? 0.79 : ease(boss.anim / 0.93)) * (1 - ease(death));
+    risen = (idle ? 0.79 : ease(boss.anim / HEART_EXPOSED)) * (1 - ease(death));
   ctx.save();
   ctx.translate(boss.x, boss.y);
   shade(0, 2, 142, 62);

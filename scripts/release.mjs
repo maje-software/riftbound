@@ -18,6 +18,7 @@ if (!lab) {
 const mime = {
   '.webm': 'video/webm',
   '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
   '.woff2': 'font/woff2',
   '.svg': 'image/svg+xml',
   '.webp': 'image/webp',
@@ -29,8 +30,10 @@ function data(name) {
 const art = { riftFilm: readFileSync(folder + 'assets/video/rift.webm').toString('base64') };
 for (const f of ['grove.webp', 'realm.webp']) art[parse(f).name] = data('art/' + f);
 for (const f of readdirSync(folder + 'assets')) if (mime[extname(f)]) art[parse(f).name] = data('assets/' + f);
-for (const f of readdirSync(folder + 'assets/music')) if (f.endsWith('.mp3')) art['music-' + f] = data('assets/music/' + f);
-for (const f of readdirSync(folder + 'assets/voice')) art['voice-' + parse(f).name] = data('assets/voice/' + f);
+for (const f of readdirSync(folder + 'assets/music'))
+  if (mime[extname(f)]?.startsWith('audio/')) art['music-' + f] = data('assets/music/' + f);
+for (const dir of ['voice', 'kiln'])
+  for (const f of readdirSync(folder + 'assets/' + dir)) art[dir + '-' + parse(f).name] = data('assets/' + dir + '/' + f);
 let html = read(folder + 'index.html');
 // A build that looks different must not give a broken release without a word.
 function put(what, by) {

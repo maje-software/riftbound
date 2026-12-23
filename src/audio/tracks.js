@@ -27,8 +27,9 @@ const SONGS = {
   maw: 'bg_deep_below.mp3',
   mine: 'passacaglia_clockwork_heart.mp3',
   battle: 'last_man_standing_v2.mp3',
+  vaelrath: 'the-black-procession.wav',
 };
-const LEVEL = 0.4, // every song's volume on the music channel
+const LEVEL = 0.4, // default song volume on the music channel
   FADE_IN = 0.8, // time constants in seconds (about three times as long to the end)
   FADE_OUT = 0.5,
   STOP_AFTER = 2.5, // seconds after leaving until a song stops; back before that, it carries on where it was
@@ -86,6 +87,13 @@ export function updateSongs(audio, theme, silent) {
     }
     s.restart = true; // left (also while paused, e.g. respawned elsewhere): the next visit starts from the beginning
     if (s.el.paused) continue;
+    // Cut away from the previous score on the pull, and stop the dragon loop on death or a wipe.
+    if (file === SONGS.vaelrath || want === SONGS.vaelrath) {
+      s.el.pause();
+      s.gain.gain.setValueAtTime(0, t);
+      s.leaving = s.holding = 0;
+      continue;
+    }
     if (!s.leaving) {
       s.gain.gain.setTargetAtTime(0, t, FADE_OUT);
       s.leaving = t + STOP_AFTER;
@@ -107,16 +115,17 @@ export function updateSongs(audio, theme, silent) {
     return true;
   }
   s.holding = 0;
+  const level = theme === 'vaelrath' ? 0.26 : LEVEL; // The supplied WAV is 3.6 dB louder than the battle track.
   if (s.el.paused) {
     if (performance.now() < s.retryAt) return false;
     if (s.restart) s.el.currentTime = 0;
     s.from = t;
     s.el.play().catch(() => (s.retryAt = performance.now() + 5000)); // the browser may want a click first
-    s.gain.gain.setTargetAtTime(LEVEL, t, FADE_IN);
+    s.gain.gain.setTargetAtTime(level, t, FADE_IN);
   } else if (s.leaving) {
     // Back before it stopped: it carries on where it was.
     s.leaving = 0;
-    s.gain.gain.setTargetAtTime(LEVEL, t, FADE_IN);
+    s.gain.gain.setTargetAtTime(level, t, FADE_IN);
   }
   s.restart = false;
   return s.ready || t < s.from + WAIT;

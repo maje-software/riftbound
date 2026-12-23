@@ -373,7 +373,7 @@ export function lightLandscape(coast = false) {
   g.globalCompositeOperation = 'source-over';
   shade((0.12 * night + 0.09 * basin) * (1 - red), rgb(3));
   if (!low) {
-    for (const en of frameEnemies()) if (en.hp > 0 && Math.abs(en.x - cam.x - W / 2) < W / 2 + 100) body(en, 0.81);
+    for (const en of frameEnemies()) if (en.hp > 0 && !en.hidden && Math.abs(en.x - cam.x - W / 2) < W / 2 + 100) body(en, 0.81);
     for (const p of npcs) body(p, 0.88);
   }
   for (const s of slots) body(s.avatar, 1.22);

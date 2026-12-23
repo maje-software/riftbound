@@ -1,4 +1,5 @@
 // Possessed Dogmonkey waves.
+import { fieldHealth } from './health.js';
 import { canReach, spaceDistance } from '../combat/altitude.js';
 import { PLAYER_WALK_SPEED, world } from '../core/constants.js';
 import { announce, burst, gameSfx } from '../core/events.js';
@@ -20,7 +21,7 @@ export const dogmonkeyConfig = {
   waveSize: 3,
   maxAlive: 6,
   speed: PLAYER_WALK_SPEED * 2,
-  hp: 46,
+  hp: fieldHealth(46),
   damage: 9,
 };
 export function spawnDogmonkeyWave() {

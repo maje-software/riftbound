@@ -4,6 +4,7 @@ import { state, damageNumbers, localSlot, slots } from '../core/state.js';
 import { footing } from '../world/footing.js';
 import { playSfx } from '../audio/audio.js';
 import { ctx as g } from './canvas.js';
+import { drawGore, spill, stepGore } from './gore.js';
 const tint = {
   sword: '#ffbd69',
   hammer: '#ffc452',
@@ -39,6 +40,7 @@ export function showNumber(n) {
 export function hitSparks(n, z) {
   const { x, hitY, angle, weapon, crit, fallen } = n,
     y = hitY - z - 12;
+  spill(n, z);
   if (hits.length > 52) hits.shift();
   hits.push({
     x,
@@ -68,6 +70,7 @@ function prune(list, life, t) {
 }
 export function stepFX() {
   const t = state.time;
+  stepGore();
   prune(cinders, 0.45, t);
   prune(marks, 1.12, t);
   prune(hits, 0.36, t);
@@ -123,8 +126,9 @@ function diamond(x, y, r, h, col) {
   g.closePath();
   g.fill();
 }
-export function drawTracks(inView) {
+export function drawTracks(inView, stains = true) {
   const t = state.time;
+  if (stains) drawGore(inView, true);
   g.save();
   for (const m of marks) {
     if (!inView(m.x, m.y, 50)) continue;
@@ -216,6 +220,7 @@ export function drawImpacts(inView) {
     g.restore();
   }
   g.restore();
+  drawGore(inView, false);
 }
 
 export function torchTrail(e) {

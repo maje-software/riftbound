@@ -1,5 +1,6 @@
 // Shared footfalls, recovery, weapons and cloth for travelling combatants. Pose memory lives only in the renderer.
 import { state } from '../core/state.js';
+import { FOLLOW_THROUGH } from '../enemies/attacks.js';
 import { SWING } from '../enemies/soldiers.js';
 import { ctx as g } from './canvas.js';
 import { linear } from './gradients.js';
@@ -60,7 +61,8 @@ export function motion(e, look, target) {
     p.walk += (sat(step / (Math.max(0.005, dt) * 42)) - p.walk) * (1 - Math.exp(-Math.max(0, dt) * 18));
   }
   // Interpolated frames sometimes repeat the last position. Keep a patrol's direction between ticks.
-  const facing = target && e.ai?.state !== 'combat' ? (step > 0.1 ? dx / step : 0) : look;
+  const traveling = target && (e.ai?.state !== 'combat' || e.fleeing);
+  const facing = e.blow ? Math.cos(e.blow.face) : traveling ? (step > 0.1 ? dx / step : 0) : look;
   if (Math.abs(facing) > 0.09) p.facing = Math.sign(facing);
   p.x = e.x;
   p.y = e.y;
@@ -72,13 +74,11 @@ export function motion(e, look, target) {
   p.sway = Math.sin(p.phase - 0.61) * p.walk;
   p.turn = p.sway * 0.055 + p.walk * p.slip * 0.115 + p.stagger * (0.18 + 0.04 * Math.sin(now * 24));
   p.hit = sat((e.hit || 0) / 0.16);
-  // Ordinary creatures deal contact damage. Use the victim's real invulnerability timer as their recovery.
-  const reach = (e.r || 16) + (target?.r || 14);
-  const d = target ? Math.hypot(e.x - target.x, e.y - target.y) : Infinity;
-  const contact = target && (!e.ai || e.ai.state === 'combat') && d < reach + 15 && !e.roost && !(e.stun > 0);
+  // The attacker owns this rhythm. Nearby players can dodge without changing the pose.
   const oldWind = p.wind || 0;
-  p.wind = contact ? sat(1 - (d - reach - 4) / 11) * sat(1 - (target.inv || 0) / 0.28) : 0;
-  p.strike = contact && d < reach + 7 && target.inv <= 0.66 ? sat(((target.inv || 0) - 0.4) / 0.25) : 0;
+  const left = e.blow ? e.blow.at - now : 0;
+  p.wind = left > 0 ? sat(1 - left / e.blow.wind) : 0;
+  p.strike = e.blow && left <= 0 ? sat(1 + left / FOLLOW_THROUGH) : 0;
   if (e.kind === 'soldier') {
     p.wind = e.cool > 0 ? sat(1 - e.cool / 0.3) : 0;
     p.strike = sat((e.swing || 0) / SWING);

@@ -31,6 +31,7 @@ import { collides } from '../world/collision.js';
 import { putHome } from '../enemies/mobs.js';
 import { endBuffs } from './buffs.js';
 import { protect } from './damage.js';
+import { dismount } from './mounts.js';
 import { progress } from './progress.js';
 import { belfryGate } from '../world/relief.js';
 import { warrenGate } from '../world/warren.js';
@@ -183,6 +184,7 @@ export function updateDowned(dt) {
 }
 export function endScreen() {
   if (state.deathSequence) return;
+  dismount();
   curSlot.recap = {
     at: state.time,
     hits: (curSlot.lastHits || []).map((h) => ({ ...h })),

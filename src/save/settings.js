@@ -18,6 +18,7 @@ export const frontSettings = {
   scenery: true,
   wings: true,
   flashes: true,
+  gore: true,
   fps: false,
   position: false,
   meter: true,

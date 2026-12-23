@@ -53,6 +53,7 @@ import { drawMawScene } from '../encounters/maw.draw.js';
 import { layerOf } from '../world/layers.js';
 import { npcs, structures, trees } from '../world/map.js';
 import { drawCombat, drawCrossing, drawParty, drawTradersAndChests } from './actors.js';
+import { drawGore } from './gore.js';
 import { H, W, cam, ctx } from './canvas.js';
 import { drawDeepScene } from './caves.js';
 import { drawCity } from './city.js';
@@ -187,6 +188,8 @@ function scene(realm, place) {
   // Trees, wild decor, mountains, Emberwatch's houses: all upright scenery in one pass, ordered by where each stands.
   for (const a of art) if (!a.rigid) a.above?.();
   projectLandscape();
+  // Landed drops have already been projected at impact. Keep them beneath trees, buildings and raised warnings.
+  drawGore(inView, true);
   drawOutcrops(cam.x, cam.y, W, H);
   drawScarps();
   drawChasms();
@@ -224,7 +227,7 @@ function scene(realm, place) {
     }
   lap('draw.people');
   drawCrossing();
-  drawCombat(inView);
+  drawCombat(inView, { stains: false });
   lap('draw.combat');
   drawParty(true);
   for (const a of art) a.front?.();

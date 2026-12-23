@@ -200,6 +200,7 @@ export function dealSpellDamage(target, amount, skillIndex, source = skillIndex)
   const dealt = Math.max(0, target.practice ? amount : Math.min(amount, target.hp));
   if (dealt <= 0) return 0;
   aggroMobOnDamage(target);
+  if (target.hidden) target.hidden = false;
   if (target.practice) target.received += dealt;
   else target.hp -= dealt;
   if (target.kind === 'riftTitan') noteTitanHit(target);

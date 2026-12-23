@@ -1,4 +1,5 @@
 // The Black Death. Each five-wave act ends in a duel with the Black Court's Death Knight.
+import { fieldHealth } from '../enemies/health.js';
 import { awardChoice } from './boons.js';
 import { announce, burst, fightSfx, gameSfx, shakeAtLeast, toast } from '../core/events.js';
 import { alivePlayers, nearestAlive, scaleFor } from '../core/party.js';
@@ -72,7 +73,7 @@ function arenaSpawn(group) {
       champion = type === KNIGHT;
     const angle = offset + (i * Math.PI * 2) / squad.length;
     const distance = champion ? 282 : 355 + simRng() * 99;
-    const hp = Math.round(t.hp * scale);
+    const hp = Math.round(fieldHealth(t.hp) * scale);
     enemies.push({
       kind: 'arena' + type,
       name: t.kind,

@@ -1,4 +1,5 @@
 // The Verdant Covenant dungeon: portal, wings, bosses, rewards, warning circles.
+import { beginBlow, cancelBlow, swinging } from '../enemies/attacks.js';
 import { canReach, spaceDistance } from '../combat/altitude.js';
 import { advanceMark, enemyShot, spawnHazard } from '../combat/hazards.js';
 import { BOSS_DAMAGE, BOSS_SHOT_SPEED, DUNGEON_BOUNDS, DUNGEON_GATE, pocketAt } from '../core/constants.js';
@@ -297,6 +298,7 @@ export function preyOf(e) {
     least = Infinity;
   for (const s of slots) {
     if (!standing(s)) continue;
+    if (s.id === e.ai?.swingPid) return s;
     const a = s.avatar,
       far = spaceDistance(e, a) * (classOf(a).duty === 'front' ? 0.78 : 1) * (a.stealthUntil > state.time ? 2.5 : 1);
     if (far <= least) [prey, least] = [s, far];
@@ -305,7 +307,7 @@ export function preyOf(e) {
 }
 function updateDungeonMob(e, dt) {
   const s = e.hp > 0 && preyOf(e);
-  if (!s) return;
+  if (!s) return cancelBlow(e);
   asPlayer(s, () => {
     const r = dungeonRooms[e.wing],
       damage = r.damage * BOSS_DAMAGE,
@@ -318,9 +320,11 @@ function updateDungeonMob(e, dt) {
     if (e.arrival > 0) return;
     const speed = e.speed * (e.slow > 0 ? 0.55 : 1),
       target = ranged ? 240 : e.dungeonBoss ? 100 : 38;
-    if (dd > target) moveEntity(e, (dx / dd) * speed * dt, (dy / dd) * speed * dt);
-    if (dd < e.r + player.r + 8 && player.inv <= 0 && canReach(e, player, 'melee'))
-      hurtPlayer(e.dungeonBoss ? damage : 18 + e.wing * 4, 0.65, 8, 'VERDANT ASSAULT');
+    // Keep the next cast on its own clock. A melee-only guardian always has a basic attack.
+    const busy = e.blow && swinging(e, dd, e.dungeonBoss ? damage : 18 + e.wing * 4, hurtPlayer);
+    const casting = (e.dungeonBoss || e.variant !== 0) && e.attackIn < 0.87;
+    if (!busy && (casting || !beginBlow(e, dd)) && dd > target)
+      moveEntity(e, (dx / dd) * speed * dt, (dy / dd) * speed * dt);
     e.attackIn -= dt;
     if (e.attackIn > 0) return;
     if (!e.dungeonBoss) {

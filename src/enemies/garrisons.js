@@ -1,4 +1,7 @@
 // Stream camp defenders around the party, with the host owning combat, cooldowns and guard locks.
+import { cancelBlow } from './attacks.js';
+import { leavePack } from './hunts.js';
+import { fieldHealth } from './health.js';
 import { checkOrders, postSquad, resetDuty } from './tactics.js';
 import { slots, state } from '../core/state.js';
 import { setSupport } from '../world/elevation.js';
@@ -25,7 +28,7 @@ function squad(site) {
     const d = i % 2 ? 73 : 52;
     const homeX = site.x + Math.round(Math.cos(a) * d),
       homeY = site.y + Math.round(Math.sin(a) * d);
-    const hp = Math.round(scale * (leader ? 96 : ranged ? 36 : 43 + (i % 3) * 4));
+    const hp = fieldHealth(Math.round(scale * (leader ? 96 : ranged ? 36 : 43 + (i % 3) * 4)));
     return {
       outpost: site.id,
       guardId: site.chest?.legacyId,
@@ -72,6 +75,8 @@ function sleep(site) {
     e.y = e.homeY;
     e.ai.state = 'idle';
     resetDuty(e);
+    cancelBlow(e);
+    leavePack(e);
     e.hit = e.stun = e.slow = 0;
   }
   active.delete(site.id);

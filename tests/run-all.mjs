@@ -68,6 +68,8 @@ const suites = [
   ['Dungeon casts and recovery', 'tests/vault-motion.mjs'],
   ['Residents, travellers and companions', 'tests/residents-motion.mjs'],
   ['Raid and field attack animation', 'tests/field-motion.mjs'],
+  ['Mounted forest skirmishes on host and guest', 'tests/hunts.mjs', relayArgs],
+  ['Blood and gore on host and guest', 'tests/gore.mjs', relayArgs],
   ['Living World day and night', 'tests/day.mjs'],
   ['Living World passages and hazards','tests/living-world.mjs'],
   ['Living World hero motion and wings', 'tests/living-rig.mjs'],

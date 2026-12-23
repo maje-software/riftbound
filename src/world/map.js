@@ -1,4 +1,5 @@
 // Hand-placed world: landmarks, NPCs, enemies, rocks, trees, cows, altars and their start positions.
+import { fieldHealth } from '../enemies/health.js';
 import {
   ABYSS_BORDER,
   DUNGEON_GATE,
@@ -128,8 +129,8 @@ export const mobAt = (kind, x, y, hp, extra, ai) => ({
   y,
   homeX: x,
   homeY: y,
-  hp,
-  max: hp,
+  hp: fieldHealth(hp),
+  max: fieldHealth(hp),
   r: 18,
   speed: 80,
   hit: 0,
@@ -138,6 +139,7 @@ export const mobAt = (kind, x, y, hp, extra, ai) => ({
   respawnDelay: 90,
   homePatrolIndex: 0,
   ai: {
+    baseHp: hp,
     state: 'idle',
     returnX: null,
     returnY: null,
@@ -334,6 +336,7 @@ export function wildGround(x, y, pad) {
 function wakeFirstMobs() {
   for (const e of enemies) {
     Object.assign(e, { homeX: e.x, homeY: e.y, respawn: 0, respawnDelay: e.rare ? 45 : 9, homePatrolIndex: e.patrolIndex || 0 });
+    e.max = e.hp = fieldHealth(e.max);
     e.ai = {
       state: 'idle',
       returnX: null,

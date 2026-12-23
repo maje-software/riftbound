@@ -319,7 +319,7 @@ function markFolk({ g, scale, small, pocket, plan, layer, put }) {
     for (const [p, m] of questGivers()) put(p.x, p.y, p.name, (x, y) => sign(g, x, y, m, '#ffd23c', small ? 16 : 20));
   if (scale > 0.045)
     for (const e of enemies)
-      if (e.hp > 0 && Math.abs(e.x - player.x) < 1500 && Math.abs(e.y - player.y) < 1200)
+      if (e.hp > 0 && !e.hidden && Math.abs(e.x - player.x) < 1500 && Math.abs(e.y - player.y) < 1200)
         put(e.x, e.y, '', (x, y) =>
           dot(g, x, y, e.kind === 'elite' ? 3.4 : 2.2, e.friend ? (e.side === 'sun' ? '#ffcc73' : '#95ede9') : '#ff4a5c'),
         );

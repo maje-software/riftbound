@@ -20,6 +20,7 @@ import { asPlayer, frostNovaFx, pickups, player, projectiles, slots, state, worl
 import { fightOf, fights } from '../encounters/fights.js';
 import { ritual, nearSeal } from '../encounters/ritual.js';
 import { encounterActive } from '../encounters/rules.js';
+import { cancelBlow, quarry } from '../enemies/attacks.js';
 import { updateCow } from '../enemies/cows.js';
 import { dogmonkeyConfig, spawnDogmonkeyWave, updateDogmonkey } from '../enemies/dogmonkeys.js';
 import { updateGarrisons } from '../enemies/garrisons.js';
@@ -204,7 +205,7 @@ function tickCreatures(dt) {
 function tickCreature(en, dt, someoneOutside) {
   if (en.practice) return;
   if (en.pulse || en.nextPulse || en.ai?.state === 'combat') auraStep(en);
-  if (en.hp > 0 && en.stun > 0) return;
+  if (en.hp > 0 && en.stun > 0) return cancelBlow(en);
   if (!someoneOutside && !pocketAt(en.x, en.y)) return;
   const { x, y } = en,
     fight = fightOf(en);
@@ -220,7 +221,7 @@ function tickCreature(en, dt, someoneOutside) {
   } else if (en.hp > 0 && en.ai?.state === 'return' && outOfSight(en)) {
     putHome(en); // nobody sees how it gets there; some never would, with a river in between
   } else {
-    asPlayer(nearestAlive(en), () => updateMob(en, dt));
+    asPlayer(quarry(en), () => updateMob(en, dt));
     keepPeace(en, x, y, answerBreach);
   }
 }

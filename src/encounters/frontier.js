@@ -1,4 +1,5 @@
 // Expeditions at the three frontier sites, their waves and rewards.
+import { fieldHealth } from '../enemies/health.js';
 import { grantPattern, dropRelic, equipmentBases } from '../items/gear.js';
 import { canReach, spaceDistance } from '../combat/altitude.js';
 import { advanceMark, enemyShot, hitOnce, spawnHazard } from '../combat/hazards.js';
@@ -142,7 +143,7 @@ function spawnFrontierWave(f, s) {
     const a = (i * 6.283) / n + simRng() * 0.3,
       r = 270 + simRng() * 95;
     enemies.push(
-      newFrontMob(s, s.x + Math.cos(a) * r, s.y + Math.sin(a) * r, Math.round(s.hp * scale), {
+      newFrontMob(s, s.x + Math.cos(a) * r, s.y + Math.sin(a) * r, Math.round(fieldHealth(s.hp) * scale), {
         r: 20 + (i % 3) * 3,
         speed: s.speed * (1 + f.wave * 0.05),
         damage: Math.round(s.damage * (1 + (player.level - 1) * 0.025)),

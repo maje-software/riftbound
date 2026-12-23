@@ -2,8 +2,13 @@
 import { personById } from '../quests/people.js';
 import { landClear } from './city.js';
 import { addWall, collides, forgetTrees, freeSpot } from './collision.js';
-import { respawnPoint, easyMob, enemies, fellTrees, npcs, traders } from './map.js';
-import { districts } from './relief.js';
+import { worldClear } from './discoveries.js';
+import { ledgeAt, setSupport } from './elevation.js';
+import { atGate } from './expeditions.js';
+import { respawnPoint, easyMob, enemies, fellTrees, mobAt, npcs, traders } from './map.js';
+import { refugeAt } from './refuges.js';
+import { regionAt } from './regions.js';
+import { districtAt, districts } from './relief.js';
 
 // The district: its name shows on the screen and the map, and it has its own music (audio/music.js, theme 'ember').
 export const EMBERWATCH = { id: 'ember', name: 'Emberwatch', color: '#ffc46a', x: 0, y: 0, rx: 2010, ry: 1580 };
@@ -113,4 +118,53 @@ function outerWatch(sx, sy) {
     }
   }
   forgetTrees(gone);
+}
+
+// Place each crew together just beyond the watch's beast hunt. Search outwards from its trail
+// after all other sites have settled, so it never rerolls a tree, chest or existing enemy.
+export function setupForestBandits() {
+  for (const [dx, dy] of [
+    [180, -1810],
+    [1530, -1470],
+    [1660, 1180],
+  ]) {
+    for (let i = 0; i < 128; i++) {
+      const d = 44 * Math.sqrt(i),
+        cx = respawnPoint.x + dx + Math.round(d * Math.cos(i * 2.4)),
+        cy = respawnPoint.y + dy + Math.round(d * Math.sin(i * 2.4));
+      if (collides(cx, cy, 110) || enemies.some((e) => Math.abs(e.x - cx) < 240 && Math.hypot(e.x - cx, e.y - cy) < 240))
+        continue;
+      const crew = [
+        [cx - 76, cy + 8],
+        [cx + 36, cy - 68],
+        [cx + 48, cy + 62],
+      ];
+      if (
+        crew.some(
+          ([x, y]) =>
+            regionAt(x, y).id !== 'forest' ||
+            districtAt(x, y) ||
+            refugeAt(x, y, 265) ||
+            atGate(x, y) ||
+            ledgeAt(x, y) ||
+            !worldClear(x, y),
+        )
+      )
+        continue;
+      for (const [j, [x, y]] of crew.entries()) {
+        const bandit = mobAt(
+          'bandit',
+          x,
+          y,
+          60,
+          { name: 'Greenwood Bandit', speed: 104, damage: 11, r: 15, respawnDelay: 30 },
+          { aggroRadius: 265, leashDistance: 620, combatSpeed: 1.35 },
+        );
+        if (j === 0) bandit.ambusher = bandit.hidden = true;
+        if (j === 1) Object.assign(bandit, { name: 'Greenwood Cutthroat', cutthroat: true });
+        enemies.push(setSupport(bandit));
+      }
+      break;
+    }
+  }
 }

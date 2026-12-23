@@ -1,5 +1,5 @@
 // Field uniforms, settlement health bars, the capture standard and short-lived battle debris.
-import { ctx as g } from './canvas.js';
+import { ctx as g, inView } from './canvas.js';
 import { drawSoldier, label, flag } from './war.js';
 import { drawResident } from './townsfolk.js';
 import { shape, oval, line } from './horses.js';
@@ -32,43 +32,93 @@ function mob(e) {
     g.restore();
   }
 }
+function fallenHead(coat) {
+  oval(0, 0, 9.5, 9, '#231925');
+  oval(0, 1, 7.8, 6.7, '#c67d56');
+  oval(1, 0, 6.2, 5, '#ffc18b');
+  oval(-6, -1, 3.7, 7, '#703c31', 0.27);
+  oval(-1, -5, 10, 5.6, '#231925', 0.12);
+  oval(-1, -5, 8.6, 4.3, coat, 0.12);
+  line('#e9b366', 1.6, [-9, -4], [8, -2]);
+  line('#442334', 1.6, [-3, 0], [-1, 1]);
+  line('#442334', 1.6, [6, 0], [4, 1]);
+  line('#844136', 1.1, [1, 4], [3, 4]);
+}
+function sleeve(coat) {
+  line('#281a25', 8, [-8, 0], [3, 0], [8, -2]);
+  line(coat, 5.6, [-8, 0], [3, 0], [8, -2]);
+  line('#ebb15f', 1.8, [3, -3], [4, 3]);
+  oval(9, -2, 3.3, 3.1, '#e7ad79');
+}
 function fall(f) {
   const age = state.time - f.at,
-    t = Math.min(1, age * 2);
-  if (age < 0 || age > 2.1) return;
+    t = Math.min(1, age * 2),
+    sever = frontSettings.gore && !f.fire;
+  if (age < 0 || age > 2.1 || !inView(f.x, f.y, 75, 340)) return;
   g.save();
-  g.translate(f.x, f.y - terrainZ(f.x, f.y));
+  // The landscape pass projects this layer onto the hills.
+  g.translate(f.x, f.y);
   g.scale(f.face, 1);
+  g.lineCap = g.lineJoin = 'round';
   g.globalAlpha = Math.min(1, (2.1 - age) * 2);
   oval(0, 1, 24, 6, '#21152999');
+  if (sever && age > 0.29) {
+    const r = 1 - Math.max(0, 1 - (age - 0.29) * 1.65) ** 3;
+    oval(-21, 2, 19 * r, 7 * r, '#590c24');
+    oval(-27, 3, 11 * r, 4 * r, '#a61632');
+    oval(-42, 5, 3 * r, 1.3 * r, '#85112a');
+    oval(29, 4, 8 * r, 3 * r, '#690f29');
+  }
   g.save();
-  g.rotate(-1.47 * t);
-  line('#23192a', 9, [2, -16], [10, 0]);
-  line('#171521', 15, [0, -8], [0, -26]);
-  line(f.fire ? '#432e32' : f.coat, 11, [0, -8], [0, -26]);
-  line('#efa755', 2, [-7, -12], [7, -12]);
-  if (f.fire || !f.head) oval(0, -32, 8, 9, '#cb956e');
-  if (f.fire || f.head) line('#4f3741', 7, [3, -24], [10, -12]);
-  g.restore();
-  if (!f.fire) {
+  g.rotate(-1.47 * t * t);
+  const coat = f.fire ? '#432e32' : f.coat;
+  for (const side of [-1, 1]) {
+    const x = 4 * side;
+    line('#231925', 7, [x, -12], [x + 1.5, -5], [x, 0]);
+    line('#644144', 4.5, [x, -12], [x + 1.5, -5], [x, 0]);
+    oval(x + 0.5, 0, 4.4, 2.9, '#302030');
+  }
+  shape('#1c1522', [-9, -7], [-7, -26], [7, -26], [9, -7]);
+  shape(coat, [-7, -9], [-5, -25], [5, -25], [7, -9]);
+  shape('#170b293b', [-6, -23], [4, -9], [-7, -9]);
+  line('#efa755', 2, [-7, -13], [7, -13]);
+  oval(0, -13, 2.3, 2.4, '#ffd37e');
+  if (!sever || !f.head) {
     g.save();
-    g.translate(37 * t, -26 * (1 - t) - Math.abs(Math.sin(t * 4.6)) * 24 * (1 - t) - 3);
-    g.rotate(t * 8);
+    g.translate(0, -32);
+    fallenHead(coat);
+    g.restore();
+  }
+  if (!sever || f.head) {
+    g.save();
+    g.translate(5 - 6 * t, -16);
+    g.rotate(1.22 + t);
+    sleeve(coat);
+    g.restore();
+  }
+  if (sever) oval(f.head ? 0 : 5, f.head ? -26 : -21, f.head ? 5 : 3, 2.5, '#cf1b37');
+  g.restore();
+  if (sever) {
+    // First arc, a short bounce, then roll to rest.
+    const u = Math.min(1, age / 0.39),
+      v = Math.min(1, Math.max(0, (age - 0.39) / 0.2)),
+      x = 28 * u + 11 * v,
+      h = (1 - u) * ((f.head ? 26 : 16) + 58 * u) + 25 * v * (1 - v);
+    oval(x, 2, 7, 2.4, '#1e102568');
+    g.save();
+    g.translate(x, -h - (f.head ? 6 : 2));
+    g.rotate(u * 5 + v * 1.6);
     if (f.head) {
-      oval(0, 0, 9, 8, '#281d2a');
-      oval(0, 1, 7, 6, '#dfae80');
-      oval(0, -3, 8, 5, '#53352b');
-      line('#42232a', 2, [-5, 1], [-2, 2]);
-      line('#42232a', 2, [4, 1], [2, 2]);
+      oval(0, 7, 5, 2, '#ca1730');
+      fallenHead(coat);
     } else {
-      line('#281a25', 8, [-8, 0], [8, 0]);
-      line(f.coat, 6, [-8, 0], [7, 0]);
-      oval(8, 0, 3, 4, '#d69664');
+      sleeve(coat);
+      oval(-8, 0, 2, 3.5, '#d1203f');
     }
     g.restore();
-  } else {
+  } else if (f.fire) {
     for (let i = 0; i < 11; i++) {
-      const x = i * 3.6 - 35,
+      const x = (i * 3.6 - 35) * (0.54 + 0.46 * t * t) + 8 * (1 - t * t),
         u = (age * 2 + i * 0.37) % 1,
         y = -5 - 25 * u;
       shape('#dc4214b3', [x - 7, 1], [x + 3 * Math.sin(age * 17 + i), y - 16], [x + 9, 1]);
@@ -78,8 +128,10 @@ function fall(f) {
   }
   g.restore();
 }
-function above() {
+function ground() {
   for (const f of muster.fallen) fall(f);
+}
+function above() {
   for (const s of muster.shots) {
     const u = Math.min(1, (state.time - s.at) / 0.2),
       y = s.y - terrainZ(s.x, s.y) - 20,
@@ -116,4 +168,4 @@ function above() {
     g.restore();
   }
 }
-export const residentArt = { mob, above, reach: 125 };
+export const residentArt = { mob, ground, above, reach: 125 };

@@ -21,11 +21,19 @@ Use [class abilities](../src/player/abilities/), [specialisation signatures](../
 
 ## Mounted and flying combat
 
-Basic attacks, class abilities, legendary weapon arts, signatures and ultimates work in the saddle or with wings out. Casting interrupts the whistle while summoning a mount. A hit can still throw the rider. Normal costs, cooldowns, melee reach, terrain cover, fall restrictions and boss flight ceilings still apply.
+Basic attacks, class abilities, legendary weapon arts, signatures and ultimates work in the saddle or with wings out. Casting interrupts the whistle while summoning a mount. Taking damage keeps you in the saddle and restarts the five-second wait before mounting again. Dashing, falling or going down dismounts you. Normal costs, cooldowns, melee reach, terrain cover, fall restrictions and boss flight ceilings still apply.
 
 - [Ranger](../src/player/abilities/ranger.js) keeps the selected world point through a moving draw in the saddle or in flight. Changing layers or teleporting cancels a pending release. On foot the original draw angle holds.
 - [Flight](../src/player/flight.js) allows return fire for five seconds after casting at cruising height. [Shots](../src/player/strike.js) descend from the caster’s height, including shots straight down. Blink follows flight boundaries.
 - A winged [Charge](../src/player/onslaught.js) checks the ground path and flight boundaries, dips into shield range and leaves the wings open. Only its position correction restores flight height on the guest. Ordinary teleports still clear flight.
+
+## Enemy attacks and forest encounters
+
+- [Basic attacks](../src/enemies/attacks.js) lock a target, facing and reach. Step out of the orange sector, gain height or stun the attacker before impact. The host rechecks reach and invulnerability. Archers keep shooting at range and can strike up close. [All elite types](../src/enemies/elites.js) can jab between specials. Guard orders, soldier attacks and scripted boss rotations keep their own timing.
+- [Weak enemies](../src/enemies/health.js) have 2.5 times their base HP, rounded to whole points, at 100 base HP or below. The bonus applies once when creating the enemy, before regional or wave scaling. Camp defenders use their authored tier. For example, an Emberwatch wolf starts at 93 HP and a Greenwood bandit at 150. Companions, civilians and bosses keep their own stats.
+- [Wolf packs](../src/enemies/hunts.js) are a playtest. Up to five nearby wolves pursuing the same hero move around the flanks and take turns rushing in. An obstructed wolf eventually yields its turn. Ranger companions stay under their owner's control.
+- Three [Greenwood crews](../src/world/emberwatch.js) wait on the forest approaches north, northeast and southeast of Emberwatch. Each has a hooded bandit, a red-masked cutthroat and a concealed ambusher. A nearby glint gives the ambusher away. Damage or closing to 92 world units reveals it. You can hit a hidden target with an aimed shot or area attack.
+- At 28% health or less a bandit breaks off, runs toward help and tries to sound its horn. Only nearby idle bandits within 208 world units can answer. A runner who gets home needs ten uninterrupted seconds to recover. The [mounted co-op check](../tests/hunts.mjs) follows warnings, damage, reinforcements and wolf attacks on both clients.
 
 ## Pace, equipment and compatibility
 
@@ -53,8 +61,6 @@ Basic attacks, class abilities, legendary weapon arts, signatures and ultimates 
 
 ## Combat corrections and unresolved reports
 
-**Implemented in specific enemy families.** The Lumenfall screenshot clarification (note 13) asked for real close-range hits between cone specials. [Elite AI](../src/enemies/elites.js) gives knight, beast, rider and golem looks a separate timed jab, locks a victim, then checks reach, elevation and invulnerability again at contact. Movement can avoid it. Ordinary creatures have their own attack paths. Avoid assuming every ranged mob received a melee attack or adding unavoidable damage every frame.
-
 **Verified behaviour, unresolved intent.** A screenshot showed the Royal messenger and caravan with friendly health bars. [Road traffic](../src/world/passers.js) supplies no faction side for those travellers. [Muster](../src/encounters/muster.js) needs a side opposed to the party pledge and an unprotected target. [Combat](../src/player/combat.js) excludes friends. This explains a green bar even after pledging. The exact save, location and runtime scene were unavailable.
 
-The requested burning and decapitation exist in limited form. [Elemental state](../src/combat/elements.js) and muster deaths feed a [brief visual effect](../src/render/muster.js). Active fire or scorch selects burning. Some other deaths show the head variant based on position. The queue expires after about 2.15 seconds. There is no general player-triggered execution here. Confirm which travellers should carry allegiance and what the intended trigger is before changing neutrality, quest protection or faction rules. To reproduce, compare a neutral passer with an unprotected enemy of the opposite faction and record the killing effect.
+[Elemental state](../src/combat/elements.js) and muster deaths select burning or an arm or head fall. [The graphics option](direction.md#motion-light-and-sound) controls visible gore. Traveller allegiance, quest protection and player-triggered executions are separate decisions. To reproduce a report, compare a neutral passer with an unprotected enemy of the opposite faction and record the killing effect.

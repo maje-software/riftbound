@@ -44,7 +44,7 @@ export function foesNear(x, y, r, withCows = true, source = player, mode = 'area
 // Only the nearest of them. fits: a further condition.
 export function nearestFoe(x, y, r, source = player, mode = 'area', fits = null) {
   const centre = centreAt(x, y, source);
-  for (const [, t] of within(centre, r, false)) if ((!fits || fits(t)) && canReach(centre, t, mode)) return t;
+  for (const [, t] of within(centre, r, false)) if (!t.hidden && (!fits || fits(t)) && canReach(centre, t, mode)) return t;
   return null;
 }
 // Damage any target as the current player (crits, numbers, aggro, mastery XP and kills included).

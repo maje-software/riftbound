@@ -51,7 +51,7 @@ import { finishChests, initCovenantWorld, setupChests } from './world/chests.js'
 import { setupCollision } from './world/collision.js';
 import { setupDiscoveries } from './world/discoveries.js';
 import { setupLedges } from './world/ledges.js';
-import { setupEmberwatch } from './world/emberwatch.js';
+import { setupEmberwatch, setupForestBandits } from './world/emberwatch.js';
 import { respawnPoint, setupMap } from './world/map.js';
 import { setupSky } from './world/sky.js';
 import { setupWaypoints } from './world/waypoints.js';
@@ -156,6 +156,7 @@ setupWayhouses();
 setupBurrows();
 finishChests();
 clearGateways();
+setupForestBandits();
 await buildStage('Painting the ground', 0.97);
 await groundReady();
 loading.remove();

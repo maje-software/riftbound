@@ -1,4 +1,5 @@
 // Lore, supply caches, sanctuaries, wilderness props and resident wildlife.
+import { fieldHealth } from '../enemies/health.js';
 import {
   ABYSS_BORDER,
   DUNGEON_GATE,
@@ -249,7 +250,7 @@ export function setupDiscoveries() {
     for (let i = 0; i < FRONTIER_WILD; i++)
       place(60, point, fits, ({ x, y }) =>
         enemies.push(
-          newFrontMob(site, x, y, Math.round(site.hp * 0.85), {
+          newFrontMob(site, x, y, fieldHealth(Math.round(site.hp * 0.85)), {
             wild: true, // wildlife rather than part of an attack (encounters/frontier.js)
             survivesWipe: true,
             homeX: x,

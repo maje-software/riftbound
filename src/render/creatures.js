@@ -1,4 +1,5 @@
 // Cows, dogmonkeys and regular enemies.
+import { drawSwing } from './skirmish.js';
 import { drawRabbit } from './hares.js';
 import { drawWildling } from './wildlings.js';
 import { clamp } from '../core/math.js';
@@ -346,6 +347,7 @@ function drawDogmonkey(e) {
   ctx.fillRect(e.x - 19, barY + 1, 38 * clamp(e.hp / e.max, 0, 1), 3);
 }
 export function drawCreature(e) {
+  if (e.blow && !e.stun) drawSwing(e);
   const art = encounterArt()[fightOf(e)?.id];
   if (art) {
     art.mob(e);

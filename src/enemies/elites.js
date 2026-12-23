@@ -441,7 +441,7 @@ export function updateElite(e, dt) {
   engage(e, m);
   // Short weapon checks have their own cadence between specials. Lock the victim,
   // then recheck reach and evasion at contact so a retreat or jump can dodge.
-  if (d.melee && at.d <= e.r + foe.r + 26 && canReach(e, foe, 'melee') && !(m.nextJab > state.time)) {
+  if (at.d <= e.r + foe.r + 26 && canReach(e, foe, 'melee') && !(m.nextJab > state.time)) {
     const slot = m.slot;
     e.face = at.a;
     e.act = 'jab';
@@ -484,8 +484,6 @@ export function updateElite(e, dt) {
   const goal = wayOf(e, foe);
   if (goal !== foe || at.d > e.r + 34) walk(e, goal.x, goal.y, d.speed, dt);
   else e.face = at.a;
-  if (!d.melee && m.slot && at.d < e.r + foe.r + 6 && canReach(e, foe, 'melee'))
-    asPlayer(m.slot, () => player.inv <= 0 && hurtPlayer(d.share * 0.5 * player.max, 0.65, 7, d.name));
 }
 function killElite(e) {
   const d = ROSTER[e.type];

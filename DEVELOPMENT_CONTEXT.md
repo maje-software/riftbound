@@ -24,7 +24,8 @@ Local Codex, ChatGPT and the development partner share decisions through Git. Ch
 - **Implemented.** The [second file-by-file review](docs/engineering.md#second-file-by-file-review-23-december) moved shared pieces into modules of their own, gave all painted pictures one memory limit and corrected [rules](docs/gameplay.md#pace-equipment-and-compatibility) in fights, the war and co-op. Its relay changes are live since the same day, apart from two later corrections.
 - **Approved direction.** Distinct, readable silhouettes, grounded movement and meaningful progression. **Rejected** shortcuts include dressing identical assets with size or tint changes alone and filling the screen with overlapping effects.
 - **Implemented.** The [item art sample and enclosed helmets](docs/direction.md#ui-and-item-art) are in game. Gather partner feedback before extending the catalogue. Terrain-following art still needs [individual decisions](TERRAIN-ASSETS.md).
-- **Open.** Royal messengers can be friendly by construction. The desired hostility and extent of finishing effects need clarification. The exact reported scene remains unverified.
+- **Playtest.** [Forest crews, wolf packs and basic attacks](docs/gameplay.md#enemy-attacks-and-forest-encounters) accompany the weak-enemy health increase. Hits leave riders mounted. Each browser controls [blood and gore](docs/direction.md#motion-light-and-sound).
+- **Open.** Royal messengers can be friendly by construction. The intended hostility and execution triggers remain unresolved.
 
 ## Next decisions
 

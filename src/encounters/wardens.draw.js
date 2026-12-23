@@ -240,12 +240,10 @@ export function drawNatureMob(e) {
   const distance = Math.hypot(hero.x - e.x, hero.y - e.y);
   const left = countdown(e, 'attackIn');
   const canCast = e.dungeonBoss || distance < (e.variant === 1 ? REACHES.bolt : e.variant === 2 ? REACHES.roots : 0);
-  const m = monsterPose(e, canCast && left < 0.87 ? Math.max(0.001, left) : 0, 0.87);
-  if (!e.dungeonBoss && !e.variant && distance < e.r + hero.r + 11) {
-    m.wind = Math.max(0, 1 - hero.inv / 0.25);
-    m.strike = Math.min(1, Math.max(0, (hero.inv - 0.4) / 0.25));
-  }
-  const bias = (hero.x - e.x) / Math.max(80, distance);
+  const m = e.blow
+    ? monsterPose(e, Math.max(0, e.blow.at - state.time), e.blow.wind)
+    : monsterPose(e, canCast && left < 0.87 ? Math.max(0.001, left) : 0, 0.87);
+  const bias = e.blow ? Math.cos(e.blow.face) : (hero.x - e.x) / Math.max(80, distance);
   const arrival = Math.min(1, 1 - (e.arrival || 0) / 1.2);
   place(e.x, e.y);
   oval(0, 8, e.r * 1.31, e.r * 0.48, '#08131e88');

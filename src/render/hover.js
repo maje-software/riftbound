@@ -17,7 +17,7 @@ export function hovered() {
   let best = null,
     bestD = Infinity;
   const consider = (e) => {
-    if (!(e.hp > 0) || Math.abs(drawnAim.x - e.x) > (e.r || 18) * 1.5 + 10) return;
+    if (!(e.hp > 0) || e.hidden || Math.abs(drawnAim.x - e.x) > (e.r || 18) * 1.5 + 10) return;
     const r = e.r || 18,
       d = Math.hypot(drawnAim.x - e.x, drawnAim.planeY - (e.y - heightOf(e) - r * 0.4));
     if (d < r * 1.5 + 10 && d < bestD) [best, bestD] = [e, d];

@@ -1,5 +1,6 @@
 // Silhouette and motion for the small overworld enemies, independent of their hit circles and AI.
 import { battleKit, plume } from './bestiary.js';
+import { drawAmbush, drawBandit, drawSignal } from './skirmish.js';
 import { beast } from './wildFur.js';
 import { nearestAlive } from '../core/party.js';
 import { state } from '../core/state.js';
@@ -47,7 +48,7 @@ function marauder(e, a) {
   const draw = bow && attack ? Math.max(0, 1 - (e.shotCd ?? 1) / 0.57) : 0,
     since = state.time - (e.shotAt ?? -9), // the last arrow
     kick = bow && attack && since >= 0 ? Math.max(0, 1 - since / 0.18) : 0;
-  if (bow) {
+  if (bow && !e.blow) {
     a.wind = draw;
     a.strike = 0;
   }
@@ -140,7 +141,7 @@ function marauder(e, a) {
   });
   if (bow && !undead && !fiend && e.kind !== 'cityPatrol') plume(a, false);
   ctx.restore();
-  if (bow) longbow(a, draw, kick, fiend || undead ? eye : bone, fiend ? '#6643a5' : bronze);
+  if (bow) longbow(a, e.blow ? 0 : draw, kick, fiend || undead ? eye : bone, fiend ? '#6643a5' : bronze);
 }
 
 export function drawCompanionWolf(m, at, a) {
@@ -154,6 +155,7 @@ export function drawCompanionWolf(m, at, a) {
   ctx.restore();
 }
 export function drawWildling(e) {
+  if (e.hidden) return drawAmbush(e);
   const r = e.r || 16,
     s = r / 16,
     target = nearestAlive(e).avatar;
@@ -168,6 +170,7 @@ export function drawWildling(e) {
   ctx.scale(1 + 0.085 * a.sleep, 1 - 0.23 * a.sleep);
   ctx.lineJoin = ctx.lineCap = 'round';
   if (animal) beast(e, a);
+  else if (e.kind === 'bandit') drawBandit(e, a);
   else marauder(e, a);
   ctx.restore();
   if (a.sleep > 0.04) {
@@ -196,6 +199,7 @@ export function drawWildling(e) {
   ctx.fillRect(e.x - r - 1, y - 1, 2 * r + 2, 5);
   ctx.fillStyle = bar;
   ctx.fillRect(e.x - r, y, 2 * r * Math.min(1, e.hp / e.max), 3);
+  if (e.kind === 'bandit') drawSignal(e, y);
   if (e.rare) {
     ctx.save();
     ctx.textAlign = 'center';

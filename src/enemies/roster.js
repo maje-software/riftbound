@@ -4,10 +4,8 @@
 // seconds: how long one player of the same level needs to kill it (its health follows the level, between `level` and 75).
 // share: the part of the victim's full health each blow takes, before defense. every: seconds between moves.
 // moves: the first whose reach fits is tried in turn. sight, leash: distances. xp, coin and drops are for everybody who fought.
-// melee: strikes with a timed weapon blow whoever comes close, the others hurt on contact. By default the armed and the heavy do.
-const ARMED = ['knight', 'beast', 'rider', 'golem'];
+// Every look has a timed close-range strike between the moves listed here.
 const E = (o) => ({
-  melee: ARMED.includes(o.look),
   r: 22,
   speed: 120,
   share: 0.2,

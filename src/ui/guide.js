@@ -98,6 +98,10 @@ const PAGES = {
         `Tap ${key(' ')} to jump. Rangers and Shadowstalkers can flip forward on a running jump. Tap twice to dash, or press ${key('shift')} while moving. With wings, hold ${key(' ')} to stay aloft. You can aim at the ground and cast in flight. Enemies can return fire for five seconds after a cast, even at cruising height. If you let go above a pit, make for the nearest bank before you drop.`,
       ) +
       article(
+        'In the greenwood',
+        'Step out of the orange arc before the edges meet. Wolves circle in packs and take turns rushing you. Watch for eyes in the brush near a bandit crew. A wounded bandit can sound a horn and bring others into the fight.',
+      ) +
+      article(
         'Fighting on slopes',
         'Hover over an enemy to see the distance, the difference in height and whether terrain cuts off your shot. Move onto the shoulder of a ridge to fire over it. The minimap shows ground height unless you have a pin. Steep shots use more range. To fight in melee across a drop, get within 3.2 metres of the other fighter’s height. Keep healers on your side of the crest.',
       ) +
@@ -355,7 +359,7 @@ const PAGES = {
     () => {
       const s = stable();
       return (
-        `<p><b>${key('z')}</b> to get on, <b>${key('z')}</b> to get off. Mount up on open ground outside combat. You can shoot and use abilities in the saddle. A hit knocks you off.</p>` +
+        `<p><b>${key('z')}</b> to get on, <b>${key('z')}</b> to get off. Mount up on open ground outside combat. You can shoot and use abilities in the saddle. You stay mounted when hit. Dashing dismounts you.</p>` +
         Object.entries(MOUNTS)
           .map(([id, m]) => {
             const have = s.have.includes(id);

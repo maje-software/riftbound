@@ -73,7 +73,7 @@ function drawOrb(color, r, big) {
   ctx.restore();
 }
 
-export function drawCombat(inView) {
+export function drawCombat(inView, { stains = true } = {}) {
   for (const o of inCamera(nearbySupplies, 290)) {
     if (!inView(o.x, o.y, 290)) continue;
     ctx.save();
@@ -81,7 +81,7 @@ export function drawCombat(inView) {
     drawScenery(o);
     ctx.restore();
   }
-  drawTracks(inView);
+  drawTracks(inView, stains);
   for (const q of auraPulses) if (q.at > state.time && inView(q.x, q.y, 320)) curseSeal(q);
   // peaceful cattle grazing across the Sunlit Plains
   for (const cow of cows)

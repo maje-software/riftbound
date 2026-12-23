@@ -6,7 +6,7 @@ import { NET } from '../core/session.js';
 import { gear, curSlot, localSlot, player, state } from '../core/state.js';
 import { endScreen } from './death.js';
 import { unreachable } from './flight.js';
-import { dismount, fought } from './mounts.js';
+import { fought } from './mounts.js';
 import { statTotals } from './progress.js';
 import { FLASH, RATES } from './buffs.js';
 import { eclipseActive, applyShell } from './healing.js';
@@ -58,11 +58,6 @@ export function hurtPlayer(dmg, inv, shake, label = null, sfx = true, shakeMode 
     if (sfx) gameSfx('hurt');
   });
 }
-// Whoever is hit falls off their mount, and can't get back on for a while.
-export function struck() {
-  fought();
-  if (player.mount) dismount(true);
-}
 // What is left of a hit after guard, banner, defense and the mage's shield (which it uses up).
 export function reduceIncoming(d) {
   d = trialDefense(d * vulnerability(player, state.time));
@@ -104,5 +99,5 @@ export function takeBlow(raw, label, fatalFall = false) {
     player.shellEnd = Math.max(player.shellEnd || 0, state.time + 6);
     gameSfx('iceSpike');
   }
-  struck();
+  fought();
 }

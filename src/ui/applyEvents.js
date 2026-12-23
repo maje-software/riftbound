@@ -2,6 +2,7 @@
 import { castOff } from '../render/voyage.js';
 import { receiveCast } from '../render/performance.js';
 import { hitSparks, showNumber, torchTrail } from '../render/contact.js';
+import { clearGore } from '../render/gore.js';
 import { playBloodScreech, playBloodVoiceNow, playNatureVoice, playSfx } from '../audio/audio.js';
 import { playBossVoice, hushVoice } from '../audio/bossVoices.js';
 import { clearInput } from '../core/actions.js';
@@ -150,6 +151,7 @@ function onDeath() {
   itemHoverTip.style.display = 'none';
 }
 function onRespawn() {
+  clearGore();
   particles.length = 0;
   damageNumbers.length = 0;
   bloodArcFx.length = 0;

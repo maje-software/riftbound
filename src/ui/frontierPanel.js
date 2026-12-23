@@ -105,6 +105,7 @@ function optionsHtml() {
             '</select></label>' : '')) +
     toggle('shake', 'Screen shake') +
     toggle('flashes', 'Lightning flashes') +
+    toggle('gore', 'Blood and gore') +
     toggle('meter', 'Party damage meter') +
     (NET.role === 'host' ? '<label><input type="checkbox" data-room-testing ' + (NET.testing ? 'checked' : '') + '>Room testing · reveal, teleport, invincibility and debug hits for everyone</label>' : '') +
     toggle('fps', 'Frame rate') +

@@ -1,10 +1,12 @@
 // Regular enemies: aggro, leash, steering, shooting.
+import { beginBlow, cancelBlow, swinging } from './attacks.js';
+import { banditTactics, engage, flank, leavePack, resting, settleBandit } from './hunts.js';
 import { resetDuty, updateDuty } from './tactics.js';
 import { refugeAt } from '../world/refuges.js';
 import { isNight } from '../world/day.js';
 import { pocketAt } from '../core/constants.js';
 import { emit, burst } from '../core/events.js';
-import { canReach, sees, spaceDistance } from '../combat/altitude.js';
+import { sees, spaceDistance } from '../combat/altitude.js';
 import { isTrial, setSupport, stepSupport } from '../world/elevation.js';
 import { depth } from '../world/umbrage.js';
 import { regionAt } from '../world/regions.js';
@@ -134,7 +136,8 @@ const unseenBy = (en) =>
 // Back to its own place, calm: after a wipe, or on a way home that nobody sees.
 export function putHome(e) {
   Object.assign(e.ai, { state: 'idle', returnX: null, returnY: null });
-  resetDuty(e);
+  standDown(e);
+  settleBandit(e);
   if (!Number.isFinite(e.homeX)) return;
   e.x = e.homeX;
   e.y = e.homeY;
@@ -166,7 +169,7 @@ function gauge(en) {
     hy = en.homeY ?? en.y,
     level = depth(hx, hy) < 1 ? 7 : (districtAt(hx, hy)?.level ?? (wildScale[regionAt(hx, hy).id] || 1));
   en.fieldLevel = level;
-  if (level <= 1 || en.max >= 240) return;
+  if (level <= 1 || (en.ai.baseHp ?? en.max) >= 240) return;
   const hp = Math.round(en.max * level);
   en.hp = Math.ceil((en.hp * hp) / en.max);
   en.max = hp;
@@ -194,29 +197,31 @@ function roosts(en, d) {
     !pocketAt(en.x, en.y);
   return en.roost;
 }
+function standDown(en) {
+  resetDuty(en);
+  cancelBlow(en);
+  leavePack(en);
+  en.ai.nextBlow = 0;
+}
 // Idle, hunting, on the way home: the same for every kind.
 function notice(en, d) {
   const ai = en.ai;
-  if (ai.state === 'idle' && d < ai.aggroRadius && !unseenBy(en)) {
-    ai.state = 'combat';
-    ai.returnX = en.x;
-    ai.returnY = en.y;
-    ai.returnPatrolIndex = en.patrolIndex;
-  }
+  if (ai.state === 'idle' && d < ai.aggroRadius && !unseenBy(en)) engage(en);
   if (
     ai.state === 'combat' &&
     (d > ai.leashDistance || Math.hypot(en.x - ai.returnX, en.y - ai.returnY) > ai.leashDistance * 1.25 || unseenBy(en))
   ) {
     ai.state = 'return';
-    resetDuty(en);
+    standDown(en);
   }
 }
 // The way it came: over the same bridges and through the same passes.
 function walkHome(en, dt) {
   const ai = en.ai,
-    home = { x: ai.returnX ?? en.homeX, y: ai.returnY ?? en.homeY };
+    home = en.kind === 'bandit' ? { x: en.homeX, y: en.homeY } : { x: ai.returnX ?? en.homeX, y: ai.returnY ?? en.homeY };
   if (Math.hypot(home.x - en.x, home.y - en.y) >= 10) return chase(en, home, en.speed * ai.returnSpeed * dt);
   ai.state = 'idle';
+  settleBandit(en);
   ai.returnX = null;
   ai.returnY = null;
   if (en.patrol) en.patrolIndex = ai.returnPatrolIndex ?? en.homePatrolIndex;
@@ -250,47 +255,50 @@ function loose(en) {
   en.shotCd = en.kind === 'skeletonArcher' ? 2.15 : 1.75;
   en.shotAt = state.time; // for its drawing
 }
-// An archer keeps its distance. False: it cannot reach the player from here, and only comes closer.
+// An archer keeps its distance, closing when it cannot reach the player from here.
 function shootFrom(en, d, dt, step) {
   en.shotCd = Math.max(0, (en.shotCd || 0) - dt);
   if (d >= en.range + 90 || !sees(en, player, 'shot')) {
-    chase(en, player, step);
-    return false;
+    return chase(en, player, step);
   }
   if (d > en.range * 1.08) chase(en, player, step);
   else if (d < en.range * 0.72) steerMob(en, ((en.x - player.x) / (d || 1)) * step, ((en.y - player.y) / (d || 1)) * step);
   if (en.shotCd <= 0) loose(en);
-  return true;
-}
-// Whoever stands too close: archers push with the bow, the others hurt on contact.
-function contact(en, d) {
-  if (en.range) {
-    if (d >= en.r + player.r + 14 || en.order || en.buttAt > state.time || !canReach(en, player, 'melee')) return;
-    en.buttAt = state.time + 1.4;
-    if (player.inv <= 0) hurtPlayer(Math.round(baseDamage(en) * 0.76), 0.35, 4, 'Pommel strike', false);
-  } else {
-    if (d >= en.r + player.r + 4 || player.inv > 0 || !canReach(en, player, 'melee')) return;
-    const name = en.name || (en.kind || 'Melee strike').replace(/([a-z])([A-Z])/g, '$1 $2').toUpperCase();
-    hurtPlayer(baseDamage(en), 0.65, 8, name, false);
-  }
-  emit({ type: 'sfx', name: 'enemyHit', x: en.x, y: en.y, kind: en.kind });
 }
 function hunt(en, d, dt) {
   const step = en.speed * en.ai.combatSpeed * (en.slow > 0 ? 0.42 : 1) * dt;
+  if (en.kind === 'bandit') {
+    if (banditTactics(en, d, step, chase, steerMob)) return;
+    d = spaceDistance(en, player);
+  }
+  if (en.blow && swinging(en, d, baseDamage(en), hurtPlayer)) return;
   if (en.duty) {
     updateDuty(en, d, dt, step, steerMob, chase);
-    if (en.duty === 'mender' && en.order) return;
-  } else if (!en.range) chase(en, player, step);
-  else if (!shootFrom(en, d, dt, step)) return;
-  contact(en, d);
+    if (!en.order || en.duty === 'guard') beginBlow(en, spaceDistance(en, player));
+    return;
+  }
+  if (en.range) {
+    if (!beginBlow(en, d)) shootFrom(en, d, dt, step);
+    return;
+  }
+  if (flank(en, d, step, chase) || beginBlow(en, d)) return;
+  if (d > en.r + player.r + (en.kind === 'bandit' ? 15 : 8)) chase(en, player, step);
 }
 export function updateMob(en, dt) {
   gauge(en);
-  if (en.hp <= 0) return comeBack(en, dt);
+  if (en.hp <= 0) {
+    if (en.blow) cancelBlow(en);
+    leavePack(en);
+    return comeBack(en, dt);
+  }
+  if (en.friend || en.practice) return cancelBlow(en);
   const d = spaceDistance(en, player);
-  if (roosts(en, d)) return;
+  if ((en.kind === 'bandit' && resting(en)) || roosts(en, d)) return;
   notice(en, d);
-  if (en.ai.state === 'return') walkHome(en, dt);
-  else if (en.ai.state === 'combat') hunt(en, d, dt);
+  if (en.ai.state === 'return') {
+    if (en.blow) cancelBlow(en);
+    leavePack(en);
+    walkHome(en, dt);
+  } else if (en.ai.state === 'combat') hunt(en, d, dt);
   else if (en.patrol) patrol(en, dt);
 }

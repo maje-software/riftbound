@@ -97,7 +97,7 @@ try {
     check(icons.size === 3, 'Weapon icons');
     // A fast mount can move a body width between nocking the arrow and letting it go.
     const { cast } = await import('/src/player/spells.js');
-    const { struck } = await import('/src/player/damage.js');
+    const { takeBlow } = await import('/src/player/damage.js');
     player.mount = 'courser';
     player.energy = 100;
     D.aim(player.x + 280, player.y);
@@ -113,8 +113,14 @@ try {
     check(Math.abs(impactY - mouseWorld.y) < 0.01, 'mounted aim drift');
     cast(1);
     check(player.mount && state.skillCooldowns[1] > 0, 'mounted volley');
-    struck();
-    check(!player.mount, 'hit must still throw the rider');
+    const { dismount } = await import('/src/player/mounts.js');
+    const hp = player.hp;
+    takeBlow(10, 'Mounted hit');
+    check(
+      player.hp < hp && player.foughtAt === state.time && player.mount === 'courser',
+      'hit must hurt and keep the rider seated',
+    );
+    dismount();
     player.y -= 24;
     for (let i = 0; i < 65; i++) {
       frontAction({ op: 'craft', tier: 0 });

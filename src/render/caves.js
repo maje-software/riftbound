@@ -334,7 +334,7 @@ function drawChasm(c) {
     ctx.strokeStyle = strata[j - 1];
     ctx.lineWidth = r * (0.13 + 0.045 * j);
     ctx.stroke();
-    ctx.strokeStyle = light + '38';
+    ctx.strokeStyle = rim + '38';
     ctx.lineWidth = 1.7;
     ctx.stroke();
   }
@@ -347,7 +347,7 @@ function drawChasm(c) {
     ctx.lineWidth = 3;
     ctx.stroke();
   }
-  ctx.strokeStyle = light;
+  ctx.strokeStyle = rim;
   ctx.lineWidth = 2.5;
   ctx.lineCap = 'round';
   // An updraft: here you can fly.

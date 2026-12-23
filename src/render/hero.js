@@ -1,9 +1,11 @@
 // One articulated hero, from the ground contacts and hips up to the spine, hands, head and wing roots.
+import { reins } from './riding.js';
 import { elbow } from './kinematics.js';
 import { cloak } from './cloaks.js';
 import { pinions } from './pinions.js';
+import { helmShadow } from './greatHelms.js';
 import { gesture } from './gesture.js';
-import { fang, streamers, fingers, bloodMantle } from './classKit.js';
+import { streamers, fingers, bloodMantle } from './classKit.js';
 import { offhand, weapon } from './heldWeapons.js';
 import { attire } from './livery.js';
 import { outfit, pauldron } from './wardrobe.js';
@@ -122,10 +124,10 @@ function quiver(g, b, v) {
   g.restore();
 }
 // The preview and the game use exactly the same model, including equipped colours and race features.
-export function paintHero(g, a, time, pose, dead = false, cue = null, award = 0, low = false) {
+export function paintHero(g, a, time, pose, dead = false, cue = null, award = 0, low = false, ride) {
   const id = a.classId || 'warrior',
     [base, light, steel, glint, trim] = styles[id] || styles.warrior;
-  const rig = gesture(a, time, pose, dead, cue);
+  const rig = gesture(a, time, pose, dead, cue, ride);
   const kit = attire(id, a.look);
   const fem = a.bodyId === 'female';
   const { face, dir, run, step, swing, angle, drawing, breath, rest, stored } = rig,
@@ -168,48 +170,64 @@ export function paintHero(g, a, time, pose, dead = false, cue = null, award = 0,
   g.save();
   g.lineJoin = 'round';
   const [width, height] = bodies[v.race] || bodies.human;
-  g.translate(0, 18 * (1 - height));
+  if (!ride) g.translate(0, 18 * (1 - height));
   g.scale(dir, height);
   v.height = height;
   v.breadth = width * (v.stalker ? 0.93 : v.warrior ? 1.055 : 1) * (fem ? 0.88 : 1.035);
+  if (kit.head?.design?.shadow && !dead && !a.portraitStill) helmShadow(g, v, low);
   if (award & 1 && !dead) pinions(g, v, award, low);
-  const wristHeight =
-      -4 - rig.saddle - 1.4 * run * Math.abs(Math.sin(a.walkCycle || 0)) + rig.lift + breath * 0.55 * (1 - strike),
+  const wristX = rig.gripX || 0,
+    wristHeight =
+      (rig.gripY || 0) -
+      4 -
+      rig.saddle -
+      1.4 * run * Math.abs(Math.sin(a.walkCycle || 0)) +
+      rig.lift +
+      breath * 0.55 * (1 - strike),
     glide = rig.reach;
   function carried() {
     if (!stored) return;
     g.save();
+    if (rig.form === 'knives') {
+      // Crossed scabbards. The hilts sit clear of the saddle on either side.
+      g.translate(rig.x, rig.y - 10);
+      g.rotate(rig.lean);
+      for (const side of [-1, 1]) {
+        g.save();
+        g.scale(side, 1);
+        g.rotate(-0.66);
+        p('#332439', [-22, -3, 17, -4, 17, 4, -17, 3, -24, 0]);
+        p(kit.weapon?.rim || gold, [13, -6, 17, -8, 16, 0, 17, 8, 13, 6]);
+        p('#4f3243', [16, -2.5, 30, -3, 30, 3, 16, 2.5]);
+        for (let i = 18; i < 29; i += 4) p(kit.weapon?.rim || gold, [i, -2, i + 2, -2, i + 1, 2, i - 1, 2], null);
+        jewel(30, 0, 3.5, kit.weapon?.gem || c);
+        g.restore();
+      }
+      g.restore();
+      return;
+    }
     g.translate(rig.x, rig.y - 9);
     g.rotate(rig.lean + (v.ranger && !['gun', 'crossbow'].includes(a.look?.mainhand?.weapon) ? 0.72 : -0.86));
     g.scale(0.87, 0.87);
     g.translate(-(v.bow?.grip ?? 15), 0);
     weapon(g, b, { ...v, bow: v.bow && { ...v.bow, reload: 0 } });
     g.restore();
-    if (v.stalker) {
-      g.save();
-      g.translate(-13, -2);
-      g.rotate(-2.18);
-      fang(g, b, v, kit.offhand?.gem || c, kit.offhand || undefined);
-      g.restore();
-    }
   }
   function sword() {
     if (stored) return;
     if (dead || a.portraitStill || a.fallT) return;
     g.save();
-    g.translate(0, wristHeight);
+    g.translate(wristX, wristHeight);
     g.rotate(angle);
     if (glide) g.translate(glide, 0);
-    if (dir < 0 && v.warrior) g.scale(1, -1);
     g.save();
     weapon(g, b, v);
     g.restore();
     fingers(g, b, v, kit.hands?.base || v.skin);
-    if (v.bow && v.bow.hold > 0.95) {
-      g.save();
-      g.translate(v.bow.hand - v.bow.grip, 0);
-      fingers(g, b, v, kit.hands?.base || v.skin);
-      g.restore();
+    if (rig.twoHanded || v.bow?.hold > 0.95) {
+      const grip = v.bow?.hand ?? -1;
+      fingers(g, b, v, v.skin, grip);
+      if (kit.ring) jewel(grip, 0, 1.55, kit.ring.gem);
     }
     // Socketed stones and Moonwright sparks orbit the moving grip, even on a bow.
     const blade = kit.weapon;
@@ -254,7 +272,7 @@ export function paintHero(g, a, time, pose, dead = false, cue = null, award = 0,
     }
   }
   if (v.hemo && !(award & 1)) bloodMantle(g, b, v);
-  const behind = back || Math.sin(angle) < -0.73;
+  const behind = back || (!rig.guard && Math.sin(angle) < -0.73);
   if (behind) sword();
   if (!back) {
     cloak(g, b, v);
@@ -267,6 +285,7 @@ export function paintHero(g, a, time, pose, dead = false, cue = null, award = 0,
     g.restore();
   }
   boots(g, b, v);
+  if (ride) reins(g, v);
   const breadth = v.breadth;
   g.save();
   const bodyX = rig.x + (v.fem ? -1.15 * rest : 0),
@@ -279,6 +298,8 @@ export function paintHero(g, a, time, pose, dead = false, cue = null, award = 0,
   // Connect the neck and shoulder line before overlapping collars, pauldrons and the head.
   p(v.skin, [-6, -23, 7, -23, 9, -12, -8, -12]);
   outfit(g, b, v);
+  // Cast the lower rim onto the collar, leaving the chest insignia readable.
+  if (!back) oval(1.6 * turn, -16.8, kit.head?.design?.rear ? 14 : 11, 3.7, '#0a061c63');
 
   const gripping = !stored && rig.twoHanded && !dead && !a.fallT;
   for (const s of [1, -1]) {
@@ -288,16 +309,18 @@ export function paintHero(g, a, time, pose, dead = false, cue = null, award = 0,
     // Inverse torso transform keeps both hands on the moving weapon even
     // for a short, broad hero strafing through a full draw.
     let hand;
-    if (!stored && (s > 0 || drawing || gripping)) {
+    const reining = ride && stored;
+    if (reining || (!stored && (s > 0 || drawing || gripping))) {
       const reach = v.bow ? (s > 0 ? v.bow.grip : v.bow.hand) : glide + (s > 0 ? 15 : -1),
-        x = reach * Math.cos(angle) - bodyX,
-        y = wristHeight + reach * Math.sin(angle) - bodyY;
+        side = reining ? ride.dir * dir : 0,
+        x = (reining ? side * (s === side ? 16 : 3) : wristX + reach * Math.cos(angle)) - bodyX,
+        y = (reining ? (s === side ? -5 - rig.saddle : 2) : wristHeight + reach * Math.sin(angle)) - bodyY;
       hand = {
         x: (x * Math.cos(lean) + y * Math.sin(lean)) / breadth - shoulder,
         y: y * Math.cos(lean) - x * Math.sin(lean) + 13,
       };
     }
-    if (stored || (s < 0 && !gripping)) {
+    if (!reining && (stored || (s < 0 && !gripping))) {
       const hip = v.fem && !v.stalker && !a.look?.offhand ? rest : 0;
       const idleX = rig.freeX - 1 + hip * 7,
         idleY = 15 + breath * 1.3 + rig.freeY - hip * 3.7;

@@ -14,7 +14,7 @@ import { glow, shade } from './landscape.js';
 import { frontSettings } from '../save/settings.js';
 
 // The hero of the current slot. One without a class (a test ally) looks like a warrior.
-export function drawOrigin() {
+export function drawOrigin(ride) {
   const a = player,
     d = classOf(),
     t = state.time;
@@ -68,7 +68,7 @@ export function drawOrigin() {
     ctx.stroke();
   }
   ctx.save();
-  ctx.translate(0, -state.rockHop + fall * 8);
+  ctx.translate(0, (ride ? 0 : -state.rockHop) + fall * 8);
   ctx.rotate(fall * 1.45);
   ctx.globalAlpha *=
     (1 - clamp((death - 0.65) / 0.35, 0, 1)) *
@@ -78,7 +78,7 @@ export function drawOrigin() {
   const wings = frontSettings.wings ? sigil | (a.alt > 0 ? 1 : 0) : 0;
   const act = castPose(a, t);
   if (!state.dead) spellWake(ctx, a, act, frontSettings.quality === 'low');
-  paintHero(ctx, a, t, bladePose().angle, state.dead, act, wings, frontSettings.quality === 'low');
+  paintHero(ctx, a, t, bladePose().angle, state.dead, act, wings, frontSettings.quality === 'low', ride);
   ctx.restore();
   if (death > 0) {
     ctx.globalAlpha = 1 - death;
@@ -101,7 +101,7 @@ export function drawPlayerOverlay(s) {
   const a = s.avatar;
   if (a.fallT) return;
   ctx.save();
-  ctx.translate(0, -liftOf(a));
+  ctx.translate(0, -liftOf(a) - (a.mount ? 42 : 0));
   ctx.textAlign = 'center';
   ctx.font = 'bold 11px system-ui';
   if (s !== localSlot) {

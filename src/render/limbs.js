@@ -16,6 +16,7 @@ export function boots(g, b, v) {
     plate = greave?.material === 'plate';
   const size = (fem ? 0.87 : 1) * (stone ? 1.2 : race === 'sylvan' ? 0.88 : 1);
   for (const s of rig.dy * rig.step > 0 ? sides : reverse) {
+    if (rig.ride && s !== rig.dir * rig.ride.dir) continue;
     const { hip, kneeX, kneeY, dx, dy, ground, swing, roll } = legChain(v, s);
     if (!a.alt && !a.mount && !a.portraitStill && !a.fallT && !a.jumpT) oval(dx + 1, ground, 8 - swing * 3, 1.9, '#0e0b2350');
     g.lineCap = 'round';
@@ -34,7 +35,7 @@ export function boots(g, b, v) {
     g.save();
     g.translate(dx, dy);
     g.rotate(roll);
-    g.scale((s < 0 && turn < 0.65 ? -1 : 1) * size, fem ? 1.07 : stone ? 0.92 : 1);
+    g.scale((s < 0 && (rig.ride || turn < 0.65) ? -1 : 1) * size, fem ? 1.07 : stone ? 0.92 : 1);
     const boot = ramp(-6, -12, 12, 7, ink, hide, shine, hide, ink);
     p(
       boot,
@@ -52,6 +53,13 @@ export function boots(g, b, v) {
     } else {
       p('#fbebb945', [-2, -5, 4, -6, 7, -4, 2, -4], null);
       p(rim, [-5, -8, 5, -7, 5, -5, -5, -6], ink, 0.6);
+    }
+    if (rig.ride) {
+      // Leather stirrup strap and brass tread wrap around the near boot.
+      p('#512e2b', [-4, -21, 0, -21, 4, -6, 1, -5], ink, 1);
+      p('#f6b95a', [-3, -18, -2, -18, 2, -7, 1, -7], null);
+      p('#f6c65c', [2, -9, 6, -7, 8, 2, -3, 3, -4, 0, 5, 0, 4, -6, 1, -6], ink, 1);
+      oval(2, -7, 1.4, 1.4, '#fff8c6');
     }
     g.restore();
     if (rank) {

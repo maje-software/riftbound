@@ -168,6 +168,7 @@ try {
       }
       state.skillCooldowns[4] = 0;
       a.energy = 100;
+      // This bridge is inside a walking trial. Even a reported wing height cannot authorise a dive here.
       for (const condition of ['alt', 'fallT']) {
         a[condition] = 0.2;
         cast(4);
@@ -176,6 +177,23 @@ try {
       }
       cast(2);
       check(state.skillCooldowns[2] === 20, 'War Banner cast did not use the new cooldown');
+
+      // On open ground, dive into shield range and remain aloft through recovery.
+      enemies.length = 0;
+      D.teleport(3232, 3200);
+      D.peek().progress.skyborne = true;
+      D.keys({ ' ': true });
+      step(70);
+      const height = a.alt;
+      const victim = add(165, '');
+      step(1);
+      cast(4);
+      check(height > 0.5 && charging() && state.skillCooldowns[4] > 0, 'winged charge did not start');
+      step(6);
+      check(a.alt > 0 && a.alt < height && !victim.received, 'dive must precede impact');
+      step(12);
+      check(!charging() && victim.received > 0 && a.flying && a.alt > 0, 'dive missed or folded the wings');
+      D.keys({});
     };
     window.chargePhoto = () => canvas.toDataURL('image/jpeg', 0.95).split(',')[1];
   });

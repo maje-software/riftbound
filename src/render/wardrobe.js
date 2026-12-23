@@ -1,4 +1,5 @@
 // Garment construction, class regalia and articulated layered shoulder pieces.
+import { paintRelic } from './relicArt.js';
 import { outline } from './outlines.js';
 
 const ink = '#140f20',
@@ -203,16 +204,30 @@ export function outfit(g, b, v) {
 export function pauldron(g, b, v, s, x) {
   const a = v.kit.shoulders;
   if (!a) return;
-  const { ramp, p, oval, jewel } = b,
-    { fem, warrior, mage, hemo, necro, stalker, ranger, rig } = v;
-  const { rank, base, light, rim, shade, gem, family } = a;
+  const { fem, stalker, rig } = v;
+  const { rank } = a;
   const scale = (fem ? 0.86 : 1) * (stalker ? 0.9 : 1) * (0.8 + 0.05 * rank);
-  const plate = ramp(-2, -9, 7, 19, light, base, shade);
-  const rimFill = ramp(-6, -6, 18, 7, '#fff0c8', rim, '#7d503d');
   g.save();
   g.translate(x, -14.7 + rig.step * s * 0.65);
   g.rotate(s * ((fem ? -0.23 : 0.015) + rig.focus * 0.13) + rig.trailing * 0.12);
   g.scale(s * scale, scale);
+  if (a.design) {
+    paintRelic(g, a.design, v.t, rig.flash, s);
+    if (a.socket) b.jewel(4, 6, 2.35, a.gem);
+  } else classPauldron(g, b, v, a);
+  if (rank === 5 || a.enchant) {
+    const glint = Math.sin(v.t * 2.1 + s) ** 8;
+    const r = glint * (2 + a.enchant * 0.6);
+    b.p('#fffbe3', [4, -7 - r, 4.6, -7.5, 4 + r, -7, 4.5, -6.6, 4, -7 + r, 3.5, -6.5, 4 - r, -7, 3.5, -7.6], null);
+  }
+  g.restore();
+}
+function classPauldron(g, b, v, a) {
+  const { ramp, p, oval, jewel } = b,
+    { fem, warrior, mage, hemo, necro, stalker, ranger } = v;
+  const { rank, base, light, rim, shade, gem, family } = a;
+  const plate = ramp(-2, -9, 7, 19, light, base, shade);
+  const rimFill = ramp(-6, -6, 18, 7, '#fff0c8', rim, '#7d503d');
   // A raised rear articulation, visible around the head rather than across it.
   if (family === 'ram') {
     draw(g, 'M-2 -3Q-1 -15 12 -11L18 -5L13 0L14 -6L8 -6L6 2Z', rimFill);
@@ -268,10 +283,4 @@ export function pauldron(g, b, v, s, x) {
     if (rank >= 3 || a.socket) jewel(3, -2, rank >= 4 ? 3.45 : 2.7, gem);
     else for (const xx of [1, 6]) oval(xx, -1, 1, 1, rim);
   }
-  if (rank === 5 || a.enchant) {
-    const glint = Math.sin(v.t * 2.1 + s) ** 8;
-    const r = glint * (2 + a.enchant * 0.6);
-    p('#fffbe3', [4, -7 - r, 4.6, -7.5, 4 + r, -7, 4.5, -6.6, 4, -7 + r, 3.5, -6.5, 4 - r, -7, 3.5, -7.6], null);
-  }
-  g.restore();
 }

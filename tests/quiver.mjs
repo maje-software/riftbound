@@ -13,7 +13,9 @@ try {
   const detail = await page.evaluate(async () => {
     const D = window.__riftboundDebug,
       P = D.peek();
-    const { bag, gear, player, state, lootState, projectiles, stormZones, curSlot } = await import('/src/core/state.js');
+    const { bag, gear, player, state, lootState, projectiles, stormZones, curSlot, mouseWorld } = await import(
+      '/src/core/state.js'
+    );
     const { ranger, releaseArrow } = await import('/src/player/abilities/ranger.js');
     const { equipRelic, removeAccessory, grantPattern } = await import('/src/items/gear.js');
     const { frontAction } = await import('/src/items/forge.js');
@@ -93,6 +95,27 @@ try {
       }
     }
     check(icons.size === 3, 'Weapon icons');
+    // A fast mount can move a body width between nocking the arrow and letting it go.
+    const { cast } = await import('/src/player/spells.js');
+    const { struck } = await import('/src/player/damage.js');
+    player.mount = 'courser';
+    player.energy = 100;
+    D.aim(player.x + 280, player.y);
+    const count = projectiles.length;
+    cast(0);
+    check(player.mount && curSlot.drawnArrow && state.skillCooldowns[0] > 0, 'mounted draw or cooldown');
+    player.y += 24;
+    state.time = curSlot.drawnArrow.at;
+    releaseArrow();
+    const fired = projectiles.at(-1);
+    check(player.mount && projectiles.length === count + 1 && fired.pid === curSlot.id, 'mounted release');
+    const impactY = fired.y + ((mouseWorld.x - fired.x) * fired.vy) / fired.vx;
+    check(Math.abs(impactY - mouseWorld.y) < 0.01, 'mounted aim drift');
+    cast(1);
+    check(player.mount && state.skillCooldowns[1] > 0, 'mounted volley');
+    struck();
+    check(!player.mount, 'hit must still throw the rider');
+    player.y -= 24;
     for (let i = 0; i < 65; i++) {
       frontAction({ op: 'craft', tier: 0 });
       const it = bag.at(-1);

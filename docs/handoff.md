@@ -47,7 +47,7 @@ The original implementation and review were separate passes. Avoid reapplying a 
 
 | Status | Next useful step |
 | --- | --- |
-| Postponed · item art | Wait for partner feedback on the sample before any catalogue-wide change. Review icons, ground drops and equipped effects together. |
+| Implemented · item art | Review the [nine original pieces and six enclosed helmets](direction.md#ui-and-item-art), plus [grips, rider animation and projectile effects](direction.md#motion-light-and-sound). Gather partner feedback before extending it to the catalogue. |
 | Approved review only · terrain | Use the [existing inventory](../TERRAIN-ASSETS.md) to decide one asset or location at a time. Avoid blanket flattening. |
 | Unresolved · NPCs | Clarify intended faction and finishing behaviour for neutral traffic. [Gameplay](gameplay.md) traces actual target and death rules. |
 | Proposed · performance | First profile enemy scans. Then compare renderer paths on hardware. Keep changes incremental and measure crowded co-op separately from empty scenes. |

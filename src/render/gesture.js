@@ -1,6 +1,6 @@
 // Pose tracks for the six hero rigs. Local +x faces the target. All clocks are in simulation seconds.
 import { GAIT } from '../core/constants.js';
-import { loadShot } from '../items/loadout.js';
+import { heldForm, loadShot } from '../items/loadout.js';
 import { LOOSE, bowFrame } from './castArt.js';
 import { balance, breathing, movement } from './kinematics.js';
 
@@ -32,8 +32,9 @@ function ease(t, from, to) {
 function angleBetween(a, b, k) {
   return a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 }
-export function gesture(a, t, pose, dead, cue) {
+export function gesture(a, t, pose, dead, cue, ride) {
   const id = a.classId || 'warrior',
+    form = heldForm(a.look?.mainhand, id),
     ranger = id === 'ranger',
     rogue = id === 'shadowstalker',
     warrior = id === 'warrior',
@@ -65,7 +66,7 @@ export function gesture(a, t, pose, dead, cue) {
     speed = dead ? 0 : Math.min(1, a.walkBlend || 0),
     run = a.mount || a.fallT ? 0 : speed * (1 - ease(a.alt || 0, 0, 0.3)) * (1 - drift.dash),
     // The seat (drawMount) already follows the actual spine. Only the upper body counters the canter.
-    saddle = a.mount ? -Math.sin((a.walkCycle || 0) * 0.5 - 0.56) * 0.61 * speed : 0,
+    saddle = ride ? -Math.sin(ride.phase - 0.56) * 1.32 * ride.gait : 0,
     phase = (a.walkCycle || 0) * GAIT,
     step = run * Math.cos(phase),
     dx = dir * drift.dx,
@@ -92,9 +93,10 @@ export function gesture(a, t, pose, dead, cue) {
     breath,
     wind: speed + focus * 0.24 + (a.alt > 0 ? 0.32 : 0),
     saddle,
+    ride,
     focus,
     swing: Math.max(0, 1 - age / (slot === 0 ? 0.24 : duration)),
-    lean: (a.mount ? speed * 0.12 : 0) + run * dx * (rogue ? 0.24 : warrior ? 0.14 : 0.17) + step * 0.052,
+    lean: run * dx * (rogue ? 0.24 : warrior ? 0.14 : 0.17) + step * 0.052,
     x: run * dx * 1.8,
     y: -bob - saddle + breath * 0.85,
     reach: 0,
@@ -105,16 +107,24 @@ export function gesture(a, t, pose, dead, cue) {
     second: 0,
     angle: dir === 1 ? pose : Math.PI - pose,
     flash: 0,
-    twoHanded: warrior && ['hammer', 'axe'].includes(a.look?.mainhand?.weapon) && !a.look?.offhand,
+    form,
+    twoHanded:
+      warrior && !a.look?.offhand && (form === 'hammer' || form === 'axe' || a.look?.mainhand?.name === 'Rusty Billhook'),
+    guard: 0,
     cast: move,
     offFlash: 0,
     chop: cue?.finisher || move === 'crush',
     drawing: false,
     hide: 0,
   };
-  if (!warrior && !portrait) {
-    const idle = ranger ? 0 : rogue ? -0.21 : id === 'hemomancer' ? 0.04 : -0.49;
-    rig.angle = local * (ranger ? 1 : 0.76) + idle + 0.025 * breath + step * 0.11;
+  // In the local frame the lead hand is always on the right. A ready blade
+  // clears the boots even when the pointer crosses the hero or points south.
+  if (!portrait && form !== 'bow') {
+    const { angle, tilt } = guardPosition(rig);
+    rig.angle = angle + Math.sin(face) * tilt + step * 0.064 + breath * 0.026;
+    rig.guard = 1;
+  } else if (ranger && !portrait) {
+    rig.angle = local + 0.025 * breath + step * 0.11;
   }
   if (rogue && !portrait) {
     rig.y += 2.7;
@@ -130,7 +140,7 @@ export function gesture(a, t, pose, dead, cue) {
     sink = 0;
   switch (move) {
     case 'cleave': {
-      if (rig.twoHanded && !cue.finisher) {
+      if (rig.twoHanded && form !== 'sword' && !cue.finisher) {
         // Both hands load the haft over the shoulder, followed by a short stop at impact.
         const cut = ease(cast, 0.042, 0.156);
         const checked = 1 - ease(cast, 0.18, 0.32);
@@ -349,8 +359,8 @@ export function gesture(a, t, pose, dead, cue) {
   const pullIn = move === 'shoulder' ? 1 : ease(age, 0, rogue || warrior ? 0.043 : 0.033);
   // Bring the first frame in from the resting grip, then keep the live aim
   // through the contact beat and blend the recovery back onto locomotion.
-  const restAngle = warrior ? (dir > 0 ? face - 0.48 : Math.PI - face + 0.48) : rig.angle;
-  rig.angle = angleBetween(restAngle, target, focus * pullIn);
+  rig.guard *= 1 - focus * pullIn;
+  rig.angle = angleBetween(rig.angle, target, focus * pullIn);
   rig.spread = mix(rogue ? 1.9 : 0, rig.spread, focus);
   rig.freeX = mix(step * 7, rig.freeX, focus);
   rig.freeY = mix(-3 * run, rig.freeY, focus);
@@ -359,12 +369,41 @@ export function gesture(a, t, pose, dead, cue) {
   rig.lift *= focus;
   return finish(a, t, rig, drift, dead, portrait, cue);
 }
+// Lead hand offsets measured from the belt. Mirroring happens once at the root.
+const guards = {
+  sword: { angle: -0.66, tilt: 0.15, x: 18, y: -7 },
+  haft: { angle: -0.48, tilt: 0.15, x: 13, y: -8 },
+  axe: { angle: -0.48, tilt: 0.15, x: 18, y: -8 },
+  staff: { angle: -0.93, tilt: 0.08, x: 24, y: -7 },
+  chalice: { angle: 0, tilt: 0.15, x: 23, y: -7 },
+  knives: { angle: 0.02, tilt: 0.15, x: 21, y: -5 },
+  stock: { angle: -0.17, tilt: 0.15, x: 18, y: -7 },
+};
+function guardPosition({ form, twoHanded }) {
+  if (twoHanded) return form === 'axe' ? guards.axe : guards.haft;
+  if (form === 'staff' || form === 'skull') return guards.staff;
+  if (form === 'gun' || form === 'crossbow') return guards.stock;
+  if (form === 'knives' || form === 'chalice') return guards[form];
+  return guards.sword;
+}
 // What every pose gets at the end, whichever track it came from: balance, the grip of weapons at rest, room for the build.
 function finish(a, t, rig, drift, dead, portrait, cue) {
   balance(a, t, rig, drift, dead, portrait);
-  const lastFight = Math.max(a.foughtAt ?? -Infinity, a.bowAt ?? -Infinity);
+  if (rig.ride) {
+    const { dir, phase, gait, land, spring } = rig.ride;
+    // The hips stay in the saddle while the chest rolls through the stride and can twist to shoot behind.
+    rig.x *= 0.48;
+    rig.y *= 0.62;
+    rig.lean =
+      0.7 * rig.lean +
+      dir *
+        rig.dir *
+        (0.04 + gait * (0.14 + 0.055 * Math.cos(phase - 0.83)) + land * 0.11 + spring * 0.14) *
+        (1 - rig.focus * 0.8);
+  }
+  const lastFight = Math.max(a.foughtAt ?? -Infinity, a.bowAt ?? -Infinity, a.castAt ?? -Infinity);
   // Put away: carried on the back or at the belt.
-  rig.stored = !portrait && !dead && !a.fallT && !cue && !rig.focus && !(a.swordSwing > 0) && !!(a.mount || t - lastFight > 4.3);
+  rig.stored = !portrait && !dead && !a.fallT && !cue && !rig.focus && !(a.swordSwing > 0) && t - lastFight > 4.3;
   if (rig.bow && !rig.stored) {
     const { bow } = rig,
       stock = ['gun', 'crossbow'].includes(a.look?.mainhand?.weapon);
@@ -374,6 +413,7 @@ function finish(a, t, rig, drift, dead, portrait, cue) {
     if (!rig.drawing || stock || bow.burst === undefined || bow.hold < 0.01) bow.hold = 1;
     rig.drawing = true;
     rig.reach = 0;
+    if (rig.ride && !stock) rig.gripX = 5; // Keep the bow clear of the rider’s face.
   }
   // Preserve the foot contact and hitbox. Raise the belt to make space for the cuirass.
   const lift = a.raceId === 'stonekin' ? 1.3 : a.bodyId === 'female' ? 3 : 2.3;
@@ -381,5 +421,15 @@ function finish(a, t, rig, drift, dead, portrait, cue) {
   rig.lift -= lift;
   const across = a.raceId === 'stonekin' ? 1.4 : a.raceId === 'dreadborn' ? 1.15 : a.raceId === 'sylvan' ? -0.8 : 0;
   if (!rig.twoHanded && !rig.drawing) rig.freeX -= 1.8 + across;
+  if (rig.guard && !rig.bow) {
+    // Pivot at the hand in a guard, then blend onto the actual reach of the attack.
+    const { x, y } = guardPosition(rig);
+    rig.gripX = (rig.x + x - 15 * Math.cos(rig.angle)) * rig.guard;
+    rig.gripY = (y + 4 - 15 * Math.sin(rig.angle) + 0.7 * rig.step) * rig.guard;
+    if (a.classId === 'shadowstalker') {
+      rig.freeX -= 3 * rig.guard;
+      rig.freeY -= 7 * rig.guard;
+    }
+  }
   return rig;
 }

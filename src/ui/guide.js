@@ -95,7 +95,7 @@ const PAGES = {
       ) +
       article(
         'Jumping and flight',
-        `Tap ${key(' ')} to jump. Rangers and Shadowstalkers flip forward on a running jump. Tap twice to dash, or press ${key('shift')} while moving. With wings, hold ${key(' ')} to stay aloft. If you let go above a pit, make for the nearest bank before you drop.`,
+        `Tap ${key(' ')} to jump. Rangers and Shadowstalkers can flip forward on a running jump. Tap twice to dash, or press ${key('shift')} while moving. With wings, hold ${key(' ')} to stay aloft. You can aim at the ground and cast in flight. Enemies can return fire for five seconds after a cast, even at cruising height. If you let go above a pit, make for the nearest bank before you drop.`,
       ) +
       article(
         'Fighting on slopes',
@@ -355,7 +355,7 @@ const PAGES = {
     () => {
       const s = stable();
       return (
-        `<p><b>${key('z')}</b> to get on, <b>${key('z')}</b> to get off. Not during a fight, not in the air, not in dungeons. A hit throws you off; casting dismounts you.</p>` +
+        `<p><b>${key('z')}</b> to get on, <b>${key('z')}</b> to get off. Mount up on open ground outside combat. You can shoot and use abilities in the saddle. A hit knocks you off.</p>` +
         Object.entries(MOUNTS)
           .map(([id, m]) => {
             const have = s.have.includes(id);

@@ -169,16 +169,16 @@ button:focus-visible,input:focus-visible{outline:2px solid #ffe39c;outline-offse
 .inventory-head h2{margin:3px 0}
 .inventory-head button{padding:9px 13px}
 #bagSearch{width:53%;margin-right:6px;background:#0c121d;color:#f4e6ca;border:1px solid #8a795d;border-radius:3px;padding:6px 9px}
-#bagItems{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:8px}
-.bag-item{position:relative;transition:.15s;padding:12px;border:1px solid #64869a66;border-radius:10px;background:#0b1c2acc;min-width:0;display:grid;place-items:center;min-height:66px;cursor:help}
+#bagItems{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:10px;margin-top:8px}
+.bag-item{position:relative;transition:.15s;padding:12px 4px 8px;text-align:center;overflow-wrap:anywhere;grid-template-rows:auto 1fr auto;border:1px solid #64869a66;border-radius:10px;background:#0b1c2acc;min-width:0;display:grid;place-items:center;min-height:66px;cursor:help}
 .bag-item:hover{border-color:#f1d08a;box-shadow:0 0 18px #e6bd6870;transform:translateY(-2px)}
 .bag-item.empty{opacity:.42;cursor:default;border-style:dashed}
 .bag-item .slot-number{position:absolute;left:7px;top:5px;color:#8da8b8;font-size:9px}
-.bag-item small,.bag-item code{display:block;color:#9bb2c3;font-size:10px}
-.bag-item b{display:block;margin:5px 0;color:#f0d7a1;font-size:13px}
+.bag-item small,.bag-item code{display:block;color:#9bb2c3;font:700 11px/1.1 var(--label)}
+.bag-item b{display:block;margin:5px 0;color:#f0d7a1;font:700 15px/1.1 var(--label)}
 .bag-item code{font-size:9px;overflow-wrap:anywhere;color:#75dcd5}
 .bag-item[data-equip]{cursor:pointer;border-color:var(--rarity,#bcb1e6)}
-.bag-item[data-equip] small{color:var(--rarity,#bcb1e6);font-size:9px}
+.bag-item[data-equip] small{color:var(--rarity,#bcb1e6)}
 .bag-item[data-equip] b{color:var(--rarity,#bcb1e6)}
 .muted{color:#9bb2c3}
 #itemHoverTip{position:fixed;z-index:1000;display:none;width:260px;max-width:min(260px,calc(100vw - 24px));padding:11px 13px;color:#f5e4bd;font-size:11px;line-height:1.55;white-space:pre-line;text-align:left;pointer-events:none;max-height:90vh;overflow:auto}

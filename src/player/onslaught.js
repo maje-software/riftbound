@@ -1,5 +1,5 @@
 // Charge follows a reachable enemy over several ticks. The host alone resolves shield contact.
-import { canReach, spaceDistance } from '../combat/altitude.js';
+import { canReach, heightOf, spaceDistance } from '../combat/altitude.js';
 import { emit, shakeAtLeast } from '../core/events.js';
 import { NET } from '../core/session.js';
 import { curSlot, player, state, frostNovaFx } from '../core/state.js';
@@ -7,6 +7,7 @@ import { JUMP_TIME, LAND_TIME } from '../world/air.js';
 import { inChasm } from '../world/chasms.js';
 import { tryMove } from '../world/collision.js';
 import { riskyDeck } from '../world/faults.js';
+import { blockedInAir } from './flight.js';
 import { canHit } from './combat.js';
 import { foesNear, flashFx, push, strike, stun } from './strike.js';
 import { cue } from './cues.js';
@@ -22,7 +23,7 @@ export function charging(a = player) {
     a.tp !== q.tp ||
     a.hp <= 0 ||
     a.fallT ||
-    a.alt ||
+    !!a.alt !== !!q.wings ||
     a.classId !== 'warrior' ||
     state.time < q.at - 0.15 ||
     state.time - q.at > 0.64 ||
@@ -36,7 +37,7 @@ export function charging(a = player) {
 // A shot may pass over a low object that will stop a body. Test a copy with the same radius,
 // step limit and bridge support before consuming Ember. Never select livestock or friendly guards.
 function land(a, x, y) {
-  if (riskyDeck(x, y, state.time)) return false;
+  if (riskyDeck(x, y, state.time) || (player.alt && blockedInAir(x, y))) return false;
   if (!a.jumpT) return !tryMove(a, x, y);
   // Free jumps can cross gaps. A guided charge must follow the same safe path as its grounded scout,
   // even if a moving target veers off the road after takeoff.
@@ -46,8 +47,11 @@ function land(a, x, y) {
   return true;
 }
 export function nearestCharge(tal) {
-  if (player.fallT || player.alt || charging()) return null;
-  if (player.jumpT && (inChasm(player.x, player.y, player.r) || riskyDeck(player.x, player.y, state.time))) return null;
+  if (player.fallT || charging()) return null;
+  // Even a short dive must respect walking trials and the walls of the current layer.
+  if (player.alt && blockedInAir(player.x, player.y)) return null;
+  if ((player.jumpT || player.alt) && (inChasm(player.x, player.y, player.r) || riskyDeck(player.x, player.y, state.time)))
+    return null;
   const max = chargeRange(tal);
   for (const target of foesNear(player.x, player.y, max, false, player, 'spell')) {
     const dx = target.x - player.x,
@@ -78,7 +82,8 @@ export function nearestCharge(tal) {
 
 export function startCharge(route, tal, power) {
   if (!route) return;
-  const { x, y, z, tp } = player;
+  const { x, y, tp } = player;
+  const z = heightOf(player);
   const { face, target, run, max } = route;
   const duration = preparation + Math.max(0.065, run / 1175);
   // Mirror the rising half of the parabola at the same height and drive the descent to shield contact.
@@ -104,6 +109,8 @@ export function startCharge(route, tal, power) {
     tp,
     elapsed: 0,
     descendFrom,
+    wings: player.alt || 0,
+    duration,
     landAfter: Math.min(duration, JUMP_TIME - jump),
     speed: run / (duration - preparation),
     target,
@@ -125,7 +132,10 @@ function stop(q, hit) {
   if (q.predicted) return;
   // A guest predicts movement, then accepts the host's final support once. Late input cannot
   // move it back through a wall or a boss which has stepped in front of the charge.
-  if (curSlot.remote) player.tp = (player.tp || 0) + 1;
+  if (curSlot.remote) {
+    player.tp = (player.tp || 0) + 1;
+    if (q.wings) curSlot.chargeFlight = { tp: player.tp, alt: player.alt };
+  }
   q.trace.finished = q.trace.age;
   q.trace.duration = q.trace.age + 0.28;
   const { x, y, z, face } = player;
@@ -154,6 +164,12 @@ export function advanceCharge(dt, confine) {
   }
   const prior = q.elapsed;
   q.elapsed += dt;
+  // Swoop to shield height along the scouted track. Keep the wings out through impact
+  // so holding Space carries the hero smoothly back up, including on the predicting guest.
+  if (q.wings) {
+    const f = Math.min(1, q.elapsed / q.duration);
+    player.alt = q.wings + (Math.min(q.wings, 0.07) - q.wings) * (f * f * (3 - 2 * f));
+  }
   if (q.descendFrom && player.jumpT) {
     if (q.elapsed >= q.landAfter) {
       player.jumpT = 0;
@@ -187,7 +203,7 @@ export function advanceCharge(dt, confine) {
   trail.dx = player.x - trail.x;
   trail.dy = player.y - trail.y;
   trail.radius = Math.hypot(trail.dx, trail.dy);
-  trail.endZ = player.z;
+  trail.endZ = heightOf(player);
   const impact = !blocked && spaceDistance(player, target) <= reach(target) + 9 && canReach(player, target, 'melee');
   if (blocked || (impact && q.elapsed >= 0.098) || q.elapsed >= 0.48 || q.left <= 0.01) stop(q, impact);
   return true;

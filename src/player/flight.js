@@ -28,8 +28,8 @@ export const FLIGHT = {
   speed: 540,
   glide: 330,
   boost: 1.7, // through a wind ring
-  aboveReach: 0.3, // higher than this, nothing on the ground can hurt you...
-  duringFight: 0.28, // ...and boss fights don't let you get there
+  aboveReach: 0.3, // cruise safely above ground threats outside combat
+  duringFight: 0.28, // boss fights keep you below this height
   caveRoof: 0.5,
 };
 export const airborne = (p = player) => (p.alt || 0) > 0 || p.fallT > 0;
@@ -38,12 +38,13 @@ export function backOnFeet(p = player) {
   Object.assign(p, { alt: 0, flying: false, climbing: false, holdFly: 0, boost: 0, bank: 0, airVX: 0, airVY: 0 });
   Object.assign(p, { jumpT: 0, flipAt: 0, landT: 0, fallT: 0, edgeT: 0, fallLocked: false, landing: null });
 }
-const outOfReach = (p) => (p.alt || 0) > FLIGHT.aboveReach && layerOf(p.y) === 'ground' && !inFight();
-export const unreachable = () => outOfReach(player);
+// A high pass is safe for travel. Give ground enemies a chance to return fire after a cast.
+export const unreachable = () =>
+  player.alt > FLIGHT.aboveReach && layerOf(player.y) === 'ground' && !inFight() && state.time - (player.castAt ?? -99) >= 5;
 export const canFly = () => (!!progress().skyborne || freeFlight) && !pocketAt(player.x, player.y) && !sceneRunning();
 
 // Walls, water, trees and islands only matter on foot; a cave's rock matters always.
-function blockedInAir(x, y) {
+export function blockedInAir(x, y) {
   if (layerOf(y) === 'ground' && onPeak(x, y, -12)) return true;
   if (layerOf(y) !== 'deep' && isTrial(x, groundY(y), player.r)) return true;
   if ((layerOf(y) !== 'deep' && rimWall(x, groundY(y), player.r, true)) || pocketAt(x, y) || x > OVERWORLD_WIDTH - player.r)
@@ -189,7 +190,7 @@ function driftToLand(course) {
   course.dy = (goal.y - player.y) / d;
   return false;
 }
-function glide(dt, { dx, dy, speed }) {
+export function glide(dt, { dx, dy, speed }) {
   const nx = clamp(player.x + dx * speed * dt, player.r, OVERWORLD_WIDTH - player.r - 1),
     ny = clampY(player.y + dy * speed * dt, player.r);
   // At a long landing drift's top speed a single step must not hop an entire spine.

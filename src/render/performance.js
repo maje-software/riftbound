@@ -3,9 +3,16 @@ import { state, slotById } from '../core/state.js';
 
 const acts = new WeakMap();
 export function receiveCast(e) {
-  if (!Number.isInteger(e.slot) || e.name === 'release') return;
+  if (!Number.isInteger(e.slot)) return;
   const a = slotById(e.pid)?.avatar;
   if (!a) return;
+  if (e.name === 'release') {
+    // A rider can move across the target during the draw. Turn the nocked bow
+    // onto its final ray without restarting the animation or replacing a newer cast.
+    const draw = acts.get(a);
+    if (draw?.slot === 0 && draw.tp === a.tp) draw.aim = e.aim;
+    return;
+  }
   acts.set(a, {
     at: state.time,
     slot: e.slot,

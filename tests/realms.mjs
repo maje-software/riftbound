@@ -104,7 +104,7 @@ async function solo(seed) {
     prog.skyborne = true;
     me.max = me.hp = 1e5;
     P.enemies.length = 0;
-    // Up, with attacks switched off; down again when space is released.
+    // Fly, fire down towards the cursor and cast a ward without interrupting flight. Release Space to land.
     put(home.x, home.y);
     D.keys({ ' ': true, d: true });
     D.step(dt, 70);
@@ -115,7 +115,11 @@ async function solo(seed) {
     D.aim(me.x + 100, me.y);
     D.cast(0);
     D.step(dt);
-    out.noAttack = P.projectiles.length === shots;
+    const bolt = P.projectiles.at(-1);
+    out.flyingAttack = P.projectiles.length === shots + 1 && bolt.slope?.rise < 0 && me.flying && me.alt > 0.3;
+    D.cast(3);
+    D.step(dt);
+    out.flyingWard = me.barrier > 0 && me.flying && me.alt > 0.3;
     D.keys({});
     D.step(dt, 120);
     out.landed = me.alt === 0 && me.y < WY && !D.collides(me.x, me.y, me.r);
@@ -243,7 +247,8 @@ async function solo(seed) {
   for (const k of [
     'locked',
     'staysLow',
-    'noAttack',
+    'flyingAttack',
+    'flyingWard',
     'landed',
     'attackAgain',
     'sky',

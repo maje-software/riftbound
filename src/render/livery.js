@@ -1,4 +1,6 @@
 // Translate the small, shared equipment snapshot into material, cut and hardware per slot.
+import { weaponSignature } from '../items/loadout.js';
+import { relicDesign } from './relicArt.js';
 import { hashString } from '../rng.js';
 
 const grades = { Poor: 0, Common: 1, Uncommon: 2, Rare: 3, Epic: 4, Legendary: 5 };
@@ -49,7 +51,7 @@ const named = [
 const painted = new WeakMap();
 function finish(classId, item, slot) {
   if (!item || typeof item !== 'object') return null;
-  const { name, id, rarity, gem, material: source, enchant = 0 } = item;
+  const { name, id, weapon, awakened, rarity, gem, material: source, enchant = 0 } = item;
   const old = painted.get(item);
   if (
     old &&
@@ -57,6 +59,8 @@ function finish(classId, item, slot) {
     old.slot === slot &&
     old.name === name &&
     old.id === id &&
+    old.weapon === weapon &&
+    old.awakened === awakened &&
     old.rarity === rarity &&
     old.gem === gem &&
     old.source === source &&
@@ -77,6 +81,8 @@ function finish(classId, item, slot) {
   const [kind, base, shade, light, binding, colour] = finishes[family] || finishes.warrior;
   const rim = rank === 5 ? '#ffdb7b' : rank === 1 ? '#bf9572' : binding;
   const art = {
+    design: relicDesign(item, slot, classId),
+    signature: slot === 'mainhand' ? weaponSignature(item, classId) : undefined,
     rank,
     variant: hashString(label) % 3,
     family,
@@ -89,7 +95,7 @@ function finish(classId, item, slot) {
     socket: !!gem,
     enchant,
   };
-  painted.set(item, { classId, slot, name, id, rarity, gem, source, enchant, art });
+  painted.set(item, { classId, slot, name, id, weapon, awakened, rarity, gem, source, enchant, art });
   return art;
 }
 export function attire(classId, look = {}) {

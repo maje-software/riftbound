@@ -5,6 +5,7 @@ import { canReach } from './altitude.js';
 import { advanceMark, groundWave, hitOnce, spawnHazard } from './hazards.js';
 import { forEachHittable } from '../core/party.js';
 import { player } from '../core/state.js';
+import { unreachable } from '../player/flight.js';
 import { hurtPlayer } from '../player/damage.js';
 
 // Every shape: { kind, x, y, delay (seconds of warning), damage, share (of the victim's full health, on top), label, color }
@@ -96,7 +97,7 @@ export function tickShapes(dt) {
 
 // The next blow that will land on the current player if they stay where they are, for a personal warning.
 export function incomingShape() {
-  if (player.hp <= 0 || player.alt > 0.5) return null;
+  if (player.hp <= 0 || unreachable()) return null;
   let warning = null;
   for (const s of shapes) {
     if (!s.warns || (!s.damage && !s.share)) continue;

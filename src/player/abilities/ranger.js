@@ -1,20 +1,24 @@
 // Ranger: a hunter with a bow, crossbow or firearm and a wolf. The pack pursues targets marked by Aimed Shot.
+import { layerOf } from '../../world/layers.js';
 import { cue } from '../cues.js';
-import { loadShot } from '../../items/loadout.js';
+import { loadShot, weaponSignature } from '../../items/loadout.js';
 import { gear, curSlot, minions, mouseWorld, player, state } from '../../core/state.js';
 import { summon } from '../minions.js';
 import { shoot, foesNear, strike, stun, slow, flashFx } from '../strike.js';
 import { addZone } from '../zones.js';
 
 const wolfDamage = (tal, power) => (8 + tal[1] * 5) * power;
-// Nock on the host. Keep facing fixed through release, including when the archer strafes.
+// On foot keep the draw angle. From a fast mount or in flight, keep the chosen world point
+// under the reticle even when the rider moves a full target width during the draw.
 export function releaseArrow() {
   const q = curSlot.drawnArrow;
   if (!q || state.time < q.at) return;
   curSlot.drawnArrow = null;
-  if (player.tp !== q.tp || state.time - q.at > 0.3 || player.mount || player.alt > 0) return;
-  cue(0, { name: 'release', aim: q.aim, weapon: q.weapon });
-  shoot(q.aim, q.speed, q.shot, q.cursor);
+  if (player.tp !== q.tp || state.time - q.at > 0.3 || player.fallT || layerOf(player.y) !== q.layer) return;
+  const aim = q.tracking ? Math.atan2(q.cursor.y - player.y, q.cursor.x - player.x) : q.aim;
+  player.bowAim = aim;
+  cue(0, { name: 'release', aim, weapon: q.weapon });
+  shoot(aim, q.speed, q.shot, q.cursor);
 }
 export const ranger = [
   function aimedShot({ tal, scenery }) {
@@ -26,12 +30,15 @@ export const ranger = [
       at: state.time + profile.wind,
       weapon,
       tp: player.tp,
+      layer: layerOf(player.y),
+      tracking: !!(player.mount || player.alt > 0) && !!(scenery || mouseWorld.known),
       aim: player.face,
       cursor: scenery ? { x: scenery.x, y: scenery.y, known: true } : { ...mouseWorld },
       speed: profile.velocity + tal[1] * 45,
       shot: {
         life: (1.05 * 820) / profile.velocity,
         ammo: profile.ammo,
+        finish: weaponSignature(gear.mainhand, player.classId),
         r: 8,
         arrow: true,
         ...(scenery ? { site: scenery.id } : {}),
@@ -44,6 +51,7 @@ export const ranger = [
   function rainOfArrows({ tal, power, at }) {
     addZone('arrows', at.x, at.y, 120 + tal[0] * 20, 3 + tal[2] * 0.6, {
       ammo: loadShot(gear.mainhand?.weapon).ammo,
+      finish: weaponSignature(gear.mainhand, player.classId),
       damage: (14 + tal[1] * 5) * power,
     });
   },

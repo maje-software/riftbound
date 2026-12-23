@@ -1,12 +1,10 @@
-// The people on the map with the signs over their heads, things to pick up for a task, the mounts under the players.
+// The people on the map with the signs over their heads, things to pick up for a task.
 import { ctx, inView } from './canvas.js';
 import { light } from './gradients.js';
-import { line, oval, paintHorse, shape } from './horses.js';
+import { line, oval, shape } from './horses.js';
 import { drawPerson } from './people.js';
-import { label } from './war.js';
 import { player, state } from '../core/state.js';
 import { FAITHS } from '../player/faith.js';
-import { CAST, MOUNTS } from '../player/mounts.js';
 import { thingsHere } from '../quests/journey.js';
 import { people } from '../quests/people.js';
 import { markOf } from '../quests/talk.js';
@@ -141,58 +139,4 @@ function drawThing(o) {
   ctx.lineCap = 'round';
   THINGS[o.look]?.(t);
   ctx.restore();
-}
-
-// ---- Mounts (called with the origin at the player) ----------------------------------------------------------------------------------
-const arrivals = new WeakMap();
-// Returns how high the rider sits.
-export function drawMount() {
-  const m = MOUNTS[player.mount];
-  if (!m) return 24;
-  ctx.save();
-  ctx.translate(player.x, player.y);
-  oval(2, 23, 40, 8, '#0007');
-  if (m.look === 'saint') light(ctx, 0, -8, 92, '#fff0a866', 1, 6 / 92);
-  ctx.lineCap = ctx.lineJoin = 'round';
-  const s = ['lynx', 'boar', 'glasswing'].includes(m.look) ? 1.2 : m.look === 'bear' || m.look === 'saint' ? 1.46 : 1.36;
-  ctx.scale(Math.cos(player.face) < 0 ? -s : s, s);
-  const gait = Math.min(1, player.walkBlend || 0),
-    phase = (player.walkCycle || 0) * (m.look === 'bear' || m.look === 'cow' ? 0.38 : 0.5),
-    arrival = arrivals.get(player),
-    settle = arrival === undefined ? 1 : Math.min(1, Math.max(0, (state.time - arrival) / 0.28)),
-    hop = Math.sin(settle * Math.PI);
-  ctx.translate(-11 * (1 - settle) ** 2, -hop * 2);
-  ctx.globalAlpha *= 0.42 + 0.58 * Math.min(1, settle * 3);
-  const rise = paintHorse(m.look, state.time, gait, false, phase);
-  ctx.restore();
-  return 30 + s * rise * 0.8 + 7 * hop - 16 * (1 - settle) ** 2;
-}
-export function drawMounting() {
-  if (!(player.mounting > 0)) return;
-  arrivals.set(player, state.time + player.mounting);
-  const p = Math.max(0, 1 - player.mounting / CAST),
-    arc = p * Math.PI * 2;
-  ctx.save();
-  ctx.translate(player.x, player.y + 9);
-  ctx.lineCap = 'round';
-  for (const [color, width, k] of [
-    ['#231829bb', 6, Math.PI * 2],
-    ['#f9c565', 3.5, arc],
-    ['#fff7c1', 1.4, arc],
-  ]) {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 34, 15, 0, -Math.PI / 2, k - Math.PI / 2);
-    ctx.stroke();
-  }
-  oval(Math.sin(arc) * 34, -Math.cos(arc) * 15, 3, 3, '#fff9d5');
-  for (let i = 0; i < 8; i++) {
-    const u = (p * 1.6 + i * 0.375) % 1,
-      a = i * 2.4 - arc * 0.32;
-    ctx.globalAlpha = Math.sin(u * Math.PI);
-    oval(Math.cos(a) * (33 - 12 * u), Math.sin(a) * 12 - 42 * u, 1.45, 3, '#ffde87', a * 0.08);
-  }
-  ctx.restore();
-  label('WHISTLING…', player.x, player.y - 58, '#ffe9a0', 11);
 }

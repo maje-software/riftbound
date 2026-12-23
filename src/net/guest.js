@@ -39,12 +39,11 @@ import { worldRevision } from './joinSeed.js';
 import { seatKey, visitorKey } from './seat.js';
 import { HAZARD_LISTS, THINGS, netBadge } from './replication.js';
 import { Interp, applyRemovals, readList } from './sync.js';
-import { airborne } from '../player/flight.js';
 import { jump } from '../player/jump.js';
 import { abilityMove, dash, tickPlayerTimers, updateLocalPlayer } from '../player/movement.js';
 import { charging } from '../player/onslaught.js';
 import { rawCooldown } from '../player/progress.js';
-import { mayAct } from '../player/ready.js';
+import { mayCast } from '../player/ready.js';
 import { advanceProjectile } from '../player/spells.js';
 import { costFactor } from '../player/talents.js';
 import { cam } from '../render/canvas.js';
@@ -308,7 +307,9 @@ function netGuestApply(m) {
         if (first || jumped) {
           s.avatar.x = s.hostX ?? s.avatar.x;
           s.avatar.y = s.hostY ?? s.avatar.y;
-          s.avatar.alt = s.avatar.fallT = s.avatar.holdFly = s.avatar.airVX = s.avatar.airVY = 0;
+          s.avatar.alt = p.resumeAlt || 0;
+          s.avatar.fallT = s.avatar.airVX = s.avatar.airVY = 0;
+          if (!s.avatar.alt) s.avatar.holdFly = 0;
           s.avatar.jumpT = s.avatar.flipAt = s.avatar.landT = 0;
           s.avatar.landing = null;
           setSupport(s.avatar, s.hostSurface);
@@ -365,7 +366,7 @@ function aimWorldNow() {
 }
 // Charge and Blink move the hero at the press. The host is told where that led; it decides about everything else.
 function leap() {
-  if (!classOf().leap || !mayAct() || charging() || airborne()) return undefined;
+  if (!classOf().leap || !mayCast() || charging()) return undefined;
   if (state.skillCooldowns[4] > 0 || player.energy < skills[4].cost * costFactor(4)) return undefined;
   const { x, y } = player;
   abilityMove(Math.cos(player.face), Math.sin(player.face));

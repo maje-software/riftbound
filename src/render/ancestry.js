@@ -1,4 +1,5 @@
 // Ancestry portraits and field models share the same face, hair and expression under every hood.
+import { paintRelic } from './relicArt.js';
 import { outline } from './outlines.js';
 
 const ink = '#171125',
@@ -715,6 +716,14 @@ export function faceArt(g, b, v, helm) {
   const { fem, race, skin, hair, back } = v;
   g.save();
   g.translate(0, fem ? -27.1 : -26.5);
+  const piece = v.kit.head;
+  if (piece?.design?.rear) {
+    // The shell replaces the entire head. Hair, ears and facial markings stay inside it.
+    paintRelic(g, back ? piece.design.rear : piece.design, v.t, v.rig.focus);
+    if (piece.socket) b.jewel(0, back ? 4 : -10, 2.7, piece.gem);
+    g.restore();
+    return;
+  }
   if (v.cut !== 3 || !helm) locks(g, b, v);
   ears(g, b, v);
   const profile = (profiles[race] || profiles.human)[+fem];
@@ -729,7 +738,10 @@ export function faceArt(g, b, v, helm) {
     g.restore();
     expression(g, b, v);
   }
-  if (helm) helmet(g, b, v);
+  if (v.kit.head?.design) {
+    paintRelic(g, v.kit.head.design, v.t);
+    if (v.kit.head.socket) b.jewel(0, -20, 2.3, v.kit.head.gem);
+  } else if (helm) helmet(g, b, v);
   else fringe(g, b, v);
   crown(g, b, v, helm);
   // The clasp sits on the nape. A braided cord hangs below an enclosed helmet

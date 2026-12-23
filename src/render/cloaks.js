@@ -1,4 +1,5 @@
 // Independently equipped cloaks. The same dyed fabrics identify the item on the hero and in the bag.
+import { furnaceSeal } from './relicArt.js';
 const dye = {
   road: ['#9c7152', '#5d4243', '#281c2c', '#d2ad83'],
   storm: ['#4b91bd', '#244977', '#152340', '#c7e7fb'],
@@ -173,7 +174,8 @@ export function cloak(g, b, v) {
     g.save();
     g.translate(drift * 0.5, -0.25 + (end - 13) * 0.32);
     g.transform(1, 0, drift / 38, 1, 0, 0);
-    badge(g, b, motif, metal, t);
+    if (v.kit?.cloak?.design) furnaceSeal(g, t);
+    else badge(g, b, motif, metal, t);
     if (v.kit?.cloak?.socket) b.jewel(0, -8, 2.65, v.kit.cloak.gem);
     g.restore();
   }

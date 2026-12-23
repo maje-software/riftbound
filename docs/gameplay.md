@@ -19,6 +19,14 @@
 
 Use [class abilities](../src/player/abilities/), [specialisation signatures](../src/player/signatures.js), [ultimates](../src/player/ultimates.js) and [weapon arts](../src/player/armory.js) for their separate actions. V follows the leading tree, U is the class ultimate and X requires a legendary weapon. Preserve the distinction when adding a hotkey, tooltip or action to the network.
 
+## Mounted and flying combat
+
+Basic attacks, class abilities, legendary weapon arts, signatures and ultimates work in the saddle or with wings out. Casting interrupts the whistle while summoning a mount. A hit can still throw the rider. Normal costs, cooldowns, melee reach, terrain cover, fall restrictions and boss flight ceilings still apply.
+
+- [Ranger](../src/player/abilities/ranger.js) keeps the selected world point through a moving draw in the saddle or in flight. Changing layers or teleporting cancels a pending release. On foot the original draw angle holds.
+- [Flight](../src/player/flight.js) allows return fire for five seconds after casting at cruising height. [Shots](../src/player/strike.js) descend from the caster’s height, including shots straight down. Blink follows flight boundaries.
+- A winged [Charge](../src/player/onslaught.js) checks the ground path and flight boundaries, dips into shield range and leaves the wings open. Only its position correction restores flight height on the guest. Ordinary teleports still clear flight.
+
 ## Pace, equipment and compatibility
 
 - **Implemented.** The player found early progression too fast. [Progress](../src/player/progress.js) uses `round(60 + 12L + 0.48L²)` XP to advance. Attack speed gains one percentage point per level after the first, up to 59 points. This limit applies to the speed contribution. Keep gain rates, attack interval and the level ceiling separate when balancing.

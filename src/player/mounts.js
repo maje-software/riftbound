@@ -1,4 +1,4 @@
-// Mounts: which ones a player has, getting on (Z) and off, how fast they are. Their drawing: render/horses.js, render/mounts.js.
+// Mounts: which ones a player has, getting on (Z) and off, how fast they are. Their drawing: render/horses.js, render/riding.js.
 import { pocketAt } from '../core/constants.js';
 import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
 import { curSlot, player, state } from '../core/state.js';
@@ -61,6 +61,11 @@ export function dismount(thrown = false) {
   player.mount = null;
   player.mounting = 0;
   if (thrown) toast('THROWN OFF YOUR MOUNT');
+}
+// Only a successful action interrupts the whistle. A seated hero draws their weapon in place.
+export function beginCast() {
+  if (player.mounting > 0) dismount();
+  if (player.mount || player.alt > 0) player.castAt = state.time;
 }
 export function chooseMount(id) {
   const s = stable();

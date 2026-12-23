@@ -18,12 +18,12 @@ Local Codex, ChatGPT and the development partner share decisions through Git. Ch
 
 ## Current decisions
 
-- **Implemented.** Elevation-aware camera, ridge jumps, Blackwake's raised causeway, global aurora removal, directional weapon poses and idle storage. Keep physical support, combat height and screen projection separate.
+- **Implemented.** Elevation-aware camera, ridge jumps, Blackwake's raised causeway, global aurora removal, [weapon effects and rider animation](docs/direction.md#motion-light-and-sound), [mounted and flying combat](docs/gameplay.md#mounted-and-flying-combat) and idle storage. Keep physical support, combat height and screen projection separate.
 - **Implemented.** Host-owned world with guest movement prediction, per-receiver deltas and shared hero migrations. One major fight at a time. Preserve seeded iteration order, explicit ownership of delayed work and both save paths.
 - **Implemented.** Spatial queries for static objects, reused projectile candidates and shared snapshot work. Shore drawing now batches waves. Startup waits for finer terrain with a timeout to reduce visible changes just after entering play.
 - **Implemented.** The [second file-by-file review](docs/engineering.md#second-file-by-file-review-23-december) moved shared pieces into modules of their own, gave all painted pictures one memory limit and corrected [rules](docs/gameplay.md#pace-equipment-and-compatibility) in fights, the war and co-op. Its relay changes are live since the same day, apart from two later corrections.
 - **Approved direction.** Distinct, readable silhouettes, grounded movement and meaningful progression. **Rejected** shortcuts include dressing identical assets with size or tint changes alone and filling the screen with overlapping effects.
-- **Postponed.** The item art preview awaits partner feedback. Terrain-following art needs [individual decisions](TERRAIN-ASSETS.md). Leave both untouched pending direction.
+- **Implemented.** The [item art sample and enclosed helmets](docs/direction.md#ui-and-item-art) are in game. Gather partner feedback before extending the catalogue. Terrain-following art still needs [individual decisions](TERRAIN-ASSETS.md).
 - **Open.** Royal messengers can be friendly by construction. The desired hostility and extent of finishing effects need clarification. The exact reported scene remains unverified.
 
 ## Next decisions

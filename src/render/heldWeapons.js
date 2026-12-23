@@ -1,5 +1,7 @@
 // Class weapons and their item finishes, painted in the animated grip's local frame.
-import { bladeTrail, fang, focusStaff, weaponFinish } from './classKit.js';
+import { weaponGlow, weaponLight } from './weaponEffects.js';
+import { paintRelic } from './relicArt.js';
+import { bladeTrail, fang, fingers, focusStaff, weaponFinish } from './classKit.js';
 import { heldBow, staffSpark } from './castArt.js';
 
 const ink = '#100e1b';
@@ -96,8 +98,9 @@ function chalice(g, b, v, w) {
   const { p, ramp, oval, jewel } = b;
   const { rank, rim, shade, base, variant, gem, light } = w;
   // The stem stays fixed in the hand while the suspended drop moves with the cast.
-  g.translate(17, 3.5);
-  g.rotate(-v.rig.angle * 0.66 + 0.31 + v.rig.focus * 0.5 + Math.sin(v.t * 2) * 0.055);
+  g.translate(15, 0);
+  g.rotate(-v.rig.angle * 0.7 + 0.12 + v.rig.focus * 0.42 + Math.sin(v.t * 2) * 0.055);
+  g.translate(0, 2.6);
   const metal = rank
     ? ramp(-11, -11, 20, 0, shade, base, light, base, shade)
     : ramp(-11, -11, 20, 0, '#565263', '#e2ded5', '#867774', '#494552');
@@ -140,16 +143,11 @@ function chalice(g, b, v, w) {
 }
 
 export function weapon(g, b, v) {
-  const { a, mage, necro, stalker, ranger, hemo } = v;
+  const { a, mage, necro, stalker, ranger } = v;
   const w = weaponFinish(v);
-  const magic = a.bloodWeapon ? '#ff3652' : v.blade || v.c;
+  const magic = a.bloodWeapon ? '#ff3652' : weaponLight(w.signature) || w.design?.light || v.blade || v.c;
   if (!ranger && !mage && !necro) bladeTrail(g, v, magic);
-  const item = a.look?.mainhand;
-  // The shared creation dummy still has a Work Knife. The six real origin
-  // weapons and the dummy all take their class silhouette from the rig.
-  const starter = !item || item.id === 'gear_ice_katana_001' || item.id?.startsWith('gear_origin_');
-  const family = ranger ? 'bow' : stalker ? 'knives' : hemo ? 'chalice' : necro ? 'skull' : mage ? 'staff' : 'sword';
-  const equipped = starter ? family : item.weapon || family;
+  const equipped = v.rig.form;
   const form =
     equipped === 'gun' || equipped === 'crossbow'
       ? equipped
@@ -160,7 +158,16 @@ export function weapon(g, b, v) {
   // A cross-class item still meets the rig's original palm. An idle ranger
   // carries the grip farther forward than a warrior holding the same sword.
   if (form !== 'bow' && v.bow) g.translate(v.bow.grip - 15, 0);
-  if (form === 'chalice') chalice(g, b, v, w);
+  g.save();
+  if (w.design && (form === 'sword' || form === 'axe')) {
+    // Let the rear blade clear the face while keeping the haft under the fingers.
+    if (form === 'axe') {
+      g.translate(6, 0);
+      g.scale(0.96, 0.84);
+    }
+    paintRelic(g, w.design, v.t, v.rig.flash);
+    if (w.socket) b.jewel(w.design.gemX, 0, 3.3, w.gem);
+  } else if (form === 'chalice') chalice(g, b, v, w);
   else if (form === 'axe' || form === 'hammer') polearm(g, b, w, form === 'hammer');
   else if (form === 'gun' || form === 'crossbow') longarm(g, b, v, w, form === 'gun');
   else if (form === 'bow') heldBow(g, b, v, w);
@@ -171,6 +178,8 @@ export function weapon(g, b, v) {
     staffSpark(g, v, 39, -8);
     focusStaff(g, b, v, magic, w, form === 'skull');
   } else sword(g, b, v, w);
+  g.restore();
+  if (w.signature) weaponGlow(g, v, form);
 }
 
 // What the other hand holds, inside the leaning torso. guard: where that hand is; gripping: it helps to hold the weapon.
@@ -200,7 +209,7 @@ export function offhand(g, b, v, guard, lean, gripping, dead) {
     b.jewel(0, -1, 3, off.gem);
   } else if (v.stalker && !a.fallT && !dead) {
     g.translate(guard.x, guard.y);
-    g.rotate(2.98 - 4.51 * rig.second + rig.step * 0.18 - lean);
+    g.rotate(3.32 - 4.85 * rig.second + rig.step * 0.1 - lean);
     g.scale(0.81, -0.81);
     if (rig.offFlash > 0.02) {
       g.save();
@@ -216,6 +225,9 @@ export function offhand(g, b, v, guard, lean, gripping, dead) {
       g.restore();
     }
     fang(g, b, v, off?.gem || v.c, off || undefined);
+    if (v.rig.form === 'knives') weaponGlow(g, v, 'knives', true);
+    fingers(g, b, v, v.skin, 0);
+    if (v.kit.ring) b.jewel(0, 0, 1.6, v.kit.ring.gem);
   }
   g.restore();
 }

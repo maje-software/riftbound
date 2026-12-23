@@ -1,4 +1,5 @@
 // Looks of class abilities: ground zones, minions, flashes, and the marks of stun and poison.
+import { weaponLight } from './weaponEffects.js';
 import { drawElements, elementArts } from './elements.js';
 import { chargeWake, ramStrike } from './firebrand.js';
 import { shadeArts } from './shadowArts.js';
@@ -262,6 +263,7 @@ const ZONE_ART = {
   },
   // Rain of Arrows: shafts streak down all over the circle and stick in the ground.
   arrows(z) {
+    const light = weaponLight(z.finish);
     const t = z.age,
       fade = Math.min(1, (z.duration - z.age) * 3);
     ctx.globalAlpha = fade;
@@ -282,8 +284,8 @@ const ZONE_ART = {
           py = y - h;
         if (z.ammo === 'bullet' || z.ammo === 'bolt') {
           const rifle = z.ammo === 'bullet';
-          glow(px, py, 12, rifle ? '#ff9537' : '#57dfff', 0.74);
-          poly([[px - 2, py], [px - 12, py - 48], [px + 2, py]], rifle ? '#ffb336c9' : '#67deffd1', null);
+          glow(px, py, 12, light || (rifle ? '#ff9537' : '#57dfff'), 0.74);
+          poly([[px - 2, py], [px - 12, py - 48], [px + 2, py]], light ? light + 'c9' : rifle ? '#ffb336c9' : '#67deffd1', null);
           if (!rifle) poly([[px - 8, py - 19], [px - 4, py - 20], [px + 2, py], [px - 2, py]], '#9ab6c4', '#142533', 1.3);
           poly([[px, py + 3], [px - 6, py - 6], [px + 3, py - 7]], rifle ? '#fff4b9' : '#cafbff', '#3a1f28', 1);
           continue;
@@ -294,10 +296,10 @@ const ZONE_ART = {
             [px - 17, py - 74],
             [px + 2, py],
           ],
-          '#cbff828c',
+          light ? light + '8c' : '#cbff828c',
           null,
         );
-        glow(px, py, 14, '#d6ff6d', 0.65);
+        glow(px, py, 14, light || '#d6ff6d', 0.65);
         ctx.strokeStyle = '#252232';
         ctx.lineWidth = 4;
         ctx.beginPath();
@@ -324,7 +326,7 @@ const ZONE_ART = {
         const settle = Math.max(0, 1 - (cycle - 0.35) * 4);
         if (settle) {
           const rise = 12 * Math.sin(settle * Math.PI), spread = 13 * (1 - settle);
-          circle(x, y, spread + 2, '#80ebff', 2 * settle, 0.45);
+          circle(x, y, spread + 2, light || '#80ebff', 2 * settle, 0.45);
           ctx.fillStyle = '#b0fbff';
           for (const side of SIDES) ctx.fillRect(x + side * spread, y - rise - 2, 2, 4 * settle);
         }

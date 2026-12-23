@@ -69,12 +69,13 @@ export function focusStaff(g, b, v, magic, w = weaponFinish(v), necro = v.necro)
   const { base, shade, light, rim, gem, rank, variant } = w;
   const metal = ramp(0, -15, 4, 25, '#fffada', rim, base, shade, rim);
   const haft = rank ? ramp(15, -5, 2, 9, light, base, shade) : ramp(15, -5, 2, 9, '#f1b66c', '#70403b', ink);
-  p(haft, [-8, 3, 32, -9, 33, -4, -7, 7]);
+  p(haft, [-14, 6, 32, -9, 33, -4, -13, 11]);
+  p(rank ? rim : '#b38d64', [-15, 5, -10, 4, -8, 10, -13, 13], ink, 1);
   p(rank ? rim : '#b38d64', [-5, 3, 34, -8, 34, -7, -5, 5], null);
   for (const i of [0, 1, 2]) {
     p(rank ? rim : '#b89877', [18 + 3 * i, -5 - i, 20 + 3 * i, -6 - i, 22 + 3 * i, 1 - i, 20 + 3 * i, 2 - i], ink, 0.55);
   }
-  if (rank >= 2) jewel(-7, 5, 3.4, gem || magic);
+  if (rank >= 2) jewel(-12, 8, 3.4, gem || magic);
   g.translate(39, -8);
   if (!rank) {
     if (necro) {
@@ -237,10 +238,10 @@ export function bloodMantle(g, b, v) {
   }
 }
 // The weapon shaft sits between the thumb and fingers, even at full draw.
-export function fingers(g, b, v, colour) {
+export function fingers(g, b, v, colour, grip = v.bow?.grip ?? 15) {
   const { p, ramp } = b;
   g.save();
-  g.translate(v.bow ? v.bow.grip : 15, 0);
+  g.translate(grip, 0);
   g.scale(v.fem ? 0.87 : 1, v.fem ? 0.87 : 1);
   const glove = v.kit?.hands;
   const hide = ramp(-1, -4, 2, 7, glove?.light || '#e7c18c', glove?.base || colour, glove?.shade || ink);

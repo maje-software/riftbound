@@ -72,10 +72,10 @@ const HORSES = {
   },
 };
 // t: time; gait: 0 standing to 1 galloping. Faces right; the rider sits at (0, -22).
-export function paintHorse(kind, t, gait, hit, stride) {
+export function paintHorse(kind, t, gait, hit, stride, ride) {
   gait = Math.min(1, gait);
   if (['glasswing', 'boar', 'lynx'].includes(kind)) {
-    return exotic(kind, t, gait, hit, stride);
+    return exotic(kind, t, gait, hit, stride, ride);
   }
   const c = HORSES[kind],
     coat = hit ? '#fff' : c.coat,
@@ -83,7 +83,7 @@ export function paintHorse(kind, t, gait, hit, stride) {
     // Separate stride phase from blending. Multiplying elapsed world time by a changing speed caused leg flicker.
     f = stride ?? t * (heavy ? 9 : 13),
     breath = Math.sin(t * 2.65) * (1 - gait),
-    bob = (0.5 - 0.5 * Math.cos(f)) * (heavy ? 2.6 : 3.8) * gait + 0.65 * breath,
+    bob = (0.5 - 0.5 * Math.cos(f)) * (heavy ? 2.6 : 3.8) * gait + 0.65 * breath - (ride?.land || 0) * 2.3,
     alpha = ctx.globalAlpha;
 
   if (c.fire && gait > 0.1)
@@ -102,8 +102,8 @@ export function paintHorse(kind, t, gait, hit, stride) {
     [17, 2.7, false],
   ]) {
     const a = f + offset,
-      reach = Math.sin(a) * (heavy ? 7 : 11.5) * gait,
-      lift = Math.max(0, Math.cos(a)) * gait,
+      reach = Math.sin(a) * (heavy ? 7 : 11.5) * gait + (ride?.spring || 0) * (x > 0 ? -4 : -7),
+      lift = Math.max(0, Math.cos(a)) * gait + (ride?.spring || 0),
       front = x > 0,
       foot = 19 + bob - lift * (heavy ? 5 : 8) - (far ? 2 : 0),
       width = c.bone ? 3.3 : heavy ? 6.5 : 4.6,
@@ -256,13 +256,18 @@ export function paintHorse(kind, t, gait, hit, stride) {
   line('#fedb8d', 1.5, [-11, -11], [-10, 1], [0, 6], [9, 0], [8, -12]);
   herald(ctx, 'M0 -6L4 -1L0 4L-4 -1Z', c.dark, '#ffe099', 1.25);
   shape(c.dark, [-8, -17], [6, -17], [7, -13], [-9, -13]);
-  const reins = [
-    [hx + 9, hy + 5],
-    [hx * 0.64, hy * 0.39 - 3 + Math.sin(f - 0.9) * gait * 2],
-    [4, -17],
-  ];
-  line('#281f2b', 2.8, ...reins);
-  line(c.tack, 1.3, ...reins);
+  if (ride) {
+    ride.bitX = hx + (heavy ? -2 : 8);
+    ride.bitY = hy + (heavy ? 6 : 9);
+  } else {
+    const reins = [
+      [hx + 9, hy + 5],
+      [hx * 0.64, hy * 0.39 - 3 + Math.sin(f - 0.9) * gait * 2],
+      [4, -17],
+    ];
+    line('#281f2b', 2.8, ...reins);
+    line(c.tack, 1.3, ...reins);
+  }
   line('#f5cb7d', 1.25, [-9, -6], [-9, -1], [8, -1], [8, -6]);
   if (c.halo) {
     light(ctx, hx - 4, hy - 20, 22, '#fff0a844', 0.65);

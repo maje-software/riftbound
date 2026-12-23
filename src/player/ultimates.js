@@ -6,10 +6,9 @@ import { canReach, heightOf } from '../combat/altitude.js';
 import { curSlot, state, player as a } from '../core/state.js';
 import { burst, toast } from '../core/events.js';
 import { protect } from './damage.js';
-import { airborne } from './flight.js';
 import { receiveHealing } from './healing.js';
-import { mayAct } from './ready.js';
-import { dismount } from './mounts.js';
+import { mayCast } from './ready.js';
+import { beginCast } from './mounts.js';
 import { summon } from './minions.js';
 import { aimPoint, foesNear, flashFx, slow, stun, poison } from './strike.js';
 import { startEclipse } from './abilities/hemomancer.js';
@@ -44,7 +43,7 @@ export function endField() {
   curSlot.ultimateField = null;
 }
 export function ultimate() {
-  if (!mayAct() || airborne() || a.ultReady > state.time) return;
+  if (!mayCast() || a.ultReady > state.time) return;
   const id = a.classId || 'warrior',
     { name, color } = ultimates[id],
     d = a.shotDamage,
@@ -52,7 +51,7 @@ export function ultimate() {
   if (spot && !canReach(a, spot)) return toast('TERRAIN BLOCKS THE CAST');
   a.ultReady = state.time + ULTIMATE_CD;
   a.foughtAt = state.time;
-  dismount();
+  beginCast();
   if (id === 'hemomancer') startEclipse();
   else if (spot) {
     curSlot.ultimateField = { ...spot, id, color, d, count: id === 'mage' ? 3 : 5, next: state.time };

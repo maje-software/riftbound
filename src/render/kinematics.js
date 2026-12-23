@@ -180,6 +180,21 @@ export function balance(a, t, r, m, dead, portrait) {
 const contact = Math.PI / (2 * STRIDE * GAIT);
 export function legChain(v, s) {
   const { a, rig: r, fem, turn } = v;
+  if (r.ride) {
+    // Only the near leg crosses the saddle cloth. Keep the heel below the knee and
+    // the toe in the iron, even when aiming back over the tail or landing a jump.
+    const { dir, gait, phase, spring } = r.ride;
+    const side = dir * r.dir;
+    const swing = Math.sin(phase - 0.3) * gait;
+    return {
+      hip: r.x - 3 * side,
+      kneeX: (10.8 + 1.2 * swing + 2 * spring) * side,
+      kneeY: r.y * 0.4 + 8.8 - spring * 2,
+      dx: (3.2 + 1.6 * swing - spring * 4) * side,
+      dy: 24 - 1.3 * spring,
+      roll: (-0.095 + 0.065 * swing) * side,
+    };
+  }
   const run = r.run,
     phase = r.phase;
   const swing = Math.max(0, -s * Math.sin(phase)) * run;
@@ -190,13 +205,12 @@ export function legChain(v, s) {
   const sweep = contact * (1 - 2 * u);
   const heel = Math.sign(sweep) * Math.min(Math.abs(sweep), 11 + 4 * Math.tanh((Math.abs(sweep) - 11) / 4));
   const stride = run * (planted ? heel : -15 * Math.cos(Math.PI * u));
-  const stance = (a.mount ? 13.5 : fem ? 6.55 : 9.1) + r.stance - turn * 1.4 + r.spread - run * 4 * Math.abs(r.dx);
+  const stance = (fem ? 6.55 : 9.1) + r.stance - turn * 1.4 + r.spread - run * 4 * Math.abs(r.dx);
   const tuck =
     r.spring * (6.2 + 3.4 * s) +
     7.4 * r.tuck +
     r.flight * (4 + Math.sin(v.t * 2.9) * 1.2 + s * 2) +
-    r.fall * (5 + s * Math.cos(v.t * 12) * 5) +
-    (a.mount ? 3.5 : 0);
+    r.fall * (5 + s * Math.cos(v.t * 12) * 5);
   const dx =
     s * stance +
     (stride + 10 * r.dash * s) * r.dx +

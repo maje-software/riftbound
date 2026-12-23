@@ -360,6 +360,9 @@ function packPlayer(g, s) {
   if (!own) av.wingSigil = wingSigil(s.progress);
   if (s.avatar.classId === 'hemomancer') p.magic = enc.diff('blood' + s.id, compact(writeMagic(s))) || undefined;
   p.a = enc.diff('a' + s.id, av, true) || undefined;
+  // A winged Charge confirms its endpoint with tp. Only that correction needs the
+  // host's altitude. During normal flight the owner continues to predict it.
+  if (own && s.chargeFlight && p.a?.tp === s.chargeFlight.tp && s.avatar.alt > 0) p.resumeAlt = s.chargeFlight.alt;
   p.s =
     enc.diff('s' + s.id, {
       dead: s.sim.dead,

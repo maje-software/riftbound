@@ -13,7 +13,7 @@ import { equipRelic, removeAccessory, removeCloak, usePotion } from '../items/ge
 import { buyOffer, closeShop } from '../items/shop.js';
 import { interact } from '../player/interact.js';
 import { chooseMount, toggleMount } from '../player/mounts.js';
-import { dash } from '../player/movement.js';
+import { cursorPoint, dash } from '../player/movement.js';
 import { jump } from '../player/jump.js';
 import { chooseOrigin } from '../player/origins.js';
 import { closeTalents, openTalents } from '../player/progress.js';
@@ -116,9 +116,13 @@ function applyAction(a) {
   if (!action || stopped(a.type)) return;
   if (player.fallT && travels(a)) return toast('CANNOT TRAVEL WHILE FALLING');
   if (action.testing && NET.role !== 'solo' && !NET.testing) return toast('ROOM TESTING IS OFF');
-  if (curSlot.remote && a.aim && Number.isFinite(a.aim.x) && Number.isFinite(a.aim.y)) {
-    Object.assign(mouseWorld, { x: a.aim.x, y: a.aim.y, known: true });
-    player.face = Math.atan2(a.aim.y - player.y, a.aim.x - player.x);
+  // A moving rider or glider can fire back over their shoulder with the keyboard too.
+  // Resolve a stationary pointer against the moving camera, just as the guest does.
+  const tracking = action.aims && (player.mount || player.alt > 0) && mouseWorld.known;
+  const aim = curSlot.remote ? a.aim : tracking ? a.aim || cursorPoint() : null;
+  if (aim && Number.isFinite(aim.x) && Number.isFinite(aim.y)) {
+    Object.assign(mouseWorld, { x: aim.x, y: aim.y, known: true });
+    player.face = Math.atan2(aim.y - player.y, aim.x - player.x);
   }
   action.run(a);
 }

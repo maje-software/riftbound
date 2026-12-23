@@ -143,7 +143,7 @@ function silkpaw(lynx, t, coat) {
       oval(end, -28, 2, 3, teal, d * 0.6);
     }
 }
-export function exotic(kind, t, gait, hit, stride) {
+export function exotic(kind, t, gait, hit, stride, ride) {
   const boar = kind === 'boar',
     lynx = kind === 'lynx',
     wing = kind === 'glasswing';
@@ -151,7 +151,7 @@ export function exotic(kind, t, gait, hit, stride) {
     dark = boar ? '#523037' : lynx ? '#393155' : '#204462',
     light = boar ? '#ed9f53' : lynx ? '#aca4db' : '#88f3dc';
   const f = stride ?? t * 10,
-    bob = (1 - Math.cos(f)) * (boar ? 1.5 : 2.15) * gait + Math.sin(t * 2.6) * (1 - gait) * 0.78;
+    bob = (1 - Math.cos(f)) * (boar ? 1.5 : 2.15) * gait + Math.sin(t * 2.6) * (1 - gait) * 0.78 - (ride?.land || 0) * 2.3;
   g.translate(0, -bob);
   g.save();
   g.translate(-28, -9);
@@ -176,8 +176,8 @@ export function exotic(kind, t, gait, hit, stride) {
     for (const front of [false, true]) {
       const x = (front ? 1 : -1) * (far ? 14 : 21),
         a = f + (front ? 2.8 : 0) + (far ? 0.94 : 0),
-        reach = Math.sin(a) * (boar ? 8 : 13) * gait,
-        up = Math.max(0, Math.cos(a)) * gait,
+        reach = Math.sin(a) * (boar ? 8 : 13) * gait - (ride?.spring || 0) * (front ? 4 : 8),
+        up = Math.max(0, Math.cos(a)) * gait + (ride?.spring || 0),
         foot = 18 + bob - (far ? 2 : 0) - up * (boar ? 6 : 9),
         knee = [x + reach * 0.53 + (front ? 1 : -1) * (3 + up * 4), 8 - 4 * up],
         ankle = [x + reach, foot - 3],
@@ -231,7 +231,12 @@ export function exotic(kind, t, gait, hit, stride) {
   gem(1, 1, 4, brass);
   gem(18, -4, 4.6, teal);
   g.save();
-  g.translate(34, -10 + Math.sin(t * 3) * 0.9 + Math.sin(f - 0.52) * 2 * gait);
+  const headY = -10 + Math.sin(t * 3) * 0.9 + Math.sin(f - 0.52) * 2 * gait;
+  if (ride) {
+    ride.bitX = 31;
+    ride.bitY = headY + 5;
+  }
+  g.translate(34, headY);
   g.rotate(0.065 * Math.sin(t * 2) - 0.09 * Math.sin(f) * gait);
   if (boar) bristleback(t, gait, coat);
   else silkpaw(lynx, t, coat);

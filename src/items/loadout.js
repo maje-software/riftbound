@@ -54,3 +54,53 @@ export function fitRanger(a, worn, pack) {
   a.awakeCasts = 0;
   worn.mainhand = next;
 }
+
+// The creation dummy and legacy untyped drops inherit the class weapon.
+const classForms = { ranger: 'bow', mage: 'staff', necromancer: 'skull', hemomancer: 'chalice', shadowstalker: 'knives' };
+export function heldForm(item, id) {
+  const starter = !item || item.id === 'gear_ice_katana_001' || item.id?.startsWith('gear_origin_');
+  return (!starter && item.weapon) || classForms[id] || 'sword';
+}
+
+// Only this public, cosmetic signature travels with a shot. A swap after drawing
+// a bow or firing a volley must not change the missiles already in flight.
+const tones = {
+  bow: 'leaf',
+  crossbow: 'sun',
+  gun: 'fire',
+  staff: 'star',
+  skull: 'soul',
+  knives: 'shade',
+  chalice: 'blood',
+  sword: 'sun',
+  hammer: 'storm',
+  axe: 'fire',
+};
+const forged = new Map([
+  ['Moonpiercer', 'moon'],
+  ['Waxwing', 'sun'],
+  ['Evensong', 'sun'],
+  ['Cometfall', 'fire'],
+  ['Nightjar Arbalest', 'shade'],
+  ['Long Night Musket', 'storm'],
+  ['Thornlock', 'leaf'],
+  ['Moonsplitter', 'ice'],
+  ['The Last Watch', 'moon'],
+  ['Firekeeper’s Blade', 'fire'],
+  ['Tideglass Spire', 'ice'],
+  ['The Long Night', 'shade'],
+  ['Bell of the Drowned', 'storm'],
+  ['Cup of Quiet Waters', 'moon'],
+  ['Tidecaller', 'storm'],
+  ['The Forty-First Winter', 'ice'],
+  ['Thorn of the First Tree', 'leaf'],
+  ['Blackthorn Twins', 'leaf'],
+  ['Gatehouse Bell', 'sun'],
+]);
+export function weaponSignature(item, classId) {
+  const tier = item?.awakened || item?.rarity === 'Legendary' ? 3 : item?.rarity === 'Epic' ? 2 : item?.rarity === 'Rare' ? 1 : 0;
+  if (!tier) return;
+  const form = heldForm(item, classId);
+  const tone = forged.get(item.name?.replace(/^(Rare|Epic|Legendary) /, '')) || tones[form];
+  if (tone) return { tone, tier };
+}

@@ -20,12 +20,11 @@ import { warrior } from './abilities/warrior.js';
 import { hemomancer, prepareBlood, isHemo, mastered } from './abilities/hemomancer.js';
 import { ranger } from './abilities/ranger.js';
 import { canHit } from './combat.js';
-import { airborne } from './flight.js';
-import { dismount } from './mounts.js';
+import { beginCast } from './mounts.js';
 import { charging, nearestCharge } from './onslaught.js';
 import { receiveHealing } from './healing.js';
 import { abilityMove, cursorPoint } from './movement.js';
-import { mayAct } from './ready.js';
+import { mayCast } from './ready.js';
 import { classOf } from './origins.js';
 import { costFactor, talentGives } from './talents.js';
 import { aimPoint, flashFx, foesNear, nearestFoe, poison, shotHeight, strike, stun } from './strike.js';
@@ -36,7 +35,7 @@ export const spellPower = () => Math.max(1, Math.pow(player.shotDamage / 35, 0.6
 
 // moved: a network guest has already moved itself (Charge, Blink) and says where to.
 export function castSlot(index, moved = null) {
-  if (!Number.isInteger(index) || index < 0 || index >= skills.length || !mayAct()) return;
+  if (!Number.isInteger(index) || index < 0 || index >= skills.length || !mayCast()) return;
   state.selectedSkill = index;
   // Remote aims have already been unprojected on the sender's camera. A guest who sent none keeps the last one: this camera
   // is only that of the player at this machine (also while they scout with the map).
@@ -59,7 +58,7 @@ function castRange(origin, i, tal) {
   return 0;
 }
 export function cast(index = 0, moved = null) {
-  if (!mayAct() || charging() || airborne()) return; // airborne: both hands full of wind
+  if (!mayCast() || charging()) return;
   const i = index,
     sk = skills[i],
     tal = sk.talents,
@@ -105,7 +104,7 @@ export function cast(index = 0, moved = null) {
   state.skillCooldowns[i] = rawCooldown(i);
   player.energy -= cost;
   if (!rush && (i !== 0 || !['shadowstalker', 'warrior'].includes(origin))) cue(i);
-  if (player.mount || player.mounting > 0) dismount();
+  beginCast();
   const dx = Math.cos(player.face),
     dy = Math.sin(player.face);
   if (i === 0) {
@@ -133,9 +132,10 @@ export function cast(index = 0, moved = null) {
       }
       player.inv = Math.max(player.inv, 0.35 + tal[1] * 0.15);
       const reach = 1.15 * (145 + tal[0] * 35) + 60;
-      return moved && Math.hypot(moved.x - player.x, moved.y - player.y) <= reach
-        ? groundPoint(moved.x, moved.y, player)
-        : player;
+      if (!moved || Math.hypot(moved.x - player.x, moved.y - player.y) > reach) return player;
+      const endpoint = groundPoint(moved.x, moved.y, player);
+      if (player.alt > 0) endpoint.alt = player.alt;
+      return endpoint;
     },
   });
   extraCast(i, sk.path, originPoint);

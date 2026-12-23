@@ -1,4 +1,5 @@
 // Tangible loot at the actual landing point. Keep labels sparse during a fight.
+import { relicDesign, miniatureRelic } from './relicArt.js';
 import { ctx as g } from './canvas.js';
 import { keep } from './gradients.js';
 import { outline } from './outlines.js';
@@ -51,6 +52,12 @@ function token(d, c, t) {
     ]);
     paint('M-4 -3L-6 -20Q-6 -25 0 -25Q6 -25 6 -20L3 -3Z M0 0A4 4 0 1 1 -.01 0', gold, '#301622', 5);
     paint('M-4 -19Q-3 -24 2 -23L-2 -19L-2 -10Z', '#ffffdf', null);
+    return;
+  }
+  const design = relicDesign(d.item, d.item?.equipSlot, player.classId);
+  if (design) {
+    g.translate(0, -6);
+    miniatureRelic(g, design, 37, t);
     return;
   }
   g.rotate(d.item?.equipSlot === 'mainhand' ? 0.62 : 0.2);

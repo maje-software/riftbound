@@ -1,11 +1,12 @@
 // Building blocks for abilities: who is nearby, hitting, stunning, slowing, poisoning, pushing, shooting.
+import { weaponSignature } from '../items/loadout.js';
 import { scenery } from '../world/breakables.js';
 import { spawnHazard } from '../combat/hazards.js';
 import { pocketAt } from '../core/constants.js';
 import { burst } from '../core/events.js';
 import { canReach, groundPoint, heightOf, spaceDistance, traceShot } from '../combat/altitude.js';
 import { ownerOf } from '../core/party.js';
-import { asPlayer, curSlot, frostNovaFx, mouseWorld, player, projectiles } from '../core/state.js';
+import { asPlayer, curSlot, frostNovaFx, gear, mouseWorld, player, projectiles } from '../core/state.js';
 import { isBlood } from '../encounters/blood.js';
 import { damageCow } from '../enemies/cows.js';
 import { awake } from '../enemies/rest.js';
@@ -151,7 +152,10 @@ export function shoot(angle, speed, extra, cursor = mouseWorld) {
     const site = scenery[extra.site];
     if (site) cursor = { x: site.x, y: site.y, known: true };
   }
-  const reach = 18,
+  // In flight the cursor may be directly below us. Start the ray at the caster
+  // instead of skipping the first eighteen horizontal units on a steep dive.
+  const flying = player.alt > 0,
+    reach = flying ? 0 : 18,
     dx = Math.cos(angle),
     dy = Math.sin(angle),
     z = heightOf(player);
@@ -164,6 +168,7 @@ export function shoot(angle, speed, extra, cursor = mouseWorld) {
     z,
     surfaceId: player.surfaceId || '',
     origin: player.classId || 'warrior',
+    finish: weaponSignature(gear.mainhand, player.classId),
     ...extra,
   });
   // The first eighteen units of a shot must also clear railings, walls and cliff faces.
@@ -173,22 +178,30 @@ export function shoot(angle, speed, extra, cursor = mouseWorld) {
   }
   const reachXY = reach + shot.life * speed;
   const distance = cursor.known ? Math.min(reachXY, Math.hypot(cursor.x - player.x, cursor.y - player.y)) : reachXY;
-  if (distance > reach + 1) {
+  if (flying || distance > reach + 1) {
     // Fan shots each aim along their own ray. Do not use the centre arrow's target height for every knife.
     const target = groundPoint(player.x + dx * distance, player.y + dy * distance, player),
       rise = target.z - z,
-      run = distance - reach;
+      run = Math.max(1, distance - reach);
     if (rise) {
-      shot.life *= run / Math.hypot(run, rise);
+      const fraction = run / Math.hypot(run, rise);
+      // A vertical shot still takes time to reach the ground. Project its speed
+      // into XY so it never expires above a nearby target.
+      if (flying) {
+        shot.vx *= fraction;
+        shot.vy *= fraction;
+      } else shot.life *= fraction;
       shot.slope = { rise, run, life: shot.life };
     }
   }
+  if (player.mount) shot.saddleLife = shot.life;
   projectiles.push(shot);
 }
 // Short-lived visual (rings, arcs, beams), drawn by render/abilities.js.
 export function flashFx(style, x, y, radius, duration, extra) {
   const fx = { style, x, y, radius, duration, age: 0, ...extra };
-  const z = extra?.z ?? groundPoint(x, y, player).z;
+  const fromHero = x === player.x && y === player.y && (style === 'fork' || style === 'cleave' || style === 'siphon');
+  const z = extra?.z ?? (fromHero && player.alt ? heightOf(player) : groundPoint(x, y, player).z);
   if (z) fx.z = z;
   if (style === 'fork') {
     const end = extra?.endZ ?? groundPoint(x + fx.dx, y + fx.dy, player).z;

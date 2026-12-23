@@ -162,7 +162,7 @@ function standard(g, k) {
   }
 }
 export function spellWake(g, hero, act, low) {
-  if (!act || hero.fallT || hero.mount) return;
+  if (!act || hero.fallT) return;
   const { slot, age } = act;
   const id = hero.classId,
     primary = slot === 0;

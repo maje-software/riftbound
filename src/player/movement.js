@@ -18,7 +18,7 @@ import { fights } from '../encounters/fights.js';
 import { inFight } from '../encounters/rules.js';
 import { tonicGives } from '../items/tonics.js';
 import { faithGives } from './faith.js';
-import { airborne, canFly, updateFlight } from './flight.js';
+import { airborne, canFly, glide, updateFlight } from './flight.js';
 import { receiveHealing } from './healing.js';
 import { rideFactor, tickMount } from './mounts.js';
 import { classOf } from './origins.js';
@@ -39,13 +39,20 @@ export const DASH = { cost: 12, wait: 0.75 }; // Ember, and seconds until the ne
 // The part of the fifth ability that moves the hero: the warrior's Charge and the mage's Blink. A network guest runs it for
 // its own player.
 export function abilityMove(dx, dy) {
-  if (airborne()) return;
+  if (player.fallT) return;
   const tal = skills[4].talents;
   if (classOf().leap === 'charge') return startCharge(nearestCharge(tal), tal, spellPower());
   player.inv = Math.max(player.inv, 0.35 + tal[1] * 0.15);
   const distance = 1.15 * (145 + tal[0] * 35),
     startX = player.x,
     startY = player.y;
+  if (player.alt > 0) {
+    // Flying Blink shares the same walls, layer boundaries and support as ordinary wing travel.
+    glide(1, { dx, dy, speed: distance });
+    stayCaged();
+    syncSupport(player);
+    return;
+  }
   for (let n = 1; n <= 10; n++) {
     const x = clamp(startX + (dx * distance * n) / 10, player.r, world.w - player.r),
       y = clampY(startY + (dy * distance * n) / 10, player.r);
@@ -102,7 +109,7 @@ export function dash(allowSkip = true) {
 export function holdAttack() {
   if (!state.input.holdAttack || dazed() || state.dead) return;
   const { x, y } = cursorPoint();
-  Object.assign(mouseWorld, { x, y });
+  Object.assign(mouseWorld, { x, y, known: true });
   player.face = Math.atan2(y - player.y, x - player.x);
   cast();
 }

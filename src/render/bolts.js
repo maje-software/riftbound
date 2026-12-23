@@ -1,6 +1,7 @@
 // How the playable classes' shots look in flight: the mage's arcane comet, the necromancer's howling soul-skull, the
 // warrior's sword wave, the shadowstalker's knives with afterimages, the ranger's arrows with wind lines
 // and the hemomancer's blood orb. Trails follow from the velocity and the time, so a shot needs no history. Looks only.
+import { enchantedShot, weaponLight } from './weaponEffects.js';
 import { moonKnife } from './shadowArts.js';
 import { state } from '../core/state.js';
 import { shotHeight } from '../player/strike.js';
@@ -338,21 +339,24 @@ LOOKS.ranger = LOOKS.arrow;
 
 // Project the collision trajectory once so culling and drawing agree.
 export function shotView(p) {
-  if (!p.z && !p.slope) return p;
+  if (!p.z && !p.slope && !p.saddleLife) return p;
   let vz = 0;
   if (p.slope) {
     const { rise, run, life } = p.slope;
     const speed = Math.hypot(p.vx, p.vy);
     if ((life - p.life) * speed < run) vz = (speed * rise) / run;
   }
-  return { ...project(p.x, p.y, shotHeight(p)), vz };
+  // Ease down from the rider's grip into the regular trajectory. Keep hit tests
+  // at the usual height so the saddle never grants a shot through cover.
+  const blend = p.saddleLife ? Math.max(0, 1 - (p.saddleLife - p.life) / 0.18) : 0;
+  return { ...project(p.x, p.y, shotHeight(p) + 32 * blend ** 2), vz: vz - (64 / 0.18) * blend };
 }
 
 export function drawClassShot(p, at = shotView(p)) {
   const t = state.time,
     s = ((Math.abs(p.vx * 7.3 + p.vy * 3.1) % 1000) / 1000) * 6.283, // a phase of its own, so shots don't move in step
     id = p.origin || 'warrior',
-    c = p.bloodBlade ? '#ff466e' : id === 'warrior' ? '#c48aff' : CLASS_DEFS[id]?.color || '#c48aff';
+    c = p.bloodBlade ? '#ff466e' : weaponLight(p.finish) || (id === 'warrior' ? '#c48aff' : CLASS_DEFS[id]?.color || '#c48aff');
   ctx.save();
   ctx.translate(at.x, at.y);
   ctx.rotate(Math.atan2(p.vy - (at.vz || 0), p.vx));
@@ -366,6 +370,10 @@ export function drawClassShot(p, at = shotView(p)) {
     ctx.quadraticCurveTo(-14, Math.sin(t * 29 + s) * 7, -39, 0);
     ctx.stroke();
     glow(0, 0, 13, '#ade375', 0.52);
+  }
+  if (p.finish && enchantedShot(ctx, p.finish, look, t, s, Math.hypot(p.vx, p.vy - (at.vz || 0)))) {
+    ctx.restore();
+    return;
   }
   // Draw the taper in projected velocity space. Stop short for slow shots.
   if (look !== 'ranger' && !p.arrow) {

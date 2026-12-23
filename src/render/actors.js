@@ -47,7 +47,7 @@ import { encounterArt } from './encounterArt.js';
 import { drawInFlight } from './flight.js';
 import { drawOrigin, drawPlayerOverlay, drawPlayerRing } from './players.js';
 import { traderAtCart } from './wayfarers.js';
-import { drawMount, drawMounting } from './quests.js';
+import { drawMount, drawMounting } from './riding.js';
 import { FLASH, HOURGLASS } from '../player/buffs.js';
 
 const nearbySupplies = indexSites(supplies);
@@ -228,8 +228,8 @@ function drawRider() {
   if (!player.mount) return drawOrigin();
   const seat = drawMount();
   ctx.save();
-  ctx.translate(0, -seat);
-  drawOrigin();
+  ctx.translate(seat.x, seat.y);
+  drawOrigin(seat);
   ctx.restore();
 }
 // Teammates first, the local player on top. In multiplayer every player stands on a ring of their colour.

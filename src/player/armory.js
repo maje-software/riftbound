@@ -7,11 +7,10 @@ import { summon } from './minions.js';
 import { specOf } from './talents.js';
 import { asPlayer, gear, player, slots, state } from '../core/state.js';
 import { toast, burst } from '../core/events.js';
-import { airborne } from './flight.js';
 import { receiveHealing } from './healing.js';
-import { dismount } from './mounts.js';
+import { beginCast } from './mounts.js';
 import { flashFx, foesNear, shoot, strike, stun } from './strike.js';
-import { mayAct } from './ready.js';
+import { mayCast } from './ready.js';
 
 export const weapons = [
   { id: 'axe', name: 'Coalbreaker', stats: { attack: 12, vitality: 6 }, rarity: 'Rare', cost: { coin: 24 } },
@@ -72,12 +71,12 @@ export const weaponType = (it) =>
 export const weaponArt = () => (gear.mainhand?.rarity === 'Legendary' ? arts[weaponType(gear.mainhand)] : null);
 export const weaponBase = (w) => ({ equipSlot: 'mainhand', weapon: w.id, icon: '⚔', name: w.name, stats: w.stats });
 export function useArt() {
-  if (!mayAct() || airborne() || !weaponArt()) return;
+  if (!mayCast() || !weaponArt()) return;
   const k = weaponType(gear.mainhand),
     { name, cd } = arts[k];
   if ((player.artReady || 0) > state.time) return;
   if (player.energy < ART_COST) return toast(`NEED ${ART_COST} EMBER`);
-  if (player.mount || player.mounting > 0) dismount();
+  beginCast();
   player.artReady = state.time + cd;
   cue(5);
   player.energy -= ART_COST;

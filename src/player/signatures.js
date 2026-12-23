@@ -7,11 +7,10 @@ import { player as a, state } from '../core/state.js';
 import { toast, burst } from '../core/events.js';
 import { specOf, spentIn, talentGives } from './talents.js';
 import { aimPoint, foesNear, flashFx, slow, stun, poison, push } from './strike.js';
-import { dismount } from './mounts.js';
+import { beginCast } from './mounts.js';
 import { protect } from './damage.js';
-import { airborne } from './flight.js';
 import { receiveHealing } from './healing.js';
-import { mayAct } from './ready.js';
+import { mayCast } from './ready.js';
 import { bloodArt } from './abilities/hemomancer.js';
 import { summon } from './minions.js';
 
@@ -82,7 +81,7 @@ export function signature() {
   return tree ? { ...tree, art: arts[tree.id], cd: SIGNATURE.cd - Math.min(6, Math.floor(spentIn(tree) / 5)) } : null;
 }
 export function unleash() {
-  if (!mayAct() || airborne()) return;
+  if (!mayCast()) return;
   const skill = signature();
   if (!skill) return toast('PRESS T · LEARN A TALENT FIRST');
   if ((a.sigReady || 0) > state.time) return;
@@ -102,7 +101,7 @@ export function unleash() {
   let group = foesNear(x, y, r, false, centre);
   if (id === 'marksmanship' || id === 'arcane') group = group.filter((t) => canReach(a, t));
   if (id === 'marksmanship' && !group.length) return toast('AIM NEAR A FOE');
-  if (a.mount || a.mounting > 0) dismount();
+  beginCast();
   a.energy -= SIGNATURE.cost;
   a.sigReady = state.time + cd;
   a.swordSwing = 0.24;

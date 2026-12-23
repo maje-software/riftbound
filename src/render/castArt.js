@@ -1,4 +1,5 @@
 // Visual-only timing curves and class silhouettes for attacks, impacts and ultimates.
+import { weaponLight } from './weaponEffects.js';
 import { moonKnife } from './shadowArts.js';
 import { shots } from '../items/loadout.js';
 const tau = Math.PI * 2;
@@ -140,7 +141,7 @@ export function heldBow(g, b, v, w) {
     g.rotate(-0.25 * (1 - reload));
     p('#e4b46b', [-2, -1, 41, -1, 41, 1, -2, 1], ink, 0.85);
     p('#f4fffd', [36, -4, 47, 0, 36, 4, 38, 0], ink, 0.9);
-    p(rank ? base : '#646877', [38, 0, 45, 0, 37, 3], null);
+    p(weaponLight(w.signature) || (rank ? base : '#646877'), [38, 0, 45, 0, 37, 3], null);
     for (const s of [-1, 1]) {
       p(rank ? light : '#e9dfba', [0, 0, -5, 5 * s, 4, 4 * s, 9, 0], ink, 0.68);
       p(rank >= 3 ? gem : '#845541', [-1, 2 * s, 5, s, 2, 3 * s], null);

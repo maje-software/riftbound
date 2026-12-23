@@ -1,4 +1,5 @@
 // Inventory art, and the talent window: three spec trees whose ability talents show that ability's picture.
+import { relicDesign, relicIcon } from '../render/relicArt.js';
 import { family } from '../items/loadout.js';
 import { cloakMotif, cloakTint } from '../render/cloaks.js';
 import { crest } from './medallions.js';
@@ -85,6 +86,13 @@ export function itemArt(it, slot = it.equipSlot) {
   if (it.tonic && Object.hasOwn(bottles, it.tonic)) return crest('flask_' + it.tonic, bottles[it.tonic]);
   if (it.cut && Object.hasOwn(cuts, it.cut)) return crest(...cuts[it.cut]);
   if (it.art && Object.hasOwn(trade, it.art)) return crest(it.art, trade[it.art]);
+  const design = relicDesign(it, slot, player.classId);
+  if (design)
+    return (
+      '<i class="treeSpell relicIcon" aria-hidden="true" style="background:url(' +
+      relicIcon(design) +
+      ') center/cover!important"></i>'
+    );
   if (slot === 'cloak') {
     const motif = cloakMotif(it);
     return crest(['tower', 'wyrm', 'halo', 'star'].includes(motif) ? 'cloak_' + motif : 'cloak', cloakTint(motif));

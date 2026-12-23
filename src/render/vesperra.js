@@ -455,10 +455,11 @@ function town(h, i) {
     g.restore();
   }
   for (const s of [-1, 1]) {
-    const post = { x: h.x + s * 330, y: h.y + 12 };
-    if (!coast(post.x, h.y, 42) || villageWall(post.x, post.y)) continue;
+    const x = h.x + s * 330;
+    if (!coast(x, h.y, 42)) continue;
     g.save();
-    g.translate(post.x, groundY(h) + 12);
+    // Where a building stands at this side it goes to the front corner of the square.
+    g.translate(x, groundY(h) + (villageWall(x, h.y, 40) ? 104 : 12));
     still('vesperra lamp', 100, 124, 120, paintLamp);
     if (s === -1) flag(0, -94, ['', '#c6503d', '#307561', '#2b788a', '#ee7257', '#7563a5'][i]);
     g.restore();

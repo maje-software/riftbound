@@ -17,6 +17,7 @@ try {
     D.step(1 / 60, 3);
     const { paintMap, pin, onMap, onAtlas } = await import('/src/render/minimap.js');
     const { atlasData } = await import('/src/render/survey.js');
+    const { mapFrame } = await import('/src/ui/mapFrame.js');
     const { stillCanvas } = await import('/src/render/canvas.js');
     const { survey, chartKey } = await import('/src/core/scout.js');
     const { fights } = await import('/src/encounters/fights.js');
@@ -80,6 +81,8 @@ try {
     const remote = () => paintMap(ctx, 750, 430, { ...dock, scale: 0.1 }, { names: true, surface: 'tide' });
     check(!remote().some((s) => s.camp === fort), 'fort spoiler in fog');
     D.teleport(fort.x, fort.y);
+    check(!remote().some((s) => s.camp === fort), 'painting the chart revealed the fort');
+    mapFrame();
     check(
       remote().some((s) => s.camp === fort),
       'discovered fort not marked',
@@ -98,11 +101,13 @@ try {
     check(nearTown() && !visitedMainland(town), 'debug reveal persisted a settlement');
     survey.debug = false;
     D.teleport(town.x, town.y);
+    mapFrame();
     check(nearTown() && visitedMainland(town), 'visited settlement missing');
     for (const side of ['sun', 'moon']) {
       const door = palaceDoor(side);
       check(!chart(door.x, door.y).some((s) => s.landmark === door), 'palace spoiler');
       D.teleport(door.x, door.y);
+      mapFrame();
       const city = chart(door.x, door.y);
       check(
         offices
@@ -114,6 +119,7 @@ try {
     const mainland = JSON.stringify(atlasData());
     for (const [id, plan] of Object.entries({ highcourt: palaces.sun, mooncourt: palaces.moon, ...disputes })) {
       D.teleport(plan.x, plan.y);
+      mapFrame();
       pin.at = plan.exit || plan.exits.sun;
       check(chartKey() === id && onMap() && !onAtlas(town), 'local chart pin isolation');
       for (const small of [true, false]) {

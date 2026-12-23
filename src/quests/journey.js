@@ -17,8 +17,7 @@ import { goldPrice, grantCurrency } from '../items/loot.js';
 //   { type: 'talk', who, pages }          { type: 'deed', deed, count }  (see didDeed)          { type: 'boss', boss }
 // reward: { xp, coin, marks, crystal, dust, mote, trophy, devotion, mount, title, relic: [slot, name, rarity], rep: [faction, n] }
 import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
-import { alivePlayers } from '../core/party.js';
-import { asPlayer, player } from '../core/state.js';
+import { asPlayer, player, slots } from '../core/state.js';
 import { makeElite } from '../enemies/elites.js';
 import { ROSTER } from '../enemies/roster.js';
 import { addDevotion, pleases } from '../player/faith.js';
@@ -287,26 +286,31 @@ export function rewardText(r) {
 }
 
 // ---- Foes of a step appear when somebody on that task comes close ------------------------------------------------------------
+// Check arrival immediately. Only repeat the enemy search for a nearby objective every quarter second, across the party.
+const checked = new Set();
 let untilLook = 0;
+function checkObjectives() {
+  const { on } = story();
+  for (const id in on) {
+    const step = questById(id)?.steps[on[id].step];
+    if (step?.type !== 'slay' || checked.has(step)) continue;
+    const [x, y] = step.at;
+    if (Math.hypot(x - player.x, y - player.y) > 900) continue;
+    checked.add(step);
+    if (enemies.some((e) => e.kind === 'elite' && e.type === step.foe && e.hp > 0 && Math.hypot(e.x - x, e.y - y) < 2400))
+      continue;
+    const at = freeSpot(x, y, ROSTER[step.foe].r + 8);
+    enemies.push(makeElite(step.foe, at.x, at.y, { quest: id }));
+    toast(ROSTER[step.foe].name.toUpperCase() + ' IS NEAR');
+    gameSfx('horn');
+  }
+}
 export function updateJourneys(dt) {
-  if ((untilLook -= dt) > 0) return;
-  untilLook = 0.25;
-  for (const s of alivePlayers())
-    asPlayer(s, () => {
-      if (!onGround(player)) return;
-      for (const q of activeQuests()) {
-        const step = stepOf(q);
-        if (step?.type !== 'slay') continue;
-        const [x, y] = step.at;
-        if (Math.hypot(x - player.x, y - player.y) > 900) continue;
-        if (enemies.some((e) => e.kind === 'elite' && e.type === step.foe && e.hp > 0 && Math.hypot(e.x - x, e.y - y) < 2400))
-          continue;
-        const at = freeSpot(x, y, ROSTER[step.foe].r + 8);
-        enemies.push(makeElite(step.foe, at.x, at.y, { quest: q.id }));
-        toast(ROSTER[step.foe].name.toUpperCase() + ' IS NEAR');
-        gameSfx('horn');
-      }
-    });
+  if ((untilLook -= dt) <= 0) {
+    checked.clear();
+    untilLook = 0.25;
+  }
+  for (const s of slots) if (!s.sim.dead && onGround(s.avatar)) asPlayer(s, checkObjectives);
 }
 // Where to go next: [x, y, quest] for the map.
 function destination(id) {

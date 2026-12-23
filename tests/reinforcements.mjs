@@ -36,12 +36,14 @@ try {
       for (const p of provinces.filter((p) => p.side === side)) {
         const first = roadPatrol(p);
         check(first.length === 2 && first[0].id !== first[1].id, 'missing archers ' + p.id);
+        // The patrol updates its guards in place. Keep the coordinates from the start of the walk.
+        const { x: startX, y: startY } = first[0];
         let travel = 0;
         for (let j = 0; j <= 44; j++) {
           state.time = time + j / 4;
           const guards = roadPatrol(p);
           for (const g of guards) check(!collides(g.x, g.y, 12), 'blocked patrol ' + g.id + ' ' + [g.x, g.y]);
-          travel = Math.max(travel, Math.hypot(first[0].x - guards[0].x, first[0].y - guards[0].y));
+          travel = Math.max(travel, Math.hypot(startX - guards[0].x, startY - guards[0].y));
         }
         check(travel > 75, 'stationary patrol ' + p.id);
         state.time = time;

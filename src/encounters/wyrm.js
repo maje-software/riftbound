@@ -4,7 +4,7 @@ import { slots, asPlayer, player } from '../core/state.js';
 import { forEachHittable } from '../core/party.js';
 import { announce, bossSay, burst, fightSfx, quake, toast, uiChanged } from '../core/events.js';
 import { count } from '../core/math.js';
-import { advanceMark, spawnHazard } from '../combat/hazards.js';
+import { advanceMark, hitOnce, spawnHazard } from '../combat/hazards.js';
 import { hurtPlayer } from '../player/damage.js';
 import { bossFell, dropPattern } from '../items/gear.js';
 import { grantCurrency } from '../items/loot.js';
@@ -26,6 +26,7 @@ import {
   rune,
   gap,
 } from '../world/bellCaves.js';
+import { leaps } from '../world/air.js';
 import { collides } from '../world/collision.js';
 import { nearChasm } from '../world/chasms.js';
 import { waypoints } from '../world/waypoints.js';
@@ -277,8 +278,9 @@ function tick(dt) {
       }
       forEachHittable(() => {
         if (player.inv > 0 || !onBellFloor(d, player) || !scorched(h, player)) return;
-        // An expanding wave only hurts on contact with its rim. Once it passes, closing in is safe.
-        if (wave && abs(distance(h) - h.r - age * TIDE.speed) > TIDE.half) return;
+        // An expanding wave only hurts on contact with its rim. Once it passes, closing in is safe. The first touch decides:
+        // a jump clears all of it. It passes slowly under somebody who runs from it, and would still catch them landing.
+        if (wave && (abs(distance(h) - h.r - age * TIDE.speed) > TIDE.half || !hitOnce(h) || leaps(player))) return;
         const percent = (h.dmg / 100) * (w.total > furyTime() && d === den ? 2.8 : 1);
         hurtPlayer(Math.ceil(player.max * percent), h.head == null ? 0.43 : 0.16, 5, LABELS[h.type]);
       });
@@ -386,13 +388,14 @@ function tell(e, cast, text, duration, recover) {
   else if (cast === 'plunge') say('flight', 'The sky is mine! Run, little ants! Run!');
   else if (cast === 'sanctum') say('storm', 'Flee! Flee to your walls of stone! They will melt like wax!');
 }
+// A tide that runs out from `e`, with two gaps `half` wide to each side. 0: closed all round.
 function wave(e, a, wait, half) {
-  mark('wave', e, wait, 35, 56, a, half, 2.93);
+  mark('wave', e, wait, 35, 84, a, half, 2.93);
 }
 function ashfall(team, hard) {
   for (const s of team) {
     const p = s.avatar;
-    for (let i = 0; i < (hard ? 3 : 2); i++) mark('meteor', ahead(p, 0.08 + i * 0.29, den), 0.95 + i * 0.52, hard ? 99 : 80, 51);
+    for (let i = 0; i < (hard ? 3 : 2); i++) mark('meteor', ahead(p, 0.08 + i * 0.29, den), 0.95 + i * 0.52, hard ? 99 : 80, 77);
   }
 }
 const FIRST_BREATH = 1.31;
@@ -415,7 +418,7 @@ function plan(e, target, team, shift) {
     // All three shelters lie on the same orbit. One is always reachable from the fighter we targeted.
     const axis = angle(den, target) + 0.36 * sign;
     tell(e, move, 'White heat · Enter a mint ward', 2.43, 1.24);
-    mark('sanctum', den, 2.43, last ? 56 : 73, 137, axis);
+    mark('sanctum', den, 2.43, last ? 56 : 73, 206, axis);
   } else if (move === 'breath') {
     tell(
       e,
@@ -424,18 +427,24 @@ function plan(e, target, team, shift) {
       FIRST_BREATH,
       recovery + (hard ? 0.66 : 0) + (last ? 0.62 : 0),
     );
-    for (let j = 0; j < w.phase; j++) mark('fan', e, FIRST_BREATH + j * 0.64, 1060, 78, a + j * sign * 0.91, 0.56, 0.46);
+    for (let j = 0; j < w.phase; j++) mark('fan', e, FIRST_BREATH + j * 0.64, 1060, 117, a + j * sign * 0.91, 0.56, 0.46);
   } else if (move === 'tail') {
     tell(e, move, 'Tail · Stand under the chest or run out', 1.25, recovery);
-    mark('tail', e, 1.25, 348, 63, 0, 99);
-    if (last) mark('meteor', lead, 1.86, 88, 54);
+    mark('tail', e, 1.25, 348, 95, 0, 99);
+    if (last) mark('meteor', lead, 1.86, 88, 81);
   } else if (move === 'ashfall') {
     tell(e, move, 'Ashfall · Keep moving', 1.25, 1.12);
     ashfall(team, hard);
-    if (last) mark('cross', den, 2.14, 29, 54, angle(den, lead) + 0.5);
+    if (last) mark('cross', den, 2.14, 29, 81, angle(den, lead) + 0.5);
   } else if (move === 'wave') {
     const dir = a + 0.44 * sign;
-    tell(e, move, hard ? 'Two tides · Follow the mint gaps' : 'Ash tide · Follow a mint gap', 1.03, hard ? 2.56 : 1.85);
+    tell(
+      e,
+      move,
+      hard ? 'Two tides · Jump them or take the mint gaps' : 'Ash tide · Jump it or take a mint gap',
+      1.03,
+      hard ? 2.56 : 1.85,
+    );
     wave(e, dir, 1.03, hard ? 0.38 : 0.51);
     if (hard) wave(e, dir - 0.88 * sign, 2.46, last ? 0.32 : 0.38);
   } else if (move === 'plunge') {
@@ -446,17 +455,21 @@ function plan(e, target, team, shift) {
     e.targetY = den.y + sin(u) * r;
     e.originX = e.x;
     e.originY = e.y;
-    tell(e, move, 'Skyfall · Clear the crater', 1.57, 1.11);
-    mark('plunge', { x: e.targetX, y: e.targetY }, 1.57, 171, 94);
-    if (hard) mark('cross', { x: e.targetX, y: e.targetY }, 2.41, 37, 69, a + 0.71);
+    tell(e, move, 'Skyfall · Clear the crater, then jump the ring', 1.57, 1.11);
+    const site = { x: e.targetX, y: e.targetY };
+    // His landing sends out a ring without gaps. Before the crater in the list: the last mark hits first, and once in the
+    // crater is enough.
+    wave(site, u, 1.57, 0);
+    mark('plunge', site, 1.57, 171, 141);
+    if (hard) mark('cross', site, 2.41, 37, 104, a + 0.71);
   } else if (move === 'scissor') {
     tell(e, move, 'Rift · Dodge both crosses', 1.37, 1.54);
-    mark('cross', den, 1.37, 42, 68, angle(den, lead));
-    mark('cross', den, 2.45, 37, 68, angle(den, lead) + PI / 4);
-    if (last) mark('meteor', e, 1.25, 110, 51);
+    mark('cross', den, 1.37, 42, 102, angle(den, lead));
+    mark('cross', den, 2.45, 37, 102, angle(den, lead) + PI / 4);
+    if (last) mark('meteor', e, 1.25, 110, 77);
   } else {
     tell(e, move, 'Sunder · Find a lane, watch the ground', 1.6, 1.16);
-    mark('wheel', den, 1.6, 33, 80, angle(den, lead));
+    mark('wheel', den, 1.6, 33, 120, angle(den, lead));
     ashfall(team, false);
   }
 }
@@ -668,6 +681,6 @@ export const wyrmFight = {
     text:
       'Look for the blue gates and violet crown near the Drowned Hollow, Pale Exile and Crimson-Frost Abyss waystones. Two optional bell trials teach you to evade rifts and tides. In the Kiln of Kings, kill Vaelrath within ' +
       FURY.vaelrath +
-      ' seconds or face lethal heat. Follow mint gaps through the waves. Stand in a mint ward for White Heat. Vaelrath drops the Wyrmheart Mantle. The floor breaks into the lake below. Hit Vorrakai’s heart, leave the bites, step off the stripes and find the open centre of the ring. A broken gold ring erupts after every strike. A wipe here lets you resume at the wyrm until your first clear.',
+      ' seconds or face lethal heat. Jump the ash tides or follow their mint gaps. When he lands, jump the ring that rolls out of the crater. Stand in a mint ward for White Heat. Vaelrath drops the Wyrmheart Mantle. The floor breaks into the lake below. Hit Vorrakai’s heart, leave the bites, step off the stripes and find the open centre of the ring. A broken gold ring erupts after every strike. A wipe here lets you resume at the wyrm until your first clear.',
   }),
 };

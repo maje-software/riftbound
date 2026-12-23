@@ -101,6 +101,13 @@ function attack(h, d, edge) {
       g.restore(); // it has left the floor
       return;
     }
+    if (!tip) {
+      // The ring of his landing: closed all round.
+      if (!edge) front(stoneOf(d), v, a, a + tau, TIDE.half, burst, f);
+      else if (burst) circle(0, 0, v + 18, 2, ivory);
+      g.restore();
+      return;
+    }
     for (let i = 0; i < 2; i++) {
       const u = a + i * PI;
       if (!edge) {

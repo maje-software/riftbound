@@ -92,7 +92,8 @@ try {
         sig = false,
         ult = false,
         used = {},
-        timeout = 0;
+        timeout = 0,
+        was = { x: a.x, y: a.y }; // at the last decision
       const casts = new Set(),
         phases = new Set();
       const closestExit = (h, r, n = 24) => {
@@ -141,9 +142,13 @@ try {
           }
         }
         let target = at(e, here, melee ? 71 : 280);
-        // React to the first live warning after a short delay. Stay inside the arena.
+        // Jump every ring that is about to arrive: the tides and the one from his landing. It takes longer to catch a runner.
+        const arrives = (h) => (dist(h) - 23 - 35 - (h.age - h.wait) * 360) / (360 + 10 * (dist(h, was) - dist(h)));
+        if (!still && w.marks.some((h) => h.type === 'wave' && arrives(h) > 0.07 && arrives(h) < 0.3)) D.act({ type: 'jump' });
+        was = { x: a.x, y: a.y };
+        // React to the first other warning after a short delay. Stay inside the arena.
         const pending = w.marks
-          .filter((h) => !h.hit && h.age > 0.18 && (h.type !== 'wave' || (h.age - h.wait) * 360 + 35 < dist(h) + 24))
+          .filter((h) => !h.hit && h.age > 0.18 && h.type !== 'wave')
           .sort((p, q) => p.wait - p.age - (q.wait - q.age));
         const h = pending[0];
         if (still) target = a;
@@ -153,10 +158,11 @@ try {
             const mult = pending.filter((m) => m.type === 'fan').length;
             const other = pending[1],
               sign = mult > 1 ? Math.sign(h.a - other.a) : Math.sign(sin(here - h.a)) || 1;
-            target = at(h, h.a + sign * (mult > 1 ? 1.22 : 0.95), melee ? 70 : 200);
+            // The nearer side, unless the wall is in the way there: along it one ends up in the flames.
+            const sides = [sign, -sign].map((v) => at(h, h.a + v * (mult > 1 ? 1.22 : 0.95), melee ? 70 : 200));
+            target = sides.find((v) => dist(v, d) <= d.r - 86) || sides[0];
           }
           if (h.type === 'tail') target = nearest([at(h, here, 61), closestExit(h, 401)]);
-          if (h.type === 'wave') target = nearest([at(h, h.a, melee ? 96 : 180), at(h, h.a + PI, melee ? 96 : 180)]);
           if (h.type === 'plunge') target = closestExit(h, 222);
           if (h.type === 'meteor') target = at(d, dir(d) + 0.86, 230);
           if (h.type === 'cross' || h.type === 'wheel') {

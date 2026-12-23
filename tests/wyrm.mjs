@@ -17,7 +17,7 @@ try {
     const { dens, rune, aerie: w, shelter, denAt } = await import('/src/world/bellCaves.js');
     const { strike } = await import('/src/player/strike.js');
     const { canHit } = await import('/src/player/combat.js');
-    const { asPlayer } = await import('/src/core/state.js');
+    const { asPlayer, state } = await import('/src/core/state.js');
     const { scorched, wyrmFight } = await import('/src/encounters/wyrm.js');
     const { collides } = await import('/src/world/collision.js');
     const check = (ok, why) => {
@@ -107,7 +107,8 @@ try {
     const e = P.enemies.find((e) => e.kind === 'hearthwyrm'),
       solo = e?.max;
     check(e && w.mode === 'hunt', 'wake dragon');
-    Object.assign(a, { inv: 0, max: 1000, hp: 1000, godMode: false });
+    // The breath takes more than a whole health bar. A shield absorbs part of it.
+    Object.assign(a, { inv: 0, max: 1000, hp: 1000, godMode: false, barrier: 500, barrierUntil: state.time + 9 });
     step(202);
     D.render();
     check(a.hp > 0 && a.hp < a.max, 'standing still should take breath damage');
@@ -130,6 +131,18 @@ try {
       strike(e, 10, 0);
     });
     check(e.hp < hp, 'inside edge cannot damage the dragon');
+    // A ring hurts whoever stands in it and passes under a jump, with gaps or without. Landing on its heels is safe.
+    const ring = (wide, jumpT) => {
+      const others = w.marks.splice(0);
+      Object.assign(ally.avatar, { x: d.x + 200, y: d.y, hp: 1000, inv: 0, jumpT });
+      w.marks.push({ type: 'wave', x: d.x, y: d.y, a: Math.PI / 2, wide, wait: 0, age: 165 / 360, life: 2, r: 35, dmg: 20 });
+      wyrmFight.guestTick(1 / 60);
+      ally.avatar.jumpT = 0;
+      wyrmFight.guestTick(1 / 60);
+      w.marks.splice(0, 1, ...others);
+      return 1000 - ally.avatar.hp;
+    };
+    for (const wide of [0.4, 0]) check(ring(wide, 0) > 0 && ring(wide, 0.29) === 0, 'jump over a ring, gap ' + wide);
     Object.assign(ally.avatar, { x: d.x + 120, y: d.y + 164, inv: 1e5, godMode: true });
     step(12);
     check(e.max > solo * 1.7, 'party scaling');
@@ -156,7 +169,8 @@ try {
       for (const name of actual) cues.add(name.slice(5));
     };
     const seen = new Set(),
-      types = new Set();
+      types = new Set(),
+      landings = new Set();
     for (const hp of [1, 0.6, 0.24]) {
       e.hp = e.max * hp;
       for (let i = 0; i < 110; i++) {
@@ -165,6 +179,17 @@ try {
         if (!seen.has(e.cast)) {
           seen.add(e.cast);
           D.render();
+        }
+        // Every landing sends out a closed ring from the middle of the crater, at the moment of the impact.
+        const crater = w.marks.find((h) => h.type === 'plunge');
+        if (crater && !landings.has(crater)) {
+          landings.add(crater);
+          const h = w.marks.find((m) => m.type === 'wave' && !m.wide && m.wait - m.age === crater.wait - crater.age);
+          check(h?.x === crater.x && h.y === crater.y, 'no ring from the landing');
+          for (let j = 0; j < 24; j++) {
+            const p = { x: h.x + 200 * Math.cos((j * Math.PI) / 12), y: h.y + 200 * Math.sin((j * Math.PI) / 12) };
+            check(scorched(h, p), 'the ring of the landing has a gap');
+          }
         }
         for (const h of w.marks) {
           if (types.has(h.type)) continue;
@@ -183,6 +208,7 @@ try {
       }
       check(w.phase === (hp === 1 ? 1 : hp === 0.6 ? 2 : 3), 'wrong phase');
     }
+    check(landings.size > 2, 'too few landings');
     w.total = 175.99;
     step(2);
     check(w.total > 176, 'fury');

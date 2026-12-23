@@ -155,7 +155,7 @@ const PAGES = {
       ) +
       article(
         'Vaelrath, the Last Furnace',
-        'Travel to the Crimson-Frost Abyss waystone and look northeast for the Kiln of Kings. Watch the floor as well as the dragon. Your first victory earns the Wyrmheart Mantle. The platform then breaks. Below it, strike Vorrakai’s heart, dodge the lunges and find a safe lane through the cross. Dashed rings are delayed eruptions. The solid hollow ring has a safe centre. Finish before the lake erupts at 112 seconds. Until your first clear you can retry directly on the lower island.',
+        'Travel to the Crimson-Frost Abyss waystone and look northeast for the Kiln of Kings. Watch the floor as well as the dragon. Jump his ash tides or slip through their mint gaps. When he drops from the sky, clear the crater and jump the ring that rolls out of it. Your first victory earns the Wyrmheart Mantle. The platform then breaks. Below it, strike Vorrakai’s heart, dodge the lunges and find a safe lane through the cross. Dashed rings are delayed eruptions. The solid hollow ring has a safe centre. Finish before the lake erupts at 112 seconds. Until your first clear you can retry directly on the lower island.',
       ) +
       article(
         'Crossing the sea',

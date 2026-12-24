@@ -4,7 +4,7 @@ import { bag, gear, curSlot, lootState, player, skills, state } from '../core/st
 import { newProgress } from '../core/progress.js';
 import { pocketAt } from '../core/constants.js';
 import { restoreIdentity } from '../items/identities.js';
-import { fitRanger, fitDaggers } from '../items/loadout.js';
+import { fitHands } from '../items/loadout.js';
 import { meltOldWallet } from '../items/loot.js';
 import { validStyle } from '../player/appearance.js';
 import { mayWake, nearestStone } from '../player/death.js';
@@ -136,8 +136,6 @@ export function migrateHero(d) {
   for (const it of d.bag) if (oldCape(it) && it.equipSlot === 'chest') it.equipSlot = 'cloak';
   for (const item of Object.values(d.gear)) restoreIdentity(item);
   for (const item of d.bag) restoreIdentity(item);
-  fitRanger(player, d.gear, d.bag);
-  fitDaggers(player, d.gear, d.bag);
   carryTimers(d);
   // Old saves used a flatter XP curve: keep the level, measure the next one by today's curve.
   player.xp = Math.floor((player.xp * xpToNext(player.level)) / Math.max(1, player.nextXp));
@@ -158,6 +156,7 @@ export function migrateHero(d) {
           icon: '♦',
         });
   }
+  if (player.classId) fitHands(player, d.gear, d.bag, classOf(player).start);
   const renamed = {
     'shadowstalker.subtlety.shadowstep-range': 'death-mark-range',
     'shadowstalker.subtlety.ice-trail': 'smoke-shroud',

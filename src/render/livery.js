@@ -141,10 +141,9 @@ function finish(classId, item, slot) {
   const [base, shade, light, binding, colour] = houses[house]?.colors || finish.slice(1);
   const rim = rank === 5 ? '#ffdb7b' : rank === 1 ? '#bf9572' : binding;
   const art = {
-    design: relicDesign(item, slot, classId),
+    design: relicDesign(item, slot === 'offhand' && classId === 'warrior' && weapon ? 'mainhand' : slot, classId),
     house,
-    signature:
-      slot === 'mainhand' || (slot === 'offhand' && item.weapon === 'knives') ? weaponSignature(item, classId) : undefined,
+    signature: slot === 'mainhand' || (slot === 'offhand' && item.weapon) ? weaponSignature(item, classId) : undefined,
     rank,
     label,
     variant: /^(Dawn Signet|Coil of the Hollow|Ward of the Hollow|Hushblade)/.test(label)

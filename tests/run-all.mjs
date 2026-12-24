@@ -28,6 +28,7 @@ const suites = [
   ['Ranger arsenal and paired jewellery', 'tests/quiver.mjs'],
   ['Unburnt set and guest equipment picker', 'tests/vestments.mjs', relayArgs],
   ['Dual daggers and guest equipment picker', 'tests/dual-daggers.mjs', relayArgs],
+  ['Warrior hands and guest equipment picker', 'tests/warrior-hands.mjs', relayArgs],
   ['Debug gear identities and levels', 'tests/gear-identities.mjs'],
   ['Debug menu and guest grant permissions', 'tests/debug-menu.mjs', relayArgs],
   ['Blood King level 60 trial', 'tests/hemon-play.mjs'],

@@ -82,6 +82,14 @@ const PAGES = {
         'Warriors favour strength. Agility suits rangers and shadowstalkers. Mages and necromancers use intellect. Hemomancers favour spirit. Each point of the primary stat adds 1% damage. Spirit adds 2% healing. Haste and crit cap at 65%, lifesteal at 25% and equipment reduction at 75%.',
       ) +
       article(
+        'Weapon hands',
+        'Select a hand on your character sheet to see what fits. Shift-click in the bag for the alternate hand. Right-click the off hand to stow its item. Two-handed weapons return that item to your bag and occupy both hands.',
+      ) +
+      article(
+        'Fighting styles',
+        'Warriors can pair swords and axes, carry a shield or use a heavy weapon for 20% stronger Cleave finishers. Shadowstalkers use daggers. Rangers carry ranged weapons and quivers. Mages, Necromancers and Hemomancers can pair a rod, skull or chalice respectively with a focus, or wield a two-handed staff.',
+      ) +
+      article(
         'Heroes and equipment',
         `Warriors can press ${key('5')} to rush the nearest reachable enemy. Open ${key('c')} and select Turn to inspect your cloak. Right-click the slot to take it off. Right-click a talent in ${key('t')} to refund one rank outside combat.`,
       ) +
@@ -247,7 +255,7 @@ const PAGES = {
       ) +
       article(
         'Moonglass Reach · Levels 9–13',
-        'Travel east from Briarfall, below the Violet Seal. Meet Tavi Reed at the west end of the lantern road. Complete her three contracts to earn a Glasswing. Mirrorbacks and Lantern Moths carry moonwright gear. The central waypoint unlocks fast travel. Finishing the chain unlocks six Legendary weapon patterns at the forge. Bring gold to the forge.',
+        'Travel east from Briarfall, below the Violet Seal. Meet Tavi Reed at the west end of the lantern road. Complete her three contracts to earn a Glasswing. Mirrorbacks and Lantern Moths carry moonwright gear. The central waypoint unlocks fast travel. Finishing the chain unlocks your class’s Legendary weapon patterns at the forge. Bring gold to the forge.',
       ) +
       article(
         'Hearthmere expeditions',

@@ -25,7 +25,7 @@ export const CLASS_DEFS = {
     primary: 'strength',
     leap: 'charge',
     flips: false,
-    start: { name: 'Rusty Billhook', icon: '⚔' },
+    start: { name: 'Rusty Billhook', weapon: 'sword', icon: '⚔' },
     earned: { name: 'Watchman’s Hew', weapon: 'axe', icon: '⚒', bonus: { vitality: 5 } },
     names: ['Cleave', 'Shatter', 'War Banner', 'Second Wind', 'Charge'],
     labels: [
@@ -57,7 +57,7 @@ export const CLASS_DEFS = {
     primary: 'intellect',
     leap: null,
     flips: false,
-    start: { name: 'Knotted Yew', icon: '☠' },
+    start: { name: 'Knotted Yew', weapon: 'skull', icon: '☠' },
     earned: { name: 'Ossuary Bell', weapon: 'skull', icon: '☠', bonus: { spirit: 2 } },
     names: ['Soulbolt', 'Bone Graves', 'Raise Dead', 'Soul Harvest', 'Grave Pact'],
     labels: [
@@ -89,7 +89,7 @@ export const CLASS_DEFS = {
     primary: 'intellect',
     leap: 'blink',
     flips: false,
-    start: { name: 'Chalk Rod', icon: '✦' },
+    start: { name: 'Chalk Rod', weapon: 'staff', icon: '✦' },
     earned: { name: 'Hearthglass Rod', weapon: 'staff', icon: '✦', bonus: { haste: 2 } },
     names: ['Arcane Bolt', 'Deep Freeze', 'Meteor', 'Arcane Ward', 'Blink'],
     labels: [

@@ -1,5 +1,17 @@
 // Bag, gear, character, talents and shop panels, tooltips.
-import { equipmentSlot, dual, fitsPicker, weaponLock, family, paired, canWield } from '../items/loadout.js';
+import {
+  heavyFinisherBonus,
+  equipmentSlot,
+  handLabel,
+  twoHanded,
+  gearChange,
+  dual,
+  fitsPicker,
+  weaponLock,
+  family,
+  paired,
+  canWield,
+} from '../items/loadout.js';
 import { talentPauseHint } from '../player/talents.js';
 import { prettyKey, withKeys } from './bindings.js';
 import { itemArt, talentSummary, talentWindow } from './icons.js';
@@ -9,7 +21,7 @@ import { bag, gear, lootState, player, state, localSlot, slots } from '../core/s
 import { rarityColors } from '../items/gear.js';
 import './shop.css';
 import { canPay, goldPrice } from '../items/loot.js';
-import { offers, shopDiscount, shopPrice } from '../items/shop.js';
+import { offerLock, offers, shopDiscount, shopPrice } from '../items/shop.js';
 import { routeClock, routeSeconds, routes } from '../world/prosperity.js';
 import { VENDORS } from '../items/vendors.js';
 import { classOf, raceOf } from '../player/origins.js';
@@ -92,9 +104,10 @@ function tierNote(name, preview = gear) {
 }
 function itemExtras(it, worn) {
   const lines = [];
-  if (dual(player.classId, it)) lines.push('Dagger · Either hand');
-  else if (it.equipSlot === 'mainhand' && it.weapon)
-    lines.push({ bow: 'Bow · Arrows', gun: 'Gun · Bullets', crossbow: 'Crossbow · Bolts' }[it.weapon] || it.weapon);
+  const grip = handLabel(player.classId, it);
+  if (player.classId === 'warrior' && twoHanded(it) && it.weapon !== 'staff')
+    lines.push('+' + heavyFinisherBonus + '% Cleave finisher damage');
+  if (grip) lines.push({ bow: 'Bow · Arrows', gun: 'Gun · Bullets', crossbow: 'Crossbow · Bolts' }[it.weapon] || grip);
   if (it.equipSlot === 'mainhand' && player.classId === 'ranger' && canWield('ranger', it.weapon)) {
     const haste = sheetTotals(worn ? null : it).haste;
     lines.push(recoveryTime(0, 1 + haste / 100, it.weapon).toFixed(2) + ' s between shots' + (worn ? '' : ' after swap'));
@@ -103,7 +116,7 @@ function itemExtras(it, worn) {
     lines.push(prettyKey('x') + ' · Main hand · ' + arts[weaponType(it)].name + ' · ' + arts[weaponType(it)].text);
   if (it.qty > 1) lines.push('Quantity: ' + it.qty);
   const power = legendaryPower(it);
-  if (power) lines.push(power.text + (dual(player.classId, it) ? ' Matching daggers share this effect.' : ''));
+  if (power) lines.push(power.text + (dual(player.classId, it) ? ' Matching weapons share this effect.' : ''));
   if (it.set && !tierSets.has(it.set)) lines.push(it.set);
   if (it.gem) lines.push('Gem · ' + it.gem);
   if (it.enchant) lines.push('Enchanted · ' + it.enchant + '/' + MOST_ENCHANTS);
@@ -169,9 +182,10 @@ function compareGear(it, other = false) {
   const keys = Object.keys(title).filter((k) => old?.stats?.[k] || it.stats?.[k]);
   if (keys.length) comparisonRows(table, ['Item stats', 'Worn', 'Bag', 'Change'], keys, old?.stats, it.stats);
   const foot = document.createElement('div');
-  if (weaponLock(player.classId, it)) {
+  const reason = weaponLock(player.classId, it, slot, gear);
+  if (reason) {
     foot.className = 'statLoss';
-    foot.textContent = weaponLock(player.classId, it);
+    foot.textContent = reason;
   } else if (locked) {
     foot.className = 'statLoss';
     foot.textContent = 'Requires ' + classOf({ classId: restricted }).name;
@@ -191,10 +205,12 @@ function compareGear(it, other = false) {
   const notesList = itemExtras(it, false);
   if (!browse && (paired(it.equipSlot) || dual(player.classId, it)))
     notesList.unshift('Click · ' + labels[slot] + '    Shift-click · ' + labels[equipmentSlot(player.classId, gear, it, !other)]);
+  const displaced = slot === 'mainhand' && twoHanded(it) && gear.offhand;
+  if (displaced && !locked && !reason) notesList.unshift('Returns ' + displaced.name + ' to your bag');
   notes.textContent = notesList.join('\n');
   itemHoverTip.replaceChildren(header, equipped, table, foot, notes);
-  const preview = foot.className === 'statLoss' ? gear : { ...gear, [slot]: it };
-  for (const set of new Set([it.set, old?.set]))
+  const preview = foot.className === 'statLoss' ? gear : { ...gear, ...gearChange(slot, it) };
+  for (const set of new Set([it.set, old?.set, displaced?.set]))
     if (tierSets.has(set)) itemHoverTip.insertAdjacentHTML('beforeend', tierNote(set, preview));
 }
 let tooltipTarget, tooltipOther, tooltipAt;
@@ -265,7 +281,8 @@ export function renderBag() {
           it.name,
           it.rarity,
           it.equipSlot,
-          it.weapon === 'knives' ? 'dagger' : it.weapon,
+          it.weapon,
+          handLabel(player.classId, it),
           it.type,
           it.set,
           it.material,
@@ -278,7 +295,7 @@ export function renderBag() {
     )
     .filter(({ it }) =>
       browse
-        ? fitsPicker(player.classId, it, browse.slot)
+        ? fitsPicker(player.classId, it, browse.slot, gear)
         : bagFilter === 'All' || (bagFilter === 'Gear' ? !!it.equipSlot : !it.equipSlot),
     )
     .sort(
@@ -303,7 +320,9 @@ function bagTile({ it, i }) {
     potion = it.id === 'item_potion_001',
     rarity = it.rarity || 'Common';
   const locked =
-    (it.order && it.order !== player.classId) || (it.bound && it.bound !== player.classId) || weaponLock(player.classId, it);
+    (it.order && it.order !== player.classId) ||
+    (it.bound && it.bound !== player.classId) ||
+    weaponLock(player.classId, it, equipmentSlot(player.classId, gear, it, false, browse?.slot), gear);
   const what = it.equipSlot
     ? `data-equip="${i}" ${locked ? 'aria-disabled="true"' : ''} style="--rarity:${rarityColors[rarity] || '#bcb1e6'}"`
     : potion || it.tonic
@@ -330,14 +349,15 @@ export function renderGear() {
   document.querySelectorAll('.gear-slot[data-slot]').forEach((el) => {
     const slot = el.dataset.slot,
       it = gear[slot];
-    el.dataset.label = labels[slot];
-    const detail =
-      itemTooltip(it && { ...it, equipSlot: slot }, labels[slot]) +
-      (it && (paired(family(slot)) || (slot === 'offhand' && dual(player.classId, it)))
-        ? '\nRight-click to return to your bag.'
-        : '') +
-      (slot === 'cloak' && it ? '\nRight-click to return this cloak to your bag.' : '') +
-      '\nClick to browse matching gear.';
+    const blocked = slot === 'offhand' && twoHanded(gear.mainhand);
+    el.dataset.label = blocked ? 'Two-handed' : labels[slot];
+    el.setAttribute('aria-disabled', String(blocked));
+    const detail = blocked
+      ? gear.mainhand.name + ' uses both hands. Equip a one-handed weapon first.'
+      : itemTooltip(it && { ...it, equipSlot: slot }, labels[slot]) +
+        (it && (paired(family(slot)) || slot === 'offhand') ? '\nRight-click to return to your bag.' : '') +
+        (slot === 'cloak' && it ? '\nRight-click to return this cloak to your bag.' : '') +
+        '\nClick to browse matching gear.';
     el.classList.toggle('empty', !it);
     el.dataset.tooltip = detail;
     el.setAttribute('aria-label', detail.replace(/\n/g, ' '));
@@ -427,7 +447,7 @@ export function renderShop() {
   }
   document.getElementById('shopOffers').innerHTML = (v?.wares || offers)
     .map((w, i) => {
-      const no = w.can?.() || '',
+      const no = offerLock(w),
         price = shopPrice(w.cost),
         poor = !canPay({ coin: price }),
         original = goldPrice(w.cost),
@@ -488,7 +508,7 @@ export function setupPanels() {
   kit.addEventListener('click', inspect);
   kit.addEventListener('contextmenu', (e) => {
     const slot = e.target.closest('[data-slot]')?.dataset.slot;
-    if (!paired(family(slot)) && !(slot === 'offhand' && dual(player.classId, gear[slot]))) return;
+    if (!paired(family(slot)) && slot !== 'offhand') return;
     e.preventDefault();
     if (gear[slot]) queueAction({ type: 'removeAccessory', slot });
   });
@@ -505,7 +525,7 @@ export function setupPanels() {
   });
   kit.addEventListener('click', (e) => {
     const slot = e.target.closest('[data-slot]')?.dataset.slot;
-    if (slot) browseSlot(slot);
+    if (slot && !(slot === 'offhand' && twoHanded(gear.mainhand))) browseSlot(slot);
   });
   document.getElementById('backToKit').onclick = () => togglePanel('characterPanel');
   document.getElementById('showAllItems').onclick = () => {

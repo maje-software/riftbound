@@ -70,6 +70,7 @@ export function chooseOrigin(c, r, lock = false, body, styleCode) {
     gear.mainhand = {
       ...gear.mainhand,
       id: 'gear_origin_' + c,
+      equipSlot: 'mainhand',
       name,
       description: d.desc,
       lore: 'The weapon of your chosen origin.',

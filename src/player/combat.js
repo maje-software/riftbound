@@ -174,7 +174,7 @@ function chargedPowers() {
   const set = name && tierSets.get(name);
   const full = set && (!set.order || set.order === player.classId) && setPieces(name) === set.size && setPowers[set.style];
   const main = legendaryPower(gear.mainhand);
-  const off = player.classId === 'shadowstalker' && legendaryPower(gear.offhand);
+  const off = gear.offhand?.weapon && legendaryPower(gear.offhand);
   if (!full && !main && !off) return;
   const counters = (curSlot.powerCounters ??= new Map());
   const ready = [];

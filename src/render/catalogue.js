@@ -1,5 +1,5 @@
 // Repose the actual hero equipment on a neutral rig for bag tiles, merchants and dropped loot.
-import { family, fitDrop } from '../items/loadout.js';
+import { accessory, family, fitDrop } from '../items/loadout.js';
 import { attire } from './livery.js';
 import { brushes } from './hero.js';
 import { helmet } from './ancestry.js';
@@ -145,9 +145,15 @@ export function equipmentModel(it, slot, id) {
     equipSlot: slot,
   };
   fitDrop(item, id);
-  // Show one blade in each tile, even when the same dagger fits either hand.
-  if (item.weapon === 'knives') slot = 'mainhand';
-  else if (slot === 'offhand' && id === 'shadowstalker') id = 'warrior';
+  // The icon follows the weapon even in the other hand.
+  if (slot === 'offhand' && item.weapon) slot = 'mainhand';
+  else if (slot === 'offhand') {
+    const kind = accessory(item);
+    if (kind === 'Quiver') id = 'ranger';
+    else if (kind === 'Shield') id = 'warrior';
+    else if (kind === 'Focus') id = 'mage';
+    else if (id === 'shadowstalker') id = 'warrior';
+  }
   const design = model(item, slot, id);
   if (arrangements.size >= 384) arrangements.delete(arrangements.keys().next().value);
   arrangements.set(key, design);

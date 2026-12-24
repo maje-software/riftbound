@@ -9,7 +9,8 @@ import {
   pattern,
   victories,
 } from './regalia.js';
-import { canWield } from './loadout.js';
+import { canWield, fitDrop, weaponLock } from './loadout.js';
+import { relicName } from './identities.js';
 import { moonPool, lensCost, patternsFor } from './reach.js';
 import { refreshAppearance } from '../player/origins.js';
 import { weapons, weaponBase } from '../player/armory.js';
@@ -107,7 +108,7 @@ export function frontAction(a) {
     }
     case 'weapon': {
       const w = weapons.find((w) => w.id === a.id && w.cost);
-      if (!w || !canWield(player.classId, w.id) || !atForge() || !pay(w.cost)) return;
+      if (!w || weaponLock(player.classId, weaponBase(w)) || !atForge() || !pay(w.cost)) return;
       const it = addRelic(weaponBase(w), w.rarity);
       it.name = w.name;
       toast(w.name.toUpperCase() + ' · ADDED TO BAG');
@@ -115,12 +116,17 @@ export function frontAction(a) {
     }
     case 'craft': {
       const i = a.tier;
-      if (!atForge() || !Number.isInteger(i) || !forgeCosts[i] || craftLock(i, p) || !pay(forgeCosts[i])) return;
-      const pool = [...equipmentBases, ...moonPool(player.classId)].filter((it) => {
-        if (player.classId === 'shadowstalker' && it.equipSlot === 'offhand') return false;
-        return it.equipSlot !== 'mainhand' || !it.weapon || canWield(player.classId, it.weapon);
+      if (!atForge() || !Number.isInteger(i) || !forgeCosts[i] || craftLock(i, p)) return;
+      const rarity = ['Common', 'Rare', 'Epic'][i];
+      // The same loot family can roll a rod or a two-handed staff. Resolve the grade
+      // without consuming the seeded stat rolls or changing the shared recipe.
+      const pool = [...equipmentBases, ...moonPool(player.classId)].filter((base) => {
+        const item = { ...base, name: relicName(base.name, rarity) };
+        fitDrop(item, player.classId);
+        return !weaponLock(player.classId, item);
       });
-      addRelic(pool[Math.floor(simRng() * pool.length)], ['Common', 'Rare', 'Epic'][i]);
+      if (!pool.length || !pay(forgeCosts[i])) return;
+      addRelic(pool[Math.floor(simRng() * pool.length)], rarity);
       break;
     }
     case 'salvage': {

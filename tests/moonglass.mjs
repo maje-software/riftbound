@@ -93,11 +93,14 @@ try {
     T.learnTalent('warrior.guardian.iron-body');
     const start = G.statTotals(),
       reduce = H.reduceIncoming(100);
-    const it = M.addRelic(R.moonArms[0], 'Rare');
+    const bow = M.addRelic(R.moonArms[0], 'Rare');
+    M.equipRelic(C.bag.indexOf(bow));
+    check(C.bag.includes(bow), 'warrior equipped a bow');
+    const it = M.addRelic(R.moonArms[4], 'Rare');
     it.stats = { attack: 26, vitality: 49, crit: 7, defense: 9, haste: 22 };
     const preview = G.statTotals(it),
       ix = C.bag.indexOf(it);
-    M.equipRelic(ix);
+    M.equipRelic(ix, false, 'mainhand');
     const actual = G.statTotals();
     for (const k in actual) check(preview[k] === actual[k], 'gear did not match preview ' + k);
     check(actual.defense === start.defense + 9 && H.reduceIncoming(100) < reduce, 'defense');
@@ -111,9 +114,9 @@ try {
     const critical = [];
     for (let i = 0; i < 3000; i++) critical.push(B.criticalDamage(100) > 101);
     check(Math.abs(critical.filter(Boolean).length / 30 - actual.crit) < 4, 'critical rate');
-    M.equipRelic(ix);
+    M.equipRelic(ix, false, 'mainhand');
     check(JSON.stringify(G.statTotals()) === JSON.stringify(start), 'drift after swapping back');
-    M.equipRelic(ix);
+    M.equipRelic(ix, false, 'mainhand');
     L.grantCurrency('coin', 20);
     L.grantCurrency('frostCrystal', 4);
     F.frontAction({ op: 'enchant', id: 'mainhand' });
@@ -123,25 +126,28 @@ try {
       .find((w) => w.name === 'Deep Sapphire');
     gem.give();
     check(a.talentHp === Math.round((a.max - a.talentHp) * 0.02), 'health talent refresh');
-    const mixed = M.addRelic(R.moonArms[1], 'Rare');
+    const mixed = M.addRelic(R.moonArms[6], 'Rare');
     mixed.stats = { attack: 34, crit: 2 };
     check(!A.weaponArt(), 'rare attack');
-    const blade = M.addRelic(R.moonArms[2], 'Legendary'),
+    const blade = M.addRelic(R.moonArms[3], 'Legendary'),
       bi = C.bag.indexOf(blade);
-    M.equipRelic(bi);
+    M.equipRelic(bi, false, 'mainhand');
     a.energy = 100;
     A.useArt();
     check(a.artReady > C.state.time && a.energy === 86, 'Legendary attack');
-    M.equipRelic(bi);
+    M.equipRelic(bi, false, 'mainhand');
     const Pm = G.progress();
     for (const [k, v] of Object.entries(R.lensCost)) L.grantCurrency(k, v);
     const oldBag = C.bag.length;
-    F.frontAction({ op: 'masterwork', id: 'bow' });
-    check(!C.bag.some((it) => it.name === 'Moonpiercer') && C.bag.length === oldBag, 'locked pattern');
+    F.frontAction({ op: 'masterwork', id: 'axe' });
+    check(!C.bag.some((it) => it.name === 'The Last Watch') && C.bag.length === oldBag, 'locked pattern');
     (Pm.story ??= { done: {}, on: {} }).done.secondmoon = 1;
     F.frontAction({ op: 'masterwork', id: 'bow' });
+    check(C.bag.length === oldBag && L.canPay(R.lensCost), 'cross-class masterwork charged');
+    F.frontAction({ op: 'masterwork', id: 'axe' });
     check(
-      C.bag.some((it) => it.name === 'Moonpiercer' && it.rarity === 'Legendary' && it.weapon === 'bow') && !L.canPay(R.lensCost),
+      C.bag.some((it) => it.name === 'The Last Watch' && it.rarity === 'Legendary' && it.weapon === 'axe') &&
+        !L.canPay(R.lensCost),
       'masterwork forging',
     );
     check(S.saveCampaign(), 'save');

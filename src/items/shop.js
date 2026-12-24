@@ -3,7 +3,8 @@ import { relicName } from './identities.js';
 import { marketDiscount } from '../world/prosperity.js';
 import { clearControls } from '../core/actions.js';
 import { gameSfx, toast, uiChanged } from '../core/events.js';
-import { state } from '../core/state.js';
+import { fitDrop, hand, weaponLock } from './loadout.js';
+import { player, state } from '../core/state.js';
 import { inFight } from '../encounters/rules.js';
 import { present } from '../player/ready.js';
 import { addRelic, equipmentBases, POWER } from './gear.js';
@@ -57,6 +58,15 @@ export function closeShop() {
   clearControls();
   uiChanged('closeShop');
 }
+// A weapon can be bought for later use. Check the class, independent of the current grip.
+export function offerLock(offer) {
+  const reason = offer.can?.();
+  const base = offer.base || offer;
+  if (reason || !hand(base.equipSlot)) return reason || '';
+  const item = { ...base, name: offer.name };
+  fitDrop(item, player.classId);
+  return weaponLock(player.classId, item);
+}
 export function buyOffer(i, quote) {
   if (!state.shopOpen || !Number.isInteger(i)) return;
   const vendor = VENDORS[state.shopOpen];
@@ -69,6 +79,8 @@ export function buyOffer(i, quote) {
     uiChanged('shop');
     return toast('PRICE CHANGED · CHECK THE NEW PRICE BEFORE BUYING');
   }
+  const reason = offerLock(o);
+  if (reason) return toast(reason.toUpperCase());
   if (vendor) return buyWare(o, cost);
   if (!pay(cost)) return;
   addRelic(o.base, o.rarity);
@@ -78,8 +90,6 @@ export function buyOffer(i, quote) {
 }
 
 function buyWare(w, cost) {
-  const no = w.can?.();
-  if (no) return toast(no.toUpperCase());
   if (!pay(cost)) return toast('YOU CANNOT AFFORD THAT');
   w.give();
   gameSfx('loot');

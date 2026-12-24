@@ -1,7 +1,7 @@
 // XP, levels, talents, stats, quests and per-player progress.
 import { newProgress } from '../core/progress.js';
 import { UNBURNT, tierSets, unburntPower } from '../items/sets.js';
-import { loadShot } from '../items/loadout.js';
+import { gearChange, loadShot } from '../items/loadout.js';
 import { countSet, setContribution, attunements } from '../items/regalia.js';
 import { specOf, talentPause, applyTalents, cooldownFactor, talentGives } from './talents.js';
 import { ROSTER } from '../enemies/roster.js';
@@ -24,8 +24,13 @@ export function setPieces(name, items = gear) {
 }
 // A preview uses the same bonuses as a real swap. Attack and health already include the worn items.
 export function statTotals(swap = null) {
-  const worn = swap ? { ...gear, [swap.equipSlot]: swap } : gear;
-  const change = (k) => (swap ? (swap.stats?.[k] || 0) - (gear[swap.equipSlot]?.stats?.[k] || 0) : 0);
+  const worn = swap ? { ...gear, ...gearChange(swap.equipSlot, swap) } : gear;
+  const change = (k) =>
+    swap
+      ? (swap.stats?.[k] || 0) -
+        (gear[swap.equipSlot]?.stats?.[k] || 0) -
+        (swap.equipSlot === 'mainhand' && !worn.offhand ? gear.offhand?.stats?.[k] || 0 : 0)
+      : 0;
   const total = { ...baseStats };
   if (player.classId) {
     const c = classOf(),
@@ -92,7 +97,7 @@ export function combatPower(worn = gear) {
 }
 export function sheetTotals(swap = null) {
   const total = statTotals(swap),
-    worn = swap ? { ...gear, [swap.equipSlot]: swap } : gear;
+    worn = swap ? { ...gear, ...gearChange(swap.equipSlot, swap) } : gear;
   const round = (n) => Number(n.toFixed(2));
   total.damage = round((100 + total.damage) * (1 + combatPower(worn) / 100) - 100);
   total.reduction = round(100 - (100 - total.reduction) * (1 - Math.min(0.4, talentGives('taken') / 100)));

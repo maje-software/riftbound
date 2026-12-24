@@ -1,6 +1,6 @@
 // Pose tracks for the six hero rigs. Local +x faces the target. All clocks are in simulation seconds.
 import { GAIT } from '../core/constants.js';
-import { heldForm, loadShot } from '../items/loadout.js';
+import { heldForm, loadShot, twoHanded } from '../items/loadout.js';
 import { LOOSE, bowFrame } from './castArt.js';
 import { balance, breathing, movement } from './kinematics.js';
 
@@ -108,8 +108,7 @@ export function gesture(a, t, pose, dead, cue, ride) {
     angle: dir === 1 ? pose : Math.PI - pose,
     flash: 0,
     form,
-    twoHanded:
-      warrior && !a.look?.offhand && (form === 'hammer' || form === 'axe' || a.look?.mainhand?.name === 'Rusty Billhook'),
+    twoHanded: twoHanded(a.look?.mainhand),
     guard: 0,
     cast: move,
     offFlash: 0,
@@ -355,6 +354,14 @@ export function gesture(a, t, pose, dead, cue, ride) {
       break;
     }
   }
+  // The second blade follows through after the leading edge passes the target.
+  if (warrior && move === 'cleave' && a.look?.offhand?.weapon) {
+    const cut = ease(age, 0.075, 0.235);
+    rig.second = Math.sin(Math.PI * cut);
+    rig.offFlash = rig.second;
+    rig.freeX += rig.second * 16;
+    rig.freeY -= rig.second * 10;
+  }
   rig.x += 3.5 * weight * focus;
   rig.y += sink * focus;
   rig.lean += 0.21 * weight * focus;
@@ -386,6 +393,7 @@ function guardPosition({ form, twoHanded }) {
   if (form === 'staff' || form === 'skull') return guards.staff;
   if (form === 'gun' || form === 'crossbow') return guards.stock;
   if (form === 'knives' || form === 'chalice') return guards[form];
+  if (form === 'axe') return guards.axe;
   return guards.sword;
 }
 // What every pose gets at the end, whichever track it came from: balance, the grip of weapons at rest, room for the build.

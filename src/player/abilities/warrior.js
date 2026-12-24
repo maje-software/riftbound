@@ -4,7 +4,8 @@ import { RATES } from '../buffs.js';
 import { cue, wielded } from '../cues.js';
 import { startCharge } from '../onslaught.js';
 import { burst } from '../../core/events.js';
-import { curSlot, player, state, stormZones } from '../../core/state.js';
+import { heavyFinisherBonus, twoHanded } from '../../items/loadout.js';
+import { curSlot, gear, player, state, stormZones } from '../../core/state.js';
 import { flashFx, foesNear, strike, stun } from '../strike.js';
 import { addZone } from '../zones.js';
 
@@ -14,7 +15,8 @@ export const warrior = [
     const riposte = player.riposteUntil > state.time;
     const finisher = count === 2 || riposte,
       radius = finisher ? 150 + tal[1] * 10 : 115;
-    const damage = (player.shotDamage + tal[0] * 7 + tal[2] * 5) * (finisher ? RATES.finisher : 0.86);
+    const force = finisher && twoHanded(gear.mainhand) ? 1 + heavyFinisherBonus / 100 : 1;
+    const damage = (player.shotDamage + tal[0] * 7 + tal[2] * 5) * (finisher ? RATES.finisher * force : 0.86);
     player.bladeTick = Math.max(player.bladeTick || 0, state.skillCooldowns[0] + 0.05);
     cue(0, { finisher });
     smashArea(player, radius, finisher ? 3 : wielded() === 'axe' ? 2 : 1, false, finisher ? null : player.face);

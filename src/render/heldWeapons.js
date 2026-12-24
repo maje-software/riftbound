@@ -11,6 +11,10 @@ const silver = '#e4f5ff';
 function sword(g, b, v, w) {
   const { p, ramp, oval, jewel } = b;
   const { rank, variant, rim, base, light, shade, gem } = w;
+  if (v.rig.twoHanded) {
+    p('#713a2d', [-9, 1, 10, -3, 11, 3, -9, 7]);
+    jewel(-8, 4, 3.4, gem);
+  }
   const grip = ramp(11, -5, 2, 8, '#bb7650', '#673323', '#351f2a');
   p(grip, [4, 0, 23, -7, 24, -1, 6, 5]);
   p(rim, [4, -1, 8, -1, 10, 4, 6, 6, 3, 4], ink, 1);
@@ -186,7 +190,14 @@ export function weapon(g, b, v) {
   } else if (form === 'staff' || form === 'skull') {
     staffSpark(g, v, 39, -8);
     focusStaff(g, b, v, magic, w, form === 'skull');
-  } else sword(g, b, v, w);
+  } else {
+    if (v.rig.twoHanded && !a.portraitStill) {
+      g.translate(15, 0);
+      g.scale(1.23, 1.35);
+      g.translate(-15, 0);
+    }
+    sword(g, b, v, w);
+  }
   g.restore();
   if (w.signature) weaponGlow(g, v, form);
 }
@@ -194,11 +205,12 @@ export function weapon(g, b, v) {
 // What the other hand holds, inside the leaning torso. guard: where that hand is; gripping: it helps to hold the weapon.
 export function offhand(g, b, v, guard, lean, gripping, dead) {
   const { a, rig, back } = v,
-    off = v.kit.offhand;
+    off = v.kit.offhand,
+    second = v.warrior && a.look?.offhand?.weapon;
   g.save();
   if (rig.stored) {
     // Only a shield can be seen, on the back.
-    if (v.warrior && back && off && !gripping) {
+    if (v.warrior && back && off && !second && !gripping) {
       g.translate(0, -9);
       shield(b, v, off);
     }
@@ -208,7 +220,15 @@ export function offhand(g, b, v, guard, lean, gripping, dead) {
     tome(b, v, off);
     g.scale(0.4, 0.45);
     pendant(g, off, v.t);
-  } else if (v.warrior && off && !gripping) {
+  } else if (second && off && !gripping && !a.fallT && !dead) {
+    g.translate(guard.x, guard.y);
+    g.rotate(0.46 - 1.56 * rig.second + rig.step * 0.09 - lean);
+    g.scale(-0.84, 0.84);
+    g.translate(-15, 0);
+    weapon(g, b, { ...v, kit: { ...v.kit, weapon: off }, rig: { ...rig, form: second, flash: rig.offFlash }, blade: off.gem });
+    fingers(g, b, v, v.kit.hands?.base || v.skin);
+    if (v.kit.ring) b.jewel(15, 0, 1.6, v.kit.ring.gem);
+  } else if (v.warrior && off && !second && !gripping) {
     g.translate(guard.x - (back ? 6 : 3), guard.y);
     g.rotate((back ? 0.2 : -0.17) + rig.step * 0.15);
     g.scale(back ? 0.38 : 1 - 0.44 * v.turn, 1);

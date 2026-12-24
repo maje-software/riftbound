@@ -231,6 +231,7 @@ export const VENDORS = {
         ...relic(slot, name, 'Epic', stats, { coin }, ABYSS, 'Tempered in the waters below the Rift.'),
         can: () => (victories(progress()) >= 3 ? '' : 'Clear 3 different dungeons or world bosses'),
       })),
+      relic('offhand', 'Emberwatch Buckler', 'Rare', { defense: 8, vitality: 14 }, { coin: 22 }),
     ],
     hint: 'F opens the forge: craft, enchant and salvage, here as well.', // under the wares
   },

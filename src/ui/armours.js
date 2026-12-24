@@ -32,9 +32,9 @@ import {
 } from '../items/regalia.js';
 import { tierSets } from '../items/sets.js';
 import { setPowers, legendaryPower } from '../items/powers.js';
-import { canWield } from '../items/loadout.js';
+import { canWield, handLabel, weaponLock } from '../items/loadout.js';
 import { patternsFor, lensCost } from '../items/reach.js';
-import { weapons, arts } from '../player/armory.js';
+import { weapons, weaponBase, arts } from '../player/armory.js';
 import { classOf } from '../player/origins.js';
 import { statLine } from '../items/attributes.js';
 import { progress } from '../player/progress.js';
@@ -168,12 +168,12 @@ export function forgeView(btn) {
     body =
       '<p>Rare weapons roll near 150% of their base stats and gain a random bonus. Legendary weapons unlock a special attack.</p>' +
       weapons
-        .filter((w) => w.cost && canWield(id, w.id))
+        .filter((w) => w.cost && !weaponLock(id, weaponBase(w)))
         .sort((a, b) => Number(b.id === order?.weapon) - Number(a.id === order?.weapon))
         .map((w) =>
           card(
-            { ...w, equipSlot: 'mainhand', weapon: w.id },
-            (w.id === 'knives' ? 'Dagger' : w.id.toUpperCase()) + ' · Base · ' + statLine(w.stats),
+            { ...weaponBase(w), rarity: w.rarity },
+            handLabel(id, weaponBase(w)) + ' · Base · ' + statLine(w.stats),
             'weapon',
             w.id,
             w.cost,
@@ -210,7 +210,7 @@ export function forgeView(btn) {
       .map((w) =>
         card(
           w,
-          (w.weapon === 'knives' ? 'Dagger' : w.weapon.toUpperCase()) +
+          handLabel(id, w) +
             ' · ' +
             statLine(w.stats) +
             ' · ' +

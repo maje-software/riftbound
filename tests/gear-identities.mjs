@@ -15,6 +15,8 @@ try {
       const { myTrees, spentTotal, learnTalent, unspent } = await import('/src/player/talents.js');
       const { heroData, readHero, migrateHero } = await import('/src/save/hero.js');
       const { tierSets } = await import('/src/items/sets.js');
+      const { equipRelic } = await import('/src/items/gear.js');
+      const { fitsPicker } = await import('/src/items/loadout.js');
       const { setPowers } = await import('/src/items/powers.js');
       const { dealSpellDamage } = await import('/src/player/combat.js');
       const check = (ok, msg) => {
@@ -121,6 +123,50 @@ try {
             check(
               saved.gear.offhand?.weapon === 'knives' && saved.avatar.max === base + (saved.gear.offhand.stats.vitality || 0),
               'legacy offhand',
+            );
+          }
+          const item = (name) => bag.find((it) => it.name === name);
+          const allows = (name, slot) => fitsPicker(id, item(name), slot, gear);
+          const caster = ['mage', 'necromancer', 'hemomancer'].includes(id);
+          check(allows('Emberwatch Buckler', 'offhand') === (id === 'warrior'), id + ' shield');
+          check(allows('Glasswing Quiver', 'offhand') === (id === 'ranger'), id + ' quiver');
+          check(allows('Dewweaver Lens', 'offhand') === caster, id + ' focus');
+          check(allows('Tideglass Spire', 'mainhand') === caster, id + ' two-handed staff');
+          check(allows('Emberwatch Sabre', 'offhand') === (id === 'warrior'), id + ' dual wield');
+          if (caster || id === 'warrior') {
+            const heavy = item(caster ? 'Tideglass Spire' : 'Foundry Maul');
+            const off = gear.offhand,
+              main = gear.mainhand;
+            const predicted = statTotals(heavy);
+            equipRelic(bag.indexOf(heavy));
+            check(gear.mainhand === heavy && !gear.offhand, id + ' heavy grip');
+            const actual = statTotals();
+            for (const key in actual) check(predicted[key] === actual[key], id + ' two-hand preview ' + key);
+            for (const prev of [main, off])
+              check(bag.filter((it) => it.id === prev.id).length === 1, id + ' stowed ' + prev.name);
+            equipRelic(
+              bag.findIndex((it) => it.id === off.id),
+              false,
+              'offhand',
+            );
+            check(!gear.offhand, id + ' offhand bypass');
+            const record = readHero(JSON.stringify(heroData()));
+            check(!record.gear.offhand && record.gear.mainhand.id === heavy.id, id + ' saved heavy');
+            const [old] = record.bag.splice(
+              record.bag.findIndex((it) => it.id === off.id),
+              1,
+            );
+            record.gear.offhand = old;
+            record.avatar.max += old.stats.vitality || 0;
+            record.avatar.shotDamage += old.stats.attack || 0;
+            migrateHero(record);
+            migrateHero(record);
+            check(
+              !record.gear.offhand &&
+                record.bag.includes(old) &&
+                record.avatar.max === player.max &&
+                record.avatar.shotDamage === player.shotDamage,
+              id + ' legacy heavy migration',
             );
           }
           const sample = saved.bag.find((it) => it.name === 'Veil of the Hollow');

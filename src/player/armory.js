@@ -14,6 +14,7 @@ import { mayCast } from './ready.js';
 
 export const weapons = [
   { id: 'axe', name: 'Coalbreaker', stats: { attack: 12, vitality: 6 }, rarity: 'Rare', cost: { coin: 24 } },
+  { id: 'sword', name: 'Emberwatch Sabre', stats: { attack: 10, haste: 5 }, rarity: 'Rare', cost: { coin: 22 } },
   { id: 'bow', name: 'Galestring', stats: { attack: 10, crit: 6 }, rarity: 'Rare', cost: { coin: 24 } },
   {
     id: 'crossbow',
@@ -43,6 +44,7 @@ export const weapons = [
   { id: 'skull', name: 'Lantern of Ash', stats: { attack: 9, spirit: 2 }, rarity: 'Rare', cost: { coin: 28 } },
   { id: 'chalice', name: 'Rosewater Cup', stats: { attack: 7, healing: 6 }, rarity: 'Rare', cost: { coin: 28 } },
   { id: 'hammer', name: 'Bell of the Drowned', stats: { attack: 16, vitality: 12, defense: 5 }, rarity: 'Legendary' },
+  { id: 'maul', weapon: 'hammer', name: 'Foundry Maul', stats: { attack: 22, vitality: 9 }, rarity: 'Rare', cost: { coin: 38 } },
 ];
 // The special attack of a Legendary weapon: Ember, and seconds of recovery per art.
 export const ART_COST = 14;
@@ -69,7 +71,7 @@ export const weaponType = (it) =>
         gear_origin_ranger: 'bow',
       }[it?.id] || 'sword';
 export const weaponArt = () => (gear.mainhand?.rarity === 'Legendary' ? arts[weaponType(gear.mainhand)] : null);
-export const weaponBase = (w) => ({ equipSlot: 'mainhand', weapon: w.id, icon: '⚔', name: w.name, stats: w.stats });
+export const weaponBase = (w) => ({ equipSlot: 'mainhand', weapon: w.weapon || w.id, icon: '⚔', name: w.name, stats: w.stats });
 export function useArt() {
   if (!mayCast() || !weaponArt()) return;
   const k = weaponType(gear.mainhand),

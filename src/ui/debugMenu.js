@@ -4,7 +4,7 @@ import { queueAction } from '../core/actions.js';
 import { NET } from '../core/session.js';
 import { bag, lootState, player } from '../core/state.js';
 import { debugItems, debugSets, maxDebugLevel } from '../items/debug.js';
-import { fitDrop, dual, hand } from '../items/loadout.js';
+import { fitDrop, dual, handLabel, hand } from '../items/loadout.js';
 import { legendaryPower } from '../items/powers.js';
 import { rarityColors } from '../items/gear.js';
 import { statLine } from '../items/attributes.js';
@@ -120,7 +120,7 @@ export function mountDebug(el) {
       .map(({ id, item, group, source }) => {
         const detail = [
           item.rarity,
-          dual(player.classId, item) ? 'Dagger · Either hand' : groups[group],
+          handLabel(player.classId, item) || groups[group],
           item.weapon === 'knives' ? '' : item.weapon,
           source,
         ]

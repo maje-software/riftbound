@@ -126,3 +126,24 @@ for (const [id, order] of Object.entries(orders)) {
     tiers: thresholds(order.pair, null, ...advanced[id]),
   });
 }
+
+// A second weapon pattern for each set. Shared patterns take the wielder's form on grant.
+const greatPatterns = {
+  warrior: ['Cathedral Splitter', { attack: 38, vitality: 16, crit: 4 }, 'axe'],
+  ranger: ['Thornspire Greatbow', { attack: 36, haste: 5, crit: 5 }],
+  shadowstalker: ['The Final Verdict', { attack: 35, crit: 7, leech: 2 }],
+  mage: ['Meridian of Stars', { attack: 37, haste: 7 }],
+  necromancer: ['Dirge of the Nameless', { attack: 36, vitality: 16, spirit: 4 }],
+  hemomancer: ['Bloodroot Crozier', { attack: 32, vitality: 24, healing: 8 }],
+  hollow: ['Maw of the Hollow', { attack: 40, leech: 4, crit: 5 }],
+  unburnt: ['Pyre of the Unburnt', { attack: 108, vitality: 42, crit: 14, haste: 8 }],
+  abyss: ['Horizon Breaker', { attack: 89, vitality: 42, haste: 12, crit: 9 }],
+  valedorn: ['Highcrown’s Wrath', { attack: 58, defense: 8, crit: 7 }],
+  caelune: ['Lumenfall Eclipse', { attack: 56, haste: 8, leech: 3 }],
+};
+export const greatWeapons = new Map();
+for (const [set, { style, order }] of tierSets) {
+  const [name, stats, weapon] = greatPatterns[style];
+  const rarity = ['unburnt', 'abyss', 'valedorn', 'caelune'].includes(style) ? 'Legendary' : 'Epic';
+  greatWeapons.set(set, { name, stats, weapon, rarity, set, order, equipSlot: 'mainhand', twoHanded: true });
+}

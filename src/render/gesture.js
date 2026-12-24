@@ -108,7 +108,7 @@ export function gesture(a, t, pose, dead, cue, ride) {
     angle: dir === 1 ? pose : Math.PI - pose,
     flash: 0,
     form,
-    twoHanded: twoHanded(a.look?.mainhand),
+    twoHanded: !ranger && twoHanded(a.look?.mainhand),
     guard: 0,
     cast: move,
     offFlash: 0,

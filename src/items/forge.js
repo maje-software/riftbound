@@ -9,6 +9,7 @@ import {
   pattern,
   victories,
 } from './regalia.js';
+import { greatWeapons } from './sets.js';
 import { canWield, fitDrop, weaponLock } from './loadout.js';
 import { relicName } from './identities.js';
 import { moonPool, lensCost, patternsFor } from './reach.js';
@@ -23,6 +24,18 @@ import { frontQuests, milestoneXP, gainXp, progress } from '../player/progress.j
 import { atForge, safeTravel, waypoints } from '../world/waypoints.js';
 import { teleportTo } from '../player/teleport.js';
 
+export const greatCost = { coin: 100 };
+export function greatLock(set) {
+  const recipe = greatWeapons.get(set);
+  if (!recipe || (recipe.order && recipe.order !== player.classId)) return 'Wrong class';
+  const pieces = [gear.mainhand, gear.offhand, ...bag].filter(
+    (it) => it?.set === set && (!it.bound || it.bound === player.classId),
+  );
+  if (pieces.some((it) => it.twoHanded)) return 'Owned';
+  if (!['mainhand', 'offhand'].every((slot) => pieces.some((it) => it.equipSlot === slot))) return 'Collect both hand pieces';
+  if (bag.length >= 10000) return 'Bag full';
+  return '';
+}
 export const forgeCosts = [
   { coin: 8, bone: 2, hide: 2 },
   { coin: 32, bone: 9, frostCrystal: 4 },
@@ -104,6 +117,13 @@ export function frontAction(a) {
       const reward = grantPattern(work, 'Legendary');
       reward.lore = 'A white spark from the Maw, sealed beneath Moonglass.';
       toast('LEGENDARY · ' + work.name.toUpperCase());
+      break;
+    }
+    case 'great': {
+      if (!atForge() || greatLock(a.id) || !pay(greatCost)) return;
+      const recipe = greatWeapons.get(a.id);
+      grantPattern(recipe, recipe.rarity);
+      toast(recipe.name.toUpperCase() + ' · ADDED TO BAG');
       break;
     }
     case 'weapon': {

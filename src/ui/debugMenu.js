@@ -62,7 +62,7 @@ export function mountDebug(el) {
   const items = [...debugItems().values()]
     .map((entry) => {
       const item = { ...entry.item };
-      if (!item.bound || item.bound === player.classId) fitDrop(item, player.classId);
+      if (!item.bound || item.bound === player.classId) fitDrop(item, item.order || player.classId);
       return { ...entry, item };
     })
     .sort(
@@ -83,7 +83,7 @@ export function mountDebug(el) {
       <button type="submit">Set level</button></form>
     <output id="debugResult" aria-live="polite">Select an item to spawn it.</output></div>
     <div class="debugSet"><select id="debugSet" aria-label="Tier set">${sets}</select>
-    <button data-equip-set>Spawn &amp; equip set</button><span>Replaced gear goes to your bag.</span></div>
+    <button data-equip-set>Spawn &amp; equip set</button><button data-great-set>Equip 2H set</button></div>
     <div class="debugSearch"><input type="search" aria-label="Search items" placeholder="Search items, sets or sources…" maxlength="80">
     <select id="debugSlot" aria-label="Item slot"><option value="">All slots (${items.length})</option>${options}</select>
     <select id="debugTier" aria-label="Item rarity"><option value="">All rarities</option>${Object.keys(rarityColors)
@@ -156,7 +156,9 @@ export function mountDebug(el) {
   root.onclick = (e) => {
     const button = e.target.closest('button');
     if (!button || button.disabled || !enabled()) return;
-    if (button.hasAttribute('data-equip-set')) {
+    if (button.hasAttribute('data-great-set')) {
+      queueAction({ type: 'debugGrant', id: 'equipGreatSet', set: root.querySelector('#debugSet').value });
+    } else if (button.hasAttribute('data-equip-set')) {
       queueAction({ type: 'debugGrant', id: 'equipSet', set: root.querySelector('#debugSet').value });
     } else if (button.dataset.page) {
       page += Number(button.dataset.page);

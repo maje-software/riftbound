@@ -206,7 +206,7 @@ export function weapon(g, b, v) {
 export function offhand(g, b, v, guard, lean, gripping, dead) {
   const { a, rig, back } = v,
     off = v.kit.offhand,
-    second = v.warrior && a.look?.offhand?.weapon;
+    second = (v.warrior || (v.stalker && a.look?.offhand?.weapon === 'sword')) && a.look?.offhand?.weapon;
   g.save();
   if (rig.stored) {
     // Only a shield can be seen, on the back.
@@ -261,7 +261,7 @@ export function offhand(g, b, v, guard, lean, gripping, dead) {
       g.restore();
     }
     fang(g, b, v, off.gem, off);
-    if (v.rig.form === 'knives') weaponGlow(g, v, 'knives', true);
+    weaponGlow(g, v, 'knives', true);
     if (!a.portraitStill) fingers(g, b, v, v.skin, 0);
     if (v.kit.ring) b.jewel(0, 0, 1.6, v.kit.ring.gem);
   }

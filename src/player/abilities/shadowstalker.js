@@ -38,7 +38,8 @@ export const shadowstalker = [
     const victim = foesNear(a.x, a.y, 99, false, a, 'melee').find(
       (t) => Math.cos(Math.atan2(t.y - a.y, t.x - a.x) - a.face) > 0.05,
     );
-    const second = gear.offhand?.weapon === 'knives';
+    const second = gear.offhand?.weapon === 'knives' || gear.offhand?.weapon === 'sword';
+    const heavy = gear.mainhand?.twoHanded;
     const empowered = open(),
       ambush = empowered && !(a.ambushRest > state.time);
     if (ambush) a.ambushRest = state.time + 9;
@@ -50,8 +51,9 @@ export const shadowstalker = [
       cue(0, { aim: face, close: true });
       flashFx('ambush', victim.x, victim.y, 58, 0.31, { face, empowered, single: !second, z: heightOf(victim) });
       const poisoned = victim.poison?.left > 0;
-      strike(victim, d * (ambush ? 0.5 : 0.46), 0);
-      if (second && victim.hp > 0) strike(victim, d * (poisoned ? 0.365 : 0.3), 0);
+      const follow = poisoned ? 0.365 : 0.3;
+      strike(victim, d * ((ambush ? 0.5 : 0.46) + (heavy ? follow : 0)), 0);
+      if (second && victim.hp > 0) strike(victim, d * follow, 0);
       build(empowered ? 3 : 2);
       return;
     }
@@ -60,7 +62,7 @@ export const shadowstalker = [
       shoot(a.face + off, 690 + tal[1] * 45, {
         life: 0.71,
         r: 8,
-        damage: d * (off === 0 ? 0.51 : 0.22),
+        damage: d * (heavy ? 0.95 : off === 0 ? 0.51 : 0.22),
         skill: 0,
         knife: true,
         ...(off < 0 ? { finish: weaponSignature(gear.offhand, a.classId) } : {}),

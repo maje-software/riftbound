@@ -1,5 +1,5 @@
 // Class armour, its adaptive set bonuses and the final Moonwright awakenings.
-import { family, ranged } from './loadout.js';
+import { family, ranged, twoHanded } from './loadout.js';
 import { affinity } from './attributes.js';
 
 export const orders = {
@@ -247,9 +247,13 @@ export function setContribution(worn, slot) {
   const other = slot === 'ring2' ? worn.ring : slot === 'trinket2' ? worn.trinket : slot === 'offhand' ? worn.mainhand : null;
   if (other?.set !== it.set || other.name !== it.name) return it.set;
 }
+// A matching great weapon occupies two set slots but grants its item stats only once.
+export function setWeight(worn, slot) {
+  return slot === 'mainhand' && !worn.offhand && twoHanded(worn.mainhand) ? 2 : 1;
+}
 export function countSet(worn, name) {
   let n = 0;
-  if (name) for (const slot in worn) if (setContribution(worn, slot) === name) n++;
+  if (name) for (const slot in worn) if (setContribution(worn, slot) === name) n += setWeight(worn, slot);
   return n;
 }
 export function pieceCount(worn, id) {

@@ -28,6 +28,7 @@ export function equippedLook(worn) {
     if (v)
       look[k] = {
         ...(v.set ? { set: v.set } : {}),
+        ...(v.twoHanded ? { twoHanded: true } : {}),
         ...(v.weapon ? { weapon: v.weapon } : {}),
         ...(v.material ? { material: v.material } : {}),
         ...(v.gem ? { gem: v.gem } : {}),

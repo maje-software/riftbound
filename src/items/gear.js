@@ -157,6 +157,7 @@ export function equipGeneratedSet(start, set, size) {
     changes[slot] = it;
   }
   if (changes.offhand && weaponLock(player.classId, changes.offhand, 'offhand', changes)) return false;
+  if (changes.mainhand?.twoHanded) changes.offhand = null;
   bag.length = start;
   for (const slot of Object.keys(changes)) {
     const old = gear[slot];

@@ -87,7 +87,11 @@ const PAGES = {
       ) +
       article(
         'Fighting styles',
-        'Warriors can pair swords and axes, carry a shield or use a heavy weapon for 20% stronger Cleave finishers. Shadowstalkers use daggers. Rangers carry ranged weapons and quivers. Mages, Necromancers and Hemomancers can pair a rod, skull or chalice respectively with a focus, or wield a two-handed staff.',
+        'Warriors can pair swords and axes, carry a shield or use a heavy weapon for 20% stronger Cleave finishers. Shadowstalkers can mix swords and daggers in either hand, or wield a two-handed set sword. Rangers carry ranged weapons and quivers. Mages, Necromancers and Hemomancers can pair a rod, skull or chalice respectively with a focus, or wield a two-handed staff.',
+      ) +
+      article(
+        'Two-handed set weapons',
+        'Collect both hand pieces of a set, then open Weapons at the forge. For 100 gold you can make its two-handed variant and keep the originals. It counts as two pieces toward every bonus, including the full 13-piece effect.',
       ) +
       article(
         'Heroes and equipment',

@@ -138,6 +138,7 @@ export function equipmentModel(it, slot, id) {
     name: it.name,
     rarity: it.rarity,
     weapon: it.weapon,
+    twoHanded: it.twoHanded,
     material: it.material,
     gem: it.gem,
     enchant: it.enchant,

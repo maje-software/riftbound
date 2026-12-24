@@ -12,7 +12,7 @@ try {
     S.asPlayer(remote, () => {
       if (S.gear.offhand?.weapon !== 'knives' || S.gear.mainhand?.weapon !== 'knives') throw Error('missing starting dagger');
       debugGrant({ id: 'equipSet', set: 'The Last Witness' });
-      for (const name of ['Ember-Iron Shield', 'Coalbreaker', 'Twilight & Midnight', 'Twilight & Midnight']) {
+      for (const name of ['Ember-Iron Shield', 'Coalbreaker', 'Emberwatch Sabre', 'Twilight & Midnight', 'Twilight & Midnight']) {
         debugGrant({ id: [...debugItems().values()].find((e) => e.item.name === name).id });
       }
       remote.privDirty = true;
@@ -65,6 +65,24 @@ try {
     });
   });
   assert.deepEqual(result, { main: before, matching: true, unique: true, owner: true, blocked: true });
+  await guest.click('#backToKit');
+  await guest.click('[data-slot=offhand]');
+  await guest.click('#bagItems [aria-label="Emberwatch Sabre"]');
+  await guest.waitForFunction(async () => (await import('/src/core/state.js')).gear.offhand?.weapon === 'sword');
+  assert.deepEqual(
+    await host.evaluate(async () => {
+      const S = await import('/src/core/state.js');
+      const { readHero, heroData } = await import('/src/save/hero.js');
+      return S.asPlayer(
+        S.slots.find((s) => s.remote),
+        () => {
+          const { gear } = readHero(JSON.stringify(heroData()));
+          return [gear.mainhand.weapon, gear.offhand.weapon];
+        },
+      );
+    }),
+    ['knives', 'sword'],
+  );
   assert.deepEqual(errors, []);
   console.log('Independent dagger swaps, matching copies, host restrictions, shared proc and guest save passed.');
 } finally {

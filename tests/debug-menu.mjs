@@ -97,6 +97,14 @@ try {
     await guest.evaluate((ids) => ids.every((id) => __riftboundDebug.peek().bag.some((it) => it.id === id)), ids),
     true,
   );
+  await guest.click('[data-great-set]');
+  await guest.waitForFunction(async () => {
+    const { gear, player } = await import('/src/core/state.js');
+    const { setPieces } = await import('/src/player/progress.js');
+    return (
+      gear.mainhand.twoHanded && player.look.mainhand.twoHanded && !gear.offhand && setPieces('Vestments of the Unburnt') === 13
+    );
+  });
   await setLevel(2);
   assert.deepEqual((await snapshot())[0], start[0]);
   await host.click('[data-room-testing]');

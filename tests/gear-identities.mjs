@@ -14,6 +14,7 @@ try {
       const { setPieces, statTotals, xpToNext } = await import('/src/player/progress.js');
       const { myTrees, spentTotal, learnTalent, unspent } = await import('/src/player/talents.js');
       const { heroData, readHero, migrateHero } = await import('/src/save/hero.js');
+      const { greatLock } = await import('/src/items/forge.js');
       const { tierSets } = await import('/src/items/sets.js');
       const { equipRelic } = await import('/src/items/gear.js');
       const { fitsPicker } = await import('/src/items/loadout.js');
@@ -95,6 +96,19 @@ try {
               check(Math.abs(full.damage - without.damage - 10) < 1e-6, 'missing 13 bonus');
             }
           }
+          for (const [set] of debugSets()) {
+            check(!greatLock(set), id + ' missing recipe ' + set);
+            debugGrant({ id: 'equipGreatSet', set });
+            check(gear.mainhand.twoHanded && !gear.offhand && setPieces(set) === 13, id + ' 2H ' + set);
+            check(setPieces(set, { ...gear, mainhand: { ...gear.mainhand, set: null } }) === 11, 'unrelated weapon credit');
+            const restored = readHero(JSON.stringify(heroData()));
+            check(setPieces(set, restored.gear) === 13 && !restored.gear.offhand, id + ' restored ' + set);
+            if (set === 'The Hollow') {
+              const without = statTotals({ ...gear.head, set: null });
+              check(Math.abs(statTotals().damage - without.damage - 10) < 1e-6, '2H 13 bonus');
+            }
+          }
+          debugGrant({ id: 'equipSet', set: 'The Hollow' });
           for (const e of entries) {
             debugGrant({ id: e.id });
             const item = bag.at(-1);
@@ -132,7 +146,7 @@ try {
           check(allows('Glasswing Quiver', 'offhand') === (id === 'ranger'), id + ' quiver');
           check(allows('Dewweaver Lens', 'offhand') === caster, id + ' focus');
           check(allows('Tideglass Spire', 'mainhand') === caster, id + ' two-handed staff');
-          check(allows('Emberwatch Sabre', 'offhand') === (id === 'warrior'), id + ' dual wield');
+          check(allows('Emberwatch Sabre', 'offhand') === (id === 'warrior' || id === 'shadowstalker'), id + ' dual wield');
           if (caster || id === 'warrior') {
             const heavy = item(caster ? 'Tideglass Spire' : 'Foundry Maul');
             const off = gear.offhand,

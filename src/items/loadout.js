@@ -28,6 +28,7 @@ const greatAxes = new Set(['Forester’s Axe', 'Frostwood Hew', 'Moonsplitter', 
 const greatStaves = new Set(['Tideglass Spire', 'The Long Night', 'Sky Without Stars']);
 export function twoHanded(it) {
   return (
+    it?.twoHanded === true ||
     it?.weapon === 'hammer' ||
     (it?.weapon === 'axe' && greatAxes.has(it.name)) ||
     (it?.weapon === 'sword' && it.name === 'Masterwork Warblade') ||
@@ -38,13 +39,14 @@ const martial = (w) => w === 'sword' || w === 'axe' || w === 'hammer';
 const caster = (id) => id === 'mage' || id === 'hemomancer' || id === 'necromancer';
 export function canWield(id, w) {
   if (id === 'warrior') return martial(w);
+  if (id === 'shadowstalker') return w === 'sword' || w === 'knives';
   if (id === 'ranger') return ranged(w);
   return !id || classForms[id] === w;
 }
 export const hand = (slot) => slot === 'mainhand' || slot === 'offhand';
 export function dual(id, it) {
   if (!hand(it?.equipSlot) || twoHanded(it)) return false;
-  return id === 'shadowstalker' ? it.weapon === 'knives' : id === 'warrior' && martial(it.weapon);
+  return id === 'shadowstalker' ? canWield(id, it.weapon) : id === 'warrior' && martial(it.weapon);
 }
 export function accessory(it) {
   if (/Shield|Buckler|Cathedral Guard|Wooden Guard/i.test(it.name)) return 'Shield';
@@ -67,7 +69,10 @@ export function weaponLock(id, it, slot = it.equipSlot, worn) {
   if (slot === 'offhand' && twoHanded(worn?.mainhand)) return 'Equip a one-handed weapon first';
   if (slot === 'offhand' && twoHanded(it)) return 'Two-handed weapons require the main hand';
   if (!id) return slot === it.equipSlot ? '' : 'This weapon cannot change hands';
-  if (id === 'shadowstalker') return dual(id, it) ? '' : 'Shadowstalkers require a dagger in either hand';
+  if (id === 'shadowstalker')
+    return dual(id, it) || (slot === 'mainhand' && it.twoHanded && it.weapon === 'sword')
+      ? ''
+      : 'Shadowstalkers require a dagger or sword';
   if (slot === 'offhand') {
     if (it.weapon || it.equipSlot === 'mainhand') return dual(id, it) ? '' : 'Cannot wield this weapon in the off hand';
     const kind = accessory(it);
@@ -129,6 +134,10 @@ export const loadShot = (w) => (ranged(w) ? shots[w] : shots.bow);
 // Never convert an explicit sword, staff or axe picked up by the player.
 export function fitDrop(it, id) {
   if (it.weapon) return;
+  if (it.twoHanded) {
+    it.weapon = id === 'ranger' ? 'bow' : caster(id) ? 'staff' : 'sword';
+    return;
+  }
   if (id === 'shadowstalker' && (it.equipSlot === 'mainhand' || (it.equipSlot === 'offhand' && sidearms.has(it.name)))) {
     it.weapon = 'knives';
     return;

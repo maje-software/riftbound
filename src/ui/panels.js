@@ -105,9 +105,11 @@ function tierNote(name, preview = gear) {
 function itemExtras(it, worn) {
   const lines = [];
   const grip = handLabel(player.classId, it);
+  if (it.twoHanded && it.set) lines.push('Occupies both hands · Counts as 2 set pieces');
   if (player.classId === 'warrior' && twoHanded(it) && it.weapon !== 'staff')
     lines.push('+' + heavyFinisherBonus + '% Cleave finisher damage');
-  if (grip) lines.push({ bow: 'Bow · Arrows', gun: 'Gun · Bullets', crossbow: 'Crossbow · Bolts' }[it.weapon] || grip);
+  if (grip && twoHanded(it)) lines.push(grip);
+  else if (grip) lines.push({ bow: 'Bow · Arrows', gun: 'Gun · Bullets', crossbow: 'Crossbow · Bolts' }[it.weapon] || grip);
   if (it.equipSlot === 'mainhand' && player.classId === 'ranger' && canWield('ranger', it.weapon)) {
     const haste = sheetTotals(worn ? null : it).haste;
     lines.push(recoveryTime(0, 1 + haste / 100, it.weapon).toFixed(2) + ' s between shots' + (worn ? '' : ' after swap'));

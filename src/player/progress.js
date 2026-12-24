@@ -2,7 +2,7 @@
 import { newProgress } from '../core/progress.js';
 import { UNBURNT, tierSets, unburntPower } from '../items/sets.js';
 import { gearChange, loadShot } from '../items/loadout.js';
-import { countSet, setContribution, attunements } from '../items/regalia.js';
+import { countSet, setWeight, setContribution, attunements } from '../items/regalia.js';
 import { specOf, talentPause, applyTalents, cooldownFactor, talentGives } from './talents.js';
 import { ROSTER } from '../enemies/roster.js';
 import { attributes } from '../items/attributes.js';
@@ -49,7 +49,7 @@ export function statTotals(swap = null) {
     if (!item) continue;
     add(item.stats);
     const name = setContribution(worn, slot);
-    if (name) counts[name] = (counts[name] || 0) + 1;
+    if (name) counts[name] = (counts[name] || 0) + setWeight(worn, slot);
   }
   for (const name in counts) {
     const set = tierSets.get(name);

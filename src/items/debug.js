@@ -27,7 +27,7 @@ import { moonPool, patternsFor } from './reach.js';
 import { pattern, orderSlots } from './regalia.js';
 import { spareKnife } from './loadout.js';
 import { relicName } from './identities.js';
-import { ABYSS, tierSets } from './sets.js';
+import { ABYSS, tierSets, greatWeapons } from './sets.js';
 import { giveTonic, TONICS } from './tonics.js';
 import { VENDORS } from './vendors.js';
 
@@ -147,6 +147,7 @@ export function debugItems() {
       'evidence',
       () => evidenceTaken(q) && 'Already found or on the ground',
     );
+  for (const base of greatWeapons.values()) fixed(base, base.rarity, 'Two-handed set weapon');
   catalogue = list;
   return list;
 }
@@ -161,13 +162,18 @@ export function debugSets() {
   return sets;
 }
 
-function grantSet(name) {
+function grantSet(name, heavy) {
   const size = debugSets().get(name);
   if (!size) return;
   const start = bag.length;
   if (start + size > 10000) return feedback('Make room in your bag first');
-  for (const entry of debugItems().values()) if (entry.item.set === name) entry.give();
-  if (!equipGeneratedSet(start, name, size)) {
+  for (const entry of debugItems().values()) {
+    const it = entry.item;
+    if (it.set !== name) continue;
+    if ((it.equipSlot === 'mainhand' || it.equipSlot === 'offhand') && !!it.twoHanded !== heavy) continue;
+    entry.give();
+  }
+  if (!equipGeneratedSet(start, name, heavy ? size - 1 : size)) {
     bag.length = start;
     return feedback('Could not equip a full set');
   }
@@ -175,7 +181,7 @@ function grantSet(name) {
 }
 export function debugGrant({ id, level, set }) {
   if (!state.started || state.dead || state.downed) return;
-  if (id === 'equipSet') return grantSet(set);
+  if (id === 'equipSet' || id === 'equipGreatSet') return grantSet(set, id === 'equipGreatSet');
   if (id === 'setLevel') {
     if (!Number.isInteger(level) || level < 1 || level > maxDebugLevel) return;
     if (level === player.level) return feedback('Already at level ' + level);

@@ -13,6 +13,8 @@ import {
   forgeCosts,
   patternLocation,
   masterworkLock,
+  greatLock,
+  greatCost,
   salvageGold,
 } from '../items/forge.js';
 import { rarityColors } from '../items/gear.js';
@@ -30,9 +32,9 @@ import {
   awakeningCost,
   signatureKind,
 } from '../items/regalia.js';
-import { tierSets } from '../items/sets.js';
+import { tierSets, greatWeapons } from '../items/sets.js';
 import { setPowers, legendaryPower } from '../items/powers.js';
-import { canWield, handLabel, weaponLock } from '../items/loadout.js';
+import { canWield, fitDrop, handLabel, weaponLock } from '../items/loadout.js';
 import { patternsFor, lensCost } from '../items/reach.js';
 import { weapons, weaponBase, arts } from '../player/armory.js';
 import { classOf } from '../player/origins.js';
@@ -180,6 +182,21 @@ export function forgeView(btn) {
           ),
         )
         .join('');
+    body +=
+      '<h3>Two-handed set weapons</h3><p>Collect both hand pieces in your bag or on your character. Keep both originals. The new weapon counts as two pieces.</p>';
+    for (const recipe of greatWeapons.values()) {
+      if (recipe.order && recipe.order !== id) continue;
+      const item = { ...recipe };
+      fitDrop(item, id);
+      body += card(
+        item,
+        item.set + ' · ' + handLabel(id, item) + ' · ' + statLine(item.stats),
+        'great',
+        item.set,
+        greatCost,
+        greatLock(item.set),
+      );
+    }
   }
   if (current === 'legacy') {
     if (order) {

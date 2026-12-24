@@ -1,4 +1,5 @@
 // Expeditions at the three frontier sites, their waves and rewards.
+import { waystoneCompass } from '../items/prizes.js';
 import { fieldHealth } from '../enemies/health.js';
 import { grantPattern, dropRelic, equipmentBases } from '../items/gear.js';
 import { canReach, spaceDistance } from '../combat/altitude.js';
@@ -80,16 +81,7 @@ export function attune(w) {
   progress().waypoints.push(w.id);
   if (progress().roadCharm) return toast('WAYPOINT ATTUNED · ' + w.name);
   progress().roadCharm = true;
-  grantPattern(
-    {
-      name: 'Waystone Compass',
-      icon: '✥',
-      equipSlot: 'trinket',
-      stats: { haste: 2, vitality: 4 },
-      lore: 'Its needle points to the first fire you remember.',
-    },
-    'Common',
-  );
+  grantPattern(waystoneCompass, 'Common');
   toast('ATTUNED · ' + w.name + ' · WAYSTONE COMPASS IN YOUR BAG');
 }
 export const sealNear = () => frontierSites.find((s) => Math.hypot(s.x - player.x, s.y - player.y) < 85);

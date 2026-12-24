@@ -96,7 +96,7 @@ export function tendDrops() {
     }
   }
 }
-const fieldGear = [
+export const fieldGear = [
   ['hands', 'Tanner’s Gloves', '✊', { vitality: 3, haste: 1 }],
   ['head', 'Ironcap', '♜', { vitality: 5 }],
   ['shoulders', 'Quilted Mantle', '▲', { vitality: 3, reduction: 1 }],
@@ -105,6 +105,15 @@ const fieldGear = [
   ['legs', 'Roadworn Greaves', '♟', { vitality: 4, attack: 1 }],
   ['neck', 'Woodsmoke Charm', '◇', { leech: 1, damage: 1 }],
 ];
+export function fieldPattern([equipSlot, name, icon, stats], rare) {
+  return {
+    equipSlot,
+    name,
+    icon,
+    stats: rare ? { ...stats, vitality: (stats.vitality || 0) + 5 } : stats,
+    lore: 'Salvaged on the roads of the Hollow.',
+  };
+}
 // Give ordinary foes their own modest equipment table. A separate stream means the extra
 // rolls never consume an AI decision or move a boss pattern. No epic rolls on wildlife.
 export function fieldRoll(e) {
@@ -113,20 +122,9 @@ export function fieldRoll(e) {
   const n = (p.fieldKills = (p.fieldKills || 0) + 1);
   const roll = createRng(deriveSeed(worldSeed, 'spoils-' + n + '-' + e.kind));
   if (n === 1 || roll() < (e.rare ? 0.45 : 0.095)) {
-    const [equipSlot, name, icon, stats] = fieldGear[Math.floor(roll() * fieldGear.length)];
+    const recipe = fieldGear[Math.floor(roll() * fieldGear.length)];
     const rare = n > 1 && roll() < (e.rare ? 0.28 : 0.08);
-    dropPattern(
-      e,
-      {
-        equipSlot,
-        name,
-        icon,
-        stats: rare ? { ...stats, vitality: (stats.vitality || 0) + 5 } : stats,
-        lore: 'Salvaged on the roads of the Hollow.',
-      },
-      rare ? 'Rare' : 'Common',
-      true,
-    );
+    dropPattern(e, fieldPattern(recipe, rare), rare ? 'Rare' : 'Common', true);
   }
 }
 export function findEvidence(e) {
@@ -134,10 +132,17 @@ export function findEvidence(e) {
   const q = FINDS.find((q) => q.find.kinds.includes(e.kind === 'elite' ? e.type : e.kind));
   if (!q) return;
   const s = story();
-  if (s.done[q.id] || s.on[q.id] || fieldLoot().some((d) => d.quest === q.id)) return;
+  if (evidenceTaken(q)) return;
   const chances = (s.search ??= {});
   const n = (chances[q.id] = (chances[q.id] || 0) + 1);
   if (n < q.find.after && createRng(deriveSeed(worldSeed, q.id + '-' + n))() > 0.27) return;
+  leaveEvidence(e, q);
+}
+export function evidenceTaken(q) {
+  const s = story();
+  return s.done[q.id] || s.on[q.id] || fieldLoot().some((d) => d.quest === q.id);
+}
+export function leaveEvidence(e, q) {
   leave(e, { quest: q.id });
 }
 function inReach(d) {

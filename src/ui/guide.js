@@ -195,7 +195,7 @@ const PAGES = {
       ) +
       article(
         'Reading a pass',
-        'Look for paired cairns and a line of worn stone. Walk between them to climb. The cliff faces to either side block shots and dashes. Look for the same opening between two dark lines on your map.',
+        'Look for paired cairns and a line of worn stone. Walk between them to climb. Run straight over the edge to descend. Shots and uphill dashes still hit the rock. Look for the same opening between two dark lines on your map.',
       ) +
       article(
         'Skybreak Isle',

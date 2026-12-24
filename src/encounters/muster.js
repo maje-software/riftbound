@@ -1,4 +1,5 @@
 // Host-owned residents and town garrisons. Only a pledged enemy can sack a settlement.
+import { provinceSignet } from '../items/prizes.js';
 import { asPlayer, player, slots, state } from '../core/state.js';
 import { alivePlayers, levelNear } from '../core/party.js';
 import { burst, emit, toast } from '../core/events.js';
@@ -276,20 +277,7 @@ function defeat(p, c) {
       const fresh = !progress().claimed.includes(first);
       if (fresh) {
         progress().claimed.push(first);
-        dropPattern(
-          player,
-          {
-            name: p.name + ' Signet',
-            icon: '◌',
-            equipSlot: 'ring',
-            stats: {
-              defense: p.kind === 'town' ? 5 : 3,
-              damage: p.kind === 'outpost' ? 5 : 3,
-              haste: p.kind === 'village' ? 3 : 2,
-            },
-          },
-          'Rare',
-        );
+        dropPattern(player, provinceSignet(p), 'Rare');
       }
       toast(p.name.toUpperCase() + ' TAKEN · +' + amount + ' GOLD' + (fresh ? ' · SIGNET DROPPED' : ''));
     });

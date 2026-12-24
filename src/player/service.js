@@ -177,6 +177,22 @@ export function takeOrder() {
   toast('NEW ORDER · ' + orderAt(w.step).title.toUpperCase());
 }
 // The gear of your rank is yours for free.
+export function serviceRewards() {
+  return Object.keys(GEAR).flatMap((side) => RANKS.filter((r) => r.slot).map((r) => rankPrize(side, r)));
+}
+function rankPrize(side, due) {
+  const name = GEAR[side][due.name];
+  const { sign, name: set } = FACTIONS[side];
+  return {
+    equipSlot: due.slot,
+    name,
+    icon: sign,
+    stats: { ...due.stats },
+    rarity: due.rarity,
+    set,
+    lore: `Given to a ${due.name} of ${set}.`,
+  };
+}
 export function storesTalk() {
   const w = mine(),
     due = RANKS.find((r) => r.slot && w.renown >= r.from && !w.gear.includes(w.side + r.name)),
@@ -191,11 +207,9 @@ export function storesTalk() {
         : 'You’ve had everything I can give you. There’s no higher rank than yours.',
     ];
   w.gear.push(w.side + due.name);
-  const name = GEAR[w.side][due.name],
-    it = addRelic({ equipSlot: due.slot, name, icon: FACTIONS[w.side].sign, stats: { ...due.stats } }, due.rarity);
-  it.name = name;
-  it.set = FACTIONS[w.side].name;
-  it.lore = `Given to a ${due.name} of ${FACTIONS[w.side].name}.`;
+  const base = rankPrize(w.side, due);
+  const { name } = base;
+  addRelic(base, due.rarity).name = name;
   uiChanged('bag');
   gameSfx('loot');
   toast(`${name.toUpperCase()} · EARNED AS ${due.name.toUpperCase()}`);

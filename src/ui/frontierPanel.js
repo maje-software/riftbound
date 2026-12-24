@@ -27,6 +27,7 @@ import { refreshDispatches } from './dispatches.js';
 import { guideHtml, setGuidePage } from './guide.js';
 import { focusAtlas, mountAtlas } from './mapFrame.js';
 import { waitingForMenu, activePanel, togglePanel } from './panels.js';
+import { debugLink, mountDebug, refreshDebug } from './debugMenu.js';
 import { safe } from './html.js';
 
 // ---- Frontier client UI (host validates every mutation) ----
@@ -107,7 +108,7 @@ function optionsHtml() {
     toggle('flashes', 'Lightning flashes') +
     toggle('gore', 'Blood and gore') +
     toggle('meter', 'Party damage meter') +
-    (NET.role === 'host' ? '<label><input type="checkbox" data-room-testing ' + (NET.testing ? 'checked' : '') + '>Room testing · reveal, teleport, invincibility and debug hits for everyone</label>' : '') +
+    (NET.role === 'host' ? '<label><input type="checkbox" data-room-testing ' + (NET.testing ? 'checked' : '') + '>Room testing · reveal, teleport, invincibility, debug hits and saved grants for everyone</label>' : '') +
     toggle('fps', 'Frame rate') +
     toggle('position', 'Position (x y z)') +
     toggle('scenery', 'Ambient wildlife') +
@@ -168,6 +169,7 @@ export function renderFrontPanel() {
     quests: 'Quest Log',
     forge: 'The Ashen Forge',
     settings: 'Options',
+    debug: 'Debug menu',
     guide: 'Traveller’s Guide',
     spells: 'Spellbook',
   }[frontTab];
@@ -226,14 +228,17 @@ export function renderFrontPanel() {
           .join('') || `<p>Discover ancient relics with ${keyHtml('e')} to record their stories here.</p>`
       }`;
   if (frontTab === 'forge') el.innerHTML = forgeView(btn);
+  if (frontTab === 'debug') mountDebug(el);
   labelTabs();
   if (frontTab === 'settings')
     el.innerHTML =
+      (pausedOptions ? '' : debugLink()) +
       optionsHtml() +
       bindingList(classOf().names) +
       `<button data-resetbind="1">RESET KEYS</button><hr><p>${NET.role === 'guest' ? (NET.visitorState === 'saved' ? 'Your host saves this hero separately. Rejoin the same host using these browsers, or export to play solo.' : 'Guest save unavailable or pending. Export a copy to keep this hero for solo play.') : 'Autosave every 15 seconds in this browser. Continue at a nearby attuned waystone or Bellhaven docks. Export to move your hero and explored map to another file. Import here to replace this character. Import on the title screen to add a separate character.'}</p>${NET.role !== 'guest' ? '<button data-save="1">SAVE CAMPAIGN</button> <button data-resume="1">RELOAD SAVED CAMPAIGN</button> <button data-export="1">EXPORT SAVE</button> <label>IMPORT SAVE <input type="file" accept=".json,application/json" data-import="1"></label>' : '<button data-export="1">EXPORT SOLO COPY</button>'}<p id="saveStatus"></p>`;
 }
 export function frontierFrame(elapsed) {
+  if (frontTab === 'debug') refreshDebug();
   if (!frontSettings.shake) setShakeValue(0);
   frontFrameTime += elapsed;
   frontFrames++;
@@ -279,6 +284,11 @@ export function setupFrontierPanel() {
   frontPanel.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.hasAttribute('data-debug-open')) {
+      openFrontPanel('debug');
+      frontPanel.querySelector('section').scrollTop = 0;
+      return;
+    }
     if (b.dataset.close) {
       closeFrontPanel();
       return;
@@ -380,6 +390,10 @@ export function setupFrontierPanel() {
     'keydown',
     (e) => {
       const k = e.key === 'Escape' && (frontTab || pausedOptions || activePanel) ? 'escape' : actionKey(e);
+      if (frontTab === 'debug' && e.target.matches?.('input,select') && k !== 'escape') {
+        e.stopImmediatePropagation();
+        return;
+      }
       if (state.started && k === 'reveal' && e.target.tagName !== 'INPUT') {
         e.preventDefault();
         e.stopImmediatePropagation();

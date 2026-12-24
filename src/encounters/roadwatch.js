@@ -1,4 +1,5 @@
 // Shared, optional roadside encounters. Only the host picks stops, advances waves and pays nearby heroes.
+import { bellkeeperKnot } from '../items/prizes.js';
 import { isNight } from '../world/day.js';
 import { closeEnough, canReach } from '../combat/altitude.js';
 import { clearShapes } from '../combat/shapes.js';
@@ -169,16 +170,7 @@ function reward(e) {
   grantCurrency('coin', gold);
   killXp(e, road.mode === 'hunt' ? 16 : 12);
   if (first)
-    dropPattern(e,
-      {
-        name: 'Bellkeeper’s Knot',
-        equipSlot: 'ring',
-        icon: '◌',
-        stats: { crit: 2, reduction: 1 },
-        lore: 'Braided from the last inch of the old bell rope.',
-      },
-      'Common',
-    );
+    dropPattern(e, bellkeeperKnot, 'Common');
   toast('ROAD SECURED · +' + gold + ' GOLD' + (first ? ' · BELLKEEPER’S KNOT DROPPED' : ''));
 }
 function clear(e) {

@@ -194,7 +194,7 @@ function kill(e) {
     uiChanged('frontRefresh');
   });
 }
-const relic = {
+export const relic = {
   equipSlot: 'trinket',
   name: 'The Thirteenth Hour',
   icon: '✧',

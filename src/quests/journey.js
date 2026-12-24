@@ -207,15 +207,7 @@ export function finish(q) {
     grantPattern(tool, 'Common');
     progress().firstWeapon = true;
   }
-  if (r.relic) {
-    const [slot, name, rarity] = r.relic,
-      icon = { ring: '◌', trinket: '◆', neck: '◇', head: '♜', chest: '⬟', hands: '✊', legs: '♟', offhand: '◆', mainhand: '⚔' }[
-        slot
-      ],
-      it = addRelic({ equipSlot: slot, name, icon, stats: { ...RELIC_STATS[slot] } }, rarity);
-    it.name = name;
-    it.lore = `For “${q.title}”.`;
-  }
+  if (r.relic) grantQuestRelic(q);
   for (const [key, item] of Object.entries({
     coin: 'coin',
     crystal: 'frostCrystal',
@@ -265,8 +257,27 @@ const rewardGold = (r) =>
     trophy: r.trophy || 0,
     frostCrystal: r.crystal || 0,
   });
-function firstWeapon() {
-  const { name, weapon, icon, bonus } = classOf().earned,
+export function questRelic(q) {
+  const [equipSlot, name, rarity] = q.reward.relic;
+  const icon = {
+    ring: '◌',
+    trinket: '◆',
+    neck: '◇',
+    head: '♜',
+    chest: '⬟',
+    hands: '✊',
+    legs: '♟',
+    offhand: '◆',
+    mainhand: '⚔',
+  }[equipSlot];
+  return { equipSlot, name, rarity, icon, stats: { ...RELIC_STATS[equipSlot] }, lore: `For “${q.title}”.` };
+}
+export function grantQuestRelic(q) {
+  const base = questRelic(q);
+  addRelic(base, base.rarity).name = base.name;
+}
+export function firstWeapon(origin = classOf()) {
+  const { name, weapon, icon, bonus } = origin.earned,
     lore = 'The first weapon you earned. Six notches are cut into the grip.';
   return { name, weapon, icon, equipSlot: 'mainhand', stats: { attack: 4, ...bonus }, lore };
 }

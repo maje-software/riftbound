@@ -299,7 +299,7 @@ function kill(e) {
     toast('BLACKWAKE IS YOURS · HOME TO RETURN FROM SAFE GROUND');
   });
 }
-const relic = {
+export const relic = {
   equipSlot: 'ring',
   name: 'The Vein of Office',
   icon: '♛',

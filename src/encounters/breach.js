@@ -1,4 +1,5 @@
 // The Shattering. The host opens one travelling crisis at a time. Guests only resolve their own dodges.
+import { cinderwake, keeperSignet } from '../items/prizes.js';
 import { canReach } from '../combat/altitude.js';
 import { soak } from '../combat/elements.js';
 import { advanceMark, spawnHazard } from '../combat/hazards.js';
@@ -173,21 +174,7 @@ function prize() {
   killXp(player, 8 + Math.floor(b.level / 3));
   if (first) {
     p.claimed.push(id);
-    const base = fire
-      ? {
-          equipSlot: 'trinket',
-          name: 'Cinderwake Bell',
-          icon: '♨',
-          stats: { haste: 2, vitality: 5 },
-          lore: 'Still warm. Shaken under water, it sounds like a forest fire.',
-        }
-      : {
-          equipSlot: 'ring',
-          name: 'Last Keeper’s Signet',
-          icon: '◌',
-          stats: { reduction: 1, crit: 2 },
-          lore: 'Three stones, each etched with the name of a village saved.',
-        };
+    const base = fire ? cinderwake : keeperSignet;
     dropPattern(player, base, 'Common');
   }
   toast(crises[b.type].name.toUpperCase() + ' · +' + gold + ' GOLD' + (first ? ' · PICK UP YOUR REWARD' : ''));

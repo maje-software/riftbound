@@ -33,7 +33,7 @@ import { inCity } from '../world/city.js';
 import { tryMove, moveEntity, onRock } from '../world/collision.js';
 import { feelWind } from '../world/exploring.js';
 import { clampY } from '../world/layers.js';
-import { passRoute } from '../world/scarps.js';
+import { passRoute, rockFace, lip, brink } from '../world/scarps.js';
 
 export const DASH = { cost: 12, wait: 0.75 }; // Ember, and seconds until the next
 // The part of the fifth ability that moves the hero: the warrior's Charge and the mage's Blink. A network guest runs it for
@@ -187,10 +187,16 @@ export function updateLocalPlayer(dt) {
     const target = state.moveTarget;
     if (Math.hypot(target.x - player.x, target.y - player.y) < 7) state.moveTarget = null;
     else {
-      const next = airborne() || player.jumpT ? target : passRoute(player, target);
+      const next = airborne() || player.jumpT ? target : passRoute(player, target, true);
       mx = next.x - player.x;
       my = next.y - player.y;
     }
+  }
+  // Finish the short drop even if the player releases the movement key on the edge.
+  const face = !player.jumpT && !airborne() && !player.surfaceId && rockFace(player.x, player.y, player.r);
+  if (face && player.y > lip(face, player.x) - brink) {
+    mx = 0;
+    my = 1;
   }
   let len = Math.hypot(mx, my);
   if (len) {

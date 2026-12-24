@@ -1,4 +1,5 @@
 // Personal exploration challenges. Only the host runs the clock, checks pickups and awards gear.
+import { canticle, lilyCrown, kestrelBand } from '../items/prizes.js';
 import { brandHint, watchBrands, takeBrand } from './brands.js';
 import { state, player } from '../core/state.js';
 import { gameSfx, toast, burst } from '../core/events.js';
@@ -70,16 +71,7 @@ function bell(b) {
   p.melody = ++step;
   if (step < tune.length) return toast('HARMONY · ' + step + ' / ' + tune.length);
   p.choir = true;
-  addRelic(
-    {
-      name: 'Canticle of Glass',
-      equipSlot: 'trinket',
-      icon: '♫',
-      stats: { leech: 2, healing: 4, reduction: 2 },
-      lore: 'Held to the ear, it still rings four times.',
-    },
-    'Rare',
-  );
+  addRelic(canticle, 'Rare');
   grantCurrency('coin', 60);
   gameSfx('victory');
   toast('SUNKEN CHOIR · CANTICLE OF GLASS · +60 GOLD');
@@ -102,16 +94,7 @@ export function playSignal() {
   burst(q.x, q.y, '#fff0b4', 13);
   grantCurrency('coin', 5);
   if (samples.length === 3) {
-    addRelic(
-      {
-        name: 'Star Lily Crown',
-        equipSlot: 'head',
-        icon: '✿',
-        stats: { healing: 4, haste: 3, vitality: 6 },
-        lore: 'A circlet of three dawns, plucked above the rain.',
-      },
-      'Rare',
-    );
+    addRelic(lilyCrown, 'Rare');
     return toast('BLOOM COMPLETE · STAR LILY CROWN');
   }
   toast(samples.length > 3 ? 'STAR LILY · +5 GOLD' : 'STAR LILIES · ' + samples.length + ' / 3 MEADOWS');
@@ -153,16 +136,7 @@ export function trackSignals() {
   const p = progress(),
     first = p.relayBest === undefined;
   if (first) {
-    addRelic(
-      {
-        name: 'Kestrel Band',
-        equipSlot: 'ring',
-        icon: '◌',
-        stats: { crit: 3, haste: 4, damage: 2 },
-        lore: 'Eight crossings, one unbroken breath.',
-      },
-      'Rare',
-    );
+    addRelic(kestrelBand, 'Rare');
     grantCurrency('coin', 45);
   }
   p.relayBest = Math.min(p.relayBest ?? Infinity, time);

@@ -15,7 +15,7 @@ import { advanceMark, spawnHazard } from '../combat/hazards.js';
 import { dungeonOf, setBeats } from './rooms.js';
 const dist = (o) => Math.hypot(o.x - player.x, o.y - player.y);
 const names = ['Flint, the Brass Fox', 'Orla, Keeper of Hours'];
-const HEART = { equipSlot: 'offhand', icon: '◈', name: 'Heart of the Works', stats: { crit: 6, haste: 9, defense: 4 } };
+export const HEART = { equipSlot: 'offhand', icon: '◈', name: 'Heart of the Works', stats: { crit: 6, haste: 9, defense: 4 } };
 const owns = (e) => e.kind === 'clockmaker';
 const active = () => enemies.find((e) => owns(e) && e.hp > 0);
 function reset() {

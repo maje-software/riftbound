@@ -13,6 +13,7 @@ import { bloodArcFx, damageNumbers, localSlot, particles, player, slotById } fro
 import { compact } from '../net/sync.js';
 import { setShakeValue, shake, spawnBurst } from '../render/effects.js';
 import { closeDialogue, openDialogue, showSpeech } from './dialogue.js';
+import { refreshDebug } from './debugMenu.js';
 import { closeFrontPanel, frontTab, renderFrontPanel } from './frontierPanel.js';
 import { fillBar, setHudNextAt, showToast, updateSkillHud } from './hud.js';
 import { showCard } from './pauseMenu.js';
@@ -108,7 +109,8 @@ function applyEvent(e) {
       setShakeValue(e.mode === 'atLeast' ? Math.max(shake, e.v) : e.v);
       break;
     case 'ui':
-      applyUiChange(e.what);
+      if (e.what === 'debugResult') refreshDebug(e.message);
+      else applyUiChange(e.what);
       break;
     case 'death':
       onDeath();

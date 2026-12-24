@@ -65,8 +65,11 @@ export function grantPattern(base, rarity, from = null, temporary = false) {
   const it = makeRelic({ ...base, stats: {} }, rarity);
   it.stats = { ...base.stats };
   it.name = base.name;
-  fitDrop(it, player.classId);
-  affinity(it, player.classId);
+  if (rarity !== 'Poor') {
+    const id = base.order || player.classId;
+    fitDrop(it, id);
+    affinity(it, id);
+  }
   if (from) return leaveEquipment(from, it, temporary);
   bag.push(it);
   uiChanged('bag');
@@ -124,7 +127,7 @@ function notifyKit(message) {
   gameSfx('loot');
   toast(message);
 }
-const namedRelics = {
+export const namedRelics = {
   horror: {
     equipSlot: 'head',
     name: 'Crown of the Thousand Eyes',

@@ -1,4 +1,5 @@
 // Orun roams the surface. The host chooses casts and breaks terrain, each client resolves its own dodges.
+import { stormbreaker } from '../items/prizes.js';
 import { canReach, groundPoint } from '../combat/altitude.js';
 import { soak } from '../combat/elements.js';
 import { advanceMark, groundWave, hitOnce, spawnHazard } from '../combat/hazards.js';
@@ -192,18 +193,7 @@ function kill(e) {
       const gold = 24 + Math.ceil(e.level * 1.3);
       grantCurrency('coin', gold);
       killXp(e, Math.round(21 + 1.5 * e.level));
-      if (first)
-        dropPattern(
-          e,
-          {
-            equipSlot: 'ring',
-            name: "Stormbreaker's Coil",
-            icon: '◌',
-            stats: { haste: 4, reduction: 2, vitality: 8 + Math.min(14, Math.floor(e.level / 3)) },
-            lore: 'One loop of copper that held the sky together. It hums just before the rain.',
-          },
-          'Rare',
-        );
+      if (first) dropPattern(e, stormbreaker(e.level), 'Rare');
       toast('ORUN FALLS · +' + gold + ' GOLD' + (first ? ' · PICK UP STORMBREAKER’S COIL' : ''));
       uiChanged('bag');
       uiChanged('frontRefresh');

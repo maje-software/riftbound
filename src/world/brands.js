@@ -1,4 +1,5 @@
 // Each ward wakes one shared garrison. Every visitor can take the extinguished brand and claim one shroud.
+import { blackwake } from '../items/prizes.js';
 import { player } from '../core/state.js';
 import { burst, gameSfx, toast } from '../core/events.js';
 import { enemies } from './map.js';
@@ -72,16 +73,7 @@ export function takeBrand() {
     if (p.blackwake) return;
     if (p.brands !== 7) return toast('STEAL THREE BRANDS · ' + where(p));
     p.blackwake = true;
-    grantPattern(
-      {
-        name: 'Blackwake Shroud',
-        equipSlot: 'cloak',
-        icon: '♜',
-        stats: { vitality: 8, haste: 3, reduction: 2 },
-        lore: 'It drinks the light of the three captive fires.',
-      },
-      'Rare',
-    );
+    grantPattern(blackwake, 'Rare');
     grantCurrency('coin', 65);
     burst(citadel.x, citadel.y - 68, '#ffd986', 34);
     gameSfx('victory');

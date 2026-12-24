@@ -23,7 +23,7 @@ import { spanAt, upper, crossStep, riseAt } from './spans.js';
 import { inChasm } from './chasms.js';
 import { harbourWall, harbourGround, harbourPier } from './harbours.js';
 import { arcZ } from './air.js';
-import { lip, rockFace } from './scarps.js';
+import { brink, faceRadius, lip, rockFace } from './scarps.js';
 import { arch, rimWall } from './umbrage.js';
 import { crownBounds, tideWall } from './tide.js';
 import { villageWall } from './coast.js';
@@ -109,7 +109,7 @@ function roomWall(room, x, y, r, overGap) {
   return true;
 }
 const outOf = (b, x, y, r) => x - r < b.left || x + r > b.right || y - r < b.top || y + r > b.bottom;
-export function collides(x, y, r, surfaceId = '', overGap = false, feet = -Infinity) {
+export function collides(x, y, r, surfaceId = '', overGap = false, feet = -Infinity, descending = false) {
   if (x > FAR_ROOMS) {
     const room = pocketAt(x, y);
     if (room === 'hemon') return courtWall(x, y, r);
@@ -121,7 +121,7 @@ export function collides(x, y, r, surfaceId = '', overGap = false, feet = -Infin
     if (harbourPier(x, y, r)) return false;
   }
   if (!overGap && inChasm(x, y, r)) return true;
-  const face = scarpsReady && rockFace(x, y, r);
+  const face = !descending && scarpsReady && rockFace(x, y, r);
   if (face) {
     if (feet === -Infinity) return true;
     // A jumping body can approach the wall from below. Its centre can cross
@@ -173,7 +173,24 @@ export function collides(x, y, r, surfaceId = '', overGap = false, feet = -Infin
 function trialMove(e, x, y) {
   return skybreakReady && (isTrial(e.x, e.y) || isTrial(x, y));
 }
-export function tryMove(e, x, y) {
+// Above the brink the player can still turn back. Across the steep strip only
+// allow progress toward the lower shelf, leaving walls and chasms solid.
+function downFace(px, py, x, y, r) {
+  const face = rockFace(x, y, r);
+  if (!face) return false;
+  const before = py - lip(face, px),
+    after = y - lip(face, x);
+  if (before <= -brink && after <= -brink) return true;
+  if (after < before) return false;
+  if (before <= -brink) {
+    // Don't commit to a drop onto a blocked landing.
+    const bottom = lip(face, x) + faceRadius(r) + 1;
+    for (let v = y; v < bottom; v += 8) if (collides(x, v, r, '', false, -Infinity, true)) return false;
+    if (collides(x, bottom, r)) return false;
+  }
+  return true;
+}
+export function tryMove(e, x, y, descend = false) {
   if (trialMove(e, x, y)) {
     const next = stepSupport(e, x, y);
     if (!next.ok) return next.reason;
@@ -201,10 +218,16 @@ export function tryMove(e, x, y) {
       const drum = drumAt(u, v),
         jump = e.jumpT > 0;
       const walkingDeck = drum && drum === drumAt(px, py);
-      if (!upper(id) && !walkingDeck && collides(u, v, e.r || 12, '', jump, feet) && !(e === player && openLip(u, v, e.r || 12)))
+      const downhill = descend && !jump && !id && downFace(px, py, u, v, e.r || 12);
+      if (
+        !upper(id) &&
+        !walkingDeck &&
+        collides(u, v, e.r || 12, '', jump, feet, downhill) &&
+        !(e === player && openLip(u, v, e.r || 12))
+      )
         return 'obstacle';
       const next = terrainZ(u, v) + (upper(id) ? riseAt(span, u) : 0);
-      if (Math.abs(next - z) > MAX_STEP && !(jump && (drum || drumAt(px, py)))) {
+      if (Math.abs(next - z) > MAX_STEP && !(downhill && next < z) && !(jump && (drum || drumAt(px, py)))) {
         const rim = Number.isFinite(feet) && (rockFace(u, v, e.r || 12) || rockFace(px, py, e.r || 12));
         if (!rim || next > feet) return 'step';
       }
@@ -261,8 +284,9 @@ export function moveEntity(e, dx, dy, slide = false) {
   const { x, y, surfaceId } = e;
   const avatar = surfaceId !== undefined;
   const z = avatar ? (e.z ?? terrainZ(x, y)) : 0;
-  const blockedX = dx && tryMove(e, x + dx, y);
-  const blockedY = dy && tryMove(e, e.x, y + dy);
+  const descend = slide && e === player;
+  const blockedX = dx && tryMove(e, x + dx, y, descend);
+  const blockedY = dy && tryMove(e, e.x, y + dy, descend);
   const blocked = blockedX || blockedY;
   const moved = slide && blocked === 'obstacle' && x === e.x && y === e.y && slideRidge(e, dx, dy);
   if (avatar) recordStep(e, z, e.x !== x || e.y !== y, moved ? '' : blocked, surfaceId);

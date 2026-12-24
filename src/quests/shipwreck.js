@@ -1,4 +1,5 @@
 // Vesperra's interactive landmarks and the shared skiff expedition. The host owns the deck gates.
+import { bottle, roanCompass } from '../items/prizes.js';
 import { closeEnough, spaceDistance } from '../combat/altitude.js';
 import { pocketAt } from '../core/constants.js';
 import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
@@ -75,16 +76,7 @@ export function shoreAction() {
   gameSfx('loot');
   const k = secrets.filter((o, j) => log().includes('drift' + j)).length;
   if (k === secrets.length) {
-    addRelic(
-      {
-        name: 'A Letter in a Bottle',
-        equipSlot: 'ring',
-        icon: '◌',
-        lore: 'Every page smells of oranges.',
-        stats: { healing: 6, leech: 2, haste: 4 },
-      },
-      'Rare',
-    );
+    addRelic(bottle, 'Rare');
     gameSfx('victory');
     return toast('ALL THE LOVE LETTERS · A RING INSIDE THE LAST');
   }
@@ -186,16 +178,7 @@ function updateWreck() {
   for (const s of group)
     asPlayer(s, () => {
       if (note('mercy')) {
-        addRelic(
-          {
-            equipSlot: 'trinket',
-            name: 'Roan’s Compass',
-            icon: '◆',
-            lore: 'The needle always points back to Bellhaven.',
-            stats: { damage: 4, healing: 8, crit: 2 },
-          },
-          'Rare',
-        );
+        addRelic(roanCompass, 'Rare');
       } else grantCurrency('coin', 24);
       toast('THE MERCY IS FREE · EXIT AT THE QUARTERDECK');
     });

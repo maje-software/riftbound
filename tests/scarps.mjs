@@ -99,6 +99,14 @@ try {
           check(tryMove(actor, to.x, to.y) && actor.y === from.y && actor.z === from.z, 'crossed cliff on ' + side);
           aimAt(from);
         }
+        D.teleport(x, high.y);
+        D.keys({ s: true });
+        D.step(1 / 60, 22);
+        check(player.y > y + 26 && !player.jumpT && player.z === terrainZ(player.x, player.y), 'run down on ' + side);
+        D.keys({ w: true });
+        D.step(1 / 60, 22);
+        D.keys({});
+        check(player.y > y, 'walked back up on ' + side);
         // A shot aimed far behind the lip must meet the wall before it reaches the top.
         const target = body(x, y - 220);
         check(!canReach(low, target, 'shot'), 'low-to-high line of sight on ' + side);
@@ -118,20 +126,27 @@ try {
       D.step(1 / 60, 23);
       D.keys({});
       check(player.y < road && Math.abs(player.z - terrainZ(player.x, player.y)) < 0.01, 'walking through pass');
-      // One click behind a solid flank. Keep the destination through the detour,
-      // including the turn where an early switch to a straight chase can stall.
+      // Clicking below a flank should take the direct drop.
       const x = s.x + (s.coastal ? 0.62 : -0.43) * s.span,
         y = lip(s, x);
       D.teleport(x, y - 104);
       D.moveTo(x, y + 104);
       D.step(1 / 60, 1);
-      for (let i = 0; state.moveTarget && i < 540; i++) updateLocalPlayer(1 / 60);
+      for (let i = 0; state.moveTarget && i < 540; i++) {
+        updateLocalPlayer(1 / 60);
+        check(Math.abs(player.x - x) < 1, 'detour on descent');
+      }
       check(!state.moveTarget && Math.hypot(player.x - x, player.y - y - 104) < 7, 'click stalled on flank');
       if (s.coastal) {
         const guard = { x, y: y - 104, hx: x, hy: y - 104, r: 19, index: -1, role: 0, clock: 30, wind: 0, hit: 0, slow: 0 };
         for (let i = 0; i < 480; i++) tideFight.updateMob(guard, 1 / 60);
         check(Math.hypot(guard.x - player.x, guard.y - player.y) <= 78, 'Vesperra guard stalled on corner');
       }
+      // The return trip still needs a detour around the wall.
+      D.moveTo(x, y - 104);
+      D.step(1 / 60, 1);
+      for (let i = 0; state.moveTarget && i < 540; i++) updateLocalPlayer(1 / 60);
+      check(!state.moveTarget && Math.hypot(player.x - x, player.y - y + 104) < 7, 'uphill detour stalled');
       followPlayer();
       D.render();
       if (problems.size) faults.push([s.name, ...problems]);

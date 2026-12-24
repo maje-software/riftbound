@@ -590,7 +590,7 @@ function seraphelFell(b) {
   quake(30);
   tell('THE LIGHT GOES OUT · SERAPHEL IS DEAD', 'victory');
 }
-const LIGHT_LOOT = [
+export const LIGHT_LOOT = [
   { equipSlot: 'head', name: 'Halo, Broken', icon: '♜', stats: { vitality: 16, attack: 7, crit: 3 } },
   { equipSlot: 'hands', name: 'Open Arms', icon: '✊', stats: { vitality: 8, attack: 12, haste: 3 } },
   { equipSlot: 'mainhand', name: 'Feather of the First Wing', icon: '⚔', stats: { vitality: 8, attack: 22, crit: 4 } },

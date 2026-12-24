@@ -1,4 +1,5 @@
 // Vesperra and the Sunken Crown. Only the host spawns packs and advances shared causeways.
+import { diverOath, namelessLoop, exileBeacon, keelguard, gyreSignet, coralOath, hollowPearl } from '../items/prizes.js';
 import { clearOath, tickOath } from './oaths.js';
 import { arch, throne, ruins, watch } from '../world/umbrage.js';
 import { tryMove } from '../world/collision.js';
@@ -89,16 +90,7 @@ function recoverVow() {
   gameSfx('loot');
   const n = vaults.filter((site) => log.includes('votive' + site.stage)).length;
   if (n === 3) {
-    addRelic(
-      {
-        name: 'Oath of the Last Diver',
-        equipSlot: 'ring',
-        icon: '◌',
-        stats: { haste: 6, leech: 4, damage: 5 },
-        lore: 'The last name on the bell was yours.',
-      },
-      'Epic',
-    );
+    addRelic(diverOath, 'Epic');
     uiChanged('bag');
     return toast('THREE VOWS · OATH OF THE LAST DIVER');
   }
@@ -112,7 +104,7 @@ function listen() {
   const heard = ruins.filter((_, j) => log.includes('echo' + j)).length;
   if (heard === 3 && !log.includes('echoReward')) {
     log.push('echoReward');
-    addRelic({ equipSlot: 'ring', icon: '◌', name: 'Loop of the Nameless', stats: { leech: 3, damage: 4 } }, 'Rare');
+    addRelic(namelessLoop, 'Rare');
     gameSfx('victory');
     return toast('A RING FALLS FROM THE STONE');
   }
@@ -125,7 +117,7 @@ function openVault() {
   if (log.includes('pearlVault')) return toast('THE VAULT IS EMPTY');
   log.push('pearlVault');
   didDeed('pearlVault');
-  addRelic({ equipSlot: 'trinket', name: 'Beacon of the Exiles', icon: '✦', stats: { damage: 5, healing: 8, haste: 3 } }, 'Rare');
+  addRelic(exileBeacon, 'Rare');
   toast('BEACON OF THE EXILES · RARE TRINKET');
 }
 function descend() {
@@ -454,36 +446,7 @@ function kill(e) {
         b = progress().bosses;
       if (b.includes(id)) return;
       b.push(id);
-      dropRelic(
-        e,
-        [
-          {
-            equipSlot: 'shoulders',
-            name: 'Keelguard',
-            effect: 'hull',
-            lore: 'After a hit below half health gain a shield worth 14% maximum health for 6 seconds. Once every 35 seconds.',
-            icon: '▲',
-            stats: { reduction: 4, vitality: 12 },
-          },
-          {
-            equipSlot: 'ring',
-            name: 'Gyre Signet',
-            effect: 'gyre',
-            lore: 'Every fifth hit removes one second from secondary skill cooldowns.',
-            icon: '◌',
-            stats: { haste: 6, crit: 4 },
-          },
-          {
-            equipSlot: 'trinket',
-            name: 'Coral Oath',
-            effect: 'coral',
-            lore: 'Every ten hits heal nearby allies for 5% of maximum health.',
-            icon: '◆',
-            stats: { damage: 6, healing: 8 },
-          },
-        ][e.index],
-        'Rare',
-      );
+      dropRelic(e, [keelguard, gyreSignet, coralOath][e.index], 'Rare');
     });
   if (e.index < 2) {
     s.stage++;
@@ -504,18 +467,7 @@ function kill(e) {
   if (e.index < 3) return;
   forEachInside('rift', () => {
     if (!bossFell('nhal')) return grantCurrency('frostCrystal', 5);
-    const pearl = dropRelic(
-      e,
-      {
-        equipSlot: 'trinket',
-        icon: '◈',
-        effect: 'eclipse',
-        name: 'The Hollow Pearl',
-        lore: 'Every eighth strike adds 60% damage and restores 6% maximum health.',
-        stats: { leech: 3, damage: 5, healing: 8 },
-      },
-      'Epic',
-    );
+    const pearl = dropRelic(e, hollowPearl, 'Epic');
     pearl.name = 'The Hollow Pearl';
     toast('EPIC · THE HOLLOW PEARL');
     uiChanged('bag');

@@ -388,7 +388,7 @@ function updateDungeonMob(e, dt) {
   });
 }
 // What the boss of each wing leaves behind.
-const relics = [
+export const relics = [
   { equipSlot: 'chest', name: 'Thornmaw Carapace', icon: '⬟', stats: { vitality: 35, defense: 10 } },
   { equipSlot: 'offhand', name: 'Veyra’s Elemental Heart', icon: '◆', stats: { attack: 15, haste: 8 } },
   { equipSlot: 'mainhand', name: 'Auralon’s Elderbranch', icon: '⚔', stats: { attack: 28, crit: 8 } },

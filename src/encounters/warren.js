@@ -17,7 +17,7 @@ import { grantCurrency } from '../items/loot.js';
 import { killXp } from '../player/progress.js';
 
 export { warren };
-const ORRERY = { equipSlot: 'offhand', name: 'Kestrel’s Orrery', icon: '◆', stats: { vitality: 14, attack: 9, haste: 4 } };
+export const ORRERY = { equipSlot: 'offhand', name: 'Kestrel’s Orrery', icon: '◆', stats: { vitality: 14, attack: 9, haste: 4 } };
 const unit = (e) => e.kind === 'lanternling';
 const alive = () => enemies.filter((e) => unit(e) && e.hp > 0);
 // Who fights in each hall: [name, size, base health, speed].

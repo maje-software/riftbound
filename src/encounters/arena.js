@@ -15,7 +15,7 @@ import { watchPlayers } from './predict.js';
 import { ACTS, KNIGHT, arenaTypes, clearTrialMarks, fighters, formation, isDuel, updateArenaMob } from './nightTrial.js';
 
 const crew = () => alivePlayers().filter((s) => inRing(s.avatar));
-const prizes = [
+export const prizes = [
   {
     name: 'Veyr’s Signet',
     equipSlot: 'ring',

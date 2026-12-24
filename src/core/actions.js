@@ -86,6 +86,10 @@ const ACTIONS = {
   debugStrike: { run: (a) => debugStrike(a.x, a.y), testing: true },
   godMode: { run: () => toggleGodMode(), testing: true },
 };
+// Register after module loading so the action table needn't import the entire reward catalogue.
+export function setupDebugGrant(run) {
+  ACTIONS.debugGrant = { run, testing: true };
+}
 export const guestMay = (type) => !!ACTIONS[type] && !ACTIONS[type].own;
 export const aims = (type) => !!ACTIONS[type]?.aims;
 export const stopped = (type) => !!ACTIONS[type]?.steady && dazed();

@@ -52,7 +52,7 @@ const party = () => slots.filter((s) => inside(s) && !s.sim.dead);
 const nearDoor = () => dens.find((d) => distance(d.gate) < 104);
 // What the first victory over each leaves behind.
 const TRIALS = ['greenbell', 'bluebell'];
-const PRIZES = {
+export const PRIZES = {
   greenbell: {
     equipSlot: 'ring',
     name: 'Malachite Coil',

@@ -71,7 +71,7 @@ export const scarps = [
   [west + 6800, 13250, 846, 113, 80, -0.05, 'autumn', 'Gold Coast'],
   [west + 9310, 15500, 752, 120, 78, 0.11, 'coast', 'Saltpine Bank'],
   [west + 13550, 11230, 812, 132, 75, 0.08, 'coral', 'The Red Gorge'],
-  [west + 14790, 9490, 706, 118, 87, -0.14, 'slate', 'Grey Scar'],
+  [west + 14265, 9640, 488, 100, 87, -0.14, 'slate', 'Grey Scar'],
 ].map(([x, y, span, pass, rise, tilt, kind, name], i) => ({
   x,
   y,
@@ -117,7 +117,9 @@ export function lip(s, x) {
 export const shoulder = (s, u) => smooth(s.pass, s.pass + Math.min(238, (s.span - s.pass) * 0.53), u);
 export const crest = (s, u) => s.rise * (1 - smooth(s.span - Math.min(310, (s.span - s.pass) * 0.59), s.span, u));
 // The ramp and the exposed vertical rock share their end heights. All walkable grades are continuous.
-// Only the impassable seam uses a tight transition. Loosen it underneath the painted stone on the base texture.
+export const brink = 10;
+export const faceRadius = (r) => 11 + r * 1.16;
+// Only the steep seam uses a tight transition. Loosen it underneath the painted stone on the base texture.
 export function shelfZ(x, y, bed, texture = false) {
   const found = nearbyRims(x, y);
   if (!found) return bed;
@@ -128,14 +130,14 @@ export function shelfZ(x, y, bed, texture = false) {
     if (v >= 264 || v <= -984) continue;
     const h = crest(s, u) * smooth(-984, -370, v);
     const m = shoulder(s, u),
-      r = texture ? 54 : 10;
+      r = texture ? 54 : brink;
     return bed + h * ((1 - m) * (1 - smooth(-264, 264, v)) + m * (1 - smooth(-r, r, v)));
   }
   return bed;
 }
 function onFace(s, x, y, r) {
   const u = Math.abs(x - s.x);
-  return u >= s.pass + 43 - r && u <= s.span - 35 + r && Math.abs(y - lip(s, x)) <= 11 + r * 1.16;
+  return u >= s.pass + 43 - r && u <= s.span - 35 + r && Math.abs(y - lip(s, x)) <= faceRadius(r);
 }
 export function rockFace(x, y, r = 0) {
   return someRim(x, y, r, (s) => onFace(s, x, y, r));
@@ -146,7 +148,7 @@ export function nearPath(x, y, r = 0) {
 // Probe the curved wall itself. A line between the endpoint heights can clear
 // the opening while the actor's feet still clip its corner.
 function crosses(s, from, dx, dy, r) {
-  const thick = 11 + r * 1.16;
+  const thick = faceRadius(r);
   for (const side of [-1, 1]) {
     const inner = s.x + side * (s.pass + 43 - r),
       outer = s.x + side * (s.span - 35 + r);
@@ -170,7 +172,7 @@ function crosses(s, from, dx, dy, r) {
 
 // Keep following the near lip until there is room to cross, then take the
 // original bearing as soon as the entire path to the destination is clear.
-export function passRoute(from, to) {
+export function passRoute(from, to, descend = false) {
   const dx = to.x - from.x,
     dy = to.y - from.y;
   if (Math.abs(dx) > 2400 || Math.abs(dy) > 2400) return to;
@@ -183,6 +185,7 @@ export function passRoute(from, to) {
     if (!crosses(s, from, dx, dy, r + 4)) continue;
     const a = from.y - lip(s, from.x),
       b = to.y - lip(s, to.x);
+    if (descend && b > 0 && b >= a) continue;
     // A smaller target can stand closer to the lip than its pursuer.
     // Approach to within reach on the target's side, never through the rock.
     const sameBank = a * b >= 0;

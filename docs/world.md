@@ -26,6 +26,8 @@ Use [STORY.md](../STORY.md) for voice and spoilers, [quests](../src/quests/book/
 
 ## Height and boundaries
 
+**Cliff descent.** Walk or ride over the upper edge of a [scarp](../src/world/scarps.js) to descend. Click-to-move takes the direct drop downhill and routes back through a pass or around the end uphill. The [collision check](../src/world/collision.js) tests the landing before committing. Shots, forced movement, NPC paths, bridge rails and lethal falls keep their own rules. Grey Scar sits west of the solid buildings at Widows’ Watch. [Traversal checks](../tests/scarps.mjs) cover both flanks of 64 passes.
+
 **Implemented after ridge screenshots.** The camera follows player elevation to keep the hero centred. [Jump](../src/player/jump.js) must let a player clear a lip, land on top or drop off it. [Support](../src/world/elevation.js), [attack reach](../src/combat/altitude.js) and [projection](../src/core/projection.js) answer different questions. Check movement both ways, cursor aim, occlusion, walking under a bridge versus standing on its deck, and remote views. A mountain peak may hide a player while only its lower rock blocks them.
 
 **Approved exception.** The underground entrance in the slope report meant Blackwake. Its flat raised forecourt and broad, walkable causeway with chained braziers evoke the monumental approach to Icecrown. The earlier isolated small staircase lacked scale and continuity. **Pending individual review** for other assets. [Terrain inventory](../TERRAIN-ASSETS.md) separates gate paving, crest and architecture (C03–C05). W01 already moves the waypoint at one height. Inspect the road and seal beneath it. Choose follow, rigid placement, sunken base or level ground per approved asset.

@@ -292,7 +292,7 @@ function update(dt) {
   if (excursion.stage === 'battle') watchPlayers(dt);
   tick(dt);
 }
-const relics = {
+export const relics = {
   beacon: {
     equipSlot: 'trinket',
     name: 'Nerez’s Last Watch',

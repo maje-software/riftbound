@@ -702,6 +702,30 @@ export function helmet(g, b, v) {
     path(g, 'M-11 -3L-3 0L-6 -4L3 -1L11 -3L3 1Z', '#ffe8bf52', null);
     if (rank > 1) jewel(0, plate ? 7 : 4, rich ? 2.92 : 2.22, gem);
   }
+  if (!back) {
+    const { label } = v.kit.head;
+    if (label === 'Star Lily Crown') {
+      path(g, 'M0 -10Q-10 -11 -14 -21L-4 -17L0 -27L4 -17L14 -21Q10 -11 0 -10Z', cream, ink, 1);
+      jewel(0, -15, 3, '#ffa541');
+    } else if (label === 'Corvin’s Second-Best Lens') {
+      oval(-9, -8, 6, 6, ink);
+      oval(-9, -8, 5, 5, trim);
+      jewel(-9, -8, 3.8, gem);
+    } else if (label === 'Night Moth Cowl') {
+      for (const side of [-1, 1]) {
+        g.save();
+        g.scale(side, 1);
+        path(g, 'M5 -11Q10 -21 23 -23L18 -13L21 -11Q14 -5 5 -11Z', trim, ink, 1);
+        jewel(14, -14, 3, gem);
+        g.restore();
+      }
+    } else if (label === 'Halo, Broken') {
+      path(g, 'M-3 -24Q-28 -22 -7 -18L-6 -15Q-35 -23 -2 -27Z M3 -27Q32 -24 2 -15L5 -19Q23 -23 1 -24Z', '#ffdf7e', ink, 1);
+    } else if (label === 'Riveted Sallet' || label === 'Ironcap') {
+      if (label === 'Riveted Sallet') path(g, 'M-14 -10L0 -18L14 -10L0 -8Z', steel, ink, 1);
+      for (const x of [-9, -5, 5, 9]) jewel(x, -13 + Math.abs(x) * 0.35, 1.5, rim);
+    }
+  }
   if (rank >= 2 && !ranger && !hemo && !necro) jewel(0, -13, rich ? 2.82 : 2.06, gem);
   if (relic) {
     const y = warrior ? -20 : mage ? -23 : -21;

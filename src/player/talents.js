@@ -134,6 +134,25 @@ export function refundTalent(id) {
   uiChanged('talents');
   uiChanged('skills');
 }
+// Lowering a test character only releases the overspend. Removing the highest
+// tiers first preserves every prerequisite still used by the remaining ranks.
+export function trimTalents(level) {
+  const excess = spentTotal() - level;
+  if (excess <= 0) return 0;
+  const ranks = ranksOf();
+  let left = excess;
+  for (const x of myTrees()
+    .flatMap((tree) => tree.talents)
+    .sort((a, b) => b.tier - a.tier)) {
+    const remove = Math.min(left, rankOf(x.id));
+    if (!remove) continue;
+    ranks[x.id] -= remove;
+    if (!ranks[x.id]) delete ranks[x.id];
+    left -= remove;
+    if (!left) break;
+  }
+  return excess;
+}
 // A free reset, but not in the middle of a fight.
 export function resetTalents() {
   if (state.dead) return;

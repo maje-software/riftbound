@@ -119,3 +119,39 @@
     width: 100%;
   }
 }
+.debugSet,
+#levelForm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.debugSet {
+  margin: 10px 0;
+  color: #bfcfde;
+  font-size: 14px;
+}
+.debugSet span {
+  margin-left: auto;
+}
+#frontPanel .debugSet select,
+#debugLevel {
+  font: inherit;
+  color: #e2ebf5;
+  background: #0c1927;
+  padding: 6px 10px;
+  border-radius: 4px;
+  border: 1px solid #587189;
+  height: 34px;
+}
+#debugLevel {
+  width: 78px;
+}
+#frontPanel .debugSet button {
+  background: linear-gradient(#805628, #4a2c19);
+  border-color: #f6c973;
+  color: #fff2cf;
+}
+#frontPanel .debugSet button:hover {
+  filter: brightness(1.25);
+}

@@ -16,7 +16,7 @@ import { classOf, raceOf } from '../player/origins.js';
 import { collection } from './armours.js';
 import { STATS, statLine, statUnit } from '../items/attributes.js';
 import { MOST_ENCHANTS } from '../items/forge.js';
-import { ABYSS, UNBURNT, vestments, unburntTiers, abyssTiers } from '../items/sets.js';
+import { tierSets } from '../items/sets.js';
 import { attackFloor, setPieces, attackSpeedFromLevel, recoveryTime, sheetTotals } from '../player/progress.js';
 import { frontTab } from './frontierPanel.js';
 import { safe } from './html.js';
@@ -68,8 +68,7 @@ const unit = (key) => (key === 'interval' ? ' s' : statUnit(key));
 function tierNote(name, preview = gear) {
   const current = setPieces(name),
     after = preview === gear ? current : setPieces(name, preview);
-  const max = name === UNBURNT ? vestments.length : 5;
-  const tiers = name === UNBURNT ? unburntTiers : abyssTiers;
+  const { size: max, tiers } = tierSets.get(name);
   const count = after === current ? current + '/' + max + ' equipped' : current + ' → ' + after + '/' + max + ' after swap';
   const rows = tiers.map(({ pieces, stats, power }) => {
     const active = current >= pieces,
@@ -100,7 +99,7 @@ function itemExtras(it, worn) {
       '4 · ' + set.full,
       set.echo,
     );
-  } else if (it.set && it.set !== UNBURNT && it.set !== ABYSS) lines.push(it.set);
+  } else if (it.set && !tierSets.has(it.set)) lines.push(it.set);
   if (it.gem) lines.push('Gem · ' + it.gem);
   if (it.enchant) lines.push('Enchanted · ' + it.enchant + '/' + MOST_ENCHANTS);
   if (it.lore) lines.push(it.lore);
@@ -191,7 +190,7 @@ function compareGear(it, other = false) {
   itemHoverTip.replaceChildren(header, equipped, table, foot, notes);
   const preview = foot.className === 'statLoss' ? gear : { ...gear, [slot]: it };
   for (const set of new Set([it.set, old?.set]))
-    if (set === UNBURNT || set === ABYSS) itemHoverTip.insertAdjacentHTML('beforeend', tierNote(set, preview));
+    if (tierSets.has(set)) itemHoverTip.insertAdjacentHTML('beforeend', tierNote(set, preview));
 }
 let tooltipTarget, tooltipOther, tooltipAt;
 function showItemTooltip(el, x, y, other = false) {
@@ -203,7 +202,7 @@ function showItemTooltip(el, x, y, other = false) {
     else {
       itemHoverTip.textContent = el.dataset.tooltip;
       const set = gear[el.dataset.slot]?.set;
-      if (set === UNBURNT || set === ABYSS) itemHoverTip.insertAdjacentHTML('beforeend', tierNote(set));
+      if (tierSets.has(set)) itemHoverTip.insertAdjacentHTML('beforeend', tierNote(set));
     }
     itemHoverTip.style.display = 'block';
     itemHoverTip.style.zoom = '';
@@ -371,7 +370,7 @@ export function renderGear() {
       <span class="${set.n >= 4 ? 'unlocked' : ''}">4 pieces · ${set.full}</span>
     </div>`
     : '';
-  for (const set of [UNBURNT, ABYSS]) if (setPieces(set)) bonus.insertAdjacentHTML('beforeend', tierNote(set));
+  for (const set of tierSets.keys()) if (setPieces(set)) bonus.insertAdjacentHTML('beforeend', tierNote(set));
 }
 export function renderTalents() {
   itemHoverTip.style.display = 'none';
@@ -426,20 +425,18 @@ export function renderShop() {
         original = goldPrice(w.cost),
         was = price < original ? `<s>${original} gold</s>` : '',
         label = no ? no.toUpperCase() : poor ? (v ? 'TOO EXPENSIVE' : 'NOT ENOUGH GOLD') : 'BUY',
-        item = v ? w : { ...w.base, rarity: w.rarity },
+        item = v ? w : { ...w.base, name: w.name, rarity: w.rarity },
         hue = rarityColors[w.rarity] || '#efd49b';
-      const status =
-        w.set === UNBURNT
-          ? Object.values(gear).some((it) => it?.name === w.name)
-            ? 'Equipped'
-            : bag.some((it) => it.name === w.name)
-              ? 'In bag'
-              : ''
-          : '';
-      const slot =
-        w.set === UNBURNT
-          ? `<small>${paired(w.equipSlot) ? w.equipSlot : labels[w.equipSlot]}${status ? ' · ' + status : ''}</small>`
-          : '';
+      const status = tierSets.has(w.set)
+        ? Object.values(gear).some((it) => it?.name === w.name)
+          ? 'Equipped'
+          : bag.some((it) => it.name === w.name)
+            ? 'In bag'
+            : ''
+        : '';
+      const slot = tierSets.has(w.set)
+        ? `<small>${paired(w.equipSlot) ? w.equipSlot : labels[w.equipSlot]}${status ? ' · ' + status : ''}</small>`
+        : '';
       return `<div class="shopOffer" style="--quality:${hue}">
         <span class="item-icon">${itemArt(item)}</span>
         <div>${slot}<b>${w.name}</b><p>${w.desc}</p></div>
@@ -448,7 +445,8 @@ export function renderShop() {
       </div>`;
     })
     .join('');
-  if (state.shopOpen === 'maw') document.getElementById('shopOffers').insertAdjacentHTML('afterbegin', tierNote(UNBURNT));
+  const shopSet = v?.wares.find((w) => tierSets.has(w.set))?.set;
+  if (shopSet) document.getElementById('shopOffers').insertAdjacentHTML('afterbegin', tierNote(shopSet));
   if (v?.hint)
     document.getElementById('shopOffers').insertAdjacentHTML('beforeend', `<p class="shopHint">${safe(withKeys(v.hint))}</p>`);
 }

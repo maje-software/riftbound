@@ -2,7 +2,7 @@
 import { toast, uiChanged } from '../core/events.js';
 import { simRng } from '../core/seed.js';
 import { gear } from '../core/state.js';
-import { UNBURNT, vestments } from './sets.js';
+import { HOLLOW, hollow, UNBURNT, vestments } from './sets.js';
 import { victories } from './regalia.js';
 import { addRelic, grantPattern, equipmentBases, wornStats } from './gear.js';
 import { grantCurrency } from './loot.js';
@@ -193,6 +193,9 @@ export const VENDORS = {
       relic('offhand', 'Lamplighter’s Buckler', 'Common', { reduction: 2, vitality: 4 }, { coin: 14 }),
       relic('trinket', 'Seven Wick Lantern', 'Rare', { crit: 3, haste: 2 }, { coin: 38 }),
       tonic('swift', { coin: 7 }),
+      ...hollow.map(([slot, name, stats, coin]) =>
+        relic(slot, name, 'Epic', stats, { coin }, HOLLOW, 'A violet flame flickers behind the silver filigree.'),
+      ),
     ],
   },
   ...Object.fromEntries(Object.keys(QUARTERMASTERS).map((id) => [id, quartermaster(id)])),

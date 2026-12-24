@@ -15,6 +15,8 @@ try {
     const before = await snapshot();
     await guest.evaluate(() => {
       __riftboundDebug.act({ type: 'debugGrant', id: 'gold' });
+      __riftboundDebug.act({ type: 'debugGrant', id: 'setLevel', level: 99 });
+      __riftboundDebug.act({ type: 'debugGrant', id: 'equipSet', set: 'The Hollow' });
       __riftboundDebug.act({ type: 'debugGrant', id: 'level' });
       __riftboundDebug.act({ type: 'debugGrant', id: 'ring/Ash Band of the Unburnt/Legendary' });
     });
@@ -56,6 +58,46 @@ try {
     );
   });
   assert.deepEqual(saved, [start[1][0] + 1, start[1][1] + 10000, 'Ash Band of the Unburnt', 'Vestments of the Unburnt']);
+  const setLevel = async (level) => {
+    await guest.type('#debugLevel', String(level));
+    await guest.click('#levelForm button');
+    await guest.waitForFunction((n) => __riftboundDebug.peek().player.level === n, {}, level);
+  };
+  await setLevel(60);
+  await guest.select('#debugSet', 'The Hollow');
+  await guest.click('[data-equip-set]');
+  await guest.waitForFunction(async () => (await import('/src/player/progress.js')).setPieces('The Hollow') === 13);
+  const ids = await host.evaluate(async () => {
+    const { asPlayer, slots } = await import('/src/core/state.js');
+    const { heroData, readHero } = await import('/src/save/hero.js');
+    const { setPieces, xpToNext } = await import('/src/player/progress.js');
+    const { HOLLOW } = await import('/src/items/sets.js');
+    return asPlayer(
+      slots.find((s) => s.remote),
+      () => {
+        const { gear, avatar, bag } = readHero(JSON.stringify(heroData()));
+        if (avatar.level !== 60 || avatar.nextXp !== xpToNext(60) || avatar.xp !== 0) throw Error('saved level');
+        if (setPieces(HOLLOW, gear) !== 13 || gear.head.name !== 'Veil of the Hollow' || gear.mainhand.weapon !== 'crossbow')
+          throw Error('saved Hollow gear');
+        if (
+          setPieces(HOLLOW, { ...gear, ring2: gear.ring }) !== 12 ||
+          setPieces(HOLLOW, { ...gear, trinket2: gear.trinket }) !== 12
+        )
+          throw Error('duplicate tier bonus');
+        if (!bag.some((it) => it.name === 'Bent Hunting Bow')) throw Error('previous weapon lost');
+        return Object.values(gear).map((it) => it.id);
+      },
+    );
+  });
+  assert.equal(new Set(ids).size, 13);
+  await guest.select('#debugSet', 'Vestments of the Unburnt');
+  await guest.click('[data-equip-set]');
+  await guest.waitForFunction(async () => (await import('/src/player/progress.js')).setPieces('Vestments of the Unburnt') === 13);
+  assert.equal(
+    await guest.evaluate((ids) => ids.every((id) => __riftboundDebug.peek().bag.some((it) => it.id === id)), ids),
+    true,
+  );
+  await setLevel(2);
   assert.deepEqual((await snapshot())[0], start[0]);
   await host.click('[data-room-testing]');
   await guest.waitForFunction(async () => !(await import('/src/core/session.js')).NET.testing);

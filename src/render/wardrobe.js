@@ -1,5 +1,5 @@
 // Garment construction, class regalia and articulated layered shoulder pieces.
-import { breastplate, pendant, charm, plume } from './goldwork.js';
+import { breastplate, pendant, charm, plume, pinion } from './goldwork.js';
 import { paintRelic } from './relicArt.js';
 import { outline } from './outlines.js';
 
@@ -229,7 +229,8 @@ export function pauldron(g, b, v, s, x) {
   if (a.design) {
     paintRelic(g, a.design, v.t, rig.flash, s);
     if (a.socket) b.jewel(4, 6, 2.35, a.gem);
-  } else if (a.family === 'unburnt') plume(g, a);
+  } else if (a.family === 'hollow') pinion(g, a);
+  else if (a.family === 'unburnt') plume(g, a);
   else classPauldron(g, b, v, a);
   if (rank === 5 || a.enchant) {
     const glint = Math.sin(v.t * 2.1 + s) ** 8;

@@ -1,7 +1,8 @@
 // Testing catalogue. Only local recipe IDs cross the wire, never stats, quantities or a target player.
 import { bag, newPlayerTemplate, player, state } from '../core/state.js';
 import { emit, uiChanged } from '../core/events.js';
-import { gainXp } from '../player/progress.js';
+import { trimTalents } from '../player/talents.js';
+import { gainXp, changeLevel } from '../player/progress.js';
 import { weapons, weaponBase } from '../player/armory.js';
 import { CLASS_DEFS } from '../player/classes.js';
 import { MOUNTS, learnMount } from '../player/mounts.js';
@@ -20,11 +21,12 @@ import { ORRERY } from '../encounters/warren.js';
 import { HEART } from '../encounters/works.js';
 import * as prizes from './prizes.js';
 import { evidenceTaken, fieldGear, fieldPattern, leaveEvidence } from './field.js';
-import { addRelic, grantPattern, equipmentBases, namedRelics, POWER } from './gear.js';
+import { addRelic, grantPattern, equipGeneratedSet, equipmentBases, namedRelics, POWER } from './gear.js';
 import { collectLoot, grantCurrency, lootItems, pickupGold } from './loot.js';
 import { moonPool, patternsFor } from './reach.js';
-import { pattern, patternSlots } from './regalia.js';
-import { ABYSS } from './sets.js';
+import { orders, pattern, patternSlots } from './regalia.js';
+import { relicName } from './identities.js';
+import { ABYSS, tierSets } from './sets.js';
 import { giveTonic, TONICS } from './tonics.js';
 import { VENDORS } from './vendors.js';
 
@@ -39,16 +41,13 @@ export function debugItems() {
   function fixed(base, rarity, source) {
     add({ ...base, rarity }, source, () => grantPattern(base, rarity));
   }
-  function rolled(base, rarity, source, named = false) {
-    add({ ...base, rarity }, source, () => {
-      const it = addRelic(base, rarity);
-      if (named) it.name = base.name;
-    });
+  function rolled(base, rarity, source) {
+    add({ ...base, name: relicName(base.name, rarity), rarity }, source, () => addRelic(base, rarity));
   }
 
   // The template is captured before choosing a hero. Every spawn needs a fresh equipment ID.
   for (const [equipSlot, item] of Object.entries(newPlayerTemplate.gear))
-    if (item) fixed({ ...item, equipSlot }, item.rarity, 'Starter');
+    if (item) fixed({ ...item, equipSlot, weapon: equipSlot === 'mainhand' ? 'sword' : item.weapon }, item.rarity, 'Starter');
   for (const [id, origin] of Object.entries(CLASS_DEFS)) {
     fixed(
       { ...origin.start, bound: id, equipSlot: 'mainhand', stats: {}, lore: 'The weapon of your chosen origin.' },
@@ -61,17 +60,18 @@ export function debugItems() {
       fixed(base, base.rarity, origin.name);
     }
   }
-  for (const base of [...equipmentBases, ...new Set([...moonPool(), ...moonPool('ranger')])])
-    for (const rarity of Object.keys(POWER)) rolled(base, rarity, 'Random roll');
+  for (const base of equipmentBases) for (const rarity of Object.keys(POWER)) rolled(base, rarity, 'World drop');
+  for (const base of new Set([...moonPool(), ...moonPool('ranger')]))
+    for (const rarity of ['Common', 'Rare', 'Epic']) rolled(base, rarity, 'Moonglass Reach');
   for (const recipe of fieldGear) {
     fixed(fieldPattern(recipe, false), 'Common', 'Field');
     fixed(fieldPattern(recipe, true), 'Rare', 'Field');
   }
-  for (const w of weapons) rolled(weaponBase(w), w.rarity, 'Armoury', true);
+  for (const w of weapons) rolled(weaponBase(w), w.rarity, 'Armoury');
   for (const w of new Set([...patternsFor(), ...patternsFor('ranger')]))
     fixed({ ...w, lore: 'A white spark from the Maw, sealed beneath Moonglass.' }, 'Legendary', 'Masterwork');
   for (const q of BOOK) if (q.reward?.relic) add(questRelic(q), q.title, () => grantQuestRelic(q));
-  for (const base of serviceRewards()) rolled(base, base.rarity, base.set, true);
+  for (const base of serviceRewards()) rolled(base, base.rarity, base.set);
   for (const p of provinces) fixed(prizes.provinceSignet(p), 'Rare', 'Garrison');
   for (const base of [prizes.cinderwake, prizes.keeperSignet, prizes.waystoneCompass, prizes.bellkeeperKnot])
     fixed(base, 'Common', 'Adventure');
@@ -89,14 +89,14 @@ export function debugItems() {
   ])
     rolled(base, 'Rare', 'Adventure');
   rolled(prizes.diverOath, 'Epic', 'Adventure');
-  rolled(prizes.hollowPearl, 'Epic', 'Sunken Crown', true);
+  rolled(prizes.hollowPearl, 'Epic', 'Sunken Crown');
   fixed(prizes.blackwake, 'Rare', 'Blackwake');
   add({ ...prizes.stormbreaker(1), rarity: 'Rare' }, 'Orun · scales with level', () =>
     grantPattern(prizes.stormbreaker(player.level), 'Rare'),
   );
 
   for (const base of Object.values(namedRelics))
-    rolled({ ...base, set: ABYSS, lore: 'A unique relic claimed from a world boss.' }, base.rarity, ABYSS, true);
+    rolled({ ...base, set: ABYSS, lore: 'A unique relic claimed from a world boss.' }, base.rarity, ABYSS);
   rolled(namedRelics.void, 'Rare', 'Void');
   for (const base of Object.values(refuges)) fixed(base, 'Rare', 'Refuge');
   for (const [id, base] of Object.entries(dragons))
@@ -106,8 +106,8 @@ export function debugItems() {
   for (const base of dungeon) rolled(base, 'Rare', 'Verdant Covenant');
   rolled(dungeon[2], 'Epic', 'Verdant Covenant');
   for (const base of LIGHT_LOOT) for (const rarity of ['Rare', 'Epic', 'Legendary']) rolled(base, rarity, 'Maw');
-  rolled({ ...ORRERY, lore: 'A brass bird’s clockwork heart. It still ticks when danger is near.' }, 'Rare', 'Warren', true);
-  rolled({ ...HEART, lore: 'Its second hand still points to the fire.' }, 'Rare', 'Works', true);
+  rolled({ ...ORRERY, lore: 'A brass bird’s clockwork heart. It still ticks when danger is near.' }, 'Rare', 'Warren');
+  rolled({ ...HEART, lore: 'Its second hand still points to the fire.' }, 'Rare', 'Works');
 
   for (const vendor of Object.values(VENDORS))
     for (const w of vendor.wares) {
@@ -152,8 +152,38 @@ export function debugItems() {
 function feedback(message) {
   emit({ type: 'ui', what: 'debugResult', message });
 }
-export function debugGrant({ id }) {
+export const maxDebugLevel = 999;
+export function debugSets() {
+  const sets = new Map([...tierSets].map(([name, set]) => [name, set.size]));
+  const order = orders[player.classId];
+  if (order) sets.set(order.set, patternSlots.length);
+  return sets;
+}
+
+function grantSet(name) {
+  const size = debugSets().get(name);
+  if (!size) return;
+  const start = bag.length;
+  if (start + size > 10000) return feedback('Make room in your bag first');
+  for (const entry of debugItems().values()) if (entry.item.set === name) entry.give();
+  if (!equipGeneratedSet(start, name, size)) {
+    bag.length = start;
+    return feedback('Could not equip a full set');
+  }
+  feedback(name + ' · ' + size + ' pieces equipped');
+}
+export function debugGrant({ id, level, set }) {
   if (!state.started || state.dead || state.downed) return;
+  if (id === 'equipSet') return grantSet(set);
+  if (id === 'setLevel') {
+    if (!Number.isInteger(level) || level < 1 || level > maxDebugLevel) return;
+    if (level === player.level) return feedback('Already at level ' + level);
+    const released = trimTalents(level);
+    player.xp = 0;
+    changeLevel(level);
+    uiChanged('skills');
+    return feedback('Level ' + level + (released ? ' · ' + released + ' excess talent ranks removed' : ''));
+  }
   if (id === 'gold') {
     grantCurrency('coin', 10000);
     return feedback('+10,000 gold');

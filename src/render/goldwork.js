@@ -28,6 +28,7 @@ function stone(g, a, cut) {
   g.restore();
   star(g, -2.7, -3.7, 2.5, white);
 }
+const shoulders = ['M3 -2L15 -1L18 10L10 7Z', 'M2 3L17 -6L14 4L19 2L16 14L9 8Z', 'M3 -3L11 -6L10 -2L17 -3L19 5L16 11L10 8Z'];
 export function ring(g, a) {
   const trim = metal(a);
   g.save();
@@ -37,9 +38,12 @@ export function ring(g, a) {
   path(g, 'M-10 0Q-3 -13 10 0Q9 -11 0 -11Q-9 -10 -10 0Z', a.shade);
   for (const side of sides) {
     mirror(g, side, 0, -11);
-    path(g, a.variant === 1 ? 'M2 3L17 -6L14 4L19 2L16 14L9 8Z' : 'M3 -2L15 -1L18 10L10 7Z', trim, 2);
+    path(g, shoulders[a.variant], trim, 2);
     path(g, 'M6 1L14 1L16 7L10 5Z', enamel(a));
     disk(g, 12, 3, 1.6, a.gem);
+    if (a.label.endsWith('Signet')) {
+      for (let i = 0; i <= a.stamp; i++) disk(g, 14.5 - 1.7 * i, 6.8 - 0.55 * i, 0.73, ivory);
+    }
     g.restore();
   }
   g.translate(0, -12);
@@ -86,7 +90,20 @@ export function locket(g, a, t) {
 }
 export function charm(g, a, t) {
   const trim = metal(a);
-  if (a.label.includes('Lantern') || a.label.startsWith('Censer')) {
+  if (a.label === 'The Hollow Pearl') {
+    path(g, 'M0 17Q-23 4 -16 -12L-8 -10Q0 -24 8 -10L16 -12Q23 4 0 17Z', enamel(a), 3);
+    disk(g, 0, -2, 11, ink);
+    disk(g, 0, -2, 9.5, linear(-4, -11, 4, 8, white, '#9dfae5', '#805ea8', '#ffc4fa'));
+    path(g, 'M-17 -1L-6 8L0 5L6 8L17 -1L10 13L0 18L-10 13Z', trim, 2);
+    star(g, -4, -7, 4, white);
+  } else if (a.label === 'Eye of the Hollow') {
+    path(g, 'M-19 -12L-10 -8L0 -19L10 -8L19 -12L15 2L9 8L0 20L-9 8L-15 2Z', enamel(a), 3);
+    path(g, 'M-14 -9L0 10L14 -9L8 6L0 16L-8 6Z', a.rim);
+    g.save();
+    g.scale(1.8, 1.8);
+    hollowEye(g, a);
+    g.restore();
+  } else if (a.label.includes('Lantern') || a.label.startsWith('Censer')) {
     disk(g, 0, -13, 7, ink);
     disk(g, 0, -13, 5.7, trim);
     disk(g, 0, -13, 3.8, ink);
@@ -153,7 +170,35 @@ export function guardPlate(g, a) {
     g.restore();
   }
 }
+// The Veil's split silver eye repeats on the pauldrons and cuirass.
+function hollowEye(g, a) {
+  path(g, 'M-9 -2L-4 -4L0 -3L4 -4L9 -2Q0 10 -9 -2Z', a.rim, 1.8);
+  path(g, 'M-7 -2Q0 -5 7 -2Q0 7 -7 -2Z', a.shade);
+  disk(g, 0, -0.7, 3, a.gem);
+  path(g, 'M0 -3.5L1 -1L0 2L-1 -1Z', ink);
+  disk(g, -1, -2, 0.8, white);
+}
+export function pinion(g, a) {
+  path(g, 'M-6 4L-5 -10L1 -6L2 -16L7 -10L18 -19L15 -8L22 -10L16 0L19 1L10 10L3 6L0 12Z', enamel(a), 2.3);
+  path(g, 'M1 -3L4 -11L6 -6L16 -16L11 -5L19 -8L11 -1L7 4L1 7Z', a.rim, 1);
+  path(g, 'M5 -4L14 -12L9 -4L15 -5L7 1Z', a.base);
+  path(g, 'M11 3L16 1L9 8L4 4Z', a.gem);
+  g.save();
+  g.translate(4, 0);
+  g.rotate(-0.3);
+  hollowEye(g, a);
+  g.restore();
+}
 export function breastplate(g, a) {
+  if (a.family === 'hollow') {
+    path(g, 'M-17 -18L-7 -14L0 -8L7 -14L17 -18L12 -10L16 -12L10 -5L0 0L-10 -5L-16 -12L-12 -10Z', a.rim, 1.4);
+    path(g, 'M-14 -14L-4 -9L0 -6L4 -9L14 -14L8 -6L0 -2L-8 -6Z', a.shade);
+    g.save();
+    g.translate(0, -7);
+    hollowEye(g, a);
+    g.restore();
+    return;
+  }
   for (const side of sides) {
     mirror(g, side, 0, -6);
     if (a.rank >= 4) {

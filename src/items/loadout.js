@@ -25,7 +25,7 @@ export function fitDrop(it, id) {
   it.weapon =
     it.id === 'gear_origin_ranger' || /bow|thorn|waxwing/i.test(name)
       ? 'bow'
-      : /fire|war|tide|hellfrost|winter/i.test(name)
+      : /fire|war|tide|hellfrost|winter|frostwake|solstice of ice/i.test(name)
         ? 'gun'
         : 'crossbow';
 }
@@ -79,6 +79,15 @@ const tones = {
   axe: 'fire',
 };
 const forged = new Map([
+  ['Fang of the Hollow', 'shade'],
+  ['Winter Iron', 'ice'],
+  ['Daybreaker', 'sun'],
+  ['Frostwake', 'ice'],
+  ['Voidforged Hellfrost', 'shade'],
+  ['Solstice of Ice', 'ice'],
+  ['Starfire Carbine', 'fire'],
+  ['Stormstring', 'storm'],
+  ['Bough of Starlight', 'moon'],
   ['Seraphel’s Last Tooth', 'fire'],
   ['Moonpiercer', 'moon'],
   ['Waxwing', 'sun'],

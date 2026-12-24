@@ -3,7 +3,7 @@ import './debugMenu.css';
 import { queueAction } from '../core/actions.js';
 import { NET } from '../core/session.js';
 import { bag, lootState, player } from '../core/state.js';
-import { debugItems } from '../items/debug.js';
+import { debugItems, debugSets, maxDebugLevel } from '../items/debug.js';
 import { rarityColors } from '../items/gear.js';
 import { statLine } from '../items/attributes.js';
 import { safe } from './html.js';
@@ -45,7 +45,14 @@ export function refreshDebug(message) {
   if (status.textContent !== text) status.textContent = text;
   const box = document.getElementById('debugTools');
   if (box.disabled === allowed) box.disabled = !allowed;
-  if (message) document.getElementById('debugResult').textContent = message;
+  if (message) {
+    document.getElementById('debugResult').textContent = message;
+    if (message.startsWith('Level ')) {
+      const level = document.getElementById('debugLevel');
+      level.value = '';
+      level.placeholder = player.level;
+    }
+  }
 }
 
 export function mountDebug(el) {
@@ -58,10 +65,16 @@ export function mountDebug(el) {
   const options = Object.entries(groups)
     .map(([id, label]) => `<option value="${id}">${label} (${items.filter((e) => e.group === id).length})</option>`)
     .join('');
+  const sets = [...debugSets()].map(([name, n]) => `<option value="${safe(name)}">${safe(name)} · ${n} pieces</option>`).join('');
   el.innerHTML = `<div class="debugHead"><strong id="debugStatus"></strong><span>Changes are saved to this character.</span></div>
     <fieldset id="debugTools">
     <div class="debugActions"><button data-grant="gold">+10,000 gold</button><button data-grant="level">+1 level</button>
+    <form id="levelForm"><input id="debugLevel" type="number" min="1" max="${maxDebugLevel}" step="1" required placeholder="${player.level}"
+      aria-label="Target level" title="Level 1–${maxDebugLevel}. Changing level clears current XP. Lowering it removes excess talent ranks first.">
+      <button type="submit">Set level</button></form>
     <output id="debugResult" aria-live="polite">Select an item to spawn it.</output></div>
+    <div class="debugSet"><select id="debugSet" aria-label="Tier set">${sets}</select>
+    <button data-equip-set>Spawn &amp; equip set</button><span>Replaced gear goes to your bag.</span></div>
     <div class="debugSearch"><input type="search" aria-label="Search items" placeholder="Search items, sets or sources…" maxlength="80">
     <select id="debugSlot" aria-label="Item slot"><option value="">All slots (${items.length})</option>${options}</select>
     <select id="debugTier" aria-label="Item rarity"><option value="">All rarities</option>${Object.keys(rarityColors)
@@ -70,7 +83,7 @@ export function mountDebug(el) {
     <div class="debugPages"><span></span><button data-page="-1" aria-label="Previous items">‹ Prev</button><button data-page="1" aria-label="Next items">Next ›</button></div>
     <div class="debugList"></div></fieldset>`;
   const root = el.querySelector('#debugTools'),
-    search = root.querySelector('input'),
+    search = root.querySelector('input[type=search]'),
     slot = root.querySelector('#debugSlot'),
     tier = root.querySelector('#debugTier'),
     pages = root.querySelector('.debugPages');
@@ -100,14 +113,30 @@ export function mountDebug(el) {
       })
       .join('');
   }
-  root.oninput = () => {
+  const level = root.querySelector('#debugLevel');
+  root.querySelector('#levelForm').onsubmit = (e) => {
+    e.preventDefault();
+    if (enabled()) queueAction({ type: 'debugGrant', id: 'setLevel', level: level.valueAsNumber });
+  };
+  level.oninput = () => {
+    const target = level.valueAsNumber;
+    document.getElementById('debugResult').textContent = !level.validity.valid
+      ? 'Enter a whole level from 1 to ' + maxDebugLevel
+      : target < player.level
+        ? 'Clears current XP and removes excess talent ranks.'
+        : 'Changing level clears current XP.';
+  };
+  root.oninput = (e) => {
+    if (e.target !== search && e.target !== slot && e.target !== tier) return;
     page = 0;
     draw();
   };
   root.onclick = (e) => {
     const button = e.target.closest('button');
     if (!button || button.disabled || !enabled()) return;
-    if (button.dataset.page) {
+    if (button.hasAttribute('data-equip-set')) {
+      queueAction({ type: 'debugGrant', id: 'equipSet', set: root.querySelector('#debugSet').value });
+    } else if (button.dataset.page) {
       page += Number(button.dataset.page);
       draw();
     } else if (button.dataset.grant) queueAction({ type: 'debugGrant', id: button.dataset.grant });

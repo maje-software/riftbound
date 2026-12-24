@@ -157,7 +157,12 @@ export function gauntlet(g, b, v, s, length) {
     if (cuff.rank >= 4) {
       for (let i = -1; i <= 1; i++) {
         const x = i * 2.8;
-        p(cuff.light, [x - 1.3, 1, x + 1, 0, x + 1, 4, x, cuff.family === 'death' ? 8 : 5.4, x - 1, 4], ink, 0.6);
+        p(
+          cuff.light,
+          [x - 1.3, 1, x + 1, 0, x + 1, 4, x, cuff.family === 'death' || cuff.family === 'hollow' ? 8 : 5.4, x - 1, 4],
+          ink,
+          0.6,
+        );
       }
     }
     if (cuff.rank === 5) jewel(0, -1, 1.5, cuff.gem);

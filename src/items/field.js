@@ -1,6 +1,7 @@
 // Personal combat drops. Keep the rolled item on the owning hero until an actual interact action.
 // This list survives encounter cleanup and is sent only to that hero by the host. It is not saved: whoever comes back to the
 // game finds nothing of it (save/hero.js).
+import { relicName } from './identities.js';
 import { pocketAt } from '../core/constants.js';
 import { burst, gameSfx, toast, uiChanged } from '../core/events.js';
 import { bag, player, state } from '../core/state.js';
@@ -108,7 +109,7 @@ export const fieldGear = [
 export function fieldPattern([equipSlot, name, icon, stats], rare) {
   return {
     equipSlot,
-    name,
+    name: relicName(name, rare ? 'Rare' : 'Common'),
     icon,
     stats: rare ? { ...stats, vitality: (stats.vitality || 0) + 5 } : stats,
     lore: 'Salvaged on the roads of the Hollow.',

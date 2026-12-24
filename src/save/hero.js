@@ -3,6 +3,7 @@ import { worldSeed } from '../core/seed.js';
 import { bag, gear, curSlot, lootState, player, skills, state } from '../core/state.js';
 import { newProgress } from '../core/progress.js';
 import { pocketAt } from '../core/constants.js';
+import { restoreIdentity } from '../items/identities.js';
 import { fitRanger } from '../items/loadout.js';
 import { meltOldWallet } from '../items/loot.js';
 import { validStyle } from '../player/appearance.js';
@@ -133,6 +134,8 @@ export function migrateHero(d) {
     d.gear.chest = null;
   }
   for (const it of d.bag) if (oldCape(it) && it.equipSlot === 'chest') it.equipSlot = 'cloak';
+  for (const item of Object.values(d.gear)) restoreIdentity(item);
+  for (const item of d.bag) restoreIdentity(item);
   fitRanger(player, d.gear, d.bag);
   carryTimers(d);
   // Old saves used a flatter XP curve: keep the level, measure the next one by today's curve.

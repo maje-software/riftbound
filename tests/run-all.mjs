@@ -27,6 +27,7 @@ const suites = [
   ['Blackwake court, coronation and lethal edges','tests/hemon.mjs'],
   ['Ranger arsenal and paired jewellery', 'tests/quiver.mjs'],
   ['Unburnt set and guest equipment picker', 'tests/vestments.mjs', relayArgs],
+  ['Debug gear identities and levels', 'tests/gear-identities.mjs'],
   ['Debug menu and guest grant permissions', 'tests/debug-menu.mjs', relayArgs],
   ['Blood King level 60 trial', 'tests/hemon-play.mjs'],
   ['Blackwake court multiplayer', 'tests/hemon-online.mjs',relayArgs],

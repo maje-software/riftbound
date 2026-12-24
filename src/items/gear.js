@@ -1,4 +1,5 @@
 // Relic generation, boss relics, equipping, potions.
+import { identifyRelic } from './identities.js';
 import { leaveEquipment } from './field.js';
 import { canWield, destination, paired, family, fitDrop } from './loadout.js';
 import { affinity } from './attributes.js';
@@ -40,7 +41,6 @@ function makeRelic(base, rarity) {
     id: 'shadow_relic_' + ++state.expansionItemId,
     type: 'Equipment',
     rarity,
-    name: rarity === 'Common' ? base.name : rarity + ' ' + base.name,
     description: 'Click in your bag to equip. Replaces the current item in this slot.',
     lore: base.lore || 'Touched by the shadow beyond the Hollow.',
     stats: Object.fromEntries(Object.entries(base.stats).map(([k, v]) => [k, Math.round(v * mult * (0.9 + simRng() * 0.2))])),
@@ -48,6 +48,7 @@ function makeRelic(base, rarity) {
 }
 export function addRelic(base, rarity, from = null) {
   const it = makeRelic(base, rarity);
+  identifyRelic(it);
   const tier = ['Common', 'Rare', 'Epic', 'Legendary'].indexOf(rarity);
   if (tier > 0) {
     const k = ['defense', 'haste', 'crit'][Math.floor(simRng() * 3)];
@@ -64,7 +65,6 @@ export function addRelic(base, rarity, from = null) {
 export function grantPattern(base, rarity, from = null, temporary = false) {
   const it = makeRelic({ ...base, stats: {} }, rarity);
   it.stats = { ...base.stats };
-  it.name = base.name;
   if (rarity !== 'Poor') {
     const id = base.order || player.classId;
     fitDrop(it, id);
@@ -114,11 +114,49 @@ export function wornStats(attack, vitality) {
   refreshAppearance();
 }
 function replaceGear(slot, it) {
-  const old = gear[slot],
-    gain = (stat) => (it?.stats?.[stat] || 0) - (old?.stats?.[stat] || 0);
-  gear[slot] = it;
-  if (slot === 'mainhand' && player.awakeCasts) player.awakeCasts = 0;
-  wornStats(gain('attack'), gain('vitality'));
+  wear({ [slot]: it });
+}
+// Commit all slots together so a temporary loss of vitality never clips health between swaps.
+function wear(changes) {
+  let attack = 0,
+    vitality = 0;
+  for (const [slot, it] of Object.entries(changes)) {
+    const old = gear[slot];
+    attack += (it?.stats?.attack || 0) - (old?.stats?.attack || 0);
+    vitality += (it?.stats?.vitality || 0) - (old?.stats?.vitality || 0);
+    gear[slot] = it;
+    if (slot === 'mainhand' && player.awakeCasts) player.awakeCasts = 0;
+  }
+  wornStats(attack, vitality);
+}
+// Only the freshly generated set at the end of the bag is eligible. Validate
+// the entire batch before swapping, including both rings and both trinkets.
+export function equipGeneratedSet(start, set, size) {
+  const changes = {};
+  if (bag.length - start !== size) return false;
+  for (let i = start; i < bag.length; i++) {
+    const it = bag[i],
+      key = it.equipSlot;
+    if (
+      it.set !== set ||
+      !Object.hasOwn(gear, key) ||
+      (it.order && it.order !== player.classId) ||
+      (it.bound && it.bound !== player.classId) ||
+      (key === 'mainhand' && !canWield(player.classId, it.weapon))
+    )
+      return false;
+    const slot = paired(key) && changes[key] ? key + '2' : key;
+    if (changes[slot]) return false;
+    changes[slot] = it;
+  }
+  bag.length = start;
+  for (const slot of Object.keys(changes)) {
+    const old = gear[slot];
+    if (old) bag.push({ ...old, equipSlot: family(slot), rarity: old.rarity || 'Common' });
+  }
+  wear(changes);
+  notifyKit('EQUIPPED · ' + set);
+  return true;
 }
 function notifyKit(message) {
   uiChanged('hideTooltip');

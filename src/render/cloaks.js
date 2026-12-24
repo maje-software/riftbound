@@ -8,11 +8,23 @@ const dye = {
   tower: ['#8664b2', '#392b62', '#171124', '#f5c976'],
   halo: ['#fff1b5', '#bf8654', '#48263b', '#fff2ce'],
   wyrm: ['#f76634', '#8f1827', '#220f21', '#ffcb68'],
+  hollow: ['#bc91ff', '#4a277e', '#100c2d', '#e6dcff'],
+  wrap: ['#c0a887', '#716054', '#382d3a', '#d6c297'],
+  trail: ['#b0c5a0', '#496557', '#152837', '#e0b673'],
+  grove: ['#78edbb', '#2b7055', '#102539', '#f5d287'],
+  tempest: ['#68fff8', '#214385', '#120e36', '#9ce7ff'],
+  constellation: ['#a49cff', '#442e81', '#100825', '#fff0af'],
   star: ['#6fcbf5', '#3d5d9e', '#241644', '#ffeead'],
 };
 const { abs, sin, min, max } = Math;
 export function cloakMotif(it) {
   const name = it?.name || '';
+  if (name === 'Shroud of the Hollow') return 'hollow';
+  if (name === 'Travel Wrap') return 'wrap';
+  if (name === 'Wayfarer’s Cape') return 'trail';
+  if (name === 'Greenwood Cape') return 'grove';
+  if (name === 'Tempest Cape') return 'tempest';
+  if (name === 'Midnight Constellation') return 'constellation';
   if (/Wyrm|Drakescale/.test(name)) return 'wyrm';
   if (name.includes('Blackwake')) return 'tower';
   if (name.includes('Unburnt')) return 'halo';
@@ -44,7 +56,24 @@ export function cloakShape(v) {
 function badge(g, brush, motif, metal, t) {
   const { p, jewel } = brush;
   const shade = '#17132c';
-  if (motif === 'wyrm') {
+  if (motif === 'hollow') {
+    p(metal, [-14, -6, -6, -2, 0, -6, 6, -2, 14, -6, 9, 2, 4, 5, 0, 13, -4, 5, -9, 2], shade, 1);
+    p(shade, [-10, -2, 0, -4, 10, -2, 4, 3, 0, 8, -4, 3], null);
+    jewel(0, 0, 4 + Math.sin(t * 3) * 0.5, '#de55ff');
+    p(shade, [0, -3, 1.1, 0, 0, 3, -1.1, 0], null);
+  } else if (motif === 'constellation') {
+    p(metal, [-12, -7, -4, 0, 0, -5, 5, 4, 11, -7, 6, 7, 0, -2, -4, 3], null);
+    for (const [x, y] of [
+      [-12, -7],
+      [-4, 1],
+      [0, -4],
+      [6, 6],
+      [11, -7],
+    ])
+      jewel(x, y, 1.6 + 0.5 * sin(t * 2 + x), metal);
+  } else if (motif === 'trail') {
+    p(metal, [-9, 6, -2, -7, 2, 0, 5, -3, 10, 6, 4, 2, 2, 5, -2, -2], shade, 0.8);
+  } else if (motif === 'wyrm') {
     // A gold dragon skull, forked horns, ember eyes and intermittent sparks.
     for (const s of signs) {
       g.save();
@@ -67,7 +96,7 @@ function badge(g, brush, motif, metal, t) {
   } else if (motif === 'star') {
     p(metal, [0, -9, 2, -2, 8, 0, 2, 2, 0, 8, -2, 2, -8, 0, -2, -2], shade, 0.8);
     jewel(0, 0, 1.9, '#b4ffff');
-  } else if (motif === 'leaf') {
+  } else if (motif === 'leaf' || motif === 'grove') {
     p(metal, [0, 8, -6, 0, -5, -6, 0, -9, 6, -5, 6, 0], shade, 0.9);
     p('#336343', [-1, 3, 0, -8, 1, 2, 5, -2, 0, 6, -4, -1], null);
   } else if (motif === 'halo' || motif === 'crimson') {
@@ -78,7 +107,7 @@ function badge(g, brush, motif, metal, t) {
       g.restore();
     }
     jewel(0, 0, 4, motif === 'crimson' ? '#fa1a48' : '#ffe68d');
-  } else if (motif === 'storm') {
+  } else if (motif === 'storm' || motif === 'tempest') {
     p(metal, [-1, -8, 5, -8, 1, -1, 5, -1, -5, 9, -2, 2, -5, 2], shade, 0.9);
   }
 }
@@ -91,7 +120,7 @@ export function cloak(g, b, v) {
   const { rig, t } = v;
   const { weight, drift, wid, hem } = cloakShape(v);
   const rough = motif === 'road',
-    royal = motif === 'wyrm' || motif === 'tower' || motif === 'halo';
+    royal = motif === 'hollow' || motif === 'constellation' || motif === 'wyrm' || motif === 'tower' || motif === 'halo';
   const end = hem + (royal ? 4 : rough ? -2 : 0);
   const split = rough ? 3.4 : 1.4;
   const lower = (s) => end + s * weight * (1.3 * sin(t * 5.8) - 3);

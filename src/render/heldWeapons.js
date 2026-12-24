@@ -216,7 +216,7 @@ export function offhand(g, b, v, guard, lean, gripping, dead) {
     else {
       shield(b, v, off);
       g.scale(0.58, 0.58);
-      pendant(g, off, v.t);
+      if (off.family !== 'hollow') pendant(g, off, v.t);
     }
   } else if (v.ranger && off) {
     g.translate(guard.x, guard.y - 3);
@@ -261,7 +261,13 @@ function shieldInside({ p }, off) {
 function shield({ p, ramp, jewel }, v, off) {
   const rim = ramp(-8, -11, 12, 21, '#fff9b7', off.rim, '#9d5323');
   const edge = ramp(-6, -8, 10, 18, off.light, off.base, ink);
-  if (off.family === 'death') {
+  if (off.family === 'hollow') {
+    p(off.rim, [-12, -13, -5, -8, 0, -14, 5, -8, 12, -13, 9, -1, 12, 1, 0, 16, -12, 1, -9, -1]);
+    p(edge, [-9, -8, 0, -6, 9, -8, 6, 4, 0, 12, -6, 4]);
+    p(off.rim, [-8, -4, 0, -6, 8, -4, 0, 5], ink, 1);
+    jewel(0, -2, 3.5, off.gem);
+    p(ink, [0, -5, 1, -2, 0, 1, -1, -2], null);
+  } else if (off.family === 'death') {
     p(rim, [-11, -12, -4, -8, 0, -13, 4, -8, 11, -12, 8, 3, 11, 5, 0, 15, -11, 5, -8, 3]);
     p(edge, [-8, -8, 0, -5, 8, -8, 6, 4, 0, 12, -7, 4]);
     p(off.rim, [-8, -6, 0, -1, 8, -6, 5, 1, 0, 7, -5, 1], null);

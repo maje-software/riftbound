@@ -1,4 +1,5 @@
 // Host-validated shopping, capital prices and the wandering traders' stock.
+import { relicName } from './identities.js';
 import { marketDiscount } from '../world/prosperity.js';
 import { clearControls } from '../core/actions.js';
 import { gameSfx, toast, uiChanged } from '../core/events.js';
@@ -17,7 +18,7 @@ const rare = (slot, gold) => ({
     return equipmentBases.find((b) => b.equipSlot === slot);
   },
   get name() {
-    return 'Rare ' + this.base.name;
+    return relicName(this.base.name, this.rarity);
   },
   get desc() {
     const stats = Object.entries(this.base.stats).map(

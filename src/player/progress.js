@@ -1,6 +1,6 @@
 // XP, levels, talents, stats, quests and per-player progress.
 import { newProgress } from '../core/progress.js';
-import { UNBURNT, ABYSS, abyssTiers, unburntTiers, unburntPower } from '../items/sets.js';
+import { UNBURNT, ABYSS, HOLLOW, hollowTiers, abyssTiers, unburntTiers, unburntPower } from '../items/sets.js';
 import { loadShot } from '../items/loadout.js';
 import { orders, pieceCount, attunements } from '../items/regalia.js';
 import { specOf, talentPause, applyTalents, cooldownFactor, talentGives } from './talents.js';
@@ -23,7 +23,7 @@ export { UNBURNT };
 export function setPieces(name, items = gear) {
   let n = 0;
   for (const slot in items) if (items[slot]?.set === name) n++;
-  if (name === UNBURNT && n >= 2) {
+  if (n >= 2) {
     for (const key of ['ring', 'trinket']) {
       const first = items[key],
         second = items[key + '2'];
@@ -53,8 +53,10 @@ export function statTotals(swap = null) {
     add(orders[player.classId]?.pair);
     if (n >= 4) add(attunements[specOf()?.id]);
   }
-  const abyss = setPieces(ABYSS, worn),
+  const hollow = setPieces(HOLLOW, worn),
+    abyss = setPieces(ABYSS, worn),
     unburnt = setPieces(UNBURNT, worn);
+  if (hollow) for (const tier of hollowTiers) if (hollow >= tier.pieces) add(tier.stats);
   if (abyss) for (const tier of abyssTiers) if (abyss >= tier.pieces) add(tier.stats);
   if (unburnt) for (const tier of unburntTiers) if (tier.stats && unburnt >= tier.pieces) add(tier.stats);
   for (const k of ['defense', 'haste', 'crit']) total[k] += faithGives(k) + tonicGives(k) + talentGives(k);
@@ -128,19 +130,24 @@ export function killXp(en, amount = Math.min(8, 1 + Math.floor((en.max || 0) / 7
 // Longer campaigns. Avoid giving multiple levels from a single quest, boss or automatic milestone.
 export const xpToNext = (level) => Math.round(60 + 12 * level + 0.48 * level * level);
 export const milestoneXP = (q) => Math.min(q.xp, Math.round(player.nextXp * 0.1));
+// Share level-derived stats with direct testing changes. Gear and permanent rewards stay baked in.
+export function changeLevel(level) {
+  const delta = level - player.level;
+  player.level = level;
+  player.nextXp = xpToNext(level);
+  player.max = Math.max(1, player.max - (player.talentHp || 0) + 8 * delta) + (player.talentHp || 0);
+  if (player.hp > 0) player.hp = Math.min(player.max, player.hp + 28 * Math.max(0, delta));
+  player.shotDamage = Math.max(1, player.shotDamage + 4 * delta);
+  player.energy = 100;
+  applyTalents();
+  uiChanged('talents');
+}
 export function gainXp(amount) {
   player.xp += amount;
   while (player.xp >= player.nextXp) {
     player.xp -= player.nextXp;
-    player.level++;
-    player.nextXp = xpToNext(player.level);
-    player.max += 8;
-    if (player.hp > 0) player.hp = Math.min(player.max, player.hp + 28); // the fallen are paid too, but stay down
-    player.shotDamage += 4;
-    player.energy = 100;
-    applyTalents();
+    changeLevel(player.level + 1);
     toast(`LEVEL ${player.level} · TALENT POINT +1 · PRESS T`);
-    uiChanged('talents');
     burst(player.x, player.y, '#ffe08a', 24);
   }
 }
